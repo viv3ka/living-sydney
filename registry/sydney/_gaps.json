@@ -1,0 +1,288 @@
+[
+ {
+  "replaces": [
+   "faa-airport-events"
+  ],
+  "why": "No public runway-configuration feed: no D-ATIS text, WebTrak is click-through and APIs are paid (Airport Performance Data is emailed CSV). Infer runway mode from ADS-B tracks plus METAR wind, as Boston already does. Partial candidate: airservices-webtrak-syd (restricted)."
+ },
+ {
+  "replaces": [
+   "faa-atis",
+   "clowd-datis"
+  ],
+  "why": "Sydney ATIS (118.55/126.25) is voice only; airlines get D-ATIS over ACARS. atis.info and clowd.io cover US airports only; no Australian text relay found (VATSIM ATIS is simulated, not real)."
+ },
+ {
+  "replaces": [
+   "pireps"
+  ],
+  "why": "AWC returned 204 (no reports) for 300 nm of YSSY over 24 h and for the whole of SE Australia over 48 h; Australian special AIREPs are not distributed publicly."
+ },
+ {
+  "replaces": [
+   "nowcoast-lightning",
+   "goes-glm"
+  ],
+  "why": "nowCOAST GLD360 density covers the western hemisphere and GOES GLM the Americas; Himawari-9 has no lightning mapper. BoM shows lightning on its site from a licensed network with no feed; Blitzortung is restricted (as in Boston); WWLLN/Weatherzone are commercial."
+ },
+ {
+  "replaces": [
+   "robots4whales"
+  ],
+  "why": "No real-time acoustic whale detections off Sydney: IMOS passive acoustic recorders are archival. NSW SharkSmart listening stations detect tagged sharks (sea domain), not whales."
+ },
+ {
+  "replaces": [
+   "whale-alert"
+  ],
+  "why": "No live whale sighting feed: NPWS 'Wild About Whales' is an app/website; National Whale and Dolphin Sightings database (AADC) is an archive with licence not specified; Ocean Wise API needs a key and is commercial. iNaturalist picks up some humpback sightings in season (May-Nov)."
+ },
+ {
+  "replaces": [
+   "birdcast"
+  ],
+  "why": "No Australian radar-aeroecology migration forecast exists; BirdCast is US-only."
+ },
+ {
+  "replaces": [
+   "usa-npn"
+  ],
+  "why": "Australian equivalent is ClimateWatch (Earthwatch Australia), whose records flow into ALA with lag; no direct API found. PhenoCam is with the env researcher."
+ },
+ {
+  "replaces": [
+   "unols"
+  ],
+  "why": "CSIRO Marine National Facility (RV Investigator) publishes voyage schedules as PDFs; the Data Trawler 'latest position' page timed out (30 s). AODN has a CSIRO underway layer (aodn:aodn_csiro_cmar_underway_map), not tested; ship positions are better from AIS (sea domain)."
+ },
+ {
+  "replaces": [
+   "boston-3d-model",
+   "bpda-tile-downloads",
+   "boston-roofprints"
+  ],
+  "why": "No open 3D building model or roofprints for Sydney: City of Sydney's massing model is AAM-licensed (Right to Know), NSW Digital Twin 3D is restricted, Vexcel/Metromap models are commercial, GA's CBD building survey is a flyer only. Buildings must be Overture/OSM footprints + LiDAR or OSM heights."
+ },
+ {
+  "replaces": [
+   "cambridge-buildings"
+  ],
+  "why": "No council publishes footprints with measured heights (searched City of Sydney hub, data.nsw). Closest: OSM building:levels in Overture (70% of CBD buildings) and the ELVIS point cloud."
+ },
+ {
+  "replaces": [
+   "boston-311",
+   "cambridge-311",
+   "somerville-311",
+   "boston-311-ckan"
+  ],
+  "why": "No 311 in Sydney and no council publishes service requests openly: City of Sydney hub (109 datasets) has none; Snap Send Solve is personal-use only with no API."
+ },
+ {
+  "replaces": [
+   "boston-fire-incidents"
+  ],
+  "why": "Fire and Rescue NSW publishes no incident feed (fire.nsw.gov.au behind Cloudflare challenge); only FRNSW-led bush fires appear in the RFS feed (see nsw-rfs-major-incidents)."
+ },
+ {
+  "replaces": [
+   "bwsc-news"
+  ],
+  "why": "Sydney Water: sydneywater.com.au/watermap is an address lookup with no documented feed; news page is HTML; outage pages tried returned 404. Council 'disaster dashboards' (e.g. sutherland.disasterdashboards.com) relay Sydney Water outages: left to the env researcher."
+ },
+ {
+  "replaces": [
+   "cambridge-permit-family",
+   "boston-after-hours-construction"
+  ],
+  "why": "No Sydney open data for crane/hoarding/after-hours work permits (City of Sydney hub has only hoarding charge zones); street works belong to roads (TfNSW Live Traffic)."
+ },
+ {
+  "replaces": [
+   "boston-food-trucks"
+  ],
+  "why": "No food truck schedule found in City of Sydney open data."
+ },
+ {
+  "replaces": [
+   "boston-cityscore"
+  ],
+  "why": "No City of Sydney performance-score dataset."
+ },
+ {
+  "replaces": [
+   "sports-bu",
+   "sports-bc",
+   "sports-harvard",
+   "sports-northeastern",
+   "sports-mit",
+   "sports-tufts",
+   "sports-umb",
+   "hockey-east"
+  ],
+  "why": "No college athletics comparable to SIDEARM schedules; pro leagues fill the role (squiggle-afl, nrl-draw-data restricted). A-League, BBL, Super Rugby, NBL: no open fixture APIs found (not deeply tested)."
+ },
+ {
+  "replaces": [
+   "seatgeek"
+  ],
+  "why": "SeatGeek has little Australian inventory; not tested with a key."
+ },
+ {
+  "replaces": [
+   "sinclair-events",
+   "boch-center-events"
+  ],
+  "why": "No Sydney venue publishes Carbonhouse /events/rss, Tribe REST or iCal: 20 venue hosts probed (Accor, Allianz, SCG, CommBank, Afterpay/Qudos Arena, Enmore, ICC, State, Capitol, Metro, Riverside, Belvoir...). ICC Sydney /wp/v2/events gives post dates only."
+ },
+ {
+  "replaces": [
+   "nps-events"
+  ],
+  "why": "NSW National Parks events page 404 (moved); Harbour Trust (Cockatoo Island) wp-json 404. ATDW is the licensed alternative."
+ },
+ {
+  "replaces": [
+   "banker-tradesman",
+   "mafilm"
+  ],
+  "why": "The Urban Developer /feed and /rss 404; Screen NSW /rss 404. City of Sydney 'Filming permits issued' dataset is 2016-17 only, no locations."
+ },
+ {
+  "replaces": [],
+  "why": "Major institutions with no feed (checked): Art Gallery of NSW (JS bot challenge), MCA, Australian Museum, State Library NSW, Carriageworks (WP, no event route), Sydney Olympic Park, Museums of History NSW, ANMM. Several appear in cos-whats-on. No Sydney library uses BiblioCommons (gateway 404 for 30 council ids)."
+ },
+ {
+  "replaces": [],
+  "why": "Telstra and NBN outages: address lookups only, no feeds. NSW Police: no open incident feed (confirmed via Data.NSW; site Cloudflare-challenged). Emergency Alert (phone CAP) has no public feed; Hazards Near Me draws on the RFS and Hazard Watch feeds above."
+ },
+ {
+  "replaces": [
+   "storm-reports"
+  ],
+  "why": "No Australian local storm report feed: BoM has no public LSR equivalent; NSW SES request-for-assistance counts not published as data."
+ },
+ {
+  "replaces": [
+   "harbor-currents"
+  ],
+  "why": "No public real-time current meter in Sydney Harbour; IMOS moorings are delayed-mode and there is no IMOS HF radar off Sydney. MHL (restricted) has harbour water levels only."
+ },
+ {
+  "replaces": [
+   "mwra-cso"
+  ],
+  "why": "Sydney Water publishes no live wet-weather overflow feed; its Northside Storage Tunnel status pages now return 404 after a site rebuild. Beachwatch pollution forecasts (candidate) are the nearest proxy."
+ },
+ {
+  "replaces": [
+   "cwop-madis"
+  ],
+  "why": "Not tested for Australia. Home-station alternatives: Met Office WOW (API terms not found), Weather Underground (PWS-owner keys only, no redistribution terms), aprs.fi restricted."
+ },
+ {
+  "replaces": [
+   "nohrsc"
+  ],
+  "why": "No snow in the Sydney box; not applicable."
+ },
+ {
+  "replaces": [
+   "noaa-weather-radio"
+  ],
+  "why": "BoM runs no weather radio; marine VHF broadcasts (Marine Rescue NSW, Sydney VTS ch 13) have no text feed."
+ },
+ {
+  "replaces": [
+   "habhub"
+  ],
+  "why": "No algal-bloom feed: WaterNSW Algae Alerts map and WaterInsights alerts have no documented API; NSW Food Authority shellfish harvest status not checked."
+ },
+ {
+  "replaces": [
+   "phenocam"
+  ],
+  "why": "PhenoCam Network lists no camera near Sydney (8 in Australia/NZ). TERN Cumberland Plain phenocam (33.615 S, 150.724 E) is just west of the box, CC BY 4.0 via TERN EcoImages; image feed not tested. ClimateWatch (Earthwatch) sightings go to ALA, not a camera."
+ },
+ {
+  "replaces": [
+   "eia-gasoline"
+  ],
+  "why": "NSW FuelCheck API (API.NSW key) is the Sydney source; it is in another researcher's scope."
+ },
+ {
+  "replaces": [
+   "right-whale-slow-zones"
+  ],
+  "why": "No dynamic vessel speed zones in NSW (approach distances are static rules). Whale sightings: ORRCA census and NPWS Wild About Whales have no open feed; national sightings database via GBIF/OBIS is historical."
+ },
+ {
+  "replaces": [
+   "nps-webcams"
+  ],
+  "why": "No public-domain harbour webcam found: Port Authority site is all-rights-reserved, Coastalwatch is commercial, MHL webcams (mhl.nsw.gov.au/Data-Webcam) have no stated terms. TfNSW traffic cameras with harbour views belong to the roads domain."
+ },
+ {
+  "replaces": [
+   "camnet-hazecam"
+  ],
+  "why": "No Sydney visibility/haze camera network found; NSW AQ API visibility (NEPH) is the numeric substitute."
+ },
+ {
+  "replaces": [
+   "charles-river-flag"
+  ],
+  "why": "No community sailing flag feed in Sydney. Nearest: Beachwatch (water quality) and SLSA Beachsafe patrol status (API terms not checked)."
+ },
+ {
+  "replaces": [
+   "seaport-ferry",
+   "boston-harbor-city-cruises"
+  ],
+  "why": "Private harbour operators (Manly Fast Ferry, Captain Cook Cruises etc.) not checked individually; some may be in TfNSW ferry GTFS (transit domain)."
+ },
+ {
+  "replaces": [
+   "transit-slow-zones"
+  ],
+  "why": "No Sydney Trains speed-restriction or slow-zone data found. Open Data Hub has bus on-time running (monthly XLSX) and transport.nsw.gov.au shows train punctuality as report pages; neither is per-segment."
+ },
+ {
+  "replaces": [
+   "passio-shuttles"
+  ],
+  "why": "No separate shuttle feeds found. Private operators (Manly Fast Ferry ferries/MFF, contract buses, regionbuses/sydneysurrounds) are inside the keyed TfNSW GTFS-R feeds; no university shuttle GTFS-R located."
+ },
+ {
+  "replaces": [
+   "boston-city-status"
+  ],
+  "why": "No machine-readable council service-status feed. City of Sydney hub (203 services) has none; Data.NSW 'Sydney City Council Waste Service Day' returns access denied; public-holiday files are stale (TfNSW CSV to 2023, data.gov.au set INACTIVE, ends 2025)."
+ },
+ {
+  "replaces": [
+   "brookline-alerts"
+  ],
+  "why": "No council alert RSS found. Nearest statewide flag is Live Traffic's undocumented emergency-banner.json (HTTP 200, [] today), which covers road emergencies only."
+ },
+ {
+  "replaces": [
+   "boston-street-sweeping",
+   "cambridge-street-sweeping"
+  ],
+  "why": "No dataset: City of Sydney hub and Data.NSW search ('street sweeping', 0 results) have none; Burwood and Willoughby publish web calendars or address lookups only."
+ },
+ {
+  "replaces": [
+   "boston-snow-parking",
+   "cambridge-snow"
+  ],
+  "why": "Snow-related; Sydney has no snow emergencies. (Live Traffic alpine.json covers the Snowy Mountains only and was empty.)"
+ },
+ {
+  "replaces": [
+   "usdot-wzdx-registry"
+  ],
+  "why": "WZDx is a US standard; no Australian registry. Live Traffic roadwork (statewide) is the single work-zone source."
+ }
+]

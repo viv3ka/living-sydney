@@ -1,0 +1,1119 @@
+[
+ {
+  "id": "acma-rrl",
+  "name": "ACMA Register of Radiocommunications Licences (sites and licences)",
+  "provider": "Australian Communications and Media Authority",
+  "category": "radio",
+  "docs": "https://www.acma.gov.au/radiocomms-licence-data",
+  "endpoint": "https://www.acma.gov.au/radiocomms-licence-data",
+  "dataType": "zip (Access/CSV tables) daily",
+  "coverage": "Australia",
+  "auth": "click-through licence before download; web API needs Digital ID",
+  "pricing": "free",
+  "rateLimit": "n/a",
+  "updateFrequency": "every few hours",
+  "observedLatency": "n/a",
+  "license": "'Licence to use the Register of Radiocommunications Licences' (custom; permits reuse, adaptation and distribution of derivatives)",
+  "class": "static",
+  "status": "restricted",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "Licence text HTTP 200 (cdn.acma.gov.au/offline-rrl/doc/LICENCE.TXT); download gated by acceptance, not attempted; guessed zip URLs 404; web.acma.gov.au did not resolve"
+  },
+  "limitations": "Generous licence but the user must accept it; then bake transmitter sites (Gore Hill, Artarmon, Willoughby towers).",
+  "replaces": [
+   "fcc-uls"
+  ],
+  "match": "equivalent",
+  "adapterWork": "bake script after the user accepts the licence"
+ },
+ {
+  "id": "ala-occurrences",
+  "name": "Atlas of Living Australia occurrences",
+  "provider": "Atlas of Living Australia (CSIRO)",
+  "category": "nature",
+  "docs": "https://docs.ala.org.au/",
+  "endpoint": "https://api.ala.org.au/occurrences/occurrences/search?q=*:*&fq=occurrence_date:[2026-11-26T00:00:00Z TO *]&wkt=POLYGON((150.85 -34.10,151.40 -34.10,151.40 -33.60,150.85 -33.60,150.85 -34.10))&pageSize=3",
+  "dataType": "JSON",
+  "coverage": "Australia",
+  "auth": "none for occurrence search",
+  "pricing": "free",
+  "rateLimit": "not stated",
+  "updateFrequency": "ingest lag days",
+  "observedLatency": "2.6 s",
+  "license": "per record/data resource (e.g. CC BY-NC 4.0 for iNaturalist Australia); ALA platform CC BY",
+  "class": "historical",
+  "status": "rejected",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200: 4,782 Sydney records with dates in the last 7 days, 4,770 from iNaturalist Australia; newest event 2026-11-29 (lag ~4 days)"
+  },
+  "limitations": "For live use it is iNaturalist with a lag, same reason Boston rejected GBIF. Useful for baked species lists or historical depth (BioNet, eBird, museum records).",
+  "replaces": [],
+  "match": "new",
+  "adapterWork": "none for live"
+ },
+ {
+  "id": "argo-tasman",
+  "name": "Argo floats in the Tasman Sea off Sydney",
+  "provider": "Argo GDAC via Ifremer ERDDAP",
+  "category": "sea",
+  "docs": "https://erddap.ifremer.fr/erddap/tabledap/ArgoFloats.html",
+  "endpoint": "https://erddap.ifremer.fr/erddap/tabledap/ArgoFloats.csv?platform_number,time,latitude,longitude&time>=now-15days&latitude>=-38&latitude<=-30&longitude>=150&longitude<=158&distinct()",
+  "dataType": "CSV",
+  "coverage": "-38 to -30, 150 to 158 E",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "none stated",
+  "updateFrequency": "each float ~10 days",
+  "observedLatency": "1.6 s",
+  "license": "open, cite Argo",
+  "class": "near-real-time",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200: 6 floats in 15 days, newest fix 2026-12-01 04:23Z (must URL-encode > and <; unencoded query gave 400)"
+  },
+  "limitations": "Positions up to two weeks old.",
+  "replaces": [
+   "argo-floats"
+  ],
+  "match": "same-source",
+  "adapterWork": "same adapter, new box"
+ },
+ {
+  "id": "astronomy-sydney",
+  "name": "Moon, planets, meteor showers, eclipses for Sydney",
+  "provider": "Computed (Meeus; JPL elements; IMO list)",
+  "category": "sky",
+  "docs": "https://www.imo.net/resources/calendar/",
+  "endpoint": "",
+  "dataType": "local computation",
+  "coverage": "Sydney",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "n/a",
+  "updateFrequency": "computed",
+  "observedLatency": "n/a",
+  "license": "own computation",
+  "class": "simulated",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "No endpoint. Shower visibility from 33.9 S by radiant: Perseids (dec +58) never rise; Quadrantids peak at 7 deg; Geminids 24 deg; Eta Aquariids 57 deg; S. Delta Aquariids and Alpha Centaurids high"
+  },
+  "limitations": "Adapter must rank showers by radiant altitude at -33.9; the 22 Jul 2028 total solar eclipse path crosses Sydney (verify with own eclipse code). Moon phase names flip (waxing lit on the left).",
+  "replaces": [
+   "astronomy"
+  ],
+  "match": "same-source",
+  "adapterWork": "observer, timezone, southern-hemisphere shower filter and wording"
+ },
+ {
+  "id": "blitzortung-lightning",
+  "name": "Blitzortung / LightningMaps lightning",
+  "provider": "Blitzortung.org",
+  "category": "lightning",
+  "docs": "https://www.blitzortung.org/en/contact.php",
+  "endpoint": "n/a (raw data not offered)",
+  "dataType": "strokes (participants only)",
+  "coverage": "Global volunteer network",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "not stated",
+  "updateFrequency": "real time",
+  "observedLatency": "n/a",
+  "license": "Raw data only for participants or those they allow; not for warning systems; some maps CC BY-SA 4.0 (tiles/raw data excluded)",
+  "class": "live",
+  "status": "restricted",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "not requested (terms)"
+  },
+  "limitations": "No open lightning source for Sydney: GOES GLM does not cover Australia, Himawari has no lightning imager, BoM's Registered User catalogue lists no lightning product, Weatherzone/GPATS are commercial.",
+  "replaces": [
+   "nowcoast-lightning"
+  ],
+  "match": "equivalent",
+  "adapterWork": "none"
+ },
+ {
+  "id": "bom-marine-warnings-nsw",
+  "name": "BoM NSW marine warnings RSS (includes JATWC tsunami warnings)",
+  "provider": "Bureau of Meteorology / JATWC",
+  "category": "earth",
+  "docs": "https://www.bom.gov.au/rss/",
+  "endpoint": "https://www.bom.gov.au/fwo/IDZ00068.warnings_marine_nsw.xml",
+  "dataType": "RSS 2.0",
+  "coverage": "NSW coast and waters",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "none stated",
+  "updateFrequency": "on issue",
+  "observedLatency": "<1 s",
+  "license": "BoM RSS: free for personal and non-commercial use only, attribution required; not to be sole source in warnings",
+  "class": "live",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200 (http:// 301 to https); current item: Marine Wind Warning Summary for NSW 16:05 EDT; RSS catalogue lists tsunami among included warnings"
+  },
+  "limitations": "Machine-readable JATWC CAP/XML is FTP for registered users only. Non-commercial licence trap. Overlaps the env domain's BoM warnings.",
+  "replaces": [
+   "tsunami"
+  ],
+  "match": "equivalent",
+  "adapterWork": "RSS parser; match titles containing 'Tsunami'"
+ },
+ {
+  "id": "bom-sws-api",
+  "name": "BoM Space Weather Services API (K/A/Dst index, aurora alert/watch/outlook)",
+  "provider": "Bureau of Meteorology SWS",
+  "category": "sky",
+  "docs": "https://sws-data.sws.bom.gov.au/api-docs",
+  "endpoint": "https://sws-data.sws.bom.gov.au/api/v1/get-k-index",
+  "dataType": "JSON over POST",
+  "coverage": "Australian region and observing sites",
+  "auth": "free API key in POST body (registration)",
+  "pricing": "free",
+  "rateLimit": "not stated in docs; historical responses capped at 10,000 elements",
+  "updateFrequency": "minutes",
+  "observedLatency": "0.3 s (error reply)",
+  "license": "BoM copyright; terms given at registration (not read)",
+  "class": "live",
+  "status": "needs-key",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 400 {code 21, 'Missing API key'} without key"
+  },
+  "limitations": "Gives Australian K index and official aurora australis alerts/watches, which NOAA does not.",
+  "replaces": [
+   "space-weather"
+  ],
+  "match": "partial",
+  "adapterWork": "new POST client; use get-aurora-alert/watch for Sydney aurora events"
+ },
+ {
+  "id": "celestrak-sydney",
+  "name": "Satellites above Sydney and ISS/Tiangong/Hubble passes",
+  "provider": "CelesTrak + local SGP4",
+  "category": "sky",
+  "docs": "https://celestrak.org/NORAD/documentation/gp-data-formats.php",
+  "endpoint": "https://celestrak.org/NORAD/elements/gp.php?GROUP=stations&FORMAT=json",
+  "dataType": "OMM JSON",
+  "coverage": "Whole sky",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "1 download per group per 2 h",
+  "updateFrequency": "several times daily",
+  "observedLatency": "<1 s",
+  "license": "free, credit CelesTrak",
+  "class": "live",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200, 18 objects in 'stations', newest epoch 2026-12-02 19:29Z"
+  },
+  "limitations": "Observer location only changes.",
+  "replaces": [
+   "celestrak"
+  ],
+  "match": "same-source",
+  "adapterWork": "observer -33.87,151.21; Australia/Sydney clock"
+ },
+ {
+  "id": "cloudflare-radar-au",
+  "name": "Cloudflare Radar outages (Australia)",
+  "provider": "Cloudflare",
+  "category": "internet",
+  "docs": "https://developers.cloudflare.com/radar/",
+  "endpoint": "https://api.cloudflare.com/client/v4/radar/annotations/outages?location=AU&dateRange=7d&format=json",
+  "dataType": "JSON",
+  "coverage": "Global",
+  "auth": "free API token (Authorization: Bearer)",
+  "pricing": "free",
+  "rateLimit": "Cloudflare API limits",
+  "updateFrequency": "on event",
+  "observedLatency": "n/a",
+  "license": "CC BY-NC 4.0",
+  "class": "live",
+  "status": "needs-key",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 400 'Missing X-Auth-Key ... or Authorization headers' without token"
+  },
+  "limitations": "Country level.",
+  "replaces": [
+   "cloudflare-radar"
+  ],
+  "match": "same-source",
+  "adapterWork": "location=AU"
+ },
+ {
+  "id": "ebird-sydney",
+  "name": "Birds (eBird)",
+  "provider": "Cornell Lab eBird",
+  "category": "nature",
+  "docs": "https://documenter.getpostman.com/view/664302/S1ENwy59",
+  "endpoint": "https://api.ebird.org/v2/data/obs/geo/recent?lat=-33.87&lng=151.21&dist=30",
+  "dataType": "JSON",
+  "coverage": "Global (region AU-NSW)",
+  "auth": "free API key (header X-eBirdApiToken)",
+  "pricing": "free",
+  "rateLimit": "not published",
+  "updateFrequency": "minutes",
+  "observedLatency": "n/a",
+  "license": "eBird API terms of use",
+  "class": "near-real-time",
+  "status": "needs-key",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 403 without a key"
+  },
+  "limitations": "Hotspots only, private locations dropped.",
+  "replaces": [
+   "ebird"
+  ],
+  "match": "same-source",
+  "adapterWork": "same adapter, new centre"
+ },
+ {
+  "id": "ga-earthquakes",
+  "name": "Geoscience Australia earthquakes (last 7 days, WFS GeoJSON)",
+  "provider": "Geoscience Australia",
+  "category": "earth",
+  "docs": "https://earthquakes.ga.gov.au/",
+  "endpoint": "https://earthquakes.ga.gov.au/geoserver/earthquakes/wfs?service=WFS&version=1.1.0&request=GetFeature&typeName=earthquakes:earthquakes_seven_days&outputFormat=application/json",
+  "dataType": "GeoJSON (WFS)",
+  "coverage": "Australia and region; layers for 7 days, 10 years, felt reports, stations",
+  "auth": "none (WFS AccessConstraints NONE)",
+  "pricing": "free",
+  "rateLimit": "none stated",
+  "updateFrequency": "minutes after analyst review",
+  "observedLatency": "<1 s",
+  "license": "CC BY 4.0 (GA copyright page: all website material)",
+  "class": "near-real-time",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200, 107 kB, 61 events in 7 days; nearest M1.7 9 km NW of Appin (55 km from CBD) on 2026-12-01; 10-year layer has 77 events in a 1.5 deg box around Sydney"
+  },
+  "limitations": "Sydney is quiet: expect 0-2 small (often mining-related, Appin/Bargo) events a month within 100 km. One row carried a 2100-01-01 placeholder time; filter. Includes felt-report counts and links.",
+  "replaces": [
+   "usgs-earthquakes"
+  ],
+  "match": "equivalent",
+  "adapterWork": "new GeoJSON parser (properties differ: origin_time, preferred_magnitude, description, felt_reports_count)"
+ },
+ {
+  "id": "gcn",
+  "name": "GCN circulars",
+  "provider": "NASA GCN",
+  "category": "sky",
+  "docs": "https://gcn.nasa.gov/docs",
+  "endpoint": "https://gcn.nasa.gov/circulars",
+  "dataType": "HTML/Kafka",
+  "coverage": "Global",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "n/a",
+  "updateFrequency": "on event",
+  "observedLatency": "<1 s",
+  "license": "US Government work, public domain",
+  "class": "live",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200, 59 kB"
+  },
+  "limitations": "Not tied to place.",
+  "replaces": [
+   "gcn"
+  ],
+  "match": "same-source",
+  "adapterWork": "none"
+ },
+ {
+  "id": "imos-anfog-gliders",
+  "name": "IMOS ocean gliders (ANFOG real-time)",
+  "provider": "IMOS / AODN",
+  "category": "sea",
+  "docs": "https://imos.org.au/facility/ocean-gliders",
+  "endpoint": "https://geoserver-123.aodn.org.au/geoserver/wfs?service=WFS&version=1.0.0&request=GetFeature&typeName=imos:anfog_rt_trajectory_map&outputFormat=application/json&maxFeatures=200",
+  "dataType": "WFS GeoJSON trajectories",
+  "coverage": "Australia; NSW shelf lines (Yamba, Forster, Sydney) regularly",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "none stated",
+  "updateFrequency": "each surfacing (hours)",
+  "observedLatency": "0.25 s",
+  "license": "CC BY 4.0 (IMOS data licence; not re-read)",
+  "class": "near-real-time",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200, 343 kB, 14 real-time deployments; newest Yamba-20261126 at 04:46Z (-30.21,153.31); ForsterA ended Sep 2026 off Sydney (-33.97,151.29)"
+  },
+  "limitations": "No glider inside the Sydney box at test; deployments come and go.",
+  "replaces": [
+   "ocean-gliders"
+  ],
+  "match": "equivalent",
+  "adapterWork": "new WFS parser: last coordinate of each in_progress trajectory"
+ },
+ {
+  "id": "inaturalist-sydney",
+  "name": "Wildlife seen in Sydney in the last 48 h",
+  "provider": "iNaturalist",
+  "category": "nature",
+  "docs": "https://api.inaturalist.org/v2/docs/",
+  "endpoint": "https://api.inaturalist.org/v2/observations?nelat=-33.60&nelng=151.40&swlat=-34.10&swlng=150.85&d1=2026-12-01&per_page=1&fields=id,observed_on,created_at",
+  "dataType": "JSON",
+  "coverage": "Sydney box",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "~60 req/min recommended",
+  "updateFrequency": "seconds",
+  "observedLatency": "2.0 s",
+  "license": "per observation, mostly CC BY-NC",
+  "class": "live",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200: 1,939 observations since 1 Dec; newest uploaded 17:35 AEDT"
+  },
+  "limitations": "Same privacy rules as Boston (obscured taxa stay obscured; threatened taxa are auto-obscured).",
+  "replaces": [
+   "inaturalist"
+  ],
+  "match": "same-source",
+  "adapterWork": "same adapter, new box"
+ },
+ {
+  "id": "ioda-nsw",
+  "name": "Internet outage signals for New South Wales",
+  "provider": "IODA, Georgia Tech",
+  "category": "internet",
+  "docs": "https://api.ioda.inetintel.cc.gatech.edu/v2/",
+  "endpoint": "https://api.ioda.inetintel.cc.gatech.edu/v2/outages/events?entityType=region&entityCode=173",
+  "dataType": "JSON",
+  "coverage": "NSW (region 173)",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "none stated",
+  "updateFrequency": "5-10 min",
+  "observedLatency": "<1 s",
+  "license": "copyright Georgia Tech, data licence unclear",
+  "class": "live",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200: 0 outage events in 7 days; BGP signal 87,849 routed /24s, active probing 19,057"
+  },
+  "limitations": "Same licence caveat as Boston.",
+  "replaces": [
+   "ioda"
+  ],
+  "match": "same-source",
+  "adapterWork": "entityCode 173"
+ },
+ {
+  "id": "jpl-close-approaches",
+  "name": "Asteroid close approaches",
+  "provider": "NASA JPL CNEOS",
+  "category": "sky",
+  "docs": "https://ssd-api.jpl.nasa.gov/doc/cad.html",
+  "endpoint": "https://ssd-api.jpl.nasa.gov/cad.api?dist-max=0.05&date-min=now&date-max=%2B30",
+  "dataType": "JSON",
+  "coverage": "Global",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "none stated",
+  "updateFrequency": "daily",
+  "observedLatency": "<1 s",
+  "license": "US Government work, public domain",
+  "class": "scheduled",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200, 26 approaches in 30 days"
+  },
+  "limitations": "Not place-specific.",
+  "replaces": [
+   "jpl-close-approaches"
+  ],
+  "match": "same-source",
+  "adapterWork": "none"
+ },
+ {
+  "id": "jpl-fireballs",
+  "name": "Fireballs (CNEOS)",
+  "provider": "NASA JPL CNEOS",
+  "category": "sky",
+  "docs": "https://ssd-api.jpl.nasa.gov/doc/fireball.html",
+  "endpoint": "https://ssd-api.jpl.nasa.gov/fireball.api?limit=3&req-loc=true",
+  "dataType": "JSON",
+  "coverage": "Global",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "none stated",
+  "updateFrequency": "weeks behind",
+  "observedLatency": "<1 s",
+  "license": "US Government work, public domain",
+  "class": "historical",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200; newest 2026-10-04 at 41.8S 173.1W"
+  },
+  "limitations": "Rarely near Sydney. The Desert Fireball Network (Curtin) has no public feed.",
+  "replaces": [
+   "jpl-fireballs"
+  ],
+  "match": "same-source",
+  "adapterWork": "distance filter from Sydney"
+ },
+ {
+  "id": "launch-library-sydney",
+  "name": "Rocket launches from Australia and New Zealand",
+  "provider": "The Space Devs, Launch Library 2",
+  "category": "sky",
+  "docs": "https://ll.thespacedevs.com/docs/",
+  "endpoint": "https://ll.thespacedevs.com/2.3.0/launches/upcoming/?location__ids=181,160,156,152,10&limit=10&mode=normal",
+  "dataType": "JSON",
+  "coverage": "Mahia NZ (10), Bowen QLD (181), Arnhem NT (160), Whalers Way SA (156), Woomera SA (152)",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "15 req/h free tier",
+  "updateFrequency": "as schedules change",
+  "observedLatency": "~1 s",
+  "license": "attribution (provider terms not re-read)",
+  "class": "scheduled",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200: 52 upcoming at those sites; next Electron (Mahia) NET 2026-12-31 (TBD), Eris-1 Flight Two (Bowen) NET 2027-03-31"
+  },
+  "limitations": "Nothing launches within ~1,400 km; Mahia (~2,300 km ESE) is at best a low twilight plume. Keep it as 'launches in our region', not 'visible from Sydney'.",
+  "replaces": [
+   "launch-library"
+  ],
+  "match": "same-source",
+  "adapterWork": "location__ids filter instead of Wallops/Cape regex; new visibility text"
+ },
+ {
+  "id": "mur-sst-sydney",
+  "name": "MUR sea surface temperature off Sydney",
+  "provider": "NASA JPL MUR via NOAA CoastWatch West Coast",
+  "category": "sea",
+  "docs": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/jplMURSST41.html",
+  "endpoint": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/jplMURSST41.csv?analysed_sst[(last)][(-34.1):15:(-33.6)][(151.25):15:(151.7)]",
+  "dataType": "CSV",
+  "coverage": "Global",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "none stated",
+  "updateFrequency": "daily",
+  "observedLatency": "timeout",
+  "license": "US Government work, public domain",
+  "class": "scheduled",
+  "status": "unavailable",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "Connection timed out three times (25-60 s); upwell.pfeg mirror redirects to the same host"
+  },
+  "limitations": "Probably transient (Boston adapter uses the same host). Fallback below.",
+  "replaces": [
+   "mur-sst"
+  ],
+  "match": "same-source",
+  "adapterWork": "new grid box; add fallback host"
+ },
+ {
+  "id": "nasa-iss-oem",
+  "name": "NASA ISS trajectory (OEM)",
+  "provider": "NASA JSC",
+  "category": "sky",
+  "docs": "https://spotthestation.nasa.gov/trajectory_data.cfm",
+  "endpoint": "https://nasa-public-data.s3.amazonaws.com/iss-coords/current/ISS_OEM/ISS.OEM_J2K_EPH.txt",
+  "dataType": "CCSDS OEM text",
+  "coverage": "ISS",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "none",
+  "updateFrequency": "~daily",
+  "observedLatency": "<1 s",
+  "license": "US Government work, public domain",
+  "class": "scheduled",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 206 range read; CREATION_DATE 2026-12-02T15:37Z"
+  },
+  "limitations": "Validation only.",
+  "replaces": [
+   "nasa-iss-oem"
+  ],
+  "match": "same-source",
+  "adapterWork": "none"
+ },
+ {
+  "id": "nasa-neows",
+  "name": "NASA NeoWs",
+  "provider": "NASA",
+  "category": "sky",
+  "docs": "https://api.nasa.gov/",
+  "endpoint": "https://api.nasa.gov/neo/rest/v1/feed?start_date=2026-12-03&end_date=2026-12-04",
+  "dataType": "JSON",
+  "coverage": "Global",
+  "auth": "DEMO_KEY or free key",
+  "pricing": "free",
+  "rateLimit": "DEMO_KEY 30/h, 50/day",
+  "updateFrequency": "daily",
+  "observedLatency": "<1 s",
+  "license": "US Government work, public domain",
+  "class": "scheduled",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200 with DEMO_KEY, 22 kB"
+  },
+  "limitations": "Duplicate of CNEOS.",
+  "replaces": [
+   "nasa-neows"
+  ],
+  "match": "same-source",
+  "adapterWork": "none"
+ },
+ {
+  "id": "noaa-blended-sst",
+  "name": "NOAA blended SST (CoastWatch central ERDDAP)",
+  "provider": "NOAA CoastWatch",
+  "category": "sea",
+  "docs": "https://coastwatch.noaa.gov/erddap/griddap/noaacwBLENDEDsstDaily.html",
+  "endpoint": "https://coastwatch.noaa.gov/erddap/griddap/noaacwBLENDEDsstDaily.csv?analysed_sst[(last)][(-34.1):5:(-33.6)][(151.25):5:(151.7)]",
+  "dataType": "CSV (kelvin)",
+  "coverage": "Global 5 km",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "none stated",
+  "updateFrequency": "daily",
+  "observedLatency": "1.3 s",
+  "license": "US Government work, public domain",
+  "class": "scheduled",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200: 6 grid points 294.7-295.7 K (21.6-22.5 C), newest 2026-11-30 12:00Z (3 days old)"
+  },
+  "limitations": "Coarser than MUR; kelvin. IMOS L3S SST (AODN) is the Australian alternative, not tested.",
+  "replaces": [
+   "mur-sst"
+  ],
+  "match": "equivalent",
+  "adapterWork": "same ERDDAP parser, other dataset id, K to C"
+ },
+ {
+  "id": "noaa-swpc-sydney",
+  "name": "Kp, aurora oval, flares, solar wind (NOAA SWPC)",
+  "provider": "NOAA SWPC",
+  "category": "sky",
+  "docs": "https://www.swpc.noaa.gov/content/data-access",
+  "endpoint": "https://services.swpc.noaa.gov/json/ovation_aurora_latest.json",
+  "dataType": "JSON",
+  "coverage": "Global, both hemispheres",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "none stated",
+  "updateFrequency": "1-30 min",
+  "observedLatency": "<1 s",
+  "license": "US Government work, public domain",
+  "class": "live",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200: Kp forecast 6.9 kB; OVATION 920 kB, obs 06:28Z, southern cells max 16%; at 151E probability 8% at 60S, 1% at 50S, 0 at 44S and north"
+  },
+  "limitations": "Sydney is ~42 deg geomagnetic south: aurora australis is only a low southern glow at Kp 7-9 (seen May 2024). Raise the alert threshold from Kp 6 and read southern-hemisphere OVATION cells.",
+  "replaces": [
+   "space-weather"
+  ],
+  "match": "same-source",
+  "adapterWork": "change oval check to southern cells near 151E; Kp threshold ~7"
+ },
+ {
+  "id": "nsw-bionet-sightings",
+  "name": "NSW BioNet Atlas species sightings",
+  "provider": "NSW Dept of Climate Change, Energy, the Environment and Water",
+  "category": "nature",
+  "docs": "https://www.environment.nsw.gov.au/topics/animals-and-plants/biodiversity/nsw-bionet/web-services",
+  "endpoint": "https://data.bionet.nsw.gov.au/biosvcapp/odata/SpeciesSightings_CoreData",
+  "dataType": "OData JSON (Darwin Core)",
+  "coverage": "NSW",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "not stated; ~25-30 s per query",
+  "updateFrequency": "ingest lag weeks",
+  "observedLatency": "29 s",
+  "license": "CC BY 4.0 (NSW BioNet licence; not re-read)",
+  "class": "historical",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200: 94 sightings in the Sydney box dated since 1 Oct 2026 (e.g. koalas via the I Spy Koala app); eventDate is a string, orderby not allowed"
+  },
+  "limitations": "Slow and weeks behind; sensitive species generalised. Bake-time only.",
+  "replaces": [],
+  "match": "new",
+  "adapterWork": "bake script if wanted"
+ },
+ {
+  "id": "opencellid",
+  "name": "OpenCelliD",
+  "provider": "Unwired Labs",
+  "category": "radio",
+  "docs": "https://wiki.opencellid.org/wiki/API",
+  "endpoint": "https://opencellid.org/",
+  "dataType": "CSV",
+  "coverage": "Global",
+  "auth": "token",
+  "pricing": "free",
+  "rateLimit": "per token",
+  "updateFrequency": "daily dumps",
+  "observedLatency": "n/a",
+  "license": "CC BY-SA 4.0",
+  "class": "static",
+  "status": "needs-key",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200 site; no token"
+  },
+  "limitations": "Share-alike.",
+  "replaces": [
+   "opencellid"
+  ],
+  "match": "same-source",
+  "adapterWork": "bake with AU (MCC 505) filter"
+ },
+ {
+  "id": "osm-changesets-sydney",
+  "name": "OpenStreetMap edits in Sydney",
+  "provider": "OpenStreetMap",
+  "category": "web",
+  "docs": "https://wiki.openstreetmap.org/wiki/API_v0.6",
+  "endpoint": "https://api.openstreetmap.org/api/0.6/changesets?bbox=150.85,-34.10,151.40,-33.60&closed=true&time=2026-12-02T06:00:00Z",
+  "dataType": "XML",
+  "coverage": "Sydney box",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "OSM API usage policy",
+  "updateFrequency": "minutes",
+  "observedLatency": "<1 s",
+  "license": "ODbL",
+  "class": "live",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200: 84 changesets in 24 h, newest closed 06:04Z"
+  },
+  "limitations": "Same redaction as Boston.",
+  "replaces": [
+   "osm-changesets"
+  ],
+  "match": "same-source",
+  "adapterWork": "same adapter, new bbox"
+ },
+ {
+  "id": "osm-minutely",
+  "name": "OpenStreetMap minutely diffs",
+  "provider": "OpenStreetMap",
+  "category": "web",
+  "docs": "https://wiki.openstreetmap.org/wiki/Planet.osm/diffs",
+  "endpoint": "https://planet.openstreetmap.org/replication/minute/state.txt",
+  "dataType": "gzip XML",
+  "coverage": "Global",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "fair use",
+  "updateFrequency": "1 min",
+  "observedLatency": "<1 s",
+  "license": "ODbL",
+  "class": "live",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 302 to osm-planet-eu-central-1 S3, which returned 200"
+  },
+  "limitations": "Follow redirects.",
+  "replaces": [
+   "osm-minutely"
+  ],
+  "match": "same-source",
+  "adapterWork": "none"
+ },
+ {
+  "id": "peeringdb-sydney",
+  "name": "Sydney data centres and exchanges",
+  "provider": "PeeringDB",
+  "category": "internet",
+  "docs": "https://www.peeringdb.com/apidocs/",
+  "endpoint": "https://www.peeringdb.com/api/fac?latitude__gte=-34.10&latitude__lte=-33.60&longitude__gte=150.85&longitude__lte=151.40",
+  "dataType": "JSON",
+  "coverage": "Sydney box",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "anonymous throttling",
+  "updateFrequency": "user-maintained",
+  "observedLatency": "<1 s",
+  "license": "PeeringDB acceptable use",
+  "class": "static",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200: 32 facilities (Equinix SY1-SY6, NEXTDC S1-S6, Global Switch/DigiCo Ultimo, AirTrunk SYD1...); IXs: MegaIX Sydney 232 nets, Equinix Sydney 219, IX Australia NSW-IX 184, EdgeIX 130"
+  },
+  "limitations": "Cable landing stations (Bondi, Tamarama, Coogee, Maroubra) are not PeeringDB facilities; ACMA's Sydney cable protection zone maps not checked.",
+  "replaces": [
+   "peeringdb"
+  ],
+  "match": "same-source",
+  "adapterWork": "same adapter, new box"
+ },
+ {
+  "id": "pskreporter-qf56",
+  "name": "PSK Reporter around QF56",
+  "provider": "PSK Reporter",
+  "category": "radio",
+  "docs": "https://pskreporter.info/pskdev.html",
+  "endpoint": "https://retrieve.pskreporter.info/query?callsign=QF56&modify=grid&flowStartSeconds=-900&rronly=1&noactive=1",
+  "dataType": "XML",
+  "coverage": "Global",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "developer page: no more than one query per 5 min",
+  "updateFrequency": "minutes",
+  "observedLatency": "<5 s",
+  "license": "developer page rules",
+  "class": "live",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200, 217 kB, 499 reception reports in 15 min"
+  },
+  "limitations": "Callsigns identify individuals; WSPR totals suffice.",
+  "replaces": [
+   "pskreporter"
+  ],
+  "match": "same-source",
+  "adapterWork": "none (not integrated)"
+ },
+ {
+  "id": "ptwc-pacific-tsunami",
+  "name": "PTWC Pacific tsunami messages",
+  "provider": "NOAA PTWC",
+  "category": "earth",
+  "docs": "https://www.tsunami.gov/",
+  "endpoint": "https://www.tsunami.gov/events/xml/PHEBAtom.xml",
+  "dataType": "Atom",
+  "coverage": "Pacific basin",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "none",
+  "updateFrequency": "on event",
+  "observedLatency": "<1 s",
+  "license": "US Government work, public domain",
+  "class": "live",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200, 2 kB, newest 2026-11-30 13:45Z information statement (Chiapas, Mexico)"
+  },
+  "limitations": "Threat statements are basin-wide; JATWC is authoritative for Australian coasts.",
+  "replaces": [
+   "tsunami"
+  ],
+  "match": "partial",
+  "adapterWork": "same Atom parser, PHEB feed instead of PAAQ"
+ },
+ {
+  "id": "ripe-atlas-sydney",
+  "name": "Internet probes online in Sydney",
+  "provider": "RIPE NCC",
+  "category": "internet",
+  "docs": "https://atlas.ripe.net/docs/apis/rest-api-reference/",
+  "endpoint": "https://atlas.ripe.net/api/v2/probes/?latitude__gte=-34.10&latitude__lte=-33.60&longitude__gte=150.85&longitude__lte=151.40&status=1&fields=id,asn_v4,is_anchor",
+  "dataType": "JSON",
+  "coverage": "Sydney box",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "none stated",
+  "updateFrequency": "minutes",
+  "observedLatency": "1.7 s",
+  "license": "RIPE Atlas terms",
+  "class": "live",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200: 101 connected probes on 46 networks, 14 anchors"
+  },
+  "limitations": "Counts only.",
+  "replaces": [
+   "ripe-atlas"
+  ],
+  "match": "same-source",
+  "adapterWork": "same adapter, new box"
+ },
+ {
+  "id": "ripestat-sydney",
+  "name": "Campus and civic network visibility (USYD, UNSW, AARNet, Opera House)",
+  "provider": "RIPEstat",
+  "category": "internet",
+  "docs": "https://stat.ripe.net/docs/data-api/",
+  "endpoint": "https://stat.ripe.net/data/routing-status/data.json?resource=AS23719",
+  "dataType": "JSON",
+  "coverage": "AS23719 Univ. of Sydney, AS23859 UNSW, AS7575 AARNet, AS137529 Sydney Opera House, AS140936 Sydney Water",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "fair use",
+  "updateFrequency": "8-hourly",
+  "observedLatency": "<1 s",
+  "license": "RIPEstat terms",
+  "class": "near-real-time",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200: all five seen by 321/321 RIS peers (USYD 1 prefix/65,536 IPs; AARNet 167 prefixes)"
+  },
+  "limitations": "Updated every 8 h.",
+  "replaces": [
+   "ripestat-bgp"
+  ],
+  "match": "same-source",
+  "adapterWork": "new ASN list"
+ },
+ {
+  "id": "riverview-observatory",
+  "name": "Riverview Observatory (St Ignatius' College), station AU.RIV",
+  "provider": "Geoscience Australia / Riverview College",
+  "category": "earth",
+  "docs": "https://service.earthscope.org/fdsnws/station/1/query?sta=RIV&net=AU&level=station&format=text",
+  "endpoint": "https://service.earthscope.org/fdsnws/station/1/query?sta=RIV&net=AU&level=station&format=text",
+  "dataType": "FDSN station text",
+  "coverage": "Lane Cove River, Sydney",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "none",
+  "updateFrequency": "static",
+  "observedLatency": "<1 s",
+  "license": "open",
+  "class": "static",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200: AU RIV -33.8294 151.1583 'St Ignatius College, Riverview' since 2004"
+  },
+  "limitations": "Jesuit seismic observatory since 1909 (WWSSN 1962-85), Sydney's analogue of Weston. No web feed; the college page URL tried was 404.",
+  "replaces": [
+   "weston-observatory"
+  ],
+  "match": "equivalent",
+  "adapterWork": "label/history text on the RIV station"
+ },
+ {
+  "id": "seismic-stations-sydney",
+  "name": "Seismic stations around Sydney (AU, S1 networks)",
+  "provider": "EarthScope (ex-IRIS) FDSN; Geoscience Australia AU network",
+  "category": "earth",
+  "docs": "https://service.earthscope.org/fdsnws/station/1/",
+  "endpoint": "https://service.earthscope.org/fdsnws/station/1/query?minlat=-34.6&maxlat=-33.1&minlon=150.3&maxlon=151.9&level=station&format=text&endafter=2026-12-01",
+  "dataType": "FDSN station text",
+  "coverage": "Greater Sydney",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "none stated",
+  "updateFrequency": "metadata",
+  "observedLatency": "<1 s",
+  "license": "open (provider terms not re-read)",
+  "class": "static",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200 after 307 from service.iris.edu: AU RIV, SYDS, MABG, YARR, WTPK, OKDL, WOLH, MGCD; S1 (schools) AUTKS, AUKHS; drop 'SY' synthetic duplicates"
+  },
+  "limitations": "Locations only. Follow the iris.edu -> earthscope.org redirect or call the new host.",
+  "replaces": [
+   "seismographs"
+  ],
+  "match": "same-source",
+  "adapterWork": "new box; exclude network SY; update host"
+ },
+ {
+  "id": "sondehub-sydney",
+  "name": "SondeHub radiosondes from Sydney Airport (94767) and neighbours",
+  "provider": "SondeHub",
+  "category": "earth",
+  "docs": "https://github.com/projecthorus/sondehub-infra/wiki/API-(Beta)",
+  "endpoint": "https://api.v2.sondehub.org/sondes?lat=-33.95&lon=151.17&distance=450000&last=86400",
+  "dataType": "Balloon positions JSON",
+  "coverage": "450 km around Sydney",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "none stated",
+  "updateFrequency": "seconds while aloft",
+  "observedLatency": "<1 s",
+  "license": "CC BY-SA 2.0 (as published by the project; not re-read)",
+  "class": "live",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200: 3 RS41 sondes in 24 h, newest 00:51Z; one landed at sea off Sydney (-34.25,152.11). /sites lists Sydney Airport 94767 (RS41), Williamtown, Tocal, Nowra"
+  },
+  "limitations": "BoM launches from YSSY (SondeHub site 94767) at least daily; westerlies carry most balloons out to sea. Drop receiver callsigns.",
+  "replaces": [
+   "sondehub",
+   "radiosondes"
+  ],
+  "match": "same-source",
+  "adapterWork": "same adapter; centre and radius"
+ },
+ {
+  "id": "usgs-earthquakes-sydney",
+  "name": "USGS earthquakes around Sydney (wide radius)",
+  "provider": "USGS",
+  "category": "earth",
+  "docs": "https://earthquake.usgs.gov/fdsnws/event/1/",
+  "endpoint": "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&latitude=-33.87&longitude=151.21&maxradiuskm=1000&starttime=2025-12-03&minmagnitude=2",
+  "dataType": "GeoJSON",
+  "coverage": "Global",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "none stated",
+  "updateFrequency": "minutes",
+  "observedLatency": "<1 s",
+  "license": "US Government work, public domain",
+  "class": "near-real-time",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200: 1000 km/12 months M2+ = 9 events (newest M3.8 Korumburra VIC 2026-10-27); 400 km = 2 (M4.5 Canowindra, M4.4 Boorowa)"
+  },
+  "limitations": "Misses Sydney-area events below ~M3; keep for 'significant worldwide' and as fallback.",
+  "replaces": [
+   "usgs-earthquakes"
+  ],
+  "match": "same-source",
+  "adapterWork": "same adapter, new centre; local events from GA"
+ },
+ {
+  "id": "wheretheiss",
+  "name": "Where the ISS at?",
+  "provider": "wheretheiss.at",
+  "category": "sky",
+  "docs": "https://wheretheiss.at/w/developer",
+  "endpoint": "https://api.wheretheiss.at/v1/satellites/25544",
+  "dataType": "JSON",
+  "coverage": "ISS",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "~1 req/s",
+  "updateFrequency": "on request",
+  "observedLatency": "<1 s",
+  "license": "not read",
+  "class": "live",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200, ISS position returned"
+  },
+  "limitations": "Cross-check only.",
+  "replaces": [
+   "wheretheiss"
+  ],
+  "match": "same-source",
+  "adapterWork": "none"
+ },
+ {
+  "id": "wikimedia-pageviews",
+  "name": "Wikipedia page views",
+  "provider": "Wikimedia",
+  "category": "web",
+  "docs": "https://doc.wikimedia.org/generated-data-platform/aqs/analytics-api/",
+  "endpoint": "https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia/all-access/user/Sydney/daily/20261125/20261202",
+  "dataType": "JSON",
+  "coverage": "Global",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "shares Wikimedia UA class",
+  "updateFrequency": "daily",
+  "observedLatency": "<1 s",
+  "license": "CC0",
+  "class": "historical",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200; 'Sydney' 2,253 views on 25 Nov"
+  },
+  "limitations": "Day behind.",
+  "replaces": [
+   "wikimedia-pageviews"
+  ],
+  "match": "same-source",
+  "adapterWork": "none"
+ },
+ {
+  "id": "wikipedia-edits-sydney",
+  "name": "Wikipedia articles about Sydney places, recently edited",
+  "provider": "Wikimedia",
+  "category": "web",
+  "docs": "https://www.mediawiki.org/wiki/API:Geosearch",
+  "endpoint": "https://en.wikipedia.org/w/api.php?action=query&list=geosearch&gscoord=-33.8688|151.2093&gsradius=7000&gslimit=500&format=json",
+  "dataType": "JSON",
+  "coverage": "Sydney (7 km tiles)",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "10/min class without contact UA (as in Boston)",
+  "updateFrequency": "seconds",
+  "observedLatency": "<1 s",
+  "license": "CC BY-SA 4.0",
+  "class": "near-real-time",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200: CBD 7 km tile hit the 500 cap; whole-box gsbbox returned 'toobig'"
+  },
+  "limitations": "Dense: CBD tile saturates at 500, so use more, smaller tiles than Boston.",
+  "replaces": [
+   "wikipedia-edits"
+  ],
+  "match": "same-source",
+  "adapterWork": "new CENTERS grid; smaller radius in the CBD"
+ },
+ {
+  "id": "wspr-qf56",
+  "name": "Shortwave radio conditions, grid QF56",
+  "provider": "WSPR.live",
+  "category": "radio",
+  "docs": "https://wspr.live/",
+  "endpoint": "https://db1.wspr.live/?query=SELECT count() FROM wspr.rx WHERE time > now()-3600 AND (rx_loc LIKE 'QF56%' OR tx_loc LIKE 'QF56%')",
+  "dataType": "SQL over HTTP, JSON",
+  "coverage": "Grid QF56 (Sydney)",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "fair use",
+  "updateFrequency": "2 min",
+  "observedLatency": "<1 s",
+  "license": "free volunteer service",
+  "class": "live",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200: 435 spots in the last hour, farthest 15,138 km, newest 06:36Z"
+  },
+  "limitations": "Totals only.",
+  "replaces": [
+   "wspr"
+  ],
+  "match": "same-source",
+  "adapterWork": "grid FN42 -> QF56"
+ }
+]

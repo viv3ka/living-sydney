@@ -1,0 +1,364 @@
+[
+ {
+  "id": "adsbfi-sydney",
+  "name": "Live aircraft positions over Sydney (adsb.fi)",
+  "provider": "adsb.fi",
+  "category": "aviation",
+  "docs": "https://github.com/adsbfi/opendata",
+  "endpoint": "https://opendata.adsb.fi/api/v3/lat/-33.946/lon/151.177/dist/60",
+  "dataType": "ADS-B/MLAT aircraft states JSON",
+  "coverage": "60 nm around YSSY (global service)",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "1 req/s per IP (adsb.fi opendata README)",
+  "updateFrequency": "~1 s",
+  "observedLatency": "0.46 s",
+  "license": "adsb.fi: personal, non-commercial use, must cite and link adsb.fi",
+  "class": "live",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200, 28 kB, 49 aircraft in 60 nm (35 inside the Sydney box) at 17:31 AEDT; 47 with registration; dbFlags: 1 military (RAAF C-130J), 2 with the LADD bit (VH-ARC PC-12, VH-FMG Global 7500)"
+  },
+  "limitations": "Australia has no LADD/PIA scheme, so the LADD bit on VH aircraft comes from community block lists only. Nearest official model is Airservices WebTrak, which hides police, fire, ambulance, rescue, military, government and incident aircraft and delays 3 min; suggest the adapter add an operator filter for NSW Police/ambulance/RFS aircraft. Bankstown/Camden GA traffic is dense; 'no ownOp' on 15 of 49.",
+  "replaces": [
+   "aircraft"
+  ],
+  "match": "same-source",
+  "adapterWork": "same adapter; centre -33.946,151.177; runway inference against YSSY 16L/34R, 16R/34L, 07/25 and YSBK"
+ },
+ {
+  "id": "adsblol-sydney",
+  "name": "adsb.lol API over Sydney",
+  "provider": "adsb.lol",
+  "category": "aviation",
+  "docs": "https://api.adsb.lol/docs",
+  "endpoint": "https://api.adsb.lol/v2/point/-33.946/151.177/60",
+  "dataType": "ADS-B states JSON",
+  "coverage": "Global",
+  "auth": "none (free key raises limit)",
+  "pricing": "free",
+  "rateLimit": "unpublished; dynamic",
+  "updateFrequency": "~1 s",
+  "observedLatency": "2.65 s",
+  "license": "ODbL 1.0",
+  "class": "live",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200, 24 kB, 46 aircraft in 60 nm (33 in box); same dbFlags as adsb.fi (1 military, 2 LADD-bit)"
+  },
+  "limitations": "No owner/operator fields. Fallback only.",
+  "replaces": [
+   "adsb-lol"
+  ],
+  "match": "same-source",
+  "adapterWork": "same fallback, change point"
+ },
+ {
+  "id": "airservices-atm-network-performance",
+  "name": "Airservices ATM network performance dashboard (Ground Delay Program tally)",
+  "provider": "Airservices Australia",
+  "category": "aviation",
+  "docs": "https://www.airservicesaustralia.com/australian-aviation-network-performance",
+  "endpoint": "https://www.airservicesaustralia.com/australian-aviation-network-performance",
+  "dataType": "HTML table (server-rendered)",
+  "coverage": "SYD, MEL, BNE, PER",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "none stated",
+  "updateFrequency": "daily",
+  "observedLatency": "day behind",
+  "license": "Airservices copyright; no open licence stated",
+  "class": "scheduled",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200, 271 kB; per-day rows: Sydney 0.0 GDP hours, 424 arrivals, 0 min ground delay, 4 cancellations (Perth 14 GDP hours); latest dated 25 Nov 2026"
+  },
+  "limitations": "Daily tally, not live. No public live GDP/ground-stop feed exists; live GDPs are only in NOTAMs (NAIPS login) and the airline-only Harmony client.",
+  "replaces": [
+   "faa-nas",
+   "faa-nas-ops"
+  ],
+  "match": "partial",
+  "adapterWork": "new HTML parser; poll daily; show 'yesterday at SYD: N GDP hours, M cancellations'"
+ },
+ {
+  "id": "airservices-naips-notam",
+  "name": "Airservices NAIPS NOTAMs / NOTAM Web Service",
+  "provider": "Airservices Australia",
+  "category": "aviation",
+  "docs": "https://data.airservicesaustralia.com/data-product/flight-briefing-data",
+  "endpoint": "https://www.airservicesaustralia.com/naips/",
+  "dataType": "NOTAM text (web, SOAP)",
+  "coverage": "Australia",
+  "auth": "NAIPS account login; SOAP web service by subscription",
+  "pricing": "web view free with account; SOAP 'Flight Briefing Data' AUD 4,020 plus royalties/end-user charges",
+  "rateLimit": "n/a",
+  "updateFrequency": "real time",
+  "observedLatency": "not tested",
+  "license": "Airservices subscription terms",
+  "class": "live",
+  "status": "restricted",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "Docs only (data.airservicesaustralia.com product page HTTP 200); no request made: needs login and paid subscription"
+  },
+  "limitations": "Temporary restricted areas, GDPs and runway closures are issued only as NOTAMs. Airspace polygons (Airspace Data AUD 1,950; Shape Files AUD 5,950) are also paid.",
+  "replaces": [
+   "faa-tfr"
+  ],
+  "match": "partial",
+  "adapterWork": "credentialled adapter only if the user buys access"
+ },
+ {
+  "id": "airservices-webtrak-syd",
+  "name": "Airservices WebTrak Sydney (flight tracks and noise monitors)",
+  "provider": "Airservices Australia / Envirosuite",
+  "category": "aviation",
+  "docs": "https://www.airservicesaustralia.com/community/environment/aircraft-noise/webtrak/",
+  "endpoint": "https://webtrak.emsbk.com/syd3",
+  "dataType": "web app (radar tracks, noise monitor levels, runway use history)",
+  "coverage": "~100 km around SYD",
+  "auth": "click-through Terms of Use on entry",
+  "pricing": "free",
+  "rateLimit": "n/a",
+  "updateFrequency": "3-minute delayed live",
+  "observedLatency": "not tested",
+  "license": "WebTrak Terms of Use (click-through; not accepted)",
+  "class": "near-real-time",
+  "status": "restricted",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200 (redirects to au.webtrak.aero/syd3, 22.6 kB shell); terms gate not passed"
+  },
+  "limitations": "Only official source of live noise monitor levels and runway mode; no documented API. Its exclusion list is the model for privacy filtering.",
+  "replaces": [
+   "faa-airport-events"
+  ],
+  "match": "partial",
+  "adapterWork": "none unless Airservices grants access; infer runway mode from ADS-B instead"
+ },
+ {
+  "id": "awc-isigmet-australia",
+  "name": "AWC international SIGMETs (Melbourne/Brisbane FIRs)",
+  "provider": "NWS Aviation Weather Center",
+  "category": "aviation",
+  "docs": "https://aviationweather.gov/data/api/",
+  "endpoint": "https://aviationweather.gov/api/data/isigmet?format=json",
+  "dataType": "SIGMET JSON with polygons",
+  "coverage": "Global; Sydney is in YMMM FIR",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "100 req/min (AWC API page)",
+  "updateFrequency": "on issue",
+  "observedLatency": "<1 s",
+  "license": "US government work",
+  "class": "live",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200, 95 kB, 108 SIGMETs worldwide, 13 for YMMM/YBBB (TS, mountain wave, icing)"
+  },
+  "limitations": "The US airsigmet endpoint used in Boston carries nothing for Australia; switch to isigmet. Filter by polygon intersecting the Sydney box.",
+  "replaces": [
+   "nws-sigmet"
+  ],
+  "match": "equivalent",
+  "adapterWork": "same AWC client, isigmet endpoint, polygon filter"
+ },
+ {
+  "id": "awc-metar-taf-sydney",
+  "name": "AWC METAR/TAF for YSSY, YSRI (YSBK listed)",
+  "provider": "NWS Aviation Weather Center (relaying BoM)",
+  "category": "aviation",
+  "docs": "https://aviationweather.gov/data/api/",
+  "endpoint": "https://aviationweather.gov/api/data/metar?ids=YSSY,YSBK,YSRI,YSCN&format=json",
+  "dataType": "METAR/TAF JSON",
+  "coverage": "Global",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "100 req/min",
+  "updateFrequency": "half-hourly METAR, 6-hourly TAF",
+  "observedLatency": "<1 s",
+  "license": "US government work (BoM-originated observations)",
+  "class": "live",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200: METAR YSSY 030600Z AUTO 03022KT 31/15 Q1009 and YSRI 030600Z; TAF YSSY issued 05:08Z, YSRI 05:10Z; YSBK listed as a METAR station but returned no report in 6 h; YSCN none"
+  },
+  "limitations": "Bankstown reports missing at test. Wind direction gives a cross-check for runway mode.",
+  "replaces": [],
+  "match": "new",
+  "adapterWork": "same AWC client; ids list"
+ },
+ {
+  "id": "drone-rules-map",
+  "name": "Drone Data Map: local drone rules (parks, marine parks, prisons)",
+  "provider": "Dept of Infrastructure (Australian Government)",
+  "category": "aviation",
+  "docs": "https://www.drones.gov.au/policies-and-programs/initiatives/drone-rule-digitisation",
+  "endpoint": "https://spatial.infrastructure.gov.au/server/rest/services/Hosted/Drone_Rules_Australia_csv/FeatureServer/2/query",
+  "dataType": "ArcGIS FeatureServer: rules table joined by pa_id to CAPAD polygons",
+  "coverage": "Australia",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "none stated",
+  "updateFrequency": "ad hoc (last edit 2026-05)",
+  "observedLatency": "<1 s",
+  "license": "Not stated on the ArcGIS items; department asks developers to contact it before integrating",
+  "class": "static",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200: 38 NSW rule rows; CAPAD_2022_Terrestrial layer has 25 protected-area polygons in the Sydney box"
+  },
+  "limitations": "Local land-manager rules, not airspace ceilings. Airspace ceilings near aerodromes (Airservices Digital Facilities Maps, Sydney included) are limited to CASA RPAS Digital Platform participants; CASA points the public to verified apps (OpenSky by Wing, etc.) with no open feed.",
+  "replaces": [
+   "faa-uas"
+  ],
+  "match": "partial",
+  "adapterWork": "new ArcGIS join (rules table + CAPAD polygons); bake, not poll"
+ },
+ {
+  "id": "opensky-sydney",
+  "name": "OpenSky Network states over Sydney",
+  "provider": "OpenSky Network",
+  "category": "aviation",
+  "docs": "https://openskynetwork.github.io/opensky-api/rest.html",
+  "endpoint": "https://opensky-network.org/api/states/all?lamin=-34.10&lomin=150.85&lamax=-33.60&lomax=151.40",
+  "dataType": "State vectors JSON",
+  "coverage": "Global; receiver coverage good over Sydney",
+  "auth": "none for limited anonymous use (OAuth2 client for more credits)",
+  "pricing": "free",
+  "rateLimit": "anonymous credit budget (400/day at Boston test)",
+  "updateFrequency": "10 s anonymous",
+  "observedLatency": "0.99 s",
+  "license": "Research and non-commercial use (OpenSky terms)",
+  "class": "live",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200, 3.7 kB, 29 states inside the Sydney box"
+  },
+  "limitations": "No owner/flag data, so cannot be privacy-filtered; too few credits for continuous polling.",
+  "replaces": [
+   "opensky"
+  ],
+  "match": "same-source",
+  "adapterWork": "none unless used; bbox params"
+ },
+ {
+  "id": "ourairports-sydney",
+  "name": "OurAirports airports and runways (YSSY, YSBK, YSRI, YSCN)",
+  "provider": "OurAirports",
+  "category": "aviation",
+  "docs": "https://ourairports.com/data/",
+  "endpoint": "https://davidmegginson.github.io/ourairports-data/runways.csv",
+  "dataType": "CSV",
+  "coverage": "Global",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "none stated",
+  "updateFrequency": "nightly",
+  "observedLatency": "<2 s",
+  "license": "Public domain",
+  "class": "static",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200, runways.csv 4.1 MB; YSSY 07/25, 16L/34R, 16R/34L and YSBK 11L/29R, 11C/29C, 11R/29L present with threshold coordinates"
+  },
+  "limitations": "Community data. No open official runway geometry: Airservices sells airspace/aerodrome data (AUD 1,950-5,950 per product).",
+  "replaces": [
+   "ourairports",
+   "faa-runways-arcgis"
+  ],
+  "match": "same-source",
+  "adapterWork": "none; runway inference uses YSSY rows"
+ },
+ {
+  "id": "syd-flight-board",
+  "name": "Sydney Airport arrivals and departures board",
+  "provider": "Sydney Airport Corporation (SACL)",
+  "category": "aviation",
+  "docs": "https://www.sydneyairport.com.au/info-sheet/terms",
+  "endpoint": "https://www.sydneyairport.com.au/_a/flights/?query=&flightType=arrival&terminalType=domestic&date=2026-12-03&sortColumn=scheduled_time&ascending=true&showAll=false",
+  "dataType": "JSON (undocumented)",
+  "coverage": "SYD domestic and international, arrivals and departures",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "none stated",
+  "updateFrequency": "minutes",
+  "observedLatency": "<1 s",
+  "license": "Same SACL terms: no automated retrieval or republishing without written permission",
+  "class": "live",
+  "status": "restricted",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200, 51 kB: 120 domestic arrivals (86 On Time, 29 Arrived, 3 Landed, 2 Cancelled); 116 international departures"
+  },
+  "limitations": "Unlike Massport (bot wall), it answers plainly, but the terms forbid scraping. Cancellations here are the best live delay signal Sydney has.",
+  "replaces": [],
+  "match": "new",
+  "adapterWork": "new parser; only with SACL permission"
+ },
+ {
+  "id": "syd-security-wait-times",
+  "name": "Sydney Airport live security wait times by terminal",
+  "provider": "Sydney Airport Corporation (SACL)",
+  "category": "aviation",
+  "docs": "https://www.sydneyairport.com.au/info-sheet/terms",
+  "endpoint": "https://www.sydneyairport.com.au/_a/security-wait-times",
+  "dataType": "JSON (undocumented, behind official site)",
+  "coverage": "SYD T1, T2, T3",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "none stated",
+  "updateFrequency": "~1-2 min",
+  "observedLatency": "refresh time 17:40-17:42 AEDT at 17:43 test",
+  "license": "SACL website terms: cl. 3.3.8 forbids automated retrieval/scraping; 3.3.9 forbids republishing without express written permission ('not unreasonably withheld'); copyright page allows non-commercial use with acknowledgement",
+  "class": "live",
+  "status": "restricted",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200, 370 B: T1 2 min, T2 0 min, T3 0 min"
+  },
+  "limitations": "Live queue minutes, better than TSA's statistical pattern, but terms bar automated use without written permission. Ask SACL first.",
+  "replaces": [
+   "tsa-waits"
+  ],
+  "match": "equivalent",
+  "adapterWork": "tiny JSON parser once permission is granted"
+ },
+ {
+  "id": "vrs-standing-data-au",
+  "name": "Callsign routes (Virtual Radar Server) for Australian carriers",
+  "provider": "Virtual Radar Server community",
+  "category": "aviation",
+  "docs": "https://github.com/vradarserver/standing-data",
+  "endpoint": "https://raw.githubusercontent.com/vradarserver/standing-data/main/routes/schema-01/Q/QFA-all.csv",
+  "dataType": "Per-airline route CSV",
+  "coverage": "Global",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "GitHub raw limits",
+  "updateFrequency": "community, irregular",
+  "observedLatency": "<1 s",
+  "license": "CC0 1.0",
+  "class": "static",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200: QFA 1,907 routes (658 with YSSY), VOZ 1,642 (548), JST 856 (282), QLK 1,149 (416), RXA 727 (390); these 5 prefixes cover most of the 49 aircraft seen"
+  },
+  "limitations": "Schedules, not filed plans; detour check still needed.",
+  "replaces": [
+   "vrs-standing-data"
+  ],
+  "match": "same-source",
+  "adapterWork": "none; prefixes load on demand"
+ }
+]

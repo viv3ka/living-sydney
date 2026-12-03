@@ -1,0 +1,467 @@
+[
+ {
+  "id": "cos-light-poles",
+  "name": "City of Sydney light poles and smart poles",
+  "provider": "City of Sydney",
+  "category": "Geodata",
+  "docs": "https://data.cityofsydney.nsw.gov.au/",
+  "endpoint": "https://services1.arcgis.com/cNVyNtjGVZybOQWZ/arcgis/rest/services/Light_poles/FeatureServer/0/query?where=1%3D1&outFields=*&outSR=4326&f=geojson",
+  "dataType": "Pole points with material, height, light count (Smart_poles and Lights layers too)",
+  "coverage": "City of Sydney LGA only",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "2,000 records per page",
+  "updateFrequency": "Occasional (Light poles edited ~2026-11; Lights 2025-04)",
+  "license": "CC BY 4.0 (hub item licence)",
+  "class": "static",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "Light_poles count 9,925 (sample: aluminium, 8 m); Smart_poles 3,126; Lights 9,451"
+  },
+  "limitations": "Council-owned poles only; most Sydney streetlights belong to Ausgrid/Endeavour, whose inventories are not open. TfNSW/Ausgrid CSV rejected (see record). Elsewhere draw representative lamps along roads as in Boston",
+  "replaces": [
+   "boston-streetlights"
+  ],
+  "match": "partial",
+  "adapterWork": "Merge Light_poles + Smart_poles into streetlights.csv (lon,lat) for bake.py"
+ },
+ {
+  "id": "cos-trees",
+  "name": "City of Sydney trees",
+  "provider": "City of Sydney",
+  "category": "Geodata",
+  "docs": "https://data.cityofsydney.nsw.gov.au/",
+  "endpoint": "https://services1.arcgis.com/cNVyNtjGVZybOQWZ/arcgis/rest/services/Trees/FeatureServer/0/query?where=1%3D1&outFields=*&outSR=4326&f=geojson",
+  "dataType": "Tree points: species, common name, height, canopy width, DBH, age, status",
+  "coverage": "City of Sydney LGA only (park and street trees)",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "2,000 records per page",
+  "updateFrequency": "Frequent (last edit ~2026-12-01)",
+  "license": "CC BY 4.0 (hub item licence)",
+  "class": "static",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "count 49,589; sample: Araucaria bidwillii 23 m, canopy 8 m"
+  },
+  "limitations": "One LGA of ~30 in the box; no other council inventory found quickly. NSW Greater Sydney canopy 2024/25 is CC BY-NC-ND (see separate record)",
+  "replaces": [
+   "bprd-trees"
+  ],
+  "match": "equivalent",
+  "adapterWork": "Paged ArcGIS query to CSV/GeoJSON; feed species/height into tree placement inside the LGA"
+ },
+ {
+  "id": "elvis-nsw-dem-1m",
+  "name": "NSW Spatial Services 1 m LiDAR DEM tiles (via ELVIS)",
+  "provider": "NSW Spatial Services (DCS) via Geoscience Australia ELVIS",
+  "category": "Geodata",
+  "docs": "https://elevation.fsdf.org.au/",
+  "endpoint": "https://nsw-elvis.s3-ap-southeast-2.amazonaws.com/elevation/1m-dem/z56/<project>/<tile>_1m.tif",
+  "dataType": "Bare-earth DEM GeoTIFF, 1 m, 2x2 km tiles, AHD, MGA56",
+  "coverage": "Whole box: 1,266 tiles, 21.7 GB (all vintages); same 2019-2020 newest captures as the point clouds",
+  "auth": "S3 Requester Pays (AWS credentials) or ELVIS web order by email",
+  "pricing": "Free data; S3 transfer billed to requester if scripted",
+  "rateLimit": "None published",
+  "updateFrequency": "Static per capture",
+  "license": "CC BY 4.0 (NSW Spatial Services)",
+  "class": "historical",
+  "status": "needs-key",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "Catalogue lists e.g. Sydney202006-LID1-AHD_3146262_56_0002_0002_1m.tif (21.2 MB, modified 2023-07-18); anonymous HEAD/GET 403 Requester Pays"
+  },
+  "limitations": "Also listed: GA 5 m LiDAR mosaics GeorgesRiverMosaic (305 MB GeoTIFF, 2011-2021) and HawkesburyRiverMosaic (3.77 GB VRT zip) in the ga-elvis bucket, same Requester Pays access. The keyless NSW 5 m ImageServer is enough for the 31 m grid.",
+  "replaces": [
+   "usgs-3dep-dtm"
+  ],
+  "match": "equivalent",
+  "adapterWork": "fetch via aws s3 cp --request-payer; rasters.py already reprojects any CRS (tiles are EPSG:7856/28356); filter by project name instead of 'Sndy_CMPG_2013'"
+ },
+ {
+  "id": "elvis-nsw-lidar-pointcloud",
+  "name": "NSW Spatial Services LiDAR point clouds (via ELVIS)",
+  "provider": "NSW Spatial Services (DCS) via Geoscience Australia ELVIS",
+  "category": "Geodata",
+  "docs": "https://elevation.fsdf.org.au/",
+  "endpoint": "https://api.elevation.fsdf.org.au/elevation/downloadables?polygon=POLYGON((150.85 -34.10,151.40 -34.10,151.40 -33.60,150.85 -33.60,150.85 -34.10)) ; files at https://nsw-elvis.s3-ap-southeast-2.amazonaws.com/elevation/lidar/z56/<project>/<tile>.laz",
+  "dataType": "Classified LAZ point clouds (C3, AHD), 2x2 km tiles, MGA zone 56",
+  "coverage": "604 distinct 2 km tiles over the box; newest capture 2020 for 415 tiles, 2019 for 182, 2011/2013 for 7 (projects Sydney202004/05/06, Sydney201906, Penrith201904/06, Penrith202004/06, PortHacking202004, Wollongong201906/202004)",
+  "auth": "Catalogue API: none, but CloudFront answered 403 to a plain scripted request (works from the ELVIS page). Files: S3 Requester Pays bucket, so a script needs AWS credentials + request-payer header; otherwise ELVIS web order with an emailed link",
+  "pricing": "Free data; scripted S3 download bills data transfer to the requester's AWS account",
+  "rateLimit": "None published",
+  "updateFrequency": "Static per capture (2019-2020 newest here)",
+  "observedLatency": "Catalogue JSON for the box: 4.97 MB, 54 ms (from browser)",
+  "license": "CC BY 4.0 (NSW Spatial Services; ELVIS shows CC BY for NSW)",
+  "class": "historical",
+  "status": "needs-key",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "Catalogue 200 from the ELVIS page: 1,267 LAZ tiles, 135.4 GB all vintages (~113 GB for 2019-20 projects). Direct GET of a tile: HTTP 403 'Anonymous users cannot invoke requests against Requester Pays buckets'. curl to the catalogue API: 403 CloudFront 'Request blocked'"
+  },
+  "limitations": "No nDSM/HAG product is published for NSW: height above ground must be computed from the points (first-return DSM minus ground). Large: a 2020 tile is up to 184 MB. Captures predate 2021 towers (e.g. some Barangaroo/Parramatta buildings).",
+  "replaces": [
+   "usgs-lidar-2021",
+   "usgs-3dep-hag"
+  ],
+  "match": "partial",
+  "adapterWork": "New fetch step replacing fetch_hag.py: list tiles from ELVIS catalogue (or a saved list), download with aws s3 cp --request-payer requester, then a PDAL/laspy step to grid 2 m HAG (max first return minus DTM) into the existing *hag*.tif slot for rasters.py"
+ },
+ {
+  "id": "geoscape-buildings",
+  "name": "Geoscape Buildings (footprints with heights)",
+  "provider": "Geoscape Australia (NSW whole-of-government licence via Spatial Services)",
+  "category": "Geodata",
+  "docs": "https://www.spatial.nsw.gov.au/news/dcs_spatial_services_secures_new_geoscape_datasets_for_whole-of-government_access",
+  "dataType": "Building polygons with height, roof material, area, volume",
+  "coverage": "Australia",
+  "auth": "Licensed",
+  "pricing": "Commercial; free only to NSW government agencies",
+  "rateLimit": "n/a",
+  "updateFrequency": "Periodic releases",
+  "license": "Geoscape commercial licence",
+  "class": "static",
+  "status": "restricted",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "Not tested: no public endpoint"
+  },
+  "limitations": "Best Sydney-wide building heights but not open. City of Sydney's 3D massing model is AAM-licensed and not releasable (Right to Know response)",
+  "replaces": [
+   "boston-3d-model",
+   "boston-roofprints"
+  ],
+  "match": "partial",
+  "adapterWork": "n/a"
+ },
+ {
+  "id": "google-open-buildings",
+  "name": "Google Open Buildings (v3 / 2.5D Temporal)",
+  "provider": "Google Research",
+  "category": "Geodata",
+  "docs": "https://sites.research.google/gr/open-buildings/",
+  "dataType": "Footprints; 2.5D heights",
+  "coverage": "Africa, South and South-East Asia, Latin America, Caribbean",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "n/a",
+  "updateFrequency": "Occasional",
+  "license": "CC BY 4.0 or ODbL 1.0",
+  "class": "static",
+  "status": "rejected",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "Docs page: Australia not covered"
+  },
+  "limitations": "No Australian coverage",
+  "replaces": [
+   "microsoft-buildings"
+  ],
+  "match": "partial",
+  "adapterWork": "n/a"
+ },
+ {
+  "id": "gsr-tree-canopy-2024-25",
+  "name": "Greater Sydney Region Tree Canopy 2024/25",
+  "provider": "NSW DCCEEW (SEED), data by ArborCarbon",
+  "category": "Geodata",
+  "docs": "https://datasets.seed.nsw.gov.au/dataset/greater-sydney-region-tree-canopy-202425",
+  "endpoint": "https://datasets.seed.nsw.gov.au/dataset/74f9b9a6-cb11-4ec9-abc5-575cc7a05fa2/resource/02f46b08-0ba8-4b51-97bb-48e56c8d623b/download/gsr_2024_canopy_gda2020.zip",
+  "dataType": "Tree canopy (>3 m) cover from 2024/25 aerial imagery",
+  "coverage": "Greater Sydney metropolitan urban and rural area",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "n/a",
+  "updateFrequency": "Per survey (2019, 2022, 2024/25)",
+  "license": "CC BY-NC-ND 4.0 (2022 raster: 'OEH licence'); only mesh-block/hex summaries are CC BY 4.0",
+  "class": "historical",
+  "status": "restricted",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "SEED catalogue 200; zip listed at 915 MB (not downloaded)"
+  },
+  "limitations": "Licence trap: NoDerivatives blocks baking it into the model; height-stratified layers and tree points are for councils only",
+  "replaces": [
+   "usgs-3dep-hag"
+  ],
+  "match": "partial",
+  "adapterWork": "n/a unless the licence changes; Meta canopy height is the open alternative"
+ },
+ {
+  "id": "meta-canopy-height-1m",
+  "name": "Meta/WRI global canopy height 1 m (v1)",
+  "provider": "Meta Data for Good / World Resources Institute (AWS Open Data)",
+  "category": "Geodata",
+  "docs": "https://registry.opendata.aws/dataforgood-fb-forests/",
+  "endpoint": "https://dataforgood-fb-data.s3.amazonaws.com/forests/v1/alsgedi_global_v6_float/chm/{311230130,311230131,311230132,311230133}.tif",
+  "dataType": "Canopy height GeoTIFF, uint8 metres, 1.19 m, EPSG:3857, z9 quadkey tiles",
+  "coverage": "Global; four tiles cover the box (59 MB to 938 MB, ~1.95 GB total)",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "None published",
+  "updateFrequency": "Static (files dated 2024-04-10; Maxar imagery 2009-2020)",
+  "observedLatency": "Range reads via /vsicurl worked",
+  "license": "CC BY 4.0",
+  "class": "historical",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HEAD 200 for all four tiles; tile 311230133 sampled: CBD towers p99 = 2 m (buildings masked), Centennial Park and Royal Botanic Garden p95-p99 = 12-16 m"
+  },
+  "limitations": "Trees only (buildings read ~0), ML estimate, imagery date varies by area; striped TIFF without overviews (not a true COG), so whole-tile download is simpler",
+  "replaces": [
+   "usgs-3dep-hag"
+  ],
+  "match": "partial",
+  "adapterWork": "Use as the canopy source for bake.py tree placement (local maxima) instead of LiDAR HAG; buildings still need heights from Overture/OSM or the ELVIS point cloud"
+ },
+ {
+  "id": "nsw-5m-elevation-imageserver",
+  "name": "NSW 5 m Elevation ImageServer",
+  "provider": "NSW Spatial Services (DCS)",
+  "category": "Geodata",
+  "docs": "https://maps.six.nsw.gov.au/arcgis/rest/services/public/NSW_5M_Elevation/ImageServer",
+  "endpoint": "https://maps.six.nsw.gov.au/arcgis/rest/services/public/NSW_5M_Elevation/ImageServer/exportImage?bbox=16832000,-4011000,16833000,-4010000&bboxSR=3857&size=200,200&format=tiff&pixelType=F32&f=image",
+  "dataType": "Float32 elevation (AHD) via exportImage/identify; 5 m posts",
+  "coverage": "All of NSW (whole box)",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "None published; maxImageWidth 15000, maxImageHeight 4100",
+  "updateFrequency": "Static (copyright 'DFSI 2019')",
+  "observedLatency": "exportImage 200x200: 2.3 s; identify: 21 s (slow first call)",
+  "license": "CC BY 4.0 (Spatial Services web services terms); credit State of NSW (Spatial Services)",
+  "class": "static",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200 image/tiff 263 kB; CBD 1 km square reads 0.1-42.6 m, smooth (bare earth, no towers); identify at Town Hall 21.4 m"
+  },
+  "limitations": "Derived from stereo imagery, coarser and noisier than LiDAR; data.gov.au notes the GDA94 services are being retired in favour of GDA2020 ones, so the URL may move",
+  "replaces": [
+   "usgs-3dep-dtm",
+   "terrarium"
+  ],
+  "match": "equivalent",
+  "adapterWork": "New small fetch script: tile the box into exportImage requests (EPSG:3857 or 4326, F32 TIFF), write *dtm*.tif for rasters.py; no key, no point-cloud step"
+ },
+ {
+  "id": "nsw-bathymetry-mosaic",
+  "name": "NSW bathymetry from multibeam and marine LiDAR surveys",
+  "provider": "NSW DCCEEW (SEED)",
+  "category": "Geodata",
+  "docs": "https://datasets.seed.nsw.gov.au/dataset/nsw-bathymetry-sourced-from-multibeam-and-marine-lidar-surveys",
+  "endpoint": "https://datasets.seed.nsw.gov.au/dataset/aa8f268e-a23d-4d27-b046-f60c45f8349b/resource/2ef6c816-04b1-4aa7-9f06-e727b9c0cdd9/download/bathymetrymosaic_marinelidar_mbes.zip ; https://mapprod3.environment.nsw.gov.au/arcgis/rest/services/Marine/NSW_Bathymetry/MapServer",
+  "dataType": "Depth DEM (AHD) mosaic: 2018 marine LiDAR over multibeam since 2005; MGA56",
+  "coverage": "NSW coast, bays and lower estuaries incl. Sydney Harbour and Botany Bay",
+  "auth": "none (download redirects to a presigned S3 URL)",
+  "pricing": "free",
+  "rateLimit": "None published",
+  "updateFrequency": "As new surveys are added (metadata modified 2026-10-01; zip dated 2023-09-22)",
+  "license": "CC BY 4.0",
+  "class": "static",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "Zip: 302 then 206 range, 1,686,561,321 bytes. MapServer identify: Sydney Harbour (151.23,-33.855) -13.77 m; Botany Bay -4.76 m; Parramatta River at Gladesville NoData"
+  },
+  "limitations": "Statewide 1.7 GB zip; MapServer has no exportImage (identify only). Upper Parramatta/Lane Cove rivers not covered. Not for navigation. Also on ELVIS (DCCEEW): 5 m topo-bathy DEMs SydneyHarbour2018/SydneySouth2018 and 656 marine LiDAR LAZ tiles (9.2 GB), Requester Pays",
+  "replaces": [],
+  "match": "new",
+  "adapterWork": "New bake input: clip the mosaic to the box, sample harbour depth into the sea shader (depth tint) and the height grid below water"
+ },
+ {
+  "id": "nsw-suburbs-lgas",
+  "name": "NSW suburb and LGA boundaries (Administrative Boundaries Theme)",
+  "provider": "NSW Spatial Services (DCS)",
+  "category": "Geodata",
+  "docs": "https://portal.spatial.nsw.gov.au/server/rest/services/NSW_Administrative_Boundaries_Theme/FeatureServer",
+  "endpoint": "https://portal.spatial.nsw.gov.au/server/rest/services/NSW_Administrative_Boundaries_Theme/FeatureServer/2/query?where=1%3D1&geometry=150.85,-34.10,151.40,-33.60&geometryType=esriGeometryEnvelope&inSR=4326&outFields=suburbname,postcode&outSR=4326&f=geojson",
+  "dataType": "Suburb (locality) polygons; layer 8 = LGAs",
+  "coverage": "All NSW; 561 suburbs and 31 LGAs (incl. 'Unincorporated - Sydney Harbour Area' and Botany Bay area) intersect the box",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "maxRecordCount 2000",
+  "updateFrequency": "Ongoing (per-feature lastupdate)",
+  "observedLatency": "GeoJSON for the box 1.09 MB in 1.0 s",
+  "license": "CC BY 4.0 per Spatial Services web services terms (data.nsw lists 'not specified')",
+  "class": "static",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200, 561 features (ABBOTSBURY ... ), GeoJSON 1,087,956 bytes"
+  },
+  "limitations": "Gazetted localities, larger than resident-drawn neighbourhoods. Alternative: ABS SAL 2021 (geo.abs.gov.au/arcgis/rest/services/ASGS2021/SAL/MapServer/0, 548 in box, CC BY 4.0)",
+  "replaces": [
+   "boston-neighborhoods"
+  ],
+  "match": "equivalent",
+  "adapterWork": "Same bake.py HOODS loader; property 'suburbname' (title-case it)"
+ },
+ {
+  "id": "openfreemap-sydney",
+  "name": "OpenFreeMap vector tiles",
+  "provider": "OpenFreeMap",
+  "category": "Geodata",
+  "docs": "https://openfreemap.org/",
+  "endpoint": "https://tiles.openfreemap.org/planet",
+  "dataType": "Vector tiles",
+  "coverage": "World",
+  "auth": "None",
+  "pricing": "Free",
+  "rateLimit": "None published",
+  "updateFrequency": "Occasional",
+  "observedLatency": "TileJSON 5.4 s",
+  "license": "ODbL",
+  "class": "static",
+  "status": "rejected",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "TileJSON HTTP 200, 19 kB"
+  },
+  "limitations": "Still not needed: the city is baked from source data",
+  "replaces": [
+   "openfreemap"
+  ],
+  "match": "same-source",
+  "adapterWork": "n/a"
+ },
+ {
+  "id": "osm-nsw-extract",
+  "name": "OpenStreetMap NSW extract (openstreetmap.fr)",
+  "provider": "OpenStreetMap contributors / OpenStreetMap France",
+  "category": "Geodata",
+  "docs": "https://download.openstreetmap.fr/extracts/oceania/australia/",
+  "endpoint": "https://download.openstreetmap.fr/extracts/oceania/australia/new_south_wales-latest.osm.pbf",
+  "dataType": "Streets, rail, land use, water, places, POIs (PBF)",
+  "coverage": "New South Wales (covers the whole box)",
+  "auth": "None",
+  "pricing": "Free",
+  "rateLimit": "None published",
+  "updateFrequency": "Daily (state.txt timestamp 2026-12-03T00:45Z)",
+  "license": "ODbL 1.0, attribution required",
+  "class": "static",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HEAD 200, 309,143,689 bytes, Last-Modified 2026-12-03 00:47 GMT"
+  },
+  "limitations": "Geofabrik has no NSW sub-extract: only australia-latest.osm.pbf (HEAD 200, 979 MB, 2026-12-02). BBBike Sydney.osm.pbf (58 MB, 2026-11-28) is cut at 150.83-151.33, -34.06 to -33.68, so it misses the northern beaches north of Mona Vale and Bundeena/Kurnell edges",
+  "replaces": [
+   "osm-geofabrik"
+  ],
+  "match": "equivalent",
+  "adapterWork": "Same osm_extract.py, new PBF URL; same size class as the Massachusetts file (312 MB)"
+ },
+ {
+  "id": "overture-buildings-sydney",
+  "name": "Overture Maps buildings (Sydney box)",
+  "provider": "Overture Maps Foundation",
+  "category": "Geodata",
+  "docs": "https://docs.overturemaps.org/guides/buildings/",
+  "endpoint": "s3://overturemaps-us-west-2/release/2026-11-18.0/theme=buildings/type=building/",
+  "dataType": "Building footprints with height/num_floors where known",
+  "coverage": "Box: 911,760 footprints (634,536 Microsoft ML, 277,224 OSM)",
+  "auth": "None",
+  "pricing": "Free",
+  "rateLimit": "None published",
+  "updateFrequency": "Monthly",
+  "observedLatency": "DuckDB bbox count over S3: 95 s",
+  "license": "ODbL 1.0 (Overture buildings theme)",
+  "class": "static",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "606,815 of 911,760 carry height (66.6%): Microsoft 506,151 (p10-p99 3.2-7.1 m, max 27 m), OSM 100,664 (max 263 m) + 37,591 num_floors. Tight CBD box: 1,134 OSM buildings, 89 heights, 795 num_floors"
+  },
+  "limitations": "Microsoft heights are ML estimates capped near 27 m, so towers must come from OSM height/levels or LiDAR; CBD has good OSM building:levels coverage (70%)",
+  "replaces": [
+   "overture-buildings",
+   "microsoft-buildings"
+  ],
+  "match": "same-source",
+  "adapterWork": "fetch_overture.py: change bbox to xmin 150.83, xmax 151.42, ymin -34.12, ymax -33.58; prefer OSM height > num_floors*3.2 > LiDAR > Microsoft"
+ },
+ {
+  "id": "overture-water-sydney",
+  "name": "Overture Maps base: water (Sydney box)",
+  "provider": "Overture Maps Foundation",
+  "category": "Geodata",
+  "docs": "https://docs.overturemaps.org/guides/base/",
+  "endpoint": "s3://overturemaps-us-west-2/release/2026-11-18.0/theme=base/type=water/",
+  "dataType": "Ocean and inland water polygons",
+  "coverage": "Box: 3 ocean polygons, 15,992 human_made, 940 water, 286 river, ...",
+  "auth": "None",
+  "pricing": "Free",
+  "rateLimit": "None published",
+  "updateFrequency": "Monthly",
+  "license": "ODbL 1.0",
+  "class": "static",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "Point tests: Farm Cove, Middle Harbour, Parramatta and Lane Cove rivers are NOT in any ocean polygon; they sit in subtype water 'Port Jackson'/'Sydney Harbour'/'Middle Harbour'/'North Harbour' and river 'Parramatta River'/'Lane Cove River' (is_salt null). Botany Bay and Pittwater are ocean"
+  },
+  "limitations": "The OSM coastline closes at the Heads, so the harbour is inland water to Overture. Treating only subtype='ocean' as sea would make the harbour a lake.",
+  "replaces": [
+   "overture-water"
+  ],
+  "match": "same-source",
+  "adapterWork": "fetch_overture.py bbox change; shore.py and bake.py must union ocean with named estuary polygons (Port Jackson, Sydney Harbour, Middle/North Harbour, Parramatta River, Lane Cove River, Port Hacking, Georges River, Pittwater, Botany Bay)"
+ },
+ {
+  "id": "terrarium-sydney",
+  "name": "Terrain Tiles (Terrarium)",
+  "provider": "Mapzen / AWS Open Data",
+  "category": "Geodata",
+  "docs": "https://registry.opendata.aws/terrain-tiles/",
+  "endpoint": "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/13/7536/4915.png",
+  "dataType": "Elevation tiles (PNG, Terrarium encoding)",
+  "coverage": "Global; box = z13 x 7528-7541, y 4908-4922",
+  "auth": "None",
+  "pricing": "Free",
+  "rateLimit": "None published",
+  "updateFrequency": "Occasional",
+  "license": "Open, attribution required (sources incl. SRTM, GA, etc.)",
+  "class": "static",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200, 56 kB; decoded -8 to 119 m over the CBD tile, 12% below 0 (harbour)"
+  },
+  "limitations": "No real harbour bathymetry (water near 0 m); coarse",
+  "replaces": [
+   "terrarium"
+  ],
+  "match": "same-source",
+  "adapterWork": "None: fill_dtm.py works unchanged once geo.py has the Sydney frame"
+ },
+ {
+  "id": "tfnsw-ausgrid-streetlights",
+  "name": "Ausgrid - TfNSW street light locations",
+  "provider": "Transport for NSW / Ausgrid",
+  "category": "Geodata",
+  "docs": "https://opendata.transport.nsw.gov.au/dataset/street-light-location",
+  "endpoint": "https://opendata.transport.nsw.gov.au/data/dataset/a4ff969f-7b1a-4085-af93-3bbf45f13b70/resource/a579674a-d998-4ff4-b36a-fc1c2e0821f7/download/transport-for-nsw-street-light-locations.csv",
+  "dataType": "CSV of lamps with lamp/luminaire/support type",
+  "coverage": "TfNSW-paid lights in the Ausgrid area",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "n/a",
+  "updateFrequency": "Last updated 2023-08-21",
+  "license": "Creative Commons Attribution (per TfNSW hub)",
+  "class": "static",
+  "status": "rejected",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200, 248,875 bytes, 1,509 rows; only 139 inside the box with coordinates (1,192 rows have none)"
+  },
+  "limitations": "Too sparse to be useful",
+  "replaces": [
+   "boston-streetlights"
+  ],
+  "match": "partial",
+  "adapterWork": "n/a"
+ }
+]

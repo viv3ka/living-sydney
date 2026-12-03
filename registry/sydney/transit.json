@@ -1,0 +1,397 @@
+[
+ {
+  "id": "city-of-sydney-bike-share-parking",
+  "name": "Bike share parking (dockless e-bike bays)",
+  "provider": "City of Sydney",
+  "category": "transit",
+  "docs": "https://data.cityofsydney.nsw.gov.au/",
+  "endpoint": "https://services1.arcgis.com/cNVyNtjGVZybOQWZ/arcgis/rest/services/Bike_share_parking/FeatureServer/0/query?where=1%3D1&outFields=*&f=geojson",
+  "dataType": "ArcGIS FeatureServer (points: type, street, suburb, capacity)",
+  "coverage": "City of Sydney LGA only",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "none stated",
+  "updateFrequency": "as edited",
+  "observedLatency": "0.49 s HTTP",
+  "license": "CC BY 4.0 (hub item licence)",
+  "class": "static",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200, 370 bays (installed and approved)"
+  },
+  "limitations": "No live bikes. Sydney has no docked scheme; Lime has no public Sydney GBFS (data.lime.bike .../gbfs/sydney/gbfs.json 404 while /brussels/ 200) and the MobilityData GBFS catalogue lists no Australian system. Lime shares data with TfNSW privately (MaaS spec), not publicly.",
+  "replaces": [
+   "bluebikes"
+  ],
+  "match": "partial",
+  "adapterWork": "static layer only; Bluebikes adapter has nothing to read"
+ },
+ {
+  "id": "tfnsw-gtfs-complete",
+  "name": "TfNSW Timetables Complete GTFS (static)",
+  "provider": "Transport for NSW",
+  "category": "Geodata",
+  "docs": "https://opendata.transport.nsw.gov.au/dataset/timetables-complete-gtfs",
+  "endpoint": "https://opendata.transport.nsw.gov.au/data/dataset/d1f68d4f-b778-44df-9823-cf2fa922e47f/resource/67974f14-01bf-47b7-bfa5-c7f2f8a950ca/download/full_greater_sydney_gtfs_static_0.zip",
+  "dataType": "GTFS static incl. shapes.txt, pathways, levels",
+  "coverage": "All NSW operators: Sydney Trains (2), Metro (401), light rail (900), ferries (4), buses (700/712/714), NSW TrainLink (106), coaches (204/205)",
+  "auth": "none for this hub download (the api.transport.nsw.gov.au/v1/publictransport/timetables/complete/gtfs and per-mode /v1|v2/gtfs/schedule/* endpoints need the free apikey: 401 without)",
+  "pricing": "free",
+  "rateLimit": "None published for the file",
+  "updateFrequency": "Daily (Last-Modified 2026-12-02 17:45 GMT); also mirrored at files.mobilitydatabase.org/mdb-2449/latest.zip",
+  "license": "Creative Commons Attribution (TfNSW hub)",
+  "class": "static",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HEAD 200, 285,488,393 bytes; central directory read by range: shapes.txt 958 MB, stop_times 426 MB, trips 28 MB uncompressed; all 201,317 trips carry a shape_id in every route type"
+  },
+  "limitations": "Large (285 MB zip, ~1.4 GB unzipped); no MBTA-style route_patterns.txt; extended route_type codes, so bus is 700/712/714 not 3 One bundle covers every operator in Greater Sydney, so the separate Massachusetts regional, airport-shuttle and coach feeds have no separate counterpart.",
+  "replaces": [
+   "mbta-gtfs",
+   "mbta-shapes",
+   "mbta-stations",
+   "brockton-gtfs",
+   "mwrta-gtfs",
+   "massport-gtfs",
+   "rta-static"
+  ],
+  "match": "equivalent",
+  "adapterWork": "shapes.py: replace route_patterns.txt with most-frequent shape_id per route+direction, map extended route types; stations from stops.txt location_type=1; stream shapes.txt filtered to the box"
+ },
+ {
+  "id": "tfnsw-gtfsr-alerts-v2",
+  "name": "Public Transport - Realtime Alerts v2",
+  "provider": "Transport for NSW",
+  "category": "transit",
+  "docs": "https://opendata.transport.nsw.gov.au/dataset/public-transport-realtime-alerts-v2",
+  "endpoint": "https://api.transport.nsw.gov.au/v2/gtfs/alerts/{all|sydneytrains|metro|buses|ferries|lightrail|nswtrains|regionbuses}?format=json",
+  "dataType": "GTFS-realtime Alerts (protobuf, or JSON with format=json)",
+  "coverage": "All TfNSW operators; stop, trip and line level",
+  "auth": "free key (header 'Authorization: apikey <key>'), opendata.transport.nsw.gov.au account",
+  "pricing": "free",
+  "rateLimit": "free Open Data Hub key, Bronze plan: 5 req/s and 60,000 req/day per API; over-limit returns 403 'Account Over Rate/Quota Limit'",
+  "updateFrequency": "as issued; HEAD gives Last-Modified for change checks",
+  "observedLatency": "401 in ~0.07 s",
+  "license": "CC BY 4.0 (Open Data Hub 'Data Licence' page and CKAN licence cc-by; attribute Transport for NSW)",
+  "class": "live",
+  "status": "needs-key",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 401 on /v2/gtfs/alerts/all and /sydneytrains; spec v2-gtfs-alerts-swaggerprod lists 8 paths"
+  },
+  "limitations": "The /all description lists bus, ferry, light rail, metro and regional but not Sydney Trains: poll /all plus /sydneytrains. No separate lift API: lift outages come as alerts ('Lift Availability - <station>') attached to the parent station, so parse text.",
+  "replaces": [
+   "mbta-alerts"
+  ],
+  "match": "equivalent",
+  "adapterWork": "new parser (GTFS-R alerts, JSON variant avoids protobuf); stop coordinates from baked GTFS; lift outages by keyword"
+ },
+ {
+  "id": "tfnsw-gtfsr-trip-updates",
+  "name": "Public Transport - Realtime Trip Update (v1 + v2)",
+  "provider": "Transport for NSW",
+  "category": "transit",
+  "docs": "https://opendata.transport.nsw.gov.au/dataset/public-transport-realtime-trip-update-v2",
+  "endpoint": "https://api.transport.nsw.gov.au/v2/gtfs/realtime/{sydneytrains|metro|lightrail/innerwest} ; https://api.transport.nsw.gov.au/v1/gtfs/realtime/{buses|ferries/sydneyferries|ferries/MFF|lightrail/cbdandsoutheast|lightrail/parramatta|nswtrains|regionbuses/sydneysurrounds}",
+  "dataType": "GTFS-realtime protobuf (TripUpdate, incl. replacement vehicles and changed stopping patterns)",
+  "coverage": "All Sydney modes",
+  "auth": "free key (header 'Authorization: apikey <key>'), opendata.transport.nsw.gov.au account",
+  "pricing": "free",
+  "rateLimit": "free Open Data Hub key, Bronze plan: 5 req/s and 60,000 req/day per API; over-limit returns 403 'Account Over Rate/Quota Limit'",
+  "updateFrequency": "15 s (FAQ)",
+  "observedLatency": "401 in ~0.08 s",
+  "license": "CC BY 4.0 (Open Data Hub 'Data Licence' page and CKAN licence cc-by; attribute Transport for NSW)",
+  "class": "live",
+  "status": "needs-key",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 401 on v1 buses, v1/v2 sydneytrains, v2 metro; spec getrealtime_8.0 and getrealtime_v2_03 list the paths"
+  },
+  "limitations": "Needs the matching GTFS static (realtime timetables bundle, other researcher) to resolve stop/trip ids.",
+  "replaces": [
+   "mbta-gtfs-rt"
+  ],
+  "match": "equivalent",
+  "adapterWork": "same protobuf decoder as vehicle positions; join to baked GTFS stops"
+ },
+ {
+  "id": "tfnsw-gtfsr-vehicle-positions",
+  "name": "Public Transport - Realtime Vehicle Positions (v1 + v2)",
+  "provider": "Transport for NSW",
+  "category": "transit",
+  "docs": "https://opendata.transport.nsw.gov.au/dataset/public-transport-realtime-vehicle-positions-v2",
+  "endpoint": "https://api.transport.nsw.gov.au/v2/gtfs/vehiclepos/{sydneytrains|metro|lightrail/innerwest} ; https://api.transport.nsw.gov.au/v1/gtfs/vehiclepos/{buses|ferries/sydneyferries|ferries/MFF|lightrail/cbdandsoutheast|lightrail/parramatta|nswtrains|regionbuses/sydneysurrounds}",
+  "dataType": "GTFS-realtime protobuf (VehiclePosition); TfNSW 1007 extension .proto published; ?debug=true returns text format",
+  "coverage": "All Sydney modes: Sydney Trains, Metro, buses (all contract operators), Sydney Ferries, Manly Fast Ferry, 3 light rail lines, NSW TrainLink, regional buses",
+  "auth": "free key (header 'Authorization: apikey <key>'), opendata.transport.nsw.gov.au account",
+  "pricing": "free",
+  "rateLimit": "free Open Data Hub key, Bronze plan: 5 req/s and 60,000 req/day per API; over-limit returns 403 'Account Over Rate/Quota Limit'",
+  "updateFrequency": "15 s (Open Data Hub FAQ)",
+  "observedLatency": "401 replies in 0.07-0.17 s; payload latency not measured (no key)",
+  "license": "CC BY 4.0 (Open Data Hub 'Data Licence' page and CKAN licence cc-by; attribute Transport for NSW)",
+  "class": "live",
+  "status": "needs-key",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 401 JSON ErrorDetails 'calling application is unauthenticated' on all 14 vehiclepos paths tried (v1 and v2); the gateway returns 401 for any path under a registered prefix (also /nonsense), so the mode list comes from the published OpenAPI spec (v1 8.0 of 2025-10-28, v2_03 of 2025-10-13)"
+  },
+  "limitations": "Sydney Trains, Metro and Inner West Light Rail are v2 only (v1 spec no longer lists them). Buses are one large statewide-metro feed. Clip to bbox after decode.",
+  "replaces": [
+   "mbta-vehicles",
+   "mbta-gtfs-rt"
+  ],
+  "match": "equivalent",
+  "adapterWork": "new adapter: GTFS-R protobuf decoder (Boston adapter reads MBTA JSON:API), one fetch per feed path, key header; reuse vehicle rendering"
+ },
+ {
+  "id": "tfnsw-historical-gtfs-rt",
+  "name": "Historical GTFS and GTFS Realtime API",
+  "provider": "Transport for NSW",
+  "category": "transit",
+  "docs": "https://opendata.transport.nsw.gov.au/dataset/historical-gtfs-and-gtfs-realtime",
+  "endpoint": "POST https://api.transport.nsw.gov.au/v1/gtfs/historical (body: transportMode MET|FER, serviceName, schemaType TripUpdate|VehiclePosition|Timetable, fromDate, toDate)",
+  "dataType": "JSON list of daily file URLs (expire after 2 h)",
+  "coverage": "Sydney Metro from 2020-06, Sydney Ferries from 2019-12",
+  "auth": "free key (header 'Authorization: apikey <key>'), opendata.transport.nsw.gov.au account",
+  "pricing": "free",
+  "rateLimit": "free Open Data Hub key, Bronze plan: 5 req/s and 60,000 req/day per API; over-limit returns 403 'Account Over Rate/Quota Limit'; range at most 90 days",
+  "updateFrequency": "daily",
+  "observedLatency": "401 in ~0.1 s",
+  "license": "CC BY 4.0 (Open Data Hub 'Data Licence' page and CKAN licence cc-by; attribute Transport for NSW)",
+  "class": "historical",
+  "status": "needs-key",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "POST HTTP 401; GET returns 500 'method not allowed', confirming POST-only"
+  },
+  "limitations": "Metro and ferries only, no trains or buses; raw feed archives, not computed on-time metrics.",
+  "replaces": [
+   "mbta-lamp"
+  ],
+  "match": "partial",
+  "adapterWork": "offline analysis only, like LAMP"
+ },
+ {
+  "id": "tfnsw-location-facilities",
+  "name": "Public Transport - Location Facilities and Operators",
+  "provider": "Transport for NSW",
+  "category": "transit",
+  "docs": "https://opendata.transport.nsw.gov.au/dataset/public-transport-location-facilities-and-operators",
+  "endpoint": "https://opendata.transport.nsw.gov.au/data/dataset/25f006fd-d0fb-4a8e-bfda-7ea4033c1aeb/resource/e9d94351-f22d-46ea-b64d-10e7e238368a/download/locationfacilitydata.csv",
+  "dataType": "CSV: name, TSN, lat/lon, facilities, accessibility, modes",
+  "coverage": "NSW train stations, metro, light rail stops, wharves, interchanges",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "none stated (static download)",
+  "updateFrequency": "ad hoc (file last-modified 2026-11-13)",
+  "observedLatency": "0.57 s HTTP, 287 kB",
+  "license": "CC BY 4.0 (Open Data Hub 'Data Licence' page and CKAN licence cc-by; attribute Transport for NSW)",
+  "class": "static",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200, 287 kB, 797 records, 279 in box (167 stations, 52 light rail stops, 47 wharves, 13 other)"
+  },
+  "limitations": "Gateway API version deprecated; use the CKAN download. Station geometry/lines come from GTFS static (other researcher).",
+  "replaces": [
+   "mbta-stations"
+  ],
+  "match": "partial",
+  "adapterWork": "new static loader (CSV) or derive stations from baked GTFS stops with location_type=1; join TSN"
+ },
+ {
+  "id": "tfnsw-nswtrains-realtime",
+  "name": "NSW TrainLink regional trains realtime (nswtrains feeds)",
+  "provider": "Transport for NSW",
+  "category": "transit",
+  "docs": "https://opendata.transport.nsw.gov.au/dataset/public-transport-realtime-vehicle-positions",
+  "endpoint": "https://api.transport.nsw.gov.au/v1/gtfs/vehiclepos/nswtrains ; https://api.transport.nsw.gov.au/v1/gtfs/realtime/nswtrains",
+  "dataType": "GTFS-realtime protobuf",
+  "coverage": "NSW TrainLink regional trains and coaches (XPT, Xplorer) entering Sydney",
+  "auth": "free key (header 'Authorization: apikey <key>'), opendata.transport.nsw.gov.au account",
+  "pricing": "free",
+  "rateLimit": "free Open Data Hub key, Bronze plan: 5 req/s and 60,000 req/day per API; over-limit returns 403 'Account Over Rate/Quota Limit'",
+  "updateFrequency": "15 s (FAQ)",
+  "observedLatency": "401 in ~0.07 s",
+  "license": "CC BY 4.0 (Open Data Hub 'Data Licence' page and CKAN licence cc-by; attribute Transport for NSW)",
+  "class": "live",
+  "status": "needs-key",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 401 on both paths"
+  },
+  "limitations": "Intercity (Blue Mountains, Central Coast, South Coast) trains are in the sydneytrains v2 feed, not here. Official and CC BY, unlike Amtraker which needs permission.",
+  "replaces": [
+   "amtrak"
+  ],
+  "match": "equivalent",
+  "adapterWork": "drop the Amtraker adapter; same GTFS-R decoder as tfnsw-gtfsr-vehicle-positions"
+ },
+ {
+  "id": "tfnsw-on-time-running",
+  "name": "Buses - On-time Running (monthly)",
+  "provider": "Transport for NSW",
+  "category": "transit",
+  "docs": "https://opendata.transport.nsw.gov.au/dataset/buses-on-time-running",
+  "endpoint": "https://opendata.transport.nsw.gov.au/data/dataset/70484366-0990-4398-9b14-2a1885dae46b/resource/1c729804-50ea-44fb-9709-446bf157ce6f/download/otr-for-publishing-smbsct-v2_oct_2026.xlsx",
+  "dataType": "XLSX",
+  "coverage": "Sydney Metropolitan Bus Service Contract regions, 2010-",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "none stated",
+  "updateFrequency": "monthly (file name changes each month; resolve via CKAN package_show)",
+  "observedLatency": "fast",
+  "license": "CC BY 4.0 (Open Data Hub 'Data Licence' page and CKAN licence cc-by; attribute Transport for NSW)",
+  "class": "historical",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HEAD 200, 44.7 kB, last-modified 2026-11-23 (October 2026 results)"
+  },
+  "limitations": "Region-level monthly percentages. Train/ferry/light rail punctuality is on transport.nsw.gov.au report pages, not files.",
+  "replaces": [
+   "mbta-lamp"
+  ],
+  "match": "partial",
+  "adapterWork": "context panel; XLSX needs a parser"
+ },
+ {
+  "id": "tfnsw-opal-tap-data",
+  "name": "Opal Tap Data (hourly taps by centre, 15-minute refresh)",
+  "provider": "Transport for NSW",
+  "category": "transit",
+  "docs": "https://opendata.transport.nsw.gov.au/dataset/opal-patronage",
+  "endpoint": "https://opendata-tpa.transport.nsw.gov.au/Opal_Patronage",
+  "dataType": "Daily text files: date, mode, region (Sydney CBD, Parramatta, Chatswood, ...), tap_hour, tap-ons/offs rounded to 100",
+  "coverage": "Greater Sydney and regional NSW, 2020-",
+  "auth": "none stated",
+  "pricing": "free",
+  "rateLimit": "none stated",
+  "updateFrequency": "every 15 min for the last 2 days; each day refreshed again after 4 days",
+  "license": "CC BY 4.0 (Open Data Hub 'Data Licence' page and CKAN licence cc-by; attribute Transport for NSW)",
+  "class": "near-real-time",
+  "status": "restricted",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 403 CloudFront 'Request blocked' for the browser root and guessed file names"
+  },
+  "limitations": "A portal listing says programmatic downloads need Referer https://opendata.transport.nsw.gov.au/; not tested here. Exact file names unconfirmed.",
+  "replaces": [],
+  "match": "new",
+  "adapterWork": "new adapter: hourly tap counts per centre as a crowd pulse; confirm access first"
+ },
+ {
+  "id": "tfnsw-opal-trips-monthly",
+  "name": "Opal Trips - All Modes (monthly)",
+  "provider": "Transport for NSW",
+  "category": "transit",
+  "docs": "https://opendata.transport.nsw.gov.au/dataset/opal-trips-all-modes",
+  "endpoint": "https://opendata.transport.nsw.gov.au/data/dataset/c92c0418-8678-4e39-9c34-70be8c35f7ef/resource/c77b83d7-cdcd-4a0e-9b12-fcc159727589/download/all_modes.csv",
+  "dataType": "CSV: Year_Month, Card_type, Travel_Mode, Trip",
+  "coverage": "NSW Opal network, Jul 2016-",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "none stated",
+  "updateFrequency": "monthly",
+  "observedLatency": "fast",
+  "license": "CC BY 4.0 (Open Data Hub 'Data Licence' page and CKAN licence cc-by; attribute Transport for NSW)",
+  "class": "historical",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200, 275 kB, 7,150 rows, newest Sep-2026"
+  },
+  "limitations": "Statewide totals by mode and card type; methodology changed July 2024.",
+  "replaces": [
+   "mbta-ridership"
+  ],
+  "match": "equivalent",
+  "adapterWork": "new CSV loader for a context panel"
+ },
+ {
+  "id": "tfnsw-open-data-hub-catalogue",
+  "name": "TfNSW Open Data Hub catalogue (CKAN)",
+  "provider": "Transport for NSW",
+  "category": "transit",
+  "docs": "https://opendata.transport.nsw.gov.au/developers/documentation",
+  "endpoint": "https://opendata.transport.nsw.gov.au/data/api/3/action/package_list",
+  "dataType": "CKAN action API JSON",
+  "coverage": "All TfNSW open datasets",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "none stated",
+  "updateFrequency": "varies",
+  "observedLatency": "0.15 s HTTP",
+  "license": "CC BY 4.0 (Open Data Hub 'Data Licence' page and CKAN licence cc-by; attribute Transport for NSW)",
+  "class": "historical",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200, 230 datasets; package_show works keyless and gives current resource URLs"
+  },
+  "limitations": "Directory only. Use package_show to find renamed monthly files.",
+  "replaces": [
+   "mbta-blue-book"
+  ],
+  "match": "equivalent",
+  "adapterWork": "none; reference for build-time lookups"
+ },
+ {
+  "id": "tfnsw-station-entries-exits",
+  "name": "Train, Metro and Light Rail Station Entries and Exits (monthly)",
+  "provider": "Transport for NSW",
+  "category": "transit",
+  "docs": "https://opendata.transport.nsw.gov.au/dataset/train-station-entries-and-exits-data",
+  "endpoint": "https://opendata.transport.nsw.gov.au/data/dataset/3977df59-a1fa-422e-91ff-cfaeac355cc9/resource/f8bb2918-0540-4bb3-9ccf-f7aef04d4249/download/entry_exit.csv",
+  "dataType": "CSV: MonthYear, Station, Station_Type, Entry_Exit, Trip",
+  "coverage": "All train, metro and light rail stations, Oct 2024-",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "none stated",
+  "updateFrequency": "monthly",
+  "observedLatency": "fast",
+  "license": "CC BY 4.0 (Open Data Hub 'Data Licence' page and CKAN licence cc-by; attribute Transport for NSW)",
+  "class": "historical",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200, 1.17 MB, 18,744 rows, newest month 2026-10"
+  },
+  "limitations": "Small counts shown as 'Less than 50'. Older typical-day series ends 2023.",
+  "replaces": [
+   "mbta-ridership"
+  ],
+  "match": "partial",
+  "adapterWork": "per-station panel stat; join on station name"
+ },
+ {
+  "id": "tfnsw-trip-planner-departures",
+  "name": "Trip Planner APIs: departure_mon (stop departures)",
+  "provider": "Transport for NSW",
+  "category": "transit",
+  "docs": "https://opendata.transport.nsw.gov.au/dataset/trip-planner-apis",
+  "endpoint": "https://api.transport.nsw.gov.au/v1/tp/departure_mon?outputFormat=rapidJSON&coordOutputFormat=EPSG:4326&mode=direct&type_dm=stop&name_dm=<stopId>&departureMonitorMacro=true",
+  "dataType": "EFA rapidJSON: departures with planned/estimated times, route, destination, platform",
+  "coverage": "Every NSW public transport stop",
+  "auth": "free key (header 'Authorization: apikey <key>'), opendata.transport.nsw.gov.au account",
+  "pricing": "free",
+  "rateLimit": "free Open Data Hub key, Bronze plan: 5 req/s and 60,000 req/day per API; over-limit returns 403 'Account Over Rate/Quota Limit'; fetch on demand only",
+  "updateFrequency": "real-time estimates",
+  "observedLatency": "401 in ~0.08 s",
+  "license": "CC BY 4.0 (Open Data Hub 'Data Licence' page and CKAN licence cc-by; attribute Transport for NSW)",
+  "class": "live",
+  "status": "needs-key",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 401 on /v1/tp/departure_mon and /v1/tp/stop_finder; spec tripplanner_v1_swag_efa11_20251002 lists add_info, coord, departure_mon, stop_finder, trip"
+  },
+  "limitations": "Forum reports occasional 503/504 from departures. add_info on the same API returns service alerts (alternative to GTFS-R alerts).",
+  "replaces": [
+   "mbta-predictions"
+  ],
+  "match": "equivalent",
+  "adapterWork": "new on-demand handler in the vehicles adapter: map stop id -> departure_mon, show route, headsign, minutes"
+ }
+]

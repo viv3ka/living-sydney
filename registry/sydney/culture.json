@@ -1,0 +1,536 @@
+[
+ {
+  "id": "abc-news-nsw",
+  "name": "ABC News NSW top stories",
+  "provider": "Australian Broadcasting Corporation",
+  "category": "news",
+  "docs": "https://www.abc.net.au/news/",
+  "endpoint": "https://www.abc.net.au/news/feed/5555986/rss.xml",
+  "dataType": "RSS",
+  "coverage": "NSW (no Sydney-only feed found)",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "not published",
+  "updateFrequency": "hourly",
+  "observedLatency": "newest item 20 min old",
+  "license": "Feed: 'Copyright 2026, Australian Broadcasting Corporation. All rights reserved'; reuse terms for feeds not found",
+  "class": "near-real-time",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200, 11 KB, 3 items, newest 2026-12-03 06:11 UTC; Just In feed 51120 has 25 items"
+  },
+  "limitations": "Few items; statewide. Public broadcaster like WBUR.",
+  "replaces": [
+   "wbur-news"
+  ],
+  "match": "equivalent",
+  "adapterWork": "same news.ts, new URL"
+ },
+ {
+  "id": "atdw-events",
+  "name": "Australian Tourism Data Warehouse (ATDW Atlas) events",
+  "provider": "ATDW (state tourism bodies incl. Destination NSW)",
+  "category": "events",
+  "docs": "https://developer.atdw.com.au/",
+  "endpoint": "https://atlas.atdw-online.com.au/api/atlas/products (per docs; not called)",
+  "dataType": "JSON/XML (events, attractions, with coordinates)",
+  "coverage": "Australia; feeds sydney.com, Vivid, Sydney Festival listings",
+  "auth": "distributor key (query param key) after registration and signed Distribution Licence Agreement",
+  "pricing": "30-day trial, then licence fee (unpublished)",
+  "rateLimit": "not published",
+  "updateFrequency": "delta queries; cache must be refreshed at least twice weekly",
+  "observedLatency": "n/a",
+  "license": "ATDW Distribution Licence Agreement; key valid for a single domain",
+  "class": "scheduled",
+  "status": "needs-key",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "Docs read; not called (needs signed licence)"
+  },
+  "limitations": "Licence obligations (single domain, refresh cadence) and cost make it heavier than Boston's sources.",
+  "replaces": [
+   "nps-events"
+  ],
+  "match": "new",
+  "adapterWork": "new adapter if licensed"
+ },
+ {
+  "id": "city-hub-sydney",
+  "name": "City Hub Sydney",
+  "provider": "City Hub (independent inner-city paper)",
+  "category": "news",
+  "docs": "https://cityhubsydney.com.au/",
+  "endpoint": "https://cityhubsydney.com.au/feed/",
+  "dataType": "RSS (WordPress)",
+  "coverage": "Inner Sydney",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "not published",
+  "updateFrequency": "daily",
+  "observedLatency": "newest item 1 h old; 0.19 s",
+  "license": "publisher terms not found; remove on request",
+  "class": "near-real-time",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200, 20 items, newest 2026-12-03 05:20 UTC"
+  },
+  "limitations": "Headline and link only, same filters as Boston news.",
+  "replaces": [
+   "universal-hub",
+   "cambridge-day"
+  ],
+  "match": "equivalent",
+  "adapterWork": "same news.ts, new URL"
+ },
+ {
+  "id": "concrete-playground-sydney",
+  "name": "Concrete Playground Sydney",
+  "provider": "Concrete Playground",
+  "category": "news",
+  "docs": "https://concreteplayground.com/sydney",
+  "endpoint": "https://concreteplayground.com/sydney/feed",
+  "dataType": "RSS",
+  "coverage": "Sydney food, bars, culture",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "not published",
+  "updateFrequency": "daily",
+  "observedLatency": "newest item 7 h old",
+  "license": "publisher terms not found; remove on request",
+  "class": "near-real-time",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200, 10 items, newest 2026-12-02 23:40 UTC"
+  },
+  "limitations": "Some items are outside Sydney (e.g. Patonga). Broadsheet has no RSS (/feed and /sydney/rss return HTML); Time Out Sydney RSS 404.",
+  "replaces": [
+   "boston-restaurant-talk"
+  ],
+  "match": "equivalent",
+  "adapterWork": "same news.ts, new URL"
+ },
+ {
+  "id": "cos-whats-on",
+  "name": "City of Sydney What's On event search",
+  "provider": "City of Sydney",
+  "category": "events",
+  "docs": "https://whatson.cityofsydney.nsw.gov.au/",
+  "endpoint": "https://whatson.cityofsydney.nsw.gov.au/api/v1/events/eventsearch?pageNo=1&resultsPerPage=500",
+  "dataType": "JSON (undocumented): name, slug, dates[]/dateEnds[] UTC, location{venueName,address,latitude,longitude,regionName}, categories, isFree, typeOfEvent",
+  "coverage": "City of Sydney and inner Sydney; libraries, community centres, MCA, ANMM, State Library, AGNSW, Opera House listings",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "not published",
+  "updateFrequency": "continuous (_UpdatedAt per event)",
+  "observedLatency": "0.8 s for 50, 1.9 s for 500",
+  "license": "City of Sydney website copyright: content may be displayed but not reproduced or republished without written authorisation",
+  "class": "near-real-time",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200; totalResults 1199; 496 of first 500 with coordinates; 226 City Centre; dates from 2026-12-03"
+  },
+  "limitations": "Licence trap: not on the CC BY open data hub; ask the City before publishing titles. Rows carry contactEmail/contactPhone: never keep them. Many long-running exhibitions; filter by upcomingDateStart.",
+  "replaces": [
+   "boston-gov-events",
+   "bpl-events",
+   "greenway-events",
+   "downtown-boston-events",
+   "harvard-square-events",
+   "kendall-square-events",
+   "sowa-events",
+   "everett-events",
+   "malden-events",
+   "brookline-events",
+   "boston-special-events"
+  ],
+  "match": "equivalent",
+  "adapterWork": "new JSON adapter; feed coordinates used directly; drop online and contact fields"
+ },
+ {
+  "id": "guardian-sydney",
+  "name": "The Guardian Australia: Sydney tag",
+  "provider": "Guardian News & Media",
+  "category": "news",
+  "docs": "https://www.theguardian.com/australia-news/sydney",
+  "endpoint": "https://www.theguardian.com/australia-news/sydney/rss",
+  "dataType": "RSS",
+  "coverage": "Sydney",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "not published",
+  "updateFrequency": "daily",
+  "observedLatency": "newest item ~1.5 days old",
+  "license": "Guardian copyright; RSS terms not re-read (Open Platform API needs key)",
+  "class": "near-real-time",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200, 20 items, newest 2026-12-02 03:19 GMT"
+  },
+  "limitations": "Headline and link only.",
+  "replaces": [
+   "streetsblog-mass"
+  ],
+  "match": "partial",
+  "adapterWork": "same news.ts, new URL"
+ },
+ {
+  "id": "multicultural-nsw-events",
+  "name": "Multicultural NSW events (The Events Calendar REST)",
+  "provider": "Multicultural NSW",
+  "category": "events",
+  "docs": "https://multicultural.nsw.gov.au/events/",
+  "endpoint": "https://multicultural.nsw.gov.au/wp-json/tribe/events/v1/events?per_page=50&start_date=2026-12-03",
+  "dataType": "JSON (The Events Calendar REST)",
+  "coverage": "NSW, mostly Greater Sydney community festivals",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "not published",
+  "updateFrequency": "as posted",
+  "observedLatency": "<1 s",
+  "license": "not checked (NSW Government site; nsw.gov.au content is CC BY 4.0)",
+  "class": "scheduled",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200; 35 upcoming events (e.g. Sharing Light, Bondi 4 Dec; Rydalmere, Rhodes, Auburn 5 Dec); venues as text, no geo_lat"
+  },
+  "limitations": "Only Sydney feed of this kind found: 30 other Sydney WordPress sites probed had no Tribe REST; Mardi Gras has the plugin but its REST routes answer rest_no_route.",
+  "replaces": [
+   "arboretum-events",
+   "aquarium-events",
+   "longy-events",
+   "mount-auburn-events",
+   "paul-revere-house-events"
+  ],
+  "match": "partial",
+  "adapterWork": "same Tribe adapter, new URL; geocode text venues or match venue list"
+ },
+ {
+  "id": "nrl-draw-data",
+  "name": "NRL draw JSON (Roosters, Rabbitohs, Eels, Tigers, Sea Eagles, Sharks, Bulldogs, Dragons)",
+  "provider": "National Rugby League",
+  "category": "sports",
+  "docs": "https://www.nrl.com/draw/",
+  "endpoint": "https://www.nrl.com/draw/data?competition=111&season=2027&round=1",
+  "dataType": "JSON (undocumented): fixtures, venue, venueCity, matchState, scores",
+  "coverage": "NRL premiership; most Sydney home games at Accor, Allianz, CommBank, Leichhardt etc.",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "not published",
+  "updateFrequency": "live during games",
+  "observedLatency": "<1 s",
+  "license": "NRL terms of use: 'personal, non-commercial use' only",
+  "class": "live",
+  "status": "restricted",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200, 37.5 KB, 2027 Round 1 fixtures (Eels v Titans, Las Vegas)"
+  },
+  "limitations": "Undocumented and terms limit to personal use, so treat like Boston's MLB/NHL feeds (off by default). Venue sites (Accor, Allianz, SCG, CommBank: Next.js on Kontent.ai) and Afterpay/Qudos Arena (WordPress) expose no event feeds.",
+  "replaces": [
+   "td-garden-events"
+  ],
+  "match": "partial",
+  "adapterWork": "new JSON adapter, off by default"
+ },
+ {
+  "id": "osm-artwork-sydney",
+  "name": "OpenStreetMap artwork (tourism=artwork)",
+  "provider": "OpenStreetMap",
+  "category": "art",
+  "docs": "https://wiki.openstreetmap.org/wiki/Tag:tourism%3Dartwork",
+  "endpoint": "https://overpass-api.de/api/interpreter",
+  "dataType": "OSM nodes/ways",
+  "coverage": "Sydney box",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "public Overpass is for human-operated tools",
+  "updateFrequency": "continuous",
+  "observedLatency": "n/a",
+  "license": "ODbL",
+  "class": "static",
+  "status": "restricted",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "502 at capacity; reply says automated use should run its own server (same as Boston)"
+  },
+  "limitations": "Take artworks from the baked OSM extract instead. City of Sydney public art collection (cityartsydney.com.au now redirects to cityofsydney.nsw.gov.au/public-art, Sitecore) is not on its open data hub (searched 'art', 'artwork', 'sculpture', 'memorial').",
+  "replaces": [
+   "cambridge-public-art"
+  ],
+  "match": "partial",
+  "adapterWork": "read from bake output"
+ },
+ {
+  "id": "predicthq-sydney",
+  "name": "PredictHQ events (Sydney radius)",
+  "provider": "PredictHQ",
+  "category": "events",
+  "docs": "https://docs.predicthq.com/",
+  "endpoint": "https://api.predicthq.com/v1/events/?within=30km@-33.87,151.21",
+  "dataType": "JSON",
+  "coverage": "global",
+  "auth": "API token (Bearer)",
+  "pricing": "plan dependent",
+  "rateLimit": "plan dependent",
+  "updateFrequency": "continuous",
+  "observedLatency": "n/a",
+  "license": "provider API terms",
+  "class": "scheduled",
+  "status": "needs-key",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "401 unauthorized without token"
+  },
+  "limitations": "Field mapping unverified until a key is supplied.",
+  "replaces": [
+   "predicthq"
+  ],
+  "match": "same-source",
+  "adapterWork": "same adapter, new 'within' point"
+ },
+ {
+  "id": "smh-rss",
+  "name": "Sydney Morning Herald RSS (latest, NSW)",
+  "provider": "Nine Entertainment",
+  "category": "news",
+  "docs": "https://www.smh.com.au/rssheadlines",
+  "endpoint": "https://www.smh.com.au/rss/national/nsw.xml",
+  "dataType": "RSS",
+  "coverage": "Sydney/NSW",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "not published",
+  "updateFrequency": "minutes",
+  "observedLatency": "newest item 2 min old",
+  "license": "'These channels are for personal use and only in news reader applications'; website display needs syndication licence",
+  "class": "near-real-time",
+  "status": "restricted",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200, 20 items, newest 2026-12-03 17:29 AEDT"
+  },
+  "limitations": "Licence forbids publishing headlines on a website. Daily Telegraph NSW RSS returns an empty 200.",
+  "replaces": [
+   "boston-com"
+  ],
+  "match": "equivalent",
+  "adapterWork": "none"
+ },
+ {
+  "id": "squiggle-afl",
+  "name": "Squiggle AFL API (Sydney Swans, GWS Giants)",
+  "provider": "Squiggle (third party)",
+  "category": "sports",
+  "docs": "https://api.squiggle.com.au/",
+  "endpoint": "https://api.squiggle.com.au/?q=games;year=2027",
+  "dataType": "JSON: fixtures, venue, local time + tz, live scores during games",
+  "coverage": "AFL national; Sydney venues S.C.G. and Sydney Showground",
+  "auth": "none; asks for a descriptive User-Agent",
+  "pricing": "free",
+  "rateLimit": "be polite; event stream (SSE) offered for live scores",
+  "updateFrequency": "minutes during games",
+  "observedLatency": "0.35 s",
+  "license": "Squiggle terms (free, attribution appreciated; no formal licence)",
+  "class": "live",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200; 2027 season 218 games, first 2027-03-17 19:30; 2026 had 21 games at Sydney venues"
+  },
+  "limitations": "Unofficial. Squiggle asks for contact info in the User-Agent: use a project URL, not a personal email.",
+  "replaces": [
+   "td-garden-events",
+   "sports-bu",
+   "sports-bc",
+   "sports-harvard",
+   "sports-northeastern",
+   "sports-mit",
+   "sports-tufts",
+   "sports-umb",
+   "hockey-east"
+  ],
+  "match": "partial",
+  "adapterWork": "new JSON adapter; filter venue in Sydney list"
+ },
+ {
+  "id": "sydney-annual-marquee-events",
+  "name": "Sydney Marathon and Sydney to Hobart start",
+  "provider": "Sydney Marathon / Cruising Yacht Club of Australia",
+  "category": "sports",
+  "docs": "https://www.sydneymarathon.com/",
+  "endpoint": "https://www.rolexsydneyhobart.com/",
+  "dataType": "HTML",
+  "coverage": "Annual: Marathon (late Aug/Sep, a World Marathon Major), Sydney Hobart start 26 Dec on the harbour",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "n/a",
+  "updateFrequency": "annual",
+  "observedLatency": "n/a",
+  "license": "event website terms (not checked)",
+  "class": "scheduled",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200 both (sydneymarathon.com 4 MB, rolexsydneyhobart.com 112 KB)"
+  },
+  "limitations": "Hand-entered dates, like Boston's BAA and Head of the Charles. Race-tracker data belongs to the sea domain. City2Surf and NYE fireworks similar (City of Sydney NYE page moved, 404).",
+  "replaces": [
+   "baa-marathon",
+   "head-of-the-charles"
+  ],
+  "match": "equivalent",
+  "adapterWork": "static yearly entries"
+ },
+ {
+  "id": "sydney-festival-sites",
+  "name": "Sydney festivals (Vivid, Sydney Festival, Mardi Gras)",
+  "provider": "Destination NSW / Sydney Festival / Sydney Gay and Lesbian Mardi Gras",
+  "category": "events",
+  "docs": "https://www.vividsydney.com/",
+  "endpoint": "https://www.mardigras.org.au/wp-json/tribe/events/v1/events",
+  "dataType": "HTML programs; Mardi Gras WordPress with The Events Calendar installed",
+  "coverage": "Vivid (May-Jun), Sydney Festival (Jan), Mardi Gras (Feb-Mar)",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "n/a",
+  "updateFrequency": "seasonal",
+  "observedLatency": "n/a",
+  "license": "site terms (not checked)",
+  "class": "scheduled",
+  "status": "unavailable",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "vividsydney.com 200 HTML, sydneyfestival.org.au 200 HTML, Mardi Gras tribe/events/v1/events 404 rest_no_route (routes listed but disabled); Mardi Gras /feed/ RSS 200 is news"
+  },
+  "limitations": "No machine-readable programs. Program events reach ATDW (licensed) and some reach cos-whats-on.",
+  "replaces": [],
+  "match": "new",
+  "adapterWork": "static seasonal entries or ATDW"
+ },
+ {
+  "id": "sydney-opera-house-html",
+  "name": "Sydney Opera House What's On",
+  "provider": "Sydney Opera House Trust",
+  "category": "events",
+  "docs": "https://www.sydneyoperahouse.com/whats-on",
+  "endpoint": "https://www.sydneyoperahouse.com/whats-on",
+  "dataType": "HTML (Drupal); rss.xml is FAQ nodes, no event feed or JSON:API",
+  "coverage": "Sydney Opera House (Opera Australia, Sydney Symphony, Bell Shakespeare...)",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "not published; Queue-it and bot script on site",
+  "updateFrequency": "daily",
+  "observedLatency": "n/a",
+  "license": "SOH website terms (not checked)",
+  "class": "scheduled",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200, 187 KB, dates like '3 Dec 2026'...'16 Dec 2026' in cards; /jsonapi 404"
+  },
+  "limitations": "Scraping only and fragile; SOH sells its own tickets (not on Ticketmaster); a few SOH events appear in cos-whats-on.",
+  "replaces": [
+   "boch-center-events",
+   "boston-lyric-opera"
+  ],
+  "match": "partial",
+  "adapterWork": "HTML scraper, or rely on cos-whats-on"
+ },
+ {
+  "id": "ticketmaster-au",
+  "name": "Ticketmaster Discovery API v2 (Australia)",
+  "provider": "Ticketmaster / Live Nation",
+  "category": "events",
+  "docs": "https://developer.ticketmaster.com/products-and-docs/apis/discovery-api/v2/",
+  "endpoint": "https://app.ticketmaster.com/discovery/v2/events.json?countryCode=AU&geoPoint=r3gx2&radius=30&unit=km",
+  "dataType": "JSON",
+  "coverage": "Australia listed in Discovery coverage; Sydney arenas, stadiums, theatres sold on Ticketmaster AU",
+  "auth": "free API key (query param apikey)",
+  "pricing": "free",
+  "rateLimit": "5000 calls/day, 5 req/s",
+  "updateFrequency": "continuous",
+  "observedLatency": "n/a",
+  "license": "Ticketmaster API terms",
+  "class": "scheduled",
+  "status": "needs-key",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "401 'Failed to resolve API Key' without key"
+  },
+  "limitations": "Ticketek, Moshtix, Oztix and Humanitix (big in Sydney) are not covered; Humanitix API is organiser-only.",
+  "replaces": [
+   "ticketmaster",
+   "boch-center-events",
+   "sinclair-events"
+  ],
+  "match": "same-source",
+  "adapterWork": "same adapter, new countryCode/geoPoint; key"
+ },
+ {
+  "id": "unsw-events-html",
+  "name": "UNSW events listing",
+  "provider": "UNSW Sydney",
+  "category": "events",
+  "docs": "https://events.unsw.edu.au/",
+  "endpoint": "https://events.unsw.edu.au/",
+  "dataType": "HTML (Drupal views, /event/<slug>)",
+  "coverage": "UNSW Kensington and CBD",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "not published",
+  "updateFrequency": "daily",
+  "observedLatency": "n/a",
+  "license": "UNSW website terms (not checked)",
+  "class": "scheduled",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "HTTP 200, 18 event links on page 1; events.ics, rss.xml, jsonapi all 404"
+  },
+  "limitations": "Best of the Sydney universities and still scrape-only. USYD whatson.sydney.edu.au is an AppSync GraphQL app with a client-embedded key (not used); UTS and WSU pages are CMS HTML; Macquarie, ACU, Notre Dame return Cloudflare 403. No Localist or Trumba in Sydney.",
+  "replaces": [
+   "mit-events",
+   "northeastern-events",
+   "bc-events",
+   "bentley-events",
+   "harvard-gazette-events",
+   "tufts-events"
+  ],
+  "match": "partial",
+  "adapterWork": "HTML scraper; venue matching to campus buildings"
+ },
+ {
+  "id": "venues-sydney",
+  "name": "Curated Sydney venues",
+  "provider": "Living Sydney",
+  "category": "venues",
+  "docs": "https://nominatim.org/release-docs/latest/api/Search/",
+  "endpoint": "https://nominatim.openstreetmap.org/search?q=Sydney+Opera+House&format=jsonv2&viewbox=150.85,-33.60,151.40,-34.10&bounded=1",
+  "dataType": "static list built with Nominatim; seed from City of Sydney open data (Venues for hire, Library locations, Recreation centres; CC BY 4.0)",
+  "coverage": "Sydney box",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "Nominatim: max 1 req/s",
+  "updateFrequency": "manual",
+  "observedLatency": "n/a",
+  "license": "(c) OpenStreetMap contributors (ODbL); City of Sydney data CC BY 4.0",
+  "class": "static",
+  "status": "verified",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "Nominatim 200: Sydney Opera House -33.8572,151.2151; Accor Stadium -33.8471,151.0634"
+  },
+  "limitations": "Qudos Bank Arena now redirects to afterpayarena.com.au (renamed); check names.",
+  "replaces": [
+   "venues"
+  ],
+  "match": "same-source",
+  "adapterWork": "same venues.ts, new list"
+ }
+]
