@@ -27,6 +27,12 @@ offered under the [Open Database License 1.0](https://opendatacommons.org/licens
 | iNaturalist | Observations carry their observers' licenses; only facts and links are shown |
 | Venue coordinates | Partly from OpenStreetMap (ODbL) |
 
+## Derived data kept in this repository
+
+- `shared/sea-normals.json`: sea-temperature normals computed from BRAN2020, the CSIRO Bluelink ocean reanalysis, under
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Credit CSIRO Bluelink, as the About panel does. Rebuild it
+  with `npx tsx tools/sea-normals.ts`.
+
 ## Feeds whose terms are not stated or are unclear
 
 Included because they are openly published and this is a small non-commercial experiment. Any can be switched off with

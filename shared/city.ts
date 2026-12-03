@@ -60,6 +60,9 @@ const metric = CITY.units === 'metric';
 export const fTemp = (c: number) => `${Math.round(metric ? c : c * 1.8 + 32)}°`;
 /** A temperature difference: "6°". */
 export const fTempDiff = (c: number) => `${Math.round(metric ? c : c * 1.8)}°`;
+/** Sea temperatures move slowly, so to a tenth of a degree: "21.4°", and differences: "1.8°". */
+export const fSea = (c: number) => `${(metric ? c : c * 1.8 + 32).toFixed(1)}°`;
+export const fSeaDiff = (c: number) => `${(metric ? c : c * 1.8).toFixed(1)}°`;
 /** Wind and vehicle speeds for the public: km/h or mph. */
 export const fSpeed = (mps: number) => (metric ? `${Math.round(mps * 3.6)} km/h` : `${Math.round(mps * 2.237)} mph`);
 /** Building and ground heights. */
