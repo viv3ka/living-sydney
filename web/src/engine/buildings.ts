@@ -11,6 +11,8 @@ varying vec3 vW; varying vec3 vP; varying float vH; varying vec4 vA; varying vec
 vec3 pick(vec3 a,vec3 b,vec3 c,vec3 d,float r){return r<.25?a:r<.5?b:r<.75?c:d;}
 void main(){
   REFLCLIP
+  // buildings have no bottoms: seen from under the water, the mirror would look up into their dark insides
+  if(uRefl>.5&&!gl_FrontFacing) discard;
   if(uMode>1.5&&farMasked(vL,uMaskLo)) discard;
   vec3 N=normalize(cross(dFdx(vP),dFdy(vP))); vec3 V=normalize(cameraPosition-vW); if(dot(N,V)<0.) N=-N;
   int st=int(vA.x+.5); float r=floor(vA.y+.5)/255., H=floor(vA.z+.5); int tint=int(vA.w+.5); float r2=fract(r*7.31+.13), r3=fract(r*17.7+.41); float px=max(length(dFdx(vP)),length(dFdy(vP)));
