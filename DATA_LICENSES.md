@@ -6,7 +6,21 @@ is in `registry/*.json` and summarized in [DATA_SOURCES.md](DATA_SOURCES.md).
 ## The baked city
 
 The downloadable city tiles combine several datasets. Because they include OpenStreetMap and Overture data, **the tile package is
-offered under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/)**. Keep this attribution with it:
+offered under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/)**. Keep this attribution with it.
+
+Sydney (`tools/bake/cities/sydney.py`):
+
+- © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL): streets, rail, land use, inland water, places, and
+  building heights and levels where mapped. Extracts from [OpenStreetMap France](https://download.openstreetmap.fr/) and
+  [BBBike](https://download.bbbike.org/osm/)
+- [Overture Maps Foundation](https://overturemaps.org/) (ODbL): building footprints and heights, coastline
+- Suburb and locality boundaries: © State of New South Wales (Spatial Services, Department of Customer Service),
+  [NSW Administrative Boundaries, Suburb](https://data.nsw.gov.au/data/dataset/nsw-foundation-spatial-data-framework-administrative-boundaries-suburb),
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- Terrain Tiles (Mapzen, AWS Open Data): all terrain. In Australia they include the DEM of Australia derived from LiDAR 5 Metre Grid,
+  © Commonwealth of Australia (Geoscience Australia) 2017, CC BY 4.0
+
+Boston, the upstream city (`tools/bake/cities/boston.py`):
 
 - © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL): streets, rail, land use, inland water, places
 - [Overture Maps Foundation](https://overturemaps.org/) (ODbL): building footprints outside Boston, coastline

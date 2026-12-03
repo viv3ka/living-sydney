@@ -1,4 +1,4 @@
-"""Distance-to-land field for the sea shader (uint8, 0..1800 m)."""
+"""Distance-to-land field for the sea shader (uint8, 0..1800 m), over the ocean and the inland water bake.py found tidal."""
 import sys, gzip, struct, numpy as np, duckdb, shapely
 from rasterio.features import rasterize
 from rasterio.transform import Affine
@@ -8,6 +8,8 @@ from geo import *
 GEO, OUT = sys.argv[1], sys.argv[2]
 rows = duckdb.connect().execute(f"select wkb from '{GEO}/overture/water.parquet' where subtype='ocean'").fetchall()
 oc = [to_local(shapely.from_wkb(bytes(r[0]))) for r in rows]
+import os, pickle
+if os.path.exists(GEO + '/tidal.pkl'): oc += pickle.load(open(GEO + '/tidal.pkl', 'rb'))   # tidal inland water is sea too (bake.py)
 R = 25; x0, n1, w, h = GX0, (TY1 + 1) * TILE, int((GW - 1) * CELL / R), int((GH - 1) * CELL / R)
 m = rasterize([(g if g.is_valid else g.buffer(0), 1) for g in oc], out_shape=(h, w), transform=Affine(R, 0, x0, 0, -R, n1), dtype='u1')
 d = ndimage.distance_transform_edt(m) * R; d = ndimage.gaussian_filter(d, 1.0)

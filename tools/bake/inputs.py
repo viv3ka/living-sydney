@@ -1,0 +1,25 @@
+"""The city's bake inputs (tools/bake/cities/<id>.py), for tools/bake.sh.
+  inputs.py env         shell assignments: OSM_URL OSM_FILE OSM_CLIP CLIP_BOX I3S HAG TRANSIT
+  inputs.py misc DIR    download the city's optional plain inputs, and its neighbourhoods, into DIR
+"""
+import os, sys, shlex, requests
+from geo import S, W, N, E
+from rules import C
+def covers(b): return b is None or (b[0] <= S - .02 and b[1] <= W - .02 and b[2] >= N + .02 and b[3] >= E + .02)
+def get(url, path):
+    if os.path.exists(path) and os.path.getsize(path): return
+    with requests.get(url, stream=True, timeout=120) as r:
+        r.raise_for_status()
+        with open(path + '.part', 'wb') as f:
+            for b in r.iter_content(1 << 20): f.write(b)
+    os.replace(path + '.part', path)
+if sys.argv[1] == 'env':
+    url = next(u for u, b in C.OSM if covers(b))
+    v = dict(OSM_URL=url, OSM_FILE=url.rsplit('/', 1)[1], OSM_CLIP=int(C.OSM_CLIP), CLIP_BOX=f'{W - .03},{S - .03},{E + .03},{N + .03}',
+             I3S=int(C.I3S), HAG=C.HAG or '', TRANSIT=int(C.TRANSIT_SHAPES))
+    print('\n'.join(f'{k}={shlex.quote(str(x))}' for k, x in v.items()))
+elif sys.argv[1] == 'misc':
+    d = sys.argv[2]
+    for f, u in C.MISC.items(): get(u, f'{d}/{f}')
+    h = f'{d}/hoods.geojson'
+    if not os.path.exists(h) and hasattr(C, 'fetch_hoods'): C.fetch_hoods(h, (S, W, N, E))

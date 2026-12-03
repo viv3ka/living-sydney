@@ -1,4 +1,4 @@
-"""Bake Greater Boston into quantized binary tiles for the renderer.
+"""Bake the city in shared/city.json into quantized binary tiles for the renderer. City rules: cities/<id>.py.
 
   web/public/city/
     meta.json                     frame constants, tile list, labels, places
@@ -15,9 +15,10 @@ from shapely import STRtree
 from scipy import ndimage
 from rasterio.features import rasterize
 from rasterio.transform import Affine
-from multiprocessing import Pool
+from multiprocessing import get_context
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from geo import *
+from rules import C
 
 GEO, OUT = sys.argv[1], sys.argv[2]
 ONLY = sys.argv[3] if len(sys.argv) > 3 else ''
@@ -34,7 +35,7 @@ con = duckdb.connect()
 ov = con.execute(f"select subtype, class, name, is_salt, wkb from '{GEO}/overture/water.parquet' where subtype not in ('physical','human_made')").fetchall()
 ocean = [to_local(shapely.from_wkb(bytes(r[4]))) for r in ov if r[0] == 'ocean']
 ocean = [g if g.is_valid else g.buffer(0) for g in ocean]
-inland = [(g, n) for g, w, n, s, td in L['water'] if g.area > 250 and w not in ('wastewater',)]
+inland = [(g, n, td) for g, w, n, s, td in L['water'] if g.area > 250 and w not in ('wastewater',)]
 big_ocean = shapely.union_all(ocean)
 shapely.prepare(big_ocean)
 piers = [g for g, k, fl in L['pier'] if fl != 'yes' and g.area > 30]
@@ -43,7 +44,7 @@ log('water', len(ocean), len(inland), 'piers', len(piers))
 # height grid: smooth DTM, water filled from nearest shore
 dtm = np.load(GEO + '/ras/dtm10f.npy'); H10, W10 = dtm.shape; N_END = (TY1 + 1) * TILE
 T10 = Affine(10, 0, GX0, 0, -10, N_END)
-wet = rasterize([(g, 1) for g in ocean + [g for g, _ in inland] if not g.is_empty], out_shape=dtm.shape, transform=T10, dtype='u1', all_touched=True).astype(bool)
+wet = rasterize([(g, 1) for g in ocean + [g for g, *_ in inland] if not g.is_empty], out_shape=dtm.shape, transform=T10, dtype='u1', all_touched=True).astype(bool)
 pier_r = rasterize([(g, 1) for g in piers], out_shape=dtm.shape, transform=T10, dtype='u1').astype(bool) if piers else np.zeros_like(wet)
 wet &= ~pier_r
 dtm[pier_r & (dtm < 2.2)] = 2.6
@@ -61,7 +62,9 @@ def bil(G, x, n):
     i, j = fx.astype(int), fn.astype(int); a, b = fx - i, fn - j
     return (G[j, i] * (1 - a) + G[j, i + 1] * a) * (1 - b) + (G[j + 1, i] * (1 - a) + G[j + 1, i + 1] * a) * b
 def height(x, n): return bil(HG, x, n)
-HAG = np.load(GEO + '/ras/hag2.npy', mmap_mode='r')
+# LiDAR height above ground, if the city has it; without it every cell reads as no data
+HAS_HAG = os.path.exists(GEO + '/ras/hag2.npy')
+HAG = np.load(GEO + '/ras/hag2.npy', mmap_mode='r') if HAS_HAG else np.full((1, 1), 65535, 'u2')
 def hag_at(x, n):
     c = np.clip(((np.asarray(x) - GX0) / 2).astype(int), 0, HAG.shape[1] - 1); r = np.clip(((N_END - np.asarray(n)) / 2).astype(int), 0, HAG.shape[0] - 1)
     v = HAG[r, c].astype('f4') / 10; return np.where(v > 6000, np.nan, v)
@@ -70,17 +73,18 @@ def hag_at(x, n):
 def water_level(g):
     b = shapely.get_coordinates(g.exterior if g.geom_type == 'Polygon' else g.geoms[0].exterior); h = height(b[:, 0], b[:, 1]) if len(b) else np.array([2.])
     p10, p60 = np.percentile(h, [8, 60]); return float(p10), float(p60)
+# a city may name tidal water the coastline leaves inland (a harbour behind its heads)
+TIDAL = getattr(C, 'tidal', lambda n, td: False)
 W_ITEMS = []
-for g, n in inland:
+for g, n, td in inland:
     for p in shapely.get_parts(g):
         lo, hi = water_level(p); tidal = False
         if lo < 2.2 and p.area > 3000 and p.distance(big_ocean) < 12: tidal = p.intersection(big_ocean.buffer(12) if False else p.buffer(0)).area > 0 and p.buffer(8).intersection(big_ocean).area > 20
         lvl = None if (hi - lo > 5 and p.area > 60000) else lo - 0.5
-        W_ITEMS.append((p, lvl, tidal, n))
+        W_ITEMS.append((p, lvl, tidal or TIDAL(n, td), n))
 names = [w[3] for w in W_ITEMS if w[2]]; log('tidal inland polys', len(names), [x for x in names if x][:20])
-# the dammed Charles and Mystic basins are never tidal
-def fresh(n): return any(k in (n or '') for k in ('Charles River', 'Mystic Lake', 'Muddy River', 'Pond', 'Reservoir', 'Leverett'))
-W_ITEMS = [(p, (0.75 if n == 'Charles River' and (lvl is not None or True) and height(*p.representative_point().coords[0]) < 6 else lvl), tidal and not fresh(n), n) for p, lvl, tidal, n in W_ITEMS]
+# water the city's rules call fresh is never tidal; held water (a dammed basin) keeps its level
+W_ITEMS = [(p, (C.WATER_LEVELS[n] if n in C.WATER_LEVELS and height(*p.representative_point().coords[0]) < 6 else lvl), tidal and not C.fresh(n), n) for p, lvl, tidal, n in W_ITEMS]
 wt_geo = [w[0] for w in W_ITEMS]
 ocean_parts = [p for g in ocean for p in shapely.get_parts(g)]
 wt_tree, oc_tree, pier_tree = STRtree(wt_geo), STRtree(ocean_parts), STRtree(piers)
@@ -120,11 +124,21 @@ RUN = [(g, k, (float(w) if w.replace('.', '').isdigit() else (45 if k == 'runway
 rn_tree = STRtree([r[0] for r in RUN])
 log('roads', len(ROADS), 'rails', len(RAILS))
 
+# Without LiDAR a deck's height comes from what it crosses, and near the city's listed high crossings from that list
+DECKS = [(*(float(v) for v in fwd(lon, lat)), r, z) for lat, lon, r, z in getattr(C, 'DECKS', [])]
+def deck_guess(g, p, zg):
+    over = any(ROADS[k][1] <= 6 and not ROADS[k][4] for k in rd_tree.query(g, predicate='crosses')) or any(not RAILS[k][2] for k in rl_tree.query(g, predicate='crosses'))
+    wet = len(wt_tree.query(g, predicate='intersects')) + len(oc_tree.query(g, predicate='intersects')) > 0
+    h = np.full(len(p), 6.5 if over else 5.0 if wet else min(6.5, 0.1 * g.length))
+    for cx, cn, r, z in DECKS:
+        w = np.clip((r - np.hypot(p[:, 0] - cx, p[:, 1] - cn)) / (0.35 * r), 0, 1); h = np.maximum(h, w * (z - zg))
+    return h
 # bridge deck profiles: LiDAR first returns over decks, median filtered, tied to neighbours
 def profile(g, br):
     ll = g.length; m = max(2, int(math.ceil(ll / 8)) + 1); s = np.linspace(0, ll, m)
     p = shapely.get_coordinates(shapely.line_interpolate_point(g, s)); z = height(p[:, 0], p[:, 1])
     if not br: return s, p, z
+    if not HAS_HAG: return s, p, z + deck_guess(g, p, z)
     d = (p[min(1, m - 1)] - p[0]) if m < 3 else np.gradient(p, axis=0); d = np.broadcast_to(d, p.shape); nn = np.linalg.norm(d, axis=1, keepdims=True) + 1e-9
     o = np.column_stack([-d[:, 1], d[:, 0]]) / nn
     S = np.stack([hag_at(p[:, 0] + o[:, 0] * k, p[:, 1] + o[:, 1] * k) for k in (-3, -1.5, 0, 1.5, 3)])
@@ -413,20 +427,24 @@ def far_tile(tx, ty):
 
 # ------------------------------------------------------------------ buildings
 LIMIT = box(X0, N0, X1, N1)
-STY = {k: i for i, k in enumerate(['wood', 'brick', 'brownstone', 'stone', 'concrete', 'glass', 'industrial', 'civic', 'structure', 'modern'])}
-hoods = json.load(open(GEO + '/misc/hoods.geojson'))
-HOODS = []
+STY = {k: i for i, k in enumerate(['wood', 'brick', 'brownstone', 'stone', 'concrete', 'glass', 'industrial', 'civic', 'structure', 'modern'])}; STYN = list(STY)
+hoods = json.load(open(GEO + '/misc/hoods.geojson')) if os.path.exists(GEO + '/misc/hoods.geojson') else {'features': []}
+# a register's capitals give way to OpenStreetMap's spelling of the same place; parts of one neighbourhood become one
+spelt = {n.upper(): n for x, y, k, n, pop in L['place']}; HOODS = {}
 for f in hoods['features']:
-    g = to_local(shapely.geometry.shape(f['geometry'])); g = g if g.is_valid else g.buffer(0); HOODS.append((f['properties'].get('name') or f['properties'].get('Name') or f['properties'].get('neighborhood') or '?', g))
-HTREE = STRtree([g for _, g in HOODS]); BOSTON = shapely.union_all([g for _, g in HOODS]); shapely.prepare(BOSTON)
-BRICK = {'Back Bay', 'South End', 'Beacon Hill', 'North End', 'Charlestown', 'Bay Village', 'Leather District', 'Chinatown', 'Fenway', 'Longwood', 'Mission Hill', 'West End'}
-I3S = pickle.load(open(GEO + '/i3s_tiles.pkl', 'rb'))
-camb = json.load(open(GEO + '/misc/cambridge_buildings.geojson'))
-CB = []
-for f in camb['features']:
-    p = f['properties']
-    if f['geometry'] and p.get('TOP_GL') and p['TOP_GL'] > 1.5:
-        g = to_local(shapely.geometry.shape(f['geometry'])); CB.append((g if g.is_valid else g.buffer(0), float(p['TOP_GL'])))
+    if not f['geometry']: continue
+    g = to_local(shapely.geometry.shape(f['geometry'])); g = g if g.is_valid else g.buffer(0); n = C.hood_name(f['properties']); n = spelt.get(n.upper(), n)
+    HOODS[n] = shapely.union(HOODS[n], g) if n in HOODS else g
+HOODS = list(HOODS.items())
+HTREE = STRtree([g for _, g in HOODS])
+I3S = pickle.load(open(GEO + '/i3s_tiles.pkl', 'rb')) if C.I3S else {}
+CB = []   # polygons that give a building's top above ground
+if C.HEIGHT_POLYS:
+    hf_, hk_ = C.HEIGHT_POLYS
+    for f in json.load(open(GEO + '/misc/' + hf_))['features']:
+        p = f['properties']
+        if f['geometry'] and p.get(hk_) and p[hk_] > 1.5:
+            g = to_local(shapely.geometry.shape(f['geometry'])); CB.append((g if g.is_valid else g.buffer(0), float(p[hk_])))
 CTREE = STRtree([c[0].representative_point() for c in CB])
 rows = con.execute(f"select height, num_floors, min_height, roof_shape, subtype, class, has_parts, name, wkb from '{GEO}/overture/building.parquet'").fetchall()
 bg = shapely.from_wkb([bytes(r[8]) for r in rows]); bg = shapely.transform(bg, lambda c: np.column_stack(fwd(c[:, 0], c[:, 1])))
@@ -434,29 +452,11 @@ cent = shapely.get_coordinates(shapely.centroid(bg)); bt = np.floor(cent / TILE)
 for k, (a, b) in enumerate(bt): BYT[(int(a), int(b))].append(k)
 BAREA = shapely.area(bg)
 NB = [(g.representative_point(), n, b, g.area) for g, n, b, h, wd in L['named_building']]; NBT = STRtree([x[0] for x in NB])
-log('overture buildings', len(rows), 'cambridge', len(CB), 'hoods', len(HOODS))
+log('overture buildings', len(rows), 'height polygons', len(CB), 'hoods', len(HOODS), 'official models', sum(len(v) for v in I3S.values()), 'lidar', HAS_HAG)
 DEF_NAME = set(['', '<Null>', 'None'])
 def hood_at(x, n):
     r = HTREE.query(shapely.points(x, n), predicate='within'); return HOODS[r[0]][0] if len(r) else ''
-def style(hood, h, area, cls, sub, rnd):
-    if cls in ('industrial', 'warehouse', 'factory', 'hangar') or sub == 'industrial': return 'industrial'
-    if cls in ('church', 'cathedral', 'chapel', 'civic', 'government', 'library', 'museum', 'courthouse', 'university', 'college', 'school', 'hospital') or sub in ('civic', 'religious', 'education', 'medical'):
-        return 'glass' if h > 60 and rnd < .4 else ('brick' if rnd < .5 else 'civic')
-    if h > 70: return 'glass' if rnd < .62 else ('concrete' if rnd < .8 else 'stone')
-    if h > 28: return 'brick' if (hood in BRICK and rnd < .55) else ('modern' if rnd < .45 else 'concrete' if rnd < .65 else 'brick' if rnd < .85 else 'glass')
-    if hood in ('South Boston Waterfront',): return 'modern' if rnd < .6 else 'glass' if rnd < .8 else 'brick'
-    if hood in BRICK: return 'brownstone' if (hood in ('Back Bay', 'South End') and rnd < .35) else ('brick' if rnd < .93 else 'stone')
-    if hood == 'Downtown': return 'stone' if rnd < .45 else 'brick' if rnd < .8 else 'concrete'
-    if h < 14.5 and area < 420: return 'wood' if rnd < .9 else 'brick'
-    if area > 1800 and h < 13: return 'industrial' if rnd < .6 else 'brick'
-    return 'brick' if rnd < .62 else 'concrete' if rnd < .82 else 'modern'
-# Named landmarks in the City's model get the material they are known for. (pattern, style, tint)
-# tints, read by the building shader: 1 gilded dome · 2 mirror glass · 3 white steeple · 5 ballpark green · 6 lit sign · 9 white structure
-LANDMARKS = [(re.compile(p, re.I), sty, tint) for p, sty, tint in [
-    (r'john hancock tower', 'glass', 2), (r'^1 dalton|millennium tower|115 winthrop square', 'glass', 0), (r'prudential redevelopment', 'modern', 0),
-    (r'^state house$', 'brick', 1), (r'old north church|park street church', 'brick', 3), (r'custom house$|^60 state st|^1 lincoln st|^100 federal st|boston public library|quincy market|christian science church|south station|museum of fine arts', 'stone', 0),
-    (r'trinity church|old south church', 'brownstone', 0), (r'faneuil hall|old state house|symphony hall|rowes wharf|old south meeting house|old city hall', 'brick', 0),
-    (r'^city hall$|john f\. kennedy building|^28 state st', 'concrete', 0), (r'fenway park', 'industrial', 5), (r'citgo sign', 'modern', 6), (r'zakim', 'structure', 9)]]
+style, LANDMARKS = C.style, C.LANDMARKS
 def landmark(nm):
     for rx, sty, tint in LANDMARKS:
         if rx.search(nm or ''): return sty, tint
@@ -551,7 +551,8 @@ def building_tile(tx, ty):
     if ks:
         gs = [bg[k] for k in ks]; lab = rasterize([(g, i + 1) for i, g in enumerate(gs)], out_shape=(520, 520), transform=T, dtype='i4')
         r0 = int((N_END - (n0 + TILE + 20)) / 2); c0 = int((x0 - 20 - GX0) / 2); H = np.full((520, 520), 65535, 'u2')
-        rr, cc = slice(max(r0, 0), min(r0 + 520, HAG.shape[0])), slice(max(c0, 0), min(c0 + 520, HAG.shape[1])); H[rr.start - r0:rr.stop - r0, cc.start - c0:cc.stop - c0] = HAG[rr, cc]
+        rr, cc = slice(max(r0, 0), min(r0 + 520, HAG.shape[0])), slice(max(c0, 0), min(c0 + 520, HAG.shape[1]))
+        if HAS_HAG: H[rr.start - r0:rr.stop - r0, cc.start - c0:cc.stop - c0] = HAG[rr, cc]
         order = np.argsort(lab, axis=None, kind='stable'); sl = lab.ravel()[order]; sh = H.ravel()[order]; sm = mask.ravel()[order]
         for i, k in enumerate(ks):
             hgt, fl, minh, rs, sub, cls, parts, name, _ = rows[k]; g = gs[i]; a, b = np.searchsorted(sl, [i + 1, i + 2]); cell = sh[a:b]; ms = sm[a:b]; x, n = cent[k]
@@ -569,15 +570,16 @@ def building_tile(tx, ty):
                 cq = CTREE.query(g, predicate='contains')
                 if len(cq): h = max(CB[j][1] for j in cq)
                 elif fl and (h is None or h < fl * 2.4): h = fl * 3.3 + 1
-            if h is None: h = 3.2 if BAREA[k] < 40 else 7.5 if BAREA[k] < 400 else 8; est = True
+            if h is None: h = C.default_height(BAREA[k]); est = True
             h = float(np.clip(h, 2.4, 260)); r = rnd01(x, n); parts_ = list(polys(g))
             for p in parts_:
-                c = shapely.get_coordinates(p); z0 = float(height(c[:, 0], c[:, 1]).min()); area = p.area; sty = STY[style(hood_at(x, n) if tx > -14 else '', h, area, cls or '', sub or '', r)]; o = obb(p)
+                c = shapely.get_coordinates(p); z0 = float(height(c[:, 0], c[:, 1]).min()); area = p.area; sty = STY[style(hood_at(x, n), h, area, cls or '', sub or '', r)]; o = obb(p); lm = landmark(name); tint = lm[1] if lm else 0
+                if lm: sty = STY[lm[0]]
                 if o is None: continue
                 rec(*p.bounds, z0, z0 + h, name or '')
-                if sty == 0 and area < 420 and o[3] and area / o[3] > 0.6 and 4 < h < 14 and o[2] > 4:
+                if STYN[sty] in C.PITCHED and not tint and area < 420 and o[3] and area / o[3] > 0.6 and 4 < h < 14 and o[2] > 4:
                     # LiDAR gives ridge height; pitch is representative
-                    rise = min(o[2] * .42, h * .42, 4.2) * (0.55 + r * .45); rise = min(rise, max(1.0, h - 2.6)); hip = 0.0 if r < .7 else min(.3, o[2] / o[1] * .4)
+                    rise = min(o[2] * .42, h * .42, 4.2) * (0.55 + r * .45); rise = min(rise, max(1.0, h - 2.6)); hip = 0.0 if r < 1 - C.HIP else min(.3, o[2] / o[1] * .4)
                     ps = p.simplify(0.6); 
                     if area / o[3] > 0.83: v, t = gable(o[0], z0, z0 + h - rise, z0 + h, hip)
                     else:
@@ -586,11 +588,11 @@ def building_tile(tx, ty):
                 else:
                     ps = p.simplify(0.35)
                     if ps.geom_type != 'Polygon' or not ps.is_valid: ps = p
-                    v, t = extrude(ps, z0, z0 + h); B.add(v, z0, sty, r, t, z0 + h, ox, on)
+                    v, t = extrude(ps, z0, z0 + h); B.add(v, z0, sty, r, t, z0 + h, ox, on, tint)
                     if h > 18 and area > 250:   # plant room
                         q = p.buffer(-max(3, math.sqrt(area) * .2)); q = max(polys(q), key=lambda e: e.area, default=None)
                         if q is not None and q.area > 30: v, t = extrude(q.simplify(1), z0 + h, z0 + h + 3.2, 0.1); B.add(v, z0, sty, r, t, z0 + h, ox, on)
-                emit_mid(p, z0, z0 + (h if sty else h * .88), sty, r)
+                emit_mid(p, z0, z0 + (h if sty else h * .88), sty, r, tint)
         mask |= lab > 0
     out = None
     if B.n:
@@ -609,6 +611,7 @@ def building_tile(tx, ty):
         H = np.where(bm, 0, H); S = ndimage.gaussian_filter(H, .8); peak = (S == ndimage.maximum_filter(S, size=5)) & (H > 3.4) & (H < 34) & (S > 1.6)
         rr, cc = np.where(peak); pts = np.column_stack([cc * 2 + 1 + (np.sin(rr * 12.9 + cc * 7.7) * .9), 1000 - (rr * 2 + 1) + (np.cos(rr * 3.3 + cc * 9.1) * .9), H[rr, cc]])
         if len(pts) > 5200: pts = pts[np.argsort((rr * 7919 + cc * 104729) % 100003)[:5200]]
+    elif not HAS_HAG: pts = osm_trees(tx, ty, x0, n0, mask)
     tr = np.zeros((len(pts), 4), 'i2')
     if len(pts):
         z = height(pts[:, 0] + x0, pts[:, 1] + n0); tr[:, 0] = np.round((pts[:, 0] - 500) * Q); tr[:, 1] = np.round(z * Q); tr[:, 2] = np.round(-(pts[:, 1] - 500) * Q); tr[:, 3] = np.round(pts[:, 2] * 10)
@@ -621,11 +624,36 @@ def building_tile(tx, ty):
     return (tx, ty, B.n, M.n, len(tr), len(la), keep)
 import csv as _csv
 LIGHTS = collections.defaultdict(list)
-for r in _csv.DictReader(open(GEO + '/misc/streetlights.csv')):
-    try: x, n = fwd(float(r['Long']), float(r['Lat']))
+for r in (_csv.DictReader(open(GEO + '/misc/' + C.LIGHTS[0])) if C.LIGHTS else []):
+    try: x, n = fwd(float(r[C.LIGHTS[1]]), float(r[C.LIGHTS[2]]))
     except Exception: continue
     LIGHTS[(int(x // TILE), int(n // TILE))].append((float(x), float(n)))
 LIGHTS = {k: np.array(v) for k, v in LIGHTS.items()}
+# Without LiDAR, trees are OpenStreetMap's mapped trees and a sparse stylized scatter by land use: (per m², lowest, tallest)
+TREE_LAND = {'wood': (1 / 50, 9, 20), 'reserve': (1 / 70, 8, 16), 'scrub': (1 / 250, 3, 7), 'park': (1 / 500, 7, 15), 'cemetery': (1 / 700, 6, 12), 'golf': (1 / 900, 7, 14), 'residential': (1 / 600, 5, 12), 'campus': (1 / 1500, 6, 12)}
+TREE_LUT = np.array([(0, 0, 0)] + [TREE_LAND.get(c, (0, 0, 0)) for c in area_order], 'f4')
+TREES = collections.defaultdict(list)
+for x, y, lt, ht in ([] if HAS_HAG else L['tree']):
+    try: th = float(str(ht).split()[0])
+    except (ValueError, IndexError): th = 0.0
+    TREES[(int(x // TILE), int(y // TILE))].append((x, y, th))
+def osm_trees(tx, ty, x0, n0, mask):
+    bx = box(x0, n0, x0 + TILE, n0 + TILE); T2 = Affine(2, 0, x0, 0, -2, n0 + TILE); rng = np.random.default_rng((tx + 100) * 1000 + ty + 100)
+    bm = ndimage.binary_dilation(mask[10:510, 10:510], iterations=1)
+    kill = [g for g in (shapely.intersection(ocean_parts[k], bx) for k in oc_tree.query(bx, predicate='intersects')) if not g.is_empty] + [wt_geo[k] for k in wt_tree.query(bx, predicate='intersects')]
+    kill += [ROADS[k][0].buffer(ROADS[k][3] / 2 + 1) for k in rd_tree.query(bx, predicate='intersects') if ROADS[k][1] <= 7] + [RAILS[k][0].buffer(4) for k in rl_tree.query(bx, predicate='intersects')] + [RUN[k][0].buffer(RUN[k][2] / 2 + 30) for k in rn_tree.query(bx, predicate='intersects')]
+    if kill: bm |= rasterize([(g, 1) for g in kill if not g.is_empty], out_shape=(500, 500), transform=T2, dtype='u1').astype(bool)
+    ks = sorted(ar_tree.query(bx, predicate='intersects'))   # in painter's order, so the most specific land use wins
+    ci = rasterize([(AREAS[k][0], area_order.index(AREAS[k][1]) + 1) for k in ks], out_shape=(500, 500), transform=T2, dtype='u1') if ks else np.zeros((500, 500), 'u1')
+    dens = TREE_LUT[ci, 0] * 4; dens[bm] = 0
+    rr, cc = np.where(rng.random((500, 500)) < dens); lo, hi = TREE_LUT[ci[rr, cc], 1], TREE_LUT[ci[rr, cc], 2]
+    pts = np.column_stack([cc * 2 + 1 + rng.uniform(-.9, .9, len(rr)), 1000 - (rr * 2 + 1) + rng.uniform(-.9, .9, len(rr)), lo + (hi - lo) * rng.random(len(rr))])
+    pts = pts[rng.permutation(len(pts))]   # so the cap thins a dense tile evenly
+    t = np.array(TREES.get((tx, ty), []), 'f8').reshape(-1, 3)
+    if len(t):
+        t[:, :2] -= [x0, n0]; c_, r_ = np.clip((t[:, 0] / 2).astype(int), 0, 499), np.clip(((1000 - t[:, 1]) / 2).astype(int), 0, 499); t = t[~bm[r_, c_]]
+        t[:, 2] = np.where((t[:, 2] > 3) & (t[:, 2] < 40), t[:, 2], 6 + 6 * rng.random(len(t))); pts = np.concatenate([t, pts])
+    return pts[:5200]
 
 def run(job):
     k, tx, ty = job
@@ -639,7 +667,8 @@ if __name__ == '__main__':
     fr = sorted({(math.floor(x / 4), math.floor(y / 4)) for x, y in rng}); jobs += [('f', *t) for t in fr]
     jobs.sort(key=lambda j: (abs(j[1]) + abs(j[2])) * (4 if j[0] == 'f' else 1))
     man = {'g': [], 'f': [], 'b': [], 'm': [], 'l': [], 't': []}; far = collections.defaultdict(list); tot = collections.Counter()
-    with Pool(18) as p:
+    # fork, so workers share the inputs loaded above instead of loading them again (macOS and newer Pythons default to spawn)
+    with get_context('fork').Pool(min(18, os.cpu_count() or 4)) as p:
         for c, (k, r) in enumerate(p.imap_unordered(run, jobs, chunksize=1)):
             if c % 400 == 0: log(c, '/', len(jobs), dict(tot))
             if r is None: continue
@@ -655,6 +684,7 @@ if __name__ == '__main__':
         B = BMesh(); ox, on = tx * 4000 + 2000, ty * 4000 + 2000
         for v, z0, sty, r, i, top, a, tint in items: B.add(v, z0, sty, r, i, top, ox, on, tint)
         if B.n: write(f'{OUT}/l/{tx}_{ty}.bin', {}, B.secs()); man['l'].append((tx, ty)); tot['lv'] += B.n
+    pickle.dump([p for p, lvl, tidal, n in W_ITEMS if tidal], open(GEO + '/tidal.pkl', 'wb'), protocol=5)   # sea, for shore.py
     HG16 = np.round(HG * Q).astype('<i2')
     open(f'{OUT}/height.bin.gz', 'wb').write(gzip.compress(HG16.tobytes(), 6))
     places = [dict(n=n, k=k, x=round(x), y=round(y)) for x, y, k, n, pop in L['place'] if k in ('city', 'town', 'suburb', 'neighbourhood', 'village', 'hamlet', 'quarter', 'island', 'islet', 'locality', 'square')]

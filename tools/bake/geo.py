@@ -6,6 +6,8 @@ _p = math.radians(LAT0)
 M_LAT = 111132.954 - 559.822 * math.cos(2 * _p) + 1.175 * math.cos(4 * _p)
 M_LON = 111412.84 * math.cos(_p) - 93.5 * math.cos(3 * _p) + 0.118 * math.cos(5 * _p)
 S, W, N, E = (CITY['bounds'][k] for k in ('south', 'west', 'north', 'east'))
+# BAKE_BOX=south,west,north,east bakes a smaller box for development; the frame stays centred on CENTER
+if os.environ.get('BAKE_BOX'): S, W, N, E = (float(v) for v in os.environ['BAKE_BOX'].split(','))
 TILE = 1000
 def fwd(lon, lat): return (np.asarray(lon) - LON0) * M_LON, (np.asarray(lat) - LAT0) * M_LAT
 def inv(x, n): return np.asarray(x) / M_LON + LON0, np.asarray(n) / M_LAT + LAT0

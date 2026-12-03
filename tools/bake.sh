@@ -1,25 +1,37 @@
 #!/bin/sh
-# Rebuild the city from public sources. Needs: uv (or python3.12 + pip), curl, ~3 GB disk, ~10 GB RAM, ~15 min.
+# Rebuild the city in shared/city.json from public sources. Its inputs and rules are in tools/bake/cities/<id>.py.
+# Needs: uv (or python3.12 + pip), curl, osmium-tool when the city clips a larger extract. Boston: ~3 GB disk, ~10 GB RAM, ~15 min.
+# Sydney (no LiDAR yet): ~1.2 GB disk, ~13 GB RAM across 18 workers, ~7 min from nothing, ~1.5 min with inputs cached.
+# BAKE_BOX=south,west,north,east bakes a smaller box for development; its inputs are cached apart, in .geo/box-*.
 set -e
-cd "$(dirname "$0")/.."; ROOT=$(pwd); G=$ROOT/.geo; OUT=$ROOT/web/public/city
-mkdir -p "$G/osm" "$G/overture" "$G/i3s" "$G/hag" "$G/ras" "$G/misc" "$OUT" "$ROOT/data"
-[ -x "$G/venv/bin/python" ] || { uv venv -q --python 3.12 "$G/venv"; uv pip install -q --python "$G/venv/bin/python" -r tools/bake/requirements.txt; }
-PY=$G/venv/bin/python
-get() { [ -s "$2" ] || curl -fsSL --retry 3 -o "$2" "$1"; }
-get https://download.geofabrik.de/north-america/us/massachusetts-latest.osm.pbf "$G/osm/ma.osm.pbf"
-get https://raw.githubusercontent.com/cambridgegis/cambridgegis_data/main/Basemap/Buildings/BASEMAP_Buildings.geojson "$G/misc/cambridge_buildings.geojson"
-get https://data.boston.gov/dataset/52b0fdad-4037-460c-9c92-290f5774ab2b/resource/c2fcc1e3-c38f-44ad-a0cf-e5ea2a6585b5/download/streetlight-locations.csv "$G/misc/streetlights.csv"
-get https://data.boston.gov/dataset/bf1a7b50-4c72-4637-b0fa-11d632e3aff1/resource/e5849875-a6f6-4c9c-9d8a-5048b0fbd03e/download/boston_neighborhood_boundaries.geojson "$G/misc/hoods.geojson"
-get https://cdn.mbta.com/MBTA_GTFS.zip "$G/misc/gtfs.zip"
+cd "$(dirname "$0")/.."; ROOT=$(pwd); D=$ROOT/.geo; OUT=$ROOT/web/public/city
+G=$D; [ -z "$BAKE_BOX" ] || G=$D/box-$(printf %s "$BAKE_BOX" | tr -c '0-9.-' _)
+mkdir -p "$D/dl" "$G/osm" "$G/overture" "$G/hag" "$G/ras" "$G/misc" "$ROOT/web/public" "$ROOT/data"
+[ -x "$D/venv/bin/python" ] || { uv venv -q --python 3.12 "$D/venv"; uv pip install -q --python "$D/venv/bin/python" -r tools/bake/requirements.txt; }
+PY=$D/venv/bin/python
+get() { [ -s "$2" ] || { curl -fsSL --retry 3 -o "$2.part" "$1" && mv "$2.part" "$2"; }; }
+eval "$("$PY" tools/bake/inputs.py env)"
+get "$OSM_URL" "$D/dl/$OSM_FILE"; PBF=$D/dl/$OSM_FILE
+if [ "$OSM_CLIP" = 1 ]; then
+  [ -s "$G/osm/city.osm.pbf" ] || osmium extract -b "$CLIP_BOX" -s smart -O -o "$G/osm/city.osm.pbf" "$PBF"; PBF=$G/osm/city.osm.pbf
+fi
+"$PY" tools/bake/inputs.py misc "$G/misc"
 [ -s "$G/overture/water.parquet" ] || "$PY" tools/bake/fetch_overture.py "$G/overture"
-[ -s "$G/i3s/nodes.json" ] || "$PY" tools/bake/fetch_i3s.py "$G/i3s"
-[ -n "$(ls "$G/hag" 2>/dev/null)" ] || "$PY" tools/bake/fetch_hag.py "$G/hag"
-[ -s "$G/osm/layers.pkl" ] || "$PY" tools/bake/osm_extract.py "$G/osm/ma.osm.pbf" "$G/osm/layers.pkl"
-[ -s "$G/i3s_tiles.pkl" ] || "$PY" tools/bake/i3s_split.py "$G/i3s" "$G/i3s_tiles.pkl"
+if [ "$I3S" = 1 ]; then
+  mkdir -p "$G/i3s"; [ -s "$G/i3s/nodes.json" ] || "$PY" tools/bake/fetch_i3s.py "$G/i3s"
+  [ -s "$G/i3s_tiles.pkl" ] || "$PY" tools/bake/i3s_split.py "$G/i3s" "$G/i3s_tiles.pkl"
+fi
+[ -z "$HAG" ] || [ -n "$(ls "$G/hag")" ] || "$PY" tools/bake/fetch_hag.py "$G/hag"
+[ -s "$G/osm/layers.pkl" ] || "$PY" tools/bake/osm_extract.py "$PBF" "$G/osm/layers.pkl"
 [ -s "$G/ras/dtm10f.npy" ] || { "$PY" tools/bake/rasters.py "$G/hag" "$G/ras"; "$PY" tools/bake/fill_dtm.py "$G/ras"; }
+# bake beside the current city and swap it in at the end, so a failed bake leaves the last one working
+FIN=$OUT; OUT=$FIN.new; rm -rf "$OUT"; mkdir -p "$OUT"
 "$PY" tools/bake/bake.py "$G" "$OUT"
 "$PY" tools/bake/shore.py "$G" "$OUT"
-[ -s data/transit-shapes.json ] || npx tsx server/src/adapters/transit/_shapes.ts
-"$PY" tools/bake/shapes.py "$G" data/transit-shapes.json "$OUT"
+if [ "$TRANSIT" = 1 ]; then
+  [ -s data/transit-shapes.json ] || npx tsx server/src/adapters/transit/_shapes.ts
+  "$PY" tools/bake/shapes.py "$G" data/transit-shapes.json "$OUT"
+else echo '{"rail":{},"bus":{}}' > "$OUT/shapes.json"; fi
 "$PY" tools/bake/codec.py "$OUT"
-echo "City baked into $OUT"
+rm -rf "$FIN.old"; [ ! -d "$FIN" ] || mv "$FIN" "$FIN.old"; mv "$OUT" "$FIN"; rm -rf "$FIN.old"
+echo "City baked into $FIN"

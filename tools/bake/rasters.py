@@ -1,4 +1,5 @@
-"""Mosaic USGS rasters into the local frame: hag2.npy (uint16 dm, 2 m), dtm10.npy (float32 m, 10 m), height.npy (grid nodes)."""
+"""Mosaic LiDAR rasters into the local frame: hag2.npy (uint16 dm, 2 m), dtm10.npy (float32 m, 10 m), height.npy (grid nodes).
+Without ground rasters dtm10 is all gaps, for fill_dtm.py to fill; without height-above-ground rasters there is no hag2.npy."""
 import sys, glob, numpy as np, rasterio, time
 from rasterio.warp import reproject, Resampling, transform_bounds
 from rasterio.transform import Affine
@@ -32,6 +33,7 @@ def put(d, s, b):
 mosaic(src + '/*dtm*.tif', 10, dtm, put, Resampling.average)
 print('dtm', dtm.shape, np.isfinite(dtm).mean(), np.nanpercentile(dtm, [0, 1, 50, 99, 100]), time.time() - t, flush=True)
 np.save(out + '/dtm10.npy', dtm)
+if not glob.glob(src + '/*hag*.tif'): sys.exit(print('no height-above-ground rasters: buildings take heights from tags, and there are no LiDAR trees'))
 w, h, _ = grid(2)
 hag = np.lib.format.open_memmap(out + '/hag2.npy', mode='w+', dtype='u2', shape=(h, w)); hag[:] = 65535
 def puth(d, s, b):

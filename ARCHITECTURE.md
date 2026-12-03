@@ -19,8 +19,15 @@
 
 ## Bake (`tools/bake`, Python)
 
-1. `osm_extract` reads the OSM extract. `i3s_split` decodes Boston's official scene layer, welds, drops bottoms and duplicates.
-2. `rasters` and `fill_dtm` mosaic LiDAR height-above-ground (2 m) and ground (10 m), filling gaps with Terrarium.
+`tools/bake.sh` bakes the city named by `id` in `shared/city.json`. What it fetches and the rules that read it (materials,
+landmarks, fresh and tidal water, default heights) are in `tools/bake/cities/<id>.py`; everything beyond OpenStreetMap, Overture and
+Terrarium is optional there, so Sydney bakes without Boston's 3D model, LiDAR, street lights and transit shapes.
+`BAKE_BOX=south,west,north,east npm run bake` bakes a small box for development, cached apart in `.geo/box-*`.
+
+1. `osm_extract` reads the OSM extract, clipped to the bounds with osmium-tool when the city's extract is larger. `i3s_split` decodes
+   Boston's official scene layer, welds, drops bottoms and duplicates.
+2. `rasters` and `fill_dtm` mosaic LiDAR height-above-ground (2 m) and ground (10 m), filling gaps with Terrarium. A city without
+   LiDAR gets all its ground from Terrarium and its building heights from Overture and OSM tags.
 3. `bake` emits tiles, 18 processes, 5 minutes:
    - `g` ground 1 km: land cut to the true coast and terrain grid, land use, sidewalks, roads, rail; bridges follow LiDAR deck heights
    - `b` buildings, full meshes with names; `m` simplified; `l` 4 km far; `f` 4 km far ground; `t` trees (LiDAR canopy maxima) and street lamps
