@@ -17,8 +17,13 @@ Sydney (`tools/bake/cities/sydney.py`):
 - Suburb and locality boundaries: © State of New South Wales (Spatial Services, Department of Customer Service),
   [NSW Administrative Boundaries, Suburb](https://data.nsw.gov.au/data/dataset/nsw-foundation-spatial-data-framework-administrative-boundaries-suburb),
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
-- Terrain Tiles (Mapzen, AWS Open Data): all terrain. In Australia they include the DEM of Australia derived from LiDAR 5 Metre Grid,
-  © Commonwealth of Australia (Geoscience Australia) 2017, CC BY 4.0
+- Ground: © State of New South Wales (Spatial Services, Department of Customer Service),
+  [NSW Foundation Spatial Data Framework – Elevation and Depth – Digital Elevation Model](https://data.nsw.gov.au/data/dataset/nsw-foundation-spatial-data-framework-elevation-and-depth-digital-elevation-model),
+  the 5 m bare-earth model from stereo imagery, read from the public
+  [NSW_5M_Elevation](https://maps.six.nsw.gov.au/arcgis/rest/services/public/NSW_5M_Elevation/ImageServer) image service.
+  Its data.nsw record gives the licence as Creative Commons Attribution, without a version (read 2026-12-03)
+- Terrain Tiles (Mapzen, AWS Open Data): ground where the NSW model has gaps, mostly open water. In Australia they include the DEM of
+  Australia derived from LiDAR 5 Metre Grid, © Commonwealth of Australia (Geoscience Australia) 2017, CC BY 4.0
 
 Boston, the upstream city (`tools/bake/cities/boston.py`):
 

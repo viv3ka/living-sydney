@@ -1,6 +1,7 @@
 """The city's bake inputs (tools/bake/cities/<id>.py), for tools/bake.sh.
   inputs.py env         shell assignments: OSM_URL OSM_FILE OSM_CLIP CLIP_BOX I3S HAG TRANSIT
   inputs.py misc DIR    download the city's optional plain inputs, and its neighbourhoods, into DIR
+  inputs.py dtm DIR     fetch the city's ground model into DIR as *dtm*.tif, if it has a source; tiles already there are kept
 """
 import os, sys, shlex, requests
 from geo import S, W, N, E
@@ -23,3 +24,6 @@ elif sys.argv[1] == 'misc':
     for f, u in C.MISC.items(): get(u, f'{d}/{f}')
     h = f'{d}/hoods.geojson'
     if not os.path.exists(h) and hasattr(C, 'fetch_hoods'): C.fetch_hoods(h, (S, W, N, E))
+elif sys.argv[1] == 'dtm':
+    d = sys.argv[2]
+    if hasattr(C, 'fetch_dtm'): C.fetch_dtm(d, (S, W, N, E))

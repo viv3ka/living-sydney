@@ -5,11 +5,11 @@ Work in progress. The city itself is defined in one file, [`shared/city.json`](s
 time zone, locale, units, airport, harbour, saved views and water labels. The data adapters and the rest of this README
 still describe Boston.
 
-`npm run bake` bakes Sydney in about 7 minutes, with up to 13 GB of memory and 1.2 GB of downloads and cache (needs
+`npm run bake` bakes Sydney in about 15 minutes, with up to 13 GB of memory and 1.4 GB of downloads and cache (needs
 [uv](https://docs.astral.sh/uv/) and `osmium-tool`). Its inputs and rules are in
 [`tools/bake/cities/sydney.py`](tools/bake/cities/sydney.py): OpenStreetMap, Overture buildings, NSW suburb boundaries and
-Terrarium terrain. There is no LiDAR yet, so building heights come from tags, trees from OpenStreetMap and land use, and the
-ground from Terrarium, which still carries the city centre's buildings. `BAKE_BOX=south,west,north,east npm run bake` bakes a
+NSW Spatial Services' 5 m bare-earth ground model, with Terrarium where it has gaps. There is no LiDAR yet, so building heights
+come from tags and trees from OpenStreetMap and land use. `BAKE_BOX=south,west,north,east npm run bake` bakes a
 small box for development. No Sydney city package is released yet, so `tools/get-city.sh` refuses to install Boston's.
 
 ---

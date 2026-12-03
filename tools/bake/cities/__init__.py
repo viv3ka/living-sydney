@@ -10,6 +10,8 @@ terrain is optional: a city without an official 3D model, LiDAR heights or trans
   hood_name       fn(properties) -> neighbourhood name.
   I3S             True if the city has an official I3S 3D model (fetch_i3s.py and i3s_split.py read it).
   HAG             LiDAR height-above-ground source for fetch_hag.py, or None.
+  fetch_dtm       optional fn(dir, (south, west, north, east)): writes bare-earth ground GeoTIFFs named *dtm*.tif into dir,
+                  for a city whose LiDAR source gives no ground. Without any, the ground is Terrarium, a surface model in places.
   TRANSIT_SHAPES  True if server/src/adapters/transit/_shapes.ts and .geo/misc/gtfs.zip give route shapes.
   HEIGHT_POLYS    (file, property) of polygons whose property is a building's top above ground, or None.
   LIGHTS          (file, lon column, lat column) of street lights, or None.

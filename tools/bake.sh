@@ -1,7 +1,8 @@
 #!/bin/sh
 # Rebuild the city in shared/city.json from public sources. Its inputs and rules are in tools/bake/cities/<id>.py.
 # Needs: uv (or python3.12 + pip), curl, osmium-tool when the city clips a larger extract. Boston: ~3 GB disk, ~10 GB RAM, ~15 min.
-# Sydney (no LiDAR yet): ~1.2 GB disk, ~13 GB RAM across 18 workers, ~7 min from nothing, ~1.5 min with inputs cached.
+# Sydney (no LiDAR yet): ~1.4 GB disk, ~13 GB RAM across 18 workers, ~15 min from nothing (half of it the NSW ground model's
+# slow server), ~1.5 min with inputs cached.
 # BAKE_BOX=south,west,north,east bakes a smaller box for development; its inputs are cached apart, in .geo/box-*.
 set -e
 cd "$(dirname "$0")/.."; ROOT=$(pwd); D=$ROOT/.geo; OUT=$ROOT/web/public/city
@@ -21,9 +22,11 @@ if [ "$I3S" = 1 ]; then
   mkdir -p "$G/i3s"; [ -s "$G/i3s/nodes.json" ] || "$PY" tools/bake/fetch_i3s.py "$G/i3s"
   [ -s "$G/i3s_tiles.pkl" ] || "$PY" tools/bake/i3s_split.py "$G/i3s" "$G/i3s_tiles.pkl"
 fi
-[ -z "$HAG" ] || [ -n "$(ls "$G/hag")" ] || "$PY" tools/bake/fetch_hag.py "$G/hag"
+[ -z "$HAG" ] || ls "$G/hag" | grep -q hag || "$PY" tools/bake/fetch_hag.py "$G/hag"
+"$PY" tools/bake/inputs.py dtm "$G/hag"
 [ -s "$G/osm/layers.pkl" ] || "$PY" tools/bake/osm_extract.py "$PBF" "$G/osm/layers.pkl"
-[ -s "$G/ras/dtm10f.npy" ] || { "$PY" tools/bake/rasters.py "$G/hag" "$G/ras"; "$PY" tools/bake/fill_dtm.py "$G/ras"; }
+# rebuild the rasters when they are missing or older than the last file added to .geo/hag
+[ -s "$G/ras/dtm10f.npy" ] && [ "$G/ras/dtm10f.npy" -nt "$G/hag" ] || { "$PY" tools/bake/rasters.py "$G/hag" "$G/ras"; "$PY" tools/bake/fill_dtm.py "$G/ras"; }
 # bake beside the current city and swap it in at the end, so a failed bake leaves the last one working
 FIN=$OUT; OUT=$FIN.new; rm -rf "$OUT"; mkdir -p "$OUT"
 "$PY" tools/bake/bake.py "$G" "$OUT"

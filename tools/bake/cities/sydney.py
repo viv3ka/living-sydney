@@ -1,9 +1,9 @@
 """Bake settings for Greater Sydney. See cities/__init__.py for what each name means.
 
-Milestone 1 uses OpenStreetMap, Overture and Terrarium terrain only: no official 3D model exists, LiDAR heights (NSW ELVIS)
-come later, and transit shapes (TfNSW GTFS) are not wired up yet.
+Milestone 1 uses OpenStreetMap, Overture, NSW suburbs and NSW's 5 m ground model: no official 3D model exists, LiDAR heights
+(NSW ELVIS) come later, and transit shapes (TfNSW GTFS) are not wired up yet.
 """
-import json, re
+import json, math, os, re, time
 
 # BBBike's weekly Sydney extract covers the inner city and is enough for a development box; the full bounds need the state.
 OSM = [('https://download.bbbike.org/osm/bbbike/Sydney/Sydney.osm.pbf', (-34.06, 150.83, -33.68, 151.33)),
@@ -28,6 +28,33 @@ def fetch_hoods(path, box):
         if len(page) < 500: break
     print('suburbs', len(fs), flush=True)
     json.dump(dict(type='FeatureCollection', features=fs), open(path, 'w'))
+# Bare-earth ground: NSW Spatial Services' 5 m elevation model (from stereo imagery, buildings and trees removed), keyless.
+# Terrarium alone is a surface model in the city centre and would put Martin Place near 66 m. Fetched at about 10 m in 10 km tiles,
+# three at a time: a 15 km tile takes the server close to a minute and fails under load.
+DEM = 'https://maps.six.nsw.gov.au/arcgis/rest/services/public/NSW_5M_Elevation/ImageServer/exportImage'
+def fetch_dtm(path, box):
+    import requests, rasterio
+    from concurrent.futures import ThreadPoolExecutor
+    s, w, n, e = box[0] - .02, box[1] - .02, box[2] + .02, box[3] + .02; R = 6378137.0
+    x0, y0 = math.radians(w) * R, R * math.log(math.tan(math.pi / 4 + math.radians(s) / 2))
+    x1, y1 = math.radians(e) * R, R * math.log(math.tan(math.pi / 4 + math.radians(n) / 2))
+    px = 10 / math.cos(math.radians((s + n) / 2)); P = 1000; T = P * px   # web-mercator units per pixel, for 10 m on the ground
+    tiles = [(i, j) for i in range(math.ceil((x1 - x0) / T)) for j in range(math.ceil((y1 - y0) / T))]
+    def one(t):
+        i, j = t; f = f'{path}/nsw5m_dtm_{P}_{i}_{j}.tif'; bb = (x0 + i * T, y0 + j * T, x0 + (i + 1) * T, y0 + (j + 1) * T)
+        for k in range(5):
+            try:
+                r = requests.get(DEM, params=dict(bbox=','.join(f'{v:.2f}' for v in bb), bboxSR=3857, imageSR=3857, size=f'{P},{P}', format='tiff', pixelType='F32',
+                                 noData=-9999, interpolation='RSP_BilinearInterpolation', compression='LZ77', f='image'), timeout=600)
+                r.raise_for_status(); open(f + '.part', 'wb').write(r.content)
+                with rasterio.open(f + '.part') as g: assert g.crs and g.width == P, 'not a georeferenced tile'
+                os.replace(f + '.part', f); return
+            except Exception as x:
+                if k == 4: raise
+                print('ground tile', t, 'retrying:', x, flush=True); time.sleep(15 * (k + 1))
+    todo = [t for t in tiles if not os.path.exists(f'{path}/nsw5m_dtm_{P}_{t[0]}_{t[1]}.tif')]
+    if todo: print('ground tiles to fetch', len(todo), 'of', len(tiles), flush=True)
+    with ThreadPoolExecutor(3) as ex: list(ex.map(one, todo))
 def hood_name(p):
     # the register is in capitals; bake.py prefers OpenStreetMap's spelling of the same name when it has one
     return re.sub(r'\bMc(\w)', lambda m: 'Mc' + m.group(1).upper(), (p.get('suburbname') or '?').title())
