@@ -11,6 +11,10 @@ OSM = [('https://download.bbbike.org/osm/bbbike/Sydney/Sydney.osm.pbf', (-34.06,
 OSM_CLIP = True
 MISC = {}
 I3S = False
+def MODELS():
+    # the Opera House and the Harbour Bridge, built from published dimensions and drawings: no open 3D model of either exists
+    from cities.sydney_landmarks import all_landmarks
+    return all_landmarks()
 HAG = None
 TRANSIT_SHAPES = True
 HEIGHT_POLYS = None
@@ -77,7 +81,6 @@ def style(hood, h, area, cls, sub, rnd):
     return 'brick' if rnd < .45 else 'concrete' if rnd < .75 else 'modern'
 # tints, read by the building shader: 1 gilded dome · 2 mirror glass · 3 white steeple · 5 ballpark green · 6 lit sign · 9 white structure
 LANDMARKS = [(re.compile(p, re.I), sty, tint) for p, sty, tint in [
-    (r'^sydney opera house', 'structure', 9),
     (r'queen victoria building|sydney town hall|general post office|^customs house|st mary.s cathedral|st andrew.s cathedral|state library of new south wales|'
      r'art gallery of new south wales|australian museum|central station|sydney terminal|strand arcade|lands department|chief secretary|museum of sydney|'
      r'^government house|sydney conservatorium|hyde park barracks|st james. church', 'stone', 0),

@@ -9,6 +9,8 @@ terrain is optional: a city without an official 3D model, LiDAR heights or trans
   fetch_hoods     optional fn(path, (south, west, north, east)): writes hoods.geojson when no URL in MISC gives it.
   hood_name       fn(properties) -> neighbourhood name.
   I3S             True if the city has an official I3S 3D model (fetch_i3s.py and i3s_split.py read it).
+  MODELS          optional fn() -> [(name, kind, vertices, faces, style, tint)]: hand-built meshes of landmarks no open
+                  model covers, vertices in the local frame. The bake treats them as part of the official model.
   HAG             LiDAR height-above-ground source for fetch_hag.py, or None.
   fetch_dtm       optional fn(dir, (south, west, north, east)): writes bare-earth ground GeoTIFFs named *dtm*.tif into dir,
                   for a city whose LiDAR source gives no ground. Without any, the ground is Terrarium, a surface model in places.

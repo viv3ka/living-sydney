@@ -438,6 +438,13 @@ for f in hoods['features']:
 HOODS = list(HOODS.items())
 HTREE = STRtree([g for _, g in HOODS])
 I3S = pickle.load(open(GEO + '/i3s_tiles.pkl', 'rb')) if C.I3S else {}
+# hand-built models join the official model with the style and tint they are built in, their triangles shared out by tile so
+# each tile hides the footprints under its own part (a bridge spans several)
+for e in (C.MODELS() if hasattr(C, 'MODELS') else []):
+    v_, f_ = e[2], e[3]; k_ = np.floor(v_[f_].mean(1)[:, :2] / TILE).astype(int)
+    for key in np.unique(k_, axis=0):
+        u_, inv_ = np.unique(f_[(k_ == key).all(1)], return_inverse=True)
+        I3S.setdefault((int(key[0]), int(key[1])), []).append((e[0], e[1], v_[u_], inv_.reshape(-1, 3).astype('i4'), *e[4:]))
 CB = []   # polygons that give a building's top above ground
 if C.HEIGHT_POLYS:
     hf_, hk_ = C.HEIGHT_POLYS
@@ -522,7 +529,8 @@ def building_tile(tx, ty):
         if name: k = names.setdefault(name, len(names) + 1)
         info.append([round((x_0 - ox) * 4), round((n_0 - on) * 4), round((x_1 - ox) * 4), round((n_1 - on) * 4), round(z0 * 4), round(top * 4), k])
     # official model first
-    for nm, ty_, v, f in I3S.get((tx, ty), []):
+    for e in I3S.get((tx, ty), []):
+        nm, ty_, v, f = e[:4]
         lo, hi = v.min(0), v.max(0); cx, cn = (lo[:2] + hi[:2]) / 2; z0, top = float(lo[2]), float(hi[2]); r = rnd01(cx, cn); struct_ = ty_ != 'Building'
         tri = v[f][:, :, :2]; c = ((tri - [x0 - 20, n0 - 20]) / 2)
         area2 = 0.5 * np.abs((tri[:, 1, 0] - tri[:, 0, 0]) * (tri[:, 2, 1] - tri[:, 0, 1]) - (tri[:, 1, 1] - tri[:, 0, 1]) * (tri[:, 2, 0] - tri[:, 0, 0])); ok = area2 > 2
@@ -531,6 +539,7 @@ def building_tile(tx, ty):
         fa = float(min(area2.sum(), (hi[0] - lo[0]) * (hi[1] - lo[1])))
         sty = 'structure' if struct_ else style(hood_at(cx, cn), top - z0, fa, '', '', r); lm = landmark(nm); tint = 0
         if lm: sty, tint = lm
+        if len(e) > 4: sty, tint = e[4], e[5]
         # sink the base so nothing floats on the smoothed terrain
         v2 = v.copy(); b = v2[:, 2] < z0 + 0.35
         if not struct_: v2[b, 2] -= 4.0

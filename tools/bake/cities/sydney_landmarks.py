@@ -1,0 +1,269 @@
+"""Hand-built models of the Sydney landmarks that no open 3D source covers: the Opera House and the Harbour Bridge.
+
+cities/sydney.py hands them to the bake as MODELS. Each is (name, kind, vertices, faces, style, tint), vertices in the local
+frame (x east, n north, z metres above mean sea level): the tuples i3s_split.py makes from an official city model, plus a
+fixed style and tint. So the bake treats a landmark like an official mesh: it hides the footprints beneath it, carries its
+name for picking and keeps its form at every level of detail. Tints are read by web/src/engine/buildings.ts.
+
+Shapes follow published dimensions. Plan positions come from the NSW orthophoto and OpenStreetMap; profiles were fitted to
+photographs taken side-on. The bridge's pylons are taken from Bradfield's drawing of them.
+"""
+import math
+import numpy as np
+from geo import fwd
+
+TINT = dict(shell=10, podium=11, foyer=12, steel=13, granite=14)
+UP = np.array([0., 0., 1.])
+
+
+def unit(v): v = np.asarray(v, 'f8'); return v / np.linalg.norm(v, axis=-1, keepdims=True)
+
+
+class Mesh:
+    def __init__(s): s.v, s.f, s.n = [], [], 0
+    def add(s, v, f):
+        v = np.asarray(v, 'f8').reshape(-1, 3); s.v.append(v); s.f.append(np.asarray(f, 'i8').reshape(-1, 3) + s.n); s.n += len(v)
+    def beam(s, a, b, side, w, d):
+        """A box from a to b, w wide along `side` and d deep across both."""
+        a, b = np.asarray(a, 'f8'), np.asarray(b, 'f8'); e = unit(b - a); q = unit(np.cross(e, side)); p = np.cross(q, e)
+        c = [a + p * x * w / 2 + q * y * d / 2 for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))]; c += [x + (b - a) for x in c]
+        s.add(c, [0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7, 0, 3, 2, 0, 2, 1, 4, 5, 6, 4, 6, 7])
+    def loft(s, lo, hi, closed=True):
+        """The band of quads between two rings (or open strips) of 3D points with the same count."""
+        lo, hi = np.asarray(lo, 'f8'), np.asarray(hi, 'f8'); k = len(lo); a = np.arange(k if closed else k - 1); j = (a + 1) % k
+        s.add(np.concatenate([lo, hi]), np.column_stack([a, j, k + j, a, k + j, k + a]))
+    def prism(s, ring, z0, z1, top=True):
+        """Walls of a closed horizontal ring from z0 to z1, with a flat roof."""
+        r = np.asarray(ring, 'f8'); k = len(r); s.loft(np.column_stack([r, np.full(k, z0)]), np.column_stack([r, np.full(k, z1)]))
+        if top: s.cap(np.column_stack([r, np.full(k, z1)]))
+    def cap(s, pts):
+        pts = np.asarray(pts, 'f8'); s.face(pts[:, :2], lambda i: pts[i])
+    def face(s, poly, to3d):
+        """A flat polygon drawn in its own plane's (u, v) and placed by to3d, which takes the index of each point."""
+        import mapbox_earcut as earcut
+        p = np.asarray(poly, 'f8'); t = earcut.triangulate_float64(p, np.array([len(p)], 'u4')).reshape(-1, 3); s.add([to3d(i) for i in range(len(p))], t)
+    def arrays(s): return np.concatenate(s.v), np.concatenate(s.f).astype('i4')
+
+
+def frame(lon, lat, bearing):
+    """Origin in the local frame, an along unit vector at `bearing` degrees east of north, and the unit vector to its right."""
+    x, n = fwd(lon, lat); t = math.radians(bearing); a = np.array([math.sin(t), math.cos(t), 0.]); return np.array([float(x), float(n), 0.]), a, np.array([a[1], -a[0], 0.])
+
+
+# ------------------------------------------------------------------ Sydney Opera House
+# Every shell is cut from a sphere of 75.2 m radius (Utzon and Arup's spherical solution). A shell is a mirrored pair of
+# spherical triangles meeting at a ridge: each half runs from the pedestal P on the podium, up its ridge to the tip T, down
+# the edge of the mouth to a foot F and back along the podium. Given P, T, F and the radius, the sphere is fixed; the mouth
+# is glazed. Positions are metres from the anchor along the hall axis; heights are above mean sea level.
+SPHERE = 75.2
+OPERA = (151.2153, -33.8568)       # anchor of the measurements (lon, lat)
+PODIUM_Z = 15.0
+# hall: ridge junction (east, north of the anchor), axis bearing, shells as
+# (facing, pedestal along, tip along, tip height, foot along, foot half-width), along measured from the junction, and the
+# height of the side shells' apex, which close the gap between the first two shells' feet (None for none)
+HALLS = {
+    'Concert Hall': ((-31.25, -32.5), 2.0, [(-1, 9, -36, 38.9, -27, 15), (1, -10, 39.3, 67, 18, 25), (1, 6, 57.7, 53.8, 42, 28.5), (1, 26, 82.5, 45.5, 62, 28)], 33.0),
+    'Joan Sutherland Theatre': ((10.75, -34.25), 24.2, [(-1, 7, -28.9, 35.7, -21, 13), (1, -8, 32, 61.8, 15, 21), (1, 5, 47, 49, 34, 24), (1, 21, 68, 41.5, 51, 24)], 30.0),
+    'Bennelong': ((-57.5, -79.5), 11.1, [(1, -3, 21.5, 29, 8, 15), (-1, 3, -22.5, 29, -8, 15)], None),
+}
+# the raised podium (OpenStreetMap's outline of the building) and the Monumental Steps cut into its south side
+PODIUM = [(-81, -106), (-75, -81), (-72, -69), (-69, -56), (-63, -33), (-59, -16), (-56, -3), (-57, 3), (-59, 13), (-56, 24), (-54, 31), (-60, 32),
+          (-58, 41), (-55, 51), (-44, 53), (-32, 55), (-19, 54), (-9, 52), (-1, 49), (1, 38), (2, 30), (-2, 29), (0, 15), (5, 14), (20, 34),
+          (27, 33), (34, 32), (44, 27), (51, 22), (55, 19), (48, -10), (38, -23), (24, -83), (20, -98), (9, -103), (3, -125), (-37, -116)]
+STEPS = ((-47, 14), -70, -97, 4.5)     # east extent, top edge north, bottom edge north, bottom height
+
+def sphere_through(P, T, F, R, out):
+    """Centre of the sphere of radius R through P, T, F, on the side away from `out`."""
+    a, b = T - P, F - P; n = np.cross(a, b); nn = np.dot(n, n)
+    cc = P + (np.cross(n, a) * np.dot(b, b) + np.cross(b, n) * np.dot(a, a)) / (2 * nn)   # circumcentre
+    h = math.sqrt(max(R * R - np.dot(cc - P, cc - P), 0.0)); n = n / math.sqrt(nn)
+    return cc - n * h * (1 if np.dot(n, out) > 0 else -1)
+
+
+def arc(C, A, B, m, k):
+    """k+1 points along the small circle where the plane with normal m through A and B cuts the sphere about C, from A to B."""
+    m = unit(m); Q = C - m * np.dot(C - A, m); a, b = A - Q, B - Q; r = np.linalg.norm(a)
+    c = b - a * np.dot(a, b) / (r * r); c = c / (np.linalg.norm(c) + 1e-12) * r; th = math.atan2(np.dot(b, c) / r, np.dot(b, a) / r)
+    phi = np.linspace(0, th, k + 1)[:, None]; return Q + a * np.cos(phi) + c * np.sin(phi)
+
+
+def slerp(C, A, B, s):
+    a, b = A - C, B - C; R = np.linalg.norm(a); w = math.acos(np.clip(np.dot(a, b) / (R * np.linalg.norm(b)), -1, 1)); s = np.asarray(s)[:, None]
+    if w < 1e-9: return np.broadcast_to(A, (len(s), 3)).copy()
+    return C + (a * np.sin((1 - s) * w) + b * np.sin(s * w)) / math.sin(w)
+
+
+def half_shell(T, F, R=SPHERE, ns=18, nt=18, rim=1.4):
+    """One half of a shell in shell coordinates (u toward the mouth, v away from the ridge, w up; pedestal at the origin).
+    Returns the surface grid, the mouth edge and the sphere centre."""
+    P = np.zeros(3); T, F = np.asarray(T, 'f8'), np.asarray(F, 'f8'); F2 = F * [1, -1, 1]
+    C = sphere_through(P, T, F, R, np.array([-0.3, 1.0, 1.0]))
+    s = np.linspace(0, 1, ns + 1); t = np.linspace(0, 1, nt + 1)
+    ridge, bottom, mouth = arc(C, P, T, [0, 1, 0], ns), arc(C, P, F, [0, 0, 1], ns), arc(C, T, F, np.cross(F - T, F2 - T), nt)
+    G = np.stack([slerp(C, P, M, s) for M in mouth], 1)                                   # ribs fanning out from the pedestal [s, t]
+    G = G + (1 - t)[None, :, None] * (ridge[:, None] - G[:, :1]) + t[None, :, None] * (bottom[:, None] - G[:, -1:])
+    G = C + R * unit(G - C)                                                                 # back onto the sphere; the edges are exact
+    return G, mouth, C
+
+
+def shell_pair(T, F, rim=1.4):
+    """Both halves of a shell, its rim and its glazed mouth, as (surface mesh, glass mesh) in shell coordinates."""
+    G, mouth, C = half_shell(T, F); ns1, nt1 = G.shape[0], G.shape[1]; sh, gl = Mesh(), Mesh()
+    idx = np.arange(ns1 * nt1).reshape(ns1, nt1); q = []
+    for i in range(ns1 - 1):
+        for j in range(nt1 - 1):
+            a, b, c, d = idx[i, j], idx[i + 1, j], idx[i + 1, j + 1], idx[i, j + 1]
+            q += [[a, b, c]] if i == 0 else [[a, b, c], [a, c, d]]
+    inner = mouth - unit(mouth - C) * rim; k = len(mouth); rr = np.arange(k - 1)
+    rim_f = np.column_stack([rr, rr + 1, k + rr + 1, rr, k + rr + 1, k + rr]).reshape(-1, 3)
+    for sgn in (1, -1):
+        m = np.array([1, sgn, 1]); f = np.array(q); f = f if sgn > 0 else f[:, ::-1]
+        sh.add(G.reshape(-1, 3) * m, f); sh.add(np.concatenate([mouth, inner]) * m, rim_f)
+    ring = np.concatenate([mouth, (mouth * [1, -1, 1])[::-1][1:-1]]); ctr = ring.mean(0)       # mouth edge out and back, a pointed arch
+    ctr[0] -= min(4.0, 0.15 * abs(ctr[0]))                                                  # the glazing sits a little back from the rim
+    gl.add(np.concatenate([[ctr], ring]), [[0, 1 + i, 1 + (i + 1) % len(ring)] for i in range(len(ring))])
+    return sh, gl
+
+
+def side_shell(apex, B, Cc, R=SPHERE, n=14):
+    """The side shell filling the waist between a hall's main and louvre shells: a spherical triangle from a point on the ridge
+    line down to two feet on the podium, its base an exact arc and its other edges great circles, in shell coordinates."""
+    apex, B, Cc = (np.asarray(p, 'f8') for p in (apex, B, Cc)); K = sphere_through(apex, B, Cc, R, np.array([0.0, 1.0, 0.6]))
+    base = arc(K, B, Cc, [0, 0, 1], n); s = np.linspace(0, 1, n + 1)
+    G = np.stack([slerp(K, apex, M, s) for M in base], 1); idx = np.arange(G.shape[0] * G.shape[1]).reshape(G.shape[:2]); q = []
+    for i in range(n):
+        for j in range(n):
+            a, b, c, d = idx[i, j], idx[i + 1, j], idx[i + 1, j + 1], idx[i, j + 1]
+            q += [[a, b, c]] if i == 0 else [[a, b, c], [a, c, d]]
+    m = Mesh(); f = np.array(q)
+    for sgn in (1, -1): m.add(G.reshape(-1, 3) * [1, sgn, 1], f if sgn > 0 else f[:, ::-1])
+    return m
+
+
+def place(mesh, origin, u, v):
+    V, Fc = mesh.arrays(); return origin + V[:, :1] * u + V[:, 1:2] * v + V[:, 2:3] * UP, Fc
+
+
+def opera_house():
+    from shapely.geometry import Polygon, box
+    A, _, _ = frame(*OPERA, 0.0); shells, glass, base = Mesh(), Mesh(), Mesh()
+    for hall, ((je, jn), bearing, specs, apex) in HALLS.items():
+        _, ax, lat = frame(*OPERA, bearing); J = A + [je, jn, PODIUM_Z]
+        for facing, ped, tip, h, foot, half in specs:
+            sh, gl = shell_pair([(tip - ped) * facing, 0, h - PODIUM_Z], [(foot - ped) * facing, half, 0])
+            for src, dst in ((sh, shells), (gl, glass)): dst.add(*place(src, J + ax * ped, ax * facing, lat * facing))
+        if apex:
+            (_, _, _, _, f0, h0), (_, _, _, _, f1, h1) = specs[0], specs[1]
+            shells.add(*place(side_shell([-3.0, 0, apex - PODIUM_Z], [f1, h1, 0], [f0, h0, 0]), J, ax, lat))
+    (e0, e1), n0, n1, zb = STEPS
+    top = Polygon(PODIUM).difference(box(e0, -999, 999, n0))                       # the steps and the forecourt east of them are lower
+    for g in getattr(top, 'geoms', [top]): base.prism([A[:2] + p for p in np.asarray(g.exterior.coords)[:-1]], -3.0, PODIUM_Z)
+    c = [A + [e0, n0, PODIUM_Z], A + [e1, n0, PODIUM_Z], A + [e1, n1, zb], A + [e0, n1, zb]]
+    base.add(c + [p - [0, 0, PODIUM_Z + 3 if k < 2 else zb + 3] for k, p in enumerate(c)], [0, 1, 2, 0, 2, 3, 0, 4, 5, 0, 5, 1, 1, 5, 6, 1, 6, 2, 2, 6, 7, 2, 7, 3, 3, 7, 4, 3, 4, 0])
+    nm = 'Sydney Opera House'
+    return [(nm, 'Building', *shells.arrays(), 'structure', TINT['shell']), (nm, 'Building', *glass.arrays(), 'structure', TINT['foyer']),
+            (nm, 'Building', *base.arrays(), 'structure', TINT['podium'])]
+
+
+# ------------------------------------------------------------------ Sydney Harbour Bridge
+# Two-hinged steel arch, 503 m between the bearing pins, hinges 8.4 m and summit 134 m above mean sea level, trusses 57 m deep
+# at the ends and 18 m at the crown, 28 panels, the two trusses 30 m apart. The bake draws the deck's roads and rails from
+# OpenStreetMap at the height DECKS in cities/sydney.py gives, so only the steel under them is modelled here, at the same
+# height. The approach spans beyond the pylons are not modelled.
+BRIDGE_S, BRIDGE_N = (151.20930, -33.854548), (151.21212, -33.850035)   # centres of the south and north pylon pairs (OSM)
+SPAN, HINGE, SUMMIT, DEPTH_END, DEPTH_MID, PANELS, TRUSS_GAP, DECK = 503.0, 8.4, 134.0, 57.0, 18.0, 28, 30.0, 53.0
+# The pylons follow Bradfield's pylon sheet (University of Sydney Library, digital.library.sydney.edu.au/nodes/view/15445),
+# read off the scan at 1.635 px a foot, reduced levels in feet above mean sea level turned to metres. Each pylon is a pair of
+# granite towers 66'10" either side of the axis, their centres 100' behind the bearing pins, rising from one battered abutment
+# block whose sides run up unbroken into the towers' outer faces. At deck level each tower is open both ways: the railway and
+# footway pass through an arch along the bridge, and a narrower arch crosses it. Above the arches the shaft rises to a
+# cornice, then steps in twice to a parapet at RL 291'6".
+TOWER = 20.37                                       # each tower's centre from the axis
+BLOCK = (47.9, 31.2, 55.5, 0.12, 0.0214)            # abutment block: top, along and across there, batter per side along and across;
+                                                    # across, its faces run on up as the towers' outer faces
+SHAFT = (47.9, 74.0, (26.0, 14.8), (24.5, 13.7))    # each tower's shaft: bottom, top, (along, across) at each
+FLOOR, CHAMBER = 52.2, 64.5                         # rail level through the towers; the flat ceiling where the two arches cross
+PORTAL, CROSS = (4.0, 64.3), (3.1, 64.0)            # half width and crown of the arch along the bridge and the one across it
+CAP = [(74.0, 75.1, (24.9, 14.1), (24.9, 14.1)),    # cornice
+       (75.1, 83.8, (21.8, 12.4), (19.7, 12.4)),    # (bottom, top, (along, across) at each)
+       (83.8, 87.5, (19.7, 9.7), (18.7, 9.7)),
+       (87.5, 88.85, (15.5, 5.4), (15.5, 5.4))]     # parapet
+
+
+def arch_line(hw, crown, n=10):
+    """An arch of half width hw over an opening, as (across, height) points from its right springing to its left."""
+    sp = crown - hw; th = np.linspace(0, np.pi, n + 1); return np.column_stack([hw * np.cos(th), sp + hw * np.sin(th)])
+
+
+def tower(m, P):
+    """One pylon tower into mesh m. P(a, b, z) places a point a along the bridge and b across it from the tower's centre."""
+    z0, z1, (a0, b0), (a1, b1) = SHAFT
+    ha = lambda z: (a0 + (a1 - a0) * (z - z0) / (z1 - z0)) / 2; hb = lambda z: (b0 + (b1 - b0) * (z - z0) / (z1 - z0)) / 2
+    # two faces each way, battered: a band below the rail and, above it, a face notched by its arch. One table serves both
+    # directions: `out` is the face's half width at a height, `w` its other half width, `hw, crown` its arch, `pt` the placing
+    ways = [(ha, hb, PORTAL, lambda o, u, z: P(o, u, z), CROSS[0]),       # faces across the bridge: the portal
+            (hb, ha, CROSS, lambda o, u, z: P(u, o, z), PORTAL[0])]       # faces along it: the cross arch
+    for out, w, (hw, crown), pt, inner in ways:
+        line = arch_line(hw, crown)
+        for g in (-1, 1):
+            band = [(-w(z0), z0), (w(z0), z0), (w(FLOOR), FLOOR), (-w(FLOOR), FLOOR)]
+            m.face(band, lambda i: pt(g * out(band[i][1]), *band[i]))
+            notch = [(-w(FLOOR), FLOOR), (-hw, FLOOR), *line[::-1], (hw, FLOOR), (w(FLOOR), FLOOR), (w(z1), z1), (-w(z1), z1)]
+            m.face(notch, lambda i: pt(g * out(notch[i][1]), *notch[i]))
+            # the arch's soffit, jambs and floor, from the face back to the chamber where the two arches cross
+            ring = [*line, (-hw, FLOOR), (hw, FLOOR)]
+            m.loft([pt(g * inner, u, z) for u, z in ring], [pt(g * out(z), u, z) for u, z in ring])
+            # the spandrels over this arch's mouth into the chamber
+            sp = [(hw, crown - hw), (hw, CHAMBER), (-hw, CHAMBER), (-hw, crown - hw), *line[-2:0:-1]]
+            m.face(sp, lambda i: pt(g * inner, *sp[i]))
+    ch = [(-CROSS[0], -PORTAL[0]), (CROSS[0], -PORTAL[0]), (CROSS[0], PORTAL[0]), (-CROSS[0], PORTAL[0])]
+    for z in (FLOOR, CHAMBER): m.face(ch, lambda i: P(*ch[i], z))
+    # the cornice and the stepped cap, closed underneath where they overhang the shaft
+    rect = lambda a, b, z: [P(-a / 2, -b / 2, z), P(a / 2, -b / 2, z), P(a / 2, b / 2, z), P(-a / 2, b / 2, z)]
+    for i, (za, zb, (la, wa), (lb, wb)) in enumerate(CAP):
+        lo, hi = rect(la, wa, za), rect(lb, wb, zb); m.loft(lo, hi); m.cap(hi)
+        if i == 0: m.cap(lo)
+
+
+def bridge_frame():
+    xs, ns = fwd(*BRIDGE_S); xn, nn = fwd(*BRIDGE_N); a = np.array([xn - xs, nn - ns, 0.]); L = float(np.linalg.norm(a)); a /= L
+    return np.array([(xs + xn) / 2, (ns + nn) / 2, 0.]), a, np.array([a[1], -a[0], 0.]), L
+
+
+def harbour_bridge():
+    O, ax, lat, L = bridge_frame(); arch, stone = Mesh(), Mesh()
+    def at(s, t, z): return O + ax * s + lat * t + UP * z
+    half = SPAN / 2; s = np.linspace(-half, half, PANELS + 1); k = (s / half) ** 2
+    top = SUMMIT - (SUMMIT - HINGE - DEPTH_END) * k; bot = (SUMMIT - DEPTH_MID) - (SUMMIT - DEPTH_MID - HINGE) * k
+    for t in (-TRUSS_GAP / 2, TRUSS_GAP / 2):
+        for i in range(PANELS):
+            arch.beam(at(s[i], t, bot[i]), at(s[i + 1], t, bot[i + 1]), lat, 3.4, 3.6)                 # bottom chord, the arch proper
+            arch.beam(at(s[i], t, top[i]), at(s[i + 1], t, top[i + 1]), lat, 2.6, 2.4)                 # top chord
+            o, n_ = (i, i + 1) if s[i] < 0 else (i + 1, i)                                              # diagonals rise toward the crown
+            arch.beam(at(s[o], t, bot[o]), at(s[n_], t, top[n_]), lat, 1.4, 1.1)
+        for i in range(PANELS + 1):
+            arch.beam(at(s[i], t, bot[i]), at(s[i], t, top[i]), lat, 1.6, 1.3)                         # verticals
+            if bot[i] > DECK + 3: arch.beam(at(s[i], t, DECK - 1), at(s[i], t, bot[i]), lat, 0.7, 0.7)  # hangers
+        arch.beam(at(-half, t, HINGE - 2), at(-half, t, HINGE + 1), lat, 4.5, 4.5); arch.beam(at(half, t, HINGE - 2), at(half, t, HINGE + 1), lat, 4.5, 4.5)
+    for i in range(PANELS + 1):                                                                         # wind bracing between the trusses
+        for z in (top, bot):
+            arch.beam(at(s[i], -TRUSS_GAP / 2, z[i]), at(s[i], TRUSS_GAP / 2, z[i]), ax, 1.0, 1.2)
+            if i < PANELS: arch.beam(at(s[i], -TRUSS_GAP / 2, z[i]), at(s[i + 1], TRUSS_GAP / 2, z[i + 1]), UP, 0.8, 0.6)
+    # deck steel between the pylons: a cross girder at every panel point and an edge girder each side
+    inner = L / 2 - BLOCK[1] / 2; d = np.concatenate([[-inner], s[np.abs(s) < inner - 4], [inner]])
+    for x in d: arch.beam(at(x, -24.5, DECK - 3), at(x, 24.5, DECK - 3), ax, 1.2, 4.0)
+    for t in (-24.5, 24.5): arch.beam(at(-inner, t, DECK - 2.6), at(inner, t, DECK - 2.6), UP, 0.6, 4.6)
+    # the pylons: an abutment block, the skewbacks the bearings sit on, the mass between the towers under the road, two towers
+    zt, la, wa, ba, bw = BLOCK; zb = -6.0
+    for e in (-1, 1):
+        c0 = L / 2 * e; rect = lambda s0, s1, t0, t1, z: [at(s0, t0, z), at(s1, t0, z), at(s1, t1, z), at(s0, t1, z)]
+        box = lambda z: rect(c0 - la / 2 - ba * (zt - z), c0 + la / 2 + ba * (zt - z), -wa / 2 - bw * (zt - z), wa / 2 + bw * (zt - z), z)
+        stone.loft(box(zb), box(zt)); stone.cap(box(zt))
+        stone.prism([p[:2] for p in rect(e * (half - 4), c0 - e * 14, -20, 20, 0)], -4.0, HINGE + 0.5)
+        stone.prism([p[:2] for p in rect(c0 - 13, c0 + 13, -TOWER + 8, TOWER - 8, 0)], zt, FLOOR)
+        for side in (-1, 1): tower(stone, lambda a, b, z: at(c0 + a, side * TOWER + b, z))
+    nm = 'Sydney Harbour Bridge'
+    return [(nm, 'Bridge', *arch.arrays(), 'structure', TINT['steel']), (nm, 'Bridge', *stone.arrays(), 'structure', TINT['granite'])]
+
+
+def all_landmarks(): return opera_house() + harbour_bridge()

@@ -67,6 +67,13 @@ void main(){
   if(tint==5&&up<=.32) alb=mix(alb,vec3(.09,.23,.16),.85);
   if(tint==6){ alb=vec3(.92,.92,.94); emit=mix(vec3(1.,.96,.92),vec3(1.,.12,.08),smoothstep(.22,.3,abs(vH/max(H,1.)-.55)))*uLamps*1.4; }
   if(st==8){ ao=.95; if(up>.93){ alb=mix(alb,vec3(.235,.235,.24),.72); emit+=vec3(1.,.72,.42)*uLamps*.12*(.6+.8*noise(vP.xz*.02)); } else emit+=vec3(1.,.8,.55)*uLamps*(tint==9?.09:.03); }
+  ${'' /* hand-built landmarks (tools/bake/cities/sydney_landmarks.py): 10 tiled shells, floodlit at night · 11 granite-faced podium, paved on top
+          · 12 bronze foyer glass, warm inside at night · 13 painted bridge steel · 14 granite pylons, floodlit */}
+  if(tint==10){ alb=vec3(.91,.90,.85)*(.97+.05*noise(vP.xz*.6+vP.y*.3)); spec=.25; ao=1.; emit=vec3(1.,.95,.86)*uLamps*.3; }
+  if(tint==11){ alb=up>.93?vec3(.74,.66,.58):vec3(.62,.50,.42)*(.95+.06*noise(vP.xz*.4+vP.y)); emit=vec3(1.,.8,.55)*uLamps*(up>.93?.06:.02); }
+  if(tint==12){ alb=vec3(.10,.08,.07); spec=.45; emit=vec3(1.,.74,.44)*uLamps*.5; }
+  if(tint==13){ alb=vec3(.34,.36,.39); spec=.06; emit=vec3(0.); }
+  if(tint==14){ alb=vec3(.71,.66,.56)*(.95+.07*noise(vP.xz*.3+vP.y*.25)); emit=vec3(1.,.86,.64)*uLamps*.2*smoothstep(20.,80.,vH); }
   if(uPlain>0.){ vec3 pc=up>.32?vec3(.80,.78,.73):vec3(.72,.70,.65); alb=mix(alb,pc,uPlain); spec*=1.-uPlain; }
   float sn=uSnow*smoothstep(.45,.8,up)*(st==8?.3:.94); alb=mix(alb,vec3(.88,.90,.94),sn); alb*=1.-.2*uWet*(1.-sn);
   vec3 c=lit(alb,N,vW,ao);

@@ -24,6 +24,11 @@ Sydney (`tools/bake/cities/sydney.py`):
   Its data.nsw record gives the licence as Creative Commons Attribution, without a version (read 2026-12-03)
 - Terrain Tiles (Mapzen, AWS Open Data): ground where the NSW model has gaps, mostly open water. In Australia they include the DEM of
   Australia derived from LiDAR 5 Metre Grid, © Commonwealth of Australia (Geoscience Australia) 2017, CC BY 4.0
+- The Opera House and the Harbour Bridge are modelled by hand (`tools/bake/cities/sydney_landmarks.py`); no open 3D model of either
+  exists. Only measurements are taken: positions from NSW Spatial Services imagery and OpenStreetMap, profiles from photographs,
+  and the bridge pylons from J. J. C. Bradfield's pylon drawing in the
+  [University of Sydney Library](https://digital.library.sydney.edu.au/nodes/view/15445). The Opera House's form is a trade mark
+  of the Sydney Opera House Trust, which matters only for commercial use
 - Route shapes: Transport for NSW timetables (GTFS), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) under the
   [Open Data Hub Terms](https://opendata.transport.nsw.gov.au/data-licence); credit Transport for NSW
 

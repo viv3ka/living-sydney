@@ -24,6 +24,8 @@
 - Real street-tree species (Boston and Cambridge publish them) for species-true autumn colour.
 - Bathymetry under the harbor and tidal flats that dry at low water.
 - Bespoke models for landmarks that the city model simplifies; stadium floodlights and crowds.
+- Sydney landmarks: the Harbour Bridge approach spans, and the pylons' string courses and panels. When LiDAR arrives, check the
+  hand-built bridge and Opera House against it, and the deck height `DECKS` gives the bridge.
 - Bus predictions, vehicle history ribbons, per-route pages.
 - Building age, zoning and permit history as a time slider over the physical city.
 - Sound: an optional ambient mix driven by weather, harbor and traffic.
