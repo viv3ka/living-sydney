@@ -1,5 +1,84 @@
 [
  {
+  "id": "cesium-osm-buildings",
+  "name": "Cesium OSM Buildings",
+  "provider": "Cesium (from OpenStreetMap)",
+  "category": "Geodata",
+  "docs": "https://cesium.com/platform/cesium-ion/content/",
+  "dataType": "OSM building footprints and heights as 3D Tiles",
+  "coverage": "Global, wherever OSM maps buildings",
+  "auth": "Cesium ion account and access token",
+  "pricing": "Cesium ion plans (not checked)",
+  "rateLimit": "Per ion plan",
+  "updateFrequency": "Occasional",
+  "license": "Cesium ion Terms of Service, Offline Use clause: no copying, storing or redistributing Cesium Data Output in or for an offline, disconnected or local environment (general-purpose HTTP caching excepted); underlying data ODbL",
+  "class": "static",
+  "status": "rejected",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "Listed on the ion content page; not requested"
+  },
+  "limitations": "Re-tiled OSM, which the bake already takes directly (osm-nsw-extract, overture-buildings-sydney), under terms that forbid storing it",
+  "replaces": [
+   "overture-buildings"
+  ],
+  "match": "partial",
+  "adapterWork": "n/a"
+ },
+ {
+  "id": "cesium-world-bathymetry",
+  "name": "Cesium World Bathymetry",
+  "provider": "Cesium (GEBCO and others)",
+  "category": "Geodata",
+  "docs": "https://cesium.com/platform/cesium-ion/content/cesium-world-bathymetry/",
+  "dataType": "Combined bathymetry and topography terrain tiles",
+  "coverage": "Global at 450 m (GEBCO 2023); the only finer Australian source listed is the Great Barrier Reef 30 m model",
+  "auth": "Cesium ion account and access token",
+  "pricing": "Cesium ion plans (not checked)",
+  "rateLimit": "Per ion plan",
+  "updateFrequency": "Occasional",
+  "license": "Cesium ion Terms of Service, Offline Use clause: no copying, storing or redistributing Cesium Data Output in or for an offline, disconnected or local environment (general-purpose HTTP caching excepted)",
+  "class": "static",
+  "status": "rejected",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "Content page read: resolution table gives 'Entire Earth 450 m'; sources GEBCO_2023 Grid and GA's Great Barrier Reef 30 m model. No tiles requested"
+  },
+  "limitations": "450 m off Sydney, against metres in the NSW multibeam and marine LiDAR mosaic (nsw-bathymetry-mosaic), and the ion terms forbid baking it",
+  "replaces": [
+   "terrarium"
+  ],
+  "match": "partial",
+  "adapterWork": "n/a"
+ },
+ {
+  "id": "cesium-world-terrain",
+  "name": "Cesium World Terrain",
+  "provider": "Cesium (Sydney layer from Geoscience Australia)",
+  "category": "Geodata",
+  "docs": "https://cesium.com/platform/cesium-ion/content/cesium-world-terrain/",
+  "dataType": "Quantized-mesh terrain tiles with water mask and vertex normals",
+  "coverage": "Global; 'Australia populated areas and coasts' at about 5 m",
+  "auth": "Cesium ion account and access token",
+  "pricing": "Cesium ion plans (not checked)",
+  "rateLimit": "Per ion plan",
+  "updateFrequency": "Occasional",
+  "license": "Cesium ion Terms of Service, Offline Use clause: no copying, storing or redistributing Cesium Data Output in or for an offline, disconnected or local environment (general-purpose HTTP caching excepted)",
+  "class": "static",
+  "status": "restricted",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "Content page read: Australian source is 'Digital Elevation Model (DEM) of Australia derived from LiDAR 5 Metre Grid', attribution 'Based on Geoscience Australia material'. No tiles requested (needs an ion token)"
+  },
+  "limitations": "The ion terms forbid storing the tiles for local use, which is what the bake does, and the renderer has no quantized-mesh client to stream them. Nothing is lost: the Sydney layer is GA's 5 m LiDAR DEM, free from ELVIS (see elvis-nsw-dem-1m), and the keyless NSW 5 m ImageServer covers the same ground",
+  "replaces": [
+   "usgs-3dep-dtm",
+   "terrarium"
+  ],
+  "match": "partial",
+  "adapterWork": "n/a"
+ },
+ {
   "id": "cos-light-poles",
   "name": "City of Sydney light poles and smart poles",
   "provider": "City of Sydney",
@@ -73,7 +152,7 @@
    "at": "2026-12-03",
    "result": "Catalogue lists e.g. Sydney202006-LID1-AHD_3146262_56_0002_0002_1m.tif (21.2 MB, modified 2023-07-18); anonymous HEAD/GET 403 Requester Pays"
   },
-  "limitations": "Also listed: GA 5 m LiDAR mosaics GeorgesRiverMosaic (305 MB GeoTIFF, 2011-2021) and HawkesburyRiverMosaic (3.77 GB VRT zip) in the ga-elvis bucket, same Requester Pays access. The keyless NSW 5 m ImageServer is enough for the 31 m grid.",
+  "limitations": "Also listed: GA 5 m LiDAR mosaics GeorgesRiverMosaic (305 MB GeoTIFF, 2011-2021) and HawkesburyRiverMosaic (3.77 GB VRT zip) in the ga-elvis bucket, same Requester Pays access. The keyless NSW 5 m ImageServer is enough for the 31 m grid. GA's national 5 m LiDAR DEM, which Cesium World Terrain serves for Sydney, has no open GA web service that could be found (services.ga.gov.au DEM_LiDAR_5m ImageServer: 404 in a browser, 403 to curl).",
   "replaces": [
    "usgs-3dep-dtm"
   ],
@@ -158,6 +237,32 @@
   "limitations": "No Australian coverage",
   "replaces": [
    "microsoft-buildings"
+  ],
+  "match": "partial",
+  "adapterWork": "n/a"
+ },
+ {
+  "id": "google-photorealistic-3d-tiles",
+  "name": "Google Photorealistic 3D Tiles",
+  "provider": "Google Maps Platform (also resold through Cesium ion)",
+  "category": "Geodata",
+  "docs": "https://developers.google.com/maps/documentation/tile/policies",
+  "dataType": "Textured photogrammetry mesh as 3D Tiles",
+  "coverage": "Major cities worldwide, Sydney included",
+  "auth": "Google Maps Platform API key with billing, or a Cesium ion token",
+  "pricing": "Per request (Map Tiles API pricing, not checked)",
+  "rateLimit": "Per Maps Platform quota",
+  "updateFrequency": "Occasional",
+  "license": "Google Maps Platform terms: no pre-fetching, storing or caching beyond the terms, no export or extraction for use outside the Services, no offline use",
+  "class": "static",
+  "status": "restricted",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "Map Tiles API policies page read; no tiles requested (needs a key)"
+  },
+  "limitations": "Cannot be baked or cached. The policies also forbid overlaying any 3D object that was extracted, traced or derived by hand or machine from the tiles, so the Opera House and Harbour Bridge hand models must not be modelled from them",
+  "replaces": [
+   "boston-3d-model"
   ],
   "match": "partial",
   "adapterWork": "n/a"
@@ -361,8 +466,8 @@
   "category": "Geodata",
   "docs": "https://docs.overturemaps.org/guides/buildings/",
   "endpoint": "s3://overturemaps-us-west-2/release/2026-11-18.0/theme=buildings/type=building/",
-  "dataType": "Building footprints with height/num_floors where known",
-  "coverage": "Box: 911,760 footprints (634,536 Microsoft ML, 277,224 OSM)",
+  "dataType": "Building footprints with height/num_floors where known; building_part rows (OSM only, linked by building_id) with height, min_height, num_floors, roof_shape",
+  "coverage": "Box: 911,760 footprints (634,536 Microsoft ML, 277,224 OSM) and 2,935 building parts on 1,361 of them. No Esri Community Maps or Google Open Buildings rows in the box",
   "auth": "None",
   "pricing": "Free",
   "rateLimit": "None published",
@@ -373,15 +478,15 @@
   "status": "verified",
   "tested": {
    "at": "2026-12-03",
-   "result": "606,815 of 911,760 carry height (66.6%): Microsoft 506,151 (p10-p99 3.2-7.1 m, max 27 m), OSM 100,664 (max 263 m) + 37,591 num_floors. Tight CBD box: 1,134 OSM buildings, 89 heights, 795 num_floors"
+   "result": "606,815 of 911,760 carry height (66.6%): Microsoft 506,151 (p10-p99 3.2-7.1 m, max 27 m), OSM 100,664 (max 263 m) + 37,591 num_floors. Tight CBD box: 1,134 OSM buildings, 89 heights, 795 num_floors. building_part (release 2026-11-18.0): 2,935 parts on 1,361 buildings, 762 with height (max 309 m), 707 parts in the CBD (151.195-151.235, -33.89 to -33.85)"
   },
-  "limitations": "Microsoft heights are ML estimates capped near 27 m, so towers must come from OSM height/levels or LiDAR; CBD has good OSM building:levels coverage (70%)",
+  "limitations": "Microsoft heights are ML estimates capped near 27 m. CBD towers are mostly OSM building parts above a low or heightless parent: Sydney Tower 309 m under 'Westfield Sydney' (no height), Crown Sydney 271 m on a 40 m parent, 25 Martin Place 228 m (parent no height), Chifley Tower 217 m on 31 m, International Tower One 217 m on 3 m. Without parts the skyline comes out flat. OSM building:levels covers 70% of CBD buildings. The Opera House has 12 parts with roof shapes but no heights",
   "replaces": [
    "overture-buildings",
    "microsoft-buildings"
   ],
   "match": "same-source",
-  "adapterWork": "fetch_overture.py: change bbox to xmin 150.83, xmax 151.42, ymin -34.12, ymax -33.58; prefer OSM height > num_floors*3.2 > LiDAR > Microsoft"
+  "adapterWork": "fetch_overture.py: change bbox to xmin 150.83, xmax 151.42, ymin -34.12, ymax -33.58, and also copy type=building_part (height, min_height, num_floors, min_floor, roof_shape); where has_parts, draw the parts from min_height to height instead of the parent; prefer OSM height > num_floors*3.2 > LiDAR > Microsoft"
  },
  {
   "id": "overture-water-sydney",
@@ -460,6 +565,32 @@
   "limitations": "Too sparse to be useful",
   "replaces": [
    "boston-streetlights"
+  ],
+  "match": "partial",
+  "adapterWork": "n/a"
+ },
+ {
+  "id": "vexcel-3d-cities",
+  "name": "Vexcel 3D Cities",
+  "provider": "Vexcel (partner content on Cesium ion)",
+  "category": "Geodata",
+  "docs": "https://cesium.com/platform/cesium-ion/content/",
+  "dataType": "Photogrammetric city meshes as 3D Tiles",
+  "coverage": "Selected cities; Sydney not checked",
+  "auth": "Commercial licence through Cesium ion",
+  "pricing": "Commercial",
+  "rateLimit": "n/a",
+  "updateFrequency": "Per capture",
+  "license": "Commercial partner licence; Cesium ion Terms of Service, Offline Use clause: no copying, storing or redistributing Cesium Data Output in or for an offline, disconnected or local environment (general-purpose HTTP caching excepted)",
+  "class": "static",
+  "status": "restricted",
+  "tested": {
+   "at": "2026-12-03",
+   "result": "Listed on the ion content page as partner content; not requested"
+  },
+  "limitations": "Paid, and bound by the same no-offline terms as the rest of ion",
+  "replaces": [
+   "boston-3d-model"
   ],
   "match": "partial",
   "adapterWork": "n/a"
