@@ -7,7 +7,7 @@
   "country": "AU",
   "state": "New South Wales",
   "iodaRegion": 173,
-  "networks": {},
+  "networks": { "AS7575": "AARNet", "AS23719": "University of Sydney", "AS23859": "UNSW", "AS137529": "Sydney Opera House", "AS140936": "Sydney Water" },
   "center": { "lat": -33.8688, "lon": 151.2093 },
   "bounds": { "south": -34.10, "west": 150.85, "north": -33.60, "east": 151.40 },
   "timeZone": "Australia/Sydney",
