@@ -11,7 +11,7 @@ export class Http {
   constructor(private signal: AbortSignal) {}
 
   async buffer(url: string, o: FetchOpts = {}): Promise<Buffer> {
-    const t0 = performance.now(), key = url + '\n' + (o.body ?? ''), hit = this.cache.get(key);
+    const t0 = performance.now(), key = url + '\n' + (o.body ?? ''), hit = o.conditional === false ? undefined : this.cache.get(key);
     const headers: Record<string, string> = { 'user-agent': userAgent(), accept: '*/*', ...o.headers };
     if (hit?.etag) headers['if-none-match'] = hit.etag;
     if (hit?.modified) headers['if-modified-since'] = hit.modified;
@@ -31,7 +31,7 @@ export class Http {
     const body = Buffer.concat(chunks);
     this.lastLatency = performance.now() - t0;
     const etag = res.headers.get('etag') ?? undefined, modified = res.headers.get('last-modified') ?? undefined;
-    if ((etag || modified) && body.length < 4e6) {
+    if ((etag || modified) && body.length < 4e6 && o.conditional !== false) {
       this.cache.set(key, { etag, modified, body });
       if (this.cache.size > 40) this.cache.delete(this.cache.keys().next().value!);
     }

@@ -1,5 +1,5 @@
 """Transit geometry with elevation: rail/ferry lines (tunnels, viaducts) and bus route shapes.  -> city/shapes.json"""
-import sys, json, pickle, csv, io, zipfile, gzip, collections, numpy as np, shapely
+import sys, os, json, pickle, csv, io, zipfile, gzip, collections, numpy as np, shapely
 from shapely import STRtree
 from scipy import ndimage
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
@@ -14,14 +14,20 @@ else: HG = np.frombuffer(_h, '<i2').reshape(GH, GW) / 16
 def height(x, n):
     fx = np.clip((np.asarray(x) - GX0) / CELL, 0, GW - 1.001); fn = np.clip((np.asarray(n) - GN0) / CELL, 0, GH - 1.001); i, j = fx.astype(int), fn.astype(int); a, b = fx - i, fn - j
     return (HG[j, i] * (1 - a) + HG[j, i + 1] * a) * (1 - b) + (HG[j + 1, i] * (1 - a) + HG[j + 1, i + 1] * a) * b
-HAG = np.load(GEO + '/ras/hag2.npy', mmap_mode='r'); N_END = (TY1 + 1) * TILE
+# LiDAR height above ground lifts viaducts and bridges; a city without LiDAR keeps them on the ground
+HAG = np.load(GEO + '/ras/hag2.npy', mmap_mode='r') if os.path.exists(GEO + '/ras/hag2.npy') else None; N_END = (TY1 + 1) * TILE
 def hag(x, n):
+    if HAG is None: return np.zeros(len(x))
     c = np.clip(((x - GX0) / 2).astype(int), 0, HAG.shape[1] - 1); r = np.clip(((N_END - n) / 2).astype(int), 0, HAG.shape[0] - 1); v = HAG[r, c] / 10.0; return np.where(v > 6000, 0, v)
-FAM = {'subway': {'subway', 'light_rail'}, 'lightrail': {'light_rail', 'tram', 'subway'}, 'commuter': {'rail'}, 'silverline': set()}
+# which OpenStreetMap railways a line's tunnels and bridges are read from
+FAM = {'subway': {'subway', 'light_rail'}, 'lightrail': {'light_rail', 'tram', 'subway'}, 'commuter': {'rail'}, 'silverline': set(),
+       'metro': {'subway', 'rail'}, 'suburban': {'rail'}, 'intercity': {'rail'}}
+# how far a line's shape may stray from the mapped track: TfNSW's run up to ~40 m off it in the city tunnels
+REACH = {'suburban': 45, 'intercity': 45, 'metro': 45}
 def flags(p, typ):
     if typ == 'silverline': src = [(g, br, tn) for g, c, link, br, tn, *_ in roads]
-    else: src = [(g, br, tn) for g, k, br, tn, *_ in rails if k in FAM[typ]]
-    t = STRtree([s[0] for s in src]); pts = shapely.points(p); idx = t.query_nearest(pts, max_distance=22 if typ != 'silverline' else 9, all_matches=False); u = np.zeros(len(p), bool); b = np.zeros(len(p), bool)
+    else: src = [(g, br, tn) for g, k, br, tn, *_ in rails if k in FAM.get(typ, {'rail'})]
+    t = STRtree([s[0] for s in src]); pts = shapely.points(p); idx = t.query_nearest(pts, max_distance=9 if typ == 'silverline' else REACH.get(typ, 22), all_matches=False); u = np.zeros(len(p), bool); b = np.zeros(len(p), bool)
     for i, k in idx.T:
         b[i], u[i] = src[k][1] and not src[k][2], src[k][2]
     return u, b
@@ -31,7 +37,7 @@ for s in json.load(open(SHAPES)):
     if typ == 'ferry': q = np.column_stack([x, n, np.zeros(len(x))]); fl = np.zeros(len(x), int)
     else:
         m = max(2, int(g.length / 18) + 1); p = shapely.get_coordinates(shapely.line_interpolate_point(g, np.linspace(0, g.length, m))); z = height(p[:, 0], p[:, 1]); u, b = flags(p, typ)
-        u = ndimage.binary_closing(ndimage.binary_opening(u, iterations=1), iterations=3); h = ndimage.median_filter(np.clip(hag(p[:, 0], p[:, 1]), 0, 45), 5); z = z + np.where(b & ~u, h, 0); z = np.where(u, np.minimum(z - 12, 3 if typ == 'subway' else z - 8), z + 0.3); z = ndimage.gaussian_filter1d(z, 2.2, mode='nearest')
+        u = ndimage.binary_closing(ndimage.binary_opening(u, iterations=1), iterations=3); h = ndimage.median_filter(np.clip(hag(p[:, 0], p[:, 1]), 0, 45), 5); z = z + np.where(b & ~u, h, 0); z = np.where(u, np.minimum(z - 12, 3 if typ in ('subway', 'metro') else z - 8), z + 0.3); z = ndimage.gaussian_filter1d(z, 2.2, mode='nearest')
         q = np.column_stack([p, z]); fl = u.astype(int) + 2 * (b & ~u)
         keep = np.ones(m, bool)   # drop collinear points
         for k in range(1, m - 1):
@@ -40,19 +46,31 @@ for s in json.load(open(SHAPES)):
         q, fl = q[keep], fl[keep]
     R = out.setdefault(s['route'], dict(color=s['color'], name=s['name'], type=typ, lines=[])); R['lines'].append([round(float(v), 1) for r in zip(q[:, 0], -q[:, 1], q[:, 2], fl) for v in r])
 BR = [g for g, c, link, br, tn, *_ in L['road'] if br and not tn and c <= 5]; BT = STRtree(BR)
-z = zipfile.ZipFile(GEO + '/misc/gtfs.zip'); rd = lambda f: csv.DictReader(io.TextIOWrapper(z.open(f), 'utf-8-sig'))
-pat = {r['representative_trip_id']: r for r in rd('route_patterns.txt') if r['route_pattern_typicality'] in ('1', '2', '3')}; sh = collections.defaultdict(set)
-for t in rd('trips.txt'):
-    if t['trip_id'] in pat and t['route_id'] not in out: sh[t['shape_id']].add((t['route_id'], t['direction_id']))
+# Bus routes from the city's GTFS, if the bake has one: MBTA's typical route patterns, or else each route and direction's busiest shapes
+GZ = GEO + '/misc/gtfs.zip'; z = zipfile.ZipFile(GZ) if os.path.exists(GZ) else None; rd = lambda f: csv.DictReader(io.TextIOWrapper(z.open(f), 'utf-8-sig'))
+BUS = {'3', '700', '701', '702', '704', '714', '715'}   # bus and the extended bus types, not school services (712)
+routes = {r['route_id']: r for r in rd('routes.txt')} if z else {}; sh = collections.defaultdict(set); PER = 5
+if z and 'route_patterns.txt' in z.namelist():
+    pat = {r['representative_trip_id']: r for r in rd('route_patterns.txt') if r['route_pattern_typicality'] in ('1', '2', '3')}
+    for t in rd('trips.txt'):
+        if t['trip_id'] in pat and t['route_id'] not in out: sh[t['shape_id']].add((t['route_id'], t['direction_id']))
+elif z:
+    PER = 2; use = collections.Counter((t['route_id'], t['direction_id'] or '0', t['shape_id']) for t in rd('trips.txt') if t['shape_id'] and t['route_id'] not in out and routes.get(t['route_id'], {}).get('route_type') in BUS)
+    top = collections.defaultdict(list)
+    for (rid, d, shp), k in use.most_common(): top[rid, d].append(shp)
+    for (rid, d), l in top.items():
+        for shp in l[:4]: sh[shp].add((rid, d))
 pts = collections.defaultdict(list)
-for r in rd('shapes.txt'):
+for r in (rd('shapes.txt') if z else []):
     if r['shape_id'] in sh: pts[r['shape_id']].append((int(r['shape_pt_sequence']), float(r['shape_pt_lon']), float(r['shape_pt_lat'])))
-routes = {r['route_id']: r for r in rd('routes.txt')}; bus = {}; seen = collections.defaultdict(list)
+bus = {}; seen = collections.defaultdict(list); XE, NE = GX0 + (GW - 1) * CELL, GN0 + (GH - 1) * CELL
 for sid, v in pts.items():
-    a = np.array(sorted(v)); x, n = fwd(a[:, 1], a[:, 2]); g = shapely.LineString(np.column_stack([x, n])).simplify(3)
+    a = np.array(sorted(v)); x, n = fwd(a[:, 1], a[:, 2])
+    if not ((x > GX0) & (x < XE) & (n > GN0) & (n < NE)).any(): continue   # a route elsewhere in the state
+    g = shapely.LineString(np.column_stack([x, n])).simplify(3)
     for rid, d in sh[sid]:
-        if routes[rid]['route_type'] != '3': continue
-        if any(g.hausdorff_distance(o) < 25 for o in seen[rid, d]) or len(seen[rid, d]) >= 5: continue
+        if routes[rid]['route_type'] not in BUS: continue
+        if any(g.hausdorff_distance(o) < 25 for o in seen[rid, d]) or len(seen[rid, d]) >= PER: continue
         seen[rid, d].append(g); m = max(2, int(g.length / 30) + 1); ds = np.linspace(0, g.length, m); p = shapely.get_coordinates(shapely.line_interpolate_point(g, ds)); sp = shapely.points(p); on = np.zeros(m, bool)
         near = BT.query_nearest(sp, max_distance=9, all_matches=False)
         for i, k in near.T:

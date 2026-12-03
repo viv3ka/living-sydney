@@ -39,6 +39,8 @@ export interface City {
   harbour: LatLon & { name: string; inner: { name: string; south: number; west: number; north: number; east: number } };
   /** Public transport operator, as people would name it. */
   transit: string;
+  /** Ids of adapters written for another city: they stay in the code but are not loaded here. */
+  retired?: string[];
   /** Placeholder for the search box. */
   searchHint: string;
   /** Data credits for the About panel: plain text, or [text, url] for a link. */

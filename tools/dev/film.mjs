@@ -32,7 +32,7 @@ const cast = await p.evaluate(({ AT, DEMO, pick }) => {
   const out = (t, extra = {}) => t && { id: t.e.id, kind: t.kind, label: t.e.label, p: t.e.props, x: Math.round(t.x), z: Math.round(t.z), y: Math.round(t.y), u: t.u, v: t.e.speed ?? 0, ...extra };
   const best = (f, s) => T.filter(f).sort((a, c) => s(a) - s(c))[0], named = (re) => (t) => re.test(t.e.label ?? '');
   const d0 = AT.demo, r0 = d0 + DEMO.click1 - 2, r1 = d0 + DEMO.leave + 1;
-  const rail = (pick.rail && T.find(named(new RegExp(pick.rail)))) || best((t) => (t.kind === 'lightrail' || t.kind === 'subway') && t.u === 0 && t.path && D(t.x, t.z, -2500, 500) < 7000 && n(t, r0 - 4, r1) >= 2 && moved(t, r0, r1) > 90, (t) => D(t.x, t.z, -1200, -1300) - moved(t, r0, r1) * 3);
+  const rail = (pick.rail && T.find(named(new RegExp(pick.rail)))) || best((t) => ['lightrail', 'subway', 'metro', 'suburban'].includes(t.kind) && t.u === 0 && t.path && D(t.x, t.z, -2500, 500) < 7000 && n(t, r0 - 4, r1) >= 2 && moved(t, r0, r1) > 90, (t) => D(t.x, t.z, -1200, -1300) - moved(t, r0, r1) * 3);
   const a0 = d0 + DEMO.wide, a1 = d0 + DEMO.click2, a2 = AT.end;
   // a flight low and close to Logan if there is one, otherwise anything airborne nearby
   const fly = (maxAlt, maxD) => best((t) => { if (t.kind !== 'aircraft' || /^(Boeing|Airbus|Embraer|Cessna|Bombardier|De Havilland|Gulfstream|Pilatus|Beech|Piper|Cirrus)/.test(t.e.label ?? '') || n(t, a0 - 6, a2) < 3) return false; const s = at(t, a1), e = at(t, a2); return s.speed > 55 && s.speed < 140 && s.alt > 150 && s.alt < maxAlt && e.alt > 70 && D(s.x, s.z, 4600, -800) < maxD; }, (t) => { const s = at(t, a1); return D(s.x, s.z, 6500, 0); });

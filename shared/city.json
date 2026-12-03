@@ -27,11 +27,12 @@
     "inner": { "name": "the harbour", "south": -33.875, "west": 151.15, "north": -33.80, "east": 151.275 }
   },
   "transit": "Transport for NSW",
+  "retired": ["mbta-vehicles", "mbta-alerts", "mbta-stations", "amtrak", "bluebikes", "passio-shuttles", "transit-slow-zones"],
   "searchHint": "Try “Opera House”, “Circular Quay”, “QFA”, “Route 333” or “tide”.",
   "credits": [
     "City form: © ", ["OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"], ", Overture Maps Foundation. Aircraft: ",
     ["adsb.fi", "https://adsb.fi/"], " and ", ["adsb.lol", "https://adsb.lol/"], " (ODbL). Weather: ", ["Open-Meteo", "https://open-meteo.com/"],
-    " (CC BY 4.0). Science: ", ["iNaturalist", "https://www.inaturalist.org/"], ", CelesTrak, IODA, RIPE NCC. Sea: NOAA CoastWatch, normals from ", ["BRAN2020", "https://research.csiro.au/bluelink/global/reanalysis/"],
+    " (CC BY 4.0). Transit: ", ["Transport for NSW", "https://opendata.transport.nsw.gov.au/"], " (CC BY 4.0). Science: ", ["iNaturalist", "https://www.inaturalist.org/"], ", CelesTrak, IODA, RIPE NCC. Sea: NOAA CoastWatch, normals from ", ["BRAN2020", "https://research.csiro.au/bluelink/global/reanalysis/"],
     " (CSIRO Bluelink, CC BY 4.0). Code: based on ",
     ["Living Boston", "https://github.com/RealMithrandir/living-boston"], " (MIT)."
   ],

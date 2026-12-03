@@ -9,6 +9,8 @@ export interface FetchOpts {
   timeoutMs?: number;
   /** default 30 MB */
   maxBytes?: number;
+  /** default true: repeat the last answer's ETag / Last-Modified. False for servers that mishandle conditional requests. */
+  conditional?: boolean;
 }
 
 export interface AdapterContext {

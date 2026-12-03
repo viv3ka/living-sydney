@@ -13,11 +13,17 @@ import type { CityEvent, Entity } from '../shared/model.ts';
 import { CITY, SOUTHERN } from '../shared/city.ts';
 
 describe('registry', async () => {
-  const reg = loadRegistry(), ad = await loadAdapters();
+  // every adapter in the code, including those another city's config retires
+  const reg = loadRegistry(), ad = await loadAdapters(undefined, { all: true });
   it('has unique ids and required fields', () => { expect(new Set(reg.map((r) => r.id)).size).toBe(reg.length); const bad = reg.filter((r) => !r.name || !r.provider || !r.license || !['live', 'near-real-time', 'scheduled', 'historical', 'static', 'simulated'].includes(r.class) || !['integrated', 'needs-key', 'baked', 'verified', 'restricted', 'unavailable', 'rejected'].includes(r.status)); expect(bad.map((r) => r.id)).toEqual([]); });
   it('describes every adapter', () => { const ids = new Set(reg.map((r) => r.id)); expect(ad.filter((a) => !ids.has(a.id)).map((a) => a.id)).toEqual([]); });
   it('never claims an integration that has no adapter', () => { const ids = new Set(ad.map((a) => a.id)); expect(reg.filter((r) => r.status === 'integrated' && !ids.has(r.id) && !ids.has((r.adapter ?? '').split(/[\s,\n]/)[0])).map((r) => r.id)).toEqual([]); });
   it('requires keys for everything marked needs-key', () => { expect(reg.filter((r) => r.status === 'needs-key').map((r) => r.id).filter((id) => { const a = ad.find((x) => x.id === id); return a && !a.requires?.length; })).toEqual([]); });
+  it('retires only adapters that exist, and leaves them unloaded', async () => {
+    const ids = new Set(ad.map((a) => a.id)), here = new Set((await loadAdapters()).map((a) => a.id));
+    expect((CITY.retired ?? []).filter((id) => !ids.has(id))).toEqual([]);
+    expect((CITY.retired ?? []).filter((id) => here.has(id))).toEqual([]);
+  });
   it('polls no faster than every 4 seconds', () => expect(ad.filter((a) => a.poll && a.intervalMs < 4000).map((a) => a.id)).toEqual([]));
 });
 

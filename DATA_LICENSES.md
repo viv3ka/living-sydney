@@ -22,6 +22,7 @@ offered under the [Open Database License 1.0](https://opendatacommons.org/licens
 |---|---|
 | adsb.fi (aircraft) | Personal, non-commercial use, with citation and link. `AIRCRAFT_PROVIDER=adsb.lol` switches to ODbL data. |
 | Open-Meteo (weather model) | CC BY 4.0, free tier is non-commercial |
+| Transport for NSW (trains, metro, light rail, buses, ferries, alerts; route shapes in the Sydney city package) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) under the [Open Data Hub Terms](https://opendata.transport.nsw.gov.au/data-licence); credit Transport for NSW. Needs a free key (`TFNSW_API_KEY`), which allows 5 requests a second and 60,000 a day. |
 | MBTA | MassDOT developers license; no use of MBTA marks or implied endorsement |
 | Open Waters AIS (ships) | Free for personal use; commercial use by arrangement. Credit Open Waters AIS (openwaters.io/ais) and, for partner data, AISHub (aishub.net). Volunteer-receiver data is CC0 and the aggregate ODbL. Not for navigation. |
 | iNaturalist | Observations carry their observers' licenses; only facts and links are shown |
