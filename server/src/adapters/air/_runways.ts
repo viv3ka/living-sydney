@@ -1,15 +1,10 @@
 import { bearing, distM } from '../../core/adapter.ts';
+import { CITY } from '../../../../shared/city.ts';
 
-/** Runway ends at BOS (OurAirports, public domain): ident, threshold lat, lon. Pairs are opposite ends. */
-const PAIRS: [string, number, number, string, number, number][] = [
-  ['4L', 42.357997, -71.014344, '22R', 42.378322, -71.004511],
-  ['4R', 42.351064, -71.011801, '22L', 42.376923, -70.999288],
-  ['9', 42.35580063, -71.01290131, '27', 42.36019897, -70.98770142],
-  ['14', 42.35660171, -71.0233002, '32', 42.34859848, -71.0082016],
-  ['15L', 42.373195, -71.008612, '33R', 42.368216, -71.001945],
-  ['15R', 42.3742981, -71.01789856, '33L', 42.3545990, -70.9916000],
-];
-export const BOS = { lat: 42.3643, lon: -71.0052 };
+/** Runway ends at the city's airport (shared/city.json, from OurAirports, public domain): ident, threshold lat, lon.
+ *  Pairs are opposite ends. Boston's Logan, for reference: 4L 42.357997 -71.014344 / 22R 42.378322 -71.004511. */
+const PAIRS = CITY.airport.runways;
+export const AIRPORT = CITY.airport;
 export interface RunwayEnd { id: string; lat: number; lon: number; hdg: number; len: number }
 export const RUNWAYS: RunwayEnd[] = PAIRS.flatMap(([a, alat, alon, b, blat, blon]) => {
   const len = distM(alat, alon, blat, blon);

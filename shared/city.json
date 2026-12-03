@@ -4,12 +4,24 @@
   "place": "Sydney",
   "region": "Greater Sydney",
   "regionWords": ["Sydney", "New South Wales", "NSW"],
+  "country": "AU",
+  "state": "New South Wales",
+  "iodaRegion": 173,
+  "networks": {},
   "center": { "lat": -33.8688, "lon": 151.2093 },
   "bounds": { "south": -34.10, "west": 150.85, "north": -33.60, "east": 151.40 },
   "timeZone": "Australia/Sydney",
   "locale": "en-AU",
   "units": "metric",
-  "airport": { "name": "Sydney Airport", "lat": -33.9461, "lon": 151.1772 },
+  "airport": { "name": "Sydney Airport", "icao": "YSSY", "lat": -33.9461, "lon": 151.1772, "elevationM": 6, "runways": [] },
+  "geoidM": 22,
+  "radioGrid": "QF56",
+  "ocean": {
+    "name": "the Tasman Sea off Sydney",
+    "near": { "south": -34.15, "west": 151.30, "north": -33.55, "east": 151.90 },
+    "ships": { "south": -34.15, "west": 150.95, "north": -33.55, "east": 151.60 },
+    "region": { "south": -38.0, "west": 150.0, "north": -30.0, "east": 160.0 }
+  },
   "harbour": {
     "name": "Sydney Harbour", "lat": -33.8548, "lon": 151.2258,
     "inner": { "name": "the harbour", "south": -33.875, "west": 151.15, "north": -33.80, "east": 151.275 }

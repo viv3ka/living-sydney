@@ -1,5 +1,6 @@
 import { defineAdapter, ts, distM, plain, xmlAll, xmlText, bearing } from '../../core/adapter.ts';
-import { CENTER, type CityEvent, type Entity } from '../../../../shared/model.ts';
+import { BOUNDS, CENTER, type CityEvent, type Entity } from '../../../../shared/model.ts';
+import { CITY, IN_US } from '../../../../shared/city.ts';
 import { readings } from '../env/_readings.ts';
 
 const quakes = defineAdapter({
@@ -17,7 +18,7 @@ const quakes = defineAdapter({
       const km = Math.round(distM(lat, lon, CENTER.lat, CENTER.lon) / 1000); if (!local && p.mag < 6 && km > 1500) continue;
       ev.set(f.id, {
         id: 'usgs-earthquakes:' + f.id, kind: 'earthquake', source: 'usgs-earthquakes', title: `Magnitude ${(+p.mag).toFixed(1)} ${p.type === 'earthquake' ? 'earthquake' : p.type}, ${p.place}`,
-        detail: `${km} km from Boston, ${Math.round(depth)} km deep.${p.felt ? ` ${p.felt} people reported feeling it.` : ''}`, lat, lon, place: p.place, t, start: t, severity: local ? (p.mag >= 3.5 ? 2 : p.mag >= 2.3 ? 1 : 0) : 0,
+        detail: `${km} km from ${CITY.place}, ${Math.round(depth)} km deep.${p.felt ? ` ${p.felt} people reported feeling it.` : ''}`, lat, lon, place: p.place, t, start: t, severity: local ? (p.mag >= 3.5 ? 2 : p.mag >= 2.3 ? 1 : 0) : 0,
         basis: now - t < 2 * 864e5 ? 'observed' : 'historical', url: p.url, expires: t + (local ? 14 : 3) * 864e5, props: { mag: p.mag, depthKm: depth, km, felt: p.felt ?? undefined, local },
       });
     }
@@ -29,6 +30,7 @@ const tsunami = defineAdapter({
   id: 'tsunami',
   intervalMs: 5 * 60e3,
   async poll(ctx) {
+    if (!IN_US) throw new Error('tsunami bulletins are filtered for the US East Coast only');
     const x = await ctx.text('https://www.tsunami.gov/events/xml/PAAQAtom.xml'), ev: CityEvent[] = [];
     if (!/<feed/.test(x)) throw new Error('tsunami feed is not Atom');
     for (const e of xmlAll(x, 'entry')) {
@@ -61,7 +63,7 @@ const seismographs = defineAdapter({
   id: 'seismographs',
   intervalMs: 24 * 3600e3,
   async poll(ctx) {
-    const txt = await ctx.text(`https://service.iris.edu/fdsnws/station/1/query?minlatitude=42.15&maxlatitude=42.58&minlongitude=-71.34&maxlongitude=-70.74&level=station&format=text&endafter=${new Date().toISOString().slice(0, 10)}`);
+    const txt = await ctx.text(`https://service.iris.edu/fdsnws/station/1/query?minlatitude=${BOUNDS.south}&maxlatitude=${BOUNDS.north}&minlongitude=${BOUNDS.west}&maxlongitude=${BOUNDS.east}&level=station&format=text&endafter=${new Date().toISOString().slice(0, 10)}`);
     const out = new Map<string, Entity>();
     for (const l of txt.split('\n').slice(1)) {
       const [net, sta, la, lo, el, name] = l.split('|'); if (!sta || net === 'SY') continue;

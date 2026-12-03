@@ -1,9 +1,12 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { MPS_PER_KNOT, type AdapterContext } from '../../core/adapter.ts';
 import type { Entity } from '../../../../shared/model.ts';
+import { CITY } from '../../../../shared/city.ts';
 
-/** Harbor plus Massachusetts Bay out to the approaches: [south, west, north, east] */
-export const SEA = [42.0, -71.15, 42.68, -70.2] as const;
+/** Harbour, bays and the approaches (shared/city.json `ocean.ships`): [south, west, north, east].
+ *  Boston's was [42.0, -71.15, 42.68, -70.2]. */
+const B = CITY.ocean.ships;
+export const SEA = [B.south, B.west, B.north, B.east] as const;
 
 export interface Static { name?: string; type?: number; length?: number; beam?: number; dest?: string; call?: string; imo?: number; draught?: number; t?: number }
 export interface Fix { mmsi: string; lat: number; lon: number; sog?: number; cog?: number; hdg?: number; nav?: number; t: number }

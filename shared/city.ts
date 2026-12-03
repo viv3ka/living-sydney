@@ -2,6 +2,7 @@
 import city from './city.json' with { type: 'json' };
 
 export interface LatLon { lat: number; lon: number }
+export interface Box { south: number; west: number; north: number; east: number }
 export interface CityView extends LatLon { name: string; dist: number; az: number; tilt: number }
 export interface City {
   id: string;
@@ -13,12 +14,27 @@ export interface City {
   region: string;
   /** Words that mark a news or hazard item as local (earthquake titles, for instance). */
   regionWords: string[];
+  /** ISO 3166 country code; US-only services check it. */
+  country: string;
+  /** State or province, as people name it. */
+  state: string;
+  /** IODA (Georgia Tech) region code for internet reachability. */
+  iodaRegion: number;
+  /** Local networks whose routing is worth watching, e.g. { "AS3": "MIT" }. Empty turns the routing feed off. */
+  networks: Record<string, string>;
   center: LatLon;
-  bounds: { south: number; west: number; north: number; east: number };
+  bounds: Box;
   timeZone: string;
   locale: string;
   units: 'metric' | 'imperial';
-  airport: LatLon & { name: string };
+  /** `runways`: opposite threshold pairs [id, lat, lon, id, lat, lon] (OurAirports); empty turns runway inference off. */
+  airport: LatLon & { name: string; icao: string; elevationM: number; runways: [string, number, number, string, number, number][] };
+  /** GPS height minus sea-level height here (geoid undulation, metres), for aircraft that report only GPS altitude. */
+  geoidM: number;
+  /** Maidenhead grid square for amateur-radio propagation. */
+  radioGrid: string;
+  /** Open water nearby: `near` for sea-surface temperature, `ships` for AIS, `region` for drifting ocean floats. */
+  ocean: { name: string; near: Box; ships: Box; region: Box };
   /** Where harbour and tide observations are placed; `inner` is the sheltered water big ships are worth noticing in. */
   harbour: LatLon & { name: string; inner: { name: string; south: number; west: number; north: number; east: number } };
   /** Public transport operator, as people would name it. */
@@ -36,6 +52,8 @@ export interface City {
 
 export const CITY = city as City;
 export const SOUTHERN = CITY.center.lat < 0;
+/** Several sources (NWS, RCC-ACIS, AirNow, FAA) cover the United States only. */
+export const IN_US = CITY.country === 'US';
 
 const metric = CITY.units === 'metric';
 /** Air temperature, no unit letter: "21°". */

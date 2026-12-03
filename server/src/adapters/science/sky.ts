@@ -1,13 +1,14 @@
 import { defineAdapter, ts, cityDate, cityOffsetMs } from '../../core/adapter.ts';
 import { CENTER, type CityEvent, type Entity } from '../../../../shared/model.ts';
+import { CITY, IN_US, SOUTHERN } from '../../../../shared/city.ts';
 import { fromOmm, look, sgp4, subpoint, sunlit, sunVec, type Elements, type Vec } from './_orbit.ts';
 import { altaz, crossing, elongation, moon, moonEcl, planet, PLANETS, separation, sun, sunEcl, topo, T } from './_astro.ts';
 
 const { lat: LAT, lon: LON } = CENTER, R1 = (v: number) => Math.round(v * 10) / 10;
 const COMPASS = ['north', 'north-northeast', 'northeast', 'east-northeast', 'east', 'east-southeast', 'southeast', 'south-southeast', 'south', 'south-southwest', 'southwest', 'west-southwest', 'west', 'west-northwest', 'northwest', 'north-northwest'];
 const dir = (az: number) => COMPASS[Math.round((az % 360) / 22.5) % 16];
-const clock = (t: number) => new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' }).format(t);
-const day = (t: number) => new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric' }).format(t);
+const clock = (t: number) => new Intl.DateTimeFormat(CITY.locale, { timeZone: CITY.timeZone, hour: 'numeric', minute: '2-digit' }).format(t);
+const day = (t: number) => new Intl.DateTimeFormat(CITY.locale, { timeZone: CITY.timeZone, weekday: 'short', month: 'short', day: 'numeric' }).format(t);
 const sunEl = (t: number) => look(sunVec(t), t, LAT, LON).el;
 
 const FAMOUS: Record<number, string> = { 25544: 'International Space Station', 48274: 'Tiangong space station', 20580: 'Hubble Space Telescope' };
@@ -75,7 +76,7 @@ function findPasses(now: number): CityEvent[] {
         id: `celestrak:pass-${id}-${Math.round(max.t / 600e3)}`, kind: 'satellite-pass', source: 'celestrak', basis: 'estimated', severity: visible && best.el >= 40 ? 1 : 0, t: s.el.epoch, start: rise, end: set, expires: set + 10 * 60e3,
         title: visible ? `${FAMOUS[id]} visible ${clock(seenFrom)}, up to ${Math.round(best.el)}° high` : `${FAMOUS[id]} passes overhead unseen, ${clock(max.t)}`,
         detail: visible ? `Rises in the ${dir(a.az)} at ${clock(rise)}, highest (${Math.round(max.el)}°) in the ${dir(max.az)} at ${clock(max.t)}, sets in the ${dir(z.az)} at ${clock(set)}.${seenFrom > rise + 10e3 ? ' Emerges from Earth’s shadow on the way.' : ''}${seenTo < set - 10e3 ? ' Fades into Earth’s shadow before setting.' : ''}` : `Peak ${Math.round(max.el)}° in the ${dir(max.az)}. ${sunEl(max.t) > -6 ? 'The sky is too bright to see it.' : 'It is in Earth’s shadow.'}`,
-        place: 'Boston sky', url: id === 25544 ? 'https://spotthestation.nasa.gov/' : undefined,
+        place: `${CITY.place} sky`, url: id === 25544 ? 'https://spotthestation.nasa.gov/' : undefined,
         props: { norad: id, visible, rise: { t: rise, az: R1(a.az), el: H }, max: { t: max.t, az: R1(max.az), el: R1(max.el), rangeKm: Math.round(max.range) }, set: { t: set, az: R1(z.az), el: H }, ...(visible ? { seen: { from: seenFrom, to: seenTo, bestEl: R1(best.el) } } : {}), track },
       });
     }
@@ -115,13 +116,13 @@ const astronomy = defineAdapter({
 
 function build(now: number): CityEvent[] {
   const ev: CityEvent[] = [], midnight = now - (now % 864e5);
-  const push = (key: string, t: number, title: string, detail: string, severity: 0 | 1 | 2, end = t + 3600e3, props: Record<string, unknown> = {}) => ev.push({ id: `astronomy:${key}`, kind: 'astronomy', source: 'astronomy', title, detail, place: 'Boston sky', t: midnight, start: t, end, severity, basis: 'scheduled', expires: end + 6 * 3600e3, props });
+  const push = (key: string, t: number, title: string, detail: string, severity: 0 | 1 | 2, end = t + 3600e3, props: Record<string, unknown> = {}) => ev.push({ id: `astronomy:${key}`, kind: 'astronomy', source: 'astronomy', title, detail, place: `${CITY.place} sky`, t: midnight, start: t, end, severity, basis: 'scheduled', expires: end + 6 * 3600e3, props });
   for (let t = midnight - 864e5; t < midnight + 400 * 864e5; t += 864e5) for (let q = 0; q < 4; q++) {
     const g = (x: number) => ((elongation(x) - q * 90 + 540) % 360) - 180; const a = g(t); if (!(a <= 0 && a > -30 && g(t + 864e5) > 0)) continue;
     const x = Math.round(crossing(elongation, q * 90, t, t + 864e5) / 60e3) * 60e3, dist = moonEcl(x).distKm;
     if (x > now - 12 * 3600e3 && x < now + 12 * 864e5) push(`moon-${q}-${cityDate(x)}`, x, `${PHASE[q]}, ${day(x)} at ${clock(x)}`, `${Math.round(dist / 100) * 100} km away.${q === 2 && dist < 360000 ? ' A perigee full moon: larger than usual, with higher tides.' : ''}`, q === 2 && x - now < 2 * 864e5 ? 1 : 0, x + 3600e3, { illumination: [0, 0.5, 1, 0.5][q] });
-    if (q === 0) { const e = solarEclipse(x); if (e && e.end > now) push(`solar-eclipse-${cityDate(x)}`, e.start, `Partial solar eclipse seen from Boston, ${day(e.max)}`, `${Math.round(e.mag * 100)}% of the Sun’s diameter is covered at ${clock(e.max)}. Begins ${clock(e.start)}, ends ${clock(e.end)} (or at sunset). Never look without eclipse glasses.`, e.max - now < 7 * 864e5 ? 2 : 0, e.end, { magnitude: Math.round(e.mag * 100) / 100 }); }
-    if (q === 2) { const e = lunarEclipse(x); if (e && e.end > now) push(`lunar-eclipse-${cityDate(x)}`, e.start, `${e.mag >= 1 ? 'Total' : 'Partial'} lunar eclipse seen from Boston, ${day(e.max)}`, `Greatest at ${clock(e.max)}, umbral magnitude ${e.mag.toFixed(2)}. Partial phase ${clock(e.start)} to ${clock(e.end)}.`, e.max - now < 7 * 864e5 ? 2 : 0, e.end, { magnitude: Math.round(e.mag * 100) / 100 }); }
+    if (q === 0) { const e = solarEclipse(x); if (e && e.end > now) push(`solar-eclipse-${cityDate(x)}`, e.start, `Partial solar eclipse seen from ${CITY.place}, ${day(e.max)}`, `${Math.round(e.mag * 100)}% of the Sun’s diameter is covered at ${clock(e.max)}. Begins ${clock(e.start)}, ends ${clock(e.end)} (or at sunset). Never look without eclipse glasses.`, e.max - now < 7 * 864e5 ? 2 : 0, e.end, { magnitude: Math.round(e.mag * 100) / 100 }); }
+    if (q === 2) { const e = lunarEclipse(x); if (e && e.end > now) push(`lunar-eclipse-${cityDate(x)}`, e.start, `${e.mag >= 1 ? 'Total' : 'Partial'} lunar eclipse seen from ${CITY.place}, ${day(e.max)}`, `Greatest at ${clock(e.max)}, umbral magnitude ${e.mag.toFixed(2)}. Partial phase ${clock(e.start)} to ${clock(e.end)}.`, e.max - now < 7 * 864e5 ? 2 : 0, e.end, { magnitude: Math.round(e.mag * 100) / 100 }); }
   }
   for (const [name, lon, zhr] of SHOWERS) for (let t = now - 2 * 864e5; t < now + 21 * 864e5; t += 864e5) {
     const L = (x: number) => (((sunEcl(x).geo - 1.396971 * T(x)) % 360) + 360) % 360, g = (x: number) => ((L(x) - lon + 540) % 360) - 180;
@@ -163,23 +164,26 @@ const spaceWeather = defineAdapter({
     const rows = (k.value as any[]).map((r) => (Array.isArray(r) ? { time_tag: r[0], kp: +r[1], observed: r[2] } : r)).filter((r) => Number.isFinite(+r.kp)).map((r) => ({ t: Date.parse(String(r.time_tag).replace(' ', 'T') + 'Z'), kp: +r.kp, kind: r.observed }));
     const obs = rows.filter((r) => r.kind !== 'predicted' && r.t <= now).at(-1), next = rows.filter((r) => r.t > now - 3 * 36e5 && r.t < now + 36 * 36e5 && r.kind === 'predicted'), peak = next.reduce((m, r) => (r.kp > m.kp ? r : m), next[0] ?? obs!);
     let overhead: number | undefined, north: number | undefined; const ov = g(o) as any;
-    if (ov?.coordinates) { overhead = 0; north = 0; for (const [lon, lat, p] of ov.coordinates) { if (lon < 287 || lon > 291) continue; if (lat === 42) overhead = Math.max(overhead, p); else if (lat > 42 && lat <= 48) north = Math.max(north, p); } }
+    // `north` is the poleward side: south of the city below the equator
+    const L0 = Math.round(LAT), X0 = ((LON % 360) + 360) % 360, pole = SOUTHERN ? -1 : 1;
+    if (ov?.coordinates) { overhead = 0; north = 0; for (const [lon, lat, p] of ov.coordinates) { if (Math.abs(lon - X0) > 2) continue; const up = (lat - L0) * pole; if (up === 0) overhead = Math.max(overhead, p); else if (up > 0 && up <= 6) north = Math.max(north, p); } }
     const flare = (g(f) as any)?.[0], wind = (g(w) as any)?.[0] ?? g(w), mag = (g(b) as any)?.[0] ?? g(b), scales = (g(sc) as any)?.['0'];
     ctx.env('aurora', JSON.parse(JSON.stringify({ kp: obs?.kp, kpPeakNext36h: peak?.kp, kpPeakAt: peak?.t, probabilityOverhead: overhead, probabilityNorthHorizon: north, solarWindKmS: wind?.proton_speed ?? (wind?.WindSpeed ? +wind.WindSpeed : undefined), bzNt: mag?.bz_gsm ?? (mag?.Bz ? +mag.Bz : undefined), xrayClass: flare?.current_class, lastFlare: flare ? { class: flare.max_class, t: ts(flare.max_time) } : undefined, scales: scales ? { R: +scales.R.Scale, S: +scales.S.Scale, G: +scales.G.Scale } : undefined })), obs?.t ?? now);
     const ev: CityEvent[] = [];
-    if (peak && peak.kp >= 6) ev.push({ id: 'space-weather:aurora-' + cityDate(peak.t), kind: 'astronomy', source: 'space-weather', title: `Aurora possible: Kp ${Math.round(peak.kp)} forecast ${day(peak.t)} near ${clock(peak.t)}`, detail: 'NOAA forecasts a geomagnetic storm strong enough that aurora may reach the northern horizon from New England. Needs clear, dark sky.', t: now, start: peak.t, end: peak.t + 3 * 36e5, severity: peak.kp >= 7.5 ? 2 : 1, basis: 'estimated', url: 'https://www.swpc.noaa.gov/products/aurora-30-minute-forecast', expires: peak.t + 6 * 36e5, props: { kp: peak.kp } });
-    if ((north ?? 0) >= 30 && sunEl(now) < -8) ev.push({ id: 'space-weather:oval-' + cityDate(now), kind: 'astronomy', source: 'space-weather', title: 'The auroral oval is within sight of New England', detail: `NOAA’s model puts the chance of aurora at ${north}% just north of Boston.`, t: ts(ov['Observation Time']) ?? now, severity: 2, basis: 'estimated', expires: now + 3600e3, props: { north, overhead } });
+    if (peak && peak.kp >= 6) ev.push({ id: 'space-weather:aurora-' + cityDate(peak.t), kind: 'astronomy', source: 'space-weather', title: `Aurora possible: Kp ${Math.round(peak.kp)} forecast ${day(peak.t)} near ${clock(peak.t)}`, detail: `NOAA forecasts a geomagnetic storm strong enough that aurora may reach the ${SOUTHERN ? 'southern' : 'northern'} horizon from ${CITY.region}. Needs clear, dark sky.`, t: now, start: peak.t, end: peak.t + 3 * 36e5, severity: peak.kp >= 7.5 ? 2 : 1, basis: 'estimated', url: 'https://www.swpc.noaa.gov/products/aurora-30-minute-forecast', expires: peak.t + 6 * 36e5, props: { kp: peak.kp } });
+    if ((north ?? 0) >= 30 && sunEl(now) < -8) ev.push({ id: 'space-weather:oval-' + cityDate(now), kind: 'astronomy', source: 'space-weather', title: `The auroral oval is within sight of ${CITY.region}`, detail: `NOAA’s model puts the chance of aurora at ${north}% just ${SOUTHERN ? 'south' : 'north'} of ${CITY.place}.`, t: ts(ov['Observation Time']) ?? now, severity: 2, basis: 'estimated', expires: now + 3600e3, props: { north, overhead } });
     const ft = ts(flare?.max_time), big = /^(X|M[5-9])/.test(flare?.max_class ?? '');
     if (big && ft && now - ft < 24 * 36e5) ev.push({ id: 'space-weather:flare-' + ft, kind: 'astronomy', source: 'space-weather', title: `Solar flare, class ${flare.max_class}`, detail: 'Peak X-ray flux measured by NOAA GOES.', t: ft, start: ts(flare.begin_time), end: ts(flare.end_time), severity: flare.max_class[0] === 'X' ? 1 : 0, basis: 'observed', expires: ft + 24 * 36e5, props: { class: flare.max_class } });
     ctx.setEvents(ev);
   },
 });
 
-/** Only launches a Bostonian could plausibly see: Wallops, and the Cape when it climbs the coast. */
+/** Only launches a Bostonian could plausibly see: Wallops, and the Cape when it climbs the coast. US East Coast cities only for now. */
 const launches = defineAdapter({
   id: 'launch-library',
   intervalMs: 2 * 3600e3, // free tier: 15 requests an hour
   async poll(ctx) {
+    if (!IN_US) throw new Error('launch visibility is worked out for the US East Coast only');
     const d = await ctx.json('https://ll.thespacedevs.com/2.3.0/launches/upcoming/?limit=30&mode=normal', { timeoutMs: 40000 }), now = Date.now(), ev: CityEvent[] = [];
     for (const l of d.results ?? []) {
       const loc = String(l.pad?.location?.name ?? ''), net = ts(l.net), precise = /Second|Minute|Hour/.test(l.net_precision?.name ?? ''); if (!net || net < now - 2 * 36e5 || net > now + 14 * 864e5 || !precise) continue;

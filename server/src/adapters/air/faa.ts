@@ -1,6 +1,7 @@
 import { defineAdapter, plain, ts, xmlAll, xmlText, distM } from '../../core/adapter.ts';
 import type { CityEvent } from '../../../../shared/model.ts';
-import { BOS } from './_runways.ts';
+/** Logan. FAA services cover US airports only; this adapter stays Boston's. */
+const BOS = { lat: 42.3643, lon: -71.0052 };
 
 const cap = (s: string) => s.replace(/^[A-Z]+:/, (m) => ({ 'WX:': 'weather: ', 'VOL:': 'volume: ', 'TM Initiatives:': 'traffic management: ' } as Record<string, string>)[m] ?? m.toLowerCase() + ' ').trim().toLowerCase();
 const mins = (s: string) => (+(/(\d+) hour/.exec(s)?.[1] ?? 0)) * 60 + +(/(\d+) minute/.exec(s)?.[1] ?? 0);

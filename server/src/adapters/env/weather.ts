@@ -1,9 +1,11 @@
 import { defineAdapter, ts, cityTime, cityDate, MPS_PER_KNOT } from '../../core/adapter.ts';
 import { CENTER } from '../../../../shared/model.ts';
+import { CITY, IN_US as US } from '../../../../shared/city.ts';
 
-const OM = 'https://api.open-meteo.com/v1/forecast?latitude=42.3554&longitude=-71.0605&wind_speed_unit=ms&timeformat=unixtime&timezone=America%2FNew_York';
-const NWS = 'https://api.weather.gov/stations/KBOS/observations/latest';
-const AWC = 'https://aviationweather.gov/api/data/metar?ids=KBOS&format=json';
+const ICAO = CITY.airport.icao;
+const OM = `https://api.open-meteo.com/v1/forecast?latitude=${CENTER.lat}&longitude=${CENTER.lon}&wind_speed_unit=ms&timeformat=unixtime&timezone=${encodeURIComponent(CITY.timeZone)}`;
+const NWS = `https://api.weather.gov/stations/${ICAO}/observations/latest`;
+const AWC = `https://aviationweather.gov/api/data/metar?ids=${ICAO}&format=json`;
 type Wx = 'clear' | 'cloudy' | 'fog' | 'rain' | 'snow' | 'sleet' | 'thunder';
 
 /** WMO weather code (Open-Meteo) → our condition. */
@@ -72,7 +74,7 @@ const weather = defineAdapter({
   staleAfterMs: 40 * 60e3,
   async poll(ctx) {
     const [a, b, c] = await Promise.allSettled([
-      ctx.json(NWS, { headers: { accept: 'application/geo+json' } }), ctx.json(AWC),
+      US ? ctx.json(NWS, { headers: { accept: 'application/geo+json' } }) : Promise.reject(new Error('NWS covers the United States only')), ctx.json(AWC),
       ctx.json(OM + '&current=temperature_2m,apparent_temperature,dew_point_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl,visibility,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,precipitation,rain,snowfall,snow_depth,weather_code,is_day'),
     ]);
     const obsList = [a.status === 'fulfilled' ? fromNws(a.value) : undefined, b.status === 'fulfilled' ? fromMetar(b.value?.[0]) : undefined]
@@ -99,7 +101,7 @@ const weather = defineAdapter({
       snowDepthM: r(depth, 3),
       text: o?.text ?? obsList.find((x) => x.text)?.text, isDay: om ? om.is_day === 1 : undefined,
       wx: o?.wx ?? (om ? wmo(om.weather_code, cloud ?? 0) : cloud !== undefined && cloud >= 0.5 ? 'cloudy' : 'clear'),
-      sources: [o ? (o.from === 'nws' ? 'NWS KBOS observation' : 'KBOS METAR via aviationweather.gov') : undefined, om ? 'Open-Meteo current' + (o ? ' (upper cloud, precipitation, snow depth, gaps)' : '') : undefined].filter(Boolean),
+      sources: [o ? (o.from === 'nws' ? `NWS ${ICAO} observation` : `${ICAO} METAR via aviationweather.gov`) : undefined, om ? 'Open-Meteo current' + (o ? ' (upper cloud, precipitation, snow depth, gaps)' : '') : undefined].filter(Boolean),
     }), o?.t ?? ts(om.time)!, o ? 'observed' : 'estimated');
   },
 });
@@ -125,15 +127,15 @@ const forecast = defineAdapter({
       const date = cityDate(d.daily.time[i] * 1000 + 6 * 3600e3); if (date >= cityDate(now)) continue;
       days.set(date, { date, minC: d.daily.temperature_2m_min[i], maxC: d.daily.temperature_2m_max[i], precipMm: d.daily.precipitation_sum[i], snowMm: r(d.daily.snowfall_sum[i] * 10), source: 'Open-Meteo' });
     }
-    // The observed climate record replaces the model where Logan has reported.
+    // The observed climate record replaces the model where the airport has reported (US stations only).
     let climate: string | undefined;
-    try {
-      const params = JSON.stringify({ sid: 'KBOS', sdate: cityDate(now - 10 * 864e5), edate: cityDate(now - 864e5), elems: ['maxt', 'mint', 'pcpn', 'snow', 'snwd'] });
+    if (US) try {
+      const params = JSON.stringify({ sid: ICAO, sdate: cityDate(now - 10 * 864e5), edate: cityDate(now - 864e5), elems: ['maxt', 'mint', 'pcpn', 'snow', 'snwd'] });
       const a = await ctx.json('https://data.rcc-acis.org/StnData?params=' + encodeURIComponent(params));
       const f = (v: string, k: (x: number) => number) => (v === 'T' ? 0 : /^-?[\d.]+$/.test(v) ? r(k(+v)) : undefined);
       for (const [date, maxt, mint, pcpn, snow, snwd] of a.data ?? []) {
         const row = clean({ minC: f(mint, (x) => (x - 32) / 1.8), maxC: f(maxt, (x) => (x - 32) / 1.8), precipMm: f(pcpn, (x) => x * 25.4), snowMm: f(snow, (x) => x * 25.4), snowDepthMm: f(snwd, (x) => x * 25.4), trace: snow === 'T' || snwd === 'T' || undefined });
-        if (row.maxC !== undefined) { days.set(date, { ...days.get(date), date, ...row, source: 'NWS climate record, Logan' }); climate = 'RCC-ACIS KBOS'; }
+        if (row.maxC !== undefined) { days.set(date, { ...days.get(date), date, ...row, source: `NWS climate record, ${CITY.airport.name}` }); climate = `RCC-ACIS ${ICAO}`; }
       }
     } catch (e: any) { ctx.log('climate record unavailable: ' + e.message); }
     ctx.env('forecast', { hourly, historyDays: [...days.values()].sort((a, b) => (a.date < b.date ? -1 : 1)).slice(-10), sources: ['Open-Meteo', climate].filter(Boolean) }, now, 'estimated');
@@ -145,6 +147,7 @@ const normals = defineAdapter({
   id: 'climate-normals',
   intervalMs: 12 * 3600e3,
   async poll(ctx) {
+    if (!US) throw new Error('climate normals come from RCC-ACIS, which covers US stations only');
     const day = cityDate(), md = day.slice(5);
     const q = (elems: unknown, extra: object) => ctx.json('https://data.rcc-acis.org/StnData?params=' + encodeURIComponent(JSON.stringify({ sid: 'BOSthr 9', elems, ...extra })), { timeoutMs: 40000 });
     const n = await q([{ name: 'maxt', normal: '1' }, { name: 'mint', normal: '1' }, { name: 'pcpn', normal: '1' }, { name: 'snow', normal: '1' }], { sdate: day, edate: day });
@@ -173,6 +176,7 @@ const air = defineAdapter({
     let stations: { name: string; pollutant: string; aqi: number; category: string; t: number }[] = [], source = 'CAMS model via Open-Meteo', basis: 'observed' | 'estimated' = 'estimated', t = c.time * 1000;
     // AirNow's public hourly file: keyless, but a national file, so once an hour is plenty.
     let rows = ctx.cacheGet<typeof stations>('airnow');
+    if (!rows && !US) rows = [];
     if (!rows) {
       try {
         rows = [];
@@ -204,6 +208,7 @@ const radar = defineAdapter({
   intervalMs: 4 * 60e3,
   staleAfterMs: 25 * 60e3,
   async poll(ctx) {
+    if (!US) throw new Error('NEXRAD radar covers the United States only');
     const d = await ctx.json('https://mesonet.agron.iastate.edu/data/gis/images/4326/USCOMP/n0q_0.json', { timeoutMs: 30000 });
     const t = ts(d.meta?.valid); if (!t) throw new Error('no radar valid time');
     if (Date.now() - t > 45 * 60e3) throw new Error('radar composite is ' + Math.round((Date.now() - t) / 60e3) + ' minutes old');

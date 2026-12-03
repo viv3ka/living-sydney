@@ -1,5 +1,5 @@
 import { defineAdapter, ts, csv, cityTime, cityDate, MPS_PER_KNOT, plain } from '../../core/adapter.ts';
-import { inBounds, type Entity } from '../../../../shared/model.ts';
+import { BOUNDS, CENTER, inBounds, type Entity } from '../../../../shared/model.ts';
 import { readings } from './_readings.ts';
 
 const f2c = (f: number | null | undefined) => (f == null ? undefined : (f - 32) / 1.8);
@@ -8,7 +8,7 @@ const asos = defineAdapter({
   id: 'asos',
   intervalMs: 10 * 60e3,
   async poll(ctx) {
-    const d = await ctx.json('https://aviationweather.gov/api/data/metar?bbox=42.15,-71.34,42.60,-70.70&format=json'), out: Entity[] = [];
+    const d = await ctx.json(`https://aviationweather.gov/api/data/metar?bbox=${BOUNDS.south},${BOUNDS.west},${BOUNDS.north},${BOUNDS.east}&format=json`), out: Entity[] = [];
     for (const m of d ?? []) {
       const t = ts(m.obsTime); if (!t || Date.now() - t > 3 * 3600e3) continue;
       const base = (m.clouds ?? []).find((c: any) => /BKN|OVC|VV/.test(c.cover))?.base, vis = /^[\d.]+/.exec(String(m.visib ?? ''))?.[0];
@@ -64,7 +64,7 @@ const sensorCommunity = defineAdapter({
   id: 'sensor-community',
   intervalMs: 5 * 60e3,
   async poll(ctx) {
-    const d = await ctx.json<any[]>('https://data.sensor.community/airrohr/v1/filter/area=42.365,-71.04,35', { timeoutMs: 30000 });
+    const d = await ctx.json<any[]>(`https://data.sensor.community/airrohr/v1/filter/area=${CENTER.lat},${CENTER.lon},35`, { timeoutMs: 30000 });
     const NAME: Record<string, [string, string, number]> = { P1: ['PM10', 'µg/m³', 1], P2: ['PM2.5', 'µg/m³', 1], temperature: ['Temperature', '°C', 1], humidity: ['Humidity', '%', 1], pressure_at_sealevel: ['Pressure', 'hPa', 0.01], noise_LAeq: ['Noise', 'dB(A)', 1] };
     const by = new Map<string, { lat: number; lon: number; t: number; rows: Map<string, [string, number, string]> }>();
     for (const s of d.sort((a, b) => (a.timestamp < b.timestamp ? -1 : 1))) {
@@ -84,7 +84,7 @@ const purpleair = defineAdapter({
   intervalMs: 20 * 60e3, // points-metered API: fetch sparingly
   requires: ['PURPLEAIR_API_KEY'],
   async poll(ctx) {
-    const d = await ctx.json('https://api.purpleair.com/v1/sensors?fields=name,latitude,longitude,last_seen,pm2.5_10minute,humidity,temperature,confidence&location_type=0&max_age=3600&nwlng=-71.34&nwlat=42.58&selng=-70.74&selat=42.15', { headers: { 'x-api-key': ctx.secret('PURPLEAIR_API_KEY')! } });
+    const d = await ctx.json('https://api.purpleair.com/v1/sensors?fields=name,latitude,longitude,last_seen,pm2.5_10minute,humidity,temperature,confidence&location_type=0&max_age=3600&nwlng=${BOUNDS.west}&nwlat=${BOUNDS.north}&selng=${BOUNDS.east}&selat=${BOUNDS.south}', { headers: { 'x-api-key': ctx.secret('PURPLEAIR_API_KEY')! } });
     const ix = (n: string) => d.fields.indexOf(n), out: Entity[] = [];
     for (const r of d.data) {
       const lat = r[ix('latitude')], lon = r[ix('longitude')], pm = r[ix('pm2.5_10minute')], rh = r[ix('humidity')]; if (lat == null || pm == null || (r[ix('confidence')] ?? 100) < 70) continue;
@@ -100,7 +100,7 @@ const openaq = defineAdapter({
   requires: ['OPENAQ_API_KEY'],
   async poll(ctx) {
     const headers = { 'x-api-key': ctx.secret('OPENAQ_API_KEY')! }, B = 'https://api.openaq.org/v3';
-    const l = await ctx.json(`${B}/locations?bbox=-71.34,42.15,-70.74,42.58&limit=100`, { headers }), out: Entity[] = [];
+    const l = await ctx.json(`${B}/locations?bbox=${BOUNDS.west},${BOUNDS.south},${BOUNDS.east},${BOUNDS.north}&limit=100`, { headers }), out: Entity[] = [];
     const recent = l.results.filter((x: any) => x.isMonitor && ts(x.datetimeLast?.utc)! > Date.now() - 12 * 3600e3).slice(0, 25);
     for (const x of recent) {
       const s = new Map<number, any>(x.sensors.map((q: any) => [q.id, q.parameter])), m = await ctx.json(`${B}/locations/${x.id}/latest`, { headers });

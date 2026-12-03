@@ -2,6 +2,7 @@ import { inflateSync } from 'node:zlib';
 import { defineAdapter, ts } from '../../core/adapter.ts';
 import { distM, bearing } from '../../core/adapter.ts';
 import { CENTER, type CityEvent } from '../../../../shared/model.ts';
+import { IN_US } from '../../../../shared/city.ts';
 
 /** Minimal 8-bit non-interlaced PNG → "is this pixel painted?" for palette, RGB(A) and gray(A) images. */
 export function painted(png: Buffer): { w: number; h: number; at: (x: number, y: number) => boolean } {
@@ -38,6 +39,7 @@ export default defineAdapter({
   intervalMs: 5 * 60e3,
   staleAfterMs: 45 * 60e3,
   async poll(ctx) {
+    if (!IN_US) throw new Error('the NOAA lightning grid covers the United States only');
     const cap = await ctx.text('https://nowcoast.noaa.gov/geoserver/lightning_detection/ows?service=WMS&request=GetCapabilities&version=1.3.0'), t = ts(/<Dimension name="time" default="([^"]+)"/.exec(cap)?.[1]);
     if (!t) throw new Error('no time dimension in nowCOAST capabilities');
     if (Date.now() - t > 2 * 3600e3) throw new Error(`lightning grid is ${Math.round((Date.now() - t) / 60e3)} minutes old`);
