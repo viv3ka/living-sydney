@@ -1,27 +1,31 @@
 import { cityDate, cityTime, csv, defineAdapter, bearing, distM } from '../../core/adapter.ts';
 import type { CityEvent, Entity } from '../../../../shared/model.ts';
 import { unzip } from '../transit/_gtfs.ts';
+import { CITY } from '../../../../shared/city.ts';
 
-/** IMF PortWatch: satellite-AIS port calls per day for the Port of Boston. Published weekly, about a week behind. */
+/** IMF PortWatch: satellite-AIS port calls per day for the city's cargo ports (shared/city.json). Published weekly, about a week behind. */
 const PW = 'https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services/Daily_Ports_Data/FeatureServer/0/query?f=json&where=';
+const KINDS = [['Tankers', 'portcalls_tanker'], ['Container ships', 'portcalls_container'], ['Vehicle carriers', 'portcalls_roro'], ['Bulk carriers', 'portcalls_dry_bulk'], ['General cargo', 'portcalls_general_cargo']];
 const portwatch = defineAdapter({
-  id: 'portwatch-boston',
+  id: 'portwatch',
   intervalMs: 3600e3, // data changes weekly; the query is slow and fails now and then, so retry hourly but fetch at most twice a day
   async poll(ctx) {
+    const ports = CITY.ports ?? []; if (!ports.length) throw new Error('no ports are listed for this city');
     const kept = ctx.cacheGet<Entity[]>('port'); if (kept) return ctx.setEntities(kept);
-    const from = cityDate(Date.now() - 45 * 864e5); // the layer rejects ORDER BY, so sort here
-    const d = await ctx.json(`${PW}portid%3D%27port159%27+AND+date%3E%3D%27${from}%27&outFields=date,portcalls,portcalls_container,portcalls_tanker,portcalls_dry_bulk,portcalls_general_cargo,portcalls_roro`, { timeoutMs: 70e3 });
-    const rows = (d.features ?? []).map((f: any) => f.attributes).sort((a: any, b: any) => a.date.localeCompare(b.date)).slice(-7);
-    const last = rows.at(-1); if (!last) throw new Error('PortWatch: ' + (d.error?.message ?? 'no rows'));
-    const t = cityTime(last.date + ' 12:00')!; if (Date.now() - t > 40 * 864e5) throw new Error('PortWatch tail is stale: ' + last.date);
-    const sum = (k: string) => rows.reduce((a: number, r: any) => a + (r[k] ?? 0), 0);
-    const list: Entity[] = [{
-      id: 'portwatch-boston:port159', kind: 'place', source: 'portwatch-boston', basis: 'historical', label: 'Port of Boston', lat: 42.3675, lon: -71.0365, t,
-      props: {
-        status: `${sum('portcalls')} cargo ship calls in the week to ${last.date}`, url: 'https://portwatch.imf.org/pages/583d158755a04ef0933fa070f66e6d42',
-        readings: [['Tankers', 'portcalls_tanker'], ['Container ships', 'portcalls_container'], ['Vehicle carriers', 'portcalls_roro'], ['Bulk carriers', 'portcalls_dry_bulk'], ['General cargo', 'portcalls_general_cargo']].map(([name, k]) => ({ name, value: sum(k), unit: 'calls/week' })),
-      },
-    }];
+    const from = cityDate(Date.now() - 45 * 864e5), ids = ports.map((p) => `%27${p.portwatch}%27`).join(','); // the layer rejects ORDER BY, so sort here
+    const d = await ctx.json(`${PW}portid+IN+(${ids})+AND+date%3E%3D%27${from}%27&outFields=portid,date,portcalls,${KINDS.map((k) => k[1]).join(',')}`, { timeoutMs: 70e3 });
+    const all = (d.features ?? []).map((f: any) => f.attributes), list: Entity[] = [];
+    if (!all.length) throw new Error('PortWatch: ' + (d.error?.message ?? 'no rows'));
+    for (const p of ports) {
+      const rows = all.filter((r: any) => r.portid === p.portwatch).sort((a: any, b: any) => a.date.localeCompare(b.date)).slice(-7), last = rows.at(-1); if (!last) continue;
+      const t = cityTime(last.date + ' 12:00')!; if (Date.now() - t > 40 * 864e5) continue;
+      const sum = (k: string) => rows.reduce((a: number, r: any) => a + (r[k] ?? 0), 0);
+      list.push({
+        id: 'portwatch:' + p.portwatch, kind: 'place', source: 'portwatch', basis: 'historical', label: p.name, lat: p.lat, lon: p.lon, t,
+        props: { status: `${sum('portcalls')} cargo ship calls in the week to ${last.date}`, url: 'https://portwatch.imf.org/pages/583d158755a04ef0933fa070f66e6d42', readings: KINDS.map(([name, k]) => ({ name, value: sum(k), unit: 'calls/week' })) },
+      });
+    }
+    if (!list.length) throw new Error('PortWatch tail is stale');
     ctx.setEntities(list); ctx.cacheSet('port', list, 12 * 3600e3);
   },
 });

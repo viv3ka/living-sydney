@@ -26,8 +26,10 @@ export async function loadAdapters(only?: RegExp, { all = false } = {}): Promise
   return out;
 }
 
-export function loadRegistry(): SourceRecord[] {
-  const dir = join(ROOT, 'registry'), out: SourceRecord[] = [];
+/** The registry's top level describes this city's sources. A subfolder (`registry/boston`) keeps the records of the city the
+ *  code came from, for the adapters `retired` leaves in the code; pass its name to read it. */
+export function loadRegistry(archive = ''): SourceRecord[] {
+  const dir = join(ROOT, 'registry', archive), out: SourceRecord[] = [];
   for (const f of readdirSync(dir).filter((x) => x.endsWith('.json') && !x.startsWith('_')).sort()) {
     try { out.push(...(JSON.parse(readFileSync(join(dir, f), 'utf8')) as SourceRecord[])); } catch (e) { console.error(`registry ${f}:`, e); }
   }

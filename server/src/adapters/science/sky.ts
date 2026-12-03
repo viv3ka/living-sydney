@@ -84,8 +84,9 @@ function findPasses(now: number): CityEvent[] {
   return ev.sort((a, b) => a.start! - b.start!);
 }
 
-// IMO working list of annual showers: solar longitude of maximum (J2000), zenithal hourly rate
-const SHOWERS: [string, number, number][] = [['Quadrantids', 283.15, 80], ['Lyrids', 32.32, 18], ['Eta Aquariids', 45.5, 50], ['Southern delta Aquariids', 127.6, 25], ['Perseids', 140.0, 100], ['Orionids', 208, 20], ['Leonids', 235.27, 15], ['Geminids', 262.2, 150], ['Ursids', 270.7, 10]];
+// IMO working list of annual showers: solar longitude of maximum (J2000), zenithal hourly rate, declination of the radiant.
+// The rate is for a radiant overhead: a city sees it scaled by how high the radiant climbs, and not at all if it stays near the horizon.
+const SHOWERS: [string, number, number, number][] = [['Quadrantids', 283.15, 80, 49], ['Lyrids', 32.32, 18, 34], ['Eta Aquariids', 45.5, 50, -1], ['Southern delta Aquariids', 127.6, 25, -16], ['Perseids', 140.0, 100, 58], ['Orionids', 208, 20, 16], ['Leonids', 235.27, 15, 22], ['Geminids', 262.2, 150, 33], ['Ursids', 270.7, 10, 76]];
 const PHASE = ['New moon', 'First quarter moon', 'Full moon', 'Last quarter moon'];
 const phaseName = (e: number) => (e < 7 || e > 353 ? 'New moon' : e < 83 ? 'Waxing crescent' : e < 97 ? 'First quarter' : e < 173 ? 'Waxing gibbous' : e < 187 ? 'Full moon' : e < 263 ? 'Waning gibbous' : e < 277 ? 'Last quarter' : 'Waning crescent');
 
@@ -124,7 +125,8 @@ function build(now: number): CityEvent[] {
     if (q === 0) { const e = solarEclipse(x); if (e && e.end > now) push(`solar-eclipse-${cityDate(x)}`, e.start, `Partial solar eclipse seen from ${CITY.place}, ${day(e.max)}`, `${Math.round(e.mag * 100)}% of the Sun’s diameter is covered at ${clock(e.max)}. Begins ${clock(e.start)}, ends ${clock(e.end)} (or at sunset). Never look without eclipse glasses.`, e.max - now < 7 * 864e5 ? 2 : 0, e.end, { magnitude: Math.round(e.mag * 100) / 100 }); }
     if (q === 2) { const e = lunarEclipse(x); if (e && e.end > now) push(`lunar-eclipse-${cityDate(x)}`, e.start, `${e.mag >= 1 ? 'Total' : 'Partial'} lunar eclipse seen from ${CITY.place}, ${day(e.max)}`, `Greatest at ${clock(e.max)}, umbral magnitude ${e.mag.toFixed(2)}. Partial phase ${clock(e.start)} to ${clock(e.end)}.`, e.max - now < 7 * 864e5 ? 2 : 0, e.end, { magnitude: Math.round(e.mag * 100) / 100 }); }
   }
-  for (const [name, lon, zhr] of SHOWERS) for (let t = now - 2 * 864e5; t < now + 21 * 864e5; t += 864e5) {
+  for (const [name, lon, top, dec] of SHOWERS) for (let t = now - 2 * 864e5; t < now + 21 * 864e5; t += 864e5) {
+    const climb = 90 - Math.abs(LAT - dec), zhr = Math.round(top * Math.sin((climb * Math.PI) / 180)); if (climb < 15) break;
     const L = (x: number) => (((sunEcl(x).geo - 1.396971 * T(x)) % 360) + 360) % 360, g = (x: number) => ((L(x) - lon + 540) % 360) - 180;
     if (!(g(t) <= 0 && g(t) > -5 && g(t + 864e5) > 0)) continue;
     const x = Math.round(crossing(L, lon, t, t + 864e5) / 1800e3) * 1800e3, night = x + cityOffsetMs(x), evening = x - (((night % 864e5) + 864e5) % 864e5) + (((night % 864e5) / 36e5) < 12 ? -5 : 19) * 36e5;
@@ -170,7 +172,7 @@ const spaceWeather = defineAdapter({
     const flare = (g(f) as any)?.[0], wind = (g(w) as any)?.[0] ?? g(w), mag = (g(b) as any)?.[0] ?? g(b), scales = (g(sc) as any)?.['0'];
     ctx.env('aurora', JSON.parse(JSON.stringify({ kp: obs?.kp, kpPeakNext36h: peak?.kp, kpPeakAt: peak?.t, probabilityOverhead: overhead, probabilityNorthHorizon: north, solarWindKmS: wind?.proton_speed ?? (wind?.WindSpeed ? +wind.WindSpeed : undefined), bzNt: mag?.bz_gsm ?? (mag?.Bz ? +mag.Bz : undefined), xrayClass: flare?.current_class, lastFlare: flare ? { class: flare.max_class, t: ts(flare.max_time) } : undefined, scales: scales ? { R: +scales.R.Scale, S: +scales.S.Scale, G: +scales.G.Scale } : undefined })), obs?.t ?? now);
     const ev: CityEvent[] = [];
-    if (peak && peak.kp >= 6) ev.push({ id: 'space-weather:aurora-' + cityDate(peak.t), kind: 'astronomy', source: 'space-weather', title: `Aurora possible: Kp ${Math.round(peak.kp)} forecast ${day(peak.t)} near ${clock(peak.t)}`, detail: `NOAA forecasts a geomagnetic storm strong enough that aurora may reach the ${SOUTHERN ? 'southern' : 'northern'} horizon from ${CITY.region}. Needs clear, dark sky.`, t: now, start: peak.t, end: peak.t + 3 * 36e5, severity: peak.kp >= 7.5 ? 2 : 1, basis: 'estimated', url: 'https://www.swpc.noaa.gov/products/aurora-30-minute-forecast', expires: peak.t + 6 * 36e5, props: { kp: peak.kp } });
+    if (peak && peak.kp >= (CITY.auroraKp ?? 6)) ev.push({ id: 'space-weather:aurora-' + cityDate(peak.t), kind: 'astronomy', source: 'space-weather', title: `Aurora possible: Kp ${Math.round(peak.kp)} forecast ${day(peak.t)} near ${clock(peak.t)}`, detail: `NOAA forecasts a geomagnetic storm strong enough that aurora may reach the ${SOUTHERN ? 'southern' : 'northern'} horizon from ${CITY.region}. Needs clear, dark sky.`, t: now, start: peak.t, end: peak.t + 3 * 36e5, severity: peak.kp >= (CITY.auroraKp ?? 6) + 1.5 ? 2 : 1, basis: 'estimated', url: 'https://www.swpc.noaa.gov/products/aurora-30-minute-forecast', expires: peak.t + 6 * 36e5, props: { kp: peak.kp } });
     if ((north ?? 0) >= 30 && sunEl(now) < -8) ev.push({ id: 'space-weather:oval-' + cityDate(now), kind: 'astronomy', source: 'space-weather', title: `The auroral oval is within sight of ${CITY.region}`, detail: `NOAA’s model puts the chance of aurora at ${north}% just ${SOUTHERN ? 'south' : 'north'} of ${CITY.place}.`, t: ts(ov['Observation Time']) ?? now, severity: 2, basis: 'estimated', expires: now + 3600e3, props: { north, overhead } });
     const ft = ts(flare?.max_time), big = /^(X|M[5-9])/.test(flare?.max_class ?? '');
     if (big && ft && now - ft < 24 * 36e5) ev.push({ id: 'space-weather:flare-' + ft, kind: 'astronomy', source: 'space-weather', title: `Solar flare, class ${flare.max_class}`, detail: 'Peak X-ray flux measured by NOAA GOES.', t: ft, start: ts(flare.begin_time), end: ts(flare.end_time), severity: flare.max_class[0] === 'X' ? 1 : 0, basis: 'observed', expires: ft + 24 * 36e5, props: { class: flare.max_class } });

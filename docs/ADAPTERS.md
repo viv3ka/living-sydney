@@ -1,12 +1,16 @@
 # Writing a data source adapter
 
-1. Add a record to a file in `registry/` (type `SourceRecord` in `shared/model.ts`).
+1. Add a record to a file in `registry/` (type `SourceRecord` in `shared/model.ts`), or take the candidate record already there: set
+   its `status` to `integrated` (or `needs-key`), name the `adapter`, and drop `replaces`, `match` and `adapterWork`.
 2. Add `server/src/adapters/<domain>/<name>.ts` that default-exports `defineAdapter({ id, intervalMs, poll })`
    (or an array of adapters). It is discovered automatically; no core changes. Files starting with `_` are helpers.
 3. `npm run probe -- '^your-id$'` runs it once against the real endpoint and prints what it produced.
    Add `--full` for more samples. `npm run typecheck` must stay clean.
 
-See `server/src/adapters/transit/mbta-vehicles.ts` for a complete example and `server/src/core/adapter.ts` for the contract
+Adapters written for Boston stay in the code as models but do not load: `retired` in `shared/city.json` lists them, and their
+records are in `registry/boston/`. When a Sydney adapter replaces one, delete the Boston file, its id in `retired` and its record.
+
+See `server/src/adapters/transit/tfnsw-vehicles.ts` for a complete example and `server/src/core/adapter.ts` for the contract
 and shared helpers (`csv`, `ical`, `xmlAll`, `plain`, `redact`, `ts`, `cityTime`, `distM`, `bearing`…).
 
 ## Rules

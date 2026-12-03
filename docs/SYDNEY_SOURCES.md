@@ -1,6 +1,6 @@
 # Sydney data sources
 
-Researched on 3 December 2026. Every Boston source that runs live, waits for a key or is baked into the city was matched against what Greater Sydney publishes, along with the sources Boston verified but never used. Each Sydney candidate was requested that day with Sydney parameters (the box -34.10 to -33.60, 150.85 to 151.40). The candidates sit in `registry/sydney/<domain>.json`. They use the registry's own fields, plus `replaces` (the Boston ids a candidate stands in for), `match` (same-source, equivalent, partial or new) and `adapterWork`. The server does not read that folder, because `loadRegistry()` takes only the top level of `registry/`. Each record can therefore wait there until its adapter is ported and then move up a level. In these files `verified` means the endpoint answered with the data described. `needs-key` means the documentation was read but no key was used, which is not what the main registry means by it.
+Researched on 3 December 2026. Every Boston source that runs live, waits for a key or is baked into the city was matched against what Greater Sydney publishes, along with the sources Boston verified but never used. Each Sydney candidate was requested that day with Sydney parameters (the box -34.10 to -33.60, 150.85 to 151.40). The candidates were first kept apart in `registry/sydney/`. Since the review of 3 December they are the registry itself: `registry/<domain>.json` holds Sydney's sources, both those that run and those waiting to be ported, and Boston's records moved to `registry/boston/`, which the server does not read. A candidate keeps the registry's own fields, plus `replaces` (the Boston ids it stands in for), `match` (same-source, equivalent, partial or new) and `adapterWork`; a record loses those three once its adapter runs. For a candidate, `verified` means the endpoint answered with the data described, and `needs-key` means the documentation was read but no key was used and no adapter is written. `DATA_SOURCES.md` lists those under "Need a key and an adapter". `ROADMAP.md` gives the order of work and `docs/KEYS.md` the keys and permissions.
 
 ## Where things stand
 
@@ -72,7 +72,7 @@ Three sources went untested:
 - the MHL API, which logs in with a public account built into its site, and which was not used without MHL's terms;
 - the traffic-camera images.
 
-The tables below list every Boston source in use and its Sydney candidates, drawn from `registry/sydney/*.json`; the Boston sources with no Sydney candidate, and the reasons, are in `registry/sydney/_gaps.json`. In each table, a Boston source with several Sydney candidates continues on the rows below it with the first column left blank.
+The tables below list every Boston source in use and its Sydney candidates, as the survey left them on 3 December (the registry has moved on where adapters have since been ported); the Boston sources with no Sydney candidate, and the reasons, are in `registry/_gaps.json`. In each table, a Boston source with several Sydney candidates continues on the rows below it with the first column left blank.
 
 ## City and bake inputs
 

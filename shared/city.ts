@@ -31,16 +31,27 @@ export interface City {
   airport: LatLon & { name: string; icao: string; elevationM: number; runways: [string, number, number, string, number, number][] };
   /** GPS height minus sea-level height here (geoid undulation, metres), for aircraft that report only GPS altitude. */
   geoidM: number;
+  /** Planetary K index from which aurora may reach this city's horizon: about 6 at Boston's geomagnetic latitude, 7 at Sydney's. Default 6. */
+  auroraKp?: number;
   /** Maidenhead grid square for amateur-radio propagation. */
   radioGrid: string;
   /** Open water nearby: `near` for sea-surface temperature, `ships` for AIS, `region` for drifting ocean floats. */
   ocean: { name: string; near: Box; ships: Box; region: Box };
   /** Where harbour and tide observations are placed; `inner` is the sheltered water big ships are worth noticing in. */
-  harbour: LatLon & { name: string; inner: { name: string; south: number; west: number; north: number; east: number } };
+  /** `tideLagMin`: how long after the open sea outside the harbour's gauge turns (see the sea-state adapter). */
+  harbour: LatLon & { name: string; tideLagMin?: number; inner: { name: string; south: number; west: number; north: number; east: number } };
   /** Public transport operator, as people would name it. */
   transit: string;
+  /** Cargo ports, with IMF PortWatch's id and position for each; none turns the port-call feed off. */
+  ports?: (LatLon & { name: string; portwatch: string })[];
   /** Ids of adapters written for another city: they stay in the code but are not loaded here. */
   retired?: string[];
+  /** Where the city's form comes from, as one clause for the About panel. */
+  form: string;
+  /** This city's own code repository; the About panel links it and its issues when set. */
+  repo?: string;
+  /** Squares worth a label, by the start of their names, where a city has far more squares than anyone knows. Unset labels them all. */
+  squares?: string[];
   /** Placeholder for the search box. */
   searchHint: string;
   /** Data credits for the About panel: plain text, or [text, url] for a link. */

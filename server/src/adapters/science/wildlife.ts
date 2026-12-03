@@ -3,6 +3,8 @@ import { BOUNDS, CENTER, inBounds, type CityEvent, type Entity } from '../../../
 
 const ICON: Record<string, string> = { Aves: 'Bird', Mammalia: 'Mammal', Reptilia: 'Reptile', Amphibia: 'Amphibian', Actinopterygii: 'Fish', Insecta: 'Insect', Arachnida: 'Spider', Mollusca: 'Mollusk', Plantae: 'Plant', Fungi: 'Fungus', Animalia: 'Animal', Chromista: 'Seaweed', Protozoa: 'Slime mold' };
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
+/** iNaturalist's cetaceans, eared seals and earless seals: the sea-mammals adapter shows these over a longer window. */
+const SEA_MAMMALS = '152871,41736,41687';
 
 /**
  * iNaturalist, last 48 hours. People are excluded, positions are rounded to about 100 m, and whatever iNaturalist
@@ -13,7 +15,7 @@ const inat = defineAdapter({
   intervalMs: 15 * 60e3,
   async poll(ctx) {
     const now = Date.now(), fields = '(id:!t,quality_grade:!t,time_observed_at:!t,location:!t,obscured:!t,uri:!t,taxon:(name:!t,preferred_common_name:!t,iconic_taxon_name:!t,threatened:!t),photos:(url:!t,license_code:!t))';
-    const base = `https://api.inaturalist.org/v2/observations?nelat=${BOUNDS.north}&nelng=${BOUNDS.east}&swlat=${BOUNDS.south}&swlng=${BOUNDS.west}&d1=${cityDate(now - 2 * 864e5)}&order_by=created_at&order=desc&captive=false&geo=true&without_taxon_id=43584&quality_grade=research,needs_id&per_page=200&fields=${fields}`;
+    const base = `https://api.inaturalist.org/v2/observations?nelat=${BOUNDS.north}&nelng=${BOUNDS.east}&swlat=${BOUNDS.south}&swlng=${BOUNDS.west}&d1=${cityDate(now - 2 * 864e5)}&order_by=created_at&order=desc&captive=false&geo=true&without_taxon_id=43584,${SEA_MAMMALS}&quality_grade=research,needs_id&per_page=200&fields=${fields}`;
     // animals first: they are what moves through the city
     const [a, b] = [await ctx.json(base + '&iconic_taxa=Aves,Mammalia,Reptilia,Amphibia,Actinopterygii,Mollusca,Animalia,Insecta,Arachnida', { timeoutMs: 40000 }), await ctx.json(base.replace('per_page=200', 'per_page=80') + '&iconic_taxa=Plantae,Fungi,Chromista,Protozoa', { timeoutMs: 40000 })];
     const out: Entity[] = [];
@@ -28,6 +30,32 @@ const inat = defineAdapter({
     ctx.setEntities(out);
     const groups: Record<string, number> = {}; for (const e of out) groups[e.props.group as string] = (groups[e.props.group as string] ?? 0) + 1;
     ctx.env('wildlife', { observations48h: (a.total_results ?? 0) + (b.total_results ?? 0), shown: out.length, groups }, out.length ? Math.max(...out.map((e) => e.t)) : now);
+  },
+});
+
+/**
+ * Whales, dolphins and seals reported to iNaturalist inside the map over the last 30 days: the months of the humpback
+ * migration fill it, summer leaves the dolphins and fur seals. Sightings are people's, from headlands, beaches and boats,
+ * so the position is roughly where the watcher or the animal was. The same privacy rules as the adapter above.
+ */
+const seaMammals = defineAdapter({
+  id: 'sea-mammals',
+  intervalMs: 30 * 60e3,
+  async poll(ctx) {
+    const now = Date.now(), fields = '(id:!t,quality_grade:!t,time_observed_at:!t,observed_on:!t,location:!t,obscured:!t,taxon:(name:!t,preferred_common_name:!t,threatened:!t),photos:(url:!t,license_code:!t))';
+    const d = await ctx.json(`https://api.inaturalist.org/v2/observations?nelat=${BOUNDS.north}&nelng=${BOUNDS.east}&swlat=${BOUNDS.south}&swlng=${BOUNDS.west}&d1=${cityDate(now - 30 * 864e5)}&taxon_id=${SEA_MAMMALS}&order_by=observed_on&order=desc&captive=false&geo=true&quality_grade=research,needs_id&per_page=200&fields=${fields}`, { timeoutMs: 40000 });
+    const out: Entity[] = [], ev: CityEvent[] = [];
+    for (const o of d.results) {
+      // a sighting logged with a date but no time is placed at midday
+      const t = ts(o.time_observed_at) ?? (o.observed_on ? cityTime(o.observed_on + ' 12:00') : undefined), [la, lo] = String(o.location ?? '').split(',').map(Number); if (!t || !o.taxon || !Number.isFinite(la) || !inBounds(la, lo) || now - t > 31 * 864e5 || t > now + 36e5) continue;
+      const name = String(o.taxon.preferred_common_name ?? o.taxon.name), photo = (o.photos ?? []).find((p: any) => p.license_code === 'cc0');
+      const lat = o.obscured ? Math.round(la * 10) / 10 : r3(la), lon = o.obscured ? Math.round(lo * 10) / 10 : r3(lo), url = `https://www.inaturalist.org/observations/${o.id}`, sure = o.quality_grade === 'research';
+      const props = { group: 'Mammal', species: o.taxon.name, status: sure ? 'Identification confirmed' : 'Awaiting identification', threatened: o.taxon.threatened || undefined, obscured: o.obscured || undefined, precision: o.obscured ? 'hidden within about 20 km' : 'about 100 m', image: photo ? String(photo.url).replace('/square.', '/medium.') : undefined, url };
+      out.push({ id: 'sea-mammals:' + o.id, kind: 'wildlife', source: 'sea-mammals', basis: 'observed', label: name, lat, lon, t, expires: t + 31 * 864e5, props });
+      // the last four days also go to the feed; an obscured sighting has no honest place to point at
+      if (now - t < 4 * 864e5 && !o.obscured) ev.push({ id: 'sea-mammals:' + o.id, kind: 'wildlife', source: 'sea-mammals', title: `${name} seen`, detail: `Reported to iNaturalist; ${sure ? 'the identification is confirmed' : 'the identification is awaiting confirmation'}.`, lat, lon, t, severity: 0, basis: 'observed', url, expires: t + 4 * 864e5, props: { species: o.taxon.name } });
+    }
+    ctx.setEntities(out); ctx.setEvents(ev.slice(0, 20));
   },
 });
 
@@ -99,4 +127,4 @@ const npn = defineAdapter({
   },
 });
 
-export default [inat, ebird, whales, npn];
+export default [inat, seaMammals, ebird, whales, npn];

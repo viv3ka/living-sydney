@@ -15,6 +15,7 @@
   "units": "metric",
   "airport": { "name": "Sydney Airport", "icao": "YSSY", "lat": -33.9461, "lon": 151.1772, "elevationM": 6, "runways": [] },
   "geoidM": 22,
+  "auroraKp": 7,
   "radioGrid": "QF56",
   "ocean": {
     "name": "the Tasman Sea off Sydney",
@@ -23,11 +24,35 @@
     "region": { "south": -38.0, "west": 150.0, "north": -30.0, "east": 160.0 }
   },
   "harbour": {
-    "name": "Sydney Harbour", "lat": -33.8548, "lon": 151.2258,
+    "name": "Sydney Harbour", "lat": -33.8548, "lon": 151.2258, "tideLagMin": 36,
     "inner": { "name": "the harbour", "south": -33.875, "west": 151.15, "north": -33.80, "east": 151.275 }
   },
   "transit": "Transport for NSW",
-  "retired": ["mbta-vehicles", "mbta-alerts", "mbta-stations", "amtrak", "bluebikes", "passio-shuttles", "transit-slow-zones"],
+  "ports": [
+    { "name": "Port Botany", "portwatch": "port161", "lat": -33.9815, "lon": 151.2159 },
+    { "name": "Port of Sydney", "portwatch": "port1243", "lat": -33.8532, "lon": 151.1856 }
+  ],
+  "retired": [
+    "faa-nas", "faa-atis", "faa-tfr", "pireps", "tsa-waits", "boston-311", "cambridge-311", "somerville-311", "boston-special-events",
+    "boston-one-time-entertainment", "boston-new-businesses", "boston-food-trucks", "boston-public-notices", "boston-legistar",
+    "somerville-legistar", "arlington-meetings", "boston-zba", "boston-gov-news", "somerville-news", "boston-building-permits", "boston-article80",
+    "cambridge-development-log", "cambridge-building-permits", "somerville-permits", "boston-police-reports", "boston-fire-incidents",
+    "cambridge-police-log", "somerville-police-reports", "nws-civil-alerts", "fema-ipaws-archive", "odin-power-outages", "bwsc-news",
+    "cambridge-public-art", "mit-events", "northeastern-events", "bc-events", "bentley-events", "harvard-gazette-events", "tufts-events",
+    "harvard-square-events", "arboretum-events", "aquarium-events", "longy-events", "boston-lyric-opera", "mount-auburn-events",
+    "paul-revere-house-events", "downtown-boston-events", "kendall-square-events", "sowa-events", "everett-events", "bpl-events",
+    "boston-gov-events", "greenway-events", "malden-events", "brookline-events", "nps-events", "universal-hub", "wbur-news", "cambridge-day",
+    "streetsblog-mass", "boston-restaurant-talk", "mlb-statsapi", "nhl-web", "sports-bu", "sports-bc", "sports-harvard", "sports-northeastern",
+    "sports-mit", "sports-tufts", "sports-umb", "td-garden-events", "boch-center-events", "sinclair-events", "seatgeek", "venues", "nws-alerts",
+    "storm-reports", "eia-grid", "isone-grid", "eia-gasoline", "cocorahs", "epa-radnet", "airnow-sites", "phenocam", "tide-boston",
+    "harbor-currents", "ndbc", "neracoos", "usgs-water", "nwps", "mwra-cso", "mwra-reservoirs", "climate-normals", "radar", "boston-work-zones",
+    "boston-traffic-advisories", "boston-city-status", "boston-street-sweeping", "boston-crash-records", "boston-bike-counts",
+    "cambridge-street-permits", "cambridge-street-events", "cambridge-traffic-counts", "cambridge-crash-log", "cambridge-street-sweeping",
+    "brookline-alerts", "afdc-ev", "massdot-work-zones", "tsunami", "nowcoast-lightning", "ocean-gliders", "launch-library", "robots4whales",
+    "usa-npn", "nps-webcams", "uscg-msi", "uscg-aton-faults", "right-whale-slow-zones", "charles-river-flag",
+    "harbor-ferry-schedules", "amtrak", "bluebikes", "mbta-alerts", "mbta-stations", "mbta-vehicles", "passio-shuttles", "transit-slow-zones"
+  ],
+  "form": "City form is OpenStreetMap and Overture footprints and heights on New South Wales’s 5 m elevation model, with the Opera House and Harbour Bridge modelled by hand",
   "searchHint": "Try “Opera House”, “Circular Quay”, “QFA”, “Route 333” or “tide”.",
   "credits": [
     "City form: © ", ["OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"], ", Overture Maps Foundation. Aircraft: ",

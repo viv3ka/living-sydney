@@ -179,9 +179,10 @@ export function ical(text: string): { summary: string; description: string; loca
   return out;
 }
 
+/** Great-circle distance in metres (haversine): right across oceans and the antimeridian as well as across town. */
 export function distM(aLat: number, aLon: number, bLat: number, bLon: number): number {
-  const k = Math.PI / 180, x = (bLon - aLon) * k * Math.cos(((aLat + bLat) / 2) * k), y = (bLat - aLat) * k;
-  return Math.hypot(x, y) * 6371008.8;
+  const k = Math.PI / 180, s = Math.sin(((bLat - aLat) * k) / 2) ** 2 + Math.cos(aLat * k) * Math.cos(bLat * k) * Math.sin(((bLon - aLon) * k) / 2) ** 2;
+  return 2 * 6371008.8 * Math.asin(Math.min(1, Math.sqrt(s)));
 }
 export function bearing(aLat: number, aLon: number, bLat: number, bLon: number): number {
   const k = Math.PI / 180, y = Math.sin((bLon - aLon) * k) * Math.cos(bLat * k);

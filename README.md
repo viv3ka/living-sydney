@@ -2,8 +2,10 @@
 
 A fork of [Living Boston](https://github.com/RealMithrandir/living-boston) (MIT), being adapted to Greater Sydney.
 Work in progress. The city itself is defined in one file, [`shared/city.json`](shared/city.json): name, centre, bounds,
-time zone, locale, units, airport, harbour, saved views and water labels. The data adapters and the rest of this README
-still describe Boston.
+time zone, locale, units, airport, harbour, saved views and water labels. No Boston data runs any more: the adapters written
+for Boston are retired in that file, the source registry (`registry/`, summarised in [DATA_SOURCES.md](DATA_SOURCES.md)) is
+Sydney's, and [ROADMAP.md](ROADMAP.md) gives what to port next and [docs/KEYS.md](docs/KEYS.md) the keys worth getting. The
+rest of this README, below the line, still describes Boston.
 
 `npm run bake` bakes Sydney in about 15 minutes, with up to 13 GB of memory and 1.5 GB of downloads and cache (needs
 [uv](https://docs.astral.sh/uv/) and `osmium-tool`). Its inputs and rules are in

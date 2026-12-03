@@ -13,10 +13,11 @@ import type { CityEvent, Entity } from '../shared/model.ts';
 import { CITY, SOUTHERN } from '../shared/city.ts';
 
 describe('registry', async () => {
-  // every adapter in the code, including those another city's config retires
-  const reg = loadRegistry(), ad = await loadAdapters(undefined, { all: true });
+  // every adapter in the code, including those this city's config retires; their records wait in registry/boston
+  const reg = loadRegistry(), old = loadRegistry('boston'), ad = await loadAdapters(undefined, { all: true });
   it('has unique ids and required fields', () => { expect(new Set(reg.map((r) => r.id)).size).toBe(reg.length); const bad = reg.filter((r) => !r.name || !r.provider || !r.license || !['live', 'near-real-time', 'scheduled', 'historical', 'static', 'simulated'].includes(r.class) || !['integrated', 'needs-key', 'baked', 'verified', 'restricted', 'unavailable', 'rejected'].includes(r.status)); expect(bad.map((r) => r.id)).toEqual([]); });
-  it('describes every adapter', () => { const ids = new Set(reg.map((r) => r.id)); expect(ad.filter((a) => !ids.has(a.id)).map((a) => a.id)).toEqual([]); });
+  it('describes every adapter, the retired ones in the archive', () => { const ids = new Set(reg.map((r) => r.id)), was = new Set(old.map((r) => r.id)), gone = new Set(CITY.retired ?? []); expect(ad.filter((a) => !(gone.has(a.id) ? was : ids).has(a.id)).map((a) => a.id)).toEqual([]); });
+  it('keeps no record of a retired adapter in the live registry', () => { const gone = new Set(CITY.retired ?? []); expect(reg.filter((r) => gone.has(r.id)).map((r) => r.id)).toEqual([]); });
   it('never claims an integration that has no adapter', () => { const ids = new Set(ad.map((a) => a.id)); expect(reg.filter((r) => r.status === 'integrated' && !ids.has(r.id) && !ids.has((r.adapter ?? '').split(/[\s,\n]/)[0])).map((r) => r.id)).toEqual([]); });
   it('requires keys for everything marked needs-key', () => { expect(reg.filter((r) => r.status === 'needs-key').map((r) => r.id).filter((id) => { const a = ad.find((x) => x.id === id); return a && !a.requires?.length; })).toEqual([]); });
   it('retires only adapters that exist, and leaves them unloaded', async () => {
