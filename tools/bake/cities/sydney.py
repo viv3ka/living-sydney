@@ -1,7 +1,7 @@
 """Bake settings for Greater Sydney. See cities/__init__.py for what each name means.
 
-Milestone 1 uses OpenStreetMap, Overture, NSW suburbs and NSW's 5 m ground model: no official 3D model exists, LiDAR heights
-(NSW ELVIS) come later, and transit shapes (TfNSW GTFS) are not wired up yet.
+Milestone 1 uses OpenStreetMap, Overture, NSW suburbs, NSW's 5 m ground model and Transport for NSW's timetables for route
+shapes (with TFNSW_API_KEY in .env): no official 3D model exists, and LiDAR heights (NSW ELVIS) come later.
 """
 import json, math, os, re, time
 
@@ -12,7 +12,7 @@ OSM_CLIP = True
 MISC = {}
 I3S = False
 HAG = None
-TRANSIT_SHAPES = False
+TRANSIT_SHAPES = True
 HEIGHT_POLYS = None
 LIGHTS = None
 

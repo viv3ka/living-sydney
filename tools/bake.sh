@@ -1,7 +1,7 @@
 #!/bin/sh
 # Rebuild the city in shared/city.json from public sources. Its inputs and rules are in tools/bake/cities/<id>.py.
 # Needs: uv (or python3.12 + pip), curl, osmium-tool when the city clips a larger extract. Boston: ~3 GB disk, ~10 GB RAM, ~15 min.
-# Sydney (no LiDAR yet): ~1.4 GB disk, ~13 GB RAM across 18 workers, ~15 min from nothing (half of it the NSW ground model's
+# Sydney (no LiDAR yet): ~1.5 GB disk, ~13 GB RAM across 18 workers, ~15 min from nothing (half of it the NSW ground model's
 # slow server), ~1.5 min with inputs cached.
 # BAKE_BOX=south,west,north,east bakes a smaller box for development; its inputs are cached apart, in .geo/box-*.
 set -e
@@ -31,9 +31,13 @@ fi
 FIN=$OUT; OUT=$FIN.new; rm -rf "$OUT"; mkdir -p "$OUT"
 "$PY" tools/bake/bake.py "$G" "$OUT"
 "$PY" tools/bake/shore.py "$G" "$OUT"
+# route shapes; Sydney's also bring the bus timetable into misc/ and need TFNSW_API_KEY in .env. Without them the city bakes
+# with no routes, which is all a server without the key needs, since it shows no vehicles to put on them.
 if [ "$TRANSIT" = 1 ]; then
-  [ -s data/transit-shapes.json ] || npx tsx server/src/adapters/transit/_shapes.ts
-  "$PY" tools/bake/shapes.py "$G" data/transit-shapes.json "$OUT"
+  { [ -s data/transit-shapes.json ] && [ -s "$G/misc/gtfs.zip" ]; } || npx tsx server/src/adapters/transit/_shapes.ts "$G/misc/gtfs.zip" ||
+    echo 'bake: no transit shapes could be fetched; baking without routes' >&2
+fi
+if [ "$TRANSIT" = 1 ] && [ -s data/transit-shapes.json ]; then "$PY" tools/bake/shapes.py "$G" data/transit-shapes.json "$OUT"
 else echo '{"rail":{},"bus":{}}' > "$OUT/shapes.json"; fi
 "$PY" tools/bake/codec.py "$OUT"
 rm -rf "$FIN.old"; [ ! -d "$FIN" ] || mv "$FIN" "$FIN.old"; mv "$OUT" "$FIN"; rm -rf "$FIN.old"

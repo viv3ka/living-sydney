@@ -49,6 +49,12 @@ describe.skipIf(!existsSync(city + '/meta.json'))('baked city', () => {
   it('has sane city-centre buildings with real names', () => { const b = gunzipSync(readFileSync(city + '/b/0_0.bin.gz')), n = b.readUInt32LE(4), head = JSON.parse(b.subarray(8, 8 + n).toString()); expect(b.subarray(0, 4).toString()).toBe('LBT2'); expect(head.names).toContain('Customs House'); expect(head.names).toContain('Chifley Tower'); expect(head.s.info[1] / 7).toBeGreaterThan(200); });
   it('decodes tiles into geometry inside their own bounds', () => { const z = gunzipSync(readFileSync(city + '/b/0_0.bin.gz')), { s } = decodeTile(z.buffer.slice(z.byteOffset, z.byteOffset + z.byteLength) as ArrayBuffer); let far = 0; for (let i = 0; i < s.p.length; i += 4) far = Math.max(far, Math.abs(s.p[i] / 16)); expect(far).toBeGreaterThan(450); expect(far).toBeLessThan(1200); expect(Math.max(...Array.from(s.i.subarray(0, 3000) as Uint16Array))).toBeLessThan(s.p.length / 4); });
   it('puts Observatory Hill above Darling Harbour, on bare ground', () => { const z = gunzipSync(readFileSync(city + '/height.bin.gz')), h = decodeHeight(z.buffer.slice(z.byteOffset, z.byteOffset + z.byteLength) as ArrayBuffer, meta.gw, meta.gh), at = (lat: number, lon: number) => h[Math.round((-toZ(lat) - meta.gn0) / meta.cell) * meta.gw + Math.round((toX(lon) - meta.gx0) / meta.cell)] / 16; const hill = at(-33.8593, 151.2049), park = at(-33.8760, 151.2005), martin = at(-33.8677, 151.2096); expect(hill).toBeGreaterThan(35); expect(park).toBeLessThan(8); expect(hill - park).toBeGreaterThan(30); expect(martin).toBeGreaterThan(12); expect(martin).toBeLessThan(30); });
+  const shapes = existsSync(city + '/shapes.json.gz') ? JSON.parse(gunzipSync(readFileSync(city + '/shapes.json.gz')).toString()) : null;
+  it.skipIf(!Object.keys(shapes?.rail ?? {}).length)('has routes for every mode Transport for NSW runs, when baked with its key', () => {
+    const types = new Set(Object.values<{ type: string }>(shapes.rail).map((r) => r.type));
+    for (const t of ['suburban', 'intercity', 'metro', 'lightrail', 'ferry']) expect(types).toContain(t);
+    expect(Object.keys(shapes.bus).length).toBeGreaterThan(300);
+  });
   it('names suburbs from the gazetted boundaries, in their usual spelling', () => { const names = new Set<string>(meta.hoods.map((d: { n: string }) => d.n)); for (const n of ['Sydney', 'The Rocks', 'Surry Hills', 'Kirribilli']) expect(names).toContain(n); expect([...names].filter((n) => n === n.toUpperCase() && /[A-Z]{3}/.test(n))).toEqual([]); });
 });
 

@@ -24,6 +24,8 @@ Sydney (`tools/bake/cities/sydney.py`):
   Its data.nsw record gives the licence as Creative Commons Attribution, without a version (read 2026-12-03)
 - Terrain Tiles (Mapzen, AWS Open Data): ground where the NSW model has gaps, mostly open water. In Australia they include the DEM of
   Australia derived from LiDAR 5 Metre Grid, © Commonwealth of Australia (Geoscience Australia) 2017, CC BY 4.0
+- Route shapes: Transport for NSW timetables (GTFS), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) under the
+  [Open Data Hub Terms](https://opendata.transport.nsw.gov.au/data-licence); credit Transport for NSW
 
 Boston, the upstream city (`tools/bake/cities/boston.py`):
 
