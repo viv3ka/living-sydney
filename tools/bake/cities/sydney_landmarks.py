@@ -43,6 +43,37 @@ class Mesh:
         import mapbox_earcut as earcut
         p = np.asarray(poly, 'f8'); t = earcut.triangulate_float64(p, np.array([len(p)], 'u4')).reshape(-1, 3); s.add([to3d(i) for i in range(len(p))], t)
     def arrays(s): return np.concatenate(s.v), np.concatenate(s.f).astype('i4')
+    def outward(s): v, f = s.arrays(); return v, wind_outward(v, f)
+
+
+def wind_outward(v, f):
+    """Faces wound so their fronts face out. The water's reflection drops back faces (web/src/engine/buildings.ts), so a mesh
+    wound inward shows its inside there. Each face is turned to agree with its neighbours across every edge only two faces
+    share, then each piece so joined is turned over if it encloses negative volume: an open sheet such as a shell faces away
+    from its hollow side."""
+    from collections import defaultdict, deque
+    w = np.unique(np.round(v, 3), axis=0, return_inverse=True)[1].ravel()[f]       # corners welded by position
+    edges = defaultdict(list)
+    for i, tri in enumerate(w):
+        for p, q in zip(tri, np.roll(tri, -1)):
+            if p != q: edges[(min(p, q), max(p, q))].append((i, p < q))
+    nbr = defaultdict(list)
+    for fs in edges.values():
+        if len(fs) == 2: (i, di), (j, dj) = fs; nbr[i].append((j, di == dj)); nbr[j].append((i, di == dj))
+    flip, piece = np.zeros(len(f), bool), np.full(len(f), -1); k = 0
+    for s0 in range(len(f)):
+        if piece[s0] >= 0: continue
+        piece[s0] = k; todo = deque([s0])
+        while todo:
+            i = todo.popleft()
+            for j, same in nbr[i]:
+                if piece[j] < 0: piece[j] = k; flip[j] = flip[i] ^ same; todo.append(j)
+        k += 1
+    f = np.where(flip[:, None], f[:, ::-1], f)
+    for c in range(k):
+        s = piece == c; t = v[f[s]]; a, b, d = (t - t.reshape(-1, 3).mean(0)).transpose(1, 0, 2)
+        if np.einsum('ij,ij->', a, np.cross(b, d)) < 0: f[s] = f[s][:, ::-1]
+    return f.astype('i4')
 
 
 def frame(lon, lat, bearing):
@@ -121,7 +152,9 @@ def shell_pair(T, F, rim=1.4):
         sh.add(G.reshape(-1, 3) * m, f); sh.add(np.concatenate([mouth, inner]) * m, rim_f)
     ring = np.concatenate([mouth, (mouth * [1, -1, 1])[::-1][1:-1]]); ctr = ring.mean(0)       # mouth edge out and back, a pointed arch
     ctr[0] -= min(4.0, 0.15 * abs(ctr[0]))                                                  # the glazing sits a little back from the rim
-    gl.add(np.concatenate([[ctr], ring]), [[0, 1 + i, 1 + (i + 1) % len(ring)] for i in range(len(ring))])
+    fan = np.array([[0, 1 + i, 1 + (i + 1) % len(ring)] for i in range(len(ring))]); gp = np.concatenate([[ctr], ring])
+    if np.cross(gp[fan[:, 1]] - gp[fan[:, 0]], gp[fan[:, 2]] - gp[fan[:, 0]]).sum(0)[0] < 0: fan = fan[:, ::-1]   # glass faces out of the mouth
+    gl.add(gp, fan)
     return sh, gl
 
 
@@ -141,7 +174,9 @@ def side_shell(apex, B, Cc, R=SPHERE, n=14):
 
 
 def place(mesh, origin, u, v):
-    V, Fc = mesh.arrays(); return origin + V[:, :1] * u + V[:, 1:2] * v + V[:, 2:3] * UP, Fc
+    V, Fc = mesh.arrays()
+    if np.cross(u, v) @ UP < 0: Fc = Fc[:, ::-1]                                        # a mirroring frame keeps the winding
+    return origin + V[:, :1] * u + V[:, 1:2] * v + V[:, 2:3] * UP, Fc
 
 
 def opera_house():
@@ -161,8 +196,8 @@ def opera_house():
     c = [A + [e0, n0, PODIUM_Z], A + [e1, n0, PODIUM_Z], A + [e1, n1, zb], A + [e0, n1, zb]]
     base.add(c + [p - [0, 0, PODIUM_Z + 3 if k < 2 else zb + 3] for k, p in enumerate(c)], [0, 1, 2, 0, 2, 3, 0, 4, 5, 0, 5, 1, 1, 5, 6, 1, 6, 2, 2, 6, 7, 2, 7, 3, 3, 7, 4, 3, 4, 0])
     nm = 'Sydney Opera House'
-    return [(nm, 'Building', *shells.arrays(), 'structure', TINT['shell']), (nm, 'Building', *glass.arrays(), 'structure', TINT['foyer']),
-            (nm, 'Building', *base.arrays(), 'structure', TINT['podium'])]
+    return [(nm, 'Building', *shells.outward(), 'structure', TINT['shell']), (nm, 'Building', *glass.arrays(), 'structure', TINT['foyer']),
+            (nm, 'Building', *base.outward(), 'structure', TINT['podium'])]
 
 
 # ------------------------------------------------------------------ Sydney Harbour Bridge
@@ -263,7 +298,7 @@ def harbour_bridge():
         stone.prism([p[:2] for p in rect(c0 - 13, c0 + 13, -TOWER + 8, TOWER - 8, 0)], zt, FLOOR)
         for side in (-1, 1): tower(stone, lambda a, b, z: at(c0 + a, side * TOWER + b, z))
     nm = 'Sydney Harbour Bridge'
-    return [(nm, 'Bridge', *arch.arrays(), 'structure', TINT['steel']), (nm, 'Bridge', *stone.arrays(), 'structure', TINT['granite'])]
+    return [(nm, 'Bridge', *arch.outward(), 'structure', TINT['steel']), (nm, 'Bridge', *stone.outward(), 'structure', TINT['granite'])]
 
 
 def all_landmarks(): return opera_house() + harbour_bridge()
