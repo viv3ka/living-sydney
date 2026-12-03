@@ -486,7 +486,7 @@
    "microsoft-buildings"
   ],
   "match": "same-source",
-  "adapterWork": "fetch_overture.py: change bbox to xmin 150.83, xmax 151.42, ymin -34.12, ymax -33.58, and also copy type=building_part (height, min_height, num_floors, min_floor, roof_shape); where has_parts, draw the parts from min_height to height instead of the parent; prefer OSM height > num_floors*3.2 > LiDAR > Microsoft"
+  "adapterWork": "Done for parts: fetch_overture.py clips type=building_part and bake.py raises each part from min_height to height over the parent's podium. Still to do: prefer OSM height > num_floors*3.2 > LiDAR > Microsoft once LiDAR is in"
  },
  {
   "id": "overture-water-sydney",
