@@ -1,5 +1,5 @@
 import type { AdapterContext } from '../../core/adapter.ts';
-import { bostonTime, plain } from '../../core/adapter.ts';
+import { cityTime, plain } from '../../core/adapter.ts';
 
 export const DAY = 86400e3, HOUR = 3600e3;
 
@@ -17,7 +17,7 @@ export const soda = <T = Record<string, any>>(ctx: AdapterContext, host: string,
 /** YYYY-MM-DD wall-clock day in Boston, offset by `days`. */
 export const dayStr = (days = 0) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date(Date.now() + days * DAY));
 /** Naive local timestamp (any suffix such as "+00" or "Z" is ignored because the publisher mislabels it). */
-export const local = (s: unknown) => s ? bostonTime(String(s).slice(0, 19)) : undefined;
+export const local = (s: unknown) => s ? cityTime(String(s).slice(0, 19)) : undefined;
 /** ~100 m */
 export const blur = (x: number) => Math.round(x * 1000) / 1000;
 export const title = (s: string) => s.toLowerCase().replace(/(^|[\s(/-])([a-z])/g, (_, a, b) => a + b.toUpperCase());

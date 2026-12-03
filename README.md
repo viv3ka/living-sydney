@@ -1,3 +1,12 @@
+# Living Sydney
+
+A fork of [Living Boston](https://github.com/RealMithrandir/living-boston) (MIT), being adapted to Greater Sydney.
+Work in progress. The city itself is defined in one file, [`shared/city.json`](shared/city.json): name, centre, bounds,
+time zone, locale, units, airport, harbour, saved views and water labels. The data adapters, the bake inputs and the rest
+of this README still describe Boston. There is no baked Sydney yet, so `tools/get-city.sh` refuses to install Boston's.
+
+---
+
 # Living Boston
 
 **A live, three-dimensional miniature of Greater Boston, in the browser.** Trains, buses, ships and planes move where they really are.

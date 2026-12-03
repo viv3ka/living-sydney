@@ -1,4 +1,4 @@
-import { bostonTime, defineAdapter, plain } from '../../core/adapter.ts';
+import { cityTime, defineAdapter, plain } from '../../core/adapter.ts';
 import { inBounds, type CityEvent } from '../../../../shared/model.ts';
 
 type P = [number, number];
@@ -34,7 +34,7 @@ function dated(text: string): { start: number; end: number } | undefined {
   const d = /\bon (?:\w+day,? )?(\w+) (\d{1,2}),? (20\d\d)/i.exec(text), mo = d ? 'janfebmaraprmayjunjulaugsepoctnovdec'.indexOf(d[1].slice(0, 3).toLowerCase()) / 3 : -1;
   if (!d || mo < 0 || mo % 1) return;
   const day = `${d[3]}-${String(mo + 1).padStart(2, '0')}-${d[2].padStart(2, '0')}`, tm = [...text.matchAll(/\b(\d{1,2}):(\d\d) ?([AP])\.?M/gi)].slice(0, 2).map((m) => ((+m[1] % 12) + (/p/i.test(m[3]) ? 12 : 0)) * 60 + +m[2]);
-  const t0 = bostonTime(day + ' 00:00')!, start = t0 + (tm[0] ?? 0) * 6e4, e = t0 + (tm[1] ?? 24 * 60) * 6e4;
+  const t0 = cityTime(day + ' 00:00')!, start = t0 + (tm[0] ?? 0) * 6e4, e = t0 + (tm[1] ?? 24 * 60) * 6e4;
   return { start, end: e <= start ? e + 864e5 : e };
 }
 

@@ -1,4 +1,4 @@
-import { bostonDate, bostonTime, csv, defineAdapter, bearing, distM } from '../../core/adapter.ts';
+import { cityDate, cityTime, csv, defineAdapter, bearing, distM } from '../../core/adapter.ts';
 import type { CityEvent, Entity } from '../../../../shared/model.ts';
 import { unzip } from '../transit/_gtfs.ts';
 
@@ -9,11 +9,11 @@ const portwatch = defineAdapter({
   intervalMs: 3600e3, // data changes weekly; the query is slow and fails now and then, so retry hourly but fetch at most twice a day
   async poll(ctx) {
     const kept = ctx.cacheGet<Entity[]>('port'); if (kept) return ctx.setEntities(kept);
-    const from = bostonDate(Date.now() - 45 * 864e5); // the layer rejects ORDER BY, so sort here
+    const from = cityDate(Date.now() - 45 * 864e5); // the layer rejects ORDER BY, so sort here
     const d = await ctx.json(`${PW}portid%3D%27port159%27+AND+date%3E%3D%27${from}%27&outFields=date,portcalls,portcalls_container,portcalls_tanker,portcalls_dry_bulk,portcalls_general_cargo,portcalls_roro`, { timeoutMs: 70e3 });
     const rows = (d.features ?? []).map((f: any) => f.attributes).sort((a: any, b: any) => a.date.localeCompare(b.date)).slice(-7);
     const last = rows.at(-1); if (!last) throw new Error('PortWatch: ' + (d.error?.message ?? 'no rows'));
-    const t = bostonTime(last.date + ' 12:00')!; if (Date.now() - t > 40 * 864e5) throw new Error('PortWatch tail is stale: ' + last.date);
+    const t = cityTime(last.date + ' 12:00')!; if (Date.now() - t > 40 * 864e5) throw new Error('PortWatch tail is stale: ' + last.date);
     const sum = (k: string) => rows.reduce((a: number, r: any) => a + (r[k] ?? 0), 0);
     const list: Entity[] = [{
       id: 'portwatch-boston:port159', kind: 'place', source: 'portwatch-boston', basis: 'historical', label: 'Port of Boston', lat: 42.3675, lon: -71.0365, t,
@@ -97,7 +97,7 @@ const ferries = defineAdapter({
         try { c = { at: now, feed: parseFeed(await ctx.buffer(F.url)) }; feeds.set(F.key, c); } catch (e: any) { ctx.log(`${F.key}: ${e.message}`); if (!c) { continue; } c.at = now - 23 * 3600e3; }
       }
       got++;
-      const today = bostonDate(now), midnight = bostonTime(today + ' 12:00')! - 12 * 3600e3, on = activeServices(c.feed, today), secs = (now - midnight) / 1000;
+      const today = cityDate(now), midnight = cityTime(today + ' 12:00')! - 12 * 3600e3, on = activeServices(c.feed, today), secs = (now - midnight) / 1000;
       for (const t of c.feed.trips) {
         if (!on.has(t.service)) continue;
         const p = place(t, secs); if (!p) continue;
@@ -107,7 +107,7 @@ const ferries = defineAdapter({
       const starts = c.feed.cal.map((x) => x.start_date).filter((x) => x > today.replace(/-/g, '')).sort()[0];
       if (!on.size && starts) {
         const s = `${starts.slice(0, 4)}-${starts.slice(4, 6)}-${starts.slice(6)}`, st = c.feed.trips[0]?.stops[0];
-        events.push({ id: `harbor-ferry-schedules:season-${F.key}-${s}`, kind: 'marine', source: 'harbor-ferry-schedules', basis: 'scheduled', title: `${F.name} resumes`, lat: st?.lat, lon: st?.lon, place: st?.name, t: now - (now % 864e5), start: bostonTime(s + ' 08:00'), severity: 0, expires: now + 3600e3, props: {} });
+        events.push({ id: `harbor-ferry-schedules:season-${F.key}-${s}`, kind: 'marine', source: 'harbor-ferry-schedules', basis: 'scheduled', title: `${F.name} resumes`, lat: st?.lat, lon: st?.lon, place: st?.name, t: now - (now % 864e5), start: cityTime(s + ' 08:00'), severity: 0, expires: now + 3600e3, props: {} });
       }
     }
     if (!got) throw new Error('no ferry timetable could be read');

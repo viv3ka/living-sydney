@@ -1,9 +1,9 @@
-import { bostonDate, bostonTime, defineAdapter, plain, redact, ts, xmlAll, xmlText } from '../../core/adapter.ts';
+import { cityDate, cityTime, defineAdapter, plain, redact, ts, xmlAll, xmlText } from '../../core/adapter.ts';
 import { inBounds, type CityEvent, type Entity } from '../../../../shared/model.ts';
 import { soda } from '../civic/_util.ts';
 import { blur, centroid, crossings, DAY, geocode, HOUR, title, type P } from './_util.ts';
 
-const HOST = 'data.cambridgema.gov', day = (s: unknown, end = false) => { const t = bostonTime(String(s ?? '')); return t && end ? t + DAY - 1 : t; };
+const HOST = 'data.cambridgema.gov', day = (s: unknown, end = false) => { const t = cityTime(String(s ?? '')); return t && end ? t + DAY - 1 : t; };
 const street = (a: string) => String(a ?? '').replace(/,.*/, '').replace(/^[\d\s/-]+[A-Z]?\s+(?=\w)/, '').replace(/\bSt\b\.?$/, 'St');
 
 /** Permits that put something in the street today: excavations, sidewalk and lane obstructions, parking clearances. No applicant names. */
@@ -11,7 +11,7 @@ const occupancy = defineAdapter({
   id: 'cambridge-street-permits',
   intervalMs: 6 * HOUR,
   async poll(ctx) {
-    const d = bostonDate(), where = `end_date >= '${d}' AND start_date <= '${d}T23:59:59' AND status != 'Cancelled'`, out: CityEvent[] = [], now = Date.now();
+    const d = cityDate(), where = `end_date >= '${d}' AND start_date <= '${d}T23:59:59' AND status != 'Cancelled'`, out: CityEvent[] = [], now = Date.now();
     const put = (set: string, r: any, kind: CityEvent['kind'], name: string, detail: string | undefined, sev: 0 | 1, props: Record<string, unknown>) => {
       const lat = +r.latitude || r.coordinates?.coordinates?.[1], lon = +r.longitude || r.coordinates?.coordinates?.[0]; if (!inBounds(lat, lon)) return;
       out.push({ id: `cambridge-street-permits:${set}-${r.id}`, kind, source: 'cambridge-street-permits', basis: 'scheduled', title: `${name}, ${street(r.full_address)}`, detail: detail ? redact(plain(detail, 160)) : undefined, lat, lon, place: 'Cambridge', t: day(r.issue_date ?? r.applicant_submit_date) ?? now, start: day(r.start_date), end: day(r.end_date, true), severity: sev, expires: now + DAY, props });
@@ -33,17 +33,17 @@ const events = defineAdapter({
   id: 'cambridge-street-events',
   intervalMs: 6 * HOUR,
   async poll(ctx) {
-    const d = bostonDate(), now = Date.now(), out = new Map<string, CityEvent>();
+    const d = cityDate(), now = Date.now(), out = new Map<string, CityEvent>();
     const clock = (t?: string, ap?: string) => { const m = /^(\d{1,2}):?(\d\d)?/.exec(t ?? ''); return m ? `${String((+m[1] % 12) + (/p/i.test(ap ?? '') ? 12 : 0)).padStart(2, '0')}:${m[2] ?? '00'}` : undefined; };
     for (const r of await soda(ctx, HOST, '4ixn-jz5x', { where: `event_date >= '${d}'`, select: 'id,full_address,latitude,longitude,status,issue_date,event_date,event_start_time,event_start_ampm,event_end_time,event_end_ampm,event_name,event_type,streets_impacted,full_street_closure', limit: 300 }).catch(() => soda(ctx, HOST, '4ixn-jz5x', { where: `event_date >= '${d}'`, limit: 300 }))) {
       const lat = +r.latitude, lon = +r.longitude, date = String(r.event_date).slice(0, 10), key = `${r.id}-${date}`; if (!inBounds(lat, lon) || /cancel|denied/i.test(r.status ?? '') || out.has(key)) continue;
       const st = plain(r.streets_impacted, 140), closes = !!st && !/^(no\b|none|n\/?a|not? )/i.test(st), s = clock(r.event_start_time, r.event_start_ampm), e = clock(r.event_end_time, r.event_end_ampm);
       const name = plain(r.event_name, 70); if (!name || /funeral|wake|memorial service/i.test(name)) continue;
-      out.set(key, { id: 'cambridge-street-events:' + key, kind: closes ? 'road-closure' : 'parking', source: 'cambridge-street-events', basis: 'scheduled', title: redact(`${name}${closes ? ': streets affected' : ': parking reserved'}`), detail: closes ? redact(st) : undefined, lat, lon, place: street(r.full_address), t: day(r.issue_date) ?? now, start: bostonTime(`${date} ${s ?? '00:00'}`), end: e ? bostonTime(`${date} ${e}`) : day(date, true), severity: closes ? 1 : 0, expires: now + DAY, props: { type: r.event_type } });
+      out.set(key, { id: 'cambridge-street-events:' + key, kind: closes ? 'road-closure' : 'parking', source: 'cambridge-street-events', basis: 'scheduled', title: redact(`${name}${closes ? ': streets affected' : ': parking reserved'}`), detail: closes ? redact(st) : undefined, lat, lon, place: street(r.full_address), t: day(r.issue_date) ?? now, start: cityTime(`${date} ${s ?? '00:00'}`), end: e ? cityTime(`${date} ${e}`) : day(date, true), severity: closes ? 1 : 0, expires: now + DAY, props: { type: r.event_type } });
     }
     for (const r of await soda(ctx, HOST, 'i2em-9w6g', { order: ':id DESC', limit: 60, select: 'id,status,issue_date,info_street_name,info_cross_street_1,info_cross_street_2,party1_date,party1_start_time,party1_start_time_am_pm,party1_end_time,party1_end_time_am_pm,latitude,longitude' })) {
       const m = /^(\d\d)\/(\d\d)\/(\d{4})/.exec(r.party1_date ?? ''), date = m && `${m[3]}-${m[1]}-${m[2]}`, lat = +r.latitude, lon = +r.longitude; if (!date || date < d || !inBounds(lat, lon) || /cancel|denied/i.test(r.status ?? '')) continue;
-      out.set('bp' + r.id, { id: 'cambridge-street-events:bp' + r.id, kind: 'road-closure', source: 'cambridge-street-events', basis: 'scheduled', title: `Block party, ${plain(r.info_street_name, 40)}`, detail: `Between ${plain(r.info_cross_street_1, 40)} and ${plain(r.info_cross_street_2, 40)}`, lat, lon, place: 'Cambridge', t: day(r.issue_date) ?? now, start: bostonTime(`${date} ${clock(r.party1_start_time, r.party1_start_time_am_pm) ?? '12:00'}`), end: bostonTime(`${date} ${clock(r.party1_end_time, r.party1_end_time_am_pm) ?? '18:00'}`), severity: 0, expires: now + DAY, props: {} });
+      out.set('bp' + r.id, { id: 'cambridge-street-events:bp' + r.id, kind: 'road-closure', source: 'cambridge-street-events', basis: 'scheduled', title: `Block party, ${plain(r.info_street_name, 40)}`, detail: `Between ${plain(r.info_cross_street_1, 40)} and ${plain(r.info_cross_street_2, 40)}`, lat, lon, place: 'Cambridge', t: day(r.issue_date) ?? now, start: cityTime(`${date} ${clock(r.party1_start_time, r.party1_start_time_am_pm) ?? '12:00'}`), end: cityTime(`${date} ${clock(r.party1_end_time, r.party1_end_time_am_pm) ?? '18:00'}`), severity: 0, expires: now + DAY, props: {} });
     }
     ctx.setEvents([...out.values()]);
   },
@@ -65,7 +65,7 @@ const counts = defineAdapter({
     const out: Entity[] = [];
     for (const [x, o] of by) {
       const s = x.split(/ and | at /), p = at(s[0], s[1] ?? '') ?? at(s[0], s[2] ?? '') ?? FIX[x]; if (!p) { lost++; continue; }
-      out.push({ id: 'cambridge-traffic-counts:' + x.toLowerCase().replace(/\W+/g, '-'), kind: 'sensor', source: 'cambridge-traffic-counts', basis: 'historical', label: x, lat: p[0], lon: p[1], t: bostonTime(last.get(x) ?? d + ' 23:45') ?? Date.now(), props: { status: `Counted ${d}`, readings: Object.entries(o).filter(([k]) => k).map(([name, value]) => ({ name, value, unit: '/day' })) } });
+      out.push({ id: 'cambridge-traffic-counts:' + x.toLowerCase().replace(/\W+/g, '-'), kind: 'sensor', source: 'cambridge-traffic-counts', basis: 'historical', label: x, lat: p[0], lon: p[1], t: cityTime(last.get(x) ?? d + ' 23:45') ?? Date.now(), props: { status: `Counted ${d}`, readings: Object.entries(o).filter(([k]) => k).map(([name, value]) => ({ name, value, unit: '/day' })) } });
     }
     if (!out.length) throw new Error('no counter could be located');
     if (lost) ctx.log(`${lost} counters not located`);
@@ -78,11 +78,11 @@ const crashes = defineAdapter({
   id: 'cambridge-crash-log',
   intervalMs: 12 * HOUR,
   async poll(ctx) {
-    const now = Date.now(), rows = await soda(ctx, HOST, 'h6fp-bp8s', { where: `datetime >= '${bostonDate(now - 21 * DAY)}'`, order: 'datetime DESC', limit: 300 }), at = await crossings(ctx);
+    const now = Date.now(), rows = await soda(ctx, HOST, 'h6fp-bp8s', { where: `datetime >= '${cityDate(now - 21 * DAY)}'`, order: 'datetime DESC', limit: 300 }), at = await crossings(ctx);
     const find = await geocode(ctx, rows.filter((r) => r.address_street && r.address_number).map((r) => ({ street: `${Math.floor(+r.address_number / 100) * 100 + 1} ${r.address_street}`, city: 'Cambridge' })));
     const out: CityEvent[] = [];
     for (const r of rows) {
-      const t = bostonTime(r.datetime); if (!t || now - t < DAY) continue; // published next day or later; never sooner than 24 h here
+      const t = cityTime(r.datetime); if (!t || now - t < DAY) continue; // published next day or later; never sooner than 24 h here
       const p = r.intersection_street1 ? at(r.intersection_street1, r.intersection_street2 ?? '') : find(`${Math.floor(+r.address_number / 100) * 100 + 1} ${r.address_street}`, 'Cambridge'); if (!p) continue;
       const where = title(r.intersection_street1 ? `${r.intersection_street1} & ${r.intersection_street2}` : r.address_street).replace(/\bAvenue\b/g, 'Ave').replace(/\bStreet\b/g, 'St'), hour = Math.floor(t / HOUR) * HOUR;
       out.push({ id: `cambridge-crash-log:${String(r.datetime).slice(0, 16).replace(/\D/g, '')}-${where.replace(/\W+/g, '').slice(0, 24)}`, kind: 'crash', source: 'cambridge-crash-log', basis: 'historical', title: `${+r.pedestrians ? 'Crash involving a pedestrian' : +r.cyclists ? 'Crash involving a cyclist' : 'Vehicle crash'}, ${where}`, lat: blur(p[0]), lon: blur(p[1]), place: r.neighborhood ?? 'Cambridge', t: hour, start: hour, severity: 0, url: 'https://data.cambridgema.gov/d/h6fp-bp8s', expires: now + 2 * DAY, props: { location: 'approximate' } });
@@ -95,13 +95,13 @@ const sweeping = defineAdapter({
   id: 'cambridge-street-sweeping',
   intervalMs: 12 * HOUR,
   async poll(ctx) {
-    const today = bostonDate(), col = ['', '', '', '', 'april', 'may', 'june', 'july', 'aug', 'sep', 'oct', 'nov', 'dec'][+today.slice(5, 7)];
+    const today = cityDate(), col = ['', '', '', '', 'april', 'may', 'june', 'july', 'aug', 'sep', 'oct', 'nov', 'dec'][+today.slice(5, 7)];
     const rows = await soda(ctx, HOST, 'uvf3-2xt3', { limit: 60 }), out: CityEvent[] = [];
     const due = rows.filter((r) => ['april', 'may', 'june', 'july', 'aug', 'sep', 'oct', 'nov', 'dec'].some((m) => String(r[m] ?? '').slice(0, 10) === today));
     if (due.length) {
       let at = ctx.cacheGet<Record<string, P>>('districts');
       if (!at) { at = {}; const size: Record<string, number> = {}; for (const r of await soda(ctx, HOST, 'qd7s-qntb', { limit: 60 })) { const c = centroid(r.the_geom); if (c && +r.shape_star > (size[r.district] ?? 0)) { at[r.district] = c; size[r.district] = +r.shape_star; } } ctx.cacheSet('districts', at, 60 * DAY); }
-      for (const r of due) { const p = at[r.district]; out.push({ id: `cambridge-street-sweeping:${today}-${r.district}-${r.side}`, kind: 'street-cleaning', source: 'cambridge-street-sweeping', basis: 'scheduled', title: `Street sweeping, Cambridge district ${r.district}, ${String(r.side).toLowerCase()} side`, lat: p?.[0], lon: p?.[1], place: 'Cambridge', t: bostonTime(today + ' 00:00')!, start: bostonTime(today + ' 00:00'), end: bostonTime(today + ' 00:00')! + DAY - 1, severity: 0, expires: bostonTime(today + ' 00:00')! + DAY, props: { weather: 'Weather permitting' } }); }
+      for (const r of due) { const p = at[r.district]; out.push({ id: `cambridge-street-sweeping:${today}-${r.district}-${r.side}`, kind: 'street-cleaning', source: 'cambridge-street-sweeping', basis: 'scheduled', title: `Street sweeping, Cambridge district ${r.district}, ${String(r.side).toLowerCase()} side`, lat: p?.[0], lon: p?.[1], place: 'Cambridge', t: cityTime(today + ' 00:00')!, start: cityTime(today + ' 00:00'), end: cityTime(today + ' 00:00')! + DAY - 1, severity: 0, expires: cityTime(today + ' 00:00')! + DAY, props: { weather: 'Weather permitting' } }); }
     }
     if (!rows.length) throw new Error('empty sweeping schedule for ' + col);
     ctx.setEvents(out);

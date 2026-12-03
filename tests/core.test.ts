@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createServer } from 'node:http';
-import { bostonTime, csv, defineAdapter, distM, ical, plain, redact, ts, xmlAll } from '../server/src/core/adapter.ts';
+import { cityTime, csv, defineAdapter, distM, ical, plain, redact, ts, xmlAll } from '../server/src/core/adapter.ts';
 import { GridIndex } from '../server/src/core/spatial.ts';
 import { Store } from '../server/src/core/store.ts';
 import { Runner } from '../server/src/core/runtime.ts';
@@ -12,9 +12,14 @@ const ent = (id: string, o: Partial<Entity> = {}): Entity => ({ id, kind: 'bus',
 const evt = (id: string, o: Partial<CityEvent> = {}): CityEvent => ({ id, kind: '311', source: 's', title: id, t: 1, severity: 0, basis: 'observed', props: {}, ...o });
 
 describe('helpers', () => {
-  it('parses times in Boston across DST', () => {
-    expect(bostonTime('2026-11-30 19:05')).toBe(Date.parse('2026-11-30T19:05:00-05:00'));
-    expect(bostonTime('2026-07-04T21:30:00')).toBe(Date.parse('2026-07-04T21:30:00-04:00'));
+  it('parses wall-clock times in Sydney across daylight saving', () => {
+    // AEDT (+11) from the first Sunday in October to the first Sunday in April, AEST (+10) otherwise
+    expect(cityTime('2026-11-30 19:05')).toBe(Date.parse('2026-11-30T19:05:00+11:00'));
+    expect(cityTime('2026-07-04T21:30:00')).toBe(Date.parse('2026-07-04T21:30:00+10:00'));
+    expect(cityTime('2026-04-04 12:00')).toBe(Date.parse('2026-04-04T12:00:00+11:00'));
+    expect(cityTime('2026-04-05 12:00')).toBe(Date.parse('2026-04-05T12:00:00+10:00'));
+    expect(cityTime('2026-10-03 12:00')).toBe(Date.parse('2026-10-03T12:00:00+10:00'));
+    expect(cityTime('2026-10-04 12:00')).toBe(Date.parse('2026-10-04T12:00:00+11:00'));
     expect(ts(1796069521)).toBe(1796069521000); expect(ts('nope')).toBeUndefined();
   });
   it('reads CSV with quotes, commas and newlines', () => expect(csv('a,b\r\n"x, ""y""","1\n2"\n')).toEqual([{ a: 'x, "y"', b: '1\n2' }]));

@@ -1,4 +1,4 @@
-import { defineAdapter, ts, csv, bostonTime, bostonDate, MPS_PER_KNOT, plain } from '../../core/adapter.ts';
+import { defineAdapter, ts, csv, cityTime, cityDate, MPS_PER_KNOT, plain } from '../../core/adapter.ts';
 import { inBounds, type Entity } from '../../../../shared/model.ts';
 import { readings } from './_readings.ts';
 
@@ -27,7 +27,7 @@ const cocorahs = defineAdapter({
   id: 'cocorahs',
   intervalMs: 60 * 60e3,
   async poll(ctx) {
-    const us = (t: number) => { const [y, m, d] = bostonDate(t).split('-'); return `${m}/${d}/${y}`; }, now = Date.now();
+    const us = (t: number) => { const [y, m, d] = cityDate(t).split('-'); return `${m}/${d}/${y}`; }, now = Date.now();
     const txt = await ctx.text(`https://data.cocorahs.org/export/exportreports.aspx?ReportType=Daily&dtf=1&Format=JSON&State=MA&ReportDateType=reportdate&StartDate=${us(now - 864e5)}&EndDate=${us(now)}&TimesInGMT=False`, { timeoutMs: 40000 });
     const d = JSON.parse(txt), latest = new Map<string, any>();
     for (const x of d.data?.reports ?? []) {
@@ -36,7 +36,7 @@ const cocorahs = defineAdapter({
     }
     const out: Entity[] = [];
     for (const x of latest.values()) {
-      const m = /(\d+):(\d+) (AM|PM)/.exec(x.obs_time) ?? ['', '7', '00', 'AM'], h = (+m[1] % 12) + (m[3] === 'PM' ? 12 : 0), t = bostonTime(`${x.obs_date} ${String(h).padStart(2, '0')}:${m[2]}`); if (!t) continue;
+      const m = /(\d+):(\d+) (AM|PM)/.exec(x.obs_time) ?? ['', '7', '00', 'AM'], h = (+m[1] % 12) + (m[3] === 'PM' ? 12 : 0), t = cityTime(`${x.obs_date} ${String(h).padStart(2, '0')}:${m[2]}`); if (!t) continue;
       out.push({ id: 'cocorahs:' + x.st_num, kind: 'sensor', source: 'cocorahs', basis: 'observed', label: `Rain gauge, ${String(x.st_name).replace(/ [\d.]+ [NSEW]+$/, '')}`, lat: Math.round(x.lat * 100) / 100, lon: Math.round(x.lng * 100) / 100, t, props: { readings: readings([['24-hour precipitation', +x.totalpcpn * 25.4, 'mm'], ['New snow', x.newsnow != null && x.newsnow !== 'NA' ? +x.newsnow * 25.4 : undefined, 'mm'], ['Snow depth', x.totalsnowdepth != null && x.totalsnowdepth !== 'NA' ? +x.totalsnowdepth * 25.4 : undefined, 'mm']]), status: 'CoCoRaHS volunteer (location approximate)' } });
     }
     ctx.setEntities(out.slice(0, 250));
@@ -143,7 +143,7 @@ const phenocam = defineAdapter({
       if (cams.length) ctx.cacheSet('cams', cams, 7 * 864e5);
     }
     if (!cams.length) throw new Error('no active PhenoCams in bounds');
-    ctx.setEntities(cams.map((c): Entity => ({ id: 'phenocam:' + c.id, kind: 'camera', source: 'phenocam', basis: 'observed', label: `PhenoCam, ${plain(c.name || c.id, 70)}`, lat: c.lat, lon: c.lon, t: bostonTime(c.last + ' 12:00') ?? Date.now(), props: { image: `https://phenocam.nau.edu/data/latest/${c.id}.jpg`, url: `https://phenocam.nau.edu/webcam/sites/${c.id}/`, status: 'Watches leaves change with the season' } })));
+    ctx.setEntities(cams.map((c): Entity => ({ id: 'phenocam:' + c.id, kind: 'camera', source: 'phenocam', basis: 'observed', label: `PhenoCam, ${plain(c.name || c.id, 70)}`, lat: c.lat, lon: c.lon, t: cityTime(c.last + ' 12:00') ?? Date.now(), props: { image: `https://phenocam.nau.edu/data/latest/${c.id}.jpg`, url: `https://phenocam.nau.edu/webcam/sites/${c.id}/`, status: 'Watches leaves change with the season' } })));
   },
 });
 

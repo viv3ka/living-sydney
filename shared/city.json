@@ -1,0 +1,64 @@
+{
+  "id": "sydney",
+  "name": "Living Sydney",
+  "place": "Sydney",
+  "region": "Greater Sydney",
+  "regionWords": ["Sydney", "New South Wales", "NSW"],
+  "center": { "lat": -33.8688, "lon": 151.2093 },
+  "bounds": { "south": -34.10, "west": 150.85, "north": -33.60, "east": 151.40 },
+  "timeZone": "Australia/Sydney",
+  "locale": "en-AU",
+  "units": "metric",
+  "airport": { "name": "Sydney Airport", "lat": -33.9461, "lon": 151.1772 },
+  "harbour": {
+    "name": "Sydney Harbour", "lat": -33.8548, "lon": 151.2258,
+    "inner": { "name": "the harbour", "south": -33.875, "west": 151.15, "north": -33.80, "east": 151.275 }
+  },
+  "transit": "Transport for NSW",
+  "searchHint": "Try “Opera House”, “Circular Quay”, “QFA”, “Route 333” or “tide”.",
+  "credits": [
+    "City form: © ", ["OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"], ", Overture Maps Foundation. Aircraft: ",
+    ["adsb.fi", "https://adsb.fi/"], " and ", ["adsb.lol", "https://adsb.lol/"], " (ODbL). Weather: ", ["Open-Meteo", "https://open-meteo.com/"],
+    " (CC BY 4.0). Science: ", ["iNaturalist", "https://www.inaturalist.org/"], ", CelesTrak, IODA, RIPE NCC. Code: based on ",
+    ["Living Boston", "https://github.com/RealMithrandir/living-boston"], " (MIT)."
+  ],
+  "buildingCredits": {
+    "official": null,
+    "other": "Footprint: OpenStreetMap and Overture. Height: LiDAR or OpenStreetMap; may predate recent construction"
+  },
+  "opening": { "lat": -33.8620, "lon": 151.2110, "dist": 4300, "az": 20, "tilt": 24 },
+  "views": [
+    { "name": "City centre", "lat": -33.8650, "lon": 151.2094, "dist": 5200, "az": 20, "tilt": 40 },
+    { "name": "Whole city", "lat": -33.8688, "lon": 151.2093, "dist": 24000, "az": 0, "tilt": 42 },
+    { "name": "Greater Sydney", "lat": -33.8600, "lon": 151.1000, "dist": 82000, "az": 0, "tilt": 58 },
+    { "name": "Circular Quay", "lat": -33.8611, "lon": 151.2108, "dist": 2000, "az": 0, "tilt": 34 },
+    { "name": "Opera House", "lat": -33.8568, "lon": 151.2153, "dist": 1600, "az": 30, "tilt": 30 },
+    { "name": "Harbour Bridge", "lat": -33.8523, "lon": 151.2108, "dist": 1900, "az": 300, "tilt": 26 },
+    { "name": "The Rocks", "lat": -33.8599, "lon": 151.2088, "dist": 1500, "az": 330, "tilt": 38 },
+    { "name": "Barangaroo", "lat": -33.8612, "lon": 151.2016, "dist": 1900, "az": 20, "tilt": 34 },
+    { "name": "Darling Harbour", "lat": -33.8735, "lon": 151.1995, "dist": 2000, "az": 0, "tilt": 34 },
+    { "name": "North Sydney", "lat": -33.8390, "lon": 151.2072, "dist": 2200, "az": 200, "tilt": 36 },
+    { "name": "Anzac Bridge", "lat": -33.8693, "lon": 151.1858, "dist": 1800, "az": 270, "tilt": 26 },
+    { "name": "Sydney Heads", "lat": -33.8280, "lon": 151.2900, "dist": 6000, "az": 270, "tilt": 26 },
+    { "name": "Manly", "lat": -33.7975, "lon": 151.2870, "dist": 3000, "az": 60, "tilt": 30 },
+    { "name": "Bondi Beach", "lat": -33.8915, "lon": 151.2767, "dist": 2400, "az": 120, "tilt": 30 },
+    { "name": "Sydney Airport", "lat": -33.9461, "lon": 151.1772, "dist": 6000, "az": 180, "tilt": 34 },
+    { "name": "Port Botany", "lat": -33.9690, "lon": 151.2170, "dist": 5000, "az": 160, "tilt": 30 },
+    { "name": "Olympic Park", "lat": -33.8470, "lon": 151.0660, "dist": 3000, "az": 30, "tilt": 36 },
+    { "name": "Parramatta", "lat": -33.8150, "lon": 151.0011, "dist": 3000, "az": 60, "tilt": 36 }
+  ],
+  "waters": [
+    { "name": "Sydney Harbour", "lat": -33.8450, "lon": 151.2450, "hi": 60 },
+    { "name": "Tasman Sea", "lat": -33.8800, "lon": 151.3700, "hi": 200 },
+    { "name": "Botany Bay", "lat": -34.0000, "lon": 151.1900, "hi": 60 },
+    { "name": "Middle Harbour", "lat": -33.8100, "lon": 151.2350, "hi": 24 },
+    { "name": "North Harbour", "lat": -33.8000, "lon": 151.2700, "hi": 14 },
+    { "name": "Parramatta River", "lat": -33.8300, "lon": 151.1200, "hi": 14 },
+    { "name": "Lane Cove River", "lat": -33.8250, "lon": 151.1650, "hi": 12 },
+    { "name": "Homebush Bay", "lat": -33.8400, "lon": 151.0800, "hi": 8 },
+    { "name": "Cooks River", "lat": -33.9300, "lon": 151.1600, "hi": 8 },
+    { "name": "Georges River", "lat": -33.9800, "lon": 151.0700, "hi": 14 },
+    { "name": "Port Hacking", "lat": -34.0700, "lon": 151.1300, "hi": 24 },
+    { "name": "Pittwater", "lat": -33.6200, "lon": 151.3000, "hi": 24 }
+  ]
+}

@@ -1,10 +1,10 @@
-import { bostonDate, bostonTime, defineAdapter, plain, ts } from '../../core/adapter.ts';
+import { cityDate, cityTime, defineAdapter, plain, ts } from '../../core/adapter.ts';
 import { inBounds, type CityEvent, type Entity } from '../../../../shared/model.ts';
 import { ckan } from '../civic/_util.ts';
 import { blur, DAY, geocode, HOODS, HOUR, title, type P } from './_util.ts';
 
 const DOW = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
-const weekday = (d = bostonDate()) => new Date(d + 'T12:00Z').getUTCDay();
+const weekday = (d = cityDate()) => new Date(d + 'T12:00Z').getUTCDay();
 
 // ---- public works -------------------------------------------------------------------------
 const CITY: Record<string, string> = { 'WEST ROXBURY/ROSLINDALE': 'West Roxbury', 'SOUTH DORCHESTER/MATTAPAN': 'Dorchester', 'NORTH DORCHESTER': 'Dorchester', 'SOUTH END/BACK BAY': 'Boston', 'NORTH END/BEACON HILL': 'Boston', 'ALLSTON/BRIGHTON': 'Allston', 'BOSTON PROPER': 'Boston', 'MISSION HILL/FENWAY': 'Boston' };
@@ -21,7 +21,7 @@ const workzones = defineAdapter({
     for (const r of rows) {
       const city = CITY[r.n] ?? title(r.n), p = r.a ? find(`${parseInt(r.a)} ${title(r.s)}`, city) : undefined;
       if (!p) { hidden++; continue; }
-      const until = bostonTime(r.f ?? r.e ?? ''), expires = bostonTime(r.e ?? ''), street = title(r.s).replace(/\bAv\b/, 'Ave'), what = WORK[r.c] ?? (/CONDUIT/.test(r.c ?? '') ? 'New conduit or main' : /SEWER|DRAIN|WATER/.test(r.c ?? '') ? 'Water and sewer work' : 'Street work');
+      const until = cityTime(r.f ?? r.e ?? ''), expires = cityTime(r.e ?? ''), street = title(r.s).replace(/\bAv\b/, 'Ave'), what = WORK[r.c] ?? (/CONDUIT/.test(r.c ?? '') ? 'New conduit or main' : /SEWER|DRAIN|WATER/.test(r.c ?? '') ? 'Water and sewer work' : 'Street work');
       const id = 'boston-work-zones:' + (r.id ? r.id + '-' + r.s + (parseInt(r.a) || '') : `${r.n}-${r.s}-${r.a}`).replace(/\W+/g, '-').toLowerCase();
       out.set(id, {
         id, kind: 'construction', source: 'boston-work-zones', basis: 'scheduled', title: `${what}, ${street}`, detail: r.k ? plain(String(r.k).replace(/\s*\/?\s*(EMER|EXCA|OCCU)-\d+/g, ''), 160).replace(/^([A-Z])([A-Z ,/&'-]+)$/, (_, a, b) => a + b.toLowerCase()) : undefined,
@@ -67,7 +67,7 @@ const advisories = defineAdapter({
     for (const p of d.data ?? []) {
       const a = p.attributes, t = ts(a.changed ?? a.created); if (!t || now - t > 21 * DAY) continue;
       for (const e of parseAdvisory(a.body?.processed ?? a.body?.value ?? '', t)) {
-        const start = e.from ? bostonTime(e.from + ' 00:00') : undefined, end = e.open || !e.to ? undefined : bostonTime(e.to + ' 00:00')! + DAY - 1;
+        const start = e.from ? cityTime(e.from + ' 00:00') : undefined, end = e.open || !e.to ? undefined : cityTime(e.to + ' 00:00')! + DAY - 1;
         if (end ? end < now : start! < now - 400 * DAY || now - t > 9 * DAY) continue;
         const text = e.text.join(' '), closed = /\bclos(ed|ure|ing)\b/i.test(e.name + ' ' + text), key = `${e.name}-${e.from}`.toLowerCase().replace(/\W+/g, '-').slice(0, 80);
         if (out.has(key)) continue; // newest advisory wins
@@ -86,11 +86,11 @@ interface Rec { value: string; end_value?: string; rrule?: string | null }
 /** Does a Drupal recurring date cover today in Boston? Daily/weekly rules with BYDAY and UNTIL, which is all the city uses. */
 export function covers(r: Rec | undefined, now: number): boolean {
   if (!r?.value) return false;
-  const s = ts(r.value)!, e = ts(r.end_value) ?? s + DAY, today = bostonDate(now);
-  if (!r.rrule) return bostonDate(s) <= today && today <= bostonDate(e);
+  const s = ts(r.value)!, e = ts(r.end_value) ?? s + DAY, today = cityDate(now);
+  if (!r.rrule) return cityDate(s) <= today && today <= cityDate(e);
   const rule = Object.fromEntries(r.rrule.replace(/^RRULE:/, '').split(';').map((x) => x.split('='))), u = /^(\d{4})(\d\d)(\d\d)(?:T(\d\d)(\d\d)(\d\d))?/.exec(rule.UNTIL ?? '');
-  if (bostonDate(s) > today || u && Date.UTC(+u[1], +u[2] - 1, +u[3], +(u[4] ?? 23), +(u[5] ?? 59)) < now || +(rule.INTERVAL ?? 1) > 1) return false;
-  const by = rule.BYDAY ? rule.BYDAY.split(',') : rule.FREQ === 'WEEKLY' ? [['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'][weekday(bostonDate(s))]] : undefined;
+  if (cityDate(s) > today || u && Date.UTC(+u[1], +u[2] - 1, +u[3], +(u[4] ?? 23), +(u[5] ?? 59)) < now || +(rule.INTERVAL ?? 1) > 1) return false;
+  const by = rule.BYDAY ? rule.BYDAY.split(',') : rule.FREQ === 'WEEKLY' ? [['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'][weekday(cityDate(s))]] : undefined;
   return !by || by.includes(['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'][weekday(today)]);
 }
 const status = defineAdapter({
@@ -106,7 +106,7 @@ const status = defineAdapter({
       const name = plain(s.attributes.field_title ?? s.attributes.title, 80).replace(/\s*\(translated\)/i, ''), text = plain(m.field_message?.processed ?? m.field_message?.value, 300); env[name] = text;
       const kind = /snow|parking ban/i.test(name) ? 'snow-emergency' : /street cleaning/i.test(name) ? 'street-cleaning' : /meter/i.test(name) ? 'parking' : /trash/i.test(name) ? 'public-works' : undefined;
       if (!kind || !m.field_recurrence || (kind !== 'snow-emergency' && m.field_recurrence.rrule)) continue; // the everyday message is state, not news
-      out.push({ id: `boston-city-status:${kind}-${bostonDate(now)}`, kind, source: 'boston-city-status', basis: 'scheduled', title: kind === 'snow-emergency' ? name : `${name}: ${text.split(/(?<=\.)\s/)[0].replace(/\.$/, '').toLowerCase().slice(0, 90)}`, detail: text, t: ts(s.attributes.changed) ?? now, severity: kind === 'snow-emergency' ? 2 : 0, url: 'https://www.boston.gov/', expires: now + HOUR, props: {} });
+      out.push({ id: `boston-city-status:${kind}-${cityDate(now)}`, kind, source: 'boston-city-status', basis: 'scheduled', title: kind === 'snow-emergency' ? name : `${name}: ${text.split(/(?<=\.)\s/)[0].replace(/\.$/, '').toLowerCase().slice(0, 90)}`, detail: text, t: ts(s.attributes.changed) ?? now, severity: kind === 'snow-emergency' ? 2 : 0, url: 'https://www.boston.gov/', expires: now + HOUR, props: {} });
     }
     if (!Object.keys(env).length) throw new Error('no current city status messages');
     const a = await ctx.json(J + 'emergency_alert?page[limit]=10&sort=-changed&fields[node--emergency_alert]=title,changed,field_date_range,path');
@@ -117,7 +117,7 @@ const status = defineAdapter({
       out.push({ id: 'boston-city-status:alert-' + x.id, kind: 'snow-emergency', source: 'boston-city-status', basis: 'observed', title: plain(p.title, 110), t, start: s, end: e, severity: over ? 1 : 3, url: 'https://www.boston.gov/managing-winter-and-snow', expires: now + HOUR, props: { status: over ? 'Ending' : 'In effect' } });
       if (!over) env['Snow emergency'] = plain(p.title, 110);
     }
-    ctx.env('cityServices', { date: bostonDate(now), snowEmergency: !!env['Snow emergency'], ...env }, now);
+    ctx.env('cityServices', { date: cityDate(now), snowEmergency: !!env['Snow emergency'], ...env }, now);
     ctx.setEvents(out);
   },
 });
@@ -126,7 +126,7 @@ const sweeping = defineAdapter({
   id: 'boston-street-sweeping',
   intervalMs: 6 * HOUR,
   async poll(ctx) {
-    const today = bostonDate(), [, mo, dd] = today.split('-').map(Number), day = DOW[weekday(today)], week = Math.ceil(dd / 7);
+    const today = cityDate(), [, mo, dd] = today.split('-').map(Number), day = DOW[weekday(today)], week = Math.ceil(dd / 7);
     // ordinary routes run April through November; the North End from March through December
     const season = mo >= 4 && mo <= 11 ? 'TRUE' : mo === 3 || mo === 12 ? "dist_name = 'North End' OR year_round = 't'" : "year_round = 't'";
     const rows = await ckan(ctx, `SELECT dist_name d, start_time s, end_time e, count(*) n, count(distinct st_name) st, sum(miles::float) mi FROM "9fdbdcad-67c8-4b23-b6ec-861e77d56227" WHERE (every_day = 't' OR (${day} = 't' AND week_${week} = 't')) AND (${season}) GROUP BY 1,2,3`);
@@ -136,7 +136,7 @@ const sweeping = defineAdapter({
     for (const [h, l] of hoods) for (const night of [false, true]) {
       const g = l.filter((r) => (+r.s.split(':')[0] < 5) === night); if (!g.length || (night ? noNight : noDay)) continue;
       const s = g.map((r) => r.s).sort()[0], e = g.map((r) => r.e).sort().at(-1), n = g.reduce((a, r) => a + +r.n, 0), mi = g.reduce((a, r) => a + +r.mi, 0);
-      out.push({ id: `boston-street-sweeping:${today}-${h}-${night ? 'night' : 'day'}`.replace(/\s/g, '_'), kind: 'street-cleaning', source: 'boston-street-sweeping', basis: 'scheduled', title: `${night ? 'Overnight street' : 'Street'} sweeping, ${h}`, detail: `${n} posted block${n > 1 ? 's' : ''}, about ${mi < 10 ? mi.toFixed(1) : Math.round(mi)} miles of curb.`, lat: HOODS[h][0], lon: HOODS[h][1], place: h, t: bostonTime(today + ' 00:00')!, start: bostonTime(`${today} ${s === '00:01' ? '00:00' : s}`), end: bostonTime(`${today} ${e}`), severity: 0, url: 'https://www.boston.gov/departments/public-works/street-sweeping-city', expires: bostonTime(today + ' 00:00')! + DAY, props: { blocks: n, miles: +mi.toFixed(1) } });
+      out.push({ id: `boston-street-sweeping:${today}-${h}-${night ? 'night' : 'day'}`.replace(/\s/g, '_'), kind: 'street-cleaning', source: 'boston-street-sweeping', basis: 'scheduled', title: `${night ? 'Overnight street' : 'Street'} sweeping, ${h}`, detail: `${n} posted block${n > 1 ? 's' : ''}, about ${mi < 10 ? mi.toFixed(1) : Math.round(mi)} miles of curb.`, lat: HOODS[h][0], lon: HOODS[h][1], place: h, t: cityTime(today + ' 00:00')!, start: cityTime(`${today} ${s === '00:01' ? '00:00' : s}`), end: cityTime(`${today} ${e}`), severity: 0, url: 'https://www.boston.gov/departments/public-works/street-sweeping-city', expires: cityTime(today + ' 00:00')! + DAY, props: { blocks: n, miles: +mi.toFixed(1) } });
     }
     ctx.setEvents(out);
   },
@@ -148,11 +148,11 @@ const crashes = defineAdapter({
   id: 'boston-crash-records',
   intervalMs: 24 * HOUR,
   async poll(ctx) {
-    const rows = await ckan(ctx, `SELECT dispatch_ts t, mode_type m, street s, xstreet1 a, xstreet2 b, lat, long FROM "e4bfe397-6bfc-49c5-9367-c879fac7401d" WHERE dispatch_ts >= '${bostonDate(Date.now() - 75 * DAY)}' ORDER BY dispatch_ts DESC LIMIT 1200`);
+    const rows = await ckan(ctx, `SELECT dispatch_ts t, mode_type m, street s, xstreet1 a, xstreet2 b, lat, long FROM "e4bfe397-6bfc-49c5-9367-c879fac7401d" WHERE dispatch_ts >= '${cityDate(Date.now() - 75 * DAY)}' ORDER BY dispatch_ts DESC LIMIT 1200`);
     const last = rows.reduce((m, r) => (r.t > m ? r.t : m), ''); if (!last) throw new Error('no recent crash records');
     const cut = ts(last.slice(0, 10) + 'T12:00:00Z')! - 10 * DAY, out: CityEvent[] = [];
     for (const r of rows) {
-      const t = bostonTime(r.t.slice(0, 19)), la = blur(+r.lat), lo = blur(+r.long); if (!t || t < cut || !inBounds(la, lo)) continue;
+      const t = cityTime(r.t.slice(0, 19)), la = blur(+r.lat), lo = blur(+r.long); if (!t || t < cut || !inBounds(la, lo)) continue;
       const where = title(r.a && r.b ? `${r.a} & ${r.b}` : r.s ?? r.a ?? ''), hour = Math.floor(t / HOUR) * HOUR;
       out.push({ id: `boston-crash-records:${r.t.slice(0, 19).replace(/\D/g, '')}-${r.m}-${la}-${lo}`, kind: 'crash', source: 'boston-crash-records', basis: 'historical', title: `${MODE[r.m] ?? 'Crash'}${where ? ', ' + where : ''}`, lat: la, lon: lo, place: where || undefined, t: hour, start: hour, severity: 0, url: 'https://data.boston.gov/dataset/vision-zero-crash-records', expires: Date.now() + 2 * DAY, props: { location: 'approximate' } });
     }
@@ -166,12 +166,12 @@ const bikes = defineAdapter({
     const rows = await ckan(ctx, `SELECT count_id c, location_name n, date d, lat, long lo, day_bikes b, day_veh v, am_bike a, pm_bike p FROM "9c3c421e-5764-4d8d-8a6c-a4d5fa4a67c9" LIMIT 6000`);
     const by = new Map<string, { r: any; t: number }>();
     for (const r of rows) {
-      const m = /^(\d+)\/(\d+)\/(\d{4})/.exec(r.d ?? ''), t = m ? bostonTime(`${m[3]}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')} 12:00`) : undefined;
+      const m = /^(\d+)\/(\d+)\/(\d{4})/.exec(r.d ?? ''), t = m ? cityTime(`${m[3]}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')} 12:00`) : undefined;
       if (t && t > Date.now() - 800 * DAY && inBounds(+r.lat, +r.lo) && +r.b >= 0 && t > (by.get(r.c)?.t ?? 0)) by.set(r.c, { r, t });
     }
     ctx.setEntities([...by.values()].map(({ r, t }): Entity => ({
       id: 'boston-bike-counts:' + r.c, kind: 'sensor', source: 'boston-bike-counts', basis: 'historical', label: `Bike count, ${plain(r.n, 80)}`, lat: +r.lat, lon: +r.lo, t,
-      props: { status: 'Counted ' + bostonDate(t), readings: [{ name: 'Bikes that day', value: +r.b, unit: '' }, { name: 'Vehicles that day', value: +r.v || 0, unit: '' }, { name: 'Morning peak bikes', value: +r.a || 0, unit: '' }, { name: 'Evening peak bikes', value: +r.p || 0, unit: '' }] },
+      props: { status: 'Counted ' + cityDate(t), readings: [{ name: 'Bikes that day', value: +r.b, unit: '' }, { name: 'Vehicles that day', value: +r.v || 0, unit: '' }, { name: 'Morning peak bikes', value: +r.a || 0, unit: '' }, { name: 'Evening peak bikes', value: +r.p || 0, unit: '' }] },
     })));
   },
 });

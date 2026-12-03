@@ -1,4 +1,4 @@
-import { defineAdapter, bostonTime, plain, ts, xmlAll, xmlText, type AdapterContext } from '../../core/adapter.ts';
+import { defineAdapter, cityTime, plain, ts, xmlAll, xmlText, type AdapterContext } from '../../core/adapter.ts';
 import type { CityEvent } from '../../../../shared/model.ts';
 import { firstSeen } from '../culture/_events.ts';
 import { matchVenue } from '../culture/_venues.ts';
@@ -33,7 +33,7 @@ const legistar = ([['boston-legistar', 'boston', 'Boston'], ['somerville-legista
     const d = await ctx.json<any[]>(`https://webapi.legistar.com/v1/${client}/events?$filter=${encodeURIComponent(`EventDate ge datetime'${dayStr(0)}' and EventDate lt datetime'${dayStr(21)}'`)}&$orderby=EventDate&$top=80`), out: CityEvent[] = [];
     for (const e of d) {
       const m = /(\d+):(\d\d) (AM|PM)/.exec(e.EventTime ?? ''); if (/cancel/i.test(`${e.EventComment} ${e.EventAgendaStatusName}`)) continue;
-      const start = bostonTime(`${e.EventDate.slice(0, 10)} ${m ? `${(+m[1] % 12) + (m[3] === 'PM' ? 12 : 0)}:${m[2]}` : '00:00'}`); if (!start) continue;
+      const start = cityTime(`${e.EventDate.slice(0, 10)} ${m ? `${(+m[1] % 12) + (m[3] === 'PM' ? 12 : 0)}:${m[2]}` : '00:00'}`); if (!start) continue;
       const loc = plain(e.EventLocation, 90), hearing = /hearing on|session on|docket/i.test(loc);
       // Boston's council puts the topic in the location field; those hearings are held at City Hall but the feed does not say so
       const title = hearing ? `${city} ${e.EventBodyName}: ${loc}` : `${city} ${String(e.EventBodyName).replace(/^Boston /, '')}`;
@@ -51,7 +51,7 @@ const arlington = defineAdapter({
     const out: CityEvent[] = [], now = Date.now();
     for (const { inner: x } of xmlAll(await ctx.text('https://www.arlingtonma.gov/Home/Components/RssFeeds/RssFeed/View?ctID=6&cateIDs='), 'item')) {
       const m = /^(.*)\((\d+)\/(\d+)\/(\d{4}) (\d+):(\d\d) (AM|PM)/.exec(plain(xmlText(x, 'title'), 200)); if (!m || /cancel/i.test(m[1])) continue;
-      const start = bostonTime(`${m[4]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')} ${(+m[5] % 12) + (m[7] === 'PM' ? 12 : 0)}:${m[6]}`), link = xmlText(x, 'link');
+      const start = cityTime(`${m[4]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')} ${(+m[5] % 12) + (m[7] === 'PM' ? 12 : 0)}:${m[6]}`), link = xmlText(x, 'link');
       if (!start || start < now - 6 * HOUR || start > now + 14 * DAY) continue;
       out.push(base('arlington-meetings', /Event\/(\d+)/.exec(link)?.[1] ?? link, `Arlington: ${plain(m[1], 90)}`, start, ts(xmlText(x, 'pubDate')) ?? firstSeen(link), 'Arlington', 'arlington', link));
     }

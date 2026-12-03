@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import { createReadStream, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import city from '../shared/city.json' with { type: 'json' };
 const root = fileURLToPath(new URL('.', import.meta.url));
 export default defineConfig({
   root,
@@ -9,6 +10,10 @@ export default defineConfig({
   build: { outDir: join(root, '../dist'), emptyOutDir: true, target: 'es2022', chunkSizeWarningLimit: 1200 },
   server: { port: 5173, host: true, proxy: { '/api': 'http://localhost:8787' } },
   plugins: [{
+    // the page's title, description and loading text come from shared/city.json
+    name: 'city-names',
+    transformIndexHtml: (html) => html.replaceAll('%CITY_NAME%', city.name).replaceAll('%CITY_REGION%', city.region).replaceAll('%CITY_PLACE%', city.place),
+  }, {
     name: 'city-gz',
     configureServer(s) {
       s.middlewares.use('/city', (req, res, next) => {

@@ -1,4 +1,4 @@
-import { defineAdapter, bostonTime, plain, ts, xmlAll, xmlText, type AdapterContext } from '../../core/adapter.ts';
+import { defineAdapter, cityTime, plain, ts, xmlAll, xmlText, type AdapterContext } from '../../core/adapter.ts';
 import type { EventKind } from '../../../../shared/model.ts';
 import { emit, guess, type Raw } from './_events.ts';
 
@@ -39,7 +39,7 @@ const trumba = ([['harvard-gazette-events', 'gazette', 'Cambridge'], ['tufts-eve
       const f = (l: string) => plain(e.customFields?.find((c: any) => c.label === l)?.value, 200);
       if (e.canceled || /virtual|online/i.test(e.locationType ?? '') || f('Open to Public') === 'No') continue;
       const loc = plain(String(e.location ?? '').replace(/<br\s*\/?>/gi, ', '), 160), where = [f('Building'), loc].filter(Boolean).join(', ');
-      raws.push({ id: e.eventID, title: plain(plain(e.title)), start: bostonTime(e.startDateTime), end: bostonTime(e.endDateTime), kind: guess(`${e.title} ${f('Gazette Classification')}`, 'university'), where, city,
+      raws.push({ id: e.eventID, title: plain(plain(e.title)), start: cityTime(e.startDateTime), end: cityTime(e.endDateTime), kind: guess(`${e.title} ${f('Gazette Classification')}`, 'university'), where, city,
         allDay: e.allDay, cancelled: e.canceled, url: e.permaLinkUrl, detail: f('Organization/Sponsor') || f('Event Sponsor') });
     }
     emit(ctx, id, raws, { kind: 'university', requirePlace: true });
@@ -69,7 +69,7 @@ const tribe = TRIBE.map(([id, base, kind, city, fb]) => defineAdapter({
       for (const e of d.events ?? []) {
         const v = e.venue && !Array.isArray(e.venue) ? e.venue : undefined, where = v ? [v.venue, v.address, v.city].filter(Boolean).join(', ') : '';
         // "venue" may be out of bounds or online; a site's home venue is used only when the listing names no other place
-        raws.push({ id: e.id, title: plain(plain(e.title)), start: bostonTime(e.start_date), end: bostonTime(e.end_date), t: ts(String(e.modified_utc ?? e.date_utc).replace(' ', 'T') + 'Z'), where: where || undefined, city: v?.city ?? city,
+        raws.push({ id: e.id, title: plain(plain(e.title)), start: cityTime(e.start_date), end: cityTime(e.end_date), t: ts(String(e.modified_utc ?? e.date_utc).replace(' ', 'T') + 'Z'), where: where || undefined, city: v?.city ?? city,
           venue: fb && (!where || e.venue?.venue == null) ? fb : undefined, lat: +v?.geo_lat || undefined, lon: +v?.geo_lng || undefined, allDay: e.all_day, url: e.url, kind: guess(`${plain(e.title)} ${(e.categories ?? []).map((c: any) => c.name).join(' ')}`, kind),
           cancelled: e.is_virtual === true });
       }
@@ -108,7 +108,7 @@ const cityEvents = defineAdapter({
     for (const { inner: x } of xmlAll(await ctx.text('https://www.boston.gov/rss/events'), 'item')) {
       const html = xmlText(x, 'description').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"');
       // this feed prints local wall-clock time with a false "Z"
-      const times = [...html.matchAll(/<time datetime="([^"]+)"/g)].map((m) => bostonTime(m[1].replace('Z', '')));
+      const times = [...html.matchAll(/<time datetime="([^"]+)"/g)].map((m) => cityTime(m[1].replace('Z', '')));
       const a = /<p class="address"[\s\S]*?<\/p>/.exec(html)?.[0] ?? '', where = plain(a.replace(/<br\s*\/?>/g, ', '), 160).replace(/ ?, ?(, ?)*/g, ', ').replace(/, United States$/, ''), title = plain(plain(xmlText(x, 'title')), 110);
       raws.push({ id: xmlText(x, 'link').split('/').pop()!, title, start: times[0], end: times[1], where, city: 'Boston', url: xmlText(x, 'link'), kind: guess(title, 'community'), severity: /tree lighting|parade|first night|festival|fireworks/i.test(title) ? 1 : 0,
         t: ts(xmlText(x, 'pubDate')) });
@@ -124,7 +124,7 @@ const greenway = defineAdapter({
     const raws: Raw[] = [];
     for (const { inner: x } of xmlAll(await ctx.text('https://www.rosekennedygreenway.org/events/feed/'), 'item')) {
       const d = plain(xmlText(x, 'description'), 200), m = /^(\d\d)\/(\d\d)\/(\d{4}) - (\d+):(\d\d) (am|pm) - (\d+):(\d\d) (am|pm)/.exec(d); if (!m) continue;
-      const at = (h: string, mi: string, p: string) => bostonTime(`${m[3]}-${m[1]}-${m[2]} ${(+h % 12) + (p === 'pm' ? 12 : 0)}:${mi}`), title = plain(xmlText(x, 'title'), 100);
+      const at = (h: string, mi: string, p: string) => cityTime(`${m[3]}-${m[1]}-${m[2]} ${(+h % 12) + (p === 'pm' ? 12 : 0)}:${mi}`), title = plain(xmlText(x, 'title'), 100);
       raws.push({ id: xmlText(x, 'link').split('/').filter(Boolean).pop()!, title, start: at(m[4], m[5], m[6]), end: at(m[7], m[8], m[9]), where: d.slice(m[0].length), venue: /carousel/i.test(title) ? 'greenway-carousel' : 'greenway', url: xmlText(x, 'link') });
     }
     emit(ctx, 'greenway-events', raws, { kind: 'community' });
@@ -139,7 +139,7 @@ const civicplus = ([['malden-events', 'https://www.cityofmalden.org', 'Malden'],
     for (const { inner: x } of xmlAll(await ctx.text(`${base}/RSSFeed.aspx?ModID=58&CID=All-calendar.xml`), 'item')) {
       const dates = xmlText(x, 'calendarEvent:EventDates'), tm = /(\d+):(\d\d) (AM|PM)/.exec(xmlText(x, 'calendarEvent:EventTimes')); if (/ - /.test(dates)) continue;
       const d = new Date(`${dates} 12:00 UTC`); if (!Number.isFinite(+d) || !tm) continue;
-      const start = bostonTime(`${d.toISOString().slice(0, 10)} ${(+tm[1] % 12) + (tm[3] === 'PM' ? 12 : 0)}:${tm[2]}`), where = plain(xmlText(x, 'calendarEvent:Location').replace(new RegExp(`${town}, MA.*`), ''), 80);
+      const start = cityTime(`${d.toISOString().slice(0, 10)} ${(+tm[1] % 12) + (tm[3] === 'PM' ? 12 : 0)}:${tm[2]}`), where = plain(xmlText(x, 'calendarEvent:Location').replace(new RegExp(`${town}, MA.*`), ''), 80);
       raws.push({ id: /EID=(\d+)/.exec(xmlText(x, 'link'))?.[1] ?? xmlText(x, 'guid'), title: plain(xmlText(x, 'title'), 110), start, where: [where, town].filter(Boolean).join(', '), city: town, url: xmlText(x, 'link'), t: ts(xmlText(x, 'pubDate')) });
     }
     emit(ctx, id, raws, { kind: 'community', max: 60 });
@@ -154,7 +154,7 @@ const nps = defineAdapter({
     const raws: Raw[] = [], clock = (s: string) => { const m = /(\d+):(\d\d) (AM|PM)/.exec(s); return m && `${(+m[1] % 12) + (m[3] === 'PM' ? 12 : 0)}:${m[2]}`; };
     for (const e of d.data ?? []) for (const [k, tm] of [e.times?.[0], e.times?.at(-1)].entries()) {
       const a = tm && clock(tm.timestart), b = tm && clock(tm.timeend); if (!a || (k === 1 && e.times.length < 2)) continue;
-      raws.push({ id: `${e.eventid}-${e.date}-${k}`, title: e.title, start: bostonTime(`${e.date} ${a}`), end: b ? bostonTime(`${e.date} ${b}`) : undefined, t: ts(e.datetimeupdated), where: e.location, city: 'Boston', lat: +e.latitude || undefined, lon: +e.longitude || undefined, url: e.infourl, kind: 'museum' });
+      raws.push({ id: `${e.eventid}-${e.date}-${k}`, title: e.title, start: cityTime(`${e.date} ${a}`), end: b ? cityTime(`${e.date} ${b}`) : undefined, t: ts(e.datetimeupdated), where: e.location, city: 'Boston', lat: +e.latitude || undefined, lon: +e.longitude || undefined, url: e.infourl, kind: 'museum' });
     }
     emit(ctx, 'nps-events', raws, { kind: 'museum' });
   },

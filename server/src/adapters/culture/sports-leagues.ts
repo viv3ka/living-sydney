@@ -1,4 +1,4 @@
-import { bostonTime, defineAdapter, ts, type AdapterContext } from '../../core/adapter.ts';
+import { cityTime, defineAdapter, ts, type AdapterContext } from '../../core/adapter.ts';
 import type { CityEvent } from '../../../../shared/model.ts';
 import { firstSeen } from './_events.ts';
 import { matchVenue } from './_venues.ts';
@@ -33,7 +33,7 @@ const mlb = defineAdapter({
     for (const day of r.dates ?? []) for (const g of day.games) {
       if (g.teams.home.team.id !== 111 || !ts(g.gameDate)) continue;
       const s = g.status.abstractGameState, state = s === 'Live' ? 'live' : s === 'Final' ? 'final' : 'pre', l = g.linescore;
-      out.push(make('mlb-statsapi', g.gamePk, 'MLB', 'Boston Red Sox', g.teams.away.team.name, g.status.startTimeTBD ? bostonTime(g.officialDate)! : ts(g.gameDate)!, g.venue?.name ?? 'Fenway Park', state,
+      out.push(make('mlb-statsapi', g.gamePk, 'MLB', 'Boston Red Sox', g.teams.away.team.name, g.status.startTimeTBD ? cityTime(g.officialDate)! : ts(g.gameDate)!, g.venue?.name ?? 'Fenway Park', state,
         state === 'pre' ? undefined : `${g.teams.away.score ?? 0}-${g.teams.home.score ?? 0}`, l?.currentInning ? `${l.inningState ?? ''} ${l.currentInningOrdinal ?? l.currentInning}`.trim() : undefined, '#BD3039'));
     }
     ctx.setEvents(out); next('mlb', out);

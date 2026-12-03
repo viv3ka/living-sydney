@@ -1,4 +1,4 @@
-import { bostonTime, defineAdapter, plain, ts } from '../../core/adapter.ts';
+import { cityTime, defineAdapter, plain, ts } from '../../core/adapter.ts';
 import { BOUNDS, inBounds, type Entity } from '../../../../shared/model.ts';
 import { DAY, HOUR } from './_util.ts';
 
@@ -14,7 +14,7 @@ const afdc = defineAdapter({
     for (const s of d.fuel_stations ?? []) {
       const dc = s.ev_dc_fast_num ?? 0, l2 = s.ev_level2_evse_num ?? 0; if (!inBounds(s.latitude, s.longitude) || !dc && l2 < 4) continue;
       const kw = Math.max(0, ...(s.ev_charging_units ?? []).flatMap((u: any) => Object.values(u.connectors ?? {}).map((c: any) => c?.power_kw ?? 0)));
-      list.push({ w: dc * 10 + l2, e: { id: 'afdc-ev:' + s.id, kind: 'ev', source: 'afdc-ev', basis: 'observed', label: plain(s.station_name, 60).replace(/^([A-Z0-9 /&'.-]+)$/, (x) => x.toLowerCase().replace(/(^|[\s/&-])([a-z])/g, (_, a, b) => a + b.toUpperCase())), lat: s.latitude, lon: s.longitude, t: ts(s.date_last_confirmed ? bostonTime(s.date_last_confirmed + ' 00:00') : undefined) ?? ts(s.updated_at) ?? Date.now(), props: { network: s.ev_network === 'Non-Networked' ? undefined : s.ev_network, fast: dc || undefined, level2: l2 || undefined, kW: kw || undefined, plugs: (s.ev_connector_types ?? []).join(', ').replace('J1772COMBO', 'CCS').replace('TESLA', 'NACS') || undefined, hours: plain(s.access_days_time, 60) || undefined } } });
+      list.push({ w: dc * 10 + l2, e: { id: 'afdc-ev:' + s.id, kind: 'ev', source: 'afdc-ev', basis: 'observed', label: plain(s.station_name, 60).replace(/^([A-Z0-9 /&'.-]+)$/, (x) => x.toLowerCase().replace(/(^|[\s/&-])([a-z])/g, (_, a, b) => a + b.toUpperCase())), lat: s.latitude, lon: s.longitude, t: ts(s.date_last_confirmed ? cityTime(s.date_last_confirmed + ' 00:00') : undefined) ?? ts(s.updated_at) ?? Date.now(), props: { network: s.ev_network === 'Non-Networked' ? undefined : s.ev_network, fast: dc || undefined, level2: l2 || undefined, kW: kw || undefined, plugs: (s.ev_connector_types ?? []).join(', ').replace('J1772COMBO', 'CCS').replace('TESLA', 'NACS') || undefined, hours: plain(s.access_days_time, 60) || undefined } } });
     }
     if (!list.length) throw new Error('no stations returned');
     const out = list.sort((a, b) => b.w - a.w).slice(0, 700).map((x) => x.e);

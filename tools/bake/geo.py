@@ -1,10 +1,11 @@
 """Local metric frame shared with shared/geo.ts. x = east, n = north, metres from CENTER."""
-import math, numpy as np
-LAT0, LON0 = 42.3554, -71.0605
+import json, math, os, numpy as np
+CITY = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'shared', 'city.json'), encoding='utf-8'))
+LAT0, LON0 = CITY['center']['lat'], CITY['center']['lon']
 _p = math.radians(LAT0)
 M_LAT = 111132.954 - 559.822 * math.cos(2 * _p) + 1.175 * math.cos(4 * _p)
 M_LON = 111412.84 * math.cos(_p) - 93.5 * math.cos(3 * _p) + 0.118 * math.cos(5 * _p)
-S, W, N, E = 42.15, -71.34, 42.58, -70.74
+S, W, N, E = (CITY['bounds'][k] for k in ('south', 'west', 'north', 'east'))
 TILE = 1000
 def fwd(lon, lat): return (np.asarray(lon) - LON0) * M_LON, (np.asarray(lat) - LAT0) * M_LAT
 def inv(x, n): return np.asarray(x) / M_LON + LON0, np.asarray(n) / M_LAT + LAT0

@@ -1,4 +1,4 @@
-import { defineAdapter, bostonDate, bostonTime, ical, plain, ts, xmlAll, xmlText, type AdapterContext } from '../../core/adapter.ts';
+import { defineAdapter, cityDate, cityTime, ical, plain, ts, xmlAll, xmlText, type AdapterContext } from '../../core/adapter.ts';
 import type { CityEvent } from '../../../../shared/model.ts';
 import { firstSeen } from './_events.ts';
 import { matchVenue } from './_venues.ts';
@@ -33,7 +33,7 @@ const college = SCHOOLS.map(([sid, host, name, home, color]) => defineAdapter({
       const key = Object.entries(home).find(([k]) => sport.includes(k))?.[1];
       const v = matchVenue(e.location, 'boston') ?? (key && /^,?\s*$|boston|cambridge|chestnut|medford/i.test(e.location) ? matchVenue(key.replace(/-/g, ' ')) : undefined);
       if (!v && !/boston|cambridge|chestnut hill|medford|brookline|somerville/i.test(e.location)) continue;
-      const score = /\b([WLT])\s+(\d+)-(\d+)/.exec(e.description), allDay = new Date(e.start).getUTCMinutes() === 0 && bostonDate(e.start) && e.end! - e.start >= DAY;
+      const score = /\b([WLT])\s+(\d+)-(\d+)/.exec(e.description), allDay = new Date(e.start).getUTCMinutes() === 0 && cityDate(e.start) && e.end! - e.start >= DAY;
       // the feed has no live state: say nothing between the scheduled start and a posted result
       const state = res || score ? 'final' : now < e.start ? 'pre' : undefined;
       const big = /Beanpot|Bean Pot/i.test(e.summary), oppName = plain(opp.replace(/^(No\.\s*)?#?\d+\/?\d*\s+/, ''), 50);
@@ -74,7 +74,7 @@ const sinclair = defineAdapter({
     const now = Date.now(), out: CityEvent[] = [], v = matchVenue('The Sinclair')!;
     for (const { inner } of xmlAll(await ctx.text('https://www.sinclaircambridge.com/events/rss'), 'item')) {
       const m = /^(.*?)\s+on ([A-Z][a-z]{2}) (\d+), (\d{4})\s*$/s.exec(plain(xmlText(inner, 'title'), 200)); if (!m) continue;
-      const mon = 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(m[2]) / 3 + 1, start = bostonTime(`${m[4]}-${String(mon).padStart(2, '0')}-${m[3].padStart(2, '0')} 00:00`), link = xmlText(inner, 'link');
+      const mon = 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(m[2]) / 3 + 1, start = cityTime(`${m[4]}-${String(mon).padStart(2, '0')}-${m[3].padStart(2, '0')} 00:00`), link = xmlText(inner, 'link');
       if (!start || start + DAY < now || start > now + 8 * DAY || /Postponed|Cancel/i.test(xmlText(inner, 'description'))) continue;
       out.push({ id: 'sinclair-events:' + link.split('/').pop(), kind: 'concert', source: 'sinclair-events', title: plain(m[1], 100), lat: v.lat, lon: v.lon, place: v.name, t: ts(xmlText(inner, 'dc:date')) ?? now, start, expires: start + DAY + 4 * 3600e3,
         severity: 0, basis: 'scheduled', url: link, props: { venue: v.key, allDay: true } });

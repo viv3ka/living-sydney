@@ -10,6 +10,7 @@ import { LAYERS, layerOfEvent } from '../web/src/live/layers.ts';
 import { Intelligence } from '../server/src/intel/engine.ts';
 import { Store } from '../server/src/core/store.ts';
 import type { CityEvent, Entity } from '../shared/model.ts';
+import { CITY, SOUTHERN } from '../shared/city.ts';
 
 describe('registry', async () => {
   const reg = loadRegistry(), ad = await loadAdapters();
@@ -21,9 +22,11 @@ describe('registry', async () => {
 });
 
 describe('sky', () => {
-  it('puts the sun where the almanac says', () => { const rise = sunMoon(Date.parse('2026-11-30T06:54:00-05:00')).sun.alt, set = sunMoon(Date.parse('2026-11-30T16:13:00-05:00')).sun.alt; expect(Math.abs(rise + 0.8)).toBeLessThan(1); expect(Math.abs(set + 0.8)).toBeLessThan(1); const noon = sunMoon(Date.parse('2026-06-21T12:46:00-04:00')).sun; expect(noon.alt).toBeCloseTo(71.1, 0); expect(noon.az).toBeGreaterThan(176); expect(noon.az).toBeLessThan(184); });
+  // Boston's almanac checks the ephemeris itself; the Sydney solstice checks that the city's own sky follows from the config
+  it('puts the sun where the almanac says', () => { const B = [42.3554, -71.0605] as const, rise = sunMoon(Date.parse('2026-11-30T06:54:00-05:00'), ...B).sun.alt, set = sunMoon(Date.parse('2026-11-30T16:13:00-05:00'), ...B).sun.alt; expect(Math.abs(rise + 0.8)).toBeLessThan(1); expect(Math.abs(set + 0.8)).toBeLessThan(1); const noon = sunMoon(Date.parse('2026-06-21T12:46:00-04:00'), ...B).sun; expect(noon.alt).toBeCloseTo(71.1, 0); expect(noon.az).toBeGreaterThan(176); expect(noon.az).toBeLessThan(184); });
+  it('puts the midsummer noon sun high in the north over Sydney', () => { const s = sunMoon(Date.parse('2026-12-21T12:53:00+11:00')).sun; expect(s.alt).toBeCloseTo(79.6, 0); expect(Math.min(s.az, 360 - s.az)).toBeLessThan(8); });
   it('knows the moon phase', () => { expect(sunMoon(Date.parse('2026-11-24T14:54:00Z')).illum).toBeGreaterThan(0.98); expect(sunMoon(Date.parse('2026-12-09T00:52:00Z')).illum).toBeLessThan(0.03); });
-  it('turns the leaves in October and drops them by December', () => { expect(phenology(Date.UTC(2026, 6, 1)).leaf).toBe(1); expect(phenology(Date.UTC(2026, 9, 20)).autumn).toBeGreaterThan(0.8); expect(phenology(Date.UTC(2026, 11, 5)).leaf).toBeLessThan(0.05); });
+  it('turns the leaves in autumn and drops them by winter, in the city\'s own hemisphere', () => { const d = (m: number, day: number) => Date.UTC(2026, SOUTHERN ? (m + 6) % 12 : m, day); expect(phenology(d(6, 1)).leaf).toBe(1); expect(phenology(d(9, 20)).autumn).toBeGreaterThan(0.8); expect(phenology(d(11, 5)).leaf).toBeLessThan(0.05); });
 });
 
 describe('geometry', () => {
@@ -48,7 +51,7 @@ describe('intelligence', () => {
   it('links a storm with fallen trees as correlation, not cause', () => { const o = run((s) => { s.setEnv({ key: 'weather', value: { gustMps: 21, text: 'Windy' }, t: now, source: 'weather-now', basis: 'observed' }); for (let i = 0; i < 4; i++) s.putEvent(ev('t' + i, { lat: 42.3 + i * 0.02 })); }).find((x) => x.id === 'storm'); expect(o?.certainty).toBe('correlation'); expect(o?.evidence.length).toBe(4); expect(o?.text).not.toMatch(/caus|because/i); });
   it('says nothing about a calm day', () => expect(run((s) => s.setEnv({ key: 'weather', value: { gustMps: 3, tempC: 10 }, t: now, source: 'w', basis: 'observed' }))).toEqual([]));
   it('notices a crowd near a big game', () => { const o = run((s) => { s.putEntity({ ...v('venues:fenway-park', {}), kind: 'venue', label: 'Fenway Park', props: { venue: 'fenway-park', capacity: 37755 } }); s.putEvent(ev('g', { kind: 'sports', title: 'Yankees at Red Sox', start: now - 36e5, end: now + 72e5, place: 'Fenway Park', lat: 42.3465, lon: -71.0971, props: { venue: 'fenway-park' } })); for (let i = 0; i < 6; i++) s.putEntity(v('v' + i, { props: { occupancy: 'FULL' } })); }); expect(o.map((x) => x.certainty).sort()).toEqual(['correlation', 'observed']); });
-  it('calls out a rare heavy but ignores routine jets and privacy-hidden types', () => { const o = run((s) => { s.putEntity(v('a', { kind: 'aircraft', lat: 42.37, lon: -71.1, alt: 900, props: { type: 'A388', typeName: 'Airbus A380' } })); s.putEntity(v('b', { kind: 'aircraft', lat: 42.37, lon: -71.1, alt: 900, props: { type: 'B738', typeName: 'Boeing 737-800' } })); s.putEntity(v('c', { kind: 'aircraft', lat: 42.37, lon: -71.1, alt: 900, props: {} })); }).filter((x) => x.id.startsWith('rare:')); expect(o.length).toBe(1); expect(o[0].text).toMatch(/A380/); });
+  it('calls out a rare heavy but ignores routine jets and privacy-hidden types', () => { const A = { lat: CITY.airport.lat + 0.01, lon: CITY.airport.lon - 0.05 }, o = run((s) => { s.putEntity(v('a', { kind: 'aircraft', ...A, alt: 900, props: { type: 'A388', typeName: 'Airbus A380' } })); s.putEntity(v('b', { kind: 'aircraft', ...A, alt: 900, props: { type: 'B738', typeName: 'Boeing 737-800' } })); s.putEntity(v('c', { kind: 'aircraft', ...A, alt: 900, props: {} })); }).filter((x) => x.id.startsWith('rare:')); expect(o.length).toBe(1); expect(o[0].text).toMatch(/A380/); });
   it('does not repeat a past report as if it were happening', () => expect(run((s) => s.putEvent(ev('c', { kind: 'crime-report', basis: 'historical', severity: 0 })))).toEqual([]));
 });
 

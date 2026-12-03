@@ -6,6 +6,7 @@
  *  EnvReading  a city-wide value that shapes the rendered world: weather, tide, sky
  *  Observation something the intelligence layer noticed about the above
  */
+import { CITY } from './city.ts';
 
 /** How we know something. Shown to the user; never blur these together. */
 export type Basis =
@@ -167,8 +168,8 @@ export interface Delta {
   health?: SourceHealth[];
 }
 
-/** Greater Boston: everything we ingest is clipped to this unless it is sky or sea context. */
-export const BOUNDS = { south: 42.15, west: -71.34, north: 42.58, east: -70.74 } as const;
-export const CENTER = { lat: 42.3554, lon: -71.0605 } as const;
+/** The city's region (shared/city.json): everything we ingest is clipped to this unless it is sky or sea context. */
+export const BOUNDS = CITY.bounds;
+export const CENTER = CITY.center;
 export const inBounds = (lat: number, lon: number, pad = 0) =>
   lat >= BOUNDS.south - pad && lat <= BOUNDS.north + pad && lon >= BOUNDS.west - pad && lon <= BOUNDS.east + pad;
