@@ -7,10 +7,10 @@ still describe Boston.
 
 `npm run bake` bakes Sydney in about 15 minutes, with up to 13 GB of memory and 1.5 GB of downloads and cache (needs
 [uv](https://docs.astral.sh/uv/) and `osmium-tool`). Its inputs and rules are in
-[`tools/bake/cities/sydney.py`](tools/bake/cities/sydney.py): OpenStreetMap, Overture buildings, NSW suburb boundaries and
-NSW Spatial Services' 5 m bare-earth ground model, with Terrarium where it has gaps, and route shapes from Transport for NSW's
-timetables, which need its free key (`TFNSW_API_KEY` in `.env`; without it the city bakes with no routes). There is no LiDAR
-yet, so building heights come from tags and trees from OpenStreetMap and land use. `BAKE_BOX=south,west,north,east npm run bake` bakes a
+[`tools/bake/cities/sydney.py`](tools/bake/cities/sydney.py): OpenStreetMap, Overture buildings and building parts, NSW suburb
+boundaries and NSW Spatial Services' 5 m bare-earth ground model, with Terrarium where it has gaps, and route shapes from Transport
+for NSW's timetables, which need its free key (`TFNSW_API_KEY` in `.env`; without it the city bakes with no routes). There is no
+LiDAR yet, so building heights come from tags and trees from OpenStreetMap and land use. `BAKE_BOX=south,west,north,east npm run bake` bakes a
 small box for development. No Sydney city package is released yet, so `tools/get-city.sh` refuses to install Boston's.
 
 ---

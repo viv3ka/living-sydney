@@ -17,7 +17,7 @@ if [ "$OSM_CLIP" = 1 ]; then
   [ -s "$G/osm/city.osm.pbf" ] || osmium extract -b "$CLIP_BOX" -s smart -O -o "$G/osm/city.osm.pbf" "$PBF"; PBF=$G/osm/city.osm.pbf
 fi
 "$PY" tools/bake/inputs.py misc "$G/misc"
-[ -s "$G/overture/water.parquet" ] || "$PY" tools/bake/fetch_overture.py "$G/overture"
+[ -s "$G/overture/building_part.parquet" ] || "$PY" tools/bake/fetch_overture.py "$G/overture"
 if [ "$I3S" = 1 ]; then
   mkdir -p "$G/i3s"; [ -s "$G/i3s/nodes.json" ] || "$PY" tools/bake/fetch_i3s.py "$G/i3s"
   [ -s "$G/i3s_tiles.pkl" ] || "$PY" tools/bake/i3s_split.py "$G/i3s" "$G/i3s_tiles.pkl"

@@ -453,13 +453,28 @@ if C.HEIGHT_POLYS:
         if f['geometry'] and p.get(hk_) and p[hk_] > 1.5:
             g = to_local(shapely.geometry.shape(f['geometry'])); CB.append((g if g.is_valid else g.buffer(0), float(p[hk_])))
 CTREE = STRtree([c[0].representative_point() for c in CB])
-rows = con.execute(f"select height, num_floors, min_height, roof_shape, subtype, class, has_parts, name, wkb from '{GEO}/overture/building.parquet'").fetchall()
+rows = con.execute(f"select height, num_floors, min_height, roof_shape, subtype, class, has_parts, name, wkb, id from '{GEO}/overture/building.parquet'").fetchall()
 bg = shapely.from_wkb([bytes(r[8]) for r in rows]); bg = shapely.transform(bg, lambda c: np.column_stack(fwd(c[:, 0], c[:, 1])))
 cent = shapely.get_coordinates(shapely.centroid(bg)); bt = np.floor(cent / TILE).astype(int); BYT = collections.defaultdict(list)
 for k, (a, b) in enumerate(bt): BYT[(int(a), int(b))].append(k)
 BAREA = shapely.area(bg)
+STOREY, TOP = 3.3, 330   # metres a storey; no building is taller than TOP (Sydney Tower, the tallest in either city, is 309 m)
+def by_levels(n): return n * STOREY + 1
+# OpenStreetMap's building parts (Simple 3D Buildings): a low outline and the towers on it, each part from its own bottom
+# (min_height, or min_floor storeys) to its own top (height, or num_floors storeys). Building row -> [(polygon, bottom, top or None)].
+PARTS = collections.defaultdict(list)
+if os.path.exists(f'{GEO}/overture/building_part.parquet'):
+    row_of = {r[9]: k for k, r in enumerate(rows)}
+    for bid, hp, mh, nf, mf, und, wkb in con.execute(f"select building_id, height, min_height, num_floors, min_floor, is_underground, wkb from '{GEO}/overture/building_part.parquet'").fetchall():
+        k = row_of.get(bid)
+        if k is None or und: continue
+        top = float(hp) if hp and hp > 0 else by_levels(nf) if nf and nf > 0 else None
+        bot = float(mh) if mh is not None and mh > 0 else mf * STOREY if mf and mf > 0 else 0.0
+        PARTS[k].append((to_local(shapely.from_wkb(bytes(wkb))), bot, top))
+# parts with no heights at all (the Opera House's shells) say nothing the outline does not, and the building keeps its outline
+PARTS = {k: v for k, v in PARTS.items() if any(t is not None or b > 0 for _, b, t in v)}
 NB = [(g.representative_point(), n, b, g.area) for g, n, b, h, wd in L['named_building']]; NBT = STRtree([x[0] for x in NB])
-log('overture buildings', len(rows), 'height polygons', len(CB), 'hoods', len(HOODS), 'official models', sum(len(v) for v in I3S.values()), 'lidar', HAS_HAG)
+log('overture buildings', len(rows), 'with parts', len(PARTS), sum(len(v) for v in PARTS.values()), 'height polygons', len(CB), 'hoods', len(HOODS), 'official models', sum(len(v) for v in I3S.values()), 'lidar', HAS_HAG)
 DEF_NAME = set(['', '<Null>', 'None'])
 def hood_at(x, n):
     r = HTREE.query(shapely.points(x, n), predicate='within'); return HOODS[r[0]][0] if len(r) else ''
@@ -487,7 +502,8 @@ class BMesh:
         if not s.n: return {}
         i = np.concatenate(s.i).astype('u4'); i = i.astype('u2') if s.n < 65536 else i
         return {pre + 'p': np.concatenate(s.p), pre + 'a': np.concatenate(s.a), pre + 'i': i}
-def extrude(p, z0, z1, below=4.0):
+def extrude(p, z0, z1, below=4.0, floor=False):
+    """Walls from z0 - below to z1 and a roof; floor: an underside too, for a part that does not reach the ground."""
     ext = [np.asarray(shapely.geometry.polygon.orient(p).exterior.coords)[:-1, :2]] + [np.asarray(r.coords)[:-1, :2] for r in shapely.geometry.polygon.orient(p).interiors]
     V, I, n = [], [], 0
     for r in ext:
@@ -497,6 +513,7 @@ def extrude(p, z0, z1, below=4.0):
     if len(t):
         A = v[t]; cr = (A[:, 1, 0] - A[:, 0, 0]) * (A[:, 2, 1] - A[:, 0, 1]) - (A[:, 1, 1] - A[:, 0, 1]) * (A[:, 2, 0] - A[:, 0, 0]); t = np.where((cr < 0)[:, None], t[:, ::-1], t)
         V.append(np.column_stack([v, np.full(len(v), z1)])); I.append(t + n)
+        if floor: V.append(np.column_stack([v, np.full(len(v), z0 - below)])); I.append(t[:, ::-1] + n + len(v))
     return np.concatenate(V), np.concatenate([x.reshape(-1) for x in I])
 def obb(p):
     r = shapely.minimum_rotated_rectangle(p)
@@ -514,15 +531,16 @@ def gable(c, z0, eave, ridge, hip, below=4.0):
 def building_tile(tx, ty):
     x0, n0 = tx * TILE, ty * TILE; ox, on = x0 + 500, n0 + 500; B, M = BMesh(), BMesh(); names = {}; info = []; tall = []
     mask = np.zeros((520, 520), bool); T = Affine(2, 0, x0 - 20, 0, -2, n0 + TILE + 20)
-    def emit_mid(foot, z0, top, sty, r, tint=0):
+    def emit_mid(foot, z0, top, sty, r, tint=0, lo=None):
+        """z0: the ground the building stands on; lo: the bottom of a part that floats above it."""
         o = obb(foot)
         if o is None: return
-        c, a, b, ar = o
-        if foot.area / max(ar, 1) > 0.72 or foot.area < 350: v, i = extrude(Polygon(c), z0, top, 3)
+        c, a, b, ar = o; fl = lo is not None; lo, below = (lo, 0) if fl else (z0, 3)
+        if foot.area / max(ar, 1) > 0.72 or foot.area < 350: v, i = extrude(Polygon(c), lo, top, below, fl)
         else:
             s = foot.simplify(2.5)
             if not s.is_valid or s.geom_type != 'Polygon': s = Polygon(c)
-            v, i = extrude(Polygon(s.exterior), z0, top, 3)
+            v, i = extrude(Polygon(s.exterior), lo, top, below, fl)
         M.add(v, z0, sty, r, i, top, ox, on, tint); tall.append((v, z0, sty, r, i, top, foot.area, tint))
     def rec(x_0, n_0, x_1, n_1, z0, top, name):
         k = 0
@@ -564,7 +582,7 @@ def building_tile(tx, ty):
         if HAS_HAG: H[rr.start - r0:rr.stop - r0, cc.start - c0:cc.stop - c0] = HAG[rr, cc]
         order = np.argsort(lab, axis=None, kind='stable'); sl = lab.ravel()[order]; sh = H.ravel()[order]; sm = mask.ravel()[order]
         for i, k in enumerate(ks):
-            hgt, fl, minh, rs, sub, cls, parts, name, _ = rows[k]; g = gs[i]; a, b = np.searchsorted(sl, [i + 1, i + 2]); cell = sh[a:b]; ms = sm[a:b]; x, n = cent[k]
+            hgt, fl, minh, rs, sub, cls, _hp, name, _, _id = rows[k]; g = gs[i]; a, b = np.searchsorted(sl, [i + 1, i + 2]); cell = sh[a:b]; ms = sm[a:b]; x, n = cent[k]
             if BAREA[k] < 12: continue
             if len(ms) and ms.mean() > 0.22: continue           # already in the official model
             if not len(ms):
@@ -578,11 +596,31 @@ def building_tile(tx, ty):
             else:
                 cq = CTREE.query(g, predicate='contains')
                 if len(cq): h = max(CB[j][1] for j in cq)
-                elif fl and (h is None or h < fl * 2.4): h = fl * 3.3 + 1
+                elif fl and (h is None or h < fl * 2.4): h = by_levels(fl)
             if h is None: h = C.default_height(BAREA[k]); est = True
-            h = float(np.clip(h, 2.4, 260)); r = rnd01(x, n); parts_ = list(polys(g))
+            h = float(np.clip(h, 2.4, TOP)); r = rnd01(x, n); parts_ = list(polys(g)); hs, sa = h, None
+            pp = PARTS.get(k)
+            if pp:
+                # every part stands on the outline's lowest ground; one with neither height nor levels takes the outline's height.
+                # The building takes one style, from its tallest part.
+                c = shapely.get_coordinates(g); zg = float(height(c[:, 0], c[:, 1]).min())
+                pp = [(q, lo, min(hi if hi is not None else h, TOP)) for q, lo, hi in pp]; hs, sa = max([h] + [hi for _, _, hi in pp]), BAREA[k]
+                lm = landmark(name); sty = STY[lm[0]] if lm else STY[style(hood_at(x, n), hs, sa, cls or '', sub or '', r)]; tint = lm[1] if lm else 0
+                if all(hi - lo < 0.5 for _, lo, hi in pp): pp = []   # no part can be raised: the outline stands as it is
+                for q, lo, hi in pp:
+                    if hi - lo < 0.5: continue
+                    aloft = lo > 0
+                    for p in polys(q):
+                        ps = p.simplify(0.35); ps = ps if ps.geom_type == 'Polygon' and ps.is_valid else p
+                        v, tr = extrude(ps, zg + lo, zg + hi, 0 if aloft else 4.0, aloft); B.add(v, zg, sty, r, tr, zg + hi, ox, on, tint)
+                        rec(*p.bounds, zg + lo, zg + hi, name or ''); emit_mid(p, zg, zg + hi, sty, r, tint, zg + lo if aloft else None)
+                # the outline stands only where no part reaches the ground: the podium the towers rise from, or all of it under parts that float
+                gr = [q if q.is_valid else q.buffer(0) for q, lo, _ in pp if lo == 0]
+                if gr:
+                    rest = (g if g.is_valid else g.buffer(0)).difference(shapely.union_all(gr)).buffer(-1.5, join_style='mitre').buffer(1.5, join_style='mitre')
+                    parts_ = [p for p in polys(rest) if p.area >= 12]
             for p in parts_:
-                c = shapely.get_coordinates(p); z0 = float(height(c[:, 0], c[:, 1]).min()); area = p.area; sty = STY[style(hood_at(x, n), h, area, cls or '', sub or '', r)]; o = obb(p); lm = landmark(name); tint = lm[1] if lm else 0
+                c = shapely.get_coordinates(p); z0 = float(height(c[:, 0], c[:, 1]).min()); area = p.area; sty = STY[style(hood_at(x, n), hs, sa or area, cls or '', sub or '', r)]; o = obb(p); lm = landmark(name); tint = lm[1] if lm else 0
                 if lm: sty = STY[lm[0]]
                 if o is None: continue
                 rec(*p.bounds, z0, z0 + h, name or '')
