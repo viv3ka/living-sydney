@@ -5,105 +5,149 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>All the Things</title>
 <meta name="description" content="A wiki for all the things. So far, two things: Living Sydney and Living Melbourne, live miniatures of two cities.">
-<meta name="theme-color" content="#ffd21f">
+<meta name="theme-color" content="#14181d">
 <meta property="og:type" content="website">
 <meta property="og:title" content="All the Things">
 <meta property="og:description" content="A wiki for all the things. So far, two things.">
 <meta property="og:url" content="https://allthethings.wiki/">
 <meta property="og:site_name" content="All the Things">
 <meta property="og:image" content="https://allthethings.wiki/social.jpg">
-<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="A doodled figure thrusting a giant pencil in the air beside the words: Wiki all the things!">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="A doodled figure leaping with a giant pencil over a city skyline at night, beside the words: Wiki all the things!">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23ffd21f' stroke='%231b1b1b' stroke-width='4'/%3E%3Cpath d='M32 14v24' stroke='%231b1b1b' stroke-width='8' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='49' r='4.5' fill='%231b1b1b'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2317202a'/%3E%3Cpath d='M32 13v25' stroke='%23ffd21f' stroke-width='9' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='50' r='5' fill='%23ffd21f'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/newsreader-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-:root { --ink: #1b1b1b; --sun: #ffd21f; --ray: #ffe66b; --paper: #fffdf5; --hot: #ff5a3c; }
+/* Two looks in one: the living cities' night (slate, gold line, Newsreader) and the meme's sunburst, shout and doodle. */
+@font-face { font-family: Newsreader; font-weight: 500; font-display: swap; src: url(fonts/newsreader-latin-500-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Instrument Sans'; font-weight: 400 700; font-display: swap; src: url(fonts/instrument-sans-latin-wght-normal.woff2) format('woff2'); }
+:root { --night: #14181d; --slate: #1b222a; --cream: #f2eee5; --gold: #e9c98c; --sea: #6fa3b8; --sun: #ffd21f; --hot: #ff5a3c; }
 * { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; }
 body {
   min-height: 100svh; display: grid; place-items: center; overflow-x: hidden;
-  padding: max(28px, env(safe-area-inset-top)) 20px max(28px, env(safe-area-inset-bottom));
-  background: var(--sun); color: var(--ink);
-  font: 500 clamp(1rem, .95rem + .3vw, 1.2rem)/1.45 ui-rounded, "SF Pro Rounded", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  padding: max(18px, env(safe-area-inset-top)) 20px max(26px, env(safe-area-inset-bottom));
+  background: var(--night); color: var(--cream);
+  font: 400 clamp(1rem, .95rem + .25vw, 1.12rem)/1.5 'Instrument Sans', system-ui, sans-serif;
 }
-/* the sunburst: one oversized square of rays, turning slowly behind everything */
+/* the sunburst, after dark: the cities' night sky, with the rays turning slowly behind everything and a glow where the sun was */
+.sky { position: fixed; inset: 0; z-index: -2; background: radial-gradient(90% 70% at 50% 34%, #24303a 0, #171c22 55%, #12161a 100%); }
 .rays {
-  position: fixed; left: 50%; top: 42%; width: 240vmax; height: 240vmax; margin: -120vmax 0 0 -120vmax; z-index: -1; pointer-events: none;
-  background: repeating-conic-gradient(var(--ray) 0 7.5deg, var(--sun) 7.5deg 15deg);
+  position: fixed; left: 50%; top: 27%; width: 240vmax; height: 240vmax; margin: -120vmax 0 0 -120vmax; z-index: -1; pointer-events: none;
+  background: repeating-conic-gradient(#ffffff09 0 7.5deg, #ffffff00 7.5deg 15deg);
+  -webkit-mask-image: radial-gradient(circle, #000 0, #000 12%, #0000 34%); mask-image: radial-gradient(circle, #000 0, #000 12%, #0000 34%);
   animation: turn 240s linear infinite;
 }
-.rays::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle, #fffbe0 0, #fffbe000 16%); }
+.glow { position: fixed; left: 50%; top: 27%; width: 90vmin; height: 90vmin; margin: -45vmin 0 0 -45vmin; z-index: -1; pointer-events: none; background: radial-gradient(circle, #e9c98c38 0, #e9c98c14 34%, #e9c98c00 68%); }
 @keyframes turn { to { transform: rotate(1turn); } }
 
-main { width: min(100%, 44rem); text-align: center; }
-.hero { width: clamp(120px, min(34vw, 27svh), 230px); height: auto; margin: 0 auto -6px; display: block; overflow: visible; }
-.hero .line { fill: none; stroke: var(--ink); stroke-width: 6.5; stroke-linecap: round; stroke-linejoin: round; }
-.hero .fill { stroke: var(--ink); stroke-width: 6; stroke-linejoin: round; }
-.hero .arm { transform-origin: 128px 150px; animation: pump 1.6s cubic-bezier(.5, 0, .3, 1.6) infinite alternate; }
-@keyframes pump { from { transform: rotate(5deg); } to { transform: rotate(-4deg); } }
+main { width: min(100%, 46rem); text-align: center; }
+.hero { width: min(100%, 36rem, 50svh); height: auto; margin: 0 auto -2px; display: block; overflow: visible; }
+/* the skyline is the cities' own loading drawing: a fine gold line, drawn in once */
+.hero .city { fill: none; stroke: var(--gold); stroke-width: 1.3; stroke-linejoin: round; stroke-linecap: round; }
+.hero .city .ghost { stroke: #f2eee51c; }
+.hero .city .ink { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 2.4s .25s ease-out forwards; }
+.hero .city .sea { stroke: #6fa3b866; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+/* the doodle keeps its fat, wobbly line, in chalk on the night */
+.hero .line { fill: none; stroke: var(--cream); stroke-width: 6.5; stroke-linecap: round; stroke-linejoin: round; }
+.hero .fill { stroke: var(--cream); stroke-width: 5.5; stroke-linejoin: round; }
+.hero .face { fill: none; stroke: var(--night); stroke-width: 4.6; stroke-linecap: round; stroke-linejoin: round; }
+.hero .spark { fill: none; stroke: var(--sun); stroke-width: 4.5; stroke-linecap: round; }
+.hero .hop { animation: hop 1.1s cubic-bezier(.4, 0, .5, 1) infinite alternate; }
+.hero .shadow { transform-origin: 112px 284px; animation: shade 1.1s cubic-bezier(.4, 0, .5, 1) infinite alternate; }
+.hero .arm { transform-origin: 128px 150px; animation: pump .55s cubic-bezier(.5, 0, .3, 1.5) infinite alternate; }
+.hero .wave { transform-origin: 92px 148px; animation: wave .55s .12s cubic-bezier(.5, 0, .3, 1.5) infinite alternate; }
+@keyframes hop { from { transform: translateY(0); } to { transform: translateY(-13px); } }
+@keyframes shade { from { transform: scale(1); opacity: .42; } to { transform: scale(.74); opacity: .24; } }
+@keyframes pump { from { transform: rotate(5deg); } to { transform: rotate(-5deg); } }
+@keyframes wave { from { transform: rotate(-6deg); } to { transform: rotate(7deg); } }
 
-h1 {
-  margin: 0; text-transform: uppercase; text-wrap: balance; transform: rotate(-2deg);
-  font: 400 clamp(2.8rem, min(15vw, 17svh), 7.5rem)/.92 Impact, Haettenschweiler, "Arial Narrow Bold", "Franklin Gothic Bold", "Arial Black", sans-serif;
-  letter-spacing: .01em; color: #fff; -webkit-text-stroke: .1em var(--ink); paint-order: stroke fill; text-shadow: .045em .06em 0 var(--ink);
+h1 { margin: 0; font: 500 clamp(2.5rem, 9.4vw, 5.2rem)/1.02 Newsreader, Georgia, serif; letter-spacing: -.015em; text-wrap: balance; }
+/* one word still shouts */
+h1 em {
+  display: inline-block; margin: 0 .06em; transform: rotate(-4deg) translateY(.04em); text-transform: uppercase; font-style: normal;
+  /* Impact where it exists; a phone without it takes its own heaviest condensed face, never a thin one or a smeared bold */
+  font: 900 1.2em/.9 Impact, Haettenschweiler, "HelveticaNeue-CondensedBlack", "Avenir Next Condensed", "Arial Narrow", "Arial Black", sans-serif; font-synthesis: none; letter-spacing: .01em;
+  color: var(--sun); -webkit-text-stroke: .085em var(--night); paint-order: stroke fill; text-shadow: .055em .07em 0 var(--hot);
 }
-h1 em { font-style: normal; font-size: 1.22em; color: var(--hot); }
-.lede { margin: 1em auto 0; max-width: 30ch; font-size: 1.15em; font-weight: 600; text-wrap: balance; }
+.lede { margin: .9em auto 0; max-width: 32ch; color: #f2eee5b8; font-size: 1.08em; text-wrap: balance; }
 
-.things { list-style: none; margin: 1.4em auto 0; padding: 0; max-width: 31rem; text-align: left; }
-.thing { position: relative; display: block; padding: 1.05em 4em 1.1em 1.25em; color: inherit; text-decoration: none; transform: rotate(.8deg); transition: transform .18s ease; }
-/* the card's outline is its own layer, so the hand-drawn wobble bends the border and not the words */
-.thing::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--paper); border: 4px solid var(--ink); border-radius: 14px; box-shadow: 7px 8px 0 var(--ink); filter: url(#wobble); transition: box-shadow .18s ease; }
-.things li + li { margin-top: 1.15em; }
-.things li:nth-child(even) .thing { transform: rotate(-.7deg); }
-.thing:hover, .thing:focus-visible, .things li:nth-child(even) .thing:hover, .things li:nth-child(even) .thing:focus-visible { transform: rotate(-.6deg) translate(-2px, -3px); outline: none; }
-.thing:hover::before, .thing:focus-visible::before { box-shadow: 11px 13px 0 var(--ink); }
-.thing:focus-visible::before { border-color: var(--hot); }
-.thing small { display: block; font-size: .72em; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #a3341f; }
-.thing strong { display: block; margin: .1em 0 .2em; font: 400 1.75em/1.05 Impact, Haettenschweiler, "Arial Narrow Bold", "Franklin Gothic Bold", "Arial Black", sans-serif; letter-spacing: .02em; text-transform: uppercase; }
-.thing span { display: block; font-size: .95em; }
-.thing i { position: absolute; right: .7em; top: 50%; translate: 0 -50%; font: normal 800 1.6em/1 system-ui, sans-serif; transition: translate .18s ease; }
-.thing:hover i, .thing:focus-visible i { translate: 6px -50%; }
-.rest { margin: 1.6em auto 0; max-width: 34ch; font-size: .95em; font-weight: 600; opacity: .8; text-wrap: balance; }
+.things { list-style: none; margin: 1.8em auto 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17.5rem), 1fr)); gap: 1.6rem 1.7rem; text-align: left; }
+.thing { position: relative; display: block; padding: 8px 8px 1.05em; color: inherit; text-decoration: none; transform: rotate(-.7deg); transition: transform .18s ease; }
+.things li:nth-child(even) .thing { transform: rotate(.8deg); }
+/* a panel from the cities' interface, with the meme's hard shadow in gold; the outline is its own layer so the wobble bends it and not the words */
+.thing::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--slate); border: 2px solid #f2eee540; border-radius: 16px; box-shadow: 7px 8px 0 var(--gold); filter: url(#wobble); transition: box-shadow .18s ease, border-color .18s ease; }
+.thing:hover, .thing:focus-visible, .things li:nth-child(even) .thing:hover, .things li:nth-child(even) .thing:focus-visible { transform: rotate(0) translate(-2px, -3px); outline: none; }
+.thing:hover::before, .thing:focus-visible::before { box-shadow: 11px 13px 0 var(--sun); border-color: #f2eee580; }
+.thing:focus-visible::before { border-color: var(--sun); }
+.thing img { display: block; width: 100%; height: auto; aspect-ratio: 2 / 1; object-fit: cover; border-radius: 10px; background: #0f1317; }
+.thing div { position: relative; padding: .85em 3em 0 .55em; }
+.thing small { display: block; font-size: .7em; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--gold); }
+.thing strong { display: block; margin: .08em 0 .18em; font: 500 1.75em/1.08 Newsreader, Georgia, serif; letter-spacing: -.01em; }
+.thing span { display: block; font-size: .93em; color: #f2eee5c4; }
+.thing i { position: absolute; right: .45em; top: 1.05em; font: normal 700 1.5em/1 system-ui, sans-serif; color: var(--gold); transition: translate .18s ease, color .18s ease; }
+.thing:hover i, .thing:focus-visible i { translate: 6px 0; color: var(--sun); }
+.rest { margin: 1.7em auto 0; max-width: 46ch; font-size: .92em; color: #f2eee58c; text-wrap: balance; }
+.rest b { display: inline-block; width: .55em; height: .55em; margin-right: .5em; border-radius: 50%; background: #7bd389; box-shadow: 0 0 0 .22em #7bd38930; vertical-align: .08em; }
 
-@media (prefers-reduced-motion: reduce) { .rays, .hero .arm { animation: none; } .thing, .thing::before, .thing i { transition: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .rays, .hero .hop, .hero .shadow, .hero .arm, .hero .wave { animation: none; }
+  .hero .city .ink { animation: none; stroke-dashoffset: 0; }
+  .thing, .thing::before, .thing i { transition: none; }
+}
 </style>
 </head>
 <body>
-<div class="rays" aria-hidden="true"></div>
+<div class="sky" aria-hidden="true"></div><div class="rays" aria-hidden="true"></div><div class="glow" aria-hidden="true"></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="wobble" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".022" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="5"/></filter></svg>
 
 <main>
-  <svg class="hero" viewBox="0 -22 240 312" role="img" aria-labelledby="hero-title" filter="url(#wobble)">
-    <title id="hero-title">A doodled figure, mid-shout, thrusting a giant pencil into the air</title>
-    <ellipse cx="112" cy="279" rx="64" ry="8" fill="#1b1b1b" opacity=".16"/>
-    <!-- legs, planted wide -->
-    <path class="line" d="M99 212 L84 268 L64 270"/>
-    <path class="line" d="M123 212 L140 268 L160 270"/>
-    <!-- the arm on the hip -->
-    <path class="line" d="M92 148 L64 174 L86 197"/>
-    <!-- jumper -->
-    <path class="fill" fill="#16a3a0" d="M90 133 Q110 124 130 133 L139 211 Q111 223 83 211 Z"/>
-    <!-- the arm in the air, and what it holds -->
-    <g class="arm">
-      <path class="line" d="M128 148 L152 118 L164 66"/>
-      <g transform="translate(166 58) rotate(17)">
-        <rect class="fill" x="-10" y="-54" width="20" height="88" fill="#ff5a3c"/>
-        <path class="fill" fill="#f4d9ae" d="M-10 -54 L10 -54 L0 -80 Z"/>
-        <path fill="#1b1b1b" d="M-4.2 -69 L4.2 -69 L0 -80 Z"/>
-        <rect class="fill" x="-10" y="34" width="20" height="9" fill="#cfcfcf"/>
-        <rect class="fill" x="-10" y="43" width="20" height="15" rx="6" fill="#ff9ab8"/>
-      </g>
-      <circle class="fill" cx="165" cy="62" r="11.5" fill="#fffdf5"/>
-      <path class="line" d="M201 -6 L212 -16 M208 14 L224 10 M186 -14 L188 -20" stroke-width="5"/>
+  <svg class="hero" viewBox="0 18 560 268" role="img" aria-labelledby="hero-title">
+    <title id="hero-title">A doodled figure, wide-eyed and grinning, leaps over a city skyline at night with a giant pencil held high</title>
+    <g class="city" transform="translate(0 132)">
+      <path class="ghost" pathLength="1" d="M0 128H34L52 128 70 58 88 128 M52 128H120 M70 58V128 M70 70L58 128M70 70L82 128 M120 128V104H138V96H150V128 M150 110H166V88L174 80 182 88V110H196V128 M196 118V62H214V56H222V118 M222 128V92H240V128 M240 106H252V44L258 34V22L260 14 262 22V34L268 44V106H280V128 M280 98V50H304V128 M304 92H316V72H334V128 M334 104H350V128 M350 128V30L374 24V128 M374 110H392V90H404V128 M404 116V46H410V36H416V26H428V36H434V46H440V116 M440 128V100H458V108H474V96H486V128 M486 116H502V106H518V120H534V128H560"/>
+      <path class="ink" pathLength="1" d="M0 128H34L52 128 70 58 88 128 M52 128H120 M70 58V128 M70 70L58 128M70 70L82 128 M120 128V104H138V96H150V128 M150 110H166V88L174 80 182 88V110H196V128 M196 118V62H214V56H222V118 M222 128V92H240V128 M240 106H252V44L258 34V22L260 14 262 22V34L268 44V106H280V128 M280 98V50H304V128 M304 92H316V72H334V128 M334 104H350V128 M350 128V30L374 24V128 M374 110H392V90H404V128 M404 116V46H410V36H416V26H428V36H434V46H440V116 M440 128V100H458V108H474V96H486V128 M486 116H502V106H518V120H534V128H560"/>
+      <path class="sea" d="M40 138q14-5 28 0t28 0M150 141q14-5 28 0t28 0 28 0M300 138q14-5 28 0t28 0M420 141q14-5 28 0t28 0 28 0"/>
     </g>
-    <circle class="fill" cx="86" cy="197" r="8.5" fill="#fffdf5"/>
-    <!-- head: brows set, mouth wide -->
-    <circle class="fill" cx="110" cy="94" r="35" fill="#fffdf5"/>
-    <path class="line" d="M100 60 L96 50 M110 58 L111 46 M120 60 L126 51" stroke-width="5"/>
-    <path class="line" d="M88 79 L103 84 M132 79 L117 84" stroke-width="5.5"/>
-    <circle cx="97" cy="91" r="4.3" fill="#1b1b1b"/><circle cx="123" cy="91" r="4.3" fill="#1b1b1b"/>
-    <ellipse cx="110" cy="110" rx="11.5" ry="9.5" fill="#1b1b1b"/>
-    <path d="M102.5 114 Q110 108 117.5 114 Q110 121 102.5 114 Z" fill="#ff5a3c"/>
+    <g transform="translate(192 44) scale(.8)" filter="url(#wobble)">
+      <ellipse class="shadow" cx="112" cy="284" rx="50" ry="6.5" fill="#05070a" opacity=".42"/>
+      <g class="hop">
+        <!-- legs, kicked out mid-leap -->
+        <path class="line" d="M100 210 L80 252 L60 262"/>
+        <path class="line" d="M122 210 L146 250 L166 258"/>
+        <!-- the free arm, flung up -->
+        <g class="wave">
+          <path class="line" d="M92 148 L60 124 L44 90"/>
+          <circle class="fill" cx="43" cy="86" r="9" fill="#fffdf5"/>
+          <path class="spark" d="M24 70 L17 62 M40 62 L39 51 M58 68 L64 59"/>
+        </g>
+        <!-- jumper -->
+        <path class="fill" fill="#19b0ab" d="M90 133 Q110 124 130 133 L139 211 Q111 223 83 211 Z"/>
+        <!-- the arm in the air, and what it holds -->
+        <g class="arm">
+          <path class="line" d="M128 148 L152 118 L164 66"/>
+          <g transform="translate(166 58) rotate(17)">
+            <rect class="fill" x="-10" y="-54" width="20" height="88" fill="#ff5a3c"/>
+            <path class="fill" fill="#f4d9ae" d="M-10 -54 L10 -54 L0 -80 Z"/>
+            <path fill="#14181d" d="M-4.2 -69 L4.2 -69 L0 -80 Z"/>
+            <rect class="fill" x="-10" y="34" width="20" height="9" fill="#cfcfcf"/>
+            <rect class="fill" x="-10" y="43" width="20" height="15" rx="6" fill="#ff9ab8"/>
+          </g>
+          <circle class="fill" cx="165" cy="62" r="11.5" fill="#fffdf5"/>
+          <path class="spark" d="M202 -8 L213 -19 M210 13 L226 9 M186 -16 L188 -24"/>
+        </g>
+        <!-- head: brows up, eyes wide, grinning -->
+        <circle class="fill" cx="110" cy="94" r="35" fill="#fffdf5"/>
+        <path class="line" d="M100 60 L95 49 M110 58 L111 45 M120 60 L127 50" stroke-width="5"/>
+        <path class="face" d="M84 73 Q93 63 104 69 M116 69 Q127 63 136 73"/>
+        <circle cx="96" cy="89" r="10" fill="#fff" stroke="#14181d" stroke-width="3.4"/><circle cx="124" cy="89" r="10" fill="#fff" stroke="#14181d" stroke-width="3.4"/>
+        <circle cx="98.5" cy="87" r="3.9" fill="#14181d"/><circle cx="126.5" cy="87" r="3.9" fill="#14181d"/>
+        <circle cx="100" cy="85.5" r="1.3" fill="#fff"/><circle cx="128" cy="85.5" r="1.3" fill="#fff"/>
+        <path d="M91 105 Q110 100 129 105 Q127 126 110 126 Q93 126 91 105 Z" fill="#14181d"/>
+        <path d="M100 120 Q110 112 120 120 Q116 126 110 126 Q104 126 100 120 Z" fill="#ff5a3c"/>
+        <circle cx="81" cy="103" r="5" fill="#ff9ab8" opacity=".85"/><circle cx="139" cy="103" r="5" fill="#ff9ab8" opacity=".85"/>
+      </g>
+    </g>
   </svg>
 
   <h1>Wiki <em>all</em> the things!</h1>
@@ -111,20 +155,26 @@ h1 em { font-style: normal; font-size: 1.22em; color: var(--hot); }
 
   <ul class="things">
     <li><a class="thing" href="/living/sydney/">
-      <small>Thing 1</small>
-      <strong>Living Sydney</strong>
-      <span>Greater Sydney in miniature, live. Every train, bus, ferry and plane, moving where it really is.</span>
-      <i aria-hidden="true">→</i>
+      <img src="sydney.jpg" width="800" height="400" alt="Sydney in miniature at dusk: the Opera House and Harbour Bridge lit, the city behind">
+      <div>
+        <small>Thing 1</small>
+        <strong>Living Sydney</strong>
+        <span>Greater Sydney in miniature, live. Every train, bus, ferry and plane, moving where it really is.</span>
+        <i aria-hidden="true">→</i>
+      </div>
     </a></li>
     <li><a class="thing" href="/living/melbourne/">
-      <small>Thing 2</small>
-      <strong>Living Melbourne</strong>
-      <span>Greater Melbourne in miniature, live. Planes, ships, weather, warnings and the city’s own street counters; trains and trams are on their way.</span>
-      <i aria-hidden="true">→</i>
+      <img src="melbourne.jpg" width="800" height="400" alt="Melbourne in miniature at dusk: the city’s towers lit above the Yarra">
+      <div>
+        <small>Thing 2</small>
+        <strong>Living Melbourne</strong>
+        <span>Greater Melbourne in miniature, live. Planes, ships, weather, warnings and the city’s own street counters; trains and trams are on their way.</span>
+        <i aria-hidden="true">→</i>
+      </div>
     </a></li>
   </ul>
 
-  <p class="rest">The other things are on their way. All of them.</p>
+  <p class="rest"><b aria-hidden="true"></b>2 things live. The others are on their way. All of them.</p>
 </main>
 </body>
 </html>
