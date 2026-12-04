@@ -24,7 +24,7 @@ const asos = defineAdapter({
 
 /** Volunteer rain and snow gauges, once a day. Locations are coarsened: they are people's homes. */
 const cocorahs = defineAdapter({
-  id: 'cocorahs',
+  id: 'cocorahs', where: 'boston',
   intervalMs: 60 * 60e3,
   async poll(ctx) {
     const us = (t: number) => { const [y, m, d] = cityDate(t).split('-'); return `${m}/${d}/${y}`; }, now = Date.now();
@@ -48,7 +48,7 @@ const cocorahs = defineAdapter({
 });
 
 const radnet = defineAdapter({
-  id: 'epa-radnet',
+  id: 'epa-radnet', where: 'boston',
   intervalMs: 60 * 60e3,
   async poll(ctx) {
     const y = new Date().getUTCFullYear(), rows = csv(await ctx.text(`https://radnet.epa.gov/cdx-radnet-rest/api/rest/csv/${y}/fixed/MA/BOSTON`, { timeoutMs: 45000 }));
@@ -112,7 +112,7 @@ const openaq = defineAdapter({
 });
 
 const airnow = defineAdapter({
-  id: 'airnow-sites',
+  id: 'airnow-sites', where: 'boston',
   intervalMs: 30 * 60e3,
   requires: ['AIRNOW_API_KEY'],
   async poll(ctx) {
@@ -127,7 +127,7 @@ const airnow = defineAdapter({
 });
 
 const phenocam = defineAdapter({
-  id: 'phenocam',
+  id: 'phenocam', where: 'boston',
   intervalMs: 30 * 60e3,
   async poll(ctx) {
     let cams = ctx.cacheGet<any[]>('cams');

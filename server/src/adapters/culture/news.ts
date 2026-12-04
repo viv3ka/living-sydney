@@ -12,7 +12,7 @@ const FEEDS: [id: string, url: string, who: string, kind: 'news' | 'business', m
 /** Headlines about private tragedies or crimes are not map material. */
 const SKIP = /murder|homicide|shot|shooting|stab|rape|sexual|assault|killed|dies|dead|death|suicide|missing|overdose|arrest|charged|indict|sentenced|convicted|arraign|robb|victim|obituar/i;
 export default FEEDS.map(([id, url, who, kind, min]) => defineAdapter({
-  id,
+  id, where: 'boston',
   intervalMs: min * 60e3,
   async poll(ctx: AdapterContext) {
     const out: CityEvent[] = [];

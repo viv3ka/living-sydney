@@ -144,7 +144,7 @@ const forecast = defineAdapter({
 
 /** Logan daily normals and records give "today is N° above normal" its baseline. */
 const normals = defineAdapter({
-  id: 'climate-normals',
+  id: 'climate-normals', where: 'boston',
   intervalMs: 12 * 3600e3,
   async poll(ctx) {
     if (!US) throw new Error('climate normals come from RCC-ACIS, which covers US stations only');
@@ -204,7 +204,7 @@ const air = defineAdapter({
 const BBOX = { west: -72.4, south: 41.4, east: -69.6, north: 43.4 };
 /** Radar frames as tiles (CORS *) plus single WMS-T images (no CORS header: draw server-side or via proxy). */
 const radar = defineAdapter({
-  id: 'radar',
+  id: 'radar', where: 'boston',
   intervalMs: 4 * 60e3,
   staleAfterMs: 25 * 60e3,
   async poll(ctx) {

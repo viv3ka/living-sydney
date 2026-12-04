@@ -2,7 +2,7 @@ import { defineAdapter, ts } from '../../core/adapter.ts';
 
 /** TSA's typical checkpoint waits at BOS by weekday and hour. A pattern from past weeks, not a live queue. */
 export default defineAdapter({
-  id: 'tsa-waits',
+  id: 'tsa-waits', where: 'boston',
   intervalMs: 12 * 3600e3,
   async poll(ctx) {
     const d = await ctx.json<any>('https://www.tsa.gov/api/checkpoint_waittime/v1/BOS'), days: Record<string, number[]> = {};

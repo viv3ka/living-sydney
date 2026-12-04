@@ -28,7 +28,7 @@ const MODES: Mode[] = ['trains', 'metro', 'lightrail', 'ferries'];
 
 /** Service alerts for every mode, kept to the lines and bus routes that run in the city and to what is in effect now. */
 export default defineAdapter({
-  id: 'tfnsw-alerts',
+  id: 'tfnsw-alerts', where: 'AU-NSW',
   intervalMs: 3 * 60e3,
   requires: ['TFNSW_API_KEY'],
   async poll(ctx) {

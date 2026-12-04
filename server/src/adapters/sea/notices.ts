@@ -140,4 +140,4 @@ const whales = defineAdapter({
   },
 });
 
-export default [msi, aton, whales];
+export default defineAdapter([msi, aton, whales], 'boston');

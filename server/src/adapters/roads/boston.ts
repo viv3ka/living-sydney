@@ -176,4 +176,4 @@ const bikes = defineAdapter({
   },
 });
 
-export default [workzones, advisories, status, sweeping, crashes, bikes];
+export default defineAdapter([workzones, advisories, status, sweeping, crashes, bikes], 'boston');

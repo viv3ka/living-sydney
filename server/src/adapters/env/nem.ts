@@ -70,7 +70,7 @@ async function latest(ctx: AdapterContext, dir: string, prefix: string): Promise
  * almost none of the generators, so nothing is placed on the map.
  */
 export default defineAdapter({
-  id: 'aemo-grid',
+  id: 'aemo-grid', where: 'AU',
   intervalMs: 5 * MIN,
   staleAfterMs: 25 * MIN,
   async poll(ctx) {

@@ -21,7 +21,7 @@ const argo = defineAdapter({
 });
 
 const gliders = defineAdapter({
-  id: 'ocean-gliders',
+  id: 'ocean-gliders', where: 'boston',
   intervalMs: 2 * 3600e3,
   async poll(ctx) {
     if (!IN_US) throw new Error('IOOS gliders are US waters only');

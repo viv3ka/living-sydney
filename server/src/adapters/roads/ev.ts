@@ -4,7 +4,7 @@ import { DAY, HOUR } from './_util.ts';
 
 /** Public EV charging sites (U.S. DOE Alternative Fuels Data Center): all fast chargers plus the larger Level 2 sites. Locations, not live occupancy. */
 const afdc = defineAdapter({
-  id: 'afdc-ev',
+  id: 'afdc-ev', where: 'boston',
   intervalMs: 6 * HOUR,
   optional: ['NREL_API_KEY'],
   async poll(ctx) {

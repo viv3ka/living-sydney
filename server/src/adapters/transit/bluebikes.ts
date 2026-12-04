@@ -7,7 +7,7 @@ let info: Info[] | undefined, infoAt = 0;
 
 /** Bluebikes docks (GBFS). The feed regenerates about once a minute. */
 export default defineAdapter({
-  id: 'bluebikes',
+  id: 'bluebikes', where: 'boston',
   intervalMs: 60e3,
   async poll(ctx) {
     if (!info || Date.now() - infoAt > 6 * 3600e3) {

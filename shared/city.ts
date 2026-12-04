@@ -16,10 +16,12 @@ export interface City {
   region: string;
   /** Words that mark a news or hazard item as local (earthquake titles, for instance). */
   regionWords: string[];
-  /** ISO 3166 country code; US-only services check it. */
+  /** ISO 3166 country code; US-only services check it, and adapters that name it (`where`) load here. */
   country: string;
   /** State or province, as people name it. */
   state: string;
+  /** The state's ISO 3166-2 code ("AU-NSW"): adapters that name it (`where`) load here. */
+  stateCode: string;
   /** IODA (Georgia Tech) region code for internet reachability. */
   iodaRegion: number;
   /** Local networks whose routing is worth watching, e.g. { "AS3": "MIT" }. Empty turns the routing feed off. */
@@ -53,8 +55,6 @@ export interface City {
   carriers?: string[];
   /** Cargo ports, with IMF PortWatch's id and position for each; none turns the port-call feed off. */
   ports?: (LatLon & { name: string; portwatch: string })[];
-  /** Ids of adapters written for another city: they stay in the code but are not loaded here. */
-  retired?: string[];
   /** Where the city's form comes from, as one clause for the About panel. */
   form: string;
   /** This city's own code repository; the About panel links it and its issues when set. */

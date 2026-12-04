@@ -79,7 +79,7 @@ const ebird = defineAdapter({
 const HOME = 'https://website.whoi.edu/robots4whales/';
 /** WHOI's listening buoys and gliders: whale calls heard in the last days, reviewed by an analyst. */
 const whales = defineAdapter({
-  id: 'robots4whales',
+  id: 'robots4whales', where: 'boston',
   intervalMs: 60 * 60e3,
   async poll(ctx) {
     const home = await ctx.text(HOME, { timeoutMs: 40000 }), out: Entity[] = [], ev: CityEvent[] = [], now = Date.now(); let rows = 0;
@@ -108,7 +108,7 @@ const whales = defineAdapter({
 
 /** Volunteers' tree and plant observations, aggregated to show how far autumn or spring has come. */
 const npn = defineAdapter({
-  id: 'usa-npn',
+  id: 'usa-npn', where: 'boston',
   intervalMs: 12 * 3600e3,
   async poll(ctx) {
     const now = Date.now(), d = await ctx.json<any[]>(`https://services.usanpn.org/npn_portal/observations/getSummarizedData.json?start_date=${cityDate(now - 21 * 864e5)}&end_date=${cityDate(now)}&bottom_left_x1=42.15&bottom_left_y1=-71.34&upper_right_x2=42.58&upper_right_y2=-70.74&request_src=public_viewer`, { timeoutMs: 60000 });

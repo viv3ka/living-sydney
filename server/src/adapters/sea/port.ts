@@ -33,7 +33,7 @@ const portwatch = defineAdapter({
 /** Community Boating publishes its flag (the color flown at the dock) as a one-line script used by its own home page. */
 const FLAGS: Record<string, [string, string]> = { G: ['Green flag: light wind, all sailors', '#2e9e4f'], Y: ['Yellow flag: moderate wind, qualified sailors', '#e8b923'], R: ['Red flag: strong wind, experienced sailors only', '#c8342b'], C: ['Closed', '#777777'] };
 const flag = defineAdapter({
-  id: 'charles-river-flag',
+  id: 'charles-river-flag', where: 'boston',
   intervalMs: 15 * 60e3,
   async poll(ctx) {
     const m = /FLAG_COLOR\s*=\s*"(\w)"/.exec(await ctx.text('https://api.community-boating.org/api/flag')), f = FLAGS[m?.[1] ?? ''];
@@ -91,7 +91,7 @@ export function place(t: Trip, secs: number): { lat: number; lon: number; headin
 }
 const feeds = new Map<string, { at: number; feed: Feed }>();
 const ferries = defineAdapter({
-  id: 'harbor-ferry-schedules',
+  id: 'harbor-ferry-schedules', where: 'boston',
   intervalMs: 30e3,
   async poll(ctx) {
     const now = Date.now(), out: Entity[] = [], events: CityEvent[] = []; let got = 0;

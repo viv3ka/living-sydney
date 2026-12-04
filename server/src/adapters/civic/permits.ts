@@ -102,4 +102,4 @@ const somerville = defineAdapter({
     ctx.setEvents(out);
   },
 });
-export default [boston, article80, cambridgeDev, cambridgePermits, somerville];
+export default defineAdapter([boston, article80, cambridgeDev, cambridgePermits, somerville], 'boston');

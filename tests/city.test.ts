@@ -11,20 +11,34 @@ import { LAYERS, layerOfEvent } from '../web/src/live/layers.ts';
 import { Intelligence } from '../server/src/intel/engine.ts';
 import { Store } from '../server/src/core/store.ts';
 import type { CityEvent, Entity } from '../shared/model.ts';
-import { CITY, SOUTHERN } from '../shared/city.ts';
+import { CITY, SOUTHERN, type City } from '../shared/city.ts';
+import { belongsHere, isPlace, type Adapter } from '../server/src/core/adapter.ts';
+
+/** What Sydney loads. Change it only to add or remove a source of Sydney's on purpose. */
+const SYDNEY_SOURCES = ['aemo-grid', 'air-quality', 'aircraft', 'aishub', 'aisstream', 'argo-floats', 'asos', 'astronomy', 'celestrak', 'cloudflare-radar', 'ebird', 'here-flow', 'here-incidents', 'inaturalist', 'ioda', 'jpl-close-approaches', 'livetraffic-hazards', 'nsw-rfs-fire-danger', 'nsw-rfs-incidents', 'nsw-ses-warnings', 'open-charge-map', 'openaq', 'openwaters', 'osm-changesets', 'peeringdb', 'portwatch', 'predicthq', 'purpleair', 'radiosondes', 'ripe-atlas', 'ripestat-bgp', 'sea-mammals', 'sea-state', 'sea-temp', 'seismographs', 'sensor-community', 'space-weather', 'tfnsw-alerts', 'tfnsw-buses', 'tfnsw-ferries', 'tfnsw-lightrail', 'tfnsw-metro', 'tfnsw-trains', 'ticketmaster', 'tomtom-flow', 'tomtom-incidents', 'usgs-earthquakes', 'weather-forecast', 'weather-now', 'wikipedia-edits', 'wspr'];
 
 describe('registry', async () => {
-  // every adapter in the code, including those this city's config retires; their records wait in registry/boston
-  const reg = loadRegistry(), old = loadRegistry('boston'), ad = await loadAdapters(undefined, { all: true });
+  // every adapter in the code, wherever it belongs: Boston's wait in the code as models, their records in registry/boston
+  const reg = loadRegistry(), ad = await loadAdapters(undefined, { all: true }), here = await loadAdapters(), on = (a: Adapter) => [a.where ?? []].flat();
+  // where each adapter may be described: the cities defined in shared/cities, and Boston's archive
+  const homes = [...readdirSync(ROOT + 'shared/cities').filter((f) => f.endsWith('.json')).map((f) => JSON.parse(readFileSync(ROOT + 'shared/cities/' + f, 'utf8')) as City), { id: 'boston', stateCode: 'US-MA', country: 'US' }];
+  const records = new Map(homes.map((c) => [c.id, new Set(loadRegistry(c.id).map((r) => r.id))]));
   it('has unique ids and required fields', () => { expect(new Set(reg.map((r) => r.id)).size).toBe(reg.length); const bad = reg.filter((r) => !r.name || !r.provider || !r.license || !['live', 'near-real-time', 'scheduled', 'historical', 'static', 'simulated'].includes(r.class) || !['integrated', 'needs-key', 'baked', 'verified', 'restricted', 'unavailable', 'rejected'].includes(r.status)); expect(bad.map((r) => r.id)).toEqual([]); });
-  it('describes every adapter, the retired ones in the archive', () => { const ids = new Set(reg.map((r) => r.id)), was = new Set(old.map((r) => r.id)), gone = new Set(CITY.retired ?? []); expect(ad.filter((a) => !(gone.has(a.id) ? was : ids).has(a.id)).map((a) => a.id)).toEqual([]); });
-  it('keeps no record of a retired adapter in the live registry', () => { const gone = new Set(CITY.retired ?? []); expect(reg.filter((r) => gone.has(r.id)).map((r) => r.id)).toEqual([]); });
+  it('describes every adapter in the registry of a place it belongs to', () => { const fits = (a: Adapter, c: { id: string; stateCode: string; country: string }) => !on(a).length || on(a).some((p) => [c.id, c.stateCode, c.country].includes(p)); expect(ad.filter((a) => !homes.some((c) => fits(a, c) && records.get(c.id)!.has(a.id))).map((a) => a.id)).toEqual([]); });
+  // A public city's registry describes every adapter it loads (the Sources panel lists the registry). A city still being built
+  // is shown what is missing instead; add it to PUBLIC when it goes live.
+  const PUBLIC = ['sydney'], missing = here.filter((a) => !records.get(CITY.id)!.has(a.id)).map((a) => a.id);
+  if (PUBLIC.includes(CITY.id) || !missing.length) it('describes every adapter it loads', () => expect(missing).toEqual([]));
+  else it.todo(`describes every adapter it loads: ${missing.length} have no record in registry/${CITY.id} yet (${missing.join(', ')})`);
+  // Sydney is live: an adapter added for another city that forgets to say where it belongs would load here too
+  it.runIf(CITY.id === 'sydney')('loads the sources Sydney ran on 4 December 2026, and no others', () => expect(here.map((a) => a.id).sort()).toEqual(SYDNEY_SOURCES));
+  it('keeps no record of an adapter that belongs elsewhere', () => { const away = new Set(ad.filter((a) => !belongsHere(a)).map((a) => a.id)); expect(reg.filter((r) => away.has(r.id)).map((r) => r.id)).toEqual([]); });
   it('never claims an integration that has no adapter', () => { const ids = new Set(ad.map((a) => a.id)); expect(reg.filter((r) => r.status === 'integrated' && !ids.has(r.id) && !ids.has((r.adapter ?? '').split(/[\s,\n]/)[0])).map((r) => r.id)).toEqual([]); });
   it('requires keys for everything marked needs-key', () => { expect(reg.filter((r) => r.status === 'needs-key').map((r) => r.id).filter((id) => { const a = ad.find((x) => x.id === id); return a && !a.requires?.length; })).toEqual([]); });
-  it('retires only adapters that exist, and leaves them unloaded', async () => {
-    const ids = new Set(ad.map((a) => a.id)), here = new Set((await loadAdapters()).map((a) => a.id));
-    expect((CITY.retired ?? []).filter((id) => !ids.has(id))).toEqual([]);
-    expect((CITY.retired ?? []).filter((id) => here.has(id))).toEqual([]);
+  it('names the places adapters belong to as a city id, a state code or a country code', () => expect(ad.filter((a) => !on(a).every(isPlace)).map((a) => a.id)).toEqual([]));
+  it('loads no adapter written for Boston, and New South Wales\'s only in New South Wales', () => {
+    expect(here.filter((a) => on(a).includes('boston')).map((a) => a.id)).toEqual([]);
+    expect(here.filter((a) => on(a).includes('AU-NSW')).length > 0).toBe(CITY.stateCode === 'AU-NSW');
   });
   it('polls no faster than every 4 seconds', () => expect(ad.filter((a) => a.poll && a.intervalMs < 4000).map((a) => a.id)).toEqual([]));
 });

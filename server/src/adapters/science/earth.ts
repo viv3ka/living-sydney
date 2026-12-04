@@ -27,7 +27,7 @@ const quakes = defineAdapter({
 });
 
 const tsunami = defineAdapter({
-  id: 'tsunami',
+  id: 'tsunami', where: 'boston',
   intervalMs: 5 * 60e3,
   async poll(ctx) {
     if (!IN_US) throw new Error('tsunami bulletins are filtered for the US East Coast only');

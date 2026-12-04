@@ -116,4 +116,4 @@ const ses = defineAdapter({
   },
 });
 
-export default [fires, danger, ses];
+export default defineAdapter([fires, danger, ses], 'AU-NSW');

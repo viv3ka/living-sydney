@@ -125,4 +125,4 @@ export default defineAdapter([
       ctx.setEvents([...seen.values()]);
     },
   },
-]);
+], 'boston');

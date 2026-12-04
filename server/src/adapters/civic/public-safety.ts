@@ -133,4 +133,4 @@ const ipaws = defineAdapter({
     ctx.setEvents(out.slice(0, 40));
   },
 });
-export default [bpd, bfd, cambridge, somerville, nws, ipaws];
+export default defineAdapter([bpd, bfd, cambridge, somerville, nws, ipaws], 'boston');

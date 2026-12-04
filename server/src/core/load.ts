@@ -2,25 +2,26 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { SourceRecord } from '../../../shared/model.ts';
-import type { Adapter } from './adapter.ts';
+import { belongsHere, isPlace, type Adapter } from './adapter.ts';
 import { CITY } from '../../../shared/city.ts';
 import { ROOT } from './paths.ts';
 
 export { ROOT };
 
 /** Every .ts under adapters/ that default-exports adapters is picked up. Files starting with _ are helpers.
- *  Adapters the city lists as `retired` (written for another city) are left out unless `all` is set. */
+ *  Adapters that belong elsewhere (`where`: another city, state or country) are left out unless `all` is set. */
 export async function loadAdapters(only?: RegExp, { all = false } = {}): Promise<Adapter[]> {
-  const retired = new Set(all ? [] : (CITY.retired ?? []));
   const dir = join(ROOT, 'server/src/adapters'), out: Adapter[] = [], seen = new Set<string>();
   for (const f of readdirSync(dir, { recursive: true }) as string[]) {
     if (!f.endsWith('.ts') || /(^|[\\/])_|\.test\.ts$/.test(f)) continue;
     try {
       const m = await import(pathToFileURL(join(dir, f)).href);
       for (const a of [m.default].flat().filter(Boolean) as Adapter[]) {
-        if ((only && !only.test(a.id)) || retired.has(a.id)) continue;
         if (seen.has(a.id)) { console.error(`duplicate adapter id ${a.id} in ${f}`); continue; }
-        seen.add(a.id); out.push(a);
+        seen.add(a.id);
+        for (const p of [a.where ?? []].flat()) if (!isPlace(p)) console.error(`adapter ${a.id}: where '${p}' is not a city id, state code or country code`);
+        if ((only && !only.test(a.id)) || (!all && !belongsHere(a))) continue;
+        out.push(a);
       }
     } catch (e) { console.error(`adapter ${f} failed to load:`, e); }
   }

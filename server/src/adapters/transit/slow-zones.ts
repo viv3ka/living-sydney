@@ -4,7 +4,7 @@ import { network } from './_mbta.ts';
 
 /** Stretches of the T running slower than their own baseline, as computed nightly by TransitMatters from MBTA performance data. */
 export default defineAdapter({
-  id: 'transit-slow-zones',
+  id: 'transit-slow-zones', where: 'boston',
   intervalMs: 6 * 3600e3,
   optional: ['MBTA_API_KEY'],
   async poll(ctx) {

@@ -13,7 +13,7 @@ const OCC = ['EMPTY', 'MANY_SEATS_AVAILABLE', 'FEW_SEATS_AVAILABLE', 'STANDING_R
 const routes = new Map<string, { at: number; r: Record<string, GtfsRoute> }>();
 
 export default defineAdapter({
-  id: 'passio-shuttles',
+  id: 'passio-shuttles', where: 'boston',
   intervalMs: 15e3,
   staleAfterMs: 90e3,
   async poll(ctx) {

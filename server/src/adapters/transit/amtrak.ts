@@ -8,7 +8,7 @@ const DIR: Record<string, number> = { N: 0, NE: 45, E: 90, SE: 135, S: 180, SW: 
  * locations should send people to Amtraker.com instead, so this stays off until whoever runs the site has cleared it.
  */
 export default defineAdapter({
-  id: 'amtrak',
+  id: 'amtrak', where: 'US',
   intervalMs: 60e3,
   requires: ['AMTRAKER_PERMISSION'],
   async poll(ctx) {
