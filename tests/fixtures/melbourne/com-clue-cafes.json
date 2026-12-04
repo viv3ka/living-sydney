@@ -1,0 +1,45 @@
+{
+ "total_count": 66356,
+ "results": [
+  {
+   "census_year": "2024",
+   "block_id": 1,
+   "property_id": "611394",
+   "base_property_id": "611394",
+   "building_address": "545-557 Flinders Street MELBOURNE VIC 3000",
+   "clue_small_area": "Melbourne (CBD)",
+   "trading_name": "Noulboo Korean chicken & pork",
+   "business_address": "551 Flinders Street MELBOURNE VIC 3000",
+   "industry_anzsic4_code": "4511",
+   "industry_anzsic4_description": "Cafes and Restaurants",
+   "seating_type": "Seats - Indoor",
+   "number_of_seats": 46,
+   "longitude": 144.956518441,
+   "latitude": -37.82099397,
+   "location": {
+    "lon": 144.956518441,
+    "lat": -37.82099397
+   }
+  },
+  {
+   "census_year": "2024",
+   "block_id": 4,
+   "property_id": "104034",
+   "base_property_id": "104034",
+   "building_address": "Flinders Street Railway Station 207-361 Flinders Street MELBOURNE VIC 3000",
+   "clue_small_area": "Melbourne (CBD)",
+   "trading_name": "Boost Juice",
+   "business_address": "Lot 920, 241 Flinders Street MELBOURNE VIC 3000",
+   "industry_anzsic4_code": "4129",
+   "industry_anzsic4_description": "Other Specialised Food Retailing",
+   "seating_type": "Seats - Outdoor",
+   "number_of_seats": 4,
+   "longitude": 144.965469605,
+   "latitude": -37.81866337,
+   "location": {
+    "lon": 144.965469605,
+    "lat": -37.81866337
+   }
+  }
+ ]
+}

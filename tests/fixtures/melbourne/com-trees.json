@@ -1,0 +1,89 @@
+{
+ "total_count": 82064,
+ "results": [
+  {
+   "com_id": "1942600",
+   "common_name": "Drooping sheoak",
+   "scientific_name": "Allocasuarina verticillata",
+   "genus": "Allocasuarina",
+   "family": "Casuarinaceae",
+   "diameter_breast_height": null,
+   "year_planted": "2025",
+   "date_planted": "2025-12-08",
+   "age_description": "Unestablished",
+   "useful_life_expectency": "> 41 years",
+   "useful_life_expectency_value": 50,
+   "precinct": "West Melbourne",
+   "located_in": "Street",
+   "uploaddate": null,
+   "coordinatelocation": {
+    "lon": 144.91674898,
+    "lat": -37.79892302
+   },
+   "latitude": -37.79892302,
+   "longitude": 144.916749,
+   "easting": "316587.69",
+   "northing": "5814450.37",
+   "geolocation": {
+    "lon": 144.91674898,
+    "lat": -37.79892302
+   }
+  },
+  {
+   "com_id": "1942602",
+   "common_name": "River bottlebrush",
+   "scientific_name": "Callistemon sieberi",
+   "genus": "Callistemon",
+   "family": "Myrtaceae",
+   "diameter_breast_height": null,
+   "year_planted": "2025",
+   "date_planted": "2025-12-08",
+   "age_description": "Unestablished",
+   "useful_life_expectency": "> 41 years",
+   "useful_life_expectency_value": 50,
+   "precinct": "West Melbourne",
+   "located_in": "Street",
+   "uploaddate": null,
+   "coordinatelocation": {
+    "lon": 144.91671174,
+    "lat": -37.79899419
+   },
+   "latitude": -37.79899419,
+   "longitude": 144.9167117,
+   "easting": "316584.59",
+   "northing": "5814442.4",
+   "geolocation": {
+    "lon": 144.91671174,
+    "lat": -37.79899419
+   }
+  },
+  {
+   "com_id": "1942688",
+   "common_name": "Woolly teatree",
+   "scientific_name": "Leptospermum lanigerum",
+   "genus": "Leptospermum",
+   "family": "Myrtaceae",
+   "diameter_breast_height": null,
+   "year_planted": "2025",
+   "date_planted": "2025-12-08",
+   "age_description": "Unestablished",
+   "useful_life_expectency": "> 41 years",
+   "useful_life_expectency_value": 50,
+   "precinct": "West Melbourne",
+   "located_in": "Street",
+   "uploaddate": null,
+   "coordinatelocation": {
+    "lon": 144.9162325,
+    "lat": -37.79960487
+   },
+   "latitude": -37.79960487,
+   "longitude": 144.9162325,
+   "easting": "316543.91",
+   "northing": "5814373.69",
+   "geolocation": {
+    "lon": 144.9162325,
+    "lat": -37.79960487
+   }
+  }
+ ]
+}
