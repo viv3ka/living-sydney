@@ -34,6 +34,14 @@
     { "name": "Port Botany", "portwatch": "port161", "lat": -33.9815, "lon": 151.2159 },
     { "name": "Port of Sydney", "portwatch": "port1243", "lat": -33.8532, "lon": 151.1856 }
   ],
+  "carriers": [
+    "QFA", "QLK", "QJE", "UTY", "JST", "VOZ", "RXA", "FRE",
+    "ANZ", "FJI", "ANG", "ACI", "AVN", "RON",
+    "SIA", "TGW", "CPA", "CRK", "MAS", "XAX", "MXD", "THA", "GIA", "BTK", "PAL", "CEB", "HVN", "VJC", "JAL", "ANA", "KAL", "AAR", "TWB",
+    "CCA", "CES", "CSN", "CHH", "CSC", "CXA", "CBJ", "DKH", "CAL", "AIC", "ALK",
+    "UAE", "QTR", "ETD", "THY", "BAW", "UAL", "DAL", "AAL", "HAL", "ACA", "LAN",
+    "TFR", "AWK", "TMN", "FDX", "UPS", "GTI", "PAC", "CKS", "AHK", "SQC"
+  ],
   "retired": [
     "faa-nas", "faa-atis", "faa-tfr", "pireps", "tsa-waits", "boston-311", "cambridge-311", "somerville-311", "boston-special-events",
     "boston-one-time-entertainment", "boston-new-businesses", "boston-food-trucks", "boston-public-notices", "boston-legistar",

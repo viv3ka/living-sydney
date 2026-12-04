@@ -5,7 +5,7 @@
     "provider": "adsb.fi / adsb.lol",
     "category": "aviation",
     "docs": "https://github.com/adsbfi/opendata",
-    "endpoint": "https://opendata.adsb.fi/api/v3/lat/-33.946/lon/151.177/dist/60",
+    "endpoint": "https://opendata.adsb.fi/api/v3/lat/-33.85/lon/150.84/dist/60",
     "dataType": "ADS-B/MLAT aircraft states JSON",
     "coverage": "60 nm around YSSY (global service)",
     "auth": "none",

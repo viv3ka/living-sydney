@@ -1,0 +1,27 @@
+import { describe, expect, it } from 'vitest';
+import { CARRIERS, carrierFlight } from '../server/src/adapters/air/_privacy.ts';
+import { REACH } from '../server/src/adapters/air/aircraft.ts';
+import { distM } from '../server/src/core/adapter.ts';
+import { BOUNDS } from '../shared/model.ts';
+import { CITY } from '../shared/city.ts';
+
+/** An aircraft as the providers send it: the callsign padded to eight characters. */
+const ac = (flight: string) => ({ hex: '7c6b2f', flight: flight.padEnd(8) });
+
+describe('aircraft from a source with no owner or privacy data', () => {
+  it('shows the airlines that fly through Sydney', () => { for (const c of ['QFA432', 'JST501', 'VOZ815', 'QLK204D', 'RXA6117', 'ANZ102', 'UAE414', 'FDX5071']) expect(carrierFlight(ac(c)), c).toBe(true); });
+  it('hides air ambulances, police, the air force and their contractors', () => { for (const c of ['AM262', 'POL30', 'RSCU201', 'ASY442', 'ENVY11', 'FD286', 'PFY7410']) expect(carrierFlight(ac(c)), c).toBe(false); });
+  it('hides anything flying under its registration', () => { for (const c of ['VHZXQ', 'ZKOKA', 'N628TS', '']) expect(carrierFlight(ac(c)), c).toBe(false); });
+  it('lists each carrier once, by ICAO code, and none of Boston’s own', () => {
+    const l = CITY.carriers ?? []; expect(l.length).toBeGreaterThan(40); expect(new Set(l).size).toBe(l.length);
+    for (const c of l) expect(c).toMatch(/^[A-Z]{3}$/);
+    for (const c of ['JBU', 'SWA', 'RPA']) expect(CARRIERS.has(c), c).toBe(false);
+  });
+});
+
+describe('the aircraft search', () => {
+  it('reaches every corner of the map with at least 20 nautical miles to spare', () => {
+    for (const [lat, lon] of [[BOUNDS.north, BOUNDS.west], [BOUNDS.north, BOUNDS.east], [BOUNDS.south, BOUNDS.west], [BOUNDS.south, BOUNDS.east]]) expect(REACH.nm - distM(REACH.lat, REACH.lon, lat, lon) / 1852).toBeGreaterThanOrEqual(20);
+    expect(REACH.nm).toBeLessThanOrEqual(250);
+  });
+});

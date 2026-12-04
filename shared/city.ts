@@ -46,6 +46,9 @@ export interface City {
   fireDistrict?: string;
   /** Public transport operator, as people would name it. */
   transit: string;
+  /** Airlines and cargo carriers with services through the airport, by ICAO code: the only aircraft shown when a source says
+   *  nothing of owners or privacy flags (adsb.lol). Leave out any operator that also flies ambulance, police or military work. */
+  carriers?: string[];
   /** Cargo ports, with IMF PortWatch's id and position for each; none turns the port-call feed off. */
   ports?: (LatLon & { name: string; portwatch: string })[];
   /** Ids of adapters written for another city: they stay in the code but are not loaded here. */

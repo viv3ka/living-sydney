@@ -53,7 +53,6 @@ Small repairs to adapters that already run:
 - **Launches.** Show launches from Australia and New Zealand as regional news, not as something to look for in the sky
   (`launch-library-sydney`).
 - **Wikipedia edits.** The city-centre tile saturates at 500 articles; use more, smaller tiles.
-- **Aircraft fallback.** `air/_privacy.ts` lists the carriers seen at Boston; adsb.lol needs Sydney's before a public deployment.
 - **Meteor showers.** Eta Aquariids and Southern delta Aquariids are in; add the far-southern showers (alpha Centaurids,
   Puppid-Velids) if wanted.
 

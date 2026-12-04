@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { CITY } from '../../../../shared/city.ts';
 
 /** Readsb record as served by adsb.fi / adsb.lol (only the fields we touch). */
 export interface Ac {
@@ -38,10 +39,11 @@ export function withhold(a: Ac): string | undefined {
 
 /** Airline or fractional-fleet style callsign (JBU68), as opposed to a registration. */
 export const AIRLINE = /^([A-Z]{3})(\d{1,4}[A-Z]{0,2})$/;
-/** Scheduled and cargo carriers seen at Boston: the only ones shown when a source lacks owner and privacy data. */
-export const CARRIERS = new Set(('JBU DAL AAL UAL SWA ASA NKS FFT HAL RPA EDV JIA ENY GJS SKW ASH PDT QXE KAP TCN MXY VXP SCX ACA JZA ROU WJA POE ' +
-  'BAW VIR AFR KLM DLH SWR AUA BEL IBE TAP EIN ICE SAS FIN LOT ITY AZA DLA AEA THY UAE QTR ETD ELY JAL KAL HAL AMX CMP AVA LAN TAM GTI FDX UPS CLX GEC ' +
-  'ISR ETH RAM TVF CFG NBT PGT SIA CPA CSN CES CHH HVN SVA EVA ANA').split(' '));
+/** Scheduled and cargo carriers that serve the city's airport (`carriers` in shared/city.json): the only ones shown when a
+ *  source lacks owner and privacy data. */
+export const CARRIERS = new Set(CITY.carriers ?? []);
+/** A listed carrier's flight, by its callsign: all that may be shown from a source with no owner or privacy data. */
+export const carrierFlight = (a: Ac) => { const call = a.flight?.trim() ?? ''; return AIRLINE.test(call) && CARRIERS.has(call.slice(0, 3)); };
 
 /** Private aircraft get a salted id so neither the registration nor the ICAO address is published. */
 const salt = randomBytes(16);

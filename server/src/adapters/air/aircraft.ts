@@ -1,12 +1,16 @@
 import { defineAdapter, distM, FT, HttpError, MPS_PER_KNOT, ts, type AdapterContext } from '../../core/adapter.ts';
-import { inBounds, type Entity } from '../../../../shared/model.ts';
-import { AIRLINE, CARRIERS, isHeli, privateId, withhold, type Ac } from './_privacy.ts';
+import { BOUNDS, inBounds, type Entity } from '../../../../shared/model.ts';
+import { AIRLINE, carrierFlight, isHeli, privateId, withhold, type Ac } from './_privacy.ts';
 import { airlineName, route, warm } from './_routes.ts';
 import { AIRPORT, classify, RunwayLog } from './_runways.ts';
 import { CITY } from '../../../../shared/city.ts';
 
-const AT = `${CITY.center.lat.toFixed(2)}/${CITY.center.lon.toFixed(2)}`;
-const FI = `https://opendata.adsb.fi/api/v3/lat/${AT.replace('/', '/lon/')}/dist/60`, LOL = `https://api.adsb.lol/v2/point/${AT}/60`;
+/** One circle for both providers, in their unit, nautical miles: centred on the map and reaching 25 past its corners, so traffic
+ *  is picked up before it comes over the edge on any side. Both providers stop at 250. */
+const MID = { lat: (BOUNDS.south + BOUNDS.north) / 2, lon: (BOUNDS.west + BOUNDS.east) / 2 };
+export const REACH = { ...MID, nm: Math.min(250, Math.ceil((distM(MID.lat, MID.lon, BOUNDS.north, BOUNDS.east) / 1852 + 25) / 5) * 5) };
+const AT = `${REACH.lat.toFixed(2)}/${REACH.lon.toFixed(2)}`;
+const FI = `https://opendata.adsb.fi/api/v3/lat/${AT.replace('/', '/lon/')}/dist/${REACH.nm}`, LOL = `https://api.adsb.lol/v2/point/${AT}/${REACH.nm}`;
 /** adsb.lol allows 500 requests a day without a key (1,000 with a free one). */
 const LOL_EVERY = { keyless: 175e3, keyed: 90e3 };
 /** GPS height minus sea-level height around the city (geoid undulation, metres). */
@@ -61,7 +65,7 @@ export default defineAdapter({
       if (a.lat == null || a.lon == null) continue;
       const ground = a.alt_baro === 'ground', age = a.seen_pos ?? 0;
       if (age > (ground ? 120 : 60)) continue;
-      if (via === 'adsb.lol' ? withhold(a) || !(cleared.has(a.hex) || CARRIERS.has(a.flight?.slice(0, 3) ?? '') && AIRLINE.test(a.flight?.trim() ?? '')) : withhold(a)) { withheld++; cleared.delete(a.hex); continue; }
+      if (via === 'adsb.lol' ? withhold(a) || !(cleared.has(a.hex) || carrierFlight(a)) : withhold(a)) { withheld++; cleared.delete(a.hex); continue; }
       if (via === 'adsb.fi') cleared.set(a.hex, t0);
       const t = now - age * 1000, call = a.flight?.trim() || undefined, airline = call && AIRLINE.test(call) ? call : undefined;
       const alt = ground ? (distM(a.lat, a.lon, AIRPORT.lat, AIRPORT.lon) < 4000 ? AIRPORT.elevationM : undefined)
