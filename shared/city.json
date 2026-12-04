@@ -40,7 +40,7 @@
     "SIA", "TGW", "CPA", "CRK", "MAS", "XAX", "MXD", "THA", "GIA", "BTK", "PAL", "CEB", "HVN", "VJC", "JAL", "ANA", "KAL", "AAR", "TWB",
     "CCA", "CES", "CSN", "CHH", "CSC", "CXA", "CBJ", "DKH", "CAL", "AIC", "ALK",
     "UAE", "QTR", "ETD", "THY", "BAW", "UAL", "DAL", "AAL", "HAL", "ACA", "LAN",
-    "TFR", "AWK", "TMN", "FDX", "UPS", "GTI", "PAC", "CKS", "AHK", "SQC"
+    "AWK", "TMN", "FDX", "UPS", "GTI", "PAC", "CKS", "AHK", "SQC"
   ],
   "retired": [
     "faa-nas", "faa-atis", "faa-tfr", "pireps", "tsa-waits", "boston-311", "cambridge-311", "somerville-311", "boston-special-events",
