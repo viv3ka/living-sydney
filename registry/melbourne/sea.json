@@ -21,11 +21,7 @@
       "result": "Not requested: the same service and terms as Sydney’s record of it; only the box or point changes, and no key is held."
     },
     "limitations": "Only for people who run and share an AIS receiver; Open Waters already relays AISHub.",
-    "replaces": [
-      "aishub"
-    ],
-    "match": "same-source",
-    "adapterWork": "none: the same adapter with Melbourne’s settings"
+    "adapter": "server/src/adapters/sea/ais.ts"
   },
   {
     "id": "aisstream",
@@ -71,17 +67,13 @@
     "observedLatency": "1.2 s",
     "license": "Free personal use, beta, no SLA. Volunteer-receiver data CC0, the aggregate ODbL; partner data credited per source: Open Waters AIS (openwaters.io/ais), AISHub (aishub.net), aisstream.io. Not for navigation",
     "class": "live",
-    "status": "verified",
+    "status": "integrated",
     "tested": {
       "at": "2026-12-04",
-      "result": "HTTP 200: 83 vessels seen in the last hour in the bay and the Heads (for example the pilot boat PV Griffiths at 25 kn off Point Lonsdale, source aishub)."
+      "result": "Probed with CITY=melbourne at about 17:25 AEDT: ok; 89 vessels in ocean.ships, from tugs at Geelong to cargo ships moored in the bay."
     },
     "limitations": "Free personal use, beta, no SLA. Ferries (Port Phillip Ferries, the Westgate Punt, Searoad) appear only here, since Victoria publishes no ferry feed.",
-    "replaces": [
-      "openwaters"
-    ],
-    "match": "same-source",
-    "adapterWork": "none; ocean.ships in the city definition. Without a TfNSW-style ferry feed, Port Phillip Ferries and the Westgate Punt appear only through AIS."
+    "adapter": "server/src/adapters/sea/ais.ts"
   },
   {
     "id": "portwatch",
@@ -99,16 +91,12 @@
     "observedLatency": "newest day 2026-11-27 (7 days)",
     "license": "IMF terms; attribute IMF PortWatch",
     "class": "scheduled",
-    "status": "verified",
+    "status": "integrated",
     "tested": {
       "at": "2026-12-04",
-      "result": "HTTP 200. The ports database gives port729 Melbourne (-37.8282, 144.9176, LOCODE AU MEL, 1,962 vessels a year, half of them container ships) and port383 Geelong (-38.0953, 144.3654, AU GEX, outside the map to the west); also port1391 Western Port (-38.3074, 145.2125, south of the map). Daily rows to 2026-11-27: Melbourne 30 calls in the week (15 container, 7 vehicle carriers), Geelong 9 (5 tankers)."
+      "result": "Probed with CITY=melbourne at about 17:25 AEDT: ok; the week to 27 November: Port of Melbourne 30 cargo calls (15 container ships, 7 vehicle carriers, 3 tankers, 3 bulk, 2 general cargo), Geelong 9."
     },
     "limitations": "Cargo ships only; cruise ships at Station Pier are not counted. Geelong (port383) lies outside the map.",
-    "replaces": [
-      "portwatch"
-    ],
-    "match": "same-source",
-    "adapterWork": "none; ports in the city definition"
+    "adapter": "server/src/adapters/sea/port.ts"
   }
 ]

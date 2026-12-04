@@ -3,22 +3,54 @@
   "name": "Living Melbourne",
   "place": "Melbourne",
   "region": "Greater Melbourne",
-  "regionWords": ["Melbourne", "Victoria"],
+  "regionWords": ["Melbourne", "Victoria", "Port Phillip", "Mornington Peninsula", "Dandenong Ranges", "Geelong"],
   "country": "AU",
   "state": "Victoria",
   "stateCode": "AU-VIC",
-  "networks": {},
+  "iodaRegion": 175,
+  "networks": {
+    "AS7575": "AARNet", "AS10148": "University of Melbourne", "AS56132": "Monash University", "AS135893": "La Trobe University",
+    "AS136247": "Victoria University", "AS55304": "Melbourne Airport"
+  },
   "center": { "lat": -37.8136, "lon": 144.9631 },
   "bounds": { "south": -38.16, "west": 144.60, "north": -37.58, "east": 145.40 },
   "timeZone": "Australia/Melbourne",
   "locale": "en-AU",
   "units": "metric",
-  "airport": { "name": "Melbourne Airport", "icao": "YMML", "lat": -37.6733, "lon": 144.8433, "elevationM": 132, "runways": [] },
+  "airport": { "name": "Melbourne Airport", "icao": "YMML", "lat": -37.6733, "lon": 144.8433, "elevationM": 132, "runways": [
+    ["16", -37.6532, 144.8350, "34", -37.6858, 144.8410],
+    ["09", -37.6607, 144.8223, "27", -37.6623, 144.8480]
+  ] },
+  "geoidM": 5,
+  "carriers": [
+    "QFA", "VOZ", "JST", "QLK", "RXA", "ANZ", "QJE", "JTE", "TGW", "SIA", "UAE", "QTR", "TFX", "CPA", "MAS", "TMN", "CES",
+    "XAX", "ETD", "GIA", "FJI", "CSN", "ALK", "ANO", "PAL", "UAL", "GTI", "THA", "AWK", "CSC", "CCA", "RBA", "IDX", "ACI",
+    "AIC", "AVN", "HVN", "MXD", "JAL", "CRK", "CBJ", "VJC", "UTY", "SQC", "AAR", "MAU", "THY", "TAX", "AWQ", "FIN", "CSH",
+    "CXA", "CEB", "CHH", "CSZ", "CAL", "DKH", "DAL", "BTK", "LAN", "PAC", "PHA", "RON", "AAL", "AHK", "ANG", "CKS", "BAW"
+  ],
+  "ports": [
+    { "name": "Port of Melbourne", "portwatch": "port729", "lat": -37.8282, "lon": 144.9176 },
+    { "name": "Geelong", "portwatch": "port383", "lat": -38.0953, "lon": 144.3654 }
+  ],
+  "ocean": {
+    "name": "Bass Strait off Port Phillip Heads",
+    "near": { "south": -38.70, "west": 144.30, "north": -38.30, "east": 145.10 },
+    "ships": { "south": -38.40, "west": 144.30, "north": -37.78, "east": 145.15 },
+    "region": { "south": -46.0, "west": 138.0, "north": -38.0, "east": 150.0 }
+  },
+  "harbour": {
+    "name": "Port Phillip", "lat": -37.8657, "lon": 144.9165,
+    "tideAt": { "lat": -38.30, "lon": 144.62 }, "tideLagMin": 229, "tideLagLowMin": 260, "tideRange": 0.34,
+    "inner": { "name": "Hobsons Bay", "south": -37.885, "west": 144.89, "north": -37.835, "east": 144.985 }
+  },
   "radioGrid": "QF22",
   "nemRegion": "VIC1",
+  "searchHint": "Try “Flinders Street”, “St Kilda”, “QFA” or “beach”.",
   "credits": [
     "Aircraft: ", ["adsb.fi", "https://adsb.fi/"], " and ", ["adsb.lol", "https://adsb.lol/"], " (ODbL). Weather: ", ["Open-Meteo", "https://open-meteo.com/"],
-    " (CC BY 4.0). Electricity: ", ["AEMO", "https://aemo.com.au/"], ". Code: based on ",
+    " (CC BY 4.0). Air and swimming water: © State Government of Victoria (", ["EPA Victoria", "https://www.epa.vic.gov.au/check-air-and-water-quality"],
+    ", CC BY 4.0). Electricity: ", ["AEMO", "https://aemo.com.au/"], ". Science: ", ["iNaturalist", "https://www.inaturalist.org/"],
+    ", CelesTrak, IODA, RIPE NCC. Sea: NOAA CoastWatch, ", ["IMF PortWatch", "https://portwatch.imf.org/"], ". Code: based on ",
     ["Living Boston", "https://github.com/RealMithrandir/living-boston"], " (MIT)."
   ],
   "opening": { "lat": -37.8136, "lon": 144.9631, "dist": 4300, "az": 20, "tilt": 24 },

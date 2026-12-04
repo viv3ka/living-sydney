@@ -15,17 +15,13 @@
     "observedLatency": null,
     "license": "open, cite Argo (as commonly published by the provider; terms not re-read in this test)",
     "class": "near-real-time",
-    "status": "verified",
+    "status": "integrated",
     "tested": {
       "at": "2026-12-04",
-      "result": "HTTP 200: 17 positions from 11 floats in the last 15 days in -46..-38, 138..150 (Bass Strait itself is too shallow for floats)."
+      "result": "Probed with CITY=melbourne at about 17:25 AEDT: ok; 11 floats in ocean.region."
     },
     "limitations": "Surface about every 10 days; positions can be two weeks old. Positions up to two weeks old.",
-    "replaces": [
-      "argo-floats"
-    ],
-    "match": "same-source",
-    "adapterWork": "none; ocean.region as given"
+    "adapter": "server/src/adapters/science/ocean.ts"
   },
   {
     "id": "astronomy",
@@ -43,17 +39,13 @@
     "observedLatency": null,
     "license": "own computation",
     "class": "scheduled",
-    "status": "verified",
+    "status": "integrated",
     "tested": {
       "at": "2026-12-04",
-      "result": "Own computation from the city’s centre and time zone (Australia/Melbourne); nothing to fetch."
+      "result": "Probed with CITY=melbourne at about 17:25 AEDT: ok; Melbourne’s sky, the new moon of 9 December and the Geminids of 14 December."
     },
     "limitations": "Moon 0.02 degree, planets a few arcminutes; planet magnitudes rough. Rank meteor showers by radiant altitude at -37.8.",
-    "replaces": [
-      "astronomy"
-    ],
-    "match": "same-source",
-    "adapterWork": "none: the same adapter with Melbourne’s settings"
+    "adapter": "server/src/adapters/science/sky.ts"
   },
   {
     "id": "bom-marine-warnings-vic",
@@ -99,17 +91,13 @@
     "observedLatency": null,
     "license": "free, credit CelesTrak (as commonly published by the provider; terms not re-read in this test)",
     "class": "live",
-    "status": "verified",
+    "status": "integrated",
     "tested": {
       "at": "2026-12-04",
-      "result": "Not requested: global elements; positions are computed for the city’s centre."
+      "result": "Probed with CITY=melbourne at about 17:25 AEDT: ok; 4 satellites above the horizon of 159 tracked, 7 passes, the ISS visible at 11:45 pm."
     },
     "limitations": "Basis is estimated. Near-Earth orbits only. Elements refreshed every 6 h (limit 1 per 2 h). Reboosts shift passes by seconds to minutes until new elements arrive. Observer location only changes.",
-    "replaces": [
-      "celestrak"
-    ],
-    "match": "same-source",
-    "adapterWork": "none: the same adapter with Melbourne’s settings"
+    "adapter": "server/src/adapters/science/sky.ts"
   },
   {
     "id": "cloudflare-radar",
@@ -133,11 +121,7 @@
       "result": "Not requested: the same service and terms as Sydney’s record of it; only the box or point changes, and no key is held."
     },
     "limitations": "CC BY-NC. Country level.",
-    "replaces": [
-      "cloudflare-radar"
-    ],
-    "match": "same-source",
-    "adapterWork": "none; regionWords must hold Victorian words (Victoria, VIC, Melbourne) so the country-level notes are filtered for the state"
+    "adapter": "server/src/adapters/science/network.ts"
   },
   {
     "id": "ebird",
@@ -161,11 +145,7 @@
       "result": "Not requested: the same service and terms as Sydney’s record of it; only the box or point changes, and no key is held."
     },
     "limitations": "Public hotspots only, private locations dropped. Hotspots only, private locations dropped.",
-    "replaces": [
-      "ebird"
-    ],
-    "match": "same-source",
-    "adapterWork": "none: the same adapter with Melbourne’s settings"
+    "adapter": "server/src/adapters/science/wildlife.ts"
   },
   {
     "id": "ga-earthquakes",
@@ -211,17 +191,13 @@
     "observedLatency": "0.8 s",
     "license": "per observation, mostly CC BY-NC",
     "class": "near-real-time",
-    "status": "verified",
+    "status": "integrated",
     "tested": {
       "at": "2026-12-04",
-      "result": "HTTP 200: 1,457 observations in the box since 3 December."
+      "result": "Probed with CITY=melbourne at about 17:25 AEDT: ok; 278 observations shown of 2,597 in 48 hours."
     },
     "limitations": "People excluded by taxon. Positions rounded to 100 m, obscured ones to 0.1 degree and kept obscured. No observer names; photos only when CC0.",
-    "replaces": [
-      "inaturalist"
-    ],
-    "match": "same-source",
-    "adapterWork": "none: the same adapter with Melbourne’s settings"
+    "adapter": "server/src/adapters/science/wildlife.ts"
   },
   {
     "id": "ioda",
@@ -239,17 +215,13 @@
     "observedLatency": "1.0 s",
     "license": "copyright Georgia Tech, data licence unclear",
     "class": "near-real-time",
-    "status": "verified",
+    "status": "integrated",
     "tested": {
       "at": "2026-12-04",
-      "result": "HTTP 200. entities/query?entityType=region&search=Victoria gives 175 (geo.netacuity.OC.AU.175; New South Wales is 173, as Sydney uses). Signals for 175: bgp 54,441, ping-slash24 8,509 at 10-minute steps."
+      "result": "Probed with CITY=melbourne at about 17:25 AEDT: ok; region 175 (Victoria): 54,442 routed /24 blocks, 8,489 answering pings."
     },
     "limitations": "Responses carry \"All Rights Reserved\" and no data license was found. The related software is licensed for academic use. Get permission before public or commercial hosting. Outage events have not been seen for this region.",
-    "replaces": [
-      "ioda"
-    ],
-    "match": "same-source",
-    "adapterWork": "none; iodaRegion 175 in the city definition"
+    "adapter": "server/src/adapters/science/network.ts"
   },
   {
     "id": "jpl-close-approaches",
@@ -267,17 +239,13 @@
     "observedLatency": null,
     "license": "US Government work, public domain",
     "class": "scheduled",
-    "status": "verified",
+    "status": "integrated",
     "tested": {
       "at": "2026-12-04",
-      "result": "Not requested: global."
+      "result": "Probed with CITY=melbourne at about 17:25 AEDT: ok; two approaches in the coming week."
     },
     "limitations": "Sizes are a range inferred from brightness. Not place-specific.",
-    "replaces": [
-      "jpl-close-approaches"
-    ],
-    "match": "same-source",
-    "adapterWork": "none: the same adapter with Melbourne’s settings"
+    "adapter": "server/src/adapters/science/sky.ts"
   },
   {
     "id": "osm-changesets",
@@ -295,17 +263,13 @@
     "observedLatency": "3.3 s",
     "license": "ODbL",
     "class": "live",
-    "status": "verified",
+    "status": "integrated",
     "tested": {
       "at": "2026-12-04",
-      "result": "HTTP 200: 100 changesets (the page limit)."
+      "result": "Probed with CITY=melbourne at about 17:25 AEDT: ok; 60 changesets in the box."
     },
     "limitations": "Editor names dropped, comments redacted, large changesets skipped.",
-    "replaces": [
-      "osm-changesets"
-    ],
-    "match": "same-source",
-    "adapterWork": "none: the same adapter with Melbourne’s settings"
+    "adapter": "server/src/adapters/science/network.ts"
   },
   {
     "id": "peeringdb",
@@ -323,17 +287,13 @@
     "observedLatency": "1.1 s",
     "license": "PeeringDB acceptable use",
     "class": "static",
-    "status": "verified",
+    "status": "integrated",
     "tested": {
       "at": "2026-12-04",
-      "result": "HTTP 200: 158 Australian facilities, 20 inside the box (NEXTDC M1 with 143 networks, Equinix ME1/ME2 138, NEXTDC M2 36, Vocus MEL03 24, 5GN 16...)."
+      "result": "Probed with CITY=melbourne at about 17:25 AEDT: ok; 16 facilities in the box."
     },
     "limitations": "User-maintained. Cable landing stations near Melbourne were not checked.",
-    "replaces": [
-      "peeringdb"
-    ],
-    "match": "same-source",
-    "adapterWork": "none: the same adapter with Melbourne’s settings"
+    "adapter": "server/src/adapters/science/network.ts"
   },
   {
     "id": "radiosondes",
@@ -351,17 +311,13 @@
     "observedLatency": "0.5 s",
     "license": "CC BY-SA 2.0 (as commonly published by the provider; terms not re-read in this test)",
     "class": "live",
-    "status": "verified",
+    "status": "integrated",
     "tested": {
       "at": "2026-12-04",
-      "result": "HTTP 200: three RS41 sondes in the last 24 h, two landing near -38.0, 146.4 in Gippsland (carried east from Melbourne) and one from Wagga. SondeHub sites near the city: 94865 Laverton RAAF (19 km, launches 00Z and 12Z), 94866 Melbourne Airport (20 km), and the BoM training annex at Broadmeadows (ozonesondes); further out Mount Gambier 94821 and Wagga 94910."
+      "result": "Probed with CITY=melbourne at about 17:25 AEDT: ok and empty: no sonde aloft within 450 km in the past three hours (Melbourne Airport launches at about 10:00 and 22:00 local)."
     },
     "limitations": "BoM launches from Laverton (94865) at 00Z and 12Z and from Melbourne Airport (94866); westerlies carry most balloons east into Gippsland. Drop receiver callsigns.",
-    "replaces": [
-      "radiosondes"
-    ],
-    "match": "same-source",
-    "adapterWork": "none: the same adapter with Melbourne’s settings"
+    "adapter": "server/src/adapters/science/earth.ts"
   },
   {
     "id": "ripe-atlas",
@@ -379,17 +335,13 @@
     "observedLatency": "1.5 s",
     "license": "RIPE Atlas terms",
     "class": "live",
-    "status": "verified",
+    "status": "integrated",
     "tested": {
       "at": "2026-12-04",
-      "result": "HTTP 200: 61 connected probes in the box."
+      "result": "Probed with CITY=melbourne at about 17:25 AEDT: ok; 61 probes online in 22 networks, 4 anchors."
     },
     "limitations": "Counts only: probe descriptions can identify volunteers, so they are not requested. Counts only.",
-    "replaces": [
-      "ripe-atlas"
-    ],
-    "match": "same-source",
-    "adapterWork": "none: the same adapter with Melbourne’s settings"
+    "adapter": "server/src/adapters/science/network.ts"
   },
   {
     "id": "ripestat-bgp",
@@ -407,17 +359,13 @@
     "observedLatency": "0.5-1 s",
     "license": "RIPEstat terms",
     "class": "near-real-time",
-    "status": "verified",
+    "status": "integrated",
     "tested": {
       "at": "2026-12-04",
-      "result": "HTTP 200 for each: AS10148 University of Melbourne 15 prefixes, AS56132 Monash University 13, AS135893 La Trobe University 2, AS136247 Victoria University 4, AS55304 Melbourne Airport (Australia Pacific Airports) 1, AS7575 AARNet 167; each seen by 322 of 322 RIS peers. AS55880 (a second University of Melbourne number) and AS7569 (AARNET-VIC-RNO) announce nothing and must be left out, or the adapter reports them as vanished."
+      "result": "Probed with CITY=melbourne at about 17:25 AEDT: ok; all six networks seen: AARNet 167 IPv4 prefixes, University of Melbourne 15, Monash 13, Victoria University 4, La Trobe 2, Melbourne Airport."
     },
     "limitations": "Updated every 8 h, so it will not catch short outages. Updated every 8 h.",
-    "replaces": [
-      "ripestat-bgp"
-    ],
-    "match": "same-source",
-    "adapterWork": "none; networks in the city definition (see City facts)"
+    "adapter": "server/src/adapters/science/network.ts"
   },
   {
     "id": "sea-mammals",
@@ -435,17 +383,13 @@
     "observedLatency": "0.8 s",
     "license": "per observation, mostly CC BY-NC",
     "class": "near-real-time",
-    "status": "verified",
+    "status": "integrated",
     "tested": {
       "at": "2026-12-04",
-      "result": "HTTP 200: 12 since 1 September, mostly Australian fur seals at Chelsea and Williamstown."
+      "result": "Probed with CITY=melbourne at about 17:25 AEDT: ok; one record in the box, an Australian fur seal in Hobsons Bay."
     },
     "limitations": "Citizen sightings from headlands, beaches and boats, not a survey: the position is roughly the watcher’s or the animal’s. Cetaceans, eared seals and earless seals only. Positions rounded to 100 m, obscured ones to 0.1 degree and left out of the feed; no observer names; photos only when CC0. Busy from May to November with the humpback migration, thin in summer.",
-    "replaces": [
-      "sea-mammals"
-    ],
-    "match": "same-source",
-    "adapterWork": "none: the same adapter with Melbourne’s settings"
+    "adapter": "server/src/adapters/science/wildlife.ts"
   },
   {
     "id": "sea-temp",
@@ -463,17 +407,13 @@
     "observedLatency": null,
     "license": "NOAA: free and open (GHRSST); normals CC BY 4.0 (BRAN2020)",
     "class": "near-real-time",
-    "status": "verified",
+    "status": "integrated",
     "tested": {
       "at": "2026-12-04",
-      "result": "HTTP 200 (environment survey, 05:25 UTC): newest grid 1 December 12:00 UTC; the bay interior is covered (about 18.9 °C) and the cells off the Heads read 17.6-17.8 °C (290.7 and 290.9 K); land cells are NaN."
+      "result": "Probed with CITY=melbourne at about 17:25 AEDT: ok; the satellite day 1 December, mean 17.21 °C over ocean.near (16.47 to 18.55)."
     },
     "limitations": "Satellite analysis about three days behind (newest grid 1 December on 4 December); covers the bay interior and the Heads. Melbourne needs its own normals file (shared/sea-normals/melbourne.json, tools/sea-normals.ts).",
-    "replaces": [
-      "sea-temp"
-    ],
-    "match": "same-source",
-    "adapterWork": "Normals: run tools/sea-normals.ts for Melbourne’s ocean.near (BRAN2020 is a 0.1° global grid, so it covers Bass Strait; one to two hours) or ship without normals and say so."
+    "adapter": "server/src/adapters/science/ocean.ts"
   },
   {
     "id": "seismographs",
@@ -491,17 +431,13 @@
     "observedLatency": "0.6 s",
     "license": "open (as commonly published by the provider; terms not re-read in this test)",
     "class": "static",
-    "status": "verified",
+    "status": "integrated",
     "tested": {
       "at": "2026-12-04",
-      "result": "HTTP 200 after a redirect from service.iris.edu: AU GVL Greenvale Reservoir, AU MLBS Scienceworks, OZ SRCHQ Seismology Research Centre (Richmond), S1 AUKSC Keysborough Secondary College, plus SY synthetic duplicates."
+      "result": "Probed with CITY=melbourne at about 17:25 AEDT: ok; 4 stations in the box, among them AU.MLBS at Scienceworks and AU.GVL at Greenvale."
     },
     "limitations": "Locations only, no waveforms. Locations only. Follow the iris.edu -> earthscope.org redirect or call the new host.",
-    "replaces": [
-      "seismographs"
-    ],
-    "match": "same-source",
-    "adapterWork": "none; the network names table should learn AU (Geoscience Australia), OZ (Seismology Research Centre) and S1 (Australian Seismometers in Schools), and skip SY (synthetic)"
+    "adapter": "server/src/adapters/science/earth.ts"
   },
   {
     "id": "space-weather",
@@ -519,17 +455,13 @@
     "observedLatency": null,
     "license": "US Government work, public domain",
     "class": "live",
-    "status": "verified",
+    "status": "integrated",
     "tested": {
       "at": "2026-12-04",
-      "result": "Not requested: global. Melbourne lies 4° further south than Sydney, so aurora reaches its horizon at a lower Kp; auroraKp 6 is a fair setting (Sydney 7)."
+      "result": "Probed with CITY=melbourne at about 17:25 AEDT: ok; Kp 1.33, peak 4.67 forecast in the next 36 hours."
     },
     "limitations": "Products now use objects instead of arrays of arrays; both shapes are handled. Melbourne lies about four degrees further south than Sydney, so the aurora australis is seen low on the southern horizon in strong storms (auroraKp 6 suggested).",
-    "replaces": [
-      "space-weather"
-    ],
-    "match": "same-source",
-    "adapterWork": "none; auroraKp 6 in the city definition"
+    "adapter": "server/src/adapters/science/sky.ts"
   },
   {
     "id": "src-earthquakes",
@@ -573,17 +505,13 @@
     "observedLatency": "1.0 s",
     "license": "US Government work, public domain",
     "class": "live",
-    "status": "verified",
+    "status": "integrated",
     "tested": {
       "at": "2026-12-04",
-      "result": "HTTP 200: 7 events within 500 km in 2026, the largest M4.7 5 km NNW of Korumburra (Gippsland, about 100 km south-east). Geoscience Australia’s own catalogue lists far more small Victorian quakes."
+      "result": "Probed with CITY=melbourne at about 17:25 AEDT: ok; the world’s large earthquakes of the past days, with distances from Melbourne."
     },
     "limitations": "Misses small Victorian events; Geoscience Australia (ga-earthquakes) is the local source. Keep for significant worldwide quakes and as a fallback.",
-    "replaces": [
-      "usgs-earthquakes"
-    ],
-    "match": "same-source",
-    "adapterWork": "none: the same adapter with Melbourne’s settings"
+    "adapter": "server/src/adapters/science/earth.ts"
   },
   {
     "id": "vic-vba-fauna",
@@ -629,17 +557,13 @@
     "observedLatency": "0.8 s",
     "license": "CC BY-SA 4.0",
     "class": "live",
-    "status": "verified",
+    "status": "integrated",
     "tested": {
       "at": "2026-12-04",
-      "result": "HTTP 200: 50 articles (the limit) within 10 km of the centre."
+      "result": "Probed with CITY=melbourne at about 17:25 AEDT: ok and empty: no edit to an article placed in the box in its window."
     },
     "limitations": "Wikimedia gives 200 requests/min only to clients whose User-Agent carries contact details. Ours deliberately has none, so the adapter stays in the 10/min class with one request per minute and a full circuit of the articles takes about 40 min.",
-    "replaces": [
-      "wikipedia-edits"
-    ],
-    "match": "same-source",
-    "adapterWork": "none: the same adapter with Melbourne’s settings"
+    "adapter": "server/src/adapters/science/network.ts"
   },
   {
     "id": "wspr",
@@ -657,16 +581,12 @@
     "observedLatency": "0.8 s",
     "license": "free, volunteer service (as commonly published by the provider; terms not re-read in this test)",
     "class": "live",
-    "status": "verified",
+    "status": "integrated",
     "tested": {
       "at": "2026-12-04",
-      "result": "HTTP 200: spots on ten bands in the last hour, 523 sent from QF22 on 20 m, the longest 17,392 km."
+      "result": "Probed with CITY=melbourne at about 17:25 AEDT: ok; QF22: 253 spots heard in the hour on ten bands, the farthest 17,817 km."
     },
     "limitations": "Totals only, no callsigns. Totals only.",
-    "replaces": [
-      "wspr"
-    ],
-    "match": "same-source",
-    "adapterWork": "none; radioGrid QF22 in the city definition"
+    "adapter": "server/src/adapters/science/network.ts"
   }
 ]
