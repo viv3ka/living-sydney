@@ -320,12 +320,9 @@
       "at": "2026-12-04",
       "result": "HTTP 401 without a key (application/soap+xml SOAP fault MessageBlocked, 660 bytes; www-authenticate names KeyId). Unknown paths answer 404 in the same shape, so a 401 shows the route exists. Fields and refresh below are from the portal’s dataset pages."
     },
-    "limitations": "The documentation PDF linked from the portal answers 409 PublicAccessNotPermitted. The two paging schemes disagree; try both once a key is held.",
-    "replaces": [
-      "tfnsw-live-traffic-hazards-api"
-    ],
-    "match": "partial",
-    "adapterWork": "Second request alongside the unplanned feed for roadworks and events; or take both from victraffic-disruptions without a key."
+    "limitations": "Built from the OpenAPI file; no reply has been seen. The documentation PDF linked from the portal answers 409 PublicAccessNotPermitted, so the recurrence fields (startDay, daysDuration, startTime, duration, allDay) are read by their names; the timetable the registers write into descriptions ('during the following times: Weekdays 8:00 PM to 5:00 AM') is preferred where it is present. The two paging schemes disagree; the adapter follows NextPageToken when the reply carries nextPageDetails and page numbers otherwise, ten pages at most, seven seconds apart. Fetched every 30 min (the gateway caches 10), turned into events every 5 so a night shift shows as it starts. Routine roadwork is severity 0; a carriageway (not a ramp) shut during the shift under way is 1.",
+    "adapter": "server/src/adapters/roads/vic-disruptions.ts",
+    "activation": "TRANSPORT_VIC_KEY"
   },
   {
     "id": "tv-traffic-signal-volume",
@@ -376,12 +373,9 @@
       "at": "2026-12-04",
       "result": "HTTP 401 on /api/opendata/roads/disruptions/unplanned/v3 (route exists) and 404 without /api, both seen from the main session at 05:30 UTC. Fields from the OpenAPI file (documentation only)."
     },
-    "limitations": "Includes tow-truck allocations (source TowAllocation): they are crash clearances, keep only road and suburb. The keyless VicTraffic feed (victraffic-disruptions) carries the same Victorian items.",
-    "replaces": [
-      "tfnsw-live-traffic-hazards-api"
-    ],
-    "match": "equivalent",
-    "adapterWork": "GeoJSON already: page through, keep features in the box, map eventType and impactType to the hazard kinds livetraffic-hazards uses."
+    "limitations": "Built from the OpenAPI file and the wording of the keyless VicTraffic file (the same register); no reply has been seen, so the fields are read by their documented names and the first keyed run should be checked. Crashes are titled 'Crash' by road, cross street and suburb, and their descriptions keep only the sentences that name no party. Tow-truck allocations (source TowAllocation) keep only road and suburb, placed to about 100 m. An unplanned closure is severity 2 for its first two days, 1 after, 0 for emergency-access tracks. Pages of 100, at most 15 a poll. The keyless VicTraffic feed (victraffic-disruptions) carries the same Victorian items but no terms.",
+    "adapter": "server/src/adapters/roads/vic-disruptions.ts",
+    "activation": "TRANSPORT_VIC_KEY"
   },
   {
     "id": "vic-road-crash-data",
