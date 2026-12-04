@@ -14,6 +14,8 @@ terrain is optional: a city without an official 3D model, LiDAR heights or trans
   HAG             LiDAR height-above-ground source for fetch_hag.py, or None.
   fetch_dtm       optional fn(dir, (south, west, north, east)): writes bare-earth ground GeoTIFFs named *dtm*.tif into dir,
                   for a city whose LiDAR source gives no ground. Without any, the ground is Terrarium, a surface model in places.
+  GROUND_RANGE    optional (lowest, highest) ground in metres that rasters.py keeps; outside it a value is taken for no data
+                  and filled from Terrarium. Default (-15, 300).
   TRANSIT_SHAPES  True if server/src/adapters/transit/_shapes.ts and .geo/<id>/misc/gtfs.zip give route shapes.
   HEIGHT_POLYS    (file, property) of polygons whose property is a building's top above ground, or None.
   LIGHTS          (file, lon column, lat column) of street lights, or None.
@@ -23,5 +25,7 @@ terrain is optional: a city without an official 3D model, LiDAR heights or trans
   default_height  fn(area) -> height in metres of a building nothing else gives a height for.
   fresh           fn(name) -> True for water that is never tidal. WATER_LEVELS: {name: level} for held water.
   tidal           optional fn(name, OSM tidal tag) -> True for inland water that is really the sea (a harbour inside the coastline).
+  TIDAL_JOINED    optional True: low inland water (shore under 2.2 m) joined to water already found tidal is tidal too, section
+                  by section, for rivers whose tidal reaches OpenStreetMap maps unnamed. Water fresh() names stops it.
   DECKS           optional [(lat, lon, radius m, deck height m)]: high bridges, for a city without LiDAR deck heights.
 """

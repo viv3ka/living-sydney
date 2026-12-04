@@ -82,6 +82,18 @@ for g, n, td in inland:
         if lo < 2.2 and p.area > 3000 and p.distance(big_ocean) < 12: tidal = p.intersection(big_ocean.buffer(12) if False else p.buffer(0)).area > 0 and p.buffer(8).intersection(big_ocean).area > 20
         lvl = None if (hi - lo > 5 and p.area > 60000) else lo - 0.5
         W_ITEMS.append((p, lvl, tidal or TIDAL(n, td), n))
+# a city may also take as sea the low water that joins it, piece by piece: OpenStreetMap maps some rivers' tidal reaches as
+# unnamed sections, of which only the mouth touches the coastline. Water the city's rules call fresh does not carry it on.
+if getattr(C, 'TIDAL_JOINED', False):
+    jt = STRtree([w[0] for w in W_ITEMS]); front = [i for i, w in enumerate(W_ITEMS) if w[2] and not C.fresh(w[3])]; seen = set(front)
+    while front:
+        nxt = []
+        for i in front:
+            for k in jt.query(W_ITEMS[i][0].buffer(6), predicate='intersects'):
+                if k not in seen and not C.fresh(W_ITEMS[k][3]) and water_level(W_ITEMS[k][0])[0] < 2.2: seen.add(k); nxt.append(k)
+        front = nxt
+    log('tidal by joining the sea', len(seen) - sum(1 for w in W_ITEMS if w[2]))
+    W_ITEMS = [(p, lvl, tidal or i in seen, n) for i, (p, lvl, tidal, n) in enumerate(W_ITEMS)]
 names = [w[3] for w in W_ITEMS if w[2]]; log('tidal inland polys', len(names), [x for x in names if x][:20])
 # water the city's rules call fresh is never tidal; held water (a dammed basin) keeps its level
 W_ITEMS = [(p, (C.WATER_LEVELS[n] if n in C.WATER_LEVELS and height(*p.representative_point().coords[0]) < 6 else lvl), tidal and not C.fresh(n), n) for p, lvl, tidal, n in W_ITEMS]

@@ -15,17 +15,17 @@
     "observedLatency": null,
     "license": "CC BY 4.0 (GA eCat record 151280: 'Creative Commons Attribution 4.0 International Licence')",
     "class": "static",
-    "status": "verified",
+    "status": "baked",
     "tested": {
       "at": "2026-12-04",
-      "result": "GetCoverage for the bay (144.60-145.10, -38.40 to -37.80): HTTP 200, 200 x 240 cells, 200 KB (main session 05:48 UTC). Bay centre -23.2 m, the Rip -23.1 m at this resolution, land up to 309 m. The whole-country zip (2,380,292,468 bytes) holds a deflated COG that cannot be read by range."
+      "result": "Bake of 2026-12-04 (workstream C, CITY=melbourne npm run bake): one GetCoverage for the box with a 0.03° margin, 360,866 bytes; it fills Vicmap’s nodata under water down to -15 m (deeper cells come from Terrarium). bake.py draws the ground under water from the nearest shore, so the bathymetry shows only where a gap in Vicmap has no water polygon over it."
     },
     "limitations": "250 m cells smooth the Rip, much deeper in its channel than 23 m, and the shipping channels. Finer Victorian grids (VCDEM 2021, the nearshore 20 m bathymetry, Port Phillip depth contours) come only by an emailed DataShare order.",
     "replaces": [
       "nsw-bathymetry-mosaic"
     ],
     "match": "partial",
-    "adapterWork": "Bake: one WCS request for the box, fill the DEM’s water nodata with it."
+    "adapterWork": "Bake: tools/bake/cities/melbourne.py fetch_dtm writes ausbathytopo250_dtm.tif, read before Vicmap’s blocks."
   },
   {
     "id": "bbbike-melbourne",
@@ -97,10 +97,10 @@
     "observedLatency": null,
     "license": "CC BY 4.0 (dataset metadata license_url creativecommons.org/licenses/by/4.0/legalcode)",
     "class": "static",
-    "status": "verified",
+    "status": "baked",
     "tested": {
       "at": "2026-12-04",
-      "result": "Australia 108 (structure 900483): 7 tiers, structure base 2.4 m and top 318.9 m AHD, 316.5 m tall (main session 05:47 UTC). OSM in the same CBD box: 2,764 buildings, 390 with height and 790 with building:levels (survey)."
+      "result": "Bake of 2026-12-04 (workstream C, CITY=melbourne npm run bake): the GeoJSON export with roof_type (28.4 MB): 19,362 structures in the box, 40,979 tiers, drawn as models (tools/bake/cities/melbourne_com.py), 1,670 named from the Overture outline they overlap most. Each tier is a prism from its lowest to its highest elevation; a gable, hip or pyramid roof up to 24 m tall is drawn as one. Bridges, jetties, platforms, tram stops, ramps and tunnels are left to OSM. The Arts Centre spire (one thin tier, 52 to 159.5 m) is drawn as a cone. Australia 108 316.5 m, Eureka Tower 297.5 m above its base."
     },
     "limitations": "The City of Melbourne only (about 37 km2); outside it OSM and Overture. Heights are absolute (AHD): subtract the ground. Three years old: towers finished since May 2023 are missing (the development activity monitor lists them). The Bolte Bridge deck is not in it; the West Gate span is (objectid 25323, top 61.5 m AHD).",
     "replaces": [
@@ -343,17 +343,17 @@
     "observedLatency": null,
     "license": "ODbL 1.0, attribution required",
     "class": "static",
-    "status": "verified",
+    "status": "baked",
     "tested": {
       "at": "2026-12-04",
-      "result": "HEAD 200: 271,960,830 bytes, Last-Modified 3 December 2026 00:47 GMT (main session 05:46 UTC); daily (state.txt 2026-12-03T00:45Z)."
+      "result": "Bake of 2026-12-04 (workstream C, CITY=melbourne npm run bake): the extract (271,960,830 bytes) clipped to the bounds with osmium; 552,085 road ways, 5,412 rail, 113,283 land-use areas, 4,847 water polygons, 2,927 waterways, 290 piers, 171,550 trees, 458 places, 11,677 points of interest, 451 runway and taxiway ways, 18,858 named buildings and 1,819 building parts. The bake drew 537,667 road pieces, 5,021 rail lines, 108,322 areas and 6,176 bridges."
     },
     "limitations": "",
     "replaces": [
       "osm-nsw-extract"
     ],
     "match": "equivalent",
-    "adapterWork": "Same bake step as osm-nsw-extract, new URL."
+    "adapterWork": "Bake: tools/bake/cities/melbourne.py OSM, clipped to the bounds (OSM_CLIP), as osm-nsw-extract is for Sydney."
   },
   {
     "id": "overture-buildings-melbourne",
@@ -371,17 +371,17 @@
     "observedLatency": null,
     "license": "ODbL 1.0 (Overture buildings theme)",
     "class": "static",
-    "status": "verified",
+    "status": "baked",
     "tested": {
       "at": "2026-12-04",
-      "result": "Documentation only: Release 2026-11-18.0 listed on S3 (live); its Melbourne contents were not queried because DuckDB is not installed here. Overture’s docs list OSM first, then Esri Community Maps, Microsoft and Google machine-learned footprints; nothing confirms Esri Community Maps reach Melbourne."
+      "result": "Bake of 2026-12-04 (workstream C, CITY=melbourne npm run bake): release 2026-11-18.0, 1,575,606 footprints in the box, 377 with building parts (1,000 parts). Inside the City of Melbourne they lie under the council’s structures (com-building-footprints-2023), which take from them their name and the class their style follows; elsewhere they are the buildings. Against the council in its area: 19,732 Overture buildings, 19,691 of them from OSM, 3,479 with a height and 942 more with floors only; of the council’s 1,336 structures over 20 m, 908 have an Overture height, differing from the council’s by a median 8 m; among the 30 tallest the median difference is 1.2 m, but the Rialto is 20 m in Overture (249 m surveyed), 101 Collins and 120 Collins count their masts, and three have no height."
     },
     "limitations": "Outside the City of Melbourne this is the building source, as in Sydney: expect Microsoft heights capped near 27 m and towers only as OSM building parts. Inside the city use com-building-footprints-2023.",
     "replaces": [
       "overture-buildings-sydney"
     ],
     "match": "same-source",
-    "adapterWork": "Same bake step with the Melbourne box; skip buildings inside the City of Melbourne boundary."
+    "adapterWork": "Bake: as for Sydney, under MODELS (the council’s structures) inside the City of Melbourne."
   },
   {
     "id": "overture-water-melbourne",
@@ -399,17 +399,17 @@
     "observedLatency": null,
     "license": "ODbL 1.0",
     "class": "static",
-    "status": "verified",
+    "status": "baked",
     "tested": {
       "at": "2026-12-04",
-      "result": "Documentation only: Release 2026-11-18.0 listed (live); contents not queried (no DuckDB). OSM checked live through Overpass: natural=coastline follows Port Phillip’s shore and closes across the Yarra mouth (no coastline north of -37.839 between 144.83 and 144.99); the lower Yarra at West Gate is natural=water + water=river (way 19792085) with no tidal tag; Port Phillip is also a natural=bay multipolygon, relation 1221199."
+      "result": "Bake of 2026-12-04 (workstream C, CITY=melbourne npm run bake): Port Phillip comes through as subtype ocean (the OSM coastline runs round the bay), and again as a named physical bay. The lower Yarra and Maribyrnong come through as unnamed river sections. The bake drew 5 ocean parts and 4,159 inland polygons, of which it took 47 as sea: 25 that touch the sea or are named tidal in cities/melbourne.py (the docks, Moonee Ponds, Stony, Kororoit and Kananook creeks, the Werribee and Patterson rivers) and 22 more joined to those, section by section, up the Yarra and Maribyrnong (TIDAL_JOINED)."
     },
     "limitations": "The opposite of Sydney's problem: Port Phillip should arrive as subtype ocean (the coastline runs round the bay), but the Yarra and Maribyrnong arrive as river although their lower reaches are tidal. Overture names sit on physical features of class ocean/sea with an is_salt flag (docs).",
     "replaces": [
       "overture-water-sydney"
     ],
     "match": "same-source",
-    "adapterWork": "Same bake step; check that the bay comes through as ocean, and treat the lower Yarra and Maribyrnong as tidal water at sea level."
+    "adapterWork": "Bake: as for Sydney, with TIDAL and TIDAL_JOINED in tools/bake/cities/melbourne.py for the rivers’ tidal reaches."
   },
   {
     "id": "terrarium-melbourne",
@@ -432,7 +432,7 @@
       "at": "2026-12-04",
       "result": "Tiles load; decoded over the CBD they give the Rialto 53 m, a CBD maximum of 99 m and the Eureka Tower base 19 m: a surface model in the city, where the Vicmap DEM gives 1.75 m at Eureka."
     },
-    "limitations": "Buildings are baked into the heights over central Melbourne. Use only to fill gaps at the far edges of the box, never in the city.",
+    "limitations": "Buildings are baked into the heights over central Melbourne. Use only to fill gaps at the far edges of the box, never in the city. The shared bake (fill_dtm.py) still fills from it every cell no other source gives: in the bake of 2026-12-04, 13.4% of the 10 m grid, nearly all of it Port Phillip deeper than 15 m, which bake.py covers with water.",
     "replaces": [
       "terrarium-sydney"
     ],
@@ -512,17 +512,17 @@
     "observedLatency": null,
     "license": "CC BY 4.0 (DataVic vicmap-elevation-dem-10m and Vicmap as a Service)",
     "class": "static",
-    "status": "verified",
+    "status": "baked",
     "tested": {
       "at": "2026-12-04",
-      "result": "Tile 14/10053/14789 over the CBD: HTTP 200, 40,161 bytes, image/lerc (main session 05:46 UTC; the service's capabilities read Image,TilesOnly,Tilemap). Decoded by the survey: Eureka Tower base 1.75 m, Flinders Street Station 5.2 m, Melbourne Central 18.7 m, Parliament House 36.2 m; over the CBD block median 15.3 m, max 44.2 m, and no tower heights, so it is ground, not surface."
+      "result": "Bake of 2026-12-04 (workstream C, CITY=melbourne npm run bake): 1,480 tiles at zoom 14 (47 MB), decoded by tools/bake/lerc1.py and mosaicked into 34 ground blocks (two more are open water). It covers all but 0.009% of the box’s land at 10 m (shore slivers, filled from the nearest ground). Baked ground: Flinders Street Station 4.9 m, Eureka Tower’s base 1.8 m, Parliament House 35.7 m, Melbourne Airport’s runway 16 end 131.7 m (aerodrome elevation 132 m), Mount Dandenong 619 m (the 31.25 m grid’s top cell 620.8 m; the summit is 633 m)."
     },
     "limitations": "Described as 'hydrologically enforced', vertical accuracy '5m or better'; it updates the old Vicmap DTM 10 m, a bare-earth product. Needs a LERC1 decoder in the bake (a port of Esri's LercDecode.js works). The bay must be filled from bathymetry.",
     "replaces": [
       "nsw-5m-elevation-imageserver"
     ],
     "match": "equivalent",
-    "adapterWork": "Bake: fetch z13 or z14 tiles over the box, decode LERC1, mosaic to the terrain grid; fill nodata water from ausbathytopo-250m-2026."
+    "adapterWork": "Bake: tools/bake/cities/melbourne.py fetch_dtm, four requests at a time with retries; GROUND_RANGE (-15, 1000) keeps the ranges, which the default 300 m limit would drop."
   },
   {
     "id": "vicmap-elevation-metro-contours",
@@ -594,17 +594,17 @@
     "observedLatency": null,
     "license": "CC BY 4.0: the ArcGIS items' licence text, 'Vicmap data on this website is provided under a Creative Commons Attribution 4.0 international licence, except: any images… and content supplied by third parties'; DataVic lists the same",
     "class": "static",
-    "status": "verified",
+    "status": "baked",
     "tested": {
       "at": "2026-12-04",
-      "result": "Count query with the JSON envelope and inSR=4326: 412 (main session, 05:46 UTC). The survey fetched MELBOURNE, SOUTHBANK and DOCKLANDS as GeoJSON."
+      "result": "Bake of 2026-12-04 (workstream C, CITY=melbourne npm run bake): 412 localities in pages of 100 (pages of 1,000 timed out with 504 that afternoon), title-cased with the Mc of McKinnon kept. Every building, label and place takes its suburb from them."
     },
     "limitations": "Names are upper case: title-case them for labels. Localities, not the looser everyday \"suburbs\" (Southbank and Docklands are separate localities).",
     "replaces": [
       "nsw-suburbs-lgas"
     ],
     "match": "equivalent",
-    "adapterWork": "Bake step like nsw-suburbs-lgas, with the JSON envelope and paging by 2,000."
+    "adapterWork": "Bake: tools/bake/cities/melbourne.py fetch_hoods, pages of 100 with retries."
   },
   {
     "id": "vicmap-transport-bridges",

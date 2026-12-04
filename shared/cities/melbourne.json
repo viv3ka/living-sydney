@@ -21,7 +21,45 @@
     " (CC BY 4.0). Electricity: ", ["AEMO", "https://aemo.com.au/"], ". Code: based on ",
     ["Living Boston", "https://github.com/RealMithrandir/living-boston"], " (MIT)."
   ],
-  "opening": { "lat": -37.8136, "lon": 144.9631, "dist": 4300, "az": 20, "tilt": 24 },
-  "views": [],
-  "waters": []
+  "form": "City form is the City of Melbourne’s surveyed buildings in its own area and OpenStreetMap and Overture footprints and heights beyond it, on Vicmap’s 10 m elevation model, with the West Gate Bridge’s pylons and stays and the Bolte Bridge’s towers modelled by hand",
+  "buildingCredits": {
+    "official": null,
+    "other": "Footprint and height: in the City of Melbourne, the council’s 2023 survey, each tier at its measured height; elsewhere OpenStreetMap and Overture, with heights from OpenStreetMap or estimated. May predate recent construction"
+  },
+  "opening": { "lat": -37.8185, "lon": 144.9640, "dist": 4200, "az": 325, "tilt": 24 },
+  "views": [
+    { "name": "City centre", "lat": -37.8150, "lon": 144.9620, "dist": 5200, "az": 20, "tilt": 40 },
+    { "name": "Whole city", "lat": -37.8136, "lon": 144.9631, "dist": 24000, "az": 0, "tilt": 42 },
+    { "name": "Greater Melbourne", "lat": -37.8700, "lon": 145.0000, "dist": 115000, "az": 0, "tilt": 58 },
+    { "name": "Southbank and the river", "lat": -37.8200, "lon": 144.9650, "dist": 2000, "az": 340, "tilt": 30 },
+    { "name": "Flinders Street", "lat": -37.8183, "lon": 144.9671, "dist": 1500, "az": 315, "tilt": 32 },
+    { "name": "Docklands", "lat": -37.8165, "lon": 144.9420, "dist": 2200, "az": 70, "tilt": 30 },
+    { "name": "Bolte Bridge", "lat": -37.8190, "lon": 144.9320, "dist": 1800, "az": 300, "tilt": 24 },
+    { "name": "West Gate Bridge", "lat": -37.8299, "lon": 144.8988, "dist": 3500, "az": 30, "tilt": 18 },
+    { "name": "Sports precinct", "lat": -37.8200, "lon": 144.9834, "dist": 1800, "az": 300, "tilt": 32 },
+    { "name": "Botanic Gardens and the Shrine", "lat": -37.8300, "lon": 144.9790, "dist": 2200, "az": 20, "tilt": 34 },
+    { "name": "Carlton", "lat": -37.8047, "lon": 144.9717, "dist": 1500, "az": 0, "tilt": 34 },
+    { "name": "Albert Park Lake", "lat": -37.8462, "lon": 144.9705, "dist": 3000, "az": 0, "tilt": 30 },
+    { "name": "St Kilda", "lat": -37.8676, "lon": 144.9740, "dist": 2500, "az": 340, "tilt": 30 },
+    { "name": "Brighton Beach", "lat": -37.9180, "lon": 144.9870, "dist": 1500, "az": 60, "tilt": 28 },
+    { "name": "Williamstown", "lat": -37.8640, "lon": 144.9000, "dist": 3000, "az": 30, "tilt": 28 },
+    { "name": "Port of Melbourne", "lat": -37.8250, "lon": 144.9200, "dist": 4500, "az": 20, "tilt": 34 },
+    { "name": "Melbourne Airport", "lat": -37.6705, "lon": 144.8430, "dist": 6000, "az": 340, "tilt": 34 },
+    { "name": "Box Hill", "lat": -37.8190, "lon": 145.1220, "dist": 2500, "az": 270, "tilt": 34 },
+    { "name": "Dandenong Ranges", "lat": -37.8700, "lon": 145.2600, "dist": 14000, "az": 60, "tilt": 20 },
+    { "name": "Mount Dandenong", "lat": -37.8271, "lon": 145.3530, "dist": 3500, "az": 250, "tilt": 26 }
+  ],
+  "waters": [
+    { "name": "Port Phillip", "lat": -38.0200, "lon": 144.9000, "hi": 200 },
+    { "name": "Hobsons Bay", "lat": -37.8660, "lon": 144.9250, "hi": 40 },
+    { "name": "Yarra River", "lat": -37.8208, "lon": 144.9750, "hi": 14 },
+    { "name": "Maribyrnong River", "lat": -37.7922, "lon": 144.9050, "hi": 12 },
+    { "name": "Victoria Harbour", "lat": -37.8198, "lon": 144.9405, "hi": 8 },
+    { "name": "Albert Park Lake", "lat": -37.8462, "lon": 144.9705, "hi": 10 },
+    { "name": "Patterson River", "lat": -38.0679, "lon": 145.1400, "hi": 10 },
+    { "name": "Werribee River", "lat": -37.9435, "lon": 144.6701, "hi": 10 },
+    { "name": "Sugarloaf Reservoir", "lat": -37.6706, "lon": 145.3010, "hi": 24 },
+    { "name": "Greenvale Reservoir", "lat": -37.6266, "lon": 144.9000, "hi": 14 },
+    { "name": "Lysterfield Lake", "lat": -37.9631, "lon": 145.2991, "hi": 10 }
+  ]
 }
