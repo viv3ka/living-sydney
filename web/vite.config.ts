@@ -6,6 +6,9 @@ import city from '../shared/city.json' with { type: 'json' };
 const root = fileURLToPath(new URL('.', import.meta.url));
 export default defineConfig({
   root,
+  // The page asks for everything relative to its own address (api/…, city/…, media/…, never /api/…), so one build serves
+  // at a domain's root or under a path such as /living/sydney/ behind a proxy that strips it. tests/city.test.ts keeps it so.
+  base: './',
   publicDir: join(root, 'static'),
   build: { outDir: join(root, '../dist'), emptyOutDir: true, target: 'es2022', chunkSizeWarningLimit: 1200 },
   server: { port: 5173, host: true, proxy: { '/api': 'http://localhost:8787' } },

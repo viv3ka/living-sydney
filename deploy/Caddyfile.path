@@ -1,0 +1,15 @@
+# Used with the caddy profile when SITE_PATH is set in .env (for example SITE_PATH=/living/sydney, no trailing slash).
+# The path is stripped before the app sees a request: the page asks for everything relative to its own address.
+{$SITE} {
+	redir {$SITE_PATH} {$SITE_PATH}/ 308
+	# until something else lives at the root of the site, send its visitors to the city
+	redir / {$SITE_PATH}/ 302
+	handle_path {$SITE_PATH}/* {
+		reverse_proxy app:8787 {
+			flush_interval -1
+		}
+	}
+	handle {
+		respond "Not found" 404
+	}
+}

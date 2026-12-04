@@ -72,7 +72,15 @@ Check it: `curl -sN -H 'accept-encoding: gzip' https://your.domain/api/stream --
 ### Without Cloudflare
 
 Point an A record at the server, open ports 80 and 443 (`sudo ufw allow 80,443/tcp`), set `SITE=your.domain` and
-`TRUST_PROXY=proxy` in `.env.production`, and run `deploy/push.sh root@SERVER_IP caddy`.
+`TRUST_PROXY=proxy` in `.env.production`, and run `deploy/push.sh root@SERVER_IP caddy`. Caddy fetches its own certificate
+once the record resolves.
+
+### Under a path
+
+To serve at `https://your.domain/living/sydney/` instead of the domain's root, also set `SITE_PATH=/living/sydney` (no trailing
+slash) and end `PUBLIC_URL` with the same path. Caddy strips the path before the app sees a request, and the page asks for
+everything relative to its own address, so the app needs no other setting. The root of the domain redirects to the city until
+something else lives there (`deploy/Caddyfile.path`).
 
 ## Day to day
 

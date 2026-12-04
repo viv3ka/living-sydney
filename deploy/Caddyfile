@@ -1,4 +1,5 @@
 # Used only with the caddy profile (no Cloudflare). Set SITE in .env and TRUST_PROXY=proxy.
+# To serve under a path instead of the root, set SITE_PATH as well: Caddyfile.path is used then.
 {$SITE} {
 	reverse_proxy app:8787 {
 		flush_interval -1

@@ -54,9 +54,10 @@ services:
     restart: unless-stopped
     profiles: [caddy]
     ports: ["80:80", "443:443"]
-    environment: { SITE: "${SITE:-localhost}" }
+    environment: { SITE: "${SITE:-localhost}", SITE_PATH: "${SITE_PATH:-}" }
     volumes:
-      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # deploy/Caddyfile serves at the site's root; with SITE_PATH set, deploy/Caddyfile.path serves under that path
+      - ./deploy/Caddyfile${SITE_PATH:+.path}:/etc/caddy/Caddyfile:ro
       - caddy:/data
     depends_on: [app]
     mem_limit: 256m
