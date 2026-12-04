@@ -1,0 +1,471 @@
+[
+  {
+    "id": "com-parking-bay-sensors",
+    "name": "City of Melbourne on-street parking bay sensors",
+    "provider": "City of Melbourne",
+    "category": "parking",
+    "docs": "https://data.melbourne.vic.gov.au/explore/dataset/on-street-parking-bay-sensors/information/",
+    "endpoint": "https://data.melbourne.vic.gov.au/api/explore/v2.1/catalog/datasets/on-street-parking-bay-sensors/records?limit=100 (or /exports/json for all 6,324 rows in one call)",
+    "dataType": "JSON records: kerbsideid (int), zone_number (int), status_description (Present | Unoccupied), status_timestamp and lastupdated (ISO UTC), location {lat, lon}",
+    "coverage": "City of Melbourne (CBD, Southbank, Docklands, Carlton, North and West Melbourne): 6,324 in-ground sensors",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "Opendatasoft Explore API v2.1 without a key: 10,000 calls a day per client (X-RateLimit-Limit 10000, reset at 00:00 UTC); records endpoint pages 100 rows, exports have no cap",
+    "updateFrequency": "dataset republished every few minutes (lastupdated 6 s before one fetch); individual bays change as cars come and go",
+    "observedLatency": "newest status_timestamp 2.5 min before the fetch; 1,947 bays changed in the past hour, 3,148 in the past day, the rest older (the oldest 2022)",
+    "license": "CC BY 4.0 (each dataset's metadata: license 'CC BY', license_url creativecommons.org/licenses/by/4.0); attribute City of Melbourne",
+    "class": "live",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "HTTP 200; 6,324 records (2,841 Present, 3,483 Unoccupied) at 16:13 AEDT; aggregate queries (group_by, count, where status_timestamp >= now(hours=-1)) work."
+    },
+    "limitations": "About half the sensors have not reported for a day or more (relay outages, removed bays): show a bay's state only when its status_timestamp is recent. Restrictions and prices are in other datasets (on-street-car-park-bay-restrictions, joined by kerbsideid or zone). Occupancy of a bay is not personal data, but no plate or duration is given either.",
+    "replaces": [
+      "tfnsw-carpark-api"
+    ],
+    "match": "partial",
+    "adapterWork": "New adapter: one export call every 2-5 min; aggregate to occupancy per block or street segment (or draw bays as dots coloured by state), counting only bays reported within the last few hours. Fits the parking layer as a gauge per zone."
+  },
+  {
+    "id": "com-pedestrian-hourly",
+    "name": "City of Melbourne pedestrian counts per hour since 2009",
+    "provider": "City of Melbourne",
+    "category": "counts",
+    "docs": "https://data.melbourne.vic.gov.au/explore/dataset/pedestrian-counting-system-monthly-counts-per-hour/information/",
+    "endpoint": "https://data.melbourne.vic.gov.au/api/explore/v2.1/catalog/datasets/pedestrian-counting-system-monthly-counts-per-hour/records",
+    "dataType": "JSON records: id, location_id, sensing_date, hourday (0-23), direction_1, direction_2, pedestriancount, sensor_name, location {lat, lon}",
+    "coverage": "City of Melbourne, 1,632,898 rows",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "Opendatasoft Explore API v2.1 without a key: 10,000 calls a day per client (X-RateLimit-Limit 10000, reset at 00:00 UTC); records endpoint pages 100 rows, exports have no cap",
+    "updateFrequency": "described as monthly, but processed daily (data_processed 2026-12-03T16:36Z)",
+    "observedLatency": "complete through 2 December; 3 December held only hours 0-3 when read at 16:13 AEDT on 4 December (about a day behind)",
+    "license": "CC BY 4.0 (each dataset's metadata: license 'CC BY', license_url creativecommons.org/licenses/by/4.0); attribute City of Melbourne",
+    "class": "historical",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "HTTP 200; group_by sensing_date gave 2,222 rows and 982,869 people on 2 December, 920,238 on 1 December."
+    },
+    "limitations": "A day behind: a baseline, not a live layer.",
+    "replaces": [],
+    "match": "new",
+    "adapterWork": "Baseline for com-pedestrian-past-hour: once a day, the mean count per sensor, weekday and hour over the last eight weeks, via an aggregate query rather than downloading rows."
+  },
+  {
+    "id": "com-pedestrian-past-hour",
+    "name": "City of Melbourne pedestrian counts, per minute, recent hours",
+    "provider": "City of Melbourne",
+    "category": "counts",
+    "docs": "https://data.melbourne.vic.gov.au/explore/dataset/pedestrian-counting-system-past-hour-counts-per-minute/information/",
+    "endpoint": "https://data.melbourne.vic.gov.au/api/explore/v2.1/catalog/datasets/pedestrian-counting-system-past-hour-counts-per-minute/records?order_by=sensing_datetime%20desc&limit=100; sensor positions from https://data.melbourne.vic.gov.au/api/explore/v2.1/catalog/datasets/pedestrian-counting-system-sensor-locations/records",
+    "dataType": "JSON records: location_id, sensing_datetime (ISO UTC, minute), sensing_date, sensing_time (local HH:MM), direction_1, direction_2, total_of_directions. Locations dataset: location_id, sensor_description, sensor_name, installation_date, status (A active), direction_1/2 (North, South...), latitude, longitude",
+    "coverage": "99 sensors reporting in the window, 134 sites listed, City of Melbourne",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "Opendatasoft Explore API v2.1 without a key: 10,000 calls a day per client (X-RateLimit-Limit 10000, reset at 00:00 UTC); records endpoint pages 100 rows, exports have no cap",
+    "updateFrequency": "'updated every 15 minutes' (dataset description); the table held 13:55-04:25 UTC, about 15 hours, 31,018 rows",
+    "observedLatency": "newest minute 48 min before the fetch (04:25 UTC read at 05:13 UTC)",
+    "license": "CC BY 4.0 (each dataset's metadata: license 'CC BY', license_url creativecommons.org/licenses/by/4.0); attribute City of Melbourne",
+    "class": "live",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "HTTP 200; newest sensing_datetime 2026-12-04T04:25Z, 99 distinct sensors; minute rows exist only when someone passed."
+    },
+    "limitations": "Not real time: about three quarters of an hour behind. Rows exist only for minutes with a count, so a missing minute is zero, not a gap. The description warns that sensors 67, 68 and 69 duplicate rows (a 2020 note still shown). Pedestrian.melbourne.vic.gov.au draws the same counts.",
+    "replaces": [],
+    "match": "new",
+    "adapterWork": "New adapter: every 15 min, sum the newest complete quarter-hour per location_id, join to the sensor locations (fetched daily), show each sensor as a gauge (people per hour, both directions) and compare with the same hour in the hourly history (com-pedestrian-hourly) for an unusually busy or quiet street."
+  },
+  {
+    "id": "com-transport-activity-counts",
+    "name": "City of Melbourne transport activity counts (AI road survey sensors)",
+    "provider": "City of Melbourne",
+    "category": "counts",
+    "docs": "https://data.melbourne.vic.gov.au/explore/dataset/transport-activity-counts/information/",
+    "endpoint": "https://data.melbourne.vic.gov.au/api/explore/v2.1/catalog/datasets/transport-activity-counts/records?order_by=datetime%20desc",
+    "dataType": "JSON records, one per count line per hour: countlineid, countlinename (S07_WilliamSt_road_bn003), countlinedirection, sensorid, datetime (ISO UTC, hour), classcounts_pedestrian, _cyclist, _escooter, _motorbike, _car, _van, _bus, _truck, _rigid, _minibus, _taxi, _emergency_van, _emergency_car, _fire_engine, geometry (GeometryCollection of the count line and a point) and geo_point_2d",
+    "coverage": "City of Melbourne: 57 sensors and 196 count lines active in the last two days; 1,176,651 rows (rolling 12 months)",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "Opendatasoft Explore API v2.1 without a key: 10,000 calls a day per client (X-RateLimit-Limit 10000, reset at 00:00 UTC); records endpoint pages 100 rows, exports have no cap",
+    "updateFrequency": "'updated hourly' (description); data_processed 04:28 UTC",
+    "observedLatency": "newest hour 03:00 UTC when read at 05:13 UTC (one to two hours behind)",
+    "license": "CC BY 4.0 (each dataset's metadata: license 'CC BY', license_url creativecommons.org/licenses/by/4.0); attribute City of Melbourne",
+    "class": "near-real-time",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "HTTP 200; newest rows for 2026-12-04T03:00Z (William St: 30 cars, 7 vans, 2 rigid trucks, 1 motorbike, 1 taxi in the hour)."
+    },
+    "limitations": "Rows since about 1 November 2026 have geometry and geo_point_2d null; 219 count lines carry geometry in older rows, so positions must be joined by countlineid from history. Counts by computer vision; the description says no images or personal data are kept. Emergency vehicle classes exist: show them only as hourly totals.",
+    "replaces": [
+      "tfnsw-traffic-volume-counts"
+    ],
+    "match": "partial",
+    "adapterWork": "New adapter: hourly, the newest hour per count line; positions from a one-off query of count lines with geometry (cache for a month). Show cyclists, scooters, cars and people per line; a bike-count layer Sydney never had live."
+  },
+  {
+    "id": "here-flow",
+    "name": "HERE traffic flow, Melbourne",
+    "provider": "HERE Technologies",
+    "category": "traffic",
+    "docs": "https://docs.here.com/traffic-api/docs/flow",
+    "endpoint": "https://data.traffic.hereapi.com/v7/flow?in=bbox:144.60,-38.16,145.40,-37.58",
+    "dataType": "JSON: speed, free flow, jam factor, shape",
+    "coverage": "Global, including Melbourne",
+    "auth": "free key",
+    "pricing": "free allowance, then paid",
+    "rateLimit": "free allowance not confirmed (pricing page shows no figures to automated clients); adapter uses about 2,200 a month",
+    "updateFrequency": "1 min",
+    "observedLatency": null,
+    "license": "HERE terms; attribution required; caching limits",
+    "class": "live",
+    "status": "needs-key",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "Not requested: the same service and terms as Sydney’s record of it; only the box or point changes, and no key is held."
+    },
+    "limitations": "Stands down when TOMTOM_API_KEY is set.",
+    "replaces": [
+      "here-flow"
+    ],
+    "match": "same-source",
+    "adapterWork": "none: the same adapter with Melbourne’s settings"
+  },
+  {
+    "id": "here-incidents",
+    "name": "HERE traffic incidents, Melbourne",
+    "provider": "HERE Technologies",
+    "category": "traffic",
+    "docs": "https://docs.here.com/traffic-api/docs/incidents",
+    "endpoint": "https://data.traffic.hereapi.com/v7/incidents?in=bbox:144.60,-38.16,145.40,-37.58",
+    "dataType": "JSON",
+    "coverage": "Global, including Melbourne",
+    "auth": "free key",
+    "pricing": "free allowance, then paid",
+    "rateLimit": "adapter uses about 1,500 a month",
+    "updateFrequency": "1 min",
+    "observedLatency": null,
+    "license": "HERE terms; attribution required; caching limits",
+    "class": "live",
+    "status": "needs-key",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "Not requested: the same service and terms as Sydney’s record of it; only the box or point changes, and no key is held."
+    },
+    "limitations": "Stands down when TOMTOM_API_KEY is set.",
+    "replaces": [
+      "here-incidents"
+    ],
+    "match": "same-source",
+    "adapterWork": "none: the same adapter with Melbourne’s settings"
+  },
+  {
+    "id": "open-charge-map",
+    "name": "Open Charge Map, Melbourne",
+    "provider": "Open Charge Map",
+    "category": "ev",
+    "docs": "https://openchargemap.org/site/develop/api",
+    "endpoint": "https://api.openchargemap.io/v3/poi/?output=json&boundingbox=(-38.16,144.60),(-37.58,145.40)",
+    "dataType": "JSON",
+    "coverage": "Global",
+    "auth": "free key",
+    "pricing": "free",
+    "rateLimit": "fair use; every 12 h",
+    "updateFrequency": "crowd-sourced",
+    "observedLatency": null,
+    "license": "CC BY 4.0 for OCM-contributed data",
+    "class": "static",
+    "status": "needs-key",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "Not requested: the same service and terms as Sydney’s record of it; only the box or point changes, and no key is held."
+    },
+    "limitations": "Victoria publishes no list of public chargers (registry/melbourne/_gaps.json), so this is the only source.",
+    "replaces": [
+      "open-charge-map"
+    ],
+    "match": "same-source",
+    "adapterWork": "none: the same adapter with Melbourne’s settings"
+  },
+  {
+    "id": "tomtom-flow",
+    "name": "TomTom traffic flow, Melbourne",
+    "provider": "TomTom",
+    "category": "traffic",
+    "docs": "https://developer.tomtom.com/traffic-api/documentation/traffic-flow/vector-flow-tiles",
+    "endpoint": "https://api.tomtom.com/traffic/map/4/tile/flow/... (tiles over the box)",
+    "dataType": "Vector tiles: speed relative to free flow, closures",
+    "coverage": "Global, including Melbourne",
+    "auth": "free key",
+    "pricing": "free tier",
+    "rateLimit": "200,000 free tile requests a month; adapter uses about 149,000",
+    "updateFrequency": "minutes",
+    "observedLatency": null,
+    "license": "TomTom terms; attribution required; check caching limits before keeping history",
+    "class": "live",
+    "status": "needs-key",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "Not requested: the same service and terms as Sydney’s record of it; only the box or point changes, and no key is held."
+    },
+    "limitations": "Replaces point flow-segment calls: pricing now gives 20,000 segment calls a month, about one poll of 40 points every 90 minutes, whereas tiles cover the whole network every 6 minutes. TomTom recommends Orbis for new integrations.",
+    "replaces": [
+      "tomtom-flow"
+    ],
+    "match": "same-source",
+    "adapterWork": "none; the monthly tile budget must be re-checked for Melbourne’s box (similar area to Sydney’s before it grew west), and a second city on one key shares the free allowance"
+  },
+  {
+    "id": "tomtom-incidents",
+    "name": "TomTom traffic incidents, Melbourne",
+    "provider": "TomTom",
+    "category": "traffic",
+    "docs": "https://developer.tomtom.com/traffic-api/documentation/traffic-incidents/incident-details",
+    "endpoint": "https://api.tomtom.com/traffic/services/5/incidentDetails?bbox=144.60,-38.16,145.40,-37.58",
+    "dataType": "JSON",
+    "coverage": "Global, including Melbourne",
+    "auth": "free key",
+    "pricing": "free tier",
+    "rateLimit": "2,500 free requests a month (docs.tomtom.com/pricing); adapter uses about 2,200",
+    "updateFrequency": "1-2 min",
+    "observedLatency": null,
+    "license": "TomTom terms; attribution required",
+    "class": "live",
+    "status": "needs-key",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "Not requested: the same service and terms as Sydney’s record of it; only the box or point changes, and no key is held."
+    },
+    "limitations": "Older guides quote 2,500 per day; current pricing is monthly, hence the 20-minute period.",
+    "replaces": [
+      "tomtom-incidents"
+    ],
+    "match": "same-source",
+    "adapterWork": "none; one key shared by two cities halves each city’s share of the 2,500 free requests a month"
+  },
+  {
+    "id": "tv-bluetooth-travel-time",
+    "name": "Bluetooth travel times on arterial roads",
+    "provider": "Department of Transport and Planning (Transport Victoria open data)",
+    "category": "traffic",
+    "docs": "https://opendata.transport.vic.gov.au/",
+    "endpoint": "https://api.opendata.transport.vic.gov.au/opendata/roads/bluetooth-travel-time/v1/links_geometry and sibling paths",
+    "dataType": "JSON / GeoJSON",
+    "coverage": "Melbourne arterial roads",
+    "auth": "free Transport Victoria open data key, sent as the header KeyId (the gateway's 401 says 'Failed to find key field: KeyId'; the portal writes it KeyID, the same header). Older OpenAPI files still say Ocp-Apim-Subscription-Key or ?subscription-key=: leftovers from the Data Exchange Platform, closed 30 September 2025. Ignore them",
+    "pricing": "free",
+    "rateLimit": "see the portal",
+    "updateFrequency": "near real time (portal)",
+    "observedLatency": null,
+    "license": "CC BY-NC 4.0 (non-commercial), unlike the rest of the portal",
+    "class": "live",
+    "status": "needs-key",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "HTTP 401 without a key (application/soap+xml SOAP fault MessageBlocked, 660 bytes; www-authenticate names KeyId). Unknown paths answer 404 in the same shape, so a 401 shows the route exists. Fields and refresh below are from the portal’s dataset pages."
+    },
+    "limitations": "Non-commercial licence: acceptable for a small non-commercial experiment (as DATA_LICENSES.md treats Open-Meteo), but it must go if the site ever earns money.",
+    "replaces": [],
+    "match": "new",
+    "adapterWork": "Optional arterial layer after the freeway one; same colouring."
+  },
+  {
+    "id": "tv-freeway-travel-time",
+    "name": "Freeway travel times (live congestion)",
+    "provider": "Department of Transport and Planning (Transport Victoria open data)",
+    "category": "traffic",
+    "docs": "https://opendata.transport.vic.gov.au/",
+    "endpoint": "https://api.opendata.transport.vic.gov.au/opendata/roads/traffic/freeway-travel-time/v1/traffic (every 30 s) and …/v1/gis (segment geometry, every 12 h)",
+    "dataType": "GeoJSON",
+    "coverage": "Melbourne’s freeways (segments come from the gis call; not seen)",
+    "auth": "free Transport Victoria open data key, sent as the header KeyId (the gateway's 401 says 'Failed to find key field: KeyId'; the portal writes it KeyID, the same header). Older OpenAPI files still say Ocp-Apim-Subscription-Key or ?subscription-key=: leftovers from the Data Exchange Platform, closed 30 September 2025. Ignore them",
+    "pricing": "free",
+    "rateLimit": "5 calls a minute (portal)",
+    "updateFrequency": "30 seconds",
+    "observedLatency": null,
+    "license": "CC BY 4.0. Open Data Platform Terms of Use, clause 3.4: 'You are authorised to copy, distribute and adapt the Datasets in accordance with the Creative Commons Attribution 4.0 International licence'; clause 1.3(i) forbids affecting the platform's performance. https://edge.sitecorecloud.io/stategovern4aea-multisite-production-6909/media/Project/ODATA/Open-Data-Platform---Terms-of-Use-PUBLISHED.pdf",
+    "class": "live",
+    "status": "needs-key",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "HTTP 401 without a key (application/soap+xml SOAP fault MessageBlocked, 660 bytes; www-authenticate names KeyId). Unknown paths answer 404 in the same shape, so a 401 shows the route exists. Fields and refresh below are from the portal’s dataset pages."
+    },
+    "limitations": "The documentation PDFs sit on a host that no longer resolves; fields will have to be read from the first reply.",
+    "replaces": [],
+    "match": "new",
+    "adapterWork": "Colour freeway segments by travel time against free flow; the open, official answer to the TomTom and HERE flow layers."
+  },
+  {
+    "id": "tv-planned-disruptions-road",
+    "name": "Planned road disruptions v1 (roadworks and events)",
+    "provider": "Department of Transport and Planning (Transport Victoria open data)",
+    "category": "traffic",
+    "docs": "https://opendata.transport.vic.gov.au/",
+    "endpoint": "https://api.opendata.transport.vic.gov.au/opendata/roads/disruptions/planned/v1/?format=GeoJson (format is required: GeoJson, GeoJsonPoint or GeoJsonLine)",
+    "dataType": "GeoJSON",
+    "coverage": "Victorian roads",
+    "auth": "free Transport Victoria open data key, sent as the header KeyId (the gateway's 401 says 'Failed to find key field: KeyId'; the portal writes it KeyID, the same header). Older OpenAPI files still say Ocp-Apim-Subscription-Key or ?subscription-key=: leftovers from the Data Exchange Platform, closed 30 September 2025. Ignore them",
+    "pricing": "free",
+    "rateLimit": "conflicting: dataset page 20 calls a minute, paged by page and limit, refreshed every 30 min; OpenAPI file 10 calls a minute, 10-minute cache, at most 1,000 records, paged by a NextPageToken request header",
+    "updateFrequency": "every 30 minutes (portal)",
+    "observedLatency": null,
+    "license": "CC BY 4.0. Open Data Platform Terms of Use, clause 3.4: 'You are authorised to copy, distribute and adapt the Datasets in accordance with the Creative Commons Attribution 4.0 International licence'; clause 1.3(i) forbids affecting the platform's performance. https://edge.sitecorecloud.io/stategovern4aea-multisite-production-6909/media/Project/ODATA/Open-Data-Platform---Terms-of-Use-PUBLISHED.pdf",
+    "class": "near-real-time",
+    "status": "needs-key",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "HTTP 401 without a key (application/soap+xml SOAP fault MessageBlocked, 660 bytes; www-authenticate names KeyId). Unknown paths answer 404 in the same shape, so a 401 shows the route exists. Fields and refresh below are from the portal’s dataset pages."
+    },
+    "limitations": "The documentation PDF linked from the portal answers 409 PublicAccessNotPermitted. The two paging schemes disagree; try both once a key is held.",
+    "replaces": [
+      "tfnsw-live-traffic-hazards-api"
+    ],
+    "match": "partial",
+    "adapterWork": "Second request alongside the unplanned feed for roadworks and events; or take both from victraffic-disruptions without a key."
+  },
+  {
+    "id": "tv-traffic-signal-volume",
+    "name": "Traffic signal volume counts (SCATS, 15 minutes)",
+    "provider": "Department of Transport and Planning",
+    "category": "traffic",
+    "docs": "https://opendata.transport.vic.gov.au/",
+    "endpoint": "monthly ZIP resource of the traffic signal volume dataset, holding VSDATA_YYYYMMDD.csv per day",
+    "dataType": "CSV: NB_SCATS_SITE, QT_INTERVAL_COUNT, NB_DETECTOR, V00..V95 (96 fifteen-minute counts), then totals",
+    "coverage": "signalised intersection detectors across Victoria",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "none",
+    "updateFrequency": "advertised daily",
+    "observedLatency": "Last-Modified 24 November; newest day 23 November: 10 days behind",
+    "license": "CC BY 4.0",
+    "class": "historical",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "Downloaded the monthly zip; read one day (10 November)."
+    },
+    "limitations": "No coordinates in the counts: positions have to come from a separate site list (the portal lists traffic signal sites; not checked). Days behind, so a baseline, not a live layer.",
+    "replaces": [
+      "tfnsw-traffic-volume-counts"
+    ],
+    "match": "equivalent",
+    "adapterWork": "Bake: typical 15-minute volumes by site and weekday, joined to the site list for positions; the live layer then shows \"usual traffic now\" as Sydney does from its counts."
+  },
+  {
+    "id": "tv-unplanned-disruptions-road",
+    "name": "Unplanned road disruptions v3",
+    "provider": "Department of Transport and Planning (Transport Victoria open data)",
+    "category": "traffic",
+    "docs": "https://opendata.transport.vic.gov.au/",
+    "endpoint": "https://api.opendata.transport.vic.gov.au/api/opendata/roads/disruptions/unplanned/v3?page=&limit= (note the /api prefix: without it the gateway answers 404)",
+    "dataType": "JSON {meta, data: GeoJSON FeatureCollection of Point and LineString, links}; properties include eventType, impact {direction, impactType}, status, created, lastUpdated, nextUpdateDue, endTime, source (RID or TowAllocation), reference; parent incidents with child impacts",
+    "coverage": "Victorian roads",
+    "auth": "free Transport Victoria open data key, sent as the header KeyId (the gateway's 401 says 'Failed to find key field: KeyId'; the portal writes it KeyID, the same header). Older OpenAPI files still say Ocp-Apim-Subscription-Key or ?subscription-key=: leftovers from the Data Exchange Platform, closed 30 September 2025. Ignore them",
+    "pricing": "free",
+    "rateLimit": "'20 calls per 60 seconds' (portal)",
+    "updateFrequency": "'refreshed every 60 seconds' (portal)",
+    "observedLatency": null,
+    "license": "CC BY 4.0. Open Data Platform Terms of Use, clause 3.4: 'You are authorised to copy, distribute and adapt the Datasets in accordance with the Creative Commons Attribution 4.0 International licence'; clause 1.3(i) forbids affecting the platform's performance. https://edge.sitecorecloud.io/stategovern4aea-multisite-production-6909/media/Project/ODATA/Open-Data-Platform---Terms-of-Use-PUBLISHED.pdf",
+    "class": "live",
+    "status": "needs-key",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "HTTP 401 on /api/opendata/roads/disruptions/unplanned/v3 (route exists) and 404 without /api, both seen from the main session at 05:30 UTC. Fields from the OpenAPI file (documentation only)."
+    },
+    "limitations": "Includes tow-truck allocations (source TowAllocation): they are crash clearances, keep only road and suburb. The keyless VicTraffic feed (victraffic-disruptions) carries the same Victorian items.",
+    "replaces": [
+      "tfnsw-live-traffic-hazards-api"
+    ],
+    "match": "equivalent",
+    "adapterWork": "GeoJSON already: page through, keep features in the box, map eventType and impactType to the hazard kinds livetraffic-hazards uses."
+  },
+  {
+    "id": "vic-road-crash-data",
+    "name": "Victoria road crash data",
+    "provider": "Department of Transport and Planning",
+    "category": "traffic",
+    "docs": "https://opendata.transport.vic.gov.au/",
+    "endpoint": "CSV tables of the road crash dataset (accident.csv, node.csv, person.csv, vehicle.csv and others)",
+    "dataType": "CSV: accident.csv (ACCIDENT_NO, ACCIDENT_DATE, ACCIDENT_TIME, ACCIDENT_TYPE_DESC, DCA_DESC, LIGHT_CONDITION, NODE_ID, counts, SEVERITY, SPEED_ZONE...) joined to node.csv (NODE_ID, LGA_NAME, LATITUDE, LONGITUDE, POSTCODE_CRASH)",
+    "coverage": "Victoria, reported injury crashes since 2012",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "none",
+    "updateFrequency": "monthly",
+    "observedLatency": "about seven months behind; Last-Modified 9 November 2026",
+    "license": "CC BY 4.0",
+    "class": "historical",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "Downloaded; accident and node tables join on ACCIDENT_NO and NODE_ID."
+    },
+    "limitations": "Person and vehicle tables hold ages and sexes: use the accident and node tables only, and aggregate.",
+    "replaces": [
+      "nsw-crash-data"
+    ],
+    "match": "equivalent",
+    "adapterWork": "Bake: crash counts by node for a quiet context layer, as nsw-crash-data."
+  },
+  {
+    "id": "vic-servo-saver-api",
+    "name": "Servo Saver Public API (Victorian fuel prices)",
+    "provider": "Service Victoria",
+    "category": "fuel",
+    "docs": "https://service.vic.gov.au/find-services/transport-and-driving/servo-saver/help-centre/servo-saver-public-api",
+    "endpoint": "not published before registration (application form: https://service.vic.gov.au/find-services/transport-and-driving/servo-saver/help-centre/servo-saver-public-api/apply-for-servo-saver-public-api)",
+    "dataType": "JSON (Service Victoria API document, version 1.0 of 7 October 2025, seen only as a search summary)",
+    "coverage": "every registered service station in Victoria",
+    "auth": "registration with Service Victoria by application; credentials issued after approval",
+    "pricing": "free (no cost stated)",
+    "rateLimit": "not published",
+    "updateFrequency": "prices delayed by 24 hours (Service Victoria document, documentation only)",
+    "observedLatency": null,
+    "license": "CC BY 4.0 (data.vic dataset servo-saver-public-api, read through its CKAN API)",
+    "class": "near-real-time",
+    "status": "needs-key",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "Documentation only: data.vic package_show read: licence CC BY 4.0, one resource linking to the application form; the API itself not seen."
+    },
+    "limitations": "Prices a day old, unlike NSW FuelCheck which is live; RACV’s 2025 submission argued for real-time access. An application, not a sign-up.",
+    "replaces": [
+      "fuelcheck-api"
+    ],
+    "match": "equivalent",
+    "adapterWork": "Once registered: daily read of prices for stations in the box; a quiet \"unleaded from x c/L\" context line rather than a live layer."
+  },
+  {
+    "id": "victraffic-disruptions",
+    "name": "VicTraffic map feed (unplanned and planned disruptions, no key)",
+    "provider": "Department of Transport and Planning (VicTraffic)",
+    "category": "traffic",
+    "docs": "https://traffic.transport.vic.gov.au/",
+    "endpoint": "https://api.traffic.transport.vic.gov.au/disruptions?baselineId=0&lastSeenId=0&cursor=0 (snapshot; follow meta.cursor until -1); ?baselineId=<state.id>&lastSeenId=<meta.lastSeen>&cursor=0 for changes since",
+    "dataType": "JSON {state: {ts, id, items: {key: {source, id, added (epoch ms), hash, data}}}, changes: [{type add|change|delete, sysId, id, ts}], meta: {lastSeen, cursor, total, chunkTotal}}. data: id, type, location [lon, lat], geolinesSet (encoded polylines, precision 5, longitude first), isPolygon, kind (Unplanned, Planned...), status, start, end, eventType, eventSubtype, impactType, closedRoadName, from, to, direction, description, sesRegion, localGovernmentArea, updated (ISO Z), source, orgName, orgContact, orgWebsite",
+    "coverage": "Victoria (sources vp-t0 planned, vu-t0 unplanned from RID and tow allocations, DPF forest-road closures) and also NSW and SA items near the borders",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "none stated; Cloudflare-cached (cf-cache-status HIT, age 8 s)",
+    "updateFrequency": "the VicTraffic site polls every 60 s (or opens a WebSocket); Last-Modified on a 30 s boundary",
+    "observedLatency": "snapshot baseline about 45 min old; newest change 51 s old (survey); a main-session fetch at 05:30 UTC carried Last-Modified 8 s earlier",
+    "license": "None published: the API host has no terms page and no robots.txt; transport.vic.gov.au answers plain clients with a Cloudflare challenge, so the department’s site copyright page could not be read. The Victorian items are the same records the CC BY 4.0 portal APIs publish.",
+    "class": "live",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "HTTP 200, 428,557 bytes gzip, 2,000 items in the first page of 18,398 (meta.total) at 05:30 UTC from the main session; the survey counted 988 of 2,000 page-one items and 108 of 213 changes inside the box. Found in the VicTraffic page’s own script and its Content-Security-Policy connect-src, not by getting round any wall."
+    },
+    "limitations": "Undocumented, the site’s own back end: it may change without notice, and its terms are unknown, so prefer the keyed portal API once a key is held and ask DTP about this one. About 10 pages of 2,000 for a full snapshot, ordered oldest first; then deltas are small. 39 items have location [0, 0]: drop them. orgContact holds phone numbers: never keep. Long-running items (a fire track closed since 2024) dominate: filter by kind and recency.",
+    "replaces": [
+      "livetraffic-hazards",
+      "livetraffic-all-features-public"
+    ],
+    "match": "equivalent",
+    "adapterWork": "Keyless stand-in until the portal key arrives: fetch the snapshot at start (10 pages), then a delta each minute; keep items in the box with a real location; decode geolinesSet (polyline precision 5, lon first) for closures; map kind, eventType and impactType to livetraffic-hazards’ categories; drop orgContact."
+  }
+]

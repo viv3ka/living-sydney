@@ -1,0 +1,125 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     144.9165277777778,
+     -37.86569166666666
+    ]
+   },
+   "properties": {
+    "PORT_NAME": "Melbourne (Williamstown)",
+    "ABBR_NAME": "wm",
+    "AAC": "VIC_TP003",
+    "OFFICE": "VICRO",
+    "STATE_NAME": "VICTORIA",
+    "STATE_CODE": "VIC",
+    "TIME_ZONE": "Australia/Melbourne",
+    "TZ_DIFF": -1000,
+    "QUADRANT": 4,
+    "LAT": -37.86569166666666,
+    "LON": 144.9165277777778,
+    "ALT_REF": 60780,
+    "PS_FLAG": "P",
+    "OPER_FLAG": "Y",
+    "AVAIL_FLAG": "Y",
+    "Priority": 1,
+    "NOTES": null,
+    "TYPE": "TIDE"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     144.36333333333334,
+     -38.14666666666667
+    ]
+   },
+   "properties": {
+    "PORT_NAME": "Geelong",
+    "ABBR_NAME": "gl",
+    "AAC": "VIC_TP005",
+    "OFFICE": "VICRO",
+    "STATE_NAME": "VICTORIA",
+    "STATE_CODE": "VIC",
+    "TIME_ZONE": "Australia/Melbourne",
+    "TZ_DIFF": -1000,
+    "QUADRANT": 4,
+    "LAT": -38.14666666666667,
+    "LON": 144.36333333333334,
+    "ALT_REF": 60770,
+    "PS_FLAG": "P",
+    "OPER_FLAG": "Y",
+    "AVAIL_FLAG": "Y",
+    "Priority": 3,
+    "NOTES": null,
+    "TYPE": "TIDE"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     144.66263333333333,
+     -38.27281388888889
+    ]
+   },
+   "properties": {
+    "PORT_NAME": "Queenscliff",
+    "ABBR_NAME": "qc",
+    "AAC": "VIC_TP007",
+    "OFFICE": "VICRO",
+    "STATE_NAME": "VICTORIA",
+    "STATE_CODE": "VIC",
+    "TIME_ZONE": "Australia/Melbourne",
+    "TZ_DIFF": -1000,
+    "QUADRANT": 4,
+    "LAT": -38.27281388888889,
+    "LON": 144.66263333333333,
+    "ALT_REF": 60732,
+    "PS_FLAG": "S",
+    "OPER_FLAG": "Y",
+    "AVAIL_FLAG": "Y",
+    "Priority": null,
+    "NOTES": "From Port of Melbourne Corporation, not in ANTT",
+    "TYPE": "TIDE"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     144.61388888888888,
+     -38.29194444444445
+    ]
+   },
+   "properties": {
+    "PORT_NAME": "Point Lonsdale",
+    "ABBR_NAME": "ld",
+    "AAC": "VIC_TP009",
+    "OFFICE": "VICRO",
+    "STATE_NAME": "VICTORIA",
+    "STATE_CODE": "VIC",
+    "TIME_ZONE": "Australia/Melbourne",
+    "TZ_DIFF": -1000,
+    "QUADRANT": 4,
+    "LAT": -38.29194444444445,
+    "LON": 144.61388888888888,
+    "ALT_REF": 60730,
+    "PS_FLAG": "P",
+    "OPER_FLAG": "Y",
+    "AVAIL_FLAG": "Y",
+    "Priority": 2,
+    "NOTES": null,
+    "TYPE": "TIDE"
+   }
+  }
+ ]
+}

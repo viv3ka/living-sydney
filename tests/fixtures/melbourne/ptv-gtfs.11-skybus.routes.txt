@@ -1,0 +1,6 @@
+﻿route_id,agency_id,route_short_name,route_long_name,route_type,route_color,route_text_color
+"11-box-vpt-1","","","SkyBus Eastern Express","3","ED1C24","FFFFFF"
+"11-SK4-vpt-1","","","Skybus - Melbourne Airport - Frankston","3","ED1C24","FFFFFF"
+"11-Ska-vpt-1","","","Skybus - Avalon Airport - Melbourne City","3","ED1C24","FFFFFF"
+"11-SKY-vpt-1","","","Skybus - Melbourne Airport - Melbourne City","3","ED1C24","FFFFFF"
+"11-SUN-vpt-1","","","Skybus - Melbourne Airport - Sunshine Railway Station","3","ED1C24","FFFFFF"

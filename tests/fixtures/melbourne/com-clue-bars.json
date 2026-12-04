@@ -1,0 +1,39 @@
+{
+ "total_count": 5304,
+ "results": [
+  {
+   "census_year": "2024",
+   "block_id": 4,
+   "property_id": "104034",
+   "base_property_id": "104034",
+   "building_address": "Flinders Street Railway Station 207-361 Flinders Street MELBOURNE VIC 3000",
+   "clue_small_area": "Melbourne (CBD)",
+   "trading_name": "Arbory Bar and Eatery / Afloat",
+   "business_address": "2 Flinders Walk MELBOURNE VIC 3000",
+   "number_of_patrons": 500,
+   "longitude": 144.965469605,
+   "latitude": -37.81866337,
+   "location": {
+    "lon": 144.965469605,
+    "lat": -37.81866337
+   }
+  },
+  {
+   "census_year": "2024",
+   "block_id": 6,
+   "property_id": "578321",
+   "base_property_id": "573333",
+   "building_address": "Atrium Federation Square 2 Swanston Street MELBOURNE VIC 3000",
+   "clue_small_area": "Melbourne (CBD)",
+   "trading_name": "Icebar Melbourne",
+   "business_address": "Tenancy 15, Atrium Federation Square 2 Swanston Street MELBOURNE VIC 3000",
+   "number_of_patrons": 166,
+   "longitude": 144.969917465,
+   "latitude": -37.81784465,
+   "location": {
+    "lon": 144.969917465,
+    "lat": -37.81784465
+   }
+  }
+ ]
+}

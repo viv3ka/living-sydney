@@ -1,0 +1,44 @@
+[
+  {
+    "replaces": [
+      "tfnsw-ferries"
+    ],
+    "why": "No ferry positions in Victoria's open data: Transport Victoria's GTFS-realtime paths are metro, tram, bus and vline only, and the static gtfs.zip has no ferry folder (folders 1-6, 10 and 11 on 3 December 2026). Port Phillip Ferries, the Westgate Punt and the Searoad ferry show only through AIS (openwaters)."
+  },
+  {
+    "replaces": [
+      "nsw-toll-road-data"
+    ],
+    "why": "CityLink (Transurban) and EastLink publish no traffic or toll volumes as open data; data.vic holds only toll fine statistics. Live freeway travel times (tv-freeway-travel-time, needs a key) cover the same roads."
+  },
+  {
+    "replaces": [
+      "tfnsw-live-traffic-cameras-api"
+    ],
+    "why": "No open traffic camera images found: the Transport Victoria portal lists no camera dataset, and the VicTraffic site's code defines a Camera item type but none appeared in its feed on 4 December 2026."
+  },
+  {
+    "replaces": [
+      "tfnsw-ev-charging-locations"
+    ],
+    "why": "No Victorian government dataset of public charging sites was found on the Transport Victoria portal or data.vic. Open Charge Map (open-charge-map, needs a key, CC BY 4.0) is the source, as in Sydney."
+  },
+  {
+    "replaces": [
+      "syd-security-wait-times"
+    ],
+    "why": "Melbourne Airport publishes no security queue times; its website terms forbid reuse in any case (see mel-flight-board)."
+  },
+  {
+    "replaces": [
+      "spit-bridge-openings"
+    ],
+    "why": "No opening bridge with a published schedule is known inside Melbourne's map: the crossings of the lower Yarra and the Maribyrnong are fixed spans. Not searched beyond that."
+  },
+  {
+    "replaces": [
+      "tfnsw-carpark-api"
+    ],
+    "why": "No live off-street or park-and-ride occupancy in Victoria: the station car parks publish no counts. On-street bays in the City of Melbourne are live (com-parking-bay-sensors), and the city's land-use census gives off-street capacities, not occupancy."
+  }
+]

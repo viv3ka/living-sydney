@@ -1,0 +1,77 @@
+{
+ "total_count": 185147,
+ "results": [
+  {
+   "council_ref": "BP-2025-1129",
+   "permit_number": "6188597496405",
+   "issue_date": "2026-11-27",
+   "address": "316-360 Elizabeth Street, MELBOURNE VIC 3000",
+   "desc_of_works": "Levels 6 & 7 - Office fitout works",
+   "estimated_cost_of_works": 7280290,
+   "rbs_number": "BS-U 100033",
+   "commence_by_date": "2026-07-14",
+   "completed_by_date": "2028-07-14",
+   "permit_certificate_type": "Certificate of Final Inspection"
+  },
+  {
+   "council_ref": "BP-2026-768",
+   "permit_number": "CBSU100001/3557866225189/1",
+   "issue_date": "2026-11-27",
+   "address": "Carpark UprGround 720 Bourke Street, DOCKLANDS VIC 3008",
+   "desc_of_works": "Stage 1 -  Alteration to an existing building",
+   "estimated_cost_of_works": 23209018,
+   "rbs_number": null,
+   "commence_by_date": "2027-05-29",
+   "completed_by_date": "2029-05-29",
+   "permit_certificate_type": "Building Permit"
+  },
+  {
+   "council_ref": "BP-2025-1129",
+   "permit_number": "6188597496405",
+   "issue_date": "2026-11-27",
+   "address": "Level 3-7, 360 Elizabeth Street, MELBOURNE VIC 3000",
+   "desc_of_works": "Levels 6 & 7 - Office fitout works",
+   "estimated_cost_of_works": 7280290,
+   "rbs_number": "BS-U 100033",
+   "commence_by_date": "2026-07-14",
+   "completed_by_date": "2028-07-14",
+   "permit_certificate_type": "Certificate of Final Inspection"
+  },
+  {
+   "council_ref": "BP-2026-1600",
+   "permit_number": "8011965848106",
+   "issue_date": "2026-11-26",
+   "address": "234-236 Bellair Street, KENSINGTON VIC 3031",
+   "desc_of_works": "Underpinning to an Existing Dwelling (1ai)",
+   "estimated_cost_of_works": 15800,
+   "rbs_number": null,
+   "commence_by_date": "2027-11-26",
+   "completed_by_date": "2028-11-26",
+   "permit_certificate_type": "Building Permit"
+  },
+  {
+   "council_ref": "BP-2022-749",
+   "permit_number": "TEST",
+   "issue_date": "2026-11-24",
+   "address": "Council House 2, 218-242 Little Collins Street, MELBOURNE VIC 3000",
+   "desc_of_works": "Test. Project Description. Stage number. Stage Description.",
+   "estimated_cost_of_works": 10000,
+   "rbs_number": null,
+   "commence_by_date": "2023-05-10",
+   "completed_by_date": "2024-05-10",
+   "permit_certificate_type": "Building Permit"
+  },
+  {
+   "council_ref": "BP-2022-749",
+   "permit_number": "BAMS NUMBER HERE",
+   "issue_date": "2026-11-24",
+   "address": "Council House 2, 218-242 Little Collins Street, MELBOURNE VIC 3000",
+   "desc_of_works": "Test. Project Description. Stage number. Stage Description.",
+   "estimated_cost_of_works": 10000,
+   "rbs_number": null,
+   "commence_by_date": "2023-05-10",
+   "completed_by_date": "2024-05-10",
+   "permit_certificate_type": "Building Permit"
+  }
+ ]
+}
