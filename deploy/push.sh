@@ -16,6 +16,9 @@ done
 for R in deploy/caddy/*.caddy; do [ ! -e "$R" ] || [ -f "deploy/cities/$(basename "$R" .caddy).env" ] || echo "note: $R routes to a city that is not pinned, so its path will answer 502"; done
 [ -z "$(git status --porcelain)" ] || echo "note: uncommitted changes are not deployed"
 git archive HEAD | ssh "$H" "mkdir -p $D && tar -xf - -C $D"
+# the archive adds and replaces but never removes: clear from the folders the code owns whatever this commit no longer has
+# (file by file, since Caddy holds deploy/ open; the baked cities in web/public, .env and release/ are not the code's)
+git ls-tree -r --name-only HEAD | ssh "$H" "cd $D && LC_ALL=C sort > .tracked && find server shared registry tests tools docs deploy web/src web/static web/media -type f 2>/dev/null | LC_ALL=C sort | LC_ALL=C comm -23 - .tracked | tr '\n' '\0' | xargs -0 -r rm -fv | sed 's/^/stale: /'; rm -f .tracked; find server shared registry tests tools docs web/src web/static web/media -type d -empty -delete 2>/dev/null || true"
 E=.env.production; [ -f "$E" ] || E=.env; [ ! -f "$E" ] || scp -q "$E" "$H:$D/.env"; [ ! -f .env.tunnel ] || scp -q .env.tunnel "$H:$D/.env.tunnel"; ssh "$H" "cd $D && chmod 600 .env .env.tunnel 2>/dev/null || true"
 # once: Sydney's baked city moves to where each city's is now (the running app keeps serving it until it restarts below)
 ssh "$H" "cd $D && if [ -d web/public/city ] && [ ! -e web/public/sydney/city ]; then mkdir -p web/public/sydney && mv web/public/city web/public/sydney/city && echo 'moved web/public/city to web/public/sydney/city'; fi"
