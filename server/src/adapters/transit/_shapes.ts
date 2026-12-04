@@ -1,14 +1,16 @@
 import { createWriteStream, mkdirSync, renameSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { dirname, join } from 'node:path';
+import { crc32, deflateRawSync } from 'node:zlib';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { csv, distM } from '../../core/adapter.ts';
 import { CITY } from '../../../../shared/city.ts';
 import { inBounds } from '../../../../shared/model.ts';
-import { SHAPES } from '../../core/paths.ts';
+import { ROOT, SHAPES } from '../../core/paths.ts';
 import { decodePolyline, network, type Getter } from './_mbta.ts';
 import { unzip } from './_gtfs.ts';
 import { FEEDS, TFNSW, kindOf, lineName, tfnsw, type Getter as TfGetter, type Mode, type Route } from './_tfnsw.ts';
+import * as ptv from './_ptv.ts';
 
 /** One alignment of a line. `type` is the kind of vehicle that runs on it (subway, suburban, metro, lightrail, ferry…). */
 export interface TransitShape { route: string; color: string; name: string; type: string; path: [number, number][] }
@@ -21,7 +23,7 @@ function segDist(p: [number, number], a: [number, number], b: [number, number]) 
 }
 const near = (p: [number, number], path: [number, number][], tol: number) => path.some((b, i) => i > 0 && segDist(p, path[i - 1], b) < tol);
 /** Candidates in order of preference, minus any that an earlier one already covers within `tol` metres. */
-function distinct(cand: [number, number][][], tol: number) {
+export function distinct(cand: [number, number][][], tol: number) {
   const kept: [number, number][][] = [];
   for (const path of cand) {
     const step = Math.max(1, Math.floor(path.length / 150)), sample = path.filter((_, i) => i % step === 0);
@@ -87,15 +89,106 @@ export async function tfnswShapes(ctx: TfGetter): Promise<TransitShape[]> {
   return out;
 }
 
+/** Melbourne's rail and tram shapes keep their tram tunnels and bridges apart from the City Loop's: tools/bake/shapes.py reads
+ *  'lightrail' alignments against OSM's tram and light-rail track, 'suburban' and 'intercity' against its railways. */
+const PTV_TYPE: Record<string, string> = { '1': 'intercity', '2': 'suburban', '3': 'lightrail' };
+/** The route types tools/bake/shapes.py draws as buses. */
+const BUS_TYPES = new Set(['3', '700', '701', '702', '704', '714', '715']);
+const q = (v: string) => `"${v.replace(/"/g, '""')}"`;
+
+/** One zip of files, deflated (no zip64: the bus file is tens of megabytes). */
+export function zipFiles(files: Record<string, string | Buffer>): Buffer {
+  const parts: Buffer[] = [], dir: Buffer[] = []; let at = 0;
+  for (const [name, text] of Object.entries(files)) {
+    const data = Buffer.from(text), body = deflateRawSync(data, { level: 6 }), nm = Buffer.from(name), crc = crc32(data);
+    const h = Buffer.alloc(30); h.writeUInt32LE(0x04034b50, 0); h.writeUInt16LE(20, 4); h.writeUInt16LE(0x0800, 6); h.writeUInt16LE(8, 8);
+    h.writeUInt32LE(crc, 14); h.writeUInt32LE(body.length, 18); h.writeUInt32LE(data.length, 22); h.writeUInt16LE(nm.length, 26);
+    const c = Buffer.alloc(46); c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(20, 4); c.writeUInt16LE(20, 6); c.writeUInt16LE(0x0800, 8); c.writeUInt16LE(8, 10);
+    c.writeUInt32LE(crc, 16); c.writeUInt32LE(body.length, 20); c.writeUInt32LE(data.length, 24); c.writeUInt16LE(nm.length, 28); c.writeUInt32LE(at, 42);
+    parts.push(h, nm, body); dir.push(c, nm); at += 30 + nm.length + body.length;
+  }
+  const cd = Buffer.concat(dir), e = Buffer.alloc(22); e.writeUInt32LE(0x06054b50, 0); e.writeUInt16LE(dir.length / 2, 8); e.writeUInt16LE(dir.length / 2, 10);
+  e.writeUInt32LE(cd.length, 12); e.writeUInt32LE(at, 16);
+  return Buffer.concat([...parts, cd, e]);
+}
+
+/** Melbourne, from Transport Victoria's open timetable (a zip of one GTFS zip per mode, no key): the alignments of every Metro
+ *  Trains line, V/Line corridor and tram route, keyed as the vehicles label them ("Frankston", "Ballarat", "96"), busiest shapes
+ *  first. With `bus`, also writes there a flat GTFS of the bus routes that enter the city (metropolitan and town buses, SkyBus),
+ *  for tools/bake/shapes.py, which reads a city's buses from misc/gtfs.zip but cannot open a zip of zips. */
+export async function ptvShapes(outer: string, bus?: string): Promise<TransitShape[]> {
+  const out: TransitShape[] = [], B = { routes: [] as string[], trips: [] as string[], shapes: [] as string[] };
+  await ptv.eachFolder(outer, bus ? ['1', '2', '3', '4', '6', '11'] : ['1', '2', '3'], join(dirname(outer), 'ptv-work'), async (f, file, entries) => {
+    const read = (n: string, row: (g: (c: string) => string) => void) => ptv.eachRow(ptv.entryStream(file, ptv.member(entries, n, file)), row);
+    const lines = new Map<string, ptv.Line>(), raw = new Map<string, string[]>();
+    await read('routes.txt', (g) => {
+      const r = { route_id: g('route_id'), route_short_name: g('route_short_name'), route_long_name: g('route_long_name'), route_color: g('route_color'), route_text_color: g('route_text_color'), route_type: g('route_type') };
+      lines.set(r.route_id, ptv.lineOf(r, f)); raw.set(r.route_id, [r.route_id, g('agency_id'), r.route_short_name, r.route_long_name, r.route_type, r.route_color, r.route_text_color]);
+    });
+    if (PTV_TYPE[f]) {
+      // trips per shape for each line, and the line's busiest route to name and colour it
+      const use = new Map<string, Map<string, number>>(), best = new Map<string, { l: ptv.Line; n: number }>(), per = new Map<string, number>();
+      await read('trips.txt', (g) => {
+        const l = lines.get(g('route_id')), sh = g('shape_id'); if (!l || !sh || ptv.isReplacement(l)) return;
+        const k = ptv.lineKey(l), m = use.get(k) ?? use.set(k, new Map()).get(k)!; m.set(sh, (m.get(sh) ?? 0) + 1);
+        const n = (per.get(l.id) ?? 0) + 1; per.set(l.id, n); if (n > (best.get(k)?.n ?? 0)) best.set(k, { l, n });
+      });
+      const want = new Set([...use.values()].flatMap((m) => [...m.keys()])), pts = new Map<string, number[]>();
+      await read('shapes.txt', (g) => { const sh = g('shape_id'); if (want.has(sh)) (pts.get(sh) ?? pts.set(sh, []).get(sh)!).push(+g('shape_pt_sequence'), +g('shape_pt_lat'), +g('shape_pt_lon')); });
+      const path = (sh: string) => { const a = pts.get(sh) ?? [], ix = [...Array(a.length / 3).keys()].sort((x, y) => a[x * 3] - a[y * 3]); return ix.map((i) => [a[i * 3 + 1], a[i * 3 + 2]] as [number, number]); };
+      for (const [k, m] of [...use].sort((a, b) => a[0].localeCompare(b[0], 'en', { numeric: true }))) {
+        const seen = new Set<string>(), cand = [...m].sort((a, b) => b[1] - a[1]).flatMap(([sh]) => clip(path(sh)))
+          .filter((r) => { const id = `${r.length}:${r[0]}:${r[r.length >> 1]}:${r[r.length - 1]}`; return !seen.has(id) && !!seen.add(id); });
+        const l = best.get(k)!.l;
+        for (const p of distinct(cand, 70)) out.push({ route: k, color: l.color, name: ptv.lineName(l), type: PTV_TYPE[f], path: p });
+      }
+      return;
+    }
+    // buses: each route and direction's four busiest shapes, as shapes.py chooses them, where they enter the city
+    const isBus = (id: string) => BUS_TYPES.has(raw.get(id)?.[4] ?? ''), trips: string[][] = [], use = new Map<string, Map<string, number>>();
+    await read('trips.txt', (g) => {
+      const r = g('route_id'), sh = g('shape_id'), d = g('direction_id') || '0'; if (!sh || !isBus(r)) return;
+      trips.push([r, g('service_id'), g('trip_id'), sh, g('trip_headsign'), d]);
+      const k = r + '\n' + d, m = use.get(k) ?? use.set(k, new Map()).get(k)!; m.set(sh, (m.get(sh) ?? 0) + 1);
+    });
+    const top = new Set([...use.values()].flatMap((m) => [...m].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([sh]) => sh)));
+    const rows = new Map<string, string[]>(), here = new Set<string>();
+    await read('shapes.txt', (g) => {
+      const sh = g('shape_id'); if (!top.has(sh)) return;
+      const lat = g('shape_pt_lat'), lon = g('shape_pt_lon'); if (inBounds(+lat, +lon, 0.03)) here.add(sh);
+      (rows.get(sh) ?? rows.set(sh, []).get(sh)!).push([sh, lat, lon, g('shape_pt_sequence'), g('shape_dist_traveled')].map(q).join(','));
+    });
+    const kept = trips.filter((t) => here.has(t[3])), routes = new Set(kept.map((t) => t[0]));
+    for (const t of kept) B.trips.push(t.map(q).join(','));
+    for (const sh of here) B.shapes.push(...rows.get(sh)!);
+    for (const r of routes) B.routes.push(raw.get(r)!.map(q).join(','));
+    console.log(`folder ${f}: ${routes.size} bus routes, ${here.size} shapes and ${kept.length} trips enter the city`);
+  });
+  if (bus) {
+    const z = zipFiles({
+      'routes.txt': ['route_id,agency_id,route_short_name,route_long_name,route_type,route_color,route_text_color', ...B.routes].join('\n') + '\n',
+      'trips.txt': ['route_id,service_id,trip_id,shape_id,trip_headsign,direction_id', ...B.trips].join('\n') + '\n',
+      'shapes.txt': ['shape_id,shape_pt_lat,shape_pt_lon,shape_pt_sequence,shape_dist_traveled', ...B.shapes].join('\n') + '\n',
+    });
+    mkdirSync(dirname(bus), { recursive: true }); writeFileSync(bus + '.part', z); renameSync(bus + '.part', bus);
+    console.log(`wrote ${bus}: ${B.routes.length} bus routes, ${(z.length / 1e6).toFixed(1)} MB`);
+  }
+  return out;
+}
+
 // `npx tsx server/src/adapters/transit/_shapes.ts [bus-gtfs.zip]` refreshes data/<id>/transit-shapes.json for the city CITY names.
 // In Sydney (TFNSW_API_KEY in .env) a path also saves TfNSW's bus timetable there, for tools/bake/shapes.py's bus routes.
+// In Melbourne no key is needed: Transport Victoria's timetable is kept in .geo/melbourne/misc/ptv-gtfs.zip (asked for again with
+// If-Modified-Since each run), and a path gets a bus timetable cut from it (ptvShapes).
 if (process.argv[1]?.endsWith('_shapes.ts')) {
   const { loadEnv } = await import('../../core/env.ts'); loadEnv();
   const ua = process.env.USER_AGENT || 'open-data-client/1.0', tf = CITY.transit === 'Transport for NSW';
   const get = async (url: string, o: { headers?: Record<string, string>; timeoutMs?: number } = {}) => { const r = await fetch(url, { headers: { 'user-agent': ua, ...o.headers }, signal: AbortSignal.timeout(o.timeoutMs ?? 120e3) }); if (!r.ok) throw new Error(`HTTP ${r.status} ${new URL(url).pathname}`); return r; };
   const buffer = async (url: string, o?: { headers?: Record<string, string>; timeoutMs?: number }) => Buffer.from(await (await get(url, o)).arrayBuffer());
   const json = async (url: string) => (await get(url)).json() as any;
-  const shapes = tf ? await tfnswShapes({ buffer, secret: (k) => process.env[k] }) : await transitShapes({ json }), file = SHAPES;
+  const vic = CITY.stateCode === 'AU-VIC', timetable = join(ROOT, '.geo', CITY.id, 'misc', 'ptv-gtfs.zip');
+  if (vic && await ptv.fetchFile(ptv.TIMETABLE_URL, timetable, { timeoutMs: 30 * 60e3 })) console.log('downloaded', timetable);
+  const shapes = vic ? await ptvShapes(timetable, process.argv[2]) : tf ? await tfnswShapes({ buffer, secret: (k) => process.env[k] }) : await transitShapes({ json }), file = SHAPES;
   mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, JSON.stringify(shapes));
   for (const s of shapes) console.log(s.type.padEnd(10), s.route.padEnd(18), String(s.path.length).padStart(5), 'pts', (length(s.path) / 1000).toFixed(1), 'km');
   console.log('wrote', file);

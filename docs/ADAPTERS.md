@@ -41,7 +41,7 @@ and shared helpers (`csv`, `ical`, `xmlAll`, `plain`, `redact`, `ts`, `cityTime`
 | kind | props |
 |---|---|
 | any | `color` (hex), `status`, `url`, `image` (https still image URL), `layer` (override layer grouping) |
-| transit | `route`, `to`, `stop`, `occupancy`, `cars`, `dir` |
+| transit | `route`, `line` (the panel's title), `service` (the operator or service named above it, where the kind's default is wrong), `to`, `stop`, `occupancy`, `cars`, `dir` |
 | aircraft | `callsign`, `type` (ICAO type code), `typeName`, `category` (ADS-B A1..C3), `onGround`, `vr` (m/s), `squawk`, `from`, `to` |
 | vessel | `class`: cargo·container·tanker·tug·passenger·cruise·ferry·fishing·sailing·pleasure·pilot·research·other; `length`, `beam`, `dest`, `status` |
 | bikeshare | `bikes`, `ebikes`, `docks`, `capacity` |

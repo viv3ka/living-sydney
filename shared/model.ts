@@ -20,15 +20,17 @@ export type EntityKind =
   | 'subway' | 'lightrail' | 'commuter' | 'bus' | 'silverline' | 'ferry' | 'amtrak' | 'shuttle'
   // Sydney: Sydney Trains' suburban lines, NSW TrainLink intercity lines, Sydney Metro
   | 'suburban' | 'intercity' | 'metro'
+  // Melbourne: its trams (its trains are 'suburban', Metro Trains, and 'intercity', V/Line)
+  | 'tram'
   | 'aircraft' | 'helicopter' | 'vessel'
   | 'station' | 'bikeshare' | 'camera' | 'parking' | 'ev' | 'bridge' | 'sign' | 'roadsegment'
   | 'sensor' | 'buoy' | 'gauge' | 'venue' | 'wildlife' | 'satellite' | 'radio' | 'art' | 'place' | 'other';
 
 export const MOVING: ReadonlySet<EntityKind> = new Set<EntityKind>([
-  'subway', 'lightrail', 'commuter', 'bus', 'silverline', 'ferry', 'amtrak', 'shuttle', 'suburban', 'intercity', 'metro', 'aircraft', 'helicopter', 'vessel',
+  'subway', 'lightrail', 'commuter', 'bus', 'silverline', 'ferry', 'amtrak', 'shuttle', 'suburban', 'intercity', 'metro', 'tram', 'aircraft', 'helicopter', 'vessel',
 ]);
 /** Vehicles that run on rails. */
-export const RAIL: ReadonlySet<EntityKind> = new Set<EntityKind>(['subway', 'lightrail', 'commuter', 'amtrak', 'suburban', 'intercity', 'metro']);
+export const RAIL: ReadonlySet<EntityKind> = new Set<EntityKind>(['subway', 'lightrail', 'commuter', 'amtrak', 'suburban', 'intercity', 'metro', 'tram']);
 
 export interface Entity {
   /** Globally unique and stable between polls: `${sourceId}:${nativeId}` */

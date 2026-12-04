@@ -1,28 +1,9 @@
 import { defineAdapter, plain } from '../../core/adapter.ts';
 import { inBounds, type CityEvent } from '../../../../shared/model.ts';
 import { BUS_COLOR, busLine, busRoutesHere, lineName, schedule, stopName, tfnsw, type Mode, type Route, type Schedule } from './_tfnsw.ts';
-import { msg, msgs, num, pb, str, type Msg } from './_gtfs.ts';
+import { CAUSE, EFFECT, headline, msg, msgs, num, pb, severity, str, text } from './_gtfs.ts';
 
-// GTFS-realtime Alert enums
-const EFFECT = ['', 'no service', 'reduced service', 'significant delays', 'detour', 'additional service', 'modified service', 'other effect', 'unknown effect', 'stop moved', 'no effect', 'accessibility issue'];
-const CAUSE = ['', 'unknown cause', 'other cause', 'technical problem', 'industrial action', 'demonstration', 'accident', 'holiday', 'weather', 'maintenance', 'construction', 'police activity', 'medical emergency'];
-
-/** English text of a TranslatedString (the plain one, not en/html). */
-const text = (m: Msg | undefined) => { const t = msgs(m, 1); return str(t.find((x) => (str(x, 2) ?? 'en') === 'en') ?? t[0], 1); };
-/** Long notices are cut at the end of their first sentence. */
-const headline = (h: string) => { const s = plain(h, 400); return s.length <= 140 ? s : plain(/^.{30,160}?[.!?](?=\s)/.exec(s)?.[0] ?? s, 160).replace(/\.$/, ''); };
-
-/** TfNSW gives no severity: fixed-guideway trouble outranks bus trouble, and planned work matters only once it has begun. */
-export function severity(effect: number, rail: boolean, title: string, start: number | undefined, now = Date.now()): CityEvent['severity'] {
-  const fresh = start == null || now - start < 3 * 86400e3;
-  switch (effect) {
-    case 1: return rail ? (fresh ? 3 : 2) : 1;
-    case 2: case 3: return rail ? 2 : 1;
-    case 6: return rail ? (/buses replace|do not run|no (trains|services)/i.test(title) ? (fresh ? 2 : 1) : 1) : 0;
-    case 11: return 1;
-    default: return 0;
-  }
-}
+export { severity };
 
 const MODES: Mode[] = ['trains', 'metro', 'lightrail', 'ferries'];
 

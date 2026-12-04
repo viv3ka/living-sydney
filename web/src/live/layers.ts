@@ -1,11 +1,16 @@
 import type { CityEvent, Entity, EntityKind, EventKind } from '../../../shared/model.ts';
+import { CITY } from '../../../shared/city.ts';
 
 /** What can be switched on and off. Anything not listed here still exists in search and the feed. */
-export interface Layer { id: string; name: string; group: 'Moving' | 'Harbor & sky' | 'Streets' | 'City life' | 'Nature' | 'World'; on: boolean; kinds?: EntityKind[]; events?: EventKind[]; icon: string; color: string; /** hide glyphs beyond this metres/pixel */ far: number; note?: string; sources?: RegExp; notSources?: RegExp }
-export const LAYERS: Layer[] = [
+export interface Layer { id: string; name: string; group: 'Moving' | 'Harbor & sky' | 'Streets' | 'City life' | 'Nature' | 'World'; on: boolean; kinds?: EntityKind[]; events?: EventKind[]; icon: string; color: string; /** hide glyphs beyond this metres/pixel */ far: number; note?: string; sources?: RegExp; notSources?: RegExp;
+  /** Cities, states or countries the layer is offered in (as an adapter's `where`); unset, everywhere. */
+  where?: string[] }
+const HERE = new Set([CITY.id, CITY.stateCode, CITY.country]);
+export const LAYERS: Layer[] = ([
   // ids stay as they were so saved layer choices carry over; Boston's subway, trolleys, commuter rail and Amtrak fall in the same two
   { id: 'commuter', name: 'Trains', group: 'Moving', on: true, kinds: ['suburban', 'intercity', 'commuter', 'amtrak'], icon: 'train', color: '#F6891F', far: 99 },
-  { id: 'rail', name: 'Metro & light rail', group: 'Moving', on: true, kinds: ['metro', 'subway', 'lightrail'], icon: 'train', color: '#168388', far: 99 },
+  { id: 'trams', name: 'Trams', group: 'Moving', on: true, kinds: ['tram'], icon: 'train', color: '#78BE20', far: 99, where: ['AU-VIC'] },
+  { id: 'rail', name: 'Metro & light rail', group: 'Moving', on: true, kinds: ['metro', 'subway', 'lightrail'], icon: 'train', color: '#168388', far: 99, where: ['boston', 'AU-NSW'] },
   { id: 'bus', name: 'Buses', group: 'Moving', on: true, kinds: ['bus', 'silverline', 'shuttle'], icon: 'bus', color: '#00B5EF', far: 99 },
   { id: 'air', name: 'Aircraft', group: 'Moving', on: true, kinds: ['aircraft', 'helicopter'], icon: 'plane', color: '#7d9db5', far: 99 },
   { id: 'sea', name: 'Ferries & vessels', group: 'Moving', on: true, kinds: ['ferry', 'vessel'], icon: 'boat', color: '#2f86a6', far: 99 },
@@ -39,7 +44,7 @@ export const LAYERS: Layer[] = [
   { id: 'wildlife', name: 'Wildlife sightings', group: 'Nature', on: false, kinds: ['wildlife'], events: ['wildlife'], icon: 'bird', color: '#5f8f4d', far: 12 },
   { id: 'air-sensors', name: 'Weather & environment sensors', group: 'Nature', on: false, kinds: ['sensor'], events: ['water-quality', 'air-quality', 'earthquake'], icon: 'sensor', color: '#5f9a9a', far: 24, notSources: /count/ },
   { id: 'infra', name: 'Internet & radio', group: 'World', on: false, kinds: ['radio', 'satellite', 'place', 'other'], events: ['other'], icon: 'sensor', color: '#7a6fb0', far: 24, sources: /./ },
-];
+] as Layer[]).filter((l) => !l.where || l.where.some((p) => HERE.has(p)));
 const eMap = new Map<string, Layer[]>(), vMap = new Map<string, Layer[]>();
 for (const l of LAYERS) { for (const k of l.kinds ?? []) eMap.set(k, [...(eMap.get(k) ?? []), l]); for (const k of l.events ?? []) vMap.set(k, [...(vMap.get(k) ?? []), l]); }
 const choose = (ls: Layer[] | undefined, src: string) => ls?.find((l) => (!l.sources || l.sources.test(src)) && (!l.notSources || !l.notSources.test(src)));
