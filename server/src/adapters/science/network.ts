@@ -1,6 +1,6 @@
 import { defineAdapter, ts, plain, redact, xmlAll } from '../../core/adapter.ts';
 import { BOUNDS, CENTER, inBounds, type CityEvent, type Entity } from '../../../../shared/model.ts';
-import { CITY } from '../../../../shared/city.ts';
+import { CITY, setting } from '../../../../shared/city.ts';
 
 const G = CITY.radioGrid, LOCAL = new RegExp([CITY.state, ...CITY.regionWords].join('|'), 'i');
 
@@ -22,7 +22,7 @@ const ioda = defineAdapter({
   id: 'ioda',
   intervalMs: 10 * 60e3,
   async poll(ctx) {
-    const now = Math.floor(Date.now() / 1000), B = 'https://api.ioda.inetintel.cc.gatech.edu/v2', REGION = CITY.iodaRegion;
+    const now = Math.floor(Date.now() / 1000), B = 'https://api.ioda.inetintel.cc.gatech.edu/v2', REGION = setting('iodaRegion');
     const [e, s] = await Promise.all([ctx.json(`${B}/outages/events?from=${now - 864e2}&until=${now}&entityType=region&entityCode=${REGION}&limit=20`, { timeoutMs: 40000 }), ctx.json(`${B}/signals/raw/region/${REGION}?from=${now - 6 * 3600}&until=${now}&maxPoints=40`, { timeoutMs: 40000 })]);
     const sig: Record<string, unknown> = {}; let t = 0;
     for (const g of (s.data ?? []).flat()) {

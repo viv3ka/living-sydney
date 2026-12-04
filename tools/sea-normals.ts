@@ -15,13 +15,13 @@
 import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CITY } from '../shared/city.ts';
+import { CITY, setting } from '../shared/city.ts';
 import { SEA_NORMALS } from '../server/src/core/paths.ts';
 
 const ROOT = join(import.meta.dirname, '..'), CACHE = join(ROOT, '.geo', CITY.id, 'bran'), SATDIR = join(ROOT, '.geo', CITY.id, 'blended'), OUT = SEA_NORMALS;
 const SAT = 'https://coastwatch.noaa.gov/erddap/griddap/noaacwBLENDEDsstDaily.csv';
 const THREDDS = 'https://thredds.nci.org.au/thredds', DIR = 'gb6/BRAN/BRAN2020/daily', PARALLEL = 2;
-const B = CITY.ocean.near;
+const OCEAN = setting('ocean'), B = OCEAN.near;
 // BRAN's tracer grid: 0.1° cells centred on x.x5°, rows counted from 74.95°S, columns from 0.05°E.
 const row = (lat: number) => (lat + 74.95) / 0.1, col = (lon: number) => (lon - 0.05) / 0.1;
 const I0 = Math.ceil(row(B.south) - 1e-6), I1 = Math.floor(row(B.north) + 1e-6), J0 = Math.ceil(col(B.west) - 1e-6), J1 = Math.floor(col(B.east) + 1e-6);
@@ -140,7 +140,7 @@ async function main() {
   }
 
   const head = {
-    city: CITY.id, area: CITY.ocean.name,
+    city: CITY.id, area: OCEAN.name,
     source: 'BRAN2020, the CSIRO Bluelink ocean reanalysis (CC BY 4.0): daily temperature of the top 5 m',
     url: 'https://research.csiro.au/bluelink/global/reanalysis/',
     method: 'Hobday et al. (2016): day-of-year mean and 90th percentile over an 11-day window, smoothed by a 31-day running mean',

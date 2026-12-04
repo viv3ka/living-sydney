@@ -11,7 +11,7 @@ import { LAYERS, layerOfEvent } from '../web/src/live/layers.ts';
 import { Intelligence } from '../server/src/intel/engine.ts';
 import { Store } from '../server/src/core/store.ts';
 import type { CityEvent, Entity } from '../shared/model.ts';
-import { CITY, SOUTHERN, type City } from '../shared/city.ts';
+import { CITY, CITY_ID, DEFAULT_CITY, SOUTHERN, type City } from '../shared/city.ts';
 import { belongsHere, isPlace, type Adapter } from '../server/src/core/adapter.ts';
 
 /** What Sydney loads. Change it only to add or remove a source of Sydney's on purpose. */
@@ -43,10 +43,26 @@ describe('registry', async () => {
   it('polls no faster than every 4 seconds', () => expect(ad.filter((a) => a.poll && a.intervalMs < 4000).map((a) => a.id)).toEqual([]));
 });
 
+describe('city definitions', () => {
+  const dir = ROOT + 'shared/cities/', defs = readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => [f, JSON.parse(readFileSync(dir + f, 'utf8'))] as [string, City]);
+  it('include the city chosen when CITY is unset, and the one chosen now', () => expect(defs.map(([f]) => f)).toEqual(expect.arrayContaining([DEFAULT_CITY + '.json', CITY_ID + '.json'])));
+  for (const [f, c] of defs) it(`${f} has what every city needs`, () => {
+    expect(c.id + '.json').toBe(f); expect(c.id).toMatch(/^[a-z][a-z0-9-]*$/);
+    for (const k of ['name', 'place', 'region', 'state', 'locale'] as const) expect(typeof c[k], k).toBe('string');
+    expect(c.country).toMatch(/^[A-Z]{2}$/); expect(isPlace(c.stateCode) && c.stateCode.startsWith(c.country + '-')).toBe(true);
+    expect(['metric', 'imperial']).toContain(c.units); expect(() => new Intl.DateTimeFormat('en', { timeZone: c.timeZone })).not.toThrow();
+    const b = c.bounds, inside = (p: { lat: number; lon: number }) => p.lat > b.south && p.lat < b.north && p.lon > b.west && p.lon < b.east;
+    expect(b.south < b.north && b.west < b.east && inside(c.center) && inside(c.opening)).toBe(true);
+    expect(c.airport.icao).toMatch(/^[A-Z]{4}$/); expect(Array.isArray(c.airport.runways)).toBe(true); expect(c.radioGrid).toMatch(/^[A-R]{2}\d\d$/);
+    for (const k of ['regionWords', 'credits', 'views', 'waters'] as const) expect(Array.isArray(c[k]), k).toBe(true);
+    expect(typeof c.networks).toBe('object');
+  });
+});
+
 describe('sky', () => {
   // Boston's almanac checks the ephemeris itself; the Sydney solstice checks that the city's own sky follows from the config
   it('puts the sun where the almanac says', () => { const B = [42.3554, -71.0605] as const, rise = sunMoon(Date.parse('2026-11-30T06:54:00-05:00'), ...B).sun.alt, set = sunMoon(Date.parse('2026-11-30T16:13:00-05:00'), ...B).sun.alt; expect(Math.abs(rise + 0.8)).toBeLessThan(1); expect(Math.abs(set + 0.8)).toBeLessThan(1); const noon = sunMoon(Date.parse('2026-06-21T12:46:00-04:00'), ...B).sun; expect(noon.alt).toBeCloseTo(71.1, 0); expect(noon.az).toBeGreaterThan(176); expect(noon.az).toBeLessThan(184); });
-  it('puts the midsummer noon sun high in the north over Sydney', () => { const s = sunMoon(Date.parse('2026-12-21T12:53:00+11:00')).sun; expect(s.alt).toBeCloseTo(79.6, 0); expect(Math.min(s.az, 360 - s.az)).toBeLessThan(8); });
+  it.runIf(CITY.id === 'sydney')('puts the midsummer noon sun high in the north over Sydney', () => { const s = sunMoon(Date.parse('2026-12-21T12:53:00+11:00')).sun; expect(s.alt).toBeCloseTo(79.6, 0); expect(Math.min(s.az, 360 - s.az)).toBeLessThan(8); });
   it('knows the moon phase', () => { expect(sunMoon(Date.parse('2026-11-24T14:54:00Z')).illum).toBeGreaterThan(0.98); expect(sunMoon(Date.parse('2026-12-09T00:52:00Z')).illum).toBeLessThan(0.03); });
   it('turns the leaves in autumn and drops them by winter, in the city\'s own hemisphere', () => { const d = (m: number, day: number) => Date.UTC(2026, SOUTHERN ? (m + 6) % 12 : m, day); expect(phenology(d(6, 1)).leaf).toBe(1); expect(phenology(d(9, 20)).autumn).toBeGreaterThan(0.8); expect(phenology(d(11, 5)).leaf).toBeLessThan(0.05); });
 });
@@ -58,10 +74,13 @@ describe('geometry', () => {
   it('gives every switchable event a layer', () => { expect(layerOfEvent({ kind: 'sports', source: 'x' } as any)?.id).toBe('sports'); expect(new Set(LAYERS.map((l) => l.id)).size).toBe(LAYERS.length); });
 });
 
-const city = BAKED;
-describe.skipIf(!existsSync(city + '/meta.json'))('baked city', () => {
-  const meta = existsSync(city + '/meta.json') ? JSON.parse(readFileSync(city + '/meta.json', 'utf8')) : null;
+const city = BAKED, baked = existsSync(city + '/meta.json'), meta = baked ? JSON.parse(readFileSync(city + '/meta.json', 'utf8')) : null;
+describe.runIf(baked)('baked city', () => {
   it('lists only tiles that exist', () => { for (const k of ['g', 'b', 'm', 't', 'f', 'l']) { const have = new Set(readdirSync(`${city}/${k}`)); expect(meta.tiles[k].filter(([x, y]: number[]) => !have.has(`${x}_${y}.bin.gz`))).toEqual([]); } });
+  it('decodes tiles into geometry inside their own bounds', () => { const z = gunzipSync(readFileSync(city + '/b/0_0.bin.gz')), { s } = decodeTile(z.buffer.slice(z.byteOffset, z.byteOffset + z.byteLength) as ArrayBuffer); let far = 0; for (let i = 0; i < s.p.length; i += 4) far = Math.max(far, Math.abs(s.p[i] / 16)); expect(far).toBeGreaterThan(450); expect(far).toBeLessThan(1200); expect(Math.max(...Array.from(s.i.subarray(0, 3000) as Uint16Array))).toBeLessThan(s.p.length / 4); });
+});
+
+describe.runIf(baked && CITY.id === 'sydney')('Sydney\'s baked city', () => {
   it('has sane city-centre buildings with real names', () => { const b = gunzipSync(readFileSync(city + '/b/0_0.bin.gz')), n = b.readUInt32LE(4), head = JSON.parse(b.subarray(8, 8 + n).toString()); expect(b.subarray(0, 4).toString()).toBe('LBT2'); expect(head.names).toContain('Customs House'); expect(head.names).toContain('Chifley Tower'); expect(head.s.info[1] / 7).toBeGreaterThan(200); });
   it('raises towers mapped in parts to their parts\' heights, and builds the Opera House from its hand-made shells', () => {
     const tall = (f: string, name: string) => { const z = gunzipSync(readFileSync(`${city}/b/${f}.bin.gz`)), { head, s } = decodeTile(z.buffer.slice(z.byteOffset, z.byteOffset + z.byteLength) as ArrayBuffer), k = head.names.indexOf(name), I = s.info as Int16Array; let lo = Infinity, hi = -Infinity; for (let i = 0; i < I.length; i += 7) if (I[i + 6] === k) { lo = Math.min(lo, I[i + 4] / 4); hi = Math.max(hi, I[i + 5] / 4); } return hi - lo; };
@@ -70,7 +89,6 @@ describe.skipIf(!existsSync(city + '/meta.json'))('baked city', () => {
     // the hand-built shells, not the heightless outline OpenStreetMap maps under them: the tallest shell is 67 m above the harbour
     expect(opera).toBeGreaterThan(60); expect(opera).toBeLessThan(75);
   });
-  it('decodes tiles into geometry inside their own bounds', () => { const z = gunzipSync(readFileSync(city + '/b/0_0.bin.gz')), { s } = decodeTile(z.buffer.slice(z.byteOffset, z.byteOffset + z.byteLength) as ArrayBuffer); let far = 0; for (let i = 0; i < s.p.length; i += 4) far = Math.max(far, Math.abs(s.p[i] / 16)); expect(far).toBeGreaterThan(450); expect(far).toBeLessThan(1200); expect(Math.max(...Array.from(s.i.subarray(0, 3000) as Uint16Array))).toBeLessThan(s.p.length / 4); });
   it('puts Observatory Hill above Darling Harbour, on bare ground', () => { const z = gunzipSync(readFileSync(city + '/height.bin.gz')), h = decodeHeight(z.buffer.slice(z.byteOffset, z.byteOffset + z.byteLength) as ArrayBuffer, meta.gw, meta.gh), at = (lat: number, lon: number) => h[Math.round((-toZ(lat) - meta.gn0) / meta.cell) * meta.gw + Math.round((toX(lon) - meta.gx0) / meta.cell)] / 16; const hill = at(-33.8593, 151.2049), park = at(-33.8760, 151.2005), martin = at(-33.8677, 151.2096); expect(hill).toBeGreaterThan(35); expect(park).toBeLessThan(8); expect(hill - park).toBeGreaterThan(30); expect(martin).toBeGreaterThan(12); expect(martin).toBeLessThan(30); });
   const shapes = existsSync(city + '/shapes.json.gz') ? JSON.parse(gunzipSync(readFileSync(city + '/shapes.json.gz')).toString()) : null;
   it.skipIf(!Object.keys(shapes?.rail ?? {}).length)('has routes for every mode Transport for NSW runs, when baked with its key', () => {
@@ -93,7 +111,7 @@ describe('intelligence', () => {
   const now = Date.now(), ev = (id: string, o: Partial<CityEvent>): CityEvent => ({ id, kind: '311', source: 'boston-311', title: 'Fallen tree: Elm St', t: now - 6e5, severity: 0, basis: 'observed', props: {}, lat: 42.3, lon: -71.1, ...o }), v = (id: string, o: Partial<Entity>): Entity => ({ id, kind: 'lightrail', source: 'mbta-vehicles', label: 'D', lat: 42.3465, lon: -71.0971, t: now, basis: 'observed', props: {}, ...o });
   const run = (f: (s: Store) => void) => { const s = new Store(); f(s); new Intelligence(s, null).tick(now); return [...s.observations.values()]; };
   it('links a storm with fallen trees as correlation, not cause', () => { const o = run((s) => { s.setEnv({ key: 'weather', value: { gustMps: 21, text: 'Windy' }, t: now, source: 'weather-now', basis: 'observed' }); for (let i = 0; i < 4; i++) s.putEvent(ev('t' + i, { lat: 42.3 + i * 0.02 })); }).find((x) => x.id === 'storm'); expect(o?.certainty).toBe('correlation'); expect(o?.evidence.length).toBe(4); expect(o?.text).not.toMatch(/caus|because/i); });
-  it('names a marine heatwave, its category and the satellite day', () => { const o = run((s) => s.setEnv({ key: 'sst', value: { date: '2026-11-30', meanC: 23.42, normalC: 21.3, anomalyC: 2.12, thresholdC: 22.4, heatwave: { days: 12, since: '2026-11-19', atLeast: false, category: 'strong' } }, t: now, source: 'sea-temp', basis: 'observed' })).find((x) => x.kind === 'wave'); expect(o?.text).toBe(`${CITY.ocean.name.replace(/^t/, 'T')} has been in a strong marine heatwave for 12 days: 23.4° on 30 November, 2.1° above normal for the date.`); expect(o?.id).toBe('mhw:2026-11-19'); });
+  it.runIf(!!CITY.ocean)('names a marine heatwave, its category and the satellite day', () => { const o = run((s) => s.setEnv({ key: 'sst', value: { date: '2026-11-30', meanC: 23.42, normalC: 21.3, anomalyC: 2.12, thresholdC: 22.4, heatwave: { days: 12, since: '2026-11-19', atLeast: false, category: 'strong' } }, t: now, source: 'sea-temp', basis: 'observed' })).find((x) => x.kind === 'wave'); expect(o?.text).toBe(`${CITY.ocean!.name.replace(/^t/, 'T')} has been in a strong marine heatwave for 12 days: 23.4° on 30 November, 2.1° above normal for the date.`); expect(o?.id).toBe('mhw:2026-11-19'); });
   it('says nothing about a sea near its normal', () => expect(run((s) => s.setEnv({ key: 'sst', value: { date: '2026-11-30', meanC: 21.6, normalC: 21.3, anomalyC: 0.3, thresholdC: 22.4, heatwave: null }, t: now, source: 'sea-temp', basis: 'observed' }))).toEqual([]));
   it('says nothing about a calm day', () => expect(run((s) => s.setEnv({ key: 'weather', value: { gustMps: 3, tempC: 10 }, t: now, source: 'w', basis: 'observed' }))).toEqual([]));
   it('notices a crowd near a big game', () => { const o = run((s) => { s.putEntity({ ...v('venues:fenway-park', {}), kind: 'venue', label: 'Fenway Park', props: { venue: 'fenway-park', capacity: 37755 } }); s.putEvent(ev('g', { kind: 'sports', title: 'Yankees at Red Sox', start: now - 36e5, end: now + 72e5, place: 'Fenway Park', lat: 42.3465, lon: -71.0971, props: { venue: 'fenway-park' } })); for (let i = 0; i < 6; i++) s.putEntity(v('v' + i, { props: { occupancy: 'FULL' } })); }); expect(o.map((x) => x.certainty).sort()).toEqual(['correlation', 'observed']); });

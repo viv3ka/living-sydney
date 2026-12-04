@@ -2,8 +2,9 @@ import WebSocket from 'ws';
 import { defineAdapter, ts } from '../../core/adapter.ts';
 import type { Entity } from '../../../../shared/model.ts';
 import { claim, clean, Fleet, isTransitBoat, SEA, type Fix } from './_ais.ts';
+import { setting } from '../../../../shared/city.ts';
 
-const [S, W, N, E] = SEA;
+const [S, W, N, E] = SEA, sea = () => setting('ocean'); // a city that names no ocean has no ships to ask for
 const dims = (d: any) => d ? { length: (d.A ?? 0) + (d.B ?? 0) || undefined, beam: (d.C ?? 0) + (d.D ?? 0) || undefined } : {};
 
 /** Live AIS from volunteer shore stations over a websocket. */
@@ -13,7 +14,7 @@ const aisstream = defineAdapter({
   staleAfterMs: 5 * 60e3,
   requires: ['AISSTREAM_API_KEY'],
   stream: (ctx) => new Promise<void>((resolve, reject) => {
-    const fleet = new Fleet('aisstream', ctx), out = new Map<string, Entity>();
+    sea(); const fleet = new Fleet('aisstream', ctx), out = new Map<string, Entity>();
     let last = Date.now(), subscribed = false;
     const ws = new WebSocket('wss://stream.aisstream.io/v0/stream', { perMessageDeflate: true, handshakeTimeout: 15e3, maxPayload: 1 << 20 });
     const end = (e?: Error) => { clearInterval(tick); ctx.signal.removeEventListener('abort', stop); ws.removeAllListeners(); ws.on('error', () => {}); ws.terminate(); fleet.save(true); e ? reject(e) : resolve(); };
@@ -59,7 +60,7 @@ const aishub = defineAdapter({
   intervalMs: 90e3,
   requires: ['AISHUB_USERNAME'],
   async poll(ctx) {
-    const q = new URLSearchParams({ username: ctx.secret('AISHUB_USERNAME')!, format: '1', output: 'json', compress: '0', interval: '30', latmin: String(S), latmax: String(N), lonmin: String(W), lonmax: String(E) });
+    sea(); const q = new URLSearchParams({ username: ctx.secret('AISHUB_USERNAME')!, format: '1', output: 'json', compress: '0', interval: '30', latmin: String(S), latmax: String(N), lonmin: String(W), lonmax: String(E) });
     const d = await ctx.json('https://data.aishub.net/ws.php?' + q), head = d?.[0];
     if (!head || head.ERROR) throw new Error('AISHub: ' + String(head?.ERROR_MESSAGE ?? 'unexpected response').slice(0, 120));
     const fleet = new Fleet('aishub', ctx), list: Entity[] = [];
@@ -81,7 +82,7 @@ const openwaters = defineAdapter({
   intervalMs: 20e3,
   optional: ['OPENWATERS_TOKEN'],
   async poll(ctx) {
-    const key = ctx.secret('OPENWATERS_TOKEN');
+    sea(); const key = ctx.secret('OPENWATERS_TOKEN');
     const d = await ctx.json(`https://ais.openwaters.io/v1/vessels?bbox=${S},${W},${N},${E}&max_age=60m&kind=vessel`, key ? { headers: { authorization: 'Bearer ' + key } } : undefined);
     if (d?.type !== 'FeatureCollection' || !Array.isArray(d.features)) throw new Error('Open Waters: unexpected response');
     const fleet = new Fleet('openwaters', ctx), list: Entity[] = [], now = Date.now(), num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);

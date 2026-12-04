@@ -6,6 +6,10 @@ import { clip } from '../server/src/adapters/transit/_shapes.ts';
 import { MOVING, RAIL, type Entity } from '../shared/model.ts';
 import { CITY } from '../shared/city.ts';
 import { layerOfEntity } from '../web/src/live/layers.ts';
+import { HERE } from '../server/src/core/adapter.ts';
+
+/** Transport for NSW's feeds, tested where their adapters load. */
+const NSW = HERE.has('AU-NSW');
 
 // a few bytes of protobuf, enough to write a GTFS-realtime feed with TfNSW's extensions
 const varint = (n: number) => { const b: number[] = []; do { let x = n % 128; n = Math.floor(n / 128); if (n) x |= 128; b.push(x); } while (n); return Buffer.from(b); };
@@ -17,7 +21,7 @@ const route = (o: Partial<Route>): Route => ({ id: 'r', line: '', long: '', desc
 const { lat, lon } = CITY.center, now = Date.UTC(2026, 11, 3, 8);
 const vehicle = (o: Partial<Vehicle>): Vehicle => ({ id: 'v1', lat, lon, t: now - 20e3, cars: 0, ...o });
 
-describe('TfNSW modes', () => {
+describe.runIf(NSW)('TfNSW modes', () => {
   it('maps each feed to a kind of vehicle', () => {
     const cases: [Mode, Partial<Route> | undefined, string | null][] = [
       ['trains', { line: 'T1', agency: 'SydneyTrains' }, 'suburban'],
@@ -66,7 +70,7 @@ describe('TfNSW modes', () => {
   });
 });
 
-describe('TfNSW realtime', () => {
+describe.runIf(NSW)('TfNSW realtime', () => {
   it('decodes vehicle positions with the fleet model and carriage extensions', () => {
     const car = L(1007, V(1, 1)), feed = Buffer.concat([
       L(1, L(1, '2.0'), V(3, now / 1000)),
@@ -117,7 +121,7 @@ describe('TfNSW realtime', () => {
   });
 });
 
-describe('TfNSW alerts', () => {
+describe.runIf(NSW)('TfNSW alerts', () => {
   it('ranks rail trouble above bus trouble, and old planned work lower', () => {
     expect(severity(1, true, 'No trains', undefined, now)).toBe(3);
     expect(severity(1, true, 'No trains', now - 5 * 86400e3, now)).toBe(2);
@@ -130,7 +134,7 @@ describe('TfNSW alerts', () => {
   });
 });
 
-describe('TfNSW shapes', () => {
+describe.runIf(NSW)('TfNSW shapes', () => {
   it('keeps only the parts of a line inside the city', () => {
     const { south, north, west, east } = CITY.bounds, mid = (west + east) / 2;
     const runs = clip([[south - 1, mid], [south + 0.1, mid], [south + 0.2, mid], [north + 1, mid], [north - 0.1, mid], [north - 0.2, mid]]);
