@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"
+     xmlns:content="http://purl.org/rss/1.0/modules/content/"
+     xmlns:wfw="http://wellformedweb.org/CommentAPI/"
+     xmlns:dc="http://purl.org/dc/elements/1.1/"
+     xmlns:atom="http://www.w3.org/2005/Atom"
+     xmlns:sy="http://purl.org/rss/1.0/modules/syndication/"
+     xmlns:slash="http://purl.org/rss/1.0/modules/slash/"
+     xmlns:media="http://search.yahoo.com/mrss/"
+    >
+    <channel>
+        <title>Concrete Playground - Melbourne - Feed</title>
+        <atom:link href="https://concreteplayground.com/melbourne/feed" rel="self" type="application/rss+xml" />
+        <link>https://concreteplayground.com/melbourne</link>
+        <description><p>Concrete Playground - Sydney, Melbourne, Brisbane, Perth, Auckland, Wellington</p>
+</description>
+        <lastBuildDate>Fri, 04 Dec 2026 03:20:11 +0000</lastBuildDate>
+        <language>en-au</language>
+        <sy:updatePeriod>hourly</sy:updatePeriod>
+        <sy:updateFrequency>1</sy:updateFrequency>
+
+                    <item>
+                <title>Hanoi Hannah Prahran</title>
+                <link>https://concreteplayground.com/melbourne/restaurants/hanoi-hannah-prahran</link>
+                <guid>https://concreteplayground.com/melbourne/restaurants/hanoi-hannah-prahran</guid>
+
+                <dc:creator><![CDATA[Jade Solomon]]></dc:creator>
+                <pubDate>Thu, 03 Dec 2026 22:28:07 +0000</pubDate>
+                		<category><![CDATA[Food]]></category>
+		<category><![CDATA[Food & Drink]]></category>
+		<category><![CDATA[Restaurant]]></category>
+
+                                    <description><![CDATA[<p>While it may have moved from Windsor to Prahran, with more seats and a wider food and drinks offering, at its core, it's still the laid-back, good-times, made-for-Melbourne venue that it always has been.</p>
+]]></description>
+                                        <content:encoded><![CDATA[<p>While it may have moved from Windsor to Prahran, with more seats and a wider food and drinks offering, at its core, it's still the laid-back, good-times, made-for-Melbourne venue that it always has been.</p>
+]]></content:encoded>
+                                                                <media:content medium="image" url="https://cdn.concreteplayground.com/content/uploads/2026/12/20-1-300x300.jpg" width="300" height="300"/>
+                    
+                
+                
+                            </item>
+                    <item>
+                <title>Now Open: There&#039;s No Rolling Hills, But Innocent Bystander&#039;s QVM Cellar Door Features Free Tastings, Shucked Oysters and Foosball</title>
+                <link>https://concreteplayground.com/melbourne/food-drink/innocent-bystander-cellar-door-qvm</link>
+                <guid>https://concreteplayground.com/melbourne/food-drink/innocent-bystander-cellar-door-qvm</guid>
+
+                <dc:creator><![CDATA[Hudson Brown]]></dc:creator>
+                <pubDate>Thu, 03 Dec 2026 04:50:39 +0000</pubDate>
+                		<category><![CDATA[Drink]]></category>
+		<category><![CDATA[Food & Drink]]></category>
+		<category><![CDATA[featured]]></category>
+		<category><![CDATA[innocent bystander]]></category>
+		<category><![CDATA[queen victoria market]]></category>
+
+                                    <description><![CDATA[<p>A new kind of cellar door has landed at Queen Vic Market, swapping vineyard views for laneway drinks and foosball.</p>
+]]></description>
+                                        <content:encoded><![CDATA[<p>A new kind of cellar door has landed at Queen Vic Market, swapping vineyard views for laneway drinks and foosball.</p>
+]]></content:encoded>
+                                                                <media:content medium="image" url="https://cdn.concreteplayground.com/content/uploads/2026/12/innocent-bystander-qvm-supplied-6-300x300.jpg" width="300" height="300"/>
+                    
+                
+                
+                            </item>
+                    <item>
+                <title>From Heated Rivalry to Hole, The Wheeler Centre&#039;s 2027 Program Is Bringing Big Names and Bigger Conversations Into the Spotlight</title>
+                <link>https://concreteplayground.com/melbourne/arts-entertainment/wheeler-centre-2027-program</link>
+                <guid>https://concreteplayground.com/melbourne/arts-entertainment/wheeler-centre-2027-program</guid>
+
+                <dc:creator><![CDATA[Hudson Brown]]></dc:creator>
+                <pubDate>Wed, 02 Dec 2026 22:43:02 +0000</pubDate>
+                		<category><![CDATA[Arts & Entertainment]]></category>
+		<category><![CDATA[Culture]]></category>
+		<category><![CDATA[featured]]></category>
+		<category><![CDATA[wheeler centre]]></category>
+
+                                    <description><![CDATA[<p>Heated Rivalry fever, 90s rock nostalgia and big cultural questions are all on the agenda at The Wheeler Centre in 2027.</p>
+]]></description>
+                                        <content:encoded><![CDATA[<p>Heated Rivalry fever, 90s rock nostalgia and big cultural questions are all on the agenda at The Wheeler Centre in 2027.</p>
+]]></content:encoded>
+                                                                <media:content medium="image" url="https://cdn.concreteplayground.com/content/uploads/2026/12/Melissa-Auf-der-Maur-c-Jessica-Chappe-1_supplied-300x300.jpg" width="300" height="300"/>
+                    
+                
+                
+                            </item>
+                    </channel>
+</rss>

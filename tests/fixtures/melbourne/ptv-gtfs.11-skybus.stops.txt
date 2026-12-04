@@ -1,0 +1,6 @@
+﻿stop_id,stop_code,stop_name,stop_lat,stop_lon,stop_url,location_type,parent_station,wheelchair_boarding,level_id,platform_code
+"1100","1100","Broadway/Glen Huntly Rd","-37.88211832","144.98222007","https://transport.vic.gov.au/stop/12195/?utm_source=open_data_click_stop&utm_medium=open_data_stop_click&utm_campaign=open_data_click","","","0","Level 0",""
+"1109","1109","Inkerman St/Barkly St","-37.86372960","144.98193743","https://transport.vic.gov.au/stop/12262/?utm_source=open_data_click_stop&utm_medium=open_data_stop_click&utm_campaign=open_data_click","","","0","Level 0",""
+"1414","1414","Bay St/New St","-37.90409768","144.99327749","https://transport.vic.gov.au/stop/15099/?utm_source=open_data_click_stop&utm_medium=open_data_stop_click&utm_campaign=open_data_click","","","0","Level 0",""
+"14948","14948","Moorabbin Station/Nepean Hwy","-37.93461459","145.03619656","https://transport.vic.gov.au/stop/15798/?utm_source=open_data_click_stop&utm_medium=open_data_stop_click&utm_campaign=open_data_click","","","0","Level 0","Bay 2"
+"18766","18766","Sunshine Station/Dickson St","-37.78742513","144.83321726","https://transport.vic.gov.au/stop/1188/?utm_source=open_data_click_stop&utm_medium=open_data_stop_click&utm_campaign=open_data_click","","","0","Level 0","Bay 6"

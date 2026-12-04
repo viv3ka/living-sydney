@@ -1,0 +1,279 @@
+{
+ "state": null,
+ "changes": [
+  {
+   "type": "delete",
+   "sysId": "b0550e8e-b88f-4cee-89ad-0d3e09f8e4c4",
+   "id": "sp-ps://SA-2174905-879c0731",
+   "ts": 1796358766261
+  },
+  {
+   "type": "add",
+   "sysId": "8f0bd8aa-e154-4f79-8eba-05ba2afe0a49",
+   "id": "vu-t0://TA-01020304050607080910111213141516E168A4D9477CCAF7FB74770CA8199505",
+   "item": {
+    "source": "vu-t0",
+    "id": "vu-t0://TA-01020304050607080910111213141516E168A4D9477CCAF7FB74770CA8199505",
+    "added": 1796359012670,
+    "data": {
+     "id": "TA-01020304050607080910111213141516E168A4D9477CCAF7FB74770CA8199505",
+     "type": "Disruption",
+     "location": [
+      145.23860269435082,
+      -37.81089646170492
+     ],
+     "geolinesSet": [],
+     "isPolygon": false,
+     "kind": "Unplanned",
+     "status": "Active",
+     "start": "",
+     "end": "",
+     "eventType": "Tow allocation",
+     "eventSubtype": "Stationary vehicle",
+     "eventDueTo": "",
+     "impactType": "No Blockage",
+     "source": "TowAllocation",
+     "startIntersectionLocality": "Ringwood",
+     "from": "Maroondah Highway, Ringwood",
+     "to": "",
+     "closedRoadName": "Mount Dandenong Road",
+     "updated": "2026-12-04T04:35:52Z",
+     "description": "TowAllocation - Mount Dandenong Road - Ringwood - Proceed with Caution",
+     "sourceId": "01020304050607080910111213141516E168A4D9477CCAF7FB74770CA8199505"
+    },
+    "hash": "67943205345abbf46f6b103e9afde6cb9b36ec91"
+   },
+   "ts": 1796359012547
+  },
+  {
+   "type": "change",
+   "id": "vp-t0://OV-IMP-0157904-LOCSEG-00110376",
+   "sysId": "d984f3e7-76b1-4dce-b5b0-fe1a80e10ba2",
+   "item": {
+    "source": "vp-t0",
+    "id": "vp-t0://OV-IMP-0157904-LOCSEG-00110376",
+    "added": 1796359543420,
+    "data": {
+     "id": "OV-IMP-0157904-LOCSEG-00110376",
+     "type": "Disruption",
+     "location": [
+      145.34154338343308,
+      -38.04024039543139
+     ],
+     "geolinesSet": [
+      "abbvZ|vdgFF?F?h@I~AS"
+     ],
+     "isPolygon": false,
+     "kind": "Planned",
+     "status": "Pending",
+     "start": "2025-08-19T14:00:00Z",
+     "end": "2026-12-12T00:00:00Z",
+     "eventType": "Roadworks",
+     "eventSubtype": "Planned roadworks",
+     "eventDueTo": "",
+     "impactType": "Lanes blocked",
+     "source": "OneView",
+     "startIntersectionLocality": "BERWICK",
+     "from": "CLYDE ROAD, BERWICK",
+     "to": "UNNAMED, BERWICK",
+     "closedRoadName": "SIR GUSTAV NOSSAL BOULEVARD",
+     "relatedItemIds": [
+      "OV-IMP-0157904-LOCSEG-00110374",
+      "OV-IMP-0157904-LOCSEG-00110375",
+      "OV-IMP-0157904-LOCSEG-00110372",
+      "OV-IMP-0157904-LOCSEG-00110373",
+      "OV-IMP-0157904-LOCSEG-00110380",
+      "OV-IMP-0157904-LOCSEG-00110377",
+      "OV-IMP-0157904-LOCSEG-00110382",
+      "OV-IMP-0157904-LOCSEG-00110379",
+      "OV-IMP-0157904-LOCSEG-00110378",
+      "OV-IMP-0157904-LOCSEG-00110383",
+      "OV-IMP-0157904-LOCSEG-00110381",
+      "OV-IMP-0157904-LOCSEG-00110366",
+      "OV-IMP-0157904-LOCSEG-00110363",
+      "OV-IMP-0157904-LOCSEG-00110364",
+      "OV-IMP-0157904-LOCSEG-00110365",
+      "OV-IMP-0157904-LOCSEG-00110368",
+      "OV-IMP-0157904-LOCSEG-00110370",
+      "OV-IMP-0157904-LOCSEG-00110371",
+      "OV-IMP-0157904-LOCSEG-00110367",
+      "OV-IMP-0157904-LOCSEG-00110369"
+     ],
+     "updated": "2026-12-03T17:36:19Z",
+     "delay": "0 to 5 min",
+     "direction": "All directions",
+     "speedLimitOnSite": "40",
+     "description": "MRPV Road Program activities occurring between 20/08/2025 and 12/12/2026 during the following times: Weekdays 12:00 AM to 12:00 AM, Weekends 12:00 AM to 12:00 AM. Impact to traffic will be lanes closed multiple directions. Altered speed limit during operation will be 40 and the traffic delay is expected to be 0 to 5 min.",
+     "srns": "N",
+     "lanesImpacted": "1",
+     "sesRegion": "MELBOURNE METROPOLITAN (CENTRAL)",
+     "sourceId": "IMP-0157904",
+     "orgName": "Department of Transport and Planning",
+     "orgContact": "",
+     "orgWebsite": "https://traffic.transport.vic.gov.au",
+     "at": "Current"
+    },
+    "hash": "827ed8823a7691525fec096abd2948233b4844b0"
+   },
+   "diff": {
+    "status": "Pending",
+    "updated": "2026-12-03T17:36:19Z"
+   },
+   "ts": 1796359543142
+  },
+  {
+   "type": "add",
+   "sysId": "31704d7a-d9ac-4c97-b4f3-73faca4e3dec",
+   "id": "vp-t0://OV-IMP-0186602-LOCSEG-00183708",
+   "item": {
+    "source": "vp-t0",
+    "id": "vp-t0://OV-IMP-0186602-LOCSEG-00183708",
+    "added": 1796359544203,
+    "data": {
+     "id": "OV-IMP-0186602-LOCSEG-00183708",
+     "type": "Disruption",
+     "location": [
+      144.87851383162757,
+      -37.82474058087386
+     ],
+     "geolinesSet": [
+      "segsZprzeFqAFq@BaAFqAFc@Bm@@eA@q@?cA@aB@u@@aA@E?"
+     ],
+     "isPolygon": false,
+     "kind": "Planned",
+     "status": "Pending",
+     "start": "2026-07-12T16:00:00Z",
+     "end": "2027-11-29T13:00:00Z",
+     "eventType": "Roadworks",
+     "eventSubtype": "Planned roadworks",
+     "eventDueTo": "WGTP (West Gate Tunnel Project)",
+     "impactType": "Closures",
+     "source": "OneView",
+     "startIntersectionLocality": "YARRAVILLE",
+     "from": "WEST GATE FREEWAY, YARRAVILLE",
+     "to": "undefined, YARRAVILLE",
+     "closedRoadName": "WEST GATE IN-WILLIAMSTOWN RAMP OF",
+     "relatedItemIds": [
+      "OV-IMP-0186602-LOCSEG-00183709"
+     ],
+     "updated": "2026-12-03T17:36:02Z",
+     "delay": "Greater than 10 min",
+     "direction": "Eastbound",
+     "speedLimitOnSite": "40",
+     "description": "WGTP (West Gate Tunnel Project) activities occurring between 13/07/2026 and 30/11/2027 during the following times: Weekdays 7:00 AM to 4:00 PM, Weekends 7:00 AM to 4:00 PM. Impact to traffic will be lanes closed eastbound. Altered speed limit during operation will be 40 and the traffic delay is expected to be Greater than 10 min.",
+     "srns": "M1",
+     "sesRegion": "MELBOURNE METROPOLITAN (CENTRAL)",
+     "sourceId": "IMP-0186602",
+     "orgName": "Department of Transport and Planning",
+     "orgContact": "",
+     "orgWebsite": "https://traffic.transport.vic.gov.au",
+     "at": "Current"
+    },
+    "hash": "01b0e0040e9c1244198c45974f3ee3c848cfb97c"
+   },
+   "ts": 1796359543142
+  },
+  {
+   "type": "change",
+   "sysId": "0827a1ef-5c3b-4232-b682-b2c6c0193b94",
+   "id": "vu-t0://RID-RUD-INC1049864_RUD-IMP1049865",
+   "ts": 1796359613292,
+   "item": {
+    "source": "vu-t0",
+    "id": "vu-t0://RID-RUD-INC1049864_RUD-IMP1049865",
+    "added": 1796356133332,
+    "data": {
+     "id": "RID-RUD-INC1049864_RUD-IMP1049865",
+     "type": "Disruption",
+     "location": [
+      144.99325651113884,
+      -37.63580075404261
+     ],
+     "geolinesSet": [],
+     "isPolygon": false,
+     "kind": "Unplanned",
+     "status": "Resolved",
+     "start": "2026-12-04T03:48:04Z",
+     "end": "",
+     "eventType": "Crash",
+     "eventSubtype": "Vehicle Collision",
+     "eventDueTo": "",
+     "impactType": "Lanes closed",
+     "source": "RID",
+     "startIntersectionLocality": "EPPING",
+     "from": "OHERNS-HUME IN RAMP ON, EPPING",
+     "to": "",
+     "closedRoadName": "HUME FREEWAY",
+     "updated": "2026-12-04T04:46:53Z",
+     "direction": "Inbound",
+     "description": "The inbound left emergency lane of the Hume Freeway, Epping is blocked under O'Herns Road, due to a collision. Both running lanes can now pass with caution. Emergency services on site.",
+     "srns": "M31",
+     "lanesImpacted": "1",
+     "sesRegion": "MELBOURNE METROPOLITAN (CENTRAL)",
+     "localGovernmentArea": "WHITTLESEA CITY",
+     "roadAuthority": "DTP",
+     "sourceId": "RUD-INC1049864",
+     "orgName": "Department of Transport and Planning",
+     "orgContact": "",
+     "orgWebsite": "https://traffic.transport.vic.gov.au"
+    },
+    "hash": "bf7160e8b47fd4ebbf206c78263632ccdd1cab5f",
+    "removed": 1796359613394
+   },
+   "diff": {}
+  },
+  {
+   "type": "add",
+   "sysId": "3c35ff75-0012-4d2f-bb4d-a0a71a81bc9c",
+   "id": "vu-t0://RID-RUD-INC1049868_RUD-IMP1049869",
+   "item": {
+    "source": "vu-t0",
+    "id": "vu-t0://RID-RUD-INC1049868_RUD-IMP1049869",
+    "added": 1796359793171,
+    "data": {
+     "id": "RID-RUD-INC1049868_RUD-IMP1049869",
+     "type": "Disruption",
+     "location": [
+      144.8839965284419,
+      -37.67842350820009
+     ],
+     "geolinesSet": [],
+     "isPolygon": false,
+     "kind": "Unplanned",
+     "status": "Active",
+     "start": "2026-12-04T04:49:47Z",
+     "end": "",
+     "eventType": "Crash",
+     "eventSubtype": "Vehicle Collision",
+     "eventDueTo": "",
+     "impactType": "Lanes closed",
+     "source": "RID",
+     "startIntersectionLocality": "WESTMEADOWS",
+     "from": "FORMAN STREET, BAMFORD AVENUE, WESTMEADOWS",
+     "to": "",
+     "closedRoadName": "MICKLEHAM ROAD",
+     "updated": "2026-12-04T04:49:47Z",
+     "direction": "Northbound",
+     "description": "The northbound right lane and right turn lane of Mickleham Road are blocked at Fawkner Street, Westmeadows due to a vehicle collision. Victoria Police on site.",
+     "srns": "C739",
+     "lanesImpacted": "1",
+     "sesRegion": "MELBOURNE METROPOLITAN (CENTRAL)",
+     "localGovernmentArea": "HUME CITY",
+     "roadAuthority": "DTP",
+     "sourceId": "RUD-INC1049868",
+     "orgName": "Department of Transport and Planning",
+     "orgContact": "",
+     "orgWebsite": "https://traffic.transport.vic.gov.au"
+    },
+    "hash": "3ecbd8fceb4d9dd3ea9360bb69bd8ea54b535191"
+   },
+   "ts": 1796359793054
+  }
+ ],
+ "meta": {
+  "lastSeen": "7536602a-036d-4a3d-ba44-65f1a99ac77a",
+  "cursor": "-1",
+  "total": 0,
+  "chunkTotal": 0
+ }
+}
