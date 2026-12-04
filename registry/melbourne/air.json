@@ -1,0 +1,114 @@
+[
+  {
+    "id": "aircraft",
+    "name": "Live aircraft positions over Melbourne (adsb.fi, fallback adsb.lol)",
+    "provider": "adsb.fi / adsb.lol",
+    "category": "aviation",
+    "docs": "https://github.com/adsbfi/opendata",
+    "endpoint": "https://opendata.adsb.fi/api/v3/lat/-37.87/lon/145.00/dist/55 ; https://api.adsb.lol/v2/point/-37.87/145.00/55",
+    "dataType": "ADS-B/MLAT aircraft states JSON",
+    "coverage": "55 nm around the middle of the map (-37.87, 145.00); YMML 18 km north-west of the city",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "adsb.fi 1 request/s (4xx responses count); adsb.lol 500/day keyless",
+    "updateFrequency": "continuous",
+    "observedLatency": "0.4 s",
+    "license": "adsb.fi: personal, non-commercial use, must cite and link adsb.fi. adsb.lol: ODbL 1.0",
+    "class": "live",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "Both HTTP 200 at 16:14 AEDT within 50 nm: adsb.fi 44 aircraft (with owner names), adsb.lol 45. Airlines seen: VOZ 10, JST 7, QFA 2, QLK 2, RXA, ALK, MAS; the rest light aircraft of flying schools at Moorabbin and Lilydale, five helicopters, and HM4, an AW139 of Ambulance Victoria (owner shown as Babcock Mission Critical Services Australasia)."
+    },
+    "limitations": "adsb.fi: personal, non-commercial use. For adsb.lol (no owner data) only `carriers` are shown: 68 airlines through YMML (see docs/MELBOURNE_SOURCES.md, City facts). The privacy rules need Victorian additions: Ambulance Victoria's helicopters fly as HM1-HM5 (also written HEMS n) under Babcock Mission Critical Services, which the owner pattern does not catch; its fixed-wing King Airs are flown by Toll Aviation (TFR, which absorbed Pel-Air); Victoria Police Air Wing aircraft are registered VH-PV* (AW139s VH-PVO, VH-PVQ, VH-PVR); RAAF Williams (Point Cook and Laverton) lies inside the map.",
+    "replaces": [
+      "aircraft"
+    ],
+    "match": "same-source",
+    "adapterWork": "none in the adapter. City definition: airport YMML (-37.6707, 144.8379, 132 m), carriers (68), geoidM 5. Privacy: add 'BABCOCK MISSION CRITICAL' to the medical owners, /^HM\\d$|^HEMS/ to the medical callsigns, and VH-PV registrations to government; runway pairs for YMML 16/34 and 09/27 from OurAirports if runway inference is wanted."
+  },
+  {
+    "id": "airservices-webtrak-mel",
+    "name": "Airservices WebTrak Melbourne",
+    "provider": "Airservices Australia",
+    "category": "aviation",
+    "docs": "https://au.webtrak.aero/mel3",
+    "endpoint": "https://au.webtrak.aero/mel3",
+    "dataType": "web application",
+    "coverage": "Melbourne and Avalon airspace",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "n/a",
+    "updateFrequency": "live (delayed)",
+    "observedLatency": null,
+    "license": "'Users may not modify, copy, distribute or reproduce in any form the data obtained from WebTrak.'",
+    "class": "live",
+    "status": "restricted",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "Terms read."
+    },
+    "limitations": "Same as Sydney: runway mode must be inferred from aircraft tracks and METAR wind.",
+    "replaces": [
+      "airservices-webtrak-syd"
+    ],
+    "match": "same-source",
+    "adapterWork": "none"
+  },
+  {
+    "id": "mel-flight-board",
+    "name": "Melbourne Airport arrivals and departures board",
+    "provider": "Australia Pacific Airports (Melbourne)",
+    "category": "aviation",
+    "docs": "https://www.melbourneairport.com.au/",
+    "endpoint": null,
+    "dataType": "JSON behind the website (not requested)",
+    "coverage": "YMML",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "n/a",
+    "updateFrequency": "live",
+    "observedLatency": null,
+    "license": "Website terms forbid '(e) use or attempt to use any material published on the website to create any web site or publication'; robots.txt Disallow: /api",
+    "class": "live",
+    "status": "restricted",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "robots.txt and the terms page read; the flight API was not called."
+    },
+    "limitations": "As syd-flight-board: needs written permission.",
+    "replaces": [
+      "syd-flight-board"
+    ],
+    "match": "equivalent",
+    "adapterWork": "none"
+  },
+  {
+    "id": "ourairports-melbourne",
+    "name": "OurAirports airports and runways (YMML, YMEN, YMMB, YMAV)",
+    "provider": "OurAirports",
+    "category": "aviation",
+    "docs": "https://ourairports.com/data/",
+    "endpoint": "https://davidmegginson.github.io/ourairports-data/runways.csv",
+    "dataType": "CSV",
+    "coverage": "Melbourne, Essendon, Moorabbin and Avalon airports",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "none stated",
+    "updateFrequency": "nightly",
+    "observedLatency": null,
+    "license": "Public domain",
+    "class": "static",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "HTTP 200. YMML 16 (-37.6532, 144.8350) / 34 (-37.6858, 144.8410), 11,998 ft; 09 (-37.6607, 144.8223) / 27 (-37.6623, 144.8480), 7,500 ft; elevation 434 ft. Essendon YMEN 08/26 and 17/35; Moorabbin YMMB five runways; Avalon YMAV 18/36 (outside the map)."
+    },
+    "limitations": "Community data. No open official runway geometry: Airservices sells airspace/aerodrome data (AUD 1,950-5,950 per product).",
+    "replaces": [
+      "ourairports-sydney"
+    ],
+    "match": "same-source",
+    "adapterWork": "none; copy the YMML pairs into airport.runways in the city definition if runway inference is wanted"
+  }
+]

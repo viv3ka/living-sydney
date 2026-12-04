@@ -1,0 +1,46 @@
+Number|Station name                             |Latitude|Longitud|Stat|Elevat.|Distance (km)
+ 86071|MELBOURNE REGIONAL OFFICE                |-37.8075|144.9700|VIC |   31.2|  0.0
+ 86232|MELBOURNE BOTANICAL GARDENS              |-37.8309|144.9839|VIC |   29.0|  2.7
+ 86013|BURNLEY                                  |-37.8000|145.0000|VIC |   32.0|  3.1
+ 86100|BURNLEY RICHMOND PARK                    |-37.8000|145.0000|VIC |   32.0|  3.1
+ 86115|TOORAK                                   |-37.8000|145.0000|VIC |   32.0|  3.1
+ 86095|PRAHRAN (COMO HOUSE)                     |-37.8376|145.0048|VIC |   27.0|  4.6
+ 86024|COBURG                                   |-37.7500|144.9667|VIC |   61.0|  5.8
+ 86060|KEW                                      |-37.8167|145.0333|VIC |   59.7|  6.4
+ 86053|HEIDELBERG (ROSANNA)                     |-37.7500|145.0000|VIC |   97.5|  6.5
+ 86039|FLEMINGTON RACECOURSE                    |-37.7915|144.9067|VIC |   10.0|  6.5
+ 86304|HAWTHORN (SCOTCH COLLEGE)                |-37.8363|145.0301|VIC |    7.0|  6.7
+ 86002|BALWYN NORTH                             |-37.8000|145.0500|VIC |   49.6|  8.0
+ 86016|CANTERBURY                               |-37.8000|145.0500|VIC |   49.6|  8.0
+ 86049|HAWTHORN                                 |-37.8000|145.0500|VIC |   49.6|  8.0
+ 86091|PASCOE VALE                              |-37.7333|144.9333|VIC |   82.0|  8.3
+ 86096|PRESTON RESERVOIR                        |-37.7214|145.0059|VIC |   94.0|  9.3
+ 86018|CAULFIELD (RACECOURSE)                   |-37.8795|145.0368|VIC |   48.8|  9.8
+ 87038|MARIBYRNONG EXPLOSIVES FACTORY           |-37.7750|144.8767|VIC |   20.0|  9.9
+ 86038|ESSENDON AIRPORT                         |-37.7276|144.9066|VIC |   78.4| 10.2
+ 86037|ESSENDON 1                               |-37.7333|144.9000|VIC |   82.0| 10.2
+ 86019|CAULFIELD SOUTH                          |-37.9000|145.0333|VIC |   51.5| 11.2
+ 86069|MALVERN (YANKO)                          |-37.8333|145.0833|VIC |   54.5| 11.6
+ 86351|BUNDOORA (LATROBE UNIVERSITY)            |-37.7163|145.0453|VIC |   83.0| 11.8
+ 86033|BRIGHTON BOWLS CLUB                      |-37.9252|145.0254|VIC |   33.0| 13.0
+ 86068|VIEWBANK                                 |-37.7408|145.0972|VIC |   66.1| 14.4
+ 87131|ALTONA (CITY OFFICES OPERATIONS CENTRE)  |-37.8634|144.8262|VIC |    3.0| 15.4
+ 86122|WATSONIA LOYOLA                          |-37.7000|145.0833|VIC |  103.6| 15.6
+ 86083|MURRUMBEENA LEEDS GROVE                  |-37.9000|145.1000|VIC |   43.0| 16.0
+ 86006|BENTLEIGH                                |-37.9279|145.0749|VIC |   54.9| 16.0
+ 86088|OAKLEIGH (METROPOLITAN GOLF CLUB)        |-37.9142|145.0935|VIC |   81.0| 16.3
+ 86138|GREENSBOROUGH                            |-37.7000|145.1000|VIC |   46.0| 16.9
+ 86012|BOX HILL AGED MENS RETREAT               |-37.8364|145.1364|VIC |   97.0| 16.9
+ 86108|SOMERTON                                 |-37.6500|144.9000|VIC |  177.4| 17.2
+ 87027|KEILOR (ARUNDEL)                         |-37.6942|144.8342|VIC |   70.0| 17.7
+ 86036|EPPING                                   |-37.6312|144.9846|VIC |  140.0| 17.7
+ 86146|BEAUMARIS                                |-37.9771|145.0273|VIC |   30.5| 17.9
+ 87058|ST ALBANS                                |-37.7500|144.8000|VIC |   66.4| 17.9
+ 86031|DONCASTER                                |-37.7833|145.1500|VIC |   76.2| 18.2
+ 86020|CHELTENHAM (HEATHERTON (KINGSTON CENTRE) |-37.9550|145.0783|VIC |   39.0| 18.3
+ 86305|GREENVALE RESERVOIR                      |-37.6300|144.9110|VIC |  160.0| 18.7
+ 87020|DEER PARK                                |-37.7667|144.7833|VIC |   52.0| 19.1
+ 86282|MELBOURNE AIRPORT                        |-37.6654|144.8329|VIC |  113.4| 19.7
+ 86077|MOORABBIN AIRPORT                        |-37.9800|145.0962|VIC |   12.1| 21.4
+ 86035|ELTHAM                                   |-37.7004|145.1550|VIC |   44.0| 21.4
+ 86078|MORDIALLOC WOODLANDS GOLF CLUB           |-38.0000|145.1000|VIC |    6.6| 23.2

@@ -1,0 +1,665 @@
+[
+  {
+    "id": "ausbathytopo-250m-2026",
+    "name": "AusBathyTopo 2026 (250 m), through the AusSeabed WCS",
+    "provider": "Geoscience Australia (AusSeabed)",
+    "category": "bathymetry",
+    "docs": "https://ecat.ga.gov.au/geonetwork/srv/eng/catalog.search#/metadata/151280",
+    "endpoint": "https://warehouse.ausseabed.gov.au/geoserver/ows?service=WCS&version=2.0.1&request=GetCoverage&coverageId=ausseabed__AusBathyTopo__Australia__Bathymetry__250m_2026_OV&format=image/tiff&subset=Long(144.60,145.10)&subset=Lat(-38.40,-37.80)",
+    "dataType": "GeoTIFF float32, metres (negative below sea level), 0.0025 degree cells; axes Lat, Long",
+    "coverage": "Australia, -60 to -8, 92 to 172; Port Phillip and the Heads",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "none stated",
+    "updateFrequency": "2026 edition",
+    "observedLatency": null,
+    "license": "CC BY 4.0 (GA eCat record 151280: 'Creative Commons Attribution 4.0 International Licence')",
+    "class": "static",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "GetCoverage for the bay (144.60-145.10, -38.40 to -37.80): HTTP 200, 200 x 240 cells, 200 KB (main session 05:48 UTC). Bay centre -23.2 m, the Rip -23.1 m at this resolution, land up to 309 m. The whole-country zip (2,380,292,468 bytes) holds a deflated COG that cannot be read by range."
+    },
+    "limitations": "250 m cells smooth the Rip, much deeper in its channel than 23 m, and the shipping channels. Finer Victorian grids (VCDEM 2021, the nearshore 20 m bathymetry, Port Phillip depth contours) come only by an emailed DataShare order.",
+    "replaces": [
+      "nsw-bathymetry-mosaic"
+    ],
+    "match": "partial",
+    "adapterWork": "Bake: one WCS request for the box, fill the DEM’s water nodata with it."
+  },
+  {
+    "id": "bbbike-melbourne",
+    "name": "BBBike Melbourne extract",
+    "provider": "BBBike",
+    "category": "map",
+    "docs": "https://download.bbbike.org/osm/bbbike/Melbourne/",
+    "endpoint": "https://download.bbbike.org/osm/bbbike/Melbourne/",
+    "dataType": "OSM PBF",
+    "coverage": "144.68-145.30, -38.02 to -37.53",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "n/a",
+    "updateFrequency": "weekly",
+    "observedLatency": null,
+    "license": "ODbL",
+    "class": "static",
+    "status": "rejected",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "Polygon read: it does not cover the box (west edge 144.68 against 144.60, south -38.02 against -38.16, east 145.30 against 145.40)."
+    },
+    "limitations": "Too small.",
+    "replaces": [
+      "osm-nsw-extract"
+    ],
+    "match": "partial",
+    "adapterWork": "none"
+  },
+  {
+    "id": "com-3d-point-cloud-2018",
+    "name": "City of Melbourne 3D point cloud 2018",
+    "provider": "City of Melbourne",
+    "category": "buildings",
+    "docs": "https://data.melbourne.vic.gov.au/",
+    "endpoint": null,
+    "dataType": "LAS zip, 4.33 GB",
+    "coverage": "City of Melbourne",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "n/a",
+    "updateFrequency": "static",
+    "observedLatency": null,
+    "license": "CC BY 4.0 (dataset metadata)",
+    "class": "static",
+    "status": "rejected",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "Metadata and file size read (HEAD)."
+    },
+    "limitations": "Far larger than the bake needs; the footprints carry the heights.",
+    "replaces": [],
+    "match": "new",
+    "adapterWork": "none"
+  },
+  {
+    "id": "com-building-footprints-2023",
+    "name": "City of Melbourne building footprints 2023 (tiers with heights)",
+    "provider": "City of Melbourne",
+    "category": "buildings",
+    "docs": "https://data.melbourne.vic.gov.au/explore/dataset/2023-building-footprints/information/",
+    "endpoint": "https://data.melbourne.vic.gov.au/api/explore/v2.1/catalog/datasets/2023-building-footprints/records ; /exports/{geojson|parquet|fgb|shp}",
+    "dataType": "one row per tier: structure_id, footprint_type (Structure, Bridge, Jetty, Tram Stop, Train Platform, Tunnel…), roof_type, footprint_min_elevation and footprint_max_elevation (the tier, metres AHD), structure_min_elevation and structure_max_elevation (the whole building), footprint_extrusion, structure_extrusion, date_captured, geo_shape",
+    "coverage": "City of Melbourne: 41,701 tiers on 19,942 structures; 7,050 tiers on 2,738 structures in the CBD box, every one with heights",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "Opendatasoft, 10,000 calls a day; exports uncapped",
+    "updateFrequency": "captured May 2023 (2020 and 2018 editions also exist)",
+    "observedLatency": null,
+    "license": "CC BY 4.0 (dataset metadata license_url creativecommons.org/licenses/by/4.0/legalcode)",
+    "class": "static",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "Australia 108 (structure 900483): 7 tiers, structure base 2.4 m and top 318.9 m AHD, 316.5 m tall (main session 05:47 UTC). OSM in the same CBD box: 2,764 buildings, 390 with height and 790 with building:levels (survey)."
+    },
+    "limitations": "The City of Melbourne only (about 37 km2); outside it OSM and Overture. Heights are absolute (AHD): subtract the ground. Three years old: towers finished since May 2023 are missing (the development activity monitor lists them). The Bolte Bridge deck is not in it; the West Gate span is (objectid 25323, top 61.5 m AHD).",
+    "replaces": [
+      "overture-buildings-sydney"
+    ],
+    "match": "partial",
+    "adapterWork": "Bake: inside the City of Melbourne extrude each tier from its own min to max elevation (AHD minus ground), replacing OSM and Overture there; this gives the CBD towers without the building-part work Sydney needed."
+  },
+  {
+    "id": "com-development-model-footprints",
+    "name": "City of Melbourne development activity model footprints",
+    "provider": "City of Melbourne",
+    "category": "buildings",
+    "docs": "https://data.melbourne.vic.gov.au/explore/dataset/development-activity-model-footprints/information/",
+    "endpoint": "https://data.melbourne.vic.gov.au/api/explore/v2.1/catalog/datasets/development-activity-model-footprints/records",
+    "dataType": "JSON records with footprint geometry and bldhgt_ahd (building height, AHD)",
+    "coverage": "City of Melbourne: 1,274 projects",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "Opendatasoft defaults",
+    "updateFrequency": "periodic (modified November 2022; the SketchUp massing of the same model was updated 17 November 2026)",
+    "observedLatency": null,
+    "license": "CC BY 4.0 (dataset metadata license_url creativecommons.org/licenses/by/4.0/legalcode)",
+    "class": "static",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "1,274 records listed with heights."
+    },
+    "limitations": "Planned and recent buildings as massing; pair with com-development-activity-monitor for status.",
+    "replaces": [],
+    "match": "new",
+    "adapterWork": "Bake: add buildings completed since the 2023 footprints, at bldhgt_ahd."
+  },
+  {
+    "id": "com-digital-surface-model-2018",
+    "name": "City of Melbourne digital surface model 2018 (0.1 m)",
+    "provider": "City of Melbourne",
+    "category": "buildings",
+    "docs": "https://data.melbourne.vic.gov.au/",
+    "endpoint": null,
+    "dataType": "zip, 12.98 GB",
+    "coverage": "City of Melbourne",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "n/a",
+    "updateFrequency": "static",
+    "observedLatency": null,
+    "license": "CC BY 4.0 (dataset metadata)",
+    "class": "static",
+    "status": "rejected",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "Metadata and file size read (HEAD)."
+    },
+    "limitations": "A surface model, not ground, and 13 GB.",
+    "replaces": [],
+    "match": "new",
+    "adapterWork": "none"
+  },
+  {
+    "id": "com-feature-lighting",
+    "name": "City of Melbourne feature lighting",
+    "provider": "City of Melbourne",
+    "category": "civic",
+    "docs": "https://data.melbourne.vic.gov.au/explore/dataset/feature-lighting-including-light-type-wattage-and-location/information/",
+    "endpoint": "https://data.melbourne.vic.gov.au/api/explore/v2.1/catalog/datasets/feature-lighting-including-light-type-wattage-and-location/records",
+    "dataType": "JSON records: assetid, description, type, lamptype, lamprating (watts), lightmounting, ownership, conditionrating, locationdescription, geo_point_2d",
+    "coverage": "City of Melbourne: 5,836 lights",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "Opendatasoft Explore API v2.1 without a key: 10,000 calls a day per client",
+    "updateFrequency": "static (2021)",
+    "observedLatency": null,
+    "license": "CC BY 4.0 (dataset metadata license 'CC BY'; the portal: 'free to share and adapt our data for any purpose, provided you give the appropriate credit'); attribute City of Melbourne",
+    "class": "static",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "5,836 records."
+    },
+    "limitations": "Decorative lighting only (river esplanades, laneways, landmarks); the city’s ordinary street lamps are not published as positions.",
+    "replaces": [
+      "cos-light-poles"
+    ],
+    "match": "partial",
+    "adapterWork": "Bake: night accents on landmarks and lanes; ordinary street lamps drawn along roads as Sydney does where poles are unknown."
+  },
+  {
+    "id": "com-photomesh-2020",
+    "name": "City of Melbourne 3D textured mesh (PhotoMesh) 2020",
+    "provider": "City of Melbourne",
+    "category": "buildings",
+    "docs": "https://data.melbourne.vic.gov.au/",
+    "endpoint": null,
+    "dataType": "SLPK/OBJ tiles behind ArcGIS viewers",
+    "coverage": "City of Melbourne",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "n/a",
+    "updateFrequency": "static",
+    "observedLatency": null,
+    "license": "CC BY 4.0 (dataset metadata)",
+    "class": "static",
+    "status": "rejected",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "Metadata and file size read (HEAD)."
+    },
+    "limitations": "The nearest open counterpart of Google’s photorealistic tiles, but heavy, tiled for ArcGIS and six years old.",
+    "replaces": [
+      "google-photorealistic-3d-tiles"
+    ],
+    "match": "partial",
+    "adapterWork": "none"
+  },
+  {
+    "id": "com-street-lights-lux",
+    "name": "City of Melbourne street lighting lux survey (council-owned lights)",
+    "provider": "City of Melbourne",
+    "category": "infrastructure",
+    "docs": "https://data.melbourne.vic.gov.au/explore/dataset/street-lights-with-emitted-lux-level-council-owned-lights-only/information/",
+    "endpoint": "https://data.melbourne.vic.gov.au/api/explore/v2.1/catalog/datasets/street-lights-with-emitted-lux-level-council-owned-lights-only/records",
+    "dataType": "JSON records: label (the lux reading as text, e.g. \"62.659\"), geo_point_2d, geo_shape, easting, northing, xorg (ESG), xdate (20140916); asset fields empty",
+    "coverage": "City of Melbourne: 106,037 points",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "Opendatasoft Explore API v2.1 without a key: 10,000 calls a day per client",
+    "updateFrequency": "static (survey of September 2014; modified 2023)",
+    "observedLatency": null,
+    "license": "CC BY 4.0 (dataset metadata license 'CC BY'; the portal: 'free to share and adapt our data for any purpose, provided you give the appropriate credit'); attribute City of Melbourne",
+    "class": "static",
+    "status": "rejected",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "HTTP 200, 106,037 records; every value checked is a lux figure on a grid of points (label 0.2 to 99), with asset_type, name and profile empty."
+    },
+    "limitations": "Despite its name, a 2014 survey of light levels on the ground, not the positions of lamps or poles.",
+    "replaces": [
+      "cos-light-poles"
+    ],
+    "match": "partial",
+    "adapterWork": "none for poles; at most a bake-time hint of where the streets are brightest"
+  },
+  {
+    "id": "com-trees",
+    "name": "City of Melbourne trees (urban forest)",
+    "provider": "City of Melbourne",
+    "category": "civic",
+    "docs": "https://data.melbourne.vic.gov.au/explore/dataset/trees-with-species-and-dimensions-urban-forest/information/",
+    "endpoint": "https://data.melbourne.vic.gov.au/api/explore/v2.1/catalog/datasets/trees-with-species-and-dimensions-urban-forest/records",
+    "dataType": "JSON records: com_id, common_name, scientific_name, genus, family, diameter_breast_height, year_planted, date_planted, age_description, useful_life_expectency, located_in, precinct, latitude, longitude",
+    "coverage": "City of Melbourne: 82,064 trees",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "Opendatasoft Explore API v2.1 without a key: 10,000 calls a day per client",
+    "updateFrequency": "irregular (last refreshed 22 September 2025)",
+    "observedLatency": null,
+    "license": "CC BY 4.0 (dataset metadata license 'CC BY'; the portal: 'free to share and adapt our data for any purpose, provided you give the appropriate credit'); attribute City of Melbourne",
+    "class": "static",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "82,064 records."
+    },
+    "limitations": "A year stale; no height field (use DBH and species to size). Other councils’ inventories were not found open.",
+    "replaces": [
+      "cos-trees"
+    ],
+    "match": "equivalent",
+    "adapterWork": "Bake as cos-trees: place by species and size."
+  },
+  {
+    "id": "ga-dem-5m-imageserver",
+    "name": "Geoscience Australia elevation services (5 m DEM)",
+    "provider": "Geoscience Australia",
+    "category": "terrain",
+    "docs": "https://elevation.ga.gov.au/",
+    "endpoint": "elevation.ga.gov.au and services.ga.gov.au",
+    "dataType": "ImageServer",
+    "coverage": "Australia",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "n/a",
+    "updateFrequency": "static",
+    "observedLatency": null,
+    "license": "CC BY 4.0 (GA copyright)",
+    "class": "static",
+    "status": "unavailable",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "Both hosts answer CloudFront 403 \"Request blocked\" to a plain client; not worked around."
+    },
+    "limitations": "Vicmap’s DEM serves instead.",
+    "replaces": [],
+    "match": "new",
+    "adapterWork": "none"
+  },
+  {
+    "id": "meta-canopy-height-1m",
+    "name": "Meta/WRI canopy height 1 m, Melbourne tile",
+    "provider": "Meta Data for Good / World Resources Institute (AWS Open Data)",
+    "category": "Geodata",
+    "docs": "https://registry.opendata.aws/dataforgood-fb-forests/",
+    "endpoint": "https://dataforgood-fb-data.s3.amazonaws.com/forests/v1/alsgedi_global_v6_float/chm/311223130.tif (the CBD tile, 400.9 MB)",
+    "dataType": "Canopy height GeoTIFF, uint8 metres, 1.19 m, EPSG:3857, z9 quadkey tiles",
+    "coverage": "Global; four tiles cover the box (59 MB to 938 MB, ~1.95 GB total)",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "None published",
+    "updateFrequency": "Static (files dated 2024-04-10; Maxar imagery 2009-2020)",
+    "observedLatency": null,
+    "license": "CC BY 4.0",
+    "class": "historical",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "HEAD 200 for the CBD tile, 400.9 MB."
+    },
+    "limitations": "Large tiles; Vicmap’s urban trees give points with heights and may make it unnecessary. The City of Melbourne also publishes 2021 canopy polygons (tree-canopies-2021-urban-forest, 57,980 records).",
+    "replaces": [
+      "meta-canopy-height-1m"
+    ],
+    "match": "same-source",
+    "adapterWork": "Same bake step if used."
+  },
+  {
+    "id": "osm-vic-extract",
+    "name": "OpenStreetMap Victoria extract",
+    "provider": "OpenStreetMap contributors / OpenStreetMap France",
+    "category": "Geodata",
+    "docs": "https://download.openstreetmap.fr/extracts/oceania/australia/",
+    "endpoint": "https://download.openstreetmap.fr/extracts/oceania/australia/victoria-latest.osm.pbf",
+    "dataType": "Streets, rail, land use, water, places, POIs (PBF)",
+    "coverage": "Victoria (Geofabrik offers only all of Australia, 979,825,116 bytes)",
+    "auth": "None",
+    "pricing": "Free",
+    "rateLimit": "None published",
+    "updateFrequency": "Daily (state.txt timestamp 2026-12-03T00:45Z)",
+    "observedLatency": null,
+    "license": "ODbL 1.0, attribution required",
+    "class": "static",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "HEAD 200: 271,960,830 bytes, Last-Modified 3 December 2026 00:47 GMT (main session 05:46 UTC); daily (state.txt 2026-12-03T00:45Z)."
+    },
+    "limitations": "",
+    "replaces": [
+      "osm-nsw-extract"
+    ],
+    "match": "equivalent",
+    "adapterWork": "Same bake step as osm-nsw-extract, new URL."
+  },
+  {
+    "id": "overture-buildings-melbourne",
+    "name": "Overture buildings and parts over Melbourne",
+    "provider": "Overture Maps Foundation",
+    "category": "Geodata",
+    "docs": "https://docs.overturemaps.org/guides/buildings/",
+    "endpoint": "s3://overturemaps-us-west-2/release/2026-11-18.0/theme=buildings/type=building/",
+    "dataType": "Building footprints with height/num_floors where known; building_part rows (OSM only, linked by building_id) with height, min_height, num_floors, roof_shape",
+    "coverage": "Box: 911,760 footprints (634,536 Microsoft ML, 277,224 OSM) and 2,935 building parts on 1,361 of them. No Esri Community Maps or Google Open Buildings rows in the box",
+    "auth": "None",
+    "pricing": "Free",
+    "rateLimit": "None published",
+    "updateFrequency": "Monthly",
+    "observedLatency": null,
+    "license": "ODbL 1.0 (Overture buildings theme)",
+    "class": "static",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "Documentation only: Release 2026-11-18.0 listed on S3 (live); its Melbourne contents were not queried because DuckDB is not installed here. Overture’s docs list OSM first, then Esri Community Maps, Microsoft and Google machine-learned footprints; nothing confirms Esri Community Maps reach Melbourne."
+    },
+    "limitations": "Outside the City of Melbourne this is the building source, as in Sydney: expect Microsoft heights capped near 27 m and towers only as OSM building parts. Inside the city use com-building-footprints-2023.",
+    "replaces": [
+      "overture-buildings-sydney"
+    ],
+    "match": "same-source",
+    "adapterWork": "Same bake step with the Melbourne box; skip buildings inside the City of Melbourne boundary."
+  },
+  {
+    "id": "overture-water-melbourne",
+    "name": "Overture water over Melbourne",
+    "provider": "Overture Maps Foundation",
+    "category": "Geodata",
+    "docs": "https://docs.overturemaps.org/guides/base/",
+    "endpoint": "s3://overturemaps-us-west-2/release/2026-11-18.0/theme=base/type=water/",
+    "dataType": "Ocean and inland water polygons",
+    "coverage": "Box: 3 ocean polygons, 15,992 human_made, 940 water, 286 river, ...",
+    "auth": "None",
+    "pricing": "Free",
+    "rateLimit": "None published",
+    "updateFrequency": "Monthly",
+    "observedLatency": null,
+    "license": "ODbL 1.0",
+    "class": "static",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "Documentation only: Release 2026-11-18.0 listed (live); contents not queried (no DuckDB). OSM checked live through Overpass: natural=coastline follows Port Phillip’s shore and closes across the Yarra mouth (no coastline north of -37.839 between 144.83 and 144.99); the lower Yarra at West Gate is natural=water + water=river (way 19792085) with no tidal tag; Port Phillip is also a natural=bay multipolygon, relation 1221199."
+    },
+    "limitations": "The opposite of Sydney's problem: Port Phillip should arrive as subtype ocean (the coastline runs round the bay), but the Yarra and Maribyrnong arrive as river although their lower reaches are tidal. Overture names sit on physical features of class ocean/sea with an is_salt flag (docs).",
+    "replaces": [
+      "overture-water-sydney"
+    ],
+    "match": "same-source",
+    "adapterWork": "Same bake step; check that the bay comes through as ocean, and treat the lower Yarra and Maribyrnong as tidal water at sea level."
+  },
+  {
+    "id": "terrarium-melbourne",
+    "name": "Terrarium elevation tiles over Melbourne",
+    "provider": "Mapzen / AWS Open Data",
+    "category": "Geodata",
+    "docs": "https://registry.opendata.aws/terrain-tiles/",
+    "endpoint": "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png",
+    "dataType": "Elevation tiles (PNG, Terrarium encoding)",
+    "coverage": "Global; box = z13 x 7528-7541, y 4908-4922",
+    "auth": "None",
+    "pricing": "Free",
+    "rateLimit": "None published",
+    "updateFrequency": "Occasional",
+    "observedLatency": null,
+    "license": "Open, attribution required (sources incl. SRTM, GA, etc.)",
+    "class": "static",
+    "status": "rejected",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "Tiles load; decoded over the CBD they give the Rialto 53 m, a CBD maximum of 99 m and the Eureka Tower base 19 m: a surface model in the city, where the Vicmap DEM gives 1.75 m at Eureka."
+    },
+    "limitations": "Buildings are baked into the heights over central Melbourne. Use only to fill gaps at the far edges of the box, never in the city.",
+    "replaces": [
+      "terrarium-sydney"
+    ],
+    "match": "same-source",
+    "adapterWork": "none; vicmap-elevation-dem-10m instead"
+  },
+  {
+    "id": "vic-coastal-dem-2021",
+    "name": "Victorian Coastal DEM 2021 and Port Phillip bathymetry (DataShare)",
+    "provider": "Department of Energy, Environment and Climate Action",
+    "category": "bathymetry",
+    "docs": "https://datashare.maps.vic.gov.au/",
+    "endpoint": "DataShare order (VCDEM 2021 at 10 m and 2.5 m, nearshore bathymetry 20 m, Port Phillip depth contours)",
+    "dataType": "raster and vector downloads",
+    "coverage": "Victoria’s coast and bays",
+    "auth": "an order on DataShare with an email address; it will 'send you a link by email when it is ready to download'",
+    "pricing": "free",
+    "rateLimit": "n/a",
+    "updateFrequency": "static (2021)",
+    "observedLatency": null,
+    "license": "CC BY 4.0 (DataVic)",
+    "class": "static",
+    "status": "needs-key",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "Documentation only: DataShare's About page read; it says raster downloads 'will be introduced late in 2025'. No order placed."
+    },
+    "limitations": "A person has to order it, like ELVIS for Sydney.",
+    "replaces": [
+      "nsw-bathymetry-mosaic"
+    ],
+    "match": "equivalent",
+    "adapterWork": "Only if 250 m proves too coarse for the bay’s channels."
+  },
+  {
+    "id": "vicmap-1m-dem",
+    "name": "Vicmap Elevation 1 m DEM and statewide LiDAR",
+    "provider": "Department of Transport and Planning (Vicmap)",
+    "category": "terrain",
+    "docs": "https://metashare.maps.vic.gov.au/",
+    "endpoint": "mapshare.vic.gov.au VM1mDEM, Vicmap and Hillshade services",
+    "dataType": "ImageServer",
+    "coverage": "Victoria (only 2 x 2 km keyless samples, e.g. Vicmap_1m_DEM_Sample_Sand_Belt_Terrain)",
+    "auth": "token",
+    "pricing": "licence fees under a Data Access License Agreement (DALA) and the 'Vicmap Elevation Subscription Model'",
+    "rateLimit": "n/a",
+    "updateFrequency": "per LiDAR campaign",
+    "observedLatency": null,
+    "license": "Metashare: 'subject to licensed use. A Data Access License Agreement (DALA)… license fees'",
+    "class": "static",
+    "status": "restricted",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "mapshare services answer 'Token Required'; Metashare records read. A land.vic.gov.au search snippet says LiDAR can be downloaded from ELVIS, which refuses this client (403), so that route is unconfirmed."
+    },
+    "limitations": "Not needed: the 10 m bare-earth DEM is enough for the 31 m terrain grid, and building heights come from the City of Melbourne footprints.",
+    "replaces": [
+      "elvis-nsw-dem-1m",
+      "elvis-nsw-lidar-pointcloud"
+    ],
+    "match": "equivalent",
+    "adapterWork": "none"
+  },
+  {
+    "id": "vicmap-elevation-dem-10m",
+    "name": "Vicmap Elevation DEM 10 m (bare earth, tiles)",
+    "provider": "Department of Transport and Planning (Vicmap)",
+    "category": "terrain",
+    "docs": "https://discover.data.vic.gov.au/dataset/vicmap-elevation-dem-10m",
+    "endpoint": "https://tiles-ap1.arcgis.com/P744lA0wf4LlBZ84/arcgis/rest/services/Vicmap_10m_DEM/ImageServer/tile/{z}/{row}/{col}",
+    "dataType": "LERC1 tiles (content-type image/lerc, header \"CntZImage\"), 257 x 257 float32, Web Mercator, maxZError 0.1; data to zoom 15 (16 answers 404); no exportImage (capabilities Image, TilesOnly, Tilemap)",
+    "coverage": "Victoria; water is nodata (a Port Phillip tile is 70 bytes, all masked). 323 tiles cover the box at z13 (about 15 m), 1,292 at z14 (about 7.5 m)",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "ArcGIS Online tile service defaults",
+    "updateFrequency": "static (built 2021, item modified May 2025)",
+    "observedLatency": null,
+    "license": "CC BY 4.0 (DataVic vicmap-elevation-dem-10m and Vicmap as a Service)",
+    "class": "static",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "Tile 14/10053/14789 over the CBD: HTTP 200, 40,161 bytes, image/lerc (main session 05:46 UTC; the service's capabilities read Image,TilesOnly,Tilemap). Decoded by the survey: Eureka Tower base 1.75 m, Flinders Street Station 5.2 m, Melbourne Central 18.7 m, Parliament House 36.2 m; over the CBD block median 15.3 m, max 44.2 m, and no tower heights, so it is ground, not surface."
+    },
+    "limitations": "Described as 'hydrologically enforced', vertical accuracy '5m or better'; it updates the old Vicmap DTM 10 m, a bare-earth product. Needs a LERC1 decoder in the bake (a port of Esri's LercDecode.js works). The bay must be filled from bathymetry.",
+    "replaces": [
+      "nsw-5m-elevation-imageserver"
+    ],
+    "match": "equivalent",
+    "adapterWork": "Bake: fetch z13 or z14 tiles over the box, decode LERC1, mosaic to the terrain grid; fill nodata water from ausbathytopo-250m-2026."
+  },
+  {
+    "id": "vicmap-elevation-metro-contours",
+    "name": "Vicmap Elevation metropolitan contours and spot heights (1-5 m)",
+    "provider": "Department of Transport and Planning (Vicmap)",
+    "category": "terrain",
+    "docs": "https://discover.data.vic.gov.au/",
+    "endpoint": "https://services-ap1.arcgis.com/P744lA0wf4LlBZ84/arcgis/rest/services/Vicmap_Elevation_METRO_1_to_5_metre/FeatureServer (layer 0 spot heights, layer 1 contours)",
+    "dataType": "ArcGIS FeatureServer",
+    "coverage": "metropolitan Melbourne",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "ArcGIS Online defaults",
+    "updateFrequency": "static",
+    "observedLatency": null,
+    "license": "CC BY 4.0: the ArcGIS items' licence text, 'Vicmap data on this website is provided under a Creative Commons Attribution 4.0 international licence, except: any images… and content supplied by third parties'; DataVic lists the same",
+    "class": "static",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "113 spot heights in the CBD box."
+    },
+    "limitations": "An optional refinement of the 10 m DEM.",
+    "replaces": [],
+    "match": "new",
+    "adapterWork": "Optional: check or sharpen the terrain grid in the centre."
+  },
+  {
+    "id": "vicmap-lgas",
+    "name": "Vicmap Admin: local government areas",
+    "provider": "Department of Transport and Planning (Vicmap)",
+    "category": "boundaries",
+    "docs": "https://discover.data.vic.gov.au/dataset/vicmap-admin-rest-api",
+    "endpoint": "https://services-ap1.arcgis.com/P744lA0wf4LlBZ84/arcgis/rest/services/Vicmap_Admin/FeatureServer/9/query (LGA_POLYGON; layer 10 is the topographic version); geometry as a JSON envelope {\"xmin\":…,\"spatialReference\":{\"wkid\":4326}} with inSR=4326 (the plain \"xmin,ymin,xmax,ymax\" form answers 400)",
+    "dataType": "ArcGIS FeatureServer: lga_name ('MELBOURNE'), lga_official_name ('MELBOURNE CITY')",
+    "coverage": "Victoria; 31 LGAs intersect the box, including Greater Geelong and Cardinia at its edges",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "ArcGIS Online defaults",
+    "updateFrequency": "weekly",
+    "observedLatency": null,
+    "license": "CC BY 4.0: the ArcGIS items' licence text, 'Vicmap data on this website is provided under a Creative Commons Attribution 4.0 international licence, except: any images… and content supplied by third parties'; DataVic lists the same",
+    "class": "static",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "Count query: 31 (main session, 05:46 UTC)."
+    },
+    "limitations": "",
+    "replaces": [
+      "nsw-suburbs-lgas"
+    ],
+    "match": "equivalent",
+    "adapterWork": "Same bake step, layer 9."
+  },
+  {
+    "id": "vicmap-localities",
+    "name": "Vicmap Admin: localities (suburbs)",
+    "provider": "Department of Transport and Planning (Vicmap)",
+    "category": "boundaries",
+    "docs": "https://discover.data.vic.gov.au/dataset/vicmap-admin-rest-api",
+    "endpoint": "https://services-ap1.arcgis.com/P744lA0wf4LlBZ84/arcgis/rest/services/Vicmap_Admin/FeatureServer/11/query (LOCALITY_POLYGON, aligned to property; layer 12 is the topographic version); geometry as a JSON envelope {\"xmin\":…,\"spatialReference\":{\"wkid\":4326}} with inSR=4326 (the plain \"xmin,ymin,xmax,ymax\" form answers 400)",
+    "dataType": "ArcGIS FeatureServer, GeoJSON out: locality_name (UPPER CASE, e.g. SOUTHBANK), gazetted_locality_name, vicnames_id, pfi, ufi; maxRecordCount 2000",
+    "coverage": "Victoria; 412 localities intersect the box",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "ArcGIS Online defaults; 2,000 features a page",
+    "updateFrequency": "weekly (layer last edited about 23 November 2026)",
+    "observedLatency": null,
+    "license": "CC BY 4.0: the ArcGIS items' licence text, 'Vicmap data on this website is provided under a Creative Commons Attribution 4.0 international licence, except: any images… and content supplied by third parties'; DataVic lists the same",
+    "class": "static",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "Count query with the JSON envelope and inSR=4326: 412 (main session, 05:46 UTC). The survey fetched MELBOURNE, SOUTHBANK and DOCKLANDS as GeoJSON."
+    },
+    "limitations": "Names are upper case: title-case them for labels. Localities, not the looser everyday \"suburbs\" (Southbank and Docklands are separate localities).",
+    "replaces": [
+      "nsw-suburbs-lgas"
+    ],
+    "match": "equivalent",
+    "adapterWork": "Bake step like nsw-suburbs-lgas, with the JSON envelope and paging by 2,000."
+  },
+  {
+    "id": "vicmap-transport-bridges",
+    "name": "Vicmap Transport road network (bridges)",
+    "provider": "Department of Transport and Planning (Vicmap)",
+    "category": "transport",
+    "docs": "https://discover.data.vic.gov.au/",
+    "endpoint": "https://services-ap1.arcgis.com/P744lA0wf4LlBZ84/arcgis/rest/services/Vicmap_Transport/FeatureServer/1 (TR_ROAD)",
+    "dataType": "road segments with construction_type codes (11 conventional bridge, 4 foot bridge, 10 viaduct…) and structure_name ('BOLTE BRIDGE'); no heights",
+    "coverage": "Victoria",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "ArcGIS Online defaults",
+    "updateFrequency": "weekly",
+    "observedLatency": null,
+    "license": "CC BY 4.0: the ArcGIS items' licence text, 'Vicmap data on this website is provided under a Creative Commons Attribution 4.0 international licence, except: any images… and content supplied by third parties'; DataVic lists the same",
+    "class": "static",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "Queried by the survey; structure names and construction types present."
+    },
+    "limitations": "No deck or clearance heights: take the big bridges’ from the City of Melbourne footprints or by hand (see City facts).",
+    "replaces": [
+      "nsw-transport-theme-crossings"
+    ],
+    "match": "equivalent",
+    "adapterWork": "Bake: mark bridge segments for the road renderer, as the NSW crossings."
+  },
+  {
+    "id": "vicmap-tree-urban",
+    "name": "Vicmap Vegetation: urban trees with heights",
+    "provider": "Department of Transport and Planning (Vicmap)",
+    "category": "vegetation",
+    "docs": "https://discover.data.vic.gov.au/",
+    "endpoint": "https://services-ap1.arcgis.com/P744lA0wf4LlBZ84/arcgis/rest/services/Vicmap_Vegetation_Tree_Urban/FeatureServer/0/query (page in small tiles: envelope queries over large areas answer 400)",
+    "dataType": "points: height_m, canopy_radius_m, canopy_x_m, canopy_y_m, dense_canopy, source and height dates (heights from 2017-18 LiDAR, positions from 2019 imagery), ufi",
+    "coverage": "Victoria’s urban areas: 11,344,005 trees; 6,593 in the CBD box",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "ArcGIS Online defaults",
+    "updateFrequency": "static (created December 2021)",
+    "observedLatency": null,
+    "license": "CC BY 4.0: the ArcGIS items' licence text, 'Vicmap data on this website is provided under a Creative Commons Attribution 4.0 international licence, except: any images… and content supplied by third parties'; DataVic lists the same",
+    "class": "static",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "Three features fetched (e.g. height 8.5 m, canopy radius 2.47 m); counts by the survey."
+    },
+    "limitations": "Machine-learned (F1 score 78% per the description): some trees missed or doubled. Heights from 2017-18.",
+    "replaces": [
+      "meta-canopy-height-1m"
+    ],
+    "match": "partial",
+    "adapterWork": "Bake: trees with real heights and canopy sizes across the whole box, which neither the City of Melbourne list (no heights) nor Meta’s raster gives as points."
+  }
+]

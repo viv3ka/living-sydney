@@ -1,0 +1,43 @@
+[
+ {
+  "id": "94866",
+  "name": {
+   "en": "Melbourne Airport"
+  },
+  "country": "AU",
+  "region": "VIC",
+  "identifiers": {
+   "national": null,
+   "wmo": "94866",
+   "icao": "YMML"
+  },
+  "location": {
+   "latitude": -37.7,
+   "longitude": 144.8,
+   "elevation": 132
+  },
+  "timezone": "Australia/Melbourne",
+  "inventory": {
+   "model": {
+    "start": "2018-01-28",
+    "end": "2026-03-20"
+   },
+   "hourly": {
+    "start": "1973-01-01",
+    "end": "2026-03-10"
+   },
+   "daily": {
+    "start": "1750-02-01",
+    "end": "2026-03-17"
+   },
+   "monthly": {
+    "start": 1970,
+    "end": 2022
+   },
+   "normals": {
+    "start": 1961,
+    "end": 2020
+   }
+  }
+ }
+]

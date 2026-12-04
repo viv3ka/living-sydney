@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+	<channel>
+		<title>Weather Warnings for Victoria - marine areas. Issued by the Australian Bureau of Meteorology</title>
+		<link>https://reg.bom.gov.au/fwo/IDZ00073.warnings_marine_vic.xml</link>
+		<atom:link href="https://reg.bom.gov.au/fwo/IDZ00073.warnings_marine_vic.xml" rel="self" type="application/rss+xml" />
+		<description>Current weather warnings for Victoria, Australia including strong wind, gale, storm force and hurricane force wind warnings; tsunami; damaging waves; abnormally high tides; and tropical cyclones.</description>
+		<language>en-au</language>
+		<copyright>Copyright: (C) Copyright Commonwealth of Australia 2010, Bureau of Meteorology (ABN 92637 533532), see https://reg.bom.gov.au/other/copyright.shtml for terms and conditions of reuse.</copyright>
+		<webMaster>webops@bom.gov.au (Help desk)</webMaster>
+		<pubDate>Fri, 04 Dec 2026 05:37:30 GMT</pubDate>
+		<lastBuildDate>Fri, 04 Dec 2026 05:37:30 GMT</lastBuildDate>
+		<generator>Australian Bureau of Meteorology</generator>
+		<ttl>10</ttl>
+		<image>
+			<url>https://reg.bom.gov.au/images/bom_logo_inline.gif</url>
+			<title>Weather Warnings for Victoria - marine areas. Issued by the Australian Bureau of Meteorology</title>
+			<link>https://reg.bom.gov.au/fwo/IDZ00073.warnings_marine_vic.xml</link>
+		</image>
+		<item>
+			<title>04/16:15 EDT Marine Wind Warning Summary for Victoria</title>
+			<link>http://reg.bom.gov.au/vic/warnings/marinewind.shtml</link>
+			<pubDate>Fri, 04 Dec 2026 05:15:18 GMT</pubDate>
+			<guid isPermaLink="false">http://reg.bom.gov.au/vic/warnings/marinewind.shtml</guid>
+		</item>
+	</channel>
+</rss>

@@ -1,0 +1,242 @@
+{
+ "state": {
+  "ts": 1796358711053,
+  "id": "27eeef20-b996-4c6f-aa00-a1c94d655af7",
+  "items": {
+   "vu-t0://RID-RUD-INC1004541_RUD-IMP1004542": {
+    "source": "vu-t0",
+    "id": "vu-t0://RID-RUD-INC1004541_RUD-IMP1004542",
+    "added": 1761258596448,
+    "data": {
+     "id": "RID-RUD-INC1004541_RUD-IMP1004542",
+     "type": "Disruption",
+     "location": [
+      145.38202056885484,
+      -37.98483653177257
+     ],
+     "geolinesSet": [
+      "ayivZrwyfFGFAf@KXAJGH?NuAZr@pAJ|@]z@"
+     ],
+     "isPolygon": false,
+     "kind": "Unplanned",
+     "status": "Active",
+     "start": "2024-10-02T04:40:53Z",
+     "end": "",
+     "eventType": "Equipment damage",
+     "eventSubtype": "Equipment damage",
+     "eventDueTo": "",
+     "impactType": "Road Closed",
+     "source": "RID",
+     "startIntersectionLocality": "BEACONSFIELD UPPER",
+     "from": "FOOTT ROAD, BEACONSFIELD UPPER",
+     "to": "CHADWICK ROAD, FOOTT ROAD, BEACONSFIELD UPPER",
+     "closedRoadName": "FOOTT ROAD",
+     "updated": "2025-10-23T03:13:02Z",
+     "direction": "Both directions",
+     "description": "Fire access track closed to the public both directions between Foott Road, Beaconsfield Upper and Chadwick Road. Emergency services access only.",
+     "sesRegion": "MELBOURNE METROPOLITAN (CENTRAL)",
+     "localGovernmentArea": "CASEY CITY, CARDINIA SHIRE",
+     "roadAccessType": "emergency",
+     "roadAuthority": "CASEY CITY, CARDINIA SHIRE",
+     "sourceId": "RUD-INC1004541",
+     "orgName": "Department of Transport and Planning",
+     "orgContact": "",
+     "orgWebsite": "https://traffic.transport.vic.gov.au"
+    },
+    "hash": "7b3969be4237959ec8062fbe49a9fe7e4c508ff8"
+   },
+   "vp-t0://OV-IMP-0059391-LOCSEG-00036089": {
+    "source": "vp-t0",
+    "id": "vp-t0://OV-IMP-0059391-LOCSEG-00036089",
+    "added": 1734646708496,
+    "data": {
+     "id": "OV-IMP-0059391-LOCSEG-00036089",
+     "type": "Disruption",
+     "location": [
+      145.21506008986572,
+      -37.903303631194625
+     ],
+     "geolinesSet": [
+      "cojuZniifFh@V~CxApAl@zCvAnErBnD~ApChAh@V`CjAdAf@p@\\j@XnDdBpB~@bD~AvFjCzE|Bp@ZpCpA"
+     ],
+     "isPolygon": false,
+     "kind": "Planned",
+     "status": "Pending",
+     "start": "2022-07-25T14:00:00Z",
+     "end": "2027-03-19T13:00:00Z",
+     "eventType": "Roadworks",
+     "eventSubtype": "Planned roadworks",
+     "eventDueTo": "Road Maintenance Works",
+     "impactType": "Closures",
+     "source": "OneView",
+     "from": "FERNTREE GULLY ROAD SERVICE ROAD REV",
+     "to": "FERNTREE GULLY ROAD, SCORESBY",
+     "closedRoadName": "FERNTREE GULLY ROAD ",
+     "updated": "2026-03-12T11:50:27Z",
+     "delay": "0 to 5 min",
+     "direction": "",
+     "speedLimitOnSite": "40",
+     "description": "Road Maintenance Works activities occurring between 26/07/2022 and 20/03/2027 during the following times: Weekdays 8:00 PM to 5:00 AM, Weekends 8:00 PM to 5:00 AM. Impact to traffic will be entry ramp closed. Altered speed limit during operation will be 40 and the traffic delay is expected to be 0 to 5 min.",
+     "srns": "N",
+     "sesRegion": "MELBOURNE METROPOLITAN (CENTRAL)",
+     "sourceId": "IMP-0059391",
+     "orgName": "Department of Transport and Planning",
+     "orgContact": "",
+     "orgWebsite": "https://traffic.transport.vic.gov.au",
+     "at": "Current"
+    },
+    "hash": "8ea1d583bc93fd7331eac1feb221bdcb15f81732"
+   },
+   "vp-t0://VBB-15557": {
+    "source": "vp-t0",
+    "id": "vp-t0://VBB-15557",
+    "added": 1728610998738,
+    "data": {
+     "id": "VBB-15557",
+     "type": "Disruption",
+     "location": [
+      145.08246726519,
+      -37.76176914410634
+     ],
+     "geolinesSet": [],
+     "isPolygon": false,
+     "kind": "Planned",
+     "status": "Active",
+     "start": "2024-10-11T08:00:00Z",
+     "end": "2028-12-30T19:00:00Z",
+     "eventType": "Roadworks",
+     "eventSubtype": "Planned roadworks",
+     "eventDueTo": "",
+     "impactType": "Lanes blocked",
+     "source": "MTIA",
+     "from": "",
+     "to": "",
+     "closedRoadName": "Manningham Road/Banksia Street - Bulleen",
+     "updated": "2026-05-21T02:56:08Z",
+     "delay": "Delays expected",
+     "direction": "",
+     "description": "<p>North East Link - Bulleen - Manningham Road/Banksia Street Roadworks.</p><p>Lanes closed in both directions between The Blvd and Dumossa Avenue at times until late 2028.</p><p>Allow extra travel time.</p>",
+     "sourceId": "15557",
+     "orgName": "Victoria's Big Build",
+     "orgContact": "",
+     "orgWebsite": "https://bigbuild.vic.gov.au/disruptions/disruptions-map",
+     "at": "Current"
+    },
+    "hash": "29ce612d4a119819b9356079794bcf5f73f5346a"
+   },
+   "pf-pf2://DPF-11385": {
+    "source": "pf-pf2",
+    "id": "pf-pf2://DPF-11385",
+    "added": 1772443466189,
+    "data": {
+     "id": "DPF-11385",
+     "type": "Disruption",
+     "location": [
+      147.68746393045336,
+      -37.399422403476464
+     ],
+     "geolinesSet": [
+      "wmld[~ggcF??LrBbOdK?pA"
+     ],
+     "isPolygon": false,
+     "kind": "Planned",
+     "status": "Active",
+     "impactType": "Closures",
+     "direction": "",
+     "delay": "",
+     "lanesImpacted": "",
+     "eventType": "General hazard",
+     "eventSubtype": "",
+     "eventDueTo": "",
+     "start": "2024-12-04T12:14:22Z",
+     "end": "2050-12-07T12:14:00Z",
+     "source": "DPF",
+     "description": "Closed",
+     "startIntersectionLocality": "STIRLING",
+     "from": "STIRLING",
+     "to": "",
+     "closedRoadName": "Sunshine Wattle Trk",
+     "updated": "2024-12-09T11:08:16Z",
+     "at": "Current"
+    },
+    "hash": "8960108bb9a7553910431aa6a8864769bf39fff8"
+   },
+   "nsw-rw://NSW-186193": {
+    "source": "nsw-rw",
+    "id": "nsw-rw://NSW-186193",
+    "added": 1717545558767,
+    "data": {
+     "id": "NSW-186193",
+     "type": "Disruption",
+     "location": [
+      150.5882955,
+      -34.983667
+     ],
+     "geolinesSet": [],
+     "isPolygon": false,
+     "kind": "Planned",
+     "status": "Active",
+     "start": "2024-02-11T22:00:00Z",
+     "end": "2028-02-29T04:00:00Z",
+     "eventType": "Roadworks",
+     "eventSubtype": "",
+     "eventDueTo": "SCHEDULED ROADWORK Intersection upgrade",
+     "impactType": "Lanes affected",
+     "source": "NSW",
+     "startIntersectionLocality": "Falls Creek",
+     "from": "Jervis Bay Road, Falls Creek",
+     "to": "Falls Creek",
+     "closedRoadName": "Princes Highway",
+     "updated": "2026-12-01T00:42:16Z",
+     "direction": "Both directions",
+     "speedLimitOnSite": 40,
+     "sesRegion": "South Coast",
+     "description": "<p><strong>JERVIS BAY ROAD INTERSECTION UPGRADE</strong></p><p>Construction work is underway, including major earthworks and embankment construction; bridge works and retaining wall construction; road surface and ramp construction; utility relocations; and drainage upgrades.</p><p><strong>Changes to traffic conditions night work will be also be carried out between 7pm and 5am on:</strong></p><ul><li>Sunday 6, Monday 7, Tuesday 8, Wednesday 9 and Thursday 10 December 2026</li><li>Sunday 13, Monday 14, Tuesday 15, Wednesday 16 and Thursday 17 December 2026.</li></ul><p>A section of Jervis Bay Road will be closed on these nights between 9pm and 5am.</p><p>Check signage</p><p>Exercise caution</p><p>Reduced speed limit</p>",
+     "at": "Current"
+    },
+    "hash": "383aac9797ba20771223da4ca28da2d19923526d"
+   },
+   "sp-ps://SA-2075520-8fd87eb1": {
+    "source": "sp-ps",
+    "id": "sp-ps://SA-2075520-8fd87eb1",
+    "added": 1743255464988,
+    "data": {
+     "id": "SA-2075520-8fd87eb1",
+     "location": [
+      138.55539476800004,
+      -34.97183663299995
+     ],
+     "geolinesSet": [],
+     "isPolygon": false,
+     "type": "Disruption",
+     "kind": "Planned",
+     "status": "Active",
+     "source": "SA",
+     "updated": "2026-11-23T19:30:00Z",
+     "impactType": "Lanes blocked",
+     "direction": "Both Directions",
+     "delay": "",
+     "lanesImpacted": "",
+     "eventType": "Roadworks",
+     "eventSubtype": "",
+     "eventDueTo": "Traffic Management",
+     "start": "2026-11-23T19:30:00Z",
+     "end": "2026-12-31T07:30:00Z",
+     "startIntersectionLocality": "Plympton Park",
+     "from": "South Tce, Plympton Park",
+     "to": "",
+     "closedRoadName": "Marion Road",
+     "at": "Current"
+    },
+    "hash": "70572f8c041be541912716fef67d914acfa435ab"
+   }
+  }
+ },
+ "changes": [],
+ "meta": {
+  "lastSeen": "0",
+  "cursor": "vp-t0://OV-IMP-0177904-LOCSEG-00160085",
+  "total": 18398,
+  "chunkTotal": 2000
+ }
+}

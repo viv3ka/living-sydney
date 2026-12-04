@@ -1,0 +1,312 @@
+{
+ "type": "FeatureCollection",
+ "totalFeatures": 2499,
+ "numberMatched": 2499,
+ "numberReturned": 600,
+ "timeStamp": "2026-12-04T05:24:00.867Z",
+ "crs": {
+  "type": "name",
+  "properties": {
+   "name": "urn:ogc:def:crs:EPSG::4326"
+  }
+ },
+ "features": [
+  {
+   "type": "Feature",
+   "id": "aodn_wave_nrt_v2_timeseries_map.fid-65f8e99_1a23f7a3fcb_65b7",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     144.7124,
+     -38.3161
+    ]
+   },
+   "geometry_name": "geom",
+   "properties": {
+    "file_id": 41083,
+    "url": "Deakin_University/WAVE-BUOYS/REALTIME/WAVE-PARAMETERS/WEEROONA-BAY/2026/VIC-DEAKIN-UNI_20261201_WEEROONA-BAY_RT_WAVE-PARAMETERS_monthly.nc",
+    "size": 55083,
+    "institution": "Deakin University",
+    "institut_for_filter": "Deakin University",
+    "site_name": "Weeroona Bay",
+    "instrument": "SOFAR Spotter-V3",
+    "wave_buoy_type": "directional",
+    "platform": "moored surface buoy",
+    "water_depth": null,
+    "time_start": "2026-10-29T15:15:00Z",
+    "time_end": "2026-12-03T17:15:00Z",
+    "latitude_min": -38.3162,
+    "longitude_min": 144.7121,
+    "TIME": "2026-12-04T04:15:00Z",
+    "significant_wave_height": 0.33,
+    "wave_mean_period": 8.48,
+    "peak_wave_direction": 324.054,
+    "peak_wave_period": 12.8
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "aodn_wave_nrt_v2_timeseries_map.fid-65f8e99_1a23f7a3fcb_65b8",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     144.804,
+     -38.3015
+    ]
+   },
+   "geometry_name": "geom",
+   "properties": {
+    "file_id": 41084,
+    "url": "Deakin_University/WAVE-BUOYS/REALTIME/WAVE-PARAMETERS/ROSEBUD/2026/VIC-DEAKIN-UNI_20261201_ROSEBUD_RT_WAVE-PARAMETERS_monthly.nc",
+    "size": 68170,
+    "institution": "Deakin University",
+    "institut_for_filter": "Deakin University",
+    "site_name": "Rosebud",
+    "instrument": "SOFAR Spotter-V3",
+    "wave_buoy_type": "directional",
+    "platform": "moored surface buoy",
+    "water_depth": null,
+    "time_start": "2022-08-31T14:07:25Z",
+    "time_end": "2026-12-03T17:15:00Z",
+    "latitude_min": -38.39015,
+    "longitude_min": 142.53653,
+    "TIME": "2026-12-04T04:15:00Z",
+    "significant_wave_height": 0.28,
+    "wave_mean_period": 2.3,
+    "peak_wave_direction": 242.775,
+    "peak_wave_period": 2.56
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "aodn_wave_nrt_v2_timeseries_map.fid-65f8e99_1a23f7a3fcb_65b9",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     144.7528,
+     -38.1356
+    ]
+   },
+   "geometry_name": "geom",
+   "properties": {
+    "file_id": 41071,
+    "url": "Deakin_University/WAVE-BUOYS/REALTIME/WAVE-PARAMETERS/INDENTED-HEAD/2026/VIC-DEAKIN-UNI_20261201_INDENTED-HEAD_RT_WAVE-PARAMETERS_monthly.nc",
+    "size": 68178,
+    "institution": "Deakin University",
+    "institut_for_filter": "Deakin University",
+    "site_name": "Indented Head",
+    "instrument": "SOFAR Spotter-V3",
+    "wave_buoy_type": "directional",
+    "platform": "moored surface buoy",
+    "water_depth": null,
+    "time_start": "2023-06-30T14:01:49Z",
+    "time_end": "2026-12-03T17:10:00Z",
+    "latitude_min": -38.13648,
+    "longitude_min": 144.75198,
+    "TIME": "2026-12-04T04:10:00Z",
+    "significant_wave_height": 0.43,
+    "wave_mean_period": 2.4,
+    "peak_wave_direction": 288.802,
+    "peak_wave_period": 2.56
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "aodn_wave_nrt_v2_timeseries_map.fid-65f8e99_1a23f7a3fcb_65ba",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     144.7523,
+     -37.9877
+    ]
+   },
+   "geometry_name": "geom",
+   "properties": {
+    "file_id": 41072,
+    "url": "Deakin_University/WAVE-BUOYS/REALTIME/WAVE-PARAMETERS/WERRIBEE/2026/VIC-DEAKIN-UNI_20261201_WERRIBEE_RT_WAVE-PARAMETERS_monthly.nc",
+    "size": 68174,
+    "institution": "Deakin University",
+    "institut_for_filter": "Deakin University",
+    "site_name": "Werribee",
+    "instrument": "SOFAR Spotter-V3",
+    "wave_buoy_type": "directional",
+    "platform": "moored surface buoy",
+    "water_depth": null,
+    "time_start": "2022-08-31T14:10:25Z",
+    "time_end": "2026-12-03T17:05:00Z",
+    "latitude_min": -38.39003,
+    "longitude_min": 142.53655,
+    "TIME": "2026-12-04T04:05:00Z",
+    "significant_wave_height": 0.57,
+    "wave_mean_period": 2.86,
+    "peak_wave_direction": 234.491,
+    "peak_wave_period": 3.54
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "aodn_wave_nrt_v2_timeseries_map.fid-65f8e99_1a23f7a3fcb_65bb",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     145.0332,
+     -38.1639
+    ]
+   },
+   "geometry_name": "geom",
+   "properties": {
+    "file_id": 41070,
+    "url": "Deakin_University/WAVE-BUOYS/REALTIME/WAVE-PARAMETERS/MT-ELIZA/2026/VIC-DEAKIN-UNI_20261201_MT-ELIZA_RT_WAVE-PARAMETERS_monthly.nc",
+    "size": 68178,
+    "institution": "Deakin University",
+    "institut_for_filter": "Deakin University",
+    "site_name": "Mt Eliza",
+    "instrument": "SOFAR Spotter-V3",
+    "wave_buoy_type": "directional",
+    "platform": "moored surface buoy",
+    "water_depth": null,
+    "time_start": "2022-12-31T13:13:01Z",
+    "time_end": "2026-12-03T17:00:00Z",
+    "latitude_min": -38.30197,
+    "longitude_min": 144.66343,
+    "TIME": "2026-12-04T04:00:00Z",
+    "significant_wave_height": 0.58,
+    "wave_mean_period": 3.16,
+    "peak_wave_direction": 274.432,
+    "peak_wave_period": 3.66
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "aodn_wave_nrt_v2_timeseries_map.fid-65f8e99_1a23f7a3fcb_65bc",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     146.6704,
+     -39.4924
+    ]
+   },
+   "geometry_name": "geom",
+   "properties": {
+    "file_id": 41107,
+    "url": "IMOS/COASTAL-WAVE-BUOYS/WAVE-BUOYS/REALTIME/WAVE-PARAMETERS/WILSONS-PROM/2026/IMOS_COASTAL-WAVE-BUOYS_20261201_WILSONS-PROM_RT_WAVE-PARAMETERS_monthly.nc",
+    "size": 55075,
+    "institution": "IMOS Coastal Wave Buoys Facility",
+    "institut_for_filter": "IMOS Coastal Wave Buoys Facility",
+    "site_name": "Wilsons Prom",
+    "instrument": "SOFAR Spotter-V3",
+    "wave_buoy_type": "directional",
+    "platform": "moored surface buoy",
+    "water_depth": null,
+    "time_start": "2023-08-14T03:17:25Z",
+    "time_end": "2026-12-03T16:50:00Z",
+    "latitude_min": -42.41387,
+    "longitude_min": 145.71877,
+    "TIME": "2026-12-04T03:50:00Z",
+    "significant_wave_height": 2.874,
+    "wave_mean_period": 6.329,
+    "peak_wave_direction": 268.845,
+    "peak_wave_period": 7.314
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "aodn_wave_nrt_v2_timeseries_map.fid-65f8e99_1a23f7a3fcb_65be",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     144.9097,
+     -37.994
+    ]
+   },
+   "geometry_name": "geom",
+   "properties": {
+    "file_id": 41099,
+    "url": "Deakin_University/WAVE-BUOYS/REALTIME/WAVE-PARAMETERS/SANDRINGHAM/2026/VIC-DEAKIN-UNI_20261201_SANDRINGHAM_RT_WAVE-PARAMETERS_monthly.nc",
+    "size": 68170,
+    "institution": "Deakin University",
+    "institut_for_filter": "Deakin University",
+    "site_name": "Sandringham",
+    "instrument": "SOFAR Spotter V3",
+    "wave_buoy_type": "directional",
+    "platform": "moored surface buoy",
+    "water_depth": null,
+    "time_start": "2022-08-31T14:04:19Z",
+    "time_end": "2026-12-03T16:45:00Z",
+    "latitude_min": -38.43875,
+    "longitude_min": 142.28657,
+    "TIME": "2026-12-04T03:45:00Z",
+    "significant_wave_height": 0.64,
+    "wave_mean_period": 3.18,
+    "peak_wave_direction": 246.237,
+    "peak_wave_period": 4.1
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "aodn_wave_nrt_v2_timeseries_map.fid-65f8e99_1a23f7a3fcb_65c0",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     144.7939,
+     -38.073
+    ]
+   },
+   "geometry_name": "geom",
+   "properties": {
+    "file_id": 41098,
+    "url": "IMOS/COASTAL-WAVE-BUOYS/WAVE-BUOYS/REALTIME/WAVE-PARAMETERS/CENTRAL/2026/IMOS_COASTAL-WAVE-BUOYS_20261201_CENTRAL_RT_WAVE-PARAMETERS_monthly.nc",
+    "size": 55075,
+    "institution": "IMOS Coastal Wave Buoys Facility",
+    "institut_for_filter": "IMOS Coastal Wave Buoys Facility",
+    "site_name": "Central",
+    "instrument": "SOFAR Spotter V3",
+    "wave_buoy_type": "directional",
+    "platform": "moored surface buoy",
+    "water_depth": null,
+    "time_start": "2022-08-31T14:02:20Z",
+    "time_end": "2026-12-03T16:35:00Z",
+    "latitude_min": -38.39018,
+    "longitude_min": 142.53663,
+    "TIME": "2026-12-04T03:35:00Z",
+    "significant_wave_height": 0.628,
+    "wave_mean_period": 2.977,
+    "peak_wave_direction": 258.219,
+    "peak_wave_period": 3.793
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "aodn_wave_nrt_v2_timeseries_map.fid-65f8e99_1a23f7a3fcb_65c3",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     145.7277,
+     -38.7343
+    ]
+   },
+   "geometry_name": "geom",
+   "properties": {
+    "file_id": 41073,
+    "url": "Deakin_University/WAVE-BUOYS/REALTIME/WAVE-PARAMETERS/INVERLOCH/2026/VIC-DEAKIN-UNI_20261201_INVERLOCH_RT_WAVE-PARAMETERS_monthly.nc",
+    "size": 68158,
+    "institution": "Deakin University",
+    "institut_for_filter": "Deakin University",
+    "site_name": "Inverloch",
+    "instrument": "SOFAR Spotter-V3",
+    "wave_buoy_type": "directional",
+    "platform": "moored surface buoy",
+    "water_depth": null,
+    "time_start": "2022-08-31T14:27:31Z",
+    "time_end": "2026-12-03T16:25:00Z",
+    "latitude_min": -38.88248,
+    "longitude_min": 143.00323,
+    "TIME": "2026-12-04T03:25:00Z",
+    "significant_wave_height": 2.85,
+    "wave_mean_period": 7.02,
+    "peak_wave_direction": 229.511,
+    "peak_wave_period": 12.8
+   }
+  }
+ ]
+}
