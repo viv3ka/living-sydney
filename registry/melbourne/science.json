@@ -399,7 +399,7 @@
     "docs": "https://coastwatch.noaa.gov/erddap/info/noaacwBLENDEDsstDaily/index.html",
     "endpoint": "https://coastwatch.noaa.gov/erddap/griddap/noaacwBLENDEDsstDaily.csv",
     "dataType": "CSV (ERDDAP griddap), 0.05° daily grid",
-    "coverage": "ocean.near: Bass Strait off the Heads and the southern bay",
+    "coverage": "ocean.near: Bass Strait off the Heads, 38.30°S to 38.70°S and 144.30°E to 145.10°E, past the Mornington Peninsula’s ocean coast",
     "auth": "none",
     "pricing": "free",
     "rateLimit": "not published; polled every 6 hours",
@@ -410,9 +410,9 @@
     "status": "integrated",
     "tested": {
       "at": "2026-12-04",
-      "result": "Probed with CITY=melbourne at about 17:25 AEDT: ok; the satellite day 1 December, mean 17.21 °C over ocean.near (16.47 to 18.55)."
+      "result": "Probed with CITY=melbourne at about 18:06 AEDT, with shared/sea-normals/melbourne.json: ok; the satellite day 1 December, 17.11 °C over ocean.near (16.54 to 18.38), 0.85 °C above the BRAN2020 normal of 16.26 for the date and under the heatwave threshold of 17.33. The normals file (tools/sea-normals.ts, 4 December 2026): 28 sea cells and 4 land cells on BRAN’s 0.1° grid, 1993–2023; the satellite read 0.02 °C warmer than BRAN on average over 2019–2023 (cells −0.06 to +0.15; by month −0.15 in July to +0.15 in December)."
     },
-    "limitations": "Satellite analysis about three days behind (newest grid 1 December on 4 December); covers the bay interior and the Heads. Melbourne needs its own normals file (shared/sea-normals/melbourne.json, tools/sea-normals.ts).",
+    "limitations": "Satellite analysis about three days behind (newest grid 1 December on 4 December). The normals cover the open sea outside the Heads only: BRAN2020 has Port Phillip as land, so the bay has no normal and is not compared. One cell beside the peninsula (38.45°S 144.85°E) has no satellite offset and is left out of the comparison.",
     "adapter": "server/src/adapters/science/ocean.ts"
   },
   {

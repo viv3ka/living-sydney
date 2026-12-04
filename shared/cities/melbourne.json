@@ -50,7 +50,8 @@
     "Aircraft: ", ["adsb.fi", "https://adsb.fi/"], " and ", ["adsb.lol", "https://adsb.lol/"], " (ODbL). Weather: ", ["Open-Meteo", "https://open-meteo.com/"],
     " (CC BY 4.0). Air and swimming water: © State Government of Victoria (", ["EPA Victoria", "https://www.epa.vic.gov.au/check-air-and-water-quality"],
     ", CC BY 4.0). Electricity: ", ["AEMO", "https://aemo.com.au/"], ". Science: ", ["iNaturalist", "https://www.inaturalist.org/"],
-    ", CelesTrak, IODA, RIPE NCC. Sea: NOAA CoastWatch, ", ["IMF PortWatch", "https://portwatch.imf.org/"], ". Code: based on ",
+    ", CelesTrak, IODA, RIPE NCC. Sea: NOAA CoastWatch, normals from ", ["BRAN2020", "https://research.csiro.au/bluelink/global/reanalysis/"],
+    " (CSIRO Bluelink, CC BY 4.0), ", ["IMF PortWatch", "https://portwatch.imf.org/"], ". Code: based on ",
     ["Living Boston", "https://github.com/RealMithrandir/living-boston"], " (MIT)."
   ],
   "opening": { "lat": -37.8136, "lon": 144.9631, "dist": 4300, "az": 20, "tilt": 24 },
