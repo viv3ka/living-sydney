@@ -1,0 +1,552 @@
+[
+  {
+    "id": "abc-news-vic",
+    "name": "ABC News Victoria",
+    "provider": "Australian Broadcasting Corporation",
+    "category": "news",
+    "docs": "https://www.abc.net.au/news/vic",
+    "endpoint": "https://www.abc.net.au/news/feed/54242/rss.xml",
+    "dataType": "RSS 2.0 (25 items)",
+    "coverage": "Victoria",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "none stated",
+    "updateFrequency": "through the day",
+    "observedLatency": "newest item 53 minutes old",
+    "license": "Feed: 'All Rights Reserved'; the ABC terms page blocked a plain client, so Sydney's decision on abc-news-nsw applies",
+    "class": "near-real-time",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "HTTP 200, 25 items, newest 04:26 UTC."
+    },
+    "limitations": "Headlines and links only, as Sydney.",
+    "replaces": [
+      "abc-news-nsw"
+    ],
+    "match": "equivalent",
+    "adapterWork": "Same RSS adapter, new feed id 54242."
+  },
+  {
+    "id": "arts-centre-melbourne",
+    "name": "Arts Centre Melbourne what’s on",
+    "provider": "Arts Centre Melbourne",
+    "category": "events",
+    "docs": "https://www.artscentremelbourne.com.au/",
+    "endpoint": null,
+    "dataType": "web pages",
+    "coverage": "Arts Centre Melbourne",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "n/a",
+    "updateFrequency": "daily",
+    "observedLatency": null,
+    "license": "unknown (site unreadable)",
+    "class": "scheduled",
+    "status": "unavailable",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "Imperva bot wall answers a plain client."
+    },
+    "limitations": "Hamer Hall and the State Theatre would be the Opera House’s counterpart.",
+    "replaces": [
+      "sydney-opera-house-html"
+    ],
+    "match": "equivalent",
+    "adapterWork": "none"
+  },
+  {
+    "id": "atdw-events",
+    "name": "Australian Tourism Data Warehouse (ATDW Atlas) events, Victoria",
+    "provider": "ATDW (state tourism bodies incl. Destination NSW)",
+    "category": "events",
+    "docs": "https://developer.atdw.com.au/",
+    "endpoint": "https://atlas.atdw-online.com.au/api/atlas/products (per docs; not called)",
+    "dataType": "JSON/XML (events, attractions, with coordinates)",
+    "coverage": "Australia; filter to Victoria and the box",
+    "auth": "distributor key (query param key) after registration and signed Distribution Licence Agreement",
+    "pricing": "30-day trial, then licence fee (unpublished)",
+    "rateLimit": "not published",
+    "updateFrequency": "delta queries; cache must be refreshed at least twice weekly",
+    "observedLatency": null,
+    "license": "ATDW Distribution Licence Agreement; key valid for a single domain",
+    "class": "scheduled",
+    "status": "needs-key",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "Not requested: the same service and terms as Sydney’s record of it; only the box or point changes, and no key is held."
+    },
+    "limitations": "Licence obligations (single domain, refresh cadence) and cost; see docs/KEYS.md.",
+    "replaces": [
+      "atdw-events"
+    ],
+    "match": "same-source",
+    "adapterWork": "as Sydney’s record: one key covers every state; filter by state VIC and the box"
+  },
+  {
+    "id": "broadsheet-melbourne",
+    "name": "Broadsheet Melbourne",
+    "provider": "Broadsheet Media",
+    "category": "culture",
+    "docs": "https://www.broadsheet.com.au/melbourne",
+    "endpoint": null,
+    "dataType": "none (the /feed URL returns an HTML page)",
+    "coverage": "Melbourne",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "n/a",
+    "updateFrequency": "daily",
+    "observedLatency": null,
+    "license": "n/a",
+    "class": "near-real-time",
+    "status": "unavailable",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "/feed returns HTML, not RSS."
+    },
+    "limitations": "No feed.",
+    "replaces": [
+      "city-hub-sydney"
+    ],
+    "match": "partial",
+    "adapterWork": "none"
+  },
+  {
+    "id": "com-live-music-venues",
+    "name": "City of Melbourne live music venues",
+    "provider": "City of Melbourne",
+    "category": "culture",
+    "docs": "https://data.melbourne.vic.gov.au/explore/dataset/live-music-venues/information/",
+    "endpoint": "https://data.melbourne.vic.gov.au/api/explore/v2.1/catalog/datasets/live-music-venues/records",
+    "dataType": "JSON records: venue_name, venue_address, space_type, website, lat, lon",
+    "coverage": "City of Melbourne: 227 venues",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "Opendatasoft Explore API v2.1 without a key: 10,000 calls a day per client",
+    "updateFrequency": "periodic (modified 24 November 2026)",
+    "observedLatency": null,
+    "license": "CC BY 4.0 (dataset metadata license 'CC BY'; the portal: 'free to share and adapt our data for any purpose, provided you give the appropriate credit'); attribute City of Melbourne",
+    "class": "static",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "227 records."
+    },
+    "limitations": "A list of places, not gigs.",
+    "replaces": [],
+    "match": "new",
+    "adapterWork": "Bake: venue markers to pair with event feeds."
+  },
+  {
+    "id": "com-whats-on",
+    "name": "City of Melbourne What's On",
+    "provider": "City of Melbourne",
+    "category": "events",
+    "docs": "https://whatson.melbourne.vic.gov.au/",
+    "endpoint": null,
+    "dataType": "web pages",
+    "coverage": "City of Melbourne",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "n/a",
+    "updateFrequency": "daily",
+    "observedLatency": null,
+    "license": "'no part may be reproduced or reused for any commercial purposes whatsoever'",
+    "class": "scheduled",
+    "status": "restricted",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "No API or feed; the event list is not in the open data portal. The site's terms clause quoted under licence."
+    },
+    "limitations": "No machine-readable form; terms forbid commercial reuse.",
+    "replaces": [
+      "cos-whats-on"
+    ],
+    "match": "equivalent",
+    "adapterWork": "none"
+  },
+  {
+    "id": "concrete-playground-melbourne",
+    "name": "Concrete Playground Melbourne",
+    "provider": "Concrete Playground",
+    "category": "culture",
+    "docs": "https://concreteplayground.com/melbourne",
+    "endpoint": "https://concreteplayground.com/melbourne/feed",
+    "dataType": "RSS 2.0 (WordPress)",
+    "coverage": "Melbourne",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "none stated",
+    "updateFrequency": "daily",
+    "observedLatency": null,
+    "license": "no terms found, as Sydney’s record",
+    "class": "near-real-time",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "HTTP 200."
+    },
+    "limitations": "Headlines and links only.",
+    "replaces": [
+      "concrete-playground-sydney"
+    ],
+    "match": "same-source",
+    "adapterWork": "Same adapter, city path melbourne."
+  },
+  {
+    "id": "fixturedownload-afl",
+    "name": "FixtureDownload AFL fixture JSON",
+    "provider": "FixtureDownload",
+    "category": "sport",
+    "docs": "https://fixturedownload.com/",
+    "endpoint": "https://fixturedownload.com/feed/json/afl-2027",
+    "dataType": "JSON list of games (round, date UTC, location, teams)",
+    "coverage": "AFL 2027: 218 games, 46 at the MCG, 44 at Marvel",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "none stated",
+    "updateFrequency": "as the fixture changes",
+    "observedLatency": null,
+    "license": "'You may not … distribute or commercially exploit the content. Nor may you … store it in any other website'",
+    "class": "scheduled",
+    "status": "restricted",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "HTTP 200, 218 games; no fixture kept because of the terms."
+    },
+    "limitations": "Terms forbid storing it in another website.",
+    "replaces": [
+      "nrl-draw-data"
+    ],
+    "match": "equivalent",
+    "adapterWork": "none"
+  },
+  {
+    "id": "guardian-victoria",
+    "name": "The Guardian Australia: Victoria tag",
+    "provider": "Guardian News & Media",
+    "category": "news",
+    "docs": "https://www.theguardian.com/australia-news/victoria",
+    "endpoint": "https://www.theguardian.com/australia-news/victoria/rss",
+    "dataType": "RSS 2.0",
+    "coverage": "Victoria",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "none stated",
+    "updateFrequency": "through the day",
+    "observedLatency": "newest item about 1 h 20 min old",
+    "license": "Guardian copyright; 'personal, non-commercial' use, as Sydney's record",
+    "class": "near-real-time",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "HTTP 200, newest 04:00 UTC."
+    },
+    "limitations": "Headline and link only.",
+    "replaces": [
+      "guardian-sydney"
+    ],
+    "match": "equivalent",
+    "adapterWork": "Same RSS adapter, new tag."
+  },
+  {
+    "id": "marvel-stadium-events",
+    "name": "Marvel Stadium events",
+    "provider": "Marvel Stadium (AFL)",
+    "category": "sport",
+    "docs": "https://www.marvelstadium.com.au/",
+    "endpoint": null,
+    "dataType": "web pages",
+    "coverage": "Marvel Stadium, Docklands",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "n/a",
+    "updateFrequency": "as fixtures are set",
+    "observedLatency": null,
+    "license": "'no part of the content … may be … used, copied, stored, published … except with our specific and prior written consent'",
+    "class": "scheduled",
+    "status": "restricted",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "Terms page read."
+    },
+    "limitations": "Use the AFL fixture (squiggle-afl) for football at Marvel.",
+    "replaces": [
+      "venues-sydney"
+    ],
+    "match": "partial",
+    "adapterWork": "none"
+  },
+  {
+    "id": "mcg-events",
+    "name": "Melbourne Cricket Ground events",
+    "provider": "Melbourne Cricket Club",
+    "category": "sport",
+    "docs": "https://www.mcg.org.au/events",
+    "endpoint": "https://www.mcg.org.au/events",
+    "dataType": "HTML event list (title, date, competition)",
+    "coverage": "the MCG: Sheffield Shield, BBL, the Boxing Day Test, AFL",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "none stated (robots.txt allows everything)",
+    "updateFrequency": "as fixtures are set",
+    "observedLatency": null,
+    "license": "no website terms found",
+    "class": "scheduled",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "HTTP 200, 70 events listed."
+    },
+    "limitations": "HTML, and no terms could be found: ask the MCC before republishing (docs/MELBOURNE_KEYS.md), or keep it to \"a match at the MCG tonight\" from the fixture without copying text.",
+    "replaces": [
+      "venues-sydney"
+    ],
+    "match": "partial",
+    "adapterWork": "Small HTML parser for date and title, a crowd marker at the ground on event days."
+  },
+  {
+    "id": "melbourne-recital-centre",
+    "name": "Melbourne Recital Centre events",
+    "provider": "Melbourne Recital Centre",
+    "category": "culture",
+    "docs": "https://www.melbournerecital.com.au/",
+    "endpoint": null,
+    "dataType": "event data embedded in page HTML",
+    "coverage": "the Recital Centre",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "n/a",
+    "updateFrequency": "weekly",
+    "observedLatency": null,
+    "license": "site terms not read",
+    "class": "scheduled",
+    "status": "rejected",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "Pages answer; events only inside the HTML, no feed."
+    },
+    "limitations": "Scraping page HTML for one hall is not worth it.",
+    "replaces": [],
+    "match": "new",
+    "adapterWork": "none"
+  },
+  {
+    "id": "ngv-exhibitions",
+    "name": "National Gallery of Victoria exhibitions (WordPress API)",
+    "provider": "National Gallery of Victoria",
+    "category": "culture",
+    "docs": "https://www.ngv.vic.gov.au/",
+    "endpoint": "https://www.ngv.vic.gov.au/wp-json/wp/v2/exhibition",
+    "dataType": "WordPress REST JSON (title, link; no dates)",
+    "coverage": "NGV International and the Ian Potter Centre",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "none stated",
+    "updateFrequency": "as exhibitions change",
+    "observedLatency": null,
+    "license": "NGV copyright: 'No image or documentation … may be reproduced … without the Gallery's permission.'",
+    "class": "static",
+    "status": "restricted",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "HTTP 200, 938 items, no exhibition dates."
+    },
+    "limitations": "Terms need permission, and without dates it says little.",
+    "replaces": [],
+    "match": "new",
+    "adapterWork": "none"
+  },
+  {
+    "id": "predicthq",
+    "name": "PredictHQ events, Melbourne",
+    "provider": "PredictHQ",
+    "category": "events",
+    "docs": null,
+    "endpoint": "https://api.predicthq.com/v1/events/?within=30km@-37.81,144.96",
+    "dataType": "JSON",
+    "coverage": "global",
+    "auth": "API key",
+    "pricing": "paid, trial",
+    "rateLimit": "plan dependent",
+    "updateFrequency": "minutes",
+    "observedLatency": null,
+    "license": "provider API terms",
+    "class": "scheduled",
+    "status": "needs-key",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "Not requested: the same service and terms as Sydney’s record of it; only the box or point changes, and no key is held."
+    },
+    "limitations": "Paid after a trial (docs/KEYS.md).",
+    "replaces": [
+      "predicthq"
+    ],
+    "match": "same-source",
+    "adapterWork": "none: the same adapter with Melbourne’s settings"
+  },
+  {
+    "id": "slv-events",
+    "name": "State Library Victoria events",
+    "provider": "State Library Victoria",
+    "category": "culture",
+    "docs": "https://www.slv.vic.gov.au/",
+    "endpoint": null,
+    "dataType": "page built client-side",
+    "coverage": "State Library Victoria",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "n/a",
+    "updateFrequency": "weekly",
+    "observedLatency": null,
+    "license": "'unaltered form for educational purposes, non-commercial research or study'",
+    "class": "scheduled",
+    "status": "restricted",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "No feed; listing assembled in the browser."
+    },
+    "limitations": "Narrow reuse terms and no feed.",
+    "replaces": [],
+    "match": "new",
+    "adapterWork": "none"
+  },
+  {
+    "id": "squiggle-afl",
+    "name": "Squiggle AFL API (Melbourne clubs, MCG and Marvel)",
+    "provider": "Squiggle (third party)",
+    "category": "sports",
+    "docs": "https://api.squiggle.com.au/",
+    "endpoint": "https://api.squiggle.com.au/?q=games;year=2027",
+    "dataType": "JSON: fixtures, venue, local time + tz, live scores during games",
+    "coverage": "AFL national; Melbourne venues M.C.G. and Marvel Stadium (Docklands)",
+    "auth": "none; asks for a descriptive User-Agent",
+    "pricing": "free",
+    "rateLimit": "be polite; event stream (SSE) offered for live scores",
+    "updateFrequency": "minutes during games",
+    "observedLatency": null,
+    "license": "Squiggle terms (free, attribution appreciated; no formal licence)",
+    "class": "live",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "Documentation only: No data request: Squiggle's rules say 'Set your bot's UserAgent to something that identifies it and contains a contact email', and since April 2026 non-compliant bots 'may now be blocked at edge level'; this survey sends a generic client name. The venue string 'M.C.G.' is in the docs; Marvel's string is not confirmed."
+    },
+    "limitations": "Unofficial. The User-Agent must carry the operator's contact (Sydney's record: a project URL, not a personal email); Squiggle now blocks non-compliant clients at the edge. Nine of the 18 AFL clubs are Melbourne clubs, so this matters more here than in Sydney.",
+    "replaces": [
+      "squiggle-afl"
+    ],
+    "match": "same-source",
+    "adapterWork": "Same adapter; filter by venue M.C.G. and Marvel (check the second string on first run). Set the operator User-Agent in configuration."
+  },
+  {
+    "id": "the-age-rss",
+    "name": "The Age RSS (Victoria)",
+    "provider": "Nine (The Age)",
+    "category": "news",
+    "docs": "https://www.theage.com.au/",
+    "endpoint": "https://www.theage.com.au/rss/national/victoria.xml",
+    "dataType": "RSS 2.0",
+    "coverage": "Victoria",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "n/a",
+    "updateFrequency": "through the day",
+    "observedLatency": null,
+    "license": "'for personal use and only in news reader applications'",
+    "class": "near-real-time",
+    "status": "restricted",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "HTTP 200, live."
+    },
+    "limitations": "Same Nine terms as smh-rss.",
+    "replaces": [
+      "smh-rss"
+    ],
+    "match": "equivalent",
+    "adapterWork": "none"
+  },
+  {
+    "id": "ticketmaster",
+    "name": "Ticketmaster events, Melbourne",
+    "provider": "Ticketmaster",
+    "category": "events",
+    "docs": null,
+    "endpoint": "https://app.ticketmaster.com/discovery/v2/events.json?countryCode=AU&latlong=-37.81,144.96&radius=30&unit=km",
+    "dataType": "JSON",
+    "coverage": "Australia (Discovery API); Melbourne arenas, stadiums and theatres sold on Ticketmaster AU",
+    "auth": "API key",
+    "pricing": "free",
+    "rateLimit": "5000/day",
+    "updateFrequency": "minutes",
+    "observedLatency": null,
+    "license": "Ticketmaster API terms",
+    "class": "scheduled",
+    "status": "needs-key",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "Not requested: the same service and terms as Sydney’s record of it; only the box or point changes, and no key is held."
+    },
+    "limitations": "Field mapping unverified until a key is supplied. Ticketek, Moshtix, Oztix and Humanitix are not covered, as in Sydney; Humanitix’s API is organiser-only.",
+    "replaces": [
+      "ticketmaster"
+    ],
+    "match": "same-source",
+    "adapterWork": "none: the same adapter with Melbourne’s settings"
+  },
+  {
+    "id": "vic-heritage-places",
+    "name": "Victorian Heritage Database places",
+    "provider": "Heritage Council of Victoria",
+    "category": "heritage",
+    "docs": "https://api.heritagecouncil.vic.gov.au/",
+    "endpoint": "https://api.heritagecouncil.vic.gov.au/v1/places?mun=<municipality id>&rpp=1000&page=n",
+    "dataType": "HAL JSON {_links, _embedded: {places: [{id, name, latlon (\"-37.803030,145.004620\" string), summary (HTML entities), heritage_authority_name, vhr_number, overlay_numbers, location, url, primary_image_url, primary_image_caption}]}, page_count, page_size, total_items, facets {municipality, architectural_style, period, ...}}",
+    "coverage": "Victoria: 104,442 places (Victorian Heritage Register and council heritage overlays)",
+    "auth": "none ('No API key required' in the docs)",
+    "pricing": "free",
+    "rateLimit": "none stated; up to 1,000 rows a page",
+    "updateFrequency": "as the register changes",
+    "observedLatency": null,
+    "license": "CC BY 4.0 (data.vic)",
+    "class": "static",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "HTTP 200; 104,442 places; Abbotsford Convent (VHR H0951) first. The lga= filter is ignored: filter with mun=<id> (ids from the municipality facet)."
+    },
+    "limitations": "Images are separately copyrighted: link, do not copy. Summaries carry HTML entities. Coordinates are a \"lat,lon\" string.",
+    "replaces": [],
+    "match": "new",
+    "adapterWork": "Bake: VHR places in the box as labelled landmarks (the register’s name and number), overlays as quiet context."
+  },
+  {
+    "id": "visit-melbourne",
+    "name": "Visit Melbourne events",
+    "provider": "Visit Victoria",
+    "category": "events",
+    "docs": "https://www.visitmelbourne.com/",
+    "endpoint": null,
+    "dataType": "web pages",
+    "coverage": "Victoria",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "n/a",
+    "updateFrequency": "daily",
+    "observedLatency": null,
+    "license": "unknown (site unreadable)",
+    "class": "scheduled",
+    "status": "unavailable",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "Blocked to a plain client."
+    },
+    "limitations": "ATDW (atdw-events) carries the same tourism listings with a key.",
+    "replaces": [
+      "sydney-annual-marquee-events"
+    ],
+    "match": "partial",
+    "adapterWork": "none"
+  }
+]
