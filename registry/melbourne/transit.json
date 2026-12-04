@@ -43,17 +43,12 @@
     "observedLatency": null,
     "license": "CC BY 4.0 (portal dataset licence; Open Data Platform Terms of Use clause 3.4)",
     "class": "scheduled",
-    "status": "verified",
+    "status": "baked",
     "tested": {
       "at": "2026-12-04",
-      "result": "HEAD and Range reads only (the zip was never kept): central directory read; folder 11 (SkyBus, 163 KB) read whole; routes.txt read from folders 2, 3 and 4 by partly inflating each member. route_type: metro train 400 (35 routes, including '-R' replacement-bus twins also typed 400), tram 0 (24), bus 3 (546) and 701 (200), SkyBus 3. Id shapes: route aus:vic:vic-02-ALM:, aus:vic:vic-03-109:, 14-200-aus-1, 11-SKY-vpt-1; trip 1.T0.11-box-vpt-1.1.H. Every mode read has shapes.txt (metro train 88 MB, tram 38 MB, bus 90 MB uncompressed). Main-session HEAD at 05:30 UTC confirmed size and date."
+      "result": "Downloaded whole (274,884,095 bytes, Last-Modified 3 Dec 2026 01:15 GMT) and read with server/src/adapters/transit/_ptv.ts: folders 1, 2, 3, 4, 6 and 11 hold 1,031 routes and 474,469 trips; 23,151 of their stops are in or near the box. Every trip's id carries a code that names its route (tests/vic-transit.test.ts checks all of them when the file is cached). Shapes: 18 Metro Trains lines, 5 V/Line corridors and 24 tram routes in the box (70 alignments); 527 bus routes."
     },
-    "limitations": "Nested zips: unpack twice. Not read: stops, trips and stop_times for folders 1-6 and 10 (behind tens of MB of shapes), and folders 1, 5, 6 and 10 at all; their labels are from the central directory. Replacement buses share route_type 400 with trains: tell them apart by the '-R' route id suffix. route_type 701 is not in the base GTFS spec (an extended 'regional bus' type).",
-    "replaces": [
-      "tfnsw-gtfs"
-    ],
-    "match": "equivalent",
-    "adapterWork": "Bake step like tfnsw-gtfs: download, unpack the outer zip and each inner google_transit.zip, keep folders 2, 3, 4 and 11 (plus 1 and 6 for V/Line and regional buses entering the box), clip stops to the box, build route lines from shapes. Strip BOMs. Fixtures: the SkyBus files and three routes.txt."
+    "limitations": "Two uses. The bake: `CITY=melbourne npx tsx server/src/adapters/transit/_shapes.ts .geo/melbourne/misc/gtfs.zip` (run by tools/bake.sh when TRANSIT_SHAPES is set) keeps the timetable in .geo/melbourne/misc/ptv-gtfs.zip, writes data/melbourne/transit-shapes.json (types suburban, intercity, and lightrail for trams, so tools/bake/shapes.py reads tram track) and writes misc/gtfs.zip as a flat GTFS of the bus routes that enter the box, since shapes.py cannot open a zip of zips. The server: the tv-gtfsr-* adapters keep their own copy in data/melbourne/ptv-gtfs/ for names, destinations and stations, read in about 2 s (routes, trips and stops only). Replacement buses share route_type 400 with trains: told apart by the -R route id suffix. route_type 701 (regional bus) is not in the base GTFS spec. Folders 5 (coach) and 10 (interstate) are not read: no positions are published for them."
   },
   {
     "id": "ptv-timetable-api-v3",
@@ -89,7 +84,7 @@
     "provider": "Department of Transport and Planning (Transport Victoria open data)",
     "category": "transit",
     "docs": "https://opendata.transport.vic.gov.au/dataset/gtfs-realtime",
-    "endpoint": "https://api.opendata.transport.vic.gov.au/opendata/public-transport/gtfs/realtime/v1/metro/service-alerts and https://api.opendata.transport.vic.gov.au/opendata/public-transport/gtfs/realtime/v1/tram/service-alerts",
+    "endpoint": "https://api.opendata.transport.vic.gov.au/opendata/public-transport/gtfs/realtime/v1/metro/service-alerts and https://api.opendata.transport.vic.gov.au/opendata/public-transport/gtfs/realtime/v1/tram/service-alerts; also tried, undocumented: .../v1/bus/service-alerts and .../v1/vline/service-alerts",
     "dataType": "GTFS-realtime protobuf (Alert entities)",
     "coverage": "metro trains and trams only, as documented",
     "auth": "free Transport Victoria open data key, sent as the header KeyId (the gateway's 401 says 'Failed to find key field: KeyId'; the portal writes it KeyID, the same header). Older OpenAPI files still say Ocp-Apim-Subscription-Key or ?subscription-key=: leftovers from the Data Exchange Platform, closed 30 September 2025. Ignore them",
@@ -104,12 +99,8 @@
       "at": "2026-12-04",
       "result": "HTTP 401 without a key (application/soap+xml SOAP fault MessageBlocked, 660 bytes; www-authenticate names KeyId). Unknown paths answer 404 in the same shape, so a 401 shows the route exists. Fields and refresh below are from the portal’s dataset pages. bus/service-alerts and vline/service-alerts also answer 401, not 404: the routes exist but are not documented."
     },
-    "limitations": "Only two modes documented. Bus, coach and V/Line disruptions come through the PTV Timetable API’s disruptions call (ptv-timetable-api-v3) until the other two alert paths are documented.",
-    "replaces": [
-      "tfnsw-alerts"
-    ],
-    "match": "equivalent",
-    "adapterWork": "Same Alert decoding as tfnsw-alerts; try the two undocumented paths once a key is held and record what they return."
+    "limitations": "Only two modes documented. Dormant until TRANSPORT_VIC_KEY is set and not yet run against a live reply. Asks the two documented feeds (metro, tram) and the two undocumented ones (bus, vline); an undocumented feed that fails is left for an hour, and only the documented ones failing counts as the adapter failing. Each feed is its own scope. Only alerts in effect now; train and tram alerts are kept even when they name no line or stop, bus and V/Line alerts only when they name a route or a stop in the city. Severity from GTFS-realtime severity_level where given, otherwise derived as for tfnsw-alerts (shared in _gtfs.ts). Bus, coach and V/Line disruptions may still need the PTV Timetable API's disruptions call (ptv-timetable-api-v3) if the undocumented paths turn out empty.",
+    "adapter": "tv-gtfsr-alerts"
   },
   {
     "id": "tv-gtfsr-bus",
@@ -132,12 +123,8 @@
       "at": "2026-12-04",
       "result": "HTTP 401 without a key (application/soap+xml SOAP fault MessageBlocked, 660 bytes; www-authenticate names KeyId). Unknown paths answer 404 in the same shape, so a 401 shows the route exists. Fields and refresh below are from the portal’s dataset pages."
     },
-    "limitations": "Statewide: clip to the box before anything else. Bus routes are route_type 3 and 701 in the static GTFS.",
-    "replaces": [
-      "tfnsw-buses"
-    ],
-    "match": "equivalent",
-    "adapterWork": "Same decoder; drop vehicles outside the box; join to the static bus routes (546 of type 3, 200 of type 701)."
+    "limitations": "Statewide: clip to the box before anything else. Bus routes are route_type 3 and 701 in the static GTFS. Dormant until TRANSPORT_VIC_KEY is set, and not yet run against a live reply (no key was held when it was built): the realtime feed's route and trip ids are taken to be the timetable's, as GTFS-realtime requires, and when one is not, the adapter still shows the vehicle, with the mode's colour and the code in its ids, and logs how many it could not name. Names, colours, destinations and stations come from the open timetable (ptv-gtfs-schedule), which the server keeps in data/melbourne/ptv-gtfs/ (275 MB) and asks for again every twelve hours with If-Modified-Since. Positions older than 10 minutes or outside the box are left out; t is the vehicle's own report time, or the feed's. Metropolitan and town buses and SkyBus, labelled \"Route 200\" (SkyBus by its long name); props.route is the timetable's route id, the key of the bus routes tools/bake/shapes.py draws from the bus timetable that _shapes.ts cuts for it. Regional buses outside the box are dropped by the clip.",
+    "adapter": "tv-gtfsr-bus"
   },
   {
     "id": "tv-gtfsr-metro-train",
@@ -160,13 +147,8 @@
       "at": "2026-12-04",
       "result": "HTTP 401 without a key (application/soap+xml SOAP fault MessageBlocked, 660 bytes; www-authenticate names KeyId). Unknown paths answer 404 in the same shape, so a 401 shows the route exists. Fields and refresh below are from the portal’s dataset pages."
     },
-    "limitations": "Positions documented, not seen. Sydney has two train feeds (Sydney Trains and Metro); Melbourne has one suburban network, so both Sydney ids map here.",
-    "replaces": [
-      "tfnsw-trains",
-      "tfnsw-metro"
-    ],
-    "match": "equivalent",
-    "adapterWork": "Same GTFS-R protobuf decoder as tfnsw-trains; join trip and route ids to ptv-gtfs-schedule (route ids there look like aus:vic:vic-02-ALM: — whether the realtime ids match is not yet known). Header KeyId instead of TfNSW’s Authorization: apikey."
+    "limitations": "Positions documented, not seen. Sydney has two train feeds (Sydney Trains and Metro); Melbourne has one suburban network, so both Sydney ids map here. Dormant until TRANSPORT_VIC_KEY is set, and not yet run against a live reply (no key was held when it was built): the realtime feed's route and trip ids are taken to be the timetable's, as GTFS-realtime requires, and when one is not, the adapter still shows the vehicle, with the mode's colour and the code in its ids, and logs how many it could not name. Names, colours, destinations and stations come from the open timetable (ptv-gtfs-schedule), which the server keeps in data/melbourne/ptv-gtfs/ (275 MB) and asks for again every twelve hours with If-Modified-Since. Positions older than 10 minutes or outside the box are left out; t is the vehicle's own report time, or the feed's. Trains are kind suburban, labelled by line (\"Frankston\", the key of its track in the route shapes) and titled \"Frankston Line\" under \"Metro Trains\"; they are drawn as single-deck six-car trains. Replacement buses (route ids ending -R) are drawn as buses, titled \"Frankston Line replacement bus\". Every Victorian feed shares one gate of two requests a second.",
+    "adapter": "tv-gtfsr-metro-train"
   },
   {
     "id": "tv-gtfsr-tram",
@@ -189,12 +171,8 @@
       "at": "2026-12-04",
       "result": "HTTP 401 without a key (application/soap+xml SOAP fault MessageBlocked, 660 bytes; www-authenticate names KeyId). Unknown paths answer 404 in the same shape, so a 401 shows the route exists. Fields and refresh below are from the portal’s dataset pages."
     },
-    "limitations": "Yarra Trams long lacked positions; the portal now lists them. A portal news item of 29 September 2025: route_id added, occupancy removed 'until a later date', stop_id given only while a tram is at a stop (documentation only).",
-    "replaces": [
-      "tfnsw-lightrail"
-    ],
-    "match": "equivalent",
-    "adapterWork": "Same decoder; trams are route_type 0 in the static GTFS. Poll each minute."
+    "limitations": "Yarra Trams long lacked positions; the portal now lists them. Dormant until TRANSPORT_VIC_KEY is set, and not yet run against a live reply (no key was held when it was built): the realtime feed's route and trip ids are taken to be the timetable's, as GTFS-realtime requires, and when one is not, the adapter still shows the vehicle, with the mode's colour and the code in its ids, and logs how many it could not name. Names, colours, destinations and stations come from the open timetable (ptv-gtfs-schedule), which the server keeps in data/melbourne/ptv-gtfs/ (275 MB) and asks for again every twelve hours with If-Modified-Since. Positions older than 10 minutes or outside the box are left out; t is the vehicle's own report time, or the feed's. Trams are their own kind, tram, with their own layer (Trams, Melbourne only) and model: labelled by route number (\"96\", the key of its track), titled \"Route 96\" under \"Tram\", with the destination and stop (\"Glenferrie Rd/Wattletree Rd (stop 45)\"). Polled each minute, as the feed refreshes. A portal news item of 29 September 2025: occupancy removed 'until a later date', stop_id given only while a tram is at a stop.",
+    "adapter": "tv-gtfsr-tram"
   },
   {
     "id": "tv-gtfsr-trip-updates",
@@ -245,12 +223,8 @@
       "at": "2026-12-04",
       "result": "HTTP 401 without a key (application/soap+xml SOAP fault MessageBlocked, 660 bytes; www-authenticate names KeyId). Unknown paths answer 404 in the same shape, so a 401 shows the route exists. Fields and refresh below are from the portal’s dataset pages."
     },
-    "limitations": "Trains only: V/Line coaches have no positions. Inside the map only the inner ends of the Geelong, Ballarat, Bendigo, Seymour, Traralgon lines show.",
-    "replaces": [
-      "tfnsw-regional"
-    ],
-    "match": "equivalent",
-    "adapterWork": "Same decoder; clip to the box."
+    "limitations": "Trains only: V/Line coaches have no positions. Inside the map only the inner ends of the Geelong, Ballarat, Bendigo, Seymour, Traralgon lines show. Dormant until TRANSPORT_VIC_KEY is set, and not yet run against a live reply (no key was held when it was built): the realtime feed's route and trip ids are taken to be the timetable's, as GTFS-realtime requires, and when one is not, the adapter still shows the vehicle, with the mode's colour and the code in its ids, and logs how many it could not name. Names, colours, destinations and stations come from the open timetable (ptv-gtfs-schedule), which the server keeps in data/melbourne/ptv-gtfs/ (275 MB) and asks for again every twelve hours with If-Modified-Since. Positions older than 10 minutes or outside the box are left out; t is the vehicle's own report time, or the feed's. Trains are kind intercity, labelled by corridor as the timetable groups them (\"Ballarat\" also carries the Ararat and Maryborough trains) and titled \"Ballarat Line\" under \"V/Line\"; drawn as single-deck three-car trains.",
+    "adapter": "tv-gtfsr-vline"
   },
   {
     "id": "tv-metro-station-entries",
