@@ -140,8 +140,11 @@ forms, Southern Cross Station's wave roof, and the Webb Bridge.
 - **The southern and eastern edges.** Frankston is 2 km inside the southern bound (-38.16) and fades into the edge of the
   baked area, so it has no view. Moving the south bound to about -38.20, and rebaking, would bring it in. Mount Dandenong is
   4 km inside the eastern bound, so a view looking east from the city sees the end of the box beyond the ranges.
-- **Route lines.** `TRANSIT_SHAPES = False`. With D's branch merged, set it to `True` in `cities/melbourne.py` (and put no
-  `gtfs.zip` in `MISC`): D's note says `bake.sh` then fetches PTV's timetable and writes the shapes.
+- **Route lines.** None in this bake. `TRANSIT_SHAPES` in `cities/melbourne.py` turns itself on when the definition names
+  Melbourne's network (`"transit": "Transport Victoria"`, which D's branch adds along with Melbourne's path in `_shapes.ts`).
+  So with D's branch merged, the next bake fetches PTV's timetable and draws the routes, with no change here; D's tram routes
+  are typed `lightrail`, which `shapes.py` already reads. On this branch alone the flag stays off, because `_shapes.ts` would
+  otherwise fetch Boston's routes. No `gtfs.zip` goes in `MISC`: PTV's is a zip of zips.
 - **Credits.** `credits` is not my key, but the city form now rests on Vicmap (State of Victoria), the City of Melbourne and
   Geoscience Australia (all CC BY 4.0) besides OpenStreetMap and Overture. Integration should add them, as Sydney's begin
   "City form: © OpenStreetMap contributors, Overture Maps Foundation".
@@ -163,7 +166,7 @@ On a checkout with this branch merged, from nothing, this downloads: the Victori
 `.geo/dl`), Overture's buildings, parts and water for the bounds (DuckDB over S3), 1,480 Vicmap tiles (47 MB), one
 AusBathyTopo coverage (361 KB), the 412 localities, the council's footprints (28 MB) and Terrarium's tiles. On this Mac it
 took about six minutes and 5.4 GB at the most, plus the extract's download. A failed fetch can simply be run again: every
-input is cached in `.geo/melbourne`, and the bake carries on from what it has. With D's branch merged and
-`TRANSIT_SHAPES = True`, the same command adds the route lines. To save the downloads, the caches in this worktree's
+input is cached in `.geo/melbourne`, and the bake carries on from what it has. With D's branch merged, the same
+command adds the route lines. To save the downloads, the caches in this worktree's
 `.geo/melbourne` may be cloned (`cp -Rpc`); `.geo/melbourne.first` beside them is an older copy and can be deleted.
 Packing and pinning the city (`deploy/cities/melbourne.env`) is integration's.

@@ -20,8 +20,11 @@ def MODELS():
     from cities.melbourne_landmarks import landmarks
     return council_models(sys.argv[1]) + landmarks()
 HAG = None
-# Route shapes wait for Melbourne's own: server/src/adapters/transit/_shapes.ts knows only Sydney's and Boston's networks
-TRANSIT_SHAPES = False
+# Route shapes come with the transit workstream's branch, which names the network in the city's definition and teaches
+# server/src/adapters/transit/_shapes.ts to write Melbourne's (from PTV's timetable, fetched there; no gtfs.zip in MISC: PTV's is a
+# zip of zips). Without it that script would fetch Boston's routes, so the shapes wait until the definition names Melbourne's.
+from geo import CITY as _DEF
+TRANSIT_SHAPES = _DEF.get('transit') == 'Transport Victoria'
 HEIGHT_POLYS = None
 LIGHTS = None
 # Vicmap's ground reaches 633 m on Mount Dandenong; the shared default keeps only ground below 300 m
