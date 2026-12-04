@@ -6,7 +6,10 @@ from rasterio.transform import Affine
 from scipy import ndimage
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from geo import *
+from rules import C
 src, out = sys.argv[1], sys.argv[2]
+# ground outside this range (metres) is taken for no data; a city with higher ground widens it
+GLO, GHI = getattr(C, 'GROUND_RANGE', (-15, 300))
 X_END, N_END = (TX1 + 1) * TILE, (TY1 + 1) * TILE
 def grid(res):
     w, h = int((X_END - GX0) / res), int((N_END - GN0) / res)
@@ -29,7 +32,7 @@ t = time.time()
 w, h, _ = grid(10)
 dtm = np.full((h, w), np.nan, 'f4')
 def put(d, s, b):
-    v = np.isfinite(b) & (b > -15) & (b < 300); d[s] = np.where(v, b, d[s])
+    v = np.isfinite(b) & (b > GLO) & (b < GHI); d[s] = np.where(v, b, d[s])
 mosaic(src + '/*dtm*.tif', 10, dtm, put, Resampling.average)
 print('dtm', dtm.shape, np.isfinite(dtm).mean(), np.nanpercentile(dtm, [0, 1, 50, 99, 100]), time.time() - t, flush=True)
 np.save(out + '/dtm10.npy', dtm)
