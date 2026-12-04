@@ -1,0 +1,6 @@
+﻿route_id,service_id,trip_id,shape_id,trip_headsign,direction_id,block_id,wheelchair_accessible
+"6-13-vpt-1","T0","1.T0.6-13-vpt-1.1.H","6-13-vpt-1.1.H","Paynesville","0","","2"
+"6-14-vpt-1","T0+WD6F","1.T0.6-14-vpt-1.1.H","6-14-vpt-1.1.H","Omeo","0","","2"
+"6-209-vpt-1","T0","1.T0.6-209-vpt-1.1.H","6-209-vpt-1.1.H","Wurruk","0","","1"
+"6-298-vpt-1","T0","1.T0.6-298-vpt-1.1.H","6-298-vpt-1.1.H","Gippsland Regional Sport Complex","0","","1"
+"6-40b-vpt-1","T0","1.T0.6-40b-vpt-1.1.H","6-40b-vpt-1.1.H","Merbein","0","","1"

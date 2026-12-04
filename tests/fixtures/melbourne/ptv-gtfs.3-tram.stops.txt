@@ -1,0 +1,4 @@
+﻿stop_id,stop_name,stop_lat,stop_lon,stop_url,location_type,parent_station,wheelchair_boarding,level_id
+"10311","Glenferrie Rd/Wattletree Rd #45","-37.86245520","145.02850849","https://transport.vic.gov.au/stop/2587/?utm_source=open_data_click_stop&utm_medium=open_data_stop_click&utm_campaign=open_data_click","","","0",""
+"10371","Duncraig Ave/Wattletree Rd #44","-37.86206934","145.02538150","https://transport.vic.gov.au/stop/2588/?utm_source=open_data_click_stop&utm_medium=open_data_stop_click&utm_campaign=open_data_click","","","0",""
+"1083","Clyde St/Raleigh Rd #42","-37.76969864","144.89884126","https://transport.vic.gov.au/stop/2382/?utm_source=open_data_click_stop&utm_medium=open_data_stop_click&utm_campaign=open_data_click","","","0",""

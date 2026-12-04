@@ -1,0 +1,12 @@
+﻿route_id,service_id,trip_id,shape_id,trip_headsign,direction_id,block_id,wheelchair_accessible
+"14-200-aus-1","MF10-14-200-aus","14-200--1-MF10-200570","14-200-aus-1.2.H","Bulleen Terminus","0","","1"
+"14-207-aus-1","MF10-14-207-aus","14-207--1-MF10-208069","14-207-aus-1.2.R","Little Collins St","1","","1"
+"14-270-aus-1","MF10-14-270-aus","14-270--1-MF10-270608","14-270-aus-1.3.H","Mitcham Station","0","","1"
+"14-271-aus-1","MF10-14-271-aus","14-271--1-MF10-271561","14-271-aus-1.6.H","Ringwood Station","0","","1"
+"14-273-aus-1","MF10-14-273-aus","14-273--1-MF10-273502","14-273-aus-1.2.R","Nunawading Station","1","","1"
+"14-279-aus-1","MF10-14-279-aus","14-279--1-MF10-279149","14-279-aus-1.6.R","Box Hill Station","1","","1"
+"14-280-aus-1","MF10-14-280-aus","14-280--1-MF10-280450","14-280-aus-1.2.R","The Pines Shopping Centre","1","","1"
+"14-281-aus-1","MF10-14-281-aus","14-281--1-MF10-281027","14-281-aus-1.2.R","Templestowe Village SC","1","","1"
+"14-282-aus-1","MF10-14-282-aus","14-282--1-MF10-282451","14-282-aus-1.2.H","The Pines Shopping Centre","0","","1"
+"14-284-aus-1","MF10-14-284-aus","14-284--1-MF10-284466","14-284-aus-1.3.H","High St","0","","1"
+"14-285-aus-1","MF10-14-285-aus","14-285--1-MF10-285472","14-285-aus-1.3.H","Camberwell Central","0","","1"

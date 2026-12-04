@@ -1,0 +1,39 @@
+{
+  "note": "CONSTRUCTED FOR TESTS. NOT A CAPTURED REPLY. No Transport Victoria key was held when the Victorian adapters were written (4 December 2026), so nobody here has seen a reply from these feeds. Each feed below was written by hand from the fields the GTFS-realtime reference documents (https://gtfs.org/documentation/realtime/reference/: VehiclePosition and Alert) and is encoded to protobuf by tests/vic-transit.test.ts. Route and trip ids are real ones copied from the timetable fixtures (ptv-gtfs.*.trips.txt), on the assumption, which GTFS-realtime requires but nobody has checked for this portal, that the live feeds use the timetable's ids; 'aus:vic:vic-03-999:' is made up on purpose, to stand for an id the timetable does not have. Positions are points on or near each route picked by hand from a map; ageS is how many seconds before the test's clock each vehicle reported. Vehicle labels are made up.",
+  "vehiclePositions": {
+    "metro": [
+      { "id": "constructed-metro-1", "label": "1001M-1002T-1003M", "route": "aus:vic:vic-02-FKN:", "trip": "02-FKN--1-T2-4301", "dir": 0, "lat": -37.8244, "lon": 144.9898, "bearing": 140, "speed": 14, "ageS": 20, "status": 2, "stop": "11212", "occupancy": 1 },
+      { "id": "constructed-metro-2", "label": "BUS 1", "route": "aus:vic:vic-02-FKN-R:", "trip": "02-FKN-R-79-T5_WD07-BF0000", "dir": 1, "lat": -37.8770, "lon": 145.0420, "bearing": 180, "speed": 9, "ageS": 30 },
+      { "id": "constructed-metro-3", "trip": "02-CCL--9-T2-0701", "lat": -37.8110, "lon": 144.9730, "ageS": 40 },
+      { "id": "constructed-metro-stale", "route": "aus:vic:vic-02-FKN:", "trip": "02-FKN--1-T2-4301", "lat": -37.8244, "lon": 144.9898, "ageS": 900 }
+    ],
+    "tram": [
+      { "id": "constructed-tram-1", "label": "6001", "route": "aus:vic:vic-03-96:", "trip": "03-96--43-T5-146654206", "dir": 0, "lat": -37.8131, "lon": 144.9724, "bearing": 0, "speed": 5, "ageS": 25, "status": 1, "stop": "10311" },
+      { "id": "constructed-tram-2", "label": "3001", "route": "aus:vic:vic-03-109:", "trip": "03-109--43-T5-146654216", "dir": 1, "lat": -37.8160, "lon": 144.9625, "ageS": 25 },
+      { "id": "constructed-tram-3", "label": "5103", "trip": "03-86--43-T5-146654428", "lat": -37.8128, "lon": 144.9650, "ageS": 25 },
+      { "id": "constructed-tram-4", "label": "9999", "route": "aus:vic:vic-03-999:", "lat": -37.8100, "lon": 144.9640, "ageS": 25 }
+    ],
+    "bus": [
+      { "id": "constructed-bus-1", "label": "BS05", "route": "14-200-aus-1", "trip": "14-200--1-MF10-200570", "dir": 0, "lat": -37.8063, "lon": 145.0310, "bearing": 60, "speed": 8, "ageS": 15 },
+      { "id": "constructed-bus-2", "trip": "100.UH.11-SKY-vpt-1.1.H", "lat": -37.7600, "lon": 144.9100, "ageS": 15 },
+      { "id": "constructed-bus-far", "route": "6-13-vpt-1", "trip": "1.T0.6-13-vpt-1.1.H", "lat": -37.8270, "lon": 147.6100, "ageS": 15 }
+    ],
+    "vline": [
+      { "id": "constructed-vline-1", "label": "VL01", "route": "aus:vic:vic-01-BAT:", "trip": "01-BAT--10-T2-8104", "dir": 1, "lat": -37.8013, "lon": 144.9030, "bearing": 90, "speed": 22, "ageS": 45 },
+      { "id": "constructed-vline-far", "route": "aus:vic:vic-01-BGO:", "trip": "01-BGO--10-T2-8004", "lat": -36.7570, "lon": 144.2780, "ageS": 45 }
+    ]
+  },
+  "alerts": {
+    "metro": [
+      { "id": "constructed-alert-1", "startS": -3600, "endS": 7200, "routes": ["aus:vic:vic-02-FKN:"], "cause": 9, "effect": 1, "header": "Frankston line: buses replace trains between Caulfield and Moorabbin", "description": "Buses replace trains between Caulfield and Moorabbin while maintenance works take place.", "url": "https://www.ptv.vic.gov.au/" },
+      { "id": "constructed-alert-over", "startS": -86400, "endS": -3600, "routes": ["aus:vic:vic-02-FKN:"], "effect": 3, "header": "Frankston line: delays (over)" },
+      { "id": "constructed-alert-2", "routes": [], "effect": 6, "header": "Altered timetables on the metropolitan network this weekend", "severityLevel": 2 }
+    ],
+    "tram": [
+      { "id": "constructed-alert-3", "startS": -600, "stops": ["10311"], "trips": ["03-96--43-T5-146654206"], "effect": 4, "header": "Route 96: trams diverted at Glenferrie Rd", "severityLevel": 3 }
+    ],
+    "bus": [
+      { "id": "constructed-alert-far", "routes": ["6-13-vpt-1"], "effect": 2, "header": "Route 13 Bairnsdale - Paynesville: reduced service" }
+    ]
+  }
+}

@@ -1,0 +1,6 @@
+﻿route_id,agency_id,route_short_name,route_long_name,route_type,route_color,route_text_color
+"6-13-vpt-1","","13","Bairnsdale - Paynesville (Route 13)","701","FF8200","FFFFFF"
+"6-14-vpt-1","","14","Bairnsdale - Omeo (Route 14)","701","FF8200","FFFFFF"
+"6-209-vpt-1","","3","Sale - Wurruk via Princes Highway (Route 3)","701","FF8200","FFFFFF"
+"6-298-vpt-1","","2","Sale - Gippsland Regional Sport Complex (Route 2)","701","FF8200","FFFFFF"
+"6-40b-vpt-1","","211/311/312","Mildura - Merbein via Eleventh Street (Route 211/311/312 combined)","701","FF8200","FFFFFF"
