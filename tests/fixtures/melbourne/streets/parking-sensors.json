@@ -1,0 +1,210 @@
+[
+ {
+  "kerbsideid": 23266,
+  "zone_number": 7934,
+  "location": {
+   "lon": 144.9512986693361,
+   "lat": -37.81080210862882
+  }
+ },
+ {
+  "kerbsideid": 18557,
+  "zone_number": 7183,
+  "location": {
+   "lon": 144.95136180335112,
+   "lat": -37.819965598657724
+  }
+ },
+ {
+  "kerbsideid": 51014,
+  "zone_number": 7413,
+  "location": {
+   "lon": 144.97093919772306,
+   "lat": -37.81270754880617
+  }
+ },
+ {
+  "kerbsideid": 70946,
+  "zone_number": 7819,
+  "location": {
+   "lon": 144.9605934763136,
+   "lat": -37.825391933167325
+  }
+ },
+ {
+  "kerbsideid": 23260,
+  "zone_number": 7934,
+  "location": {
+   "lon": 144.951472083021,
+   "lat": -37.81075336255063
+  }
+ },
+ {
+  "kerbsideid": 23267,
+  "zone_number": 7934,
+  "location": {
+   "lon": 144.95126977920955,
+   "lat": -37.81081038521976
+  }
+ },
+ {
+  "kerbsideid": 23265,
+  "zone_number": 7934,
+  "location": {
+   "lon": 144.95132757364627,
+   "lat": -37.810793923090415
+  }
+ },
+ {
+  "kerbsideid": 23263,
+  "zone_number": 7934,
+  "location": {
+   "lon": 144.9513853580806,
+   "lat": -37.81077773815686
+  }
+ },
+ {
+  "kerbsideid": 18558,
+  "zone_number": 7183,
+  "location": {
+   "lon": 144.95129771110098,
+   "lat": -37.819984138073124
+  }
+ },
+ {
+  "kerbsideid": 18555,
+  "zone_number": 7183,
+  "location": {
+   "lon": 144.95148933280126,
+   "lat": -37.81992866300896
+  }
+ },
+ {
+  "kerbsideid": 51017,
+  "zone_number": 7411,
+  "location": {
+   "lon": 144.97086191240862,
+   "lat": -37.812540032912196
+  }
+ },
+ {
+  "kerbsideid": 51015,
+  "zone_number": null,
+  "location": {
+   "lon": 144.97091226679726,
+   "lat": -37.81264916878783
+  }
+ },
+ {
+  "kerbsideid": 51019,
+  "zone_number": 7411,
+  "location": {
+   "lon": 144.97080914791258,
+   "lat": -37.81242578888708
+  }
+ },
+ {
+  "kerbsideid": 51018,
+  "zone_number": 7411,
+  "location": {
+   "lon": 144.97083654772769,
+   "lat": -37.81248502127751
+  }
+ },
+ {
+  "kerbsideid": 51012,
+  "zone_number": 7413,
+  "location": {
+   "lon": 144.97098505885344,
+   "lat": -37.81280696343559
+  }
+ },
+ {
+  "kerbsideid": 70945,
+  "zone_number": 7819,
+  "location": {
+   "lon": 144.96063830099928,
+   "lat": -37.82535384701153
+  }
+ },
+ {
+  "kerbsideid": 70944,
+  "zone_number": 7818,
+  "location": {
+   "lon": 144.96068079135682,
+   "lat": -37.82531766102389
+  }
+ },
+ {
+  "kerbsideid": 70939,
+  "zone_number": 7818,
+  "location": {
+   "lon": 144.96087575043816,
+   "lat": -37.825151867835686
+  }
+ },
+ {
+  "kerbsideid": 23261,
+  "zone_number": 7934,
+  "location": {
+   "lon": 144.95144316839762,
+   "lat": -37.81076147661727
+  }
+ },
+ {
+  "kerbsideid": 23262,
+  "zone_number": 7934,
+  "location": {
+   "lon": 144.95141427038774,
+   "lat": -37.810769594042554
+  }
+ },
+ {
+  "kerbsideid": 23264,
+  "zone_number": 7934,
+  "location": {
+   "lon": 144.95135640629195,
+   "lat": -37.81078581076552
+  }
+ },
+ {
+  "kerbsideid": 18556,
+  "zone_number": 7183,
+  "location": {
+   "lon": 144.95142567113518,
+   "lat": -37.8199471493606
+  }
+ },
+ {
+  "kerbsideid": 51013,
+  "zone_number": 7413,
+  "location": {
+   "lon": 144.9709626158803,
+   "lat": -37.81275831372052
+  }
+ },
+ {
+  "kerbsideid": 51016,
+  "zone_number": 7411,
+  "location": {
+   "lon": 144.97088533850928,
+   "lat": -37.81259081465073
+  }
+ },
+ {
+  "kerbsideid": 70941,
+  "zone_number": 7818,
+  "location": {
+   "lon": 144.9608072238126,
+   "lat": -37.82520957851294
+  }
+ },
+ {
+  "kerbsideid": 70942,
+  "zone_number": 7818,
+  "location": {
+   "lon": 144.96076841830222,
+   "lat": -37.82524281406219
+  }
+ }
+]

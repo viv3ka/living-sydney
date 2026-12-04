@@ -17,6 +17,7 @@
   "radioGrid": "QF22",
   "transit": "Transport Victoria",
   "nemRegion": "VIC1",
+  "fireDistrict": "Central",
   "credits": [
     "Aircraft: ", ["adsb.fi", "https://adsb.fi/"], " and ", ["adsb.lol", "https://adsb.lol/"], " (ODbL). Weather: ", ["Open-Meteo", "https://open-meteo.com/"],
     " (CC BY 4.0). Electricity: ", ["AEMO", "https://aemo.com.au/"], ". Code: based on ",
