@@ -49,12 +49,17 @@
   "fireDistrict": "Central",
   "searchHint": "Try “Flinders Street”, “St Kilda”, “QFA” or “beach”.",
   "credits": [
-    "Aircraft: ", ["adsb.fi", "https://adsb.fi/"], " and ", ["adsb.lol", "https://adsb.lol/"], " (ODbL). Weather: ", ["Open-Meteo", "https://open-meteo.com/"],
-    " (CC BY 4.0). Air and swimming water: © State Government of Victoria (", ["EPA Victoria", "https://www.epa.vic.gov.au/check-air-and-water-quality"],
-    ", CC BY 4.0). Electricity: ", ["AEMO", "https://aemo.com.au/"], ". Science: ", ["iNaturalist", "https://www.inaturalist.org/"],
-    ", CelesTrak, IODA, RIPE NCC. Sea: NOAA CoastWatch, normals from ", ["BRAN2020", "https://research.csiro.au/bluelink/global/reanalysis/"],
-    " (CSIRO Bluelink, CC BY 4.0), ", ["IMF PortWatch", "https://portwatch.imf.org/"], ". Code: based on ",
-    ["Living Boston", "https://github.com/RealMithrandir/living-boston"], " (MIT)."
+    "City form: © ", ["OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"], ", Overture Maps Foundation, ",
+    ["City of Melbourne", "https://data.melbourne.vic.gov.au/"], " (surveyed buildings, CC BY 4.0), State of Victoria (", ["Vicmap", "https://www.land.vic.gov.au/maps-and-spatial/spatial-data/vicmap-catalogue"],
+    " ground and suburbs, CC BY 4.0), Geoscience Australia (sea floor, CC BY 4.0). Aircraft: ",
+    ["adsb.fi", "https://adsb.fi/"], " and ", ["adsb.lol", "https://adsb.lol/"], " (ODbL). Weather: ", ["Open-Meteo", "https://open-meteo.com/"],
+    " (CC BY 4.0). Transit and roads: ", ["Transport Victoria", "https://opendata.transport.vic.gov.au/"], " (CC BY 4.0). Pedestrian counters and parking: ",
+    ["City of Melbourne", "https://data.melbourne.vic.gov.au/"], " (CC BY 4.0). Emergency warnings: © State of Victoria (", ["VicEmergency", "https://emergency.vic.gov.au/"],
+    "). Fire danger ratings: ", ["Country Fire Authority", "https://www.cfa.vic.gov.au/"], " (CC BY 3.0 AU). Air and swimming water: © State Government of Victoria (",
+    ["EPA Victoria", "https://www.epa.vic.gov.au/check-air-and-water-quality"], ", CC BY 4.0). Electricity: ", ["AEMO", "https://aemo.com.au/"], ". Science: ",
+    ["iNaturalist", "https://www.inaturalist.org/"], ", CelesTrak, IODA, RIPE NCC. Sea: NOAA CoastWatch, normals from ",
+    ["BRAN2020", "https://research.csiro.au/bluelink/global/reanalysis/"], " (CSIRO Bluelink, CC BY 4.0), ", ["IMF PortWatch", "https://portwatch.imf.org/"],
+    ". Code: based on ", ["Living Boston", "https://github.com/RealMithrandir/living-boston"], " (MIT)."
   ],
   "form": "City form is the City of Melbourne’s surveyed buildings in its own area and OpenStreetMap and Overture footprints and heights beyond it, on Vicmap’s 10 m elevation model, with the West Gate Bridge’s pylons and stays and the Bolte Bridge’s towers modelled by hand",
   "buildingCredits": {
