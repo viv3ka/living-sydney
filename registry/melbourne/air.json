@@ -15,17 +15,13 @@
     "observedLatency": "0.4 s",
     "license": "adsb.fi: personal, non-commercial use, must cite and link adsb.fi. adsb.lol: ODbL 1.0",
     "class": "live",
-    "status": "verified",
+    "status": "integrated",
     "tested": {
       "at": "2026-12-04",
-      "result": "Both HTTP 200 at 16:14 AEDT within 50 nm: adsb.fi 44 aircraft (with owner names), adsb.lol 45. Airlines seen: VOZ 10, JST 7, QFA 2, QLK 2, RXA, ALK, MAS; the rest light aircraft of flying schools at Moorabbin and Lilydale, five helicopters, and HM4, an AW139 of Ambulance Victoria (owner shown as Babcock Mission Critical Services Australasia)."
+      "result": "adsb.fi at about 17:25 AEDT, with CITY=melbourne and the rules as committed: 35 aircraft within 55 nm, 33 shown (airliners, flying-school and private aircraft, a privately owned R66 helicopter), 2 withheld: Ambulance Victoria’s HM2 (VH-YXK, medical) and an aircraft with a privacy flag. From a cold start on adsb.lol alone (nothing cleared by adsb.fi, as with AIRCRAFT_PROVIDER=adsb.lol), 32 aircraft within 55 nm at the same minute: 15 shown, all flights of listed carriers (Jetstar, Qantas, QantasLink, Virgin Australia); 17 withheld: 15 flying under their registrations (flying schools, private owners, a Qantas 737 with no callsign), HM2 and the flagged one. An earlier capture held back the police King Air POL35 (VH-PVE)."
     },
-    "limitations": "adsb.fi: personal, non-commercial use. For adsb.lol (no owner data) only `carriers` are shown: 68 airlines through YMML (see docs/MELBOURNE_SOURCES.md, City facts). The privacy rules need Victorian additions: Ambulance Victoria's helicopters fly as HM1-HM5 (also written HEMS n) under Babcock Mission Critical Services, which the owner pattern does not catch; its fixed-wing King Airs are flown by Toll Aviation (TFR, which absorbed Pel-Air); Victoria Police Air Wing aircraft are registered VH-PV* (AW139s VH-PVO, VH-PVQ, VH-PVR); RAAF Williams (Point Cook and Laverton) lies inside the map.",
-    "replaces": [
-      "aircraft"
-    ],
-    "match": "same-source",
-    "adapterWork": "none in the adapter. City definition: airport YMML (-37.6707, 144.8379, 132 m), carriers (68), geoidM 5. Privacy: add 'BABCOCK MISSION CRITICAL' to the medical owners, /^HM\\d$|^HEMS/ to the medical callsigns, and VH-PV registrations to government; runway pairs for YMML 16/34 and 09/27 from OurAirports if runway inference is wanted."
+    "limitations": "adsb.fi: personal, non-commercial use. For adsb.lol (no owner data) only `carriers` are shown: 68 airlines through YMML (docs/MELBOURNE_SOURCES.md, City facts). Withheld on every path, owner on record or not: Ambulance Victoria’s helicopters (HM n, HEMS n; Babcock Mission Critical Services), air ambulances (AM), the Royal Flying Doctor Service (FD), rescue helicopters (RSCU), police (POL, and the Air Wing’s VH-PVE, PVO, PVQ and PVR by registration), the RAAF (ASY and its A-serials, e.g. A39-003) and Pel-Air (PFY). Toll Aviation (TFR), which flies Ambulance Victoria’s King Airs and Defence work, is left off `carriers`. RAAF Williams (Point Cook, Laverton) lies inside the map.",
+    "adapter": "server/src/adapters/air/aircraft.ts"
   },
   {
     "id": "airservices-webtrak-mel",

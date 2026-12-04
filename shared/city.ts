@@ -44,8 +44,14 @@ export interface City {
    *  sea feeds say so and retry, and the sea's own stories are left out. */
   ocean?: { name: string; near: Box; ships: Box; region: Box };
   /** Where harbour and tide observations are placed; `inner` is the sheltered water big ships are worth noticing in. */
-  /** `tideLagMin`: how long after the open sea outside the harbour's gauge turns (see the sea-state adapter). */
-  harbour?: LatLon & { name: string; tideLagMin?: number; inner: { name: string; south: number; west: number; north: number; east: number } };
+  /** `tideLagMin`: how long after the open sea outside the harbour's gauge turns (see the sea-state adapter). Where the tide
+   *  comes through a narrow entrance into a bay: `tideAt`, the open-sea point the model is read at (unset: the harbour's latitude
+   *  on the west edge of `ocean.near`); `tideLagLowMin`, the lag of low water when it differs from high water's (`tideLagMin`);
+   *  and `tideRange`, the gauge's range as a share of the model's (unset: 1). */
+  harbour?: LatLon & {
+    name: string; tideLagMin?: number; tideAt?: LatLon; tideLagLowMin?: number; tideRange?: number;
+    inner: { name: string; south: number; west: number; north: number; east: number };
+  };
   /** The city's region in Australia's National Electricity Market ("NSW1"), for the grid reading. */
   nemRegion?: string;
   /** The fire authority's district for this city, as its fire danger feed names it (NSW Rural Fire Service: "Greater Sydney Region"). */
