@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>All the Things</title>
-<meta name="description" content="A wiki for all the things. So far, one thing: Living Sydney, a live miniature of Greater Sydney.">
+<meta name="description" content="A wiki for all the things. So far, two things: Living Sydney and Living Melbourne, live miniatures of two cities.">
 <meta name="theme-color" content="#ffd21f">
 <meta property="og:type" content="website">
 <meta property="og:title" content="All the Things">
-<meta property="og:description" content="A wiki for all the things. So far, one thing.">
+<meta property="og:description" content="A wiki for all the things. So far, two things.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23ffd21f' stroke='%231b1b1b' stroke-width='4'/%3E%3Cpath d='M32 14v24' stroke='%231b1b1b' stroke-width='8' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='49' r='4.5' fill='%231b1b1b'/%3E%3C/svg%3E">
 <style>
 :root { --ink: #1b1b1b; --sun: #ffd21f; --ray: #ffe66b; --paper: #fffdf5; --hot: #ff5a3c; }
@@ -48,7 +48,9 @@ h1 em { font-style: normal; font-size: 1.22em; color: var(--hot); }
 .thing { position: relative; display: block; padding: 1.05em 4em 1.1em 1.25em; color: inherit; text-decoration: none; transform: rotate(.8deg); transition: transform .18s ease; }
 /* the card's outline is its own layer, so the hand-drawn wobble bends the border and not the words */
 .thing::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--paper); border: 4px solid var(--ink); border-radius: 14px; box-shadow: 7px 8px 0 var(--ink); filter: url(#wobble); transition: box-shadow .18s ease; }
-.thing:hover, .thing:focus-visible { transform: rotate(-.6deg) translate(-2px, -3px); outline: none; }
+.things li + li { margin-top: 1.15em; }
+.things li:nth-child(even) .thing { transform: rotate(-.7deg); }
+.thing:hover, .thing:focus-visible, .things li:nth-child(even) .thing:hover, .things li:nth-child(even) .thing:focus-visible { transform: rotate(-.6deg) translate(-2px, -3px); outline: none; }
 .thing:hover::before, .thing:focus-visible::before { box-shadow: 11px 13px 0 var(--ink); }
 .thing:focus-visible::before { border-color: var(--hot); }
 .thing small { display: block; font-size: .72em; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #a3341f; }
@@ -100,13 +102,19 @@ h1 em { font-style: normal; font-size: 1.22em; color: var(--hot); }
   </svg>
 
   <h1>Wiki <em>all</em> the things!</h1>
-  <p class="lede">A place for all the things. So far: one thing.</p>
+  <p class="lede">A place for all the things. So far: two things.</p>
 
   <ul class="things">
     <li><a class="thing" href="/living/sydney/">
       <small>Thing 1</small>
       <strong>Living Sydney</strong>
       <span>Greater Sydney in miniature, live. Every train, bus, ferry and plane, moving where it really is.</span>
+      <i aria-hidden="true">→</i>
+    </a></li>
+    <li><a class="thing" href="/living/melbourne/">
+      <small>Thing 2</small>
+      <strong>Living Melbourne</strong>
+      <span>Greater Melbourne in miniature, live. Planes, ships, weather, warnings and the city’s own street counters; trains and trams are on their way.</span>
       <i aria-hidden="true">→</i>
     </a></li>
   </ul>
