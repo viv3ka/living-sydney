@@ -148,9 +148,12 @@ record what was seen in each record's `tested` in `registry/melbourne/transit.js
 
 ## For integration
 
-- C's bake needs `TRANSIT_SHAPES = True` in `tools/bake/cities/melbourne.py`, and must not list PTV's `gtfs.zip` in `MISC` (it is
-  a zip of zips). With this branch merged, `bake.sh` then fetches and writes both files above on its own; without it, the step
-  fails and the city bakes with no routes, as `bake.sh` says. Notes for C are in the shared notes folder, `transit-D.md`.
+- C's bake (`tools/bake/cities/melbourne.py`, commit `93669c1` on `claude/melbourne-bake-6e084c`) sets
+  `TRANSIT_SHAPES = CITY.get('transit') == 'Transport Victoria'` and lists no `gtfs.zip` in `MISC`. The flag turns on by itself
+  once this branch, which adds that key to `shared/cities/melbourne.json`, is merged; `bake.sh` then fetches and writes both files
+  above. Without this branch the flag is off, and rightly: there `_shapes.ts` has no Melbourne path and, finding no `transit` key,
+  would take Boston's and write the MBTA's shapes into `data/melbourne/transit-shapes.json`. With it, Melbourne is chosen by
+  `stateCode` (`AU-VIC`), whatever `transit` says. Notes for C are in the shared notes folder, `transit-D.md`.
 - On the server the timetable lives in the history volume (`melbourne-data`), 275 MB, replaced in place when Transport Victoria
   publishes a new one (weekly or so).
 - The old `.env.example` line `DATA_DIR=data` is gone; a real `.env` that still has it keeps both cities in one folder, which the
