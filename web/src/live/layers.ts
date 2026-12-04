@@ -1,7 +1,8 @@
 import type { CityEvent, Entity, EntityKind, EventKind } from '../../../shared/model.ts';
+import { CITY } from '../../../shared/city.ts';
 
 /** What can be switched on and off. Anything not listed here still exists in search and the feed. */
-export interface Layer { id: string; name: string; group: 'Moving' | 'Harbor & sky' | 'Streets' | 'City life' | 'Nature' | 'World'; on: boolean; kinds?: EntityKind[]; events?: EventKind[]; icon: string; color: string; /** hide glyphs beyond this metres/pixel */ far: number; note?: string; sources?: RegExp; notSources?: RegExp }
+export interface Layer { id: string; name: string; group: 'Moving' | 'Harbor & sky' | 'Streets' | 'City life' | 'Nature' | 'World'; on: boolean; kinds?: EntityKind[]; events?: EventKind[]; icon: string; color: string; /** hide glyphs beyond this metres/pixel */ far: number; note?: string; sources?: RegExp; notSources?: RegExp; /** only in these cities (shared/cities/<id>.json); unset, everywhere */ cities?: string[] }
 export const LAYERS: Layer[] = [
   // ids stay as they were so saved layer choices carry over; Boston's subway, trolleys, commuter rail and Amtrak fall in the same two
   { id: 'commuter', name: 'Trains', group: 'Moving', on: true, kinds: ['suburban', 'intercity', 'commuter', 'amtrak'], icon: 'train', color: '#F6891F', far: 99 },
@@ -25,6 +26,7 @@ export const LAYERS: Layer[] = [
   { id: 'ev', name: 'EV charging & parking', group: 'Streets', on: false, kinds: ['ev', 'parking'], events: ['parking', 'street-cleaning'], icon: 'bolt', color: '#4a9a6a', far: 3.5 },
   { id: 'crashes', name: 'Past crashes', group: 'Streets', on: false, events: ['crash'], icon: 'dot', color: '#a35b4d', far: 5, note: 'historical' },
   { id: 'counters', name: 'Bike & traffic counters', group: 'Streets', on: false, kinds: ['sensor'], icon: 'dot', color: '#7f8a5d', far: 5, sources: /count/ },
+  { id: 'people', name: 'Pedestrian counters', group: 'Streets', on: true, kinds: ['sensor'], icon: 'walk', color: '#6f8a4d', far: 2.5, note: 'delayed', sources: /^com-pedestrian/, cities: ['melbourne'] },
   { id: 'sports', name: 'Games & matches', group: 'City life', on: true, events: ['sports'], icon: 'ball', color: '#c9574d', far: 16 },
   { id: 'stage', name: 'Concerts, theater & film', group: 'City life', on: true, events: ['concert', 'theater', 'film', 'fireworks', 'parade', 'festival'], icon: 'note', color: '#b0568f', far: 6 },
   { id: 'culture', name: 'Museums, talks & campus', group: 'City life', on: false, events: ['museum', 'lecture', 'university'], icon: 'book', color: '#6f7fb8', far: 4 },
@@ -40,6 +42,7 @@ export const LAYERS: Layer[] = [
   { id: 'air-sensors', name: 'Weather & environment sensors', group: 'Nature', on: false, kinds: ['sensor'], events: ['water-quality', 'air-quality', 'earthquake'], icon: 'sensor', color: '#5f9a9a', far: 24, notSources: /count/ },
   { id: 'infra', name: 'Internet & radio', group: 'World', on: false, kinds: ['radio', 'satellite', 'place', 'other'], events: ['other'], icon: 'sensor', color: '#7a6fb0', far: 24, sources: /./ },
 ];
+for (let i = LAYERS.length; i--;) if (LAYERS[i].cities && !LAYERS[i].cities!.includes(CITY.id)) LAYERS.splice(i, 1);
 const eMap = new Map<string, Layer[]>(), vMap = new Map<string, Layer[]>();
 for (const l of LAYERS) { for (const k of l.kinds ?? []) eMap.set(k, [...(eMap.get(k) ?? []), l]); for (const k of l.events ?? []) vMap.set(k, [...(vMap.get(k) ?? []), l]); }
 const choose = (ls: Layer[] | undefined, src: string) => ls?.find((l) => (!l.sources || l.sources.test(src)) && (!l.notSources || !l.notSources.test(src)));

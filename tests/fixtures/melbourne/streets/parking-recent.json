@@ -1,0 +1,140 @@
+[
+ {
+  "kerbsideid": 23266,
+  "status_description": "Unoccupied",
+  "status_timestamp": "2026-12-03T23:26:31+00:00",
+  "lastupdated": "2026-12-04T01:15:01+00:00"
+ },
+ {
+  "kerbsideid": 18557,
+  "status_description": "Present",
+  "status_timestamp": "2026-12-04T06:23:05+00:00",
+  "lastupdated": "2026-12-04T06:31:02+00:00"
+ },
+ {
+  "kerbsideid": 51014,
+  "status_description": "Present",
+  "status_timestamp": "2026-12-04T05:27:06+00:00",
+  "lastupdated": "2026-12-04T06:31:02+00:00"
+ },
+ {
+  "kerbsideid": 70946,
+  "status_description": "Unoccupied",
+  "status_timestamp": "2026-12-04T05:39:00+00:00",
+  "lastupdated": "2026-12-04T06:31:02+00:00"
+ },
+ {
+  "kerbsideid": 23260,
+  "status_description": "Present",
+  "status_timestamp": "2026-12-03T08:48:24+00:00",
+  "lastupdated": "2026-12-04T01:15:01+00:00"
+ },
+ {
+  "kerbsideid": 23267,
+  "status_description": "Unoccupied",
+  "status_timestamp": "2026-12-03T23:48:27+00:00",
+  "lastupdated": "2026-12-04T01:15:01+00:00"
+ },
+ {
+  "kerbsideid": 23265,
+  "status_description": "Present",
+  "status_timestamp": "2026-12-04T01:09:10+00:00",
+  "lastupdated": "2026-12-04T01:15:01+00:00"
+ },
+ {
+  "kerbsideid": 18558,
+  "status_description": "Present",
+  "status_timestamp": "2026-12-04T04:20:59+00:00",
+  "lastupdated": "2026-12-04T06:31:02+00:00"
+ },
+ {
+  "kerbsideid": 18555,
+  "status_description": "Unoccupied",
+  "status_timestamp": "2026-12-04T05:52:06+00:00",
+  "lastupdated": "2026-12-04T06:31:02+00:00"
+ },
+ {
+  "kerbsideid": 51015,
+  "status_description": "Unoccupied",
+  "status_timestamp": "2026-12-04T06:26:59+00:00",
+  "lastupdated": "2026-12-04T06:31:02+00:00"
+ },
+ {
+  "kerbsideid": 51019,
+  "status_description": "Unoccupied",
+  "status_timestamp": "2026-12-04T05:43:34+00:00",
+  "lastupdated": "2026-12-04T06:31:02+00:00"
+ },
+ {
+  "kerbsideid": 51018,
+  "status_description": "Unoccupied",
+  "status_timestamp": "2026-12-04T06:01:51+00:00",
+  "lastupdated": "2026-12-04T06:31:02+00:00"
+ },
+ {
+  "kerbsideid": 51012,
+  "status_description": "Unoccupied",
+  "status_timestamp": "2026-12-04T06:19:01+00:00",
+  "lastupdated": "2026-12-04T06:31:02+00:00"
+ },
+ {
+  "kerbsideid": 70945,
+  "status_description": "Unoccupied",
+  "status_timestamp": "2026-12-04T04:27:30+00:00",
+  "lastupdated": "2026-12-04T06:31:02+00:00"
+ },
+ {
+  "kerbsideid": 70944,
+  "status_description": "Unoccupied",
+  "status_timestamp": "2026-12-04T06:09:45+00:00",
+  "lastupdated": "2026-12-04T06:31:02+00:00"
+ },
+ {
+  "kerbsideid": 70939,
+  "status_description": "Unoccupied",
+  "status_timestamp": "2026-12-03T23:20:00+00:00",
+  "lastupdated": "2026-12-04T01:15:01+00:00"
+ },
+ {
+  "kerbsideid": 23261,
+  "status_description": "Unoccupied",
+  "status_timestamp": "2026-12-04T00:48:36+00:00",
+  "lastupdated": "2026-12-04T01:15:01+00:00"
+ },
+ {
+  "kerbsideid": 23262,
+  "status_description": "Unoccupied",
+  "status_timestamp": "2026-12-04T00:25:25+00:00",
+  "lastupdated": "2026-12-04T01:15:01+00:00"
+ },
+ {
+  "kerbsideid": 23264,
+  "status_description": "Unoccupied",
+  "status_timestamp": "2026-12-03T22:41:42+00:00",
+  "lastupdated": "2026-12-04T01:15:01+00:00"
+ },
+ {
+  "kerbsideid": 18556,
+  "status_description": "Unoccupied",
+  "status_timestamp": "2026-12-04T06:25:57+00:00",
+  "lastupdated": "2026-12-04T06:31:02+00:00"
+ },
+ {
+  "kerbsideid": 51016,
+  "status_description": "Present",
+  "status_timestamp": "2026-12-04T06:03:05+00:00",
+  "lastupdated": "2026-12-04T06:31:02+00:00"
+ },
+ {
+  "kerbsideid": 70941,
+  "status_description": "Unoccupied",
+  "status_timestamp": "2026-12-04T06:16:49+00:00",
+  "lastupdated": "2026-12-04T06:31:02+00:00"
+ },
+ {
+  "kerbsideid": 70942,
+  "status_description": "Unoccupied",
+  "status_timestamp": "2026-12-04T06:14:06+00:00",
+  "lastupdated": "2026-12-04T06:31:02+00:00"
+ }
+]

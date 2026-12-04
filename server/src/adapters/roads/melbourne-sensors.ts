@@ -1,0 +1,188 @@
+import { cityDate, cityOffsetMs, defineAdapter, type AdapterContext } from '../../core/adapter.ts';
+import { inBounds, type Entity } from '../../../../shared/model.ts';
+import { readings } from '../env/_readings.ts';
+
+/**
+ * The City of Melbourne's street sensors, from its open data portal (Opendatasoft, CC BY 4.0): the pedestrian counting system
+ * and the in-ground sensors of its on-street parking bays. Both are asked for sums and filters (ODSQL) rather than raw rows.
+ */
+const ODS = 'https://data.melbourne.vic.gov.au/api/explore/v2.1/catalog/datasets', ATTR = '© City of Melbourne, CC BY 4.0';
+const MIN = 60e3, QUARTER = 15 * MIN, HOUR = 60 * MIN, DAY = 24 * HOUR;
+const WEEK = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const ods = (dataset: string, q: Record<string, string>) => `${ODS}/${dataset}/exports/json?${Object.entries(q).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')}`;
+const localHour = (t: number) => new Date(t + cityOffsetMs(t)).getUTCHours();
+const iso = (t: number) => new Date(t).toISOString().replace(/\.\d+Z$/, 'Z');
+/** 4:30 pm, in the city's clock; `half` false leaves off am/pm. */
+const clock = (t: number, half = true) => { const d = new Date(t + cityOffsetMs(t)), h = d.getUTCHours(), m = d.getUTCMinutes(); return `${h % 12 || 12}${m ? ':' + String(m).padStart(2, '0') : ''}${half ? (h < 12 ? ' am' : ' pm') : ''}`; };
+/** "4:30–4:45 pm", "11:45 am–12 pm" */
+export const span = (a: number, b: number) => { const pm = (t: number) => localHour(t) >= 12; return pm(a) === pm(b - 1) && pm(b) === pm(b - 1) ? `${clock(a, false)}–${clock(b)}` : `${clock(a)}–${clock(b)}`; };
+const weekday = (t: number) => WEEK[new Date(t + cityOffsetMs(t)).getUTCDay()];
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// Pedestrians
+
+/**
+ * The newest quarter-hour every minute of which is in the table, and the newest clock hour likewise. The table is loaded in
+ * batches about half an hour behind, cut at whatever minute the batch reached; rows exist only for minutes with a count.
+ */
+export function latestQuarter(newest: number): { quarter: [number, number]; hour: [number, number] } {
+  const q1 = Math.floor((newest + MIN) / QUARTER) * QUARTER, h1 = Math.floor(q1 / HOUR) * HOUR;
+  return { quarter: [q1 - QUARTER, q1], hour: [h1 - HOUR, h1] };
+}
+export interface Tally { total: number; one: number; two: number }
+/** Counts per sensor: minute rows, or rows already summed by the portal, have the same fields. */
+export function tally(rows: any[]): Map<number, Tally> {
+  const out = new Map<number, Tally>();
+  for (const r of rows ?? []) {
+    const id = +r.location_id; if (!Number.isFinite(id)) continue;
+    const o = out.get(id) ?? { total: 0, one: 0, two: 0 }; o.total += +r.total_of_directions || 0; o.one += +r.direction_1 || 0; o.two += +r.direction_2 || 0; out.set(id, o);
+  }
+  return out;
+}
+/** The usual count per sensor for one hour of the day: the mean over the same weekday in the last eight weeks, and on how many of them it counted. */
+export function usual(rows: any[], hour: number): Map<number, { mean: number; days: number }> {
+  return new Map((rows ?? []).filter((r) => +r.hourday === hour && Number.isFinite(+r.n)).map((r) => [+r.location_id, { mean: +r.n, days: +r.days || 0 }]));
+}
+
+export interface PedestrianInput { locations: any[]; alive: any[]; quarter: Map<number, Tally>; hour: Map<number, Tally>; usual?: Map<number, { mean: number; days: number }>; q: [number, number]; h: [number, number]; now: number }
+/**
+ * One entity per counting sensor that has counted anything in the table (about sixteen hours): the newest quarter-hour, both
+ * ways and each way, the newest clock hour, and what that hour usually sees on this weekday. A sensor with no rows in the
+ * quarter counted nobody; one with no rows in the whole table is left off the map rather than shown as empty.
+ */
+export function pedestrians({ locations, alive, quarter, hour, usual: base, q, h, now }: PedestrianInput): Entity[] {
+  const live = new Set((alive ?? []).map((r) => +r.location_id)), out: Entity[] = [], hours = span(h[0], h[1]), day = weekday(h[0]);
+  for (const l of locations ?? []) {
+    const id = +l.location_id, lat = +(l.latitude ?? l.location?.lat), lon = +(l.longitude ?? l.location?.lon);
+    if (!live.has(id) || String(l.status ?? 'A') !== 'A' || !inBounds(lat, lon)) continue;
+    const c = quarter.get(id) ?? { total: 0, one: 0, two: 0 }, hr = hour.get(id), u = base?.get(id), d1 = String(l.direction_1 ?? '').trim(), d2 = String(l.direction_2 ?? '').trim();
+    out.push({
+      id: `com-pedestrian-past-hour:${id}`, kind: 'sensor', source: 'com-pedestrian-past-hour', basis: 'observed', label: `Pedestrian counter, ${String(l.sensor_description ?? l.sensor_name ?? id).trim()}`,
+      lat: +lat.toFixed(5), lon: +lon.toFixed(5), t: q[1], expires: now + 40 * MIN,
+      props: {
+        readings: readings([
+          [span(q[0], q[1]), c.total, 'people'],
+          [d1 ? `Heading ${d1.toLowerCase()}` : 'One way', d1 || d2 ? c.one : undefined, 'people'],
+          [d2 ? `Heading ${d2.toLowerCase()}` : 'Other way', d1 || d2 ? c.two : undefined, 'people'],
+          [hours, hr ? hr.total : 0, 'people'],
+          // a mean over fewer than six of the eight weeks is not much of a usual
+          [`Usual, ${day}s ${hours}`, u && u.days >= 6 ? Math.round(u.mean) : undefined, 'people'],
+        ]),
+        status: `Counted by the minute and published in batches about half an hour later${/indoor/i.test(String(l.location_type)) ? '; indoors' : ''}`,
+        attribution: ATTR,
+      },
+    });
+  }
+  return out;
+}
+
+const PED = 'pedestrian-counting-system-past-hour-counts-per-minute';
+const sums = 'location_id,sum(total_of_directions) as total_of_directions,sum(direction_1) as direction_1,sum(direction_2) as direction_2';
+async function counts(ctx: AdapterContext, [a, b]: [number, number]) {
+  return tally(await ctx.json(ods(PED, { select: sums, where: `sensing_datetime >= date'${iso(a)}' and sensing_datetime < date'${iso(b)}'`, group_by: 'location_id' }), { timeoutMs: 30000 }));
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// Parking bays
+
+export interface Bay { kerbsideid: number; zone?: number; lat: number; lon: number }
+/**
+ * Occupancy per block: the bays of one road segment ("Exhibition Street between Little Collins Street and Bourke Street"),
+ * or, for bays the register does not place on a segment, of one parking zone (the number on the zone's signs). A bay counts
+ * only if its sensor has reported a change in the last day and its row came in the city's newest batch (`lastupdated` is the
+ * batch: rows behind a silent relay keep an older one); the others are counted as not reporting, and a block is left off
+ * the map unless at least half its bays report. The segment's place is the middle of all its sensor bays. Its time is the newest batch, which is when the states held.
+ */
+export function parking(sensors: any[], register: any[], recent: any[], now: number): Entity[] {
+  const seg = new Map<number, { id: number; name: string }>();
+  // the register's kerbside ids are text, a few of them not numbers ("7568N"); the sensors' are numbers
+  for (const b of register ?? []) if (/^\d+$/.test(String(b.kerbsideid ?? '')) && b.roadsegmentid != null) seg.set(+b.kerbsideid, { id: +b.roadsegmentid, name: String(b.roadsegmentdescription ?? '').trim() });
+  const state = new Map<number, { taken: boolean; t: number }>(), published = Math.max(0, ...(recent ?? []).map((r) => Date.parse(r.lastupdated)).filter(Number.isFinite));
+  for (const r of recent ?? []) {
+    const t = Date.parse(r.status_timestamp), up = Date.parse(r.lastupdated); if (!Number.isFinite(t) || now - t > DAY || !/^(present|unoccupied)$/i.test(String(r.status_description))) continue;
+    // rows behind a relay that has stopped keep their last state but drop out of the city's newest batch
+    if (Number.isFinite(up) && published - up > 30 * MIN) continue;
+    state.set(+r.kerbsideid, { taken: /present/i.test(r.status_description), t });
+  }
+  const groups = new Map<string, { name: string; lat: number; lon: number; n: number; taken: number; free: number; last: number }>();
+  for (const s of sensors ?? []) {
+    const k = +s.kerbsideid, lat = +(s.location?.lat ?? s.lat), lon = +(s.location?.lon ?? s.lon); if (!Number.isFinite(k) || !inBounds(lat, lon)) continue;
+    const sg = seg.get(k), key = sg ? `segment-${sg.id}` : s.zone_number != null ? `zone-${s.zone_number}` : ''; if (!key) continue;
+    const g = groups.get(key) ?? { name: sg?.name || `zone ${s.zone_number}`, lat: 0, lon: 0, n: 0, taken: 0, free: 0, last: 0 }, st = state.get(k);
+    g.lat += lat; g.lon += lon; g.n++; if (st) { st.taken ? g.taken++ : g.free++; g.last = Math.max(g.last, st.t); }
+    groups.set(key, g);
+  }
+  const out: Entity[] = [];
+  for (const [key, g] of groups) {
+    // one bay in twenty is not the block: a block is shown when at least half its sensors report
+    const on = g.taken + g.free; if (!on || on * 2 < g.n) continue;
+    out.push({
+      id: `com-parking-bay-sensors:${key}`, kind: 'parking', source: 'com-parking-bay-sensors', basis: 'observed', label: `Parking bays, ${g.name}`,
+      lat: +(g.lat / g.n).toFixed(5), lon: +(g.lon / g.n).toFixed(5), t: published || g.last, expires: now + 20 * MIN,
+      props: {
+        readings: readings([['Free', g.free, 'bays'], ['Occupied', g.taken, 'bays'], ['Not reporting', g.n - on, 'bays']]),
+        free: g.free, occupied: g.taken,
+        status: `In-ground sensors; ${on} of ${g.n} reported in the last day; last change ${clock(g.last)}`,
+        attribution: ATTR,
+      },
+    });
+  }
+  return out;
+}
+
+const SENSORS = 'on-street-parking-bay-sensors';
+let daily = { day: '', sensors: [] as any[], register: [] as any[] };
+let pedDay = { day: '', locations: [] as any[], usual: [] as any[] };
+
+export default defineAdapter([
+  {
+    /**
+     * The pedestrian counting system: about a hundred sensors on the city's streets and in its malls and stations, counting
+     * people each way by the minute. The table holds the last sixteen hours or so and is loaded about half an hour behind.
+     * Positions and directions come from the sensor list, the usual from the hourly history (com-pedestrian-hourly), both daily.
+     */
+    id: 'com-pedestrian-past-hour', intervalMs: 5 * MIN, staleAfterMs: 90 * MIN,
+    async poll(ctx) {
+      const now = Date.now(), today = cityDate(now);
+      const alive: any[] = await ctx.json(ods(PED, { select: 'location_id,max(sensing_datetime) as last', group_by: 'location_id' }), { timeoutMs: 30000 });
+      const newest = Math.max(0, ...alive.map((r) => Date.parse(r.last)).filter(Number.isFinite));
+      if (!newest || now - newest > 2 * HOUR) throw new Error(`pedestrian counts: newest minute ${newest ? Math.round((now - newest) / MIN) + ' min old' : 'missing'}`);
+      const { quarter, hour } = latestQuarter(newest);
+      if (pedDay.day !== today) {
+        const locations = await ctx.json(ods('pedestrian-counting-system-sensor-locations', {}), { timeoutMs: 30000 });
+        // the same weekday in each of the last eight weeks; the hourly table is a day behind, so today is not in it
+        const dates = Array.from({ length: 8 }, (_, i) => cityDate(now - (i + 1) * 7 * DAY));
+        const base = await ctx.json(ods('pedestrian-counting-system-monthly-counts-per-hour', {
+          select: 'location_id,hourday,avg(pedestriancount) as n,count(*) as days', where: dates.map((d) => `sensing_date = date'${d}'`).join(' or '), group_by: 'location_id,hourday',
+        }), { timeoutMs: 60000 });
+        if (!Array.isArray(locations) || !locations.length) throw new Error('pedestrian counts: no sensor locations');
+        pedDay = { day: today, locations, usual: Array.isArray(base) ? base : [] };
+      }
+      const [q, h] = await Promise.all([counts(ctx, quarter), counts(ctx, hour)]);
+      ctx.setEntities(pedestrians({ locations: pedDay.locations, alive, quarter: q, hour: h, usual: usual(pedDay.usual, localHour(hour[0])), q: quarter, h: hour, now }));
+    },
+  },
+  {
+    /**
+     * In-ground sensors in about six thousand on-street parking bays, each reporting when a car arrives or leaves. The city
+     * republishes the table every few minutes; about half the sensors have not reported for a day or more. Shown per block, as
+     * how many bays are free, never bay by bay.
+     */
+    id: 'com-parking-bay-sensors', intervalMs: 5 * MIN, staleAfterMs: 30 * MIN,
+    async poll(ctx) {
+      const now = Date.now(), today = cityDate(now);
+      if (daily.day !== today) {
+        const [sensors, register] = await Promise.all([
+          ctx.json(ods(SENSORS, { select: 'kerbsideid,zone_number,location' }), { timeoutMs: 60000 }),
+          ctx.json(ods('on-street-parking-bays', { select: 'kerbsideid,roadsegmentid,roadsegmentdescription', where: 'kerbsideid is not null' }), { timeoutMs: 60000 }),
+        ]);
+        if (!Array.isArray(sensors) || !sensors.length) throw new Error('parking sensors: empty sensor list');
+        daily = { day: today, sensors, register: Array.isArray(register) ? register : [] };
+      }
+      const recent: any[] = await ctx.json(ods(SENSORS, { select: 'kerbsideid,status_description,status_timestamp,lastupdated', where: 'status_timestamp >= now(hours=-24)' }), { timeoutMs: 60000 });
+      const published = Math.max(0, ...recent.map((r) => Date.parse(r.lastupdated)).filter(Number.isFinite));
+      if (!published || now - published > 30 * MIN) throw new Error(`parking sensors: table last republished ${published ? Math.round((now - published) / MIN) + ' min ago' : 'never'}`);
+      ctx.setEntities(parking(daily.sensors, daily.register, recent, now));
+    },
+  },
+], 'melbourne');

@@ -1,0 +1,110 @@
+[
+ {
+  "location_id": 3,
+  "hourday": 14,
+  "n": 1687.25,
+  "days": 8
+ },
+ {
+  "location_id": 3,
+  "hourday": 15,
+  "n": 1962.25,
+  "days": 8
+ },
+ {
+  "location_id": 3,
+  "hourday": 16,
+  "n": 2175.875,
+  "days": 8
+ },
+ {
+  "location_id": 5,
+  "hourday": 14,
+  "n": 1323.875,
+  "days": 8
+ },
+ {
+  "location_id": 5,
+  "hourday": 15,
+  "n": 1568.25,
+  "days": 8
+ },
+ {
+  "location_id": 5,
+  "hourday": 16,
+  "n": 1697.5,
+  "days": 8
+ },
+ {
+  "location_id": 9,
+  "hourday": 14,
+  "n": 656.0,
+  "days": 8
+ },
+ {
+  "location_id": 9,
+  "hourday": 15,
+  "n": 916.125,
+  "days": 8
+ },
+ {
+  "location_id": 9,
+  "hourday": 16,
+  "n": 1366.125,
+  "days": 8
+ },
+ {
+  "location_id": 11,
+  "hourday": 14,
+  "n": 116.25,
+  "days": 8
+ },
+ {
+  "location_id": 11,
+  "hourday": 15,
+  "n": 134.5,
+  "days": 8
+ },
+ {
+  "location_id": 11,
+  "hourday": 16,
+  "n": 150.75,
+  "days": 8
+ },
+ {
+  "location_id": 12,
+  "hourday": 14,
+  "n": 283.625,
+  "days": 8
+ },
+ {
+  "location_id": 12,
+  "hourday": 15,
+  "n": 293.875,
+  "days": 8
+ },
+ {
+  "location_id": 12,
+  "hourday": 16,
+  "n": 319.0,
+  "days": 8
+ },
+ {
+  "location_id": 14,
+  "hourday": 14,
+  "n": 397.25,
+  "days": 8
+ },
+ {
+  "location_id": 14,
+  "hourday": 15,
+  "n": 602.625,
+  "days": 8
+ },
+ {
+  "location_id": 14,
+  "hourday": 16,
+  "n": 781.0,
+  "days": 8
+ }
+]

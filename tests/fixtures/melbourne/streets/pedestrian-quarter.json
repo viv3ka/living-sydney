@@ -1,0 +1,38 @@
+[
+ {
+  "location_id": 3,
+  "total_of_directions": 518,
+  "direction_1": 232,
+  "direction_2": 286
+ },
+ {
+  "location_id": 5,
+  "total_of_directions": 487,
+  "direction_1": 224,
+  "direction_2": 263
+ },
+ {
+  "location_id": 9,
+  "total_of_directions": 298,
+  "direction_1": 250,
+  "direction_2": 48
+ },
+ {
+  "location_id": 11,
+  "total_of_directions": 86,
+  "direction_1": 56,
+  "direction_2": 30
+ },
+ {
+  "location_id": 12,
+  "total_of_directions": 229,
+  "direction_1": 129,
+  "direction_2": 100
+ },
+ {
+  "location_id": 14,
+  "total_of_directions": 252,
+  "direction_1": 215,
+  "direction_2": 37
+ }
+]

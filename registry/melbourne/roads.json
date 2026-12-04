@@ -5,27 +5,23 @@
     "provider": "City of Melbourne",
     "category": "parking",
     "docs": "https://data.melbourne.vic.gov.au/explore/dataset/on-street-parking-bay-sensors/information/",
-    "endpoint": "https://data.melbourne.vic.gov.au/api/explore/v2.1/catalog/datasets/on-street-parking-bay-sensors/records?limit=100 (or /exports/json for all 6,324 rows in one call)",
+    "endpoint": "https://data.melbourne.vic.gov.au/api/explore/v2.1/catalog/datasets/on-street-parking-bay-sensors/exports/json: every 5 min, select=kerbsideid,status_description,status_timestamp,lastupdated where status_timestamp >= now(hours=-24); daily, select=kerbsideid,zone_number,location for every sensor. Joined daily to https://data.melbourne.vic.gov.au/api/explore/v2.1/catalog/datasets/on-street-parking-bays/exports/json (select=kerbsideid,roadsegmentid,roadsegmentdescription) to group bays by block",
     "dataType": "JSON records: kerbsideid (int), zone_number (int), status_description (Present | Unoccupied), status_timestamp and lastupdated (ISO UTC), location {lat, lon}",
     "coverage": "City of Melbourne (CBD, Southbank, Docklands, Carlton, North and West Melbourne): 6,324 in-ground sensors",
     "auth": "none",
     "pricing": "free",
     "rateLimit": "Opendatasoft Explore API v2.1 without a key: 10,000 calls a day per client (X-RateLimit-Limit 10000, reset at 00:00 UTC); records endpoint pages 100 rows, exports have no cap",
-    "updateFrequency": "dataset republished every few minutes (lastupdated 6 s before one fetch); individual bays change as cars come and go",
+    "updateFrequency": "republished in batches every few minutes; lastupdated is the batch a row came in, not a per-bay heartbeat: at 06:33 UTC 4,931 of 6,324 rows carried the newest batch time, the rest older ones (235 rows last came on 10 November), rows behind a relay that has stopped",
     "observedLatency": "newest status_timestamp 2.5 min before the fetch; 1,947 bays changed in the past hour, 3,148 in the past day, the rest older (the oldest 2022)",
     "license": "CC BY 4.0 (each dataset's metadata: license 'CC BY', license_url creativecommons.org/licenses/by/4.0); attribute City of Melbourne",
     "class": "live",
-    "status": "verified",
+    "status": "integrated",
     "tested": {
       "at": "2026-12-04",
-      "result": "HTTP 200; 6,324 records (2,841 Present, 3,483 Unoccupied) at 16:13 AEDT; aggregate queries (group_by, count, where status_timestamp >= now(hours=-1)) work."
+      "result": "HTTP 200; 6,324 records (2,841 Present, 3,483 Unoccupied) at 16:13 AEDT; aggregate queries (group_by, count, where status_timestamp >= now(hours=-1)) work. Adapter run on port 8822 at 06:43 UTC: ok, 237 blocks (190 road segments, 47 parking zones) from 2,967 bays reporting, 1,516 free and 1,451 occupied; newest batch 06:43 UTC. Before the half-reporting rule the same data gave 262 blocks."
     },
-    "limitations": "About half the sensors have not reported for a day or more (relay outages, removed bays): show a bay's state only when its status_timestamp is recent. Restrictions and prices are in other datasets (on-street-car-park-bay-restrictions, joined by kerbsideid or zone). Occupancy of a bay is not personal data, but no plate or duration is given either.",
-    "replaces": [
-      "tfnsw-carpark-api"
-    ],
-    "match": "partial",
-    "adapterWork": "New adapter: one export call every 2-5 min; aggregate to occupancy per block or street segment (or draw bays as dots coloured by state), counting only bays reported within the last few hours. Fits the parking layer as a gauge per zone."
+    "limitations": "About half the sensors have not reported for a day or more (relay outages, removed bays). The adapter counts a bay only if its status changed in the last day and its row came in the newest batch, groups bays per road segment (the bay register's roadsegmentdescription, e.g. 'Exhibition Street between Little Collins Street and Bourke Street') or, for bays the register does not place, per parking zone, and shows a block only when at least half its bays report: free and occupied counts and a ring for the share free, never bay by bay. The register's kerbsideid is text, a few not numbers ('7568N'). Restrictions and prices are in other datasets (on-street-car-park-bay-restrictions). Occupancy of a bay is not personal data, and no plate or duration is given.",
+    "adapter": "server/src/adapters/roads/melbourne-sensors.ts"
   },
   {
     "id": "com-pedestrian-hourly",
@@ -43,15 +39,13 @@
     "observedLatency": "complete through 2 December; 3 December held only hours 0-3 when read at 16:13 AEDT on 4 December (about a day behind)",
     "license": "CC BY 4.0 (each dataset's metadata: license 'CC BY', license_url creativecommons.org/licenses/by/4.0); attribute City of Melbourne",
     "class": "historical",
-    "status": "verified",
+    "status": "integrated",
     "tested": {
       "at": "2026-12-04",
-      "result": "HTTP 200; group_by sensing_date gave 2,222 rows and 982,869 people on 2 December, 920,238 on 1 December."
+      "result": "HTTP 200; group_by sensing_date gave 2,222 rows and 982,869 people on 2 December, 920,238 on 1 December. The usual query (eight Fridays, avg and count per location_id and hourday) gave 2,352 rows in one call."
     },
-    "limitations": "A day behind: a baseline, not a live layer.",
-    "replaces": [],
-    "match": "new",
-    "adapterWork": "Baseline for com-pedestrian-past-hour: once a day, the mean count per sensor, weekday and hour over the last eight weeks, via an aggregate query rather than downloading rows."
+    "limitations": "A day behind: a baseline, not a live layer. The usual is the mean of avg(pedestriancount) with count(*) as days over the eight same weekdays before today, one aggregate query of about 2,400 rows; it is shown only when at least six of the eight days have a count for that hour, and public holidays among them are not left out.",
+    "adapter": "com-pedestrian-past-hour (server/src/adapters/roads/melbourne-sensors.ts): once a day, the mean count per sensor and hour of the same weekday over the last eight weeks, shown as the usual beside the newest hour"
   },
   {
     "id": "com-pedestrian-past-hour",
@@ -59,25 +53,23 @@
     "provider": "City of Melbourne",
     "category": "counts",
     "docs": "https://data.melbourne.vic.gov.au/explore/dataset/pedestrian-counting-system-past-hour-counts-per-minute/information/",
-    "endpoint": "https://data.melbourne.vic.gov.au/api/explore/v2.1/catalog/datasets/pedestrian-counting-system-past-hour-counts-per-minute/records?order_by=sensing_datetime%20desc&limit=100; sensor positions from https://data.melbourne.vic.gov.au/api/explore/v2.1/catalog/datasets/pedestrian-counting-system-sensor-locations/records",
+    "endpoint": "https://data.melbourne.vic.gov.au/api/explore/v2.1/catalog/datasets/pedestrian-counting-system-past-hour-counts-per-minute/exports/json, asked for sums: every 5 min, max(sensing_datetime) per location_id, then sum(total_of_directions), sum(direction_1), sum(direction_2) per location_id for the newest complete quarter-hour and the newest complete clock hour; sensor positions and directions daily from https://data.melbourne.vic.gov.au/api/explore/v2.1/catalog/datasets/pedestrian-counting-system-sensor-locations/exports/json",
     "dataType": "JSON records: location_id, sensing_datetime (ISO UTC, minute), sensing_date, sensing_time (local HH:MM), direction_1, direction_2, total_of_directions. Locations dataset: location_id, sensor_description, sensor_name, installation_date, status (A active), direction_1/2 (North, South...), latitude, longitude",
     "coverage": "99 sensors reporting in the window, 134 sites listed, City of Melbourne",
     "auth": "none",
     "pricing": "free",
     "rateLimit": "Opendatasoft Explore API v2.1 without a key: 10,000 calls a day per client (X-RateLimit-Limit 10000, reset at 00:00 UTC); records endpoint pages 100 rows, exports have no cap",
     "updateFrequency": "'updated every 15 minutes' (dataset description); the table held 13:55-04:25 UTC, about 15 hours, 31,018 rows",
-    "observedLatency": "newest minute 48 min before the fetch (04:25 UTC read at 05:13 UTC)",
+    "observedLatency": "the newest minute stayed 05:55 UTC from 06:13 to 06:30 UTC; at 06:38 the newest complete quarter ended 06:00 UTC: loaded in batches, 40-55 minutes behind",
     "license": "CC BY 4.0 (each dataset's metadata: license 'CC BY', license_url creativecommons.org/licenses/by/4.0); attribute City of Melbourne",
     "class": "live",
-    "status": "verified",
+    "status": "integrated",
     "tested": {
       "at": "2026-12-04",
-      "result": "HTTP 200; newest sensing_datetime 2026-12-04T04:25Z, 99 distinct sensors; minute rows exist only when someone passed."
+      "result": "HTTP 200; newest sensing_datetime 2026-12-04T04:25Z, 99 distinct sensors; minute rows exist only when someone passed. Adapter run on port 8822, 06:38-06:44 UTC: ok, 99 counters, newest complete quarter 4:45-5 pm (ending 06:00 UTC); Melbourne Central 561 people in it, 2,176 from 4 to 5 pm against a usual of 2,176 for Fridays."
     },
-    "limitations": "Not real time: about three quarters of an hour behind. Rows exist only for minutes with a count, so a missing minute is zero, not a gap. The description warns that sensors 67, 68 and 69 duplicate rows (a 2020 note still shown). Pedestrian.melbourne.vic.gov.au draws the same counts.",
-    "replaces": [],
-    "match": "new",
-    "adapterWork": "New adapter: every 15 min, sum the newest complete quarter-hour per location_id, join to the sensor locations (fetched daily), show each sensor as a gauge (people per hour, both directions) and compare with the same hour in the hourly history (com-pedestrian-hourly) for an unusually busy or quiet street."
+    "limitations": "Not real time: about three quarters of an hour behind, loaded in batches cut at any minute, so the adapter shows the newest quarter-hour and clock hour the table holds every minute of. Rows exist only for minutes with a count, so a missing minute is zero, not a gap; a sensor with no rows in the whole table (about sixteen hours) is left off the map. The description warns that sensors 67, 68 and 69 duplicate rows (a 2020 note still shown); 2 of 2,868 sensor-minutes were doubled on 4 December, and sums include them. Sensor names are the City's own and some are building addresses where a counter is mounted (e.g. '368 Elizabeth Street'). Pedestrian.melbourne.vic.gov.au draws the same counts.",
+    "adapter": "server/src/adapters/roads/melbourne-sensors.ts"
   },
   {
     "id": "com-transport-activity-counts",
