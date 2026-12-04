@@ -37,6 +37,7 @@ on one machine without touching each other.
 | Registry reports | `registry/<id>/_status.json`, `registry/<id>/DATA_SOURCES.md` | `CITY=<id> npm run registry` | yes |
 | Sea-temperature normals | `shared/sea-normals/<id>.json` | `CITY=<id> npx tsx tools/sea-normals.ts` | yes |
 | Bake rules | `tools/bake/cities/<id>.py` | hand | yes |
+| Share card and dusk poster | `web/media/<id>/social.jpg` (1280 by 640, lettered), `web/media/<id>/poster.jpg`, served at `media/` | rendered from the baked city | yes |
 | Pin of the packed city | `deploy/cities/<id>.env` | `CITY=<id> tools/pack-city.sh` | yes |
 | Caddy route (not Sydney's) | `deploy/caddy/<id>.caddy` | hand | yes |
 | Baked city | `web/public/<id>/city/`, served at `city/` | `CITY=<id> npm run bake`, or `tools/get-city.sh` | no |
@@ -157,7 +158,10 @@ for in what it prints, and what to check before the first deploy of this layout.
 3. **Tests.** Guard tests of the city's own places with `CITY.id === '<id>'`. Add the id to `PUBLIC` in `tests/city.test.ts` when
    the city goes public, so that every source it loads must have a record. Run `CITY=<id> npm test`.
 4. **Bake.** `tools/bake/cities/<id>.py` (`tools/bake/cities/__init__.py` lists what it may set), then `CITY=<id> npm run bake`.
-5. **Deploy.** Copy the `melbourne` service in `compose.yaml` under the new id: its own `profiles`, `build.args.CITY`, `image`
+5. **Share card.** `web/media/<id>/social.jpg` and `poster.jpg`, rendered from the city's own bake: a link preview shows the
+   card, and the page falls back to the poster where it cannot run. A test fails until both exist, so that no city goes out
+   under another's picture. Set `blurb` in the definition to what the preview may truthfully say.
+6. **Deploy.** Copy the `melbourne` service in `compose.yaml` under the new id: its own `profiles`, `build.args.CITY`, `image`
    (`living-<id>`), `CITY`, `PUBLIC_URL` variable, history volume (also listed under `volumes:`), loopback port and
    `web/public/<id>` mount. Then pack, add the route and deploy as above.
 
