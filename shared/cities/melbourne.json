@@ -16,6 +16,7 @@
   "airport": { "name": "Melbourne Airport", "icao": "YMML", "lat": -37.6733, "lon": 144.8433, "elevationM": 132, "runways": [] },
   "radioGrid": "QF22",
   "nemRegion": "VIC1",
+  "fireDistrict": "Central",
   "credits": [
     "Aircraft: ", ["adsb.fi", "https://adsb.fi/"], " and ", ["adsb.lol", "https://adsb.lol/"], " (ODbL). Weather: ", ["Open-Meteo", "https://open-meteo.com/"],
     " (CC BY 4.0). Electricity: ", ["AEMO", "https://aemo.com.au/"], ". Code: based on ",
