@@ -1,5 +1,5 @@
 import { defineConfig } from 'vite';
-import { createReadStream, existsSync, readFileSync } from 'node:fs';
+import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('.', import.meta.url)), shared = join(root, '../shared/cities');
@@ -7,7 +7,9 @@ const root = fileURLToPath(new URL('.', import.meta.url)), shared = join(root, '
 // shared/cities/chosen.ts, which reads the definition at run time on the server, so the page carries its own city and no other.
 const id = process.env.CITY || 'sydney', file = join(shared, id + '.json');
 if (!/^[a-z][a-z0-9-]*$/.test(id) || !existsSync(file)) throw new Error(`CITY=${id}: there is no shared/cities/${id}.json`);
-const city = JSON.parse(readFileSync(file, 'utf8')) as { name: string; region: string; place: string };
+const city = JSON.parse(readFileSync(file, 'utf8')) as { name: string; region: string; place: string; blurb?: string };
+// what a link preview shows is each city's own: its share card and dusk poster (web/media/<id>/), served at media/
+const media = join(root, 'media', id);
 const chosen = join(shared, 'chosen.ts');
 export default defineConfig({
   root,
@@ -24,7 +26,14 @@ export default defineConfig({
   }, {
     // the page's title, description and loading text come from the city's definition
     name: 'city-names',
-    transformIndexHtml: (html) => html.replaceAll('%CITY_NAME%', city.name).replaceAll('%CITY_REGION%', city.region).replaceAll('%CITY_PLACE%', city.place),
+    transformIndexHtml: (html) => html.replaceAll('%CITY_NAME%', city.name).replaceAll('%CITY_REGION%', city.region).replaceAll('%CITY_PLACE%', city.place)
+      .replaceAll('%CITY_BLURB%', city.blurb ?? 'everything that moves, where it really is.'),
+  }, {
+    name: 'city-media',
+    generateBundle() { if (existsSync(media)) for (const f of readdirSync(media)) this.emitFile({ type: 'asset', fileName: 'media/' + f, source: readFileSync(join(media, f)) }); },
+    configureServer(s) {
+      s.middlewares.use('/media', (req, res, next) => { const p = join(media, (req.url ?? '').split('?')[0]); if (p.startsWith(media) && existsSync(p) && statSync(p).isFile()) createReadStream(p).pipe(res); else next(); });
+    },
   }, {
     name: 'city-gz',
     configureServer(s) {

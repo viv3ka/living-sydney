@@ -44,6 +44,7 @@
     "AWK", "TMN", "FDX", "UPS", "GTI", "PAC", "CKS", "AHK", "SQC"
   ],
   "form": "City form is OpenStreetMap and Overture footprints and heights on New South Wales’s 5 m elevation model, with the Opera House and Harbour Bridge modelled by hand",
+  "blurb": "trains, buses, ferries and planes moving where they really are.",
   "searchHint": "Try “Opera House”, “Circular Quay”, “QFA”, “Route 333” or “tide”.",
   "credits": [
     "City form: © ", ["OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"], ", Overture Maps Foundation. Aircraft: ",

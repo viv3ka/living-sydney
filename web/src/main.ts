@@ -19,10 +19,10 @@ import { h, hourIn } from './ui/dom.ts';
 const boot = document.querySelector('.boot') as HTMLElement, ink = boot.querySelector('.ink') as SVGPathElement;
 const prog = (s: string, k: number) => { boot.querySelector('p')!.textContent = s; ink.style.strokeDashoffset = String(1 - Math.min(1, k)); };
 prog('Laying out the streets', 0.06);
-/** Shown when the city cannot run here: the film, and a way to try anyway. */
+/** Shown when the city cannot run here: the city at dusk, and a way to try anyway. */
 function fallback(why: string, retry: boolean): never {
-  const f = h('div', { class: 'fall' }, h('video', { src: 'media/preview.mp4', poster: 'media/poster.jpg', autoplay: true, muted: true, loop: true, playsInline: true }), h('div', {}, h('h1', {}, CITY.name), h('p', {}, why), retry ? h('button', { onclick: () => { try { sessionStorage.setItem('lb.force', '1'); sessionStorage.removeItem('lb.lost'); } catch { /* ignore */ } location.reload(); } }, 'Try it anyway') : null));
-  f.querySelector('video')!.muted = true; document.body.append(f); boot.remove(); (window as any).lb = { fallback: why }; throw new Error(why);
+  const f = h('div', { class: 'fall' }, h('img', { src: 'media/poster.jpg', alt: `${CITY.name} at dusk` }), h('div', {}, h('h1', {}, CITY.name), h('p', {}, why), retry ? h('button', { onclick: () => { try { sessionStorage.setItem('lb.force', '1'); sessionStorage.removeItem('lb.lost'); } catch { /* ignore */ } location.reload(); } }, 'Try it anyway') : null));
+  document.body.append(f); boot.remove(); (window as any).lb = { fallback: why }; throw new Error(why);
 }
 const sess = (k: string) => { try { return sessionStorage.getItem('lb.' + k); } catch { return null; } };
 if (+(sess('lost') ?? 0) >= 2 && !sess('force')) fallback('This device ran out of graphics memory. Here is a short film of the city instead.', true);

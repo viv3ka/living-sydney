@@ -47,6 +47,7 @@
   "transit": "Transport Victoria",
   "nemRegion": "VIC1",
   "fireDistrict": "Central",
+  "blurb": "planes and ships moving where they really are, with the weather, the tide and the city’s own street counters. Trams and trains are on their way.",
   "searchHint": "Try “Flinders Street”, “St Kilda”, “QFA” or “beach”.",
   "credits": [
     "City form: © ", ["OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"], ", Overture Maps Foundation, ",

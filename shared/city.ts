@@ -58,6 +58,8 @@ export interface City {
   fireDistrict?: string;
   /** Public transport operator, as people would name it. */
   transit?: string;
+  /** What a link preview says after "A living, real-time miniature of <region>:". Say only what is live. */
+  blurb?: string;
   /** Airlines and cargo carriers with services through the airport, by ICAO code: the only aircraft shown when a source says
    *  nothing of owners or privacy flags (adsb.lol). Leave out any operator that also flies ambulance, police or military work
    *  (Pel-Air and Toll Aviation, for two). */

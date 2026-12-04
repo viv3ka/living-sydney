@@ -123,6 +123,10 @@ describe('renderer portability', () => {
   const dir = ROOT + 'web/src/', src = (readdirSync(dir, { recursive: true }) as string[]).filter((f) => f.endsWith('.ts')).map((f) => readFileSync(dir + f, 'utf8')).join('\n');
   it('avoids shader features that Direct3D emulates slowly or inexactly', () => { expect(src).not.toMatch(/flat varying/); expect(src).not.toMatch(/exp2\(/); });
   it('keeps the default display mode free of extra passes', async () => { const { MODES } = await import('../web/src/engine/modes.ts'); expect(MODES.default).toEqual({ id: 'default', edges: null, overlay: false, mono: false }); for (const [id, m] of Object.entries(MODES)) { expect(m.id).toBe(id); if (m.edges) { for (const c of [...m.edges.line, ...m.edges.back]) { expect(c).toBeGreaterThanOrEqual(0); expect(c).toBeLessThanOrEqual(1); } expect(m.edges.keep).toBeLessThan(1); } } });
+  it('gives every city its own share card and dusk poster, and no city another\'s', () => {
+    for (const f of readdirSync(ROOT + 'shared/cities').filter((f) => f.endsWith('.json'))) for (const m of ['social.jpg', 'poster.jpg']) expect(existsSync(`${ROOT}web/media/${f.replace('.json', '')}/${m}`), `${f}: ${m}`).toBe(true);
+    expect(existsSync(ROOT + 'web/static/media'), 'media shared by every city').toBe(false);
+  });
   it('asks for nothing by a path from the site root, so it can be served under one', () => { expect(src + readFileSync(ROOT + 'web/index.html', 'utf8')).not.toMatch(/[\x27"`(=]\/(api|city|media|assets|icon)\b/); });
   it('orders quality tiers sensibly', async () => { const { SETTINGS, TIERS } = await import('../web/src/engine/device.ts'); for (let i = 1; i < TIERS.length; i++) { const a = SETTINGS[TIERS[i - 1]], b = SETTINGS[TIERS[i]]; expect(b.maxPx).toBeGreaterThan(a.maxPx); expect(b.city).toBeGreaterThan(a.city); expect(b.budget).toBeGreaterThan(a.budget); } expect(SETTINGS.high.refl && SETTINGS.high.ao).toBe(true); });
 });
