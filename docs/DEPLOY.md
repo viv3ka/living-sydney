@@ -11,35 +11,55 @@ needs no certificates on the machine.
 | Memory | 120 to 230 MB (360 MB in the first minute) | 120 MB | 155 MB |
 | Outbound | ~0 | 9 Mbps | 22 MB each, once (cached by Cloudflare afterward) |
 
-Disk: 400 MB image, 206 MB city, up to 350 MB of history (48 h of frames, 30 days of events). A viewer streams about 10 MB an hour.
-**1 vCPU and 1 GB is enough. 2 vCPU and 4 GB is comfortable.**
+The table was measured on Living Boston, which ran three times as many sources. Sydney's server, with 51 sources and the map out to
+Katoomba, held 435 MB in its first seconds and 270 MB a minute later (4 December 2026); it has not been load-tested.
+
+Disk: 400 MB image, 407 MB city (381 MB packed, needed twice over while it unpacks), up to 350 MB of history (48 h of frames, 30 days
+of events). A viewer streams about 10 MB an hour. The image is built on the server; the build step peaked near 320 MB on a Mac, and
+installing the packages there is unmeasured.
+**1 vCPU and 1 GB is enough. 2 GB is comfortable**, since an update builds the new image while the old one is still serving.
 
 Rendering happens in the visitor's browser, so picture quality does not depend on the server. What a bigger server or a CDN buys is
 faster first loads for many visitors at once: put Cloudflare in front and the tiles are served from its edge.
 
 ## Server
 
-**OVHcloud US VPS-1**, Ubuntu 24.04, a US East data center if offered: 2 vCores, 4 GB RAM, 40 GB NVMe, 500 Mbps, unlimited traffic,
-from $4.54 a month as listed on 30 November 2026 (the lowest price may need a term commitment). Alternative with hourly billing and no commitment:
-DigitalOcean Basic, 1 vCPU, 1 GB, 1 TB transfer, $6, or 2 GB for $12. Any Ubuntu or Debian machine works.
+**Vultr Cloud Compute, Sydney region**, Ubuntu 24.04 LTS, billed by the hour with no commitment. From Vultr's plan list on
+4 December 2026, in US dollars before tax:
+
+| Plan | | A month | An hour |
+|---|---|---|---|
+| `vc2-1c-2gb` (regular) | 1 vCPU, 2 GB, 55 GB SSD, 2 TB transfer | $10 | $0.014 |
+| `vhp-1c-2gb-amd` (high performance) | 1 vCPU, 2 GB, 50 GB NVMe, 3 TB transfer | $12 | $0.016 |
+| `vc2-1c-1gb` (regular) | 1 vCPU, 1 GB, 25 GB SSD, 1 TB transfer | $5 | $0.007 |
+
+Sydney keeps the server close to both its visitors and the New South Wales feeds it polls. Add your SSH key when you create it:
+Vultr's images log in as `root`. Any Ubuntu or Debian machine works; where the login is another user, use it in place of `root`
+below and run `setup.sh` with `sudo`.
 
 ## Steps
 
 1. Create the server with your SSH key, then set it up once:
    ```sh
-   scp deploy/setup.sh ubuntu@SERVER_IP: && ssh -t ubuntu@SERVER_IP 'sudo sh setup.sh'
+   scp deploy/setup.sh root@SERVER_IP: && ssh root@SERVER_IP 'sh setup.sh'
    ```
+   It installs Docker, closes every port but SSH, turns off password logins once it finds your key, adds 1 GB of swap and
+   switches on automatic security updates.
 2. Put the domain on Cloudflare (Free plan): add the site, then change the name servers at your registrar to the two it shows.
 3. Cloudflare dashboard, **Zero Trust → Networks → Tunnels → Create a tunnel → Cloudflared**. Name it, choose Docker, and copy the
    token (the long string after `--token`). Add a public hostname: your domain or subdomain, type `HTTP`, URL `app:8787`.
    Cloudflare creates the DNS record.
 4. On your machine, in the repository:
    ```sh
-   cp .env.example .env          # set PUBLIC_URL=https://your.domain and TRUST_PROXY=cloudflare
+   cp .env.example .env.production   # the server's settings, kept apart from your own machine's .env
    echo 'TUNNEL_TOKEN=paste-it-here' > .env.tunnel
-   deploy/push.sh ubuntu@SERVER_IP
+   tools/pack-city.sh                # after a bake: packs the city into release/ and pins it in deploy/city.env (commit the pin)
+   deploy/push.sh root@SERVER_IP
    ```
-   `push.sh` deploys the last commit, so run it again to update.
+   In `.env.production` set `PUBLIC_URL=https://your.domain`, `TRUST_PROXY=cloudflare` and `AIRCRAFT_PROVIDER=adsb.lol` (adsb.fi's
+   licence is for personal use, not a public site), and give the server its own `TFNSW_API_KEY`: Transport for NSW limits each key,
+   so two servers sharing one will both run short. `push.sh` deploys the last commit, so run it again to update; the city is sent
+   only when the server lacks the pinned version.
 5. Cloudflare dashboard, for the domain:
    - **Caching → Cache Rules**: when URI path *starts with* `/city/` or `/assets/` or `/media/` or `/api/history/block`:
      Eligible for cache, Edge TTL *Use cache-control header*.
@@ -52,7 +72,7 @@ Check it: `curl -sN -H 'accept-encoding: gzip' https://your.domain/api/stream --
 ### Without Cloudflare
 
 Point an A record at the server, open ports 80 and 443 (`sudo ufw allow 80,443/tcp`), set `SITE=your.domain` and
-`TRUST_PROXY=proxy` in `.env`, and run `deploy/push.sh ubuntu@SERVER_IP caddy`.
+`TRUST_PROXY=proxy` in `.env.production`, and run `deploy/push.sh root@SERVER_IP caddy`.
 
 ## Day to day
 
@@ -60,11 +80,11 @@ Point an A record at the server, open ports 80 and 443 (`sudo ufw allow 80,443/t
 |---|---|
 | Logs | `docker compose logs -f app` (rotated at 5 × 10 MB; a status line every 10 minutes; visitor addresses are never logged) |
 | Health | `curl localhost:8787/api/health` |
-| Update | commit, then `deploy/push.sh ubuntu@SERVER_IP` |
+| Update | commit, then `deploy/push.sh root@SERVER_IP` |
 | Roll back | `git checkout <commit>` and push again |
-| Back up history | `docker run --rm -v living-boston_data:/d -v "$PWD":/b alpine tar czf /b/history.tgz -C /d .` (stop the app first) |
-| Allow more viewers | `MAX_CLIENTS=1500` in `.env`, then push. The default is 400, the largest audience measured. Past the cap a visitor still gets the city and waits for a live seat. |
-| Switch a source off | `DISABLE_ADAPTERS=^ioda$,^passio` in `.env`, then push |
+| Back up history | `docker run --rm -v living-sydney_data:/d -v "$PWD":/b alpine tar czf /b/history.tgz -C /d .` (stop the app first) |
+| Allow more viewers | `MAX_CLIENTS=1500` in `.env.production`, then push. The default is 400, the largest audience measured. Past the cap a visitor still gets the city and waits for a live seat. |
+| Switch a source off | `DISABLE_ADAPTERS=^ioda$,^osm-` in `.env.production`, then push |
 
 Crashes restart by themselves, a stalled process is killed and restarted by its watchdog, sources back off and recover on their own, and slow
 sources are restored from disk so a restart neither blanks the city nor re-polls everyone.
