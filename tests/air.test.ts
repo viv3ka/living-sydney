@@ -9,11 +9,11 @@ import { CITY } from '../shared/city.ts';
 const ac = (flight: string) => ({ hex: '7c6b2f', flight: flight.padEnd(8) });
 
 describe('aircraft from a source with no owner or privacy data', () => {
-  it('shows the airlines that fly through Sydney', () => { for (const c of ['QFA432', 'JST501', 'VOZ815', 'QLK204D', 'RXA6117', 'ANZ102', 'UAE414', 'FDX5071']) expect(carrierFlight(ac(c)), c).toBe(true); });
+  it.runIf(CITY.id === 'sydney')('shows the airlines that fly through Sydney', () => { expect(CARRIERS.size).toBeGreaterThan(40); for (const c of ['QFA432', 'JST501', 'VOZ815', 'QLK204D', 'RXA6117', 'ANZ102', 'UAE414', 'FDX5071']) expect(carrierFlight(ac(c)), c).toBe(true); });
   it('hides air ambulances, police, the air force and their contractors', () => { for (const c of ['AM262', 'POL30', 'RSCU201', 'ASY442', 'ENVY11', 'FD286', 'PFY7410', 'TFR21']) expect(carrierFlight(ac(c)), c).toBe(false); });
   it('hides anything flying under its registration', () => { for (const c of ['VHZXQ', 'ZKOKA', 'N628TS', '']) expect(carrierFlight(ac(c)), c).toBe(false); });
   it('lists each carrier once, by ICAO code, and none of Boston’s own', () => {
-    const l = CITY.carriers ?? []; expect(l.length).toBeGreaterThan(40); expect(new Set(l).size).toBe(l.length);
+    const l = CITY.carriers ?? []; expect(new Set(l).size).toBe(l.length);
     for (const c of l) expect(c).toMatch(/^[A-Z]{3}$/);
     for (const c of ['JBU', 'SWA', 'RPA']) expect(CARRIERS.has(c), c).toBe(false);
   });

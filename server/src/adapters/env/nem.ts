@@ -66,11 +66,11 @@ async function latest(ctx: AdapterContext, dir: string, prefix: string): Promise
  * The electricity market's own account of the city's state, every five minutes (AEMO NEMweb): the wholesale price, demand,
  * what each kind of generator is putting out, rooftop solar (a half-hourly estimate) and the flows across the borders.
  * Units are sorted into fuels with AEMO's emissions list, which also gives the carbon intensity of what is generated in
- * the state. The state is `nemRegion` in shared/city.json. A reading for the rules and the record: the city itself holds
+ * the state. The state is `nemRegion` in shared/cities/<id>.json. A reading for the rules and the record: the city itself holds
  * almost none of the generators, so nothing is placed on the map.
  */
 export default defineAdapter({
-  id: 'aemo-grid',
+  id: 'aemo-grid', where: 'AU',
   intervalMs: 5 * MIN,
   staleAfterMs: 25 * MIN,
   async poll(ctx) {

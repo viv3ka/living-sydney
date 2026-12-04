@@ -7,12 +7,13 @@ import { Runner } from '../server/src/core/runtime.ts';
 import { Db } from '../server/src/core/db.ts';
 import { Http } from '../server/src/core/http.ts';
 import type { CityEvent, Entity } from '../shared/model.ts';
+import { CITY } from '../shared/city.ts';
 
 const ent = (id: string, o: Partial<Entity> = {}): Entity => ({ id, kind: 'bus', source: 's', label: id, lat: 42.35, lon: -71.06, t: 1, basis: 'observed', props: {}, ...o });
 const evt = (id: string, o: Partial<CityEvent> = {}): CityEvent => ({ id, kind: '311', source: 's', title: id, t: 1, severity: 0, basis: 'observed', props: {}, ...o });
 
 describe('helpers', () => {
-  it('parses wall-clock times in Sydney across daylight saving', () => {
+  it.runIf(['Australia/Sydney', 'Australia/Melbourne'].includes(CITY.timeZone))('parses wall-clock times in south-eastern Australia across daylight saving', () => {
     // AEDT (+11) from the first Sunday in October to the first Sunday in April, AEST (+10) otherwise
     expect(cityTime('2026-11-30 19:05')).toBe(Date.parse('2026-11-30T19:05:00+11:00'));
     expect(cityTime('2026-07-04T21:30:00')).toBe(Date.parse('2026-07-04T21:30:00+10:00'));
@@ -63,6 +64,11 @@ describe('http', () => {
 describe('history', () => {
   it('records frames of moving things and prunes them', () => { const s = new Store(), d = new Db(':memory:'), t = Date.now(); s.setEntities('s', '', [ent('a', { t }), ent('st', { kind: 'station', t })]); expect(d.writeFrame(s, t)).toBe(1); const f = d.frames(t - 2000, t + 2000); expect(f[0].rows[0][0]).toBe('a'); d.prune(0, 1); expect(d.range().frames).toBeLessThanOrEqual(1); d.db.prepare('update frames set t = t - 7200').run(); d.prune(1, 1); expect(d.range().frames).toBe(0); });
   it('finds events that were live at a past moment', () => { const s = new Store(), d = new Db(':memory:'); s.putEvent(evt('e')); d.writeEvents(s, new Map()); expect(d.eventsBetween(Date.now() - 1000, Date.now() + 1000).length).toBe(1); expect(d.eventsBetween(0, 1000).length).toBe(0); });
+  it('keeps each city\'s history its own', () => {
+    const d = new Db(':memory:'); d.claim('melbourne', 'sydney'); d.claim('melbourne', 'sydney'); expect(() => d.claim('sydney', 'sydney')).toThrow(/melbourne's, not sydney's/);
+    // history from before cities were marked is Sydney's, so another city may only take it empty
+    const old = new Db(':memory:'), s = new Store(); s.setEntities('s', '', [ent('a', { t: Date.now() })]); old.writeFrame(s); expect(() => old.claim('melbourne', 'sydney')).toThrow(/sydney's, not melbourne's/); old.claim('sydney', 'sydney'); old.claim('sydney', 'sydney');
+  });
 });
 
 describe('outbound privacy', () => {

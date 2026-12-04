@@ -14,7 +14,7 @@ const FI = `https://opendata.adsb.fi/api/v3/lat/${AT.replace('/', '/lon/')}/dist
 /** adsb.lol allows 500 requests a day without a key (1,000 with a free one). */
 const LOL_EVERY = { keyless: 175e3, keyed: 90e3 };
 /** GPS height minus sea-level height around the city (geoid undulation, metres). */
-const GEOID = CITY.geoidM;
+const GEOID = CITY.geoidM ?? 0;
 
 const st = { fiAfter: 0, fiFails: 0, lolAfter: 0, lolAt: 0, fiError: undefined as unknown };
 const log = new RunwayLog();

@@ -53,7 +53,7 @@ below and run `setup.sh` with `sudo`.
    ```sh
    cp .env.example .env.production   # the server's settings, kept apart from your own machine's .env
    echo 'TUNNEL_TOKEN=paste-it-here' > .env.tunnel
-   tools/pack-city.sh                # after a bake: packs the city into release/ and pins it in deploy/city.env (commit the pin)
+   tools/pack-city.sh                # after a bake: packs the city into release/ and pins it in deploy/cities/sydney.env (commit the pin)
    deploy/push.sh root@SERVER_IP
    ```
    In `.env.production` set `PUBLIC_URL=https://your.domain`, `TRUST_PROXY=cloudflare` and `AIRCRAFT_PROVIDER=adsb.lol` (adsb.fi's
@@ -82,15 +82,58 @@ slash) and end `PUBLIC_URL` with the same path. Caddy strips the path before the
 everything relative to its own address, so the app needs no other setting. Everything outside the path is the site's own front
 page: the static files in `deploy/site`, which go out with each push.
 
+### More than one city
+
+Other cities are served beside Sydney under paths of their own, each by its own service, image and history volume: Melbourne at
+`/living/melbourne/` by the service `melbourne`. `docs/CITIES.md` says how a city goes live: its packed city's pin in
+`deploy/cities/<id>.env`, its route in `deploy/caddy/<id>.caddy`, and `MELBOURNE_PUBLIC_URL` in `.env.production`; `push.sh`
+then sends, builds and starts it. Each city's server needs its own memory (Sydney's: 270 to 435 MB) and disk (an image, and a city
+of about 400 MB, twice over while it unpacks), so check `free -m` and `df -h /` first. Behind Cloudflare Tunnel instead of Caddy,
+give the city a public hostname of its own in the tunnel, URL `<id>:8787`.
+
+### Before the first deploy with cities in their own folders
+
+The commits that gave each city its own folders change how Sydney is built and where its files are. Nothing in them has been run
+against the server, or through Docker at all. Before the first `deploy/push.sh` that includes them, from the repository:
+
+```sh
+deploy/check.sh living-sydney
+```
+
+It unpacks the commit in `/opt/living-sydney.check` on the server, checks there without touching what runs, prints names and
+routes (never the `.env`'s values), and removes the folder. Look for:
+
+- **compose:** no error from `config -q`; services `app`, `caddy` and `melbourne`; volumes `data`, `melbourne-data` and `caddy`, and
+  among the server's own volumes `living-sydney_data` and `living-sydney_caddy`, the two Sydney uses now (`data` and `caddy` in
+  compose.yaml are those, as the project is still `living-sydney`); images `living-sydney`, `living-melbourne` and `caddy:2`.
+- **ports:** nothing but Sydney's app on 8787 (and nothing on 8788, which Melbourne takes later).
+- **Caddy:** `Valid configuration` twice, first as deployed (no other city), then with a trial route for Melbourne; the routes
+  then show `app:8787` for `/living/sydney/*` and `melbourne:8787` for `/living/melbourne/*`, each with its path stripped.
+
+Then `deploy/push.sh living-sydney caddy` as always. On that first run it moves Sydney's baked city on the server from
+`web/public/city` to `web/public/sydney/city` (the running app keeps serving it meanwhile), so the city is not sent again;
+rebuilds Sydney's image, now built with `CITY=sydney`; and recreates the `app` container (as any update does) and the `caddy`
+container (once, because it now mounts `deploy/caddy`): a few seconds' pause, with the same volumes and certificates. On its first
+start the app marks the history in `living-sydney_data` as Sydney's. Afterwards:
+
+```sh
+curl -fsS https://allthethings.wiki/living/sydney/api/health      # ok, and sources out of 51
+ssh living-sydney 'cd /opt/living-sydney && docker compose logs app | grep "adapters,"'   # Living Sydney: 51 adapters, 198 registry records
+curl -fsSI https://allthethings.wiki/ | head -1                   # the holding page, as before
+```
+
+To roll back to a commit from before this layout, move the city back first
+(`ssh living-sydney 'cd /opt/living-sydney && mv web/public/sydney/city web/public/city'`), or that commit's `push.sh` sends it again.
+
 ## Day to day
 
 | | |
 |---|---|
-| Logs | `docker compose logs -f app` (rotated at 5 × 10 MB; a status line every 10 minutes; visitor addresses are never logged) |
-| Health | `curl localhost:8787/api/health` |
-| Update | commit, then `deploy/push.sh root@SERVER_IP` |
+| Logs | `docker compose logs -f app` (Sydney; `melbourne` for Melbourne; rotated at 5 × 10 MB; a status line every 10 minutes; visitor addresses are never logged) |
+| Health | `curl localhost:8787/api/health` (Sydney), `curl localhost:8788/api/health` (Melbourne) |
+| Update | commit, then `deploy/push.sh root@SERVER_IP` (`deploy/check.sh root@SERVER_IP` first tries it without deploying) |
 | Roll back | `git checkout <commit>` and push again |
-| Back up history | `docker run --rm -v living-sydney_data:/d -v "$PWD":/b alpine tar czf /b/history.tgz -C /d .` (stop the app first) |
+| Back up history | `docker run --rm -v living-sydney_data:/d -v "$PWD":/b alpine tar czf /b/history.tgz -C /d .` (stop the app first; Melbourne's volume is `living-sydney_melbourne-data`) |
 | Allow more viewers | `MAX_CLIENTS=1500` in `.env.production`, then push. The default is 400, the largest audience measured. Past the cap a visitor still gets the city and waits for a live seat. |
 | Switch a source off | `DISABLE_ADAPTERS=^ioda$,^osm-` in `.env.production`, then push |
 

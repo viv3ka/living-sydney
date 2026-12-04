@@ -3,7 +3,7 @@ import { VENUES } from './_venues.ts';
 
 const CHECKED = Date.parse('2026-11-30T12:00:00Z');
 export default defineAdapter({
-  id: 'venues',
+  id: 'venues', where: 'boston',
   intervalMs: 24 * 3600e3,
   async poll(ctx) {
     ctx.setEntities(VENUES.map((v) => ({

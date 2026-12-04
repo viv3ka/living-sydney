@@ -1,23 +1,39 @@
-# Living Sydney on one small server.
-#   docker compose up -d --build                     app only, on 127.0.0.1:8787
+# Living Sydney, and the other cities, on one small server. Each city is one service built for it (docs/CITIES.md):
+# Sydney is `app`, served at the root or at SITE_PATH; another city runs only with its own profile.
+#   docker compose up -d --build                     Sydney only, on 127.0.0.1:8787
 #   docker compose --profile tunnel up -d --build    plus Cloudflare Tunnel (recommended: no open ports)
 #   docker compose --profile caddy up -d --build     plus Caddy with its own HTTPS certificate
+#   ... --profile melbourne ...                      plus Melbourne, on 127.0.0.1:8788 (deploy/push.sh adds it once pinned)
 name: living-sydney
 
 x-logging: &logging
   driver: json-file
   options: { max-size: 10m, max-file: "5" }
 
+# What every city's service has in common. The .env is shared; each service sets what is its own below it.
+x-city: &city
+  restart: unless-stopped
+  init: true
+  env_file:
+    - path: .env
+      required: false
+  read_only: true
+  tmpfs: ["/tmp:size=32m"]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  mem_limit: 1g
+  pids_limit: 200
+  ulimits: { nofile: 16384 }
+  stop_grace_period: 15s
+  logging: *logging
+
 services:
   app:
-    build: .
+    <<: *city
+    build: { context: ., args: { CITY: sydney } }
     image: living-sydney
-    restart: unless-stopped
-    init: true
-    env_file:
-      - path: .env
-        required: false
     environment:
+      CITY: sydney
       PORT: "8787"
       HOST: 0.0.0.0
       DATA_DIR: data
@@ -25,16 +41,25 @@ services:
     ports: ["127.0.0.1:8787:8787"]
     volumes:
       - data:/app/data
-      - ./web/public/city:/app/web/public/city:ro
-    read_only: true
-    tmpfs: ["/tmp:size=32m"]
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
-    mem_limit: 1g
-    pids_limit: 200
-    ulimits: { nofile: 16384 }
-    stop_grace_period: 15s
-    logging: *logging
+      - ./web/public/sydney:/app/web/public/sydney:ro
+
+  melbourne:
+    <<: *city
+    profiles: [melbourne]
+    build: { context: ., args: { CITY: melbourne } }
+    image: living-melbourne
+    environment:
+      CITY: melbourne
+      PORT: "8787"
+      HOST: 0.0.0.0
+      DATA_DIR: data
+      TRUST_PROXY: ${TRUST_PROXY:-cloudflare}
+      # PUBLIC_URL in .env is Sydney's
+      PUBLIC_URL: ${MELBOURNE_PUBLIC_URL:-}
+    ports: ["127.0.0.1:8788:8787"]
+    volumes:
+      - melbourne-data:/app/data
+      - ./web/public/melbourne:/app/web/public/melbourne:ro
 
   tunnel:
     image: cloudflare/cloudflared:latest
@@ -58,6 +83,8 @@ services:
     volumes:
       # deploy/Caddyfile serves at the site's root; with SITE_PATH set, deploy/Caddyfile.path serves under that path
       - ./deploy/Caddyfile${SITE_PATH:+.path}:/etc/caddy/Caddyfile:ro
+      # other cities' routes, which Caddyfile.path imports: deploy/caddy/<id>.caddy
+      - ./deploy/caddy:/etc/caddy/cities:ro
       # the site's front page, shown outside SITE_PATH
       - ./deploy/site:/srv/site:ro
       - caddy:/data
@@ -67,4 +94,5 @@ services:
 
 volumes:
   data:
+  melbourne-data:
   caddy:

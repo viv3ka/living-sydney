@@ -22,7 +22,7 @@ const tm = defineAdapter({
   },
 });
 const sg = defineAdapter({
-  id: 'seatgeek', intervalMs: 3600e3, requires: ['SEATGEEK_CLIENT_ID'],
+  id: 'seatgeek', where: 'boston', intervalMs: 3600e3, requires: ['SEATGEEK_CLIENT_ID'],
   async poll(ctx) {
     const d = await ctx.json(`https://api.seatgeek.com/2/events?client_id=${encodeURIComponent(ctx.secret('SEATGEEK_CLIENT_ID')!)}&lat=${CENTER.lat}&lon=${CENTER.lon}&range=25km&per_page=150&sort=datetime_utc.asc&datetime_utc.gte=${iso(-0.25)}&datetime_utc.lte=${iso(7)}`);
     emit(ctx, 'seatgeek', (d.events ?? []).map((e: any): Raw => ({ id: e.id, title: e.short_title ?? e.title, start: e.time_tbd ? undefined : ts(e.datetime_utc + 'Z'), where: e.venue?.name, city: e.venue?.city, lat: e.venue?.location?.lat, lon: e.venue?.location?.lon, url: e.url, severity: 1,

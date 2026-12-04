@@ -1,10 +1,11 @@
 import { createWriteStream, mkdirSync, renameSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { csv, distM } from '../../core/adapter.ts';
 import { CITY } from '../../../../shared/city.ts';
 import { inBounds } from '../../../../shared/model.ts';
+import { SHAPES } from '../../core/paths.ts';
 import { decodePolyline, network, type Getter } from './_mbta.ts';
 import { unzip } from './_gtfs.ts';
 import { FEEDS, TFNSW, kindOf, lineName, tfnsw, type Getter as TfGetter, type Mode, type Route } from './_tfnsw.ts';
@@ -86,7 +87,7 @@ export async function tfnswShapes(ctx: TfGetter): Promise<TransitShape[]> {
   return out;
 }
 
-// `npx tsx server/src/adapters/transit/_shapes.ts [bus-gtfs.zip]` refreshes data/transit-shapes.json for the city in shared/city.json.
+// `npx tsx server/src/adapters/transit/_shapes.ts [bus-gtfs.zip]` refreshes data/<id>/transit-shapes.json for the city CITY names.
 // In Sydney (TFNSW_API_KEY in .env) a path also saves TfNSW's bus timetable there, for tools/bake/shapes.py's bus routes.
 if (process.argv[1]?.endsWith('_shapes.ts')) {
   const { loadEnv } = await import('../../core/env.ts'); loadEnv();
@@ -94,7 +95,7 @@ if (process.argv[1]?.endsWith('_shapes.ts')) {
   const get = async (url: string, o: { headers?: Record<string, string>; timeoutMs?: number } = {}) => { const r = await fetch(url, { headers: { 'user-agent': ua, ...o.headers }, signal: AbortSignal.timeout(o.timeoutMs ?? 120e3) }); if (!r.ok) throw new Error(`HTTP ${r.status} ${new URL(url).pathname}`); return r; };
   const buffer = async (url: string, o?: { headers?: Record<string, string>; timeoutMs?: number }) => Buffer.from(await (await get(url, o)).arrayBuffer());
   const json = async (url: string) => (await get(url)).json() as any;
-  const shapes = tf ? await tfnswShapes({ buffer, secret: (k) => process.env[k] }) : await transitShapes({ json }), file = join(process.cwd(), 'data/transit-shapes.json');
+  const shapes = tf ? await tfnswShapes({ buffer, secret: (k) => process.env[k] }) : await transitShapes({ json }), file = SHAPES;
   mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, JSON.stringify(shapes));
   for (const s of shapes) console.log(s.type.padEnd(10), s.route.padEnd(18), String(s.path.length).padStart(5), 'pts', (length(s.path) / 1000).toFixed(1), 'km');
   console.log('wrote', file);

@@ -56,4 +56,4 @@ const lsr = defineAdapter({
   },
 });
 
-export default [alerts, lsr];
+export default defineAdapter([alerts, lsr], 'boston');

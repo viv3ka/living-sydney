@@ -1,4 +1,4 @@
-"""Clip the newest Overture release (buildings, building parts, water) to the city's bounds (shared/city.json)."""
+"""Clip the newest Overture release (buildings, building parts, water) to the city's bounds (shared/cities/<id>.json)."""
 import sys, re, urllib.request, duckdb
 from geo import S, W, N, E
 out = sys.argv[1]; x = urllib.request.urlopen('https://overturemaps-us-west-2.s3.amazonaws.com/?list-type=2&prefix=release/&delimiter=/', timeout=60).read().decode()

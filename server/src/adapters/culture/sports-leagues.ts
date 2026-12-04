@@ -53,4 +53,4 @@ const nhl = defineAdapter({
     ctx.setEvents(out); next('nhl', out);
   },
 });
-export default [mlb, nhl];
+export default defineAdapter([mlb, nhl], 'boston');

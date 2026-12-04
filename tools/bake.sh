@@ -1,13 +1,16 @@
 #!/bin/sh
-# Rebuild the city in shared/city.json from public sources. Its inputs and rules are in tools/bake/cities/<id>.py.
+# Rebuild the city CITY names (sydney when unset; shared/cities/<id>.json) from public sources, into web/public/<id>/city.
+# Its inputs and rules are in tools/bake/cities/<id>.py. Inputs are cached in .geo/<id>/; the downloads in .geo/dl and the
+# Python environment in .geo/venv are shared by every city.  CITY=melbourne npm run bake
 # Needs: uv (or python3.12 + pip), curl, osmium-tool when the city clips a larger extract. Boston: ~3 GB disk, ~10 GB RAM, ~15 min.
 # Sydney (no LiDAR yet), as far west as Katoomba: ~2 GB disk, ~20 min from nothing (most of it the NSW ground model's slow
 # server), a few minutes with inputs cached. The narrower map it began as peaked at ~13 GB RAM across 18 workers.
-# BAKE_BOX=south,west,north,east bakes a smaller box for development; its inputs are cached apart, in .geo/box-*.
+# BAKE_BOX=south,west,north,east bakes a smaller box for development; its inputs are cached apart, in .geo/<id>/box-*.
 set -e
-cd "$(dirname "$0")/.."; ROOT=$(pwd); D=$ROOT/.geo; OUT=$ROOT/web/public/city
-G=$D; [ -z "$BAKE_BOX" ] || G=$D/box-$(printf %s "$BAKE_BOX" | tr -c '0-9.-' _)
-mkdir -p "$D/dl" "$G/osm" "$G/overture" "$G/hag" "$G/ras" "$G/misc" "$ROOT/web/public" "$ROOT/data"
+cd "$(dirname "$0")/.."; ROOT=$(pwd); . tools/city.sh
+D=$ROOT/.geo; OUT=$ROOT/$CITY_BAKED; SHAPES=$CITY_DATA/transit-shapes.json
+G=$ROOT/$CITY_GEO; [ -z "$BAKE_BOX" ] || G=$G/box-$(printf %s "$BAKE_BOX" | tr -c '0-9.-' _)
+mkdir -p "$D/dl" "$G/osm" "$G/overture" "$G/hag" "$G/ras" "$G/misc" "$ROOT/$CITY_PUBLIC" "$ROOT/$CITY_DATA"
 [ -x "$D/venv/bin/python" ] || { uv venv -q --python 3.12 "$D/venv"; uv pip install -q --python "$D/venv/bin/python" -r tools/bake/requirements.txt; }
 PY=$D/venv/bin/python
 get() { [ -s "$2" ] || { curl -fsSL --retry 3 -o "$2.part" "$1" && mv "$2.part" "$2"; }; }
@@ -44,10 +47,10 @@ FIN=$OUT; OUT=$FIN.new; rm -rf "$OUT"; mkdir -p "$OUT"
 # with no routes, which is all a server without the key needs, since it shows no vehicles to put on them.
 if [ "$TRANSIT" = 1 ]; then
   # shapes cut to old bounds are fetched again; if that fails (no key), the old ones are better than none
-  { [ -z "$SHAPES_STALE" ] && [ -s data/transit-shapes.json ] && [ -s "$G/misc/gtfs.zip" ]; } || npx tsx server/src/adapters/transit/_shapes.ts "$G/misc/gtfs.zip" ||
+  { [ -z "$SHAPES_STALE" ] && [ -s "$SHAPES" ] && [ -s "$G/misc/gtfs.zip" ]; } || npx tsx server/src/adapters/transit/_shapes.ts "$G/misc/gtfs.zip" ||
     echo 'bake: no transit shapes could be fetched; baking with the routes already here, if any' >&2
 fi
-if [ "$TRANSIT" = 1 ] && [ -s data/transit-shapes.json ]; then "$PY" tools/bake/shapes.py "$G" data/transit-shapes.json "$OUT"
+if [ "$TRANSIT" = 1 ] && [ -s "$SHAPES" ]; then "$PY" tools/bake/shapes.py "$G" "$SHAPES" "$OUT"
 else echo '{"rail":{},"bus":{}}' > "$OUT/shapes.json"; fi
 "$PY" tools/bake/codec.py "$OUT"
 rm -rf "$FIN.old"; [ ! -d "$FIN" ] || mv "$FIN" "$FIN.old"; mv "$OUT" "$FIN"; rm -rf "$FIN.old"

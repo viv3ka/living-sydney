@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { current, hazard, shift } from '../server/src/adapters/roads/livetraffic.ts';
 import { fire, warning } from '../server/src/adapters/env/nsw-warnings.ts';
 import { layerOfEvent } from '../web/src/live/layers.ts';
+import { HERE } from '../server/src/core/adapter.ts';
+
+/** New South Wales's feeds, tested where their adapters load. */
+const NSW = HERE.has('AU-NSW');
 
 // 3 December 2026 was a Thursday; Sydney was on daylight time, eleven hours ahead of UTC
 const at = (day: number, hour: number, min = 0) => Date.UTC(2026, 11, day, hour - 11, min);
@@ -18,7 +22,7 @@ const lt = (o: Record<string, unknown> = {}, road: Record<string, unknown> = {},
 });
 const night = { closureType: 'ROAD_CLOSURE', roadextent: 'Closed', direction: 'Westbound', fromDay: 'Thursday', startTime: '10:00pm', finishTime: '5:00am', toDay: '' };
 
-describe('Live Traffic NSW', () => {
+describe.runIf(NSW)('Live Traffic NSW', () => {
   it('names a crash by its road and never by its parties', () => {
     const e = hazard(lt({ subCategoryA: 'Car, Pedestrian', displayName: 'CRASH Car, Pedestrian' }, { impactedLanes: [{ affectedDirection: 'Southbound', closedLanes: '', extent: 'Closed', numberOfLanes: '' }] }), 'incident', thuNight)!;
     expect(e.title).toBe('Road closed: crash, Princes Highway between Bay Street and Lister Avenue, Rockdale');
@@ -80,7 +84,7 @@ const rfs = (level: string, type: string, where: [number, number], o: { area?: b
 });
 const terreyHills: [number, number] = [151.224, -33.683], katoomba: [number, number] = [150.312, -33.714], lithgow: [number, number] = [150.157, -33.482], crescentHead: [number, number] = [152.967, -31.194];
 
-describe('NSW Rural Fire Service', () => {
+describe.runIf(NSW)('NSW Rural Fire Service', () => {
   it('leads with the alert level when there is something to do', () => {
     const e = fire(rfs('Watch and Act', 'Bush Fire', terreyHills, { area: true }), thuNight)!;
     expect(e.title).toBe('Watch and act: bush fire, Mona Vale Rd, Terrey Hills'); expect(e.severity).toBe(2); expect(e.kind).toBe('emergency-alert'); expect(e.props.state).toBe('live');
@@ -114,7 +118,7 @@ const hw = (centre: [number, number], half: number, o: Record<string, unknown> =
   properties: { hw_id: 'https://hazardwatch.gov.au//alert/00fce289', hw_identifier: '00fce289', hw_sent: String(thuNight - 3600e3), hw_status: 'Actual', hw_msgtype: 'Alert', hw_event: 'Flash Flood', hw_certainty: 'Likely', hw_headline: 'Narrabeen Lagoon', hw_description: 'NSW SES is directing people in low lying areas to EVACUATE NOW.', hw_warninglevel: 'Emergency Warning', hw_calltoaction: 'Evacuate now', ...o },
 });
 
-describe('NSW SES warnings', () => {
+describe.runIf(NSW)('NSW SES warnings', () => {
   it('gives the call to action first and keeps the Service\'s own words', () => {
     const e = warning(hw([151.29, -33.71], 0.02), thuNight)!;
     expect(e.title).toBe('Evacuate now: flash flood, Narrabeen Lagoon'); expect(e.kind).toBe('flood'); expect(e.severity).toBe(3); expect(e.detail).toBe('NSW SES is directing people in low lying areas to EVACUATE NOW.');

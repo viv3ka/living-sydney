@@ -182,7 +182,7 @@ const spaceWeather = defineAdapter({
 
 /** Only launches a Bostonian could plausibly see: Wallops, and the Cape when it climbs the coast. US East Coast cities only for now. */
 const launches = defineAdapter({
-  id: 'launch-library',
+  id: 'launch-library', where: 'boston',
   intervalMs: 2 * 3600e3, // free tier: 15 requests an hour
   async poll(ctx) {
     if (!IN_US) throw new Error('launch visibility is worked out for the US East Coast only');

@@ -79,4 +79,4 @@ export default defineAdapter([
       ctx.setEntities(out);
     },
   },
-]);
+], 'boston');

@@ -88,4 +88,4 @@ const news = ([['boston-gov-news', 'https://www.boston.gov/rss/news', 'City of B
     ctx.setEvents(out);
   },
 }));
-export default [notices, ...legistar, arlington, zba, ...news];
+export default defineAdapter([notices, ...legistar, arlington, zba, ...news], 'boston');

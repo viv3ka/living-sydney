@@ -73,6 +73,14 @@ export class Db {
     const r = this.db.prepare('select v, exp from kv where k=?').get(k) as any;
     return !r || (r.exp && r.exp < Date.now()) ? undefined : JSON.parse(r.v);
   }
+  /** History belongs to one city. Marks this database as `city`'s, or throws if it is another's. A database from before cities
+   *  were marked holds `legacy`'s history (Sydney's) unless it is empty. */
+  claim(city: string, legacy: string) {
+    const had = this.kvGet('#city') as string | undefined;
+    if (had === undefined && city !== legacy && (this.db.prepare('select count(*) n from frames').get() as { n: number }).n) throw new Error(`this history is ${legacy}'s, not ${city}'s: give each city its own DATA_DIR`);
+    if (had !== undefined && had !== city) throw new Error(`this history is ${had}'s, not ${city}'s: give each city its own DATA_DIR`);
+    if (had === undefined) this.kvSet('#city', city);
+  }
   kvSet(k: string, v: unknown, ttl?: number) { this.db.prepare('insert or replace into kv values(?,?,?)').run(k, JSON.stringify(v ?? null), ttl ? Date.now() + ttl : null); }
   writeHealth(h: SourceHealth, ok: boolean) {
     this.db.prepare(`insert into health(id,last_success,latency,newest,ok,fail) values(@id,@s,@l,@n,@ok,@f)

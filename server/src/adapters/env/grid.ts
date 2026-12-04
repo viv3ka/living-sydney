@@ -46,4 +46,4 @@ const gas = defineAdapter({
   },
 });
 
-export default [mix, isone, gas];
+export default defineAdapter([mix, isone, gas], 'boston');

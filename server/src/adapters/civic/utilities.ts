@@ -38,4 +38,4 @@ const bwsc = defineAdapter({
     ctx.setEvents(out);
   },
 });
-export default [odin, bwsc];
+export default defineAdapter([odin, bwsc], 'boston');

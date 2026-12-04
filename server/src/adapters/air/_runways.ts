@@ -1,7 +1,7 @@
 import { bearing, distM } from '../../core/adapter.ts';
 import { CITY } from '../../../../shared/city.ts';
 
-/** Runway ends at the city's airport (shared/city.json, from OurAirports, public domain): ident, threshold lat, lon.
+/** Runway ends at the city's airport (shared/cities/<id>.json, from OurAirports, public domain): ident, threshold lat, lon.
  *  Pairs are opposite ends. Boston's Logan, for reference: 4L 42.357997 -71.014344 / 22R 42.378322 -71.004511. */
 const PAIRS = CITY.airport.runways;
 export const AIRPORT = CITY.airport;

@@ -9,7 +9,7 @@ type Route = { id: string; type: number; color: string; textColor: string; name:
 
 /** Every MBTA vehicle: subway, trolley, commuter rail, bus, Silver Line and ferry. */
 export default defineAdapter({
-  id: 'mbta-vehicles',
+  id: 'mbta-vehicles', where: 'boston',
   intervalMs: 5000,
   optional: ['MBTA_API_KEY'],
   staleAfterMs: 60e3,

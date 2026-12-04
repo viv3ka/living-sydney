@@ -1,11 +1,11 @@
 import { defineAdapter } from '../../core/adapter.ts';
-import { CITY } from '../../../../shared/city.ts';
+import { CITY, setting } from '../../../../shared/city.ts';
 
 const r = (v: number, n = 2) => Math.round(v * 10 ** n) / 10 ** n;
 
 /**
  * Tide and sea state from Open-Meteo's marine model, at the harbour's latitude on the near edge of the open sea
- * (shared/city.json). The hourly sea level about mean sea level carries the tide; waves and surface temperature come
+ * (shared/cities/<id>.json). The hourly sea level about mean sea level carries the tide; waves and surface temperature come
  * with it. A model, not a gauge: it sets the water level and the swell in the scene and is marked estimated. It knows no
  * flood stage and measures no surge.
  *
@@ -19,13 +19,13 @@ export default defineAdapter({
   intervalMs: 10 * 60e3,
   staleAfterMs: 3 * 3600e3,
   async poll(ctx) {
-    const now = Date.now(), lat = CITY.harbour.lat, lon = CITY.ocean.near.west;
+    const now = Date.now(), H = setting('harbour'), lat = H.lat, lon = setting('ocean').near.west;
     let d = ctx.cacheGet<any>('marine');
     if (!d) {
       d = await ctx.json(`https://marine-api.open-meteo.com/v1/marine?latitude=${lat}&longitude=${lon}&hourly=sea_level_height_msl,wave_height,wave_period,wave_direction,sea_surface_temperature&timezone=GMT&past_days=1&forecast_days=3`);
       ctx.cacheSet('marine', d, 3 * 3600e3); // the model runs a few times a day; the tide between its hours is worked out here
     }
-    const h = d.hourly, lag = (CITY.harbour.tideLagMin ?? 0) * 60e3, T: number[] = (h?.time ?? []).map((s: string) => Date.parse(s + ':00Z') + lag), L: (number | null)[] = h?.sea_level_height_msl ?? [];
+    const h = d.hourly, lag = (H.tideLagMin ?? 0) * 60e3, T: number[] = (h?.time ?? []).map((s: string) => Date.parse(s + ':00Z') + lag), L: (number | null)[] = h?.sea_level_height_msl ?? [];
     const i = T.findIndex((t) => t > now);
     if (i < 2 || i > T.length - 2 || [L[i - 2], L[i - 1], L[i], L[i + 1]].some((v) => v == null)) throw new Error('Open-Meteo marine: no sea level around now');
     // Catmull-Rom through the hourly values: smooth, and it passes through every value the model gave

@@ -35,7 +35,7 @@ const WMS = 'https://nowcoast.noaa.gov/geoserver/lightning_detection/ows?service
 const BOX = [-72.66, 41.16, -69.46, 43.56], W = 40, H = 30; // 0.08 degree pixels, the grid's own 8 km
 /** NOAA's public 15-minute strike density (not individual strikes: those belong to a commercial network). */
 export default defineAdapter({
-  id: 'nowcoast-lightning',
+  id: 'nowcoast-lightning', where: 'US',
   intervalMs: 5 * 60e3,
   staleAfterMs: 45 * 60e3,
   async poll(ctx) {

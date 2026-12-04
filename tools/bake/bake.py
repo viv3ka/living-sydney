@@ -1,6 +1,6 @@
-"""Bake the city in shared/city.json into quantized binary tiles for the renderer. City rules: cities/<id>.py.
+"""Bake the city CITY names (shared/cities/<id>.json) into quantized binary tiles for the renderer. City rules: cities/<id>.py.
 
-  web/public/city/
+  web/public/<id>/city/
     meta.json                     frame constants, tile list, labels, places
     height.bin                    int16 (1/16 m) terrain grid
     g/{x}_{y}.bin                 ground, 1 km

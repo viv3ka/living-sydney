@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { defineAdapter, ts, csv, distM } from '../../core/adapter.ts';
 import { CENTER, type Entity } from '../../../../shared/model.ts';
-import { CITY, IN_US } from '../../../../shared/city.ts';
+import { CITY, IN_US, setting } from '../../../../shared/city.ts';
+import { SEA_NORMALS } from '../../core/paths.ts';
 
-const SEA = CITY.ocean.region, NEAR = CITY.ocean.near;
 
 const rows = (t: string) => csv(t).slice(1); // ERDDAP puts units in the second line
 const enc = (q: string) => q.replace(/>/g, '%3E').replace(/</g, '%3C').replace(/"/g, '%22');
@@ -12,7 +12,7 @@ const argo = defineAdapter({
   id: 'argo-floats',
   intervalMs: 6 * 3600e3,
   async poll(ctx) {
-    const q = enc(`platform_number,time,latitude,longitude&time>=now-15days&latitude>=${SEA.south}&latitude<=${SEA.north}&longitude>=${SEA.west}&longitude<=${SEA.east}&distinct()`);
+    const SEA = setting('ocean').region, q = enc(`platform_number,time,latitude,longitude&time>=now-15days&latitude>=${SEA.south}&latitude<=${SEA.north}&longitude>=${SEA.west}&longitude<=${SEA.east}&distinct()`);
     const latest = new Map<string, any>();
     for (const r of rows(await ctx.text('https://erddap.ifremer.fr/erddap/tabledap/ArgoFloats.csv?' + q, { timeoutMs: 60000 }))) { const p = latest.get(r.platform_number); if (!p || r.time > p.time) latest.set(r.platform_number, r); }
     ctx.setEntities([...latest.values()].map((r): Entity => ({ id: 'argo-floats:' + r.platform_number, kind: 'buoy', source: 'argo-floats', basis: 'observed', label: `Argo float ${r.platform_number}`, lat: +r.latitude, lon: +r.longitude, t: ts(r.time)!, props: { status: 'Drifting profiler, last surfaced position', km: Math.round(distM(+r.latitude, +r.longitude, CENTER.lat, CENTER.lon) / 1000), url: `https://fleetmonitoring.euro-argo.eu/float/${r.platform_number}` } })));
@@ -20,7 +20,7 @@ const argo = defineAdapter({
 });
 
 const gliders = defineAdapter({
-  id: 'ocean-gliders',
+  id: 'ocean-gliders', where: 'boston',
   intervalMs: 2 * 3600e3,
   async poll(ctx) {
     if (!IN_US) throw new Error('IOOS gliders are US waters only');
@@ -37,7 +37,7 @@ const gliders = defineAdapter({
 interface Normals { city: string; years: [number, number]; cells: { lat: number; lon: number; mean: number[]; p90: number[]; offset: number | null }[] }
 /** BRAN2020 sea-temperature normals made by tools/sea-normals.ts; null when missing or made for another city. */
 const NORMALS: Normals | null = (() => {
-  try { const n = JSON.parse(readFileSync(new URL('../../../../shared/sea-normals.json', import.meta.url), 'utf8')); return n.city === CITY.id ? n : null; } catch { return null; }
+  try { const n = JSON.parse(readFileSync(SEA_NORMALS, 'utf8')); return n.city === CITY.id ? n : null; } catch { return null; }
 })();
 /** Day index in a 366-day year, as the normals count them: 0 is 1 January, 59 is 29 February. */
 const day366 = (iso: string) => { const [y, m, d] = iso.split('-').map(Number), doy = Math.round((Date.UTC(y, m - 1, d) - Date.UTC(y, 0, 1)) / 864e5); return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0 || doy < 59 ? doy : doy + 1; };
@@ -45,22 +45,22 @@ const avg = (a: number[]) => a.reduce((s, x) => s + x, 0) / a.length, r2 = (v: n
 const CATEGORY = ['moderate', 'strong', 'severe', 'extreme'];
 
 /**
- * Satellite sea-surface temperature across the nearby sea (shared/city.json): NOAA's blended night-time analysis, about
- * three days behind. Where shared/sea-normals.json covers the city, each 0.1° cell is set against its BRAN2020 normal for
+ * Satellite sea-surface temperature across the nearby sea (shared/cities/<id>.json): NOAA's blended night-time analysis, about
+ * three days behind. Where shared/sea-normals/<id>.json covers the city, each 0.1° cell is set against its BRAN2020 normal for
  * the date, and five or more days in a row above the 90th percentile make a marine heatwave (Hobday et al. 2016).
  */
 const sst = defineAdapter({
   id: 'sea-temp',
   intervalMs: 6 * 3600e3,
   async poll(ctx) {
-    const N = NORMALS, la = N?.cells.map((c) => c.lat) ?? [], lo = N?.cells.map((c) => c.lon) ?? [], lat0 = Math.min(...la), lon0 = Math.min(...lo);
+    const { near: NEAR, name: AREA } = setting('ocean'), N = NORMALS, la = N?.cells.map((c) => c.lat) ?? [], lo = N?.cells.map((c) => c.lon) ?? [], lat0 = Math.min(...la), lon0 = Math.min(...lo);
     // With normals, ask for exactly the four 0.05° satellite cells inside each 0.1° BRAN cell, as the calibration did.
     const box = N ? { south: lat0 - 0.025, north: Math.max(...la) + 0.025, west: lon0 - 0.025, east: Math.max(...lo) + 0.025 } : NEAR;
     const q = `analysed_sst[last-30:1:last][(${box.south.toFixed(3)}):1:(${box.north.toFixed(3)})][(${box.west.toFixed(3)}):1:(${box.east.toFixed(3)})]`.replace(/\[/g, '%5B').replace(/\]/g, '%5D');
     const r = rows(await ctx.text('https://coastwatch.noaa.gov/erddap/griddap/noaacwBLENDEDsstDaily.csv?' + q, { timeoutMs: 90000 })).filter((x) => x.analysed_sst && x.analysed_sst !== 'NaN');
     if (!r.length) throw new Error('no SST values');
     const last = r.at(-1)!.time, today = r.filter((x) => x.time === last), v = today.map((x) => +x.analysed_sst - 273.15);
-    const out: Record<string, unknown> = { date: last.slice(0, 10), meanC: r2(avg(v)), minC: r2(Math.min(...v)), maxC: r2(Math.max(...v)), grid: today.map((x) => [+x.latitude, +x.longitude, r2(+x.analysed_sst - 273.15)]), source: 'NOAA Geo-polar Blended SST (night) via CoastWatch', area: CITY.ocean.name };
+    const out: Record<string, unknown> = { date: last.slice(0, 10), meanC: r2(avg(v)), minC: r2(Math.min(...v)), maxC: r2(Math.max(...v)), grid: today.map((x) => [+x.latitude, +x.longitude, r2(+x.analysed_sst - 273.15)]), source: 'NOAA Geo-polar Blended SST (night) via CoastWatch', area: AREA };
     if (N) {
       const key = (lat: number, lon: number) => `${Math.round((lat - lat0) / 0.1)},${Math.round((lon - lon0) / 0.1)}`, cell = new Map(N.cells.filter((c) => c.offset !== null).map((c) => [key(c.lat, c.lon), c]));
       const byDay = new Map<string, Map<string, number[]>>();

@@ -133,7 +133,7 @@ const hereIncidents = defineAdapter({
 const DIR: Record<string, string> = { northbound: ' northbound', southbound: ' southbound', eastbound: ' eastbound', westbound: ' westbound' };
 const IMPACT: Record<string, string> = { 'all-lanes-closed': 'all lanes closed', 'some-lanes-closed': 'lanes closed', 'all-lanes-open': 'lanes open', 'alternating-one-way': 'alternating one-way', 'some-lanes-closed-merge-left': 'merge left', 'some-lanes-closed-merge-right': 'merge right', 'flagging': 'flaggers' };
 const cwz = defineAdapter({
-  id: 'massdot-work-zones',
+  id: 'massdot-work-zones', where: 'boston',
   intervalMs: 5 * 60e3,
   requires: ['MASSDOT_CWZ_API_KEY'],
   async poll(ctx) {

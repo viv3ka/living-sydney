@@ -45,7 +45,7 @@ export interface AdapterContext {
 }
 
 export interface Adapter {
-  /** Must equal the id of a record in registry/*.json */
+  /** Must equal the id of a record in registry/<id>/*.json */
   id: string;
   /** poll period; streams use it as the staleness yardstick */
   intervalMs: number;
@@ -58,10 +58,28 @@ export interface Adapter {
   stream?(ctx: AdapterContext): Promise<void>;
   /** considered stale after this long without success; default 4 × intervalMs */
   staleAfterMs?: number;
+  /** Where the adapter belongs: a city's id ('boston'), a state's ISO 3166-2 code ('AU-NSW') or a country's ISO 3166 code
+   *  ('US'), or several. It loads only in a city that matches one (`id`, `stateCode`, `country` in shared/cities/<id>.json).
+   *  Unset, it belongs everywhere: a general source that works from the city's bounds and settings. */
+  where?: Place | Place[];
 }
 
-/** Use in each adapter file: `export default defineAdapter({...})` (an array is fine too). */
-export const defineAdapter = <T extends Adapter | Adapter[]>(a: T): T => a;
+/** A city id (lowercase), a state code (AU-NSW) or a country code (AU). */
+export type Place = string;
+
+/** Use in each adapter file: `export default defineAdapter({...})` (an array is fine too). `where`, if given, applies to
+ *  every adapter in the call that does not name its own: `defineAdapter([...], 'AU-NSW')`. */
+export const defineAdapter = <T extends Adapter | Adapter[]>(a: T, where?: Place | Place[]): T => {
+  if (where) for (const x of [a].flat()) x.where ??= where;
+  return a;
+};
+
+/** The places this city is in, in the form adapters name them. */
+export const HERE: ReadonlySet<Place> = new Set([CITY.id, CITY.stateCode, CITY.country]);
+/** Whether an adapter belongs in this city (`where`). */
+export const belongsHere = (a: Pick<Adapter, 'where'>) => !a.where || [a.where].flat().some((p) => HERE.has(p));
+/** Whether a place is written in one of the three forms. */
+export const isPlace = (p: string) => /^[a-z][a-z0-9-]*$/.test(p) || /^[A-Z]{2}$/.test(p) || /^[A-Z]{2}-[A-Z0-9]{1,3}$/.test(p);
 
 export class HttpError extends Error {
   constructor(public status: number, public url: string, public retryAfterMs?: number, body = '') {

@@ -1,26 +1,35 @@
 import { defineConfig } from 'vite';
-import { createReadStream, existsSync } from 'node:fs';
+import { createReadStream, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import city from '../shared/city.json' with { type: 'json' };
-const root = fileURLToPath(new URL('.', import.meta.url));
+const root = fileURLToPath(new URL('.', import.meta.url)), shared = join(root, '../shared/cities');
+// The page is built for one city, the one CITY names (sydney when unset): its definition takes the place of
+// shared/cities/chosen.ts, which reads the definition at run time on the server, so the page carries its own city and no other.
+const id = process.env.CITY || 'sydney', file = join(shared, id + '.json');
+if (!/^[a-z][a-z0-9-]*$/.test(id) || !existsSync(file)) throw new Error(`CITY=${id}: there is no shared/cities/${id}.json`);
+const city = JSON.parse(readFileSync(file, 'utf8')) as { name: string; region: string; place: string };
+const chosen = join(shared, 'chosen.ts');
 export default defineConfig({
   root,
   // The page asks for everything relative to its own address (api/…, city/…, media/…, never /api/…), so one build serves
   // at a domain's root or under a path such as /living/sydney/ behind a proxy that strips it. tests/city.test.ts keeps it so.
   base: './',
   publicDir: join(root, 'static'),
-  build: { outDir: join(root, '../dist'), emptyOutDir: true, target: 'es2022', chunkSizeWarningLimit: 1200 },
-  server: { port: 5173, host: true, proxy: { '/api': 'http://localhost:8787' } },
+  build: { outDir: join(root, '../dist', id), emptyOutDir: true, target: 'es2022', chunkSizeWarningLimit: 1200 },
+  server: { port: 5173, host: true, proxy: { '/api': `http://localhost:${process.env.PORT || 8787}` } },
   plugins: [{
-    // the page's title, description and loading text come from shared/city.json
+    name: 'city-definition',
+    enforce: 'pre',
+    load: (path) => (path.split('?')[0] === chosen ? `export const DEFAULT_CITY = 'sydney';\nexport const CITY_ID = ${JSON.stringify(id)};\nexport { default } from ${JSON.stringify(file)};\n` : undefined),
+  }, {
+    // the page's title, description and loading text come from the city's definition
     name: 'city-names',
     transformIndexHtml: (html) => html.replaceAll('%CITY_NAME%', city.name).replaceAll('%CITY_REGION%', city.region).replaceAll('%CITY_PLACE%', city.place),
   }, {
     name: 'city-gz',
     configureServer(s) {
       s.middlewares.use('/city', (req, res, next) => {
-        const p = join(root, 'public/city', (req.url ?? '').split('?')[0]);
+        const p = join(root, 'public', id, 'city', (req.url ?? '').split('?')[0]);
         const z = p + '.gz';
         if (existsSync(z)) { res.setHeader('content-encoding', 'gzip'); res.setHeader('content-type', 'application/octet-stream'); createReadStream(z).pipe(res); }
         else if (existsSync(p) && p.includes('.')) { res.setHeader('content-type', p.endsWith('.json') ? 'application/json' : 'application/octet-stream'); createReadStream(p).pipe(res); }

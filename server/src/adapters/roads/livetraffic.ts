@@ -98,7 +98,7 @@ export function hazard(f: any, file: string, now: number): CityEvent | undefined
  */
 let slowAt = 0;
 export default defineAdapter({
-  id: 'livetraffic-hazards',
+  id: 'livetraffic-hazards', where: 'AU-NSW',
   intervalMs: 60e3,
   staleAfterMs: 6 * MIN,
   async poll(ctx) {

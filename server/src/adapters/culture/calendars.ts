@@ -159,4 +159,4 @@ const nps = defineAdapter({
     emit(ctx, 'nps-events', raws, { kind: 'museum' });
   },
 });
-export default [...localist, ...trumba, ...tribe, bpl, cityEvents, greenway, ...civicplus, nps];
+export default defineAdapter([...localist, ...trumba, ...tribe, bpl, cityEvents, greenway, ...civicplus, nps], 'boston');

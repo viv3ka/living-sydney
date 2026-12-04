@@ -1,0 +1,27 @@
+{
+  "id": "melbourne",
+  "name": "Living Melbourne",
+  "place": "Melbourne",
+  "region": "Greater Melbourne",
+  "regionWords": ["Melbourne", "Victoria"],
+  "country": "AU",
+  "state": "Victoria",
+  "stateCode": "AU-VIC",
+  "networks": {},
+  "center": { "lat": -37.8136, "lon": 144.9631 },
+  "bounds": { "south": -38.16, "west": 144.60, "north": -37.58, "east": 145.40 },
+  "timeZone": "Australia/Melbourne",
+  "locale": "en-AU",
+  "units": "metric",
+  "airport": { "name": "Melbourne Airport", "icao": "YMML", "lat": -37.6733, "lon": 144.8433, "elevationM": 132, "runways": [] },
+  "radioGrid": "QF22",
+  "nemRegion": "VIC1",
+  "credits": [
+    "Aircraft: ", ["adsb.fi", "https://adsb.fi/"], " and ", ["adsb.lol", "https://adsb.lol/"], " (ODbL). Weather: ", ["Open-Meteo", "https://open-meteo.com/"],
+    " (CC BY 4.0). Electricity: ", ["AEMO", "https://aemo.com.au/"], ". Code: based on ",
+    ["Living Boston", "https://github.com/RealMithrandir/living-boston"], " (MIT)."
+  ],
+  "opening": { "lat": -37.8136, "lon": 144.9631, "dist": 4300, "az": 20, "tilt": 24 },
+  "views": [],
+  "waters": []
+}

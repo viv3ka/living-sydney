@@ -11,27 +11,28 @@ import { startWatchdog } from './core/watchdog.ts';
 import { Streams } from './core/stream.ts';
 import { Db } from './core/db.ts';
 import { loadEnv } from './core/env.ts';
-import { loadAdapters, loadRegistry, ROOT } from './core/load.ts';
+import { loadAdapters, loadRegistry } from './core/load.ts';
+import { DIST, PUBLIC, dataDir } from './core/paths.ts';
 import { Runner } from './core/runtime.ts';
 import { Store } from './core/store.ts';
 import { userAgent } from './core/http.ts';
 import { Intelligence } from './intel/engine.ts';
-import { CITY } from '../../shared/city.ts';
+import { CITY, DEFAULT_CITY } from '../../shared/city.ts';
 
 loadEnv(); installLog(); startWatchdog();
 const gz = promisify(gzip);
 const PORT = +(process.env.PORT ?? 8787), HOST = process.env.HOST ?? '0.0.0.0';
-const DATA = join(ROOT, process.env.DATA_DIR ?? 'data');
+const DATA = dataDir();
 const FRAME_HOURS = +(process.env.FRAME_HOURS ?? 48), EVENT_DAYS = +(process.env.EVENT_DAYS ?? 30), FRAME_MS = 15000;
 
 const store = new Store();
 let db: Db | null = null;
-try { db = new Db(join(DATA, 'living.db')); } catch (e) { console.error('history disabled:', e); }
+try { const d = new Db(join(DATA, 'living.db')); try { d.claim(CITY.id, DEFAULT_CITY); } catch (e) { d.close(); throw e; } db = d; } catch (e) { console.error('history disabled:', e); }
 const registry = loadRegistry();
 const skip = (process.env.DISABLE_ADAPTERS ?? '').split(',').filter(Boolean).map((s) => new RegExp(s.trim()));
 const adapters = (await loadAdapters()).filter((a) => !skip.some((r) => r.test(a.id)));
 const runners = adapters.map((a) => new Runner(a, store, db));
-console.log(`${adapters.length} adapters, ${registry.length} registry records`);
+console.log(`${CITY.name}: ${adapters.length} adapters, ${registry.length} registry records`);
 // moving things first, everything else staggered so start-up is gentle on everyone
 const startPolling = () => runners.sort((a, b) => a.adapter.intervalMs - b.adapter.intervalMs).forEach((r, i) => r.start(Math.min(i * 220, 20000)));
 for (const a of adapters) if (!registry.some((r) => r.id === a.id)) console.warn(`adapter ${a.id} has no registry record`);
@@ -71,7 +72,7 @@ function send(req: IncomingMessage, res: ServerResponse, body: unknown, status =
   res.writeHead(status, { 'content-type': 'application/json', 'cache-control': cache, 'x-content-type-options': 'nosniff', ...(gz ? { 'content-encoding': 'gzip' } : {}) });
   res.end(gz ? gzipSync(s, { level: 5 }) : s);
 }
-const DIST = join(ROOT, 'dist'), PUB = join(ROOT, 'web/public');
+const PUB = PUBLIC;
 /** Files never change under a running server, so their stats (and brotli of small text) are cached. */
 const stats = new Map<string, Stats | null>(); const brs = new Map<string, Buffer>(); const tiles = new BodyCache(+(process.env.TILE_CACHE_MB ?? 96) * 1e6);
 const stat = (p: string) => { let x = stats.get(p); if (x === undefined) { try { x = statSync(p); if (!x.isFile()) x = null; } catch { x = null; } if (stats.size > 20000) stats.clear(); stats.set(p, x); } return x; };

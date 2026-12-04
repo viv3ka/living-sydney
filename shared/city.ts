@@ -1,5 +1,7 @@
-/** The one place a city is defined. Values live in city.json so the Python bake reads the same file. */
-import city from './city.json' with { type: 'json' };
+/** The one place code gets its city from. Each city is defined in shared/cities/<id>.json, which the Python bake reads too;
+ *  CITY in the environment picks one, sydney when unset (docs/CITIES.md). */
+import city from './cities/chosen.ts';
+export { CITY_ID, DEFAULT_CITY } from './cities/chosen.ts';
 
 export interface LatLon { lat: number; lon: number }
 export interface Box { south: number; west: number; north: number; east: number }
@@ -14,12 +16,14 @@ export interface City {
   region: string;
   /** Words that mark a news or hazard item as local (earthquake titles, for instance). */
   regionWords: string[];
-  /** ISO 3166 country code; US-only services check it. */
+  /** ISO 3166 country code; US-only services check it, and adapters that name it (`where`) load here. */
   country: string;
   /** State or province, as people name it. */
   state: string;
-  /** IODA (Georgia Tech) region code for internet reachability. */
-  iodaRegion: number;
+  /** The state's ISO 3166-2 code ("AU-NSW"): adapters that name it (`where`) load here. */
+  stateCode: string;
+  /** IODA (Georgia Tech) region code for internet reachability. Unset, the IODA feed says so and retries (`setting`). */
+  iodaRegion?: number;
   /** Local networks whose routing is worth watching, e.g. { "AS3": "MIT" }. Empty turns the routing feed off. */
   networks: Record<string, string>;
   center: LatLon;
@@ -29,49 +33,53 @@ export interface City {
   units: 'metric' | 'imperial';
   /** `runways`: opposite threshold pairs [id, lat, lon, id, lat, lon] (OurAirports); empty turns runway inference off. */
   airport: LatLon & { name: string; icao: string; elevationM: number; runways: [string, number, number, string, number, number][] };
-  /** GPS height minus sea-level height here (geoid undulation, metres), for aircraft that report only GPS altitude. */
-  geoidM: number;
+  /** GPS height minus sea-level height here (geoid undulation, metres), for aircraft that report only GPS altitude; unset, none
+   *  is taken off. */
+  geoidM?: number;
   /** Planetary K index from which aurora may reach this city's horizon: about 6 at Boston's geomagnetic latitude, 7 at Sydney's. Default 6. */
   auroraKp?: number;
   /** Maidenhead grid square for amateur-radio propagation. */
   radioGrid: string;
-  /** Open water nearby: `near` for sea-surface temperature, `ships` for AIS, `region` for drifting ocean floats. */
-  ocean: { name: string; near: Box; ships: Box; region: Box };
+  /** Open water nearby: `near` for sea-surface temperature, `ships` for AIS, `region` for drifting ocean floats. Unset, the
+   *  sea feeds say so and retry, and the sea's own stories are left out. */
+  ocean?: { name: string; near: Box; ships: Box; region: Box };
   /** Where harbour and tide observations are placed; `inner` is the sheltered water big ships are worth noticing in. */
   /** `tideLagMin`: how long after the open sea outside the harbour's gauge turns (see the sea-state adapter). */
-  harbour: LatLon & { name: string; tideLagMin?: number; inner: { name: string; south: number; west: number; north: number; east: number } };
+  harbour?: LatLon & { name: string; tideLagMin?: number; inner: { name: string; south: number; west: number; north: number; east: number } };
   /** The city's region in Australia's National Electricity Market ("NSW1"), for the grid reading. */
   nemRegion?: string;
   /** The fire authority's district for this city, as its fire danger feed names it (NSW Rural Fire Service: "Greater Sydney Region"). */
   fireDistrict?: string;
   /** Public transport operator, as people would name it. */
-  transit: string;
+  transit?: string;
   /** Airlines and cargo carriers with services through the airport, by ICAO code: the only aircraft shown when a source says
    *  nothing of owners or privacy flags (adsb.lol). Leave out any operator that also flies ambulance, police or military work
    *  (Pel-Air and Toll Aviation, for two). */
   carriers?: string[];
   /** Cargo ports, with IMF PortWatch's id and position for each; none turns the port-call feed off. */
   ports?: (LatLon & { name: string; portwatch: string })[];
-  /** Ids of adapters written for another city: they stay in the code but are not loaded here. */
-  retired?: string[];
   /** Where the city's form comes from, as one clause for the About panel. */
-  form: string;
+  form?: string;
   /** This city's own code repository; the About panel links it and its issues when set. */
   repo?: string;
   /** Squares worth a label, by the start of their names, where a city has far more squares than anyone knows. Unset labels them all. */
   squares?: string[];
   /** Placeholder for the search box. */
-  searchHint: string;
+  searchHint?: string;
   /** Data credits for the About panel: plain text, or [text, url] for a link. */
   credits: (string | [string, string])[];
   /** Provenance lines for buildings: `official` is shown inside the area of an official 3D model, `other` elsewhere. */
-  buildingCredits: { official: string | null; other: string };
+  buildingCredits?: { official: string | null; other: string };
   opening: Omit<CityView, 'name'>;
   views: CityView[];
   waters: (LatLon & { name: string; hi: number })[];
 }
 
 export const CITY = city as City;
+/** A setting a city may not have yet (shared/cities/<id>.json): its value, or an error naming it, for a source that needs it. */
+export function setting<K extends keyof City>(k: K): NonNullable<City[K]> {
+  const v = CITY[k]; if (v == null) throw new Error(`no ${k} in shared/cities/${CITY.id}.json`); return v as NonNullable<City[K]>;
+}
 export const SOUTHERN = CITY.center.lat < 0;
 /** Several sources (NWS, RCC-ACIS, AirNow, FAA) cover the United States only. */
 export const IN_US = CITY.country === 'US';

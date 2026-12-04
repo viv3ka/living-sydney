@@ -80,4 +80,4 @@ const trucks = defineAdapter({
     ctx.setEvents([...new Map(out.map((e) => [e.id, e])).values()].slice(0, 200));
   },
 });
-export default [special, oneTime, business, trucks];
+export default defineAdapter([special, oneTime, business, trucks], 'boston');

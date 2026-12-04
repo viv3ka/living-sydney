@@ -82,4 +82,4 @@ const sinclair = defineAdapter({
     ctx.setEvents(out);
   },
 });
-export default [...college, ...carbon, sinclair];
+export default defineAdapter([...college, ...carbon, sinclair], 'boston');

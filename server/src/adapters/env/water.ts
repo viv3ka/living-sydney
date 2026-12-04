@@ -261,4 +261,4 @@ const reservoirs = defineAdapter({
   },
 });
 
-export default [tide, currents, ndbc, neracoos, usgs, nwps, cso, reservoirs];
+export default defineAdapter([tide, currents, ndbc, neracoos, usgs, nwps, cso, reservoirs], 'boston');

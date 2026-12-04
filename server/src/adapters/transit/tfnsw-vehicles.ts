@@ -46,7 +46,7 @@ const MODES: { id: string; mode: Mode; intervalMs: number }[] = [
 
 /** Sydney Trains and NSW TrainLink intercity, Sydney Metro, light rail, buses and Sydney Ferries, one adapter per mode. */
 export default defineAdapter(MODES.map(({ id, mode, intervalMs }) => ({
-  id, intervalMs, requires: ['TFNSW_API_KEY'],
+  id, where: 'AU-NSW', intervalMs, requires: ['TFNSW_API_KEY'],
   async poll(ctx) {
     const s = mode === 'buses' ? undefined : await schedule(ctx, mode), now = Date.now();
     let ok = 0, err: unknown;

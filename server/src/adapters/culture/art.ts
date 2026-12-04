@@ -3,7 +3,7 @@ import { inBounds, type Entity } from '../../../../shared/model.ts';
 
 /** Cambridge GIS public art points (PDDL), outdoor works only. */
 export default defineAdapter({
-  id: 'cambridge-public-art',
+  id: 'cambridge-public-art', where: 'boston',
   intervalMs: 12 * 3600e3,
   async poll(ctx) {
     const d = await ctx.json('https://raw.githubusercontent.com/cambridgegis/cambridgegis_data_landmark/main/Public_Art/LANDMARK_PublicArt.geojson'), out: Entity[] = [];

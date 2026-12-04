@@ -114,7 +114,7 @@ export type IntegrationStatus =
   | 'unavailable'     // tested and broken / does not exist
   | 'rejected';       // works, but not worth it or not appropriate
 
-/** One record in the data source registry (registry/*.json). */
+/** One record in the data source registry (registry/<id>/*.json). */
 export interface SourceRecord {
   id: string;
   name: string;
@@ -172,7 +172,7 @@ export interface Delta {
   health?: SourceHealth[];
 }
 
-/** The city's region (shared/city.json): everything we ingest is clipped to this unless it is sky or sea context. */
+/** The city's region (shared/cities/<id>.json): everything we ingest is clipped to this unless it is sky or sea context. */
 export const BOUNDS = CITY.bounds;
 export const CENTER = CITY.center;
 export const inBounds = (lat: number, lon: number, pad = 0) =>

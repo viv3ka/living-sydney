@@ -19,7 +19,7 @@ const CAMS: [id: string, name: string, at: number[], heading: number, image: str
   ['dorchester-heights-west', 'Dorchester Heights, looking west', DORCHESTER, 270, 'bost/west-001', '9AAE89A9-533B-47A4-A5C4-A568562EFB62'],
 ];
 export default defineAdapter({
-  id: 'nps-webcams',
+  id: 'nps-webcams', where: 'boston',
   intervalMs: 10 * 60e3,
   async poll(ctx) {
     const out: Entity[] = [], now = Date.now(); let ok = 0;

@@ -89,4 +89,4 @@ const somerville = defineAdapter({
       place: 'Somerville', t: newest, severity: 0, basis: 'historical', props: { count: n } }] : []);
   },
 });
-export default [boston, cambridge, somerville];
+export default defineAdapter([boston, cambridge, somerville], 'boston');

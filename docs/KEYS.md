@@ -1,7 +1,7 @@
 # Keys, accounts and permissions
 
 What to get so that Living Sydney can carry more data, in the order it is worth getting. Compiled on 3 December 2026 from
-the registry (`registry/*.json`), where each source's record holds its endpoint, limits and licence. Keys go in `.env` under
+the registry (`registry/sydney/*.json`), where each source's record holds its endpoint, limits and licence. Keys go in `.env` under
 the names below; an adapter whose key is missing stays dormant and says so in the app under Data sources.
 
 "Ready" means the adapter is written and wakes when the key arrives. "Needs an adapter" means the key alone shows nothing.
@@ -21,7 +21,7 @@ the names below; an adapter whose key is missing stays dormant and says so in th
 | 9 | **Open Waters AIS token** | https://openwaters.io/ais/token/ | `OPENWATERS_TOKEN` | Ships already arrive without it; a personal token raises the limits. | Ready |
 | 10 | **Open Charge Map** | https://openchargemap.org/site/develop/api | `OPENCHARGEMAP_API_KEY` | EV chargers with crowd-reported status. TfNSW's keyless list covers the locations. | Ready |
 | 11 | **Cloudflare Radar** | https://dash.cloudflare.com (API token) | `CLOUDFLARE_RADAR_TOKEN` | Internet outages for Australia, country level. CC BY-NC. | Ready |
-| 12 | **adsb.lol** | https://adsb.lol | `ADSB_LOL_API_KEY` | Aircraft under ODbL, for a public deployment (see below). Without owner or privacy data it shows only the airlines in `carriers` in `shared/city.json`; a key halves the three minutes between its answers. | Ready |
+| 12 | **adsb.lol** | https://adsb.lol | `ADSB_LOL_API_KEY` | Aircraft under ODbL, for a public deployment (see below). Without owner or privacy data it shows only the airlines in `carriers` in `shared/cities/sydney.json`; a key halves the three minutes between its answers. | Ready |
 | 13 | **HERE** | https://platform.here.com | `HERE_API_KEY` | Road speeds and incidents; stands down when TomTom is set. Only if TomTom's free tier proves too small. | Ready |
 | 14 | **OpenCelliD** | https://opencellid.org | (new) | Mobile towers, baked once. CC BY-SA. | Needs a bake step |
 

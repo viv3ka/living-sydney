@@ -124,4 +124,4 @@ const brookline = defineAdapter({
   },
 });
 
-export default [occupancy, events, counts, crashes, sweeping, brookline];
+export default defineAdapter([occupancy, events, counts, crashes, sweeping, brookline], 'boston');
