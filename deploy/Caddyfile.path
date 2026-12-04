@@ -1,6 +1,19 @@
 # Used with the caddy profile when SITE_PATH is set in .env (for example SITE_PATH=/living/sydney, no trailing slash).
 # The path is stripped before the app sees a request: the page asks for everything relative to its own address.
 # Everything outside the path is the site's own front page, served from deploy/site.
+# Other cities have their own paths: each deploy/caddy/<id>.caddy holds one line, `import city <service> <path>`
+# (docs/CITIES.md). Caddy reads this file when its container starts; deploy/push.sh reloads it to pick up a new route.
+
+# A city's route: {args[0]} is its compose service, {args[1]} its path (no trailing slash)
+(city) {
+	redir {args[1]} {args[1]}/ 308
+	handle_path {args[1]}/* {
+		reverse_proxy {args[0]}:8787 {
+			flush_interval -1
+		}
+	}
+}
+
 {$SITE} {
 	redir {$SITE_PATH} {$SITE_PATH}/ 308
 	handle_path {$SITE_PATH}/* {
@@ -8,6 +21,7 @@
 			flush_interval -1
 		}
 	}
+	import /etc/caddy/cities/*.caddy
 	handle {
 		root * /srv/site
 		encode zstd gzip

@@ -1,28 +1,33 @@
 # syntax=docker/dockerfile:1
-# Application only. The baked city (about 400 MB) is mounted at /app/web/public/city so it survives rebuilds.
+# Application only, for the city CITY names (docker build --build-arg CITY=melbourne; sydney when unset). The baked city
+# (about 400 MB) is mounted at /app/web/public/<id>/city so it survives rebuilds.
 FROM node:22-slim AS build
 RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci
+# after the dependencies, so every city's image shares them
+ARG CITY=sydney
 COPY tsconfig.json ./
 COPY shared shared
 COPY registry registry
 COPY server server
 COPY tests tests
 COPY web web
-RUN npm run build && npm prune --omit=dev
+RUN CITY=$CITY npm run build && npm prune --omit=dev
 
 FROM node:22-slim
+ARG CITY=sydney
 WORKDIR /app
-ENV NODE_ENV=production DATA_DIR=data NODE_OPTIONS=--max-old-space-size=640
+# DATA_DIR=data: the history is in the volume mounted at /app/data, one volume per city
+ENV NODE_ENV=production CITY=$CITY DATA_DIR=data NODE_OPTIONS=--max-old-space-size=640
 COPY --from=build --chown=node:node /app/package.json ./
 COPY --from=build --chown=node:node /app/node_modules ./node_modules
-COPY --from=build --chown=node:node /app/dist ./dist
+COPY --from=build --chown=node:node /app/dist/$CITY ./dist/$CITY
 COPY --chown=node:node server server
 COPY --chown=node:node shared shared
 COPY --chown=node:node registry registry
-RUN mkdir -p data web/public/city && chown -R node:node data web
+RUN mkdir -p data web/public/$CITY/city && chown -R node:node data web
 USER node
 EXPOSE 8787
 STOPSIGNAL SIGTERM

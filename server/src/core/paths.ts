@@ -14,7 +14,8 @@ export const BAKED = join(PUBLIC, 'city');
 export const DIST = join(ROOT, 'dist', CITY.id);
 /** History: data/<id>, or DATA_DIR if set. A function, so a DATA_DIR from .env counts once loadEnv has run. */
 export const dataDir = () => resolve(ROOT, process.env.DATA_DIR || join('data', CITY.id));
-/** Route shapes from the timetable, which tools/bake.sh fetches and bakes: always beside the city's own history. */
+/** Route shapes from the timetable, which tools/bake.sh fetches and bakes into the city: always in data/<id>, whatever DATA_DIR
+ *  says, and never read by the server. */
 export const SHAPES = join(ROOT, 'data', CITY.id, 'transit-shapes.json');
 /** Sea-temperature normals (tools/sea-normals.ts), for the sea-temp feed; a city without them has none. */
 export const SEA_NORMALS = join(ROOT, 'shared/sea-normals', CITY.id + '.json');
