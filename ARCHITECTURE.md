@@ -19,10 +19,11 @@
 
 ## Bake (`tools/bake`, Python)
 
-`tools/bake.sh` bakes the city named by `id` in `shared/city.json`. What it fetches and the rules that read it (materials,
+`tools/bake.sh` bakes the city `CITY` names (`shared/cities/<id>.json`; Sydney when unset, see docs/CITIES.md) into
+`web/public/<id>/city/`. What it fetches and the rules that read it (materials,
 landmarks, fresh and tidal water, default heights) are in `tools/bake/cities/<id>.py`; everything beyond OpenStreetMap, Overture and
 Terrarium is optional there, so Sydney bakes without Boston's 3D model, LiDAR and street lights.
-`BAKE_BOX=south,west,north,east npm run bake` bakes a small box for development, cached apart in `.geo/box-*`.
+`BAKE_BOX=south,west,north,east npm run bake` bakes a small box for development, cached apart in `.geo/<id>/box-*`.
 
 1. `osm_extract` reads the OSM extract, clipped to the bounds with osmium-tool when the city's extract is larger. `i3s_split` decodes
    Boston's official scene layer, welds, drops bottoms and duplicates.

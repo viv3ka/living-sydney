@@ -1,9 +1,9 @@
 # Roadmap
 
 Reviewed on 3 December 2026. Living Sydney now runs no Boston data. Of the 178 adapters in the code, 51 load here: 32 run with
-no credentials and 19 wait for a key. The other 127 were written for Boston or for US-only services; `retired` in
-`shared/city.json` keeps them out, and their registry records wait in `registry/boston/`. The registry's top level
-(`registry/*.json`, 198 records) is Sydney's: what runs, what is baked, and the queue of sources found for Sydney but not yet
+no credentials and 19 wait for a key. The other 127 were written for Boston or for US-only services; each says so
+(`where`, docs/CITIES.md) and loads only there, and their registry records wait in `registry/boston/`. Sydney's registry
+(`registry/sydney/*.json`, 198 records) holds what runs, what is baked, and the queue of sources found for Sydney but not yet
 ported. `docs/SYDNEY_SOURCES.md` maps every Boston source to its Sydney candidate, and `docs/KEYS.md` lists the keys, accounts
 and permissions to get.
 
@@ -46,7 +46,7 @@ lack of reserve before a shortfall, and a place in the interface to see the read
 
 Small repairs to adapters that already run:
 
-- **Runways.** `airport.runways` in `shared/city.json` is empty, so the runway-in-use inference is off. Fill it from
+- **Runways.** `airport.runways` in `shared/cities/sydney.json` is empty, so the runway-in-use inference is off. Fill it from
   OurAirports (YSSY 16L/34R, 16R/34L, 07/25).
 - **Tsunami.** The retired adapter filtered for the US East Coast. Read the Pacific Tsunami Warning Center's Pacific feed
   (`ptwc-pacific-tsunami`) instead, and test it against an archived message that names Australia.
@@ -105,16 +105,16 @@ for and refetches the inputs cut to them when they change; the ground tiles keep
 - **Spelling and names.** "Harbor & sky", "theater", "Neighborhood events" in `web/src/live/layers.ts`; the registry record
   type could carry a city-neutral wording.
 - **Documents.** README, DATA_LICENSES.md and docs/DEPLOY.md still describe Boston.
-- **Repository.** The About panel links a repository and its issue tracker only when `repo` is set in `shared/city.json`;
+- **Repository.** The About panel links a repository and its issue tracker only when `repo` is set in `shared/cities/sydney.json`;
   it is unset, so nothing points at Boston's tracker. Set it when Living Sydney has a public home.
 - **Retired code.** Once a Boston adapter's Sydney replacement lands, delete the Boston file and its `registry/boston`
-  record; the list in `shared/city.json` should shrink to nothing.
+  record.
 - **History.** A server that ran Boston's feeds keeps them in its 48 hours of playback until they age out; delete
-  `data/living.db` to clear it at once.
+  `data/sydney/living.db` (on the server, the volume `living-sydney_data`) to clear it at once.
 
 ## Todo: Boston sources with no Sydney equivalent found
 
-Searched on 3 December 2026; `registry/_gaps.json` records what was tried for each. Re-check now and then.
+Searched on 3 December 2026; `registry/sydney/_gaps.json` records what was tried for each. Re-check now and then.
 
 Nature
 - **Whales heard by listening buoys, and whale-watch sighting networks.** No real-time acoustic detections off Sydney, and
