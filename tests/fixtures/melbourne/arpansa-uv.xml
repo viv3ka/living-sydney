@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<stations>
+  <location id="Melbourne">
+    <name>mel</name>
+    <index>1.6</index>
+    <time>3:24 PM</time>
+    <date>4/12/2026</date>
+    <fulldate>Friday, 4 December 2026</fulldate>
+    <utcdatetime>2026/12/04 05:24</utcdatetime>
+    <status>ok</status>
+  </location>
+</stations>

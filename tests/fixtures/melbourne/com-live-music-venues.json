@@ -1,0 +1,57 @@
+{
+ "total_count": 227,
+ "results": [
+  {
+   "property_number": 646930,
+   "venue_name": "Bar Nacional",
+   "venue_address": "Tenancy 47, Ground, 727 Collins Street, Docklands, 3008",
+   "space_type": "Bar",
+   "website": "http://www.barnacional.com.au/",
+   "lat": -37.82046725912159,
+   "lon": 144.94982290293075,
+   "geolocation": {
+    "lon": 144.94982290293075,
+    "lat": -37.82046725912159
+   }
+  },
+  {
+   "property_number": 102955,
+   "venue_name": "Festival Hall",
+   "venue_address": "300 Dudley Street, West Melbourne, 3003",
+   "space_type": "Performance space",
+   "website": "http://www.festivalhall.com.au/",
+   "lat": -37.811437769852866,
+   "lon": 144.9461726133059,
+   "geolocation": {
+    "lon": 144.9461726133059,
+    "lat": -37.811437769852866
+   }
+  },
+  {
+   "property_number": 632394,
+   "venue_name": "Troika Bar",
+   "venue_address": "Ground, 106 Little Lonsdale Street, Melbourne, 3000",
+   "space_type": "Bar",
+   "website": "http://troikabar.com/",
+   "lat": -37.809251212232525,
+   "lon": 144.96862686025293,
+   "geolocation": {
+    "lon": 144.96862686025293,
+    "lat": -37.809251212232525
+   }
+  },
+  {
+   "property_number": 527245,
+   "venue_name": "Live Performance Australia",
+   "venue_address": "Level 1, 15 Queen Street, Melbourne, 3000",
+   "space_type": "Multi-use",
+   "website": "http://www.liveperformance.com.au/",
+   "lat": -37.818408350668456,
+   "lon": 144.96207799460493,
+   "geolocation": {
+    "lon": 144.96207799460493,
+    "lat": -37.818408350668456
+   }
+  }
+ ]
+}
