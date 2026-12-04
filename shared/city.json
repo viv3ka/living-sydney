@@ -3,13 +3,13 @@
   "name": "Living Sydney",
   "place": "Sydney",
   "region": "Greater Sydney",
-  "regionWords": ["Sydney", "New South Wales", "NSW"],
+  "regionWords": ["Sydney", "New South Wales", "NSW", "Blue Mountains"],
   "country": "AU",
   "state": "New South Wales",
   "iodaRegion": 173,
   "networks": { "AS7575": "AARNet", "AS23719": "University of Sydney", "AS23859": "UNSW", "AS137529": "Sydney Opera House", "AS140936": "Sydney Water" },
   "center": { "lat": -33.8688, "lon": 151.2093 },
-  "bounds": { "south": -34.10, "west": 150.85, "north": -33.60, "east": 151.40 },
+  "bounds": { "south": -34.10, "west": 150.27, "north": -33.60, "east": 151.40 },
   "timeZone": "Australia/Sydney",
   "locale": "en-AU",
   "units": "metric",
@@ -27,6 +27,8 @@
     "name": "Sydney Harbour", "lat": -33.8548, "lon": 151.2258, "tideLagMin": 36,
     "inner": { "name": "the harbour", "south": -33.875, "west": 151.15, "north": -33.80, "east": 151.275 }
   },
+  "nemRegion": "NSW1",
+  "fireDistrict": "Greater Sydney Region",
   "transit": "Transport for NSW",
   "ports": [
     { "name": "Port Botany", "portwatch": "port161", "lat": -33.9815, "lon": 151.2159 },
@@ -57,7 +59,8 @@
   "credits": [
     "City form: © ", ["OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"], ", Overture Maps Foundation. Aircraft: ",
     ["adsb.fi", "https://adsb.fi/"], " and ", ["adsb.lol", "https://adsb.lol/"], " (ODbL). Weather: ", ["Open-Meteo", "https://open-meteo.com/"],
-    " (CC BY 4.0). Transit: ", ["Transport for NSW", "https://opendata.transport.nsw.gov.au/"], " (CC BY 4.0). Science: ", ["iNaturalist", "https://www.inaturalist.org/"], ", CelesTrak, IODA, RIPE NCC. Sea: NOAA CoastWatch, normals from ", ["BRAN2020", "https://research.csiro.au/bluelink/global/reanalysis/"],
+    " (CC BY 4.0). Transit and roads: ", ["Transport for NSW", "https://opendata.transport.nsw.gov.au/"], " and ", ["Live Traffic NSW", "https://www.livetraffic.com/"], " (CC BY 4.0). Fire and flood warnings: © State of New South Wales (",
+    ["NSW Rural Fire Service", "https://www.rfs.nsw.gov.au/"], ", ", ["NSW State Emergency Service", "https://www.ses.nsw.gov.au/"], "; CC BY 4.0). Electricity: ", ["AEMO", "https://aemo.com.au/"], ". Science: ", ["iNaturalist", "https://www.inaturalist.org/"], ", CelesTrak, IODA, RIPE NCC. Sea: NOAA CoastWatch, normals from ", ["BRAN2020", "https://research.csiro.au/bluelink/global/reanalysis/"],
     " (CSIRO Bluelink, CC BY 4.0). Code: based on ",
     ["Living Boston", "https://github.com/RealMithrandir/living-boston"], " (MIT)."
   ],
@@ -69,7 +72,7 @@
   "views": [
     { "name": "City centre", "lat": -33.8650, "lon": 151.2094, "dist": 5200, "az": 20, "tilt": 40 },
     { "name": "Whole city", "lat": -33.8688, "lon": 151.2093, "dist": 24000, "az": 0, "tilt": 42 },
-    { "name": "Greater Sydney", "lat": -33.8600, "lon": 151.1000, "dist": 82000, "az": 0, "tilt": 58 },
+    { "name": "Greater Sydney", "lat": -33.8600, "lon": 150.8350, "dist": 165000, "az": 0, "tilt": 58 },
     { "name": "Circular Quay", "lat": -33.8611, "lon": 151.2108, "dist": 2000, "az": 0, "tilt": 34 },
     { "name": "Opera House", "lat": -33.8568, "lon": 151.2153, "dist": 1600, "az": 30, "tilt": 30 },
     { "name": "Harbour Bridge", "lat": -33.8523, "lon": 151.2108, "dist": 1900, "az": 300, "tilt": 26 },
@@ -84,7 +87,12 @@
     { "name": "Sydney Airport", "lat": -33.9461, "lon": 151.1772, "dist": 6000, "az": 180, "tilt": 34 },
     { "name": "Port Botany", "lat": -33.9690, "lon": 151.2170, "dist": 5000, "az": 160, "tilt": 30 },
     { "name": "Olympic Park", "lat": -33.8470, "lon": 151.0660, "dist": 3000, "az": 30, "tilt": 36 },
-    { "name": "Parramatta", "lat": -33.8150, "lon": 151.0011, "dist": 3000, "az": 60, "tilt": 36 }
+    { "name": "Parramatta", "lat": -33.8150, "lon": 151.0011, "dist": 3000, "az": 60, "tilt": 36 },
+    { "name": "Penrith", "lat": -33.7512, "lon": 150.6942, "dist": 3500, "az": 300, "tilt": 36 },
+    { "name": "Warragamba Dam", "lat": -33.8828, "lon": 150.5953, "dist": 4500, "az": 240, "tilt": 30 },
+    { "name": "Blue Mountains", "lat": -33.7200, "lon": 150.4200, "dist": 30000, "az": 270, "tilt": 38 },
+    { "name": "Katoomba", "lat": -33.7140, "lon": 150.3116, "dist": 3200, "az": 190, "tilt": 34 },
+    { "name": "Echo Point", "lat": -33.7327, "lon": 150.3120, "dist": 3000, "az": 180, "tilt": 24 }
   ],
   "waters": [
     { "name": "Sydney Harbour", "lat": -33.8450, "lon": 151.2450, "hi": 60 },
@@ -98,6 +106,9 @@
     { "name": "Cooks River", "lat": -33.9300, "lon": 151.1600, "hi": 8 },
     { "name": "Georges River", "lat": -33.9800, "lon": 151.0700, "hi": 14 },
     { "name": "Port Hacking", "lat": -34.0700, "lon": 151.1300, "hi": 24 },
-    { "name": "Pittwater", "lat": -33.6200, "lon": 151.3000, "hi": 24 }
+    { "name": "Pittwater", "lat": -33.6200, "lon": 151.3000, "hi": 24 },
+    { "name": "Prospect Reservoir", "lat": -33.8212, "lon": 150.8962, "hi": 14 },
+    { "name": "Nepean River", "lat": -33.7280, "lon": 150.6547, "hi": 14 },
+    { "name": "Lake Burragorang", "lat": -33.9695, "lon": 150.4224, "hi": 60 }
   ]
 }

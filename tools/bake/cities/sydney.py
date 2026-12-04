@@ -35,17 +35,20 @@ def fetch_hoods(path, box):
 # Bare-earth ground: NSW Spatial Services' 5 m elevation model (from stereo imagery, buildings and trees removed), keyless.
 # Terrarium alone is a surface model in the city centre and would put Martin Place near 66 m. Fetched at about 10 m in 10 km tiles,
 # three at a time: a 15 km tile takes the server close to a minute and fails under load.
+# The tiles sit on a fixed grid, numbered from where the first bake began (GRID: its west and south edges, and the latitude that
+# set its scale), so tiles already fetched keep their names when the bounds grow. West or south of that origin the numbers go negative.
 DEM = 'https://maps.six.nsw.gov.au/arcgis/rest/services/public/NSW_5M_Elevation/ImageServer/exportImage'
+GRID = (150.83, -34.12, -33.85)
 def fetch_dtm(path, box):
     import requests, rasterio
     from concurrent.futures import ThreadPoolExecutor
     s, w, n, e = box[0] - .02, box[1] - .02, box[2] + .02, box[3] + .02; R = 6378137.0
-    x0, y0 = math.radians(w) * R, R * math.log(math.tan(math.pi / 4 + math.radians(s) / 2))
-    x1, y1 = math.radians(e) * R, R * math.log(math.tan(math.pi / 4 + math.radians(n) / 2))
-    px = 10 / math.cos(math.radians((s + n) / 2)); P = 1000; T = P * px   # web-mercator units per pixel, for 10 m on the ground
-    tiles = [(i, j) for i in range(math.ceil((x1 - x0) / T)) for j in range(math.ceil((y1 - y0) / T))]
+    mx = lambda lon: math.radians(lon) * R; my = lambda lat: R * math.log(math.tan(math.pi / 4 + math.radians(lat) / 2))
+    ax, ay = mx(GRID[0]), my(GRID[1]); px = 10 / math.cos(math.radians(GRID[2])); P = 1000; T = P * px   # web-mercator units per pixel, for 10 m on the ground
+    lo = lambda v: math.floor(round(v, 6)); hi = lambda v: math.ceil(round(v, 6))   # an edge that sits on the grid must not spill a row over rounding
+    tiles = [(i, j) for i in range(lo((mx(w) - ax) / T), hi((mx(e) - ax) / T)) for j in range(lo((my(s) - ay) / T), hi((my(n) - ay) / T))]
     def one(t):
-        i, j = t; f = f'{path}/nsw5m_dtm_{P}_{i}_{j}.tif'; bb = (x0 + i * T, y0 + j * T, x0 + (i + 1) * T, y0 + (j + 1) * T)
+        i, j = t; f = f'{path}/nsw5m_dtm_{P}_{i}_{j}.tif'; bb = (ax + i * T, ay + j * T, ax + (i + 1) * T, ay + (j + 1) * T)
         for k in range(5):
             try:
                 r = requests.get(DEM, params=dict(bbox=','.join(f'{v:.2f}' for v in bb), bboxSR=3857, imageSR=3857, size=f'{P},{P}', format='tiff', pixelType='F32',

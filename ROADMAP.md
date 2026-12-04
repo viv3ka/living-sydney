@@ -1,6 +1,6 @@
 # Roadmap
 
-Reviewed on 3 December 2026. Living Sydney now runs no Boston data. Of the 173 adapters in the code, 46 load here: 27 run with
+Reviewed on 3 December 2026. Living Sydney now runs no Boston data. Of the 178 adapters in the code, 51 load here: 32 run with
 no credentials and 19 wait for a key. The other 127 were written for Boston or for US-only services; `retired` in
 `shared/city.json` keeps them out, and their registry records wait in `registry/boston/`. The registry's top level
 (`registry/*.json`, 198 records) is Sydney's: what runs, what is baked, and the queue of sources found for Sydney but not yet
@@ -8,13 +8,16 @@ ported. `docs/SYDNEY_SOURCES.md` maps every Boston source to its Sydney candidat
 and permissions to get.
 
 What Sydney shows today: aircraft, ships, trains, metro, light rail, buses and ferries (with the Transport for NSW key);
-weather, forecast and air quality from Open-Meteo, the airport's METAR; the tide, swell and sea temperature (a model, see
-below); sea-surface temperature against its normals; wildlife and marine mammals from iNaturalist; port calls at Port Botany and
+road incidents, closures, roadwork and special events from Live Traffic NSW; bush and grass fires, the fire danger rating and
+total fire bans from the Rural Fire Service; flood, storm and tsunami warnings from the State Emergency Service; the state's
+electricity price, demand and generation mix from AEMO; weather,
+forecast and air quality from Open-Meteo, the airport's METAR; the tide, swell and sea temperature (a model, see below);
+sea-surface temperature against its normals; wildlife and marine mammals from iNaturalist; port calls at Port Botany and
 Sydney; satellites, the sky and space weather; earthquakes, seismographs, weather balloons, Argo floats; internet health,
 OpenStreetMap and Wikipedia edits.
 
-What it lost with Boston's feeds and has not yet regained: everything on the streets (closures, roadwork, crashes, counters),
-civic life (permits, meetings, service requests), events, venues, sport and news, weather warnings, radar, buoys, power, and
+What it lost with Boston's feeds and has not yet regained: road speeds, counters and crash history, civic life (permits,
+meetings, service requests), events, venues, sport and news, the Bureau's weather warnings, radar, buoys, power outages, and
 station departure boards. Part 1 below restores most of it from open New South Wales feeds.
 
 ## 1. Port the Sydney feeds that are open and need no key
@@ -24,17 +27,22 @@ registry record named in brackets holds the endpoint, licence and what the adapt
 
 | Order | What | Replaces in Boston | Size |
 |---|---|---|---|
-| 1 | **Live Traffic NSW hazards** (`livetraffic-hazards-public`): incidents, roadwork, major events, fires and floods on the roads, with coordinates, every 30 s. Fills the closures, roadwork and event layers at once. Its map file adds occupancy for 32 commuter car parks. | 8 road adapters and the geocoder | 1 day |
-| 2 | **Fire and flood warnings**: Rural Fire Service incidents and fire danger ratings (`nsw-rfs-major-incidents`, `nsw-rfs-fire-danger`), SES Hazard Watch (`nsw-ses-hazard-watch`). The weather-alert layer and the storm rule already accept them. It is fire season. | NWS alerts, IPAWS, fire incidents | 1 day |
-| 3 | **Electricity** (`aemo-nemweb-dispatch`): NSW price, demand and every generator's output each five minutes. The zip reader in `transit/_gtfs.ts` already exists. | ISO-NE, EIA | 1 day |
-| 4 | **Air and water quality**: the NSW air-quality network (`nsw-air-quality-api`) and Beachwatch's 95 swimming sites with their daily pollution forecast (`beachwatch-nsw`). | AirNow, the Charles River flag | 1 day |
-| 5 | **Planning**: development applications, construction and complying-development certificates from the Planning Portal (`nsw-eplanning-online-da` and its two siblings). Needs Boston's residential-address filter. | 5 permit adapters | 1–2 days |
-| 6 | **Local earthquakes** (`ga-earthquakes`): Geoscience Australia sees the small NSW events USGS misses. | part of USGS | 2 hours |
-| 7 | **Waves** (`aodn-wave-nrt-sydney`): the Sydney waverider buoy, to replace the modelled swell. **Outages** (`endeavour-energy-outages`): western Sydney only, one row a premises, so aggregate. | NDBC, NERACOOS, ODIN | 1 day |
-| 8 | **Council meetings**: City of Sydney (`cos-moderngov-meetings`), Inner West and Waverley (`innerwest-infocouncil`). | 4 meeting adapters | 1 day |
-| 9 | **News**: four RSS feeds, headline and link only, in the existing `news.ts` (`abc-news-nsw`, `city-hub-sydney`, `guardian-sydney`, `concrete-playground-sydney`). None states reuse terms for its feed; decide before switching on. | 5 news feeds | 1 hour |
-| 10 | **Sport** (`squiggle-afl`): Swans and Giants fixtures and live scores. | college and league schedules | half a day |
-| 11 | **Static layers, baked or loaded once**: EV chargers (`tfnsw-ev-charging-locations`), crash history (`nsw-crash-data`), bicycle counts (`city-of-sydney-bicycle-counts`), the Spit Bridge's opening times (`spit-bridge-openings`), marine notices (`tfnsw-marine-notices`, needs a gazetteer for bay names). | AFDC, crash portals, counters, drawbridge rules, notices to mariners | 2–3 days |
+| 1 | **Air and water quality**: the NSW air-quality network (`nsw-air-quality-api`) and Beachwatch's 95 swimming sites with their daily pollution forecast (`beachwatch-nsw`). | AirNow, the Charles River flag | 1 day |
+| 2 | **Planning**: development applications, construction and complying-development certificates from the Planning Portal (`nsw-eplanning-online-da` and its two siblings). Needs Boston's residential-address filter. | 5 permit adapters | 1–2 days |
+| 3 | **Local earthquakes** (`ga-earthquakes`): Geoscience Australia sees the small NSW events USGS misses. | part of USGS | 2 hours |
+| 4 | **Waves** (`aodn-wave-nrt-sydney`): the Sydney waverider buoy, to replace the modelled swell. **Outages** (`endeavour-energy-outages`): western Sydney only, one row a premises, so aggregate. | NDBC, NERACOOS, ODIN | 1 day |
+| 5 | **Council meetings**: City of Sydney (`cos-moderngov-meetings`), Inner West and Waverley (`innerwest-infocouncil`). | 4 meeting adapters | 1 day |
+| 6 | **News**: four RSS feeds, headline and link only, in the existing `news.ts` (`abc-news-nsw`, `city-hub-sydney`, `guardian-sydney`, `concrete-playground-sydney`). None states reuse terms for its feed; decide before switching on. | 5 news feeds | 1 hour |
+| 7 | **Sport** (`squiggle-afl`): Swans and Giants fixtures and live scores. | college and league schedules | half a day |
+| 8 | **Static layers, baked or loaded once**: EV chargers (`tfnsw-ev-charging-locations`), crash history (`nsw-crash-data`), bicycle counts (`city-of-sydney-bicycle-counts`), the Spit Bridge's opening times (`spit-bridge-openings`), marine notices (`tfnsw-marine-notices`, needs a gazetteer for bay names). | AFDC, crash portals, counters, drawbridge rules, notices to mariners | 2–3 days |
+
+Done on 3 December: Live Traffic NSW (`livetraffic-hazards`), the Rural Fire Service's fires and fire danger
+(`nsw-rfs-incidents`, `nsw-rfs-fire-danger`) and the SES's warnings (`nsw-ses-warnings`). Left from those feeds: the commuter
+car parks and traffic cameras in Live Traffic's map file (`livetraffic-all-features-public`; the camera stills were not being
+served when tested), and an observation that sets the fire danger rating beside the day's heat and wind. Done on 4 December:
+the state's electricity (`aemo-grid`), which speaks in the activity feed when the price passes A$300 a megawatt-hour or falls
+below zero, or when sun, wind and water pass half of what is generated. Left from it: AEMO's market notices, which announce a
+lack of reserve before a shortfall, and a place in the interface to see the reading when nothing unusual is happening.
 
 Small repairs to adapters that already run:
 
@@ -78,7 +86,12 @@ Small repairs to adapters that already run:
 
 ## 4. The city itself
 
-- **LiDAR** (ELVIS, 604 tiles, 2019–20). Building and tree heights; needs an AWS account or an emailed order, and a
+The map runs from the coast to Katoomba: 150.27°E to 151.40°E and 34.10°S to 33.60°S, about 105 km by 55 km. It was widened
+west from 150.85°E on 4 December 2026 to take in Penrith and the Blue Mountains. `tools/bake.sh` records the bounds it baked
+for and refetches the inputs cut to them when they change; the ground tiles keep a fixed grid and are reused.
+
+- **LiDAR** (ELVIS, 2019–20; 604 tiles over the map as it was before it grew west to Katoomba, so about twice that now).
+  Building and tree heights; needs an AWS account or an emailed order, and a
   height-above-ground step of our own. The largest visual gain left. Check the hand-built bridge and Opera House against it.
 - **Trees.** Meta's 1 m canopy height (open) places trees without LiDAR; City of Sydney publishes street trees with species.
 - **Harbour floor.** The NSW bathymetry mosaic, for depth and tidal flats.

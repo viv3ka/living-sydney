@@ -7,7 +7,9 @@ for Boston are retired in that file, the source registry (`registry/`, summarise
 Sydney's, and [ROADMAP.md](ROADMAP.md) gives what to port next and [docs/KEYS.md](docs/KEYS.md) the keys worth getting. The
 rest of this README, below the line, still describes Boston.
 
-`npm run bake` bakes Sydney in about 15 minutes, with up to 13 GB of memory and 1.5 GB of downloads and cache (needs
+The map runs from the coast west to Katoomba (150.27°E to 151.40°E, 34.10°S to 33.60°S). `npm run bake` bakes it: the wider
+map took 15 minutes here with half its ground tiles already fetched, and leaves about 2 GB of downloads and cache and a
+400 MB city; before it was widened the bake peaked at 13 GB of memory, and the wider one has not been measured (needs
 [uv](https://docs.astral.sh/uv/) and `osmium-tool`). Its inputs and rules are in
 [`tools/bake/cities/sydney.py`](tools/bake/cities/sydney.py): OpenStreetMap, Overture buildings and building parts, NSW suburb
 boundaries and NSW Spatial Services' 5 m bare-earth ground model, with Terrarium where it has gaps, and route shapes from Transport

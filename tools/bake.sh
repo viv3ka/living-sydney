@@ -1,8 +1,8 @@
 #!/bin/sh
 # Rebuild the city in shared/city.json from public sources. Its inputs and rules are in tools/bake/cities/<id>.py.
 # Needs: uv (or python3.12 + pip), curl, osmium-tool when the city clips a larger extract. Boston: ~3 GB disk, ~10 GB RAM, ~15 min.
-# Sydney (no LiDAR yet): ~1.5 GB disk, ~13 GB RAM across 18 workers, ~15 min from nothing (half of it the NSW ground model's
-# slow server), ~1.5 min with inputs cached.
+# Sydney (no LiDAR yet), as far west as Katoomba: ~2 GB disk, ~20 min from nothing (most of it the NSW ground model's slow
+# server), a few minutes with inputs cached. The narrower map it began as peaked at ~13 GB RAM across 18 workers.
 # BAKE_BOX=south,west,north,east bakes a smaller box for development; its inputs are cached apart, in .geo/box-*.
 set -e
 cd "$(dirname "$0")/.."; ROOT=$(pwd); D=$ROOT/.geo; OUT=$ROOT/web/public/city
@@ -12,6 +12,15 @@ mkdir -p "$D/dl" "$G/osm" "$G/overture" "$G/hag" "$G/ras" "$G/misc" "$ROOT/web/p
 PY=$D/venv/bin/python
 get() { [ -s "$2" ] || { curl -fsSL --retry 3 -o "$2.part" "$1" && mv "$2.part" "$2"; }; }
 eval "$("$PY" tools/bake/inputs.py env)"
+# Inputs cut to the bounds are stale once the bounds change: the clipped extract, Overture, the neighbourhoods, the rasters and
+# the route shapes. The state extract in dl/ and the ground tiles, which keep a fixed grid, are not. A cache made before this
+# check has no record of its bounds, so it is rebuilt once.
+if [ "$(cat "$G/bounds" 2>/dev/null)" != "$BOUNDS" ]; then
+  echo "bake: bounds are now $BOUNDS; dropping the inputs cut to the old ones"
+  rm -rf "$G/osm" "$G/overture" "$G/ras"; rm -f "$G/misc/hoods.geojson" "$G/tidal.pkl"
+  mkdir -p "$G/osm" "$G/overture" "$G/ras"; printf %s "$BOUNDS" > "$G/bounds"
+  [ -n "$BAKE_BOX" ] || SHAPES_STALE=1
+fi
 get "$OSM_URL" "$D/dl/$OSM_FILE"; PBF=$D/dl/$OSM_FILE
 if [ "$OSM_CLIP" = 1 ]; then
   [ -s "$G/osm/city.osm.pbf" ] || osmium extract -b "$CLIP_BOX" -s smart -O -o "$G/osm/city.osm.pbf" "$PBF"; PBF=$G/osm/city.osm.pbf
@@ -34,8 +43,9 @@ FIN=$OUT; OUT=$FIN.new; rm -rf "$OUT"; mkdir -p "$OUT"
 # route shapes; Sydney's also bring the bus timetable into misc/ and need TFNSW_API_KEY in .env. Without them the city bakes
 # with no routes, which is all a server without the key needs, since it shows no vehicles to put on them.
 if [ "$TRANSIT" = 1 ]; then
-  { [ -s data/transit-shapes.json ] && [ -s "$G/misc/gtfs.zip" ]; } || npx tsx server/src/adapters/transit/_shapes.ts "$G/misc/gtfs.zip" ||
-    echo 'bake: no transit shapes could be fetched; baking without routes' >&2
+  # shapes cut to old bounds are fetched again; if that fails (no key), the old ones are better than none
+  { [ -z "$SHAPES_STALE" ] && [ -s data/transit-shapes.json ] && [ -s "$G/misc/gtfs.zip" ]; } || npx tsx server/src/adapters/transit/_shapes.ts "$G/misc/gtfs.zip" ||
+    echo 'bake: no transit shapes could be fetched; baking with the routes already here, if any' >&2
 fi
 if [ "$TRANSIT" = 1 ] && [ -s data/transit-shapes.json ]; then "$PY" tools/bake/shapes.py "$G" data/transit-shapes.json "$OUT"
 else echo '{"rail":{},"bus":{}}' > "$OUT/shapes.json"; fi

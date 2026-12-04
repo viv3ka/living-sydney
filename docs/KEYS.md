@@ -23,10 +23,9 @@ the names below; an adapter whose key is missing stays dormant and says so in th
 | 11 | **Cloudflare Radar** | https://dash.cloudflare.com (API token) | `CLOUDFLARE_RADAR_TOKEN` | Internet outages for Australia, country level. CC BY-NC. | Ready |
 | 12 | **adsb.lol** | https://adsb.lol | `ADSB_LOL_API_KEY` | Aircraft under ODbL, for a public deployment (see below). Its fallback list of carriers is still Boston's. | Ready, with that caveat |
 | 13 | **HERE** | https://platform.here.com | `HERE_API_KEY` | Road speeds and incidents; stands down when TomTom is set. Only if TomTom's free tier proves too small. | Ready |
-| 14 | **Open Electricity** (ex-OpenNEM) | https://platform.openelectricity.org.au | (new) | NSW generation by fuel, tidier than AEMO's raw files but CC BY-NC. AEMO's NEMweb needs no key and allows any use, so prefer it. | Needs an adapter |
-| 15 | **OpenCelliD** | https://opencellid.org | (new) | Mobile towers, baked once. CC BY-SA. | Needs a bake step |
+| 14 | **OpenCelliD** | https://opencellid.org | (new) | Mobile towers, baked once. CC BY-SA. | Needs a bake step |
 
-Not worth getting: **aisstream.io** shuts down on 31 December 2026. **AISHub** is only for people who run and share an AIS
+Not worth getting: **Open Electricity** (ex-OpenNEM), since the electricity reading now comes keyless from AEMO's own files. **aisstream.io** shuts down on 31 December 2026. **AISHub** is only for people who run and share an AIS
 receiver. **SeatGeek** lists little in Australia. **PurpleAir** meters its API in paid points. **PredictHQ** is paid after a
 trial. **NASA**, **USGS** and **NREL** keys served Boston's feeds or raise limits Sydney does not reach.
 
@@ -34,7 +33,7 @@ trial. **NASA**, **USGS** and **NREL** keys served Boston's feeds or raise limit
 
 | Account | Where | For | Cost |
 |---|---|---|---|
-| **AWS** | https://aws.amazon.com | The 2019–20 NSW LiDAR point clouds (604 tiles, 135 GB) sit in requester-pays S3 buckets. A script needs credentials and pays the transfer. | Transfer charges, roughly the price of 135 GB out of S3 |
+| **AWS** | https://aws.amazon.com | The 2019–20 NSW LiDAR point clouds sit in requester-pays S3 buckets: 604 tiles and 135 GB for the map before it grew west to Katoomba, roughly double now. A script needs credentials and pays the transfer. | Transfer charges, roughly the price of 135 GB out of S3 |
 | **ELVIS** | https://elevation.fsdf.org.au | The same tiles without AWS: draw the box on the map, give an email address, receive download links. No account, but a person has to do it, in several orders. | Free |
 | **ACMA** | https://www.acma.gov.au/radiocomms-licence-data | Radio and broadcast sites (Boston's FCC towers). A click-through licence before download. | Free |
 

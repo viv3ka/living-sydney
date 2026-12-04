@@ -262,37 +262,28 @@
     "adapterWork": "new adapter: camera markers with image refresh; car park occupancy; skip other-state features"
   },
   {
-    "id": "livetraffic-hazards-public",
-    "name": "Live Traffic NSW hazards (public site JSON)",
+    "id": "livetraffic-hazards",
+    "name": "Live Traffic NSW: incidents, roadwork and special events",
     "provider": "Transport for NSW (Live Traffic NSW)",
-    "category": "construction",
+    "category": "traffic",
     "docs": "https://opendata.transport.nsw.gov.au/dataset/live-traffic-hazards",
-    "endpoint": "https://www.livetraffic.com/traffic/hazards/{incident|roadwork|majorevent|fire|flood|alpine}.json",
+    "endpoint": "https://www.livetraffic.com/traffic/hazards/{incident|roadwork|majorevent|fire|flood}.json",
     "dataType": "GeoJSON FeatureCollection with lastPublished, rights block, per-feature category, periods, encoded polylines, advice",
     "coverage": "NSW statewide; clip to bbox",
     "auth": "none",
     "pricing": "free",
     "rateLimit": "none stated; CloudFront max-age 30 s",
-    "updateFrequency": "~30 s (lastPublished)",
-    "observedLatency": "0.3 s HTTP (roadwork 677 kB, not gzipped); newest incident update ~50 s old; lastPublished 0-30 s old",
+    "updateFrequency": "files change about every 30 s; incidents, fire and flood read every minute, roadwork and events every ten",
+    "observedLatency": "70 ms a file; lastPublished 90 s before the fetch",
     "license": "Each file's rights block: copyright Transport for NSW, licence link to the CC BY 4.0 Live Traffic Hazards dataset",
     "class": "live",
-    "status": "verified",
+    "status": "integrated",
     "tested": {
       "at": "2026-12-03",
-      "result": "HTTP 200 all six: incident 178 (79 in box), roadwork 328 (136), majorevent 52 (42), fire 3 (1), flood 1 (0), alpine 0; 17:32 AEDT"
+      "result": "HTTP 200 for all five files. At 23:15 AEDT, 112 events inside the map: 23 road closures (16 night roadwork closures under way, a crash closing the Princes Highway southbound at Rockdale), 13 traffic items (signal faults, clearways, 9 special events) and 76 roadworks, 57 of them in their working hours."
     },
-    "limitations": "Undocumented site files (same data as the keyed API); may change without notice. Fire/flood are road-impact entries, not RFS incidents. Alpine is Snowy Mountains only.",
-    "replaces": [
-      "boston-work-zones",
-      "cambridge-street-permits",
-      "massdot-work-zones",
-      "boston-traffic-advisories",
-      "cambridge-street-events",
-      "boston-marathon-closures"
-    ],
-    "match": "equivalent",
-    "adapterWork": "one new GeoJSON adapter (6 files); coordinates included, so no geocoding; majorevent replaces closures/advisories; roadwork replaces work zones"
+    "limitations": "Undocumented site files carrying the same data as the keyed Live Traffic Hazards API (tfnsw-live-traffic-hazards-api); they may change without notice. Each hazard is a point; only 40 of 562 carry a line. Incidents are dropped as soon as the feed marks them ended. A crash is shown without its parties. Roadwork counts as a closure only inside the hours of its weekly timetable. Special events are the traffic centre’s notices of road changes, not a calendar. Fire and flood here are roads cut by either, not the fires themselves. The alpine file is not read.",
+    "adapter": "server/src/adapters/roads/livetraffic.ts"
   },
   {
     "id": "nsw-address-point-geocoder",

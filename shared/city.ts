@@ -40,6 +40,10 @@ export interface City {
   /** Where harbour and tide observations are placed; `inner` is the sheltered water big ships are worth noticing in. */
   /** `tideLagMin`: how long after the open sea outside the harbour's gauge turns (see the sea-state adapter). */
   harbour: LatLon & { name: string; tideLagMin?: number; inner: { name: string; south: number; west: number; north: number; east: number } };
+  /** The city's region in Australia's National Electricity Market ("NSW1"), for the grid reading. */
+  nemRegion?: string;
+  /** The fire authority's district for this city, as its fire danger feed names it (NSW Rural Fire Service: "Greater Sydney Region"). */
+  fireDistrict?: string;
   /** Public transport operator, as people would name it. */
   transit: string;
   /** Cargo ports, with IMF PortWatch's id and position for each; none turns the port-call feed off. */

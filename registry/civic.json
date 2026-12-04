@@ -413,12 +413,12 @@
     "observedLatency": "dateTimeSent 1 min before fetch",
     "license": "CC BY 4.0 (RFS feeds page)",
     "class": "live",
-    "status": "verified",
+    "status": "rejected",
     "tested": {
       "at": "2026-12-03",
       "result": "HTTP 200, 140 KB, 29 CAP alerts, dateTimeSent 2026-12-03T17:30:55+11:00"
     },
-    "limitations": "Same incidents as the GeoJSON feed; useful only if a CAP parser is preferred. No archive (IPAWS-style history not available).",
+    "limitations": "The same incidents as the GeoJSON feed that nsw-rfs-incidents reads; not needed unless a CAP parser is preferred. No archive.",
     "replaces": [
       "fema-ipaws-archive"
     ],
@@ -426,8 +426,8 @@
     "adapterWork": "CAP parser exists for IPAWS; unwrap EDXL-DE contentObject first"
   },
   {
-    "id": "nsw-rfs-major-incidents",
-    "name": "NSW RFS current incidents (Fires Near Me)",
+    "id": "nsw-rfs-incidents",
+    "name": "NSW Rural Fire Service: bush and grass fires (Fires Near Me)",
     "provider": "NSW Rural Fire Service",
     "category": "emergency",
     "docs": "https://www.rfs.nsw.gov.au/news-and-media/stay-up-to-date/feeds",
@@ -437,25 +437,21 @@
     "auth": "none",
     "pricing": "free",
     "rateLimit": "not published; Cloudflare cache max-age 30 s",
-    "updateFrequency": "RFS says every 30 min; Last-Modified 4 min before fetch",
+    "updateFrequency": "the Service says every 30 min; read every 5",
     "observedLatency": "0.3-6 s; newest pubDate 6 min old",
     "license": "CC BY 4.0, attribute '(c) State of New South Wales (NSW Rural Fire Service)'; RFS reserves right to stop redistribution; see Guideline for Warnings Republishers",
     "class": "live",
-    "status": "verified",
+    "status": "integrated",
     "tested": {
       "at": "2026-12-03",
-      "result": "HTTP 200, 40 KB, 30 incidents statewide, 1 in Sydney box (Westmead bush fire, Advice, FRNSW responsible), newest pubDate 06:25 UTC (17:25 AEDT)"
+      "result": "HTTP 200, 38 incidents statewide at 23:17 AEDT, none inside the map (one at Westmead earlier in the day). The parser is exercised on fixtures in the feed’s shape in tests/nsw.test.ts."
     },
-    "limitations": "pubDate is UTC without zone marker ('3/12/2026 6:25:00 AM'); description fields must be regex-parsed. Only bush/grass fires and hazard reductions, not structure fires. feeds.rfs.nsw.gov.au host refused connection: use www.rfs.nsw.gov.au/feeds/. Sibling feeds: IncidentAlerts.xml (warning polygons), fdrToban.xml (fire danger, env domain).",
-    "replaces": [
-      "boston-fire-incidents"
-    ],
-    "match": "partial",
-    "adapterWork": "new GeoJSON parser; parse description key/values; UTC pubDate"
+    "limitations": "Vegetation fires and planned burns only: house fires, vehicle fires and road accidents in the feed are left out. A fire beyond the map is mentioned without a position when it carries a Watch and Act or Emergency Warning and lies within 75 km of the map’s edge. pubDate is UTC, day before month, with no zone marker. Positions rounded to about 100 m. The Service reserves the right to stop redistribution and publishes a Guideline for Warnings Republishers. Use www.rfs.nsw.gov.au/feeds/; the feeds. host refused connections.",
+    "adapter": "server/src/adapters/env/nsw-warnings.ts"
   },
   {
-    "id": "nsw-ses-hazard-watch",
-    "name": "NSW SES Hazard Watch warnings (CAP-AU)",
+    "id": "nsw-ses-warnings",
+    "name": "NSW State Emergency Service warnings: flood, storm and tsunami (Hazard Watch)",
     "provider": "NSW State Emergency Service via Data.NSW ArcGIS",
     "category": "emergency",
     "docs": "https://data.nsw.gov.au/data/dataset/hazard-watch",
@@ -465,24 +461,17 @@
     "auth": "none",
     "pricing": "free",
     "rateLimit": "not published",
-    "updateFrequency": "hourly per Data.NSW listing",
+    "updateFrequency": "hourly per the Data.NSW listing; read every 10 min",
     "observedLatency": "0.5-7.7 s per query",
     "license": "Creative Commons Attribution (Data.NSW 'hazard-watch' record); SES asks that warnings be republished in full without alteration",
     "class": "live",
-    "status": "verified",
+    "status": "integrated",
     "tested": {
       "at": "2026-12-03",
-      "result": "HTTP 200, 2 active alerts (riverine flood Advice, Willara Crossing and Goondiwindi), polygons, newest sent 2026-12-02 07:04 UTC; none in Sydney box today"
+      "result": "HTTP 200, 2 warnings statewide at 23:17 AEDT (Paroo River flood, Bourke storm), none touching the map. The parser is exercised on fixtures in the feed’s shape in tests/nsw.test.ts."
     },
-    "limitations": "Current warnings only, no archive. Listing warns of lag behind hazardwatch.gov.au. Descriptions are long free text: keep event, level, area, times. hazardwatch.gov.au itself is a Next.js site with no documented feed. Flood and storm warnings, so it also stands in for the NWS weather warnings in env. A direct CAP feed is available from the SES on request.",
-    "replaces": [
-      "fema-ipaws-archive",
-      "nwps",
-      "nws-alerts",
-      "nws-civil-alerts"
-    ],
-    "match": "equivalent",
-    "adapterWork": "new ArcGIS GeoJSON parser; map hw_warninglevel (Advice/Watch and Act/Emergency Warning) to alert severity"
+    "limitations": "Current warnings only; the listing warns of lag behind hazardwatch.gov.au. A warning is kept when its area touches the map. The Service asks that warnings be republished unaltered: the description is its own words, cut at 900 characters, with a link to the full warning. A direct CAP feed is available from the Service on request.",
+    "adapter": "server/src/adapters/env/nsw-warnings.ts"
   },
   {
     "id": "nsw-ses-news-rss",

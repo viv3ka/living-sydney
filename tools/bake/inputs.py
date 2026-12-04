@@ -1,5 +1,5 @@
 """The city's bake inputs (tools/bake/cities/<id>.py), for tools/bake.sh.
-  inputs.py env         shell assignments: OSM_URL OSM_FILE OSM_CLIP CLIP_BOX I3S HAG TRANSIT
+  inputs.py env         shell assignments: OSM_URL OSM_FILE OSM_CLIP CLIP_BOX BOUNDS I3S HAG TRANSIT
   inputs.py misc DIR    download the city's optional plain inputs, and its neighbourhoods, into DIR
   inputs.py dtm DIR     fetch the city's ground model into DIR as *dtm*.tif, if it has a source; tiles already there are kept
 """
@@ -16,7 +16,7 @@ def get(url, path):
     os.replace(path + '.part', path)
 if sys.argv[1] == 'env':
     url = next(u for u, b in C.OSM if covers(b))
-    v = dict(OSM_URL=url, OSM_FILE=url.rsplit('/', 1)[1], OSM_CLIP=int(C.OSM_CLIP), CLIP_BOX=f'{W - .03},{S - .03},{E + .03},{N + .03}',
+    v = dict(OSM_URL=url, OSM_FILE=url.rsplit('/', 1)[1], OSM_CLIP=int(C.OSM_CLIP), CLIP_BOX=f'{W - .03},{S - .03},{E + .03},{N + .03}', BOUNDS=f'{S},{W},{N},{E}',
              I3S=int(C.I3S), HAG=C.HAG or '', TRANSIT=int(C.TRANSIT_SHAPES))
     print('\n'.join(f'{k}={shlex.quote(str(x))}' for k, x in v.items()))
 elif sys.argv[1] == 'misc':
