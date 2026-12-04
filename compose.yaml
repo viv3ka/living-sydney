@@ -58,6 +58,8 @@ services:
     volumes:
       # deploy/Caddyfile serves at the site's root; with SITE_PATH set, deploy/Caddyfile.path serves under that path
       - ./deploy/Caddyfile${SITE_PATH:+.path}:/etc/caddy/Caddyfile:ro
+      # the site's front page, shown outside SITE_PATH
+      - ./deploy/site:/srv/site:ro
       - caddy:/data
     depends_on: [app]
     mem_limit: 256m

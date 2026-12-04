@@ -79,8 +79,8 @@ once the record resolves.
 
 To serve at `https://your.domain/living/sydney/` instead of the domain's root, also set `SITE_PATH=/living/sydney` (no trailing
 slash) and end `PUBLIC_URL` with the same path. Caddy strips the path before the app sees a request, and the page asks for
-everything relative to its own address, so the app needs no other setting. The root of the domain redirects to the city until
-something else lives there (`deploy/Caddyfile.path`).
+everything relative to its own address, so the app needs no other setting. Everything outside the path is the site's own front
+page: the static files in `deploy/site`, which go out with each push.
 
 ## Day to day
 

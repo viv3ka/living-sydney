@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>All the Things</title>
+<meta name="description" content="A wiki for all the things. So far, one thing: Living Sydney, a live miniature of Greater Sydney.">
+<meta name="theme-color" content="#ffd21f">
+<meta property="og:type" content="website">
+<meta property="og:title" content="All the Things">
+<meta property="og:description" content="A wiki for all the things. So far, one thing.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23ffd21f' stroke='%231b1b1b' stroke-width='4'/%3E%3Cpath d='M32 14v24' stroke='%231b1b1b' stroke-width='8' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='49' r='4.5' fill='%231b1b1b'/%3E%3C/svg%3E">
+<style>
+:root { --ink: #1b1b1b; --sun: #ffd21f; --ray: #ffe66b; --paper: #fffdf5; --hot: #ff5a3c; }
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body {
+  min-height: 100svh; display: grid; place-items: center; overflow-x: hidden;
+  padding: max(28px, env(safe-area-inset-top)) 20px max(28px, env(safe-area-inset-bottom));
+  background: var(--sun); color: var(--ink);
+  font: 500 clamp(1rem, .95rem + .3vw, 1.2rem)/1.45 ui-rounded, "SF Pro Rounded", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+}
+/* the sunburst: one oversized square of rays, turning slowly behind everything */
+.rays {
+  position: fixed; left: 50%; top: 42%; width: 240vmax; height: 240vmax; margin: -120vmax 0 0 -120vmax; z-index: -1; pointer-events: none;
+  background: repeating-conic-gradient(var(--ray) 0 7.5deg, var(--sun) 7.5deg 15deg);
+  animation: turn 240s linear infinite;
+}
+.rays::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle, #fffbe0 0, #fffbe000 16%); }
+@keyframes turn { to { transform: rotate(1turn); } }
+
+main { width: min(100%, 44rem); text-align: center; }
+.hero { width: clamp(120px, min(34vw, 27svh), 230px); height: auto; margin: 0 auto -6px; display: block; overflow: visible; }
+.hero .line { fill: none; stroke: var(--ink); stroke-width: 6.5; stroke-linecap: round; stroke-linejoin: round; }
+.hero .fill { stroke: var(--ink); stroke-width: 6; stroke-linejoin: round; }
+.hero .arm { transform-origin: 128px 150px; animation: pump 1.6s cubic-bezier(.5, 0, .3, 1.6) infinite alternate; }
+@keyframes pump { from { transform: rotate(5deg); } to { transform: rotate(-4deg); } }
+
+h1 {
+  margin: 0; text-transform: uppercase; text-wrap: balance; transform: rotate(-2deg);
+  font: 400 clamp(2.8rem, min(15vw, 17svh), 7.5rem)/.92 Impact, Haettenschweiler, "Arial Narrow Bold", "Franklin Gothic Bold", "Arial Black", sans-serif;
+  letter-spacing: .01em; color: #fff; -webkit-text-stroke: .1em var(--ink); paint-order: stroke fill; text-shadow: .045em .06em 0 var(--ink);
+}
+h1 em { font-style: normal; font-size: 1.22em; color: var(--hot); }
+.lede { margin: 1em auto 0; max-width: 30ch; font-size: 1.15em; font-weight: 600; text-wrap: balance; }
+
+.things { list-style: none; margin: 1.4em auto 0; padding: 0; max-width: 31rem; text-align: left; }
+.thing { position: relative; display: block; padding: 1.05em 4em 1.1em 1.25em; color: inherit; text-decoration: none; transform: rotate(.8deg); transition: transform .18s ease; }
+/* the card's outline is its own layer, so the hand-drawn wobble bends the border and not the words */
+.thing::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--paper); border: 4px solid var(--ink); border-radius: 14px; box-shadow: 7px 8px 0 var(--ink); filter: url(#wobble); transition: box-shadow .18s ease; }
+.thing:hover, .thing:focus-visible { transform: rotate(-.6deg) translate(-2px, -3px); outline: none; }
+.thing:hover::before, .thing:focus-visible::before { box-shadow: 11px 13px 0 var(--ink); }
+.thing:focus-visible::before { border-color: var(--hot); }
+.thing small { display: block; font-size: .72em; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #a3341f; }
+.thing strong { display: block; margin: .1em 0 .2em; font: 400 1.75em/1.05 Impact, Haettenschweiler, "Arial Narrow Bold", "Franklin Gothic Bold", "Arial Black", sans-serif; letter-spacing: .02em; text-transform: uppercase; }
+.thing span { display: block; font-size: .95em; }
+.thing i { position: absolute; right: .7em; top: 50%; translate: 0 -50%; font: normal 800 1.6em/1 system-ui, sans-serif; transition: translate .18s ease; }
+.thing:hover i, .thing:focus-visible i { translate: 6px -50%; }
+.rest { margin: 1.6em auto 0; max-width: 34ch; font-size: .95em; font-weight: 600; opacity: .8; text-wrap: balance; }
+
+@media (prefers-reduced-motion: reduce) { .rays, .hero .arm { animation: none; } .thing, .thing::before, .thing i { transition: none; } }
+</style>
+</head>
+<body>
+<div class="rays" aria-hidden="true"></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="wobble" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".022" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="5"/></filter></svg>
+
+<main>
+  <svg class="hero" viewBox="0 -22 240 312" role="img" aria-labelledby="hero-title" filter="url(#wobble)">
+    <title id="hero-title">A doodled figure, mid-shout, thrusting a giant pencil into the air</title>
+    <ellipse cx="112" cy="279" rx="64" ry="8" fill="#1b1b1b" opacity=".16"/>
+    <!-- legs, planted wide -->
+    <path class="line" d="M99 212 L84 268 L64 270"/>
+    <path class="line" d="M123 212 L140 268 L160 270"/>
+    <!-- the arm on the hip -->
+    <path class="line" d="M92 148 L64 174 L86 197"/>
+    <!-- jumper -->
+    <path class="fill" fill="#16a3a0" d="M90 133 Q110 124 130 133 L139 211 Q111 223 83 211 Z"/>
+    <!-- the arm in the air, and what it holds -->
+    <g class="arm">
+      <path class="line" d="M128 148 L152 118 L164 66"/>
+      <g transform="translate(166 58) rotate(17)">
+        <rect class="fill" x="-10" y="-54" width="20" height="88" fill="#ff5a3c"/>
+        <path class="fill" fill="#f4d9ae" d="M-10 -54 L10 -54 L0 -80 Z"/>
+        <path fill="#1b1b1b" d="M-4.2 -69 L4.2 -69 L0 -80 Z"/>
+        <rect class="fill" x="-10" y="34" width="20" height="9" fill="#cfcfcf"/>
+        <rect class="fill" x="-10" y="43" width="20" height="15" rx="6" fill="#ff9ab8"/>
+      </g>
+      <circle class="fill" cx="165" cy="62" r="11.5" fill="#fffdf5"/>
+      <path class="line" d="M201 -6 L212 -16 M208 14 L224 10 M186 -14 L188 -20" stroke-width="5"/>
+    </g>
+    <circle class="fill" cx="86" cy="197" r="8.5" fill="#fffdf5"/>
+    <!-- head: brows set, mouth wide -->
+    <circle class="fill" cx="110" cy="94" r="35" fill="#fffdf5"/>
+    <path class="line" d="M100 60 L96 50 M110 58 L111 46 M120 60 L126 51" stroke-width="5"/>
+    <path class="line" d="M88 79 L103 84 M132 79 L117 84" stroke-width="5.5"/>
+    <circle cx="97" cy="91" r="4.3" fill="#1b1b1b"/><circle cx="123" cy="91" r="4.3" fill="#1b1b1b"/>
+    <ellipse cx="110" cy="110" rx="11.5" ry="9.5" fill="#1b1b1b"/>
+    <path d="M102.5 114 Q110 108 117.5 114 Q110 121 102.5 114 Z" fill="#ff5a3c"/>
+  </svg>
+
+  <h1>Wiki <em>all</em> the things!</h1>
+  <p class="lede">A place for all the things. So far: one thing.</p>
+
+  <ul class="things">
+    <li><a class="thing" href="/living/sydney/">
+      <small>Thing 1</small>
+      <strong>Living Sydney</strong>
+      <span>Greater Sydney in miniature, live. Every train, bus, ferry and plane, moving where it really is.</span>
+      <i aria-hidden="true">→</i>
+    </a></li>
+  </ul>
+
+  <p class="rest">The other things are on their way. All of them.</p>
+</main>
+</body>
+</html>
