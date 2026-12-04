@@ -1,0 +1,365 @@
+[
+  {
+    "id": "lime-gbfs-melbourne",
+    "name": "Lime bikes and scooters in Melbourne (GBFS)",
+    "provider": "Lime",
+    "category": "micromobility",
+    "docs": "https://github.com/MobilityData/gbfs/blob/master/systems.csv",
+    "endpoint": "https://data.lime.bike/api/partners/v2/gbfs/melbourne/gbfs.json",
+    "dataType": "GBFS (none served)",
+    "coverage": "none",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "n/a",
+    "updateFrequency": "n/a",
+    "observedLatency": null,
+    "license": "n/a",
+    "class": "live",
+    "status": "unavailable",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "HTTP 404 for the Melbourne GBFS path; MobilityData’s systems list has no Australian system and nothing from Neuron."
+    },
+    "limitations": "No operator in Melbourne publishes an open GBFS feed that could be found (the City of Melbourne ended its e-scooter trial in 2024, per news reports not re-checked here). City of Melbourne transport activity counts include e-scooters seen by its sensors (com-transport-activity-counts).",
+    "replaces": [
+      "city-of-sydney-bike-share-parking"
+    ],
+    "match": "equivalent",
+    "adapterWork": "none"
+  },
+  {
+    "id": "ptv-gtfs-schedule",
+    "name": "Victorian public transport timetable (static GTFS)",
+    "provider": "Department of Transport and Planning (Public Transport Victoria)",
+    "category": "transit",
+    "docs": "https://opendata.transport.vic.gov.au/dataset/gtfs-schedule",
+    "endpoint": "https://data.ptv.vic.gov.au/downloads/gtfs.zip (274,884,095 bytes, Last-Modified 3 Dec 2026 01:15 GMT; the portal’s CKAN download URL serves an older, larger build: 294,363,511 bytes, 28 Nov 2026)",
+    "dataType": "ZIP of folders, each holding its own deflated google_transit.zip (ZIP64): 1 Regional Train, 2 Metro Train, 3 Tram, 4 Metro Bus and regional town bus, 5 Regional Coach, 6 Regional Bus, 10 Interstate, 11 SkyBus. Inside each: agency, calendar, calendar_dates, routes, stops, trips, stop_times, shapes (.txt); some files start with a UTF-8 BOM",
+    "coverage": "every public transport service in Victoria, a rolling 30 days ahead",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "none stated; Range requests supported (Accept-Ranges: bytes)",
+    "updateFrequency": "'weekly or as needed' (portal); the newest build was a day old",
+    "observedLatency": null,
+    "license": "CC BY 4.0 (portal dataset licence; Open Data Platform Terms of Use clause 3.4)",
+    "class": "scheduled",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "HEAD and Range reads only (the zip was never kept): central directory read; folder 11 (SkyBus, 163 KB) read whole; routes.txt read from folders 2, 3 and 4 by partly inflating each member. route_type: metro train 400 (35 routes, including '-R' replacement-bus twins also typed 400), tram 0 (24), bus 3 (546) and 701 (200), SkyBus 3. Id shapes: route aus:vic:vic-02-ALM:, aus:vic:vic-03-109:, 14-200-aus-1, 11-SKY-vpt-1; trip 1.T0.11-box-vpt-1.1.H. Every mode read has shapes.txt (metro train 88 MB, tram 38 MB, bus 90 MB uncompressed). Main-session HEAD at 05:30 UTC confirmed size and date."
+    },
+    "limitations": "Nested zips: unpack twice. Not read: stops, trips and stop_times for folders 1-6 and 10 (behind tens of MB of shapes), and folders 1, 5, 6 and 10 at all; their labels are from the central directory. Replacement buses share route_type 400 with trains: tell them apart by the '-R' route id suffix. route_type 701 is not in the base GTFS spec (an extended 'regional bus' type).",
+    "replaces": [
+      "tfnsw-gtfs"
+    ],
+    "match": "equivalent",
+    "adapterWork": "Bake step like tfnsw-gtfs: download, unpack the outer zip and each inner google_transit.zip, keep folders 2, 3, 4 and 11 (plus 1 and 6 for V/Line and regional buses entering the box), clip stops to the box, build route lines from shapes. Strip BOMs. Fixtures: the SkyBus files and three routes.txt."
+  },
+  {
+    "id": "ptv-timetable-api-v3",
+    "name": "PTV Timetable API v3 (departures, disruptions, runs)",
+    "provider": "Department of Transport and Planning (Public Transport Victoria)",
+    "category": "transit",
+    "docs": "https://www.vic.gov.au/public-transport-timetable-api",
+    "endpoint": "https://timetableapi.ptv.vic.gov.au/v3/ (swagger: https://timetableapi.ptv.vic.gov.au/swagger/docs/v3)",
+    "dataType": "JSON: departures (scheduled and estimated), disruptions by mode (including regional coach and bus, with route_id and route_gtfs_id), runs with vehicle_position for some buses and metro trains, stops, routes",
+    "coverage": "all Victorian public transport",
+    "auth": "developer id and key, by email: the guide says to write to PTV's API key request address with the subject 'PTV Timetable API – request for key'. Every request carries devid and a signature: HMAC-SHA1 of the path and query (devid included), keyed with the key, hex upper-case, appended as &signature=. Keys unused for 3 months may be disabled",
+    "pricing": "free",
+    "rateLimit": "none published",
+    "updateFrequency": "real time (estimated departures, disruptions as published)",
+    "observedLatency": null,
+    "license": "CC BY 4.0: 'The PTV Timetable API Data is licensed under a Creative Commons Attribution 4.0 International Licence', with the attribution wording given in the guide",
+    "class": "live",
+    "status": "needs-key",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "HTTP 403 text/html from awselb/2.0 without a signature. Calls, fields and licence from the guide and the swagger file (documentation only)."
+    },
+    "limitations": "The key comes by email from a person, not a sign-up form, so it takes days. Signing is fiddly but documented. The newer GTFS-R feeds cover positions and trip updates; this API is worth it for bus and coach disruptions and for departures boards.",
+    "replaces": [
+      "tfnsw-trip-planner-departures"
+    ],
+    "match": "equivalent",
+    "adapterWork": "Small signed-request helper (HMAC-SHA1 over path+query); departures for a few stops (Flinders Street, Southern Cross, Melbourne Central), disruptions for all modes as the bus and coach alert source that tv-gtfsr-alerts lacks."
+  },
+  {
+    "id": "tv-gtfsr-alerts",
+    "name": "Service alerts for metro train and tram (GTFS-R)",
+    "provider": "Department of Transport and Planning (Transport Victoria open data)",
+    "category": "transit",
+    "docs": "https://opendata.transport.vic.gov.au/dataset/gtfs-realtime",
+    "endpoint": "https://api.opendata.transport.vic.gov.au/opendata/public-transport/gtfs/realtime/v1/metro/service-alerts and https://api.opendata.transport.vic.gov.au/opendata/public-transport/gtfs/realtime/v1/tram/service-alerts",
+    "dataType": "GTFS-realtime protobuf (Alert entities)",
+    "coverage": "metro trains and trams only, as documented",
+    "auth": "free Transport Victoria open data key, sent as the header KeyId (the gateway's 401 says 'Failed to find key field: KeyId'; the portal writes it KeyID, the same header). Older OpenAPI files still say Ocp-Apim-Subscription-Key or ?subscription-key=: leftovers from the Data Exchange Platform, closed 30 September 2025. Ignore them",
+    "pricing": "free",
+    "rateLimit": "as the positions",
+    "updateFrequency": "near real time (portal)",
+    "observedLatency": null,
+    "license": "CC BY 4.0. Open Data Platform Terms of Use, clause 3.4: 'You are authorised to copy, distribute and adapt the Datasets in accordance with the Creative Commons Attribution 4.0 International licence'; clause 1.3(i) forbids affecting the platform's performance. https://edge.sitecorecloud.io/stategovern4aea-multisite-production-6909/media/Project/ODATA/Open-Data-Platform---Terms-of-Use-PUBLISHED.pdf",
+    "class": "live",
+    "status": "needs-key",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "HTTP 401 without a key (application/soap+xml SOAP fault MessageBlocked, 660 bytes; www-authenticate names KeyId). Unknown paths answer 404 in the same shape, so a 401 shows the route exists. Fields and refresh below are from the portal’s dataset pages. bus/service-alerts and vline/service-alerts also answer 401, not 404: the routes exist but are not documented."
+    },
+    "limitations": "Only two modes documented. Bus, coach and V/Line disruptions come through the PTV Timetable API’s disruptions call (ptv-timetable-api-v3) until the other two alert paths are documented.",
+    "replaces": [
+      "tfnsw-alerts"
+    ],
+    "match": "equivalent",
+    "adapterWork": "Same Alert decoding as tfnsw-alerts; try the two undocumented paths once a key is held and record what they return."
+  },
+  {
+    "id": "tv-gtfsr-bus",
+    "name": "Bus vehicle positions, metropolitan and regional (GTFS-R)",
+    "provider": "Department of Transport and Planning (Transport Victoria open data)",
+    "category": "transit",
+    "docs": "https://opendata.transport.vic.gov.au/dataset/gtfs-realtime",
+    "endpoint": "https://api.opendata.transport.vic.gov.au/opendata/public-transport/gtfs/realtime/v1/bus/vehicle-positions",
+    "dataType": "GTFS-realtime protobuf FeedMessage (VehiclePosition entities); no JSON form",
+    "coverage": "Every metropolitan and regional bus in Victoria (released 22 October 2025); clip to the box",
+    "auth": "free Transport Victoria open data key, sent as the header KeyId (the gateway's 401 says 'Failed to find key field: KeyId'; the portal writes it KeyID, the same header). Older OpenAPI files still say Ocp-Apim-Subscription-Key or ?subscription-key=: leftovers from the Data Exchange Platform, closed 30 September 2025. Ignore them",
+    "pricing": "free (the portal: data available \"at no cost\")",
+    "rateLimit": "dataset page: '24 calls per 60 seconds' per mode; resource pages: '20-27 calls per minute', 30 s cache at the gateway",
+    "updateFrequency": "near real time (portal)",
+    "observedLatency": null,
+    "license": "CC BY 4.0. Open Data Platform Terms of Use, clause 3.4: 'You are authorised to copy, distribute and adapt the Datasets in accordance with the Creative Commons Attribution 4.0 International licence'; clause 1.3(i) forbids affecting the platform's performance. https://edge.sitecorecloud.io/stategovern4aea-multisite-production-6909/media/Project/ODATA/Open-Data-Platform---Terms-of-Use-PUBLISHED.pdf",
+    "class": "live",
+    "status": "needs-key",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "HTTP 401 without a key (application/soap+xml SOAP fault MessageBlocked, 660 bytes; www-authenticate names KeyId). Unknown paths answer 404 in the same shape, so a 401 shows the route exists. Fields and refresh below are from the portal’s dataset pages."
+    },
+    "limitations": "Statewide: clip to the box before anything else. Bus routes are route_type 3 and 701 in the static GTFS.",
+    "replaces": [
+      "tfnsw-buses"
+    ],
+    "match": "equivalent",
+    "adapterWork": "Same decoder; drop vehicles outside the box; join to the static bus routes (546 of type 3, 200 of type 701)."
+  },
+  {
+    "id": "tv-gtfsr-metro-train",
+    "name": "Metro Trains Melbourne vehicle positions (GTFS-R)",
+    "provider": "Department of Transport and Planning (Transport Victoria open data)",
+    "category": "transit",
+    "docs": "https://opendata.transport.vic.gov.au/dataset/gtfs-realtime",
+    "endpoint": "https://api.opendata.transport.vic.gov.au/opendata/public-transport/gtfs/realtime/v1/metro/vehicle-positions",
+    "dataType": "GTFS-realtime protobuf FeedMessage (VehiclePosition entities); no JSON form",
+    "coverage": "Metro Trains Melbourne, the 16 suburban lines (and the City Loop)",
+    "auth": "free Transport Victoria open data key, sent as the header KeyId (the gateway's 401 says 'Failed to find key field: KeyId'; the portal writes it KeyID, the same header). Older OpenAPI files still say Ocp-Apim-Subscription-Key or ?subscription-key=: leftovers from the Data Exchange Platform, closed 30 September 2025. Ignore them",
+    "pricing": "free (the portal: data available \"at no cost\")",
+    "rateLimit": "dataset page: '24 calls per 60 seconds' per mode; resource pages: '20-27 calls per minute', 30 s cache at the gateway",
+    "updateFrequency": "near real time (portal); poll every 30 s, the gateway caches 30 s",
+    "observedLatency": null,
+    "license": "CC BY 4.0. Open Data Platform Terms of Use, clause 3.4: 'You are authorised to copy, distribute and adapt the Datasets in accordance with the Creative Commons Attribution 4.0 International licence'; clause 1.3(i) forbids affecting the platform's performance. https://edge.sitecorecloud.io/stategovern4aea-multisite-production-6909/media/Project/ODATA/Open-Data-Platform---Terms-of-Use-PUBLISHED.pdf",
+    "class": "live",
+    "status": "needs-key",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "HTTP 401 without a key (application/soap+xml SOAP fault MessageBlocked, 660 bytes; www-authenticate names KeyId). Unknown paths answer 404 in the same shape, so a 401 shows the route exists. Fields and refresh below are from the portal’s dataset pages."
+    },
+    "limitations": "Positions documented, not seen. Sydney has two train feeds (Sydney Trains and Metro); Melbourne has one suburban network, so both Sydney ids map here.",
+    "replaces": [
+      "tfnsw-trains",
+      "tfnsw-metro"
+    ],
+    "match": "equivalent",
+    "adapterWork": "Same GTFS-R protobuf decoder as tfnsw-trains; join trip and route ids to ptv-gtfs-schedule (route ids there look like aus:vic:vic-02-ALM: — whether the realtime ids match is not yet known). Header KeyId instead of TfNSW’s Authorization: apikey."
+  },
+  {
+    "id": "tv-gtfsr-tram",
+    "name": "Yarra Trams vehicle positions (GTFS-R)",
+    "provider": "Department of Transport and Planning (Transport Victoria open data)",
+    "category": "transit",
+    "docs": "https://opendata.transport.vic.gov.au/dataset/gtfs-realtime",
+    "endpoint": "https://api.opendata.transport.vic.gov.au/opendata/public-transport/gtfs/realtime/v1/tram/vehicle-positions",
+    "dataType": "GTFS-realtime protobuf FeedMessage (VehiclePosition entities); no JSON form",
+    "coverage": "Yarra Trams, 24 routes",
+    "auth": "free Transport Victoria open data key, sent as the header KeyId (the gateway's 401 says 'Failed to find key field: KeyId'; the portal writes it KeyID, the same header). Older OpenAPI files still say Ocp-Apim-Subscription-Key or ?subscription-key=: leftovers from the Data Exchange Platform, closed 30 September 2025. Ignore them",
+    "pricing": "free (the portal: data available \"at no cost\")",
+    "rateLimit": "dataset page: '24 calls per 60 seconds' per mode; resource pages: '20-27 calls per minute', 30 s cache at the gateway",
+    "updateFrequency": "'Every 60 seconds' (portal)",
+    "observedLatency": null,
+    "license": "CC BY 4.0. Open Data Platform Terms of Use, clause 3.4: 'You are authorised to copy, distribute and adapt the Datasets in accordance with the Creative Commons Attribution 4.0 International licence'; clause 1.3(i) forbids affecting the platform's performance. https://edge.sitecorecloud.io/stategovern4aea-multisite-production-6909/media/Project/ODATA/Open-Data-Platform---Terms-of-Use-PUBLISHED.pdf",
+    "class": "live",
+    "status": "needs-key",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "HTTP 401 without a key (application/soap+xml SOAP fault MessageBlocked, 660 bytes; www-authenticate names KeyId). Unknown paths answer 404 in the same shape, so a 401 shows the route exists. Fields and refresh below are from the portal’s dataset pages."
+    },
+    "limitations": "Yarra Trams long lacked positions; the portal now lists them. A portal news item of 29 September 2025: route_id added, occupancy removed 'until a later date', stop_id given only while a tram is at a stop (documentation only).",
+    "replaces": [
+      "tfnsw-lightrail"
+    ],
+    "match": "equivalent",
+    "adapterWork": "Same decoder; trams are route_type 0 in the static GTFS. Poll each minute."
+  },
+  {
+    "id": "tv-gtfsr-trip-updates",
+    "name": "Trip updates for metro train, tram, bus and V/Line (GTFS-R)",
+    "provider": "Department of Transport and Planning (Transport Victoria open data)",
+    "category": "transit",
+    "docs": "https://opendata.transport.vic.gov.au/dataset/gtfs-realtime",
+    "endpoint": "https://api.opendata.transport.vic.gov.au/opendata/public-transport/gtfs/realtime/v1/{metro|tram|bus|vline}/trip-updates",
+    "dataType": "GTFS-realtime protobuf (TripUpdate entities)",
+    "coverage": "the four modes, statewide",
+    "auth": "free Transport Victoria open data key, sent as the header KeyId (the gateway's 401 says 'Failed to find key field: KeyId'; the portal writes it KeyID, the same header). Older OpenAPI files still say Ocp-Apim-Subscription-Key or ?subscription-key=: leftovers from the Data Exchange Platform, closed 30 September 2025. Ignore them",
+    "pricing": "free",
+    "rateLimit": "as the positions: about 24 calls a minute per mode, 30 s cache",
+    "updateFrequency": "near real time (portal)",
+    "observedLatency": null,
+    "license": "CC BY 4.0. Open Data Platform Terms of Use, clause 3.4: 'You are authorised to copy, distribute and adapt the Datasets in accordance with the Creative Commons Attribution 4.0 International licence'; clause 1.3(i) forbids affecting the platform's performance. https://edge.sitecorecloud.io/stategovern4aea-multisite-production-6909/media/Project/ODATA/Open-Data-Platform---Terms-of-Use-PUBLISHED.pdf",
+    "class": "live",
+    "status": "needs-key",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "HTTP 401 without a key (application/soap+xml SOAP fault MessageBlocked, 660 bytes; www-authenticate names KeyId). Unknown paths answer 404 in the same shape, so a 401 shows the route exists. Fields and refresh below are from the portal’s dataset pages."
+    },
+    "limitations": "Metro trip updates 'doesn't include train replacement buses ... and platform information' (portal). The tram feed dropped its delay field (portal news, documentation only).",
+    "replaces": [
+      "tfnsw-gtfsr-trip-updates"
+    ],
+    "match": "equivalent",
+    "adapterWork": "Same decoder as tfnsw-gtfsr-trip-updates; four requests instead of one per mode group."
+  },
+  {
+    "id": "tv-gtfsr-vline",
+    "name": "V/Line regional train positions (GTFS-R)",
+    "provider": "Department of Transport and Planning (Transport Victoria open data)",
+    "category": "transit",
+    "docs": "https://opendata.transport.vic.gov.au/dataset/gtfs-realtime",
+    "endpoint": "https://api.opendata.transport.vic.gov.au/opendata/public-transport/gtfs/realtime/v1/vline/vehicle-positions",
+    "dataType": "GTFS-realtime protobuf FeedMessage (VehiclePosition entities); no JSON form",
+    "coverage": "V/Line trains statewide, no coaches (released 7 October 2025)",
+    "auth": "free Transport Victoria open data key, sent as the header KeyId (the gateway's 401 says 'Failed to find key field: KeyId'; the portal writes it KeyID, the same header). Older OpenAPI files still say Ocp-Apim-Subscription-Key or ?subscription-key=: leftovers from the Data Exchange Platform, closed 30 September 2025. Ignore them",
+    "pricing": "free (the portal: data available \"at no cost\")",
+    "rateLimit": "dataset page: '24 calls per 60 seconds' per mode; resource pages: '20-27 calls per minute', 30 s cache at the gateway",
+    "updateFrequency": "near real time (portal)",
+    "observedLatency": null,
+    "license": "CC BY 4.0. Open Data Platform Terms of Use, clause 3.4: 'You are authorised to copy, distribute and adapt the Datasets in accordance with the Creative Commons Attribution 4.0 International licence'; clause 1.3(i) forbids affecting the platform's performance. https://edge.sitecorecloud.io/stategovern4aea-multisite-production-6909/media/Project/ODATA/Open-Data-Platform---Terms-of-Use-PUBLISHED.pdf",
+    "class": "live",
+    "status": "needs-key",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "HTTP 401 without a key (application/soap+xml SOAP fault MessageBlocked, 660 bytes; www-authenticate names KeyId). Unknown paths answer 404 in the same shape, so a 401 shows the route exists. Fields and refresh below are from the portal’s dataset pages."
+    },
+    "limitations": "Trains only: V/Line coaches have no positions. Inside the map only the inner ends of the Geelong, Ballarat, Bendigo, Seymour, Traralgon lines show.",
+    "replaces": [
+      "tfnsw-regional"
+    ],
+    "match": "equivalent",
+    "adapterWork": "Same decoder; clip to the box."
+  },
+  {
+    "id": "tv-metro-station-entries",
+    "name": "Annual metropolitan train station entries",
+    "provider": "Department of Transport and Planning",
+    "category": "transit",
+    "docs": "https://opendata.transport.vic.gov.au/",
+    "endpoint": "CSV resource of the station entries dataset (FY24-25)",
+    "dataType": "CSV (BOM): Fin_year, Stop_ID, Stop_name, Stop_lat, Stop_long, Pax_annual, Pax_weekday, Pax_norm_weekday, Pax_sch_hol_weekday, Pax_Saturday, Pax_Sunday, and five time-of-day bands",
+    "coverage": "222 metropolitan stations",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "none",
+    "updateFrequency": "annual",
+    "observedLatency": null,
+    "license": "CC BY 4.0",
+    "class": "historical",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "Downloaded; FY24-25, 222 stations with coordinates. A regional equivalent is listed."
+    },
+    "limitations": "Annual estimates rounded to 50.",
+    "replaces": [
+      "tfnsw-station-entries-exits"
+    ],
+    "match": "equivalent",
+    "adapterWork": "Bake: weight station markers by Pax_norm_weekday; join to GTFS stops by Stop_ID."
+  },
+  {
+    "id": "tv-monthly-patronage-by-mode",
+    "name": "Monthly public transport patronage by mode",
+    "provider": "Department of Transport and Planning",
+    "category": "transit",
+    "docs": "https://opendata.transport.vic.gov.au/",
+    "endpoint": "CSV resource of the monthly patronage dataset (found with package_show)",
+    "dataType": "CSV: Year, Month, Month name, Metropolitan train, Metropolitan tram (trailing space in the header), Metropolitan bus, V/Line train, V/Line coach, Regional bus",
+    "coverage": "Victoria by mode",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "none",
+    "updateFrequency": "advertised monthly with a two-month lag",
+    "observedLatency": "newest row June 2026: about five months behind",
+    "license": "CC BY 4.0",
+    "class": "historical",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "Downloaded; January 2026: 14.3 million metropolitan train trips, 12.5 million tram, 7.6 million bus."
+    },
+    "limitations": "Months behind its own schedule. Header 'Metropolitan tram ' has a trailing space.",
+    "replaces": [
+      "tfnsw-opal-trips-monthly"
+    ],
+    "match": "equivalent",
+    "adapterWork": "Bake-time CSV read for a context line (\"x million tram trips in June\"); trim header names."
+  },
+  {
+    "id": "tv-open-data-portal-catalogue",
+    "name": "Transport Victoria open data portal catalogue (CKAN)",
+    "provider": "Department of Transport and Planning",
+    "category": "transit",
+    "docs": "https://opendata.transport.vic.gov.au/",
+    "endpoint": "https://opendata.transport.vic.gov.au/api/3/action/package_list ; package_show?id=…",
+    "dataType": "CKAN action API JSON",
+    "coverage": "40 datasets (4 December 2026)",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "none stated",
+    "updateFrequency": "as datasets change",
+    "observedLatency": null,
+    "license": "catalogue metadata; datasets CC BY 4.0 unless marked (bluetooth travel times are CC BY-NC 4.0)",
+    "class": "static",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "package_list answered 40 dataset names; package_show gave resource URLs and modified dates."
+    },
+    "limitations": "The portal’s CKAN download URL for gtfs.zip lags the data.ptv.vic.gov.au copy by days.",
+    "replaces": [
+      "tfnsw-open-data-hub-catalogue"
+    ],
+    "match": "equivalent",
+    "adapterWork": "None at run time; use it in the bake to find the newest resource of a monthly dataset."
+  },
+  {
+    "id": "tv-train-service-passenger-counts",
+    "name": "Train service passenger counts",
+    "provider": "Department of Transport and Planning",
+    "category": "transit",
+    "docs": "https://opendata.transport.vic.gov.au/",
+    "endpoint": "annual CSV, about 2.8 GB a year",
+    "dataType": "CSV",
+    "coverage": "metropolitan trains",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "none",
+    "updateFrequency": "annual",
+    "observedLatency": null,
+    "license": "CC BY 4.0",
+    "class": "historical",
+    "status": "rejected",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "Documentation only: Size from the resource listing; not downloaded."
+    },
+    "limitations": "2.8 GB a year for a yearly average; the station entries file says enough.",
+    "replaces": [],
+    "match": "new",
+    "adapterWork": "none"
+  }
+]

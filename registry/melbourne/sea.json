@@ -1,0 +1,114 @@
+[
+  {
+    "id": "aishub",
+    "name": "AISHub data exchange, Port Phillip",
+    "provider": "AISHub",
+    "category": "vessels",
+    "docs": "https://www.aishub.net/api",
+    "endpoint": "https://data.aishub.net/ws.php",
+    "dataType": "Latest vessel positions JSON",
+    "coverage": "Member stations",
+    "auth": "username issued to stations that share data",
+    "pricing": "free to contributors",
+    "rateLimit": "1 request per minute",
+    "updateFrequency": "1 min",
+    "observedLatency": null,
+    "license": "Member terms; for stations sharing a receiver",
+    "class": "live",
+    "status": "needs-key",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "Not requested: the same service and terms as Sydney’s record of it; only the box or point changes, and no key is held."
+    },
+    "limitations": "Only for people who run and share an AIS receiver; Open Waters already relays AISHub.",
+    "replaces": [
+      "aishub"
+    ],
+    "match": "same-source",
+    "adapterWork": "none: the same adapter with Melbourne’s settings"
+  },
+  {
+    "id": "aisstream",
+    "name": "aisstream.io, Port Phillip",
+    "provider": "aisstream.io",
+    "category": "vessels",
+    "docs": "https://aisstream.io/documentation",
+    "endpoint": "wss://stream.aisstream.io/v0/stream",
+    "dataType": "AIS position and static messages over websocket",
+    "coverage": "Volunteer receivers",
+    "auth": "free API key (server side only)",
+    "pricing": "free",
+    "rateLimit": "3 connections per account and per IP; subscribe within 3 s; uncompressed connections are bandwidth limited",
+    "updateFrequency": "event driven",
+    "observedLatency": null,
+    "license": "Service terms; no SLA; keys must stay server side, no direct browser connections",
+    "class": "live",
+    "status": "rejected",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "Not requested."
+    },
+    "limitations": "aisstream.io shuts down on 31 December 2026 (docs/KEYS.md).",
+    "replaces": [
+      "aisstream"
+    ],
+    "match": "same-source",
+    "adapterWork": "none"
+  },
+  {
+    "id": "openwaters",
+    "name": "Open Waters AIS, Port Phillip",
+    "provider": "Open Waters",
+    "category": "vessels",
+    "docs": "https://openwaters.io/api/ais/",
+    "endpoint": "https://ais.openwaters.io/v1/vessels?bbox=-38.40,144.40,-37.80,145.10&max_age=60m&kind=vessel",
+    "dataType": "Latest position and static data per vessel, GeoJSON",
+    "coverage": "ocean.ships: the bay and the Heads, -38.40..-37.80, 144.40..145.10 (Geelong, the port, the Heads)",
+    "auth": "none; optional personal token (server side)",
+    "pricing": "free for personal use; commercial use by arrangement or by contributing a receiver",
+    "rateLimit": "120 requests per minute per address; anonymous queries limited to 100 square degrees. This adapter makes 3 per minute for 0.65 square degrees",
+    "updateFrequency": "20 s",
+    "observedLatency": "1.2 s",
+    "license": "Free personal use, beta, no SLA. Volunteer-receiver data CC0, the aggregate ODbL; partner data credited per source: Open Waters AIS (openwaters.io/ais), AISHub (aishub.net), aisstream.io. Not for navigation",
+    "class": "live",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "HTTP 200: 83 vessels seen in the last hour in the bay and the Heads (for example the pilot boat PV Griffiths at 25 kn off Point Lonsdale, source aishub)."
+    },
+    "limitations": "Free personal use, beta, no SLA. Ferries (Port Phillip Ferries, the Westgate Punt, Searoad) appear only here, since Victoria publishes no ferry feed.",
+    "replaces": [
+      "openwaters"
+    ],
+    "match": "same-source",
+    "adapterWork": "none; ocean.ships in the city definition. Without a TfNSW-style ferry feed, Port Phillip Ferries and the Westgate Punt appear only through AIS."
+  },
+  {
+    "id": "portwatch",
+    "name": "IMF PortWatch daily port calls, Melbourne and Geelong",
+    "provider": "IMF / University of Oxford",
+    "category": "port",
+    "docs": "https://portwatch.imf.org/",
+    "endpoint": "https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services/Daily_Ports_Data/FeatureServer/0/query?f=json&where=portid IN ('port729','port383')",
+    "dataType": "ArcGIS JSON",
+    "coverage": "port729 Melbourne, port383 Geelong",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "not stated",
+    "updateFrequency": "weekly",
+    "observedLatency": "newest day 2026-11-27 (7 days)",
+    "license": "IMF terms; attribute IMF PortWatch",
+    "class": "scheduled",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "HTTP 200. The ports database gives port729 Melbourne (-37.8282, 144.9176, LOCODE AU MEL, 1,962 vessels a year, half of them container ships) and port383 Geelong (-38.0953, 144.3654, AU GEX, outside the map to the west); also port1391 Western Port (-38.3074, 145.2125, south of the map). Daily rows to 2026-11-27: Melbourne 30 calls in the week (15 container, 7 vehicle carriers), Geelong 9 (5 tankers)."
+    },
+    "limitations": "Cargo ships only; cruise ships at Station Pier are not counted. Geelong (port383) lies outside the map.",
+    "replaces": [
+      "portwatch"
+    ],
+    "match": "same-source",
+    "adapterWork": "none; ports in the city definition"
+  }
+]

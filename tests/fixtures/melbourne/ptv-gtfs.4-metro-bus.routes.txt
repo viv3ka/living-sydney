@@ -1,0 +1,12 @@
+﻿route_id,agency_id,route_short_name,route_long_name,route_type,route_color,route_text_color
+"14-200-aus-1","","200","City - Bulleen via Kew Junction","3","FF8200","FFFFFF"
+"14-207-aus-1","","207","City - Doncaster Shopping Centre via Kew Junction","3","FF8200","FFFFFF"
+"14-270-aus-1","","270","Box Hill - Mitcham via Blackburn North","3","FF8200","FFFFFF"
+"14-271-aus-1","","271","Box Hill Station - Ringwood via Park Orchards","3","FF8200","FFFFFF"
+"14-273-aus-1","","273","The Pines SC - Nunawading Station","3","FF8200","FFFFFF"
+"14-279-aus-1","","279","Box Hill Station - Doncaster SC via Middleborough Rd","3","FF8200","FFFFFF"
+"14-280-aus-1","","280","Manningham Loop via Tunstall Square SC, Doncaster SC","3","FF8200","FFFFFF"
+"14-281-aus-1","","281","Templestowe - Box Hill Bus Station","3","FF8200","FFFFFF"
+"14-282-aus-1","","282","Manningham Loop via Templestowe Village SC, Doncaster SC","3","FF8200","FFFFFF"
+"14-284-aus-1","","284","Doncaster Park & Ride - Box Hill Station via Union Road","3","FF8200","FFFFFF"
+"14-285-aus-1","","285","Doncaster Park & Ride - Camberwell via North Balwyn","3","FF8200","FFFFFF"

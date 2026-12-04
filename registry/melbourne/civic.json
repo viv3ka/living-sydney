@@ -1,0 +1,557 @@
+[
+  {
+    "id": "casey-planning-register",
+    "name": "City of Casey planning permit applications register",
+    "provider": "City of Casey",
+    "category": "planning",
+    "docs": "https://data.casey.vic.gov.au/explore/dataset/planning-permit-applications-register-only/information/",
+    "endpoint": "https://data.casey.vic.gov.au/api/explore/v2.1/catalog/datasets/planning-permit-applications-register-only/records",
+    "dataType": "Opendatasoft JSON records: application number, plnpermitaddress, description, lodged date, status; no coordinates",
+    "coverage": "City of Casey only (south-east, around Narre Warren and Cranbourne; the map’s south-east corner)",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "Opendatasoft default for anonymous clients",
+    "updateFrequency": "daily",
+    "observedLatency": "newest lodged 1 December 2026",
+    "license": "Metadata says 'CC BY 3'; data.vic lists it as 'other-open'",
+    "class": "near-real-time",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "23,920 records, processed daily."
+    },
+    "limitations": "The only council planning register found as open data. No coordinates; residential applications name homes.",
+    "replaces": [
+      "nsw-eplanning-online-da"
+    ],
+    "match": "partial",
+    "adapterWork": "Optional: geocode, drop residential items, clip to the box. Low value: one outer council."
+  },
+  {
+    "id": "com-building-permits",
+    "name": "City of Melbourne building permits",
+    "provider": "City of Melbourne",
+    "category": "planning",
+    "docs": "https://data.melbourne.vic.gov.au/explore/dataset/building-permits/information/",
+    "endpoint": "https://data.melbourne.vic.gov.au/api/explore/v2.1/catalog/datasets/building-permits/records",
+    "dataType": "JSON records: council_ref, permit_number, rbs_number, permit_certificate_type, issue_date, commence_by_date, completed_by_date, address (free text), desc_of_works, estimated_cost_of_works; no coordinates",
+    "coverage": "building permits lodged with the City of Melbourne (some for sites outside it)",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "Opendatasoft Explore API v2.1 without a key: 10,000 calls a day per client",
+    "updateFrequency": "daily (dataset modified 3 December 2026)",
+    "observedLatency": "newest valid issue_date 27 November 2026",
+    "license": "CC BY 4.0 (dataset metadata license 'CC BY'; the portal: 'free to share and adapt our data for any purpose, provided you give the appropriate credit'); attribute City of Melbourne",
+    "class": "near-real-time",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "185,210 records. Example: council_ref BP-2026-768, \"Carpark UprGround 720 Bourke Street, DOCKLANDS VIC 3008\", estimated cost $23,209,018."
+    },
+    "limitations": "No coordinates: geocode the address with the city's street-addresses dataset (63,721 points). Test rows (permit_number 'TEST', 'BAMS NUMBER HERE'), 16 future-dated rows (to September 2027) and repeated permit numbers must be dropped. Permits for single dwellings name a private home: show only above a cost threshold or as a count by street.",
+    "replaces": [
+      "nsw-eplanning-online-cc"
+    ],
+    "match": "equivalent",
+    "adapterWork": "Daily fetch of the last week by issue_date; clean, deduplicate, geocode against street-addresses, keep non-residential works or large ones as events."
+  },
+  {
+    "id": "com-clue-bars",
+    "name": "City of Melbourne bars and pubs with patron capacity (land-use census)",
+    "provider": "City of Melbourne",
+    "category": "business",
+    "docs": "https://data.melbourne.vic.gov.au/explore/dataset/bars-and-pubs-with-patron-capacity/information/",
+    "endpoint": "https://data.melbourne.vic.gov.au/api/explore/v2.1/catalog/datasets/bars-and-pubs-with-patron-capacity/records",
+    "dataType": "JSON records: census_year, trading_name, business_address, building_address, number_of_patrons, clue_small_area, latitude, longitude",
+    "coverage": "City of Melbourne, census years 2002-2024",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "Opendatasoft Explore API v2.1 without a key: 10,000 calls a day per client",
+    "updateFrequency": "per census (every two years), reprocessed March 2026",
+    "observedLatency": null,
+    "license": "CC BY 4.0 (dataset metadata license 'CC BY'; the portal: 'free to share and adapt our data for any purpose, provided you give the appropriate credit'); attribute City of Melbourne",
+    "class": "static",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "5,304 records."
+    },
+    "limitations": "Census snapshot, not a live register.",
+    "replaces": [],
+    "match": "new",
+    "adapterWork": "Bake: newest census year as a night-life layer."
+  },
+  {
+    "id": "com-clue-cafes",
+    "name": "City of Melbourne cafés and restaurants with seating (land-use census)",
+    "provider": "City of Melbourne",
+    "category": "business",
+    "docs": "https://data.melbourne.vic.gov.au/explore/dataset/cafes-and-restaurants-with-seating-capacity/information/",
+    "endpoint": "https://data.melbourne.vic.gov.au/api/explore/v2.1/catalog/datasets/cafes-and-restaurants-with-seating-capacity/records",
+    "dataType": "JSON records: census_year, trading_name, business_address, industry_anzsic4_description, seating_type (indoor or outdoor), number_of_seats, clue_small_area, latitude, longitude",
+    "coverage": "City of Melbourne, census years 2002-2024",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "Opendatasoft Explore API v2.1 without a key: 10,000 calls a day per client",
+    "updateFrequency": "per census, reprocessed March 2026",
+    "observedLatency": null,
+    "license": "CC BY 4.0 (dataset metadata license 'CC BY'; the portal: 'free to share and adapt our data for any purpose, provided you give the appropriate credit'); attribute City of Melbourne",
+    "class": "static",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "66,356 records."
+    },
+    "limitations": "Census snapshot; the only open food-business list in Victoria found.",
+    "replaces": [],
+    "match": "new",
+    "adapterWork": "Bake: newest census year; outdoor seating as a summer-evening layer."
+  },
+  {
+    "id": "com-council-meetings",
+    "name": "City of Melbourne council and committee meetings",
+    "provider": "City of Melbourne",
+    "category": "government",
+    "docs": "https://www.melbourne.vic.gov.au/council-meetings",
+    "endpoint": null,
+    "dataType": "web pages",
+    "coverage": "City of Melbourne",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "n/a",
+    "updateFrequency": "per meeting",
+    "observedLatency": null,
+    "license": "unknown (site unreadable)",
+    "class": "scheduled",
+    "status": "unavailable",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "CloudFront answers every page of www.melbourne.vic.gov.au with 403 \"Request blocked\" to a plain client (/, /council-meetings, /news, /rss.xml, /sitemap.xml); only robots.txt is served. Not worked around."
+    },
+    "limitations": "Agendas are not in the open data portal either.",
+    "replaces": [
+      "cos-moderngov-meetings"
+    ],
+    "match": "equivalent",
+    "adapterWork": "none"
+  },
+  {
+    "id": "com-development-activity-monitor",
+    "name": "City of Melbourne development activity monitor",
+    "provider": "City of Melbourne",
+    "category": "planning",
+    "docs": "https://data.melbourne.vic.gov.au/explore/dataset/development-activity-monitor/information/",
+    "endpoint": "https://data.melbourne.vic.gov.au/api/explore/v2.1/catalog/datasets/development-activity-monitor/records",
+    "dataType": "JSON records: development_key, status (APPLIED, APPROVED, UNDER CONSTRUCTION, COMPLETED), year_completed, street_address, latitude, longitude, floors_above, resi_dwellings and dwelling mix, office/retail/industrial floor areas (_flr), hotel_rooms, student_beds, car_spaces, bike_spaces, town_planning_application, clue_small_area",
+    "coverage": "major developments in the City of Melbourne",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "Opendatasoft Explore API v2.1 without a key: 10,000 calls a day per client",
+    "updateFrequency": "periodic (modified 16 November 2026)",
+    "observedLatency": null,
+    "license": "CC BY 4.0 (dataset metadata license 'CC BY'; the portal: 'free to share and adapt our data for any purpose, provided you give the appropriate credit'); attribute City of Melbourne",
+    "class": "static",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "1,448 records: 49 applied, 209 approved, 61 under construction, 1,129 completed."
+    },
+    "limitations": "A curated list of larger projects, not every application; months between updates.",
+    "replaces": [
+      "nsw-eplanning-online-da",
+      "nsw-major-projects"
+    ],
+    "match": "partial",
+    "adapterWork": "Bake-time or daily: projects under construction as cranes on the map, applied and approved as markers; floors give a height for the 3D massing."
+  },
+  {
+    "id": "com-newsroom",
+    "name": "City of Melbourne newsroom",
+    "provider": "City of Melbourne",
+    "category": "government",
+    "docs": "https://www.melbourne.vic.gov.au/news",
+    "endpoint": null,
+    "dataType": "web pages",
+    "coverage": "City of Melbourne",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "n/a",
+    "updateFrequency": "several a week",
+    "observedLatency": null,
+    "license": "unknown (site unreadable)",
+    "class": "near-real-time",
+    "status": "unavailable",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "CloudFront answers every page of www.melbourne.vic.gov.au with 403 \"Request blocked\" to a plain client (/, /council-meetings, /news, /rss.xml, /sitemap.xml); only robots.txt is served. Not worked around."
+    },
+    "limitations": "No feed reachable.",
+    "replaces": [
+      "cos-newsroom"
+    ],
+    "match": "equivalent",
+    "adapterWork": "none"
+  },
+  {
+    "id": "emv-cfa-fdr-tfb-json",
+    "name": "CFA fire danger and total fire bans for developers (getFDRTFBJSON)",
+    "provider": "Emergency Management Victoria for CFA",
+    "category": "emergency",
+    "docs": "https://www.cfa.vic.gov.au/rss-feeds",
+    "endpoint": "https://data.emergency.vic.gov.au/Show?pageId=getFDRTFBJSON",
+    "dataType": "JSON (documented); answers one byte",
+    "coverage": "Victoria by fire district",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "n/a",
+    "updateFrequency": "n/a",
+    "observedLatency": null,
+    "license": "CC BY 3.0 AU per the data.gov.au listing of the CFA data feeds",
+    "class": "scheduled",
+    "status": "unavailable",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "HTTP 200 with Content-Length 1 for both the JSON and XML forms (getFDRTFBXML)."
+    },
+    "limitations": "Listed on CFA’s RSS page as the developer feed for ratings and bans, but empty. Use cfa-fire-danger or the conditions block of vicemergency.",
+    "replaces": [
+      "nsw-rfs-fire-danger"
+    ],
+    "match": "equivalent",
+    "adapterWork": "none"
+  },
+  {
+    "id": "emv-cfa-incidents",
+    "name": "CFA incidents for developers (getIncidentJSON)",
+    "provider": "Emergency Management Victoria for CFA",
+    "category": "emergency",
+    "docs": "https://www.cfa.vic.gov.au/rss-feeds",
+    "endpoint": "https://data.emergency.vic.gov.au/Show?pageId=getIncidentJSON",
+    "dataType": "JSON {results: [...]}: incidentNo, incidentType (GRASS, STRUCTURE, OTHER, INCIDENT), incidentLocation (suburb, upper case), name (street), incidentStatus, incidentSize, territory (CFA or FRV), resourceCount, latitude, longitude, fireDistrict, municipality, category1/category2, originDateTime and lastUpdateDateTime as 'dd/mm/yyyy hh:mm:ss' local, lastUpdatedDt epoch ms",
+    "coverage": "CFA incidents statewide (also those inside FRV territory that CFA attends)",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "none stated",
+    "updateFrequency": "as CFA updates incidents; read with the VicEmergency feed if at all",
+    "observedLatency": "0.1 s; newest update 3 min before the fetch",
+    "license": "data.gov.au lists the CFA data feeds (this file, the incident RSS and the fire danger RSS) as CC BY 3.0 AU (dataset 'CFA data feeds for Incidents, Total Fire Bans & Fire Danger Ratings and latest news', metadata modified 2025-06-25). CFA's own page says access by third-party developers 'is managed by Emergency Management Victoria'.",
+    "class": "live",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "HTTP 200, 10 incidents statewide, 3 inside the box (a building fire in Dandenong, a structure fire in Narre Warren, an Other in Cranbourne North), every one with fireDistrict Central."
+    },
+    "limitations": "CFA only: no SES, FRV-only, DEECA or BoM items, no warnings and no warning areas. Its CC BY listing makes it the cleanly licensed fallback if EMV objects to the VicEmergency file. Street names are given: generalise to the suburb.",
+    "replaces": [
+      "nsw-rfs-incidents"
+    ],
+    "match": "partial",
+    "adapterWork": "Fallback only: same per-item rules as vicemergency; parse the day-first local time strings or use lastUpdatedDt."
+  },
+  {
+    "id": "merribek-meetings",
+    "name": "Merri-bek council meetings page",
+    "provider": "Merri-bek City Council",
+    "category": "government",
+    "docs": "https://www.merri-bek.vic.gov.au/",
+    "endpoint": "council meetings page on www.merri-bek.vic.gov.au",
+    "dataType": "HTML (Optimizely CMS) naming the next meeting",
+    "coverage": "Merri-bek (Brunswick, Coburg)",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "none stated",
+    "updateFrequency": "per meeting",
+    "observedLatency": null,
+    "license": "not read",
+    "class": "scheduled",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "HTTP 200: 'Wednesday 9 December 2026, 6.30 pm … Coburg Civic Centre'."
+    },
+    "limitations": "One sentence on a page, no list or feed; the licence page was not read. Yarra and Stonnington, the other inner councils, block plain clients (Cloudflare, Akamai).",
+    "replaces": [
+      "north-sydney-meetings"
+    ],
+    "match": "partial",
+    "adapterWork": "Optional regex for the next meeting; low value."
+  },
+  {
+    "id": "participate-melbourne",
+    "name": "Participate Melbourne (consultations)",
+    "provider": "City of Melbourne",
+    "category": "government",
+    "docs": "https://participate.melbourne.vic.gov.au/",
+    "endpoint": null,
+    "dataType": "proprietary engagement platform pages",
+    "coverage": "City of Melbourne",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "n/a",
+    "updateFrequency": "as consultations open",
+    "observedLatency": null,
+    "license": "platform terms",
+    "class": "scheduled",
+    "status": "rejected",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "Pages answer; no feed or API."
+    },
+    "limitations": "Proprietary engagement platform, nothing machine-readable.",
+    "replaces": [
+      "sydney-your-say"
+    ],
+    "match": "equivalent",
+    "adapterWork": "none"
+  },
+  {
+    "id": "portphillip-infocouncil",
+    "name": "City of Port Phillip council meetings (InfoCouncil)",
+    "provider": "City of Port Phillip",
+    "category": "government",
+    "docs": "https://portphillip.infocouncil.biz/",
+    "endpoint": "https://portphillip.infocouncil.biz/",
+    "dataType": "HTML table.bpsGridMenu: meeting, date, links like RedirectToDoc.aspx?URL=Open/2026/12/ORD_02122026_AGN_AT_WEB.htm (agenda, minutes)",
+    "coverage": "Port Phillip (St Kilda, South Melbourne, Port Melbourne, Elwood)",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "none stated",
+    "updateFrequency": "per meeting",
+    "observedLatency": "newest meeting 2 December 2026 with minutes already posted",
+    "license": "council copyright; robots.txt carries content signals only, no directives",
+    "class": "scheduled",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "HTTP 200; table parsed. Of nine Melbourne councils tried on infocouncil.biz only Port Phillip exists."
+    },
+    "limitations": "HTML parsing, as innerwest-infocouncil; agendas name residents in objections: link, never quote.",
+    "replaces": [
+      "innerwest-infocouncil"
+    ],
+    "match": "equivalent",
+    "adapterWork": "Reuse the InfoCouncil parser from innerwest-infocouncil with the new host."
+  },
+  {
+    "id": "vbpc-building-permits",
+    "name": "Victorian Building and Plumbing Commission building permits (statewide, monthly)",
+    "provider": "Victorian Building and Plumbing Commission",
+    "category": "planning",
+    "docs": "https://discover.data.vic.gov.au/",
+    "endpoint": "monthly .xlsb files listed on data.vic",
+    "dataType": "Excel binary workbook",
+    "coverage": "Victoria",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "n/a",
+    "updateFrequency": "monthly",
+    "observedLatency": null,
+    "license": "CC BY 4.0 (data.vic listing)",
+    "class": "historical",
+    "status": "unavailable",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "The listed files answer 403 to a plain client; bpc.vic.gov.au is also blocked."
+    },
+    "limitations": "Would be the statewide permit record; out of reach as served.",
+    "replaces": [
+      "nsw-eplanning-online-cc",
+      "nsw-eplanning-online-cdc"
+    ],
+    "match": "partial",
+    "adapterWork": "none"
+  },
+  {
+    "id": "vic-csa-recorded-offences",
+    "name": "Crime Statistics Agency recorded offences by LGA",
+    "provider": "Crime Statistics Agency Victoria",
+    "category": "safety",
+    "docs": "https://www.crimestatistics.vic.gov.au/",
+    "endpoint": "https://files.crimestatistics.vic.gov.au/2026-09/Data_Tables_LGA_Recorded_Offences_Year_Ending_June_2026.xlsx",
+    "dataType": "XLSX tables by LGA, offence division and year",
+    "coverage": "Victoria by LGA",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "none",
+    "updateFrequency": "quarterly",
+    "observedLatency": null,
+    "license": "CC BY 4.0 (data.vic listing)",
+    "class": "historical",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "HEAD 200, 22 MB; contents not downloaded. Its data.vic database copy is empty."
+    },
+    "limitations": "Tables not yet read; check sheet names before building. The CSA’s main website blocks plain clients; the file host does not.",
+    "replaces": [
+      "bocsar-recorded-crime"
+    ],
+    "match": "equivalent",
+    "adapterWork": "Bake: offences per LGA per year for a context layer, as bocsar-recorded-crime."
+  },
+  {
+    "id": "vic-important-dates",
+    "name": "Victorian important dates (public holidays, school terms, sitting days, faith calendar)",
+    "provider": "Victorian Government (published on data.vic)",
+    "category": "calendar",
+    "docs": "https://discover.data.vic.gov.au/",
+    "endpoint": "CSV resource …/important-dates-october-2026.csv on data.vic (newest by package_show)",
+    "dataType": "CSV: date, name, type (public holiday, school term, parliament sitting, multi-faith)",
+    "coverage": "Victoria",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "none",
+    "updateFrequency": "a few times a year",
+    "observedLatency": null,
+    "license": "CC BY 4.0",
+    "class": "static",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "Downloaded: includes Melbourne Cup Day, 3 November 2026."
+    },
+    "limitations": "Melbourne Cup Day is a holiday in metropolitan Melbourne only.",
+    "replaces": [],
+    "match": "new",
+    "adapterWork": "Bake into the calendar the city uses for \"today is a public holiday\" and school-term traffic."
+  },
+  {
+    "id": "vic-liquor-licences",
+    "name": "Victorian liquor licences by location",
+    "provider": "Liquor Control Victoria",
+    "category": "business",
+    "docs": "https://discover.data.vic.gov.au/dataset/victorian-liquor-licences-by-location",
+    "endpoint": "newest resource of package_show?id=victorian-liquor-licences-by-location on discover.data.vic.gov.au; on 4 December …/2026-10/Current_Victorian_Licences_By_Location_30_September_2026.xlsx (3.95 MB)",
+    "dataType": "XLSX, header on row 5: licence number, licensee, trading name, address, category, trading hours, patron capacity, latitude, longitude",
+    "coverage": "Victoria: 23,169 licences, 13,358 inside the box, 1,151 without coordinates",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "none",
+    "updateFrequency": "monthly",
+    "observedLatency": "as at 30 September 2026, published October",
+    "license": "CC BY 4.0 (data.vic; the vic.gov.au copyright page confirms)",
+    "class": "historical",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "Downloaded and read."
+    },
+    "limitations": "Some licensees are individuals: drop Licensee and the postal address, keep trading name, category and position.",
+    "replaces": [
+      "nsw-liquor-premises-list"
+    ],
+    "match": "equivalent",
+    "adapterWork": "Bake: venues by category (late-night, on-premises) with capacity; the fixture is a CSV copy of five company-held rows."
+  },
+  {
+    "id": "vic-police-news",
+    "name": "Victoria Police news",
+    "provider": "Victoria Police",
+    "category": "safety",
+    "docs": "https://www.police.vic.gov.au/news",
+    "endpoint": null,
+    "dataType": "web pages",
+    "coverage": "Victoria",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "n/a",
+    "updateFrequency": "daily",
+    "observedLatency": null,
+    "license": "Victoria Police copyright",
+    "class": "near-real-time",
+    "status": "unavailable",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "No feed found."
+    },
+    "limitations": "Releases name people: never place them at addresses even if a feed appears.",
+    "replaces": [],
+    "match": "new",
+    "adapterWork": "none"
+  },
+  {
+    "id": "vic-ppars",
+    "name": "Victorian planning permit activity reporting (PPARS)",
+    "provider": "Department of Transport and Planning",
+    "category": "planning",
+    "docs": "https://www.planning.vic.gov.au/",
+    "endpoint": null,
+    "dataType": "web reports",
+    "coverage": "Victoria",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "n/a",
+    "updateFrequency": "monthly",
+    "observedLatency": null,
+    "license": "unknown (site unreadable)",
+    "class": "historical",
+    "status": "unavailable",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "planning.vic.gov.au answers a plain client with a Cloudflare challenge; PPARS is not on data.vic. Not worked around."
+    },
+    "limitations": "No statewide planning feed with coordinates exists that could be reached.",
+    "replaces": [
+      "nsw-eplanning-online-da"
+    ],
+    "match": "equivalent",
+    "adapterWork": "none"
+  },
+  {
+    "id": "vic-premier-releases",
+    "name": "Premier of Victoria media releases",
+    "provider": "Department of Premier and Cabinet",
+    "category": "government",
+    "docs": "https://www.premier.vic.gov.au/",
+    "endpoint": null,
+    "dataType": "web pages built client-side from a search index",
+    "coverage": "Victoria",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "n/a",
+    "updateFrequency": "daily",
+    "observedLatency": null,
+    "license": "CC BY 4.0 ('All material … provided under a Creative Commons Attribution 4.0 International licence')",
+    "class": "near-real-time",
+    "status": "unavailable",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "/rss.xml answers 404; the list is assembled in the browser from a search index."
+    },
+    "limitations": "Open licence, no feed.",
+    "replaces": [
+      "nsw-ministerial-releases"
+    ],
+    "match": "equivalent",
+    "adapterWork": "none"
+  },
+  {
+    "id": "vicemergency",
+    "name": "VicEmergency incidents and warnings (one source, one message)",
+    "provider": "Emergency Management Victoria (State of Victoria)",
+    "category": "emergency",
+    "docs": "https://emergency.vic.gov.au/about-this-site/copyright",
+    "endpoint": "https://emergency.vic.gov.au/public/osom-geojson.json",
+    "dataType": "GeoJSON FeatureCollection (gzip always, even unasked). Top-level properties: conditions (fdr, tfb, heat, asthma by CFA fire district, with four daily forecasts), notices, lastUpdated, featureCount. Features: feedType incident | warning | burn-area; category1/category2 (Fire/Bushfire, Fire/Structure Fire, Rescue/Rescue Road Trap, Tree Down, Met/Strong Wind, Planned Burn, Burn Area, Advice/Met, Community Update/Fire); sourceOrg (VIC/CFA, VIC/ESTA, VIC/SES, VIC/DEECA, AU/BOM, EMV); status; location; created/updated (ISO with offset); warnings carry a cap block and webBody HTML; geometry Point, Polygon or GeometryCollection of point plus warning area",
+    "coverage": "Victoria statewide, every agency (CFA, FRV, SES, DEECA, BoM, EMV, ESTA triple-zero events); clip to the box, mention severe warnings just beyond it",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "none stated; served from S3 behind CloudFront with Cache-Control no-cache and an ETag, so conditional requests work",
+    "updateFrequency": "rewritten about once a minute (x-amz-meta-lastupdated and Last-Modified 20-60 s before each fetch); read every 2 min",
+    "observedLatency": "0.13 s; lastUpdated 20 s before the fetch; newest ESTA event created 7 min before",
+    "license": "Not an open licence. EMV copyright page: copyright 'owned by or licenced to the State of Victoria'; 'The Department licenses you to access the Content as an information source in relation to emergency incidents and activities'; any other use, 'especially for any commercial purpose', needs the third party's terms or EMV's clarification. EMV's emergency-data notice (author.emv.vic.gov.au/node/804, seen only in search results; emv.vic.gov.au answers 403 to a generic client) asks for a link to the notice and the time of the last update to be shown.",
+    "class": "live",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "HTTP 200, 29 KB gzip / 171 KB JSON, 110 features statewide at 16:09 AEDT: 87 burn areas (DELWP polygons), 14 incidents (CFA bushfires and building fires, ESTA structure fire and two triple-zero events in Watsonia and Essendon, SES road rescue at Donnybrook and tree down, DEECA planned burns, BoM strong wind), 3 warnings (Advice: riverine flood on the Avoca; Community Information: bushfire near Woods Point). conditions.fdr gave Central NO FORECAST; tfb NO - RESTRICTIONS MAY APPLY everywhere."
+    },
+    "limitations": "Undocumented public file behind the VicEmergency map; the feed for developers (CAP-AU) is by request through EMV. Warning cap.contact holds a named staff member's email address: never keep it. webBody is HTML. ESTA triple-zero events name a street, sometimes a residential court ('St James Ct, Watsonia'): keep only the suburb and delay them, as for any incident. Road accidents carry no parties but are crashes: titled by road and suburb only. burn-area polygons are last season's burnt ground, not live fires. Times: created/updated are ISO 8601 with offset or Z.",
+    "replaces": [
+      "nsw-rfs-incidents",
+      "nsw-ses-warnings"
+    ],
+    "match": "equivalent",
+    "adapterWork": "One fetch, two parts: incidents (feedType incident; keep vegetation fires, planned burns under way, floods, storms, tree down and rescues; structure fires, triple-zero 'Other' and road accidents only as suburb-level notices or not at all) and warnings (feedType warning, by category1: Emergency Warning, Watch and Act, Advice, Community Update, with the warning area from the GeometryCollection). Strip HTML from webBody, drop cap.contact. The conditions block can also serve the fire danger reading (see cfa-fire-danger). Pure per-feature function, tested on tests/fixtures/melbourne/vicemergency-osom.json."
+  }
+]

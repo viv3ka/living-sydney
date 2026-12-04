@@ -1,0 +1,364 @@
+[
+ {
+  "siteName": "Alphington",
+  "siteType": "Standard",
+  "id": "c69ed768-34d2-4d72-86f3-088c250758a8",
+  "lat": -37.7784081,
+  "lng": 145.0306,
+  "since": "2026-12-04T03:00:00Z",
+  "until": "2026-12-04T04:00:00Z",
+  "averageValue": 2.44,
+  "unit": "&micro;g/m&sup3;",
+  "healthParameter": "PM2.5",
+  "healthAdvice": "Good",
+  "parameters": {
+   "PM2.5|1HR_AV": [
+    {
+     "since": "2026-12-04T03:00:00Z",
+     "until": "2026-12-04T04:00:00Z",
+     "averageValue": "2.4",
+     "unit": "&micro;g/m&sup3;",
+     "healthAdvice": "Good",
+     "paramName": "PM2.5",
+     "timeSeries": "1HR_AV"
+    }
+   ],
+   "PM2.5|24HR_AV": [
+    {
+     "since": "2026-12-03T04:00:00Z",
+     "until": "2026-12-04T04:00:00Z",
+     "averageValue": "5.2",
+     "unit": "&micro;g/m&sup3;",
+     "healthAdvice": "Good",
+     "paramName": "PM2.5",
+     "timeSeries": "24HR_AV"
+    }
+   ],
+   "PM10|1HR_AV": [
+    {
+     "since": "2026-12-04T03:00:00Z",
+     "until": "2026-12-04T04:00:00Z",
+     "averageValue": "14.8",
+     "unit": "&micro;g/m&sup3;",
+     "healthAdvice": "Good",
+     "paramName": "PM10",
+     "timeSeries": "1HR_AV"
+    }
+   ],
+   "CO|1HR_AV": [
+    {
+     "since": "2026-12-04T03:00:00Z",
+     "until": "2026-12-04T04:00:00Z",
+     "averageValue": "0.09",
+     "unit": "ppm",
+     "healthAdvice": "Good",
+     "paramName": "CO",
+     "timeSeries": "1HR_AV"
+    }
+   ],
+   "CO|8HR_AV": [
+    {
+     "since": "2026-12-03T20:00:00Z",
+     "until": "2026-12-04T04:00:00Z",
+     "averageValue": "0.09",
+     "unit": "ppm",
+     "healthAdvice": "No data",
+     "paramName": "CO",
+     "timeSeries": "8HR_AV"
+    }
+   ],
+   "NO2|1HR_AV": [
+    {
+     "since": "2026-12-04T03:00:00Z",
+     "until": "2026-12-04T04:00:00Z",
+     "averageValue": "4",
+     "unit": "ppb",
+     "healthAdvice": "Good",
+     "paramName": "NO2",
+     "timeSeries": "1HR_AV"
+    }
+   ],
+   "O3|1HR_AV": [
+    {
+     "since": "2026-12-04T03:00:00Z",
+     "until": "2026-12-04T04:00:00Z",
+     "averageValue": "16",
+     "unit": "ppb",
+     "healthAdvice": "Good",
+     "paramName": "O3",
+     "timeSeries": "1HR_AV"
+    }
+   ],
+   "SO2|1HR_AV": [
+    {
+     "since": "2026-12-04T03:00:00Z",
+     "until": "2026-12-04T04:00:00Z",
+     "healthAdvice": "No data",
+     "paramName": "SO2",
+     "timeSeries": "1HR_AV"
+    }
+   ],
+   "Visibility|1HR_AV": [
+    {
+     "since": "2026-12-04T03:00:00Z",
+     "until": "2026-12-04T04:00:00Z",
+     "averageValue": "70",
+     "unit": "km",
+     "healthAdvice": "Visibility",
+     "paramName": "Visibility",
+     "timeSeries": "1HR_AV"
+    }
+   ]
+  },
+  "region": "Central"
+ },
+ {
+  "siteName": "Footscray",
+  "siteType": "Standard",
+  "id": "031354b3-b6a2-403b-aae3-79e18f69c957",
+  "lat": -37.80077,
+  "lng": 144.8672,
+  "since": "2026-12-04T03:00:00Z",
+  "until": "2026-12-04T04:00:00Z",
+  "averageValue": 41.3,
+  "unit": "&micro;g/m&sup3;",
+  "healthParameter": "PM10",
+  "healthAdvice": "Fair",
+  "parameters": {
+   "PM2.5|1HR_AV": [
+    {
+     "since": "2026-12-04T03:00:00Z",
+     "until": "2026-12-04T04:00:00Z",
+     "averageValue": "3.6",
+     "unit": "&micro;g/m&sup3;",
+     "healthAdvice": "Good",
+     "paramName": "PM2.5",
+     "timeSeries": "1HR_AV"
+    }
+   ],
+   "PM2.5|24HR_AV": [
+    {
+     "since": "2026-12-03T04:00:00Z",
+     "until": "2026-12-04T04:00:00Z",
+     "averageValue": "5.5",
+     "unit": "&micro;g/m&sup3;",
+     "healthAdvice": "Good",
+     "paramName": "PM2.5",
+     "timeSeries": "24HR_AV"
+    }
+   ],
+   "PM10|1HR_AV": [
+    {
+     "since": "2026-12-04T03:00:00Z",
+     "until": "2026-12-04T04:00:00Z",
+     "averageValue": "41.3",
+     "unit": "&micro;g/m&sup3;",
+     "healthAdvice": "Fair",
+     "paramName": "PM10",
+     "timeSeries": "1HR_AV"
+    }
+   ],
+   "CO|1HR_AV": [
+    {
+     "since": "2026-12-04T03:00:00Z",
+     "until": "2026-12-04T04:00:00Z",
+     "averageValue": "0.13",
+     "unit": "ppm",
+     "healthAdvice": "Good",
+     "paramName": "CO",
+     "timeSeries": "1HR_AV"
+    }
+   ],
+   "CO|8HR_AV": [
+    {
+     "since": "2026-12-03T20:00:00Z",
+     "until": "2026-12-04T04:00:00Z",
+     "averageValue": "0.12",
+     "unit": "ppm",
+     "healthAdvice": "No data",
+     "paramName": "CO",
+     "timeSeries": "8HR_AV"
+    }
+   ],
+   "NO2|1HR_AV": [
+    {
+     "since": "2026-12-04T03:00:00Z",
+     "until": "2026-12-04T04:00:00Z",
+     "averageValue": "4",
+     "unit": "ppb",
+     "healthAdvice": "Good",
+     "paramName": "NO2",
+     "timeSeries": "1HR_AV"
+    }
+   ],
+   "O3|1HR_AV": [
+    {
+     "since": "2026-12-04T03:00:00Z",
+     "until": "2026-12-04T04:00:00Z",
+     "averageValue": "17",
+     "unit": "ppb",
+     "healthAdvice": "Good",
+     "paramName": "O3",
+     "timeSeries": "1HR_AV"
+    }
+   ],
+   "SO2|1HR_AV": [
+    {
+     "since": "2026-12-04T03:00:00Z",
+     "until": "2026-12-04T04:00:00Z",
+     "healthAdvice": "No data",
+     "paramName": "SO2",
+     "timeSeries": "1HR_AV"
+    }
+   ],
+   "Visibility|1HR_AV": [
+    {
+     "since": "2026-12-04T03:00:00Z",
+     "until": "2026-12-04T04:00:00Z",
+     "averageValue": "70",
+     "unit": "km",
+     "healthAdvice": "Visibility",
+     "paramName": "Visibility",
+     "timeSeries": "1HR_AV"
+    }
+   ]
+  },
+  "region": "Central"
+ },
+ {
+  "siteName": "Melbourne CBD",
+  "siteType": "Standard",
+  "id": "4afe6adc-cbac-4bf1-afbe-ff98d59564f9",
+  "lat": -37.8073959,
+  "lng": 144.97,
+  "since": "2026-12-04T03:00:00Z",
+  "until": "2026-12-04T04:00:00Z",
+  "averageValue": 10.37,
+  "unit": "&micro;g/m&sup3;",
+  "healthParameter": "PM2.5",
+  "healthAdvice": "Good",
+  "parameters": {
+   "PM2.5|1HR_AV": [
+    {
+     "since": "2026-12-04T03:00:00Z",
+     "until": "2026-12-04T04:00:00Z",
+     "averageValue": "10.4",
+     "unit": "&micro;g/m&sup3;",
+     "healthAdvice": "Good",
+     "paramName": "PM2.5",
+     "timeSeries": "1HR_AV"
+    }
+   ],
+   "PM2.5|24HR_AV": [
+    {
+     "since": "2026-12-03T04:00:00Z",
+     "until": "2026-12-04T04:00:00Z",
+     "averageValue": "9.0",
+     "unit": "&micro;g/m&sup3;",
+     "healthAdvice": "Fair",
+     "paramName": "PM2.5",
+     "timeSeries": "24HR_AV"
+    }
+   ]
+  },
+  "region": "Central"
+ },
+ {
+  "siteName": "Point Cook",
+  "siteType": "Standard",
+  "id": "15b90658-97fe-42a4-8bb8-cfc5cc90cdc9",
+  "lat": -37.9263153,
+  "lng": 144.7567,
+  "since": "2026-12-04T03:00:00Z",
+  "until": "2026-12-04T04:00:00Z",
+  "averageValue": 3.73,
+  "unit": "&micro;g/m&sup3;",
+  "healthParameter": "PM2.5",
+  "healthAdvice": "Good",
+  "parameters": {
+   "PM2.5|1HR_AV": [
+    {
+     "since": "2026-12-04T03:00:00Z",
+     "until": "2026-12-04T04:00:00Z",
+     "averageValue": "3.7",
+     "unit": "&micro;g/m&sup3;",
+     "healthAdvice": "Good",
+     "paramName": "PM2.5",
+     "timeSeries": "1HR_AV"
+    }
+   ],
+   "PM2.5|24HR_AV": [
+    {
+     "since": "2026-12-03T04:00:00Z",
+     "until": "2026-12-04T04:00:00Z",
+     "averageValue": "6.0",
+     "unit": "&micro;g/m&sup3;",
+     "healthAdvice": "Good",
+     "paramName": "PM2.5",
+     "timeSeries": "24HR_AV"
+    }
+   ],
+   "O3|1HR_AV": [
+    {
+     "since": "2026-12-04T03:00:00Z",
+     "until": "2026-12-04T04:00:00Z",
+     "averageValue": "18",
+     "unit": "ppb",
+     "healthAdvice": "Good",
+     "paramName": "O3",
+     "timeSeries": "1HR_AV"
+    }
+   ],
+   "Visibility|1HR_AV": [
+    {
+     "since": "2026-12-04T03:00:00Z",
+     "until": "2026-12-04T04:00:00Z",
+     "averageValue": "70",
+     "unit": "km",
+     "healthAdvice": "Visibility",
+     "paramName": "Visibility",
+     "timeSeries": "1HR_AV"
+    }
+   ]
+  },
+  "region": "Central"
+ },
+ {
+  "siteName": "Sunbury",
+  "siteType": "Sensor",
+  "id": "07967f24-444c-4fd8-901c-9c0c67144053",
+  "lat": -37.58954,
+  "lng": 144.719727,
+  "since": "2026-12-04T03:00:00Z",
+  "until": "2026-12-04T04:00:00Z",
+  "averageValue": 4.58,
+  "unit": "&micro;g/m&sup3;",
+  "healthParameter": "Particles",
+  "healthAdvice": "Good",
+  "parameters": {
+   "Particles|1HR_AV": [
+    {
+     "since": "2026-12-04T03:00:00Z",
+     "until": "2026-12-04T04:00:00Z",
+     "averageValue": "5",
+     "unit": "&micro;g/m&sup3;",
+     "healthAdvice": "Good",
+     "paramName": "Particles",
+     "timeSeries": "1HR_AV"
+    }
+   ],
+   "Particles|24HR_AV": [
+    {
+     "since": "2026-12-03T04:00:00Z",
+     "until": "2026-12-04T04:00:00Z",
+     "averageValue": "6",
+     "unit": "&micro;g/m&sup3;",
+     "healthAdvice": "Good",
+     "paramName": "Particles",
+     "timeSeries": "24HR_AV"
+    }
+   ]
+  },
+  "region": "Central"
+ }
+]
