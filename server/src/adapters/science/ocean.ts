@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { defineAdapter, ts, csv, distM } from '../../core/adapter.ts';
 import { CENTER, type Entity } from '../../../../shared/model.ts';
 import { CITY, IN_US } from '../../../../shared/city.ts';
+import { SEA_NORMALS } from '../../core/paths.ts';
 
 const SEA = CITY.ocean.region, NEAR = CITY.ocean.near;
 
@@ -37,7 +38,7 @@ const gliders = defineAdapter({
 interface Normals { city: string; years: [number, number]; cells: { lat: number; lon: number; mean: number[]; p90: number[]; offset: number | null }[] }
 /** BRAN2020 sea-temperature normals made by tools/sea-normals.ts; null when missing or made for another city. */
 const NORMALS: Normals | null = (() => {
-  try { const n = JSON.parse(readFileSync(new URL('../../../../shared/sea-normals.json', import.meta.url), 'utf8')); return n.city === CITY.id ? n : null; } catch { return null; }
+  try { const n = JSON.parse(readFileSync(SEA_NORMALS, 'utf8')); return n.city === CITY.id ? n : null; } catch { return null; }
 })();
 /** Day index in a 366-day year, as the normals count them: 0 is 1 January, 59 is 29 February. */
 const day366 = (iso: string) => { const [y, m, d] = iso.split('-').map(Number), doy = Math.round((Date.UTC(y, m - 1, d) - Date.UTC(y, 0, 1)) / 864e5); return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0 || doy < 59 ? doy : doy + 1; };
@@ -45,8 +46,8 @@ const avg = (a: number[]) => a.reduce((s, x) => s + x, 0) / a.length, r2 = (v: n
 const CATEGORY = ['moderate', 'strong', 'severe', 'extreme'];
 
 /**
- * Satellite sea-surface temperature across the nearby sea (shared/city.json): NOAA's blended night-time analysis, about
- * three days behind. Where shared/sea-normals.json covers the city, each 0.1° cell is set against its BRAN2020 normal for
+ * Satellite sea-surface temperature across the nearby sea (shared/cities/<id>.json): NOAA's blended night-time analysis, about
+ * three days behind. Where shared/sea-normals/<id>.json covers the city, each 0.1° cell is set against its BRAN2020 normal for
  * the date, and five or more days in a row above the 90th percentile make a marine heatwave (Hobday et al. 2016).
  */
 const sst = defineAdapter({

@@ -1,9 +1,9 @@
 # Living Sydney
 
 A fork of [Living Boston](https://github.com/RealMithrandir/living-boston) (MIT), being adapted to Greater Sydney.
-Work in progress. The city itself is defined in one file, [`shared/city.json`](shared/city.json): name, centre, bounds,
+Work in progress. The city itself is defined in one file, [`shared/cities/sydney.json`](shared/cities/sydney.json): name, centre, bounds,
 time zone, locale, units, airport, harbour, saved views and water labels. No Boston data runs any more: the adapters written
-for Boston are retired in that file, the source registry (`registry/`, summarised in [DATA_SOURCES.md](DATA_SOURCES.md)) is
+for Boston are retired in that file, the source registry (`registry/sydney/`, summarised in [DATA_SOURCES.md](registry/sydney/DATA_SOURCES.md)) is
 Sydney's, and [ROADMAP.md](ROADMAP.md) gives what to port next and [docs/KEYS.md](docs/KEYS.md) the keys worth getting. The
 rest of this README, below the line, still describes Boston.
 
@@ -88,7 +88,7 @@ services. Each source is one small file; adding one needs no core changes. Detai
 
 ## Data
 
-430 sources were investigated and recorded, including the ones that did not work out: [DATA_SOURCES.md](DATA_SOURCES.md). The main ones are the
+430 sources were investigated and recorded, including the ones that did not work out: [DATA_SOURCES.md](registry/sydney/DATA_SOURCES.md). The main ones are the
 City of Boston, MBTA, OpenStreetMap, Overture, USGS, NOAA and the National Weather Service, adsb.fi and adsb.lol, Open-Meteo,
 Open Waters AIS, Bluebikes, Cambridge and Somerville, iNaturalist and WHOI. Licenses and attribution: [DATA_LICENSES.md](DATA_LICENSES.md).
 

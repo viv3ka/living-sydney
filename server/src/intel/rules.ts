@@ -3,7 +3,7 @@ import { cityDate, distM } from '../core/adapter.ts';
 import type { Ctx, Rule } from './engine.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ROOT } from '../core/load.ts';
+import { BAKED } from '../core/paths.ts';
 import { CENTER, RAIL } from '../../../shared/model.ts';
 import { CITY, SOUTHERN, fTemp, fTempDiff, fWater, fSpeed, fSea, fSeaDiff, nearWater } from '../../../shared/city.ts';
 import { M_LAT, M_LON } from '../../../shared/geo.ts';
@@ -16,7 +16,7 @@ const at = (e: CityEvent, c: Ctx) => { if (e.lat != null) return { lat: e.lat, l
 let hoods: { n: string; r: [number, number][] }[] | null = null;
 /** Neighbourhood containing a point, from the baked city's own boundaries. */
 export function hoodOf(lat: number, lon: number): string | null {
-  if (!hoods) { try { hoods = JSON.parse(readFileSync(join(ROOT, 'web/public/city/meta.json'), 'utf8')).hoods; } catch { hoods = []; } }
+  if (!hoods) { try { hoods = JSON.parse(readFileSync(join(BAKED, 'meta.json'), 'utf8')).hoods; } catch { hoods = []; } }
   const x = (lon - CENTER.lon) * M_LON, n = (lat - CENTER.lat) * M_LAT;
   for (const { n: name, r } of hoods!) { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if (r[i][1] > n !== r[j][1] > n && x < ((r[j][0] - r[i][0]) * (n - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; if (c) return name; }
   return null;

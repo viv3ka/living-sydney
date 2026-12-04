@@ -1,5 +1,7 @@
-/** The one place a city is defined. Values live in city.json so the Python bake reads the same file. */
-import city from './city.json' with { type: 'json' };
+/** The one place code gets its city from. Each city is defined in shared/cities/<id>.json, which the Python bake reads too;
+ *  CITY in the environment picks one, sydney when unset (docs/CITIES.md). */
+import city from './cities/chosen.ts';
+export { CITY_ID, DEFAULT_CITY } from './cities/chosen.ts';
 
 export interface LatLon { lat: number; lon: number }
 export interface Box { south: number; west: number; north: number; east: number }

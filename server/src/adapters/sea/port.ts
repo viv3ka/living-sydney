@@ -3,7 +3,7 @@ import type { CityEvent, Entity } from '../../../../shared/model.ts';
 import { unzip } from '../transit/_gtfs.ts';
 import { CITY } from '../../../../shared/city.ts';
 
-/** IMF PortWatch: satellite-AIS port calls per day for the city's cargo ports (shared/city.json). Published weekly, about a week behind. */
+/** IMF PortWatch: satellite-AIS port calls per day for the city's cargo ports (shared/cities/<id>.json). Published weekly, about a week behind. */
 const PW = 'https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services/Daily_Ports_Data/FeatureServer/0/query?f=json&where=';
 const KINDS = [['Tankers', 'portcalls_tanker'], ['Container ships', 'portcalls_container'], ['Vehicle carriers', 'portcalls_roro'], ['Bulk carriers', 'portcalls_dry_bulk'], ['General cargo', 'portcalls_general_cargo']];
 const portwatch = defineAdapter({

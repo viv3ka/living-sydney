@@ -39,7 +39,7 @@ export function withhold(a: Ac): string | undefined {
 
 /** Airline or fractional-fleet style callsign (JBU68), as opposed to a registration. */
 export const AIRLINE = /^([A-Z]{3})(\d{1,4}[A-Z]{0,2})$/;
-/** Scheduled and cargo carriers that serve the city's airport (`carriers` in shared/city.json): the only ones shown when a
+/** Scheduled and cargo carriers that serve the city's airport (`carriers` in shared/cities/<id>.json): the only ones shown when a
  *  source lacks owner and privacy data. */
 export const CARRIERS = new Set(CITY.carriers ?? []);
 /** A listed carrier's flight, by its callsign: all that may be shown from a source with no owner or privacy data. */

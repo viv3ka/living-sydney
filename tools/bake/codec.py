@@ -1,5 +1,5 @@
 """Tile codec LBT2: per-component delta + zigzag + byte planes, then gzip. Same section sizes as raw, decoded in place by the client.
-Run directly to convert a city baked with the old raw format:  codec.py web/public/city"""
+Run directly to convert a city baked with the old raw format:  codec.py web/public/<id>/city"""
 import struct, json, gzip, zlib, numpy as np
 def enc(a):
     if a.dtype.kind == 'i' and a.dtype.itemsize == 2:

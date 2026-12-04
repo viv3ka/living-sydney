@@ -50,7 +50,7 @@ const bgp = defineAdapter({
   id: 'ripestat-bgp',
   intervalMs: 60 * 60e3,
   async poll(ctx) {
-    if (!Object.keys(CITY.networks).length) throw new Error('no local networks listed in shared/city.json');
+    if (!Object.keys(CITY.networks).length) throw new Error(`no local networks listed in shared/cities/${CITY.id}.json`);
     // Boston's: { AS3: 'MIT', AS1742: 'Harvard', AS111: 'Boston University', AS156: 'Northeastern' }
     const AS: Record<string, string> = CITY.networks, out: object[] = [], ev: CityEvent[] = []; let t = 0;
     for (const [as, name] of Object.entries(AS)) {

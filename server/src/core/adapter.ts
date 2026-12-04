@@ -45,7 +45,7 @@ export interface AdapterContext {
 }
 
 export interface Adapter {
-  /** Must equal the id of a record in registry/*.json */
+  /** Must equal the id of a record in registry/<id>/*.json */
   id: string;
   /** poll period; streams use it as the staleness yardstick */
   intervalMs: number;

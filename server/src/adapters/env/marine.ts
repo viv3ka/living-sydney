@@ -5,7 +5,7 @@ const r = (v: number, n = 2) => Math.round(v * 10 ** n) / 10 ** n;
 
 /**
  * Tide and sea state from Open-Meteo's marine model, at the harbour's latitude on the near edge of the open sea
- * (shared/city.json). The hourly sea level about mean sea level carries the tide; waves and surface temperature come
+ * (shared/cities/<id>.json). The hourly sea level about mean sea level carries the tide; waves and surface temperature come
  * with it. A model, not a gauge: it sets the water level and the swell in the scene and is marked estimated. It knows no
  * flood stage and measures no surge.
  *

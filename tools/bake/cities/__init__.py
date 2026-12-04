@@ -1,11 +1,11 @@
-"""Per-city bake settings. shared/city.json's `id` picks tools/bake/cities/<id>.py; tools/bake/rules.py loads it as `C`.
+"""Per-city bake settings. CITY picks tools/bake/cities/<id>.py (sydney when unset); tools/bake/rules.py loads it as `C`.
 
 A city module names its inputs and the rules that read them. Every input beyond OpenStreetMap, Overture and the Terrarium
 terrain is optional: a city without an official 3D model, LiDAR heights or transit shapes leaves them out and bakes without.
 
   OSM             [(url, (south, west, north, east) or None), ...]: extracts, smallest first; the first that covers the
                   bounds is used (None covers everything). OSM_CLIP: clip it to the bounds with osmium-tool first.
-  MISC            {file: url}: plain downloads into .geo/misc.
+  MISC            {file: url}: plain downloads into .geo/<id>/misc.
   fetch_hoods     optional fn(path, (south, west, north, east)): writes hoods.geojson when no URL in MISC gives it.
   hood_name       fn(properties) -> neighbourhood name.
   I3S             True if the city has an official I3S 3D model (fetch_i3s.py and i3s_split.py read it).
@@ -14,7 +14,7 @@ terrain is optional: a city without an official 3D model, LiDAR heights or trans
   HAG             LiDAR height-above-ground source for fetch_hag.py, or None.
   fetch_dtm       optional fn(dir, (south, west, north, east)): writes bare-earth ground GeoTIFFs named *dtm*.tif into dir,
                   for a city whose LiDAR source gives no ground. Without any, the ground is Terrarium, a surface model in places.
-  TRANSIT_SHAPES  True if server/src/adapters/transit/_shapes.ts and .geo/misc/gtfs.zip give route shapes.
+  TRANSIT_SHAPES  True if server/src/adapters/transit/_shapes.ts and .geo/<id>/misc/gtfs.zip give route shapes.
   HEIGHT_POLYS    (file, property) of polygons whose property is a building's top above ground, or None.
   LIGHTS          (file, lon column, lat column) of street lights, or None.
   style           fn(hood, height, area, class, subtype, rnd) -> one of bake.py's STY names.

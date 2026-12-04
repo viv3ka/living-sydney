@@ -1,23 +1,24 @@
 /**
- * Sea-temperature normals for the water off the city (shared/city.json `ocean.near`), from BRAN2020, the CSIRO
+ * Sea-temperature normals for the water off the city CITY names (`ocean.near` in shared/cities/<id>.json), from BRAN2020, the CSIRO
  * Bluelink ocean reanalysis (CC BY 4.0). For each 0.1° cell and each day of the year: the mean and the 90th
  * percentile of the top 5 m, by the marine-heatwave method of Hobday et al. (2016): an 11-day window across all
  * complete years, then a 31-day running mean. The live feed reads NOAA's blended satellite SST instead, which runs a
  * few tenths of a degree warmer near the coast, so each cell also carries the mean satellite-minus-BRAN difference
- * over the last five BRAN years. Writes shared/sea-normals.json.
+ * over the last five BRAN years. Writes shared/sea-normals/<id>.json.
  *
- *   npx tsx tools/sea-normals.ts
+ *   npx tsx tools/sea-normals.ts            (CITY=melbourne npx tsx tools/sea-normals.ts)
  *
  * NCI reads about two daily tiles a second, so each monthly file takes 20–60 s and a full run (372 files, two at a
- * time) one to two hours, and each satellite year about three minutes. Downloads are cached in .geo/bran/ and
- * .geo/blended/, and a rerun resumes where it stopped.
+ * time) one to two hours, and each satellite year about three minutes. Downloads are cached in .geo/<id>/bran/ and
+ * .geo/<id>/blended/, and a rerun resumes where it stopped.
  */
 import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CITY } from '../shared/city.ts';
+import { SEA_NORMALS } from '../server/src/core/paths.ts';
 
-const ROOT = join(import.meta.dirname, '..'), CACHE = join(ROOT, '.geo/bran'), SATDIR = join(ROOT, '.geo/blended'), OUT = join(ROOT, 'shared/sea-normals.json');
+const ROOT = join(import.meta.dirname, '..'), CACHE = join(ROOT, '.geo', CITY.id, 'bran'), SATDIR = join(ROOT, '.geo', CITY.id, 'blended'), OUT = SEA_NORMALS;
 const SAT = 'https://coastwatch.noaa.gov/erddap/griddap/noaacwBLENDEDsstDaily.csv';
 const THREDDS = 'https://thredds.nci.org.au/thredds', DIR = 'gb6/BRAN/BRAN2020/daily', PARALLEL = 2;
 const B = CITY.ocean.near;

@@ -1,6 +1,9 @@
 """Local metric frame shared with shared/geo.ts. x = east, n = north, metres from CENTER."""
 import json, math, os, numpy as np
-CITY = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'shared', 'city.json'), encoding='utf-8'))
+# The city CITY names (sydney when unset), as shared/cities/chosen.ts and tools/city.sh choose it.
+CITY_ID = os.environ.get('CITY') or 'sydney'
+if not CITY_ID.replace('-', '').isalnum() or not CITY_ID[:1].isalpha() or CITY_ID != CITY_ID.lower(): raise SystemExit(f'CITY={CITY_ID} is not a city id')
+CITY = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'shared', 'cities', CITY_ID + '.json'), encoding='utf-8'))
 LAT0, LON0 = CITY['center']['lat'], CITY['center']['lon']
 _p = math.radians(LAT0)
 M_LAT = 111132.954 - 559.822 * math.cos(2 * _p) + 1.175 * math.cos(4 * _p)

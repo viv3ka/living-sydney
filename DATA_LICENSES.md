@@ -1,7 +1,7 @@
 # Data licenses and attribution
 
 The MIT license covers the code in this repository. It does not cover data. Every source keeps its own terms; the full record for each
-is in `registry/*.json` and summarized in [DATA_SOURCES.md](DATA_SOURCES.md).
+is in `registry/<id>/*.json` and summarized, for Sydney, in [DATA_SOURCES.md](registry/sydney/DATA_SOURCES.md).
 
 ## The baked city
 
@@ -56,7 +56,7 @@ Boston, the upstream city (`tools/bake/cities/boston.py`):
 
 ## Derived data kept in this repository
 
-- `shared/sea-normals.json`: sea-temperature normals computed from BRAN2020, the CSIRO Bluelink ocean reanalysis, under
+- `shared/sea-normals/sydney.json`: sea-temperature normals computed from BRAN2020, the CSIRO Bluelink ocean reanalysis, under
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Credit CSIRO Bluelink, as the About panel does. Rebuild it
   with `npx tsx tools/sea-normals.ts`.
 

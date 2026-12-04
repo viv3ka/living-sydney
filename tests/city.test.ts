@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { loadAdapters, loadRegistry, ROOT } from '../server/src/core/load.ts';
+import { BAKED, SEA_NORMALS } from '../server/src/core/paths.ts';
 import { sunMoon, phenology } from '../web/src/engine/sky.ts';
 import { toLat, toLon, toX, toZ } from '../shared/geo.ts';
 import { Path, aircraftModel, skyY } from '../web/src/live/fleet.ts';
@@ -43,7 +44,7 @@ describe('geometry', () => {
   it('gives every switchable event a layer', () => { expect(layerOfEvent({ kind: 'sports', source: 'x' } as any)?.id).toBe('sports'); expect(new Set(LAYERS.map((l) => l.id)).size).toBe(LAYERS.length); });
 });
 
-const city = ROOT + 'web/public/city';
+const city = BAKED;
 describe.skipIf(!existsSync(city + '/meta.json'))('baked city', () => {
   const meta = existsSync(city + '/meta.json') ? JSON.parse(readFileSync(city + '/meta.json', 'utf8')) : null;
   it('lists only tiles that exist', () => { for (const k of ['g', 'b', 'm', 't', 'f', 'l']) { const have = new Set(readdirSync(`${city}/${k}`)); expect(meta.tiles[k].filter(([x, y]: number[]) => !have.has(`${x}_${y}.bin.gz`))).toEqual([]); } });
@@ -67,7 +68,7 @@ describe.skipIf(!existsSync(city + '/meta.json'))('baked city', () => {
 });
 
 describe('sea normals', () => {
-  const f = ROOT + 'shared/sea-normals.json', n = existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : null;
+  const f = SEA_NORMALS, n = existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : null;
   it.skipIf(!n)('belong to this city and have the shape the sea-temp feed reads', () => {
     expect(n.city).toBe(CITY.id); expect(n.cells.length).toBeGreaterThan(0);
     for (const c of n.cells) { expect(c.mean).toHaveLength(366); expect(c.p90).toHaveLength(366); expect(c.mean.every((v: number, i: number) => v > -250 && v < 3500 && c.p90[i] >= v && c.p90[i] - v < 500)).toBe(true); expect(Math.abs(c.offset ?? 0)).toBeLessThan(100); }
