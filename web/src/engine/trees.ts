@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { COMMON_FRAG, COMMON_VERT, U } from './env.ts';
 import { BALL, BLOSSOM, FORM_KEYS, FORMS, SHEEN_SKY, SPECIES, type Form } from './species.ts';
+import { TREE_HASH_GLSL, VARIANTS, arborMeshes, arborTexture, coneOf, treeHash } from './arbor.ts';
 
 /** The parts of a tree's mesh, by the number each vertex carries in its `part` attribute: the trunk, three limbs, four clumps
  *  of foliage up close, and the same four clumps from afar, each a disc facing the eye (FAR + j). */
@@ -13,26 +14,24 @@ const FORM_GLSL = [
   vec4s('FA', (x) => [x.fork, x.base, x.trunk, x.limbs]), vec4s('FB', (x) => [...x.reach, ...x.rise]),
   vec4s('FC', (x) => [...x.size, x.flat, x.stack]), vec4s('FD', (x) => [x.droop, x.star, x.point, x.holes]),
 ].join('\n');
-const V_BODY = /* glsl */ `
+/* what both levels share: the tree's height, crown and row, its colours and its form, read from its instance and its row of
+      uTraits; the variant it is (arbor.ts) and that variant's crown fitted to it */
+const HEAD = /* glsl */ `
 attribute vec4 inst; attribute vec2 kind; attribute float part; varying vec3 vW; varying vec3 vN; varying float vR; varying float vY; varying vec3 vLp; uniform float uKeep,uLeaf;
-varying vec4 vCrown; varying vec4 vFlower; varying vec3 vBark; varying vec3 vSty; varying vec4 vImp; uniform highp sampler2D uTraits;
+varying vec4 vCrown; varying vec4 vFlower; varying vec3 vBark; varying vec3 vSty; varying vec4 vImp; float vFade; uniform highp sampler2D uTraits, uArbor; uniform vec3 uEye; uniform vec2 uNear;
 ${FORM_GLSL}
+${TREE_HASH_GLSL}
 float hh(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453);}
 ${'' /* the way to the eye: from a perspective camera the line to it, from an orthographic one (the sun's, for shadows) its axis */}
 vec3 eye(vec3 wp){ return isOrthographic?normalize(vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2])):normalize(cameraPosition-wp); }
-${'' /* clump j's centre and horizontal radius in metres, and its height (e, up and down from the centre) and where in the band it
-      stands (k): three at the ends of the limbs, a third of a turn apart, and one at the top near the trunk; or, for a stacked
-      form, piled up the trunk in that order, the first size lowest */}
-vec4 clump(int j, vec4 B, vec4 C, float r, vec3 I, float R, float b0, float band, out float e, out float k){
-  float fj=float(j), h1=hh(I*.01+fj*1.73), h2=hh(I.zxy*.013+fj*2.9), h3=hh(I.yzx*.017+fj*4.1), ord=fj/3., th, rho;
-  if(j<3){ th=fj/3.+(h1-.5)*.16; rho=mix(B.x,B.y,h2); k=mix(B.z,B.w,h3); } else { th=.17+h1*.1; rho=B.x*.35; k=1.; }
-  k=mix(k,ord,C.w); float s=mix(C.x,C.y,mix(h3,ord,C.w))*R*(j==3?1.08:1.); e=min(C.z*s,band*.5);
-  float a=(th+r)*6.2832; return vec4(cos(a)*rho*R,b0+e+k*max(band-2.*e,0.),sin(a)*rho*R,s); }
-void main(){
-  vec4 I=inst*32767.; float r=hh(I.xyz*.01); float H=I.w*.1; float rad=min(H*(.30+.14*r),6.4); vR=r; int row=int(kind.x*65535.+.5), pt=int(part+.5), sty; bool wood=pt<${CLUMP};
-  float sheen=0., wid=1.;
+${'' /* a height in the variant, 0 at its foot and 1 at its top, moved so that its fork f0 stands at f1 */}
+float fitY(float y, float f0, float f1){ return f0<.01?y:(y<=f0?y*f1/f0:f1+(y-f0)*(1.-f1)/(1.-f0)); }
+float r, H, rad, R, sheen, wid, f0, f1, base1, gr, grE, rot, tz; int row, sty, vi; vec4 A, C, D; vec3 I;
+void head(bool wood){
+  I=floor(inst.xyz*32767.+.5); r=hh(I*.01); H=floor(inst.w*32767.+.5)*.1; rad=min(H*(.30+.14*r),6.4); vR=r; row=int(kind.x*65535.+.5); sheen=0.; wid=1.;
+  uint th=treeHash(I);
   if(row==0){
-    bool con=r>.86; if(!con) rad*=mix(.84,1.,uLeaf); vCrown=vec4(0.,0.,0.,con?1.:uLeaf); vFlower=vec4(0.); vBark=vec3(0.); vSty=vec3(1.,0.,wood?1.:0.);
+    bool con=(th>>20u)%7u==0u; if(!con) rad*=mix(.84,1.,uLeaf); vCrown=vec4(0.,0.,0.,con?1.:uLeaf); vFlower=vec4(0.); vBark=vec3(0.); vSty=vec3(1.,0.,wood?1.:0.);
     if(con){ rad*=.85; H*=1.08; } sty=con?${FORM_KEYS.indexOf('conical')}:${FORM_KEYS.indexOf('ball')};
   } else {
     vec4 c0=texelFetch(uTraits,ivec2(0,row),0), c1=texelFetch(uTraits,ivec2(1,row),0), c2=texelFetch(uTraits,ivec2(2,row),0), f=texelFetch(uTraits,ivec2(3,row),0), c4=texelFetch(uTraits,ivec2(4,row),0);
@@ -43,21 +42,47 @@ void main(){
     vCrown=vec4(mix(c0.rgb,c4.rgb,au),max(leaf,mass?fl*.85:0.)); vFlower=vec4(c1.rgb,mass?fl:-fl); vBark=c2.rgb; vSty=vec3(semi?-1.:0.,0.,wood?1.:0.);
     float cw=kind.y*655.35; if(cw>0.) rad=cw*.5/.96; else rad*=f.x; rad=clamp(rad,.3,18.)*mix(.86,1.,vCrown.a);
   }
-  vec4 A=FA[sty], B=FB[sty], C=FC[sty], D=FD[sty]; vSty.y=D.w;
-  float R=rad*.96, fork=A.x*H, b0=A.y*H, e, k, tw=clamp(A.z*R,.07,1.2);
-  if(C.w<.5&&D.y<.5&&A.y>0.){
+  A=FA[sty]; C=FC[sty]; D=FD[sty]; vSty.y=D.w; R=rad*.96; vi=sty*${VARIANTS}+int((th>>8u)%${VARIANTS}u); rot=float(th&1023u)/1024.*6.2832; tz=float((th>>12u)&255u)/256.;
+  vec4 T=texelFetch(uArbor,ivec2(0,vi),0); f0=T.x; f1=f0; base1=T.y; gr=1.; grE=1.;
+  if(C.w<.5&&D.y<.5&&f0>.01){
     ${'' /* a broadleaf's crown: lower and fuller on a young tree, so that a young gum is not a disc on a stick, and no deeper
-          than about its width (the less, the broader its form), so that a tall narrow gum carries its clumps at the top of
-          a bare trunk rather than strung down it, and a spreading crown is broader than it is deep */}
-    float sc=mix(.55,1.,smoothstep(5.,15.,H)), y=1.-smoothstep(6.,16.,H), d; fork*=sc; b0*=sc; C.xy*=1.+.22*y; C.z*=1.+.2*y;
-    d=max(H-1.9*R/wid-b0,0.); fork+=d; b0+=d; }
-  float band=max(H-b0,.5);
-  vec3 base=I.xyz*.0625, q, N, cc=vec3(0.,b0+band*.5,0.), cr=vec3(R,band*.5+.01,R); vec3 P=position; vImp=vec4(0.,0.,0.,sheen); vY=1.;
+          than about its width (the less, the broader its form), so that a tall narrow gum carries its crown at the top of a
+          bare trunk rather than strung down it, and a spreading crown is broader than it is deep */}
+    float y=1.-smoothstep(6.,16.,H), u=(T.y-f0)/(1.-f0), bt; f1=f0*mix(.55,1.,smoothstep(5.,15.,H)); gr=1.+.22*y; grE=1.+.2*y;
+    bt=max(u+f1*(1.-u),1.-1.9*R/(wid*H)); if(1.-u>.05) f1=max(f1,(bt-u)/(1.-u)); f1=min(f1,.9); base1=u+f1*(1.-u);
+  }
+}
+${'' /* the variant turned to the tree's own bearing, its heights fitted, stretched to the tree's height and crown */}
+vec3 place(vec3 p){ vec2 xz=mat2(cos(rot),sin(rot),-sin(rot),cos(rot))*p.xz; return vec3(xz.x*R,fitY(p.y,f0,f1)*H,xz.y*R); }
+${'' /* how far into the hand-over from the nearest trees drawn whole (uNear: the radius they reach, the band over which they
+      give way) a tree stands, 0 within and 1 beyond, measured from the eye that chose them (uEye) */}
+float fadeAt(vec3 wp){ return uNear.x>0.?smoothstep(uNear.x-uNear.y,uNear.x,length(wp-uEye)):1.; }
+${'' /* whether piece j of the tree (its clump j and what leads to it, or 4, its trunk) is drawn whole: each piece gives way at
+      its own point in the hand-over, so that a tree passes from one level to the other a piece at a time, never all at once */}
+bool whole(float j){ return vFade<fract(tz+j*.618034); }
+${'' /* the tree's sway in the wind, its thinning (uKeep), and where it is drawn */}
+void finish(vec3 base, vec3 q, vec3 N){
+  q.x+=sin(uTime*1.3+I.x*.02+I.z*.013)*.02*H*(q.y/H)*(q.y/H); vLp=vec3(q.x/rad,q.y/H,q.z/rad);
+  if(hh(I.zyx*.017)>uKeep) q*=0.;
+  vec4 w=modelMatrix*vec4(base+q,1.); vW=w.xyz; vN=N;
+  gl_Position=projectionMatrix*viewMatrix*w; }
+`;
+const V_BODY = HEAD + /* glsl */ `
+${'' /* clump j of the four the variant's foliage gathers into (arbor.ts summary): its centre and radius across in metres, its
+      half-height (e) and how high in the crown it stands (k) */}
+vec4 clump(int j, out float e, out float k){
+  vec4 a=texelFetch(uArbor,ivec2(1+j,vi),0); float ee=texelFetch(uArbor,ivec2(5+j,vi),0).x, sy=f0<.01?1.:(1.-f1)/(1.-f0);
+  e=ee*H*sy*grE; k=clamp((a.y-base1)/max(1.-base1,.05),0.,1.); return vec4(place(a.xyz),a.w*R*gr); }
+void main(){
+  int pt=int(part+.5); bool wood=pt<${CLUMP}; head(wood);
+  float e, k, tw=max(texelFetch(uArbor,ivec2(0,vi),0).z*R,.07), fork=f1*H;
+  vec3 base=I*.0625, q, N, cc=vec3(0.,(base1+1.)*.5*H,0.), cr=vec3(R,(1.-base1)*.5*H+.01,R); vec3 P=position; vImp=vec4(0.,0.,0.,sheen); vY=1.;
+  vFade=fadeAt((modelMatrix*vec4(base,1.)).xyz);
   if(wood){
     ${'' /* the trunk and limbs: strips that turn to face the eye, so a few vertices draw them whole from any side. A limb runs from
           the fork to its clump's centre, inside the clump; a form whose limbs do not show draws them as nothing at the fork */}
     vec3 a0=vec3(0.,-.3,0.), a1=vec3(0.,fork,0.); float w0=tw, w1=tw*.7;
-    if(pt>=${LIMB}){ vec4 c=clump(pt-${LIMB},B,C,r,I.xyz,R,b0,band,e,k); a0=a1; a1=c.xyz; w0=tw*.7*.62*A.w; w1=0.; }
+    if(pt>=${LIMB}){ vec4 c=clump(pt-${LIMB},e,k); a0=a1; a1=c.xyz; w0=tw*.7*.62*A.w; w1=0.; }
     ${'' /* from afar the trunk is one triangle as wide at its foot as up close and twice as tall, its tip in the crown where the
           limbs would be */}
     else if(P.y>1.5) a1.y=min(fork*2.+.3,max(fork,H*.92))*.5-.15;
@@ -65,7 +90,7 @@ void main(){
     sd=dot(sd,sd)>1e-6?normalize(sd):vec3(1.,0.,0.); vec3 vp=v-ax*dot(v,ax); vp=dot(vp,vp)>1e-6?normalize(vp):sd;
     q=a+sd*mix(w0,w1,P.y)*P.x; N=normalize(vp+sd*P.x*.9); vY=pt>=${LIMB}?.35:.3*P.y;
   } else {
-    vec4 c=clump(pt-(pt>=${FAR}?${FAR}:${CLUMP}),B,C,r,I.xyz,R,b0,band,e,k); float s=c.w; vY=mix(.8,1.,k);
+    vec4 c=clump(pt-(pt>=${FAR}?${FAR}:${CLUMP}),e,k); float s=c.w; vY=mix(.8,1.,k);
     vec3 nc=normalize((c.xyz-cc)/cr);
     if(pt>=${FAR}){
       ${'' /* from afar a clump is a disc of the same size, facing the eye; the fragment shader rounds it and lights it as a ball */}
@@ -75,18 +100,36 @@ void main(){
     } else {
       ${'' /* up close a clump is an icosahedron, its corners jittered; a weeping clump hangs, a low cap over sides that fall to a ragged hem, and a palm's is five fronds, the
             upper corners drawn out to their tips, each tip down or up as it falls, and the lower corners drawn in */}
-      float ring=length(P.xz)*1.118, jr=.82+.36*hh(P*3.1+I.xyz*.01+float(pt)*.7), up=step(.2,P.y)*ring;
+      float ring=length(P.xz)*1.118, jr=.82+.36*hh(P*3.1+I*.01+float(pt)*.7), up=step(.2,P.y)*ring;
       float wd=D.x*(1.-D.y), rr=mix(1.,mix(.3,1.25,up),D.y)*jr, yy=P.y>0.?P.y*e*(1.+D.z*(pt==${CLUMP + 3}?2.2:.6))*mix(1.,.6,D.y)*(1.-.55*wd)
-        :P.y*e*(.75+D.x*1.1*D.y)-wd*e*(1.5*min(-P.y*2.2,1.)+.6*(hh(P*7.3+I.xyz*.01+float(pt))-.5));
+        :P.y*e*(.75+D.x*1.1*D.y)-wd*e*(1.5*min(-P.y*2.2,1.)+.6*(hh(P*7.3+I*.01+float(pt))-.5));
       yy-=ring*D.x*mix(e*.45,up*s*mix(.9,-.3,hh(P*5.7+I.zxy*.013+float(pt)*1.3)),D.y);
-      float ph=(hh(I.xyz*.019+float(pt)*5.3)+r)*6.2832; vec2 xz=mat2(cos(ph),-sin(ph),sin(ph),cos(ph))*(P.xz*rr*s);
+      float ph=(hh(I*.019+float(pt)*5.3)+r)*6.2832; vec2 xz=mat2(cos(ph),-sin(ph),sin(ph),cos(ph))*(P.xz*rr*s);
       vec3 o=vec3(xz.x,yy,xz.y); q=c.xyz+o; N=normalize(normalize(o/vec3(s*s,max(e*e,.01),s*s))+.7*nc); vY*=clamp(.28+.72*(P.y*.5+.5),0.,1.);
     }
   }
-  q.x+=sin(uTime*1.3+I.x*.02+I.z*.013)*.02*H*(q.y/H)*(q.y/H); vLp=vec3(q.x/rad,q.y/H,q.z/rad);
-  if(hh(I.zyx*.017)>uKeep) q*=0.;
-  vec4 w=modelMatrix*vec4(base+q,1.); vW=w.xyz; vN=N;
-  gl_Position=projectionMatrix*viewMatrix*w; }`;
+  if(whole(float(pt==0?4:pt>=${FAR}?pt-${FAR}:pt>=${CLUMP}?pt-${CLUMP}:pt-${LIMB}))) q=vec3(0.,-1e4,0.);
+  finish(base,q,N); }`;
+/* the nearest trees, each drawn whole as its variant (arbor.ts arborGeometry); the instance carries its tile's origin (org) */
+const V_ARBOR = HEAD + /* glsl */ `
+attribute vec2 org; attribute float shade, grp; attribute vec3 ctr;
+void main(){
+  bool wood=part<.5; head(wood); vImp=vec4(0.,0.,0.,sheen);
+  vec3 base=vec3(org.x,0.,org.y)+I*.0625, P=position, q; float sy=f0<.01?1.:(1.-f1)/(1.-f0), ny;
+  ${'' /* wood is stretched point by point to its fitted heights; a clump moves with its centre and keeps its shape, scaled as
+        the crown is, so that one below the fork is not drawn out */}
+  if(wood){ q=place(P); if(P.y<.002) q.y=-.3; ny=P.y>f0?sy:f1/max(f0,.01); }
+  else { vec3 o=(P-ctr)*vec3(gr,grE*sy,gr); q=place(ctr+vec3(o.x,0.,o.z)); q.y+=o.y*H; ny=sy; }
+  vec3 n=normal; float k=clamp((P.y-base1)/max(1.-base1,.05),0.,1.), sh=shade;
+  ${'' /* a clump is lit and shaded as part of the clump of the summary it belongs to, so that the clumps of one group read as one
+        mass, as they are drawn from further off */}
+  if(!wood&&grp<3.5){ int j=int(grp+.5); vec4 a=texelFetch(uArbor,ivec2(1+j,vi),0); vec3 d=(P-a.xyz)/vec3(a.w,max(texelFetch(uArbor,ivec2(5+j,vi),0).x,.02),a.w);
+    sh=mix(sh,clamp(d.y*.5+.5,0.,1.),.75); n=normalize(n)+1.2*normalize(d+vec3(0.,.001,0.)); }
+  n.xz=mat2(cos(rot),sin(rot),-sin(rot),cos(rot))*n.xz;
+  vec3 N=normalize(n/vec3(R,H*ny,R));
+  vY=wood?.35*min(fitY(P.y,f0,f1)/max(f1,.05),1.):mix(.8,1.,k)*clamp(.28+.72*sh,0.,1.);
+  vFade=fadeAt(base); if(!whole(grp)) q=vec3(0.,-1e4,0.);
+  finish(base,q,N); }`;
 const FRAG = COMMON_FRAG + /* glsl */ `
 uniform float uA2C; varying vec3 vW; varying vec3 vN; varying float vR; varying float vY; varying vec3 vLp; varying vec4 vCrown; varying vec4 vFlower; varying vec3 vBark; varying vec3 vSty; varying vec4 vImp;
 float l3(vec3 i){ return h21(i.xy+vec2(i.z*7.31,i.z*3.17)); }
@@ -104,14 +147,21 @@ vec3 litTree(vec3 alb, vec3 N, vec3 wp, float ao, float sh){
 void main(){
   bool old=vSty.x>.5, semi=vSty.x<-.5, con=old&&vR>.86, trunk=vSty.z>.5; float r2=fract(vR*13.7), r3=fract(vR*31.3); vec3 N=normalize(vN); float bare=trunk?0.:1.-vCrown.a;
   float alpha=1., px=length(dFdx(vW)), limbs=0., y01=vY, dd=dot(vImp.xy,vImp.xy), fw=max(fwidth(dd),1e-4); bool imp=vImp.z>.5;
+  float dz=fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
   ${'' /* a clump from afar: a disc, lit as a ball */}
   if(imp){ if(dd>1.) discard; alpha=clamp((1.-dd)/(fw*1.5),0.,1.);
     vec3 rt=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]), up=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]), v=isOrthographic?vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]):normalize(cameraPosition-vW);
     N=normalize(normalize(rt*vImp.x+up*vImp.y+v*sqrt(1.-dd))+.7*N); y01*=clamp(.28+.72*(vImp.y*.5+.5),0.,1.); }
   ${'' /* how many cells of the blossom's dots a pixel spans, taken here, where every fragment of a quad takes the same path */}
   float cpp=max(length(dFdx(vLp)*FLECK),length(dFdy(vLp)*FLECK));
-  ${'' /* a gum's crown is open: clumps of leaves with sky between them, near enough to see */}
+  ${'' /* a gum's crown is open: clumps of leaves with sky between them, near enough to see (drawn whole, it has its own) */}
+#ifndef ARBOR
   if(!old&&!trunk&&!imp&&vSty.y>.5&&px<.15){ vec2 cc=vLp.xz*3.4+vLp.y*2.1, fc=fract(cc)-.5; if(h21(floor(cc)+vR*91.)<.16&&dot(fc,fc)<.06*(1.-px*6.6)) discard; }
+#endif
+#ifdef ARBOR
+  ${'' /* drawn whole, a tree has its own limbs and twigs: in winter its clumps thin away and leave them */}
+  if(bare>.02&&!trunk){ alpha*=1.-bare*(semi?.85:1.); if(alpha<.1||alpha<fract(dz*7.13+vR*3.1)) discard; }
+#else
   if(bare>.02&&semi){
     ${'' /* a semi-deciduous crown thinned (SEMI_THIN in species.ts): round gaps where clumps of leaves have gone, sky between those
           left up close, and from afar a crown as much lighter. The leaves left keep their colour */}
@@ -128,6 +178,7 @@ void main(){
     float a=mix(max(limb,twig)*.9+.05,.2,smoothstep(.05,.28,px)); alpha*=mix(1.,a,bare*crown);
     if(alpha<.1||(uA2C<.5&&alpha<fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))))) discard;
   }
+#endif
   vec3 g;
   if(old){
     g=mix(vec3(.115,.170,.070),vec3(.185,.225,.095),r2); if(con) g=mix(vec3(.060,.112,.072),vec3(.092,.140,.084),r2);
@@ -163,12 +214,81 @@ void main(){
   if(uXray>.01) c=mix(c,c*.25,uXray);
   gl_FragColor=vec4(fog(c,vW,cameraPosition),alpha);
 }`;
-export const treeUniforms = { uKeep: { value: 1 }, uA2C: { value: 1 }, uTraits: SPECIES.uniform };
+export const treeUniforms = { uKeep: { value: 1 }, uA2C: { value: 1 }, uTraits: SPECIES.uniform, uArbor: { value: arborTexture as THREE.Texture }, uEye: { value: new THREE.Vector3() }, uNear: { value: new THREE.Vector2(0, 1) } };
 export const treeMaterial = new THREE.ShaderMaterial({ uniforms: { ...U, ...treeUniforms }, vertexShader: COMMON_VERT + V_BODY, fragmentShader: FRAG, alphaToCoverage: true });
-export const treeDepth = new THREE.ShaderMaterial({
-  uniforms: { ...U, ...treeUniforms }, vertexShader: COMMON_VERT + V_BODY,
-  fragmentShader: 'precision highp float; varying vec3 vLp; varying vec4 vCrown; varying vec3 vSty; varying vec4 vImp; void main(){ if(vImp.z>.5&&dot(vImp.xy,vImp.xy)>1.) discard; if(vSty.z<.5&&vLp.y>.2&&fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))<(1.-vCrown.a)*.72) discard; }', colorWrite: false,
-});
+const DEPTH_FRAG = `precision highp float; varying vec3 vLp; varying vec4 vCrown; varying vec3 vSty; varying vec4 vImp;
+void main(){ float dz=fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+  if(vImp.z>.5&&dot(vImp.xy,vImp.xy)>1.) discard; if(vSty.z<.5&&vLp.y>.2&&dz<(1.-vCrown.a)*.72) discard; }`;
+export const treeDepth = new THREE.ShaderMaterial({ uniforms: { ...U, ...treeUniforms }, vertexShader: COMMON_VERT + V_BODY, fragmentShader: DEPTH_FRAG, colorWrite: false });
+export const arborMaterial = new THREE.ShaderMaterial({ uniforms: { ...U, ...treeUniforms }, vertexShader: COMMON_VERT + V_ARBOR, fragmentShader: FRAG, defines: { ARBOR: 1 }, alphaToCoverage: true });
+export const arborDepth = new THREE.ShaderMaterial({ uniforms: { ...U, ...treeUniforms }, vertexShader: COMMON_VERT + V_ARBOR, fragmentShader: DEPTH_FRAG, defines: { ARBOR: 1 }, colorWrite: false });
+
+/** A tile's trees as the nearest-trees pass reads them: the tile's instances, its origin, and how many of them it draws. */
+export interface TreeSource { inst: Int16Array; kind: Uint16Array; ox: number; oz: number; count: number }
+/**
+ * The nearest trees drawn whole (arbor.ts), up to `cap` of them within `reach` metres of the eye; the rest draw as clumps.
+ * Each frame the eye moves, the trees within reach are found in the tiles about it, the nearest `cap` kept, and the radius
+ * they reach set in uNear, over whose last `band` metres they give way, pixel by pixel, to their clumps. One mesh per form
+ * and variant, instanced, each instance a copy of the tree's own `inst` and `kind` and its tile's origin.
+ */
+export class NearTrees {
+  readonly group = new THREE.Group(); cap: number; reach: number; band = 30;
+  private parts: { g: THREE.InstancedBufferGeometry; m: THREE.Mesh; inst: Int16Array; kind: Uint16Array; org: Float32Array; size: number }[] = [];
+  private d = new Float32Array(0); private who = new Int32Array(0); private src = new Int32Array(0); private last = new THREE.Vector3(1e9, 0, 0); private sig = '';
+  /** how many trees are drawn whole; whether the last update chose them afresh */ drawn = 0; changed = false; private shown: THREE.Mesh[] = [];
+  constructor(cap = 600, reach = 260) {
+    this.cap = cap; this.reach = reach; this.group.matrixAutoUpdate = false;
+    arborMeshes().forEach((vs) => vs.forEach((geo) => {
+      const g = new THREE.InstancedBufferGeometry(); for (const k of ['position', 'normal', 'part', 'shade', 'ctr', 'grp']) g.setAttribute(k, geo.getAttribute(k)); g.setIndex(geo.getIndex()); g.instanceCount = 0;
+      const m = new THREE.Mesh(g, arborMaterial); m.frustumCulled = false; m.matrixAutoUpdate = false; m.renderOrder = 8; m.visible = false; m.userData.cast = true; m.userData.depth = arborDepth; m.userData.n = 1;
+      this.group.add(m); this.parts.push({ g, m, inst: new Int16Array(0), kind: new Uint16Array(0), org: new Float32Array(0), size: 0 });
+    }));
+  }
+  /** The form each trait row is drawn in (texel 2's alpha), read from the species texture. */
+  private formOf(row: number, h: number): number {
+    if (row === 0) return coneOf(h) ? FORM_KEYS.indexOf('conical') : FORM_KEYS.indexOf('ball');
+    const im = (treeUniforms.uTraits.value as THREE.DataTexture).image; return Math.round((im.data as Float32Array)[(row * im.width + 2) * 4 + 3]);
+  }
+  /** Choose the nearest trees about `eye` from the tiles' trees; returns the meshes that drew any, for shadows. */
+  update(sources: TreeSource[], eye: THREE.Vector3, on: boolean): THREE.Mesh[] {
+    this.changed = false;
+    if (!on || this.cap <= 0 || !sources.length) { if (this.drawn || treeUniforms.uNear.value.x) { for (const p of this.parts) p.m.visible = false; this.drawn = 0; treeUniforms.uNear.value.set(0, this.band); this.sig = ''; this.last.set(1e9, 0, 0); this.changed = true; } return []; }
+    // choose again once the eye has moved a fiftieth of the radius, or the tiles or their counts have changed
+    let sig = `${this.cap},${this.reach | 0}`; for (const S of sources) sig += `,${S.ox},${S.oz},${S.count}`;
+    const r = treeUniforms.uNear.value.x || this.reach;
+    if (eye.distanceToSquared(this.last) < Math.max(1, (r * 0.02) ** 2) && sig === this.sig) return this.shown;
+    this.last.copy(eye); this.sig = sig; this.changed = true;
+    let n = 0; const r2 = this.reach * this.reach;
+    for (let si = 0; si < sources.length; si++) {
+      const S = sources[si], I = S.inst;
+      for (let i = 0; i < S.count; i++) {
+        const dx = S.ox + I[i * 4] / 16 - eye.x, dy = I[i * 4 + 1] / 16 - eye.y, dz = S.oz + I[i * 4 + 2] / 16 - eye.z, q = dx * dx + dy * dy + dz * dz;
+        if (q >= r2) continue;
+        if (n >= this.d.length) { const N = Math.max(1024, this.d.length * 2), d = new Float32Array(N), w = new Int32Array(N), s = new Int32Array(N); d.set(this.d); w.set(this.who); s.set(this.src); this.d = d; this.who = w; this.src = s; }
+        this.d[n] = Math.sqrt(q); this.who[n] = i; this.src[n] = si; n++;
+      }
+    }
+    // the radius the nearest `cap` reach: halfway between the last kept and the first not
+    let R0 = this.reach;
+    if (n > this.cap) { const sorted = this.d.slice(0, n).sort(); R0 = (sorted[this.cap - 1] + sorted[this.cap]) / 2; }
+    const count = new Int32Array(this.parts.length), pick: number[] = [];
+    for (let k = 0; k < n; k++) if (this.d[k] < R0) {
+      const S = sources[this.src[k]], i = this.who[k], h = treeHash(S.inst[i * 4], S.inst[i * 4 + 1], S.inst[i * 4 + 2]);
+      const j = this.formOf(S.kind[i * 2], h) * VARIANTS + (h >>> 8) % VARIANTS; pick.push(k, j); count[j]++;
+    }
+    this.parts.forEach((p, j) => { if (count[j] > p.size) { p.size = Math.max(16, count[j] * 2); p.inst = new Int16Array(p.size * 4); p.kind = new Uint16Array(p.size * 2); p.org = new Float32Array(p.size * 2);
+      p.g.setAttribute('inst', new THREE.InstancedBufferAttribute(p.inst, 4, true)); p.g.setAttribute('kind', new THREE.InstancedBufferAttribute(p.kind, 2, true)); p.g.setAttribute('org', new THREE.InstancedBufferAttribute(p.org, 2)); } });
+    const at = new Int32Array(this.parts.length);
+    for (let x = 0; x < pick.length; x += 2) {
+      const k = pick[x], j = pick[x + 1], p = this.parts[j], S = sources[this.src[k]], i = this.who[k], o = at[j]++;
+      p.inst.set(S.inst.subarray(i * 4, i * 4 + 4), o * 4); p.kind.set(S.kind.subarray(i * 2, i * 2 + 2), o * 2); p.org[o * 2] = S.ox; p.org[o * 2 + 1] = S.oz;
+    }
+    const shown: THREE.Mesh[] = (this.shown = []); this.drawn = 0;
+    this.parts.forEach((p, j) => { p.g.instanceCount = at[j]; p.m.visible = at[j] > 0; this.drawn += at[j]; if (at[j]) { for (const k of ['inst', 'kind', 'org']) (p.g.getAttribute(k) as THREE.InstancedBufferAttribute).needsUpdate = true; shown.push(p.m); } });
+    treeUniforms.uEye.value.copy(eye); treeUniforms.uNear.value.set(R0, Math.min(this.band, R0 * 0.3));
+    return shown;
+  }
+}
 /** An icosahedron standing on a corner: its top, two rings of five and its bottom, faces wound outward. */
 function icosahedron(): { verts: number[][]; tris: number[][] } {
   const c = 1 / Math.sqrt(5), sn = 2 / Math.sqrt(5), verts = [[0, 1, 0]], tris: number[][] = [];
