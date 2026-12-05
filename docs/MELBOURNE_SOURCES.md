@@ -604,15 +604,15 @@ Verified and keyed sources that are not simply Sydney's with new settings. Each 
 
 #### Vicmap Vegetation: urban trees with heights (`vicmap-tree-urban`, verified)
 
-- **Provider:** Department of Transport and Planning (Vicmap). **Docs:** https://discover.data.vic.gov.au/
-- **Address:** `https://services-ap1.arcgis.com/P744lA0wf4LlBZ84/arcgis/rest/services/Vicmap_Vegetation_Tree_Urban/FeatureServer/0/query (page in small tiles: envelope queries over large areas answer 400)`
-- **Key:** none. **Cost:** free. **Limits:** ArcGIS Online defaults
-- **Licence:** CC BY 4.0: the ArcGIS items' licence text, 'Vicmap data on this website is provided under a Creative Commons Attribution 4.0 international licence, except: any images… and content supplied by third parties'; DataVic lists the same
-- **Changes:** static (created December 2021). **Runs late by:** not measured
-- **Reply:** points: height_m, canopy_radius_m, canopy_x_m, canopy_y_m, dense_canopy, source and height dates (heights from 2017-18 LiDAR, positions from 2019 imagery), ufi. **Coverage:** Victoria’s urban areas: 11,344,005 trees; 6,593 in the CBD box
-- **Checked (live, 2026-12-04):** Three features fetched (e.g. height 8.5 m, canopy radius 2.47 m); counts by the survey.
-- **Watch for:** Machine-learned (F1 score 78% per the description): some trees missed or doubled. Heights from 2017-18.
-- **Adapter:** Bake: trees with real heights and canopy sizes across the whole box, which neither the City of Melbourne list (no heights) nor Meta’s raster gives as points. Replaces `meta-canopy-height-1m` (partial).
+- **Provider:** Department of Transport and Planning (Vicmap). **Docs:** https://discover.data.vic.gov.au/dataset/vicmap-vegetation-tree-urban-point
+- **Address:** `https://opendata.maps.vic.gov.au/geoserver/wfs typeNames=open-data-platform:tree_urban (CSV, pages of 5,000; the whole map fetched so); also https://services-ap1.arcgis.com/P744lA0wf4LlBZ84/arcgis/rest/services/Vicmap_Vegetation_Tree_Urban/FeatureServer/0/query (pages of 2,000; envelope queries over large areas answer 400)`
+- **Key:** none. **Cost:** free. **Limits:** none stated; fetched one request at a time, half a second apart, without a refusal
+- **Licence:** CC BY 4.0 ('Creative Commons Attribution 4.0 International' on DataVic's record, read 5 December 2026; the same in the ISO metadata and the ArcGIS items). The record names no attribution, so DataVic's default applies: '© Department of Transport and Planning, licensed for re-use under CC BY 4.0', with the changes said
+- **Changes:** static (made December 2021). **Runs late by:** not measured
+- **Reply:** points: height_m, canopy_radius_m, canopy_x_m, canopy_y_m, dense_canopy, source and height dates (heights from 2017-18 LiDAR, positions from 2019 imagery), ufi. **Coverage:** Victoria's urban areas: 11,344,005 trees; 6,836,772 inside Melbourne's map, on 93% of its land (no extent is published: it is derived from the points)
+- **Checked (live, 2026-12-05):** the whole map fetched by the WFS as CSV: 1,435 requests, 592,655,933 bytes, 42 minutes, no retry; 6,836,772 points read once (the WFS counts 6,837,111 in the box). Heights -4.1 to 181.4 m, median 6.9 m; 98.0% between 1 and 81 m.
+- **Watch for:** Machine-learned (F1 score 78% per the description): some trees missed or doubled. Heights from 2017-18, crowns from 2019. Some tall points are not trees (beside the CBD's towers, on the gorges' sides).
+- **Adapter:** Bake: every tree it found, 1 to 81 m tall, as Melbourne's aerial survey, with `TREE_COVER` for where it reaches (`tools/bake/cities/vicmap_trees.py`; `docs/natural-world/handoff-vicmap-aerial.md`); heights lent to council trees within 3 m. Replaces `meta-canopy-height-1m` (partial).
 
 ### Transit
 

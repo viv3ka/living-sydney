@@ -11,7 +11,10 @@ around the trees that need one, into .geo/melbourne/misc/vicmap-trees/), unless 
 it (plausible()); a fit of height on trunk diameter, genus by genus,
 from the councils that measured both; the USFS Urban Tree Database's equation from trunk diameter; the median of its genus
 among measured trees. All of that is done over the whole map, so that a tree's height does not depend on the box baked; only
-then are the trees cut to `bounds`. Only the councils' open files are read: none of the unlicensed copies.
+then are the trees cut to `bounds`. Only the councils' open files are read: none of the unlicensed copies. After the
+councils' trees, `TREES` returns every tree Vicmap found from the air inside `bounds` (cities/vicmap_trees.py, the source
+the contract calls `kind: "aerial"`), and `TREE_COVER` says where that survey reaches; both read the whole layer, fetched
+once for the map with `python tools/bake/cities/vicmap_trees.py fetch .geo/melbourne`.
 
   python tools/bake/cities/melbourne_trees.py .geo/melbourne   fetch what is missing and print what TREES() makes of it
 
@@ -297,7 +300,10 @@ COUNCILS = [
     ('wyndham-trees-2018', 'Wyndham City Council', '2018', 'CC BY 2.5 AU', [('trees-wyndham-2018.csv', wyndham_rows, wyndham_row)]),
     ('geelong-trees', 'City of Greater Geelong', '2026', 'CC BY 3', [('trees-geelong.csv', _csv('trees-geelong.csv'), geelong_row)]),
 ]
-TREE_SOURCES = [dict(id=i, name=n, asof=a, licence=l) for i, n, a, l, _ in COUNCILS]
+# and after the councils, Vicmap's trees found from the air (cities/vicmap_trees.py), the contract's `kind: "aerial"`
+from cities import vicmap_trees
+TREE_SOURCES = [dict(id=i, name=n, asof=a, licence=l) for i, n, a, l, _ in COUNCILS] + [dict(vicmap_trees.SOURCE)]
+AERIAL = len(COUNCILS)   # Vicmap's index in TREE_SOURCES
 
 
 def read(misc, box=None):
@@ -582,12 +588,22 @@ def fit_check(fit_i, trees, h, gen, usfs, vh, seed=20261205):
 def TREES(geo, bounds):
     """The tree contract's hook (tools/bake/tree_hook.py): lon, lat, h (m), crown (m across, or NaN), name (accepted botanical
     name, or ''), common, basis (2, observed), src (an index into TREE_SOURCES, from 0) and hsrc (how the height is known: 0
-    the council's own, 1 Vicmap's measurement of the tree, 2 estimated) for every council tree inside `bounds` (south, west,
-    north, east). Heights are got over the whole map first, so a box bakes the trees it holds as the whole city would."""
+    the source's own, 1 Vicmap's measurement of the tree, 2 estimated) for every council tree inside `bounds` (south, west,
+    north, east), and after them every tree Vicmap found from the air there (vicmap_trees.trees: no name, its height its own).
+    The councils' heights are got over the whole map first, so a box bakes the trees it holds as the whole city would. The
+    bake drops one of Vicmap's within 3 m of a council's tree, and masks them; neither is done here."""
+    import numpy as np
     t, rep = build(geo)
     out = cut(t, bounds)
     print('trees from councils', len(out['lon']), 'of', len(t['lon']), 'in the map;', dict(rep['heights']), flush=True)
-    return out
+    air = vicmap_trees.trees(geo, bounds, AERIAL)
+    print('trees from the air (Vicmap)', len(air['lon']), flush=True)
+    return {k: np.concatenate([out[k], air[k]]) for k in out}
+
+
+def TREE_COVER(geo, bounds):
+    """Where Vicmap's survey reaches over `bounds`, for the bake to place none of its own trees there (vicmap_trees.cover)."""
+    return vicmap_trees.cover(geo, bounds)
 
 
 if __name__ == '__main__':
