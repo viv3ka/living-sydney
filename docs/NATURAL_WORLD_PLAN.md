@@ -466,10 +466,22 @@ the panel says which. Against the city it replaced, nothing outside the trees ch
 The trait table has 100 species and 68 genera, so 86% of the named trees draw from a row of their own. In surveyed
 parks the bake's own trees give way within 20 m of a council's; no tree a city gives is dropped for the cap.
 
+A second bake went live the same evening (`sydney` at `58d28c8`, Melbourne `a2ecdff0b5`): a height lent by Vicmap is kept
+only between half and 1.25 times what the tree's trunk predicts (27,506 trees became estimates, 3.6 m lower at the
+median); 54 genera gained a common name from sources the wiki can carry; and semi-deciduous trees (the Chinese elm, the
+nettle tree) thin from June to August without standing bare.
+
 Known and not yet mended: tree density steps at a council's border, since an unsurveyed suburb has only the scatter (Vicmap
-would close it); a height lent by Vicmap is sometimes a taller neighbour's (G is testing it against the trunk);
-1,117 trees are titled by a bare genus; the Chinese elm stands in full leaf in July until `semi` is drawn; `FOLIAGE_PULL`
-awaits Viveka's eye; frame rate on a phone is unverified.
+would close it); `FOLIAGE_PULL` awaits Viveka's eye; frame rate on a phone is unverified, and one live load in a hidden
+browser pane ran at the medium quality tier.
+
+**Sydney's first named trees** (F, item 1) began on 5 December in G's session: the City of Sydney's 49,582 trees, by the
+same reader, bake, comparison and pin. One decision made for it: outside a survey, a city's default mix holds only
+evergreen rows whose blossom is not a mass, so that bare winters and purple Novembers appear only where a tree is
+observed. Sydney's mix had been set from one council's streets and would have drawn a fifth of the region's scattered
+trees as planes. Melbourne's mix still carries planes and elms, about a third of it, which the ten councils' tally roughly
+bears out for streets (26% of their named trees are deciduous); it should be reset from that tally, not from the City of
+Melbourne's alone.
 
 **Vicmap Tree Urban** would put Melbourne's other trees in their true places: 6.84 million measured points in the map
 under CC BY 4.0, ten times the councils' count, with heights and no species (G's assessment, in its handoff). It is one
