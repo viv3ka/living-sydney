@@ -72,7 +72,8 @@ ${'' /* clump j of the four the variant's foliage gathers into (arbor.ts summary
       half-height (e) and how high in the crown it stands (k) */}
 vec4 clump(int j, out float e, out float k){
   vec4 a=texelFetch(uArbor,ivec2(1+j,vi),0); float ee=texelFetch(uArbor,ivec2(5+j,vi),0).x, sy=f0<.01?1.:(1.-f1)/(1.-f0);
-  e=ee*H*sy*grE; k=clamp((a.y-base1)/max(1.-base1,.05),0.,1.); return vec4(place(a.xyz),a.w*R*gr); }
+  ${'' /* (a weeping clump's hem is drawn below it, so its height, which already reaches down to the bells, is taken less) */}
+  e=ee*H*sy*grE*mix(1.,.6,D.x); k=clamp((a.y-base1)/max(1.-base1,.05),0.,1.); return vec4(place(a.xyz),a.w*R*gr); }
 void main(){
   int pt=int(part+.5); bool wood=pt<${CLUMP}; head(wood);
   float e, k, tw=max(texelFetch(uArbor,ivec2(0,vi),0).z*R,.07), fork=f1*H;

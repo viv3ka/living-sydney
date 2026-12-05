@@ -206,7 +206,7 @@ uint treeHash(vec3 I){ uvec3 u=uvec3(ivec3(I)+32768); uint h=(u.x*73856093u)^(u.
 /**
  * The four clumps a tree is drawn as from further off: the variant's clumps gathered into four by where they stand (k-means),
  * the highest group last, the other three in order round the trunk; a conifer's piled up it in order. Each is its centre, its
- * radius across (to the edge of most of its clumps) and its half-height. Laid out for the texture `arborTexture` reads.
+ * radius across (to the edge of four of its clumps in five) and its half-height. Laid out for the texture `arborTexture` reads.
  */
 export function summary(g: Grown, stacked: boolean): number[] { return gather(g, stacked).T; }
 /** The summary, and which of its four clumps each of the variant's clumps and then each of its fronds went into. */
@@ -228,8 +228,11 @@ export function gather(g: Grown, stacked: boolean): { T: number[]; of: number[] 
   const out = cen.map((c, j) => {
     const m = pts.filter((_, i) => grp[i] === j);
     if (!m.length) return { c, s: 0.05, e: 0.03 };
-    const s = Math.max(...m.map((p) => Math.hypot(p.c[0] - c[0], p.c[2] - c[2]) * 0.8 + p.r[0]));
-    const e = Math.max(...m.map((p) => Math.abs(p.c[1] - c[1]) * 0.8 + p.r[1]));
+    // to the edge of four of its clumps in five: a group's clumps leave sky between them, and one drawn to the furthest
+    // would be fuller than they are
+    const q = (v: number[]) => { v.sort((a, b) => a - b); return v[Math.min(v.length - 1, Math.floor(v.length * 0.8))]; };
+    const s = q(m.map((p) => Math.hypot(p.c[0] - c[0], p.c[2] - c[2]) * 0.8 + p.r[0]));
+    const e = q(m.map((p) => Math.abs(p.c[1] - c[1]) * 0.8 + p.r[1]));
     return { c, s, e };
   });
   let order: number[];
