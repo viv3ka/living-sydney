@@ -29,6 +29,11 @@ Sydney (`tools/bake/cities/sydney.py`):
   and the bridge pylons from J. J. C. Bradfield's pylon drawing in the
   [University of Sydney Library](https://digital.library.sydney.edu.au/nodes/view/15445). The Opera House's form is a trade mark
   of the Sydney Opera House Trust, which matters only for commercial use
+- Luna Park's entrance in each city (the face, its towers, Sydney's Ferris wheel, Melbourne's Scenic Railway) is modelled by hand
+  too (`tools/bake/cities/sydney_landmarks.py`, `melbourne_landmarks.py`), and again only measurements are taken: positions from
+  OpenStreetMap and the two states' orthophotos (NSW Spatial Services; Vicmap Basemap, © State of Victoria, CC BY 4.0), heights
+  from the park's Conservation Management Plan in Sydney, and proportions and colours read off photographs on Wikimedia Commons.
+  Nothing is traced from anyone's 3D model or 3D tiles. Each file lists its sources and says which figures are estimates
 - Route shapes: Transport for NSW timetables (GTFS), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) under the
   [Open Data Hub Terms](https://opendata.transport.nsw.gov.au/data-licence); credit Transport for NSW
 

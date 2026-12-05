@@ -80,6 +80,23 @@ describe.runIf(baked)('baked city', () => {
   it('decodes tiles into geometry inside their own bounds', () => { const z = gunzipSync(readFileSync(city + '/b/0_0.bin.gz')), { s } = decodeTile(z.buffer.slice(z.byteOffset, z.byteOffset + z.byteLength) as ArrayBuffer); let far = 0; for (let i = 0; i < s.p.length; i += 4) far = Math.max(far, Math.abs(s.p[i] / 16)); expect(far).toBeGreaterThan(450); expect(far).toBeLessThan(1200); expect(Math.max(...Array.from(s.i.subarray(0, 3000) as Uint16Array))).toBeLessThan(s.p.length / 4); });
 });
 
+/** Luna Park's entrance in a building tile: how high its pieces stand and how much of it is paint (tints 15 to 17) and lit paint
+ *  (16). Null in a city baked before the entrance was modelled, which has plain boxes there: the test waits for the next bake. */
+const lunaPark = (f: string) => {
+  const z = gunzipSync(readFileSync(`${city}/b/${f}.bin.gz`)), { head, s } = decodeTile(z.buffer.slice(z.byteOffset, z.byteOffset + z.byteLength) as ArrayBuffer), k = head.names.indexOf('Luna Park'); if (k < 0) return null;
+  const I = s.info as Int16Array, a = s.a as Uint8Array; let lo = Infinity, hi = -Infinity, paint = 0, lit = 0, other = 0;
+  for (let i = 0; i < I.length; i += 7) if (I[i + 6] === k) { lo = Math.min(lo, I[i + 4] / 4); hi = Math.max(hi, I[i + 5] / 4); }
+  for (let i = 3; i < a.length; i += 4) { if (a[i] >= 15 && a[i] <= 17) paint++; else if (a[i] > 17) other++; if (a[i] === 16) lit++; }
+  return { rise: hi - lo, paint, lit, other };
+};
+
+describe.runIf(baked && CITY.id === 'melbourne')('Melbourne\'s baked city', () => {
+  const luna = lunaPark('1_-6');
+  it.skipIf(!luna)('paints Luna Park: Mr Moon between his towers, their poles 26 m up, in their own colours, lit at night', () => {
+    expect(luna!.rise).toBeGreaterThan(24); expect(luna!.rise).toBeLessThan(30); expect(luna!.paint).toBeGreaterThan(4000); expect(luna!.lit).toBeGreaterThan(500); expect(luna!.other).toBe(0);
+  });
+});
+
 describe.runIf(baked && CITY.id === 'sydney')('Sydney\'s baked city', () => {
   it('has sane city-centre buildings with real names', () => { const b = gunzipSync(readFileSync(city + '/b/0_0.bin.gz')), n = b.readUInt32LE(4), head = JSON.parse(b.subarray(8, 8 + n).toString()); expect(b.subarray(0, 4).toString()).toBe('LBT2'); expect(head.names).toContain('Customs House'); expect(head.names).toContain('Chifley Tower'); expect(head.s.info[1] / 7).toBeGreaterThan(200); });
   it('raises towers mapped in parts to their parts\' heights, and builds the Opera House from its hand-made shells', () => {
@@ -88,6 +105,10 @@ describe.runIf(baked && CITY.id === 'sydney')('Sydney\'s baked city', () => {
     expect(chifley).toBeGreaterThan(200); expect(chifley).toBeLessThan(250); expect(tower).toBeGreaterThan(290); expect(tower).toBeLessThan(320);
     // the hand-built shells, not the heightless outline OpenStreetMap maps under them: the tallest shell is 67 m above the harbour
     expect(opera).toBeGreaterThan(60); expect(opera).toBeLessThan(75);
+  });
+  const luna = lunaPark('0_2');
+  it.skipIf(!luna)('paints Luna Park: the face between its 26 m towers and the 35 m wheel behind, in their own colours, lit at night', () => {
+    expect(luna!.rise).toBeGreaterThan(33); expect(luna!.rise).toBeLessThan(40); expect(luna!.paint).toBeGreaterThan(4000); expect(luna!.lit).toBeGreaterThan(500); expect(luna!.other).toBe(0);
   });
   it('puts Observatory Hill above Darling Harbour, on bare ground', () => { const z = gunzipSync(readFileSync(city + '/height.bin.gz')), h = decodeHeight(z.buffer.slice(z.byteOffset, z.byteOffset + z.byteLength) as ArrayBuffer, meta.gw, meta.gh), at = (lat: number, lon: number) => h[Math.round((-toZ(lat) - meta.gn0) / meta.cell) * meta.gw + Math.round((toX(lon) - meta.gx0) / meta.cell)] / 16; const hill = at(-33.8593, 151.2049), park = at(-33.8760, 151.2005), martin = at(-33.8677, 151.2096); expect(hill).toBeGreaterThan(35); expect(park).toBeLessThan(8); expect(hill - park).toBeGreaterThan(30); expect(martin).toBeGreaterThan(12); expect(martin).toBeLessThan(30); });
   const shapes = existsSync(city + '/shapes.json.gz') ? JSON.parse(gunzipSync(readFileSync(city + '/shapes.json.gz')).toString()) : null;
