@@ -83,8 +83,9 @@ Boston, the upstream city (`tools/bake/cities/boston.py`):
     the **City of Port Phillip** trees (2022, [CC BY 2.5 AU](https://creativecommons.org/licenses/by/2.5/au/)).
   - Names checked against the **Australian Plant Census** (through the ALA's name matching) and the **World Checklist of
     Vascular Plants** (Royal Botanic Gardens, Kew, on ChecklistBank), both CC BY.
-  - Autumn colours measured from **Wikimedia Commons photographs**, each CC0, public domain or CC BY by its own file page;
-    each autumn cell names its photographs, their licences and authors, and only the measured colour is kept.
+  - Autumn colours, and how much of a crown its blossom covers, measured from **Wikimedia Commons photographs**, each CC0,
+    public domain or CC BY by its own file page; each cell measured so names its photographs, their licences and authors,
+    and only the measurement is kept.
   Nothing in it comes from SelecTree, PlantNET, Which Plant Where, GIFT, VicFlora's images or the City of Sydney's Tree
   Species List. Rebuild it as `tools/nature/trees/build.py` describes.
 

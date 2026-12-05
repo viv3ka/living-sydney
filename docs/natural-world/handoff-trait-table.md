@@ -10,21 +10,24 @@ source and the place in it, in the row's `src`; a cell no allowed source gives i
 - `tools/nature/trees/`, the scripts that build it, all stdlib Python except `photos.py`:
   - `fetch.py` downloads every source into a cache outside the repository, recording each response's address, date and
     SHA-256 in the cache's `manifest.json`.
-  - `photos.py` measures autumn colour from Wikimedia Commons photographs (needs Pillow and NumPy, which
-    `tools/bake/requirements.txt` already lists).
+  - `photos.py` measures autumn colour, and how much of a crown its blossom covers, from Wikimedia Commons
+    photographs (needs Pillow and NumPy, which `tools/bake/requirements.txt` already lists).
   - `build.py` writes the table from the cache and four hand-kept files:
     - `species.json`: the 78 species, the councils' spellings and the rank each has in each city's top fifty.
-    - `rules.json`: every mapping from a source's words to a value of the table: the form and bark words, the colour
-      palettes, the thresholds and the pool of deciduous genera.
+    - `rules.json`: every mapping from a source's words to a value of the table: the form, bark and `show` words, the
+      colour palettes, the thresholds, the pool of deciduous genera and the measurement of `show` from photographs.
     - `cells.json`: the passages read by hand, 164 cells in 69 rows. Each is quoted, and `build.py` checks the quote against the cached text and
       checks that a rule in `rules.json` maps its words to the value given.
-    - `photos.json`: the photographs chosen, each looked at, with a crop to the crown where needed.
+    - `photos.json`: the photographs chosen, each looked at, with a crop to the crown where needed; those marked
+      `"use": "show"` are of whole trees in flower.
 - `tests/trait-table.test.ts`. It checks:
   - the forms and barks against the contract's lists;
   - that there are 78 species rows and that keys are unique and in the contract's form;
   - that every species has a genus row;
   - that months run from 1 to 12, for each city too where the cities differ;
   - that a deciduous row has bare months and any other row has none, and that autumn colour appears only on a deciduous row;
+  - that `flower.show`, where present, is `mass` or `some` and has its `src.show`, and that no row has a `src.show` without
+    a `show`;
   - that colours are hex and heights are in metres;
   - that every filled cell has a `src`, and that no `src` names a forbidden source.
   
@@ -170,6 +173,70 @@ The counts are species rows out of 78, then genus rows out of 59.
     - long: Flindersia australis Aug–Feb (AusTraits, two records); E. sideroxylon Apr–Nov; E. leucoxylon Apr–Oct;
     - with a gap: E. punctata Dec–Mar and May; Syzygium floribundum Sep, Oct and Dec.
 
+### flower.show: added 5 December 2026
+
+The contract now lets `flower` carry `show`: `"mass"` where the blossom colours the whole crown from a distance, `"some"`
+otherwise, and nothing where no source says. Only a `mass` is drawn as a crown of its flower's colour. The cell follows
+the table's rule: a value only where an allowed source supports it, through a mapping written once in `rules.json`.
+
+- **From a flora's words.** A passage quoted in `cells.json` whose words `rules.json` `show.words` maps to `mass`:
+  "profusion", "profuse", "massed", "covering the crown", "while leafless". I searched every cached species, genus and
+  family text for these words, and for "showy", "conspicuous", "masses", "abundant", "spectacular" and "leafless". I did
+  not map the latter: where they occur they describe a flower, an inflorescence or a leafless twig, not a crown.
+  One passage qualifies: Acacia pycnantha, Flora of Australia's Uses, "its profusion of strongly perfumed, golden
+  flower-heads".
+- **From photographs.** `rules.json` `show.photo`. For photographs of the whole tree in flower, under CC0 or CC BY by
+  their own file pages, each looked at and cropped to the crown:
+  - a pixel is leaf if green (hue 70–170°) and blossom if within 25° of the row's own flower colour, both with saturation
+    at least 0.2 and value at least 0.25;
+  - a photograph's share is blossom over blossom plus leaf, and the row is `mass` when the median share of at least three
+    photographs is at least 50% (the blossom covers at least as much of the crown as the leaves do), else `some`.
+  - Only a flower colour of saturation 0.3 or more is measured. White and cream flowers cannot be told from cloud, glare
+    and pale bark in a photograph, so the white-flowered gums, and every other white or cream row, are left without
+    `show` rather than measured badly.
+  - Nor is a colour whose blossom band reaches the hues 15–95° (orange, gold, yellow, olive), and so neither is an
+    orange-red.
+  - Two rules changed after I looked at painted masks (blossom magenta, leaf green), and `rules.json` records both:
+    - I first set the blossom floors at saturation 0.3 and value 0.35, against 0.15 for leaf. The first jacaranda masks
+      showed pale petals left out where equally pale leaves counted, so leaf and blossom now take the same floors.
+    - The silky oak masks showed a golden flower's band taking in olive leaves, brown bark and dry grass. Stricter floors
+      cleared the blossom, but then dropped the olive leaves from both classes and inflated the share. So the 15–95° rule
+      was added, and the silky oak is not measured.
+  - The jacaranda masks show that the blossom band takes in no sky.
+
+- **Which rows are `mass`: three.**
+  - Acacia pycnantha (golden wattle), from Flora of Australia's "profusion of … golden flower-heads".
+  - Jacaranda mimosifolia, measured: the median blossom share is 96% over five photographs (77% to 100%). Three are
+    Forest and Kim Starr's on Maui (CC BY 3.0 US). The others are "Gulargambone Jacaranda Avenue.JPG" (Mattinbgn,
+    CC BY 3.0) and "Jacarandas en flor junto a la cancha de futbol de la UAA.jpg" (Nyctalog, CC BY 4.0), each cropped to
+    the jacarandas' crowns.
+  - The `jacaranda` genus row, which takes the flower and its `show` from its one species.
+- **Which rows are `some`: none.** No rule maps words to `some`, and the one species measured is `mass`.
+- **Every other flowering row has no `show`**, 41 species and 15 genera. The river red gum and the other white-flowered
+  gums are among them, so T draws them with flecks.
+- **Photographs looked at and not used:**
+  - jacaranda: a tree a speck on a hillside (Starr-100602-6729), and "A blooming Jacranda … IIT Kanpur", whose tree has
+    pink flowers;
+  - silky oak: I queued nine candidates whose titles show the tree in flower. The first four were measured: "Grevillea robusta flowering in Gan
+    Shmuel01.jpg", "Grevillea robusta flowering 05.jpg", "Grevillea robusta Australia.jpg" and "Grevillea robusta
+    kz02.jpg". Their masks showed the golden band taking in olive leaves, brown bark and dry grass, which is why the rule
+    now leaves yellow and orange out. The other five, and the silver and black wattle candidates (six and four), were
+    dropped for the same reason before they were measured.
+- **Expected, and not sourced:**
+  - Illawarra flame tree (Brachychiton acerifolius) and Callery pear (Pyrus calleryana): their `flower` is null, because
+    no allowed text gives a colour, so there is nothing for `show` to sit on. Measuring their flower colour from
+    photographs would be a change of method for the `flower` column (words only so far), and is the orchestrating
+    session's to ask for. Even then, `show` could be measured only if the colour is clear of the hues ruled out above.
+  - Wattles other than golden wattle (A. dealbata, A. mearnsii, A. retinodes, A. implexa, A. melanoxylon): no flora
+    words, and yellow or cream, so not measurable.
+  - Silky oak (Grevillea robusta): no flora words, and golden-orange, so not measurable.
+  - Crepe myrtle (Lagerstroemia indica): no flora words for the crown ("Petals showy" is the genus's word for a flower),
+    and its colour in the table is white, the first colour its flora names, so not measurable.
+  - Flowering plums: no row. Prunus has 85 City of Melbourne trees and 21 City of Sydney trees, under the 200 a genus row
+    needs. Flowering pears: the `pyrus` genus row exists, but its flower is null, as for the Callery pear.
+  - Bursaria spinosa: its genus text has "pyramidal masses of flowers", but that describes the inflorescence, not the
+    crown, and its flowers are white.
+
 ### autumn: 13 species, 9 genera
 
 - **Where the colours come from.** I chose the source for each tree:
@@ -251,6 +318,7 @@ The counts are species rows out of 78, then genus rows out of 59.
 | Koelreuteria paniculata | `#b26d48` | 20141107Koelreuteria paniculata1.jpg, 20171019Koelreuteria paniculata2.jpg, 20151026Koelreuteria paniculata.jpg (CC0, AnRo0002) |
 | Liriodendron tulipifera | `#ae9048` | 20161031Liriodendron tulipifera.jpg, 20131029Tulpenbaum Staden.jpg, 20141023Liriodendron tulipifera1.jpg (CC0, AnRo0002); Cimetière de Bourg-la-Reine - Tulipier de Virginie (1).jpg (CC0, YANN92340) |
 
+- **Photographs for `show`** are listed under "flower.show" above.
 - **Rejected photographs:**
   - Markt in Bemmel.jpg (plane) and 20171119 ginkgo, rejected on sight;
   - two Koelreuteria photographs that show seed capsules, not leaves;
@@ -288,31 +356,34 @@ colour, and the table already has a height for every species.
    windows differ and the weighted means also differ by at least half a month, with at least 100 flowering annotations
    (flowers) or 15 colour annotations (autumn) in each city.
 5. **Pooled months.** Bare and autumn months come from pooled genera, not from each species, as described above.
-6. **Size.** The file is 368 KB, 43 KB gzipped, because `src` quotes its sources at length. If the page should load less,
+6. **Size.** The file is 371 KB, 44 KB gzipped, because `src` quotes its sources at length. If the page should load less,
    a build step could strip `src` for the client; that is T's call.
+7. **Flowers that do not show.** The contract used to make `flower` null where the flowers do not show from a distance;
+   since 5 December it is `{ months, colour }` for any tree a source says flowers, with `show` saying how much. The table
+   still has the old rule's one null: Allocasuarina littoralis, whose `src.flower` says why (she-oak flowers have no
+   petals). It could now carry a flower with no `show`, if a source gives it a colour and months; I left it as it was.
+8. **`show` and `src.show`.** `show` sits inside `flower`, and its source in `src.show`. A genus row takes `show` with the
+   flower its species rows share, and says so in its `src.show`.
 
-## For T and the orchestrating session: one of T's tests fails on this table
+## For T and the orchestrating session: the plane's autumn in Sydney
 
-I ran T's suite (branch `claude/nature-tree-mechanism-2b6111` at aa44115, unpacked into a scratch folder) with this
-table in place of the placeholder. 165 tests pass, 48 are skipped, and 1 fails.
-
-- **What fails.** In `tests/trees.test.ts`, `keeps sydney's gums in leaf in July, its planes bare, and its jacarandas
-  purple in November` asserts that the London plane has turned more than 0.8 by 25 April. In Sydney this table gives 0.27.
-- **Why.** Sydney's autumn months are May–June, from 23 annotations.
-- **What passes.** Melbourne's version of the same test, the gums in leaf, the planes bare in July and the purple
-  jacarandas in November.
-- **What is not touched.** I have changed neither T's test nor the rule. Either T's date could move to mid-May, or the
-  orchestrating session could decide that 23 annotations are too few to split the cities: `autumn_city_min` in
-  `rules.json` is 15.
+With the first version of this table, one assertion in T's `tests/trees.test.ts` failed: the London plane had to have
+turned more than 0.8 by 25 April, and in Sydney the table gives 0.27, because Sydney's autumn months are May–June (from 23
+annotations: Apr 2, May 6, Jun 13). The orchestrating session moved that assertion to 25 May, and T's tests now pass on
+this table. The rule is unchanged: `autumn_city_min` in `rules.json` is 15 annotations a city.
 
 ## Checked, and how
 
-- **Tests.** `tests/trait-table.test.ts` passes (11 tests). The whole suite passes in this worktree: 168 passed and 48
-  skipped (the baked-city tests, with no baked city here).
+- **Tests.** `tests/trait-table.test.ts` passes (12 tests). The whole suite passes in this worktree, now merged with
+  `claude/natural-world-dataset-enrichment-905960` and so with T's `tests/trees.test.ts`: 180 passed and 48 skipped (the
+  baked-city tests, with no baked city here).
 - **Rebuild.** `build.py --check` rebuilds the table identically.
 - **Hand passages.** `build.py` checks every one against the cached text, and every form and bark word against
   `rules.json`. It also checks that the pooled iNaturalist counts were taken over the genera that `rules.json` names.
-- **Photographs.** I looked at each one and recorded any crop.
+- **Photographs.** I looked at each one and recorded any crop. For `show` I also painted each photograph's mask (blossom
+  magenta, leaf green, the rest grey) and looked at it.
+- **`show` added nothing else.** Against the previous commit, the table differs only by the three rows' `flower.show` and
+  `src.show`.
 
 ## Not checked; to look at by eye
 

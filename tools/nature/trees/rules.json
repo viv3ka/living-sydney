@@ -798,5 +798,59 @@
   "Myrtaceae",
   "Proteaceae",
   "Casuarinaceae"
- ]
+ ],
+ "show": {
+  "about": "flower.show, from the contract of 5 December 2026: 'mass' where the blossom colours the whole crown from a distance, 'some' otherwise. A flora's words may give it, through a passage quoted in cells.json whose words a rule here maps; or photographs of the whole tree in flower may measure it (photo). show is left out where neither does.",
+  "words": [
+   {
+    "words": [
+     "profusion"
+    ],
+    "value": "mass"
+   },
+   {
+    "words": [
+     "profuse"
+    ],
+    "value": "mass"
+   },
+   {
+    "words": [
+     "massed"
+    ],
+    "value": "mass"
+   },
+   {
+    "words": [
+     "covering the crown"
+    ],
+    "value": "mass"
+   },
+   {
+    "words": [
+     "while leafless"
+    ],
+    "value": "mass"
+   }
+  ],
+  "photo": {
+   "about": "Inside a crop to the crown, leaf is a green pixel (hue leaf_hue, saturation at least leaf_min_s, value at least leaf_min_v) and blossom a pixel within blossom_hue_halfwidth degrees of the row's own flower colour (saturation at least blossom_min_s, value at least blossom_min_v). A photograph's share is blossom / (blossom + leaf). The row is 'mass' when the median share of at least min_photos photographs is at least mass_share (the blossom covers at least as much of the crown as the leaves do), else 'some'. Only for a flower colour of saturation at least colour_min_s: white and cream flowers cannot be told from cloud, sky glare and pale bark in a photograph, so they are not measured. Leaf and blossom take the same saturation and value floors, so that neither is favoured: first set at 0.3 and 0.35 for blossom and 0.15 for leaf, the painted mask of the jacaranda photographs showed pale petals left out where equally pale leaves counted. Check with a mask that the blossom band does not take in sky. A flower colour is measured only where its blossom band stays clear of hues band_clear_of (orange, gold, yellow and olive): the masks of silky oak photographs showed olive leaves, brown bark and dry grass in a golden flower's band, and with stricter floors the olive leaves fell out of both classes and inflated the share. So yellow, gold, orange and orange-red flowers are not measured, any more than white ones; purple, blue, pink and crimson are.",
+   "leaf_hue": [
+    70,
+    170
+   ],
+   "leaf_min_s": 0.2,
+   "leaf_min_v": 0.25,
+   "blossom_hue_halfwidth": 25,
+   "blossom_min_s": 0.2,
+   "blossom_min_v": 0.25,
+   "colour_min_s": 0.3,
+   "mass_share": 0.5,
+   "min_photos": 3,
+   "band_clear_of": [
+    15,
+    95
+   ]
+  }
+ }
 }
