@@ -94,7 +94,7 @@
     "status": "integrated",
     "tested": {
       "at": "2026-12-05",
-      "result": "Same code as Sydney's; not yet tried against Port Phillip's ships"
+      "result": "Live on the public server from 13:53 AEDT, sharing Wikimedia's limit with Sydney: within 16 minutes 26 of 57 ships with public identifiers had a record, 16 with a photo and 3 with English Wikipedia text (Spirit of Tasmania I and IV, Victorian Reliance II); 25 gave a size. Two were listed under earlier names (MSC Lyse V as APL Qatar, Scrub Island as Ultra Integrity). No request was refused"
     },
     "limitations": "Matches only by identifier, never by name alone (names such as Balmoral match unrelated ships). MMSIs are reassigned when a ship changes flag, so an MMSI counts only with the ship’s name. A record may carry an earlier name (shown as Listed as); its flag, ports, operator, owner and call sign may then predate a sale, so only the hull’s facts (type, years, builder, tonnage, deadweight, size) are shown. A ship whose article redirects to its class’s shows that article’s text under its title, and no photo from it. Transit ferries carry no IMO or MMSI in their feeds and are not looked up. A photo found by browsing a ship’s Commons category is the category’s first, not a chosen one. More info is offered only when a record adds a photo, an article or two facts beyond the ship’s numbers. Many records are a bot’s, with numbers and no more specific type than ship; the type, builder and managers that commercial databases give are not open. Where a record names the ship’s DNV Vessel Register entry, the panel links to it; DNV’s terms forbid copying it",
     "adapter": "server/src/adapters/sea/ships.ts",
