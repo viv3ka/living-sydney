@@ -1,7 +1,7 @@
 # Hand-off: the tree trait table (workstream S)
 
-Branch `claude/nature-trait-table-78489f`, not merged and not pushed. The table is `shared/nature/trees.json`: 100 species
-rows and 68 genus rows in the shape of the tree contract in `docs/NATURAL_WORLD_PLAN.md`. Every filled cell names its
+Branch `claude/nature-trait-table-78489f`, not merged and not pushed. The table is `shared/nature/trees.json`: 153 species
+rows and 81 genus rows in the shape of the tree contract in `docs/NATURAL_WORLD_PLAN.md`. Every filled cell names its
 source and the place in it, in the row's `src`; a cell no allowed source gives is null.
 
 The first version (a1cfc2a) had the 78 species of the two cities' top fifties; `flower.show` followed (f1c4c15). The second
@@ -10,7 +10,9 @@ genus rows weighed over both cities' councils and decided by what is planted whe
 flame tree's red measured from photographs. The second pass also fixed a misreading of VicFlora's flowering months that
 the first version shipped with: seven of its rows had their months cut short (see "Fixed in the first version's rows").
 A third pass added `semi` for semi-deciduous trees, now in the contract: the Chinese elm, the nettle tree and their
-genera (see "Third pass"). The headings of the column-by-column section count the whole table as it now is.
+genera (see "Third pass"). A fourth pass added 53 species and 13 genera for Sydney's bush and the City of Sydney's
+trees, from the two tallies the orchestrating session made (see "Fourth pass"). The headings of the column-by-column
+section count the whole table as it now is.
 
 ## What was built
 
@@ -21,21 +23,25 @@ genera (see "Third pass"). The headings of the column-by-column section count th
   - `photos.py` measures autumn colour, a flower colour that no text gives, and how much of a crown its blossom covers,
     from Wikimedia Commons photographs (needs Pillow and NumPy, which `tools/bake/requirements.txt` already lists).
   - `build.py` writes the table from the cache and four hand-kept files:
-    - `species.json`: the 100 species: the 78 with the councils' spellings and the rank each has in each city's top fifty,
-      then the 22 from Melbourne's tally with their trees there.
+    - `species.json`: the 153 species: the 78 with the councils' spellings and the rank each has in each city's top fifty,
+      then the 22 from Melbourne's tally with their trees there, then the 53 from Sydney's bush tally and the City of
+      Sydney's, with their hectares and trees there.
     - `rules.json`: every mapping from a source's words to a value of the table: the form, bark and `show` words, the
       colour palettes, the thresholds, the pool of deciduous genera and the measurement of `show` from photographs.
-    - `cells.json`: the passages read by hand, 203 cells in 90 rows. Each is quoted, and `build.py` checks the quote against the cached text and
+    - `cells.json`: the passages read by hand, 301 cells in 129 rows. Each is quoted, and `build.py` checks the quote against the cached text and
       checks that a rule in `rules.json` maps its words to the value given.
     - `photos.json`: the photographs chosen, each looked at, with a crop to the crown where needed; those marked
       `"use": "show"` are of whole trees in flower, and those marked `"use": "flower"` of a tree's flowers.
-  - It also reads two files other workstreams keep: G's tally of Melbourne's ten council inventories,
-    `docs/natural-world/melbourne-tree-taxa.csv`, and G's `tools/bake/trees/names.csv`, the Atlas's names for the
-    councils' spellings.
+  - It also reads files other workstreams keep: G's tally of Melbourne's ten council inventories,
+    `docs/natural-world/melbourne-tree-taxa.csv`; the orchestrating session's tallies of Sydney's bush and the City of
+    Sydney's trees, `docs/natural-world/sydney-bush-taxa.csv` and `sydney-tree-taxa.csv`; and G's
+    `tools/bake/trees/names.csv`, the Atlas's names for the councils' spellings.
 - `tests/trait-table.test.ts`. It checks:
   - the forms and barks against the contract's lists;
-  - that there are 100 species rows and that keys are unique and in the contract's form;
+  - that there are 153 species rows and that keys are unique and in the contract's form;
   - that every taxon and every genus with 2,000 trees in Melbourne's tally has a row;
+  - that every taxon weighted over 2,000 ha in Sydney's bush tally, and every genus there carrying 1,000 ha, has a row;
+  - that every taxon with 60 trees in the City of Sydney's tally has a row;
   - that a genus row decided by what is planted names a share of at least `rules.json`'s `planted_share`;
   - that the Illawarra flame tree has a red flower, measured from photographs;
   - that flowering months taken from a VicFlora range ("Flowers Oct.–Dec.") cover the whole range;
@@ -61,9 +67,10 @@ python3 -I tools/nature/trees/build.py --cache DIR --report DIR/report.txt
 python3 -I tools/nature/trees/build.py --cache DIR --check
 ```
 
-- **Size and speed.** The cache is about 97 MB (some 2,500 responses). The committed table was built from four cache
-  directories, passed as four `--cache` arguments, because the second pass fetched into new ones; `build.py` reads them
-  in order, and a later one's response replaces an earlier one's. `fetch.py` sends about one request a second, under
+- **Size and speed.** The cache is about 105 MB (some 3,250 responses). The committed table was built from four cache
+  directories, passed as four `--cache` arguments, because later passes fetched into new ones; `build.py` reads them
+  in order, and a later one's response replaces an earlier one's, unless the later one failed (a 429 from the Wikidata
+  Query Service, say) and the earlier one did not. `fetch.py` sends about one request a second, under
   iNaturalist's limit of 100 a minute, and one a minute to the Wikidata Query Service (see the second pass). Commons
   throttles `photos.py`, which backs off and retries.
 - **The report.** `--report` writes per-column counts, any problems, and the inventory names that match no row.
@@ -484,20 +491,268 @@ evergreen.
 
   Autumn may now sit on a semi row, and the planted test reads the semi outcome.
 
+## Fourth pass, 5 December 2026: Sydney's bush and the City of Sydney's trees
+
+The orchestrating session added two tallies (779b3a1), and this pass gives rows to what they weigh most:
+
+- `docs/natural-world/sydney-bush-taxa.csv`: the 205 taxa in the pools from which Sydney's bush trees draw a likely
+  species, with the hectares of bush each is weighted over, 264,848 ha in all;
+- `docs/natural-world/sydney-tree-taxa.csv`: the City of Sydney's trees by accepted name, 335 taxa over 49,543 trees.
+
+The page finds a row by the tree's name when it loads, so the new rows reach both cities without a rebake.
+
+### Coverage, before and after
+
+Counted as in the second pass: a taxon has its own row when its key is a row, and otherwise falls to its genus's row, or
+has none. "Before" is the table at 779b3a1 (100 species, 68 genera); "after" is this one (153 species, 81 genera).
+
+**Sydney's bush, by hectares (264,848 ha):**
+
+| | Own row | Genus row | No row |
+|---|--:|--:|--:|
+| Before | 39,966 (15.1%) | 204,642 (77.3%) | 20,241 (7.6%) |
+| After | 237,092 (89.5%) | 26,078 (9.8%) | 1,679 (0.6%) |
+
+**The City of Sydney, by trees (49,543):**
+
+| | Own row | Genus row | No row |
+|---|--:|--:|--:|
+| Before | 43,176 (87.1%) | 4,259 (8.6%) | 2,108 (4.3%) |
+| After | 47,341 (95.6%) | 1,167 (2.4%) | 1,035 (2.1%) |
+
+The share of each tally's weight whose row, its own or else its genus's, fills each column:
+
+| Column | Bush before | Bush after | City of Sydney before | City of Sydney after |
+|---|--:|--:|--:|--:|
+| evergreen decided, either way | 37.8% | 92.5% | 88.3% | 90.5% |
+| of which deciduous | 0% | 0% | 26.8% | 26.7% |
+| flower | 19.3% | 85.8% | 49.8% | 54.4% |
+| flower.show | 0% | 0% | 3.7% | 3.8% |
+| autumn | 0% | 0% | 19.2% | 18.9% |
+| form | 84.3% | 84.9% | 31.1% | 31.6% |
+| bark | 19.7% | 78.5% | 40.6% | 42.9% |
+| foliage | 9.8% | 74.5% | 26.4% | 28.9% |
+| height | 92.3% | 96.9% | 95.7% | 97.9% |
+
+- **The share of the pools' weight with its own row** is now 89.5%, from 15.1%.
+- **Form in the bush** barely moves because `eucalyptus`, `corymbia` and `angophora` already gave the gums' `open`. It is
+  the eucalypt species' own rows that now carry bark, foliage and flower.
+- **Melbourne, by the way.** Of the 652,283 named trees in Melbourne's tally, 87.8% now have their own row (from 86.2%),
+  9.6% fall to a genus row (10.9%) and 2.7% have none (2.9%). `flower.show` rose from 0.9% to 2.2%: the red-flowering
+  gum, *Corymbia ficifolia* (8,795 trees), is now `mass` (below). The other columns rose by less than one point.
+
+### The new rows
+
+- **24 species from the bush**, every taxon weighted over 2,000 ha or more that had no row, with its hectares:
+  *Eucalyptus piperita* 31,596; *Corymbia gummifera* 26,708; *Eucalyptus racemosa* 13,071; *Angophora bakeri* 10,893;
+  *Syncarpia glomulifera* 10,803; *Eucalyptus tereticornis* 10,290; *E. fibrosa* 10,136; *E. sieberi* 8,109;
+  *E. moluccana* 8,017; *E. crebra* 7,660; *E. globoidea* 7,006; *E. eugenioides* 5,766; *E. agglomerata* 5,341;
+  *E. sparsifolia* 5,214; *Banksia serrata* 4,988; *E. pilularis* 4,732; *Allocasuarina torulosa* 4,018;
+  *E. stricta* 3,747; *Ceratopetalum gummiferum* 3,544; *Angophora floribunda* 3,201; *Corymbia eximia* 2,917;
+  *E. consideniana* 2,494; *E. oblonga* 2,223; *E. amplifolia* 2,083.
+- **29 species from the City of Sydney**, every taxon with 60 trees or more there that had no row and is not among the
+  24, with its trees: *Agathis robusta* 185; *Ficus benjamina* 178; *Stenocarpus sinuatus* 159; *Syzygium luehmannii*
+  159; *Harpullia pendula* 153; *Archontophoenix cunninghamiana* 149; *Syzygium paniculatum* 148; *Brachychiton
+  discolor* 142; *Harpephyllum caffrum* 134; *Elaeocarpus eumundi* 129; *Eucalyptus grandis* 125; *Populus nigra* 122;
+  *Libidibia ferrea* 120; *Buckinghamia celsissima* 114; *Celtis occidentalis* 113; *Populus deltoides* 107; *Araucaria
+  cunninghamii* 101; *Melaleuca bracteata* 90; *Acer buergerianum* 86; *Koelreuteria bipinnata* 86; *Acacia binervia*
+  80; *Syagrus romanzoffiana* 78; *Hymenosporum flavum* 75; *Acacia decurrens* 71; *Castanospermum australe* 68;
+  *Leptospermum petersonii* 67; *Ficus obliqua* 66; *Archontophoenix alexandrae* 65; *Hibiscus tiliaceus* 61.
+- **Both tallies.** Five of the 24 bush species also have 60 trees or more in the City of Sydney (*Corymbia eximia* 182,
+  *Angophora floribunda* 179, *E. tereticornis* 154, *E. crebra* 129, *Syncarpia glomulifera* 98), and five of the 29
+  are also in the bush pools, under 2,000 ha (*Acacia decurrens* 1,745, *A. binervia* 822, and three under 2 ha).
+- **13 genera.**
+  - Four from the bush, every genus whose taxa there carry 1,000 ha or more and that had no row (`rules.json`
+    `bush.genus_min_ha`): Avicennia, Ceratopetalum, Notelaea and Syncarpia. The other eight such genera (Acacia,
+    Allocasuarina, Angophora, Banksia, Casuarina, Corymbia, Eucalyptus and Tristaniopsis) already had rows.
+  - Nine because a species of theirs now has a row: Buckinghamia, Castanospermum, Harpephyllum, Harpullia, Hibiscus,
+    Hymenosporum, Libidibia, Stenocarpus and Syagrus. The test that every species row has a genus row asked for them.
+    None is common by the councils' measure, and each `src.name` says so.
+- **`species.json`** gives each new species `bush_ha`, `cos_trees` or both. Its aliases are the spellings `names.csv`
+  matches exactly as synonyms (the City of Sydney's *Caesalpinia ferrea* and *Harpulia pendula*, for two).
+
+### How the new rows were filled
+
+What the new rows hold:
+
+| Column | 24 bush rows | 29 City of Sydney rows |
+|---|--:|--:|
+| common | 23 | 29 |
+| form | 20 | 8 |
+| evergreen decided | 24 | 22 |
+| flower | 22 | 16 |
+| bark | 19 | 7 |
+| foliage | 20 | 6 |
+| height | 23 | 29 |
+| autumn | 0 | 0 |
+
+The City of Sydney's rows fill less because they are mostly street trees from Queensland and overseas, which the floras
+describe briefly or not at all. Four of them are deciduous (the two poplars, the hackberry and the trident maple), and
+none has an autumn colour: no allowed text gives one, and I did not measure one from photographs as the first pass did
+for six species. That is left for a later pass.
+
+- **The bush rows** fill well, as the request expected. The two floras describe these trees, and 63 new cells in
+  `cells.json` quote their bark, crown, leaf colour and flowers (95 new cells in 39 new rows in all; 301 cells in 129
+  rows now).
+  - Bark: the stringybarks (*E. globoidea*, *eugenioides*, *agglomerata*, *sparsifolia*) are `stringy`, the ironbark
+    *E. crebra* is `ironbark`, the box *E. moluccana* `fibrous`, the bloodwood and *C. eximia* `furrowed-brown`, *E.
+    sieberi* `rough-dark`.
+  - Foliage: from the flora's crown or leaf colour, as for the first rows ("Crown usually blue-green" for *E.
+    agglomerata*; "a green crown of narrow leaves" for *E. sparsifolia*, from its Diagnostic Features).
+  - Form: *Allocasuarina torulosa* is `weeping` ("Branchlets drooping"); *Angophora floribunda* `spreading`, from
+    VicFlora; *E. stricta*, a mallee, is `shrub` (below).
+- **A flora page that defers to its subspecies.** Flora of Australia's pages for *Angophora bakeri*, *E. piperita*, *E.
+  tereticornis*, *E. fibrosa* and *E. amplifolia* say "see subspecies profiles" for part or all of the description.
+  `fetch.py` now fetches the autonym's page too (*E. piperita* subsp. *piperita*, and so on), and `build.py` keeps it
+  beside the species' own as `subsp_<key>`. A cell quoting it says `"of": "subsp_<key>"`. A page that only says "See …"
+  is still replaced by the page it points to, as before.
+- **No page in either flora**: *Syncarpia glomulifera*, *Ceratopetalum gummiferum* and *E. oblonga* among the bush
+  trees; *Syzygium luehmannii*, *S. paniculatum*, *Brachychiton discolor*, *Harpephyllum caffrum*, *Elaeocarpus eumundi*,
+  *Libidibia ferrea*, *Populus deltoides*, *Melaleuca bracteata*, *Acer buergerianum* and *Koelreuteria bipinnata* among
+  the City of Sydney's. Their cells come from AusTraits, Wikidata, the Urban Tree Database, iNaturalist and the genus or
+  family pages. Flora of Australia's pages for *Araucaria cunninghamii* and *Castanospermum australe* have no
+  description, and *Leptospermum petersonii* has a VicFlora page only.
+- ***E. oblonga*** has no common name and no height: Wikidata has no English name for it, AusTraits holds no record of
+  it, and no council plants it. Its `evergreen` is Myrtaceae's "mostly evergreen", as for the second pass's myrtles. The
+  bush tally calls it "Stringybark", from BioNet; I did not add a rule to take common names from the tally for one row.
+- **Undecided.** Seven new species have no decided `evergreen`, because fewer than two allowed sources speak to it, or
+  none: *Harpephyllum caffrum*, *Libidibia ferrea*, *Hymenosporum flavum*, *Koelreuteria bipinnata*, *Brachychiton
+  discolor* (only AusTraits, deciduous) and the two palms, *Archontophoenix cunninghamiana* and *A. alexandrae*. Flora
+  of Australia says the native frangipani is "sometimes deciduous", which no longer counts as a vote (below). No
+  allowed source calls the two palms evergreen, so they and `archontophoenix` draw in leaf all year, as any null row
+  does. A rule that a `palm` is evergreen would decide them; it would be an inference, not a source, so I have not
+  written it.
+
+### Mass blossom in the bush (item 3)
+
+No allowed source supports `mass` for a tree of the bush, so none has `show`.
+
+- **The flora text.** I searched every flora passage of the bush rows and their genera for `rules.json`'s `show.words`
+  ("profusion", "profuse", "massed", "covering the crown", "while leafless"). Two passages match, neither of a bush tree:
+  the golden wattle's, already `mass`, and the red-flowering gum's Uses, "because of its massed colourful flowers". The
+  red-flowering gum, a planted tree in both cities, is now `mass` (a new cell in `cells.json`).
+- ***Angophora floribunda*.** Its Etymology says "profusely flowering". I did not use it: an etymology says what a name
+  means, not how the tree flowers.
+- **The wattles, the banksia and the bloodwoods.** The floras give their flowers as white, cream or yellow: *Corymbia
+  gummifera* "Flowers creamy white", *Banksia serrata* "creamy grey", the two wattles pale yellow and golden.
+  `rules.json` measures `show` from photographs only for a saturated colour whose band lies mostly outside 15–95°: white
+  and cream cannot be told from cloud and pale bark, and yellow and orange from olive leaves, bark and dry grass. So it
+  never measures these. Their `flower` is filled, with no `show`.
+- **The waratah and the tea-trees.** The waratah is not in the bush pools, and no tea-tree is weighted there. The City
+  of Sydney's lemon-scented tea-tree flowers white.
+- **Christmas bush, *Ceratopetalum gummiferum*.** Its flower is pink, from AusTraits (one record), in October to
+  December, from iNaturalist. Commons has no three photographs of the whole tree in flower that I could measure. Its
+  close-ups show white petals in October and a pink-red calyx by January, so the AusTraits pink is likely the calyx after
+  flowering. To check by eye. `ceratopetalum` takes the same flower from it (its row covers 73% of the genus's hectares),
+  so the coachwood, *C. apetalum* (1,336 ha), flowers pink too.
+
+**For T: the bush will fleck far more.** With flowers on 85.8% of the bush's weight, against 19.3% before, the share of
+the bush in flower in each month (by hectares, own row else genus row, Sydney's months) becomes:
+
+| | Jan | Feb | Mar | Apr | May | Jun | Jul | Aug | Sep | Oct | Nov | Dec |
+|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
+| Before | 6% | 6% | 5% | 1% | 5% | 0% | 1% | 1% | 1% | 12% | 12% | 17% |
+| After | 49% | 52% | 25% | 32% | 25% | 7% | 11% | 11% | 26% | 32% | 46% | 55% |
+
+All of it is white, cream or yellow, and none is `mass`, so it draws as flecks up close. F's note says December's
+sandstone bush already reads pale at middle zoom from the angophoras' flecks. If half the bush flecks in summer, how
+dense `some` is drawn at middle zoom matters more than it did.
+
+### Rules changed
+
+- **Bush genera** (`rules.json` `bush`). A genus whose taxa carry 1,000 ha or more in the bush tally has a row. A genus
+  row's species rows must cover half of each measure by which the genus is common: its trees in the councils, its
+  hectares in the bush, or both. `src.evergreen` and the other cells' sources give both shares where both apply.
+- **Every species row's genus has a row**, measured by its trees in the councils (`build.py` `build`, and `fetch.py`
+  `common_genera`, which fetches for the same genera).
+- **Council spellings.** Two changes in how `build.py` counts the councils' trees (their numbers, measured heights and
+  common names):
+  - A spelling `species.json` does not know is now read through G's `names.csv`, as the planted rule already read it.
+    So the City of Sydney's "Acer Buergeranum" (86 trees), "Syagrus romanzoffianum" (78) and "Gleditsia trican
+    Sunburst" (86) count to their rows; before, the build left them unmatched, though the page matched them.
+  - A spelling that names a species row counts to that row's genus, not the genus spelled: the City of Sydney's
+    *Harpulia pendula* to Harpullia, *Caesalpinia ferrea* to Libidibia, and *Cupressus macrocarpa* to Hesperocyparis.
+    Before, Harpullia's row counted 15 trees against its species' 168.
+- **"Sometimes deciduous" is not a vote.** `decide_evergreen` no longer reads "sometimes", "occasionally" or "rarely
+  deciduous" as deciduous.
+- **Mallee.** `form_rules` maps "mallee" to `shrub`, for *E. stricta*'s "Mallee to 7 m high".
+- **A genus's form when its species differ.** Where the species rows do not all share one form, a genus in
+  `form_by_genus` takes the contract's word for it, as each species row does that the flora calls a tree. So
+  `eucalyptus` keeps `open` now that two mallees have rows.
+- **AusTraits for a genus with species rows.** The rule that decides a genus's `evergreen` where every species AusTraits
+  holds agrees now applies also where the genus has species rows, if none of them is deciduous or semi-deciduous. It
+  kept `araucaria` evergreen once the hoop pine had a row, and gave `livistona` evergreen.
+- **Celtis** joins `deciduous_pool_genera`, since *Celtis occidentalis* is deciduous. The pooled bare and autumn months
+  are unchanged; two April counts rose by one or two.
+
+### What changed in the earlier rows
+
+Against 779b3a1's table, these earlier rows changed values:
+
+- `corymbia-ficifolia` gained `show: mass` (above).
+- `livistona` gained evergreen, by the AusTraits rule; `araucaria` kept its evergreen by the same rule.
+- `agathis` gained bark, `smooth-grey`, from the Queensland kauri's row, and `archontophoenix` gained foliage, dark
+  green, from its two palms' rows.
+- Heights, from the councils' spellings now read: `cupressus` 7 to 6 m, and `hesperocyparis` gained one, 12 m, as the
+  councils' *Cupressus macrocarpa* now counts to Hesperocyparis; `ficus-microcarpa` 16 to 15, `platanus-orientalis` 11
+  to 10, `livistona-australis` 8 to 7, `olea-europaea` 3 to 4 and `gleditsia-triacanthos` 5 to 6, from the trees
+  `names.csv` matches.
+- **What new species rows cost their genus rows.** A genus row takes a value only where its species rows share it, so a
+  new species row that differs, or is undecided, empties the cell:
+  - `koelreuteria` lost deciduous, its bare months and its autumn. *K. bipinnata* is undecided (only Wikidata speaks),
+    and what is planted is 88.2% deciduous, under the 90% the rule asks. This touches only the trees that fall to the
+    genus row: those named only to the genus, and species with no row, such as *K. elegans* (56 in the City of Sydney).
+    The golden rain tree keeps its own row.
+  - `angophora` lost `spreading`, its flower and its bark: *A. bakeri*'s and *A. floribunda*'s are not *A. costata*'s.
+    It is now `open`, by `form_by_genus`.
+  - `banksia` lost its foliage, `celtis` its bark, and `elaeocarpus` its form, flower and foliage.
+
+### What else the tallies show
+
+- **Still no row in the bush** (1,679 ha, 0.6%): trees whose genera carry under 1,000 ha there: *Doryphora
+  sassafras* 821, *Clerodendrum tomentosum* 316, *Alphitonia excelsa* 177, *Toona ciliata* 122 and 38 smaller.
+- **Falling to a genus row in the bush** (26,078 ha, 9.8%): *Acacia parramattensis* 1,842, *Notelaea longifolia* 1,759,
+  *E. deanei* 1,726, *E. luehmanniana* 1,542, *E. haemastoma* 1,434, *Ceratopetalum apetalum* 1,336, *Angophora
+  hispida* 1,127, *Avicennia marina* 1,120, *E. paniculata* 1,077 and 92 smaller. A next tier at 1,000 ha would take
+  the first nine.
+- **The City of Sydney.** With no row (1,035 trees): *Plumeria acutifolia* 54, *Murraya paniculata* 54, *Podocarpus elatus* 51,
+  *Cinnamomum camphora* 49, *Auranticarpa rhombifolia* 49, *Butia capitata* 48 and smaller. Falling to a genus row
+  (1,167): *Syzygium australe* 58, *Koelreuteria elegans* 56, *Acer negundo* 52, *Celtis sinensis* 47 and smaller.
+- **Form is the City of Sydney's weakest column** (31.6%). The floras rarely give a planted exotic's crown. The City's
+  own species list would fill it, but it is ShareAlike (see "What the City of Sydney's species list would add").
+- **`avicennia`** is empty: AusTraits holds one species of it, fewer than the all-agree rule needs, and `cells.json`
+  has no genus passage for it. The grey mangrove's 1,120 ha draw with no traits; a row for *Avicennia marina* is the
+  way to give them some.
+
+### What changed in the scripts
+
+- **`build.py`**: `load_bush` and `bush_ha`; genus rows weighed by trees, hectares or both; genus rows for every species
+  row's genus; council spellings read through `names.csv` and counted to their species' genus (`GENUS_BY_KEY`); a later
+  cache's failed response no longer hides an earlier cache's good one; the subspecies page kept beside the
+  species'; "sometimes deciduous" not a vote; the `form_by_genus` fallback and the wider AusTraits rule for genus rows;
+  `src.name` for the two tallies; a genus row with one species row says "Its one species row has it".
+- **`fetch.py`**: `bush_genera`, and `common_genera` with the bush's genera and every species row's; the autonym fetched
+  where a species page defers to its subspecies.
+- **`rules.json`**: `bush`; Celtis in `deciduous_pool_genera`; the mallee rule; `genus_cover`'s note on hectares.
+- **`species.json`**: the 53 species, with `bush_ha` and `cos_trees`.
+- **`cells.json`**: 95 cells for the new rows, and the red-flowering gum's `show`.
+- **`tests/trait-table.test.ts`**: 153 species; a row for every bush taxon of 2,000 ha and every bush genus of 1,000 ha;
+  a row for every City of Sydney taxon of 60 trees.
+
 ## Column by column
 
-The counts in each heading are species rows out of 100, then genus rows out of 68. The notes under a heading describe
+The counts in each heading are species rows out of 153, then genus rows out of 81. The notes under a heading describe
 the first 78 species and 59 genera where they give a breakdown by source, unless they say otherwise; "Second pass" above
-describes the 22 species and 9 genera added.
+describes the 22 species and 9 genera it added, and "Fourth pass" the 53 species and 13 genera.
 
 ### name and key
 
-- **Filled.** All 100 species rows. Each species name is the accepted one under both the APC, through the ALA's name
+- **Filled.** All 153 species rows. Each species name is the accepted one under both the APC, through the ALA's name
   matching, and WCVP 16, and `src.name` shows each council spelling and the match it made. So the councils' *Platanus
-  acerifolia* is *P. × hispanica*, *Syzygium australe* is *S. smithii* and *Sapium sebiferum* is *Triadica sebifera*.
+  acerifolia* is *P. × hispanica*, *Acmena smithii* is *Syzygium smithii* and *Sapium sebiferum* is *Triadica sebifera*.
 - **Keys.** Keys follow the contract, and they are the scheme that G's `trait_key()` uses (`platanus-x-hispanica`).
 
-### common: 100 species, 55 genera
+### common: 152 species, 60 genera
 
 - **How a species gets its common name.** `build.py` applies these rules in order:
   1. Flora of Australia's name, where one of the councils uses it too.
@@ -509,12 +764,13 @@ describes the 22 species and 9 genera added.
   councils alone: Kurrajong, Blueberry ash, Broad leaf paperbark, Evergreen ash, Snow-in-summer, Prickly paperbark, Lemon
   scented myrtle and Lilly pilly. Five of the 22 new rows also take the councils' name: Willow bottlebrush, Willow
   myrtle, Manchurian pear, Silver birch and English ash.
-- **Genus rows.** Wikidata's English taxon common name (P1843) supplies 55. The other 13 are null because Wikidata has
-  none in English: Agonis, Angophora, Backhousia, Brachychiton, Bursaria, Celtis, Geijera, Glochidion, Hesperocyparis,
-  Kunzea, Liquidambar, Myoporum and Myrsine.
+- **Genus rows.** Wikidata's English taxon common name (P1843) supplies 60. The other 21 are null because Wikidata has
+  none in English: Agonis, Angophora, Avicennia, Backhousia, Brachychiton, Buckinghamia, Bursaria, Castanospermum,
+  Celtis, Ceratopetalum, Geijera, Glochidion, Harpephyllum, Hesperocyparis, Kunzea, Libidibia, Liquidambar, Myoporum,
+  Myrsine, Notelaea and Stenocarpus. For 20 genera Wikidata's English name is the genus itself ("Acacia", "Harpullia").
 - **Check by eye.** Whether "Broad leaf paperbark" and "Lilly pilly" are the names the page should show.
 
-### form: 49 species, 23 genera
+### form: 77 species, 23 genera
 
 - **How it is read.** The habit sentence of Flora of Australia (35) or VicFlora (14) is mapped through `rules.json`
   `form_rules` ('spreading', 'broad-crowned', 'drooping', 'pendulous', 'rounded', 'palm', 'whorled', 'conical', 'shrub'
@@ -541,7 +797,7 @@ describes the 22 species and 9 genera added.
   - Angophora costata is `spreading`, from VicFlora's "crown spreading", where `open` would match the other gums.
   - Ulmus procera is `round`.
 
-### evergreen, bare and semi: 91 species decided (63 evergreen, 28 deciduous), 57 genera; 2 species and 2 genera semi
+### evergreen, bare and semi: 137 species decided (105 evergreen, 32 deciduous), 65 genera; 2 species and 2 genera semi
 
 - **How it is decided.** Each source votes:
   - a Flora of Australia or VicFlora species sentence (weight 2);
@@ -583,7 +839,7 @@ describes the 22 species and 9 genera added.
 - **Jacaranda.** Its bare month is **September**, from Flora of Australia's "deciduous in early spring" and
   `rules.json`'s seasons.
 
-### flower: 57 species, 20 genera
+### flower: 95 species, 24 genera
 
 - **Months.** Months come from the first of these that has them:
   - iNaturalist's "Flowers" annotations in NSW, Victoria and the ACT, where there are 25 or more (37 species), smoothed
@@ -696,7 +952,7 @@ the table's rule: a value only where an allowed source supports it, through a ma
   - Bursaria spinosa: its genus text has "pyramidal masses of flowers", but that describes the inflorescence, not the
     crown, and its flowers are white.
 
-### autumn: 16 species, 9 genera
+### autumn: 16 species, 8 genera
 
 - **Where the colours come from.** I chose the source for each tree:
   - **From words, 10 species.** A flora's autumn-colour words, mixed in linear light through `rules.json`'s autumn palette,
@@ -728,7 +984,7 @@ the table's rule: a value only where an allowed source supports it, through a ma
   - Populus simonii: one summer photograph.
   - Jacaranda: no source speaks of autumn colour.
 
-### height: 100 species, 64 genera
+### height: 152 species, 75 genera
 
 - **Species.** The median measured height of the species in the inventories that measure it (96 species): the City of
   Sydney (`TreeHeight`) and the City of Port Phillip (2022). The median needs at least 20 trees. Melbourne's inventory
@@ -739,7 +995,7 @@ the table's rule: a value only where an allowed source supports it, through a ma
 - **Genus rows.** The same median over the genus. Callitris, Hesperocyparis, Kunzea and Myrsine have too few measured
   trees and are null.
 
-### bark: 48 species, 11 genera
+### bark: 74 species, 11 genera
 
 - **How it is read.** The flora's bark sentence (Flora of Australia 30, VicFlora 16) is mapped through `bark_rules`, a
   word or a pair of words to a class: "smooth" and "grey" give smooth-grey, "fissured" and "brown" give furrowed-brown,
@@ -758,7 +1014,7 @@ the table's rule: a value only where an allowed source supports it, through a ma
 - **Check by eye.** "Rough" maps to furrowed for Acacia implexa (grey) and Banksia integrifolia (brown). E. robusta and
   E. botryoides are `fibrous`.
 
-### foliage: 49 species, 16 genera
+### foliage: 75 species, 17 genera
 
 - **How it is read.** The leaf-colour words of VicFlora (27) or Flora of Australia (22), mapped through `rules.json`'s
   foliage palette ("green", "dark green", "greyish-green", "bluish-green" and so on). Every foliage colour is my palette.
@@ -771,16 +1027,20 @@ the table's rule: a value only where an allowed source supports it, through a ma
 ## Genus rows
 
 - **Which genera have a row.** There is one for every genus with at least 200 trees in the City of Sydney's or the City
-  of Melbourne's inventory, after `rules.json`'s `genus_synonyms` (59), and, since the second pass, for every genus with
-  at least 2,000 trees in Melbourne's ten council inventories (9 more).
+  of Melbourne's inventory, after `rules.json`'s `genus_synonyms` (59); since the second pass, for every genus with
+  at least 2,000 trees in Melbourne's ten council inventories (9 more); and since the fourth, for every genus whose taxa
+  carry at least 1,000 ha in Sydney's bush tally (4 more) and for the genus of every species row (9 more).
 - **What a genus row takes from its species.** It takes a value its species rows share, but only where those rows cover
-  at least half the genus's trees, counted in the City of Sydney and Melbourne's ten. Where they cover less, most of the
-  row is left null, and `src.note` says why. Two genus rows are left so, `acer` (its species rows cover 23% of its
-  trees) and `populus` (28%), and what is planted then decides their `evergreen`.
+  at least half the genus's trees, counted in the City of Sydney and Melbourne's ten. A genus common in the bush must
+  also have half its hectares there covered. Where they cover less, most of the row is left null, and `src.note` says
+  why. Four genus rows are left so: `acer` (its species rows cover 28% of its trees), `araucaria` (23%), `hibiscus`
+  (28%) and `leptospermum` (45%). What is planted, or a genus text, then decides their `evergreen`. `populus`, left so
+  until the fourth pass, is now covered by the two poplars' rows.
 - **Then what is planted.** Where the species rows still leave `evergreen` null, the genus's planted trees decide it, if
   nine in ten are of species decided one way (see "Second pass").
-- **Genera with no species row.** Twelve have only what a genus-level text, or what is planted, gives: Agathis,
-  Araucaria, Archontophoenix, Callitris, Cedrus, Cupressus, Hakea, Kunzea, Leptospermum, Malus, Myrsine and Tilia.
+- **Genera with no species row.** Ten have only what a genus-level text, or what is planted, gives: Avicennia,
+  Callitris, Cedrus, Cupressus, Hakea, Kunzea, Malus, Myrsine, Notelaea and Tilia. Agathis, Araucaria, Archontophoenix
+  and Leptospermum have species rows since the fourth pass.
 - **A genus text with a second source.** `cells.json` may give a genus an evergreen passage with a `second` source:
   another flora's genus page, AusTraits (every species of the genus it holds agrees) or, since the second pass, the Urban
   Tree Database's row for the genus. `malus` is deciduous so: VicFlora's "Deciduous large shrubs or small trees" and the
@@ -844,7 +1104,7 @@ colour, and the table already has a height for every species.
    windows differ and the weighted means also differ by at least half a month, with at least 100 flowering annotations
    (flowers) or 15 colour annotations (autumn) in each city.
 5. **Pooled months.** Bare and autumn months come from pooled genera, not from each species, as described above.
-6. **Size.** The file is 507 KB, 58 KB gzipped, because `src` quotes its sources at length. If the page should load less,
+6. **Size.** The file is 646 KB, 73 KB gzipped, because `src` quotes its sources at length. If the page should load less,
    a build step could strip `src` for the client; that is T's call.
 7. **Flowers that do not show.** The contract used to make `flower` null where the flowers do not show from a distance;
    since 5 December it is `{ months, colour }` for any tree a source says flowers, with `show` saying how much. The table
@@ -862,8 +1122,8 @@ this table. The rule is unchanged: `autumn_city_min` in `rules.json` is 15 annot
 
 ## Checked, and how
 
-- **Tests.** `tests/trait-table.test.ts` passes (17 tests). The whole suite passes in this worktree, merged with
-  `claude/natural-world-dataset-enrichment-905960` at 0384ffc and so with T's `tests/trees.test.ts`: 190 passed and 48
+- **Tests.** `tests/trait-table.test.ts` passes (19 tests). The whole suite passes in this worktree, merged with
+  `claude/natural-world-dataset-enrichment-905960` at 779b3a1 and so with T's `tests/trees.test.ts`: 198 passed and 48
   skipped (the baked-city tests, with no baked city here).
 - **Rebuild.** `build.py --check` rebuilds the table identically.
 - **Hand passages.** `build.py` checks every one against the cached text, and every form and bark word against
@@ -871,13 +1131,16 @@ this table. The rule is unchanged: `autumn_city_min` in `rules.json` is 15 annot
 - **Photographs.** I looked at each one and recorded any crop. For `show` I also painted each photograph's mask (blossom
   magenta, leaf green, the rest grey) and looked at it.
 - **What the second pass changed in the first version's rows** is listed under "What changed in the first version's
-  rows", from a diff of every row against f1c4c15's table.
+  rows", from a diff of every row against f1c4c15's table; what the fourth changed, under "What changed in the earlier
+  rows", from a diff against 779b3a1's.
 - **Problems.** `build.py --report` lists none for the committed table.
 
 ## Not checked; to look at by eye
 
-- I have not seen the table drawn on the page: there is no baked city here with T's tile changes. Nor `semi`, which T
-  is to draw; until then the page draws the four semi rows as it draws any null row, in leaf all year.
+- I have not seen the table drawn on the page: there is no baked city here with T's tile changes. The orchestrating
+  session reports `semi` live in both cities since `sydney` 59bc612; I have not seen it drawn.
+- Nor the bush with its new rows. Half of it now flecks white or cream in summer (see "Fourth pass"), and Christmas
+  bush and coachwood flower pink, from one AusTraits record that may describe the calyx after flowering.
 - Everything listed under "Check by eye" above.
 - In particular, the bare months rest on 28 annotations. A tree that is deciduous here goes bare June to August in both
   cities, which is probably early for Sydney's planes. The source gives nothing better.
