@@ -18,7 +18,7 @@
     "status": "baked",
     "tested": {
       "at": "2026-12-05",
-      "result": "Export 200, 31,821,592 bytes as cached (15 columns; the bake now asks for the 11 it reads, which also answer 200), 205,614 rows. Dropped: 42,110 listed twice in one file; 9,843 outside the map; 14 dead; 9 test record; 3 stump; the repeats are 835 places where one tree was entered again every day from 31 May to 23 June 2022, every attribute the same. 'botanicname' and 'commonname' read 'To Be Determined' on every row: the only name is 'description', botanical or common. Height 0 on 11,969 rows (not measured); canopy widths 0 on 203,479. Baked into Melbourne 8277e68cd9 on 5 December 2026 (workstream G; release/living-melbourne-city-8277e68cd9.tar, pinned in deploy/cities/melbourne.env)."
+      "result": "Export 200, 31,821,592 bytes as cached (15 columns; the bake now asks for the 11 it reads, which also answer 200), 205,614 rows. Dropped: 42,110 listed twice in one file; 9,843 outside the map; 14 dead; 9 test record; 3 stump; the repeats are 835 places where one tree was entered again every day from 31 May to 23 June 2022, every attribute the same. 'botanicname' and 'commonname' read 'To Be Determined' on every row: the only name is 'description', botanical or common. Height 0 on 11,969 rows (not measured); canopy widths 0 on 203,479. Baked into Melbourne a2ecdff0b5 on 5 December 2026 (workstream G; release/living-melbourne-city-a2ecdff0b5.tar, pinned in deploy/cities/melbourne.env)."
     },
     "limitations": "One name column mixing botanical names, common names and group words ('Eucalypt' 18,562, 'Kanooka' 11,092, 'Gum' 3,141): matched through names.csv, partly by other councils' pairs and by hand. Nine rows marked 'Testing' are dropped. No licence on the portal's terms page.",
     "replaces": [
@@ -46,7 +46,7 @@
     "status": "baked",
     "tested": {
       "at": "2026-12-05",
-      "result": "Both zips 200: street 8,340,037 bytes, open space 3,211,203 bytes, last-modified 2019-03-12 (the DBFs 2019-01-29). Shapefiles in GDA94 (EPSG:4283) with Lat and Long also as text fields. 193,295 rows; dropped: 34,641 removed; 840 listed twice in one file; 653 listed by two files. 536 rows typed 'TR-Street Tree Pla' are the 2018 planting programme (RRP2018, STIP2018), status Existing, and are kept. Baked into Melbourne 8277e68cd9 on 5 December 2026 (workstream G; release/living-melbourne-city-8277e68cd9.tar, pinned in deploy/cities/melbourne.env)."
+      "result": "Both zips 200: street 8,340,037 bytes, open space 3,211,203 bytes, last-modified 2019-03-12 (the DBFs 2019-01-29). Shapefiles in GDA94 (EPSG:4283) with Lat and Long also as text fields. 193,295 rows; dropped: 34,641 removed; 840 listed twice in one file; 653 listed by two files. 536 rows typed 'TR-Street Tree Pla' are the 2018 planting programme (RRP2018, STIP2018), status Existing, and are kept. Baked into Melbourne a2ecdff0b5 on 5 December 2026 (workstream G; release/living-melbourne-city-a2ecdff0b5.tar, pinned in deploy/cities/melbourne.env)."
     },
     "limitations": "A 2019 snapshot; height, canopy and trunk as classes ('06-10' m; open top class '>20' taken as 22.5 m); genus or species 'Not Specified' on many rows. The DBFs are 251 MB and 112 MB uncompressed (200-character fields), read inside the zip.",
     "replaces": [
@@ -74,7 +74,7 @@
     "status": "baked",
     "tested": {
       "at": "2026-12-05",
-      "result": "CSV 200, 7,212,083 bytes, last-modified 2019-03-01; 82,100 rows. Dropped: 3,470 vacant site; 221 stump; 101 dead; 53 do-not-plant site; 30 listed twice in one file; 11 listed by two files; 1 no position. Positions are MGA zone 55 eastings and northings, converted in the reader (checked against PROJ to 1e-8 degrees). Baked into Melbourne 8277e68cd9 on 5 December 2026 (workstream G; release/living-melbourne-city-8277e68cd9.tar, pinned in deploy/cities/melbourne.env)."
+      "result": "CSV 200, 7,212,083 bytes, last-modified 2019-03-01; 82,100 rows. Dropped: 3,470 vacant site; 221 stump; 101 dead; 53 do-not-plant site; 30 listed twice in one file; 11 listed by two files; 1 no position. Positions are MGA zone 55 eastings and northings, converted in the reader (checked against PROJ to 1e-8 degrees). Baked into Melbourne a2ecdff0b5 on 5 December 2026 (workstream G; release/living-melbourne-city-a2ecdff0b5.tar, pinned in deploy/cities/melbourne.env)."
     },
     "limitations": "No height in the open copy: heights come from Vicmap's measured points within 3 m, else from trunk class by species, else the genus median. Genus 'Unknown' on 9,798 rows. The 2021 ArcGIS copy with heights has no licence and is not read.",
     "replaces": [
@@ -102,7 +102,7 @@
     "status": "baked",
     "tested": {
       "at": "2026-12-05",
-      "result": "CSV 200, 8,191,674 bytes, last-modified 2019-11-10; 66,904 rows, survey dates 2008 to 2018. Dropped: 5,585 vacant site; 511 stump; 25 listed twice in one file. Baked into Melbourne 8277e68cd9 on 5 December 2026 (workstream G; release/living-melbourne-city-8277e68cd9.tar, pinned in deploy/cities/melbourne.env)."
+      "result": "CSV 200, 8,191,674 bytes, last-modified 2019-11-10; 66,904 rows, survey dates 2008 to 2018. Dropped: 5,585 vacant site; 511 stump; 25 listed twice in one file. Baked into Melbourne a2ecdff0b5 on 5 December 2026 (workstream G; release/living-melbourne-city-a2ecdff0b5.tar, pinned in deploy/cities/melbourne.env)."
     },
     "limitations": "Street trees only; height and trunk in classes (the open '15+m' taken as 17.5 m). The file carries house numbers and streets, which the reader does not keep.",
     "replaces": [
@@ -130,7 +130,7 @@
     "status": "baked",
     "tested": {
       "at": "2026-12-05",
-      "result": "CSV 200, 5,005,408 bytes, last-modified 2022-07-28; 46,432 rows, all inside the map; Windows-1252 where not ASCII. Height 0 on 2,050 rows (not measured), '25+' on 94. 'updated' runs 2009 to 2022, most in 2021. Baked into Melbourne 8277e68cd9 on 5 December 2026 (workstream G; release/living-melbourne-city-8277e68cd9.tar, pinned in deploy/cities/melbourne.env)."
+      "result": "CSV 200, 5,005,408 bytes, last-modified 2022-07-28; 46,432 rows, all inside the map; Windows-1252 where not ASCII. Height 0 on 2,050 rows (not measured), '25+' on 94. 'updated' runs 2009 to 2022, most in 2021. Baked into Melbourne a2ecdff0b5 on 5 December 2026 (workstream G; release/living-melbourne-city-a2ecdff0b5.tar, pinned in deploy/cities/melbourne.env)."
     },
     "limitations": "'planted' uses placeholders (1/01/1970 and the like) and is not carried. Common name 'X' on 565 rows means none.",
     "replaces": [
@@ -158,7 +158,7 @@
     "status": "baked",
     "tested": {
       "at": "2026-12-05",
-      "result": "GeoJSON 200, 22,371,189 bytes, last-modified 2023-10-12, temporal coverage 2020-08-27 to 2021-08-28; 59,259 point features, all with a botanical name (24 'Not Applicable', 6 'Mixed Planting'). Height 0 on 163. Baked into Melbourne 8277e68cd9 on 5 December 2026 (workstream G; release/living-melbourne-city-8277e68cd9.tar, pinned in deploy/cities/melbourne.env)."
+      "result": "GeoJSON 200, 22,371,189 bytes, last-modified 2023-10-12, temporal coverage 2020-08-27 to 2021-08-28; 59,259 point features, all with a botanical name (24 'Not Applicable', 6 'Mixed Planting'). Height 0 on 163. Baked into Melbourne a2ecdff0b5 on 5 December 2026 (workstream G; release/living-melbourne-city-a2ecdff0b5.tar, pinned in deploy/cities/melbourne.env)."
     },
     "limitations": "A 2020-21 snapshot.",
     "replaces": [
@@ -186,7 +186,7 @@
     "status": "baked",
     "tested": {
       "at": "2026-12-05",
-      "result": "CSV 200, 3,363,240 bytes, last-modified 2019-08-01; 20,782 rows, 'updated' 2016 on all but 31. Dropped: 15 stump; 7 listed twice in one file. Species are written with the genus abbreviated ('P. x acerifolia'), expanded by the reader. The significant-tree file (232 rows) is not read: its trees are panel text, not positions. Baked into Melbourne 8277e68cd9 on 5 December 2026 (workstream G; release/living-melbourne-city-8277e68cd9.tar, pinned in deploy/cities/melbourne.env)."
+      "result": "CSV 200, 3,363,240 bytes, last-modified 2019-08-01; 20,782 rows, 'updated' 2016 on all but 31. Dropped: 15 stump; 7 listed twice in one file. Species are written with the genus abbreviated ('P. x acerifolia'), expanded by the reader. The significant-tree file (232 rows) is not read: its trees are panel text, not positions. Baked into Melbourne a2ecdff0b5 on 5 December 2026 (workstream G; release/living-melbourne-city-a2ecdff0b5.tar, pinned in deploy/cities/melbourne.env)."
     },
     "limitations": "2019 snapshot (survey of 2016). Windows-1252 where not ASCII.",
     "replaces": [
@@ -214,7 +214,7 @@
     "status": "baked",
     "tested": {
       "at": "2026-12-05",
-      "result": "CSV 200, 23,214,808 bytes, last-modified 2018-09-08 ('Tree Inspection Data - 2018'); inspections 1999 to 2018, most 2014 to 2017. Dropped: 52,391 an earlier inspection of the same tree; 3,549 listed twice in one file; 1,057 outside the map; 758 dead; 672 removed; 424 stump; 40 vacant site. Height as a number on most rows and as a class ('5.1 - 10 m') on 6,463. Baked into Melbourne 8277e68cd9 on 5 December 2026 (workstream G; release/living-melbourne-city-8277e68cd9.tar, pinned in deploy/cities/melbourne.env)."
+      "result": "CSV 200, 23,214,808 bytes, last-modified 2018-09-08 ('Tree Inspection Data - 2018'); inspections 1999 to 2018, most 2014 to 2017. Dropped: 52,391 an earlier inspection of the same tree; 3,549 listed twice in one file; 1,057 outside the map; 758 dead; 672 removed; 424 stump; 40 vacant site. Height as a number on most rows and as a class ('5.1 - 10 m') on 6,463. Baked into Melbourne a2ecdff0b5 on 5 December 2026 (workstream G; release/living-melbourne-city-a2ecdff0b5.tar, pinned in deploy/cities/melbourne.env)."
     },
     "limitations": "2018 snapshot. Health 'Dead' trees are dropped with the removed and the stumps; 'Moribund' ones are kept.",
     "replaces": [
@@ -242,7 +242,7 @@
     "status": "baked",
     "tested": {
       "at": "2026-12-05",
-      "result": "Export 200, 29,307,250 bytes as cached (the whole city, 15 columns; the bake asks for the 12 it reads); data processed 2026-11-29; plant_year runs to 2026. Dropped: 188,900 outside the map; 284 no tree (NOTREE); 2 stump; 1 proposed. Baked into Melbourne 8277e68cd9 on 5 December 2026 (workstream G; release/living-melbourne-city-8277e68cd9.tar, pinned in deploy/cities/melbourne.env)."
+      "result": "Export 200, 29,307,250 bytes as cached (the whole city, 15 columns; the bake asks for the 12 it reads); data processed 2026-11-29; plant_year runs to 2026. Dropped: 188,900 outside the map; 284 no tree (NOTREE); 2 stump; 1 proposed. Baked into Melbourne a2ecdff0b5 on 5 December 2026 (workstream G; release/living-melbourne-city-a2ecdff0b5.tar, pinned in deploy/cities/melbourne.env)."
     },
     "limitations": "Only the Bellarine sliver is in the map. The whole file is fetched (one request) and cut to the map in the reader.",
     "replaces": [
@@ -270,7 +270,7 @@
     "status": "baked",
     "tested": {
       "at": "2026-12-05",
-      "result": "Zip 200, 1,131,781 bytes; TS6 holds 350 equations from trunk diameter to height (170 species, 17 regions); 76 species have one from the six regions used. The regions nearest Melbourne's climate are used, in order: Northern California Coast, Southern California Coast, Pacific Northwest, Sacramento Valley, Inland Valleys, Inland Empire; a prediction is kept inside the equation's 'Apps min' to 'Apps max'. Baked into Melbourne 8277e68cd9 on 5 December 2026 (workstream G; release/living-melbourne-city-8277e68cd9.tar, pinned in deploy/cities/melbourne.env)."
+      "result": "Zip 200, 1,131,781 bytes; TS6 holds 350 equations from trunk diameter to height (170 species, 17 regions); 76 species have one from the six regions used. The regions nearest Melbourne's climate are used, in order: Northern California Coast, Southern California Coast, Pacific Northwest, Sacramento Valley, Inland Valleys, Inland Empire; a prediction is kept inside the equation's 'Apps min' to 'Apps max'. Baked into Melbourne a2ecdff0b5 on 5 December 2026 (workstream G; release/living-melbourne-city-a2ecdff0b5.tar, pinned in deploy/cities/melbourne.env)."
     },
     "limitations": "US-grown trees; Melbourne's grow differently: on the councils' measured trees it reads about 2 m high at the median, against the councils' own fit by genus, which it is used after. Used only for a genus with no fit, where neither the council nor Vicmap gives a height.",
     "replaces": [

@@ -7,7 +7,8 @@ to a `Tree` (tree_inventory.py) or the reason the row is dropped (removed, dead,
 record). `TREES(geo, bounds)` reads them all from the cache, keeps what lies inside the map, names each tree through
 tools/bake/trees/names.csv, drops one of any pair that two files both list, and gives every tree a height: the council's
 measurement; the middle of its class; the nearest of Vicmap's measured tree points within a few metres (fetched once, only
-around the trees that need one, into .geo/melbourne/misc/vicmap-trees/); a fit of height on trunk diameter, genus by genus,
+around the trees that need one, into .geo/melbourne/misc/vicmap-trees/), unless the tree's own trunk and genus contradict
+it (plausible()); a fit of height on trunk diameter, genus by genus,
 from the councils that measured both; the USFS Urban Tree Database's equation from trunk diameter; the median of its genus
 among measured trees. All of that is done over the whole map, so that a tree's height does not depend on the box baked; only
 then are the trees cut to `bounds`. Only the councils' open files are read: none of the unlicensed copies.
@@ -329,6 +330,11 @@ LOWEST = 1.0                   # metres: Vicmap's lower points (1% under 0.3 m, 
 # equations; Geelong's are classes, and few
 FIT_FROM = ('port-phillip-trees-2022', 'glen-eira-trees-2021', 'yarra-trees-2019', 'wyndham-trees-2018')
 NO_DBH = ('casey-council-trees',)
+# Vicmap's point is doubted where the tree's own trunk contradicts it (the LiDAR often measured a taller crown above or beside
+# it: a magnolia under a plane): its height is taken only between BAND times the fit for that trunk and genus, and for a tree
+# with no trunk to go by, only up to the tallest 1% of its genus's trees in the fit. On the trees kept back from the fit these
+# made the heights nearest the councils' own (fit_check). A doubted point lends neither height nor crown; the next way is tried
+BAND = (0.5, 1.25)
 # how a tree's height is known, for `hsrc`: 0 the source's own (a number, or the middle of its class), 1 another survey's
 # measurement of that tree (Vicmap's point), 2 estimated (the fit, an equation or a median)
 HSRC = {'measured': 0, 'class': 0, 'vicmap': 1}
@@ -405,6 +411,15 @@ def vicmap_nearest(cache, points, near=NEAR):
     return out
 
 
+def plausible(v, dbh, fit):
+    """Whether Vicmap's height `v` (m) may stand for a tree whose trunk is `dbh` cm (None when not given or not believed) and
+    whose genus has `fit` (fit_heights; None when it has none): within BAND of the fit for that trunk, or for a tree with no
+    trunk, no taller than the tallest 1% of its genus's trees in the fit. With no fit for the genus, nothing contradicts it."""
+    if fit is None: return True
+    if dbh: p = fitted(fit, dbh); return BAND[0] * p <= v <= BAND[1] * p
+    return v <= fit[5]
+
+
 # ---- the table
 
 def build(geo=None, fetch=True, check=False):
@@ -437,9 +452,19 @@ def build(geo=None, fetch=True, check=False):
     trees = [trees[i] for i in keep]; src = [src[i] for i in keep]; nm = [nm[i] for i in keep]; gen = [gen[i] for i in keep]
 
     h = [t.h for t in trees]; how = [t.hhow for t in trees]; crown = [t.crown for t in trees]
+    # a fit of height on trunk diameter, genus by genus, from the councils that measured both
+    utd = utd_equations(os.path.join(misc, 'usfs-utd-RDS-2016-0005.zip'))
+    from cities.tree_inventory import binomial
+    def usfs(i):
+        for cand in (nm[i][0], binomial(trees[i].spelling) or ''):
+            eq = utd.get(cand.replace('×', 'x').lower())
+            if eq: return utd_height(eq, trees[i].dbh), cand.replace('×', 'x')
+        return None, None
+    fit_i = [i for i in range(len(trees)) if how[i] == 'measured' and COUNCILS[src[i]][0] in FIT_FROM and trees[i].dbh and gen[i]]
+    fits = fit_heights([(gen[i], trees[i].dbh, h[i]) for i in fit_i])
     # Vicmap's measured points, for the trees with no height of their own
     need = [i for i, v in enumerate(h) if v is None]
-    cache = os.path.join(misc, 'vicmap-trees'); asked = refused = 0; dist = collections.Counter()
+    cache = os.path.join(misc, 'vicmap-trees'); asked = refused = 0; dist = collections.Counter(); doubted = collections.Counter()
     if need:
         cells = cells_for([(trees[i].lon, trees[i].lat) for i in need])
         if fetch: asked = fetch_vicmap(cache, cells)
@@ -447,9 +472,12 @@ def build(geo=None, fetch=True, check=False):
             dist[math.ceil(m[0]) if m else 'none'] += 1
             if not m or m[0] > NEAR: continue
             if trees[i].planted and m[3] and trees[i].planted > m[3]: refused += 1; continue   # planted after the LiDAR flew
+            if not plausible(float(m[1]), trees[i].dbh if COUNCILS[src[i]][0] not in NO_DBH else None, fits.get(gen[i])):
+                doubted[COUNCILS[src[i]][0]] += 1; continue
             h[i], how[i] = float(m[1]), 'vicmap'
             if crown[i] is None and m[2]: crown[i] = 2 * float(m[2])
     vm = dict(cells=len(cells_for([(trees[i].lon, trees[i].lat) for i in need])) if need else 0, requests=asked, refused=refused,
+              doubted=dict(doubted),
               distance={str(k): v for k, v in sorted(dist.items(), key=lambda x: (isinstance(x[0], str), x[0]))})
     if check:
         # where a council measured a tree that lies in a fetched cell: Vicmap's height for the same tree, beside the council's
@@ -463,16 +491,6 @@ def build(geo=None, fetch=True, check=False):
             vm['check'] = dict(trees=len(meas), matched=len(pairs), median_difference=statistics.median(diff),
                                median_absolute=statistics.median(abs(d) for d in diff), within_2m=sum(abs(d) <= 2 for d in diff) / len(diff),
                                by=dict(collections.Counter(c for _, _, c in pairs)))
-    # a fit of height on trunk diameter, genus by genus, from the councils that measured both
-    utd = utd_equations(os.path.join(misc, 'usfs-utd-RDS-2016-0005.zip'))
-    from cities.tree_inventory import binomial
-    def usfs(i):
-        for cand in (nm[i][0], binomial(trees[i].spelling) or ''):
-            eq = utd.get(cand.replace('×', 'x').lower())
-            if eq: return utd_height(eq, trees[i].dbh), cand.replace('×', 'x')
-        return None, None
-    fit_i = [i for i in range(len(trees)) if how[i] == 'measured' and COUNCILS[src[i]][0] in FIT_FROM and trees[i].dbh and gen[i]]
-    fits = fit_heights([(gen[i], trees[i].dbh, h[i]) for i in fit_i])
     if check: vm['fit'] = fit_check(fit_i, trees, h, gen, usfs, vh)
     # the fit before the USFS's equations: on trees kept back from it the fit is nearer (fit_check)
     for i, t in enumerate(trees):
@@ -517,7 +535,8 @@ def build(geo=None, fetch=True, check=False):
 def fit_check(fit_i, trees, h, gen, usfs, vh, seed=20261205):
     """How well the fit holds on trees kept back from it: a fifth of the trees it is made from, drawn at random, predicted
     from a fit of the other four fifths, beside their genus's median among those four fifths, the USFS's equation where there
-    is one, and Vicmap's point within 3 m where one was fetched."""
+    is one, and Vicmap's point within 3 m where one was fetched: alone, and where plausible() lets it stand (else the fit;
+    and, as for a tree with no trunk, else the genus's median)."""
     test = set(random.Random(seed).sample(range(len(fit_i)), len(fit_i) // 5))
     train = [i for j, i in enumerate(fit_i) if j not in test]
     f80 = fit_heights([(gen[i], trees[i].dbh, h[i]) for i in train])
@@ -527,20 +546,27 @@ def fit_check(fit_i, trees, h, gen, usfs, vh, seed=20261205):
     def score(e):
         return dict(trees=len(e), median_absolute=statistics.median(abs(x) for x in e), within_2m=sum(abs(x) <= 2 for x in e) / len(e),
                     median_difference=statistics.median(e)) if e else None
-    e_fit, e_med, both_u, both_v = [], [], [[], []], [[], []]
+    e_fit, e_med, both_u, both_v, no_trunk = [], [], [[], []], [[], [], []], [[], [], []]
     for j, i in enumerate(fit_i):
         if j not in test or gen[i] not in f80: continue
         p = fitted(f80[gen[i]], trees[i].dbh) - h[i]; e_fit.append(p)
         if gen[i] in med: e_med.append(med[gen[i]] - h[i])
         u, _ = usfs(i)
         if u is not None: both_u[0].append(p); both_u[1].append(u - h[i])
-        if i in vh: both_v[0].append(p); both_v[1].append(vh[i] - h[i])
+        if i in vh:
+            v = vh[i]; both_v[0].append(p); both_v[1].append(v - h[i])
+            both_v[2].append((v if plausible(v, trees[i].dbh, f80[gen[i]]) else p + h[i]) - h[i])
+            if gen[i] in med:
+                no_trunk[0].append(v - h[i]); no_trunk[1].append((v if plausible(v, None, f80[gen[i]]) else med[gen[i]]) - h[i])
+                no_trunk[2].append(med[gen[i]] - h[i])
     # the fit of all the trees together beside the median of all, on the same kept-back trees
     every = fit_heights([('*', trees[i].dbh, h[i]) for i in train]).get('*'); allmed = statistics.median(h[i] for i in train)
     e_all = [(fitted(every, trees[i].dbh) - h[i], allmed - h[i]) for j, i in enumerate(fit_i) if j in test] if every else []
     return dict(made_from=len(fit_i), genera=len(f80), kept_back=len(test), fit=score(e_fit), genus_median=score(e_med),
                 fit_of_all=score([a for a, _ in e_all]), median_of_all=score([b for _, b in e_all]),
-                where_usfs=dict(fit=score(both_u[0]), usfs=score(both_u[1])), where_vicmap=dict(fit=score(both_v[0]), vicmap=score(both_v[1])))
+                where_usfs=dict(fit=score(both_u[0]), usfs=score(both_u[1])),
+                where_vicmap=dict(fit=score(both_v[0]), vicmap=score(both_v[1]), vicmap_where_plausible=score(both_v[2])),
+                where_vicmap_no_trunk=dict(vicmap=score(no_trunk[0]), vicmap_where_plausible=score(no_trunk[1]), genus_median=score(no_trunk[2])))
 
 
 def TREES(geo, bounds):

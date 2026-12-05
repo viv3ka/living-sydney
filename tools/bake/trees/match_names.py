@@ -26,10 +26,12 @@ A row of names.csv corrected by hand, its `how` beginning 'edited', is kept as i
 
 The common name is the Atlas's for the accepted taxon (not its genus's, nor a cultivar's label); for two genera, COMMON below;
 else, for a species, the one the councils give it most often, or the council's spelling where that is a common name; for a
-genus, the councils' common name where two in three of the trees they name agree on it. Requests: one a second
+genus, the councils' common name where two in three of the trees they name agree on it; and for a genus still without one,
+the name chosen in genus-common.csv, where GBIF's English names from the Catalogue of Life, ITIS or GRIN, or the species that
+makes up three quarters of the genus's trees named here, bear it out (genus_names). Requests: one a second
 at most to each service, each answer cached in <cache>/names/ala.json and gbif.json, a generic client name, nothing else sent.
 """
-import collections, csv, difflib, importlib, json, os, re, sys, time
+import collections, csv, difflib, importlib, json, os, re, sys, time, unicodedata
 B = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, B)
 from cities.tree_inventory import NAMES_CSV, NAMES_COLUMNS, NOT_A_NAME, binomial, clean, display, key
@@ -101,6 +103,59 @@ HAND = {
 
 # Common names for the genera whose name in the Atlas is a cultivar's or none at all
 COMMON = {'Pyrus': 'Pear', 'Lagerstroemia': 'Crepe Myrtle'}
+
+# Common names for genera that the Atlas and the councils leave without one, chosen by hand as an Australian would name them
+# (plane, not sycamore), each with where it came from: GBIF's English names from a source the wiki can carry (CARRIED), or
+# the name given here to the species that makes up three quarters of the genus's trees named to species
+GENUS_CSV = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'genus-common.csv')
+CARRIED = ('Catalogue of Life', 'Integrated Taxonomic Information System (ITIS)', 'GRIN Taxonomy')
+
+
+def vkey(s):
+    """A common name folded for comparison: its letters only, unaccented and in lower case, a plural's ending dropped."""
+    s = re.sub(r'[^a-z]', '', unicodedata.normalize('NFKD', s).casefold())
+    s = re.sub(r'(sh|ch|x|ss)es$', r'\1', s)
+    return re.sub(r'(?<!s)s$', '', s)
+
+
+def gbif_gives(name, answer):
+    """The sources the wiki can carry (CARRIED) among those that give `name` in English in a GBIF vernacularNames answer
+    ('Firewheel Tree' is given where a source gives 'Firewheels')."""
+    k = vkey(name); ks = {k, re.sub(r'tree$', '', k)}
+    return sorted({r.get('source') for r in answer.get('results', []) if r.get('language') == 'eng' and r.get('source') in CARRIED
+                   and vkey(r.get('vernacularName') or '') in ks})
+
+
+def dominant(counts):
+    """The species that makes up three quarters or more of a genus's trees named to species (`counts`, species -> trees),
+    at least five of them; else None."""
+    tot = sum(counts.values())
+    if tot < 5: return None
+    s, v = counts.most_common(1)[0]
+    return s if v * 4 >= tot * 3 else None
+
+
+def genus_names(gbif, final, count, path=GENUS_CSV):
+    """genus -> common name, from genus-common.csv, each row checked against where it says the name came from: GBIF's
+    English names for the genus from the sources it lists, all of them CARRIED; or the species it names, which must make up
+    three quarters of the genus's trees named to species here and be given that common name. A row that fails is not used,
+    and is said."""
+    if not os.path.exists(path): return {}
+    sp = collections.defaultdict(collections.Counter); spc = {}
+    for k, (rk, n, c, how) in final.items():
+        if rk == 'species' and n: sp[n.replace('× ', '').split()[0]][n] += count[k]; spc[n] = c
+    out = {}
+    for r in csv.DictReader(open(path, encoding='utf-8')):
+        g, c, frm = r['genus'], r['common'], r['from']
+        kind, _, what = frm.partition(':')
+        if kind == 'GBIF':
+            claimed = {x.strip() for x in what.split(';')}
+            ok = claimed <= set(CARRIED) and claimed <= set(gbif_gives(c, gbif.ask(f"species/{r['gbif_key']}/vernacularNames", limit=200)))
+        else:
+            ok = kind == 'species' and dominant(sp[g]) == what.strip() and spc.get(what.strip()) == c
+        if ok: out[g] = c
+        elif sp[g] or kind == 'GBIF': print('genus-common.csv: not used here:', g, c, frm, flush=True)
+    return out
 
 
 class Atlas:
@@ -371,6 +426,9 @@ def main(geo):
     for k in sorted(final, key=lambda k: (-count[k], k)):
         if final[k][1] and final[k][2]: one.setdefault(final[k][1], final[k][2])
     final = {k: (rk, n, one.get(n, c), how) for k, (rk, n, c, how) in final.items()}
+    # a genus still without one: genus-common.csv's name, where its source bears it out
+    gn = genus_names(gbif, final, count)
+    final = {k: (rk, n, c or (gn.get(n, '') if rk == 'genus' else ''), how) for k, (rk, n, c, how) in final.items()}
     atlas.save(); gbif.save()
     rows = {}
     if os.path.exists(NAMES_CSV):

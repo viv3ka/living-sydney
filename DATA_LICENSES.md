@@ -82,6 +82,12 @@ What gives a tree its height or its name, where its council does not:
   providers be acknowledged. For planted species the Atlas does not hold, the **GBIF Backbone Taxonomy**: GBIF Secretariat
   (2023), [doi:10.15468/39omei](https://doi.org/10.15468/39omei), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
   Only the names are kept, in `tools/bake/trees/names.csv`
+- Common names for 43 genera that neither the Atlas nor the councils name, from GBIF's vernacular names, each row of
+  `tools/bake/trees/genus-common.csv` naming its sources: the **Catalogue of Life** (Bánki et al. 2026, Catalogue of Life
+  Foundation, [doi:10.48580/dgyy9](https://doi.org/10.48580/dgyy9), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/));
+  the **Integrated Taxonomic Information System** (ITIS, [doi:10.5066/f7kh0kbk](https://doi.org/10.5066/f7kh0kbk)) and
+  **GRIN Taxonomy** (US National Plant Germplasm System, [doi:10.15468/ao14pp](https://doi.org/10.15468/ao14pp)), both
+  [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Only those three of GBIF's sources are read
 
 Boston, the upstream city (`tools/bake/cities/boston.py`):
 
