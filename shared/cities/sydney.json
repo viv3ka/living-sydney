@@ -43,7 +43,7 @@
     "UAE", "QTR", "ETD", "THY", "BAW", "UAL", "DAL", "AAL", "HAL", "ACA", "LAN",
     "AWK", "TMN", "FDX", "UPS", "GTI", "PAC", "CKS", "AHK", "SQC"
   ],
-  "form": "City form is OpenStreetMap and Overture footprints and heights on New South Wales’s 5 m elevation model, with the Opera House and Harbour Bridge modelled by hand",
+  "form": "City form is OpenStreetMap and Overture footprints and heights on New South Wales’s 5 m elevation model, with the Opera House, the Harbour Bridge and Luna Park’s face, towers and Ferris wheel modelled by hand",
   "blurb": "trains, buses, ferries and planes moving where they really are.",
   "searchHint": "Try “Opera House”, “Circular Quay”, “QFA”, “Route 333” or “tide”.",
   "credits": [
@@ -66,6 +66,7 @@
     { "name": "Circular Quay", "lat": -33.8611, "lon": 151.2108, "dist": 2000, "az": 0, "tilt": 34 },
     { "name": "Opera House", "lat": -33.8568, "lon": 151.2153, "dist": 1600, "az": 30, "tilt": 30 },
     { "name": "Harbour Bridge", "lat": -33.8523, "lon": 151.2108, "dist": 1900, "az": 300, "tilt": 26 },
+    { "name": "Luna Park", "lat": -33.84906, "lon": 151.21060, "dist": 280, "az": 15, "tilt": 13 },
     { "name": "The Rocks", "lat": -33.8599, "lon": 151.2088, "dist": 1500, "az": 330, "tilt": 38 },
     { "name": "Barangaroo", "lat": -33.8612, "lon": 151.2016, "dist": 1900, "az": 20, "tilt": 34 },
     { "name": "Darling Harbour", "lat": -33.8735, "lon": 151.1995, "dist": 2000, "az": 0, "tilt": 34 },

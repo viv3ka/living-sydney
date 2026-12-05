@@ -1,4 +1,5 @@
-"""Hand-built models of the Sydney landmarks that no open 3D source covers: the Opera House and the Harbour Bridge.
+"""Hand-built models of the Sydney landmarks that no open 3D source covers: the Opera House, the Harbour Bridge and the
+entrance to Luna Park.
 
 cities/sydney.py hands them to the bake as MODELS. Each is (name, kind, vertices, faces, style, tint), vertices in the local
 frame (x east, n north, z metres above mean sea level): the tuples i3s_split.py makes from an official city model, plus a
@@ -6,7 +7,8 @@ fixed style and tint. So the bake treats a landmark like an official mesh: it hi
 name for picking and keeps its form at every level of detail. Tints are read by web/src/engine/buildings.ts.
 
 Shapes follow published dimensions. Plan positions come from the NSW orthophoto and OpenStreetMap; profiles were fitted to
-photographs taken side-on. The bridge's pylons are taken from Bradfield's drawing of them.
+photographs taken side-on. The bridge's pylons are taken from Bradfield's drawing of them. Luna Park's sources, and which of
+its figures are published and which are read off photographs, are with its section below.
 """
 import math
 import numpy as np
@@ -301,4 +303,146 @@ def harbour_bridge():
     return [(nm, 'Bridge', *arch.outward(), 'structure', TINT['steel']), (nm, 'Bridge', *stone.outward(), 'structure', TINT['granite'])]
 
 
-def all_landmarks(): return opera_house() + harbour_bridge()
+# ------------------------------------------------------------------ Luna Park
+# The entrance at Milsons Point as rebuilt in 1995: the face between its two towers, the sunburst and the lettering over it,
+# and the Ferris wheel behind. Painted pieces, one for each colour (cities/painted.py). Measures are metres in the face's own
+# frame: u to the right of someone looking at it, w above the boardwalk, d out toward them from the line through the towers.
+#
+# Measured or published:
+#   place and facing  OpenStreetMap's outlines of the two towers (ways 1224972851 and 1224972852, each 3.9 m by 4.2 m, their
+#                     centres 13.2 m apart) and its node for the face (6880300931, direction 175): the face looks along
+#                     175 degrees, almost due south. NSW's orthophoto shows the same two squares, 4.7 m across at the plinth.
+#   towers            26 m: the park's Conservation Management Plan (GML Heritage, 2019, p. 111: "The 26m-high towers are
+#                     exact replicas of the original 1935 Art Deco design", "pinnacles based on the Chrysler Building"). The
+#                     State Heritage Register (SHR 01811) says 36 m, which photographs rule out: seen square on from the
+#                     harbour the spires stand twice the towers' spacing high, where 36 m would be 2.7 times.
+#   face              about 9 m wide, filling the gap between the towers (long given as 30 ft across), and "over 8m high" by
+#                     its maker, Natureworks; fibreglass on foam, finished January 1995, its expression Arthur Barton's (SHR).
+#   wheel             35 m to the top (Wikipedia, Parkz; the park's own page says 40 m) with 24 cars; it stands in the
+#                     enclosure OpenStreetMap maps (way 581526818), and shows as a full circle from the south-east.
+# Read off photographs, scaled by the towers' spacing, good to about half a metre: every level of a tower (plinth, striped
+# shaft, frieze, cornice, the niche stage and four shells of the spire), the sunburst's arch, the lettering, the wheel's axle
+# and rim, and where the eyes, brows, nose, lip and teeth sit. The photographs are on Wikimedia Commons: "Luna Park from
+# ferry" (2013), "Luna Park 2 (30728113756)" (2016), "Syd2007 Luna Park entrance 1" (2007), "1811 - Luna Park Precinct -
+# Entrance face and towers" (the register's own) and, for the lights, "Luna Park entrance Sydney" (2005) and "Luna Park Sydney
+# entrance at night" (2018). Colours are matched to them by eye. The face's swell, the nose and the cheeks are a likeness.
+LUNA_TOWERS = ((151.2105315, -33.849066), (151.210674, -33.8490555))   # centres of the west and east towers' outlines (lon, lat)
+LUNA_GROUND = 3.8                                                       # the boardwalk, in NSW's 5 m elevation model
+FACE_W, FACE_TOP, FACE_MID = 9.0, 11.2, 6.0      # the face fills the gap between the towers; its brow springs from FACE_MID
+FACE_DEPTH, FACE_BACK = 2.4, 0.6                 # how far the face swells out of the panel behind it, and where that panel stands
+LUNA_TOWER = 4.2                                 # a tower's shaft, square
+LUNA_STAGES = (3.2, 13.0, 15.2, 15.8, 17.0)      # tops of the plinth, the striped shaft, the frieze, the cornice and its crown of spikes
+# the spire: the stage with the niche and the four shells above it, each (springing, crown, half width); then the needle's tip
+LUNA_SHELLS, LUNA_TIP = [(15.8, 20.2, 1.95), (19.4, 22.0, 1.85), (21.7, 23.8, 1.43), (23.6, 25.1, 1.11), (25.0, 26.0, .76)], 28.4
+LUNA_ARCH = (13.6, 15.3)                         # the sunburst's arch: its springing on the towers and its crown
+LUNA_LETTERS = {'L': [[(0, 1), (0, 0), (.72, 0)]], 'U': [[(0, 1), (0, .22), (.2, 0), (.6, 0), (.8, .22), (.8, 1)]], 'N': [[(0, 0), (0, 1), (.8, 0), (.8, 1)]],
+                'A': [[(0, 0), (.4, 1), (.8, 0)], [(.17, .36), (.63, .36)]], 'P': [[(0, 0), (0, 1), (.58, 1), (.8, .84), (.8, .6), (.58, .44), (0, .44)]],
+                'R': [[(0, 0), (0, 1), (.58, 1), (.8, .84), (.8, .6), (.58, .44), (0, .44)], [(.36, .44), (.8, 0)]], 'K': [[(0, 0), (0, 1)], [(.8, 1), (0, .4)], [(.3, .62), (.8, 0)]]}
+# the wheel: the centre of its enclosure (lon, lat), the bearing its plane runs along, its axle and rim above the boardwalk, its cars
+LUNA_WHEEL, WHEEL_AXLE, WHEEL_RIM, WHEEL_CARS = (151.210087, -33.848650, 45.0), 20.5, 14.2, 24
+LUNA_PAINT = dict(cream='#f0dba0', navy='#25407f', teal='#2f8f9a', orange='#dc6a30', bulb='#ffb648', coral='#e0707c', aqua='#9ad6cc', red='#cf2a25', glass='#fff6dc',
+                  white='#ecebe3', ochre='#d9a441', gold='#efc75a', sun='#e98a2a', window='#3466b4', skin='#f1b89e', blush='#e2707e', lip='#c9201c', tooth='#f6f2e4',
+                  dark='#241a1d', brow='#261a17', shade='#b39aa4', iris='#2a6cbc', pupil='#101014', nostril='#7a3a33', letter='#e2382f', back='#3a4254',
+                  yellow='#f0c22e', green='#3f9a4e', blue='#2f64b8')
+
+
+def luna_face(u, w):
+    """How far the face stands out of its panel at (u, w): a half cylinder up to the eyes and a dome above, with the nose
+    and the cheeks raised on it."""
+    u, w = np.asarray(u, 'f8'), np.asarray(w, 'f8'); bump = lambda cu, cw, a, b, h: h * np.sqrt(np.clip(1 - ((u - cu) / a) ** 2 - ((w - cw) / b) ** 2, 0, 1))
+    head = FACE_DEPTH * np.sqrt(np.clip(1 - (u / (FACE_W / 2 + .05)) ** 2 - (np.maximum(w - FACE_MID, 0) / (FACE_TOP - FACE_MID + .05)) ** 2, 0, 1))
+    return FACE_BACK + head + bump(0, 5.45, .95, 1.0, .95) + bump(0, 6.5, .5, 1.7, .5) + bump(-2.7, 4.95, 1.35, 1.2, .32) + bump(2.7, 4.95, 1.35, 1.2, .32)
+
+
+def luna_park():
+    from shapely.geometry import Polygon, LineString, box
+    from shapely import union_all
+    from cities.painted import Paint, Wall, ellipse, DARK
+    W = Wall.between(*LUNA_TOWERS, LUNA_GROUND); p = Paint(); C = lambda k, light=None: p(LUNA_PAINT[k], light)
+    sq = lambda h, c=(0, 0): [(c[0] - h, c[1] - h), (c[0] + h, c[1] - h), (c[0] + h, c[1] + h), (c[0] - h, c[1] + h)]
+    arch = lambda u, w, a, h, n=7: Polygon([(u - a, w), (u + a, w)] + [(u + a * math.cos(t), w + h - a + a * math.sin(t)) for t in np.linspace(0, np.pi, n)])
+    # ---- the towers, alike on all four faces
+    h = LUNA_TOWER / 2; PLINTH, SHAFT, FRIEZE, CORNICE, CROWN = LUNA_STAGES
+    for side in (-1, 1):
+        T = W.moved(u=side * W.half)
+        T.prism(C('navy'), sq(h + .2), -1.5, PLINTH - .5); T.prism(C('teal'), sq(h + .2), PLINTH - .5, PLINTH); T.prism(C('cream'), sq(h), PLINTH, FRIEZE)
+        T.prism(C('ochre'), sq(h + .2), FRIEZE, CORNICE); T.prism(C('navy'), sq(h + .2), CORNICE, CROWN, taper=.93)
+        for S in (T.moved(turn=90 * k) for k in range(4)):
+            S.box(C('coral'), -1.8, 1.8, SHAFT, FRIEZE - .15, h - .3, h + .12)
+            for u in (-1.15, 0, 1.15):                                      # three strips a face, a row of bulbs down each and a drop over it
+                S.box(C('orange'), u - .22, u + .22, PLINTH + .3, SHAFT - .1, h - .3, h + .12); S.box(C('bulb', True), u - .08, u + .08, PLINTH + .4, SHAFT - .2, h - .3, h + .24)
+                S.relief(C('aqua'), ellipse(u, (SHAFT + FRIEZE) / 2, .22, .68, 6), h + .24, h - .3)
+            for k, (z0, z1, a) in enumerate(LUNA_SHELLS):                   # a shell on each face of each stage, rimmed with bulbs
+                S.relief(C('glass', True), arch(0, z0, a + .16, z1 - z0 + .16), a * .9 + .06, a * .9 - .35); S.relief(C('white' if k else 'cream'), arch(0, z0, a, z1 - z0), a * .9 + .18, a * .9 - .35)
+            d = LUNA_SHELLS[0][2] * .9 + .18; S.relief(C('ochre'), arch(0, CROWN + .1, .78, 2.5), d + .12, d - .2); S.relief(C('window'), arch(0, CROWN + .2, .5, 2.15), d + .24, d - .2)
+        for cu in (-1, 1):
+            for cd in (-1, 1):                                              # a lantern hung on each corner of the cornice
+                c = (cu * (h + .25), cd * (h + .25))
+                T.prism(C('red'), sq(.1, c), FRIEZE - .8, FRIEZE, taper=4.2); T.prism(C('glass', True), sq(.42, c), FRIEZE, CROWN); T.prism(C('red'), sq(.52, c), CROWN, CROWN + 1.1, taper=0)
+        for k, (z0, z1, a) in enumerate(LUNA_SHELLS): T.prism(C('white' if k else 'cream'), sq(a * .9), z0, z1 - .45 * a)
+        T.prism(C('white'), sq(.3), LUNA_SHELLS[-1][1] - .5, LUNA_TIP, taper=0)
+    # ---- the sunburst: a blue panel arched between the towers, the rays fanning over it from the brow
+    g = FACE_W / 2; z0, z1 = LUNA_ARCH; R = (g * g + (z1 - z0) ** 2) / (2 * (z1 - z0)); t0 = math.asin(g / R)
+    top = lambda u: z1 - R + math.sqrt(R * R - u * u)
+    panel = Polygon([(-g, -1.5), (g, -1.5)] + [(R * math.sin(t), z1 - R + R * math.cos(t)) for t in np.linspace(t0, -t0, 17)])
+    W.relief(C('navy'), panel, FACE_BACK, -.5); W.relief(C('back', DARK), panel, -.5, -.65)
+    brow = ellipse(0, FACE_MID, g, FACE_TOP - FACE_MID, 40); inside = panel.buffer(-.28)
+    W.relief(C('sun', True), ellipse(0, FACE_MID, g + .5, FACE_TOP - FACE_MID + .55, 40).difference(brow).intersection(box(-g, FACE_MID + .6, g, 99)).intersection(inside), FACE_BACK + .14, FACE_BACK - .3)
+    rays = []
+    for t in np.radians(np.linspace(10, 170, 23)):
+        c, k = math.cos(t), math.sin(t); b = np.array([(g + .3) * c, FACE_MID + (FACE_TOP - FACE_MID + .35) * k])
+        seg = LineString([b, b + np.array([c, k]) * 12]).intersection(inside)
+        if seg.geom_type != 'LineString' or seg.is_empty: continue
+        n = np.array([-k, c]) * .3; rays.append(Polygon([b - n, b + n, seg.coords[-1]]))
+    W.relief(C('gold', True), union_all(rays).intersection(inside), FACE_BACK + .26, FACE_BACK - .3)
+    # ---- LUNA PARK, standing on the arch
+    hgt, wid, gap = 1.75, .72, .19; x = -(8 * wid + 6 * gap + .5) / 2
+    for word in ('LUNA', 'PARK'):
+        for ch in word:
+            base = top(x + wid / 2) + .12
+            strokes = union_all([LineString([(x + a * wid, base + b * hgt) for a, b in st]).buffer(.11, cap_style='square', join_style='mitre') for st in LUNA_LETTERS[ch]])
+            W.relief(C('letter', True), strokes, FACE_BACK - .1, FACE_BACK - .4); x += wid + gap
+        x += .5 - gap
+    # ---- the face, everything on it following its surface
+    F = luna_face; on = lambda lift: (lambda u, w: F(u, w) + lift); G = .5
+    smile = lambda u: 2.95 + .8 * (u / 3.3) ** 2                              # the lower edge of the upper lip
+    us = np.linspace(-3.3, 3.3, 15)
+    mouth = Polygon([(-2.9, -1.5), (2.9, -1.5), (3.0, 2.8)] + [(u, smile(u)) for u in us[::-1]] + [(-3.0, 2.8)])
+    skin = union_all([box(-g, -1.5, g, FACE_MID), ellipse(0, FACE_MID, g, FACE_TOP - FACE_MID, 40)]).difference(mouth)
+    W.relief(C('skin'), skin, F, FACE_BACK - .3, G, mirror=True)
+    W.box(C('dark', DARK), -3.05, 3.05, -1.5, 3.5, FACE_BACK - .3, FACE_BACK + .55)                        # the way in, deep in the mouth
+    lip = Polygon([(u, smile(u)) for u in us] + [(3.62, 4.25)] + [(u, 3.85 + .32 * (u / 3.3) ** 2) for u in us[::-1]] + [(-3.62, 4.25)])
+    W.relief(C('lip'), lip, on(.34), on(-.3), G, mirror=True)
+    for k in range(-6, 7):                                                    # thirteen teeth, each flat, hung under the lip
+        u = k * .47; d = float(F(u, smile(u))); W.relief(C('tooth', True), box(u - .2, smile(u) - .7, u + .2, smile(u) + .12).buffer(-.07).buffer(.07, quad_segs=1), d + .14, d - .25)
+    for e in (-1, 1):
+        W.relief(C('blush'), ellipse(e * 2.75, 4.9, 1.05, .88, 18), on(.12), on(-.2), G)
+        W.relief(C('nostril'), ellipse(e * .42, 4.62, .23, .14, 8), on(.12), on(-.2), G)
+        eye = ellipse(e * 1.9, 7.55, 1.0, .7, 18)
+        W.relief(C('shade'), ellipse(e * 1.9, 7.55, 1.24, .92, 20), on(.12), on(-.2), G); W.relief(C('glass', True), eye, on(.24), on(-.2), G)
+        W.relief(C('brow'), ellipse(e * 1.9, 7.6, 1.1, .8, 18).difference(ellipse(e * 1.9, 7.42, 1.3, .8, 18)), on(.36), on(-.2), G)          # the lashes' line
+        W.relief(C('iris', True), ellipse(e * 1.9, 7.5, .47, .47, 14), on(.36), on(-.2), G); W.relief(C('pupil'), ellipse(e * 1.9, 7.5, .2, .2, 8), on(.48), on(-.2), G)
+        W.relief(C('brow'), LineString([(e * .95, 8.95), (e * 1.5, 9.4), (e * 2.2, 9.5), (e * 3.05, 9.05)]).buffer(.21, quad_segs=2), on(.14), on(-.2), G)
+    luna_wheel(p)
+    return p.models('Luna Park')
+
+
+def luna_wheel(p):
+    """The Ferris wheel: two rims on spokes between a pair of legs, and a car hung at every joint."""
+    from cities.painted import Wall
+    lon, lat, along = LUNA_WHEEL; W = Wall(lon, lat, along + 90, LUNA_GROUND); C = lambda k, light=None: p(LUNA_PAINT[k], light)
+    n = WHEEL_CARS; th = np.pi / 2 + np.arange(n) * 2 * np.pi / n; ru, rw = WHEEL_RIM * np.cos(th), WHEEL_AXLE + WHEEL_RIM * np.sin(th); m = C('white')
+    for d in (-1.1, 1.1):
+        for k in range(n):
+            j = (k + 1) % n; m.beam(W.P(ru[k], rw[k], d), W.P(ru[j], rw[j], d), W.N, .3, .3)
+            if k % 2 == 0: m.beam(W.P(0, WHEEL_AXLE, d * .5), W.P(ru[k], rw[k], d), W.N, .22, .22)
+            m.beam(W.P(ru[k] * .55, WHEEL_AXLE + (rw[k] - WHEEL_AXLE) * .55, d), W.P(ru[j] * .55, WHEEL_AXLE + (rw[j] - WHEEL_AXLE) * .55, d), W.N, .16, .16)   # the inner ring
+        for u in (-6.5, 6.5): C('red').beam(W.P(u, -1.5, d * 2.6), W.P(0, WHEEL_AXLE, d * 1.5), W.N, .55, .55)                                                       # legs
+    W.box(m, -.7, .7, WHEEL_AXLE - .7, WHEEL_AXLE + .7, -1.7, 1.7)
+    for k in range(n):
+        m.beam(W.P(ru[k], rw[k], -1.1), W.P(ru[k], rw[k], 1.1), W.U if abs(np.cos(th[k])) < .7 else UP, .2, .2)
+        W.box(C(('red', 'yellow', 'green', 'blue')[k % 4]), ru[k] - .75, ru[k] + .75, rw[k] - 2.1, rw[k] - 1.2, -.8, .8); W.box(m, ru[k] - .85, ru[k] + .85, rw[k] - .55, rw[k] - .35, -.9, .9)
+        for u in (-.7, .7): m.beam(W.P(ru[k] + u, rw[k] - 1.2, 0), W.P(ru[k] + u, rw[k] - .5, 0), W.N, .1, .1)
+
+
+def all_landmarks(): return opera_house() + harbour_bridge() + luna_park()
