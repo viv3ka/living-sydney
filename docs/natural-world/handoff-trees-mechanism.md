@@ -122,11 +122,12 @@ never every frame. Every form has its own shape (`open` gums lumpy, with sparse 
 its bark colour up close and a haze from afar. A tree with no row is drawn from the city's default mix by its setting:
 hashed from its position, so the same tree draws the same at every load, and still representative.
 
-Blossom follows the contract's `flower.show` (`BLOSSOM` in `species.ts`). A `"mass"` (a jacaranda) colours the whole crown:
-clusters up close that blend to the flower's colour from afar, and a bare tree in flower keeps its crown. Any other
-flowering tree, `"some"` or no `show` at all, shows round dots of its flower's colour up close, about a tenth of the crown
-at full bloom, and from afar moves the crown's colour a tenth of the way toward the flower's at most, so that a gum in
-flower stays a green tree with a pale cast.
+Blossom follows the contract's `flower.show` (`BLOSSOM` in `species.ts`). A `"mass"` (a jacaranda) colours the whole
+crown: clusters up close that blend to the flower's colour from afar, and a bare tree in flower keeps its crown. Any
+other flowering tree, `"some"` or no `show` at all, shows round dots of its flower's colour up close, about a tenth of
+the crown at full bloom, and from afar moves the crown's colour a tenth of the way toward the flower's at most, as the
+eye sees it, so that a gum in flower stays a green tree with a pale cast. As the dots shrink toward a pixel they thin to
+the tint's light, and the tint takes over from them: see "The blossom from afar".
 
 **Semi-deciduous rows** (the contract's `semi`, S's proposal of 5 December for the Chinese elm). A row may give
 `"semi": { "months": [6, 7, 8] }`, or a plain list, with `cities` as the other month cells have; the page reads it as
@@ -1104,6 +1105,100 @@ case:
 
 The hooks' tile in `tests/fixtures/trees-hooks/` was written again with the new trees.
 
+## The blossom from afar (5 December 2026)
+
+The Sydney session baked the whole city with F's pools (`c9d40c528a`). It found Lane Cove's bush pale on 5 December, a
+third of its crowns being angophoras in flower, and olive again by 20 January. The orchestrating session read this as a
+hump in the middle distance: flecks blurring into a pale crown before the far tint took over. It asked that the blossom
+of a tree that is not a `mass` never read stronger at any distance than its far tint, and that a jacaranda and a flame
+tree stay as they are.
+
+### What was wrong
+
+There was no hump. The crowns were measured on the Sydney bake at Lane Cove (`#-5552,-8685,d,20,50`, 2 pm). They were
+viewed from 200, 400, 700, 1,200 and 2,000 m on 5 December and 20 January. Each frame was drawn as it is, with the
+blossom off, with flecks at every distance and with the far tint at every distance, and once more as a mask of the
+flowering crowns. The crowns' colour rose from 200 m to 400 m and then held flat to 2 km. From 400 m out, every crown in
+flower was drawn wholly in the far tint, since a pixel there spans more than the 0.2 m at which the tint had taken over.
+The pale hillside at 700 m was the far tint itself.
+
+That tint was the fault. It mixed a tenth of the flower's light into the crown's. But a tenth of the light of a cream
+flower over a dark green crown is far more than a tenth of the way as the eye sees it. The crowns were measured against
+the same crowns drawn wholly in the flower's colour. The tint moved them 21% of the way there. The flecks themselves,
+which cover about a tenth of a crown at full bloom, moved them 8 to 9%. Those flecks are the tenth the page promised.
+
+### The change
+
+`trees.ts` now draws a tree in flower that is not a `mass` in three steps:
+
+- **From afar,** its crown moves `BLOSSOM.some.far` (0.1) of the way toward the flower's colour in display values, not
+  in light: the two colours are mixed after raising each to 1/2.2 and the result taken back. For a cream flower over the
+  table's greens, that adds 3 to 7% of the flower's light, not 10%. The shader calls that share `k`.
+- **Up close,** its dots are as they were: a dot in 0.48 of the cells of a grid 16 by 26 by 16 across the crown, which
+  covers about a tenth of it.
+- **As the dots shrink** from three pixels to one, fewer are drawn, until their light is `k` too. Between 0.6 and 1.2 of
+  the grid's cells to a pixel, the tint then takes over from them. Both ramps are counted in cells to a pixel (`cpp`,
+  taken where every fragment of a quad takes the same path), not in metres, so a large crown keeps its dots further off
+  than a small one. `k` is held to the dots' own light, so the dots up close never give less than the tint from afar.
+
+`BLOSSOM.dot` (0.2) is the share of the flower's light the dots give for each unit of that 0.48. Each dot is a ball of
+radius √0.14 in its cell, so on the crown's faces it covers 0.217 of the cell, mixed 0.92 to the flower's colour. The
+shader's arithmetic, sampled over the near crown's faces, gives 0.104 of a crown covered at full bloom. A `mass`, a
+jacaranda or a flame tree, takes the same path as before, word for word.
+
+### Before and after
+
+The flowering crowns' mean colour, in sRGB, over the pixels the mask marks, eroded by 2 px. After each colour, the share
+of the way their light moved toward the flower's (luminance, in linear light, which is how the eye averages dots too
+small to see), from the same crowns with no blossom.
+
+| Lane Cove | no blossom | 5 Dec, before | 5 Dec, after | 20 Jan, after |
+|---|---|---|---|---|
+| 200 m | (111, 132, 63) | (125, 141, 83), 0.067 | (120, 138, 74), 0.053 | (112, 132, 64), 0.005 |
+| 700 m | (116, 136, 66) | (136, 147, 97), 0.083 | (124, 141, 79), 0.043 | (116, 135, 66), 0.000 |
+| 2 km | (120, 139, 70) | (140, 151, 100), 0.086 | (132, 146, 88), 0.048 | (120, 139, 70), 0.000 |
+
+At 400 m the share went from 0.082 to 0.049, and at 1,200 m from 0.085 to 0.048. The angophoras' months end with
+December, so on 20 January their crowns are the olive of crowns with no blossom, before and after alike.
+
+At Royal Park (`#-1500,-2500,d,20,50`), on G's full bake of Melbourne (`8b737dd5cc`), the river red gums flower in
+December, January and February, so they are in flower on both days:
+
+| Royal Park | no blossom | 5 Dec, before | 5 Dec, after | 20 Jan, before | 20 Jan, after |
+|---|---|---|---|---|---|
+| 200 m | (94, 114, 70) | (99, 117, 75), 0.020 | (97, 116, 73), 0.012 | (101, 119, 78), 0.012 | (100, 118, 76), 0.008 |
+| 700 m | (93, 122, 57) | (108, 129, 76), 0.043 | (100, 125, 65), 0.023 | (114, 132, 83), 0.056 | (104, 128, 69), 0.030 |
+| 2 km | (105, 130, 69) | (118, 136, 87), 0.046 | (116, 137, 81), 0.036 | (123, 140, 91), 0.051 | (117, 138, 83), 0.030 |
+
+The share is the crowns' own, before or after, against those crowns with no blossom; on 20 January it is measured
+against January's crowns with no blossom.
+
+**What reads at each distance.** At 700 m, Lane Cove's flowering crowns were whole pale crowns and are now olive crowns
+with fine cream flecks. At 2 km the bush is close to its January colour. Up close the dots are as they were. The crowns
+read no paler in the middle distance than from afar (at 400 m, 0.049 against 0.048, the same within the measure, and the
+crowns in view differ from one distance to the next). Mostly they read a little fainter there: 0.043 at 700 m against
+0.048 at 2 km at Lane Cove, and at Royal Park in December 0.023 to 0.024 at 700 m and 1,200 m against 0.036 at 2 km. The
+thinned dots' light is matched to the tint's before the light and the grade, and after the grade a bright dot gives a
+little less than its share. The dots up close at 200 m (0.053) give slightly more light than the tint (0.048), as the
+dots of a tenth of the crown should.
+
+**The jacarandas and the flame trees.** Two views of the Sydney bake hold both trees: jacarandas around `-2107,3738` and
+flame trees around `-107,4027`. Each was shot from 200 m and 700 m on 5 December, before and after. The crowns of `mass`
+rows, a jacaranda's and a flame tree's, have the same mean colour before and after, to a tenth of a level in 255. For
+example, the jacarandas at 200 m are (110.6, 98.7, 149.9) before and (110.6, 98.8, 150.0) after; the few pixels that
+differ lie at the edges, which sway between frames.
+
+**What was not measured.** The frame's cost. The shader now takes two derivatives for every tree fragment and six powers
+for each fragment of a crown in flower that is not a `mass`. This is likely too little to see, but it was not timed. A
+phone at 3× was not looked at either. There a pixel spans less, so the dots last further off before they thin.
+
+**Tests.** `tests/trees.test.ts` checks that the `mass` path is the old one, word for word. It checks that `BLOSSOM.dot`
+is the share a ball of radius √0.14 fills, mixed 0.92. It checks that the dots up close give about a tenth of the
+flower's light. For every flowering row of the table that is not a `mass`, it works out `k` as the shader does. It
+requires `k` to lie between 3 and 7% for a cream flower, and never above the dots' own light. The harness, the shot
+lists, the masks' arithmetic and the before-and-after sheets are in the orchestrating session's notes folder,
+`trees-perf-harness/blossom/`.
+
 ## Where the contract bends, and why
 
 1. **Two additions to the bytes the contract left to T.** `c` keeps each tree's crown width, which `TREES` already hands
@@ -1176,6 +1271,8 @@ The hooks' tile in `tests/fixtures/trees-hooks/` was written again with the new 
   Sydney's tree tiles). A council tree under a crown from the air, beyond 3 m, replaces it, one crown to a tree (5,582
   crowns in the box of central Melbourne, 20,446 in the whole map). The contract's paragraph states the rule but not the
   one-to-one matching or the tree already used at 3 m; both are under "Where the contract bends", 16 and 17.
+- **The Sydney session:** the pale bush of `c9d40c528a` is mended in the page alone; the city needs no rebake. A city
+  shipped with the page as it was keeps the strong far tint until the page with this change goes out with it.
 - **The module's name.** The hook's module was `tools/bake/trees.py`, beside G's folder `tools/bake/trees/` (its scripts and
   `names.csv`). `import trees` found the module only while the folder had no `__init__.py`; one added there would have
   silently replaced the hook with an empty package and broken the bake. On 5 December the module became
