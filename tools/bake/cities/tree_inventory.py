@@ -295,3 +295,10 @@ def dedupe(trees, srcs, genera, prio, metres=2.0):
                     lose = j if prio[i] >= prio[j] else i
                     drop[lose] = 'listed by two files'; across += 1
     return drop, across, within
+
+
+def cut(t, bounds):
+    """The trees of `t` (the contract's arrays, by name) inside `bounds`, (south, west, north, east)."""
+    S, W, N, E = bounds
+    ok = [S <= la <= N and W <= lo <= E for lo, la in zip(t['lon'], t['lat'])]
+    return {k: v[ok] if hasattr(v, 'shape') else [x for x, o in zip(v, ok) if o] for k, v in t.items()}

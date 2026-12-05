@@ -104,3 +104,6 @@ def tidal(n, td): return td == 'yes' or (td != 'no' and n in TIDAL)
 DECKS = [(-33.8523, 151.2108, 620, 53),   # Sydney Harbour Bridge, 49 m clearance
          (-33.8690, 151.1858, 420, 31),   # Anzac Bridge, 27 m
          (-33.8414, 151.1474, 320, 45)]   # Gladesville Bridge, 41 m
+# The council's own trees, as the tree contract asks (docs/NATURAL_WORLD_PLAN.md): the City of Sydney's open inventory, read,
+# named and given heights in cities/sydney_trees.py, which fetches it into the cache itself (a paged layer, not one file)
+from cities.sydney_trees import TREE_SOURCES, TREES

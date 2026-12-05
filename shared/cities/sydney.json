@@ -47,7 +47,10 @@
   "blurb": "trains, buses, ferries and planes moving where they really are.",
   "searchHint": "Try “Opera House”, “Circular Quay”, “QFA”, “Route 333” or “tide”.",
   "credits": [
-    "City form: © ", ["OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"], ", Overture Maps Foundation. Aircraft: ",
+    "City form: © ", ["OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"], ", Overture Maps Foundation. Trees: ",
+    ["the City of Sydney's tree inventory", "https://data.cityofsydney.nsw.gov.au/datasets/cityofsydney::trees"], " (CC BY 4.0), changed: cleaned and named, with a few heights estimated; names matched by the ",
+    ["Atlas of Living Australia", "https://www.ala.org.au/"], " (Australian Plant Census) and the ", ["GBIF Backbone Taxonomy", "https://doi.org/10.15468/39omei"],
+    " (CC BY 4.0); a genus's common name from the ", ["Catalogue of Life", "https://doi.org/10.48580/dgyy9"], " (CC BY 4.0) and GRIN Taxonomy (CC0). Aircraft: ",
     ["adsb.fi", "https://adsb.fi/"], " and ", ["adsb.lol", "https://adsb.lol/"], " (ODbL). Weather: ", ["Open-Meteo", "https://open-meteo.com/"],
     " (CC BY 4.0). Transit and roads: ", ["Transport for NSW", "https://opendata.transport.nsw.gov.au/"], " and ", ["Live Traffic NSW", "https://www.livetraffic.com/"], " (CC BY 4.0). Fire and flood warnings: © State of New South Wales (",
     ["NSW Rural Fire Service", "https://www.rfs.nsw.gov.au/"], ", ", ["NSW State Emergency Service", "https://www.ses.nsw.gov.au/"], "; CC BY 4.0). Electricity: ", ["AEMO", "https://aemo.com.au/"], ". Science: ", ["iNaturalist", "https://www.inaturalist.org/"], ", CelesTrak, IODA, RIPE NCC. Sea: NOAA CoastWatch, normals from ", ["BRAN2020", "https://research.csiro.au/bluelink/global/reanalysis/"],
@@ -103,11 +106,11 @@
     { "name": "Lake Burragorang", "lat": -33.9695, "lon": 150.4224, "hi": 60 }
   ],
   "season": {
-    "note": "A tree with no trait row is drawn from this mix, by where it stands; the mix is a way of drawing, not a claim about any tree. The street and park weights are the City of Sydney inventory's seven commonest species, by count (docs/natural-world/research-plants.md, section 2.1); the park's fig and the bush weights are representative. The grass curve is set by hand, a little drier in late summer, until measured greenness replaces it (the plan's workstream E).",
+    "note": "A tree with no trait row is drawn from this mix, by where it stands; the mix is a way of drawing, not a claim about any tree, and its weights are representative, not counted. No survey gives the mix of trees across the map: the one open inventory, the City of Sydney's, covers one council's streets and parks, and its planes and jacarandas lent to every unsurveyed tree from Katoomba to Bondi would bare a fifth of them in July and turn one in eleven purple from October to December. So the street and park mix holds only evergreen trees whose blossom is not a mass (brush box, broad-leaved paperbark, water gum, spotted gum and Sydney red gum; in parks the Moreton Bay fig as well), and the seasons' spectacle appears only where a tree is observed: the council's inventory draws its planes and jacarandas where they stand. The bush weights are representative. The grass curve is set by hand, a little drier in late summer, until measured greenness replaces it (the plan's workstream E).",
     "grass": [0.86, 0.84, 0.88, 0.93, 0.95, 0.94, 0.92, 0.91, 0.93, 0.95, 0.93, 0.89],
     "mix": {
-      "any": { "lophostemon-confertus": 4478, "platanus-x-hispanica": 3564, "melaleuca-quinquenervia": 3454, "tristaniopsis-laurina": 1913, "jacaranda-mimosifolia": 1559, "corymbia-maculata": 1528, "angophora-costata": 1361 },
-      "park": { "lophostemon-confertus": 4478, "platanus-x-hispanica": 3564, "melaleuca-quinquenervia": 3454, "tristaniopsis-laurina": 1913, "jacaranda-mimosifolia": 1559, "corymbia-maculata": 1528, "angophora-costata": 1361, "ficus-macrophylla": 1500 },
+      "any": { "lophostemon-confertus": 2, "melaleuca-quinquenervia": 2, "tristaniopsis-laurina": 2, "corymbia-maculata": 2, "angophora-costata": 2 },
+      "park": { "lophostemon-confertus": 2, "melaleuca-quinquenervia": 2, "tristaniopsis-laurina": 2, "corymbia-maculata": 2, "angophora-costata": 2, "ficus-macrophylla": 1 },
       "bush": { "eucalyptus": 6, "angophora-costata": 2, "corymbia": 1, "melaleuca": 1 }
     }
   }

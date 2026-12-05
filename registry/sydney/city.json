@@ -110,27 +110,27 @@
     "name": "City of Sydney trees",
     "provider": "City of Sydney",
     "category": "Geodata",
-    "docs": "https://data.cityofsydney.nsw.gov.au/",
-    "endpoint": "https://services1.arcgis.com/cNVyNtjGVZybOQWZ/arcgis/rest/services/Trees/FeatureServer/0/query?where=1%3D1&outFields=*&outSR=4326&f=geojson",
-    "dataType": "Tree points: species, common name, height, canopy width, DBH, age, status",
-    "coverage": "City of Sydney LGA only (park and street trees)",
+    "docs": "https://data.cityofsydney.nsw.gov.au/datasets/cityofsydney::trees",
+    "endpoint": "https://services1.arcgis.com/cNVyNtjGVZybOQWZ/arcgis/rest/services/Trees/FeatureServer/0/query (paged 2,000 at a time in OBJECTID order, outSR 4326, f=geojson; the bake asks only for the fields it reads)",
+    "dataType": "Tree points: TreeType (Street Tree, Park Tree), SpeciesName, CommonName, TreeHeight (m), TreeCanopyNS (m, the north-south spread), Tree_Status, Tree_Age, DBH_in_cm",
+    "coverage": "City of Sydney LGA only: 49,582 trees (35,417 street, 14,165 park), all inside the map; 49,564 kept after de-duplication",
     "auth": "none",
     "pricing": "free",
-    "rateLimit": "2,000 records per page",
-    "updateFrequency": "Frequent (last edit ~2026-12-01)",
-    "license": "CC BY 4.0 (hub item licence)",
+    "rateLimit": "2,000 records per page; the whole layer in 25 requests",
+    "updateFrequency": "Frequent (the Hub record last modified 2026-12-04)",
+    "license": "CC BY 4.0: the layer's own licence field links https://creativecommons.org/licenses/by/4.0/ as 'Creative Commons Attribution 4.0 International License', its access information reads 'City of Sydney', and the Hub record gives CC-BY-4.0 (read again 5 December 2026); attribute City of Sydney",
     "class": "static",
-    "status": "verified",
+    "status": "baked",
     "tested": {
-      "at": "2026-12-03",
-      "result": "count 49,589; sample: Araucaria bidwillii 23 m, canopy 8 m"
+      "at": "2026-12-05",
+      "result": "25 requests, 49,582 features (15,813,202 bytes as cached), every one a point with a species name, a height, a canopy spread and a trunk, Tree_Status 'Tree' throughout. Heights and spreads in whole metres for 98.7% and 99.2% of trees; slips of 812 m and 134 m (heights) and 4,438 cm, 1,004 cm and 435 cm (trunks) refused. 18 trees listed twice dropped. Heights: 49,562 the council's own, 2 fitted from trunk. Names: 48,881 trees to a species, 662 to a genus, 21 to nothing. Baked into Sydney 61f277cc13 on 5 December 2026 (workstream F; release/living-sydney-city-61f277cc13.tar, pinned in deploy/cities/sydney.env)."
     },
-    "limitations": "One LGA of ~30 in the box; no other council inventory found quickly. NSW Greater Sydney canopy 2024/25 is CC BY-NC-ND (see separate record)",
+    "limitations": "One council of the many the map crosses; outside it every street and park tree is the bake's own, drawn from the city's representative mix. The layer's metadata does not say how heights and spreads were measured; whole metres suggest an arborist's estimate at inspection. The spread is north-south only, read as the crown's diameter. Its Tree Species List (CC BY-SA), significant-tree register and street-tree master plan are not read. NSW Greater Sydney canopy 2024/25 is CC BY-NC-ND (see separate record)",
     "replaces": [
       "bprd-trees"
     ],
     "match": "equivalent",
-    "adapterWork": "Paged ArcGIS query to CSV/GeoJSON; feed species/height into tree placement inside the LGA"
+    "adapterWork": "Bake: tools/bake/cities/sydney_trees.py fetches it (fetch_cos) and reads it (one feature to one tree or a reason to drop it), names each tree through tools/bake/trees/names.csv and hands it to the bake as observed (the tree contract, docs/NATURAL_WORLD_PLAN.md), its height as the council's own (hsrc 0)"
   },
   {
     "id": "elvis-nsw-dem-1m",
