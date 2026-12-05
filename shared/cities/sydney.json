@@ -48,7 +48,10 @@
   "searchHint": "Try “Opera House”, “Circular Quay”, “QFA”, “Route 333” or “tide”.",
   "credits": [
     "City form: © ", ["OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"], ", Overture Maps Foundation. Trees: ",
-    ["the City of Sydney's tree inventory", "https://data.cityofsydney.nsw.gov.au/datasets/cityofsydney::trees"], " (CC BY 4.0), changed: cleaned and named, with a few heights estimated; names matched by the ",
+    ["the City of Sydney's tree inventory", "https://data.cityofsydney.nsw.gov.au/datasets/cityofsydney::trees"], " (CC BY 4.0), changed: cleaned and named, with a few heights estimated. In the bush, each tree's likely species, estimated: ",
+    ["the State Vegetation Type Map", "https://datasets.seed.nsw.gov.au/dataset/nsw-state-vegetation-type-map"], " and the ",
+    ["BioNet Vegetation Classification", "https://www.environment.nsw.gov.au/topics/animals-and-plants/biodiversity/nsw-bionet/about-bionet-vegetation-classification"],
+    " (© NSW Department of Climate Change, Energy, the Environment and Water, CC BY 4.0), changed: the map traced to a grid and each plant community's trees weighted from its survey plots. Names matched by the ",
     ["Atlas of Living Australia", "https://www.ala.org.au/"], " (Australian Plant Census) and the ", ["GBIF Backbone Taxonomy", "https://doi.org/10.15468/39omei"],
     " (CC BY 4.0); a genus's common name from the ", ["Catalogue of Life", "https://doi.org/10.48580/dgyy9"], " (CC BY 4.0) and GRIN Taxonomy (CC0). Aircraft: ",
     ["adsb.fi", "https://adsb.fi/"], " and ", ["adsb.lol", "https://adsb.lol/"], " (ODbL). Weather: ", ["Open-Meteo", "https://open-meteo.com/"],
