@@ -46,10 +46,11 @@ void main(){
   vec4 A=FA[sty], B=FB[sty], C=FC[sty], D=FD[sty]; vSty.y=D.w;
   float R=rad*.96, fork=A.x*H, b0=A.y*H, e, k, tw=clamp(A.z*R,.07,1.2);
   if(C.w<.5&&D.y<.5&&A.y>0.){
-    ${'' /* a broadleaf's crown: lower on a young tree, and no deeper than about its width (the less, the broader its form), so
-          that a tall narrow gum carries its clumps at the top of a bare trunk rather than strung down it, and a spreading
-          crown is broader than it is deep */}
-    float sc=mix(.55,1.,smoothstep(5.,15.,H)), d; fork*=sc; b0*=sc; d=max(H-1.9*R/wid-b0,0.); fork+=d; b0+=d; }
+    ${'' /* a broadleaf's crown: lower and fuller on a young tree, so that a young gum is not a disc on a stick, and no deeper
+          than about its width (the less, the broader its form), so that a tall narrow gum carries its clumps at the top of
+          a bare trunk rather than strung down it, and a spreading crown is broader than it is deep */}
+    float sc=mix(.55,1.,smoothstep(5.,15.,H)), y=1.-smoothstep(6.,16.,H), d; fork*=sc; b0*=sc; C.xy*=1.+.22*y; C.z*=1.+.2*y;
+    d=max(H-1.9*R/wid-b0,0.); fork+=d; b0+=d; }
   float band=max(H-b0,.5);
   vec3 base=I.xyz*.0625, q, N, cc=vec3(0.,b0+band*.5,0.), cr=vec3(R,band*.5+.01,R); vec3 P=position; vImp=vec4(0.,0.,0.,sheen); vY=1.;
   if(wood){
@@ -57,6 +58,9 @@ void main(){
           the fork to its clump's centre, inside the clump; a form whose limbs do not show draws them as nothing at the fork */}
     vec3 a0=vec3(0.,-.3,0.), a1=vec3(0.,fork,0.); float w0=tw, w1=tw*.7;
     if(pt>=${LIMB}){ vec4 c=clump(pt-${LIMB},B,C,r,I.xyz,R,b0,band,e,k); a0=a1; a1=c.xyz; w0=tw*.7*.62*A.w; w1=0.; }
+    ${'' /* from afar the trunk is one triangle as wide at its foot as up close and twice as tall, its tip in the crown where the
+          limbs would be */}
+    else if(P.y>1.5) a1.y=min(fork*2.+.3,max(fork,H*.92))*.5-.15;
     vec3 a=mix(a0,a1,P.y), ax=normalize(a1-a0+vec3(0.,1e-4,0.)), v=eye((modelMatrix*vec4(base+a,1.)).xyz), sd=cross(ax,v);
     sd=dot(sd,sd)>1e-6?normalize(sd):vec3(1.,0.,0.); vec3 vp=v-ax*dot(v,ax); vp=dot(vp,vp)>1e-6?normalize(vp):sd;
     q=a+sd*mix(w0,w1,P.y)*P.x; N=normalize(vp+sd*P.x*.9); vY=pt>=${LIMB}?.35:.3*P.y;
@@ -194,7 +198,7 @@ export function treeGeometry(detail: number): THREE.BufferGeometry {
     for (let i = 0; i < 3; i++) add(LIMB + i, [[-1, 0, 0], [1, 0, 0], [0, 1, 0]], [[0, 1, 2]]);
     const ico = icosahedron(); for (let j = 0; j < 4; j++) add(CLUMP + j, ico.verts, ico.tris);
   } else {
-    add(0, [[-1, 0, 0], [1, 0, 0], [0, 1, 0]], [[0, 1, 2]]);
+    add(0, [[-1, 0, 0], [1, 0, 0], [0, 2, 0]], [[0, 1, 2]]);
     for (let j = 0; j < 4; j++) add(FAR + j, [[-Math.sqrt(3), -1, 0], [Math.sqrt(3), -1, 0], [0, 2, 0]], [[0, 1, 2]]);
   }
   const r = new THREE.BufferGeometry(); r.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); r.setAttribute('part', new THREE.Float32BufferAttribute(part, 1)); r.setIndex(index); return r;
