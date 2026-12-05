@@ -1,5 +1,7 @@
 """Write tools/bake/trees/names.csv for a city's council trees: each council's spelling to the accepted botanical name and a
-common name, with how the match was made. One table for both cities; rows of the other city's spellings are kept.
+common name, with how the match was made. One table for both cities, added to and not replaced: rows of the other city's
+spellings are kept, a spelling the other city's councils also use keeps its row as it stands (only its sources grow), and
+an accepted name already in the table keeps its common name and a hybrid's ×, so a second city adds rows and changes none.
 
   CITY=melbourne python tools/bake/trees/match_names.py .geo/melbourne
 
@@ -394,8 +396,15 @@ def main(geo):
         v = clean(d.get('vernacularName') or '') if r and r[0] == rk else ''      # the genus's common name is not the species'
         if re.search(r"'[A-Z]", v) or v.startswith('The '): v = ''                  # a cultivar's label, or "The Quince" for Pyrus
         final[k] = (rk, display(n), COMMON.get(display(n), v), how)
-    # a name the Atlas spells without the × of a hybrid named elsewhere here (Platanus hispanica, Prunus blireana) is that hybrid
-    hyb = {f[1].replace('× ', ''): f[1] for f in final.values() if ' × ' in f[1]}
+    # the table as it stands: a row the other city's councils share is kept (only its sources grow)
+    rows = {}
+    if os.path.exists(NAMES_CSV):
+        for r in csv.DictReader(open(NAMES_CSV, encoding='utf-8')): rows[key(r['spelling'])] = r
+    ours = {c[0] for c in mod.COUNCILS}
+    kept = {k for k in final if k in rows and set(rows[k]['sources'].split()) - ours}
+    # a name the Atlas spells without the × of a hybrid named elsewhere here or in the table (Platanus hispanica, Prunus
+    # blireana) is that hybrid
+    hyb = {n.replace('× ', ''): n for n in [f[1] for f in final.values()] + [r['name'] for r in rows.values()] if ' × ' in n}
     final = {k: (f[0], hyb.get(f[1], f[1]), f[2], f[3]) for k, f in final.items()}
     # where the Atlas has no common name for a species, the one the councils give it most often, else the council's spelling
     # where that is itself a common name ('American Elm', 'Nashi', 'Tibetan Cherry, Prunus serrula'); for a genus, which the
@@ -422,20 +431,24 @@ def main(geo):
                 return max((g for g in gc[n] if re.sub(r'[\s\-]+', '', g.casefold()) == top), key=lambda g: gc[n][g])
         return ''
     final = {k: (rk, n, c or councils(rk, n, k), how) for k, (rk, n, c, how) in final.items()}
-    one = {}
+    final.update({k: (rows[k]['rank'], rows[k]['name'], rows[k]['common'], rows[k]['how']) for k in kept})
+    # an accepted name the table already holds keeps its common name there
+    one, had = {}, collections.defaultdict(collections.Counter)
+    for k, r in rows.items():
+        if r['name'] and r['common'] and k not in final: had[r['name']][r['common']] += 1
+    for k in kept:
+        if rows[k]['name'] and rows[k]['common']: had[rows[k]['name']][rows[k]['common']] += 1
+    for n, c in had.items(): one[n] = sorted(c.items(), key=lambda x: (-x[1], x[0]))[0][0]
     for k in sorted(final, key=lambda k: (-count[k], k)):
         if final[k][1] and final[k][2]: one.setdefault(final[k][1], final[k][2])
-    final = {k: (rk, n, one.get(n, c), how) for k, (rk, n, c, how) in final.items()}
+    final = {k: (rk, n, c if k in kept else one.get(n, c), how) for k, (rk, n, c, how) in final.items()}
     # a genus still without one: genus-common.csv's name, where its source bears it out
     gn = genus_names(gbif, final, count)
-    final = {k: (rk, n, c or (gn.get(n, '') if rk == 'genus' else ''), how) for k, (rk, n, c, how) in final.items()}
+    final = {k: (rk, n, c or (gn.get(n, '') if rk == 'genus' and k not in kept else ''), how) for k, (rk, n, c, how) in final.items()}
     atlas.save(); gbif.save()
-    rows = {}
-    if os.path.exists(NAMES_CSV):
-        for r in csv.DictReader(open(NAMES_CSV, encoding='utf-8')): rows[key(r['spelling'])] = r
     for k, (rk, n, c, how) in final.items():
         old = rows.get(k, {}).get('sources', '').split()
-        if rows.get(k, {}).get('how', '').startswith('edited'):    # corrected in names.csv by hand: kept as it stands
+        if k in kept or rows.get(k, {}).get('how', '').startswith('edited'):    # shared, or corrected by hand: kept as it stands
             rows[k]['sources'] = ' '.join(sorted(set(old) | srcs[k])); continue
         rows[k] = dict(spelling=spell[k].most_common(1)[0][0], name=n, common=c, rank=rk, how=how,
                        sources=' '.join(sorted(set(old) | srcs[k])))

@@ -36,6 +36,13 @@ Sydney (`tools/bake/cities/sydney.py`):
   Nothing is traced from anyone's 3D model or 3D tiles. Each file lists its sources and says which figures are estimates
 - Route shapes: Transport for NSW timetables (GTFS), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) under the
   [Open Data Hub Terms](https://opendata.transport.nsw.gov.au/data-licence); credit Transport for NSW
+- Trees inside the City of Sydney (`tools/bake/cities/sydney_trees.py`; each tree's panel names the council): City of Sydney,
+  [Trees](https://data.cityofsydney.nsw.gov.au/datasets/cityofsydney::trees), the council's street and park trees with their
+  species, height, canopy spread and trunk, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) by the layer's own
+  licence field (read 5 December 2026), which credits "City of Sydney" and asks no wording of its own. The trees are changed:
+  18 listed twice are dropped, names are matched to accepted names by the sources listed under Melbourne below, and the few
+  heights the council gives beyond any tree's are estimated (`docs/natural-world/handoff-sydney-trees.md`). Nothing is read
+  from the City's Tree Species List (CC BY-SA), its register of significant trees or its street tree master plan
 
 Melbourne (`tools/bake/cities/melbourne.py`). Its city form is credited in its About panel (`credits` in
 `shared/cities/melbourne.json`): © OpenStreetMap contributors and the Overture Maps Foundation (ODbL), the City of Melbourne's

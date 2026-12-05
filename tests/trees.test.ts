@@ -66,6 +66,14 @@ describe('tree tiles', () => {
     expect(rows.size).toBeGreaterThan(1);
     expect(Array.from(sp.instances(t, undefined, q))).toEqual(Array.from(kind));
   });
+  // decided 5 December 2026: one council's planes and jacarandas are not lent to the whole region (shared/cities/sydney.json)
+  it.runIf(CITY.id === 'sydney')('draws Sydney\'s unsurveyed street and park trees in leaf all year and never a mass of blossom', () => {
+    const mix = CITY.season!.mix;
+    for (const s of ['any', 'park'] as const) for (const k of Object.keys(mix[s] ?? {})) {
+      const r = row(k); expect(r, k).toBeTruthy(); expect(r.evergreen, k).toBe(true);
+      for (let m = 1; m <= 12; m++) { const l = look(r, at(m, 15), 'sydney'); expect(l.leaf, `${k} in month ${m}`).toBe(1); expect(l.mass, `${k} in month ${m}`).toBe(false); }
+    }
+  });
 });
 
 describe('seasons of each tree', () => {

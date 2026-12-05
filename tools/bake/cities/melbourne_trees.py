@@ -20,7 +20,7 @@ No personal detail is carried: of each row only its place, its names and its mea
 import collections, datetime, json, math, os, random, re, statistics, sys, time
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from cities.tree_inventory import (Tree, rows_csv, rows_dbf, num, middle, clean, key, load_names, genus, utd_equations, utd_height,
-                                   dedupe, fit_heights, fitted, NOT_A_NAME)
+                                   dedupe, fit_heights, fitted, cut, NOT_A_NAME)
 
 UA = {'User-Agent': 'open-data-client/1.0'}
 
@@ -578,13 +578,6 @@ def TREES(geo, bounds):
     out = cut(t, bounds)
     print('trees from councils', len(out['lon']), 'of', len(t['lon']), 'in the map;', dict(rep['heights']), flush=True)
     return out
-
-
-def cut(t, bounds):
-    """The trees of `t` (the contract's arrays, by name) inside `bounds`, (south, west, north, east)."""
-    S, W, N, E = bounds
-    ok = [S <= la <= N and W <= lo <= E for lo, la in zip(t['lon'], t['lat'])]
-    return {k: v[ok] if hasattr(v, 'shape') else [x for x, o in zip(v, ok) if o] for k, v in t.items()}
 
 
 if __name__ == '__main__':
