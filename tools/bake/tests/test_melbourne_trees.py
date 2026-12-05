@@ -4,7 +4,7 @@ runs it with the rest)."""
 import csv, io, json, math, os, struct, sys, tempfile, unittest, zipfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 from cities import melbourne_trees as mt
-from cities.tree_inventory import (Tree, binomial, clean, display, key, middle, num, rows_dbf, text, trait_key, utd_height, dedupe,
+from cities.tree_inventory import (Tree, binomial, clean, display, key, middle, num, rows_dbf, text, trait_key, utd_height, dedupe, fit_heights, fitted,
                                    NOT_A_NAME, load_names)
 
 
@@ -245,10 +245,24 @@ class Pieces(unittest.TestCase):
             self.assertEqual(got, [{'Status': 'Existing', 'Genus': 'Eucalyptus', 'Lat': '-37.76'}, {'Status': 'Removed', 'Genus': 'Acacia', 'Lat': '-37.75'}])
         finally: os.unlink(f.name)
 
-    def test_trees_container(self):
-        t = mt.Trees(*[[i] for i in range(8)])
-        lon, lat, h, crown, name, common, basis, src = t
-        self.assertEqual((lon, src, t.h, t['crown'], list(t.keys())[:2]), ([0], [7], [2], [3], ['lon', 'lat']))
+    def test_cut(self):
+        t = dict(lon=[144.95, 145.2, 144.96], lat=[-37.81, -37.81, -37.9], h=[5, 6, 7], src=[0, 1, 2], hsrc=[0, 1, 2])
+        self.assertEqual(mt.cut(t, (-37.86, 144.88, -37.79, 144.99)), dict(lon=[144.95], lat=[-37.81], h=[5], src=[0], hsrc=[0]))
+
+    def test_hsrc(self):
+        self.assertEqual([mt.HSRC.get(w, 2) for w in ('measured', 'class', 'vicmap', 'fit', 'usfs', 'genus median')], [0, 0, 1, 2, 2, 2])
+
+    def test_fit_heights(self):
+        # height = 1.5 x diameter^0.6, every tenth tree's diameter in millimetres by mistake; and a genus with too few trees
+        pairs = [('Ulmus', d * (10 if d % 10 == 0 else 1), 1.5 * d ** 0.6) for d in range(5, 105)] + [('Ginkgo', 20, 5)] * 10
+        f = fit_heights(pairs)
+        self.assertEqual(list(f), ['Ulmus'])
+        a, b, d1, d99, h1, h99 = f['Ulmus']
+        self.assertAlmostEqual(b, 0.6, places=6); self.assertAlmostEqual(math.exp(a), 1.5, places=6)
+        self.assertAlmostEqual(fitted(f['Ulmus'], 40), 1.5 * 40 ** 0.6, places=6)
+        self.assertAlmostEqual(fitted(f['Ulmus'], 5000), h99)                 # held inside what was measured
+        self.assertAlmostEqual(fitted(f['Ulmus'], 0.1), h1)
+        self.assertEqual(fit_heights([('Acer', 30, 9)] * 80), {})         # one diameter only: no line
 
 
 class Matching(unittest.TestCase):

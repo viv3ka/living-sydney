@@ -25,7 +25,7 @@
       "cos-trees"
     ],
     "match": "partial",
-    "adapterWork": "Bake: tools/bake/cities/melbourne_trees.py reads it (one row to one tree or a reason to drop it), names each tree through tools/bake/trees/names.csv and hands it to the bake as observed (the tree contract, docs/NATURAL_WORLD_PLAN.md). Inside the map after drops and de-duplication: 153,635 trees. Heights: 142,768 measured, 6,341 vicmap, 33 usfs, 3,763 genus median, 730 median of all."
+    "adapterWork": "Bake: tools/bake/cities/melbourne_trees.py reads it (one row to one tree or a reason to drop it), names each tree through tools/bake/trees/names.csv and hands it to the bake as observed (the tree contract, docs/NATURAL_WORLD_PLAN.md). Inside the map after drops and de-duplication: 153,635 trees. Heights: 142,768 measured, 6,341 vicmap, 3,796 genus median, 730 median of all."
   },
   {
     "id": "brimbank-trees-2019",
@@ -53,7 +53,7 @@
       "cos-trees"
     ],
     "match": "partial",
-    "adapterWork": "Bake: tools/bake/cities/melbourne_trees.py reads it (one row to one tree or a reason to drop it), names each tree through tools/bake/trees/names.csv and hands it to the bake as observed (the tree contract, docs/NATURAL_WORLD_PLAN.md). Inside the map after drops and de-duplication: 157,161 trees. Heights: 128,273 class, 13,184 vicmap, 1,817 usfs, 10,334 genus median, 3,553 median of all."
+    "adapterWork": "Bake: tools/bake/cities/melbourne_trees.py reads it (one row to one tree or a reason to drop it), names each tree through tools/bake/trees/names.csv and hands it to the bake as observed (the tree contract, docs/NATURAL_WORLD_PLAN.md). Inside the map after drops and de-duplication: 157,161 trees. Heights: 128,273 class, 13,184 vicmap, 11,752 fit, 1 usfs, 398 genus median, 204 fit of all, 3,349 median of all."
   },
   {
     "id": "hobsons-bay-trees-2019",
@@ -81,7 +81,7 @@
       "cos-trees"
     ],
     "match": "partial",
-    "adapterWork": "Bake: tools/bake/cities/melbourne_trees.py reads it (one row to one tree or a reason to drop it), names each tree through tools/bake/trees/names.csv and hands it to the bake as observed (the tree contract, docs/NATURAL_WORLD_PLAN.md). Inside the map after drops and de-duplication: 78,213 trees. Heights: 33,039 vicmap, 5,541 usfs, 34,019 genus median, 5,614 median of all."
+    "adapterWork": "Bake: tools/bake/cities/melbourne_trees.py reads it (one row to one tree or a reason to drop it), names each tree through tools/bake/trees/names.csv and hands it to the bake as observed (the tree contract, docs/NATURAL_WORLD_PLAN.md). Inside the map after drops and de-duplication: 78,213 trees. Heights: 33,039 vicmap, 35,612 fit, 8 usfs, 3,940 genus median, 224 fit of all, 5,390 median of all."
   },
   {
     "id": "manningham-street-trees",
@@ -137,7 +137,7 @@
       "cos-trees"
     ],
     "match": "partial",
-    "adapterWork": "Bake: tools/bake/cities/melbourne_trees.py reads it (one row to one tree or a reason to drop it), names each tree through tools/bake/trees/names.csv and hands it to the bake as observed (the tree contract, docs/NATURAL_WORLD_PLAN.md). Inside the map after drops and de-duplication: 46,426 trees. Heights: 44,378 measured, 169 vicmap, 2 usfs, 1,877 genus median."
+    "adapterWork": "Bake: tools/bake/cities/melbourne_trees.py reads it (one row to one tree or a reason to drop it), names each tree through tools/bake/trees/names.csv and hands it to the bake as observed (the tree contract, docs/NATURAL_WORLD_PLAN.md). Inside the map after drops and de-duplication: 46,426 trees. Heights: 44,378 measured, 169 vicmap, 17 fit, 1,862 genus median."
   },
   {
     "id": "glen-eira-trees-2021",
@@ -165,7 +165,7 @@
       "cos-trees"
     ],
     "match": "partial",
-    "adapterWork": "Bake: tools/bake/cities/melbourne_trees.py reads it (one row to one tree or a reason to drop it), names each tree through tools/bake/trees/names.csv and hands it to the bake as observed (the tree contract, docs/NATURAL_WORLD_PLAN.md). Inside the map after drops and de-duplication: 59,245 trees. Heights: 59,070 measured, 29 vicmap, 3 usfs, 141 genus median, 2 median of all."
+    "adapterWork": "Bake: tools/bake/cities/melbourne_trees.py reads it (one row to one tree or a reason to drop it), names each tree through tools/bake/trees/names.csv and hands it to the bake as observed (the tree contract, docs/NATURAL_WORLD_PLAN.md). Inside the map after drops and de-duplication: 59,245 trees. Heights: 59,070 measured, 29 vicmap, 15 fit, 129 genus median, 2 median of all."
   },
   {
     "id": "yarra-trees-2019",
@@ -249,7 +249,7 @@
       "cos-trees"
     ],
     "match": "partial",
-    "adapterWork": "Bake: tools/bake/cities/melbourne_trees.py reads it (one row to one tree or a reason to drop it), names each tree through tools/bake/trees/names.csv and hands it to the bake as observed (the tree contract, docs/NATURAL_WORLD_PLAN.md). Inside the map after drops and de-duplication: 4,633 trees. Heights: 4,565 measured, 5 class, 53 genus median, 10 median of all."
+    "adapterWork": "Bake: tools/bake/cities/melbourne_trees.py reads it (one row to one tree or a reason to drop it), names each tree through tools/bake/trees/names.csv and hands it to the bake as observed (the tree contract, docs/NATURAL_WORLD_PLAN.md). Inside the map after drops and de-duplication: 4,633 trees. Heights: 4,565 measured, 5 class, 52 fit, 1 genus median, 10 median of all."
   },
   {
     "id": "usfs-urban-tree-database",
@@ -259,7 +259,7 @@
     "docs": "https://www.fs.usda.gov/rds/archive/catalog/RDS-2016-0005",
     "endpoint": "https://www.fs.usda.gov/rds/archive/products/RDS-2016-0005/RDS-2016-0005.zip",
     "dataType": "Zip of CSVs: TS6_Growth_coefficients.csv gives, by species and US climate region, equations from trunk diameter (DBH) to height, crown and leaf area",
-    "coverage": "Heights from trunk diameter for the Melbourne trees with no measurement and no Vicmap point: 12,418 trees of 49 species",
+    "coverage": "Heights from trunk diameter for the Melbourne trees with no measurement, no Vicmap point and no genus the councils' own measurements fit: 70 trees of 2 species",
     "auth": "none",
     "pricing": "free",
     "rateLimit": "None published",
@@ -272,7 +272,7 @@
       "at": "2026-12-05",
       "result": "Zip 200, 1,131,781 bytes; TS6 holds 350 equations from trunk diameter to height (170 species, 17 regions); 76 species have one from the six regions used. The regions nearest Melbourne's climate are used, in order: Northern California Coast, Southern California Coast, Pacific Northwest, Sacramento Valley, Inland Valleys, Inland Empire; a prediction is kept inside the equation's 'Apps min' to 'Apps max'."
     },
-    "limitations": "US-grown trees; Melbourne's grow differently. Used only where neither the council nor Vicmap gives a height.",
+    "limitations": "US-grown trees; Melbourne's grow differently: on the councils' measured trees it reads about 2 m high at the median, against the councils' own fit by genus, which it is used after. Used only for a genus with no fit, where neither the council nor Vicmap gives a height.",
     "replaces": [
       "usfs-urban-tree-database"
     ],

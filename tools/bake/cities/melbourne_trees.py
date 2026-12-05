@@ -4,20 +4,22 @@ docs/NATURAL_WORLD_PLAN.md).
 cities/melbourne.py names `TREE_SOURCES` and `TREES` from here, and adds `FILES` to its `MISC`, so that tools/bake/inputs.py
 downloads each file into .geo/melbourne/misc. Each council has a reader: a pure function from one row in its file's own shape
 to a `Tree` (tree_inventory.py) or the reason the row is dropped (removed, dead, a stump, a vacant site, a proposed or test
-record). `TREES()` reads them all from the cache, keeps what lies inside the map, names each tree through
+record). `TREES(geo, bounds)` reads them all from the cache, keeps what lies inside the map, names each tree through
 tools/bake/trees/names.csv, drops one of any pair that two files both list, and gives every tree a height: the council's
 measurement; the middle of its class; the nearest of Vicmap's measured tree points within a few metres (fetched once, only
-around the trees that need one, into .geo/melbourne/misc/vicmap-trees/); the USFS Urban Tree Database's equation from trunk
-diameter; the median of its genus among measured trees. Only the councils' open files are read: none of the unlicensed copies.
+around the trees that need one, into .geo/melbourne/misc/vicmap-trees/); a fit of height on trunk diameter, genus by genus,
+from the councils that measured both; the USFS Urban Tree Database's equation from trunk diameter; the median of its genus
+among measured trees. All of that is done over the whole map, so that a tree's height does not depend on the box baked; only
+then are the trees cut to `bounds`. Only the councils' open files are read: none of the unlicensed copies.
 
   python tools/bake/cities/melbourne_trees.py .geo/melbourne   fetch what is missing and print what TREES() makes of it
 
 No personal detail is carried: of each row only its place, its names and its measures are read.
 """
-import collections, datetime, json, math, os, re, statistics, sys, time
+import collections, datetime, json, math, os, random, re, statistics, sys, time
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from cities.tree_inventory import (Tree, rows_csv, rows_dbf, num, middle, clean, key, load_names, genus, utd_equations, utd_height,
-                                   dedupe, NOT_A_NAME)
+                                   dedupe, fit_heights, fitted, NOT_A_NAME)
 
 UA = {'User-Agent': 'open-data-client/1.0'}
 
@@ -321,6 +323,15 @@ NEAR = 3.0                     # metres: the farthest a Vicmap point may lie fro
 TALLEST = 50.0                 # metres: no height or crown above this is believed (Vicmap's 99.99th percentile here is 45 m)
 THICKEST = 300.0               # cm: no trunk wider than this is believed
 LOWEST = 1.0                   # metres: Vicmap's lower points (1% under 0.3 m, some below the ground) lend no height
+# the councils whose trees, measured for both height and trunk diameter, make the fit of one on the other. Casey's diameters
+# do not follow its heights (its trees of 5 cm and of 250 cm both stand 2 to 4 m at the median; it has heaps at 100, 150,
+# 200, 250 and 300 that look like millimetres), so they neither make the fit nor take a height from it or from the USFS's
+# equations; Geelong's are classes, and few
+FIT_FROM = ('port-phillip-trees-2022', 'glen-eira-trees-2021', 'yarra-trees-2019', 'wyndham-trees-2018')
+NO_DBH = ('casey-council-trees',)
+# how a tree's height is known, for `hsrc`: 0 the source's own (a number, or the middle of its class), 1 another survey's
+# measurement of that tree (Vicmap's point), 2 estimated (the fit, an equation or a median)
+HSRC = {'measured': 0, 'class': 0, 'vicmap': 1}
 
 
 def cells_for(points, margin=NEAR + 1):
@@ -400,9 +411,10 @@ def build(geo=None, fetch=True, check=False):
     """The trees inside the map, named and measured, as the contract's arrays, and a report of how they were got. With
     `check`, the report also sets Vicmap's heights beside the councils' own measurements, where both exist."""
     import numpy as np
-    from geo import S, W, N, E
+    from geo import CITY
+    b = CITY['bounds']   # the whole map, also in a BAKE_BOX bake
     geo = geo or sys.argv[1]; misc = os.path.join(geo, 'misc')
-    trees, src, files, drops, total = read(misc, (S, W, N, E))
+    trees, src, files, drops, total = read(misc, (b['south'], b['west'], b['north'], b['east']))
     names = load_names(); missing = collections.Counter()
     nm = []
     for t in trees:
@@ -444,60 +456,113 @@ def build(geo=None, fetch=True, check=False):
         meas = [i for i in range(len(trees)) if how[i] == 'measured']
         cached = {tuple(map(int, f[:-5].split('_'))) for f in os.listdir(cache) if f.endswith('.json')} if os.path.isdir(cache) else set()
         meas = [i for i in meas if (math.floor(trees[i].lon / CELL[0]), math.floor(trees[i].lat / CELL[1])) in cached]
-        pairs = [(h[i], m[1], COUNCILS[src[i]][0]) for i, m in zip(meas, vicmap_nearest(cache, [(trees[i].lon, trees[i].lat) for i in meas])) if m]
+        vh = {i: m[1] for i, m in zip(meas, vicmap_nearest(cache, [(trees[i].lon, trees[i].lat) for i in meas])) if m}
+        pairs = [(h[i], vh[i], COUNCILS[src[i]][0]) for i in meas if i in vh]
         if pairs:
             diff = [b - a for a, b, _ in pairs]
             vm['check'] = dict(trees=len(meas), matched=len(pairs), median_difference=statistics.median(diff),
                                median_absolute=statistics.median(abs(d) for d in diff), within_2m=sum(abs(d) <= 2 for d in diff) / len(diff),
                                by=dict(collections.Counter(c for _, _, c in pairs)))
-    # the USFS equations, by the accepted name or the council's own binomial
+    # a fit of height on trunk diameter, genus by genus, from the councils that measured both
     utd = utd_equations(os.path.join(misc, 'usfs-utd-RDS-2016-0005.zip'))
     from cities.tree_inventory import binomial
+    def usfs(i):
+        for cand in (nm[i][0], binomial(trees[i].spelling) or ''):
+            eq = utd.get(cand.replace('×', 'x').lower())
+            if eq: return utd_height(eq, trees[i].dbh), cand.replace('×', 'x')
+        return None, None
+    fit_i = [i for i in range(len(trees)) if how[i] == 'measured' and COUNCILS[src[i]][0] in FIT_FROM and trees[i].dbh and gen[i]]
+    fits = fit_heights([(gen[i], trees[i].dbh, h[i]) for i in fit_i])
+    if check: vm['fit'] = fit_check(fit_i, trees, h, gen, usfs, vh)
+    # the fit before the USFS's equations: on trees kept back from it the fit is nearer (fit_check)
+    for i, t in enumerate(trees):
+        if h[i] is not None or not t.dbh or COUNCILS[src[i]][0] in NO_DBH or gen[i] not in fits: continue
+        h[i], how[i] = fitted(fits[gen[i]], t.dbh), 'fit'
+    if check:
+        # the City of Melbourne's trees that took Vicmap's height and give a trunk: the fit beside Vicmap, on the trees it serves
+        d = [h[i] - fitted(fits[gen[i]], t.dbh) for i, t in enumerate(trees) if how[i] == 'vicmap' and src[i] == 0 and t.dbh and gen[i] in fits]
+        if d: vm['fit']['com_vicmap'] = dict(trees=len(d), median_difference=statistics.median(d), within_2m=sum(abs(x) <= 2 for x in d) / len(d))
+    # the USFS equations, by the accepted name or the council's own binomial, for the genera with no fit
     utd_used = collections.Counter()
     for i, t in enumerate(trees):
-        if h[i] is not None or not t.dbh: continue
-        for cand in (nm[i][0], binomial(t.spelling) or ''):
-            eq = utd.get(cand.replace('×', 'x').lower())
-            if eq: h[i], how[i] = utd_height(eq, t.dbh), 'usfs'; utd_used[cand.replace('×', 'x')] += 1; break
+        if h[i] is not None or not t.dbh or COUNCILS[src[i]][0] in NO_DBH: continue
+        v, cand = usfs(i)
+        if v is not None: h[i], how[i] = v, 'usfs'; utd_used[cand] += 1
     # the median of the genus among the trees the councils measured; then of them all
     by_genus = collections.defaultdict(list)
     for i, t in enumerate(trees):
         if how[i] == 'measured' and gen[i]: by_genus[gen[i]].append(h[i])
     med = {g: statistics.median(v) for g, v in by_genus.items() if len(v) >= 5}
     allmed = statistics.median([h[i] for i in range(len(trees)) if how[i] == 'measured'])
-    for i in range(len(trees)):
+    # the rest have no genus with a fit or a median: a fit of all the trees together where a trunk is given, else the median
+    # of all the measured trees
+    every = fit_heights([('*', trees[i].dbh, h[i]) for i in fit_i]).get('*')
+    for i, t in enumerate(trees):
         if h[i] is not None: continue
         if gen[i] in med: h[i], how[i] = med[gen[i]], 'genus median'
+        elif every and t.dbh and COUNCILS[src[i]][0] not in NO_DBH: h[i], how[i] = fitted(every, t.dbh), 'fit of all'
         else: h[i], how[i] = allmed, 'median of all'
     out = dict(lon=np.array([t.lon for t in trees], 'f8'), lat=np.array([t.lat for t in trees], 'f8'), h=np.array(h, 'f4'),
                crown=np.array([c if c else np.nan for c in crown], 'f4'), name=np.array([n[0] for n in nm], object),
-               common=np.array([n[1] for n in nm], object), basis=np.full(len(trees), 2, 'u1'), src=np.array(src, 'u1'))
+               common=np.array([n[1] for n in nm], object), basis=np.full(len(trees), 2, 'u1'), src=np.array(src, 'u1'),
+               hsrc=np.array([HSRC.get(w, 2) for w in how], 'u1'))
     rep = dict(total=total, drops=drops, across=across, within=within, missing=missing, asked=asked, refused=refused,
                heights=collections.Counter(how), heights_by=collections.Counter((COUNCILS[s][0], w) for s, w in zip(src, how)),
                rank=collections.Counter(n[2] or 'none' for n in nm), rank_by=collections.Counter((COUNCILS[s][0], n[2] or 'none') for s, n in zip(src, nm)),
                utd=utd_used, taller=taller, kept=collections.Counter(COUNCILS[s][0] for s in src), spellings=collections.Counter(key(t.spelling) for t in trees),
-               genus_medians=med, all_median=allmed, vicmap=vm)
-    return Trees(**out), rep
+               genus_medians=med, all_median=allmed, fits=sorted(fits), vicmap=vm)
+    return out, rep
 
 
-class Trees(collections.namedtuple('Trees', 'lon lat h crown name common basis src')):
-    """The contract's arrays, of one length, in its order; also by name: t.h, t['h']."""
-    __slots__ = ()
-    def __getitem__(self, k): return getattr(self, k) if isinstance(k, str) else super().__getitem__(k)
-    def keys(self): return self._fields
-    def items(self): return zip(self._fields, self)
+def fit_check(fit_i, trees, h, gen, usfs, vh, seed=20261205):
+    """How well the fit holds on trees kept back from it: a fifth of the trees it is made from, drawn at random, predicted
+    from a fit of the other four fifths, beside their genus's median among those four fifths, the USFS's equation where there
+    is one, and Vicmap's point within 3 m where one was fetched."""
+    test = set(random.Random(seed).sample(range(len(fit_i)), len(fit_i) // 5))
+    train = [i for j, i in enumerate(fit_i) if j not in test]
+    f80 = fit_heights([(gen[i], trees[i].dbh, h[i]) for i in train])
+    by = collections.defaultdict(list)
+    for i in train: by[gen[i]].append(h[i])
+    med = {g: statistics.median(v) for g, v in by.items() if len(v) >= 5}
+    def score(e):
+        return dict(trees=len(e), median_absolute=statistics.median(abs(x) for x in e), within_2m=sum(abs(x) <= 2 for x in e) / len(e),
+                    median_difference=statistics.median(e)) if e else None
+    e_fit, e_med, both_u, both_v = [], [], [[], []], [[], []]
+    for j, i in enumerate(fit_i):
+        if j not in test or gen[i] not in f80: continue
+        p = fitted(f80[gen[i]], trees[i].dbh) - h[i]; e_fit.append(p)
+        if gen[i] in med: e_med.append(med[gen[i]] - h[i])
+        u, _ = usfs(i)
+        if u is not None: both_u[0].append(p); both_u[1].append(u - h[i])
+        if i in vh: both_v[0].append(p); both_v[1].append(vh[i] - h[i])
+    # the fit of all the trees together beside the median of all, on the same kept-back trees
+    every = fit_heights([('*', trees[i].dbh, h[i]) for i in train]).get('*'); allmed = statistics.median(h[i] for i in train)
+    e_all = [(fitted(every, trees[i].dbh) - h[i], allmed - h[i]) for j, i in enumerate(fit_i) if j in test] if every else []
+    return dict(made_from=len(fit_i), genera=len(f80), kept_back=len(test), fit=score(e_fit), genus_median=score(e_med),
+                fit_of_all=score([a for a, _ in e_all]), median_of_all=score([b for _, b in e_all]),
+                where_usfs=dict(fit=score(both_u[0]), usfs=score(both_u[1])), where_vicmap=dict(fit=score(both_v[0]), vicmap=score(both_v[1])))
 
 
-def TREES(geo=None):
-    """lon, lat, h (m), crown (m, or NaN), name (accepted botanical name, or ''), common, basis (2, observed) and src (an index
-    into TREE_SOURCES) for every council tree inside the map. bake.py calls it with sys.argv[1], the city's bake cache."""
+def TREES(geo, bounds):
+    """The tree contract's hook (tools/bake/trees.py): lon, lat, h (m), crown (m across, or NaN), name (accepted botanical
+    name, or ''), common, basis (2, observed), src (an index into TREE_SOURCES, from 0) and hsrc (how the height is known: 0
+    the council's own, 1 Vicmap's measurement of the tree, 2 estimated) for every council tree inside `bounds` (south, west,
+    north, east). Heights are got over the whole map first, so a box bakes the trees it holds as the whole city would."""
     t, rep = build(geo)
-    print('trees from councils', len(t.lon), dict(rep['heights']), flush=True)
-    return t
+    out = cut(t, bounds)
+    print('trees from councils', len(out['lon']), 'of', len(t['lon']), 'in the map;', dict(rep['heights']), flush=True)
+    return out
+
+
+def cut(t, bounds):
+    """The trees of `t` (the contract's arrays, by name) inside `bounds`, (south, west, north, east)."""
+    S, W, N, E = bounds
+    ok = [S <= la <= N and W <= lo <= E for lo, la in zip(t['lon'], t['lat'])]
+    return {k: v[ok] if hasattr(v, 'shape') else [x for x, o in zip(v, ok) if o] for k, v in t.items()}
 
 
 if __name__ == '__main__':
     t, rep = build(sys.argv[1])
     print(json.dumps({k: (dict(v) if isinstance(v, collections.Counter) else {a: dict(b) for a, b in v.items()} if k == 'drops' else v)
                       for k, v in rep.items() if k not in ('heights_by', 'rank_by', 'genus_medians', 'missing', 'utd', 'spellings')}, indent=1, default=str))
-    print('trees', len(t.lon), 'not in names.csv', sum(rep['missing'].values()), 'spellings', len(rep['missing']))
+    print('trees', len(t['lon']), 'not in names.csv', sum(rep['missing'].values()), 'spellings', len(rep['missing']))

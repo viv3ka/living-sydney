@@ -37,6 +37,52 @@ Sydney (`tools/bake/cities/sydney.py`):
 - Route shapes: Transport for NSW timetables (GTFS), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) under the
   [Open Data Hub Terms](https://opendata.transport.nsw.gov.au/data-licence); credit Transport for NSW
 
+Melbourne (`tools/bake/cities/melbourne.py`). Its city form is credited in its About panel (`credits` in
+`shared/cities/melbourne.json`): © OpenStreetMap contributors and the Overture Maps Foundation (ODbL), the City of Melbourne's
+surveyed buildings (CC BY 4.0), Vicmap's ground and suburbs (© State of Victoria, CC BY 4.0) and Geoscience Australia's sea
+floor (CC BY 4.0). Its trees (`tools/bake/cities/melbourne_trees.py`, from a rebake with them; each tree's panel names its
+council) come from ten councils' open tree inventories. They are changed: trees no longer standing and trees two files both
+list are dropped, names are matched to accepted names, and heights are estimated where a council gives none
+(`docs/natural-world/handoff-melbourne-trees.md`). None of the councils' records asks for wording of its own, so each is
+credited with its title, its licence and a link, as the licence asks:
+
+- City of Melbourne, [Trees, with species and dimensions (Urban Forest)](https://data.melbourne.vic.gov.au/explore/dataset/trees-with-species-and-dimensions-urban-forest/information/),
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- City of Casey, [City of Casey owned Trees](https://data.casey.vic.gov.au/explore/dataset/council_trees_pt_t1eam/information/),
+  "CC BY 3" as the portal's metadata gives it, with no version or link (its terms page is blank)
+- Brimbank City Council, [Brimbank Street Trees](https://data.gov.au/data/dataset/brimbank-street-trees) and
+  [Brimbank Open Space Trees](https://data.gov.au/data/dataset/brimbank-open-space-trees) (2019),
+  [CC BY 2.5 AU](https://creativecommons.org/licenses/by/2.5/au/)
+- Hobsons Bay City Council, [Street and Park Trees in Hobsons Bay City Council](https://data.gov.au/data/dataset/hbcc-street-and-park-trees)
+  (2019), [CC BY 2.5 AU](https://creativecommons.org/licenses/by/2.5/au/)
+- Manningham City Council, [Manningham Street Trees](https://data.gov.au/data/dataset/manningham-streettrees) (surveys 2008
+  to 2018), [CC BY 3.0 AU](https://creativecommons.org/licenses/by/3.0/au/)
+- City of Port Phillip, [City of Port Phillip Trees](https://data.gov.au/data/dataset/city-of-port-phillip-trees) (2022),
+  [CC BY 2.5 AU](https://creativecommons.org/licenses/by/2.5/au/)
+- Glen Eira City Council, [Park and Street Trees](https://data.gov.au/data/dataset/park-and-street-trees) (surveyed 2020–21),
+  [CC BY 2.5 AU](https://creativecommons.org/licenses/by/2.5/au/)
+- City of Yarra, [City of Yarra street and park trees](https://data.gov.au/data/dataset/yarra-street-park-trees) (2019),
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- Wyndham City Council, [Wyndham Tree and latest inpection data](https://data.gov.au/data/dataset/wyndham-tree-and-latest-inpection-data)
+  (2018), [CC BY 2.5 AU](https://creativecommons.org/licenses/by/2.5/au/)
+- City of Greater Geelong, [Trees](https://www.geelongdataexchange.com.au/explore/dataset/plaprodplacestreepoints_prod/information/),
+  "CC BY 3" as the portal's metadata gives it, with no version or link (its terms page is blank)
+
+What gives a tree its height or its name, where its council does not:
+
+- Heights where a council gives none, from the nearest measured tree point within 3 m: Vicmap Vegetation – Tree Urban,
+  "Copyright (c) The State of Victoria, Department of Energy, Environment and Climate Action", as its
+  [DataVic record](https://discover.data.vic.gov.au/) gives it,
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Only heights and crown widths are taken, for trees the councils list
+- Heights from trunk diameter, for genera the councils' own measurements cannot fit: the **USFS Urban Tree Database**
+  (McPherson, van Doorn and Peper 2016, [doi:10.2737/RDS-2016-0005](https://doi.org/10.2737/RDS-2016-0005)), a US
+  Government work that "can be used without additional permissions or fees"
+- Accepted names: the **Atlas of Living Australia**'s name matching, whose plant names are the **Australian Plant Census**'s
+  (Council of Heads of Australasian Herbaria); the Atlas's [terms of use](https://www.ala.org.au/terms-of-use/) ask that data
+  providers be acknowledged. For planted species the Atlas does not hold, the **GBIF Backbone Taxonomy**: GBIF Secretariat
+  (2023), [doi:10.15468/39omei](https://doi.org/10.15468/39omei), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+  Only the names are kept, in `tools/bake/trees/names.csv`
+
 Boston, the upstream city (`tools/bake/cities/boston.py`):
 
 - © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL): streets, rail, land use, inland water, places
