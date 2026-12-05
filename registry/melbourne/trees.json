@@ -1,0 +1,282 @@
+[
+  {
+    "id": "casey-council-trees",
+    "name": "City of Casey council trees",
+    "provider": "City of Casey (Opendatasoft)",
+    "category": "trees",
+    "docs": "https://data.casey.vic.gov.au/explore/dataset/council_trees_pt_t1eam/",
+    "endpoint": "https://data.casey.vic.gov.au/api/explore/v2.1/catalog/datasets/council_trees_pt_t1eam/exports/csv (the bake asks only for the columns it reads)",
+    "dataType": "Points: description (species, botanic or common name), treetype, treeheight_m, diameterbreast_hcm, canopy widths, treeage, health, expectedusefullife",
+    "coverage": "205,614 council trees; 153,635 standing inside the map",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "None published",
+    "updateFrequency": "Weekly (the dataset says so; modified and processed 2026-07-16 when read on 5 December 2026)",
+    "observedLatency": null,
+    "license": "ODS licence field 'CC BY 3' (no licence URL); the portal's terms page, read again on 5 December 2026: 'The Terms and Conditions of this domain have not been defined yet.' DataVic lists it as 'other-open'. Recorded as the council states it: CC BY 3 on the dataset, nothing on the terms page",
+    "class": "scheduled",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-05",
+      "result": "Export 200, 31,821,592 bytes as cached (15 columns; the bake now asks for the 11 it reads, which also answer 200), 205,614 rows. Dropped: 42,110 listed twice in one file; 9,843 outside the map; 14 dead; 9 test record; 3 stump; the repeats are 835 places where one tree was entered again every day from 31 May to 23 June 2022, every attribute the same. 'botanicname' and 'commonname' read 'To Be Determined' on every row: the only name is 'description', botanical or common. Height 0 on 11,969 rows (not measured); canopy widths 0 on 203,479."
+    },
+    "limitations": "One name column mixing botanical names, common names and group words ('Eucalypt' 18,562, 'Kanooka' 11,092, 'Gum' 3,141): matched through names.csv, partly by other councils' pairs and by hand. Nine rows marked 'Testing' are dropped. No licence on the portal's terms page.",
+    "replaces": [
+      "cos-trees"
+    ],
+    "match": "partial",
+    "adapterWork": "Bake: tools/bake/cities/melbourne_trees.py reads it (one row to one tree or a reason to drop it), names each tree through tools/bake/trees/names.csv and hands it to the bake as observed (the tree contract, docs/NATURAL_WORLD_PLAN.md). Inside the map after drops and de-duplication: 153,635 trees. Heights: 142,768 measured, 6,341 vicmap, 33 usfs, 3,763 genus median, 730 median of all."
+  },
+  {
+    "id": "brimbank-trees-2019",
+    "name": "Brimbank street trees and open-space trees (2019)",
+    "provider": "Brimbank City Council (data.gov.au)",
+    "category": "trees",
+    "docs": "https://data.gov.au/data/dataset/f918f178-90f5-4c9d-b15a-9447301a381e",
+    "endpoint": "data.gov.au zipped shapefiles brimbank-street-trees.zip (8.3 MB) and brimbank-open-space-trees.zip (3.2 MB)",
+    "dataType": "Points: Genus, Species, height class, canopy class, DBH class, Status (Existing/Removed)",
+    "coverage": "Street 133,373 (102,082 existing, 87,273 with a genus); open space 59,922 (56,572 existing, 35,148 with a genus); all in the box",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "None published",
+    "updateFrequency": "static",
+    "observedLatency": null,
+    "license": "Creative Commons Attribution 2.5 Australia (data.gov.au, both datasets, read again 5 December 2026)",
+    "class": "static",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-05",
+      "result": "Both zips 200: street 8,340,037 bytes, open space 3,211,203 bytes, last-modified 2019-03-12 (the DBFs 2019-01-29). Shapefiles in GDA94 (EPSG:4283) with Lat and Long also as text fields. 193,295 rows; dropped: 34,641 removed; 840 listed twice in one file; 653 listed by two files. 536 rows typed 'TR-Street Tree Pla' are the 2018 planting programme (RRP2018, STIP2018), status Existing, and are kept."
+    },
+    "limitations": "A 2019 snapshot; height, canopy and trunk as classes ('06-10' m; open top class '>20' taken as 22.5 m); genus or species 'Not Specified' on many rows. The DBFs are 251 MB and 112 MB uncompressed (200-character fields), read inside the zip.",
+    "replaces": [
+      "cos-trees"
+    ],
+    "match": "partial",
+    "adapterWork": "Bake: tools/bake/cities/melbourne_trees.py reads it (one row to one tree or a reason to drop it), names each tree through tools/bake/trees/names.csv and hands it to the bake as observed (the tree contract, docs/NATURAL_WORLD_PLAN.md). Inside the map after drops and de-duplication: 157,161 trees. Heights: 128,273 class, 13,184 vicmap, 1,817 usfs, 10,334 genus median, 3,553 median of all."
+  },
+  {
+    "id": "hobsons-bay-trees-2019",
+    "name": "Hobsons Bay street and park trees (2019)",
+    "provider": "Hobsons Bay City Council (data.gov.au)",
+    "category": "trees",
+    "docs": "https://data.gov.au/data/dataset/80051ffe-04d5-4602-b15b-60e0d0e3d153",
+    "endpoint": "data.gov.au CSV hbcc_street_and_park_trees.csv (7.2 MB)",
+    "dataType": "Rows: type, suburb, easting/northing (MGA 55), dbh_mm class, Genus, Species",
+    "coverage": "82,100 rows (82,094 in the box; 72,174 with a real genus)",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "None published",
+    "updateFrequency": "static",
+    "observedLatency": null,
+    "license": "Creative Commons Attribution 2.5 Australia (data.gov.au, read again 5 December 2026)",
+    "class": "static",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-05",
+      "result": "CSV 200, 7,212,083 bytes, last-modified 2019-03-01; 82,100 rows. Dropped: 3,470 vacant site; 221 stump; 101 dead; 53 do-not-plant site; 30 listed twice in one file; 11 listed by two files; 1 no position. Positions are MGA zone 55 eastings and northings, converted in the reader (checked against PROJ to 1e-8 degrees)."
+    },
+    "limitations": "No height in the open copy: heights come from Vicmap's measured points within 3 m, else from trunk class by species, else the genus median. Genus 'Unknown' on 9,798 rows. The 2021 ArcGIS copy with heights has no licence and is not read.",
+    "replaces": [
+      "cos-trees"
+    ],
+    "match": "partial",
+    "adapterWork": "Bake: tools/bake/cities/melbourne_trees.py reads it (one row to one tree or a reason to drop it), names each tree through tools/bake/trees/names.csv and hands it to the bake as observed (the tree contract, docs/NATURAL_WORLD_PLAN.md). Inside the map after drops and de-duplication: 78,213 trees. Heights: 33,039 vicmap, 5,541 usfs, 34,019 genus median, 5,614 median of all."
+  },
+  {
+    "id": "manningham-street-trees",
+    "name": "Manningham street trees (survey 2008-2018)",
+    "provider": "Manningham City Council (data.gov.au)",
+    "category": "trees",
+    "docs": "https://data.gov.au/data/dataset/1aef5123-24ff-4084-a0f1-a52ca71e9e99",
+    "endpoint": "data.gov.au CSV manningham_street_trees.csv (8.2 MB)",
+    "dataType": "Rows: species, height class, DBH class, address, survey date, lat/lon",
+    "coverage": "66,904 street trees (60,804 after vacant sites and stumps), all in the box",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "None published",
+    "updateFrequency": "static",
+    "observedLatency": null,
+    "license": "Creative Commons Attribution 3.0 Australia (data.gov.au, read again 5 December 2026)",
+    "class": "static",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-05",
+      "result": "CSV 200, 8,191,674 bytes, last-modified 2019-11-10; 66,904 rows, survey dates 2008 to 2018. Dropped: 5,585 vacant site; 511 stump; 25 listed twice in one file."
+    },
+    "limitations": "Street trees only; height and trunk in classes (the open '15+m' taken as 17.5 m). The file carries house numbers and streets, which the reader does not keep.",
+    "replaces": [
+      "cos-trees"
+    ],
+    "match": "partial",
+    "adapterWork": "Bake: tools/bake/cities/melbourne_trees.py reads it (one row to one tree or a reason to drop it), names each tree through tools/bake/trees/names.csv and hands it to the bake as observed (the tree contract, docs/NATURAL_WORLD_PLAN.md). Inside the map after drops and de-duplication: 60,783 trees. Heights: 60,783 class."
+  },
+  {
+    "id": "port-phillip-trees-2022",
+    "name": "City of Port Phillip trees (2022)",
+    "provider": "City of Port Phillip (data.gov.au)",
+    "category": "trees",
+    "docs": "https://data.gov.au/data/dataset/6b72d22b-d824-4281-bd08-ab62e3c38415",
+    "endpoint": "data.gov.au CSV city-of-port-phillip-trees.csv (5.0 MB)",
+    "dataType": "Rows: species, common, dbh, crown (min/max), height, planted, updated, location, lat/lon",
+    "coverage": "46,432 trees, all in the box, all with species",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "None published",
+    "updateFrequency": "static",
+    "observedLatency": null,
+    "license": "Creative Commons Attribution 2.5 Australia (data.gov.au, read again 5 December 2026)",
+    "class": "static",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-05",
+      "result": "CSV 200, 5,005,408 bytes, last-modified 2022-07-28; 46,432 rows, all inside the map; Windows-1252 where not ASCII. Height 0 on 2,050 rows (not measured), '25+' on 94. 'updated' runs 2009 to 2022, most in 2021."
+    },
+    "limitations": "'planted' uses placeholders (1/01/1970 and the like) and is not carried. Common name 'X' on 565 rows means none.",
+    "replaces": [
+      "cos-trees"
+    ],
+    "match": "partial",
+    "adapterWork": "Bake: tools/bake/cities/melbourne_trees.py reads it (one row to one tree or a reason to drop it), names each tree through tools/bake/trees/names.csv and hands it to the bake as observed (the tree contract, docs/NATURAL_WORLD_PLAN.md). Inside the map after drops and de-duplication: 46,426 trees. Heights: 44,378 measured, 169 vicmap, 2 usfs, 1,877 genus median."
+  },
+  {
+    "id": "glen-eira-trees-2021",
+    "name": "Glen Eira street and park trees (2020-21)",
+    "provider": "Glen Eira City Council (data.gov.au)",
+    "category": "trees",
+    "docs": "https://data.gov.au/data/dataset/ed15e3ea-48dc-47d2-afa6-518e6f5276e1",
+    "endpoint": "data.gov.au GeoJSON streetandparktrees.json (22,371,189 bytes)",
+    "dataType": "GeoJSON points: Botanical, Common_Name, DBH, Height, Spread, LocationType",
+    "coverage": "59,259 trees (street, park and kindergarten), all inside the map",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "None published",
+    "updateFrequency": "static",
+    "observedLatency": null,
+    "license": "Creative Commons Attribution 2.5 Australia (data.gov.au, read again 5 December 2026)",
+    "class": "static",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-05",
+      "result": "GeoJSON 200, 22,371,189 bytes, last-modified 2023-10-12, temporal coverage 2020-08-27 to 2021-08-28; 59,259 point features, all with a botanical name (24 'Not Applicable', 6 'Mixed Planting'). Height 0 on 163."
+    },
+    "limitations": "A 2020-21 snapshot.",
+    "replaces": [
+      "cos-trees"
+    ],
+    "match": "partial",
+    "adapterWork": "Bake: tools/bake/cities/melbourne_trees.py reads it (one row to one tree or a reason to drop it), names each tree through tools/bake/trees/names.csv and hands it to the bake as observed (the tree contract, docs/NATURAL_WORLD_PLAN.md). Inside the map after drops and de-duplication: 59,245 trees. Heights: 59,070 measured, 29 vicmap, 3 usfs, 141 genus median, 2 median of all."
+  },
+  {
+    "id": "yarra-trees-2019",
+    "name": "Yarra street and park trees, and significant trees (2019)",
+    "provider": "City of Yarra (data.gov.au)",
+    "category": "trees",
+    "docs": "https://data.gov.au/data/dataset/f3c88ce7-504b-4ef7-907f-686037f7420c",
+    "endpoint": "data.gov.au CSV yarra-street-and-park-trees.csv (3.4 MB); yarra-significant-trees.csv (52 KB)",
+    "dataType": "Rows: genus, species, common, dbh, height, maturity, updated, address; the significant list adds significance and age",
+    "coverage": "20,782 trees (20,767 without stumps); 232 significant trees",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "None published",
+    "updateFrequency": "static",
+    "observedLatency": null,
+    "license": "Creative Commons Attribution 4.0 International (data.gov.au, read again 5 December 2026)",
+    "class": "static",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-05",
+      "result": "CSV 200, 3,363,240 bytes, last-modified 2019-08-01; 20,782 rows, 'updated' 2016 on all but 31. Dropped: 15 stump; 7 listed twice in one file. Species are written with the genus abbreviated ('P. x acerifolia'), expanded by the reader. The significant-tree file (232 rows) is not read: its trees are panel text, not positions."
+    },
+    "limitations": "2019 snapshot (survey of 2016). Windows-1252 where not ASCII.",
+    "replaces": [
+      "cos-trees"
+    ],
+    "match": "partial",
+    "adapterWork": "Bake: tools/bake/cities/melbourne_trees.py reads it (one row to one tree or a reason to drop it), names each tree through tools/bake/trees/names.csv and hands it to the bake as observed (the tree contract, docs/NATURAL_WORLD_PLAN.md). Inside the map after drops and de-duplication: 20,760 trees. Heights: 20,760 measured."
+  },
+  {
+    "id": "wyndham-trees-2018",
+    "name": "Wyndham trees and latest inspection (2018)",
+    "provider": "Wyndham City Council (data.gov.au)",
+    "category": "trees",
+    "docs": "https://data.gov.au/data/dataset/wyndham-tree-and-latest-inpection-data",
+    "endpoint": "https://data.gov.au/data/dataset/0254dee0-5b26-484f-a5ae-5ca3cab46601/resource/e48ca190-fe8e-4018-84f8-a4eff69d26be/download/tree-inspect-2018.csv (CSV 23,214,808 bytes)",
+    "dataType": "Rows: botanical and common name, height, canopy width, DBH, age, health, inspection date, lat/lon",
+    "coverage": "97,941 trees; 39,050 standing inside the map",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "None published",
+    "updateFrequency": "static",
+    "observedLatency": null,
+    "license": "Creative Commons Attribution 2.5 Australia (data.gov.au, read again 5 December 2026)",
+    "class": "static",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-05",
+      "result": "CSV 200, 23,214,808 bytes, last-modified 2018-09-08 ('Tree Inspection Data - 2018'); inspections 1999 to 2018, most 2014 to 2017. Dropped: 52,391 an earlier inspection of the same tree; 3,549 listed twice in one file; 1,057 outside the map; 758 dead; 672 removed; 424 stump; 40 vacant site. Height as a number on most rows and as a class ('5.1 - 10 m') on 6,463."
+    },
+    "limitations": "2018 snapshot. Health 'Dead' trees are dropped with the removed and the stumps; 'Moribund' ones are kept.",
+    "replaces": [
+      "cos-trees"
+    ],
+    "match": "partial",
+    "adapterWork": "Bake: tools/bake/cities/melbourne_trees.py reads it (one row to one tree or a reason to drop it), names each tree through tools/bake/trees/names.csv and hands it to the bake as observed (the tree contract, docs/NATURAL_WORLD_PLAN.md). Inside the map after drops and de-duplication: 39,050 trees. Heights: 32,056 measured, 6,145 class, 82 vicmap, 764 genus median, 3 median of all."
+  },
+  {
+    "id": "geelong-trees",
+    "name": "City of Greater Geelong tree points",
+    "provider": "City of Greater Geelong (Geelong Data Exchange)",
+    "category": "trees",
+    "docs": "https://www.geelongdataexchange.com.au/explore/dataset/plaprodplacestreepoints_prod/",
+    "endpoint": "https://www.geelongdataexchange.com.au/api/explore/v2.1/catalog/datasets/plaprodplacestreepoints_prod/exports/csv (the bake asks only for the columns it reads)",
+    "dataType": "Points: genus, species, common, height, crown_width, dbh class, age, plant_year, health",
+    "coverage": "193,820 trees; 4,633 standing inside the map (Portarlington, Indented Head)",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "None published",
+    "updateFrequency": "data_processed 2026-11-29",
+    "observedLatency": null,
+    "license": "ODS licence field 'CC BY 3' (no licence URL); the portal's terms page, read again on 5 December 2026: 'The Terms and Conditions of this domain have not been defined yet.' Recorded as the council states it: CC BY 3 on the dataset, nothing on the terms page",
+    "class": "scheduled",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-05",
+      "result": "Export 200, 29,307,250 bytes as cached (the whole city, 15 columns; the bake asks for the 12 it reads); data processed 2026-11-29; plant_year runs to 2026. Dropped: 188,900 outside the map; 284 no tree (NOTREE); 2 stump; 1 proposed."
+    },
+    "limitations": "Only the Bellarine sliver is in the map. The whole file is fetched (one request) and cut to the map in the reader.",
+    "replaces": [
+      "cos-trees"
+    ],
+    "match": "partial",
+    "adapterWork": "Bake: tools/bake/cities/melbourne_trees.py reads it (one row to one tree or a reason to drop it), names each tree through tools/bake/trees/names.csv and hands it to the bake as observed (the tree contract, docs/NATURAL_WORLD_PLAN.md). Inside the map after drops and de-duplication: 4,633 trees. Heights: 4,565 measured, 5 class, 53 genus median, 10 median of all."
+  },
+  {
+    "id": "usfs-urban-tree-database",
+    "name": "USFS Urban Tree Database (RDS-2016-0005)",
+    "provider": "US Forest Service",
+    "category": "traits",
+    "docs": "https://www.fs.usda.gov/rds/archive/catalog/RDS-2016-0005",
+    "endpoint": "https://www.fs.usda.gov/rds/archive/products/RDS-2016-0005/RDS-2016-0005.zip",
+    "dataType": "Zip of CSVs: TS6_Growth_coefficients.csv gives, by species and US climate region, equations from trunk diameter (DBH) to height, crown and leaf area",
+    "coverage": "Heights from trunk diameter for the Melbourne trees with no measurement and no Vicmap point: 12,418 trees of 49 species",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "None published",
+    "updateFrequency": "static",
+    "observedLatency": null,
+    "license": "'can be used without additional permissions or fees'",
+    "class": "static",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-05",
+      "result": "Zip 200, 1,131,781 bytes; TS6 holds 350 equations from trunk diameter to height (170 species, 17 regions); 76 species have one from the six regions used. The regions nearest Melbourne's climate are used, in order: Northern California Coast, Southern California Coast, Pacific Northwest, Sacramento Valley, Inland Valleys, Inland Empire; a prediction is kept inside the equation's 'Apps min' to 'Apps max'."
+    },
+    "limitations": "US-grown trees; Melbourne's grow differently. Used only where neither the council nor Vicmap gives a height.",
+    "replaces": [
+      "usfs-urban-tree-database"
+    ],
+    "match": "same-source",
+    "adapterWork": "Bake: tools/bake/cities/tree_inventory.py (utd_equations, utd_height), used by melbourne_trees.py."
+  }
+]
