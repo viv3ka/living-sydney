@@ -29,9 +29,30 @@ describe('the tree trait table', () => {
     expect(T.forms).toEqual(FORMS);
     expect(T.barks).toEqual(BARKS);
   });
-  it('has a row for each of the 78 species and unique keys', () => {
-    expect(T.rows.filter((r) => r.rank === 'species')).toHaveLength(78);
+  it('has a row for each of the 100 species and unique keys', () => {
+    expect(T.rows.filter((r) => r.rank === 'species')).toHaveLength(100);
     expect(new Set(T.rows.map((r) => r.key)).size).toBe(T.rows.length);
+  });
+  it('has a row for every taxon and every genus with 2,000 trees in Melbourne’s ten council inventories', () => {
+    const keys = new Set(T.rows.map((r) => r.key));
+    const lines = readFileSync(`${ROOT}docs/natural-world/melbourne-tree-taxa.csv`, 'utf8').trim().split('\n').slice(1);
+    const genus = new Map<string, number>();
+    for (const l of lines) {
+      const f = l.split(',');   // name,common,genus,rank,key,trees,councils: no field before trees holds a comma
+      const [g, key, trees] = [f[f.length - 5], f[f.length - 3], Number(f[f.length - 2])];
+      genus.set(g, (genus.get(g) ?? 0) + trees);
+      if (trees >= 2000) expect(keys.has(key), key).toBe(true);
+    }
+    for (const [g, n] of genus) if (n >= 2000) expect(keys.has(g.toLowerCase()), g).toBe(true);
+  });
+  it('decides a genus row by what is planted only with the share rules.json asks, named in its src', () => {
+    const SHARE = JSON.parse(readFileSync(`${ROOT}tools/nature/trees/rules.json`, 'utf8')).thresholds.planted_share as number;
+    for (const r of T.rows.filter((x) => x.rank === 'genus' && /by what is planted/.test(x.src.evergreen ?? ''))) {
+      const m = /^(Deciduous|Evergreen) by what is planted: ([\d.]+)%/.exec(r.src.evergreen);
+      expect(m, r.key).not.toBeNull();
+      expect(r.evergreen, r.key).toBe(m![1] === 'Evergreen');
+      expect(Number(m![2]) / 100, r.key).toBeGreaterThanOrEqual(SHARE);
+    }
   });
   it('keys rows by the accepted name in lower-case ASCII with hyphens, the genus alone for a genus', () => {
     for (const r of T.rows) {
@@ -79,6 +100,27 @@ describe('the tree trait table', () => {
       expect(['mass', 'some'], r.key).toContain(show);
       expect(typeof r.src.show === 'string' && r.src.show.length > 20, `${r.key}.show`).toBe(true);
     }
+  });
+  it('gives the Illawarra flame tree its red, measured from photographs since no text gives it', () => {
+    const r = T.rows.find((x) => x.key === 'brachychiton-acerifolius')!;
+    expect(r.flower).not.toBeNull();
+    const [R, G, B] = [1, 3, 5].map((i) => parseInt(r.flower!.colour.slice(i, i + 2), 16));
+    expect(R > 1.5 * G && R > 1.5 * B).toBe(true);
+    expect(r.src.flower).toMatch(/measured from photographs/);
+  });
+  it('reads a flora’s range of flowering months whole, abbreviated months and all', () => {
+    const M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    let n = 0;
+    for (const r of T.rows) {
+      const m = /^Months [^:]*: VicFlora, [^']*'Flowers (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\.?–(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)'/
+        .exec(r.src.flower ?? '');
+      if (!m || !r.flower) continue;
+      const want: number[] = [];
+      for (let i = M.indexOf(m[1]) + 1; ; i = (i % 12) + 1) { want.push(i); if (i === M.indexOf(m[2]) + 1) break; }
+      expect([...r.flower.months].sort((a, b) => a - b), r.key).toEqual(want.sort((a, b) => a - b));
+      n++;
+    }
+    expect(n).toBeGreaterThan(5);
   });
   it('gives autumn colour only to a deciduous row', () => {
     for (const r of T.rows) if (r.autumn) expect(r.evergreen, r.key).toBe(false);

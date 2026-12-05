@@ -1,5 +1,5 @@
 {
- "about": "The 78 species that make up the fifty commonest names in the City of Sydney's and the City of Melbourne's tree inventories (docs/natural-world/research-plants.md, sections 2.1 and 2.7), Melbourne's first. 'council' gives each inventory's spelling and its rank in the research's top fifty of 5 December 2026; 'aliases' are other spellings and synonyms used to find the species in the sources. fetch.py re-tallies both inventories and build.py reports any drift.",
+ "about": "The 78 species that make up the fifty commonest names in the City of Sydney's and the City of Melbourne's tree inventories (docs/natural-world/research-plants.md, sections 2.1 and 2.7), Melbourne's first; then every species with at least 2,000 trees in Melbourne's ten council inventories (docs/natural-world/melbourne-tree-taxa.csv, 5 December 2026) that the first 78 do not include, commonest first, with 'tally' its trees there. 'council' gives each inventory's spelling and its rank in the research's top fifty of 5 December 2026 (empty for the species added from the tally); 'aliases' are other spellings and synonyms used to find the species in the sources (for the species from the tally, the spellings the councils use that the Atlas of Living Australia matches exactly as synonyms of the accepted name, from tools/bake/trees/names.csv). fetch.py re-tallies both inventories and build.py reports any drift.",
  "species": [
   {
    "key": "eucalyptus-camaldulensis",
@@ -1236,6 +1236,238 @@
    "aliases": [
     "Acmena smithii"
    ]
+  },
+  {
+   "key": "corymbia-ficifolia",
+   "name": "Corymbia ficifolia",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "tally": 8795,
+   "aliases": [
+    "Eucalyptus ficifolia"
+   ]
+  },
+  {
+   "key": "melaleuca-armillaris",
+   "name": "Melaleuca armillaris",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "tally": 8566,
+   "aliases": []
+  },
+  {
+   "key": "eucalyptus-mannifera",
+   "name": "Eucalyptus mannifera",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "tally": 7609,
+   "aliases": []
+  },
+  {
+   "key": "prunus-cerasifera",
+   "name": "Prunus cerasifera",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "tally": 7596,
+   "aliases": []
+  },
+  {
+   "key": "callistemon-salignus",
+   "name": "Callistemon salignus",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "tally": 7253,
+   "aliases": [
+    "Melaleuca salicina"
+   ]
+  },
+  {
+   "key": "eucalyptus-scoparia",
+   "name": "Eucalyptus scoparia",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "tally": 7133,
+   "aliases": []
+  },
+  {
+   "key": "agonis-flexuosa",
+   "name": "Agonis flexuosa",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "tally": 6885,
+   "aliases": []
+  },
+  {
+   "key": "fraxinus-angustifolia",
+   "name": "Fraxinus angustifolia",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "tally": 6737,
+   "aliases": [
+    "Fraxinus oxycarpa"
+   ]
+  },
+  {
+   "key": "olea-europaea",
+   "name": "Olea europaea",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "tally": 6215,
+   "aliases": []
+  },
+  {
+   "key": "pyrus-ussuriensis",
+   "name": "Pyrus ussuriensis",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "tally": 5658,
+   "aliases": []
+  },
+  {
+   "key": "gleditsia-triacanthos",
+   "name": "Gleditsia triacanthos",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "tally": 5475,
+   "aliases": []
+  },
+  {
+   "key": "quercus-robur",
+   "name": "Quercus robur",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "tally": 4201,
+   "aliases": []
+  },
+  {
+   "key": "callistemon-citrinus",
+   "name": "Callistemon citrinus",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "tally": 4168,
+   "aliases": [
+    "Melaleuca citrina"
+   ]
+  },
+  {
+   "key": "lagunaria-patersonia",
+   "name": "Lagunaria patersonia",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "tally": 3661,
+   "aliases": [
+    "Lagunaria patersonii"
+   ]
+  },
+  {
+   "key": "pittosporum-undulatum",
+   "name": "Pittosporum undulatum",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "tally": 3583,
+   "aliases": []
+  },
+  {
+   "key": "betula-pendula",
+   "name": "Betula pendula",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "tally": 2770,
+   "aliases": []
+  },
+  {
+   "key": "eucalyptus-nicholii",
+   "name": "Eucalyptus nicholii",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "tally": 2707,
+   "aliases": []
+  },
+  {
+   "key": "pinus-radiata",
+   "name": "Pinus radiata",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "tally": 2418,
+   "aliases": []
+  },
+  {
+   "key": "hesperocyparis-macrocarpa",
+   "name": "Hesperocyparis macrocarpa",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "tally": 2380,
+   "aliases": [
+    "Cupressus macrocarpa"
+   ]
+  },
+  {
+   "key": "eucalyptus-microcarpa",
+   "name": "Eucalyptus microcarpa",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "tally": 2335,
+   "aliases": []
+  },
+  {
+   "key": "acer-platanoides",
+   "name": "Acer platanoides",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "tally": 2251,
+   "aliases": []
+  },
+  {
+   "key": "fraxinus-excelsior",
+   "name": "Fraxinus excelsior",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "tally": 2032,
+   "aliases": []
   }
  ]
 }

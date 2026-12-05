@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fetch the open sources behind shared/nature/trees.json into a cache directory outside the repository.
 
-    python3 -I tools/nature/trees/fetch.py --cache DIR [--only inventories,names,austraits,foa,vicflora,infra,inat,wikidata,utd] [--refresh]
+    python3 -I tools/nature/trees/fetch.py --cache DIR [--only inventories,names,austraits,foa,vicflora,infra,inat,wikidata,utd,planted] [--refresh]
 
 Every response is kept as it came, under DIR, with its address, HTTP status, date, size and SHA-256 in DIR/manifest.json, so
 that build.py can cite the place a value comes from and anyone can fetch the same thing again. Nothing here needs a key or an
@@ -12,6 +12,7 @@ import argparse, csv, gzip, hashlib, io, json, os, re, sys, time, urllib.error, 
 from datetime import datetime, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 UA = "living-city-trees/0.1"
 SPECIES = json.load(open(os.path.join(HERE, "species.json")))["species"]
 RULES = json.load(open(os.path.join(HERE, "rules.json")))
@@ -42,8 +43,10 @@ class Cache:
         """Fetch url into rel (relative to the cache) unless it is there already; return the bytes, or None on an HTTP error."""
         path = os.path.join(self.root, rel)
         m = self.manifest.get(rel)
-        # reuse a cached response only for the same request: a changed query or pool is fetched again
-        if not self.refresh and m and os.path.exists(path) and m["url"] == url and m.get("post") == (data.decode() if data else None):
+        # reuse a cached response only for the same request: a changed query or pool is fetched again, and so is a refusal
+        # that may pass (rate limits, server errors, timeouts)
+        if not self.refresh and m and os.path.exists(path) and m["url"] == url and m.get("post") == (data.decode() if data else None) \
+                and m["status"] not in (0, 429, 500, 502, 503, 504):
             return open(path, "rb").read() if self.manifest[rel]["status"] == 200 else None
         os.makedirs(os.path.dirname(path), exist_ok=True)
         h = {"User-Agent": UA, **(headers or {})}
@@ -60,7 +63,7 @@ class Cache:
                 body, status = e.read(), e.code
                 if status in (429, 502, 503, 504) and attempt < retries - 1:
                     ra = e.headers.get("Retry-After")
-                    time.sleep(min(int(ra) if ra and ra.isdigit() else 10 * (attempt + 1), 90)); continue
+                    time.sleep(min(max(int(ra) if ra and ra.isdigit() else 10 * (attempt + 1), pause), 120)); continue
                 break
             except (urllib.error.URLError, TimeoutError) as e:
                 if attempt < retries - 1: time.sleep(10 * (attempt + 1)); continue
@@ -123,6 +126,11 @@ def tallies(cache_root):
     return out
 
 
+def tally():
+    """Melbourne's ten council inventories by accepted name (docs/natural-world/melbourne-tree-taxa.csv, from the repository)."""
+    return list(csv.DictReader(open(os.path.join(ROOT, RULES["tally"]["path"]), encoding="utf-8")))
+
+
 def common_genera(cache_root):
     t = tallies(cache_root)
     keep = set()
@@ -130,7 +138,37 @@ def common_genera(cache_root):
         tot = sum(d.values())
         for g, n in d.items():
             if g and g[0].isupper() and g not in RULES["not_a_genus"] and n >= RULES["genus_min_trees"]: keep.add(g)
+    by = {}
+    for r in tally():
+        by[r["genus"]] = by.get(r["genus"], 0) + int(r["trees"])
+    keep |= {g for g, n in by.items() if n >= RULES["tally"]["genus_min_trees"]}
     return sorted(keep)
+
+
+def binomial(s):
+    """'Genus epithet' or 'Genus × epithet' from a council's spelling; None for a genus alone or 'sp.'."""
+    s = (s or "").replace("×", " x ").replace("‘", "'").replace("’", "'")
+    w = [x for x in re.split(r"\s+", re.sub(r"'[^']*'?", " ", s).strip()) if x]
+    if len(w) < 2 or not w[0][:1].isalpha(): return None
+    g = RULES["genus_synonyms"].get(w[0].capitalize(), w[0].capitalize())
+    if w[1].lower() == "x" and len(w) > 2: return f"{g} × {w[2].lower()}"
+    if w[1].lower().rstrip(".") in ("sp", "spp", "species", "cv", "var", "subsp") or not w[1][:1].isalpha(): return None
+    return f"{g} {w[1].lower()}"
+
+
+def members(cache_root):
+    """Every species of each common genus that the City of Sydney's inventory or the Melbourne tally names, with its trees in both:
+    the species a genus row is weighed over when it is decided by what is planted. {genus: {name: trees}}."""
+    gs = set(common_genera(cache_root))
+    out = {g: {} for g in gs}
+    for f in sorted(os.listdir(os.path.join(cache_root, "inventories/cos"))):
+        if not f.startswith("page_"): continue
+        for ft in json.load(open(os.path.join(cache_root, "inventories/cos", f)))["features"]:
+            b = binomial(ft["attributes"].get("SpeciesName"))
+            if b and b.split()[0] in gs: out[b.split()[0]][b] = out[b.split()[0]].get(b, 0) + 1
+    for r in tally():
+        if r["rank"] == "species" and r["genus"] in gs: out[r["genus"]][r["name"]] = out[r["genus"]].get(r["name"], 0) + int(r["trees"])
+    return out
 
 
 # ---------------------------------------------------------------------------------------------------------------------- names
@@ -153,22 +191,25 @@ def austraits(c):
 
 
 # ------------------------------------------------------------------------------------------------------------------------ foa
+def foa_hit(c, qs):
+    """The Flora of Australia's profile for the first of qs it holds by that exact name (or that name with a cultivar after it)."""
+    norm = lambda n: n.replace("×", "x").replace(" ", "").lower()
+    for wild in ("false", "true"):
+        for q in dict.fromkeys(n.replace("×", "x") for n in qs):   # FoA writes hybrids with x
+            res = c.json(f"foa/search/{'w_' if wild == 'true' else ''}{slug(q)}.json", "https://profiles.ala.org.au/profile/search/scientificName?" +
+                         urllib.parse.urlencode({"opusId": "foa", "scientificName": q, "useWildcard": wild, "sortBy": "name"}), pause=0.7)
+            for x in res if isinstance(res, list) else []:
+                n = x.get("scientificName", "")
+                # the exact name, or (by wildcard) the name with a cultivar after it: FoA keeps the plane as P. x hispanica 'Acerifolia'
+                if x.get("rank") not in ("genus", "family") and (norm(n) == norm(q) or (wild == "true" and re.sub(r"\s*'[^']*'$", "", n) != n and norm(re.sub(r"\s*'[^']*'$", "", n)) == norm(q))):
+                    return x
+    return None
+
+
 def foa(c):
     """Flora of Australia online, through the ALA's Profiles: the search by name, then the profile's JSON."""
-    norm = lambda n: n.replace("×", "x").replace(" ", "").lower()
     for sp in SPECIES:
-        hit = None
-        for wild in ("false", "true"):
-            for q in dict.fromkeys(n.replace("×", "x") for n in names_of(sp)):   # FoA writes hybrids with x
-                res = c.json(f"foa/search/{'w_' if wild == 'true' else ''}{slug(q)}.json", "https://profiles.ala.org.au/profile/search/scientificName?" +
-                             urllib.parse.urlencode({"opusId": "foa", "scientificName": q, "useWildcard": wild, "sortBy": "name"}), pause=0.7)
-                for x in res if isinstance(res, list) else []:
-                    n = x.get("scientificName", "")
-                    # the exact name, or (by wildcard) the name with a cultivar after it: FoA keeps the plane as P. x hispanica 'Acerifolia'
-                    if x.get("rank") not in ("genus", "family") and (norm(n) == norm(q) or (wild == "true" and re.sub(r"\s*'[^']*'$", "", n) != n and norm(re.sub(r"\s*'[^']*'$", "", n)) == norm(q))):
-                        hit = x; break
-                if hit: break
-            if hit: break
+        hit = foa_hit(c, names_of(sp))
         if hit:
             c.json(f"foa/profile/{sp['key']}.json", "https://profiles.ala.org.au/opus/foa/profile/%s/json" % hit["profileId"], pause=0.7)
     for fam in RULES.get("foa_families", []):
@@ -193,25 +234,30 @@ def gql(c, rel, query, variables):
     return c.json(rel, "https://vicflora.rbg.vic.gov.au/graphql", data=body, headers={"Content-Type": "application/json"}, pause=0.7)
 
 
+def vf_hit(c, qs):
+    for q in qs:
+        d = gql(c, f"vicflora/search/{slug(q)}.json",
+                "query($q: String!){ taxonConceptAutocomplete(q: $q){ id taxonName { fullName } taxonRank taxonomicStatus acceptedConcept { id taxonName { fullName } } } }",
+                {"q": q.replace(" x ", " × ")})
+        for x in ((d or {}).get("data") or {}).get("taxonConceptAutocomplete") or []:
+            fn = x["taxonName"]["fullName"].replace("×", "x").replace(" ", "").lower()
+            if fn == q.replace("×", "x").replace(" ", "").lower():
+                return x
+    return None
+
+
+def vf_profile(c, rel, hit):
+    cid = hit["acceptedConcept"]["id"] if hit["taxonomicStatus"] != "ACCEPTED" and hit.get("acceptedConcept") else hit["id"]
+    gql(c, rel, "query($id: ID!){ taxonConceptPhenology(taxonConceptId: $id){ month total buds flowers fruit } taxonConceptProfiles(taxonConceptId: $id){ profile } }",
+        {"id": cid})
+
+
 def vicflora(c):
     """VicFlora's text (CC BY 4.0) and specimen phenology through its GraphQL; never its images."""
     todo = [(sp["key"], names_of(sp)) for sp in SPECIES] + [("genus_" + g, [g]) for g in common_genera(c.root)]
     for key, qs in todo:
-        hit = None
-        for q in qs:
-            d = gql(c, f"vicflora/search/{slug(q)}.json",
-                    "query($q: String!){ taxonConceptAutocomplete(q: $q){ id taxonName { fullName } taxonRank taxonomicStatus acceptedConcept { id taxonName { fullName } } } }",
-                    {"q": q.replace(" x ", " × ")})
-            for x in ((d or {}).get("data") or {}).get("taxonConceptAutocomplete") or []:
-                fn = x["taxonName"]["fullName"].replace("×", "x").replace(" ", "").lower()
-                if fn == q.replace("×", "x").replace(" ", "").lower():
-                    hit = x; break
-            if hit: break
-        if not hit: continue
-        cid = hit["acceptedConcept"]["id"] if hit["taxonomicStatus"] != "ACCEPTED" and hit.get("acceptedConcept") else hit["id"]
-        gql(c, f"vicflora/profile/{key}.json",
-            "query($id: ID!){ taxonConceptPhenology(taxonConceptId: $id){ month total buds flowers fruit } taxonConceptProfiles(taxonConceptId: $id){ profile } }",
-            {"id": cid})
+        hit = vf_hit(c, qs)
+        if hit: vf_profile(c, f"vicflora/profile/{key}.json", hit)
 
 
 def infra(c):
@@ -305,6 +351,11 @@ def inat(c):
 
 
 # ------------------------------------------------------------------------------------------------------------------- wikidata
+# On 5 December 2026 the Wikidata Query Service limited every client to one request a minute ("created during active wdqs
+# outage"); a query waits a minute after the last request, and a refusal is retried a minute or more later.
+WDQS_PAUSE = 61
+
+
 def wikidata(c):
     names = set()
     for sp in SPECIES: names |= set(n.replace(" x ", " × ") for n in names_of(sp))
@@ -322,15 +373,54 @@ WHERE {
   OPTIONAL { ?item wdt:P2827 ?fc . ?fc rdfs:label ?fcL . FILTER(LANG(?fcL)="en") }
 } GROUP BY ?name ?item ORDER BY ?name""" % vals
     c.json("wikidata/traits.json", "https://query.wikidata.org/sparql?" + urllib.parse.urlencode({"query": q, "format": "json"}),
-           headers={"Accept": "application/sparql-results+json"}, pause=2)
+           headers={"Accept": "application/sparql-results+json"}, pause=WDQS_PAUSE)
 
 
 def utd(c):
     c.get("utd/RDS-2016-0005.zip", UTD, pause=2)
 
 
+# ---------------------------------------------------------------------------------------------------------------- the planted
+def trait_key(name):
+    return re.sub(r"[^a-z0-9]+", "-", name.replace("×", "x").lower()).strip("-")
+
+
+def member_list(cache_root):
+    """(key, name, genus, trees) for each species of a common genus that the inventories plant and species.json does not hold."""
+    have = {trait_key(n) for sp in SPECIES for n in names_of(sp)}
+    out = []
+    for g, d in sorted(members(cache_root).items()):
+        for n, t in sorted(d.items(), key=lambda x: (-x[1], x[0])):
+            if trait_key(n) not in have: out.append((trait_key(n), n, g, t))
+    return out
+
+
+def planted(c):
+    """For the genus rows decided by what is planted: each other planted species of a common genus, its foliage type in Wikidata,
+    and, where it has at least tally.member_min_trees trees, its Flora of Australia and VicFlora pages (into foa/member/ and
+    vicflora/member/). Run after inventories."""
+    ms = member_list(c.root)
+    names = sorted({n for _, n, _, _ in ms})
+    for i in range(0, len(names), 150):
+        vals = " ".join('"%s"' % n for n in names[i:i + 150])
+        q = """SELECT ?name ?item (GROUP_CONCAT(DISTINCT ?ftL; separator="|") AS ?foliage_type)
+WHERE {
+  VALUES ?name { %s }
+  ?item wdt:P225 ?name .
+  OPTIONAL { ?item wdt:P10906 ?ft . ?ft rdfs:label ?ftL . FILTER(LANG(?ftL)="en") }
+} GROUP BY ?name ?item ORDER BY ?name""" % vals
+        c.json(f"wikidata/members_{i // 150}.json", "https://query.wikidata.org/sparql?" + urllib.parse.urlencode({"query": q, "format": "json"}),
+               headers={"Accept": "application/sparql-results+json"}, pause=WDQS_PAUSE)
+    for k, n, g, t in ms:
+        if t < RULES["tally"]["member_min_trees"]: continue
+        hit = foa_hit(c, [n])
+        if hit: c.json(f"foa/member/{k}.json", "https://profiles.ala.org.au/opus/foa/profile/%s/json" % hit["profileId"], pause=0.7)
+        hit = vf_hit(c, [n])
+        if hit: vf_profile(c, f"vicflora/member/{k}.json", hit)
+
+
 PARTS = {"inventories": inventories, "names": names, "austraits": austraits, "foa": foa, "vicflora": vicflora, "infra": infra,
-         "inat": inat, "wikidata": wikidata, "utd": utd}
+         "inat": inat, "wikidata": wikidata, "utd": utd, "planted": planted}
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()

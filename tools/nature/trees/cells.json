@@ -1,5 +1,5 @@
 {
- "about": "Passages read by hand from the Flora of Australia online (foa: an attribute of a species', genus' or family's profile) and VicFlora (vicflora: a taxon's profile text), one per column a row takes from them. build.py checks every quote against the cached text and every form or bark word against rules.json; 'of' names the genus or family page a passage comes from when it is not the species' own. A show passage gives flower.show through rules.json show words.",
+ "about": "Passages read by hand from the Flora of Australia online (foa: an attribute of a species', genus' or family's profile) and VicFlora (vicflora: a taxon's profile text), one per column a row takes from them. build.py checks every quote against the cached text and every form or bark word against rules.json; 'of' names the genus or family page a passage comes from when it is not the species' own. A show passage gives flower.show through rules.json show words. A genus's evergreen passage names its second source in 'second': another flora's genus page, 'austraits' (every species of the genus AusTraits holds agrees) or 'utd' (the Urban Tree Database's row for the genus, 'Genus spp.').",
  "eucalyptus-camaldulensis": {
   "bark": {
    "src": "vicflora",
@@ -1331,6 +1331,343 @@
     "shrub"
    ],
    "value": "shrub"
+  }
+ },
+ "corymbia-ficifolia": {
+  "bark": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Bark rough to the small branches, fibrous, rarely tessellated, brown to grey-brown.",
+   "words": [
+    "fibrous"
+   ],
+   "value": "fibrous"
+  },
+  "foliage": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "dull to slightly glossy, discolorous, darker green above, paler below",
+   "words": [
+    "darker green"
+   ]
+  }
+ },
+ "melaleuca-armillaris": {
+  "form": {
+   "src": "vicflora",
+   "quote": "Spreading shrub or small tree",
+   "words": [
+    "shrub"
+   ],
+   "value": "shrub"
+  },
+  "flower": {
+   "src": "vicflora",
+   "quote": "stamens 13–18 per bundle, cream to white or rarely pinkish-mauve",
+   "words": [
+    "cream"
+   ]
+  },
+  "evergreen": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Trees or shrubs with oil glands in leaves and often other parts, mostly evergreen.",
+   "of": "family_Myrtaceae",
+   "value": "evergreen"
+  }
+ },
+ "eucalyptus-mannifera": {
+  "bark": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Bark smooth throughout, white, cream, grey, sometimes with patches of red, usually powdery.",
+   "words": [
+    "smooth",
+    "white"
+   ],
+   "value": "smooth-white"
+  },
+  "foliage": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Adult leaves alternate, blade acuminate, dull, blue-green to grey-green",
+   "words": [
+    "blue-green",
+    "grey-green"
+   ]
+  }
+ },
+ "prunus-cerasifera": {
+  "form": {
+   "src": "vicflora",
+   "quote": "Slender deciduous large shrub or small tree to c. 7 m high",
+   "words": [
+    "shrub"
+   ],
+   "value": "shrub"
+  },
+  "foliage": {
+   "src": "vicflora",
+   "quote": "glabrous above, more or less glabrous below except for some pubescence on veins, green to deep reddish-purple",
+   "words": [
+    "green"
+   ]
+  }
+ },
+ "callistemon-salignus": {
+  "bark": {
+   "src": "vicflora",
+   "quote": "bark soft, papery and readily peeling",
+   "words": [
+    "papery"
+   ],
+   "value": "papery"
+  }
+ },
+ "eucalyptus-scoparia": {
+  "bark": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Bark smooth, powdery, white and grey, shedding in strips.",
+   "words": [
+    "smooth",
+    "white"
+   ],
+   "value": "smooth-white"
+  },
+  "foliage": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Adult leaves alternate; petiole 0.5–1.7 cm long, linear to lanceolate to falcate, 6–16 cm long, 0.5–1.5 cm wide, base tapering to petiole, concolorous, glossy, green",
+   "words": [
+    "green"
+   ]
+  },
+  "evergreen": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Trees or shrubs with oil glands in leaves and often other parts, mostly evergreen.",
+   "of": "family_Myrtaceae",
+   "value": "evergreen"
+  }
+ },
+ "fraxinus-angustifolia": {
+  "autumn": {
+   "src": "vicflora",
+   "quote": "naturalised plants belong to the nominate subspecies with yellowish autumn leaves"
+  }
+ },
+ "olea-europaea": {
+  "foliage": {
+   "src": "vicflora",
+   "quote": "discolorous, grey-green and glabrous above",
+   "words": [
+    "grey-green"
+   ]
+  },
+  "flower": {
+   "src": "vicflora",
+   "quote": "corolla 4–5 mm long, white or cream",
+   "words": [
+    "white"
+   ]
+  }
+ },
+ "gleditsia-triacanthos": {
+  "flower": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Flowers greenish, in axillary, slender, drooping racemes.",
+   "words": [
+    "greenish"
+   ]
+  }
+ },
+ "quercus-robur": {
+  "form": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Deciduous, broad-crowned tree to 20 (–30) m high",
+   "words": [
+    "broad-crowned"
+   ],
+   "value": "spreading"
+  },
+  "bark": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Bark hard, fissured and often ± tessellated, grey or grey-brown.",
+   "words": [
+    "fissured",
+    "grey"
+   ],
+   "value": "furrowed-grey"
+  },
+  "foliage": {
+   "src": "vicflora",
+   "quote": "upper surface mid green, glabrous",
+   "words": [
+    "mid green"
+   ]
+  },
+  "autumn": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "often yellowing in autumn"
+  }
+ },
+ "callistemon-citrinus": {
+  "form": {
+   "src": "vicflora",
+   "quote": "Stiff, erect shrub to 3 m high",
+   "words": [
+    "shrub"
+   ],
+   "value": "shrub"
+  },
+  "flower": {
+   "src": "vicflora",
+   "quote": "stamens bright red, rarely purplish",
+   "words": [
+    "bright red"
+   ]
+  }
+ },
+ "lagunaria-patersonia": {
+  "foliage": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "subcoriaceous, dark green above, paler below",
+   "words": [
+    "dark green"
+   ]
+  }
+ },
+ "pittosporum-undulatum": {
+  "form": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Tree 5–13 m high, with a rounded canopy",
+   "words": [
+    "rounded"
+   ],
+   "value": "round"
+  },
+  "bark": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "bark dark grey, fissured",
+   "words": [
+    "fissured",
+    "grey"
+   ],
+   "value": "furrowed-grey"
+  },
+  "foliage": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "upper surface glossy green, lower surface paler",
+   "words": [
+    "green"
+   ]
+  }
+ },
+ "betula-pendula": {
+  "form": {
+   "src": "vicflora",
+   "quote": "Branches slender, usually pendulous",
+   "words": [
+    "pendulous"
+   ],
+   "value": "weeping"
+  },
+  "bark": {
+   "src": "vicflora",
+   "quote": "bark silvery white, sheading in sheets, not shedding freely.",
+   "words": [
+    "silvery",
+    "white"
+   ],
+   "value": "smooth-white"
+  },
+  "foliage": {
+   "src": "vicflora",
+   "quote": "upper surface glabrous, shiny green",
+   "words": [
+    "green"
+   ]
+  }
+ },
+ "eucalyptus-nicholii": {
+  "foliage": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Adult leaves alternate; petiole 0.5–1.5 cm long; blade narrowly lanceolate, 6–14 cm long, 0.5–1.2 cm wide, base tapering to petiole, concolorous, usually dull, greenish grey",
+   "words": [
+    "grey"
+   ]
+  }
+ },
+ "pinus-radiata": {
+  "foliage": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Leaves glossy, green, finely toothed",
+   "words": [
+    "green"
+   ]
+  }
+ },
+ "hesperocyparis-macrocarpa": {
+  "form": {
+   "src": "vicflora",
+   "quote": "Widely spreading tree to 20 m high.",
+   "words": [
+    "spreading"
+   ],
+   "value": "spreading"
+  },
+  "foliage": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Adult leaves not dimorphic, to 8 mm long (usually c. 2 mm), dark green",
+   "words": [
+    "dark green"
+   ]
+  }
+ },
+ "eucalyptus-microcarpa": {
+  "foliage": {
+   "src": "vicflora",
+   "quote": "adult leaves petiolate, alternate, broadly lanceolate to narrowly lanceolate, 8–13 cm long, 1.5–2.5 cm wide, concolorous, glossy, green",
+   "words": [
+    "green"
+   ]
+  }
+ },
+ "agonis-flexuosa": {
+  "evergreen": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Trees or shrubs with oil glands in leaves and often other parts, mostly evergreen.",
+   "of": "family_Myrtaceae",
+   "value": "evergreen"
+  }
+ },
+ "pyrus-ussuriensis": {
+  "evergreen": {
+   "src": "vicflora",
+   "quote": "Deciduous trees or shrubs, sometimes spiny.",
+   "of": "genus_Pyrus",
+   "value": "deciduous"
+  }
+ },
+ "genus_Malus": {
+  "evergreen": {
+   "src": "vicflora",
+   "quote": "Deciduous large shrubs or small trees",
+   "value": "deciduous",
+   "second": "utd"
   }
  }
 }
