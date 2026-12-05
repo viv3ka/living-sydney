@@ -534,6 +534,14 @@ under CC BY 4.0, ten times the councils' count, with heights and no species (G's
 download of about 1.6 GB, which Viveka approved on 5 December 2026; G fetches it and T builds the bake's part (the
 contract's hook for an aerial survey).
 
+**Both went live in the seventh deploy**, early on 6 December 2026 (`sydney` at `118a406`). Melbourne `08eb3f2b17`:
+7,332,268 trees, 5,331,499 of them from Vicmap's survey at their own places and heights, the councils' 701,880 unchanged,
+1,298,889 the bake's own where the survey does not reach or is thin; the step in density at council borders is gone.
+Sydney `c9d40c528a`: 15,301,448 of the bake's own trees carry a likely species from 161 communities' pools; the
+council's trees and everything outside the bush as before. Against the cities they replaced only the trees changed.
+Known and not mended: a pooled tree keeps the bake's own height, so Towra Point's mangroves stand 13 m tall; frame rate
+with Melbourne's extra trees is unmeasured on a phone (T measured at most 18% more frame time in a phone's window).
+
 **The look of the trees is not right yet.** Viveka, on sheets of Melbourne's trees at four strengths of `FOLIAGE_PULL`
 (6 December 2026): "None have the genuine blue-green of eucalypts, and the geometry is wrong - native Australian trees
 don't look like popsicles." Every tree was one ball on one stick, `open` only a lumpier ball; and 14 of the 23 eucalypt
