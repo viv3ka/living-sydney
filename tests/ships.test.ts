@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { best, credit, facts, infoFor, match, norm, opening, Register, searches, shipKey, spacing, validImo, worth, type WdItem } from '../server/src/adapters/sea/_ships.ts';
+import { author, best, credit, facts, infoFor, match, norm, opening, Register, searches, shipKey, spacing, validImo, worth, type WdItem } from '../server/src/adapters/sea/_ships.ts';
 import { Fleet, SEA } from '../server/src/adapters/sea/_ais.ts';
 import type { AdapterContext } from '../server/src/core/adapter.ts';
 
@@ -135,6 +135,19 @@ describe('what More info shows', () => {
     expect(credit({ Credit: { value: '<span class="int-own-work" lang="en">Own work</span>' }, LicenseShortName: { value: 'CC BY-SA 4.0' } })).toBe('Own work, CC BY-SA 4.0');
     expect(credit({ Artist: { value: 'Someone' } })).toBeUndefined();
   });
+  it('names the photographer when the author field holds a whole credit template', () => {
+    // Fortunagracht's photo on 5 December 2026, trimmed: a table asking for "© Peter Potrowl", with links, an icon and donations
+    const potrowl = '<table style="margin: 1.5em auto"><tbody><tr><td><i><a href="https://upload.wikimedia.org/x.jpg" class="internal"><b>This illustration</b></a> <b>was made by</b> </i>'
+      + '<b><a href="//commons.wikimedia.org/wiki/User:Peter17" title="User:Peter17">Peter Potrowl</a></b><i>.</i>\n<p>Please credit this with : <b>© Peter Potrowl</b> in the immediate vicinity of the image. '
+      + 'A link to my website <a rel="nofollow" class="external text" href="https://www.sitemai.eu">sitemai.eu</a> would be much appreciated but isn\'t mandatory.</p></td></tr></tbody></table>';
+    expect(credit({ Artist: { value: potrowl }, LicenseShortName: { value: 'CC BY-SA 4.0' } })).toBe('© Peter Potrowl, CC BY-SA 4.0');
+    // a Creator template's card: the vCard name, not the dates and descriptions around it
+    expect(author('<div class="vcard"><table><tr><th>Creator</th><td><span class="fn value"><a href="https://www.wikidata.org/wiki/Q1">Allan Green</a></span> (1878–1954)</td></tr><tr><td>Australian photographer, known for ships at Port Phillip and for much else besides</td></tr></table></div>')).toBe('Allan Green');
+    // a long field with no name to find gives its first sentence
+    expect(author('Photographed from the pilot boat at the Heads. Taken on a long afternoon in a strong southerly with the ship well under way.')).toBe('Photographed from the pilot boat at the Heads');
+    // short ones are left as they are
+    expect(author('Bernard Spragg. NZ from Christchurch, New Zealand')).toBe('Bernard Spragg. NZ from Christchurch, New Zealand');
+  });
   it('cuts an article at a sentence', () => {
     const t = 'First sentence is here. ' + 'Second goes on and on. '.repeat(40);
     expect(opening(t, 120)).toBe('First sentence is here. Second goes on and on. Second goes on and on. Second goes on and on. Second goes on and on.');
@@ -156,6 +169,14 @@ describe('the ship register', () => {
     const again = new Register(); again.attach(c);
     expect(again.ask(9584712, '310661000', 'ROYAL PRINCESS')).toBe('Q3014295'); expect(again.get('Q3014295')?.name).toBe('Royal Princess');
     expect(again.isPhoto('https://thumb.wikimedia.org/x.jpg')).toBe(true); expect(again.next(20)).toEqual([]);
+  });
+  it('looks a record made by an earlier revision up again, and serves it meanwhile', () => {
+    const c = ctx(); c.kv.set('index', [['imo:9584712', { q: 'Q3014295', t: Date.now() }], ['mmsi:503000001:fairwind', { t: Date.now() }]]); c.kv.set('q:Q3014295', info);
+    const r = new Register(); r.attach(c);
+    expect(r.ask(9584712, '310661000', 'ROYAL PRINCESS')).toBe('Q3014295'); expect(r.ask(undefined, '503000001', 'FAIR WIND')).toBeUndefined();
+    const batch = r.next(20); expect(batch.map((w) => w.key)).toEqual(['imo:9584712']); // a ship found to have no record is not asked about again
+    r.record(batch, new Map([['imo:9584712', info]]));
+    r.ask(9584712, '310661000', 'ROYAL PRINCESS'); expect(r.next(20)).toEqual([]);
   });
   it('marks a named ship for its More info button, and never asks about a small private boat', () => {
     const [s, w, n, e] = SEA, lat = (s + n) / 2, lon = (w + e) / 2, fleet = new Fleet('test', ctx());
