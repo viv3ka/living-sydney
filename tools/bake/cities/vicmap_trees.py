@@ -16,7 +16,8 @@ record.json records what came.
 
 trees() reads the points inside a box as the contract's trees of an aerial survey (SOURCE), heights between LOW and HIGH;
 cover() derives where the survey reaches, since Vicmap publishes no extent for it: the cells holding a point and the sea,
-closed, with every hole they enclose filled. Both stop rather than read a cell never fetched as a place without trees.
+closed, with every hole they enclose filled, less residential land and woods where its points are too few to have seen the
+trees there. A crown over 30 m beside a building of its own height is left out as the building's edge. Both stop rather than read a cell never fetched as a place without trees.
 What came, the window and the cover, with their reasons: docs/natural-world/handoff-vicmap-aerial.md.
 """
 import csv, datetime, io, json, math, os, re, sys, time
@@ -231,15 +232,71 @@ def load(geo, bounds):
 def trees(geo, bounds, src):
     """The layer's points inside `bounds` whose height is believed, as the contract's arrays for an aerial survey: lon, lat,
     h, crown (twice the canopy radius; NaN where none, or wider than WIDEST), name and common empty, basis 2 (observed), src
-    the survey's index in TREE_SOURCES, hsrc 0 (the survey measured the height itself). The masks (roads, roofs, rail,
-    water) and the council's tree within 3 m that replaces one are the bake's."""
+    the survey's index in TREE_SOURCES, hsrc 0 (the survey measured the height itself). A crown over TOWER m beside a
+    building of its own height (towers()) is the building's edge and is left out. The masks (roads, roofs, rail, water) and
+    the council's tree that replaces a crown are the bake's."""
     import numpy as np
     a = load(geo, bounds)
     a = a[(a[:, 2] >= LOW) & (a[:, 2] <= HIGH)]   # NaN fails both
+    tall = np.flatnonzero(a[:, 2] > TOWER)
+    if len(tall):
+        from geo import fwd
+        x, y = fwd(a[tall, 0], a[tall, 1]); gone = tall[towers(np.asarray(x, 'f8'), np.asarray(y, 'f8'), a[tall, 2], *tall_buildings(geo))]
+        STATS['towers'] = len(gone); STATS['tower_points'] = a[gone, :3].tolist()
+        print(f'vicmap: {len(gone)} crowns over {TOWER:g} m beside a building of their own height left out', flush=True)
+        a = np.delete(a, gone, axis=0)
     n = len(a); crown = 2 * a[:, 3]
     crown[~((crown > 0) & (crown <= WIDEST))] = np.nan
     return dict(lon=a[:, 0].copy(), lat=a[:, 1].copy(), h=a[:, 2].astype('f4'), crown=crown.astype('f4'), name=np.full(n, '', object),
                 common=np.full(n, '', object), basis=np.full(n, 2, 'u1'), src=np.full(n, src, 'u1'), hsrc=np.zeros(n, 'u1'))
+
+
+# ---- towers' edges: a tall crown beside a building as tall is the building, measured as a tree
+
+TOWER = 30.0                   # metres: a crown taller is checked against the buildings beside it
+BESIDE = 6.0                   # metres from a building's outline
+LIKE = 0.25                    # the building's height within this share of the crown's
+TALL = 25.0                    # metres: the buildings checked, none lower
+STATS = {}                     # what the last reading left out, for the bake's log and the hand-over
+_TALL = {}
+
+
+def towers(x, y, h, geoms, heights, beside=BESIDE, like=LIKE):
+    """Which crowns (x, y in metres, h their heights) stand within `beside` m of a building (shapely outlines in the same
+    metres, with their heights) whose height is within `like` of the crown's: a boolean array. Beside the CBD's towers the
+    LiDAR's canopy model caught a wall or a roof's edge, and the crown found there carries the building's height."""
+    import numpy as np, shapely
+    out = np.zeros(len(x), bool)
+    if not len(x) or not len(geoms): return out
+    pi, bi = shapely.STRtree(geoms).query(shapely.points(x, y), predicate='dwithin', distance=beside)
+    ok = np.abs(np.asarray(heights, 'f8')[bi] - np.asarray(h, 'f8')[pi]) <= like * np.asarray(h, 'f8')[pi]
+    out[pi[ok]] = True
+    return out
+
+
+def tall_buildings(geo):
+    """The buildings TALL m or taller, as outlines in the bake's metres and their heights: Overture's (its height, or its
+    floors at 3.3 m), and the City of Melbourne's 2023 survey (structure_max_elevation less footprint_min_elevation)."""
+    import numpy as np, shapely
+    if geo in _TALL: return _TALL[geo]
+    from geo import fwd
+    gs, hs = [], []
+    path = os.path.join(home(geo), 'overture', 'building.parquet')
+    if os.path.exists(path):
+        import duckdb
+        rows = duckdb.connect().execute(f"select coalesce(height, num_floors * 3.3) h, wkb from '{path}' where coalesce(height, num_floors * 3.3) >= {TALL}").fetchall()
+        gs += list(shapely.from_wkb([bytes(r[1]) for r in rows])); hs += [r[0] for r in rows]
+    path = os.path.join(home(geo), 'misc', 'com_footprints_2023.geojson')
+    if os.path.exists(path):
+        from shapely.geometry import shape
+        for f in json.load(open(path)).get('features', []):
+            p = f.get('properties') or {}
+            try: h = float(p['structure_max_elevation']) - float(p['footprint_min_elevation'])
+            except (KeyError, TypeError, ValueError): continue
+            if h >= TALL and f.get('geometry'): gs.append(shape(f['geometry'])); hs.append(h)
+    g = shapely.transform(np.array(gs, object), lambda c: np.column_stack(fwd(c[:, 0], c[:, 1]))) if gs else np.zeros(0, object)
+    _TALL[geo] = (g, np.array(hs, 'f8'))
+    return _TALL[geo]
 
 
 # ---- where the survey reaches: TREE_COVER
@@ -343,19 +400,80 @@ def sea(geo, edges, shape):
     return rasterize([(g, 1) for g in gs], out_shape=shape, transform=Affine((e - w) / W, 0, w, 0, -(n - s) / H, n), dtype='u1').astype(bool)
 
 
+# Where the survey is thin against what the bake would draw, it did not see the trees there: estates built after its imagery
+# of 2019, and forest whose closed canopy it splits into few crowns (it says it misses trees in dense canopy). There the
+# bake draws its own. Counted within SPARSE m of a cell, its points (believed or not) are fewer than SHARE of the trees a
+# square kilometre the bake draws of its own on that land: in residential land TREE_LAND's one to 600 m² (bake.py), in a
+# wood the cap of 5,200 to a tile of a square kilometre, which binds long before TREE_LAND's one to 50 m². Parks, sports
+# grounds and the grassland reserves (land use 'reserve') stay covered, bare where the survey found them bare.
+SPARSE = 250.0                 # metres
+SHARE = 0.2                    # a fifth
+DRAWN = {'residential': 1e6 / 600, 'wood': 5200.0}
+# bake.py's area_order: its land-use classes, painted in this order, the later over the earlier (a test keeps them alike)
+AREA_ORDER = ['residential', 'commercial', 'industrial', 'campus', 'aerodrome', 'railyard', 'cemetery', 'reserve', 'park', 'golf', 'wetland', 'wood', 'scrub', 'grass', 'beach', 'rock', 'construction', 'parking', 'apron', 'plaza', 'track', 'pitch', 'playground', 'pool']
+
+
+def density(n, dy, dx, r=SPARSE):
+    """Points a square kilometre within r m of each cell's middle, from n (points a cell, cells dy by dx m); only cells
+    inside the grid count, so its edge does not thin it."""
+    import numpy as np
+    H, W = n.shape; ry, rx = int(r // dy), int(r // dx)
+    offs = [(i, j) for i in range(-ry, ry + 1) for j in range(-rx, rx + 1) if (i * dy) ** 2 + (j * dx) ** 2 <= r * r]
+    P = np.zeros((H + 2 * ry, W + 2 * rx)); P[ry:ry + H, rx:rx + W] = n
+    O = np.zeros_like(P); O[ry:ry + H, rx:rx + W] = 1
+    tot, cnt = np.zeros((H, W)), np.zeros((H, W))
+    for i, j in offs: tot += P[ry + i:ry + i + H, rx + j:rx + j + W]; cnt += O[ry + i:ry + i + H, rx + j:rx + j + W]
+    return tot / (cnt * dy * dx / 1e6)
+
+
+def thin(n, lu, dy, dx):
+    """The cells, by land use ('residential' and 'wood'), where the survey's points are fewer than SHARE of what the bake
+    draws there (DRAWN): {class: boolean grid}. lu holds AREA_ORDER's index + 1 for each cell, 0 for none."""
+    d = density(n, dy, dx)
+    return {k: (lu == AREA_ORDER.index(k) + 1) & (d < SHARE * v) for k, v in DRAWN.items()}
+
+
+def landuse(geo, edges, shape):
+    """The bake's land use on the cover's grid (each cell by its middle), as bake.py reads it from osm/layers.pkl: AREA_ORDER's
+    index + 1, 0 for none; None where the layers are not there."""
+    import pickle
+    import numpy as np, shapely
+    from rasterio.features import rasterize
+    from rasterio.transform import Affine
+    from geo import fwd
+    path = os.path.join(home(geo), 'osm', 'layers.pkl')
+    if not os.path.exists(path): return None
+    with open(path, 'rb') as f: L = pickle.load(f)
+    A = sorted([(p, c) for g, c, *_ in L.get('area', []) for p in shapely.get_parts(g) if p.geom_type == 'Polygon' and p.area > 20 and c in AREA_ORDER],
+               key=lambda a: (AREA_ORDER.index(a[1]), -a[0].area))
+    s, w, n, e = edges; H, W = shape; X0, Y0 = fwd(w, s); X1, Y1 = fwd(e, n); X0, Y0, X1, Y1 = (float(v) for v in (X0, Y0, X1, Y1))
+    if not A: return np.zeros(shape, 'u1')
+    return rasterize([(p, AREA_ORDER.index(c) + 1) for p, c in A], out_shape=shape, transform=Affine((X1 - X0) / W, 0, X0, 0, -(Y1 - Y0) / H, Y1), dtype='u1')
+
+
 _COVER = {}
 
 
 def cover(geo, bounds):
     """TREE_COVER: where the survey reaches inside `bounds`, as the contract has it: {south, west, north, east, grid}, the
-    grid of 0 and 1 (uint8), rows north to south, columns west to east, cells of 0.0005 by 0.0004 degrees. Worked out over the
-    whole map, then cut to the cells over `bounds`, so a box bakes as the whole city would."""
+    grid of 0 and 1 (uint8), rows north to south, columns west to east, cells of 0.0005 by 0.0004 degrees: its points and
+    the sea closed and filled (reach()), less the residential land and the woods where it is thin (thin()). Worked out over
+    the whole map, then cut to the cells over `bounds`, so a box bakes as the whole city would."""
     import numpy as np
     from geo import CITY
     b = CITY['bounds']; whole = (b['south'], b['west'], b['north'], b['east'])
     if geo not in _COVER:
         n, edges = counts(geo, whole)
-        _COVER[geo] = (reach(n > 0, sea(geo, edges, n.shape)), edges)
+        g = reach(n > 0, sea(geo, edges, n.shape)); lu = landuse(geo, edges, n.shape)
+        if lu is not None:
+            from geo import fwd
+            s, w, nn, e = edges; X0, Y0 = fwd(w, s); X1, Y1 = fwd(e, nn)
+            dx, dy = (float(X1) - float(X0)) / n.shape[1], (float(Y1) - float(Y0)) / n.shape[0]
+            th = thin(n, lu, dy, dx)
+            for k, m in th.items(): STATS[f'thin_{k}_km2'] = float((g & m).sum() * dx * dy / 1e6)
+            print('vicmap: the cover leaves out where the survey is thin: ' + ', '.join(f'{k} {STATS[f"thin_{k}_km2"]:.1f} km2' for k in th), flush=True)
+            for m in th.values(): g = g & ~m
+        _COVER[geo] = (g, edges)
     return cut_grid(*_COVER[geo], bounds)
 
 
