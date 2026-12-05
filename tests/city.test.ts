@@ -90,14 +90,16 @@ const lunaPark = (f: string) => {
   return { rise: hi - lo, paint, lit, other };
 };
 
-describe.runIf(baked && CITY.id === 'melbourne')('Melbourne\'s baked city', () => {
-  const luna = lunaPark('1_-6');
+// a skipped suite's body still runs to collect its tests, so a tile is read only where this city is baked
+const melbourneBaked = baked && CITY.id === 'melbourne', sydneyBaked = baked && CITY.id === 'sydney';
+describe.runIf(melbourneBaked)('Melbourne\'s baked city', () => {
+  const luna = melbourneBaked ? lunaPark('1_-6') : null;
   it.skipIf(!luna)('paints Luna Park: Mr Moon between his towers, their poles 26 m up, in their own colours, lit at night', () => {
     expect(luna!.rise).toBeGreaterThan(24); expect(luna!.rise).toBeLessThan(30); expect(luna!.paint).toBeGreaterThan(4000); expect(luna!.lit).toBeGreaterThan(500); expect(luna!.other).toBe(0);
   });
 });
 
-describe.runIf(baked && CITY.id === 'sydney')('Sydney\'s baked city', () => {
+describe.runIf(sydneyBaked)('Sydney\'s baked city', () => {
   it('has sane city-centre buildings with real names', () => { const b = gunzipSync(readFileSync(city + '/b/0_0.bin.gz')), n = b.readUInt32LE(4), head = JSON.parse(b.subarray(8, 8 + n).toString()); expect(b.subarray(0, 4).toString()).toBe('LBT2'); expect(head.names).toContain('Customs House'); expect(head.names).toContain('Chifley Tower'); expect(head.s.info[1] / 7).toBeGreaterThan(200); });
   it('raises towers mapped in parts to their parts\' heights, and builds the Opera House from its hand-made shells', () => {
     const tall = (f: string, name: string) => { const z = gunzipSync(readFileSync(`${city}/b/${f}.bin.gz`)), { head, s } = decodeTile(z.buffer.slice(z.byteOffset, z.byteOffset + z.byteLength) as ArrayBuffer), k = head.names.indexOf(name), I = s.info as Int16Array; let lo = Infinity, hi = -Infinity; for (let i = 0; i < I.length; i += 7) if (I[i + 6] === k) { lo = Math.min(lo, I[i + 4] / 4); hi = Math.max(hi, I[i + 5] / 4); } return hi - lo; };
@@ -106,7 +108,7 @@ describe.runIf(baked && CITY.id === 'sydney')('Sydney\'s baked city', () => {
     // the hand-built shells, not the heightless outline OpenStreetMap maps under them: the tallest shell is 67 m above the harbour
     expect(opera).toBeGreaterThan(60); expect(opera).toBeLessThan(75);
   });
-  const luna = lunaPark('0_2');
+  const luna = sydneyBaked ? lunaPark('0_2') : null;
   it.skipIf(!luna)('paints Luna Park: the face between its 26 m towers and the 35 m wheel behind, in their own colours, lit at night', () => {
     expect(luna!.rise).toBeGreaterThan(33); expect(luna!.rise).toBeLessThan(40); expect(luna!.paint).toBeGreaterThan(4000); expect(luna!.lit).toBeGreaterThan(500); expect(luna!.other).toBe(0);
   });
