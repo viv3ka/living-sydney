@@ -1,0 +1,426 @@
+# The natural living world: the plan
+
+Goal: Living Sydney and Living Melbourne show as much of the living world as open data and our own work can truthfully give:
+the trees as their species, the bush as its communities, the animals where they were seen, heard or counted, the life in the
+harbour, the bay and the rivers, and the turn of the seasons. Written 5 December 2026 on the branch
+`claude/natural-world-dataset-enrichment-905960`, cut from `sydney` at `0ececf1`.
+
+**Status.** All five research reports are in (the Atlas, water, seasons, land animals, plants) and the headline figures of
+each were checked again against the live services. The plan is ready for a session to orchestrate, once Viveka has
+answered the decisions at the end; the first of them, whether the sites are non-commercial, shapes the most.
+
+## What the cities know of the living world today
+
+| | Sydney | Melbourne |
+|---|---|---|
+| Sightings | `inaturalist` (48 hours), `sea-mammals` (30 days) | the same two |
+| Birds | `ebird`, written, waits for its key | the same |
+| Sea | `sea-temp` against its normals, `sea-state` (a model) | the same, read at the Heads |
+| Trees | placed from OpenStreetMap and a scatter by land use; no species | the same |
+| Ground | OpenStreetMap land use: park, wood, scrub, wetland, reserve, grass, beach, rock | the same |
+| Found earlier, not built | `nsw-bionet-sightings`, `cos-trees`, `meta-canopy-height-1m`, `beachwatch-nsw`, `nsw-bathymetry-mosaic` | `vic-vba-fauna`, `com-trees`, `vicmap-tree-urban`, `meta-canopy-height-1m` |
+
+One rule speaks of nature (`whales` in `server/src/intel/rules.ts`), and it is Boston's: it looks for right whales.
+
+### A fault found while reading the code
+
+Every tree in both cities is drawn as a Boston tree. `phenology()` in `web/src/engine/sky.ts` is Boston's curve moved half a
+year, and the tree shader (`web/src/engine/trees.ts`) treats all but a hashed 14% of trees as deciduous. So from about May
+to September the canopy of Sydney and of Melbourne will stand bare, and in April it will turn red and orange. The code says
+as much ("Evergreen canopy, such as Sydney's eucalypts, is not modelled here"). In December it does not show. Workstream T
+mends it.
+
+## Where the living world can enter the app
+
+Eight doors. Each names the files, what passes through today, and what would have to change.
+
+1. **Trees** (`tools/bake/bake.py`, the `t` tiles; `web/src/engine/trees.ts`). A tree is four 16-bit numbers: east, ground
+   height, south, and its height in tenths of a metre. There is no room for what kind of tree it is. To do: a class for each
+   tree, a species or a kind, and its basis (representative, estimated or observed), in two more bytes or the spare high
+   bits of the height; and a small table the shader reads: crown form, evergreen or deciduous, leaf colour, the colour and
+   months of flowering, autumn colour. The class comes from a council's inventory where one exists (observed, as of the
+   survey), from the vegetation map elsewhere (estimated), and from a default mix otherwise (representative, as now).
+2. **Ground** (`MAT` in `tools/bake/bake.py`, colours in `web/src/engine/ground.ts`, rules in `tools/bake/cities/<id>.py`).
+   Forty-one materials, all from OpenStreetMap. A vegetation map can add rainforest, wet and dry forest, heath, grassland,
+   mangrove and saltmarsh, and under the water seagrass, kelp and reef. Each is a colour, a rule and, for trees, a density
+   and a mix of classes.
+3. **Season** (`phenology()` in `web/src/engine/sky.ts`, used in `web/src/main.ts`). One curve for the world. To do: a
+   season of each city's own in `shared/cities/<id>.json`, evergreen unless a tree's class says otherwise, and grass that
+   follows measured greenness where a source gives it, the calendar where none does.
+4. **Living things on the map** (entities of kind `wildlife`; the layer "Wildlife sightings" in `web/src/live/layers.ts`,
+   off by default; group Nature). To do: a kind for fixed living places (a camp, a colony, a roost, a reef site, a
+   sanctuary), and layers by theme, so that a flying-fox camp is not lost among two thousand sightings. A fixed place needs
+   no new machinery: an adapter that polls once a day keeps its last result in SQLite.
+5. **Events in the feed** (kind `wildlife`). A rare bird, a whale seen, a first of the season, an oyster zone shut for a
+   bloom.
+6. **Readings** (`ctx.env(key, value)`; shown by `web/src/ui/clock.ts` and the panels). Today `wildlife` holds a count by
+   group. To do: readings the scene and the interface can use: soil, greenness, chlorophyll, what is usually about this week.
+7. **A place's nature** (a click on the ground asks `/api/near` for what lies within 320 m). To do: tables made ahead of
+   time, by suburb, park and cell: the vegetation community, the reserve, the trees by species, the species recorded there
+   over the years. Static, so a click costs the server a file and costs no provider anything.
+8. **Rules** (`RULES` in `server/src/intel/rules.ts`; observations of kind `nature`, marked observed, correlation or
+   inferred, with their evidence). To do: retire the right-whale rule here, and write the rules the reports support.
+
+Two things bound the work: a source slower than five minutes keeps its last result in SQLite, so slow nature sources cost
+little; and an adapter's live payload stays in the hundreds of items, so archives are baked or summarised, never streamed.
+
+## Decisions
+
+1. **Both cities, one mechanism.** Everything general works from a city's bounds; everything tied to a state says so with
+   `where`. A source that exists for one city only is recorded as a gap in the other's `_gaps.json`.
+2. **The truth labels carry the weight.** A tree's species from an inventory is observed as of its survey; from a vegetation
+   map, estimated; a calendar built from past years, historical; a rule's sentence, inferred. Nothing derived is shown as
+   seen. A count of records is called records, never animals: every archive here measures looking as much as living.
+3. **Never sharpen what a provider has blurred.** Threatened species, nests, roosts and dens stay at the provider's
+   precision or coarser, and a threatened species is "recorded in this suburb", never a point. The Atlas publishes the list
+   of taxa each state generalises (NSW 220, Victoria 137, BirdLife 72); workstream A turns it into one guard every adapter
+   and bake step passes through. No observer's name is stored or shown.
+4. **Licences decide the form.** NoDerivatives data cannot be baked. Until Viveka decides whether the sites are
+   non-commercial (below), new work builds on CC0 and CC BY sources, and each non-commercial source is built last and
+   behind a setting, so it can be left out.
+5. **Indigenous seasonal knowledge is asked for, not taken.** The D'harawal, Dharug and Eastern Kulin calendars are
+   published, and each needs its custodians' permission for a use like this (`research-seasons.md`, section 2.6). Until that
+   is given the app's seasons stay Western and say so, each city acknowledges Country in the words the land councils use,
+   and the calendars are linked by their own titles. No season names, no computed "current season", no matching of
+   sightings to indicators, no Country boundaries drawn.
+6. **One calendar.** The Atlas (twenty years, strong in birds) and iNaturalist (flowering, calling and life stage, by week)
+   both answer "what is usually about this week". They feed one table with one way of dividing by effort, owned by one
+   workstream (D).
+7. **A click never reaches a provider.** The place panel reads tables made ahead of time. The Atlas answered 429 at about
+   140 requests a minute and sends no cache headers; an on-demand route waits until the Atlas has said what rate it accepts.
+8. **Rules come last, from one hand.** Every rule lives in one file, so one workstream (H) writes them after the readings
+   exist. The others say in their hand-over what rule their data can support.
+9. **Sydney and Melbourne are live.** No workstream deploys, and none changes what either city loads except on purpose:
+   `SYDNEY_SOURCES` in `tests/city.test.ts` is edited by the workstream that adds a source, in the same commit.
+10. **Research is kept.** The reports stay in `docs/natural-world/`; their candidate records move into `registry/<city>/`
+    in workstream A, the rejected ones too, with the reason.
+
+## What the research found
+
+Reports and candidate records are in `docs/natural-world/`. Read the report before building from it: each gives the exact
+request behind every figure.
+
+### The Atlas of Living Australia (`research-ala.md`, 19 + 18 records)
+
+The verdict of 3 December stands: as a live layer it is iNaturalist six days late (99.6% of the last 30 days). Its worth is
+depth: about ten million records in each box, a century deep, from contributors with no open interface of their own
+(BirdLife's Birdata, FrogID, the museums and herbaria), and a fast copy of BioNet and of the Victorian atlas.
+
+| Find | Form | Effort |
+|---|---|---|
+| Weekly baseline, 2006 to 2025: records per species for each week of the year (week 49: 6,050 taxa in Sydney, 5,451 in Melbourne). 52 requests a city | made ahead; the calendar | medium |
+| First-of-season baselines (the koel's fifth Sydney record falls between 22 August and 4 September every year since 2012) | rule input | small after the baseline |
+| Species per suburb (343 in Sydney's box), council and protected area, one request each | the place panel | medium |
+| Species cards: common name, state and national status, migratory listing, a picture chosen by its own licence | made ahead for taxa recorded since 2016 | medium |
+| Threatened, migratory, pest and sensitive lists | the guard of decision 3; rule input | small |
+| Records per 0.01° cell, one request | "where people look", shown as effort | small |
+| Records new to the Atlas that are not iNaturalist's or eBird's (about 70 a day in Sydney, 8 in Melbourne) | a few feed events a day | small |
+
+Not worth building: the live layer, BioCollect, the Atlas's national spatial layers as ground (take the originals).
+Traditional names: the Atlas holds none in a language of either city.
+
+### Life in the water (`research-water.md`, 26 + 21 records)
+
+| Find | City | Form | Effort |
+|---|---|---|---|
+| IMOS acoustic receivers (31 active in Sydney's box, 3 in Melbourne's) and what they heard: 55 tagged species in Sydney, bull sharks first; detections six to thirteen months late | both | stations on the map; a table of species by station and month; yearly sentences | medium |
+| NSW Food Authority shellfish harvest status: oyster zones shut for blooms, rain or sewage, updated through the day | Sydney | feed events; a reading for the Georges River | small |
+| H5 bird flu in wildlife (a weekly federal spreadsheet; 17 events around Sydney, 68 around Melbourne) | both | feed events at the locality | small |
+| Chlorophyll and its anomaly from NOAA-20 (four days late) | both | reading beside `sea-temp`; rule input | small |
+| Seagrass, mangrove and saltmarsh (15,938 polygons; 934 ha of mangrove), seabed habitats, ten aquatic reserves | Sydney | baked into shore and water; outlines; panels | medium |
+| Marine sanctuaries, 14 shorebird roosts, Ramsar wetlands | Melbourne | outlines and fixed places | small |
+| Reef Life Survey: 62 reefs in Sydney, 25 in Melbourne, with the divers' last count | both | fixed places with a panel | small to medium |
+| iNaturalist's water life over 30 days: fishes, seahorses, penguins, bluebottles, platypus | both | a second window on the existing adapter | small |
+| Port Hacking's monthly plankton sample (since 2009); EPA Victoria's monthly bay sites (since 1984) | each | a panel; a sentence when a new sample lands | medium; small |
+| Happywhale's humpbacks through OBIS (weeks late); penguin tracks off St Kilda | each | seasonal counts; a baked layer. Both non-commercial | small |
+| Shark sightings in VicEmergency | Melbourne | keep them in the adapter that already reads the file | small |
+
+Closed: SharkSmart (its site answers a plain client with a Cloudflare challenge, and was not pushed), the whale counts (no
+feed; the Wild About Whales address has lapsed to a gambling page and must not be linked), river temperature and oxygen
+(nothing open), fish stocking, Redmap (stops in 2023). Victoria's 2023 marine habitat map needs a free order with an email
+address.
+
+### Seasons (`research-seasons.md`, 25 + 24 records)
+
+| Find | City | Form | Effort |
+|---|---|---|---|
+| iNaturalist by week of the year: what flowers, fruits, calls and flies this week, from all past years; the peaks agree with the literature for wattle, bogong moths, cicadas, Christmas beetles, fungi and humpbacks | both | the calendar | small |
+| Sentinel-2 greenness from Digital Earth Australia: 10 m, about 3.5 hours after each pass, free, CC BY | both | a value for each park; a ground tint | medium |
+| A 26-year MODIS normal at any point | both | "greener than usual", made ahead for each park | small |
+| Soil temperature and moisture, evapotranspiration and vapour pressure deficit, in the Open-Meteo call the app already makes | both | reading; rule input | small |
+| The Cumberland Plain canopy camera (same-day images and greenness) and flux tower (carbon and water since 2014, five months late): both now inside Sydney's map | Sydney | a camera; "the forest's breath" by week of the year | small; medium |
+| The Bureau's radar archive is open (CC BY, 18 hours late), and a ten-year study tracked Yarra Bend's flying-fox fly-out on it. The roadmap's "no open radar" is wrong for yesterday's sky | both | "last night aloft" | large |
+| Thunderstorm-asthma rating, already inside the file `vicemergency` fetches | Melbourne | reading in season | small |
+| Satellite hotspots, 22 minutes after a pass | both | live points; rule input | small |
+| NSW mosquito trap counts, weekly, 27 sites | Sydney | weekly points | small |
+| Fractional cover and fuel moisture | both | further tints | small after greenness |
+
+Closed: every pollen count (AirHealth's terms forbid it; Google's forbid a non-Google map); no flux tower or canopy camera
+near Melbourne; no migration forecast for Australia. The report's table of candidate rules, each with its published
+evidence and how far it can be trusted, is the brief for workstream H.
+
+### Land animals (`research-animals.md`, 27 + 22 records)
+
+| Find | City | Form | Effort |
+|---|---|---|---|
+| Flying-fox camps: CSIRO's national census (26 camps in Sydney's box, 3 in Melbourne's; quarterly counts from 2012 to August 2022, CC BY) and NSW's 2026 roost list (38 roosts, no counts) | both | fixed places with each camp's count history | small |
+| BirdWeather's listening stations: 66,308 calls of 118 species from 77 stations in Sydney in a day, 40,415 of 111 from 46 in Melbourne, seconds old, no key. Its terms forbid public display without written permission | both | a reading (calls and species heard), the minute the dawn chorus starts, owls after dark | small, after a letter |
+| Slices of the iNaturalist feed already running: Christmas beetles, cicadas, bogong moths, the first cuckoo, dead vertebrates as a proxy for roadkill | both | feed events; a 30-day layer | small |
+| eBird with its key. The adapter as written asks for 30 km round the centre and misses Penrith, the Blue Mountains and Melbourne's edges | both | as written, with the box covered by several circles | small |
+| BioNet's animal vehicle strikes: 4,160 in Sydney's box, mostly from wildlife carers, CC BY; the newest a koala on 10 November | Sydney | a baked layer by cell; an event for a new koala strike | small |
+| NSW mosquito counts and virus detections, weekly in season, CC BY | Sydney | a reading; events | small |
+| Threatened animals of a place: BioNet's profiles by subregion (69 for the Cumberland Plain), the Victorian atlas (1.02 million fauna records, fresher than the registry says), the national list | both | the place panel | small to medium |
+| FrogID's validated calls: 110,317 in Sydney's box, 44,011 in Melbourne's, to November 2024, non-commercial | both | which frogs call where in which month | small |
+| Nest cameras in season: the sea-eagles at Sydney Olympic Park, the falcons at 367 Collins Street | each | a marker that opens the stream; no stills | small |
+| Melbourne's ibis colonies (16, from a 2025 paper), Melbourne Water's frog census, City of Melbourne's surveys; Sydney's long bird surveys (Wolli Creek since 1967) | each | fixed places and panels | small |
+| NSW's H5 bird-flu watch areas (licence unstated); animal strikes in Victoria's crash data | each | a baked layer; a filter in the crash bake | small |
+
+Closed or needing a letter: counts at the camps after 2022 and the heat alert (Western Sydney University's monitor, no feed);
+Victoria's swooping-bird map (behind an order form); Magpie Alert (bot wall, not pushed); Big City Birds; Movebank (login);
+xeno-canto (account, mixed licences); rescue organisations (yearly reports only). eBird's terms could not be read by machine:
+a person must read them before the key goes in. eBird's history comes through the Atlas (CC0, to August 2026), so D uses that
+copy and not GBIF's, which stops at 2025.
+
+### Plants and vegetation (`research-plants.md`, 46 + 44 records)
+
+The two cities differ. Melbourne's councils publish their trees; Sydney's, the City of Sydney apart, do not. So Melbourne's
+trees can mostly be observed, and Sydney's must mostly be estimated from the vegetation map, which is far better in NSW.
+
+| Find | City | Form | Effort |
+|---|---|---|---|
+| Ten councils' tree inventories under open licences: about 695,900 trees with species inside the box (Casey 191,547, Brimbank 122,421, Wyndham 95,280, City of Melbourne 82,064, Hobsons Bay 72,174, Manningham 60,804, Port Phillip 46,432, Yarra 20,767, Geelong 4,437; Glen Eira not counted) | Melbourne | trees placed with species and size, observed | small to medium |
+| The City of Sydney's 49,582 trees: the only complete, open inventory among 34 councils. Six more publish part of one; Parramatta's 66,351 records carry no licence | Sydney | the same, for one council | small |
+| The State Vegetation Type Map (5 m; 130,909 polygons in the box) with BioNet's table of each community's trees by frequency and cover. Sydney Coastal Sandstone Gully Forest gives *Banksia serrata*, *Angophora costata*, *Eucalyptus piperita* | Sydney | a likely species for every tree in the bush, estimated; ground tint by formation; the panel names the community | medium |
+| The 2016 metropolitan vegetation map, which names each polygon's dominant species | Sydney | sharpens the estimate east of the mountains | small after the above |
+| Victoria's vegetation classes (a 2005 model at 1:100,000; 42,032 polygons) with species pools tallied from the Victorian atlas's 30,717 tree records, since the official species lists refuse a plain client | Melbourne | estimated species for the bush, coarser than Sydney's | medium |
+| Fire histories: 4,252 fires in Sydney's box (newest 12 October 2026), 2,903 in Melbourne's, each a wildfire, a hazard reduction or a Traditional Owner burn | both | years since fire, as a tint and a panel | small to medium |
+| Traits for the 78 species that make up the fifty commonest in each city: open sources give evergreen or deciduous for nearly all and flowering months for most, but autumn colour for a handful and bark colour for none | both | the table the shader reads; about a day of scripting and 21 to 32 hours of hand work | small to medium |
+| Protected land (47 NPWS reserves; 550 Victorian parks and reserves; World Heritage; Ramsar) and threatened communities (Cumberland Plain Woodland on 21,937 ha; the western basalt grasslands) | both | outlines, names and panels | small |
+| Pre-clearing vegetation of both states | both | "before the city", behind a toggle, labelled modelled | medium, later |
+
+Closed: the Greater Sydney canopy rasters (NoDerivatives); both botanic gardens' living collections (Sydney publishes none;
+Victoria's census is offline until early 2027); the National Trust's significant-tree register (terms forbid copying);
+Victoria's lists of species by vegetation class (bot wall, not pushed). No bushcare or landcare sites are published by
+either state.
+
+### What the reports agree on
+
+- **The non-commercial question** decides more than any key: most iNaturalist records and photographs (already shown),
+  Birdata, FrogID, BirdWeather, Happywhale, the penguin tracks, and Open-Meteo's free tier all turn on it.
+- **Fresh and open are rarely the same source.** What is live is thin (iNaturalist, shellfish zones, hotspots, the canopy
+  camera); what is deep is months late (eBird through the Atlas, tag detections, plankton, flux). So the city shows the
+  present against the usual: that is what the calendar, the normals and the first-of-season rule are for.
+- **Requests would open the best closed data**: the listening stations' birdsong, tagged sharks, the camps' counts since
+  2022, the Cape Solander count, platypus DNA, the radar's display, and the tree inventories that Parramatta, Boroondara
+  and Maribyrnong already show the public without a licence. They cost a letter each.
+- **The reports overlap** where the living world does: Victoria's shorebird roosts, the mosquito counts, bird flu, FrogID
+  and Birdata each appear in two files. Workstream A keeps one record for each.
+
+## Workstreams
+
+Four waves. A wave starts when the one before has finished and been checked. Each lettered workstream is one session's
+job, in its own worktree, cut from the branch named.
+
+### Wave 1
+
+**A. Groundwork.** Everything the others would otherwise collide on. Small; alone; first.
+
+- The candidate records from `docs/natural-world/*.records.json` moved into `registry/<city>/`, statuses as researched:
+  one record for a source that two reports found, and the corrections to `vic-vba-fauna`, `nsw-bionet-sightings` and `ebird`
+  in the animals report's Appendix A.
+- The kind for fixed living places, and the Nature layers, in `shared/model.ts` and `web/src/live/layers.ts`. Proposed:
+  Wildlife sightings (as now), Water life, Camps, colonies and roosts, Reefs and sanctuaries, Listening stations, Animal
+  and water health, Greenness. Each offered only where a source feeds it.
+- The guard of decision 3: the Atlas's sensitive list made into `shared/nature/sensitive.json` by a script in
+  `tools/nature/`, and one function every wildlife adapter calls before it places anything.
+- Where tables made ahead of time live and how the page gets them: small ones (under about 1 MB a city) committed under
+  `shared/nature/<id>/`, as the sea normals are; larger ones in the baked city. One route or static path, documented.
+- The right-whale rule switched off outside Boston.
+- Done when both cities typecheck and pass their tests, each loads exactly what it loaded before, and
+  `docs/natural-world/handoff-groundwork.md` names the kinds, layers, paths and the guard for the others to use.
+
+### Wave 2 (in parallel, each cut from A)
+
+**B. Land animals.** In order of value for effort:
+
+1. Camps: the national census joined to NSW's roost list by its census name, as fixed places with each camp's counts and
+   their dates. The last count is from August 2022 and is shown as that.
+2. The iNaturalist slices, beside the adapter that runs: the season's turns as feed events, and dead vertebrates over 30
+   days (vertebrates only: the annotation also covers insects and window strikes).
+3. `ebird` made to cover the whole box; regional statistics as a reading. Dormant until its key.
+4. Sydney's vehicle strikes as a baked layer by cell, with a weekly poll for new koala strikes; Victoria's "Struck animal"
+   crashes through the existing crash bake. No observer columns, no non-commercial rows.
+5. Health: NSW mosquito counts and virus detections; H5 bird flu in wildlife (the federal spreadsheet from the water
+   report, placed at the locality) and NSW's watch areas once their licence is known.
+6. Fixed places and panels: the nest cameras in season (a link, never a still), Melbourne's ibis colonies (the facts, cited),
+   the long bird surveys, threatened animals by subregion for D's place tables.
+7. Last, behind a setting: FrogID's calls by cell and month, and the small citizen feeds (non-commercial).
+8. Written and left dormant until Scribe Labs agrees: BirdWeather, as city totals only. The stations stand in people's
+   gardens, so no station is ever placed or named.
+
+**C. Water.** In order of value for effort:
+
+1. Small adapters: shellfish harvest status; chlorophyll and its anomaly (in `science/ocean.ts`, beside `sea-temp`);
+   iNaturalist water life over 30 days (beside `sea-mammals`); shark items kept in `vicemergency`, logging categories it
+   does not know until one is seen.
+2. Fixed places: acoustic receivers, Reef Life Survey reefs with their last count, NSW aquatic reserves, Victorian
+   sanctuaries, shorebird roosts and Ramsar outlines.
+3. Tables made ahead: what each receiver heard by species and month (clip by detection point: the service's box filter
+   matches a tag's whole range); hectares of seagrass and mangrove by estuary; Port Hacking's plankton and EPA Victoria's
+   bay sites as series.
+4. Seagrass, mangrove and saltmarsh into Sydney's bake as ground materials (door 2), in a file of their own for T to wire
+   in. How to draw what lies under the water is this workstream's to propose, not to build.
+5. Last, behind a setting: Happywhale's seasonal counts and the penguin tracks (non-commercial).
+
+**D. The Atlas and the calendar.**
+
+1. The calendar (decision 6): iNaturalist's week-of-year counts for flowering, fruiting, calling, adult insects and about
+   twenty signature species, and the Atlas's weekly baseline, both divided by the week's share of all records; written by a
+   script in `tools/nature/` and refreshed yearly (the Atlas part) and weekly (the iNaturalist part). A reading, "usually
+   about this week", and a panel.
+2. First-of-season baselines for a named list of species, using the fifth record, not the first, and day-precise dates.
+3. The place tables (decision 7): species by suburb, council and protected area, cut down to counts by group, the commonest
+   species and the number of threatened ones; records per cell as a measure of looking.
+4. Species cards for taxa recorded since 2016. Pictures only as Viveka decides (below); trust an image's own `license`
+   field, not the service's summary of it.
+5. A daily adapter for records new to the Atlas from contributors other than iNaturalist and eBird: a few events a day.
+6. Credits: the Atlas's acknowledgement and each contributor's, in the city's `credits` and `DATA_LICENSES.md`.
+
+Keep under one request a second, pages of 100 at most, and cache on our side: the Atlas sends no cache headers.
+
+**E. Sky, soil and satellites.**
+
+1. Small: soil and evapotranspiration added to the Open-Meteo call; the thunderstorm-asthma rating read from the file
+   `vicemergency` already has; satellite hotspots, with fixed industrial heat masked; the Cumberland Plain camera, dormant
+   until its TERN key.
+2. Greenness: for a list of named parks, the median Sentinel-2 value over the last clear passes, set against a MODIS normal
+   made once for each park. A reading `greenness` that also carries an image of the box for T's tint to use: the image's
+   address, its bounds and its date.
+3. The forest's breath: Cumberland Plain's carbon and water by week of the year, with the latest measured value and its
+   date.
+4. Not now: the radar archive (large, and the Bureau should confirm display first); a pollen estimate of our own.
+
+**T. Trees and seasons, the mechanism.** Doors 1, 2 and 3, with no new source.
+
+- Each city's season in its definition; evergreen by default; the present curve kept only for species that are deciduous,
+  bare in the months S's table gives.
+- A species and a basis for each tree in the `t` tiles, through the codec to the shader, which draws from S's table: crown
+  form, leaf and bark, flowering by month, autumn colour. Until S and the bakes arrive, a default mix for each city from
+  what is already known (eucalypt, fig, paperbark, plane, jacaranda), marked representative.
+- A click on a tree says what it is and how that is known: "London plane, from the council's inventory of 2026", or
+  "probably a Sydney peppermint, estimated from the vegetation map; not surveyed", or nothing.
+- New ground materials wired from the city's bake rules; C's shore habitats as the first use.
+- Grass and canopy able to follow E's `greenness` image where there is one, the calendar where there is not.
+- Done when a tree's species and basis survive the codec and reach the shader and the panel; on a July date the eucalypts
+  of both cities are in leaf and a plane tree is bare; a jacaranda is purple in November; and `ARCHITECTURE.md` records the
+  tile format's change and its new list of what is not observed.
+
+**S. The trait table.** One table for both cities in `shared/nature/`, a row for each of the 78 species and a source for
+every cell: accepted name (councils' spellings differ: *Platanus acerifolia* is *P. × hispanica*), common name, crown form
+from a fixed set of about ten, evergreen or the months it stands bare, flowering months and colour, autumn colour, typical
+height, a bark class from a palette of about a dozen, foliage colour. From AusTraits, the Flora of Australia and
+iNaturalist's flowering records by month; AusTraits is wrong about some (it calls the London plane evergreen), so each
+deciduous species is checked. Nothing from a non-commercial source, nothing from the City of Sydney's species list unless
+Viveka accepts ShareAlike for the table (below), and no value from memory without a citation. T and S agree the columns on
+their first day.
+
+### Wave 3 (in parallel, cut from wave 2 merged)
+
+**F. Sydney's trees and vegetation.** Into `tools/bake/cities/sydney.py` and the bake:
+
+1. The City of Sydney's inventory: each tree at the council's point with its species, height and crown, observed; canopy
+   maxima within a few metres dropped so no tree is drawn twice.
+2. The bush: the State Vegetation Type Map paged with simplified outlines (unsimplified, the box is about a gigabyte), each
+   tree drawing a species from its community's table, weighted by frequency and cover and seeded by position so that bakes
+   agree; the 2016 metropolitan map's named dominants where it reaches. Estimated. Ground tinted by formation.
+3. Streets and gardens outside the City of Sydney stay representative. Do not lend one council's mix to another.
+4. Years since fire as a tint with a panel; NPWS reserves, World Heritage and Ramsar outlines; threatened communities in the
+   panel; the community, reserve and trees by species into D's place tables.
+
+**G. Melbourne's trees and vegetation.** The same shape, with the weights reversed:
+
+1. Ten councils' inventories, one reader each and one table of names (Casey writes "Eucalypt" and "Kanooka"). Where a
+   council gives no height (the City of Melbourne gives trunk diameter), take it from the nearest of Vicmap's measured tree
+   points, or from the diameter by species. Casey's portal states CC BY 3 on the dataset and nothing on its terms page:
+   record it so.
+2. The bush: Victoria's vegetation classes with species pools from the Victorian atlas's tree records. The map is coarse,
+   so estimate species only inside mapped native vegetation in parks and reserves, and say so.
+3. Fire history, parks and reserves, the Flora and Fauna Guarantee communities, and the place tables, as for Sydney.
+
+Later, for either city: the pre-clearing maps behind a toggle; street-tree master plans, council by council, by hand.
+
+**H. The rules.** From the table in `research-seasons.md`, section 3, and the hand-overs of B to E. Expected: flying-fox
+fly-out and a heat watch at each camp from the forecast maximum (needs B's camps; 42 °C is the threshold the literature
+supports, and nothing may read as Western Sydney University's own alert), the dawn chorus, shorebirds at the roosts near high tide (needs C's roosts), cicada
+and Christmas-beetle nights, Melbourne's frog choruses, fungi after autumn rain, first of the season (needs D), greener or
+browner than usual (needs E), the sea greener than usual, oyster zones shut after rain. Each marked inferred or correlation
+with what it rests on, at the certainty the report gives it; the rules the report rejects stay out.
+
+### Wave 4 (integration, with Viveka's go-ahead)
+
+Merge into `sydney`, run both cities' tests, bake both, look at each in a browser in summer and in a July preview, pack the
+cities, then deploy. Each city is checked before and after.
+
+## Rules for every workstream
+
+- Work in your own worktree and commit to your own branch. Do not push, do not merge into `sydney`, do not deploy, do not
+  connect to the server, and do not touch any `.env*` file. The main checkout at `/Users/viveka/living-sydney` runs Viveka's
+  local Sydney on port 8800: leave its files and its server alone. Its bake caches may be read or cloned, never changed.
+- Do not create accounts or keys, place orders, or write to anyone. What needs a key is built to lie dormant without it and
+  is listed in `docs/KEYS.md` or `docs/MELBOURNE_KEYS.md`.
+- Read `docs/ADAPTERS.md`. No scraping behind logins, no browser identities, no contact details in requests, nothing made
+  up; `t` is the provider's time. Each adapter exports a pure per-item function tested on samples in the feed's real shape.
+- Decisions 2 to 5 bind every adapter and every bake step.
+- Quirks the research met: the AODN's WFS returns nothing for a box unless it ends `,EPSG:4326`; DEA's hotspots want
+  latitude first; DEA's WMS draws 512 pixels a side at most and its dates are local; its STAC gives 50 items a page; the
+  Atlas refuses pages above 100 and some gateway paths work only on its older hosts.
+- A second running server asks the same providers the first one does. Use a spare port (8810 and up), keep runs short, stop
+  it.
+- This Mac: port 8787 belongs to another app; `grep` is ugrep; quote globs under zsh; run `npm ci` first in a new worktree;
+  the baked-city tests need a baked city in `web/public`; Docker is not installed.
+- Finish with `docs/natural-world/handoff-<workstream>.md`: what was built, what was verified and how, what was not, which
+  keys and permissions it waits on, what rule its data can support, and anything the next person must know.
+
+## What Viveka will need to decide or supply
+
+Decisions:
+
+1. **Are the sites non-commercial?** If yes, Birdata's and FrogID's history, Happywhale and the penguin tracks may be used
+   with credit. If no, the photographs and records already shown from iNaturalist need a second look too.
+2. **Photographs.** CC0 only, as now (about 12,000 Sydney records have one), or CC BY with the creator's name under the
+   picture (about 275,000)?
+3. **Which nature layers are on** when a visitor first arrives.
+4. **Indigenous calendars:** whether to begin the requests. They take weeks and may carry a consultation fee; the report
+   lists whom to ask for each Country.
+5. **Deaths in the feed.** A koala killed on a road is a real event. Should it appear, and in what words?
+6. **A simulated fly-out.** The camps and their counts are measured; the flight at dusk is not. A representative stream of
+   flying-foxes leaving each camp after sunset, labelled simulated as the cars are, is possible. Wanted?
+7. **Estimated species.** A tree in the bush given a species from its vegetation community will be wrong tree by tree and
+   right in proportion. The plan shows it, labelled estimated wherever it can be clicked. The alternative is to name the
+   community and leave its trees unnamed.
+8. **ShareAlike.** The City of Sydney's species list (crown form and dormancy for 297 species) is CC BY-SA: using it makes
+   the trait table ShareAlike. The plan leaves it out until you say.
+
+Keys and accounts (all free): eBird (already listed; its terms must be read in a browser first, since they refused every
+machine); a TERN account for the canopy camera; optionally an Atlas account, for downloads that carry a citable DOI, a GBIF
+account, and a DataShare order for Victoria's marine habitat map.
+
+Letters worth writing, in order of what they would open:
+
+| To | For |
+|---|---|
+| Scribe Labs (BirdWeather) | written permission to show each city's totals of calls and species heard |
+| NSW DPIRD, Shark Management | tagged-shark detections at the beach listening stations; the nets' and drumlines' catch by beach |
+| Western Sydney University, Lab of Animal Ecology; NSW DCCEEW; DEECA | the camps' counts since 2022, and the heat alert |
+| DEECA, wildlife policy | the swooping-bird map as open data |
+| Parramatta, Boroondara, Maribyrnong, Melton, Whitehorse; then the councils that publish nothing | a licence for tree inventories already public; an export from the rest (32 councils in Sydney, 21 in Melbourne) |
+| National Trust (NSW and Victoria); the two botanic gardens; DEECA | the significant-tree registers; the living collections; species by vegetation class as data |
+| Atlas of Living Australia support | the request rate it accepts from a public site, and whether it would rather we used a key |
+| Bureau of Meteorology (the radar archive's contact) | confirmation that the open archive may be displayed |
+| NSW National Parks and Wildlife Service | the Cape Solander daily whale count |
+| Melbourne Water | platypus DNA results, and the licence of its survey layers |
+| Western Sydney University (through TERN) | recent data from the Cumberland Plain tower |
+| ORRCA; Earthcare St Kilda; Redmap | census by site; the penguin count; a current export |
+
+Each report's own section on permissions lists the rest. No session writes to anyone: the letters are Viveka's to send or
+to ask for as drafts. The go-ahead to merge and deploy is asked for at the end.
