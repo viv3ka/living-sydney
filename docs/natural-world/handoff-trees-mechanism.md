@@ -5,7 +5,8 @@ Branch `claude/nature-tree-mechanism-2b6111`, cut from `526af2a`. Nothing pushed
 A tree in a baked city can now say what it is (its taxon), how that is known (its basis) and where that came from (its
 source). The bake takes those from a city's own reader, the page draws each tree from its row of the trait table, and a
 click on a tree says it in words. Sydney and Melbourne each have a season of their own in their definitions; a city without
-one, Boston's way, draws as before.
+one, Boston's way, draws as before. Since 5 December the bake also takes trees found from the air, and the species a
+vegetation map suggests for its own trees ("Two more hooks", below).
 
 ## What was built
 
@@ -230,13 +231,16 @@ observed.
   tiles loaded. It adds no draw calls, 4 bytes
   a tree, a texture of five texels a row, and five texel reads a vertex; the gum gaps use `discard`, but only nearer than
   0.15 m a pixel. A phone should be checked before release.
-- Real council data. Everything ran on the fixture. S's table was looked at after it was merged (below).
+- Real council data. At first everything ran on the fixture; S's table was looked at after it was merged, and since then
+  Melbourne's council trees, Vicmap's points and F's pools have run in boxes (below).
 - The LiDAR branch's setting code: neither Sydney nor Melbourne bakes from LiDAR (`HAG = None` in both), so it is Boston's
   path and was not run. It uses the same helper as the OpenStreetMap path, which was.
 - The in-app browser pane: it needed an approval in the app that no one could give over Remote Control, so the look was
   taken in headless Chrome instead. Screenshots are in the scratchpad until it is cleared.
-- A full rebake of either city. Only the Melbourne dev boxes were baked: the fixture box, and the box from the CBD to Royal
-  Park with Melbourne's own trees.
+- A full rebake of either city. Only boxes were baked: Melbourne's dev box with the fixtures, the box from the CBD to Royal
+  Park with Melbourne's own trees, the box of central Melbourne with Vicmap's points, and a box of the North Shore with F's
+  pools. What the whole of each would hold with the two new hooks is estimated, not baked.
+- A phone. The cost of the trees from the air was measured on this Mac standing in for one, as before.
 
 ## The look with S's table (5 December 2026)
 
@@ -675,6 +679,309 @@ above; the only measurement that settles it is a phone's own (the last point).
   the small grey line in the Settings drawer that names the GPU: the tier and whether it is automatic, the size drawn
   against the screen's, and the frame rate. Two minutes give the governor time to make all its steps.
 
+## Two more hooks: trees found from the air, and species a map suggests (5 December 2026)
+
+The orchestrating session asked for two more hooks, both approved by Viveka on 5 December: Vicmap's trees for Melbourne,
+found from the air, and pools of the species likely in Sydney's bush, from the State Vegetation Type Map. The contract is
+"Two more hooks" at the end of the tree contract in `docs/NATURAL_WORLD_PLAN.md`. Both are built to it; where it had to be
+read one way or another, the reading is under "Where the contract bends", items 9 to 15. A city that gives neither bakes
+exactly as before.
+
+### What the bake does with them
+
+**A survey from the air.** A source in `TREE_SOURCES` may say `kind: "aerial"`. Its trees come through `TREES` with the
+city's others, with no name, basis 2 and `hsrc` 0, and the bake treats them differently in three ways:
+
+- **They pass through the bake's own mask**, the one its own trees are placed under (`bm` in `osm_trees`: the buildings,
+  dilated by a cell, and the roads, rail, water and runways). A crown found from the air is centred wherever it overhangs,
+  so one over a roof or a carriageway is dropped, where an inventory's street tree, whose trunk was surveyed, is kept beside
+  the kerb. The mask is read per tile, in the worker that bakes it (`tree_hook.mask_at`).
+- **An inventory's tree within 3 m replaces one** (`REPLACE`), wherever the two stand, across a tile's edge too, so a named
+  tree is drawn once, with its name. This is done once, over the whole city, when the hook is read.
+- **The rest are kept**, however many a tile holds, as an inventory's are.
+
+A tree of the bake's own is dropped within 4 m of one, as near any city tree. The 20 m reach in a park or the bush stays an
+inventory's alone, as the contract asks.
+
+**Where the survey reaches.** `TREE_COVER` gives a grid of 0 and 1. In a cell of 1 the bake places none of its own trees:
+neither its scatter nor OpenStreetMap's mapped trees, which the bake also places as its own. Outside, it places them as
+before.
+
+**Pools of estimated species.** `TREE_POOLS` gives a grid of pool numbers and the pools. Once the bake has merged a tile's
+trees and cut its own to the cap, each of its own that stands in a cell with a pool takes a taxon from it: a number in
+[0, 1) from a hash of where the tree stands, in sixteenths of a metre in the bake's frame (`tree_hook.unit`, SplitMix64's
+finaliser, its values pinned by a test), picks the taxon by the pool's weights. The tree takes basis 1, the pool's source
+and `hsrc` 2, since its height is the bake's own; its place, height and setting stay as the bake made them. The city's own
+trees, an inventory's or a survey's, keep their own taxa in a pool's cell too. A place gives the same taxon at every bake,
+on any machine.
+
+**What the page draws.** A tree from the air has no taxon, so the page draws it as it draws a tree an inventory lists
+without a species: from the city's default mix by its setting (`q`'s bits 14–15), at its own height and crown. A tree a
+pool names is drawn from its taxon's row, the species' or else the genus's, as any named tree is, at the bake's height.
+
+**What the panel says.** Clicked, the three kinds of source read:
+
+| tree | sentence | height and crown | footer |
+|---|---|---|---|
+| found from the air | Mapped from the air in 2018. Its species is not recorded, so it is drawn as one of the city's common trees. | "Height about 10 m, measured from the air", "Crown 7 m across" | Observed · the survey's name |
+| named by a pool | Probably a Sydney peppermint, estimated from the State Vegetation Type Map (Sydney Coastal Sandstone Gully Forest); not surveyed. | neither: both are the bake's own | Estimated · State Vegetation Type Map |
+| an inventory's, for comparison | From the City of Melbourne's tree inventory, as of 2025. | as before | Observed · City of Melbourne |
+
+The year is the source's `asof`. A tree from the air that a reader did name would read "Mapped from the air in 2018." alone,
+under its name. "Listed in an inventory" is never said of these.
+
+### The signatures, with an example for G and for F
+
+```python
+TREE_SOURCES = [{'id', 'name', 'asof', 'licence', 'kind', 'community'}, ...]
+    # kind: 'inventory' (left out, the default), 'aerial' or 'map'; community: a map source's plant community
+
+def TREES(geo, bounds) -> dict        # as before; a survey's trees: name '', common '', basis 2, src its index, hsrc 0
+def TREE_COVER(geo, bounds) -> dict   # {'south', 'west', 'north', 'east', 'grid'}: grid 0/1, numpy u1 or bool
+def TREE_POOLS(geo, bounds) -> dict   # {'south', 'west', 'north', 'east', 'grid', 'pools'}: grid numpy u1 or u2
+```
+
+`bounds` is (south, west, north, east) in degrees, as for `TREES`. Each grid is a 2-D array, rows from north to south and
+columns from west to east, over its own south, west, north and east, which need not be those asked for: snapping them
+outward to whole cells of a grid fixed on the earth makes a box and the whole city agree cell for cell. Row r spans the
+latitudes `north − (r + 1)·Δ` to `north − r·Δ`, where Δ is `(north − south) / rows`, and columns likewise from the west.
+A place outside the grid has no cover and no pool. Both functions are called once, in the parent process, before the tile
+pool starts, and the workers share what they return through fork; a numpy array keeps that small (a list of lists works,
+at some thirty times the memory). `pools[0]` is `None` and pool n is `pools[n]`: `{'src': an index into TREE_SOURCES,
+from 0, of a source of kind "map", 'taxa': [(accepted name, common name, weight), ...]}`, the weights above 0 and relative
+within the pool. Names go through `names.csv` before they reach the pools, as before they reach `TREES`; the bake keys each
+itself and numbers the pools' taxa after the city's.
+
+The bake raises `ValueError` saying what is wrong when: a source's `kind` is none of the three; a grid's bounds are not
+numbers, or south is not below north or west not west of east; a grid is not 2-D, holds a number that is not whole or is
+below 0, or a cover holds anything but 0 and 1; `pools[0]` is not `None`; the grid names a pool the list lacks; a pool is
+not `{src, taxa}`, its `src` falls outside `TREE_SOURCES` or names a source that is not a map; a taxon is not three items,
+has no name, or weighs 0, less or not a number; a pool the grid names has no taxa; or the taxa pass 65,535.
+
+The bake logs, after `trees from the city …`: `of them from the air N after N gave way to an inventory's within 3.0 m`,
+`the survey from the air covers N of N cells` and `pools N over N of N cells`.
+
+**For G** (Vicmap Tree Urban), beside the councils in `tools/bake/cities/melbourne_trees.py`. G's cache keeps each point
+as `[lon, lat, height m, canopy radius m, year]`; Vicmap's crown is a radius, the contract's a width.
+
+```python
+TREE_SOURCES = [<the ten councils, as now>,
+    {'id': 'vicmap-tree-urban', 'name': 'Vicmap Tree Urban', 'asof': '2019', 'licence': 'CC BY 4.0', 'kind': 'aerial'}]
+VICMAP = len(TREE_SOURCES) - 1
+
+def TREES(geo, bounds):
+    out = <the councils' trees, as now, each with its hsrc>
+    S, W, N, E = bounds
+    for lon, lat, h, radius, year in <every cached point, once (a point on a cell's edge comes back from both cells)>:
+        if not (S <= lat <= N and W <= lon <= E) or not <h within the height window>: continue
+        out['lon'].append(lon); out['lat'].append(lat); out['h'].append(h); out['crown'].append(2 * radius)
+        out['name'].append(''); out['common'].append(''); out['basis'].append(2); out['src'].append(VICMAP); out['hsrc'].append(0)
+    return out
+
+CELL = (0.005, 0.004)   # the cache's cells, degrees east and north
+
+def TREE_COVER(geo, bounds):
+    S, W, N, E = bounds
+    s, w, n, e = math.floor(S / CELL[1]), math.floor(W / CELL[0]), math.ceil(N / CELL[1]), math.ceil(E / CELL[0])
+    grid = np.zeros((n - s, e - w), 'u1')
+    for x, y in <the cells where the survey looked>:
+        if w <= x < e and s <= y < n: grid[n - 1 - y, x - w] = 1   # cell (x, y) spans x·0.005 to (x+1)·0.005 east, y·0.004 north
+    return {'south': s * CELL[1], 'west': w * CELL[0], 'north': n * CELL[1], 'east': e * CELL[0], 'grid': grid}
+```
+
+Two choices are G's. *The year*: the panel reads `asof` as when the tree was mapped; the crowns were placed from imagery
+of October and November 2019 and their heights measured by LiDAR flown in 2017–18, so "2019" or "2017–19" both read
+truthfully. *Where the survey looked*: a cell fetched is not a cell surveyed. Vicmap covers Victoria's urban areas, so a
+cell fetched over farmland or the ranges, which holds no point, must stay 0, or the bake will leave it treeless. A cell
+holding a point is surely in; a cell with none inside the urban area (a sports ground, an industrial estate) is better in
+than out, since otherwise the scatter fills it. Cells with a point, closed by a cell and with their holes filled
+(`scipy.ndimage.binary_closing`, `binary_fill_holes`), or the layer's own extent if Vicmap publishes one, would serve. The
+first full bake's log says how many cells the cover holds.
+
+**For F** (the State Vegetation Type Map). F's `TREE_POOLS` on `claude/nature-sydney-bush-644c05` (`28549c2`) already
+has the shape: one source of kind "map" a community after the City of Sydney's inventory, `pools[i]` naming source i, a u2
+grid of 1/10,000 of a degree. Run through this branch's hook unchanged (below), it passes every check. In outline:
+
+```python
+TREE_SOURCES = [<the City of Sydney's inventory>] + [
+    {'id': 'nsw-svtm-extant-pct', 'name': 'State Vegetation Type Map', 'asof': '2025', 'licence': 'CC BY 4.0',
+     'kind': 'map', 'community': c['name']} for c in COMMUNITIES]
+
+def TREE_POOLS(geo, bounds):
+    grid = <the traced map, cut to bounds snapped outward to whole cells; each cell's community as its pool number, 0 none>
+    pools = [None] + [{'src': i, 'taxa': [(accepted, common, weight), ...]} for i, c in enumerate(COMMUNITIES, 1)]
+    return {'south': s, 'west': w, 'north': n, 'east': e, 'grid': grid.astype('u2'), 'pools': pools}
+```
+
+The fixtures, `tools/bake/trees_fixture_aerial.py` and `tools/bake/trees_fixture_pools.py`, are the same in full, with
+invented trees and communities; `BAKE_TREES=trees_fixture_aerial` or `BAKE_TREES=trees_fixture_pools` bakes with either.
+
+### What was verified
+
+- **A city with neither hook bakes as before.** The Melbourne dev box, baked from HEAD's code and from this change, gave
+  the same tree tiles, byte for byte unzipped, in all 89, both with no hook and with `trees_fixture`; `trees.json` was the
+  same. The Melbourne box below, baked with the councils' trees alone, gave a `trees.json` identical to the live city's
+  (the same 1,006 taxa and ten sources), and in each of the 94 of its 112 tiles whose tree counts match the live city's,
+  every tree's place, height, taxon, source, basis, setting and crown matched to the sixteenth of a metre; only the ground
+  differs, the box having its own terrain. The other 18 lie at the box's edge, where its land use and roads stop.
+- **The hooks, both sides of the codec.** `tools/bake/test_trees.py` checks, beside what it checked before: that with
+  neither hook `Hook.merge` gives what `merge` gave, with a mask or without; for the survey, the sources' kinds in
+  `trees.json`, `q`'s bits, the 46 crowns replaced by the planes 1.5 m from them and the 10 kept 5 m off, no crown left
+  within 3 m of an inventory's tree, a replacement across a tile's edge, the mask dropping crowns but never an inventory's
+  tree, the 4 m drop applying to a crown and the 20 m reach not, 6,000 crowns in one tile all kept past the cap, the cover
+  read against the grid in degrees, a 2 × 2 grid's orientation, and each refusal; for the pools, every pooled tree's taxon
+  against the grid read in degrees, its setting kept, each pool's shares over more than 5,000 draws within 0.02 of its
+  weights, the same taxa from a new hook and among other trees, `unit`'s values pinned, a city tree in a pool's cell keeping its own taxon,
+  and each refusal. It writes a tile with both hooks through the bake's codec to `tests/fixtures/trees-hooks/`, and
+  `tests/trees.test.ts` decodes it with the page's `decodeTile` and checks the kinds, each tree's row (a crown from the air
+  from the mix, a pooled tree from its species' or genus's row) and every sentence above, the contract's own sentence
+  included, word for word.
+- **Baked and clicked.** The fixtures baked over the Melbourne dev box and looked at in headless Chrome: the panels read as
+  the table above. Inside the fixture's cover stood 501 trees, none of the bake's own. Pooled trees fell 0.419, 0.332,
+  0.168 and 0.081 to weights of 5, 4, 2 and 1 (0.417, 0.333, 0.167, 0.083), and 0.504, 0.332 and 0.164 to 3, 2 and 1; trees
+  outside a pool kept the representative sentence.
+- **On Vicmap's own points.** A box of central Melbourne (`BAKE_BOX=-37.865,144.915,-37.775,145.02`, 112 tiles from the
+  CBD to Prahran and Royal Park, 352 cells of Vicmap fetched into this worktree's copy of G's cache, 353 requests in five
+  minutes, one at a time, a generic client name) was baked with the councils' trees alone and again with Vicmap as a
+  survey from the air, its cover every fetched cell. The 81 tiles wholly inside the cover hold none of the bake's own trees:
+  122,258 of the councils' and 97,550 from the air.
+- **On F's pools.** F's `TREE_POOLS` at `28549c2`, read from a scratch copy, passed through the hook as it is: 178 sources,
+  177 pools, 205 taxa (157 with a row in the trait table), the whole map's grid of 5,000 × 11,300 cells read in 0.4 s.
+  Baked with it, a box of the North Shore and its bush (`BAKE_BOX=-33.80,151.12,-33.76,151.18`, 42 tree tiles, 19 s) drew
+  its gullies as peppermints, red gums, blackbutts and turpentines, the eucalypts in flower in December, and a click at
+  Lindfield read "Sydney Peppermint / *Eucalyptus piperita* / Probably a Sydney Peppermint, estimated from the State
+  Vegetation Type Map (Sydney Coastal Sandstone Gully Forest); not surveyed. / Estimated · State Vegetation Type Map",
+  with no height or crown; one at Killara, a turpentine of Sydney Enriched Sandstone Moist Forest.
+- `npm run typecheck`, `npx vitest run`, `CITY=melbourne npx vitest run` and `test_trees.py` pass.
+
+### What they cost: Melbourne with Vicmap's trees
+
+**The box.** The councils' 130,425 trees inside it; Vicmap's 244,847 points; 40,468 of those gave way to a council's tree
+within 3 m (a council tree in three found one), and of the 164,998 left the mask took 53,237 (32%), leaving 111,761 in
+the tiles. The bake took 55.4 s and 5.78 GB at its peak with the survey, 53.7 s and 5.77 GB without.
+
+| the box's tiles | trees before | trees after | bytes before | bytes after |
+|---|---|---|---|---|
+| all 112 | 206,134 | 257,481 | 1,676,982 | 2,188,856 (+31%) |
+| the 81 inside the cover | 174,260 | 219,808 | 1,408,097 | 1,857,356 (+32%) |
+
+A tree costs 8.1 bytes before and 8.5 after. Where the scatter stood among houses, a tile went from 500–2,000 trees to
+2,000–3,600. In the bush along the Yarra at Yarra Bend and Studley Park, where the scatter stood at the cap of 5,200, three
+tiles fell to 1,400–2,000, the survey's alone. The tiles around Royal Park, which the City of Melbourne surveys and where
+the bake had placed none of its own, kept all 5,900–9,400 of the council's trees each and gained 900–1,200 crowns from the
+air (see "What may be doubled", below).
+
+**What a view loads.** The tree tiles around each view (3 × 3 around Royal Park and around Prahran, 7 × 7 for the far
+view), all inside the box:
+
+| view | trees | tree tiles |
+|---|---|---|
+| Royal Park | 38,566 → 46,889 | 309 → 397 kB |
+| Prahran, scatter before | 7,292 → 20,215 | 54 → 154 kB |
+| Melbourne, far | 118,470 → 153,766 | 986 → 1,324 kB |
+
+**What a frame costs.** The live city with the box's 112 tree tiles in place of its own, each tree set on the live city's
+ground so the two differ only in their trees, drawn with this branch's page (the indexed mesh) and measured as under "What
+the trees cost to draw": two pages side by side in headless Chrome on this Mac, taking turns, trees on and off, the fastest
+tenth of the runs. Milliseconds a frame; the trees' share is the frame with trees less the frame without. Prahran
+(`#3500,3500,900,340,40`) is a suburb where the scatter stood; Royal Park (`#-1500,-2500,900,340,40`) and the far view
+(`#79,544,4200,325,24`) as before. Every tile these views draw lies inside the box.
+
+A laptop's window, 1440 × 900 at 2×:
+
+| view | tier | scatter | from the air | trees' share | trees drawn |
+|---|---|---|---|---|---|
+| Royal Park | high | 2.87 | 2.99 (+4%) | 0.63 → 0.74 | 27,389 → 33,443 |
+| Royal Park | medium | 2.43 | 2.52 (+4%) | 0.58 → 0.66 | 22,745 → 27,732 |
+| Royal Park | low | 1.58 | 1.66 (+5%) | 0.40 → 0.47 | 18,633 → 22,639 |
+| Royal Park | mini | 1.15 | 1.18 (+3%) | 0.29 → 0.34 | 15,648 → 18,901 |
+| Prahran | high | 2.51 | 2.72 (+8%) | 0.07 → 0.28 | 5,424 → 15,283 |
+| Prahran | medium | 2.15 | 2.33 (+9%) | 0.05 → 0.24 | 4,486 → 12,651 |
+| Prahran | low | 1.37 | 1.47 (+7%) | 0.05 → 0.15 | 3,611 → 10,354 |
+| Prahran | mini | 0.98 | 1.07 (+9%) | 0.02 → 0.11 | 2,934 → 8,673 |
+| far | high | 4.72 | 4.82 (+2%) | 0.38 → 0.48 | 45,910 → 55,176 |
+| far | medium | 4.03 | 4.08 (+1%) | 0.14 → 0.17 | 20,485 → 24,402 |
+| far | low | 2.29 | 2.31 (+1%) | 0.04 → 0.04 | 9,095 → 10,800 |
+| far | mini | 1.52 | 1.51 (−1%) | 0.02 → 0.01 | 3,216 → 3,642 |
+
+A phone's window, 390 × 844 at 3× (mini and low draw 585 × 1266, medium and high 780 × 1688):
+
+| view | tier | scatter | from the air | trees' share | trees drawn |
+|---|---|---|---|---|---|
+| Royal Park | high | 1.94 | 2.17 (+12%) | 0.34 → 0.57 | 19,922 → 24,021 |
+| Royal Park | medium | 1.79 | 1.88 (+4%) | 0.39 → 0.48 | 16,532 → 19,893 |
+| Royal Park | low | 1.02 | 1.02 (0%) | 0.08 → 0.08 | 13,423 → 16,070 |
+| Royal Park | mini | 0.89 | 0.92 (+3%) | 0.00 → 0.05 | 11,161 → 13,274 |
+| Prahran | high | 1.14 | 1.33 (+18%) | 0.03 → 0.22 | 3,942 → 11,227 |
+| Prahran | medium | 1.12 | 1.29 (+15%) | 0.02 → 0.19 | 3,253 → 9,277 |
+| Prahran | low | 0.94 | 0.95 (+1%) | 0.00 → 0.01 | 2,582 → 7,531 |
+| Prahran | mini | 0.89 | 0.90 (+1%) | 0.01 → 0.02 | 2,076 → 6,282 |
+| far | high | 2.43 | 2.67 (+10%) | 0.17 → 0.33 | 27,779 → 32,221 |
+| far | medium | 2.09 | 2.18 (+4%) | 0.01 → 0.11 | 12,740 → 14,484 |
+| far | low | 1.26 | 1.26 (0%) | 0.02 → 0.03 | 6,682 → 7,542 |
+| far | mini | 1.03 | 1.03 (0%) | 0.00 → 0.01 | 2,895 → 3,186 |
+
+The phone's first runs were spoiled by macOS's photo analysis, which took the load average from 4 to 46 halfway through;
+Royal Park, Prahran and the far view were run again, at twice the blocks, once it had passed, and those runs are the ones
+above. Every run's results are in the orchestrating session's notes folder, `trees-perf-harness/hooks/`.
+
+**In short.** On this Mac the survey from the air costs at most 9% of a laptop's frame and 18% of a phone's, the most where
+the scatter stood thinnest, in suburbs like Prahran, where it puts three times as many trees in view. A tree costs what it
+did, 0.01–0.02 ms a thousand on this Mac at high with the indexed mesh; the change is in their number. By the ratio under
+"What a person on an ordinary phone should expect", Prahran's extra 0.2 ms at medium and high would come to 2–3 ms of an
+iPhone's frame, and nothing at low, where an iPhone starts. A view loads about a third more tree bytes, three times as
+many where the scatter was thin.
+
+**The whole city, estimated.** Live Melbourne's tree tiles hold 5,124,377 trees (701,880 of the councils', 4,422,497 of
+the bake's own) in 35.6 MB. Vicmap places 6,837,111 points inside the map (G's count). If a council tree in three takes
+one's place, as in the box, about 218,000 give way; if the mask takes a third of the rest, as in the box, where roofs and
+roads cover more ground than in the outer suburbs, about 4.5 million remain, and if a quarter, about 5.0 million. The
+cover takes most of the bake's own. Vicmap's points were counted in 300 tree tiles drawn at random by how many of the
+bake's own each holds (265 tiles, one count query each), and only 12% of those trees, give or take 2%, stand in tiles with
+no point: about 530,000 would stay, and more if the cover leaves out the bush and farmland inside the tiles the survey
+touches. Where the survey reaches, it finds fewer trees than the scatter placed: in the sampled tiles that hold a point,
+the bake's own outnumber Vicmap's points by 1.6 to 1 at the median, most of all in the bush at the cap, where Vicmap
+says it misses trees in dense, overlapping canopy. In all, about 5.7 to 6.5 million trees against 5.1 million today, and
+at the 8.5 bytes a tree of the box's tiles, some 45 to 55 MB of tree tiles against 35.6 MB: a quarter to a half more. G's
+first full bake's log gives the true figures.
+
+**What may be doubled.** A crown from the air is centred on its crown and a council's tree on its trunk, and 3 m does not
+always cover the difference. In the box, 6.4% of the crowns kept have a council's trunk under them (within their radius),
+against 1.4% if they stood at random in their tiles: some 4,000 of the 80,690 crowns kept in tiles that also hold a
+council's trees are likely those trees drawn twice. Of the 5,141 with a trunk under them, 2,546 stand in streets and
+gardens, 2,146 in parks and 449 in the bush. A rule that a council tree under a crown replaces it would take those; it is
+the contract's to change, not the bake's.
+
+### What they cost: Sydney's pools
+
+**The tiles.** Sydney's live tree tiles (`8f05875406`) hold 17,687,950 trees, 17,638,386 of the bake's own and 16,452,083 of
+those in the bush, in 116.2 MB. Each tile was decoded, re-encoded by the bake's codec as it was (which gives back every
+byte), and encoded again with F's pools at `28549c2` applied to the bake's own trees exactly as `Hook.pool` applies them.
+15,301,414 trees take a taxon: 15,199,695 in the bush, 54,167 in parks and 47,552 in streets and gardens, where the map
+shows native vegetation. The `k` section they need, and the sources and basis they change in `q`, add 27.9 MB, a quarter of
+what the tiles held, 1.8 bytes a pooled tree. The map's communities change every few cells and a tile's trees are in no
+order, so each tree's taxon is near random against its neighbour's, and that is what the bytes pay for.
+
+| how the taxon is carried | added | per pooled tree |
+|---|---|---|
+| as built: `k` and `q` | 27.9 MB (+24%) | 1.82 B |
+| `k` coded without its delta (a change to the codec, both sides) | 22.4 MB (+19%) | 1.46 B |
+| `q` alone: the pool's source in the tile, the taxon drawn by the page with the same hash | 8.5 MB (+7%) | 0.56 B |
+
+The first is what the contract asks and what is built. The last would put the draw in the page: `trees.json` would carry
+the pools, the page would compute `unit` in 64 bits (or the hash would be changed now to one of 32, while no city uses
+it), and a tile would say only which pool a tree took from. That is a change to the contract, and the orchestrating
+session's to weigh. Sorting a tile's trees by taxon, which would compress the section to almost nothing, is ruled out: the
+page draws a prefix of each tile's trees with distance (`tiles.ts`, `instanceCount`), so a sorted tile would lose whole
+species at a distance.
+
+**The bake.** The hook reads F's whole map in 0.4 s. The grid is 113 MB of u2, and the parent's peak memory rose by 300
+MB in all, F's reading of its cache included; the workers share it through fork. (A first count of which pools the grid
+names took a 450 MB copy of it; it now counts in bands of 256 rows.) With a grid of the same size and 250 invented
+communities, a tile of 5,200 trees took 0.28 ms to merge with pools (0.4 ms at the 90th percentile) against 0.04 ms
+without: about one second of work across Sydney's 5,014 tree tiles. The page draws the same trees from the same instance
+data (two u16 a tree, `Species.instances`), so a frame costs what it did; only the rows they read change.
+
 ## Where the contract bends, and why
 
 1. **Two additions to the bytes the contract left to T.** `c` keeps each tree's crown width, which `TREES` already hands
@@ -698,6 +1005,23 @@ above; the only measurement that settles it is a phone's own (the last point).
 8. **"the" before a source's name** comes from a rule in `species.ts`: a name that begins City, Shire, Town, Municipality,
    Borough, State, National, Victorian or NSW, or ends in "map". A source whose name needs something else should be named
    to fit, or the rule widened.
+9. **`pools[0]` is `None`.** "A list by number" is read as pool n at `pools[n]`, so that the number in the grid and the
+   index in the list are one; since 0 means none, `pools[0]` holds nothing. The bake refuses a list whose first entry is
+   a pool, rather than guess whether it began at 1. F's reader already gives `None` there.
+10. **"One of the city's common trees"**, not "the trees common there". A tree with no species is drawn from the city's
+    default mix by its setting, and the mixes are the city's, not the place's: Melbourne's has no park list, so its park
+    trees draw from the street list. "There" would claim more than the mix knows.
+11. **An inventory's tree replaces every crown within 3 m**, not only the nearest: a large crown the survey split in two is
+    one tree, and a council's tree stands once.
+12. **The cover takes OpenStreetMap's mapped trees too.** The bake places them as its own (representative, no source), and
+    the survey from the air saw the same trees.
+13. **A pooled tree's height is marked estimated** (`hsrc` 2), since it is the bake's own; the panel shows no height for it
+    in any case.
+14. **`TREE_POOLS` alone turns the hook on** and writes `trees.json`, so a city may give pools with no trees of its own.
+    `TREE_COVER` alone is applied but writes nothing, since it adds no tree.
+15. **What the taxa cost.** The contract puts each pooled tree's taxon in the tile, which adds a quarter to Sydney's tree
+    tiles; a cheaper way, with the page drawing the taxon, is under "What they cost: Sydney's pools", for the orchestrating
+    session to weigh.
 
 ## What the next person must know
 
@@ -709,6 +1033,19 @@ above; the only measurement that settles it is a phone's own (the last point).
   `hsrc` wherever a height is not the source's own measurement. G: bake again on the merge's change; a full bake should
   show every council tree kept (701,880 in the map) and, against your first full bake, fewer of the bake's own in the
   parks the councils list.
+- **G, Vicmap:** add the survey to `TREE_SOURCES` with `kind: "aerial"`, its points to `TREES` (crown twice the radius,
+  `hsrc` 0) and `TREE_COVER` where it looked, as under "Two more hooks". Choose the year and the cover with care: a cell
+  fetched but never surveyed must stay 0. The bake keeps every crown, so no height window is the bake's; drop what you do
+  not believe before handing it over. The first full bake's log gives the trees from the air, the crowns that gave way
+  and the cells covered; against today, expect some 0.6 to 1.4 million more trees and a quarter to a half more tile
+  bytes, and fewer trees than now in the bush at the city's edge (the estimate is under "What they cost").
+- **F, pools:** nothing to change; F's `TREE_POOLS` at `28549c2` bakes and reads as the contract has it. Common names come
+  from `names.csv` capitalised, so the panel reads "Probably a Sydney Peppermint" and "Probably a Turpentine", where the
+  contract's example has "Sydney peppermint". The page prints names as the table gives them; a lower-case rule would need
+  to know Sydney and Port Jackson from peppermint and turpentine, which the table is the place for.
+- **The orchestrating session:** two choices wait on it. Whether a council tree under a crown from the air, beyond 3 m,
+  replaces it (some 4,000 doubled trees in the box of central Melbourne); and whether pooled taxa travel in the tile as
+  built (+24% to Sydney's tree tiles) or are drawn by the page from the pool in `q` (+7%).
 - **The module's name.** The hook's module was `tools/bake/trees.py`, beside G's folder `tools/bake/trees/` (its scripts and
   `names.csv`). `import trees` found the module only while the folder had no `__init__.py`; one added there would have
   silently replaced the hook with an empty package and broken the bake. On 5 December the module became

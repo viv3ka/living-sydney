@@ -1,19 +1,22 @@
-"""Tests of the tree hook and the tree tile's new sections (tree_hook.py), on the fixture (trees_fixture.py).
+"""Tests of the tree hook and the tree tile's new sections (tree_hook.py), on the fixtures: a council's trees (trees_fixture.py),
+a survey from the air (trees_fixture_aerial.py) and pools of estimated species (trees_fixture_pools.py).
 
   .geo/venv/bin/python tools/bake/test_trees.py           check
-  .geo/venv/bin/python tools/bake/test_trees.py --write   also rewrite tests/fixtures/trees/, which tests/trees.test.ts reads
+  .geo/venv/bin/python tools/bake/test_trees.py --write   also rewrite tests/fixtures/trees/ and tests/fixtures/trees-hooks/,
+                                                          which tests/trees.test.ts reads
 
-The fixture tile is written by the bake's own codec (codec.py), so the page's decoder (web/src/engine/codec.ts) is tested on
+The fixture tiles are written by the bake's own codec (codec.py), so the page's decoder (web/src/engine/codec.ts) is tested on
 what the bake makes; expected.json holds the values it must decode to.
 """
 import sys, os, json, gzip, struct, tempfile
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 os.environ.setdefault('CITY', 'melbourne')
-import tree_hook, trees_fixture, codec
+import tree_hook, trees_fixture, trees_fixture_aerial as AER, trees_fixture_pools as POOL, codec
 from geo import fwd, inv as back
 
 OUT = os.path.join(HERE, '..', '..', 'tests', 'fixtures', 'trees')
+OUT_HOOKS = os.path.join(HERE, '..', '..', 'tests', 'fixtures', 'trees-hooks')
 BOX = (-37.86, 144.88, -37.79, 144.99)
 
 def decode(path):
@@ -124,5 +127,157 @@ def main(write):
     assert json.load(open(OUT + '/expected.json')) == {k: s[k].reshape(-1).tolist() for k in exp}
     assert json.load(open(OUT + '/trees.json', encoding='utf-8')) == J
     print('trees: ok,', len(hook.all), 'fixture trees,', len(J['taxa']) - 1, 'taxa,', len(rows), 'in the fixture tile')
+    hooks(write, keys)
+
+def refused(fn, *a):
+    try: fn(*a)
+    except ValueError as e: return str(e)
+    raise AssertionError('taken')
+
+def module(**k):
+    m = type('Mod', (), {}); [setattr(m, n, staticmethod(v) if callable(v) else v) for n, v in k.items()]; return m
+
+def trees(xy, src, h=9.0, name=''):
+    """A TREES dict of trees at xy, the bake's metres, all from source src."""
+    xy = np.asarray(xy, 'f8').reshape(-1, 2); lon, lat = back(xy[:, 0], xy[:, 1]); n = len(xy)
+    return dict(lon=lon, lat=lat, h=np.full(n, h), crown=np.full(n, np.nan), name=[name] * n, common=[''] * n, basis=[2] * n, src=[src] * n)
+
+def tile_of(hook, lon, lat):
+    x, y = fwd(lon, lat); return int(np.floor(x / 1000)), int(np.floor(y / 1000))
+
+def hooks(write, keys):
+    """The two hooks of 5 December 2026: a survey from the air (TREE_SOURCES kind "aerial", TREE_COVER) and pools of
+    estimated species (kind "map", TREE_POOLS); and that a city with neither bakes as it did."""
+    parks = lambda x, y: np.full(len(x), tree_hook.PARK)
+    # ---- a city with neither: the hook's merge is the merge as it was, tile by tile
+    inv = tree_hook.Hook(trees_fixture, '/nowhere', BOX, fwd, 1000, keys); rng = np.random.default_rng(5)
+    for k in sorted(inv.by):
+        own = np.column_stack([rng.uniform(0, 1000, (800, 2)), rng.uniform(4, 15, 800), rng.integers(0, 4, 800)])
+        assert np.array_equal(inv.merge(*k, own, parks), tree_hook.merge(inv.tile(*k), own, parks, inv.around(*k)))
+        assert np.array_equal(inv.merge(*k, own, parks, lambda x, y: np.ones(len(x), bool)), tree_hook.merge(inv.tile(*k), own, parks, inv.around(*k)))   # the mask touches no inventory's tree
+    assert inv.json() == tree_hook.Hook(trees_fixture, '/nowhere', BOX, fwd, 1000, keys).json() and all('kind' not in s for s in inv.json()['sources'][1:])
+
+    # ---- a survey from the air
+    air = tree_hook.Hook(AER, '/nowhere', BOX, fwd, 1000, keys); d = AER.TREES(None, BOX); J = air.json()
+    assert J['sources'][2] == {'id': 'fixture-aerial', 'name': 'fixture aerial survey', 'asof': '2018', 'licence': 'test fixture, not data', 'kind': 'aerial'} and 'kind' not in J['sources'][1]
+    assert J['taxa'][1:] == [{'n': 'Platanus × hispanica', 'c': 'London plane', 'k': 'platanus-x-hispanica'}]
+    # each plane replaces the crown found 1.5 m from it; the ten found 5 m away stay; every plane stays
+    q = air.all[:, 5].astype(int); a = (q & 1023) == 2
+    assert air.replaced == 46 and air.n_aerial == int(a.sum()) == sum(s == 1 for s in d['src']) - 46 and int((~a).sum()) == 46
+    assert np.all(air.all[a, 4] == 0) and np.all(q[a] >> 12 == 2) and np.all((q[a] >> 10) & 3 == 0)   # no taxon; observed; its own height
+    ax, ay = fwd(np.asarray(d['lon'], 'f8'), np.asarray(d['lat'], 'f8')); inv_xy = np.column_stack([ax, ay])[np.asarray(d['src']) == 0]
+    near = np.min(np.hypot(air.all[a, :1] - inv_xy[:, 0], air.all[a, 1:2] - inv_xy[:, 1]), axis=1); assert near.min() >= tree_hook.REPLACE, near.min()
+    # replacement across a tile's edge: an inventory's tree 1 m west of a tile's edge replaces a crown 1 m east of it
+    edge = module(TREE_SOURCES=AER.TREE_SOURCES, TREES=lambda g, b: {k: np.concatenate([np.asarray(u[k], object if k in ('name', 'common') else 'f8') for u in (trees([[1999, -3500]], 0), trees([[2001, -3500]], 1))]) for k in trees([[0, 0]], 0)})
+    e = tree_hook.Hook(edge, '/nowhere', BOX, fwd, 1000, keys); assert e.replaced == 1 and len(e.tile(2, -4)) == 0 and len(e.tile(1, -4)) == 1
+    # in a tile: the mask the bake's own were placed under drops crowns, never an inventory's tree; the bake's own go within NEAR
+    # of a crown kept, but not within REACH of one in a park, which holds only for an inventory's trees
+    k = tile_of(air, 144.9575, -37.8367); t = air.tile(*k); ta = (t[:, 5].astype(int) & 1023) == 2
+    stripes = lambda x, y: (np.asarray(x) % 40) < 8   # a road every 40 m, 8 m wide
+    m = air.merge(*k, np.zeros((0, 4)), parks, stripes); hit = stripes(t[:, 0], t[:, 1])
+    assert ta.all() and hit.any() and (~hit).any() and len(m) == int((~hit).sum()) and not stripes(m[:, 0], m[:, 1]).any()
+    k = tile_of(air, 144.9710, -37.8260); t = air.tile(*k); ta = (t[:, 5].astype(int) & 1023) == 2; hit = stripes(t[:, 0], t[:, 1])
+    m = air.merge(*k, np.zeros((0, 4)), parks, stripes); assert (hit & ~ta).any() and len(m) == len(t) - int((hit & ta).sum())   # planes under it stay
+    one = module(TREE_SOURCES=AER.TREE_SOURCES, TREES=lambda g, b: {k: np.concatenate([np.asarray(u[k], object if k in ('name', 'common') else 'f8') for u in (trees([[1500, -3500]], 1), trees([[1200, -3800]], 0))]) for k in trees([[0, 0]], 0)})
+    o = tree_hook.Hook(one, '/nowhere', BOX, fwd, 1000, keys)
+    own = np.array([[503.5, 500, 8, 2], [510, 500, 8, 2], [210, 200, 8, 2], [240, 200, 8, 2], [503.5, 500, 8, 3]])
+    m = o.merge(1, -4, own, parks); left = {tuple(r) for r in np.round(m[2:, :2], 3)}
+    assert len(m) == 4 and left == {(510.0, 500.0), (240.0, 200.0)}, m   # 3.5 m from the crown, and 10 m from the inventory's, go
+    # every crown is kept past the cap, as an inventory's are, and the bake's own fill only what is left
+    dense = module(TREE_SOURCES=AER.TREE_SOURCES, TREES=lambda g, b: trees(np.random.default_rng(8).uniform(1, 999, (6000, 2)) + [1000, -4000], 1))
+    dn = tree_hook.Hook(dense, '/nowhere', BOX, fwd, 1000, keys); m = dn.merge(1, -4, np.column_stack([rng.uniform(0, 1000, (900, 2)), np.full(900, 8.0), np.full(900, 3.0)]), None)
+    assert len(m) == 6000 and np.all(m[:, 4].astype(int) & 1023 == 2)
+    # where the survey reaches the bake places none of its own: read against the grid in degrees, apart from Grid.at
+    cv = AER.TREE_COVER(None, BOX); g = cv['grid']; rows, cols = g.shape
+    for k in sorted({tile_of(air, lo, la) for lo in (144.94, 144.95, 144.98) for la in (-37.846, -37.83, -37.814)}):
+        own = np.column_stack([rng.uniform(0, 1000, (3000, 2)), np.full(3000, 8.0), np.full(3000, 3.0)])
+        m = air.merge(*k, own, None); lo, la = back(own[:, 0] + k[0] * 1000, own[:, 1] + k[1] * 1000)
+        r = np.floor((cv['north'] - la) / (cv['north'] - cv['south']) * rows).astype(int); c = np.floor((lo - cv['west']) / (cv['east'] - cv['west']) * cols).astype(int)
+        covered = g[np.clip(r, 0, rows - 1), np.clip(c, 0, cols - 1)] == 1
+        kept = {tuple(p) for p in np.round(m[:, :2], 6)}; want = {tuple(p) for p in np.round(own[~covered, :2], 6)}
+        assert want <= kept and not ({tuple(p) for p in np.round(own[covered, :2], 6)} & kept), k
+    # a grid is read rows from the north, columns from the west: one cell of four covered, the north-west
+    lo, la = back(np.array([1000., 2000.]), np.array([-4000., -3000.]))   # tile (1, -4)'s corners
+    sq = module(TREE_SOURCES=AER.TREE_SOURCES, TREE_COVER=lambda g, b: dict(south=la[0], west=lo[0], north=la[1], east=lo[1], grid=[[1, 0], [0, 0]]))
+    s4 = tree_hook.Hook(sq, '/nowhere', BOX, fwd, 1000, keys); assert not s4.on
+    pts = np.array([[250, 750, 8, 3], [750, 750, 8, 3], [250, 250, 8, 3], [750, 250, 8, 3]]); assert np.array_equal(s4.merge(1, -4, pts, None)[:, :2], pts[1:, :2])
+    # what is refused, by name
+    bad = lambda **k: tree_hook.Hook(module(**{'TREE_SOURCES': AER.TREE_SOURCES, **k}), '/nowhere', BOX, fwd, 1000, keys)
+    assert 'kind' in refused(lambda: tree_hook.Hook(module(TREE_SOURCES=[{'id': 'x', 'name': 'x', 'kind': 'satellite'}], TREES=lambda g, b: trees([[0, 0]], 0)), '/nowhere', BOX, fwd, 1000, keys))
+    for grid, word in (([1, 0, 1], '2-D'), ([[0, 2]], '0 and 1'), ([[0.5, 1]], 'whole'), ([[-1, 0]], 'start at 0')):
+        assert word in refused(lambda: bad(TREE_COVER=lambda g, b: dict(south=-37.9, west=144.8, north=-37.7, east=145.0, grid=grid))), word
+    assert 'below north' in refused(lambda: bad(TREE_COVER=lambda g, b: dict(south=-37.7, west=144.8, north=-37.9, east=145.0, grid=[[1]])))
+
+    # ---- pools of estimated species
+    pl = tree_hook.Hook(POOL, '/nowhere', BOX, fwd, 1000, keys); J = pl.json()
+    assert pl.on and len(pl.all) == 0 and pl.n_pools == 2 and pl.cover is None
+    assert J['sources'][1] == {'id': 'fixture-vegetation-map', 'name': 'fixture vegetation map', 'asof': '2026', 'licence': 'test fixture, not data', 'kind': 'map', 'community': 'Fixture Sandstone Gully Forest'}
+    assert [(t['n'], t['c'], t['k']) for t in J['taxa'][1:]] == [('Eucalyptus piperita', 'Sydney peppermint', 'eucalyptus'), ('Angophora costata', 'smooth-barked apple', None), ('Corymbia gummifera', 'red bloodwood', None), ('Eucalyptus punctata', 'grey gum', 'eucalyptus'), ('Eucalyptus haemastoma', 'scribbly gum', 'eucalyptus'), ('Banksia serrata', 'old man banksia', None)]
+    P = POOL.TREE_POOLS(None, BOX); g = P['grid']; rows, cols = g.shape; want = {1: [1, 2, 3, 4], 2: [5, 6, 2]}; wts = {1: [5, 4, 2, 1], 2: [3, 2, 1]}
+    count = {1: np.zeros(7), 2: np.zeros(7)}; got = {}
+    for k in sorted({tile_of(pl, lo, la) for lo in np.arange(144.89, 144.99, 0.02) for la in np.arange(-37.85, -37.79, 0.02)}):
+        own = np.column_stack([rng.uniform(0, 1000, (2500, 2)), rng.uniform(4, 15, 2500), rng.integers(0, 4, 2500)])
+        m = pl.merge(*k, own, None); assert np.array_equal(m[:, :3], own[:, :3])   # place and height the bake's own, none dropped
+        lo, la = back(own[:, 0] + k[0] * 1000, own[:, 1] + k[1] * 1000)
+        r = np.floor((P['north'] - la) / (P['north'] - P['south']) * rows).astype(int); c = np.floor((lo - P['west']) / (P['east'] - P['west']) * cols).astype(int)
+        pool = np.where((r >= 0) & (r < rows) & (c >= 0) & (c < cols), g[np.clip(r, 0, rows - 1), np.clip(c, 0, cols - 1)], 0)
+        q = m[:, 4].astype(int); assert np.array_equal(q >> 14, own[:, 3].astype(int))   # where each stands, kept
+        assert np.all(m[pool == 0, 3] == 0) and np.all(q[pool == 0] & 16383 == 0)
+        for n in (1, 2):
+            w = pool == n; assert np.all(np.isin(m[w, 3], want[n])) and np.all(q[w] & 1023 == n) and np.all((q[w] >> 10) & 3 == 2) and np.all((q[w] >> 12) & 3 == 1)
+            count[n] += np.bincount(m[w, 3].astype(int), minlength=7)
+        for i in range(0, len(own), 97): got[(k, round(own[i, 0], 6), round(own[i, 1], 6))] = m[i, 3]
+    for n in (1, 2):   # drawn by weight
+        f = count[n][want[n]] / count[n].sum(); w = np.array(wts[n]) / sum(wts[n]); assert count[n].sum() > 5000 and np.abs(f - w).max() < 0.02, (n, f, w)
+    # the same at every bake: another hook, the trees in another order and fewer at a time, each tree the same taxon
+    again = tree_hook.Hook(POOL, '/nowhere', BOX, fwd, 1000, keys)
+    for (k, x, y), tx in list(got.items())[::-1]: assert again.merge(*k, [[x, y, 9.0, 1]], None)[0, 3] == tx
+    # the draw is pinned: its numbers must never change, or two bakes would disagree
+    u = tree_hook.unit(np.array([0, 1, -1, 123456789, -987654321]), np.array([0, 2, 5, -987654321, 123456789]))
+    assert np.allclose(u, UNIT, rtol=0, atol=1e-15), u.tolist()
+    # a city's own trees in a pool's cell keep their own taxon; only the bake's own take one
+    both = module(TREE_SOURCES=AER.TREE_SOURCES + POOL.TREE_SOURCES, TREES=AER.TREES, TREE_COVER=AER.TREE_COVER,
+                  TREE_POOLS=lambda g, b: {**POOL.TREE_POOLS(g, b), 'pools': [None] + [{**p, 'src': p['src'] + 2} for p in POOL.TREE_POOLS(g, b)['pools'][1:]]})
+    bh = tree_hook.Hook(both, '/nowhere', BOX, fwd, 1000, keys); k = tile_of(bh, 144.9575, -37.8367); m = bh.merge(*k, np.zeros((0, 4)), parks)
+    assert len(m) == len(bh.tile(*k)) and np.array_equal(m[:, 3], bh.tile(*k)[:, 4]) and [t['n'] for t in bh.json()['taxa'][1:3]] == ['Platanus × hispanica', 'Eucalyptus piperita']
+    # what is refused, by name
+    def poolmod(pools=None, grid=None, src=None, kind='map'):
+        srcs = [{'id': 'a', 'name': 'a', 'kind': 'inventory'}, {'id': 'm', 'name': 'm', 'kind': kind, 'community': 'c'}]
+        p = [None, {'src': 1 if src is None else src, 'taxa': [('Eucalyptus piperita', '', 1)]}] if pools is None else pools
+        return tree_hook.Hook(module(TREE_SOURCES=srcs, TREE_POOLS=lambda g, b: dict(south=-37.9, west=144.8, north=-37.7, east=145.0, grid=[[0, 1]] if grid is None else grid, pools=p)), '/nowhere', BOX, fwd, 1000, keys)
+    assert poolmod().n_pools == 1
+    assert 'pools[0] must be None' in refused(lambda: poolmod(pools=[{'src': 1, 'taxa': [('E', '', 1)]}, {'src': 1, 'taxa': [('F', '', 1)]}]))
+    assert 'names pool 2' in refused(lambda: poolmod(grid=[[0, 2]]))
+    assert 'kind' in refused(lambda: poolmod(src=0)) and 'kind' in refused(lambda: poolmod(kind='aerial'))
+    assert 'src must index' in refused(lambda: poolmod(src=5))
+    assert 'weight' in refused(lambda: poolmod(pools=[None, {'src': 1, 'taxa': [('E', '', 0)]}]))
+    assert 'no taxa' in refused(lambda: poolmod(pools=[None, {'src': 1, 'taxa': []}]))
+    assert 'no name' in refused(lambda: poolmod(pools=[None, {'src': 1, 'taxa': [('', 'x', 1)]}]))
+    assert 'must be a dict' in refused(lambda: poolmod(pools=[None, None]))
+
+    # ---- the hooks' fixture tile, through the bake's sections and codec, read back: the council's planes, crowns from the air
+    # (some under a mask), and the bake's own, some with a pool's taxon (each tile's own corner taken as this one's)
+    rows = []
+    for k in sorted(bh.by): rows.append(bh.merge(*k, np.zeros((0, 4)), parks, stripes))
+    k = tile_of(bh, 144.93, -37.82); own = np.column_stack([np.random.default_rng(9).uniform(0, 1000, (240, 2)), np.full(240, 9.0), np.tile([1., 2., 3.], 80)])
+    m = bh.merge(*k, own, parks); assert (m[:, 3] > 0).any() and (m[:, 3] == 0).any(); rows.append(m)
+    rows = np.concatenate(rows); rows = rows[np.random.default_rng(7).permutation(len(rows))]
+    tr = np.zeros((len(rows), 4), 'i2'); tr[:, 0] = np.round((rows[:, 0] - 500) * 16); tr[:, 1] = 37; tr[:, 2] = np.round(-(rows[:, 1] - 500) * 16); tr[:, 3] = np.round(rows[:, 2] * 10)
+    sec = tree_hook.sections(tr, rows); J = bh.json()
+    assert set(sec['q'].astype(int) & 1023) == {0, 1, 2, 3, 4}   # the bake's own, the council's, the survey's, both pools'
+    with tempfile.TemporaryDirectory() as d:
+        codec.write(d + '/t', {}, {'t': tr, **sec}); s = decode(d + '/t.gz'); blob = open(d + '/t.gz', 'rb').read()
+    assert np.array_equal(s['t'], tr) and all(np.array_equal(s[k], sec[k]) for k in ('k', 'q', 'c'))
+    exp = dict(t=tr.reshape(-1).tolist(), k=sec['k'].tolist(), q=sec['q'].tolist(), c=sec['c'].tolist())
+    if write:
+        os.makedirs(OUT_HOOKS, exist_ok=True); open(OUT_HOOKS + '/t.bin.gz', 'wb').write(blob)
+        json.dump(exp, open(OUT_HOOKS + '/expected.json', 'w'), separators=(',', ':')); json.dump(J, open(OUT_HOOKS + '/trees.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+    s = decode(OUT_HOOKS + '/t.bin.gz')
+    assert json.load(open(OUT_HOOKS + '/expected.json')) == {k: s[k].reshape(-1).tolist() for k in exp}
+    assert json.load(open(OUT_HOOKS + '/trees.json', encoding='utf-8')) == J
+    q = np.array(exp['q']); print('hooks: ok,', air.n_aerial, 'crowns from the air,', air.replaced, 'replaced;', len(rows), 'in the hooks\' tile:',
+                                  int(((q & 1023) == 2).sum()), 'from the air,', int(((q & 1023) >= 3).sum()), 'from pools')
+
+UNIT = [0.08326754726861196, 0.46744386082093703, 0.4606659980455591, 0.13916607313346796, 0.11679748090037578]   # unit()'s numbers for five pairs, pinned 5 December 2026
 
 if __name__ == '__main__': main('--write' in sys.argv)

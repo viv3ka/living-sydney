@@ -17,7 +17,10 @@ import { CITY, type TreeMix } from '../../../shared/city.ts';
  * 4 the autumn colour and how far it has turned. Texels 0, 1 and 4 change with the date (update()).
  */
 
-export interface TreeSource { id: string; name: string; asof?: string | null; licence?: string | null }
+/** A source of the city's trees. kind: an inventory's trees were surveyed where they stand (the default); an aerial survey's
+ *  crowns were found from the air, with a place, height and crown but no species; a vegetation map ('map') gives no tree, only
+ *  the species likely where the bake placed one, from the plant community it maps there (`community`). */
+export interface TreeSource { id: string; name: string; asof?: string | null; licence?: string | null; kind?: 'inventory' | 'aerial' | 'map'; community?: string | null }
 export interface Taxon { n: string; c?: string | null; k?: string | null }
 /** The baked city's trees.json: index 0 of each list is null, for "none". */
 export interface TreesFile { sources: (TreeSource | null)[]; taxa: (Taxon | null)[] }
@@ -128,7 +131,8 @@ export const keyOf = (name: string) => name.replace(/×/g, 'x').normalize('NFKD'
 const BASES = ['representative', 'estimated', 'observed'] as const;
 export type TreeBasis = (typeof BASES)[number];
 /** How a tree's height is known (q's bits 10-11, the hook's hsrc): its source measured it, another survey did (an aerial LiDAR
- *  point), or it is estimated. A tile baked before says nothing, which reads as the source's own. */
+ *  point), or it is estimated. A tile baked before says nothing, which reads as the source's own. An aerial survey's own
+ *  height was measured from the air too, and reads as 'survey'. */
 const HEIGHT_BY = ['source', 'survey', 'estimate'] as const;
 export type HeightBy = (typeof HEIGHT_BY)[number];
 export interface TreeWords { title: string; sci: string | null; detail: string; basis: TreeBasis; source: string | null; height: number | null; heightBy: HeightBy; crown: number | null }
@@ -198,16 +202,22 @@ export class Species {
     return out;
   }
 
-  /** What a tree is and how that is known, in words, from its tile's sections and trees.json alone. */
+  /** What a tree is and how that is known, in words, from its tile's sections and trees.json alone. A tree found from the air
+   *  says so, and that its species is not recorded; one whose species a vegetation map suggests names the map's community and
+   *  gives no height or crown, since both are the bake's own. */
   describe(taxon: number, q: number, h: number, crown: number): TreeWords {
     const basis = BASES[(q >> 12) & 3] ?? 'representative', src = this.file.sources[q & 1023] ?? null, tx = this.file.taxa[taxon] ?? null;
+    const kind = src?.kind ?? 'inventory', map = kind === 'map', air = kind === 'aerial';
     const common = tx?.c?.trim() || null, sci = tx?.n?.trim() || null, name = common ?? sci, title = name ? name[0].toUpperCase() + name.slice(1) : 'Tree';
     const asof = src?.asof ? `, as of ${src.asof}` : '', who = src ? the(src.name) : null, an = (w: string) => (/^[aeiou]/i.test(w) ? 'an ' : 'a ') + w;
+    const from = (who ?? 'a vegetation map') + (map && src?.community?.trim() ? ` (${src.community.trim()})` : '');
     let detail: string;
-    if (basis === 'observed') detail = !who ? 'A surveyed tree.' : name ? `From ${who}’s tree inventory${asof}.` : `Listed in ${who}’s tree inventory${asof}, which does not give its species.`;
-    else if (basis === 'estimated') detail = name ? `Probably ${common ? an(common) : sci}, estimated from ${who ?? 'a vegetation map'}; not surveyed.` : `Estimated from ${who ?? 'a vegetation map'}; its species is not known.`;
+    if (air) detail = `Mapped from the air${src?.asof ? ` in ${src.asof}` : ''}.` + (name ? '' : ' Its species is not recorded, so it is drawn as one of the city’s common trees.');
+    else if (basis === 'observed') detail = !who ? 'A surveyed tree.' : name ? `From ${who}’s tree inventory${asof}.` : `Listed in ${who}’s tree inventory${asof}, which does not give its species.`;
+    else if (basis === 'estimated') detail = name ? `Probably ${common ? an(common) : sci}, estimated from ${from}; not surveyed.` : `Estimated from ${from}; its species is not known.`;
     else detail = 'Drawn to stand for the trees here. It is not a surveyed tree, so neither its kind nor its size is known.';
-    return { title: basis === 'representative' && !name ? 'Tree' : title, sci: common && sci ? sci : null, detail, basis, source: src?.name ?? null, height: basis === 'representative' ? null : h, heightBy: HEIGHT_BY[(q >> 10) & 3] ?? 'source', crown: crown > 0 ? crown : null };
+    const by = HEIGHT_BY[(q >> 10) & 3] ?? 'source';
+    return { title: basis === 'representative' && !name ? 'Tree' : title, sci: common && sci ? sci : null, detail, basis, source: src?.name ?? null, height: basis === 'representative' || map ? null : h, heightBy: air && by === 'source' ? 'survey' : by, crown: crown > 0 && !map ? crown : null };
   }
 }
 /** "City of Melbourne" reads as "the City of Melbourne" in a sentence; a name that is already a phrase is left alone. */
