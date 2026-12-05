@@ -3,8 +3,9 @@
 Workstream G, 5 December 2026, on branch `claude/nature-melbourne-trees-211b2f`. Viveka approved the download that day:
 the whole layer over Melbourne's map, on this machine. This supplies the two hooks the tree contract added that day
 (`docs/NATURAL_WORLD_PLAN.md`, "Two more hooks"): an aerial survey among `TREE_SOURCES`, returned by `TREES`, and
-`TREE_COVER`. The bake's side (masks, the 3 m rule, the panel's words, no scatter in a covered cell) is T's. Nothing here has
-been baked, packed, pinned or deployed.
+`TREE_COVER`. The bake's side (masks, the 3 m rule, the panel's words, no scatter in a covered cell) is T's, merged here at
+`779b3a1`. The whole city was baked with both once, compared and looked at ("The first full bake", at the end); nothing has
+been packed, pinned or deployed.
 
 The code is `tools/bake/cities/vicmap_trees.py`, named by `cities/melbourne_trees.py` and `cities/melbourne.py`; its tests
 are `tools/bake/tests/test_vicmap_trees.py`.
@@ -196,8 +197,7 @@ Templestowe (Manningham's), and four in the ranges.
 
 ## For T
 
-- `TREE_SOURCES[10]` is the survey, `kind: 'aerial'`; `Hook.json()` keeps only `id`, `name`, `asof`, `licence` today, so
-  the panel will not see `kind` until the hook passes it on.
+- `TREE_SOURCES[10]` is the survey, `kind: 'aerial'`; since T's hooks `trees.json` carries the kind, and the panel reads it.
 - Through the current `tree_hook.Hook`, `TREES` for the whole map gives 7,401,337 trees in 28 s, the councils' build
   included, at a peak of 3.2 GB. The aerial ones come out as source 11 (from 1), `hsrc` 0, basis 2, no taxon, every one
   with a crown.
@@ -209,3 +209,144 @@ Templestowe (Manningham's), and four in the ranges.
 - `TREE_COVER` is a numpy `uint8` grid; whole-map work is cached per `geo` within a process.
 - A bake needs the whole layer fetched (`missing_cells`); without it `TREES` and `TREE_COVER` stop with the command to run.
   A box bake reads the city's cache, not the box's.
+
+## The first full bake (5 December 2026, not packed)
+
+Baked on `779b3a1` (this branch's reader and cover, T's hooks for them and Sydney's pools) with the inputs and the four
+steps under "A full bake of Melbourne" in `handoff-melbourne-trees.md`, into `web/public/melbourne/city.new`. Version
+`8b737dd5cc`. Not packed, not pinned, not deployed. T's rule for a council tree under a crown is still to come, and the
+city will be baked again on it.
+
+**Time and memory** (`/usr/bin/time -l`). `bake.py` 181 s, its trees read, the 3 m rule applied and the cover worked out
+by 84 s; `shore.py` 1 s, `shapes.py` 12 s, `codec.py` 20 s: 214 s in all, against 148 s for `aced79d971`. The peak is
+7.74 GB in one process, against 5.83 GB.
+
+**The bake's log.** `trees from the air (Vicmap) 6699457`; `of them from the air 6427072 after 272385 gave way to an
+inventory's within 3.0 m`; `the survey from the air covers 2197205 of 2320000 cells`.
+
+**Against what was predicted** (the table under "What the tiles should hold and weigh", which stopped before the masks;
+T's estimate is from the box of central Melbourne):
+
+| | predicted | found |
+|---|---|---|
+| Vicmap's points kept by the reader (1 to 81 m) | 6,699,457 | 6,699,457 |
+| given way to a council's tree within 3 m | 272,385 | 272,385 |
+| taken by the bake's mask | not estimated (a third in T's box) | 1,081,608 (16.8%) |
+| trees from the air in the tiles | at most 6,427,072 | 5,345,464 |
+| the councils' trees | 701,880 | 701,880 |
+| the bake's own trees | 667,257 | 712,024 |
+| trees in all | at most 7,796,209 (T: 5.7 to 6.5 million) | 6,759,368 |
+| tree tiles | 3,512 | 3,511: 378 new, 3 gone |
+| tree tiles' bytes | at most 57,634,046 (T: 45 to 55 MB) | 51,808,897 |
+| bytes a tree | 7.39 | 7.66 |
+| trees a tile: median, 90th percentile, most | 2,077, 4,470, 10,577 | 1,813, 3,763, 10,211 |
+| tiles past the cap of 5,200 | 47 | 8 |
+| largest tile | 87,677 bytes | 83,985 bytes |
+
+The bake keeps 44,767 more of its own trees than the estimate, all in 32 tiles that held 5,200 of them in `aced79d971`:
+where the cover took some, the next in line fill the room under the cap, as the hook means them to. The 378 new tiles hold
+185,121 trees, all from the air: the western plains' farmland, and the green-wedge valleys north-east of Eltham, where no
+land use is mapped and the bake drew none.
+
+**What the mask took, by kind.** The bake does not log this, so a scratch copy of `bake.py` (since deleted) baked the city
+again, reading each tile's mask in its parts; its totals match the real bake's tiles exactly (6,427,072 in, 1,081,608
+taken, 5,345,464 left). Each crown is given to the first of these that covers it:
+
+| part of the mask | crowns taken | of those taken |
+|---|---|---|
+| roofs (buildings, widened by one 2 m cell) | 562,799 | 52.0% |
+| roads (classes to 7, half their width and 1 m) | 504,648 | 46.7% |
+| water (Overture's sea and water) | 11,986 | 1.1% |
+| rail (4 m either side) | 2,122 | 0.2% |
+| runways (half their width and 30 m) | 53 | 0.0% |
+
+Counted without that order: roads 509,804, water 12,000, rail 3,012, runways 58.
+
+**The fullest tiles.** Eight pass the cap, every tree in them the city's: Royal Park and Parkville, `t/-2_2` (10,211: 9,350
+the council's and 861 from the air, 83,985 bytes), `t/-1_3` (8,467), `t/-2_3` (7,897) and `t/-1_2` (6,935); and four in
+Manningham between Templestowe and Park Orchards (`t/19_2`, `22_3`, `18_3`, `17_5`: 5,206 to 5,343, three to four in five
+from the air). 99 more stand at 5,200 exactly: 79 of them the bake's own alone, in the bush outside the cover, and 20 where
+its own fill what the city's leave under the cap.
+
+**`compare_city.py` against `aced79d971`** (13 s; the tool now counts a source of `kind: "aerial"` apart and matches the old
+city's trees against the inventories' alone):
+
+| Files | Found |
+|---|---|
+| `g/` 3,580, `f/` 250, `b/` 3,406, `m/` 3,406 | the same bytes, every one |
+| `l/` 248 | 107 the same bytes, 141 the same triangles in another order |
+| `height.bin.gz`, `places.json`, `shapes.json` and their `.gz`, `shore.bin.gz` | the same bytes |
+| `meta.json` | `v` only, and the list of tree tiles: 378 added, 3 gone |
+| `trees.json` | `sources` only: the survey added with `kind: "aerial"`; the same 1,007 taxa in the same order, no name changed |
+| `t/` | 2,942 changed, 191 the same bytes, 378 new, 3 gone; the street lights the same in every tile |
+
+Nothing outside the trees changed. All 701,880 of the councils' trees are matched by place, and not one differs in height,
+crown, `hsrc`, name or the rest of `q` (`hsrc` 0: 498,803; 1: 47,121; 2: 155,956). Of the bake's own, 4,422,497 become
+712,024; every one stands where one stood in `aced79d971`, except in the 30 tiles of the 32 above whose next trees in line
+were never placed before. Read against `TREE_COVER` (`tree_hook.Grid` over the city's cover): 3 of the bake's own trees read
+as inside a covered cell and 2 crowns from the air as outside, each within 2.2 cm of a cell's edge, where the tile's place,
+kept to a sixteenth of a metre, crosses it. The 3 tiles gone held 2, 61 and 3 of the bake's own, now in the cover with no
+crown.
+
+**Sizes.** Tree tiles 35,630,213 bytes to 51,808,897 (+16.2 MB, +45%); `trees.json` 60,320 to 60,446; the city's files
+315,476,815 to 331,658,148 bytes (+5.1%), 14,036 files to 14,411. Its tar should come to about 342 MB.
+
+### In the browser
+
+Headless Chrome on the dev server, at 2 pm (`lb.clock.setLight(14)`) on 5 December, and on 15 July for the new city;
+`aced79d971` beside it on 5 December. The sheets are in the orchestrating session's notes folder, `vicmap-first-bake/`.
+
+- **Northcote**, which no council lists: its tile went from 1,082 trees of the bake's own to 2,868 crowns from the air, in
+  the gardens, the back yards and along the streets, none seen on a roof or a carriageway. In July the crowns standing in
+  streets and gardens that drew a deciduous species from the city's mix stand bare.
+- **Dandenong Road no longer steps.** In strips 50 to 550 m either side of it from 145.01° to 145.07° east, trees a square
+  kilometre:
+
+  | | Stonnington (north) | Glen Eira (south) |
+  |---|---|---|
+  | `aced79d971` | 966 (329 the councils', 638 the bake's own) | 1,566 (1,091 the councils', 475 the bake's own) |
+  | now | 3,147 (329 the councils', 2,818 from the air) | 3,334 (1,091 the councils', 2,243 from the air) |
+
+  From above, the two sides look alike.
+- **Casey.** Cranbourne East, built in the 2000s: the gardens fill with crowns beside the council's street trees.
+  Clyde North, an estate the imagery of 2019 seems to predate: it is bare but for the council's young street trees, and the
+  paddock beside it gains its farm trees. See "What looks wrong".
+- **The Dandenong Ranges.** At Sherbrooke, by the George Tindale Memorial Gardens, the houses, which stood on bare ground beside blocks of the scatter, now stand
+  under tall forest, as they do. The tallest crowns in the city stand in these hills, 80.2 to 80.7 m, in Sherbrooke Forest and about Olinda.
+  Kalorama's tile, the scatter at the cap of 5,200, holds 1,962 crowns: a tall open forest where the scatter drew a closed
+  one.
+- **The western plains' farmland**, treeless until now, shows its windbreaks, roadside rows and an orchard's grid. In July
+  the windbreaks partly stand bare, being drawn from the street mix; most real ones are cypress and gums.
+- **The north-east edge** (Panton Hill): the cover's edge shows as a change of hand, crowns on the surveyed side and, beyond
+  it, the scatter's woodland blocks and bare paddocks; one woodland strip is cut where the cover stops.
+- **The centre** looks as before, with a few more street trees.
+- **The panel**, a crown from the air in Northcote, clicked and checked to be the tree aimed at: "Tree / Mapped from the air
+  in 2017–19. Its species is not recorded, so it is drawn as one of the city's common trees. / Height about 9 m, measured
+  from the air / Crown 6 m across / Observed · Vicmap Vegetation – Tree Urban".
+
+### What looks wrong
+
+- **Doubled trees.** A Smooth-leaved Elm of Yarra's in Fitzroy North, 15 m tall, has a crown from the air 5.4 m off, 15.9 m
+  tall and 14 m across: two trees drawn, overlapping. In five tiles of Yarra and the City of Melbourne, 235 of 6,844
+  council trees (3.4%) have a crown 3 to 8 m off whose radius reaches the trunk and whose height is half to one and a half
+  times the tree's. T's coming rule takes these.
+- **Roofs and roads.** None seen in these views; the mask took 16.8% of the crowns.
+- **The tall points beside the towers.** 16,226 crowns over 50 m remain, 15,769 of them in the Dandenong Ranges. 46 over 30 m stand
+  within 6 m of a building 25 m or taller whose height is within a quarter of theirs (Overture's heights and the City of
+  Melbourne's 2023 footprints), 29 of them within 2.5 km of the centre: a tower's edge measured as a tree. They draw as
+  columns 60 m tall: 68 m in Wesley Church's grounds in Lonsdale Street, 64 m against a 64 m building in Carlton (a click
+  aimed at it picks the building), 62 m beside HWT Tower in Southbank. Dropping a crown over 30 m within 6 m of a building
+  of like height would take them; the reader has no buildings, so it would read them itself or the bake's mask would.
+- **Bare places inside the cover.** 169 km² of cells (44 by 44 m) that held two or more of the bake's own trees hold none
+  now:
+  - 52 km² in streets and gardens, most of it in estates built since 2019, where Vicmap saw paddock: Tarneit and
+    Truganina, Wollert, Plumpton and Caroline Springs, Clyde. Wrong: their gardens have trees now.
+  - 57 km² in parks: lawns and sports grounds where the scatter stood. Mostly right.
+  - 60 km² in the bush. Rightly bare where it is native grassland the scatter had drawn as forest (Derrimut, Ravenhall,
+    Craigieburn). Wrongly bare in the Dandenong Ranges National Park by Ferntree Gully and on Mount Dandenong's north side,
+    where Vicmap's points are thin (372 a km² within 250 m, against 3,153 at Sherbrooke) and its forest now draws as open
+    lawn with a few tall trees.
+
+  Two changes to the cover would mend the wrong ones, both G's: leave out of it residential land where Vicmap has no point
+  within about 150 m (the estates built since), and forest mapped as wood where Vicmap's points are far fewer than the
+  scatter's. Neither is made; the orchestrating session may want them with the rebake.
