@@ -472,8 +472,16 @@ median); 54 genera gained a common name from sources the wiki can carry; and sem
 nettle tree) thin from June to August without standing bare.
 
 Known and not yet mended: tree density steps at a council's border, since an unsurveyed suburb has only the scatter (Vicmap
-would close it); `FOLIAGE_PULL` awaits Viveka's eye; frame rate on a phone is unverified, and one live load in a hidden
-browser pane ran at the medium quality tier.
+would close it); `FOLIAGE_PULL` awaits Viveka's eye; frame rate on a phone is unmeasured.
+
+**What the trees cost to draw** was measured by T that night (`docs/natural-world/handoff-trees-mechanism.md`): on one
+fast Mac the new tiles cost up to 19% more a frame in a laptop's window and up to 34% in a phone's where the councils'
+trees stand, all of it from their number (one and a half to three times as many in the centres), none from the species
+path. The mesh had been drawn unindexed, 240 vertices for a crown of 42 corners; drawn indexed it gives the same pixels
+and the new tiles cost within a few per cent of the old. Live since the sixth deploy (`sydney` at `59bc612`). The
+measurement also found two faults in the quality governor, older than this work and not mended: a browser that holds
+frames to 30 a second has its render scale cut to the floor for nothing, and a window throttled for under a minute
+without being marked hidden falls to the lowest tier and stays there for the visit.
 
 **Sydney's first named trees** (F, item 1) went live in the fifth deploy of 5 December 2026 (`sydney` at `15e9c83`,
 Sydney `8f05875406`, Melbourne `aced79d971`): the City of Sydney's 49,564 trees, all but 21 named, with the council's own
