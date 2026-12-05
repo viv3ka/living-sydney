@@ -2,9 +2,11 @@
 
 The second item of workstream F of `docs/NATURAL_WORLD_PLAN.md`, written 5 December 2026: a likely species for each of the
 bake's own trees that stands in native vegetation, estimated from the plant community the NSW State Vegetation Type Map puts
-there and that community's trees in BioNet's survey plots. It stops at the contract's edge: `TREE_POOLS(geo, bounds)` gives
-the grid and pools for any box of the map, from the cache, in a fraction of a second. The bake does not read it yet (that is
-T's side of the contract), and the whole-city bake is the next part. Nothing is baked, pushed or deployed.
+there and that community's trees in BioNet's survey plots. `TREE_POOLS(geo, bounds)` gives the grid and pools for any box
+of the map, from the cache, in a fraction of a second, and T's hook (`tools/bake/tree_hook.py`, merged at `779b3a1`) draws
+each tree's species from them. Part two baked the whole of Sydney with them, compared it with the live city, looked at it
+and packed it: `release/living-sydney-city-c9d40c528a.tar`, pinned in `deploy/cities/sydney.env` ("The whole city, baked",
+below). Nothing is pushed or deployed.
 
 ## What the bake gets
 
@@ -45,6 +47,134 @@ python tools/bake/cities/sydney_bush.py pools .geo/sydney    # what TREE_POOLS g
 
 `grid` traced the cache a second time into a scratch folder and gave the same array, cell for cell. `build` run again adds
 nothing and changes nothing.
+
+## The whole city, baked
+
+Part two, 5 December 2026. `779b3a1` from the planning branch (part one and T's `TREE_POOLS` hook) merged into this branch
+as a fast-forward, then `CITY=sydney tools/bake.sh` under `/usr/bin/time -l`, from the main checkout's caches cloned into
+this worktree's `.geo/` (the council's trees from the Melbourne-trees worktree's cache); none of them was changed.
+
+**Version `c9d40c528a`.** The live city is `8f05875406`.
+
+**Time and memory.** 211 s in all, of which `bake.py` 102 s; the rest is the rasters, which the clone's fresh file times
+made the bake rebuild (the ground tiles and height grid made from them are the same bytes as the live city's: see the
+compare), and the shore, shapes and codec. The pools
+were read in 0.1 s: 177 communities, a grid of 5,000 by 11,300, 25,795,211 cells with a pool. The largest process, `bake.py`'s
+parent, peaked at 4.51 GB resident; its 18 workers at 0.85 to 0.87 GB each, the grid's pages counted in each though held
+once. Another session's Melbourne bake ran in the main checkout at the same time, 19 processes beside these 19, so the
+time is an upper bound.
+
+**The workers share the grid.** In one of the bake's own workers, caught by `vmmap -w` mid-bake, the grid is a 108 MB
+region marked `SM=COW` (shared copy-on-write with the parent), 43.6 MB of it resident; a private copy would be `SM=PRV`. A
+second check, with the hook read in a parent as `bake.py` reads it and four forked workers each reading every cell of the
+grid through `Grid.at`, found the same region at the same address in all four, `SM=COW` in each: reading never copies it.
+
+**Trees by kind**, of 17,687,950, the same number as the live city:
+
+| kind | trees |
+|---|---|
+| the council's (City of Sydney), with their own taxa | 49,564 |
+| the bake's own, a species estimated from a pool | 15,301,448 |
+| — in the bush | 15,199,733 |
+| — in parks | 54,168 |
+| — in streets and gardens | 47,547 |
+| the bake's own with no pool (outside the map's native vegetation, or in a community with none) | 2,336,938 |
+
+T estimated 15,301,414 from the live tiles' positions, which are rounded to 1/16 m; the bake places each tree before that
+rounding, which likely accounts for the 34 between. 161 of the 177 pools reach a tree, and 190 taxa are drawn. Every pooled tree's source is
+the community the grid gives at its place, but for 4,302 that lie within 0.031 m of a cell's edge (the same rounding). Two
+of the council's trees stand in pool cells; they keep their own taxa.
+
+**Tiles and bytes.** The same tiles as the live city: g 5,233, f 363, b 3,619, m 3,619, l 271, t 5,014; 18,136 entries in
+the tar. Tree tiles 116,199,336 → 144,035,662 bytes (+27,836,326, +24.0%, as T estimated); the city folder 387,059,690 →
+414,938,606; the tar 401,004,544 → 428,862,976 bytes (+27,858,432, +6.9%).
+
+## The compare
+
+`tools/bake/compare_city.py release/living-sydney-city-8f05875406.tar web/public/sydney/city` (the main checkout's tar, read
+only). It now knows the map's sources (`kind: 'map'` in `trees.json`'s `sources`): a tree of the bake's own may change by a
+taxon, a map's source, hsrc 2 and basis 1 and nothing else, and each pooled tree must carry all four.
+
+- Outside the trees: b, f, g, m, the height grid, places and the shore the same bytes; l 128 tiles the same bytes and 143
+  the same content with keys in another order; `shapes.json` the same content, keys in another order (bus routes); `meta.json`
+  differs only in `v`, its tile lists the same.
+- `trees.json`: the live city's 336 taxa are the first 336 of the new 477, unchanged and in order, and its 2 sources the
+  first 2 of 179; the 177 added sources are the map's communities.
+- Tree tiles: 356 the same bytes; 4,658 changed, every one of them holding pooled trees. Every tree is in the same place at
+  the same height (`placed changed` 0). The bake's own trees changed beyond a pool's marks: 0. Pooled trees without a
+  taxon, hsrc 2 or basis 1: 0. The council's 49,564 all matched, none changed.
+- The tar against the folder it was packed from: every file the same bytes.
+
+"t: at the cap" (2,769 tiles) in the report's `differ` is a tally of full tiles, the same in both cities, not a difference.
+
+## The look
+
+Headless Chrome, the page built from this branch, the city served from the folder (and from the live tar unpacked, for the
+old one), at 2 pm on 5 December and on 15 July: `lb.clock.seasonAt` and `setLight(14)`. Panels read by clicking the drawn
+tree nearest a point, filtered by basis and setting.
+
+- **Lane Cove (Lindfield).** Same trees in the same places as the live city. In December about half the crowns read pale,
+  more than in the live city: the tile's pooled trees are a third angophoras (*Angophora costata* 29.6%, and *A. hispida*,
+  *A. bakeri*, *A. floribunda*), whose rows flower October to December, and the page draws a flowering crown's cream flecks
+  over about a fifth of it at full bloom, which at a 700 m view reads as a pale crown. On 20 January, after the angophoras,
+  and in July, the same crowns are an even olive, as the live city's are. A few crowns draw a brighter green than the rest;
+  which rows those are was not traced. Panel: "Turpentine, *Syncarpia glomulifera*. Probably a Turpentine, estimated
+  from the State Vegetation Type Map (Sydney Coastal Enriched Sandstone Forest); not surveyed. Estimated · State Vegetation
+  Type Map".
+- **Garigal (Belrose).** Red Bloodwood, Sydney Coastal Sandstone Gully Forest.
+- **The Royal National Park's edge (Loftus).** Same placement as the live city, the pale crowns a little differently
+  spread. Black Sheoak, Sydney Coastal Shale-Sandstone Forest. (Bundeena, first chosen, is within 3 km of the height grid's
+  southern edge, where the page fades to fog; so is Scheyville, by its northern edge.)
+- **Katoomba (Jamison Valley).** Cedar Wattle, Upper Blue Mountains Moist Forest. In December some crowns carry yellow
+  flecks and some white.
+- **The Cumberland Plain.** Prospect: Forest Red Gum, Cumberland Shale Plains Woodland. Mount Vernon (Kemps Creek) and
+  Rossmore: paddock trees on land with no land use, which the bake counts as streets and gardens, take Forest Red Gum and
+  Red Ironbark from the woodland the map traces under them. That is what most of the 47,547 street-and-garden pooled trees
+  are: remnant trees on rural lots, not street trees.
+- **Parks.** Lansdowne (Prospect Creek): Forest Red Gum; North Parramatta: Sydney Red Gum, Sydney Enriched Sandstone Moist
+  Forest. Scattered trees on grass inside the map's woodland polygons.
+- **Mangroves.** Towra Point (Kurnell): Grey Mangrove, Grey Mangrove-River Mangrove Forest. At Homebush Bay the click on a
+  pooled mangrove picked a taller unpooled tree in front of it.
+- **A suburb with no bush (Strathfield).** As it was: the screenshots of the live city and this one differ only by moving
+  cars, a welcome card and a pixel or two of grain. Its tree tile and seven of the eight around it are the same bytes; the
+  eighth holds pooled trees.
+- The bake's own trees with no pool (Bundeena, Prospect, Strathfield, Homebush) still read "Tree. Drawn to stand for the
+  trees here. It is not a surveyed tree, so neither its kind nor its size is known. Representative".
+
+What looks wrong, or may:
+
+1. **The mangroves are too tall.** 39,706 pooled mangroves (*Avicennia marina*, *Aegiceras corniculatum*, *Bruguiera
+   gymnorhiza*): median 13.2 m, 83% over 10 m, the 90th percentile 18.1 m. Sydney's grey mangroves mostly stand well under
+   10 m. The heights are the bake's own, which the pools leave alone by design; now that the panel names them, they read
+   wrong. A height by community or by taxon would be a later step.
+2. **December's bush is pale at a middle distance**, where a flowering crown's flecks are too small to see and too large to
+   fade to the tenth's tint the page gives from afar (`BLOSSOM.some` in `species.ts`). True to the rows, and the live city
+   shows it too with its own mix, but with a third of a sandstone forest in flower it reads as a grey-green wash. The
+   page's to weigh, not the bake's.
+3. **Pools on lawns.** None seen on a street; in parks and on rural lots, as above, the trees take the woodland's species,
+   which is right for a remnant and wrong for a planted tree on a lawn inside a polygon. 101,715 trees, 0.7% of the pooled.
+4. **The grid's edges.** None seen. Cells are about 10 m and the trees a few metres apart, and a pool's draw is mixed, so a
+   community's edge shows only as a change in the mix.
+
+Nothing in the look's console but the `/api/` requests the harness answers 404.
+
+## Credits
+
+- `DATA_LICENSES.md`, Sydney: the map (release C2.0.M2.2) and BioNet, © NSW Department of Climate Change, Energy, the
+  Environment and Water, CC BY 4.0, with their links, what was changed, and that each species is an estimate. Neither asks
+  for wording beyond BioNet's citation ("BioNet Vegetation Classification", with the date read), which it uses.
+- Sydney's About panel (`credits` in `shared/cities/sydney.json`): "In the bush, each tree's likely species, estimated: the
+  State Vegetation Type Map and the BioNet Vegetation Classification (© NSW Department of Climate Change, Energy, the
+  Environment and Water, CC BY 4.0), changed: the map traced to a grid and each plant community's trees weighted from its
+  survey plots."
+- `registry/sydney/vegetation.json`: `nsw-svtm-extant-pct` and `bionet-vegclass-pct-growthform` `baked`, each with the
+  version and tar.
+
+## The release
+
+`release/living-sydney-city-c9d40c528a.tar` in this worktree, 428,862,976 bytes, SHA-256
+`bfde478f58c350b1eea0ef4b8bd60f90a3a076ad8f0d290dbc1946301e3b089a`, written by `CITY=sydney tools/pack-city.sh` and pinned
+in `deploy/cities/sydney.env`. Not deployed: `deploy/push.sh` would send it.
 
 ## The communities and the map
 
@@ -233,8 +363,8 @@ tereticornis*, *E. fibrosa* all draw on the genus's row. The largest with no row
   Attribution 4.0'. Not fetched.
 - **The Atlas of Living Australia's name matching**: names only, as for the councils (226 requests).
 
-All three records are in `registry/sydney/vegetation.json`, status `verified`: they become `baked` with the city that
-carries them. `DATA_LICENSES.md` should credit NSW DCCEEW for the map and BioNet when that bake is made.
+All three records are in `registry/sydney/vegetation.json`. The map's and BioNet's are `baked`, with Sydney `c9d40c528a`;
+the 2016 map's stays `verified`. `DATA_LICENSES.md` and Sydney's About panel credit NSW DCCEEW for both ("Credits", below).
 
 No download came near 500 MB and no service near a few thousand requests. Every request carried the User-Agent
 `open-data-client/1.0` and nothing else, one at a time, at least a second apart.
@@ -246,8 +376,16 @@ the name folding (`parts`) and BioNet's names; the weighing on rows in `Vegetati
 cut from 3595's; the cut and the tree line; the tracing on squares, a hole, two outer rings, the grid's edge, a vertex on a
 centre line and a real polygon from the map; the window; the cache's pages; OData's next links and quoting; and the contract
 on a small table and on the committed one (pools sum to 1, each taxon at least the floor, each reachable from its BioNet
-spellings through names.csv, 3595's first two the Sydney Red Gum and the Sydney Peppermint). All 75 Python tests pass;
-`CITY=sydney` and `CITY=melbourne` `vitest run` pass (193 and 196), and so does the typecheck.
+spellings through names.csv, 3595's first two the Sydney Red Gum and the Sydney Peppermint).
+
+`tools/bake/tests/test_compare_city.py` (part two), 2 tests, on tiles written by the bake's own codec: a pool's marks on one
+of the bake's own trees (a taxon, a map's source, hsrc 2, basis 1) are the only change `compare_city.py` lets through, and
+it catches a tree a decimetre taller, a pooled tree marked observed or without a taxon, and a tree no pool named that gained
+a taxon or changed its setting.
+
+After the bake, on this branch: all 93 Python tests pass (`python -m unittest discover -s tools/bake/tests`, with
+ResourceWarnings as errors); `CITY=sydney` `vitest run` 205 passed, 39 skipped; `CITY=melbourne` 199 passed, 45 skipped;
+the typecheck is clean.
 
 ## What was not verified
 
@@ -257,9 +395,12 @@ spellings through names.csv, 3595's first two the Sydney Red Gum and the Sydney 
   can weigh a good deal (*E. consideniana*, above).
 - **How the grid sits against the bake's own masks.** The map's edges are regional; where bush meets a road, a roof or water
   the grid may reach a cell or so past it. The bake's masks apply to its own trees in any case.
-- **The bake's side.** `bake.py` does not read `TREE_POOLS` yet, so no tree has been drawn from a pool, the panel's sentence
-  has not been seen, and the bake's speed with it is not measured. Until it does, Sydney's `trees.json` would list the 177
-  map sources with no tree pointing at them.
+- **The bake's time on a quiet machine.** Another session baked Melbourne in the main checkout while this bake ran, 19
+  processes against 19, so 102 s for `bake.py` is an upper bound.
+- **The look, beyond the places named in "The look".** Fourteen places (two of them in the fog by the height grid's edge),
+  thirteen at both dates, by screenshot; seventeen panels, eleven of them pooled trees. The screenshots are in the session's
+  scratch folder, not kept.
+- **The deploy.** The tar is packed and pinned, not sent to the server; the pin it replaces was `8f05875406`.
 - **The fetch after a tidy.** After the cache was fetched, the reads and writes of the cache's JSON were changed to close
   their files; `fetch` was not run again against the services (the tracing and the cache's pages were, from the cache).
 - **The Atlas's folding of NSW eucalypts**, and *E. oblonga*'s bare common name, are left as the house rule gives them; a
@@ -273,4 +414,6 @@ spellings through names.csv, 3595's first two the Sydney Red Gum and the Sydney 
 - `tools/bake/trees/sydney-bush.json` (new), `docs/natural-world/sydney-bush-taxa.csv` (new): made by `build`.
 - `tools/bake/trees/names.csv`: 232 rows added, 133 rows' `sources` grown by one id.
 - `tools/bake/tests/test_sydney_bush.py` (new).
-- `registry/sydney/vegetation.json` (new).
+- `registry/sydney/vegetation.json` (new; part two: `baked`).
+- Part two: `tools/bake/compare_city.py` (pools), `tools/bake/tests/test_compare_city.py` (new), `DATA_LICENSES.md`,
+  `shared/cities/sydney.json` (credits), `deploy/cities/sydney.env` (the pin).

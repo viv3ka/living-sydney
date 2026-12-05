@@ -15,15 +15,15 @@
     "observedLatency": null,
     "license": "CC BY 4.0: SEED's record, read again on 5 December 2026, gives license_title 'Creative Commons Attribution 4.0' and license_url https://creativecommons.org/licenses/by/4.0/, organisation NSW Department of Climate Change, Energy, the Environment and Water; attribute NSW DCCEEW",
     "class": "static",
-    "status": "verified",
+    "status": "baked",
     "tested": {
       "at": "2026-12-05",
-      "result": "112 requests (communities, ids, 110 pages), 218,287,357 bytes as sent, 49,145,393 bytes as cached (gzip) under .geo/sydney/misc/svtm. 109,814 polygons, 191 PCTs. Traced onto a grid of 0.0001 degrees (about 11 by 9 m), 5,000 by 11,300 cells: polygons wholly inside the box trace to 1.0007 of their own area in all (0.996 to 1.010 each, above 20 ha). Largest communities: Sydney Hinterland Peppermint-Apple Forest 20,928 ha, Southern Highlands Sandstone Peppermint Forest 19,481 ha, Burragorang Escarpment Ironbark Forest 16,493 ha, Cumberland Shale Plains Woodland 16,068 ha."
+      "result": "112 requests (communities, ids, 110 pages), 218,287,357 bytes as sent, 49,145,393 bytes as cached (gzip) under .geo/sydney/misc/svtm. 109,814 polygons, 191 PCTs. Traced onto a grid of 0.0001 degrees (about 11 by 9 m), 5,000 by 11,300 cells: polygons wholly inside the box trace to 1.0007 of their own area in all (0.996 to 1.010 each, above 20 ha). Largest communities: Sydney Hinterland Peppermint-Apple Forest 20,928 ha, Southern Highlands Sandstone Peppermint Forest 19,481 ha, Burragorang Escarpment Ironbark Forest 16,493 ha, Cumberland Shale Plains Woodland 16,068 ha. Baked into Sydney c9d40c528a on 5 December 2026 (workstream F; release/living-sydney-city-c9d40c528a.tar, pinned in deploy/cities/sydney.env): 15,301,448 of the bake's own trees take a species from 161 communities' pools."
     },
     "limitations": "A regional-scale map: its polygons are the 5 m raster traced, and a patch is one community however mixed it is on the ground. Simplified to about 3 m for the bake, which keeps the stair steps' area (above). 'Not classified' covers cleared, urban and planted land alike, so parks and gardens get no community. The map says which community stands where, not which trees: the species come from BioNet's plots (bionet-vegclass-pct-growthform).",
     "replaces": [],
     "match": "new",
-    "adapterWork": "Bake: tools/bake/cities/sydney_bush.py fetches it into the cache, traces it to .geo/sydney/misc/svtm-pct.npz, and gives TREE_POOLS (the tree contract, docs/NATURAL_WORLD_PLAN.md): each of the bake's own trees standing in a community with a pool takes a species drawn from that community's trees, estimated and labelled so. One TREE_SOURCES entry per community (kind 'map'). Not yet baked into a release: the whole-city bake is workstream F's next part."
+    "adapterWork": "Bake: tools/bake/cities/sydney_bush.py fetches it into the cache, traces it to .geo/sydney/misc/svtm-pct.npz, and gives TREE_POOLS (the tree contract, docs/NATURAL_WORLD_PLAN.md): each of the bake's own trees standing in a community with a pool takes a species drawn from that community's trees, estimated and labelled so. One TREE_SOURCES entry per community (kind 'map'). The bake's TREE_POOLS hook (tools/bake/tree_hook.py) draws each tree's species."
   },
   {
     "id": "bionet-vegclass-pct-growthform",
@@ -41,10 +41,10 @@
     "observedLatency": null,
     "license": "CC BY 4.0: the records of the three entities, as read on 5 December 2026, carry dcterms_rights 'CC-BY 4.0' and dcterms_rightsHolder 'Department of Climate Change, Energy, the Environment and Water'; the citation it asks for is 'BioNet Vegetation Classification' with the date read",
     "class": "static",
-    "status": "verified",
+    "status": "baked",
     "tested": {
       "at": "2026-12-05",
-      "result": "About 90 requests, 9,837,491 bytes, cached under .geo/sydney/misc/bionet. PCT 3595 Sydney Coastal Sandstone Gully Forest (222 plots): trees Banksia serrata frequency 0.89 cover 2, Angophora costata 0.86 cover 3, Eucalyptus piperita 0.85 cover 3, which become a pool of Angophora costata 0.376, Eucalyptus piperita 0.371, Banksia serrata 0.065. Of the 191 communities 177 have a pool; 13 have fewer than half a tree species a plot or none, and PCT 1782 is decommissioned and lists no species."
+      "result": "About 90 requests, 9,837,491 bytes, cached under .geo/sydney/misc/bionet. PCT 3595 Sydney Coastal Sandstone Gully Forest (222 plots): trees Banksia serrata frequency 0.89 cover 2, Angophora costata 0.86 cover 3, Eucalyptus piperita 0.85 cover 3, which become a pool of Angophora costata 0.376, Eucalyptus piperita 0.371, Banksia serrata 0.065. Of the 191 communities 177 have a pool; 13 have fewer than half a tree species a plot or none, and PCT 1782 is decommissioned and lists no species. Baked into Sydney c9d40c528a on 5 December 2026 with the map (190 taxa drawn)."
     },
     "limitations": "Frequencies come from survey plots, which favour reachable and intact patches; a community with few plots gives a thin pool (eight pools rest on four plots or fewer, 128 ha of the map among them). Cover is a median class, turned into a percentage by DPIE's 2019 cover transforms (Table 12, 'Cover 1 to 6', trees). A taxon the plots record only to genus ('Eucalyptus sp.') has no species and is left out. BioNet's names follow NSW's census, which keeps some eucalypts the Atlas folds into others; names.csv takes the Atlas's, as for the councils' trees.",
     "replaces": [],

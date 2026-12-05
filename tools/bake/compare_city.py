@@ -14,6 +14,11 @@ every tree the bake placed itself in the new tile was already in the old one, an
 have trees.json, each city tree is matched by place with the old one and what changed in it is counted (height, crown,
 hsrc, the rest of q, botanical and common name), and of trees.json the taxa whose common name or anything else changed are
 named.
+
+A tree whose source is a map's (`kind` "map" in trees.json's sources) is the bake's own, named by a pool (TREE_POOLS): it is
+counted with the bake's own trees, not the city's. Of the bake's own trees, by place, the old and new are compared once a
+pooled tree's marks are taken off (its taxon, its source, hsrc 2 and basis 1, tree_hook.Hook.pool): if what is left is the
+same, a pool changed nothing else. Each pooled tree is checked for those marks.
 """
 import collections, gzip, hashlib, io, json, os, struct, sys, tarfile
 import numpy as np
@@ -71,34 +76,60 @@ def same_tile(a, b):
     return ''
 
 
-def city_trees(s, taxa):
-    """A tile's city trees (a source in `q`) by place: (east, ground, south) -> [(height dm, crown, hsrc, the rest of q,
-    botanical name, common name)], the names through trees.json's taxa."""
+POOL_MARKS = 1023 | (3 << 10) | (3 << 12)   # q's source, hsrc and basis: what a pool sets on one of the bake's own trees
+
+
+def is_city(q, maps=()):
+    """Which trees are the city's own: a source in `q` that is not a map's (a map's names one of the bake's own trees)."""
+    src = q & 1023
+    return (src > 0) & ~np.isin(src, list(maps))
+
+
+def city_trees(s, taxa, maps=()):
+    """A tile's city trees (a source in `q`, not a map's) by place: (east, ground, south) -> [(height dm, crown, hsrc, the
+    rest of q, botanical name, common name)], the names through trees.json's taxa."""
     t = s.get('t', np.zeros((0, 4), 'i2')).reshape(-1, 4); q = s.get('q', np.zeros(len(t), 'u2')).astype('i8')
     k = s.get('k', np.zeros(len(t), 'u2')); c = s.get('c', np.zeros(len(t), 'u1')); out = collections.defaultdict(list)
-    for j in np.flatnonzero((q & 1023) > 0):
+    for j in np.flatnonzero(is_city(q, maps)):
         x = taxa[int(k[j])] if int(k[j]) < len(taxa) else {}
         out[(int(t[j, 0]), int(t[j, 1]), int(t[j, 2]))].append((int(t[j, 3]), int(c[j]), int(q[j] >> 10 & 3), int(q[j] & ~(3 << 10)), x.get('n'), x.get('c')))
     return out
 
 
-def tree_tile(a, b, taxa=(None, None)):
+def placed_rows(s, t, keep, maps=()):
+    """The bake's own trees of a tile, each (place and height, taxon, q, crown) with a pool's marks taken off, as a multiset."""
+    q = s.get('q', np.zeros(len(t), 'u2')).astype('i8'); k = s.get('k', np.zeros(len(t), 'u2')).astype('i8')
+    c = s.get('c', np.zeros(len(t), 'u1')).astype('i8'); pooled = np.isin(q & 1023, list(maps))
+    k = np.where(pooled, 0, k); q = np.where(pooled, q & ~POOL_MARKS, q)
+    return collections.Counter((bytes(t[j]), int(k[j]), int(q[j]), int(c[j])) for j in np.flatnonzero(keep))
+
+
+def tree_tile(a, b, taxa=(None, None), maps=((), ())):
     """What changed in one tree tile (old a, new b; either may be None). With both cities' trees.json taxa, the city trees are
-    matched by place and what changed in each is counted: height, crown, hsrc, the rest of q, botanical and common name."""
+    matched by place and what changed in each is counted: height, crown, hsrc, the rest of q, botanical and common name.
+    `maps` are each city's sources of kind "map", whose trees are the bake's own, named by a pool."""
     sa = decode(a)[1] if a else {}; sb = decode(b)[1] if b else {}
     la, lb = sa.get('l'), sb.get('l')
     lights = (la is None and lb is None) or (la is not None and lb is not None and np.array_equal(la, lb))
     ta = sa.get('t', np.zeros((0, 4), 'i2')).reshape(-1, 4); tb = sb.get('t', np.zeros((0, 4), 'i2')).reshape(-1, 4)
-    q = sb.get('q', np.zeros(len(tb), 'u2')).astype('i8'); own = (q & 1023) > 0   # bits 0-9 source, 10-11 hsrc (tree_hook.py)
+    q = sb.get('q', np.zeros(len(tb), 'u2')).astype('i8'); own = is_city(q, maps[1])   # bits 0-9 source, 10-11 hsrc (tree_hook.py)
     old = collections.Counter(map(bytes, ta)); placed = collections.Counter(map(bytes, tb[~own]))
     hs = (q[own] >> 10) & 3
-    qa = sa.get('q', np.zeros(len(ta), 'u2')).astype('i8'); placed_old = collections.Counter(map(bytes, ta[(qa & 1023) == 0]))
+    qa = sa.get('q', np.zeros(len(ta), 'u2')).astype('i8'); own_old = is_city(qa, maps[0])
+    placed_old = collections.Counter(map(bytes, ta[~own_old]))
+    # the bake's own named by a pool: its taxon, a map's source, hsrc 2 (its height the bake's) and basis 1 (estimated)
+    pooled = np.isin(q & 1023, list(maps[1])); kb = sb.get('k', np.zeros(len(tb), 'u2')).astype('i8')
+    pool_ok = pooled & (kb > 0) & (((q >> 10) & 3) == 2) & (((q >> 12) & 3) == 1)
     r = dict(lights_same=lights, old=len(ta), new=len(tb), city=int(own.sum()), placed=int((~own).sum()),
              placed_were_there=not (placed - old), placed_same=placed == placed_old, dropped=sum((old - placed).values()),
+             pooled=int(pooled.sum()), pooled_marked_wrong=int((pooled & ~pool_ok).sum()),
+             placed_same_but_pools=placed_rows(sa, ta, ~own_old, maps[0]) == placed_rows(sb, tb, ~own, maps[1]),
              city_hsrc0=int((hs == 0).sum()), city_hsrc1=int((hs == 1).sum()), city_hsrc2=int((hs == 2).sum()),
              over=int(len(tb) >= 5200))
+    if pooled.any():
+        for n, m in zip(*np.unique(q[pooled] & 1023, return_counts=True)): r[f'pooled_src_{int(n)}'] = int(m)
     if taxa[0] is not None:
-        ca, cb = city_trees(sa, taxa[0]), city_trees(sb, taxa[1]); ch = collections.Counter()
+        ca, cb = city_trees(sa, taxa[0], maps[0]), city_trees(sb, taxa[1], maps[1]); ch = collections.Counter()
         for p in set(ca) | set(cb):
             by = lambda u: (str(u[4]), u[3], u[0], u[1], u[2])   # trees sharing a place paired by name first, then the rest
             x, y = sorted(ca.get(p, []), key=by), sorted(cb.get(p, []), key=by)
@@ -133,20 +164,28 @@ def main(old_src, new_src, report=None):
     names = sorted(set(A) | set(B)); out = collections.defaultdict(list); trees = collections.Counter(); notes = []
     tj = [json.loads(X['trees.json']()) if 'trees.json' in X else None for X in (A, B)]
     taxa = tuple([x or {} for x in t['taxa']] if t and 'taxa' in t else None for t in tj)   # index 0 is null: no taxon
+    maps = tuple({i for i, x in enumerate((t or {}).get('sources') or []) if x and x.get('kind') == 'map'} for t in tj)
     if taxa[0] is not None and taxa[1] is not None:
         na, nb = {x.get('n'): x for x in taxa[0]}, {x.get('n'): x for x in taxa[1]}
         notes.append({'trees.json taxa': dict(old=len(taxa[0]), new=len(taxa[1]), same_order=[x.get('n') for x in taxa[0]] == [x.get('n') for x in taxa[1]],
+                                              old_first_in_new=taxa[1][:len(taxa[0])] == taxa[0],
                                               common_changed=sorted(f"{n}: {na[n].get('c')!r} -> {nb[n].get('c')!r}" for n in set(na) & set(nb) if na[n].get('c') != nb[n].get('c')),
                                               other_changed=sorted(n for n in set(na) & set(nb) if {k: v for k, v in na[n].items() if k != 'c'} != {k: v for k, v in nb[n].items() if k != 'c'}),
                                               only_old=sorted(set(na) - set(nb)), only_new=sorted(set(nb) - set(na))),
-                      'trees.json keys that differ': sorted(k for k in set(tj[0]) | set(tj[1]) if tj[0].get(k) != tj[1].get(k))})
+                      'trees.json keys that differ': sorted(k for k in set(tj[0]) | set(tj[1]) if tj[0].get(k) != tj[1].get(k)),
+                      'trees.json sources': dict(old=len(tj[0].get('sources') or []), new=len(tj[1].get('sources') or []),
+                                                 old_first_in_new=(tj[1].get('sources') or [])[:len(tj[0].get('sources') or [])] == (tj[0].get('sources') or []),
+                                                 maps=len(maps[1]))})
     for n in names:
         a = A[n]() if n in A else None; b = B[n]() if n in B else None
         top = n.split('/')[0] if '/' in n else n
         if n.startswith('t/'):
-            r = tree_tile(a, b, taxa)
+            r = tree_tile(a, b, taxa, maps)
             if not r['lights_same']: out['t: street lights changed'].append(n)
             if not r['placed_same']: out["t: the bake's own trees changed"].append(n)
+            if not r['placed_same_but_pools']: out["t: the bake's own trees changed beyond a pool's taxon, source and basis"].append(n)
+            if r['pooled_marked_wrong']: out["t: a pooled tree without a taxon, hsrc 2 or basis 1"].append(n)
+            if r['pooled']: out['t: with pooled trees'].append(n)
             if not r['placed_were_there']: out['t: a placed tree that was not there before'].append(n)
             trees.update(tiles=1, **{k: v for k, v in r.items() if not isinstance(v, bool)})
             if r['over']: out['t: at the cap'].append(n)
@@ -167,10 +206,13 @@ def main(old_src, new_src, report=None):
             continue
         if n.endswith('.gz') and gzip.decompress(a) == gzip.decompress(b):
             out[f'{top}: same content, other gzip header'].append(n); continue   # gzip keeps the time it was written
+        if n.endswith(('.json', '.json.gz')) and n not in ('meta.json', 'meta.json.gz', 'trees.json', 'trees.json.gz'):
+            ja, jb = (json.loads(gzip.decompress(x) if n.endswith('.gz') else x) for x in (a, b))
+            if ja == jb: out[f'{top}: same content, keys in another order'].append(n); continue   # shapes.py gathers routes in a set
         out[f'{top}: different bytes'].append(n)
     summary = {k: len(v) for k, v in sorted(out.items())}
     res = dict(old=old_src, new=new_src, summary=summary, trees=dict(trees), notes=notes,
-               differ={k: v[:40] for k, v in out.items() if 'same' not in k and not k.startswith('t: changed')})
+               differ={k: v[:40] for k, v in out.items() if 'same' not in k and not k.startswith(('t: changed', 't: with'))})
     print(json.dumps(res, indent=1))
     if report: json.dump(dict(res, all={k: v for k, v in out.items()}), open(report, 'w'), indent=1)
 
