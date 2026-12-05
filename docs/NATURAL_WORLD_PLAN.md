@@ -383,6 +383,9 @@ depends on the table's order.
   its flower's colour; the rest show flecks up close. Added on 5 December 2026, after the first look with the real table:
   37 of its 59 flowering rows are white, and river red gums in December were drawn as white trees. `autumn` is null for an
   evergreen and for a deciduous tree whose colour no open source gives. `bare` is empty for an evergreen.
+- `semi`, added on 5 December 2026 at S's proposal, is for a semi-deciduous tree: `"evergreen": null, "bare": [],
+  "semi": { "months": [6, 7, 8] }`. Its crown thins in those months and does not stand bare. The Chinese elm, Melbourne's
+  eighth commonest tree, is one.
 - `src` gives, for each cell, where the value comes from: the source and the place in it. A cell nobody can source is null,
   not a guess, and the shader falls back to its form's default.
 - Forms: `round`, `oval`, `columnar`, `conical`, `tiered` (a Norfolk Island pine), `spreading`, `vase`, `weeping`, `open`
@@ -456,12 +459,17 @@ the same day (`75444d2`) carried three fixes of T's: sourced foliage pulled towa
 `FOLIAGE_PULL`, which Viveka judges on the rebaked Melbourne; no request for `trees.json` in a city whose `meta.json` does
 not say it has one; and the trait table's citations kept out of what the page downloads (343 kB down to 26 kB).
 
-**Melbourne's council trees.** G's readers are merged (`dd6981a`): 701,880 trees from ten councils, 84.7% named to
-species, 8.2% to genus, 7.1% unnamed; 43% with a measured height. Of the named trees 68% have a trait row of their own,
-22% fall to their genus's, 10% have none. In hand on 5 December: G joins the readers to the bake and looks at a dev box; T
-carries `hsrc` to the panel; S adds rows for every taxon and genus with 2,000 trees or more, and settles the genus rows of
-deciduous genera (elm, oak, ash, maple, lime), which are null today and so stand in leaf in July. Then the full bake, the
-comparison with the pinned city, the pack, the pin and the deploy.
+**Melbourne's council trees are live** since the third deploy of 5 December 2026 (`sydney` at `0384ffc`, Melbourne
+`8277e68cd9`; Sydney still on `5e2f970947`). 701,880 trees from ten councils stand where the councils list them: 84.7%
+named to species, 8.2% to genus, 7.1% unnamed; 71% with the council's own height, 11% with Vicmap's, 18% estimated, and
+the panel says which. Against the city it replaced, nothing outside the trees changed (`tools/bake/compare_city.py`).
+The trait table has 100 species and 68 genera, so 86% of the named trees draw from a row of their own. In surveyed
+parks the bake's own trees give way within 20 m of a council's; no tree a city gives is dropped for the cap.
+
+Known and not yet mended: tree density steps at a council's border, since an unsurveyed suburb has only the scatter (Vicmap
+would close it); a height lent by Vicmap is sometimes a taller neighbour's (G is testing it against the trunk);
+1,117 trees are titled by a bare genus; the Chinese elm stands in full leaf in July until `semi` is drawn; `FOLIAGE_PULL`
+awaits Viveka's eye; frame rate on a phone is unverified.
 
 **Vicmap Tree Urban** would put Melbourne's other trees in their true places: 6.84 million measured points in the map
 under CC BY 4.0, ten times the councils' count, with heights and no species (G's assessment, in its handoff). It is one
