@@ -12,9 +12,10 @@ import { CITY, type TreeMix } from '../../../shared/city.ts';
  * with a season of its own it then only keeps its leaves, and in one without, Boston's way, it follows the curve of sky.ts.
  *
  * The shader reads one texture: a row for each trait row, five texels wide. 0 the crown's leaf colour now and how much leaf it
- * holds, 1 the flowers' colour and how much they show, 2 the bark's colour and the form's style, 3 the form's width, crown base
- * and taper, and in its alpha 1 if its blossom colours the whole crown (BLOSSOM) plus 2 if the row is semi-deciduous (SEMI_THIN),
- * 4 the autumn colour and how far it has turned. Texels 0, 1 and 4 change with the date (update()).
+ * holds, 1 the flowers' colour and how much they show, 2 the bark's colour and the form's number (FORM_KEYS), 3 the form's width,
+ * 1 if the leaves have a eucalypt's sheen (hasSheen), and in its alpha 1 if its blossom colours the whole crown (BLOSSOM) plus 2
+ * if the row is semi-deciduous (SEMI_THIN), 4 the autumn colour and how far it has turned. Texels 0, 1 and 4 change with the date
+ * (update()).
  */
 
 /** A source of the city's trees. kind: an inventory's trees were surveyed where they stand (the default); an aerial survey's
@@ -34,13 +35,74 @@ export interface TraitRow {
 }
 export interface TraitTable { forms?: string[]; barks?: string[]; rows?: (TraitRow | null)[] }
 
-/** Crown forms (the contract's words) as [width, crown base, taper, style]. Width multiplies the crown's radius; the crown
- *  base is where it begins, as a share of the tree's height; taper > 0 narrows it upward, < 0 downward. Style: 0 plain, 1 open
- *  (a gum's clumped, see-through crown), 2 weeping, 3 tiered, 4 palm, 5 shrub. */
-const FORMS: Record<string, [number, number, number, number]> = {
-  round: [1, 0.16, 0, 0], oval: [0.78, 0.2, 0.05, 0], columnar: [0.42, 0.12, 0.1, 0], conical: [0.8, 0.08, 1, 0], tiered: [0.8, 0.14, 0.9, 3],
-  spreading: [1.3, 0.3, -0.15, 0], vase: [1.1, 0.3, -0.55, 0], weeping: [1.05, 0.14, 0, 2], open: [0.95, 0.38, 0, 1], palm: [0.7, 0.8, 0, 4], shrub: [1.15, 0, 0, 5],
+/**
+ * A crown form (the contract's words) as the shader draws it (trees.ts): a trunk that forks into three limbs, and five clumps
+ * of foliage, three of them at the limbs' ends and one at the top, placed by the form. Heights are shares of the
+ * tree's height; sizes and distances from the trunk are shares of the crown's radius, which is half the crown's width.
+ */
+export interface Form {
+  /** the crown's radius against the tree's height where the tile gives no crown width */
+  width: number;
+  /** where the trunk forks into its limbs, and where the band of clumps begins (below the ground for a shrub, so that its clumps sit on it) */
+  fork: number; base: number;
+  /** the trunk's half-width at its foot; whether the limbs show between the fork and the clumps (1) or are not drawn (0) */
+  trunk: number; limbs: number;
+  /** how far from the trunk a clump stands, inner and outer; where in the band it stands, 0 its foot and 1 its top */
+  reach: [number, number]; rise: [number, number];
+  /** a clump's radius, smallest and largest, and its height over its width */
+  size: [number, number]; flat: number;
+  /** 1 piles the clumps up the trunk in order, the first size lowest (a conifer); 0 places them about the crown */
+  stack: number;
+  /** how far a clump hangs at its rim (a weeping crown; a palm's fronds at their tips); 1 draws each clump as three fronds;
+   *  a spire on the top clump; 1 lets the sky through a clump up close (a gum's) */
+  droop: number; star: number; point: number; holes: number;
+}
+const form = (width: number, fork: number, base: number, trunk: number, limbs: number, reach: [number, number], rise: [number, number], size: [number, number], flat: number, more: Partial<Form> = {}): Form =>
+  ({ width, fork, base, trunk, limbs, reach, rise, size, flat, stack: 0, droop: 0, star: 0, point: 0, holes: 0, ...more });
+/**
+ * The forms, drawn from photographs of the trees that carry them in the two cities. `open` is a gum: a tall trunk, pale where
+ * the bark is smooth, bare for about two fifths of the tree before it forks into limbs that each carry a clump, the clumps
+ * apart with sky between them and the crown widest near its top. `spreading` a fig or an angophora: a short trunk, limbs low
+ * and wide, a crown broader than tall of clumps that run together. `weeping` a she-oak or a peppermint, its clumps hanging.
+ * `round` and `oval` a plane's or an elm's full crown, `vase` an elm's or a zelkova's limbs rising out from a low fork,
+ * `columnar`, `conical` and `tiered` clumps piled up the trunk (a cypress, a pine, a Norfolk Island pine's flat tiers),
+ * `palm` a tall bare trunk with a head of drooping fronds, `shrub` clumps on the ground with no trunk.
+ */
+export const FORMS: Record<string, Form> = {
+  round: form(1, 0.3, 0.2, 0.08, 1, [0.22, 0.36], [0.25, 0.6], [0.58, 0.66], 0.95),
+  oval: form(0.78, 0.28, 0.2, 0.09, 1, [0.14, 0.28], [0.1, 0.5], [0.64, 0.72], 1.15),
+  columnar: form(0.42, 0.2, 0.1, 0.14, 0, [0, 0.1], [0, 1], [0.95, 0.75], 1.8, { stack: 1 }),
+  conical: form(0.8, 0.25, 0.05, 0.08, 0, [0, 0.05], [0, 1], [1, 0.45], 1.5, { stack: 1, point: 1 }),
+  tiered: form(0.8, 0.97, 0.12, 0.06, 0, [0, 0.04], [0, 1], [1, 0.4], 0.45, { stack: 1, point: 0.6 }),
+  spreading: form(1.3, 0.24, 0.24, 0.1, 1, [0.42, 0.56], [0.1, 0.45], [0.44, 0.52], 0.75),
+  vase: form(1.1, 0.25, 0.38, 0.08, 1, [0.42, 0.56], [0.45, 0.85], [0.42, 0.5], 0.75),
+  weeping: form(1, 0.3, 0.25, 0.07, 1, [0.45, 0.66], [0.3, 0.85], [0.3, 0.38], 0.8, { droop: 1, holes: 1 }),
+  open: form(0.95, 0.44, 0.44, 0.085, 1, [0.44, 0.6], [0.2, 0.85], [0.35, 0.43], 0.75, { holes: 1 }),
+  palm: form(0.7, 0.9, 0.78, 0.055, 0, [0, 0.04], [0, 0.4], [0.9, 1], 0.7, { star: 1, droop: 1 }),
+  shrub: form(1.15, 0, -0.12, 0, 0, [0.25, 0.42], [0, 0.35], [0.55, 0.62], 1.25),
 };
+/** Boston's trees, and every tree of a tile baked before trees had kinds (row 0): one round crown, as they were always drawn,
+ *  its five clumps all at its centre. Their conifers, a seventh of them, are `conical`. */
+export const BALL: Form = form(1, 0.27, 0.16, 0.09, 0, [0, 0], [0.5, 0.5], [0.96, 0.96], 9);
+/** The shader's number for each form: its place here, `BALL` last. */
+export const FORM_KEYS = [...Object.keys(FORMS), 'ball'];
+/**
+ * The form a row is drawn in. Where its own cell is empty, its genus row's; where that is empty too, a deciduous row is drawn
+ * `round` (the planes, elms, ashes, oaks, maples and pears of the two cities' streets are round or broad crowns) and any other
+ * `oval`, a crown of clumps taller than wide on a trunk that shows below it. Neither is a ball: both are clumps on limbs.
+ */
+export function formOf(r: TraitRow, genus?: TraitRow | null): string {
+  if (r.form && FORMS[r.form]) return r.form;
+  if (genus?.form && FORMS[genus.form]) return genus.form;
+  return r.evergreen === false || leafless(r).bare.length ? 'round' : 'oval';
+}
+/** The genera whose leaves hang edge-on and carry a waxy bloom: the eucalypts. Their crowns take more of their light from the
+ *  sky and less from the sun, and glow less against it (trees.ts). */
+const SHEEN = new Set(['eucalyptus', 'corymbia', 'angophora']);
+export const hasSheen = (r: TraitRow) => SHEEN.has(r.key.split('-')[0]);
+/** How much of the sky's light a eucalypt's crown gives back from the wax on its leaves, at its rim; a third of that facing the
+ *  eye. Judged by eye against photographs. */
+export const SHEEN_SKY = 0.12;
 /** Bark classes (the contract's words) as the colour a trunk is drawn in. */
 const BARKS: Record<string, string> = {
   'smooth-white': '#d6d0c2', 'smooth-grey': '#a09d94', 'smooth-salmon': '#c4927a', mottled: '#a69d86', fibrous: '#7a634e', stringy: '#6b5644',
@@ -58,21 +120,49 @@ const lin = (hex: string | null | undefined, d: string): [number, number, number
 };
 const mixv = (a: number[], b: number[], t: number) => a.map((x, i) => x + (b[i] - x) * t);
 
-/** How far each foliage colour is pulled toward the old trees' palette, 0 to 1: 0 draws the table's colour as it is, 1 gives
- *  every row the old trees' saturation and lightness, its own hue kept. The table's colours come from the floras' words
- *  ("green", "dark green") through S's palette and, lit, read about twice as saturated as the old trees; pulled, a rebaked city
- *  reads as one with tiles baked before, while a yellow box stays greyer than a fig. Viveka judges the amount. */
-export const FOLIAGE_PULL = 0.7;
-/** The old trees' palette (row 0 in trees.ts) as HSL saturation and lightness in sRGB: (95,115,75) to (119,130,87). */
-const OLD_LEAF = { s: 0.2, l: 0.4 };
-/** A foliage colour pulled toward the old palette (FOLIAGE_PULL), as linear RGB. A row greyer than the old trees stays so. */
-export function foliage(hex: string | null | undefined, k = FOLIAGE_PULL): [number, number, number] {
-  const m = /^#?([0-9a-f]{6})$/i.exec(hex ?? '') ?? /^#?([0-9a-f]{6})$/i.exec(FOLIAGE)!, v = parseInt(m[1], 16);
-  const [r, g, b] = [16, 8, 0].map((sh) => ((v >> sh) & 255) / 255), hi = Math.max(r, g, b), lo = Math.min(r, g, b), l = (hi + lo) / 2, c = hi - lo;
-  const s = c === 0 ? 0 : c / (1 - Math.abs(2 * l - 1)), h = c === 0 ? 0 : hi === r ? ((g - b) / c + 6) % 6 : hi === g ? (b - r) / c + 2 : (r - g) / c + 4;
-  const s2 = s > OLD_LEAF.s ? s + (OLD_LEAF.s - s) * k : s, l2 = l + (OLD_LEAF.l - l) * k, c2 = (1 - Math.abs(2 * l2 - 1)) * s2, x = c2 * (1 - Math.abs((h % 2) - 1)), o = l2 - c2 / 2;
-  const [r2, g2, b2] = h < 1 ? [c2, x, 0] : h < 2 ? [x, c2, 0] : h < 3 ? [0, c2, x] : h < 4 ? [0, x, c2] : h < 5 ? [x, 0, c2] : [c2, 0, x];
-  return [r2, g2, b2].map((u) => Math.pow(Math.min(1, Math.max(0, u + o)), 2.2)) as [number, number, number];
+/** The page's grade by day (post.ts at night 0, soft 0): AgX with its firmer toe and its saturation, then the warm tint. Scene
+ *  light in, display values out. */
+export function grade(L: readonly number[]): number[] {
+  const M = [[0.842479062253094, 0.0784335999999992, 0.0792237451477643], [0.0423282422610123, 0.878468636469772, 0.0791661274605434], [0.0423756549057051, 0.0784336, 0.879142973793104]];
+  const I = [[1.19687900512017, -0.0980208811401368, -0.0990297440797205], [-0.0528968517574562, 1.15190312990417, -0.0989611768448433], [-0.0529716355144438, -0.0980434501171241, 1.15107367264116]];
+  const mul = (m: number[][], v: number[]) => m.map((r) => r[0] * v[0] + r[1] * v[1] + r[2] * v[2]);
+  let v = mul(M, [...L]).map((x) => Math.min(1, Math.max(0, (Math.log2(Math.max(x, 1e-10)) + 12.47393) / 16.5)));
+  v = v.map((x) => { const x2 = x * x, x4 = x2 * x2; return 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x + 0.4298 * x2 + 0.1191 * x - 0.00232; });
+  const l = v[0] * 0.2126 + v[1] * 0.7152 + v[2] * 0.0722; v = v.map((x) => l + (Math.pow(Math.max(x, 0), 1.44) - l) * 1.34);
+  return mul(I, v.map((x) => Math.min(1, Math.max(0, x)))).map((x, i) => x * [1.025, 1, 0.965][i] + [0, 0.002, 0.005][i]);
+}
+/** The scene light that grade() turns into a display colour, by Newton's method on its logarithm. */
+export function ungrade(D: readonly number[]): number[] {
+  let x = [-2.3, -2.3, -2.3];
+  for (let it = 0; it < 50; it++) {
+    const f = grade(x.map(Math.exp)).map((v, i) => v - D[i]); if (Math.max(...f.map(Math.abs)) < 1e-6) break;
+    const J = [0, 1, 2].map((k) => { const a = [...x], b = [...x]; a[k] += 1e-4; b[k] -= 1e-4; const ga = grade(a.map(Math.exp)), gb = grade(b.map(Math.exp)); return ga.map((v, i) => (v - gb[i]) / 2e-4); });
+    // J[k][i] = d out_i / d x_k: solve (J^T) dx = f by Cramer's rule
+    const m = [0, 1, 2].map((i) => [J[0][i], J[1][i], J[2][i]]), det = (q: number[][]) => q[0][0] * (q[1][1] * q[2][2] - q[1][2] * q[2][1]) - q[0][1] * (q[1][0] * q[2][2] - q[1][2] * q[2][0]) + q[0][2] * (q[1][0] * q[2][1] - q[1][1] * q[2][0]);
+    const d = det(m); if (!d) break; const dx = [0, 1, 2].map((k) => det(m.map((r, i) => r.map((v, j) => (j === k ? f[i] : v)))) / d);
+    x = x.map((v, k) => Math.min(3, Math.max(-14, v - dx[k])));
+  }
+  return x.map(Math.exp);
+}
+/** A crown's lit mid-tone at noon as its albedo makes it, channel by channel: albedo × E + S, in scene light (before grade()).
+ *  Measured on 5 December 2026 at noon in Royal Park, Melbourne, on 48 crowns of four forms (open, round, oval, spreading)
+ *  drawn in three greys: the median of the pixels of crowns that face the sun out of shadow, 300 m off at a tilt of 30°,
+ *  taken back through ungrade(). `sheen` is the same crowns with a eucalypt's sheen. Measure again if the lighting (sky.ts,
+ *  env.ts lit(), litTree in trees.ts) or the grade (post.ts) changes. */
+export const LIT = { plain: { E: [2.489, 2.392, 2.167], S: [0.0185, 0.019, 0.0126] }, sheen: { E: [2.19, 2.128, 1.983], S: [0.0447, 0.0506, 0.0472] } } as const;
+const hexRgb = (hex: string | null | undefined, d: string) => { const m = /^#?([0-9a-f]{6})$/i.exec(hex ?? '') ?? /^#?([0-9a-f]{6})$/i.exec(d)!, v = parseInt(m[1], 16); return [16, 8, 0].map((s) => ((v >> s) & 255) / 255); };
+/** How much of a eucalypt's sheen a row's crown takes, 0 to 1: all of it, unless its colour is so dark that the sky's light the
+ *  sheen gives back would be more than half the mid-tone; any other row none. */
+export function sheenOf(r: TraitRow): number {
+  if (!hasSheen(r)) return 0; const L = ungrade(hexRgb(r.foliage, FOLIAGE));
+  return Math.min(1, ...L.map((v, i) => (0.5 * v) / LIT.sheen.S[i]));
+}
+/** The albedo, as linear RGB, that draws a colour as a crown's lit mid-tone at noon (LIT), with sheen k (sheenOf). The table's
+ *  foliage is how the leaves look in daylight, so it is drawn as it is, hue included; a colour darker than light alone can
+ *  draw keeps a floor of albedo. */
+export function foliage(hex: string | null | undefined, k = 0): [number, number, number] {
+  const L = ungrade(hexRgb(hex, FOLIAGE)), P = LIT.plain, Q = LIT.sheen;
+  return L.map((v, i) => Math.min(0.9, Math.max(0.002, (v - (P.S[i] + (Q.S[i] - P.S[i]) * k)) / (P.E[i] + (Q.E[i] - P.E[i]) * k)))) as [number, number, number];
 }
 
 /** The months a cell gives this city: its own list where the two cities differ, else the common one. */
@@ -116,7 +206,7 @@ export function leafless(r: TraitRow, city = CITY.id): { bare: number[]; semi: n
 
 /** A row's look at a month position: leaf colour and how much leaf, flower colour and how much, autumn colour and how far. */
 export function look(r: TraitRow, x: number, city = CITY.id) {
-  const fol = foliage(r.foliage), { bare, semi } = leafless(r, city), off = bare.length ? bare : semi, lose = bare.length ? 1 : SEMI_THIN;
+  const fol = foliage(r.foliage, sheenOf(r)), { bare, semi } = leafless(r, city), off = bare.length ? bare : semi, lose = bare.length ? 1 : SEMI_THIN;
   const leaf = off.length ? 1 - within(off, x, 1) * lose : 1;
   const next = off.length ? [...new Set(off.map((m) => (m % 12) + 1))].filter((m) => !off.includes(m)) : [];
   const first = off.filter((m) => !off.includes(((m + 10) % 12) + 1)), before = first.map((m) => ((m + 10) % 12) + 1);
@@ -124,7 +214,7 @@ export function look(r: TraitRow, x: number, city = CITY.id) {
   let au = [0, 0, 0], turn = 0;
   const am = monthsOf(r.autumn, city);
   // the turn runs through the row's autumn months into the first month its leaves fall or thin
-  if (r.autumn?.colour && am.length) { au = lin(r.autumn.colour, FOLIAGE); turn = within([...am, ...first], x, 1) * 0.9; }
+  if (r.autumn?.colour && am.length) { au = foliage(r.autumn.colour); turn = within([...am, ...first], x, 1) * 0.9; }
   else if (off.length) { au = mixv(fol, DULL, 0.5); turn = within([...before, ...first], x, 0.8) * 0.6 * lose; }
   const fm = r.flower?.colour ? monthsOf(r.flower, city) : [];
   return { leaf, col, flower: lin(r.flower?.colour, FOLIAGE), bloom: fm.length ? within(fm, x, 0.8) : 0, mass: isMass(r), semi: semi.length > 0, autumn: au, turn };
@@ -176,7 +266,10 @@ export class Species {
       l.forEach(([, w], i) => (c[i] = acc += w)); this.mix.push(c.map((v) => v / (acc || 1))); this.mixRow.push(Uint16Array.from(l.map(([k]) => this.find(k) || 1)));
     }
     const n = this.rows.length, d = new Float32Array(5 * 4 * n);
-    this.rows.forEach((r, i) => { const f = FORMS[r.form ?? ''] ?? FORMS.round, b = lin(BARKS[r.bark ?? ''], BARK); d.set([...b, f[3]], (i * 5 + 2) * 4); d.set([f[0], f[1], f[2], (isMass(r) ? 1 : 0) + (leafless(r).semi.length ? 2 : 0)], (i * 5 + 3) * 4); });
+    this.rows.forEach((r, i) => {
+      const k = formOf(r, this.keys.has(r.key.split('-')[0]) ? this.rows[this.keys.get(r.key.split('-')[0])!] : null), b = lin(BARKS[r.bark ?? ''], BARK);
+      d.set([...b, FORM_KEYS.indexOf(k)], (i * 5 + 2) * 4); d.set([FORMS[k].width, sheenOf(r), 0, (isMass(r) ? 1 : 0) + (leafless(r).semi.length ? 2 : 0)], (i * 5 + 3) * 4);
+    });
     this.tex.dispose(); this.tex = new THREE.DataTexture(d, 5, n, THREE.RGBAFormat, THREE.FloatType); this.tex.magFilter = this.tex.minFilter = THREE.NearestFilter; this.uniform.value = this.tex;
     this.x = -1; this.update(Date.now());
   }

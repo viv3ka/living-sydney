@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { decodeTile } from '../web/src/engine/codec.ts';
-import { BLOSSOM, FOLIAGE_PULL, SEMI_THIN, Species, foliage, heightWords, keyOf, loadSpecies, look, monthPos, monthsOf, within, type TraitRow, type TraitTable, type TreesFile } from '../web/src/engine/species.ts';
+import { BALL, BLOSSOM, FORMS, FORM_KEYS, LIT, SEMI_THIN, Species, foliage, formOf, grade, hasSheen, heightWords, sheenOf, ungrade, keyOf, loadSpecies, look, monthPos, monthsOf, within, type TraitRow, type TraitTable, type TreesFile } from '../web/src/engine/species.ts';
 import { season } from '../web/src/engine/sky.ts';
 import { pageTable } from '../web/src/engine/trait-table.ts';
 import { CITY } from '../shared/city.ts';
@@ -206,15 +206,24 @@ describe('seasons of each tree', () => {
     const d = sp.tex.image.data as Float32Array;
     expect([2, 3, 4, 5].map((i) => d[(i * 5 + 3) * 4 + 3])).toEqual([2, 0, 1, 3]);
   });
-  it('pulls the table\'s foliage toward the old trees\' palette, keeping the rows apart', () => {
-    const sat = (c: number[]) => { const [r, g, b] = c.map((u) => Math.pow(u, 1 / 2.2)), hi = Math.max(r, g, b), lo = Math.min(r, g, b), l = (hi + lo) / 2; return hi === lo ? 0 : (hi - lo) / (1 - Math.abs(2 * l - 1)); };
-    expect(FOLIAGE_PULL).toBeGreaterThan(0); expect(FOLIAGE_PULL).toBeLessThanOrEqual(1);
-    const green = foliage('#4b6b2f'), dark = foliage('#2f4a24'), grey = foliage('#718169'), plain = foliage(null);
-    expect(sat(foliage('#4b6b2f', 0))).toBeCloseTo(0.39, 1);   // as the table gives it
-    for (const c of [green, dark, plain]) { expect(sat(c)).toBeGreaterThanOrEqual(0.2); expect(sat(c)).toBeLessThan(0.3); }
-    expect(sat(grey)).toBeLessThan(sat(plain) - 0.08);   // a yellow box greyer than a fig, which has no colour of its own
-    expect(dark[1]).toBeLessThan(green[1]);   // dark green still darker
-    expect(look(row('eucalyptus-camaldulensis'), at(1, 15)).col).toEqual(green);
+  it('draws a row\'s foliage so that a crown\'s lit mid-tone at noon lands on it, hue included', () => {
+    const post = readFileSync(new URL('../web/src/engine/post.ts', import.meta.url), 'utf8');
+    // grade() is the page's own grade by day
+    for (const k of ['15.5*x4*x2-40.14*x4*v+31.96*x4-6.868*x2*v+.4298*x2+.1191*v-.00232', 'pow(max(v,0.),vec3(mix(1.44,1.27,soft)))', 'mix(1.34,1.42,night)', 'c*vec3(1.025,1.,.965)+vec3(0.,.002,.005)', '.842479062253094', '1.19687900512017']) expect(post).toContain(k);
+    for (const D of [[0.29, 0.42, 0.18], [0.5, 0.55, 0.52], [0.12, 0.2, 0.1]]) grade(ungrade(D)).forEach((v, i) => expect(v).toBeCloseTo(D[i], 4));
+    const hex = (h: string) => [16, 8, 0].map((s) => ((parseInt(h.slice(1), 16) >> s) & 255) / 255);
+    let n = 0;
+    for (const r of table.rows!) {
+      if (!r?.foliage) continue; const k = sheenOf(r), a = foliage(r.foliage, k), P = LIT.plain, Q = LIT.sheen;
+      const L = a.map((v, i) => v * (P.E[i] + (Q.E[i] - P.E[i]) * k) + P.S[i] + (Q.S[i] - P.S[i]) * k), want = hex(r.foliage);
+      if (a.some((v) => v <= 0.002)) continue;   // darker than light alone draws: held at the floor
+      grade(L).forEach((v, i) => expect(Math.abs(v - want[i]) * 255, `${r.key} ${r.foliage}`).toBeLessThan(1)); n++;
+      expect(k > 0, r.key).toBe(['eucalyptus', 'corymbia', 'angophora'].includes(r.key.split('-')[0]));
+    }
+    expect(n).toBeGreaterThan(20);
+    // a gum's leaf as the floras' word "green" gave it is drawn darker and greyer than its gamma alone made it before
+    const g = foliage('#4b6b2f', 1), old = hex('#4b6b2f').map((v) => v ** 2.2); expect(g[1]).toBeLessThan(old[1]); expect(g[2] / g[1]).toBeGreaterThan(old[2] / old[1]);
+    expect(hasSheen(row('eucalyptus-camaldulensis'))).toBe(true); expect(hasSheen(row('ficus-macrophylla'))).toBe(false);
   });
   it('falls back for what a row leaves out', () => {
     const l = look({ key: 'x', form: 'nothing-known', evergreen: null, bare: null, flower: { months: [3], colour: null }, autumn: null, foliage: null }, at(3, 15));
@@ -245,20 +254,26 @@ describe('what the page carries', () => {
       await loadSpecies('v1', true); expect(f).toHaveBeenCalledWith('city/trees.json?v=v1');
     } finally { vi.unstubAllGlobals(); }
   });
-  it('draws a tree\'s mesh indexed, the same triangles from a fifth of the vertices', () => {
-    // the mesh as it was drawn before it was indexed: three's icosahedron, each corner repeated in every face, and the trunk after it
-    const flat = (detail: number) => {
-      const g = new THREE.IcosahedronGeometry(detail ? 0.62 : 0.68, detail), p = g.getAttribute('position');
-      for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setXYZ(i, p.getX(i) * 1.55, 0.58 + y * 0.68, p.getZ(i) * 1.55); }
-      const t = new THREE.CylinderGeometry(0.07, 0.11, 0.34, 5, 1, true).toNonIndexed(); t.translate(0, 0.1, 0);
-      return [...p.array, ...(detail ? t.getAttribute('position').array : [])];
-    };
-    for (const [detail, verts, crown] of [[1, 54, 42], [0, 12, 12]]) {   // 42 corners of the crown and 12 of the trunk, whose seam differs in the last bit
-      const g = treeGeometry(detail), pos = g.getAttribute('position').array, idx = Array.from(g.getIndex()!.array);
-      expect(g.getAttribute('position').count).toBe(verts);
-      expect(idx.flatMap((i) => [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]])).toEqual(Array.from(new Float32Array(flat(detail))));
-      // the trunk is told apart by its vertex number, so the crown's corners must come first
-      if (detail) { expect(Math.max(...idx.slice(0, 240))).toBe(crown - 1); expect(Math.min(...idx.slice(240))).toBe(crown); }
+  it('draws a tree as a trunk, three limbs and four clumps of foliage: 61 vertices up close, 15 from afar', () => {
+    for (const [detail, verts, tris, parts] of [[1, 61, 85, [0, 1, 2, 3, 4, 5, 6, 7]], [0, 15, 5, [0, 8, 9, 10, 11]]] as const) {
+      const g = treeGeometry(detail), pos = g.getAttribute('position').array, part = Array.from(g.getAttribute('part').array), idx = Array.from(g.getIndex()!.array);
+      expect(g.getAttribute('position').count).toBe(verts); expect(idx.length / 3).toBe(tris); expect([...new Set(part)].sort((a, b) => a - b)).toEqual([...parts]);
+      for (let t = 0; t < idx.length; t += 3) expect(new Set(idx.slice(t, t + 3).map((i) => part[i])).size, 'a triangle is of one part').toBe(1);
+      if (detail) for (let t = 0; t < idx.length; t += 3) {   // a clump's faces turn outward
+        const [a, b, c] = idx.slice(t, t + 3).map((i) => [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]]); if (part[idx[t]] < 4) continue;
+        const e1 = b.map((v, i) => v - a[i]), e2 = c.map((v, i) => v - a[i]), nn = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+        expect(nn[0] * (a[0] + b[0] + c[0]) + nn[1] * (a[1] + b[1] + c[1]) + nn[2] * (a[2] + b[2] + c[2])).toBeGreaterThan(0);
+      }
     }
+    const vs = treeMaterial.vertexShader; for (const k of FORM_KEYS) expect(FORM_KEYS.indexOf(k)).toBeGreaterThanOrEqual(0);
+    expect(vs).toContain(`const vec4 FA[${FORM_KEYS.length}]`); expect(FORM_KEYS.at(-1)).toBe('ball'); expect(BALL.limbs).toBe(0);
+    // every form keeps its crown inside its width, and its clumps above its trunk's foot
+    for (const [k, f] of Object.entries(FORMS)) { expect(f.reach[1] + f.size[1], k).toBeLessThanOrEqual(1.08); expect(f.base, k).toBeLessThan(1); expect(f.fork, k).toBeLessThanOrEqual(1); }
+    // a row with no form takes its genus's, else round if it loses its leaves and oval if not: never one ball on a stick
+    expect(formOf({ key: 'platanus-x-hispanica', form: null, evergreen: false })).toBe('round');
+    expect(formOf({ key: 'lophostemon-confertus', form: null, evergreen: true })).toBe('oval');
+    expect(formOf({ key: 'ficus-x', form: null, evergreen: true }, { key: 'ficus', form: 'spreading' })).toBe('spreading');
+    const sp = new Species(true); sp.set(table, null); const d = sp.tex.image.data as Float32Array;
+    for (let i = 2; i < sp.rows.length; i++) expect(FORM_KEYS[d[(i * 5 + 2) * 4 + 3]], sp.rows[i].key).not.toBe('ball');
   });
 });
