@@ -508,7 +508,9 @@ class BMesh:
     def add(s, v, base, sty, rnd, idx, top, ox, on, tint=0):
         q = np.empty((len(v), 4), 'i2'); q[:, 0] = np.clip(np.round((v[:, 0] - ox) * Q), -32767, 32767); q[:, 1] = np.clip(np.round(v[:, 2] * Q), -32767, 32767)
         q[:, 2] = np.clip(np.round(-(v[:, 1] - on) * Q), -32767, 32767); q[:, 3] = np.clip(np.round((v[:, 2] - base) * 8), -32767, 32767)
-        a = np.tile(np.array([sty, int(rnd * 255), min(255, int(round(top - base))), tint], 'u1'), (len(v), 1))
+        # a painted piece's tint is (tint, red, green, blue): its colour rides where a building's style, chance and height do,
+        # and the building shader draws it flat (web/src/engine/buildings.ts)
+        a = np.tile(np.array([*tint[1:], tint[0]] if isinstance(tint, tuple) else [sty, int(rnd * 255), min(255, int(round(top - base))), tint], 'u1'), (len(v), 1))
         s.p.append(q); s.a.append(a); s.i.append(np.asarray(idx, 'i8').reshape(-1) + s.n); s.n += len(v)
     def secs(s, pre=''):
         if not s.n: return {}
@@ -570,6 +572,7 @@ def building_tile(tx, ty):
         sty = 'structure' if struct_ else style(hood_at(cx, cn), top - z0, fa, '', '', r); lm = landmark(nm); tint = 0
         if lm: sty, tint = lm
         if len(e) > 4: sty, tint = e[4], e[5]
+        if len(e) > 6: tint = (tint, *e[6])                 # painted: the colour goes with the tint to every level of detail
         # sink the base so nothing floats on the smoothed terrain
         v2 = v.copy(); b = v2[:, 2] < z0 + 0.35
         if not struct_: v2[b, 2] -= 4.0

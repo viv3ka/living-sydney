@@ -12,7 +12,8 @@ OSM_CLIP = True
 MISC = {}
 I3S = False
 def MODELS():
-    # the Opera House and the Harbour Bridge, built from published dimensions and drawings: no open 3D model of either exists
+    # the Opera House, the Harbour Bridge and Luna Park's entrance, built from published dimensions, drawings and photographs:
+    # no open 3D model of any of them exists
     from cities.sydney_landmarks import all_landmarks
     return all_landmarks()
 HAG = None
@@ -83,6 +84,7 @@ def style(hood, h, area, cls, sub, rnd):
     if area > 1800 and h < 13: return 'industrial' if rnd < .6 else 'concrete'
     return 'brick' if rnd < .45 else 'concrete' if rnd < .75 else 'modern'
 # tints, read by the building shader: 1 gilded dome · 2 mirror glass · 3 white steeple · 5 ballpark green · 6 lit sign · 9 white structure
+# (10 to 14 are the Opera House's and the Harbour Bridge's; 15 to 17 are paint, a hand-built piece's own colour: cities/painted.py)
 LANDMARKS = [(re.compile(p, re.I), sty, tint) for p, sty, tint in [
     (r'queen victoria building|sydney town hall|general post office|^customs house|st mary.s cathedral|st andrew.s cathedral|state library of new south wales|'
      r'art gallery of new south wales|australian museum|central station|sydney terminal|strand arcade|lands department|chief secretary|museum of sydney|'

@@ -62,7 +62,7 @@
     ["BRAN2020", "https://research.csiro.au/bluelink/global/reanalysis/"], " (CSIRO Bluelink, CC BY 4.0), ", ["IMF PortWatch", "https://portwatch.imf.org/"],
     ". Code: based on ", ["Living Boston", "https://github.com/RealMithrandir/living-boston"], " (MIT)."
   ],
-  "form": "City form is the City of Melbourne’s surveyed buildings in its own area and OpenStreetMap and Overture footprints and heights beyond it, on Vicmap’s 10 m elevation model, with the West Gate Bridge’s pylons and stays and the Bolte Bridge’s towers modelled by hand",
+  "form": "City form is the City of Melbourne’s surveyed buildings in its own area and OpenStreetMap and Overture footprints and heights beyond it, on Vicmap’s 10 m elevation model, with the West Gate Bridge’s pylons and stays, the Bolte Bridge’s towers, and Luna Park’s face, towers and Scenic Railway modelled by hand",
   "buildingCredits": {
     "official": null,
     "other": "Footprint and height: in the City of Melbourne, the council’s 2023 survey, each tier at its measured height; elsewhere OpenStreetMap and Overture, with heights from OpenStreetMap or estimated. May predate recent construction"
@@ -82,6 +82,7 @@
     { "name": "Carlton", "lat": -37.8047, "lon": 144.9717, "dist": 1500, "az": 0, "tilt": 34 },
     { "name": "Albert Park Lake", "lat": -37.8462, "lon": 144.9705, "dist": 3000, "az": 0, "tilt": 30 },
     { "name": "St Kilda", "lat": -37.8676, "lon": 144.9740, "dist": 2500, "az": 340, "tilt": 30 },
+    { "name": "Luna Park", "lat": -37.86722, "lon": 144.97677, "dist": 280, "az": 160, "tilt": 14 },
     { "name": "Brighton Beach", "lat": -37.9180, "lon": 144.9870, "dist": 1500, "az": 60, "tilt": 28 },
     { "name": "Williamstown", "lat": -37.8640, "lon": 144.9000, "dist": 3000, "az": 30, "tilt": 28 },
     { "name": "Port of Melbourne", "lat": -37.8250, "lon": 144.9200, "dist": 4500, "az": 20, "tilt": 34 },
