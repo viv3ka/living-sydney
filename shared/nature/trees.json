@@ -1,5 +1,5 @@
 {
- "about": "Traits for drawing each tree as its species, for both cities. Built by tools/nature/trees/build.py from the open sources fetch.py caches; every non-null cell has a src naming the source and the place in it, and a cell nobody can source is null. Months are 1 to 12 as observed in south-eastern Australia. See docs/natural-world/handoff-trait-table.md.",
+ "about": "Traits for drawing each tree as its species, for both cities. Built by tools/nature/trees/build.py from the open sources fetch.py caches; every non-null cell has a src naming the source and the place in it, and a cell nobody can source is null. Months are 1 to 12 as observed in south-eastern Australia. A semi-deciduous row has evergreen null, bare empty and semi: { months }, the months its crown thins without standing bare. See docs/natural-world/handoff-trait-table.md.",
  "forms": [
   "round",
   "oval",
@@ -1050,6 +1050,13 @@
    "form": "spreading",
    "evergreen": null,
    "bare": [],
+   "semi": {
+    "months": [
+     6,
+     7,
+     8
+    ]
+   },
    "flower": null,
    "autumn": null,
    "height": 7,
@@ -1059,7 +1066,9 @@
     "name": "APC by the ALA's name matching (api.ala.org.au/namematching): 'Celtis australis' (City of Sydney) → Celtis australis (exactMatch); WCVP 16 (ChecklistBank dataset 2232): Celtis australis accepted. Accepted name as research-plants.md section 2.7 matched it",
     "common": "Flora of Australia online, Celtis australis (https://profiles.ala.org.au/opus/foa/profile/9d3eef68-2279-46cc-80af-8afb12777d2d), Common Name: 'Nettle Tree, European Nettle Tree, Lote Tree, Southern Nettle Tree, Asian Hackberry.'; 'European Nettle Tree' is the one the councils use most (540 trees; City of Melbourne trees (com-trees), common_name: 'European nettle tree')",
     "form": "'broad-crowned' → spreading (rules.json form words): VicFlora, Celtis australis (taxon concept 1cd1ba9c-577e-452d-94dd-e12a9b578f63), profile: 'Broad-crowned tree to c. 20 m high.'",
-    "evergreen": "Left null: the sources do not settle it (deciduous 1, evergreen 1, from 1 source(s) for deciduous). Deciduous: Wikidata Q255375 (Celtis australis), foliage type (P10906): deciduous plant; Evergreen: AusTraits 8.0.0, leaf_phenology of Celtis australis: evergreen (1) (n_records 1; dataset_id ABRS_1981)",
+    "evergreen": "Null, because semi-deciduous: neither evergreen nor bare holds, and `semi` gives the months the crown thins. VicFlora, Celtis (taxon concept af1912ae-2c33-4b25-9189-b039c3aa69f9), profile: 'Trees or shrubs, evergreen or deciduous (mostly semi-deciduous in Victoria)'. Also: Wikidata Q255375 (Celtis australis), foliage type (P10906): deciduous plant; AusTraits 8.0.0, leaf_phenology of Celtis australis: evergreen (1) (n_records 1; dataset_id ABRS_1981)",
+    "semi": "Months Jun, Jul, Aug, when the crown thins but does not stand bare. No source gives the months a semi-deciduous tree thins, so they are the months a deciduous tree of this table stands bare, from the same evidence as bare: The deciduous genera of this table pooled (Acer, Betula, Fraxinus, Ginkgo, Gleditsia, Koelreuteria, Lagerstroemia, Liquidambar, Liriodendron, Malus, Melia, Pistacia, Platanus, Populus, Prunus, Pyrus, Quercus, Robinia, Tilia, Triadica, Ulmus, Zelkova), iNaturalist observations histogram (https://api.inaturalist.org/v1/observations/histogram?taxon_id=47727%2C49156%2C54806%2C64355%2C48498%2C58322%2C68717%2C49661%2C53580%2C54500%2C48319%2C72301%2C49664%2C47566%2C47351%2C58736%2C47851%2C56089%2C54856%2C72408%2C53549%2C129056&place_id=6825%2C7830%2C12986&interval=month_of_year&date_field=observed&verifiable=any&term_id=36&term_value_id=40, fetched 2026-12-05): annotated Leaves: No Live Leaves, New South Wales, Victoria and the ACT, observations by month Jan 0 Feb 1 Mar 1 Apr 1 May 0 Jun 5 Jul 9 Aug 7 Sep 0 Oct 1 Nov 1 Dec 2; months whose count, smoothed 1-2-1 over the months either side, is at least half the smoothed peak. No source gives this tree its own months",
+    "autumn": "Null: no open source gives this tree's autumn colour",
     "height": "Median measured height of this species in the open inventories that measure it: 7.0 m over 566 City of Sydney trees (cos-trees, TreeHeight) and 37 City of Port Phillip trees (height, 2022). Typical as planted, not the largest",
     "bark": "'smooth, grey' → smooth-grey (rules.json bark words): VicFlora, Celtis australis (taxon concept 1cd1ba9c-577e-452d-94dd-e12a9b578f63), profile: 'Bark smooth, grey.'"
    }
@@ -1258,8 +1267,33 @@
    "form": "spreading",
    "evergreen": null,
    "bare": [],
+   "semi": {
+    "months": [
+     6,
+     7,
+     8
+    ]
+   },
    "flower": null,
-   "autumn": null,
+   "autumn": {
+    "months": [
+     4,
+     5,
+     6
+    ],
+    "colour": "#d8b13a",
+    "cities": {
+     "sydney": [
+      5,
+      6
+     ],
+     "melbourne": [
+      4,
+      5,
+      6
+     ]
+    }
+   },
    "height": 5,
    "bark": "mottled",
    "foliage": "#4b6b2f",
@@ -1267,7 +1301,9 @@
     "name": "APC by the ALA's name matching (api.ala.org.au/namematching): 'Ulmus parvifolia' (City of Sydney) → Ulmus parvifolia (exactMatch); WCVP 16 (ChecklistBank dataset 2232): Ulmus parvifolia accepted. Accepted name as research-plants.md section 2.7 matched it",
     "common": "Flora of Australia online, Ulmus parvifolia (https://profiles.ala.org.au/opus/foa/profile/0011f23e-7efb-4ee8-959c-676dd22a6296), Common Name: 'Chinese Elm, Lacebark Elm, various cultivar names.'; 'Chinese Elm' is the one the councils use most (2,016 trees; City of Melbourne trees (com-trees), common_name: 'Chinese Elm')",
     "form": "'crown broad' → spreading (rules.json form words): VicFlora, Ulmus parvifolia (taxon concept 7c1c46ac-fd51-4196-a78e-cbc604737a65), profile: 'Semi-deciduous tree to 25 m tall, crown broad'",
-    "evergreen": "Left null: Flora of Australia online, Ulmus parvifolia (https://profiles.ala.org.au/opus/foa/profile/0011f23e-7efb-4ee8-959c-676dd22a6296), Description: 'Deciduous or (often in Australia) s emi-deciduous tree to 25 m high (often to c. 13 m high in gardens); crown broad, some forms with weeping branches, the leaves turn yellow and sometimes through to orange and red or purple tones in autumn/winter and variably fall, influenced by climate (reported as deciduous in the Flora of China (Fu et al . 2003) and ± evergreen in milder/warmer climes) and cultivars varying in habit; suckers absent.'; VicFlora, Ulmus parvifolia (taxon concept 7c1c46ac-fd51-4196-a78e-cbc604737a65), profile: 'Semi-deciduous tree to 25 m tall, crown broad; suckers absent.'. Semi-deciduous: neither evergreen nor bare months hold",
+    "evergreen": "Null, because semi-deciduous: neither evergreen nor bare holds, and `semi` gives the months the crown thins. Flora of Australia online, Ulmus parvifolia (https://profiles.ala.org.au/opus/foa/profile/0011f23e-7efb-4ee8-959c-676dd22a6296), Description: 'Deciduous or (often in Australia) s emi-deciduous tree to 25 m high (often to c. 13 m high in gardens); crown broad, some forms with weeping branches, the leaves turn yellow and sometimes through to orange and red or purple tones in autumn/winter and variably fall, influenced by climate (reported as deciduous in the Flora of China (Fu et al . 2003) and ± evergreen in milder/warmer climes) and cultivars varying in habit; suckers absent.'; VicFlora, Ulmus parvifolia (taxon concept 7c1c46ac-fd51-4196-a78e-cbc604737a65), profile: 'Semi-deciduous tree to 25 m tall, crown broad; suckers absent.'. Also: USFS Urban Tree Database (RDS-2016-0005), TS2_Regional_species_and_counts.csv: Ulmus parvifolia tree type BDM",
+    "semi": "Months Jun, Jul, Aug, when the crown thins but does not stand bare. No source gives the months a semi-deciduous tree thins, so they are the months a deciduous tree of this table stands bare, from the same evidence as bare: The deciduous genera of this table pooled (Acer, Betula, Fraxinus, Ginkgo, Gleditsia, Koelreuteria, Lagerstroemia, Liquidambar, Liriodendron, Malus, Melia, Pistacia, Platanus, Populus, Prunus, Pyrus, Quercus, Robinia, Tilia, Triadica, Ulmus, Zelkova), iNaturalist observations histogram (https://api.inaturalist.org/v1/observations/histogram?taxon_id=47727%2C49156%2C54806%2C64355%2C48498%2C58322%2C68717%2C49661%2C53580%2C54500%2C48319%2C72301%2C49664%2C47566%2C47351%2C58736%2C47851%2C56089%2C54856%2C72408%2C53549%2C129056&place_id=6825%2C7830%2C12986&interval=month_of_year&date_field=observed&verifiable=any&term_id=36&term_value_id=40, fetched 2026-12-05): annotated Leaves: No Live Leaves, New South Wales, Victoria and the ACT, observations by month Jan 0 Feb 1 Mar 1 Apr 1 May 0 Jun 5 Jul 9 Aug 7 Sep 0 Oct 1 Nov 1 Dec 2; months whose count, smoothed 1-2-1 over the months either side, is at least half the smoothed peak. No source gives this tree its own months",
+    "autumn": "Months Apr, May, Jun: The deciduous genera of this table pooled (Acer, Betula, Fraxinus, Ginkgo, Gleditsia, Koelreuteria, Lagerstroemia, Liquidambar, Liriodendron, Malus, Melia, Pistacia, Platanus, Populus, Prunus, Pyrus, Quercus, Robinia, Tilia, Triadica, Ulmus, Zelkova), iNaturalist observations histogram (https://api.inaturalist.org/v1/observations/histogram?taxon_id=47727%2C49156%2C54806%2C64355%2C48498%2C58322%2C68717%2C49661%2C53580%2C54500%2C48319%2C72301%2C49664%2C47566%2C47351%2C58736%2C47851%2C56089%2C54856%2C72408%2C53549%2C129056&place_id=6825%2C7830%2C12986&interval=month_of_year&date_field=observed&verifiable=any&term_id=36&term_value_id=39, fetched 2026-12-05): annotated Leaves: Colored Leaves, New South Wales, Victoria and the ACT, observations by month Jan 1 Feb 1 Mar 4 Apr 30 May 48 Jun 30 Jul 10 Aug 3 Sep 6 Oct 7 Nov 3 Dec 1; months whose count, smoothed 1-2-1 over the months either side, is at least half the smoothed peak; the cities apart by 0.5 months, so each has its own: iNaturalist observations histogram (https://api.inaturalist.org/v1/observations/histogram?taxon_id=47727%2C49156%2C54806%2C64355%2C48498%2C58322%2C68717%2C49661%2C53580%2C54500%2C48319%2C72301%2C49664%2C47566%2C47351%2C58736%2C47851%2C56089%2C54856%2C72408%2C53549%2C129056&place_id=142327&interval=month_of_year&date_field=observed&verifiable=any&term_id=36&term_value_id=39, fetched 2026-12-05): the same, Sydney, observations by month Jan 0 Feb 0 Mar 0 Apr 2 May 6 Jun 13 Jul 1 Aug 0 Sep 0 Oct 1 Nov 0 Dec 0 → May, Jun; iNaturalist observations histogram (https://api.inaturalist.org/v1/observations/histogram?taxon_id=47727%2C49156%2C54806%2C64355%2C48498%2C58322%2C68717%2C49661%2C53580%2C54500%2C48319%2C72301%2C49664%2C47566%2C47351%2C58736%2C47851%2C56089%2C54856%2C72408%2C53549%2C129056&place_id=7858&interval=month_of_year&date_field=observed&verifiable=any&term_id=36&term_value_id=39, fetched 2026-12-05): the same, Melbourne, observations by month Jan 0 Feb 1 Mar 1 Apr 15 May 20 Jun 6 Jul 5 Aug 2 Sep 1 Oct 4 Nov 1 Dec 1 → Apr, May, Jun. No source gives this species its own months. Colour words 'yellow' → #d8b13a (rules.json autumn palette, mixed in linear light; words after 'sometimes' left out): Flora of Australia online, Ulmus parvifolia (https://profiles.ala.org.au/opus/foa/profile/0011f23e-7efb-4ee8-959c-676dd22a6296), Description: 'the leaves turn yellow and sometimes through to orange and red or purple tones in autumn/winter'",
     "height": "Median measured height of this species in the open inventories that measure it: 5.0 m over 475 City of Sydney trees (cos-trees, TreeHeight) and 962 City of Port Phillip trees (height, 2022). Typical as planted, not the largest",
     "bark": "'mottled' → mottled (rules.json bark words): VicFlora, Ulmus parvifolia (taxon concept 7c1c46ac-fd51-4196-a78e-cbc604737a65), profile: 'Bark olive green to grey, mottled orange-brown, shedding in small plates.'",
     "foliage": "'green' → #4b6b2f (rules.json foliage palette): VicFlora, Ulmus parvifolia (taxon concept 7c1c46ac-fd51-4196-a78e-cbc604737a65), profile: 'upper surface shining green, glabrous'"
@@ -3671,6 +3707,13 @@
    "form": "spreading",
    "evergreen": null,
    "bare": [],
+   "semi": {
+    "months": [
+     6,
+     7,
+     8
+    ]
+   },
    "flower": null,
    "autumn": null,
    "height": 7,
@@ -3679,8 +3722,9 @@
    "src": {
     "name": "Genus as the councils spell it, after rules.json genus_synonyms: 726 City of Sydney trees (cos-trees) and 1,121 in Melbourne's ten council inventories (docs/natural-world/melbourne-tree-taxa.csv); a common genus, with at least 200 in the City of Sydney or the City of Melbourne or 2,000 in Melbourne's ten",
     "form": "All 1 species rows agree: its species rows in this table (Celtis australis) cover 85% of the genus's 1,847 trees in the City of Sydney and Melbourne's ten council inventories. From Celtis australis: 'broad-crowned' → spreading (rules.json form words): VicFlora, Celtis australis (taxon concept 1cd1ba9c-577e-452d-94dd-e12a9b578f63), profile: 'Broad-crowned tree to c. 20 m high.'",
+    "evergreen": "Null, because semi-deciduous, as all 1 species rows are: its species rows in this table (Celtis australis) cover 85% of the genus's 1,847 trees in the City of Sydney and Melbourne's ten council inventories. See semi",
+    "semi": "All 1 species rows agree: its species rows in this table (Celtis australis) cover 85% of the genus's 1,847 trees in the City of Sydney and Melbourne's ten council inventories. From Celtis australis: Months Jun, Jul, Aug, when the crown thins but does not stand bare. No source gives the months a semi-deciduous tree thins, so they are the months a deciduous tree of this table stands bare, from the same evidence as bare: The deciduous genera of this table pooled (Acer, Betula, Fraxinus, Ginkgo, Gleditsia, Koelreuteria, Lagerstroemia, Liquidambar, Liriodendron, Malus, Melia, Pistacia, Platanus, Populus, Prunus, Pyrus, Quercus, Robinia, Tilia, Triadica, Ulmus, Zelkova), iNaturalist observations histogram (https://api.inaturalist.org/v1/observations/histogram?taxon_id=47727%2C49156%2C54806%2C64355%2C48498%2C58322%2C68717%2C49661%2C53580%2C54500%2C48319%2C72301%2C49664%2C47566%2C47351%2C58736%2C47851%2C56089%2C54856%2C72408%2C53549%2C129056&place_id=6825%2C7830%2C12986&interval=month_of_year&date_field=observed&verifiable=any&term_id=36&term_value_id=40, fetched 2026-12-05): annotated Leaves: No Live Leaves, New South Wales, Victoria and the ACT, observations by month Jan 0 Feb 1 Mar 1 Apr 1 May 0 Jun 5 Jul 9 Aug 7 Sep 0 Oct 1 Nov 1 Dec 2; months whose count, smoothed 1-2-1 over the months either side, is at least half the smoothed peak. No source gives this tree its own months",
     "bark": "All 1 species rows agree: its species rows in this table (Celtis australis) cover 85% of the genus's 1,847 trees in the City of Sydney and Melbourne's ten council inventories. From Celtis australis: 'smooth, grey' → smooth-grey (rules.json bark words): VicFlora, Celtis australis (taxon concept 1cd1ba9c-577e-452d-94dd-e12a9b578f63), profile: 'Bark smooth, grey.'",
-    "evergreen": "Left null: what is planted divides, with neither value reaching the 90% rules.json thresholds.planted_share asks. Of the 1,823 trees of Celtis named to a species in the City of Sydney's inventory and Melbourne's ten council inventories: 13.4% deciduous, 86.6% undecided. Celtis australis 1,572 undecided (its row); Celtis occidentalis 198 deciduous (by AusTraits, Flora of Australia, Urban Tree Database, Wikidata; Deciduous (weight 4 to 1): Flora of Australia online, Celtis occidentalis (https://profiles.ala.org.au/opus/foa/profile/d9eb3542-5af7-49fb-902c-fc0b21c1105b), Description: 'Shrub or tree to c. 25 m high, deciduous.'; Wikidata Q470006 (Celtis occidentalis), foliage type (P10906): deciduous plant; USFS Urban Tree Database (RDS-2016-0005), TS2_Regional_species_and_counts.csv: Celtis occidentalis tree type BDL. Against: AusTraits 8.0.0, leaf_phenology of Celtis occidentalis: evergreen (1) (n_records 1; dataset_id ABRS_1981)); Celtis sinensis 47 deciduous (by AusTraits, Urban Tree Database, Wikidata; Deciduous (weight 2 to 1): Wikidata Q706339 (Celtis sinensis), foliage type (P10906): deciduous plant; USFS Urban Tree Database (RDS-2016-0005), TS2_Regional_species_and_counts.csv: Celtis sinensis tree type BDL. Against: AusTraits 8.0.0, leaf_phenology of Celtis sinensis: evergreen (1) (n_records 1; dataset_id ABRS_1981)); and 1 species under 1% each, 6 trees: 6 undecided",
     "height": "Median measured height of genus Celtis in the open inventories that measure it: 7.0 m over 726 City of Sydney trees (cos-trees, TreeHeight) and 84 City of Port Phillip trees (height, 2022). Typical as planted, not the largest"
    }
   },
@@ -5046,15 +5090,42 @@
    "form": null,
    "evergreen": null,
    "bare": [],
+   "semi": {
+    "months": [
+     6,
+     7,
+     8
+    ]
+   },
    "flower": null,
-   "autumn": null,
+   "autumn": {
+    "months": [
+     4,
+     5,
+     6
+    ],
+    "colour": "#d8b13a",
+    "cities": {
+     "sydney": [
+      5,
+      6
+     ],
+     "melbourne": [
+      4,
+      5,
+      6
+     ]
+    }
+   },
    "height": 7,
    "bark": null,
    "foliage": null,
    "src": {
     "name": "Genus as the councils spell it, after rules.json genus_synonyms: 496 City of Sydney trees (cos-trees) and 29,244 in Melbourne's ten council inventories (docs/natural-world/melbourne-tree-taxa.csv); a common genus, with at least 200 in the City of Sydney or the City of Melbourne or 2,000 in Melbourne's ten",
     "common": "Wikidata Q131113 (Ulmus), taxon common name (P1843, en): 'elm'",
-    "evergreen": "Left null: what is planted divides, with neither value reaching the 90% rules.json thresholds.planted_share asks. Of the 28,321 trees of Ulmus named to a species in the City of Sydney's inventory and Melbourne's ten council inventories: 36.4% deciduous, 63.6% undecided. Ulmus parvifolia 18,016 undecided (its row); Ulmus procera 5,046 deciduous (its row); Ulmus × hollandica 2,179 deciduous (its row); Ulmus minor 1,728 deciduous (by AusTraits, Flora of Australia, VicFlora, Wikidata; Deciduous (weight 5 to 0): AusTraits 8.0.0, leaf_phenology of Ulmus minor: deciduous (1) (n_records 1; dataset_id Wenk_2025); Flora of Australia online, Ulmus minor (https://profiles.ala.org.au/opus/foa/profile/8a192f86-9738-4144-8358-4988fadaf816), Description: 'Deciduous, suckering tree to 30 m high, sometimes conical.'; Wikidata Q147487 (Ulmus minor), foliage type (P10906): deciduous plant; VicFlora, Ulmus (taxon concept cf6199fd-df75-4f9f-b614-17a896f2c45b), profile: 'Trees, often suckering, deciduous, rarely half-evergreen.'); Ulmus glabra 1,349 deciduous (by VicFlora, Wikidata; Deciduous (weight 2 to 0): Wikidata Q147498 (Ulmus glabra), foliage type (P10906): deciduous plant; VicFlora, Ulmus (taxon concept cf6199fd-df75-4f9f-b614-17a896f2c45b), profile: 'Trees, often suckering, deciduous, rarely half-evergreen.'); and 2 species under 1% each, 3 trees: 3 deciduous",
+    "autumn": "All 3 species rows agree: its species rows in this table (Ulmus procera, Ulmus × hollandica, Ulmus parvifolia) cover 85% of the genus's 29,740 trees in the City of Sydney and Melbourne's ten council inventories. From Ulmus procera: Months Apr, May, Jun: The deciduous genera of this table pooled (Acer, Betula, Fraxinus, Ginkgo, Gleditsia, Koelreuteria, Lagerstroemia, Liquidambar, Liriodendron, Malus, Melia, Pistacia, Platanus, Populus, Prunus, Pyrus, Quercus, Robinia, Tilia, Triadica, Ulmus, Zelkova), iNaturalist observations histogram (https://api.inaturalist.org/v1/observations/histogram?taxon_id=47727%2C49156%2C54806%2C64355%2C48498%2C58322%2C68717%2C49661%2C53580%2C54500%2C48319%2C72301%2C49664%2C47566%2C47351%2C58736%2C47851%2C56089%2C54856%2C72408%2C53549%2C129056&place_id=6825%2C7830%2C12986&interval=month_of_year&date_field=observed&verifiable=any&term_id=36&term_value_id=39, fetched 2026-12-05): annotated Leaves: Colored Leaves, New South Wales, Victoria and the ACT, observations by month Jan 1 Feb 1 Mar 4 Apr 30 May 48 Jun 30 Jul 10 Aug 3 Sep 6 Oct 7 Nov 3 Dec 1; months whose count, smoothed 1-2-1 over the months either side, is at least half the smoothed peak; the cities apart by 0.5 months, so each has its own: iNaturalist observations histogram (https://api.inaturalist.org/v1/observations/histogram?taxon_id=47727%2C49156%2C54806%2C64355%2C48498%2C58322%2C68717%2C49661%2C53580%2C54500%2C48319%2C72301%2C49664%2C47566%2C47351%2C58736%2C47851%2C56089%2C54856%2C72408%2C53549%2C129056&place_id=142327&interval=month_of_year&date_field=observed&verifiable=any&term_id=36&term_value_id=39, fetched 2026-12-05): the same, Sydney, observations by month Jan 0 Feb 0 Mar 0 Apr 2 May 6 Jun 13 Jul 1 Aug 0 Sep 0 Oct 1 Nov 0 Dec 0 → May, Jun; iNaturalist observations histogram (https://api.inaturalist.org/v1/observations/histogram?taxon_id=47727%2C49156%2C54806%2C64355%2C48498%2C58322%2C68717%2C49661%2C53580%2C54500%2C48319%2C72301%2C49664%2C47566%2C47351%2C58736%2C47851%2C56089%2C54856%2C72408%2C53549%2C129056&place_id=7858&interval=month_of_year&date_field=observed&verifiable=any&term_id=36&term_value_id=39, fetched 2026-12-05): the same, Melbourne, observations by month Jan 0 Feb 1 Mar 1 Apr 15 May 20 Jun 6 Jul 5 Aug 2 Sep 1 Oct 4 Nov 1 Dec 1 → Apr, May, Jun. No source gives this species its own months. Colour words 'yellow' → #d8b13a (rules.json autumn palette, mixed in linear light; words after 'sometimes' left out): Flora of Australia online, Ulmus procera (https://profiles.ala.org.au/opus/foa/profile/231f2c3c-5f08-4182-b4f1-d08c85584821), Description: 'foliage turning yellow in autumn.' (and the same for Ulmus × hollandica, Ulmus parvifolia)",
+    "evergreen": "Semi-deciduous by what is planted: 100.0% of the genus's planted trees are of species decided deciduous (36.4%) or semi-deciduous (63.6%), at least the 90% rules.json thresholds.planted_share asks, though neither alone does. So at least 90% of its planted trees thin or stand bare in winter, but fewer than 90% stand bare: the genus is null, with `semi`. Of the 28,321 trees of Ulmus named to a species in the City of Sydney's inventory and Melbourne's ten council inventories: 36.4% deciduous, 63.6% semi-deciduous. Ulmus parvifolia 18,016 semi-deciduous (its row); Ulmus procera 5,046 deciduous (its row); Ulmus × hollandica 2,179 deciduous (its row); Ulmus minor 1,728 deciduous (by AusTraits, Flora of Australia, VicFlora, Wikidata; Deciduous (weight 5 to 0): AusTraits 8.0.0, leaf_phenology of Ulmus minor: deciduous (1) (n_records 1; dataset_id Wenk_2025); Flora of Australia online, Ulmus minor (https://profiles.ala.org.au/opus/foa/profile/8a192f86-9738-4144-8358-4988fadaf816), Description: 'Deciduous, suckering tree to 30 m high, sometimes conical.'; Wikidata Q147487 (Ulmus minor), foliage type (P10906): deciduous plant; VicFlora, Ulmus (taxon concept cf6199fd-df75-4f9f-b614-17a896f2c45b), profile: 'Trees, often suckering, deciduous, rarely half-evergreen.'); Ulmus glabra 1,349 deciduous (by VicFlora, Wikidata; Deciduous (weight 2 to 0): Wikidata Q147498 (Ulmus glabra), foliage type (P10906): deciduous plant; VicFlora, Ulmus (taxon concept cf6199fd-df75-4f9f-b614-17a896f2c45b), profile: 'Trees, often suckering, deciduous, rarely half-evergreen.'); and 2 species under 1% each, 3 trees: 3 deciduous",
+    "semi": "Months Jun, Jul, Aug, when the crown thins but does not stand bare. No source gives the months a semi-deciduous tree thins, so they are the months a deciduous tree of this table stands bare, from the same evidence as bare: The deciduous genera of this table pooled (Acer, Betula, Fraxinus, Ginkgo, Gleditsia, Koelreuteria, Lagerstroemia, Liquidambar, Liriodendron, Malus, Melia, Pistacia, Platanus, Populus, Prunus, Pyrus, Quercus, Robinia, Tilia, Triadica, Ulmus, Zelkova), iNaturalist observations histogram (https://api.inaturalist.org/v1/observations/histogram?taxon_id=47727%2C49156%2C54806%2C64355%2C48498%2C58322%2C68717%2C49661%2C53580%2C54500%2C48319%2C72301%2C49664%2C47566%2C47351%2C58736%2C47851%2C56089%2C54856%2C72408%2C53549%2C129056&place_id=6825%2C7830%2C12986&interval=month_of_year&date_field=observed&verifiable=any&term_id=36&term_value_id=40, fetched 2026-12-05): annotated Leaves: No Live Leaves, New South Wales, Victoria and the ACT, observations by month Jan 0 Feb 1 Mar 1 Apr 1 May 0 Jun 5 Jul 9 Aug 7 Sep 0 Oct 1 Nov 1 Dec 2; months whose count, smoothed 1-2-1 over the months either side, is at least half the smoothed peak. No source gives this tree its own months",
     "height": "Median measured height of genus Ulmus in the open inventories that measure it: 7.0 m over 496 City of Sydney trees (cos-trees, TreeHeight) and 2,851 City of Port Phillip trees (height, 2022). Typical as planted, not the largest"
    }
   },

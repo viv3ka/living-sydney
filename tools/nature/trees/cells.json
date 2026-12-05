@@ -581,6 +581,12 @@
     "grey"
    ],
    "value": "smooth-grey"
+  },
+  "evergreen": {
+   "src": "vicflora",
+   "quote": "Trees or shrubs, evergreen or deciduous (mostly semi-deciduous in Victoria)",
+   "of": "genus_Celtis",
+   "value": "semi"
   }
  },
  "banksia-marginata": {
@@ -701,6 +707,11 @@
    "words": [
     "green"
    ]
+  },
+  "autumn": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "the leaves turn yellow and sometimes through to orange and red or purple tones in autumn/winter"
   }
  },
  "myoporum-insulare": {
