@@ -18,6 +18,18 @@ void main(){
   // nor does the mirror keep undersides: a face that looks down has no light here, so every overhang seen from below (the
   // council's surveyed tiers in Melbourne have floors where they jut out) broke into black flecks on the water beside it
   if(uRefl>.5&&N.y<-.5) discard;
+  // Paint: a piece of a hand-built landmark that carries its own colour where a building's style, chance and height are
+  // (tools/bake/bake.py packs it; tools/bake/cities/painted.py makes such pieces). Tint 15 is floodlit at night; 16 is lit
+  // itself, as bulbs, neon and glowing eyes are; 17 stands in the dark. It is drawn here and leaves: nothing below is touched,
+  // because the lit windows hang on the last bit of a building's numbers, and a compiler given other code around them rounds
+  // them otherwise.
+  if(vA.w>14.5&&vA.w<17.5){
+    vec3 own=floor(vA.xyz+.5)/255., pe=own*uLamps*(vA.w>16.5?.04:vA.w>15.5?1.:.3);
+    if(uPlain>0.) own=mix(own,N.y>.32?vec3(.80,.78,.73):vec3(.72,.70,.65),uPlain);
+    float ps=uSnow*smoothstep(.45,.8,N.y)*.3; own=mix(own,vec3(.88,.90,.94),ps); own*=1.-.2*uWet*(1.-ps);
+    vec3 pc=lit(own,N,vW,1.)+pe*1.15; if(uXray>.01) pc=mix(pc,pc*.28+vec3(.012,.018,.026),uXray);
+    gl_FragColor=vec4(fog(pc,vW,cameraPosition),1.); return;
+  }
   int st=int(vA.x+.5); float r=floor(vA.y+.5)/255., H=floor(vA.z+.5); int tint=int(vA.w+.5); float r2=fract(r*7.31+.13), r3=fract(r*17.7+.41); float px=max(length(dFdx(vP)),length(dFdy(vP)));
   vec3 wall,roof; float fh=3.3, ww=2.6, wf=.46, wfh=.5; float glass=0.;
   if(st==0){ wall=pick(vec3(.72,.69,.60),vec3(.62,.64,.60),vec3(.76,.72,.65),vec3(.50,.55,.57),r); wall=mix(wall,pick(vec3(.62,.47,.36),vec3(.66,.60,.42),vec3(.44,.50,.43),vec3(.80,.79,.75),r2),step(.55,r3)); roof=pick(vec3(.30,.28,.27),vec3(.37,.33,.30),vec3(.34,.35,.36),vec3(.42,.34,.29),r2); fh=2.9; ww=2.9; wf=.3; wfh=.42; }
