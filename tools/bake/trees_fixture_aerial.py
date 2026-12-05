@@ -5,7 +5,10 @@ to prove the bake before Vicmap's trees are read. Not data: no tree here was sur
   CITY=melbourne BAKE_BOX=-37.86,144.88,-37.79,144.99 BAKE_TREES=trees_fixture_aerial  .geo/venv/bin/python tools/bake/bake.py ...
 
 A council's planes stand down St Kilda Road, as in trees_fixture.py. The survey from the air found a crown 1.5 m from each
-plane, which the plane replaces, and one 5 m beyond each of the first ten, which stays; a block of crowns over the houses,
+plane, which the plane replaces, and one 5 m beyond each of the first ten, which stays. An avenue of the council's elms
+whose crowns the survey found 4.5 m off their trunks, each replaced by its elm, since the trunk stands under the crown and
+the heights agree; a street of the council's young brush boxes, each with a tall garden tree's crown 5 m off, which stays,
+since a crown of 12 m is not a 3 m sapling's. A block of crowns over the houses,
 gardens and streets of South Melbourne, those over a roof or a road to be dropped by the bake's mask; and a few over Albert
 Park's lawns. It reaches over a rectangle from Southbank to St Kilda Road and South Melbourne (TREE_COVER), where the bake
 then places none of its own; beyond it the bake's own stay.
@@ -36,6 +39,12 @@ def TREES(geo, bounds):
     add(lo, la, 21, 15, 'Platanus × hispanica', 'London plane', 0)
     # the survey's crown of each plane, found 1.5 m east of its trunk: replaced by the plane; and ten found 5 m west: kept
     add(lo + 1.5 / 88000, la, 19.5, 14, '', '', 1); add(lo[:10] - 5 / 88000, la[:10], 11, 6, '', '', 1)
+    # the council's elms down an avenue; the survey's crown of each found 4.5 m north of its trunk: replaced by the elm
+    lo, la = _line((144.9480, -37.8250), (144.9520, -37.8250), 20)
+    add(lo, la, 18, 16, 'Ulmus procera', 'English elm', 0); add(lo, la + 4.5 / 111000, 17, 14, '', '', 1)
+    # the council's young brush boxes down a street, a tall garden tree's crown 5 m south of each: kept
+    lo, la = _line((144.9480, -37.8300), (144.9520, -37.8300), 15)
+    add(lo, la, 3, 2, 'Lophostemon confertus', 'brush box', 0); add(lo, la - 5 / 111000, 12, 14, '', '', 1)
     # a block of crowns over South Melbourne's houses, gardens and streets, every 9 m or so
     lo, la = np.meshgrid(np.arange(144.9560, 144.9590, 0.0001), np.arange(-37.8380, -37.8355, 0.00008)); n = lo.size
     G.append((lo.ravel() + g.normal(0, 2e-5, n), la.ravel() + g.normal(0, 2e-5, n), np.round(g.uniform(4, 14, n), 1), np.round(g.uniform(3, 9, n), 1), [''] * n, [''] * n, [2] * n, [1] * n, [0] * n))

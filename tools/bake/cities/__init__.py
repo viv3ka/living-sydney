@@ -63,9 +63,12 @@ terrain is optional: a city without an official 3D model, LiDAR heights or trans
                   A source of kind "aerial" returns its trees here like any other: `name` and `common` '', `basis` 2, `hsrc` 0,
                   `crown` its width (twice a radius). The bake treats them in three ways apart: it drops one wherever it drops a
                   tree of its own (roofs, roads, rail, water), since a crown found from the air is centred wherever it overhangs;
-                  an inventory's tree within 3 m replaces one, so a named tree is drawn once; and the rest it keeps, however many,
-                  as it keeps an inventory's. A tree of the bake's own is dropped within 4 m of one, but the 20 m reach in a park
-                  or the bush is an inventory's alone.
+                  an inventory's tree replaces one, so a named tree is drawn once: one within 3 m of it, and beyond that one
+                  whose trunk stands inside the crown's own radius (to 8 m at most) where the crown's height is between half and
+                  one and a half times the tree's, each crown going to the nearest such tree and each tree taking one crown at
+                  most (one that took a crown within 3 m takes no other); the tree keeps its own height and crown. The rest it
+                  keeps, however many, as it keeps an inventory's. A tree of the bake's own is dropped within 4 m of one, but
+                  the 20 m reach in a park or the bush is an inventory's alone.
   TREE_COVER      optional fn(geo, (south, west, north, east)) -> {south, west, north, east, grid}: where the survey from
                   the air reaches. `grid` is a 2-D array of 0 and 1 (a numpy array, u1 or bool, for memory), rows from north to
                   south and columns from west to east over its own south, west, north and east, which need not be the bounds
