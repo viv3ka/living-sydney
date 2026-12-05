@@ -106,4 +106,8 @@ DECKS = [(-33.8523, 151.2108, 620, 53),   # Sydney Harbour Bridge, 49 m clearanc
          (-33.8414, 151.1474, 320, 45)]   # Gladesville Bridge, 41 m
 # The council's own trees, as the tree contract asks (docs/NATURAL_WORLD_PLAN.md): the City of Sydney's open inventory, read,
 # named and given heights in cities/sydney_trees.py, which fetches it into the cache itself (a paged layer, not one file)
-from cities.sydney_trees import TREE_SOURCES, TREES
+from cities.sydney_trees import TREES
+# Sydney's bush: a likely species for each tree the bake finds where the State Vegetation Type Map shows native
+# vegetation, from its plant community's trees in BioNet's plots (cities/sydney_bush.py; estimated, and labelled so). Its
+# TREE_SOURCES are the council's first, then one per community
+from cities.sydney_bush import TREE_SOURCES, TREE_POOLS

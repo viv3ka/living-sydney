@@ -1,0 +1,80 @@
+[
+  {
+    "id": "nsw-svtm-extant-pct",
+    "name": "NSW State Vegetation Type Map (extant): plant community types",
+    "provider": "NSW DCCEEW (BioNet / SEED)",
+    "category": "vegetation",
+    "docs": "https://datasets.seed.nsw.gov.au/dataset/nsw-state-vegetation-type-map",
+    "endpoint": "https://mapprod3.environment.nsw.gov.au/arcgis/rest/services/VIS/SVTM_NSW_Extant_PCT/MapServer/3/query (layer 3, the labelled polygons; layer 2 is the 5 m raster). The bake asks once for the communities in the map's box (grouped statistics), once for the object ids, then POSTs pages of 1,000 ids for PCTID, outSR 4326, maxAllowableOffset 0.00003 (about 3 m), geometryPrecision 6",
+    "dataType": "Polygons: PCTID, PCTName, vegClass, vegForm (EPSG:3308). PCTID 0 is 'Not classified' (cleared and built land), not asked for. Statewide download ZIP 4,720,800,490 bytes, not used",
+    "coverage": "All NSW. In Sydney's map (-34.1, 150.27 to -33.6, 151.4): 109,814 polygons of 191 communities, 266,867 ha of native vegetation as traced",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "None published; 1,000 records a page",
+    "updateFrequency": "Versioned releases (release C2.0.M2.2, December 2025; the SEED record modified 2026-10-01)",
+    "observedLatency": null,
+    "license": "CC BY 4.0: SEED's record, read again on 5 December 2026, gives license_title 'Creative Commons Attribution 4.0' and license_url https://creativecommons.org/licenses/by/4.0/, organisation NSW Department of Climate Change, Energy, the Environment and Water; attribute NSW DCCEEW",
+    "class": "static",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-05",
+      "result": "112 requests (communities, ids, 110 pages), 218,287,357 bytes as sent, 49,145,393 bytes as cached (gzip) under .geo/sydney/misc/svtm. 109,814 polygons, 191 PCTs. Traced onto a grid of 0.0001 degrees (about 11 by 9 m), 5,000 by 11,300 cells: polygons wholly inside the box trace to 1.0007 of their own area in all (0.996 to 1.010 each, above 20 ha). Largest communities: Sydney Hinterland Peppermint-Apple Forest 20,928 ha, Southern Highlands Sandstone Peppermint Forest 19,481 ha, Burragorang Escarpment Ironbark Forest 16,493 ha, Cumberland Shale Plains Woodland 16,068 ha."
+    },
+    "limitations": "A regional-scale map: its polygons are the 5 m raster traced, and a patch is one community however mixed it is on the ground. Simplified to about 3 m for the bake, which keeps the stair steps' area (above). 'Not classified' covers cleared, urban and planted land alike, so parks and gardens get no community. The map says which community stands where, not which trees: the species come from BioNet's plots (bionet-vegclass-pct-growthform).",
+    "replaces": [],
+    "match": "new",
+    "adapterWork": "Bake: tools/bake/cities/sydney_bush.py fetches it into the cache, traces it to .geo/sydney/misc/svtm-pct.npz, and gives TREE_POOLS (the tree contract, docs/NATURAL_WORLD_PLAN.md): each of the bake's own trees standing in a community with a pool takes a species drawn from that community's trees, estimated and labelled so. One TREE_SOURCES entry per community (kind 'map'). Not yet baked into a release: the whole-city bake is workstream F's next part."
+  },
+  {
+    "id": "bionet-vegclass-pct-growthform",
+    "name": "BioNet Vegetation Classification: PCT definitions and species by growth form",
+    "provider": "NSW DCCEEW (BioNet)",
+    "category": "vegetation",
+    "docs": "https://www.environment.nsw.gov.au/publications/bionet-vegetation-classification-web-service-data-standard",
+    "endpoint": "https://data.bionet.nsw.gov.au/biosvcapp/odata/VegetationClassification_PCTGrowthForm and VegetationClassification_PCTDefinition (filtered to the map's 191 PCTs, 8 a request, following @odata.nextLink); SpeciesNames for the current and common names of the trees (15 a request)",
+    "dataType": "OData v4 JSON. Per PCT and species: scientificName, primaryGrowthFormGroup ('Tree (TG)' among others), speciesFrequency (share of the community's plots), medianCoverScore (1 to 6). Definitions: status, class, formation, totalNumberOfReplicates (plots). SpeciesNames: currentScientificName, vernacularName",
+    "coverage": "All NSW PCTs. For Sydney's 191: 44,472 growth-form rows, 10,431 plots; 573 name records for the trees and the 'Other' group (where palms and tree ferns are)",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "None published",
+    "updateFrequency": "Continuous (dcterms_modified 2026-10-12)",
+    "observedLatency": null,
+    "license": "CC BY 4.0: the records of the three entities, as read on 5 December 2026, carry dcterms_rights 'CC-BY 4.0' and dcterms_rightsHolder 'Department of Climate Change, Energy, the Environment and Water'; the citation it asks for is 'BioNet Vegetation Classification' with the date read",
+    "class": "static",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-05",
+      "result": "About 90 requests, 9,837,491 bytes, cached under .geo/sydney/misc/bionet. PCT 3595 Sydney Coastal Sandstone Gully Forest (222 plots): trees Banksia serrata frequency 0.89 cover 2, Angophora costata 0.86 cover 3, Eucalyptus piperita 0.85 cover 3, which become a pool of Angophora costata 0.376, Eucalyptus piperita 0.371, Banksia serrata 0.065. Of the 191 communities 177 have a pool; 13 have fewer than half a tree species a plot or none, and PCT 1782 is decommissioned and lists no species."
+    },
+    "limitations": "Frequencies come from survey plots, which favour reachable and intact patches; a community with few plots gives a thin pool (eight pools rest on four plots or fewer, 128 ha of the map among them). Cover is a median class, turned into a percentage by DPIE's 2019 cover transforms (Table 12, 'Cover 1 to 6', trees). A taxon the plots record only to genus ('Eucalyptus sp.') has no species and is left out. BioNet's names follow NSW's census, which keeps some eucalypts the Atlas folds into others; names.csv takes the Atlas's, as for the councils' trees.",
+    "replaces": [],
+    "match": "new",
+    "adapterWork": "Bake input: tools/bake/cities/sydney_bush.py turns each community's tree rows into a pool weighted by frequency times mean cover, cuts taxa under 1% and names them through tools/bake/trees/names.csv; the table is tools/bake/trees/sydney-bush.json and the tally docs/natural-world/sydney-bush-taxa.csv. Never shown as observed."
+  },
+  {
+    "id": "nsw-sydney-metro-veg-2016",
+    "name": "The Native Vegetation of the Sydney Metropolitan Area v3.1 (OEH 2016), VIS 4489",
+    "provider": "NSW DCCEEW (formerly OEH)",
+    "category": "vegetation",
+    "docs": "https://datasets.seed.nsw.gov.au/dataset/the-native-vegetation-of-the-sydney-metropolitan-area-oeh-2016-vis-id-4489",
+    "endpoint": "https://mapprod3.environment.nsw.gov.au/arcgis/rest/services/VIS/Vegetation_SydneyMetroArea_v31_2016_E_4489/MapServer/2/query",
+    "dataType": "Polygons: MapUnitNam, DomSpp (dominant species), VegStruct, TEC_NSW, TEC_EPBC, UstorName, condition, PCTID/PCTName; download ZIP 349,421,223 bytes",
+    "coverage": "Sydney metropolitan area (not the Blue Mountains west of the plain); 82,442 polygons in the box, 111,235 ha mapped",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "None published",
+    "updateFrequency": "static",
+    "observedLatency": null,
+    "license": "CC BY 4.0: SEED's record, read again on 5 December 2026, gives license_title 'Creative Commons Attribution 4.0' and license_url https://creativecommons.org/licenses/by/4.0/",
+    "class": "static",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-05",
+      "result": "200 when assessed for the plan; count in box 82,442. Sample: 'S_GW03: Cumberland Shale Plains Woodland', DomSpp 'E.tereticornis/E.molucanna+/-E.crebra/E.eugeinioides', PCTID 849. Not fetched for the bake."
+    },
+    "limitations": "Not used: its PCT ids are the old classification (849 is decommissioned), so its polygons would need mapping to the new types; DomSpp is free text, abbreviated and misspelt ('E.molucanna', 'E.eugeinioides'), one string to a map unit, not a weighted list; it stops at the plain, so it would sharpen the east and not the mountains; and it is mapped from 2010s imagery where the State Vegetation Type Map is from 2025. Its licence allows it (decision 4).",
+    "replaces": [],
+    "match": "new",
+    "adapterWork": "None yet. Where it reaches it could reweight a pool toward a polygon's named dominants; that needs its abbreviations expanded by hand once and its map units matched to the new PCTs."
+  }
+]

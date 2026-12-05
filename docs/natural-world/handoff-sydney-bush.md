@@ -1,0 +1,276 @@
+# Sydney's bush: hand-over
+
+The second item of workstream F of `docs/NATURAL_WORLD_PLAN.md`, written 5 December 2026: a likely species for each of the
+bake's own trees that stands in native vegetation, estimated from the plant community the NSW State Vegetation Type Map puts
+there and that community's trees in BioNet's survey plots. It stops at the contract's edge: `TREE_POOLS(geo, bounds)` gives
+the grid and pools for any box of the map, from the cache, in a fraction of a second. The bake does not read it yet (that is
+T's side of the contract), and the whole-city bake is the next part. Nothing is baked, pushed or deployed.
+
+## What the bake gets
+
+`tools/bake/cities/sydney.py` now takes `TREES` from `cities/sydney_trees.py`, as before, and `TREE_SOURCES` and `TREE_POOLS`
+from `cities/sydney_bush.py`.
+
+- `TREE_SOURCES`: 178 sources. The first is the City of Sydney's inventory (`cos-trees`), unchanged and still number 0, so
+  the council's trees keep `src` 0. Then one source a community, in order of PCT id:
+  `{id: 'nsw-svtm-extant-pct', name: 'State Vegetation Type Map', asof: '2025', licence: 'CC BY 4.0', kind: 'map',
+  community: 'Sydney Coastal Sandstone Gully Forest'}`. The contract's sentence then reads "estimated from the State
+  Vegetation Type Map (Sydney Coastal Sandstone Gully Forest)".
+- `TREE_POOLS(geo, bounds)` returns `{south, west, north, east, grid, pools}`. `grid` is a numpy `uint16` array, rows north
+  to south and columns west to east, 0 where the map shows no native vegetation or a community with no pool. `pools[0]` is
+  `None`; `pools[i]` is `{src: i, taxa: [(name, common, weight), ...]}`, the weights summing to 1, heaviest first.
+- The grid's cells are 1/10,000 of a degree each way. The box asked for is widened to whole cells and held to the map, and
+  the bounds returned are the cells' own, so they can differ from those asked by less than a cell. The whole map is 5,000 by
+  11,300 cells, 113,000,000 bytes in memory: a bake that runs workers should load it once and share it, not copy it to each.
+- Times, from the cache on this Mac: the whole map's pools 0.2 s; a 500 by 500 cell box 0.1 s.
+
+How the pools are made is `tools/bake/cities/sydney_bush.py`; what it made is in the repository:
+
+- `tools/bake/trees/sydney-bush.json` (439 KB): each of the 191 communities with its class, formation, plots, traced area and
+  either its pool (each taxon with the BioNet rows it came from: spelling, frequency, cover score) or the reason it has none.
+  `TREE_SOURCES` and the pools are read from it; nothing in it depends on the box.
+- `docs/natural-world/sydney-bush-taxa.csv`: the tally (below).
+- 232 new rows in `tools/bake/trees/names.csv` (below).
+- `registry/sydney/vegetation.json`: the records of the map, of BioNet's classification, and of the 2016 metropolitan map,
+  which was not used (below).
+
+The commands, each from the cache once it is there:
+
+```
+python tools/bake/cities/sydney_bush.py fetch .geo/sydney    # the map and BioNet, what is missing (once)
+python tools/bake/cities/sydney_bush.py grid .geo/sydney     # trace the polygons onto the grid: 8 s
+python tools/bake/cities/sydney_bush.py build .geo/sydney    # the table, names.csv's new rows, the tally: under 1 s
+python tools/bake/cities/sydney_bush.py pools .geo/sydney    # what TREE_POOLS gives for the whole map, and how long
+```
+
+`grid` traced the cache a second time into a scratch folder and gave the same array, cell for cell. `build` run again adds
+nothing and changes nothing.
+
+## The communities and the map
+
+The map's box (-34.1, 150.27 to -33.6, 151.4) is 579,986 ha, sea included. In it the map places 109,814 polygons of 191
+communities, 266,867 ha of native vegetation as traced; the rest is 'Not classified' (cleared, built or planted land, which
+was not fetched) or sea. 177 communities have a pool, covering 264,852 ha, 99.2% of the native vegetation and 46% of the box.
+The ten most extensive hold 52% of that.
+
+The 14 with no pool, and why:
+
+- No species in BioNet: PCT 1782 Hornsby enriched sandstone exposed woodland, decommissioned (16 ha).
+- No tree in any plot: 3977 Sydney Coastal Headland Lagoon Sedgeland, 3981 Tableland Semi-permanent Shallow Wetlands, 4141
+  Coastal Headland Saltmarsh (1 ha between them).
+- Fewer than half a tree species a plot on average (the tree line, below): 3925 Sydney Sandstone Button Grass Sedgeland (767
+  ha, 0.12), 3810 Southern Sydney Rockplate Heath (990 ha, 0.30), 3975 Southern Lower Floodplain Freshwater Wetland (110 ha,
+  0.43), 3963 Estuarine Reedland (59 ha, 0.48), 3410 Spinifex Strandline Grassland (29 ha, 0.12), 3967 Northern Lower
+  Floodplain Eleocharis Wetland (18 ha), 4103 Sporobolus virginicus Saltmarsh (18 ha), 3921 Coastal Sydney Sand Saw-sedge Wet
+  Shrubland (7 ha), 3923 Sydney Coastal Sandstone Creekline Swamp Heath (2 ha), 3920 Coastal Clifftop Shrubby Marsh (under a
+  hectare). 2,015 ha for the fourteen: a tree the bake finds there keeps the bake's own mix.
+
+Fourteen communities trace to no cell at all: polygons that cross the box's edge with a sliver inside too small to hold a
+cell's centre, mostly tableland types west of Katoomba. All fourteen have pools that no cell points to; they cost 14 of the
+1,023 sources a tile has room for.
+
+## The ten most extensive communities' pools
+
+Each taxon with its weight, then BioNet's frequency (the share of the community's plots it is in) and median cover score; a
+taxon drawn from several of BioNet's names lists each. Taxa under 2% are counted, not named; all are in
+`tools/bake/trees/sydney-bush.json`. Checkable against `VegetationClassification_PCTGrowthForm` filtered to the PCT id.
+
+1. **3617 Sydney Hinterland Peppermint-Apple Forest** (dry sclerophyll, shrubby): 20,928 ha, 134 plots, 6.18 tree species a
+   plot; 8.5% of the weight cut. *Eucalyptus piperita* Sydney Peppermint 38.1% (0.93, 3); *Corymbia gummifera* Red Bloodwood
+   31.9% (0.78, 3); *Angophora costata* Sydney Red Gum 5.8% (*A. costata* 0.84, 2; *A. euryphylla* 0.01, 2); *Syncarpia
+   glomulifera* Turpentine 4.8% (0.7, 2); *Angophora bakeri* Narrow-leaved Apple 4.1% (0.1, 3); *Banksia serrata* Saw Banksia
+   4.0% (0.59, 2); *Ceratopetalum gummiferum* New South Wales Christmas Bush 3.8% (0.55, 2); *Eucalyptus agglomerata*
+   Blue-leaved Stringybark 3.3% (0.08, 3); *Eucalyptus umbra* Broad-leaved White Mahogany 2.9% (0.07, 3); and 1 under 2%.
+2. **3614 Southern Highlands Sandstone Peppermint Forest** (dry sclerophyll, shrubby): 19,481 ha, 60 plots, 3.88; 6.3% cut.
+   *E. piperita* 33.7% (0.91, 3); *Eucalyptus sieberi* Silvertop Ash 20.4% (0.55, 3); *Eucalyptus globoidea* White
+   Stringybark 14.8% (0.4, 3); *C. gummifera* 13.7% (0.37, 3); *E. agglomerata* 6.3% (0.17, 3); *Eucalyptus sparsifolia*
+   Narrow-leaved Stringybark 3.7% (0.1, 3); *A. costata* 2.2% (0.06, 3); *Eucalyptus elata* River Peppermint 2.2% (0.06, 3);
+   and 2 under 2%.
+3. **3475 Burragorang Escarpment Ironbark Forest** (dry sclerophyll, shrub/grass): 16,493 ha, 63 plots, 5.48; 1.5% cut.
+   *Eucalyptus fibrosa* Red Ironbark 21.5% (0.79, 3); *Eucalyptus punctata* Grey Gum 21.0% (0.77, 3); *Eucalyptus
+   eugenioides* Thin-leaved Stringybark 10.9% (0.4, 3); *Eucalyptus crebra* Narrow-leaved Red Ironbark 9.3% (0.34, 3);
+   *Allocasuarina torulosa* Rose Sheoak 5.5% (0.2, 3); *Acacia binervia* Coast Myall 3.6% (0.04, 4); *Eucalyptus rossii*
+   Inland Scribbly Gum 3.6% (0.04, 4); *Eucalyptus racemosa* Narrow-leaved Scribbly Gum 3.5% (*E. sclerophylla* 0.11, 3;
+   *E. signata* 0.02, 3); *E. sparsifolia* 3.0%; *A. bakeri* 2.5%; *C. gummifera* 2.5%; *E. agglomerata* 2.5%; *Notelaea
+   longifolia* Large Mock-olive 2.4%; *Corymbia eximia* Yellow Bloodwood 2.2%; *Allocasuarina littoralis* Black Sheoak 2.0%;
+   and 3 under 2%.
+4. **3320 Cumberland Shale Plains Woodland** (grassy woodland): 16,068 ha, 350 plots, 3.25; 6.7% cut. *Eucalyptus
+   tereticornis* Forest Red Gum 36.2% (0.72, 3); *Eucalyptus moluccana* Gum-topped Box 34.2% (0.68, 3); *E. crebra* 15.6%
+   (0.31, 3); *Corymbia maculata* Spotted Gum 5.5% (0.11, 3); *Eucalyptus amplifolia* Cabbage Gum 2.5% (0.05, 3); and 4
+   under 2%.
+5. **3622 Sydney Hinterland Yellow Bloodwood Woodland** (dry sclerophyll, shrubby): 15,663 ha, 153 plots, 4.93; 4.4% cut.
+   *A. bakeri* 47.8% (0.67, 3); *C. eximia* 9.4% (0.79, 2); *Eucalyptus consideniana* Yertchuk 8.3% (0.02, 5); *C.
+   gummifera* 8.2% (0.69, 2); *E. punctata* 5.9% (0.5, 2); *E. sparsifolia* 5.1% (0.43, 2); *E. racemosa* 3.5% (*E.
+   racemosa* 0.05, 2; *E. sclerophylla* 0.04, 3); *B. serrata* 2.6% (0.22, 2); *A. costata* 2.5%; *E. eugenioides* 2.1%; and
+   3 under 2%.
+6. **3611 Nattai Plateau Bloodwood-Peppermint Forest** (dry sclerophyll, shrubby): 12,476 ha, 63 plots, 4.57; 6.3% cut.
+   *C. gummifera* 38.1% (0.96, 3); *E. piperita* 30.2% (0.76, 3); *E. globoidea* 6.8% (0.17, 3); *C. eximia* 5.6% (0.14, 3);
+   *E. eugenioides* 5.3% (0.04, 4); *E. sparsifolia* 2.8%; *S. glomulifera* 2.8%; *E. agglomerata* 2.3%; *B. serrata* 2.2%;
+   and 3 under 2%.
+7. **3595 Sydney Coastal Sandstone Gully Forest** (dry sclerophyll, shrubby): 11,849 ha, 222 plots, 5.82; 7.8% cut. *A.
+   costata* 37.6% (0.86, 3); *E. piperita* 37.1% (0.85, 3); *B. serrata* 6.5% (0.89, 2); *C. gummifera* 5.5% (0.75, 2); *C.
+   gummiferum* 4.9% (0.67, 2); *A. littoralis* 2.8% (0.39, 2); *Eucalyptus pilularis* Blackbutt 2.2% (0.05, 3); and 2 under
+   2%.
+8. **3140 Blue Mountains Sandstone Turpentine Moist Forest** (wet sclerophyll, shrubby): 10,140 ha, 34 plots, 6.78; 6.1% cut.
+   *S. glomulifera* 30.5% (0.79, 3); *E. piperita* 18.9% (0.49, 3); *Angophora floribunda* Rough-barked Apple Myrtle 14.3%
+   (0.37, 3); *C. gummiferum* 13.1% (0.34, 3); *A. costata* 4.9%; *Eucalyptus deanei* Mountain Blue Gum 4.5% (0.7, 2); *E.
+   agglomerata* 3.9%; *N. longifolia* 3.5%; *Tristaniopsis collina* Mountain Water Gum 3.0%; *Acacia elata* Cedar Wattle 2.2%
+   (0.61, 1); and 1 under 2%.
+9. **3619 Sydney Hinterland Enriched Sandstone Bloodwood Forest** (dry sclerophyll, shrubby): 7,700 ha, 178 plots, 4.76; 6.6%
+   cut. *C. gummifera* 34.4% (0.85, 3); *E. racemosa* 13.8% (*E. sclerophylla* 0.24, 3; *E. racemosa* 0.1, 3); *Eucalyptus
+   oblonga* Stringybark 13.4% (0.33, 3); *E. globoidea* 8.9% (0.22, 3); *A. bakeri* 8.5% (0.21, 3); *E. sparsifolia* 5.7%;
+   *E. pilularis* 3.6%; *E. punctata* 2.9%; *A. littoralis* 2.2%; *A. costata* 2.2%; and 3 under 2%.
+10. **3321 Cumberland Shale-Sandstone Ironbark Forest** (grassy woodland): 7,271 ha, 242 plots, 5.82; 8.0% cut. *E.
+    punctata* 27.0% (0.66, 3); *E. fibrosa* 13.5% (0.33, 3); *E. globoidea* 11.5% (0.28, 3); *E. eugenioides* 10.2% (0.25,
+    3); *E. tereticornis* 5.7%; *E. crebra* 4.0% (0.58, 2); *C. maculata* 3.7%; *Eucalyptus paniculata* Grey Ironbark 3.7%;
+    *A. littoralis* 3.0%; *E. pilularis* 2.9%; *Acacia parramattensis* Parramatta Wattle 2.7%; *Eucalyptus longifolia*
+    Woollybutt 2.5%; *E. sparsifolia* 2.5%; *Eucalyptus beyeriana* (no common name) 2.0%; and 4 under 2%.
+
+Across all pools, by area: eucalypts (*Eucalyptus*, *Corymbia*, *Angophora*) carry 84% of the weight; 205 taxa appear, 1 to
+27 to a pool, 10.6 on average.
+
+## Choices, and why
+
+**The weight: frequency times mean cover.** Each tree row's weight is its frequency in the community's plots times the cover
+a tree of its median cover score has on average in NSW's plots: 1.0, 1.8, 10.8, 36.0, 62.8 and 82.1% for scores 1 to 6
+(McNellie et al. 2019, as tabulated for the six-class scale and trees in DPIE 2019, *Floristic data audit and preparation
+for data driven benchmarks*, Table 12; the scale's classes are in BioNet's data standard 2.5, Table 21). That is the cover
+the species has in an average plot of the community. Frequency alone would count the understorey: *Banksia serrata* is in
+89% of the Gully Forest's plots, more than either canopy tree, but under 5% cover where it is. The bake's own trees are crowns
+found from the air, so the canopy should carry the weight. The mean, not the middle of the class, because within a class
+cover is skewed low. The cost: a species in few plots with high cover where it is weighs a good deal. *Eucalyptus
+consideniana* is in 2% of 3622's 153 plots at score 5 and gets 8.3% of its trees.
+
+**The tree line: BioNet's own growth form.** A row is a tree when BioNet's primary growth form group is 'Tree (TG)'. BioNet
+files palms under 'Other (OG)' with palm lilies, the Gymea lily and a climbing cane, so the two native palms that stand as
+trees (*Livistona australis*, *Archontophoenix cunninghamiana*) are taken as trees and the rest of that group is not. Tree
+ferns are not trees here. A species BioNet calls a shrub is left out even where it grows into a small tree (*Pittosporum
+undulatum* among them). A subspecies or variety folds into its species; an intergrade or an unnamed hybrid of two species
+gives each half its weight; a named hybrid (*Eucalyptus* × *kirtoniana*) stays itself. A community has a pool only if its
+plots hold at least half a tree species on average (the sum of its trees' frequencies): below that its trees are strays at
+a heath's or a wetland's edge, and a tree the bake finds there is more likely the next community's or a planting.
+
+**The tail: 1%.** A taxon carrying under 1% of its community's weight is dropped and the rest scaled back to 1: under one
+tree in a hundred, a share drawn from one or two plots is noise, and short pools keep the tiles small. By area, 5.8% of the
+weight is cut; dry forests lose 4 to 7%, wet grassy forests 11%. The most is a hectare of Far North Lowland Subtropical
+Rainforest, which loses 44% to its many rare species; no larger rainforest loses more than 15%.
+
+**The cell: 1/10,000 of a degree**, about 11 m north to south and 9 m east to west, 0.0103 ha. The map is a regional one,
+its polygons a 5 m raster traced and its patches drawn at a scale coarser than ten metres, and the trees it labels are crowns
+several metres across: a finer cell would claim a precision the map does not have, and at 5 m the whole map's grid would be
+about 460 MB in memory. Each polygon was fetched simplified to about 3 m (`maxAllowableOffset` 0.00003°), which keeps the stair
+steps' area, and traced by cell centres (even-odd, so holes and multi-part polygons hold): polygons wholly inside the box
+trace to 1.0007 of their own area in all, and each above 20 ha to between 0.996 and 1.010. A later polygon overwrites an
+earlier one where two touch a cell.
+
+**The 2016 metropolitan map: not used.** Its licence allows it (CC BY 4.0, decision 4). But its PCT ids are the old
+classification (849 for Cumberland Shale Plains Woodland is decommissioned), its dominant species are one free-text string
+to a map unit, abbreviated and misspelt ('E.tereticornis/E.molucanna+/-E.crebra/E.eugeinioides'), it stops at the plain,
+and it is mapped from 2010s imagery where the State Vegetation Type Map is from 2025. Using it means expanding its
+abbreviations by hand and matching its units to the new types, for a change only east of the mountains; it changed nothing
+here. Its record says so.
+
+## Names
+
+The trees of the 191 communities are 365 species as BioNet spells them, after folding. Each was named as the councils' trees
+are, through `tools/bake/trees/names.csv`:
+
+- 133 were already in names.csv from the councils of both cities. They keep their rows; the only change is BioNet's id added
+  to their `sources`, in the column's sorted order. No row another city shares changed otherwise; no row was removed.
+- 232 are new rows, `sources` `bionet-vegclass-pct-growthform`. The Atlas of Living Australia's name matching was asked for
+  them as `match_names.py` asks for the councils' spellings (226 requests, a second apart, cached in
+  `.geo/sydney/names/ala.json`; the main checkout's cache was not touched), and judged by its `judge()`:
+  - 215 exact matches of a species.
+  - 15 synonyms, taken to the Atlas's accepted name: *Acmena hemilampra* → *Syzygium hemilamprum*, *Angophora crassifolia*
+    → *A. bakeri*, *A. euryphylla* → *A. costata*, *Caldcluvia paniculosa* → *Ackama paniculosa*, *Eucalyptus biturbinata*
+    → *E. punctata*, *E. cannonii* → *E. macrorhyncha*, *E. fergusonii* → *E. paniculata*, *E. laophila* → *E. apiculata*,
+    *E. praecox* → *E. mannifera*, *E. prominula* → *E. youmanii*, *E. ralla* → *E. tenella*, *E. sclerophylla* and *E.
+    signata* → *E. racemosa*, *Euroschinus falcatus* → *E. falcata*, *Geissois benthamiana* → *Karrabina benthamiana*.
+    BioNet, which follows NSW's census, keeps most of these eucalypts as species; names.csv follows the Atlas, as it does
+    for the councils. So a Hard-leaved Scribbly Gum in BioNet's plots is drawn as a Narrow-leaved Scribbly Gum.
+  - 2 take BioNet's current name: *Eucalyptus* × *kirtoniana*, which the Atlas matched to no species; and *Eucalyptus
+    oblonga*, which the Atlas gives only as a *pro parte* synonym of *E. globoidea*: a name split between species names none
+    of them, so `name_all()` refuses the Atlas's pro parte and misapplied synonyms.
+- Common names, for the new rows: the one names.csv already gives the accepted name (15), else BioNet's for any spelling of
+  it, the name's own spelling first (188), else the Atlas's (24). BioNet's serve here because no council has these trees.
+  Five have none: *Acacia blakei*, *Denhamia bilocularis*, *Eucalyptus ancophila*, *E. beyeriana*, *E.* × *kirtoniana*.
+  Only *E. beyeriana* reaches a pool (five communities, 428 ha weighted); the panel will give its scientific name.
+  *E. oblonga*'s, from BioNet, is the bare 'Stringybark'.
+- The pools' common names then pass through `with_common(…, 'sydney')`, the rule decided in `handoff-common-names.md`, as
+  the council's trees do: 12 pool taxa read otherwise than names.csv's rows (*Ceratopetalum gummiferum* 'New South Wales
+  Christmas Bush' for 'Christmas Bush', *Tristaniopsis laurina* 'Water Gum' for 'Kanooka', *Allocasuarina torulosa* 'Rose
+  Sheoak' for 'Forest Oak', among them).
+
+Nothing was left unnamed: no tree row in these communities names only a genus ('*Eucalyptus* sp.'), and every spelling has a
+species.
+
+## The tally, and the trait rows
+
+`docs/natural-world/sydney-bush-taxa.csv`: each of the 205 taxa in the pools, its common name, the hectares of bush it is
+weighted over (each community's area times the taxon's weight there, summed), the communities it is drawn in, and whether
+`shared/nature/trees.json` has a row for its species, only its genus, or neither (with the key).
+
+Share of the pools' weight with a trait row, weighted by each community's area: species 15.1%, genus only 77.3%, none 7.6%.
+Unweighted, pool by pool: species 32.9%, genus 55.2%, none 11.9%. By taxa: 33 species, 124 genus, 48 none. The eucalypts
+carry the genus share: *E. piperita* (31,596 ha), *Corymbia gummifera* (26,708), *E. racemosa*, *Angophora bakeri*, *E.
+tereticornis*, *E. fibrosa* all draw on the genus's row. The largest with no row at all: *Syncarpia glomulifera* Turpentine
+(10,803 ha), *Ceratopetalum gummiferum* (3,544), *Notelaea longifolia* (1,759), *Ceratopetalum apetalum* Coachwood (1,336),
+*Avicennia marina* Grey Mangrove (1,121), *Doryphora sassafras* (821). Those six would add 7% of the bush to the trait table.
+
+## The licences, read where the data was fetched
+
+- **State Vegetation Type Map** (`nsw-svtm-extant-pct`), release C2.0.M2.2: SEED's record, read 5 December 2026,
+  `license_title` 'Creative Commons Attribution 4.0', `license_url` https://creativecommons.org/licenses/by/4.0/, organisation
+  NSW Department of Climate Change, Energy, the Environment and Water; record modified 2026-10-01. Fetched 5 December 2026:
+  112 requests (the communities, the ids, 110 pages of up to 1,000 polygons), 218,287,357 bytes as sent, the largest page
+  6.3 MB; 49 MB as cached (gzip) in `.geo/sydney/misc/svtm/`. The grid, `.geo/sydney/misc/svtm-pct.npz`, is 4.5 MB.
+- **BioNet Vegetation Classification** (`bionet-vegclass-pct-growthform`): the records of `VegetationClassification_
+  PCTDefinition`, `VegetationClassification_PCTGrowthForm` and `SpeciesNames`, read 5 December 2026, carry
+  `dcterms_rights` 'CC-BY 4.0' and `dcterms_rightsHolder` 'Department of Climate Change, Energy, the Environment and
+  Water'; `dcterms_modified` 2026-10-12. Fetched 5 December 2026: about 90 requests, 9,837,491 bytes, in
+  `.geo/sydney/misc/bionet/` (the growth forms 9.5 MB of it).
+- **The 2016 metropolitan map** (`nsw-sydney-metro-veg-2016`): SEED's record, read 5 December 2026, 'Creative Commons
+  Attribution 4.0'. Not fetched.
+- **The Atlas of Living Australia's name matching**: names only, as for the councils (226 requests).
+
+All three records are in `registry/sydney/vegetation.json`, status `verified`: they become `baked` with the city that
+carries them. `DATA_LICENSES.md` should credit NSW DCCEEW for the map and BioNet when that bake is made.
+
+No download came near 500 MB and no service near a few thousand requests. Every request carried the User-Agent
+`open-data-client/1.0` and nothing else, one at a time, at least a second apart.
+
+## Tests
+
+`tools/bake/tests/test_sydney_bush.py`, 19 tests, standard library only, run with the others by `tests/bake-python.test.ts`:
+the name folding (`parts`) and BioNet's names; the weighing on rows in `VegetationClassification_PCTGrowthForm`'s own shape,
+cut from 3595's; the cut and the tree line; the tracing on squares, a hole, two outer rings, the grid's edge, a vertex on a
+centre line and a real polygon from the map; the window; the cache's pages; OData's next links and quoting; and the contract
+on a small table and on the committed one (pools sum to 1, each taxon at least the floor, each reachable from its BioNet
+spellings through names.csv, 3595's first two the Sydney Red Gum and the Sydney Peppermint). All 75 Python tests pass;
+`CITY=sydney` and `CITY=melbourne` `vitest run` pass (193 and 196), and so does the typecheck.
+
+## What was not verified
+
+- **The pools against the ground.** No field check, and no comparison with the 2016 map's named dominants or with any
+  council's trees where they stand in bush. The ten pools above read as the communities' descriptions do; that is all.
+- **Small samples.** Eight pools rest on four plots or fewer (128 ha of the map among them); a rare species with high cover
+  can weigh a good deal (*E. consideniana*, above).
+- **How the grid sits against the bake's own masks.** The map's edges are regional; where bush meets a road, a roof or water
+  the grid may reach a cell or so past it. The bake's masks apply to its own trees in any case.
+- **The bake's side.** `bake.py` does not read `TREE_POOLS` yet, so no tree has been drawn from a pool, the panel's sentence
+  has not been seen, and the bake's speed with it is not measured. Until it does, Sydney's `trees.json` would list the 177
+  map sources with no tree pointing at them.
+- **The fetch after a tidy.** After the cache was fetched, the reads and writes of the cache's JSON were changed to close
+  their files; `fetch` was not run again against the services (the tracing and the cache's pages were, from the cache).
+- **The Atlas's folding of NSW eucalypts**, and *E. oblonga*'s bare common name, are left as the house rule gives them; a
+  hand edit to names.csv would restore NSW's names if wanted.
+
+## Files
+
+- `tools/bake/cities/sydney_bush.py` (new): the fetch, the tracing, the pools, the names, the tally, `TREE_SOURCES`,
+  `TREE_POOLS`.
+- `tools/bake/cities/sydney.py`: `TREE_SOURCES` and `TREE_POOLS` named from it.
+- `tools/bake/trees/sydney-bush.json` (new), `docs/natural-world/sydney-bush-taxa.csv` (new): made by `build`.
+- `tools/bake/trees/names.csv`: 232 rows added, 133 rows' `sources` grown by one id.
+- `tools/bake/tests/test_sydney_bush.py` (new).
+- `registry/sydney/vegetation.json` (new).

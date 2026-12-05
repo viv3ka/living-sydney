@@ -1,0 +1,206 @@
+name,common,ha,communities,trait,key
+Eucalyptus piperita,Sydney Peppermint,31596.3,58,genus,eucalyptus
+Corymbia gummifera,Red Bloodwood,26707.6,55,genus,corymbia
+Angophora costata,Sydney Red Gum,14304.7,64,species,angophora-costata
+Eucalyptus punctata,Grey Gum,13145.3,50,species,eucalyptus-punctata
+Eucalyptus racemosa,Narrow-leaved Scribbly Gum,13071.1,37,genus,eucalyptus
+Angophora bakeri,Narrow-leaved Apple,10892.8,19,genus,angophora
+Syncarpia glomulifera,Turpentine,10803.1,48,none,
+Eucalyptus tereticornis,Forest Red Gum,10290.2,29,genus,eucalyptus
+Eucalyptus fibrosa,Red Ironbark,10135.9,13,genus,eucalyptus
+Eucalyptus sieberi,Silvertop Ash,8108.7,32,genus,eucalyptus
+Eucalyptus moluccana,Gum-topped Box,8016.8,11,genus,eucalyptus
+Eucalyptus crebra,Narrow-leaved Red Ironbark,7660.2,22,genus,eucalyptus
+Eucalyptus globoidea,White Stringybark,7006.4,28,genus,eucalyptus
+Eucalyptus eugenioides,Thin-leaved Stringybark,5765.8,36,genus,eucalyptus
+Eucalyptus agglomerata,Blue-leaved Stringybark,5341.4,35,genus,eucalyptus
+Eucalyptus sparsifolia,Narrow-leaved Stringybark,5213.9,36,genus,eucalyptus
+Banksia serrata,Saw Banksia,4988.3,36,genus,banksia
+Eucalyptus pilularis,Blackbutt,4732.1,41,genus,eucalyptus
+Allocasuarina torulosa,Rose Sheoak,4018.3,35,genus,allocasuarina
+Eucalyptus stricta,Blue Mountains Mallee Ash,3746.7,7,genus,eucalyptus
+Ceratopetalum gummiferum,New South Wales Christmas Bush,3543.9,26,none,
+Allocasuarina littoralis,Black Sheoak,3444.0,58,species,allocasuarina-littoralis
+Angophora floribunda,Rough-barked Apple Myrtle,3200.8,42,genus,angophora
+Corymbia eximia,Yellow Bloodwood,2916.8,14,genus,corymbia
+Eucalyptus consideniana,Yertchuk,2494.5,8,genus,eucalyptus
+Eucalyptus oblonga,Stringybark,2223.0,15,genus,eucalyptus
+Eucalyptus amplifolia,Cabbage Gum,2083.4,13,genus,eucalyptus
+Corymbia maculata,Spotted Gum,1865.9,19,species,corymbia-maculata
+Acacia parramattensis,Parramatta Wattle,1841.7,32,genus,acacia
+Notelaea longifolia,Large Mock-olive,1758.6,41,none,
+Acacia decurrens,Early Black-wattle,1744.9,10,genus,acacia
+Eucalyptus deanei,Mountain Blue Gum,1725.7,17,genus,eucalyptus
+Eucalyptus luehmanniana,Yellow Top Mallee Ash,1542.1,6,genus,eucalyptus
+Eucalyptus haemastoma,Scribbly Gum,1434.4,14,genus,eucalyptus
+Ceratopetalum apetalum,Coachwood,1335.7,18,none,
+Eucalyptus saligna,Sydney Blue Gum,1162.7,23,species,eucalyptus-saligna
+Angophora hispida,Dwarf Apple,1127.0,10,genus,angophora
+Avicennia marina,Grey Mangrove,1120.5,7,none,
+Eucalyptus paniculata,Grey Ironbark,1076.8,14,genus,eucalyptus
+Tristaniopsis laurina,Water Gum,955.5,11,species,tristaniopsis-laurina
+Eucalyptus cypellocarpa,Monkey Gum,948.2,20,genus,eucalyptus
+Eucalyptus umbra,Broad-leaved White Mahogany,899.5,12,genus,eucalyptus
+Casuarina glauca,Swamp Oak,839.8,25,species,casuarina-glauca
+Acacia binervia,Coast Myall,821.6,5,genus,acacia
+Doryphora sassafras,Sassafras,821.3,8,none,
+Eucalyptus oreades,Blue Mountains Ash,799.5,11,genus,eucalyptus
+Angophora subvelutina,Broad-leaved Apple,762.5,6,genus,angophora
+Eucalyptus botryoides,Southern Mahogany,749.3,31,species,eucalyptus-botryoides
+Eucalyptus apiculata,Narrow Leaved Mallee Ash,692.7,4,genus,eucalyptus
+Casuarina cunninghamiana,River She-oak,629.5,11,species,casuarina-cunninghamiana
+Eucalyptus elata,River Peppermint,611.0,11,genus,eucalyptus
+Eucalyptus rossii,Inland Scribbly Gum,606.5,8,genus,eucalyptus
+Eucalyptus sideroxylon,Mugga Ironbark,575.2,5,species,eucalyptus-sideroxylon
+Tristaniopsis collina,Mountain Water Gum,560.6,7,genus,tristaniopsis
+Eucalyptus radiata,Narrow-leaf Peppermint,544.9,14,genus,eucalyptus
+Eucalyptus parramattensis,Parramatta Red Gum,531.1,4,genus,eucalyptus
+Eucalyptus baueriana,Blue Box,469.9,3,genus,eucalyptus
+Eucalyptus ligustrina,Privet-leaved Stringybark,433.3,5,genus,eucalyptus
+Eucalyptus beyeriana,,428.3,5,genus,eucalyptus
+Eucalyptus capitellata,Brown Stringybark,384.7,4,genus,eucalyptus
+Eucalyptus squamosa,Scaly Bark,378.7,4,genus,eucalyptus
+Eucalyptus hypostomatica,Pokolbin Box,366.6,5,genus,eucalyptus
+Eucalyptus smithii,Ironbark Peppermint,336.3,4,genus,eucalyptus
+Syzygium smithii,Lilly Pilly,335.8,24,species,syzygium-smithii
+Clerodendrum tomentosum,Hairy Clerodendrum,315.9,20,none,
+Acacia elata,Cedar Wattle,306.7,8,genus,acacia
+Eucalyptus microcorys,Tallowwood,294.7,5,species,eucalyptus-microcorys
+Banksia aemula,Wallum Banksia,290.7,8,genus,banksia
+Eucalyptus robusta,Swamp Mahogany,290.0,15,species,eucalyptus-robusta
+Ficus rubiginosa,Port Jackson Fig,281.8,12,species,ficus-rubiginosa
+Eucalyptus longifolia,Woollybutt,267.5,9,genus,eucalyptus
+Eucalyptus resinifera,Red Mahogany,258.9,12,genus,eucalyptus
+Eucalyptus multicaulis,Whipstick Ash,253.0,4,genus,eucalyptus
+Eucalyptus youmanii,Youman's Stringybark,246.4,2,genus,eucalyptus
+Glochidion ferdinandi,Cheese Tree,230.8,34,species,glochidion-ferdinandi
+Eucalyptus acmenoides,White Mahogany,196.7,5,genus,eucalyptus
+Eucalyptus mannifera,Brittle Gum,193.7,14,species,eucalyptus-mannifera
+Eucalyptus tenella,Stringybark,179.8,1,genus,eucalyptus
+Alphitonia excelsa,Red Ash,176.9,14,none,
+Eucalyptus blaxlandii,Blaxland's Stringybark,171.3,12,genus,eucalyptus
+Eucalyptus melliodora,Yellow Box,166.2,9,species,eucalyptus-melliodora
+Banksia integrifolia,Coastal Banksia,152.1,25,species,banksia-integrifolia
+Eucalyptus burgessiana,Faulconbridge Mallee Ash,139.6,2,genus,eucalyptus
+Eucalyptus gregsoniana,Wolgan Snow Gum,126.8,3,genus,eucalyptus
+Toona ciliata,Australian Red Cedar,121.8,2,none,
+Eucalyptus camfieldii,Camfield's Stringybark,110.7,4,genus,eucalyptus
+Eucalyptus scias,Large-fruited Red Mahogany,99.7,3,genus,eucalyptus
+Eucalyptus glaucina,Slaty Red Gum,96.4,2,genus,eucalyptus
+Schizomeria ovata,Crabapple,90.9,6,none,
+Eucalyptus dives,Broad-leaved Peppermint,74.3,9,genus,eucalyptus
+Eucalyptus bosistoana,Coast Grey Box,71.7,3,genus,eucalyptus
+Eucalyptus fastigata,Brown Barrel,61.9,10,genus,eucalyptus
+Brachychiton populneus,Kurrajong,59.0,7,species,brachychiton-populneus
+Acacia melanoxylon,Blackwood,58.9,11,species,acacia-melanoxylon
+Eucalyptus bensonii,Benson's Stringybark,58.0,1,genus,eucalyptus
+Eucalyptus viminalis,Ribbon Gum,55.6,13,species,eucalyptus-viminalis
+Eucalyptus albens,White Box,48.1,3,genus,eucalyptus
+Eucalyptus bakeri,Baker's Mallee,48.0,1,genus,eucalyptus
+Streblus brunonianus,Whalebone Tree,44.4,4,none,
+Livistona australis,Cabbage Tree Palm,42.5,18,species,livistona-australis
+Eucalyptus benthamii,Camden White Gum,41.8,1,genus,eucalyptus
+Cryptocarya glaucescens,Jackwood,38.2,8,none,
+Melia azedarach,White Cedar,33.7,4,species,melia-azedarach
+Eucalyptus siderophloia,Grey Ironbark,30.0,5,genus,eucalyptus
+Cupaniopsis anacardioides,Tuckeroo,28.7,9,species,cupaniopsis-anacardioides
+Melaleuca quinquenervia,Broad-leaved Paperbark,28.4,11,species,melaleuca-quinquenervia
+Eucalyptus notabilis,Mountain Mahogany,28.1,4,genus,eucalyptus
+Eucalyptus quadrangulata,White-topped Box,28.0,3,genus,eucalyptus
+Acacia aulacocarpa,Salwood,27.9,2,genus,acacia
+Corymbia intermedia,Pink Bloodwood,26.3,1,genus,corymbia
+Callitris endlicheri,Black Cypress-pine,19.1,4,genus,callitris
+Ehretia acuminata,Koda,16.9,1,none,
+Brachychiton acerifolius,Illawarra Flame Tree,15.9,1,species,brachychiton-acerifolius
+Grevillea robusta,Silky Oak,14.9,1,species,grevillea-robusta
+Baloghia inophylla,Brush Bloodwood,14.2,1,none,
+Callitris muelleri,Cypress Pine,10.7,1,genus,callitris
+Acacia binervata,Two-veined Hickory,9.7,7,genus,acacia
+Allocasuarina verticillata,Drooping Sheoak,7.6,3,species,allocasuarina-verticillata
+Cryptocarya microneura,Murrogun,7.3,4,none,
+Daphnandra micrantha,Sassafras,7.1,1,none,
+Euroschinus falcata,Ribbonwood,5.9,4,none,
+Auranticarpa rhombifolia,Diamond Pittosporum,5.3,1,none,
+Celtis paniculata,Native Celtis,5.3,1,genus,celtis
+Eucalyptus laevopinea,Silver-top Stringybark,4.3,2,genus,eucalyptus
+Eucalyptus carnea,Thick-leaved Mahogany,4.3,1,genus,eucalyptus
+Guioa semiglauca,Guioa,3.8,5,none,
+Acacia dealbata,Silver Wattle,3.4,6,species,acacia-dealbata
+Eucalyptus nobilis,Forest Ribbon Gum,2.7,2,genus,eucalyptus
+Scolopia braunii,Flintwood,2.4,2,none,
+Callitris rhomboidea,Port Jackson Pine,2.3,2,genus,callitris
+Eucalyptus globulus,Tasmanian Blue Gum,2.2,2,genus,eucalyptus
+Lophostemon suaveolens,Swamp Box,2.0,4,genus,lophostemon
+Hedycarya angustifolia,Native Mulberry,1.7,2,none,
+Eucalyptus blakelyi,Blakely's Red Gum,1.7,5,genus,eucalyptus
+Eucryphia moorei,Pinkwood,1.4,1,none,
+Eucalyptus grandis,Rose Gum,1.4,2,genus,eucalyptus
+Eucalyptus dealbata,Tumble-down Red Gum,1.1,2,genus,eucalyptus
+Planchonella australis,Black Apple,1.0,3,none,
+Eucalyptus michaeliana,Brittle Gum,1.0,2,genus,eucalyptus
+Eucalyptus dalrympleana,Mountain Gum,0.9,9,genus,eucalyptus
+Eucalyptus pauciflora,White Sally,0.8,7,genus,eucalyptus
+Acacia cheelii,Motherumbah,0.7,1,genus,acacia
+Eucalyptus caleyi,Caleys Ironbark,0.6,1,genus,eucalyptus
+Eucalyptus camphora,Broad-leaved Sally,0.6,2,genus,eucalyptus
+Polyosma cunninghamii,Featherwood,0.6,1,none,
+Citronella moorei,Churnwood,0.5,1,none,
+Eucalyptus bridgesiana,Apple Box,0.3,5,genus,eucalyptus
+Archontophoenix cunninghamiana,Bangalow Palm,0.3,1,genus,archontophoenix
+Eucalyptus nova-anglica,New England Peppermint,0.3,1,genus,eucalyptus
+Eucalyptus caliginosa,Broad-leaved Stringybark,0.3,1,genus,eucalyptus
+Neolitsea dealbata,Hairy-leaved Bolly Gum,0.3,2,none,
+Eucalyptus macrorhyncha,Red Stringybark,0.2,6,genus,eucalyptus
+Notelaea microcarpa,Native Olive,0.2,1,none,
+Endiandra sieberi,Hard Corkwood,0.2,3,none,
+Eucalyptus baxteri,Brown Stringybark,0.2,1,genus,eucalyptus
+Jagera pseudorhus,Foambark Tree,0.1,1,none,
+Corymbia tessellaris,Carbeen,0.1,1,genus,corymbia
+Ficus watkinsiana,Strangling Fig,0.1,1,genus,ficus
+Callitris glaucophylla,White Cypress-pine,0.1,2,genus,callitris
+Argyrodendron trifoliolatum,Booyong,0.1,1,none,
+Elaeocarpus kirtonii,Silver Quandong,0.1,1,genus,elaeocarpus
+Eucalyptus elliptica,Bendemeer White Gum,0.1,1,genus,eucalyptus
+Eucalyptus nicholii,Willow Leaf Peppermint,0.1,1,species,eucalyptus-nicholii
+Eucalyptus obliqua,Messmate Stringybark,0.1,2,genus,eucalyptus
+Eucalyptus rubida,Candlebark,0.1,5,genus,eucalyptus
+Eucalyptus nortonii,Large-flowered Bundy,0.1,2,genus,eucalyptus
+Gmelina leichhardtii,White Beech,0.1,1,none,
+Acacia prominens,Gosford Wattle,0.1,2,genus,acacia
+Ficus fraseri,Sandpaper Fig,0.1,2,genus,ficus
+Ficus obliqua,Small-leaved Fig,0.1,1,genus,ficus
+Endiandra floydii,Crystal Creek Walnut,0.1,1,none,
+Polyscias elegans,Celery Wood,0.1,1,none,
+Quintinia sieberi,Possumwood,0.1,1,none,
+Eucalyptus canaliculata,Large-fruited Grey Gum,0.0,1,genus,eucalyptus
+Syzygium hemilamprum,Broad-leaved Lilly Pilly,0.0,1,genus,syzygium
+Eucalyptus polyanthemos,Red Box,0.0,2,species,eucalyptus-polyanthemos
+Bruguiera gymnorhiza,Black Mangrove,0.0,1,none,
+Mischocarpus pyriformis,Yellow Pear-fruit,0.0,2,none,
+Sarcopteryx stipata,Steelwood,0.0,1,none,
+Alstonia constricta,Quinine Bush,0.0,1,none,
+Sloanea australis,Maiden's Blush,0.0,1,none,
+Acronychia wilcoxiana,Silver Aspen,0.0,1,none,
+Dysoxylum fraserianum,Rosewood,0.0,1,none,
+Castanospora alphandii,Brown Tamarind,0.0,1,none,
+Trochocarpa laurina,Tree Heath,0.0,2,none,
+Cleistanthus cunninghamii,Cleistanthus,0.0,1,none,
+Acacia maidenii,Maiden's Wattle,0.0,3,genus,acacia
+Croton insularis,Silver Croton,0.0,1,none,
+Beilschmiedia elliptica,Grey Walnut,0.0,1,none,
+Sloanea woollsii,Yellow Carabeen,0.0,1,none,
+Eucalyptus goniocalyx,Bundy,0.0,3,genus,eucalyptus
+Eucalyptus muelleriana,Yellow Stringybark,0.0,3,genus,eucalyptus
+Eucalyptus imitans,Illawarra Stringybark,0.0,1,genus,eucalyptus
+Cyclophyllum longipetalum,Coast Canthium,0.0,1,none,
+Eucalyptus cinerea,Argyle Apple,0.0,2,genus,eucalyptus
+Acacia doratoxylon,Currawang,0.0,1,genus,acacia
+Eucalyptus angophoroides,Apple-topped Gum,0.0,1,genus,eucalyptus
+Acacia hamiltoniana,Hamilton's Wattle,0.0,1,genus,acacia
+Eucalyptus aggregata,Black Gum,0.0,1,genus,eucalyptus
+Eucalyptus dawsonii,Slaty Gum,0.0,1,genus,eucalyptus
+Eucalyptus macarthurii,Camden Woollybutt,0.0,2,genus,eucalyptus
+Eucalyptus microcarpa,Grey Box,0.0,1,species,eucalyptus-microcarpa
+Eucalyptus ovata,Swamp Gum,0.0,2,genus,eucalyptus
+Eucalyptus stellulata,Black Sally,0.0,1,genus,eucalyptus
+Lophostemon confertus,Brush Box,0.0,1,species,lophostemon-confertus
