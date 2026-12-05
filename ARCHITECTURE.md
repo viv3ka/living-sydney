@@ -67,7 +67,7 @@ Metal drivers and cost a factor of ten. Normals come from screen-space derivativ
   skyline never collapses to boxes. LRU eviction under a byte budget.
 - **trees**: instanced, one crown mesh and a trunk, two levels of detail. A tree with a trait row (its taxon's, or one the city's
   default mix gives it by where it stands, `season.mix` in `shared/cities/<id>.json`) is drawn from that row: crown form, leaf,
-  bark, the months it stands bare, flowers and turns, read from a small texture the page fills from the date (`species.ts`). A
+  bark, the months it stands bare or, semi-deciduous, only thins, flowers and turns, read from a small texture the page fills from the date (`species.ts`). A
   city with no `season` draws every tree as Boston's always were: deciduous on one northern curve but a hashed seventh of
   conifers. In a city with a season of its own, a tile baked before trees had kinds draws that way too, but in leaf all year. A
   click on a tree names it and says how that is known, from the tile and `trees.json` alone.
