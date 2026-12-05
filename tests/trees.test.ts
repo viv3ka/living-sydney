@@ -7,7 +7,7 @@ import { season } from '../web/src/engine/sky.ts';
 import { pageTable } from '../web/src/engine/trait-table.ts';
 import { CITY } from '../shared/city.ts';
 import * as THREE from 'three';
-import { treeGeometry } from '../web/src/engine/trees.ts';
+import { treeGeometry, treeMaterial } from '../web/src/engine/trees.ts';
 
 // The fixture tile was written by the bake's own codec (tools/bake/test_trees.py --write) from the fixture of the tree hook
 // (tools/bake/trees_fixture.py); expected.json is what the bake put in, trees.json the lists it wrote beside it.
@@ -153,6 +153,30 @@ describe('seasons of each tree', () => {
     expect(BLOSSOM.some.far, 'a tree in flower from afar: a tint, never another colour').toBeLessThanOrEqual(0.1); expect(BLOSSOM.mass.far).toBeGreaterThan(0.8);
     const sp = new Species(true); sp.set({ rows: [gum, jac] }, null); const d = sp.tex.image.data as Float32Array;
     expect([d[(2 * 5 + 3) * 4 + 3], d[(3 * 5 + 3) * 4 + 3]], 'the texture says which rows are a mass').toEqual([0, 1]);
+  });
+  it('tints a tree in flower from afar a tenth of the way as the eye sees it, and thins its dots to that light as they blur', () => {
+    const fs = treeMaterial.fragmentShader, lin = (h: string) => [16, 8, 0].map((s) => Math.pow(((parseInt(h.slice(1), 16) >> s) & 255) / 255, 2.2));
+    expect(fs, 'a mass (a jacaranda, a flame tree) is drawn as it was').toContain('on=step(h21(floor(vLp.xy*13.+vLp.z*7.)+vR*53.),nr);\n      g=mix(g,vFlower.rgb,mix(on*.92,fr,smoothstep(.04,.2,px)));');
+    // any other: a dot is a ball of radius √.14 in each lit cell, mixed .92 to the flower's colour; on the crown's faces it
+    // covers the share of its cell the ball fills, so the dots' light is BLOSSOM.dot of the flower's for each unit of p
+    expect(fs).toContain('step(dot(cf,cf),.14)'); expect(fs).toContain('mix(g,vFlower.rgb,on*.92)');
+    expect((4 / 3) * Math.PI * 0.14 ** 1.5 * 0.92).toBeCloseTo(BLOSSOM.dot, 2);
+    const near = BLOSSOM.some.near * 3 * BLOSSOM.dot;   // the dots' light up close at full bloom: about a tenth of the flower's
+    expect(near).toBeGreaterThan(0.08); expect(near).toBeLessThan(0.12);
+    // the tint from afar, a tenth of the way in display values, and k, the share of the flower's light it adds, as trees.ts has
+    // them: for a cream flower over a crown's green, a tenth as seen is 3 to 7% of the light, not 10%
+    const ks: number[] = [];
+    for (const r of table.rows!) {
+      if (!r?.flower?.colour || r.flower.show === 'mass') continue;
+      const g = foliage(r.foliage), f = lin(r.flower.colour), d = f.map((x, i) => x - g[i]);
+      const far = g.map((x, i) => Math.pow(x ** (1 / 2.2) + (f[i] ** (1 / 2.2) - x ** (1 / 2.2)) * BLOSSOM.some.far, 2.2));
+      const k = Math.max(0, far.reduce((s, x, i) => s + (x - g[i]) * d[i], 0) / Math.max(d.reduce((s, x) => s + x * x, 0), 1e-6));
+      ks.push(k); if (r.flower.colour.toLowerCase() === '#f4f1e8') { expect(k, r.key).toBeGreaterThan(0.025); expect(k, r.key).toBeLessThan(0.07); }
+    }
+    expect(ks.length).toBeGreaterThan(30);
+    // and the dots up close carry at least that light (the shader holds k to it in any case), so as they thin toward a pixel and
+    // the tint takes over, the crown never reads paler in the middle distance than from afar
+    expect(ks.filter((k) => k > near)).toEqual([]);
   });
   it('thins a semi-deciduous crown in its months without baring it, after its autumn turn', () => {
     // a row of our own, in the shape S proposed for the Chinese elm, until the table has such rows

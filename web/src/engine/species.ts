@@ -96,8 +96,11 @@ export function monthPos(ms: number): number {
 /** How much of a crown its blossom colours, by the contract's `flower.show`. `near` is the share of the crown's clusters in
  *  flower up close at full bloom, `far` how far the whole crown's colour moves toward the flower's from a distance. Only a
  *  `mass` (a jacaranda) turns a crown its flower's colour; any other flowering tree shows flecks up close and from afar is
- *  tinted a tenth at most, never enough to read as another tree: a gum in flower does not turn white across a park. */
-export const BLOSSOM = { mass: { near: 1, far: 0.92 }, some: { near: 0.16, far: 0.1 } } as const;
+ *  tinted a tenth at most, never enough to read as another tree: a gum in flower does not turn white across a park.
+ *  For `some`, `near` 0.16 draws a dot in 0.48 of the crown's cells, which covers about a tenth of it, and `far` is a tenth of
+ *  the way as the eye sees it, in display values, not in light (trees.ts). `dot` is the share of the flower's light a crown's
+ *  dots give for each unit of that 0.48: each dot covers 0.217 of its cell's face, mixed 0.92 to the flower's colour. */
+export const BLOSSOM = { mass: { near: 1, far: 0.92 }, some: { near: 0.16, far: 0.1 }, dot: 0.2 } as const;
 export const isMass = (r: TraitRow) => r.flower?.show === 'mass';
 
 /** How much of its leaf a semi-deciduous crown (the contract's `semi`) loses at the depth of its months, 0 to 1. No source gives
