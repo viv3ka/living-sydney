@@ -230,8 +230,8 @@ either state.
 
 ## Workstreams
 
-Four waves. A wave starts when the one before has finished and been checked. Each lettered workstream is one session's
-job, in its own worktree, cut from the branch named.
+Three waves, with integration and deploying alongside them. A wave starts when what it needs has finished and been
+checked. Each lettered workstream is one session's job, in its own worktree, cut from this branch.
 
 ### Wave 1
 
@@ -250,8 +250,8 @@ job, in its own worktree, cut from the branch named.
 - The right-whale rule switched off outside Boston.
 - Decision 4 applied to what already runs: the `inaturalist` and `sea-mammals` adapters ask only for records under CC0 or
   CC BY (`license=cc0,cc-by`), and one function says whether a record's licence admits it, for B, C and D to use on
-  iNaturalist's and the Atlas's records. This thins a layer both live cities show, on purpose; it is named in the hand-over
-  for the go-ahead to deploy.
+  iNaturalist's and the Atlas's records. This thins a layer both live cities show, on purpose; it is named in the hand-over,
+  and Viveka is told before it is deployed.
 - Done when both cities typecheck and pass their tests, each loads exactly what it loaded before, and
   `docs/natural-world/handoff-groundwork.md` names the kinds, layers, paths and the guard for the others to use.
 
@@ -435,10 +435,22 @@ and Christmas-beetle nights, Melbourne's frog choruses, fungi after autumn rain,
 browner than usual (needs E), the sea greener than usual, oyster zones shut after rain. Each marked inferred or correlation
 with what it rests on, at the certainty the report gives it; the rules the report rejects stay out.
 
-### Wave 4 (integration, with Viveka's go-ahead)
+### Integration and deploying, piece by piece
 
-Merge into `sydney`, run both cities' tests, bake both, look at each in a browser in summer and in a July preview, pack the
-cities, then deploy. Each city is checked before and after.
+Viveka gave two standing permissions on 5 December 2026, to the orchestrating session and not to the workstreams: to merge
+each workstream's branch into this branch once it has been checked, and to deploy when something is ready. So there is no
+single last wave. A piece is deployed when it stands on its own; the first is expected to be each city's own seasons (no
+rebake needed), and the second Melbourne's trees.
+
+Checked means: the handoff read against the diff, the contract kept, typecheck and the tests of both cities passing, and
+what the handoff claims seen again by the orchestrating session.
+
+Ready to deploy means, further: this branch brought up to date with `sydney`; each city the piece touches looked at in a
+browser, in summer and in a July preview; and, where tiles changed, the city rebaked, compared with its last bake so that
+only what was meant has changed, packed and pinned in `deploy/cities/`. Then this branch is merged into `sydney` in the main
+checkout and `deploy/push.sh living-sydney caddy` is run from there, and each live city is checked before and after. Nothing
+is pushed to GitHub without her word. What a deploy changes that a visitor would notice (the wildlife layer thinned by
+decision 4, say) is told to her before it goes, not after.
 
 ## Rules for every workstream
 
@@ -515,4 +527,5 @@ Letters worth writing, in order of what they would open:
 | ORRCA; Earthcare St Kilda; Redmap | census by site; the penguin count; a current export |
 
 Each report's own section on permissions lists the rest. No session writes to anyone: the letters are Viveka's to send or
-to ask for as drafts. The go-ahead to merge and deploy is asked for at the end.
+to ask for as drafts. The go-ahead to merge and to deploy was given on 5 December 2026, as the section on integration
+records.
