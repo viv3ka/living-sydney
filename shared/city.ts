@@ -95,7 +95,7 @@ export interface City {
     note?: string;
   };
 }
-/** Default mixes of trees by where a tree stands, as the bake records it (tools/bake/trees.py): `any` for a setting without a
+/** Default mixes of trees by where a tree stands, as the bake records it (tools/bake/tree_hook.py): `any` for a setting without a
  *  list of its own, and where the bake recorded none. (A city baked before the bake recorded settings draws as it always did.) */
 export interface TreeMix { any: Record<string, number>; bush?: Record<string, number>; park?: Record<string, number>; street?: Record<string, number> }
 

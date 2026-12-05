@@ -6,6 +6,8 @@ the shape a city's reader returns, to prove the bake before any council's data i
 Each group tries one path: a species with its own trait row (planes on St Kilda Road, jacarandas in the Carlton Gardens), a
 species drawn from its genus's row (river red gums in the Fitzroy Gardens), a species with no row (elms in the Treasury
 Gardens), trees a council lists without a species (Birrarung Marr), and estimated trees from a second source (Yarra Park).
+Their heights are known each of the three ways (hsrc): the planes', figs' and unnamed trees' measured by the council, the
+gums' from the air, the jacarandas', elms' and yellow boxes' estimated.
 """
 import numpy as np
 
@@ -22,15 +24,15 @@ def _patch(c, n, r, seed):
     return c[0] + d * np.sin(a) / 88000, c[1] + d * np.cos(a) / 111000
 
 def TREES(geo, bounds):
-    G = []   # (lon, lat, h, crown, name, common, basis, src)
-    def add(lon, lat, h, crown, name, common, basis, src):
-        n = len(lon); G.append((lon, lat, np.full(n, h, 'f8') if np.isscalar(h) else h, np.full(n, crown, 'f8'), [name] * n, [common] * n, [basis] * n, [src] * n))
+    G = []   # (lon, lat, h, crown, name, common, basis, src, hsrc)
+    def add(lon, lat, h, crown, name, common, basis, src, hsrc=0):
+        n = len(lon); G.append((lon, lat, np.full(n, h, 'f8') if np.isscalar(h) else h, np.full(n, crown, 'f8'), [name] * n, [common] * n, [basis] * n, [src] * n, [hsrc] * n))
     # London planes down both sides of St Kilda Road (lon, lat)
     lo, la = _line((144.96935, -37.8205), (144.97395, -37.8335), 46); add(lo - .00012, la, 21, 15, 'Platanus × hispanica', 'London plane', 2, 0); add(lo + .00012, la, 20, 14, 'Platanus × hispanica', 'London plane', 2, 0)
-    lo, la = _patch((144.9800, -37.8133), 18, 120, 1); add(lo, la, 24, 16, 'Eucalyptus camaldulensis', 'river red gum', 2, 0)
+    lo, la = _patch((144.9800, -37.8133), 18, 120, 1); add(lo, la, 24, 16, 'Eucalyptus camaldulensis', 'river red gum', 2, 0, 1)
     lo, la = _patch((144.9792, -37.8118), 3, 40, 2); add(lo, la, 19, 22, 'Ficus macrophylla', 'Moreton Bay fig', 2, 0)
-    lo, la = _patch((144.9718, -37.8048), 12, 90, 3); add(lo, la, 12, 11, 'Jacaranda mimosifolia', 'jacaranda', 2, 0)
-    lo, la = _patch((144.9760, -37.8142), 8, 60, 4); add(lo, la, 22, float('nan'), 'Ulmus procera', 'English elm', 2, 0)
+    lo, la = _patch((144.9718, -37.8048), 12, 90, 3); add(lo, la, 12, 11, 'Jacaranda mimosifolia', 'jacaranda', 2, 0, 2)
+    lo, la = _patch((144.9760, -37.8142), 8, 60, 4); add(lo, la, 22, float('nan'), 'Ulmus procera', 'English elm', 2, 0, 2)
     lo, la = _patch((144.9742, -37.8188), 5, 40, 5); add(lo, la, 9, float('nan'), '', '', 2, 0)
-    lo, la = _patch((144.9868, -37.8168), 14, 70, 6); add(lo, la, 17, float('nan'), 'Eucalyptus melliodora', 'yellow box', 1, 1)
-    return {k: np.concatenate([np.asarray(g[i], object if i in (4, 5) else 'f8') for g in G]) for i, k in enumerate(('lon', 'lat', 'h', 'crown', 'name', 'common', 'basis', 'src'))}
+    lo, la = _patch((144.9868, -37.8168), 14, 70, 6); add(lo, la, 17, float('nan'), 'Eucalyptus melliodora', 'yellow box', 1, 1, 2)
+    return {k: np.concatenate([np.asarray(g[i], object if i in (4, 5) else 'f8') for g in G]) for i, k in enumerate(('lon', 'lat', 'h', 'crown', 'name', 'common', 'basis', 'src', 'hsrc'))}

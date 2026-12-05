@@ -12,7 +12,7 @@ import { ago, dayKey, fDay, fTime, fWhen, h, safeUrl, svg } from './dom.ts';
 import type { Clock } from './clock.ts';
 import { LIMIT, type Pose } from '../engine/camera.ts';
 import { DisplayOptions } from './options.ts';
-import { SPECIES } from '../engine/species.ts';
+import { SPECIES, heightWords } from '../engine/species.ts';
 
 const I = { search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l4.500 4.500', layers: 'M12 4l8 4.500-8 4.500-8-4.500zM4 13l8 4.500 8-4.500', places: 'M12 21c-4-5-6-8-6-11a6 6 0 1 1 12 0c0 3-2 6-6 11zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4', film: 'M4 6h16v12H4zM8 6v12M16 6v12M4 12h16', pulse: 'M3 12h4l3-7 4 14 3-7h4', x: 'M6 6l12 12M18 6L6 18', play: 'M8 5l11 7-11 7z', pause: 'M8 5v14M16 5v14', follow: 'M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0M12 3v4M12 17v4M3 12h4M17 12h4', feed: 'M4 6h16M4 12h16M4 18h10', moon: 'M19 14a8 8 0 1 1-9-9 6.500 6.500 0 0 0 9 9z', bell: 'M6 16V11a6 6 0 1 1 12 0v5l1.500 2h-15zM10 20.500h4', info: 'M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 11v5M12 8v.1', cog: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 9.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM8 19.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5' };
 export interface Poi { n: string; k: string; x: number; z: number; w: number }
@@ -94,7 +94,7 @@ export class App {
   private tree(s: Extract<Sel, { t: 'tree' }>): (Node | null)[] {
     const d = SPECIES.describe(s.taxon, s.q, s.h, s.crown);
     return [h('p', { class: 'kick' }, this.hoodAt(s.x, s.z) ?? 'Tree'), h('h2', {}, d.title), d.sci ? h('p', { class: 'detail' }, h('i', {}, d.sci)) : null, h('p', { class: 'detail' }, d.detail),
-      h('dl', {}, ...([this.row('Height', d.height ? `about ${fHeight(d.height)}` : null), this.row('Crown', d.crown ? `${fHeight(d.crown)} across` : null)].filter(Boolean) as Node[])),
+      h('dl', {}, ...([this.row('Height', heightWords(d, fHeight)), this.row('Crown', d.crown ? `${fHeight(d.crown)} across` : null)].filter(Boolean) as Node[])),
       h('p', { class: 'prov' + (d.basis !== 'observed' ? ' soft' : '') }, h('b', {}, BASIS[d.basis]), d.source ? ` · ${d.source}` : '')];
   }
   private async extra(s: Sel) {

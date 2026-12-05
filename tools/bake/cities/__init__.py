@@ -34,7 +34,7 @@ terrain is optional: a city without an official 3D model, LiDAR heights or trans
   TREE_SOURCES    optional [{id, name, asof, licence}]: where the city's own trees come from; `id` is the registry's. A tree
                   panel reads `name` in a sentence ("From the City of Melbourne's tree inventory, as of 2025"; "Probably a
                   yellow box, estimated from the State Vegetation Type Map; not surveyed"), and puts "the" before a name that
-                  begins City, Shire, Town, Municipality, Borough, State, National, Victorian or NSW, or ends "map". Up to 4,095.
+                  begins City, Shire, Town, Municipality, Borough, State, National, Victorian or NSW, or ends "map". Up to 1,023.
   TREES           optional fn(geo, (south, west, north, east)) -> dict of equal-length sequences, one entry per tree:
                     lon, lat   WGS84 degrees
                     h          height in metres, always a number (estimate it where the source gives none)
@@ -43,10 +43,14 @@ terrain is optional: a city without an official 3D model, LiDAR heights or trans
                     common     its common name, or ''
                     basis      2 observed (an inventory), 1 estimated (a vegetation map), 0 representative; or those words
                     src        the index of its source in TREE_SOURCES, from 0
+                    hsrc       optional: how its height is known. 0 its source measured it (a number, or the middle of a
+                               class); 1 another survey measured that tree (an aerial LiDAR point); 2 estimated (an
+                               equation, a fit or a median). Left out, every height is taken as its source's own. The panel
+                               shows a 1 as measured from the air and never shows a 2 as a measurement.
                   `geo` is the city's input folder (.geo/<id>, or the BAKE_BOX one), so a reader finds its MISC files in
                   geo + '/misc'. The bake places these trees first and keeps them ahead of its own under a tile's cap,
                   drops a tree of its own within 4 m of one, numbers their taxa and resolves each to a row of the trait
                   table (shared/nature/trees.json: its species' row, else its genus's, else none), and writes the sources and
-                  taxa into the baked city as trees.json. tools/bake/trees.py does the work; tools/bake/trees_fixture.py is an
+                  taxa into the baked city as trees.json. tools/bake/tree_hook.py does the work; tools/bake/trees_fixture.py is an
                   example, and BAKE_TREES=trees_fixture bakes with it in place of the city's own.
 """

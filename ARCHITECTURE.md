@@ -39,10 +39,11 @@ Terrarium is optional there, so Sydney bakes without Boston's 3D model, LiDAR an
      without LiDAR OpenStreetMap's mapped trees and a scatter by land use; a city's own trees first, below) and street lamps
 
    A tree is four int16 in section `t`: east, ground and south in sixteenths of a metre, height in tenths. Three optional sections
-   beside it say, tree by tree, what it is and how that is known (`tools/bake/trees.py`): `k` (u16) its taxon, an index into the
-   baked city's `trees.json`; `q` (u16) its source in bits 0-11 (an index into `trees.json`'s sources), its basis in bits 12-13
-   (0 representative, 1 estimated, 2 observed) and where it stands in bits 14-15 (bush, park, street), for the city's default
-   mix; `c` (u8) its crown's width in half metres. A section of zeros is left out, but every tree tile baked since has `q`. A city's rules may hand the bake trees of their
+   beside it say, tree by tree, what it is and how that is known (`tools/bake/tree_hook.py`): `k` (u16) its taxon, an index into the
+   baked city's `trees.json`; `q` (u16) its source in bits 0-9 (an index into `trees.json`'s sources), how its height is known
+   in bits 10-11 (0 its source measured it, 1 another survey did from the air, 2 estimated; the panel never shows an estimate
+   as a measurement), its basis in bits 12-13 (0 representative, 1 estimated, 2 observed) and where it stands in bits 14-15
+   (bush, park, street), for the city's default mix; `c` (u8) its crown's width in half metres. A section of zeros is left out, but every tree tile baked since has `q`. A city's rules may hand the bake trees of their
    own (`TREES`, `TREE_SOURCES`, `tools/bake/cities/__init__.py`): those are placed first, kept ahead of the bake's own under a
    tile's cap of 5,200, and a tree of the bake's own within 4 m of one is dropped. `trees.json` (which `meta.json`'s `trees` says is there) lists the sources and the taxa,
    each taxon with the key of its row in the trait table (`shared/nature/trees.json`): its species' row, else its genus's, else

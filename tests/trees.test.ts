@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { decodeTile } from '../web/src/engine/codec.ts';
-import { BLOSSOM, FOLIAGE_PULL, Species, foliage, keyOf, loadSpecies, look, monthPos, monthsOf, within, type TraitRow, type TraitTable, type TreesFile } from '../web/src/engine/species.ts';
+import { BLOSSOM, FOLIAGE_PULL, Species, foliage, heightWords, keyOf, loadSpecies, look, monthPos, monthsOf, within, type TraitRow, type TraitTable, type TreesFile } from '../web/src/engine/species.ts';
 import { season } from '../web/src/engine/sky.ts';
 import { pageTable } from '../web/src/engine/trait-table.ts';
 import { CITY } from '../shared/city.ts';
@@ -22,6 +22,9 @@ describe('tree tiles', () => {
     for (const k of ['t', 'l', 'k', 'q', 'c']) expect(Array.from(tile.s[k]), k).toEqual(expected[k]);
     expect(tile.s.k).toBeInstanceOf(Uint16Array); expect(tile.s.q).toBeInstanceOf(Uint16Array); expect(tile.s.c).toBeInstanceOf(Uint8Array);
     const q = Array.from(tile.s.q as Uint16Array); expect(new Set(q.map((v) => (v >> 12) & 3))).toEqual(new Set([0, 1, 2]));
+    // how each height is known, by taxon as the fixture gives it: the planes' measured, the gums' from the air, the elms' estimated
+    const k = Array.from(tile.s.k as Uint16Array), by = (n: string) => new Set(q.filter((_, i) => file.taxa[k[i]]?.n === n).map((v) => (v >> 10) & 3));
+    expect(by('Platanus × hispanica')).toEqual(new Set([0])); expect(by('Eucalyptus camaldulensis')).toEqual(new Set([1])); expect(by('Ulmus procera')).toEqual(new Set([2]));
   });
   it('draw each tree from its row, its genus\'s row or the city\'s mix, and tell the panel what it is', () => {
     const sp = new Species(true); sp.set(table, file);
@@ -41,6 +44,14 @@ describe('tree tiles', () => {
     expect(sp.describe(0, obs(1), 9, 0)).toMatchObject({ title: 'Tree', detail: 'Listed in Fixture Council’s tree inventory, as of 2026, which does not give its species.' });
     expect(sp.describe(box, est(2), 17, 0)).toMatchObject({ title: 'Yellow box', basis: 'estimated', detail: 'Probably a yellow box, estimated from the fixture vegetation map; not surveyed.' });
     const rep = sp.describe(0, 3 << 14, 11, 0); expect(rep).toMatchObject({ title: 'Tree', basis: 'representative', source: null, height: null }); expect(rep.detail).toMatch(/not a surveyed tree/);
+    // the height line: the council's measurement as it is, another survey's as from the air, an estimate never as a measurement
+    const gum = file.taxa.findIndex((t) => t?.n === 'Eucalyptus camaldulensis');
+    expect(heightWords(sp.describe(plane, obs(1), 21, 15))).toBe('about 21 m');
+    expect(heightWords(sp.describe(gum, obs(1) | (1 << 10), 24, 16))).toBe('about 24 m, measured from the air');
+    expect(heightWords(sp.describe(elm, obs(1) | (2 << 10), 22, 0))).toBe('not measured; drawn at about 22 m');
+    expect(heightWords(sp.describe(box, est(2) | (2 << 10), 17, 0))).toBe('not measured; drawn at about 17 m');
+    expect(heightWords(rep)).toBeNull(); expect(heightWords(sp.describe(0, 3 << 14 | (2 << 10), 11, 0))).toBeNull();
+    expect(sp.describe(plane, obs(1), 21, 15).heightBy, 'a tile baked before hsrc: the source\'s own').toBe('source');
   });
   it('draw a city baked before trees had kinds as it always was, and a city without a season as Boston\'s trees', () => {
     const t = Int16Array.from(expected.t), sp = new Species(true); sp.set(table, null);
