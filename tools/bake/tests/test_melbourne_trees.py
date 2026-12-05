@@ -173,7 +173,11 @@ class Readers(unittest.TestCase):
         self.assertEqual(binomial(a.spelling), 'Fraxinus angustifolia')
 
     def test_every_council_has_a_reader_and_a_file(self):
-        self.assertEqual(len(mt.TREE_SOURCES), 10)
+        self.assertEqual(len(mt.COUNCILS), 10)
+        # the councils first, so their trees keep their source numbers; Vicmap's aerial survey after them
+        self.assertEqual([s['id'] for s in mt.TREE_SOURCES[:10]], [c[0] for c in mt.COUNCILS])
+        self.assertEqual((len(mt.TREE_SOURCES), mt.AERIAL, mt.TREE_SOURCES[10]['id'], mt.TREE_SOURCES[10]['kind']), (11, 10, 'vicmap-tree-urban', 'aerial'))
+        self.assertNotIn('kind', mt.TREE_SOURCES[0])   # an inventory is the default
         for sid, name, asof, lic, parts in mt.COUNCILS:
             self.assertTrue(asof[:4].isdigit() and lic.startswith('CC BY'), sid)
             for f, _, fn in parts: self.assertIn(f, mt.FILES)

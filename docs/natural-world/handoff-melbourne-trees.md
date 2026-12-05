@@ -418,7 +418,7 @@ October 2018, its canopy radius, and a flag for dense canopy. The layer was made
 description gives the model's accuracy as 78% (F1) and says it misses trees in dense, overlapping canopy.
 
 **Licence.** CC BY 4.0, as Vicmap's data generally is (images, branding and third parties' content excepted): it fits
-decision 4. The attribution wording Vicmap asks for was not read.
+decision 4. The attribution wording Vicmap asks for was not read (it has been since: `handoff-vicmap-aerial.md`).
 
 **What it measures.** Real positions and measured heights for every tree big enough to see from the air, in gardens as
 well as streets: the ten councils' trees inside the map come to about a tenth of Vicmap's count there. In the 1,968 cells
@@ -858,3 +858,9 @@ are the same. 375 tiles are at the cap, as before.
   Cedar" over *Melia* (Berwick), "Kurrajong" over *Brachychiton* (Parkville).
 
 Nothing looks wrong.
+
+## The whole layer, as an aerial survey (5 December 2026)
+
+Viveka approved the download, and the whole layer over the map was fetched and read as the contract's aerial survey, with
+`TREE_COVER` for where it reaches: `docs/natural-world/handoff-vicmap-aerial.md`. The councils' trees, their heights
+included, are unchanged by it; Vicmap is the eleventh source in `TREE_SOURCES`, after the ten councils.
