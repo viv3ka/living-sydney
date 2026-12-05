@@ -138,19 +138,25 @@ log('roads', len(ROADS), 'rails', len(RAILS))
 
 # Without LiDAR a deck's height comes from what it crosses, and near the city's listed high crossings from that list
 DECKS = [(*(float(v) for v in fwd(lon, lat)), r, z) for lat, lon, r, z in getattr(C, 'DECKS', [])]
-def deck_guess(g, p, zg):
+# A listed crossing lifts its carriageways and its rails, and a path only if it runs with them somewhere: the walkway and the
+# cycleway on the deck, and their ramps. Any other path inside the circle is at the crossing's foot: under the Harbour Bridge
+# the Milsons Point wharf gangways and Luna Park's boardwalk and service bridge stood 53 m up on poles. In Sydney's three
+# crossings every path on a deck comes within 30 m of a carriageway and no other comes within 48 m (5 December 2026).
+DECK_WAYS = STRtree([r[0] for r in ROADS if r[4] and r[1] <= 5] + [r[0] for r in RAILS if r[2]])
+def deck_guess(g, p, zg, path=False):
     over = any(ROADS[k][1] <= 6 and not ROADS[k][4] for k in rd_tree.query(g, predicate='crosses')) or any(not RAILS[k][2] for k in rl_tree.query(g, predicate='crosses'))
     wet = len(wt_tree.query(g, predicate='intersects')) + len(oc_tree.query(g, predicate='intersects')) > 0
     h = np.full(len(p), 6.5 if over else 5.0 if wet else min(6.5, 0.1 * g.length))
+    if path and not len(DECK_WAYS.query(g.buffer(40), predicate='intersects')): return h
     for cx, cn, r, z in DECKS:
         w = np.clip((r - np.hypot(p[:, 0] - cx, p[:, 1] - cn)) / (0.35 * r), 0, 1); h = np.maximum(h, w * (z - zg))
     return h
 # bridge deck profiles: LiDAR first returns over decks, median filtered, tied to neighbours
-def profile(g, br):
+def profile(g, br, path=False):
     ll = g.length; m = max(2, int(math.ceil(ll / 8)) + 1); s = np.linspace(0, ll, m)
     p = shapely.get_coordinates(shapely.line_interpolate_point(g, s)); z = height(p[:, 0], p[:, 1])
     if not br: return s, p, z
-    if not HAS_HAG: return s, p, z + deck_guess(g, p, z)
+    if not HAS_HAG: return s, p, z + deck_guess(g, p, z, path)
     d = (p[min(1, m - 1)] - p[0]) if m < 3 else np.gradient(p, axis=0); d = np.broadcast_to(d, p.shape); nn = np.linalg.norm(d, axis=1, keepdims=True) + 1e-9
     o = np.column_stack([-d[:, 1], d[:, 0]]) / nn
     S = np.stack([hag_at(p[:, 0] + o[:, 0] * k, p[:, 1] + o[:, 1] * k) for k in (-3, -1.5, 0, 1.5, 3)])
@@ -171,7 +177,7 @@ PROF = {}
 def key(c): return (round(c[0] * 4), round(c[1] * 4))
 for tag, idxs, arr in (('r', BR, ROADS), ('t', BRR, RAILS)):
     for i in idxs:
-        s, p, z = profile(arr[i][0], True); PROF[(tag, i)] = [s, p, z]
+        s, p, z = profile(arr[i][0], True, tag == 'r' and arr[i][1] >= 6); PROF[(tag, i)] = [s, p, z]
         NODES[key(p[0])].append((tag, i, 0)); NODES[key(p[-1])].append((tag, i, -1))
 # reconcile heights at shared nodes; where a bridge meets the ground, meet the ground
 ground_nodes = set()

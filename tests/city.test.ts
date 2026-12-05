@@ -110,6 +110,13 @@ describe.runIf(baked && CITY.id === 'sydney')('Sydney\'s baked city', () => {
   it.skipIf(!luna)('paints Luna Park: the face between its 26 m towers and the 35 m wheel behind, in their own colours, lit at night', () => {
     expect(luna!.rise).toBeGreaterThan(33); expect(luna!.rise).toBeLessThan(40); expect(luna!.paint).toBeGreaterThan(4000); expect(luna!.lit).toBeGreaterThan(500); expect(luna!.other).toBe(0);
   });
+  it('raises the Harbour Bridge\'s deck and leaves the paths at its foot by the water: Luna Park\'s boardwalk and the Milsons Point wharf gangways', () => {
+    // bridge decks are a ground tile's `s` mesh; this tile's centre is 500 m east and 2,500 m north of the map's origin. Every
+    // bridge within 620 m of the span's middle was once lifted toward the deck, which stood these paths on poles 53 m high
+    const z = gunzipSync(readFileSync(city + '/g/0_2.bin.gz')), { s } = decodeTile(z.buffer.slice(z.byteOffset, z.byteOffset + z.byteLength) as ArrayBuffer), p = s.sp as Int16Array; let foot = -Infinity, deck = -Infinity;
+    for (let i = 0; i < p.length; i += 4) { const x = p[i] / 16 + 500, y = p[i + 1] / 16, n = 2500 - p[i + 2] / 16; if (n < 2100 || n > 2400) continue; if (x < 180) foot = Math.max(foot, y); else if (x > 220 && x < 400) deck = Math.max(deck, y); }
+    expect(foot).toBeGreaterThan(2); expect(foot).toBeLessThan(20); expect(deck).toBeGreaterThan(48); expect(deck).toBeLessThan(58);
+  });
   it('puts Observatory Hill above Darling Harbour, on bare ground', () => { const z = gunzipSync(readFileSync(city + '/height.bin.gz')), h = decodeHeight(z.buffer.slice(z.byteOffset, z.byteOffset + z.byteLength) as ArrayBuffer, meta.gw, meta.gh), at = (lat: number, lon: number) => h[Math.round((-toZ(lat) - meta.gn0) / meta.cell) * meta.gw + Math.round((toX(lon) - meta.gx0) / meta.cell)] / 16; const hill = at(-33.8593, 151.2049), park = at(-33.8760, 151.2005), martin = at(-33.8677, 151.2096); expect(hill).toBeGreaterThan(35); expect(park).toBeLessThan(8); expect(hill - park).toBeGreaterThan(30); expect(martin).toBeGreaterThan(12); expect(martin).toBeLessThan(30); });
   const shapes = existsSync(city + '/shapes.json.gz') ? JSON.parse(gunzipSync(readFileSync(city + '/shapes.json.gz')).toString()) : null;
   it.skipIf(!Object.keys(shapes?.rail ?? {}).length)('has routes for every mode Transport for NSW runs, when baked with its key', () => {

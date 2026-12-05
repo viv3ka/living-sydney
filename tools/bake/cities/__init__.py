@@ -29,4 +29,6 @@ terrain is optional: a city without an official 3D model, LiDAR heights or trans
   TIDAL_JOINED    optional True: low inland water (shore under 2.2 m) joined to water already found tidal is tidal too, section
                   by section, for rivers whose tidal reaches OpenStreetMap maps unnamed. Water fresh() names stops it.
   DECKS           optional [(lat, lon, radius m, deck height m)]: high bridges, for a city without LiDAR deck heights.
+                  Inside a circle every road and rail bridge is raised toward that height, and a path bridge only if it
+                  comes within 40 m of one of them: a walkway on the deck, not a gangway at the crossing's foot.
 """
