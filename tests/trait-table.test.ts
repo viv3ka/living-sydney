@@ -30,8 +30,8 @@ describe('the tree trait table', () => {
     expect(T.forms).toEqual(FORMS);
     expect(T.barks).toEqual(BARKS);
   });
-  it('has a row for each of the 100 species and unique keys', () => {
-    expect(T.rows.filter((r) => r.rank === 'species')).toHaveLength(100);
+  it('has a row for each of the 153 species and unique keys', () => {
+    expect(T.rows.filter((r) => r.rank === 'species')).toHaveLength(153);
     expect(new Set(T.rows.map((r) => r.key)).size).toBe(T.rows.length);
   });
   it('has a row for every taxon and every genus with 2,000 trees in Melbourne’s ten council inventories', () => {
@@ -39,12 +39,35 @@ describe('the tree trait table', () => {
     const lines = readFileSync(`${ROOT}docs/natural-world/melbourne-tree-taxa.csv`, 'utf8').trim().split('\n').slice(1);
     const genus = new Map<string, number>();
     for (const l of lines) {
-      const f = l.split(',');   // name,common,genus,rank,key,trees,councils: no field before trees holds a comma
+      const f = l.split(',');   // name,common,genus,rank,key,trees,councils: read from the end, where no field holds a comma
       const [g, key, trees] = [f[f.length - 5], f[f.length - 3], Number(f[f.length - 2])];
       genus.set(g, (genus.get(g) ?? 0) + trees);
       if (trees >= 2000) expect(keys.has(key), key).toBe(true);
     }
     for (const [g, n] of genus) if (n >= 2000) expect(keys.has(g.toLowerCase()), g).toBe(true);
+  });
+  it('has a row for every taxon of Sydney’s bush weighted over 2,000 ha, and every genus there carrying 1,000 ha', () => {
+    const keys = new Set(T.rows.map((r) => r.key));
+    const lines = readFileSync(`${ROOT}docs/natural-world/sydney-bush-taxa.csv`, 'utf8').trim().split('\n').slice(1);
+    const genus = new Map<string, number>();
+    for (const l of lines) {
+      const name = l.split(',')[0];   // name,common,ha,communities,trait,key: neither name nor common holds a comma
+      const ha = Number(l.split(',')[2]);
+      const g = name.split(' ')[0];
+      genus.set(g, (genus.get(g) ?? 0) + ha);
+      const key = name.toLowerCase().replace('×', 'x').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      if (ha >= 2000) expect(keys.has(key), key).toBe(true);
+    }
+    for (const [g, ha] of genus) if (ha >= 1000) expect(keys.has(g.toLowerCase()), g).toBe(true);
+  });
+  it('has a row for every City of Sydney taxon with 60 trees', () => {
+    const keys = new Set(T.rows.map((r) => r.key));
+    const lines = readFileSync(`${ROOT}docs/natural-world/sydney-tree-taxa.csv`, 'utf8').trim().split('\n').slice(1);
+    for (const l of lines) {
+      const f = l.split(',');   // name,common,genus,rank,key,trees,councils: read from the end, where no field holds a comma
+      const [key, trees] = [f[f.length - 3], Number(f[f.length - 2])];
+      if (trees >= 60) expect(keys.has(key), key).toBe(true);
+    }
   });
   it('decides a genus row by what is planted only with the share rules.json asks, named in its src', () => {
     const SHARE = JSON.parse(readFileSync(`${ROOT}tools/nature/trees/rules.json`, 'utf8')).thresholds.planted_share as number;
@@ -151,6 +174,18 @@ describe('the tree trait table', () => {
     for (const r of T.rows) {
       if (r.foliage !== null) expect(r.foliage, r.key).toMatch(/^#[0-9a-f]{6}$/);
       if (r.height !== null) expect(r.height > 0 && r.height < 100, r.key).toBe(true);
+    }
+  });
+  it('measures foliage from at least three open-licence photographs, or reads it from a flora’s words or a genus’s species', () => {
+    for (const r of T.rows) {
+      if (r.foliage === null) continue;
+      const s = r.src.foliage as string;
+      if (s.startsWith('Measured')) {
+        const photos = s.match(/Wikimedia Commons '[^']+' \((CC0|Public domain|CC BY \d\.\d)[ ,)]/g) ?? [];
+        expect(photos.length >= 3, `${r.key}.foliage: ${photos.length} photographs`).toBe(true);
+        expect(s, `${r.key}.foliage`).not.toMatch(/CC BY-SA|CC BY-NC|CC BY-ND/);
+      } else if (r.rank === 'genus') expect(s, `${r.key}.foliage`).toMatch(/^The weighted middle, in CIELAB .*, of its \d+ species rows/);
+      else expect(s, `${r.key}.foliage`).toMatch(/^'[^']+' → #[0-9a-f]{6}.*rules\.json foliage_photo\.palette, the (sclerophyll|other) palette/);
     }
   });
   it('names a source for every cell that is filled', () => {
