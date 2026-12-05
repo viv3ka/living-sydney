@@ -48,7 +48,7 @@ describe('trees grown from a seed (arbor.ts)', () => {
   it('gathers each variant into the four clumps the further trees are drawn as: a broadleaf\'s top clump last, a conifer\'s in order up the trunk', () => {
     expect(arborTexture.image.width).toBe(9); expect(arborTexture.image.height).toBe(FORM_KEYS.length * VARIANTS);
     FORM_KEYS.forEach((k, f) => GROWN[f].forEach((g) => {
-      const stacked = !!HABITS[k]?.leader && !HABITS[k]?.fronds, T = summary(g, stacked), y = [0, 1, 2, 3].map((j) => T[4 + j * 4 + 1]);
+      const stacked = !!HABITS[k]?.leader && !HABITS[k]?.fronds, T = summary(g, stacked, !!HABITS[k]?.sparse), y = [0, 1, 2, 3].map((j) => T[4 + j * 4 + 1]);
       expect(T.length).toBe(36);
       if (stacked) expect([...y].sort((a, b) => a - b)).toEqual(y); else expect(y[3]).toBe(Math.max(...y));
       for (let j = 0; j < 4; j++) { expect(T[4 + j * 4 + 3]).toBeGreaterThan(0); expect(T[20 + j * 4]).toBeGreaterThan(0); }

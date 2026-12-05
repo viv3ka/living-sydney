@@ -26,7 +26,7 @@ ${'' /* the way to the eye: from a perspective camera the line to it, from an or
 vec3 eye(vec3 wp){ return isOrthographic?normalize(vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2])):normalize(cameraPosition-wp); }
 ${'' /* a height in the variant, 0 at its foot and 1 at its top, moved so that its fork f0 stands at f1 */}
 float fitY(float y, float f0, float f1){ return f0<.01?y:(y<=f0?y*f1/f0:f1+(y-f0)*(1.-f1)/(1.-f0)); }
-float r, H, rad, R, sheen, wid, f0, f1, base1, gr, grE, rot, tz; int row, sty, vi; vec4 A, C, D; vec3 I;
+float r, H, rad, R, sheen, wid, f0, f1, base1, gr, grE, rot, tz, cy; int row, sty, vi; vec4 A, C, D; vec3 I;
 void head(bool wood){
   I=floor(inst.xyz*32767.+.5); r=hh(I*.01); H=floor(inst.w*32767.+.5)*.1; rad=min(H*(.30+.14*r),6.4); vR=r; row=int(kind.x*65535.+.5); sheen=0.; wid=1.;
   uint th=treeHash(I);
@@ -51,6 +51,10 @@ void head(bool wood){
     float y=1.-smoothstep(6.,16.,H), u=(T.y-f0)/(1.-f0), bt; f1=f0*mix(.55,1.,smoothstep(5.,15.,H)); gr=1.+.22*y; grE=1.+.2*y;
     bt=max(u+f1*(1.-u),1.-1.9*R/(wid*H)); if(1.-u>.05) f1=max(f1,(bt-u)/(1.-u)); f1=min(f1,.9); base1=u+f1*(1.-u);
   }
+  ${'' /* metres to a unit of a clump's own height: midway (the geometric mean) between its width's, by which it would keep its
+        shape however the tree is stretched, and the crown's, by which it would stretch with it. Stretched with the crown, a
+        narrow tree's clumps are needles; kept to the width, they are flat discs strung up a tall crown */}
+  float sc=H*(f0<.01?1.:(1.-f1)/(1.-f0)); cy=min(sqrt(T.w*R*sc),sc*1.3);
 }
 ${'' /* the variant turned to the tree's own bearing, its heights fitted, stretched to the tree's height and crown */}
 vec3 place(vec3 p){ vec2 xz=mat2(cos(rot),sin(rot),-sin(rot),cos(rot))*p.xz; return vec3(xz.x*R,fitY(p.y,f0,f1)*H,xz.y*R); }
@@ -71,9 +75,9 @@ const V_BODY = HEAD + /* glsl */ `
 ${'' /* clump j of the four the variant's foliage gathers into (arbor.ts summary): its centre and radius across in metres, its
       half-height (e) and how high in the crown it stands (k) */}
 vec4 clump(int j, out float e, out float k){
-  vec4 a=texelFetch(uArbor,ivec2(1+j,vi),0); float ee=texelFetch(uArbor,ivec2(5+j,vi),0).x, sy=f0<.01?1.:(1.-f1)/(1.-f0);
+  vec4 a=texelFetch(uArbor,ivec2(1+j,vi),0); float ee=texelFetch(uArbor,ivec2(5+j,vi),0).x;
   ${'' /* (a weeping clump's hem is drawn below it, so its height, which already reaches down to the bells, is taken less) */}
-  e=ee*H*sy*grE*mix(1.,.6,D.x); k=clamp((a.y-base1)/max(1.-base1,.05),0.,1.); return vec4(place(a.xyz),a.w*R*gr); }
+  e=ee*cy*grE*mix(1.,.6,D.x); k=clamp((a.y-base1)/max(1.-base1,.05),0.,1.); return vec4(place(a.xyz),a.w*R*gr); }
 void main(){
   int pt=int(part+.5); bool wood=pt<${CLUMP}; head(wood);
   float e, k, tw=max(texelFetch(uArbor,ivec2(0,vi),0).z*R,.07), fork=f1*H;
@@ -117,10 +121,10 @@ attribute vec2 org; attribute float shade, grp; attribute vec3 ctr;
 void main(){
   bool wood=part<.5; head(wood); vImp=vec4(0.,0.,0.,sheen);
   vec3 base=vec3(org.x,0.,org.y)+I*.0625, P=position, q; float sy=f0<.01?1.:(1.-f1)/(1.-f0), ny;
-  ${'' /* wood is stretched point by point to its fitted heights; a clump moves with its centre and keeps its shape, scaled as
-        the crown is, so that one below the fork is not drawn out */}
+  ${'' /* wood is stretched point by point to its fitted heights; a clump moves with its centre and is drawn to the height
+        cy gives it (head()), so that one below the fork is not drawn out, nor a narrow tree's drawn to a needle */}
   if(wood){ q=place(P); if(P.y<.002) q.y=-.3; ny=P.y>f0?sy:f1/max(f0,.01); }
-  else { vec3 o=(P-ctr)*vec3(gr,grE*sy,gr); q=place(ctr+vec3(o.x,0.,o.z)); q.y+=o.y*H; ny=sy; }
+  else { vec3 o=(P-ctr)*vec3(gr,grE,gr); q=place(ctr+vec3(o.x,0.,o.z)); q.y+=o.y*cy; ny=cy/H; }
   vec3 n=normal; float k=clamp((P.y-base1)/max(1.-base1,.05),0.,1.), sh=shade;
   ${'' /* a clump is lit and shaded as part of the clump of the summary it belongs to, so that the clumps of one group read as one
         mass, as they are drawn from further off */}

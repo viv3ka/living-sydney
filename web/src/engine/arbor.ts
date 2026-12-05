@@ -19,7 +19,8 @@ export type V3 = [number, number, number];
 export interface Limb { pts: V3[]; rad: number[] }
 /** a clump of foliage: its centre, its radii (across, up, across) and how far its rim hangs */
 export interface Clump { c: V3; r: V3; hang: number; bell?: boolean }
-export interface Grown { wood: Limb[]; fronds: Limb[]; clumps: Clump[]; fork: number; base: number }
+/** `aspect`: the variant's height over its foliage's reach across, as grown, by which a height in it is a width */
+export interface Grown { wood: Limb[]; fronds: Limb[]; clumps: Clump[]; fork: number; base: number; aspect: number }
 
 interface Habit {
   /** the crown's radius over the tree's height, as grown */
@@ -43,6 +44,8 @@ interface Habit {
   leafy?: boolean;
   /** each clump a bell, a low cap over a skirt that hangs open below it (a weeping tree's) */
   bell?: boolean;
+  /** a crown that leaves sky between its masses (a gum's, a weeping tree's), whose clumps further off are drawn smaller */
+  sparse?: boolean;
   /** the trunk's radius at its foot, a share of the tree's height */
   trunk: number;
   /** a leader's whorls: how many, branches in each, how much shorter they grow toward the top (1 a cone, 0 a column) */
@@ -64,9 +67,9 @@ const H = (h: Partial<Habit>): Habit => ({
  * head of arching fronds. `shrub`: a mallee's or a shrub's stems from the ground, leafy almost to it.
  */
 export const HABITS: Record<string, Habit> = {
-  open: H({ aspect: 0.42, fork: 0.4, limbs: [3, 5], limbAngle: [42, 68], reach: 0.66, kids: [2, 3], kidAngle: [24, 44], ratio: 0.56, depth: 2, bend: 0.55, twigBend: -0.25, kink: 0.3, leaf: 0.16, flat: 0.72, hang: 0.45, tuft: [2, 3], along: 1, trunk: 0.034 }),
+  open: H({ sparse: true, aspect: 0.42, fork: 0.4, limbs: [3, 5], limbAngle: [42, 68], reach: 0.66, kids: [2, 3], kidAngle: [24, 44], ratio: 0.56, depth: 2, bend: 0.55, twigBend: -0.25, kink: 0.3, leaf: 0.16, flat: 0.72, hang: 0.45, tuft: [2, 3], along: 1, trunk: 0.034 }),
   spreading: H({ aspect: 0.5, fork: 0.22, limbs: [4, 6], limbAngle: [55, 76], reach: 0.75, kids: [2, 3], kidAngle: [25, 40], ratio: 0.6, bend: 0.4, twigBend: 0.2, kink: 0.25, leaf: 0.22, flat: 0.7, tuft: [1, 2], along: 1, trunk: 0.055 }),
-  weeping: H({ aspect: 0.42, fork: 0.3, limbs: [3, 5], limbAngle: [40, 62], reach: 0.7, kids: [2, 3], kidAngle: [30, 50], ratio: 0.6, bend: 0.5, twigBend: -1.6, leaf: 0.17, flat: 1, hang: 0, bell: true, drop: 0.2, tuft: [1, 2], along: 1, trunk: 0.03 }),
+  weeping: H({ sparse: true, aspect: 0.42, fork: 0.3, limbs: [3, 5], limbAngle: [40, 62], reach: 0.7, kids: [2, 3], kidAngle: [30, 50], ratio: 0.6, bend: 0.5, twigBend: -1.6, leaf: 0.17, flat: 1, hang: 0, bell: true, drop: 0.2, tuft: [1, 2], along: 1, trunk: 0.03 }),
   round: H({ aspect: 0.37, fork: 0.3, limbs: [4, 5], limbAngle: [28, 48], reach: 0.55, kids: [2, 3], kidAngle: [28, 45], ratio: 0.62, bend: 0.3, leaf: 0.27, flat: 0.85, along: 1, trunk: 0.03 }),
   oval: H({ aspect: 0.29, fork: 0.28, limbs: [3, 5], limbAngle: [18, 32], reach: 0.5, kids: [2, 3], kidAngle: [22, 36], ratio: 0.64, bend: 0.3, leaf: 0.3, flat: 1, along: 1, trunk: 0.03 }),
   vase: H({ aspect: 0.4, fork: 0.24, limbs: [3, 5], limbAngle: [22, 32], reach: 0.6, kids: [2, 3], kidAngle: [18, 30], ratio: 0.6, bend: 0.05, leaf: 0.27, flat: 0.75, trunk: 0.03 }),
@@ -98,7 +101,7 @@ const DEG = Math.PI / 180;
 export function grow(key: string, v: number): Grown {
   const h = HABITS[key] ?? HABITS.round, R = rng(0x9e3779b9 ^ Math.imul(FORM_KEYS.indexOf(key) + 1, 0x85ebca6b) ^ Math.imul(v + 1, 0xc2b2ae35));
   const rand = (a: number, b: number) => a + (b - a) * R(), irand = (a: number, b: number) => Math.floor(rand(a, b + 0.999));
-  const g: Grown = { wood: [], fronds: [], clumps: [], fork: h.fork, base: 1 };
+  const g: Grown = { wood: [], fronds: [], clumps: [], fork: h.fork, base: 1, aspect: 1 };
   const Rt = h.aspect;
   const clump = (c: V3, s: number) => g.clumps.push({ c, r: [s * Rt * rand(0.85, 1.15), s * Rt * h.flat * rand(0.85, 1.15), s * Rt * rand(0.85, 1.15)], hang: h.hang, bell: h.bell });
   /** a branch from p along d, `l` long, `r` thick at its foot; `lev` levels below the limbs */
@@ -187,7 +190,7 @@ export function grow(key: string, v: number): Grown {
   const sx = 1 / across, sy = 1 / top, fit = (p: V3): V3 => [p[0] * sx, p[1] * sy, p[2] * sx];
   for (const w of [...g.wood, ...g.fronds]) { w.pts = w.pts.map(fit); w.rad = w.rad.map((r) => r * sx); }
   for (const c of g.clumps) { c.c = fit(c.c); c.r = [c.r[0] * sx, c.r[1] * sy, c.r[2] * sx]; }
-  g.fork = Math.min(1, g.fork * sy); g.base = g.clumps.length ? Math.max(0, Math.min(...g.clumps.map((c) => c.c[1] - c.r[1]))) : g.base * sy;
+  g.fork = Math.min(1, g.fork * sy); g.aspect = top / across; g.base = g.clumps.length ? Math.max(0, Math.min(...g.clumps.map((c) => c.c[1] - c.r[1]))) : g.base * sy;
   return g;
 }
 
@@ -206,11 +209,12 @@ uint treeHash(vec3 I){ uvec3 u=uvec3(ivec3(I)+32768); uint h=(u.x*73856093u)^(u.
 /**
  * The four clumps a tree is drawn as from further off: the variant's clumps gathered into four by where they stand (k-means),
  * the highest group last, the other three in order round the trunk; a conifer's piled up it in order. Each is its centre, its
- * radius across (to the edge of four of its clumps in five) and its half-height. Laid out for the texture `arborTexture` reads.
+ * radius across (to the edge of its furthest clump, or of four in five for a sparse crown) and its half-height. Laid out for
+ * the texture `arborTexture` reads.
  */
-export function summary(g: Grown, stacked: boolean): number[] { return gather(g, stacked).T; }
+export function summary(g: Grown, stacked: boolean, sparse = false): number[] { return gather(g, stacked, sparse).T; }
 /** The summary, and which of its four clumps each of the variant's clumps and then each of its fronds went into. */
-export function gather(g: Grown, stacked: boolean): { T: number[]; of: number[] } {
+export function gather(g: Grown, stacked: boolean, sparse = false): { T: number[]; of: number[] } {
   const pts = g.clumps.map((c) => ({ c: c.c, w: c.r[0] * c.r[1] * c.r[2], r: c.r }));
   for (const f of g.fronds) { const m = f.pts[2]; pts.push({ c: m, w: 0.001, r: [0.25, 0.12, 0.25] }); }
   const K = 4; let cen: V3[] = [];
@@ -228,9 +232,9 @@ export function gather(g: Grown, stacked: boolean): { T: number[]; of: number[] 
   const out = cen.map((c, j) => {
     const m = pts.filter((_, i) => grp[i] === j);
     if (!m.length) return { c, s: 0.05, e: 0.03 };
-    // to the edge of four of its clumps in five: a group's clumps leave sky between them, and one drawn to the furthest
-    // would be fuller than they are
-    const q = (v: number[]) => { v.sort((a, b) => a - b); return v[Math.min(v.length - 1, Math.floor(v.length * 0.8))]; };
+    // to the edge of its furthest clump; a sparse crown's, which leaves sky between its clumps, to the edge of four in five,
+    // since one drawn to the furthest would be fuller than they are
+    const q = (v: number[]) => { v.sort((a, b) => a - b); return v[Math.min(v.length - 1, Math.floor(v.length * (sparse ? 0.8 : 1)))]; };
     const s = q(m.map((p) => Math.hypot(p.c[0] - c[0], p.c[2] - c[2]) * 0.8 + p.r[0]));
     const e = q(m.map((p) => Math.abs(p.c[1] - c[1]) * 0.8 + p.r[1]));
     return { c, s, e };
@@ -238,7 +242,7 @@ export function gather(g: Grown, stacked: boolean): { T: number[]; of: number[] 
   let order: number[];
   if (stacked) order = [0, 1, 2, 3].sort((a, b) => out[a].c[1] - out[b].c[1]);
   else { const top = [0, 1, 2, 3].reduce((a, b) => (out[b].c[1] > out[a].c[1] ? b : a), 0), rest = [0, 1, 2, 3].filter((j) => j !== top).sort((a, b) => Math.atan2(out[a].c[2], out[a].c[0]) - Math.atan2(out[b].c[2], out[b].c[0])); order = [...rest, top]; }
-  const T = [g.fork, g.base, g.wood[0]?.rad[0] ?? 0.02, 0];
+  const T = [g.fork, g.base, g.wood[0]?.rad[0] ?? 0.02, g.aspect];
   for (const j of order) T.push(out[j].c[0], out[j].c[1], out[j].c[2], out[j].s);
   for (const j of order) T.push(out[j].e, 0, 0, 0);
   return { T, of: grp.map((j) => order.indexOf(j)) };
@@ -246,11 +250,11 @@ export function gather(g: Grown, stacked: boolean): { T: number[]; of: number[] 
 
 /** Every variant of every form, grown once. */
 export const GROWN: Grown[][] = FORM_KEYS.map((k) => Array.from({ length: VARIANTS }, (_, v) => grow(k, v)));
-/** Each variant's summary, one row of nine texels per variant: (fork, base), then four clumps' (x, y, z, radius), then their
- *  half-heights. Row form × VARIANTS + variant. */
+/** Each variant's summary, one row of nine texels per variant: (fork, base, trunk's radius, aspect), then four clumps'
+ *  (x, y, z, radius), then their half-heights. Row form × VARIANTS + variant. */
 export const arborTexture = (() => {
   const W = 9, d = new Float32Array(W * FORM_KEYS.length * VARIANTS * 4);
-  FORM_KEYS.forEach((k, f) => GROWN[f].forEach((g, v) => d.set(summary(g, stackedForm(k)), (f * VARIANTS + v) * W * 4)));
+  FORM_KEYS.forEach((k, f) => GROWN[f].forEach((g, v) => d.set(summary(g, stackedForm(k), !!HABITS[k]?.sparse), (f * VARIANTS + v) * W * 4)));
   const t = new THREE.DataTexture(d, W, FORM_KEYS.length * VARIANTS, THREE.RGBAFormat, THREE.FloatType); t.magFilter = t.minFilter = THREE.NearestFilter; t.needsUpdate = true; return t;
 })();
 
@@ -262,9 +266,9 @@ export const arborTexture = (() => {
  * clumps grow; for wood the vertex itself) and `grp`, which of the four clumps of the summary it belongs to (4 the trunk):
  * the piece of the tree that gives way to that clump, as a whole, when the tree passes from one level to the other.
  */
-export function arborGeometry(g: Grown, seed: number, stacked = false): THREE.BufferGeometry {
+export function arborGeometry(g: Grown, seed: number, stacked = false, sparse = false): THREE.BufferGeometry {
   const pos: number[] = [], nor: number[] = [], part: number[] = [], shade: number[] = [], ctr: number[] = [], grp: number[] = [], idx: number[] = []; const R = rng(seed);
-  const { of } = gather(g, stacked), nc = g.clumps.length;
+  const { of } = gather(g, stacked, sparse), nc = g.clumps.length;
   // a branch belongs with the clump nearest its tip; the trunk (and a shrub's stems, which start at the ground) to itself
   const near = (p: V3) => { let b = 0, bd = Infinity; g.clumps.forEach((c, i) => { const d = Math.hypot(c.c[0] - p[0], c.c[1] - p[1], c.c[2] - p[2]); if (d < bd) { bd = d; b = i; } }); return nc ? of[b] : 4; };
   let gi = 4;
@@ -306,4 +310,4 @@ export function arborGeometry(g: Grown, seed: number, stacked = false): THREE.Bu
 }
 /** Every variant's mesh, built when first asked for. */
 let meshes: THREE.BufferGeometry[][] | null = null;
-export const arborMeshes = () => (meshes ??= GROWN.map((vs, f) => vs.map((g, v) => arborGeometry(g, f * 97 + v * 13 + 1, stackedForm(FORM_KEYS[f])))));
+export const arborMeshes = () => (meshes ??= GROWN.map((vs, f) => vs.map((g, v) => arborGeometry(g, f * 97 + v * 13 + 1, stackedForm(FORM_KEYS[f]), !!HABITS[FORM_KEYS[f]]?.sparse))));
