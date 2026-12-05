@@ -9,8 +9,8 @@ harbour, the bay and the rivers, and the turn of the seasons. Written 5 December
 each were checked again against the live services. The session that wrote this plan orchestrates the build from this
 branch: every workstream's worktree is cut from it, and its checked work comes back to it. Viveka asked for Melbourne's
 trees first, so the order below is not the order of starting: T, S and the first item of G began together on 5 December
-2026, ahead of A, to the contract set out after S. None of the three waits on a decision at the end; the first of those,
-whether the sites are non-commercial, still shapes the most of what follows.
+2026, ahead of A, to the contract set out after S. None of the three waits on a decision at the end. The first of those,
+whether the sites are non-commercial, was answered the same day and is written into decision 4.
 
 ## What the cities know of the living world today
 
@@ -78,9 +78,14 @@ little; and an adapter's live payload stays in the hundreds of items, so archive
    precision or coarser, and a threatened species is "recorded in this suburb", never a point. The Atlas publishes the list
    of taxa each state generalises (NSW 220, Victoria 137, BirdLife 72); workstream A turns it into one guard every adapter
    and bake step passes through. No observer's name is stored or shown.
-4. **Licences decide the form.** NoDerivatives data cannot be baked. Until Viveka decides whether the sites are
-   non-commercial (below), new work builds on CC0 and CC BY sources, and each non-commercial source is built last and
-   behind a setting, so it can be left out.
+4. **Licences decide the form, and everything in the wiki may be reused for money.** Viveka's answer of 5 December 2026:
+   the sites will be a free geowiki under whichever Creative Commons licence serves the ecosystem best, and she may build
+   paid tools on top that read from it and write to it. A paid tool cannot read non-commercial data, and a non-commercial
+   record cannot be offered again under the wiki's licence. So the wiki takes only what allows commercial reuse and
+   derivatives: CC0, CC BY, and data with terms as open. Non-commercial, NoDerivatives, personal-use and unlicensed sources
+   stay out of it, record by record where a source mixes licences (iNaturalist, the Atlas), until their owners give
+   written permission that names both uses. Counts made from a whole archive (records a week, species a month) are
+   statistics about it and stay in, credited; that reading is ours and wants a second opinion before launch.
 5. **Indigenous seasonal knowledge is asked for, not taken.** The D'harawal, Dharug and Eastern Kulin calendars are
    published, and each needs its custodians' permission for a use like this (`research-seasons.md`, section 2.6). Until that
    is given the app's seasons stay Western and say so, each city acknowledges Country in the words the land councils use,
@@ -208,8 +213,12 @@ either state.
 
 ### What the reports agree on
 
-- **The non-commercial question** decides more than any key: most iNaturalist records and photographs (already shown),
-  Birdata, FrogID, BirdWeather, Happywhale, the penguin tracks, and Open-Meteo's free tier all turn on it.
+- **The non-commercial question** decided more than any key, and decision 4 now answers it: Birdata's and FrogID's
+  history, Happywhale and the penguin tracks stay out until their owners agree, BirdWeather's letter must name the paid
+  tools, and iNaturalist is read by the licence on each record. In the 30 days to 5 December 2026, 2,580 of 43,746
+  observations in Sydney's map (6%) and 4,213 of 47,354 in Melbourne's (9%) were CC0 or CC BY: about 85 and 140 a day,
+  still enough for a live layer. Four in five were non-commercial. Open-Meteo's data is CC BY but its free service is for
+  non-commercial use: right for the free sites, and not something a paid tool should lean on.
 - **Fresh and open are rarely the same source.** What is live is thin (iNaturalist, shellfish zones, hotspots, the canopy
   camera); what is deep is months late (eBird through the Atlas, tag detections, plankton, flux). So the city shows the
   present against the usual: that is what the calendar, the normals and the first-of-season rule are for.
@@ -239,6 +248,10 @@ job, in its own worktree, cut from the branch named.
 - Where tables made ahead of time live and how the page gets them: small ones (under about 1 MB a city) committed under
   `shared/nature/<id>/`, as the sea normals are; larger ones in the baked city. One route or static path, documented.
 - The right-whale rule switched off outside Boston.
+- Decision 4 applied to what already runs: the `inaturalist` and `sea-mammals` adapters ask only for records under CC0 or
+  CC BY (`license=cc0,cc-by`), and one function says whether a record's licence admits it, for B, C and D to use on
+  iNaturalist's and the Atlas's records. This thins a layer both live cities show, on purpose; it is named in the hand-over
+  for the go-ahead to deploy.
 - Done when both cities typecheck and pass their tests, each loads exactly what it loaded before, and
   `docs/natural-world/handoff-groundwork.md` names the kinds, layers, paths and the guard for the others to use.
 
@@ -257,7 +270,8 @@ job, in its own worktree, cut from the branch named.
    report, placed at the locality) and NSW's watch areas once their licence is known.
 6. Fixed places and panels: the nest cameras in season (a link, never a still), Melbourne's ibis colonies (the facts, cited),
    the long bird surveys, threatened animals by subregion for D's place tables.
-7. Last, behind a setting: FrogID's calls by cell and month, and the small citizen feeds (non-commercial).
+7. Left out under decision 4, each waiting on a letter: FrogID's calls by cell and month, Birdata's history, and the small
+   citizen feeds (all non-commercial).
 8. Written and left dormant until Scribe Labs agrees: BirdWeather, as city totals only. The stations stand in people's
    gardens, so no station is ever placed or named.
 
@@ -273,7 +287,8 @@ job, in its own worktree, cut from the branch named.
    bay sites as series.
 4. Seagrass, mangrove and saltmarsh into Sydney's bake as ground materials (door 2), in a file of their own for T to wire
    in. How to draw what lies under the water is this workstream's to propose, not to build.
-5. Last, behind a setting: Happywhale's seasonal counts and the penguin tracks (non-commercial).
+5. Left out under decision 4, each waiting on a letter: Happywhale's seasonal counts and the penguin tracks (both
+   non-commercial).
 
 **D. The Atlas and the calendar.**
 
@@ -449,8 +464,11 @@ cities, then deploy. Each city is checked before and after.
 
 Decisions:
 
-1. **Are the sites non-commercial?** If yes, Birdata's and FrogID's history, Happywhale and the penguin tracks may be used
-   with credit. If no, the photographs and records already shown from iNaturalist need a second look too.
+1. **Are the sites non-commercial?** Answered on 5 December 2026: a free geowiki, with paid tools that may read from it and
+   write to it. Decision 4 above draws the consequence: nothing non-commercial enters the wiki. One choice remains open
+   within it. The free sites could still show non-commercial records (four in five of iNaturalist's) as a layer that is
+   looked at and not part of the wiki, never reaching its licence, its downloads or a paid tool. The plan does not do this:
+   it is a second kind of data to keep apart for ever. Say if you want it.
 2. **Photographs.** CC0 only, as now (about 12,000 Sydney records have one), or CC BY with the creator's name under the
    picture (about 275,000)?
 3. **Which nature layers are on** when a visitor first arrives.
@@ -463,7 +481,16 @@ Decisions:
    right in proportion. The plan shows it, labelled estimated wherever it can be clicked. The alternative is to name the
    community and leave its trees unnamed.
 8. **ShareAlike.** The City of Sydney's species list (crown form and dormancy for 297 species) is CC BY-SA: using it makes
-   the trait table ShareAlike. The plan leaves it out until you say.
+   the trait table ShareAlike. The plan leaves it out until you say, and the answer follows the next decision: it can come
+   in only if the wiki's own licence is CC BY-SA.
+9. **The wiki's own licence.** Nothing in flight waits on it. Three layers already have theirs: the city tiles are under
+   the Open Database License because they hold OpenStreetMap's and Overture's data; each source keeps its own licence and
+   credit; the code is MIT. What is open is the licence on what the wiki's contributors and tools write. CC0 flows
+   everywhere (Wikidata takes nothing else, and OpenStreetMap takes it freely) and asks no credit. CC BY 4.0 is what most
+   Australian public data carries; it flows into the Atlas and GBIF, into OpenStreetMap only with a waiver, and not into
+   Wikidata. CC BY-SA 4.0 is Wikipedia's and keeps every derivative open, but GBIF, OpenStreetMap and Wikidata cannot take
+   it. All three allow your paid tools. The plan's suggestion: CC BY 4.0 for data, and CC BY-SA 4.0 for prose only if you
+   want to exchange text with Wikipedia. Worth a lawyer's reading before launch.
 
 Keys and accounts (all free): eBird (already listed; its terms must be read in a browser first, since they refused every
 machine); a TERN account for the canopy camera; optionally an Atlas account, for downloads that carry a citable DOI, a GBIF
@@ -473,7 +500,8 @@ Letters worth writing, in order of what they would open:
 
 | To | For |
 |---|---|
-| Scribe Labs (BirdWeather) | written permission to show each city's totals of calls and species heard |
+| Scribe Labs (BirdWeather) | written permission to show each city's totals of calls and species heard, on a free wiki that paid tools may read |
+| Australian Museum (FrogID); BirdLife Australia (Birdata); Happywhale; the penguin tracks' owners | the same permission for data they publish as non-commercial |
 | NSW DPIRD, Shark Management | tagged-shark detections at the beach listening stations; the nets' and drumlines' catch by beach |
 | Western Sydney University, Lab of Animal Ecology; NSW DCCEEW; DEECA | the camps' counts since 2022, and the heat alert |
 | DEECA, wildlife policy | the swooping-bird map as open data |
