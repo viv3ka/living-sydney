@@ -534,6 +534,14 @@ under CC BY 4.0, ten times the councils' count, with heights and no species (G's
 download of about 1.6 GB, which Viveka approved on 5 December 2026; G fetches it and T builds the bake's part (the
 contract's hook for an aerial survey).
 
+**The look of the trees is not right yet.** Viveka, on sheets of Melbourne's trees at four strengths of `FOLIAGE_PULL`
+(6 December 2026): "None have the genuine blue-green of eucalypts, and the geometry is wrong - native Australian trees
+don't look like popsicles." Every tree was one ball on one stick, `open` only a lumpier ball; and 14 of the 23 eucalypt
+rows carried a yellow-green or dark green from the floras' bare word "green". In hand: T redraws the forms (a gum as a
+tall pale trunk forking into limbs that carry clumps of foliage) and draws a crown so that its lit mid-tone lands on its
+row's colour; S measures foliage from photographs, the eucalypts first. She judges the result on before-and-after sheets
+before it is deployed.
+
 **Sydney's bush** (F, item 2) began the same evening, on her word that estimated species are good for now: each tree of
 the bake's own in mapped native vegetation takes a likely species from its community's table (the contract's hook for
 pools), labelled estimated. On her phone the live sites ran well that evening, after the indexed mesh.
