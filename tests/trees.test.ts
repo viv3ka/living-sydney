@@ -78,6 +78,61 @@ describe('tree tiles', () => {
   });
 });
 
+// The hooks' fixture tile (tools/bake/test_trees.py --write): a council's planes, crowns found from the air (those under the
+// bake's mask dropped, those within 3 m of a plane replaced by it) and the bake's own, some taking a species from a pool
+// of a vegetation map's community.
+const HF = new URL('./fixtures/trees-hooks/', import.meta.url);
+const hbytes = gunzipSync(readFileSync(new URL('t.bin.gz', HF))), htile = decodeTile(hbytes.buffer.slice(hbytes.byteOffset, hbytes.byteOffset + hbytes.byteLength) as ArrayBuffer);
+const hexp = JSON.parse(readFileSync(new URL('expected.json', HF), 'utf8')) as Record<string, number[]>;
+const hfile = JSON.parse(readFileSync(new URL('trees.json', HF), 'utf8')) as TreesFile;
+
+describe('trees found from the air, and species a vegetation map suggests', () => {
+  it('decode what the bake wrote, and say each kind of source in trees.json', () => {
+    for (const k of ['t', 'k', 'q', 'c']) expect(Array.from(htile.s[k]), k).toEqual(hexp[k]);
+    expect(hfile.sources.map((s) => s?.kind ?? null)).toEqual([null, null, 'aerial', 'map', 'map']);
+    const q = Array.from(htile.s.q as Uint16Array), k = Array.from(htile.s.k as Uint16Array), src = (v: number) => v & 1023;
+    for (let i = 0; i < q.length; i++) {
+      const s = hfile.sources[src(q[i])];
+      if (s?.kind === 'aerial') { expect(k[i]).toBe(0); expect((q[i] >> 12) & 3).toBe(2); expect((q[i] >> 10) & 3).toBe(0); }
+      if (s?.kind === 'map') { expect(k[i]).toBeGreaterThan(0); expect((q[i] >> 12) & 3).toBe(1); expect((q[i] >> 10) & 3).toBe(2); }
+    }
+  });
+  it('draw a tree from the air from the city\'s mix at its own height and crown, and one from a pool from its species\' row', () => {
+    const sp = new Species(true); sp.set(table, hfile);
+    const kind = sp.instances(htile.s.t, htile.s.k, htile.s.q, htile.s.c), k = htile.s.k as Uint16Array, q = htile.s.q as Uint16Array, c = htile.s.c as Uint8Array;
+    let air = 0, pool = 0;
+    for (let i = 0; i < k.length; i++) {
+      const s = hfile.sources[q[i] & 1023];
+      if (s?.kind === 'aerial') { air++; expect(kind[i * 2]).toBeGreaterThan(1); expect(kind[i * 2 + 1]).toBe(c[i] * 50); expect(c[i]).toBeGreaterThan(0); }
+      if (s?.kind === 'map') { pool++; const t = hfile.taxa[k[i]]!, r = sp.rows[kind[i * 2]]; if (t.k || table.rows!.some((x) => x?.key === keyOf(t.n))) expect(r.key.split('-')[0], t.n).toBe(keyOf(t.n).split('-')[0]); }
+    }
+    expect(air).toBeGreaterThan(100); expect(pool).toBeGreaterThan(100);
+  });
+  it('tell the panel how each is known: mapped from the air, or probably a species of the community a map puts there', () => {
+    const sp = new Species(true); sp.set(table, hfile);
+    const aerial = (s = 2) => s | (2 << 12) | (2 << 14), est = (s: number) => s | (2 << 10) | (1 << 12) | (1 << 14);
+    const a = sp.describe(0, aerial(), 11.4, 7);
+    expect(a).toMatchObject({ title: 'Tree', sci: null, basis: 'observed', source: 'fixture aerial survey', height: 11.4, crown: 7, heightBy: 'survey' });
+    expect(a.detail).toBe('Mapped from the air in 2018. Its species is not recorded, so it is drawn as one of the city’s common trees.');
+    expect(heightWords(a)).toBe('about 11 m, measured from the air');
+    const pep = hfile.taxa.findIndex((t) => t?.n === 'Eucalyptus piperita'), p = sp.describe(pep, est(3), 14, 0);
+    expect(p).toMatchObject({ title: 'Sydney peppermint', sci: 'Eucalyptus piperita', basis: 'estimated', source: 'fixture vegetation map', height: null, crown: null });
+    expect(p.detail).toBe('Probably a Sydney peppermint, estimated from the fixture vegetation map (Fixture Sandstone Gully Forest); not surveyed.');
+    expect(heightWords(p)).toBeNull();
+    // the contract's own sentence, from a source as F names it
+    const f: TreesFile = { sources: [null, { id: 'nsw-svtm-extant-pct', name: 'State Vegetation Type Map', asof: '2025', licence: 'CC BY 4.0', kind: 'map', community: 'Sydney Coastal Sandstone Gully Forest' }], taxa: [null, { n: 'Eucalyptus piperita', c: 'Sydney peppermint' }] };
+    const fs = new Species(true); fs.set(table, f);
+    expect(fs.describe(1, est(1), 14, 9).detail).toBe('Probably a Sydney peppermint, estimated from the State Vegetation Type Map (Sydney Coastal Sandstone Gully Forest); not surveyed.');
+    expect(fs.describe(1, est(1), 14, 9)).toMatchObject({ height: null, crown: null });
+    // an inventory's estimated tree, with no kind, says what it did before, height and all
+    const box = sp.describe(pep, est(1) & ~(2 << 10), 17, 0); expect(box.detail).toBe('Probably a Sydney peppermint, estimated from Fixture Council; not surveyed.'); expect(box.height).toBe(17);
+    // a council's tree and an unnamed one, beside the survey, read as before
+    const plane = hfile.taxa.findIndex((t) => t?.n === 'Platanus × hispanica');
+    expect(sp.describe(plane, 1 | (2 << 12), 21, 15).detail).toBe('From Fixture Council’s tree inventory, as of 2026.');
+    expect(sp.describe(0, 1 | (2 << 12), 9, 0).detail).toBe('Listed in Fixture Council’s tree inventory, as of 2026, which does not give its species.');
+  });
+});
+
 describe('seasons of each tree', () => {
   it('reads months tolerantly', () => {
     expect(monthsOf([6, 7, 8])).toEqual([6, 7, 8]); expect(monthsOf(null)).toEqual([]); expect(monthsOf({ months: [10], cities: { melbourne: [11, 12] } }, 'melbourne')).toEqual([11, 12]);

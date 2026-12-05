@@ -671,7 +671,7 @@ def building_tile(tx, ty):
         write(f'{OUT}/b/{tx}_{ty}.bin', {'names': nl}, {**B.secs(), 'info': np.clip(np.array(info), -32767, 32767).astype('i2')}); write(f'{OUT}/m/{tx}_{ty}.bin', {}, M.secs()) if M.n else None
         out = (tx, ty, B.n, M.n)
     # ---- trees from LiDAR canopy maxima
-    r0 = int((N_END - (n0 + TILE)) / 2); c0 = int((x0 - GX0) / 2); pts = np.zeros((0, 4)); sat = None
+    r0 = int((N_END - (n0 + TILE)) / 2); c0 = int((x0 - GX0) / 2); pts = np.zeros((0, 4)); sat = bm = None
     if r0 >= 0 and c0 >= 0 and r0 + 500 <= HAG.shape[0] and c0 + 500 <= HAG.shape[1]:
         H = HAG[r0:r0 + 500, c0:c0 + 500].astype('f4') / 10; H[H > 6000] = 0; bm = ndimage.binary_dilation(mask[10:510, 10:510], iterations=1); bx = box(x0, n0, x0 + TILE, n0 + TILE)
         T2 = Affine(2, 0, x0, 0, -2, n0 + TILE)
@@ -683,8 +683,10 @@ def building_tile(tx, ty):
         if len(pts) > 5200: pts = pts[np.argsort((rr * 7919 + cc * 104729) % 100003)[:5200]]
         sat = tree_setting(area_classes(x0, n0, EDGE), EDGE)
         if len(pts): pts[:, 3] = sat(pts[:, 0], pts[:, 1])
-    elif not HAS_HAG: pts, sat = osm_trees(tx, ty, x0, n0, mask)
-    pts = tree_hook.merge(HOOK.tile(tx, ty), pts, sat, HOOK.around(tx, ty))   # every one of the city's own trees, when it gives them (tree_hook.py)
+    elif not HAS_HAG: pts, sat, bm = osm_trees(tx, ty, x0, n0, mask)
+    # every one of the city's own trees, when it gives them; those found from the air under the mask the bake's own were
+    # placed under; none of the bake's own where the city's survey from the air reaches; pools' species for the rest (tree_hook.py)
+    pts = HOOK.merge(tx, ty, pts, sat, tree_hook.mask_at(bm, TILE) if bm is not None else None)
     tr = np.zeros((len(pts), 4), 'i2')
     if len(pts):
         z = height(pts[:, 0] + x0, pts[:, 1] + n0); tr[:, 0] = np.round((pts[:, 0] - 500) * Q); tr[:, 1] = np.round(z * Q); tr[:, 2] = np.round(-(pts[:, 1] - 500) * Q); tr[:, 3] = np.round(pts[:, 2] * 10)
@@ -727,7 +729,7 @@ def osm_trees(tx, ty, x0, n0, mask):
         t[:, 2] = np.where((t[:, 2] > 3) & (t[:, 2] < 40), t[:, 2], 6 + 6 * rng.random(len(t))); pts = np.concatenate([t, pts])
     # where each tree stands, for the city's default mix; the cap (tree_hook.CAP) is the merge's, on the bake's own trees alone
     at = tree_setting(wide, EDGE)
-    return np.column_stack([pts, at(pts[:, 0], pts[:, 1]) if len(pts) else np.zeros(0)]), at
+    return np.column_stack([pts, at(pts[:, 0], pts[:, 1]) if len(pts) else np.zeros(0)]), at, bm
 
 # cells of land use read beyond a tile's edges, so that the city's trees just across one have a setting too (tree_hook.merge)
 EDGE = math.ceil(tree_hook.REACH / 2)
@@ -746,6 +748,9 @@ def tree_setting(ci, m=0):
 
 HOOK = tree_hook.Hook(tree_hook.hook_module(C), GEO, (_geo.S, _geo.W, _geo.N, _geo.E), fwd, TILE)
 if HOOK.on: log('trees from the city', len(HOOK.all), 'taxa', len(HOOK.taxa), 'with a trait row', sum(1 for t in HOOK.taxa if t['k']), 'sources', len(HOOK.sources))
+if HOOK.has_air: log('of them from the air', HOOK.n_aerial, 'after', HOOK.replaced, 'gave way to an inventory\'s within', tree_hook.REPLACE, 'm')
+if HOOK.cover is not None: log('the survey from the air covers', int(HOOK.cover.g.sum()), 'of', HOOK.cover.g.size, 'cells')
+if HOOK.pools is not None: log('pools', HOOK.n_pools, 'over', int((HOOK.pools.g > 0).sum()), 'of', HOOK.pools.g.size, 'cells')
 def run(job):
     k, tx, ty = job
     try: return k, {'g': ground_tile, 'f': far_tile, 'b': building_tile}[k](tx, ty)

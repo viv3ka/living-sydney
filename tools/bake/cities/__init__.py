@@ -31,10 +31,16 @@ terrain is optional: a city without an official 3D model, LiDAR heights or trans
   DECKS           optional [(lat, lon, radius m, deck height m)]: high bridges, for a city without LiDAR deck heights.
                   Inside a circle every road and rail bridge is raised toward that height, and a path bridge only if it
                   comes within 40 m of one of them: a walkway on the deck, not a gangway at the crossing's foot.
-  TREE_SOURCES    optional [{id, name, asof, licence}]: where the city's own trees come from; `id` is the registry's. A tree
-                  panel reads `name` in a sentence ("From the City of Melbourne's tree inventory, as of 2025"; "Probably a
-                  yellow box, estimated from the State Vegetation Type Map; not surveyed"), and puts "the" before a name that
-                  begins City, Shire, Town, Municipality, Borough, State, National, Victorian or NSW, or ends "map". Up to 1,023.
+  TREE_SOURCES    optional [{id, name, asof, licence, kind, community}]: where the city's own trees come from; `id` is the
+                  registry's. A tree panel reads `name` in a sentence ("From the City of Melbourne's tree inventory, as of
+                  2025"; "Probably a yellow box, estimated from the State Vegetation Type Map; not surveyed"), and puts "the"
+                  before a name that begins City, Shire, Town, Municipality, Borough, State, National, Victorian or NSW, or ends
+                  "map". Up to 1,023. `kind` is "inventory" (left out, the default: trees surveyed where they stand), "aerial"
+                  (crowns found from the air, each with a place, height and crown but no species; `asof` is when it was flown:
+                  "Mapped from the air in 2018") or "map" (a vegetation map, which gives no tree but the species likely in a
+                  place: TREE_POOLS, below; `community` names the plant community it maps, one source a community: "Probably a
+                  Sydney peppermint, estimated from the State Vegetation Type Map (Sydney Coastal Sandstone Gully Forest); not
+                  surveyed", and the panel gives no height or crown, since those are the bake's own).
   TREES           optional fn(geo, (south, west, north, east)) -> dict of equal-length sequences, one entry per tree:
                     lon, lat   WGS84 degrees
                     h          height in metres, always a number (estimate it where the source gives none)
@@ -54,4 +60,24 @@ terrain is optional: a city without an official 3D model, LiDAR heights or trans
                   table (shared/nature/trees.json: its species' row, else its genus's, else none), and writes the sources and
                   taxa into the baked city as trees.json. tools/bake/tree_hook.py does the work; tools/bake/trees_fixture.py is an
                   example, and BAKE_TREES=trees_fixture bakes with it in place of the city's own.
+                  A source of kind "aerial" returns its trees here like any other: `name` and `common` '', `basis` 2, `hsrc` 0,
+                  `crown` its width (twice a radius). The bake treats them in three ways apart: it drops one wherever it drops a
+                  tree of its own (roofs, roads, rail, water), since a crown found from the air is centred wherever it overhangs;
+                  an inventory's tree within 3 m replaces one, so a named tree is drawn once; and the rest it keeps, however many,
+                  as it keeps an inventory's. A tree of the bake's own is dropped within 4 m of one, but the 20 m reach in a park
+                  or the bush is an inventory's alone.
+  TREE_COVER      optional fn(geo, (south, west, north, east)) -> {south, west, north, east, grid}: where the survey from
+                  the air reaches. `grid` is a 2-D array of 0 and 1 (a numpy array, u1 or bool, for memory), rows from north to
+                  south and columns from west to east over its own south, west, north and east, which need not be the bounds
+                  asked for. The bake places none of its own trees in a cell of 1, OpenStreetMap's mapped trees included.
+  TREE_POOLS      optional fn(geo, (south, west, north, east)) -> {south, west, north, east, grid, pools}: the species
+                  likely in each place, from a vegetation map. `grid` is laid out as TREE_COVER's and holds pool numbers, 0
+                  for none (a numpy array of u1 or u2). `pools` is a list by number, so pools[0] is None and pool n is
+                  pools[n]: {src, taxa}, `src` an index into TREE_SOURCES of a source of kind "map", from 0, and `taxa` a list
+                  of (accepted name, common name, weight), weights above 0 and relative within the pool. Each tree of the
+                  bake's own that stands in a cell with a pool takes a taxon from it, by weight, drawn with a hash of where it
+                  stands (tree_hook.unit), so every bake draws the same; its basis is estimated (1), its source the pool's, its
+                  height estimated (hsrc 2), and its place and height stay the bake's own. A city's own trees keep theirs.
+                  The bake refuses a grid that names a pool the list lacks, a pool whose source is not a map, a taxon with no
+                  name and a weight that is not above 0, each with a message that says so.
 """

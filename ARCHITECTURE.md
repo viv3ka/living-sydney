@@ -47,7 +47,13 @@ Terrarium is optional there, so Sydney bakes without Boston's 3D model, LiDAR an
    own (`TREES`, `TREE_SOURCES`, `tools/bake/cities/__init__.py`): every one of those is kept, however many a tile holds. A tree
    of the bake's own is dropped within 4 m of one of them, and where it stands in a park or the bush, within 20 m of one that
    stands in a park or the bush too: a council lists every tree in the parks it surveys, but not the gardens behind its
-   streets. The bake's own fill what is left under a tile's cap of 5,200. `trees.json` (which `meta.json`'s `trees` says is there) lists the sources and the taxa,
+   streets. The bake's own fill what is left under a tile's cap of 5,200. A source may be a survey from the air
+   (`kind: "aerial"`): its crowns have a place, height and crown but no species, pass under the same mask as the bake's own
+   (roofs, roads, rail, water), give way to an inventory's tree within 3 m, and are otherwise kept as an inventory's are;
+   where the survey reaches (`TREE_COVER`) the bake places none of its own. A vegetation map (`kind: "map"`, `TREE_POOLS`)
+   gives pools of the species likely in each place, and each of the bake's own trees in a pool's cell takes one by weight,
+   drawn with a hash of where it stands so that every bake agrees, its basis estimated and its source the map's community.
+   `trees.json` (which `meta.json`'s `trees` says is there) lists the sources, with each one's kind, and the taxa,
    each taxon with the key of its row in the trait table (`shared/nature/trees.json`): its species' row, else its genus's, else
    none. A city baked before these sections (no `q`) loads and draws as it did, every tree representative; only its season is
    the city's own.
@@ -71,7 +77,9 @@ Metal drivers and cost a factor of ten. Normals come from screen-space derivativ
   bark, the months it stands bare or, semi-deciduous, only thins, flowers and turns, read from a small texture the page fills from the date (`species.ts`). A
   city with no `season` draws every tree as Boston's always were: deciduous on one northern curve but a hashed seventh of
   conifers. In a city with a season of its own, a tile baked before trees had kinds draws that way too, but in leaf all year. A
-  click on a tree names it and says how that is known, from the tile and `trees.json` alone.
+  click on a tree names it and says how that is known, from the tile and `trees.json` alone: from an inventory, mapped from
+  the air (its species not recorded, its height measured), or probably one species of the community a vegetation map puts
+  there (with no height or crown, since those are the bake's own).
 - **ground**: one shader for all surfaces. Overlays use painter's order with no depth writes. Lane markings, a hierarchy of street
   light (arterials bright, side streets dim, park paths dark) and representative cars are procedural.
 - **buildings**: facades, windows and occupancy by hour are procedural; the form is measured. Beyond window range a facade still
@@ -120,8 +128,8 @@ Metal drivers and cost a factor of ten. Normals come from screen-space derivativ
 ## What is not observed
 
 Cars on streets (labeled simulated), window lights, street-lamp pools outside Boston, tree species outside council inventories
-(estimated from vegetation maps where shown, and labelled so), the kind, size and place of every tree no inventory or map gives
-(drawn from the city's default mix), the grass's season (a curve set by hand), roof pitch of small houses outside Boston, and lane
+(estimated from vegetation maps where shown, and labelled so), the species of a tree mapped only from the air, and the kind,
+size and place of every tree no inventory or survey gives (each drawn from the city's default mix), the grass's season (a curve set by hand), roof pitch of small houses outside Boston, and lane
 counts where OSM has none. These are representative and never presented as data.
 
 ## Failure behaviour
