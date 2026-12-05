@@ -6,6 +6,8 @@ import { BLOSSOM, FOLIAGE_PULL, SEMI_THIN, Species, foliage, heightWords, keyOf,
 import { season } from '../web/src/engine/sky.ts';
 import { pageTable } from '../web/src/engine/trait-table.ts';
 import { CITY } from '../shared/city.ts';
+import * as THREE from 'three';
+import { treeGeometry } from '../web/src/engine/trees.ts';
 
 // The fixture tile was written by the bake's own codec (tools/bake/test_trees.py --write) from the fixture of the tree hook
 // (tools/bake/trees_fixture.py); expected.json is what the bake put in, trees.json the lists it wrote beside it.
@@ -163,5 +165,21 @@ describe('what the page carries', () => {
       await loadSpecies('v1', false); expect(f).not.toHaveBeenCalled();
       await loadSpecies('v1', true); expect(f).toHaveBeenCalledWith('city/trees.json?v=v1');
     } finally { vi.unstubAllGlobals(); }
+  });
+  it('draws a tree\'s mesh indexed, the same triangles from a fifth of the vertices', () => {
+    // the mesh as it was drawn before it was indexed: three's icosahedron, each corner repeated in every face, and the trunk after it
+    const flat = (detail: number) => {
+      const g = new THREE.IcosahedronGeometry(detail ? 0.62 : 0.68, detail), p = g.getAttribute('position');
+      for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setXYZ(i, p.getX(i) * 1.55, 0.58 + y * 0.68, p.getZ(i) * 1.55); }
+      const t = new THREE.CylinderGeometry(0.07, 0.11, 0.34, 5, 1, true).toNonIndexed(); t.translate(0, 0.1, 0);
+      return [...p.array, ...(detail ? t.getAttribute('position').array : [])];
+    };
+    for (const [detail, verts, crown] of [[1, 54, 42], [0, 12, 12]]) {   // 42 corners of the crown and 12 of the trunk, whose seam differs in the last bit
+      const g = treeGeometry(detail), pos = g.getAttribute('position').array, idx = Array.from(g.getIndex()!.array);
+      expect(g.getAttribute('position').count).toBe(verts);
+      expect(idx.flatMap((i) => [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]])).toEqual(Array.from(new Float32Array(flat(detail))));
+      // the trunk is told apart by its vertex number, so the crown's corners must come first
+      if (detail) { expect(Math.max(...idx.slice(0, 240))).toBe(crown - 1); expect(Math.min(...idx.slice(240))).toBe(crown); }
+    }
   });
 });

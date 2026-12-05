@@ -2,8 +2,18 @@ import * as THREE from 'three';
 import { COMMON_FRAG, COMMON_VERT, U } from './env.ts';
 import { BLOSSOM, SPECIES } from './species.ts';
 
-/** Vertices of the crown in the near tree (an icosahedron of detail 1); the trunk's follow. The far tree is a crown alone. */
-const CROWN_N = new THREE.IcosahedronGeometry(1, 1).getAttribute('position').count;
+/**
+ * A mesh's corners welded. three's icosahedron repeats each corner in every face that meets there, bit for bit, so an index over
+ * the distinct corners draws the same triangles, while the vertex shader runs once a corner: 42 times for the near crown, not
+ * 240, and 12 for the far one, not 60. Every per-vertex value here comes from the position, so nothing drawn changes.
+ */
+function weld(p: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, out: number[] = [], index: number[] = []) {
+  const seen = new Map<string, number>(), base = out.length / 3;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = `${x},${y},${z}`; let j = seen.get(k); if (j === undefined) { j = out.length / 3 - base; seen.set(k, j); out.push(x, y, z); } index.push(base + j); }
+  return { pos: out, index };
+}
+/** Vertices of the crown in the near tree (an icosahedron of detail 1, welded); the trunk's follow. The far tree is a crown alone. */
+const CROWN_N = weld(new THREE.IcosahedronGeometry(1, 1).getAttribute('position')).pos.length / 3;
 // row 0 of `kind` is Boston's tree, drawn as it always was on the global uLeaf/uAutumn/uSpring; any other row is a trait row
 // (species.ts), read from uTraits: its leaf, flowers, bark, form and autumn
 const glf = (v: number) => v.toFixed(3);   // a number as a GLSL float
@@ -97,13 +107,13 @@ export const treeDepth = new THREE.ShaderMaterial({
   uniforms: { ...U, ...treeUniforms }, vertexShader: COMMON_VERT + V_BODY,
   fragmentShader: 'precision highp float; varying vec3 vLp; varying vec4 vCrown; varying vec3 vSty; void main(){ if(vSty.z<.5&&vLp.y>.2&&fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))<(1.-vCrown.a)*.72) discard; }', colorWrite: false,
 });
+/** The tree's mesh, indexed (weld, above): a tile's trees share its position and index, and swap both between near and far. */
 export function treeGeometry(detail: number): THREE.BufferGeometry {
   const g = new THREE.IcosahedronGeometry(detail ? 0.62 : 0.68, detail), p = g.getAttribute('position') as THREE.BufferAttribute;
   for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setXYZ(i, p.getX(i) * 1.55, 0.58 + y * 0.68, p.getZ(i) * 1.55); }
-  const t = new THREE.CylinderGeometry(0.07, 0.11, 0.34, 5, 1, true).toNonIndexed(); t.translate(0, 0.1, 0);
-  if (!detail) return new THREE.BufferGeometry().setAttribute('position', p);
-  const a = p.array as Float32Array, b = t.getAttribute('position').array as Float32Array, out = new Float32Array(a.length + b.length); out.set(a); out.set(b, a.length);
-  const r = new THREE.BufferGeometry(); r.setAttribute('position', new THREE.BufferAttribute(out, 3)); return r;
+  const w = weld(p);
+  if (detail) { const t = new THREE.CylinderGeometry(0.07, 0.11, 0.34, 5, 1, true).toNonIndexed(); t.translate(0, 0.1, 0); weld(t.getAttribute('position'), w.pos, w.index); }
+  const r = new THREE.BufferGeometry(); r.setAttribute('position', new THREE.Float32BufferAttribute(w.pos, 3)); r.setIndex(w.index); return r;
 }
 
 export const lampMaterial = new THREE.ShaderMaterial({
