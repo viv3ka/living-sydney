@@ -21,9 +21,9 @@ void main(){
     vec4 c0=texelFetch(uTraits,ivec2(0,row),0), c1=texelFetch(uTraits,ivec2(1,row),0), c2=texelFetch(uTraits,ivec2(2,row),0), f=texelFetch(uTraits,ivec2(3,row),0), c4=texelFetch(uTraits,ivec2(4,row),0);
     ${'' /* each tree turns, drops and flowers a little before or after its fellows */}
     float d=fract(r*5.1)-.5, leaf=clamp(c0.a+d*.3*(1.-abs(c0.a*2.-1.)),0.,1.), fl=c1.a*mix(.55,1.,fract(r*7.3)), au=clamp(c4.a*(1.+d*.6)+d*.25*c4.a,0.,1.);
-    float sty=c2.a; bool mass=f.w>.5; trunk=gl_VertexID>=${CROWN_N};
+    float sty=c2.a; bool mass=mod(f.w,2.)>.5, semi=f.w>1.5; trunk=gl_VertexID>=${CROWN_N};
     ${'' /* vFlower.a: how much blossom, positive if it colours the whole crown (a bare jacaranda in flower keeps its crown) */}
-    vCrown=vec4(mix(c0.rgb,c4.rgb,au),max(leaf,mass?fl*.85:0.)); vFlower=vec4(c1.rgb,mass?fl:-fl); vBark=c2.rgb; vSty=vec3(0.,sty,trunk?1.:0.);
+    vCrown=vec4(mix(c0.rgb,c4.rgb,au),max(leaf,mass?fl*.85:0.)); vFlower=vec4(c1.rgb,mass?fl:-fl); vBark=c2.rgb; vSty=vec3(semi?-1.:0.,sty,trunk?1.:0.);
     float cw=kind.y*655.35, wid=f.x, base=f.y; if(cw>0.) rad=cw*.5/.96; else rad*=wid; rad=clamp(rad,.3,18.)*mix(.86,1.,vCrown.a);
     if(trunk){ if(p.y>0.) p.y*=(base+.1)/.27; if(sty>3.5&&sty<4.5) p.xz*=.5; }
     else {
@@ -41,12 +41,23 @@ void main(){
   gl_Position=projectionMatrix*viewMatrix*w; }`;
 const FRAG = COMMON_FRAG + /* glsl */ `
 uniform float uA2C; varying vec3 vW; varying vec3 vN; varying float vR; varying float vY; varying vec3 vLp; varying vec4 vCrown; varying vec4 vFlower; varying vec3 vBark; varying vec3 vSty;
+float l3(vec3 i){ return h21(i.xy+vec2(i.z*7.31,i.z*3.17)); }
+float vn(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+  return mix(mix(mix(l3(i),l3(i+vec3(1,0,0)),f.x),mix(l3(i+vec3(0,1,0)),l3(i+vec3(1,1,0)),f.x),f.y),mix(mix(l3(i+vec3(0,0,1)),l3(i+vec3(1,0,1)),f.x),mix(l3(i+vec3(0,1,1)),l3(i+vec3(1,1,1)),f.x),f.y),f.z); }
 void main(){
-  bool old=vSty.x>.5, con=old&&vR>.86, trunk=vSty.z>.5; float r2=fract(vR*13.7), r3=fract(vR*31.3); vec3 N=normalize(vN); float bare=trunk?0.:1.-vCrown.a;
-  float alpha=1., px=length(dFdx(vW));
+  bool old=vSty.x>.5, semi=vSty.x<-.5, con=old&&vR>.86, trunk=vSty.z>.5; float r2=fract(vR*13.7), r3=fract(vR*31.3); vec3 N=normalize(vN); float bare=trunk?0.:1.-vCrown.a;
+  float alpha=1., px=length(dFdx(vW)), limbs=0.;
   ${'' /* a gum's crown is open: clumps of leaves with sky between them, near enough to see */}
   if(!old&&!trunk&&vSty.y>.5&&vSty.y<1.5&&px<.15){ vec2 cc=vLp.xz*3.4+vLp.y*2.1, fc=fract(cc)-.5; if(h21(floor(cc)+vR*91.)<.16&&dot(fc,fc)<.06*(1.-px*6.6)) discard; }
-  if(bare>.02){
+  if(bare>.02&&semi){
+    ${'' /* a semi-deciduous crown thinned (SEMI_THIN in species.ts): round gaps where clumps of leaves have gone, sky between those
+          left up close, and from afar a crown as much lighter. The leaves left keep their colour */}
+    vec3 sp=vLp*vec3(3.6,5.,3.6)+vR*17.; float n=.62*vn(sp)+.38*vn(sp*2.4+3.1), gap=smoothstep(-.03,.03,.27+.46*bare-n);
+    float ang=atan(vLp.x,vLp.z), l1=abs(fract(ang*3.5+vR*9.)-.5), limb=smoothstep(.17,.06,l1)*step(vLp.y,.62+.6*h11(floor(ang*3.5+vR*9.)+vR*31.));
+    float far=smoothstep(.06,.3,px); limbs=gap*limb*(1.-far);
+    alpha=mix(1.-gap*(1.-limb*.9),1.-bare*.8,far);
+    if(alpha<.1||(uA2C<.5&&alpha<fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))))) discard;
+  } else if(bare>.02){
     ${'' /* winter: limbs and twigs up close, a faint haze of branches from afar */}
     float ang=atan(vLp.x,vLp.z), crown=smoothstep(.14,.36,vLp.y);
     float l1=abs(fract(ang*3.5+vR*9.)-.5), reach=.62+.6*h11(floor(ang*3.5+vR*9.)+vR*31.);
@@ -72,7 +83,7 @@ void main(){
       else { vec3 c3=vLp*vec3(16.,26.,16.), ci=floor(c3), cf=fract(c3)-.5; on=step(h21(ci.xy+ci.z*7.13+vR*53.),nr*3.)*step(dot(cf,cf),.14); }
       g=mix(g,vFlower.rgb,mix(on*.92,fr,smoothstep(.04,.2,px)));
     }
-    g=mix(g,vBark*mix(.55,.75,r2),bare*(1.-(mass?fl:0.)));
+    if(!semi) g=mix(g,vBark*mix(.55,.75,r2),bare*(1.-(mass?fl:0.))); else g=mix(g,vBark*mix(.55,.75,r2),limbs);
   }
   float ao=mix(.42,1.,smoothstep(.05,.85,vY)); vec3 alb=mix(g,vec3(.86,.89,.93),uSnow*smoothstep(.1,.8,N.y)*(con?.75:.5)); alb*=.9+.2*h21(floor(vLp.xy*9.)+vR*77.);
   vec3 c=lit(alb,N,vW,ao); float back=pow(max(dot(normalize(vW-cameraPosition),uSunDir),0.),3.); c+=g*uSunCol*back*.35*(1.-bare);

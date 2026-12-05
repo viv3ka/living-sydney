@@ -127,6 +127,20 @@ flowering tree, `"some"` or no `show` at all, shows round dots of its flower's c
 at full bloom, and from afar moves the crown's colour a tenth of the way toward the flower's at most, so that a gum in
 flower stays a green tree with a pale cast.
 
+**Semi-deciduous rows** (the contract's `semi`, S's proposal of 5 December for the Chinese elm). A row may give
+`"semi": { "months": [6, 7, 8] }`, or a plain list, with `cities` as the other month cells have; the page reads it as
+tolerantly as `bare`. In those months the crown thins without standing bare: at their depth it holds `SEMI_THIN` of its
+leaf less (`species.ts`, 0.5 now, half a deciduous tree's loss as S proposed, since no source gives a share), each tree up
+to 0.15 more or less than its fellows. The shader draws the loss as irregular gaps
+where clumps of leaves have gone (smooth noise in two octaves, about as much of the crown open as the loss), the tree's limbs
+showing through them up close; from afar the crown lets through four fifths of the loss, and its shadow is thinned by
+seven tenths of it, as a deciduous crown's is. The leaves that stay
+keep their colour: no browning toward bark, which is a deciduous tree's falling leaves. An `autumn` on such a row turns the
+crown through its months and into the first `semi` month, as it does into a deciduous tree's first bare month; without one,
+a faint dull turn (0.6 × `SEMI_THIN` at most, 0.3 now, against a deciduous row's 0.6). New leaves after the `semi` months
+get a deciduous tree's flush times `SEMI_THIN`. A row with `bare` months follows them and ignores `semi`; a row with `evergreen: true` keeps its leaves
+whatever `semi` says. The texture marks a semi row with 2 in texel 3's alpha, beside the 1 that marks a mass of blossom.
+
 **Foliage** is pulled toward the old trees' palette before it is drawn (`foliage()` in `species.ts`), by one constant,
 `FOLIAGE_PULL` (0.7 now; 0 draws the table's colours as they are, 1 gives every row the old trees' saturation and
 lightness). Each row keeps its own hue; a row already greyer than the old trees stays as grey, and only its lightness moves.
@@ -189,6 +203,16 @@ observed.
   20 m"; a river red gum "about 24 m, measured from the air"; an English elm and a jacaranda "not measured; drawn at about
   22 m" and "… 12 m", each under "Observed · Fixture Council"; a yellow box "not measured; drawn at about 17 m" under
   "Estimated"; a tree the council lists without a species "about 9 m"; and a representative tree no height.
+- **Semi-deciduous rows** (5 December). `tests/trees.test.ts` takes a row of its own in S's shape, `semi` June to August
+  with the elm's autumn, and checks in both cities: half its leaf in mid-July and none of its turn left; turned 0.9 and in
+  full leaf in mid-May; full in January; a plain list read like the object; Sydney's own months under `cities`; a row with
+  `bare` months following them; an evergreen row in leaf; no autumn, a faint turn; a smaller flush than a deciduous row's; and
+  the texture's flags (2 semi, 1 mass, 3 both). In headless Chrome, with a temporary, uncommitted edit giving S's proposed
+  cells to `ulmus-parvifolia`, on the Royal Park box bake at 15 July: in West Melbourne, where four of the City of
+  Melbourne's Chinese elms stand within 30 m of two English elms and 23 evergreens, the Chinese elms are green crowns open in
+  irregular gaps with limbs showing through, the English elms bare limbs and the evergreens full; a click named a Chinese elm
+  ("Chinese Elm, *Ulmus parvifolia* … not measured; drawn at about 9 m"). A first pattern of round holes on a grid read as
+  polka dots and was replaced by the noise.
 - **Old-format city.** The local Sydney (baked before this) built with this branch: it loads, its panel says
   representative, and in July its trees stay in leaf. Against the base commit's own build, the mean colour of a block of
   trees and of a block of grass agree within half a level of 255.
@@ -389,7 +413,8 @@ queries around one render of the scene):
 
 ## What the next person must know
 
-- **S:** the page reads `shared/nature/trees.json` as the contract has it, `flower.show` included. What draws oddly with
+- **S:** the page reads `shared/nature/trees.json` as the contract has it, `flower.show` and `semi` included. A `semi` row
+  needs no other change: `evergreen: null` and `bare: []` as proposed, `autumn` where the row has one. What draws oddly with
   the table as merged is listed under "The look with S's table", below.
 - **G and F:** write `TREES` and `TREE_SOURCES` in your own file and name them in the city's rules with the one import
   line. Names go through `tools/bake/trees/names.csv` before they reach `TREES`; the bake keys each name itself. Return

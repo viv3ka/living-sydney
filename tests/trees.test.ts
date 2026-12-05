@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { decodeTile } from '../web/src/engine/codec.ts';
-import { BLOSSOM, FOLIAGE_PULL, Species, foliage, heightWords, keyOf, loadSpecies, look, monthPos, monthsOf, within, type TraitRow, type TraitTable, type TreesFile } from '../web/src/engine/species.ts';
+import { BLOSSOM, FOLIAGE_PULL, SEMI_THIN, Species, foliage, heightWords, keyOf, loadSpecies, look, monthPos, monthsOf, within, type TraitRow, type TraitTable, type TreesFile } from '../web/src/engine/species.ts';
 import { season } from '../web/src/engine/sky.ts';
 import { pageTable } from '../web/src/engine/trait-table.ts';
 import { CITY } from '../shared/city.ts';
@@ -88,6 +88,34 @@ describe('seasons of each tree', () => {
     expect(BLOSSOM.some.far, 'a tree in flower from afar: a tint, never another colour').toBeLessThanOrEqual(0.1); expect(BLOSSOM.mass.far).toBeGreaterThan(0.8);
     const sp = new Species(true); sp.set({ rows: [gum, jac] }, null); const d = sp.tex.image.data as Float32Array;
     expect([d[(2 * 5 + 3) * 4 + 3], d[(3 * 5 + 3) * 4 + 3]], 'the texture says which rows are a mass').toEqual([0, 1]);
+  });
+  it('thins a semi-deciduous crown in its months without baring it, after its autumn turn', () => {
+    // a row of our own, in the shape S proposed for the Chinese elm, until the table has such rows
+    const semi: TraitRow = { key: 'test-semi', form: 'spreading', evergreen: null, bare: [], semi: { months: [6, 7, 8] }, autumn: { months: [4, 5, 6], colour: '#d8b13a' }, foliage: '#4b6b2f' };
+    expect(SEMI_THIN).toBeGreaterThan(0.2); expect(SEMI_THIN).toBeLessThan(0.8);
+    for (const city of ['sydney', 'melbourne']) {
+      const july = look(semi, at(7, 15), city); expect(july.leaf).toBeCloseTo(1 - SEMI_THIN, 5); expect(july.semi).toBe(true);
+      expect(july.turn, 'the leaves left keep their green').toBeLessThan(0.05);
+      expect(look(semi, at(5, 15), city).turn).toBeCloseTo(0.9, 5); expect(look(semi, at(5, 15), city).leaf).toBe(1);   // turned, not yet thinned
+      expect(look(semi, at(1, 15), city).leaf).toBe(1);
+      expect(look({ ...semi, semi: [6, 7, 8] }, at(7, 15), city).leaf, 'a plain list reads too').toBeCloseTo(1 - SEMI_THIN, 5);
+    }
+    // its new leaves in September: a flush, smaller than a deciduous tree's whole new crown
+    const flush = (r: TraitRow) => Math.abs(look(r, at(9, 15), 'melbourne').col[1] - look(r, at(1, 15), 'melbourne').col[1]);
+    expect(flush(semi)).toBeGreaterThan(0); expect(flush(semi)).toBeLessThan(flush({ ...semi, semi: null, bare: [6, 7, 8], evergreen: false }));
+    // months by city, as the other month cells give them
+    const by: TraitRow = { ...semi, semi: { months: [6, 7, 8], cities: { sydney: [7] } } };
+    expect(look(by, at(6, 15), 'sydney').leaf).toBe(1); expect(look(by, at(6, 15), 'melbourne').leaf).toBeCloseTo(1 - SEMI_THIN, 1);
+    // a row with bare months follows them; an evergreen row keeps its leaves; no autumn colour, a faint dull turn
+    const both = look({ ...semi, evergreen: false, bare: [6, 7, 8], semi: { months: [5, 6, 7, 8, 9] } }, at(7, 15), 'melbourne');
+    expect(both.leaf).toBe(0); expect(both.semi).toBe(false); expect(look({ ...semi, bare: [6, 7, 8], semi: [5, 6, 7, 8, 9] }, at(5, 15), 'melbourne').leaf).toBe(1);
+    expect(look({ ...semi, evergreen: true }, at(7, 15), 'melbourne')).toMatchObject({ leaf: 1, semi: false });
+    expect(look({ ...semi, autumn: null }, at(6, 1), 'melbourne').turn).toBeLessThanOrEqual(0.3);
+    // the texture: 2 for a semi row, beside 1 for a mass of blossom
+    const j = row('jacaranda-mimosifolia'), sp = new Species(true);
+    sp.set({ rows: [semi, row('platanus-x-hispanica'), { ...j, flower: { ...j.flower, show: 'mass' } }, { ...semi, key: 'test-semi-mass', flower: { months: [3], colour: '#ffffff', show: 'mass' } }] }, null);
+    const d = sp.tex.image.data as Float32Array;
+    expect([2, 3, 4, 5].map((i) => d[(i * 5 + 3) * 4 + 3])).toEqual([2, 0, 1, 3]);
   });
   it('pulls the table\'s foliage toward the old trees\' palette, keeping the rows apart', () => {
     const sat = (c: number[]) => { const [r, g, b] = c.map((u) => Math.pow(u, 1 / 2.2)), hi = Math.max(r, g, b), lo = Math.min(r, g, b), l = (hi + lo) / 2; return hi === lo ? 0 : (hi - lo) / (1 - Math.abs(2 * l - 1)); };

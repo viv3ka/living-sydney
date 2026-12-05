@@ -13,8 +13,8 @@ import { CITY, type TreeMix } from '../../../shared/city.ts';
  *
  * The shader reads one texture: a row for each trait row, five texels wide. 0 the crown's leaf colour now and how much leaf it
  * holds, 1 the flowers' colour and how much they show, 2 the bark's colour and the form's style, 3 the form's width, crown base
- * and taper, and 1 if its blossom colours the whole crown (BLOSSOM), 4 the autumn colour and how far it has turned. Texels 0, 1
- * and 4 change with the date (update()).
+ * and taper, and in its alpha 1 if its blossom colours the whole crown (BLOSSOM) plus 2 if the row is semi-deciduous (SEMI_THIN),
+ * 4 the autumn colour and how far it has turned. Texels 0, 1 and 4 change with the date (update()).
  */
 
 export interface TreeSource { id: string; name: string; asof?: string | null; licence?: string | null }
@@ -25,6 +25,8 @@ type MonthList = number[] | { months?: number[] | null; cities?: Record<string, 
 interface Phase { months?: number[] | null; cities?: Record<string, number[]> | null; colour?: string | null; show?: string | null }
 export interface TraitRow {
   key: string; rank?: string; name?: string; common?: string | null; form?: string | null; evergreen?: boolean | null; bare?: MonthList;
+  /** semi-deciduous: the months the crown thins without standing bare (`{ months, cities }`, or a list) */
+  semi?: MonthList;
   flower?: Phase | null; autumn?: Phase | null; height?: number | null; bark?: string | null; foliage?: string | null; src?: unknown;
 }
 export interface TraitTable { forms?: string[]; barks?: string[]; rows?: (TraitRow | null)[] }
@@ -95,19 +97,31 @@ export function monthPos(ms: number): number {
 export const BLOSSOM = { mass: { near: 1, far: 0.92 }, some: { near: 0.16, far: 0.1 } } as const;
 export const isMass = (r: TraitRow) => r.flower?.show === 'mass';
 
+/** How much of its leaf a semi-deciduous crown (the contract's `semi`) loses at the depth of its months, 0 to 1. No source gives
+ *  a share; half a deciduous tree's loss is the reading S proposed. The shader draws the loss as gaps between the leaves that
+ *  stay, which keep their colour, rather than as a deciduous tree's bare limbs. */
+export const SEMI_THIN = 0.5;
+/** The months a row stands bare, and the months it only thins: an evergreen row neither, a row with bare months not thin. */
+export function leafless(r: TraitRow, city = CITY.id): { bare: number[]; semi: number[] } {
+  if (r.evergreen === true) return { bare: [], semi: [] };
+  const bare = monthsOf(r.bare, city);
+  return { bare, semi: bare.length ? [] : monthsOf(r.semi, city) };
+}
+
 /** A row's look at a month position: leaf colour and how much leaf, flower colour and how much, autumn colour and how far. */
 export function look(r: TraitRow, x: number, city = CITY.id) {
-  const fol = foliage(r.foliage), bare = r.evergreen === true ? [] : monthsOf(r.bare, city);
-  const leaf = bare.length ? 1 - within(bare, x, 1) : 1;
-  const next = bare.length ? [...new Set(bare.map((m) => (m % 12) + 1))].filter((m) => !bare.includes(m)) : [];
-  const first = bare.filter((m) => !bare.includes(((m + 10) % 12) + 1)), before = first.map((m) => ((m + 10) % 12) + 1);
-  const col = mixv(fol, FLUSH, within(next, x, 1) * 0.45);
+  const fol = foliage(r.foliage), { bare, semi } = leafless(r, city), off = bare.length ? bare : semi, lose = bare.length ? 1 : SEMI_THIN;
+  const leaf = off.length ? 1 - within(off, x, 1) * lose : 1;
+  const next = off.length ? [...new Set(off.map((m) => (m % 12) + 1))].filter((m) => !off.includes(m)) : [];
+  const first = off.filter((m) => !off.includes(((m + 10) % 12) + 1)), before = first.map((m) => ((m + 10) % 12) + 1);
+  const col = mixv(fol, FLUSH, within(next, x, 1) * 0.45 * lose);
   let au = [0, 0, 0], turn = 0;
   const am = monthsOf(r.autumn, city);
+  // the turn runs through the row's autumn months into the first month its leaves fall or thin
   if (r.autumn?.colour && am.length) { au = lin(r.autumn.colour, FOLIAGE); turn = within([...am, ...first], x, 1) * 0.9; }
-  else if (bare.length) { au = mixv(fol, DULL, 0.5); turn = within([...before, ...first], x, 0.8) * 0.6; }
+  else if (off.length) { au = mixv(fol, DULL, 0.5); turn = within([...before, ...first], x, 0.8) * 0.6 * lose; }
   const fm = r.flower?.colour ? monthsOf(r.flower, city) : [];
-  return { leaf, col, flower: lin(r.flower?.colour, FOLIAGE), bloom: fm.length ? within(fm, x, 0.8) : 0, mass: isMass(r), autumn: au, turn };
+  return { leaf, col, flower: lin(r.flower?.colour, FOLIAGE), bloom: fm.length ? within(fm, x, 0.8) : 0, mass: isMass(r), semi: semi.length > 0, autumn: au, turn };
 }
 
 export const keyOf = (name: string) => name.replace(/×/g, 'x').normalize('NFKD').replace(/[^\x00-\x7f]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).join('-');
@@ -155,7 +169,7 @@ export class Species {
       l.forEach(([, w], i) => (c[i] = acc += w)); this.mix.push(c.map((v) => v / (acc || 1))); this.mixRow.push(Uint16Array.from(l.map(([k]) => this.find(k) || 1)));
     }
     const n = this.rows.length, d = new Float32Array(5 * 4 * n);
-    this.rows.forEach((r, i) => { const f = FORMS[r.form ?? ''] ?? FORMS.round, b = lin(BARKS[r.bark ?? ''], BARK); d.set([...b, f[3]], (i * 5 + 2) * 4); d.set([f[0], f[1], f[2], isMass(r) ? 1 : 0], (i * 5 + 3) * 4); });
+    this.rows.forEach((r, i) => { const f = FORMS[r.form ?? ''] ?? FORMS.round, b = lin(BARKS[r.bark ?? ''], BARK); d.set([...b, f[3]], (i * 5 + 2) * 4); d.set([f[0], f[1], f[2], (isMass(r) ? 1 : 0) + (leafless(r).semi.length ? 2 : 0)], (i * 5 + 3) * 4); });
     this.tex.dispose(); this.tex = new THREE.DataTexture(d, 5, n, THREE.RGBAFormat, THREE.FloatType); this.tex.magFilter = this.tex.minFilter = THREE.NearestFilter; this.uniform.value = this.tex;
     this.x = -1; this.update(Date.now());
   }
