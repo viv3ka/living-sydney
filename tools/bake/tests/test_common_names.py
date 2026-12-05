@@ -99,6 +99,23 @@ class Table(unittest.TestCase):
         for city, name in [(m, 'Tristaniopsis laurina'), (m, 'Acacia melanoxylon'), (s, 'Jacaranda mimosifolia'), (m, 'Eucalyptus')]:
             self.assertNotIn(name, city)
 
+    def test_edited(self):
+        """A species whose common name was edited by hand in names.csv is kept out of the table, in both cities, so names.csv's
+        name stands (the edits of 5 December 2026)."""
+        if not os.path.exists(COMMON_CSV): self.skipTest('common-names.csv not written yet')
+        s, m = load_common('sydney'), load_common('melbourne')
+        for name in ('Brachychiton acerifolius', 'Pistacia chinensis', 'Buckinghamia celsissima', 'Prunus lusitanica', 'Quercus lusitanica',
+                     'Acer platanoides', 'Strelitzia nicolai', 'Photinia glabra', 'Citrus × aurantium', 'Ficus platypoda', 'Tipuana tipu',
+                     'Magnolia liliiflora', 'Grevillea longistyla', 'Acacia hamiltoniana'):
+            self.assertNotIn(name, s, name); self.assertNotIn(name, m, name)
+        names = {}
+        with open(os.path.join(os.path.dirname(COMMON_CSV), 'names.csv'), encoding='utf-8', newline='') as f:
+            for r in csv.DictReader(f):
+                if r['how'].startswith('edited by hand: common name'): names.setdefault(r['name'], set()).add(r['common'])
+        self.assertEqual(names['Brachychiton acerifolius'], {'Illawarra Flame Tree'})
+        self.assertEqual(names['Prunus lusitanica'], {'Portuguese Laurel'})
+        self.assertEqual(names['Quercus lusitanica'], {'Gall Oak'})
+
 
 if __name__ == '__main__':
     unittest.main()
