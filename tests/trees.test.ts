@@ -164,19 +164,22 @@ describe('seasons of each tree', () => {
     const near = BLOSSOM.some.near * 3 * BLOSSOM.dot;   // the dots' light up close at full bloom: about a tenth of the flower's
     expect(near).toBeGreaterThan(0.08); expect(near).toBeLessThan(0.12);
     // the tint from afar, a tenth of the way in display values, and k, the share of the flower's light it adds, as trees.ts has
-    // them: for a cream flower over a crown's green, a tenth as seen is 3 to 7% of the light, not 10%
-    const ks: number[] = [];
+    // them: for a flower paler than its crown in every channel (a cream one over any leaf), a tenth as seen is less than a
+    // tenth of the light, and the less the darker the crown (the display curve is convex); over the table's crowns, 3 to 9%
+    const ks: number[] = []; let paler = 0;
     for (const r of table.rows!) {
       if (!r?.flower?.colour || r.flower.show === 'mass') continue;
       const g = foliage(r.foliage), f = lin(r.flower.colour), d = f.map((x, i) => x - g[i]);
       const far = g.map((x, i) => Math.pow(x ** (1 / 2.2) + (f[i] ** (1 / 2.2) - x ** (1 / 2.2)) * BLOSSOM.some.far, 2.2));
       const k = Math.max(0, far.reduce((s, x, i) => s + (x - g[i]) * d[i], 0) / Math.max(d.reduce((s, x) => s + x * x, 0), 1e-6));
-      ks.push(k); if (r.flower.colour.toLowerCase() === '#f4f1e8') { expect(k, r.key).toBeGreaterThan(0.025); expect(k, r.key).toBeLessThan(0.07); }
+      ks.push(k);
+      if (f.every((x, i) => x > g[i])) { paler++; expect(k, r.key).toBeGreaterThan(0.025); expect(k, r.key).toBeLessThan(BLOSSOM.some.far); }
     }
-    expect(ks.length).toBeGreaterThan(30);
-    // and the dots up close carry at least that light (the shader holds k to it in any case), so as they thin toward a pixel and
-    // the tint takes over, the crown never reads paler in the middle distance than from afar
-    expect(ks.filter((k) => k > near)).toEqual([]);
+    expect(ks.length).toBeGreaterThan(30); expect(paler).toBeGreaterThan(20);
+    // and the dots up close carry at least that light: the shader holds the tint to it, whatever a row's colours (a flower
+    // darker than its crown in a channel, as the firewheel tree's red over its pale leaves, would carry more), so as the dots
+    // thin toward a pixel and the tint takes over, the crown never reads paler in the middle distance than from afar
+    expect(fs).toContain('k=clamp(dot(far-g,d)/max(dot(d,d),1e-6),0.,p0*');
   });
   it('thins a semi-deciduous crown in its months without baring it, after its autumn turn', () => {
     // a row of our own, in the shape S proposed for the Chinese elm, until the table has such rows
