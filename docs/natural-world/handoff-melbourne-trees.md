@@ -112,8 +112,8 @@ through `tests/bake-python.test.ts`).
 
 ## Names
 
-*Since version `26223d8ad8`, a species' common name is the one its councils give it most often, where that name covers
-at least half of the trees they name, and the Atlas's only otherwise; 173 species change name (River Red Gum, Moreton Bay
+*Since version `aced79d971`, a species' common name is the one its councils give it most often, where that name covers
+at least half of the trees they name, and the Atlas's only otherwise, save for a few mended by hand; 165 species change name (River Red Gum, Moreton Bay
 Fig, Hill's Weeping Fig, Manna Gum). The rule, how it is read and every change are in `handoff-common-names.md`; the names
 below, and in the tables of this hand-over, are those of the earlier versions.*
 

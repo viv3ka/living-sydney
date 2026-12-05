@@ -108,8 +108,8 @@ sinuatus* (159), *Harpullia pendula* (153), *Harpephyllum caffrum* (134), *Libid
 
 Two common names in rows Melbourne made were poor for Sydney: *Ficus macrophylla* was "Figwood" (the Atlas's name; the
 council and most people say Moreton Bay Fig) and *Ficus microcarpa* "Fig" (Sydney's are nearly all var. *hillii*, Hill's
-Fig). From version `6f32f798f1` a species takes the common name its councils give it most often, so these read Moreton Bay
-Fig and Hill's Fig, and 100 other species change with them: `handoff-common-names.md`.
+Fig). From version `8f05875406` a species takes the common name its councils give it most often, save for a few mended by
+hand, so these read Moreton Bay Fig and Hill's Fig, and 93 other species change with them: `handoff-common-names.md`.
 
 ## Sydney's default mix
 
@@ -188,7 +188,7 @@ Clicked from above, each tree aimed at was the one selected, and its panel read,
 Sydney's tree inventory, as of 2026. Height about 29 m, Crown 20 m across. Observed · City of Sydney" (Hyde Park's fig; the
 plane, the jacaranda and Prince Alfred Park's fig likewise); and for the bake's own at Milsons Point and in the Botanic Garden:
 "Tree. Drawn to stand for the trees here. It is not a surveyed tree, so neither its kind nor its size is known.
-Representative". Prince Alfred Park's fig read "Figwood" in `61f277cc13`; from `6f32f798f1` it is "Moreton Bay Fig"
+Representative". Prince Alfred Park's fig read "Figwood" in `61f277cc13`; from `8f05875406` it is "Moreton Bay Fig"
 (under Names, above).
 
 ## The release

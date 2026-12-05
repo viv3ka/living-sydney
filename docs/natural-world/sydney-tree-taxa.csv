@@ -17,7 +17,7 @@ Ficus rubiginosa,Port Jackson Fig,Ficus,species,ficus-rubiginosa,888,cos-trees
 Eucalyptus microcorys,Tallowwood,Eucalyptus,species,eucalyptus-microcorys,824,cos-trees
 Ficus microcarpa,Hill's Fig,Ficus,species,ficus-microcarpa,822,cos-trees
 Corymbia citriodora,Lemon-scented Gum,Corymbia,species,corymbia-citriodora,815,cos-trees
-Pistacia chinensis,Chinese Pistacia,Pistacia,species,pistacia-chinensis,717,cos-trees
+Pistacia chinensis,Chinese Pistachio,Pistacia,species,pistacia-chinensis,717,cos-trees
 Syzygium floribundum,Weeping Lilly Pilly,Syzygium,species,syzygium-floribundum,627,cos-trees
 Fraxinus griffithii,Evergreen Ash,Fraxinus,species,fraxinus-griffithii,580,cos-trees
 Fraxinus pennsylvanica,Green Ash,Fraxinus,species,fraxinus-pennsylvanica,570,cos-trees
@@ -39,7 +39,7 @@ Tristaniopsis,Kanooka,Tristaniopsis,genus,tristaniopsis,354,cos-trees
 Eucalyptus robusta,Swamp Mahogany,Eucalyptus,species,eucalyptus-robusta,345,cos-trees
 Eucalyptus botryoides,Southern Mahogany,Eucalyptus,species,eucalyptus-botryoides,314,cos-trees
 Magnolia grandiflora,Southern Magnolia,Magnolia,species,magnolia-grandiflora,304,cos-trees
-Brachychiton acerifolius,Flame Tree,Brachychiton,species,brachychiton-acerifolius,276,cos-trees
+Brachychiton acerifolius,Illawarra Flame Tree,Brachychiton,species,brachychiton-acerifolius,276,cos-trees
 Melaleuca linariifolia,Snow-in Summer,Melaleuca,species,melaleuca-linariifolia,266,cos-trees
 Glochidion ferdinandi,Cheese Tree,Glochidion,species,glochidion-ferdinandi,264,cos-trees
 Washingtonia robusta,Washington Fan Palm,Washingtonia,species,washingtonia-robusta,252,cos-trees
@@ -114,7 +114,7 @@ Corymbia ficifolia,Flowering Gum,Corymbia,species,corymbia-ficifolia,45,cos-tree
 Eucalyptus propinqua,Small-fruited Grey Gum,Eucalyptus,species,eucalyptus-propinqua,45,cos-trees
 Quercus palustris,Pin Oak,Quercus,species,quercus-palustris,45,cos-trees
 Banksia serrata,Saw Banksia,Banksia,species,banksia-serrata,44,cos-trees
-Strelitzia nicolai,Bird of Paradise,Strelitzia,species,strelitzia-nicolai,44,cos-trees
+Strelitzia nicolai,Giant Bird of Paradise,Strelitzia,species,strelitzia-nicolai,44,cos-trees
 Howea forsteriana,Kentia Palm,Howea,species,howea-forsteriana,43,cos-trees
 Pyrus nivalis,Snow Pear,Pyrus,species,pyrus-nivalis,43,cos-trees
 Eucalyptus racemosa,Narrow-leaved Scribbly Gum,Eucalyptus,species,eucalyptus-racemosa,41,cos-trees
@@ -188,7 +188,7 @@ Metrosideros excelsa,New Zealand Christmas Bush,Metrosideros,species,metrosidero
 Syzygium jambos,Rose-apple,Syzygium,species,syzygium-jambos,12,cos-trees
 Dypsis decaryi,Triangle Palm,Dypsis,species,dypsis-decaryi,11,cos-trees
 Eucalyptus leucoxylon,Yellow Gum,Eucalyptus,species,eucalyptus-leucoxylon,11,cos-trees
-Quercus lusitanica,Portugese Oak,Quercus,species,quercus-lusitanica,11,cos-trees
+Quercus lusitanica,Gall Oak,Quercus,species,quercus-lusitanica,11,cos-trees
 Quercus robur,English Oak,Quercus,species,quercus-robur,11,cos-trees
 Tabebuia,Pink Trumpet Tree,Tabebuia,genus,tabebuia,11,cos-trees
 Alectryon subcinereus,Bird's Eye,Alectryon,species,alectryon-subcinereus,10,cos-trees
@@ -197,7 +197,7 @@ Phoenix roebelenii,Miniature Date Palm,Phoenix,species,phoenix-roebelenii,10,cos
 Polyspora axillaris,Fried Egg Plant,Polyspora,species,polyspora-axillaris,10,cos-trees
 Populus alba,White Poplar,Populus,species,populus-alba,10,cos-trees
 Quercus virginiana,Southern Live Oak,Quercus,species,quercus-virginiana,10,cos-trees
-Acer platanoides,Norwegian Maple,Acer,species,acer-platanoides,9,cos-trees
+Acer platanoides,Norway Maple,Acer,species,acer-platanoides,9,cos-trees
 Alectryon excelsus,New Zealand Ash,Alectryon,species,alectryon-excelsus,9,cos-trees
 Alloxylon flammeum,Tree Waratah,Alloxylon,species,alloxylon-flammeum,9,cos-trees
 Flindersia bennettii,Bennett's Ash,Flindersia,species,flindersia-bennettii,9,cos-trees
@@ -213,7 +213,7 @@ Prunus × blireana,Purple-Leaved Plum,Prunus,species,prunus-x-blireana,8,cos-tre
 Quercus cerris,Turkey Oak,Quercus,species,quercus-cerris,8,cos-trees
 Cyathea cooperi,Lacy Tree Fern,Cyathea,species,cyathea-cooperi,7,cos-trees
 Ficus,Fig,Ficus,genus,ficus,7,cos-trees
-Magnolia liliiflora,Black Lily Magnolia,Magnolia,species,magnolia-liliiflora,7,cos-trees
+Magnolia liliiflora,Purple Magnolia,Magnolia,species,magnolia-liliiflora,7,cos-trees
 Melaleuca leucadendra,Weeping Paperbark,Melaleuca,species,melaleuca-leucadendra,7,cos-trees
 Alphitonia excelsa,Red Ash,Alphitonia,species,alphitonia-excelsa,6,cos-trees
 Catalpa bignonioides,Indian Bean-tree,Catalpa,species,catalpa-bignonioides,6,cos-trees
@@ -264,7 +264,7 @@ Magnolia × alba,White Champaca,Magnolia,species,magnolia-x-alba,3,cos-trees
 Myrsine howittiana,Mutton-wood,Myrsine,species,myrsine-howittiana,3,cos-trees
 Nerium oleander,Oleander,Nerium,species,nerium-oleander,3,cos-trees
 Phoenix sylvestris,Silver Date Palm,Phoenix,species,phoenix-sylvestris,3,cos-trees
-Photinia glabra,Chinese Hawthorn,Photinia,species,photinia-glabra,3,cos-trees
+Photinia glabra,Japanese Photinia,Photinia,species,photinia-glabra,3,cos-trees
 Pinus roxburghii,Chir Pine,Pinus,species,pinus-roxburghii,3,cos-trees
 Pleroma granulosum,Glory Tree,Pleroma,species,pleroma-granulosum,3,cos-trees
 Rothmannia globosa,Bell Gardenia,Rothmannia,species,rothmannia-globosa,3,cos-trees

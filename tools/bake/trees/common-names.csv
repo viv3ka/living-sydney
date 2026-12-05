@@ -21,7 +21,6 @@ melbourne,Myoporum insulare,Boobialla,Common Boobialla,1543,844,0.98,melbourne
 melbourne,Hakea salicifolia,Willow Hakea,Willow-leaved Hakea,1508,443,0.71,melbourne
 melbourne,Prunus serrulata,Japanese Flowering Cherry,Japanese Cherry,1383,678,0.91,melbourne
 melbourne,Ficus microcarpa,Hill's Weeping Fig,Fig,1301,1114,0.90,melbourne
-melbourne,Brachychiton acerifolius,Flame Tree,Illawarra Flame Tree,1245,877,0.99,melbourne
 melbourne,Allocasuarina torulosa,Rose Sheoak,Forest Oak,1240,837,0.70,melbourne
 melbourne,Cupressus sempervirens,Italian Cypress,Pencil Pine,1218,562,0.69,melbourne
 melbourne,Acacia floribunda,Gossamer Wattle,White Sally,1078,388,0.69,melbourne
@@ -46,6 +45,7 @@ melbourne,Washingtonia filifera,Petticoat Palm,Cotton Palm,414,343,0.96,melbourn
 melbourne,Eucalyptus macrandra,River Yate,Flowering Marlock,396,110,0.84,melbourne
 melbourne,Agathis robusta,Queensland Kauri Pine,Queensland Kauri,386,374,0.91,melbourne
 melbourne,Quercus acutissima,Japanese Chestnut Oak,Sawthorn Oak,377,377,0.94,melbourne
+melbourne,Photinia serratifolia,Chinese Hawthorn,Chinese Photinia,352,17,1.00,melbourne
 melbourne,Syzygium paniculatum,Magenta Cherry,Magenta Lilly Pilly,330,173,0.61,melbourne
 melbourne,Myrsine howittiana,Mutton-wood,Brush Muttonwood,303,303,1.00,melbourne
 melbourne,Cordyline australis,Cabbage Tree,New Zealand Cabbage-tree,281,154,0.90,melbourne
@@ -60,14 +60,12 @@ melbourne,Callistemon linearis,Narrow-leaved Bottlebrush,Stiff Bottlebrush,180,5
 melbourne,Callitris rhomboidea,Oyster Bay Pine,Port Jackson Pine,173,171,0.96,melbourne
 melbourne,Brachychiton rupestris,Queensland Bottle Tree,Queensland Rattle Tree,172,130,0.55,melbourne
 melbourne,Populus alba,White Poplar,White Fastigiate Poplar,168,146,0.93,melbourne
-melbourne,Buckinghamia celsissima,Ivy Curl,Ivory Curl,160,160,0.90,melbourne
 melbourne,Hakea sericea,Silky Hakea,White Hakea,143,8,1.00,melbourne
 melbourne,Viminaria juncea,Golden Spray,Native Broom,139,97,0.97,melbourne
 melbourne,Quercus ilex,Holm Oak,Evergreen Oak,128,73,1.00,melbourne
 melbourne,Camellia japonica,Japanese Camellia,Camellia,114,74,0.72,melbourne
 melbourne,Butia capitata,Jelly Palm,South American Jelly Palm,111,109,0.61,melbourne
 melbourne,Banksia serrata,Saw Banksia,Saw Old-man Banksia,109,93,0.53,melbourne
-melbourne,Ficus platypoda,Toromeo,Rock Fig,109,109,1.00,melbourne
 melbourne,Callitris preissii,Rottnest Island Pine,White Pine,108,103,1.00,melbourne
 melbourne,Callitris gracilis,Mallee Pine,Slender Cypress-pine,106,106,1.00,melbourne
 melbourne,Triadica sebifera,Chinese Tallow Tree,Chinese Tallowood,105,96,1.00,melbourne
@@ -94,13 +92,11 @@ melbourne,Acacia decurrens,Green Wattle,Early Black-wattle,46,17,0.82,melbourne
 melbourne,Liquidambar formosana,Chinese Liquidambar,Chinese Sweet Gum,38,13,0.54,melbourne
 melbourne,Grevillea hilliana,White Silky Oak,White Yiel Yiel,36,36,1.00,melbourne
 melbourne,Paraserianthes lophantha,Cape Wattle,Cape Leeuwin Wattle,36,7,0.71,melbourne
-melbourne,Prunus lusitanica,Portugese Laurel,Cherry-laurel,35,31,1.00,melbourne
 melbourne,Betula papyrifera,Paper Birch,Canoe Birch,34,34,0.76,melbourne
 melbourne,Acacia verticillata,Prickly-leaved Wattle,Prickly Moses,32,17,1.00,melbourne
 melbourne,Pinus sylvestris,Scots Pine,Scotch Pine,31,25,1.00,melbourne
 melbourne,Acacia aneura,Mulga Wattle,Mulga,30,30,1.00,melbourne
 melbourne,Phoenix reclinata,Senegal Date Palm,Reclining Date Palm,30,29,1.00,melbourne
-melbourne,Tipuana tipu,Tipa,Tipuana,26,26,1.00,melbourne
 melbourne,Afrocarpus falcata,Outeniqua Yellowood,Yellow-wood,25,25,0.96,melbourne
 melbourne,Ilex aquifolium,English Holly,Holly,25,18,0.56,melbourne
 melbourne,Rhodosphaera rhodanthema,Deep Yellowwood,Tulip Satinwood,25,25,1.00,melbourne
@@ -135,13 +131,11 @@ melbourne,Grevillea excelsior,Flame Grevillea,Orange Flame Grevillea,6,6,1.00,me
 melbourne,Ceiba speciosa,Silk Floss Tree,Chorisia,5,5,1.00,melbourne
 melbourne,Eucalyptus cypellocarpa,Mountain Grey Gum,Monkey Gum,5,2,1.00,melbourne
 melbourne,Choisya ternata,Mexican Orange Blossom,Mexican Orange,4,1,1.00,melbourne
-melbourne,Citrus × aurantium,Grapefruit,Sour Orange,4,4,0.50,melbourne
 melbourne,Hibiscus rosa-sinensis,Rose of China,Chinese Hibiscus,4,1,1.00,melbourne
 melbourne,Alectryon subcinereus,Bird's Eye,Native Quince,3,12,0.83,both
 melbourne,Backhousia leptopetala,Brown Myrtle,Brush Turpentine,3,3,1.00,melbourne
 melbourne,Eucalyptus macrocarpa,Mottlecah,Blue Bush,3,2,1.00,melbourne
 melbourne,Leptospermum brachyandrum,Silver Weeping Tea Tree,Weeping Tea-tree,3,3,1.00,melbourne
-melbourne,Acacia hamiltoniana,Stringybark Wattle,Hamilton'swattle,2,2,1.00,melbourne
 melbourne,Albizia julibrissin,Silk Tree,Pink Mimosa,2,2,1.00,both
 melbourne,Allocasuarina inophloia,Woolly Oak,Stringybark She-oak,2,2,1.00,melbourne
 melbourne,Banksia attenuata,Slender Banksia,Coast Banksia,2,2,1.00,melbourne
@@ -149,8 +143,6 @@ melbourne,Cryptocarya triplinervis,Three Veined Laurel,Three-veined Cryptocarya,
 melbourne,Elaeodendron croceum,Red Saffronwood,-,2,1,1.00,melbourne
 melbourne,Eucalyptus oleosa,Acorn Mallee,Oil Mallee,2,1,1.00,melbourne
 melbourne,Eucalyptus siderophloia,Northern Grey Ironbark,Grey Ironbark,2,2,1.00,melbourne
-melbourne,Grevillea longistyla,Graceful Grevillea,Long-style Grevillea,2,1,1.00,melbourne
-melbourne,Magnolia liliiflora,Black Lily Magnolia,Purple Magnolia,2,7,1.00,both
 melbourne,Populus tremula,Aspen,Quaking Aspen,2,2,1.00,melbourne
 melbourne,Sophora howinsula,Lord Howe Kowhai,Lignum Vitae,2,2,1.00,melbourne
 melbourne,Acacia calamifolia,Reed-leaf Wattle,Wallowa,1,1,1.00,melbourne
@@ -175,13 +167,11 @@ melbourne,Umbellularia californica,California Bay Laurel,Calfornian Bay Laurel,1
 sydney,Melaleuca quinquenervia,Broad-leaved Paperbark,Swamp Paperbark,3468,3462,1.00,sydney
 sydney,Tristaniopsis laurina,Water Gum,Kanooka,1926,1917,1.00,sydney
 sydney,Ficus microcarpa,Hill's Fig,Fig,822,812,1.00,sydney
-sydney,Pistacia chinensis,Chinese Pistacia,Chinese Pistachio,717,710,1.00,sydney
 sydney,Celtis australis,Nettle Tree,European Nettle Tree,566,560,0.86,sydney
 sydney,Triadica sebifera,Chinese Tallow Tree,Chinese Tallowood,508,508,1.00,sydney
 sydney,Platanus orientalis,Oriental Plane,Cyprus Plane,420,420,0.96,sydney
 sydney,Banksia integrifolia,Coastal Banksia,Coast Banksia,381,372,1.00,sydney
 sydney,Ficus macrophylla,Moreton Bay Fig,Figwood,362,362,1.00,sydney
-sydney,Brachychiton acerifolius,Flame Tree,Illawarra Flame Tree,276,264,0.99,sydney
 sydney,Melaleuca styphelioides,Prickly Paperbark,Prickly-leaved Tea Tree,251,251,0.99,sydney
 sydney,Backhousia citriodora,Lemon Scented Myrtle,Lemon Ironwood,204,202,0.98,sydney
 sydney,Angophora floribunda,Rough-barked Apple Myrtle,Rough-barked Apple,179,175,0.91,sydney
@@ -203,7 +193,6 @@ sydney,Butia capitata,Jelly Palm,South American Jelly Palm,48,48,1.00,sydney
 sydney,Celtis sinensis,Chinese Hackberry,Japanese Hackberry,47,43,0.77,sydney
 sydney,Corymbia ficifolia,Flowering Gum,Red-flowering Gum,45,45,0.78,sydney
 sydney,Banksia serrata,Saw Banksia,Saw Old-man Banksia,44,42,0.95,sydney
-sydney,Strelitzia nicolai,Bird of Paradise,Giant Bird Of Paradise,44,42,1.00,sydney
 sydney,Fraxinus excelsior,English Ash,European Ash,40,40,0.65,sydney
 sydney,Afrocarpus falcata,Outeniqua Yellowood,Yellow-wood,38,38,1.00,sydney
 sydney,Quercus ilex,Holm Oak,Evergreen Oak,38,38,1.00,sydney
@@ -231,15 +220,12 @@ sydney,Quercus acutissima,Sawtooth Oak,Sawthorn Oak,13,13,0.92,sydney
 sydney,Allocasuarina torulosa,Rose Sheoak,Forest Oak,12,12,1.00,sydney
 sydney,Cordyline australis,Cabbage Tree,New Zealand Cabbage-tree,12,12,0.83,sydney
 sydney,Cupressus torulosa,Himalayan Cypress,Bhutan Cypress,12,12,0.92,sydney
-sydney,Quercus lusitanica,Portugese Oak,Gall Oak,11,11,0.91,sydney
 sydney,Alectryon subcinereus,Bird's Eye,Native Quince,10,10,1.00,sydney
 sydney,Phoenix roebelenii,Miniature Date Palm,Pygmy Date Palm,10,10,1.00,sydney
 sydney,Populus alba,White Poplar,White Fastigiate Poplar,10,10,0.70,sydney
-sydney,Acer platanoides,Norwegian Maple,Norway Maple,9,9,0.89,sydney
 sydney,Agathis australis,Kauri Pine,Kauri,8,8,0.88,sydney
 sydney,Pinus patula,Mexican Pine,Patula Pine,8,8,1.00,sydney
 sydney,Cyathea cooperi,Lacy Tree Fern,Straw Tree-fern,7,7,1.00,sydney
-sydney,Magnolia liliiflora,Black Lily Magnolia,Purple Magnolia,7,7,1.00,sydney
 sydney,Melaleuca leucadendra,Weeping Paperbark,Broad-leaved Tea-tree,7,7,0.86,sydney
 sydney,Ficus elastica,Rubber Tree,India Rubber,6,6,1.00,sydney
 sydney,Betula nigra,Black Birch,River Birch,5,5,1.00,sydney
@@ -254,7 +240,6 @@ sydney,Erythrina crista-galli,Cockscomb Coral Tree,Cockspur Coral Tree,3,3,1.00,
 sydney,Liquidambar formosana,Chinese Liquidambar,Chinese Sweet Gum,3,3,1.00,sydney
 sydney,Myrsine howittiana,Mutton-wood,Brush Muttonwood,3,3,1.00,sydney
 sydney,Phoenix sylvestris,Silver Date Palm,Indian Date Palm,3,3,1.00,sydney
-sydney,Photinia glabra,Chinese Hawthorn,Japanese Photinia,3,3,1.00,sydney
 sydney,Pinus roxburghii,Chir Pine,Long-Leaved Indian Pine,3,3,1.00,sydney
 sydney,Pleroma granulosum,Glory Tree,Purple Glory Tree,3,3,1.00,sydney
 sydney,Rothmannia globosa,Bell Gardenia,September Bells,3,3,0.67,sydney

@@ -1,6 +1,7 @@
 # Common names: the councils' before the Atlas's
 
-*5 December 2026, branch `claude/nature-melbourne-trees-211b2f`. Both cities rebaked, packed and pinned; neither deployed.*
+*5 December 2026, branch `claude/nature-melbourne-trees-211b2f`. Both cities rebaked twice, the second time with the names
+mended by hand below; packed and pinned, neither deployed.*
 
 Hyde Park's figs read "Figwood" and Hill's figs "Fig", and the rule that gave those names also gave the two cities'
 commonest trees names a local would not use. The Atlas's vernacular is one name of several; the councils that list a tree
@@ -26,12 +27,12 @@ the City of Melbourne, Port Phillip and Geelong; Water Gum is 44%).
   name only, after naming; a genus keeps names.csv's.
 - Each reader's first half (read, name, refuse slips of units, drop pairs listed twice) is now its own function, `named()`,
   so that the counting tool sees the trees each bake keeps. `build()` calls it, then `with_common`; nothing else moved.
-- `tools/bake/tests/test_common_names.py`, 11 tests: what counts as one name and what does not, the two-in-one fields, the
+- `tools/bake/tests/test_common_names.py`, 12 tests: what counts as one name and what does not, the two-in-one fields, the
   rule's half and its tie, bare genera, cultivars' labels, the form shown, `with_common`, and the names the rule was decided
-  on, as the table gives them.
+  on, as the table gives them, and the hand edits that keep a species out of it.
 
-The change: in Melbourne 173 of the 857 species change name, carried by 133,330 of the 594,499 trees named to a species
-(22%); in Sydney 102 of 305 species, 12,268 of 48,881 trees (25%). Two species that had no common name gain one
+The change: in Melbourne 165 of the 857 species change name, carried by 132,097 of the 594,499 trees named to a species
+(22%); in Sydney 95 of 305 species, 11,201 of 48,881 trees (23%). Two species that had no common name gain one
 (*Livistona chinensis*, Chinese Fan Palm; *Elaeodendron croceum*, Red Saffronwood, which was '-'). No genus changes name.
 
 ## How the rule is read
@@ -68,9 +69,9 @@ These choices are mine, in reading the rule; each is in the script's notes.
 - **A slip of spelling** is refused: a word no other taxon's names have, within a letter or two of a word in names.csv's name
   for the species, or in one its councils write on more trees, or in one other taxa's names have ('Quangdong' for
   *Elaeocarpus eumundi*, 'Papper-bark', 'MalIe Gum', 'Smooth Arizonica Cypress').
-- **Hand edits.** The two species whose common names were edited by hand in names.csv (*Alloxylon flammeum*, *Meryta
-  denhamii*) keep them. A species can be kept out of the rule the same way: give its row `how` 'edited by hand: common
-  name …' and run the script again.
+- **Hand edits.** A species whose common name was edited by hand in names.csv keeps it, in both cities: *Alloxylon
+  flammeum* and *Meryta denhamii* before the rule, and the fourteen mended below. A species is kept out of the rule by
+  giving one of its rows a `how` beginning 'edited by hand: common name' and running the script again.
 
 ### Two guards, beyond the rule as decided
 
@@ -104,7 +105,7 @@ any case.
 ## The hundred commonest taxa
 
 Across both cities, by trees; a genus is listed with its species, its name unchanged. A name in bold changes. "Name now" is
-the name in the pins `a2ecdff0b5` and `61f277cc13`, which both cities shared.
+names.csv's, which both cities share: the name in the pins `a2ecdff0b5` and `61f277cc13`, but for the hand edits below.
 
 | | Taxon | Trees, Melbourne | Trees, Sydney | Name now | After, Melbourne | After, Sydney |
 |--:|---|--:|--:|---|---|---|
@@ -174,12 +175,12 @@ the name in the pins `a2ecdff0b5` and `61f277cc13`, which both cities shared.
 | 64 | *Eucalyptus microcarpa* | 2335 | 4 | Grey Box | Grey Box | Grey Box |
 | 65 | *Liquidambar styraciflua* | 1886 | 439 | Sweetgum | Sweetgum | Sweetgum |
 | 66 | *Schinus molle* | 2198 | 75 | Pepper-tree | **Peppercorn Tree** | **Peppercorn Tree** |
-| 67 | *Acer platanoides* | 2251 | 9 | Norway Maple | Norway Maple | **Norwegian Maple** |
+| 67 | *Acer platanoides* | 2251 | 9 | Norway Maple | Norway Maple | Norway Maple |
 | 68 | *Acacia pycnantha* | 2181 |  | Golden Wattle | Golden Wattle |  |
 | 69 | *Ulmus × hollandica* | 2179 |  | Dutch Elm | Dutch Elm |  |
 | 70 | *Eucalyptus viminalis* | 2174 | 1 | Ribbon Gum | **Manna Gum** | Ribbon Gum |
 | 71 | *Casuarina glauca* | 1722 | 445 | Swamp Oak | **Grey Sheoak** | Swamp Oak |
-| 72 | *Pistacia chinensis* | 1438 | 717 | Chinese Pistachio | Chinese Pistachio | **Chinese Pistacia** |
+| 72 | *Pistacia chinensis* | 1438 | 717 | Chinese Pistachio | Chinese Pistachio | Chinese Pistachio |
 | 73 | *Ficus microcarpa* | 1301 | 822 | Fig | **Hill's Weeping Fig** | **Hill's Fig** |
 | 74 | *Fraxinus excelsior* | 2032 | 40 | European Ash | European Ash | **English Ash** |
 | 75 | *Corymbia eximia* | 1855 | 182 | Yellow Bloodwood | Yellow Bloodwood | Yellow Bloodwood |
@@ -198,7 +199,7 @@ the name in the pins `a2ecdff0b5` and `61f277cc13`, which both cities shared.
 | 88 | *Acacia dealbata* | 1558 |  | Silver Wattle | Silver Wattle |  |
 | 89 | *Acer × freemanii* | 1545 |  | Freeman Maple | Freeman Maple |  |
 | 90 | *Myoporum insulare* | 1543 |  | Common Boobialla | **Boobialla** |  |
-| 91 | *Brachychiton acerifolius* | 1245 | 276 | Illawarra Flame Tree | **Flame Tree** | **Flame Tree** |
+| 91 | *Brachychiton acerifolius* | 1245 | 276 | Illawarra Flame Tree | Illawarra Flame Tree | Illawarra Flame Tree |
 | 92 | *Hakea salicifolia* | 1508 |  | Willow-leaved Hakea | **Willow Hakea** |  |
 | 93 | *Ulmus* | 1419 |  | Elm | Elm |  |
 | 94 | *Elaeocarpus reticulatus* | 412 | 979 | Blueberry Ash | Blueberry Ash | Blueberry Ash |
@@ -245,10 +246,8 @@ councils name" counts the trees whose council gives any common name, the half's 
 | *Pinus radiata* | Sydney | 5 | Radiata Pine | Monterey Pine | 5 | 1.00 | its own councils |
 | *Schinus molle* | Melbourne | 2198 | Pepper-tree | Peppercorn Tree | 1630 | 0.98 | its own councils |
 | *Schinus molle* | Sydney | 75 | Pepper-tree | Peppercorn Tree | 75 | 1.00 | its own councils |
-| *Acer platanoides* | Sydney | 9 | Norway Maple | Norwegian Maple | 9 | 0.89 | its own councils |
 | *Eucalyptus viminalis* | Melbourne | 2174 | Ribbon Gum | Manna Gum | 1228 | 0.80 | its own councils |
 | *Casuarina glauca* | Melbourne | 1722 | Swamp Oak | Grey Sheoak | 553 | 0.99 | its own councils |
-| *Pistacia chinensis* | Sydney | 717 | Chinese Pistachio | Chinese Pistacia | 710 | 1.00 | its own councils |
 | *Ficus microcarpa* | Melbourne | 1301 | Fig | Hill's Weeping Fig | 1114 | 0.90 | its own councils |
 | *Ficus microcarpa* | Sydney | 822 | Fig | Hill's Fig | 812 | 1.00 | its own councils |
 | *Fraxinus excelsior* | Sydney | 40 | European Ash | English Ash | 40 | 0.65 | its own councils |
@@ -256,8 +255,6 @@ councils name" counts the trees whose council gives any common name, the half's 
 | *Eucalyptus pauciflora* | Melbourne | 1640 | White Sally | Snow Gum | 1046 | 0.67 | its own councils |
 | *Celtis australis* | Sydney | 566 | European Nettle Tree | Nettle Tree | 560 | 0.86 | its own councils |
 | *Myoporum insulare* | Melbourne | 1543 | Common Boobialla | Boobialla | 844 | 0.98 | its own councils |
-| *Brachychiton acerifolius* | Melbourne | 1245 | Illawarra Flame Tree | Flame Tree | 877 | 0.99 | its own councils |
-| *Brachychiton acerifolius* | Sydney | 276 | Illawarra Flame Tree | Flame Tree | 264 | 0.99 | its own councils |
 | *Hakea salicifolia* | Melbourne | 1508 | Willow-leaved Hakea | Willow Hakea | 443 | 0.71 | its own councils |
 | *Prunus serrulata* | Melbourne | 1383 | Japanese Cherry | Japanese Flowering Cherry | 678 | 0.91 | its own councils |
 | *Ficus macrophylla* | Melbourne | 981 | Figwood | Moreton Bay Fig | 938 | 1.00 | its own councils |
@@ -289,7 +286,6 @@ councils name" counts the trees whose council gives any common name, the half's 
 | *Eucalyptus pulchella* | Sydney | 1 | Narrow-leaved Peppermint | White Peppermint Gum | 1 | 1.00 | its own councils |
 | *Triadica sebifera* | Melbourne | 105 | Chinese Tallowood | Chinese Tallow Tree | 96 | 1.00 | its own councils |
 | *Triadica sebifera* | Sydney | 508 | Chinese Tallowood | Chinese Tallow Tree | 508 | 1.00 | its own councils |
-| *Photinia glabra* | Sydney | 3 | Japanese Photinia | Chinese Hawthorn | 3 | 1.00 | its own councils |
 | *Angophora floribunda* | Sydney | 179 | Rough-barked Apple | Rough-barked Apple Myrtle | 175 | 0.91 | its own councils |
 | *Agathis robusta* | Melbourne | 386 | Queensland Kauri | Queensland Kauri Pine | 374 | 0.91 | its own councils |
 | *Cedrus deodara* | Melbourne | 559 | Deodar Cedar | Deodar | 435 | 0.74 | its own councils |
@@ -303,6 +299,7 @@ councils name" counts the trees whose council gives any common name, the half's 
 | *Eucalyptus macrandra* | Melbourne | 396 | Flowering Marlock | River Yate | 110 | 0.84 | its own councils |
 | *Quercus acutissima* | Melbourne | 377 | Sawthorn Oak | Japanese Chestnut Oak | 377 | 0.94 | its own councils |
 | *Quercus acutissima* | Sydney | 13 | Sawthorn Oak | Sawtooth Oak | 13 | 0.92 | its own councils |
+| *Photinia serratifolia* | Melbourne | 352 | Chinese Photinia | Chinese Hawthorn | 17 | 1.00 | its own councils |
 | *Melaleuca bracteata* | Melbourne | 258 | River Tea-tree | Black Tea-tree | 83 | 0.76 | its own councils |
 | *Cupressus torulosa* | Sydney | 12 | Bhutan Cypress | Himalayan Cypress | 12 | 0.92 | its own councils |
 | *Myrsine howittiana* | Melbourne | 303 | Brush Muttonwood | Mutton-wood | 303 | 1.00 | its own councils |
@@ -311,7 +308,6 @@ councils name" counts the trees whose council gives any common name, the half's 
 | *Cordyline australis* | Melbourne | 281 | New Zealand Cabbage-tree | Cabbage Tree | 154 | 0.90 | its own councils |
 | *Cordyline australis* | Sydney | 12 | New Zealand Cabbage-tree | Cabbage Tree | 12 | 0.83 | its own councils |
 | *Eucalyptus obliqua* | Melbourne | 279 | Messmate Stringybark | Messmate | 52 | 0.77 | its own councils |
-| *Buckinghamia celsissima* | Melbourne | 160 | Ivory Curl | Ivy Curl | 160 | 0.90 | its own councils |
 | *Backhousia citriodora* | Melbourne | 67 | Lemon Ironwood | Lemon Scented Myrtle | 66 | 1.00 | its own councils |
 | *Backhousia citriodora* | Sydney | 204 | Lemon Ironwood | Lemon Scented Myrtle | 202 | 0.98 | its own councils |
 | *Pittosporum phillyreoides* | Melbourne | 219 | Berrigan | Native Apricot | 50 | 0.94 | its own councils |
@@ -321,37 +317,57 @@ councils name" counts the trees whose council gives any common name, the half's 
 | *Brachychiton rupestris* | Melbourne | 172 | Queensland Rattle Tree | Queensland Bottle Tree | 130 | 0.55 | its own councils |
 | *Brachychiton rupestris* | Sydney | 31 | Queensland Rattle Tree | Queensland Bottle Tree | 31 | 1.00 | its own councils |
 
-## Names I think worse
+## Names mended by hand
 
-Where many trees change:
+The first round (`6f32f798f1`, `26223d8ad8`; not deployed) gave some names I flagged as worse. The orchestrator decided them:
+a slip of a real name the councils meant is spelt right; a name wrong for the species, or one I cannot confirm, goes back
+to the name before the rule; and two names that are right but drop the tree's own name keep it. Each is a hand edit to
+`names.csv`, its `how` reading 'edited by hand: common name …, *the reason* (was: *the how before*)'. That keeps the species
+out of the rule in both cities. One row of a species is enough; where the name itself changes, every row of the species is
+edited. Fifteen rows, fourteen species.
 
-- *Brachychiton acerifolius*, Flame Tree (both cities): less exact than Illawarra Flame Tree; 'flame tree' names other
-  trees too.
-- *Pistacia chinensis*, Chinese Pistacia (Sydney, 717 trees): the City of Sydney's own wording; Chinese Pistachio is usual.
-- *Celtis australis*, Nettle Tree (Sydney, 566): less exact than European Nettle Tree.
-- *Pinus radiata*, Monterey Pine (Melbourne, 2,418; the councils name 379): right, but Australians mostly say radiata pine.
-- *Corymbia ficifolia*, Flowering Gum (both): less exact than Red-flowering Gum.
-- *Cupressus sempervirens*, Italian Cypress (Melbourne, 1,218): right, but people here say pencil pine.
-- *Acacia longifolia*, Coastal Wattle (Melbourne, 714): more the subspecies *sophorae*'s name than the species'.
-- *Lagunaria patersonia*, Pyramid Tree (Melbourne) and Cow Itch Tree (Sydney, 51): both used locally, both less known
-  than Norfolk Island Hibiscus. Flagged, not judged.
-- *Casuarina glauca*, Grey Sheoak (Melbourne, 1,722 trees, 553 of them named, nearly all by the City of Melbourne): in use,
-  but less known than Swamp Oak, which Sydney keeps.
+| Taxon | The rule gave | Now, in both cities | Why |
+|---|---|---|---|
+| *Buckinghamia celsissima* | Ivy Curl (Melbourne, 160 trees) | Ivory Curl | the City of Melbourne's slip; the Atlas's and the City of Sydney's name |
+| *Prunus lusitanica* | Portugese Laurel (Melbourne, 35) | Portuguese Laurel | spelt right, as Yarra writes it; names.csv's Cherry-laurel was *P. laurocerasus*'s, so this one changes in names.csv too |
+| *Acer platanoides* | Norwegian Maple (Sydney, 9) | Norway Maple | as the Melbourne councils write it |
+| *Acacia hamiltoniana* | Stringybark Wattle (Melbourne, 2) | Hamilton's Wattle | the Atlas's 'Hamilton'swattle' spelt right (GBIF: Hamilton's wattle); the City of Melbourne's name, written for its *Acacia linearifolia*, which the Atlas holds a synonym, cannot be confirmed for this species |
+| *Strelitzia nicolai* | Bird of Paradise (Sydney, 44) | Giant Bird of Paradise | the Atlas's, with 'of' small as Glen Eira writes it; usually *S. reginae* is the bird of paradise |
+| *Citrus × aurantium* | Grapefruit (Melbourne, 4) | Sour Orange | grapefruit is *C. × paradisi*, one of the hybrids the Atlas folds in |
+| *Ficus platypoda* | Toromeo (Melbourne, 109) | Rock Fig | cannot be confirmed |
+| *Tipuana tipu* | Tipa (Melbourne, 26) | Tipuana | a slip |
+| *Photinia glabra* | Chinese Hawthorn (Sydney, 3) | Japanese Photinia | Chinese hawthorn is *P. serratifolia* |
+| *Quercus lusitanica* | Portugese Oak (Sydney, 11) | Gall Oak | wrong for the species: below |
+| *Magnolia liliiflora* | Black Lily Magnolia (Sydney, 7; Melbourne, 2) | Purple Magnolia | the City of Sydney's trees are all 'Nigra', and the name is that cultivar's label (GBIF gives the species purple, red and lily magnolia, not black) |
+| *Grevillea longistyla* | Graceful Grevillea (Melbourne, 2) | Long-style Grevillea | cannot be confirmed (one Glen Eira tree) |
+| *Brachychiton acerifolius* | Flame Tree (Melbourne, 1,245; Sydney, 276) | Illawarra Flame Tree | the Atlas's name; Port Phillip, Wyndham and Geelong write it too (6 trees) |
+| *Pistacia chinensis* | Chinese Pistacia (Sydney, 717) | Chinese Pistachio | the Atlas's name; the City of Melbourne (250 trees), Yarra (136), Wyndham (55), Glen Eira (18) and Casey (14) write it |
 
-Where few do:
+Where I departed from the decision, and what I added:
 
-- *Buckinghamia celsissima*, Ivy Curl (Melbourne, 160): a slip for Ivory Curl that the spelling check cannot catch, since
-  'ivy' is a word.
-- *Ficus platypoda*, Toromeo (Melbourne, 109, one council): a name I cannot confirm; Rock Fig is usual.
-- *Tipuana tipu*, Tipa (Melbourne, 26): a slip.
-- *Prunus lusitanica*, Portugese Laurel (Melbourne, 35), and *Quercus lusitanica*, Portugese Oak (Sydney, 11): misspelt,
-  though better names than names.csv's (Cherry-laurel is *P. laurocerasus*).
-- *Strelitzia nicolai*, Bird of Paradise (Sydney, 44): usually *S. reginae*'s name; Giant Bird of Paradise was better.
-- *Citrus × aurantium*, Grapefruit (Melbourne, 4): wrong; that is *C. × paradisi*.
-- *Acer platanoides*, Norwegian Maple (Sydney, 9); *Photinia glabra*, Chinese Hawthorn (Sydney, 3; *P. serratifolia*'s
-  name); *Hibiscus rosa-sinensis*, Rose of China (Melbourne, 4, one tree named); *Betula nigra*, Black Birch (Sydney, 5).
+- ***Quercus lusitanica* is Gall Oak, not Portuguese Oak.** GBIF gives 'Portuguese oak' only to *Q. faginea*; its English
+  names for *Q. lusitanica* are gall oak, scrub gall oak, Lusitanian oak and dyer's oak, and the City of Melbourne writes Gall
+  Oak for its one tree. My note in the first round, that 'Portugese Oak' was a better name than names.csv's, was wrong. So
+  by the decision's second rule (a name wrong for the species goes back) it is Gall Oak. One cell of names.csv makes it
+  Portuguese Oak, if that is wanted.
+- ***Betula nigra* keeps Black Birch** in Sydney (5 trees), since that is one of its names: GBIF lists black birch for it from
+  five sources, against river birch's six, though *B. lenta* is called black birch too. Melbourne's are River Birch, the
+  City of Melbourne's name.
+- Added, of the decision's kinds: *Magnolia liliiflora* (a cultivar's label), *Grevillea longistyla* and *Acacia
+  hamiltoniana* (names I cannot confirm). The other new names were read through; the rest are names in use for their
+  species.
+- Left as the councils have them, as decided: Flowering Gum, Monterey Pine, Italian Cypress, Coastal Wattle, Grey Sheoak,
+  Nettle Tree, Pyramid Tree and Cow Itch Tree.
+- Left although of the first kind: Melbourne's *Banksia ericifolia* reads 'Candle Stick Banksia', usually one word. A hand
+  edit would take Sydney's Heath Banksia away too, since names.csv holds one name for both cities.
 
-Each can be kept out of the rule by a hand edit to its names.csv row, as above.
+What follows from the edits:
+
+- *Photinia serratifolia* in Melbourne (352 trees, 17 named) now takes its councils' Chinese Hawthorn, its own name. In the
+  first round the guard refused it, because the table gave that name to *P. glabra*.
+- *Strelitzia nicolai*'s Melbourne trees read 'Giant Bird of Paradise' for 'Giant Bird Of Paradise'.
+- *Quercus lusitanica*'s Melbourne tree is Gall Oak as before, and no Sydney tree is *Prunus lusitanica* or *Acacia
+  hamiltoniana*.
 
 ## Species of more than 200 trees whose councils' name was refused
 
@@ -373,10 +389,16 @@ names.
 | *Acacia melanoxylon* | Sydney | 13 | Blackwood | another taxon's name (Black Wattle: Acacia mearnsii, Callicoma serratifolia) |
 | *Robinia pseudoacacia* | Sydney | 1224 | Black Locust | here a cultivar's label (Golden Robinia); both cities no name for more than half (1258 of 3211) |
 | *Platanus orientalis* | Melbourne | 4124 | Cyprus Plane | here no name for more than half (1169 of 2785); both cities no name for more than half (1170 of 3205) |
+| *Acer platanoides* | Melbourne | 2251 | Norway Maple | edited by hand |
+| *Acer platanoides* | Sydney | 9 | Norway Maple | edited by hand |
+| *Pistacia chinensis* | Melbourne | 1438 | Chinese Pistachio | edited by hand |
+| *Pistacia chinensis* | Sydney | 717 | Chinese Pistachio | edited by hand |
 | *Fraxinus excelsior* | Melbourne | 2032 | European Ash | a cultivar's label (Golden Ash) |
 | *Ulmus minor* | Melbourne | 1728 | Smooth-leaved Elm | a cultivar's label (English Elm) |
 | *Eucalyptus botryoides* | Melbourne | 1324 | Southern Mahogany | here no name for more than half (301 of 719); both cities no name for more than half (301 of 1028) |
 | *Eucalyptus botryoides* | Sydney | 314 | Southern Mahogany | another taxon's name (Swamp Mahogany: Eucalyptus robusta) |
+| *Brachychiton acerifolius* | Melbourne | 1245 | Illawarra Flame Tree | edited by hand |
+| *Brachychiton acerifolius* | Sydney | 276 | Illawarra Flame Tree | edited by hand |
 | *Ulmus glabra* | Melbourne | 1331 | Wych Elm | a cultivar's label (Golden Elm) |
 | *Ulmus glabra* | Sydney | 18 | Wych Elm | here no name for more than half (7 of 18); both cities a cultivar's label (Golden Elm) |
 | *Liriodendron tulipifera* | Melbourne | 233 | Tulip Poplar | a bare genus (Tulip Tree) |
@@ -385,14 +407,16 @@ names.
 | *Washingtonia robusta* | Sydney | 252 | Washington Fan Palm | two names in one (Mexican or Washington Palm) |
 | *Pittosporum eugenioides* | Melbourne | 661 | Tarata | a cultivar's label (Variegated Pittosporum) |
 | *Eucalyptus conferruminata* | Melbourne | 653 | Bald Island Marlock | another taxon's name (Bushy Yate: Eucalyptus lehmannii) |
-| *Photinia glabra* | Melbourne | 607 | Japanese Photinia | here no name for more than half (111 of 295); both cities no name for more than half (111 of 298) |
+| *Photinia glabra* | Melbourne | 607 | Japanese Photinia | edited by hand |
+| *Photinia glabra* | Sydney | 3 | Japanese Photinia | edited by hand |
 | *Syzygium paniculatum* | Sydney | 148 | Magenta Lilly Pilly | another taxon's name (Brush Cherry: Syzygium australe) |
 | *Stenocarpus sinuatus* | Melbourne | 284 | Wheel Of Fire | a bare genus (Firewheel Tree) |
 | *Stenocarpus sinuatus* | Sydney | 159 | Wheel Of Fire | a bare genus (Firewheel Tree) |
 | *Thuja occidentalis* | Melbourne | 424 | Northern White Cedar | no name for more than half (15 of 33) |
 | *Populus × canadensis* | Melbourne | 401 | Canadian Poplar | here no name for more than half (192 of 389); both cities no name for more than half (194 of 406) |
-| *Photinia serratifolia* | Melbourne | 352 | Chinese Photinia | another taxon's name (Chinese Hawthorn: Photinia glabra) |
 | *Kunzea ericoides* | Melbourne | 323 | Burgan | another taxon's name (Manuka: Leptospermum scoparium) |
+| *Buckinghamia celsissima* | Melbourne | 160 | Ivory Curl | edited by hand |
+| *Buckinghamia celsissima* | Sydney | 114 | Ivory Curl | edited by hand |
 | *Eucalyptus forrestiana* | Melbourne | 273 | Fuschia Gum | no name for more than half (45 of 101) |
 | *Dodonaea viscosa* | Melbourne | 226 | Sticky Hop-bush | a bare genus (Hop Bush) |
 | *Corymbia calophylla* | Melbourne | 220 | Marri | another taxon's name (Red Gum: Eucalyptus camaldulensis) |
@@ -410,7 +434,6 @@ With the trees whose councils give each name, ours and the other taxon's.
 | *Eucalyptus botryoides* | Sydney | 314 | Southern Mahogany | Swamp Mahogany (taken) | 273 | *Eucalyptus robusta* 441 |
 | *Eucalyptus conferruminata* | Melbourne | 653 | Bald Island Marlock | Bushy Yate (taken) | 126 | *Eucalyptus lehmannii* 15 |
 | *Syzygium paniculatum* | Sydney | 148 | Magenta Lilly Pilly | Brush Cherry (taken) | 203 | *Syzygium australe* 582 |
-| *Photinia serratifolia* | Melbourne | 352 | Chinese Photinia | Chinese Hawthorn (taken) | 17 | *Photinia glabra* 43 |
 | *Kunzea ericoides* | Melbourne | 323 | Burgan | Manuka (taken) | 299 | *Leptospermum scoparium* 1 |
 | *Corymbia calophylla* | Melbourne | 220 | Marri | Red Gum (taken) | 78 | *Eucalyptus camaldulensis* 0 |
 | *Exocarpos cupressiformis* | Melbourne | 170 | Native Cherry | Cherry (group) |  |  |
@@ -444,7 +467,7 @@ The other taxon's name came from a council, not the Atlas, on fewer trees; it is
 |---|---|--:|---|--:|---|
 | *Melaleuca linariifolia* | Melbourne | 12764 | Flax Leaf Paperbark | 4108 | *Abutilon × hybridum* 1 |
 | *Syzygium australe* | Melbourne | 670 | Brush Cherry | 582 | *Syzygium* 0; *Syzygium paniculatum* 203 |
-| *Photinia glabra* | Sydney | 3 | Chinese Hawthorn | 43 | *Photinia serratifolia* 17; *Photinia × fraseri* 11 |
+| *Photinia serratifolia* | Melbourne | 352 | Chinese Hawthorn | 17 | *Photinia × fraseri* 11 |
 | *Backhousia citriodora* | Melbourne | 67 | Lemon Scented Myrtle | 264 | *Backhousia myrtifolia* 1 |
 | *Backhousia citriodora* | Sydney | 204 | Lemon Scented Myrtle | 264 | *Backhousia myrtifolia* 1 |
 
@@ -453,35 +476,51 @@ Eira tree of three; its other council name is Chinese Lantern), now shared with 
 the genus row 'Waterhousea Waterhousea floribunda' gives *Syzygium* 'Brush Cherry'; and *Prunus avium* carries
 'Cherry-plum', *P. cerasifera*'s name, from the Atlas (12 trees in Melbourne). Each wants a hand edit.
 
+The Atlas makes *Photinia serrulata* a synonym of *P. glabra*, and the councils' trees spelt so are counted to it; but the
+councils call them Chinese Photinia (Glen Eira, 102 trees) and Chinese Hawthorn (the City of Sydney), and *P. serrulata* is
+usually held to be *P. serratifolia*. That is a question of matching, not of naming, and is left.
+
 ## Rebaked, compared and pinned
 
 Both cities were baked whole from this branch, which holds `claude/natural-world-dataset-enrichment-905960` at `42c69b4`
-(the compass in the toolbar with it), and each was compared with its own pin by `tools/bake/compare_city.py`.
+(the compass in the toolbar with it), twice, and each bake was compared with the city's pin before it by
+`tools/bake/compare_city.py`.
 
-- **Sydney against `61f277cc13`.** Every tree tile (5,014), building tile (3,619, and their 3,619 `m`), ground tile (5,233)
-  and `f` tile (363) is the same, byte for byte, as are `height.bin`, `shore.bin`, `places.json` and `shapes.json`. The 271
-  label tiles hold the same labels, 136 of them in another order, as in every bake. `trees.json` has the same 336 taxa in
-  the same order, each with the same botanical name and key; 102 common names changed, each as `common-names.csv` gives it
-  for Sydney, and nothing else. `meta.json` differs only in `v`. Of the council's 49,564 trees, matched by place, 12,268
-  changed, all in their common name only.
-- **Melbourne against `a2ecdff0b5`.** Every tree tile (3,136), building tile (3,406, and their 3,406 `m`), ground tile
-  (3,580) and `f` tile (250) is the same, byte for byte, with `height.bin`, `shore.bin`, `places.json` and `shapes.json`.
-  The 248 label tiles hold the same labels, 128 in another order. `trees.json` has the same 1,007 taxa in the same order;
-  173 common names changed, each as the table gives it for Melbourne, and nothing else. `meta.json` differs only in `v`. Of
-  the councils' 701,880 trees, 133,330 changed, all in their common name only.
+**The first round**, the rule alone, against `61f277cc13` and `a2ecdff0b5`: every tree, building, ground and `f` tile was the
+same byte for byte, as were `height.bin`, `shore.bin`, `places.json` and `shapes.json`; the label tiles held the same labels,
+some in another order, as in every bake. `trees.json` kept its taxa (336 and 1,007) in the same order with the same names
+and keys, and 102 and 173 common names changed, each as `common-names.csv` gave it; `meta.json` differed only in `v`. Of the
+council trees, matched by place, 12,268 of Sydney's 49,564 and 133,330 of Melbourne's 701,880 changed, in their common name
+only. Packed as `6f32f798f1` and `26223d8ad8`; not deployed, and superseded.
 
-So only `trees.json`'s common names and the version differ, in both cities. `docs/natural-world/<city>-tree-taxa.csv` were
-written again: they differ from the last commit in the `common` column only, in 102 and 173 rows.
+**The second round**, with the names mended by hand, against those:
+
+- **Sydney against `6f32f798f1`.** Every tree tile (5,014), building tile (3,619, and their 3,619 `m`), ground tile (5,233)
+  and `f` tile (363) is the same, byte for byte, as are `height.bin`, `shore.bin` and `places.json`. The 271 label tiles hold
+  the same labels, 114 in another order. `shapes.json` holds the same routes and the same points, its bus routes listed in
+  another order: `tools/bake/shapes.py` gathers them in a set, whose order varies from run to run (the first round happened
+  to match). `trees.json` has the same 336 taxa in the same order; 7 common names changed, all hand edits: Illawarra Flame
+  Tree, Chinese Pistachio, Giant Bird of Paradise, Japanese Photinia, Gall Oak, Norway Maple and Purple Magnolia. `meta.json`
+  differs only in `v`. Of the council's 49,564 trees, 1,067 changed, all in their common name only.
+- **Melbourne against `26223d8ad8`.** Every tree tile (3,136), building tile (3,406, and their 3,406 `m`), ground tile
+  (3,580) and `f` tile (250) is the same, byte for byte, with `height.bin`, `shore.bin`, `places.json` and `shapes.json`. The
+  248 label tiles hold the same labels, 131 in another order. `trees.json` has the same 1,007 taxa in the same order; 11
+  common names changed: the ten hand edits that touch Melbourne's trees and *Photinia serratifolia*'s Chinese Hawthorn.
+  `meta.json` differs only in `v`. Of the councils' 701,880 trees, 1,953 changed, all in their common name only.
+
+So, apart from the order of Sydney's bus routes in `shapes.json`, only `trees.json`'s common names and the version differ, in
+both cities. `docs/natural-world/<city>-tree-taxa.csv` were written again; against the first round they differ in the
+`common` column only, in 7 and 11 rows.
 
 | City | Tar | Bytes | SHA-256 | Version |
 |---|---|--:|---|---|
-| Sydney | `release/living-sydney-city-6f32f798f1.tar` | 401,004,544 | `fc7e4f4e5104c6655f2bfe85a643a726b5968ac2d32f91edd467e29598ef64b2` | `6f32f798f1` |
-| Melbourne | `release/living-melbourne-city-26223d8ad8.tar` | 326,255,616 | `f78d07b66a3454d8819d3c17ac0169e062a3a5cde5722088e52ab20a13151101` | `26223d8ad8` |
+| Sydney | `release/living-sydney-city-8f05875406.tar` | 401,004,544 | `c5019cf09fc20c68bbab2c58336717038ba4c0d5a54ae4562a474d808ca311ec` | `8f05875406` |
+| Melbourne | `release/living-melbourne-city-aced79d971.tar` | 326,254,592 | `9b2d5384d5ecfbb44820c1baab8da87aa25a273369a256660b6d05a5038b5eee` | `aced79d971` |
 
 Both are pinned in `deploy/cities/sydney.env` and `deploy/cities/melbourne.env`, under this worktree
 (`/Users/viveka/living-sydney/.claude/worktrees/nature-melbourne-trees-211b2f`). Neither is deployed.
 
-Tests: the 55 Python tests (`python3 -m unittest discover -s tools/bake/tests`), `tools/bake/test_trees.py`, `tsc`, and
-`vitest run` with `CITY=sydney` (205 passed, 35 skipped) and `CITY=melbourne` (202 passed, 38 skipped) all pass. The panel
-shows `trees.json`'s common name for a council tree, so Hyde Park's figs now read Moreton Bay Fig; I read that from the baked
-`trees.json`, not in a browser.
+Tests: the 56 Python tests (`python3 -m unittest discover -s tools/bake/tests`, with one for the hand edits),
+`tools/bake/test_trees.py`, `tsc`, and `vitest run` with `CITY=sydney` (205 passed, 35 skipped) and `CITY=melbourne` (202
+passed, 38 skipped) all pass. The panel shows `trees.json`'s common name for a council tree, so Hyde Park's figs read
+Moreton Bay Fig; I read that from the baked `trees.json`, not in a browser.
