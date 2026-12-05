@@ -475,11 +475,19 @@ Known and not yet mended: tree density steps at a council's border, since an uns
 would close it); `FOLIAGE_PULL` awaits Viveka's eye; frame rate on a phone is unverified, and one live load in a hidden
 browser pane ran at the medium quality tier.
 
-**Sydney's first named trees** (F, item 1) began on 5 December in G's session: the City of Sydney's 49,582 trees, by the
-same reader, bake, comparison and pin. One decision made for it: outside a survey, a city's default mix holds only
-evergreen rows whose blossom is not a mass, so that bare winters and purple Novembers appear only where a tree is
-observed. Sydney's mix had been set from one council's streets and would have drawn a fifth of the region's scattered
-trees as planes. Melbourne's mix still carries planes and elms, about a third of it, which the ten councils' tally roughly
+**Sydney's first named trees** (F, item 1) went live in the fifth deploy of 5 December 2026 (`sydney` at `15e9c83`,
+Sydney `8f05875406`, Melbourne `aced79d971`): the City of Sydney's 49,564 trees, all but 21 named, with the council's own
+heights and crowns, by the same reader, bake, comparison and pin (`docs/natural-world/handoff-sydney-trees.md`). Against
+the city it replaced only the trees changed. Two decisions were made for it.
+
+Outside a survey, a city's default mix holds only evergreen rows whose blossom is not a mass, so that bare winters and
+purple Novembers appear only where a tree is observed. Sydney's mix had been set from one council's streets and would
+have drawn a fifth of the region's scattered trees as planes.
+
+A species takes the common name its councils give it most often, each city its own councils' where they differ, and the
+Atlas's only otherwise (`docs/natural-world/handoff-common-names.md`). The Atlas's vernacular had Hyde Park's figs as
+"Figwood" and the river red gum as "Red Gum"; 173 species changed name in Melbourne and 102 in Sydney, and fifteen slips
+in the councils' own files were mended by hand. Melbourne's mix still carries planes and elms, about a third of it, which the ten councils' tally roughly
 bears out for streets (26% of their named trees are deciduous); it should be reset from that tally, not from the City of
 Melbourne's alone.
 
