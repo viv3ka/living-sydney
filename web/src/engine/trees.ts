@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { COMMON_FRAG, COMMON_VERT, U } from './env.ts';
-import { SPECIES } from './species.ts';
+import { BLOSSOM, SPECIES } from './species.ts';
 
 /** Vertices of the crown in the near tree (an icosahedron of detail 1); the trunk's follow. The far tree is a crown alone. */
 const CROWN_N = new THREE.IcosahedronGeometry(1, 1).getAttribute('position').count;
 // row 0 of `kind` is Boston's tree, drawn as it always was on the global uLeaf/uAutumn/uSpring; any other row is a trait row
 // (species.ts), read from uTraits: its leaf, flowers, bark, form and autumn
+const glf = (v: number) => v.toFixed(3);   // a number as a GLSL float
 const V_BODY = /* glsl */ `
 attribute vec4 inst; attribute vec2 kind; varying vec3 vW; varying vec3 vN; varying float vR; varying float vY; varying vec3 vLp; uniform float uKeep,uLeaf;
 varying vec4 vCrown; varying vec4 vFlower; varying vec3 vBark; varying vec3 vSty; uniform highp sampler2D uTraits;
@@ -20,8 +21,9 @@ void main(){
     vec4 c0=texelFetch(uTraits,ivec2(0,row),0), c1=texelFetch(uTraits,ivec2(1,row),0), c2=texelFetch(uTraits,ivec2(2,row),0), f=texelFetch(uTraits,ivec2(3,row),0), c4=texelFetch(uTraits,ivec2(4,row),0);
     ${'' /* each tree turns, drops and flowers a little before or after its fellows */}
     float d=fract(r*5.1)-.5, leaf=clamp(c0.a+d*.3*(1.-abs(c0.a*2.-1.)),0.,1.), fl=c1.a*mix(.55,1.,fract(r*7.3)), au=clamp(c4.a*(1.+d*.6)+d*.25*c4.a,0.,1.);
-    float sty=c2.a; trunk=gl_VertexID>=${CROWN_N};
-    vCrown=vec4(mix(c0.rgb,c4.rgb,au),max(leaf,fl*.85)); vFlower=vec4(c1.rgb,fl); vBark=c2.rgb; vSty=vec3(0.,sty,trunk?1.:0.);
+    float sty=c2.a; bool mass=f.w>.5; trunk=gl_VertexID>=${CROWN_N};
+    ${'' /* vFlower.a: how much blossom, positive if it colours the whole crown (a bare jacaranda in flower keeps its crown) */}
+    vCrown=vec4(mix(c0.rgb,c4.rgb,au),max(leaf,mass?fl*.85:0.)); vFlower=vec4(c1.rgb,mass?fl:-fl); vBark=c2.rgb; vSty=vec3(0.,sty,trunk?1.:0.);
     float cw=kind.y*655.35, wid=f.x, base=f.y; if(cw>0.) rad=cw*.5/.96; else rad*=wid; rad=clamp(rad,.3,18.)*mix(.86,1.,vCrown.a);
     if(trunk){ if(p.y>0.) p.y*=(base+.1)/.27; if(sty>3.5&&sty<4.5) p.xz*=.5; }
     else {
@@ -60,9 +62,17 @@ void main(){
   } else if(trunk) g=vBark*(.9+.2*r2);
   else {
     g=vCrown.rgb*(.86+.28*r2);
-    ${'' /* blossom in clusters over the crown; from afar the clusters blend into one colour */}
-    if(vFlower.a>.01) g=mix(g,vFlower.rgb,mix(step(h21(floor(vLp.xy*13.+vLp.z*7.)+vR*53.),vFlower.a),vFlower.a,smoothstep(.04,.2,px))*.92);
-    g=mix(g,vBark*mix(.55,.75,r2),bare*(1.-vFlower.a));
+    ${'' /* blossom in clusters over the crown, which from afar blend into one colour: the whole crown's for a mass of blossom,
+          a faint tint for any other (BLOSSOM in species.ts), whose flecks are finer */}
+    float fl=abs(vFlower.a); bool mass=vFlower.a>0.;
+    if(fl>.01){
+      float nr=fl*(mass?${glf(BLOSSOM.mass.near)}:${glf(BLOSSOM.some.near)}), fr=fl*(mass?${glf(BLOSSOM.mass.far)}:${glf(BLOSSOM.some.far)}), on;
+      if(mass) on=step(h21(floor(vLp.xy*13.+vLp.z*7.)+vR*53.),nr);
+      ${'' /* any other: round dots, one in some of the cells of a 3D grid, so that they stay round on every face of the crown */}
+      else { vec3 c3=vLp*vec3(16.,26.,16.), ci=floor(c3), cf=fract(c3)-.5; on=step(h21(ci.xy+ci.z*7.13+vR*53.),nr*3.)*step(dot(cf,cf),.14); }
+      g=mix(g,vFlower.rgb,mix(on*.92,fr,smoothstep(.04,.2,px)));
+    }
+    g=mix(g,vBark*mix(.55,.75,r2),bare*(1.-(mass?fl:0.)));
   }
   float ao=mix(.42,1.,smoothstep(.05,.85,vY)); vec3 alb=mix(g,vec3(.86,.89,.93),uSnow*smoothstep(.1,.8,N.y)*(con?.75:.5)); alb*=.9+.2*h21(floor(vLp.xy*9.)+vR*77.);
   vec3 c=lit(alb,N,vW,ao); float back=pow(max(dot(normalize(vW-cameraPosition),uSunDir),0.),3.); c+=g*uSunCol*back*.35*(1.-bare);

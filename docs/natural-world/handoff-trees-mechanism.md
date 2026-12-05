@@ -100,12 +100,18 @@ before; only `q` is added.
 **Shader** (`web/src/engine/trees.ts`, `web/src/engine/species.ts`). Each tree gets one more instanced attribute (`kind`,
 two normalized u16: its trait row and its crown width in centimetres). Row 0 is the old drawing, untouched; row 1 a plain
 evergreen; rows from 2 the trait table's. A float texture holds five texels a row (leaf colour and how much leaf, flower
-colour and how much bloom, bark colour and form style, form width/base/taper, autumn colour and how far turned); the page
-refills it on the CPU when the date has moved by more than a day and a half or so, never every frame. Every form has its own shape
-(`open` gums lumpy, with sparse gaps up close; `tiered`, `palm`, `weeping`, `shrub` their own styles; the rest by width,
-crown base and taper); every bark has its colours; a bare tree shows limbs in its bark colour up close and a haze from afar;
-blossom shows in clusters up close and blends to one colour from afar. A tree with no row is drawn from the city's default
-mix by its setting: hashed from its position, so the same tree draws the same at every load, and still representative.
+colour and how much bloom, bark colour and form style, form width/base/taper and whether the blossom is a mass, autumn
+colour and how far turned); the page refills it on the CPU when the date has moved by more than a day and a half or so,
+never every frame. Every form has its own shape (`open` gums lumpy, with sparse gaps up close; `tiered`, `palm`, `weeping`,
+`shrub` their own styles; the rest by width, crown base and taper); every bark has its colours; a bare tree shows limbs in
+its bark colour up close and a haze from afar. A tree with no row is drawn from the city's default mix by its setting:
+hashed from its position, so the same tree draws the same at every load, and still representative.
+
+Blossom follows the contract's `flower.show` (`BLOSSOM` in `species.ts`). A `"mass"` (a jacaranda) colours the whole crown:
+clusters up close that blend to the flower's colour from afar, and a bare tree in flower keeps its crown. Any other
+flowering tree, `"some"` or no `show` at all, shows round dots of its flower's colour up close, about a tenth of the crown
+at full bloom, and from afar moves the crown's colour a tenth of the way toward the flower's at most, so that a gum in
+flower stays a green tree with a pale cast.
 
 **Placeholder trait table** (`shared/nature/trees.json`): `eucalyptus`, `ficus`, `melaleuca` (genus rows),
 `platanus-x-hispanica` and `jacaranda-mimosifolia`, every `src` cell `"placeholder"`. S's file replaces it whole. The page
@@ -148,19 +154,64 @@ observed.
   committed) was built with this branch and compared with the base commit's build at the same view: the same tree and grass
   colours to within 0.1 of a level in two views; the remaining pixel differences sit on crown edges and moving cars.
 - `npm run typecheck`; `npx vitest run` and `CITY=melbourne npx vitest run` (all pass; the season tests run for both
-  cities); `test_trees.py` passes.
+  cities); `test_trees.py` passes. It resolves names against the placeholder's five keys, not the live table, so that it
+  and the committed fixture stand whatever the table comes to hold; it had begun failing once S's table was merged.
 
 ## What was not verified
 
 - Frame rate on a phone. On this Mac the species path held 60 fps with 700–770 tiles loaded. It adds no draw calls, 4 bytes
   a tree, a texture of five texels a row, and five texel reads a vertex; the gum gaps use `discard`, but only nearer than
   0.15 m a pixel. A phone should be checked before release.
-- Real council data and S's real table. Everything ran on the fixture and the five placeholder rows.
+- Real council data. Everything ran on the fixture. S's table was looked at after it was merged (below).
 - The LiDAR branch's setting code: neither Sydney nor Melbourne bakes from LiDAR (`HAG = None` in both), so it is Boston's
   path and was not run. It uses the same helper as the OpenStreetMap path, which was.
 - The in-app browser pane: it needed an approval in the app that no one could give over Remote Control, so the look was
   taken in headless Chrome instead. Screenshots are in the scratchpad until it is cleared.
 - A full rebake of either city. Only the Melbourne dev box was baked.
+
+## The look with S's table (5 December 2026)
+
+After the merge of S's table (137 rows) and the change to blossom above, in headless Chrome as before, at 5 December and at
+15 July, at the fixture-baked Melbourne box and at the old-format Sydney. S's table has no `show` yet, so the jacaranda's
+case was checked by giving its row `"show": "mass"` in a local edit used for one build and then undone; it is not committed.
+
+- **Queen Victoria Gardens, 5 December.** No tree is drawn white. The river red gums and the other gums in flower, a third
+  of the representative trees there, are green with fine cream dots up close and a faint pale cast from across the park.
+  At 15 July the planes stand bare, the gums in leaf, and the spotted gums, which the table has flowering in July, the same
+  faint dots.
+- **Fitzroy Gardens up close, 5 December.** The dots are round on every face of the crown. (A first try with a finer 2D
+  grid drew streaks like rain on the large faces of big crowns; the dots replace it.)
+- **Carlton Gardens, 5 December, with the local `mass` edit.** The jacarandas are purple whole crowns, as before.
+- **Overview, 5 December.** No crown reads white or as another colour from 2.6 km.
+- **Old-format Sydney (Hyde Park), 5 December and 15 July.** Unchanged: the old trees, in leaf in both, and the
+  representative sentence on a click. A tile with no `q` never reads the table, so blossom cannot reach it.
+- Frame rate stayed at 60 fps throughout.
+
+**The sourced foliage colours do not sit quietly beside the old palette.** S's foliage comes from a word palette in its
+`rules.json`: "green" is `#4b6b2f` (16 rows, the river red gum and spotted gum among them) and "dark green" `#2f4a24` (16
+rows, the English elm among them). Lit in the shader, in the 5 December screenshot of Queen Victoria Gardens, a vivid crown
+of the first measures about rgb(96,139,43), saturation 0.5 in HSL, and a dark one of the second about rgb(63,111,38), 0.49;
+crowns of Sydney's old-format city measure 0.2 to 0.36. Beside the yellow box's
+grey-green (`#718169`, rendered 0.16), Melbourne's parks read greener and more varied than the old city, and the gums,
+whose leaves are dull and grey-green to the eye, read as the most vivid trees in a park. Rows with no foliage (91 of 137)
+fall back to `#5d7040`, close to the old palette. Two ways to quiet it: S's palette words could map to duller colours, or
+the renderer could pull every sourced foliage colour part of the way toward grey in `lin()` (one line in `species.ts`). I
+have done neither: which way the city should look is Viveka's call.
+
+**Other rows that draw badly, for S** (nothing in the table was changed):
+
+- 22 rows have `evergreen: null` and no bare months, and so draw in leaf all year. Among them are the genus rows of
+  deciduous genera, `acer`, `celtis`, `fraxinus`, `quercus`, `tilia` and `ulmus`, which every maple, hackberry, ash, oak,
+  lime and elm without a row of its own falls back to; and `celtis-australis` and `ulmus-parvifolia`. An elm that is not
+  an English elm stands in full leaf in July.
+- `brachychiton-acerifolius`, the Illawarra flame tree, has no `flower`, so its red blossom is never drawn.
+- Candidates for `"show": "mass"`, if a source says so: the jacaranda, the wattles in flower (`acacia-pycnantha`,
+  `acacia-dealbata`, `acacia-mearnsii`), the bottlebrush (`callistemon-viminalis`), the silky oak (`grevillea-robusta`)
+  and, once it has a `flower`, the Illawarra flame tree. Without `show` they draw as dots, which is safe.
+- 81 rows have no `form` and draw as `round`, among them the London plane, the jacaranda and the brush box; 89 have no
+  `bark`. Both fall back quietly, and none of it looks wrong, only plainer than it could.
+- The rows' `height` (the river red gum's 9 m, the plane's 13 m) is low for mature trees, but nothing draws from it: a tree
+  takes its height from its tile.
 
 ## Where the contract bends, and why
 
@@ -172,8 +223,10 @@ observed.
 3. **A city baked before this draws as before.** The brief asks for that ("looks as before apart from winter canopy"), so
    a tile with no `q` is drawn the old way, held in leaf in a city with its own season, rather than from the default mix.
    Such a city shows no species until it is rebaked.
-4. **The page re-resolves `k`.** If `trees.json`'s `k` is null or names no row of the table the page has, the page tries the
-   taxon's name (species, then genus). A city baked against the placeholder table then finds S's rows without a rebake.
+4. **The page prefers the species' own row by name.** It looks the taxon's name up first (its species' key), then the
+   bake's `k`, then the name's genus. A city baked against a smaller table then finds rows added since without a rebake:
+   the fixture city, baked against the placeholder, draws its river red gums from S's `eucalyptus-camaldulensis` row, not
+   the `eucalyptus` row its `trees.json` names.
 5. **`trees.json` only with a hook.** A city without `TREES` writes none, and the page treats it as empty.
 6. **Representative trees get a panel.** The brief allowed nothing or a sentence; a sentence is clearer than a click that
    does nothing.
@@ -186,10 +239,8 @@ observed.
 
 ## What the next person must know
 
-- **S:** the page reads `shared/nature/trees.json` as the contract has it. Foliage colours are drawn as given; saturated
-  greens read brighter than the old olive palette (the placeholder plane's `#5a7634` renders near rgb(131,168,52) in
-  sunlight). If S's sourced colours look loud beside the old trees, damp them in `lin()` for foliage in `species.ts`, not in
-  the table.
+- **S:** the page reads `shared/nature/trees.json` as the contract has it, `flower.show` included. What draws oddly with
+  the table as merged is listed under "The look with S's table", below.
 - **G and F:** write `TREES` and `TREE_SOURCES` in your own file and name them in the city's rules with the one import
   line. Names go through `tools/bake/trees/names.csv` before they reach `TREES`; the bake keys each name itself.
 - **Integration:** both live cities are old-format, so after this merges they look as they do now, in leaf all year, with

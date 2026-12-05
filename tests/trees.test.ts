@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { decodeTile } from '../web/src/engine/codec.ts';
-import { Species, look, monthPos, monthsOf, within, type TraitTable, type TreesFile } from '../web/src/engine/species.ts';
+import { BLOSSOM, Species, keyOf, look, monthPos, monthsOf, within, type TraitRow, type TraitTable, type TreesFile } from '../web/src/engine/species.ts';
 import { season } from '../web/src/engine/sky.ts';
 import { CITY } from '../shared/city.ts';
 
@@ -25,9 +25,11 @@ describe('tree tiles', () => {
   it('draw each tree from its row, its genus\'s row or the city\'s mix, and tell the panel what it is', () => {
     const sp = new Species(true); sp.set(table, file);
     const kind = sp.instances(tile.s.t, tile.s.k, tile.s.q, tile.s.c), k = tile.s.k as Uint16Array, c = tile.s.c as Uint8Array, n = k.length;
+    const has = new Set(table.rows!.map((r) => r?.key));
     for (let i = 0; i < n; i++) {
-      const tx = file.taxa[k[i]], r = sp.rows[kind[i * 2]];
-      if (tx?.k) expect(r.key, tx.n).toBe(tx.k);   // its species' row, or its genus's
+      const tx = file.taxa[k[i]], r = sp.rows[kind[i * 2]], own = keyOf(tx?.n ?? '');
+      // its species' row, though the fixture was baked against a table that had only its genus's; else the row the bake gave
+      if (tx && has.has(own)) expect(r.key, tx.n).toBe(own); else if (tx?.k) expect(r.key, tx.n).toBe(tx.k);
       else expect(kind[i * 2], tx?.n ?? 'no taxon').toBeGreaterThan(0);   // the mix, never Boston's row
       expect(kind[i * 2 + 1]).toBe(c[i] * 50);
     }
@@ -66,6 +68,14 @@ describe('seasons of each tree', () => {
     expect(look(row('platanus-x-hispanica'), at(5, 25), city).turn).toBeGreaterThan(0.8);   // the table has Sydney's planes turning in May and June, Melbourne's from April
     const j = look(row('jacaranda-mimosifolia'), nov, city); expect(j.bloom).toBe(1); expect(j.flower[2]).toBeGreaterThan(j.flower[1] * 2);   // blue over green: purple
     expect(look(row('jacaranda-mimosifolia'), july, city).bloom).toBe(0);
+  });
+  it('colours a whole crown with blossom only where the table calls it a mass', () => {
+    const gum = row('eucalyptus-camaldulensis'), g = look(gum, at(12, 15), 'melbourne'); expect(g.bloom).toBe(1); expect(g.mass).toBe(false);   // white, at full bloom
+    const j = row('jacaranda-mimosifolia'), jac: TraitRow = { ...j, flower: { ...j.flower, show: 'mass' } };
+    expect(look(jac, at(11, 15)).mass).toBe(true); expect(look({ ...j, flower: { ...j.flower, show: 'some' } }, at(11, 15)).mass).toBe(false);
+    expect(BLOSSOM.some.far, 'a tree in flower from afar: a tint, never another colour').toBeLessThanOrEqual(0.1); expect(BLOSSOM.mass.far).toBeGreaterThan(0.8);
+    const sp = new Species(true); sp.set({ rows: [gum, jac] }, null); const d = sp.tex.image.data as Float32Array;
+    expect([d[(2 * 5 + 3) * 4 + 3], d[(3 * 5 + 3) * 4 + 3]], 'the texture says which rows are a mass').toEqual([0, 1]);
   });
   it('falls back for what a row leaves out', () => {
     const l = look({ key: 'x', form: 'nothing-known', evergreen: null, bare: null, flower: { months: [3], colour: null }, autumn: null, foliage: null }, at(3, 15));
