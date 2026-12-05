@@ -9,7 +9,8 @@ pass, from Melbourne's ten council inventories, is described in its own section 
 genus rows weighed over both cities' councils and decided by what is planted where their species differ, and the Illawarra
 flame tree's red measured from photographs. The second pass also fixed a misreading of VicFlora's flowering months that
 the first version shipped with: seven of its rows had their months cut short (see "Fixed in the first version's rows").
-The headings of the column-by-column section count the whole table as it now is.
+A third pass added `semi` for semi-deciduous trees, now in the contract: the Chinese elm, the nettle tree and their
+genera (see "Third pass"). The headings of the column-by-column section count the whole table as it now is.
 
 ## What was built
 
@@ -38,9 +39,11 @@ The headings of the column-by-column section count the whole table as it now is.
   - that a genus row decided by what is planted names a share of at least `rules.json`'s `planted_share`;
   - that the Illawarra flame tree has a red flower, measured from photographs;
   - that flowering months taken from a VicFlora range ("Flowers Oct.–Dec.") cover the whole range;
+  - that `semi` has valid months and its `src`, and sits only on a row with `evergreen` null and no bare months;
   - that every species has a genus row;
   - that months run from 1 to 12, for each city too where the cities differ;
-  - that a deciduous row has bare months and any other row has none, and that autumn colour appears only on a deciduous row;
+  - that a deciduous row has bare months and any other row has none, and that autumn colour appears only on a deciduous or
+    semi-deciduous row;
   - that `flower.show`, where present, is `mass` or `some` and has its `src.show`, and that no row has a `src.show` without
     a `show`;
   - that colours are hex and heights are in metres;
@@ -166,11 +169,11 @@ The share of those 652,283 trees whose row, their own or else their genus's, fil
 | Genus | How it is decided now | Value |
 |---|---|---|
 | `acer` | by what is planted: 99.9% of 9,544 trees deciduous; *A. platanoides* 2,260, *A. negundo* 1,792, *A. rubrum* 1,755, *A. × freemanii* 1,545, *A. buergerianum* 800, *A. campestre* 750, *A. palmatum* 378 | deciduous |
-| `celtis` | 86.6% of 1,823 undecided: *C. australis* 1,572, whose sources tie | null |
+| `celtis` | 86.6% of 1,823 undecided: *C. australis* 1,572, whose sources tie | null; since the third pass, `semi` |
 | `fraxinus` | 87.3% of 14,266 deciduous; *F. griffithii*, the evergreen ash, 1,799 (12.6%), is undecided, with no source | null |
 | `quercus` | by its species rows: *Q. palustris* and the new *Q. robur*, 73% of its 14,802 trees, are both deciduous | deciduous |
 | `tilia` | by what is planted: 95.7% of 516 trees deciduous (*T. cordata* 467, *T. tomentosa* 27; *T. europaea*, 20, has no source) | deciduous |
-| `ulmus` | 36.4% of 28,321 deciduous; *U. parvifolia* 18,016 (63.6%) is semi-deciduous (below) | null |
+| `ulmus` | 36.4% of 28,321 deciduous; *U. parvifolia* 18,016 (63.6%) is semi-deciduous | null; since the third pass, `semi` |
 
 **The rest of the genera it weighed:**
 
@@ -230,55 +233,6 @@ Against f1c4c15's table, the 78 species rows and 59 genus rows differ only in th
 
 Many rows' `src` changed wording only: the pooled months name 22 genera instead of 18, and genus rows give both cities'
 counts.
-
-### The Chinese elm, and semi-deciduous trees: a proposal for the contract
-
-**What the sources say.**
-
-- **Ulmus parvifolia.** Melbourne has 17,541 of them, its eighth commonest tree.
-  - Flora of Australia: "Deciduous or (often in Australia) semi-deciduous tree", whose leaves "turn yellow and sometimes
-    through to orange and red or purple tones in autumn/winter and variably fall, influenced by climate". It adds that the
-    Flora of China reports the tree as deciduous, and that it is "± evergreen in milder/warmer climes".
-  - VicFlora: "Semi-deciduous tree to 25 m tall".
-  - Genus *Ulmus*: Flora of Australia says "deciduous or semideciduous"; VicFlora says "deciduous, rarely half-evergreen".
-  - iNaturalist: six "Colored Leaves" annotations in NSW, Victoria and the ACT (June to August) and no "No Live Leaves" at
-    all, too few to give months of its own.
-- **Celtis australis.** Melbourne has 1,553 of them.
-  - VicFlora's genus page: "evergreen or deciduous (mostly semi-deciduous in Victoria)".
-  - Flora of Australia's genus page: "evergreen or semideciduous".
-  - The species votes tie: AusTraits says evergreen (ABRS_1981, one record) and Wikidata says deciduous.
-  - Neither flora's species page uses any of these words.
-
-**What the table does now.** Both rows keep `evergreen: null` and `bare: []`, and their `src.evergreen` quotes the
-passages. T's shader draws a null row in leaf all year. That is the evergreen half of the truth, and it is the half the
-sources give for Sydney's warmer winters.
-
-**Proposal.** Add an optional value rather than force a third state into `evergreen`:
-
-```json
-"evergreen": null, "bare": [], "semi": { "months": [6, 7, 8] },
-"autumn": { "months": [4, 5, 6], "colour": "#d8b13a" }
-```
-
-- `semi` means the crown thins in those months but does not stand bare. T chooses how thin, because no source gives a
-  share; half a deciduous tree's loss would be one reading. The months would be the pooled deciduous genera's bare months,
-  as for every deciduous row without annotations of its own, and its `src` would say so.
-- `cities` may sit beside `months`, as it does for flowers, if T wants Melbourne thinner than Sydney. The Flora's
-  "influenced by climate" and "± evergreen in milder/warmer climes" support a difference, but no source gives one per city.
-  So I would leave it out until a source does.
-- `autumn` would be allowed on a `semi` row. For the Chinese elm the Flora's colour words give yellow: the autumn palette
-  leaves out "sometimes through to orange and red or purple". The months would be the pooled genera's April to June,
-  because six annotations are too few for its own.
-- The test, and the contract's sentence "`autumn` is null for an evergreen", would need one clause each.
-- Rows that would take `semi` today, by the rule that sets `evergreen` null for semi-deciduous:
-  - `ulmus-parvifolia`, from both floras' species sentences;
-  - `celtis-australis`, only if a genus page may decide it. VicFlora's "mostly semi-deciduous in Victoria" is about the
-    genus as it grows in Victoria, where *C. australis* is most of what is planted.
-- With `semi`, the planted rule could count the Chinese elm as neither deciduous nor undecided. `ulmus` would still not
-  reach 90% either way, and should stay null.
-
-I have not added `semi` to the table, because the contract is T's and the orchestrator's to change. If they agree, it is
-a short change to `build.py`: about twenty lines, plus a rule in `rules.json` and the test's clause.
 
 ### The Illawarra flame tree
 
@@ -421,6 +375,115 @@ a short change to `build.py`: about twenty lines, plus a rule in `rules.json` an
   - "yellowing" and "yellowish" in the autumn palette, and "silvery" with "white" in `bark_rules`.
 - `cells.json`: 39 cells for the new rows, and `genus_Malus`.
 
+## Third pass, 5 December 2026: semi-deciduous trees
+
+The contract now has `semi`, as the second pass proposed it: `"evergreen": null, "bare": [], "semi": { "months": [...] }`.
+It means the crown thins in those months but does not stand bare, and `autumn` is allowed on such a row. T chooses how
+thin. A row has the key only where it earns it; `src.semi` says where its months come from.
+
+### Which rows have `semi`
+
+Four rows: two species and their genera. They hold 23,143 of the 652,283 named trees in Melbourne's tally (3.5%).
+
+- **`ulmus-parvifolia`, the Chinese elm** (17,541 trees in Melbourne's ten, its eighth commonest tree). Both floras call
+  the species semi-deciduous in its own description:
+  - Flora of Australia: "Deciduous or (often in Australia) semi-deciduous tree", whose leaves "turn yellow and sometimes
+    through to orange and red or purple tones in autumn/winter and variably fall, influenced by climate". It adds that
+    the Flora of China reports the tree as deciduous, and that it is "± evergreen in milder/warmer climes".
+  - VicFlora: "Semi-deciduous tree to 25 m tall".
+- **`celtis-australis`, the nettle tree** (1,553). Neither flora's species page speaks of its leaf habit, and its other
+  sources tie: AusTraits says evergreen (ABRS_1981, one record) and Wikidata says deciduous. Both floras' genus pages
+  allow semi-deciduous: VicFlora's says "evergreen or deciduous (mostly semi-deciduous in Victoria)", Flora of
+  Australia's "evergreen or semideciduous". `cells.json` quotes VicFlora's for the species, and its `src.evergreen`
+  names the tied sources too.
+- **`celtis`**, from its one species row, which holds 85% of the genus's trees.
+- **`ulmus`**, by what is planted (below).
+
+**The rule** (`build.py` `decide_evergreen`). A row is semi-deciduous where a flora's own sentence for the species says
+so, or where a genus passage read by hand says so and no flora sentence for the species says evergreen or deciduous. So
+a genus page cannot override a species' own description. A planted species without a row never borrows a semi-deciduous
+genus passage. Without that guard, the Chinese hackberry (*C. sinensis*), which the Urban Tree Database and Wikidata call
+deciduous and no flora describes, would have become semi-deciduous through the nettle tree's genus passage.
+
+**Not semi.** AusTraits records "semi_deciduous" as a minority for some species: *Brachychiton acerifolius* (deciduous
+3, semi-deciduous 1) and *B. populneus* (evergreen 3, semi-deciduous 1). The vote takes AusTraits' commonest value, as
+before, so neither is semi. The flame tree stays null, because only AusTraits says deciduous; the kurrajong stays
+evergreen.
+
+### The months: June to August
+
+- No allowed source gives the months a semi-deciduous tree thins. Flora of Australia puts the Chinese elm's colouring in
+  "autumn/winter" and says its leaves "variably fall", without months.
+- So `semi` takes the months a deciduous tree of the table stands bare, from the same evidence as `bare`
+  (`build.py` `semi_cell`, which calls `bare_cell`):
+  - the tree's own "No Live Leaves" annotations in NSW, Victoria and the ACT, where it has 15;
+  - else those of the 22 deciduous genera pooled: **June to August**, from 28 annotations, 21 of them in those months.
+- Neither tree has a "No Live Leaves" annotation of its own, so both take June to August.
+- The Chinese elm's own six "Colored Leaves" annotations fall in June (3), July (2) and August (1), which fits.
+
+### The Chinese elm's autumn
+
+- **Colour.** Flora of Australia's "the leaves turn yellow and sometimes through to orange and red or purple tones in
+  autumn/winter" gives yellow, `#d8b13a`. The autumn palette leaves out the words after "sometimes".
+- **Months.** Its six annotations are too few for months of its own (`autumn_inat_min` is 15). So it takes the pooled
+  genera's April to June, with Sydney May–June and Melbourne April–June, as every other row does.
+  - That is a month or two before its own annotations. The pooled months are the planes' and the ashes'.
+  - If T wants the elm later, a rule letting a tree's own few annotations shift the pooled window would be the place.
+    I have not written one.
+- **The nettle tree** has no autumn colour in an allowed source.
+- **`ulmus`** now has autumn yellow too. Its three species rows (English elm, Dutch elm and Chinese elm) all give yellow
+  with the pooled months, and a genus row takes what its species rows share.
+
+### The genus `ulmus`
+
+- **What is planted.** Of the 28,321 elms named to a species in the City of Sydney and Melbourne's ten:
+  - 36.4% are of species decided deciduous: *U. procera* 5,046, *U. × hollandica* 2,179, *U. minor* 1,728 and
+    *U. glabra* 1,349;
+  - 63.6% are the semi-deciduous Chinese elm, 18,016.
+- **The rule.** `planted_cell` now has a third outcome. Where neither deciduous nor evergreen reaches the 90%
+  `planted_share`, but deciduous and semi-deciduous together do, and some are semi-deciduous, the genus is semi:
+  `evergreen` null, `bare` empty, and `semi` with the pooled months.
+  - Its `src.evergreen` begins "Semi-deciduous by what is planted" and gives both shares. The test holds it, like the
+    other planted outcomes, to the threshold.
+  - For `ulmus` the two together are 100%.
+- **Why `semi`, not deciduous or null:**
+  - **Not deciduous.** Two thirds of the elms keep part of their crown, so the genus does not stand bare.
+  - **Not null.** Null draws a full crown all year, and no elm keeps a full crown in July: a third are bare and two
+    thirds thin. `semi` is the one statement true of every planted elm: each loses at least part of its crown in those
+    months.
+- **What it costs.** The 1,419 trees named only "Ulmus" draw as thinning, not bare, and so do the field and wych elms,
+  which have no row of their own and fall to the genus:
+  - *U. minor* 1,728 and *U. glabra* 1,331 are in the next tier of species to add;
+  - with rows of their own, they would stand bare.
+
+### What changed
+
+- **The table.** Against c4538a3's table, only four rows changed:
+  - `ulmus-parvifolia` and `celtis-australis` gained `semi`;
+  - `ulmus` and `celtis` gained `semi`;
+  - `ulmus-parvifolia` and `ulmus` gained `autumn`.
+
+  Each changed row's `src.evergreen` now says why it is null. Every other row's values are unchanged. Of Melbourne's
+  652,283 named trees, the share whose row has an autumn colour rose from 13.5% to 16.9%, the Chinese elms.
+- **`build.py`:**
+  - `decide_evergreen` returns `"semi"`, and the guard above;
+  - `semi_cell` and `with_semi`;
+  - autumn for semi rows;
+  - genus rows take `semi` from their species rows, or by what is planted;
+  - the report counts `semi`;
+  - the table's `about` names the field.
+- **`cells.json`:**
+  - the nettle tree's genus passage (`"value": "semi"`);
+  - the Chinese elm's autumn passage.
+- **`tests/trait-table.test.ts`.** A new test holds `semi`:
+  - months 1 to 12, for each city too where present;
+  - nothing in it but `months` and `cities`;
+  - `evergreen` null and `bare` empty;
+  - its `src.semi`, and no `src.semi` without it;
+  - the Chinese elm and `ulmus` among the rows that have it.
+
+  Autumn may now sit on a semi row, and the planted test reads the semi outcome.
+
 ## Column by column
 
 The counts in each heading are species rows out of 100, then genus rows out of 68. The notes under a heading describe
@@ -478,7 +541,7 @@ describes the 22 species and 9 genera added.
   - Angophora costata is `spreading`, from VicFlora's "crown spreading", where `open` would match the other gums.
   - Ulmus procera is `round`.
 
-### evergreen and bare: 91 species decided (63 evergreen, 28 deciduous), 57 genera
+### evergreen, bare and semi: 91 species decided (63 evergreen, 28 deciduous), 57 genera; 2 species and 2 genera semi
 
 - **How it is decided.** Each source votes:
   - a Flora of Australia or VicFlora species sentence (weight 2);
@@ -495,17 +558,19 @@ describes the 22 species and 9 genera added.
 - **Nulls: 9 species.**
   - Ties or a single source:
     - Eucalyptus leucoxylon: AusTraits CPBR_2002 says deciduous, against Myrtaceae's "mostly evergreen".
-    - Celtis australis: AusTraits says evergreen, Wikidata says deciduous.
+    - Celtis australis: AusTraits says evergreen, Wikidata says deciduous. Since the third pass it has `semi`, from its
+      genus pages.
     - Brachychiton acerifolius and Grevillea robusta: only AusTraits says deciduous.
     - Flindersia australis: AusTraits says deciduous, against the genus text's "Trees, evergreen".
-  - Semi-deciduous: Ulmus parvifolia ("Deciduous or (often in Australia) semi-deciduous"). The contract has no value for
-    semi-deciduous.
+  - Semi-deciduous: Ulmus parvifolia ("Deciduous or (often in Australia) semi-deciduous"). Since the third pass it has
+    `semi`.
   - No source at all: Livistona australis, Fraxinus griffithii and, since the second pass, Hesperocyparis macrocarpa.
 
   A null evergreen has `bare: []`, and T's shader draws it in leaf all year.
 - **Genus rows.** 11 are null. Since the second pass a genus the species rows leave null is weighed by what is planted
   (see "Second pass"), and these are the ones that weighing still leaves null:
-  - Fraxinus, Ulmus and Celtis: their species differ, or some are undecided;
+  - Fraxinus, Ulmus and Celtis: their species differ, or some are undecided. Ulmus and Celtis have `semi` since the
+    third pass;
   - Brachychiton, Flindersia, Grevillea and Eucalyptus: a species row that holds much of the genus is null;
   - Archontophoenix, Livistona, Cupressus and Hesperocyparis: no source decides most of what is planted.
 
@@ -631,10 +696,10 @@ the table's rule: a value only where an allowed source supports it, through a ma
   - Bursaria spinosa: its genus text has "pyramidal masses of flowers", but that describes the inflorescence, not the
     crown, and its flowers are white.
 
-### autumn: 15 species, 8 genera
+### autumn: 16 species, 9 genera
 
 - **Where the colours come from.** I chose the source for each tree:
-  - **From words, 9 species.** A flora's autumn-colour words, mixed in linear light through `rules.json`'s autumn palette,
+  - **From words, 10 species.** A flora's autumn-colour words, mixed in linear light through `rules.json`'s autumn palette,
     leaving out words after "sometimes":
     - Ulmus procera, U. × hollandica and Robinia pseudoacacia: yellow, `#d8b13a`;
     - Quercus palustris: bronze and reddish;
@@ -644,7 +709,8 @@ the table's rule: a value only where an allowed source supports it, through a ma
     - since the second pass, the English oak (Flora of Australia, "often yellowing in autumn") and the narrow-leaved ash
       (VicFlora: "naturalised plants belong to the nominate subspecies with yellowish autumn leaves"). For these the
       autumn palette gained "yellowing" and "yellowish", both yellow. The claret ash, the purple cultivar of the same
-      species, is discussed under "What else the tally shows".
+      species, is discussed under "What else the tally shows";
+    - since the third pass, the Chinese elm, a semi-deciduous row: yellow, from Flora of Australia.
   - **From photographs, 6 species.** London plane, liquidambar, ginkgo, Callery pear, golden rain tree and tulip tree;
     see "The photographs" below.
 - **Months.** They are pooled the same way as the bare months, from 144 "Colored Leaves" annotations: **April to June**.
@@ -772,13 +838,13 @@ colour, and the table already has a height for every species.
    `barks` and `rows`. T's reader ignores keys it does not know.
 2. **Extra `src` keys.** A row's `src` has `name` and `common` as well as one key for each filled cell. Fourteen genus
    rows also carry a `note`.
-3. **Semi-deciduous.** The contract has no value for it, so it is null, with `bare: []`. The second pass proposes an
-   optional `semi` for the Chinese elm and the nettle tree (see "Second pass"); it is not in the table.
+3. **Semi-deciduous.** Since the third pass the contract has `semi`, and the table fills it for four rows. Its months
+   are the pooled bare months, because no source gives a semi-deciduous tree's own (see "Third pass").
 4. **Cities.** The contract splits the cities where they "differ by a month or more". Here they split only where the
    windows differ and the weighted means also differ by at least half a month, with at least 100 flowering annotations
    (flowers) or 15 colour annotations (autumn) in each city.
 5. **Pooled months.** Bare and autumn months come from pooled genera, not from each species, as described above.
-6. **Size.** The file is 496 KB, 58 KB gzipped, because `src` quotes its sources at length. If the page should load less,
+6. **Size.** The file is 507 KB, 58 KB gzipped, because `src` quotes its sources at length. If the page should load less,
    a build step could strip `src` for the client; that is T's call.
 7. **Flowers that do not show.** The contract used to make `flower` null where the flowers do not show from a distance;
    since 5 December it is `{ months, colour }` for any tree a source says flowers, with `show` saying how much. The table
@@ -796,8 +862,8 @@ this table. The rule is unchanged: `autumn_city_min` in `rules.json` is 15 annot
 
 ## Checked, and how
 
-- **Tests.** `tests/trait-table.test.ts` passes (16 tests). The whole suite passes in this worktree, merged with
-  `claude/natural-world-dataset-enrichment-905960` at 7817060 and so with T's `tests/trees.test.ts`: 189 passed and 48
+- **Tests.** `tests/trait-table.test.ts` passes (17 tests). The whole suite passes in this worktree, merged with
+  `claude/natural-world-dataset-enrichment-905960` at 0384ffc and so with T's `tests/trees.test.ts`: 190 passed and 48
   skipped (the baked-city tests, with no baked city here).
 - **Rebuild.** `build.py --check` rebuilds the table identically.
 - **Hand passages.** `build.py` checks every one against the cached text, and every form and bark word against
@@ -810,7 +876,8 @@ this table. The rule is unchanged: `autumn_city_min` in `rules.json` is 15 annot
 
 ## Not checked; to look at by eye
 
-- I have not seen the table drawn on the page: there is no baked city here with T's tile changes.
+- I have not seen the table drawn on the page: there is no baked city here with T's tile changes. Nor `semi`, which T
+  is to draw; until then the page draws the four semi rows as it draws any null row, in leaf all year.
 - Everything listed under "Check by eye" above.
 - In particular, the bare months rest on 28 annotations. A tree that is deciduous here goes bare June to August in both
   cities, which is probably early for Sydney's planes. The source gives nothing better.

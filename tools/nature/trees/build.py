@@ -513,9 +513,10 @@ def decide_evergreen(sp, at, foa, vf, wd, utd):
     """Votes on whether the tree keeps its leaves, weighted: the floras' own words for the species count 2; AusTraits, Wikidata's
     foliage type, the Urban Tree Database's tree type (its row for the genus, 'Genus spp.', where it has none for the species) and
     a genus-level passage read by hand (cells.json) count 1 each. A planted species with no row takes the genus- or family-level
-    passage of its genus's species rows. A species
-    the floras call semi-deciduous is left null. Deciduous needs at least two sources and more weight than evergreen;
-    evergreen needs more weight than deciduous; a tie is null."""
+    passage of its genus's species rows, unless that passage says semi-deciduous. A species a flora's own sentence calls
+    semi-deciduous, or that a genus passage read by hand calls so where no flora sentence for the species says otherwise, is
+    'semi': null, with the months its crown thins in `semi`. Deciduous needs at least two sources and more weight than
+    evergreen; evergreen needs more weight than deciduous; a tie is null."""
     k = sp["key"]
     votes = collections.defaultdict(list)          # value -> [(source, weight, citation)]
     r = at.get(k, {}).get("leaf_phenology")
@@ -548,14 +549,18 @@ def decide_evergreen(sp, at, foa, vf, wd, utd):
     if not cell and k not in {s["key"] for s in SPECIES}:
         # a planted species with no row of its own: the genus or family passage its genus's species rows use
         for sk in sorted(CELLS):
-            if sk.split("-")[0] == k.split("-")[0] and (CELLS[sk].get("evergreen") or {}).get("of") and sk in {s["key"] for s in SPECIES}:
+            ev = (CELLS[sk].get("evergreen") if isinstance(CELLS[sk], dict) else None) or {}
+            if sk.split("-")[0] == k.split("-")[0] and ev.get("of") and ev.get("value") != "semi" and sk in {s["key"] for s in SPECIES}:
                 cell, cite = checked_cell(sk, "evergreen", foa, vf)
                 break
     if cell:
         votes[cell["value"]].append((cell["src"] + ":" + (cell.get("of") or k), 1 if (cell.get("of") or "").startswith(("genus_", "family_")) else 2, cite))
-    sem = [x for x in votes["semi"] if x[1] == 2 or x[0].startswith(("foa:", "vicflora:"))]
+    own = [x for x in votes["deciduous"] + votes["evergreen"] if x[1] == 2]
+    sem = [x for x in votes["semi"] if x[1] == 2 or (x[0].startswith(("foa:", "vicflora:")) and not own)]
     if sem:
-        return None, "Left null: " + "; ".join(c for _, _, c in votes["semi"]) + ". Semi-deciduous: neither evergreen nor bare months hold", votes
+        others = [c for v in ("deciduous", "evergreen") for _, _, c in votes[v]]
+        return "semi", ("Null, because semi-deciduous: neither evergreen nor bare holds, and `semi` gives the months the crown thins. "
+                        + "; ".join(c for _, _, c in votes["semi"]) + (". Also: " + "; ".join(others) if others else "")), votes
     D = sum(w for _, w, _ in votes["deciduous"]); E = sum(w for _, w, _ in votes["evergreen"])
     nD = len({s for s, _, _ in votes["deciduous"]})
     dtxt = "; ".join(c for _, _, c in votes["deciduous"]); etxt = "; ".join(c for _, _, c in votes["evergreen"])
@@ -678,6 +683,27 @@ def bare_cell(sp, foa, vf, c):
     return ms, ("The deciduous genera of this table pooled (" + ", ".join(RULES["deciduous_pool_genera"]) + "), " +
                 inat_cite(c, "inat/pool/nolive_se.json", "annotated Leaves: No Live Leaves, New South Wales, Victoria and the ACT", h) +
                 "; months whose count, smoothed 1-2-1 over the months either side, is at least half the smoothed peak. No source gives this tree its own months")
+
+
+def semi_cell(sp, foa, vf, c):
+    """The months a semi-deciduous crown thins. No open source gives them, so they are the months bare_cell gives a deciduous
+    tree, from the same evidence: the tree's own 'No Live Leaves' annotations where it has enough, else the pooled genera's."""
+    ms, s = bare_cell(sp, foa, vf, c)
+    if not ms: return None, None
+    return {"months": ms}, (f"Months {months_str(ms)}, when the crown thins but does not stand bare. No source gives the months a "
+                            f"semi-deciduous tree thins, so they are the months a deciduous tree of this table stands bare, from the "
+                            f"same evidence as bare: " + s)
+
+
+def with_semi(row, semi, s):
+    """The row with `semi` after `bare`, and its src."""
+    if not semi: return row
+    out = {}
+    for k, v in row.items():
+        out[k] = v
+        if k == "bare": out["semi"] = semi
+    if s: out["src"]["semi"] = s
+    return out
 
 
 def autumn_cell(sp, foa, vf, c, measured):
@@ -944,12 +970,17 @@ def genus_row(g, rows, facts, foa, vf, wd, at_genus, c, planted, utd):
     mlist = ", ".join(r["name"] for r in members)
     why = f"its species rows in this table ({mlist}) cover {share:.0%} of the genus's {trees:,} trees in the City of Sydney and Melbourne's ten council inventories"
     if members and share >= T["genus_cover"]:
-        for col in ("form", "evergreen", "bare", "flower", "autumn", "bark", "foliage"):
-            vals = [json.dumps(r[col], sort_keys=True) for r in members]
-            if any(r[col] is None for r in members) and col not in ("bare",):
+        for col in ("form", "evergreen", "bare", "semi", "flower", "autumn", "bark", "foliage"):
+            vals = [json.dumps(r.get(col), sort_keys=True) for r in members]
+            if any(r.get(col) is None for r in members) and col not in ("bare",):
                 continue
             if len(set(vals)) == 1:
-                row[col] = members[0][col]
+                if col == "semi":
+                    row = with_semi(row, members[0]["semi"], None)
+                    src = row["src"]
+                    src["evergreen"] = f"Null, because semi-deciduous, as all {len(members)} species rows are: {why}. See semi"
+                else:
+                    row[col] = members[0][col]
                 if row[col] not in (None, []):
                     src[col] = f"All {len(members)} species rows agree: {why}. From " + "; ".join(f"{r['name']}: {r['src'].get(col)}" for r in members[:1]) + \
                         ("" if len(members) == 1 else f" (and the same for {', '.join(r['name'] for r in members[1:])})")
@@ -1005,9 +1036,12 @@ def genus_row(g, rows, facts, foa, vf, wd, at_genus, c, planted, utd):
                                 + ", ".join(r["taxon_name"] for r in rs[:12]) + (", …" if len(rs) > 12 else "")
                                 + f"; dataset_id {', '.join(sorted({d for r in rs for d in r['dataset_id'].split('; ')}))})")
     # what the species rows cannot settle, what is planted may: the genus's planted trees, species by species
-    if row["evergreen"] is None and planted.get(g):
+    if row["evergreen"] is None and not row.get("semi") and planted.get(g):
         v, s = planted_cell(g, planted[g])
-        if v is not None:
+        if v == "semi":
+            src["evergreen"] = s
+            row = with_semi(row, *semi_cell({"key": "genus_" + g}, foa, vf, c))
+        elif v is not None:
             row["evergreen"], src["evergreen"] = v, s
             if v is False: row["bare"], src["bare"] = bare_cell({"key": "genus_" + g}, foa, vf, c)
         elif s:
@@ -1122,7 +1156,7 @@ def decide_members(planted, rows, at, foa, vf, wd, utd):
         for k, m in ms.items():
             name, n, row = m
             if row:
-                m += [by_key[row]["evergreen"], "its row"]
+                m += ["semi" if by_key[row].get("semi") else by_key[row]["evergreen"], "its row"]
                 continue
             v, s, votes = decide_evergreen({"key": k}, at, foa, vf, wd, utd)
             used = sorted({x[0].split(":")[0] for vs in votes.values() for x in vs})
@@ -1138,10 +1172,10 @@ def planted_cell(g, ms):
     species, in the City of Sydney and Melbourne's ten); a species left undecided counts against both."""
     tot = sum(m[1] for m in ms.values())
     if not tot: return None, None
-    by = {True: 0, False: 0, None: 0}
+    by = {True: 0, False: 0, None: 0, "semi": 0}
     for m in ms.values(): by[m[3]] += m[1]
     T = RULES["thresholds"]["planted_share"]
-    word = {True: "evergreen", False: "deciduous", None: "undecided"}
+    word = {True: "evergreen", False: "deciduous", None: "undecided", "semi": "semi-deciduous"}
     ranked = sorted(ms.items(), key=lambda x: (-x[1][1], x[1][0]))
     big = [(k, m) for k, m in ranked if m[1] >= 0.01 * tot]
     rest = [(k, m) for k, m in ranked if m[1] < 0.01 * tot]
@@ -1153,12 +1187,18 @@ def planted_cell(g, ms):
         rc = collections.Counter()
         for _, m in rest: rc[word[m[3]]] += m[1]
         parts.append(f"and {len(rest)} species under 1% each, {sum(m[1] for _, m in rest):,} trees: " + ", ".join(f"{v:,} {w}" for w, v in rc.most_common()))
-    shares = ", ".join(f"{by[v] / tot:.1%} {word[v]}" for v in (False, True, None) if by[v])
+    shares = ", ".join(f"{by[v] / tot:.1%} {word[v]}" for v in (False, "semi", True, None) if by[v])
     detail = f"{tot:,} trees of {g} named to a species in the City of Sydney's inventory and Melbourne's ten council inventories: {shares}. " + "; ".join(parts)
     for v in (False, True):
         if by[v] / tot >= T:
             return v, (f"{word[v].capitalize()} by what is planted: {by[v] / tot:.1%} of the genus's planted trees are of species decided {word[v]}, "
                        f"at least the {T:.0%} rules.json thresholds.planted_share asks. Of the " + detail)
+    # no full crown in winter: deciduous and semi-deciduous together hold the share, though neither alone does
+    if by["semi"] and (by[False] + by["semi"]) / tot >= T:
+        return "semi", (f"Semi-deciduous by what is planted: {(by[False] + by['semi']) / tot:.1%} of the genus's planted trees are of species "
+                        f"decided deciduous ({by[False] / tot:.1%}) or semi-deciduous ({by['semi'] / tot:.1%}), at least the {T:.0%} rules.json "
+                        f"thresholds.planted_share asks, though neither alone does. So at least {T:.0%} of its planted trees thin or stand "
+                        f"bare in winter, but fewer than {T:.0%} stand bare: the genus is null, with `semi`. Of the " + detail)
     return None, (f"Left null: what is planted divides, with neither value reaching the {T:.0%} rules.json thresholds.planted_share asks. Of the " + detail)
 
 
@@ -1193,11 +1233,14 @@ def build(c):
         row["form"], s = form_cell(sp, at, foa, vf)
         if s: src["form"] = s
         ev, s, votes = decide_evergreen(sp, at, foa, vf, wd, utd)
-        row["evergreen"] = ev
+        row["evergreen"] = None if ev == "semi" else ev
         if s: src["evergreen"] = s
-        if ev is False:
-            row["bare"], s = bare_cell(sp, foa, vf, c)
-            src["bare"] = s
+        if ev == "semi":
+            row = with_semi(row, *semi_cell(sp, foa, vf, c))
+        if ev is False or ev == "semi":
+            if ev is False:
+                row["bare"], s = bare_cell(sp, foa, vf, c)
+                src["bare"] = s
             row["autumn"], s = autumn_cell(sp, foa, vf, c, measured)
             if s: src["autumn"] = s
         elif ev is True:
@@ -1233,7 +1276,8 @@ def build(c):
     out = {
         "about": "Traits for drawing each tree as its species, for both cities. Built by tools/nature/trees/build.py from the open sources "
                  "fetch.py caches; every non-null cell has a src naming the source and the place in it, and a cell nobody can source is "
-                 "null. Months are 1 to 12 as observed in south-eastern Australia. See docs/natural-world/handoff-trait-table.md.",
+                 "null. Months are 1 to 12 as observed in south-eastern Australia. A semi-deciduous row has evergreen null, bare empty and "
+                 "semi: { months }, the months its crown thins without standing bare. See docs/natural-world/handoff-trait-table.md.",
         "forms": FORMS, "barks": BARKS,
         "sources": RULES["sources"],
         "rows": rows + grows,
@@ -1243,12 +1287,12 @@ def build(c):
 
 def report(out, facts, genera):
     lines = []
-    cols = ["common", "form", "evergreen", "bare", "flower", "autumn", "height", "bark", "foliage"]
+    cols = ["common", "form", "evergreen", "bare", "semi", "flower", "autumn", "height", "bark", "foliage"]
     for rank in ("species", "genus"):
         rs = [r for r in out["rows"] if r["rank"] == rank]
         lines.append(f"## {rank}: {len(rs)} rows")
         for col in cols:
-            filled = [r for r in rs if r[col] not in (None, [])]
+            filled = [r for r in rs if r.get(col) not in (None, [])]
             lines.append(f"- {col}: {len(filled)} filled, {len(rs) - len(filled)} null or empty")
         shows = collections.Counter((r["flower"] or {}).get("show") for r in rs if r["flower"])
         lines.append(f"- flower.show: {shows['mass']} mass, {shows['some']} some, {shows[None]} left out")

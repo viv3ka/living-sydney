@@ -7,7 +7,8 @@ import { ROOT } from '../server/src/core/load.ts';
 type Season = { months: number[]; colour: string; show?: string; cities?: { sydney: number[]; melbourne: number[] } };
 type Row = {
   key: string; rank: 'species' | 'genus'; name: string; common: string | null; form: string | null; evergreen: boolean | null;
-  bare: number[]; flower: Season | null; autumn: Season | null; height: number | null; bark: string | null; foliage: string | null;
+  bare: number[]; semi?: { months: number[]; cities?: { sydney: number[]; melbourne: number[] } };
+  flower: Season | null; autumn: Season | null; height: number | null; bark: string | null; foliage: string | null;
   src: Record<string, string>;
 };
 const T = JSON.parse(readFileSync(`${ROOT}shared/nature/trees.json`, 'utf8')) as { forms: string[]; barks: string[]; rows: Row[] };
@@ -19,7 +20,7 @@ const BARKS = ['smooth-white', 'smooth-grey', 'smooth-salmon', 'mottled', 'fibro
  *  ShareAlike species list, which waits on Viveka. */
 const FORBIDDEN = [/selectree/i, /plantnet/i, /which plant where/i, /\bGIFT\b/, /global inventory of floras/i, /tree species list/i,
   /vicflora'?s? images?/i, /vicflora\.rbg\.vic\.gov\.au\/.*\.(jpe?g|png)/i];
-const CELLS = ['common', 'form', 'evergreen', 'bare', 'flower', 'autumn', 'height', 'bark', 'foliage'] as const;
+const CELLS = ['common', 'form', 'evergreen', 'bare', 'semi', 'flower', 'autumn', 'height', 'bark', 'foliage'] as const;
 const filled = (v: unknown) => v !== null && v !== undefined && !(Array.isArray(v) && v.length === 0);
 const months = (ms: unknown) => Array.isArray(ms) && ms.length > 0 && ms.every((m) => Number.isInteger(m) && m >= 1 && m <= 12)
   && new Set(ms).size === ms.length;
@@ -48,9 +49,15 @@ describe('the tree trait table', () => {
   it('decides a genus row by what is planted only with the share rules.json asks, named in its src', () => {
     const SHARE = JSON.parse(readFileSync(`${ROOT}tools/nature/trees/rules.json`, 'utf8')).thresholds.planted_share as number;
     for (const r of T.rows.filter((x) => x.rank === 'genus' && /by what is planted/.test(x.src.evergreen ?? ''))) {
-      const m = /^(Deciduous|Evergreen) by what is planted: ([\d.]+)%/.exec(r.src.evergreen);
+      const m = /^(Deciduous|Evergreen|Semi-deciduous) by what is planted: ([\d.]+)%/.exec(r.src.evergreen);
       expect(m, r.key).not.toBeNull();
-      expect(r.evergreen, r.key).toBe(m![1] === 'Evergreen');
+      if (m![1] === 'Semi-deciduous') {
+        expect(r.evergreen, r.key).toBeNull();
+        expect(r.semi, r.key).toBeDefined();
+      } else {
+        expect(r.evergreen, r.key).toBe(m![1] === 'Evergreen');
+        expect(r.semi, r.key).toBeUndefined();
+      }
       expect(Number(m![2]) / 100, r.key).toBeGreaterThanOrEqual(SHARE);
     }
   });
@@ -122,8 +129,23 @@ describe('the tree trait table', () => {
     }
     expect(n).toBeGreaterThan(5);
   });
-  it('gives autumn colour only to a deciduous row', () => {
-    for (const r of T.rows) if (r.autumn) expect(r.evergreen, r.key).toBe(false);
+  it('gives semi months only to a row that is neither evergreen nor bare, with its src', () => {
+    const semi = T.rows.filter((r) => 'semi' in r);
+    for (const r of semi) {
+      expect(r.semi, r.key).toBeTruthy();
+      expect(Object.keys(r.semi!).filter((k) => k !== 'cities'), r.key).toEqual(['months']);
+      expect(months(r.semi!.months), `${r.key}.semi`).toBe(true);
+      if (r.semi!.cities) expect(months(r.semi!.cities.sydney) && months(r.semi!.cities.melbourne), r.key).toBe(true);
+      expect(r.evergreen, r.key).toBeNull();
+      expect(r.bare, r.key).toEqual([]);
+      expect(typeof r.src.semi === 'string' && r.src.semi.length > 20, `${r.key}.semi`).toBe(true);
+    }
+    for (const r of T.rows) if (!('semi' in r)) expect(r.src.semi, `${r.key}: a src for a semi it does not have`).toBeUndefined();
+    // the Chinese elm, both floras' species pages; and the elms as planted, a third bare and two thirds thinning
+    for (const k of ['ulmus-parvifolia', 'ulmus']) expect(semi.map((r) => r.key), k).toContain(k);
+  });
+  it('gives autumn colour only to a deciduous or semi-deciduous row', () => {
+    for (const r of T.rows) if (r.autumn) expect(r.evergreen === false || r.semi !== undefined, r.key).toBe(true);
   });
   it('gives colours as hex and heights in metres', () => {
     for (const r of T.rows) {
