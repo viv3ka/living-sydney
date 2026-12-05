@@ -104,11 +104,12 @@ Then bake as usual (`CITY=melbourne sh tools/bake.sh`, or `bake.py <geo> <out>` 
 naming it in `melbourne.py`, `BAKE_TREES=cities.melbourne_trees` bakes with it in place of the city's own;
 `BAKE_TREES=trees_fixture` bakes with the fixture. The bake logs `trees from the city N taxa N with a trait row N sources N`.
 
-What the bake does with them: places them first; drops a tree of its own within 4 m of one; keeps them ahead of its own
-under a tile's cap of 5,200 (if a city's own outnumber the cap in one tile, a spread of them is kept); numbers taxa from 1 in
-the order they first appear, keeping the first non-empty common name; and resolves each taxon's `k` against
-`shared/nature/trees.json` (its species' row, else its genus's, else null). A city without `TREES` bakes the same trees as
-before; only `q` is added.
+What the bake does with them: keeps every one, however many a tile holds; drops a tree of its own within 4 m of one, and,
+where its own stands in a park or the bush, within 20 m of one that stands in a park or the bush too; fills what is left
+under a tile's cap of 5,200 with its own; numbers taxa from 1 in the order they first appear, keeping the first non-empty
+common name; and resolves each taxon's `k` against `shared/nature/trees.json` (its species' row, else its genus's, else
+null). A city without `TREES` bakes the same trees as before; only `q` is added. How the 20 m was chosen, and what it does
+to Melbourne's parks, is under "The bake's own trees beside a council's".
 
 **Shader** (`web/src/engine/trees.ts`, `web/src/engine/species.ts`). Each tree gets one more instanced attribute (`kind`,
 two normalized u16: its trait row and its crown width in centimetres). Row 0 is the old drawing, untouched; row 1 a plain
@@ -162,7 +163,8 @@ observed.
 
 - **Codec, both sides.** `tools/bake/test_trees.py` runs the fixture through `Hook`, `merge` and `sections`, writes a tile
   with the bake's own `codec.write`, reads it back with a Python decoder, and checks taxa, `q` bits, crowns, the 4 m drop,
-  the cap and its order, and that no hook changes nothing. With `--write` it saves the tile to `tests/fixtures/trees/`, and
+  the 20 m reach between park and bush trees (and that a street tree's or an unknown setting's is 4 m), a city tree across a
+  tile's edge, 9,400 of a city's trees in one tile all kept, the cap filled after them, and that no hook changes nothing. With `--write` it saves the tile to `tests/fixtures/trees/`, and
   `tests/trees.test.ts` decodes the same bytes with the page's `decodeTile` and matches them section by section, then
   checks rows, crowns and every panel sentence.
 - **`meta.json` and the request.** The fixture box baked again through the whole pipeline (bake, shore, codec) says
@@ -171,7 +173,9 @@ observed.
 - **The bake.** The Melbourne dev box baked without the hook gave `t` and `l` sections identical to the base commit's in all
   89 tiles; only `q` was added. After the last refactor of the tree step, a second no-hook bake was identical to the first in
   every section. Baked with `BAKE_TREES=trees_fixture`: 152 trees from the fixture, 31 of the bake's own dropped within 4 m
-  of them, `trees.json` written, codec version changed.
+  of them, `trees.json` written, codec version changed. After the merge's change for parks and the cap (5 December), the
+  same box baked without a hook from HEAD's code and from the change gave the same `t` and `q` in all 89 tree tiles, so
+  the land use read beyond each tile's edge changes no tree's setting.
 - **In a browser.** Headless system Chrome (Playwright, GPU on), serving the built page and the baked city from disk, at
   60 fps in every shot. On the fixture-baked Melbourne: 15 July, gums and figs in leaf, St Kilda Road's planes bare to their
   limbs; 15 January, planes in leaf; 28 April, planes gold; 15 November, the Carlton Gardens jacarandas purple. Clicks
@@ -205,7 +209,8 @@ observed.
   path and was not run. It uses the same helper as the OpenStreetMap path, which was.
 - The in-app browser pane: it needed an approval in the app that no one could give over Remote Control, so the look was
   taken in headless Chrome instead. Screenshots are in the scratchpad until it is cleared.
-- A full rebake of either city. Only the Melbourne dev box was baked.
+- A full rebake of either city. Only the Melbourne dev boxes were baked: the fixture box, and the box from the CBD to Royal
+  Park with Melbourne's own trees.
 
 ## The look with S's table (5 December 2026)
 
@@ -270,6 +275,94 @@ rebaked Melbourne: change `FOLIAGE_PULL` in `web/src/engine/species.ts`.
 - The rows' `height` (the river red gum's 9 m, the plane's 13 m) is low for mature trees, but nothing draws from it: a tree
   takes its height from its tile.
 
+## The bake's own trees beside a council's (5 December 2026)
+
+G's bake of central Melbourne showed the scatter standing among surveyed trees (516 of the bake's own beside the council's
+1,206 around Fitzroy Gardens; a click aimed at a 2.5 m council tree there selected a 16.6 m invented one 7.6 m away), and
+the cap of 5,200 cutting 8,659 council trees from four tiles around Royal Park. Two changes to the merge
+(`tree_hook.merge`, `Hook.tile`, `Hook.around`):
+
+- **Every tree a city gives is kept**, however many a tile holds. The bake's own fill only what is left under the cap, so
+  a tile with 5,200 or more of the city's trees has none of its own.
+- **In a park or the bush, the reach is 20 m.** A tree of the bake's own is dropped within 4 m of one of the city's, as
+  before; where it stands in a park or the bush (bits 14–15 of `q`), also within 20 m of one of the city's that stands in
+  a park or the bush too. In a street or garden the 4 m stands, since a council lists its streets but not the gardens
+  behind them. The city's trees across a tile's edge count too (`Hook.around`), so the bake reads land use 20 m beyond each
+  tile (`area_classes(x0, n0, EDGE)` in `bake.py`) to know where they stand.
+
+**How the distance was chosen.** A box from the CBD to Royal Park (`BAKE_BOX=-37.83,144.92,-37.77,144.99`, 49 tiles, the
+whole map's inputs cloned from G's worktree, Vicmap fetching barred) was baked with the old 4 m rule, and the bake's own
+trees left in each park were counted against every reach, the parks' outlines taken from OpenStreetMap. The bake's own
+trees inside each park, with any council tree counting:
+
+| park | council trees | 4 m | 15 m | 20 m | 25 m | 40 m |
+|---|---|---|---|---|---|---|
+| Fitzroy Gardens, 26 ha | 1,461 | 594 | 7 | 0 | 0 | 0 |
+| Treasury Gardens | 249 | 337 | 2 | 0 | 0 | 0 |
+| Carlton Gardens, 16.5 ha | 650 | 296 | 47 | 32 | 23 | 6 |
+| Flagstaff Gardens | 241 | 138 | 16 | 2 | 2 | 0 |
+| Queen Victoria Gardens | 186 | 171 | 14 | 2 | 0 | 0 |
+| Kings Domain | 1,014 | 587 | 60 | 35 | 23 | 12 |
+| Royal Botanic Gardens (no council survey) | 24 | 2,153 | 2,071 | 2,016 | 1,957 | 1,862 |
+| Edinburgh Gardens (no council survey) | 0 | 385 | 363 | 349 | 327 | 291 |
+
+Fitzroy and Treasury Gardens empty at 20 m, and Flagstaff and Queen Victoria Gardens come down to 2. Past 20 m little more
+goes from the surveyed parks, and more goes from the edges of the unsurveyed ones. **Carlton Gardens cannot be emptied by
+a distance**: its last trees stand on open lawns, 25 of the 32 at 20–30 m from a council tree and the farthest 62 m. Of
+Kings Domain's 35, 28 stand on the Sidney Myer Music Bowl's lawn.
+
+**Where this departs from the decision as written.** Edinburgh Gardens has no council tree in it, yet at 20 m it lost 36
+of its 385 to council street trees along its fence, and the Botanic Gardens lost 137. A street tree outside a
+park says nothing of whether the park was surveyed, so the reach is measured only to the city's trees that stand in a park
+or the bush themselves. In the surveyed parks this changes nothing but Queen Victoria Gardens (4 left, not 2). The
+unsurveyed parks keep nearly all their trees: Edinburgh Gardens 384 of 385, Gosch's Paddock 118 of 118, the Melbourne
+General Cemetery 749 of 756. To return to the rule as written, measure `park` in `merge` against every one of `near`.
+
+**The final bake of the same box**, with this rule, against one with HEAD's merge:
+
+- All 81,046 council trees in the box are kept; the old merge kept 72,387, the 8,659 G counted having fallen to the cap.
+  Every council tree the old tiles held is in the new ones, and the street lights are unchanged.
+- The bake's own fall from 20,793 to 17,400. Only one tile, the Botanic Gardens', gains any it did not have: 116 that the
+  old cap had cut, now with room.
+- Fitzroy and Treasury Gardens, Argyle, University and Murchison Squares, J.J. Holland Park and three reserves hold the
+  council's trees alone. Carlton Gardens keeps 32 of the bake's own, Kings Domain 36, Flagstaff, Lincoln Square and
+  Docklands Park 2 each, Queen Victoria Gardens 4. Parks no council lists keep their scatter: the Botanic Gardens 2,209,
+  Yarra Park 917, Edinburgh Gardens 384, Darling Gardens 293.
+- G's case: the 2.5 m council tree in Fitzroy Gardens, clicked in headless Chrome, now names itself ("Laurestinus,
+  *Viburnum tinus* … not measured; drawn at about 3 m"); both 16.6 m trees beside it are gone.
+
+**The edge of Royal Park.** The City of Melbourne lists Royal Park whole: 25,161 trees in its 206 ha, the ovals and the
+grassland left open. 203 of its hectares lie in the four tiles past the cap (9,350, 7,358, 6,808 and 5,943 council
+trees), so none of the bake's own stand there, in the park or in the Parkville and North Melbourne gardens those tiles
+cover. That was so before this change too, when the city's trees filled the cap. Inside its outline the bake's own stand
+only in two slivers outside those tiles: 7 in half a hectare of bush on its western edge by the Moonee Ponds Creek, 1 at
+its southern tip.
+
+**Parks the council lists in part.** Carlton Gardens and Kings Domain, above: where a lawn or a stretch of grounds lies
+more than 20 m from any listed tree, the scatter stays there, as it would in a park nobody listed. Where a listed park
+meets an unlisted one, as Kings Domain meets the Botanic Gardens, a 20 m strip of the unlisted one along the boundary loses
+its scatter. A rule by the park rather than by distance would empty Carlton Gardens: in this box the parks a council
+surveyed hold 33 to 514 of its trees a hectare (Carlton Gardens 39, Fitzroy Gardens 56), the ones it did not under 1. The
+bake would need each park's outline and the city's trees inside it before the tiles are cut. Not built; it is the
+orchestrating session's call.
+
+**A tile of 9,350 trees** (Royal Park's, `t/-2_2`), checked in headless Chrome on this Mac (high tier, 1280 × 800, timer
+queries around one render of the scene):
+
+- It draws: all 9,350 at near range, at 60 fps with the render scale held at 1. On 15 July the park's natives keep their
+  leaves while the street trees along Flemington Road stand bare.
+- It picks: a click on a Blackwood in it gave "Blackwood, *Acacia melanoxylon*, from the City of Melbourne's tree
+  inventory … not measured; drawn at about 4 m". A click aimed at a red gum selected the yellow box whose crown stood in
+  front of it, "about 14 m, measured from the air", as picking does anywhere. A pick takes 0.14–0.19 ms there against
+  0.06–0.10 ms over Fitzroy Gardens, once a click.
+- What it costs: 73,626 bytes gzipped, the largest tree tile (the median is 13,236), about 7.9 bytes a tree; 0.13 ms to
+  decode against 0.02–0.03 ms for an ordinary tree tile; 12 bytes a tree on the GPU and 13 kept for picking, about 230 kB
+  in all. On the GPU, 90 triangles a tree up close, 841,500 for the tile. Overlooking Royal Park from 350 m, 24,583 trees
+  in four tiles took 2.6–2.8 ms a render, 1.0 ms without the three dense tiles and 0.9 ms with no trees at all; from
+  1,100 m, 38,566 trees took 3.5–4.0 ms, 1.35 ms without the four dense tiles. Over Fitzroy Gardens from 1,100 m, 15,316
+  trees took 2.4 ms. Trees cost about 0.07 ms per thousand drawn on this Mac, wherever they stand; the dense tiles cost
+  more only because they hold more. A phone has not been tried.
+
 ## Where the contract bends, and why
 
 1. **Two additions to the bytes the contract left to T.** `c` keeps each tree's crown width, which `TREES` already hands
@@ -300,7 +393,9 @@ rebaked Melbourne: change `FOLIAGE_PULL` in `web/src/engine/species.ts`.
   the table as merged is listed under "The look with S's table", below.
 - **G and F:** write `TREES` and `TREE_SOURCES` in your own file and name them in the city's rules with the one import
   line. Names go through `tools/bake/trees/names.csv` before they reach `TREES`; the bake keys each name itself. Return
-  `hsrc` wherever a height is not the source's own measurement.
+  `hsrc` wherever a height is not the source's own measurement. G: bake again on the merge's change; a full bake should
+  show every council tree kept (701,880 in the map) and, against your first full bake, fewer of the bake's own in the
+  parks the councils list.
 - **The module's name.** The hook's module was `tools/bake/trees.py`, beside G's folder `tools/bake/trees/` (its scripts and
   `names.csv`). `import trees` found the module only while the folder had no `__init__.py`; one added there would have
   silently replaced the hook with an empty package and broken the bake. On 5 December the module became

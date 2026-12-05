@@ -48,8 +48,9 @@ terrain is optional: a city without an official 3D model, LiDAR heights or trans
                                equation, a fit or a median). Left out, every height is taken as its source's own. The panel
                                shows a 1 as measured from the air and never shows a 2 as a measurement.
                   `geo` is the city's input folder (.geo/<id>, or the BAKE_BOX one), so a reader finds its MISC files in
-                  geo + '/misc'. The bake places these trees first and keeps them ahead of its own under a tile's cap,
-                  drops a tree of its own within 4 m of one, numbers their taxa and resolves each to a row of the trait
+                  geo + '/misc'. The bake keeps every one of these trees, however many a tile holds; drops a tree of its
+                  own within 4 m of one, or in a park or the bush within 20 m of one that stands in a park or the bush
+                  too; fills what is left under a tile's cap with its own; numbers their taxa and resolves each to a row of the trait
                   table (shared/nature/trees.json: its species' row, else its genus's, else none), and writes the sources and
                   taxa into the baked city as trees.json. tools/bake/tree_hook.py does the work; tools/bake/trees_fixture.py is an
                   example, and BAKE_TREES=trees_fixture bakes with it in place of the city's own.

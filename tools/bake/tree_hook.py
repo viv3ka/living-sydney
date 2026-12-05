@@ -2,9 +2,13 @@
 
 A city's rules (tools/bake/cities/<id>.py) may give TREE_SOURCES and TREES, as tools/bake/cities/__init__.py describes. This
 module reads them, names each tree's taxon, resolves the taxon to a row of the trait table (shared/nature/trees.json), and
-merges the city's trees with the ones the bake places itself: the city's first, a placed tree within NEAR metres of one of
-them dropped, the tile's cap filled from the city's before any other. BAKE_TREES=<module in tools/bake> takes the hook from
-that module instead of the city's, to prove the bake with a fixture (trees_fixture.py) before a city has its own.
+merges the city's trees with the ones the bake places itself. Every tree a city gives is kept, however many a tile holds.
+A tree of the bake's own is dropped within NEAR metres of one of the city's; where it stands in a park or the bush, also
+within REACH of one of the city's that stands in a park or the bush too. A council lists every tree in the parks it
+surveys, so a park it has surveyed holds only its trees, while one it has not keeps the bake's, even behind a fence lined
+with the council's street trees; a council lists its streets but not the gardens behind them, so there the bake's stay
+beside its own. The bake's own then fill what is left of the tile's CAP. BAKE_TREES=<module in tools/bake> takes the hook
+from that module instead of the city's, to prove the bake with a fixture (trees_fixture.py) before a city has its own.
 
 Beside the four int16 of section `t` (east, ground, south, height x 10), a tree tile may carry, index for index:
   k  u2  the tree's taxon: an index into trees.json's `taxa`; 0 for none
@@ -24,12 +28,12 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TRAITS = os.path.join(HERE, '..', '..', 'shared', 'nature', 'trees.json')
-CAP, NEAR = 5200, 4.0
+CAP, NEAR, REACH = 5200, 4.0, 20.0   # REACH: in a park or the bush (above), tuned on central Melbourne (handoff-trees-mechanism.md)
 BASIS = {'representative': 0, 'estimated': 1, 'observed': 2}
 SOURCES = 1023   # room in q's bits 0-9, after the 0 that means none
 # where a tree stands, by the land use under it (bake.py's area classes); anything else, or none, is a street or garden
-SETTING = {**{c: 1 for c in ('wood', 'reserve', 'scrub', 'wetland')}, **{c: 2 for c in ('park', 'grass', 'cemetery', 'golf', 'campus', 'pitch', 'playground')}}
-STREET = 3
+BUSH, PARK, STREET = 1, 2, 3
+SETTING = {**{c: BUSH for c in ('wood', 'reserve', 'scrub', 'wetland')}, **{c: PARK for c in ('park', 'grass', 'cemetery', 'golf', 'campus', 'pitch', 'playground')}}
 
 def trait_key(name):
     """An accepted name as a trait table key: lower case, ASCII, hyphens ("Platanus × hispanica" -> platanus-x-hispanica)."""
@@ -109,32 +113,48 @@ class Hook:
         self.tile_size = tile
 
     def tile(self, tx, ty):
-        """This tile's trees from the city: columns x, y (metres from the tile's south-west corner), h, crown (half metres),
-        taxon, q (source and basis, setting not yet set)."""
+        """This tile's trees from the city, every one: columns x, y (metres from the tile's south-west corner), h, crown (half
+        metres), taxon, q (source, height and basis; setting not yet set)."""
         p = self.by.get((tx, ty))
         if p is None: return np.zeros((0, 6))
         a = self.all[p].copy(); a[:, 0] -= tx * self.tile_size; a[:, 1] -= ty * self.tile_size
-        # a tile keeps the city's trees ahead of its own, but a city's trees may still outnumber its cap: keep a spread
-        if len(a) > CAP: a = a[np.argsort((np.round(a[:, 0] * 10).astype('i8') * 7919 + np.round(a[:, 1] * 10).astype('i8') * 104729) % 100003)[:CAP]]
         return a
+
+    def around(self, tx, ty, reach=REACH):
+        """Where the city's trees stand in this tile and within reach of it, in the tile's metres: the bake's own near a
+        tile's edge are measured against the city's trees across it too."""
+        if not self.by: return np.zeros((0, 2))
+        parts = [self.by[k] for k in ((tx + i, ty + j) for i in (-1, 0, 1) for j in (-1, 0, 1)) if k in self.by]
+        if not parts: return np.zeros((0, 2))
+        s = self.tile_size; xy = self.all[np.concatenate(parts), :2] - [tx * s, ty * s]
+        return xy[(xy[:, 0] > -reach) & (xy[:, 0] < s + reach) & (xy[:, 1] > -reach) & (xy[:, 1] < s + reach)]
 
     def json(self):
         return dict(sources=[None] + [{k: s.get(k) for k in ('id', 'name', 'asof', 'licence')} for s in self.sources], taxa=[None] + self.taxa)
 
-def merge(inv, pts, setting_at=None):
+def merge(inv, pts, setting_at=None, around=None):
     """The trees of one tile: the city's (inv, from Hook.tile) and the bake's own (pts: x, y, h, setting), as columns x, y,
-    h, k, q, c. The bake's own within NEAR metres of the city's are dropped, and the city's come first under the cap."""
+    h, k, q, c. Every one of the city's is kept. One of the bake's own is dropped within NEAR metres of one of the city's
+    (around, from Hook.around; else inv's), and, where it stands in a park or the bush, within REACH of one of the city's
+    that stands in a park or the bush by setting_at (which must answer for around's trees too); the rest fill what is left
+    under the cap, in their order. Without setting_at no tree of the city's is known to stand in a park, and NEAR alone holds."""
     pts = np.asarray(pts, 'f8').reshape(-1, 4)
-    if len(inv) and len(pts):
+    near = inv[:, :2] if around is None else np.asarray(around, 'f8').reshape(-1, 2)
+    if len(near) and len(pts):
         from scipy.spatial import cKDTree
-        d, _ = cKDTree(inv[:, :2]).query(pts[:, :2], k=1, distance_upper_bound=NEAR)
-        pts = pts[~np.isfinite(d)]
+        drop = np.isfinite(cKDTree(near).query(pts[:, :2], k=1, distance_upper_bound=NEAR)[0])
+        wide = np.isin(pts[:, 3], (BUSH, PARK)) & ~drop
+        if setting_at and wide.any():
+            park = near[np.isin(np.asarray(setting_at(near[:, 0], near[:, 1])), (BUSH, PARK))]
+            if len(park): drop[wide] = np.isfinite(cKDTree(park).query(pts[wide, :2], k=1, distance_upper_bound=REACH)[0])
+        pts = pts[~drop]
+    pts = pts[:max(0, CAP - len(inv))]
     out = np.zeros((len(inv) + len(pts), 6))
     if len(inv):
         st = np.asarray(setting_at(inv[:, 0], inv[:, 1]), 'f8') if setting_at else np.zeros(len(inv))
         out[:len(inv)] = np.column_stack([inv[:, 0], inv[:, 1], inv[:, 2], inv[:, 4], inv[:, 5] + st * 16384, inv[:, 3]])
     if len(pts): out[len(inv):, :3] = pts[:, :3]; out[len(inv):, 4] = pts[:, 3] * 16384
-    return out[:CAP]
+    return out
 
 def setting_raster(ci, area_order):
     """Where a tree stands, cell by cell, from the bake's raster of land-use classes (0 none, else area_order's index + 1)."""

@@ -681,10 +681,10 @@ def building_tile(tx, ty):
         H = np.where(bm, 0, H); S = ndimage.gaussian_filter(H, .8); peak = (S == ndimage.maximum_filter(S, size=5)) & (H > 3.4) & (H < 34) & (S > 1.6)
         rr, cc = np.where(peak); pts = np.column_stack([cc * 2 + 1 + (np.sin(rr * 12.9 + cc * 7.7) * .9), 1000 - (rr * 2 + 1) + (np.cos(rr * 3.3 + cc * 9.1) * .9), H[rr, cc], np.zeros(len(rr))])
         if len(pts) > 5200: pts = pts[np.argsort((rr * 7919 + cc * 104729) % 100003)[:5200]]
-        sat = tree_setting(area_classes(bx, T2))
+        sat = tree_setting(area_classes(x0, n0, EDGE), EDGE)
         if len(pts): pts[:, 3] = sat(pts[:, 0], pts[:, 1])
     elif not HAS_HAG: pts, sat = osm_trees(tx, ty, x0, n0, mask)
-    pts = tree_hook.merge(HOOK.tile(tx, ty), pts, sat)   # the city's own trees first, when it gives them (tree_hook.py)
+    pts = tree_hook.merge(HOOK.tile(tx, ty), pts, sat, HOOK.around(tx, ty))   # every one of the city's own trees, when it gives them (tree_hook.py)
     tr = np.zeros((len(pts), 4), 'i2')
     if len(pts):
         z = height(pts[:, 0] + x0, pts[:, 1] + n0); tr[:, 0] = np.round((pts[:, 0] - 500) * Q); tr[:, 1] = np.round(z * Q); tr[:, 2] = np.round(-(pts[:, 1] - 500) * Q); tr[:, 3] = np.round(pts[:, 2] * 10)
@@ -716,7 +716,7 @@ def osm_trees(tx, ty, x0, n0, mask):
     kill = [g for g in (shapely.intersection(ocean_parts[k], bx) for k in oc_tree.query(bx, predicate='intersects')) if not g.is_empty] + [wt_geo[k] for k in wt_tree.query(bx, predicate='intersects')]
     kill += [ROADS[k][0].buffer(ROADS[k][3] / 2 + 1) for k in rd_tree.query(bx, predicate='intersects') if ROADS[k][1] <= 7] + [RAILS[k][0].buffer(4) for k in rl_tree.query(bx, predicate='intersects')] + [RUN[k][0].buffer(RUN[k][2] / 2 + 30) for k in rn_tree.query(bx, predicate='intersects')]
     if kill: bm |= rasterize([(g, 1) for g in kill if not g.is_empty], out_shape=(500, 500), transform=T2, dtype='u1').astype(bool)
-    ci = area_classes(bx, T2)
+    wide = area_classes(x0, n0, EDGE); ci = wide[EDGE:EDGE + 500, EDGE:EDGE + 500]
     dens = TREE_LUT[ci, 0] * 4; dens[bm] = 0
     rr, cc = np.where(rng.random((500, 500)) < dens); lo, hi = TREE_LUT[ci[rr, cc], 1], TREE_LUT[ci[rr, cc], 2]
     pts = np.column_stack([cc * 2 + 1 + rng.uniform(-.9, .9, len(rr)), 1000 - (rr * 2 + 1) + rng.uniform(-.9, .9, len(rr)), lo + (hi - lo) * rng.random(len(rr))])
@@ -725,19 +725,24 @@ def osm_trees(tx, ty, x0, n0, mask):
     if len(t):
         t[:, :2] -= [x0, n0]; c_, r_ = np.clip((t[:, 0] / 2).astype(int), 0, 499), np.clip(((1000 - t[:, 1]) / 2).astype(int), 0, 499); t = t[~bm[r_, c_]]
         t[:, 2] = np.where((t[:, 2] > 3) & (t[:, 2] < 40), t[:, 2], 6 + 6 * rng.random(len(t))); pts = np.concatenate([t, pts])
-    # where each tree stands, for the city's default mix; the cap (tree_hook.CAP) is the merge's, after the city's own trees
-    at = tree_setting(ci)
+    # where each tree stands, for the city's default mix; the cap (tree_hook.CAP) is the merge's, on the bake's own trees alone
+    at = tree_setting(wide, EDGE)
     return np.column_stack([pts, at(pts[:, 0], pts[:, 1]) if len(pts) else np.zeros(0)]), at
 
-def area_classes(bx, T2):
-    """A tile's land use on a 2 m grid: 0 none, else area_order's index + 1."""
+# cells of land use read beyond a tile's edges, so that the city's trees just across one have a setting too (tree_hook.merge)
+EDGE = math.ceil(tree_hook.REACH / 2)
+def area_classes(x0, n0, m=0):
+    """A tile's land use on a 2 m grid, m cells beyond each edge: 0 none, else area_order's index + 1. Its cells are the
+    tile's own grid, so [m:m + 500, m:m + 500] is the tile alone."""
+    bx = box(x0 - 2 * m, n0 - 2 * m, x0 + TILE + 2 * m, n0 + TILE + 2 * m); T2 = Affine(2, 0, x0 - 2 * m, 0, -2, n0 + TILE + 2 * m); n = 500 + 2 * m
     ks = sorted(ar_tree.query(bx, predicate='intersects'))   # in painter's order, so the most specific land use wins
-    return rasterize([(AREAS[k][0], area_order.index(AREAS[k][1]) + 1) for k in ks], out_shape=(500, 500), transform=T2, dtype='u1') if ks else np.zeros((500, 500), 'u1')
+    return rasterize([(AREAS[k][0], area_order.index(AREAS[k][1]) + 1) for k in ks], out_shape=(n, n), transform=T2, dtype='u1') if ks else np.zeros((n, n), 'u1')
 
-def tree_setting(ci):
-    """Where a tree at (x, y) metres in the tile stands, for the city's default mix (tools/bake/tree_hook.py)."""
-    sr = tree_hook.setting_raster(ci, area_order)
-    return lambda x, y: sr[np.clip(((1000 - y) / 2).astype(int), 0, 499), np.clip((x / 2).astype(int), 0, 499)]
+def tree_setting(ci, m=0):
+    """Where a tree at (x, y) metres in the tile (or up to m cells beyond it) stands, for the city's default mix and the merge
+    (tools/bake/tree_hook.py), from area_classes(..., m)."""
+    sr = tree_hook.setting_raster(ci, area_order); top = sr.shape[0] - 1
+    return lambda x, y: sr[np.clip(np.floor((1000 - y) / 2).astype(int) + m, 0, top), np.clip(np.floor(x / 2).astype(int) + m, 0, top)]
 
 HOOK = tree_hook.Hook(tree_hook.hook_module(C), GEO, (_geo.S, _geo.W, _geo.N, _geo.E), fwd, TILE)
 if HOOK.on: log('trees from the city', len(HOOK.all), 'taxa', len(HOOK.taxa), 'with a trait row', sum(1 for t in HOOK.taxa if t['k']), 'sources', len(HOOK.sources))
