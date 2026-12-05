@@ -37,7 +37,10 @@ class Cache:
         for r in roots:
             p = os.path.join(r, "manifest.json")
             if os.path.exists(p):
-                for k, v in json.load(open(p)).items(): self.manifest[k] = {**v, "root": r}
+                for k, v in json.load(open(p)).items():
+                    # a later cache's response replaces an earlier one's, unless it failed and the earlier one did not
+                    if v["status"] == 200 or (self.manifest.get(k) or {}).get("status") != 200:
+                        self.manifest[k] = {**v, "root": r}
 
     def path(self, rel):
         m = self.manifest.get(rel)
@@ -110,6 +113,7 @@ for _sp_spelling, _key in RULES["inventory_spellings"].items():
 
 EXACT = {x["spelling"].lower(): s["key"] for s in SPECIES for v in s["council"].values() for x in v}
 EXACT.update({k.lower(): v for k, v in RULES["inventory_spellings"].items()})
+GENUS_BY_KEY = {s["key"]: s["name"].split()[0] for s in SPECIES}
 
 
 def key_of(spelling):
@@ -119,6 +123,7 @@ def key_of(spelling):
 
 
 def genus_of(spelling):
+    """The genus a council's spelling names, after rules.json genus_synonyms."""
     w = (spelling or "").replace("×", " ").split()
     if not w: return None
     g = w[0].strip().capitalize()
@@ -152,9 +157,14 @@ def inventory_facts(c, inv):
     f = {"count": collections.defaultdict(collections.Counter), "common": collections.defaultdict(lambda: collections.defaultdict(collections.Counter)),
          "height": collections.defaultdict(lambda: collections.defaultdict(list)), "genus": collections.defaultdict(collections.Counter),
          "gheight": collections.defaultdict(lambda: collections.defaultdict(list)), "unmatched": collections.defaultdict(collections.Counter)}
+    nm = load_names_csv()
     for city, rows in inv.items():
         for sp, cn, h in rows:
-            k, g = key_of(sp), genus_of(sp)
+            # a spelling species.json does not read is read through names.csv, as planted_members reads it
+            k = key_of(sp) or ROW_OF_NAME.get(trait_key(nm.get(spelling_key(sp), "")))
+            # a spelling that names a species row counts to that row's genus, so a slip in the genus ("Harpulia pendula")
+            # or an old one ("Caesalpinia ferrea") counts where its species does
+            g = GENUS_BY_KEY.get(k) or genus_of(sp)
             if g: f["genus"][city][g] += 1
             if g and h and h > 0: f["gheight"][g][city].append(h)
             if not k:
@@ -197,8 +207,16 @@ def name_src(c, sp):
         wtxt = f"; WCVP 16 (ChecklistBank dataset 2232): {u['name']} {u.get('status')}" + (f", accepted name {acc}" if acc and acc != u["name"] else "")
         if u.get("status") == "accepted" and u["name"].replace("×", "x").replace(" ", "").lower() == want: ok = True
     if not ok: problem(f"name {sp['name']}: neither the APC (ALA) nor WCVP match returns it as written")
-    how = (f". Accepted name as Melbourne's tally gives it from the Atlas of Living Australia ({RULES['tally']['path']}: {sp['tally']:,} trees)"
-           if sp.get("tally") else ". Accepted name as research-plants.md section 2.7 matched it")
+    if sp.get("tally"):
+        how = f". Accepted name as Melbourne's tally gives it from the Atlas of Living Australia ({RULES['tally']['path']}: {sp['tally']:,} trees)"
+    elif sp.get("bush_ha") is not None or sp.get("cos_trees") is not None:
+        how = ". Accepted name as " + " and ".join(x for x in (
+            f"Sydney's bush tally gives it from BioNet's names through the Atlas of Living Australia ({RULES['bush']['path']}: {sp['bush_ha']:,.0f} ha)"
+            if sp.get("bush_ha") is not None else "",
+            f"the City of Sydney's tally gives it from the Atlas of Living Australia (docs/natural-world/sydney-tree-taxa.csv: {sp['cos_trees']:,} trees)"
+            if sp.get("cos_trees") is not None else "") if x)
+    else:
+        how = ". Accepted name as research-plants.md section 2.7 matched it"
     return "APC by the ALA's name matching (api.ala.org.au/namematching): " + "; ".join(dict.fromkeys(parts)) + wtxt + how
 
 
@@ -256,16 +274,22 @@ def load_texts(c):
             profs = d.get("taxonConceptProfiles") or []
             vf[key] = {"text": clean(profs[0]["profile"]) if profs else "", "phen": d.get("taxonConceptPhenology") or [],
                        "id": json.loads(c.manifest[rel]["post"])["variables"]["id"], "described": bool(profs) and 'class="description"' in profs[0]["profile"]}
-    # a page that only points to a subspecies, variety or form gives way to that taxon's page (fetch.py infra)
+    # a page that only points to a subspecies, variety or form, or defers its description to its subspecies' pages, gives way
+    # to that taxon's page, the typical subspecies' in the second case (fetch.py infra)
     for rel in sorted(c.manifest):
         if rel.startswith("foa/infra/") and c.ok(rel):
             key = rel.split("/")[2]
-            if not (foa.get(key) or {}).get("att", {}).get("Description", "").startswith("See "): continue
+            d = (foa.get(key) or {}).get("att", {}).get("Description", "")
+            defers = not d.startswith("See ") and re.search(r"see subspecies (?:profiles|descriptions)", d, re.I)
+            if not (d.startswith("See ") or defers): continue
             p = c.json(rel); p = p.get("profile", p)
             att = {a.get("title"): clean(a.get("text")) for a in p.get("attributes", []) if a.get("text")}
             if att.get("Description"):
-                foa[key] = {"uuid": p.get("uuid"), "name": p.get("scientificName"), "att": att, "url": f"https://profiles.ala.org.au/opus/foa/profile/{p.get('uuid')}",
-                            "for": foa[key]["name"]}
+                # a page that only points elsewhere gives way; one that has a description of its own keeps it, and the
+                # typical subspecies' page is kept beside it as 'subsp_<key>', for a passage in cells.json to name in 'of'
+                foa["subsp_" + key if defers else key] = {
+                    "uuid": p.get("uuid"), "name": p.get("scientificName"), "att": att,
+                    "url": f"https://profiles.ala.org.au/opus/foa/profile/{p.get('uuid')}", "for": foa[key]["name"]}
         if rel.startswith("vicflora/infra/") and c.ok(rel):
             key = rel.split("/")[2]
             if key not in vf or vf[key]["described"]: continue
@@ -533,7 +557,8 @@ def decide_evergreen(sp, at, foa, vf, wd, utd):
         low = txt.lower()
         v = None
         if re.search(r"semi[\s-]*-?\s*deciduous|s emi-deciduous", low): v = "semi"
-        elif re.search(r"\bdeciduous\b", low): v = "deciduous"
+        # 'sometimes deciduous' (or occasionally, rarely) says the tree mostly keeps its leaves without saying it does: no vote
+        elif re.search(r"(?<!sometimes )(?<!occasionally )(?<!rarely )\bdeciduous\b", low): v = "deciduous"
         elif re.search(r"\bevergreen\b", low): v = "evergreen"
         if v: votes[v].append((src, 2, cite_text(src, k, "Description" if src == "foa" else None, txt, foa, vf)))
     w = wd.get(k) or {}
@@ -957,19 +982,34 @@ def genus_row(g, rows, facts, foa, vf, wd, at_genus, c, planted, utd):
     trees = facts["genus"]["sydney"][g] + TALLY_GENUS[g]
     covered = sum(facts["count"]["sydney"][r["key"]] + tally_trees(r["key"]) for r in members)
     share = covered / trees if trees else 0
+    # the measures by which the genus is common: its trees in the councils, its hectares in the bush, or both
+    common = any(facts["genus"][city][g] >= RULES["genus_min_trees"] for city in ("sydney", "melbourne")) or \
+        TALLY_GENUS[g] >= RULES["tally"]["genus_min_trees"]
+    ha = BUSH_GENUS[g]
+    bush = ha >= RULES["bush"]["genus_min_ha"]
+    # a genus that has its row only because a species of it has one is measured, like a common genus, by its trees
+    council = common or not bush
+    bshare = sum(bush_ha(r["key"]) for r in members) / ha if ha else 0
     row = {"key": key, "rank": "genus", "name": g, "common": None, "form": None, "evergreen": None, "bare": [], "flower": None,
            "autumn": None, "height": None, "bark": None, "foliage": None, "src": {}}
     src = row["src"]
-    src["name"] = (f"Genus as the councils spell it, after rules.json genus_synonyms: {facts['genus']['sydney'][g]:,} City of Sydney trees (cos-trees) "
-                   f"and {TALLY_GENUS[g]:,} in Melbourne's ten council inventories ({RULES['tally']['path']}); a common genus, with at least "
-                   f"{RULES['genus_min_trees']} in the City of Sydney or the City of Melbourne or {RULES['tally']['genus_min_trees']:,} in Melbourne's ten")
+    src["name"] = (f"Genus as the councils spell it, after rules.json genus_synonyms, or of the species row a spelling names: {facts['genus']['sydney'][g]:,} City of Sydney trees (cos-trees) "
+                   f"and {TALLY_GENUS[g]:,} in Melbourne's ten council inventories ({RULES['tally']['path']})"
+                   + (f", and {ha:,.0f} ha in Sydney's bush tally ({RULES['bush']['path']})" if ha else "")
+                   + ("; a common genus, with at least " if common or bush else "; not a common genus (at least ")
+                   + f"{RULES['genus_min_trees']} trees in the City of Sydney or the City of Melbourne, "
+                   f"{RULES['tally']['genus_min_trees']:,} in Melbourne's ten or {RULES['bush']['genus_min_ha']:,} ha in Sydney's bush"
+                   + ("" if common or bush else "), but a species of it has a row"))
     w = wd.get("genus_" + g)
     if w and w["common"]:
         row["common"] = sentence_case(w["common"][0]); src["common"] = f"Wikidata {w['item']} ({g}), taxon common name (P1843, en): '{w['common'][0]}'"
     T = RULES["thresholds"]
     mlist = ", ".join(r["name"] for r in members)
-    why = f"its species rows in this table ({mlist}) cover {share:.0%} of the genus's {trees:,} trees in the City of Sydney and Melbourne's ten council inventories"
-    if members and share >= T["genus_cover"]:
+    why = f"its species rows in this table ({mlist}) cover " + " and ".join(x for x in (
+        f"{share:.0%} of the genus's {trees:,} trees in the City of Sydney and Melbourne's ten council inventories" if council else "",
+        f"{bshare:.0%} of its {ha:,.0f} ha in Sydney's bush tally" if bush else "") if x)
+    agreed = "Its one species row has it" if len(members) == 1 else f"All {len(members)} species rows agree"
+    if members and (share >= T["genus_cover"] or not council) and (bshare >= T["genus_cover"] or not bush):
         for col in ("form", "evergreen", "bare", "semi", "flower", "autumn", "bark", "foliage"):
             vals = [json.dumps(r.get(col), sort_keys=True) for r in members]
             if any(r.get(col) is None for r in members) and col not in ("bare",):
@@ -978,14 +1018,15 @@ def genus_row(g, rows, facts, foa, vf, wd, at_genus, c, planted, utd):
                 if col == "semi":
                     row = with_semi(row, members[0]["semi"], None)
                     src = row["src"]
-                    src["evergreen"] = f"Null, because semi-deciduous, as all {len(members)} species rows are: {why}. See semi"
+                    src["evergreen"] = ("Null, because semi-deciduous, as " + ("its one species row is" if len(members) == 1 else
+                                        f"all {len(members)} species rows are") + f": {why}. See semi")
                 else:
                     row[col] = members[0][col]
                 if row[col] not in (None, []):
-                    src[col] = f"All {len(members)} species rows agree: {why}. From " + "; ".join(f"{r['name']}: {r['src'].get(col)}" for r in members[:1]) + \
+                    src[col] = f"{agreed}: {why}. From " + "; ".join(f"{r['name']}: {r['src'].get(col)}" for r in members[:1]) + \
                         ("" if len(members) == 1 else f" (and the same for {', '.join(r['name'] for r in members[1:])})")
                     if col == "flower" and row[col].get("show"):
-                        src["show"] = f"All {len(members)} species rows agree, flower and show: {why}. From {members[0]['name']}: {members[0]['src']['show']}"
+                        src["show"] = f"{agreed}, flower and show: {why}. From {members[0]['name']}: {members[0]['src']['show']}"
         if row["evergreen"] is None: row["bare"] = []
     elif members:
         src["note"] = f"Left mostly null: {why}, under the {T['genus_cover']:.0%} rules.json asks"
@@ -1026,9 +1067,18 @@ def genus_row(g, rows, facts, foa, vf, wd, at_genus, c, planted, utd):
             table = RULES["form_rules"] if col == "form" else RULES["bark_rules"]
             if not check_words("genus_" + g, col, cell, cell["value"], table): continue
             row[col] = cell["value"]; src[col] = f"'{', '.join(cell.get('words') or [])}' → {cell['value']} (rules.json): {cite}"
-    # a genus none of whose species has a row: evergreen where AusTraits holds at least two of its species and all agree
+    # a gum genus whose species rows do not share a form (a mallee among trees, or a row with no habit) takes the contract's
+    # word for a gum, as each of its tree species does
+    if row["form"] is None and g in RULES["form_by_genus"]:
+        row["form"] = RULES["form_by_genus"][g]
+        src["form"] = (f"{row['form']}: the contract's word for a gum (rules.json form_by_genus, {g}), as for each of its species rows "
+                       "that the flora calls a tree; its species rows do not all share one form" if members else
+                       f"{row['form']}: the contract's word for a gum (rules.json form_by_genus, {g})")
+    # a genus whose species rows leave evergreen open, none of them deciduous or semi-deciduous: evergreen where AusTraits
+    # holds at least two of its species and all agree
     rs = at_genus.get(g, {}).get("leaf_phenology", [])
-    if not members and row["evergreen"] is None and len(rs) >= 2:
+    if row["evergreen"] is None and not row.get("semi") and len(rs) >= 2 and \
+            not any(r["evergreen"] is False or r.get("semi") for r in members):
         tops = [max(at_counts(r), key=at_counts(r).get) for r in rs if at_counts(r)]
         if len(tops) == len(rs) and set(tops) == {"evergreen"}:
             row["evergreen"] = True
@@ -1063,6 +1113,17 @@ def load_tally():
 TALLY, TALLY_GENUS = load_tally()
 
 
+def load_bush():
+    """Sydney's bush tally (rules.json bush.path): hectares by taxon key, and by genus."""
+    rows = list(csv.DictReader(open(os.path.join(ROOT, RULES["bush"]["path"]), encoding="utf-8")))
+    genus = collections.Counter()
+    for r in rows: genus[r["name"].split()[0]] += float(r["ha"])
+    return {re.sub(r"[^a-z0-9]+", "-", r["name"].replace("×", "x").lower()).strip("-"): float(r["ha"]) for r in rows}, genus
+
+
+BUSH, BUSH_GENUS = load_bush()
+
+
 def trait_key(name):
     return re.sub(r"[^a-z0-9]+", "-", (name or "").replace("×", "x").lower()).strip("-")
 
@@ -1075,6 +1136,13 @@ def tally_trees(key):
     sp = next((s for s in SPECIES if s["key"] == key), None)
     ks = {trait_key(n) for n in names_of(sp)} if sp else {key}
     return sum(int(TALLY[k]["trees"]) for k in ks if k in TALLY)
+
+
+def bush_ha(key):
+    """A species' hectares in Sydney's bush tally, under its name or a synonym species.json gives."""
+    sp = next((s for s in SPECIES if s["key"] == key), None)
+    ks = {trait_key(n) for n in names_of(sp)} if sp else {key}
+    return sum(BUSH[k] for k in ks if k in BUSH)
 
 
 def load_names_csv():
@@ -1209,7 +1277,9 @@ def build(c):
     tal = {city: facts["genus"][city] for city in ("sydney", "melbourne")}
     genera = sorted({g for city in tal for g, n in tal[city].items()
                      if n >= RULES["genus_min_trees"] and g and g[0].isupper() and g not in RULES["not_a_genus"]} |
-                    {g for g, n in TALLY_GENUS.items() if n >= RULES["tally"]["genus_min_trees"] and g and g[0].isupper()})
+                    {g for g, n in TALLY_GENUS.items() if n >= RULES["tally"]["genus_min_trees"] and g and g[0].isupper()} |
+                    {g for g, n in BUSH_GENUS.items() if n >= RULES["bush"]["genus_min_ha"]} |
+                    {sp["name"].split()[0] for sp in SPECIES})
     planted = {g: v for g, v in planted_members(inv).items() if g in genera}
     extra = {m[0]: k for ms in planted.values() for k, m in ms.items() if not m[2]}
     at, at_genus = load_austraits(c, set(genera), extra)

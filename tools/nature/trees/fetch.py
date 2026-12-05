@@ -142,7 +142,17 @@ def common_genera(cache_root):
     for r in tally():
         by[r["genus"]] = by.get(r["genus"], 0) + int(r["trees"])
     keep |= {g for g, n in by.items() if n >= RULES["tally"]["genus_min_trees"]}
-    return sorted(keep)
+    # and the genus of every species row, so that each species row has a genus row to fall back to
+    return sorted(keep | set(bush_genera()) | {sp["name"].split()[0] for sp in SPECIES})
+
+
+def bush_genera():
+    """The genera of Sydney's bush tally (rules.json bush) whose taxa carry at least bush.genus_min_ha hectares."""
+    ha = {}
+    for r in csv.DictReader(open(os.path.join(ROOT, RULES["bush"]["path"]), encoding="utf-8")):
+        g = r["name"].split()[0]
+        ha[g] = ha.get(g, 0.0) + float(r["ha"])
+    return sorted(g for g, h in ha.items() if h >= RULES["bush"]["genus_min_ha"])
 
 
 def binomial(s):
@@ -262,8 +272,9 @@ def vicflora(c):
 
 def infra(c):
     """Where a flora's page for a species only points to a subspecies, variety or form ('See Schinus molle var. areira',
-    'See … profile for description', 'Profile provided under form'), fetch that taxon's page as well, into foa/infra/<key>/
-    and vicflora/infra/<key>/; build.py reads it in place of the pointer. Run after foa and vicflora."""
+    'See … profile for description', 'Profile provided under form'), or defers its description to its subspecies' pages
+    ('see subspecies profiles'; then the typical subspecies, the autonym), fetch that taxon's page as well, into
+    foa/infra/<key>/ and vicflora/infra/<key>/; build.py reads it in place of the pointer. Run after foa and vicflora."""
     rank = r"(?:subsp\.|var\.|f\.)"
     def full(n, sp):
         n = re.sub(r"(&nbsp;|\s)+", " ", n).strip()
@@ -276,8 +287,12 @@ def infra(c):
             prof = json.load(open(p)); prof = prof.get("profile", prof)
             d = next((a.get("text") or "" for a in prof.get("attributes", []) if a.get("title") == "Description"), "")
             m = re.match(r"\s*(?:<[^>]+>\s*)*See\s+((?:<[^>]+>|[^<(])+?)\s*\(", d)
-            if m and re.search(rank, m.group(1)):
-                n = full(re.sub(r"<[^>]+>", "", m.group(1)), sp)
+            # a page that defers its description to its subspecies' pages ('see subspecies profiles', '[See subspecies
+            # descriptions …]'): the typical subspecies, whose epithet repeats the species'
+            auto = re.search(r"see subspecies (?:profiles|descriptions)", re.sub(r"<[^>]+>", "", d), re.I)
+            if (m and re.search(rank, m.group(1))) or auto:
+                n = full(re.sub(r"<[^>]+>", "", m.group(1)), sp) if m and re.search(rank, m.group(1)) else \
+                    f"{sp['name']} subsp. {sp['name'].split()[-1]}"
                 res = c.json(f"foa/search/infra_{slug(n)}.json", "https://profiles.ala.org.au/profile/search/scientificName?" +
                              urllib.parse.urlencode({"opusId": "foa", "scientificName": n, "useWildcard": "false", "sortBy": "name"}), pause=0.7)
                 for x in res if isinstance(res, list) else []:
