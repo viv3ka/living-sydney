@@ -101,5 +101,14 @@
     { "name": "Prospect Reservoir", "lat": -33.8212, "lon": 150.8962, "hi": 14 },
     { "name": "Nepean River", "lat": -33.7280, "lon": 150.6547, "hi": 14 },
     { "name": "Lake Burragorang", "lat": -33.9695, "lon": 150.4224, "hi": 60 }
-  ]
+  ],
+  "season": {
+    "note": "A tree with no trait row is drawn from this mix, by where it stands; the mix is a way of drawing, not a claim about any tree. The street and park weights are the City of Sydney inventory's seven commonest species, by count (docs/natural-world/research-plants.md, section 2.1); the park's fig and the bush weights are representative. The grass curve is set by hand, a little drier in late summer, until measured greenness replaces it (the plan's workstream E).",
+    "grass": [0.86, 0.84, 0.88, 0.93, 0.95, 0.94, 0.92, 0.91, 0.93, 0.95, 0.93, 0.89],
+    "mix": {
+      "any": { "lophostemon-confertus": 4478, "platanus-x-hispanica": 3564, "melaleuca-quinquenervia": 3454, "tristaniopsis-laurina": 1913, "jacaranda-mimosifolia": 1559, "corymbia-maculata": 1528, "angophora-costata": 1361 },
+      "park": { "lophostemon-confertus": 4478, "platanus-x-hispanica": 3564, "melaleuca-quinquenervia": 3454, "tristaniopsis-laurina": 1913, "jacaranda-mimosifolia": 1559, "corymbia-maculata": 1528, "angophora-costata": 1361, "ficus-macrophylla": 1500 },
+      "bush": { "eucalyptus": 6, "angophora-costata": 2, "corymbia": 1, "melaleuca": 1 }
+    }
+  }
 }

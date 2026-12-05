@@ -6,13 +6,17 @@ import { waterMaterial, shore } from './water.ts';
 import { decodeHeight, type Sections } from './codec.ts';
 import { SPAN } from './camera.ts';
 import { lampMaterial, treeDepth, treeGeometry, treeMaterial, treeUniforms } from './trees.ts';
+import { SPECIES, loadSpecies } from './species.ts';
 
 export interface CityMeta {
   lat0: number; lon0: number; tile: number; cell: number; gx0: number; gn0: number; gw: number; gh: number; built: string; v?: string;
   tiles: Record<'g' | 'f' | 'b' | 'm' | 'l' | 't', [number, number][]>; hoods: { n: string; x: number; y: number; a: number; r: [number, number][] }[]; styles: string[];
 }
 type Decoded = { head: any; s: Sections; bytes: number };
-interface Tile { key: string; kind: string; tx: number; ty: number; cx: number; cz: number; state: 0 | 1 | 2 | 3; objs: THREE.Object3D[]; used: number; info?: Int16Array; names?: string[]; bytes: number; wantT: number; fails: number }
+interface Tile { key: string; kind: string; tx: number; ty: number; cx: number; cz: number; state: 0 | 1 | 2 | 3; objs: THREE.Object3D[]; used: number; info?: Int16Array; names?: string[]; bytes: number; wantT: number; fails: number; trees?: TileTrees }
+/** A tree tile's own sections (tools/bake/trees.py), kept for a click: place and height, taxon, source and basis, crown. */
+interface TileTrees { t: Int16Array; k?: Uint16Array; q?: Uint16Array; c?: Uint8Array; mesh: THREE.Mesh }
+export interface TreeHit { x: number; z: number; ground: number; h: number; taxon: number; q: number; crown: number; dist: number }
 
 /** normalized int16 -> metres */
 const SC = 32767 / 16;
@@ -49,7 +53,7 @@ export class City {
   async init(onProgress: (s: string) => void) {
     this.meta = await (await fetch('city/meta.json', { cache: 'no-cache' })).json(); this.version = this.meta.v ?? this.meta.built;
     for (const [k, v] of Object.entries(this.meta.tiles)) this.have[k] = new Set(v.map(([x, y]) => `${x}_${y}`));
-    onProgress('terrain');
+    onProgress('terrain'); const species = loadSpecies(this.version);
     const m = this.meta, h = decodeHeight(await (await fetch('city/height.bin?v=' + this.version)).arrayBuffer(), m.gw, m.gh);
     this.heightData = new Float32Array(h.length); const tex = new Uint16Array(m.gw * m.gh);
     for (let r = 0; r < m.gh; r++) for (let c = 0; c < m.gw; c++) { const v = h[r * m.gw + c] / 16; this.heightData[r * m.gw + c] = v; tex[(m.gh - 1 - r) * m.gw + c] = THREE.DataUtils.toHalfFloat(v); }
@@ -62,6 +66,7 @@ export class City {
     } catch { /* sea still renders, without depth tint */ }
     const sea = Math.max(260000, SPAN.size * 2.4), sg = new THREE.PlaneGeometry(sea, sea, 1, 1); sg.rotateX(-Math.PI / 2); sg.translate(SPAN.x, 0, SPAN.z); { const a = sg.getAttribute('position'), q = new Float32Array(a.count * 4); for (let i = 0; i < a.count; i++) q.set([a.getX(i), a.getY(i), a.getZ(i), 0], i * 4); sg.setAttribute('pos4', new THREE.BufferAttribute(q, 4)); }
     this.sea = new THREE.Mesh(sg, this.mats.sea); this.sea.frustumCulled = false; this.sea.renderOrder = 9; /* after the land, so hidden water costs nothing */ this.group.add(this.sea);
+    await species;
   }
   height(x: number, z: number): number {
     const m = this.meta, fx = Math.min(Math.max((x - m.gx0) / m.cell, 0), m.gw - 1.001), fn = Math.min(Math.max((-z - m.gn0) / m.cell, 0), m.gh - 1.001), i = fx | 0, j = fn | 0, a = fx - i, b = fn - j, H = this.heightData, o = j * m.gw + i;
@@ -98,7 +103,9 @@ export class City {
     else if (t.kind === 't') {
       if (s.t) {
         const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', this.treeGeo[0].getAttribute('position')); g.setAttribute('inst', once(new THREE.InstancedBufferAttribute(s.t, 4, true))); g.instanceCount = s.t.length / 4; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 20, 0), R);
+        g.setAttribute('kind', once(new THREE.InstancedBufferAttribute(SPECIES.instances(s.t, s.k, s.q, s.c), 2, true)));   // trait row and crown width (species.ts)
         const o = new THREE.Mesh(g, treeMaterial); o.position.set(t.cx, 0, t.cz); o.renderOrder = 8; o.visible = false; o.matrixAutoUpdate = false; o.updateMatrix(); o.userData.cast = true; o.userData.depth = treeDepth; o.userData.n = s.t.length / 4; this.group.add(o); t.objs.push(o); o.updateMatrixWorld(true);
+        t.trees = { t: s.t, k: s.k, q: s.q, c: s.c, mesh: o };
       }
       if (s.l) {
         const g = new THREE.BufferGeometry(); g.setAttribute('position', once(new THREE.BufferAttribute(s.l, 4, true))); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 20 / SC, 0), R / SC);
@@ -168,7 +175,7 @@ export class City {
   }
   private evict() {
     const list = [...this.tiles.values()].filter((t) => t.state === 2 && t.kind !== 'f' && t.kind !== 'l').sort((a, b) => a.used - b.used); let bytes = list.reduce((s, t) => s + t.bytes, 0); const cap = this.budget * Math.min(1, this.quality);
-    for (const t of list) { if (bytes < cap || this.frame - t.used < 240) break; bytes -= t.bytes; for (const o of t.objs) { this.group.remove(o); (o as THREE.Mesh).geometry.dispose(); } t.objs = []; t.state = 0; t.info = undefined; }
+    for (const t of list) { if (bytes < cap || this.frame - t.used < 240) break; bytes -= t.bytes; for (const o of t.objs) { this.group.remove(o); (o as THREE.Mesh).geometry.dispose(); } t.objs = []; t.state = 0; t.info = undefined; t.trees = undefined; }
   }
   /** March a ray through building boxes of loaded tiles. Returns the first building hit; its id is the tile and the record's place in it. */
   pick(ray: THREE.Ray): { id: string; name: string; x: number; z: number; base: number; top: number; box: [number, number, number, number]; point: THREE.Vector3 } | null {
@@ -180,6 +187,22 @@ export class City {
         const x0 = t.cx + I[k] / 4, z1 = t.cz - I[k + 1] / 4, x1 = t.cx + I[k + 2] / 4, z0 = t.cz - I[k + 3] / 4, y0 = I[k + 4] / 4, y1 = I[k + 5] / 4; let lo = 0, hi = bt;
         let a = (x0 - o.x) / d.x, b = (x1 - o.x) / d.x; lo = Math.max(lo, Math.min(a, b)); hi = Math.min(hi, Math.max(a, b)); a = (z0 - o.z) / d.z; b = (z1 - o.z) / d.z; lo = Math.max(lo, Math.min(a, b)); hi = Math.min(hi, Math.max(a, b)); a = (y0 - o.y) / d.y; b = (y1 - o.y) / d.y; lo = Math.max(lo, Math.min(a, b)); hi = Math.min(hi, Math.max(a, b));
         if (lo <= hi && lo < bt) { bt = lo; best = { id: `${t.key}:${k / 7}`, name: t.names?.[I[k + 6]] ?? '', x: (x0 + x1) / 2, z: (z0 + z1) / 2, base: y0, top: y1, box: [x0, z0, x1, z1], point: o.clone().addScaledVector(d, lo) }; }
+      }
+    }
+    return best;
+  }
+  /** The nearest drawn tree a ray passes through, its crown taken as a ball; dist is along the ray. */
+  pickTree(ray: THREE.Ray, maxDist = Infinity): TreeHit | null {
+    let best: TreeHit | null = null, bt = maxDist; const o = ray.origin, d = ray.direction, c = new THREE.Vector3(), sph = new THREE.Sphere();
+    for (const t of this.tiles.values()) {
+      const T = t.trees; if (!T || t.state !== 2 || !T.mesh.visible) continue;
+      sph.center.set(t.cx, 60, t.cz); sph.radius = 820; if (!ray.intersectsSphere(sph)) continue;
+      const P = T.t, n = Math.min(P.length >> 2, (T.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount);
+      for (let i = 0; i < n; i++) {
+        const h = P[i * 4 + 3] / 10, cw = T.c ? T.c[i] / 2 : 0, r = cw > 0 ? Math.max(cw / 2, 1) : Math.min(Math.max(h * 0.36, 1.2), 7);
+        c.set(t.cx + P[i * 4] / 16, P[i * 4 + 1] / 16 + h * 0.6, t.cz + P[i * 4 + 2] / 16); const ox = c.x - o.x, oy = c.y - o.y, oz = c.z - o.z, along = ox * d.x + oy * d.y + oz * d.z;
+        if (along <= 0 || along - r > bt) continue; const off = ox * ox + oy * oy + oz * oz - along * along; if (off > r * r) continue;
+        const hit = along - Math.sqrt(r * r - off); if (hit < bt) { bt = hit; best = { x: c.x, z: c.z, ground: P[i * 4 + 1] / 16, h, taxon: T.k ? T.k[i] : 0, q: T.q ? T.q[i] : 0, crown: cw, dist: hit }; }
       }
     }
     return best;

@@ -11,7 +11,7 @@ import { LAYERS, layerOfEvent } from '../web/src/live/layers.ts';
 import { Intelligence } from '../server/src/intel/engine.ts';
 import { Store } from '../server/src/core/store.ts';
 import type { CityEvent, Entity } from '../shared/model.ts';
-import { CITY, CITY_ID, DEFAULT_CITY, SOUTHERN, type City } from '../shared/city.ts';
+import { CITY, CITY_ID, DEFAULT_CITY, type City } from '../shared/city.ts';
 import { belongsHere, isPlace, type Adapter } from '../server/src/core/adapter.ts';
 
 /** What Sydney loads. Change it only to add or remove a source of Sydney's on purpose. */
@@ -64,7 +64,8 @@ describe('sky', () => {
   it('puts the sun where the almanac says', () => { const B = [42.3554, -71.0605] as const, rise = sunMoon(Date.parse('2026-11-30T06:54:00-05:00'), ...B).sun.alt, set = sunMoon(Date.parse('2026-11-30T16:13:00-05:00'), ...B).sun.alt; expect(Math.abs(rise + 0.8)).toBeLessThan(1); expect(Math.abs(set + 0.8)).toBeLessThan(1); const noon = sunMoon(Date.parse('2026-06-21T12:46:00-04:00'), ...B).sun; expect(noon.alt).toBeCloseTo(71.1, 0); expect(noon.az).toBeGreaterThan(176); expect(noon.az).toBeLessThan(184); });
   it.runIf(CITY.id === 'sydney')('puts the midsummer noon sun high in the north over Sydney', () => { const s = sunMoon(Date.parse('2026-12-21T12:53:00+11:00')).sun; expect(s.alt).toBeCloseTo(79.6, 0); expect(Math.min(s.az, 360 - s.az)).toBeLessThan(8); });
   it('knows the moon phase', () => { expect(sunMoon(Date.parse('2026-11-24T14:54:00Z')).illum).toBeGreaterThan(0.98); expect(sunMoon(Date.parse('2026-12-09T00:52:00Z')).illum).toBeLessThan(0.03); });
-  it('turns the leaves in autumn and drops them by winter, in the city\'s own hemisphere', () => { const d = (m: number, day: number) => Date.UTC(2026, SOUTHERN ? (m + 6) % 12 : m, day); expect(phenology(d(6, 1)).leaf).toBe(1); expect(phenology(d(9, 20)).autumn).toBeGreaterThan(0.8); expect(phenology(d(11, 5)).leaf).toBeLessThan(0.05); });
+  // Boston's curve, for a city with no season of its own; Sydney's and Melbourne's trees follow their trait rows (tests/trees.test.ts)
+  it('turns Boston\'s leaves in autumn and drops them by winter', () => { const d = (m: number, day: number) => Date.UTC(2026, m, day); expect(phenology(d(6, 1)).leaf).toBe(1); expect(phenology(d(9, 20)).autumn).toBeGreaterThan(0.8); expect(phenology(d(11, 5)).leaf).toBeLessThan(0.05); });
 });
 
 describe('geometry', () => {

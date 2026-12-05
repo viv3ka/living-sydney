@@ -1,0 +1,21 @@
+{
+  "forms": ["round", "oval", "columnar", "conical", "tiered", "spreading", "vase", "weeping", "open", "palm", "shrub"],
+  "barks": ["smooth-white", "smooth-grey", "smooth-salmon", "mottled", "fibrous", "stringy", "ironbark", "papery", "furrowed-grey", "furrowed-brown", "rough-dark", "ringed"],
+  "rows": [
+    { "key": "eucalyptus", "rank": "genus", "name": "Eucalyptus", "common": "gum",
+      "form": "open", "evergreen": true, "bare": [], "flower": null, "autumn": null, "height": 20, "bark": "mottled", "foliage": "#6f7d58",
+      "src": { "name": "placeholder (workstream T): stands in until the trait table is merged", "form": "placeholder", "evergreen": "placeholder", "bare": "placeholder", "flower": "placeholder", "autumn": "placeholder", "height": "placeholder", "bark": "placeholder", "foliage": "placeholder" } },
+    { "key": "ficus", "rank": "genus", "name": "Ficus", "common": "fig",
+      "form": "spreading", "evergreen": true, "bare": [], "flower": null, "autumn": null, "height": 18, "bark": "smooth-grey", "foliage": "#35502a",
+      "src": { "name": "placeholder (workstream T): stands in until the trait table is merged", "form": "placeholder", "evergreen": "placeholder", "bare": "placeholder", "flower": "placeholder", "autumn": "placeholder", "height": "placeholder", "bark": "placeholder", "foliage": "placeholder" } },
+    { "key": "melaleuca", "rank": "genus", "name": "Melaleuca", "common": "paperbark",
+      "form": "oval", "evergreen": true, "bare": [], "flower": null, "autumn": null, "height": 12, "bark": "papery", "foliage": "#5f7048",
+      "src": { "name": "placeholder (workstream T): stands in until the trait table is merged", "form": "placeholder", "evergreen": "placeholder", "bare": "placeholder", "flower": "placeholder", "autumn": "placeholder", "height": "placeholder", "bark": "placeholder", "foliage": "placeholder" } },
+    { "key": "platanus-x-hispanica", "rank": "species", "name": "Platanus × hispanica", "common": "London plane",
+      "form": "round", "evergreen": false, "bare": [6, 7, 8], "flower": null, "autumn": { "months": [4, 5], "colour": "#b0893a" }, "height": 22, "bark": "mottled", "foliage": "#5a7634",
+      "src": { "name": "placeholder (workstream T): stands in until the trait table is merged", "form": "placeholder", "evergreen": "placeholder", "bare": "placeholder", "flower": "placeholder", "autumn": "placeholder", "height": "placeholder", "bark": "placeholder", "foliage": "placeholder" } },
+    { "key": "jacaranda-mimosifolia", "rank": "species", "name": "Jacaranda mimosifolia", "common": "jacaranda",
+      "form": "spreading", "evergreen": false, "bare": [9], "flower": { "months": [10, 11], "cities": { "sydney": [10, 11], "melbourne": [11, 12] }, "colour": "#8f74d6" }, "autumn": null, "height": 12, "bark": "furrowed-grey", "foliage": "#4f7034",
+      "src": { "name": "placeholder (workstream T): stands in until the trait table is merged", "form": "placeholder", "evergreen": "placeholder", "bare": "placeholder", "flower": "placeholder", "autumn": "placeholder", "height": "placeholder", "bark": "placeholder", "foliage": "placeholder" } }
+  ]
+}

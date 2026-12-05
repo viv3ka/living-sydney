@@ -81,7 +81,23 @@ export interface City {
   opening: Omit<CityView, 'name'>;
   views: CityView[];
   waters: (LatLon & { name: string; hi: number })[];
+  /** The city's own season (docs/NATURAL_WORLD_PLAN.md, door 3). Each tree keeps its leaves unless its row in the trait table
+   *  (shared/nature/trees.json) says it is deciduous, and then it is bare in that row's months; it flowers and turns in that
+   *  row's months too. Unset, the city keeps Boston's season: all but a hashed seventh of its trees deciduous on one northern
+   *  curve (`phenology` in web/src/engine/sky.ts), and its grass on the same. */
+  season?: {
+    /** How green the grass is in each month, January first, from 1 (green) to 0 (dormant), read at mid-month and joined smoothly. */
+    grass: number[];
+    /** The trees no row names are drawn from these: trait keys (a species' key, or a genus's) and their weights, by where the
+     *  tree stands. A key the table lacks falls back to its genus's row, then to a plain evergreen. */
+    mix: TreeMix;
+    /** Where the grass curve and the weights come from. */
+    note?: string;
+  };
 }
+/** Default mixes of trees by where a tree stands, as the bake records it (tools/bake/trees.py): `any` for a setting without a
+ *  list of its own, and where the bake recorded none. (A city baked before the bake recorded settings draws as it always did.) */
+export interface TreeMix { any: Record<string, number>; bush?: Record<string, number>; park?: Record<string, number>; street?: Record<string, number> }
 
 export const CITY = city as City;
 /** A setting a city may not have yet (shared/cities/<id>.json): its value, or an error naming it, for a source that needs it. */

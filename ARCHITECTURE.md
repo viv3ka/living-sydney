@@ -35,7 +35,19 @@ Terrarium is optional there, so Sydney bakes without Boston's 3D model, LiDAR an
    how Sydney's towers get their height above podiums mapped low or not at all.
 3. `bake` emits tiles, 18 processes, 5 minutes:
    - `g` ground 1 km: land cut to the true coast and terrain grid, land use, sidewalks, roads, rail; bridges follow LiDAR deck heights
-   - `b` buildings, full meshes with names; `m` simplified; `l` 4 km far; `f` 4 km far ground; `t` trees (LiDAR canopy maxima) and street lamps
+   - `b` buildings, full meshes with names; `m` simplified; `l` 4 km far; `f` 4 km far ground; `t` trees (LiDAR canopy maxima, or
+     without LiDAR OpenStreetMap's mapped trees and a scatter by land use; a city's own trees first, below) and street lamps
+
+   A tree is four int16 in section `t`: east, ground and south in sixteenths of a metre, height in tenths. Three optional sections
+   beside it say, tree by tree, what it is and how that is known (`tools/bake/trees.py`): `k` (u16) its taxon, an index into the
+   baked city's `trees.json`; `q` (u16) its source in bits 0-11 (an index into `trees.json`'s sources), its basis in bits 12-13
+   (0 representative, 1 estimated, 2 observed) and where it stands in bits 14-15 (bush, park, street), for the city's default
+   mix; `c` (u8) its crown's width in half metres. A section of zeros is left out, but every tree tile baked since has `q`. A city's rules may hand the bake trees of their
+   own (`TREES`, `TREE_SOURCES`, `tools/bake/cities/__init__.py`): those are placed first, kept ahead of the bake's own under a
+   tile's cap of 5,200, and a tree of the bake's own within 4 m of one is dropped. `trees.json` lists the sources and the taxa,
+   each taxon with the key of its row in the trait table (`shared/nature/trees.json`): its species' row, else its genus's, else
+   none. A city baked before these sections (no `q`) loads and draws as it did, every tree representative; only its season is
+   the city's own.
 4. `shore` (distance to land) and `shapes` (rail and bus lines with tunnels and viaducts).
 5. `codec` rewrites every section as per-component deltas, zigzag and byte planes before gzip. That cuts the city by more than half,
    losslessly, and decodes in a worker in about 0.2 ms a tile.
@@ -50,6 +62,12 @@ Metal drivers and cost a factor of ten. Normals come from screen-space derivativ
   (integer bit tests, since floating-point powers of two are not exact on every GPU). All far terrain and skyline is fetched in the background after the first
   view, so no flight outruns the ground. Mid and far building tiles carry the real, vertex-clustered form of every tower, so the
   skyline never collapses to boxes. LRU eviction under a byte budget.
+- **trees**: instanced, one crown mesh and a trunk, two levels of detail. A tree with a trait row (its taxon's, or one the city's
+  default mix gives it by where it stands, `season.mix` in `shared/cities/<id>.json`) is drawn from that row: crown form, leaf,
+  bark, the months it stands bare, flowers and turns, read from a small texture the page fills from the date (`species.ts`). A
+  city with no `season` draws every tree as Boston's always were: deciduous on one northern curve but a hashed seventh of
+  conifers. In a city with a season of its own, a tile baked before trees had kinds draws that way too, but in leaf all year. A
+  click on a tree names it and says how that is known, from the tile and `trees.json` alone.
 - **ground**: one shader for all surfaces. Overlays use painter's order with no depth writes. Lane markings, a hierarchy of street
   light (arterials bright, side streets dim, park paths dark) and representative cars are procedural.
 - **buildings**: facades, windows and occupancy by hour are procedural; the form is measured. Beyond window range a facade still
@@ -97,8 +115,10 @@ Metal drivers and cost a factor of ten. Normals come from screen-space derivativ
 
 ## What is not observed
 
-Cars on streets (labeled simulated), window lights, street-lamp pools outside Boston, tree species, roof pitch of small houses outside
-Boston, and lane counts where OSM has none. These are representative and never presented as data.
+Cars on streets (labeled simulated), window lights, street-lamp pools outside Boston, tree species outside council inventories
+(estimated from vegetation maps where shown, and labelled so), the kind, size and place of every tree no inventory or map gives
+(drawn from the city's default mix), the grass's season (a curve set by hand), roof pitch of small houses outside Boston, and lane
+counts where OSM has none. These are representative and never presented as data.
 
 ## Failure behaviour
 

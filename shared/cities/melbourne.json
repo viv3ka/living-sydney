@@ -103,5 +103,13 @@
     { "name": "Sugarloaf Reservoir", "lat": -37.6706, "lon": 145.3010, "hi": 24 },
     { "name": "Greenvale Reservoir", "lat": -37.6266, "lon": 144.9000, "hi": 14 },
     { "name": "Lysterfield Lake", "lat": -37.9631, "lon": 145.2991, "hi": 10 }
-  ]
+  ],
+  "season": {
+    "note": "A tree with no trait row is drawn from this mix, by where it stands; the mix is a way of drawing, not a claim about any tree. The street and park weights are the City of Melbourne inventory's six commonest species, by count (docs/natural-world/research-plants.md, section 2.1); the bush weights are representative. The grass curve is set by hand, green through winter and spring and dry in late summer, until measured greenness replaces it (the plan's workstream E).",
+    "grass": [0.58, 0.52, 0.56, 0.7, 0.84, 0.94, 1, 1, 1, 0.96, 0.84, 0.68],
+    "mix": {
+      "any": { "eucalyptus-camaldulensis": 8338, "platanus-x-hispanica": 5070, "allocasuarina-verticillata": 3452, "ulmus-procera": 3291, "eucalyptus-melliodora": 3043, "corymbia-maculata": 2902 },
+      "bush": { "eucalyptus": 8, "allocasuarina-verticillata": 2, "acacia": 1, "melaleuca": 1 }
+    }
+  }
 }
