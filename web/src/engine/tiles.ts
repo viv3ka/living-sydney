@@ -10,6 +10,8 @@ import { SPECIES, loadSpecies } from './species.ts';
 
 export interface CityMeta {
   lat0: number; lon0: number; tile: number; cell: number; gx0: number; gn0: number; gw: number; gh: number; built: string; v?: string;
+  /** true when the bake wrote trees.json (a city that hands it its trees: tools/bake/trees.py); a city baked before says nothing */
+  trees?: boolean;
   tiles: Record<'g' | 'f' | 'b' | 'm' | 'l' | 't', [number, number][]>; hoods: { n: string; x: number; y: number; a: number; r: [number, number][] }[]; styles: string[];
 }
 type Decoded = { head: any; s: Sections; bytes: number };
@@ -53,7 +55,7 @@ export class City {
   async init(onProgress: (s: string) => void) {
     this.meta = await (await fetch('city/meta.json', { cache: 'no-cache' })).json(); this.version = this.meta.v ?? this.meta.built;
     for (const [k, v] of Object.entries(this.meta.tiles)) this.have[k] = new Set(v.map(([x, y]) => `${x}_${y}`));
-    onProgress('terrain'); const species = loadSpecies(this.version);
+    onProgress('terrain'); const species = loadSpecies(this.version, this.meta.trees === true);
     const m = this.meta, h = decodeHeight(await (await fetch('city/height.bin?v=' + this.version)).arrayBuffer(), m.gw, m.gh);
     this.heightData = new Float32Array(h.length); const tex = new Uint16Array(m.gw * m.gh);
     for (let r = 0; r < m.gh; r++) for (let c = 0; c < m.gw; c++) { const v = h[r * m.gw + c] / 16; this.heightData[r * m.gw + c] = v; tex[(m.gh - 1 - r) * m.gw + c] = THREE.DataUtils.toHalfFloat(v); }

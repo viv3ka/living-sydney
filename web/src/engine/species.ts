@@ -53,6 +53,23 @@ const lin = (hex: string | null | undefined, d: string): [number, number, number
 };
 const mixv = (a: number[], b: number[], t: number) => a.map((x, i) => x + (b[i] - x) * t);
 
+/** How far each foliage colour is pulled toward the old trees' palette, 0 to 1: 0 draws the table's colour as it is, 1 gives
+ *  every row the old trees' saturation and lightness, its own hue kept. The table's colours come from the floras' words
+ *  ("green", "dark green") through S's palette and, lit, read about twice as saturated as the old trees; pulled, a rebaked city
+ *  reads as one with tiles baked before, while a yellow box stays greyer than a fig. Viveka judges the amount. */
+export const FOLIAGE_PULL = 0.7;
+/** The old trees' palette (row 0 in trees.ts) as HSL saturation and lightness in sRGB: (95,115,75) to (119,130,87). */
+const OLD_LEAF = { s: 0.2, l: 0.4 };
+/** A foliage colour pulled toward the old palette (FOLIAGE_PULL), as linear RGB. A row greyer than the old trees stays so. */
+export function foliage(hex: string | null | undefined, k = FOLIAGE_PULL): [number, number, number] {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex ?? '') ?? /^#?([0-9a-f]{6})$/i.exec(FOLIAGE)!, v = parseInt(m[1], 16);
+  const [r, g, b] = [16, 8, 0].map((sh) => ((v >> sh) & 255) / 255), hi = Math.max(r, g, b), lo = Math.min(r, g, b), l = (hi + lo) / 2, c = hi - lo;
+  const s = c === 0 ? 0 : c / (1 - Math.abs(2 * l - 1)), h = c === 0 ? 0 : hi === r ? ((g - b) / c + 6) % 6 : hi === g ? (b - r) / c + 2 : (r - g) / c + 4;
+  const s2 = s > OLD_LEAF.s ? s + (OLD_LEAF.s - s) * k : s, l2 = l + (OLD_LEAF.l - l) * k, c2 = (1 - Math.abs(2 * l2 - 1)) * s2, x = c2 * (1 - Math.abs((h % 2) - 1)), o = l2 - c2 / 2;
+  const [r2, g2, b2] = h < 1 ? [c2, x, 0] : h < 2 ? [x, c2, 0] : h < 3 ? [0, c2, x] : h < 4 ? [0, x, c2] : h < 5 ? [x, 0, c2] : [c2, 0, x];
+  return [r2, g2, b2].map((u) => Math.pow(Math.min(1, Math.max(0, u + o)), 2.2)) as [number, number, number];
+}
+
 /** The months a cell gives this city: its own list where the two cities differ, else the common one. */
 export function monthsOf(cell: MonthList, city = CITY.id): number[] {
   if (!cell) return []; if (Array.isArray(cell)) return cell.filter((m) => Number.isInteger(m) && m >= 1 && m <= 12);
@@ -80,7 +97,7 @@ export const isMass = (r: TraitRow) => r.flower?.show === 'mass';
 
 /** A row's look at a month position: leaf colour and how much leaf, flower colour and how much, autumn colour and how far. */
 export function look(r: TraitRow, x: number, city = CITY.id) {
-  const fol = lin(r.foliage, FOLIAGE), bare = r.evergreen === true ? [] : monthsOf(r.bare, city);
+  const fol = foliage(r.foliage), bare = r.evergreen === true ? [] : monthsOf(r.bare, city);
   const leaf = bare.length ? 1 - within(bare, x, 1) : 1;
   const next = bare.length ? [...new Set(bare.map((m) => (m % 12) + 1))].filter((m) => !bare.includes(m)) : [];
   const first = bare.filter((m) => !bare.includes(((m + 10) % 12) + 1)), before = first.map((m) => ((m + 10) % 12) + 1);
@@ -174,11 +191,12 @@ const the = (n: string) => (/^(City|Shire|Town|Municipality|Borough|State|Nation
 
 export const SPECIES = new Species();
 
-/** Load the trait table (bundled apart, so it never delays the first frame's code) and the baked city's trees.json, if any. */
-export async function loadSpecies(version: string) {
+/** Load the trait table (bundled apart, so it never delays the first frame's code; its citations are left out of the bundle,
+ *  web/vite.config.ts) and the baked city's trees.json, asked for only when the city's meta.json says it has one. */
+export async function loadSpecies(version: string, hasTrees: boolean) {
   const [table, file] = await Promise.all([
     import('../../../shared/nature/trees.json').then((m) => m.default as unknown as TraitTable).catch(() => null),
-    fetch('city/trees.json?v=' + version).then((r) => (r.ok ? r.json() : null)).catch(() => null) as Promise<TreesFile | null>,
+    hasTrees ? (fetch('city/trees.json?v=' + version).then((r) => (r.ok ? r.json() : null)).catch(() => null) as Promise<TreesFile | null>) : null,
   ]);
   SPECIES.set(table, file);
 }

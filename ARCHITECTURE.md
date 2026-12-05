@@ -44,7 +44,7 @@ Terrarium is optional there, so Sydney bakes without Boston's 3D model, LiDAR an
    (0 representative, 1 estimated, 2 observed) and where it stands in bits 14-15 (bush, park, street), for the city's default
    mix; `c` (u8) its crown's width in half metres. A section of zeros is left out, but every tree tile baked since has `q`. A city's rules may hand the bake trees of their
    own (`TREES`, `TREE_SOURCES`, `tools/bake/cities/__init__.py`): those are placed first, kept ahead of the bake's own under a
-   tile's cap of 5,200, and a tree of the bake's own within 4 m of one is dropped. `trees.json` lists the sources and the taxa,
+   tile's cap of 5,200, and a tree of the bake's own within 4 m of one is dropped. `trees.json` (which `meta.json`'s `trees` says is there) lists the sources and the taxa,
    each taxon with the key of its row in the trait table (`shared/nature/trees.json`): its species' row, else its genus's, else
    none. A city baked before these sections (no `q`) loads and draws as it did, every tree representative; only its season is
    the city's own.
