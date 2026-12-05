@@ -4,7 +4,7 @@ import { ROOT } from '../server/src/core/load.ts';
 
 /** The trait table (shared/nature/trees.json) held to the tree contract in docs/NATURAL_WORLD_PLAN.md. */
 
-type Season = { months: number[]; colour: string; cities?: { sydney: number[]; melbourne: number[] } };
+type Season = { months: number[]; colour: string; show?: string; cities?: { sydney: number[]; melbourne: number[] } };
 type Row = {
   key: string; rank: 'species' | 'genus'; name: string; common: string | null; form: string | null; evergreen: boolean | null;
   bare: number[]; flower: Season | null; autumn: Season | null; height: number | null; bark: string | null; foliage: string | null;
@@ -69,6 +69,15 @@ describe('the tree trait table', () => {
     for (const r of T.rows) {
       if (r.evergreen === false) expect(r.bare.length, r.key).toBeGreaterThan(0);
       else expect(r.bare, r.key).toEqual([]);
+    }
+  });
+  it('says how a flower shows only as mass or some, and only with a source', () => {
+    for (const r of T.rows) {
+      if (r.autumn) expect(r.autumn.show, `${r.key}.autumn`).toBeUndefined();
+      const show = r.flower?.show;
+      if (show === undefined) { expect(r.src.show, `${r.key}: a src for a show it does not have`).toBeUndefined(); continue; }
+      expect(['mass', 'some'], r.key).toContain(show);
+      expect(typeof r.src.show === 'string' && r.src.show.length > 20, `${r.key}.show`).toBe(true);
     }
   });
   it('gives autumn colour only to a deciduous row', () => {

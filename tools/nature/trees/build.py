@@ -6,10 +6,10 @@
 
 Inputs, all in this folder: species.json (the 78 species), rules.json (every mapping from a source's words to the table's
 values, written down once), cells.json (the passages read by hand: each one quoted, and the quote checked against the cached
-text), photos.json (photographs measured for autumn colour, with photos.py). Nothing else is read, so a value with no source
+text), photos.json (photographs measured with photos.py for autumn colour and for how much of a crown its blossom covers). Nothing else is read, so a value with no source
 in the cache cannot reach the table: a cell nobody can source is null. Stdlib only.
 """
-import argparse, collections, csv, gzip, html, io, json, math, os, re, statistics, sys, urllib.parse, zipfile
+import argparse, collections, colorsys, csv, gzip, html, io, json, math, os, re, statistics, sys, urllib.parse, zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
@@ -827,6 +827,50 @@ def load_measured(c):
     return {k: v for k, v in m.items() if len(v["photos"]) >= 3}
 
 
+def load_shown(c):
+    """Whole trees in flower measured by photos.py: leaf pixels and a hue histogram of the other saturated pixels."""
+    p = c.path("photos/measured_show.json")
+    return json.load(open(p)) if p and os.path.exists(p) else {}
+
+
+def show_cell(key, flower, foa, vf, shown):
+    """flower.show: 'mass' where the blossom colours the whole crown from a distance. From a flora's words, through a passage
+    in cells.json and a rule in rules.json; else measured from photographs of the whole tree in flower; else left out."""
+    if not flower:
+        if (CELLS.get(key) or {}).get("show") or key in shown: problem(f"{key}.show: given, but the row has no flower to show")
+        return None, None
+    cell, cite = checked_cell(key, "show", foa, vf)
+    if cell:
+        if cell.get("value") not in ("mass", "some"): problem(f"{key}.show: {cell.get('value')} is not mass or some"); return None, None
+        if not check_words(key, "show", cell, cell["value"], RULES["show"]["words"]): return None, None
+        return cell["value"], f"'{', '.join(cell['words'])}' → {cell['value']} (rules.json show words): {cite}"
+    m = shown.get(key)
+    if not m: return None, None
+    P = RULES["show"]["photo"]
+    hue, sat, _ = colorsys.rgb_to_hsv(*hex2rgb(flower["colour"]))
+    hue *= 360
+    if sat < P["colour_min_s"]:
+        problem(f"{key}.show: photographs given, but the flower colour {flower['colour']} is too pale to measure (rules.json show.photo)"); return None, None
+    lo, hi = P["band_clear_of"]
+    if any(lo <= (hue + d) % 360 <= hi for d in range(-P["blossom_hue_halfwidth"], P["blossom_hue_halfwidth"] + 1)):
+        problem(f"{key}.show: photographs given, but the flower colour {flower['colour']} (hue {hue:.0f}°) lies too near olive leaf, bark "
+                f"and dry grass to measure (rules.json show.photo band_clear_of)"); return None, None
+    near = lambda i: abs((i * 5 + 2.5 - hue + 180) % 360 - 180) <= P["blossom_hue_halfwidth"]
+    shares = []
+    for ph in m["photos"]:
+        bl = sum(n for i, n in enumerate(ph["hue_hist"]) if near(i))
+        shares.append(bl / (bl + ph["leaf"]) if bl + ph["leaf"] else 0.0)
+    if len(shares) < P["min_photos"]:
+        problem(f"{key}.show: {len(shares)} photographs, fewer than {P['min_photos']}; not used"); return None, None
+    med = statistics.median(shares)
+    v = "mass" if med >= P["mass_share"] else "some"
+    return v, (f"Measured from photographs of the whole tree in flower (photos.py; rules.json show.photo): inside a crop to the crown, "
+               f"blossom is a pixel within {P['blossom_hue_halfwidth']}° of the row's flower colour {flower['colour']} (hue {hue:.0f}°) and leaf a "
+               f"green one; the median share of blossom in blossom and leaf is {med:.0%} over {len(shares)} photographs, "
+               f"{'at least' if v == 'mass' else 'under'} the {P['mass_share']:.0%} that 'mass' needs: "
+               + "; ".join(f"Wikimedia Commons '{ph['file']}' ({ph['licence']}, {ph['artist']}) {sh:.0%}" for ph, sh in zip(m["photos"], shares)))
+
+
 # -------------------------------------------------------------------------------------------------------------------- genus
 def genus_row(g, rows, facts, foa, vf, wd, at_genus, c):
     """What holds for the genus as planted in these cities: a value its species rows share, where they cover at least the
@@ -857,6 +901,8 @@ def genus_row(g, rows, facts, foa, vf, wd, at_genus, c):
                 if row[col] not in (None, []):
                     src[col] = f"All {len(members)} species rows agree: {why}. From " + "; ".join(f"{r['name']}: {r['src'].get(col)}" for r in members[:1]) + \
                         ("" if len(members) == 1 else f" (and the same for {', '.join(r['name'] for r in members[1:])})")
+                    if col == "flower" and row[col].get("show"):
+                        src["show"] = f"All {len(members)} species rows agree, flower and show: {why}. From {members[0]['name']}: {members[0]['src']['show']}"
         if row["evergreen"] is None: row["bare"] = []
     elif members:
         src["note"] = f"Left mostly null: {why}, under the {T['genus_cover']:.0%} rules.json asks"
@@ -918,6 +964,7 @@ def build(c):
     wd = load_wikidata(c)
     utd = load_utd(c)
     measured = load_measured(c)
+    shown = load_shown(c)
     rows = []
     for sp in SPECIES:
         k = sp["key"]
@@ -941,6 +988,8 @@ def build(c):
             src["bare"] = "Empty: evergreen (see evergreen)"
         row["flower"], s = flower_cell(sp, at, foa, vf, c)
         if s: src["flower"] = s
+        v, s = show_cell(sp["key"], row["flower"], foa, vf, shown)
+        if v: row["flower"]["show"], src["show"] = v, s
         row["height"], s = height_cell(k, facts, at)
         if s: src["height"] = s
         row["bark"], s = bark_cell(sp, at, foa, vf)
@@ -984,6 +1033,8 @@ def report(out, facts, genera):
         for col in cols:
             filled = [r for r in rs if r[col] not in (None, [])]
             lines.append(f"- {col}: {len(filled)} filled, {len(rs) - len(filled)} null or empty")
+        shows = collections.Counter((r["flower"] or {}).get("show") for r in rs if r["flower"])
+        lines.append(f"- flower.show: {shows['mass']} mass, {shows['some']} some, {shows[None]} left out")
     lines.append("\n## problems")
     lines += ["- " + p for p in PROBLEMS] or ["- none"]
     lines.append("\n## unmatched inventory names (top 15 each)")

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measure autumn colour from photographs, for the deciduous trees whose autumn hue no open text gives.
+"""Measure autumn colour, and how much of a crown its blossom covers, from photographs.
 
     python3 -I tools/nature/trees/photos.py --cache DIR
 
@@ -8,13 +8,20 @@ for each file's own licence field and keeps only CC0, public domain or CC BY (no
 downloads a 640-pixel thumbnail into DIR/photos/, and measures it: the mean colour, in linear light, of the pixels that are
 leaf-coloured in autumn and in light (hue from red through yellow, saturation at least 0.3, value from 0.5 to 0.97), so
 that sky, bark, grass, shade and still-green leaves are left out. A species' colour is the per-channel median of its photographs' colours.
-Writes DIR/photos/measured.json, which build.py reads. Needs Pillow and NumPy (tools/bake/requirements.txt has both).
+Writes DIR/photos/measured.json, which build.py reads.
+
+A photograph marked "use": "show" in photos.json is of a whole tree in flower. For it photos.py counts, inside the crop, the
+leaf pixels (green: the hue range, saturation and value in rules.json show.photo) and makes a histogram by hue, in 5-degree
+bins, of the saturated pixels that are not leaf. It writes them to DIR/photos/measured_show.json; build.py then counts as
+blossom the bins near the row's own flower colour, so the measurement and the table's colour cannot drift apart.
+Needs Pillow and NumPy (tools/bake/requirements.txt has both).
 """
 import argparse, html, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 import numpy as np
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+SHOW = json.load(open(os.path.join(HERE, "rules.json")))["show"]["photo"]
 UA = {"User-Agent": "living-city-trees/0.1"}
 API = "https://commons.wikimedia.org/w/api.php"
 ALLOWED = ("CC0", "Public domain", "CC BY 1.0", "CC BY 2.0", "CC BY 2.5", "CC BY 3.0", "CC BY 4.0")
@@ -57,6 +64,25 @@ def measure(path, crop):
     return "#" + "".join(f"{int(round(x * 255)):02x}" for x in m), share
 
 
+def artist(m):
+    """The author as the file page names them, without the wiki's own links."""
+    return re.sub(r"\s*\(talk\s*·\s*contribs\)", "", m.get("artist", "")).strip()
+
+
+def measure_show(path, crop):
+    """Leaf pixels, and a 72-bin hue histogram of the saturated pixels that are not leaf, inside the crop."""
+    im = Image.open(path).convert("RGB")
+    if crop:
+        w, h = im.size
+        im = im.crop((int(crop[0] * w), int(crop[1] * h), int(crop[2] * w), int(crop[3] * h)))
+    hsv = np.asarray(im.convert("HSV")).astype(np.float64)
+    hue, sat, val = hsv[..., 0] * 360 / 255, hsv[..., 1] / 255, hsv[..., 2] / 255
+    leaf = (hue >= SHOW["leaf_hue"][0]) & (hue <= SHOW["leaf_hue"][1]) & (sat >= SHOW["leaf_min_s"]) & (val >= SHOW["leaf_min_v"])
+    rest = ~leaf & (sat >= SHOW["blossom_min_s"]) & (val >= SHOW["blossom_min_v"])
+    hist = np.bincount((hue[rest] // 5).astype(int) % 72, minlength=72)
+    return int(leaf.sum()), [int(x) for x in hist], int(hue.size)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--cache", required=True)
@@ -65,7 +91,7 @@ def main():
     os.makedirs(out_dir, exist_ok=True)
     meta_path = os.path.join(out_dir, "meta.json")
     meta = json.load(open(meta_path)) if os.path.exists(meta_path) else {}
-    measured = {}
+    measured, shown = {}, {}
     for p in json.load(open(os.path.join(HERE, "photos.json"))):
         f = p["file"]
         if f not in meta or "artist" not in meta[f]:
@@ -88,17 +114,24 @@ def main():
             os.makedirs(os.path.dirname(local), exist_ok=True)
             open(local, "wb").write(get(m["thumb"]))
             time.sleep(5)
+        if p.get("use") == "show":
+            leaf, hist, n = measure_show(local, p.get("crop"))
+            print(f"{p['key']:28} show: leaf {leaf / n:5.1%}, other saturated {sum(hist) / n:5.1%} {lic:10} {f}", flush=True)
+            shown.setdefault(p["key"], {"photos": []})["photos"].append({"file": f, "licence": lic, "artist": artist(m), "page": m["page"],
+                                                                      "crop": p.get("crop"), "pixels": n, "leaf": leaf, "hue_hist": hist})
+            continue
         col, share = measure(local, p.get("crop"))
         print(f"{p['key']:28} {col or '-':8} {share:5.1%} {lic:10} {f}", flush=True)
         if col:
-            measured.setdefault(p["key"], {"photos": []})["photos"].append({"file": f, "licence": lic, "artist": m.get("artist", ""), "page": m["page"],
+            measured.setdefault(p["key"], {"photos": []})["photos"].append({"file": f, "licence": lic, "artist": artist(m), "page": m["page"],
                                                                          "colour": col, "share": round(share, 3), "crop": p.get("crop")})
     for k, v in measured.items():
         cs = np.array([[int(x["colour"][i:i + 2], 16) for i in (1, 3, 5)] for x in v["photos"]])
         v["colour"] = "#" + "".join(f"{int(round(x)):02x}" for x in np.median(cs, axis=0))
         if len(v["photos"]) < 3: print("FEWER THAN THREE PHOTOGRAPHS:", k)
     json.dump(measured, open(os.path.join(out_dir, "measured.json"), "w"), indent=1)
-    print("wrote", os.path.join(out_dir, "measured.json"))
+    json.dump(shown, open(os.path.join(out_dir, "measured_show.json"), "w"), indent=1)
+    print("wrote", os.path.join(out_dir, "measured.json"), "and measured_show.json")
 
 
 if __name__ == "__main__":

@@ -598,7 +598,8 @@
      8,
      9
     ],
-    "colour": "#e6b324"
+    "colour": "#e6b324",
+    "show": "mass"
    },
    "autumn": null,
    "height": 3,
@@ -611,6 +612,7 @@
     "evergreen": "Evergreen (weight 1 to 0): AusTraits 8.0.0, leaf_phenology of Acacia pycnantha: evergreen (1) (n_records 1; dataset_id Maslin_2012)",
     "bare": "Empty: evergreen (see evergreen)",
     "flower": "Months Jul, Aug, Sep: iNaturalist observations histogram (https://api.inaturalist.org/v1/observations/histogram?taxon_id=75253&place_id=6825%2C7830%2C12986&interval=month_of_year&date_field=observed&verifiable=any&term_id=12&term_value_id=13, fetched 2026-12-05): annotated Flowers, New South Wales, Victoria and the ACT, observations by month Jan 0 Feb 0 Mar 0 Apr 4 May 2 Jun 12 Jul 48 Aug 156 Sep 85 Oct 8 Nov 1 Dec 0; months whose count, smoothed 1-2-1 over the months either side, is at least 50% of the smoothed peak. Colour colour 'golden' → #e6b324 (rules.json flower palette; the first colour named): Flora of Australia online, Acacia pycnantha (https://profiles.ala.org.au/opus/foa/profile/9173acf7-4354-4e23-b7db-b9e3c87d4f39), Description: 'heads showy, globular to obloid, densely c. 40–80-flowered, bright golden, sometimes lemon yellow'",
+    "show": "'profusion' → mass (rules.json show words): Flora of Australia online, Acacia pycnantha (https://profiles.ala.org.au/opus/foa/profile/9173acf7-4354-4e23-b7db-b9e3c87d4f39), Uses: 'widely planted as an ornamental, especially on account of its profusion of strongly perfumed, golden flower-heads'",
     "height": "AusTraits 8.0.0, plant_height of Acacia pycnantha: geometric mean 3.3 m (maximum 10 m) (n_records 109; dataset_id ABRS_2023; AVH_2026; Maslin_2012; McGlone_2015; NHNSW_2023; RBGV_2023; SAH_2023; WAH_2023_2); fewer than 20 measured trees in the inventories (0 Sydney, 14 Port Phillip)",
     "foliage": "'dark green' → #2f4a24 (rules.json foliage palette): VicFlora, Acacia pycnantha (taxon concept 20f70d14-0560-467d-a05e-e23eefc93ac6), profile: 'Plants from open forests tend to have dark green shiny phyllodes and golden heads'"
    }
@@ -1666,7 +1668,8 @@
      11,
      12
     ],
-    "colour": "#7d6cc2"
+    "colour": "#7d6cc2",
+    "show": "mass"
    },
    "autumn": null,
    "height": 8,
@@ -1679,6 +1682,7 @@
     "bare": "'early spring' → Sep (rules.json: seasons as the Bureau of Meteorology divides them): Flora of Australia online, Jacaranda mimosifolia (https://profiles.ala.org.au/opus/foa/profile/2147621d-5575-42b5-9cf5-70e619994156), Description: 'Tree to 15 m (–20) high, deciduous in early spring.'",
     "autumn": "Null: no open source gives this tree's autumn colour",
     "flower": "Months Oct, Nov, Dec: iNaturalist observations histogram (https://api.inaturalist.org/v1/observations/histogram?taxon_id=77541&place_id=6825%2C7830%2C12986&interval=month_of_year&date_field=observed&verifiable=any&term_id=12&term_value_id=13, fetched 2026-12-05): annotated Flowers, New South Wales, Victoria and the ACT, observations by month Jan 2 Feb 1 Mar 0 Apr 0 May 1 Jun 0 Jul 0 Aug 0 Sep 0 Oct 10 Nov 26 Dec 6; months whose count, smoothed 1-2-1 over the months either side, is at least 50% of the smoothed peak. Colour colour 'blue-purple' → #7d6cc2 (rules.json flower palette; the first colour named): Flora of Australia online, Jacaranda mimosifolia (https://profiles.ala.org.au/opus/foa/profile/2147621d-5575-42b5-9cf5-70e619994156), Description: 'corolla tubular-campanulate, blue-purple with a whitish throat'",
+    "show": "Measured from photographs of the whole tree in flower (photos.py; rules.json show.photo): inside a crop to the crown, blossom is a pixel within 25° of the row's flower colour #7d6cc2 (hue 252°) and leaf a green one; the median share of blossom in blossom and leaf is 96% over 5 photographs, at least the 50% that 'mass' needs: Wikimedia Commons 'Starr-070525-7164-Jacaranda mimosifolia-flowering habit-Kula-Maui (24593921580).jpg' (CC BY 3.0 us, Forest and Kim Starr) 96%; Wikimedia Commons 'Starr-080417-4084-Jacaranda mimosifolia-flowering habit-Makawao-Maui (24278804084).jpg' (CC BY 3.0 us, Forest and Kim Starr) 77%; Wikimedia Commons 'Starr-100504-5880-Jacaranda mimosifolia-flowering habit-Kula Hwy Kula-Maui (25037426885).jpg' (CC BY 3.0 us, Forest and Kim Starr) 100%; Wikimedia Commons 'Gulargambone Jacaranda Avenue.JPG' (CC BY 3.0, Mattinbgn) 97%; Wikimedia Commons 'Jacarandas en flor junto a la cancha de futbol de la UAA.jpg' (CC BY 4.0, Nyctalog) 92%",
     "height": "Median measured height of this species in the open inventories that measure it: 8.0 m over 1,564 City of Sydney trees (cos-trees, TreeHeight) and 446 City of Port Phillip trees (height, 2022). Typical as planted, not the largest"
    }
   },
@@ -3272,7 +3276,8 @@
      11,
      12
     ],
-    "colour": "#7d6cc2"
+    "colour": "#7d6cc2",
+    "show": "mass"
    },
    "autumn": null,
    "height": 8,
@@ -3284,6 +3289,7 @@
     "evergreen": "All 1 species rows agree: its species rows in this table (Jacaranda mimosifolia) cover 100% of the genus's 1,812 trees in the two inventories. From Jacaranda mimosifolia: Deciduous (weight 3 to 0): Flora of Australia online, Jacaranda mimosifolia (https://profiles.ala.org.au/opus/foa/profile/2147621d-5575-42b5-9cf5-70e619994156), Description: 'Tree to 15 m (–20) high, deciduous in early spring.'; USFS Urban Tree Database (RDS-2016-0005), TS2_Regional_species_and_counts.csv: Jacaranda mimosifolia tree type BDM",
     "bare": "All 1 species rows agree: its species rows in this table (Jacaranda mimosifolia) cover 100% of the genus's 1,812 trees in the two inventories. From Jacaranda mimosifolia: 'early spring' → Sep (rules.json: seasons as the Bureau of Meteorology divides them): Flora of Australia online, Jacaranda mimosifolia (https://profiles.ala.org.au/opus/foa/profile/2147621d-5575-42b5-9cf5-70e619994156), Description: 'Tree to 15 m (–20) high, deciduous in early spring.'",
     "flower": "All 1 species rows agree: its species rows in this table (Jacaranda mimosifolia) cover 100% of the genus's 1,812 trees in the two inventories. From Jacaranda mimosifolia: Months Oct, Nov, Dec: iNaturalist observations histogram (https://api.inaturalist.org/v1/observations/histogram?taxon_id=77541&place_id=6825%2C7830%2C12986&interval=month_of_year&date_field=observed&verifiable=any&term_id=12&term_value_id=13, fetched 2026-12-05): annotated Flowers, New South Wales, Victoria and the ACT, observations by month Jan 2 Feb 1 Mar 0 Apr 0 May 1 Jun 0 Jul 0 Aug 0 Sep 0 Oct 10 Nov 26 Dec 6; months whose count, smoothed 1-2-1 over the months either side, is at least 50% of the smoothed peak. Colour colour 'blue-purple' → #7d6cc2 (rules.json flower palette; the first colour named): Flora of Australia online, Jacaranda mimosifolia (https://profiles.ala.org.au/opus/foa/profile/2147621d-5575-42b5-9cf5-70e619994156), Description: 'corolla tubular-campanulate, blue-purple with a whitish throat'",
+    "show": "All 1 species rows agree, flower and show: its species rows in this table (Jacaranda mimosifolia) cover 100% of the genus's 1,812 trees in the two inventories. From Jacaranda mimosifolia: Measured from photographs of the whole tree in flower (photos.py; rules.json show.photo): inside a crop to the crown, blossom is a pixel within 25° of the row's flower colour #7d6cc2 (hue 252°) and leaf a green one; the median share of blossom in blossom and leaf is 96% over 5 photographs, at least the 50% that 'mass' needs: Wikimedia Commons 'Starr-070525-7164-Jacaranda mimosifolia-flowering habit-Kula-Maui (24593921580).jpg' (CC BY 3.0 us, Forest and Kim Starr) 96%; Wikimedia Commons 'Starr-080417-4084-Jacaranda mimosifolia-flowering habit-Makawao-Maui (24278804084).jpg' (CC BY 3.0 us, Forest and Kim Starr) 77%; Wikimedia Commons 'Starr-100504-5880-Jacaranda mimosifolia-flowering habit-Kula Hwy Kula-Maui (25037426885).jpg' (CC BY 3.0 us, Forest and Kim Starr) 100%; Wikimedia Commons 'Gulargambone Jacaranda Avenue.JPG' (CC BY 3.0, Mattinbgn) 97%; Wikimedia Commons 'Jacarandas en flor junto a la cancha de futbol de la UAA.jpg' (CC BY 4.0, Nyctalog) 92%",
     "height": "Median measured height of genus Jacaranda in the open inventories that measure it: 8.0 m over 1,564 City of Sydney trees (cos-trees, TreeHeight) and 446 City of Port Phillip trees (height, 2022). Typical as planted, not the largest"
    }
   },

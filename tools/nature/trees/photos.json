@@ -186,5 +186,54 @@
  {
   "key": "liriodendron-tulipifera",
   "file": "20141023Liriodendron tulipifera1.jpg"
+ },
+ {
+  "key": "jacaranda-mimosifolia",
+  "file": "Starr-070525-7164-Jacaranda mimosifolia-flowering habit-Kula-Maui (24593921580).jpg",
+  "use": "show",
+  "crop": [
+   0,
+   0,
+   1,
+   0.55
+  ]
+ },
+ {
+  "key": "jacaranda-mimosifolia",
+  "file": "Starr-080417-4084-Jacaranda mimosifolia-flowering habit-Makawao-Maui (24278804084).jpg",
+  "use": "show"
+ },
+ {
+  "key": "jacaranda-mimosifolia",
+  "file": "Starr-100504-5880-Jacaranda mimosifolia-flowering habit-Kula Hwy Kula-Maui (25037426885).jpg",
+  "use": "show",
+  "crop": [
+   0,
+   0,
+   1,
+   0.8
+  ]
+ },
+ {
+  "key": "jacaranda-mimosifolia",
+  "file": "Gulargambone Jacaranda Avenue.JPG",
+  "use": "show",
+  "crop": [
+   0.58,
+   0,
+   1,
+   0.62
+  ]
+ },
+ {
+  "key": "jacaranda-mimosifolia",
+  "file": "Jacarandas en flor junto a la cancha de futbol de la UAA.jpg",
+  "use": "show",
+  "crop": [
+   0,
+   0.15,
+   1,
+   0.62
+  ]
  }
 ]

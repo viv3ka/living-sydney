@@ -1,5 +1,5 @@
 {
- "about": "Passages read by hand from the Flora of Australia online (foa: an attribute of a species', genus' or family's profile) and VicFlora (vicflora: a taxon's profile text), one per column a row takes from them. build.py checks every quote against the cached text and every form or bark word against rules.json; 'of' names the genus or family page a passage comes from when it is not the species' own.",
+ "about": "Passages read by hand from the Flora of Australia online (foa: an attribute of a species', genus' or family's profile) and VicFlora (vicflora: a taxon's profile text), one per column a row takes from them. build.py checks every quote against the cached text and every form or bark word against rules.json; 'of' names the genus or family page a passage comes from when it is not the species' own. A show passage gives flower.show through rules.json show words.",
  "eucalyptus-camaldulensis": {
   "bark": {
    "src": "vicflora",
@@ -328,6 +328,15 @@
    "src": "foa",
    "attr": "Description",
    "quote": "heads showy, globular to obloid, densely c. 40–80-flowered, bright golden, sometimes lemon yellow"
+  },
+  "show": {
+   "src": "foa",
+   "attr": "Uses",
+   "quote": "widely planted as an ornamental, especially on account of its profusion of strongly perfumed, golden flower-heads",
+   "words": [
+    "profusion"
+   ],
+   "value": "mass"
   }
  },
  "melia-azedarach": {
