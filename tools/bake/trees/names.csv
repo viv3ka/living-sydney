@@ -15,17 +15,24 @@ Acacia Acacia melanoxylon,Acacia,Wattle,genus,atlas: genus only (no such species
 Acacia Acacia pendula,Acacia,Wattle,genus,atlas: genus only (no such species),brimbank-trees-2019
 Acacia acinacea,Acacia acinacea,Gold-dust Wattle,species,atlas exactMatch,brimbank-trees-2019 com-trees hobsons-bay-trees-2019 manningham-street-trees
 Acacia aneura,Acacia aneura,Mulga,species,atlas exactMatch,com-trees
+Acacia aulacocarpa,Acacia aulacocarpa,Salwood,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Acacia baileyana,Acacia baileyana,Cootamundra Wattle,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
-Acacia binervia,Acacia binervia,Coast Myall,species,atlas exactMatch,cos-trees
+Acacia bakeri,Acacia bakeri,Marblewood,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Acacia binervata,Acacia binervata,Two-veined Hickory,species,atlas exactMatch,bionet-vegclass-pct-growthform
+Acacia binervia,Acacia binervia,Coast Myall,species,atlas exactMatch,bionet-vegclass-pct-growthform cos-trees
+Acacia blakei,Acacia blakei,,species,atlas exactMatch,bionet-vegclass-pct-growthform
 Acacia boormanii,Acacia boormanii,Snowy River Wattle,species,atlas exactMatch,brimbank-trees-2019 glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Acacia calamifolia,Acacia calamifolia,Wallowa,species,atlas exactMatch,glen-eira-trees-2021
+Acacia cheelii,Acacia cheelii,Motherumbah,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Acacia cognata,Acacia cognata,Narrow-leaf Bower-wattle,species,atlas exactMatch,geelong-trees glen-eira-trees-2021 manningham-street-trees wyndham-trees-2018 yarra-trees-2019
+Acacia concurrens,Acacia concurrens,Curracabah,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Acacia cultiformis,Acacia cultriformis,Knife-leaved Wattle,species,atlas exactMatch (spelt as GBIF spells it),manningham-street-trees
 Acacia cultriformis,Acacia cultriformis,Knife-leaved Wattle,species,atlas exactMatch,com-trees port-phillip-trees-2022
-Acacia dealbata,Acacia dealbata,Silver Wattle,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees com-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
+Acacia dealbata,Acacia dealbata,Silver Wattle,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 casey-council-trees com-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Acacia decurens,Acacia decurrens,Early Black-wattle,species,atlas fuzzyMatch,manningham-street-trees
-Acacia decurrens,Acacia decurrens,Early Black-wattle,species,atlas exactMatch,brimbank-trees-2019 com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
-Acacia elata,Acacia elata,Cedar Wattle,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees com-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees wyndham-trees-2018 yarra-trees-2019
+Acacia decurrens,Acacia decurrens,Early Black-wattle,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
+Acacia doratoxylon,Acacia doratoxylon,Currawang,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Acacia elata,Acacia elata,Cedar Wattle,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 casey-council-trees com-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees wyndham-trees-2018 yarra-trees-2019
 Acacia falciformis,Acacia falciformis,Broad-leaved Hickory,species,atlas exactMatch,port-phillip-trees-2022
 Acacia ficifolia,Acacia filifolia,,species,atlas exactMatch (spelt as GBIF spells it),hobsons-bay-trees-2019
 Acacia fimbriata,Acacia fimbriata,Fringed Wattle,species,atlas exactMatch,brimbank-trees-2019 com-trees cos-trees hobsons-bay-trees-2019 wyndham-trees-2018
@@ -36,23 +43,25 @@ Acacia implexa,Acacia implexa,Hickory Wattle,species,atlas exactMatch,brimbank-t
 Acacia iteaphylla,Acacia iteaphylla,Flinders Range Wattle,species,atlas exactMatch,brimbank-trees-2019 com-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Acacia kettlewelliae,Acacia kettlewelliae,Buffalo Wattle,species,atlas exactMatch,brimbank-trees-2019
 Acacia kybeanensis,Acacia kybeanensis,Kybean Wattle,species,atlas exactMatch,yarra-trees-2019
-Acacia linearifolia,Acacia hamiltoniana,Hamilton's Wattle,species,"edited by hand: common name Hamilton's Wattle, the Atlas's Hamilton'swattle spelt right; the City of Melbourne's Stringybark Wattle cannot be confirmed for Acacia hamiltoniana (was: atlas exactMatch synonym)",com-trees
+Acacia linearifolia,Acacia hamiltoniana,Hamilton's Wattle,species,"edited by hand: common name Hamilton's Wattle, the Atlas's Hamilton'swattle spelt right; the City of Melbourne's Stringybark Wattle cannot be confirmed for Acacia hamiltoniana (was: atlas exactMatch synonym)",bionet-vegclass-pct-growthform com-trees
 Acacia longifolia,Acacia longifolia,Sallow Wattle,species,atlas exactMatch,brimbank-trees-2019 com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Acacia longifolia var. sophorae,Acacia longifolia,Sallow Wattle,species,atlas exactMatch,brimbank-trees-2019 wyndham-trees-2018
-Acacia maidenii,Acacia maidenii,Maiden's Wattle,species,atlas exactMatch,com-trees glen-eira-trees-2021 wyndham-trees-2018 yarra-trees-2019
+Acacia maidenii,Acacia maidenii,Maiden's Wattle,species,atlas exactMatch,bionet-vegclass-pct-growthform com-trees glen-eira-trees-2021 wyndham-trees-2018 yarra-trees-2019
 Acacia mearnsii,Acacia mearnsii,Black Wattle,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees com-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
-Acacia melanoxylon,Acacia melanoxylon,Blackwood,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
+Acacia melanoxylon,Acacia melanoxylon,Blackwood,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Acacia mucronata,Acacia mucronata,Narrow-leaf Wattle,species,atlas exactMatch,brimbank-trees-2019
+Acacia oshanesii,Acacia oshanesii,Corkwood Wattle,species,atlas exactMatch; common name from the Atlas,bionet-vegclass-pct-growthform
 Acacia paniculata,Acacia,Wattle,genus,atlas: genus only (no such species),hobsons-bay-trees-2019
 Acacia paradoxa,Acacia paradoxa,Kangaroo Thorn,species,atlas exactMatch,brimbank-trees-2019 com-trees geelong-trees hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
+Acacia parramattensis,Acacia parramattensis,Parramatta Wattle,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Acacia pendula,Acacia pendula,Weeping Myall,species,atlas exactMatch,brimbank-trees-2019 com-trees hobsons-bay-trees-2019 manningham-street-trees wyndham-trees-2018 yarra-trees-2019
 Acacia podalyriaefolia,Acacia podalyriifolia,Mount Morgan Wattle,species,atlas exactMatch synonym,port-phillip-trees-2022
 Acacia podalyrifolia,Acacia podalyriifolia,Mount Morgan Wattle,species,atlas exactMatch synonym,cos-trees
 Acacia podalyriifolia,Acacia podalyriifolia,Mount Morgan Wattle,species,atlas exactMatch,brimbank-trees-2019 com-trees hobsons-bay-trees-2019 manningham-street-trees wyndham-trees-2018 yarra-trees-2019
 Acacia pravissima,Acacia pravissima,Ovens Wattle,species,atlas exactMatch,brimbank-trees-2019 com-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees wyndham-trees-2018 yarra-trees-2019
-Acacia prominens,Acacia prominens,Gosford Wattle,species,atlas exactMatch,brimbank-trees-2019 com-trees glen-eira-trees-2021 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018
+Acacia prominens,Acacia prominens,Gosford Wattle,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 com-trees glen-eira-trees-2021 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018
 Acacia provincialis (retinodes),Acacia provincialis,Swamp Wattle,species,atlas exactMatch,manningham-street-trees
-Acacia pycnantha,Acacia pycnantha,Golden Wattle,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees com-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
+Acacia pycnantha,Acacia pycnantha,Golden Wattle,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 casey-council-trees com-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Acacia retinodes,Acacia retinodes,Wirilda,species,atlas exactMatch,brimbank-trees-2019 com-trees hobsons-bay-trees-2019 manningham-street-trees wyndham-trees-2018
 Acacia retinoides,Acacia retinodes,Wirilda,species,atlas fuzzyMatch,glen-eira-trees-2021
 Acacia rubida,Acacia rubida,Red-stemmed Wattle,species,atlas exactMatch,hobsons-bay-trees-2019
@@ -69,6 +78,7 @@ Acacia speciosa,Acacia,Wattle,genus,atlas: genus only (no such species),hobsons-
 Acacia stenophylla,Acacia stenophylla,River Cooba,species,atlas exactMatch,com-trees
 Acacia stricta,Acacia stricta,Hop Wattle,species,atlas exactMatch,brimbank-trees-2019
 Acacia suaveolens,Acacia suaveolens,Sweet Wattle,species,atlas exactMatch,port-phillip-trees-2022
+Acacia trachyphloia,Acacia trachyphloia,Bodalla Wattle,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Acacia verniciflua,Acacia verniciflua,Varnish Wattle,species,atlas exactMatch,brimbank-trees-2019 com-trees hobsons-bay-trees-2019 wyndham-trees-2018 yarra-trees-2019
 Acacia verticillata,Acacia verticillata,Prickly Moses,species,atlas exactMatch,brimbank-trees-2019 com-trees hobsons-bay-trees-2019
 Acacia vestita,Acacia vestita,Hairy Wattle,species,atlas exactMatch,brimbank-trees-2019 wyndham-trees-2018
@@ -146,12 +156,17 @@ Acer x freemanii 'Autumn Blaze',Acer × freemanii,Freeman Maple,species,"gbif ex
 Acer x freemanii 'Jeffersred',Acer × freemanii,Freeman Maple,species,"gbif exact: in GBIF's backbone, not the Atlas",brimbank-trees-2019 com-trees
 Acer x Freemanii Jeffersred AUTUMN BLAZE,Acer × freemanii,Freeman Maple,species,"gbif exact: in GBIF's backbone, not the Atlas",port-phillip-trees-2022
 Acer Xfreemanii,Acer × freemanii,Freeman Maple,species,"gbif exact: in GBIF's backbone, not the Atlas",manningham-street-trees wyndham-trees-2018
+Ackama paniculosa,Ackama paniculosa,Soft Corkwood,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Acmena,Syzygium,Lilly Pilly,genus,atlas exactMatch synonym,brimbank-trees-2019
-Acmena ingens,Syzygium ingens,Red Apple,species,atlas exactMatch synonym,cos-trees
-Acmena smithii,Syzygium smithii,Lilly Pilly,species,atlas exactMatch synonym,brimbank-trees-2019 casey-council-trees cos-trees hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018
+Acmena hemilampra,Syzygium hemilamprum,Broad-leaved Lilly Pilly,species,atlas exactMatch synonym; common name from BioNet,bionet-vegclass-pct-growthform
+Acmena ingens,Syzygium ingens,Red Apple,species,atlas exactMatch synonym,bionet-vegclass-pct-growthform cos-trees
+Acmena smithii,Syzygium smithii,Lilly Pilly,species,atlas exactMatch synonym,bionet-vegclass-pct-growthform brimbank-trees-2019 casey-council-trees cos-trees hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018
 Acmena smithii cv,Syzygium smithii,Lilly Pilly,species,atlas exactMatch synonym,brimbank-trees-2019
 Acmena sp.,Syzygium,Lilly Pilly,genus,atlas exactMatch synonym,manningham-street-trees
 Acokanthera oblongifolia,Acokanthera oblongifolia,Bushman's Poison,species,atlas exactMatch,cos-trees
+Acronychia baeuerlenii,Acronychia baeuerlenii,Byron Bay Acronychia,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Acronychia octandra,Acronychia octandra,Doughwood,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Acronychia wilcoxiana,Acronychia wilcoxiana,Silver Aspen,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Aesculus californica,Aesculus californica,California Buckeye,species,"gbif exact: in GBIF's backbone, not the Atlas",com-trees
 Aesculus flava,Aesculus flava,Sweet Buckeye,species,"gbif exact: in GBIF's backbone, not the Atlas",com-trees
 Aesculus hippocastanum,Aesculus hippocastanum,Common Horse-chestnut,species,atlas exactMatch,brimbank-trees-2019 com-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees
@@ -178,6 +193,9 @@ Agonis marginata,Taxandria marginata,Willow Myrtle,species,atlas exactMatch syno
 Agonis sp.,Agonis,Willow Myrtle,genus,atlas exactMatch,hobsons-bay-trees-2019
 Ailanthus altissima,Ailanthus altissima,Tree Of Heaven,species,atlas exactMatch,brimbank-trees-2019 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 yarra-trees-2019
 Ailanthus sp.,Ailanthus,Tree of Heaven,genus,atlas exactMatch,hobsons-bay-trees-2019
+Ailanthus triphysa,Ailanthus triphysa,White Bean,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Akania bidwillii,Akania bidwillii,Turnipwood,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Alangium villosum,Alangium villosum,Muskwood,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Albizia julibrissin,Albizia julibrissin,Pink Mimosa,species,atlas exactMatch,manningham-street-trees wyndham-trees-2018
 Albizia julibrissin Durazz,Albizia julibrissin,Pink Mimosa,species,atlas exactMatch,cos-trees
 Albizia lophantha,Paraserianthes lophantha,Cape Leeuwin Wattle,species,atlas exactMatch synonym,cos-trees
@@ -187,7 +205,7 @@ Alder,Alnus acuminata,Alder,species,"councils pair it so (38 of 43): in GBIF's b
 Alectryon excelsum,Alectryon excelsus,New Zealand Ash,species,atlas fuzzyMatch,cos-trees
 Alectryon excelsus,Alectryon excelsus,New Zealand Ash,species,atlas exactMatch,hobsons-bay-trees-2019
 Alectryon subcinereus,Alectryon subcinereus,Native Quince,species,atlas exactMatch,com-trees cos-trees port-phillip-trees-2022
-Alectryon tomentosus,Alectryon tomentosus,Hairy Bird's Eye,species,atlas exactMatch,cos-trees
+Alectryon tomentosus,Alectryon tomentosus,Hairy Bird's Eye,species,atlas exactMatch,bionet-vegclass-pct-growthform cos-trees
 Alexandra Palm,Archontophoenix alexandrae,Alexandra Palm,species,atlas vernacularMatch,casey-council-trees
 "Alexandra palm,Archontophoenix alexandra",Archontophoenix alexandrae,Alexandra Palm,species,atlas exactMatch (spelt as GBIF spells it),casey-council-trees
 Allocasuarina,Allocasuarina,Sheoak,genus,atlas exactMatch,brimbank-trees-2019
@@ -200,13 +218,14 @@ Allocasuarina cunninghamii,Allocasuarina,Sheoak,genus,atlas: genus only (no such
 Allocasuarina glauca,Allocasuarina,Sheoak,genus,atlas: genus only (no such species),glen-eira-trees-2021
 Allocasuarina inophloia,Allocasuarina inophloia,Stringybark She-oak,species,atlas exactMatch,com-trees
 Allocasuarina leuhmannii,Allocasuarina luehmannii,Buloke,species,atlas fuzzyMatch,brimbank-trees-2019
-Allocasuarina littoralis,Allocasuarina littoralis,Black Sheoak,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
+Allocasuarina littoralis,Allocasuarina littoralis,Black Sheoak,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
+Allocasuarina luehmannii,Allocasuarina luehmannii,Buloke,species,atlas exactMatch,bionet-vegclass-pct-growthform
 Allocasuarina sargentii,Allocasuarina,Sheoak,genus,atlas: genus only (no such species),brimbank-trees-2019
 Allocasuarina sp.,Allocasuarina,Sheoak,genus,atlas exactMatch,com-trees cos-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022
 Allocasuarina species,Allocasuarina,Sheoak,genus,atlas exactMatch,casey-council-trees
-Allocasuarina torulosa,Allocasuarina torulosa,Forest Oak,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
+Allocasuarina torulosa,Allocasuarina torulosa,Forest Oak,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Allocasuarina verniciflua,Allocasuarina,Sheoak,genus,atlas: genus only (no such species),brimbank-trees-2019
-Allocasuarina verticillata,Allocasuarina verticillata,Drooping Sheoak,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees com-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
+Allocasuarina verticillata,Allocasuarina verticillata,Drooping Sheoak,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 casey-council-trees com-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Allocasuarina verticulata,Allocasuarina verticillata,Drooping Sheoak,species,atlas fuzzyMatch,manningham-street-trees
 Alloxylon flammeum,Alloxylon flammeum,Tree Waratah,species,edited by hand: the Atlas's common name is 'Ak',cos-trees
 Alnus,Alnus,Alder,genus,atlas exactMatch,brimbank-trees-2019
@@ -220,7 +239,8 @@ Alnus sp.,Alnus,Alder,genus,atlas exactMatch,casey-council-trees glen-eira-trees
 "Alnus sp., Alnus sp.",Alnus,Alder,genus,atlas exactMatch,casey-council-trees
 Alnus species,Alnus,Alder,genus,atlas exactMatch,casey-council-trees
 Aloysia triphylla,Aloysia,,genus,atlas: genus only (no such species),brimbank-trees-2019
-Alphitonia excelsa,Alphitonia excelsa,Red Ash,species,atlas exactMatch,com-trees cos-trees
+Alphitonia excelsa,Alphitonia excelsa,Red Ash,species,atlas exactMatch,bionet-vegclass-pct-growthform com-trees cos-trees
+Alstonia constricta,Alstonia constricta,Quinine Bush,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 American Elm,Ulmus americana,American Elm,species,"by hand, to a species: in GBIF's backbone, not the Atlas",casey-council-trees
 Angohpora costata,Angophora costata,Sydney Red Gum,species,atlas fuzzyMatch,brimbank-trees-2019
 Angohpora hispida,Angophora hispida,Dwarf Apple,species,atlas fuzzyMatch,brimbank-trees-2019
@@ -228,12 +248,19 @@ Angophora,Angophora,Apples,genus,atlas exactMatch,brimbank-trees-2019 casey-coun
 Angophora Angophora costata,Angophora,Apples,genus,atlas: genus only (no such species),brimbank-trees-2019
 Angophora Angophora floribunda,Angophora,Apples,genus,atlas: genus only (no such species),brimbank-trees-2019
 Angophora Angophora hispida,Angophora,Apples,genus,atlas: genus only (no such species),brimbank-trees-2019
+Angophora bakeri,Angophora bakeri,Narrow-leaved Apple,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Angophora communis,Angophora,Apples,genus,atlas: genus only (no such species),brimbank-trees-2019
-Angophora costata,Angophora costata,Sydney Red Gum,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
-Angophora floribunda,Angophora floribunda,Rough-barked Apple,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees com-trees cos-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 yarra-trees-2019
-Angophora hispida,Angophora hispida,Dwarf Apple,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
+Angophora costata,Angophora costata,Sydney Red Gum,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
+Angophora crassifolia,Angophora bakeri,Narrow-leaved Apple,species,atlas exactMatch synonym; common name from BioNet,bionet-vegclass-pct-growthform
+Angophora euryphylla,Angophora costata,Sydney Red Gum,species,atlas exactMatch synonym,bionet-vegclass-pct-growthform
+Angophora floribunda,Angophora floribunda,Rough-barked Apple,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 casey-council-trees com-trees cos-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 yarra-trees-2019
+Angophora hispida,Angophora hispida,Dwarf Apple,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
+Angophora leiocarpa,Angophora leiocarpa,Rusty Gum,species,atlas exactMatch; common name from the Atlas,bionet-vegclass-pct-growthform
+Angophora robur,Angophora robur,Sandstone Rough-barked Apple,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Angophora sp.,Angophora,Apples,genus,atlas exactMatch,hobsons-bay-trees-2019
 Angophora species,Angophora,Apples,genus,atlas exactMatch,casey-council-trees
+Angophora subvelutina,Angophora subvelutina,Broad-leaved Apple,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Angophora woodsiana,Angophora woodsiana,Smudgee,species,atlas exactMatch; common name from the Atlas,bionet-vegclass-pct-growthform
 Apple,Malus,Apple,genus,councils pair it with the genus (132 of 132),casey-council-trees
 "Apple, Malus domestica",Malus domestica,Apple,species,atlas exactMatch (the botanical part),casey-council-trees
 Apricot,Prunus armeniaca,Apricot,species,councils pair it so (40 of 42),casey-council-trees
@@ -246,7 +273,7 @@ Araucaria bidwilli,Araucaria bidwillii,Bunya Pine,species,atlas exactMatch synon
 Araucaria bidwillii,Araucaria bidwillii,Bunya Pine,species,atlas exactMatch,com-trees cos-trees hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018
 Araucaria columnaris,Araucaria columnaris,Cook Pine,species,"gbif exact: in GBIF's backbone, not the Atlas",com-trees cos-trees port-phillip-trees-2022
 Araucaria cunninghamiana,Araucaria,Araucaria,genus,atlas: genus only (no such species),brimbank-trees-2019
-Araucaria cunninghamii,Araucaria cunninghamii,Hoop Pine,species,atlas exactMatch,com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
+Araucaria cunninghamii,Araucaria cunninghamii,Hoop Pine,species,atlas exactMatch,bionet-vegclass-pct-growthform com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Araucaria heterophyla,Araucaria heterophylla,Norfolk Island Pine,species,atlas fuzzyMatch,manningham-street-trees
 Araucaria heterophylla,Araucaria heterophylla,Norfolk Island Pine,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Araucaria hunsteinii,Araucaria hunsteinii,Klinki Pione,species,"gbif exact: in GBIF's backbone, not the Atlas",com-trees port-phillip-trees-2022
@@ -256,23 +283,29 @@ Arbutus menziesii,Arbutus menziesii,Madrone,species,"gbif exact: in GBIF's backb
 Arbutus sp.,Arbutus,Strawberry Tree,genus,atlas exactMatch,hobsons-bay-trees-2019
 Arbutus unedo,Arbutus unedo,Irish Strawberry Tree,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Arbutus x andrachnoides,Arbutus × andrachnoides,Hybrid Strawberry Tree,species,"gbif exact: in GBIF's backbone, not the Atlas",com-trees glen-eira-trees-2021 port-phillip-trees-2022
+Archidendron grandiflorum,Archidendron grandiflorum,Pink Lace Flower,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Archidendron hendersonii,Archidendron hendersonii,White Lace Flower,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Archidendron muellerianum,Archidendron muellerianum,Veiny Lace Flower,species,atlas exactMatch,bionet-vegclass-pct-growthform
 Archidendron mullerianum,Archidendron muellerianum,Veiny Lace Flower,species,atlas fuzzyMatch,cos-trees
 Archontopheonix cunninghamiana,Archontophoenix cunninghamiana,Bangalow Palm,species,atlas exactMatch (genus spelt Archontopheonix),port-phillip-trees-2022
 Archontophoenix,Archontophoenix,King Palm,genus,atlas exactMatch,brimbank-trees-2019
 Archontophoenix alexandrae,Archontophoenix alexandrae,Alexandra Palm,species,atlas exactMatch,com-trees cos-trees port-phillip-trees-2022
-Archontophoenix cunninghamiana,Archontophoenix cunninghamiana,Bangalow Palm,species,atlas exactMatch,com-trees cos-trees glen-eira-trees-2021 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018
+Archontophoenix cunninghamiana,Archontophoenix cunninghamiana,Bangalow Palm,species,atlas exactMatch,bionet-vegclass-pct-growthform com-trees cos-trees glen-eira-trees-2021 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018
 Archontophoenix sp.,Archontophoenix,King Palm,genus,atlas exactMatch,manningham-street-trees
 Arcontophoenix,Archontophoenix,King Palm,genus,atlas exactMatch (genus spelt Arcontophoenix),brimbank-trees-2019
 Argyle Apple,Eucalyptus cinerea,Argyle Apple,species,councils pair it so (49 of 49),casey-council-trees
-Argyrodendron actinophyllum,Argyrodendron actinophyllum,Black Booyong,species,atlas exactMatch,com-trees cos-trees
+Argyrodendron actinophyllum,Argyrodendron actinophyllum,Black Booyong,species,atlas exactMatch,bionet-vegclass-pct-growthform com-trees cos-trees
+Argyrodendron trifoliolatum,Argyrodendron trifoliolatum,Booyong,species,atlas exactMatch; common name from the Atlas,bionet-vegclass-pct-growthform
 Aristocrat Callery Pear,Pyrus calleryana,Callery Pear,species,"by hand, to a species",casey-council-trees
 Aristocrat Pear,Pyrus calleryana,Callery Pear,species,"by hand, to a species",casey-council-trees
 Aristrocrat Pear,Pyrus calleryana,Callery Pear,species,"by hand, to a species",casey-council-trees
+Arytera distylis,Arytera distylis,Twin-leaved Coogera,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Arytera divaricata,Arytera divaricata,Coogera,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Ash,Fraxinus,Ash,genus,councils pair it with the genus (127 of 129),casey-council-trees
 Atherosperma moschatum,Atherosperma moschatum,Black Sassafras,species,atlas exactMatch,com-trees
 Atlantic Cedar,Cedrus atlantica,Blue Atlas Cedar,species,councils pair it so (6 of 6),casey-council-trees
 Atlas Cedar,Cedrus atlantica,Blue Atlas Cedar,species,councils pair it so (26 of 26),casey-council-trees
-Auranticarpa rhombifolia,Auranticarpa rhombifolia,Diamond-leaf Pittosporum,species,atlas exactMatch,com-trees cos-trees
+Auranticarpa rhombifolia,Auranticarpa rhombifolia,Diamond-leaf Pittosporum,species,atlas exactMatch,bionet-vegclass-pct-growthform com-trees cos-trees
 Australian Frangipani,Hymenosporum flavum,Native Frangipani,species,councils pair it so (275 of 275),casey-council-trees
 Austrian Pine,Pinus nigra,Corsican Pine,species,councils pair it so (8 of 8),casey-council-trees
 Autumn Blaze,,,,unmatched,casey-council-trees
@@ -280,22 +313,25 @@ Autumn Blaze Lipstick Maple,,,,unmatched,casey-council-trees
 Autumn Blaze Maple,Acer,Maple,genus,councils pair it with the genus (551 of 553),casey-council-trees
 Autumn Glory,,,,unmatched,casey-council-trees
 Autumn Glory Plane,Platanus orientalis,Cyprus Plane,species,councils pair it so (65 of 65),casey-council-trees
+Avicennia marina,Avicennia marina,Grey Mangrove,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Azara microphylla,Azara microphylla,Azara,species,atlas exactMatch,port-phillip-trees-2022
 Baby Orange Flowering Gum,,,,unmatched,casey-council-trees
 Backhousia citriodora,Backhousia citriodora,Lemon Ironwood,species,atlas exactMatch,com-trees cos-trees manningham-street-trees
 Backhousia myrtifolia,Backhousia myrtifolia,Grey Myrtle,species,atlas exactMatch,com-trees cos-trees
 Baeckea virgata,Baeckea virgata,,species,"gbif exact: in GBIF's backbone, not the Atlas",brimbank-trees-2019
+Baloghia inophylla,Baloghia inophylla,Brush Bloodwood,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Bamboo,,,,unmatched,casey-council-trees
 Bambusa,Bambusa,Bamboos,genus,atlas exactMatch,brimbank-trees-2019
 Banksia,Banksia,Banksia,genus,atlas exactMatch,brimbank-trees-2019 hobsons-bay-trees-2019 yarra-trees-2019
+Banksia aemula,Banksia aemula,Wallum Banksia,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 BANKSIA ATTENUATA,Banksia attenuata,Coast Banksia,species,atlas exactMatch,geelong-trees
 Banksia ericifolia,Banksia ericifolia,Heath-leaved Banksia,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022
-Banksia integrifolia,Banksia integrifolia,Coast Banksia,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
+Banksia integrifolia,Banksia integrifolia,Coast Banksia,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Banksia integrifolia fastigiata 'Sentinel',Banksia integrifolia,Coast Banksia,species,atlas exactMatch,com-trees
 Banksia linariifolia,Banksia,Banksia,genus,atlas: genus only (no such species),brimbank-trees-2019
 Banksia marginata,Banksia marginata,Silver Banksia,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Banksia robur,Banksia robur,Swamp Broad-leaved Banksia,species,atlas exactMatch,cos-trees
-Banksia serrata,Banksia serrata,Saw Old-man Banksia,species,atlas exactMatch,brimbank-trees-2019 com-trees cos-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 yarra-trees-2019
+Banksia serrata,Banksia serrata,Saw Old-man Banksia,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 com-trees cos-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 yarra-trees-2019
 Banksia sp.,Banksia,Banksia,genus,atlas exactMatch,casey-council-trees com-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022
 Banksia species,Banksia,Banksia,genus,atlas exactMatch,casey-council-trees
 Banksia spinulosa,Banksia spinulosa,Hairpin Banksia,species,atlas exactMatch,com-trees hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022
@@ -306,6 +342,8 @@ Bay Laurel,Laurus nobilis,Bay Laurel,species,councils pair it so (75 of 75),case
 Bay Tree,Laurus nobilis,Bay Laurel,species,councils pair it so (55 of 55),casey-council-trees
 Bechtel Crab Apple,Malus ioensis,Prairie Crabapple,species,"by hand, to a species: in GBIF's backbone, not the Atlas",casey-council-trees
 Beech,,,,unmatched,casey-council-trees
+Beilschmiedia elliptica,Beilschmiedia elliptica,Grey Walnut,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Beilschmiedia obtusifolia,Beilschmiedia obtusifolia,Blush Walnut,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Betchel's Crab Apple,Malus ioensis,Prairie Crabapple,species,"by hand, to a species: in GBIF's backbone, not the Atlas",casey-council-trees
 Betula,Betula,Birch,genus,atlas exactMatch,brimbank-trees-2019
 Betula alba,Betula alba,European White Birch,species,atlas exactMatch,manningham-street-trees
@@ -344,6 +382,8 @@ Blue Atlas Cedar,Cedrus atlantica,Blue Atlas Cedar,species,councils pair it so (
 Blue Gum,Eucalyptus tereticornis,Forest Red Gum,species,atlas exactMatch synonym,casey-council-trees
 Blueberry Ash,Elaeocarpus reticulatus,Blueberry Ash,species,councils pair it so (379 of 379),casey-council-trees
 Boobialla,Myoporum insulare,Common Boobialla,species,councils pair it so (826 of 826),casey-council-trees
+Bosistoa pentacocca,Bosistoa pentacocca,Ferny-leaved Bosistoa,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Bosistoa transversa,Bosistoa transversa,Yellow Satinheart,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Bottle Brush,Callistemon,Bottlebrushes,genus,atlas exactMatch synonym,casey-council-trees
 Bottle Tree,Callistemon,Bottlebrushes,genus,atlas: genus only (its accepted genus),casey-council-trees
 Bottlebrush,Callistemon,Bottlebrushes,genus,councils pair it with the genus (725 of 729),casey-council-trees
@@ -352,13 +392,13 @@ Box Elder Cultivar,Acer negundo,Box-elder Maple,species,"by hand, to a species",
 Box Elder Maple,Acer negundo,Box-elder Maple,species,councils pair it so (102 of 102),casey-council-trees
 Bracelet Honey Myrtle,Melaleuca armillaris,Giant Honey Myrtle,species,councils pair it so (835 of 836),casey-council-trees
 Brachychiton,Brachychiton,Kurrajong,genus,atlas exactMatch,brimbank-trees-2019 yarra-trees-2019
-Brachychiton acerifolius,Brachychiton acerifolius,Illawarra Flame Tree,species,"edited by hand: common name Illawarra Flame Tree, the councils' Flame Tree names other trees too; the Atlas's, as Port Phillip, Wyndham and Geelong write it (was: atlas exactMatch)",brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
+Brachychiton acerifolius,Brachychiton acerifolius,Illawarra Flame Tree,species,"edited by hand: common name Illawarra Flame Tree, the councils' Flame Tree names other trees too; the Atlas's, as Port Phillip, Wyndham and Geelong write it (was: atlas exactMatch)",bionet-vegclass-pct-growthform brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Brachychiton bidwillii,Brachychiton bidwillii,Scrub Kurrajong,species,atlas exactMatch,com-trees
 Brachychiton bidwillii x B. discolor,Brachychiton,Kurrajong,genus,atlas exactMatch,com-trees
 Brachychiton Brachychiton acerifolius,Brachychiton,Unknown,genus,atlas: genus only (no such species),brimbank-trees-2019
 Brachychiton Brachychiton populneus,Brachychiton,Unknown,genus,atlas: genus only (no such species),brimbank-trees-2019
-Brachychiton discolor,Brachychiton discolor,Lacebark Tree,species,atlas exactMatch,brimbank-trees-2019 com-trees cos-trees geelong-trees port-phillip-trees-2022 yarra-trees-2019
-Brachychiton populneus,Brachychiton populneus,Kurrajong,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
+Brachychiton discolor,Brachychiton discolor,Lacebark Tree,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 com-trees cos-trees geelong-trees port-phillip-trees-2022 yarra-trees-2019
+Brachychiton populneus,Brachychiton populneus,Kurrajong,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Brachychiton populneus x acerifolious 'Bella Pink',Brachychiton,Kurrajong,genus,atlas exactMatch,com-trees
 Brachychiton populneus x acerifolius 'Bella Pink',Brachychiton,Kurrajong,genus,atlas exactMatch,yarra-trees-2019
 Brachychiton populneus x acerifolius 'Jerilderie Red',Brachychiton,Kurrajong,genus,atlas exactMatch,com-trees port-phillip-trees-2022 yarra-trees-2019
@@ -369,6 +409,7 @@ Brachychiton species,Brachychiton,Kurrajong,genus,atlas exactMatch,casey-council
 Brachychiton x roseus,Brachychiton × roseus,Unknown,species,"gbif exact: in GBIF's backbone, not the Atlas",com-trees
 Bradford Pear,Pyrus calleryana,Callery Pear,species,councils pair it so (97 of 97),casey-council-trees
 Brahea armata,Brahea armata,Mexican Blue Palm,species,atlas exactMatch,com-trees
+Bridelia exaltata,Bridelia exaltata,Brush Ironbark,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Bristle-tipped Oak,Quercus,Oak,genus,"by hand, to a genus",casey-council-trees
 Brittle Gum,Eucalyptus mannifera,Brittle Gum,species,councils pair it so (1830 of 1831),casey-council-trees
 Broad Leaf Paperbark,Melaleuca quinquenervia,Swamp Paperbark,species,"by hand, to a species",casey-council-trees
@@ -381,6 +422,7 @@ Brown Stringybark,,,,unmatched,casey-council-trees
 Brugmansia sp.,Brugmansia,Angel's Trumpet,genus,atlas exactMatch,wyndham-trees-2018
 Brugmansia suaveolens,Brugmansia suaveolens,Angel's Trumpet,species,atlas exactMatch,hobsons-bay-trees-2019
 Brugsmansia sanguienium,Brugmansia sanguinea,Angel Trumpet,species,atlas exactMatch (spelt as GBIF spells it),port-phillip-trees-2022
+Bruguiera gymnorhiza,Bruguiera gymnorhiza,Black Mangrove,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Brush Box,Lophostemon confertus,Brush Box,species,councils pair it so (2599 of 2599),casey-council-trees
 Brush Cherry,Syzygium australe,Scrub Cherry,species,councils pair it so (556 of 630),casey-council-trees
 Brush Cypress,Callitris macleayana,Stringybark Pine,species,atlas vernacularMatch,casey-council-trees
@@ -407,6 +449,7 @@ Buxus sempervirens,Buxus sempervirens,English Box,species,atlas exactMatch,brimb
 Cabbage Tree/ Palm,Livistona australis,Cabbage Tree Palm,species,atlas vernacularMatch,casey-council-trees
 Caesalpinia ferrea,Libidibia ferrea,Pau Ferro,species,atlas exactMatch synonym,cos-trees
 Cajeput Tree,Melaleuca,Tea-tree,genus,"by hand, to a genus",casey-council-trees
+Caldcluvia paniculosa,Ackama paniculosa,Soft Corkwood,species,atlas exactMatch synonym; common name from BioNet,bionet-vegclass-pct-growthform
 Callery Ornamental Pear,Pyrus calleryana,Callery Pear,species,"by hand, to a species",casey-council-trees
 Callery Pear,Pyrus calleryana,Callery Pear,species,councils pair it so (2795 of 2798),casey-council-trees
 Callicoma serratifolia,Callicoma serratifolia,Black Wattle,species,atlas exactMatch,cos-trees
@@ -440,20 +483,21 @@ Callistemon sieberi,Callistemon sieberi,River Bottlebrush,species,atlas exactMat
 Callistemon sp.,Callistemon,Bottlebrushes,genus,atlas exactMatch,brimbank-trees-2019 com-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018
 Callistemon species,Callistemon,Bottlebrushes,genus,atlas exactMatch,casey-council-trees
 Callistemon subulatus,Callistemon subulatus,Dwarf Bottlebrush,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees
-Callistemon viminalis,Callistemon viminalis,Weeping Bottlebrush,species,atlas exactMatch,brimbank-trees-2019 com-trees cos-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
+Callistemon viminalis,Callistemon viminalis,Weeping Bottlebrush,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 com-trees cos-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Callistemon viminalis 'Kings Park Special',Callistemon viminalis,Weeping Bottlebrush,species,atlas exactMatch,com-trees port-phillip-trees-2022
 Callistemon viminalis 'KPS',Callistemon viminalis,Weeping Bottlebrush,species,atlas exactMatch,port-phillip-trees-2022
 Callistemon viminalis cv,Callistemon viminalis,Weeping Bottlebrush,species,atlas exactMatch,brimbank-trees-2019
 Callistemon viminallis,Callistemon viminalis,Weeping Bottlebrush,species,atlas fuzzyMatch,casey-council-trees geelong-trees hobsons-bay-trees-2019
 Callitris,Callitris,Cypress-pine,genus,atlas exactMatch,hobsons-bay-trees-2019 yarra-trees-2019
 Callitris columellaris,Callitris columellaris,White Cypress,species,atlas exactMatch,brimbank-trees-2019 com-trees cos-trees manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018
-Callitris endlicheri,Callitris endlicheri,Black Cypress-pine,species,atlas exactMatch,com-trees
+Callitris endlicheri,Callitris endlicheri,Black Cypress-pine,species,atlas exactMatch,bionet-vegclass-pct-growthform com-trees
 Callitris glauca,Callitris glaucophylla,White Cypress-pine,species,atlas exactMatch synonym,hobsons-bay-trees-2019
-Callitris glaucophylla,Callitris glaucophylla,White Cypress-pine,species,atlas exactMatch,brimbank-trees-2019 wyndham-trees-2018
+Callitris glaucophylla,Callitris glaucophylla,White Cypress-pine,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 wyndham-trees-2018
 Callitris gracilis,Callitris gracilis,Slender Cypress-pine,species,atlas exactMatch,com-trees
+Callitris muelleri,Callitris muelleri,Cypress Pine,species,atlas exactMatch; common name from the Atlas,bionet-vegclass-pct-growthform
 Callitris preisii,Callitris preissii,White Pine,species,atlas exactMatch synonym,brimbank-trees-2019
 Callitris preissii,Callitris preissii,White Pine,species,atlas exactMatch,com-trees
-Callitris rhomboidea,Callitris rhomboidea,Port Jackson Pine,species,atlas exactMatch,brimbank-trees-2019 com-trees glen-eira-trees-2021
+Callitris rhomboidea,Callitris rhomboidea,Port Jackson Pine,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 com-trees glen-eira-trees-2021
 Callitris sargentii,Callitris,Cypress-pine,genus,atlas: genus only (no such species),brimbank-trees-2019
 Callitris sp.,Callitris,Cypress-pine,genus,atlas exactMatch,com-trees hobsons-bay-trees-2019 manningham-street-trees
 Callitris species,Callitris,Cypress-pine,genus,atlas exactMatch,casey-council-trees
@@ -476,6 +520,7 @@ Camellia sp.,Camellia,Camellia,genus,atlas exactMatch,manningham-street-trees
 CAMILLEA,,,,unmatched,geelong-trees
 CAMILLEA CAMILLEA,,,,unmatched,geelong-trees
 Camphor Laurel,Cinnamomum camphora,Camphor Laurel,species,councils pair it so (453 of 453),casey-council-trees
+Canarium australasicum,Canarium australasicum,Mango Bark,species,atlas exactMatch; common name from the Atlas,bionet-vegclass-pct-growthform
 Canary Island Date Palm,Phoenix canariensis,Canary Island Palm,species,councils pair it so (1862 of 1862),casey-council-trees
 Canary Island Pine,Pinus canariensis,Canary Island Pine,species,councils pair it so (233 of 233),casey-council-trees
 Canticleer Pear,Pyrus calleryana,Callery Pear,species,"by hand, to a species",casey-council-trees
@@ -492,6 +537,7 @@ Carpinus species,Carpinus,Hornbeam,genus,atlas exactMatch,casey-council-trees
 Carya illinoinensis,Carya illinoinensis,Pecan,species,"gbif exact: in GBIF's backbone, not the Atlas",com-trees
 Cassia brewsteri,Cassia brewsteri,Bean Tree,species,atlas exactMatch,com-trees
 Cassia fistula,Cassia fistula,Golden Shower,species,atlas exactMatch,cos-trees
+Cassia marksiana,Cassia marksiana,Cigar Cassia,species,atlas exactMatch; common name from the Atlas,bionet-vegclass-pct-growthform
 Cassia sp.,Cassia,Cassia,genus,atlas exactMatch,port-phillip-trees-2022
 Cassina aculeata,Cassinia aculeata,Dolly Bush,species,atlas fuzzyMatch,hobsons-bay-trees-2019
 Cassine crocea,Cassine,,genus,atlas: genus only (no such species),com-trees port-phillip-trees-2022
@@ -503,11 +549,13 @@ Castanea sativa,Castanea sativa,Sweet Chestnut,species,atlas exactMatch,brimbank
 Castanea sp.,Castanea,Chestnut,genus,atlas exactMatch,hobsons-bay-trees-2019
 Castaneopis sp.,Castanopsis,,genus,atlas exactMatch (genus spelt Castaneopis),port-phillip-trees-2022
 Castanopsis sclerophylla,Castanopsis sclerophylla,Unknown,species,"gbif exact: in GBIF's backbone, not the Atlas",com-trees
-Castanospermum australe,Castanospermum australe,Black Bean,species,atlas exactMatch,com-trees cos-trees
+Castanospermum australe,Castanospermum australe,Black Bean,species,atlas exactMatch,bionet-vegclass-pct-growthform com-trees cos-trees
+Castanospora alphandii,Castanospora alphandii,Brown Tamarind,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Casuarina,Casuarina,Oaks,genus,atlas exactMatch,brimbank-trees-2019 casey-council-trees hobsons-bay-trees-2019
-Casuarina cunninghamiana,Casuarina cunninghamiana,River She-oak,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees com-trees cos-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
+Casuarina cunninghamiana,Casuarina cunninghamiana,River She-oak,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 casey-council-trees com-trees cos-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Casuarina cunninghamii,Casuarina,Oaks,genus,atlas: genus only (no such species),hobsons-bay-trees-2019
-Casuarina glauca,Casuarina glauca,Swamp Oak,species,atlas exactMatch,brimbank-trees-2019 com-trees cos-trees hobsons-bay-trees-2019 wyndham-trees-2018
+Casuarina equisetifolia,Casuarina equisetifolia,Coastal She-oak,species,atlas exactMatch,bionet-vegclass-pct-growthform
+Casuarina glauca,Casuarina glauca,Swamp Oak,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 com-trees cos-trees hobsons-bay-trees-2019 wyndham-trees-2018
 Casuarina littoralis,Allocasuarina littoralis,Black Sheoak,species,atlas exactMatch synonym,brimbank-trees-2019 hobsons-bay-trees-2019
 Casuarina obesa,Casuarina obesa,Swamp Sheoak,species,atlas exactMatch,com-trees cos-trees
 Casuarina sargentii,Casuarina,Oaks,genus,atlas: genus only (no such species),brimbank-trees-2019
@@ -546,10 +594,12 @@ Ceiba speciose,Ceiba speciosa,Chorisia,species,atlas exactMatch (spelt as GBIF s
 Celtis australis,Celtis australis,European Nettle Tree,species,atlas exactMatch,brimbank-trees-2019 com-trees cos-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Celtis Celtis australis,Celtis,Hackberry,genus,atlas: genus only (no such species),brimbank-trees-2019
 Celtis occidentalis,Celtis occidentalis,North American Hackberry,species,atlas exactMatch,com-trees cos-trees geelong-trees glen-eira-trees-2021 port-phillip-trees-2022
+Celtis paniculata,Celtis paniculata,Native Celtis,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Celtis sinensis,Celtis sinensis,Japanese Hackberry,species,atlas exactMatch,cos-trees
 Celtis tournefortii,Celtis tournefortii,Oriental Hackberry,species,"gbif exact: in GBIF's backbone, not the Atlas",com-trees
 Ceratonia siliqua,Ceratonia siliqua,Carob,species,atlas exactMatch,brimbank-trees-2019 com-trees cos-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018
-Ceratopetalum gummiferum,Ceratopetalum gummiferum,Christmas Bush,species,atlas exactMatch,com-trees cos-trees manningham-street-trees
+Ceratopetalum apetalum,Ceratopetalum apetalum,Coachwood,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Ceratopetalum gummiferum,Ceratopetalum gummiferum,Christmas Bush,species,atlas exactMatch,bionet-vegclass-pct-growthform com-trees cos-trees manningham-street-trees
 Cercidiphyllum japonicum,Cercidiphyllum japonicum,Katsura Tree,species,"gbif exact: in GBIF's backbone, not the Atlas",port-phillip-trees-2022
 Cercis canadensis,Cercis canadensis,Forest Pansy,species,"gbif exact: in GBIF's backbone, not the Atlas",cos-trees manningham-street-trees wyndham-trees-2018 yarra-trees-2019
 Cercis canadensis 'Forest Pansy',Cercis canadensis,Forest Pansy,species,"gbif exact: in GBIF's backbone, not the Atlas",com-trees
@@ -590,8 +640,11 @@ Chrysanthemoides monilifera,Chrysanthemoides monilifera,Boneseed,species,atlas e
 Cimmaron,,,,unmatched,casey-council-trees
 Cimmaron Ash Cultivar,,,,unmatched,casey-council-trees
 Cinnamomum camphora,Cinnamomum camphora,Camphor Laurel,species,atlas exactMatch synonym,brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
+Cinnamomum oliveri,Cinnamomum oliveri,Oliver's Sassafras,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Cinnamomum virens,Cinnamomum virens,Red-barked Sassafras,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Citharexylum spinosum,Citharexylum spinosum,Fiddlewood,species,atlas exactMatch,cos-trees
 Citris sp.,Citrus,Oranges,genus,"by hand, to a genus",manningham-street-trees
+Citronella moorei,Citronella moorei,Churnwood,species,atlas exactMatch; common name from the Atlas,bionet-vegclass-pct-growthform
 Citrus,Citrus,Oranges,genus,atlas exactMatch,brimbank-trees-2019 hobsons-bay-trees-2019 port-phillip-trees-2022 yarra-trees-2019
 Citrus aurantiifolia,Citrus × aurantiifolia,Limau Asam,species,atlas exactMatch,com-trees
 Citrus australasica,Citrus australasica,Finger Lime,species,atlas exactMatch,com-trees
@@ -610,6 +663,8 @@ Citrus Xparadisi,Citrus × aurantium,Sour Orange,species,atlas canonicalMatch sy
 Citrus Xsoulangeana,Citrus,Oranges,genus,atlas: genus only (no such species),brimbank-trees-2019
 Claret Ash,Fraxinus,Ash,genus,councils pair it with the genus (1177 of 1179),casey-council-trees
 "Claret Ash, Fraxinus 'Raywood'",Fraxinus,Ash,genus,atlas exactMatch (the botanical part),casey-council-trees
+Cleistanthus cunninghamii,Cleistanthus cunninghamii,Cleistanthus,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Clerodendrum tomentosum,Clerodendrum tomentosum,Hairy Clerodendrum,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Coast Banksia,Banksia integrifolia,Coast Banksia,species,councils pair it so (313 of 313),casey-council-trees
 Coast Manna Gum,Eucalyptus viminalis,Ribbon Gum,species,atlas vernacularMatch,casey-council-trees
 Coast Tea Tree,Leptospermum laevigatum,Coast Tea-tree,species,atlas vernacularMatch,casey-council-trees
@@ -623,6 +678,7 @@ Coleonema pulchellum,Coleonema pulchellum,Pink Diosma,species,atlas exactMatch,b
 coleonema sp.,Coleonema,Confetti Bush,genus,atlas exactMatch,manningham-street-trees
 Combretum caffrum,Combretum caffrum,Bush Willow,species,"gbif exact: in GBIF's backbone, not the Atlas",glen-eira-trees-2021
 Combretum erythrophyllum,Combretum erythrophyllum,Bush Willow,species,"gbif exact: in GBIF's backbone, not the Atlas",cos-trees
+Commersonia bartramia,Commersonia bartramia,Brown Kurrajong,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Common Broom,Cytisus scoparius,English Broom,species,"by hand, to a species",casey-council-trees
 Common Fig,Ficus carica,Edible Fig,species,councils pair it so (36 of 36),casey-council-trees
 Common Juniper,Juniperus communis,Common Juniper,species,councils pair it so (30 of 30),casey-council-trees
@@ -669,24 +725,27 @@ Corymbia confertus,Corymbia,Bloodwoods,genus,atlas: genus only (no such species)
 Corymbia Corymbia citriodora,Corymbia,Bloodwoods,genus,atlas: genus only (no such species),brimbank-trees-2019
 Corymbia Corymbia ficifolia,Corymbia,Bloodwoods,genus,atlas: genus only (no such species),brimbank-trees-2019
 Corymbia Corymbia maculata,Corymbia,Bloodwoods,genus,atlas: genus only (no such species),brimbank-trees-2019
-Corymbia eximia,Corymbia eximia,Yellow Bloodwood,species,atlas exactMatch,brimbank-trees-2019 com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
+Corymbia eximia,Corymbia eximia,Yellow Bloodwood,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 CORYMBIA EXIMIA NANA,Corymbia eximia,Yellow Bloodwood,species,atlas exactMatch,com-trees geelong-trees
 Corymbia ficifolia,Corymbia ficifolia,Red-flowering Gum,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Corymbia ficifolia 'Grafted',Corymbia ficifolia,Red-flowering Gum,species,atlas exactMatch,manningham-street-trees wyndham-trees-2018 yarra-trees-2019
 Corymbia ficifolia 'Summer Red,Corymbia ficifolia,Red-flowering Gum,species,atlas exactMatch,glen-eira-trees-2021
 Corymbia ficifolia 'Wildfire',Corymbia ficifolia,Red-flowering Gum,species,atlas exactMatch,com-trees yarra-trees-2019
 Corymbia ficifolia Grafted,Corymbia ficifolia,Red-flowering Gum,species,atlas exactMatch,wyndham-trees-2018
-Corymbia gummifera,Corymbia gummifera,Red Bloodwood,species,atlas exactMatch,brimbank-trees-2019 com-trees cos-trees hobsons-bay-trees-2019
+Corymbia gummifera,Corymbia gummifera,Red Bloodwood,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 com-trees cos-trees hobsons-bay-trees-2019
 Corymbia gummiferum,Corymbia gummifera,Red Bloodwood,species,atlas fuzzyMatch,manningham-street-trees
 Corymbia hispida,Corymbia,Bloodwoods,genus,atlas: genus only (no such species),hobsons-bay-trees-2019
 Corymbia hybrid,Corymbia,Bloodwoods,genus,atlas exactMatch,manningham-street-trees
-Corymbia maculata,Corymbia maculata,Spotted Gum,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
+Corymbia intermedia,Corymbia intermedia,Pink Bloodwood,species,atlas exactMatch,bionet-vegclass-pct-growthform
+Corymbia maculata,Corymbia maculata,Spotted Gum,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Corymbia maculata 'Little Mac',Corymbia maculata,Spotted Gum,species,atlas exactMatch,port-phillip-trees-2022
 Corymbia sargentii,Corymbia,Bloodwoods,genus,atlas: genus only (no such species),brimbank-trees-2019
 Corymbia sp.,Corymbia,Bloodwoods,genus,atlas exactMatch,glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees
 Corymbia species,Corymbia,Bloodwoods,genus,atlas exactMatch,manningham-street-trees
 Corymbia terminalis,Corymbia terminalis,Northern Bloodwood,species,atlas exactMatch,hobsons-bay-trees-2019
+Corymbia tessellaris,Corymbia tessellaris,Carbeen,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Corymbia torelliana,Corymbia torelliana,Cadaghi,species,atlas exactMatch,com-trees
+Corymbia trachyphloia,Corymbia trachyphloia,White Bloodwood,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Corymbia variegata,Corymbia citriodora,Lemon-scented Gum,species,atlas exactMatch synonym,cos-trees
 Corynocarpus laevigatus,Corynocarpus laevigatus,Karaka,species,atlas exactMatch,com-trees glen-eira-trees-2021 hobsons-bay-trees-2019 port-phillip-trees-2022
 Cotinus coggygria,Cotinus coggygria,Smoke Bush,species,"gbif exact: in GBIF's backbone, not the Atlas",brimbank-trees-2019 cos-trees manningham-street-trees
@@ -715,14 +774,22 @@ Crepe Myrtle,Lagerstroemia indica,Crepe Myrtle,species,councils pair it so (2004
 Crepe Myrtle Cultivar,Lagerstroemia,Crepe Myrtle,genus,"by hand, to a genus",casey-council-trees
 Crimson Bottle Brush,Callistemon citrinus,Crimson Bottlebrush,species,atlas vernacularMatch,casey-council-trees
 Crimson Bottlebrush,Callistemon citrinus,Crimson Bottlebrush,species,atlas vernacularMatch,casey-council-trees
-Cryptocarya triplinervis,Cryptocarya triplinervis,Three-veined Cryptocarya,species,atlas exactMatch,glen-eira-trees-2021
+Croton insularis,Croton insularis,Silver Croton,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Cryptocarya erythroxylon,Cryptocarya erythroxylon,Pigeonberry Ash,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Cryptocarya foetida,Cryptocarya foetida,Stinking Cryptocarya,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Cryptocarya glaucescens,Cryptocarya glaucescens,Jackwood,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Cryptocarya microneura,Cryptocarya microneura,Murrogun,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Cryptocarya obovata,Cryptocarya obovata,Pepperberry,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Cryptocarya triplinervis,Cryptocarya triplinervis,Three-veined Cryptocarya,species,atlas exactMatch,bionet-vegclass-pct-growthform glen-eira-trees-2021
 Cryptomeria,Cryptomeria,Japanese Cedar,genus,atlas exactMatch,brimbank-trees-2019
 Cryptomeria japonica,Cryptomeria japonica,Japanese Cedar,species,atlas exactMatch,brimbank-trees-2019 glen-eira-trees-2021 manningham-street-trees
 Cryptomeria sp.,Cryptomeria,Japanese Cedar,genus,atlas exactMatch,hobsons-bay-trees-2019
 Cunninghamia lanceolata,Cunninghamia lanceolata,China Fir,species,atlas exactMatch,com-trees
 Cunonia capensis,Cunonia capensis,Butterknife Bush,species,atlas exactMatch,brimbank-trees-2019
-Cupaniopsis anacardioides,Cupaniopsis anacardioides,Tuckeroo,species,atlas exactMatch,brimbank-trees-2019 com-trees cos-trees manningham-street-trees port-phillip-trees-2022 yarra-trees-2019
+Cupaniopsis anacardioides,Cupaniopsis anacardioides,Tuckeroo,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 com-trees cos-trees manningham-street-trees port-phillip-trees-2022 yarra-trees-2019
 Cupaniopsis Cupaniopsis anacardioides,Cupaniopsis,,genus,atlas: genus only (no such species),brimbank-trees-2019
+Cupaniopsis flagelliformis,Cupaniopsis flagelliformis,Brown Tuckeroo,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Cupaniopsis parvifolia,Cupaniopsis parvifolia,Small-leaved Tuckeroo,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Cupresses funebris,Cupressus funebris,Chinese Weeping Cypress,species,"gbif exact: in GBIF's backbone, not the Atlas",com-trees
 Cupressocyparis leylandii,Cupressus,Cypress,genus,atlas: genus only (its accepted genus),hobsons-bay-trees-2019 port-phillip-trees-2022
 Cupressocyparis sempervirens,Cupressus sempervirens,Pencil Pine,species,atlas canonicalMatch under the accepted genus,hobsons-bay-trees-2019
@@ -764,6 +831,7 @@ Cupressus × leylandii,Cupressus × leylandii,Leyland Cypress,species,"gbif exac
 Cussonia spicata,Cussonia spicata,Cussonia,species,"gbif exact: in GBIF's backbone, not the Atlas",glen-eira-trees-2021 port-phillip-trees-2022 wyndham-trees-2018
 Cut Leaf Birch,Betula pendula,Silver Birch,species,"by hand, to a species",casey-council-trees
 Cyathea cooperi,Cyathea cooperi,Straw Tree-fern,species,atlas exactMatch,cos-trees
+Cyclophyllum longipetalum,Cyclophyllum longipetalum,Coast Canthium,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Cydonia,Cydonia,Quince,genus,atlas exactMatch,brimbank-trees-2019
 Cydonia oblonga,Cydonia oblonga,Quince,species,atlas exactMatch,brimbank-trees-2019 com-trees
 Cydonia sp.,Cydonia,Quince,genus,atlas exactMatch,manningham-street-trees
@@ -775,14 +843,25 @@ Cytisus scoparius,Cytisus scoparius,English Broom,species,atlas exactMatch,com-t
 Cytisus sp.,Cytisus,Broom,genus,atlas exactMatch,hobsons-bay-trees-2019
 Daimyo Oak,Quercus dentata,Daimyo Oak,species,"councils pair it so (11 of 11): in GBIF's backbone, not the Atlas",casey-council-trees
 Dais cotinifolia,Dais cotinifolia,Pompon Tree,species,"gbif exact: in GBIF's backbone, not the Atlas",brimbank-trees-2019 glen-eira-trees-2021 port-phillip-trees-2022
+Daphnandra apatela,Daphnandra apatela,Yellow Wood,species,atlas exactMatch; common name from the Atlas,bionet-vegclass-pct-growthform
+Daphnandra melasmena,Daphnandra melasmena,Black-leaved Socketwood,species,atlas exactMatch; common name from the Atlas,bionet-vegclass-pct-growthform
+Daphnandra micrantha,Daphnandra micrantha,Sassafras,species,atlas exactMatch; common name from the Atlas,bionet-vegclass-pct-growthform
+Daphnandra tenuipes,Daphnandra tenuipes,Red-flowered Socketwood,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Daphne,Daphne,Daphne,genus,atlas exactMatch,brimbank-trees-2019
 Date Palm,Phoenix,Date Palm,genus,atlas vernacularMatch,casey-council-trees
+Davidsonia jerseyana,Davidsonia jerseyana,Davidson's Plum,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Deane's Wattle,Acacia deanei,Deane's Wattle,species,atlas vernacularMatch,casey-council-trees
+Dendrocnide excelsa,Dendrocnide excelsa,Giant Stinging Tree,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Dendrocnide photinophylla,Dendrocnide photinophylla,Shiny-leaved Stinging Tree,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Denhamia bilocularis,Denhamia bilocularis,,species,atlas exactMatch,bionet-vegclass-pct-growthform
 Deodar Cedar,Cedrus deodara,Deodar Cedar,species,councils pair it so (30 of 30),casey-council-trees
 Desert Ash,Fraxinus angustifolia,Desert Ash,species,councils pair it so (2596 of 2596),casey-council-trees
+Diospyros fasciculosa,Diospyros fasciculosa,Grey Ebony,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Diospyros kaki,Diospyros kaki,Persimmon,species,atlas exactMatch,brimbank-trees-2019 port-phillip-trees-2022
+Diospyros mabacea,Diospyros mabacea,Red-fruited Ebony,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Diospyros pentamera,Diospyros pentamera,Myrtle Ebony,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Diospyros whyteana,Diospyros whyteana,African Snow-drop,species,atlas exactMatch,port-phillip-trees-2022
-Diploglottis australis,Diploglottis australis,Native Tamarind,species,atlas exactMatch,com-trees
+Diploglottis australis,Diploglottis australis,Native Tamarind,species,atlas exactMatch,bionet-vegclass-pct-growthform com-trees
 Diploglottis campbellii,Diploglottis campbellii,Small-leaved Tamarind,species,atlas exactMatch,com-trees
 Diploglottis cunninghamii,Diploglottis australis,Native Tamarind,species,atlas exactMatch synonym,com-trees
 Dodonaea sp.,Dodonaea,Hopbush,genus,atlas exactMatch,hobsons-bay-trees-2019
@@ -793,6 +872,7 @@ Dodonaea viscosa subsp. spatulata,Dodonaea viscosa,Sticky Hop-bush,species,atlas
 Dodonea viscosa,Dodonaea viscosa,Sticky Hop-bush,species,atlas exactMatch (genus spelt Dodonea),brimbank-trees-2019
 Dodonea viscosa 'Purpurea',Dodonaea viscosa,Sticky Hop-bush,species,atlas exactMatch (genus spelt Dodonea),com-trees
 Dombeya tiliacea,Dombeya tiliacea,,species,"gbif exact: in GBIF's backbone, not the Atlas",port-phillip-trees-2022
+Doryphora sassafras,Doryphora sassafras,Sassafras,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Double Rose Cherryplum,Prunus × blireana,Purple-Leaved Plum,species,"by hand, to a species: in GBIF's backbone, not the Atlas",casey-council-trees
 Double-rose Cherry Plum,Prunus × blireana,Purple-Leaved Plum,species,"councils pair it so (36 of 36): in GBIF's backbone, not the Atlas",casey-council-trees
 Dracaena draco,Dracaena draco,Canary Islands Dragon Tree,species,atlas exactMatch,brimbank-trees-2019 com-trees cos-trees port-phillip-trees-2022
@@ -800,7 +880,7 @@ Drooping She Oak,Allocasuarina verticillata,Drooping Sheoak,species,councils pai
 Drooping She-oak,Allocasuarina verticillata,Drooping Sheoak,species,councils pair it so (1961 of 1961),casey-council-trees
 Drooping Sheoak,Allocasuarina verticillata,Drooping Sheoak,species,councils pair it so (3694 of 3695),casey-council-trees
 Dryandra,Banksia,Banksia,genus,atlas exactMatch synonym,brimbank-trees-2019
-Drypetes deplanchei,Drypetes deplanchei,Yellow Tulipwood,species,atlas exactMatch,cos-trees
+Drypetes deplanchei,Drypetes deplanchei,Yellow Tulipwood,species,atlas exactMatch,bionet-vegclass-pct-growthform cos-trees
 Duranta,Duranta,,genus,atlas exactMatch,brimbank-trees-2019
 Duranta erecta,Duranta erecta,Sky Flower,species,atlas exactMatch,hobsons-bay-trees-2019
 Duranta repens,Duranta erecta,Sky Flower,species,atlas exactMatch synonym,brimbank-trees-2019
@@ -816,16 +896,32 @@ Dwarf Yellow Gum,Eucalyptus leucoxylon,Yellow Gum,species,councils pair it so (4
 Dypsis decaryi,Dypsis decaryi,Triangle Palm,species,"gbif exact: in GBIF's backbone, not the Atlas",cos-trees
 Dypsis lutescens,Dypsis lutescens,Golden Cane Palm,species,"gbif exact: in GBIF's backbone, not the Atlas",cos-trees
 Dysloxyum fraserinum,,,,unmatched,port-phillip-trees-2022
-Elaeocarpus eumundi,Elaeocarpus eumundi,Eumundi Quandong,species,atlas exactMatch,com-trees yarra-trees-2019
+Dysoxylum fraserianum,Dysoxylum fraserianum,Rosewood,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Dysoxylum mollissimum,Dysoxylum mollissimum,Red Bean,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Dysoxylum rufum,Dysoxylum rufum,Hairy Rosewood,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Ehretia acuminata,Ehretia acuminata,Koda,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Elaeocarpus eumundi,Elaeocarpus eumundi,Eumundi Quandong,species,atlas exactMatch,bionet-vegclass-pct-growthform com-trees yarra-trees-2019
 Elaeocarpus eumundii,Elaeocarpus eumundi,Eumundi Quandong,species,atlas exactMatch synonym,cos-trees
-Elaeocarpus obovatus,Elaeocarpus obovatus,Hard Quandong,species,atlas exactMatch,com-trees
+Elaeocarpus grandis,Elaeocarpus grandis,Blue Quandong,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Elaeocarpus kirtonii,Elaeocarpus kirtonii,Silver Quandong,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Elaeocarpus obovatus,Elaeocarpus obovatus,Hard Quandong,species,atlas exactMatch,bionet-vegclass-pct-growthform com-trees
 Elaeocarpus reticulatus,Elaeocarpus reticulatus,Blueberry Ash,species,atlas exactMatch,brimbank-trees-2019 com-trees cos-trees hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018
 Elaeocarpus reticulatus 'Prima Donna',Elaeocarpus reticulatus,Blueberry Ash,species,atlas exactMatch,com-trees
 Elaeodendron croceum,Elaeodendron croceum,-,species,"gbif exact: in GBIF's backbone, not the Atlas",com-trees port-phillip-trees-2022
+Elattostachys nervosa,Elattostachys nervosa,Beetroot Tree,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Elm,Ulmus,Elm,genus,councils pair it with the genus (105 of 106),casey-council-trees
 Elvin's Plum,Prunus cerasifera,Cherry-plum,species,"by hand, to a species",casey-council-trees
 "Emerald tree, Radermachera sinica",Radermachera sinica,Cai Dou Shu,species,atlas exactMatch (the botanical part),casey-council-trees
+Emmenosperma alphitonioides,Emmenosperma alphitonioides,Yellow Ash,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Empress Tree,Paulownia tomentosa,Princess Tree,species,"by hand, to a species",casey-council-trees
+Endiandra discolor,Endiandra discolor,Rose Walnut,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Endiandra floydii,Endiandra floydii,Crystal Creek Walnut,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Endiandra globosa,Endiandra globosa,Black Walnut,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Endiandra hayesii,Endiandra hayesii,Rusty Rose Walnut,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Endiandra microneura,Endiandra microneura,Noah's Walnut,species,atlas exactMatch; common name from the Atlas,bionet-vegclass-pct-growthform
+Endiandra muelleri,Endiandra muelleri,Green-leaved Rose Walnut,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Endiandra pubens,Endiandra pubens,Hairy Walnut,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Endiandra sieberi,Endiandra sieberi,Hard Corkwood,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 English Ash,Fraxinus excelsior,European Ash,species,councils pair it so (93 of 93),casey-council-trees
 English Elm,Ulmus procera,English Elm,species,councils pair it so (4545 of 5523),casey-council-trees
 English Hawthorn,Crataegus monogyna,Hawthorn,species,councils pair it so (4 of 5),casey-council-trees
@@ -848,41 +944,64 @@ Erythrina Xsykesii,Erythrina × sykesii,Thorny Coral Tree,species,atlas exactMat
 Escallonia bifida,Escallonia bifida,Escallonia,species,atlas exactMatch,glen-eira-trees-2021 port-phillip-trees-2022
 Eucalypt,Eucalyptus,Gum Trees,genus,"by hand, to a genus",casey-council-trees
 Eucalyptus,Eucalyptus,Gum Trees,genus,atlas exactMatch,brimbank-trees-2019 hobsons-bay-trees-2019 yarra-trees-2019
-Eucalyptus aggregata,Eucalyptus aggregata,Black Gum,species,atlas exactMatch,manningham-street-trees yarra-trees-2019
-Eucalyptus albens,Eucalyptus albens,White Box,species,atlas exactMatch,wyndham-trees-2018
+Eucalyptus acmenoides,Eucalyptus acmenoides,White Mahogany,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Eucalyptus agglomerata,Eucalyptus agglomerata,Blue-leaved Stringybark,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Eucalyptus aggregata,Eucalyptus aggregata,Black Gum,species,atlas exactMatch,bionet-vegclass-pct-growthform manningham-street-trees yarra-trees-2019
+Eucalyptus albens,Eucalyptus albens,White Box,species,atlas exactMatch,bionet-vegclass-pct-growthform wyndham-trees-2018
 Eucalyptus albopurpurea,Eucalyptus albopurpurea,Purple-flowered Mallee Box,species,atlas exactMatch,wyndham-trees-2018
-Eucalyptus amplifolia,Eucalyptus amplifolia,Cabbage Gum,species,atlas exactMatch,cos-trees
-Eucalyptus angophoroides,Eucalyptus angophoroides,Apple-topped Gum,species,atlas exactMatch,brimbank-trees-2019 com-trees
+Eucalyptus amplifolia,Eucalyptus amplifolia,Cabbage Gum,species,atlas exactMatch,bionet-vegclass-pct-growthform cos-trees
+Eucalyptus ancophila,Eucalyptus ancophila,,species,atlas exactMatch,bionet-vegclass-pct-growthform
+Eucalyptus angophoroides,Eucalyptus angophoroides,Apple-topped Gum,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 com-trees
 Eucalyptus annulata,Eucalyptus annulata,Open Fruited Mallee,species,atlas exactMatch,brimbank-trees-2019
+Eucalyptus apiculata,Eucalyptus apiculata,Narrow Leaved Mallee Ash,species,atlas exactMatch; common name from the Atlas,bionet-vegclass-pct-growthform
 Eucalyptus arcuata,Eucalyptus arcana,Carpenters Rocks Manna Gum,species,atlas exactMatch (spelt as GBIF spells it),brimbank-trees-2019
 Eucalyptus astringens,Eucalyptus astringens,Brown Mallet,species,atlas exactMatch,brimbank-trees-2019 com-trees hobsons-bay-trees-2019 manningham-street-trees wyndham-trees-2018
+Eucalyptus baileyana,Eucalyptus baileyana,Bailey's Stringybark,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Eucalyptus bakeri,Eucalyptus bakeri,Baker's Mallee,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Eucalyptus bancroftii,Eucalyptus bancroftii,Bancroft's Red Gum,species,atlas exactMatch,brimbank-trees-2019 com-trees manningham-street-trees wyndham-trees-2018 yarra-trees-2019
-Eucalyptus baueriana,Eucalyptus baueriana,Blue Box,species,atlas exactMatch,brimbank-trees-2019 com-trees hobsons-bay-trees-2019 wyndham-trees-2018 yarra-trees-2019
-Eucalyptus baxteri,Eucalyptus baxteri,Brown Stringybark,species,atlas exactMatch,brimbank-trees-2019
+Eucalyptus banksii,Eucalyptus banksii,Tenterfield Woollybutt,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Eucalyptus baueriana,Eucalyptus baueriana,Blue Box,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 com-trees hobsons-bay-trees-2019 wyndham-trees-2018 yarra-trees-2019
+Eucalyptus baxteri,Eucalyptus baxteri,Brown Stringybark,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019
 Eucalyptus behriana,Eucalyptus behriana,Broad-leaf Box,species,atlas exactMatch,brimbank-trees-2019 wyndham-trees-2018
+Eucalyptus bensonii,Eucalyptus bensonii,Benson's Stringybark,species,atlas exactMatch; common name from the Atlas,bionet-vegclass-pct-growthform
+Eucalyptus benthamii,Eucalyptus benthamii,Camden White Gum,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Eucalyptus beyeri,Eucalyptus × beyeri,Beyer's Ironbark,species,atlas exactMatch,brimbank-trees-2019
-Eucalyptus bicostata,Eucalyptus globulus,Tasmanian Blue Gum,species,atlas exactMatch synonym,brimbank-trees-2019 cos-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees wyndham-trees-2018
+Eucalyptus beyeriana,Eucalyptus beyeriana,,species,atlas exactMatch,bionet-vegclass-pct-growthform
+Eucalyptus bicostata,Eucalyptus globulus,Tasmanian Blue Gum,species,atlas exactMatch synonym,bionet-vegclass-pct-growthform brimbank-trees-2019 cos-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees wyndham-trees-2018
 Eucalyptus bigalerita,Eucalyptus bigalerita,Poplar Gum,species,atlas exactMatch,hobsons-bay-trees-2019
-Eucalyptus blakelyi,Eucalyptus blakelyi,Blakely's Red Gum,species,atlas exactMatch,brimbank-trees-2019 com-trees hobsons-bay-trees-2019 manningham-street-trees wyndham-trees-2018 yarra-trees-2019
-Eucalyptus bosistoana,Eucalyptus bosistoana,Coast Grey Box,species,atlas exactMatch,brimbank-trees-2019
-Eucalyptus botryoides,Eucalyptus botryoides,Southern Mahogany,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
+Eucalyptus biturbinata,Eucalyptus punctata,Grey Gum,species,atlas exactMatch synonym,bionet-vegclass-pct-growthform
+Eucalyptus blakelyi,Eucalyptus blakelyi,Blakely's Red Gum,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 com-trees hobsons-bay-trees-2019 manningham-street-trees wyndham-trees-2018 yarra-trees-2019
+Eucalyptus blaxlandii,Eucalyptus blaxlandii,Blaxland's Stringybark,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Eucalyptus bosistoana,Eucalyptus bosistoana,Coast Grey Box,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019
+Eucalyptus botryoides,Eucalyptus botryoides,Southern Mahogany,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
+Eucalyptus bridgesiana,Eucalyptus bridgesiana,Apple Box,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Eucalyptus brookeriana,Eucalyptus brookeriana,Brooker's Gum,species,atlas exactMatch,brimbank-trees-2019 com-trees
 Eucalyptus burdettiana,Eucalyptus burdettiana,Burdett Gum,species,atlas exactMatch,brimbank-trees-2019
+Eucalyptus burgessiana,Eucalyptus burgessiana,Faulconbridge Mallee Ash,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Eucalyptus caesia,Eucalyptus caesia,Gungurru,species,atlas exactMatch,brimbank-trees-2019 com-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018
 Eucalyptus caesia 'Silver Princess',Eucalyptus caesia,Gungurru,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees manningham-street-trees wyndham-trees-2018 yarra-trees-2019
 Eucalyptus caesia Silver Princess,Eucalyptus caesia,Gungurru,species,atlas exactMatch,wyndham-trees-2018
-Eucalyptus caleyi,Eucalyptus caleyi,Caleys Ironbark,species,atlas exactMatch,manningham-street-trees
+Eucalyptus caleyi,Eucalyptus caleyi,Caleys Ironbark,species,atlas exactMatch,bionet-vegclass-pct-growthform manningham-street-trees
+Eucalyptus caliginosa,Eucalyptus caliginosa,Broad-leaved Stringybark,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Eucalyptus calophylla,Corymbia calophylla,Marri,species,atlas exactMatch synonym,brimbank-trees-2019 com-trees
 Eucalyptus camaldulensis,Eucalyptus camaldulensis,Red Gum,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Eucalyptus camaldulensis var. obtusa,Eucalyptus camaldulensis,Red Gum,species,atlas exactMatch,manningham-street-trees
+Eucalyptus cameronii,Eucalyptus cameronii,Diehard Stringybark,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Eucalyptus camfieldii,Eucalyptus camfieldii,Camfield's Stringybark,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Eucalyptus campanulata,Eucalyptus campanulata,New England Blackbutt,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Eucalyptus campaspe,Eucalyptus campaspe,Silver Gimlet,species,atlas exactMatch,brimbank-trees-2019
+Eucalyptus camphora,Eucalyptus camphora,Broad-leaved Sally,species,atlas exactMatch,bionet-vegclass-pct-growthform
 Eucalyptus camphora subsp. humeana,Eucalyptus camphora,Broad-leaved Sally,species,atlas exactMatch,brimbank-trees-2019
+Eucalyptus canaliculata,Eucalyptus canaliculata,Large-fruited Grey Gum,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Eucalyptus cannonii,Eucalyptus macrorhyncha,Red Stringybark,species,atlas exactMatch synonym,bionet-vegclass-pct-growthform
+Eucalyptus capitellata,Eucalyptus capitellata,Brown Stringybark,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Eucalyptus carnea,Eucalyptus carnea,Thick-leaved Mahogany,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Eucalyptus ceffelacarpa,Eucalyptus,Gum Trees,genus,atlas: genus only (no such species),manningham-street-trees
 Eucalyptus cephalocarpa,Eucalyptus cephalocarpa,Mealy Stringybark,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees glen-eira-trees-2021 manningham-street-trees port-phillip-trees-2022 yarra-trees-2019
 Eucalyptus cernua,Eucalyptus cernua,Red-flowered Moort,species,atlas exactMatch,brimbank-trees-2019
 Eucalyptus chapmaniana,Eucalyptus chapmaniana,Bogong Gum,species,atlas exactMatch,com-trees
 Eucalyptus cinera,Eucalyptus cinerea,Argyle Apple,species,atlas exactMatch (spelt as GBIF spells it),manningham-street-trees
-Eucalyptus cinerea,Eucalyptus cinerea,Argyle Apple,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees com-trees cos-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018
+Eucalyptus cinerea,Eucalyptus cinerea,Argyle Apple,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 casey-council-trees com-trees cos-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018
 Eucalyptus citriodora,Corymbia citriodora,Lemon-scented Gum,species,atlas exactMatch synonym,brimbank-trees-2019 casey-council-trees hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022
 Eucalyptus cladocalix 'Nana',Eucalyptus cladocalyx,Sugar Gum,species,atlas fuzzyMatch,manningham-street-trees
 Eucalyptus cladocalyx,Eucalyptus cladocalyx,Sugar Gum,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
@@ -890,23 +1009,28 @@ Eucalyptus cladocalyx 'Nana',Eucalyptus cladocalyx,Sugar Gum,species,atlas exact
 Eucalyptus cladocalyx Nana,Eucalyptus cladocalyx,Sugar Gum,species,atlas exactMatch,wyndham-trees-2018
 Eucalyptus conferruminata,Eucalyptus conferruminata,Bald Island Marlock,species,atlas exactMatch,brimbank-trees-2019 com-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Eucalyptus conferuminata,Eucalyptus conferruminata,Bald Island Marlock,species,atlas fuzzyMatch,manningham-street-trees
+Eucalyptus consideniana,Eucalyptus consideniana,Yertchuk,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Eucalyptus cornuta,Eucalyptus cornuta,Yate,species,atlas exactMatch,brimbank-trees-2019 com-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees wyndham-trees-2018 yarra-trees-2019
 Eucalyptus cosmophylla,Eucalyptus cosmophylla,Cup Gum,species,atlas exactMatch,brimbank-trees-2019 wyndham-trees-2018 yarra-trees-2019
 Eucalyptus costata,Eucalyptus incrassata,Ridge-fruited Mallee,species,atlas exactMatch synonym,brimbank-trees-2019
-Eucalyptus crebra,Eucalyptus crebra,Narrow-leaved Red Ironbark,species,atlas exactMatch,cos-trees wyndham-trees-2018
+Eucalyptus crebra,Eucalyptus crebra,Narrow-leaved Red Ironbark,species,atlas exactMatch,bionet-vegclass-pct-growthform cos-trees wyndham-trees-2018
 Eucalyptus crenulata,Eucalyptus crenulata,Buxton Gum,species,atlas exactMatch,brimbank-trees-2019 com-trees geelong-trees hobsons-bay-trees-2019 manningham-street-trees wyndham-trees-2018
 Eucalyptus cuprea,Eucalyptus cuprea,Mallee Box,species,atlas exactMatch,brimbank-trees-2019
-Eucalyptus cypellocarpa,Eucalyptus cypellocarpa,Monkey Gum,species,atlas exactMatch,com-trees manningham-street-trees
+Eucalyptus cypellocarpa,Eucalyptus cypellocarpa,Monkey Gum,species,atlas exactMatch,bionet-vegclass-pct-growthform com-trees manningham-street-trees
+Eucalyptus dalrympleana,Eucalyptus dalrympleana,Mountain Gum,species,atlas exactMatch,bionet-vegclass-pct-growthform
 Eucalyptus dalrympleana subsp. dalrympleana,Eucalyptus dalrympleana,Mountain Gum,species,atlas exactMatch,manningham-street-trees
-Eucalyptus dealbata,Eucalyptus dealbata,Tumble-down Red Gum,species,atlas exactMatch,glen-eira-trees-2021
+Eucalyptus dawsonii,Eucalyptus dawsonii,Slaty Gum,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Eucalyptus dealbata,Eucalyptus dealbata,Tumble-down Red Gum,species,atlas exactMatch,bionet-vegclass-pct-growthform glen-eira-trees-2021
+Eucalyptus deanei,Eucalyptus deanei,Mountain Blue Gum,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Eucalyptus dielsii,Eucalyptus dielsii,Cap Fruited Mallee,species,atlas exactMatch,brimbank-trees-2019
 Eucalyptus diptera,Eucalyptus diptera,Bastard Gimlet,species,atlas exactMatch,brimbank-trees-2019
 Eucalyptus diptera?,Eucalyptus,Gum Trees,genus,atlas exactMatch,brimbank-trees-2019
 Eucalyptus diversicolor,Eucalyptus diversicolor,Karri,species,atlas exactMatch,com-trees
 Eucalyptus diversifolia,Eucalyptus diversifolia,Soap Mallee,species,atlas exactMatch,brimbank-trees-2019
-Eucalyptus dives,Eucalyptus dives,Broad-leaved Peppermint,species,atlas exactMatch,brimbank-trees-2019 hobsons-bay-trees-2019 manningham-street-trees
+Eucalyptus dives,Eucalyptus dives,Broad-leaved Peppermint,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 hobsons-bay-trees-2019 manningham-street-trees
 Eucalyptus dolichorhyncha,Eucalyptus dolichorhyncha,Fuchsia Gum,species,atlas exactMatch,manningham-street-trees
-Eucalyptus elata,Eucalyptus elata,River Peppermint,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees com-trees cos-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
+Eucalyptus elata,Eucalyptus elata,River Peppermint,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 casey-council-trees com-trees cos-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
+Eucalyptus elliptica,Eucalyptus elliptica,Bendemeer White Gum,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Eucalyptus eremophila,Eucalyptus eremophila,Horned Mallee,species,atlas exactMatch,brimbank-trees-2019 hobsons-bay-trees-2019
 Eucalyptus erythrocorys,Eucalyptus erythrocorys,Red-capped Gum,species,atlas exactMatch,brimbank-trees-2019 hobsons-bay-trees-2019 manningham-street-trees
 Eucalyptus erythronema,Eucalyptus erythronema,White Mallee,species,atlas exactMatch,brimbank-trees-2019 hobsons-bay-trees-2019
@@ -935,34 +1059,44 @@ Eucalyptus Eucalyptus serraensis,Eucalyptus,Gum Trees,genus,atlas: genus only (n
 Eucalyptus Eucalyptus sideroxylon,Eucalyptus,Gum Trees,genus,atlas: genus only (no such species),brimbank-trees-2019
 Eucalyptus Eucalyptus sideroxylon Rosea,Eucalyptus,Gum Trees,genus,atlas: genus only (no such species),brimbank-trees-2019
 Eucalyptus Eucalyptus torquata,Eucalyptus,Gum Trees,genus,atlas: genus only (no such species),brimbank-trees-2019
+Eucalyptus eugenioides,Eucalyptus eugenioides,Thin-leaved Stringybark,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Eucalyptus eximia,Corymbia eximia,Yellow Bloodwood,species,atlas exactMatch synonym,brimbank-trees-2019 hobsons-bay-trees-2019 port-phillip-trees-2022
 Eucalyptus extensa,Eucalyptus extensa,Yellow Mallet,species,atlas exactMatch,brimbank-trees-2019
 Eucalyptus fasciculosa,Eucalyptus fasciculosa,Pink Gum,species,atlas exactMatch,brimbank-trees-2019
-Eucalyptus fibrosa,Eucalyptus fibrosa,Red Ironbark,species,atlas exactMatch,com-trees cos-trees wyndham-trees-2018
+Eucalyptus fastigata,Eucalyptus fastigata,Brown Barrel,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Eucalyptus fergusonii,Eucalyptus paniculata,Grey Ironbark,species,atlas exactMatch synonym,bionet-vegclass-pct-growthform
+Eucalyptus fibrosa,Eucalyptus fibrosa,Red Ironbark,species,atlas exactMatch,bionet-vegclass-pct-growthform com-trees cos-trees wyndham-trees-2018
 Eucalyptus ficifolia,Corymbia ficifolia,Red-flowering Gum,species,atlas exactMatch synonym,brimbank-trees-2019 casey-council-trees cos-trees manningham-street-trees port-phillip-trees-2022
 Eucalyptus flavida,Eucalyptus flavida,Yellow Flowered Mallee,species,atlas exactMatch,brimbank-trees-2019
 Eucalyptus forrestiana,Eucalyptus forrestiana,Fuschia Gum,species,atlas exactMatch,brimbank-trees-2019 geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
+Eucalyptus fraxinoides,Eucalyptus fraxinoides,White Mountain Ash,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Eucalyptus froggattii,Eucalyptus froggattii,Kamarooka Mallee,species,atlas exactMatch,brimbank-trees-2019
 Eucalyptus gairdnerii,Eucalyptus gardneri,Blue Mallet,species,atlas exactMatch (spelt as GBIF spells it),hobsons-bay-trees-2019
 Eucalyptus gardneri,Eucalyptus gardneri,Blue Mallet,species,atlas exactMatch,brimbank-trees-2019 wyndham-trees-2018
 Eucalyptus gillii,Eucalyptus gillii,Curly Mallee,species,atlas exactMatch,brimbank-trees-2019
-Eucalyptus globoidea,Eucalyptus globoidea,White Stringybark,species,atlas exactMatch,manningham-street-trees
+Eucalyptus glaucina,Eucalyptus glaucina,Slaty Red Gum,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Eucalyptus globoidea,Eucalyptus globoidea,White Stringybark,species,atlas exactMatch,bionet-vegclass-pct-growthform manningham-street-trees
 Eucalyptus globulus,Eucalyptus globulus,Tasmanian Blue Gum,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Eucalyptus globulus 'Compacta',Eucalyptus globulus,Tasmanian Blue Gum,species,atlas exactMatch,brimbank-trees-2019 glen-eira-trees-2021
 Eucalyptus globulus ssp. Globulus,Eucalyptus globulus,Tasmanian Blue Gum,species,atlas exactMatch,wyndham-trees-2018
 Eucalyptus globulus subsp. maidenii,Eucalyptus globulus,Tasmanian Blue Gum,species,atlas exactMatch,com-trees
 Eucalyptus gomphocephala,Eucalyptus gomphocephala,Tuart,species,atlas exactMatch,brimbank-trees-2019 com-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees wyndham-trees-2018
-Eucalyptus goniocalyx,Eucalyptus goniocalyx,Bundy,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees com-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees wyndham-trees-2018 yarra-trees-2019
+Eucalyptus goniocalyx,Eucalyptus goniocalyx,Bundy,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 casey-council-trees com-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees wyndham-trees-2018 yarra-trees-2019
 Eucalyptus goniocarpa,Eucalyptus goniocarpa,,species,atlas exactMatch,brimbank-trees-2019
 Eucalyptus gonyocalyx,Eucalyptus goniocalyx,Bundy,species,atlas fuzzyMatch,manningham-street-trees
-Eucalyptus grandis,Eucalyptus grandis,Flooded Gum,species,atlas exactMatch,com-trees cos-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees
+Eucalyptus grandis,Eucalyptus grandis,Flooded Gum,species,atlas exactMatch,bionet-vegclass-pct-growthform com-trees cos-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees
+Eucalyptus gregsoniana,Eucalyptus gregsoniana,Wolgan Snow Gum,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Eucalyptus grossa,Eucalyptus grossa,Coarse Flowered Mallee,species,atlas exactMatch,brimbank-trees-2019
 Eucalyptus gummifera,Corymbia gummifera,Red Bloodwood,species,atlas exactMatch synonym,cos-trees
 Eucalyptus gunnii,Eucalyptus gunnii,Cider Gum,species,atlas exactMatch,brimbank-trees-2019 port-phillip-trees-2022
-Eucalyptus haemastoma,Eucalyptus haemastoma,Broad-leaved Scribbly Gum,species,atlas exactMatch,cos-trees wyndham-trees-2018
+Eucalyptus haemastoma,Eucalyptus haemastoma,Broad-leaved Scribbly Gum,species,atlas exactMatch,bionet-vegclass-pct-growthform cos-trees wyndham-trees-2018
+Eucalyptus hypostomatica,Eucalyptus hypostomatica,Pokolbin Box,species,atlas exactMatch; common name from the Atlas,bionet-vegclass-pct-growthform
+Eucalyptus imitans,Eucalyptus imitans,Illawarra Stringybark,species,atlas exactMatch; common name from the Atlas,bionet-vegclass-pct-growthform
 Eucalyptus incrassata,Eucalyptus incrassata,Ridge-fruited Mallee,species,atlas exactMatch,wyndham-trees-2018
 Eucalyptus kitsoniana,Eucalyptus kitsoniana,Bog Gum,species,atlas exactMatch,brimbank-trees-2019 com-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018
+Eucalyptus laevopinea,Eucalyptus laevopinea,Silver-top Stringybark,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Eucalyptus lansdowneana,Eucalyptus lansdowneana,Crimson Mallee,species,atlas exactMatch,brimbank-trees-2019
+Eucalyptus laophila,Eucalyptus apiculata,Narrow Leaved Mallee Ash,species,atlas exactMatch synonym; common name from the Atlas,bionet-vegclass-pct-growthform
 Eucalyptus largiflorens,Eucalyptus largiflorens,River Box,species,atlas exactMatch,wyndham-trees-2018
 EUCALYPTUS LEHMANII,Eucalyptus lehmannii,Bushy Yate,species,atlas fuzzyMatch,geelong-trees
 Eucalyptus lehmannii,Eucalyptus lehmannii,Bushy Yate,species,atlas exactMatch,brimbank-trees-2019 com-trees hobsons-bay-trees-2019 manningham-street-trees wyndham-trees-2018 yarra-trees-2019
@@ -987,38 +1121,47 @@ Eucalyptus leucoxylon subsp. Megalocarpa 'Rosea',Eucalyptus leucoxylon,Yellow Gu
 Eucalyptus leucoxylon subsp. Megalocarpa Rosea,Eucalyptus leucoxylon,Yellow Gum,species,atlas exactMatch,wyndham-trees-2018
 Eucalyptus leucoxylon var. rosea,Eucalyptus leucoxylon,Yellow Gum,species,atlas exactMatch,wyndham-trees-2018 yarra-trees-2019
 Eucalyptus leucoxylon-Dwarf,Eucalyptus leucoxylon,Yellow Gum,species,atlas exactMatch,glen-eira-trees-2021
+Eucalyptus ligustrina,Eucalyptus ligustrina,Privet-leaved Stringybark,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Eucalyptus linearis,Eucalyptus pulchella,Narrow-leaved Peppermint,species,atlas exactMatch synonym,manningham-street-trees
 Eucalyptus linearis pulchella,Eucalyptus pulchella,Narrow-leaved Peppermint,species,atlas exactMatch synonym,cos-trees
-Eucalyptus longifolia,Eucalyptus longifolia,Woollybutt,species,atlas exactMatch,brimbank-trees-2019 cos-trees wyndham-trees-2018
-Eucalyptus luehmanniana,Eucalyptus luehmanniana,Yellow Top Mallee Ash,species,atlas exactMatch,port-phillip-trees-2022
-Eucalyptus macarthurii,Eucalyptus macarthurii,Camden Woollybutt,species,atlas exactMatch,wyndham-trees-2018
+Eucalyptus longifolia,Eucalyptus longifolia,Woollybutt,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 cos-trees wyndham-trees-2018
+Eucalyptus luehmanniana,Eucalyptus luehmanniana,Yellow Top Mallee Ash,species,atlas exactMatch,bionet-vegclass-pct-growthform port-phillip-trees-2022
+Eucalyptus macarthurii,Eucalyptus macarthurii,Camden Woollybutt,species,atlas exactMatch,bionet-vegclass-pct-growthform wyndham-trees-2018
 Eucalyptus macranda,Eucalyptus macrandra,Flowering Marlock,species,atlas exactMatch (spelt as GBIF spells it),glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees
 Eucalyptus macrandra,Eucalyptus macrandra,Flowering Marlock,species,atlas exactMatch,brimbank-trees-2019 com-trees hobsons-bay-trees-2019 manningham-street-trees wyndham-trees-2018 yarra-trees-2019
 Eucalyptus macrocarpa,Eucalyptus macrocarpa,Blue Bush,species,atlas exactMatch,com-trees manningham-street-trees wyndham-trees-2018
-Eucalyptus macrorhyncha,Eucalyptus macrorhyncha,Red Stringybark,species,atlas exactMatch,brimbank-trees-2019 cos-trees hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022
+Eucalyptus macrorhyncha,Eucalyptus macrorhyncha,Red Stringybark,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 cos-trees hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022
 Eucalyptus maculata,Corymbia maculata,Spotted Gum,species,atlas exactMatch synonym,brimbank-trees-2019 casey-council-trees manningham-street-trees port-phillip-trees-2022
-Eucalyptus maidenii,Eucalyptus globulus,Tasmanian Blue Gum,species,atlas exactMatch synonym,brimbank-trees-2019 cos-trees
-Eucalyptus mannifera,Eucalyptus mannifera,Brittle Gum,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
+Eucalyptus maidenii,Eucalyptus globulus,Tasmanian Blue Gum,species,atlas exactMatch synonym,bionet-vegclass-pct-growthform brimbank-trees-2019 cos-trees
+Eucalyptus malacoxylon,Eucalyptus malacoxylon,Moonbi Apple Box,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Eucalyptus mannifera,Eucalyptus mannifera,Brittle Gum,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Eucalyptus mannifera 'Little Spotty',Eucalyptus mannifera,Brittle Gum,species,atlas exactMatch,brimbank-trees-2019 port-phillip-trees-2022
 Eucalyptus mannifera little sp,Eucalyptus mannifera,Brittle Gum,species,atlas exactMatch,brimbank-trees-2019
 Eucalyptus mannifera Ltle Spot,Eucalyptus mannifera,Brittle Gum,species,atlas exactMatch,glen-eira-trees-2021
 Eucalyptus megacarpa,Eucalyptus megacarpa,Bullich,species,atlas exactMatch,wyndham-trees-2018
 Eucalyptus megacornuta,Eucalyptus megacornuta,Warted Yate,species,atlas exactMatch,brimbank-trees-2019 com-trees hobsons-bay-trees-2019 manningham-street-trees wyndham-trees-2018
-Eucalyptus melliodora,Eucalyptus melliodora,Yellow Box,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
+Eucalyptus melanophloia,Eucalyptus melanophloia,Silver-leaved Ironbark,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Eucalyptus melliodora,Eucalyptus melliodora,Yellow Box,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
+Eucalyptus michaeliana,Eucalyptus michaeliana,Brittle Gum,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Eucalyptus micorcorys,Eucalyptus microcorys,Tallowwood,species,atlas exactMatch (spelt as GBIF spells it),glen-eira-trees-2021
-Eucalyptus microcarpa,Eucalyptus microcarpa,Grey Box,species,atlas exactMatch,brimbank-trees-2019 com-trees cos-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees wyndham-trees-2018 yarra-trees-2019
-Eucalyptus microcorys,Eucalyptus microcorys,Tallowwood,species,atlas exactMatch,brimbank-trees-2019 com-trees cos-trees manningham-street-trees wyndham-trees-2018 yarra-trees-2019
+Eucalyptus microcarpa,Eucalyptus microcarpa,Grey Box,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 com-trees cos-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees wyndham-trees-2018 yarra-trees-2019
+Eucalyptus microcorys,Eucalyptus microcorys,Tallowwood,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 com-trees cos-trees manningham-street-trees wyndham-trees-2018 yarra-trees-2019
 Eucalyptus mimica subsp. continens,Eucalyptus mimica,,species,atlas exactMatch,brimbank-trees-2019
-Eucalyptus moluccana,Eucalyptus moluccana,Gum-topped Box,species,atlas exactMatch,com-trees
-Eucalyptus muelleriana,Eucalyptus muelleriana,Yellow Stringybark,species,atlas exactMatch,brimbank-trees-2019 com-trees manningham-street-trees
+Eucalyptus moluccana,Eucalyptus moluccana,Gum-topped Box,species,atlas exactMatch,bionet-vegclass-pct-growthform com-trees
+Eucalyptus muelleriana,Eucalyptus muelleriana,Yellow Stringybark,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 com-trees manningham-street-trees
+Eucalyptus multicaulis,Eucalyptus multicaulis,Whipstick Ash,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Eucalyptus newbeyi,Eucalyptus newbeyi,Beaufort Inlet Yate,species,atlas exactMatch,brimbank-trees-2019 hobsons-bay-trees-2019
-Eucalyptus nicholii,Eucalyptus nicholii,Narrow-leaved Black Peppermint,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
+Eucalyptus nicholii,Eucalyptus nicholii,Narrow-leaved Black Peppermint,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Eucalyptus nicholli,Eucalyptus nicholii,Narrow-leaved Black Peppermint,species,atlas fuzzyMatch,manningham-street-trees
 Eucalyptus Nichollii,Eucalyptus nicholii,Narrow-leaved Black Peppermint,species,atlas fuzzyMatch,brimbank-trees-2019
-Eucalyptus nortonii,Eucalyptus nortonii,Large-flowered Bundy,species,atlas exactMatch,brimbank-trees-2019 manningham-street-trees
+Eucalyptus nobilis,Eucalyptus nobilis,Forest Ribbon Gum,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Eucalyptus nortonii,Eucalyptus nortonii,Large-flowered Bundy,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 manningham-street-trees
+Eucalyptus notabilis,Eucalyptus notabilis,Mountain Mahogany,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Eucalyptus nova-anglica,Eucalyptus nova-anglica,New England Peppermint,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Eucalyptus nutans,Eucalyptus nutans,Red-flowered Moort,species,atlas exactMatch,brimbank-trees-2019
 Eucalyptus obconica,Eucalyptus obconica,Messmate Stringybark,species,atlas exactMatch,yarra-trees-2019
-Eucalyptus obliqua,Eucalyptus obliqua,Messmate Stringybark,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees com-trees cos-trees hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022
+Eucalyptus obliqua,Eucalyptus obliqua,Messmate Stringybark,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 casey-council-trees com-trees cos-trees hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022
+Eucalyptus oblonga,Eucalyptus oblonga,Stringybark,species,bionet: its current name (the Atlas has it only as a pro parte synonym of Eucalyptus globoidea); common name from BioNet,bionet-vegclass-pct-growthform
 Eucalyptus occidentalis,Eucalyptus occidentalis,Swamp Yate,species,atlas exactMatch,brimbank-trees-2019 com-trees glen-eira-trees-2021 hobsons-bay-trees-2019 wyndham-trees-2018 yarra-trees-2019
 Eucalyptus oldfieldii,Eucalyptus oldfieldii,Oldfields Mallee,species,atlas exactMatch,brimbank-trees-2019
 Eucalyptus oleosa,Eucalyptus oleosa,Oil Mallee,species,atlas exactMatch,brimbank-trees-2019 wyndham-trees-2018
@@ -1026,10 +1169,12 @@ Eucalyptus olivacea,Eucalyptus macrandra,Flowering Marlock,species,atlas exactMa
 Eucalyptus olivacea 'Summer Scentsation',Eucalyptus macrandra,Flowering Marlock,species,atlas exactMatch synonym,yarra-trees-2019
 EUCALYPTUS OLIVACEAE,Eucalyptus,Gum Trees,genus,atlas: genus only (no such species),geelong-trees
 Eucalyptus orbifolia,Eucalyptus orbifolia,Disc Leaf Mallee,species,atlas exactMatch,brimbank-trees-2019
-Eucalyptus ovata,Eucalyptus ovata,Swamp Gum,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees com-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
+Eucalyptus oreades,Eucalyptus oreades,Blue Mountains Ash,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Eucalyptus ovata,Eucalyptus ovata,Swamp Gum,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 casey-council-trees com-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Eucalyptus ovata subsp. ovata,Eucalyptus ovata,Swamp Gum,species,atlas exactMatch,com-trees
-Eucalyptus paniculata,Eucalyptus paniculata,Grey Ironbark,species,atlas exactMatch,cos-trees
-Eucalyptus pauciflora,Eucalyptus pauciflora,White Sally,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees com-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees wyndham-trees-2018 yarra-trees-2019
+Eucalyptus paniculata,Eucalyptus paniculata,Grey Ironbark,species,atlas exactMatch,bionet-vegclass-pct-growthform cos-trees
+Eucalyptus parramattensis,Eucalyptus parramattensis,Parramatta Red Gum,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Eucalyptus pauciflora,Eucalyptus pauciflora,White Sally,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 casey-council-trees com-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees wyndham-trees-2018 yarra-trees-2019
 Eucalyptus pauciflora 'Little Snowman',Eucalyptus pauciflora,White Sally,species,atlas exactMatch,yarra-trees-2019
 Eucalyptus pauciflora subsp pa,Eucalyptus pauciflora,White Sally,species,atlas exactMatch,brimbank-trees-2019
 Eucalyptus pauciflora subsp paucif,Eucalyptus pauciflora,White Sally,species,atlas exactMatch,casey-council-trees port-phillip-trees-2022
@@ -1037,68 +1182,86 @@ Eucalyptus pauciflora subsp. parvifructa,Eucalyptus pauciflora,White Sally,speci
 Eucalyptus pauciflora subsp. pauciflora,Eucalyptus pauciflora,White Sally,species,atlas exactMatch,com-trees port-phillip-trees-2022
 Eucalyptus pennsylvanica,Eucalyptus,Gum Trees,genus,atlas: genus only (no such species),brimbank-trees-2019
 Eucalyptus perriniana,Eucalyptus perriniana,Spinning Gum,species,atlas exactMatch,brimbank-trees-2019
-Eucalyptus pilularis,Eucalyptus pilularis,Blackbutt,species,atlas exactMatch,cos-trees
-Eucalyptus piperita,Eucalyptus piperita,Sydney Peppermint,species,atlas exactMatch,cos-trees
+Eucalyptus pilularis,Eucalyptus pilularis,Blackbutt,species,atlas exactMatch,bionet-vegclass-pct-growthform cos-trees
+Eucalyptus piperita,Eucalyptus piperita,Sydney Peppermint,species,atlas exactMatch,bionet-vegclass-pct-growthform cos-trees
+Eucalyptus planchoniana,Eucalyptus planchoniana,Bastard Tallowwood,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Eucalyptus platypus,Eucalyptus platypus,Moort,species,atlas exactMatch,brimbank-trees-2019 com-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees wyndham-trees-2018 yarra-trees-2019
 Eucalyptus platypus var. heterophylla,Eucalyptus platypus,Moort,species,atlas exactMatch,brimbank-trees-2019
-Eucalyptus polyanthemos,Eucalyptus polyanthemos,Red Box,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees com-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
+Eucalyptus polyanthemos,Eucalyptus polyanthemos,Red Box,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 casey-council-trees com-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Eucalyptus polybractea,Eucalyptus polybractea,Flinders Ranges Box,species,atlas exactMatch,brimbank-trees-2019
 Eucalyptus populnea,Eucalyptus populnea,Poplar Box,species,atlas exactMatch,glen-eira-trees-2021
-Eucalyptus prava,Eucalyptus prava,Orange Gum,species,atlas exactMatch,manningham-street-trees wyndham-trees-2018 yarra-trees-2019
+Eucalyptus praecox,Eucalyptus mannifera,Brittle Gum,species,atlas exactMatch synonym,bionet-vegclass-pct-growthform
+Eucalyptus prava,Eucalyptus prava,Orange Gum,species,atlas exactMatch,bionet-vegclass-pct-growthform manningham-street-trees wyndham-trees-2018 yarra-trees-2019
 Eucalyptus preissiana,Eucalyptus preissiana,Stirling Range Mallee,species,atlas exactMatch,brimbank-trees-2019 manningham-street-trees
-Eucalyptus propinqua,Eucalyptus propinqua,Small-fruited Grey Gum,species,atlas exactMatch,com-trees cos-trees
+Eucalyptus prominula,Eucalyptus youmanii,Youman's Stringybark,species,atlas exactMatch synonym; common name from BioNet,bionet-vegclass-pct-growthform
+Eucalyptus propinqua,Eucalyptus propinqua,Small-fruited Grey Gum,species,atlas exactMatch,bionet-vegclass-pct-growthform com-trees cos-trees
 Eucalyptus pryoriana,Eucalyptus viminalis,Ribbon Gum,species,atlas exactMatch synonym,casey-council-trees glen-eira-trees-2021
 Eucalyptus pryorianna,Eucalyptus viminalis,Ribbon Gum,species,atlas exactMatch synonym (spelt as GBIF spells it),manningham-street-trees
-Eucalyptus pseudoglobulus,Eucalyptus globulus,Tasmanian Blue Gum,species,atlas exactMatch synonym,brimbank-trees-2019 hobsons-bay-trees-2019 wyndham-trees-2018
+Eucalyptus pseudoglobulus,Eucalyptus globulus,Tasmanian Blue Gum,species,atlas exactMatch synonym,bionet-vegclass-pct-growthform brimbank-trees-2019 hobsons-bay-trees-2019 wyndham-trees-2018
 Eucalyptus pulchella,Eucalyptus pulchella,Narrow-leaved Peppermint,species,atlas exactMatch,brimbank-trees-2019 com-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees wyndham-trees-2018
 Eucalyptus pulverulenta,Eucalyptus pulverulenta,Silver-leafed Gum,species,atlas exactMatch,brimbank-trees-2019
-Eucalyptus punctata,Eucalyptus punctata,Grey Gum,species,atlas exactMatch,com-trees cos-trees wyndham-trees-2018
+Eucalyptus punctata,Eucalyptus punctata,Grey Gum,species,atlas exactMatch,bionet-vegclass-pct-growthform com-trees cos-trees wyndham-trees-2018
+Eucalyptus quadrangulata,Eucalyptus quadrangulata,White-topped Box,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Eucalyptus quinniorum,Eucalyptus quinniorum,Monkey Gum,species,atlas exactMatch,hobsons-bay-trees-2019
-Eucalyptus racemosa,Eucalyptus racemosa,Narrow-leaved Scribbly Gum,species,atlas exactMatch,cos-trees
-Eucalyptus radiata,Eucalyptus radiata,Narrow-leaf Peppermint,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees com-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018
+Eucalyptus racemosa,Eucalyptus racemosa,Narrow-leaved Scribbly Gum,species,atlas exactMatch,bionet-vegclass-pct-growthform cos-trees
+Eucalyptus radiata,Eucalyptus radiata,Narrow-leaf Peppermint,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 casey-council-trees com-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018
+Eucalyptus ralla,Eucalyptus tenella,Stringybark,species,atlas exactMatch synonym; common name from BioNet,bionet-vegclass-pct-growthform
 Eucalyptus regnans,Eucalyptus regnans,Mountain Ash,species,atlas exactMatch,wyndham-trees-2018
-Eucalyptus resinifera,Eucalyptus resinifera,Red Mahogany,species,atlas exactMatch,com-trees cos-trees
+Eucalyptus resinifera,Eucalyptus resinifera,Red Mahogany,species,atlas exactMatch,bionet-vegclass-pct-growthform com-trees cos-trees
+Eucalyptus retinens,Eucalyptus retinens,Hillgrove Box,species,atlas exactMatch; common name from the Atlas,bionet-vegclass-pct-growthform
 Eucalyptus risdonii,Eucalyptus risdonii,Risdon Peppermint,species,atlas exactMatch,brimbank-trees-2019
-Eucalyptus robusta,Eucalyptus robusta,Swamp Mahogany,species,atlas exactMatch,brimbank-trees-2019 com-trees cos-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
-Eucalyptus rossii,Eucalyptus rossii,Inland Scribbly Gum,species,atlas exactMatch,brimbank-trees-2019
-Eucalyptus rubida,Eucalyptus rubida,Candlebark,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees com-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees yarra-trees-2019
+Eucalyptus robusta,Eucalyptus robusta,Swamp Mahogany,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 com-trees cos-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
+Eucalyptus rossii,Eucalyptus rossii,Inland Scribbly Gum,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019
+Eucalyptus rubida,Eucalyptus rubida,Candlebark,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 casey-council-trees com-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees yarra-trees-2019
 Eucalyptus rudis,Eucalyptus rudis,Flooded Gum,species,atlas exactMatch,com-trees
 Eucalyptus rugosa,Eucalyptus rugosa,Coastal White Mallee,species,atlas exactMatch,brimbank-trees-2019
+Eucalyptus rummeryi,Eucalyptus rummeryi,Steel Box,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 eucalyptus salibrus,Eucalyptus salubris,Gimlet,species,atlas fuzzyMatch,manningham-street-trees
-Eucalyptus saligna,Eucalyptus saligna,Sydney Blue Gum,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
+Eucalyptus saligna,Eucalyptus saligna,Sydney Blue Gum,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Eucalyptus saligna x botryoid,Eucalyptus,Gum Trees,genus,atlas exactMatch,cos-trees
 Eucalyptus salmanophloia,Eucalyptus salmonophloia,Salmon Gum,species,atlas fuzzyMatch,manningham-street-trees
 Eucalyptus salmonophloia,Eucalyptus salmonophloia,Salmon Gum,species,atlas exactMatch,com-trees
 Eucalyptus salubris,Eucalyptus salubris,Gimlet,species,atlas exactMatch,brimbank-trees-2019 com-trees wyndham-trees-2018
 Eucalyptus sargentii,Eucalyptus sargentii,Salt River Gum,species,atlas exactMatch,brimbank-trees-2019 com-trees hobsons-bay-trees-2019
+Eucalyptus scias,Eucalyptus scias,Large-fruited Red Mahogany,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Eucalyptus sclerophylla,Eucalyptus racemosa,Narrow-leaved Scribbly Gum,species,atlas exactMatch synonym,bionet-vegclass-pct-growthform
 Eucalyptus scoparia,Eucalyptus scoparia,Wallangarra White Gum,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Eucalyptus scoparium,Eucalyptus scoparia,Wallangarra White Gum,species,atlas fuzzyMatch,brimbank-trees-2019
+Eucalyptus seeana,Eucalyptus seeana,Narrow-leaved Red Gum,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Eucalyptus serraensis,Eucalyptus serraensis,Grampians Stringybark,species,atlas exactMatch,brimbank-trees-2019 com-trees
-Eucalyptus siderophloia,Eucalyptus siderophloia,Grey Ironbark,species,atlas exactMatch,com-trees
-Eucalyptus sideroxylon,Eucalyptus sideroxylon,Mugga Ironbark,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
+Eucalyptus siderophloia,Eucalyptus siderophloia,Grey Ironbark,species,atlas exactMatch,bionet-vegclass-pct-growthform com-trees
+Eucalyptus sideroxylon,Eucalyptus sideroxylon,Mugga Ironbark,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Eucalyptus sideroxylon 'Rosea',Eucalyptus sideroxylon,Mugga Ironbark,species,atlas exactMatch,brimbank-trees-2019 manningham-street-trees wyndham-trees-2018
 Eucalyptus sideroxylon rosea,Eucalyptus sideroxylon,Mugga Ironbark,species,atlas exactMatch,brimbank-trees-2019 com-trees cos-trees
+Eucalyptus sieberi,Eucalyptus sieberi,Silvertop Ash,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Eucalyptus signata,Eucalyptus racemosa,Narrow-leaved Scribbly Gum,species,atlas exactMatch synonym,bionet-vegclass-pct-growthform
+Eucalyptus smithii,Eucalyptus smithii,Ironbark Peppermint,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Eucalyptus sp.,Eucalyptus,Gum Trees,genus,atlas exactMatch,brimbank-trees-2019 com-trees cos-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018
 "Eucalyptus sp., Eucalyptus sp.",Eucalyptus,Gum Trees,genus,atlas exactMatch,casey-council-trees
+Eucalyptus sparsifolia,Eucalyptus sparsifolia,Narrow-leaved Stringybark,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Eucalyptus spathulata,Eucalyptus spathulata,Swamp Gimlet,species,atlas exactMatch,brimbank-trees-2019 com-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Eucalyptus species,Eucalyptus,Gum Trees,genus,atlas exactMatch,casey-council-trees
 EUCALYPTUS SPP,Eucalyptus,Gum Trees,genus,atlas exactMatch,geelong-trees
 EUCALYPTUS SPP EUCALYPTUS SPP,Eucalyptus,Gum Trees,genus,atlas exactMatch,geelong-trees
+Eucalyptus squamosa,Eucalyptus squamosa,Scaly Bark,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Eucalyptus steedmanii,Eucalyptus steedmanii,Steedman's Gum,species,atlas exactMatch,brimbank-trees-2019
-Eucalyptus stellulata,Eucalyptus stellulata,Black Sally,species,atlas exactMatch,glen-eira-trees-2021
+Eucalyptus stellulata,Eucalyptus stellulata,Black Sally,species,atlas exactMatch,bionet-vegclass-pct-growthform glen-eira-trees-2021
 Eucalyptus stoatei,Eucalyptus stoatei,Scarlet Pear Gum,species,atlas exactMatch,brimbank-trees-2019 manningham-street-trees wyndham-trees-2018
 Eucalyptus stricklandii,Eucalyptus stricklandii,Goldfields Yellow Flowering Gum,species,atlas exactMatch,brimbank-trees-2019 com-trees hobsons-bay-trees-2019 manningham-street-trees wyndham-trees-2018
+Eucalyptus stricta,Eucalyptus stricta,Blue Mountains Mallee Ash,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Eucalyptus styphelioides,Eucalyptus,Gum Trees,genus,atlas: genus only (no such species),brimbank-trees-2019
 Eucalyptus suggrandis subsp. suggrandis,Eucalyptus suggrandis,,species,atlas exactMatch,brimbank-trees-2019
 Eucalyptus talyuberlup,Eucalyptus talyuberlup,Stirling Range Yate,species,atlas exactMatch,brimbank-trees-2019
-Eucalyptus tereticornis,Eucalyptus tereticornis,Forest Red Gum,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees com-trees cos-trees manningham-street-trees wyndham-trees-2018
+Eucalyptus tenella,Eucalyptus tenella,Stringybark,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Eucalyptus tereticornis,Eucalyptus tereticornis,Forest Red Gum,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 casey-council-trees com-trees cos-trees manningham-street-trees wyndham-trees-2018
 Eucalyptus tetraptera,Eucalyptus tetraptera,Square-fruited Mallee,species,atlas exactMatch,brimbank-trees-2019 hobsons-bay-trees-2019
 Eucalyptus torquata,Eucalyptus torquata,Coral Gum,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees com-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Eucalyptus torquata x E. woodwardii 'Torwood',Eucalyptus,Gum Trees,genus,atlas exactMatch,com-trees
-Eucalyptus tricarpa,Eucalyptus tricarpa,Red Ironbark,species,atlas exactMatch,brimbank-trees-2019 com-trees geelong-trees hobsons-bay-trees-2019 manningham-street-trees wyndham-trees-2018
+Eucalyptus tricarpa,Eucalyptus tricarpa,Red Ironbark,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 com-trees geelong-trees hobsons-bay-trees-2019 manningham-street-trees wyndham-trees-2018
 Eucalyptus tricarpa (sideroxylon),Eucalyptus tricarpa,Red Ironbark,species,atlas exactMatch,port-phillip-trees-2022
+Eucalyptus umbra,Eucalyptus umbra,Broad-leaved White Mahogany,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Eucalyptus victrix,Eucalyptus victrix,Coolibah,species,atlas exactMatch,com-trees
-Eucalyptus viminalis,Eucalyptus viminalis,Ribbon Gum,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
+Eucalyptus viminalis,Eucalyptus viminalis,Ribbon Gum,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Eucalyptus viminalis cv,Eucalyptus viminalis,Ribbon Gum,species,atlas exactMatch,brimbank-trees-2019
 Eucalyptus viminalis subsp. pryoriana,Eucalyptus viminalis,Ribbon Gum,species,atlas exactMatch,com-trees manningham-street-trees
 Eucalyptus viminalis subsp. viminalis,Eucalyptus viminalis,Ribbon Gum,species,atlas exactMatch,com-trees manningham-street-trees
@@ -1107,8 +1270,11 @@ Eucalyptus viridis,Eucalyptus viridis,Green Mallee,species,atlas exactMatch,brim
 Eucalyptus wandoo,Eucalyptus wandoo,White Gum,species,atlas exactMatch,com-trees
 Eucalyptus willisii,Eucalyptus willisii,Shining Peppermint,species,atlas exactMatch,hobsons-bay-trees-2019
 Eucalyptus woodwardii,Eucalyptus woodwardii,Lemon-flowered Gum,species,atlas exactMatch,brimbank-trees-2019 com-trees hobsons-bay-trees-2019 wyndham-trees-2018
+Eucalyptus x kirtoniana,Eucalyptus × kirtoniana,,species,bionet: its current name (the Atlas matched no species),bionet-vegclass-pct-growthform
 Eucalyptus yarraensis,Eucalyptus yarraensis,Yarra Gum,species,atlas exactMatch,com-trees wyndham-trees-2018 yarra-trees-2019
+Eucalyptus youmanii,Eucalyptus youmanii,Youman's Stringybark,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Eucalyptus youngiana,Eucalyptus youngiana,Ooldea Mallee,species,atlas exactMatch,yarra-trees-2019
+Eucryphia moorei,Eucryphia moorei,Pinkwood,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Euonomys,Euonymus,Spindle Tree,genus,"by hand, to a genus",hobsons-bay-trees-2019
 Euonomys japonicus,Euonymus japonicus,Japanese Spindletree,species,"by hand, to a species",manningham-street-trees wyndham-trees-2018
 Euonymous japonica,Euonymus japonicus,Japanese Spindletree,species,atlas fuzzyMatch (genus spelt Euonymous),port-phillip-trees-2022
@@ -1125,6 +1291,7 @@ European Beech,Fagus sylvatica,Beech,species,councils pair it so (47 of 47),case
 European Black Pine,Pinus nigra,Corsican Pine,species,"by hand, to a species",casey-council-trees
 European Olive,Olea europaea,Common Olive,species,councils pair it so (764 of 764),casey-council-trees
 "European White Birch, Betula alba",Betula alba,European White Birch,species,atlas exactMatch (the botanical part),casey-council-trees
+Euroschinus falcatus,Euroschinus falcata,Ribbonwood,species,atlas exactMatch synonym; common name from BioNet,bionet-vegclass-pct-growthform
 Evergreen Alder,Alnus jorullensis,Evergreen Alder,species,"councils pair it so (91 of 97): in GBIF's backbone, not the Atlas",casey-council-trees
 Evergreen Ash,Fraxinus griffithii,Evergreen Ash,species,councils pair it so (112 of 112),casey-council-trees
 "Evergreen Ash, Fraxinus griffithii",Fraxinus griffithii,Evergreen Ash,species,atlas exactMatch (the botanical part),casey-council-trees
@@ -1148,23 +1315,26 @@ Ficus carica,Ficus carica,Edible Fig,species,atlas exactMatch,brimbank-trees-201
 Ficus coronata,Ficus coronata,Creek Sandpaper Fig,species,atlas exactMatch,com-trees port-phillip-trees-2022
 Ficus elastica,Ficus elastica,India Rubber,species,atlas exactMatch,brimbank-trees-2019 com-trees cos-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022
 Ficus Ficus macrophylla,Ficus,Fig,genus,atlas: genus only (no such species),brimbank-trees-2019
+Ficus fraseri,Ficus fraseri,Sandpaper Fig,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Ficus henneana,Ficus henneana,Superb Fig,species,atlas exactMatch,cos-trees
 Ficus hillii,Ficus microcarpa,Fig,species,atlas exactMatch synonym,hobsons-bay-trees-2019 port-phillip-trees-2022
 Ficus lyrata,Ficus lyrata,Lyrate Leaf-fig,species,atlas exactMatch,com-trees
-Ficus macrophylla,Ficus macrophylla,Figwood,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
+Ficus macrophylla,Ficus macrophylla,Figwood,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Ficus microcarpa,Ficus microcarpa,Fig,species,atlas exactMatch,brimbank-trees-2019 glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees
 Ficus microcarpa var hillii,Ficus microcarpa,Fig,species,atlas exactMatch,cos-trees manningham-street-trees
 Ficus microcarpa var. hillii,Ficus microcarpa,Fig,species,atlas exactMatch,brimbank-trees-2019 com-trees glen-eira-trees-2021 manningham-street-trees wyndham-trees-2018 yarra-trees-2019
-Ficus obliqua,Ficus obliqua,Small-leaved Fig,species,atlas exactMatch,com-trees cos-trees port-phillip-trees-2022
+Ficus obliqua,Ficus obliqua,Small-leaved Fig,species,atlas exactMatch,bionet-vegclass-pct-growthform com-trees cos-trees port-phillip-trees-2022
 Ficus palmata,Ficus palmata,Bedu,species,"gbif exact: in GBIF's backbone, not the Atlas",com-trees
 Ficus platypoda,Ficus platypoda,Rock Fig,species,"edited by hand: common name Rock Fig, the City of Melbourne's Toromeo cannot be confirmed (was: atlas exactMatch)",com-trees
 Ficus religiosa,Ficus religiosa,Peepul,species,atlas exactMatch,cos-trees
-Ficus rubiginosa,Ficus rubiginosa,Port Jackson Fig,species,atlas exactMatch,brimbank-trees-2019 com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
+Ficus rubiginosa,Ficus rubiginosa,Port Jackson Fig,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Ficus rubiginosa 'Variegatum',Ficus rubiginosa,Port Jackson Fig,species,atlas exactMatch,brimbank-trees-2019
 Ficus rubignosa,Ficus rubiginosa,Port Jackson Fig,species,atlas exactMatch (spelt as GBIF spells it),manningham-street-trees
 Ficus sp.,Ficus,Fig,genus,atlas exactMatch,com-trees cos-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees
 Ficus species,Ficus,Fig,genus,atlas exactMatch,casey-council-trees
-Ficus virens,Ficus virens,White Fig,species,atlas exactMatch,cos-trees
+Ficus superba,Ficus superba,Deciduous Fig,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Ficus virens,Ficus virens,White Fig,species,atlas exactMatch,bionet-vegclass-pct-growthform cos-trees
+Ficus watkinsiana,Ficus watkinsiana,Strangling Fig,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Fiejoa,Acca sellowiana,Pineapple Guava,species,"by hand, to a species",casey-council-trees
 Field Elm,Ulmus minor,Smooth-leaved Elm,species,councils pair it so (24 of 24),casey-council-trees
 Field maple,Acer campestre,Hedge Maple,species,"councils pair it so (52 of 52): in GBIF's backbone, not the Atlas",casey-council-trees
@@ -1176,9 +1346,11 @@ Flame Tree,Brachychiton acerifolius,Illawarra Flame Tree,species,councils pair i
 Flax Leaf Paperbark,Melaleuca linariifolia,Snow-in Summer,species,councils pair it so (3748 of 3753),casey-council-trees
 Flinders Range Wattle,Acacia iteaphylla,Flinders Range Wattle,species,councils pair it so (157 of 157),casey-council-trees
 "Flinders Range Wattle, Acacia iteaphylla",Acacia iteaphylla,Flinders Range Wattle,species,atlas exactMatch (the botanical part),casey-council-trees
-Flindersia australis,Flindersia australis,Crow's Ash,species,atlas exactMatch,com-trees cos-trees
+Flindersia australis,Flindersia australis,Crow's Ash,species,atlas exactMatch,bionet-vegclass-pct-growthform com-trees cos-trees
 Flindersia bennettiana,Flindersia bennettii,Bennett's Ash,species,atlas exactMatch synonym,cos-trees
+Flindersia bennettii,Flindersia bennettii,Bennett's Ash,species,atlas exactMatch,bionet-vegclass-pct-growthform
 Flindersia brayleyana,Flindersia brayleyana,Queensland Maple,species,atlas exactMatch,cos-trees
+Flindersia schottiana,Flindersia schottiana,Cudgerie,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 "Flowering Ash, Fraxinus ornus",Fraxinus ornus,Manna Ash,species,atlas exactMatch (the botanical part),casey-council-trees
 Flowering Cherry Plum,,,,unmatched,casey-council-trees
 Flowering Gum,Corymbia ficifolia,Red-flowering Gum,species,councils pair it so (1262 of 1262),casey-council-trees
@@ -1246,6 +1418,8 @@ Garrya Geijera parviflora,Garrya,Silk Tassel,genus,atlas: genus only (no such sp
 Gawler Range Wattle,Acacia iteaphylla,Flinders Range Wattle,species,councils pair it so (49 of 49),casey-council-trees
 Geijera parviflora,Geijera parviflora,Wilga,species,atlas exactMatch,brimbank-trees-2019 com-trees cos-trees hobsons-bay-trees-2019 port-phillip-trees-2022 wyndham-trees-2018
 Geijera parvifolia,Geijera parviflora,Wilga,species,atlas exactMatch synonym,glen-eira-trees-2021 hobsons-bay-trees-2019
+Geijera salicifolia,Geijera salicifolia,Brush Wilga,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Geissois benthamiana,Karrabina benthamiana,Red Carabeen,species,atlas exactMatch synonym; common name from BioNet,bionet-vegclass-pct-growthform
 Genista,Genista,Broom,genus,atlas exactMatch,brimbank-trees-2019 hobsons-bay-trees-2019
 Genista aetnensis,Genista aetnensis,,species,"gbif exact: in GBIF's backbone, not the Atlas",brimbank-trees-2019
 Genista monspessulana,Genista monspessulana,Montpellier Broom,species,atlas exactMatch,brimbank-trees-2019 com-trees hobsons-bay-trees-2019 manningham-street-trees wyndham-trees-2018 yarra-trees-2019
@@ -1278,9 +1452,10 @@ Gleditsia tricanthos,Gleditsia triacanthos,Honey Locust,species,atlas exactMatch
 Gleditsia tricanthos 'Lime Gold',Gleditsia triacanthos,Honey Locust,species,atlas exactMatch (spelt as GBIF spells it),yarra-trees-2019
 Gleditsia tricanthos var. inermis 'Continental',Gleditsia triacanthos,Honey Locust,species,atlas exactMatch (spelt as GBIF spells it),yarra-trees-2019
 Gleditsia tricanthos var. inermis 'Sunburst',Gleditsia triacanthos,Honey Locust,species,atlas exactMatch (spelt as GBIF spells it),yarra-trees-2019
-Glochidion ferdinandi,Glochidion ferdinandi,Cheese Tree,species,atlas exactMatch,port-phillip-trees-2022
+Glochidion ferdinandi,Glochidion ferdinandi,Cheese Tree,species,atlas exactMatch,bionet-vegclass-pct-growthform port-phillip-trees-2022
 Glochidion ferdinandii,Glochidion ferdinandi,Cheese Tree,species,atlas exactMatch synonym,com-trees cos-trees
-Gmelina leichhardtii,Gmelina leichhardtii,White Beech,species,atlas exactMatch,cos-trees
+Glochidion sumatranum,Glochidion sumatranum,Umbrella Cheese Tree,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Gmelina leichhardtii,Gmelina leichhardtii,White Beech,species,atlas exactMatch,bionet-vegclass-pct-growthform cos-trees
 Golden Ash,Fraxinus excelsior,European Ash,species,councils pair it so (418 of 420),casey-council-trees
 Golden Banksia,Banksia,Banksia,genus,"by hand, to a genus",casey-council-trees
 Golden Elm,Ulmus glabra,Wych Elm,species,councils pair it so (582 of 582),casey-council-trees
@@ -1296,6 +1471,7 @@ Golden Wattle,Acacia pycnantha,Golden Wattle,species,councils pair it so (1335 o
 Golden Wreath Wattle,Acacia saligna,Golden Wreath Wattle,species,councils pair it so (17 of 17),casey-council-trees
 Gordonia axillaris,Polyspora axillaris,Fried Egg Plant,species,atlas exactMatch synonym,cos-trees
 Gossamer Wattle,Acacia floribunda,White Sally,species,councils pair it so (178 of 178),casey-council-trees
+Gossia bidwillii,Gossia bidwillii,Python Tree,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Grampians Stringy Bark,,,,unmatched,casey-council-trees
 Green Ash,Fraxinus pennsylvanica,Green Ash,species,councils pair it so (613 of 617),casey-council-trees
 Green Mallee,Eucalyptus viridis,Green Mallee,species,councils pair it so (55 of 55),casey-council-trees
@@ -1310,7 +1486,7 @@ Grevillea barklyana,Grevillea barklyana,Gully Grevillea,species,atlas exactMatch
 Grevillea cultivar,Grevillea,Grevillea,genus,atlas exactMatch,manningham-street-trees
 Grevillea excelsior,Grevillea excelsior,Orange Flame Grevillea,species,atlas exactMatch,com-trees
 Grevillea Grevillea robusta,Grevillea,Grevillea,genus,atlas: genus only (no such species),brimbank-trees-2019
-Grevillea hilliana,Grevillea hilliana,White Yiel Yiel,species,atlas exactMatch,com-trees glen-eira-trees-2021
+Grevillea hilliana,Grevillea hilliana,White Yiel Yiel,species,atlas exactMatch,bionet-vegclass-pct-growthform com-trees glen-eira-trees-2021
 Grevillea Honey Gem,Grevillea,Grevillea,genus,atlas: genus only (no such species),brimbank-trees-2019
 Grevillea hookeriana,Grevillea hookeriana,Red Toothbrushes,species,atlas exactMatch,brimbank-trees-2019 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Grevillea hookeriana 'Red Hooks',Grevillea hookeriana,Red Toothbrushes,species,atlas exactMatch,yarra-trees-2019
@@ -1320,7 +1496,7 @@ Grevillea juniperina,Grevillea juniperina,Juniper-leaf Grevillea,species,atlas e
 Grevillea longistyla,Grevillea longistyla,Long-style Grevillea,species,"edited by hand: common name Long-style Grevillea, Glen Eira's Graceful Grevillea cannot be confirmed (was: atlas exactMatch)",brimbank-trees-2019 glen-eira-trees-2021
 Grevillea parvifolia,Grevillea parviflora,Small Flower Grevillea,species,atlas exactMatch synonym,glen-eira-trees-2021
 Grevillea ramosissima,Grevillea ramosissima,Fan Grevillea,species,atlas exactMatch,brimbank-trees-2019
-Grevillea robusta,Grevillea robusta,Silky Oak,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
+Grevillea robusta,Grevillea robusta,Silky Oak,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Grevillea Robyn Gordon,Grevillea,Grevillea,genus,atlas: genus only (no such species),brimbank-trees-2019
 Grevillea rosmarinifolia,Grevillea rosmarinifolia,Rosemary Grevillea,species,atlas exactMatch,brimbank-trees-2019 manningham-street-trees
 Grevillea sp.,Grevillea,Grevillea,genus,atlas exactMatch,casey-council-trees com-trees cos-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018
@@ -1334,6 +1510,7 @@ Grey Box,Eucalyptus microcarpa,Grey Box,species,councils pair it so (874 of 874)
 Grey Honey Myrtle,Melaleuca incana,Grey Honeymyrtle,species,councils pair it so (16 of 16),casey-council-trees
 Grey Ironbark,,,,unmatched,casey-council-trees
 Grey She - oak,,,,unmatched,casey-council-trees
+Guioa semiglauca,Guioa semiglauca,Guioa,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Gum,Eucalyptus,Gum Trees,genus,atlas exactMatch synonym,casey-council-trees
 Gum Tree,Eucalyptus,Gum Trees,genus,atlas exactMatch synonym,casey-council-trees
 Gungaroo,Eucalyptus caesia,Gungurru,species,"by hand, to a species",casey-council-trees
@@ -1368,12 +1545,15 @@ Hakea sericea,Hakea sericea,White Hakea,species,atlas exactMatch,brimbank-trees-
 Hakea sp.,Hakea,Needle Bushes,genus,atlas exactMatch,com-trees cos-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022
 Hakea species,Hakea,Needle Bushes,genus,atlas exactMatch,casey-council-trees
 Hakea suaveolens,Hakea drupacea,Sweet Hakea,species,atlas exactMatch synonym,hobsons-bay-trees-2019 manningham-street-trees
+Halfordia kendack,Halfordia kendack,Saffron Heart,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Harpephyllum caffrum,Harpephyllum caffrum,Kaffir Plum,species,atlas exactMatch,brimbank-trees-2019 com-trees cos-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022
 Harpulia pendula,Harpullia pendula,Tulipwood,species,atlas exactMatch synonym,cos-trees
-Harpullia pendula,Harpullia pendula,Tulipwood,species,atlas exactMatch,com-trees
+Harpullia hillii,Harpullia hillii,Tulipwood,species,atlas exactMatch; common name from the Atlas,bionet-vegclass-pct-growthform
+Harpullia pendula,Harpullia pendula,Tulipwood,species,atlas exactMatch,bionet-vegclass-pct-growthform com-trees
 Hawthorn,Crataegus,Hawthorn,genus,atlas vernacularMatch,casey-council-trees
 Heath-leaved Banksia,Banksia ericifolia,Heath-leaved Banksia,species,councils pair it so (14 of 14),casey-council-trees
 Hebe,,,,unmatched,brimbank-trees-2019
+Hedycarya angustifolia,Hedycarya angustifolia,Native Mulberry,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Helliptica,,,,unmatched,manningham-street-trees
 Hesperocyparis arizonica,Hesperocyparis arizonica,Arizona Cypress,species,atlas exactMatch,com-trees wyndham-trees-2018
 Hesperocyparis arizonica 'Glauca',Hesperocyparis arizonica,Arizona Cypress,species,atlas exactMatch,wyndham-trees-2018
@@ -1395,10 +1575,12 @@ Hibiscus sp.,Hibiscus,Hibiscus,genus,atlas exactMatch,brimbank-trees-2019 com-tr
 Hibiscus syriaca,Hibiscus syriacus,Rose Of Sharon,species,atlas fuzzyMatch,hobsons-bay-trees-2019
 Hibiscus syriacus,Hibiscus syriacus,Rose Of Sharon,species,atlas exactMatch,brimbank-trees-2019 com-trees manningham-street-trees yarra-trees-2019
 Hibiscus syriascus,Hibiscus syriacus,Rose Of Sharon,species,atlas exactMatch (spelt as GBIF spells it),cos-trees port-phillip-trees-2022
-Hibiscus tiliaceus,Hibiscus tiliaceus,Cotton Tree,species,atlas exactMatch,com-trees cos-trees
+Hibiscus tiliaceus,Hibiscus tiliaceus,Cotton Tree,species,atlas exactMatch,bionet-vegclass-pct-growthform com-trees cos-trees
 Hickory Wattle,Acacia,Wattle,genus,atlas: genus only (its accepted genus),casey-council-trees
+Hicksbeachia pinnatifolia,Hicksbeachia pinnatifolia,Red Boppel Nut,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Hills Fig,Ficus microcarpa,Fig,species,councils pair it so (93 of 93),casey-council-trees
 Himalayan Cedar,Cedrus deodara,Deodar Cedar,species,councils pair it so (70 of 70),casey-council-trees
+Hodgkinsonia ovatiflora,Hodgkinsonia ovatiflora,Golden Ash,species,atlas exactMatch; common name from the Atlas,bionet-vegclass-pct-growthform
 Hoheria populnea Variegata,Hoheria populnea,Lacebark,species,atlas exactMatch,port-phillip-trees-2022
 Holly,Ilex aquifolium,Holly,species,councils pair it so (5 of 5),casey-council-trees
 Holm Oak,Quercus ilex,Evergreen Oak,species,councils pair it so (66 of 66),casey-council-trees
@@ -1427,6 +1609,7 @@ Irish Strawberry Tree,Arbutus unedo,Irish Strawberry Tree,species,councils pair 
 Ironbark,Eucalyptus sideroxylon,Mugga Ironbark,species,councils pair it so (1010 of 1010),casey-council-trees
 Italian Alder,Alnus cordata,Italian Alder,species,councils pair it so (10 of 10),casey-council-trees
 Italian Cypress,Cupressus sempervirens,Pencil Pine,species,councils pair it so (389 of 389),casey-council-trees
+Ixora beckleri,Ixora beckleri,Native Ixora,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Jacaranda,Jacaranda,Jacaranda,genus,atlas exactMatch,casey-council-trees
 Jacaranda Jacaranda mimosaefolia,Jacaranda,,genus,atlas: genus only (no such species),brimbank-trees-2019
 Jacaranda mimosaefolia,Jacaranda mimosifolia,Jacaranda,species,atlas fuzzyMatch,brimbank-trees-2019 casey-council-trees manningham-street-trees port-phillip-trees-2022
@@ -1435,6 +1618,7 @@ Jacaranda species,Jacaranda,Jacaranda,genus,atlas exactMatch,casey-council-trees
 Jacarandra mimosifolia,Jacaranda mimosifolia,Jacaranda,species,atlas exactMatch (genus spelt Jacarandra),glen-eira-trees-2021
 "Jackfruit, Artocarpus heterophyllus",,,,unmatched,casey-council-trees
 Jacksonia scoparia,Jacksonia scoparia,Dogwood,species,atlas exactMatch,manningham-street-trees
+Jagera pseudorhus,Jagera pseudorhus,Foambark Tree,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Japanese Cedar,Cryptomeria japonica,Japanese Cedar,species,atlas vernacularMatch,casey-council-trees
 "Japanese Cheesewood, Pittosporum tobira",Pittosporum tobira,Japanese Pittosporum,species,"gbif exact: in GBIF's backbone, not the Atlas",casey-council-trees
 "Japanese Cherry, Prunus serrulata",Prunus serrulata,Japanese Cherry,species,atlas exactMatch (the botanical part),casey-council-trees
@@ -1536,6 +1720,7 @@ Lemon-scented Gum,Corymbia citriodora,Lemon-scented Gum,species,councils pair it
 Lemon-scented Myrtle,Backhousia citriodora,Lemon Ironwood,species,atlas vernacularMatch,casey-council-trees
 Lemon-scented Tea Tree,Leptospermum petersonii,Lemon-scented Teatree,species,councils pair it so (7 of 7),casey-council-trees
 "LemonScentedTea-tr,LeptospermumPetersoni",Leptospermum petersonii,Lemon-scented Teatree,species,"by hand, to a species",casey-council-trees
+Lepiderema pulchella,Lepiderema pulchella,Fine-leaved Tuckeroo,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Leptospermum,Leptospermum,Tea Tree,genus,atlas exactMatch,brimbank-trees-2019 yarra-trees-2019
 Leptospermum brachyandrum,Leptospermum brachyandrum,Weeping Tea-tree,species,atlas exactMatch,com-trees
 Leptospermum brevipes,Leptospermum brevipes,Slender Tea-tree,species,atlas exactMatch,hobsons-bay-trees-2019
@@ -1596,9 +1781,11 @@ Liriodendron tulipifera,Liriodendron tulipifera,Tulip Poplar,species,atlas exact
 Liriodendron tulipifera 'Aureomarginatum',Liriodendron tulipifera,Tulip Poplar,species,atlas exactMatch,brimbank-trees-2019 com-trees
 Liriodendron tulipifera 'Fastigiata',Liriodendron tulipifera,Tulip Poplar,species,atlas exactMatch,yarra-trees-2019
 Liriodendrum tulipifera,Liriodendron tulipifera,Tulip Poplar,species,atlas exactMatch (genus spelt Liriodendrum),manningham-street-trees
+Litsea australis,Litsea australis,Brown Bolly Gum,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Litsea reticulata,Litsea reticulata,Bolly Gum,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Little Snowman,Eucalyptus pauciflora,White Sally,species,"by hand, to a species",casey-council-trees
 Little Spotty,Eucalyptus mannifera,Brittle Gum,species,"by hand, to a species",casey-council-trees
-Livistona australis,Livistona australis,Cabbage Tree Palm,species,atlas exactMatch,com-trees cos-trees
+Livistona australis,Livistona australis,Cabbage Tree Palm,species,atlas exactMatch,bionet-vegclass-pct-growthform com-trees cos-trees
 Livistona chinensis,Livistona chinensis,,species,"gbif exact: in GBIF's backbone, not the Atlas",cos-trees hobsons-bay-trees-2019
 Livistonia australia,Livistona australis,Cabbage Tree Palm,species,atlas fuzzyMatch,port-phillip-trees-2022
 Locust,,,,unmatched,casey-council-trees
@@ -1610,13 +1797,13 @@ Long-leaved Box,,,,unmatched,casey-council-trees
 Long-leaved Indian Pine,Pinus roxburghii,Long-Leaved Indian Pine,species,"councils pair it so (5 of 5): in GBIF's backbone, not the Atlas",casey-council-trees
 Lonicera sp.,Lonicera,Honeysuckle,genus,atlas exactMatch,glen-eira-trees-2021
 Lophostemon communis,Lophostemon,Brush Box,genus,atlas: genus only (no such species),brimbank-trees-2019
-Lophostemon confertus,Lophostemon confertus,Brush Box,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
+Lophostemon confertus,Lophostemon confertus,Brush Box,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Lophostemon confertus 'variegata',Lophostemon confertus,Brush Box,species,atlas exactMatch,manningham-street-trees
 Lophostemon confertus 'Variegatum',Lophostemon confertus,Brush Box,species,atlas exactMatch,casey-council-trees
 Lophostemon confertus 'Variegatus',Lophostemon confertus,Brush Box,species,atlas exactMatch,brimbank-trees-2019 com-trees manningham-street-trees port-phillip-trees-2022 yarra-trees-2019
 Lophostemon confertus Variegat,Lophostemon confertus,Brush Box,species,atlas exactMatch,cos-trees
 Lophostemon Lophostemon confertus,Lophostemon,,genus,atlas: genus only (no such species),brimbank-trees-2019
-Lophostemon suaveolens,Lophostemon suaveolens,Swamp Box,species,atlas exactMatch,cos-trees
+Lophostemon suaveolens,Lophostemon suaveolens,Swamp Box,species,atlas exactMatch,bionet-vegclass-pct-growthform cos-trees
 Loquat,Eriobotrya japonica,Loquat,species,councils pair it so (105 of 105),casey-council-trees
 Luculia,Luculia,,genus,atlas exactMatch,casey-council-trees
 Luma,Luma,,genus,atlas exactMatch,casey-council-trees
@@ -1627,7 +1814,8 @@ Macadamia,Macadamia,Macadamias,genus,atlas exactMatch,casey-council-trees
 Macadamia integrifolia,Macadamia integrifolia,Macadamia Nut,species,atlas exactMatch,com-trees cos-trees glen-eira-trees-2021 port-phillip-trees-2022 yarra-trees-2019
 Macadamia Nut,Macadamia,Macadamias,genus,atlas: genus only (no such species),casey-council-trees
 Macadamia sp.,Macadamia,Macadamias,genus,atlas exactMatch,com-trees
-Macadamia tetraphylla,Macadamia tetraphylla,Rough-shelled Bush Nut,species,atlas exactMatch,brimbank-trees-2019 glen-eira-trees-2021 manningham-street-trees port-phillip-trees-2022
+Macadamia tetraphylla,Macadamia tetraphylla,Rough-shelled Bush Nut,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 glen-eira-trees-2021 manningham-street-trees port-phillip-trees-2022
+Macaranga tanarius,Macaranga tanarius,Blush Macaranga,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Mackaya bella,Mackaya bella,,species,atlas exactMatch,hobsons-bay-trees-2019
 Maclura pomifera,Maclura pomifera,Osage-orange,species,atlas exactMatch,brimbank-trees-2019
 Maclura pomifera 'Wichita',Maclura pomifera,Osage-orange,species,atlas exactMatch,com-trees
@@ -1656,6 +1844,8 @@ Mahogany Gum,Eucalyptus,Gum Trees,genus,atlas: genus only (its accepted genus),c
 Maiden's Gum,Eucalyptus globulus,Tasmanian Blue Gum,species,atlas vernacularMatch,casey-council-trees
 Maidenhair Tree,Ginkgo biloba,Common Ginkgo,species,councils pair it so (426 of 426),casey-council-trees
 Mallee,Eucalyptus lehmannii,Bushy Yate,species,councils pair it so (29 of 29),casey-council-trees
+Mallotus discolor,Mallotus discolor,White Kamala,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Mallotus philippensis,Mallotus philippensis,Red Kamala,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Malus,Malus,Apple,genus,atlas exactMatch,brimbank-trees-2019 hobsons-bay-trees-2019 yarra-trees-2019
 Malus cultivar,Malus,Apple,genus,atlas exactMatch,manningham-street-trees
 Malus cv.,Malus,Apple,genus,atlas exactMatch,manningham-street-trees
@@ -1729,7 +1919,7 @@ Melaleuca pallidus,Callistemon pallidus,Lemon Bottlebrush,species,atlas exactMat
 Melaleuca parvistaminea,Melaleuca parvistaminea,Rough-barked Honey-myrtle,species,atlas exactMatch,com-trees hobsons-bay-trees-2019
 Melaleuca phoeniceus,Melaleuca,Tea-tree,genus,atlas: genus only (no such species),glen-eira-trees-2021
 Melaleuca pulchella,Melaleuca pulchella,Neat Melaleuca,species,atlas exactMatch,brimbank-trees-2019
-Melaleuca quinquenervia,Melaleuca quinquenervia,Swamp Paperbark,species,atlas exactMatch,brimbank-trees-2019 com-trees cos-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 yarra-trees-2019
+Melaleuca quinquenervia,Melaleuca quinquenervia,Swamp Paperbark,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 com-trees cos-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 yarra-trees-2019
 Melaleuca quinquinervia,Melaleuca quinquenervia,Swamp Paperbark,species,atlas fuzzyMatch,manningham-street-trees
 Melaleuca rugulosa,Callistemon rugulosus,Scarlet Bottlebrush,species,atlas exactMatch synonym,yarra-trees-2019
 Melaleuca rugulosus,Melaleuca,Tea-tree,genus,atlas: genus only (the epithet matched Callistemon rugulosus too loosely),glen-eira-trees-2021
@@ -1743,13 +1933,14 @@ Melaleuca squarrosa,Melaleuca squarrosa,Bottlebrush Tea-tree,species,atlas exact
 Melaleuca styphelioides,Melaleuca styphelioides,Prickly-leaved Tea Tree,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Melaleuca stypheloides,Melaleuca styphelioides,Prickly-leaved Tea Tree,species,atlas exactMatch (spelt as GBIF spells it),manningham-street-trees
 Melia,Melia,White Cedar,genus,atlas exactMatch,brimbank-trees-2019
-Melia azedarach,Melia azedarach,White Cedar,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
+Melia azedarach,Melia azedarach,White Cedar,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Melia azedarach 'Elite',Melia azedarach,White Cedar,species,atlas exactMatch,com-trees port-phillip-trees-2022 yarra-trees-2019
 Melia azedarach var. australasica,Melia azedarach,White Cedar,species,atlas exactMatch,casey-council-trees
 Melia azederach,Melia azedarach,White Cedar,species,atlas exactMatch synonym,glen-eira-trees-2021 manningham-street-trees
 Melia Melia azedarach,Melia,,genus,atlas: genus only (no such species),brimbank-trees-2019
 Melia species,Melia,White Cedar,genus,atlas exactMatch,casey-council-trees
-Melicope elleryana,Melicope elleryana,Euodia,species,atlas exactMatch,com-trees cos-trees
+Melicope elleryana,Melicope elleryana,Euodia,species,atlas exactMatch,bionet-vegclass-pct-growthform com-trees cos-trees
+Melicope vitiflora,Melicope vitiflora,Coast Euodia,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Melicytus dentatus,Melicytus dentatus,Narrow-leaf Tree-violet,species,atlas exactMatch,com-trees
 Mella azedarach,Melia azedarach,White Cedar,species,atlas fuzzyMatch,brimbank-trees-2019
 Meryta denhamii,Meryta denhamii,Denham's Meryta,species,edited by hand: the common name's capital S lowered,cos-trees
@@ -1769,6 +1960,10 @@ Michelia champaca,Magnolia champaca,Champak,species,edited by hand: Michelia cha
 Michelia doltsopa,Magnolia doltsopa,Sweet Michelia,species,atlas exactMatch synonym,brimbank-trees-2019 cos-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 yarra-trees-2019
 Michelia figo,Magnolia figo,Banana Shrub,species,atlas exactMatch synonym,cos-trees manningham-street-trees port-phillip-trees-2022
 Mirror Bush,Coprosma repens,Mirror Bush,species,councils pair it so (64 of 64),casey-council-trees
+Mischocarpus anodontus,Mischocarpus anodontus,Veiny Pearfruit,species,atlas exactMatch; common name from the Atlas,bionet-vegclass-pct-growthform
+Mischocarpus australis,Mischocarpus australis,Red Pear-fruit,species,atlas exactMatch; common name from the Atlas,bionet-vegclass-pct-growthform
+Mischocarpus lachnocarpus,Mischocarpus lachnocarpus,Woolly Pear-fruit,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Mischocarpus pyriformis,Mischocarpus pyriformis,Yellow Pear-fruit,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Mixed Planting,,,,not a plant name,glen-eira-trees-2021
 Monterey Cypress,Hesperocyparis macrocarpa,Monterey Cypress,species,councils pair it so (356 of 358),casey-council-trees
 Monterey Pine,Pinus radiata,Radiata Pine,species,councils pair it so (271 of 271),casey-council-trees
@@ -1817,11 +2012,14 @@ Native Pittosporum,Pittosporum,Pittosporum,genus,"by hand, to a genus",casey-cou
 NATIVES - MIXED,,,,not a plant name,geelong-trees
 NATIVES - MIXED NATIVES- MIXED,,,,unmatched,geelong-trees
 Nectarine,Prunus persica,Peach,species,atlas vernacularMatch,casey-council-trees
+Neolitsea australiensis,Neolitsea australiensis,Green Bolly Gum,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Neolitsea dealbata,Neolitsea dealbata,Hairy-leaved Bolly Gum,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Nephelium lappaceum,Nephelium lappaceum,,species,atlas exactMatch,brimbank-trees-2019
 Nerium oleander,Nerium oleander,Oleander,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Nerium oleander 'Variegata',Nerium oleander,Oleander,species,atlas exactMatch,brimbank-trees-2019
 Netbush,Calothamnus,Net Bush,genus,"by hand, to a genus",casey-council-trees
 New Zealand Christmas Tree,Metrosideros excelsa,New Zealand Christmas Bush,species,councils pair it so (47 of 47),casey-council-trees
+Niemeyera whitei,Niemeyera whitei,"Rusty Plum, Plum Boxwood",species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 No Common Name,,,,not a plant name,casey-council-trees
 No Details,,,,not a plant name,casey-council-trees
 Norfolk Island Hibiscus,Lagunaria patersonia,Norfolk Island Hibiscus,species,councils pair it so (685 of 685),casey-council-trees
@@ -1834,6 +2032,8 @@ Norwegian Sunset Maple,Acer,Maple,genus,councils pair it with the genus (130 of 
 Not Applicable,,,,not a plant name,glen-eira-trees-2021 hobsons-bay-trees-2019
 Not Required,,,,edited by hand: no plant's name,cos-trees
 Not Specified,,,,not a plant name,brimbank-trees-2019
+Notelaea longifolia,Notelaea longifolia,Large Mock-olive,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Notelaea microcarpa,Notelaea microcarpa,Native Olive,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Nothofagus cunninghamii,Nothofagus cunninghamii,Myrtle Beech,species,atlas exactMatch,com-trees
 Nyssa,Nyssa,Tupelo,genus,atlas exactMatch,hobsons-bay-trees-2019
 Nyssa sylvatica,Nyssa sylvatica,Black Gum,species,atlas exactMatch,brimbank-trees-2019 com-trees cos-trees yarra-trees-2019
@@ -1859,7 +2059,7 @@ Olea Olea europaea,Olea,Olive,genus,atlas: genus only (no such species),brimbank
 Olea Olea europaea subsp europaea,Olea,Olive,genus,atlas: genus only (no such species),brimbank-trees-2019
 Olea Olea europea 'Swan Hill',Olea,Olive,genus,atlas: genus only (no such species),brimbank-trees-2019
 Olea oleosa,Olea,Olive,genus,atlas: genus only (no such species),brimbank-trees-2019
-Olea paniculata,Olea paniculata,Native Olive,species,atlas exactMatch,com-trees
+Olea paniculata,Olea paniculata,Native Olive,species,atlas exactMatch,bionet-vegclass-pct-growthform com-trees
 Olea species,Olea,Olive,genus,atlas exactMatch,casey-council-trees
 Oleander,Nerium oleander,Oleander,species,councils pair it so (257 of 257),casey-council-trees manningham-street-trees
 Olive,Olea europaea,Common Olive,species,councils pair it so (980 of 980),casey-council-trees
@@ -1870,6 +2070,7 @@ Opuntia sargentii,Opuntia,Prickly Pear,genus,atlas: genus only (no such species)
 Orange Wattle,,,,unmatched,casey-council-trees
 "Oriental arbor-vitae, Thuja orientalis",Thuja,Red Cedar,genus,atlas: genus only (no such species) (the botanical part),casey-council-trees
 Oriental Plane,Platanus orientalis,Cyprus Plane,species,councils pair it so (657 of 658),casey-council-trees
+Orites excelsus,Orites excelsus,Prickly Ash,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Ornamental Apple,Malus,Apple,genus,"by hand, to a genus",casey-council-trees
 Ornamental Cherry Plum,Prunus,Plum,genus,councils pair it with the genus (8 of 8),casey-council-trees
 Ornamental Pear,Pyrus calleryana,Callery Pear,species,councils pair it so (997 of 1038),casey-council-trees
@@ -1885,7 +2086,7 @@ Palm,,,,unmatched,brimbank-trees-2019 casey-council-trees
 Palm species,,,,unmatched,casey-council-trees
 Paper Birch,Betula papyrifera,Canoe Birch,species,"by hand, to a species",casey-council-trees
 Paperbark,Melaleuca,Tea-tree,genus,councils pair it with the genus (61 of 61),casey-council-trees
-Pararchidendron pruinosum,Pararchidendron pruinosum,Stinkwood,species,atlas exactMatch,com-trees cos-trees
+Pararchidendron pruinosum,Pararchidendron pruinosum,Stinkwood,species,atlas exactMatch,bionet-vegclass-pct-growthform com-trees cos-trees
 Paraserianthes lophantha,Paraserianthes lophantha,Cape Leeuwin Wattle,species,atlas exactMatch,brimbank-trees-2019 glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees wyndham-trees-2018 yarra-trees-2019
 Parrotia persica,Parrotia persica,Persian Ironwood,species,"gbif exact: in GBIF's backbone, not the Atlas",yarra-trees-2019
 Pashia Pear,Pyrus pashia,Wild Himalayan Pear,species,"by hand, to a species: in GBIF's backbone, not the Atlas",casey-council-trees
@@ -1895,6 +2096,8 @@ Peach/Nectarine,Prunus persica,Peach,species,councils pair it so (19 of 19),case
 Pear,Pyrus communis,Pear,species,atlas vernacularMatch,casey-council-trees
 Pear Tree,Pyrus calleryana,Callery Pear,species,councils pair it so (2052 of 2074),casey-council-trees
 Pelargonium sp.,Pelargonium,Stork's Bill,genus,atlas exactMatch,manningham-street-trees
+Pennantia cunninghamii,Pennantia cunninghamii,Brown Beech,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Pentaceras australe,Pentaceras australe,Bastard's Crow Ash,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Peppercorn,Schinus molle,Pepper-tree,species,councils pair it so (58 of 58),casey-council-trees
 Peppercorn Tree,Schinus molle,Pepper-tree,species,councils pair it so (1517 of 1517),casey-council-trees
 Persea americana,Persea americana,Avocado,species,atlas exactMatch,brimbank-trees-2019 cos-trees glen-eira-trees-2021 manningham-street-trees port-phillip-trees-2022 yarra-trees-2019
@@ -2005,6 +2208,9 @@ Pittosporum tobira,Pittosporum tobira,Japanese Pittosporum,species,"gbif exact: 
 Pittosporum tobira cv,Pittosporum tobira,Japanese Pittosporum,species,"gbif exact: in GBIF's backbone, not the Atlas",brimbank-trees-2019
 Pittosporum undulatum,Pittosporum undulatum,Sweet Pittosporum,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Pittosporum undulatum 'variagatum',Pittosporum undulatum,Sweet Pittosporum,species,atlas exactMatch,manningham-street-trees
+Planchonella australis,Planchonella australis,Black Apple,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Planchonella chartacea,Planchonella chartacea,Thin-leaved Coondoo,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Planchonella myrsinifolia,Planchonella myrsinifolia,Blunt-leaved Coondoo,species,atlas exactMatch; common name from the Atlas,bionet-vegclass-pct-growthform
 Plane,Platanus orientalis,Cyprus Plane,species,councils pair it so (182 of 182),casey-council-trees
 Plane Tree,Platanus × hispanica,London Plane,species,atlas vernacularMatch,casey-council-trees
 Platanus,Platanus,Plane,genus,atlas exactMatch,brimbank-trees-2019 hobsons-bay-trees-2019
@@ -2031,18 +2237,21 @@ Platanus x acerifolia 'Liberty',Platanus × hispanica,London Plane,species,atlas
 Platanus Xacerifolia,Platanus × hispanica,London Plane,species,atlas exactMatch synonym,brimbank-trees-2019 manningham-street-trees wyndham-trees-2018
 Platycladus orientalis,Platycladus orientalis,Chinese Arborvitae,species,"gbif exact: in GBIF's backbone, not the Atlas",brimbank-trees-2019 glen-eira-trees-2021 manningham-street-trees
 Pleioblastus,Pleioblastus,,genus,atlas exactMatch,brimbank-trees-2019
+Pleioluma queenslandica,Pleioluma queenslandica,Blush Coondoo,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Plum,Prunus,Plum,genus,atlas vernacularMatch,casey-council-trees
 Plumbago auriculata,Plumbago auriculata,Cape Leadwot,species,atlas exactMatch,manningham-street-trees
 Plumeria acutifolia,Plumeria acutifolia,Frangipani,species,"gbif exact: in GBIF's backbone, not the Atlas",cos-trees
 Plumeria obtusa,Plumeria obtusa,Singapore Graveyard Flower,species,atlas exactMatch,cos-trees
-Podocarpus elatus,Podocarpus elatus,She Pine,species,atlas exactMatch,brimbank-trees-2019 com-trees cos-trees glen-eira-trees-2021 port-phillip-trees-2022 yarra-trees-2019
+Podocarpus elatus,Podocarpus elatus,She Pine,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 com-trees cos-trees glen-eira-trees-2021 port-phillip-trees-2022 yarra-trees-2019
 Podocarpus falcatus,Afrocarpus falcata,Yellow-wood,species,atlas exactMatch synonym,cos-trees
 Podocarpus henkelii,Podocarpus henkelii,Henkel'S Yellowwood,species,"gbif exact: in GBIF's backbone, not the Atlas",com-trees
 Podocarpus sp.,Podocarpus,Plum Pine,genus,atlas exactMatch,com-trees port-phillip-trees-2022
 Podocarpus totara,Podocarpus totara,Amoka,species,atlas exactMatch,glen-eira-trees-2021
 Pohutukawa,Metrosideros excelsa,New Zealand Christmas Bush,species,councils pair it so (323 of 323),casey-council-trees
 Polygala myrtifolia,Polygala myrtifolia,Myrtle-leaf Milkwort,species,atlas exactMatch,brimbank-trees-2019 manningham-street-trees yarra-trees-2019
-Polyscias elegans,Polyscias elegans,Celery Wood,species,atlas exactMatch,com-trees
+Polyosma cunninghamii,Polyosma cunninghamii,Featherwood,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Polyscias elegans,Polyscias elegans,Celery Wood,species,atlas exactMatch,bionet-vegclass-pct-growthform com-trees
+Polyscias murrayi,Polyscias murrayi,Pencil Cedar,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Polyscias sambucifolia,Polyscias sambucifolia,Elderberry Panax,species,atlas exactMatch,com-trees
 Pomaderris aspera,Pomaderris aspera,Hazel Pomaderris,species,atlas exactMatch,manningham-street-trees port-phillip-trees-2022
 Poplar,Populus,Poplar,genus,councils pair it with the genus (22 of 22),casey-council-trees
@@ -2158,6 +2367,7 @@ Prunus Xdomestica,Prunus domestica,Plum,species,atlas canonicalMatch,brimbank-tr
 Prunus Xdomestica cv,Prunus domestica,Plum,species,atlas canonicalMatch,brimbank-trees-2019
 Pseudopanax lessonii,Pseudopanax lessonii,Houmāpara,species,atlas exactMatch,hobsons-bay-trees-2019
 Pseudotsuga menziesii,Pseudotsuga menziesii,Douglas Fir,species,atlas exactMatch,brimbank-trees-2019 hobsons-bay-trees-2019 manningham-street-trees
+Pseudoweinmannia lachnocarpa,Pseudoweinmannia lachnocarpa,Rose Marara,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Psidium cattleianum,Psidium cattleyanum,Cherry Guava (l.h.is.),species,atlas exactMatch,glen-eira-trees-2021
 Psoralea pinnata,Psoralea pinnata,African Scurf-pea,species,atlas exactMatch,brimbank-trees-2019
 Punica granatum,Punica granatum,Pomegranate,species,atlas exactMatch,brimbank-trees-2019 com-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 yarra-trees-2019
@@ -2281,6 +2491,8 @@ Quercus suber,Quercus suber,Cork Oak,species,atlas exactMatch,com-trees cos-tree
 Quercus virginiana,Quercus virginiana,Southern Live Oak,species,"gbif exact: in GBIF's backbone, not the Atlas",com-trees cos-trees
 Quercus x heterophylla,Quercus × heterophylla,Willow Oak,species,"gbif exact: in GBIF's backbone, not the Atlas",cos-trees
 Quercus x hispanica,Quercus × hispanica,Lucombe Oak,species,"gbif exact: in GBIF's backbone, not the Atlas",com-trees
+Quintinia sieberi,Quintinia sieberi,Possumwood,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Quintinia verdonii,Quintinia verdonii,Grey Possumwood,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Qurecus coccinea,Quercus coccinea,Scarlet Oak,species,"gbif exact: in GBIF's backbone, not the Atlas",manningham-street-trees
 Radermachera sinica,Radermachera sinica,Cai Dou Shu,species,atlas exactMatch,yarra-trees-2019
 "Radiata Pine, Monterey Pine",Pinus radiata,Radiata Pine,species,"by hand, to a species",casey-council-trees
@@ -2302,6 +2514,8 @@ Red Oak,Quercus rubra,Red Oak,species,councils pair it so (294 of 294),casey-cou
 Red Spotted Gum,Eucalyptus mannifera,Brittle Gum,species,councils pair it so (48 of 48),casey-council-trees
 Red-flowered Yellow Gum,Eucalyptus leucoxylon,Yellow Gum,species,atlas vernacularMatch,casey-council-trees
 Red-leaved Photinia,Photinia,Photinia,genus,"by hand, to a genus",casey-council-trees
+Rhizophora stylosa,Rhizophora stylosa,Red Mangrove,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Rhodamnia argentea,Rhodamnia argentea,Silver Myrtle,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Rhododendron,Rhododendron,Azalea,genus,atlas exactMatch,brimbank-trees-2019
 Rhododendron sp.,Rhododendron,Azalea,genus,atlas exactMatch,manningham-street-trees port-phillip-trees-2022
 Rhododendron species,Rhododendron,Azalea,genus,atlas exactMatch,casey-council-trees
@@ -2384,6 +2598,7 @@ Sallow Wattle,Acacia longifolia,Sallow Wattle,species,councils pair it so (161 o
 Sambucus nigra 'Variegata',Sambucus nigra,Common Elder,species,atlas exactMatch,brimbank-trees-2019
 Sapindaceae,,,,unmatched,casey-council-trees
 Sapium sebiferum,Triadica sebifera,Chinese Tallowood,species,atlas exactMatch synonym,cos-trees manningham-street-trees yarra-trees-2019
+Sarcopteryx stipata,Sarcopteryx stipata,Steelwood,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Saucer Magnolia,Magnolia × soulangeana,Saucer Magnolia,species,councils pair it so (25 of 25),casey-council-trees
 Saw Banksia,Banksia serrata,Saw Old-man Banksia,species,councils pair it so (46 of 46),casey-council-trees
 Saw-toothed Banksia,Banksia serrata,Saw Old-man Banksia,species,atlas vernacularMatch,casey-council-trees
@@ -2405,7 +2620,8 @@ Schinus sp.,Schinus,Pepper Tree,genus,atlas exactMatch,hobsons-bay-trees-2019
 Schinus terebinthifolia,Schinus terebinthifolia,Brazilian Pepper Tree,species,atlas exactMatch,com-trees
 Schinus terebinthifolius,Schinus terebinthifolia,Brazilian Pepper Tree,species,atlas exactMatch,port-phillip-trees-2022
 Schizolobium parahyba,Schizolobium parahyba,Brazilian Firetree,species,"gbif exact: in GBIF's backbone, not the Atlas",com-trees
-Scolopia braunii,Scolopia braunii,Flintwood,species,atlas exactMatch,com-trees
+Schizomeria ovata,Schizomeria ovata,Crabapple,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Scolopia braunii,Scolopia braunii,Flintwood,species,atlas exactMatch,bionet-vegclass-pct-growthform com-trees
 Scotch Elm,Ulmus glabra,Wych Elm,species,"by hand, to a species",casey-council-trees
 Scrub Cherry,Syzygium,Lilly Pilly,genus,"by hand, to a genus",casey-council-trees
 Sengal Date Palm,Phoenix reclinata,Reclining Date Palm,species,"by hand, to a species",casey-council-trees
@@ -2435,6 +2651,9 @@ Silver-leaved stringybark,Eucalyptus,Gum Trees,genus,"by hand, to a genus",casey
 "SilverLeavedMount.Gum,Eucal.pulverulenta",,,,unmatched,casey-council-trees
 Simon Poplar,Populus simonii,Simon Poplar,species,"councils pair it so (114 of 114): in GBIF's backbone, not the Atlas",casey-council-trees
 Sioux Crepe Myrtle,Lagerstroemia,Crepe Myrtle,genus,"by hand, to a genus",casey-council-trees
+Siphonodon australis,Siphonodon australis,Ivorywood,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Sloanea australis,Sloanea australis,Maiden's Blush,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Sloanea woollsii,Sloanea woollsii,Yellow Carabeen,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Small Leafed Fig,Ficus,Fig,genus,"by hand, to a genus",casey-council-trees
 Small Leaved Lime,Tilia cordata,Small-Leaved Linden,species,"councils pair it so (29 of 29): in GBIF's backbone, not the Atlas",casey-council-trees
 Small Leaved Privet,Ligustrum sinense,Small-leaved Privet,species,councils pair it so (5 of 5),casey-council-trees
@@ -2470,9 +2689,11 @@ Spinning Gum,Eucalyptus perriniana,Spinning Gum,species,atlas vernacularMatch,ca
 Spotted Gum,Corymbia maculata,Spotted Gum,species,councils pair it so (9150 of 9151),casey-council-trees
 Spruce,Picea,Spruce,genus,atlas vernacularMatch,casey-council-trees
 Stenocarpus salignus,Stenocarpus salignus,Scrub Beefwood,species,atlas exactMatch,port-phillip-trees-2022
-Stenocarpus sinuatus,Stenocarpus sinuatus,Wheel Of Fire,species,atlas exactMatch,casey-council-trees com-trees cos-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 yarra-trees-2019
+Stenocarpus sinuatus,Stenocarpus sinuatus,Wheel Of Fire,species,atlas exactMatch,bionet-vegclass-pct-growthform casey-council-trees com-trees cos-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 yarra-trees-2019
 Stenocarpus sp.,Stenocarpus,Firewheel Tree,genus,atlas exactMatch,hobsons-bay-trees-2019
+Sterculia quadrifida,Sterculia quadrifida,Red-fruited Kurrajong,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Strawberry Tree,Arbutus unedo,Irish Strawberry Tree,species,atlas vernacularMatch,casey-council-trees
+Streblus brunonianus,Streblus brunonianus,Whalebone Tree,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Strelitzia nicolai,Strelitzia nicolai,Giant Bird of Paradise,species,"edited by hand: common name Giant Bird of Paradise, the City of Sydney's Bird of Paradise is usually Strelitzia reginae's; the Atlas's name, as Glen Eira writes it (was: atlas exactMatch)",cos-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees yarra-trees-2019
 Styphnolobium japonicum,Styphnolobium japonicum,Japanese Pagoda Tree,species,"gbif exact: in GBIF's backbone, not the Atlas",com-trees
 Sugar Gum,Eucalyptus cladocalyx,Sugar Gum,species,councils pair it so (2212 of 2212),casey-council-trees
@@ -2495,7 +2716,9 @@ Sycamore Maple,Acer pseudoplatanus,Sycamore Maple,species,councils pair it so (2
 Sydney Apple Gum,Angophora,Apples,genus,"by hand, to a genus",casey-council-trees
 Sydney Blue Gum,Eucalyptus saligna,Sydney Blue Gum,species,councils pair it so (392 of 392),casey-council-trees
 Symcareia glomulifera,Syncarpia glomulifera,Turpentine,species,"by hand, to a species",manningham-street-trees
-Syncarpia glomulifera,Syncarpia glomulifera,Turpentine,species,atlas exactMatch,brimbank-trees-2019 com-trees cos-trees glen-eira-trees-2021 manningham-street-trees yarra-trees-2019
+Symplocos stawellii,Symplocos stawellii,White Hazelwood,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Symplocos thwaitesii,Symplocos thwaitesii,Buff Hazelwood,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Syncarpia glomulifera,Syncarpia glomulifera,Turpentine,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 com-trees cos-trees glen-eira-trees-2021 manningham-street-trees yarra-trees-2019
 Syrian Ash,Fraxinus angustifolia,Desert Ash,species,atlas vernacularMatch,casey-council-trees
 Syringa,Syringa,Lilac,genus,atlas exactMatch,brimbank-trees-2019
 Syringa vulgaris,Syringa vulgaris,Common Lilac,species,atlas exactMatch,brimbank-trees-2019 glen-eira-trees-2021 hobsons-bay-trees-2019 wyndham-trees-2018 yarra-trees-2019
@@ -2507,12 +2730,16 @@ Syzigium sp.,Syzygium,Lilly Pilly,genus,atlas exactMatch (genus spelt Syzigium),
 Syzygium,Syzygium,Lilly Pilly,genus,atlas exactMatch,brimbank-trees-2019 port-phillip-trees-2022 yarra-trees-2019
 Syzygium 'Aussie Southern',Syzygium,Lilly Pilly,genus,atlas exactMatch,manningham-street-trees
 Syzygium australe,Syzygium australe,Scrub Cherry,species,atlas exactMatch,com-trees cos-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
+Syzygium corynanthum,Syzygium corynanthum,Sour Cherry,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Syzygium crebrinerve,Syzygium crebrinerve,Rose Satinash,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Syzygium floribundum,Syzygium floribundum,Weeping Lilly Pilly,species,atlas exactMatch,com-trees manningham-street-trees
+Syzygium francisii,Syzygium francisii,Giant Water Gum,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Syzygium hodgkinsoniae,Syzygium hodgkinsoniae,Red Lilly Pilly,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Syzygium ingens,Syzygium ingens,Red Apple,species,atlas exactMatch,com-trees
 Syzygium jambos,Syzygium jambos,Rose-apple,species,atlas exactMatch,cos-trees
 Syzygium leuhmannii,Syzygium luehmannii,Small-leaved Lilly Pilly,species,atlas fuzzyMatch,yarra-trees-2019
-Syzygium luehmannii,Syzygium luehmannii,Small-leaved Lilly Pilly,species,atlas exactMatch,cos-trees
-Syzygium moorei,Syzygium moorei,Durobby,species,atlas exactMatch,cos-trees
+Syzygium luehmannii,Syzygium luehmannii,Small-leaved Lilly Pilly,species,atlas exactMatch,bionet-vegclass-pct-growthform cos-trees
+Syzygium moorei,Syzygium moorei,Durobby,species,atlas exactMatch,bionet-vegclass-pct-growthform cos-trees
 Syzygium paniculata,Syzygium paniculatum,Magenta Lilly Pilly,species,atlas fuzzyMatch,brimbank-trees-2019
 Syzygium paniculatum,Syzygium paniculatum,Magenta Lilly Pilly,species,atlas exactMatch,brimbank-trees-2019 com-trees cos-trees hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 yarra-trees-2019
 Syzygium sargentii,Syzygium,Lilly Pilly,genus,atlas: genus only (no such species),brimbank-trees-2019
@@ -2567,8 +2794,9 @@ Tilia x europaea,Tilia europaea,Linden Or Common Lime,species,atlas canonicalMat
 Tilia x europea,Tilia europaea,Linden Or Common Lime,species,atlas canonicalMatch (spelt as GBIF spells it),glen-eira-trees-2021
 Tipuana tipu,Tipuana tipu,Tipuana,species,"edited by hand: common name Tipuana, the City of Melbourne's Tipa is a slip (was: atlas exactMatch)",com-trees
 To Define,,,,not a plant name,port-phillip-trees-2022
+Toechima dasyrrhache,Toechima dasyrrhache,Blunt-leaved Steelwood,species,atlas exactMatch; common name from the Atlas,bionet-vegclass-pct-growthform
 Toona australis,Toona ciliata,Red Cedar,species,atlas exactMatch synonym,port-phillip-trees-2022
-Toona ciliata,Toona ciliata,Red Cedar,species,atlas exactMatch,com-trees cos-trees port-phillip-trees-2022 wyndham-trees-2018
+Toona ciliata,Toona ciliata,Red Cedar,species,atlas exactMatch,bionet-vegclass-pct-growthform com-trees cos-trees port-phillip-trees-2022 wyndham-trees-2018
 Toona sinensis,Toona sinensis,Chinese Cedar,species,atlas exactMatch,brimbank-trees-2019
 Tortured Willow,Salix matsudana,Peking Willow,species,councils pair it so (7 of 7),casey-council-trees
 Torulosa Cypress,,,,unmatched,casey-council-trees
@@ -2578,11 +2806,13 @@ Trachycarpus fortunei,Trachycarpus fortunei,Chusan Fan Palm,species,atlas exactM
 Triadica sebifera,Triadica sebifera,Chinese Tallowood,species,atlas exactMatch,com-trees
 "Trident Maple, Acer buergerianum",Acer buergerianum,Trident Maple,species,atlas exactMatch (the botanical part),casey-council-trees
 Tristaniopsis 'Luscious',Tristaniopsis,Kanooka,genus,atlas exactMatch,cos-trees
-Tristaniopsis laurina,Tristaniopsis laurina,Kanooka,species,atlas exactMatch,brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
+Tristaniopsis collina,Tristaniopsis collina,Mountain Water Gum,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
+Tristaniopsis laurina,Tristaniopsis laurina,Kanooka,species,atlas exactMatch,bionet-vegclass-pct-growthform brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Tristaniopsis laurina 'Luscious',Tristaniopsis laurina,Kanooka,species,atlas exactMatch,com-trees yarra-trees-2019
 Tristaniopsis pennsylvanica,Tristaniopsis,Kanooka,genus,atlas: genus only (no such species),brimbank-trees-2019
 Tristaniopsis species,Tristaniopsis,Kanooka,genus,atlas exactMatch,casey-council-trees
 Tristaniopsis Tristaniopsis laurina,Tristaniopsis,,genus,atlas: genus only (no such species),brimbank-trees-2019
+Trochocarpa laurina,Trochocarpa laurina,Tree Heath,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Tulip Tree,Liriodendron tulipifera,Tulip Poplar,species,councils pair it so (189 of 189),casey-council-trees
 Turkey Oak,Quercus cerris,Turkey Oak,species,councils pair it so (180 of 180),casey-council-trees
 "Two-veined Hickory, Acacia binervata",Acacia binervata,Two-veined Hickory,species,atlas exactMatch (the botanical part),casey-council-trees
@@ -2639,6 +2869,7 @@ Variegated Queensland Box,Lophostemon confertus,Brush Box,species,"by hand, to a
 Variegated Tarata,Pittosporum eugenioides,Tarata,species,councils pair it so (61 of 61),casey-council-trees
 Variegated Willow Myrtle,Agonis flexuosa,Willow Myrtle,species,"by hand, to a species",casey-council-trees
 Varigated pittosporum,Pittosporum,Pittosporum,genus,"by hand, to a genus",casey-council-trees
+Vernicia fordii,Vernicia fordii,Tung Oil Tree,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Vibernum,Viburnum,Viburnum,genus,atlas exactMatch (genus spelt Vibernum),casey-council-trees
 Vibernum odorotissimum,Viburnum odoratissimum,Wayfaring Tree,species,atlas fuzzyMatch,port-phillip-trees-2022
 Viburnum,Viburnum,Viburnum,genus,atlas exactMatch,brimbank-trees-2019
@@ -2752,6 +2983,7 @@ Yucca desmithiana,Yucca desmetiana,,species,"gbif fuzzy: in GBIF's backbone, not
 Yucca elephantipes,Yucca gigantea,Soft-Tip Yucca,species,atlas exactMatch synonym,hobsons-bay-trees-2019 port-phillip-trees-2022
 Yucca gigantea,Yucca gigantea,Soft-Tip Yucca,species,atlas exactMatch,yarra-trees-2019
 Yucca sp.,Yucca,Yucca,genus,atlas exactMatch,glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees
+Zanthoxylum brachyacanthum,Zanthoxylum brachyacanthum,Thorny Yellowwood,species,atlas exactMatch; common name from BioNet,bionet-vegclass-pct-growthform
 Zelkova serrata,Zelkova serrata,Japanese Zelkova,species,"gbif exact: in GBIF's backbone, not the Atlas",brimbank-trees-2019 casey-council-trees com-trees cos-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Zelkova serrata 'Green Vase',Zelkova serrata,Japanese Zelkova,species,"gbif exact: in GBIF's backbone, not the Atlas",com-trees cos-trees port-phillip-trees-2022 yarra-trees-2019
 Zelkova Zelkova serrata,Zelkova,Japanese Zelkova,genus,atlas: genus only (no such species),brimbank-trees-2019
