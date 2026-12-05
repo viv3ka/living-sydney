@@ -179,3 +179,27 @@ export const BOUNDS = CITY.bounds;
 export const CENTER = CITY.center;
 export const inBounds = (lat: number, lon: number, pad = 0) =>
   lat >= BOUNDS.south - pad && lat <= BOUNDS.north + pad && lon >= BOUNDS.west - pad && lon <= BOUNDS.east + pad;
+
+/** What a ship's More info shows: a reference record found by the ship's identifiers, never by its name alone.
+ *  Wikidata (CC0) finds the hull; English Wikipedia (CC BY-SA 4.0) adds its opening sentences and Wikimedia Commons a photo,
+ *  each credited where it is shown. */
+export interface ShipInfo {
+  /** the Wikidata item */
+  q: string;
+  /** the name the reference gives the ship, which may be an earlier one */
+  name: string;
+  /** Wikidata's one-line description */
+  about?: string;
+  /** the article's opening sentences */
+  summary?: string;
+  /** the article the sentences come from, when the ship has none of its own (its class's, say) */
+  topic?: string;
+  article?: string;
+  photo?: { src: string; page: string; credit: string };
+  /** the Commons category for more photos */
+  commons?: string;
+  /** the ship's page in DNV's vessel register (type, builder, owners), when the record names it: linked, never copied */
+  register?: string;
+  facts: [string, string][];
+  t: number;
+}

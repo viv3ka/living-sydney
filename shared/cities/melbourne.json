@@ -60,7 +60,7 @@
     ["EPA Victoria", "https://www.epa.vic.gov.au/check-air-and-water-quality"], ", CC BY 4.0). Electricity: ", ["AEMO", "https://aemo.com.au/"], ". Science: ",
     ["iNaturalist", "https://www.inaturalist.org/"], ", CelesTrak, IODA, RIPE NCC. Sea: NOAA CoastWatch, normals from ",
     ["BRAN2020", "https://research.csiro.au/bluelink/global/reanalysis/"], " (CSIRO Bluelink, CC BY 4.0), ", ["IMF PortWatch", "https://portwatch.imf.org/"],
-    ". Code: based on ", ["Living Boston", "https://github.com/RealMithrandir/living-boston"], " (MIT)."
+    ". Ship details: ", ["Wikidata", "https://www.wikidata.org/"], ", Wikipedia (CC BY-SA 4.0) and Wikimedia Commons (photos credited with each). Code: based on ", ["Living Boston", "https://github.com/RealMithrandir/living-boston"], " (MIT)."
   ],
   "form": "City form is the City of Melbourne’s surveyed buildings in its own area and OpenStreetMap and Overture footprints and heights beyond it, on Vicmap’s 10 m elevation model, with the West Gate Bridge’s pylons and stays, the Bolte Bridge’s towers, and Luna Park’s face, towers and Scenic Railway modelled by hand",
   "buildingCredits": {

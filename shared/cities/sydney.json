@@ -51,7 +51,7 @@
     ["adsb.fi", "https://adsb.fi/"], " and ", ["adsb.lol", "https://adsb.lol/"], " (ODbL). Weather: ", ["Open-Meteo", "https://open-meteo.com/"],
     " (CC BY 4.0). Transit and roads: ", ["Transport for NSW", "https://opendata.transport.nsw.gov.au/"], " and ", ["Live Traffic NSW", "https://www.livetraffic.com/"], " (CC BY 4.0). Fire and flood warnings: © State of New South Wales (",
     ["NSW Rural Fire Service", "https://www.rfs.nsw.gov.au/"], ", ", ["NSW State Emergency Service", "https://www.ses.nsw.gov.au/"], "; CC BY 4.0). Electricity: ", ["AEMO", "https://aemo.com.au/"], ". Science: ", ["iNaturalist", "https://www.inaturalist.org/"], ", CelesTrak, IODA, RIPE NCC. Sea: NOAA CoastWatch, normals from ", ["BRAN2020", "https://research.csiro.au/bluelink/global/reanalysis/"],
-    " (CSIRO Bluelink, CC BY 4.0). Code: based on ",
+    " (CSIRO Bluelink, CC BY 4.0). Ship details: ", ["Wikidata", "https://www.wikidata.org/"], ", Wikipedia (CC BY-SA 4.0) and Wikimedia Commons (photos credited with each). Code: based on ",
     ["Living Boston", "https://github.com/RealMithrandir/living-boston"], " (MIT)."
   ],
   "buildingCredits": {

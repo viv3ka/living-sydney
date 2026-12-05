@@ -7,7 +7,8 @@ no credentials and 19 wait for a key. The other 127 were written for Boston or f
 ported. `docs/SYDNEY_SOURCES.md` maps every Boston source to its Sydney candidate, and `docs/KEYS.md` lists the keys, accounts
 and permissions to get.
 
-What Sydney shows today: aircraft, ships, trains, metro, light rail, buses and ferries (with the Transport for NSW key);
+What Sydney shows today: aircraft, ships (with More info from Wikidata, Wikipedia and Commons for those with a record),
+trains, metro, light rail, buses and ferries (with the Transport for NSW key);
 road incidents, closures, roadwork and special events from Live Traffic NSW; bush and grass fires, the fire danger rating and
 total fire bans from the Rural Fire Service; flood, storm and tsunami warnings from the State Emergency Service; the state's
 electricity price, demand and generation mix from AEMO; weather,

@@ -17,6 +17,7 @@ import { Runner } from './core/runtime.ts';
 import { Store } from './core/store.ts';
 import { userAgent } from './core/http.ts';
 import { Intelligence } from './intel/engine.ts';
+import { ships } from './adapters/sea/_ships.ts';
 import { CITY, DEFAULT_CITY } from '../../shared/city.ts';
 
 loadEnv(); installLog(); startWatchdog();
@@ -162,6 +163,11 @@ async function api(req: IncomingMessage, res: ServerResponse, u: URL) {
       return send(req, res, await cached('p:' + id, 25000, () => { predictBudget--; return stopPredictions(r.ctx, id); }));
     }
     case '/api/img': return image(req, res, q);
+    case '/api/ship': {
+      // answered from what the lookup adapter already holds: a viewer's click never reaches Wikimedia
+      const id = q.get('q') ?? ''; if (!/^Q\d{1,12}$/.test(id)) return send(req, res, { error: 'bad id' }, 400);
+      const s = ships.get(id); return s ? send(req, res, s, 200, 'public, max-age=3600') : send(req, res, { error: 'not found' }, 404, 'public, max-age=60');
+    }
   }
   send(req, res, { error: 'not found' }, 404);
 }
@@ -169,7 +175,7 @@ async function api(req: IncomingMessage, res: ServerResponse, u: URL) {
 const cachedBody = (k: string, ttl: number, fn: () => Promise<Buffer>) => cached('body:' + k, ttl, fn);
 const body = (res: ServerResponse, b: Buffer, cache: string) => { res.writeHead(200, { ...SECURITY, 'content-type': 'application/json', 'content-encoding': 'gzip', 'content-length': String(b.length), 'cache-control': cache }); res.end(b); };
 
-/** Image relay for radar frames and cameras. Only URLs that live data already references are allowed. */
+/** Image relay for radar frames, cameras and ships' photos. Only URLs that live data or a ship's record already references are allowed. */
 async function image(req: IncomingMessage, res: ServerResponse, q: URLSearchParams) {
   const url = q.get('u') ?? '';
   if (!allowedImage(url)) return send(req, res, { error: 'not allowed' }, 403);
@@ -193,7 +199,7 @@ function allowedImage(url: string) {
     const r: any = store.envs.get('radar')?.value;
     if (r) { if (r.url) imgSet.add(r.url); for (const f of r.frames ?? []) if (f.url) imgSet.add(f.url); for (const u of [r.template, r.url, ...(r.frames ?? []).map((f: any) => f.url)]) { const i = typeof u === 'string' ? u.indexOf('{') : -1; if (i > 12) imgPrefix.push(u.slice(0, i)); } }
   }
-  return imgSet.has(url) || imgPrefix.some((p) => url.startsWith(p) && !url.includes('..'));
+  return imgSet.has(url) || ships.isPhoto(url) || imgPrefix.some((p) => url.startsWith(p) && !url.includes('..'));
 }
 
 const server = createServer({ keepAliveTimeout: 65000, headersTimeout: 15000, requestTimeout: 20000, maxHeaderSize: 16384 }, (req, res) => {

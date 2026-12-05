@@ -50,6 +50,31 @@
     "activation": "none needed; OPENWATERS_TOKEN optional"
   },
   {
+    "id": "wikidata-ships",
+    "name": "Wikidata, Wikipedia and Wikimedia Commons: records of ships in Sydney",
+    "provider": "Wikimedia Foundation (Wikidata, Wikipedia, Wikimedia Commons)",
+    "category": "vessels",
+    "docs": "https://www.wikidata.org/wiki/Wikidata:Data_access",
+    "endpoint": "https://www.wikidata.org/w/api.php (search haswbstatement:P458 IMO and P587 MMSI; wbgetentities), https://en.wikipedia.org/w/api.php (extracts, pageimages), https://commons.wikimedia.org/w/api.php (imageinfo, categorymembers)",
+    "dataType": "Reference record per ship: description, type, class, builder, year, flag, ports, operator, owner, gross tonnage; the English article's opening sentences; one photo with author and licence",
+    "coverage": "Ships the AIS feeds name with an IMO number, or with an MMSI whose record carries the same name. Small private boats are never looked up",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "10 requests a minute per address, across all Wikimedia sites, for clients whose User-Agent gives no contact details; 200 with a URL or email address in USER_AGENT. Without one this adapter asks once every 20 s (both cities on one server, with wikipedia-edits, stay at 8 a minute); with one, once a second. About 6 requests per 40 new ships, plus one or two per photo found by browsing Commons; none when no new ship arrives",
+    "updateFrequency": "on arrival of a ship not looked up before; records kept 21 days, misses 4 days",
+    "observedLatency": null,
+    "license": "Wikidata CC0; Wikipedia text CC BY-SA 4.0 (credited and linked in the panel); Commons photos under each file's own free licence, author and licence shown in the caption",
+    "class": "static",
+    "status": "integrated",
+    "tested": {
+      "at": "2026-12-05",
+      "result": "Run beside the live feed from 12:34 to 12:56 AEDT: of 163 ships with public identifiers (44 with an IMO number), 32 had a record within 20 minutes and more were still arriving, 23 with a photo and 9 with English Wikipedia text (3 through the Freshwater-class ferry article). Matched by MMSI and name: Sydney 2000, Søren Larsen. An earlier survey matched MMSI 351385000 to Tu Qiang on Wikidata, though Golden Leader broadcasts it now; the name check rejects such a match (tests/ships.test.ts). At one request every 20 s no request was refused; a first trial at about 12 a minute was refused (HTTP 429) after two minutes"
+    },
+    "limitations": "Matches only by identifier, never by name alone (names such as Balmoral match unrelated ships). MMSIs are reassigned when a ship changes flag, so an MMSI counts only with the ship’s name. A record may carry an earlier name (shown as Listed as); its flag, ports, operator, owner and call sign may then predate a sale, so only the hull’s facts (type, years, builder, tonnage, deadweight, size) are shown. A ship whose article redirects to its class’s shows that article’s text under its title, and no photo from it. Transit ferries carry no IMO or MMSI in their feeds and are not looked up. A photo found by browsing a ship’s Commons category is the category’s first, not a chosen one. More info is offered only when a record adds a photo, an article or two facts beyond the ship’s numbers. Many records are a bot’s, with numbers and no more specific type than ship; the type, builder and managers that commercial databases give are not open. Where a record names the ship’s DNV Vessel Register entry, the panel links to it; DNV’s terms forbid copying it",
+    "adapter": "server/src/adapters/sea/ships.ts",
+    "activation": "none needed; the More info button appears on ships with a record"
+  },
+  {
     "id": "aishub",
     "name": "AISHub data exchange, Sydney box",
     "provider": "AISHub",

@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { MPS_PER_KNOT, type AdapterContext } from '../../core/adapter.ts';
 import type { Entity } from '../../../../shared/model.ts';
 import { CITY } from '../../../../shared/city.ts';
+import { ships } from './_ships.ts';
 
 /** Harbour, bays and the approaches (shared/cities/<id>.json `ocean.ships`): [south, west, north, east].
  *  Boston's was [42.0, -71.15, 42.68, -70.2]. A city that names no ocean has none, and its AIS feeds stop before they ask. */
@@ -74,7 +75,7 @@ export class Fleet {
       expires: f.t + (still ? 60 : 12) * 60e3,
       props: {
         class: c.class, type: c.kindName, status: f.nav != null ? NAV[f.nav] : undefined, length: st.length, beam: st.beam,
-        ...(priv ? {} : { mmsi: f.mmsi, imo: st.imo, call: st.call, dest: st.dest ? nice(st.dest) : undefined, draft: st.draught }),
+        ...(priv ? {} : { mmsi: f.mmsi, imo: st.imo, call: st.call, dest: st.dest ? nice(st.dest) : undefined, draft: st.draught, wikidata: ships.ask(st.imo, f.mmsi, st.name) }),
       },
     };
   }

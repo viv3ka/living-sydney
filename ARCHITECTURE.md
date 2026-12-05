@@ -89,7 +89,11 @@ Metal drivers and cost a factor of ten. Normals come from screen-space derivativ
 - **Intelligence** (`intel/rules.ts`): rules run every 20 s and emit short sentences marked *observed*, *correlation* or *inferred*, with
   evidence ids. Baselines are running means kept in SQLite. No LLM is involved.
 - **On demand**: departures for one station and camera or radar images are fetched through a shared cache. The image relay serves only
-  URLs that live data currently references.
+  URLs that live data currently references, or a ship's record does.
+- **Ship records** (`adapters/sea/_ships.ts`): the AIS feeds queue each named ship, and the `wikidata-ships` adapter looks it up in the
+  background (Wikidata by IMO number, or by MMSI and name; Wikipedia and Commons for text and a photo), keeping records for weeks.
+  A ship with a record carries `props.wikidata`, which puts a More info button in its panel; `/api/ship?q=` answers from what is kept,
+  so a click never reaches Wikimedia.
 
 ## What is not observed
 
