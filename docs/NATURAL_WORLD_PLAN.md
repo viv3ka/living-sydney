@@ -3,11 +3,14 @@
 Goal: Living Sydney and Living Melbourne show as much of the living world as open data and our own work can truthfully give:
 the trees as their species, the bush as its communities, the animals where they were seen, heard or counted, the life in the
 harbour, the bay and the rivers, and the turn of the seasons. Written 5 December 2026 on the branch
-`claude/natural-world-dataset-enrichment-905960`, cut from `sydney` at `0ececf1`.
+`claude/natural-world-dataset-enrichment-905960`, which sits on `sydney` at `1d2e645`.
 
 **Status.** All five research reports are in (the Atlas, water, seasons, land animals, plants) and the headline figures of
-each were checked again against the live services. The plan is ready for a session to orchestrate, once Viveka has
-answered the decisions at the end; the first of them, whether the sites are non-commercial, shapes the most.
+each were checked again against the live services. The session that wrote this plan orchestrates the build from this
+branch: every workstream's worktree is cut from it, and its checked work comes back to it. Viveka asked for Melbourne's
+trees first, so the order below is not the order of starting: T, S and the first item of G began together on 5 December
+2026, ahead of A, to the contract set out after S. None of the three waits on a decision at the end; the first of those,
+whether the sites are non-commercial, still shapes the most of what follows.
 
 ## What the cities know of the living world today
 
@@ -321,8 +324,69 @@ from a fixed set of about ten, evergreen or the months it stands bare, flowering
 height, a bark class from a palette of about a dozen, foliage colour. From AusTraits, the Flora of Australia and
 iNaturalist's flowering records by month; AusTraits is wrong about some (it calls the London plane evergreen), so each
 deciduous species is checked. Nothing from a non-commercial source, nothing from the City of Sydney's species list unless
-Viveka accepts ShareAlike for the table (below), and no value from memory without a citation. T and S agree the columns on
-their first day.
+Viveka accepts ShareAlike for the table (below), and no value from memory without a citation. Its columns are fixed in the
+contract that follows.
+
+#### The tree contract
+
+T, S, G and F build to this, so that they can work at the same time. A change to it goes to the orchestrating session, not
+from one workstream to another.
+
+**What a tree carries.** In the `t` tiles each tree gains a taxon (an index into the city's own list; 0 for none), a basis
+(0 representative, 1 estimated, 2 observed) and a source (an index into the city's list of tree sources; 0 for none). T
+chooses the bytes. The bake writes both lists into the baked city as `trees.json`, beside `places.json`:
+
+```json
+{ "sources": [null, { "id": "com-trees", "name": "City of Melbourne", "asof": "2025", "licence": "CC BY 4.0" }],
+  "taxa": [null, { "n": "Platanus × hispanica", "c": "London plane", "k": "platanus-x-hispanica" }] }
+```
+
+`n` is the accepted botanical name, `c` the common name, and `k` the key of the row in the trait table the tree is drawn
+from: its species' row, else its genus's row, else none. A tree with no row is drawn from the city's default mix and still
+named in the panel. So a city can name every tree in an inventory while the trait table stays small, and a tile never
+depends on the table's order.
+
+**The trait table.** `shared/nature/trees.json` is S's file, and the page reads it:
+
+```json
+{ "forms": ["round", "…"], "barks": ["mottled", "…"],
+  "rows": [{ "key": "platanus-x-hispanica", "rank": "species", "name": "Platanus × hispanica", "common": "London plane",
+    "form": "round", "evergreen": false, "bare": [6, 7, 8], "flower": null,
+    "autumn": { "months": [4, 5], "colour": "#b8862b" }, "height": 22, "bark": "mottled", "foliage": "#5d7a3a",
+    "src": { "name": "…", "form": "…", "bare": "…", "autumn": "…", "height": "…", "bark": "…", "foliage": "…" } }] }
+```
+
+(The values shown are for shape only.)
+
+- `key` is the accepted name in lower case, ASCII, with hyphens; the genus alone for a genus row (`eucalyptus`). `rank` is
+  `species` or `genus`. The 78 species each have a row, and so does every genus common in either city's inventories, so
+  that an uncommon eucalypt still draws as a eucalypt.
+- Months are numbers, 1 to 12, as observed in south-eastern Australia. Where the two cities differ by a month or more, a
+  `cities` object beside `months` gives each its own: `{ "sydney": [10, 11], "melbourne": [11, 12] }`.
+- `flower` is null where the flowers do not show from a distance; otherwise `{ months, colour }`. `autumn` is null for an
+  evergreen and for a deciduous tree whose colour no open source gives. `bare` is empty for an evergreen.
+- `src` gives, for each cell, where the value comes from: the source and the place in it. A cell nobody can source is null,
+  not a guess, and the shader falls back to its form's default.
+- Forms: `round`, `oval`, `columnar`, `conical`, `tiered` (a Norfolk Island pine), `spreading`, `vase`, `weeping`, `open`
+  (a gum: a high, open crown on a clean trunk), `palm`, `shrub`. T draws each, or folds two into one shape; the table keeps
+  the words.
+- Barks: `smooth-white`, `smooth-grey`, `smooth-salmon`, `mottled`, `fibrous`, `stringy`, `ironbark`, `papery`,
+  `furrowed-grey`, `furrowed-brown`, `rough-dark`, `ringed` (a palm). T gives each its colours.
+- T may ask for a column to be added. Nobody removes one.
+
+Until S's table is merged, T works from a few rows of its own in the same shape, marked as placeholders in `src`.
+
+**What a city hands the bake.** A city's rules may give `TREE_SOURCES`, a list of `{ id, name, asof, licence }` whose `id`
+is the registry's, and `TREES`, a function that returns arrays of one length: `lon`, `lat`, `h` (metres, always a number),
+`crown` (metres, or NaN), `name` (the accepted botanical name, or empty), `common`, `basis` and `src` (an index into
+`TREE_SOURCES`). T builds the bake to take exactly this: these trees are placed first and kept ahead of scattered ones
+under a tile's cap, a scattered tree within a few metres of one is dropped, `k` is resolved against the trait table, and
+the lists are written out. The tree step of `tools/bake/bake.py` is T's alone. G and F write the function, in files of
+their own (`tools/bake/cities/melbourne_trees.py`), and touch the city's rules only to name it.
+
+**Names.** One table for both cities, begun by G and added to by F: `tools/bake/trees/names.csv`, from a council's spelling
+to the accepted name and the common name, with how the match was made. A row that is not a plant's name ("Unknown", "Not
+Specified", "Vacant site") maps to nothing, and a tree whose name maps to nothing is placed, observed, without a taxon.
 
 ### Wave 3 (in parallel, cut from wave 2 merged)
 
