@@ -147,7 +147,7 @@ Cinnamomum camphora,Camphor Laurel,Cinnamomum,species,cinnamomum-camphora,580,br
 Geijera parviflora,Wilga,Geijera,species,geijera-parviflora,578,brimbank-trees-2019 casey-council-trees com-trees glen-eira-trees-2021 hobsons-bay-trees-2019 port-phillip-trees-2022 wyndham-trees-2018
 Photinia,Photinia,Photinia,genus,photinia,569,brimbank-trees-2019 casey-council-trees com-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022
 Eucalyptus gomphocephala,Tuart,Eucalyptus,species,eucalyptus-gomphocephala,567,brimbank-trees-2019 com-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees wyndham-trees-2018
-Pittosporum,,Pittosporum,genus,pittosporum,561,brimbank-trees-2019 casey-council-trees com-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018
+Pittosporum,Pittosporum,Pittosporum,genus,pittosporum,561,brimbank-trees-2019 casey-council-trees com-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018
 Cedrus deodara,Deodar Cedar,Cedrus,species,cedrus-deodara,559,brimbank-trees-2019 casey-council-trees com-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Quercus canariensis,Algerian Oak,Quercus,species,quercus-canariensis,542,brimbank-trees-2019 com-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Pinus halepensis,Aleppo Pine,Pinus,species,pinus-halepensis,521,brimbank-trees-2019 com-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018
@@ -157,7 +157,7 @@ Eucalyptus tereticornis,Forest Red Gum,Eucalyptus,species,eucalyptus-tereticorni
 Alnus acuminata,Alder,Alnus,species,alnus-acuminata,510,brimbank-trees-2019 casey-council-trees com-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Pinus canariensis,Canary Island Pine,Pinus,species,pinus-canariensis,504,brimbank-trees-2019 casey-council-trees com-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018
 Casuarina obesa,Swamp Sheoak,Casuarina,species,casuarina-obesa,494,com-trees
-Allocasuarina,,Allocasuarina,genus,allocasuarina,493,brimbank-trees-2019 casey-council-trees com-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018
+Allocasuarina,Sheoak,Allocasuarina,genus,allocasuarina,493,brimbank-trees-2019 casey-council-trees com-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018
 Eucalyptus occidentalis,Swamp Yate,Eucalyptus,species,eucalyptus-occidentalis,493,brimbank-trees-2019 com-trees glen-eira-trees-2021 hobsons-bay-trees-2019 wyndham-trees-2018 yarra-trees-2019
 Cotoneaster glaucophyllus,Large-leaf Cotoneaster,Cotoneaster,species,cotoneaster-glaucophyllus,479,brimbank-trees-2019 geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Tilia cordata,Small-Leaved Linden,Tilia,species,tilia-cordata,467,brimbank-trees-2019 casey-council-trees com-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 yarra-trees-2019
@@ -188,7 +188,7 @@ Ficus rubiginosa,Port Jackson Fig,Ficus,species,ficus-rubiginosa,350,brimbank-tr
 Eucalyptus caesia,Gungurru,Eucalyptus,species,eucalyptus-caesia,343,brimbank-trees-2019 casey-council-trees com-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Corymbia,Bloodwoods,Corymbia,genus,corymbia,339,brimbank-trees-2019 casey-council-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees yarra-trees-2019
 Arbutus unedo,Irish Strawberry Tree,Arbutus,species,arbutus-unedo,337,brimbank-trees-2019 casey-council-trees com-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
-Grevillea,,Grevillea,genus,grevillea,332,brimbank-trees-2019 casey-council-trees com-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
+Grevillea,Grevillea,Grevillea,genus,grevillea,332,brimbank-trees-2019 casey-council-trees com-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Syzygium paniculatum,Magenta Lilly Pilly,Syzygium,species,syzygium-paniculatum,330,brimbank-trees-2019 com-trees hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 yarra-trees-2019
 Prunus persica,Peach,Prunus,species,prunus-persica,329,brimbank-trees-2019 casey-council-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Eucalyptus macrorhyncha,Red Stringybark,Eucalyptus,species,eucalyptus-macrorhyncha,327,brimbank-trees-2019 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022
@@ -274,7 +274,7 @@ Fraxinus velutina,Velvet Ash,Fraxinus,species,fraxinus-velutina,116,com-trees po
 Hesperocyparis arizonica,Arizona Cypress,Hesperocyparis,species,hesperocyparis-arizonica,116,brimbank-trees-2019 com-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Thuja,Red Cedar,Thuja,genus,thuja,115,brimbank-trees-2019 casey-council-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees
 Camellia japonica,Camellia,Camellia,species,camellia-japonica,114,brimbank-trees-2019 com-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018
-Magnolia,,Magnolia,genus,magnolia,112,brimbank-trees-2019 casey-council-trees com-trees glen-eira-trees-2021 manningham-street-trees port-phillip-trees-2022 yarra-trees-2019
+Magnolia,Magnolia,Magnolia,genus,magnolia,112,brimbank-trees-2019 casey-council-trees com-trees glen-eira-trees-2021 manningham-street-trees port-phillip-trees-2022 yarra-trees-2019
 Butia capitata,South American Jelly Palm,Butia,species,butia-capitata,111,com-trees glen-eira-trees-2021 hobsons-bay-trees-2019 port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Ligustrum ovalifolium,Hedge Privet,Ligustrum,species,ligustrum-ovalifolium,111,brimbank-trees-2019 casey-council-trees com-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Eucalyptus rubida,Candlebark,Eucalyptus,species,eucalyptus-rubida,110,brimbank-trees-2019 casey-council-trees com-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees yarra-trees-2019
@@ -292,7 +292,7 @@ Quercus phellos,Willow Oak,Quercus,species,quercus-phellos,104,com-trees yarra-t
 Juniperus,Juniper,Juniperus,genus,juniperus,102,brimbank-trees-2019 casey-council-trees com-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees
 Trachycarpus fortunei,Chusan Fan Palm,Trachycarpus,species,trachycarpus-fortunei,102,brimbank-trees-2019 casey-council-trees com-trees glen-eira-trees-2021 hobsons-bay-trees-2019 port-phillip-trees-2022 yarra-trees-2019
 Quercus suber,Cork Oak,Quercus,species,quercus-suber,101,casey-council-trees com-trees glen-eira-trees-2021 hobsons-bay-trees-2019 port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
-Syzygium,,Syzygium,genus,syzygium,101,brimbank-trees-2019 casey-council-trees com-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 yarra-trees-2019
+Syzygium,Lilly Pilly,Syzygium,genus,syzygium,101,brimbank-trees-2019 casey-council-trees com-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 yarra-trees-2019
 Salix babylonica,Weeping Willow,Salix,species,salix-babylonica,100,brimbank-trees-2019 casey-council-trees com-trees geelong-trees hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Cedrus atlantica,Blue Atlas Cedar,Cedrus,species,cedrus-atlantica,99,brimbank-trees-2019 casey-council-trees com-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018
 Taxodium distichum,Southern Cypress,Taxodium,species,taxodium-distichum,98,brimbank-trees-2019 com-trees hobsons-bay-trees-2019 port-phillip-trees-2022
@@ -375,7 +375,7 @@ Syringa vulgaris,Common Lilac,Syringa,species,syringa-vulgaris,50,brimbank-trees
 Eucalyptus dives,Broad-leaved Peppermint,Eucalyptus,species,eucalyptus-dives,49,brimbank-trees-2019 casey-council-trees hobsons-bay-trees-2019 manningham-street-trees
 Punica granatum,Pomegranate,Punica,species,punica-granatum,49,brimbank-trees-2019 com-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 yarra-trees-2019
 Acer saccharum,Sugar Maple,Acer,species,acer-saccharum,48,brimbank-trees-2019 glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees wyndham-trees-2018
-Prunus serrula,,Prunus,species,prunus-serrula,48,brimbank-trees-2019 casey-council-trees
+Prunus serrula,Tibetan Cherry,Prunus,species,prunus-serrula,48,brimbank-trees-2019 casey-council-trees
 Pinus nigra,Corsican Pine,Pinus,species,pinus-nigra,47,casey-council-trees com-trees hobsons-bay-trees-2019
 Acacia decurrens,Early Black-wattle,Acacia,species,acacia-decurrens,46,brimbank-trees-2019 com-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
 Bursaria,Native Blackthorns,Bursaria,genus,bursaria,46,casey-council-trees hobsons-bay-trees-2019
@@ -395,7 +395,7 @@ Harpephyllum caffrum,Kaffir Plum,Harpephyllum,species,harpephyllum-caffrum,40,br
 Libidibia ferrea,Pau Ferro,Libidibia,species,libidibia-ferrea,40,com-trees
 Betula,Birch,Betula,genus,betula,39,brimbank-trees-2019 casey-council-trees com-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees
 Melaleuca hypericifolia,Hillock Bush,Melaleuca,species,melaleuca-hypericifolia,39,brimbank-trees-2019 com-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees
-Protea,,Protea,genus,protea,39,brimbank-trees-2019 casey-council-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees wyndham-trees-2018 yarra-trees-2019
+Protea,Protea,Protea,genus,protea,39,brimbank-trees-2019 casey-council-trees geelong-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees wyndham-trees-2018 yarra-trees-2019
 Eucalyptus yarraensis,Yarra Gum,Eucalyptus,species,eucalyptus-yarraensis,38,casey-council-trees com-trees wyndham-trees-2018 yarra-trees-2019
 Liquidambar formosana,Chinese Sweet Gum,Liquidambar,species,liquidambar-formosana,38,brimbank-trees-2019 casey-council-trees com-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022
 Acacia boormanii,Snowy River Wattle,Acacia,species,acacia-boormanii,37,brimbank-trees-2019 casey-council-trees glen-eira-trees-2021 hobsons-bay-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018 yarra-trees-2019
@@ -462,7 +462,7 @@ Cassia brewsteri,Bean Tree,Cassia,species,cassia-brewsteri,24,com-trees
 Celtis,Hackberry,Celtis,genus,celtis,24,casey-council-trees
 Gleditsia,,Gleditsia,genus,gleditsia,24,casey-council-trees glen-eira-trees-2021 hobsons-bay-trees-2019
 Picea,Spruce,Picea,genus,picea,24,brimbank-trees-2019 casey-council-trees geelong-trees yarra-trees-2019
-Pyrus pyrifolia,,Pyrus,species,pyrus-pyrifolia,24,brimbank-trees-2019 casey-council-trees manningham-street-trees
+Pyrus pyrifolia,Nashi,Pyrus,species,pyrus-pyrifolia,24,brimbank-trees-2019 casey-council-trees manningham-street-trees
 Ficus benjamina,Weeping Fig,Ficus,species,ficus-benjamina,23,brimbank-trees-2019 casey-council-trees com-trees manningham-street-trees wyndham-trees-2018
 Malus floribunda,Japanese Crab Apple,Malus,species,malus-floribunda,23,brimbank-trees-2019 casey-council-trees com-trees hobsons-bay-trees-2019 wyndham-trees-2018
 Olea paniculata,Native Olive,Olea,species,olea-paniculata,23,com-trees
@@ -533,7 +533,7 @@ Juniperus virginiana,Eastern Red Cedar,Juniperus,species,juniperus-virginiana,13
 Quercus dentata,Daimyo Oak,Quercus,species,quercus-dentata,13,casey-council-trees com-trees
 Rhododendron,Azalea,Rhododendron,genus,rhododendron,13,brimbank-trees-2019 casey-council-trees manningham-street-trees port-phillip-trees-2022
 Rosa,Wild Rose/briar,Rosa,genus,rosa,13,brimbank-trees-2019 manningham-street-trees port-phillip-trees-2022 wyndham-trees-2018
-Abelia,,Abelia,genus,abelia,12,casey-council-trees glen-eira-trees-2021
+Abelia,Abelia,Abelia,genus,abelia,12,casey-council-trees glen-eira-trees-2021
 Brachychiton bidwillii,Scrub Kurrajong,Brachychiton,species,brachychiton-bidwillii,12,com-trees
 Corylus colurna,Turkish Hazel,Corylus,species,corylus-colurna,12,com-trees
 Eucalyptus behriana,Broad-leaf Box,Eucalyptus,species,eucalyptus-behriana,12,brimbank-trees-2019 wyndham-trees-2018
@@ -608,7 +608,7 @@ Wollemia nobilis,Wollemi Pine,Wollemia,species,wollemia-nobilis,8,com-trees glen
 Acacia maidenii,Maiden's Wattle,Acacia,species,acacia-maidenii,7,com-trees glen-eira-trees-2021 wyndham-trees-2018 yarra-trees-2019
 Acacia vestita,Hairy Wattle,Acacia,species,acacia-vestita,7,brimbank-trees-2019 wyndham-trees-2018
 Acca,,Acca,genus,acca,7,brimbank-trees-2019 casey-council-trees hobsons-bay-trees-2019 manningham-street-trees yarra-trees-2019
-Betula alba,,Betula,species,betula-alba,7,casey-council-trees manningham-street-trees
+Betula alba,European White Birch,Betula,species,betula-alba,7,casey-council-trees manningham-street-trees
 Cupressus sargentii,,Cupressus,species,cupressus-sargentii,7,brimbank-trees-2019
 Eucalyptus rudis,Flooded Gum,Eucalyptus,species,eucalyptus-rudis,7,com-trees
 Hovenia dulcis,Japanese Raisin Tree,Hovenia,species,hovenia-dulcis,7,com-trees
@@ -624,7 +624,7 @@ Acacia kettlewelliae,Buffalo Wattle,Acacia,species,acacia-kettlewelliae,6,brimba
 Aesculus,,Aesculus,genus,aesculus,6,manningham-street-trees
 Araucaria hunsteinii,Klinki Pione,Araucaria,species,araucaria-hunsteinii,6,com-trees port-phillip-trees-2022
 Callistemon subulatus,Dwarf Bottlebrush,Callistemon,species,callistemon-subulatus,6,brimbank-trees-2019 casey-council-trees
-Calothamnus,,Calothamnus,genus,calothamnus,6,casey-council-trees com-trees port-phillip-trees-2022
+Calothamnus,Net Bush,Calothamnus,genus,calothamnus,6,casey-council-trees com-trees port-phillip-trees-2022
 Carya illinoinensis,Pecan,Carya,species,carya-illinoinensis,6,com-trees
 Ceanothus,,Ceanothus,genus,ceanothus,6,hobsons-bay-trees-2019
 Cedrus,,Cedrus,genus,cedrus,6,brimbank-trees-2019 casey-council-trees glen-eira-trees-2021 manningham-street-trees
@@ -680,7 +680,7 @@ Viburnum plicatum,,Viburnum,species,viburnum-plicatum,5,brimbank-trees-2019
 Acacia falciformis,Broad-leaved Hickory,Acacia,species,acacia-falciformis,4,port-phillip-trees-2022
 Aesculus californica,California Buckeye,Aesculus,species,aesculus-californica,4,com-trees
 Agathis australis,Kauri,Agathis,species,agathis-australis,4,com-trees yarra-trees-2019
-Cassia,,Cassia,genus,cassia,4,port-phillip-trees-2022
+Cassia,Cassia,Cassia,genus,cassia,4,port-phillip-trees-2022
 Castanea,Chestnut,Castanea,genus,castanea,4,brimbank-trees-2019 hobsons-bay-trees-2019
 Choisya ternata,Mexican Orange,Choisya,species,choisya-ternata,4,brimbank-trees-2019 manningham-street-trees yarra-trees-2019
 Citrus × aurantium,Sour Orange,Citrus,species,citrus-x-aurantium,4,com-trees port-phillip-trees-2022 yarra-trees-2019
@@ -998,7 +998,7 @@ Tecoma smithii,,Tecoma,species,tecoma-smithii,1,hobsons-bay-trees-2019
 Thujopsis dolobrata,,Thujopsis,species,thujopsis-dolobrata,1,brimbank-trees-2019
 Toona,,Toona,genus,toona,1,manningham-street-trees
 Toxicodendron succedaneum,Rhus Tree,Toxicodendron,species,toxicodendron-succedaneum,1,brimbank-trees-2019
-Ulmus americana,,Ulmus,species,ulmus-americana,1,casey-council-trees
+Ulmus americana,American Elm,Ulmus,species,ulmus-americana,1,casey-council-trees
 Umbellularia californica,Calfornian Bay Laurel,Umbellularia,species,umbellularia-californica,1,glen-eira-trees-2021
 Virgilia,,Virgilia,genus,virgilia,1,geelong-trees
 Vitex agnus-castus,,Vitex,species,vitex-agnus-castus,1,manningham-street-trees

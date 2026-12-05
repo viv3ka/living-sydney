@@ -4,7 +4,8 @@ Workstream G of `docs/NATURAL_WORLD_PLAN.md`, written 5 December 2026. Part one 
 into one cleaned table the bake can take, to the plan's tree contract. Part two joined it to T's bake hook, fitted heights
 from trunk diameters, said how each height is known, credited every source, and baked and looked at a box of central
 Melbourne; what a full bake needs is under "Part two" below. A first full bake was then made and compared with the pinned
-city ("The first full bake", at the end). Nothing is packed, pinned or deployed.
+city, and a final one, after T's change to the hook, packed and pinned as `8277e68cd9` (the last two sections). Nothing
+is deployed.
 
 ## What the bake gets
 
@@ -378,8 +379,9 @@ the files showed; `com-trees` and `vicmap-tree-urban` in `registry/melbourne/cit
   the City of Melbourne's, then Brimbank's and Casey's (see the table above). The comparison is of Vicmap with the councils, not of either with the trees.
 - **Whether a tree still stands.** Brimbank's, Hobsons Bay's, Yarra's and Wyndham's files are six to eight years old;
   trees removed since are still in them, and trees planted since are not.
-- **Common names** are the Atlas's where it has one, else the one the councils give the accepted name most often; neither
-  was read for regional usage.
+- **Common names** are the Atlas's where it has one, else the councils' (for a species the one they give it most often, or
+  the council's spelling where that is a common name; for a genus the one two in three of the trees they name agree on);
+  neither was read for regional usage.
 - **The Atlas's names** were taken as current; where it calls a council's name a synonym, its accepted name is used.
 
 ## Vicmap Tree Urban across Melbourne: an assessment
@@ -633,6 +635,74 @@ have selected the tree aimed at):
   are titled by the genus alone. Mine to mend: the Atlas gives vernacular names for many genera.
 - **The cap**, above, until T's change is merged.
 
-**Next, at the orchestrator's word, once T's change is merged:** bake again, compare again, `CITY=melbourne
-tools/pack-city.sh`, pin the new city in `deploy/cities/melbourne.env`, and mark the sources `baked` in the registry.
+## The final bake, packed and pinned (5 December 2026)
+
+Baked on `370e818` (T's rule for the bake's own trees beside a council's: every tree a city gives kept past the cap, and
+in a park or the bush the bake's own dropped within 20 m of a council tree that stands in a park or the bush too), with
+the common names mended below. **Version `8277e68cd9`**, packed by `CITY=melbourne tools/pack-city.sh` into
+`release/living-melbourne-city-8277e68cd9.tar` (326,295,552 bytes, SHA-256
+`ee01c7cd97c4ffd37f2ea199dc3cfb0f7a2e263ad5dfd4a8af5371432ac93ab0`) and pinned in `deploy/cities/melbourne.env`. The
+twelve sources it bakes from (the ten councils' inventories, Vicmap Tree Urban and the USFS database) are `baked` in
+`registry/melbourne/`. Not deployed. The tar was read back against the baked folder: every file the same bytes.
+
+**Common names.** The Atlas has no common name for the 130 taxa that had none, at either of its services (name matching,
+and the species pages, which give none for *Platanus*, *Pittosporum*, *Allocasuarina*, *Grevillea*, *Jacaranda*,
+*Melia*, *Brachychiton* or *Syzygium*). GBIF's backbone has English names, but they read wrongly here ("sycamore" before
+"plane" for *Platanus*, "cheesewood" for *Pittosporum*) and some come from sources that forbid commercial use, so they
+were not taken. What was taken comes from the councils, by the rule already used for species: for a genus, the councils'
+common name where two in three of the trees they name agree on it, a cultivar's label and "species" set aside (Sheoak 493
+trees, Pittosporum 561, Grevillea 332, Magnolia 112, Lilly Pilly 101, Protea 39, Abelia 12, Net Bush 6, Cassia 4); for a
+species, the council's spelling where that is itself a common name (Tibetan Cherry, Nashi, European White Birch,
+American Elm). No request was made; 63 rows of `names.csv` changed, none of them a name. That leaves 65 genera and 52
+species without one. The genera titled by their bare name now cover 1,117 trees (0.16% of the councils'), most of them
+*Jacaranda* 220, *Platanus* 196, *Melia* 160, *Brachychiton* 104, *Robinia* 76 and *Hibiscus* 56; a species without a
+common name is titled by its binomial. Naming those genera needs a source to be chosen (a short list by hand, as
+`COMMON` already holds for *Pyrus* and *Lagerstroemia*, or GBIF's names from Catalogue of Life, GRIN and ITIS only).
+
+**Time.** `bake.py` 116 s, `shore.py` 2 s, `shapes.py` 10 s, `codec.py` 20 s: 148 s, peak 5.83 GB; packing 1.4 s.
+
+**Against the pin and against the first full bake** (`compare_city.py`):
+
+| Files | Against the pin `e7f2015ecb` | Against the first full bake `c57df3c9fd` |
+|---|---|---|
+| `g/`, `f/`, `b/`, `m/`, `height`, `places`, `shapes` | the same bytes | the same bytes |
+| `l/` | 107 the same bytes, 141 the same triangles in another order | 128 the same bytes, 120 the same triangles in another order |
+| `shore.bin.gz` | the same content (the pin's gzip header carries a time) | the same bytes |
+| `meta.json` | `v` and `trees`; 30 tree tiles added | `v` only |
+| `trees.json` | new (1,006 taxa) | changed: the common names above |
+| `t/` | 3,106 changed, 30 new | 649 changed, 2,487 the same bytes |
+
+Nothing outside the trees changed. Every one of the councils' 701,880 trees is in the tiles (the first bake had 693,221):
+the 8,659 around Royal Park are kept, and its four tiles hold 9,350, 7,358, 6,808 and 5,943 trees, all the council's.
+By how the height is known: 498,803 the council's, 74,627 Vicmap's, 128,450 estimated, the reader's own totals. The
+bake's own trees number 4,422,497 (the pin 4,580,647, the first bake 4,459,204). Against the first bake, 37,677 of them
+left: 24,944 in parks and 12,657 in the bush, the rule's work, and 76 in streets and gardens; around Fitzroy Gardens the
+bake's own went from 516 to 1 beside the council's 1,206, around Carlton Gardens from 211 to 80 (63 in the park, more
+than 20 m from any council tree, and 17 in streets) beside 368.
+
+One line reads at first as a fault: in 5 tiles against the pin, and 22 against the first bake, a tree of the bake's own
+stands that was not there before (255 and 970 trees). Every one of those tiles was full, at 5,200, in the city compared
+with; the trees the new rule drops free room under the cap, and the bake's own next trees in line fill it, as T's hook
+means them to. The street lights are unchanged in every tile. 375 tiles are at the cap now (the pin 370, the first bake
+377), not counting the four the councils' trees fill past it.
+
+**Sizes.** The tree tiles come to 35,672,838 bytes (the pin 28,909,406) and `trees.json` to 59,775; the city's files to
+315,518,654 bytes in 14,036 files (the pin 308,680,226), the tar to 326,295,552 (the pin 319,437,824).
+
+**In the browser** (headless Chrome, 5 December and 15 July, 60 frames a second in every view, including the fullest
+Royal Park tile):
+
+- **Fitzroy Gardens and Carlton Gardens** now show the council's trees alone, or nearly: the elm and plane avenues and
+  the specimen trees, with open lawn between, where the first bake had filled the lawns with trees of its own. In July
+  the avenues stand bare.
+- **Royal Park** (`t/-2_2`, 9,350 trees): the council's dense native plantings by the wetlands and along Flemington Road
+  are all drawn, with open grassland between. A click aimed at a Sugar Gum there picked it: "From the City of Melbourne's
+  tree inventory, as of 2025", "not measured; drawn at about 5 m".
+- **A park no council surveys** (Gardiners Creek's reserve by Central Park, Malvern): it keeps its scatter, 78 trees in
+  the park and 10 in the bush within 450 m, none dropped.
+- **The centre**, at both dates, as before: in July the deciduous street trees and Flagstaff Gardens' elms thin to twigs,
+  and the evergreens stay.
+
+Nothing new looks wrong. The step in density between surveyed and unsurveyed suburbs stays, as decided, until Vicmap's
+points can be fetched.
 

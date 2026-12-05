@@ -289,6 +289,19 @@ class Matching(unittest.TestCase):
         self.assertEqual(binomial('Platanus xacerifolia'), 'Platanus x acerifolia')
         self.assertEqual(binomial('Eucalyptus xanthoclada'), 'Eucalyptus xanthoclada')
 
+    def test_common_names_from_councils(self):
+        g = self.m.genus_common
+        self.assertEqual(g("Magnolia 'Inspiration'"), 'Magnolia')            # a cultivar's label is the genus's name
+        self.assertEqual(g('She-Oak Species'), 'She-Oak')
+        self.assertEqual(g('Lilly Pilly sp.'), 'Lilly Pilly')
+        self.assertIsNone(g('Unknown')); self.assertIsNone(g('TBA'))
+        self.assertIsNone(g('Brachychiton populneus x acerifolius'))          # a hybrid names no genus
+        s = self.m.spelt_common
+        self.assertEqual(s('American Elm', 'Ulmus americana', 'by hand, to a species'), 'American Elm')
+        self.assertEqual(s('Tibetan Cherry, Prunus serrula', 'Prunus serrula', 'gbif exact'), 'Tibetan Cherry')
+        self.assertEqual(s('Prunus serrula', 'Prunus serrula', 'gbif exact'), '')
+        self.assertEqual(s('Unknown', 'Ulmus americana', 'by hand'), '')
+
     def test_mended(self):
         known = ['Quercus', 'Jacaranda', 'Populus', 'Pyrus', 'Prunus', 'Eucalyptus']
         self.assertEqual(self.m.mended('Qurecus coccinea', known), 'Quercus coccinea')
