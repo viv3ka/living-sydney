@@ -264,14 +264,14 @@
     "status": "verified",
     "tested": {
       "at": "2026-12-05",
-      "result": "Export 200, 8,293,112 bytes as cached (11 columns; the bake asks for the 10 it reads), 82,064 rows; modified and processed 2025-09-22. Trunk diameter on 37,201 rows; year_planted 1900 (a placeholder) on 26,521; 'Unestablished' on 9,260. Cultivar quotes arrive broken ('Ÿ??Bloodgood'), mended by the reader. Heights: 21,783 vicmap, 5,022 usfs, 53,970 genus median, 1,199 median of all."
+      "result": "Export 200, 8,293,112 bytes as cached (11 columns; the bake asks for the 10 it reads), 82,064 rows; modified and processed 2025-09-22. Trunk diameter on 37,201 rows; year_planted 1900 (a placeholder) on 26,521; 'Unestablished' on 9,260. Cultivar quotes arrive broken ('Ÿ??Bloodgood'), mended by the reader. Heights: 21,783 vicmap, 21,146 fit, 61 usfs, 37,785 genus median, 222 fit of all, 977 median of all."
     },
     "limitations": "A year stale; no height field. Heights come from Vicmap's measured points within 3 m (refused for a tree planted after the LiDAR of 2017-18), else from trunk diameter by the USFS equations, else the genus median. Its unlicensed trees_in_parks layer, which has heights, is not read.",
     "replaces": [
       "cos-trees"
     ],
     "match": "equivalent",
-    "adapterWork": "Bake: tools/bake/cities/melbourne_trees.py reads it (one row to one tree or a reason to drop it), names each tree through tools/bake/trees/names.csv and hands it to the bake as observed (the tree contract, docs/NATURAL_WORLD_PLAN.md). Inside the map after drops and de-duplication: 81,974 trees. Heights: 21,783 vicmap, 5,022 usfs, 53,970 genus median, 1,199 median of all."
+    "adapterWork": "Bake: tools/bake/cities/melbourne_trees.py reads it (one row to one tree or a reason to drop it), names each tree through tools/bake/trees/names.csv and hands it to the bake as observed (the tree contract, docs/NATURAL_WORLD_PLAN.md). Inside the map after drops and de-duplication: 81,974 trees. Heights: 21,783 vicmap, 21,146 fit, 61 usfs, 37,785 genus median, 222 fit of all, 977 median of all."
   },
   {
     "id": "ga-dem-5m-imageserver",

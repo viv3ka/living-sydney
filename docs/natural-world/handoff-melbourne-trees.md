@@ -1,27 +1,33 @@
 # Melbourne's council trees: hand-over
 
-Workstream G, part 1, of `docs/NATURAL_WORLD_PLAN.md`, written 5 December 2026. Ten councils' open tree inventories are read
-into one cleaned table the bake can take, to the plan's tree contract. The join to tiles is a later part.
+Workstream G of `docs/NATURAL_WORLD_PLAN.md`, written 5 December 2026. Part one read ten councils' open tree inventories
+into one cleaned table the bake can take, to the plan's tree contract. Part two joined it to T's bake hook, fitted heights
+from trunk diameters, said how each height is known, credited every source, and baked and looked at a box of central
+Melbourne; what a full bake needs is under "Part two" below. Nothing is pushed, merged or deployed.
 
 ## What the bake gets
 
 `tools/bake/cities/melbourne.py` names `TREE_SOURCES` and `TREES`; both live in `tools/bake/cities/melbourne_trees.py`, and
 the ten files join `MISC`, so `inputs.py misc` fetches them into `.geo/melbourne/misc/` with the city's other files.
-`bake.py` is untouched.
+`bake.py` calls them through T's hook (`tools/bake/trees.py`, `import trees`; this folder, `tools/bake/trees/`, has no
+`__init__.py`, so the module beside it is what that import finds).
 
 - `TREE_SOURCES`: ten dicts `{id, name, asof, licence}` in a fixed order; `id` is the record's id in
   `registry/melbourne/trees.json` (the City of Melbourne's stays `com-trees` in `city.json`).
-- `TREES(geo)` returns one container of eight arrays of one length, in the contract's order and also by name (`t.h`,
-  `t['h']`): `lon`, `lat` (f8, WGS84), `h` (f4, metres, never empty), `crown` (f4, metres across, NaN where nobody says),
-  `name` (accepted botanical name with `×` for hybrids, or `''`), `common`, `basis` (u1, always 2: observed), `src` (u1).
-- **`src` counts from 0** into `TREE_SOURCES`. The contract's `trees.json` puts `null` at index 0 of its sources list, so
-  whoever writes that file adds 1.
+- `TREES(geo, bounds)`, the hook's signature, `bounds` as (south, west, north, east), returns a dict of nine arrays of one
+  length: `lon`, `lat` (f8, WGS84), `h` (f4, metres, never empty), `crown` (f4, metres across, NaN where nobody says),
+  `name` (accepted botanical name with `×` for hybrids, or `''`), `common`, `basis` (u1, always 2: observed), `src` (u1),
+  and `hsrc` (u1): how the height is known, 0 the council's own (a number, or the middle of its class), 1 another survey's
+  measurement of that tree (Vicmap's point within 3 m), 2 estimated (the fit, an equation or a median). Heights are got
+  over the whole map first and the trees cut to `bounds` after, so a box bakes its trees as the whole city would.
+- **`src` counts from 0** into `TREE_SOURCES`. The contract's `trees.json` puts `null` at index 0 of its sources list, and
+  the bake adds 1 when it writes it (T's hook).
 - `crown` is a diameter. Where a council gives two widths (Casey: east–west and north–south) it is their mean; where only
   Vicmap gives one, twice Vicmap's canopy radius.
 - Names come through `tools/bake/trees/names.csv` (council spelling → accepted name, common name, rank, how matched,
   councils). The trait table's key for a name is `trait_key()` in `tools/bake/cities/tree_inventory.py`: lower-case ASCII,
   hyphenated, `×` as `x` (`platanus-x-hispanica`).
-- From the cache, `TREES()` takes about 15 seconds. On a machine without the Vicmap cells cached it first fetches them
+- From the cache, `TREES()` takes about 17 seconds. On a machine without the Vicmap cells cached it first fetches them
   (about 1,970 requests, one after another, some 45 minutes) and refuses past 4,000; `build(geo, fetch=False)` reads only
   the cache.
 
@@ -247,47 +253,63 @@ The commonest spellings left without a name (1,512 trees, 56 spellings):
 
 ## How heights were got
 
-In this order, the first that gives a height wins:
+In this order, the first that gives a height wins. `hsrc` says which kind it was.
 
-1. **The council's measurement**, where it gives a number (City of Melbourne: none; Hobsons Bay: none).
+1. **The council's measurement**, where it gives a number (City of Melbourne: none; Hobsons Bay: none). `hsrc` 0.
 2. **The middle of the council's class** where it gives a range ("06-10" → 8 m; open top classes: Brimbank's ">20" 22.5 m,
-   Manningham's "15+m" 17.5 m, Wyndham's "20 m +" 22.5 m, Geelong's "> 20 metres" 22.5 m).
+   Manningham's "15+m" 17.5 m, Wyndham's "20 m +" 22.5 m, Geelong's "> 20 metres" 22.5 m). `hsrc` 0.
 3. **Vicmap's measured point**: the nearest Vicmap Tree Urban point within 3 m with a height between 1 and 50 m, from the
    2017–18 LiDAR; refused where the council says the tree was planted after the LiDAR flew. Vicmap was fetched only in the
    cells around the trees that steps 1 and 2 left without a height. Where the council gives no crown, Vicmap's (twice its
-   radius) comes too.
-4. **The USFS Urban Tree Database's equation** from trunk diameter to height, for the species by its accepted name or the
-   council's own binomial, from the nearest of six US climate regions that has one (Northern California Coast, Southern
-   California Coast, Pacific Northwest, Sacramento Valley, Inland Valleys, Inland Empire), kept inside the range the
-   database says the equation holds for.
-5. **The median of the genus** among the trees the councils measured, where at least five were measured.
-6. **The median of all** the trees the councils measured, for the rest.
+   radius) comes too. `hsrc` 1.
+4. **A fit of height on trunk diameter, genus by genus** (`fit_heights()` in `tree_inventory.py`), made from the trees
+   Port Phillip, Glen Eira, Yarra and Wyndham measured for both: log height = a + b log diameter by least squares, fitted
+   again twice without the trees more than 2.5 robust deviations off the line, for each genus with at least 50 trees left
+   and a slope between 0 and 1.5; a prediction is held inside the 1st to 99th percentiles of the diameters and heights it
+   was made from. Casey's diameters are left out, from the fit and from this step and the next: its trees of 5 cm and of
+   250 cm both stand 2 to 4 m at the median, and its heaps at 100, 150, 200, 250 and 300 look like millimetres. `hsrc` 2.
+5. **The USFS Urban Tree Database's equation** from trunk diameter to height, for a genus with no fit, by the species'
+   accepted name or the council's own binomial, from the nearest of six US climate regions that has one (Northern
+   California Coast, Southern California Coast, Pacific Northwest, Sacramento Valley, Inland Valleys, Inland Empire), kept
+   inside the range the database says the equation holds for. `hsrc` 2.
+6. **The median of the genus** among the trees the councils measured, where at least five were measured. `hsrc` 2.
+7. **A fit of all the trees together**, for a tree whose genus has neither a fit nor a median (or that has no name) and
+   that gives a trunk. `hsrc` 2.
+8. **The median of all** the trees the councils measured, for the rest. `hsrc` 2.
 
 Heights or crowns over 50 m, and trunks over 300 cm, are not believed and fall to the next step.
 
+The fit comes before the USFS's equations because, on trees kept back from it, it is much the nearer (median error 0.9 m and 80% within 2 m, against the USFS's 2.0 m and 50% on the trees both serve; figures below).
+
 ### Heights by council and method
 
-| Council | measured | class | vicmap | usfs | genus median | median of all |
-|---|--:|--:|--:|--:|--:|--:|
-| City of Melbourne | 0 | 0 | 21,783 | 5,022 | 53,970 | 1,199 |
-| Casey | 142,768 | 0 | 6,341 | 33 | 3,763 | 730 |
-| Brimbank | 0 | 128,273 | 13,184 | 1,817 | 10,334 | 3,553 |
-| Hobsons Bay | 0 | 0 | 33,039 | 5,541 | 34,019 | 5,614 |
-| Manningham | 0 | 60,783 | 0 | 0 | 0 | 0 |
-| Port Phillip | 44,378 | 0 | 169 | 2 | 1,877 | 0 |
-| Glen Eira | 59,070 | 0 | 29 | 3 | 141 | 2 |
-| Yarra | 20,760 | 0 | 0 | 0 | 0 | 0 |
-| Wyndham | 32,056 | 6,145 | 82 | 0 | 764 | 3 |
-| Greater Geelong | 4,565 | 5 | 0 | 0 | 53 | 10 |
-| **All** | **303,597** (43.3%) | **195,206** (27.8%) | **74,627** (10.6%) | **12,418** (1.8%) | **104,921** (14.9%) | **11,111** (1.6%) |
+| Council | measured | class | vicmap | fit | usfs | genus median | fit of all | median of all |
+|---|--:|--:|--:|--:|--:|--:|--:|--:|
+| City of Melbourne | 0 | 0 | 21,783 | 21,146 | 61 | 37,785 | 222 | 977 |
+| Casey | 142,768 | 0 | 6,341 | 0 | 0 | 3,796 | 0 | 730 |
+| Brimbank | 0 | 128,273 | 13,184 | 11,752 | 1 | 398 | 204 | 3,349 |
+| Hobsons Bay | 0 | 0 | 33,039 | 35,612 | 8 | 3,940 | 224 | 5,390 |
+| Manningham | 0 | 60,783 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Port Phillip | 44,378 | 0 | 169 | 17 | 0 | 1,862 | 0 | 0 |
+| Glen Eira | 59,070 | 0 | 29 | 15 | 0 | 129 | 0 | 2 |
+| Yarra | 20,760 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Wyndham | 32,056 | 6,145 | 82 | 0 | 0 | 764 | 0 | 3 |
+| Greater Geelong | 4,565 | 5 | 0 | 52 | 0 | 1 | 0 | 10 |
+| **All** | **303,597** (43.3%) | **195,206** (27.8%) | **74,627** (10.6%) | **68,594** (9.8%) | **70** (0.0%) | **48,675** (6.9%) | **650** (0.1%) | **10,461** (1.5%) |
 
 Of the 203,077 trees that reached step 3, 76,945 had a believable Vicmap point within 3 m (19,484 within 1 m, 32,917 between 1 and 2 m, 24,543 between 2 and 3 m), 70,899 only between 3 and 8 m, and 55,233 none within 8 m. 2,318 of the near ones were refused: planted after the LiDAR. The build reads 1,959 Vicmap cells around them.
 
 The check: of 167,508 trees a council measured inside those cells, 75,508 have a Vicmap point within 3 m (Casey 55,630, Glen Eira 9,240, Wyndham 7,409, Port Phillip 2,499, Yarra 730). Vicmap less the council: median +2.4 m, median absolute difference 2.6 m, within 2 m on 40%.
 
+By `hsrc`: 498,803 (71.1%) the council's own, 74,627 (10.6%) Vicmap's measurement of the tree, 128,450 (18.3%) estimated.
+
+The fit, checked on trees kept back from it: of the 153,452 trees it is made from, a fifth (30,690), drawn at random (seed 20261205), were predicted from a fit of the other four fifths (76 genera). On the 30,434 of them whose genus has a fit: the fit median error 0.87 m, within 2 m on 80%, -0.01 m at the median; their genus's median median error 2.00 m, within 2 m on 63%, +0.00 m at the median. Where the USFS has an equation for the same trees (8,009): the fit median error 0.85 m, within 2 m on 81%, -0.02 m at the median; the USFS median error 2.03 m, within 2 m on 50%, +1.99 m at the median. Where Vicmap has a point within 3 m of the same trees (4,024): the fit median error 0.98 m, within 2 m on 79%, -0.04 m at the median; Vicmap median error 1.24 m, within 2 m on 67%, +0.59 m at the median. The fit of all trees together, on all 30,690 kept back: median error 1.08 m, within 2 m on 72%, -0.10 m at the median; the median of all median error 3.00 m, within 2 m on 49%, +0.00 m at the median.
+
+On the trees the fit serves, the City of Melbourne's: of its 14,836 trees that took Vicmap's height and give a trunk, Vicmap stands +1.4 m from the fit at the median, within 2 m on 43%. The fit was made in four other councils' streets and parks; no council measured the City of Melbourne's trees, so how well it holds there is not known beyond this.
+
 Heights over 50 m not believed: Casey 55, Port Phillip 1, Glen Eira 14.
 
-The USFS equations gave heights for 12,418 trees of 49 species, most of them *Platanus x acerifolia* 1,827, *Eucalyptus sideroxylon* 1,402, *Pyrus calleryana* 1,288, *Lagerstroemia indica* 844, *Prunus cerasifera* 822, *Acacia melanoxylon* 786, *Callistemon citrinus* 520, *Fraxinus angustifolia* 449.
+Genera with a fit of their own: 76. The USFS equations gave heights for 70 trees of 2 species, most of them *Liriodendron tulipifera* 58, *Ceratonia siliqua* 12.
 
 Genus medians came from 148 genera with at least five measured trees; the median of all the measured trees is 4.0 m.
 
@@ -324,8 +346,8 @@ portals' metadata; the portals' own terms pages are blank. That is how the counc
 The registry: `registry/melbourne/trees.json` holds the nine councils' records and the USFS database's, moved from
 `docs/natural-world/plants.records.json` (and taken out of it, so workstream A need not move them) and corrected to what
 the files showed; `com-trees` and `vicmap-tree-urban` in `registry/melbourne/city.json` are extended the same way, and
-`com-trees` joins the others' category, `trees`. All stay `verified`: none is in a baked city yet. `DATA_LICENSES.md` and
-the credits are untouched; the councils' credits belong with the join.
+`com-trees` joins the others' category, `trees`. All stay `verified`: none is in a deployed city yet. The credits are under
+"Part two".
 
 ## What was not verified
 
@@ -346,9 +368,9 @@ the credits are untouched; the councils' credits belong with the join.
   *Acer*, "Flinders Range Wattle" to *Flindersia*); a mend now keeps the first letter and leaves names in title case to the
   common-name steps. The other rows of `names.csv` were not read one by one.
 - **Heights.** Council measurements were taken as given, except 70 over 50 m (units slipped: 5,250 m, 2,000 m). Casey's
-  trunk diameters mix units (heaps at 250, 300, 400, 500 cm that look like millimetres); trunks over 300 cm are ignored, and
-  Casey's trunks matter only for its trees with no height and no Vicmap point. The USFS equations were made in American
-  cities. Vicmap's heights, lent to trees with none, run high for small trees. Where a council measured a tree and Vicmap
+  trunk diameters mix units (heaps at 100 to 500 cm that look like millimetres) and do not follow its heights, so none of
+  them is used. The fit is checked against the councils' measurements, which are often classes or judged by eye, not
+  against the trees. The USFS equations were made in American cities. Vicmap's heights, lent to trees with none, run high for small trees. Where a council measured a tree and Vicmap
   has a point within 3 m, Vicmap is taller at the median by 3.0 m for trees the council puts under 4 m (within 2 m on 30%),
   2.2 m for 4–8 m, 0.7 m for 8–12 m, 0.3 m for 12–20 m, and shorter by 3.2 m over 20 m. The councils measured later than
   the LiDAR flew, so growth would push the other way: a small tree's nearest Vicmap point is likely a bigger neighbour's
@@ -405,4 +427,142 @@ newer lists (Casey's of 2026, Melbourne's of 2025) would correct them only where
 
 **Verdict.** It would serve: real places and heights for every visible tree, under a licence the wiki can carry, at the
 same bytes a tile as the scatter. What stands in the way is the one large download, which waits on Viveka.
+
+## Part two: joined to the bake
+
+**The hook.** `TREES(geo, bounds)` takes T's signature, `bounds` as (south, west, north, east), and returns a plain dict:
+T's hook asks `c in d` of its columns, which a named tuple answers about its values. `import trees` in `bake.py` still
+finds T's module: `tools/bake/trees/` has no `__init__.py`, so it could be at most a namespace package, and Python takes a
+module over a namespace package of the same name in the same folder (`importlib.util.find_spec('trees').origin` gives
+`tools/bake/trees.py`). The bake prints how many council trees fall in the map and how their heights were got.
+
+**`hsrc`.** Across the map, 498,803 trees (71%) have the council's own height, 74,627 (11%) Vicmap's and 128,450 (18%) an
+estimated one. The City of Melbourne gives no heights at all: 21,783 of its 81,974 trees have Vicmap's and the other
+60,191 an estimate. T's hook ignores `hsrc` until T's change is merged.
+
+**Heights from trunk diameter.** The steps and their counts are in "How heights were got" above. The genus median now
+gives 48,675 trees (it gave 104,921), the median of all 10,461 (it gave 11,111); the fit gives 68,594, the fit of all 650.
+The City of Melbourne gives a trunk on 37,201 of its 82,064 rows, not on every one, so 37,785 of its trees still take a
+genus's median. Casey, the fifth council that measures both, is left out of the fit: its heights do not follow its trunks.
+
+**Vicmap before the fit, or after: an open question.** On the trees kept back, where Vicmap also has a point, the fit
+comes nearer the council's measurement than Vicmap does (0.98 m against 1.24 m at the median; 79% against 67% within
+2 m). Vicmap still comes first, since `hsrc` 1 ranks a measurement of the tree above an estimate, and the councils'
+measurements are themselves often classes or judged by eye. On the 14,836 City of Melbourne trees that have both, Vicmap
+stands 1.4 m above the fit at the median and within 2 m of it on 43%. Swapping them is a matter of moving one block in
+`build()`; it is not mine to decide.
+
+**Credits.** `DATA_LICENSES.md` gains a section for Melbourne, which had none: the sources the city's form was baked from,
+as its About panel credits them, then each council's dataset by title, link and licence, Vicmap Tree Urban ("© State of
+Victoria, Department of Energy, Environment and Climate Action", CC BY 4.0, as its DataVic record asks), the USFS Urban
+Tree Database, the Atlas of Living Australia's name matching (with the Australian Plant Census) and the GBIF Backbone
+Taxonomy (GBIF Secretariat 2023, CC BY 4.0). None of the councils' records asks for wording of its own; each is credited
+by name, licence and a link, and as changed (cleaned, named, heights estimated), as CC BY asks. Melbourne's About panel
+(`credits` in `shared/cities/melbourne.json`) gains one sentence on the trees, each name linked to its dataset. That
+sentence ships with the page's code: if the code is deployed before the rebake, the panel credits the trees before it
+shows them.
+
+**The dev box.** `BAKE_BOX=-37.86,144.88,-37.79,144.99`, as T and the city's own bake used, with T's box inputs cloned
+and the tree files added. The bake took 32.7 s against 14.0 s without the hook (the reader works over the whole map, 17
+s, whatever the box). 90 tree tiles hold 152,895 trees: 98,296 the councils' (97,480 named, 816 not) and 54,599 the
+bake's own, after 26,487 of its 81,086 were dropped within 4 m of a council tree. The tree tiles come to 1,260,725 bytes
+(535,166 without the hook: about 7.4 bytes for each council tree), the box city to 17.4 MB (16.6 MB); `trees.json` is
+38,411 bytes (10,215 gzipped), 630 taxa, 375 of them with a row in S's trait table. The box's version is `e72b549341`.
+Among the councils' trees, the 1st, 25th, 50th, 75th and 99th percentiles of height are 2, 4, 6, 9.1 and 19.1 m.
+
+**What the browser showed.** The page ran under Vite on port 8814 and was driven by headless Chrome, since the app's
+browser pane needs an approval nobody was there to give. Views of the centre, Fitzroy, Treasury and Carlton Gardens,
+St Kilda Road, Carlton's streets and Flagstaff Gardens were taken at 5 December and at 15 July (`lb.clock.seasonAt`).
+
+- **The seasons.** In December the elm avenues of Fitzroy Gardens and the avenues of Carlton Gardens and St Kilda Road are
+  in leaf; in July they are bare, a haze of twigs, while the evergreens, palms and conifers keep their leaves. Nothing was
+  in leaf in July that should not have been.
+- **Clicks.** Each was made from nearly overhead and checked to select the tree aimed at, within a metre.
+  - A named tree in Fitzroy Gardens: Canadian Poplar, *Populus × canadensis*, from the City of Melbourne's inventory as of
+    2025, height about 30 m, crown 13 m, "Observed · City of Melbourne". A Simon Poplar in a Carlton street read the same
+    way, at 10 m.
+  - A tree a council lists without a species, in St Vincent Gardens: "Tree", "Listed in the City of Port Phillip's tree
+    inventory, as of 2022, which does not give its species", 3 m, crown 1 m. One of Hobsons Bay's in Williamstown read
+    the same way, at 4 m.
+  - A tree the bake scattered, in Fitzroy Gardens and in a Carlton street: "Tree", "Drawn to stand for the trees here. It
+    is not a surveyed tree, so neither its kind nor its size is known", "Representative".
+
+**What looks wrong.**
+
+- **Every council tree reads "Observed", "about N m", however its height is known.** The 30 m poplar's height is
+  Vicmap's. In the box, 44,188 of the 98,296 council trees have an estimated height and 21,858 Vicmap's; none of the City
+  of Melbourne's 57,969 has a height of the council's own. T's change for `hsrc` is what will tell them apart.
+- **The scatter stays among surveyed trees.** The City of Melbourne lists every tree in its parks, yet around Fitzroy
+  Gardens the bake keeps 516 trees of its own beside the council's 1,206 (median height 13.5 m), and around Carlton Gardens
+  211 beside 368. In the box, 5,837 scattered trees stand within 15 m of a City of Melbourne tree (2,633 in parks, 2,383 in
+  bush, 821 in streets), since the hook drops the scatter only within 4 m. The gardens look fuller than they are, and a
+  click can land on an invented tree: in a first, oblique pass, a click aimed at a 2.5 m council tree in Fitzroy Gardens
+  selected a 16.6 m scattered tree 7.6 m away. The remedy is the hook's: drop the bake's own trees where a council's
+  survey is complete (a source could say so, or its trees' density could show it), or widen the 4 m in parks.
+- **The cap will cut council trees in the full bake.** No tile of the box holds more than 4,279 council trees, but across
+  the map four tiles around Royal Park and Parkville hold 9,350, 7,358, 6,808 and 5,943, against the cap of 5,200 a tile.
+  The hook keeps a spread of the city's trees, so 8,659 surveyed trees would go. Raising the cap is T's call, and the
+  page's.
+- Not the trees: views among the towers (Collins Street, Carlton) are grey because the page draws the hour it is, here
+  4:30 pm, when the towers' shadows cover them; buildings and ground are as grey as the trees.
+
+## A full bake of Melbourne: what it needs, and how to show what changed
+
+**Inputs.** The full `.geo/melbourne` (1.3 GB: `bounds`, `hag`, `misc`, `osm`, `overture`, `ras`, `tidal.pkl`) is in the
+worktree `.claude/worktrees/sydney-data-sources-7d6840`, which baked the pinned city `e7f2015ecb` at 12:52 on 5 December
+(its `web/public/melbourne/city/meta.json` gives that version; the pin's commit, `7c63962`, is an ancestor of this
+branch, and the bake code has changed since only in the tree step and its hook). The worktrees `luna-park` and
+`melbourne-bake` hold older copies. To bake here, clone, never change:
+
+```bash
+W=/Users/viveka/living-sydney/.claude/worktrees/sydney-data-sources-7d6840
+for d in bounds hag osm overture ras tidal.pkl; do cp -c -R "$W/.geo/melbourne/$d" .geo/melbourne/; done
+cp -c "$W"/.geo/melbourne/misc/* .geo/melbourne/misc/
+mkdir -p data/melbourne .geo/dl && cp -c "$W/data/melbourne/transit-shapes.json" data/melbourne/ && cp -c "$W/.geo/dl/victoria-latest.osm.pbf" .geo/dl/
+```
+
+`cp -c` makes copy-on-write clones on this disk: no space is used until a file is written, and the source is not
+touched. The tree files already here (`misc/` council files, the USFS zip, `vicmap-trees/`, `names/`) stay. Then the
+bake's own steps, as `tools/bake.sh` runs them, with the shared Python (this worktree's `.geo` has no `venv`, and
+`bake.sh` would build one):
+
+```bash
+PY=/Users/viveka/living-sydney/.geo/venv/bin/python G=.geo/melbourne OUT=web/public/melbourne/city.new
+CITY=melbourne $PY tools/bake/bake.py $G $OUT && CITY=melbourne $PY tools/bake/shore.py $G $OUT && CITY=melbourne $PY tools/bake/shapes.py $G data/melbourne/transit-shapes.json $OUT && CITY=melbourne $PY tools/bake/codec.py $OUT
+```
+
+**Cost.** The city's bake hand-over gives 131 s for a full bake on cached inputs, a peak of 5.44 GB in one process, and
+320 MB out in about 14,000 files. The trees add about 20 s (the reader's 17 s and the merge). The pinned city's tree tiles
+are 28.9 MB; T measured the setting bits at about 9% of them, and the box gives about 7.4 bytes a council tree, so for
+701,880 trees the tree tiles should grow by some 8 MB in all, to about 37 MB, and the city to about 327 MB.
+
+**Showing that only the trees changed.** `tools/bake/compare_city.py` compares a baked city with the pinned tar:
+
+```bash
+/Users/viveka/living-sydney/.geo/venv/bin/python tools/bake/compare_city.py /Users/viveka/living-sydney/release/living-melbourne-city-e7f2015ecb.tar web/public/melbourne/city compare.json
+```
+
+It reads either side as a `pack-city.sh` tar or a folder and compares every file byte for byte. A tile whose bytes differ
+is decoded and compared section by section: meshes as multisets of triangles, since about 150 of the far building tiles
+(`l/`) come out in a different order on every bake; any other section exactly. A gzipped file whose bytes differ is
+compared again unzipped. Of `meta.json` it names the keys that differ, and compares its lists of tiles as sets. In each
+tree tile it checks that the street lights (`l`) are unchanged and that every tree the bake placed itself was already in
+the old tile, and it counts the trees old and new, the city's and the bake's own, and those dropped. What the full bake
+should show against the pin:
+
+- `g/`, `f/`, `b/`, `m/`, `height.bin.gz`, `places.json`, `shapes.json`: the same bytes; `l/`: the same bytes or the
+  same triangles in another order;
+- `shore.bin.gz`: the same content. `shore.py` gzips with the time it ran, so its bytes, and with them the city's
+  version, change on every bake; a one-word fix (`mtime=0`, as `codec.py` has) is a follow-up for the bake's owner;
+- `meta.json`: only `v`, `trees` and the list of tree tiles differ (and `built`, if baked on another day);
+  `trees.json`: new;
+- `t/`: every tile changed (each now has `q`), its street lights the same, no placed tree that was not there before.
+
+On the two box bakes, without and with the hook, it showed exactly that: 91 building tiles, 94 ground, 9 far ground and
+91 middle the same bytes; 2 far building tiles the same bytes and 7 the same triangles in another order; 75 tree tiles
+changed, 14 the same (no council trees), one new; the lights unchanged and no placed tree new in any; `meta.json` differing
+in `v`, `trees` and one added tree tile. Read against itself, the pinned tar takes 4 s.
+
+Then, at the orchestrator's word: the full bake, the comparison, `tools/pack-city.sh` and the pin. Nothing here is
+deployed.
 

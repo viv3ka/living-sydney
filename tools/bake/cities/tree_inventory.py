@@ -4,8 +4,8 @@ A council's file becomes, row by row, either a `Tree` (a tree that stands, as th
 dropped. Names go through tools/bake/trees/names.csv, one table for both cities: a council's spelling, cleaned and compared
 without case, to the accepted botanical name, a common name, its rank (species or genus) and how the match was made. Heights
 come from the council's measurement, else the middle of its height class; what is left is the city's to fill (Vicmap's
-measured points in Melbourne), then the USFS Urban Tree Database's equations from trunk diameter, then the median of the
-genus among measured trees.
+measured points in Melbourne), then a fit of height on trunk diameter made from the councils' own measured trees, then the
+USFS Urban Tree Database's equations from trunk diameter, then the median of the genus among measured trees.
 
 Standard library only, so that the readers' pure functions can be tested without the bake's environment.
 """
@@ -212,6 +212,57 @@ def utd_height(eq, dbh):
         y = math.exp(a + b * x + m * c / 2)
     else: return None
     return min(max(y, lo), hi)
+
+
+# ---- heights from trunk diameter: a fit of the councils' own trees
+
+def _line(pts):
+    """Least squares (a, b) of y = a + b x through `pts`, or None if the x do not vary."""
+    n = len(pts)
+    if n < 2: return None
+    mx = sum(x for x, _ in pts) / n; my = sum(y for _, y in pts) / n
+    sxx = sum((x - mx) ** 2 for x, _ in pts)
+    if sxx < 1e-9: return None
+    b = sum((x - mx) * (y - my) for x, y in pts) / sxx
+    return my - b * mx, b
+
+
+def _pct(sorted_v, p):
+    return sorted_v[min(len(sorted_v) - 1, max(0, round(p / 100 * (len(sorted_v) - 1))))]
+
+
+def fit_heights(pairs, least=50):
+    """Height from trunk diameter, genus by genus, from trees measured for both: log height = a + b log diameter, by least
+    squares, fitted again twice without the trees that lie more than 2.5 robust deviations off the line (a diameter in the
+    wrong units, a height mistyped). `pairs` is (genus, diameter in cm, height in m). Returns genus -> (a, b, d1, d99, h1,
+    h99), the last four the diameters and heights at the 1st and 99th percentiles of the trees kept, which hold a prediction
+    inside what was measured. A genus needs `least` trees, after the outliers are dropped, and a slope between 0 and 1.5."""
+    by = collections.defaultdict(list)
+    for g, d, h in pairs:
+        if g and d and h and d > 0 and h > 0: by[g].append((math.log(d), math.log(h)))
+    out = {}
+    for g, v in by.items():
+        if len(v) < least: continue
+        keep = v
+        for _ in range(3):
+            line = _line(keep)
+            if line is None: break
+            a, b = line
+            res = [y - a - b * x for x, y in keep]
+            c = statistics.median(res); mad = 1.4826 * statistics.median(abs(e - c) for e in res) or 1e-6
+            keep = [(x, y) for x, y in v if abs(y - a - b * x - c) <= 2.5 * mad]
+        line = _line(keep) if len(keep) >= least else None
+        if line is None or not 0 < line[1] < 1.5: continue
+        ds, hs = sorted(math.exp(x) for x, _ in keep), sorted(math.exp(y) for _, y in keep)
+        out[g] = (line[0], line[1], _pct(ds, 1), _pct(ds, 99), _pct(hs, 1), _pct(hs, 99))
+    return out
+
+
+def fitted(f, dbh):
+    """A height in metres from a trunk diameter in cm by a genus's fit (fit_heights), the diameter held inside the range the
+    fit was made on and the height inside the heights it was made from."""
+    a, b, d1, d99, h1, h99 = f
+    return min(max(math.exp(a + b * math.log(min(max(dbh, d1), d99))), h1), h99)
 
 
 # ---- the same tree in two files
