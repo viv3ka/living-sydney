@@ -65,6 +65,28 @@ Boston, the upstream city (`tools/bake/cities/boston.py`):
 - `shared/sea-normals/sydney.json`: sea-temperature normals computed from BRAN2020, the CSIRO Bluelink ocean reanalysis, under
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Credit CSIRO Bluelink, as the About panel does. Rebuild it
   with `npx tsx tools/sea-normals.ts`.
+- `shared/nature/trees.json`: the tree trait table (form, leaf fall, flowering, autumn colour, height, bark and foliage for
+  78 species and 59 genera), built by `tools/nature/trees/` (`fetch.py`, then `photos.py`, then `build.py`). Every filled
+  cell names its source and the place in it in the row's `src`; credit those sources with the table:
+  - **AusTraits 8.0.0** (Wenk, Falster, Gallagher et al. 2026), [doi:10.5281/zenodo.24543275](https://doi.org/10.5281/zenodo.24543275),
+    [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Each cell drawn from it cites the AusTraits `dataset_id`s
+    it rests on; those datasets are their contributors' and are credited through AusTraits.
+  - **Flora of Australia online** (Australian Biological Resources Study, through the Atlas of Living Australia's Profiles),
+    CC BY: passages quoted from species, genus and family descriptions.
+  - **VicFlora** (Royal Botanic Gardens Victoria), text only, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+    VicFlora's images are licensed non-commercially and are not used.
+  - **iNaturalist**: observation counts by month from the public histogram API, under iNaturalist's terms. Counts only; no
+    records, photographs or observers' details are kept.
+  - **Wikidata** (CC0) for foliage type and common names; the **USFS Urban Tree Database** (McPherson, van Doorn
+    and Peper 2016, [doi:10.2737/RDS-2016-0005](https://doi.org/10.2737/RDS-2016-0005)), a US Government work, for tree type.
+  - Measured heights and common names from the **City of Sydney** and **City of Melbourne** tree inventories (CC BY 4.0) and
+    the **City of Port Phillip** trees (2022, [CC BY 2.5 AU](https://creativecommons.org/licenses/by/2.5/au/)).
+  - Names checked against the **Australian Plant Census** (through the ALA's name matching) and the **World Checklist of
+    Vascular Plants** (Royal Botanic Gardens, Kew, on ChecklistBank), both CC BY.
+  - Autumn colours measured from **Wikimedia Commons photographs**, each CC0, public domain or CC BY by its own file page;
+    each autumn cell names its photographs, their licences and authors, and only the measured colour is kept.
+  Nothing in it comes from SelecTree, PlantNET, Which Plant Where, GIFT, VicFlora's images or the City of Sydney's Tree
+  Species List. Rebuild it as `tools/nature/trees/build.py` describes.
 
 ## Feeds whose terms are not stated or are unclear
 
