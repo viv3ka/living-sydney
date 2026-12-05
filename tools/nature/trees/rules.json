@@ -895,5 +895,46 @@
   "min_share": 0.03,
   "min_photos": 3,
   "agree": 20
+ },
+ "foliage_photo": {
+  "about": "Foliage measured from photographs of a tree's crown in daylight (photos.py, \"use\": \"foliage\"): how the canopy looks from a distance, the colour the page gives a crown's lit mid-tone at noon. Each photograph was looked at and is of a whole crown or most of one, outdoors in daylight, lit from the front or side, not in flower where the blossom falls in the leaf hues (a wattle), and in leaf (a deciduous tree in summer); its crop leaves out ground, grass, buildings and other trees. Inside the crop a leaf pixel has hue from hue[0] to hue[1] degrees (yellow-green through green to blue-green; sky is bluer and bark browner), saturation at least min_s (cloud, glare and grey bark fall below) and value from min_v to max_v (deep shade and glare left out). The lit leaves are the leaf pixels whose luminance is at least the lit_quantile of the leaf pixels: the half of the crown that faces the light. A photograph's colour is the mean, in linear light, of its lit leaves, if leaf pixels make at least min_share of the crop (a backlit crown, too dark, does not). A taxon's colour is the middle of at least min_photos photographs' colours: the median of their CIELAB lightness and chroma, and their mean hue weighted by chroma (a per-channel median of colours of different hue is greyer than any of them). Thumbnails are width pixels wide. Where a flora's words for the foliage are there too, build.py gives them beside the measurement and says whether they agree: hue within agree.hue degrees (counted only where both colours have saturation at least agree.hue_min_s, since a greyer colour's hue moves tens of degrees with a little white balance), and saturation and lightness within agree.s and agree.l. Where they disagree the measurement is kept. A genus row takes the weighted middle, in CIELAB, of its species rows' foliage (the weighted mean of lightness and chroma, the mean hue weighted by chroma and weight), each row weighed by its share of the genus in each measure the genus is common by, where the rows with a colour cover thresholds.genus_cover of each.",
+  "hue": [
+   45,
+   185
+  ],
+  "min_s": 0.06,
+  "min_v": 0.15,
+  "max_v": 0.97,
+  "lit_quantile": 0.5,
+  "min_share": 0.15,
+  "min_photos": 3,
+  "width": 500,
+  "agree": {
+   "hue": 25,
+   "s": 0.1,
+   "l": 0.1,
+   "hue_min_s": 0.12
+  },
+  "palette": {
+   "about": "The foliage words' colours as a crown looks in daylight, for the rows no min_photos photographs serve. The general palette (palettes.foliage) gives each word a colour like a leaf's pigment, darker and more saturated than any crown photographed in daylight; so each word is read in one of two groups: sclerophyll (the genera listed: the eucalypts and the hard-leaved natives of the two cities and the bush) and other (every other genus). In each group the anchor word is measured: the middle (the median of CIELAB lightness and chroma, the mean hue weighted by chroma) of the group's rows whose flora says only that word, or a word the general palette gives the same colour, each row the middle of its photographs, photographs of rows with fewer than foliage_photo.min_photos counting here, where at least min_taxa such rows have photographs; else the middle of all the group's rows with photographs, whatever their words. Every other word is the measured anchor moved, in CIELAB, as the general palette moves the word from the anchor: the same difference in lightness and hue, and chroma in the same ratio. So the words keep their order (a 'dark green' darker than a 'green'), which rows of one or two photographs each, as most are, are too few to keep: what the rows saying each other word measure is in build.py's report. A group with fewer than min_taxa rows with photographs keeps the general palette. build.py derives the palettes on every build and writes them to its report.",
+   "sclerophyll": [
+    "Acacia",
+    "Allocasuarina",
+    "Angophora",
+    "Banksia",
+    "Callistemon",
+    "Casuarina",
+    "Corymbia",
+    "Eucalyptus",
+    "Grevillea",
+    "Leptospermum",
+    "Lophostemon",
+    "Melaleuca",
+    "Syncarpia",
+    "Tristaniopsis"
+   ],
+   "anchor": "green",
+   "min_taxa": 3
+  }
  }
 }

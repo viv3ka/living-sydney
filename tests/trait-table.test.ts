@@ -176,6 +176,18 @@ describe('the tree trait table', () => {
       if (r.height !== null) expect(r.height > 0 && r.height < 100, r.key).toBe(true);
     }
   });
+  it('measures foliage from at least three open-licence photographs, or reads it from a flora’s words or a genus’s species', () => {
+    for (const r of T.rows) {
+      if (r.foliage === null) continue;
+      const s = r.src.foliage as string;
+      if (s.startsWith('Measured')) {
+        const photos = s.match(/Wikimedia Commons '[^']+' \((CC0|Public domain|CC BY \d\.\d)[ ,)]/g) ?? [];
+        expect(photos.length >= 3, `${r.key}.foliage: ${photos.length} photographs`).toBe(true);
+        expect(s, `${r.key}.foliage`).not.toMatch(/CC BY-SA|CC BY-NC|CC BY-ND/);
+      } else if (r.rank === 'genus') expect(s, `${r.key}.foliage`).toMatch(/^The weighted middle, in CIELAB .*, of its \d+ species rows/);
+      else expect(s, `${r.key}.foliage`).toMatch(/^'[^']+' → #[0-9a-f]{6}.*rules\.json foliage_photo\.palette, the (sclerophyll|other) palette/);
+    }
+  });
   it('names a source for every cell that is filled', () => {
     for (const r of T.rows) {
       expect(r.src.name, `${r.key}.name`).toBeTruthy();

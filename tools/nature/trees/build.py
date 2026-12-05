@@ -23,6 +23,9 @@ MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 FORMS = RULES["forms"]
 BARKS = RULES["barks"]
 PROBLEMS = []          # things a person must look at; printed and written to the report
+WORD_ROWS = {}         # (group, word): what the rows saying that word alone measure, for the report
+PALETTES = {}          # the foliage words' colours, group by group, as build() derived them; written to the report
+FOLIAGE_FEW = []       # taxa with foliage photographs, but fewer than rules.json foliage_photo.min_photos; written to the report
 
 
 def problem(msg):
@@ -435,6 +438,44 @@ def mix(hexes):
     return rgb2hex([gam(sum(c[i] for c in cs) / len(cs)) for i in range(3)])
 
 
+def lab(hexc):
+    """CIELAB (D65) of an sRGB colour."""
+    r, g, b = [lin(v) for v in hex2rgb(hexc)]
+    xyz = (0.4124 * r + 0.3576 * g + 0.1805 * b, 0.2126 * r + 0.7152 * g + 0.0722 * b, 0.0193 * r + 0.1192 * g + 0.9505 * b)
+    f = lambda t: t ** (1 / 3) if t > (6 / 29) ** 3 else t / (3 * (6 / 29) ** 2) + 4 / 29
+    fx, fy, fz = (f(v / n) for v, n in zip(xyz, (0.95047, 1.0, 1.08883)))
+    return 116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)
+
+
+def lch(hexc):
+    L, a, b = lab(hexc)
+    return L, math.hypot(a, b), math.degrees(math.atan2(b, a)) % 360
+
+
+def from_lch(L, C, h):
+    """sRGB hex of a CIELAB lightness, chroma and hue, clipped to the gamut."""
+    a, b = C * math.cos(math.radians(h)), C * math.sin(math.radians(h))
+    fy = (L + 16) / 116
+    finv = lambda t: t ** 3 if t > 6 / 29 else 3 * (6 / 29) ** 2 * (t - 4 / 29)
+    X, Y, Z = 0.95047 * finv(fy + a / 500), finv(fy), 1.08883 * finv(fy - b / 200)
+    rgb = (3.2406 * X - 1.5372 * Y - 0.4986 * Z, -0.9689 * X + 1.8758 * Y + 0.0415 * Z, 0.0557 * X - 0.2040 * Y + 1.0570 * Z)
+    return rgb2hex([gam(max(0.0, min(1.0, v))) for v in rgb])
+
+
+def lch_middle(hexes, weights=None):
+    """The middle of colours in CIELAB: the median of their lightness and chroma (with weights, the weighted mean), and their
+    mean hue weighted by chroma, so that colours of different hue do not meet in a grey that none of them is."""
+    w = weights or [1.0] * len(hexes)
+    ls = [lch(h) for h in hexes]
+    if weights is None:
+        L, C = statistics.median(l[0] for l in ls), statistics.median(l[1] for l in ls)
+    else:
+        L, C = (sum(wi * l[i] for wi, l in zip(w, ls)) / sum(w) for i in (0, 1))
+    x = sum(wi * l[1] * math.cos(math.radians(l[2])) for wi, l in zip(w, ls))
+    y = sum(wi * l[1] * math.sin(math.radians(l[2])) for wi, l in zip(w, ls))
+    return from_lch(L, C, math.degrees(math.atan2(y, x)) % 360)
+
+
 def palette_words(text, palette):
     """Palette words found in text, longest first, each place used once, in order of appearance."""
     found, taken = [], [False] * len(text)
@@ -826,19 +867,168 @@ def bark_cell(sp, at, foa, vf):
     return None, None
 
 
-def foliage_cell(sp, foa, vf):
+def hsl(hexc):
+    """Hue in degrees, saturation and lightness, as CSS gives them."""
+    h, l, sat = colorsys.rgb_to_hls(*hex2rgb(hexc))
+    return h * 360, sat, l
+
+
+def hsl_str(hexc):
+    h, sat, l = hsl(hexc)
+    return f"hue {h:.0f}°, saturation {sat:.2f}, lightness {l:.2f}"
+
+
+def photo_foliage(k, fol):
+    """A crown's colour in daylight from at least rules.json foliage_photo.min_photos photographs: the middle of their colours
+    (lch_middle), with the spread between them."""
+    F = RULES["foliage_photo"]
+    v = fol.get(k)
+    if not v: return None, None
+    ph = v["photos"]
+    if len(ph) < F["min_photos"]:
+        FOLIAGE_FEW.append(f"{k}: {len(ph)} ({', '.join(p['colour'] for p in ph)})"); return None, None
+    colour = lch_middle([p["colour"] for p in ph])
+    hs = [hsl(p["colour"]) for p in ph]
+    rng = lambda i, f: f"{f(min(x[i] for x in hs))}–{f(max(x[i] for x in hs))}"
+    return colour, (f"from photographs of the crown in daylight (photos.py, rules.json foliage_photo): the middle of {len(ph)} "
+                    f"photographs' colours (the median of their CIELAB lightness and chroma, their mean hue), each the mean, in linear light, of the lit leaf pixels (the brighter "
+                    f"{1 - F['lit_quantile']:.0%} by luminance) inside a crop to the crown; {colour} is {hsl_str(colour)}, and the "
+                    f"photographs range over hue {rng(0, lambda x: f'{x:.0f}')}°, saturation {rng(1, lambda x: f'{x:.2f}')} and "
+                    f"lightness {rng(2, lambda x: f'{x:.2f}')}: " + "; ".join(
+                        f"Wikimedia Commons '{p['file']}' ({p['licence']}{', ' + p['artist'] if p.get('artist') else ''}"
+                        f"{', ' + taken(p.get('date')) if taken(p.get('date')) else ''}{', crop ' + json.dumps(p['crop']) if p.get('crop') else ''}) "
+                        f"{p['colour']}" for p in ph))
+
+
+def taken(d):
+    """The date a photograph was taken, as far as its file page gives a year, month and day."""
+    m = re.match(r"\d{4}(-\d\d){0,2}", (d or "").strip())
+    return m.group(0) if m else ""
+
+
+def foliage_agree(measured, words):
+    """Whether a measured colour and a palette word's colour agree (rules.json foliage_photo.agree), and how far apart they are."""
+    A = RULES["foliage_photo"]["agree"]
+    (h1, s1, l1), (h2, s2, l2) = hsl(measured), hsl(words)
+    dh = (h1 - h2 + 180) % 360 - 180
+    hue_counts = min(s1, s2) >= A["hue_min_s"]
+    ok = (abs(dh) <= A["hue"] or not hue_counts) and abs(s1 - s2) <= A["s"] and abs(l1 - l2) <= A["l"]
+    return ok, (f"hue {dh:+.0f}°{'' if hue_counts else ' (not counted: below saturation ' + str(A['hue_min_s']) + ' hue is not stable)'}, "
+                f"saturation {s1 - s2:+.2f}, lightness {l1 - l2:+.2f}")
+
+
+def foliage_group(key):
+    """Which of rules.json foliage_photo.palette's groups a species row's foliage words are read in."""
+    return "sclerophyll" if GENUS_BY_KEY.get(key) in RULES["foliage_photo"]["palette"]["sclerophyll"] else "other"
+
+
+def foliage_palettes(fol):
+    """The foliage words' colours for each group, as a crown looks in daylight (rules.json foliage_photo.palette). The anchor word
+    is measured: the middle (lch_middle) of the group's rows whose flora says only that word (or a word the general palette gives
+    the same colour), each the middle of its photographs, where at least min_taxa such rows have photographs; else of all the
+    group's rows with photographs. Every other word is the measured anchor moved, in CIELAB, as the general palette moves the
+    word from the anchor, so that the words keep their order (a 'dark green' darker than a 'green'), which rows of one or two
+    photographs each are too few to keep. Returns {group: {word: (hex, how)}}; WORD_ROWS gets, for the report, what the rows
+    saying each other word alone measure."""
+    P = RULES["foliage_photo"]["palette"]
+    gen = RULES["palettes"]["foliage"]
+    same = collections.defaultdict(list)
+    for w, h in gen.items(): same[h].append(w)
+    a = gen[P["anchor"]]
+    out = {}
+    for grp in ("sclerophyll", "other"):
+        rows = collections.defaultdict(list)
+        for k, cell in CELLS.items():
+            ws = ((cell.get("foliage") or {}).get("words") or []) if isinstance(cell, dict) else []
+            if k.startswith("genus_") or len(ws) != 1 or ws[0] not in gen or foliage_group(k) != grp or not fol.get(k): continue
+            rows[gen[ws[0]]].append((k, lch_middle([p["colour"] for p in fol[k]["photos"]]), len(fol[k]["photos"])))
+        for h, rs in rows.items():
+            if h != a: WORD_ROWS[(grp, "/".join(same[h]))] = (lch_middle([r[1] for r in rs]), sorted(rs))
+        rs = sorted(rows.get(a, []))
+        if len(rs) >= P["min_taxa"]:
+            anchor = lch_middle([r[1] for r in rs])
+            how = (f"measured: the middle (CIELAB lightness, chroma and hue) of the {len(rs)} {grp} rows whose flora says only "
+                   f"'{'/'.join(same[a])}' and that have photographs, each the middle of its photographs (")
+        else:
+            rs = sorted((k, lch_middle([p["colour"] for p in fol[k]["photos"]]), len(fol[k]["photos"])) for k in fol
+                        if foliage_group(k) == grp and not k.startswith("genus_"))
+            if len(rs) < P["min_taxa"]:
+                out[grp] = {w: (h, f"the general palette: fewer than {P['min_taxa']} {grp} rows have photographs") for w, h in gen.items()}
+                continue
+            anchor = lch_middle([r[1] for r in rs])
+            how = (f"measured: fewer than {P['min_taxa']} {grp} rows whose flora says only '{P['anchor']}' have photographs, so the "
+                   f"middle (CIELAB lightness, chroma and hue) of all {len(rs)} {grp} rows with photographs, whatever their words, "
+                   f"each the middle of its photographs (")
+        pal = {a: (anchor, how + ", ".join(f"{key_name(r[0])} {r[1]}, {r[2]}" for r in rs) + ")")}
+        L0, C0, h0 = lch(a); La, Ca, ha = lch(anchor)
+        for h in same:
+            if h == a: continue
+            L1, C1, h1 = lch(h)
+            dh = (h1 - h0 + 180) % 360 - 180
+            pal[h] = (from_lch(La + L1 - L0, Ca * C1 / C0, ha + dh),
+                      f"the measured '{P['anchor']}' {anchor} moved as the general palette moves '{same[h][0]}' {h} from "
+                      f"'{P['anchor']}' {a}: lightness {L1 - L0:+.0f}, chroma ×{C1 / C0:.2f}, hue {dh:+.0f}° (CIELAB)")
+        out[grp] = {w: pal[h] for w, h in gen.items()}
+    return out
+
+
+def foliage_cell(sp, foa, vf, fol, pals):
+    """The crown's colour in daylight: measured from photographs where at least foliage_photo.min_photos serve, else the flora's
+    words through the palette of the row's group (foliage_palettes). Where both are there the words are given beside the
+    measurement, which is kept, with whether they agree."""
     k = sp["key"]
-    pal = RULES["palettes"]["foliage"]
+    grp = foliage_group(k)
+    pal = pals[grp]
+    wcol = wsrc = None
     cell, cite = checked_cell(k, "foliage", foa, vf)
-    if not cell: return None, None
-    ws = cell.get("words") or []
-    q = " ".join(cell["quote"] if isinstance(cell["quote"], list) else [cell["quote"]]).lower()
-    for w in ws:
-        if w not in pal: problem(f"{k}.foliage: '{w}' not in the foliage palette"); return None, None
-        if w not in q: problem(f"{k}.foliage: '{w}' not in the quote"); return None, None
-    if not ws: problem(f"{k}.foliage: no words"); return None, None
-    col = mix([pal[w] for w in ws])
-    return col, f"'{', '.join(ws)}' → {col} (rules.json foliage palette{', mixed in linear light' if len(ws) > 1 else ''}): {cite}"
+    if cell:
+        ws = cell.get("words") or []
+        q = " ".join(cell["quote"] if isinstance(cell["quote"], list) else [cell["quote"]]).lower()
+        bad = [f"'{w}' not in the foliage palette" for w in ws if w not in pal] + [f"'{w}' not in the quote" for w in ws if w not in q]
+        if not ws: bad.append("no words")
+        for b in bad: problem(f"{k}.foliage: {b}")
+        if not bad:
+            wcol = mix([pal[w][0] for w in ws])
+            wsrc = (f"'{', '.join(ws)}' → {wcol}" + (" (mixed in linear light)" if len(ws) > 1 else "") + f", rules.json foliage_photo.palette, "
+                    f"the {grp} palette: " + "; ".join(f"'{w}' {pal[w][0]}, {pal[w][1]}" for w in ws) + f". Words from {cite}")
+    pcol, psrc = photo_foliage(k, fol)
+    if pcol:
+        s = "Measured " + psrc
+        if wcol:
+            ok, d = foliage_agree(pcol, wcol)
+            s += (f". The flora's words {'agree' if ok else 'disagree'}: {wsrc}; the measurement less the words' colour, {d}"
+                  + ("" if ok else "; the measurement is kept, as rules.json foliage_photo says"))
+        return pcol, s
+    return wcol, wsrc
+
+
+def genus_foliage(g, members, facts, council, bush, trees, ha):
+    """A genus row's foliage: the weighted middle, in CIELAB, of its species rows' colours. Each row weighs its share of the
+    genus in each measure the genus is common by (its trees in the councils, its hectares in the bush), the measures counting
+    alike; the rows with a colour must cover rules.json thresholds.genus_cover of each."""
+    have = [r for r in members if r.get("foliage")]
+    if not have: return None, None
+    T = RULES["thresholds"]
+    ms = []
+    if council: ms.append(("trees in the City of Sydney and Melbourne's ten council inventories", trees,
+                           lambda r: facts["count"]["sydney"][r["key"]] + tally_trees(r["key"])))
+    if bush: ms.append(("ha in Sydney's bush tally", ha, lambda r: bush_ha(r["key"])))
+    w = {r["key"]: 0.0 for r in have}
+    cover = []
+    for label, tot, f in ms:
+        cov = sum(f(r) for r in have)
+        cover.append(f"{cov / tot:.0%} of its {tot:,.0f} {label}" if tot else f"none of its {label}")
+        if not tot or cov / tot < T["genus_cover"]: return None, None
+        for r in have: w[r["key"]] += f(r) / cov / len(ms)
+    colour = lch_middle([r["foliage"] for r in have], [w[r["key"]] for r in have])
+    measured = sum(w[r["key"]] for r in have if r["src"].get("foliage", "").startswith("Measured"))
+    top = sorted(have, key=lambda r: -w[r["key"]])
+    return colour, (f"The weighted middle, in CIELAB (the weighted mean of lightness and chroma, the mean hue weighted by chroma), of its {len(have)} species rows with a foliage colour, which cover "
+                    + " and ".join(cover) + f"; each weighs its share of the genus by " + (" and by ".join(x[0].split(' in ')[0] for x in ms))
+                    + (", the two counting alike" if len(ms) > 1 else "") + f". {colour} is {hsl_str(colour)}; {measured:.0%} of the weight "
+                    f"is measured from photographs, the rest from the floras' words: " + "; ".join(
+                        f"{r['name']} {r['foliage']} ({w[r['key']]:.0%}, {'measured' if r['src'].get('foliage', '').startswith('Measured') else 'words'})"
+                        for r in top))
 
 
 # --------------------------------------------------------------------------------------------------------------- other sources
@@ -923,6 +1113,12 @@ def photo_flower(k, flowers):
                     f"that are not leaf (windows centred on {', '.join(str(p['hue']) for p in ph)} degrees): " + "; ".join(
                         f"Wikimedia Commons '{p['file']}' ({p['licence']}{', ' + p['artist'] if p.get('artist') else ''}"
                         f"{', crop ' + json.dumps(p['crop']) if p.get('crop') else ''}) {p['colour']}" for p in ph))
+
+
+def load_foliage(c):
+    """Crowns in daylight measured by photos.py: each photograph's colour and the taxon's median."""
+    p = c.path("photos/measured_foliage.json")
+    return json.load(open(p)) if p and os.path.exists(p) else {}
 
 
 def load_shown(c):
@@ -1010,7 +1206,7 @@ def genus_row(g, rows, facts, foa, vf, wd, at_genus, c, planted, utd):
         f"{bshare:.0%} of its {ha:,.0f} ha in Sydney's bush tally" if bush else "") if x)
     agreed = "Its one species row has it" if len(members) == 1 else f"All {len(members)} species rows agree"
     if members and (share >= T["genus_cover"] or not council) and (bshare >= T["genus_cover"] or not bush):
-        for col in ("form", "evergreen", "bare", "semi", "flower", "autumn", "bark", "foliage"):
+        for col in ("form", "evergreen", "bare", "semi", "flower", "autumn", "bark"):
             vals = [json.dumps(r.get(col), sort_keys=True) for r in members]
             if any(r.get(col) is None for r in members) and col not in ("bare",):
                 continue
@@ -1098,6 +1294,8 @@ def genus_row(g, rows, facts, foa, vf, wd, at_genus, c, planted, utd):
             src["evergreen"] = s
     h, hs = height_cell(None, facts, None, gkey=g)
     if h: row["height"], src["height"] = h, hs
+    v, s = genus_foliage(g, members, facts, council, bush, trees, ha)
+    if v: row["foliage"], src["foliage"] = v, s
     return row
 
 
@@ -1291,6 +1489,9 @@ def build(c):
     measured = load_measured(c)
     shown = load_shown(c)
     flowers = load_flowers(c)
+    fol = load_foliage(c)
+    pals = foliage_palettes(fol)
+    PALETTES.update(pals)
     rows = []
     for sp in SPECIES:
         k = sp["key"]
@@ -1323,7 +1524,7 @@ def build(c):
         if s: src["height"] = s
         row["bark"], s = bark_cell(sp, at, foa, vf)
         if s: src["bark"] = s
-        row["foliage"], s = foliage_cell(sp, foa, vf)
+        row["foliage"], s = foliage_cell(sp, foa, vf, fol, pals)
         if s: src["foliage"] = s
         rows.append(row)
     decide_members(planted, rows, at, {**foa, **foam}, {**vf, **vfm}, {**wd, **wdm}, utd)
@@ -1366,6 +1567,16 @@ def report(out, facts, genera):
             lines.append(f"- {col}: {len(filled)} filled, {len(rs) - len(filled)} null or empty")
         shows = collections.Counter((r["flower"] or {}).get("show") for r in rs if r["flower"])
         lines.append(f"- flower.show: {shows['mass']} mass, {shows['some']} some, {shows[None]} left out")
+    lines.append("\n## foliage palettes (rules.json foliage_photo.palette)")
+    for grp, pal in PALETTES.items():
+        for h in dict.fromkeys(v[0] for v in pal.values()):
+            ws = [w for w, v in pal.items() if v[0] == h]
+            lines.append(f"- {grp} {', '.join(repr(w) for w in ws)} → {h} ({hsl_str(h)}; general {RULES['palettes']['foliage'][ws[0]]}): {pal[ws[0]][1]}")
+    lines.append("\n## what the rows saying each other word alone measure (not used: the words move from the anchor)")
+    for (grp, w), (h, rs) in sorted(WORD_ROWS.items()):
+        lines.append(f"- {grp} '{w}': {h} ({hsl_str(h)}) from {len(rs)} rows: " + ", ".join(f"{key_name(r[0])} {r[1]} ({r[2]})" for r in rs))
+    lines.append("\n## foliage photographs, too few to use (taxon: photographs, their colours)")
+    lines += ["- " + p for p in FOLIAGE_FEW] or ["- none"]
     lines.append("\n## problems")
     lines += ["- " + p for p in PROBLEMS] or ["- none"]
     lines.append("\n## unmatched inventory names (top 15 each)")
