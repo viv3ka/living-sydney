@@ -1,5 +1,5 @@
 import type { CityEvent, Entity, Observation, ShipInfo, SourceHealth, SourceRecord } from '../../../shared/model.ts';
-import { MOVING, RAIL } from '../../../shared/model.ts';
+import { MOVING, RAIL, inBounds } from '../../../shared/model.ts';
 import { toLat, toLon, toX, toZ } from '../../../shared/geo.ts';
 import { CITY, fHeight, fSpeed, fTemp } from '../../../shared/city.ts';
 import type { Engine } from '../engine/engine.ts';
@@ -14,7 +14,7 @@ import { LIMIT, type Pose } from '../engine/camera.ts';
 import { DisplayOptions } from './options.ts';
 import { SPECIES, heightWords } from '../engine/species.ts';
 
-const I = { search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l4.500 4.500', layers: 'M12 4l8 4.500-8 4.500-8-4.500zM4 13l8 4.500 8-4.500', places: 'M12 21c-4-5-6-8-6-11a6 6 0 1 1 12 0c0 3-2 6-6 11zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4', film: 'M4 6h16v12H4zM8 6v12M16 6v12M4 12h16', pulse: 'M3 12h4l3-7 4 14 3-7h4', x: 'M6 6l12 12M18 6L6 18', play: 'M8 5l11 7-11 7z', pause: 'M8 5v14M16 5v14', follow: 'M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0M12 3v4M12 17v4M3 12h4M17 12h4', feed: 'M4 6h16M4 12h16M4 18h10', moon: 'M19 14a8 8 0 1 1-9-9 6.500 6.500 0 0 0 9 9z', bell: 'M6 16V11a6 6 0 1 1 12 0v5l1.500 2h-15zM10 20.500h4', info: 'M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 11v5M12 8v.1', cog: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 9.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM8 19.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5' };
+const I = { search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l4.500 4.500', layers: 'M12 4l8 4.500-8 4.500-8-4.500zM4 13l8 4.500 8-4.500', places: 'M12 21c-4-5-6-8-6-11a6 6 0 1 1 12 0c0 3-2 6-6 11zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4', compass: 'M12 20.500a8.500 8.500 0 1 0 0-17 8.500 8.500 0 0 0 0 17zM15.500 8.500l-2 5-5 2 2-5z',film: 'M4 6h16v12H4zM8 6v12M16 6v12M4 12h16', pulse: 'M3 12h4l3-7 4 14 3-7h4', x: 'M6 6l12 12M18 6L6 18', play: 'M8 5l11 7-11 7z', pause: 'M8 5v14M16 5v14', follow: 'M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0M12 3v4M12 17v4M3 12h4M17 12h4', feed: 'M4 6h16M4 12h16M4 18h10', moon: 'M19 14a8 8 0 1 1-9-9 6.500 6.500 0 0 0 9 9z', bell: 'M6 16V11a6 6 0 1 1 12 0v5l1.500 2h-15zM10 20.500h4', info: 'M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 11v5M12 8v.1', cog: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 9.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM8 19.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5' };
 export interface Poi { n: string; k: string; x: number; z: number; w: number }
 type Sel = { t: 'entity'; id: string } | { t: 'event'; id: string } | { t: 'building'; id?: string; name: string; x: number; z: number; top: number; base: number } | { t: 'place'; name: string; kind: string; x: number; z: number } | { t: 'obs'; id: string } | { t: 'tree'; x: number; z: number; h: number; taxon: number; q: number; crown: number };
 const BASIS: Record<string, string> = { observed: 'Observed', estimated: 'Estimated', representative: 'Representative', scheduled: 'Scheduled, not confirmed', historical: 'Historical record', simulated: 'Simulated' };
@@ -33,14 +33,14 @@ export class App {
     this.opts = new DisplayOptions(en, this.panel);
     const btn = (id: string, icon: string, label: string, fn?: () => void) => h('button', { class: 'ib', id: 'b-' + id, title: label, 'aria-label': label, onclick: fn ?? (() => this.toggle(id)) }, svg(icon));
     this.root.append(h('header', { class: 'mast' }, h('h1', {}, CITY.name), h('p', {}, this.clockEl, this.dateEl), h('p', {}, this.wxEl)),
-      h('nav', { class: 'rail', 'aria-label': 'Tools' }, btn('search', I.search, 'Search  /'), btn('layers', I.layers, 'Layers  L'), btn('places', I.places, 'Places & saved views  P'), btn('time', I.moon, 'Time of day & playback  T'), btn('ambient', I.film, 'Ambient mode  M', () => this.setAmbient(!this.ambient)), btn('settings', I.cog, 'Settings'), btn('about', I.info, 'About  ?')),
+      h('nav', { class: 'rail', 'aria-label': 'Tools' }, btn('search', I.search, 'Search  /'), btn('layers', I.layers, 'Layers  L'), btn('places', I.places, 'Places & saved views  P'), btn('locate', I.compass, 'Go to my location', () => this.locate()),btn('time', I.moon, 'Time of day & playback  T'), btn('ambient', I.film, 'Ambient mode  M', () => this.setAmbient(!this.ambient)), btn('settings', I.cog, 'Settings'), btn('about', I.info, 'About  ?')),
       h('section', { class: 'feedbox', 'aria-label': 'City activity' }, h('button', { class: 'feedhead', 'aria-expanded': String(this.feedOpen), onclick: (e: Event) => { this.feedOpen = !this.feedOpen; put('feed', this.feedOpen); (e.currentTarget as HTMLElement).setAttribute('aria-expanded', String(this.feedOpen)); this.feedEl.hidden = !this.feedOpen; } }, 'City activity', h('i')), this.feedEl), this.drawer, this.panel, this.bar, this.status, this.toast);
     this.feedEl.hidden = !this.feedOpen; live.onObs.push(() => this.renderFeed()); live.onEvents.push((a, snap) => { this.renderFeed(); if (!snap && this.notify) this.pushNotes(a); }); live.onState.push(() => this.renderStatus()); setInterval(() => { this.renderStatus(); this.renderFeed(); if (this.open === 'sources' || this.open === 'places') return; }, 15000); setInterval(() => this.renderMast(), 1000); clock.onChange.push(() => { this.renderMast(); this.renderBar(); if (this.open === 'time') this.renderTime(); }); live.onEnv.push(() => this.renderMast());
     en.rig.onFollowLost = () => this.refreshPanel(true); addEventListener('keydown', (e) => this.key(e)); let idle: any; const wake = () => { document.body.classList.remove('idle'); clearTimeout(idle); if (this.ambient) idle = setTimeout(() => document.body.classList.add('idle'), 3500); }; addEventListener('pointermove', wake); addEventListener('keydown', wake); addEventListener('pointerdown', wake);
     document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && this.ambient) this.setAmbient(false); }); en.rig.onUser = () => { if (this.ambient) this.cineHold = performance.now() + 25000; }; this.renderMast(); this.renderBar(); this.renderStatus();
   }
   private cineHold = 0; private opts: DisplayOptions;
-  say(s: string) { this.toast.textContent = s; this.toast.classList.add('on'); clearTimeout((this.toast as any).t); (this.toast as any).t = setTimeout(() => this.toast.classList.remove('on'), 2800); }
+  say(s: string, ms = 2800) { this.toast.textContent = s; this.toast.classList.add('on'); clearTimeout((this.toast as any).t); (this.toast as any).t = setTimeout(() => this.toast.classList.remove('on'), ms); }
   private key(e: KeyboardEvent) { if ((e.target as HTMLElement).closest('input,textarea')) { if (e.key === 'Escape') this.close(); return; } if (e.metaKey || e.ctrlKey || e.altKey) return; if (e.key === 'Escape' && this.opts.back()) return; const k = e.key.toLowerCase(); if (k === '/') { e.preventDefault(); this.toggle('search'); } else if (k === '?') this.toggle('about'); else if (k === 'l') this.toggle('layers'); else if (k === 'p') this.toggle('places'); else if (k === 't') this.toggle('time'); else if (k === 'm') this.setAmbient(!this.ambient); else if (k === 'h') document.body.classList.toggle('bare'); else if (k === 'u') this.underground(!this.fleet.xray); else if (k === 'n') this.en.rig.flyTo({ az: 0 }, 0.8); else if (k === 'escape') { if (this.ambient) this.setAmbient(false); else if (this.open) this.close(); else this.select(null); } }
   underground(on: boolean) { this.fleet.xray = on ? 1 : 0; this.say(on ? 'Underground view' : 'Surface view'); }
   // ------------------------------------------------------------ masthead
@@ -124,11 +124,28 @@ export class App {
   }
   fly(lon: number, lat: number, dist = 1500) { const off = this.offMap(toX(lon), toZ(lat)); if (off) return this.say(off); this.en.rig.flyTo({ x: toX(lon), z: toZ(lat), dist: Math.min(this.en.rig.goal.dist, dist) }); }
   /** Something beyond the map's edge (an earthquake, a float at sea) is not flown to, since the camera would stop at the edge and point at nothing: say how far away it is, and which way. */
-  private offMap(x: number, z: number): string | null {
-    if (x >= LIMIT.x0 && x <= LIMIT.x1 && z >= LIMIT.z0 && z <= LIMIT.z1) return null;
-    const k = Math.PI / 180, a = CITY.center, lat = toLat(z), dl = (toLon(x) - a.lon) * k, s = Math.sin(((lat - a.lat) * k) / 2) ** 2 + Math.cos(a.lat * k) * Math.cos(lat * k) * Math.sin(dl / 2) ** 2, km = 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(s)));
+  private offMap(x: number, z: number): string | null { return x >= LIMIT.x0 && x <= LIMIT.x1 && z >= LIMIT.z0 && z <= LIMIT.z1 ? null : `Off the map: ${this.far(toLat(z), toLon(x))}`; }
+  /** How far a place is from the city's middle, and which way: "about 710 km southwest of Sydney". */
+  private far(lat: number, lon: number) {
+    const k = Math.PI / 180, a = CITY.center, dl = (lon - a.lon) * k, s = Math.sin(((lat - a.lat) * k) / 2) ** 2 + Math.cos(a.lat * k) * Math.cos(lat * k) * Math.sin(dl / 2) ** 2, km = 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(s)));
     const brg = Math.atan2(Math.sin(dl) * Math.cos(lat * k), Math.cos(a.lat * k) * Math.sin(lat * k) - Math.sin(a.lat * k) * Math.cos(lat * k) * Math.cos(dl)) / k;
-    return `Off the map: about ${km < 100 ? Math.round(km) : km < 1000 ? Math.round(km / 10) * 10 : Math.round(km / 100) * 100} km ${COMP(brg)} of ${CITY.place}`;
+    return `about ${km < 100 ? Math.round(km) : km < 1000 ? Math.round(km / 10) * 10 : Math.round(km / 100) * 100} km ${COMP(brg)} of ${CITY.place}`;
+  }
+  /** The compass: asks the browser where this device is (the browser asks the person first) and flies there if it is on the map.
+   *  The position stays in the page: nothing is sent anywhere, and nothing marks it. A coarse fix (a desktop placed by its network) is seen from further back. */
+  private locating = false;
+  locate() {
+    if (this.locating) return; const b = document.getElementById('b-locate'), geo = navigator.geolocation;
+    if (!geo || !isSecureContext) return this.say('This browser cannot share its location');
+    // what the browser had decided before it asked, to tell a refusal now from one made earlier and kept in its settings
+    const before = navigator.permissions?.query({ name: 'geolocation' }).then((p) => p.state, () => 'prompt') ?? Promise.resolve('prompt');
+    const done = () => { this.locating = false; b?.classList.remove('busy'); };
+    this.locating = true; b?.classList.add('busy'); this.say('Finding you…', 15000);
+    geo.getCurrentPosition((p) => {
+      done(); const { latitude: lat, longitude: lon, accuracy: acc } = p.coords;
+      if (!inBounds(lat, lon)) return this.say(`You are ${this.far(lat, lon)}, beyond the map`, 5000);
+      this.en.rig.flyTo({ x: toX(lon), z: toZ(lat), dist: Math.min(12000, Math.max(1500, acc * 3)) }); this.say(acc < 500 ? 'You are here' : `You are here, give or take ${Math.max(1, Math.round(acc / 1000))} km`, 4000);
+    }, async (e) => { done(); this.say(e.code !== e.PERMISSION_DENIED ? 'Your location could not be found just now' : (await before) === 'denied' ? 'Location is blocked for this page in your browser’s settings' : 'Location not shared', 5000); }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
   }
   // ------------------------------------------------------------ drawers
   toggle(id: string) { if (this.open === id) this.close(); else { this.close(); this.open = id; this.drawer.hidden = false; this.drawer.className = 'drawer d-' + id; document.getElementById('b-' + id)?.classList.add('on'); ({ search: () => this.renderSearch(), layers: () => this.renderLayers(), places: () => this.renderPlaces(), time: () => this.renderTime(), sources: () => void this.renderSources(), settings: () => this.renderSettings(), about: () => this.renderAbout() } as any)[id]?.(); } }
