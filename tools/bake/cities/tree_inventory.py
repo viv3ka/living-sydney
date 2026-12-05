@@ -14,6 +14,8 @@ from typing import NamedTuple, Optional
 
 NAMES_CSV = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'trees', 'names.csv')
 NAMES_COLUMNS = ['spelling', 'name', 'common', 'rank', 'how', 'sources']
+# a species' common name as the councils give it, city by city, where it is not the one names.csv gives (common_names.py)
+COMMON_CSV = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'trees', 'common-names.csv')
 
 
 class Tree(NamedTuple):
@@ -161,6 +163,23 @@ def load_names(path=NAMES_CSV):
     with open(path, encoding='utf-8', newline='') as f:
         for r in csv.DictReader(f): out[key(r['spelling'])] = (r['name'], r['common'], r['rank'])
     return out
+
+
+def load_common(city, path=COMMON_CSV):
+    """common-names.csv for `city`: {accepted name: the common name its councils, or both cities' councils, give it}."""
+    out = {}
+    if not os.path.exists(path): return out
+    with open(path, encoding='utf-8', newline='') as f:
+        for r in csv.DictReader(f):
+            if r['city'] == city: out[r['name']] = r['common']
+    return out
+
+
+def with_common(nm, city, path=COMMON_CSV):
+    """(name, common, rank) for each tree, a species' common name taken from common-names.csv where it gives one for `city`;
+    a genus's, and a species' the table leaves out, as names.csv gives it."""
+    c = load_common(city, path)
+    return [(n, c.get(n, cm) if rk == 'species' else cm, rk) for n, cm, rk in nm]
 
 
 def genus(name):

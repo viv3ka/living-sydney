@@ -112,6 +112,11 @@ through `tests/bake-python.test.ts`).
 
 ## Names
 
+*Since version `26223d8ad8`, a species' common name is the one its councils give it most often, where that name covers
+at least half of the trees they name, and the Atlas's only otherwise; 173 species change name (River Red Gum, Moreton Bay
+Fig, Hill's Weeping Fig, Manna Gum). The rule, how it is read and every change are in `handoff-common-names.md`; the names
+below, and in the tables of this hand-over, are those of the earlier versions.*
+
 Each council's spelling (its botanical column, or its only column where that is all there is: Casey's `description`) is
 cut to a binomial — genus, an `x` for a hybrid, epithet; cultivar, variety and subspecies dropped — and asked of the Atlas of
 Living Australia's name matching, among plants. An exact, canonical or phrase match is taken; a fuzzy match only when it
