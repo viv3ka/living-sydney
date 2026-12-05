@@ -13,7 +13,8 @@ import { CITY, type TreeMix } from '../../../shared/city.ts';
  *
  * The shader reads one texture: a row for each trait row, five texels wide. 0 the crown's leaf colour now and how much leaf it
  * holds, 1 the flowers' colour and how much they show, 2 the bark's colour and the form's style, 3 the form's width, crown base
- * and taper, 4 the autumn colour and how far it has turned. Texels 0, 1 and 4 change with the date (update()).
+ * and taper, and 1 if its blossom colours the whole crown (BLOSSOM), 4 the autumn colour and how far it has turned. Texels 0, 1
+ * and 4 change with the date (update()).
  */
 
 export interface TreeSource { id: string; name: string; asof?: string | null; licence?: string | null }
@@ -21,7 +22,7 @@ export interface Taxon { n: string; c?: string | null; k?: string | null }
 /** The baked city's trees.json: index 0 of each list is null, for "none". */
 export interface TreesFile { sources: (TreeSource | null)[]; taxa: (Taxon | null)[] }
 type MonthList = number[] | { months?: number[] | null; cities?: Record<string, number[]> | null } | null | undefined;
-interface Phase { months?: number[] | null; cities?: Record<string, number[]> | null; colour?: string | null }
+interface Phase { months?: number[] | null; cities?: Record<string, number[]> | null; colour?: string | null; show?: string | null }
 export interface TraitRow {
   key: string; rank?: string; name?: string; common?: string | null; form?: string | null; evergreen?: boolean | null; bare?: MonthList;
   flower?: Phase | null; autumn?: Phase | null; height?: number | null; bark?: string | null; foliage?: string | null; src?: unknown;
@@ -70,6 +71,13 @@ export function monthPos(ms: number): number {
   return m + (d.getUTCDate() - 1 + d.getUTCHours() / 24) / dim;
 }
 
+/** How much of a crown its blossom colours, by the contract's `flower.show`. `near` is the share of the crown's clusters in
+ *  flower up close at full bloom, `far` how far the whole crown's colour moves toward the flower's from a distance. Only a
+ *  `mass` (a jacaranda) turns a crown its flower's colour; any other flowering tree shows flecks up close and from afar is
+ *  tinted a tenth at most, never enough to read as another tree: a gum in flower does not turn white across a park. */
+export const BLOSSOM = { mass: { near: 1, far: 0.92 }, some: { near: 0.16, far: 0.1 } } as const;
+export const isMass = (r: TraitRow) => r.flower?.show === 'mass';
+
 /** A row's look at a month position: leaf colour and how much leaf, flower colour and how much, autumn colour and how far. */
 export function look(r: TraitRow, x: number, city = CITY.id) {
   const fol = lin(r.foliage, FOLIAGE), bare = r.evergreen === true ? [] : monthsOf(r.bare, city);
@@ -82,7 +90,7 @@ export function look(r: TraitRow, x: number, city = CITY.id) {
   if (r.autumn?.colour && am.length) { au = lin(r.autumn.colour, FOLIAGE); turn = within([...am, ...first], x, 1) * 0.9; }
   else if (bare.length) { au = mixv(fol, DULL, 0.5); turn = within([...before, ...first], x, 0.8) * 0.6; }
   const fm = r.flower?.colour ? monthsOf(r.flower, city) : [];
-  return { leaf, col, flower: lin(r.flower?.colour, FOLIAGE), bloom: fm.length ? within(fm, x, 0.8) : 0, autumn: au, turn };
+  return { leaf, col, flower: lin(r.flower?.colour, FOLIAGE), bloom: fm.length ? within(fm, x, 0.8) : 0, mass: isMass(r), autumn: au, turn };
 }
 
 export const keyOf = (name: string) => name.replace(/×/g, 'x').normalize('NFKD').replace(/[^\x00-\x7f]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).join('-');
@@ -111,7 +119,8 @@ export class Species {
     this.rows = [GENERIC, GENERIC, ...rows]; this.keys = new Map(rows.map((r, i) => [r.key, i + 2]));
     this.file = { sources: Array.isArray(file?.sources) ? file.sources : [null], taxa: Array.isArray(file?.taxa) ? file.taxa : [null] };
     this.taxonRow = new Uint16Array(Math.max(1, this.file.taxa.length));
-    this.file.taxa.forEach((t, i) => { if (t) this.taxonRow[i] = (t.k && this.keys.get(t.k)) || this.find(t.n); });
+    // the species' own row by name first, so a city baked against a smaller table finds rows added since; then the bake's k
+    this.file.taxa.forEach((t, i) => { if (t) this.taxonRow[i] = this.keys.get(keyOf(t.n ?? '')) || (t.k && this.keys.get(t.k)) || this.find(t.n); });
     const m: TreeMix | undefined = CITY.season?.mix;
     this.mix = []; this.mixRow = [];
     for (const s of SETTINGS) {
@@ -119,7 +128,7 @@ export class Species {
       l.forEach(([, w], i) => (c[i] = acc += w)); this.mix.push(c.map((v) => v / (acc || 1))); this.mixRow.push(Uint16Array.from(l.map(([k]) => this.find(k) || 1)));
     }
     const n = this.rows.length, d = new Float32Array(5 * 4 * n);
-    this.rows.forEach((r, i) => { const f = FORMS[r.form ?? ''] ?? FORMS.round, b = lin(BARKS[r.bark ?? ''], BARK); d.set([...b, f[3]], (i * 5 + 2) * 4); d.set([f[0], f[1], f[2], 0], (i * 5 + 3) * 4); });
+    this.rows.forEach((r, i) => { const f = FORMS[r.form ?? ''] ?? FORMS.round, b = lin(BARKS[r.bark ?? ''], BARK); d.set([...b, f[3]], (i * 5 + 2) * 4); d.set([f[0], f[1], f[2], isMass(r) ? 1 : 0], (i * 5 + 3) * 4); });
     this.tex.dispose(); this.tex = new THREE.DataTexture(d, 5, n, THREE.RGBAFormat, THREE.FloatType); this.tex.magFilter = this.tex.minFilter = THREE.NearestFilter; this.uniform.value = this.tex;
     this.x = -1; this.update(Date.now());
   }

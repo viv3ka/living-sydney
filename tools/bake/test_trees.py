@@ -34,7 +34,10 @@ def decode(path):
     return s
 
 def main(write):
-    keys = trees.trait_keys(); assert {'eucalyptus', 'platanus-x-hispanica', 'jacaranda-mimosifolia'} <= keys, keys
+    assert {'eucalyptus', 'platanus-x-hispanica', 'jacaranda-mimosifolia'} <= trees.trait_keys()   # the table reads
+    # the placeholder table's keys, so that what follows, and the fixture's trees.json, stand whatever the table comes to hold:
+    # the fixture is a city baked against a smaller table than the page's
+    keys = {'eucalyptus', 'ficus', 'melaleuca', 'platanus-x-hispanica', 'jacaranda-mimosifolia'}
     # names to keys, and keys to rows
     assert trees.trait_key('Platanus × hispanica') == 'platanus-x-hispanica' and trees.trait_key('  Eucalyptus  sp. ') == 'eucalyptus-sp'
     assert trees.resolve('Platanus × hispanica', keys) == 'platanus-x-hispanica'
