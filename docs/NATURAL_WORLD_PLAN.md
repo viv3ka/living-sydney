@@ -448,12 +448,13 @@ rebake needed), and the second Melbourne's trees.
 **Deployed so far.** 5 December 2026, `sydney` at `946597c` (not pushed to GitHub): T's mechanism and S's trait table,
 with both cities still on the tiles they had (Sydney `5e2f970947`, Melbourne `e7f2015ecb`). What a visitor gets: trees in
 leaf through winter, a panel on a click that says a tree is representative, a Winter preview, and grass on each city's own
-hand-set curve. No tree has a species until its city is rebaked. Not verified: frame rate on a phone.
+hand-set curve. No tree has a species until its city is rebaked. Not verified: frame rate on a phone. A second deploy
+the same day (`75444d2`) carried three fixes of T's: sourced foliage pulled toward the old palette by one constant,
+`FOLIAGE_PULL`, which Viveka judges on the rebaked Melbourne; no request for `trees.json` in a city whose `meta.json` does
+not say it has one; and the trait table's citations kept out of what the page downloads (343 kB down to 26 kB).
 
-**Waiting for Melbourne's rebake**, in T's hands: sourced foliage colours damped toward the old palette; no request for
-`trees.json` in a city that has none; the trait table's citations kept out of what the page downloads. And for S, once G's
-tally of taxa is in: rows for Melbourne's commonest taxa that have none, and the genus rows of deciduous genera (elm, oak,
-ash, maple, lime, hackberry), which are null today and so stand in leaf in July.
+**Waiting on G's tally of taxa**, for S: rows for Melbourne's commonest taxa that have none, and the genus rows of
+deciduous genera (elm, oak, ash, maple, lime, hackberry), which are null today and so stand in leaf in July.
 
 Checked means: the handoff read against the diff, the contract kept, typecheck and the tests of both cities passing, and
 what the handoff claims seen again by the orchestrating session.
