@@ -1,0 +1,346 @@
+#!/usr/bin/env python3
+"""Fetch the open sources behind shared/nature/trees.json into a cache directory outside the repository.
+
+    python3 -I tools/nature/trees/fetch.py --cache DIR [--only inventories,names,austraits,foa,vicflora,infra,inat,wikidata,utd] [--refresh]
+
+Every response is kept as it came, under DIR, with its address, HTTP status, date, size and SHA-256 in DIR/manifest.json, so
+that build.py can cite the place a value comes from and anyone can fetch the same thing again. Nothing here needs a key or an
+account. Requests carry a generic client name and nothing about the project or its owner. iNaturalist asks for at most 100
+requests a minute; this script makes about one a second. Stdlib only.
+"""
+import argparse, csv, gzip, hashlib, io, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
+from datetime import datetime, timezone
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+UA = "living-city-trees/0.1"
+SPECIES = json.load(open(os.path.join(HERE, "species.json")))["species"]
+RULES = json.load(open(os.path.join(HERE, "rules.json")))
+
+# Places as iNaturalist numbers them: the two cities, and south-eastern Australia as New South Wales, Victoria and the ACT.
+PLACES = {"sydney": "142327", "melbourne": "7858", "se": "6825,7830,12986"}
+
+COS_TREES = "https://services1.arcgis.com/cNVyNtjGVZybOQWZ/arcgis/rest/services/Trees/FeatureServer/0"
+COM_TREES = "https://data.melbourne.vic.gov.au/api/explore/v2.1/catalog/datasets/trees-with-species-and-dimensions-urban-forest"
+PORT_PHILLIP = ("https://data.gov.au/data/dataset/6b72d22b-d824-4281-bd08-ab62e3c38415/resource/"
+                "dd8aa3f7-d5c2-459b-af5c-9b31a6848455/download/city-of-port-phillip-trees.csv")
+AUSTRAITS = "https://zenodo.org/api/records/24543275"
+UTD = "https://www.fs.usda.gov/rds/archive/products/RDS-2016-0005/RDS-2016-0005.zip"
+
+
+class Cache:
+    def __init__(self, root, refresh):
+        self.root, self.refresh = root, refresh
+        os.makedirs(root, exist_ok=True)
+        self.mpath = os.path.join(root, "manifest.json")
+        self.manifest = json.load(open(self.mpath)) if os.path.exists(self.mpath) else {}
+        self.last = 0.0
+
+    def save(self):
+        json.dump(self.manifest, open(self.mpath, "w"), indent=1, sort_keys=True)
+
+    def get(self, rel, url, data=None, headers=None, pause=1.0, retries=4):
+        """Fetch url into rel (relative to the cache) unless it is there already; return the bytes, or None on an HTTP error."""
+        path = os.path.join(self.root, rel)
+        m = self.manifest.get(rel)
+        # reuse a cached response only for the same request: a changed query or pool is fetched again
+        if not self.refresh and m and os.path.exists(path) and m["url"] == url and m.get("post") == (data.decode() if data else None):
+            return open(path, "rb").read() if self.manifest[rel]["status"] == 200 else None
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        h = {"User-Agent": UA, **(headers or {})}
+        for attempt in range(retries):
+            wait = self.last + pause - time.time()
+            if wait > 0: time.sleep(wait)
+            self.last = time.time()
+            try:
+                req = urllib.request.Request(url, data=data, headers=h)
+                with urllib.request.urlopen(req, timeout=180) as r:
+                    body, status = r.read(), r.status
+                break
+            except urllib.error.HTTPError as e:
+                body, status = e.read(), e.code
+                if status in (429, 502, 503, 504) and attempt < retries - 1:
+                    ra = e.headers.get("Retry-After")
+                    time.sleep(min(int(ra) if ra and ra.isdigit() else 10 * (attempt + 1), 90)); continue
+                break
+            except (urllib.error.URLError, TimeoutError) as e:
+                if attempt < retries - 1: time.sleep(10 * (attempt + 1)); continue
+                body, status = str(e).encode(), 0
+        open(path, "wb").write(body)
+        self.manifest[rel] = {"url": url, "post": data.decode() if data else None, "status": status, "bytes": len(body),
+                              "sha256": hashlib.sha256(body).hexdigest(),
+                              "fetched": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+        self.save()
+        print(f"{status} {len(body):>10} {rel}", flush=True)
+        return body if status == 200 else None
+
+    def json(self, rel, url, **kw):
+        b = self.get(rel, url, **kw)
+        return json.loads(b) if b else None
+
+
+def slug(s):
+    return "".join(c if c.isalnum() else "_" for c in s.replace("×", "x"))
+
+
+def names_of(sp):
+    return [sp["name"]] + [a for a in sp["aliases"] if "'" not in a and "‘" not in a and "cv." not in a]
+
+
+def genus_of(name):
+    return name.split()[0]
+
+
+# ---------------------------------------------------------------------------------------------------------------- inventories
+def inventories(c):
+    """Both inventories in full (species, common name and height only), and Port Phillip's, which measures height."""
+    cnt = c.json("inventories/cos/count.json", COS_TREES + "/query?" + urllib.parse.urlencode({"where": "1=1", "returnCountOnly": "true", "f": "json"}))
+    n = cnt["count"]
+    c.json("inventories/cos/layer.json", COS_TREES + "?f=json")
+    for off in range(0, n, 2000):
+        q = {"where": "1=1", "outFields": "OBJECTID,SpeciesName,CommonName,TreeHeight,TreeCanopyNS,Tree_Status,TreeType",
+             "returnGeometry": "false", "orderByFields": "OBJECTID", "resultOffset": off, "resultRecordCount": 2000, "f": "json"}
+        c.json(f"inventories/cos/page_{off:06d}.json", COS_TREES + "/query?" + urllib.parse.urlencode(q))
+    c.json("inventories/com/dataset.json", COM_TREES)
+    c.get("inventories/com/trees.json", COM_TREES + "/exports/json?" + urllib.parse.urlencode({"select": "com_id,scientific_name,common_name,genus"}))
+    c.get("inventories/portphillip/trees.csv", PORT_PHILLIP)
+    c.json("inventories/portphillip/package.json", "https://data.gov.au/data/api/3/action/package_show?id=6b72d22b-d824-4281-bd08-ab62e3c38415")
+
+
+def tallies(cache_root):
+    """Trees per accepted genus in each inventory, after the synonyms in rules.json."""
+    syn = RULES["genus_synonyms"]
+    out = {"sydney": {}, "melbourne": {}}
+    for f in sorted(os.listdir(os.path.join(cache_root, "inventories/cos"))):
+        if not f.startswith("page_"): continue
+        for ft in json.load(open(os.path.join(cache_root, "inventories/cos", f)))["features"]:
+            g = (ft["attributes"].get("SpeciesName") or "").split(" ")[0].strip()
+            g = syn.get(g, g)
+            out["sydney"][g] = out["sydney"].get(g, 0) + 1
+    for r in json.load(open(os.path.join(cache_root, "inventories/com/trees.json"))):
+        g = (r.get("scientific_name") or "").split(" ")[0].strip()
+        g = syn.get(g, g)
+        out["melbourne"][g] = out["melbourne"].get(g, 0) + 1
+    return out
+
+
+def common_genera(cache_root):
+    t = tallies(cache_root)
+    keep = set()
+    for city, d in t.items():
+        tot = sum(d.values())
+        for g, n in d.items():
+            if g and g[0].isupper() and g not in RULES["not_a_genus"] and n >= RULES["genus_min_trees"]: keep.add(g)
+    return sorted(keep)
+
+
+# ---------------------------------------------------------------------------------------------------------------------- names
+def names(c):
+    """Each council spelling and accepted name through the ALA's name matching (APC) and WCVP 16 on ChecklistBank."""
+    for sp in SPECIES:
+        qs = {sp["name"]} | {x["spelling"] for v in sp["council"].values() for x in v}
+        for q in sorted(qs):
+            c.json(f"names/ala/{slug(q)}.json", "https://api.ala.org.au/namematching/api/search?" + urllib.parse.urlencode({"q": q}), pause=0.5)
+            c.json(f"names/wcvp/{slug(q)}.json", "https://api.checklistbank.org/dataset/2232/match/nameusage?" + urllib.parse.urlencode({"q": q}), pause=0.5)
+
+
+# ------------------------------------------------------------------------------------------------------------------ austraits
+def austraits(c):
+    rec = c.json("austraits/record.json", AUSTRAITS)
+    want = {"austraits-8.0.0-observed-means.csv.gz", "austraits-8.0.0-observed-means-dictionary.csv", "README.md", "NEWS.md"}
+    for f in rec["files"]:
+        if f["key"] in want:
+            c.get("austraits/" + f["key"], f["links"]["self"], pause=2)
+
+
+# ------------------------------------------------------------------------------------------------------------------------ foa
+def foa(c):
+    """Flora of Australia online, through the ALA's Profiles: the search by name, then the profile's JSON."""
+    norm = lambda n: n.replace("×", "x").replace(" ", "").lower()
+    for sp in SPECIES:
+        hit = None
+        for wild in ("false", "true"):
+            for q in dict.fromkeys(n.replace("×", "x") for n in names_of(sp)):   # FoA writes hybrids with x
+                res = c.json(f"foa/search/{'w_' if wild == 'true' else ''}{slug(q)}.json", "https://profiles.ala.org.au/profile/search/scientificName?" +
+                             urllib.parse.urlencode({"opusId": "foa", "scientificName": q, "useWildcard": wild, "sortBy": "name"}), pause=0.7)
+                for x in res if isinstance(res, list) else []:
+                    n = x.get("scientificName", "")
+                    # the exact name, or (by wildcard) the name with a cultivar after it: FoA keeps the plane as P. x hispanica 'Acerifolia'
+                    if x.get("rank") not in ("genus", "family") and (norm(n) == norm(q) or (wild == "true" and re.sub(r"\s*'[^']*'$", "", n) != n and norm(re.sub(r"\s*'[^']*'$", "", n)) == norm(q))):
+                        hit = x; break
+                if hit: break
+            if hit: break
+        if hit:
+            c.json(f"foa/profile/{sp['key']}.json", "https://profiles.ala.org.au/opus/foa/profile/%s/json" % hit["profileId"], pause=0.7)
+    for fam in RULES.get("foa_families", []):
+        res = c.json(f"foa/search/family_{fam}.json", "https://profiles.ala.org.au/profile/search/scientificName?" +
+                     urllib.parse.urlencode({"opusId": "foa", "scientificName": fam, "useWildcard": "false", "sortBy": "name"}), pause=0.7)
+        for x in res if isinstance(res, list) else []:
+            if x.get("scientificName", "") == fam and x.get("rank") == "family":
+                c.json(f"foa/profile/family_{fam}.json", "https://profiles.ala.org.au/opus/foa/profile/%s/json" % x["profileId"], pause=0.7)
+                break
+    for g in common_genera(c.root):
+        res = c.json(f"foa/search/genus_{g}.json", "https://profiles.ala.org.au/profile/search/scientificName?" +
+                     urllib.parse.urlencode({"opusId": "foa", "scientificName": g, "useWildcard": "false", "sortBy": "name"}), pause=0.7)
+        for x in res if isinstance(res, list) else []:
+            if x.get("scientificName", "") == g and x.get("rank") == "genus":
+                c.json(f"foa/profile/genus_{g}.json", "https://profiles.ala.org.au/opus/foa/profile/%s/json" % x["profileId"], pause=0.7)
+                break
+
+
+# ------------------------------------------------------------------------------------------------------------------- vicflora
+def gql(c, rel, query, variables):
+    body = json.dumps({"query": query, "variables": variables}).encode()
+    return c.json(rel, "https://vicflora.rbg.vic.gov.au/graphql", data=body, headers={"Content-Type": "application/json"}, pause=0.7)
+
+
+def vicflora(c):
+    """VicFlora's text (CC BY 4.0) and specimen phenology through its GraphQL; never its images."""
+    todo = [(sp["key"], names_of(sp)) for sp in SPECIES] + [("genus_" + g, [g]) for g in common_genera(c.root)]
+    for key, qs in todo:
+        hit = None
+        for q in qs:
+            d = gql(c, f"vicflora/search/{slug(q)}.json",
+                    "query($q: String!){ taxonConceptAutocomplete(q: $q){ id taxonName { fullName } taxonRank taxonomicStatus acceptedConcept { id taxonName { fullName } } } }",
+                    {"q": q.replace(" x ", " × ")})
+            for x in ((d or {}).get("data") or {}).get("taxonConceptAutocomplete") or []:
+                fn = x["taxonName"]["fullName"].replace("×", "x").replace(" ", "").lower()
+                if fn == q.replace("×", "x").replace(" ", "").lower():
+                    hit = x; break
+            if hit: break
+        if not hit: continue
+        cid = hit["acceptedConcept"]["id"] if hit["taxonomicStatus"] != "ACCEPTED" and hit.get("acceptedConcept") else hit["id"]
+        gql(c, f"vicflora/profile/{key}.json",
+            "query($id: ID!){ taxonConceptPhenology(taxonConceptId: $id){ month total buds flowers fruit } taxonConceptProfiles(taxonConceptId: $id){ profile } }",
+            {"id": cid})
+
+
+def infra(c):
+    """Where a flora's page for a species only points to a subspecies, variety or form ('See Schinus molle var. areira',
+    'See … profile for description', 'Profile provided under form'), fetch that taxon's page as well, into foa/infra/<key>/
+    and vicflora/infra/<key>/; build.py reads it in place of the pointer. Run after foa and vicflora."""
+    rank = r"(?:subsp\.|var\.|f\.)"
+    def full(n, sp):
+        n = re.sub(r"(&nbsp;|\s)+", " ", n).strip()
+        g = sp["name"].split()[0]
+        return re.sub(r"^[A-Z]\.\s", g + " ", n)
+    for sp in SPECIES:
+        k = sp["key"]
+        p = os.path.join(c.root, f"foa/profile/{k}.json")
+        if os.path.exists(p) and c.manifest.get(f"foa/profile/{k}.json", {}).get("status") == 200:
+            prof = json.load(open(p)); prof = prof.get("profile", prof)
+            d = next((a.get("text") or "" for a in prof.get("attributes", []) if a.get("title") == "Description"), "")
+            m = re.match(r"\s*(?:<[^>]+>\s*)*See\s+((?:<[^>]+>|[^<(])+?)\s*\(", d)
+            if m and re.search(rank, m.group(1)):
+                n = full(re.sub(r"<[^>]+>", "", m.group(1)), sp)
+                res = c.json(f"foa/search/infra_{slug(n)}.json", "https://profiles.ala.org.au/profile/search/scientificName?" +
+                             urllib.parse.urlencode({"opusId": "foa", "scientificName": n, "useWildcard": "false", "sortBy": "name"}), pause=0.7)
+                for x in res if isinstance(res, list) else []:
+                    if x.get("scientificName", "").replace(" ", "") == n.replace(" ", ""):
+                        c.json(f"foa/infra/{k}/{slug(n)}.json", "https://profiles.ala.org.au/opus/foa/profile/%s/json" % x["profileId"], pause=0.7)
+                        break
+        rel = f"vicflora/profile/{k}.json"
+        p = os.path.join(c.root, rel)
+        if not (os.path.exists(p) and c.manifest.get(rel, {}).get("status") == 200): continue
+        profs = ((json.load(open(p)) or {}).get("data") or {}).get("taxonConceptProfiles") or []
+        t = profs[0]["profile"] if profs else ""
+        if 'class="description"' in t or not t: continue
+        names = [full(re.sub(r"<[^>]+>", "", x), sp) for x in re.findall(r'<span class="scientific_name">(.*?)</span>', t)]
+        names = [n for n in dict.fromkeys(names) if re.search(r"\s" + rank + r"\s", n)]
+        q = names[0] if names else sp["name"]
+        d = gql(c, f"vicflora/search/infra_{slug(q)}.json",
+                "query($q: String!){ taxonConceptAutocomplete(q: $q){ id taxonName { fullName } taxonRank taxonomicStatus acceptedConcept { id taxonName { fullName } } } }",
+                {"q": q})
+        hits = [x for x in ((d or {}).get("data") or {}).get("taxonConceptAutocomplete") or []
+                if x["taxonomicStatus"] == "ACCEPTED" and re.search(r"\s" + rank + r"\s", x["taxonName"]["fullName"])
+                and (not names or x["taxonName"]["fullName"].replace(" ", "") == q.replace(" ", ""))]
+        for x in hits:
+            gql(c, f"vicflora/infra/{k}/{slug(x['taxonName']['fullName'])}.json",
+                "query($id: ID!){ taxonConceptPhenology(taxonConceptId: $id){ month total buds flowers fruit } taxonConceptProfiles(taxonConceptId: $id){ profile } }",
+                {"id": x["id"]})
+
+
+# ---------------------------------------------------------------------------------------------------------------- inaturalist
+INAT = "https://api.inaturalist.org/v1"
+
+
+def inat_taxon(c, rel, name, ranks):
+    d = c.json(rel, INAT + "/taxa?" + urllib.parse.urlencode({"q": name, "per_page": 30}), pause=1.1)
+    for r in (d or {}).get("results", []):
+        if r.get("rank") in ranks and (r.get("matched_term", "").lower() == name.lower() or r["name"].lower() == name.lower()):
+            return r
+    return None
+
+
+def histogram(c, rel, taxon_ids, place, term=None):
+    q = {"taxon_id": taxon_ids, "place_id": place, "interval": "month_of_year", "date_field": "observed", "verifiable": "any"}
+    if term: q.update({"term_id": term[0], "term_value_id": term[1]})
+    return c.json(rel, INAT + "/observations/histogram?" + urllib.parse.urlencode(q), pause=1.1)
+
+
+def inat(c):
+    """Counts of observations by month: annotated Flowers (12=13) for every species, and annotated Colored Leaves (36=39),
+    No Live Leaves (36=40) and Breaking Leaf Buds (36=37) for the deciduous genera pooled. Counts only, never records."""
+    ids = {}
+    for sp in SPECIES:
+        t = None
+        for q in names_of(sp):
+            t = inat_taxon(c, f"inat/taxa/{slug(q)}.json", q.replace(" x ", " × "), ("species", "hybrid", "variety", "subspecies"))
+            if t: break
+        if not t: print("no iNaturalist taxon for", sp["name"]); continue
+        ids[sp["key"]] = t["id"]
+        for pk, pid in PLACES.items():
+            histogram(c, f"inat/hist/{sp['key']}/flowers_{pk}.json", t["id"], pid, (12, 13))
+        histogram(c, f"inat/hist/{sp['key']}/colored_se.json", t["id"], PLACES["se"], (36, 39))
+        histogram(c, f"inat/hist/{sp['key']}/nolive_se.json", t["id"], PLACES["se"], (36, 40))
+    gids = {}
+    for g in RULES["deciduous_pool_genera"]:
+        t = inat_taxon(c, f"inat/taxa/genus_{g}.json", g, ("genus",))
+        if t: gids[g] = t["id"]
+        else: print("no iNaturalist genus", g)
+    pool = ",".join(str(gids[g]) for g in RULES["deciduous_pool_genera"] if g in gids)
+    for pk, pid in PLACES.items():
+        for name, term in (("colored", (36, 39)), ("nolive", (36, 40)), ("buds", (36, 37))):
+            histogram(c, f"inat/pool/{name}_{pk}.json", pool, pid, term)
+    json.dump({"species": ids, "pool_genera": gids}, open(os.path.join(c.root, "inat/ids.json"), "w"), indent=1)
+
+
+# ------------------------------------------------------------------------------------------------------------------- wikidata
+def wikidata(c):
+    names = set()
+    for sp in SPECIES: names |= set(n.replace(" x ", " × ") for n in names_of(sp))
+    names |= set(common_genera(c.root))
+    vals = " ".join('"%s"' % n for n in sorted(names))
+    q = """SELECT ?name ?item
+  (GROUP_CONCAT(DISTINCT ?ftL; separator="|") AS ?foliage_type)
+  (GROUP_CONCAT(DISTINCT ?cn; separator="|") AS ?common_en)
+  (GROUP_CONCAT(DISTINCT ?fcL; separator="|") AS ?flower_colour)
+WHERE {
+  VALUES ?name { %s }
+  ?item wdt:P225 ?name .
+  OPTIONAL { ?item wdt:P10906 ?ft . ?ft rdfs:label ?ftL . FILTER(LANG(?ftL)="en") }
+  OPTIONAL { ?item wdt:P1843 ?cn . FILTER(LANG(?cn)="en") }
+  OPTIONAL { ?item wdt:P2827 ?fc . ?fc rdfs:label ?fcL . FILTER(LANG(?fcL)="en") }
+} GROUP BY ?name ?item ORDER BY ?name""" % vals
+    c.json("wikidata/traits.json", "https://query.wikidata.org/sparql?" + urllib.parse.urlencode({"query": q, "format": "json"}),
+           headers={"Accept": "application/sparql-results+json"}, pause=2)
+
+
+def utd(c):
+    c.get("utd/RDS-2016-0005.zip", UTD, pause=2)
+
+
+PARTS = {"inventories": inventories, "names": names, "austraits": austraits, "foa": foa, "vicflora": vicflora, "infra": infra,
+         "inat": inat, "wikidata": wikidata, "utd": utd}
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--cache", required=True)
+    ap.add_argument("--only", default=",".join(PARTS))
+    ap.add_argument("--refresh", action="store_true")
+    a = ap.parse_args()
+    c = Cache(os.path.abspath(a.cache), a.refresh)
+    for p in a.only.split(","):
+        print("==", p, flush=True)
+        PARTS[p](c)
+    if "inventories" in a.only.split(","):
+        print("common genera:", " ".join(common_genera(c.root)))

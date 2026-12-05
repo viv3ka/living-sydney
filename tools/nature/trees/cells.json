@@ -1,0 +1,1327 @@
+{
+ "about": "Passages read by hand from the Flora of Australia online (foa: an attribute of a species', genus' or family's profile) and VicFlora (vicflora: a taxon's profile text), one per column a row takes from them. build.py checks every quote against the cached text and every form or bark word against rules.json; 'of' names the genus or family page a passage comes from when it is not the species' own.",
+ "eucalyptus-camaldulensis": {
+  "bark": {
+   "src": "vicflora",
+   "quote": "bark smooth, mottled, shedding at intervals throughout the year showing white, yellow and grey, becoming roughened at base.",
+   "words": [
+    "mottled"
+   ],
+   "value": "mottled"
+  },
+  "foliage": {
+   "src": "vicflora",
+   "quote": "adult leaves petiolate, alternate, lanceolate, 10–20 cm long, 1–2 cm wide, concolorous, dull, green",
+   "words": [
+    "green"
+   ]
+  },
+  "flower": {
+   "src": "vicflora",
+   "quote": "flowers white."
+  }
+ },
+ "platanus-x-hispanica": {
+  "bark": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Bark on trunk and larger branches smooth, exfoliating in large flakes leaving a mottled red, grey and yellow pattern",
+   "words": [
+    "mottled"
+   ],
+   "value": "mottled"
+  }
+ },
+ "allocasuarina-verticillata": {
+  "form": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Branchlets drooping, to 40 cm long",
+   "words": [
+    "drooping"
+   ],
+   "value": "weeping"
+  }
+ },
+ "ulmus-procera": {
+  "form": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "broadly columnar with main trunk extending well into the crown (typical habit in Europe and observed in some cultivated trees in Australia) to more rounded (often in SE Australia)",
+   "words": [
+    "rounded"
+   ],
+   "value": "round"
+  },
+  "bark": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Bark roughly fissured/furrowed and often somewhat tessellated, brown, grey or grey-brown.",
+   "words": [
+    "furrowed",
+    "brown"
+   ],
+   "value": "furrowed-brown"
+  },
+  "foliage": {
+   "src": "vicflora",
+   "quote": "upper surface dull, dark green, scabrous",
+   "words": [
+    "dark green"
+   ]
+  },
+  "autumn": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "foliage turning yellow in autumn."
+  },
+  "evergreen": {
+   "src": "vicflora",
+   "quote": "Trees, often suckering, deciduous, rarely half-evergreen.",
+   "of": "genus_Ulmus",
+   "value": "deciduous"
+  }
+ },
+ "eucalyptus-melliodora": {
+  "bark": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Bark fibrous or thin flakes held in variable amounts on trunk, sometime entire trunk rough, yellow-brown to yellow-grey",
+   "words": [
+    "fibrous"
+   ],
+   "value": "fibrous"
+  },
+  "foliage": {
+   "src": "vicflora",
+   "quote": "Crown green or grey.",
+   "words": [
+    "green",
+    "grey"
+   ]
+  },
+  "flower": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Flowers white."
+  },
+  "evergreen": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Trees or shrubs with oil glands in leaves and often other parts, mostly evergreen.",
+   "of": "family_Myrtaceae",
+   "value": "evergreen"
+  }
+ },
+ "corymbia-maculata": {
+  "bark": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Bark smooth, mottled cream, yellow, blue-grey, pink-grey, to green-grey or brown, sometimes becoming granular with age.",
+   "words": [
+    "mottled"
+   ],
+   "value": "mottled"
+  },
+  "foliage": {
+   "src": "vicflora",
+   "quote": "adult leaves petiolate, alternate, lanceolate, to 21 cm long, 3 cm wide, concolorous, green",
+   "words": [
+    "green"
+   ]
+  },
+  "flower": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Flowers white."
+  }
+ },
+ "casuarina-cunninghamiana": {
+  "bark": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Bark finely fissured and scaly, grey-brown.",
+   "words": [
+    "fissured",
+    "brown"
+   ],
+   "value": "furrowed-brown"
+  }
+ },
+ "acacia-implexa": {
+  "bark": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Bark rough, greyish.",
+   "words": [
+    "rough",
+    "grey"
+   ],
+   "value": "furrowed-grey"
+  },
+  "foliage": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "thinly coriaceous, green, glabrous, with 3–7 main veins",
+   "words": [
+    "green"
+   ]
+  },
+  "flower": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "heads globular, 5–6 mm diam., 30–52-flowered, cream to pale yellow."
+  }
+ },
+ "bursaria-spinosa": {
+  "form": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Variable shrubs or small trees to 10 m high",
+   "words": [
+    "shrub"
+   ],
+   "value": "shrub"
+  },
+  "flower": {
+   "src": "vicflora",
+   "quote": "flowers white or cream"
+  }
+ },
+ "acacia-mearnsii": {
+  "form": {
+   "src": "vicflora",
+   "quote": "Tree to 15 m high, spreading",
+   "words": [
+    "spreading"
+   ],
+   "value": "spreading"
+  },
+  "bark": {
+   "src": "vicflora",
+   "quote": "bark smooth and greenish-brown on young branches, blackish and rough on trunk",
+   "words": [
+    "rough",
+    "black"
+   ],
+   "value": "rough-dark"
+  },
+  "foliage": {
+   "src": "vicflora",
+   "quote": "Leaves bipinnate, olive-green",
+   "words": [
+    "olive-green"
+   ]
+  },
+  "flower": {
+   "src": "vicflora",
+   "quote": "heads globular, 20–30-flowered, pale yellow, peduncles to 8 mm long."
+  }
+ },
+ "acacia-melanoxylon": {
+  "foliage": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "± coriaceous, dark green, glabrous, with 3–5 main veins",
+   "words": [
+    "dark green"
+   ]
+  },
+  "flower": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "heads globular, 6 mm diam., 30–56-flowered, creamy pale yellow to white."
+  }
+ },
+ "corymbia-citriodora": {
+  "bark": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Bark smooth throughout, white to pink or coppery, often powdery, shedding in thin curling flakes, mottling of trunk often not pronounced.",
+   "words": [
+    "smooth",
+    "white"
+   ],
+   "value": "smooth-white"
+  },
+  "foliage": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "concolorous, glossy, green, strongly penniveined",
+   "words": [
+    "green"
+   ]
+  },
+  "flower": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Flowers white."
+  }
+ },
+ "angophora-costata": {
+  "form": {
+   "src": "vicflora",
+   "quote": "Tree, usually 15–30 m high, often with crooked branches, crown spreading",
+   "words": [
+    "spreading"
+   ],
+   "value": "spreading"
+  },
+  "bark": {
+   "src": "vicflora",
+   "quote": "bark pink to orange, weathering to grey, smooth, shedding in small scales.",
+   "words": [
+    "smooth",
+    "pink"
+   ],
+   "value": "smooth-salmon"
+  }
+ },
+ "eucalyptus-leucoxylon": {
+  "bark": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Bark rough, fibrous to 2 m, grey to dark grey, then smooth, white, grey, yellow and/or blue above.",
+   "words": [
+    "smooth",
+    "white"
+   ],
+   "value": "smooth-white"
+  },
+  "foliage": {
+   "src": "vicflora",
+   "quote": "adult leaves petiolate, lanceolate, 12–20 cm long, 2–3.5 cm wide, concolorous, slightly glossy, green",
+   "words": [
+    "green"
+   ]
+  },
+  "flower": {
+   "src": "vicflora",
+   "quote": "flowers white or pink."
+  },
+  "evergreen": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Trees or shrubs with oil glands in leaves and often other parts, mostly evergreen.",
+   "of": "family_Myrtaceae",
+   "value": "evergreen"
+  }
+ },
+ "acacia-pycnantha": {
+  "form": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Shrub or tree usually 3–8 m high.",
+   "words": [
+    "shrub"
+   ],
+   "value": "shrub"
+  },
+  "foliage": {
+   "src": "vicflora",
+   "quote": "Plants from open forests tend to have dark green shiny phyllodes and golden heads",
+   "words": [
+    "dark green"
+   ]
+  },
+  "flower": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "heads showy, globular to obloid, densely c. 40–80-flowered, bright golden, sometimes lemon yellow"
+  }
+ },
+ "melia-azedarach": {
+  "flower": {
+   "src": "vicflora",
+   "quote": "petals narrowly oblong, 6–10 mm long, c. 2mm wide, white to lilac, pink or bluish."
+  }
+ },
+ "banksia-integrifolia": {
+  "bark": {
+   "src": "vicflora",
+   "quote": "bark grey-brown, thick, roughly tesselated",
+   "words": [
+    "rough",
+    "brown"
+   ],
+   "value": "furrowed-brown"
+  },
+  "foliage": {
+   "src": "vicflora",
+   "quote": "upper surface dark green, dull to shiny",
+   "words": [
+    "dark green"
+   ]
+  },
+  "flower": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Flowers pale yellow, including styles."
+  }
+ },
+ "acacia-dealbata": {
+  "form": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Bushy shrub or spreading tree to 30 m high.",
+   "words": [
+    "spreading"
+   ],
+   "value": "spreading"
+  },
+  "bark": {
+   "src": "vicflora",
+   "quote": "bark usually smooth (fissured at base of old trunks only), grey-green or dark grey to almost black",
+   "words": [
+    "smooth",
+    "grey"
+   ],
+   "value": "smooth-grey"
+  },
+  "foliage": {
+   "src": "vicflora",
+   "quote": "Leaves bipinnate, greyish-green",
+   "words": [
+    "greyish-green"
+   ]
+  },
+  "flower": {
+   "src": "vicflora",
+   "quote": "heads globular, 25–35-flowered, bright yellow, peduncles c. 5 mm long."
+  }
+ },
+ "ulmus-x-hollandica": {
+  "form": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Deciduous, spreading tree to 30 (–40) m high, with ± round crown",
+   "words": [
+    "spreading"
+   ],
+   "value": "spreading"
+  },
+  "bark": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Bark rough to furrowed/fissured, grey-brown.",
+   "words": [
+    "furrowed",
+    "brown"
+   ],
+   "value": "furrowed-brown"
+  },
+  "foliage": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "± shiny green, smooth to scabrous and glabrescent above",
+   "words": [
+    "green"
+   ]
+  },
+  "autumn": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "foliage turns yellow or sometimes orange tones in autumn."
+  },
+  "evergreen": {
+   "src": "vicflora",
+   "quote": "Trees, often suckering, deciduous, rarely half-evergreen.",
+   "of": "genus_Ulmus",
+   "value": "deciduous"
+  }
+ },
+ "ficus-macrophylla": {
+  "form": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Tree to 55 m high with wide-spreading crown",
+   "words": [
+    "spreading"
+   ],
+   "value": "spreading"
+  }
+ },
+ "quercus-palustris": {
+  "bark": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Bark grey-brown, fissured.",
+   "words": [
+    "fissured",
+    "brown"
+   ],
+   "value": "furrowed-brown"
+  },
+  "foliage": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "± shiny and darker green above",
+   "words": [
+    "darker green"
+   ]
+  },
+  "autumn": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "colouring bronze to reddish in autumn"
+  }
+ },
+ "schinus-molle": {
+  "form": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "branchlets slender, pendulous.",
+   "words": [
+    "pendulous"
+   ],
+   "value": "weeping"
+  }
+ },
+ "eucalyptus-sideroxylon": {
+  "bark": {
+   "src": "vicflora",
+   "quote": "bark rough over whole trunk and branches, thick, hard, furrowed, black (ironbark).",
+   "words": [
+    "ironbark"
+   ],
+   "value": "ironbark"
+  },
+  "foliage": {
+   "src": "vicflora",
+   "quote": "adult leaves petiolate, alternate, lanceolate to narrowly lanceolate, 7–14 cm long, 1.2–1.8 cm wide, concolorous, dull, green to bluish-green",
+   "words": [
+    "green",
+    "bluish-green"
+   ]
+  },
+  "flower": {
+   "src": "vicflora",
+   "quote": "flowers white, pink or red."
+  }
+ },
+ "eucalyptus-polyanthemos": {
+  "bark": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Bark fibrous, grey-brown on trunk and larger branches, or almost smooth throughout, grey, cream or pink.",
+   "words": [
+    "fibrous"
+   ],
+   "value": "fibrous"
+  },
+  "foliage": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "blade 5.5–9 cm long, 1.5–3.5 cm wide, grey or glaucous",
+   "words": [
+    "grey",
+    "glaucous"
+   ]
+  },
+  "flower": {
+   "src": "vicflora",
+   "quote": "flowers white."
+  }
+ },
+ "acer-x-freemanii": {
+  "evergreen": {
+   "src": "vicflora",
+   "quote": "Trees or shrubs, often deciduous.",
+   "of": "genus_Acer",
+   "value": "deciduous"
+  }
+ },
+ "tristaniopsis-laurina": {
+  "bark": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Tree to 30 m high, with smooth pale bark decorticating in narrow, thin strips.",
+   "words": [
+    "smooth",
+    "pale"
+   ],
+   "value": "smooth-white"
+  },
+  "foliage": {
+   "src": "vicflora",
+   "quote": "dark green and glabrous above",
+   "words": [
+    "dark green"
+   ]
+  },
+  "flower": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Flowers yellow, c.15 mm diam."
+  }
+ },
+ "celtis-australis": {
+  "form": {
+   "src": "vicflora",
+   "quote": "Broad-crowned tree to c. 20 m high.",
+   "words": [
+    "broad-crowned"
+   ],
+   "value": "spreading"
+  },
+  "bark": {
+   "src": "vicflora",
+   "quote": "Bark smooth, grey.",
+   "words": [
+    "smooth",
+    "grey"
+   ],
+   "value": "smooth-grey"
+  }
+ },
+ "banksia-marginata": {
+  "bark": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Bark smooth becoming finely tessellated, grey.",
+   "words": [
+    "smooth",
+    "grey"
+   ],
+   "value": "smooth-grey"
+  },
+  "foliage": {
+   "src": "vicflora",
+   "quote": "discolorous, upper surface dark green, lower surface white-tomentose",
+   "words": [
+    "dark green"
+   ]
+  },
+  "flower": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Flowers pale yellow, often grey-tinged in late bud"
+  }
+ },
+ "eucalyptus-cladocalyx": {
+  "bark": {
+   "src": "vicflora",
+   "quote": "bark smooth, shedding in irregular plates, mottled white, yellow to orange, pink, grey and blue-grey.",
+   "words": [
+    "mottled"
+   ],
+   "value": "mottled"
+  },
+  "foliage": {
+   "src": "vicflora",
+   "quote": "discolorous, glossy and dark green above, paler below",
+   "words": [
+    "dark green"
+   ]
+  },
+  "flower": {
+   "src": "vicflora",
+   "quote": "flowers white."
+  },
+  "evergreen": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Trees or shrubs with oil glands in leaves and often other parts, mostly evergreen.",
+   "of": "family_Myrtaceae",
+   "value": "evergreen"
+  }
+ },
+ "casuarina-glauca": {
+  "bark": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Bark finely fissured and scaly, grey-brown.",
+   "words": [
+    "fissured",
+    "brown"
+   ],
+   "value": "furrowed-brown"
+  }
+ },
+ "geijera-parviflora": {
+  "form": {
+   "src": "vicflora",
+   "quote": "leaves and branches weeping.",
+   "words": [
+    "weeping"
+   ],
+   "value": "weeping"
+  },
+  "foliage": {
+   "src": "vicflora",
+   "quote": "glossy dark green to light green",
+   "words": [
+    "dark green",
+    "light green"
+   ]
+  },
+  "flower": {
+   "src": "vicflora",
+   "quote": "petals 1.5–2.5 mm long, valvate, white, glabrous."
+  }
+ },
+ "platanus-orientalis": {
+  "evergreen": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Trees to 30–50 m high, monoecious, deciduous",
+   "of": "family_Platanaceae",
+   "value": "deciduous"
+  }
+ },
+ "ulmus-parvifolia": {
+  "form": {
+   "src": "vicflora",
+   "quote": "Semi-deciduous tree to 25 m tall, crown broad",
+   "words": [
+    "crown broad"
+   ],
+   "value": "spreading"
+  },
+  "bark": {
+   "src": "vicflora",
+   "quote": "Bark olive green to grey, mottled orange-brown, shedding in small plates.",
+   "words": [
+    "mottled"
+   ],
+   "value": "mottled"
+  },
+  "foliage": {
+   "src": "vicflora",
+   "quote": "upper surface shining green, glabrous",
+   "words": [
+    "green"
+   ]
+  }
+ },
+ "myoporum-insulare": {
+  "form": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Small bushy tree or shrub to 4 m high.",
+   "words": [
+    "shrub"
+   ],
+   "value": "shrub"
+  },
+  "flower": {
+   "src": "vicflora",
+   "quote": "corolla 3–6 mm long, glabrous outside, inside of lobes pubescent, white, often spotted purplish on lobes and upper tube"
+  }
+ },
+ "brachychiton-populneus": {
+  "bark": {
+   "src": "vicflora",
+   "quote": "bark grey to dark brown, shallowly fissured and tesselated.",
+   "words": [
+    "fissured",
+    "grey"
+   ],
+   "value": "furrowed-grey"
+  },
+  "foliage": {
+   "src": "vicflora",
+   "quote": "shiny green above, paler or glaucescent below",
+   "words": [
+    "green"
+   ]
+  },
+  "flower": {
+   "src": "vicflora",
+   "quote": "outer surface glabrous or sparsely stellate-pubescent, cream or pale green"
+  }
+ },
+ "syzygium-floribundum": {
+  "flower": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Flowers cream."
+  }
+ },
+ "acacia-retinodes": {
+  "bark": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Bark rough, furrowed, dark brown to black.",
+   "words": [
+    "rough",
+    "dark"
+   ],
+   "value": "rough-dark"
+  },
+  "foliage": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "green to grey-green, not pruinose",
+   "words": [
+    "green",
+    "grey-green"
+   ]
+  },
+  "flower": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "heads globular, (16–) 18–30 (–34)-flowered, pale yellow to cream."
+  }
+ },
+ "eucalyptus-viminalis": {
+  "bark": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Bark smooth throughout, grey, white or yellow-white, or rough, fibrous on lower or whole trunk, or rough to larger branches.",
+   "words": [
+    "smooth",
+    "grey"
+   ],
+   "value": "smooth-grey"
+  },
+  "foliage": {
+   "src": "vicflora",
+   "quote": "concolorous, glossy, green",
+   "words": [
+    "green"
+   ]
+  },
+  "flower": {
+   "src": "vicflora",
+   "quote": "flowers white."
+  }
+ },
+ "phoenix-canariensis": {
+  "form": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Solitary palms to 20 m tall",
+   "words": [
+    "palm"
+   ],
+   "value": "palm"
+  },
+  "foliage": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "dull glaucous green on both surfaces.",
+   "words": [
+    "glaucous",
+    "green"
+   ]
+  },
+  "flower": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "flowers yellowish, 9–10 mm long."
+  },
+  "bark": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "leaf scars annular.",
+   "of": "family_Arecaceae",
+   "words": [
+    "leaf scars"
+   ],
+   "value": "ringed"
+  }
+ },
+ "pyrus-calleryana": {
+  "evergreen": {
+   "src": "vicflora",
+   "quote": "Deciduous trees or shrubs, sometimes spiny.",
+   "of": "genus_Pyrus",
+   "value": "deciduous"
+  }
+ },
+ "allocasuarina-littoralis": {
+  "flower": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Male flowers: tepals 1 or 2, hooded, scale-like, deciduous at anthesis",
+   "of": "family_Casuarinaceae",
+   "none": "she-oak flowers have no petals: male spikes and small female heads"
+  }
+ },
+ "grevillea-robusta": {
+  "flower": {
+   "src": "vicflora",
+   "quote": "perianth golden yellow to orange (rarely reddish), outer surface glabrous, inner surface glabrous"
+  }
+ },
+ "elaeocarpus-reticulatus": {
+  "form": {
+   "src": "vicflora",
+   "quote": "Shrub or small tree 3–10 m tall",
+   "words": [
+    "shrub"
+   ],
+   "value": "shrub"
+  },
+  "foliage": {
+   "src": "vicflora",
+   "quote": "both surfaces light green (often turning red before falling)",
+   "words": [
+    "light green"
+   ]
+  },
+  "flower": {
+   "src": "vicflora",
+   "quote": "Flowers pendent, white, sometimes flushed with pink"
+  }
+ },
+ "jacaranda-mimosifolia": {
+  "flower": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "corolla tubular-campanulate, blue-purple with a whitish throat"
+  },
+  "bare": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Tree to 15 m (–20) high, deciduous in early spring.",
+   "season": "early spring"
+  }
+ },
+ "robinia-pseudoacacia": {
+  "bark": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Bark irregularly, longitudinally furrowed (deeply so in large, older trees), grey-brown.",
+   "words": [
+    "furrowed",
+    "brown"
+   ],
+   "value": "furrowed-brown"
+  },
+  "foliage": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "mid-green to bright light green",
+   "words": [
+    "mid-green",
+    "light green"
+   ]
+  },
+  "autumn": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "discolourous, turning yellow in autumn"
+  },
+  "flower": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Corolla c. 15–20 mm long, usually white (pink or purplish in some horticultural varieties)"
+  }
+ },
+ "lagerstroemia-indica": {
+  "form": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Deciduous, broad-crowned shrub or small tree to 7 m high, often multi-stemmed.",
+   "words": [
+    "broad-crowned"
+   ],
+   "value": "spreading"
+  },
+  "bark": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Bark pale, smooth and mottled on a trunk that often divides near to the base.",
+   "words": [
+    "mottled"
+   ],
+   "value": "mottled"
+  },
+  "autumn": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "changing to yellow, orange then scarlet/red in autumn"
+  },
+  "flower": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Flowers in terminal subpyramidal panicles to 20 cm long, varying from white through pink to lilac or purple to dark purplish red"
+  }
+ },
+ "livistona-australis": {
+  "form": {
+   "src": "vicflora",
+   "quote": "Palm-tree, up to 30 m high.",
+   "words": [
+    "palm"
+   ],
+   "value": "palm"
+  },
+  "foliage": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "leaf blade ± circular, 100–130 cm long, chartaceous, dark green, glossy",
+   "words": [
+    "dark green"
+   ]
+  },
+  "flower": {
+   "src": "vicflora",
+   "quote": "Flowers cream-coloured to white."
+  },
+  "bark": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "leaf scars annular.",
+   "of": "family_Arecaceae",
+   "words": [
+    "leaf scars"
+   ],
+   "value": "ringed"
+  }
+ },
+ "ficus-rubiginosa": {
+  "form": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Tree to 50 m high, with spreading crown",
+   "words": [
+    "spreading"
+   ],
+   "value": "spreading"
+  }
+ },
+ "eucalyptus-microcorys": {
+  "bark": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Bark rough to small branches, softly stringy or fibrous, brown-grey to red-brown.",
+   "words": [
+    "stringy"
+   ],
+   "value": "stringy"
+  },
+  "foliage": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "discolorous, glossy, green, side-veins",
+   "words": [
+    "green"
+   ]
+  },
+  "flower": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Flowers white to lemon."
+  }
+ },
+ "pistacia-chinensis": {
+  "form": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Deciduous tree to 10 (–20) m high, crown broad",
+   "words": [
+    "crown broad"
+   ],
+   "value": "spreading"
+  },
+  "flower": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Flowers yellowish green, in clusters unusually near tips of branches"
+  },
+  "autumn": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "foliage turning to crimson and deep reds in autumn."
+  }
+ },
+ "fraxinus-pennsylvanica": {
+  "evergreen": {
+   "src": "vicflora",
+   "quote": "Trees, usually deciduous, often dioecious.",
+   "of": "genus_Fraxinus",
+   "value": "deciduous"
+  }
+ },
+ "flindersia-australis": {
+  "flower": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Petals 6–7 mm long, white to cream, densely appressed-pubescent abaxially"
+  },
+  "evergreen": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Trees, evergreen, armed",
+   "of": "genus_Flindersia",
+   "value": "evergreen"
+  }
+ },
+ "triadica-sebifera": {
+  "foliage": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "the lamina dark green above, paler below",
+   "words": [
+    "dark green"
+   ]
+  },
+  "autumn": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "becoming yellows, oranges, purples and reds in autumn before falling"
+  }
+ },
+ "populus-simonii": {
+  "evergreen": {
+   "src": "vicflora",
+   "quote": "Deciduous, dioecious trees.",
+   "of": "genus_Populus",
+   "value": "deciduous"
+  }
+ },
+ "eucalyptus-saligna": {
+  "bark": {
+   "src": "vicflora",
+   "quote": "smooth, grey or white, with a stocking of rough grey to grey-brown bark.",
+   "words": [
+    "smooth",
+    "grey"
+   ],
+   "value": "smooth-grey"
+  },
+  "foliage": {
+   "src": "vicflora",
+   "quote": "adult leaves petiolate, alternate, lanceolate to falcate, 9–19 cm long, 1.5–4 cm wide, discolorous, glossy, green",
+   "words": [
+    "green"
+   ]
+  },
+  "flower": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Flowers white."
+  }
+ },
+ "eucalyptus-robusta": {
+  "bark": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Bark rough to small branches, thick, fibrous, spongy, reddish brown to grey-brown.",
+   "words": [
+    "fibrous"
+   ],
+   "value": "fibrous"
+  },
+  "foliage": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "discolorous, glossy, green, strongly penniveined",
+   "words": [
+    "green"
+   ]
+  },
+  "flower": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Flowers white."
+  }
+ },
+ "eucalyptus-botryoides": {
+  "bark": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Bark rough on trunk and larger limbs in thick, elongated, fibrous, grey or brown strips",
+   "words": [
+    "fibrous"
+   ],
+   "value": "fibrous"
+  },
+  "foliage": {
+   "src": "vicflora",
+   "quote": "adult leaves petiolate, alternate, lanceolate, to 16 cm long, 4 cm wide, discolorous, green",
+   "words": [
+    "green"
+   ]
+  },
+  "flower": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Flowers white."
+  }
+ },
+ "glochidion-ferdinandi": {
+  "bark": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Bark fissured, flaky, grey.",
+   "words": [
+    "fissured",
+    "grey"
+   ],
+   "value": "furrowed-grey"
+  }
+ },
+ "melaleuca-linariifolia": {
+  "form": {
+   "src": "vicflora",
+   "quote": "Shrub or small tree 2–10 m high",
+   "words": [
+    "shrub"
+   ],
+   "value": "shrub"
+  },
+  "bark": {
+   "src": "vicflora",
+   "quote": "bark papery",
+   "words": [
+    "papery"
+   ],
+   "value": "papery"
+  },
+  "flower": {
+   "src": "vicflora",
+   "quote": "stamens 30–60 per bundle, white to cream"
+  }
+ },
+ "washingtonia-robusta": {
+  "form": {
+   "src": "foa",
+   "attr": "Common Name",
+   "quote": "Palm family.",
+   "of": "family_Arecaceae",
+   "words": [
+    "palm"
+   ],
+   "value": "palm"
+  },
+  "bark": {
+   "src": "vicflora",
+   "quote": "partly or completely covered with old leaf bases",
+   "words": [
+    "leaf bases"
+   ],
+   "value": "ringed"
+  },
+  "foliage": {
+   "src": "vicflora",
+   "quote": "Leaf lamina 1–1.5 metres long, 1–1.2 metres wide, plane in undivided section, glossy mid green.",
+   "words": [
+    "mid green"
+   ]
+  }
+ },
+ "melaleuca-styphelioides": {
+  "form": {
+   "src": "vicflora",
+   "quote": "Shrub or small tree, 3–10(–20) m high",
+   "words": [
+    "shrub"
+   ],
+   "value": "shrub"
+  },
+  "bark": {
+   "src": "vicflora",
+   "quote": "bark papery or hard",
+   "words": [
+    "papery"
+   ],
+   "value": "papery"
+  },
+  "flower": {
+   "src": "vicflora",
+   "quote": "stamens 12–26 per bundle, white, claw 3–5.5 mm long"
+  }
+ },
+ "eucalyptus-punctata": {
+  "bark": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Bark smooth throughout, becoming granular with age, predominantly grey with pink, brown, cream, yellow and orange, shedding in patches.",
+   "words": [
+    "patches"
+   ],
+   "value": "mottled"
+  },
+  "foliage": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "discolorous, glossy, dark green above and paler on the underside",
+   "words": [
+    "dark green"
+   ]
+  },
+  "flower": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Flowers white."
+  }
+ },
+ "syzygium-smithii": {
+  "foliage": {
+   "src": "vicflora",
+   "quote": "dark green above, glossy or dull, paler below",
+   "words": [
+    "dark green"
+   ]
+  }
+ },
+ "genus_Araucaria": {
+  "form": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Monoecious trees with whorled, spreading branches.",
+   "words": [
+    "whorled"
+   ],
+   "value": "tiered"
+  }
+ },
+ "genus_Archontophoenix": {
+  "form": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Solitary, erect palms.",
+   "words": [
+    "palm"
+   ],
+   "value": "palm"
+  }
+ },
+ "genus_Callitris": {
+  "form": {
+   "src": "vicflora",
+   "quote": "Low spreading shrubs to compact conical trees to 15 m high.",
+   "words": [
+    "conical"
+   ],
+   "value": "conical"
+  }
+ },
+ "genus_Gleditsia": {
+  "evergreen": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Deciduous trees",
+   "value": "deciduous",
+   "second": {
+    "src": "vicflora",
+    "quote": "Deciduous trees or shrubs"
+   }
+  }
+ },
+ "genus_Hakea": {
+  "form": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Shrubs or small trees with 2-armed hairs.",
+   "words": [
+    "shrub"
+   ],
+   "value": "shrub"
+  }
+ },
+ "genus_Kunzea": {
+  "form": {
+   "src": "vicflora",
+   "quote": "Prostrate shrubs to small trees.",
+   "words": [
+    "shrub"
+   ],
+   "value": "shrub"
+  }
+ }
+}

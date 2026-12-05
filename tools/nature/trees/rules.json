@@ -1,0 +1,802 @@
+{
+ "about": "Every rule build.py applies, written down once. Palettes are this project's own colours for the words the sources use; no open source gives a colour as a number. Form and bark rules map a source's words to the contract's lists: a hand passage in cells.json names the words it relies on, and build.py checks they are in the quote and that a rule here maps them to the value given.",
+ "forms": [
+  "round",
+  "oval",
+  "columnar",
+  "conical",
+  "tiered",
+  "spreading",
+  "vase",
+  "weeping",
+  "open",
+  "palm",
+  "shrub"
+ ],
+ "barks": [
+  "smooth-white",
+  "smooth-grey",
+  "smooth-salmon",
+  "mottled",
+  "fibrous",
+  "stringy",
+  "ironbark",
+  "papery",
+  "furrowed-grey",
+  "furrowed-brown",
+  "rough-dark",
+  "ringed"
+ ],
+ "sources": [
+  {
+   "id": "austraits",
+   "name": "AusTraits 8.0.0, observed means",
+   "by": "AusTraits consortium",
+   "url": "https://doi.org/10.5281/zenodo.24543275",
+   "licence": "CC BY 4.0",
+   "note": "Individual datasets remain their contributors'; each cell cites its dataset_id."
+  },
+  {
+   "id": "foa",
+   "name": "Flora of Australia online",
+   "by": "Australian Biological Resources Study (ABRS), through the ALA's Profiles",
+   "url": "https://profiles.ala.org.au/opus/foa",
+   "licence": "CC BY",
+   "note": "'All material CC-BY unless otherwise stated'."
+  },
+  {
+   "id": "vicflora",
+   "name": "VicFlora, text only",
+   "by": "Royal Botanic Gardens Victoria",
+   "url": "https://vicflora.rbg.vic.gov.au",
+   "licence": "CC BY 4.0",
+   "note": "Text and specimen phenology only; VicFlora's images are non-commercial and are not used."
+  },
+  {
+   "id": "inaturalist",
+   "name": "iNaturalist, observation counts by month",
+   "by": "iNaturalist",
+   "url": "https://api.inaturalist.org/v1/observations/histogram",
+   "licence": "iNaturalist Terms of Service",
+   "note": "Counts of observations by month, never records, photographs or observers."
+  },
+  {
+   "id": "wikidata",
+   "name": "Wikidata",
+   "by": "Wikimedia Foundation and contributors",
+   "url": "https://www.wikidata.org",
+   "licence": "CC0"
+  },
+  {
+   "id": "utd",
+   "name": "USFS Urban Tree Database (RDS-2016-0005)",
+   "by": "McPherson, van Doorn and Peper, US Forest Service",
+   "url": "https://doi.org/10.2737/RDS-2016-0005",
+   "licence": "US Government work, used without additional permissions or fees"
+  },
+  {
+   "id": "cos-trees",
+   "name": "City of Sydney trees",
+   "by": "City of Sydney",
+   "url": "https://data.cityofsydney.nsw.gov.au/",
+   "licence": "CC BY 4.0"
+  },
+  {
+   "id": "com-trees",
+   "name": "City of Melbourne trees with species and dimensions (urban forest)",
+   "by": "City of Melbourne",
+   "url": "https://data.melbourne.vic.gov.au/explore/dataset/trees-with-species-and-dimensions-urban-forest/",
+   "licence": "CC BY 4.0"
+  },
+  {
+   "id": "portphillip-trees",
+   "name": "City of Port Phillip trees (2022)",
+   "by": "City of Port Phillip",
+   "url": "https://data.gov.au/data/dataset/6b72d22b-d824-4281-bd08-ab62e3c38415",
+   "licence": "CC BY 2.5 AU"
+  },
+  {
+   "id": "apc",
+   "name": "Australian Plant Census, through the ALA's name matching",
+   "by": "Council of Heads of Australasian Herbaria; Atlas of Living Australia",
+   "url": "https://api.ala.org.au/namematching",
+   "licence": "CC BY"
+  },
+  {
+   "id": "wcvp",
+   "name": "World Checklist of Vascular Plants 16, on ChecklistBank (dataset 2232)",
+   "by": "Royal Botanic Gardens, Kew",
+   "url": "https://www.checklistbank.org/dataset/2232",
+   "licence": "CC BY"
+  },
+  {
+   "id": "commons",
+   "name": "Wikimedia Commons photographs, measured for autumn colour",
+   "by": "each photograph's author",
+   "url": "https://commons.wikimedia.org",
+   "licence": "each photograph's own CC0 or CC BY licence, as its file page gives it; only the measured colour is kept"
+  },
+  {
+   "id": "rules",
+   "name": "This table's own mappings (tools/nature/trees/rules.json)",
+   "by": "Living Sydney",
+   "url": "tools/nature/trees/rules.json",
+   "licence": "MIT, with the repository"
+  }
+ ],
+ "forbidden_sources": [
+  "SelecTree",
+  "PlantNET",
+  "Which Plant Where",
+  "GIFT",
+  "Tree Species List",
+  "cos-tree-species-list",
+  "VicFlora image",
+  "VicFlora's images"
+ ],
+ "palettes": {
+  "about": "Hex colours for the words the floras use. Flowers: the first colour a passage names (floras name the usual colour first). Autumn: the mean, in linear light, of every colour named, leaving out those after 'sometimes', 'occasionally' or 'rarely'. Foliage: the mean of the words given. A flower word mapped to null is a flower that does not show from a distance.",
+  "flower": {
+   "white": "#f4f1e8",
+   "whitish": "#f4f1e8",
+   "cream": "#ede3c4",
+   "creamy": "#ede3c4",
+   "cream-coloured": "#ede3c4",
+   "pale yellow": "#efe18e",
+   "yellow": "#ebc934",
+   "bright yellow": "#f0cf2a",
+   "golden": "#e6b324",
+   "golden yellow": "#e6b324",
+   "golden-yellow": "#e6b324",
+   "orange": "#e3812c",
+   "red": "#c8302b",
+   "bright red": "#d8322b",
+   "scarlet": "#d8392a",
+   "crimson": "#a6203a",
+   "coral": "#e0614a",
+   "pink": "#e89bb6",
+   "pale pink": "#f0c4d2",
+   "pinkish": "#eab0c4",
+   "mauve": "#b796cf",
+   "lilac": "#c2a5d8",
+   "lavender": "#b8a6dc",
+   "purple": "#8b5aa8",
+   "violet": "#7d63bf",
+   "blue": "#7375c8",
+   "blue-purple": "#7d6cc2",
+   "bluish purple": "#7d6cc2",
+   "brown": "#8a5a3a",
+   "red-brown": "#8e3f2c",
+   "reddish brown": "#8e3f2c",
+   "green": null,
+   "greenish": null,
+   "greenish-yellow": null,
+   "yellowish-green": null,
+   "yellow-green": null,
+   "greenish yellow": null,
+   "pale green": null,
+   "yellowish": "#efe18e"
+  },
+  "austraits_flower": {
+   "white_cream": "#f4f1e8",
+   "yellow_orange": "#ebc934",
+   "blue_purple": "#8b5aa8",
+   "red_brown": "#c8302b",
+   "pink": "#e89bb6",
+   "green": null,
+   "black": null,
+   "grey": null
+  },
+  "autumn": {
+   "yellow": "#d8b13a",
+   "yellows": "#d8b13a",
+   "golden": "#cc9a28",
+   "gold": "#cc9a28",
+   "golden-yellow": "#d2a62f",
+   "golden yellow": "#d2a62f",
+   "orange": "#d4772b",
+   "oranges": "#d4772b",
+   "red": "#b6352b",
+   "reds": "#b6352b",
+   "reddish": "#b6352b",
+   "deep red": "#8f2128",
+   "deep reds": "#8f2128",
+   "scarlet": "#c9382a",
+   "crimson": "#9e2236",
+   "purple": "#6c3552",
+   "purples": "#6c3552",
+   "bronze": "#9c6b33",
+   "brown": "#8a6a42",
+   "russet": "#93502e"
+  },
+  "foliage": {
+   "dark green": "#2f4a24",
+   "deep green": "#2f4a24",
+   "green": "#4b6b2f",
+   "mid-green": "#4b6b2f",
+   "mid green": "#4b6b2f",
+   "bright green": "#5f8a35",
+   "light green": "#6f9442",
+   "pale green": "#86a35a",
+   "yellow-green": "#859a3a",
+   "yellowish green": "#859a3a",
+   "grey-green": "#67775a",
+   "greyish green": "#67775a",
+   "dull green": "#5a6b45",
+   "olive-green": "#5f6a35",
+   "blue-green": "#55746a",
+   "bluish green": "#55746a",
+   "glaucous": "#8a9d96",
+   "grey": "#8b938a",
+   "silvery": "#a3aba3",
+   "bluish": "#6f8a90",
+   "golden": "#b9a53a",
+   "greyish-green": "#67775a",
+   "darker green": "#2f4a24",
+   "bluish-green": "#55746a"
+  }
+ },
+ "form_rules": [
+  {
+   "words": [
+    "palm"
+   ],
+   "value": "palm"
+  },
+  {
+   "words": [
+    "weeping"
+   ],
+   "value": "weeping"
+  },
+  {
+   "words": [
+    "pendulous"
+   ],
+   "value": "weeping"
+  },
+  {
+   "words": [
+    "drooping"
+   ],
+   "value": "weeping"
+  },
+  {
+   "words": [
+    "pyramidal"
+   ],
+   "value": "conical"
+  },
+  {
+   "words": [
+    "conical"
+   ],
+   "value": "conical"
+  },
+  {
+   "words": [
+    "conic"
+   ],
+   "value": "conical"
+  },
+  {
+   "words": [
+    "columnar"
+   ],
+   "value": "columnar"
+  },
+  {
+   "words": [
+    "fastigiate"
+   ],
+   "value": "columnar"
+  },
+  {
+   "words": [
+    "spreading"
+   ],
+   "value": "spreading"
+  },
+  {
+   "words": [
+    "broad-crowned"
+   ],
+   "value": "spreading"
+  },
+  {
+   "words": [
+    "crown broad"
+   ],
+   "value": "spreading"
+  },
+  {
+   "words": [
+    "broad crown"
+   ],
+   "value": "spreading"
+  },
+  {
+   "words": [
+    "rounded"
+   ],
+   "value": "round"
+  },
+  {
+   "words": [
+    "round"
+   ],
+   "value": "round"
+  },
+  {
+   "words": [
+    "globose"
+   ],
+   "value": "round"
+  },
+  {
+   "words": [
+    "domed"
+   ],
+   "value": "round"
+  },
+  {
+   "words": [
+    "dome-shaped"
+   ],
+   "value": "round"
+  },
+  {
+   "words": [
+    "oval"
+   ],
+   "value": "oval"
+  },
+  {
+   "words": [
+    "ovoid"
+   ],
+   "value": "oval"
+  },
+  {
+   "words": [
+    "ellipsoid"
+   ],
+   "value": "oval"
+  },
+  {
+   "words": [
+    "vase-shaped"
+   ],
+   "value": "vase"
+  },
+  {
+   "words": [
+    "vase"
+   ],
+   "value": "vase"
+  },
+  {
+   "words": [
+    "tiered"
+   ],
+   "value": "tiered"
+  },
+  {
+   "words": [
+    "whorled"
+   ],
+   "value": "tiered"
+  },
+  {
+   "words": [
+    "whorls"
+   ],
+   "value": "tiered"
+  },
+  {
+   "words": [
+    "shrub"
+   ],
+   "value": "shrub"
+  }
+ ],
+ "form_by_genus": {
+  "Eucalyptus": "open",
+  "Corymbia": "open",
+  "Angophora": "open"
+ },
+ "bark_rules": [
+  {
+   "words": [
+    "ironbark"
+   ],
+   "value": "ironbark"
+  },
+  {
+   "words": [
+    "hard",
+    "furrowed",
+    "black"
+   ],
+   "value": "ironbark"
+  },
+  {
+   "words": [
+    "ironbark"
+   ],
+   "value": "ironbark"
+  },
+  {
+   "words": [
+    "stringy"
+   ],
+   "value": "stringy"
+  },
+  {
+   "words": [
+    "stringybark"
+   ],
+   "value": "stringy"
+  },
+  {
+   "words": [
+    "fibrous"
+   ],
+   "value": "fibrous"
+  },
+  {
+   "words": [
+    "box"
+   ],
+   "value": "fibrous"
+  },
+  {
+   "words": [
+    "papery"
+   ],
+   "value": "papery"
+  },
+  {
+   "words": [
+    "paper"
+   ],
+   "value": "papery"
+  },
+  {
+   "words": [
+    "paperbark"
+   ],
+   "value": "papery"
+  },
+  {
+   "words": [
+    "smooth",
+    "white"
+   ],
+   "value": "smooth-white"
+  },
+  {
+   "words": [
+    "smooth",
+    "cream"
+   ],
+   "value": "smooth-white"
+  },
+  {
+   "words": [
+    "smooth",
+    "pale"
+   ],
+   "value": "smooth-white"
+  },
+  {
+   "words": [
+    "smooth",
+    "grey"
+   ],
+   "value": "smooth-grey"
+  },
+  {
+   "words": [
+    "smooth",
+    "brown"
+   ],
+   "value": "smooth-grey"
+  },
+  {
+   "words": [
+    "smooth",
+    "pink"
+   ],
+   "value": "smooth-salmon"
+  },
+  {
+   "words": [
+    "smooth",
+    "salmon"
+   ],
+   "value": "smooth-salmon"
+  },
+  {
+   "words": [
+    "smooth",
+    "orange"
+   ],
+   "value": "smooth-salmon"
+  },
+  {
+   "words": [
+    "smooth",
+    "pinkish"
+   ],
+   "value": "smooth-salmon"
+  },
+  {
+   "words": [
+    "mottled"
+   ],
+   "value": "mottled"
+  },
+  {
+   "words": [
+    "spotted"
+   ],
+   "value": "mottled"
+  },
+  {
+   "words": [
+    "patches"
+   ],
+   "value": "mottled"
+  },
+  {
+   "words": [
+    "plates"
+   ],
+   "value": "mottled"
+  },
+  {
+   "words": [
+    "flaking"
+   ],
+   "value": "mottled"
+  },
+  {
+   "words": [
+    "blotched"
+   ],
+   "value": "mottled"
+  },
+  {
+   "words": [
+    "furrowed",
+    "grey"
+   ],
+   "value": "furrowed-grey"
+  },
+  {
+   "words": [
+    "fissured",
+    "grey"
+   ],
+   "value": "furrowed-grey"
+  },
+  {
+   "words": [
+    "ridged",
+    "grey"
+   ],
+   "value": "furrowed-grey"
+  },
+  {
+   "words": [
+    "rough",
+    "grey"
+   ],
+   "value": "furrowed-grey"
+  },
+  {
+   "words": [
+    "furrowed",
+    "brown"
+   ],
+   "value": "furrowed-brown"
+  },
+  {
+   "words": [
+    "fissured",
+    "brown"
+   ],
+   "value": "furrowed-brown"
+  },
+  {
+   "words": [
+    "rough",
+    "brown"
+   ],
+   "value": "furrowed-brown"
+  },
+  {
+   "words": [
+    "corky"
+   ],
+   "value": "furrowed-brown"
+  },
+  {
+   "words": [
+    "rough",
+    "dark"
+   ],
+   "value": "rough-dark"
+  },
+  {
+   "words": [
+    "rough",
+    "black"
+   ],
+   "value": "rough-dark"
+  },
+  {
+   "words": [
+    "ringed"
+   ],
+   "value": "ringed"
+  },
+  {
+   "words": [
+    "rings"
+   ],
+   "value": "ringed"
+  },
+  {
+   "words": [
+    "leaf scars"
+   ],
+   "value": "ringed"
+  },
+  {
+   "words": [
+    "leaf-scars"
+   ],
+   "value": "ringed"
+  },
+  {
+   "words": [
+    "leaf bases"
+   ],
+   "value": "ringed"
+  }
+ ],
+ "austraits_bark": {
+  "eucalypt_ironbark": "ironbark",
+  "eucalypt_stringybark": "stringy",
+  "eucalypt_subfibrous_stringy": "stringy",
+  "eucalypt_box": "fibrous",
+  "eucalypt_peppermint": "fibrous",
+  "eucalypt_subfibrous_rough": "fibrous"
+ },
+ "seasons": {
+  "about": "Seasons as the Bureau of Meteorology divides them: spring September to November, summer December to February, autumn March to May, winter June to August. 'Early', 'mid' and 'late' are the season's first, middle and last month.",
+  "spring": [
+   9,
+   10,
+   11
+  ],
+  "summer": [
+   12,
+   1,
+   2
+  ],
+  "autumn": [
+   3,
+   4,
+   5
+  ],
+  "winter": [
+   6,
+   7,
+   8
+  ]
+ },
+ "thresholds": {
+  "about": "flower_inat_min: annotated flowering observations in NSW, Victoria and the ACT before iNaturalist sets a species' months; flower_peak_fraction: a month counts when its count, smoothed 1-2-1 over the months either side, has this share of the smoothed peak (bare and autumn months use one half the same way); flower_city_min and autumn_city_min: annotations each city needs before the cities may differ; city_split_months: the count-weighted mean months must differ by this much as well as the two windows; bare_inat_min and autumn_inat_min: a species' own annotations needed before they replace the pooled genera's; height_min_trees: measured trees needed for an inventory median; genus_cover: the share of a genus's trees its species rows must cover before the genus row takes what they share.",
+  "flower_inat_min": 25,
+  "flower_peak_fraction": 0.5,
+  "flower_city_min": 100,
+  "city_split_months": 0.5,
+  "bare_inat_min": 15,
+  "autumn_inat_min": 30,
+  "autumn_city_min": 15,
+  "height_min_trees": 20,
+  "genus_cover": 0.5
+ },
+ "proper_words": [
+  "London",
+  "Sydney",
+  "Moreton",
+  "Bay",
+  "Port",
+  "Jackson",
+  "Illawarra",
+  "Chinese",
+  "Japanese",
+  "English",
+  "Dutch",
+  "Hill's",
+  "Hills",
+  "Canary",
+  "Island",
+  "Cyprus",
+  "Mexican",
+  "Washington",
+  "Freeman",
+  "Huntingdon",
+  "Callery",
+  "Norfolk",
+  "Brisbane",
+  "Queensland",
+  "Victorian",
+  "Cootamundra",
+  "Australian",
+  "Oriental",
+  "American",
+  "European",
+  "Bradford",
+  "Kurrajong",
+  "Wilga",
+  "Port Jackson",
+  "Peppercorn",
+  "Islands"
+ ],
+ "inventory_spellings": {
+  "Jacaranda mimosaefolia": "jacaranda-mimosifolia",
+  "Pyrus Calleryanna Capital": "pyrus-calleryana",
+  "Platanus X acerifolia": "platanus-x-hispanica",
+  "Platanus X hispanica": "platanus-x-hispanica",
+  "Tristaniopsis 'Luscious'": "tristaniopsis-laurina"
+ },
+ "genus_synonyms": {
+  "Waterhousea": "Syzygium",
+  "Acmena": "Syzygium",
+  "Sapium": "Triadica",
+  "Koelreutaria": "Koelreuteria"
+ },
+ "not_a_genus": [
+  "Unknown",
+  "Vacant",
+  "Stump",
+  "Dead",
+  "Not",
+  "Mixed",
+  "Unidentified",
+  "Other"
+ ],
+ "genus_min_trees": 200,
+ "deciduous_pool_genera": [
+  "Acer",
+  "Fraxinus",
+  "Ginkgo",
+  "Gleditsia",
+  "Koelreuteria",
+  "Lagerstroemia",
+  "Liquidambar",
+  "Liriodendron",
+  "Melia",
+  "Pistacia",
+  "Platanus",
+  "Populus",
+  "Pyrus",
+  "Quercus",
+  "Robinia",
+  "Triadica",
+  "Ulmus",
+  "Zelkova"
+ ],
+ "foa_families": [
+  "Platanaceae",
+  "Arecaceae",
+  "Myrtaceae",
+  "Proteaceae",
+  "Casuarinaceae"
+ ]
+}

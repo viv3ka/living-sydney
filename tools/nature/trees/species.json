@@ -1,0 +1,1241 @@
+{
+ "about": "The 78 species that make up the fifty commonest names in the City of Sydney's and the City of Melbourne's tree inventories (docs/natural-world/research-plants.md, sections 2.1 and 2.7), Melbourne's first. 'council' gives each inventory's spelling and its rank in the research's top fifty of 5 December 2026; 'aliases' are other spellings and synonyms used to find the species in the sources. fetch.py re-tallies both inventories and build.py reports any drift.",
+ "species": [
+  {
+   "key": "eucalyptus-camaldulensis",
+   "name": "Eucalyptus camaldulensis",
+   "council": {
+    "sydney": [],
+    "melbourne": [
+     {
+      "rank": 1,
+      "spelling": "Eucalyptus camaldulensis"
+     }
+    ]
+   },
+   "aliases": []
+  },
+  {
+   "key": "platanus-x-hispanica",
+   "name": "Platanus × hispanica",
+   "council": {
+    "sydney": [
+     {
+      "rank": 2,
+      "spelling": "Platanus acerifolia"
+     }
+    ],
+    "melbourne": [
+     {
+      "rank": 2,
+      "spelling": "Platanus x acerifolia"
+     }
+    ]
+   },
+   "aliases": [
+    "Platanus acerifolia",
+    "Platanus hispanica",
+    "Platanus x acerifolia",
+    "Platanus x hispanica",
+    "Platanus x hispanica cv. Acerifolia",
+    "Platanus x hispanica ‘Acerifolia’"
+   ]
+  },
+  {
+   "key": "allocasuarina-verticillata",
+   "name": "Allocasuarina verticillata",
+   "council": {
+    "sydney": [],
+    "melbourne": [
+     {
+      "rank": 3,
+      "spelling": "Allocasuarina verticillata"
+     }
+    ]
+   },
+   "aliases": []
+  },
+  {
+   "key": "ulmus-procera",
+   "name": "Ulmus procera",
+   "council": {
+    "sydney": [],
+    "melbourne": [
+     {
+      "rank": 4,
+      "spelling": "Ulmus procera"
+     }
+    ]
+   },
+   "aliases": []
+  },
+  {
+   "key": "eucalyptus-melliodora",
+   "name": "Eucalyptus melliodora",
+   "council": {
+    "sydney": [],
+    "melbourne": [
+     {
+      "rank": 5,
+      "spelling": "Eucalyptus melliodora"
+     }
+    ]
+   },
+   "aliases": []
+  },
+  {
+   "key": "corymbia-maculata",
+   "name": "Corymbia maculata",
+   "council": {
+    "sydney": [
+     {
+      "rank": 6,
+      "spelling": "Corymbia maculata"
+     }
+    ],
+    "melbourne": [
+     {
+      "rank": 6,
+      "spelling": "Corymbia maculata"
+     }
+    ]
+   },
+   "aliases": []
+  },
+  {
+   "key": "casuarina-cunninghamiana",
+   "name": "Casuarina cunninghamiana",
+   "council": {
+    "sydney": [
+     {
+      "rank": 11,
+      "spelling": "Casuarina cunninghamiana"
+     }
+    ],
+    "melbourne": [
+     {
+      "rank": 7,
+      "spelling": "Casuarina cunninghamiana"
+     }
+    ]
+   },
+   "aliases": []
+  },
+  {
+   "key": "acacia-implexa",
+   "name": "Acacia implexa",
+   "council": {
+    "sydney": [],
+    "melbourne": [
+     {
+      "rank": 8,
+      "spelling": "Acacia implexa"
+     }
+    ]
+   },
+   "aliases": []
+  },
+  {
+   "key": "bursaria-spinosa",
+   "name": "Bursaria spinosa",
+   "council": {
+    "sydney": [],
+    "melbourne": [
+     {
+      "rank": 9,
+      "spelling": "Bursaria spinosa"
+     }
+    ]
+   },
+   "aliases": []
+  },
+  {
+   "key": "acacia-mearnsii",
+   "name": "Acacia mearnsii",
+   "council": {
+    "sydney": [],
+    "melbourne": [
+     {
+      "rank": 10,
+      "spelling": "Acacia mearnsii"
+     }
+    ]
+   },
+   "aliases": []
+  },
+  {
+   "key": "acacia-melanoxylon",
+   "name": "Acacia melanoxylon",
+   "council": {
+    "sydney": [],
+    "melbourne": [
+     {
+      "rank": 11,
+      "spelling": "Acacia melanoxylon"
+     }
+    ]
+   },
+   "aliases": []
+  },
+  {
+   "key": "corymbia-citriodora",
+   "name": "Corymbia citriodora",
+   "council": {
+    "sydney": [
+     {
+      "rank": 18,
+      "spelling": "Corymbia citriodora"
+     }
+    ],
+    "melbourne": [
+     {
+      "rank": 12,
+      "spelling": "Corymbia citriodora"
+     }
+    ]
+   },
+   "aliases": []
+  },
+  {
+   "key": "angophora-costata",
+   "name": "Angophora costata",
+   "council": {
+    "sydney": [
+     {
+      "rank": 7,
+      "spelling": "Angophora costata"
+     }
+    ],
+    "melbourne": [
+     {
+      "rank": 13,
+      "spelling": "Angophora costata"
+     }
+    ]
+   },
+   "aliases": []
+  },
+  {
+   "key": "eucalyptus-leucoxylon",
+   "name": "Eucalyptus leucoxylon",
+   "council": {
+    "sydney": [],
+    "melbourne": [
+     {
+      "rank": 14,
+      "spelling": "Eucalyptus leucoxylon"
+     }
+    ]
+   },
+   "aliases": []
+  },
+  {
+   "key": "acacia-pycnantha",
+   "name": "Acacia pycnantha",
+   "council": {
+    "sydney": [],
+    "melbourne": [
+     {
+      "rank": 15,
+      "spelling": "Acacia pycnantha"
+     }
+    ]
+   },
+   "aliases": []
+  },
+  {
+   "key": "lophostemon-confertus",
+   "name": "Lophostemon confertus",
+   "council": {
+    "sydney": [
+     {
+      "rank": 1,
+      "spelling": "Lophostemon confertus"
+     }
+    ],
+    "melbourne": [
+     {
+      "rank": 16,
+      "spelling": "Lophostemon confertus"
+     }
+    ]
+   },
+   "aliases": []
+  },
+  {
+   "key": "melia-azedarach",
+   "name": "Melia azedarach",
+   "council": {
+    "sydney": [],
+    "melbourne": [
+     {
+      "rank": 17,
+      "spelling": "Melia azedarach"
+     }
+    ]
+   },
+   "aliases": []
+  },
+  {
+   "key": "banksia-integrifolia",
+   "name": "Banksia integrifolia",
+   "council": {
+    "sydney": [
+     {
+      "rank": 32,
+      "spelling": "Banksia integrifolia"
+     }
+    ],
+    "melbourne": [
+     {
+      "rank": 18,
+      "spelling": "Banksia integrifolia"
+     }
+    ]
+   },
+   "aliases": []
+  },
+  {
+   "key": "acacia-dealbata",
+   "name": "Acacia dealbata",
+   "council": {
+    "sydney": [],
+    "melbourne": [
+     {
+      "rank": 19,
+      "spelling": "Acacia dealbata"
+     }
+    ]
+   },
+   "aliases": []
+  },
+  {
+   "key": "ulmus-x-hollandica",
+   "name": "Ulmus × hollandica",
+   "council": {
+    "sydney": [],
+    "melbourne": [
+     {
+      "rank": 20,
+      "spelling": "Ulmus x hollandica"
+     },
+     {
+      "rank": 29,
+      "spelling": "Ulmus x hollandica 'Vegeta'"
+     }
+    ]
+   },
+   "aliases": [
+    "Ulmus hollandica",
+    "Ulmus x hollandica",
+    "Ulmus x hollandica 'Vegeta'"
+   ]
+  },
+  {
+   "key": "ficus-macrophylla",
+   "name": "Ficus macrophylla",
+   "council": {
+    "sydney": [
+     {
+      "rank": 33,
+      "spelling": "Ficus macrophylla"
+     }
+    ],
+    "melbourne": [
+     {
+      "rank": 21,
+      "spelling": "Ficus macrophylla"
+     }
+    ]
+   },
+   "aliases": []
+  },
+  {
+   "key": "quercus-palustris",
+   "name": "Quercus palustris",
+   "council": {
+    "sydney": [],
+    "melbourne": [
+     {
+      "rank": 22,
+      "spelling": "Quercus palustris"
+     }
+    ]
+   },
+   "aliases": []
+  },
+  {
+   "key": "schinus-molle",
+   "name": "Schinus molle",
+   "council": {
+    "sydney": [],
+    "melbourne": [
+     {
+      "rank": 23,
+      "spelling": "Schinus molle"
+     }
+    ]
+   },
+   "aliases": []
+  },
+  {
+   "key": "eucalyptus-sideroxylon",
+   "name": "Eucalyptus sideroxylon",
+   "council": {
+    "sydney": [
+     {
+      "rank": 48,
+      "spelling": "Eucalyptus sideroxylon"
+     }
+    ],
+    "melbourne": [
+     {
+      "rank": 24,
+      "spelling": "Eucalyptus sideroxylon"
+     }
+    ]
+   },
+   "aliases": []
+  },
+  {
+   "key": "eucalyptus-polyanthemos",
+   "name": "Eucalyptus polyanthemos",
+   "council": {
+    "sydney": [],
+    "melbourne": [
+     {
+      "rank": 25,
+      "spelling": "Eucalyptus polyanthemos"
+     }
+    ]
+   },
+   "aliases": []
+  },
+  {
+   "key": "zelkova-serrata",
+   "name": "Zelkova serrata",
+   "council": {
+    "sydney": [
+     {
+      "rank": 37,
+      "spelling": "Zelkova serrata"
+     }
+    ],
+    "melbourne": [
+     {
+      "rank": 26,
+      "spelling": "Zelkova serrata"
+     }
+    ]
+   },
+   "aliases": []
+  },
+  {
+   "key": "acer-x-freemanii",
+   "name": "Acer × freemanii",
+   "council": {
+    "sydney": [],
+    "melbourne": [
+     {
+      "rank": 27,
+      "spelling": "Acer x freemanii 'Jeffersred'"
+     }
+    ]
+   },
+   "aliases": [
+    "Acer freemanii",
+    "Acer x freemanii",
+    "Acer x freemanii 'Jeffersred'"
+   ]
+  },
+  {
+   "key": "tristaniopsis-laurina",
+   "name": "Tristaniopsis laurina",
+   "council": {
+    "sydney": [
+     {
+      "rank": 4,
+      "spelling": "Tristaniopsis laurina"
+     },
+     {
+      "rank": 34,
+      "spelling": "Tristaniopsis 'Luscious'"
+     }
+    ],
+    "melbourne": [
+     {
+      "rank": 28,
+      "spelling": "Tristaniopsis laurina"
+     }
+    ]
+   },
+   "aliases": [
+    "Tristaniopsis 'Luscious'"
+   ]
+  },
+  {
+   "key": "celtis-australis",
+   "name": "Celtis australis",
+   "council": {
+    "sydney": [
+     {
+      "rank": 25,
+      "spelling": "Celtis australis"
+     }
+    ],
+    "melbourne": [
+     {
+      "rank": 30,
+      "spelling": "Celtis australis"
+     }
+    ]
+   },
+   "aliases": []
+  },
+  {
+   "key": "ficus-microcarpa",
+   "name": "Ficus microcarpa",
+   "council": {
+    "sydney": [
+     {
+      "rank": 17,
+      "spelling": "Ficus microcarpa var hillii"
+     }
+    ],
+    "melbourne": [
+     {
+      "rank": 31,
+      "spelling": "Ficus microcarpa var. hillii"
+     }
+    ]
+   },
+   "aliases": [
+    "Ficus microcarpa var hillii",
+    "Ficus microcarpa var. hillii"
+   ]
+  },
+  {
+   "key": "banksia-marginata",
+   "name": "Banksia marginata",
+   "council": {
+    "sydney": [],
+    "melbourne": [
+     {
+      "rank": 32,
+      "spelling": "Banksia marginata"
+     }
+    ]
+   },
+   "aliases": []
+  },
+  {
+   "key": "eucalyptus-cladocalyx",
+   "name": "Eucalyptus cladocalyx",
+   "council": {
+    "sydney": [],
+    "melbourne": [
+     {
+      "rank": 33,
+      "spelling": "Eucalyptus cladocalyx"
+     }
+    ]
+   },
+   "aliases": []
+  },
+  {
+   "key": "casuarina-obesa",
+   "name": "Casuarina obesa",
+   "council": {
+    "sydney": [],
+    "melbourne": [
+     {
+      "rank": 34,
+      "spelling": "Casuarina obesa"
+     }
+    ]
+   },
+   "aliases": []
+  },
+  {
+   "key": "casuarina-glauca",
+   "name": "Casuarina glauca",
+   "council": {
+    "sydney": [
+     {
+      "rank": 30,
+      "spelling": "Casuarina glauca"
+     }
+    ],
+    "melbourne": [
+     {
+      "rank": 35,
+      "spelling": "Casuarina glauca"
+     }
+    ]
+   },
+   "aliases": []
+  },
+  {
+   "key": "geijera-parviflora",
+   "name": "Geijera parviflora",
+   "council": {
+    "sydney": [],
+    "melbourne": [
+     {
+      "rank": 36,
+      "spelling": "Geijera parviflora"
+     }
+    ]
+   },
+   "aliases": []
+  },
+  {
+   "key": "platanus-orientalis",
+   "name": "Platanus orientalis",
+   "council": {
+    "sydney": [
+     {
+      "rank": 38,
+      "spelling": "Platanus orientalis Digitata"
+     }
+    ],
+    "melbourne": [
+     {
+      "rank": 37,
+      "spelling": "Platanus orientalis var. insularis 'Digitata'"
+     }
+    ]
+   },
+   "aliases": [
+    "Platanus orientalis Digitata",
+    "Platanus orientalis var. insularis 'Digitata'"
+   ]
+  },
+  {
+   "key": "ulmus-parvifolia",
+   "name": "Ulmus parvifolia",
+   "council": {
+    "sydney": [
+     {
+      "rank": 27,
+      "spelling": "Ulmus parvifolia"
+     }
+    ],
+    "melbourne": [
+     {
+      "rank": 38,
+      "spelling": "Ulmus parvifolia"
+     }
+    ]
+   },
+   "aliases": []
+  },
+  {
+   "key": "myoporum-insulare",
+   "name": "Myoporum insulare",
+   "council": {
+    "sydney": [],
+    "melbourne": [
+     {
+      "rank": 39,
+      "spelling": "Myoporum insulare"
+     }
+    ]
+   },
+   "aliases": []
+  },
+  {
+   "key": "brachychiton-populneus",
+   "name": "Brachychiton populneus",
+   "council": {
+    "sydney": [],
+    "melbourne": [
+     {
+      "rank": 40,
+      "spelling": "Brachychiton populneus"
+     }
+    ]
+   },
+   "aliases": []
+  },
+  {
+   "key": "syzygium-floribundum",
+   "name": "Syzygium floribundum",
+   "council": {
+    "sydney": [
+     {
+      "rank": 36,
+      "spelling": "Waterhousea floribunda"
+     },
+     {
+      "rank": 46,
+      "spelling": "Waterhousea flori. 'Green Ave'"
+     }
+    ],
+    "melbourne": [
+     {
+      "rank": 41,
+      "spelling": "Syzygium floribundum"
+     }
+    ]
+   },
+   "aliases": [
+    "Waterhousea flori. 'Green Ave'",
+    "Waterhousea floribunda"
+   ]
+  },
+  {
+   "key": "acacia-retinodes",
+   "name": "Acacia retinodes",
+   "council": {
+    "sydney": [],
+    "melbourne": [
+     {
+      "rank": 42,
+      "spelling": "Acacia retinodes"
+     }
+    ]
+   },
+   "aliases": []
+  },
+  {
+   "key": "brachychiton-acerifolius",
+   "name": "Brachychiton acerifolius",
+   "council": {
+    "sydney": [
+     {
+      "rank": 41,
+      "spelling": "Brachychiton acerifolius"
+     }
+    ],
+    "melbourne": [
+     {
+      "rank": 43,
+      "spelling": "Brachychiton acerifolius"
+     }
+    ]
+   },
+   "aliases": []
+  },
+  {
+   "key": "eucalyptus-viminalis",
+   "name": "Eucalyptus viminalis",
+   "council": {
+    "sydney": [],
+    "melbourne": [
+     {
+      "rank": 44,
+      "spelling": "Eucalyptus viminalis"
+     }
+    ]
+   },
+   "aliases": []
+  },
+  {
+   "key": "phoenix-canariensis",
+   "name": "Phoenix canariensis",
+   "council": {
+    "sydney": [],
+    "melbourne": [
+     {
+      "rank": 45,
+      "spelling": "Phoenix canariensis"
+     }
+    ]
+   },
+   "aliases": []
+  },
+  {
+   "key": "ginkgo-biloba",
+   "name": "Ginkgo biloba",
+   "council": {
+    "sydney": [],
+    "melbourne": [
+     {
+      "rank": 46,
+      "spelling": "Ginkgo biloba"
+     }
+    ]
+   },
+   "aliases": []
+  },
+  {
+   "key": "pyrus-calleryana",
+   "name": "Pyrus calleryana",
+   "council": {
+    "sydney": [],
+    "melbourne": [
+     {
+      "rank": 47,
+      "spelling": "Pyrus calleryana"
+     }
+    ]
+   },
+   "aliases": []
+  },
+  {
+   "key": "allocasuarina-littoralis",
+   "name": "Allocasuarina littoralis",
+   "council": {
+    "sydney": [],
+    "melbourne": [
+     {
+      "rank": 48,
+      "spelling": "Allocasuarina littoralis"
+     }
+    ]
+   },
+   "aliases": []
+  },
+  {
+   "key": "grevillea-robusta",
+   "name": "Grevillea robusta",
+   "council": {
+    "sydney": [],
+    "melbourne": [
+     {
+      "rank": 49,
+      "spelling": "Grevillea robusta"
+     }
+    ]
+   },
+   "aliases": []
+  },
+  {
+   "key": "elaeocarpus-reticulatus",
+   "name": "Elaeocarpus reticulatus",
+   "council": {
+    "sydney": [
+     {
+      "rank": 13,
+      "spelling": "Elaeocarpus reticulatus"
+     }
+    ],
+    "melbourne": [
+     {
+      "rank": 50,
+      "spelling": "Elaeocarpus reticulatus"
+     }
+    ]
+   },
+   "aliases": []
+  },
+  {
+   "key": "melaleuca-quinquenervia",
+   "name": "Melaleuca quinquenervia",
+   "council": {
+    "sydney": [
+     {
+      "rank": 3,
+      "spelling": "Melaleuca quinquenervia"
+     }
+    ],
+    "melbourne": []
+   },
+   "aliases": []
+  },
+  {
+   "key": "jacaranda-mimosifolia",
+   "name": "Jacaranda mimosifolia",
+   "council": {
+    "sydney": [
+     {
+      "rank": 5,
+      "spelling": "Jacaranda mimosifolia"
+     }
+    ],
+    "melbourne": []
+   },
+   "aliases": []
+  },
+  {
+   "key": "robinia-pseudoacacia",
+   "name": "Robinia pseudoacacia",
+   "council": {
+    "sydney": [
+     {
+      "rank": 8,
+      "spelling": "Robinia pseudoacacia 'Frisia'"
+     }
+    ],
+    "melbourne": []
+   },
+   "aliases": [
+    "Robinia pseudoacacia 'Frisia'"
+   ]
+  },
+  {
+   "key": "cupaniopsis-anacardioides",
+   "name": "Cupaniopsis anacardioides",
+   "council": {
+    "sydney": [
+     {
+      "rank": 9,
+      "spelling": "Cupaniopsis anacardioides"
+     }
+    ],
+    "melbourne": []
+   },
+   "aliases": []
+  },
+  {
+   "key": "callistemon-viminalis",
+   "name": "Callistemon viminalis",
+   "council": {
+    "sydney": [
+     {
+      "rank": 10,
+      "spelling": "Callistemon viminalis"
+     }
+    ],
+    "melbourne": []
+   },
+   "aliases": [
+    "Melaleuca viminalis"
+   ]
+  },
+  {
+   "key": "lagerstroemia-indica",
+   "name": "Lagerstroemia indica",
+   "council": {
+    "sydney": [
+     {
+      "rank": 12,
+      "spelling": "Lagerstroemia indica"
+     }
+    ],
+    "melbourne": []
+   },
+   "aliases": []
+  },
+  {
+   "key": "livistona-australis",
+   "name": "Livistona australis",
+   "council": {
+    "sydney": [
+     {
+      "rank": 14,
+      "spelling": "Livistona australis"
+     }
+    ],
+    "melbourne": []
+   },
+   "aliases": []
+  },
+  {
+   "key": "ficus-rubiginosa",
+   "name": "Ficus rubiginosa",
+   "council": {
+    "sydney": [
+     {
+      "rank": 15,
+      "spelling": "Ficus rubiginosa"
+     }
+    ],
+    "melbourne": []
+   },
+   "aliases": []
+  },
+  {
+   "key": "eucalyptus-microcorys",
+   "name": "Eucalyptus microcorys",
+   "council": {
+    "sydney": [
+     {
+      "rank": 16,
+      "spelling": "Eucalyptus microcorys"
+     }
+    ],
+    "melbourne": []
+   },
+   "aliases": []
+  },
+  {
+   "key": "pistacia-chinensis",
+   "name": "Pistacia chinensis",
+   "council": {
+    "sydney": [
+     {
+      "rank": 19,
+      "spelling": "Pistacia chinensis"
+     }
+    ],
+    "melbourne": []
+   },
+   "aliases": []
+  },
+  {
+   "key": "fraxinus-griffithii",
+   "name": "Fraxinus griffithii",
+   "council": {
+    "sydney": [
+     {
+      "rank": 20,
+      "spelling": "Fraxinus griffithii"
+     }
+    ],
+    "melbourne": []
+   },
+   "aliases": []
+  },
+  {
+   "key": "fraxinus-pennsylvanica",
+   "name": "Fraxinus pennsylvanica",
+   "council": {
+    "sydney": [
+     {
+      "rank": 21,
+      "spelling": "Fraxinus pennsylvanica"
+     }
+    ],
+    "melbourne": []
+   },
+   "aliases": []
+  },
+  {
+   "key": "flindersia-australis",
+   "name": "Flindersia australis",
+   "council": {
+    "sydney": [
+     {
+      "rank": 22,
+      "spelling": "Flindersia australis"
+     }
+    ],
+    "melbourne": []
+   },
+   "aliases": []
+  },
+  {
+   "key": "triadica-sebifera",
+   "name": "Triadica sebifera",
+   "council": {
+    "sydney": [
+     {
+      "rank": 23,
+      "spelling": "Sapium sebiferum"
+     }
+    ],
+    "melbourne": []
+   },
+   "aliases": [
+    "Sapium sebiferum"
+   ]
+  },
+  {
+   "key": "populus-simonii",
+   "name": "Populus simonii",
+   "council": {
+    "sydney": [
+     {
+      "rank": 24,
+      "spelling": "Populus simonii"
+     }
+    ],
+    "melbourne": []
+   },
+   "aliases": []
+  },
+  {
+   "key": "eucalyptus-saligna",
+   "name": "Eucalyptus saligna",
+   "council": {
+    "sydney": [
+     {
+      "rank": 26,
+      "spelling": "Eucalyptus saligna"
+     }
+    ],
+    "melbourne": []
+   },
+   "aliases": []
+  },
+  {
+   "key": "liriodendron-tulipifera",
+   "name": "Liriodendron tulipifera",
+   "council": {
+    "sydney": [
+     {
+      "rank": 28,
+      "spelling": "Liriodendron tulipifera"
+     }
+    ],
+    "melbourne": []
+   },
+   "aliases": []
+  },
+  {
+   "key": "liquidambar-styraciflua",
+   "name": "Liquidambar styraciflua",
+   "council": {
+    "sydney": [
+     {
+      "rank": 29,
+      "spelling": "Liquidambar styraciflua"
+     }
+    ],
+    "melbourne": []
+   },
+   "aliases": []
+  },
+  {
+   "key": "koelreuteria-paniculata",
+   "name": "Koelreuteria paniculata",
+   "council": {
+    "sydney": [
+     {
+      "rank": 31,
+      "spelling": "Koelreuteria paniculata"
+     }
+    ],
+    "melbourne": []
+   },
+   "aliases": []
+  },
+  {
+   "key": "eucalyptus-robusta",
+   "name": "Eucalyptus robusta",
+   "council": {
+    "sydney": [
+     {
+      "rank": 35,
+      "spelling": "Eucalyptus robusta"
+     }
+    ],
+    "melbourne": []
+   },
+   "aliases": []
+  },
+  {
+   "key": "magnolia-grandiflora",
+   "name": "Magnolia grandiflora",
+   "council": {
+    "sydney": [
+     {
+      "rank": 39,
+      "spelling": "Magnolia grandiflora"
+     }
+    ],
+    "melbourne": []
+   },
+   "aliases": []
+  },
+  {
+   "key": "eucalyptus-botryoides",
+   "name": "Eucalyptus botryoides",
+   "council": {
+    "sydney": [
+     {
+      "rank": 40,
+      "spelling": "Eucalyptus botryoides"
+     }
+    ],
+    "melbourne": []
+   },
+   "aliases": []
+  },
+  {
+   "key": "glochidion-ferdinandi",
+   "name": "Glochidion ferdinandi",
+   "council": {
+    "sydney": [
+     {
+      "rank": 42,
+      "spelling": "Glochidion ferdinandii"
+     }
+    ],
+    "melbourne": []
+   },
+   "aliases": [
+    "Glochidion ferdinandii",
+    "Phyllanthus ferdinandi"
+   ]
+  },
+  {
+   "key": "melaleuca-linariifolia",
+   "name": "Melaleuca linariifolia",
+   "council": {
+    "sydney": [
+     {
+      "rank": 43,
+      "spelling": "Melaleuca linariifolia"
+     }
+    ],
+    "melbourne": []
+   },
+   "aliases": []
+  },
+  {
+   "key": "washingtonia-robusta",
+   "name": "Washingtonia robusta",
+   "council": {
+    "sydney": [
+     {
+      "rank": 44,
+      "spelling": "Washingtonia robusta"
+     }
+    ],
+    "melbourne": []
+   },
+   "aliases": []
+  },
+  {
+   "key": "melaleuca-styphelioides",
+   "name": "Melaleuca styphelioides",
+   "council": {
+    "sydney": [
+     {
+      "rank": 45,
+      "spelling": "Melaleuca styphelioides"
+     }
+    ],
+    "melbourne": []
+   },
+   "aliases": []
+  },
+  {
+   "key": "backhousia-citriodora",
+   "name": "Backhousia citriodora",
+   "council": {
+    "sydney": [
+     {
+      "rank": 47,
+      "spelling": "Backhousia citriodora"
+     }
+    ],
+    "melbourne": []
+   },
+   "aliases": []
+  },
+  {
+   "key": "eucalyptus-punctata",
+   "name": "Eucalyptus punctata",
+   "council": {
+    "sydney": [
+     {
+      "rank": 49,
+      "spelling": "Eucalyptus punctata"
+     }
+    ],
+    "melbourne": []
+   },
+   "aliases": []
+  },
+  {
+   "key": "syzygium-smithii",
+   "name": "Syzygium smithii",
+   "council": {
+    "sydney": [
+     {
+      "rank": 50,
+      "spelling": "Acmena smithii"
+     }
+    ],
+    "melbourne": []
+   },
+   "aliases": [
+    "Acmena smithii"
+   ]
+  }
+ ]
+}

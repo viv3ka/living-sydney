@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+"""Measure autumn colour from photographs, for the deciduous trees whose autumn hue no open text gives.
+
+    python3 -I tools/nature/trees/photos.py --cache DIR
+
+Reads photos.json (Wikimedia Commons files chosen by hand, each looked at, with an optional crop to the crown), asks Commons
+for each file's own licence field and keeps only CC0, public domain or CC BY (no ShareAlike, NonCommercial or NoDerivatives),
+downloads a 640-pixel thumbnail into DIR/photos/, and measures it: the mean colour, in linear light, of the pixels that are
+leaf-coloured in autumn and in light (hue from red through yellow, saturation at least 0.3, value from 0.5 to 0.97), so
+that sky, bark, grass, shade and still-green leaves are left out. A species' colour is the per-channel median of its photographs' colours.
+Writes DIR/photos/measured.json, which build.py reads. Needs Pillow and NumPy (tools/bake/requirements.txt has both).
+"""
+import argparse, html, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
+import numpy as np
+from PIL import Image
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+UA = {"User-Agent": "living-city-trees/0.1"}
+API = "https://commons.wikimedia.org/w/api.php"
+ALLOWED = ("CC0", "Public domain", "CC BY 1.0", "CC BY 2.0", "CC BY 2.5", "CC BY 3.0", "CC BY 4.0")
+HUE = (330.0, 70.0)      # degrees: from crimson through red and orange to yellow, wrapping through 0
+# leaves in light: shaded leaves and brown twigs (dark) and glare (near white) are left out, so that a measured colour is
+# a lit leaf's, as the palette's named colours are
+SAT, VMIN, VMAX, MIN_SHARE = 0.30, 0.50, 0.97, 0.03
+
+
+def get(url, tries=5):
+    for i in range(tries):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=90) as r:
+                return r.read()
+        except urllib.error.HTTPError as e:
+            if e.code == 429 and i < tries - 1: time.sleep(30 * (i + 1)); continue
+            raise
+
+
+def lin(a):
+    return np.where(a <= 0.04045, a / 12.92, ((a + 0.055) / 1.055) ** 2.4)
+
+
+def gam(a):
+    return np.where(a <= 0.0031308, 12.92 * a, 1.055 * a ** (1 / 2.4) - 0.055)
+
+
+def measure(path, crop):
+    im = Image.open(path).convert("RGB")
+    if crop:
+        w, h = im.size
+        im = im.crop((int(crop[0] * w), int(crop[1] * h), int(crop[2] * w), int(crop[3] * h)))
+    a = np.asarray(im).astype(np.float64) / 255
+    hsv = np.asarray(im.convert("HSV")).astype(np.float64)
+    hue, sat, val = hsv[..., 0] * 360 / 255, hsv[..., 1] / 255, hsv[..., 2] / 255
+    keep = ((hue >= HUE[0]) | (hue <= HUE[1])) & (sat >= SAT) & (val >= VMIN) & (val <= VMAX)
+    share = float(keep.mean())
+    if share < MIN_SHARE: return None, share
+    m = gam(lin(a[keep]).mean(axis=0))
+    return "#" + "".join(f"{int(round(x * 255)):02x}" for x in m), share
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--cache", required=True)
+    a = ap.parse_args()
+    out_dir = os.path.join(a.cache, "photos")
+    os.makedirs(out_dir, exist_ok=True)
+    meta_path = os.path.join(out_dir, "meta.json")
+    meta = json.load(open(meta_path)) if os.path.exists(meta_path) else {}
+    measured = {}
+    for p in json.load(open(os.path.join(HERE, "photos.json"))):
+        f = p["file"]
+        if f not in meta or "artist" not in meta[f]:
+            q = {"action": "query", "titles": "File:" + f, "prop": "imageinfo", "iiprop": "url|extmetadata|size",
+                 "iiurlwidth": 640, "iiextmetadatafilter": "LicenseShortName|LicenseUrl|Artist|DateTimeOriginal", "format": "json", "formatversion": 2}
+            d = json.loads(get(API + "?" + urllib.parse.urlencode(q)))
+            ii = d["query"]["pages"][0]["imageinfo"][0]
+            em = ii.get("extmetadata", {})
+            meta[f] = {"licence": em.get("LicenseShortName", {}).get("value", ""), "licence_url": em.get("LicenseUrl", {}).get("value", ""),
+                       "artist": html.unescape(re.sub(r"<[^>]+>", "", em.get("Artist", {}).get("value", ""))).strip(),
+                       "page": ii.get("descriptionurl"), "thumb": ii.get("thumburl"), "date": em.get("DateTimeOriginal", {}).get("value", "")}
+            json.dump(meta, open(meta_path, "w"), indent=1)
+            time.sleep(5)
+        m = meta[f]
+        lic = m["licence"]
+        if not any(lic.startswith(x) for x in ALLOWED) or any(x in lic for x in ("SA", "NC", "ND")):
+            print("SKIP (licence)", lic, f); continue
+        local = os.path.join(out_dir, p["key"], f.replace("/", "_"))
+        if not os.path.exists(local):
+            os.makedirs(os.path.dirname(local), exist_ok=True)
+            open(local, "wb").write(get(m["thumb"]))
+            time.sleep(5)
+        col, share = measure(local, p.get("crop"))
+        print(f"{p['key']:28} {col or '-':8} {share:5.1%} {lic:10} {f}", flush=True)
+        if col:
+            measured.setdefault(p["key"], {"photos": []})["photos"].append({"file": f, "licence": lic, "artist": m.get("artist", ""), "page": m["page"],
+                                                                         "colour": col, "share": round(share, 3), "crop": p.get("crop")})
+    for k, v in measured.items():
+        cs = np.array([[int(x["colour"][i:i + 2], 16) for i in (1, 3, 5)] for x in v["photos"]])
+        v["colour"] = "#" + "".join(f"{int(round(x)):02x}" for x in np.median(cs, axis=0))
+        if len(v["photos"]) < 3: print("FEWER THAN THREE PHOTOGRAPHS:", k)
+    json.dump(measured, open(os.path.join(out_dir, "measured.json"), "w"), indent=1)
+    print("wrote", os.path.join(out_dir, "measured.json"))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

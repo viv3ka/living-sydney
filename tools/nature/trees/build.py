@@ -1,0 +1,1014 @@
+#!/usr/bin/env python3
+"""Build shared/nature/trees.json, the trait table the page draws each tree from, from the sources fetch.py cached.
+
+    python3 -I tools/nature/trees/build.py --cache DIR [--cache DIR2 ...] [--out shared/nature/trees.json] [--report FILE]
+    python3 -I tools/nature/trees/build.py --cache DIR --check     # rebuild and compare with the committed file
+
+Inputs, all in this folder: species.json (the 78 species), rules.json (every mapping from a source's words to the table's
+values, written down once), cells.json (the passages read by hand: each one quoted, and the quote checked against the cached
+text), photos.json (photographs measured for autumn colour, with photos.py). Nothing else is read, so a value with no source
+in the cache cannot reach the table: a cell nobody can source is null. Stdlib only.
+"""
+import argparse, collections, csv, gzip, html, io, json, math, os, re, statistics, sys, urllib.parse, zipfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
+SPECIES = json.load(open(os.path.join(HERE, "species.json")))["species"]
+RULES = json.load(open(os.path.join(HERE, "rules.json")))
+CELLS = json.load(open(os.path.join(HERE, "cells.json")))
+PHOTOS = json.load(open(os.path.join(HERE, "photos.json")))
+MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+FORMS = RULES["forms"]
+BARKS = RULES["barks"]
+PROBLEMS = []          # things a person must look at; printed and written to the report
+
+
+def problem(msg):
+    PROBLEMS.append(msg)
+
+
+# ------------------------------------------------------------------------------------------------------------------ the cache
+class Cache:
+    def __init__(self, roots):
+        self.roots = roots
+        self.manifest = {}
+        for r in roots:
+            p = os.path.join(r, "manifest.json")
+            if os.path.exists(p):
+                for k, v in json.load(open(p)).items(): self.manifest[k] = {**v, "root": r}
+
+    def path(self, rel):
+        m = self.manifest.get(rel)
+        if m: return os.path.join(m["root"], rel)
+        for r in self.roots:
+            if os.path.exists(os.path.join(r, rel)): return os.path.join(r, rel)
+        return None
+
+    def ok(self, rel):
+        m = self.manifest.get(rel)
+        return bool(m and m["status"] == 200 and self.path(rel))
+
+    def json(self, rel):
+        return json.load(open(self.path(rel))) if self.ok(rel) else None
+
+    def url(self, rel):
+        return (self.manifest.get(rel) or {}).get("url")
+
+    def date(self, rel):
+        return ((self.manifest.get(rel) or {}).get("fetched") or "")[:10]
+
+
+def clean(s):
+    """HTML to plain text, as quotes are matched against it."""
+    s = re.sub(r"<[^>]+>", " ", s or "")
+    return re.sub(r"\s+", " ", html.unescape(s)).strip()
+
+
+def squash(s):
+    return re.sub(r"\s+", " ", s).strip().lower()
+
+
+def slug(s):
+    return "".join(c if c.isalnum() else "_" for c in s.replace("×", "x"))
+
+
+def names_of(sp):
+    return [sp["name"]] + [a for a in sp["aliases"] if "'" not in a and "‘" not in a and "cv." not in a]
+
+
+def months_str(ms):
+    return ", ".join(MONTHS[m - 1] for m in ms)
+
+
+def hist_str(h):
+    return " ".join(f"{MONTHS[i]} {v}" for i, v in enumerate(h))
+
+
+# ------------------------------------------------------------------------------------------------------------ species by name
+def binomial(s):
+    """A council's spelling to 'genus epithet' (or 'genus x epithet'), lower case, cultivars and varieties dropped."""
+    s = s.replace("×", " x ").replace("‘", "'").replace("’", "'")
+    s = re.sub(r"'[^']*'?", " ", s)
+    w = [x for x in re.split(r"\s+", s.strip()) if x]
+    if len(w) < 2: return None
+    g = w[0].capitalize()
+    g = RULES["genus_synonyms"].get(g, g)
+    if w[1].lower() == "x" and len(w) > 2: return f"{g} x {w[2].lower()}".lower()
+    return f"{g} {w[1].lower()}".lower()
+
+
+KEY_BY_BINOMIAL = {}
+for _sp in SPECIES:
+    for _n in names_of(_sp) + [c["spelling"] for v in _sp["council"].values() for c in v]:
+        b = binomial(_n)
+        if b: KEY_BY_BINOMIAL.setdefault(b, _sp["key"])
+for _sp_spelling, _key in RULES["inventory_spellings"].items():
+    if binomial(_sp_spelling): KEY_BY_BINOMIAL[binomial(_sp_spelling)] = _key
+
+
+EXACT = {x["spelling"].lower(): s["key"] for s in SPECIES for v in s["council"].values() for x in v}
+EXACT.update({k.lower(): v for k, v in RULES["inventory_spellings"].items()})
+
+
+def key_of(spelling):
+    if (spelling or "").strip().lower() in EXACT: return EXACT[spelling.strip().lower()]
+    b = binomial(spelling or "")
+    return KEY_BY_BINOMIAL.get(b) if b else None
+
+
+def genus_of(spelling):
+    w = (spelling or "").replace("×", " ").split()
+    if not w: return None
+    g = w[0].strip().capitalize()
+    return RULES["genus_synonyms"].get(g, g)
+
+
+def number(s):
+    m = re.match(r"\s*(\d+(?:\.\d+)?)", s or "")
+    return float(m.group(1)) if m else None
+
+
+# ---------------------------------------------------------------------------------------------------------------- inventories
+def load_inventories(c):
+    inv = {"sydney": [], "melbourne": [], "portphillip": []}
+    d = os.path.dirname(c.path("inventories/cos/count.json"))
+    for f in sorted(os.listdir(d)):
+        if f.startswith("page_"):
+            for ft in json.load(open(os.path.join(d, f)))["features"]:
+                a = ft["attributes"]
+                inv["sydney"].append((a.get("SpeciesName") or "", a.get("CommonName") or "", a.get("TreeHeight")))
+    for r in c.json("inventories/com/trees.json"):
+        inv["melbourne"].append((r.get("scientific_name") or "", r.get("common_name") or "", None))
+    raw = open(c.path("inventories/portphillip/trees.csv"), "rb").read().decode("cp1252")
+    for r in csv.DictReader(io.StringIO(raw)):
+        inv["portphillip"].append((r["species"] or "", r["common"] or "", number(r["height"])))
+    return inv
+
+
+def inventory_facts(c, inv):
+    """Counts, common names and measured heights by species key and by genus."""
+    f = {"count": collections.defaultdict(collections.Counter), "common": collections.defaultdict(lambda: collections.defaultdict(collections.Counter)),
+         "height": collections.defaultdict(lambda: collections.defaultdict(list)), "genus": collections.defaultdict(collections.Counter),
+         "gheight": collections.defaultdict(lambda: collections.defaultdict(list)), "unmatched": collections.defaultdict(collections.Counter)}
+    for city, rows in inv.items():
+        for sp, cn, h in rows:
+            k, g = key_of(sp), genus_of(sp)
+            if g: f["genus"][city][g] += 1
+            if g and h and h > 0: f["gheight"][g][city].append(h)
+            if not k:
+                f["unmatched"][city][sp] += 1; continue
+            f["count"][city][k] += 1
+            if cn.strip(): f["common"][k][city][cn.strip()] += 1
+            if h and h > 0: f["height"][k][city].append(h)
+    # the top fifty of each research inventory, as spelt, against species.json
+    for city in ("sydney", "melbourne"):
+        top = collections.Counter(sp for sp, _, _ in inv[city]).most_common(50)
+        listed = {x["spelling"] for s in SPECIES for x in s["council"][city]}
+        for sp, n in top:
+            if sp not in listed and key_of(sp) is None: problem(f"{city}: '{sp}' ({n} trees) is now in the top fifty but not in species.json")
+        now = {sp for sp, _ in top}
+        for sp in sorted(listed - now): problem(f"{city}: '{sp}' is in species.json but no longer in the inventory's top fifty")
+    return f
+
+
+# ---------------------------------------------------------------------------------------------------------------------- names
+def name_src(c, sp):
+    parts, ok = [], False
+    want = sp["name"].replace("×", "x").replace(" ", "").lower()
+    spellings = [(city, x["spelling"]) for city, v in sp["council"].items() for x in v]
+    for city, q in spellings + [("", sp["name"])]:
+        a = c.json(f"names/ala/{slug(q)}.json") or {}
+        if a.get("success"):
+            sci = a.get("scientificName", "")
+            core = re.sub(r"\s*'[^']*'", "", sci).replace("×", "x").replace(" ", "").lower()
+            if core == want: ok = True
+            if q != sp["name"] or not parts:
+                parts.append(f"'{q}'{' (' + ('City of Sydney' if city == 'sydney' else 'City of Melbourne') + ')' if city else ''} → {sci}"
+                             f" ({a.get('matchType')}{', ' + a['synonymType'] if a.get('synonymType') else ''})")
+    w = c.json(f"names/wcvp/{slug(sp['name'])}.json") or {}
+    u = w.get("usage") or {}
+    wtxt = ""
+    if u:
+        acc = u["name"] if u.get("status") == "accepted" else next((x["name"] for x in u.get("classification", []) if x.get("status") == "accepted" and x.get("rank") == u.get("rank")), "")
+        if u.get("status") != "accepted":
+            acc = (w.get("usage", {}).get("accepted") or {}).get("name") or acc
+        wtxt = f"; WCVP 16 (ChecklistBank dataset 2232): {u['name']} {u.get('status')}" + (f", accepted name {acc}" if acc and acc != u["name"] else "")
+        if u.get("status") == "accepted" and u["name"].replace("×", "x").replace(" ", "").lower() == want: ok = True
+    if not ok: problem(f"name {sp['name']}: neither the APC (ALA) nor WCVP match returns it as written")
+    return "APC by the ALA's name matching (api.ala.org.au/namematching): " + "; ".join(dict.fromkeys(parts)) + wtxt + \
+        ". Accepted name as research-plants.md section 2.7 matched it"
+
+
+# ------------------------------------------------------------------------------------------------------------------ austraits
+AT_TRAITS = {"leaf_phenology", "flowering_time", "flower_colour", "plant_height", "plant_growth_form", "bark_morphology_eucalyptus", "plant_canopy_form"}
+
+
+def load_austraits(c, genera):
+    want = {}
+    for sp in SPECIES:
+        for n in names_of(sp): want[n.replace("×", "x")] = sp["key"]
+    out = collections.defaultdict(dict)
+    gout = collections.defaultdict(lambda: collections.defaultdict(list))
+    with gzip.open(c.path("austraits/austraits-8.0.0-observed-means.csv.gz"), "rt", encoding="utf-8") as fh:
+        for r in csv.DictReader(fh):
+            if r["trait_name"] not in AT_TRAITS: continue
+            k = want.get(r["taxon_name"].replace("×", "x"))
+            if k:
+                prev = out[k].get(r["trait_name"])
+                # several spellings of one species (the plane has six): keep the one with the most records
+                if not prev or int(r["n_records"] or 0) > int(prev["n_records"] or 0):
+                    out[k][r["trait_name"]] = r
+            if r["genus"] in genera and r["taxon_rank"] == "species":
+                gout[r["genus"]][r["trait_name"]].append(r)
+    return out, gout
+
+
+def at_counts(r):
+    """'deciduous (3); semi_deciduous (1)' -> {'deciduous': 3, 'semi_deciduous': 1}"""
+    out = {}
+    for part in (r.get("value_count") or "").split(";"):
+        m = re.match(r"\s*(.+?)\s*\((\d+)\)\s*$", part)
+        if m: out[m.group(1)] = int(m.group(2))
+    return out
+
+
+def at_src(r, what):
+    return f"AusTraits 8.0.0, {r['trait_name']} of {r['taxon_name']}: {what} (n_records {r['n_records']}; dataset_id {r['dataset_id']})"
+
+
+# ---------------------------------------------------------------------------------------------------------------------- texts
+def load_texts(c):
+    """Flora of Australia profiles (by attribute) and VicFlora profiles, as plain text, for species and genera."""
+    foa, vf = {}, {}
+    for rel in c.manifest:
+        if rel.startswith("foa/profile/") and c.ok(rel):
+            p = c.json(rel); p = p.get("profile", p)
+            key = rel.split("/")[-1][:-5]
+            att = {a.get("title"): clean(a.get("text")) for a in p.get("attributes", []) if a.get("text")}
+            foa[key] = {"uuid": p.get("uuid"), "name": p.get("scientificName"), "att": att, "url": f"https://profiles.ala.org.au/opus/foa/profile/{p.get('uuid')}"}
+        if rel.startswith("vicflora/profile/") and c.ok(rel):
+            d = (c.json(rel) or {}).get("data") or {}
+            key = rel.split("/")[-1][:-5]
+            profs = d.get("taxonConceptProfiles") or []
+            vf[key] = {"text": clean(profs[0]["profile"]) if profs else "", "phen": d.get("taxonConceptPhenology") or [],
+                       "id": json.loads(c.manifest[rel]["post"])["variables"]["id"], "described": bool(profs) and 'class="description"' in profs[0]["profile"]}
+    # a page that only points to a subspecies, variety or form gives way to that taxon's page (fetch.py infra)
+    for rel in sorted(c.manifest):
+        if rel.startswith("foa/infra/") and c.ok(rel):
+            key = rel.split("/")[2]
+            if not (foa.get(key) or {}).get("att", {}).get("Description", "").startswith("See "): continue
+            p = c.json(rel); p = p.get("profile", p)
+            att = {a.get("title"): clean(a.get("text")) for a in p.get("attributes", []) if a.get("text")}
+            if att.get("Description"):
+                foa[key] = {"uuid": p.get("uuid"), "name": p.get("scientificName"), "att": att, "url": f"https://profiles.ala.org.au/opus/foa/profile/{p.get('uuid')}",
+                            "for": foa[key]["name"]}
+        if rel.startswith("vicflora/infra/") and c.ok(rel):
+            key = rel.split("/")[2]
+            if key not in vf or vf[key]["described"]: continue
+            d = (c.json(rel) or {}).get("data") or {}
+            profs = d.get("taxonConceptProfiles") or []
+            if profs and 'class="description"' in profs[0]["profile"]:
+                vf[key] = {"text": clean(profs[0]["profile"]), "phen": d.get("taxonConceptPhenology") or [], "described": True,
+                           "id": json.loads(c.manifest[rel]["post"])["variables"]["id"], "name": rel.split("/")[3][:-5].replace("__", ". ").replace("_", " ")}
+    return foa, vf
+
+
+def first_sentence(t):
+    """Up to the first full stop that ends a sentence (followed by a capital or the end), so 'to c. 15 m' stays whole."""
+    m = re.match(r"(.+?\.)(?=\s+[A-Z(]|\s*$)", t or "")
+    return m.group(1) if m else (t or "")
+
+
+def text_of(src, key, attr, foa, vf):
+    if src == "foa": return (foa.get(key) or {}).get("att", {}).get(attr or "Description", "")
+    if src == "vicflora": return (vf.get(key) or {}).get("text", "")
+    return ""
+
+
+def cite_text(src, key, attr, quote, foa, vf):
+    if src == "foa":
+        p = foa[key]
+        return f"Flora of Australia online, {p['name']} ({p['url']}), {attr or 'Description'}: '{quote}'"
+    if src == "vicflora":
+        return f"VicFlora, {vf[key].get('name') or key_name(key)} (taxon concept {vf[key]['id']}), profile: '{quote}'"
+    raise ValueError(src)
+
+
+def key_name(key):
+    if key.startswith(("genus_", "family_")): return key.split("_", 1)[1]
+    return next(s["name"] for s in SPECIES if s["key"] == key)
+
+
+# ---------------------------------------------------------------------------------------------------------------- inaturalist
+def hist(c, rel):
+    d = c.json(rel)
+    if not d: return None
+    h = d["results"]["month_of_year"]
+    return [int(h.get(str(m), 0)) for m in range(1, 13)]
+
+
+def peak_months(h, frac):
+    """Months whose count, smoothed over the months either side (weights 1, 2, 1, around the year), is at least frac of
+    the smoothed peak: so that a month's gap in a few dozen observations does not split one season into two."""
+    if not h or not max(h): return []
+    sm = [(h[i - 1] + 2 * h[i] + h[(i + 1) % 12]) / 4 for i in range(12)]
+    top = max(sm)
+    return [m + 1 for m, v in enumerate(sm) if v >= frac * top]
+
+
+def circ_mean(h):
+    """The count-weighted circular mean month, 1 to 12.99."""
+    x = sum(v * math.cos(2 * math.pi * i / 12) for i, v in enumerate(h))
+    y = sum(v * math.sin(2 * math.pi * i / 12) for i, v in enumerate(h))
+    return (math.atan2(y, x) / (2 * math.pi) * 12) % 12 + 1
+
+
+def circ_diff(a, b):
+    d = abs(a - b) % 12
+    return min(d, 12 - d)
+
+
+INAT_PLACES = "places 142327 (Greater Sydney Area), 7858 (Melbourne) and 6825, 7830, 12986 (New South Wales, Victoria, Australian Capital Territory)"
+
+
+def inat_cite(c, rel, what, h):
+    return f"iNaturalist observations histogram ({c.url(rel)}, fetched {c.date(rel)}): {what}, observations by month {hist_str(h)}"
+
+
+# ----------------------------------------------------------------------------------------------------------- months from text
+SEASON = {k: v for k, v in RULES["seasons"].items() if k != "about"}
+MONTH_WORDS = {m.lower(): i + 1 for i, m in enumerate(MONTHS)}
+MONTH_WORDS.update({w.lower(): i + 1 for i, w in enumerate("January February March April May June July August September October November December".split())})
+MONTH_WORDS.update({"sept": 9})
+
+
+def term_months(t):
+    """'late summer' -> [2]; 'spring' -> [9, 10, 11]; 'October' -> [10]. Returns (first, last) month numbers or None."""
+    t = t.strip().lower().rstrip(".")
+    m = re.match(r"(early|mid|late)?[\s-]*(summer|autumn|winter|spring)$", t)
+    if m:
+        s = SEASON[m.group(2)]
+        if m.group(1) == "early": return (s[0], s[0])
+        if m.group(1) == "mid": return (s[1], s[1])
+        if m.group(1) == "late": return (s[2], s[2])
+        return (s[0], s[2])
+    m = re.match(r"(early|mid|late)?[\s-]*([a-z]+)$", t)
+    if m and m.group(2) in MONTH_WORDS:
+        x = MONTH_WORDS[m.group(2)]; return (x, x)
+    return None
+
+
+def span(a, b):
+    out, m = [], a
+    while True:
+        out.append(m)
+        if m == b: return out
+        m = m % 12 + 1
+
+
+def parse_months(phrase):
+    """'July–October (–November)' -> [7, 8, 9, 10]; 'late summer–autumn' -> [2, 3, 4, 5]; 'winter–spring' -> [6..11].
+    Parenthesised months (the occasional ones) are left out; 'and' and commas join ranges."""
+    p = re.sub(r"\([^)]*\)", " ", phrase)
+    p = p.replace("—", "–").replace("-", "–") if "–" not in p else p.replace("—", "–")
+    out = []
+    for part in re.split(r",|\band\b|\bor\b|;", p):
+        part = part.strip().strip(".")
+        if not part: continue
+        ends = [x for x in re.split(r"\s*–\s*|\s+to\s+", part) if x.strip()]
+        tm = [term_months(x) for x in ends]
+        if not tm or any(x is None for x in tm): return None
+        a, b = tm[0][0], tm[-1][1]
+        for m in span(a, b):
+            if m not in out: out.append(m)
+    return sorted(out) or None
+
+
+# --------------------------------------------------------------------------------------------------------------------- colours
+def hex2rgb(h):
+    return [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+
+
+def rgb2hex(c):
+    return "#" + "".join(f"{max(0, min(255, round(x * 255))):02x}" for x in c)
+
+
+def lin(x):
+    return x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4
+
+
+def gam(x):
+    return 12.92 * x if x <= 0.0031308 else 1.055 * x ** (1 / 2.4) - 0.055
+
+
+def mix(hexes):
+    """The mean of palette colours in linear light."""
+    cs = [[lin(v) for v in hex2rgb(h)] for h in hexes]
+    return rgb2hex([gam(sum(c[i] for c in cs) / len(cs)) for i in range(3)])
+
+
+def palette_words(text, palette):
+    """Palette words found in text, longest first, each place used once, in order of appearance."""
+    found, taken = [], [False] * len(text)
+    low = text.lower()
+    for w in sorted(palette, key=len, reverse=True):
+        for m in re.finditer(r"(?<![a-z])" + re.escape(w) + r"(?![a-z])", low):
+            if any(taken[m.start():m.end()]): continue
+            for i in range(m.start(), m.end()): taken[i] = True
+            found.append((m.start(), w))
+    return [w for _, w in sorted(found)]
+
+
+# ---------------------------------------------------------------------------------------------------------------- hand passages
+def checked_cell(key, col, foa, vf):
+    """A passage read by hand from cells.json: check the quote against the cached text, and return (cell, citation)."""
+    cell = (CELLS.get(key) or {}).get(col)
+    if not cell: return None, None
+    txt = text_of(cell["src"], key if not cell.get("of") else cell["of"], cell.get("attr"), foa, vf)
+    quotes = cell["quote"] if isinstance(cell["quote"], list) else [cell["quote"]]
+    for q in quotes:
+        if squash(q) not in squash(txt):
+            problem(f"{key}.{col}: the quote is not in {cell['src']} {cell.get('attr') or ''}: '{q}'"); return None, None
+    cite = " … ".join(cite_text(cell["src"], cell.get("of") or key, cell.get("attr"), q, foa, vf) for q in quotes)
+    return cell, cite
+
+
+def check_words(key, col, cell, value, rules):
+    """The words a hand passage maps through must all be in its quote, and a rule in rules.json must map exactly those words
+    to the value given."""
+    q = squash(" ".join(cell["quote"] if isinstance(cell["quote"], list) else [cell["quote"]]))
+    words = [w.lower() for w in cell.get("words") or []]
+    if not words: problem(f"{key}.{col}: no words given for the mapping"); return False
+    for w in words:
+        if w not in q: problem(f"{key}.{col}: word '{w}' is not in the quote"); return False
+    hit = [r for r in rules if sorted(r["words"]) == sorted(words)]
+    if not hit or hit[0]["value"] != value:
+        problem(f"{key}.{col}: rules.json maps {words} to {hit[0]['value'] if hit else 'nothing'}, not {value}"); return False
+    return True
+
+
+# --------------------------------------------------------------------------------------------------------------------- the rows
+def common_name(key, foa, facts, wd):
+    """A common name the councils use that a reference also gives: the Flora of Australia's, else Wikidata's. Failing that,
+    the Flora's first name; else the councils' own name if they give it to at least half the species' trees (so a
+    cultivar's name does not stand for the species); else Wikidata's first English name."""
+    norm = lambda n: re.sub(r"[^a-z]+", " ", n.lower().replace("’", "'").replace("'", "")).strip()
+    bad = lambda n: " or " in n.lower() or "'" in n or "‘" in n or not re.search(r"[a-z]", n) or norm(n) in ("not applicable", "x", "unknown")
+    inv = {"sydney": "City of Sydney trees (cos-trees), CommonName", "melbourne": "City of Melbourne trees (com-trees), common_name",
+           "portphillip": "City of Port Phillip trees, common"}
+    council, where, total = collections.Counter(), {}, 0
+    for city in ("melbourne", "sydney", "portphillip"):
+        for n, k in facts["common"][key][city].items():
+            total += k
+            if bad(n): continue
+            council[norm(n)] += k
+            where.setdefault(norm(n), (city, n))
+    def used(names):
+        for n, k in council.most_common():
+            for x in names:
+                if norm(x) == n or norm(x).startswith(n + " "):
+                    return (x if norm(x) == n else where[n][1]), n, k
+        return None
+    p = foa.get(key)
+    cn = (p or {}).get("att", {}).get("Common Name")
+    fnames = [x.strip() for x in re.split(r"[;,.]", cn) if x.strip()] if cn else []
+    w = wd.get(key) or {}
+    wnames = w.get("common") or []
+    for names, ref in ((fnames, f"Flora of Australia online, {p['name']} ({p['url']}), Common Name: '{cn}'" if p else ""),
+                       (wnames, f"Wikidata {w.get('item')} ({w.get('name')}), taxon common names (P1843, en): {wnames}")):
+        hit = names and used(names)
+        if hit:
+            x, n, k = hit
+            city, spelt = where[n]
+            return sentence_case(x), f"{ref}; '{x}' is the one the councils use most ({k:,} trees; {inv[city]}: '{spelt}')"
+    if fnames:
+        return sentence_case(fnames[0]), f"Flora of Australia online, {p['name']} ({p['url']}), Common Name: '{cn}', the first named"
+    if council:
+        n, k = council.most_common(1)[0]
+        if k >= total / 2:
+            city, spelt = where[n]
+            return sentence_case(spelt), f"{inv[city]}: '{spelt}' on {k:,} of the inventories' {total:,} trees of this species, the commonest name"
+    if wnames:
+        return sentence_case(wnames[0]), f"Wikidata {w['item']} ({w['name']}), taxon common name (P1843, en): '{wnames[0]}', the first given"
+    return None, None
+
+
+def sentence_case(s):
+    keep = {w.lower(): w for w in RULES["proper_words"]}
+    ws = re.split(r"(\s+|-)", s.strip())
+    out = []
+    for i, w in enumerate(ws):
+        lw = w.lower()
+        if lw in keep: out.append(keep[lw])
+        elif i == 0: out.append(w[:1].upper() + w[1:].lower())
+        else: out.append(lw)
+    return "".join(out)
+
+
+def decide_evergreen(sp, at, foa, vf, wd, utd):
+    """Votes on whether the tree keeps its leaves, weighted: the floras' own words for the species count 2; AusTraits, Wikidata's
+    foliage type, the Urban Tree Database's tree type and a genus-level passage read by hand (cells.json) count 1 each. A species
+    the floras call semi-deciduous is left null. Deciduous needs at least two sources and more weight than evergreen;
+    evergreen needs more weight than deciduous; a tie is null."""
+    k = sp["key"]
+    votes = collections.defaultdict(list)          # value -> [(source, weight, citation)]
+    r = at.get(k, {}).get("leaf_phenology")
+    if r:
+        cnt = at_counts(r)
+        if cnt:
+            top = max(cnt.values()); best = [x for x, v in cnt.items() if v == top]
+            if len(best) == 1:
+                v = {"evergreen": "evergreen", "deciduous": "deciduous", "semi_deciduous": "semi", "facultatively_deciduous": "semi"}.get(best[0])
+                if v: votes[v].append(("austraits", 1, at_src(r, r["value_count"])))
+    for src, txt in (("foa", first_sentence((foa.get(k) or {}).get("att", {}).get("Description", ""))),
+                     ("vicflora", first_sentence((vf.get(k) or {}).get("text", "")))):
+        if not txt: continue
+        low = txt.lower()
+        v = None
+        if re.search(r"semi[\s-]*-?\s*deciduous|s emi-deciduous", low): v = "semi"
+        elif re.search(r"\bdeciduous\b", low): v = "deciduous"
+        elif re.search(r"\bevergreen\b", low): v = "evergreen"
+        if v: votes[v].append((src, 2, cite_text(src, k, "Description" if src == "foa" else None, txt, foa, vf)))
+    w = wd.get(k) or {}
+    for ft in (w.get("foliage") or []):
+        v = {"evergreen plant": "evergreen", "deciduous plant": "deciduous", "semi-deciduous plant": "semi"}.get(ft.lower())
+        if v: votes[v].append(("wikidata", 1, f"Wikidata {w['item']} ({w['name']}), foliage type (P10906): {ft}"))
+    u = utd.get(k)
+    if u:
+        v = {"BD": "deciduous", "BE": "evergreen", "CE": "evergreen", "CD": "deciduous", "PE": "evergreen"}.get(u["code"][:2])
+        if v: votes[v].append(("utd", 1, f"USFS Urban Tree Database (RDS-2016-0005), {u['file']}: {u['name']} tree type {u['code']}"))
+    cell, cite = checked_cell(k, "evergreen", foa, vf)
+    if cell:
+        votes[cell["value"]].append((cell["src"] + ":" + (cell.get("of") or k), 1 if (cell.get("of") or "").startswith(("genus_", "family_")) else 2, cite))
+    sem = [x for x in votes["semi"] if x[1] == 2 or x[0].startswith(("foa:", "vicflora:"))]
+    if sem:
+        return None, "Left null: " + "; ".join(c for _, _, c in votes["semi"]) + ". Semi-deciduous: neither evergreen nor bare months hold", votes
+    D = sum(w for _, w, _ in votes["deciduous"]); E = sum(w for _, w, _ in votes["evergreen"])
+    nD = len({s for s, _, _ in votes["deciduous"]})
+    dtxt = "; ".join(c for _, _, c in votes["deciduous"]); etxt = "; ".join(c for _, _, c in votes["evergreen"])
+    if D > E and nD >= 2:
+        return False, f"Deciduous (weight {D} to {E}): " + dtxt + (f". Against: {etxt}" if etxt else ""), votes
+    if E > D:
+        return True, f"Evergreen (weight {E} to {D}): " + etxt + (f". Against: {dtxt}" if dtxt else ""), votes
+    if D or E:
+        return None, f"Left null: the sources do not settle it (deciduous {D}, evergreen {E}, from {nD} source(s) for deciduous). " + \
+            "; ".join(x for x in (("Deciduous: " + dtxt) if dtxt else "", ("Evergreen: " + etxt) if etxt else "") if x), votes
+    return None, None, votes
+
+
+def months_from_text(k, foa, vf):
+    """Flowering months from VicFlora's 'Flowers …' sentence, else the Flora of Australia's Phenology."""
+    t = (vf.get(k) or {}).get("text", "")
+    m = re.search(r"Flowers? (?:mainly |mostly |chiefly |usually )?((?:early |mid |late |mid-|late-|early-)?(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|spring|summer|autumn|winter)[^.;]*)", t)
+    if m:
+        ms = parse_months(m.group(1))
+        if ms: return ms, cite_text("vicflora", k, None, m.group(0).strip(), foa, vf)
+    p = (foa.get(k) or {}).get("att", {}).get("Phenology", "")
+    m = re.search(r"Flowers? (?:mainly |mostly |chiefly |usually |recorded )?(\(?[^.;]*)", p)
+    if m:
+        ms = parse_months(m.group(1))
+        if ms: return ms, cite_text("foa", k, "Phenology", m.group(0).strip(), foa, vf)
+    return None, None
+
+
+def flower_cell(sp, at, foa, vf, c):
+    k = sp["key"]
+    pal = RULES["palettes"]["flower"]
+    cell, cite = checked_cell(k, "flower", foa, vf)
+    colour = csrc = None
+    if cell and cell.get("none"):
+        return None, f"Null: the flowers do not show from a distance ({cell['none']}): {cite}"
+    if cell:
+        ws = cell.get("words") or palette_words(" ".join(cell["quote"] if isinstance(cell["quote"], list) else [cell["quote"]]), pal)
+        for w in ws:
+            if w not in pal: problem(f"{k}.flower: '{w}' is not in the flower palette")
+        ws = [w for w in ws if w in pal]
+        if not ws: problem(f"{k}.flower: no palette word in the quote"); return None, None
+        if pal[ws[0]] is None:
+            return None, f"Null: the flowers are {ws[0]} (rules.json: a green flower does not show from a distance): {cite}"
+        colour, csrc = pal[ws[0]], f"colour '{ws[0]}' → {pal[ws[0]]} (rules.json flower palette; the first colour named): {cite}"
+    else:
+        r = at.get(k, {}).get("flower_colour")
+        if r:
+            cnt = at_counts(r)
+            top = max(cnt.values()) if cnt else 0
+            best = [x for x, v in cnt.items() if v == top]
+            if len(best) == 1:
+                v = RULES["palettes"]["austraits_flower"].get(best[0], "missing")
+                if v == "missing": problem(f"{k}.flower: AusTraits class {best[0]} not in rules.json")
+                elif v is None:
+                    return None, "Null: " + at_src(r, f"{r['value_count']}; rules.json: a {best[0]} flower does not show from a distance")
+                else: colour, csrc = v, f"class '{best[0]}' → {v} (rules.json): " + at_src(r, r["value_count"])
+    if not colour: return None, None
+    # months: iNaturalist in south-eastern Australia where it has enough, else the floras' text, else AusTraits
+    hs = {p: hist(c, f"inat/hist/{k}/flowers_{p}.json") for p in ("se", "sydney", "melbourne")}
+    T = RULES["thresholds"]
+    months = msrc = None
+    if hs["se"] and sum(hs["se"]) >= T["flower_inat_min"]:
+        months = peak_months(hs["se"], T["flower_peak_fraction"])
+        msrc = inat_cite(c, f"inat/hist/{k}/flowers_se.json", "annotated Flowers, New South Wales, Victoria and the ACT", hs["se"]) + \
+            f"; months whose count, smoothed 1-2-1 over the months either side, is at least {T['flower_peak_fraction']:.0%} of the smoothed peak"
+    if not months:
+        months, msrc = months_from_text(k, foa, vf)
+    if not months:
+        r = at.get(k, {}).get("flowering_time")
+        if r and r.get("value_mode") and len(r["value_mode"].split()[0]) == 12:
+            s = r["value_mode"].split()[0]
+            months = [i + 1 for i, ch in enumerate(s) if ch == "y"]
+            msrc = at_src(r, f"'{s}', the months at least half the records mark") if months else None
+    if not months:
+        return None, f"Null: a colour is known ({csrc}) but no open source gives the months"
+    out = {"months": months, "colour": colour}
+    cities = None
+    if all(hs[p] and sum(hs[p]) >= T["flower_city_min"] for p in ("sydney", "melbourne")):
+        ms = {p: peak_months(hs[p], T["flower_peak_fraction"]) for p in ("sydney", "melbourne")}
+        d = circ_diff(circ_mean(hs["sydney"]), circ_mean(hs["melbourne"]))
+        if ms["sydney"] != ms["melbourne"] and d >= T["city_split_months"]:
+            cities = ms
+            msrc += f"; the cities apart by {d:.1f} months (count-weighted mean month), so each has its own: " + "; ".join(
+                inat_cite(c, f"inat/hist/{k}/flowers_{p}.json", f"annotated Flowers, {p.title()}", hs[p]) + f" → {months_str(ms[p])}" for p in ("sydney", "melbourne"))
+    if cities: out["cities"] = cities
+    return out, f"Months {months_str(months)}: {msrc}. Colour {csrc}"
+
+
+def pool_months(c, name, frac):
+    out = {}
+    for p in ("se", "sydney", "melbourne"):
+        h = hist(c, f"inat/pool/{name}_{p}.json")
+        out[p] = (h, peak_months(h, frac) if h else [])
+    return out
+
+
+POOL_DESC = None
+
+
+def bare_cell(sp, foa, vf, c):
+    k = sp["key"]
+    cell, cite = checked_cell(k, "bare", foa, vf)
+    if cell:
+        ms = parse_months(cell["season"])
+        if not ms: problem(f"{k}.bare: cannot read '{cell['season']}'"); return None, None
+        if cell["season"].lower() not in " ".join(cell["quote"] if isinstance(cell["quote"], list) else [cell["quote"]]).lower():
+            problem(f"{k}.bare: '{cell['season']}' is not in the quote")
+        return ms, f"'{cell['season']}' → {months_str(ms)} (rules.json: seasons as the Bureau of Meteorology divides them): {cite}"
+    h = hist(c, f"inat/hist/{k}/nolive_se.json")
+    T = RULES["thresholds"]
+    if h and sum(h) >= T["bare_inat_min"]:
+        ms = peak_months(h, 0.5)
+        return ms, inat_cite(c, f"inat/hist/{k}/nolive_se.json", "annotated Leaves: No Live Leaves, New South Wales, Victoria and the ACT", h) + "; months whose count, smoothed 1-2-1 over the months either side, is at least half the smoothed peak"
+    pool = pool_months(c, "nolive", 0.5)
+    h, ms = pool["se"]
+    return ms, ("The deciduous genera of this table pooled (" + ", ".join(RULES["deciduous_pool_genera"]) + "), " +
+                inat_cite(c, "inat/pool/nolive_se.json", "annotated Leaves: No Live Leaves, New South Wales, Victoria and the ACT", h) +
+                "; months whose count, smoothed 1-2-1 over the months either side, is at least half the smoothed peak. No source gives this tree its own months")
+
+
+def autumn_cell(sp, foa, vf, c, measured):
+    k = sp["key"]
+    pal = RULES["palettes"]["autumn"]
+    cell, cite = checked_cell(k, "autumn", foa, vf)
+    colour = csrc = None
+    if cell:
+        q = " ".join(cell["quote"] if isinstance(cell["quote"], list) else [cell["quote"]])
+        q2 = re.split(r"\b(?:sometimes|occasionally|rarely)\b", q)[0]
+        ws = palette_words(q2, pal)
+        if not ws: problem(f"{k}.autumn: no autumn palette word in '{q2}'"); return None, None
+        colour = mix([pal[w] for w in ws])
+        csrc = f"words {', '.join(repr(w) for w in ws)} → {colour} (rules.json autumn palette, mixed in linear light; words after 'sometimes' left out): {cite}"
+    elif measured.get(k):
+        m = measured[k]
+        colour = m["colour"]
+        csrc = f"Measured from photographs (photos.py): the median of {len(m['photos'])} photographs' mean leaf colour, " + "; ".join(
+            f"Wikimedia Commons '{p['file']}' ({p['licence']}{', ' + p['artist'] if p.get('artist') else ''}) {p['colour']}" for p in m["photos"])
+    if not colour:
+        return None, "Null: no open source gives this tree's autumn colour"
+    T = RULES["thresholds"]
+    h = hist(c, f"inat/hist/{k}/colored_se.json")
+    if h and sum(h) >= T["autumn_inat_min"]:
+        ms = peak_months(h, 0.5)
+        return {"months": ms, "colour": colour}, f"Months {months_str(ms)}: " + inat_cite(
+            c, f"inat/hist/{k}/colored_se.json", "annotated Leaves: Colored Leaves, New South Wales, Victoria and the ACT", h) + "; months whose count, smoothed 1-2-1 over the months either side, is at least half the smoothed peak. Colour " + csrc
+    pool = pool_months(c, "colored", 0.5)
+    out = {"months": pool["se"][1], "colour": colour}
+    msrc = ("The deciduous genera of this table pooled (" + ", ".join(RULES["deciduous_pool_genera"]) + "), " +
+            inat_cite(c, "inat/pool/colored_se.json", "annotated Leaves: Colored Leaves, New South Wales, Victoria and the ACT", pool["se"][0]) +
+            "; months whose count, smoothed 1-2-1 over the months either side, is at least half the smoothed peak")
+    hs, hm = pool["sydney"][0], pool["melbourne"][0]
+    if hs and hm and sum(hs) >= T["autumn_city_min"] and sum(hm) >= T["autumn_city_min"]:
+        d = circ_diff(circ_mean(hs), circ_mean(hm))
+        if pool["sydney"][1] != pool["melbourne"][1] and d >= T["city_split_months"]:
+            out["cities"] = {"sydney": pool["sydney"][1], "melbourne": pool["melbourne"][1]}
+            msrc += f"; the cities apart by {d:.1f} months, so each has its own: " + "; ".join(
+                inat_cite(c, f"inat/pool/colored_{p}.json", f"the same, {p.title()}", pool[p][0]) + f" → {months_str(pool[p][1])}" for p in ("sydney", "melbourne"))
+    return out, f"Months {months_str(out['months'])}: {msrc}. No source gives this species its own months. Colour {csrc}"
+
+
+def height_cell(key, facts, at, gkey=None):
+    T = RULES["thresholds"]
+    hs = facts["gheight"][gkey] if gkey else facts["height"][key]
+    pool = hs["sydney"] + hs["portphillip"]
+    if len(pool) >= T["height_min_trees"]:
+        med = statistics.median(pool)
+        what = f"genus {gkey}" if gkey else "this species"
+        return round(med), (f"Median measured height of {what} in the open inventories that measure it: {med:.1f} m over "
+                            f"{len(hs['sydney']):,} City of Sydney trees (cos-trees, TreeHeight) and {len(hs['portphillip']):,} City of Port Phillip trees "
+                            f"(height, 2022). Typical as planted, not the largest")
+    if gkey: return None, None
+    r = at.get(key, {}).get("plant_height")
+    if r and r.get("value"):
+        v = float(r["value"])
+        return round(v), at_src(r, f"geometric mean {v:.1f} m (maximum {r['value_max']} m)") + \
+            f"; fewer than {T['height_min_trees']} measured trees in the inventories ({len(hs['sydney'])} Sydney, {len(hs['portphillip'])} Port Phillip)"
+    return None, None
+
+
+def form_cell(sp, at, foa, vf):
+    k, g = sp["key"], sp["name"].split()[0]
+    cell, cite = checked_cell(k, "form", foa, vf)
+    if cell:
+        if cell["value"] not in FORMS: problem(f"{k}.form: {cell['value']} not a form")
+        if not check_words(k, "form", cell, cell["value"], RULES["form_rules"]): return None, None
+        return cell["value"], f"'{', '.join(cell.get('words') or [])}' → {cell['value']} (rules.json form words): {cite}"
+    if g in RULES["form_by_genus"]:
+        f = RULES["form_by_genus"][g]
+        r = at.get(k, {}).get("plant_growth_form")
+        habit = first_sentence((foa.get(k) or {}).get("att", {}).get("Description", "")) or first_sentence((vf.get(k) or {}).get("text", ""))
+        src = "foa" if (foa.get(k) or {}).get("att", {}).get("Description") else "vicflora"
+        if habit and re.match(r"(?i)\s*tree\b", habit):
+            return f, f"{f}: the contract's word for a gum (rules.json form_by_genus, {g}), and the flora calls it a tree: " + cite_text(src, k, "Description" if src == "foa" else None, habit, foa, vf)
+        if r and "tree" in at_counts(r) and max(at_counts(r), key=at_counts(r).get) == "tree":
+            return f, f"{f}: the contract's word for a gum (rules.json form_by_genus, {g}), and " + at_src(r, r["value_count"])
+    return None, None
+
+
+def bark_cell(sp, at, foa, vf):
+    k = sp["key"]
+    cell, cite = checked_cell(k, "bark", foa, vf)
+    if cell:
+        if cell["value"] not in BARKS: problem(f"{k}.bark: {cell['value']} not a bark")
+        if not check_words(k, "bark", cell, cell["value"], RULES["bark_rules"]): return None, None
+        return cell["value"], f"'{', '.join(cell.get('words') or [])}' → {cell['value']} (rules.json bark words): {cite}"
+    r = at.get(k, {}).get("bark_morphology_eucalyptus")
+    if r:
+        cnt = at_counts(r)
+        top = max(cnt.values()); best = [x for x, v in cnt.items() if v == top]
+        if len(best) == 1 and RULES["austraits_bark"].get(best[0]):
+            v = RULES["austraits_bark"][best[0]]
+            return v, f"'{best[0]}' → {v} (rules.json austraits_bark): " + at_src(r, r["value_count"])
+    return None, None
+
+
+def foliage_cell(sp, foa, vf):
+    k = sp["key"]
+    pal = RULES["palettes"]["foliage"]
+    cell, cite = checked_cell(k, "foliage", foa, vf)
+    if not cell: return None, None
+    ws = cell.get("words") or []
+    q = " ".join(cell["quote"] if isinstance(cell["quote"], list) else [cell["quote"]]).lower()
+    for w in ws:
+        if w not in pal: problem(f"{k}.foliage: '{w}' not in the foliage palette"); return None, None
+        if w not in q: problem(f"{k}.foliage: '{w}' not in the quote"); return None, None
+    if not ws: problem(f"{k}.foliage: no words"); return None, None
+    col = mix([pal[w] for w in ws])
+    return col, f"'{', '.join(ws)}' → {col} (rules.json foliage palette{', mixed in linear light' if len(ws) > 1 else ''}): {cite}"
+
+
+# --------------------------------------------------------------------------------------------------------------- other sources
+def load_wikidata(c):
+    d = c.json("wikidata/traits.json")
+    out = {}
+    if not d: return out
+    keys = {}
+    for sp in SPECIES:
+        for n in names_of(sp): keys[n.replace(" x ", " × ")] = sp["key"]
+    for b in d["results"]["bindings"]:
+        n = b["name"]["value"]
+        k = keys.get(n) or ("genus_" + n if " " not in n else None)
+        if not k: continue
+        item = b["item"]["value"].split("/")[-1]
+        ft = [x for x in b.get("foliage_type", {}).get("value", "").split("|") if x]
+        cn = [x for x in b.get("common_en", {}).get("value", "").split("|") if x]
+        if k in out and not ft and not cn: continue
+        out[k] = {"item": item, "name": n, "foliage": ft, "common": cn}
+    return out
+
+
+def load_utd(c):
+    """Tree types from the Urban Tree Database's species table (B/C/P broadleaf, conifer, palm; D/E deciduous, evergreen)."""
+    p = c.path("utd/RDS-2016-0005.zip")
+    out = {}
+    if not p: return out
+    want = {}
+    for sp in SPECIES:
+        for n in names_of(sp): want[n.replace("×", "x").replace(" x ", " ").lower()] = sp["key"]
+    z = zipfile.ZipFile(p)
+    for name in z.namelist():
+        if not name.lower().endswith(".csv"): continue
+        raw = z.read(name).decode("latin-1")
+        rd = csv.DictReader(io.StringIO(raw))
+        cols = rd.fieldnames or []
+        sc = next((x for x in cols if x.lower() in ("scientificname", "scientific name", "scientific_name")), None)
+        tt = next((x for x in cols if x.lower().replace(" ", "") in ("treetype", "tree_type")), None)
+        if not sc or not tt: continue
+        for r in rd:
+            n = (r[sc] or "").replace("×", "x").replace(" x ", " ").strip().lower()
+            k = want.get(n)
+            if k and re.match(r"^[BCP][DE][SML]?$", (r[tt] or "").strip()) and k not in out:
+                out[k] = {"code": r[tt].strip(), "file": name.split("/")[-1], "name": r[sc].strip()}
+    return out
+
+
+def load_measured(c):
+    """Autumn colours measured by photos.py; a species needs at least three photographs."""
+    p = c.path("photos/measured.json")
+    m = json.load(open(p)) if p and os.path.exists(p) else {}
+    for k, v in m.items():
+        if len(v["photos"]) < 3: problem(f"{k}: autumn colour measured from {len(v['photos'])} photographs, fewer than three; not used")
+    return {k: v for k, v in m.items() if len(v["photos"]) >= 3}
+
+
+# -------------------------------------------------------------------------------------------------------------------- genus
+def genus_row(g, rows, facts, foa, vf, wd, at_genus, c):
+    """What holds for the genus as planted in these cities: a value its species rows share, where they cover at least the
+    share of the genus's trees that rules.json asks; else null."""
+    key = re.sub(r"[^a-z0-9]+", "-", g.lower())
+    members = [r for r in rows if r["name"].split()[0] == g]
+    trees = facts["genus"]["sydney"][g] + facts["genus"]["melbourne"][g]
+    covered = sum(facts["count"]["sydney"][r["key"]] + facts["count"]["melbourne"][r["key"]] for r in members)
+    share = covered / trees if trees else 0
+    row = {"key": key, "rank": "genus", "name": g, "common": None, "form": None, "evergreen": None, "bare": [], "flower": None,
+           "autumn": None, "height": None, "bark": None, "foliage": None, "src": {}}
+    src = row["src"]
+    src["name"] = (f"Genus as the councils spell it, after rules.json genus_synonyms; {facts['genus']['sydney'][g]:,} City of Sydney and "
+                   f"{facts['genus']['melbourne'][g]:,} City of Melbourne trees (cos-trees, com-trees), at least {RULES['genus_min_trees']} in one: a common genus")
+    w = wd.get("genus_" + g)
+    if w and w["common"]:
+        row["common"] = sentence_case(w["common"][0]); src["common"] = f"Wikidata {w['item']} ({g}), taxon common name (P1843, en): '{w['common'][0]}'"
+    T = RULES["thresholds"]
+    mlist = ", ".join(r["name"] for r in members)
+    why = f"its species rows in this table ({mlist}) cover {share:.0%} of the genus's {trees:,} trees in the two inventories"
+    if members and share >= T["genus_cover"]:
+        for col in ("form", "evergreen", "bare", "flower", "autumn", "bark", "foliage"):
+            vals = [json.dumps(r[col], sort_keys=True) for r in members]
+            if any(r[col] is None for r in members) and col not in ("bare",):
+                continue
+            if len(set(vals)) == 1:
+                row[col] = members[0][col]
+                if row[col] not in (None, []):
+                    src[col] = f"All {len(members)} species rows agree: {why}. From " + "; ".join(f"{r['name']}: {r['src'].get(col)}" for r in members[:1]) + \
+                        ("" if len(members) == 1 else f" (and the same for {', '.join(r['name'] for r in members[1:])})")
+        if row["evergreen"] is None: row["bare"] = []
+    elif members:
+        src["note"] = f"Left mostly null: {why}, under the {T['genus_cover']:.0%} rules.json asks"
+    else:
+        src["note"] = "No species of this genus is among the 78, so only what a genus-level source gives is filled"
+    # genus-level flora text, checked against a second source, may fill what the species rows do not
+    for col in ("evergreen", "form", "bark"):
+        cell, cite = checked_cell("genus_" + g, col, foa, vf)
+        if not cell or row[col] not in (None, []): continue
+        if col == "evergreen":
+            second = cell.get("second")
+            ok = False
+            if isinstance(second, dict):
+                # a second flora's genus page saying the same
+                CELLS.setdefault("genus_" + g, {})["evergreen_second"] = second
+                c2, cite2 = checked_cell("genus_" + g, "evergreen_second", foa, vf)
+                if c2 and re.search(r"\b" + ("evergreen" if cell["value"] == "evergreen" else "deciduous") + r"\b", c2["quote"].lower()) and c2["src"] != cell["src"]:
+                    ok = True
+                    cite += "; and " + cite2
+            elif second == "austraits":
+                rs = at_genus.get(g, {}).get("leaf_phenology", [])
+                agree = [r for r in rs if at_counts(r) and max(at_counts(r), key=at_counts(r).get) == cell["value"]]
+                if rs and len(agree) == len(rs):
+                    ok = True
+                    cite += f"; AusTraits 8.0.0 leaf_phenology agrees for all {len(rs)} species of {g} it holds ({', '.join(r['taxon_name'] for r in rs)}; dataset_id {', '.join(sorted({d for r in rs for d in r['dataset_id'].split('; ')}))})"
+            if not ok: problem(f"genus {g}: the genus text's {cell['value']} has no second source"); continue
+            row["evergreen"] = cell["value"] == "evergreen"
+            src["evergreen"] = ("Evergreen: " if row["evergreen"] else "Deciduous: ") + cite
+            if not row["evergreen"]:
+                row["bare"], src["bare"] = bare_cell({"key": "genus_" + g}, foa, vf, c)
+        else:
+            if cell["value"] not in (FORMS if col == "form" else BARKS): problem(f"genus {g}.{col}: {cell['value']} is not in the contract's list")
+            table = RULES["form_rules"] if col == "form" else RULES["bark_rules"]
+            if not check_words("genus_" + g, col, cell, cell["value"], table): continue
+            row[col] = cell["value"]; src[col] = f"'{', '.join(cell.get('words') or [])}' → {cell['value']} (rules.json): {cite}"
+    # a genus none of whose species is among the 78: evergreen where AusTraits holds at least two of its species and all agree
+    rs = at_genus.get(g, {}).get("leaf_phenology", [])
+    if not members and row["evergreen"] is None and len(rs) >= 2:
+        tops = [max(at_counts(r), key=at_counts(r).get) for r in rs if at_counts(r)]
+        if len(tops) == len(rs) and set(tops) == {"evergreen"}:
+            row["evergreen"] = True
+            src["evergreen"] = (f"Evergreen: AusTraits 8.0.0 leaf_phenology gives evergreen for all {len(rs)} species of {g} it holds ("
+                                + ", ".join(r["taxon_name"] for r in rs[:12]) + (", …" if len(rs) > 12 else "")
+                                + f"; dataset_id {', '.join(sorted({d for r in rs for d in r['dataset_id'].split('; ')}))})")
+    h, hs = height_cell(None, facts, None, gkey=g)
+    if h: row["height"], src["height"] = h, hs
+    return row
+
+
+# ----------------------------------------------------------------------------------------------------------------------- main
+def build(c):
+    inv = load_inventories(c)
+    facts = inventory_facts(c, inv)
+    tal = {city: facts["genus"][city] for city in ("sydney", "melbourne")}
+    genera = sorted({g for city in tal for g, n in tal[city].items()
+                     if n >= RULES["genus_min_trees"] and g and g[0].isupper() and g not in RULES["not_a_genus"]})
+    at, at_genus = load_austraits(c, set(genera))
+    foa, vf = load_texts(c)
+    wd = load_wikidata(c)
+    utd = load_utd(c)
+    measured = load_measured(c)
+    rows = []
+    for sp in SPECIES:
+        k = sp["key"]
+        row = {"key": k, "rank": "species", "name": sp["name"], "common": None, "form": None, "evergreen": None, "bare": [],
+               "flower": None, "autumn": None, "height": None, "bark": None, "foliage": None, "src": {}}
+        src = row["src"]
+        src["name"] = name_src(c, sp)
+        row["common"], s = common_name(k, foa, facts, wd)
+        if s: src["common"] = s
+        row["form"], s = form_cell(sp, at, foa, vf)
+        if s: src["form"] = s
+        ev, s, votes = decide_evergreen(sp, at, foa, vf, wd, utd)
+        row["evergreen"] = ev
+        if s: src["evergreen"] = s
+        if ev is False:
+            row["bare"], s = bare_cell(sp, foa, vf, c)
+            src["bare"] = s
+            row["autumn"], s = autumn_cell(sp, foa, vf, c, measured)
+            if s: src["autumn"] = s
+        elif ev is True:
+            src["bare"] = "Empty: evergreen (see evergreen)"
+        row["flower"], s = flower_cell(sp, at, foa, vf, c)
+        if s: src["flower"] = s
+        row["height"], s = height_cell(k, facts, at)
+        if s: src["height"] = s
+        row["bark"], s = bark_cell(sp, at, foa, vf)
+        if s: src["bark"] = s
+        row["foliage"], s = foliage_cell(sp, foa, vf)
+        if s: src["foliage"] = s
+        rows.append(row)
+    grows = [genus_row(g, rows, facts, foa, vf, wd, at_genus, c) for g in genera]
+    for k in CELLS:
+        if k == "about": continue
+        if k.startswith("genus_") and k[6:] not in genera: problem(f"cells.json has {k}, which is not a common genus")
+        if not k.startswith("genus_") and k not in {s['key'] for s in SPECIES}: problem(f"cells.json has unknown key {k}")
+    # the pool of deciduous genera must be the genera of the deciduous rows
+    dg = {r["name"].split()[0] for r in rows + grows if r["evergreen"] is False}
+    pooled = {r["name"].split()[0] for r in rows + grows if r["evergreen"] is False and "pooled" in r["src"].get("bare", "")}
+    ids = json.load(open(c.path("inat/ids.json"))) if c.path("inat/ids.json") else {}
+    want = ",".join(str(ids.get("pool_genera", {}).get(g)) for g in RULES["deciduous_pool_genera"])
+    for rel in [r for r in c.manifest if r.startswith("inat/pool/")]:
+        got = urllib.parse.parse_qs(urllib.parse.urlparse(c.manifest[rel]["url"]).query).get("taxon_id", [""])[0]
+        if got != want: problem(f"{rel} was counted over another pool of genera than rules.json names: run fetch.py --only inat")
+    if pooled - set(RULES["deciduous_pool_genera"]) or set(RULES["deciduous_pool_genera"]) - dg:
+        problem(f"rules.json deciduous_pool_genera {sorted(RULES['deciduous_pool_genera'])} should be the genera of the deciduous rows "
+                f"({sorted(dg)}) that take pooled months ({sorted(pooled)})")
+    out = {
+        "about": "Traits for drawing each tree as its species, for both cities. Built by tools/nature/trees/build.py from the open sources "
+                 "fetch.py caches; every non-null cell has a src naming the source and the place in it, and a cell nobody can source is "
+                 "null. Months are 1 to 12 as observed in south-eastern Australia. See docs/natural-world/handoff-trait-table.md.",
+        "forms": FORMS, "barks": BARKS,
+        "sources": RULES["sources"],
+        "rows": rows + grows,
+    }
+    return out, facts, genera
+
+
+def report(out, facts, genera):
+    lines = []
+    cols = ["common", "form", "evergreen", "bare", "flower", "autumn", "height", "bark", "foliage"]
+    for rank in ("species", "genus"):
+        rs = [r for r in out["rows"] if r["rank"] == rank]
+        lines.append(f"## {rank}: {len(rs)} rows")
+        for col in cols:
+            filled = [r for r in rs if r[col] not in (None, [])]
+            lines.append(f"- {col}: {len(filled)} filled, {len(rs) - len(filled)} null or empty")
+    lines.append("\n## problems")
+    lines += ["- " + p for p in PROBLEMS] or ["- none"]
+    lines.append("\n## unmatched inventory names (top 15 each)")
+    for city, cnt in facts["unmatched"].items():
+        lines.append(f"- {city}: " + "; ".join(f"{n} {k}" for n, k in cnt.most_common(15)))
+    return "\n".join(lines)
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--cache", action="append", required=True)
+    ap.add_argument("--out", default=os.path.join(ROOT, "shared/nature/trees.json"))
+    ap.add_argument("--report")
+    ap.add_argument("--check", action="store_true")
+    a = ap.parse_args()
+    c = Cache([os.path.abspath(x) for x in a.cache])
+    out, facts, genera = build(c)
+    text = json.dumps(out, indent=1, ensure_ascii=False) + "\n"
+    rep = report(out, facts, genera)
+    if a.report: open(a.report, "w").write(rep + "\n")
+    print(rep)
+    if a.check:
+        same = os.path.exists(a.out) and open(a.out).read() == text
+        print("trees.json is " + ("up to date" if same else "NOT what the sources give: rebuild it"))
+        sys.exit(0 if same else 1)
+    os.makedirs(os.path.dirname(a.out), exist_ok=True)
+    open(a.out, "w").write(text)
+    print("wrote", a.out, len(out["rows"]), "rows")
