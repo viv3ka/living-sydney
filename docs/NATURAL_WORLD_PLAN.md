@@ -378,7 +378,10 @@ depends on the table's order.
   that an uncommon eucalypt still draws as a eucalypt.
 - Months are numbers, 1 to 12, as observed in south-eastern Australia. Where the two cities differ by a month or more, a
   `cities` object beside `months` gives each its own: `{ "sydney": [10, 11], "melbourne": [11, 12] }`.
-- `flower` is null where the flowers do not show from a distance; otherwise `{ months, colour }`. `autumn` is null for an
+- `flower` is `{ months, colour }` for a tree a source says flowers, and may carry `show`: `"mass"` where the blossom
+  colours the whole crown from a distance (a jacaranda), `"some"` or nothing otherwise. Only a `mass` is drawn as a crown of
+  its flower's colour; the rest show flecks up close. Added on 5 December 2026, after the first look with the real table:
+  37 of its 59 flowering rows are white, and river red gums in December were drawn as white trees. `autumn` is null for an
   evergreen and for a deciduous tree whose colour no open source gives. `bare` is empty for an evergreen.
 - `src` gives, for each cell, where the value comes from: the source and the place in it. A cell nobody can source is null,
   not a guess, and the shader falls back to its form's default.
