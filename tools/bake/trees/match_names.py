@@ -24,8 +24,9 @@ Matching, in order, for each spelling the city's readers (cities/<id>_trees.py) 
 
 A row of names.csv corrected by hand, its `how` beginning 'edited', is kept as it stands when the script runs again.
 
-The common name is the Atlas's for the accepted taxon (not its genus's, nor a cultivar's label); else, for a species, the one
-the councils give it most often; for two genera, COMMON below. Requests: one a second
+The common name is the Atlas's for the accepted taxon (not its genus's, nor a cultivar's label); for two genera, COMMON below;
+else, for a species, the one the councils give it most often, or the council's spelling where that is a common name; for a
+genus, the councils' common name where two in three of the trees they name agree on it. Requests: one a second
 at most to each service, each answer cached in <cache>/names/ala.json and gbif.json, a generic client name, nothing else sent.
 """
 import collections, csv, difflib, importlib, json, os, re, sys, time
@@ -215,6 +216,30 @@ def judge(q, d, atlas):
     return None
 
 
+def genus_common(c):
+    """A council's common name for a tree it names by genus, made comparable: its cultivar's label and words like 'species'
+    left out ("Magnolia 'Inspiration'" is a Magnolia); None where it names nothing, or a hybrid."""
+    c = re.sub(r"'[^']*'?", ' ', c)
+    if '×' in c or re.search(r'\bx\b', c, re.I): return None
+    c = re.sub(r'\b(species|spp?|sp|cv|cultivars?|hybrid)\b\.?', ' ', c, flags=re.I)
+    c = re.sub(r'\s+', ' ', c).strip(' ,.-').title()
+    if not c or NOT_A_NAME.match(c) or re.fullmatch(r'tba|tbc|unknown', c, re.I): return None
+    return c
+
+
+def spelt_common(s, n, how):
+    """The council's spelling, where it is a common name for species n: matched as one, or the part of a field beside the
+    botanical name ('Tibetan Cherry, Prunus serrula')."""
+    if how.startswith(('by hand', 'atlas vernacularMatch', 'councils pair it so')) and not NOT_A_NAME.match(s):
+        return clean(s).title()
+    g = n.replace('× ', '').split()[0].casefold()
+    parts = [p.strip() for p in re.split(r'[,/]', s)]
+    if len(parts) > 1 and any(g in p.casefold() for p in parts):
+        rest = [p for p in parts if p and g not in p.casefold() and not NOT_A_NAME.match(p) and re.fullmatch(r"[A-Za-z' \-]+", p)]
+        if rest: return rest[0].title()
+    return ''
+
+
 def main(geo):
     from geo import CITY_ID, S, W, N, E
     mod = importlib.import_module(f'cities.{CITY_ID}_trees')
@@ -317,13 +342,31 @@ def main(geo):
     # a name the Atlas spells without the × of a hybrid named elsewhere here (Platanus hispanica, Prunus blireana) is that hybrid
     hyb = {f[1].replace('× ', ''): f[1] for f in final.values() if ' × ' in f[1]}
     final = {k: (f[0], hyb.get(f[1], f[1]), f[2], f[3]) for k, f in final.items()}
-    # where the Atlas has no common name for a species, the one the councils give it most often; then one common name for
-    # each accepted name, that of its spelling with the most trees
-    cc = collections.defaultdict(collections.Counter)
+    # where the Atlas has no common name for a species, the one the councils give it most often, else the council's spelling
+    # where that is itself a common name ('American Elm', 'Nashi', 'Tibetan Cherry, Prunus serrula'); for a genus, which the
+    # Atlas often leaves without one (Platanus, Pittosporum), the councils' common name where two in three of the trees they
+    # name agree on it ('Sheoak', 'Lilly Pilly'). Then one common name for each accepted name, that of its spelling with the
+    # most trees
+    cc = collections.defaultdict(collections.Counter); gc = collections.defaultdict(collections.Counter)
     for t in trees:
         f = final.get(key(t.spelling))
-        if f and f[1] and t.common: cc[f[1]][t.common.strip().title()] += 1
-    final = {k: (rk, n, c or (cc[n].most_common(1)[0][0] if rk == 'species' and cc[n] else ''), how) for k, (rk, n, c, how) in final.items()}
+        if not (f and f[1] and t.common): continue
+        cc[f[1]][t.common.strip().title()] += 1
+        if f[0] == 'genus':
+            g = genus_common(t.common)
+            if g: gc[f[1]][g] += 1
+    def councils(rk, n, k):
+        if rk == 'species':
+            if cc[n]: return cc[n].most_common(1)[0][0]
+            return spelt_common(spell[k].most_common(1)[0][0], n, final[k][3])
+        if rk == 'genus' and gc[n]:
+            by = collections.Counter()
+            for g, v in gc[n].items(): by[re.sub(r'[\s\-]+', '', g.casefold())] += v
+            top, v = by.most_common(1)[0]
+            if v >= 3 and v * 3 >= sum(by.values()) * 2:
+                return max((g for g in gc[n] if re.sub(r'[\s\-]+', '', g.casefold()) == top), key=lambda g: gc[n][g])
+        return ''
+    final = {k: (rk, n, c or councils(rk, n, k), how) for k, (rk, n, c, how) in final.items()}
     one = {}
     for k in sorted(final, key=lambda k: (-count[k], k)):
         if final[k][1] and final[k][2]: one.setdefault(final[k][1], final[k][2])

@@ -261,10 +261,10 @@
     "observedLatency": null,
     "license": "CC BY 4.0 (dataset metadata license 'CC BY', licence URL https://creativecommons.org/licenses/by/4.0/legalcode, read again 5 December 2026; the portal: 'free to share and adapt our data for any purpose, provided you give the appropriate credit'); attribute City of Melbourne",
     "class": "static",
-    "status": "verified",
+    "status": "baked",
     "tested": {
       "at": "2026-12-05",
-      "result": "Export 200, 8,293,112 bytes as cached (11 columns; the bake asks for the 10 it reads), 82,064 rows; modified and processed 2025-09-22. Trunk diameter on 37,201 rows; year_planted 1900 (a placeholder) on 26,521; 'Unestablished' on 9,260. Cultivar quotes arrive broken ('Ÿ??Bloodgood'), mended by the reader. Heights: 21,783 vicmap, 21,146 fit, 61 usfs, 37,785 genus median, 222 fit of all, 977 median of all."
+      "result": "Export 200, 8,293,112 bytes as cached (11 columns; the bake asks for the 10 it reads), 82,064 rows; modified and processed 2025-09-22. Trunk diameter on 37,201 rows; year_planted 1900 (a placeholder) on 26,521; 'Unestablished' on 9,260. Cultivar quotes arrive broken ('Ÿ??Bloodgood'), mended by the reader. Heights: 21,783 vicmap, 21,146 fit, 61 usfs, 37,785 genus median, 222 fit of all, 977 median of all. Baked into Melbourne 8277e68cd9 on 5 December 2026 (workstream G; release/living-melbourne-city-8277e68cd9.tar, pinned in deploy/cities/melbourne.env)."
     },
     "limitations": "A year stale; no height field. Heights come from Vicmap's measured points within 3 m (refused for a tree planted after the LiDAR of 2017-18), else from trunk diameter by the USFS equations, else the genus median. Its unlicensed trees_in_parks layer, which has heights, is not read.",
     "replaces": [
@@ -650,10 +650,10 @@
     "observedLatency": null,
     "license": "CC BY 4.0: the ArcGIS items' licence text, 'Vicmap data on this website is provided under a Creative Commons Attribution 4.0 international licence, except: any images… and content supplied by third parties'; DataVic lists the same",
     "class": "static",
-    "status": "verified",
+    "status": "baked",
     "tested": {
       "at": "2026-12-05",
-      "result": "FeatureServer pages of 2,000 by envelopes of 0.005 by 0.004 degrees: 1,959 cells around the council trees with no height, one request each. Heights from LiDAR flown 2017-11-28 to 2018-10-27; positions from imagery of 2019-10-23 to 2019-11-05. Of 150 random square kilometres in the map, 43 hold no point; the median holds 1,376, the 90th percentile 4,130, the most 5,637."
+      "result": "FeatureServer pages of 2,000 by envelopes of 0.005 by 0.004 degrees: 1,959 cells around the council trees with no height, one request each. Heights from LiDAR flown 2017-11-28 to 2018-10-27; positions from imagery of 2019-10-23 to 2019-11-05. Of 150 random square kilometres in the map, 43 hold no point; the median holds 1,376, the 90th percentile 4,130, the most 5,637. Baked into Melbourne 8277e68cd9 on 5 December 2026 (workstream G; release/living-melbourne-city-8277e68cd9.tar, pinned in deploy/cities/melbourne.env)."
     },
     "limitations": "Machine-learned (F1 score 78% per the description): some trees missed or doubled. Heights from 2017-18. Lends heights to council trees within 3 m (tools/bake/cities/melbourne_trees.py).",
     "replaces": [
