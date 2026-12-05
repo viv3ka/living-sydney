@@ -225,7 +225,9 @@ observed.
 
 ## What was not verified
 
-- Frame rate on a phone. On this Mac the species path held 60 fps with 700–770 tiles loaded. It adds no draw calls, 4 bytes
+- Frame rate on a phone. Measured on 5 December only on this Mac standing in for one, which bounds a phone but does not
+  settle it ("What the trees cost to draw", below). Before that: on this Mac the species path held 60 fps with 700–770
+  tiles loaded. It adds no draw calls, 4 bytes
   a tree, a texture of five texels a row, and five texel reads a vertex; the gum gaps use `discard`, but only nearer than
   0.15 m a pixel. A phone should be checked before release.
 - Real council data. Everything ran on the fixture. S's table was looked at after it was merged (below).
@@ -385,7 +387,293 @@ queries around one render of the scene):
   in four tiles took 2.6–2.8 ms a render, 1.0 ms without the three dense tiles and 0.9 ms with no trees at all; from
   1,100 m, 38,566 trees took 3.5–4.0 ms, 1.35 ms without the four dense tiles. Over Fitzroy Gardens from 1,100 m, 15,316
   trees took 2.4 ms. Trees cost about 0.07 ms per thousand drawn on this Mac, wherever they stand; the dense tiles cost
-  more only because they hold more. A phone has not been tried.
+  more only because they hold more. A phone has not been tried. *These render times came from the GPU's timer queries,
+  which on this Mac do not time a frame truly; "What the trees cost to draw", below, measures again and supersedes them.*
+
+## What the trees cost to draw (5 December 2026)
+
+Measured once both cities were live on new tiles, Sydney's `8f05875406` and Melbourne's `aced79d971`, against the tiles
+they replaced, `5e2f970947` and `e7f2015ecb`: the same code, the same views, 2 pm on 5 December.
+
+**In short.** On this Mac the new tiles cost 0–19% more a frame on a laptop's window where people look (Hyde Park, St
+Kilda Road, Royal Park), 2–34% more on a phone's, and next to nothing in the far views. All of it is the trees, and all
+of that is their number: the councils' street trees put one and a half to three times as many trees in those views, and
+a tree costs no more than it did. The crowns' true widths, the gum gaps' `discard` and picking cost little or nothing.
+What the new tiles added grows with the trees, not the pixels, and the larger part of a tree's cost is its vertices: the
+mesh was drawn unindexed, so the vertex shader ran 240 times for a crown of 42 corners, reading the species' texels each
+time. Drawn indexed, the same mesh gives the same pixels, bit for bit, and takes back most of what the new tiles added:
+they now cost within a few per cent of the old. That change is committed here. On a phone the GPU, not the CPU, sets the
+frame, so the same savings count ten times over or more; what a person should expect is estimated at the end, and should
+be read off a phone.
+
+**How it was measured.** Headless Chrome 158 on this Mac (Apple M1 Ultra, 64 GPU cores), drawing through ANGLE on Metal,
+with vsync and Chrome's frame-rate limit off. The page is this branch's build, before and after the change below; the
+tiles are the release tars, unpacked into the scratchpad and served by request interception. The old tars have no
+`trees.json`, so their trees draw the old way, in leaf, with the old crowns. Each page stands at a view and waits until
+every tile is in, the far terrain and skyline too, which the page keeps fetching in the background at medium and high
+for a while after the first view. Then it draws by hand: runs of 60 frames back to back (20 at a phone's size), each run
+closed by reading back a pixel, so the time is wall time over frames and holds everything a frame does: the shadow map
+every 24th frame, the water's mirror every other, the scene and the post chain. The pages being compared are open side
+by side in one browser and take turns, trees on and then off, in alternating blocks; a page not being timed draws
+nothing. Two windows: a laptop's (1440 × 900 at 2×) and a phone's (390 × 844 at 3×, touch, as an iPhone 13–15 reports
+itself). The harness and every run's results are in the orchestrating session's notes folder, `trees-perf-harness/`,
+since the scratchpad they ran in may be cleared.
+
+Four things nearly spoiled it, and the next person to measure should know them:
+
+- **This Mac's GPU timer cannot be trusted per frame.** Timer queries (`EXT_disjoint_timer_query_webgl2`) around each
+  frame read a high-tier frame at 13–18 ms that throughput puts at 3–4 ms. They also read light frames as slower than
+  heavy ones: a scene without trees at 11–15 ms against 1.9–3.4 ms with them, on the same page, alternating, with
+  nothing else running. An Apple GPU lowers its clock when work arrives in short bursts, and ANGLE's Metal timer appears
+  to time whole command buffers, idle time included. The timings earlier in this hand-off that came from timer queries
+  (the 9,350-tree tile's "0.07 ms per thousand") are superseded by these.
+- **macOS's own background work** (`mediaanalysisd`, the Photos analysis, which uses the GPU; Spotlight; iCloud) ran
+  throughout, at a load average of 3.5 to 52. Runs one after another could not be compared: Melbourne's old tiles went
+  from 13 to 300 ms a frame in the middle of one. Runs side by side in one browser can, since the load falls on both.
+- **The background fetch** of far terrain and skyline, two tiles a frame, put uploads into frames being timed until the
+  wait covered it.
+- **The page does not repeat itself.** Two loads of one build, drawn at the same pinned time, differ in 8–16% of their
+  pixels, and one page drawn twice differs more the longer between: something in it reads the wall clock or draws random
+  numbers. Pixels can be compared only within one page with `performance.now`, `Date.now` and `Math.random` held fixed.
+
+**What changed in the tiles.** Counted from the tars:
+
+| | trees | with a crown width | most in a tile | crowns' area (estimated) |
+|---|---|---|---|---|
+| Sydney `5e2f970947` | 17,646,430 | 0 | 5,200 | 1,506 km² |
+| Sydney `8f05875406` | 17,687,950 | 49,564 | 5,200 | 1,509 km² |
+| Melbourne `e7f2015ecb` | 4,580,647 | 0 | 5,200 | 318 km² |
+| Melbourne `aced79d971` | 5,124,377 | 339,467 | 9,350 | 325 km² |
+
+The crowns' area sums each tree's crown as the page draws it, without a row's own width. Across a whole city the new
+tiles hold a little more: 0.2% more trees in Sydney and 12% in Melbourne, and 0.2% and 2% more crown. But the trees they
+add stand where people look, in the councils' streets in the centres. Sydney's tile over Surry Hills went from 387 trees
+to 2,779, Melbourne's over South Melbourne from 477 to 3,857, and Royal Park's from 5,200 to 9,350. The true crowns are
+not wider on the whole: Royal Park's tile held 0.44 km² of crown under the old scatter and holds 0.21 km² of the
+council's.
+
+**Old tiles against new, before and after the remedy.** Three pages side by side: the old tiles and the new with the
+code as it was, and the new tiles with the tree's mesh indexed (below). Milliseconds a frame, the fastest tenth of the
+runs (the machine was busier than in the first runs, and the fastest tenth is what it disturbs least); a frame at 60 fps
+has 16.7 ms. The trees' share is the frame with trees less the frame without.
+
+A laptop's window, 1440 × 900 at 2×:
+
+| view | tier | internal pixels | old tiles | new tiles | new, mesh indexed | trees' share: old | new | new, indexed | trees drawn, old → new |
+|---|---|---|---|---|---|---|---|---|---|
+| Hyde Park | high | 2592 × 1620 | 4.12 | 4.61 (+12%) | 4.25 (+3%) | 0.49 | 0.78 | 0.57 | 6,525 → 17,837 |
+| Hyde Park | medium | 2191 × 1369 | 3.37 | 3.61 (+7%) | 3.47 (+3%) | 0.31 | 0.54 | 0.45 | 5,316 → 14,349 |
+| Hyde Park | low | 1833 × 1146 | 2.01 | 2.18 (+9%) | 2.03 (+1%) | 0.18 | 0.37 | 0.26 | 4,288 → 11,232 |
+| Hyde Park | mini | 1549 × 968 | 1.25 | 1.48 (+18%) | 1.41 (+13%) | 0.03 | 0.20 | 0.15 | 3,542 → 8,805 |
+| Harbour, far | high | 2592 × 1620 | 5.62 | 5.83 (+4%) | 5.66 (+1%) | 0.17 | 0.58 | 0.25 | 18,421 → 30,314 |
+| Harbour, far | medium | 2191 × 1369 | 5.73 | 5.81 (+2%) | 5.88 (+3%) | 0.52 | 0.00 | 0.25 | 6,357 → 14,763 |
+| Harbour, far | low | 1833 × 1146 | 3.66 | 3.52 (−4%) | 3.51 (−4%) | 0.40 | 0.10 | 0.01 | 2,438 → 7,433 |
+| Harbour, far | mini | 1549 × 968 | 2.16 | 2.15 (−1%) | 2.01 (−7%) | 0.00 | 0.10 | 0.00 | 663 → 2,867 |
+| St Kilda Road | high | 2592 × 1620 | 6.12 | 6.77 (+11%) | 5.86 (−4%) | 0.45 | 1.29 | 0.28 | 13,958 → 21,630 |
+| St Kilda Road | medium | 2191 × 1369 | 5.04 | 5.06 (0%) | 5.03 (0%) | 0.63 | 0.57 | 0.54 | 11,320 → 17,452 |
+| St Kilda Road | low | 1833 × 1146 | 2.50 | 2.80 (+12%) | 2.56 (+2%) | 0.18 | 0.49 | 0.21 | 8,909 → 13,697 |
+| St Kilda Road | mini | 1549 × 968 | 1.61 | 1.72 (+7%) | 1.63 (+1%) | 0.13 | 0.28 | 0.18 | 7,148 → 10,949 |
+| Royal Park | high | 2592 × 1620 | 4.58 | 4.96 (+8%) | 4.57 (0%) | 0.94 | 1.32 | 0.85 | 12,013 → 27,389 |
+| Royal Park | medium | 2191 × 1369 | 3.59 | 4.04 (+13%) | 3.74 (+4%) | 0.56 | 1.08 | 0.74 | 9,966 → 22,745 |
+| Royal Park | low | 1833 × 1146 | 2.14 | 2.52 (+18%) | 2.16 (+1%) | 0.41 | 0.85 | 0.48 | 8,214 → 18,633 |
+| Royal Park | mini | 1549 × 968 | 1.39 | 1.65 (+19%) | 1.45 (+4%) | 0.24 | 0.52 | 0.33 | 6,989 → 15,648 |
+| Melbourne, far | high | 2592 × 1620 | 7.12 | 7.53 (+6%) | 7.09 (−1%) | 0.49 | 0.80 | 0.35 | 20,439 → 45,910 |
+| Melbourne, far | medium | 2191 × 1369 | 6.30 | 6.49 (+3%) | 6.39 (+1%) | 0.17 | 0.30 | 0.00 | 9,869 → 20,485 |
+| Melbourne, far | low | 1833 × 1146 | 3.92 | 3.60 (−8%) | 3.74 (−5%) | 0.36 | 0.10 | 0.06 | 4,843 → 9,095 |
+| Melbourne, far | mini | 1549 × 968 | 2.73 | 2.54 (−7%) | 2.52 (−8%) | 0.12 | 0.08 | 0.00 | 2,070 → 3,216 |
+
+A phone's window, 390 × 844 at 3×:
+
+| view | tier | internal pixels | old tiles | new tiles | new, mesh indexed | trees' share: old | new | new, indexed | trees drawn, old → new |
+|---|---|---|---|---|---|---|---|---|---|
+| Hyde Park | mini | 585 × 1266 | 1.21 | 1.28 (+6%) | 1.24 (+2%) | 0.18 | 0.28 | 0.26 | 3,230 → 7,343 |
+| Hyde Park | low | 585 × 1266 | 1.35 | 1.54 (+14%) | 1.41 (+4%) | 0.19 | 0.38 | 0.26 | 3,836 → 9,108 |
+| Hyde Park | medium | 780 × 1688 | 2.37 | 2.71 (+15%) | 2.45 (+4%) | 0.16 | 0.59 | 0.31 | 4,699 → 11,444 |
+| Hyde Park | high | 780 × 1688 | 2.28 | 2.76 (+21%) | 2.45 (+7%) | 0.24 | 0.74 | 0.42 | 5,734 → 14,105 |
+| Harbour, far | mini | 585 × 1266 | 0.97 | 1.05 (+8%) | 1.24 (+27%) | 0.00 | 0.00 | 0.01 | 461 → 1,736 |
+| Harbour, far | low | 585 × 1266 | 1.51 | 1.56 (+3%) | 1.56 (+3%) | 0.03 | 0.05 | 0.02 | 1,714 → 4,429 |
+| Harbour, far | medium | 780 × 1688 | 2.81 | 2.85 (+1%) | 2.86 (+2%) | 0.01 | 0.07 | 0.07 | 4,078 → 8,469 |
+| Harbour, far | high | 780 × 1688 | 3.15 | 3.02 (−4%) | 2.91 (−8%) | 0.28 | 0.22 | 0.04 | 8,668 → 14,771 |
+| St Kilda Road | mini | 585 × 1266 | 0.92 | 0.93 (+2%) | 0.93 (+1%) | 0.01 | 0.05 | 0.05 | 6,903 → 10,251 |
+| St Kilda Road | low | 585 × 1266 | 1.00 | 1.17 (+17%) | 1.18 (+18%) | 0.03 | 0.21 | 0.19 | 8,461 → 12,423 |
+| St Kilda Road | medium | 780 × 1688 | 1.81 | 2.17 (+20%) | 1.89 (+4%) | 0.15 | 0.51 | 0.19 | 10,630 → 15,489 |
+| St Kilda Road | high | 780 × 1688 | 1.92 | 2.39 (+25%) | 2.00 (+5%) | 0.15 | 0.71 | 0.29 | 13,008 → 18,927 |
+| Royal Park | mini | 585 × 1266 | 0.87 | 0.93 (+7%) | 0.92 (+6%) | 0.00 | 0.05 | 0.02 | 4,499 → 11,161 |
+| Royal Park | low | 585 × 1266 | 0.97 | 1.30 (+34%) | 1.12 (+16%) | 0.02 | 0.33 | 0.16 | 5,357 → 13,423 |
+| Royal Park | medium | 780 × 1688 | 1.87 | 2.17 (+16%) | 1.87 (0%) | 0.36 | 0.66 | 0.39 | 6,565 → 16,532 |
+| Royal Park | high | 780 × 1688 | 1.98 | 2.46 (+24%) | 1.97 (−1%) | 0.41 | 0.97 | 0.47 | 7,926 → 19,922 |
+| Melbourne, far | mini | 585 × 1266 | 1.26 | 1.35 (+7%) | 1.38 (+9%) | 0.00 | 0.05 | 0.03 | 1,981 → 2,895 |
+| Melbourne, far | low | 585 × 1266 | 1.74 | 1.76 (+1%) | 1.70 (−2%) | 0.05 | 0.06 | 0.05 | 4,048 → 6,682 |
+| Melbourne, far | medium | 780 × 1688 | 3.42 | 3.37 (−2%) | 3.34 (−2%) | 0.26 | 0.21 | 0.17 | 7,196 → 12,740 |
+| Melbourne, far | high | 780 × 1688 | 4.03 | 4.15 (+3%) | 3.92 (−2%) | 0.54 | 0.56 | 0.33 | 14,443 → 27,779 |
+
+At the views people look at (Hyde Park, St Kilda Road, Royal Park) the new tiles cost 0–19% more than the old on the
+laptop's window and 2–34% more on the phone's, the most at a phone's medium and high, where its frame is the GPU's work.
+Indexed, they cost within 4% of the old on the laptop's window but for Hyde Park at mini (+13%), and within 7% on the
+phone's but for St Kilda Road and Royal Park at low (+16–18%, 0.15–0.2 ms, in a frame this Mac's CPU sets: below). The
+trees' share falls back to near the old tiles' at every view and tier. The far views barely change: there a few thousand
+trees take at most a few tenths of a millisecond, and the differences are within the runs' noise. An earlier pair of
+runs, old tiles against new only, at a quieter hour, agreed (medians): on the laptop's window +6–14% at Hyde Park and
+Royal Park, −5 to +7% at St Kilda Road, −2 to +3% far away; on the phone's, +8–35% at medium and high near by, at most
+7% at mini and low.
+
+**Where the cost goes.** Each suspect was switched off in turn in the new tiles' page, and the trees' share measured
+again (laptop's window; on a busier machine than the tables above, so the absolute figures run higher; the fastest
+tenth):
+
+| view | tier | trees drawn | as drawn | fragments discarded at once | no crown widths | every tree on row 0, Boston's | no gum gaps | at most 5,200 a tile | the mesh indexed |
+|---|---|---|---|---|---|---|---|---|---|
+| Hyde Park | high | 17,837 | 0.96 | 0.33 | 0.99 | 0.76 | 0.75 | 1.00 | 0.61 |
+| Hyde Park | low | 11,232 | 0.61 | 0.35 | 0.46 | 0.34 | 0.50 | 0.50 | 0.25 |
+| Harbour, far | high | 30,314 | 0.80 | 0.46 | 0.51 | 0.42 | 0.73 | 0.56 | 0.44 |
+| Harbour, far | low | 7,433 | 0.30 | 0.16 | 0.02 | 0.00 | 0.00 | 0.08 | 0.07 |
+| St Kilda Road | high | 21,630 | 0.88 | 0.33 | 0.69 | 0.47 | 0.93 | 0.79 | 0.51 |
+| St Kilda Road | low | 13,697 | 0.54 | 0.39 | 0.36 | 0.25 | 0.42 | 0.42 | 0.20 |
+| Royal Park | high | 27,389 | 1.20 | 0.70 | 0.91 | 0.87 | 1.15 | 0.81 | 0.85 |
+| Royal Park | low | 18,633 | 0.79 | 0.59 | 0.71 | 0.47 | 0.81 | 0.47 | 0.50 |
+
+- *Vertices, not pixels.* With every tree fragment thrown away at its start, so that little but the vertices is left, a
+  third to three quarters of the trees' share remains. The pixel sweep says the same from the other side: at Hyde Park,
+  high, the new tiles' trees cost a fixed 0.35 ms plus 0.04 ms for every million pixels; the old tiles' 0.09 ms plus
+  0.04. At Royal Park, the new tiles' trees cost a fixed 0.76 ms and nothing measurable for each million pixels; the old
+  tiles' 0.07 ms and 0.09. What grew is the fixed part, the vertices of two to three times as many trees; what each
+  pixel costs did not.
+- *The crowns' widths:* drawing every council tree at the size its height gives instead of its measured width saves 0 to
+  0.3 ms, about what these runs vary by. Council trees at their true widths, up to 35 m across, do not overdraw more
+  than the scatter did: their crowns are no wider on the whole (above).
+- *The texel reads:* sending every tree to row 0 of the trait texture, so that all read the same texels and all look
+  like Boston's tree, saves 0.2–0.4 ms. The reads are the species path itself, five a vertex, so they are part of the
+  vertex cost, and the indexed mesh cuts them with the rest.
+- *The gaps' `discard`:* nothing measurable. It acts only nearer than 0.15 m a pixel.
+- *The count:* holding each tile to 5,200 trees saves what the trees removed would have cost, no more; it would cut
+  council trees out of the parks, so it is no remedy.
+- *Picking:* 0.004–0.23 ms of the CPU's time once a click (0.31 ms at a phone's size), against 0.006–0.12 ms on the old
+  tiles. Nothing a frame.
+- *The CPU:* with Chrome's CPU slowed fourfold, a phone-sized frame took 1.7–2.9 ms with old and new tiles alike, and
+  the trees' share stayed within the runs' noise (−0.2 to +0.3 ms). The page's own work for a tree each frame is a count
+  per tile, not per tree.
+
+**The remedy: the tree's mesh indexed** (`web/src/engine/trees.ts`, `tiles.ts`). three's icosahedron lists every corner
+again in each face that meets there, bit for bit, and the old mesh copied that: 240 vertices for the near crown and 30
+for its trunk, 60 for the far tree, every one of them through the vertex shader, which is where a tree's cost lies. The
+mesh now keeps each distinct corner once with an index over them: 42 and 12 for the near tree, 12 for the far one, the
+same 90 and 20 triangles in the same order. Every value the vertex shader computes comes from the position and the
+tree's instance data, so a shared corner gives the same result in every face. The trunk is still told apart by
+`gl_VertexID`, which in an indexed draw is the index, so its test now starts at vertex 42, not 240.
+
+It draws the same pixels. In one page, with the clock and random numbers held, each view was drawn with the indexed
+mesh, then with the old flat mesh and the old trunk test, then indexed again: Hyde Park from 650 m and 160 m and the
+harbour from 4.3 km, Royal Park, St Kilda Road from 160 m and Melbourne from 4.2 km, at high and at mini, 2880 × 1800
+and 2160 × 1350 pixels. Ten of the twelve frames were identical to the bit. In the other two, at Royal Park, the page
+itself did not repeat exactly (7 and 60 pixels differed by at most 3 levels in 255 between two draws of the same mesh),
+and the old mesh against the new differed by as little (2 and 75 pixels, at most 3 levels). As a control the comparison
+must catch, the flat mesh under the new trunk test changed from 16,000 pixels (Melbourne from 4.2 km at mini, where
+trees are specks) to 3.4 million. A test in `tests/trees.test.ts` checks that the indexed mesh expands to the old one's
+triangles exactly.
+
+What it saves is in the tables above: 0.1–0.5 ms of this Mac's frame at the views near by, a third to a half of the new
+tiles' trees, at every tier but a phone's mini and low, where this Mac's GPU does not set the frame. The shadow map,
+which draws the near trees again every 24th frame, gains the same way, and is inside those timings. Nothing else
+changes: the instance data, the draw calls and the triangles are as they were.
+
+**Stand-ins for a weaker device, and what each does and does not show.**
+
+- *A phone's window* (390 × 844 CSS pixels at 3×, touch). It shows what the page asks of a phone: its starting tier, the
+  internal size at each tier (585 × 1266 at mini and low, 780 × 1688 at medium and high), and how many trees it draws
+  (in the tables above). Timed on this Mac it shows little more: at mini and low a frame takes 0.9–1.8 ms with old tiles
+  and new, the trees' share at most 0.4 ms, and the indexed mesh changes little, because at that size this Mac's frame
+  waits mostly on its CPU (the page's own work and Chrome's, turning WebGL into Metal) while the GPU idles. At medium
+  and high the GPU begins to count, and there the new tiles cost 0.1–0.55 ms more than the old, and indexed 0.0–0.2 ms.
+- *Fewer pixels and more* (the same view at 0.1, 1, 4.2 and 9 million internal pixels, capped by each tier's own size).
+  It splits a frame into what grows with pixels and what does not, and so shows that what the new tiles added does not
+  grow with pixels (under "Where the cost goes"). A phone's smaller screen will not shrink the trees' cost; only fewer
+  trees or cheaper ones will.
+- *A smaller GPU, by ratio.* No setting slows this Mac's GPU. An iPhone's GPU is the same design with 4 to 6 cores
+  against 64, at much the same clock, and 34–51 GB/s of memory bandwidth against 800: 10–16 times narrower, 16–24 where
+  memory is the limit, and it slows further when it warms. Multiplying this Mac's GPU time by that gives an estimate,
+  and is said as one below. For frames as short as these it errs high, since work this small does not fill 64 cores. No
+  ratio here is trusted for Android phones, whose GPUs are of other designs.
+- *A phone's CPU* (Chrome's CPU throttle at 4×, its "mid-tier mobile"). It slows the page's main thread, not the GPU or
+  Chrome's GPU process. A phone-sized frame then took 1.7–2.9 ms, the same with old tiles and new, and the trees' share
+  stayed within the noise: the page's own work per frame is not where a phone will struggle.
+- *Software rendering* (SwiftShader, Chrome's CPU rasteriser, which the page normally refuses and shows a film for), at
+  a phone's window and mini. A device far slower than any phone: 355 ms a frame on Sydney's old tiles and 416 on the new
+  at Hyde Park, 370 and 436 at Royal Park, the trees 53 → 112 and 107 → 189 ms, the same per tree as before. The indexed
+  mesh saved 0 and 24% of the trees' share in the two views, with too few runs to say which is nearer. Its proportions
+  are a CPU's, where pixels cost more than vertices, not a phone GPU's.
+
+**How the governor decides** (`Engine.adapt`, every half second, from the frame interval alone). A half second averaging
+over 20 ms is slow, over 45 ms twice slow, under 17.6 ms fast. Five slow marks take 0.1 off the render scale, down to
+the tier's floor (high 0.72, medium 0.70, low 0.65, mini 0.55). A whole tier goes only at the floor, when frames still
+take over 36 ms, on the third such step, and the tier it left becomes the ceiling. Going back up takes 24 fast half
+seconds in a row, 12 s: the scale first, then a tier, never above the ceiling. Nothing is judged while more than six
+tiles are still loading, or for 2.5 s after a change. A phone starts at `low` when it reports an Apple GPU, or an Adreno
+730 or newer, Immortalis or Xclipse with 6 GB; any other phone starts at `mini`.
+
+**Which tier it settles on, and how soon** (the page's own loop for 75 s from a fresh load, frames unthrottled unless
+said):
+
+| case | old tiles | new tiles |
+|---|---|---|
+| laptop's window, Sydney, Hyde Park | high from the start, scale 1, 3.3 ms | high from the start, scale 1; frames from 3.3 ms to 25 over 70 s, and the scale to 0.8 at 72 s |
+| laptop's window, Melbourne, Royal Park | high; the scale to 0.72 by 18 s and back to 0.82 at 39 s, while frames went from 42 ms to 9 | high from the start, scale 1, frames from 22 ms to 5.5 |
+| phone's window, Sydney, Hyde Park | mini at the start, low at 14 s, medium at 28, high at 42, scale 1; 2.3 ms | the same steps; 2.9 ms |
+| phone's window, Melbourne, Royal Park | the same steps; 2.3 ms | the same steps; 3.4 ms |
+| laptop's window, frames held to 30 a second | high; the scale to its floor, 0.72, by 12 s, and there it stays | the same, to the half second |
+| laptop's window, frames held to 4 a second | down a tier every 14 s, through every scale step: mini at 45 s | the same, to the half second |
+| software rendering, phone's window | — | mini; the scale to its floor, 0.55, by 19–26 s; 4–5 fps |
+
+On this Mac the tiles make no difference to the tier: the laptop's window settles at high at once, and the phone's
+climbs from mini (this Mac does not report a phone's GPU) to high in 42 s, a tier each 14 s, with old tiles and new
+alike. The two laptop traces whose frames drifted, by a factor of three to seven over a minute with nothing loading,
+drifted with the machine's own background work, which this design cannot keep out. Each drift ran across two traces in a
+row, rising through one browser and falling through the next, and the new tiles' trace happened to fall in the rising
+half both times it was run. Old and new pages of one browser taking turns, ten seconds each for three minutes, settled
+it: 5.7–6.8 ms and 6.3–7.4 ms, moving together as macOS's photo analysis came and went, with the pages' GPU memory and
+heap unchanged. The new tiles do not slow a page over time.
+
+Two things in the governor showed up that have nothing to do with trees, and are the orchestrating session's to weigh:
+
+- **A browser that holds frames to 30 a second costs sharpness for nothing.** At 30 frames a second every half second
+  reads slow (33 ms a frame against the 20 ms line), so the scale falls to its floor in 12 s, and the frames come no
+  faster, since the cap, not the work, sets them. The tier survives only because the frames stay under the 36 ms line
+  (35.7 ms in this trace, whose cap adds a little of its own); a few late frames would take the tier too. Safari is
+  reported to hold pages to 30 frames a second in Low Power Mode; that was not checked here.
+- **A short spell of throttled frames lowers the ceiling for the whole visit.** At 4 frames a second (what a browser
+  gives a window it is not showing but has not marked hidden) the page fell from high to mini in 45 s, and every tier it
+  fell through became the ceiling, which nothing but a reload or the Settings drawer raises. The page stops judging
+  while `document.hidden`, so a hidden tab is safe; a pane or window whose frames are throttled without the page being
+  told it is hidden is not, and comes back at mini, looking like a weak device's page.
+
+**What a person on an ordinary phone should expect.** An estimate, from this Mac's GPU scaled to a phone's by the ratio
+above; the only measurement that settles it is a phone's own (the last point).
+
+- *An iPhone* (Safari reports "Apple GPU") starts at `low`: 585 × 1266 pixels drawn and scaled up to its screen, 2×
+  antialiasing, no ambient occlusion, no reflections. There this Mac takes 1.0–1.8 ms a frame, much of it CPU, the
+  page's and Chrome's, so 10–16 times that, 10–29 ms, is the most an iPhone's GPU could need; the part that grows with
+  pixels, 0.2–0.35 ms here, comes to 2–6 ms there (up to 8 if memory is the limit). An iPhone most likely holds 60 fps
+  at low; the estimate cannot rule out frames over 16.7 ms at the busiest views.
+- *Its trees at low.* Their cost does not shrink with the screen, so this Mac's GPU time for them is read from the
+  laptop's window and the pixel sweep, by the number drawn. At Royal Park, the densest view, that is 0.3–0.6 ms with the
+  mesh as it was, 0.2–0.35 ms indexed and 0.1–0.3 ms for the old tiles' trees: roughly 3–10, 2–6 and 1–5 ms of an
+  iPhone's frame. At Hyde Park and St Kilda Road, about half that.
+- *If it holds 60 fps at low it tries medium after 12 s, then high*: 780 × 1688, 4× antialiasing, ambient occlusion and
+  reflections. There this Mac takes 1.3–2.8 ms a frame at the views near by, most of it GPU: perhaps 5–25 ms on an
+  iPhone, so this Mac cannot say whether it holds 60 fps there. If not, the governor lowers the render scale toward 0.7,
+  which softens the picture, and keeps the tier unless frames pass 36 ms. At medium and high the new tiles' trees added
+  0.1–0.6 ms to this Mac's frame with the mesh as it was, 1–10 ms of an iPhone's, enough to decide whether it stays at
+  60 fps; indexed, 0.0–0.2 ms, 0–3 ms of an iPhone's.
+- *An Android phone* starts at `mini` unless it reports an Adreno 730 or newer, an Immortalis or an Xclipse, with 6 GB:
+  the same 585 × 1266 without antialiasing, a shorter reach of detailed tiles, and three fifths of a tile's trees.
+  There, on this Mac, the trees' share was 0.0–0.3 ms in every view, old tiles and new. No ratio here is trusted for
+  Android GPUs, which are of other designs; this says only that the trees are a small part of what the page asks of one.
+- *In short:* with the mesh as it was, the new tiles would cost an iPhone a few milliseconds a frame more at the parks
+  and the council streets at low, and at medium and high enough to decide whether it keeps 60 fps. With the mesh
+  indexed, as on this branch, they cost about what the old tiles did. The live sites draw the unindexed mesh until this
+  branch is merged and deployed.
+- *To settle it:* open Royal Park (`#-1500,-2500,900,340,40`) on a phone, leave it untouched for two minutes, and read
+  the small grey line in the Settings drawer that names the GPU: the tier and whether it is automatic, the size drawn
+  against the screen's, and the frame rate. Two minutes give the governor time to make all its steps.
 
 ## Where the contract bends, and why
 
@@ -434,4 +722,8 @@ queries around one render of the scene):
   without a row from the city's mix; Sydney's `any` list (its street trees) then serves streets and anywhere the bake found
   no land use, its `park` and `bush` lists the rest. Melbourne gives `any` and `bush` only. Neither live city's `meta.json`
   has `trees`, so neither asks for `trees.json`; a rebake with a hook writes both.
+- **The frame's cost** with the new tiles, and the indexed tree mesh that takes it back, are under "What the trees cost to
+  draw". Measure with runs of frames closed by a readback, never this Mac's GPU timer. Two findings there are about the
+  governor, not trees, and wait on the orchestrating session: a browser capped at 30 fps loses sharpness for nothing, and
+  a spell of throttled frames lowers the tier's ceiling for the rest of the visit.
 - `.claude/launch.json` in this worktree (two vite configs on ports 8812–8813) is local and not committed.

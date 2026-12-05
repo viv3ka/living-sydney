@@ -65,7 +65,8 @@ Metal drivers and cost a factor of ten. Normals come from screen-space derivativ
   (integer bit tests, since floating-point powers of two are not exact on every GPU). All far terrain and skyline is fetched in the background after the first
   view, so no flight outruns the ground. Mid and far building tiles carry the real, vertex-clustered form of every tower, so the
   skyline never collapses to boxes. LRU eviction under a byte budget.
-- **trees**: instanced, one crown mesh and a trunk, two levels of detail. A tree with a trait row (its taxon's, or one the city's
+- **trees**: instanced, one crown mesh and a trunk, two levels of detail, each mesh indexed so the vertex shader runs once a
+  corner, not once in every face that meets there (`docs/natural-world/handoff-trees-mechanism.md`, what the trees cost). A tree with a trait row (its taxon's, or one the city's
   default mix gives it by where it stands, `season.mix` in `shared/cities/<id>.json`) is drawn from that row: crown form, leaf,
   bark, the months it stands bare or, semi-deciduous, only thins, flowers and turns, read from a small texture the page fills from the date (`species.ts`). A
   city with no `season` draws every tree as Boston's always were: deciduous on one northern curve but a hashed seventh of
