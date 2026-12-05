@@ -544,7 +544,7 @@ def fit_check(fit_i, trees, h, gen, usfs, vh, seed=20261205):
 
 
 def TREES(geo, bounds):
-    """The tree contract's hook (tools/bake/trees.py): lon, lat, h (m), crown (m across, or NaN), name (accepted botanical
+    """The tree contract's hook (tools/bake/tree_hook.py): lon, lat, h (m), crown (m across, or NaN), name (accepted botanical
     name, or ''), common, basis (2, observed), src (an index into TREE_SOURCES, from 0) and hsrc (how the height is known: 0
     the council's own, 1 Vicmap's measurement of the tree, 2 estimated) for every council tree inside `bounds` (south, west,
     north, east). Heights are got over the whole map first, so a box bakes the trees it holds as the whole city would."""

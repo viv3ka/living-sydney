@@ -74,10 +74,13 @@ def tree_tile(a, b):
     la, lb = sa.get('l'), sb.get('l')
     lights = (la is None and lb is None) or (la is not None and lb is not None and np.array_equal(la, lb))
     ta = sa.get('t', np.zeros((0, 4), 'i2')).reshape(-1, 4); tb = sb.get('t', np.zeros((0, 4), 'i2')).reshape(-1, 4)
-    q = sb.get('q', np.zeros(len(tb), 'u2')); own = (q & 4095) > 0
+    q = sb.get('q', np.zeros(len(tb), 'u2')).astype('i8'); own = (q & 1023) > 0   # bits 0-9 source, 10-11 hsrc (tree_hook.py)
     old = collections.Counter(map(bytes, ta)); placed = collections.Counter(map(bytes, tb[~own]))
+    hs = (q[own] >> 10) & 3
     return dict(lights_same=lights, old=len(ta), new=len(tb), city=int(own.sum()), placed=int((~own).sum()),
-                placed_were_there=not (placed - old), dropped=sum((old - placed).values()))
+                placed_were_there=not (placed - old), dropped=sum((old - placed).values()),
+                city_hsrc0=int((hs == 0).sum()), city_hsrc1=int((hs == 1).sum()), city_hsrc2=int((hs == 2).sum()),
+                over=int(len(tb) >= 5200))
 
 
 def files(src):
@@ -104,7 +107,8 @@ def main(old_src, new_src, report=None):
             r = tree_tile(a, b)
             if not r['lights_same']: out['t: street lights changed'].append(n)
             if not r['placed_were_there']: out['t: a placed tree that was not there before'].append(n)
-            trees.update(tiles=1, old=r['old'], new=r['new'], city=r['city'], placed=r['placed'], dropped=r['dropped'])
+            trees.update(tiles=1, **{k: v for k, v in r.items() if not isinstance(v, bool)})
+            if r['over']: out['t: at the cap'].append(n)
             out['t: same bytes' if a == b else 't: changed' if a and b else 't: new' if b else 't: gone'].append(n)
             continue
         if a == b: out[f'{top}: same bytes'].append(n); continue

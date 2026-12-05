@@ -15,4 +15,4 @@ m = rasterize([(g if g.is_valid else g.buffer(0), 1) for g in oc], out_shape=(h,
 d = ndimage.distance_transform_edt(m) * R; d = ndimage.gaussian_filter(d, 1.0)
 a = np.clip(np.sqrt(d / 2600) * 255 if False else d / 1800 * 255, 0, 255).astype('u1')
 head = struct.pack('<6f', x0, -n1, w * R, h * R, w, h)
-open(OUT + '/shore.bin.gz', 'wb').write(gzip.compress(head + a.tobytes(), 6)); print(w, h, m.mean())
+open(OUT + '/shore.bin.gz', 'wb').write(gzip.compress(head + a.tobytes(), 6, mtime=0)); print(w, h, m.mean())
