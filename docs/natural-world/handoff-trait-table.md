@@ -760,13 +760,13 @@ palettes measured the same way. The page finds the new values without a rebake.
 
 1. **Measured from its own photographs**, where at least three serve: `src.foliage` begins "Measured", names each
    photograph (file, licence, author, date, crop, its colour) and the spread between them, and gives the flora's words
-   beside the measurement, saying whether they agree. 17 species rows.
+   beside the measurement, saying whether they agree. 24 species rows.
 2. **Else the flora's words, through the palette of the row's group** (below): `src.foliage` begins with the words.
-   61 species rows.
-3. **A genus row** takes the weighted middle of its species rows' colours (below). 25 genus rows, 8
+   59 species rows.
+3. **A genus row** takes the weighted middle of its species rows' colours (below). 29 genus rows, 12
    of which had no foliage before (they used to need their species rows to share one colour exactly).
-4. **Else null**: no flora gives a leaf colour and fewer than three photographs serve. 75 species rows and
-   56 genus rows.
+4. **Else null**: no flora gives a leaf colour and fewer than three photographs serve. 70 species rows and
+   52 genus rows.
 
 Every foliage colour in the table changed. The words' colours are lighter and greyer than before, and the eucalypts'
 greyer and more olive than the other trees'.
@@ -803,8 +803,8 @@ leaf dimmed, the rest grey). All are CC0, CC BY or public domain, each licence r
 - **Eucalypt crowns in daylight are olive-grey, not blue-green.** The 36 photographs of 18 eucalypts
   (Eucalyptus, Corymbia, Angophora) have a median hue of 69° (61–82°), saturation 0.10 (0.09–0.13) and lightness 0.49 (0.43–0.57)
   (quartiles in brackets). Five of them are bluer than hue 100°, and two bluer than 120°; a blue-green such
-  as the old palette's "blue-green" is about 160°. The other trees' 49 photographs of 23 taxa are a little
-  greener and more saturated: hue 82° (74–90°), saturation 0.18 (0.12–0.21), lightness 0.52 (0.46–0.57).
+  as the old palette's "blue-green" is about 160°. The other trees' 106 photographs of 55 taxa are a little
+  greener and more saturated: hue 83° (75–92°), saturation 0.17 (0.12–0.22), lightness 0.51 (0.46–0.57).
 - **Where a eucalypt does read blue-green, the sky lights it.** I looked again at the bluest: the swamp mahogany's three
   frames of one tree in Chermside, under a clear sky with its crown out of the sun (hue 126–141°; they count as one
   photograph), and two of the bangalay's, a crown on Maui and a stand in New Zealand, both against a clear blue sky (hue
@@ -812,15 +812,15 @@ leaf dimmed, the rest grey). All are CC0, CC BY or public domain, each licence r
   real, but it is a crown lit by a blue sky more than the colour of its leaves in sun; it varies with the weather, as
   the spread below shows.
 - **The shaded half of a crown is darker, not bluer.** Taking every leaf pixel instead of the brighter half moves the
-  hue by -0.1° (the mean over 104 photographs), the saturation by -0.007 and the lightness by -0.11. The
+  hue by +0.2° (the mean over 162 photographs), the saturation by -0.010 and the lightness by -0.11. The
   blue does not hide in a crown's shade within one photograph; it comes with the light of the day.
 - **Much lighter and greyer than the old palette.** The old "green", `#4b6b2f`, has saturation 0.39 and lightness 0.30;
   the eucalypts' photographs, 0.10 and 0.49. The page's default for a row with no foliage, `#5d7040` (saturation 0.27,
-  lightness 0.35), is darker and more saturated than 96 of the 104 photographs.
+  lightness 0.35), is darker and more saturated than 150 of the 162 photographs.
 
 ### Where the floras' words and the photographs disagree
 
-Of the 14 measured rows whose flora also gives a colour, 6 disagree by `rules.json`'s
+Of the 16 measured rows whose flora also gives a colour, 8 disagree by `rules.json`'s
 `foliage_photo.agree`: hue more than 25° apart where both saturations are 0.12 or more (below that, hue is not stable), or
 saturation or lightness more than 0.1 apart. Each keeps the measurement, and its `src.foliage` cites both.
 
@@ -830,8 +830,10 @@ saturation or lightness more than 0.1 apart. Each keeps the measurement, and its
 | Banksia integrifolia | 'dark green' `#595f51` | `#899078` | hue -8° (not counted: below saturation 0.12 hue is not stable), saturation +0.02, lightness +0.17 | disagree |
 | Eucalyptus melliodora | 'green, grey' `#969a90` | `#76765c` | hue -24° (not counted: below saturation 0.12 hue is not stable), saturation +0.08, lightness -0.17 | disagree |
 | Olea europaea | 'grey-green' `#a4ad99` | `#81846f` | hue -18° (not counted: below saturation 0.12 hue is not stable), saturation -0.02, lightness -0.16 | disagree |
+| Phoenix canariensis | 'glaucous, green' `#afbdac` | `#7e886d` | hue -27° (not counted: below saturation 0.12 hue is not stable), saturation -0.00, lightness -0.23 | disagree |
 | Pinus radiata | 'green' `#8e9e77` | `#6c835e` | hue +13°, saturation -0.00, lightness -0.10 | disagree |
 | Pittosporum undulatum | 'green' `#8e9e77` | `#a3b680` | hue -4°, saturation +0.10, lightness +0.06 | disagree |
+| Syagrus romanzoffiana | 'dark green' `#6d7b61` | `#949c82` | hue -14° (not counted: below saturation 0.12 hue is not stable), saturation -0.00, lightness +0.13 | disagree |
 | Betula pendula | 'green' `#8e9e77` | `#808c66` | hue -6°, saturation -0.01, lightness -0.07 | agree |
 | Brachychiton populneus | 'green' `#8e9e77` | `#96a475` | hue -7°, saturation +0.04, lightness +0.01 | agree |
 | Corymbia citriodora | 'green' `#7a806b` | `#6b7159` | hue -2° (not counted: below saturation 0.12 hue is not stable), saturation +0.03, lightness -0.06 | agree |
@@ -845,8 +847,8 @@ A row whose flora says only "green" agrees partly by construction, since its pho
 The other words are the real test, and they mostly fail it in the same way:
 
 - **"Dark green" rows measure lighter, not darker.** The rows whose flora says only "dark green" (or "deep green") and
-  that have any photograph measure, as a middle, in the sclerophyll group `#929a79`, lightness 0.54, from 4 rows (Acacia melanoxylon #919f6b (3), Banksia integrifolia #899078 (3), Corymbia ficifolia #939676 (2), Eucalyptus cladocalyx #98a17e (2)), against the group's "green", `#7a806b`, lightness 0.46; in the other group `#93a180`, lightness 0.57, from 3 rows (Livistona australis #91a183 (2), Quercus palustris #96a483 (1), Triadica sebifera #859668 (1)), against the group's "green", `#8e9e77`, lightness 0.54.
-- **"Blue-green", "glaucous" and "grey" rows measure olive like the rest**, from one to four photographs each: Eucalyptus crebra ('green, grey-green': 1 photograph, `#6f6f5c`, hue 60°, saturation 0.09, lightness 0.40); Eucalyptus mannifera ('blue-green, grey-green': 2 photographs, `#8b9683`, hue 95°, saturation 0.08, lightness 0.55); Eucalyptus melliodora ('green, grey': 4 photographs, `#76765c`, hue 60°, saturation 0.12, lightness 0.41); Eucalyptus polyanthemos ('grey, glaucous': 2 photographs, `#97a086`, hue 81°, saturation 0.12, lightness 0.58); Olea europaea ('grey-green': 3 photographs, `#81846f`, hue 69°, saturation 0.09, lightness 0.48).
+  that have any photograph measure, as a middle, in the sclerophyll group `#929a79`, lightness 0.54, from 4 rows (Acacia melanoxylon #919f6b (3), Banksia integrifolia #899078 (3), Corymbia ficifolia #939676 (2), Eucalyptus cladocalyx #98a17e (2)), against the group's "green", `#7a806b`, lightness 0.46; in the other group `#8e9978`, lightness 0.54, from 8 rows (Archontophoenix alexandrae #66724f (1), Archontophoenix cunninghamiana #7d8a6c (1), Hesperocyparis macrocarpa #565b47 (1), Lagunaria patersonia #adb683 (1), Livistona australis #91a183 (2), Quercus palustris #96a483 (1), Syagrus romanzoffiana #949c82 (3), Triadica sebifera #859668 (1)), against the group's "green", `#8e9e77`, lightness 0.54.
+- **"Blue-green", "glaucous" and "grey" rows measure olive like the rest**, from one to four photographs each: Eucalyptus crebra ('green, grey-green': 1 photograph, `#6f6f5c`, hue 60°, saturation 0.09, lightness 0.40); Eucalyptus mannifera ('blue-green, grey-green': 2 photographs, `#8b9683`, hue 95°, saturation 0.08, lightness 0.55); Eucalyptus melliodora ('green, grey': 4 photographs, `#76765c`, hue 60°, saturation 0.12, lightness 0.41); Eucalyptus polyanthemos ('grey, glaucous': 2 photographs, `#97a086`, hue 81°, saturation 0.12, lightness 0.58); Olea europaea ('grey-green': 3 photographs, `#81846f`, hue 69°, saturation 0.09, lightness 0.48); Phoenix canariensis ('glaucous, green': 4 photographs, `#7e886d`, hue 82°, saturation 0.11, lightness 0.48).
   A flora describes a leaf in the hand, often its wax; a photograph, a crown in daylight.
 
 So the words separate taxa more than the photographs do. A row read from "dark green" is 13 points of CIELAB lightness
@@ -856,8 +858,8 @@ photographs are too few to replace them (item 3, below).
 
 ### How good the measure is
 
-- **Between photographs of one taxon.** Over the 17 taxa with three photographs or more, a taxon's photographs
-  span a median 17° of hue, 0.09 of saturation and 0.12 of lightness: as much as the eucalypts' photographs
+- **Between photographs of one taxon.** Over the 24 taxa with three photographs or more, a taxon's photographs
+  span a median 18° of hue, 0.07 of saturation and 0.11 of lightness: as much as the eucalypts' photographs
   differ from the other trees' (above). The middle of three to five photographs is good to perhaps a third of that,
   ±6° of hue and ±0.04 of lightness, so a measured row that differs from its group's "green" by less is not
   shown to differ.
@@ -866,27 +868,28 @@ photographs are too few to replace them (item 3, below).
   37°), and by 12° where the colour's saturation is under 0.12, against 8° above it. Hue is the
   least certain of the three, and least of all for the greyest crowns, which are the eucalypts. Saturation and lightness
   barely move (saturation by a median 0.01, lightness by 0.01).
-- **Exposure.** A third of a stop either way moves lightness by a median 0.03 (at most 0.14).
+- **Exposure.** A third of a stop either way moves lightness by a median 0.03 (at most 0.27).
 - **The lit half.** Taking the brightest 30% or 70% of the leaf pixels instead of 50% moves lightness by -0.05 and +0.07, and
   every leaf pixel by -0.11; hue hardly moves. The table's lightness is that of the sunny side of a crown, as T asked.
 - **Season.** Two deciduous rows are measured, the English oak (five photographs) and the silver birch (three). Their
-  photographs, and those of the deciduous rows with too few, were taken in full leaf: June to early September in the north, late November to February in the
-  south, where the file gives a date and a place. Five do not, and were judged by the crown: the pin oak, the Dutch elm
-  and the Chinese elm (a year and no month), the false acacia (only the date it was uploaded) and the Chinese tallow
-  (April, no place). The evergreens' photographs come from every
+  photographs, and those of the deciduous rows with too few, were taken in full leaf: June to mid-September in the
+  north (the latest, a ginkgo on 13 September, with no yellowing), late November to February in the south, where the
+  file gives a date and a place. Six do not, and were judged by the crown: the pin oak, the Dutch elm, the Chinese elm
+  and one of the oriental plane's (a year and no month), the false acacia (only the date it was uploaded) and the
+  Chinese tallow (April, no place). The evergreens' photographs come from every
   month, too few a taxon to say whether the season moves their colour. Flush and flowering, which do move it, were left
   out by eye.
 - **Light.** Clear sky against overcast moves the colour more than white balance does (the bangalay, above). The table
   does not record each photograph's light, only its file, licence, author, date, crop and colour; a taxon's colour is the
   middle of whatever light its photographs had.
-- **Too few photographs.** 34 taxa have one or two photographs, too few to give a row its own colour (listed in
+- **Too few photographs.** 60 taxa have one or two photographs, too few to give a row its own colour (listed in
   `build.py`'s report, with their colours); their photographs still set their group's "green". Of the 30 commonest taxa,
   15 species have no photograph that serves: *Eucalyptus piperita*, *Corymbia gummifera*, *Lophostemon confertus*, *Angophora costata*, *Eucalyptus punctata*, *Pyrus calleryana*, *Angophora bakeri*, *Eucalyptus leucoxylon*, *Tristaniopsis laurina*, *Eucalyptus fibrosa*, *Corymbia maculata*, *Eucalyptus moluccana*, *Eucalyptus globoidea*, *Melia azedarach*, *Eucalyptus eugenioides*. Most have very few open photographs at all. Of
   the 127 files in the grey box's Commons categories and its name's search, none is CC0, CC BY or public domain, whole
   (no part named in its title) and 800 pixels wide; of the brush box's 111, two (both botanical plates); of the spotted
   gum's 109, seven; of the Sydney peppermint's 30, two (drawings). Where I counted licences, ShareAlike was most of what
-  was left out: 217 of the broad-leaved paperbark's 268 photographs are CC BY-SA, 62 of the kurrajong's 80 and 362 of the
-  silver birch's 496. But for the black wattle and the swamp oak the open ones are most (244 of 279, and 111 of 142),
+  was left out: 217 of the broad-leaved paperbark's 268 photographs are CC BY-SA, 196 of the oriental plane's 260, 174 of the
+  sweetgum's 261 and 324 of the tulip tree's 438. But for the black wattle and the swamp oak the open ones are most (244 of 279, and 111 of 142),
   and still few show a crown in leaf from outside it: most are close-ups, views from beneath, or crowns in flower.
 
 ### The palettes of words (item 3)
@@ -938,11 +941,13 @@ the genus is common by (its trees in the City of Sydney and Melbourne's ten coun
 counting alike where both apply, and the rows with a colour must cover half of each, as for the other columns. `src`
 names each species row, its colour, its weight and whether it was measured or read from words.
 
-25 genus rows have a foliage colour, 8 of them for the first time.
+29 genus rows have a foliage colour, 12 of them for the first time.
 
 | Genus | Foliage | Hue, saturation, lightness | Weight measured | Species rows |
 |---|---|---|---|---|
 | Acacia | `#7a816d` | hue 81°, saturation 0.08, lightness 0.47 | 14% | 8 |
+| Agathis | `#89946c` | hue 77°, saturation 0.16, lightness 0.50 | 100% | 1 |
+| Agonis | `#a0aa82` | hue 75°, saturation 0.19, lightness 0.59 | 100% | 1 |
 | Archontophoenix | `#6d7b61` | hue 92°, saturation 0.12, lightness 0.43 | 0% | 2 |
 | Banksia | `#7c836d` | hue 79°, saturation 0.09, lightness 0.47 | 39% | 3 |
 | Betula | `#808c66` | hue 79°, saturation 0.16, lightness 0.47 | 100% | 1 |
@@ -954,15 +959,17 @@ names each species row, its colour, its weight and whether it was measured or re
 | Hesperocyparis | `#6d7b61` | hue 92°, saturation 0.12, lightness 0.43 | 0% | 1 |
 | Lagunaria | `#6d7b61` | hue 92°, saturation 0.12, lightness 0.43 | 0% | 1 |
 | Livistona | `#6d7b61` | hue 92°, saturation 0.12, lightness 0.43 | 0% | 1 |
+| Magnolia | `#828a63` | hue 72°, saturation 0.16, lightness 0.46 | 100% | 1 |
 | Olea | `#81846f` | hue 69°, saturation 0.09, lightness 0.48 | 100% | 1 |
-| Phoenix | `#afbdac` | hue 109°, saturation 0.11, lightness 0.71 | 0% | 1 |
+| Phoenix | `#7e886d` | hue 82°, saturation 0.11, lightness 0.48 | 100% | 1 |
 | Pinus | `#6c835e` | hue 97°, saturation 0.16, lightness 0.44 | 100% | 1 |
 | Pittosporum | `#a3b680` | hue 81°, saturation 0.27, lightness 0.61 | 100% | 1 |
 | Prunus | `#8e9e77` | hue 85°, saturation 0.17, lightness 0.54 | 0% | 1 |
 | Quercus | `#788765` | hue 86°, saturation 0.14, lightness 0.46 | 39% | 2 |
 | Robinia | `#a4b587` | hue 82°, saturation 0.24, lightness 0.62 | 0% | 1 |
+| Schinus | `#7f8b70` | hue 87°, saturation 0.11, lightness 0.49 | 100% | 1 |
 | Stenocarpus | `#9dad74` | hue 77°, saturation 0.26, lightness 0.57 | 100% | 1 |
-| Syagrus | `#6d7b61` | hue 92°, saturation 0.12, lightness 0.43 | 0% | 1 |
+| Syagrus | `#949c82` | hue 78°, saturation 0.12, lightness 0.56 | 100% | 1 |
 | Triadica | `#6d7b61` | hue 92°, saturation 0.12, lightness 0.43 | 0% | 1 |
 | Tristaniopsis | `#595f51` | hue 86°, saturation 0.08, lightness 0.35 | 0% | 1 |
 | Ulmus | `#879773` | hue 87°, saturation 0.15, lightness 0.52 | 0% | 3 |
@@ -1019,10 +1026,10 @@ folder, for looking at before the new colours reach the live cities.
   photographs (hue 120–150°), and its sunlit side olive (see "What the photographs show"). If the page's light gives the
   skylit side of a crown a blue cast, the blue-green would appear where it does in life; the row's colour is the sunlit
   side.
-- **A null foliage is common**: 75 species rows, among them the brush box, the plane, the broad-leaved
+- **A null foliage is common**: 70 species rows, among them the brush box, the plane, the broad-leaved
   paperbark, the smooth-barked apple and the Callery pear. The page draws them with its own default, `#5d7040` (hue
   84°, saturation 0.27, lightness 0.35), which is now darker and more saturated than every measured row and than
-  92 of the 103 rows with a foliage colour. The group's
+  101 of the 112 rows with a foliage colour. The group's
   measured "green" (`build.py`'s report) would be a default of the same kind as the rest; the species row's genus row,
   where it has foliage, another.
 - **`tests/trees.test.ts` fails one assertion** on this table: it expects the river red gum's foliage to draw as
@@ -1032,7 +1039,7 @@ folder, for looking at before the new colours reach the live cities.
 
 - **ShareAlike photographs.** For many of these trees most of Commons' photographs are CC BY-SA, which the request left
   out (counts under "How good the measure is"). Taking them would make more taxa measurable, the broad-leaved paperbark
-  and the kurrajong among them, though by how many I cannot say without vetting them; for the grey box and the brush box
+  and the oriental plane among them, though by how many I cannot say without vetting them; for the grey box and the brush box
   Commons holds few photographs of any licence that show a crown. Whether a colour measured from a photograph is a
   derivative of it is a reading that wants a second opinion; if it is, this is the ShareAlike decision already in the
   plan (decision 8).
@@ -1048,7 +1055,7 @@ folder, for looking at before the new colours reach the live cities.
   (`lab`, `lch`, `from_lch`, `lch_middle`); the report lists the palettes, what the rows saying each other word
   measure, and the taxa with too few photographs. Genus rows no longer take foliage only where their species agree.
 - `rules.json`: `foliage_photo`, with `agree` and `palette`.
-- `photos.json`: 104 foliage photographs of 51 taxa.
+- `photos.json`: 162 foliage photographs of 84 taxa.
 - `tests/trait-table.test.ts`: a measured foliage names at least three open photographs and no SA, NC or ND licence; a
   genus row's is a weighted middle; any other names its palette.
 - **Commons rate-limited the fetching.** Fetching candidates for several taxa at once drew HTTP 429 from the Commons API.
@@ -1330,16 +1337,16 @@ the table's rule: a value only where an allowed source supports it, through a ma
 - **Check by eye.** "Rough" maps to furrowed for Acacia implexa (grey) and Banksia integrifolia (brown). E. robusta and
   E. botryoides are `fibrous`.
 
-### foliage: 78 species, 25 genera
+### foliage: 83 species, 29 genera
 
-- **How it is read.** Since the fifth pass, from photographs of the crown in daylight where at least three serve (17
-  species), else from the floras' leaf-colour words (61), read through the palette of the row's group, sclerophyll or
+- **How it is read.** Since the fifth pass, from photographs of the crown in daylight where at least three serve (24
+  species), else from the floras' leaf-colour words (59), read through the palette of the row's group, sclerophyll or
   other, whose "green" is measured from photographs too (see "Fifth pass"). The words are VicFlora's or Flora of
   Australia's.
 - **Adult leaves.** For the eucalypts I quoted the adult leaves, where a flora describes juvenile and adult leaves apart.
-- **Nulls: 75 species.** No leaf colour in an allowed source and fewer than three photographs.
+- **Nulls: 70 species.** No leaf colour in an allowed source and fewer than three photographs.
 - **Genus rows.** Since the fifth pass, the weighted middle of their species rows' colours where those rows cover half
-  the genus (25 genera); `corymbia`, which lost its foliage in the second pass, has one again.
+  the genus (29 genera); `corymbia`, which lost its foliage in the second pass, has one again.
 
 ## Genus rows
 
@@ -1425,8 +1432,8 @@ colour, and the table already has a height for every species.
    windows differ and the weighted means also differ by at least half a month, with at least 100 flowering annotations
    (flowers) or 15 colour annotations (autumn) in each city.
 5. **Pooled months.** Bare and autumn months come from pooled genera, not from each species, as described above.
-6. **Size.** The file is 722 KB, 85 KB gzipped, because `src` quotes its sources at length; the fifth pass's foliage
-   sources, which cite every photograph and the palette's own rows, added 76 KB. If the page should load less,
+6. **Size.** The file is 731 KB, 87 KB gzipped, because `src` quotes its sources at length; the fifth pass's foliage
+   sources, which cite every photograph and the palette's own rows, added 85 KB. If the page should load less,
    a build step could strip `src` for the client; that is T's call.
 7. **Flowers that do not show.** The contract used to make `flower` null where the flowers do not show from a distance;
    since 5 December it is `{ months, colour }` for any tree a source says flowers, with `show` saying how much. The table
