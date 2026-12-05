@@ -397,7 +397,10 @@ Until S's table is merged, T works from a few rows of its own in the same shape,
 **What a city hands the bake.** A city's rules may give `TREE_SOURCES`, a list of `{ id, name, asof, licence }` whose `id`
 is the registry's, and `TREES`, a function that returns arrays of one length: `lon`, `lat`, `h` (metres, always a number),
 `crown` (metres, or NaN), `name` (the accepted botanical name, or empty), `common`, `basis` and `src` (an index into
-`TREE_SOURCES`). T builds the bake to take exactly this: these trees are placed first and kept ahead of scattered ones
+`TREE_SOURCES`). Since 5 December 2026 it may also return `hsrc`, how each height is known: 0 the source's own measurement
+(a number, or the middle of its class), 1 another survey's measurement of that tree (an aerial LiDAR point), 2 estimated
+(an equation, a fit or a median). Only 43% of Melbourne's council trees have a measured height, and the panel must not
+show an estimate as a measurement. T builds the bake to take exactly this: these trees are placed first and kept ahead of scattered ones
 under a tile's cap, a scattered tree within a few metres of one is dropped, `k` is resolved against the trait table, and
 the lists are written out. The tree step of `tools/bake/bake.py` is T's alone. G and F write the function, in files of
 their own (`tools/bake/cities/melbourne_trees.py`), and touch the city's rules only to name it.
@@ -453,8 +456,16 @@ the same day (`75444d2`) carried three fixes of T's: sourced foliage pulled towa
 `FOLIAGE_PULL`, which Viveka judges on the rebaked Melbourne; no request for `trees.json` in a city whose `meta.json` does
 not say it has one; and the trait table's citations kept out of what the page downloads (343 kB down to 26 kB).
 
-**Waiting on G's tally of taxa**, for S: rows for Melbourne's commonest taxa that have none, and the genus rows of
-deciduous genera (elm, oak, ash, maple, lime, hackberry), which are null today and so stand in leaf in July.
+**Melbourne's council trees.** G's readers are merged (`dd6981a`): 701,880 trees from ten councils, 84.7% named to
+species, 8.2% to genus, 7.1% unnamed; 43% with a measured height. Of the named trees 68% have a trait row of their own,
+22% fall to their genus's, 10% have none. In hand on 5 December: G joins the readers to the bake and looks at a dev box; T
+carries `hsrc` to the panel; S adds rows for every taxon and genus with 2,000 trees or more, and settles the genus rows of
+deciduous genera (elm, oak, ash, maple, lime), which are null today and so stand in leaf in July. Then the full bake, the
+comparison with the pinned city, the pack, the pin and the deploy.
+
+**Vicmap Tree Urban** would put Melbourne's other trees in their true places: 6.84 million measured points in the map
+under CC BY 4.0, ten times the councils' count, with heights and no species (G's assessment, in its handoff). It is one
+download of about 1.6 GB, which is Viveka's to approve, and a piece of its own after the council trees.
 
 Checked means: the handoff read against the diff, the contract kept, typecheck and the tests of both cities passing, and
 what the handoff claims seen again by the orchestrating session.
