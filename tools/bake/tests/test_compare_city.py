@@ -1,5 +1,5 @@
 """compare_city.py on tree tiles written by the bake's own codec: a pool may give the bake's own trees a taxon, a map's
-source, hsrc 2 and basis 1, and nothing else. Standard library, and numpy where a test says so (the codec needs it)."""
+source, hsrc 2 and basis 1, and nothing else; a survey from the air's crowns are counted apart from the councils' trees. Standard library, and numpy where a test says so (the codec needs it)."""
 import os, sys, tempfile, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 try: import numpy as np
@@ -47,6 +47,18 @@ class Pools(unittest.TestCase):
         self.assertTrue(r['placed_same']); self.assertFalse(r['placed_same_but_pools'])
         r = self.run_(tile(self.T, [0, 0, 0, 0, 5], [BUSH, STREET, BUSH, BUSH, COS | BUSH | (2 << 12)], [0, 0, 0, 0, 200]))
         self.assertFalse(r['placed_same_but_pools'])
+
+    def test_from_the_air_beside_a_pool(self):
+        # a crown from the air (source 3, kind "aerial") replaces one of the bake's own; a pool names another
+        import compare_city as cc
+        AIR = 3
+        new = tile(self.T, [7, 0, 9, 0, 5], [BUSH | POOLED, BUSH, AIR | BUSH | (2 << 10), BUSH, COS | BUSH | (2 << 12)], [0, 0, 30, 0, 200])
+        r = cc.tree_tile(self.old(), new, air=((), {AIR}), maps=((), {MAP}))
+        self.assertEqual((r['city'], r['aerial'], r['placed'], r['placed_old'], r['pooled'], r['pooled_marked_wrong']), (1, 1, 3, 4, 1, 0))
+        self.assertFalse(r['placed_same']); self.assertTrue(r['placed_were_there']); self.assertFalse(r['placed_same_but_pools'])
+        # the same tile read without knowing the survey: the crown counts as the city's
+        r = cc.tree_tile(self.old(), new, maps=((), {MAP}))
+        self.assertEqual((r['city'], r['aerial'], r['placed']), (2, 0, 3))
 
 
 if __name__ == '__main__':

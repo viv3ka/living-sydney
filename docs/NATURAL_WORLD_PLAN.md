@@ -419,7 +419,9 @@ bush. T builds both; G and F supply them.
 the air, each with a place, a height and a crown, and no species. `TREES` returns them as it returns any tree, `name`
 empty, `basis` 2, `hsrc` 0. The bake treats them differently in three ways. It applies its own masks to them (roads,
 roofs, rail, water), since a crown found from the air is centred wherever it overhangs. An inventory's tree within 3 m
-replaces one, so a named tree is drawn once. And the panel says the tree was mapped from the air, when, that its species
+replaces one, so a named tree is drawn once; so does one whose trunk stands inside the crown's own radius (to 8 m at
+most) where the crown's height lies between half and one and a half times the tree's, since a crown is often centred off
+its trunk (116,354 of Melbourne's council trees have their nearest Vicmap point 3 to 5 m away). And the panel says the tree was mapped from the air, when, that its species
 is not recorded, and that it is drawn as one of the trees common there; its height is measured. With it a city may give
 `TREE_COVER(geo, bounds)`, where the survey reaches: `{ south, west, north, east, grid }`, the grid a 2-D array of 0 and
 1, rows from north to south and columns from west to east over those bounds. The bake places none of its own trees in a
@@ -432,6 +434,13 @@ grid a 2-D array of pool numbers laid out the same way (0 for none), and `pools`
 cell with a pool takes a taxon from it, drawn by weight with a hash of its position, so that bakes agree; its basis is
 1, estimated, and its source the pool's. Its place and height stay the bake's own, and the panel says neither: "Probably
 a Sydney peppermint, estimated from the State Vegetation Type Map (Sydney Coastal Sandstone Gully Forest); not surveyed."
+The taxon is kept in the tile, though the page could draw it from the pool for a third of the bytes (28 MB against 8.5
+over Sydney): one place says what a tree is, for the drawing and the panel alike.
+
+Built by T on 5 December 2026 and supplied the same night: G fetched Vicmap's layer (6,836,772 points in the map, 593 MB
+over the wire as CSV; 6,699,457 kept between 1 and 81 m) with a cover over 93% of the map's land
+(`docs/natural-world/handoff-vicmap-aerial.md`), and F made 177 pools over 264,852 hectares of Sydney's bush from the
+State Vegetation Type Map and BioNet's plots (`docs/natural-world/handoff-sydney-bush.md`).
 
 ### Wave 3 (in parallel, cut from wave 2 merged)
 

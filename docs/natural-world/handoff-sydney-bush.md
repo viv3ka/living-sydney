@@ -105,6 +105,14 @@ taxon, a map's source, hsrc 2 and basis 1 and nothing else, and each pooled tree
   taxon, hsrc 2 or basis 1: 0. The council's 49,564 all matched, none changed.
 - The tar against the folder it was packed from: every file the same bytes.
 
+The tool was then merged with the Melbourne session's, which counts a source of `kind: "aerial"` apart from the councils'.
+A tree is now one of three kinds by its source: an inventory's, the air's, or the bake's own (no source, or a map's). Run
+again on the pinned tar against `8f05875406`, it says what it said: the same summary and lists, and the same tree counts
+with three more, `aerial` 0, `aerial_old` 0 and `placed_old` 17,638,386. Run by both versions on the Melbourne session's bake
+with Vicmap's trees (`8b737dd5cc`, in its worktree, read only) against `aced79d971`, the reports are the same but for
+`pooled` 0 and `pooled_marked_wrong` 0 and two notes on `trees.json`'s sources and taxa. A tile is listed as changed beyond a
+pool's marks only where the bake's own trees stand as they stood, since a moved tree is listed already.
+
 "t: at the cap" (2,769 tiles) in the report's `differ` is a tally of full tiles, the same in both cities, not a difference.
 
 ## The look
@@ -157,6 +165,30 @@ What looks wrong, or may:
    community's edge shows only as a change in the mix.
 
 Nothing in the look's console but the `/api/` requests the harness answers 404.
+
+## A height for a community: what BioNet and the map hold
+
+Asked after the bake, since a pool leaves each tree's height as the bake drew it. Read on 5 December 2026, ten small requests
+with the generic User-Agent (one to a wrong path, which returned nothing); nothing of it is baked.
+
+- **BioNet's community records** (`VegetationClassification_PCTDefinition`) have no height field. `vegetationDescription`
+  names the structure in words: 4091 Grey Mangrove-River Mangrove Forest is "a low, mid-high or tall mangrove open forest or
+  woodland", 3320 Cumberland Shale Plains Woodland "a tall sclerophyll open forest or woodland". Words, not metres, and for
+  the mangroves they span low to tall.
+- **BioNet's strata** (`VegetationClassification_PCTStratumData`) hold each stratum's height and cover
+  (`upper1HeightData` to `ground2HeightData`, values like `null;null;27.5;no;`, whose parts I did not find documented), and
+  which stratum dominates. 1,364 records carry an upper stratum's height, but none of PCT 3000 and up, the classification
+  the map uses: 4091's and 3320's are null in every field. The heights belong to the older types, ids below 3000.
+- **BioNet's benchmarks** (`VegetationClassification_PCTBenchmarks`), by class, IBRA region and rainfall: tree cover (4091 in
+  the South East Corner, 37 to 39%), richness, a large-tree threshold and count. No height.
+- **The map's layer** carries `PCTID`, `PCTName`, `vegClass`, `vegForm`, `form_PCT`, `PCT_form` and labels. No height.
+
+So neither gives a current community a height in metres. What they could support: a band for each vegetation class or
+formation (Mangrove Swamps, Grassy Woodlands, Dry Sclerophyll Forests) set by hand from the descriptions; or the old types'
+strata heights carried across to the new types, which would need a table from old types to new that these records do not
+hold (their "derived from" fields are for derived communities, such as a grassland cleared from a woodland, and are empty
+for 3320). A height by taxon, from the trait table's `height`, would need rows these pools
+mostly lack (*Avicennia marina* has none).
 
 ## Credits
 
@@ -378,13 +410,15 @@ centre line and a real polygon from the map; the window; the cache's pages; ODat
 on a small table and on the committed one (pools sum to 1, each taxon at least the floor, each reachable from its BioNet
 spellings through names.csv, 3595's first two the Sydney Red Gum and the Sydney Peppermint).
 
-`tools/bake/tests/test_compare_city.py` (part two), 2 tests, on tiles written by the bake's own codec: a pool's marks on one
+`tools/bake/tests/test_compare_city.py` (part two), 3 tests, on tiles written by the bake's own codec: a pool's marks on one
 of the bake's own trees (a taxon, a map's source, hsrc 2, basis 1) are the only change `compare_city.py` lets through, and
 it catches a tree a decimetre taller, a pooled tree marked observed or without a taxon, and a tree no pool named that gained
-a taxon or changed its setting.
+a taxon or changed its setting; and a crown from the air (`kind: "aerial"`) beside a pooled tree is counted apart, neither
+the council's nor the bake's own.
 
-After the bake, on this branch: all 93 Python tests pass (`python -m unittest discover -s tools/bake/tests`, with
-ResourceWarnings as errors); `CITY=sydney` `vitest run` 205 passed, 39 skipped; `CITY=melbourne` 199 passed, 45 skipped;
+After merging `94de7d8` (the Melbourne session's aerial counts in the same tool, T's rule for a council tree under a
+crown), on this branch: all 94 Python tests pass (`python -m unittest discover -s tools/bake/tests`, with ResourceWarnings
+as errors), and so does `tools/bake/test_trees.py`; `CITY=sydney` `vitest run` 205 passed, 39 skipped; `CITY=melbourne` 199 passed, 45 skipped;
 the typecheck is clean.
 
 ## What was not verified
