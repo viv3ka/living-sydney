@@ -696,8 +696,11 @@ city's others, with no name, basis 2 and `hsrc` 0, and the bake treats them diff
   dilated by a cell, and the roads, rail, water and runways). A crown found from the air is centred wherever it overhangs,
   so one over a roof or a carriageway is dropped, where an inventory's street tree, whose trunk was surveyed, is kept beside
   the kerb. The mask is read per tile, in the worker that bakes it (`tree_hook.mask_at`).
-- **An inventory's tree within 3 m replaces one** (`REPLACE`), wherever the two stand, across a tile's edge too, so a named
-  tree is drawn once, with its name. This is done once, over the whole city, when the hook is read.
+- **An inventory's tree within 3 m replaces one** (`REPLACE`), wherever the two stand, across a tile's edge too, so a
+  named tree is drawn once, with its name. Beyond 3 m, a tree whose trunk stands inside the crown's radius (to 8 m)
+  replaces the crown when their heights agree, one crown to a tree, since a crown found from the air may be centred
+  metres from its trunk (settled on 5 December; see "A council's tree under a crown from the air"). This is done once,
+  over the whole city, when the hook is read.
 - **The rest are kept**, however many a tile holds, as an inventory's are.
 
 A tree of the bake's own is dropped within 4 m of one, as near any city tree. The 20 m reach in a park or the bush stays an
@@ -758,8 +761,8 @@ below 0, or a cover holds anything but 0 and 1; `pools[0]` is not `None`; the gr
 not `{src, taxa}`, its `src` falls outside `TREE_SOURCES` or names a source that is not a map; a taxon is not three items,
 has no name, or weighs 0, less or not a number; a pool the grid names has no taxa; or the taxa pass 65,535.
 
-The bake logs, after `trees from the city …`: `of them from the air N after N gave way to an inventory's within 3.0 m`,
-`the survey from the air covers N of N cells` and `pools N over N of N cells`.
+The bake logs, after `trees from the city …`: `of them from the air N after N gave way to an inventory's within 3.0 m
+and N to one under the crown`, `the survey from the air covers N of N cells` and `pools N over N of N cells`.
 
 **For G** (Vicmap Tree Urban), beside the councils in `tools/bake/cities/melbourne_trees.py`. G's cache keeps each point
 as `[lon, lat, height m, canopy radius m, year]`; Vicmap's crown is a radius, the contract's a width.
@@ -950,7 +953,8 @@ always cover the difference. In the box, 6.4% of the crowns kept have a council'
 against 1.4% if they stood at random in their tiles: some 4,000 of the 80,690 crowns kept in tiles that also hold a
 council's trees are likely those trees drawn twice. Of the 5,141 with a trunk under them, 2,546 stand in streets and
 gardens, 2,146 in parks and 449 in the bush. A rule that a council tree under a crown replaces it would take those; it is
-the contract's to change, not the bake's.
+the contract's to change, not the bake's. The orchestrating session changed it on 5 December, and the rule is built; see
+"A council's tree under a crown from the air", where the counts come from G's reader.
 
 ### What they cost: Sydney's pools
 
@@ -970,10 +974,10 @@ order, so each tree's taxon is near random against its neighbour's, and that is 
 
 The first is what the contract asks and what is built. The last would put the draw in the page: `trees.json` would carry
 the pools, the page would compute `unit` in 64 bits (or the hash would be changed now to one of 32, while no city uses
-it), and a tile would say only which pool a tree took from. That is a change to the contract, and the orchestrating
-session's to weigh. Sorting a tile's trees by taxon, which would compress the section to almost nothing, is ruled out: the
-page draws a prefix of each tile's trees with distance (`tiles.ts`, `instanceCount`), so a sorted tile would lose whole
-species at a distance.
+it), and a tile would say only which pool a tree took from. That would be a change to the contract. The orchestrating
+session weighed it on 5 December and kept the taxa in the tile, as built. Sorting a tile's trees by taxon, which would
+compress the section to almost nothing, is ruled out: the page draws a prefix of each tile's trees with distance
+(`tiles.ts`, `instanceCount`), so a sorted tile would lose whole species at a distance.
 
 **The bake.** The hook reads F's whole map in 0.4 s. The grid is 113 MB of u2, and the parent's peak memory rose by 300
 MB in all, F's reading of its cache included; the workers share it through fork. (A first count of which pools the grid
@@ -981,6 +985,124 @@ names took a 450 MB copy of it; it now counts in bands of 256 rows.) With a grid
 communities, a tile of 5,200 trees took 0.28 ms to merge with pools (0.4 ms at the 90th percentile) against 0.04 ms
 without: about one second of work across Sydney's 5,014 tree tiles. The page draws the same trees from the same instance
 data (two u16 a tree, `Species.instances`), so a frame costs what it did; only the rows they read change.
+
+## A council's tree under a crown from the air (5 December 2026)
+
+The orchestrating session settled both of the choices that had been left open. Pooled taxa stay in the tile, as the
+contract has them and as they were built, so nothing changed for them. A council's tree more than 3 m from a crown from
+the air now also replaces it when the crown could be the tree's own: when the tree's trunk stands inside the crown's own
+radius, to 8 m at most, and the crown's height lies between half and one and a half times the tree's. So a plane's crown
+found 4 m off its trunk goes, and a tall garden tree whose crown overhangs a council's sapling stays.
+
+### The rule as built
+
+`tree_hook.replace` takes the crowns and the inventories' trees and returns the crowns that each rule removes. The 3 m
+rule runs first, as before: every crown within 3 m of an inventory's tree goes. The second rule then takes the crowns
+that are left whose radius is more than 3 m, since a smaller crown cannot cover a trunk more than 3 m off. For each one
+it finds the inventories' trees inside the crown's radius, capped at 8 m (`UNDER`), and keeps the pairs whose heights
+agree (`HEIGHTS`, 0.5 to 1.5). It then matches crowns to trees one to one, the nearest pair first. A crown goes to the
+nearest tree that fits; a tree takes one crown at most; a tree that took a crown within 3 m takes no other. Where two
+pairs are the same distance apart, the lower index wins, crown before tree, so every bake removes the same crowns. The
+tree keeps its own height and crown, and takes nothing from the crown. Like the 3 m rule, the second rule runs once over
+the whole city, when the hook is read, so it works across a tile's edge. The log line now reads `of them from the air N
+after N gave way to an inventory's within 3.0 m and N to one under the crown`.
+
+### How many go
+
+This count uses G's reader as merged: source `vicmap-tree-urban`, named "Vicmap Vegetation – Tree Urban", as of
+"2017–19", heights 1 to 81 m. It covers the central box used above (`-37.865,144.915,-37.775,145.02`) and is taken
+before the mask:
+
+| crowns from the air in the box | |
+|---|---|
+| read | 200,991 |
+| gone to a council's tree within 3 m | 39,800 |
+| gone to one under the crown | 5,582 |
+| kept | 155,609 |
+
+The councils list 130,425 trees in the box. The 3 m count differs from the 40,468 under "What they cost", which came
+from this worktree's own reading of Vicmap's cache, before G's reader and its height window were merged.
+
+The second rule's crowns went mostly to the big street trees. By genus: planes 1,893, elms 854, eucalypts 528, corymbias
+401, brush boxes 270, oaks 198 and ashes 152. A crown stood 3.1 m from its tree at the tenth percentile, 3.7 m at the
+median and 5.2 m at the ninetieth. Its height was 0.86, 1.10 and 1.38 times the tree's at the same points.
+
+After the 3 m rule, 8,190 of the 161,191 crowns kept had a council's trunk inside their radius. After both rules, 2,608
+of 155,609 do. Of those 2,608, 2,371 stand more than one and a half times their tree's height: these are the garden
+canopy over a young street tree, which the rule is meant to keep. Another 31 stand at less than half. The last 206 agree
+in height, but their tree either took a nearer crown or stands more than 8 m from the crown's centre.
+
+**The whole map.** All of Melbourne holds 701,880 council trees and 6,699,457 crowns from the air. Of the crowns,
+272,385 go within 3 m and 20,446 under the crown, leaving 6,406,626 before the mask. The hook was read in 11.5 s.
+`replace` took 3.7 s of that, against 2.5 s with the 3 m rule alone. The run's peak memory was 4.2 GB.
+
+**G's 116,354.** G counted 116,354 council trees whose nearest crown lies 3 to 5 m away. For 46,306 of them, that crown
+had already gone to another tree by the 3 m rule. Of the other 70,048, the second rule removes the crown in 20,854
+cases: 17,778 times to that tree, and 3,076 times to another council tree that fits better. In the remaining 49,194 the
+crown stays. In 37,820 of those, the trunk stands outside the crown's radius (the median radius is 3.77 m); in 11,374,
+the heights are too far apart.
+
+### Two kinds of street
+
+The orchestrating session asked for a look at a street of large planes or elms and at a street of young trees under
+garden canopy, to check that neither is thinned wrongly. The streets below are in the City of Yarra, inside the box. For
+each one, the table counts the crowns from the air within 10 m of the street's council trees of that kind, after the 3 m
+rule and after both rules, and what became of each crown that lies over one of those trunks.
+
+| street | the council's trees | crowns near them | crowns over a trunk |
+|---|---|---|---|
+| Rae Street, Fitzroy North | 62 planes and elms of 15 m or more (median 16 m) | 47 → 32 | all 15 go, each to the tree under it |
+| Gipps Street | 31 planes and elms (median 15 m) | 25 → 8 | every one goes but a crown of 14.2 m over an elm of 16 m |
+| Bendigo Street | 29 planes and elms (median 16 m) | 18 → 8 | every one goes; one covered two planes and went to the nearer |
+| Pigdon Street, Princes Hill | 136 trees of 5 m or less (median 3 m) | 53 → 37 | the crowns over 6 saplings go, each to a council plane of 14–15 m standing 3.7–6 m from the crown |
+| Gibdon Street, Burnley | 93 trees of 5 m or less (median 3 m) | 19 → 12 | 3 crowns go, to corymbias of 13 and 14 m and a eucalypt of 10 m; one of them covered five saplings |
+| Park Street | 156 trees of 5 m or less (median 4 m) | 75 → 70 | none go; 2 stay, of 17.4 and 14.5 m |
+| Brunswick Street | 185 trees of 5 m or less (median 4 m) | 53 → 52 | none go; 2 stay, of 17.9 and 10.9 m |
+
+Along the plane streets, the crowns that go stand 3.1 to 7 m from their trunks and are 0.8 to 1.2 times the trees'
+heights: each is the tree's own crown, found off its trunk, as the contract describes. Along the young streets, no crown
+goes to a sapling. The few that go belong to the council's tall trees nearby, whose trunks stand inside the crown, and
+the garden crowns stay. Across the whole box, the councils list 62,982 trees of 5 m or less. Crowns from the air lie
+over their trunks 2,397 times. In 1,670 of those, the crown stays. In 556, it goes to another council tree that fits; in
+171, it goes to the young tree itself, whose height is then at least two thirds of the crown's.
+
+**The look.** A small box of Fitzroy North and Princes Hill (`BAKE_BOX=-37.795,144.957,-37.775,144.986`) was baked with
+G's reader twice, once with the second rule and once without (`UNDER` set to 0). There were 15,889 crowns from the air,
+3,449 went within 3 m both times, 631 went under the crown, and the cover held all 2,958 cells. That left 21,450 of the
+city's trees in the tiles with the rule against 22,081 without. Each bake was viewed in headless Chrome from 140 m, at
+the same spots:
+
+- **Rae Street**, a plane of 16 m whose crown from the air, 13.2 m high and 10 m across, stood 3.6 m off and goes to it.
+  The views differ only by a sliver of shadow at the plane's edge. The crown from the air lay almost wholly inside the
+  plane's own, so it had been drawn twice where the eye could not see it. The street looks the same, with one tree
+  fewer.
+- **Pigdon Street**, a lemon-scented gum of 3 m under a crown 11.7 m high and 13.5 m across. The crown goes to a plane
+  of 15 m that stands 5.3 m from the crown's centre. The sapling stays, and the plane's own crown covers the place where
+  the other one was drawn. The views differ only at a few edges.
+- **Bowen Crescent**, a Callery pear of 5 m under a garden crown 8.4 m high and 9.1 m across, 1.69 times its height.
+  Both stay, and the views differ only in the shimmer of edges from one render to the next.
+
+The pairs, the scripts and the counts are in the orchestrating session's notes folder,
+`trees-perf-harness/hooks/under/`.
+
+### The fixture and the tests
+
+`trees_fixture_aerial.py` adds an avenue of 20 English elms of 18 m, each with a crown found 4.5 m north of its trunk,
+17 m high and 14 m across. Each elm replaces its crown. It also adds a street of 15 young brush boxes of 3 m, each with
+a garden crown 5 m south, 12 m high and 14 m across. Those crowns stay. `test_trees.py` checks the counts (46 within 3
+m, 20 under the crown), that no elm's crown is left, and that all 15 garden crowns are. It then checks `replace` case by
+case:
+- a tree that took a crown within 3 m takes no other;
+- one crown goes to one tree, the nearest;
+- one tree takes one crown;
+- two trees each take their nearest crown that fits, and `who` says which tree took which;
+- the height bounds hold at half and one and a half;
+- the trunk must stand inside the crown's radius;
+- the radius is capped at 8 m;
+- a sapling under a tall crown keeps it;
+- a crown with no width takes no part.
+
+The hooks' tile in `tests/fixtures/trees-hooks/` was written again with the new trees.
 
 ## Where the contract bends, and why
 
@@ -1020,8 +1142,14 @@ data (two u16 a tree, `Species.instances`), so a frame costs what it did; only t
 14. **`TREE_POOLS` alone turns the hook on** and writes `trees.json`, so a city may give pools with no trees of its own.
     `TREE_COVER` alone is applied but writes nothing, since it adds no tree.
 15. **What the taxa cost.** The contract puts each pooled tree's taxon in the tile, which adds a quarter to Sydney's tree
-    tiles; a cheaper way, with the page drawing the taxon, is under "What they cost: Sydney's pools", for the orchestrating
-    session to weigh.
+    tiles. A cheaper way, with the page drawing the taxon, is under "What they cost: Sydney's pools"; the orchestrating
+    session kept the taxa in the tile on 5 December.
+16. **A crown under a council's tree goes to one tree, the nearest that fits.** The contract says a tree replaces a
+    crown that could be its own; it does not say what happens when two trees fit one crown, or two crowns one tree. The
+    bake matches them one to one, the nearest pair first, so an avenue's crowns are not all taken by its first tree, and
+    a crown over two trunks is replaced once.
+17. **A tree that took a crown within 3 m takes no other under the second rule.** It has its crown from the air already;
+    a second one nearby, if the heights agree, is more likely a neighbour's, or a tree the council does not list.
 
 ## What the next person must know
 
@@ -1035,17 +1163,19 @@ data (two u16 a tree, `Species.instances`), so a frame costs what it did; only t
   parks the councils list.
 - **G, Vicmap:** add the survey to `TREE_SOURCES` with `kind: "aerial"`, its points to `TREES` (crown twice the radius,
   `hsrc` 0) and `TREE_COVER` where it looked, as under "Two more hooks". Choose the year and the cover with care: a cell
-  fetched but never surveyed must stay 0. The bake keeps every crown, so no height window is the bake's; drop what you do
-  not believe before handing it over. The first full bake's log gives the trees from the air, the crowns that gave way
-  and the cells covered; against today, expect some 0.6 to 1.4 million more trees and a quarter to a half more tile
-  bytes, and fewer trees than now in the bush at the city's edge (the estimate is under "What they cost").
+  fetched but never surveyed must stay 0. The bake keeps every crown, so no height window is the bake's; drop what you
+  do not believe before handing it over. The first full bake's log gives the trees from the air, the crowns that gave
+  way within 3 m and under the crown, and the cells covered (on the whole map, expect some 272,000 and 20,000); against
+  today, expect some 0.6 to 1.4 million more trees and a quarter to a half more tile bytes, and fewer trees than now in
+  the bush at the city's edge (the estimate is under "What they cost").
 - **F, pools:** nothing to change; F's `TREE_POOLS` at `28549c2` bakes and reads as the contract has it. Common names come
   from `names.csv` capitalised, so the panel reads "Probably a Sydney Peppermint" and "Probably a Turpentine", where the
   contract's example has "Sydney peppermint". The page prints names as the table gives them; a lower-case rule would need
   to know Sydney and Port Jackson from peppermint and turpentine, which the table is the place for.
-- **The orchestrating session:** two choices wait on it. Whether a council tree under a crown from the air, beyond 3 m,
-  replaces it (some 4,000 doubled trees in the box of central Melbourne); and whether pooled taxa travel in the tile as
-  built (+24% to Sydney's tree tiles) or are drawn by the page from the pool in `q` (+7%).
+- **The orchestrating session:** both of its choices are settled and built. Pooled taxa travel in the tile (+24% to
+  Sydney's tree tiles). A council tree under a crown from the air, beyond 3 m, replaces it, one crown to a tree (5,582
+  crowns in the box of central Melbourne, 20,446 in the whole map). The contract's paragraph states the rule but not the
+  one-to-one matching or the tree already used at 3 m; both are under "Where the contract bends", 16 and 17.
 - **The module's name.** The hook's module was `tools/bake/trees.py`, beside G's folder `tools/bake/trees/` (its scripts and
   `names.csv`). `import trees` found the module only while the folder had no `__init__.py`; one added there would have
   silently replaced the hook with an empty package and broken the bake. On 5 December the module became

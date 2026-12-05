@@ -49,10 +49,12 @@ Terrarium is optional there, so Sydney bakes without Boston's 3D model, LiDAR an
    stands in a park or the bush too: a council lists every tree in the parks it surveys, but not the gardens behind its
    streets. The bake's own fill what is left under a tile's cap of 5,200. A source may be a survey from the air
    (`kind: "aerial"`): its crowns have a place, height and crown but no species, pass under the same mask as the bake's own
-   (roofs, roads, rail, water), give way to an inventory's tree within 3 m, and are otherwise kept as an inventory's are;
-   where the survey reaches (`TREE_COVER`) the bake places none of its own. A vegetation map (`kind: "map"`, `TREE_POOLS`)
-   gives pools of the species likely in each place, and each of the bake's own trees in a pool's cell takes one by weight,
-   drawn with a hash of where it stands so that every bake agrees, its basis estimated and its source the map's community.
+   (roofs, roads, rail, water), give way to an inventory's tree within 3 m, or to one whose trunk stands inside the crown's
+   radius (to 8 m) where the two heights agree within half and one and a half times, a tree taking one crown at most, and
+   are otherwise kept as an inventory's are; where the survey reaches (`TREE_COVER`) the bake places none of its own. A
+   vegetation map (`kind: "map"`, `TREE_POOLS`) gives pools of the species likely in each place, and each of the bake's own
+   trees in a pool's cell takes one by weight, drawn with a hash of where it stands so that every bake agrees, its basis
+   estimated and its source the map's community.
    `trees.json` (which `meta.json`'s `trees` says is there) lists the sources, with each one's kind, and the taxa,
    each taxon with the key of its row in the trait table (`shared/nature/trees.json`): its species' row, else its genus's, else
    none. A city baked before these sections (no `q`) loads and draws as it did, every tree representative; only its season is

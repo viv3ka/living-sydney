@@ -748,7 +748,7 @@ def tree_setting(ci, m=0):
 
 HOOK = tree_hook.Hook(tree_hook.hook_module(C), GEO, (_geo.S, _geo.W, _geo.N, _geo.E), fwd, TILE)
 if HOOK.on: log('trees from the city', len(HOOK.all), 'taxa', len(HOOK.taxa), 'with a trait row', sum(1 for t in HOOK.taxa if t['k']), 'sources', len(HOOK.sources))
-if HOOK.has_air: log('of them from the air', HOOK.n_aerial, 'after', HOOK.replaced, 'gave way to an inventory\'s within', tree_hook.REPLACE, 'm')
+if HOOK.has_air: log('of them from the air', HOOK.n_aerial, 'after', HOOK.replaced, 'gave way to an inventory\'s within', tree_hook.REPLACE, 'm and', HOOK.replaced_under, 'to one under the crown')
 if HOOK.cover is not None: log('the survey from the air covers', int(HOOK.cover.g.sum()), 'of', HOOK.cover.g.size, 'cells')
 if HOOK.pools is not None: log('pools', HOOK.n_pools, 'over', int((HOOK.pools.g > 0).sum()), 'of', HOOK.pools.g.size, 'cells')
 def run(job):

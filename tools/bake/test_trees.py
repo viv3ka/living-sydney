@@ -160,16 +160,35 @@ def hooks(write, keys):
     # ---- a survey from the air
     air = tree_hook.Hook(AER, '/nowhere', BOX, fwd, 1000, keys); d = AER.TREES(None, BOX); J = air.json()
     assert J['sources'][2] == {'id': 'fixture-aerial', 'name': 'fixture aerial survey', 'asof': '2018', 'licence': 'test fixture, not data', 'kind': 'aerial'} and 'kind' not in J['sources'][1]
-    assert J['taxa'][1:] == [{'n': 'Platanus × hispanica', 'c': 'London plane', 'k': 'platanus-x-hispanica'}]
-    # each plane replaces the crown found 1.5 m from it; the ten found 5 m away stay; every plane stays
+    assert J['taxa'][1:] == [{'n': 'Platanus × hispanica', 'c': 'London plane', 'k': 'platanus-x-hispanica'}, {'n': 'Ulmus procera', 'c': 'English elm', 'k': None}, {'n': 'Lophostemon confertus', 'c': 'brush box', 'k': None}]
+    # each plane replaces the crown found 1.5 m from it; the ten found 5 m away stay; each elm replaces its crown found 4.5 m
+    # off, under which it stands; each young brush box leaves the tall garden crown over it; every council tree stays
     q = air.all[:, 5].astype(int); a = (q & 1023) == 2
-    assert air.replaced == 46 and air.n_aerial == int(a.sum()) == sum(s == 1 for s in d['src']) - 46 and int((~a).sum()) == 46
+    assert air.replaced == 46 and air.replaced_under == 20 and air.n_aerial == int(a.sum()) == sum(s == 1 for s in d['src']) - 66 and int((~a).sum()) == 81
+    lat = lambda la: (np.abs(air.all[:, 1] - fwd(144.95, la)[1]) < 0.5) & a
+    assert not lat(-37.8250 + 4.5 / 111000).any() and lat(-37.8300 - 5 / 111000).sum() == 15
     assert np.all(air.all[a, 4] == 0) and np.all(q[a] >> 12 == 2) and np.all((q[a] >> 10) & 3 == 0)   # no taxon; observed; its own height
     ax, ay = fwd(np.asarray(d['lon'], 'f8'), np.asarray(d['lat'], 'f8')); inv_xy = np.column_stack([ax, ay])[np.asarray(d['src']) == 0]
     near = np.min(np.hypot(air.all[a, :1] - inv_xy[:, 0], air.all[a, 1:2] - inv_xy[:, 1]), axis=1); assert near.min() >= tree_hook.REPLACE, near.min()
     # replacement across a tile's edge: an inventory's tree 1 m west of a tile's edge replaces a crown 1 m east of it
     edge = module(TREE_SOURCES=AER.TREE_SOURCES, TREES=lambda g, b: {k: np.concatenate([np.asarray(u[k], object if k in ('name', 'common') else 'f8') for u in (trees([[1999, -3500]], 0), trees([[2001, -3500]], 1))]) for k in trees([[0, 0]], 0)})
     e = tree_hook.Hook(edge, '/nowhere', BOX, fwd, 1000, keys); assert e.replaced == 1 and len(e.tile(2, -4)) == 0 and len(e.tile(1, -4)) == 1
+    # the rule for a crown found off its trunk, case by case (x, y in metres; h; crown across): a tree (index 0..) and crowns
+    def gone(trees, crowns):
+        t, c = np.array(trees, 'f8'), np.array(crowns, 'f8'); A = np.vstack([t, c]); n = len(t)
+        g, u = tree_hook.replace(A[:, 0], A[:, 1], A[:, 2], A[:, 3], np.arange(n, len(A)), np.arange(n))
+        return sorted((g - n).tolist()), sorted((u - n).tolist())
+    assert gone([[0, 0, 20, 15]], [[2, 0, 19, 14], [4, 0, 19, 14]]) == ([0], [])             # a tree that took one within 3 m takes no other
+    assert gone([[0, 0, 20, 15]], [[4, 0, 19, 14], [5, 0, 19, 14]]) == ([], [0])             # one crown a tree, the nearest
+    assert gone([[0, 0, 20, 15], [1, 0, 20, 15]], [[5, 0, 19, 14]]) == ([], [0])             # one tree a crown
+    assert gone([[0, 0, 20, 15], [10, 0, 20, 15]], [[4, 0, 19, 14], [6, 0, 19, 14]]) == ([], [0, 1])   # each its nearest that fits
+    A = np.array([[0, 0, 20, 15], [10, 0, 20, 15], [4, 0, 19, 14], [6, 0, 19, 14]], 'f8'); _, u_, w_ = tree_hook.replace(*A.T, np.array([2, 3]), np.array([0, 1]), who=True)
+    assert u_.tolist() == [2, 3] and w_.tolist() == [0, 1]   # and says which tree took which
+    assert gone([[0, 0, 10, 8]], [[4, 0, 4.9, 10], [0, 4, 5.1, 10], [-4, 0, 15.1, 10], [0, -4, 15, 10]]) == ([], [1])   # half to one and a half
+    assert gone([[0, 0, 10, 8]], [[0, 4, 5.1, 10], [0, -4, 15, 10]]) == ([], [0])            # (one of the two that fit)
+    assert gone([[0, 0, 20, 15]], [[5, 0, 19, 9]]) == ([], []) and gone([[0, 0, 20, 15]], [[5, 0, 19, 10]]) == ([], [0])   # inside the radius
+    assert gone([[0, 0, 20, 15]], [[8.5, 0, 19, 30]]) == ([], []) and gone([[0, 0, 20, 15]], [[7.5, 0, 19, 30]]) == ([], [0])   # to 8 m at most
+    assert gone([[0, 0, 3, 2]], [[5, 0, 12, 14]]) == ([], []) and gone([[0, 0, 20, 15]], [[5, 0, 19, np.nan]]) == ([], [])   # a sapling; no crown
     # in a tile: the mask the bake's own were placed under drops crowns, never an inventory's tree; the bake's own go within NEAR
     # of a crown kept, but not within REACH of one in a park, which holds only for an inventory's trees
     k = tile_of(air, 144.9575, -37.8367); t = air.tile(*k); ta = (t[:, 5].astype(int) & 1023) == 2
@@ -239,7 +258,7 @@ def hooks(write, keys):
     both = module(TREE_SOURCES=AER.TREE_SOURCES + POOL.TREE_SOURCES, TREES=AER.TREES, TREE_COVER=AER.TREE_COVER,
                   TREE_POOLS=lambda g, b: {**POOL.TREE_POOLS(g, b), 'pools': [None] + [{**p, 'src': p['src'] + 2} for p in POOL.TREE_POOLS(g, b)['pools'][1:]]})
     bh = tree_hook.Hook(both, '/nowhere', BOX, fwd, 1000, keys); k = tile_of(bh, 144.9575, -37.8367); m = bh.merge(*k, np.zeros((0, 4)), parks)
-    assert len(m) == len(bh.tile(*k)) and np.array_equal(m[:, 3], bh.tile(*k)[:, 4]) and [t['n'] for t in bh.json()['taxa'][1:3]] == ['Platanus × hispanica', 'Eucalyptus piperita']
+    assert len(m) == len(bh.tile(*k)) and np.array_equal(m[:, 3], bh.tile(*k)[:, 4]) and [t['n'] for t in bh.json()['taxa'][1:5]] == ['Platanus × hispanica', 'Ulmus procera', 'Lophostemon confertus', 'Eucalyptus piperita']
     # what is refused, by name
     def poolmod(pools=None, grid=None, src=None, kind='map'):
         srcs = [{'id': 'a', 'name': 'a', 'kind': 'inventory'}, {'id': 'm', 'name': 'm', 'kind': kind, 'community': 'c'}]
@@ -275,7 +294,7 @@ def hooks(write, keys):
     s = decode(OUT_HOOKS + '/t.bin.gz')
     assert json.load(open(OUT_HOOKS + '/expected.json')) == {k: s[k].reshape(-1).tolist() for k in exp}
     assert json.load(open(OUT_HOOKS + '/trees.json', encoding='utf-8')) == J
-    q = np.array(exp['q']); print('hooks: ok,', air.n_aerial, 'crowns from the air,', air.replaced, 'replaced;', len(rows), 'in the hooks\' tile:',
+    q = np.array(exp['q']); print('hooks: ok,', air.n_aerial, 'crowns from the air,', air.replaced, 'replaced within 3 m and', air.replaced_under, 'under the crown;', len(rows), 'in the hooks\' tile:',
                                   int(((q & 1023) == 2).sum()), 'from the air,', int(((q & 1023) >= 3).sum()), 'from pools')
 
 UNIT = [0.08326754726861196, 0.46744386082093703, 0.4606659980455591, 0.13916607313346796, 0.11679748090037578]   # unit()'s numbers for five pairs, pinned 5 December 2026

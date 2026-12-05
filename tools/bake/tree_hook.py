@@ -13,8 +13,9 @@ before a city has its own.
 
 Each source has a kind. An inventory's trees (the default) are kept where they stand. A survey from the air ('aerial')
 finds crowns, not trunks, and centres each wherever it overhangs, so its trees pass through the bake's own mask, as the
-bake's own do (roofs, roads, rail, water); an inventory's tree within REPLACE metres replaces one, so that a named tree is
-drawn once; the rest are kept as an inventory's are, past the cap. Where the survey reaches (TREE_COVER) the bake places none
+bake's own do (roofs, roads, rail, water); an inventory's tree within REPLACE metres replaces one, and so does one whose
+trunk stands inside the crown's radius where the two heights agree (replace()), so that a named tree is drawn once; the rest
+are kept as an inventory's are, past the cap. Where the survey reaches (TREE_COVER) the bake places none
 of its own. A vegetation map ('map') names no tree: it gives pools of the species likely in each place (TREE_POOLS), and each
 tree of the bake's own in a pool's cell takes a taxon from it, drawn by weight with a hash of where it stands, so that every
 bake draws the same; its basis is estimated, its source the pool's, its place and height still the bake's own.
@@ -39,6 +40,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TRAITS = os.path.join(HERE, '..', '..', 'shared', 'nature', 'trees.json')
 CAP, NEAR, REACH = 5200, 4.0, 20.0   # REACH: in a park or the bush (above), tuned on central Melbourne (handoff-trees-mechanism.md)
 REPLACE = 3.0   # an inventory's tree within this of one found from the air replaces it (the contract, 5 December 2026)
+# and beyond it, one whose trunk stands inside the crown's own radius, to UNDER m at most, where the crown's height is between
+# HEIGHTS times the tree's: the crown could be its own, found off its trunk (the contract, settled 5 December 2026)
+UNDER, HEIGHTS = 8.0, (0.5, 1.5)
 BASIS = {'representative': 0, 'estimated': 1, 'observed': 2}
 KINDS = ('inventory', 'aerial', 'map')
 SOURCES = 1023   # room in q's bits 0-9, after the 0 that means none
@@ -122,7 +126,7 @@ class Hook:
         fn, cover, pools = (f if callable(f) else None for f in (fn, cover, pools))
         self.on = bool(fn or pools)
         self.taxa, self.by, self.tile_size, self.all = [], {}, tile, np.zeros((0, 6))
-        self.cover = self.pools = None; self.replaced = self.n_aerial = self.n_pools = 0
+        self.cover = self.pools = None; self.replaced = self.replaced_under = self.n_aerial = self.n_pools = 0
         if len(self.sources) > SOURCES: raise ValueError(f'TREE_SOURCES: {len(self.sources)} sources; a tile has room for {SOURCES:,}')
         for i, s in enumerate(self.sources):
             s['kind'] = s.get('kind') or 'inventory'
@@ -174,13 +178,11 @@ class Hook:
         x, y = fwd(lon, lat); x, y = np.asarray(x, 'f8'), np.asarray(y, 'f8')
         S, W, N, E = bounds; X0, Y0 = fwd(W, S); X1, Y1 = fwd(E, N)
         ok = np.isfinite(x) & np.isfinite(y) & (x >= float(X0)) & (x < float(X1)) & (y >= float(Y0)) & (y < float(Y1))
-        # an inventory's tree replaces any found from the air within REPLACE metres of it, so a named tree is drawn once
+        # an inventory's tree replaces the trees found from the air that could be its own, so a named tree is drawn once
         air = self.aerial[src + 1]
         if self.has_air and (ok & air).any() and (ok & ~air).any():
-            from scipy.spatial import cKDTree
-            a = np.flatnonzero(ok & air)
-            gone = a[np.isfinite(cKDTree(np.column_stack([x[ok & ~air], y[ok & ~air]])).query(np.column_stack([x[a], y[a]]), k=1, distance_upper_bound=REPLACE)[0])]
-            ok[gone] = False; self.replaced = len(gone)
+            gone, under = replace(x, y, h, crown, np.flatnonzero(ok & air), np.flatnonzero(ok & ~air))
+            ok[gone] = False; ok[under] = False; self.replaced, self.replaced_under = len(gone), len(under)
         q = (src + 1) | (hsrc << 10) | (basis << 12)   # sources are numbered from 1 in trees.json, after the null that means none
         cw = np.where(np.isfinite(crown) & (crown > 0), np.clip(np.round(crown * 2), 1, 255), 0)
         self.all = np.column_stack([x[ok], y[ok], np.clip(h[ok], 0.5, 120), cw[ok], taxon[ok], q[ok]])
@@ -281,6 +283,41 @@ class Hook:
             if s.get('community'): o['community'] = s['community']
             return o
         return dict(sources=[None] + [src(s) for s in self.sources], taxa=[None] + self.taxa)
+
+def replace(x, y, h, crown, air, inv, who=False):
+    """Which trees found from the air (indices `air` into x, y, h, crown) an inventory's trees (indices `inv`) replace, as two
+    index arrays. First every one within REPLACE m of an inventory's tree, however many. Then, among the rest, one whose
+    crown could be a tree's own, found off its trunk: the trunk stands inside the crown's radius (half its width, UNDER m at
+    most) and the crown's height is between HEIGHTS times the tree's. There a crown goes for at most one tree and a tree takes
+    at most one crown, the nearest pairs first, and a tree that took one within REPLACE takes no other. So a plane's crown
+    found 4 m off its trunk goes, and a tall garden tree's crown over a council's sapling stays. With `who`, a third array
+    gives the tree (an index into x) that took each crown of the second rule."""
+    from scipy.spatial import cKDTree
+    kd = cKDTree(np.column_stack([x[inv], y[inv]])); pa = np.column_stack([x[air], y[air]])
+    d, j = kd.query(pa, k=1, distance_upper_bound=REPLACE)
+    near = np.isfinite(d); gone = air[near]
+    used = np.zeros(len(inv), bool); used[j[near]] = True
+    rest = np.flatnonzero(~near); r = np.minimum(np.nan_to_num(crown[air[rest]] / 2, nan=0.0), UNDER)
+    keep = r > REPLACE; rest, r = rest[keep], r[keep]   # within REPLACE every crown has gone already
+    if len(rest):   # only crowns with some inventory's tree inside their radius need the trees listed
+        keep = kd.query(pa[rest], k=1, distance_upper_bound=UNDER)[0] <= r; rest, r = rest[keep], r[keep]
+    none = (gone, np.zeros(0, 'i8')) + ((np.zeros(0, 'i8'),) if who else ())
+    if not len(rest): return none
+    hits = kd.query_ball_point(pa[rest], r)
+    m = np.fromiter((len(v) for v in hits), 'i8', len(rest))
+    if not m.sum(): return none
+    ci = np.repeat(rest, m); ti = np.fromiter((t for v in hits for t in v), 'i8', int(m.sum()))
+    ha, ht = h[air[ci]], h[inv[ti]]
+    fit = ~used[ti] & (ha >= HEIGHTS[0] * ht) & (ha <= HEIGHTS[1] * ht)
+    ci, ti = ci[fit], ti[fit]
+    dist = np.hypot(pa[ci, 0] - x[inv[ti]], pa[ci, 1] - y[inv[ti]])
+    order = np.lexsort((ti, ci, dist))   # the nearest pairs first; ties by the crown's and the tree's order, so bakes agree
+    took, out = set(), []
+    for c, t in zip(ci[order].tolist(), ti[order].tolist()):
+        if c in took or used[t]: continue
+        took.add(c); used[t] = True; out.append((c, t))
+    out = np.array(sorted(out), 'i8').reshape(-1, 2)
+    return (gone, air[out[:, 0]]) + ((inv[out[:, 1]],) if who else ())
 
 def merge(inv, pts, setting_at=None, around=None, reach=None):
     """The trees of one tile: the city's (inv, from Hook.tile) and the bake's own (pts: x, y, h, setting), as columns x, y,
