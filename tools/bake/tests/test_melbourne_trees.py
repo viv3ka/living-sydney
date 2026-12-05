@@ -1,7 +1,7 @@
 """Melbourne's council tree readers, each on rows in its file's own shape (taken from the files of 5 December 2026), and the
 shared pieces they use. Standard library only: python3 -m unittest discover -s tools/bake/tests (tests/bake-python.test.ts
 runs it with the rest)."""
-import csv, io, json, math, os, struct, sys, tempfile, unittest, zipfile
+import collections, csv, io, json, math, os, struct, sys, tempfile, unittest, zipfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 from cities import melbourne_trees as mt
 from cities.tree_inventory import (Tree, binomial, clean, display, key, middle, num, rows_dbf, text, trait_key, utd_height, dedupe, fit_heights, fitted,
@@ -264,6 +264,17 @@ class Pieces(unittest.TestCase):
         self.assertAlmostEqual(fitted(f['Ulmus'], 0.1), h1)
         self.assertEqual(fit_heights([('Acer', 30, 9)] * 80), {})         # one diameter only: no line
 
+    def test_plausible(self):
+        # a magnolia whose trunk makes it about 6 m: Vicmap's 20 m is the crown above it, its 6.5 m stands
+        f = (math.log(6 / 30 ** 0.5), 0.5, 5, 100, 2, 11)                    # 6 m at 30 cm; the tallest 1% at 11 m
+        p = fitted(f, 30)
+        self.assertAlmostEqual(p, 6)
+        self.assertFalse(mt.plausible(20, 30, f)); self.assertTrue(mt.plausible(6.5, 30, f))
+        self.assertTrue(mt.plausible(p * mt.BAND[0], 30, f)); self.assertTrue(mt.plausible(p * mt.BAND[1], 30, f))
+        self.assertFalse(mt.plausible(p * mt.BAND[0] - 0.01, 30, f)); self.assertFalse(mt.plausible(p * mt.BAND[1] + 0.01, 30, f))
+        self.assertTrue(mt.plausible(11, None, f)); self.assertFalse(mt.plausible(11.5, None, f))   # no trunk: up to the genus's tallest 1%
+        self.assertTrue(mt.plausible(40, 30, None))                         # no fit for the genus: nothing contradicts it
+
 
 class Matching(unittest.TestCase):
     """match_names.judge on the Atlas's answers as it gave them on 5 December 2026."""
@@ -301,6 +312,38 @@ class Matching(unittest.TestCase):
         self.assertEqual(s('Tibetan Cherry, Prunus serrula', 'Prunus serrula', 'gbif exact'), 'Tibetan Cherry')
         self.assertEqual(s('Prunus serrula', 'Prunus serrula', 'gbif exact'), '')
         self.assertEqual(s('Unknown', 'Ulmus americana', 'by hand'), '')
+
+    def test_genus_names(self):
+        """genus-common.csv's names, each borne out by where it says it came from, on GBIF's answers of 5 December 2026."""
+        m = self.m
+        self.assertEqual(m.vkey('Plane Trees'), m.vkey('plane tree')); self.assertEqual(m.vkey('Confetti Bushes'), m.vkey('Confetti Bush'))
+        self.assertEqual(m.vkey("angel's trumpets"), m.vkey("Angel's Trumpet")); self.assertEqual(m.vkey('Rātā'), 'rata')
+        self.assertEqual(m.vkey('Cypress'), 'cypress')
+        v = lambda *r: {'results': [{'vernacularName': n, 'language': l, 'source': s} for n, l, s in r]}
+        plat = v(('Plane', 'eng', 'Catalogue of Life'), ('sycamore', 'eng', 'Catalogue of Life'), ('Plane', 'eng', 'United Kingdom Species Inventory (UKSI)'),
+                 ('Plataan', 'nld', 'Catalogue of Life'), ('Plane Tree', 'eng', "Martha's Vineyard species checklist"))
+        self.assertEqual(m.gbif_gives('Plane', plat), ['Catalogue of Life'])          # sources the wiki cannot carry are not counted
+        self.assertEqual(m.gbif_gives('Plane Tree', plat), ['Catalogue of Life'])     # 'Plane Tree' is the plane
+        self.assertEqual(m.gbif_gives('Firewheel Tree', v(('Firewheels', 'eng', 'Catalogue of Life'))), ['Catalogue of Life'])
+        self.assertEqual(m.gbif_gives('Plataan', plat), [])                            # not English
+        self.assertEqual(m.dominant(collections.Counter({'Melia azedarach': 9})), 'Melia azedarach')
+        self.assertIsNone(m.dominant(collections.Counter({'Araucaria heterophylla': 68, 'Araucaria cunninghamii': 32})))   # under three quarters
+        self.assertIsNone(m.dominant(collections.Counter({'Howea forsteriana': 4})))                                          # too few
+        class G:
+            def ask(self, what, **q): return {'species/1/vernacularNames': plat}.get(what, {'results': []})
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, 'g.csv')
+            with open(p, 'w', encoding='utf-8') as f:
+                f.write('genus,common,from,gbif_key,why\nPlatanus,Plane,GBIF: Catalogue of Life,1,\nPlatanus,Sycamore,GBIF: Martha\'s Vineyard species checklist,1,\n'
+                        'Melia,White Cedar,species: Melia azedarach,,\nAraucaria,Norfolk Island Pine,species: Araucaria heterophylla,,\n')
+            final = {'a': ('species', 'Melia azedarach', 'White Cedar', ''), 'b': ('genus', 'Melia', '', ''), 'c': ('species', 'Araucaria heterophylla', 'Norfolk Island Pine', ''),
+                     'd': ('species', 'Araucaria cunninghamii', 'Hoop Pine', '')}
+            count = collections.Counter(a=20, b=3, c=68, d=32)
+            self.assertEqual(m.genus_names(G(), final, count, p), {'Platanus': 'Plane', 'Melia': 'White Cedar'})
+        rows = list(csv.DictReader(open(m.GENUS_CSV, encoding='utf-8')))
+        self.assertTrue(all(r['from'].startswith(('GBIF: ', 'species: ')) and r['common'] and r['why'] for r in rows))
+        self.assertTrue(all(set(r['from'][6:].split('; ')) <= set(m.CARRIED) for r in rows if r['from'].startswith('GBIF')))
+        self.assertEqual({r['genus']: r['common'] for r in rows}['Platanus'], 'Plane')
 
     def test_mended(self):
         known = ['Quercus', 'Jacaranda', 'Populus', 'Pyrus', 'Prunus', 'Eucalyptus']

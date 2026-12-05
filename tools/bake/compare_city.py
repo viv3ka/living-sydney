@@ -10,7 +10,10 @@ a mesh (sections p, a and i, with any prefix) as a multiset of triangles, each t
 order, so that the far building tiles (l/), whose parts are assembled in the order they finish, compare equal when only
 their order differs; any other section as an exact array. In tree tiles (t/) the street lights (`l`) must be unchanged;
 the trees (`t`, with `k`, `q` and `c`) are summarised: how many, how many are the city's own (a source in `q`), and whether
-every tree the bake placed itself in the new tile was already in the old one.
+every tree the bake placed itself in the new tile was already in the old one, and whether they are the same. Where both cities
+have trees.json, each city tree is matched by place with the old one and what changed in it is counted (height, crown,
+hsrc, the rest of q, botanical and common name), and of trees.json the taxa whose common name or anything else changed are
+named.
 """
 import collections, gzip, hashlib, io, json, os, struct, sys, tarfile
 import numpy as np
@@ -68,8 +71,20 @@ def same_tile(a, b):
     return ''
 
 
-def tree_tile(a, b):
-    """What changed in one tree tile (old a, new b; either may be None)."""
+def city_trees(s, taxa):
+    """A tile's city trees (a source in `q`) by place: (east, ground, south) -> [(height dm, crown, hsrc, the rest of q,
+    botanical name, common name)], the names through trees.json's taxa."""
+    t = s.get('t', np.zeros((0, 4), 'i2')).reshape(-1, 4); q = s.get('q', np.zeros(len(t), 'u2')).astype('i8')
+    k = s.get('k', np.zeros(len(t), 'u2')); c = s.get('c', np.zeros(len(t), 'u1')); out = collections.defaultdict(list)
+    for j in np.flatnonzero((q & 1023) > 0):
+        x = taxa[int(k[j])] if int(k[j]) < len(taxa) else {}
+        out[(int(t[j, 0]), int(t[j, 1]), int(t[j, 2]))].append((int(t[j, 3]), int(c[j]), int(q[j] >> 10 & 3), int(q[j] & ~(3 << 10)), x.get('n'), x.get('c')))
+    return out
+
+
+def tree_tile(a, b, taxa=(None, None)):
+    """What changed in one tree tile (old a, new b; either may be None). With both cities' trees.json taxa, the city trees are
+    matched by place and what changed in each is counted: height, crown, hsrc, the rest of q, botanical and common name."""
     sa = decode(a)[1] if a else {}; sb = decode(b)[1] if b else {}
     la, lb = sa.get('l'), sb.get('l')
     lights = (la is None and lb is None) or (la is not None and lb is not None and np.array_equal(la, lb))
@@ -77,10 +92,26 @@ def tree_tile(a, b):
     q = sb.get('q', np.zeros(len(tb), 'u2')).astype('i8'); own = (q & 1023) > 0   # bits 0-9 source, 10-11 hsrc (tree_hook.py)
     old = collections.Counter(map(bytes, ta)); placed = collections.Counter(map(bytes, tb[~own]))
     hs = (q[own] >> 10) & 3
-    return dict(lights_same=lights, old=len(ta), new=len(tb), city=int(own.sum()), placed=int((~own).sum()),
-                placed_were_there=not (placed - old), dropped=sum((old - placed).values()),
-                city_hsrc0=int((hs == 0).sum()), city_hsrc1=int((hs == 1).sum()), city_hsrc2=int((hs == 2).sum()),
-                over=int(len(tb) >= 5200))
+    qa = sa.get('q', np.zeros(len(ta), 'u2')).astype('i8'); placed_old = collections.Counter(map(bytes, ta[(qa & 1023) == 0]))
+    r = dict(lights_same=lights, old=len(ta), new=len(tb), city=int(own.sum()), placed=int((~own).sum()),
+             placed_were_there=not (placed - old), placed_same=placed == placed_old, dropped=sum((old - placed).values()),
+             city_hsrc0=int((hs == 0).sum()), city_hsrc1=int((hs == 1).sum()), city_hsrc2=int((hs == 2).sum()),
+             over=int(len(tb) >= 5200))
+    if taxa[0] is not None:
+        ca, cb = city_trees(sa, taxa[0]), city_trees(sb, taxa[1]); ch = collections.Counter()
+        for p in set(ca) | set(cb):
+            by = lambda u: (str(u[4]), u[3], u[0], u[1], u[2])   # trees sharing a place paired by name first, then the rest
+            x, y = sorted(ca.get(p, []), key=by), sorted(cb.get(p, []), key=by)
+            if len(x) != len(y): ch['city_unmatched'] += abs(len(x) - len(y)); continue
+            for u, v in zip(x, y):
+                d = [f for f, i in (('height', 0), ('crown', 1), ('hsrc', 2), ('q_rest', 3), ('botanical', 4), ('common', 5)) if u[i] != v[i]]
+                ch['city_matched'] += 1
+                if d: ch['city_changed'] += 1
+                for f in d: ch['city_' + f] += 1
+                if 'hsrc' in d: ch[f'city_hsrc_{u[2]}_to_{v[2]}'] += 1
+                if 'crown' in d: ch['city_crown_dropped' if v[1] == 0 else 'city_crown_gained' if u[1] == 0 else 'city_crown_other'] += 1
+        r.update(ch)
+    return r
 
 
 def files(src):
@@ -100,12 +131,22 @@ def files(src):
 def main(old_src, new_src, report=None):
     A, B = files(old_src), files(new_src)
     names = sorted(set(A) | set(B)); out = collections.defaultdict(list); trees = collections.Counter(); notes = []
+    tj = [json.loads(X['trees.json']()) if 'trees.json' in X else None for X in (A, B)]
+    taxa = tuple([x or {} for x in t['taxa']] if t and 'taxa' in t else None for t in tj)   # index 0 is null: no taxon
+    if taxa[0] is not None and taxa[1] is not None:
+        na, nb = {x.get('n'): x for x in taxa[0]}, {x.get('n'): x for x in taxa[1]}
+        notes.append({'trees.json taxa': dict(old=len(taxa[0]), new=len(taxa[1]), same_order=[x.get('n') for x in taxa[0]] == [x.get('n') for x in taxa[1]],
+                                              common_changed=sorted(f"{n}: {na[n].get('c')!r} -> {nb[n].get('c')!r}" for n in set(na) & set(nb) if na[n].get('c') != nb[n].get('c')),
+                                              other_changed=sorted(n for n in set(na) & set(nb) if {k: v for k, v in na[n].items() if k != 'c'} != {k: v for k, v in nb[n].items() if k != 'c'}),
+                                              only_old=sorted(set(na) - set(nb)), only_new=sorted(set(nb) - set(na))),
+                      'trees.json keys that differ': sorted(k for k in set(tj[0]) | set(tj[1]) if tj[0].get(k) != tj[1].get(k))})
     for n in names:
         a = A[n]() if n in A else None; b = B[n]() if n in B else None
         top = n.split('/')[0] if '/' in n else n
         if n.startswith('t/'):
-            r = tree_tile(a, b)
+            r = tree_tile(a, b, taxa)
             if not r['lights_same']: out['t: street lights changed'].append(n)
+            if not r['placed_same']: out["t: the bake's own trees changed"].append(n)
             if not r['placed_were_there']: out['t: a placed tree that was not there before'].append(n)
             trees.update(tiles=1, **{k: v for k, v in r.items() if not isinstance(v, bool)})
             if r['over']: out['t: at the cap'].append(n)

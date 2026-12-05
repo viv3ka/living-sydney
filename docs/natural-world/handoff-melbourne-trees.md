@@ -4,8 +4,9 @@ Workstream G of `docs/NATURAL_WORLD_PLAN.md`, written 5 December 2026. Part one 
 into one cleaned table the bake can take, to the plan's tree contract. Part two joined it to T's bake hook, fitted heights
 from trunk diameters, said how each height is known, credited every source, and baked and looked at a box of central
 Melbourne; what a full bake needs is under "Part two" below. A first full bake was then made and compared with the pinned
-city, and a final one, after T's change to the hook, packed and pinned as `8277e68cd9` (the last two sections). Nothing
-is deployed.
+city, and a final one, after T's change to the hook, packed and pinned as `8277e68cd9`. A second bake then doubted
+Vicmap's heights where a tree's trunk contradicts them and named the genera that had no common name; it is packed and
+pinned as `a2ecdff0b5` (the last section). Nothing is deployed.
 
 ## What the bake gets
 
@@ -260,9 +261,12 @@ In this order, the first that gives a height wins. `hsrc` says which kind it was
 2. **The middle of the council's class** where it gives a range ("06-10" → 8 m; open top classes: Brimbank's ">20" 22.5 m,
    Manningham's "15+m" 17.5 m, Wyndham's "20 m +" 22.5 m, Geelong's "> 20 metres" 22.5 m). `hsrc` 0.
 3. **Vicmap's measured point**: the nearest Vicmap Tree Urban point within 3 m with a height between 1 and 50 m, from the
-   2017–18 LiDAR; refused where the council says the tree was planted after the LiDAR flew. Vicmap was fetched only in the
+   2017–18 LiDAR; refused where the council says the tree was planted after the LiDAR flew, and doubted where the tree's
+   own trunk contradicts it (`plausible()`): with a trunk and a fit for its genus, Vicmap's height is taken only between
+   half and 1.25 times the fit's height for that trunk; with no trunk to go by, only up to the tallest 1% of the genus's
+   trees in the fit. A doubted point lends nothing, and the tree goes on to the next step. Vicmap was fetched only in the
    cells around the trees that steps 1 and 2 left without a height. Where the council gives no crown, Vicmap's (twice its
-   radius) comes too. `hsrc` 1.
+   radius) comes with a height it lends, never without one. `hsrc` 1.
 4. **A fit of height on trunk diameter, genus by genus** (`fit_heights()` in `tree_inventory.py`), made from the trees
    Port Phillip, Glen Eira, Yarra and Wyndham measured for both: log height = a + b log diameter by least squares, fitted
    again twice without the trees more than 2.5 robust deviations off the line, for each genus with at least 50 trees left
@@ -286,27 +290,34 @@ The fit comes before the USFS's equations because, on trees kept back from it, i
 
 | Council | measured | class | vicmap | fit | usfs | genus median | fit of all | median of all |
 |---|--:|--:|--:|--:|--:|--:|--:|--:|
-| City of Melbourne | 0 | 0 | 21,783 | 21,146 | 61 | 37,785 | 222 | 977 |
-| Casey | 142,768 | 0 | 6,341 | 0 | 0 | 3,796 | 0 | 730 |
-| Brimbank | 0 | 128,273 | 13,184 | 11,752 | 1 | 398 | 204 | 3,349 |
-| Hobsons Bay | 0 | 0 | 33,039 | 35,612 | 8 | 3,940 | 224 | 5,390 |
+| City of Melbourne | 0 | 0 | 13,864 | 28,516 | 61 | 38,334 | 222 | 977 |
+| Casey | 142,768 | 0 | 6,322 | 0 | 0 | 3,815 | 0 | 730 |
+| Brimbank | 0 | 128,273 | 5,644 | 19,290 | 1 | 400 | 204 | 3,349 |
+| Hobsons Bay | 0 | 0 | 21,029 | 47,615 | 8 | 3,947 | 224 | 5,390 |
 | Manningham | 0 | 60,783 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Port Phillip | 44,378 | 0 | 169 | 17 | 0 | 1,862 | 0 | 0 |
-| Glen Eira | 59,070 | 0 | 29 | 15 | 0 | 129 | 0 | 2 |
+| Port Phillip | 44,378 | 0 | 157 | 17 | 0 | 1,874 | 0 | 0 |
+| Glen Eira | 59,070 | 0 | 27 | 16 | 0 | 130 | 0 | 2 |
 | Yarra | 20,760 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Wyndham | 32,056 | 6,145 | 82 | 0 | 0 | 764 | 0 | 3 |
+| Wyndham | 32,056 | 6,145 | 78 | 0 | 0 | 768 | 0 | 3 |
 | Greater Geelong | 4,565 | 5 | 0 | 52 | 0 | 1 | 0 | 10 |
-| **All** | **303,597** (43.3%) | **195,206** (27.8%) | **74,627** (10.6%) | **68,594** (9.8%) | **70** (0.0%) | **48,675** (6.9%) | **650** (0.1%) | **10,461** (1.5%) |
+| **All** | **303,597** (43.3%) | **195,206** (27.8%) | **47,121** (6.7%) | **95,506** (13.6%) | **70** (0.0%) | **49,269** (7.0%) | **650** (0.1%) | **10,461** (1.5%) |
 
-Of the 203,077 trees that reached step 3, 76,945 had a believable Vicmap point within 3 m (19,484 within 1 m, 32,917 between 1 and 2 m, 24,543 between 2 and 3 m), 70,899 only between 3 and 8 m, and 55,233 none within 8 m. 2,318 of the near ones were refused: planted after the LiDAR. The build reads 1,959 Vicmap cells around them.
+Of the 203,077 trees that reached step 3, 76,945 had a believable Vicmap point within 3 m (19,484 within 1 m, 32,917 between 1 and 2 m, 24,543 between 2 and 3 m), 70,899 only between 3 and 8 m, and 55,233 none within 8 m. 2,318 of the near ones were refused: planted after the LiDAR. 27,506 more were doubted, their trunks contradicting
+Vicmap's height (Hobsons Bay 12,010, the City of Melbourne 7,919, Brimbank 7,540, the rest 37); 47,121 took it. The build
+reads 1,959 Vicmap cells around them.
 
 The check: of 167,508 trees a council measured inside those cells, 75,508 have a Vicmap point within 3 m (Casey 55,630, Glen Eira 9,240, Wyndham 7,409, Port Phillip 2,499, Yarra 730). Vicmap less the council: median +2.4 m, median absolute difference 2.6 m, within 2 m on 40%.
 
-By `hsrc`: 498,803 (71.1%) the council's own, 74,627 (10.6%) Vicmap's measurement of the tree, 128,450 (18.3%) estimated.
+By `hsrc`: 498,803 (71.1%) the council's own, 47,121 (6.7%) Vicmap's measurement of the tree, 155,956 (22.2%) estimated.
 
-The fit, checked on trees kept back from it: of the 153,452 trees it is made from, a fifth (30,690), drawn at random (seed 20261205), were predicted from a fit of the other four fifths (76 genera). On the 30,434 of them whose genus has a fit: the fit median error 0.87 m, within 2 m on 80%, -0.01 m at the median; their genus's median median error 2.00 m, within 2 m on 63%, +0.00 m at the median. Where the USFS has an equation for the same trees (8,009): the fit median error 0.85 m, within 2 m on 81%, -0.02 m at the median; the USFS median error 2.03 m, within 2 m on 50%, +1.99 m at the median. Where Vicmap has a point within 3 m of the same trees (4,024): the fit median error 0.98 m, within 2 m on 79%, -0.04 m at the median; Vicmap median error 1.24 m, within 2 m on 67%, +0.59 m at the median. The fit of all trees together, on all 30,690 kept back: median error 1.08 m, within 2 m on 72%, -0.10 m at the median; the median of all median error 3.00 m, within 2 m on 49%, +0.00 m at the median.
+The fit, checked on trees kept back from it: of the 153,452 trees it is made from, a fifth (30,690), drawn at random (seed 20261205), were predicted from a fit of the other four fifths (76 genera). On the 30,434 of them whose genus has a fit: the fit median error 0.87 m, within 2 m on 80%, -0.01 m at the median; their genus's median median error 2.00 m, within 2 m on 63%, +0.00 m at the median. Where the USFS has an equation for the same trees (8,009): the fit median error 0.85 m, within 2 m on 81%, -0.02 m at the median; the USFS median error 2.03 m, within 2 m on 50%, +1.99 m at the median. Where Vicmap has a point within 3 m of the same trees (4,024): the fit median error 0.98 m, within 2 m on 79%, -0.04 m at the median; Vicmap median error 1.24 m, within 2 m on 67%, +0.59 m at the median; Vicmap where `plausible()` lets it stand and
+the fit elsewhere, the rule now used, median error 0.92 m, within 2 m on 81%, -0.21 m at the median. Taken as if none of
+those trees gave a trunk, Vicmap up to the genus's tallest 1% and the genus's median above it: median error 1.18 m, within
+2 m on 70% (the genus's median alone 2.00 m, 66%). The fit of all trees together, on all 30,690 kept back: median error 1.08 m, within 2 m on 72%, -0.10 m at the median; the median of all median error 3.00 m, within 2 m on 49%, +0.00 m at the median.
 
-On the trees the fit serves, the City of Melbourne's: of its 14,836 trees that took Vicmap's height and give a trunk, Vicmap stands +1.4 m from the fit at the median, within 2 m on 43%. The fit was made in four other councils' streets and parks; no council measured the City of Melbourne's trees, so how well it holds there is not known beyond this.
+On the trees the fit serves, the City of Melbourne's: of its 14,836 trees with a Vicmap point and a trunk, Vicmap stood
++1.4 m from the fit at the median, within 2 m on 43%; of the 7,466 whose point `plausible()` lets stand, -0.05 m, within
+2 m on 78%. The fit was made in four other councils' streets and parks; no council measured the City of Melbourne's trees, so how well it holds there is not known beyond this.
 
 Heights over 50 m not believed: Casey 55, Port Phillip 1, Glen Eira 14.
 
@@ -375,13 +386,20 @@ the files showed; `com-trees` and `vicmap-tree-urban` in `registry/melbourne/cit
   has a point within 3 m, Vicmap is taller at the median by 3.0 m for trees the council puts under 4 m (within 2 m on 30%),
   2.2 m for 4–8 m, 0.7 m for 8–12 m, 0.3 m for 12–20 m, and shorter by 3.2 m over 20 m. The councils measured later than
   the LiDAR flew, so growth would push the other way: a small tree's nearest Vicmap point is likely a bigger neighbour's
-  crown, or Vicmap missed the tree. Nothing corrects for it. Most of the trees that take Vicmap's height are Hobsons Bay's and
-  the City of Melbourne's, then Brimbank's and Casey's (see the table above). The comparison is of Vicmap with the councils, not of either with the trees.
+  crown, or Vicmap missed the tree. Since the second bake (`plausible()`), a Vicmap height the tree's own trunk contradicts
+  is not lent, nor its crown; one within the band is still lent as measured. Where a tree gives no trunk, only a height
+  above its genus's tallest 1% is doubted, so a small tree's neighbour's crown can still be lent to it there. Most of the
+  trees that take Vicmap's height are Hobsons Bay's and the City of Melbourne's, then Casey's and Brimbank's (see the table
+  above). Even where its height stands, Vicmap's crown is wider than the councils' measure of the same tree (1.3 m at the
+  median, on the trees kept back from the fit); it is lent as Vicmap gives it. The comparison is of Vicmap with the councils, not of either with the trees.
 - **Whether a tree still stands.** Brimbank's, Hobsons Bay's, Yarra's and Wyndham's files are six to eight years old;
   trees removed since are still in them, and trees planted since are not.
 - **Common names** are the Atlas's where it has one, else the councils' (for a species the one they give it most often, or
   the council's spelling where that is a common name; for a genus the one two in three of the trees they name agree on);
-  neither was read for regional usage.
+  neither was read for regional usage. For 54 genera neither gives one, the name in `tools/bake/trees/genus-common.csv`
+  was chosen by hand from GBIF's English names (Catalogue of Life, ITIS and GRIN only) or the name of the species that
+  makes up three quarters of the genus's trees named here; the choice of which name an Australian would use is a judgement,
+  written beside each.
 - **The Atlas's names** were taken as current; where it calls a council's name a synonym, its accepted name is used.
 
 ## Vicmap Tree Urban across Melbourne: an assessment
@@ -706,3 +724,132 @@ Royal Park tile):
 Nothing new looks wrong. The step in density between surveyed and unsurveyed suburbs stays, as decided, until Vicmap's
 points can be fetched.
 
+## The second bake: Vicmap's heights doubted, the bare genera named (5 December 2026)
+
+Baked on `0384ffc` with two changes, and packed and pinned: **version `a2ecdff0b5`**,
+`release/living-melbourne-city-a2ecdff0b5.tar`, 326,254,592 bytes, SHA-256
+`bf6ff0e0471bcb3b4bac62282edfba8fd8828b728210027f4ee29fec9b4557ff`, in `deploy/cities/melbourne.env`. The registry's
+twelve `baked` records name it. Not deployed. The tar was read back against the baked folder: all 14,036 files the same
+bytes.
+
+### Vicmap's height, where the tree's own trunk contradicts it
+
+A Southern Magnolia on St Kilda Road (144.970083, −37.822208) read "about 20 m, measured from the air", crown 17 m: the
+nearest Vicmap point, 19.7 m with a crown of 16.6 m, is the plane over it. Vicmap stays before the fit, but its point is
+now taken only where `plausible()` (in `melbourne_trees.py`) lets it stand:
+
+- **With a trunk and a fit for its genus:** Vicmap's height between half and 1.25 times the fit's height for that trunk.
+- **With no trunk to go by** (Casey's, and trees a council gives none): Vicmap's height up to the tallest 1% of the
+  genus's trees in the fit (the fit's own 99th percentile).
+- **With no fit for the genus:** nothing contradicts it, and it stands.
+
+A doubted point lends neither its height nor its crown; the tree goes on to the next step (the fit, else the genus's
+median), `hsrc` 2. The magnolia is now 8.7 m by the fit, `hsrc` 2, with no crown lent.
+
+**How the band was chosen.** On the 4,024 trees kept back from the fit (the same fifth, seed 20261205) that have a Vicmap
+point within 3 m, heights were set by each candidate rule and compared with the councils' measurements:
+
+| Rule | median error | within 2 m | mean error | at the median |
+|---|--:|--:|--:|--:|
+| Vicmap first, as baked in `8277e68cd9` | 1.24 m | 67% | 2.01 m | +0.59 m |
+| the fit alone | 0.98 m | 79% | 1.35 m | −0.04 m |
+| Vicmap within 1/1.4 to 1.4 times the fit, else the fit | 0.95 m | 80% | 1.33 m | +0.13 m |
+| Vicmap within 2 m of the fit, else the fit | 0.97 m | 79% | 1.36 m | −0.01 m |
+| a blend, a quarter Vicmap's (in logs) | 0.92 m | 82% | 1.22 m | +0.13 m |
+| **Vicmap within half to 1.25 times the fit, else the fit** (taken) | **0.92 m** | **81%** | **1.29 m** | **−0.21 m** |
+
+Asymmetric bands do best because Vicmap's error runs upward (a taller crown above or beside the tree). Over the grid
+(lower bound 1/1.75 to a third of the fit, upper 1.2 to 1.5 times), half to 1.25 was within a thousandth of the best on
+all three measures averaged over eight random splits, not only this one (mean over the eight: 0.93 m, 80%, 1.30 m; Vicmap first 1.27 m, 66%, 2.04 m; the
+fit alone 0.99 m, 78%, 1.37 m). A blend came as near but would make every lent height an estimate, so it was not taken.
+For trees with no trunk, set as if none of the same trees gave one: Vicmap up to the genus's tallest 1%, else its median,
+1.18 m and 70% within 2 m, against Vicmap's 1.24 m and 67% and the genus's median alone 2.00 m and 66%. A cap at the 95th
+or 97.5th percentile of the four fit councils' heights did about as well; caps drawn from every council's measured
+heights did worse, Casey's low heights pulling them down. These figures are in the build's own check (`fit_check`:
+`where_vicmap.vicmap_where_plausible`, `where_vicmap_no_trunk`).
+
+**The crown lent with it.** On the same kept-back trees, where the council measured a crown (Glen Eira, Port Phillip,
+Wyndham): where `plausible()` doubts Vicmap's height (1,428), its crown stands 2.7 m off the council's at the median
+(+2.6 m wide, within 2 m on 38%); where it lets the height stand (2,449), 1.5 m off (+1.3 m, 64%). So the crown goes only
+with a height that stands. Where the crown is not lent, the map draws the crown from the height and the tree's form, and
+the panel names no crown.
+
+**What changed.** 27,506 trees of the 74,627 that took Vicmap's height lost it (Hobsons Bay 12,010, the City of
+Melbourne 7,919, Brimbank 7,540, Casey 19, Port Phillip 12, Wyndham 4, Glen Eira 2): 26,912 to the fit and 594 to their
+genus's median, all `hsrc` 1 → 2, and 19,957 of them lost Vicmap's crown. Heights fell by 3.6 m at the median (a quarter
+by more than 5.5 m, a quarter by less than 2.2 m); a twentieth rose by 2.9 m or more, where Vicmap was under half the
+fit. Brimbank loses most (57% of its Vicmap heights): half its trees with a trunk are in its class "<10" cm, and where Brimbank
+gives that class a height of its own it is 1 m (69%) or 4 m (31%), while Vicmap lent the same class 6.2 m at the median.
+Of the City of Melbourne's trees with a Vicmap point and a trunk, those it keeps now stand −0.05 m from the fit at the
+median (within 2 m on 78%; all of them before, +1.4 m and 43%). By `hsrc`: 498,803 the councils' own, 47,121 Vicmap's,
+155,956 estimated. The heights table under "How heights were got" is brought up to date.
+
+### Common names for the bare genera
+
+The 65 genera titled by their bare name (1,117 trees) were named where a good name exists. Each is in
+`tools/bake/trees/genus-common.csv` with where it came from and why it was chosen. `match_names.py` reads it, and uses a
+row only where its source bears it out (`genus_names()`):
+
+- **GBIF's English names**, from the Catalogue of Life, ITIS or GRIN only (43 genera; the sources each row lists must all
+  give the name). Among them, the name an Australian would use: Plane, not sycamore; Rowan, not mountain ash (in
+  Australia, *Eucalyptus regnans*); Horse Chestnut, not buckeye; Strawberry Tree, not madrone; Linden, which the councils
+  write more often than lime. Chiefly: *Jacaranda* Jacaranda, *Platanus* Plane, *Brachychiton* Kurrajong, *Robinia*
+  Locust, *Hibiscus* Hibiscus, *Gleditsia* Honey Locust, *Camellia* Camellia, *Euonymus* Spindle Tree, *Archontophoenix*
+  King Palm.
+- **The name given here to the species that makes up three quarters or more of the genus's trees named to species**
+  (at least five), where GBIF has no English name or none used here (11 genera): *Melia* White Cedar, *Calodendrum*
+  Cape Chestnut, *Howea* Kentia Palm, *Metrosideros* New Zealand Christmas Bush, *Lophostemon* Brush Box, *Acca*
+  Pineapple Guava, *Eriobotrya* Loquat, *Tristaniopsis* Kanooka, *Senna* Desert Cassia, *Sophora* Kōwhai, *Virgilia*
+  Virgilia. The name is the one the map already gives that species, so a tree named to the genus reads as its fellows
+  do. For most it is also the councils' commonest name for it. For *Metrosideros* the councils more often write
+  Pohutukawa, for *Tristaniopsis* Water Gum.
+
+Left bare, for want of a good name: *Leucadendron*, *Cassine*, *Duranta*, *Pleioblastus*, *Cassinia*, *Castanopsis*,
+*Westringia*, *Luculia*, *Luma*, *Portulacaria* and *Aloysia* (21 trees). For these GBIF has nothing from the three
+sources, or only a name not used here (Chinquapin, Spoonwood, Spekboom), and too few trees are named to species.
+*Araucaria* keeps "Araucaria", GBIF's one English name, since no one species makes up three quarters of those named
+(Norfolk Island Pine 68%). Eight genera take their own name as their common name, since that is the English name (Jacaranda, Hibiscus,
+Camellia, Catalpa, Daphne, Albizia, Araucaria, Virgilia); the panel then shows the genus in italics under the same word.
+
+1,096 trees gained a common name; 100 rows of `names.csv` changed, in their common name only. GBIF was asked about 135
+times (once a second, the generic client name, nothing else sent), each answer kept in `.geo/melbourne/names/gbif.json`;
+a second run asks nothing. The three sources' licences, read from GBIF's dataset records the same day: the Catalogue of
+Life CC BY 4.0, ITIS and GRIN Taxonomy CC0 1.0; they are credited in `DATA_LICENSES.md` and in the city's credits
+(`shared/cities/melbourne.json`).
+
+### Against the pin
+
+**Time.** `bake.py` 118 s, `shore.py` 2 s, `shapes.py` 11 s, `codec.py` 20 s: 151 s, peak 5.83 GB; packing 1.3 s.
+
+`compare_city.py` now also matches each city tree with the old one by place, and counts what changed in it (height,
+crown, `hsrc`, the rest of `q`, botanical and common name). Of `trees.json` it names the taxa whose common name or
+anything else changed. Trees sharing a place are paired by name first.
+
+| Files | Against `8277e68cd9` |
+|---|---|
+| `g/`, `f/`, `b/`, `m/`, `height`, `places`, `shapes`, `shore.bin.gz` | the same bytes |
+| `l/` | 118 the same bytes, 130 the same triangles in another order |
+| `meta.json` | `v` only |
+| `trees.json` | 54 taxa gain a common name; nothing else differs (1,006 taxa, in the same order) |
+| `t/` | 239 changed, 2,897 the same bytes; street lights and the bake's own trees the same in every tile |
+
+All 701,880 city trees are matched. 28,579 changed: 27,506 in height and `hsrc` (1 → 2), 19,957 of them also losing
+their crown, and 1,096 in their common name; none in its botanical name or the rest of `q`. The bake's own trees, 4,422,497,
+are the same. 375 tiles are at the cap, as before.
+
+**Sizes.** Tree tiles 35,630,213 bytes (`8277e68cd9`: 35,672,838), `trees.json` 60,209 (59,775); the city's files
+315,476,470 bytes in 14,036 files (315,518,654), the tar 326,254,592 (326,295,552).
+
+**In the browser** (headless Chrome, clicked from above, each pick checked to be the tree aimed at):
+
+- **The St Kilda Road magnolia:** "Southern Magnolia", "not measured; drawn at about 9 m", no crown. From above, its
+  crown is now smaller than those around it.
+- **Doubted heights:** a Lemon-scented Gum in Newport (Hobsons Bay), 15.9 m from Vicmap before, now "drawn at about
+  11 m"; a Wallangarra White Gum in Cairnlea (Brimbank), 7.0 m before, now about 3 m, its crown of 1 m Brimbank's own; a
+  Chinese Elm in East Melbourne, 2.9 m from Vicmap before, now about 10 m by the fit. In July the deciduous trees there
+  stand bare, as before.
+- **A height Vicmap still lends:** a Sweet Pittosporum in Carlton, "about 10 m, measured from the air", crown 12 m.
+- **Named genera:** "Plane" over *Platanus* (Williamstown), "Jacaranda" over *Jacaranda* (Narre Warren South), "White
+  Cedar" over *Melia* (Berwick), "Kurrajong" over *Brachychiton* (Parkville).
+
+Nothing looks wrong.
