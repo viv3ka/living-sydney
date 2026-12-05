@@ -11,7 +11,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 os.environ.setdefault('CITY', 'melbourne')
 import tree_hook, trees_fixture, codec
-from geo import fwd
+from geo import fwd, inv as back
 
 OUT = os.path.join(HERE, '..', '..', 'tests', 'fixtures', 'trees')
 BOX = (-37.86, 144.88, -37.79, 144.99)
@@ -63,7 +63,7 @@ def main(write):
         except ValueError: pass
     assert set(np.unique(hook.all[:, 3])) == {0, 22, 28, 30, 32, 44}   # crowns in half metres; NaN is 0
 
-    # one tile: the city's trees first; the bake's own within 4 m of one dropped; the cap filled from the city's first
+    # one tile: the city's trees first; the bake's own (here in streets) within 4 m of one dropped; the cap filled after the city's
     key = max(hook.by, key=lambda k: len(hook.by[k])); inv = hook.tile(*key)
     near = np.column_stack([inv[:5, 0] + 1.5, inv[:5, 1], np.full(5, 9.0), np.full(5, 2.0)])
     far = np.column_stack([np.linspace(10, 990, 30), np.full(30, 7.0), np.full(30, 11.0), np.full(30, 3.0)])
@@ -76,7 +76,37 @@ def main(write):
     capped = tree_hook.merge(inv, big); assert len(capped) == tree_hook.CAP and np.array_equal(capped[:len(inv), :2], inv[:, :2])
     # without the hook a tile's trees are the bake's own, first CAP of them, unchanged
     alone = tree_hook.merge(np.zeros((0, 6)), big); assert np.array_equal(alone[:, :3], big[:tree_hook.CAP, :3]) and np.all(alone[:, 3] == 0)
-    none = tree_hook.Hook(object(), '/nowhere', BOX, fwd); assert not none.on and len(none.tile(0, 0)) == 0
+    none = tree_hook.Hook(object(), '/nowhere', BOX, fwd); assert not none.on and len(none.tile(0, 0)) == 0 and len(none.around(0, 0)) == 0
+
+    # the bake's own go within NEAR of a city's tree; in a park or the bush, within REACH of a city's tree in a park or the bush.
+    # A council's street tree (by a park's fence) clears only NEAR, and so does any tree whose setting is not known
+    one = np.array([[500., 500., 10., 0., 0., 1 | 2 << 12]])
+    kept = lambda dist, st, cs: len(tree_hook.merge(one, [[500 + dist, 500, 8, st]], (lambda x, y: np.full(len(x), cs)) if cs is not None else None)) == 2
+    for cs in (tree_hook.BUSH, tree_hook.PARK):
+        for st in (tree_hook.BUSH, tree_hook.PARK): assert not kept(tree_hook.NEAR + 1, st, cs) and not kept(tree_hook.REACH - .5, st, cs) and kept(tree_hook.REACH + .5, st, cs)
+        for st in (tree_hook.STREET, 0): assert not kept(tree_hook.NEAR - .5, st, cs) and kept(tree_hook.NEAR + .5, st, cs) and kept(tree_hook.REACH - .5, st, cs)
+    for cs in (tree_hook.STREET, 0, None):
+        for st in (tree_hook.BUSH, tree_hook.PARK, tree_hook.STREET): assert not kept(tree_hook.NEAR - .5, st, cs) and kept(tree_hook.NEAR + .5, st, cs)
+    # every one of the city's trees is kept, however many: 9,400 in one tile, as around Royal Park; the bake's own fill only
+    # what is left under the cap, and none are left beside so many
+    class Dense: TREE_SOURCES = trees_fixture.TREE_SOURCES
+    rng = np.random.default_rng(3); xy = rng.uniform(1, 999, (9400, 2)) + [1000, -4000]; lon, lat = back(xy[:, 0], xy[:, 1]); n = len(xy)
+    Dense.TREES = staticmethod(lambda g, b: dict(lon=lon, lat=lat, h=np.full(n, 9.0), crown=np.full(n, np.nan), name=[''] * n, common=[''] * n, basis=[2] * n, src=[0] * n))
+    dense = tree_hook.Hook(Dense, '/nowhere', BOX, fwd, 1000, keys); assert set(dense.by) == {(1, -4)} and len(dense.tile(1, -4)) == 9400
+    street = np.column_stack([rng.uniform(0, 1000, (500, 2)), np.full(500, 8.0), np.full(500, 3.0)])
+    m = tree_hook.merge(dense.tile(1, -4), street, None, dense.around(1, -4)); assert len(m) == 9400 and np.all(m[:, 4].astype(int) & 1023 == 1)
+    few = dense.tile(1, -4)[:5000]; m = tree_hook.merge(few, street[:400], None, few[:, :2])
+    assert len(m) == tree_hook.CAP and np.array_equal(m[:5000, :2], few[:, :2]) and np.all(m[5000:, 4] == 3 * 16384)
+    # across a tile's edge: the city's park tree 6 m beyond the tile's east edge drops a park tree 9 m away inside it, and
+    # Hook.around gives it in this tile's metres; one 40 m beyond does not reach
+    class Edge: TREE_SOURCES = trees_fixture.TREE_SOURCES
+    ex = np.array([2006., 2040.]); ey = np.array([-3500., -3500.]); elon, elat = back(ex, ey)
+    Edge.TREES = staticmethod(lambda g, b: dict(lon=elon, lat=elat, h=[9.0, 9.0], crown=[np.nan] * 2, name=['', ''], common=['', ''], basis=[2, 2], src=[0, 0]))
+    edge = tree_hook.Hook(Edge, '/nowhere', BOX, fwd, 1000, keys); ar = edge.around(1, -4)
+    assert len(edge.tile(1, -4)) == 0 and len(ar) == 1 and np.allclose(ar[0], [1006, 500], atol=1e-6), ar
+    parks = lambda x, y: np.full(len(x), tree_hook.PARK)
+    assert len(tree_hook.merge(edge.tile(1, -4), [[997, 500, 8, tree_hook.PARK]], parks, ar)) == 0
+    assert len(tree_hook.merge(edge.tile(1, -4), [[997, 500, 8, tree_hook.PARK]], parks)) == 1   # without around, the tile alone
 
     # the fixture tile: through the bake's sections and codec, then read back
     # every fixture tree (each tile's own corner taken as this one's) and a few of the bake's own: every taxon, source and basis
