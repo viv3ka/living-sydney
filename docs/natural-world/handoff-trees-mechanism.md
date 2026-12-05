@@ -31,7 +31,9 @@ land use under it; none counts as street or garden). So a tile with no `q` was b
 always did. Taxa have room for 65,535.
 
 `trees.json` sits beside `places.json` in the baked city, exactly in the contract's shape, and is written only when a city
-gives `TREES`. `codec.py` hashes it into the city's version and gzips it with the rest.
+gives `TREES`. `codec.py` hashes it into the city's version and gzips it with the rest. The bake says in `meta.json` whether
+it wrote one (`"trees": true` or `false`), and the page asks for `city/trees.json` only when it says `true`. A `meta.json`
+baked before says nothing, so a city baked before asks for nothing: both live cities had answered a 404 on every visit.
 
 Cost, measured on the Melbourne dev box (89 tree tiles, 81,086 trees, after the codec): the tree tiles were 492,466 bytes;
 the setting bits alone, with no hook, make them 535,166 (+42,700, about half a byte a tree, 0.26% of the 16.6 MB box city);
@@ -113,10 +115,18 @@ flowering tree, `"some"` or no `show` at all, shows round dots of its flower's c
 at full bloom, and from afar moves the crown's colour a tenth of the way toward the flower's at most, so that a gum in
 flower stays a green tree with a pale cast.
 
-**Placeholder trait table** (`shared/nature/trees.json`): `eucalyptus`, `ficus`, `melaleuca` (genus rows),
-`platanus-x-hispanica` and `jacaranda-mimosifolia`, every `src` cell `"placeholder"`. S's file replaces it whole. The page
-reads it tolerantly: a row without a key is skipped; a null or unknown cell falls back (form to round, bark and foliage to
-defaults, missing months to none); `flower.cities` and `bare`/`autumn` as `{ months, cities }` are both read.
+**Foliage** is pulled toward the old trees' palette before it is drawn (`foliage()` in `species.ts`), by one constant,
+`FOLIAGE_PULL` (0.7 now; 0 draws the table's colours as they are, 1 gives every row the old trees' saturation and
+lightness). Each row keeps its own hue; a row already greyer than the old trees stays as grey, and only its lightness moves.
+Figures are under "The look with S's table".
+
+**The trait table** (`shared/nature/trees.json`) is S's, and stays whole as the record. The page carries a cut of it made at
+build time (`web/src/engine/trait-table.ts`, called by a plugin in `web/vite.config.ts`): the rows without their `src`
+citations and their typical `height`, which nothing draws from. The table's chunk went from 343 kB (43 kB gzipped) to 26 kB
+(3.9 kB). Being made from the file at each build, the cut cannot drift from it; a test sets the texture and every row's look
+in every half month from both the whole table and the cut, for both cities, and finds them equal. The page reads the table
+tolerantly: a row without a key is skipped; a null or unknown cell falls back (form to round, bark and foliage to defaults,
+missing months to none); `flower.cities` and `bare`/`autumn` as `{ months, cities }` are both read.
 
 **Panel** (`web/src/ui/app.ts`, `Species.describe`). A click within about 3 m a pixel finds the nearest drawn crown the ray
 passes through, unless a building is nearer. It says, from the tile and `trees.json` alone:
@@ -138,6 +148,9 @@ observed.
   the cap and its order, and that no hook changes nothing. With `--write` it saves the tile to `tests/fixtures/trees/`, and
   `tests/trees.test.ts` decodes the same bytes with the page's `decodeTile` and matches them section by section, then
   checks rows, crowns and every panel sentence.
+- **`meta.json` and the request.** The fixture box baked again through the whole pipeline (bake, shore, codec) says
+  `"trees": true` and the page asked for `trees.json` once; baked without the hook it says `false`. Old-format Sydney made
+  no request for it. A test stubs `fetch` and checks the page asks only when told to.
 - **The bake.** The Melbourne dev box baked without the hook gave `t` and `l` sections identical to the base commit's in all
   89 tiles; only `q` was added. After the last refactor of the tree step, a second no-hook bake was identical to the first in
   every section. Baked with `BAKE_TREES=trees_fixture`: 152 trees from the fixture, 31 of the bake's own dropped within 4 m
@@ -187,16 +200,33 @@ case was checked by giving its row `"show": "mass"` in a local edit used for one
   representative sentence on a click. A tile with no `q` never reads the table, so blossom cannot reach it.
 - Frame rate stayed at 60 fps throughout.
 
-**The sourced foliage colours do not sit quietly beside the old palette.** S's foliage comes from a word palette in its
+**The sourced foliage colours did not sit quietly beside the old palette**, so they are now pulled toward it (decided by
+the orchestrating session, 5 December; figures after the pull follow). S's foliage comes from a word palette in its
 `rules.json`: "green" is `#4b6b2f` (16 rows, the river red gum and spotted gum among them) and "dark green" `#2f4a24` (16
 rows, the English elm among them). Lit in the shader, in the 5 December screenshot of Queen Victoria Gardens, a vivid crown
 of the first measures about rgb(96,139,43), saturation 0.5 in HSL, and a dark one of the second about rgb(63,111,38), 0.49;
 crowns of Sydney's old-format city measure 0.2 to 0.36. Beside the yellow box's
 grey-green (`#718169`, rendered 0.16), Melbourne's parks read greener and more varied than the old city, and the gums,
 whose leaves are dull and grey-green to the eye, read as the most vivid trees in a park. Rows with no foliage (91 of 137)
-fall back to `#5d7040`, close to the old palette. Two ways to quiet it: S's palette words could map to duller colours, or
-the renderer could pull every sourced foliage colour part of the way toward grey in `lin()` (one line in `species.ts`). I
-have done neither: which way the city should look is Viveka's call.
+fall back to `#5d7040`, close to the old palette.
+
+After the pull (`FOLIAGE_PULL` 0.7), on a fresh bake of the fixture box through the whole pipeline, at the same view:
+
+| | before | after |
+|---|---|---|
+| "green" `#4b6b2f` (red gum, spotted gum) as drawn from | s 0.39, l 0.30 | `#5d7746`, s 0.26, l 0.37 |
+| "dark green" `#2f4a24` (English elm) | s 0.35, l 0.22 | `#4f6d42`, s 0.24, l 0.34 |
+| yellow box `#718169` | s 0.10, l 0.46 | `#677560`, s 0.10, l 0.42 |
+| no colour of its own (`#5d7040`; a fig, a plane) | s 0.27, l 0.35 | `#66774c`, s 0.22, l 0.38 |
+| crown pixels, Queen Victoria Gardens, 5 December: saturation 25th/50th/90th percentile, mean lightness | 0.30 / 0.39 / 0.52, 0.32 | 0.25 / 0.31 / 0.40, 0.35 |
+| the same, 15 July | 0.27 / 0.38 / 0.55, 0.32 | 0.25 / 0.31 / 0.40, 0.35 |
+| a vivid crown sampled on screen | rgb(96,139,43), s 0.53 | rgb(119,149,73), s 0.34 |
+| old-format Sydney's crowns (Hyde Park), for comparison | | 0.28 / 0.31 / 0.48, 0.34 |
+
+(Saturation and lightness are HSL in sRGB; "crown pixels" are those darker than the grass with green the strongest
+channel.) The parks now sit at the old city's median saturation and lightness, the gums no longer the most vivid trees,
+while the yellow boxes stay grey-green, the elms darker, and the rows visibly apart. The amount is Viveka's to judge on the
+rebaked Melbourne: change `FOLIAGE_PULL` in `web/src/engine/species.ts`.
 
 **Other rows that draw badly, for S** (nothing in the table was changed):
 
@@ -205,9 +235,11 @@ have done neither: which way the city should look is Viveka's call.
   lime and elm without a row of its own falls back to; and `celtis-australis` and `ulmus-parvifolia`. An elm that is not
   an English elm stands in full leaf in July.
 - `brachychiton-acerifolius`, the Illawarra flame tree, has no `flower`, so its red blossom is never drawn.
-- Candidates for `"show": "mass"`, if a source says so: the jacaranda, the wattles in flower (`acacia-pycnantha`,
-  `acacia-dealbata`, `acacia-mearnsii`), the bottlebrush (`callistemon-viminalis`), the silky oak (`grevillea-robusta`)
-  and, once it has a `flower`, the Illawarra flame tree. Without `show` they draw as dots, which is safe.
+- Candidates for `"show": "mass"`, if a source says so. S has since marked the golden wattle (`acacia-pycnantha`) and the
+  jacaranda (species and genus); still without: the other wattles in flower (`acacia-dealbata`, `acacia-mearnsii`), the
+  bottlebrush (`callistemon-viminalis`), the silky oak (`grevillea-robusta`) and, once it has a `flower`, the Illawarra
+  flame tree. Without `show` they draw as dots, which is safe. With S's `mass`, and no local edit, the Carlton Gardens
+  jacarandas are purple crowns on 15 November.
 - 81 rows have no `form` and draw as `round`, among them the London plane, the jacaranda and the brush box; 89 have no
   `bark`. Both fall back quietly, and none of it looks wrong, only plainer than it could.
 - The rows' `height` (the river red gum's 9 m, the plane's 13 m) is low for mature trees, but nothing draws from it: a tree
@@ -246,5 +278,6 @@ have done neither: which way the city should look is Viveka's call.
 - **Integration:** both live cities are old-format, so after this merges they look as they do now, in leaf all year, with
   the grass on their own curves, until each is rebaked. A rebake with no hook gives every tree a setting and draws the ones
   without a row from the city's mix; Sydney's `any` list (its street trees) then serves streets and anywhere the bake found
-  no land use, its `park` and `bush` lists the rest. Melbourne gives `any` and `bush` only.
+  no land use, its `park` and `bush` lists the rest. Melbourne gives `any` and `bush` only. Neither live city's `meta.json`
+  has `trees`, so neither asks for `trees.json`; a rebake with a hook writes both.
 - `.claude/launch.json` in this worktree (two vite configs on ports 8812–8813) is local and not committed.

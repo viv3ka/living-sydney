@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { decodeTile } from '../web/src/engine/codec.ts';
-import { BLOSSOM, Species, keyOf, look, monthPos, monthsOf, within, type TraitRow, type TraitTable, type TreesFile } from '../web/src/engine/species.ts';
+import { BLOSSOM, FOLIAGE_PULL, Species, foliage, keyOf, loadSpecies, look, monthPos, monthsOf, within, type TraitRow, type TraitTable, type TreesFile } from '../web/src/engine/species.ts';
 import { season } from '../web/src/engine/sky.ts';
+import { pageTable } from '../web/src/engine/trait-table.ts';
 import { CITY } from '../shared/city.ts';
 
 // The fixture tile was written by the bake's own codec (tools/bake/test_trees.py --write) from the fixture of the tree hook
@@ -77,6 +78,16 @@ describe('seasons of each tree', () => {
     const sp = new Species(true); sp.set({ rows: [gum, jac] }, null); const d = sp.tex.image.data as Float32Array;
     expect([d[(2 * 5 + 3) * 4 + 3], d[(3 * 5 + 3) * 4 + 3]], 'the texture says which rows are a mass').toEqual([0, 1]);
   });
+  it('pulls the table\'s foliage toward the old trees\' palette, keeping the rows apart', () => {
+    const sat = (c: number[]) => { const [r, g, b] = c.map((u) => Math.pow(u, 1 / 2.2)), hi = Math.max(r, g, b), lo = Math.min(r, g, b), l = (hi + lo) / 2; return hi === lo ? 0 : (hi - lo) / (1 - Math.abs(2 * l - 1)); };
+    expect(FOLIAGE_PULL).toBeGreaterThan(0); expect(FOLIAGE_PULL).toBeLessThanOrEqual(1);
+    const green = foliage('#4b6b2f'), dark = foliage('#2f4a24'), grey = foliage('#718169'), plain = foliage(null);
+    expect(sat(foliage('#4b6b2f', 0))).toBeCloseTo(0.39, 1);   // as the table gives it
+    for (const c of [green, dark, plain]) { expect(sat(c)).toBeGreaterThanOrEqual(0.2); expect(sat(c)).toBeLessThan(0.3); }
+    expect(sat(grey)).toBeLessThan(sat(plain) - 0.08);   // a yellow box greyer than a fig, which has no colour of its own
+    expect(dark[1]).toBeLessThan(green[1]);   // dark green still darker
+    expect(look(row('eucalyptus-camaldulensis'), at(1, 15)).col).toEqual(green);
+  });
   it('falls back for what a row leaves out', () => {
     const l = look({ key: 'x', form: 'nothing-known', evergreen: null, bare: null, flower: { months: [3], colour: null }, autumn: null, foliage: null }, at(3, 15));
     expect(l.leaf).toBe(1); expect(l.bloom).toBe(0); expect(l.col.every((v) => v > 0 && v < 1)).toBe(true);
@@ -84,5 +95,26 @@ describe('seasons of each tree', () => {
   it.runIf(!!CITY.season)('holds every leaf in winter and keeps the grass on the city\'s own curve', () => {
     const w = season(Date.UTC(2026, 6, 15)), s = season(Date.UTC(2026, 0, 15)); expect(w.leaf).toBe(1); expect(w.autumn).toBe(0);
     expect(s.grass).toBeCloseTo(CITY.season!.grass[0], 2); expect(w.grass).toBeCloseTo(CITY.season!.grass[6], 2);
+  });
+});
+
+describe('what the page carries', () => {
+  it('draws every row of the table alike without its citations, at a tenth of the size', () => {
+    const page = pageTable(table) as TraitTable, text = JSON.stringify(page);
+    expect(text).not.toMatch(/"src"/); expect(text.length).toBeLessThan(JSON.stringify(table).length / 10);
+    const a = new Species(true), b = new Species(true); a.set(table, file); b.set(page, file);
+    for (let m = 0; m < 12; m++) for (const d of [3, 17]) {
+      const t = Date.UTC(2026, m, d); a.update(t); b.update(t);
+      expect(Array.from(b.tex.image.data as Float32Array)).toEqual(Array.from(a.tex.image.data as Float32Array));
+      for (const city of ['sydney', 'melbourne']) for (const [i, r] of page.rows!.entries()) expect(look(r!, monthPos(t), city)).toEqual(look(table.rows![i]!, monthPos(t), city));
+    }
+  });
+  it('asks for the city\'s trees.json only when its meta.json says there is one', async () => {
+    const f = vi.fn(() => Promise.resolve({ ok: false, json: () => Promise.resolve(null) }));
+    vi.stubGlobal('fetch', f);
+    try {
+      await loadSpecies('v1', false); expect(f).not.toHaveBeenCalled();
+      await loadSpecies('v1', true); expect(f).toHaveBeenCalledWith('city/trees.json?v=v1');
+    } finally { vi.unstubAllGlobals(); }
   });
 });

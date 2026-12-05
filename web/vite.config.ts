@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { pageTable } from './src/engine/trait-table.ts';
 const root = fileURLToPath(new URL('.', import.meta.url)), shared = join(root, '../shared/cities');
 // The page is built for one city, the one CITY names (sydney when unset): its definition takes the place of
 // shared/cities/chosen.ts, which reads the definition at run time on the server, so the page carries its own city and no other.
@@ -11,6 +12,7 @@ const city = JSON.parse(readFileSync(file, 'utf8')) as { name: string; region: s
 // what a link preview shows is each city's own: its share card and dusk poster (web/media/<id>/), served at media/
 const media = join(root, 'media', id);
 const chosen = join(shared, 'chosen.ts');
+const traits = join(root, '../shared/nature/trees.json');
 export default defineConfig({
   root,
   // The page asks for everything relative to its own address (api/…, city/…, media/…, never /api/…), so one build serves
@@ -23,6 +25,11 @@ export default defineConfig({
     name: 'city-definition',
     enforce: 'pre',
     load: (path) => (path.split('?')[0] === chosen ? `export const DEFAULT_CITY = 'sydney';\nexport const CITY_ID = ${JSON.stringify(id)};\nexport { default } from ${JSON.stringify(file)};\n` : undefined),
+  }, {
+    // the trait table without its citations, which the page never shows (src/engine/trait-table.ts)
+    name: 'trait-table',
+    enforce: 'pre',
+    load: (path) => (path.split('?')[0] === traits ? JSON.stringify(pageTable(JSON.parse(readFileSync(traits, 'utf8')))) : undefined),
   }, {
     // the page's title, description and loading text come from the city's definition
     name: 'city-names',
