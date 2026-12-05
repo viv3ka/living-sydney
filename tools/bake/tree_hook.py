@@ -8,9 +8,12 @@ that module instead of the city's, to prove the bake with a fixture (trees_fixtu
 
 Beside the four int16 of section `t` (east, ground, south, height x 10), a tree tile may carry, index for index:
   k  u2  the tree's taxon: an index into trees.json's `taxa`; 0 for none
-  q  u2  bits 0-11 its source (an index into trees.json's `sources`; 0 for none), bits 12-13 its basis (0 representative,
-         1 estimated, 2 observed), bits 14-15 where it stands, for the city's default mix (0 not recorded, 1 bush, 2 park,
-         3 street or garden)
+  q  u2  bits 0-9 its source (an index into trees.json's `sources`; 0 for none; up to 1,023), bits 10-11 how its height is
+         known (0 its source measured it, or gave a class whose middle it takes; 1 another survey measured it, an aerial
+         LiDAR point; 2 estimated, by an equation, a fit or a median), bits 12-13 its basis (0 representative, 1 estimated,
+         2 observed), bits 14-15 where it stands, for the city's default mix (0 not recorded, 1 bush, 2 park, 3 street or
+         garden). Bits 10-11 were the top of the source's until 5 December 2026, when no city had more than two sources, so
+         every q written before reads as heights of the source's own.
   c  u1  its crown's width in half metres; 0 when not known
 A section that would be all zeros is left out, so a city baked without the hook has no `k` or `c`. Every tree tile the bake
 writes has `q`, since each tree's setting is recorded (no land use under it counts as street or garden) and each of a city's
@@ -23,6 +26,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TRAITS = os.path.join(HERE, '..', '..', 'shared', 'nature', 'trees.json')
 CAP, NEAR = 5200, 4.0
 BASIS = {'representative': 0, 'estimated': 1, 'observed': 2}
+SOURCES = 1023   # room in q's bits 0-9, after the 0 that means none
 # where a tree stands, by the land use under it (bake.py's area classes); anything else, or none, is a street or garden
 SETTING = {**{c: 1 for c in ('wood', 'reserve', 'scrub', 'wetland')}, **{c: 2 for c in ('park', 'grass', 'cemetery', 'golf', 'campus', 'pitch', 'playground')}}
 STREET = 3
@@ -57,7 +61,7 @@ class Hook:
         self.on = callable(fn)
         self.taxa, self.by = [], {}
         if not self.on: return
-        if len(self.sources) > 4095: raise ValueError(f'TREE_SOURCES: {len(self.sources)} sources; a tile has room for 4,095')
+        if len(self.sources) > SOURCES: raise ValueError(f'TREE_SOURCES: {len(self.sources)} sources; a tile has room for {SOURCES:,}')
         d = fn(geo, tuple(bounds))
         cols = ('lon', 'lat', 'h', 'crown', 'name', 'common', 'basis', 'src')
         miss = [c for c in cols if c not in d]
@@ -71,6 +75,14 @@ class Hook:
         src = np.asarray(d['src'], 'i8').reshape(-1)
         if n and (basis.min() < 0 or basis.max() > 2): raise ValueError('TREES: basis is 0 representative, 1 estimated or 2 observed')
         if n and (src.min() < 0 or src.max() >= len(self.sources)): raise ValueError(f'TREES: src must index TREE_SOURCES (0 to {len(self.sources) - 1})')
+        # how each height is known; optional, and absent means the source measured every one
+        if 'hsrc' in d and d['hsrc'] is not None:
+            if len(d['hsrc']) != n: raise ValueError(f'TREES: hsrc {len(d["hsrc"])}, lon {n}: the arrays must be of one length')
+            hf = np.asarray(d['hsrc'], 'f8').reshape(-1)
+            if n and (not np.isfinite(hf).all() or (hf != np.round(hf)).any() or hf.min() < 0 or hf.max() > 2):
+                raise ValueError('TREES: hsrc is 0 the source measured it, 1 another survey did, or 2 estimated')
+            hsrc = hf.astype('i8')
+        else: hsrc = np.zeros(n, 'i8')
         keys = trait_keys() if keys is None else keys
         # taxa, numbered from 1 in order of first appearance; a tree with no name has none
         idx, common, taxon = {}, {}, np.zeros(n, 'i4')
@@ -86,7 +98,7 @@ class Hook:
         x, y = fwd(lon, lat); x, y = np.asarray(x, 'f8'), np.asarray(y, 'f8')
         S, W, N, E = bounds; X0, Y0 = fwd(W, S); X1, Y1 = fwd(E, N)
         ok = np.isfinite(x) & np.isfinite(y) & (x >= float(X0)) & (x < float(X1)) & (y >= float(Y0)) & (y < float(Y1))
-        q = (src + 1) | (basis << 12)   # sources are numbered from 1 in trees.json, after the null that means none
+        q = (src + 1) | (hsrc << 10) | (basis << 12)   # sources are numbered from 1 in trees.json, after the null that means none
         cw = np.where(np.isfinite(crown) & (crown > 0), np.clip(np.round(crown * 2), 1, 255), 0)
         self.all = np.column_stack([x, y, np.clip(h, 0.5, 120), cw, taxon, q])[ok]
         key = np.floor(self.all[:, 0] / tile).astype('i8') * 100003 + np.floor(self.all[:, 1] / tile).astype('i8')

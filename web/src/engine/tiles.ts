@@ -10,13 +10,13 @@ import { SPECIES, loadSpecies } from './species.ts';
 
 export interface CityMeta {
   lat0: number; lon0: number; tile: number; cell: number; gx0: number; gn0: number; gw: number; gh: number; built: string; v?: string;
-  /** true when the bake wrote trees.json (a city that hands it its trees: tools/bake/trees.py); a city baked before says nothing */
+  /** true when the bake wrote trees.json (a city that hands it its trees: tools/bake/tree_hook.py); a city baked before says nothing */
   trees?: boolean;
   tiles: Record<'g' | 'f' | 'b' | 'm' | 'l' | 't', [number, number][]>; hoods: { n: string; x: number; y: number; a: number; r: [number, number][] }[]; styles: string[];
 }
 type Decoded = { head: any; s: Sections; bytes: number };
 interface Tile { key: string; kind: string; tx: number; ty: number; cx: number; cz: number; state: 0 | 1 | 2 | 3; objs: THREE.Object3D[]; used: number; info?: Int16Array; names?: string[]; bytes: number; wantT: number; fails: number; trees?: TileTrees }
-/** A tree tile's own sections (tools/bake/trees.py), kept for a click: place and height, taxon, source and basis, crown. */
+/** A tree tile's own sections (tools/bake/tree_hook.py), kept for a click: place and height, taxon, source and basis, crown. */
 interface TileTrees { t: Int16Array; k?: Uint16Array; q?: Uint16Array; c?: Uint8Array; mesh: THREE.Mesh }
 export interface TreeHit { x: number; z: number; ground: number; h: number; taxon: number; q: number; crown: number; dist: number }
 

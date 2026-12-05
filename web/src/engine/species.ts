@@ -4,7 +4,7 @@ import { CITY, type TreeMix } from '../../../shared/city.ts';
 /**
  * What each tree is, and how the shader draws it as that.
  *
- * A tree tile (tools/bake/trees.py) may say, tree by tree, its taxon (an index into the baked city's trees.json), its basis
+ * A tree tile (tools/bake/tree_hook.py) may say, tree by tree, its taxon (an index into the baked city's trees.json), its basis
  * and source, where it stands, and its crown's width. The taxon names a row of the trait table (shared/nature/trees.json) by
  * its key: the species' row, else the genus's. A tree with no row is drawn from the city's default mix (`season.mix` in
  * shared/cities/<id>.json, by where the tree stands) and stays representative. Every tree of a city baked before this (a tile
@@ -113,6 +113,16 @@ export function look(r: TraitRow, x: number, city = CITY.id) {
 export const keyOf = (name: string) => name.replace(/×/g, 'x').normalize('NFKD').replace(/[^\x00-\x7f]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).join('-');
 const BASES = ['representative', 'estimated', 'observed'] as const;
 export type TreeBasis = (typeof BASES)[number];
+/** How a tree's height is known (q's bits 10-11, the hook's hsrc): its source measured it, another survey did (an aerial LiDAR
+ *  point), or it is estimated. A tile baked before says nothing, which reads as the source's own. */
+const HEIGHT_BY = ['source', 'survey', 'estimate'] as const;
+export type HeightBy = (typeof HEIGHT_BY)[number];
+export interface TreeWords { title: string; sci: string | null; detail: string; basis: TreeBasis; source: string | null; height: number | null; heightBy: HeightBy; crown: number | null }
+/** The panel's height line: never an estimate shown as a measurement. fmt writes metres in the page's units. */
+export function heightWords(d: Pick<TreeWords, 'height' | 'heightBy'>, fmt: (m: number) => string = (m) => `${Math.round(m)} m`): string | null {
+  if (!d.height) return null;
+  return d.heightBy === 'estimate' ? `not measured; drawn at about ${fmt(d.height)}` : d.heightBy === 'survey' ? `about ${fmt(d.height)}, measured from the air` : `about ${fmt(d.height)}`;
+}
 
 /** Row 0 is Boston's way, drawn on the global curve; row 1 a plain evergreen for a key the table does not have. */
 const GENERIC: TraitRow = { key: '', form: 'round', evergreen: true, foliage: '#5d7040', bark: null };
@@ -175,15 +185,15 @@ export class Species {
   }
 
   /** What a tree is and how that is known, in words, from its tile's sections and trees.json alone. */
-  describe(taxon: number, q: number, h: number, crown: number): { title: string; sci: string | null; detail: string; basis: TreeBasis; source: string | null; height: number | null; crown: number | null } {
-    const basis = BASES[(q >> 12) & 3] ?? 'representative', src = this.file.sources[q & 4095] ?? null, tx = this.file.taxa[taxon] ?? null;
+  describe(taxon: number, q: number, h: number, crown: number): TreeWords {
+    const basis = BASES[(q >> 12) & 3] ?? 'representative', src = this.file.sources[q & 1023] ?? null, tx = this.file.taxa[taxon] ?? null;
     const common = tx?.c?.trim() || null, sci = tx?.n?.trim() || null, name = common ?? sci, title = name ? name[0].toUpperCase() + name.slice(1) : 'Tree';
     const asof = src?.asof ? `, as of ${src.asof}` : '', who = src ? the(src.name) : null, an = (w: string) => (/^[aeiou]/i.test(w) ? 'an ' : 'a ') + w;
     let detail: string;
     if (basis === 'observed') detail = !who ? 'A surveyed tree.' : name ? `From ${who}’s tree inventory${asof}.` : `Listed in ${who}’s tree inventory${asof}, which does not give its species.`;
     else if (basis === 'estimated') detail = name ? `Probably ${common ? an(common) : sci}, estimated from ${who ?? 'a vegetation map'}; not surveyed.` : `Estimated from ${who ?? 'a vegetation map'}; its species is not known.`;
     else detail = 'Drawn to stand for the trees here. It is not a surveyed tree, so neither its kind nor its size is known.';
-    return { title: basis === 'representative' && !name ? 'Tree' : title, sci: common && sci ? sci : null, detail, basis, source: src?.name ?? null, height: basis === 'representative' ? null : h, crown: crown > 0 ? crown : null };
+    return { title: basis === 'representative' && !name ? 'Tree' : title, sci: common && sci ? sci : null, detail, basis, source: src?.name ?? null, height: basis === 'representative' ? null : h, heightBy: HEIGHT_BY[(q >> 10) & 3] ?? 'source', crown: crown > 0 ? crown : null };
   }
 }
 /** "City of Melbourne" reads as "the City of Melbourne" in a sentence; a name that is already a phrase is left alone. */

@@ -17,18 +17,23 @@ city, since both southern cities now have seasons of their own. The preview chip
 middle of the city's own season, and a Winter chip appears only for a city with a season. `lb.clock.seasonAt = <ms>` in the
 console sets the season's date alone, for checks.
 
-**Tile format: the final bytes** (`tools/bake/trees.py`). Section `t` is unchanged: four int16 a tree (east, ground and south
+**Tile format: the final bytes** (`tools/bake/tree_hook.py`). Section `t` is unchanged: four int16 a tree (east, ground and south
 in sixteenths of a metre, height in tenths). Beside it, index for index, up to three new optional sections:
 
 | section | type | meaning |
 |---|---|---|
 | `k` | u16 | taxon: an index into `trees.json`'s `taxa`; 0 none |
-| `q` | u16 | bits 0–11 source (an index into `trees.json`'s `sources`; 0 none; up to 4,095); bits 12–13 basis (0 representative, 1 estimated, 2 observed); bits 14–15 where the tree stands, for the default mix (0 not recorded, 1 bush, 2 park, 3 street or garden) |
+| `q` | u16 | bits 0–9 source (an index into `trees.json`'s `sources`; 0 none; up to 1,023); bits 10–11 how its height is known (0 the source measured it, or gave a class whose middle it takes; 1 another survey measured that tree, an aerial LiDAR point; 2 estimated: an equation, a fit or a median); bits 12–13 basis (0 representative, 1 estimated, 2 observed); bits 14–15 where the tree stands, for the default mix (0 not recorded, 1 bush, 2 park, 3 street or garden) |
 | `c` | u8 | the crown's width in half metres; 0 unknown |
 
 A section of zeros is left out. Every tree tile the new bake writes has `q`, since each tree's setting is recorded (from the
 land use under it; none counts as street or garden). So a tile with no `q` was baked before this, and the page draws it as it
 always did. Taxa have room for 65,535.
+
+Bits 10–11 of `q` were the top of the source's until 5 December 2026. Every `q` written before then had a source of 0 to 2,
+so it reads as heights of the source's own, as does a tile with no `q`. They cost nothing: `q` is there for every tree
+already. The crown's byte had one bit to spare, too few for three values, and taking two would have cost the crown its
+half metres; sources go from 4,095 to 1,023, still room for every council of both cities several times over.
 
 `trees.json` sits beside `places.json` in the baked city, exactly in the contract's shape, and is written only when a city
 gives `TREES`. `codec.py` hashes it into the city's version and gzips it with the rest. The bake says in `meta.json` whether
@@ -39,11 +44,11 @@ Cost, measured on the Melbourne dev box (89 tree tiles, 81,086 trees, after the 
 the setting bits alone, with no hook, make them 535,166 (+42,700, about half a byte a tree, 0.26% of the 16.6 MB box city);
 with the fixture's 152 trees added (k, q and c), 537,607.
 
-**The bake hook** (`tools/bake/trees.py`, its use in `tools/bake/bake.py`, documented in `tools/bake/cities/__init__.py`).
+**The bake hook** (`tools/bake/tree_hook.py`, its use in `tools/bake/bake.py`, documented in `tools/bake/cities/__init__.py`).
 The exact signature:
 
 ```python
-TREE_SOURCES = [{'id': str, 'name': str, 'asof': str, 'licence': str}, ...]   # at most 4,095
+TREE_SOURCES = [{'id': str, 'name': str, 'asof': str, 'licence': str}, ...]   # at most 1,023
 
 def TREES(geo: str, bounds: tuple[float, float, float, float]) -> dict:
     """bounds is (south, west, north, east) in degrees. Returns equal-length sequences, one entry per tree:
@@ -53,13 +58,19 @@ def TREES(geo: str, bounds: tuple[float, float, float, float]) -> dict:
          name       the accepted botanical name (tools/bake/trees/names.csv), or '' when the source names no plant
          common     its common name, or ''
          basis      2 observed (an inventory), 1 estimated (a vegetation map), 0 representative; or those words
-         src        the index of its source in TREE_SOURCES, counted from 0"""
+         src        the index of its source in TREE_SOURCES, counted from 0
+         hsrc       optional: how its height is known. 0 its source measured it (a number, or the middle of a class);
+                    1 another survey measured that tree (an aerial LiDAR point); 2 estimated (an equation, a fit or a
+                    median). Left out, every height is taken as the source's own."""
 ```
 
 `geo` is the city's input folder (`.geo/<id>`, or the `BAKE_BOX` one), so a reader finds its `MISC` downloads in
 `geo + '/misc'`. The bake calls `TREES` once, in the parent process, before the tile pool starts. It raises `ValueError` with
-the reason if a column is missing, the lengths differ, a height is not a number, a basis is not 0–2, or a `src` falls outside
-`TREE_SOURCES`. Trees outside the bounds are dropped; heights are held to 0.5–120 m.
+the reason if a column is missing, the lengths differ, a height is not a number, a basis is not 0–2, a `src` falls outside
+`TREE_SOURCES`, or an `hsrc` is not a whole 0, 1 or 2.
+
+For G's reader, whose `Tree.hhow` says how each height was got: 'measured' and 'class' are 0, Vicmap's LiDAR point is 1,
+and the USFS equation, the genus median and the median of all are 2. Trees outside the bounds are dropped; heights are held to 0.5–120 m.
 
 For the Melbourne session (G), in a file of its own:
 
@@ -138,6 +149,12 @@ passes through, unless a building is nearer. It says, from the tile and `trees.j
 - representative: "Drawn to stand for the trees here. It is not a surveyed tree, so neither its kind nor its size is
   known." (height and crown left out, since a representative tree's are not known).
 
+The height line (`heightWords` in `species.ts`) says how the height is known, from `q`'s bits 10–11: the source's own,
+"about 21 m"; another survey's, "about 24 m, measured from the air"; an estimate, "not measured; drawn at about 22 m". An
+estimate is never shown as a measurement, and the source line below ("Observed · City of Melbourne") stays the source of
+the tree, not of its height. A representative tree still shows no height. If a city ever gives `hsrc` 1 from a survey that
+is not aerial, the words "measured from the air" must change with it.
+
 **ARCHITECTURE.md** records the sections, the hook, `trees.json`, the trees renderer, and the new list of what is not
 observed.
 
@@ -160,6 +177,14 @@ observed.
   limbs; 15 January, planes in leaf; 28 April, planes gold; 15 November, the Carlton Gardens jacarandas purple. Clicks
   showed "London plane / Platanus × hispanica / From Fixture Council’s tree inventory, as of 2026. / Height about 20 m /
   Crown 14 m across / Observed · Fixture Council", the yellow box's estimated sentence, and the representative sentence.
+- **How heights are known, end to end** (5 December). The fixture gives every `hsrc`: the planes', figs' and unnamed trees'
+  heights the council's, the river red gums' from the air, the jacarandas', elms' and yellow boxes' estimated. The bake's
+  test checks the bits, that a reader leaving `hsrc` out gets 0 for every tree, and that 3, 0.5 or a short array is
+  refused; the fixture tile, written by the bake's codec, is decoded by the page's in `tests/trees.test.ts`, which checks
+  each taxon's bits and every height line. On the fixture box baked again and clicked in headless Chrome: a plane "about
+  20 m"; a river red gum "about 24 m, measured from the air"; an English elm and a jacaranda "not measured; drawn at about
+  22 m" and "… 12 m", each under "Observed · Fixture Council"; a yellow box "not measured; drawn at about 17 m" under
+  "Estimated"; a tree the council lists without a species "about 9 m"; and a representative tree no height.
 - **Old-format city.** The local Sydney (baked before this) built with this branch: it loads, its panel says
   representative, and in July its trees stay in leaf. Against the base commit's own build, the mean colour of a block of
   trees and of a block of grass agree within half a level of 255.
@@ -274,7 +299,16 @@ rebaked Melbourne: change `FOLIAGE_PULL` in `web/src/engine/species.ts`.
 - **S:** the page reads `shared/nature/trees.json` as the contract has it, `flower.show` included. What draws oddly with
   the table as merged is listed under "The look with S's table", below.
 - **G and F:** write `TREES` and `TREE_SOURCES` in your own file and name them in the city's rules with the one import
-  line. Names go through `tools/bake/trees/names.csv` before they reach `TREES`; the bake keys each name itself.
+  line. Names go through `tools/bake/trees/names.csv` before they reach `TREES`; the bake keys each name itself. Return
+  `hsrc` wherever a height is not the source's own measurement.
+- **The module's name.** The hook's module was `tools/bake/trees.py`, beside G's folder `tools/bake/trees/` (its scripts and
+  `names.csv`). `import trees` found the module only while the folder had no `__init__.py`; one added there would have
+  silently replaced the hook with an empty package and broken the bake. On 5 December the module became
+  `tools/bake/tree_hook.py`, the name `bake.py` already used for it; only T's files and their references changed, and the
+  folder, its scripts and `names.csv` stay where the contract puts them. Nothing of G's imported the module.
+- **Crowns are not yet told apart the same way.** G's reader takes Vicmap's crown where a council gives none, and the panel
+  shows "Crown 14 m across" under the council's name for those too. If that matters, a second field like `hsrc` for the
+  crown would take the crown byte's spare bit (aerial or not), since no crown is estimated today.
 - **Integration:** both live cities are old-format, so after this merges they look as they do now, in leaf all year, with
   the grass on their own curves, until each is rebaked. A rebake with no hook gives every tree a setting and draws the ones
   without a row from the city's mix; Sydney's `any` list (its street trees) then serves streets and anywhere the bake found

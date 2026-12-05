@@ -6,7 +6,7 @@
     g/{x}_{y}.bin                 ground, 1 km
     f/{x}_{y}.bin                 ground, 4 km far LOD
     b/{x}_{y}.bin  m/  l/         buildings: full, mid, far (4 km)
-    t/{x}_{y}.bin                 trees + street lights; what each tree is and how that is known (trees.py)
+    t/{x}_{y}.bin                 trees + street lights; what each tree is and how that is known (tree_hook.py)
     trees.json                    the taxa and sources a tree tile's sections index, when the city hands the bake its trees
 """
 import sys, os, json, struct, pickle, gzip, math, time, collections, traceback, re
@@ -20,7 +20,7 @@ from multiprocessing import get_context
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from geo import *
 from rules import C
-import geo as _geo, trees as tree_hook
+import geo as _geo, tree_hook
 
 GEO, OUT = sys.argv[1], sys.argv[2]
 ONLY = sys.argv[3] if len(sys.argv) > 3 else ''
@@ -684,7 +684,7 @@ def building_tile(tx, ty):
         sat = tree_setting(area_classes(bx, T2))
         if len(pts): pts[:, 3] = sat(pts[:, 0], pts[:, 1])
     elif not HAS_HAG: pts, sat = osm_trees(tx, ty, x0, n0, mask)
-    pts = tree_hook.merge(HOOK.tile(tx, ty), pts, sat)   # the city's own trees first, when it gives them (trees.py)
+    pts = tree_hook.merge(HOOK.tile(tx, ty), pts, sat)   # the city's own trees first, when it gives them (tree_hook.py)
     tr = np.zeros((len(pts), 4), 'i2')
     if len(pts):
         z = height(pts[:, 0] + x0, pts[:, 1] + n0); tr[:, 0] = np.round((pts[:, 0] - 500) * Q); tr[:, 1] = np.round(z * Q); tr[:, 2] = np.round(-(pts[:, 1] - 500) * Q); tr[:, 3] = np.round(pts[:, 2] * 10)
@@ -735,7 +735,7 @@ def area_classes(bx, T2):
     return rasterize([(AREAS[k][0], area_order.index(AREAS[k][1]) + 1) for k in ks], out_shape=(500, 500), transform=T2, dtype='u1') if ks else np.zeros((500, 500), 'u1')
 
 def tree_setting(ci):
-    """Where a tree at (x, y) metres in the tile stands, for the city's default mix (tools/bake/trees.py)."""
+    """Where a tree at (x, y) metres in the tile stands, for the city's default mix (tools/bake/tree_hook.py)."""
     sr = tree_hook.setting_raster(ci, area_order)
     return lambda x, y: sr[np.clip(((1000 - y) / 2).astype(int), 0, 499), np.clip((x / 2).astype(int), 0, 499)]
 
