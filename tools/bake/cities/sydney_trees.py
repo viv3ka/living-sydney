@@ -19,7 +19,7 @@ No personal detail is carried: of each row only its place, its names and its mea
 """
 import collections, json, os, statistics, sys, time
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from cities.tree_inventory import (Tree, num, clean, key, load_names, genus, dedupe, fit_heights, fitted, cut)
+from cities.tree_inventory import (Tree, num, clean, key, load_names, with_common, genus, dedupe, fit_heights, fitted, cut)
 
 UA = {'User-Agent': 'open-data-client/1.0'}
 LAYER = 'https://services1.arcgis.com/cNVyNtjGVZybOQWZ/arcgis/rest/services/Trees/FeatureServer/0/query'
@@ -100,16 +100,11 @@ def read(misc, box=None):
     return trees, src, files, drops, total
 
 
-def build(geo=None, fetch=True, check=False):
-    """The trees inside the map, named and measured, as the contract's arrays, and a report of how they were got, in the
-    shape melbourne_trees.build gives (taxa.py reads either). `check` asks nothing more here: there is no second survey to
-    set beside the council's heights."""
-    import numpy as np
-    from geo import CITY
-    b = CITY['bounds']   # the whole map, also in a BAKE_BOX bake
-    geo = geo or sys.argv[1]; misc = os.path.join(geo, 'misc')
-    asked = fetch_cos(misc) if fetch else 0
-    trees, src, files, drops, total = read(misc, (b['south'], b['west'], b['north'], b['east']))
+def named(misc, box):
+    """The standing trees inside `box` (south, west, north, east), each named through names.csv as (name, common, rank),
+    with heights, crowns and trunks beyond any tree's unbelieved and one of any pair listed twice dropped: what build()
+    measures, and what tools/bake/trees/common_names.py counts the councils' common names on."""
+    trees, src, files, drops, total = read(misc, box)
     names = load_names(); missing = collections.Counter()
     nm = []
     for t in trees:
@@ -128,6 +123,21 @@ def build(geo=None, fetch=True, check=False):
     for i, why in gone.items(): drops[COUNCILS[src[i]][0]][why] += 1
     keep = [i for i in range(len(trees)) if i not in gone]
     trees = [trees[i] for i in keep]; src = [src[i] for i in keep]; nm = [nm[i] for i in keep]; gen = [gen[i] for i in keep]
+    return trees, src, drops, total, nm, gen, missing, taller, across, within
+
+
+def build(geo=None, fetch=True, check=False):
+    """The trees inside the map, named and measured, as the contract's arrays, and a report of how they were got, in the
+    shape melbourne_trees.build gives (taxa.py reads either). `check` asks nothing more here: there is no second survey to
+    set beside the council's heights."""
+    import numpy as np
+    from geo import CITY
+    b = CITY['bounds']   # the whole map, also in a BAKE_BOX bake
+    geo = geo or sys.argv[1]; misc = os.path.join(geo, 'misc')
+    asked = fetch_cos(misc) if fetch else 0
+    trees, src, drops, total, nm, gen, missing, taller, across, within = named(misc, (b['south'], b['west'], b['north'], b['east']))
+    # a species' common name as the councils of this city, or of both, give it most often (common_names.py)
+    nm = with_common(nm, CITY['id'])
 
     h = [t.h for t in trees]; how = [t.hhow for t in trees]; crown = [t.crown for t in trees]
     # the few with no height believed: a fit of height on trunk, genus by genus, from the council's own trees; else the

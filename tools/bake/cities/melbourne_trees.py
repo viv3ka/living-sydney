@@ -19,8 +19,8 @@ No personal detail is carried: of each row only its place, its names and its mea
 """
 import collections, datetime, json, math, os, random, re, statistics, sys, time
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from cities.tree_inventory import (Tree, rows_csv, rows_dbf, num, middle, clean, key, load_names, genus, utd_equations, utd_height,
-                                   dedupe, fit_heights, fitted, cut, NOT_A_NAME)
+from cities.tree_inventory import (Tree, rows_csv, rows_dbf, num, middle, clean, key, load_names, with_common, genus,
+                                   utd_equations, utd_height, dedupe, fit_heights, fitted, cut, NOT_A_NAME)
 
 UA = {'User-Agent': 'open-data-client/1.0'}
 
@@ -422,14 +422,11 @@ def plausible(v, dbh, fit):
 
 # ---- the table
 
-def build(geo=None, fetch=True, check=False):
-    """The trees inside the map, named and measured, as the contract's arrays, and a report of how they were got. With
-    `check`, the report also sets Vicmap's heights beside the councils' own measurements, where both exist."""
-    import numpy as np
-    from geo import CITY
-    b = CITY['bounds']   # the whole map, also in a BAKE_BOX bake
-    geo = geo or sys.argv[1]; misc = os.path.join(geo, 'misc')
-    trees, src, files, drops, total = read(misc, (b['south'], b['west'], b['north'], b['east']))
+def named(misc, box):
+    """The standing trees inside `box` (south, west, north, east), each named through names.csv as (name, common, rank),
+    with heights, crowns and trunks beyond any tree's unbelieved and one of any pair listed twice dropped: what build()
+    measures, and what tools/bake/trees/common_names.py counts the councils' common names on."""
+    trees, src, files, drops, total = read(misc, box)
     names = load_names(); missing = collections.Counter()
     nm = []
     for t in trees:
@@ -450,6 +447,19 @@ def build(geo=None, fetch=True, check=False):
     for i, why in gone.items(): drops[COUNCILS[src[i]][0]][why] += 1
     keep = [i for i in range(len(trees)) if i not in gone]
     trees = [trees[i] for i in keep]; src = [src[i] for i in keep]; nm = [nm[i] for i in keep]; gen = [gen[i] for i in keep]
+    return trees, src, drops, total, nm, gen, missing, taller, across, within
+
+
+def build(geo=None, fetch=True, check=False):
+    """The trees inside the map, named and measured, as the contract's arrays, and a report of how they were got. With
+    `check`, the report also sets Vicmap's heights beside the councils' own measurements, where both exist."""
+    import numpy as np
+    from geo import CITY
+    b = CITY['bounds']   # the whole map, also in a BAKE_BOX bake
+    geo = geo or sys.argv[1]; misc = os.path.join(geo, 'misc')
+    trees, src, drops, total, nm, gen, missing, taller, across, within = named(misc, (b['south'], b['west'], b['north'], b['east']))
+    # a species' common name as the councils of this city, or of both, give it most often (common_names.py)
+    nm = with_common(nm, CITY['id'])
 
     h = [t.h for t in trees]; how = [t.hhow for t in trees]; crown = [t.crown for t in trees]
     # a fit of height on trunk diameter, genus by genus, from the councils that measured both
