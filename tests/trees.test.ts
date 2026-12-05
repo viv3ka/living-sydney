@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { decodeTile } from '../web/src/engine/codec.ts';
+import { Species, look, monthPos, monthsOf, within, type TraitTable, type TreesFile } from '../web/src/engine/species.ts';
+import { season } from '../web/src/engine/sky.ts';
+import { CITY } from '../shared/city.ts';
+
+// The fixture tile was written by the bake's own codec (tools/bake/test_trees.py --write) from the fixture of the tree hook
+// (tools/bake/trees_fixture.py); expected.json is what the bake put in, trees.json the lists it wrote beside it.
+const F = new URL('./fixtures/trees/', import.meta.url);
+const bytes = gunzipSync(readFileSync(new URL('t.bin.gz', F))), tile = decodeTile(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
+const expected = JSON.parse(readFileSync(new URL('expected.json', F), 'utf8')) as Record<string, number[]>;
+const file = JSON.parse(readFileSync(new URL('trees.json', F), 'utf8')) as TreesFile;
+const table = JSON.parse(readFileSync(new URL('../shared/nature/trees.json', import.meta.url), 'utf8')) as TraitTable;
+const row = (k: string) => table.rows!.find((r) => r?.key === k)!;
+const at = (m: number, d: number) => monthPos(Date.UTC(2026, m - 1, d));
+
+describe('tree tiles', () => {
+  it('decode what the bake wrote: place and height, taxon, source and basis, crown', () => {
+    for (const k of ['t', 'l', 'k', 'q', 'c']) expect(Array.from(tile.s[k]), k).toEqual(expected[k]);
+    expect(tile.s.k).toBeInstanceOf(Uint16Array); expect(tile.s.q).toBeInstanceOf(Uint16Array); expect(tile.s.c).toBeInstanceOf(Uint8Array);
+    const q = Array.from(tile.s.q as Uint16Array); expect(new Set(q.map((v) => (v >> 12) & 3))).toEqual(new Set([0, 1, 2]));
+  });
+  it('draw each tree from its row, its genus\'s row or the city\'s mix, and tell the panel what it is', () => {
+    const sp = new Species(true); sp.set(table, file);
+    const kind = sp.instances(tile.s.t, tile.s.k, tile.s.q, tile.s.c), k = tile.s.k as Uint16Array, c = tile.s.c as Uint8Array, n = k.length;
+    for (let i = 0; i < n; i++) {
+      const tx = file.taxa[k[i]], r = sp.rows[kind[i * 2]];
+      if (tx?.k) expect(r.key, tx.n).toBe(tx.k);   // its species' row, or its genus's
+      else expect(kind[i * 2], tx?.n ?? 'no taxon').toBeGreaterThan(0);   // the mix, never Boston's row
+      expect(kind[i * 2 + 1]).toBe(c[i] * 50);
+    }
+    const plane = file.taxa.findIndex((t) => t?.k === 'platanus-x-hispanica'), elm = file.taxa.findIndex((t) => t?.n === 'Ulmus procera'), box = file.taxa.findIndex((t) => t?.n === 'Eucalyptus melliodora');
+    const obs = (src: number) => src | (2 << 12), est = (src: number) => src | (1 << 12);
+    expect(sp.describe(plane, obs(1), 21, 15)).toMatchObject({ title: 'London plane', sci: 'Platanus × hispanica', basis: 'observed', detail: 'From Fixture Council’s tree inventory, as of 2026.', height: 21, crown: 15 });
+    expect(sp.describe(elm, obs(1), 22, 0).title).toBe('English elm');   // named, though the table has no row for it
+    expect(sp.describe(0, obs(1), 9, 0)).toMatchObject({ title: 'Tree', detail: 'Listed in Fixture Council’s tree inventory, as of 2026, which does not give its species.' });
+    expect(sp.describe(box, est(2), 17, 0)).toMatchObject({ title: 'Yellow box', basis: 'estimated', detail: 'Probably a yellow box, estimated from the fixture vegetation map; not surveyed.' });
+    const rep = sp.describe(0, 3 << 14, 11, 0); expect(rep).toMatchObject({ title: 'Tree', basis: 'representative', source: null, height: null }); expect(rep.detail).toMatch(/not a surveyed tree/);
+  });
+  it('draw a city baked before trees had kinds as it always was, and a city without a season as Boston\'s trees', () => {
+    const t = Int16Array.from(expected.t), sp = new Species(true); sp.set(table, null);
+    expect(Array.from(sp.instances(t)).every((v) => v === 0), 'a tile with no q: every tree row 0').toBe(true);
+    const boston = new Species(false); boston.set(table, file); expect(Array.from(boston.instances(t, tile.s.k, tile.s.q)).every((v) => v === 0)).toBe(true);
+  });
+  it.runIf(!!CITY.season)('draw a tree no row names from the mix for where it stands, the same at every load', () => {
+    const t = Int16Array.from(expected.t), n = t.length / 4, q = Uint16Array.from({ length: n }, (_, i) => ((i % 3) + 1) << 14), sp = new Species(true); sp.set(table, null);
+    const kind = sp.instances(t, undefined, q), mix = CITY.season!.mix, rows = new Set<number>();
+    const allowed = (s: 'bush' | 'park' | 'street') => new Set(Object.keys(mix[s] ?? mix.any).map((k) => sp.find(k) || 1));
+    for (let i = 0; i < n; i++) { const s = (['bush', 'park', 'street'] as const)[i % 3]; expect(allowed(s).has(kind[i * 2]), s).toBe(true); rows.add(kind[i * 2]); }
+    expect(rows.size).toBeGreaterThan(1);
+    expect(Array.from(sp.instances(t, undefined, q))).toEqual(Array.from(kind));
+  });
+});
+
+describe('seasons of each tree', () => {
+  it('reads months tolerantly', () => {
+    expect(monthsOf([6, 7, 8])).toEqual([6, 7, 8]); expect(monthsOf(null)).toEqual([]); expect(monthsOf({ months: [10], cities: { melbourne: [11, 12] } }, 'melbourne')).toEqual([11, 12]);
+    expect(monthsOf({ months: [10], cities: { melbourne: [11, 12] } }, 'sydney')).toEqual([10]); expect(within([7], at(7, 16))).toBeGreaterThan(0.95); expect(within([7], at(9, 16))).toBe(0); expect(within([12, 1], at(1, 1))).toBe(1);
+  });
+  for (const city of ['sydney', 'melbourne']) it(`keeps ${city}'s gums in leaf in July, its planes bare, and its jacarandas purple in November`, () => {
+    const july = at(7, 15), nov = at(11, 15);
+    expect(look(row('eucalyptus'), july, city).leaf).toBe(1); expect(look(row('ficus'), july, city).leaf).toBe(1);
+    expect(look(row('platanus-x-hispanica'), july, city).leaf).toBe(0); expect(look(row('platanus-x-hispanica'), at(1, 15), city).leaf).toBe(1);
+    expect(look(row('platanus-x-hispanica'), at(4, 25), city).turn).toBeGreaterThan(0.8);
+    const j = look(row('jacaranda-mimosifolia'), nov, city); expect(j.bloom).toBe(1); expect(j.flower[2]).toBeGreaterThan(j.flower[1] * 2);   // blue over green: purple
+    expect(look(row('jacaranda-mimosifolia'), july, city).bloom).toBe(0);
+  });
+  it('falls back for what a row leaves out', () => {
+    const l = look({ key: 'x', form: 'nothing-known', evergreen: null, bare: null, flower: { months: [3], colour: null }, autumn: null, foliage: null }, at(3, 15));
+    expect(l.leaf).toBe(1); expect(l.bloom).toBe(0); expect(l.col.every((v) => v > 0 && v < 1)).toBe(true);
+  });
+  it.runIf(!!CITY.season)('holds every leaf in winter and keeps the grass on the city\'s own curve', () => {
+    const w = season(Date.UTC(2026, 6, 15)), s = season(Date.UTC(2026, 0, 15)); expect(w.leaf).toBe(1); expect(w.autumn).toBe(0);
+    expect(s.grass).toBeCloseTo(CITY.season!.grass[0], 2); expect(w.grass).toBeCloseTo(CITY.season!.grass[6], 2);
+  });
+});

@@ -6,7 +6,8 @@
     g/{x}_{y}.bin                 ground, 1 km
     f/{x}_{y}.bin                 ground, 4 km far LOD
     b/{x}_{y}.bin  m/  l/         buildings: full, mid, far (4 km)
-    t/{x}_{y}.bin                 trees + street lights
+    t/{x}_{y}.bin                 trees + street lights; what each tree is and how that is known (trees.py)
+    trees.json                    the taxa and sources a tree tile's sections index, when the city hands the bake its trees
 """
 import sys, os, json, struct, pickle, gzip, math, time, collections, traceback, re
 import numpy as np, shapely, mapbox_earcut as earcut
@@ -19,6 +20,7 @@ from multiprocessing import get_context
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from geo import *
 from rules import C
+import geo as _geo, trees as tree_hook
 
 GEO, OUT = sys.argv[1], sys.argv[2]
 ONLY = sys.argv[3] if len(sys.argv) > 3 else ''
@@ -669,7 +671,7 @@ def building_tile(tx, ty):
         write(f'{OUT}/b/{tx}_{ty}.bin', {'names': nl}, {**B.secs(), 'info': np.clip(np.array(info), -32767, 32767).astype('i2')}); write(f'{OUT}/m/{tx}_{ty}.bin', {}, M.secs()) if M.n else None
         out = (tx, ty, B.n, M.n)
     # ---- trees from LiDAR canopy maxima
-    r0 = int((N_END - (n0 + TILE)) / 2); c0 = int((x0 - GX0) / 2); pts = np.zeros((0, 3))
+    r0 = int((N_END - (n0 + TILE)) / 2); c0 = int((x0 - GX0) / 2); pts = np.zeros((0, 4)); sat = None
     if r0 >= 0 and c0 >= 0 and r0 + 500 <= HAG.shape[0] and c0 + 500 <= HAG.shape[1]:
         H = HAG[r0:r0 + 500, c0:c0 + 500].astype('f4') / 10; H[H > 6000] = 0; bm = ndimage.binary_dilation(mask[10:510, 10:510], iterations=1); bx = box(x0, n0, x0 + TILE, n0 + TILE)
         T2 = Affine(2, 0, x0, 0, -2, n0 + TILE)
@@ -677,17 +679,20 @@ def building_tile(tx, ty):
         kill += [ROADS[k][0].buffer(ROADS[k][3] / 2 + 5) for k in rd_tree.query(bx, predicate='intersects') if ROADS[k][4]] + [ROADS[k][0].buffer(ROADS[k][3] / 2 + 1) for k in rd_tree.query(bx, predicate='intersects') if ROADS[k][1] < 2] + [RUN[k][0].buffer(RUN[k][2] / 2 + 30) for k in rn_tree.query(bx, predicate='intersects')] + [RAILS[k][0].buffer(4) for k in rl_tree.query(bx, predicate='intersects')] + [AREAS[k][0] for k in ar_tree.query(bx, predicate='intersects') if AREAS[k][1] in ('aerodrome', 'pitch', 'apron')]
         if kill: bm |= rasterize([(g, 1) for g in kill if not g.is_empty], out_shape=(500, 500), transform=T2, dtype='u1').astype(bool)
         H = np.where(bm, 0, H); S = ndimage.gaussian_filter(H, .8); peak = (S == ndimage.maximum_filter(S, size=5)) & (H > 3.4) & (H < 34) & (S > 1.6)
-        rr, cc = np.where(peak); pts = np.column_stack([cc * 2 + 1 + (np.sin(rr * 12.9 + cc * 7.7) * .9), 1000 - (rr * 2 + 1) + (np.cos(rr * 3.3 + cc * 9.1) * .9), H[rr, cc]])
+        rr, cc = np.where(peak); pts = np.column_stack([cc * 2 + 1 + (np.sin(rr * 12.9 + cc * 7.7) * .9), 1000 - (rr * 2 + 1) + (np.cos(rr * 3.3 + cc * 9.1) * .9), H[rr, cc], np.zeros(len(rr))])
         if len(pts) > 5200: pts = pts[np.argsort((rr * 7919 + cc * 104729) % 100003)[:5200]]
-    elif not HAS_HAG: pts = osm_trees(tx, ty, x0, n0, mask)
+        sat = tree_setting(area_classes(bx, T2))
+        if len(pts): pts[:, 3] = sat(pts[:, 0], pts[:, 1])
+    elif not HAS_HAG: pts, sat = osm_trees(tx, ty, x0, n0, mask)
+    pts = tree_hook.merge(HOOK.tile(tx, ty), pts, sat)   # the city's own trees first, when it gives them (trees.py)
     tr = np.zeros((len(pts), 4), 'i2')
     if len(pts):
         z = height(pts[:, 0] + x0, pts[:, 1] + n0); tr[:, 0] = np.round((pts[:, 0] - 500) * Q); tr[:, 1] = np.round(z * Q); tr[:, 2] = np.round(-(pts[:, 1] - 500) * Q); tr[:, 3] = np.round(pts[:, 2] * 10)
-        tr = tr[np.random.default_rng((tx + 100) * 1000 + ty + 100).permutation(len(tr))]
+        perm = np.random.default_rng((tx + 100) * 1000 + ty + 100).permutation(len(tr)); tr, pts = tr[perm], pts[perm]
     li = LIGHTS.get((tx, ty)); la = np.zeros((0, 4), 'i2')
     if li is not None:
         z = height(li[:, 0], li[:, 1]); la = np.zeros((len(li), 4), 'i2'); la[:, 0] = np.round((li[:, 0] - ox) * Q); la[:, 1] = np.round(z * Q); la[:, 2] = np.round(-(li[:, 1] - on) * Q)
-    if len(tr) or len(la): write(f'{OUT}/t/{tx}_{ty}.bin', {}, {'t': tr if len(tr) else None, 'l': la if len(la) else None})
+    if len(tr) or len(la): write(f'{OUT}/t/{tx}_{ty}.bin', {}, {'t': tr if len(tr) else None, 'l': la if len(la) else None, **(tree_hook.sections(tr, pts) if len(tr) else {})})
     keep = [t for t in tall if t[5] - t[1] > 11 or t[6] > 380]
     return (tx, ty, B.n, M.n, len(tr), len(la), keep)
 import csv as _csv
@@ -711,8 +716,7 @@ def osm_trees(tx, ty, x0, n0, mask):
     kill = [g for g in (shapely.intersection(ocean_parts[k], bx) for k in oc_tree.query(bx, predicate='intersects')) if not g.is_empty] + [wt_geo[k] for k in wt_tree.query(bx, predicate='intersects')]
     kill += [ROADS[k][0].buffer(ROADS[k][3] / 2 + 1) for k in rd_tree.query(bx, predicate='intersects') if ROADS[k][1] <= 7] + [RAILS[k][0].buffer(4) for k in rl_tree.query(bx, predicate='intersects')] + [RUN[k][0].buffer(RUN[k][2] / 2 + 30) for k in rn_tree.query(bx, predicate='intersects')]
     if kill: bm |= rasterize([(g, 1) for g in kill if not g.is_empty], out_shape=(500, 500), transform=T2, dtype='u1').astype(bool)
-    ks = sorted(ar_tree.query(bx, predicate='intersects'))   # in painter's order, so the most specific land use wins
-    ci = rasterize([(AREAS[k][0], area_order.index(AREAS[k][1]) + 1) for k in ks], out_shape=(500, 500), transform=T2, dtype='u1') if ks else np.zeros((500, 500), 'u1')
+    ci = area_classes(bx, T2)
     dens = TREE_LUT[ci, 0] * 4; dens[bm] = 0
     rr, cc = np.where(rng.random((500, 500)) < dens); lo, hi = TREE_LUT[ci[rr, cc], 1], TREE_LUT[ci[rr, cc], 2]
     pts = np.column_stack([cc * 2 + 1 + rng.uniform(-.9, .9, len(rr)), 1000 - (rr * 2 + 1) + rng.uniform(-.9, .9, len(rr)), lo + (hi - lo) * rng.random(len(rr))])
@@ -721,8 +725,22 @@ def osm_trees(tx, ty, x0, n0, mask):
     if len(t):
         t[:, :2] -= [x0, n0]; c_, r_ = np.clip((t[:, 0] / 2).astype(int), 0, 499), np.clip(((1000 - t[:, 1]) / 2).astype(int), 0, 499); t = t[~bm[r_, c_]]
         t[:, 2] = np.where((t[:, 2] > 3) & (t[:, 2] < 40), t[:, 2], 6 + 6 * rng.random(len(t))); pts = np.concatenate([t, pts])
-    return pts[:5200]
+    # where each tree stands, for the city's default mix; the cap (tree_hook.CAP) is the merge's, after the city's own trees
+    at = tree_setting(ci)
+    return np.column_stack([pts, at(pts[:, 0], pts[:, 1]) if len(pts) else np.zeros(0)]), at
 
+def area_classes(bx, T2):
+    """A tile's land use on a 2 m grid: 0 none, else area_order's index + 1."""
+    ks = sorted(ar_tree.query(bx, predicate='intersects'))   # in painter's order, so the most specific land use wins
+    return rasterize([(AREAS[k][0], area_order.index(AREAS[k][1]) + 1) for k in ks], out_shape=(500, 500), transform=T2, dtype='u1') if ks else np.zeros((500, 500), 'u1')
+
+def tree_setting(ci):
+    """Where a tree at (x, y) metres in the tile stands, for the city's default mix (tools/bake/trees.py)."""
+    sr = tree_hook.setting_raster(ci, area_order)
+    return lambda x, y: sr[np.clip(((1000 - y) / 2).astype(int), 0, 499), np.clip((x / 2).astype(int), 0, 499)]
+
+HOOK = tree_hook.Hook(tree_hook.hook_module(C), GEO, (_geo.S, _geo.W, _geo.N, _geo.E), fwd, TILE)
+if HOOK.on: log('trees from the city', len(HOOK.all), 'taxa', len(HOOK.taxa), 'with a trait row', sum(1 for t in HOOK.taxa if t['k']), 'sources', len(HOOK.sources))
 def run(job):
     k, tx, ty = job
     try: return k, {'g': ground_tile, 'f': far_tile, 'b': building_tile}[k](tx, ty)
@@ -766,4 +784,5 @@ if __name__ == '__main__':
             if k not in st or g.length > st[k][2]: st[k] = (round(p.x), round(p.y), g.length)
     json.dump(dict(lat0=LAT0, lon0=LON0, mLat=M_LAT, mLon=M_LON, tile=TILE, cell=CELL, gx0=GX0, gn0=GN0, gw=GW, gh=GH, mats=list(MAT), styles=list(STY), tiles=man, hoods=hd, built=time.strftime('%Y-%m-%d')), open(f'{OUT}/meta.json', 'w'), separators=(',', ':'))
     json.dump(dict(places=places, poi=poi, streets=[[k[0], v[0], v[1]] for k, v in st.items()]), open(f'{OUT}/places.json', 'w'), separators=(',', ':'))
+    if HOOK.on: json.dump(HOOK.json(), open(f'{OUT}/trees.json', 'w', encoding='utf-8'), separators=(',', ':'), ensure_ascii=False)
     log('done', dict(tot), {k: len(v) for k, v in man.items()})

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CENTER } from '../../../shared/model.ts';
-import { SOUTHERN } from '../../../shared/city.ts';
+import { CITY } from '../../../shared/city.ts';
+import { monthPos } from './species.ts';
 import { U } from './env.ts';
 
 const R = Math.PI / 180;
@@ -45,10 +46,22 @@ export function applySky(ms: number, w: WeatherLike, season: { leaf: number; aut
   U.uWave.value = Math.min(1, (w.windMps ?? 3) / 13); const wd = ((w.windDir ?? 230) + 180) * R; U.uWind.value.set(Math.sin(wd), -Math.cos(wd));
   return { alt: a, night: U.uNight.value, sunAlt: a, phase };
 }
-/** Phenology of deciduous trees by day of year, tuned for Boston (leaf-out late April, peak colour ~Oct 20, bare by late November)
- *  and shifted half a year south of the equator. Evergreen canopy, such as Sydney's eucalypts, is not modelled here. */
+/** Phenology of deciduous trees by day of year, tuned for Boston (leaf-out late April, peak colour ~Oct 20, bare by late
+ *  November). It is Boston's alone: a city with a season of its own (`season` in shared/cities/<id>.json) draws each tree by its
+ *  trait row (species.ts) and its grass on its own curve (`season` below). */
 export function phenology(ms: number) {
-  const d = new Date(ms), day = (Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - Date.UTC(d.getUTCFullYear(), 0, 1)) / 864e5, doy = SOUTHERN ? ((day + 182) % 365) + 1 : day + 1;
+  const d = new Date(ms), doy = (Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - Date.UTC(d.getUTCFullYear(), 0, 1)) / 864e5 + 1;
   const out = S(108, 140, doy), fall = 1 - S(298, 332, doy);
   return { leaf: Math.max(0.0, Math.min(out, fall)), autumn: S(262, 292, doy), spring: S(104, 118, doy) * (1 - S(125, 148, doy)), grass: Math.min(S(88, 122, doy), 1 - S(305, 345, doy) * 0.85) };
+}
+/** A value given for each month, January first, read at mid-month and joined smoothly in between. */
+export function monthly(v: number[], x: number) {
+  if (v.length !== 12) return 1; const f = x - 0.5, i = Math.floor(f), t = f - i, a = v[(i + 12) % 12], b = v[(i + 13) % 12];
+  return a + (b - a) * t * t * (3 - 2 * t);
+}
+/** The season's shared uniforms on a date. A city with its own season holds every leaf here (each tree's own months are in
+ *  its trait row) and keeps its grass on its own curve; a city without keeps Boston's curve for all. */
+export function season(ms: number) {
+  const s = CITY.season; if (!s) return phenology(ms);
+  return { leaf: 1, autumn: 0, spring: 0, grass: Math.min(1, Math.max(0, monthly(s.grass, monthPos(ms)))) };
 }

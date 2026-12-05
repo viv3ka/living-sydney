@@ -1,0 +1,175 @@
+import * as THREE from 'three';
+import { CITY, type TreeMix } from '../../../shared/city.ts';
+
+/**
+ * What each tree is, and how the shader draws it as that.
+ *
+ * A tree tile (tools/bake/trees.py) may say, tree by tree, its taxon (an index into the baked city's trees.json), its basis
+ * and source, where it stands, and its crown's width. The taxon names a row of the trait table (shared/nature/trees.json) by
+ * its key: the species' row, else the genus's. A tree with no row is drawn from the city's default mix (`season.mix` in
+ * shared/cities/<id>.json, by where the tree stands) and stays representative. Every tree of a city baked before this (a tile
+ * with no `q` section), and every tree of a city with no `season`, is row 0, which the shader draws as it always has: in a city
+ * with a season of its own it then only keeps its leaves, and in one without, Boston's way, it follows the curve of sky.ts.
+ *
+ * The shader reads one texture: a row for each trait row, five texels wide. 0 the crown's leaf colour now and how much leaf it
+ * holds, 1 the flowers' colour and how much they show, 2 the bark's colour and the form's style, 3 the form's width, crown base
+ * and taper, 4 the autumn colour and how far it has turned. Texels 0, 1 and 4 change with the date (update()).
+ */
+
+export interface TreeSource { id: string; name: string; asof?: string | null; licence?: string | null }
+export interface Taxon { n: string; c?: string | null; k?: string | null }
+/** The baked city's trees.json: index 0 of each list is null, for "none". */
+export interface TreesFile { sources: (TreeSource | null)[]; taxa: (Taxon | null)[] }
+type MonthList = number[] | { months?: number[] | null; cities?: Record<string, number[]> | null } | null | undefined;
+interface Phase { months?: number[] | null; cities?: Record<string, number[]> | null; colour?: string | null }
+export interface TraitRow {
+  key: string; rank?: string; name?: string; common?: string | null; form?: string | null; evergreen?: boolean | null; bare?: MonthList;
+  flower?: Phase | null; autumn?: Phase | null; height?: number | null; bark?: string | null; foliage?: string | null; src?: unknown;
+}
+export interface TraitTable { forms?: string[]; barks?: string[]; rows?: (TraitRow | null)[] }
+
+/** Crown forms (the contract's words) as [width, crown base, taper, style]. Width multiplies the crown's radius; the crown
+ *  base is where it begins, as a share of the tree's height; taper > 0 narrows it upward, < 0 downward. Style: 0 plain, 1 open
+ *  (a gum's clumped, see-through crown), 2 weeping, 3 tiered, 4 palm, 5 shrub. */
+const FORMS: Record<string, [number, number, number, number]> = {
+  round: [1, 0.16, 0, 0], oval: [0.78, 0.2, 0.05, 0], columnar: [0.42, 0.12, 0.1, 0], conical: [0.8, 0.08, 1, 0], tiered: [0.8, 0.14, 0.9, 3],
+  spreading: [1.3, 0.3, -0.15, 0], vase: [1.1, 0.3, -0.55, 0], weeping: [1.05, 0.14, 0, 2], open: [0.95, 0.38, 0, 1], palm: [0.7, 0.8, 0, 4], shrub: [1.15, 0, 0, 5],
+};
+/** Bark classes (the contract's words) as the colour a trunk is drawn in. */
+const BARKS: Record<string, string> = {
+  'smooth-white': '#d6d0c2', 'smooth-grey': '#a09d94', 'smooth-salmon': '#c4927a', mottled: '#a69d86', fibrous: '#7a634e', stringy: '#6b5644',
+  ironbark: '#302b27', papery: '#dbcfb8', 'furrowed-grey': '#6e6b64', 'furrowed-brown': '#5a4636', 'rough-dark': '#3d342e', ringed: '#8a7c68',
+};
+const BARK = '#6e6152', FOLIAGE = '#5d7040';
+/** A leaf's first weeks: lighter and yellower than its summer green. */
+const FLUSH = [0.3, 0.42, 0.1];
+/** Leaves dying where no source gives the species' autumn colour: a dull brown, not a hue anyone could check. */
+const DULL = [0.22, 0.17, 0.08];
+
+const lin = (hex: string | null | undefined, d: string): [number, number, number] => {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex ?? '') ?? /^#?([0-9a-f]{6})$/i.exec(d)!, v = parseInt(m[1], 16);
+  return [16, 8, 0].map((s) => Math.pow(((v >> s) & 255) / 255, 2.2)) as [number, number, number];
+};
+const mixv = (a: number[], b: number[], t: number) => a.map((x, i) => x + (b[i] - x) * t);
+
+/** The months a cell gives this city: its own list where the two cities differ, else the common one. */
+export function monthsOf(cell: MonthList, city = CITY.id): number[] {
+  if (!cell) return []; if (Array.isArray(cell)) return cell.filter((m) => Number.isInteger(m) && m >= 1 && m <= 12);
+  return monthsOf(cell.cities?.[city] ?? cell.months ?? []);
+}
+/** How much of a window `w` months wide around `x` (0 = 1 January, 12 = the next) falls in the given months: 1 inside, 0
+ *  outside, a straight ramp `w` wide across each edge. */
+export function within(months: number[], x: number, w = 1): number {
+  let s = 0; const a = x - w / 2, b = x + w / 2;
+  for (const m of new Set(months)) for (const k of [-12, 0, 12]) s += Math.max(0, Math.min(b, m + k) - Math.max(a, m - 1 + k));
+  return Math.min(1, s / w);
+}
+/** The date as a month position: 0 at the start of January, 11.5 in mid-December. */
+export function monthPos(ms: number): number {
+  const d = new Date(ms), y = d.getUTCFullYear(), m = d.getUTCMonth(), dim = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  return m + (d.getUTCDate() - 1 + d.getUTCHours() / 24) / dim;
+}
+
+/** A row's look at a month position: leaf colour and how much leaf, flower colour and how much, autumn colour and how far. */
+export function look(r: TraitRow, x: number, city = CITY.id) {
+  const fol = lin(r.foliage, FOLIAGE), bare = r.evergreen === true ? [] : monthsOf(r.bare, city);
+  const leaf = bare.length ? 1 - within(bare, x, 1) : 1;
+  const next = bare.length ? [...new Set(bare.map((m) => (m % 12) + 1))].filter((m) => !bare.includes(m)) : [];
+  const first = bare.filter((m) => !bare.includes(((m + 10) % 12) + 1)), before = first.map((m) => ((m + 10) % 12) + 1);
+  const col = mixv(fol, FLUSH, within(next, x, 1) * 0.45);
+  let au = [0, 0, 0], turn = 0;
+  const am = monthsOf(r.autumn, city);
+  if (r.autumn?.colour && am.length) { au = lin(r.autumn.colour, FOLIAGE); turn = within([...am, ...first], x, 1) * 0.9; }
+  else if (bare.length) { au = mixv(fol, DULL, 0.5); turn = within([...before, ...first], x, 0.8) * 0.6; }
+  const fm = r.flower?.colour ? monthsOf(r.flower, city) : [];
+  return { leaf, col, flower: lin(r.flower?.colour, FOLIAGE), bloom: fm.length ? within(fm, x, 0.8) : 0, autumn: au, turn };
+}
+
+export const keyOf = (name: string) => name.replace(/×/g, 'x').normalize('NFKD').replace(/[^\x00-\x7f]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).join('-');
+const BASES = ['representative', 'estimated', 'observed'] as const;
+export type TreeBasis = (typeof BASES)[number];
+
+/** Row 0 is Boston's way, drawn on the global curve; row 1 a plain evergreen for a key the table does not have. */
+const GENERIC: TraitRow = { key: '', form: 'round', evergreen: true, foliage: '#5d7040', bark: null };
+const SETTINGS = ['any', 'bush', 'park', 'street'] as const;
+
+export class Species {
+  rows: TraitRow[] = [GENERIC, GENERIC]; file: TreesFile = { sources: [null], taxa: [null] };
+  /** row index of each taxon in trees.json, 0 where the trait table has none */
+  private taxonRow = new Uint16Array(1); private keys = new Map<string, number>();
+  private mix: Float64Array[] = []; private mixRow: Uint16Array[] = [];
+  tex = new THREE.DataTexture(new Float32Array(5 * 4 * 2), 5, 2, THREE.RGBAFormat, THREE.FloatType);
+  /** the shader's uTraits, which follows the texture when a new table replaces it */
+  readonly uniform = { value: this.tex as THREE.Texture };
+  private x = -1;
+  /** own: the city has a season of its own; without one every tree is row 0, Boston's */
+  constructor(readonly own = !!CITY.season) { this.tex.magFilter = this.tex.minFilter = THREE.NearestFilter; this.set(null, null); }
+
+  /** Take a trait table and a baked city's trees.json; either may be missing. */
+  set(table: TraitTable | null, file: TreesFile | null) {
+    const rows = (table?.rows ?? []).filter((r): r is TraitRow => !!r && typeof r.key === 'string' && !!r.key);
+    this.rows = [GENERIC, GENERIC, ...rows]; this.keys = new Map(rows.map((r, i) => [r.key, i + 2]));
+    this.file = { sources: Array.isArray(file?.sources) ? file.sources : [null], taxa: Array.isArray(file?.taxa) ? file.taxa : [null] };
+    this.taxonRow = new Uint16Array(Math.max(1, this.file.taxa.length));
+    this.file.taxa.forEach((t, i) => { if (t) this.taxonRow[i] = (t.k && this.keys.get(t.k)) || this.find(t.n); });
+    const m: TreeMix | undefined = CITY.season?.mix;
+    this.mix = []; this.mixRow = [];
+    for (const s of SETTINGS) {
+      const l = Object.entries(m?.[s] ?? m?.any ?? {}).filter(([, w]) => w > 0), c = new Float64Array(l.length); let acc = 0;
+      l.forEach(([, w], i) => (c[i] = acc += w)); this.mix.push(c.map((v) => v / (acc || 1))); this.mixRow.push(Uint16Array.from(l.map(([k]) => this.find(k) || 1)));
+    }
+    const n = this.rows.length, d = new Float32Array(5 * 4 * n);
+    this.rows.forEach((r, i) => { const f = FORMS[r.form ?? ''] ?? FORMS.round, b = lin(BARKS[r.bark ?? ''], BARK); d.set([...b, f[3]], (i * 5 + 2) * 4); d.set([f[0], f[1], f[2], 0], (i * 5 + 3) * 4); });
+    this.tex.dispose(); this.tex = new THREE.DataTexture(d, 5, n, THREE.RGBAFormat, THREE.FloatType); this.tex.magFilter = this.tex.minFilter = THREE.NearestFilter; this.uniform.value = this.tex;
+    this.x = -1; this.update(Date.now());
+  }
+  /** The row of a key or name: the species' row, else its genus's, else 0. */
+  find(name: string | null | undefined): number { const k = keyOf(name ?? ''); return (k && (this.keys.get(k) ?? this.keys.get(k.split('-')[0]))) || 0; }
+  row(i: number): TraitRow | undefined { return i > 1 ? this.rows[i] : undefined; }
+
+  /** Set the rows' leaves, flowers and autumn for a date. */
+  update(ms: number) {
+    const x = monthPos(ms); if (Math.abs(x - this.x) < 0.004) return; this.x = x;
+    const d = this.tex.image.data as Float32Array;
+    for (let i = 1; i < this.rows.length; i++) { const l = look(this.rows[i], x); d.set([...l.col, l.leaf], i * 20); d.set([...l.flower, l.bloom], i * 20 + 4); d.set([...l.autumn, l.turn], i * 20 + 16); }
+    this.tex.needsUpdate = true;
+  }
+
+  /** Two numbers for each tree of a tile, for the shader: its trait row, and its crown's width in centimetres (0 unknown).
+   *  A tile baked before trees had kinds has no `q` (every tile baked since has one: each tree's setting is in it), and its
+   *  trees are all row 0, drawn as they always were. */
+  instances(t: Int16Array, k?: Uint16Array, q?: Uint16Array, c?: Uint8Array): Uint16Array {
+    const n = t.length >> 2, out = new Uint16Array(n * 2); if (!this.own || !q) return out;
+    for (let i = 0; i < n; i++) {
+      const tx = k ? k[i] : 0; let r = tx < this.taxonRow.length ? this.taxonRow[tx] : 0;
+      if (!r) { const s = q[i] >> 14, cum = this.mix[s], rows = this.mixRow[s]; if (cum?.length) { const h = (Math.imul(t[i * 4] ^ Math.imul(t[i * 4 + 2], 0x27d4eb2d), 0x165667b1) >>> 0) / 4294967296; let j = 0; while (j < cum.length - 1 && cum[j] <= h) j++; r = rows[j]; } else r = 1; }
+      out[i * 2] = r; out[i * 2 + 1] = c ? c[i] * 50 : 0;
+    }
+    return out;
+  }
+
+  /** What a tree is and how that is known, in words, from its tile's sections and trees.json alone. */
+  describe(taxon: number, q: number, h: number, crown: number): { title: string; sci: string | null; detail: string; basis: TreeBasis; source: string | null; height: number | null; crown: number | null } {
+    const basis = BASES[(q >> 12) & 3] ?? 'representative', src = this.file.sources[q & 4095] ?? null, tx = this.file.taxa[taxon] ?? null;
+    const common = tx?.c?.trim() || null, sci = tx?.n?.trim() || null, name = common ?? sci, title = name ? name[0].toUpperCase() + name.slice(1) : 'Tree';
+    const asof = src?.asof ? `, as of ${src.asof}` : '', who = src ? the(src.name) : null, an = (w: string) => (/^[aeiou]/i.test(w) ? 'an ' : 'a ') + w;
+    let detail: string;
+    if (basis === 'observed') detail = !who ? 'A surveyed tree.' : name ? `From ${who}’s tree inventory${asof}.` : `Listed in ${who}’s tree inventory${asof}, which does not give its species.`;
+    else if (basis === 'estimated') detail = name ? `Probably ${common ? an(common) : sci}, estimated from ${who ?? 'a vegetation map'}; not surveyed.` : `Estimated from ${who ?? 'a vegetation map'}; its species is not known.`;
+    else detail = 'Drawn to stand for the trees here. It is not a surveyed tree, so neither its kind nor its size is known.';
+    return { title: basis === 'representative' && !name ? 'Tree' : title, sci: common && sci ? sci : null, detail, basis, source: src?.name ?? null, height: basis === 'representative' ? null : h, crown: crown > 0 ? crown : null };
+  }
+}
+/** "City of Melbourne" reads as "the City of Melbourne" in a sentence; a name that is already a phrase is left alone. */
+const the = (n: string) => (/^(City|Shire|Town|Municipality|Borough|State|National|Victorian|NSW)\b/.test(n) || /\bmap$/i.test(n) ? 'the ' + n : n);
+
+export const SPECIES = new Species();
+
+/** Load the trait table (bundled apart, so it never delays the first frame's code) and the baked city's trees.json, if any. */
+export async function loadSpecies(version: string) {
+  const [table, file] = await Promise.all([
+    import('../../../shared/nature/trees.json').then((m) => m.default as unknown as TraitTable).catch(() => null),
+    fetch('city/trees.json?v=' + version).then((r) => (r.ok ? r.json() : null)).catch(() => null) as Promise<TreesFile | null>,
+  ]);
+  SPECIES.set(table, file);
+}
