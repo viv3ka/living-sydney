@@ -235,5 +235,130 @@
    1,
    0.62
   ]
+ },
+ {
+  "key": "brachychiton-acerifolius",
+  "file": "Brachychiton acerifolius (Flame Tree) by jemasmith.jpg",
+  "use": "flower",
+  "crop": [
+   0.45,
+   0,
+   1,
+   1
+  ]
+ },
+ {
+  "key": "brachychiton-acerifolius",
+  "file": "Brachychiton acerifolius (Flame Tree) (6768096595).jpg",
+  "use": "flower"
+ },
+ {
+  "key": "brachychiton-acerifolius",
+  "file": "Starr-120413-4633-Brachychiton acerifolius-flowers-Piiholo-Maui (24508729204).jpg",
+  "use": "flower",
+  "crop": [
+   0.4,
+   0,
+   1,
+   0.75
+  ]
+ },
+ {
+  "key": "brachychiton-acerifolius",
+  "file": "Starr-120413-4634-Brachychiton acerifolius-flowers-Piiholo-Maui (25046141231).jpg",
+  "use": "flower",
+  "crop": [
+   0,
+   0.1,
+   0.75,
+   1
+  ]
+ },
+ {
+  "key": "brachychiton-acerifolius",
+  "file": "Brachychiton acerifolius 001- Flame Tree - by Tatters.jpg",
+  "use": "flower"
+ },
+ {
+  "key": "brachychiton-acerifolius",
+  "file": "PikiWiki Israel 5074 brachychiton acerifolius.jpg",
+  "use": "flower"
+ },
+ {
+  "key": "brachychiton-acerifolius",
+  "file": "Flame Tree (Brachychiton acerifolius) in full flower (November 2024, Far North Queensland).jpg",
+  "use": "show",
+  "crop": [
+   0.05,
+   0.05,
+   0.95,
+   0.62
+  ]
+ },
+ {
+  "key": "brachychiton-acerifolius",
+  "file": "Illawarra flame tree.jpg",
+  "use": "show",
+  "crop": [
+   0.05,
+   0.02,
+   0.95,
+   0.5
+  ]
+ },
+ {
+  "key": "brachychiton-acerifolius",
+  "file": "Flame Trees on Mt Warning (Brachychiton acerifolius) 001 - by nblumhardt.jpg",
+  "use": "show",
+  "crop": [
+   0,
+   0.05,
+   1,
+   0.8
+  ]
+ },
+ {
+  "key": "brachychiton-acerifolius",
+  "file": "Starr-090702-2073-Brachychiton acerifolius-flowering habit-Hana-Maui (24672933050).jpg",
+  "use": "show",
+  "crop": [
+   0,
+   0,
+   1,
+   0.8
+  ]
+ },
+ {
+  "key": "brachychiton-acerifolius",
+  "file": "Starr-120413-4630-Brachychiton acerifolius-flowering habit-Piiholo-Maui (25046134981).jpg",
+  "use": "show",
+  "crop": [
+   0.2,
+   0.05,
+   0.65,
+   0.55
+  ]
+ },
+ {
+  "key": "brachychiton-acerifolius",
+  "file": "Starr-120413-4632-Brachychiton acerifolius-flowering habit-Piiholo-Maui (25046138141).jpg",
+  "use": "show",
+  "crop": [
+   0.15,
+   0.1,
+   0.8,
+   0.65
+  ]
+ },
+ {
+  "key": "brachychiton-acerifolius",
+  "file": "SZ Shenzhen Futian Fuqiang Road red tree May 2025 R12S.jpg",
+  "use": "show",
+  "crop": [
+   0.05,
+   0.05,
+   0.95,
+   0.6
+  ]
  }
 ]

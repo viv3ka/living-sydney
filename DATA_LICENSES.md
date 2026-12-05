@@ -66,7 +66,7 @@ Boston, the upstream city (`tools/bake/cities/boston.py`):
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Credit CSIRO Bluelink, as the About panel does. Rebuild it
   with `npx tsx tools/sea-normals.ts`.
 - `shared/nature/trees.json`: the tree trait table (form, leaf fall, flowering, autumn colour, height, bark and foliage for
-  78 species and 59 genera), built by `tools/nature/trees/` (`fetch.py`, then `photos.py`, then `build.py`). Every filled
+  100 species and 68 genera), built by `tools/nature/trees/` (`fetch.py`, then `photos.py`, then `build.py`). Every filled
   cell names its source and the place in it in the row's `src`; credit those sources with the table:
   - **AusTraits 8.0.0** (Wenk, Falster, Gallagher et al. 2026), [doi:10.5281/zenodo.24543275](https://doi.org/10.5281/zenodo.24543275),
     [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Each cell drawn from it cites the AusTraits `dataset_id`s
@@ -81,11 +81,16 @@ Boston, the upstream city (`tools/bake/cities/boston.py`):
     and Peper 2016, [doi:10.2737/RDS-2016-0005](https://doi.org/10.2737/RDS-2016-0005)), a US Government work, for tree type.
   - Measured heights and common names from the **City of Sydney** and **City of Melbourne** tree inventories (CC BY 4.0) and
     the **City of Port Phillip** trees (2022, [CC BY 2.5 AU](https://creativecommons.org/licenses/by/2.5/au/)).
+  - Which species are planted, and how many trees of each, to choose the rows and to weigh a genus's species: the City of
+    Sydney's inventory and Melbourne's ten council inventories as `docs/natural-world/melbourne-tree-taxa.csv` counts them
+    (City of Melbourne, Casey, Brimbank, Hobsons Bay, Manningham, Port Phillip, Glen Eira, Yarra, Wyndham and Greater
+    Geelong, each under CC BY 2.5 AU, 3.0 or 4.0 as `registry/melbourne/trees.json` records). Their names are the Atlas of
+    Living Australia's, matched in `tools/bake/trees/names.csv`. Only counts are taken.
   - Names checked against the **Australian Plant Census** (through the ALA's name matching) and the **World Checklist of
     Vascular Plants** (Royal Botanic Gardens, Kew, on ChecklistBank), both CC BY.
-  - Autumn colours, and how much of a crown its blossom covers, measured from **Wikimedia Commons photographs**, each CC0,
-    public domain or CC BY by its own file page; each cell measured so names its photographs, their licences and authors,
-    and only the measurement is kept.
+  - Autumn colours, a flower colour that no text gives, and how much of a crown its blossom covers, measured from
+    **Wikimedia Commons photographs**, each CC0, public domain or CC BY by its own file page; each cell measured so names
+    its photographs, their licences and authors, and only the measurement is kept.
   Nothing in it comes from SelecTree, PlantNET, Which Plant Where, GIFT, VicFlora's images or the City of Sydney's Tree
   Species List. Rebuild it as `tools/nature/trees/build.py` describes.
 

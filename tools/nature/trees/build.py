@@ -4,10 +4,12 @@
     python3 -I tools/nature/trees/build.py --cache DIR [--cache DIR2 ...] [--out shared/nature/trees.json] [--report FILE]
     python3 -I tools/nature/trees/build.py --cache DIR --check     # rebuild and compare with the committed file
 
-Inputs, all in this folder: species.json (the 78 species), rules.json (every mapping from a source's words to the table's
+Inputs, all in this folder unless named: species.json (the 100 species), rules.json (every mapping from a source's words to the table's
 values, written down once), cells.json (the passages read by hand: each one quoted, and the quote checked against the cached
 text), photos.json (photographs measured with photos.py for autumn colour and for how much of a crown its blossom covers). Nothing else is read, so a value with no source
-in the cache cannot reach the table: a cell nobody can source is null. Stdlib only.
+in the cache cannot reach the table: a cell nobody can source is null. Two files from the repository weigh what is planted:
+docs/natural-world/melbourne-tree-taxa.csv (Melbourne's ten council inventories by accepted name, rules.json tally) and
+tools/bake/trees/names.csv (the Atlas's names for the councils' spellings). Stdlib only.
 """
 import argparse, collections, colorsys, csv, gzip, html, io, json, math, os, re, statistics, sys, urllib.parse, zipfile
 
@@ -195,16 +197,18 @@ def name_src(c, sp):
         wtxt = f"; WCVP 16 (ChecklistBank dataset 2232): {u['name']} {u.get('status')}" + (f", accepted name {acc}" if acc and acc != u["name"] else "")
         if u.get("status") == "accepted" and u["name"].replace("×", "x").replace(" ", "").lower() == want: ok = True
     if not ok: problem(f"name {sp['name']}: neither the APC (ALA) nor WCVP match returns it as written")
-    return "APC by the ALA's name matching (api.ala.org.au/namematching): " + "; ".join(dict.fromkeys(parts)) + wtxt + \
-        ". Accepted name as research-plants.md section 2.7 matched it"
+    how = (f". Accepted name as Melbourne's tally gives it from the Atlas of Living Australia ({RULES['tally']['path']}: {sp['tally']:,} trees)"
+           if sp.get("tally") else ". Accepted name as research-plants.md section 2.7 matched it")
+    return "APC by the ALA's name matching (api.ala.org.au/namematching): " + "; ".join(dict.fromkeys(parts)) + wtxt + how
 
 
 # ------------------------------------------------------------------------------------------------------------------ austraits
 AT_TRAITS = {"leaf_phenology", "flowering_time", "flower_colour", "plant_height", "plant_growth_form", "bark_morphology_eucalyptus", "plant_canopy_form"}
 
 
-def load_austraits(c, genera):
-    want = {}
+def load_austraits(c, genera, extra=None):
+    """AusTraits' observed means for each species (and, with extra {name: key}, for other planted species), and by genus."""
+    want = {n.replace("×", "x"): k for n, k in (extra or {}).items()}
     for sp in SPECIES:
         for n in names_of(sp): want[n.replace("×", "x")] = sp["key"]
     out = collections.defaultdict(dict)
@@ -507,7 +511,9 @@ def sentence_case(s):
 
 def decide_evergreen(sp, at, foa, vf, wd, utd):
     """Votes on whether the tree keeps its leaves, weighted: the floras' own words for the species count 2; AusTraits, Wikidata's
-    foliage type, the Urban Tree Database's tree type and a genus-level passage read by hand (cells.json) count 1 each. A species
+    foliage type, the Urban Tree Database's tree type (its row for the genus, 'Genus spp.', where it has none for the species) and
+    a genus-level passage read by hand (cells.json) count 1 each. A planted species with no row takes the genus- or family-level
+    passage of its genus's species rows. A species
     the floras call semi-deciduous is left null. Deciduous needs at least two sources and more weight than evergreen;
     evergreen needs more weight than deciduous; a tie is null."""
     k = sp["key"]
@@ -533,11 +539,18 @@ def decide_evergreen(sp, at, foa, vf, wd, utd):
     for ft in (w.get("foliage") or []):
         v = {"evergreen plant": "evergreen", "deciduous plant": "deciduous", "semi-deciduous plant": "semi"}.get(ft.lower())
         if v: votes[v].append(("wikidata", 1, f"Wikidata {w['item']} ({w['name']}), foliage type (P10906): {ft}"))
-    u = utd.get(k)
+    u = utd.get(k) or utd.get("genus_" + k.split("-")[0].capitalize())
     if u:
         v = {"BD": "deciduous", "BE": "evergreen", "CE": "evergreen", "CD": "deciduous", "PE": "evergreen"}.get(u["code"][:2])
-        if v: votes[v].append(("utd", 1, f"USFS Urban Tree Database (RDS-2016-0005), {u['file']}: {u['name']} tree type {u['code']}"))
+        of = "" if u is utd.get(k) else ", the database's row for the genus, since it has none for the species"
+        if v: votes[v].append(("utd", 1, f"USFS Urban Tree Database (RDS-2016-0005), {u['file']}: {u['name']} tree type {u['code']}{of}"))
     cell, cite = checked_cell(k, "evergreen", foa, vf)
+    if not cell and k not in {s["key"] for s in SPECIES}:
+        # a planted species with no row of its own: the genus or family passage its genus's species rows use
+        for sk in sorted(CELLS):
+            if sk.split("-")[0] == k.split("-")[0] and (CELLS[sk].get("evergreen") or {}).get("of") and sk in {s["key"] for s in SPECIES}:
+                cell, cite = checked_cell(sk, "evergreen", foa, vf)
+                break
     if cell:
         votes[cell["value"]].append((cell["src"] + ":" + (cell.get("of") or k), 1 if (cell.get("of") or "").startswith(("genus_", "family_")) else 2, cite))
     sem = [x for x in votes["semi"] if x[1] == 2 or x[0].startswith(("foa:", "vicflora:"))]
@@ -559,7 +572,9 @@ def decide_evergreen(sp, at, foa, vf, wd, utd):
 def months_from_text(k, foa, vf):
     """Flowering months from VicFlora's 'Flowers …' sentence, else the Flora of Australia's Phenology."""
     t = (vf.get(k) or {}).get("text", "")
-    m = re.search(r"Flowers? (?:mainly |mostly |chiefly |usually )?((?:early |mid |late |mid-|late-|early-)?(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|spring|summer|autumn|winter)[^.;]*)", t)
+    # VicFlora abbreviates months with a full stop ('Flowers Oct.–Dec.'): such a stop does not end the sentence when a range goes on
+    m = re.search(r"Flowers? (?:mainly |mostly |chiefly |usually )?((?:early |mid |late |mid-|late-|early-)?(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|spring|summer|autumn|winter)"
+                  r"(?:[^.;]|(?<=Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\.(?=\s*(?:–|-|—|to\b|and\b|or\b|,)))*)", t)
     if m:
         ms = parse_months(m.group(1))
         if ms: return ms, cite_text("vicflora", k, None, m.group(0).strip(), foa, vf)
@@ -571,7 +586,7 @@ def months_from_text(k, foa, vf):
     return None, None
 
 
-def flower_cell(sp, at, foa, vf, c):
+def flower_cell(sp, at, foa, vf, c, flowers=None):
     k = sp["key"]
     pal = RULES["palettes"]["flower"]
     cell, cite = checked_cell(k, "flower", foa, vf)
@@ -599,6 +614,8 @@ def flower_cell(sp, at, foa, vf, c):
                 elif v is None:
                     return None, "Null: " + at_src(r, f"{r['value_count']}; rules.json: a {best[0]} flower does not show from a distance")
                 else: colour, csrc = v, f"class '{best[0]}' → {v} (rules.json): " + at_src(r, r["value_count"])
+    if not colour and not cell:
+        colour, csrc = photo_flower(k, flowers or {})
     if not colour: return None, None
     # months: iNaturalist in south-eastern Australia where it has enough, else the floras' text, else AusTraits
     hs = {p: hist(c, f"inat/hist/{k}/flowers_{p}.json") for p in ("se", "sydney", "melbourne")}
@@ -793,12 +810,12 @@ def load_wikidata(c):
     return out
 
 
-def load_utd(c):
+def load_utd(c, extra=None):
     """Tree types from the Urban Tree Database's species table (B/C/P broadleaf, conifer, palm; D/E deciduous, evergreen)."""
     p = c.path("utd/RDS-2016-0005.zip")
     out = {}
     if not p: return out
-    want = {}
+    want = {n.replace("×", "x").replace(" x ", " ").lower(): k for n, k in (extra or {}).items()}
     for sp in SPECIES:
         for n in names_of(sp): want[n.replace("×", "x").replace(" x ", " ").lower()] = sp["key"]
     z = zipfile.ZipFile(p)
@@ -813,6 +830,7 @@ def load_utd(c):
         for r in rd:
             n = (r[sc] or "").replace("×", "x").replace(" x ", " ").strip().lower()
             k = want.get(n)
+            if not k and n.endswith(" spp."): k = "genus_" + n.split()[0].capitalize()     # the database's row for a genus
             if k and re.match(r"^[BCP][DE][SML]?$", (r[tt] or "").strip()) and k not in out:
                 out[k] = {"code": r[tt].strip(), "file": name.split("/")[-1], "name": r[sc].strip()}
     return out
@@ -825,6 +843,35 @@ def load_measured(c):
     for k, v in m.items():
         if len(v["photos"]) < 3: problem(f"{k}: autumn colour measured from {len(v['photos'])} photographs, fewer than three; not used")
     return {k: v for k, v in m.items() if len(v["photos"]) >= 3}
+
+
+def load_flowers(c):
+    """Flower colours measured by photos.py from photographs of a species' flowers."""
+    p = c.path("photos/measured_flower.json")
+    return json.load(open(p)) if p and os.path.exists(p) else {}
+
+
+def photo_flower(k, flowers):
+    """A flower colour from at least rules.json flower_photo.min_photos photographs whose hue windows agree: the per-channel
+    median of their colours."""
+    F = RULES["flower_photo"]
+    v = flowers.get(k)
+    if not v: return None, None
+    ph = v["photos"]
+    if len(ph) < F["min_photos"]:
+        problem(f"{k}: flower colour measured from {len(ph)} photographs, fewer than {F['min_photos']}; not used"); return None, None
+    x = sum(math.cos(math.radians(p["hue"])) for p in ph); y = sum(math.sin(math.radians(p["hue"])) for p in ph)
+    mean = math.degrees(math.atan2(y, x)) % 360
+    far = [p["file"] for p in ph if abs((p["hue"] - mean + 180) % 360 - 180) > F["agree"]]
+    if far:
+        problem(f"{k}: the photographs' flower hues do not agree within {F['agree']} degrees ({', '.join(far)}); not used"); return None, None
+    cs = [hex2rgb(p["colour"]) for p in ph]
+    colour = rgb2hex([statistics.median(c[i] for c in cs) for i in range(3)])
+    return colour, (f"measured from photographs (photos.py, rules.json flower_photo): the per-channel median of {len(ph)} photographs' "
+                    f"flower colour, each the mean of the commonest {F['window']}-degree window of hues among the lit, saturated pixels "
+                    f"that are not leaf (windows centred on {', '.join(str(p['hue']) for p in ph)} degrees): " + "; ".join(
+                        f"Wikimedia Commons '{p['file']}' ({p['licence']}{', ' + p['artist'] if p.get('artist') else ''}"
+                        f"{', crop ' + json.dumps(p['crop']) if p.get('crop') else ''}) {p['colour']}" for p in ph))
 
 
 def load_shown(c):
@@ -852,10 +899,13 @@ def show_cell(key, flower, foa, vf, shown):
     if sat < P["colour_min_s"]:
         problem(f"{key}.show: photographs given, but the flower colour {flower['colour']} is too pale to measure (rules.json show.photo)"); return None, None
     lo, hi = P["band_clear_of"]
-    if any(lo <= (hue + d) % 360 <= hi for d in range(-P["blossom_hue_halfwidth"], P["blossom_hue_halfwidth"] + 1)):
+    hw = P["blossom_hue_halfwidth"]
+    out = lambda h: not (lo <= h % 360 <= hi)
+    clear = sum(out(hue + d) for d in range(-hw, hw + 1)) / (2 * hw + 1)
+    if clear < P["band_clear_min"]:
         problem(f"{key}.show: photographs given, but the flower colour {flower['colour']} (hue {hue:.0f}°) lies too near olive leaf, bark "
-                f"and dry grass to measure (rules.json show.photo band_clear_of)"); return None, None
-    near = lambda i: abs((i * 5 + 2.5 - hue + 180) % 360 - 180) <= P["blossom_hue_halfwidth"]
+                f"and dry grass to measure: {clear:.0%} of its band is clear of them (rules.json show.photo band_clear_of, band_clear_min)"); return None, None
+    near = lambda i: abs((i * 5 + 2.5 - hue + 180) % 360 - 180) <= hw and out(i * 5 + 2.5)
     shares = []
     for ph in m["photos"]:
         bl = sum(n for i, n in enumerate(ph["hue_hist"]) if near(i))
@@ -865,32 +915,34 @@ def show_cell(key, flower, foa, vf, shown):
     med = statistics.median(shares)
     v = "mass" if med >= P["mass_share"] else "some"
     return v, (f"Measured from photographs of the whole tree in flower (photos.py; rules.json show.photo): inside a crop to the crown, "
-               f"blossom is a pixel within {P['blossom_hue_halfwidth']}° of the row's flower colour {flower['colour']} (hue {hue:.0f}°) and leaf a "
+               f"blossom is a pixel within {P['blossom_hue_halfwidth']}° of the row's flower colour {flower['colour']} (hue {hue:.0f}°)"
+               + (f", outside hues {lo}–{hi}° (olive leaf, bark, dry grass)" if clear < 1 else "") + " and leaf a "
                f"green one; the median share of blossom in blossom and leaf is {med:.0%} over {len(shares)} photographs, "
                f"{'at least' if v == 'mass' else 'under'} the {P['mass_share']:.0%} that 'mass' needs: "
                + "; ".join(f"Wikimedia Commons '{ph['file']}' ({ph['licence']}, {ph['artist']}) {sh:.0%}" for ph, sh in zip(m["photos"], shares)))
 
 
 # -------------------------------------------------------------------------------------------------------------------- genus
-def genus_row(g, rows, facts, foa, vf, wd, at_genus, c):
+def genus_row(g, rows, facts, foa, vf, wd, at_genus, c, planted, utd):
     """What holds for the genus as planted in these cities: a value its species rows share, where they cover at least the
     share of the genus's trees that rules.json asks; else null."""
     key = re.sub(r"[^a-z0-9]+", "-", g.lower())
     members = [r for r in rows if r["name"].split()[0] == g]
-    trees = facts["genus"]["sydney"][g] + facts["genus"]["melbourne"][g]
-    covered = sum(facts["count"]["sydney"][r["key"]] + facts["count"]["melbourne"][r["key"]] for r in members)
+    trees = facts["genus"]["sydney"][g] + TALLY_GENUS[g]
+    covered = sum(facts["count"]["sydney"][r["key"]] + tally_trees(r["key"]) for r in members)
     share = covered / trees if trees else 0
     row = {"key": key, "rank": "genus", "name": g, "common": None, "form": None, "evergreen": None, "bare": [], "flower": None,
            "autumn": None, "height": None, "bark": None, "foliage": None, "src": {}}
     src = row["src"]
-    src["name"] = (f"Genus as the councils spell it, after rules.json genus_synonyms; {facts['genus']['sydney'][g]:,} City of Sydney and "
-                   f"{facts['genus']['melbourne'][g]:,} City of Melbourne trees (cos-trees, com-trees), at least {RULES['genus_min_trees']} in one: a common genus")
+    src["name"] = (f"Genus as the councils spell it, after rules.json genus_synonyms: {facts['genus']['sydney'][g]:,} City of Sydney trees (cos-trees) "
+                   f"and {TALLY_GENUS[g]:,} in Melbourne's ten council inventories ({RULES['tally']['path']}); a common genus, with at least "
+                   f"{RULES['genus_min_trees']} in the City of Sydney or the City of Melbourne or {RULES['tally']['genus_min_trees']:,} in Melbourne's ten")
     w = wd.get("genus_" + g)
     if w and w["common"]:
         row["common"] = sentence_case(w["common"][0]); src["common"] = f"Wikidata {w['item']} ({g}), taxon common name (P1843, en): '{w['common'][0]}'"
     T = RULES["thresholds"]
     mlist = ", ".join(r["name"] for r in members)
-    why = f"its species rows in this table ({mlist}) cover {share:.0%} of the genus's {trees:,} trees in the two inventories"
+    why = f"its species rows in this table ({mlist}) cover {share:.0%} of the genus's {trees:,} trees in the City of Sydney and Melbourne's ten council inventories"
     if members and share >= T["genus_cover"]:
         for col in ("form", "evergreen", "bare", "flower", "autumn", "bark", "foliage"):
             vals = [json.dumps(r[col], sort_keys=True) for r in members]
@@ -907,7 +959,7 @@ def genus_row(g, rows, facts, foa, vf, wd, at_genus, c):
     elif members:
         src["note"] = f"Left mostly null: {why}, under the {T['genus_cover']:.0%} rules.json asks"
     else:
-        src["note"] = "No species of this genus is among the 78, so only what a genus-level source gives is filled"
+        src["note"] = "No species of this genus has a row of its own, so only what a genus-level source, or what is planted, gives is filled"
     # genus-level flora text, checked against a second source, may fill what the species rows do not
     for col in ("evergreen", "form", "bark"):
         cell, cite = checked_cell("genus_" + g, col, foa, vf)
@@ -922,6 +974,11 @@ def genus_row(g, rows, facts, foa, vf, wd, at_genus, c):
                 if c2 and re.search(r"\b" + ("evergreen" if cell["value"] == "evergreen" else "deciduous") + r"\b", c2["quote"].lower()) and c2["src"] != cell["src"]:
                     ok = True
                     cite += "; and " + cite2
+            elif second == "utd":
+                u = utd.get("genus_" + g)
+                if u and {"D": "deciduous", "E": "evergreen"}.get(u["code"][1:2]) == cell["value"]:
+                    ok = True
+                    cite += f"; USFS Urban Tree Database (RDS-2016-0005), {u['file']}: {u['name']} tree type {u['code']}"
             elif second == "austraits":
                 rs = at_genus.get(g, {}).get("leaf_phenology", [])
                 agree = [r for r in rs if at_counts(r) and max(at_counts(r), key=at_counts(r).get) == cell["value"]]
@@ -938,7 +995,7 @@ def genus_row(g, rows, facts, foa, vf, wd, at_genus, c):
             table = RULES["form_rules"] if col == "form" else RULES["bark_rules"]
             if not check_words("genus_" + g, col, cell, cell["value"], table): continue
             row[col] = cell["value"]; src[col] = f"'{', '.join(cell.get('words') or [])}' → {cell['value']} (rules.json): {cite}"
-    # a genus none of whose species is among the 78: evergreen where AusTraits holds at least two of its species and all agree
+    # a genus none of whose species has a row: evergreen where AusTraits holds at least two of its species and all agree
     rs = at_genus.get(g, {}).get("leaf_phenology", [])
     if not members and row["evergreen"] is None and len(rs) >= 2:
         tops = [max(at_counts(r), key=at_counts(r).get) for r in rs if at_counts(r)]
@@ -947,9 +1004,162 @@ def genus_row(g, rows, facts, foa, vf, wd, at_genus, c):
             src["evergreen"] = (f"Evergreen: AusTraits 8.0.0 leaf_phenology gives evergreen for all {len(rs)} species of {g} it holds ("
                                 + ", ".join(r["taxon_name"] for r in rs[:12]) + (", …" if len(rs) > 12 else "")
                                 + f"; dataset_id {', '.join(sorted({d for r in rs for d in r['dataset_id'].split('; ')}))})")
+    # what the species rows cannot settle, what is planted may: the genus's planted trees, species by species
+    if row["evergreen"] is None and planted.get(g):
+        v, s = planted_cell(g, planted[g])
+        if v is not None:
+            row["evergreen"], src["evergreen"] = v, s
+            if v is False: row["bare"], src["bare"] = bare_cell({"key": "genus_" + g}, foa, vf, c)
+        elif s:
+            src["evergreen"] = s
     h, hs = height_cell(None, facts, None, gkey=g)
     if h: row["height"], src["height"] = h, hs
     return row
+
+
+# ---------------------------------------------------------------------------------------------------------- what is planted
+def load_tally():
+    """Melbourne's ten council inventories by accepted name (rules.json tally.path): rows by key, and trees by genus."""
+    rows = list(csv.DictReader(open(os.path.join(ROOT, RULES["tally"]["path"]), encoding="utf-8")))
+    genus = collections.Counter()
+    for r in rows: genus[r["genus"]] += int(r["trees"])
+    return {r["key"]: r for r in rows}, genus
+
+
+TALLY, TALLY_GENUS = load_tally()
+
+
+def trait_key(name):
+    return re.sub(r"[^a-z0-9]+", "-", (name or "").replace("×", "x").lower()).strip("-")
+
+
+ROW_OF_NAME = {trait_key(n): sp["key"] for sp in SPECIES for n in names_of(sp)}
+
+
+def tally_trees(key):
+    """A species' trees in Melbourne's tally, under its name or a synonym species.json gives."""
+    sp = next((s for s in SPECIES if s["key"] == key), None)
+    ks = {trait_key(n) for n in names_of(sp)} if sp else {key}
+    return sum(int(TALLY[k]["trees"]) for k in ks if k in TALLY)
+
+
+def load_names_csv():
+    """tools/bake/trees/names.csv: a council's spelling (compared as tree_inventory.key() compares it) to the Atlas's name."""
+    out = {}
+    p = os.path.join(ROOT, "tools/bake/trees/names.csv")
+    if not os.path.exists(p): return out
+    for r in csv.DictReader(open(p, encoding="utf-8", newline="")):
+        if r["rank"] == "species": out[spelling_key(r["spelling"])] = r["name"]
+    return out
+
+
+def spelling_key(s):
+    s = (s or "").replace("‘", "'").replace("’", "'").replace("`", "'")
+    return re.sub(r"\s+", " ", s).strip().casefold()
+
+
+def planted_members(inv):
+    """{genus: {key: [name, trees, row key or None]}}: every species of a genus that the City of Sydney's inventory or
+    Melbourne's tally names, with its trees in both. A City of Sydney spelling is read as species.json reads it, else
+    through names.csv, else cut to its binomial; the tally's names are the Atlas's already."""
+    nm = load_names_csv()
+    out = collections.defaultdict(dict)
+    def add(name, n):
+        k = trait_key(name)
+        row = ROW_OF_NAME.get(k)
+        if row: name = next(s["name"] for s in SPECIES if s["key"] == row); k = row
+        g = name.split()[0]
+        m = out[g].setdefault(k, [name, 0, row])
+        m[1] += n
+    for sp, _, _ in inv["sydney"]:
+        k = key_of(sp)
+        if k: add(next(s["name"] for s in SPECIES if s["key"] == k), 1); continue
+        name = nm.get(spelling_key(sp))
+        if not name:
+            b = binomial(sp)
+            if not b: continue
+            w = b.split()
+            name = w[0].capitalize() + (" × " + w[2] if w[1] == "x" else " " + w[1])
+        add(name, 1)
+    for r in TALLY.values():
+        if r["rank"] == "species": add(r["name"], int(r["trees"]))
+    return out
+
+
+def load_wikidata_members(c):
+    out = {}
+    for rel in sorted(r for r in c.manifest if r.startswith("wikidata/members_")):
+        for b in (c.json(rel) or {}).get("results", {}).get("bindings", []):
+            n = b["name"]["value"]
+            ft = [x for x in b.get("foliage_type", {}).get("value", "").split("|") if x]
+            k = trait_key(n)
+            if k in out and not ft: continue
+            out[k] = {"item": b["item"]["value"].split("/")[-1], "name": n, "foliage": ft, "common": []}
+    return out
+
+
+def load_member_texts(c, names):
+    """The Flora of Australia's and VicFlora's pages for planted species with no row (fetch.py planted), keyed as the table keys."""
+    foa, vf = {}, {}
+    for rel in c.manifest:
+        k = rel.split("/")[-1][:-5]
+        if rel.startswith("foa/member/") and c.ok(rel):
+            p = c.json(rel); p = p.get("profile", p)
+            att = {a.get("title"): clean(a.get("text")) for a in p.get("attributes", []) if a.get("text")}
+            foa[k] = {"uuid": p.get("uuid"), "name": p.get("scientificName"), "att": att, "url": f"https://profiles.ala.org.au/opus/foa/profile/{p.get('uuid')}"}
+        if rel.startswith("vicflora/member/") and c.ok(rel):
+            d = (c.json(rel) or {}).get("data") or {}
+            profs = d.get("taxonConceptProfiles") or []
+            vf[k] = {"text": clean(profs[0]["profile"]) if profs else "", "phen": d.get("taxonConceptPhenology") or [], "name": names.get(k, k),
+                     "id": json.loads(c.manifest[rel]["post"])["variables"]["id"], "described": bool(profs) and 'class="description"' in profs[0]["profile"]}
+    return foa, vf
+
+
+def decide_members(planted, rows, at, foa, vf, wd, utd):
+    """Each planted species' evergreen: its row's where it has one, else the same votes decide_evergreen counts."""
+    by_key = {r["key"]: r for r in rows}
+    for g, ms in planted.items():
+        for k, m in ms.items():
+            name, n, row = m
+            if row:
+                m += [by_key[row]["evergreen"], "its row"]
+                continue
+            v, s, votes = decide_evergreen({"key": k}, at, foa, vf, wd, utd)
+            used = sorted({x[0].split(":")[0] for vs in votes.values() for x in vs})
+            m += [v, ("by " + ", ".join(SOURCE_WORD.get(u, u) for u in used)) if used else "no source"]
+            m.append(s)
+
+
+SOURCE_WORD = {"austraits": "AusTraits", "foa": "Flora of Australia", "vicflora": "VicFlora", "wikidata": "Wikidata", "utd": "Urban Tree Database"}
+
+
+def planted_cell(g, ms):
+    """The genus's value where the species decided one way hold thresholds.planted_share of its planted trees (named to a
+    species, in the City of Sydney and Melbourne's ten); a species left undecided counts against both."""
+    tot = sum(m[1] for m in ms.values())
+    if not tot: return None, None
+    by = {True: 0, False: 0, None: 0}
+    for m in ms.values(): by[m[3]] += m[1]
+    T = RULES["thresholds"]["planted_share"]
+    word = {True: "evergreen", False: "deciduous", None: "undecided"}
+    ranked = sorted(ms.items(), key=lambda x: (-x[1][1], x[1][0]))
+    big = [(k, m) for k, m in ranked if m[1] >= 0.01 * tot]
+    rest = [(k, m) for k, m in ranked if m[1] < 0.01 * tot]
+    def one(k, m):
+        cite = f"; {m[5]}" if len(m) > 5 and m[5] else ""
+        return f"{m[0]} {m[1]:,} {word[m[3]]} ({m[4]}{cite})"
+    parts = [one(k, m) for k, m in big]
+    if rest:
+        rc = collections.Counter()
+        for _, m in rest: rc[word[m[3]]] += m[1]
+        parts.append(f"and {len(rest)} species under 1% each, {sum(m[1] for _, m in rest):,} trees: " + ", ".join(f"{v:,} {w}" for w, v in rc.most_common()))
+    shares = ", ".join(f"{by[v] / tot:.1%} {word[v]}" for v in (False, True, None) if by[v])
+    detail = f"{tot:,} trees of {g} named to a species in the City of Sydney's inventory and Melbourne's ten council inventories: {shares}. " + "; ".join(parts)
+    for v in (False, True):
+        if by[v] / tot >= T:
+            return v, (f"{word[v].capitalize()} by what is planted: {by[v] / tot:.1%} of the genus's planted trees are of species decided {word[v]}, "
+                       f"at least the {T:.0%} rules.json thresholds.planted_share asks. Of the " + detail)
+    return None, (f"Left null: what is planted divides, with neither value reaching the {T:.0%} rules.json thresholds.planted_share asks. Of the " + detail)
 
 
 # ----------------------------------------------------------------------------------------------------------------------- main
@@ -958,13 +1168,19 @@ def build(c):
     facts = inventory_facts(c, inv)
     tal = {city: facts["genus"][city] for city in ("sydney", "melbourne")}
     genera = sorted({g for city in tal for g, n in tal[city].items()
-                     if n >= RULES["genus_min_trees"] and g and g[0].isupper() and g not in RULES["not_a_genus"]})
-    at, at_genus = load_austraits(c, set(genera))
+                     if n >= RULES["genus_min_trees"] and g and g[0].isupper() and g not in RULES["not_a_genus"]} |
+                    {g for g, n in TALLY_GENUS.items() if n >= RULES["tally"]["genus_min_trees"] and g and g[0].isupper()})
+    planted = {g: v for g, v in planted_members(inv).items() if g in genera}
+    extra = {m[0]: k for ms in planted.values() for k, m in ms.items() if not m[2]}
+    at, at_genus = load_austraits(c, set(genera), extra)
     foa, vf = load_texts(c)
     wd = load_wikidata(c)
-    utd = load_utd(c)
+    utd = load_utd(c, extra)
+    wdm = load_wikidata_members(c)
+    foam, vfm = load_member_texts(c, {k: n for n, k in extra.items()})
     measured = load_measured(c)
     shown = load_shown(c)
+    flowers = load_flowers(c)
     rows = []
     for sp in SPECIES:
         k = sp["key"]
@@ -986,7 +1202,7 @@ def build(c):
             if s: src["autumn"] = s
         elif ev is True:
             src["bare"] = "Empty: evergreen (see evergreen)"
-        row["flower"], s = flower_cell(sp, at, foa, vf, c)
+        row["flower"], s = flower_cell(sp, at, foa, vf, c, flowers)
         if s: src["flower"] = s
         v, s = show_cell(sp["key"], row["flower"], foa, vf, shown)
         if v: row["flower"]["show"], src["show"] = v, s
@@ -997,7 +1213,8 @@ def build(c):
         row["foliage"], s = foliage_cell(sp, foa, vf)
         if s: src["foliage"] = s
         rows.append(row)
-    grows = [genus_row(g, rows, facts, foa, vf, wd, at_genus, c) for g in genera]
+    decide_members(planted, rows, at, {**foa, **foam}, {**vf, **vfm}, {**wd, **wdm}, utd)
+    grows = [genus_row(g, rows, facts, foa, vf, wd, at_genus, c, planted, utd) for g in genera]
     for k in CELLS:
         if k == "about": continue
         if k.startswith("genus_") and k[6:] not in genera: problem(f"cells.json has {k}, which is not a common genus")
@@ -1021,7 +1238,7 @@ def build(c):
         "sources": RULES["sources"],
         "rows": rows + grows,
     }
-    return out, facts, genera
+    return out, facts, genera, planted
 
 
 def report(out, facts, genera):
@@ -1051,7 +1268,7 @@ if __name__ == "__main__":
     ap.add_argument("--check", action="store_true")
     a = ap.parse_args()
     c = Cache([os.path.abspath(x) for x in a.cache])
-    out, facts, genera = build(c)
+    out, facts, genera, planted = build(c)
     text = json.dumps(out, indent=1, ensure_ascii=False) + "\n"
     rep = report(out, facts, genera)
     if a.report: open(a.report, "w").write(rep + "\n")

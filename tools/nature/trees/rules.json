@@ -207,7 +207,9 @@
    "purples": "#6c3552",
    "bronze": "#9c6b33",
    "brown": "#8a6a42",
-   "russet": "#93502e"
+   "russet": "#93502e",
+   "yellowish": "#d8b13a",
+   "yellowing": "#d8b13a"
   },
   "foliage": {
    "dark green": "#2f4a24",
@@ -491,6 +493,13 @@
   },
   {
    "words": [
+    "silvery",
+    "white"
+   ],
+   "value": "smooth-white"
+  },
+  {
+   "words": [
     "smooth",
     "grey"
    ],
@@ -699,7 +708,7 @@
   ]
  },
  "thresholds": {
-  "about": "flower_inat_min: annotated flowering observations in NSW, Victoria and the ACT before iNaturalist sets a species' months; flower_peak_fraction: a month counts when its count, smoothed 1-2-1 over the months either side, has this share of the smoothed peak (bare and autumn months use one half the same way); flower_city_min and autumn_city_min: annotations each city needs before the cities may differ; city_split_months: the count-weighted mean months must differ by this much as well as the two windows; bare_inat_min and autumn_inat_min: a species' own annotations needed before they replace the pooled genera's; height_min_trees: measured trees needed for an inventory median; genus_cover: the share of a genus's trees its species rows must cover before the genus row takes what they share.",
+  "about": "flower_inat_min: annotated flowering observations in NSW, Victoria and the ACT before iNaturalist sets a species' months; flower_peak_fraction: a month counts when its count, smoothed 1-2-1 over the months either side, has this share of the smoothed peak (bare and autumn months use one half the same way); flower_city_min and autumn_city_min: annotations each city needs before the cities may differ; city_split_months: the count-weighted mean months must differ by this much as well as the two windows; bare_inat_min and autumn_inat_min: a species' own annotations needed before they replace the pooled genera's; height_min_trees: measured trees needed for an inventory median; genus_cover: the share of a genus's trees its species rows must cover before the genus row takes what they share. planted_share: where the species rows cannot settle a genus row's evergreen, the share of the genus's planted trees (City of Sydney and the Melbourne tally, trees named to a species only) whose species is decided one way must reach this before the genus row takes that value; a species left undecided counts against both.",
   "flower_inat_min": 25,
   "flower_peak_fraction": 0.5,
   "flower_city_min": 100,
@@ -708,7 +717,8 @@
   "autumn_inat_min": 30,
   "autumn_city_min": 15,
   "height_min_trees": 20,
-  "genus_cover": 0.5
+  "genus_cover": 0.5,
+  "planted_share": 0.9
  },
  "proper_words": [
   "London",
@@ -772,8 +782,15 @@
   "Other"
  ],
  "genus_min_trees": 200,
+ "tally": {
+  "about": "Melbourne's ten council inventories as tools/bake/trees/taxa.py tallies them (accepted names through the Atlas of Living Australia; cultivars folded into their species), read from the repository. A genus with at least genus_min_trees there gets a genus row as well as one with genus_min_trees (above) in the City of Sydney or the City of Melbourne. The tally's trees, with the City of Sydney's, weigh a genus's species when its row is decided by what is planted (thresholds.planted_share). A genus's other planted species with at least member_min_trees trees have their Flora of Australia and VicFlora pages fetched as well as their Wikidata entry (fetch.py planted).",
+  "path": "docs/natural-world/melbourne-tree-taxa.csv",
+  "genus_min_trees": 2000,
+  "member_min_trees": 20
+ },
  "deciduous_pool_genera": [
   "Acer",
+  "Betula",
   "Fraxinus",
   "Ginkgo",
   "Gleditsia",
@@ -781,13 +798,16 @@
   "Lagerstroemia",
   "Liquidambar",
   "Liriodendron",
+  "Malus",
   "Melia",
   "Pistacia",
   "Platanus",
   "Populus",
+  "Prunus",
   "Pyrus",
   "Quercus",
   "Robinia",
+  "Tilia",
   "Triadica",
   "Ulmus",
   "Zelkova"
@@ -834,7 +854,7 @@
    }
   ],
   "photo": {
-   "about": "Inside a crop to the crown, leaf is a green pixel (hue leaf_hue, saturation at least leaf_min_s, value at least leaf_min_v) and blossom a pixel within blossom_hue_halfwidth degrees of the row's own flower colour (saturation at least blossom_min_s, value at least blossom_min_v). A photograph's share is blossom / (blossom + leaf). The row is 'mass' when the median share of at least min_photos photographs is at least mass_share (the blossom covers at least as much of the crown as the leaves do), else 'some'. Only for a flower colour of saturation at least colour_min_s: white and cream flowers cannot be told from cloud, sky glare and pale bark in a photograph, so they are not measured. Leaf and blossom take the same saturation and value floors, so that neither is favoured: first set at 0.3 and 0.35 for blossom and 0.15 for leaf, the painted mask of the jacaranda photographs showed pale petals left out where equally pale leaves counted. Check with a mask that the blossom band does not take in sky. A flower colour is measured only where its blossom band stays clear of hues band_clear_of (orange, gold, yellow and olive): the masks of silky oak photographs showed olive leaves, brown bark and dry grass in a golden flower's band, and with stricter floors the olive leaves fell out of both classes and inflated the share. So yellow, gold, orange and orange-red flowers are not measured, any more than white ones; purple, blue, pink and crimson are.",
+   "about": "Inside a crop to the crown, leaf is a green pixel (hue leaf_hue, saturation at least leaf_min_s, value at least leaf_min_v) and blossom a pixel within blossom_hue_halfwidth degrees of the row's own flower colour (saturation at least blossom_min_s, value at least blossom_min_v). A photograph's share is blossom / (blossom + leaf). The row is 'mass' when the median share of at least min_photos photographs is at least mass_share (the blossom covers at least as much of the crown as the leaves do), else 'some'. Only for a flower colour of saturation at least colour_min_s: white and cream flowers cannot be told from cloud, sky glare and pale bark in a photograph, so they are not measured. Leaf and blossom take the same saturation and value floors, so that neither is favoured: first set at 0.3 and 0.35 for blossom and 0.15 for leaf, the painted mask of the jacaranda photographs showed pale petals left out where equally pale leaves counted. Check with a mask that the blossom band does not take in sky. Hues band_clear_of (orange, gold, yellow and olive) never count as blossom: the masks of silky oak photographs showed olive leaves, brown bark and dry grass in a golden flower's band, and with stricter floors the olive leaves fell out of both classes and inflated the share. A flower colour is measured only where at least band_clear_min of its blossom band lies outside them, so yellow, gold, orange and orange-red flowers are not measured, any more than white ones; purple, blue, pink, crimson and red are (a red's band loses its orange edge). Until 5 December 2026 a band that touched those hues at all was not measured, which left out red; the jacaranda's band never touches them, so its measurement is unchanged.",
    "leaf_hue": [
     70,
     170
@@ -850,7 +870,18 @@
    "band_clear_of": [
     15,
     95
-   ]
+   ],
+   "band_clear_min": 0.5
   }
+ },
+ "flower_photo": {
+  "about": "A flower colour measured from photographs (photos.py, \"use\": \"flower\"), only for a species whose colour no flora text or AusTraits gives. Pixels inside the crop that are not leaf (show.photo's leaf rule), with saturation at least min_s and value from min_v to max_v (a lit flower, as the palette's named colours are); the window of hues, window degrees wide, that holds the most of them; the mean colour, in linear light, of the pixels in it, if they are at least min_share of the crop. A species needs min_photos photographs whose windows' centres lie within agree degrees of their circular mean; its colour is the per-channel median of theirs.",
+  "min_s": 0.3,
+  "min_v": 0.35,
+  "max_v": 0.97,
+  "window": 30,
+  "min_share": 0.03,
+  "min_photos": 3,
+  "agree": 20
  }
 }
