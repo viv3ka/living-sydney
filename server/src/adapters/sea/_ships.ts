@@ -113,10 +113,21 @@ export function opening(s: unknown, max = 600): string | undefined {
   const cut = t.slice(0, max), end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('.” '));
   return end > 80 ? cut.slice(0, end + 1) : cut.trimEnd() + '…';
 }
+/** Who made a photo, from a Commons field: the text as given when it is short, as a name is; else the name inside the credit
+ *  template some photographers fill the field with (a vCard's name, or the first link to a user page, Flickr profile or Wikidata
+ *  person), with the © the template asks for; failing those, its first sentence. */
+export function author(html: unknown): string | undefined {
+  const all = plain(html, 2000).replace(/&copy;/g, '©'); if (!all) return;
+  if (all.length <= 60) return all;
+  const h = String(html), inner = /class="[^"]*\bfn\b[^"]*"[^>]*>([\s\S]*?)<\/(?:span|bdi|div|td)>/i.exec(h)?.[1]
+    ?? /<a\b[^>]*href="[^"]*(?:\/wiki\/User:|flickr\.com\/(?:people|photos)\/|wikidata\.org\/wiki\/Q\d)[^"]*"[^>]*>([\s\S]*?)<\/a>/i.exec(h)?.[1], name = plain(inner, 60);
+  if (name) return all.includes('© ' + name) ? '© ' + name : name;
+  return /^(.{3,60}?)[.;]\s/.exec(all)?.[1] ?? plain(all, 60);
+}
 /** A Commons file's author and licence for its caption; nothing for a file without a licence. */
 export function credit(meta: Record<string, { value?: unknown }> | undefined): string | undefined {
   const lic = plain(meta?.LicenseShortName?.value, 40); if (!lic) return;
-  const who = plain(meta?.Artist?.value, 90) || plain(meta?.Credit?.value, 90) || 'Wikimedia Commons';
+  const who = author(meta?.Artist?.value) || author(meta?.Credit?.value) || 'Wikimedia Commons';
   return `${who}, ${lic}`;
 }
 
@@ -239,10 +250,14 @@ export async function lookup(ctx: AdapterContext, wants: Want[]): Promise<Map<st
 // ---- the register ----------------------------------------------------------------------------
 
 const HIT = 21 * 864e5, MISS = 4 * 864e5, KEEP = 150 * 864e5;
+/** Records made before this revision are looked up again (still served meanwhile). 2: photo credits name the photographer. */
+const REV = 2;
+interface Seen { q?: string; t: number; v?: number }
+const due = (f: Seen | undefined, now = Date.now()) => !f || now - f.t > (f.q ? HIT : MISS) || (!!f.q && f.v !== REV);
 /** Which ships have a record, shared by the AIS feeds (which ask) and the lookup adapter (which answers). Kept in the
  *  adapter's cache, so a restart neither forgets nor asks again. */
 export class Register {
-  private index = new Map<string, { q?: string; t: number }>();
+  private index = new Map<string, Seen>();
   private info = new Map<string, ShipInfo>();
   private srcs = new Set<string>();
   private wanted = new Map<string, Want>();
@@ -252,7 +267,7 @@ export class Register {
   ask(imo: unknown, mmsi: unknown, name: unknown): string | undefined {
     const key = shipKey(imo, mmsi, name); if (!key) return;
     const f = this.index.get(key);
-    if ((!f || Date.now() - f.t > (f.q ? HIT : MISS)) && !this.wanted.has(key)) {
+    if (due(f) && !this.wanted.has(key)) {
       this.wanted.set(key, { key, imo: validImo(imo) ? Number(imo) : undefined, mmsi: /^\d{9}$/.test(String(mmsi ?? '')) ? String(mmsi) : undefined, name: name ? String(name) : undefined });
       if (this.wanted.size > 600) this.wanted.delete(this.wanted.keys().next().value!);
     }
@@ -260,7 +275,7 @@ export class Register {
   }
   attach(ctx: AdapterContext) {
     if (this.ctx) return; this.ctx = ctx; const now = Date.now();
-    for (const [k, v] of ctx.cacheGet<[string, { q?: string; t: number }][]>('index') ?? []) if (now - v.t < KEEP) this.index.set(k, v);
+    for (const [k, v] of ctx.cacheGet<[string, Seen][]>('index') ?? []) if (now - v.t < KEEP) this.index.set(k, v);
     // a viewer may still hold a record from before a restart, so its photo must stay servable
     for (const q of new Set([...this.index.values()].map((v) => v.q).filter(Boolean) as string[])) this.get(q);
   }
@@ -268,14 +283,14 @@ export class Register {
   next(n: number): Want[] {
     const out: Want[] = [], now = Date.now();
     for (const [k, w] of this.wanted) {
-      const f = this.index.get(k); if (f && now - f.t < (f.q ? HIT : MISS)) { this.wanted.delete(k); continue; }
+      if (!due(this.index.get(k), now)) { this.wanted.delete(k); continue; }
       out.push(w); if (out.length >= n) break;
     }
     return out;
   }
   record(batch: Want[], found: Map<string, ShipInfo>) {
     const now = Date.now();
-    for (const w of batch) { const s = found.get(w.key); this.index.set(w.key, { q: s?.q, t: now }); this.wanted.delete(w.key); if (s) { this.keep(s); this.ctx?.cacheSet('q:' + s.q, s, KEEP); } }
+    for (const w of batch) { const s = found.get(w.key); this.index.set(w.key, { q: s?.q, t: now, v: REV }); this.wanted.delete(w.key); if (s) { this.keep(s); this.ctx?.cacheSet('q:' + s.q, s, KEEP); } }
     for (const [k, v] of this.index) if (now - v.t > KEEP) this.index.delete(k);
     this.ctx?.cacheSet('index', [...this.index], KEEP);
   }
