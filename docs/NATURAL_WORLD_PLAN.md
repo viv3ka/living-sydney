@@ -412,6 +412,27 @@ their own (`tools/bake/cities/melbourne_trees.py`), and touch the city's rules o
 to the accepted name and the common name, with how the match was made. A row that is not a plant's name ("Unknown", "Not
 Specified", "Vacant site") maps to nothing, and a tree whose name maps to nothing is placed, observed, without a taxon.
 
+**Two more hooks**, added on 5 December 2026 when Viveka approved Vicmap's download and estimated species for Sydney's
+bush. T builds both; G and F supply them.
+
+*An aerial survey.* A source in `TREE_SOURCES` may say `kind: "aerial"` (an inventory is the default): crowns found from
+the air, each with a place, a height and a crown, and no species. `TREES` returns them as it returns any tree, `name`
+empty, `basis` 2, `hsrc` 0. The bake treats them differently in three ways. It applies its own masks to them (roads,
+roofs, rail, water), since a crown found from the air is centred wherever it overhangs. An inventory's tree within 3 m
+replaces one, so a named tree is drawn once. And the panel says the tree was mapped from the air, when, that its species
+is not recorded, and that it is drawn as one of the trees common there; its height is measured. With it a city may give
+`TREE_COVER(geo, bounds)`, where the survey reaches: `{ south, west, north, east, grid }`, the grid a 2-D array of 0 and
+1, rows from north to south and columns from west to east over those bounds. The bake places none of its own trees in a
+covered cell.
+
+*Pools for estimated species.* A city may give `TREE_POOLS(geo, bounds)`: `{ south, west, north, east, grid, pools }`, the
+grid a 2-D array of pool numbers laid out the same way (0 for none), and `pools` a list by number of `{ src, taxa }`,
+`src` an index into `TREE_SOURCES` and `taxa` a list of `(name, common, weight)`. A source for a pool says
+`kind: "map"`, names the map in `name` and the community in `community`. Each tree of the bake's own that stands in a
+cell with a pool takes a taxon from it, drawn by weight with a hash of its position, so that bakes agree; its basis is
+1, estimated, and its source the pool's. Its place and height stay the bake's own, and the panel says neither: "Probably
+a Sydney peppermint, estimated from the State Vegetation Type Map (Sydney Coastal Sandstone Gully Forest); not surveyed."
+
 ### Wave 3 (in parallel, cut from wave 2 merged)
 
 **F. Sydney's trees and vegetation.** Into `tools/bake/cities/sydney.py` and the bake:
@@ -501,7 +522,12 @@ Melbourne's alone.
 
 **Vicmap Tree Urban** would put Melbourne's other trees in their true places: 6.84 million measured points in the map
 under CC BY 4.0, ten times the councils' count, with heights and no species (G's assessment, in its handoff). It is one
-download of about 1.6 GB, which is Viveka's to approve, and a piece of its own after the council trees.
+download of about 1.6 GB, which Viveka approved on 5 December 2026; G fetches it and T builds the bake's part (the
+contract's hook for an aerial survey).
+
+**Sydney's bush** (F, item 2) began the same evening, on her word that estimated species are good for now: each tree of
+the bake's own in mapped native vegetation takes a likely species from its community's table (the contract's hook for
+pools), labelled estimated. On her phone the live sites ran well that evening, after the indexed mesh.
 
 Checked means: the handoff read against the diff, the contract kept, typecheck and the tests of both cities passing, and
 what the handoff claims seen again by the orchestrating session.
@@ -552,7 +578,7 @@ Decisions:
    flying-foxes leaving each camp after sunset, labelled simulated as the cars are, is possible. Wanted?
 7. **Estimated species.** A tree in the bush given a species from its vegetation community will be wrong tree by tree and
    right in proportion. The plan shows it, labelled estimated wherever it can be clicked. The alternative is to name the
-   community and leave its trees unnamed.
+   community and leave its trees unnamed. Answered on 5 December 2026: the estimate "is good for now", for Sydney.
 8. **ShareAlike.** The City of Sydney's species list (crown form and dormancy for 297 species) is CC BY-SA: using it makes
    the trait table ShareAlike. The plan leaves it out until you say, and the answer follows the next decision: it can come
    in only if the wiki's own licence is CC BY-SA.
