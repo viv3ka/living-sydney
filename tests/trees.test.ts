@@ -63,7 +63,7 @@ describe('seasons of each tree', () => {
     const july = at(7, 15), nov = at(11, 15);
     expect(look(row('eucalyptus'), july, city).leaf).toBe(1); expect(look(row('ficus'), july, city).leaf).toBe(1);
     expect(look(row('platanus-x-hispanica'), july, city).leaf).toBe(0); expect(look(row('platanus-x-hispanica'), at(1, 15), city).leaf).toBe(1);
-    expect(look(row('platanus-x-hispanica'), at(4, 25), city).turn).toBeGreaterThan(0.8);
+    expect(look(row('platanus-x-hispanica'), at(5, 25), city).turn).toBeGreaterThan(0.8);   // the table has Sydney's planes turning in May and June, Melbourne's from April
     const j = look(row('jacaranda-mimosifolia'), nov, city); expect(j.bloom).toBe(1); expect(j.flower[2]).toBeGreaterThan(j.flower[1] * 2);   // blue over green: purple
     expect(look(row('jacaranda-mimosifolia'), july, city).bloom).toBe(0);
   });
