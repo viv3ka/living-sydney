@@ -249,29 +249,29 @@
     "id": "com-trees",
     "name": "City of Melbourne trees (urban forest)",
     "provider": "City of Melbourne",
-    "category": "civic",
+    "category": "trees",
     "docs": "https://data.melbourne.vic.gov.au/explore/dataset/trees-with-species-and-dimensions-urban-forest/information/",
-    "endpoint": "https://data.melbourne.vic.gov.au/api/explore/v2.1/catalog/datasets/trees-with-species-and-dimensions-urban-forest/records",
+    "endpoint": "https://data.melbourne.vic.gov.au/api/explore/v2.1/catalog/datasets/trees-with-species-and-dimensions-urban-forest/exports/csv (the bake asks only for the columns it reads)",
     "dataType": "JSON records: com_id, common_name, scientific_name, genus, family, diameter_breast_height, year_planted, date_planted, age_description, useful_life_expectency, located_in, precinct, latitude, longitude",
-    "coverage": "City of Melbourne: 82,064 trees",
+    "coverage": "City of Melbourne: 82,064 trees (48,262 in parks, 33,802 in streets); 81,974 kept after de-duplication",
     "auth": "none",
     "pricing": "free",
     "rateLimit": "Opendatasoft Explore API v2.1 without a key: 10,000 calls a day per client",
     "updateFrequency": "irregular (last refreshed 22 September 2025)",
     "observedLatency": null,
-    "license": "CC BY 4.0 (dataset metadata license 'CC BY'; the portal: 'free to share and adapt our data for any purpose, provided you give the appropriate credit'); attribute City of Melbourne",
+    "license": "CC BY 4.0 (dataset metadata license 'CC BY', licence URL https://creativecommons.org/licenses/by/4.0/legalcode, read again 5 December 2026; the portal: 'free to share and adapt our data for any purpose, provided you give the appropriate credit'); attribute City of Melbourne",
     "class": "static",
     "status": "verified",
     "tested": {
-      "at": "2026-12-04",
-      "result": "82,064 records."
+      "at": "2026-12-05",
+      "result": "Export 200, 8,293,112 bytes as cached (11 columns; the bake asks for the 10 it reads), 82,064 rows; modified and processed 2025-09-22. Trunk diameter on 37,201 rows; year_planted 1900 (a placeholder) on 26,521; 'Unestablished' on 9,260. Cultivar quotes arrive broken ('Ÿ??Bloodgood'), mended by the reader. Heights: 21,783 vicmap, 5,022 usfs, 53,970 genus median, 1,199 median of all."
     },
-    "limitations": "A year stale; no height field (use DBH and species to size). Other councils’ inventories were not found open.",
+    "limitations": "A year stale; no height field. Heights come from Vicmap's measured points within 3 m (refused for a tree planted after the LiDAR of 2017-18), else from trunk diameter by the USFS equations, else the genus median. Its unlicensed trees_in_parks layer, which has heights, is not read.",
     "replaces": [
       "cos-trees"
     ],
     "match": "equivalent",
-    "adapterWork": "Bake as cos-trees: place by species and size."
+    "adapterWork": "Bake: tools/bake/cities/melbourne_trees.py reads it (one row to one tree or a reason to drop it), names each tree through tools/bake/trees/names.csv and hands it to the bake as observed (the tree contract, docs/NATURAL_WORLD_PLAN.md). Inside the map after drops and de-duplication: 81,974 trees. Heights: 21,783 vicmap, 5,022 usfs, 53,970 genus median, 1,199 median of all."
   },
   {
     "id": "ga-dem-5m-imageserver",
@@ -640,9 +640,9 @@
     "provider": "Department of Transport and Planning (Vicmap)",
     "category": "vegetation",
     "docs": "https://discover.data.vic.gov.au/",
-    "endpoint": "https://services-ap1.arcgis.com/P744lA0wf4LlBZ84/arcgis/rest/services/Vicmap_Vegetation_Tree_Urban/FeatureServer/0/query (page in small tiles: envelope queries over large areas answer 400)",
+    "endpoint": "https://services-ap1.arcgis.com/P744lA0wf4LlBZ84/arcgis/rest/services/Vicmap_Vegetation_Tree_Urban/FeatureServer/0/query (page in small tiles: envelope queries over large areas answer 400); also a GeoServer WFS, https://opendata.maps.vic.gov.au/geoserver/wfs typeNames=open-data-platform:tree_urban (pages of 5,000, GeoJSON, GDA2020), and DataShare downloads (SHP, GDB and others) by order",
     "dataType": "points: height_m, canopy_radius_m, canopy_x_m, canopy_y_m, dense_canopy, source and height dates (heights from 2017-18 LiDAR, positions from 2019 imagery), ufi",
-    "coverage": "Victoria’s urban areas: 11,344,005 trees; 6,593 in the CBD box",
+    "coverage": "Victoria's urban areas: 11,344,005 trees; 6,837,111 inside Melbourne's map (WFS count, 5 December 2026)",
     "auth": "none",
     "pricing": "free",
     "rateLimit": "ArcGIS Online defaults",
@@ -652,10 +652,10 @@
     "class": "static",
     "status": "verified",
     "tested": {
-      "at": "2026-12-04",
-      "result": "Three features fetched (e.g. height 8.5 m, canopy radius 2.47 m); counts by the survey."
+      "at": "2026-12-05",
+      "result": "FeatureServer pages of 2,000 by envelopes of 0.005 by 0.004 degrees: 1,959 cells around the council trees with no height, one request each. Heights from LiDAR flown 2017-11-28 to 2018-10-27; positions from imagery of 2019-10-23 to 2019-11-05. Of 150 random square kilometres in the map, 43 hold no point; the median holds 1,376, the 90th percentile 4,130, the most 5,637."
     },
-    "limitations": "Machine-learned (F1 score 78% per the description): some trees missed or doubled. Heights from 2017-18.",
+    "limitations": "Machine-learned (F1 score 78% per the description): some trees missed or doubled. Heights from 2017-18. Lends heights to council trees within 3 m (tools/bake/cities/melbourne_trees.py).",
     "replaces": [
       "meta-canopy-height-1m"
     ],
