@@ -209,6 +209,10 @@ describe('the tree trait table', () => {
         forms += 1;
         expect(FORMS, r.key).toContain(r.form);
         expect(r.src.form, r.key).not.toMatch(/Flora of Australia|VicFlora|form_by_genus/);
+        // a conifer's cone, tier or column only for a conifer: the list's narrow shapes make a broadleaf oval
+        if (['conical', 'tiered', 'columnar'].includes(r.form as string)) {
+          expect(r.src.form, r.key).toMatch(/for a conifer \((Araucariaceae|Cupressaceae|Pinaceae|Podocarpaceae)\)/);
+        }
       }
       // the list votes on evergreen only beside another source, with the weight of one
       if (LIST.test(r.src.evergreen ?? '')) {
@@ -223,6 +227,9 @@ describe('the tree trait table', () => {
     expect(ev).toBeGreaterThan(5);
     // the London plane takes the list's 'Rounded'; the river red gum keeps the rule for gums, whatever the list says
     expect(T.rows.find((r) => r.key === 'platanus-x-hispanica')?.form).toBe('round');
+    // the Illawarra flame tree's 'Pyramidal' and the Christmas bush's 'Conical/Columnar/Upright' are broadleaves' upright crowns
+    expect(T.rows.find((r) => r.key === 'brachychiton-acerifolius')?.form).toBe('oval');
+    expect(T.rows.find((r) => r.key === 'ceratopetalum-gummiferum')?.form).toBe('oval');
     expect(T.rows.find((r) => r.key === 'eucalyptus-camaldulensis')?.src.form).not.toMatch(/Tree Species List/);
   });
   it('draws on no forbidden source', () => {
