@@ -569,8 +569,26 @@ sunlight (the eucalypts came out olive-grey, `#7a806b` for their "green"), and t
 blue cast, since photographs show a crown blue-green only where a clear sky, not the sun, lights the side in view. T
 drew it (`SKY_CAST` 0.3 on the eucalypts' faces turned from the sun; grey under cloud; faded out as the sun falls from
 30° to 10°): a river red gum's shaded side at 2 pm on a clear day measures hue 138°, inside the 120° to 150° of S's
-photographs. Her verdict on those sheets, the same day: "Excellent colours and light treatment." The grown trees'
-shapes she had not yet judged, and none of the redraw is merged.
+photographs. Her verdict on those sheets, the same day: "Excellent colours and light treatment."
+
+On the forms S took from the City of Sydney's species list (CC BY-SA, decision 8) she judged a sheet of eight street
+trees before and after: "The after trees are mostly better, except for the Hills fig, Illawarra flame tree and NSW
+Christmas bush - for those three the Before is better", which was `oval` for all three; and of the flower dots on a
+crown part in flower, "the spotty texture as shown on Christmas Bush and Water gum is no good - eliminate it altogether."
+So a broadleaf takes no conifer's form from the list (S, `dbfab69`), no dots are drawn and a crown in flower that is not
+a `mass` takes an even faint tint (T, `a1d6b8f`), and Hill's fig is set `oval` on her verdict against the list's
+'Spreading'.
+
+**The redraw went live in the ninth deploy**, 6 December 2026, on her word that the trees were looking good (`sydney`
+at `e789ae1`, merged from T's branch at `095a608`, which holds all of S's table): trees grown from a seed and drawn whole
+for the nearest 600, as clumps beyond and as discs in the distance; the colours S measured from photographs; the sky's
+cast; the forms above; and T's mend for near trees that were chosen and never drawn (`e847b8c`). No bake file changed,
+so the cities stay Sydney `735496ff8a` and Melbourne `08eb3f2b17`. Checked before and after: typecheck, 218 tests for
+Sydney and 215 for Melbourne, the bake's tree hooks, and both live cities at 2 pm in headless Chrome (60 frames a
+second at the high tier in Royal Park, St Kilda Road, Lane Cove and Hyde Park; the panels read as before). Not measured:
+frame rate on a phone since the redraw (T's figures on a Mac: up to 4% more frame time in a laptop's window, up to 18%
+in a phone-sized one). Open, and hers: a jacaranda or flame tree part in bloom shows square patches of leaf among the
+flowers up close, which T can blend away in one line if she reads them as spotty.
 
 **Sydney's bush** (F, item 2) began the same evening, on her word that estimated species are good for now: each tree of
 the bake's own in mapped native vegetation takes a likely species from its community's table (the contract's hook for
