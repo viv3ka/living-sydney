@@ -96,4 +96,15 @@ describe('the nearest trees drawn whole', () => {
     expect(near.drawn).toBe(0); expect(treeUniforms.uNear.value.x).toBe(0);
     expect(near.group.children.every((m) => !m.visible)).toBe(true);
   });
+
+  it('draws every tree it chooses, though three.js fixes how many trees a part may draw when it first draws it', () => {
+    // three.js sets an instanced geometry's _maxInstanceCount from its instanced attributes at its first draw, and never after
+    type G = THREE.InstancedBufferGeometry & { _maxInstanceCount?: number };
+    const near = new NearTrees(N, 1200), parts = near.group.children as THREE.Mesh[];
+    const draw = () => { for (const m of parts) { const g = m.geometry as G; if (m.visible) g._maxInstanceCount ??= g.getAttribute('inst').count; } };
+    near.update([src], eye.clone().setX(1000 - 1190), true); draw(); expect(near.drawn).toBe(1);   // the first tree alone in reach
+    near.update([src], eye, true); draw(); expect(near.drawn).toBe(N);                              // then all of them
+    const drawn = parts.reduce((s, m) => s + (m.visible ? Math.min((m.geometry as G).instanceCount, (m.geometry as G)._maxInstanceCount!) : 0), 0);
+    expect(drawn).toBe(N);
+  });
 });

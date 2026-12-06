@@ -232,15 +232,22 @@ export interface TreeSource { inst: Int16Array; kind: Uint16Array; ox: number; o
  */
 export class NearTrees {
   readonly group = new THREE.Group(); cap: number; reach: number; band = 30;
-  private parts: { g: THREE.InstancedBufferGeometry; m: THREE.Mesh; inst: Int16Array; kind: Uint16Array; org: Float32Array; size: number }[] = [];
+  /** how many trees each part has room for: the cap it was made with, which `cap` may lower but not raise */ readonly room: number;
+  private parts: { g: THREE.InstancedBufferGeometry; m: THREE.Mesh; inst: Int16Array; kind: Uint16Array; org: Float32Array }[] = [];
   private d = new Float32Array(0); private who = new Int32Array(0); private src = new Int32Array(0); private last = new THREE.Vector3(1e9, 0, 0); private sig = '';
   /** how many trees are drawn whole; whether the last update chose them afresh */ drawn = 0; changed = false; private shown: THREE.Mesh[] = [];
   constructor(cap = 600, reach = 260) {
-    this.cap = cap; this.reach = reach; this.group.matrixAutoUpdate = false;
+    this.cap = this.room = cap; this.reach = reach; this.group.matrixAutoUpdate = false;
+    // Each part's instances are made once, with room for every tree the cap allows, since all of them may be of one form and
+    // variant: three.js fixes an instanced geometry's count at its first draw (_maxInstanceCount, from its instanced attributes)
+    // and never draws more, so a part whose buffers grew later drew only as many trees as it first had room for, and the rest
+    // were drawn neither near nor far. 48 parts of 600 take 576 KB; each choice uploads only the trees it wrote.
     arborMeshes().forEach((vs) => vs.forEach((geo) => {
       const g = new THREE.InstancedBufferGeometry(); for (const k of ['position', 'normal', 'part', 'shade', 'ctr', 'grp']) g.setAttribute(k, geo.getAttribute(k)); g.setIndex(geo.getIndex()); g.instanceCount = 0;
+      const inst = new Int16Array(cap * 4), kind = new Uint16Array(cap * 2), org = new Float32Array(cap * 2);
+      g.setAttribute('inst', new THREE.InstancedBufferAttribute(inst, 4, true)); g.setAttribute('kind', new THREE.InstancedBufferAttribute(kind, 2, true)); g.setAttribute('org', new THREE.InstancedBufferAttribute(org, 2));
       const m = new THREE.Mesh(g, arborMaterial); m.frustumCulled = false; m.matrixAutoUpdate = false; m.renderOrder = 8; m.visible = false; m.userData.cast = true; m.userData.depth = arborDepth; m.userData.n = 1;
-      this.group.add(m); this.parts.push({ g, m, inst: new Int16Array(0), kind: new Uint16Array(0), org: new Float32Array(0), size: 0 });
+      this.group.add(m); this.parts.push({ g, m, inst, kind, org });
     }));
   }
   /** The form each trait row is drawn in (texel 2's alpha), read from the species texture. */
@@ -253,7 +260,7 @@ export class NearTrees {
     this.changed = false;
     if (!on || this.cap <= 0 || !sources.length) { if (this.drawn || treeUniforms.uNear.value.x) { for (const p of this.parts) p.m.visible = false; this.drawn = 0; treeUniforms.uNear.value.set(0, this.band); this.sig = ''; this.last.set(1e9, 0, 0); this.changed = true; } return []; }
     // choose again once the eye has moved a fiftieth of the radius, or the tiles or their counts have changed
-    let sig = `${this.cap},${this.reach | 0}`; for (const S of sources) sig += `,${S.ox},${S.oz},${S.count}`;
+    const cap = Math.min(this.cap, this.room); let sig = `${cap},${this.reach | 0}`; for (const S of sources) sig += `,${S.ox},${S.oz},${S.count}`;
     const r = treeUniforms.uNear.value.x || this.reach;
     if (eye.distanceToSquared(this.last) < Math.max(1, (r * 0.02) ** 2) && sig === this.sig) return this.shown;
     this.last.copy(eye); this.sig = sig; this.changed = true;
@@ -269,21 +276,19 @@ export class NearTrees {
     }
     // the radius the nearest `cap` reach: halfway between the last kept and the first not
     let R0 = this.reach;
-    if (n > this.cap) { const sorted = this.d.slice(0, n).sort(); R0 = (sorted[this.cap - 1] + sorted[this.cap]) / 2; }
+    if (n > cap) { const sorted = this.d.slice(0, n).sort(); R0 = (sorted[cap - 1] + sorted[cap]) / 2; }
     const count = new Int32Array(this.parts.length), pick: number[] = [];
     for (let k = 0; k < n; k++) if (this.d[k] < R0) {
       const S = sources[this.src[k]], i = this.who[k], h = treeHash(S.inst[i * 4], S.inst[i * 4 + 1], S.inst[i * 4 + 2]);
       const j = this.formOf(S.kind[i * 2], h) * VARIANTS + (h >>> 8) % VARIANTS; pick.push(k, j); count[j]++;
     }
-    this.parts.forEach((p, j) => { if (count[j] > p.size) { p.size = Math.max(16, count[j] * 2); p.inst = new Int16Array(p.size * 4); p.kind = new Uint16Array(p.size * 2); p.org = new Float32Array(p.size * 2);
-      p.g.setAttribute('inst', new THREE.InstancedBufferAttribute(p.inst, 4, true)); p.g.setAttribute('kind', new THREE.InstancedBufferAttribute(p.kind, 2, true)); p.g.setAttribute('org', new THREE.InstancedBufferAttribute(p.org, 2)); } });
     const at = new Int32Array(this.parts.length);
     for (let x = 0; x < pick.length; x += 2) {
       const k = pick[x], j = pick[x + 1], p = this.parts[j], S = sources[this.src[k]], i = this.who[k], o = at[j]++;
       p.inst.set(S.inst.subarray(i * 4, i * 4 + 4), o * 4); p.kind.set(S.kind.subarray(i * 2, i * 2 + 2), o * 2); p.org[o * 2] = S.ox; p.org[o * 2 + 1] = S.oz;
     }
     const shown: THREE.Mesh[] = (this.shown = []); this.drawn = 0;
-    this.parts.forEach((p, j) => { p.g.instanceCount = at[j]; p.m.visible = at[j] > 0; this.drawn += at[j]; if (at[j]) { for (const k of ['inst', 'kind', 'org']) (p.g.getAttribute(k) as THREE.InstancedBufferAttribute).needsUpdate = true; shown.push(p.m); } });
+    this.parts.forEach((p, j) => { p.g.instanceCount = at[j]; p.m.visible = at[j] > 0; this.drawn += at[j]; if (at[j]) { for (const k of ['inst', 'kind', 'org']) { const a = p.g.getAttribute(k) as THREE.InstancedBufferAttribute; a.clearUpdateRanges(); a.addUpdateRange(0, at[j] * a.itemSize); a.needsUpdate = true; } shown.push(p.m); } });
     treeUniforms.uEye.value.copy(eye); treeUniforms.uNear.value.set(R0, Math.min(this.band, R0 * 0.3));
     return shown;
   }
