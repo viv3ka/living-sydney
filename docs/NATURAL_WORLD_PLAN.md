@@ -590,6 +590,13 @@ frame rate on a phone since the redraw (T's figures on a Mac: up to 4% more fram
 in a phone-sized one). Open, and hers: a jacaranda or flame tree part in bloom shows square patches of leaf among the
 flowers up close, which T can blend away in one line if she reads them as spotty.
 
+That deploy drew Hill's fig `spreading`, not as she chose: the sheet she judged drew it `oval` from a scratch build,
+and the table still followed the list. Found on checking the live table against her verdict; S gave the build a
+per-row override that holds her words, the date and the sheet (`rules.json` `form_verdicts`, `35a1fd3`), which moves
+only `ficus-microcarpa` and leaves the genus row `spreading`. **Tenth deploy**, the same evening (`sydney` at
+`bc3d92b`): the fig `oval`, seen in Hyde Park on the live site; cities unchanged. Before deploying a look she approved
+on a sheet, check that the merged code draws what the sheet showed.
+
 **Sydney's bush** (F, item 2) began the same evening, on her word that estimated species are good for now: each tree of
 the bake's own in mapped native vegetation takes a likely species from its community's table (the contract's hook for
 pools), labelled estimated. On her phone the live sites ran well that evening, after the indexed mesh.
