@@ -606,7 +606,12 @@ Decisions:
    community and leave its trees unnamed. Answered on 5 December 2026: the estimate "is good for now", for Sydney.
 8. **ShareAlike.** The City of Sydney's species list (crown form and dormancy for 297 species) is CC BY-SA: using it makes
    the trait table ShareAlike. The plan leaves it out until you say, and the answer follows the next decision: it can come
-   in only if the wiki's own licence is CC BY-SA.
+   in only if the wiki's own licence is CC BY-SA. Answered in part on 6 December 2026, in the trait table's session, of
+   the photographs foliage is measured from: "CC BY-SA is fine, I'm happy to share our copies of the photos or derivative
+   works from them under those conditions." So S now measures from CC BY-SA photographs too (still nothing
+   non-commercial or NoDerivatives) and marks those cells ShareAlike in `DATA_LICENSES.md`. Her words were about the
+   photographs; the City of Sydney's list stays out until she says so of it. It bears on decision 9: a table holding
+   ShareAlike cells is offered under CC BY-SA, whatever the rest of the wiki's data carries.
 9. **The wiki's own licence.** Nothing in flight waits on it. Three layers already have theirs: the city tiles are under
    the Open Database License because they hold OpenStreetMap's and Overture's data; each source keeps its own licence and
    credit; the code is MIT. What is open is the licence on what the wiki's contributors and tools write. CC0 flows
