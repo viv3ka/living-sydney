@@ -1603,7 +1603,7 @@ planes are lighter and yellower.
 the top with whorls of short branches, and a column of stacked clumps. The list puts seven broadleaf species in
 them (rules.json `cos_list`: Pyramidal to `conical`, and Conical, Columnar or Upright to `columnar` for any tree not a
 conifer): the Illawarra flame tree, now a tiered cone like a fir; the NSW Christmas bush, now a topiary column across
-288,000 trees of Sydney's bush; and, as columns, the firewheel tree, the tulip tree, the lemon-scented myrtle, the
+212,000 trees of Sydney's bush (and 76,000 coachwoods with it, by the genus row: see the next section); and, as columns, the firewheel tree, the tulip tree, the lemon-scented myrtle, the
 native frangipani and the Eumundi quandong. Two conifers became `conical` too, which suits them: the Queensland kauri,
 and the hoop pine, from its genus's `tiered`. Either the list's words for a broadleaf could map to a narrow broadleaf habit (an `oval` drawn
 narrow, say), which is S's mapping and a new habit here, or Viveka may judge the drawing acceptable; it is her call on
@@ -1615,6 +1615,57 @@ the look, and nothing is changed for it yet. `forms-street-trees.jpg` shows eigh
 jacaranda, Callery pear, Hill's fig, Illawarra flame tree, NSW Christmas bush, water gum and tuckeroo drawn whole, before
 and after (their heights and crowns illustrative). Of each view's pixels, 6 to 13% change in Melbourne's views, 11% at
 Lane Cove and 33% in Hyde Park (by more than 24 levels in a channel), mostly by colour.
+
+## The list's broadleaves made oval, and the Christmas bush in the bush (6 December 2026)
+
+S's `dbfab69`, merged at `2156930`: a broadleaf the City of Sydney list calls Conical, Columnar, Upright or Pyramidal is
+now `oval`, and only a conifer takes `conical` or `columnar` (rules.json `cos_list.forms`). Twelve rows changed, all to
+`oval`: the Illawarra flame tree (from `conical`), and from `columnar` the tulip tree, lemon-scented myrtle, NSW Christmas
+bush, firewheel tree, Eumundi quandong and native frangipani, and the genus rows Backhousia, Ceratopetalum, Hymenosporum,
+Liriodendron and Stenocarpus. The two conifers keep `conical`. No code changed here; all 217 tests pass.
+
+**The count was two species.** The 288,000 "Christmas bush" of the section before counted every tree drawn from a
+`ceratopetalum` row. 212,426 are *Ceratopetalum gummiferum*, NSW Christmas bush, on its own row; 76,018 are *C. apetalum*,
+coachwood, which has no row and draws from the genus row (`columnar` at `4b9da03`, `oval` now). Nearly all of both are
+pooled trees in the bush: setting bush, basis estimated, the State Vegetation Type Map's community as source.
+
+**Their heights are the bake's, not the species'.** Both species draw at the same heights, 10.1 m at the tenth percentile,
+14.4 m at the middle, 18.9 m at the ninetieth, and every one is marked estimated (q's hsrc 2): the bake's own heights,
+which the pools leave alone by design (`handoff-sydney-bush.md`, "The mangroves are too tall"). For coachwood, a rainforest
+tree, that is fair. For the Christmas bush it is not: its row's height is 4 m, AusTraits' geometric mean of 26 records,
+the largest 15 m. The pools take it as a tree because BioNet's growth form for it is 'Tree (TG)', and weight it by cover
+among the bake's trees, which the bush handoff takes as crowns found from the air.
+
+**How `oval` reads in the bush** (Blue Mountains, -33.7309, 150.3263, the densest tiles, and Ku-ring-gai, -33.6840,
+151.1628). As a column the Christmas bush was a topiary pillar among the gums, and where it is densest, one tree in five,
+the bush looked planted. As an oval it reads as an ordinary broadleaf tree, its crown of dark clumps with pink flecks on a
+bare stem, mixed through the canopy at the pool's spacing: no longer a plantation. What is untrue is its size and habit:
+it stands as tall as the gums beside it, a canopy tree on a clean stem, where the species is a small tree or tall shrub
+under them.
+
+Two scratch experiments, built and rendered and never committed: a pooled Christmas bush's estimated height scaled by
+4/14.4 (its row's height over the pool's middle, the bake's spread kept: 2.8 to 5.3 m between the tenth and ninetieth
+percentiles), drawn `oval` and drawn `shrub`. At about 4 m the `oval` is a sapling on a stick, which looks newly planted;
+the `shrub`, five stems from the ground leafy almost to it, reads as understorey. Both leave a gap in the canopy where the
+bake put a crown, and at that size the December flecks hardly show.
+
+**What would be truer**, for the orchestrator and Viveka to decide; nothing here changes for it:
+
+1. A crown in the canopy drawn as a canopy species. Where the bake's tree is taller than a species grows, the pool would
+   weight that species down for it (the row's height, or AusTraits' largest, against the tree's), so a 14 m crown is
+   rarely a Christmas bush. That is the pools' and the hook's (`tools/bake/tree_hook.py`), with the bush workstream.
+2. Where a Christmas bush is drawn, at about its row's height in the `shrub` habit, not `oval`: the row's form set to
+   `shrub` (S's table), and a height for an estimated tree from its row (the "height by taxon" the bush handoff names
+   as a later step). The row's form changes every Christmas bush drawn, the few in streets and parks too; `shrub` suits
+   a planted one as well.
+
+**Sheets**, in the notes folder's `trees-look-grown/`: `oval-hyde-260.jpg` and `oval-lanecove-300.jpg`, each with
+`-crops.jpg` (the four patches that changed most, enlarged), cones and columns at `4b9da03` beside oval at `2156930`, 2 pm
+on 5 December, clear; `oval-street-trees.jpg`, the flame tree and the Christmas bush drawn whole before the list, as cone
+and column, and as oval; `oval-bush.jpg`, `oval-bush-bluemountains-160.jpg` and `oval-bush-kuringgai-110.jpg`, the bush in
+four columns: cones and columns, oval now, and the two experiments. Within 350 m of the Hyde Park view stand 25 flame trees,
+23 tulip trees, 15 firewheel trees, 9 Eumundi quandongs and 5 lemon-scented myrtles, and no Christmas bush; of Lane Cove's,
+37 Christmas bushes (median 13.2 m), 3 coachwoods and 2 flame trees.
 
 ## Where the contract bends, and why
 
