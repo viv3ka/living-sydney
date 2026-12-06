@@ -18,7 +18,7 @@
     "status": "baked",
     "tested": {
       "at": "2026-12-05",
-      "result": "112 requests (communities, ids, 110 pages), 218,287,357 bytes as sent, 49,145,393 bytes as cached (gzip) under .geo/sydney/misc/svtm. 109,814 polygons, 191 PCTs. Traced onto a grid of 0.0001 degrees (about 11 by 9 m), 5,000 by 11,300 cells: polygons wholly inside the box trace to 1.0007 of their own area in all (0.996 to 1.010 each, above 20 ha). Largest communities: Sydney Hinterland Peppermint-Apple Forest 20,928 ha, Southern Highlands Sandstone Peppermint Forest 19,481 ha, Burragorang Escarpment Ironbark Forest 16,493 ha, Cumberland Shale Plains Woodland 16,068 ha. Baked into Sydney c9d40c528a on 5 December 2026 (workstream F; release/living-sydney-city-c9d40c528a.tar, pinned in deploy/cities/sydney.env): 15,301,448 of the bake's own trees take a species from 161 communities' pools."
+      "result": "112 requests (communities, ids, 110 pages), 218,287,357 bytes as sent, 49,145,393 bytes as cached (gzip) under .geo/sydney/misc/svtm. 109,814 polygons, 191 PCTs. Traced onto a grid of 0.0001 degrees (about 11 by 9 m), 5,000 by 11,300 cells: polygons wholly inside the box trace to 1.0007 of their own area in all (0.996 to 1.010 each, above 20 ha). Largest communities: Sydney Hinterland Peppermint-Apple Forest 20,928 ha, Southern Highlands Sandstone Peppermint Forest 19,481 ha, Burragorang Escarpment Ironbark Forest 16,493 ha, Cumberland Shale Plains Woodland 16,068 ha. Baked into Sydney c9d40c528a on 5 December 2026 (workstream F; release/living-sydney-city-c9d40c528a.tar, pinned in deploy/cities/sydney.env): 15,301,448 of the bake's own trees take a species from 161 communities' pools. Baked again into Sydney 735496ff8a on 6 December 2026 with a stratum for each pool entry (release/living-sydney-city-735496ff8a.tar, pinned in deploy/cities/sydney.env): of the 15,301,448 pooled trees, 2,270,288 small trees stand 3 to 10 m and 39,706 mangroves 2 to 10 m, never taller than before; 12,991,454 canopy trees keep the bake's height."
     },
     "limitations": "A regional-scale map: its polygons are the 5 m raster traced, and a patch is one community however mixed it is on the ground. Simplified to about 3 m for the bake, which keeps the stair steps' area (above). 'Not classified' covers cleared, urban and planted land alike, so parks and gardens get no community. The map says which community stands where, not which trees: the species come from BioNet's plots (bionet-vegclass-pct-growthform).",
     "replaces": [],
@@ -31,7 +31,7 @@
     "provider": "NSW DCCEEW (BioNet)",
     "category": "vegetation",
     "docs": "https://www.environment.nsw.gov.au/publications/bionet-vegetation-classification-web-service-data-standard",
-    "endpoint": "https://data.bionet.nsw.gov.au/biosvcapp/odata/VegetationClassification_PCTGrowthForm and VegetationClassification_PCTDefinition (filtered to the map's 191 PCTs, 8 a request, following @odata.nextLink); SpeciesNames for the current and common names of the trees (15 a request)",
+    "endpoint": "https://data.bionet.nsw.gov.au/biosvcapp/odata/VegetationClassification_PCTGrowthForm and VegetationClassification_PCTDefinition (filtered to the map's 191 PCTs, 8 a request, following @odata.nextLink); SpeciesNames for the current and common names of the trees (15 a request); for each pool entry's stratum (6 December 2026), VegetationClassification_PCTStratumData (the older types' species lists by stratum, 1,470 records) and PCTDefinition.vegetationDescription (the map's 191 communities)",
     "dataType": "OData v4 JSON. Per PCT and species: scientificName, primaryGrowthFormGroup ('Tree (TG)' among others), speciesFrequency (share of the community's plots), medianCoverScore (1 to 6). Definitions: status, class, formation, totalNumberOfReplicates (plots). SpeciesNames: currentScientificName, vernacularName",
     "coverage": "All NSW PCTs. For Sydney's 191: 44,472 growth-form rows, 10,431 plots; 573 name records for the trees and the 'Other' group (where palms and tree ferns are)",
     "auth": "none",
@@ -44,12 +44,38 @@
     "status": "baked",
     "tested": {
       "at": "2026-12-05",
-      "result": "About 90 requests, 9,837,491 bytes, cached under .geo/sydney/misc/bionet. PCT 3595 Sydney Coastal Sandstone Gully Forest (222 plots): trees Banksia serrata frequency 0.89 cover 2, Angophora costata 0.86 cover 3, Eucalyptus piperita 0.85 cover 3, which become a pool of Angophora costata 0.376, Eucalyptus piperita 0.371, Banksia serrata 0.065. Of the 191 communities 177 have a pool; 13 have fewer than half a tree species a plot or none, and PCT 1782 is decommissioned and lists no species. Baked into Sydney c9d40c528a on 5 December 2026 with the map (190 taxa drawn)."
+      "result": "About 90 requests, 9,837,491 bytes, cached under .geo/sydney/misc/bionet. PCT 3595 Sydney Coastal Sandstone Gully Forest (222 plots): trees Banksia serrata frequency 0.89 cover 2, Angophora costata 0.86 cover 3, Eucalyptus piperita 0.85 cover 3, which become a pool of Angophora costata 0.376, Eucalyptus piperita 0.371, Banksia serrata 0.065. Of the 191 communities 177 have a pool; 13 have fewer than half a tree species a plot or none, and PCT 1782 is decommissioned and lists no species. Baked into Sydney c9d40c528a on 5 December 2026 with the map (190 taxa drawn). Strata, 6 December 2026: 26 requests, 1,278,978 bytes, cached as .geo/sydney/misc/bionet/strata.json and descriptions.json; with AusTraits and hand decisions they give each of the 1,872 pool entries a word, canopy 1,311, small 553, mangrove 8 (tools/bake/trees/sydney-bush-strata.csv). Baked into Sydney 735496ff8a."
     },
-    "limitations": "Frequencies come from survey plots, which favour reachable and intact patches; a community with few plots gives a thin pool (eight pools rest on four plots or fewer, 128 ha of the map among them). Cover is a median class, turned into a percentage by DPIE's 2019 cover transforms (Table 12, 'Cover 1 to 6', trees). A taxon the plots record only to genus ('Eucalyptus sp.') has no species and is left out. BioNet's names follow NSW's census, which keeps some eucalypts the Atlas folds into others; names.csv takes the Atlas's, as for the councils' trees.",
+    "limitations": "Frequencies come from survey plots, which favour reachable and intact patches; a community with few plots gives a thin pool (eight pools rest on four plots or fewer, 128 ha of the map among them). Cover is a median class, turned into a percentage by DPIE's 2019 cover transforms (Table 12, 'Cover 1 to 6', trees). A taxon the plots record only to genus ('Eucalyptus sp.') has no species and is left out. BioNet's names follow NSW's census, which keeps some eucalypts the Atlas folds into others; names.csv takes the Atlas's, as for the councils' trees. The stratum lists exist only for the older NSW-wide types (ids 2 to 2250), not the map's communities, and the descriptions give a stratum in words: a pool entry's stratum is read from them, and the doubtful taxa decided by hand from the descriptions (tools/bake/trees/sydney-bush-strata-decided.csv).",
     "replaces": [],
     "match": "new",
-    "adapterWork": "Bake input: tools/bake/cities/sydney_bush.py turns each community's tree rows into a pool weighted by frequency times mean cover, cuts taxa under 1% and names them through tools/bake/trees/names.csv; the table is tools/bake/trees/sydney-bush.json and the tally docs/natural-world/sydney-bush-taxa.csv. Never shown as observed."
+    "adapterWork": "Bake input: tools/bake/cities/sydney_bush.py turns each community's tree rows into a pool weighted by frequency times mean cover, cuts taxa under 1% and names them through tools/bake/trees/names.csv; the table is tools/bake/trees/sydney-bush.json and the tally docs/natural-world/sydney-bush-taxa.csv. Never shown as observed. Each pool entry also carries a stratum (canopy, small or mangrove; sydney_bush.py strata), which the bake's hook turns into a height band for a small tree or a mangrove."
+  },
+  {
+    "id": "austraits-observed-means",
+    "name": "AusTraits 8.0.0: observed means of plant traits",
+    "provider": "AusTraits (Wenk, Falster, Gallagher et al.), through Zenodo",
+    "category": "vegetation",
+    "docs": "https://doi.org/10.5281/zenodo.24543275",
+    "endpoint": "https://zenodo.org/api/records/24543275 (the record), then its file austraits-8.0.0-observed-means.csv.gz, the checksum checked against the record",
+    "dataType": "CSV, one row a taxon and trait: for plant_growth_form the counts of each form recorded (value_count, e.g. 'mallee (8); tree (2)'); for plant_height the arithmetic mean, the greatest value and the number of records",
+    "coverage": "Australian plants; 203 of the 205 taxa in Sydney's bush pools have a growth form or a height in it",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "None published",
+    "updateFrequency": "Versioned releases (8.0.0 used)",
+    "observedLatency": null,
+    "license": "CC BY 4.0, by the Zenodo record (read 6 December 2026); the datasets it compiles are their contributors' and are credited through AusTraits",
+    "class": "static",
+    "status": "baked",
+    "tested": {
+      "at": "2026-12-06",
+      "result": "2 requests, 20,667,181 bytes, cached under .geo/sydney/misc/austraits with the record. Gives 21 taxa of Sydney's bush the word small by their habit (recorded more often as a mallee or shrub than as a tree, or under 6 m on average), Eucalyptus stricta and E. luehmanniana among them, and settles the doubtful taxa beside BioNet's descriptions. Baked into Sydney 735496ff8a on 6 December 2026."
+    },
+    "limitations": "Means and counts over records from many studies and places, not Sydney's own trees; a taxon's habit varies with where it grows, which is why a habit only ever makes a taxon small and the communities' descriptions are read beside it.",
+    "replaces": [],
+    "match": "new",
+    "adapterWork": "Bake input: tools/bake/cities/sydney_bush.py (fetch-strata, strata) reads the growth forms and heights of the pools' taxa into the stratum of each pool entry (tools/bake/trees/sydney-bush-strata.csv). The trait table (shared/nature/trees.json) reads the same release by tools/nature/trees/fetch.py."
   },
   {
     "id": "nsw-sydney-metro-veg-2016",

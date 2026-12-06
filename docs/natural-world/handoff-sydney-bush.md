@@ -5,8 +5,9 @@ bake's own trees that stands in native vegetation, estimated from the plant comm
 there and that community's trees in BioNet's survey plots. `TREE_POOLS(geo, bounds)` gives the grid and pools for any box
 of the map, from the cache, in a fraction of a second, and T's hook (`tools/bake/tree_hook.py`, merged at `779b3a1`) draws
 each tree's species from them. Part two baked the whole of Sydney with them, compared it with the live city, looked at it
-and packed it: `release/living-sydney-city-c9d40c528a.tar`, pinned in `deploy/cities/sydney.env` ("The whole city, baked",
-below). Nothing is pushed or deployed.
+and packed it: `release/living-sydney-city-c9d40c528a.tar` ("The whole city, baked", below). On 6 December each pool entry
+took a stratum and the city was baked again with T's bands: `release/living-sydney-city-735496ff8a.tar`, now pinned in
+`deploy/cities/sydney.env` ("Sydney baked with the strata"). Nothing is pushed or deployed.
 
 ## What the bake gets
 
@@ -470,6 +471,158 @@ checksum checked), into `.geo/sydney/misc/austraits/`.
 because `shared/nature/trees.json`, as merged, now has 62 of the pooled taxa at species level (33 before): 237,092 ha
 of 264,849.
 
+## Sydney baked with the strata
+
+6 December 2026. `95d56c9` from the planning branch was merged as a fast-forward. It holds this branch's `8c83ff1`, T's
+`28ea3fe` (the hook draws a `small` pooled tree at 3 to 10 m and a `mangrove` at 2 to 10 m, never taller than the bake drew
+it) and the latest `sydney`. Then `CITY=sydney tools/bake.sh` ran under `/usr/bin/time -l`, from this worktree's caches.
+
+**Version `735496ff8a`.** The live city is `c9d40c528a`.
+
+**Time and memory.** 133 s in all, of which `bake.py` 89 s (the rasters were cached this time; part two's 211 s rebuilt
+them). The pools were read in 0.1 s with their words: canopy 1,311 entries, small 553, mangrove 8. The largest process
+peaked at 4.74 GB resident.
+
+**Trees.** 17,687,950, as before: the council's 49,564, the bake's own 17,638,386, of which 15,301,448 are pooled.
+
+| Pooled trees | Trees | Mean height before → after | Median | 90th percentile | 10 m or taller | Predicted mean, median, share |
+|---|---|---|---|---|---|---|
+| small | 2,270,288 | 14.38 → 6.48 m | 14.4 → 6.5 m | 18.9 → 9.3 m | 90.3% → 0.65% | 6.48 m, 6.5 m, 0.64% |
+| mangrove | 39,706 | 13.36 → 5.99 m | 13.2 → 6.0 m | 18.1 → 9.1 m | 83.7% → 0.57% | 5.97 m, 6.0 m, 0.52% |
+| canopy | 12,991,454 | 14.43 m, unchanged | 14.4 m | 18.9 m | 90.7% | unchanged |
+| all pooled | 15,301,448 | 14.42 → 13.23 m | 14.4 → 13.4 m | 18.9 → 18.7 m | 90.6% → 77.1% | |
+
+"Predicted" is min(h, a draw uniform in the band) applied to each tree's height in the live city, written to the nearest
+decimetre. The proposal said: the small trees' mean from 14.4 m to about 6.5 m, the mangroves' median from 13.2 m to
+about 6. Both came out so. The share "10 m or taller" after is the band's top: 14,698 small trees and 225 mangroves stand
+at exactly 10.0 m, none higher, and none is below its band's floor. 31,138 small trees and 983 mangroves kept the
+bake's height, which was already under their draw.
+
+By themselves:
+
+- **NSW Christmas bush** (*Ceratopetalum gummiferum*, small in every pool): 212,424 trees, mean 14.46 → 6.50 m, median
+  14.4 → 6.5 m, 91.1% → 0.64% at 10 m or more.
+- **Grey mangrove** (*Avicennia marina*, every pooled mangrove): 39,706 trees, mean 13.36 → 5.99 m, median 13.2 → 6.0 m,
+  83.7% → 0.57%.
+- **Old man banksia** (*Banksia serrata*): 300,045, mean 14.31 → 6.53 m (1,997 of them canopy in 3586, unchanged).
+- **Forest oak** (*Allocasuarina torulosa*): 238,404, mean 14.45 → 6.50 m.
+- **Coachwood** (*Ceratopetalum apetalum*): 59,513 in rainforest pools keep their heights (mean 14.48 m); 16,505 under
+  eucalypts fall to a mean of 6.48 m; together 14.45 → 12.74 m.
+
+**Crowns.** The page sizes a crown with no width from its height. By the click's radius (0.36 h, between 1.2 and 7 m,
+`web/src/engine/tiles.ts`), the pooled trees' crowns cover 11.8% less ground (1,356 to 1,196 km² counted without overlap).
+A small tree's crown falls by 78.7%, from about 88 m² to 19 m²; a mangrove's by 77.8%. The proposal said 7.8% for its
+smaller set of small trees.
+
+**Tiles and bytes.** The same tiles: g 5,233, f 363, b 3,619, m 3,619, l 271, t 5,014; 18,129 files.
+
+| | Live `c9d40c528a` | New `735496ff8a` | Change |
+|---|---|---|---|
+| Tree tiles | 144,035,662 | 144,888,916 | +853,254 (+0.59%) |
+| The city folder | 414,938,606 | 415,792,433 | +853,827 |
+| The tar | 428,862,976 | 429,736,448 | +873,472 (+0.20%) |
+
+### The compare
+
+The command:
+
+```
+compare_city.py release/living-sydney-city-c9d40c528a.tar release/living-sydney-city-735496ff8a.tar report.json --pools sydney .geo/sydney
+```
+
+The live tar was the main checkout's, read only; its SHA-256 is the pinned one.
+
+**What the tool was taught.** It matched the bake's own trees by place and height together, so a lowered tree read as a
+moved one. It now also pairs them by place alone, then by taxon, q and crown with a pool's marks off. At each place it
+counts:
+
+- what changed beyond the pool's marks;
+- a pooled tree whose taxon or source changed;
+- a height that rose;
+- a height that fell, and whether it may.
+
+A height may fall only for a pooled tree whose entry is `small` or `mangrove`, and only to a height inside that band.
+With `--pools <city> <geo>` it reads each entry's word from the city's `TREE_POOLS`, by source and taxon, and lists a
+banded tree left above its band. Without it, a fallen height is checked against every band at once. `trees.json` taxa
+whose only change is the trait key are now listed apart (`key_changed`). Six tests in `tools/bake/tests/test_compare_city.py`
+cover this.
+
+**What it found.**
+
+- **Outside the trees, the same.** b, f, g and m tiles, the height grid, places and the shore are the same bytes. l has 125
+  tiles the same bytes and 146 the same content in another order. `shapes.json` has the same content with keys in another
+  order (bus routes). `meta.json` differs only in `v` and `built`, and its tile lists are the same.
+- **Every tree where it was, with the same taxon, basis and source.** Of the 5,014 tree tiles, 561 are the same bytes and
+  4,453 changed. Every changed tile is listed as "the bake's own trees changed only by pooled trees lowered into their band".
+  Places are the same in every tile. Nothing changed beyond a pool's marks (`own_rest_changed` 0), and no pooled tree's
+  taxon or source changed (`pooled_renamed` 0). The pooled marks are right (`pooled_marked_wrong` 0).
+- **The council's 49,564** all matched, none changed.
+- **Heights.**
+  - 2,277,873 fell: 2,239,150 small, 38,723 mangroves. None fell that may not, and none rose.
+  - No canopy tree changed: the canopy's heights sum to the same decimetre, and 0 of them fell.
+  - No banded tree stands above its band.
+- **`trees.json`.** The 179 sources are the same. The 477 taxa are the same names in the same order, with the same common
+  names. 59 differ only in their trait key `k`: 42 from a genus's key to the species', 11 from none to the species', 6 from
+  none to the genus's. That comes from `shared/nature/trees.json` as merged (`f49efd8`, the trait table's fourth pass, which
+  gave rows to Sydney's bush and the City of Sydney's trees), not from the strata. So the page draws those taxa, the
+  council's among them (*Populus deltoides*, *Ficus benjamina*), by their own rows, and that will show in the look as well
+  as the heights.
+- **The tar against the folder it was packed from:** every file the same bytes. With `--pools`: nothing fell, nothing
+  rose, and no banded tree is above its band.
+
+### The look
+
+Headless Chrome on the page built from this branch, 2 pm on 5 December (`lb.clock.seasonAt` and `setLight(14)`). The new
+city was served from its folder and the live one from its tar unpacked. Each place was taken at 300 m (25° above the
+horizon) and 110 m (20°), and the near views were clicked on a named taxon's nearest pooled tree. The page as deployed
+draws the old shapes, so this judges heights, not form. The heights below are read from the tiles; the same tree is
+clicked in both cities.
+
+- **Lane Cove (Lindfield).** The small trees now stand 3 to 10 m among the gums, which keep their heights. The NSW
+  Christmas bush nearest the point went from 18.1 m to 4.1 m. In the new city the click took the Sydney Peppermint in front
+  of it, whose crown now covers it.
+- **Ku-ring-gai Chase** (-125, -21875).
+  - In the forest, banksias and Christmas bush stand under and between the gums; a banksia went from 11.0 m to 5.6 m.
+  - Beside the forest is 3814 Woronora Plateau Heath-Mallee, where every taxon is small. There a closed 14 m canopy has
+    become small round trees, 3 to 10 m, with pale ground between them.
+  - The forest's edge against the heath is now a step of some 8 m.
+- **Towra Point (Kurnell).** The mangroves have come down from a canopy as tall as the woods to small trees. A grey
+  mangrove went from 13.9 m to 5.3 m; its panel reads "Grey Mangrove ... (Samphire Saltmarsh)".
+- **The Blue Mountains (Jamison Valley).** The Christmas bush under the moist forest's gums went from 13.0 m to 3.4 m; its
+  panel names it, in Upper Blue Mountains Moist Forest. The gums are unchanged.
+- **A wet gully: Sydney Basin Warm Temperate Rainforest near Katoomba.** At 300 m (40°) the rainforest stands as it stood.
+  The coachwoods clicked are 18.2 m and 18.9 m in both cities: canopy in a rainforest's pool. A few smaller trees in the
+  gully are lower.
+- **Views discarded.** In three of the gully views (110 m at 20° and 32°, one 300 m at 40°) the snapped camera sat inside
+  the valley wall and saw the sea plane through the terrain. A gully at Bowen Mountain lies beyond the height grid's
+  northern edge, in the fog. Those views were discarded.
+
+The console showed nothing but the `/api/` requests the harness answers 404.
+
+What looks wrong, or may:
+
+1. **The heaths and the mangroves read open, almost park-like.** A crown with no width is sized from its height, so a small
+   tree's crown has about a fifth of the area it had (88 to 19 m² on average, by the click's radius). The bake's spacing
+   was set for canopy trees (one in 50 m² of wood), and no shrub is drawn. So a mallee heath (Ku-ring-gai) and Towra's
+   mangroves now show more pale ground between their trees than crown. The real thing is closed: a heath of shrubs to 2 m
+   under its mallees, a mangrove forest closed at 3 to 6 m. The heights are now right; the cover is not. Three ways to
+   mend it, for the page or the bake:
+   - a denser spacing where the trees are small;
+   - a wider crown for a small tree than its height gives;
+   - a shrub layer.
+2. **A small tree takes a canopy tree's place instead of standing under it.** The bake places one layer of trees at its own
+   spacing, and a pool picks each tree's taxon by its place. So where a pool is 15% small trees, the canopy loses 15% of
+   its crowns, and the small trees fill the gaps between the gums. They stand under a gum only where a neighbour's crown
+   reaches over them. A real understorey is added to the canopy, not cut from it. Lane Cove's canopy reads a little
+   thinner than it did. This is the bake's structure, beyond the words; an understorey drawn as extra trees would be a
+   later step.
+3. **The low woodlands still stand tall** (3578, 3590 and the others under "What stays wrong" above): their eucalypts are
+   canopy and keep the land use's 9 to 20 m. Beside a mallee heath, now 3 to 10 m, a low heathy woodland such as 3578 still
+   stands at a forest's height, so the step between them is larger than it is on the ground. That is the community-height
+   step, still hers to weigh.
+4. **The mangroves' ground** is the pale land of the rest of the bush, not mud. That was already so; it shows more now that
+   the mangroves are small and open.
+
 ## Credits
 
 - `DATA_LICENSES.md`, Sydney: the map (release C2.0.M2.2) and BioNet, © NSW Department of Climate Change, Energy, the
@@ -484,9 +637,11 @@ of 264,849.
 
 ## The release
 
-`release/living-sydney-city-c9d40c528a.tar` in this worktree, 428,862,976 bytes, SHA-256
-`bfde478f58c350b1eea0ef4b8bd60f90a3a076ad8f0d290dbc1946301e3b089a`, written by `CITY=sydney tools/pack-city.sh` and pinned
-in `deploy/cities/sydney.env`. Not deployed: `deploy/push.sh` would send it.
+`release/living-sydney-city-735496ff8a.tar` in this worktree, 429,736,448 bytes, SHA-256
+`c9e50920c1242ddaa278990ba7ad0c9b374d0e7016445eb9f84d3f1cbec2ea24`, written by `CITY=sydney tools/pack-city.sh` on 6 December
+2026 and pinned in `deploy/cities/sydney.env`. It replaces part two's `release/living-sydney-city-c9d40c528a.tar`
+(428,862,976 bytes, SHA-256 `bfde478f58c350b1eea0ef4b8bd60f90a3a076ad8f0d290dbc1946301e3b089a`), which is the live city and
+stays in `release/`. Not deployed: `deploy/push.sh` would send it.
 
 ## The communities and the map
 
@@ -701,6 +856,11 @@ crown), on this branch: all 94 Python tests pass (`python -m unittest discover -
 as errors), and so does `tools/bake/test_trees.py`; `CITY=sydney` `vitest run` 205 passed, 39 skipped; `CITY=melbourne` 199 passed, 45 skipped;
 the typecheck is clean.
 
+On 6 December, after merging `95d56c9` and baking with the strata: all 111 Python tests pass under the bake's Python with
+`-W error::ResourceWarning` (one skips under a Python without shapely), among them the stratum rule's and six of `compare_city.py`'s;
+`tools/bake/test_trees.py` passes (159 pooled trees in the hooks' tile); `CITY=sydney` `vitest run` 208 passed, 39
+skipped; `CITY=melbourne` 202 passed, 45 skipped; the typecheck is clean.
+
 ## What was not verified
 
 - **The pools against the ground.** No field check, and no comparison with the 2016 map's named dominants or with any
@@ -714,7 +874,13 @@ the typecheck is clean.
 - **The look, beyond the places named in "The look".** Fourteen places (two of them in the fog by the height grid's edge),
   thirteen at both dates, by screenshot; seventeen panels, eleven of them pooled trees. The screenshots are in the session's
   scratch folder, not kept.
-- **The deploy.** The tar is packed and pinned, not sent to the server; the pin it replaces was `8f05875406`.
+- **The deploy.** The tar is packed and pinned, not sent to the server. The live city is `c9d40c528a`; the pin before it
+  was `8f05875406`.
+- **The look of the strata, beyond its five places** (Lindfield, Ku-ring-gai Chase, Towra Point, the Jamison Valley and a
+  Katoomba gully), at one date, by screenshot, with six panels. The drawn crown was not measured: "a fifth of the area" is
+  by the click's radius, which the drawing was seen to follow but not checked against. The screenshots are in the
+  session's scratch folder, not kept.
+- **Whether the bake's time of 6 December was on a quiet machine.** Other sessions' work was not checked for.
 - **The fetch after a tidy.** After the cache was fetched, the reads and writes of the cache's JSON were changed to close
   their files; `fetch` was not run again against the services (the tracing and the cache's pages were, from the cache).
 - **The Atlas's folding of NSW eucalypts**, and *E. oblonga*'s bare common name, are left as the house rule gives them; a
@@ -733,3 +899,6 @@ the typecheck is clean.
 - `registry/sydney/vegetation.json` (new; part two: `baked`).
 - Part two: `tools/bake/compare_city.py` (pools), `tools/bake/tests/test_compare_city.py` (new), `DATA_LICENSES.md`,
   `shared/cities/sydney.json` (credits), `deploy/cities/sydney.env` (the pin).
+- The bake with the strata (6 December): `tools/bake/compare_city.py` (heights by place and band, `--pools`, trait keys
+  apart) and its tests; `registry/sydney/vegetation.json` (AusTraits added, BioNet's strata named); `DATA_LICENSES.md`
+  and `shared/cities/sydney.json` (AusTraits credited); `deploy/cities/sydney.env` (the new pin).
