@@ -52,11 +52,14 @@ void main(){
 const FRAG = COMMON_FRAG + /* glsl */ `
 uniform float uA2C; varying vec3 vW; varying vec3 vN; varying float vR; varying float vY; varying vec3 vLp; varying vec4 vCrown; varying vec4 vFlower; varying vec3 vBark; varying vec3 vSty;
 float l3(vec3 i){ return h21(i.xy+vec2(i.z*7.31,i.z*3.17)); }
+const vec3 FLECK=vec3(16.,26.,16.);   ${'' /* the cells of the blossom's dots on a crown that is not a mass, across, up and across */}
 float vn(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
   return mix(mix(mix(l3(i),l3(i+vec3(1,0,0)),f.x),mix(l3(i+vec3(0,1,0)),l3(i+vec3(1,1,0)),f.x),f.y),mix(mix(l3(i+vec3(0,0,1)),l3(i+vec3(1,0,1)),f.x),mix(l3(i+vec3(0,1,1)),l3(i+vec3(1,1,1)),f.x),f.y),f.z); }
 void main(){
   bool old=vSty.x>.5, semi=vSty.x<-.5, con=old&&vR>.86, trunk=vSty.z>.5; float r2=fract(vR*13.7), r3=fract(vR*31.3); vec3 N=normalize(vN); float bare=trunk?0.:1.-vCrown.a;
   float alpha=1., px=length(dFdx(vW)), limbs=0.;
+  ${'' /* how many cells of the blossom's dots a pixel spans, taken here, where every fragment of a quad takes the same path */}
+  float cpp=max(length(dFdx(vLp)*FLECK),length(dFdy(vLp)*FLECK));
   ${'' /* a gum's crown is open: clumps of leaves with sky between them, near enough to see */}
   if(!old&&!trunk&&vSty.y>.5&&vSty.y<1.5&&px<.15){ vec2 cc=vLp.xz*3.4+vLp.y*2.1, fc=fract(cc)-.5; if(h21(floor(cc)+vR*91.)<.16&&dot(fc,fc)<.06*(1.-px*6.6)) discard; }
   if(bare>.02&&semi){
@@ -86,12 +89,21 @@ void main(){
     ${'' /* blossom in clusters over the crown, which from afar blend into one colour: the whole crown's for a mass of blossom,
           a faint tint for any other (BLOSSOM in species.ts), whose flecks are finer */}
     float fl=abs(vFlower.a); bool mass=vFlower.a>0.;
-    if(fl>.01){
-      float nr=fl*(mass?${glf(BLOSSOM.mass.near)}:${glf(BLOSSOM.some.near)}), fr=fl*(mass?${glf(BLOSSOM.mass.far)}:${glf(BLOSSOM.some.far)}), on;
-      if(mass) on=step(h21(floor(vLp.xy*13.+vLp.z*7.)+vR*53.),nr);
-      ${'' /* any other: round dots, one in some of the cells of a 3D grid, so that they stay round on every face of the crown */}
-      else { vec3 c3=vLp*vec3(16.,26.,16.), ci=floor(c3), cf=fract(c3)-.5; on=step(h21(ci.xy+ci.z*7.13+vR*53.),nr*3.)*step(dot(cf,cf),.14); }
+    if(fl>.01&&mass){
+      float nr=fl*${glf(BLOSSOM.mass.near)}, fr=fl*${glf(BLOSSOM.mass.far)}, on=step(h21(floor(vLp.xy*13.+vLp.z*7.)+vR*53.),nr);
       g=mix(g,vFlower.rgb,mix(on*.92,fr,smoothstep(.04,.2,px)));
+    } else if(fl>.01){
+      ${'' /* any other: round dots, one in some of the cells of a 3D grid, so that they stay round on every face of the crown. From
+            afar the crown moves BLOSSOM.some.far of the way toward the flower's colour as the eye sees it, which is taken in
+            display values: the same share of light from a pale flower over a dark crown reads twice as strong. The light that
+            tint adds is k of the flower's; as the dots shrink toward a pixel, fewer are drawn, until theirs is k too, and the
+            tint takes over from them. So the crown never reads paler in the middle distance than from afar, nor from afar than
+            its dots up close. */}
+      vec3 d=vFlower.rgb-g, far=pow(mix(pow(g,vec3(.4545)),pow(vFlower.rgb,vec3(.4545)),fl*${glf(BLOSSOM.some.far)}),vec3(2.2));
+      float p0=fl*${glf(BLOSSOM.some.near)}*3., k=clamp(dot(far-g,d)/max(dot(d,d),1e-6),0.,p0*${glf(BLOSSOM.dot)});
+      vec3 c3=vLp*FLECK, ci=floor(c3), cf=fract(c3)-.5;
+      float on=step(h21(ci.xy+ci.z*7.13+vR*53.),mix(p0,k/${glf(BLOSSOM.dot)},smoothstep(.25,.75,cpp)))*step(dot(cf,cf),.14);
+      g=mix(mix(g,vFlower.rgb,on*.92),mix(g,vFlower.rgb,k),smoothstep(.6,1.2,cpp));
     }
     if(!semi) g=mix(g,vBark*mix(.55,.75,r2),bare*(1.-(mass?fl:0.))); else g=mix(g,vBark*mix(.55,.75,r2),limbs);
   }

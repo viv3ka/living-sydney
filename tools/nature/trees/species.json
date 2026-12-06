@@ -1,5 +1,5 @@
 {
- "about": "The 78 species that make up the fifty commonest names in the City of Sydney's and the City of Melbourne's tree inventories (docs/natural-world/research-plants.md, sections 2.1 and 2.7), Melbourne's first; then every species with at least 2,000 trees in Melbourne's ten council inventories (docs/natural-world/melbourne-tree-taxa.csv, 5 December 2026) that the first 78 do not include, commonest first, with 'tally' its trees there. 'council' gives each inventory's spelling and its rank in the research's top fifty of 5 December 2026 (empty for the species added from the tally); 'aliases' are other spellings and synonyms used to find the species in the sources (for the species from the tally, the spellings the councils use that the Atlas of Living Australia matches exactly as synonyms of the accepted name, from tools/bake/trees/names.csv). fetch.py re-tallies both inventories and build.py reports any drift.",
+ "about": "The 78 species that make up the fifty commonest names in the City of Sydney's and the City of Melbourne's tree inventories (docs/natural-world/research-plants.md, sections 2.1 and 2.7), Melbourne's first; then every species with at least 2,000 trees in Melbourne's ten council inventories (docs/natural-world/melbourne-tree-taxa.csv, 5 December 2026) that the first 78 do not include, commonest first, with 'tally' its trees there. 'council' gives each inventory's spelling and its rank in the research's top fifty of 5 December 2026 (empty for the species added from the tally); 'aliases' are other spellings and synonyms used to find the species in the sources (for the species from the tally, the spellings the councils use that the Atlas of Living Australia matches exactly as synonyms of the accepted name, from tools/bake/trees/names.csv). fetch.py re-tallies both inventories and build.py reports any drift. Then, third, every species in Sydney's bush tally (docs/natural-world/sydney-bush-taxa.csv, 5 December 2026) weighted over at least 2,000 hectares, most first, and every species with at least 60 trees in the City of Sydney's tally (docs/natural-world/sydney-tree-taxa.csv), most first, that the rows before do not include: 'bush_ha' gives its hectares in the bush tally and 'cos_trees' its trees in the City of Sydney's, and its aliases are the spellings tools/bake/trees/names.csv matches exactly as synonyms of the accepted name.",
  "species": [
   {
    "key": "eucalyptus-camaldulensis",
@@ -1467,6 +1467,574 @@
     "melbourne": []
    },
    "tally": 2032,
+   "aliases": []
+  },
+  {
+   "key": "eucalyptus-piperita",
+   "name": "Eucalyptus piperita",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "bush_ha": 31596.3,
+   "cos_trees": 3,
+   "aliases": []
+  },
+  {
+   "key": "corymbia-gummifera",
+   "name": "Corymbia gummifera",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "bush_ha": 26707.6,
+   "cos_trees": 22,
+   "aliases": [
+    "Eucalyptus gummifera"
+   ]
+  },
+  {
+   "key": "eucalyptus-racemosa",
+   "name": "Eucalyptus racemosa",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "bush_ha": 13071.1,
+   "cos_trees": 41,
+   "aliases": [
+    "Eucalyptus sclerophylla",
+    "Eucalyptus signata"
+   ]
+  },
+  {
+   "key": "angophora-bakeri",
+   "name": "Angophora bakeri",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "bush_ha": 10892.8,
+   "aliases": [
+    "Angophora crassifolia"
+   ]
+  },
+  {
+   "key": "syncarpia-glomulifera",
+   "name": "Syncarpia glomulifera",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "bush_ha": 10803.1,
+   "cos_trees": 98,
+   "aliases": []
+  },
+  {
+   "key": "eucalyptus-tereticornis",
+   "name": "Eucalyptus tereticornis",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "bush_ha": 10290.2,
+   "cos_trees": 154,
+   "aliases": []
+  },
+  {
+   "key": "eucalyptus-fibrosa",
+   "name": "Eucalyptus fibrosa",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "bush_ha": 10135.9,
+   "cos_trees": 14,
+   "aliases": []
+  },
+  {
+   "key": "eucalyptus-sieberi",
+   "name": "Eucalyptus sieberi",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "bush_ha": 8108.7,
+   "aliases": []
+  },
+  {
+   "key": "eucalyptus-moluccana",
+   "name": "Eucalyptus moluccana",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "bush_ha": 8016.8,
+   "aliases": []
+  },
+  {
+   "key": "eucalyptus-crebra",
+   "name": "Eucalyptus crebra",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "bush_ha": 7660.2,
+   "cos_trees": 129,
+   "aliases": []
+  },
+  {
+   "key": "eucalyptus-globoidea",
+   "name": "Eucalyptus globoidea",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "bush_ha": 7006.4,
+   "aliases": []
+  },
+  {
+   "key": "eucalyptus-eugenioides",
+   "name": "Eucalyptus eugenioides",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "bush_ha": 5765.8,
+   "aliases": []
+  },
+  {
+   "key": "eucalyptus-agglomerata",
+   "name": "Eucalyptus agglomerata",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "bush_ha": 5341.4,
+   "aliases": []
+  },
+  {
+   "key": "eucalyptus-sparsifolia",
+   "name": "Eucalyptus sparsifolia",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "bush_ha": 5213.9,
+   "aliases": []
+  },
+  {
+   "key": "banksia-serrata",
+   "name": "Banksia serrata",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "bush_ha": 4988.3,
+   "cos_trees": 44,
+   "aliases": []
+  },
+  {
+   "key": "eucalyptus-pilularis",
+   "name": "Eucalyptus pilularis",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "bush_ha": 4732.1,
+   "cos_trees": 53,
+   "aliases": []
+  },
+  {
+   "key": "allocasuarina-torulosa",
+   "name": "Allocasuarina torulosa",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "bush_ha": 4018.3,
+   "cos_trees": 12,
+   "aliases": [
+    "Casuarina torulosa"
+   ]
+  },
+  {
+   "key": "eucalyptus-stricta",
+   "name": "Eucalyptus stricta",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "bush_ha": 3746.7,
+   "aliases": []
+  },
+  {
+   "key": "ceratopetalum-gummiferum",
+   "name": "Ceratopetalum gummiferum",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "bush_ha": 3543.9,
+   "cos_trees": 2,
+   "aliases": []
+  },
+  {
+   "key": "angophora-floribunda",
+   "name": "Angophora floribunda",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "bush_ha": 3200.8,
+   "cos_trees": 179,
+   "aliases": []
+  },
+  {
+   "key": "corymbia-eximia",
+   "name": "Corymbia eximia",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "bush_ha": 2916.8,
+   "cos_trees": 182,
+   "aliases": [
+    "Eucalyptus eximia"
+   ]
+  },
+  {
+   "key": "eucalyptus-consideniana",
+   "name": "Eucalyptus consideniana",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "bush_ha": 2494.5,
+   "aliases": []
+  },
+  {
+   "key": "eucalyptus-oblonga",
+   "name": "Eucalyptus oblonga",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "bush_ha": 2223.0,
+   "aliases": []
+  },
+  {
+   "key": "eucalyptus-amplifolia",
+   "name": "Eucalyptus amplifolia",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "bush_ha": 2083.4,
+   "cos_trees": 1,
+   "aliases": []
+  },
+  {
+   "key": "agathis-robusta",
+   "name": "Agathis robusta",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "cos_trees": 185,
+   "aliases": []
+  },
+  {
+   "key": "ficus-benjamina",
+   "name": "Ficus benjamina",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "cos_trees": 178,
+   "aliases": []
+  },
+  {
+   "key": "stenocarpus-sinuatus",
+   "name": "Stenocarpus sinuatus",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "cos_trees": 159,
+   "aliases": []
+  },
+  {
+   "key": "syzygium-luehmannii",
+   "name": "Syzygium luehmannii",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "cos_trees": 159,
+   "aliases": []
+  },
+  {
+   "key": "harpullia-pendula",
+   "name": "Harpullia pendula",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "cos_trees": 153,
+   "aliases": [
+    "Harpulia pendula"
+   ]
+  },
+  {
+   "key": "archontophoenix-cunninghamiana",
+   "name": "Archontophoenix cunninghamiana",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "bush_ha": 0.3,
+   "cos_trees": 149,
+   "aliases": []
+  },
+  {
+   "key": "syzygium-paniculatum",
+   "name": "Syzygium paniculatum",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "cos_trees": 148,
+   "aliases": []
+  },
+  {
+   "key": "brachychiton-discolor",
+   "name": "Brachychiton discolor",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "cos_trees": 142,
+   "aliases": []
+  },
+  {
+   "key": "harpephyllum-caffrum",
+   "name": "Harpephyllum caffrum",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "cos_trees": 134,
+   "aliases": []
+  },
+  {
+   "key": "elaeocarpus-eumundi",
+   "name": "Elaeocarpus eumundi",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "cos_trees": 129,
+   "aliases": [
+    "Elaeocarpus eumundii"
+   ]
+  },
+  {
+   "key": "eucalyptus-grandis",
+   "name": "Eucalyptus grandis",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "bush_ha": 1.4,
+   "cos_trees": 125,
+   "aliases": []
+  },
+  {
+   "key": "populus-nigra",
+   "name": "Populus nigra",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "cos_trees": 122,
+   "aliases": []
+  },
+  {
+   "key": "libidibia-ferrea",
+   "name": "Libidibia ferrea",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "cos_trees": 120,
+   "aliases": [
+    "Caesalpinia ferrea"
+   ]
+  },
+  {
+   "key": "buckinghamia-celsissima",
+   "name": "Buckinghamia celsissima",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "cos_trees": 114,
+   "aliases": []
+  },
+  {
+   "key": "celtis-occidentalis",
+   "name": "Celtis occidentalis",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "cos_trees": 113,
+   "aliases": []
+  },
+  {
+   "key": "populus-deltoides",
+   "name": "Populus deltoides",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "cos_trees": 107,
+   "aliases": []
+  },
+  {
+   "key": "araucaria-cunninghamii",
+   "name": "Araucaria cunninghamii",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "cos_trees": 101,
+   "aliases": []
+  },
+  {
+   "key": "melaleuca-bracteata",
+   "name": "Melaleuca bracteata",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "cos_trees": 90,
+   "aliases": []
+  },
+  {
+   "key": "acer-buergerianum",
+   "name": "Acer buergerianum",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "cos_trees": 86,
+   "aliases": []
+  },
+  {
+   "key": "koelreuteria-bipinnata",
+   "name": "Koelreuteria bipinnata",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "cos_trees": 86,
+   "aliases": []
+  },
+  {
+   "key": "acacia-binervia",
+   "name": "Acacia binervia",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "bush_ha": 821.6,
+   "cos_trees": 80,
+   "aliases": []
+  },
+  {
+   "key": "syagrus-romanzoffiana",
+   "name": "Syagrus romanzoffiana",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "cos_trees": 78,
+   "aliases": []
+  },
+  {
+   "key": "hymenosporum-flavum",
+   "name": "Hymenosporum flavum",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "cos_trees": 75,
+   "aliases": []
+  },
+  {
+   "key": "acacia-decurrens",
+   "name": "Acacia decurrens",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "bush_ha": 1744.9,
+   "cos_trees": 71,
+   "aliases": []
+  },
+  {
+   "key": "castanospermum-australe",
+   "name": "Castanospermum australe",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "cos_trees": 68,
+   "aliases": []
+  },
+  {
+   "key": "leptospermum-petersonii",
+   "name": "Leptospermum petersonii",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "cos_trees": 67,
+   "aliases": [
+    "Leptospermum citratum"
+   ]
+  },
+  {
+   "key": "ficus-obliqua",
+   "name": "Ficus obliqua",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "bush_ha": 0.1,
+   "cos_trees": 66,
+   "aliases": []
+  },
+  {
+   "key": "archontophoenix-alexandrae",
+   "name": "Archontophoenix alexandrae",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "cos_trees": 65,
+   "aliases": []
+  },
+  {
+   "key": "hibiscus-tiliaceus",
+   "name": "Hibiscus tiliaceus",
+   "council": {
+    "sydney": [],
+    "melbourne": []
+   },
+   "cos_trees": 61,
    "aliases": []
   }
  ]
