@@ -103,6 +103,12 @@ export const hasSheen = (r: TraitRow) => SHEEN.has(r.key.split('-')[0]);
 /** How much of the sky's light a eucalypt's crown gives back from the wax on its leaves, at its rim; a third of that facing the
  *  eye. Judged by eye against photographs. */
 export const SHEEN_SKY = 0.12;
+/** How much of the sky's light a eucalypt's crown gives back on its side turned from the sun, the side the sky alone lights,
+ *  where photographs of eucalypts read blue-green under a clear sky (hue 120 to 150°; the trait table's handoff, "Fifth
+ *  pass") and olive under cloud. The cast is the sky's colour as the page has it for the hour and the weather (sky.ts), so
+ *  it is blue under a clear sky and grey under cloud. Set so that a river red gum's side turned from the sun at 2 pm on a
+ *  clear 5 December measures hue 138°, the middle of the photographs' range; it adds nothing to a face the sun lights. */
+export const SKY_CAST = 0.3;
 /** Bark classes (the contract's words) as the colour a trunk is drawn in. */
 const BARKS: Record<string, string> = {
   'smooth-white': '#d6d0c2', 'smooth-grey': '#a09d94', 'smooth-salmon': '#c4927a', mottled: '#a69d86', fibrous: '#7a634e', stringy: '#6b5644',

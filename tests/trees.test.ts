@@ -2,8 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { decodeTile } from '../web/src/engine/codec.ts';
-import { BALL, BLOSSOM, FORMS, FORM_KEYS, LIT, SEMI_THIN, Species, foliage, formOf, grade, hasSheen, heightWords, sheenOf, ungrade, keyOf, loadSpecies, look, monthPos, monthsOf, within, type TraitRow, type TraitTable, type TreesFile } from '../web/src/engine/species.ts';
-import { season } from '../web/src/engine/sky.ts';
+import { BALL, BLOSSOM, FORMS, FORM_KEYS, LIT, SEMI_THIN, SHEEN_SKY, SKY_CAST, Species, foliage, formOf, grade, hasSheen, heightWords, sheenOf, ungrade, keyOf, loadSpecies, look, monthPos, monthsOf, within, type TraitRow, type TraitTable, type TreesFile } from '../web/src/engine/species.ts';
+import { applySky, season } from '../web/src/engine/sky.ts';
+import { U } from '../web/src/engine/env.ts';
 import { pageTable } from '../web/src/engine/trait-table.ts';
 import { CITY } from '../shared/city.ts';
 import * as THREE from 'three';
@@ -227,6 +228,19 @@ describe('seasons of each tree', () => {
     // a gum's leaf as the floras' word "green" gave it is drawn darker and greyer than its gamma alone made it before
     const g = foliage('#4b6b2f', 1), old = hex('#4b6b2f').map((v) => v ** 2.2); expect(g[1]).toBeLessThan(old[1]); expect(g[2] / g[1]).toBeGreaterThan(old[2] / old[1]);
     expect(hasSheen(row('eucalyptus-camaldulensis'))).toBe(true); expect(hasSheen(row('ficus-macrophylla'))).toBe(false);
+  });
+  it("gives a eucalypt's side turned from the sun the sky's colour: blue under a clear sky, grey under cloud, none in sun", () => {
+    const fs = treeMaterial.fragmentShader;
+    // the cast is the sky's light as the page has it, on a sheen crown alone (sh), and it fades out before a face the sun
+    // lights as LIT was measured (dot(N, sun) > .2), so the sunlit side still lands on the row's colour
+    expect(fs).toContain('float away=1.-smoothstep(-.25,.15,dot(N,uSunDir));');
+    expect(fs).toContain(`uSkyCol*sh*(${SHEEN_SKY.toFixed(3)}*(.35+.65*f*f)+${SKY_CAST.toFixed(3)}*away*(N.y*.5+.5))*ao`);
+    expect(SKY_CAST).toBeGreaterThan(0); expect(SKY_CAST).toBeLessThan(1);
+    // the sky's colour at 2 pm on 5 December: bluish when clear, its colour gone (and brighter) under overcast
+    const t = Date.parse('2026-12-05T03:00:00Z'), ss = { leaf: 1, autumn: 0, spring: 0, grass: 1, snow: 0, wet: 0 }, hsl = () => {
+      const [r, g, b] = U.uSkyCol.value.toArray(), mx = Math.max(r, g, b), mn = Math.min(r, g, b); return { blue: b === mx, sat: (mx - mn) / (mx + mn), sum: r + g + b }; };
+    applySky(t, { cloud: 0 }, ss); const clear = hsl(); applySky(t, { cloud: 1 }, ss); const over = hsl();
+    expect(clear.blue).toBe(true); expect(over.sat).toBeLessThan(clear.sat / 2); expect(over.sum).toBeGreaterThan(clear.sum);
   });
   it('falls back for what a row leaves out', () => {
     const l = look({ key: 'x', form: 'nothing-known', evergreen: null, bare: null, flower: { months: [3], colour: null }, autumn: null, foliage: null }, at(3, 15));

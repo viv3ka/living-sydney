@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { COMMON_FRAG, COMMON_VERT, U } from './env.ts';
-import { BALL, BLOSSOM, FORM_KEYS, FORMS, SHEEN_SKY, SPECIES, type Form } from './species.ts';
+import { BALL, BLOSSOM, FORM_KEYS, FORMS, SHEEN_SKY, SKY_CAST, SPECIES, type Form } from './species.ts';
 import { TREE_HASH_GLSL, VARIANTS, arborMeshes, arborTexture, coneOf, treeHash } from './arbor.ts';
 
 /** The parts of a tree's mesh, by the number each vertex carries in its `part` attribute: the trunk, three limbs, four clumps
@@ -142,12 +142,15 @@ const vec3 FLECK=vec3(16.,26.,16.);   ${'' /* the cells of the blossom's dots on
 float vn(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
   return mix(mix(mix(l3(i),l3(i+vec3(1,0,0)),f.x),mix(l3(i+vec3(0,1,0)),l3(i+vec3(1,1,0)),f.x),f.y),mix(mix(l3(i+vec3(0,0,1)),l3(i+vec3(1,0,1)),f.x),mix(l3(i+vec3(0,1,1)),l3(i+vec3(1,1,1)),f.x),f.y),f.z); }
 ${'' /* lit() (env.ts), with a eucalypt's sheen (sh, species.ts hasSheen): its leaves hang edge-on, so the sun lights the crown's
-      sunny side less and more evenly, and their wax gives back the sky, the more where the crown turns from the eye */}
+      sunny side less and more evenly, and their wax gives back the sky, the more where the crown turns from the eye; and on
+      the side turned from the sun, which the sky alone lights, the wax gives back the sky's own colour (SKY_CAST): blue-green
+      under a clear sky, grey under cloud, the more the face looks up at the sky */}
 vec3 litTree(vec3 alb, vec3 N, vec3 wp, float ao, float sh){
   float ndl=max(dot(N,uSunDir),0.), s=ndl>0.?shadowAt(wp,N)*cloudShadow(wp):0.;
   vec3 amb=mix(uGndCol,uSkyCol,N.y*.5+.5), moon=vec3(.10,.14,.24)*uMoon*max(dot(N,uMoonDir),0.);
   float f=1.-max(dot(N,normalize(cameraPosition-wp)),0.);
-  return alb*(uSunCol*mix(ndl,.25+.5*ndl,sh)*s+(amb+moon)*ao+uFlash*vec3(1.6,1.7,2.1))+uSkyCol*sh*${glf(SHEEN_SKY)}*(.35+.65*f*f)*ao;
+  float away=1.-smoothstep(-.25,.15,dot(N,uSunDir));
+  return alb*(uSunCol*mix(ndl,.25+.5*ndl,sh)*s+(amb+moon)*ao+uFlash*vec3(1.6,1.7,2.1))+uSkyCol*sh*(${glf(SHEEN_SKY)}*(.35+.65*f*f)+${glf(SKY_CAST)}*away*(N.y*.5+.5))*ao;
 }
 void main(){
   bool old=vSty.x>.5, semi=vSty.x<-.5, con=old&&vR>.86, trunk=vSty.z>.5; float r2=fract(vR*13.7), r3=fract(vR*31.3); vec3 N=normalize(vN); float bare=trunk?0.:1.-vCrown.a;
