@@ -438,6 +438,14 @@ a Sydney peppermint, estimated from the State Vegetation Type Map (Sydney Coasta
 The taxon is kept in the tile, though the page could draw it from the pool for a third of the bytes (28 MB against 8.5
 over Sydney): one place says what a tree is, for the drawing and the panel alike.
 
+Since 6 December 2026 a pool's entry may carry a fourth word, its stratum: `(name, common, weight, stratum)`, `canopy`,
+`small` or `mangrove`. A pooled tree had kept the height the bake drew for its land use, so Sydney's Christmas bush stood
+10 to 19 m tall in the canopy and its grey mangroves at a median of 13 m. The bands live once in the hook: a `small` tree
+is drawn between 3 and 10 m and a `mangrove` between 2 and 10 m, by a second hash of its position and never taller than
+the bake drew it; a `canopy` tree, or an entry with no word, keeps the bake's height. A pool names a band, never metres.
+F's finding and what stays wrong after it (a canopy's height follows the land use, not the community) are in
+`docs/natural-world/handoff-sydney-bush.md`, "A height for a pooled tree".
+
 Built by T on 5 December 2026 and supplied the same night: G fetched Vicmap's layer (6,836,772 points in the map, 593 MB
 over the wire as CSV; 6,699,457 kept between 1 and 81 m) with a cover over 93% of the map's land
 (`docs/natural-world/handoff-vicmap-aerial.md`), and F made 177 pools over 264,852 hectares of Sydney's bush from the
