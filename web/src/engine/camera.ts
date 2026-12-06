@@ -39,7 +39,7 @@ export class CameraRig {
         if (this.pinch > 0) this.goal.dist = clamp(this.goal.dist * (this.pinch / Math.max(d, 1)), 220, REACH); let da = ang - this.pinchAng; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI; this.goal.az -= (da * 180) / Math.PI; this.goal.tilt = clamp(this.goal.tilt + dy * 0.06, 12, 89); this.pinch = d; this.pinchAng = ang; return;
       }
       if (this.moved < 4) return; p.x = e.clientX; p.y = e.clientY;
-      if (this.mode === 'rot') { this.user(true); this.goal.az -= dx * 0.28 * this.spin;this.goal.tilt = clamp(this.goal.tilt + dy * 0.2, 12, 89); }
+      if (this.mode === 'rot') { this.user(true); this.side(e.clientY); this.goal.az -= dx * 0.28 * this.spin; this.goal.tilt = clamp(this.goal.tilt + dy * 0.2, 12, 89); }
       else if (this.mode === 'pan') { this.user(); const g = this.rayGround(e.clientX, e.clientY); if (g && this.grab) { const mx = this.grab.x - g.x, mz = this.grab.z - g.z; this.goal.x += mx; this.goal.z += mz; this.pose.x += mx; this.pose.z += mz; this.vel.x = this.vel.x * 0.6 + mx * 0.4; this.vel.z = this.vel.z * 0.6 + mz * 0.4; this.place(); } else this.grab = g; }
     });
     const up = (e: PointerEvent) => { this.unhold(); if (this.ptr.delete(e.pointerId) && this.mode === 'pan' && this.moved > 4) { this.goal.x += this.vel.x * 7; this.goal.z += this.vel.z * 7; } this.mode = null; if (this.ptr.size === 1) { const [p] = this.ptr.values(); this.mode = this.orbiting ? 'rot' : 'pan'; this.grab = this.rayGround(p.x, p.y); this.spin = this.spinAt(p.y); } };
@@ -64,9 +64,12 @@ export class CameraRig {
   private orbitAt: (() => THREE.Vector3) | null = null;
   orbit(at: () => THREE.Vector3) { this.follow = this.orbitAt = at; this.followBlend = 0; }
   get orbiting() { return !!this.follow && this.follow === this.orbitAt; }
-  /** A swipe begun below the point being circled turns the other way, as a turntable does when pushed on its near side. */
+  /** Pushed across below the point being circled, the view turns the other way, as a turntable does when pushed on its near side.
+   *  The side is the finger's as it moves, so a swipe that goes down past the point and then across turns as one begun below;
+   *  it changes only once the finger is 16 px past the point, so a sideways swipe along its level does not flicker. */
   private spin = 1;
   private spinAt(cy: number) { return this.orbiting && cy > this.onScreen(this.orbitAt!())[1] ? -1 : 1; }
+  private side(cy: number) { if (!this.orbiting) return; const d = cy - this.onScreen(this.orbitAt!())[1]; if (d > 16) this.spin = -1; else if (d < -16) this.spin = 1; }
   private onScreen(v: THREE.Vector3): [number, number] { const r = this.el.getBoundingClientRect(), s = v.clone().project(this.cam); return [r.left + ((s.x + 1) / 2) * r.width, r.top + ((1 - s.y) / 2) * r.height]; }
   /** While circling, a press held still on what marks the point (`holdable` says where the app draws it) picks it up: the camera
    *  stays put, `onCarry` hears where it is carried over the ground, and letting go, or a second finger, puts it down. */
