@@ -233,7 +233,7 @@ describe('seasons of each tree', () => {
     const fs = treeMaterial.fragmentShader;
     // the cast is the sky's light as the page has it, on a sheen crown alone (sh), and it fades out before a face the sun
     // lights as LIT was measured (dot(N, sun) > .2), so the sunlit side still lands on the row's colour
-    expect(fs).toContain('float away=1.-smoothstep(-.25,.15,dot(N,uSunDir));');
+    expect(fs).toContain('float away=(1.-smoothstep(-.25,.15,dot(N,uSunDir)))*smoothstep(.17,.5,uSunDir.y);');   // and by day only
     expect(fs).toContain(`uSkyCol*sh*(${SHEEN_SKY.toFixed(3)}*(.35+.65*f*f)+${SKY_CAST.toFixed(3)}*away*(N.y*.5+.5))*ao`);
     expect(SKY_CAST).toBeGreaterThan(0); expect(SKY_CAST).toBeLessThan(1);
     // the sky's colour at 2 pm on 5 December: bluish when clear, its colour gone (and brighter) under overcast

@@ -107,7 +107,9 @@ export const SHEEN_SKY = 0.12;
  *  where photographs of eucalypts read blue-green under a clear sky (hue 120 to 150°; the trait table's handoff, "Fifth
  *  pass") and olive under cloud. The cast is the sky's colour as the page has it for the hour and the weather (sky.ts), so
  *  it is blue under a clear sky and grey under cloud. Set so that a river red gum's side turned from the sun at 2 pm on a
- *  clear 5 December measures hue 138°, the middle of the photographs' range; it adds nothing to a face the sun lights. */
+ *  clear 5 December measures hue 138 to 142°, the middle of the photographs' range; it adds nothing to a face the sun lights,
+ *  and fades as the sun falls from 30° to 10° (trees.ts litTree): the photographs are of daylight, and the page's light at
+ *  dusk already lights every shade blue. */
 export const SKY_CAST = 0.3;
 /** Bark classes (the contract's words) as the colour a trunk is drawn in. */
 const BARKS: Record<string, string> = {
