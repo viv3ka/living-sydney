@@ -551,6 +551,14 @@ tall pale trunk forking into limbs that carry clumps of foliage) and draws a cro
 row's colour; S measures foliage from photographs, the eucalypts first. She judges the result on before-and-after sheets
 before it is deployed.
 
+She then asked T for procedural trees with levels of detail, EUCLID's guide to eucalypt habit as the reference: each
+form grown from a seed and drawn whole only near the eye, as clumps further off and as discs beyond
+(`web/src/engine/arbor.ts`, on T's branch from `84efc81`; sheets in `docs/natural-world/sheets/trees-grown/`, not
+committed). On colour she chose, in S's session, "Measured; light adds blue": a row keeps the colour S measured in
+sunlight (the eucalypts came out olive-grey, `#7a806b` for their "green"), and the side of a crown the sky lights takes a
+blue cast, since photographs show a crown blue-green only where a clear sky, not the sun, lights the side in view. T
+draws that next. None of the redraw is merged.
+
 **Sydney's bush** (F, item 2) began the same evening, on her word that estimated species are good for now: each tree of
 the bake's own in mapped native vegetation takes a likely species from its community's table (the contract's hook for
 pools), labelled estimated. On her phone the live sites ran well that evening, after the indexed mesh.
