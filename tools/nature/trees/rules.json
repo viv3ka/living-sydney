@@ -111,10 +111,10 @@
   },
   {
    "id": "commons",
-   "name": "Wikimedia Commons photographs, measured for autumn colour",
+   "name": "Wikimedia Commons photographs, measured for autumn colour, flower colour, how much a crown flowers, and foliage",
    "by": "each photograph's author",
    "url": "https://commons.wikimedia.org",
-   "licence": "each photograph's own CC0 or CC BY licence, as its file page gives it; only the measured colour is kept"
+   "licence": "each photograph's own CC0, public domain, CC BY or CC BY-SA (2.0 or later) licence, as its file page gives it; only the measured colour is kept, and each cell measured so names its photographs, their licences and authors. Since Viveka allowed ShareAlike photographs (6 December 2026), the foliage values, measured or read through palettes and genus middles measured from such photographs, are shared under CC BY-SA 4.0."
   },
   {
    "id": "rules",
