@@ -557,7 +557,10 @@ form grown from a seed and drawn whole only near the eye, as clumps further off 
 committed). On colour she chose, in S's session, "Measured; light adds blue": a row keeps the colour S measured in
 sunlight (the eucalypts came out olive-grey, `#7a806b` for their "green"), and the side of a crown the sky lights takes a
 blue cast, since photographs show a crown blue-green only where a clear sky, not the sun, lights the side in view. T
-draws that next. None of the redraw is merged.
+drew it (`SKY_CAST` 0.3 on the eucalypts' faces turned from the sun; grey under cloud; faded out as the sun falls from
+30° to 10°): a river red gum's shaded side at 2 pm on a clear day measures hue 138°, inside the 120° to 150° of S's
+photographs. Her verdict on those sheets, the same day: "Excellent colours and light treatment." The grown trees'
+shapes she had not yet judged, and none of the redraw is merged.
 
 **Sydney's bush** (F, item 2) began the same evening, on her word that estimated species are good for now: each tree of
 the bake's own in mapped native vegetation takes a likely species from its community's table (the contract's hook for
