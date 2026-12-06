@@ -1561,6 +1561,61 @@ cast shows little; it shows where the eye looks toward the sun. The before-and-a
 S's table as of `47854d1`; the cast sheets with it as of `57963e2`. The harness took a cloud setting for these
 (`bloom.mjs` and `zoo.mjs` set `clock.weather` to the shot's cloud and let the sky settle for six seconds).
 
+## The City of Sydney list's crown forms, and S's ShareAlike colours (6 December 2026)
+
+S's `fa22ff9` (foliage measured from CC BY-SA photographs too: 42 species measured, up from 24) and `4b9da03` (crown
+form and leaf fall from the City of Sydney Tree Species List, CC BY-SA 4.0) are merged into this branch (`7f85c57`). All
+217 tests pass. The assertion S saw fail is its branch's copy of an old one, which expected the river red gum to draw
+as the old palette's `#4b6b2f`; this branch replaced it in `84efc81` with what the drawing promises for every row: a
+crown's lit mid-tone lands on its row's colour, and the sheen goes to the eucalypt genera. It holds no colour from the
+table, so S's table passes it.
+
+**What the list changed for the drawing.** 88 rows gained a form of their own (59 species, 29 genus): `round` 37, `oval`
+17, `spreading` 14, `columnar` 11, `conical` 4, `vase` 4, `open` 1. No row that had a form lost it or changed it. 22 of
+the 88 draw as before, since the page already fell to the same form (`formOf()`: a row's own, else its genus's, else
+`round` for a deciduous row and `oval` for an evergreen one). The other 66 (43 species, 23 genus) change: to `round`
+28, `spreading` 14, `columnar` 11, `oval` 4, `conical` 4, `vase` 4, `open` 1. Counted over the baked tiles (Melbourne
+`8b737dd5cc`, Sydney `c9d40c528a`), each tree by the row it draws from: 122,036 of Melbourne's 7,332,268 trees change
+form (1.7%), and 1,295,652 of Sydney's 17,687,950 (7.3%), most in the bush. The largest:
+
+| row | change | Melbourne | Sydney |
+|---|---|---|---|
+| water gum | oval to round | 18,367 | 266,783 |
+| black she-oak | oval to round | 2,450 | 218,662 |
+| brush box | oval to round | 24,316 | 216,659 |
+| NSW Christmas bush (and its genus row) | oval to columnar | 14 | 212,426 (and 76,018) |
+| black wattle | oval to round | | 97,956 |
+| swamp oak | oval to open | 1,722 | 70,825 |
+| Callery pear | round to oval | 27,069 | 235 |
+| pin oak (and the oak genus row) | round to spreading | 6,536 (and 3,924) | |
+| jacaranda | round to spreading | 2,039 | 1,564 |
+| Hill's fig | oval to spreading | 1,301 | 822 |
+| Illawarra flame tree | oval to conical | 1,245 | 967 |
+
+The commonest street trees: the London plane keeps `round` (its own form, from the floras); the broad-leaved paperbark
+keeps `oval` (the list gives it none); the brush box becomes `round`, a little fuller; the jacaranda `spreading`, wider
+and lower; Hill's fig `spreading`, a dome on a short trunk. The colours moved more than the forms where the streets are
+seen: 73 rows' foliage changed with the ShareAlike photographs, and the London plane, which had none and drew in the
+page's dark default `#5d7040`, is now measured, `#869662` (hue 78°, saturation 0.21, lightness 0.49), so St Kilda Road's
+planes are lighter and yellower.
+
+**A concern for Viveka's eye.** `conical` and `columnar` were drawn for conifers and narrow street trees: a leader to
+the top with whorls of short branches, and a column of stacked clumps. The list puts eight broadleaves in them
+(rules.json `cos_list`: Pyramidal to `conical`, and Conical, Columnar or Upright to `columnar` for any tree not a
+conifer): the Illawarra flame tree, now a tiered cone like a fir; the NSW Christmas bush, now a topiary column across
+288,000 trees of Sydney's bush; and the firewheel tree, the tulip tree, the lemon-scented myrtle, the native frangipani,
+the quandong and (as `conical`) the Queensland kauri, a conifer, which suits it. The hoop pine went from the genus's
+`tiered` to `conical`. Either the list's words for a broadleaf could map to a narrow broadleaf habit (an `oval` drawn
+narrow, say), which is S's mapping and a new habit here, or Viveka may judge the drawing acceptable; it is her call on
+the look, and nothing is changed for it yet. `forms-street-trees.jpg` shows eight of them before and after.
+
+**Sheets**, in the notes folder's `trees-look-grown/`: `forms-qvg-300.jpg` and `forms-stkilda-420.jpg` (St Kilda Road),
+`forms-prahran-300.jpg`, `forms-hyde-260.jpg`, `forms-lanecove-300.jpg`, each S's table at `57963e2` beside it at
+`4b9da03`, 2 pm on 5 December under a clear sky with the sky's cast; and `forms-street-trees.jpg`, the brush box,
+jacaranda, Callery pear, Hill's fig, Illawarra flame tree, NSW Christmas bush, water gum and tuckeroo drawn whole, before
+and after (their heights and crowns illustrative). Of each view's pixels, 6 to 13% change in Melbourne's views, 11% at
+Lane Cove and 33% in Hyde Park (by more than 24 levels in a channel), mostly by colour.
+
 ## Where the contract bends, and why
 
 1. **Two additions to the bytes the contract left to T.** `c` keeps each tree's crown width, which `TREES` already hands
