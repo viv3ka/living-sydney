@@ -53,7 +53,11 @@ Sydney (`tools/bake/cities/sydney.py`):
   Classification" with the date read. They are changed: the map's polygons are simplified to about 3 m and traced onto a
   grid of 1/10,000 of a degree, and each community's trees in BioNet's plots are weighted by frequency and cover, the rarest
   cut and the names matched to accepted names (`docs/natural-world/handoff-sydney-bush.md`). Each species is an estimate
-  for a tree the bake placed; none is surveyed
+  for a tree the bake placed; none is surveyed. Whether such a tree grows small, as a mangrove or in the canopy (which sets
+  the band of its height) is read from BioNet's stratum records and community descriptions (read 6 December 2026, the same
+  licence and citation) and from **AusTraits 8.0.0**'s observed growth forms and heights
+  ([doi:10.5281/zenodo.24543275](https://doi.org/10.5281/zenodo.24543275), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)),
+  with the doubtful taxa decided by hand (`tools/bake/trees/sydney-bush-strata-decided.csv`)
 
 Melbourne (`tools/bake/cities/melbourne.py`). Its city form is credited in its About panel (`credits` in
 `shared/cities/melbourne.json`): © OpenStreetMap contributors and the Overture Maps Foundation (ODbL), the City of Melbourne's

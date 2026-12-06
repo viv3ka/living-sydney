@@ -61,5 +61,53 @@ class Pools(unittest.TestCase):
         self.assertEqual((r['city'], r['aerial'], r['placed']), (2, 0, 3))
 
 
+
+@unittest.skipIf(np is None, 'numpy is not installed')
+class Strata(unittest.TestCase):
+    """A pool's small tree or mangrove may stand lower than it stood, into its band, and nothing else may change."""
+    T = Pools.T
+    K = [7, 0, 8, 0, 5]; Q = [BUSH | POOLED, BUSH, BUSH | POOLED, BUSH, COS | BUSH | (2 << 12)]; C = [0, 0, 0, 0, 200]
+    BANDS = {(MAP, 7): ('small', 30, 100), (MAP, 8): ('canopy', None, None)}
+
+    def run_(self, heights=None, rows=None, bands=BANDS):
+        import compare_city as cc
+        t = [row[:] for row in self.T]
+        for j, h in (heights or {}).items(): t[j][3] = h
+        old = tile(self.T, self.K, self.Q, self.C)
+        return cc.tree_tile(old, tile(rows or t, self.K, self.Q, self.C), maps=({MAP}, {MAP}), bands=bands)
+
+    def test_a_small_tree_lowered_into_its_band(self):
+        r = self.run_({0: 55})
+        self.assertFalse(r['placed_same']); self.assertTrue(r['placed_were_there']); self.assertTrue(r['own_places_same'])
+        self.assertEqual((r['own_fell'], r['own_fell_wrong'], r['own_rose'], r['own_rest_changed'], r['own_banded_too_tall']), (1, 0, 0, 0, 0))
+        self.assertEqual((r['stratum_small'], r['stratum_small_fell'], r['stratum_small_dm_old'], r['stratum_small_dm_new']), (1, 1, 80, 55))
+        self.assertEqual((r['stratum_canopy'], r['stratum_canopy_fell']), (1, 0))
+
+    def test_what_it_catches(self):
+        self.assertEqual(self.run_({0: 25})['own_fell_wrong'], 1)              # under the small band
+        self.assertEqual(self.run_({2: 60})['own_fell_wrong'], 1)              # a canopy tree lowered
+        self.assertEqual(self.run_({1: 60})['own_fell_wrong'], 1)              # a tree no pool named
+        self.assertEqual(self.run_({0: 90})['own_rose'], 1)                    # risen
+        r = self.run_({0: 55}, bands={(MAP, 7): ('small', 30, 60), (MAP, 8): ('canopy', None, None)})
+        self.assertEqual(r['own_fell_wrong'], 0)
+        r = self.run_(bands={(MAP, 7): ('small', 30, 60), (MAP, 8): ('canopy', None, None)})
+        self.assertEqual(r['own_banded_too_tall'], 1)                          # 80 dm left standing in a band to 60
+        t = [row[:] for row in self.T]; t[1][0] += 1
+        r = self.run_(rows=t)
+        self.assertFalse(r['own_places_same']); self.assertFalse(r['placed_were_there'])
+
+    def test_without_the_pools(self):
+        # every band at once: 2 to 10 m
+        self.assertEqual(self.run_({0: 55}, bands=None)['own_fell_wrong'], 0)
+        self.assertEqual(self.run_({2: 25}, bands=None)['own_fell_wrong'], 0)
+        self.assertEqual(self.run_({2: 15}, bands=None)['own_fell_wrong'], 1)
+        self.assertNotIn('stratum_small', self.run_({0: 55}, bands=None))
+        # a pooled tree over 10 m that stands as it stood: without the pools, nothing says it should have been lowered
+        import compare_city as cc
+        t = [row[:] for row in self.T]; t[2][3] = 150; a = tile(t, self.K, self.Q, self.C)
+        self.assertEqual(cc.tree_tile(a, a, maps=({MAP}, {MAP}), bands=None)['own_banded_too_tall'], 0)
+        self.assertEqual(cc.tree_tile(a, a, maps=({MAP}, {MAP}), bands={(MAP, 8): ('small', 30, 100)})['own_banded_too_tall'], 1)
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -150,7 +150,7 @@ class Grid(unittest.TestCase):
         # the cache's shape: what fetch_svtm writes and svtm_pages reads back
         with tempfile.TemporaryDirectory() as d:
             os.makedirs(os.path.join(d, 'svtm'))
-            json.dump(dict(ids=[STEPS[0]]), open(os.path.join(d, 'svtm', 'ids.json'), 'w'))
+            with open(os.path.join(d, 'svtm', 'ids.json'), 'w') as f: json.dump(dict(ids=[STEPS[0]]), f)
             with gzip.open(os.path.join(d, 'svtm', 'page-0000.json.gz'), 'wt') as f: json.dump(dict(features=[STEPS]), f)
             self.assertEqual(list(sb.svtm_pages(d)), [(3482, STEPS[2])])
 
