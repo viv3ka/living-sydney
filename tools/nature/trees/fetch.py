@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fetch the open sources behind shared/nature/trees.json into a cache directory outside the repository.
 
-    python3 -I tools/nature/trees/fetch.py --cache DIR [--only inventories,names,austraits,foa,vicflora,infra,inat,wikidata,utd,planted] [--refresh]
+    python3 -I tools/nature/trees/fetch.py --cache DIR [--only inventories,names,austraits,foa,vicflora,infra,inat,wikidata,utd,planted,cos_list] [--refresh]
 
 Every response is kept as it came, under DIR, with its address, HTTP status, date, size and SHA-256 in DIR/manifest.json, so
 that build.py can cite the place a value comes from and anyone can fetch the same thing again. Nothing here needs a key or an
@@ -26,6 +26,9 @@ PORT_PHILLIP = ("https://data.gov.au/data/dataset/6b72d22b-d824-4281-bd08-ab62e3
                 "dd8aa3f7-d5c2-459b-af5c-9b31a6848455/download/city-of-port-phillip-trees.csv")
 AUSTRAITS = "https://zenodo.org/api/records/24543275"
 UTD = "https://www.fs.usda.gov/rds/archive/products/RDS-2016-0005/RDS-2016-0005.zip"
+# the City of Sydney's list of the species it plants, with each one's crown shape and dormancy (CC BY-SA 4.0)
+COS_LIST_ITEM = "https://www.arcgis.com/sharing/rest/content/items/2aad56707de6411baa30819cc3128455"
+COS_LIST = "https://services1.arcgis.com/cNVyNtjGVZybOQWZ/arcgis/rest/services/City_of_Sydney_Tree_Species_List/FeatureServer/0"
 
 
 class Cache:
@@ -107,6 +110,14 @@ def inventories(c):
     c.get("inventories/com/trees.json", COM_TREES + "/exports/json?" + urllib.parse.urlencode({"select": "com_id,scientific_name,common_name,genus"}))
     c.get("inventories/portphillip/trees.csv", PORT_PHILLIP)
     c.json("inventories/portphillip/package.json", "https://data.gov.au/data/api/3/action/package_show?id=6b72d22b-d824-4281-bd08-ab62e3c38415")
+
+
+def cos_list(c):
+    """The City of Sydney Tree Species List: its item (title, owner, licence), its layer and its 297 rows, in one query."""
+    c.json("inventories/cos_list/item.json", COS_LIST_ITEM + "?f=json")
+    c.json("inventories/cos_list/layer.json", COS_LIST + "?f=json")
+    c.json("inventories/cos_list/list.json", COS_LIST + "/query?" + urllib.parse.urlencode(
+        {"where": "1=1", "outFields": "*", "returnGeometry": "false", "orderByFields": "OBJECTID_1", "f": "json"}))
 
 
 def tallies(cache_root):
@@ -435,7 +446,7 @@ WHERE {
 
 
 PARTS = {"inventories": inventories, "names": names, "austraits": austraits, "foa": foa, "vicflora": vicflora, "infra": infra,
-         "inat": inat, "wikidata": wikidata, "utd": utd, "planted": planted}
+         "inat": inat, "wikidata": wikidata, "utd": utd, "planted": planted, "cos_list": cos_list}
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()

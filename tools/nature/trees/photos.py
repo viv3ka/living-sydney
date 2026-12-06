@@ -4,7 +4,8 @@
     python3 -I tools/nature/trees/photos.py --cache DIR
 
 Reads photos.json (Wikimedia Commons files chosen by hand, each looked at, with an optional crop to the crown), asks Commons
-for each file's own licence field and keeps only CC0, public domain or CC BY (no ShareAlike, NonCommercial or NoDerivatives),
+for each file's own licence field and keeps only CC0, public domain, CC BY or CC BY-SA (no NonCommercial or NoDerivatives;
+ShareAlike since 6 December 2026, when Viveka allowed it, a colour measured from such a photograph being shared under its terms),
 downloads a 640-pixel thumbnail into DIR/photos/, and measures it: the mean colour, in linear light, of the pixels that are
 leaf-coloured in autumn and in light (hue from red through yellow, saturation at least 0.3, value from 0.5 to 0.97), so
 that sky, bark, grass, shade and still-green leaves are left out. A species' colour is the per-channel median of its photographs' colours.
@@ -20,6 +21,10 @@ source gives. Inside the crop photos.py takes the pixels that are not leaf, satu
 flower_photo), finds the window of hues, flower_photo.window degrees wide, that holds the most of them, and keeps the mean
 colour, in linear light, of the pixels in that window. It writes them to DIR/photos/measured_flower.json; build.py takes a
 species' colour as the per-channel median of at least three photographs whose windows agree.
+A photograph marked "use": "foliage" is of a tree's crown in daylight, in leaf. Inside the crop photos.py takes the leaf
+pixels (rules.json foliage_photo: hue, saturation and value), keeps the lit half of them by luminance, and measures their
+mean colour in linear light: how the canopy looks from a distance where the light falls on it. It writes them to
+DIR/photos/measured_foliage.json, with a taxon's colour as the per-channel median of its photographs'.
 Needs Pillow and NumPy (tools/bake/requirements.txt has both).
 """
 import argparse, html, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
@@ -29,9 +34,11 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 SHOW = json.load(open(os.path.join(HERE, "rules.json")))["show"]["photo"]
 FLOWER = json.load(open(os.path.join(HERE, "rules.json")))["flower_photo"]
+FOL = json.load(open(os.path.join(HERE, "rules.json")))["foliage_photo"]
 UA = {"User-Agent": "living-city-trees/0.1"}
 API = "https://commons.wikimedia.org/w/api.php"
-ALLOWED = ("CC0", "Public domain", "CC BY 1.0", "CC BY 2.0", "CC BY 2.5", "CC BY 3.0", "CC BY 4.0")
+ALLOWED = ("CC0", "Public domain", "CC BY 1.0", "CC BY 2.0", "CC BY 2.5", "CC BY 3.0", "CC BY 4.0",
+           "CC BY-SA 2.0", "CC BY-SA 2.5", "CC BY-SA 3.0", "CC BY-SA 4.0")   # ShareAlike: Viveka, 6 December 2026
 HUE = (330.0, 70.0)      # degrees: from crimson through red and orange to yellow, wrapping through 0
 # leaves in light: shaded leaves and brown twigs (dark) and glare (near white) are left out, so that a measured colour is
 # a lit leaf's, as the palette's named colours are
@@ -114,6 +121,25 @@ def measure_flower(path, crop):
     return "#" + "".join(f"{int(round(x * 255)):02x}" for x in m), c, share
 
 
+def measure_foliage(path, crop):
+    """The mean colour, in linear light, of the lit leaf pixels inside the crop: (hex or None, leaf share, lit share)."""
+    im = Image.open(path).convert("RGB")
+    if crop:
+        w, h = im.size
+        im = im.crop((int(crop[0] * w), int(crop[1] * h), int(crop[2] * w), int(crop[3] * h)))
+    a = np.asarray(im).astype(np.float64) / 255
+    hsv = np.asarray(im.convert("HSV")).astype(np.float64)
+    hue, sat, val = hsv[..., 0] * 360 / 255, hsv[..., 1] / 255, hsv[..., 2] / 255
+    leaf = (hue >= FOL["hue"][0]) & (hue <= FOL["hue"][1]) & (sat >= FOL["min_s"]) & (val >= FOL["min_v"]) & (val <= FOL["max_v"])
+    share = float(leaf.mean())
+    if share < FOL["min_share"]: return None, share, 0.0
+    L = lin(a)
+    Y = L @ np.array([0.2126, 0.7152, 0.0722])
+    lit = leaf & (Y >= np.quantile(Y[leaf], FOL["lit_quantile"]))
+    m = gam(L[lit].mean(axis=0))
+    return "#" + "".join(f"{int(round(x * 255)):02x}" for x in m), share, float(lit.mean())
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--cache", required=True)
@@ -122,7 +148,7 @@ def main():
     os.makedirs(out_dir, exist_ok=True)
     meta_path = os.path.join(out_dir, "meta.json")
     meta = json.load(open(meta_path)) if os.path.exists(meta_path) else {}
-    measured, shown, flowers = {}, {}, {}
+    measured, shown, flowers, foliage = {}, {}, {}, {}
     for p in json.load(open(os.path.join(HERE, "photos.json"))):
         f = p["file"]
         if f not in meta or "artist" not in meta[f]:
@@ -136,14 +162,20 @@ def main():
                        "page": ii.get("descriptionurl"), "thumb": ii.get("thumburl"), "date": em.get("DateTimeOriginal", {}).get("value", "")}
             json.dump(meta, open(meta_path, "w"), indent=1)
             time.sleep(5)
+        if p.get("use") == "foliage" and "thumb500" not in meta[f]:
+            q = {"action": "query", "titles": "File:" + f, "prop": "imageinfo", "iiprop": "url", "iiurlwidth": FOL["width"],
+                 "format": "json", "formatversion": 2}
+            meta[f]["thumb500"] = json.loads(get(API + "?" + urllib.parse.urlencode(q)))["query"]["pages"][0]["imageinfo"][0]["thumburl"]
+            json.dump(meta, open(meta_path, "w"), indent=1)
+            time.sleep(2)
         m = meta[f]
         lic = m["licence"]
-        if not any(lic.startswith(x) for x in ALLOWED) or any(x in lic for x in ("SA", "NC", "ND")):
+        if not any(lic.startswith(x) for x in ALLOWED) or any(x in lic for x in ("NC", "ND")):
             print("SKIP (licence)", lic, f); continue
         local = os.path.join(out_dir, p["key"], f.replace("/", "_"))
         if not os.path.exists(local):
             os.makedirs(os.path.dirname(local), exist_ok=True)
-            open(local, "wb").write(get(m["thumb"]))
+            open(local, "wb").write(get(m["thumb500"] if p.get("use") == "foliage" else m["thumb"]))
             time.sleep(5)
         if p.get("use") == "show":
             leaf, hist, n = measure_show(local, p.get("crop"))
@@ -158,6 +190,14 @@ def main():
                 flowers.setdefault(p["key"], {"photos": []})["photos"].append({"file": f, "licence": lic, "artist": artist(m), "page": m["page"],
                                                                             "colour": col, "hue": centre, "share": round(share, 3), "crop": p.get("crop")})
             continue
+        if p.get("use") == "foliage":
+            col, share, lit = measure_foliage(local, p.get("crop"))
+            print(f"{p['key']:28} foliage {col or '-':8} leaf {share:5.1%} {lic:10} {f}", flush=True)
+            if col:
+                foliage.setdefault(p["key"], {"photos": []})["photos"].append({"file": f, "licence": lic, "artist": artist(m), "page": m["page"],
+                                                                            "date": m.get("date", ""), "colour": col, "leaf": round(share, 3),
+                                                                            "lit": round(lit, 3), "crop": p.get("crop")})
+            continue
         col, share = measure(local, p.get("crop"))
         print(f"{p['key']:28} {col or '-':8} {share:5.1%} {lic:10} {f}", flush=True)
         if col:
@@ -167,10 +207,15 @@ def main():
         cs = np.array([[int(x["colour"][i:i + 2], 16) for i in (1, 3, 5)] for x in v["photos"]])
         v["colour"] = "#" + "".join(f"{int(round(x)):02x}" for x in np.median(cs, axis=0))
         if len(v["photos"]) < 3: print("FEWER THAN THREE PHOTOGRAPHS:", k)
+    for k, v in foliage.items():
+        cs = np.array([[int(x["colour"][i:i + 2], 16) for i in (1, 3, 5)] for x in v["photos"]])
+        v["colour"] = "#" + "".join(f"{int(round(x)):02x}" for x in np.median(cs, axis=0))
+        if len(v["photos"]) < FOL["min_photos"]: print("FOLIAGE FROM FEWER THAN", FOL["min_photos"], "PHOTOGRAPHS:", k)
+    json.dump(foliage, open(os.path.join(out_dir, "measured_foliage.json"), "w"), indent=1)
     json.dump(measured, open(os.path.join(out_dir, "measured.json"), "w"), indent=1)
     json.dump(shown, open(os.path.join(out_dir, "measured_show.json"), "w"), indent=1)
     json.dump(flowers, open(os.path.join(out_dir, "measured_flower.json"), "w"), indent=1)
-    print("wrote", os.path.join(out_dir, "measured.json"), "measured_show.json and measured_flower.json")
+    print("wrote", os.path.join(out_dir, "measured.json"), "measured_show.json, measured_flower.json and measured_foliage.json")
 
 
 if __name__ == "__main__":

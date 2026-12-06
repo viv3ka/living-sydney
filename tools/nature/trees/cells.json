@@ -2396,6 +2396,15 @@
    "src": "foa",
    "attr": "Description",
    "quote": "In the later female phase flowers the petals become yellow"
+  },
+  "form": {
+   "src": "foa",
+   "attr": "Description",
+   "quote": "Small to medium tree to c. 22 m high and to 45 (–60) cm d.b.h., with a narrow canopy",
+   "words": [
+    "narrow canopy"
+   ],
+   "value": "oval"
   }
  },
  "acacia-decurrens": {

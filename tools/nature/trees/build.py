@@ -23,6 +23,9 @@ MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 FORMS = RULES["forms"]
 BARKS = RULES["barks"]
 PROBLEMS = []          # things a person must look at; printed and written to the report
+WORD_ROWS = {}         # (group, word): what the rows saying that word alone measure, for the report
+PALETTES = {}          # the foliage words' colours, group by group, as build() derived them; written to the report
+FOLIAGE_FEW = []       # taxa with foliage photographs, but fewer than rules.json foliage_photo.min_photos; written to the report
 
 
 def problem(msg):
@@ -435,6 +438,44 @@ def mix(hexes):
     return rgb2hex([gam(sum(c[i] for c in cs) / len(cs)) for i in range(3)])
 
 
+def lab(hexc):
+    """CIELAB (D65) of an sRGB colour."""
+    r, g, b = [lin(v) for v in hex2rgb(hexc)]
+    xyz = (0.4124 * r + 0.3576 * g + 0.1805 * b, 0.2126 * r + 0.7152 * g + 0.0722 * b, 0.0193 * r + 0.1192 * g + 0.9505 * b)
+    f = lambda t: t ** (1 / 3) if t > (6 / 29) ** 3 else t / (3 * (6 / 29) ** 2) + 4 / 29
+    fx, fy, fz = (f(v / n) for v, n in zip(xyz, (0.95047, 1.0, 1.08883)))
+    return 116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)
+
+
+def lch(hexc):
+    L, a, b = lab(hexc)
+    return L, math.hypot(a, b), math.degrees(math.atan2(b, a)) % 360
+
+
+def from_lch(L, C, h):
+    """sRGB hex of a CIELAB lightness, chroma and hue, clipped to the gamut."""
+    a, b = C * math.cos(math.radians(h)), C * math.sin(math.radians(h))
+    fy = (L + 16) / 116
+    finv = lambda t: t ** 3 if t > 6 / 29 else 3 * (6 / 29) ** 2 * (t - 4 / 29)
+    X, Y, Z = 0.95047 * finv(fy + a / 500), finv(fy), 1.08883 * finv(fy - b / 200)
+    rgb = (3.2406 * X - 1.5372 * Y - 0.4986 * Z, -0.9689 * X + 1.8758 * Y + 0.0415 * Z, 0.0557 * X - 0.2040 * Y + 1.0570 * Z)
+    return rgb2hex([gam(max(0.0, min(1.0, v))) for v in rgb])
+
+
+def lch_middle(hexes, weights=None):
+    """The middle of colours in CIELAB: the median of their lightness and chroma (with weights, the weighted mean), and their
+    mean hue weighted by chroma, so that colours of different hue do not meet in a grey that none of them is."""
+    w = weights or [1.0] * len(hexes)
+    ls = [lch(h) for h in hexes]
+    if weights is None:
+        L, C = statistics.median(l[0] for l in ls), statistics.median(l[1] for l in ls)
+    else:
+        L, C = (sum(wi * l[i] for wi, l in zip(w, ls)) / sum(w) for i in (0, 1))
+    x = sum(wi * l[1] * math.cos(math.radians(l[2])) for wi, l in zip(w, ls))
+    y = sum(wi * l[1] * math.sin(math.radians(l[2])) for wi, l in zip(w, ls))
+    return from_lch(L, C, math.degrees(math.atan2(y, x)) % 360)
+
+
 def palette_words(text, palette):
     """Palette words found in text, longest first, each place used once, in order of appearance."""
     found, taken = [], [False] * len(text)
@@ -583,20 +624,44 @@ def decide_evergreen(sp, at, foa, vf, wd, utd):
     own = [x for x in votes["deciduous"] + votes["evergreen"] if x[1] == 2]
     sem = [x for x in votes["semi"] if x[1] == 2 or (x[0].startswith(("foa:", "vicflora:")) and not own)]
     if sem:
+        word = cos_vote(k)[2]
+        if word: COS_NOTES["evergreen_semi"].append((k, word))
         others = [c for v in ("deciduous", "evergreen") for _, _, c in votes[v]]
         return "semi", ("Null, because semi-deciduous: neither evergreen nor bare holds, and `semi` gives the months the crown thins. "
                         + "; ".join(c for _, _, c in votes["semi"]) + (". Also: " + "; ".join(others) if others else "")), votes
+    v, txt = settle(votes)
+    lv, lcite, word = cos_vote(k)
+    if word:
+        if v is None and lv:
+            votes[lv].append(("cos_list", 1, lcite))
+            v2, txt2 = settle(votes)
+            if v2 is not None:
+                COS_NOTES["evergreen_filled"].append((k, v2, word))
+                return v2, txt2, votes
+            votes[lv].pop()
+            COS_NOTES["evergreen_open"].append((k, word, txt or "no other source"))
+        elif v is None:
+            COS_NOTES["evergreen_open"].append((k, word, txt or "no other source"))
+        else:
+            agree = lv is not None and (lv == "evergreen") == v
+            COS_NOTES["evergreen_agree" if agree else "evergreen_disagree"].append((k, v, word))
+    return v, txt, votes
+
+
+def settle(votes):
+    """The value the votes give, and its citation: deciduous needs at least two sources and more weight than evergreen;
+    evergreen needs more weight than deciduous; else null."""
     D = sum(w for _, w, _ in votes["deciduous"]); E = sum(w for _, w, _ in votes["evergreen"])
     nD = len({s for s, _, _ in votes["deciduous"]})
     dtxt = "; ".join(c for _, _, c in votes["deciduous"]); etxt = "; ".join(c for _, _, c in votes["evergreen"])
     if D > E and nD >= 2:
-        return False, f"Deciduous (weight {D} to {E}): " + dtxt + (f". Against: {etxt}" if etxt else ""), votes
+        return False, f"Deciduous (weight {D} to {E}): " + dtxt + (f". Against: {etxt}" if etxt else "")
     if E > D:
-        return True, f"Evergreen (weight {E} to {D}): " + etxt + (f". Against: {dtxt}" if dtxt else ""), votes
+        return True, f"Evergreen (weight {E} to {D}): " + etxt + (f". Against: {dtxt}" if dtxt else "")
     if D or E:
         return None, f"Left null: the sources do not settle it (deciduous {D}, evergreen {E}, from {nD} source(s) for deciduous). " + \
-            "; ".join(x for x in (("Deciduous: " + dtxt) if dtxt else "", ("Evergreen: " + etxt) if etxt else "") if x), votes
-    return None, None, votes
+            "; ".join(x for x in (("Deciduous: " + dtxt) if dtxt else "", ("Evergreen: " + etxt) if etxt else "") if x)
+    return None, None
 
 
 def months_from_text(k, foa, vf):
@@ -809,6 +874,24 @@ def form_cell(sp, at, foa, vf):
     return None, None
 
 
+def form_with_list(sp, at, foa, vf):
+    """form_cell's form; where it gives none, the City of Sydney list's. Where both give one and they differ, the flora's
+    (or the rule for gums) is kept, and the difference goes to the report."""
+    k = sp["key"]
+    v, s = form_cell(sp, at, foa, vf)
+    lv, ls, word = cos_form(k)
+    if v and lv:
+        COS_NOTES["form_agree" if lv == v else "form_disagree"].append(
+            (k, v, "the rule for gums" if "form_by_genus" in s else "the flora", lv, word))
+        return v, s
+    if v: return v, s
+    if lv:
+        COS_NOTES["form_filled"].append((k, lv, word))
+        return lv, ls
+    if word: COS_NOTES["form_none"].append((k, word))
+    return None, None
+
+
 def bark_cell(sp, at, foa, vf):
     k = sp["key"]
     cell, cite = checked_cell(k, "bark", foa, vf)
@@ -826,19 +909,168 @@ def bark_cell(sp, at, foa, vf):
     return None, None
 
 
-def foliage_cell(sp, foa, vf):
+def hsl(hexc):
+    """Hue in degrees, saturation and lightness, as CSS gives them."""
+    h, l, sat = colorsys.rgb_to_hls(*hex2rgb(hexc))
+    return h * 360, sat, l
+
+
+def hsl_str(hexc):
+    h, sat, l = hsl(hexc)
+    return f"hue {h:.0f}°, saturation {sat:.2f}, lightness {l:.2f}"
+
+
+def photo_foliage(k, fol):
+    """A crown's colour in daylight from at least rules.json foliage_photo.min_photos photographs: the middle of their colours
+    (lch_middle), with the spread between them."""
+    F = RULES["foliage_photo"]
+    v = fol.get(k)
+    if not v: return None, None
+    ph = v["photos"]
+    if len(ph) < F["min_photos"]:
+        FOLIAGE_FEW.append(f"{k}: {len(ph)} ({', '.join(p['colour'] for p in ph)})"); return None, None
+    colour = lch_middle([p["colour"] for p in ph])
+    hs = [hsl(p["colour"]) for p in ph]
+    rng = lambda i, f: f"{f(min(x[i] for x in hs))}–{f(max(x[i] for x in hs))}"
+    return colour, (f"from photographs of the crown in daylight (photos.py, rules.json foliage_photo): the middle of {len(ph)} "
+                    f"photographs' colours (the median of their CIELAB lightness and chroma, their mean hue), each the mean, in linear light, of the lit leaf pixels (the brighter "
+                    f"{1 - F['lit_quantile']:.0%} by luminance) inside a crop to the crown; {colour} is {hsl_str(colour)}, and the "
+                    f"photographs range over hue {rng(0, lambda x: f'{x:.0f}')}°, saturation {rng(1, lambda x: f'{x:.2f}')} and "
+                    f"lightness {rng(2, lambda x: f'{x:.2f}')}: " + "; ".join(
+                        f"Wikimedia Commons '{p['file']}' ({p['licence']}{', ' + p['artist'] if p.get('artist') else ''}"
+                        f"{', ' + taken(p.get('date')) if taken(p.get('date')) else ''}{', crop ' + json.dumps(p['crop']) if p.get('crop') else ''}) "
+                        f"{p['colour']}" for p in ph))
+
+
+def taken(d):
+    """The date a photograph was taken, as far as its file page gives a year, month and day."""
+    m = re.match(r"\d{4}(-\d\d){0,2}", (d or "").strip())
+    return m.group(0) if m else ""
+
+
+def foliage_agree(measured, words):
+    """Whether a measured colour and a palette word's colour agree (rules.json foliage_photo.agree), and how far apart they are."""
+    A = RULES["foliage_photo"]["agree"]
+    (h1, s1, l1), (h2, s2, l2) = hsl(measured), hsl(words)
+    dh = (h1 - h2 + 180) % 360 - 180
+    hue_counts = min(s1, s2) >= A["hue_min_s"]
+    ok = (abs(dh) <= A["hue"] or not hue_counts) and abs(s1 - s2) <= A["s"] and abs(l1 - l2) <= A["l"]
+    return ok, (f"hue {dh:+.0f}°{'' if hue_counts else ' (not counted: below saturation ' + str(A['hue_min_s']) + ' hue is not stable)'}, "
+                f"saturation {s1 - s2:+.2f}, lightness {l1 - l2:+.2f}")
+
+
+def foliage_group(key):
+    """Which of rules.json foliage_photo.palette's groups a species row's foliage words are read in."""
+    return "sclerophyll" if GENUS_BY_KEY.get(key) in RULES["foliage_photo"]["palette"]["sclerophyll"] else "other"
+
+
+def foliage_palettes(fol):
+    """The foliage words' colours for each group, as a crown looks in daylight (rules.json foliage_photo.palette). The anchor word
+    is measured: the middle (lch_middle) of the group's rows whose flora says only that word (or a word the general palette gives
+    the same colour), each the middle of its photographs, where at least min_taxa such rows have photographs; else of all the
+    group's rows with photographs. Every other word is the measured anchor moved, in CIELAB, as the general palette moves the
+    word from the anchor, so that the words keep their order (a 'dark green' darker than a 'green'), which rows of one or two
+    photographs each are too few to keep. Returns {group: {word: (hex, how)}}; WORD_ROWS gets, for the report, what the rows
+    saying each other word alone measure."""
+    P = RULES["foliage_photo"]["palette"]
+    gen = RULES["palettes"]["foliage"]
+    same = collections.defaultdict(list)
+    for w, h in gen.items(): same[h].append(w)
+    a = gen[P["anchor"]]
+    out = {}
+    for grp in ("sclerophyll", "other"):
+        rows = collections.defaultdict(list)
+        for k, cell in CELLS.items():
+            ws = ((cell.get("foliage") or {}).get("words") or []) if isinstance(cell, dict) else []
+            if k.startswith("genus_") or len(ws) != 1 or ws[0] not in gen or foliage_group(k) != grp or not fol.get(k): continue
+            rows[gen[ws[0]]].append((k, lch_middle([p["colour"] for p in fol[k]["photos"]]), len(fol[k]["photos"])))
+        for h, rs in rows.items():
+            if h != a: WORD_ROWS[(grp, "/".join(same[h]))] = (lch_middle([r[1] for r in rs]), sorted(rs))
+        rs = sorted(rows.get(a, []))
+        if len(rs) >= P["min_taxa"]:
+            anchor = lch_middle([r[1] for r in rs])
+            how = (f"measured: the middle (CIELAB lightness, chroma and hue) of the {len(rs)} {grp} rows whose flora says only "
+                   f"'{'/'.join(same[a])}' and that have photographs, each the middle of its photographs (")
+        else:
+            rs = sorted((k, lch_middle([p["colour"] for p in fol[k]["photos"]]), len(fol[k]["photos"])) for k in fol
+                        if foliage_group(k) == grp and not k.startswith("genus_"))
+            if len(rs) < P["min_taxa"]:
+                out[grp] = {w: (h, f"the general palette: fewer than {P['min_taxa']} {grp} rows have photographs") for w, h in gen.items()}
+                continue
+            anchor = lch_middle([r[1] for r in rs])
+            how = (f"measured: fewer than {P['min_taxa']} {grp} rows whose flora says only '{P['anchor']}' have photographs, so the "
+                   f"middle (CIELAB lightness, chroma and hue) of all {len(rs)} {grp} rows with photographs, whatever their words, "
+                   f"each the middle of its photographs (")
+        pal = {a: (anchor, how + ", ".join(f"{key_name(r[0])} {r[1]}, {r[2]}" for r in rs) + ")")}
+        L0, C0, h0 = lch(a); La, Ca, ha = lch(anchor)
+        for h in same:
+            if h == a: continue
+            L1, C1, h1 = lch(h)
+            dh = (h1 - h0 + 180) % 360 - 180
+            pal[h] = (from_lch(La + L1 - L0, Ca * C1 / C0, ha + dh),
+                      f"the measured '{P['anchor']}' {anchor} moved as the general palette moves '{same[h][0]}' {h} from "
+                      f"'{P['anchor']}' {a}: lightness {L1 - L0:+.0f}, chroma ×{C1 / C0:.2f}, hue {dh:+.0f}° (CIELAB)")
+        out[grp] = {w: pal[h] for w, h in gen.items()}
+    return out
+
+
+def foliage_cell(sp, foa, vf, fol, pals):
+    """The crown's colour in daylight: measured from photographs where at least foliage_photo.min_photos serve, else the flora's
+    words through the palette of the row's group (foliage_palettes). Where both are there the words are given beside the
+    measurement, which is kept, with whether they agree."""
     k = sp["key"]
-    pal = RULES["palettes"]["foliage"]
+    grp = foliage_group(k)
+    pal = pals[grp]
+    wcol = wsrc = None
     cell, cite = checked_cell(k, "foliage", foa, vf)
-    if not cell: return None, None
-    ws = cell.get("words") or []
-    q = " ".join(cell["quote"] if isinstance(cell["quote"], list) else [cell["quote"]]).lower()
-    for w in ws:
-        if w not in pal: problem(f"{k}.foliage: '{w}' not in the foliage palette"); return None, None
-        if w not in q: problem(f"{k}.foliage: '{w}' not in the quote"); return None, None
-    if not ws: problem(f"{k}.foliage: no words"); return None, None
-    col = mix([pal[w] for w in ws])
-    return col, f"'{', '.join(ws)}' → {col} (rules.json foliage palette{', mixed in linear light' if len(ws) > 1 else ''}): {cite}"
+    if cell:
+        ws = cell.get("words") or []
+        q = " ".join(cell["quote"] if isinstance(cell["quote"], list) else [cell["quote"]]).lower()
+        bad = [f"'{w}' not in the foliage palette" for w in ws if w not in pal] + [f"'{w}' not in the quote" for w in ws if w not in q]
+        if not ws: bad.append("no words")
+        for b in bad: problem(f"{k}.foliage: {b}")
+        if not bad:
+            wcol = mix([pal[w][0] for w in ws])
+            wsrc = (f"'{', '.join(ws)}' → {wcol}" + (" (mixed in linear light)" if len(ws) > 1 else "") + f", rules.json foliage_photo.palette, "
+                    f"the {grp} palette: " + "; ".join(f"'{w}' {pal[w][0]}, {pal[w][1]}" for w in ws) + f". Words from {cite}")
+    pcol, psrc = photo_foliage(k, fol)
+    if pcol:
+        s = "Measured " + psrc
+        if wcol:
+            ok, d = foliage_agree(pcol, wcol)
+            s += (f". The flora's words {'agree' if ok else 'disagree'}: {wsrc}; the measurement less the words' colour, {d}"
+                  + ("" if ok else "; the measurement is kept, as rules.json foliage_photo says"))
+        return pcol, s
+    return wcol, wsrc
+
+
+def genus_foliage(g, members, facts, council, bush, trees, ha):
+    """A genus row's foliage: the weighted middle, in CIELAB, of its species rows' colours. Each row weighs its share of the
+    genus in each measure the genus is common by (its trees in the councils, its hectares in the bush), the measures counting
+    alike; the rows with a colour must cover rules.json thresholds.genus_cover of each."""
+    have = [r for r in members if r.get("foliage")]
+    if not have: return None, None
+    T = RULES["thresholds"]
+    ms = []
+    if council: ms.append(("trees in the City of Sydney and Melbourne's ten council inventories", trees,
+                           lambda r: facts["count"]["sydney"][r["key"]] + tally_trees(r["key"])))
+    if bush: ms.append(("ha in Sydney's bush tally", ha, lambda r: bush_ha(r["key"])))
+    w = {r["key"]: 0.0 for r in have}
+    cover = []
+    for label, tot, f in ms:
+        cov = sum(f(r) for r in have)
+        cover.append(f"{cov / tot:.0%} of its {tot:,.0f} {label}" if tot else f"none of its {label}")
+        if not tot or cov / tot < T["genus_cover"]: return None, None
+        for r in have: w[r["key"]] += f(r) / cov / len(ms)
+    colour = lch_middle([r["foliage"] for r in have], [w[r["key"]] for r in have])
+    measured = sum(w[r["key"]] for r in have if r["src"].get("foliage", "").startswith("Measured"))
+    top = sorted(have, key=lambda r: -w[r["key"]])
+    return colour, (f"The weighted middle, in CIELAB (the weighted mean of lightness and chroma, the mean hue weighted by chroma), of its {len(have)} species rows with a foliage colour, which cover "
+                    + " and ".join(cover) + f"; each weighs its share of the genus by " + (" and by ".join(x[0].split(' in ')[0] for x in ms))
+                    + (", the two counting alike" if len(ms) > 1 else "") + f". {colour} is {hsl_str(colour)}; {measured:.0%} of the weight "
+                    f"is measured from photographs, the rest from the floras' words: " + "; ".join(
+                        f"{r['name']} {r['foliage']} ({w[r['key']]:.0%}, {'measured' if r['src'].get('foliage', '').startswith('Measured') else 'words'})"
+                        for r in top))
 
 
 # --------------------------------------------------------------------------------------------------------------- other sources
@@ -923,6 +1155,12 @@ def photo_flower(k, flowers):
                     f"that are not leaf (windows centred on {', '.join(str(p['hue']) for p in ph)} degrees): " + "; ".join(
                         f"Wikimedia Commons '{p['file']}' ({p['licence']}{', ' + p['artist'] if p.get('artist') else ''}"
                         f"{', crop ' + json.dumps(p['crop']) if p.get('crop') else ''}) {p['colour']}" for p in ph))
+
+
+def load_foliage(c):
+    """Crowns in daylight measured by photos.py: each photograph's colour and the taxon's median."""
+    p = c.path("photos/measured_foliage.json")
+    return json.load(open(p)) if p and os.path.exists(p) else {}
 
 
 def load_shown(c):
@@ -1010,7 +1248,7 @@ def genus_row(g, rows, facts, foa, vf, wd, at_genus, c, planted, utd):
         f"{bshare:.0%} of its {ha:,.0f} ha in Sydney's bush tally" if bush else "") if x)
     agreed = "Its one species row has it" if len(members) == 1 else f"All {len(members)} species rows agree"
     if members and (share >= T["genus_cover"] or not council) and (bshare >= T["genus_cover"] or not bush):
-        for col in ("form", "evergreen", "bare", "semi", "flower", "autumn", "bark", "foliage"):
+        for col in ("form", "evergreen", "bare", "semi", "flower", "autumn", "bark"):
             vals = [json.dumps(r.get(col), sort_keys=True) for r in members]
             if any(r.get(col) is None for r in members) and col not in ("bare",):
                 continue
@@ -1098,7 +1336,104 @@ def genus_row(g, rows, facts, foa, vf, wd, at_genus, c, planted, utd):
             src["evergreen"] = s
     h, hs = height_cell(None, facts, None, gkey=g)
     if h: row["height"], src["height"] = h, hs
+    v, s = genus_foliage(g, members, facts, council, bush, trees, ha)
+    if v: row["foliage"], src["foliage"] = v, s
     return row
+
+
+# ------------------------------------------------------------------------------------------- the City of Sydney's species list
+COS = {}               # row or planted-species key -> [entry]: what the City of Sydney Tree Species List says of it
+COS_NOTES = collections.defaultdict(list)   # what the list gave, where it disagreed and which value was kept: for the report
+COS_REL = "inventories/cos_list/list.json"
+
+
+def cos_name():
+    """How a cell names the list, with its licence, which a cell resting on it must carry (rules.json cos_list)."""
+    return RULES["cos_list"]["cite"]
+
+
+def load_cos_list(c):
+    """The City of Sydney Tree Species List (fetch.py cos_list), keyed as the table keys: the species row whose name, synonym
+    or council spelling (species.json) the list's genus and species give, else the row of the name names.csv gives that
+    spelling, else the planted species of that name. A cross of two species ('saligna x botryoides') meets no row. Each entry
+    keeps the list's own words: OBJECTID_1, name, variety (a cultivar, or None for the species itself), family, F_Shape and
+    Dormancy."""
+    d = c.json(COS_REL)
+    if not d:
+        problem("no City of Sydney Tree Species List in the cache: run fetch.py --only cos_list"); return
+    nm = load_names_csv()
+    for f in d["features"]:
+        a = f["attributes"]
+        g, sp_, var = clean(a.get("Genus")), clean(a.get("Species")), clean(a.get("Variety")).strip("' /") or None
+        sp_ = re.sub(r"\s*\bcv\.?$", "", sp_).strip()
+        name = f"{g} {sp_}".strip()
+        e = {"id": a["OBJECTID_1"], "name": name, "variety": var, "family": clean(a.get("Family")),
+             "shape": clean(a.get("F_Shape")), "dormancy": clean(a.get("Dormancy"))}
+        if re.search(r"\w\s+x\s+\w", sp_):
+            COS_NOTES["unmatched"].append(f"{name} (a cross of two species)"); continue
+        k = key_of(name)
+        if not k:
+            acc = nm.get(spelling_key(name))
+            k = (key_of(acc) or trait_key(acc)) if acc else None
+        if not k and binomial(name):
+            w = binomial(name).split()
+            k = trait_key(" ".join(w))
+        if not k:
+            COS_NOTES["unmatched"].append(name); continue
+        COS.setdefault(k, []).append(e)
+
+
+def cos_value(k, field):
+    """The list's word for a key's field ('shape' or 'dormancy'), and the entries it rests on: the species' own entry (no
+    variety) where the list has one, else its cultivars' entries where they all say the same; None where they differ."""
+    es = COS.get(k) or []
+    own = [e for e in es if not e["variety"]]
+    use = own or es
+    vals = {e[field] for e in use if e[field]}
+    if len(vals) != 1:
+        note = f"{k}: " + "; ".join(f"{e['name']}{' ' + repr(e['variety']) if e['variety'] else ''} '{e[field]}'" for e in use)
+        if len(vals) > 1 and note not in COS_NOTES[field + "_split"]: COS_NOTES[field + "_split"].append(note)
+        return None, []
+    return vals.pop(), use
+
+
+def cos_cite(k, field, use):
+    """The cells' citation: the list, its licence, and the entries by OBJECTID_1, with the list's own word."""
+    head = cos_name() + f", layer {RULES['cos_list']['layer']}"
+    what = {"shape": "F_Shape", "dormancy": "Dormancy"}[field]
+    ents = "; ".join(f"OBJECTID_1 {e['id']} {e['name']}" + (f" '{e['variety']}'" if e["variety"] else "") + f", {what} '{e[field]}'" for e in use)
+    of = "" if not any(e["variety"] for e in use) else ", its cultivars, the list having no entry for the species itself, all saying the same"
+    return f"{head}: {ents}{of}"
+
+
+def cos_form(k):
+    """The contract's form for the list's F_Shape (rules.json cos_list.forms, written once): its narrow shapes ('Pyramidal',
+    'Conical/Columnar/Upright') are conical for a conifer (a family of cos_list.conifer_families) and oval for a broadleaf;
+    'Irregular' gives none."""
+    v, use = cos_value(k, "shape")
+    if not v: return None, None, None
+    m = RULES["cos_list"]["forms"].get(v, "missing")
+    if m == "missing":
+        problem(f"cos_list: F_Shape '{v}' has no form in rules.json cos_list.forms"); return None, None, v
+    why = ""
+    if isinstance(m, dict):
+        fam = ", ".join(sorted({e["family"] for e in use if e["family"]})) or "no family given"
+        con = any(e["family"] in RULES["cos_list"]["conifer_families"] for e in use)
+        m = m["conifer" if con else "broadleaf"]
+        why = f", {m} for {'a conifer' if con else 'a broadleaf'} ({fam})"
+    if not m: return None, None, v
+    return m, f"{m}: the list's F_Shape '{v}'{why} (rules.json cos_list.forms): " + cos_cite(k, "shape", use), v
+
+
+def cos_vote(k):
+    """The list's dormancy as a vote of weight 1, like Wikidata's or the Urban Tree Database's: 'Evergreen' for evergreen,
+    'Deciduous Winter' for deciduous; 'Deciduous Other' (bare in another season, its months not given) is no vote."""
+    v, use = cos_value(k, "dormancy")
+    if not v: return None, None, None
+    m = RULES["cos_list"]["dormancy"].get(v, "missing")
+    if m == "missing":
+        problem(f"cos_list: Dormancy '{v}' has no value in rules.json cos_list.dormancy"); return None, None, v
+    return m, cos_cite(k, "dormancy", use), v
 
 
 # ---------------------------------------------------------------------------------------------------------- what is planted
@@ -1232,7 +1567,28 @@ def decide_members(planted, rows, at, foa, vf, wd, utd):
             m.append(s)
 
 
-SOURCE_WORD = {"austraits": "AusTraits", "foa": "Flora of Australia", "vicflora": "VicFlora", "wikidata": "Wikidata", "utd": "Urban Tree Database"}
+SOURCE_WORD = {"austraits": "AusTraits", "foa": "Flora of Australia", "vicflora": "VicFlora", "wikidata": "Wikidata", "utd": "Urban Tree Database",
+               "cos_list": "the City of Sydney Tree Species List (CC BY-SA 4.0)"}
+
+
+def mark_genus(row, rows, planted):
+    """A genus cell that rests on a species row's cell, or on a planted species' value, that rests on the City of Sydney
+    list says so, naming the list and its licence; and so do its bare and autumn cells where its evergreen does."""
+    name = RULES["cos_list"]["name"]
+    g, src = row["name"], row["src"]
+    members = [r for r in rows if r["name"].split()[0] == g]
+    for col in ("form", "evergreen", "semi", "bare", "autumn"):
+        t = src.get(col)
+        if not t or name in t: continue
+        why = []
+        if t.startswith(("Its one species row", "All ", "Null, because semi-deciduous, as")):
+            why = [r["name"] for r in members if name in (r["src"].get(col) or "")]
+        if "by what is planted" in t:
+            why += [m[0] for m in (planted.get(g) or {}).values() if len(m) > 4 and SOURCE_WORD["cos_list"] in (m[4] or "")]
+        if col in ("bare", "autumn") and name in (src.get("evergreen") or ""):
+            why = why or ["the genus's evergreen cell"]
+        if why:
+            src[col] = t + f". {', '.join(dict.fromkeys(why))} rest{'s' if len(why) == 1 else ''} on the {cos_name()}"
 
 
 def planted_cell(g, ms):
@@ -1291,6 +1647,10 @@ def build(c):
     measured = load_measured(c)
     shown = load_shown(c)
     flowers = load_flowers(c)
+    fol = load_foliage(c)
+    pals = foliage_palettes(fol)
+    PALETTES.update(pals)
+    load_cos_list(c)
     rows = []
     for sp in SPECIES:
         k = sp["key"]
@@ -1300,7 +1660,7 @@ def build(c):
         src["name"] = name_src(c, sp)
         row["common"], s = common_name(k, foa, facts, wd)
         if s: src["common"] = s
-        row["form"], s = form_cell(sp, at, foa, vf)
+        row["form"], s = form_with_list(sp, at, foa, vf)
         if s: src["form"] = s
         ev, s, votes = decide_evergreen(sp, at, foa, vf, wd, utd)
         row["evergreen"] = None if ev == "semi" else ev
@@ -1315,6 +1675,9 @@ def build(c):
             if s: src["autumn"] = s
         elif ev is True:
             src["bare"] = "Empty: evergreen (see evergreen)"
+        if any(x[0] == "cos_list" for vs in votes.values() for x in vs):
+            for col in ("bare", "autumn"):
+                if src.get(col): src[col] += f". It rests on the evergreen cell, which rests on the {cos_name()}"
         row["flower"], s = flower_cell(sp, at, foa, vf, c, flowers)
         if s: src["flower"] = s
         v, s = show_cell(sp["key"], row["flower"], foa, vf, shown)
@@ -1323,11 +1686,12 @@ def build(c):
         if s: src["height"] = s
         row["bark"], s = bark_cell(sp, at, foa, vf)
         if s: src["bark"] = s
-        row["foliage"], s = foliage_cell(sp, foa, vf)
+        row["foliage"], s = foliage_cell(sp, foa, vf, fol, pals)
         if s: src["foliage"] = s
         rows.append(row)
     decide_members(planted, rows, at, {**foa, **foam}, {**vf, **vfm}, {**wd, **wdm}, utd)
     grows = [genus_row(g, rows, facts, foa, vf, wd, at_genus, c, planted, utd) for g in genera]
+    for r in grows: mark_genus(r, rows, planted)
     for k in CELLS:
         if k == "about": continue
         if k.startswith("genus_") and k[6:] not in genera: problem(f"cells.json has {k}, which is not a common genus")
@@ -1366,6 +1730,39 @@ def report(out, facts, genera):
             lines.append(f"- {col}: {len(filled)} filled, {len(rs) - len(filled)} null or empty")
         shows = collections.Counter((r["flower"] or {}).get("show") for r in rs if r["flower"])
         lines.append(f"- flower.show: {shows['mass']} mass, {shows['some']} some, {shows[None]} left out")
+    lines.append("\n## foliage palettes (rules.json foliage_photo.palette)")
+    for grp, pal in PALETTES.items():
+        for h in dict.fromkeys(v[0] for v in pal.values()):
+            ws = [w for w, v in pal.items() if v[0] == h]
+            lines.append(f"- {grp} {', '.join(repr(w) for w in ws)} → {h} ({hsl_str(h)}; general {RULES['palettes']['foliage'][ws[0]]}): {pal[ws[0]][1]}")
+    lines.append("\n## what the rows saying each other word alone measure (not used: the words move from the anchor)")
+    for (grp, w), (h, rs) in sorted(WORD_ROWS.items()):
+        lines.append(f"- {grp} '{w}': {h} ({hsl_str(h)}) from {len(rs)} rows: " + ", ".join(f"{key_name(r[0])} {r[1]} ({r[2]})" for r in rs))
+    lines.append("\n## foliage photographs, too few to use (taxon: photographs, their colours)")
+    lines += ["- " + p for p in FOLIAGE_FEW] or ["- none"]
+    lines.append("\n## the City of Sydney Tree Species List (rules.json cos_list)")
+    rowkeys = {r["key"] for r in out["rows"] if r["rank"] == "species"}
+    on = sum(len(v) for v in COS.values())
+    lines.append(f"- {on + len(COS_NOTES['unmatched'])} list entries: {sum(len(v) for k, v in COS.items() if k in rowkeys)} meet "
+                 f"{len([k for k in COS if k in rowkeys])} species rows; {sum(len(v) for k, v in COS.items() if k not in rowkeys)} name "
+                 f"{len([k for k in COS if k not in rowkeys])} species with no row; {len(COS_NOTES['unmatched'])} meet nothing: "
+                 + "; ".join(COS_NOTES["unmatched"]))
+    def kn(k): return key_name(k) if k in rowkeys else k + " (no row)"
+    lines.append(f"- form filled from the list ({len(COS_NOTES['form_filled'])}): " + "; ".join(f"{kn(k)} {v} ('{w}')" for k, v, w in COS_NOTES["form_filled"]))
+    lines.append(f"- form: the list agrees with the table for {len(COS_NOTES['form_agree'])} rows and differs for {len(COS_NOTES['form_disagree'])}, "
+                 "where the table's is kept: " + "; ".join(f"{kn(k)} {v} from {fr}, list '{w}' ({lv})" for k, v, fr, lv, w in COS_NOTES["form_disagree"]))
+    lines.append(f"- form: the list's word gives none ({len(COS_NOTES['form_none'])}): " + "; ".join(f"{kn(k)} '{w}'" for k, w in COS_NOTES["form_none"]))
+    word = {True: "evergreen", False: "deciduous", None: "null"}
+    lines.append(f"- evergreen settled by the list ({len(COS_NOTES['evergreen_filled'])}): " + "; ".join(f"{kn(k)} {word[v]} ('{w}')" for k, v, w in COS_NOTES["evergreen_filled"]))
+    def both(xs): return f"{sum(x[0] in rowkeys for x in xs)} species rows and {sum(x[0] not in rowkeys for x in xs)} species with no row"
+    lines.append(f"- evergreen: the list agrees for {both(COS_NOTES['evergreen_agree'])}, and differs for {both(COS_NOTES['evergreen_disagree'])}, where the "
+                 "table's is kept: " + "; ".join(f"{kn(k)} {word[v]}, list '{w}'" for k, v, w in COS_NOTES["evergreen_disagree"]))
+    lines.append(f"- evergreen left null though the list speaks ({len(COS_NOTES['evergreen_open'])}): " + "; ".join(f"{kn(k)} '{w}' ({t[:160]})" for k, w, t in COS_NOTES["evergreen_open"]))
+    lines.append(f"- semi-deciduous rows the list speaks of, kept semi ({len(COS_NOTES['evergreen_semi'])}): " + "; ".join(f"{kn(k)} '{w}'" for k, w in COS_NOTES["evergreen_semi"]))
+    for f in ("shape", "dormancy"):
+        lines.append(f"- {f}: entries that differ, so no value ({len(COS_NOTES[f + '_split'])}): " + " | ".join(COS_NOTES[f + "_split"]))
+    marked = collections.Counter(r["rank"] + " " + col for r in out["rows"] for col, t in r["src"].items() if RULES["cos_list"]["name"] in t)
+    lines.append("- cells whose src names the list: " + ", ".join(f"{v} {k}" for k, v in sorted(marked.items())))
     lines.append("\n## problems")
     lines += ["- " + p for p in PROBLEMS] or ["- none"]
     lines.append("\n## unmatched inventory names (top 15 each)")

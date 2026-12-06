@@ -124,10 +124,10 @@ hashed from its position, so the same tree draws the same at every load, and sti
 
 Blossom follows the contract's `flower.show` (`BLOSSOM` in `species.ts`). A `"mass"` (a jacaranda) colours the whole
 crown: clusters up close that blend to the flower's colour from afar, and a bare tree in flower keeps its crown. Any
-other flowering tree, `"some"` or no `show` at all, shows round dots of its flower's colour up close, about a tenth of
-the crown at full bloom, and from afar moves the crown's colour a tenth of the way toward the flower's at most, as the
-eye sees it, so that a gum in flower stays a green tree with a pale cast. As the dots shrink toward a pixel they thin to
-the tint's light, and the tint takes over from them: see "The blossom from afar".
+other flowering tree, `"some"` or no `show` at all, moves the whole crown's colour a tenth of the way toward the
+flower's at most, as the eye sees it, the same near and far, so that a gum in flower stays a green tree with a pale cast.
+It showed round dots of its flower's colour up close until Viveka found them spotty (6 December 2026); see "No more
+dots" below. "The blossom from afar" tells how the dots and the tint were matched while there were dots.
 
 **Semi-deciduous rows** (the contract's `semi`, S's proposal of 5 December for the Chinese elm). A row may give
 `"semi": { "months": [6, 7, 8] }`, or a plain list, with `cities` as the other month cells have; the page reads it as
@@ -143,10 +143,9 @@ a faint dull turn (0.6 × `SEMI_THIN` at most, 0.3 now, against a deciduous row'
 get a deciduous tree's flush times `SEMI_THIN`. A row with `bare` months follows them and ignores `semi`; a row with `evergreen: true` keeps its leaves
 whatever `semi` says. The texture marks a semi row with 2 in texel 3's alpha, beside the 1 that marks a mass of blossom.
 
-**Foliage** is pulled toward the old trees' palette before it is drawn (`foliage()` in `species.ts`), by one constant,
-`FOLIAGE_PULL` (0.7 now; 0 draws the table's colours as they are, 1 gives every row the old trees' saturation and
-lightness). Each row keeps its own hue; a row already greyer than the old trees stays as grey, and only its lightness moves.
-Figures are under "The look with S's table".
+**Foliage** is drawn so that a crown's lit mid-tone at noon lands on the row's colour, hue included (`foliage()` in
+`species.ts`). Until 6 December it was pulled toward the old trees' palette by `FOLIAGE_PULL`, which is gone; why, and
+the figures, are under "Trees drawn as their forms".
 
 **The trait table** (`shared/nature/trees.json`) is S's, and stays whole as the record. The page carries a cut of it made at
 build time (`web/src/engine/trait-table.ts`, called by a plugin in `web/vite.config.ts`): the rows without their `src`
@@ -287,7 +286,8 @@ After the pull (`FOLIAGE_PULL` 0.7), on a fresh bake of the fixture box through 
 (Saturation and lightness are HSL in sRGB; "crown pixels" are those darker than the grass with green the strongest
 channel.) The parks now sit at the old city's median saturation and lightness, the gums no longer the most vivid trees,
 while the yellow boxes stay grey-green, the elms darker, and the rows visibly apart. The amount is Viveka's to judge on the
-rebaked Melbourne: change `FOLIAGE_PULL` in `web/src/engine/species.ts`.
+rebaked Melbourne: change `FOLIAGE_PULL` in `web/src/engine/species.ts`. (On 6 December the pull gave way to drawing each
+row's colour as lit; see "Trees drawn as their forms".)
 
 **Other rows that draw badly, for S** (nothing in the table was changed):
 
@@ -1199,6 +1199,557 @@ requires `k` to lie between 3 and 7% for a cream flower, and never above the dot
 lists, the masks' arithmetic and the before-and-after sheets are in the orchestrating session's notes folder,
 `trees-perf-harness/blossom/`.
 
+## Trees drawn as their forms, and their colour as lit (6 December 2026)
+
+(The same day the forms' shapes gave way to trees grown from a seed, under "Trees grown from a seed, the nearest drawn
+whole"; the colour as lit stands, and S's colours measured from photographs have since come in, under "S's colours, and
+where a crown's lit colour lands".)
+
+Viveka looked at the trees on leaf-colour sheets at four values of `FOLIAGE_PULL`. "None have the genuine blue-green of
+eucalypts," she wrote, "and the geometry is wrong - native Australian trees don't look like popsicles." Every tree was one
+ball on one stick, and `open`, the form of 21 of the table's 23 eucalypt rows, was that ball made lumpy. The orchestrating
+session asked for real silhouettes in the page's faceted manner, a crown lit so that its mid-tone lands on its row's
+colour, the cost held to about what a tree cost before, and sheets before and after for her to judge. S is measuring the
+foliage from photographs; the table's colours are S's, and the drawing is this.
+
+### The shapes
+
+Photographs on Wikimedia Commons were looked at before drawing, in the browser only: a river red gum, a spotted gum, a
+Sydney red gum, an ironbark, a river she-oak, a broad-leaved paperbark and a Moreton Bay fig, and both cities as the page
+drew them.
+
+A tree is now a trunk, three limbs and four clumps of foliage (`treeGeometry()` in `trees.ts`). The trunk and the limbs
+are strips that turn to face the eye; each limb runs from the fork to the centre of its clump. Three clumps stand at the
+ends of the limbs, a third of a turn apart and jittered, and the fourth stands near the top by the trunk. Up close a
+clump is an icosahedron, its corners jittered; from afar it is a disc facing the eye, rounded and lit as a ball in the
+fragment shader. Each vertex carries its part in a `part` attribute: 0 the trunk, 1 to 3 the limbs, 4 to 7 the clumps up
+close, 8 to 11 from afar.
+
+Where the clumps stand, how big and how flat they are, how far the trunk runs bare and how thick it is, all come from the
+tree's form (`FORMS` in `species.ts`), written to the shader as four constant arrays indexed by the form's place in
+`FORM_KEYS` (texel 2's alpha). A form is ten numbers, documented at `Form`:
+
+- `open`, a gum: a trunk bare for 0.44 of the tree's height, forking into limbs that reach 0.44 to 0.6 of the crown's
+  radius, each carrying a clump of 0.37 to 0.45 of it, at heights spread through the crown, with the sky let through
+  the clumps up close. The crown is open, uneven, often wider at the top than below.
+- `spreading`, a fig or an angophora: a short thick trunk, low limbs reaching wide, broad clumps that close into a dome.
+- `weeping`, a she-oak, a peppermint or a pepper tree: small clumps at the ends of long limbs, each a low cap over sides
+  that fall to a ragged hem, with sky between them.
+- `round` and `oval`, a plane, an elm, a brush box: a full crown whose clumps overlap, on a trunk bare for 0.3 of the
+  height; `vase`, limbs rising in a V; `conical`, `columnar` and `tiered`, clumps piled up the trunk in order, a point on
+  the top clump of the first two and flat tiers on the last; `palm`, a tall bare trunk with a head of fronds, each clump's
+  upper corners drawn out to their tips and each tip down or up as it falls; `shrub`, clumps sitting on the ground with no
+  trunk.
+
+Two rules hold for every broadleaf form, those that do not pile their clumps (`trees.ts`, at the top of `main`). A young
+tree carries its crown lower and fuller: below 15 m the trunk's bare share shrinks, to 0.55 of the form's at 5 m, and
+below 16 m its clumps grow, to a fifth larger and rounder at 6 m, so that a young street gum is not a disc on a stick. And a crown is no
+deeper than 1.9 times its radius over the form's `width`, so a tall narrow gum carries its clumps at the top of a long
+bare trunk instead of strung down it, and a spreading crown is broader than it is deep.
+
+The bark colours and a eucalypt's pale smooth bark were already in the table and are drawn on the trunk and limbs as
+before. Row 0, a tree with no row, draws as `BALL` (a round crown on a stick, the old look), or `conical` for the one in
+seven that was a cone before. `pickTree()` still finds a tree by a ball at 0.6 of its height; a click lands where it did.
+
+**A row with no form.** 96 of the table's rows give none, and by trees they are many: in Sydney 1.33 million trees fall to
+formless rows, beside the brush boxes, paperbarks and water gums of the mix; in Melbourne 305,000, beside the planes. Such
+a row takes its genus row's form if that has one (`formOf()`); else a deciduous row is `round` and an evergreen one
+`oval`. The fallback is not a gum's form: most of the formless rows are street and garden trees, planes, brush boxes,
+water gums, lilly pillies, pears, and an `oval` broadleaf is right for most of them and harmless for the rest, where an
+`open` crown on a plane would be wrong. The rows that would gain most from a form of their own are S's to give: the
+she-oaks (`weeping`), banksias and acacias, *Tristaniopsis*, *Syzygium* and *Lophostemon* (`oval`), *Platanus* (`round`),
+*Pyrus* (`oval`), *Ficus* (`spreading`), *Cupressus* (`columnar` or `conical`), *Pinus* (`conical`), *Agonis* and
+*Callistemon* (`weeping`). No column is needed for any of this: a form already carries its trunk's bare share and its
+openness.
+
+### The colour as lit
+
+A eucalypt's leaves are dull and waxy and hang edge-on, so its crown takes its light more from the sky than from the sun.
+The three genera with that sheen (`hasSheen()`: *Eucalyptus*, *Corymbia*, *Angophora*) are lit so (`litTree()` in
+`trees.ts`): the sun's light on them is softened toward an even 0.25 to 0.75, the sky's light is given back at
+`SHEEN_SKY` (0.12) of its colour, more at the crown's rim than facing the eye, and the glow of the sun through the leaves
+is cut by three quarters.
+
+A row's foliage is then drawn so that a crown's lit mid-tone at noon lands on it, hue included (`foliage()` in
+`species.ts`). The page's grade by day, AgX with its toe and saturation and the warm tint, is copied in `grade()` and
+inverted by Newton's method in `ungrade()`, which gives the light a pixel must carry to show the row's colour. A crown's
+lit pixels were measured at noon on 5 December in Royal Park, 48 crowns of four forms in three greys, as the median of
+the sunlit, unshadowed crown pixels from 300 m at a tilt of 30°. Their light is the albedo times a factor plus an offset,
+one pair for a plain crown and one for a eucalypt's (`LIT`). The albedo drawn is the light wanted less the offset, over
+the factor, held between 0.002 and 0.9. Autumn colours go through the same. A eucalypt's sheen falls as its foliage
+darkens, so that a dark row is not lifted by the sky into a grey it does not have (`sheenOf()`).
+
+How far off it was, measured the same way on the old drawing (`fd3334d`, `FOLIAGE_PULL` 0.7) and the new, 48 trees of one
+row in Royal Park at noon:
+
+| row | table | old lit mid-tone | new lit mid-tone |
+|---|---|---|---|
+| river red gum | `#4b6b2f`, (75, 107, 47), hue 92°, lightness 30% | (117, 150, 67), hue 84°, 43% | (78, 110, 49), hue 91°, 31% |
+| English elm | `#2f4a24`, (47, 74, 36), hue 103°, 22% | (96, 141, 63), hue 95°, 40% | (46, 73, 35), hue 103°, 21% |
+| brush box (no foliage in the table, so `#5d7040`) | (93, 112, 64), hue 84°, 35% | (127, 145, 73), hue 75°, 43% | (103, 122, 73), hue 83°, 38% |
+
+The old drawing showed every row 12 to 18 points lighter and 8 or 9 degrees yellower than the table said. The new lands
+the gum and the elm within a point and a degree. The brush box is 3 points light: the clumps of the forms as finally
+drawn are lit a little differently from those `LIT` was measured on, and a fresh measurement would take that up.
+
+**`FOLIAGE_PULL` is gone.** It pulled the table's colours toward the old trees' palette, which was a guess at how a crown
+should look from colours never meant as daylight colours. Once a row's colour is what its crown looks like in daylight,
+as S's measured colours will be, the inversion shows it as it is, and a pull could only move it away. Until those colours
+come, the rows whose foliage the floras gave as plain "green" (14 of the 23 eucalypt rows, hue 92 to 103°) show as that
+yellow-green: darker and duller than before, but no bluer. The blue-green Viveka asked for is in the table's hands now,
+not the drawing's.
+
+### What it costs
+
+Every form draws the same mesh, so every form costs the same: 61 vertices and 85 triangles up close, 15 vertices and 5
+triangles from afar, indexed. The old ball cost 54 and 90 up close and 12 and 20 from afar. A form that does not draw its
+limbs (the conifers, the palm) draws them as nothing at the fork; a shrub draws its trunk as nothing; their vertices are
+still run.
+
+Measured as before (`perf/pair.mjs`, frames closed by a readback, the old build and the new on the same tiles, one
+after the other in each run), a laptop's window at the device's pixel ratio of 2 and a phone's (390 × 844 at 3), the
+milliseconds a frame at the "high" tier, and the trees' share (trees on less trees off):
+
+| view | device | frame, old → new (ms) | trees' share, old → new (ms) | triangles a frame |
+|---|---|---|---|---|
+| Royal Park, 220 m | laptop | 2.85 → 2.90 | 0.78 → 0.83 | 4.31 → 4.12 M |
+| Royal Park, 900 m | laptop | 3.10 → 3.08 | 0.82 → 0.77 | 3.76 → 3.59 M |
+| Prahran, 900 m | laptop | 3.16 → 2.78 | 0.33 → 0.35 | 1.94 → 1.88 M |
+| Hyde Park, 650 m | laptop | 4.00 → 3.93 | 0.63 → 0.53 | 2.70 → 2.61 M |
+| Lane Cove, 300 m | laptop | 4.89 → 4.87 | 1.07 → 1.02 | 2.40 → 2.29 M |
+| Royal Park, 220 m | phone | 3.08 → 3.08 | 1.06 → 1.16 | 3.96 → 3.78 M |
+| Royal Park, 900 m | phone | 1.81 → 1.86 | 0.59 → 0.57 | 2.82 → 2.69 M |
+| Hyde Park, 650 m | phone | 3.08 → 2.65 | 0.82 → 0.52 | 2.17 → 2.10 M |
+| Lane Cove, 300 m | phone | 2.82 → 2.81 | 0.65 → 0.86 | 2.20 → 2.09 M |
+
+The other tiers tell the same: the two drawings cost the same within the runs' noise, which is about a tenth either
+way, and the new draws 3 to 9% fewer triangles. Two rows are not to be read: Prahran at the "mini" tier on the laptop
+(8.5 → 17.6 ms), where one run of the pair stalled, and the phone's Melbourne runs at "mini" and "low", made while the
+machine was loaded (the load average reached 152 during them). The full tables are in the notes folder's
+`trees-look-shapes/cost.md`.
+
+From afar the trunk is one triangle as wide at its foot as up close and twice as tall, its tip in the crown where the
+limbs would be, and each clump a disc of the clump's own size at its own place, lit as the clump is. Drawn both ways at
+700 m in Royal Park, a tree changes from facets to a smooth outline and loses its limbs, but its clumps do not move and
+its size does not change.
+
+### The sheets
+
+Sheets before and after, at 2 pm on 5 December and on 15 July, are in the shared notes folder under
+`trees-look-shapes/` (`README.md` there says what each shows): Royal Park's gums at 220 m and 700 m, St Kilda Road's
+planes beside Queen Victoria Gardens and from above, Prahran's scattered trees, Hyde Park's figs, Lane Cove's bush, one
+tree of each form close up, and the near and far meshes side by side at 700 m. Viveka judges them; nothing is deployed.
+
+### What was not done
+
+- The blossom's dots (`BLOSSOM.dot`, "The blossom from afar") were calibrated on the old crown's faces; on the clumps
+  they cover a crown a little differently. They were looked at, not measured again.
+- `LIT` was measured on the forms as they stood before the last changes of shape; the brush box above shows the
+  difference it makes (3 points). A remeasurement needs only `zoo-cal` and `calfit.py` (the scratch scripts) again.
+- The palm reads as a palm's head of fronds, not yet as a Canary Island palm's dense ball of them. The tiered form is
+  four tiers, which reads as a Norfolk Island pine from afar but sparse up close.
+
+## Trees grown from a seed, the nearest drawn whole (6 December 2026)
+
+Viveka, on seeing the forms: "Let's make procedural trees; they'll end up too detailed for efficient rendering at large
+scale but we can use them with a level-of-detail hierarchy." Her reference was EUCLID, the eucalypts' key
+(apps.lucidcentral.org/euclid), whose introduction sorts a eucalypt's habit: a tree is single-stemmed, its crown on a
+trunk; a mallee is many-stemmed from the ground; a mallet's branches rise steeply; a marlock's spread and are leafy
+almost to the ground. Photographs of river red gums on Wikimedia Commons were looked at in the browser while drawing.
+
+### The trees grown
+
+`arbor.ts` grows four drawings, variants, of each form from a seed. A variant is a trunk in three pieces, a little out of
+true, that forks into limbs; each limb divides into branches and those into twigs, every piece wandering from straight
+at its joints and bending up or down as it grows; at each twig's end hangs a mass of one to four clumps of foliage, each
+an icosahedron with its corners jittered and its rim pulled down. The habits (`HABITS`) set the numbers:
+
+- `open`, a gum: a trunk to 0.4 of the height, three to five limbs leaving it at 42 to 68° from upright and curving up,
+  two levels of branches, and masses of two or three drooping clumps at the twigs and partway along them, with sky and
+  limbs between the masses.
+- `spreading`, a fig: a short thick trunk, four to six limbs low and wide, broad clumps along them that close into a dome.
+- `weeping`, a she-oak or a pepper tree: limbs that arch out, twigs that bend down, and each clump a bell, a low cap over
+  a skirt that hangs open below it.
+- `round`, `oval`, `vase`: many limbs and clumps, fuller and rounder; `vase` from a low fork, rising.
+- `conical`, `columnar`, `tiered`: a leader to the top with whorls of short branches, shorter toward the top for a cone,
+  flat for a Norfolk Island pine.
+- `palm`: a trunk and a head of fronds arching down. `shrub`: five stems from the ground, leafy along their length.
+
+A variant is fitted to the tree: its top is the tree's height, and nine of its clumps in ten fall within the tree's crown
+radius across (`grow()`, at the end). Which variant a tree is, and its bearing, come from a sum over its place in its tile
+(`treeHash()`), done in integers so that the page and the shader agree to the bit; a test checks the two sums against
+each other.
+
+### Three levels
+
+- **Whole**, the nearest: up to 600 trees within 260 m, scaled as the tiles' other distances are, by the tier and the
+  camera's field of view (20° up and down), which comes to 600 trees within 737 m at "high", 432 within 531 m at
+  "medium", 300 within 369 m at "low" and 216 within 265 m at "mini". In a park the cap is reached long before the
+  distance. `NearTrees` in `trees.ts` finds them among the trees the tiles draw, the nearest first, and draws them one
+  instanced mesh per form and variant (`arborMaterial`). It chooses again when the eye has moved a fiftieth of the radius
+  or the tiles have changed; choosing takes about 1.1 ms of the page's time with 120,000 trees in reach.
+- **Clumps**, the middle distance, as since the forms: a trunk, three limbs and four clumps (`treeMaterial`). But the four
+  clumps are now the variant's foliage gathered into four (`summary()`, a k-means over its clumps), read from a small
+  texture (`arborTexture`, nine texels a variant), so that a tree's masses stand where the whole tree's did. Each reaches
+  to the edge of its group's furthest clump. A gum's or a weeping tree's (`sparse` in `HABITS`), whose masses leave sky
+  between them, reaches to the edge of four in five, since drawn to the furthest its clumps were fuller than the tree they
+  stand for; drawn so, a plane's or an elm's were thin umbrellas against its full crown.
+- **Discs**, from afar (beyond `TREE1`), unchanged: each clump a disc facing the eye.
+
+The same rules fit both near levels to the tree: its fork moved to its height (`fitY`), a young tree's crown lower and
+fuller, a crown no deeper than its width allows. A variant is stretched to the tree's height and to its crown's width
+apart, but a clump, whole or gathered, is not: it moves with its centre, and its height is midway (the geometric mean)
+between what the crown's width and what its height would make it (`cy`, which takes the variant's own height over its
+width, the summary's fourth number), and no taller than a third again of what the stretch would make it. Stretched with
+the crown, a narrow street tree's clumps were drawn as needles and a clump below the fork drawn out; sized by the width
+alone, a tall narrow crown's were flat discs strung up it.
+
+**The hand-over.** Over the last 30 m of the radius the whole tree gives way to its clumps a piece at a time: each of its
+four groups of clumps, with the branches that lead to them, and its trunk, passes at its own distance in the band
+(`whole()` in the shaders). The choice is made per vertex, in both levels alike, so a piece is drawn by one level or the
+other and never both. A first try faded pixel by pixel, which in a still view drew the trees in the band as a halftone;
+that is gone. A tree in the band shows some of its masses whole and some as clumps, and since a clump stands where its
+masses stood, it reads as one crown. Each small clump of a whole tree is also lit partly as the clump of its group, so the
+group reads as one mass, as it does further off. The shadow map follows the same choice.
+
+What the middle level now takes from `FORMS` in `species.ts`: the limbs' showing (`limbs`), the conifers' piling
+(`stack`), the palm's and the weeping forms' shapes (`droop`, `star`, `point`) and the gum's open clumps from afar
+(`holes`). Its `fork`, `base`, `trunk`, `reach`, `rise`, `size` and `flat` no longer reach the shader: the variants
+stand in for them. They are kept so that the forms' drawing can be brought back from commit `b8d14b4` if Viveka prefers
+it. A tree of row 0 is a cone, one in seven, by its number (`coneOf()`) rather than by its old random.
+
+### What it costs
+
+Measured as the forms were (`perf/pair.mjs`, frames closed by a readback), the forms' build (`b8d14b4`) against this one
+on the same tiles, one after the other in each run; this one as it stood before the middle level's clumps were resized
+(`9a2abc4`, `4ea36ca`), which added no vertices; the full tables are in the notes folder, `trees-look-grown/cost.md`.
+At the "high" tier, the milliseconds a frame, the trees' share (trees on less trees off), and the triangles a frame:
+
+| view | device | frame, forms → grown (ms) | trees' share (ms) | triangles a frame |
+|---|---|---|---|---|
+| Royal Park, 120 m | laptop | 3.02 → 3.08 | 0.85 → 0.88 | 3.74 → 4.94 M |
+| Royal Park, 220 m | laptop | 2.92 → 2.98 | 0.82 → 0.90 | 4.12 → 5.28 M |
+| St Kilda Road by the gardens, 300 m | laptop | 2.84 → 2.92 | 0.42 → 0.51 | 2.84 → 3.96 M |
+| Royal Park, 900 m | laptop | 3.01 → 3.05 | 0.70 → 0.79 | 3.59 → 4.65 M |
+| Hyde Park, 260 m | laptop | 4.75 → 4.60 | 1.04 → 0.94 | 2.46 → 3.39 M |
+| Lane Cove, 300 m | laptop | 3.98 → 3.99 | 0.93 → 0.95 | 2.29 → 2.93 M |
+| Royal Park, 120 m | phone | 2.40 → 2.75 | 0.70 → 1.13 | 3.40 → 4.30 M |
+| Royal Park, 220 m | phone | 2.34 → 2.67 | 0.97 → 1.28 | 3.78 → 4.74 M |
+| St Kilda Road by the gardens, 300 m | phone | 2.02 → 2.23 | 0.33 → 0.57 | 2.53 → 3.55 M |
+| Hyde Park, 260 m | phone | 2.42 → 2.45 | 0.45 → 0.54 | 2.05 → 2.71 M |
+| Lane Cove, 300 m | phone | 2.90 → 2.77 | 0.92 → 0.80 | 2.09 → 2.48 M |
+
+On the laptop the frame is 1 to 4% longer in Melbourne and the same within the runs' noise in Sydney, whose runs began
+while another job was finishing (load average 24 falling to 10). In the phone's
+window it is 10 to 15% longer in Melbourne's parks at "high" (a third of a millisecond), since with fewer pixels to fill
+the vertices weigh more; at "low" and "mini", where a phone usually runs, 5 to 9% or nothing. "Phone" is this Mac drawing
+a phone's window, not a phone: a phone's GPU, slower at vertices, would feel the whole trees more, and that is the
+first thing to measure on one. The first phone run for Melbourne was made while another job loaded the machine (load
+average 59) and was run again; the second is the one given. The 600 whole trees add 0.6 to 1.2 million triangles at "high" (a whole tree is 350 to 2,800,
+the forms' 85) and 13 to 27 draw calls (one for each form and variant in view, and again for the shadow). The lower tiers
+draw fewer and nearer, and add less. Choosing the trees costs the page about 1.1 ms each time it runs (measured apart, on
+120,000 trees in reach), which on a flight is every few frames.
+
+### The sheets
+
+The sheets for Viveka are in the shared notes folder under `trees-look-grown/`, with a README. Each sets the page as it
+was on 5 December (`fd3334d`, one ball on one stick in the old palette) beside the trees grown from a seed, drawn with
+S's colours (below), at 2 pm on 5 December and on 15 July: Royal Park from 220 m and 700 m, St Kilda Road by Queen
+Victoria Gardens and from above, Prahran, Hyde Park and Lane Cove. `portraits.jpg` has one tree of each form drawn whole,
+close; `handover.jpg` four trees drawn back through the hand-over, with the clumps alone beside them for comparison;
+`cost.md` the tables of what it costs. The forms in between are under `trees-look-shapes/`.
+
+### S's colours, and where a crown's lit colour lands
+
+S's foliage measured from photographs (`47854d1`, trait table, fifth pass) is merged into this branch (`cbf88e2`), so that
+the sheets show the trees' shapes and lighting with the colours Viveka asked for: 17 species rows measured from
+photographs of their crowns, 61 read through palettes anchored to those measurements, 25 genus rows the weighted middle of
+their species. The eucalypts are olive-grey, paler and greyer than the floras' "green" they replace.
+
+One test changed with it (`f22e0f3`): the blossom's tint from afar was held to 3 to 7% of a cream flower's light, which
+the old palette's dark greens gave; over the paler crowns it is up to 8%. It now holds what the drawing promises rather
+than a colour from the table: for a flower paler than its crown in every channel, a tenth of the way as seen is less than
+a tenth of the light, and the shader holds any tint to the dots' light up close, as it must for the firewheel tree's red
+over its pale leaves (11%, held to 9.6%).
+
+Where a crown's lit mid-tone lands against its row's colour, measured as the colour as lit was (48 trees of the row in
+Royal Park at noon on 5 December, from 300 m at a tilt of 30°, the median of the sunlit, unshadowed crown pixels), drawn
+whole and as clumps:
+
+| row | table (S) | drawn whole | drawn as clumps |
+|---|---|---|---|
+| river red gum | `#949881`, (148, 152, 129), hue 70°, lightness 55% | (144, 148, 124), hue 70°, 53% | (152, 156, 132), hue 70°, 56% |
+| spotted gum | `#7a806b`, (122, 128, 107), hue 77°, 46% | (118, 124, 103), hue 77°, 45% | (127, 132, 111), hue 74°, 48% |
+| yellow box | `#76765c`, (118, 118, 92), hue 60°, 41% | (114, 114, 88), hue 60°, 40% | (123, 122, 96), hue 58°, 43% |
+
+Whole, each lands on its row within 2 points of lightness and a degree of hue, a little dark; as clumps, 1 to 3 points
+light and within 3 degrees. Saturation is the row's within 0.01. The two levels differ by 3 or 4 points of lightness, so in
+the hand-over a tree's masses drawn whole may read a shade darker than those drawn as clumps; why the clumps take more
+light was not looked into. `LIT` was measured on the forms' clumps, before the trees were grown; a measurement on each
+level of the grown trees could bring the two within a point of their row and of each other.
+
+### What was not done
+
+- All the eucalypt rows share `open`. EUCLID's mallee, mallet and marlock would each be a habit of their own, and a row
+  would need to say which it is: a column of the trait table, which waits on the orchestrating session.
+- The whole trees sway as the clumps do, as one; their branches do not move on their own.
+- No bark is drawn on the whole tree beyond the row's bark colour; no leaves beyond the clumps.
+- The variants were judged on one tree of each form close up and on the city views; the forms most seen in the two
+  cities (the gums, the planes and elms, the brush boxes) were looked at most.
+
+## The sky's cast on a eucalypt's shaded side (6 December 2026)
+
+Viveka chose how the eucalypts should be coloured, in the trait table's session, and the orchestrating session passed it
+on: "Measured; light adds blue". A row keeps the colour S measured in sunlight (olive-grey), and the side of a crown the
+sky lights, not the sun, takes a blue cast, so that blue-green shows where it does in life: on the shaded side, on clear
+days. S's evidence is in `handoff-trait-table.md`, "Fifth pass": eucalypts read hue 120 to 150° in photographs only where
+a clear sky lights the side in view (a swamp mahogany out of the sun, 126 to 141°; bangalays against a clear sky, 120°
+and 149°), and olive under overcast (73° and 97°). S's branch is merged as of `57963e2` (`43228e3`).
+
+**What is drawn** (`litTree()` in `trees.ts`, `5eac8b7` and `9dae54f`). On a crown with a eucalypt's sheen, the faces
+turned from the sun give back the sky's light as its own colour, `uSkyCol`, the colour `sky.ts` already gives the sky's
+light for the hour and the weather: `SKY_CAST` (0.3, `species.ts`) of it, times how far the face looks up at the sky
+(`N.y*.5+.5`) and the crown's occlusion. The cast is full where the face turns from the sun by 0.25 or more (the dot of
+its normal with the sun's direction) and none from 0.15 toward the sun, so it adds nothing to a face the sun lights as
+`LIT` was measured (0.2 and above), and the sunlit side still lands on the row's colour. Under a clear sky `uSkyCol` is
+a pale blue; under overcast `sky.ts` turns it grey and lighter, so the cast is grey; at night it is next to nothing. The
+cast also fades as the sun falls from 30° to 10° above the horizon: at dusk the page's own light already turns every
+shade slate-blue, and the cast on top of it drew the shaded sides a vivid blue (a render before `9dae54f`); S's
+photographs are of daylight. At 2 pm on 5 December the sun stands at 71°.
+
+**Which trees.** The cast is the eucalypts' alone: the three genera `hasSheen()` already names (*Eucalyptus*,
+*Corymbia*, *Angophora*), in proportion to `sheenOf()`, which takes it away from a row so dark that the sky's light would
+be more than half its mid-tone. It is not given to every tree, nor to all of S's sclerophyll group (which adds *Acacia*,
+*Banksia*, *Callistemon*, *Melaleuca*, *Lophostemon* and others). What it rests on: the blue-green crowns in S's
+photographs are all eucalypts, and the other trees' 106 photographs are greener and more saturated with no blue reported;
+and the cause the page already draws for eucalypts is their leaves, hanging edge-on with a waxy bloom, which give back the
+sky's light as the sky's colour, where a matte leaf gives it back through its own green. Every tree already takes the
+sky's light through its own leaf on its shaded side (the ambient term), which makes that side a little bluer than its
+sunny one. No column is needed. Should another genus show the cast in photographs, it is one word in `SHEEN`
+(`species.ts`); a cast that differs by row rather than by genus would want a column, which is the orchestrating
+session's to grant.
+
+**What a crown's shaded side measures.** 48 river red gums in Royal Park at 2 pm on 5 December under a clear sky
+(cloud 0), seen from 300 m at a tilt of 12° looking north-west, toward the sun: the median of the crown pixels whose faces
+turn from the sun (the dot of normal and sun below -0.05), the trunks left out.
+
+| | side turned from the sun | sunlit side |
+|---|---|---|
+| without the cast | (57, 68, 54), hue 107°, saturation 0.11, lightness 24% | (141, 146, 124), hue 74°, saturation 0.09, lightness 53% |
+| with the cast, clear | (71, 81, 74), hue 138°, saturation 0.07, lightness 30% | (141, 146, 124), hue 74°, saturation 0.09, lightness 53% |
+| with the cast, overcast | (84, 91, 85), hue 129°, saturation 0.04, lightness 34% | (105, 115, 103), hue 110°, saturation 0.06, lightness 43% |
+
+Clear, the shaded side lands at 138°, in the middle of S's 120 to 150°: `SKY_CAST` was set by trying 0.15, 0.3, 0.5 and
+0.8 (125°, 138°, 153° and 169°), and a second run of the same build gave 142°. It is greyer than the sunlit side
+(saturation 0.07 against 0.09) and darker (30% against 53%); S found a crown's shaded half darker within one photograph,
+and gives no saturation for the blue-green ones. Under overcast both sides are grey, at saturations of 0.04 to 0.06, where
+S counts a hue as unstable (below 0.12); the shaded side is no longer blue. The table's colour for the river red gum is
+`#949881` (hue 70°, saturation 0.10, lightness 55%); the sunlit side seen in this view, looking toward the sun, is 2 points
+darker and 4° greener, and measured as before (noon, from the south-south-west) it lands where it did:
+
+| row | table (S) | drawn whole, noon | drawn as clumps, noon |
+|---|---|---|---|
+| river red gum | `#949881`, hue 70°, lightness 55% | (144, 147, 124), hue 68°, 53% | (152, 156, 132), hue 70°, 56% |
+| spotted gum | `#7a806b`, hue 77°, 46% | (118, 124, 103), hue 77°, 45% | (127, 132, 111), hue 74°, 48% |
+| yellow box | `#76765c`, hue 60°, 41% | (114, 114, 88), hue 60°, 40% | (123, 123, 96), hue 60°, 43% |
+
+**The sheets** are in the notes folder under `trees-look-grown/`, beside the others: `cast-<view>.jpg` for the seven
+views, without the cast and with it, clear and overcast at 2 pm on 5 December; and `cast-gums-sides.jpg`, Royal Park's
+gums from 160 m from the sunny side (looking south-east) and the shaded side (looking north-west), clear, overcast and at
+dusk, each without and with the cast. From above, as in most city views, a crown shows mostly its sunlit top, and the
+cast shows little; it shows where the eye looks toward the sun. The before-and-after sheets beside them were drawn with
+S's table as of `47854d1`; the cast sheets with it as of `57963e2`. The harness took a cloud setting for these
+(`bloom.mjs` and `zoo.mjs` set `clock.weather` to the shot's cloud and let the sky settle for six seconds).
+
+## The City of Sydney list's crown forms, and S's ShareAlike colours (6 December 2026)
+
+S's `fa22ff9` (foliage measured from CC BY-SA photographs too: 42 species measured, up from 24) and `4b9da03` (crown
+form and leaf fall from the City of Sydney Tree Species List, CC BY-SA 4.0) are merged into this branch (`7f85c57`). All
+217 tests pass. The assertion S saw fail is its branch's copy of an old one, which expected the river red gum to draw
+as the old palette's `#4b6b2f`; this branch replaced it in `84efc81` with what the drawing promises for every row: a
+crown's lit mid-tone lands on its row's colour, and the sheen goes to the eucalypt genera. It holds no colour from the
+table, so S's table passes it.
+
+**What the list changed for the drawing.** 88 rows gained a form of their own (59 species, 29 genus): `round` 37, `oval`
+17, `spreading` 14, `columnar` 11, `conical` 4, `vase` 4, `open` 1. No row that had a form lost it or changed it. 22 of
+the 88 draw as before, since the page already fell to the same form (`formOf()`: a row's own, else its genus's, else
+`round` for a deciduous row and `oval` for an evergreen one). The other 66 (43 species, 23 genus) change: to `round`
+28, `spreading` 14, `columnar` 11, `oval` 4, `conical` 4, `vase` 4, `open` 1. Counted over the baked tiles (Melbourne
+`8b737dd5cc`, Sydney `c9d40c528a`), each tree by the row it draws from: 122,036 of Melbourne's 7,332,268 trees change
+form (1.7%), and 1,295,652 of Sydney's 17,687,950 (7.3%), most in the bush. The largest:
+
+| row | change | Melbourne | Sydney |
+|---|---|---|---|
+| water gum | oval to round | 18,367 | 266,783 |
+| black she-oak | oval to round | 2,450 | 218,662 |
+| brush box | oval to round | 24,316 | 216,659 |
+| NSW Christmas bush (and its genus row) | oval to columnar | 14 | 212,426 (and 76,018) |
+| black wattle | oval to round | | 97,956 |
+| swamp oak | oval to open | 1,722 | 70,825 |
+| Callery pear | round to oval | 27,069 | 235 |
+| pin oak (and the oak genus row) | round to spreading | 6,536 (and 3,924) | |
+| jacaranda | round to spreading | 2,039 | 1,564 |
+| Hill's fig | oval to spreading | 1,301 | 822 |
+| Illawarra flame tree | oval to conical | 1,245 | 967 |
+
+The commonest street trees: the London plane keeps `round` (its own form, from the floras); the broad-leaved paperbark
+keeps `oval` (the list gives it none); the brush box becomes `round`, a little fuller; the jacaranda `spreading`, wider
+and lower; Hill's fig `spreading`, a dome on a short trunk. The colours moved more than the forms where the streets are
+seen: 73 rows' foliage changed with the ShareAlike photographs, and the London plane, which had none and drew in the
+page's dark default `#5d7040`, is now measured, `#869662` (hue 78°, saturation 0.21, lightness 0.49), so St Kilda Road's
+planes are lighter and yellower.
+
+**A concern for Viveka's eye.** `conical` and `columnar` were drawn for conifers and narrow street trees: a leader to
+the top with whorls of short branches, and a column of stacked clumps. The list puts seven broadleaf species in
+them (rules.json `cos_list`: Pyramidal to `conical`, and Conical, Columnar or Upright to `columnar` for any tree not a
+conifer): the Illawarra flame tree, now a tiered cone like a fir; the NSW Christmas bush, now a topiary column across
+212,000 trees of Sydney's bush (and 76,000 coachwoods with it, by the genus row: see the next section); and, as columns, the firewheel tree, the tulip tree, the lemon-scented myrtle, the
+native frangipani and the Eumundi quandong. Two conifers became `conical` too, which suits them: the Queensland kauri,
+and the hoop pine, from its genus's `tiered`. Either the list's words for a broadleaf could map to a narrow broadleaf habit (an `oval` drawn
+narrow, say), which is S's mapping and a new habit here, or Viveka may judge the drawing acceptable; it is her call on
+the look, and nothing is changed for it yet. `forms-street-trees.jpg` shows eight of them before and after.
+
+**Sheets**, in the notes folder's `trees-look-grown/`: `forms-qvg-300.jpg` and `forms-stkilda-420.jpg` (St Kilda Road),
+`forms-prahran-300.jpg`, `forms-hyde-260.jpg`, `forms-lanecove-300.jpg`, each S's table at `57963e2` beside it at
+`4b9da03`, 2 pm on 5 December under a clear sky with the sky's cast; and `forms-street-trees.jpg`, the brush box,
+jacaranda, Callery pear, Hill's fig, Illawarra flame tree, NSW Christmas bush, water gum and tuckeroo drawn whole, before
+and after (their heights and crowns illustrative). Of each view's pixels, 6 to 13% change in Melbourne's views, 11% at
+Lane Cove and 33% in Hyde Park (by more than 24 levels in a channel), mostly by colour.
+
+## The list's broadleaves made oval, and the Christmas bush in the bush (6 December 2026)
+
+S's `dbfab69`, merged at `2156930`: a broadleaf the City of Sydney list calls Conical, Columnar, Upright or Pyramidal is
+now `oval`, and only a conifer takes `conical` or `columnar` (rules.json `cos_list.forms`). Twelve rows changed, all to
+`oval`: the Illawarra flame tree (from `conical`), and from `columnar` the tulip tree, lemon-scented myrtle, NSW Christmas
+bush, firewheel tree, Eumundi quandong and native frangipani, and the genus rows Backhousia, Ceratopetalum, Hymenosporum,
+Liriodendron and Stenocarpus. The two conifers keep `conical`. No code changed here; all 217 tests pass.
+
+**The count was two species.** The 288,000 "Christmas bush" of the section before counted every tree drawn from a
+`ceratopetalum` row. 212,426 are *Ceratopetalum gummiferum*, NSW Christmas bush, on its own row; 76,018 are *C. apetalum*,
+coachwood, which has no row and draws from the genus row (`columnar` at `4b9da03`, `oval` now). Nearly all of both are
+pooled trees in the bush: setting bush, basis estimated, the State Vegetation Type Map's community as source.
+
+**Their heights are the bake's, not the species'.** Both species draw at the same heights, 10.1 m at the tenth percentile,
+14.4 m at the middle, 18.9 m at the ninetieth, and every one is marked estimated (q's hsrc 2): the bake's own heights,
+which the pools leave alone by design (`handoff-sydney-bush.md`, "The mangroves are too tall"). For coachwood, a rainforest
+tree, that is fair. For the Christmas bush it is not: its row's height is 4 m, AusTraits' geometric mean of 26 records,
+the largest 15 m. The pools take it as a tree because BioNet's growth form for it is 'Tree (TG)', and weight it by cover
+among the bake's trees, which the bush handoff takes as crowns found from the air.
+
+**How `oval` reads in the bush** (Blue Mountains, -33.7309, 150.3263, the densest tiles, and Ku-ring-gai, -33.6840,
+151.1628). As a column the Christmas bush was a topiary pillar among the gums, and where it is densest, one tree in five,
+the bush looked planted. As an oval it reads as an ordinary broadleaf tree, its crown of dark clumps with pink flecks on a
+bare stem, mixed through the canopy at the pool's spacing: no longer a plantation. What is untrue is its size and habit:
+it stands as tall as the gums beside it, a canopy tree on a clean stem, where the species is a small tree or tall shrub
+under them.
+
+Two scratch experiments, built and rendered and never committed: a pooled Christmas bush's estimated height scaled by
+4/14.4 (its row's height over the pool's middle, the bake's spread kept: 2.8 to 5.3 m between the tenth and ninetieth
+percentiles), drawn `oval` and drawn `shrub`. At about 4 m the `oval` is a sapling on a stick, which looks newly planted;
+the `shrub`, five stems from the ground leafy almost to it, reads as understorey. Both leave a gap in the canopy where the
+bake put a crown, and at that size the December flecks hardly show.
+
+**What would be truer**, for the orchestrator and Viveka to decide; nothing here changes for it:
+
+1. A crown in the canopy drawn as a canopy species. Where the bake's tree is taller than a species grows, the pool would
+   weight that species down for it (the row's height, or AusTraits' largest, against the tree's), so a 14 m crown is
+   rarely a Christmas bush. That is the pools' and the hook's (`tools/bake/tree_hook.py`), with the bush workstream.
+2. Where a Christmas bush is drawn, at about its row's height in the `shrub` habit, not `oval`: the row's form set to
+   `shrub` (S's table), and a height for an estimated tree from its row (the "height by taxon" the bush handoff names
+   as a later step). The row's form changes every Christmas bush drawn, the few in streets and parks too; `shrub` suits
+   a planted one as well.
+
+**Sheets**, in the notes folder's `trees-look-grown/`: `oval-hyde-260.jpg` and `oval-lanecove-300.jpg`, each with
+`-crops.jpg` (the four patches that changed most, enlarged), cones and columns at `4b9da03` beside oval at `2156930`, 2 pm
+on 5 December, clear; `oval-street-trees.jpg`, the flame tree and the Christmas bush drawn whole before the list, as cone
+and column, and as oval; `oval-bush.jpg`, `oval-bush-bluemountains-160.jpg` and `oval-bush-kuringgai-110.jpg`, the bush in
+four columns: cones and columns, oval now, and the two experiments. Within 350 m of the Hyde Park view stand 25 flame trees,
+23 tulip trees, 15 firewheel trees, 9 Eumundi quandongs and 5 lemon-scented myrtles, and no Christmas bush; of Lane Cove's,
+37 Christmas bushes (median 13.2 m), 3 coachwoods and 2 flame trees.
+
+## No more dots, and Viveka's verdict on the street trees' forms (6 December 2026)
+
+Viveka, on `forms-street-trees.jpg` (eight street trees before the City of Sydney list's forms and after): "The after
+trees are mostly better, except for the Hills fig, Illawarra flame three and NSW Christmas bush - for those three the
+Before is better. Also, the spotty texture as shown on Christmas Bush and Water gum is no good - eliminate it altogether."
+
+**The dots are gone** (`a1d6b8f`). A crown in flower whose blossom is not a `mass` drew round dots of its flower's colour
+up close and an even tint from afar. It now takes the tint at every distance: its colour moved `BLOSSOM.some.far` (a
+tenth) of the way toward the flower's as the eye sees it. Up close a crown is a little lighter or pinker than its leaves
+and has no pattern; from afar it is as it was. `BLOSSOM` loses `some.near` and `dot`, the shader its `FLECK` grid; the test
+now holds the even tint and that no dots are drawn. All 217 tests pass. A `mass` (a jacaranda, a flame tree in flower) is
+unchanged: the flower's colour over the whole crown, which up close at part bloom leaves square patches of leaf among the
+flowers. They are not dots, but if Viveka reads them as the same spottiness, the mass can take its far blend at every
+distance too, a one-line change.
+
+**The three forms.** Before the list all three drew `oval`, the page's default for an evergreen row. The flame tree and
+the Christmas bush are `oval` again since S's `dbfab69`. Hill's fig (`ficus-microcarpa`) is still `spreading`, from the
+list's F_Shape 'Spreading' for *Ficus microcarpa* 'Hillii'; S's rules have no way to set one species' form against the
+list, so that change belongs in S's table (an override with her verdict as its source). It is not made here. The
+street-tree sheet draws the fig `oval` in a scratch build only, to show the three as she chose them.
+
+**Sheets**, in the notes folder's `trees-look-grown/` and in `docs/natural-world/sheets/trees-grown/` (untracked):
+`street-trees-now.jpg` (the eight street trees before the list's forms, after, and now: no dots, the three oval, the fig
+in scratch); `nodots-melbourne.jpg` (Royal Park at 220 m and its gums at 160 m, Queen Victoria Gardens at 300 m),
+`nodots-sydney.jpg` (Hyde Park, Lane Cove, Ku-ring-gai), each with dots at `2156930` beside without at `a1d6b8f`;
+`nodots-lanecove-crops.jpg` and `nodots-royal-crops.jpg`, the patches that changed most, enlarged.
+
+**Near trees missing in the Blue Mountains**: found and mended the same day, under "Chosen trees that were never drawn",
+below.
+
+## Chosen trees that were never drawn (6 December 2026)
+
+The Blue Mountains view (-81700,-15300, 160 m, tilt 35) sometimes left out trees near the eye. The orchestrating session
+asked whether the cause was the cap of 600, the tiles' order, the hand-over band or the view's place near the map's edge.
+It was none of them. NearTrees chose the right trees every time, and some of its parts did not draw all they were given.
+
+**The cause.** The nearest trees are drawn as 48 instanced meshes, one per form and variant. Each part's instance buffers
+began at room for 16 trees and were made anew, twice as large, whenever a choice needed more. three.js (0.187) sets an
+instanced geometry's `_maxInstanceCount` from its instanced attributes the first time it draws it, and only then
+(`setupVertexAttributes`, where it is still undefined); only disposing the geometry clears it. So a part never drew more
+trees than it had room for at its first draw, and the far level does not draw any tree inside the near radius, so the
+others were drawn neither whole nor as clumps. Measured in a failing run (the probe reads each part's `instanceCount` and
+`_maxInstanceCount` after the frame is drawn): 600 trees chosen, 346 drawn. The four `oval` parts held 63 to 77 trees each
+in room first drawn at 30 to 42, and the four `open` parts held 42 to 54 each, first drawn at room for 16.
+
+**Why only sometimes, and why there.** A part is first drawn while the first view's tiles are still loading, so the room
+it had then depends on how far the loading had got, which differs from run to run. Of the 600 trees nearest the eye in the Blue
+Mountains, 468 are `oval` or `open`, so those two forms need far more room there than in the parks that came before. Lane Cove
+was cut too in that run (the `open` parts held 70 to 79 trees each and drew 16), but the trees it lost were out of view:
+the nearest trees are chosen in a sphere about the eye, and at 300 m and a low tilt most of that sphere lies behind and
+below the camera. Its renders match the mended page's to within 1,500 pixels. Even the runs of the Blue Mountains that looked right drew fewer
+trees than the mended page does (`diag3` against `diag31` in the scratch folder `shape/`). The shadow pass draws through the same geometries, so it must
+have lost the same trees; the first note of this fault said their shadows stayed, which was never checked.
+
+**The mend** (`e847b8c`). Each part's buffers are made once, in the constructor, with room for every tree the cap allows,
+since all of them may be of one form and variant: 48 parts of 600 trees, 576 KB. A choice uploads only the trees it wrote
+(`addUpdateRange`), as `live/world.ts` does for the map's marks. `room` keeps the cap the parts were made with; `cap`, which
+the tiers lower, cannot raise it. No other instanced geometry in the page grows its buffers after its first draw (the
+far trees' are made per tile, the marks' once at their maximum, and `InstancedMesh` is exempt from the rule). The new test
+copies three.js's rule: the first tree alone in reach, then all 100. It fails on the old code (92 of 100 drawn) and passes
+now; all 218 tests pass.
+
+**Checked in the page.** Four runs of the failing order (Hyde Park, Lane Cove, Blue Mountains) with the mend: 600 chosen,
+600 drawn, no part cut, every tree inside the radius chosen. The four Blue Mountains renders agree to within 10,500 pixels
+(old runs differed by up to 106,000), Hyde Park's and Lane Cove's to within 6,300. A run that came to the Blue Mountains
+first draws the same trees.
+
+**Sheets drawn with the fault.** Any render made before `e847b8c` may lack near trees, and which ones depends on the
+run. Each no-dots sheet's renders were drawn again with the mend and compared view by view (pixels changed by more than 28
+in a channel, the UI bands cut off). In `nodots-sydney.jpg`, Hyde Park and Lane Cove are as they should be (1,460 to 1,741
+pixels from the mended renders, the noise between runs), and so are the Lane Cove crops. The Ku-ring-gai row lacked a
+whole stand of trees in both columns, the nearest of them standing at the lens (448,000 and 457,000 pixels); mended, the
+view looks out through that tree's crown. Melbourne's sheet is unaffected in view: its renders differ from the mended by
+671 to 19,218 pixels, spread thin over the frame as sway and traffic spread them. Counted in cells of 40 pixels, a quarter
+or more changed in 338 and 340 cells of the Ku-ring-gai renders, in none of Hyde Park's or Lane Cove's, and in one of
+Queen Victoria Gardens', where a car had moved.
+
+Sheets, in the notes folder's `trees-look-grown/` and `docs/natural-world/sheets/trees-grown/` (untracked):
+`nodots-sydney-mended.jpg` (Hyde Park, Lane Cove, the Blue Mountains and Ku-ring-gai, with dots at `2156930` and without
+at `e847b8c`, both with the mend; the with-dots build is `2156930` exported with only the mend applied);
+`nodots-kuringgai-mended-crops.jpg` (the patches that changed most there); `near-trees-mended.jpg` (Ku-ring-gai and the
+Blue Mountains as drawn before the mend and after, no dots). No Melbourne sheet is drawn again.
+
 ## Where the contract bends, and why
 
 1. **Two additions to the bytes the contract left to T.** `c` keeps each tree's crown width, which `TREES` already hands
@@ -1286,8 +1837,25 @@ lists, the masks' arithmetic and the before-and-after sheets are in the orchestr
   without a row from the city's mix; Sydney's `any` list (its street trees) then serves streets and anywhere the bake found
   no land use, its `park` and `bush` lists the rest. Melbourne gives `any` and `bush` only. Neither live city's `meta.json`
   has `trees`, so neither asks for `trees.json`; a rebake with a hook writes both.
+- **Instanced geometries in three.js** draw no more instances than their instanced attributes held at their first draw
+  (`_maxInstanceCount`, set once). Make the buffers once at their largest, as `NearTrees` and `live/world.ts` do, or
+  dispose the geometry when they grow; "Chosen trees that were never drawn" tells what happened when they were not.
 - **The frame's cost** with the new tiles, and the indexed tree mesh that takes it back, are under "What the trees cost to
   draw". Measure with runs of frames closed by a readback, never this Mac's GPU timer. Two findings there are about the
   governor, not trees, and wait on the orchestrating session: a browser capped at 30 fps loses sharpness for nothing, and
   a spell of throttled frames lowers the tier's ceiling for the rest of the visit.
+- **The look waits on Viveka.** The forms and the colour as lit, and the trees grown from a seed (6 December), are
+  committed to this branch only, with S's measured foliage (to `57963e2`) merged into it, and the sky's cast on a
+  eucalypt's shaded side, as she chose. The sheets for her are in the shared notes folder under `trees-look-shapes/` and
+  `trees-look-grown/` (the latter drawn with S's colours, the `cast-` sheets with the cast). On the cast sheets she
+  wrote, on 6 December, "Excellent colours and light treatment": the colour and the light are judged. The shapes (the
+  trees grown from a seed) wait on her word; nothing of this is to be deployed until she has given it.
+- **S, forms and foliage:** a row's `form` now decides its silhouette, and a row with none falls to its genus row's, else
+  `round` or `oval` (under "Trees drawn as their forms"). The formless genera that would gain most from a form are listed
+  there. A row's `foliage` is now drawn as what its crown looks like in daylight, so a colour measured from photographs
+  goes in as measured; no constant in the page pulls it.
+- **Changing a form's shape** is a line in `HABITS` (`arbor.ts`), documented at `Habit`; the variants, the whole trees
+  and the clumps further off all follow from it. `FORMS` (`species.ts`) still gives what the clumps take beyond their
+  places (under "Trees grown from a seed"). Look at one tree of the form from 80 m, at the city from 220 m and 700 m, and
+  at a tree drawn back through the hand-over, before showing anyone.
 - `.claude/launch.json` in this worktree (two vite configs on ports 8812–8813) is local and not committed.

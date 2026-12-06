@@ -16,9 +16,9 @@ const T = JSON.parse(readFileSync(`${ROOT}shared/nature/trees.json`, 'utf8')) as
 const FORMS = ['round', 'oval', 'columnar', 'conical', 'tiered', 'spreading', 'vase', 'weeping', 'open', 'palm', 'shrub'];
 const BARKS = ['smooth-white', 'smooth-grey', 'smooth-salmon', 'mottled', 'fibrous', 'stringy', 'ironbark', 'papery',
   'furrowed-grey', 'furrowed-brown', 'rough-dark', 'ringed'];
-/** Sources the table may not draw on: non-commercial, unlicensed or all rights reserved, and the City of Sydney's
- *  ShareAlike species list, which waits on Viveka. */
-const FORBIDDEN = [/selectree/i, /plantnet/i, /which plant where/i, /\bGIFT\b/, /global inventory of floras/i, /tree species list/i,
+/** Sources the table may not draw on: non-commercial, unlicensed or all rights reserved. (The City of Sydney's ShareAlike
+ *  species list may be used since 6 December 2026, each cell that rests on it naming it and its licence.) */
+const FORBIDDEN = [/selectree/i, /plantnet/i, /which plant where/i, /\bGIFT\b/, /global inventory of floras/i,
   /vicflora'?s? images?/i, /vicflora\.rbg\.vic\.gov\.au\/.*\.(jpe?g|png)/i];
 const CELLS = ['common', 'form', 'evergreen', 'bare', 'semi', 'flower', 'autumn', 'height', 'bark', 'foliage'] as const;
 const filled = (v: unknown) => v !== null && v !== undefined && !(Array.isArray(v) && v.length === 0);
@@ -176,11 +176,61 @@ describe('the tree trait table', () => {
       if (r.height !== null) expect(r.height > 0 && r.height < 100, r.key).toBe(true);
     }
   });
+  it('measures foliage from at least three CC0, CC BY or CC BY-SA photographs, or reads it from a flora’s words or a genus’s species', () => {
+    for (const r of T.rows) {
+      if (r.foliage === null) continue;
+      const s = r.src.foliage as string;
+      if (s.startsWith('Measured')) {
+        const photos = s.match(/Wikimedia Commons '[^']+' \((CC0|Public domain|CC BY(-SA)? \d\.\d)[ ,)]/g) ?? [];
+        expect(photos.length >= 3, `${r.key}.foliage: ${photos.length} photographs`).toBe(true);
+        expect(s, `${r.key}.foliage`).not.toMatch(/CC BY-NC|CC BY-ND|CC BY-SA-NC|-NC-|-ND\b/);
+      } else if (r.rank === 'genus') expect(s, `${r.key}.foliage`).toMatch(/^The weighted middle, in CIELAB .*, of its \d+ species rows/);
+      else expect(s, `${r.key}.foliage`).toMatch(/^'[^']+' → #[0-9a-f]{6}.*rules\.json foliage_photo\.palette, the (sclerophyll|other) palette/);
+    }
+  });
   it('names a source for every cell that is filled', () => {
     for (const r of T.rows) {
       expect(r.src.name, `${r.key}.name`).toBeTruthy();
       for (const c of CELLS) if (filled(r[c])) expect(typeof r.src[c] === 'string' && r.src[c].length > 20, `${r.key}.${c}`).toBe(true);
     }
+  });
+  it('takes from the City of Sydney’s species list only form and evergreen, where the floras leave them open, naming its licence', () => {
+    const LIST = /City of Sydney Tree Species List/;
+    let forms = 0, ev = 0;
+    for (const r of T.rows) {
+      for (const [c, s] of Object.entries(r.src)) {
+        if (!LIST.test(s)) continue;
+        expect(s, `${r.key}.${c}`).toMatch(/City of Sydney Tree Species List \(City of Sydney, CC BY-SA 4\.0\)/);
+        expect(['form', 'evergreen', 'bare', 'semi', 'autumn'], `${r.key}.${c}`).toContain(c);
+      }
+      if (r.rank !== 'species') continue;
+      // a form from the list is the contract's word for its F_Shape, and only where no flora passage or gum rule gave one
+      if (/^\w+: the list's F_Shape '/.test(r.src.form ?? '')) {
+        forms += 1;
+        expect(FORMS, r.key).toContain(r.form);
+        expect(r.src.form, r.key).not.toMatch(/Flora of Australia|VicFlora|form_by_genus/);
+        // a conifer's cone, tier or column only for a conifer: the list's narrow shapes make a broadleaf oval
+        if (['conical', 'tiered', 'columnar'].includes(r.form as string)) {
+          expect(r.src.form, r.key).toMatch(/for a conifer \((Araucariaceae|Cupressaceae|Pinaceae|Podocarpaceae)\)/);
+        }
+      }
+      // the list votes on evergreen only beside another source, with the weight of one
+      if (LIST.test(r.src.evergreen ?? '')) {
+        ev += 1;
+        expect(r.evergreen, r.key).not.toBeNull();
+        expect(r.src.evergreen, r.key).toMatch(/^(Evergreen|Deciduous) \(weight \d to \d\)/);
+        if (r.evergreen === false) expect(r.src.evergreen, r.key).toMatch(/Dormancy 'Deciduous Winter'/);
+        if (r.evergreen === true) expect(r.src.evergreen, r.key).toMatch(/Dormancy 'Evergreen'/);
+      }
+    }
+    expect(forms).toBeGreaterThan(50);
+    expect(ev).toBeGreaterThan(5);
+    // the London plane takes the list's 'Rounded'; the river red gum keeps the rule for gums, whatever the list says
+    expect(T.rows.find((r) => r.key === 'platanus-x-hispanica')?.form).toBe('round');
+    // the Illawarra flame tree's 'Pyramidal' and the Christmas bush's 'Conical/Columnar/Upright' are broadleaves' upright crowns
+    expect(T.rows.find((r) => r.key === 'brachychiton-acerifolius')?.form).toBe('oval');
+    expect(T.rows.find((r) => r.key === 'ceratopetalum-gummiferum')?.form).toBe('oval');
+    expect(T.rows.find((r) => r.key === 'eucalyptus-camaldulensis')?.src.form).not.toMatch(/Tree Species List/);
   });
   it('draws on no forbidden source', () => {
     for (const r of T.rows) for (const [c, s] of Object.entries(r.src)) for (const f of FORBIDDEN) expect(s, `${r.key}.${c}`).not.toMatch(f);
