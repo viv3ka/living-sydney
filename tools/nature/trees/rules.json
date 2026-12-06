@@ -373,6 +373,12 @@
   },
   {
    "words": [
+    "narrow canopy"
+   ],
+   "value": "oval"
+  },
+  {
+   "words": [
     "vase-shaped"
    ],
    "value": "vase"
@@ -420,7 +426,7 @@
   "Angophora": "open"
  },
  "cos_list": {
-  "about": "How the City of Sydney Tree Species List's words become the table's (build.py cos_form, cos_vote). F_Shape → form, written once: 'Conical/Columnar/Upright' is conical for the conifer families and columnar otherwise; 'Pyramidal' is conical; 'Irregular' names no form. Dormancy → a vote of weight 1 on evergreen: 'Deciduous Other' (bare in a season other than winter, its months not given) is no vote. A species' own entry is used before its cultivars', and cultivars only where they all say the same.",
+  "about": "How the City of Sydney Tree Species List's words become the table's (build.py cos_form, cos_vote). F_Shape → form, written once. The list's narrow shapes, 'Pyramidal' and 'Conical/Columnar/Upright', are conical for a conifer and oval for a broadleaf: in the contract conical, tiered and columnar are a conifer's cone and a fastigiate column, kept for conifers and for a tree a flora's own words call fastigiate or columnar, and oval is the contract's upright crown (decided by the orchestrating session on 6 December 2026, after T drew the list's forms). A conifer, for this rule, is a tree whose family the list gives as one of conifer_families; every other family is a broadleaf. 'Irregular' names no form. Dormancy → a vote of weight 1 on evergreen: 'Deciduous Other' (bare in a season other than winter, its months not given) is no vote. A species' own entry is used before its cultivars', and cultivars only where they all say the same.",
   "name": "City of Sydney Tree Species List",
   "cite": "City of Sydney Tree Species List (City of Sydney, CC BY-SA 4.0)",
   "layer": "City_of_Sydney_Tree_Species_List_June23, data last edited 29 May 2025",
@@ -432,10 +438,13 @@
    "Vase": "vase",
    "Weeping": "weeping",
    "Palm": "palm",
-   "Pyramidal": "conical",
+   "Pyramidal": {
+    "conifer": "conical",
+    "broadleaf": "oval"
+   },
    "Conical/Columnar/Upright": {
     "conifer": "conical",
-    "other": "columnar"
+    "broadleaf": "oval"
    },
    "Irregular": null
   },

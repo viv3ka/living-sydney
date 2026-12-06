@@ -1461,7 +1461,7 @@
    "rank": "species",
    "name": "Brachychiton acerifolius",
    "common": "Illawarra flame tree",
-   "form": "conical",
+   "form": "oval",
    "evergreen": null,
    "bare": [],
    "flower": {
@@ -1481,7 +1481,7 @@
    "src": {
     "name": "APC by the ALA's name matching (api.ala.org.au/namematching): 'Brachychiton acerifolius' (City of Sydney) → Brachychiton acerifolius (exactMatch); WCVP 16 (ChecklistBank dataset 2232): Brachychiton acerifolius accepted. Accepted name as research-plants.md section 2.7 matched it",
     "common": "Wikidata Q907118 (Brachychiton acerifolius), taxon common names (P1843, en): ['Illawarra Flame Tree']; 'Illawarra Flame Tree' is the one the councils use most (2 trees; City of Port Phillip trees, common: 'Illawarra Flame Tree')",
-    "form": "conical: the list's F_Shape 'Pyramidal' (rules.json cos_list.forms): City of Sydney Tree Species List (City of Sydney, CC BY-SA 4.0), layer City_of_Sydney_Tree_Species_List_June23, data last edited 29 May 2025: OBJECTID_1 129 Brachychiton acerifolius, F_Shape 'Pyramidal'",
+    "form": "oval: the list's F_Shape 'Pyramidal', oval for a broadleaf (Malvaceae) (rules.json cos_list.forms): City of Sydney Tree Species List (City of Sydney, CC BY-SA 4.0), layer City_of_Sydney_Tree_Species_List_June23, data last edited 29 May 2025: OBJECTID_1 129 Brachychiton acerifolius, F_Shape 'Pyramidal'",
     "evergreen": "Left null: the sources do not settle it (deciduous 1, evergreen 0, from 1 source(s) for deciduous). Deciduous: AusTraits 8.0.0, leaf_phenology of Brachychiton acerifolius: deciduous (3); semi_deciduous (1) (n_records 3; dataset_id Kooyman_2011; RadfordSmith_2024; Wenk_2025)",
     "flower": "Months Jan, Oct, Nov, Dec: iNaturalist observations histogram (https://api.inaturalist.org/v1/observations/histogram?taxon_id=122300&place_id=6825%2C7830%2C12986&interval=month_of_year&date_field=observed&verifiable=any&term_id=12&term_value_id=13, fetched 2026-12-05): annotated Flowers, New South Wales, Victoria and the ACT, observations by month Jan 10 Feb 3 Mar 2 Apr 0 May 3 Jun 0 Jul 0 Aug 0 Sep 1 Oct 8 Nov 25 Dec 19; months whose count, smoothed 1-2-1 over the months either side, is at least 50% of the smoothed peak. Colour measured from photographs (photos.py, rules.json flower_photo): the per-channel median of 6 photographs' flower colour, each the mean of the commonest 30-degree window of hues among the lit, saturated pixels that are not leaf (windows centred on 3, 10, 359, 0, 9, 7 degrees): Wikimedia Commons 'Brachychiton acerifolius (Flame Tree) by jemasmith.jpg' (CC BY 2.0, Jan Smith, crop [0.45, 0, 1, 1]) #a72d26; Wikimedia Commons 'Brachychiton acerifolius (Flame Tree) (6768096595).jpg' (CC BY 2.0, Alex Proimos from Sydney, Australia) #b55349; Wikimedia Commons 'Starr-120413-4633-Brachychiton acerifolius-flowers-Piiholo-Maui (24508729204).jpg' (CC BY 3.0 us, Forest and Kim Starr, crop [0.4, 0, 1, 0.75]) #9f3130; Wikimedia Commons 'Starr-120413-4634-Brachychiton acerifolius-flowers-Piiholo-Maui (25046141231).jpg' (CC BY 3.0 us, Forest and Kim Starr, crop [0, 0.1, 0.75, 1]) #a5322e; Wikimedia Commons 'Brachychiton acerifolius 001- Flame Tree - by Tatters.jpg' (CC BY 2.0, Tatiana Gerus) #a54c42; Wikimedia Commons 'PikiWiki Israel 5074 brachychiton acerifolius.jpg' (CC BY 2.5, אבישי טייכר) #ae433b",
     "show": "Measured from photographs of the whole tree in flower (photos.py; rules.json show.photo): inside a crop to the crown, blossom is a pixel within 25° of the row's flower colour #a63b36 (hue 3°), outside hues 15–95° (olive leaf, bark, dry grass) and leaf a green one; the median share of blossom in blossom and leaf is 86% over 7 photographs, at least the 50% that 'mass' needs: Wikimedia Commons 'Flame Tree (Brachychiton acerifolius) in full flower (November 2024, Far North Queensland).jpg' (CC0, Bruceanthro) 100%; Wikimedia Commons 'Illawarra flame tree.jpg' (CC0, JaredMcKenzie) 100%; Wikimedia Commons 'Flame Trees on Mt Warning (Brachychiton acerifolius) 001 - by nblumhardt.jpg' (CC BY 2.0, Nicholas Blumhardt) 100%; Wikimedia Commons 'Starr-090702-2073-Brachychiton acerifolius-flowering habit-Hana-Maui (24672933050).jpg' (CC BY 3.0 us, Forest and Kim Starr) 2%; Wikimedia Commons 'Starr-120413-4630-Brachychiton acerifolius-flowering habit-Piiholo-Maui (25046134981).jpg' (CC BY 3.0 us, Forest and Kim Starr) 83%; Wikimedia Commons 'Starr-120413-4632-Brachychiton acerifolius-flowering habit-Piiholo-Maui (25046138141).jpg' (CC BY 3.0 us, Forest and Kim Starr) 83%; Wikimedia Commons 'SZ Shenzhen Futian Fuqiang Road red tree May 2025 R12S.jpg' (CC0, MnaidZ HGFOsme) 86%",
@@ -2270,7 +2270,7 @@
    "rank": "species",
    "name": "Liriodendron tulipifera",
    "common": "Tulip tree",
-   "form": "columnar",
+   "form": "oval",
    "evergreen": false,
    "bare": [
     6,
@@ -2303,7 +2303,7 @@
    "src": {
     "name": "APC by the ALA's name matching (api.ala.org.au/namematching): 'Liriodendron tulipifera' (City of Sydney) → Liriodendron tulipifera (exactMatch); WCVP 16 (ChecklistBank dataset 2232): Liriodendron tulipifera accepted. Accepted name as research-plants.md section 2.7 matched it",
     "common": "Wikidata Q158783 (Liriodendron tulipifera), taxon common names (P1843, en): ['Yellow poplar', 'Tulip tree', 'tulip poplar', 'tuliptree']; 'Tulip tree' is the one the councils use most (628 trees; City of Melbourne trees (com-trees), common_name: 'Tulip Tree')",
-    "form": "columnar: the list's F_Shape 'Conical/Columnar/Upright', columnar for a tree that is not a conifer (Magnoliaceae) (rules.json cos_list.forms): City of Sydney Tree Species List (City of Sydney, CC BY-SA 4.0), layer City_of_Sydney_Tree_Species_List_June23, data last edited 29 May 2025: OBJECTID_1 243 Liriodendron tulipifera, F_Shape 'Conical/Columnar/Upright'",
+    "form": "oval: the list's F_Shape 'Conical/Columnar/Upright', oval for a broadleaf (Magnoliaceae) (rules.json cos_list.forms): City of Sydney Tree Species List (City of Sydney, CC BY-SA 4.0), layer City_of_Sydney_Tree_Species_List_June23, data last edited 29 May 2025: OBJECTID_1 243 Liriodendron tulipifera, F_Shape 'Conical/Columnar/Upright'",
     "evergreen": "Deciduous (weight 2 to 0): Wikidata Q158783 (Liriodendron tulipifera), foliage type (P10906): deciduous plant; USFS Urban Tree Database (RDS-2016-0005), TS2_Regional_species_and_counts.csv: Liriodendron tulipifera tree type BDL",
     "bare": "The deciduous genera of this table pooled (Acer, Betula, Celtis, Fraxinus, Ginkgo, Gleditsia, Koelreuteria, Lagerstroemia, Liquidambar, Liriodendron, Malus, Melia, Pistacia, Platanus, Populus, Prunus, Pyrus, Quercus, Robinia, Tilia, Triadica, Ulmus, Zelkova), iNaturalist observations histogram (https://api.inaturalist.org/v1/observations/histogram?taxon_id=47727%2C49156%2C54858%2C54806%2C64355%2C48498%2C58322%2C68717%2C49661%2C53580%2C54500%2C48319%2C72301%2C49664%2C47566%2C47351%2C58736%2C47851%2C56089%2C54856%2C72408%2C53549%2C129056&place_id=6825%2C7830%2C12986&interval=month_of_year&date_field=observed&verifiable=any&term_id=36&term_value_id=40, fetched 2026-12-05): annotated Leaves: No Live Leaves, New South Wales, Victoria and the ACT, observations by month Jan 0 Feb 1 Mar 1 Apr 1 May 0 Jun 5 Jul 9 Aug 7 Sep 0 Oct 1 Nov 1 Dec 2; months whose count, smoothed 1-2-1 over the months either side, is at least half the smoothed peak. No source gives this tree its own months",
     "autumn": "Months Apr, May, Jun: The deciduous genera of this table pooled (Acer, Betula, Celtis, Fraxinus, Ginkgo, Gleditsia, Koelreuteria, Lagerstroemia, Liquidambar, Liriodendron, Malus, Melia, Pistacia, Platanus, Populus, Prunus, Pyrus, Quercus, Robinia, Tilia, Triadica, Ulmus, Zelkova), iNaturalist observations histogram (https://api.inaturalist.org/v1/observations/histogram?taxon_id=47727%2C49156%2C54858%2C54806%2C64355%2C48498%2C58322%2C68717%2C49661%2C53580%2C54500%2C48319%2C72301%2C49664%2C47566%2C47351%2C58736%2C47851%2C56089%2C54856%2C72408%2C53549%2C129056&place_id=6825%2C7830%2C12986&interval=month_of_year&date_field=observed&verifiable=any&term_id=36&term_value_id=39, fetched 2026-12-05): annotated Leaves: Colored Leaves, New South Wales, Victoria and the ACT, observations by month Jan 1 Feb 1 Mar 4 Apr 32 May 48 Jun 30 Jul 10 Aug 3 Sep 6 Oct 7 Nov 3 Dec 1; months whose count, smoothed 1-2-1 over the months either side, is at least half the smoothed peak; the cities apart by 0.5 months, so each has its own: iNaturalist observations histogram (https://api.inaturalist.org/v1/observations/histogram?taxon_id=47727%2C49156%2C54858%2C54806%2C64355%2C48498%2C58322%2C68717%2C49661%2C53580%2C54500%2C48319%2C72301%2C49664%2C47566%2C47351%2C58736%2C47851%2C56089%2C54856%2C72408%2C53549%2C129056&place_id=142327&interval=month_of_year&date_field=observed&verifiable=any&term_id=36&term_value_id=39, fetched 2026-12-05): the same, Sydney, observations by month Jan 0 Feb 0 Mar 0 Apr 3 May 6 Jun 13 Jul 1 Aug 0 Sep 0 Oct 1 Nov 0 Dec 0 → May, Jun; iNaturalist observations histogram (https://api.inaturalist.org/v1/observations/histogram?taxon_id=47727%2C49156%2C54858%2C54806%2C64355%2C48498%2C58322%2C68717%2C49661%2C53580%2C54500%2C48319%2C72301%2C49664%2C47566%2C47351%2C58736%2C47851%2C56089%2C54856%2C72408%2C53549%2C129056&place_id=7858&interval=month_of_year&date_field=observed&verifiable=any&term_id=36&term_value_id=39, fetched 2026-12-05): the same, Melbourne, observations by month Jan 0 Feb 1 Mar 1 Apr 16 May 20 Jun 6 Jul 5 Aug 2 Sep 1 Oct 4 Nov 1 Dec 1 → Apr, May, Jun. No source gives this species its own months. Colour Measured from photographs (photos.py): the median of 4 photographs' mean leaf colour, Wikimedia Commons '20161031Liriodendron tulipifera.jpg' (CC0, AnRo0002) #af9353; Wikimedia Commons '20131029Tulpenbaum Staden.jpg' (CC0, AnRo0002) #ad8c4f; Wikimedia Commons 'Cimetière de Bourg-la-Reine - Tulipier de Virginie (1).jpg' (CC0, YANN92340) #b7a334; Wikimedia Commons '20141023Liriodendron tulipifera1.jpg' (CC0, AnRo0002) #a98e41",
@@ -2601,7 +2601,7 @@
    "rank": "species",
    "name": "Backhousia citriodora",
    "common": "Lemon scented myrtle",
-   "form": "columnar",
+   "form": "oval",
    "evergreen": true,
    "bare": [],
    "flower": null,
@@ -2612,7 +2612,7 @@
    "src": {
     "name": "APC by the ALA's name matching (api.ala.org.au/namematching): 'Backhousia citriodora' (City of Sydney) → Backhousia citriodora (exactMatch); WCVP 16 (ChecklistBank dataset 2232): Backhousia citriodora accepted. Accepted name as research-plants.md section 2.7 matched it",
     "common": "City of Melbourne trees (com-trees), common_name: 'Lemon scented myrtle' on 261 of the inventories' 267 trees of this species, the commonest name",
-    "form": "columnar: the list's F_Shape 'Conical/Columnar/Upright', columnar for a tree that is not a conifer (Myrtaceae) (rules.json cos_list.forms): City of Sydney Tree Species List (City of Sydney, CC BY-SA 4.0), layer City_of_Sydney_Tree_Species_List_June23, data last edited 29 May 2025: OBJECTID_1 226 Backhousia citriodora, F_Shape 'Conical/Columnar/Upright'",
+    "form": "oval: the list's F_Shape 'Conical/Columnar/Upright', oval for a broadleaf (Myrtaceae) (rules.json cos_list.forms): City of Sydney Tree Species List (City of Sydney, CC BY-SA 4.0), layer City_of_Sydney_Tree_Species_List_June23, data last edited 29 May 2025: OBJECTID_1 226 Backhousia citriodora, F_Shape 'Conical/Columnar/Upright'",
     "evergreen": "Evergreen (weight 1 to 0): AusTraits 8.0.0, leaf_phenology of Backhousia citriodora: evergreen (1) (n_records 1; dataset_id Kooyman_2011)",
     "bare": "Empty: evergreen (see evergreen)",
     "height": "Median measured height of this species in the open inventories that measure it: 4.0 m over 204 City of Sydney trees (cos-trees, TreeHeight) and 0 City of Port Phillip trees (height, 2022). Typical as planted, not the largest"
@@ -3966,7 +3966,7 @@
    "rank": "species",
    "name": "Ceratopetalum gummiferum",
    "common": "New south wales christmas bush",
-   "form": "columnar",
+   "form": "oval",
    "evergreen": true,
    "bare": [],
    "flower": {
@@ -3984,7 +3984,7 @@
    "src": {
     "name": "APC by the ALA's name matching (api.ala.org.au/namematching): 'Ceratopetalum gummiferum' → Ceratopetalum gummiferum (exactMatch); WCVP 16 (ChecklistBank dataset 2232): Ceratopetalum gummiferum accepted. Accepted name as Sydney's bush tally gives it from BioNet's names through the Atlas of Living Australia (docs/natural-world/sydney-bush-taxa.csv: 3,544 ha) and the City of Sydney's tally gives it from the Atlas of Living Australia (docs/natural-world/sydney-tree-taxa.csv: 2 trees)",
     "common": "City of Melbourne trees (com-trees), common_name: 'New South Wales Christmas bush' on 13 of the inventories' 15 trees of this species, the commonest name",
-    "form": "columnar: the list's F_Shape 'Conical/Columnar/Upright', columnar for a tree that is not a conifer (Cunoniaceae) (rules.json cos_list.forms): City of Sydney Tree Species List (City of Sydney, CC BY-SA 4.0), layer City_of_Sydney_Tree_Species_List_June23, data last edited 29 May 2025: OBJECTID_1 184 Ceratopetalum gummiferum, F_Shape 'Conical/Columnar/Upright'",
+    "form": "oval: the list's F_Shape 'Conical/Columnar/Upright', oval for a broadleaf (Cunoniaceae) (rules.json cos_list.forms): City of Sydney Tree Species List (City of Sydney, CC BY-SA 4.0), layer City_of_Sydney_Tree_Species_List_June23, data last edited 29 May 2025: OBJECTID_1 184 Ceratopetalum gummiferum, F_Shape 'Conical/Columnar/Upright'",
     "evergreen": "Evergreen (weight 1 to 0): AusTraits 8.0.0, leaf_phenology of Ceratopetalum gummiferum: evergreen (1) (n_records 1; dataset_id Cunningham_1999)",
     "bare": "Empty: evergreen (see evergreen)",
     "flower": "Months Oct, Nov, Dec: iNaturalist observations histogram (https://api.inaturalist.org/v1/observations/histogram?taxon_id=184260&place_id=6825%2C7830%2C12986&interval=month_of_year&date_field=observed&verifiable=any&term_id=12&term_value_id=13, fetched 2026-12-05): annotated Flowers, New South Wales, Victoria and the ACT, observations by month Jan 16 Feb 1 Mar 3 Apr 2 May 0 Jun 0 Jul 0 Aug 1 Sep 4 Oct 31 Nov 46 Dec 40; months whose count, smoothed 1-2-1 over the months either side, is at least 50% of the smoothed peak. Colour class 'pink' → #e89bb6 (rules.json): AusTraits 8.0.0, flower_colour of Ceratopetalum gummiferum: pink (1) (n_records 1; dataset_id NHNSW_2014_2)",
@@ -4190,7 +4190,7 @@
    "rank": "species",
    "name": "Stenocarpus sinuatus",
    "common": "Firewheel tree",
-   "form": "columnar",
+   "form": "oval",
    "evergreen": true,
    "bare": [],
    "flower": {
@@ -4208,7 +4208,7 @@
    "src": {
     "name": "APC by the ALA's name matching (api.ala.org.au/namematching): 'Stenocarpus sinuatus' → Stenocarpus sinuatus (exactMatch); WCVP 16 (ChecklistBank dataset 2232): Stenocarpus sinuatus accepted. Accepted name as the City of Sydney's tally gives it from the Atlas of Living Australia (docs/natural-world/sydney-tree-taxa.csv: 159 trees)",
     "common": "Flora of Australia online, Stenocarpus sinuatus (https://profiles.ala.org.au/opus/foa/profile/b94b4d04-457a-4e4b-bcbb-20b2c512ca8f), Common Name: 'Firewheel Tree, Yiel-yiel'; 'Firewheel Tree' is the one the councils use most (370 trees; City of Melbourne trees (com-trees), common_name: 'Firewheel Tree')",
-    "form": "columnar: the list's F_Shape 'Conical/Columnar/Upright', columnar for a tree that is not a conifer (Proteaceae) (rules.json cos_list.forms): City of Sydney Tree Species List (City of Sydney, CC BY-SA 4.0), layer City_of_Sydney_Tree_Species_List_June23, data last edited 29 May 2025: OBJECTID_1 158 Stenocarpus sinuatus, F_Shape 'Conical/Columnar/Upright'",
+    "form": "oval: the list's F_Shape 'Conical/Columnar/Upright', oval for a broadleaf (Proteaceae) (rules.json cos_list.forms): City of Sydney Tree Species List (City of Sydney, CC BY-SA 4.0), layer City_of_Sydney_Tree_Species_List_June23, data last edited 29 May 2025: OBJECTID_1 158 Stenocarpus sinuatus, F_Shape 'Conical/Columnar/Upright'",
     "evergreen": "Evergreen (weight 1 to 0): AusTraits 8.0.0, leaf_phenology of Stenocarpus sinuatus: evergreen (3) (n_records 3; dataset_id ABRS_1981; Kooyman_2011; RadfordSmith_2024)",
     "bare": "Empty: evergreen (see evergreen)",
     "flower": "Months Mar, Apr, May: iNaturalist observations histogram (https://api.inaturalist.org/v1/observations/histogram?taxon_id=83360&place_id=6825%2C7830%2C12986&interval=month_of_year&date_field=observed&verifiable=any&term_id=12&term_value_id=13, fetched 2026-12-05): annotated Flowers, New South Wales, Victoria and the ACT, observations by month Jan 0 Feb 4 Mar 7 Apr 9 May 7 Jun 3 Jul 1 Aug 1 Sep 1 Oct 0 Nov 0 Dec 0; months whose count, smoothed 1-2-1 over the months either side, is at least 50% of the smoothed peak. Colour colour 'bright red' → #d8322b (rules.json flower palette; the first colour named): Flora of Australia online, Stenocarpus sinuatus (https://profiles.ala.org.au/opus/foa/profile/b94b4d04-457a-4e4b-bcbb-20b2c512ca8f), Description: 'Flowers 25–38 mm long, bright red, with a prominent, globular, yellowish limb in bud'",
@@ -4390,7 +4390,7 @@
    "rank": "species",
    "name": "Elaeocarpus eumundi",
    "common": "Quangdong",
-   "form": "columnar",
+   "form": "oval",
    "evergreen": true,
    "bare": [],
    "flower": {
@@ -4416,7 +4416,7 @@
    "src": {
     "name": "APC by the ALA's name matching (api.ala.org.au/namematching): 'Elaeocarpus eumundi' → Elaeocarpus eumundi (exactMatch); WCVP 16 (ChecklistBank dataset 2232): Elaeocarpus eumundi accepted. Accepted name as the City of Sydney's tally gives it from the Atlas of Living Australia (docs/natural-world/sydney-tree-taxa.csv: 129 trees)",
     "common": "City of Sydney trees (cos-trees), CommonName: 'Quangdong' on 109 of the inventories' 193 trees of this species, the commonest name",
-    "form": "columnar: the list's F_Shape 'Conical/Columnar/Upright', columnar for a tree that is not a conifer (Elaeocarpaceae) (rules.json cos_list.forms): City of Sydney Tree Species List (City of Sydney, CC BY-SA 4.0), layer City_of_Sydney_Tree_Species_List_June23, data last edited 29 May 2025: OBJECTID_1 34 Elaeocarpus eumundi, F_Shape 'Conical/Columnar/Upright'",
+    "form": "oval: the list's F_Shape 'Conical/Columnar/Upright', oval for a broadleaf (Elaeocarpaceae) (rules.json cos_list.forms): City of Sydney Tree Species List (City of Sydney, CC BY-SA 4.0), layer City_of_Sydney_Tree_Species_List_June23, data last edited 29 May 2025: OBJECTID_1 34 Elaeocarpus eumundi, F_Shape 'Conical/Columnar/Upright'",
     "evergreen": "Evergreen (weight 1 to 0): AusTraits 8.0.0, leaf_phenology of Elaeocarpus eumundi: evergreen (2) (n_records 2; dataset_id Kooyman_2011; RadfordSmith_2024)",
     "bare": "Empty: evergreen (see evergreen)",
     "flower": "Months Jan, Mar, Apr, May, Jun, Jul, Aug, Sep, Oct, Nov, Dec: AusTraits 8.0.0, flowering_time of Elaeocarpus eumundi: 'ynyyyyyyyyyy', the months at least half the records mark (n_records 2; dataset_id Cooper_2013; NHNSW_2014_2). Colour class 'white_cream' → #f4f1e8 (rules.json): AusTraits 8.0.0, flower_colour of Elaeocarpus eumundi: white_cream (1) (n_records 1; dataset_id NHNSW_2014_2)",
@@ -4762,7 +4762,7 @@
    "rank": "species",
    "name": "Hymenosporum flavum",
    "common": "Native frangipani",
-   "form": "columnar",
+   "form": "oval",
    "evergreen": true,
    "bare": [],
    "flower": {
@@ -4780,7 +4780,7 @@
    "src": {
     "name": "APC by the ALA's name matching (api.ala.org.au/namematching): 'Hymenosporum flavum' → Hymenosporum flavum (exactMatch); WCVP 16 (ChecklistBank dataset 2232): Hymenosporum flavum accepted. Accepted name as the City of Sydney's tally gives it from the Atlas of Living Australia (docs/natural-world/sydney-tree-taxa.csv: 75 trees)",
     "common": "Flora of Australia online, Hymenosporum flavum (https://profiles.ala.org.au/opus/foa/profile/0561a391-1686-46bd-993c-2648fdc975e0), Common Name: 'Native Frangipani.'; 'Native Frangipani' is the one the councils use most (6 trees; City of Port Phillip trees, common: 'Native Frangipani')",
-    "form": "columnar: the list's F_Shape 'Conical/Columnar/Upright', columnar for a tree that is not a conifer (Pittosporaceae) (rules.json cos_list.forms): City of Sydney Tree Species List (City of Sydney, CC BY-SA 4.0), layer City_of_Sydney_Tree_Species_List_June23, data last edited 29 May 2025: OBJECTID_1 227 Hymenosporum flavum, F_Shape 'Conical/Columnar/Upright'",
+    "form": "'narrow canopy' → oval (rules.json form words): Flora of Australia online, Hymenosporum flavum (https://profiles.ala.org.au/opus/foa/profile/0561a391-1686-46bd-993c-2648fdc975e0), Description: 'Small to medium tree to c. 22 m high and to 45 (–60) cm d.b.h., with a narrow canopy'",
     "evergreen": "Evergreen (weight 1 to 0): City of Sydney Tree Species List (City of Sydney, CC BY-SA 4.0), layer City_of_Sydney_Tree_Species_List_June23, data last edited 29 May 2025: OBJECTID_1 227 Hymenosporum flavum, Dormancy 'Evergreen'",
     "bare": "Empty: evergreen (see evergreen). It rests on the evergreen cell, which rests on the City of Sydney Tree Species List (City of Sydney, CC BY-SA 4.0)",
     "flower": "Months Sep, Oct, Nov: iNaturalist observations histogram (https://api.inaturalist.org/v1/observations/histogram?taxon_id=369895&place_id=6825%2C7830%2C12986&interval=month_of_year&date_field=observed&verifiable=any&term_id=12&term_value_id=13, fetched 2026-12-05): annotated Flowers, New South Wales, Victoria and the ACT, observations by month Jan 1 Feb 0 Mar 0 Apr 0 May 0 Jun 0 Jul 0 Aug 0 Sep 11 Oct 43 Nov 10 Dec 2; months whose count, smoothed 1-2-1 over the months either side, is at least 50% of the smoothed peak. Colour colour 'yellow' → #ebc934 (rules.json flower palette; the first colour named): Flora of Australia online, Hymenosporum flavum (https://profiles.ala.org.au/opus/foa/profile/0561a391-1686-46bd-993c-2648fdc975e0), Description: 'In the later female phase flowers the petals become yellow'",
@@ -5172,7 +5172,7 @@
    "rank": "genus",
    "name": "Backhousia",
    "common": null,
-   "form": "columnar",
+   "form": "oval",
    "evergreen": true,
    "bare": [],
    "flower": null,
@@ -5182,7 +5182,7 @@
    "foliage": null,
    "src": {
     "name": "Genus as the councils spell it, after rules.json genus_synonyms, or of the species row a spelling names: 205 City of Sydney trees (cos-trees) and 78 in Melbourne's ten council inventories (docs/natural-world/melbourne-tree-taxa.csv); a common genus, with at least 200 trees in the City of Sydney or the City of Melbourne, 2,000 in Melbourne's ten or 1,000 ha in Sydney's bush",
-    "form": "Its one species row has it: its species rows in this table (Backhousia citriodora) cover 96% of the genus's 283 trees in the City of Sydney and Melbourne's ten council inventories. From Backhousia citriodora: columnar: the list's F_Shape 'Conical/Columnar/Upright', columnar for a tree that is not a conifer (Myrtaceae) (rules.json cos_list.forms): City of Sydney Tree Species List (City of Sydney, CC BY-SA 4.0), layer City_of_Sydney_Tree_Species_List_June23, data last edited 29 May 2025: OBJECTID_1 226 Backhousia citriodora, F_Shape 'Conical/Columnar/Upright'",
+    "form": "Its one species row has it: its species rows in this table (Backhousia citriodora) cover 96% of the genus's 283 trees in the City of Sydney and Melbourne's ten council inventories. From Backhousia citriodora: oval: the list's F_Shape 'Conical/Columnar/Upright', oval for a broadleaf (Myrtaceae) (rules.json cos_list.forms): City of Sydney Tree Species List (City of Sydney, CC BY-SA 4.0), layer City_of_Sydney_Tree_Species_List_June23, data last edited 29 May 2025: OBJECTID_1 226 Backhousia citriodora, F_Shape 'Conical/Columnar/Upright'",
     "evergreen": "Its one species row has it: its species rows in this table (Backhousia citriodora) cover 96% of the genus's 283 trees in the City of Sydney and Melbourne's ten council inventories. From Backhousia citriodora: Evergreen (weight 1 to 0): AusTraits 8.0.0, leaf_phenology of Backhousia citriodora: evergreen (1) (n_records 1; dataset_id Kooyman_2011)",
     "height": "Median measured height of genus Backhousia in the open inventories that measure it: 4.0 m over 205 City of Sydney trees (cos-trees, TreeHeight) and 0 City of Port Phillip trees (height, 2022). Typical as planted, not the largest"
    }
@@ -5464,7 +5464,7 @@
    "rank": "genus",
    "name": "Ceratopetalum",
    "common": null,
-   "form": "columnar",
+   "form": "oval",
    "evergreen": true,
    "bare": [],
    "flower": {
@@ -5481,7 +5481,7 @@
    "foliage": null,
    "src": {
     "name": "Genus as the councils spell it, after rules.json genus_synonyms, or of the species row a spelling names: 2 City of Sydney trees (cos-trees) and 14 in Melbourne's ten council inventories (docs/natural-world/melbourne-tree-taxa.csv), and 4,880 ha in Sydney's bush tally (docs/natural-world/sydney-bush-taxa.csv); a common genus, with at least 200 trees in the City of Sydney or the City of Melbourne, 2,000 in Melbourne's ten or 1,000 ha in Sydney's bush",
-    "form": "Its one species row has it: its species rows in this table (Ceratopetalum gummiferum) cover 73% of its 4,880 ha in Sydney's bush tally. From Ceratopetalum gummiferum: columnar: the list's F_Shape 'Conical/Columnar/Upright', columnar for a tree that is not a conifer (Cunoniaceae) (rules.json cos_list.forms): City of Sydney Tree Species List (City of Sydney, CC BY-SA 4.0), layer City_of_Sydney_Tree_Species_List_June23, data last edited 29 May 2025: OBJECTID_1 184 Ceratopetalum gummiferum, F_Shape 'Conical/Columnar/Upright'",
+    "form": "Its one species row has it: its species rows in this table (Ceratopetalum gummiferum) cover 73% of its 4,880 ha in Sydney's bush tally. From Ceratopetalum gummiferum: oval: the list's F_Shape 'Conical/Columnar/Upright', oval for a broadleaf (Cunoniaceae) (rules.json cos_list.forms): City of Sydney Tree Species List (City of Sydney, CC BY-SA 4.0), layer City_of_Sydney_Tree_Species_List_June23, data last edited 29 May 2025: OBJECTID_1 184 Ceratopetalum gummiferum, F_Shape 'Conical/Columnar/Upright'",
     "evergreen": "Its one species row has it: its species rows in this table (Ceratopetalum gummiferum) cover 73% of its 4,880 ha in Sydney's bush tally. From Ceratopetalum gummiferum: Evergreen (weight 1 to 0): AusTraits 8.0.0, leaf_phenology of Ceratopetalum gummiferum: evergreen (1) (n_records 1; dataset_id Cunningham_1999)",
     "flower": "Its one species row has it: its species rows in this table (Ceratopetalum gummiferum) cover 73% of its 4,880 ha in Sydney's bush tally. From Ceratopetalum gummiferum: Months Oct, Nov, Dec: iNaturalist observations histogram (https://api.inaturalist.org/v1/observations/histogram?taxon_id=184260&place_id=6825%2C7830%2C12986&interval=month_of_year&date_field=observed&verifiable=any&term_id=12&term_value_id=13, fetched 2026-12-05): annotated Flowers, New South Wales, Victoria and the ACT, observations by month Jan 16 Feb 1 Mar 3 Apr 2 May 0 Jun 0 Jul 0 Aug 1 Sep 4 Oct 31 Nov 46 Dec 40; months whose count, smoothed 1-2-1 over the months either side, is at least 50% of the smoothed peak. Colour class 'pink' → #e89bb6 (rules.json): AusTraits 8.0.0, flower_colour of Ceratopetalum gummiferum: pink (1) (n_records 1; dataset_id NHNSW_2014_2)"
    }
@@ -5933,7 +5933,7 @@
    "rank": "genus",
    "name": "Hymenosporum",
    "common": "Hymenosporum",
-   "form": "columnar",
+   "form": "oval",
    "evergreen": true,
    "bare": [],
    "flower": {
@@ -5951,7 +5951,7 @@
    "src": {
     "name": "Genus as the councils spell it, after rules.json genus_synonyms, or of the species row a spelling names: 75 City of Sydney trees (cos-trees) and 697 in Melbourne's ten council inventories (docs/natural-world/melbourne-tree-taxa.csv); not a common genus (at least 200 trees in the City of Sydney or the City of Melbourne, 2,000 in Melbourne's ten or 1,000 ha in Sydney's bush), but a species of it has a row",
     "common": "Wikidata Q16389872 (Hymenosporum), taxon common name (P1843, en): 'Hymenosporum'",
-    "form": "Its one species row has it: its species rows in this table (Hymenosporum flavum) cover 100% of the genus's 772 trees in the City of Sydney and Melbourne's ten council inventories. From Hymenosporum flavum: columnar: the list's F_Shape 'Conical/Columnar/Upright', columnar for a tree that is not a conifer (Pittosporaceae) (rules.json cos_list.forms): City of Sydney Tree Species List (City of Sydney, CC BY-SA 4.0), layer City_of_Sydney_Tree_Species_List_June23, data last edited 29 May 2025: OBJECTID_1 227 Hymenosporum flavum, F_Shape 'Conical/Columnar/Upright'",
+    "form": "Its one species row has it: its species rows in this table (Hymenosporum flavum) cover 100% of the genus's 772 trees in the City of Sydney and Melbourne's ten council inventories. From Hymenosporum flavum: 'narrow canopy' → oval (rules.json form words): Flora of Australia online, Hymenosporum flavum (https://profiles.ala.org.au/opus/foa/profile/0561a391-1686-46bd-993c-2648fdc975e0), Description: 'Small to medium tree to c. 22 m high and to 45 (–60) cm d.b.h., with a narrow canopy'",
     "evergreen": "Its one species row has it: its species rows in this table (Hymenosporum flavum) cover 100% of the genus's 772 trees in the City of Sydney and Melbourne's ten council inventories. From Hymenosporum flavum: Evergreen (weight 1 to 0): City of Sydney Tree Species List (City of Sydney, CC BY-SA 4.0), layer City_of_Sydney_Tree_Species_List_June23, data last edited 29 May 2025: OBJECTID_1 227 Hymenosporum flavum, Dormancy 'Evergreen'",
     "flower": "Its one species row has it: its species rows in this table (Hymenosporum flavum) cover 100% of the genus's 772 trees in the City of Sydney and Melbourne's ten council inventories. From Hymenosporum flavum: Months Sep, Oct, Nov: iNaturalist observations histogram (https://api.inaturalist.org/v1/observations/histogram?taxon_id=369895&place_id=6825%2C7830%2C12986&interval=month_of_year&date_field=observed&verifiable=any&term_id=12&term_value_id=13, fetched 2026-12-05): annotated Flowers, New South Wales, Victoria and the ACT, observations by month Jan 1 Feb 0 Mar 0 Apr 0 May 0 Jun 0 Jul 0 Aug 0 Sep 11 Oct 43 Nov 10 Dec 2; months whose count, smoothed 1-2-1 over the months either side, is at least 50% of the smoothed peak. Colour colour 'yellow' → #ebc934 (rules.json flower palette; the first colour named): Flora of Australia online, Hymenosporum flavum (https://profiles.ala.org.au/opus/foa/profile/0561a391-1686-46bd-993c-2648fdc975e0), Description: 'In the later female phase flowers the petals become yellow'",
     "bark": "Its one species row has it: its species rows in this table (Hymenosporum flavum) cover 100% of the genus's 772 trees in the City of Sydney and Melbourne's ten council inventories. From Hymenosporum flavum: 'fissured, grey' → furrowed-grey (rules.json bark words): Flora of Australia online, Hymenosporum flavum (https://profiles.ala.org.au/opus/foa/profile/0561a391-1686-46bd-993c-2648fdc975e0), Description: 'Bark thickly fissured, dark grey.'",
@@ -6212,7 +6212,7 @@
    "rank": "genus",
    "name": "Liriodendron",
    "common": "Tuliptree",
-   "form": "columnar",
+   "form": "oval",
    "evergreen": false,
    "bare": [
     6,
@@ -6245,7 +6245,7 @@
    "src": {
     "name": "Genus as the councils spell it, after rules.json genus_synonyms, or of the species row a spelling names: 494 City of Sydney trees (cos-trees) and 240 in Melbourne's ten council inventories (docs/natural-world/melbourne-tree-taxa.csv); a common genus, with at least 200 trees in the City of Sydney or the City of Melbourne, 2,000 in Melbourne's ten or 1,000 ha in Sydney's bush",
     "common": "Wikidata Q157236 (Liriodendron), taxon common name (P1843, en): 'tuliptree'",
-    "form": "Its one species row has it: its species rows in this table (Liriodendron tulipifera) cover 99% of the genus's 734 trees in the City of Sydney and Melbourne's ten council inventories. From Liriodendron tulipifera: columnar: the list's F_Shape 'Conical/Columnar/Upright', columnar for a tree that is not a conifer (Magnoliaceae) (rules.json cos_list.forms): City of Sydney Tree Species List (City of Sydney, CC BY-SA 4.0), layer City_of_Sydney_Tree_Species_List_June23, data last edited 29 May 2025: OBJECTID_1 243 Liriodendron tulipifera, F_Shape 'Conical/Columnar/Upright'",
+    "form": "Its one species row has it: its species rows in this table (Liriodendron tulipifera) cover 99% of the genus's 734 trees in the City of Sydney and Melbourne's ten council inventories. From Liriodendron tulipifera: oval: the list's F_Shape 'Conical/Columnar/Upright', oval for a broadleaf (Magnoliaceae) (rules.json cos_list.forms): City of Sydney Tree Species List (City of Sydney, CC BY-SA 4.0), layer City_of_Sydney_Tree_Species_List_June23, data last edited 29 May 2025: OBJECTID_1 243 Liriodendron tulipifera, F_Shape 'Conical/Columnar/Upright'",
     "evergreen": "Its one species row has it: its species rows in this table (Liriodendron tulipifera) cover 99% of the genus's 734 trees in the City of Sydney and Melbourne's ten council inventories. From Liriodendron tulipifera: Deciduous (weight 2 to 0): Wikidata Q158783 (Liriodendron tulipifera), foliage type (P10906): deciduous plant; USFS Urban Tree Database (RDS-2016-0005), TS2_Regional_species_and_counts.csv: Liriodendron tulipifera tree type BDL",
     "bare": "Its one species row has it: its species rows in this table (Liriodendron tulipifera) cover 99% of the genus's 734 trees in the City of Sydney and Melbourne's ten council inventories. From Liriodendron tulipifera: The deciduous genera of this table pooled (Acer, Betula, Celtis, Fraxinus, Ginkgo, Gleditsia, Koelreuteria, Lagerstroemia, Liquidambar, Liriodendron, Malus, Melia, Pistacia, Platanus, Populus, Prunus, Pyrus, Quercus, Robinia, Tilia, Triadica, Ulmus, Zelkova), iNaturalist observations histogram (https://api.inaturalist.org/v1/observations/histogram?taxon_id=47727%2C49156%2C54858%2C54806%2C64355%2C48498%2C58322%2C68717%2C49661%2C53580%2C54500%2C48319%2C72301%2C49664%2C47566%2C47351%2C58736%2C47851%2C56089%2C54856%2C72408%2C53549%2C129056&place_id=6825%2C7830%2C12986&interval=month_of_year&date_field=observed&verifiable=any&term_id=36&term_value_id=40, fetched 2026-12-05): annotated Leaves: No Live Leaves, New South Wales, Victoria and the ACT, observations by month Jan 0 Feb 1 Mar 1 Apr 1 May 0 Jun 5 Jul 9 Aug 7 Sep 0 Oct 1 Nov 1 Dec 2; months whose count, smoothed 1-2-1 over the months either side, is at least half the smoothed peak. No source gives this tree its own months",
     "autumn": "Its one species row has it: its species rows in this table (Liriodendron tulipifera) cover 99% of the genus's 734 trees in the City of Sydney and Melbourne's ten council inventories. From Liriodendron tulipifera: Months Apr, May, Jun: The deciduous genera of this table pooled (Acer, Betula, Celtis, Fraxinus, Ginkgo, Gleditsia, Koelreuteria, Lagerstroemia, Liquidambar, Liriodendron, Malus, Melia, Pistacia, Platanus, Populus, Prunus, Pyrus, Quercus, Robinia, Tilia, Triadica, Ulmus, Zelkova), iNaturalist observations histogram (https://api.inaturalist.org/v1/observations/histogram?taxon_id=47727%2C49156%2C54858%2C54806%2C64355%2C48498%2C58322%2C68717%2C49661%2C53580%2C54500%2C48319%2C72301%2C49664%2C47566%2C47351%2C58736%2C47851%2C56089%2C54856%2C72408%2C53549%2C129056&place_id=6825%2C7830%2C12986&interval=month_of_year&date_field=observed&verifiable=any&term_id=36&term_value_id=39, fetched 2026-12-05): annotated Leaves: Colored Leaves, New South Wales, Victoria and the ACT, observations by month Jan 1 Feb 1 Mar 4 Apr 32 May 48 Jun 30 Jul 10 Aug 3 Sep 6 Oct 7 Nov 3 Dec 1; months whose count, smoothed 1-2-1 over the months either side, is at least half the smoothed peak; the cities apart by 0.5 months, so each has its own: iNaturalist observations histogram (https://api.inaturalist.org/v1/observations/histogram?taxon_id=47727%2C49156%2C54858%2C54806%2C64355%2C48498%2C58322%2C68717%2C49661%2C53580%2C54500%2C48319%2C72301%2C49664%2C47566%2C47351%2C58736%2C47851%2C56089%2C54856%2C72408%2C53549%2C129056&place_id=142327&interval=month_of_year&date_field=observed&verifiable=any&term_id=36&term_value_id=39, fetched 2026-12-05): the same, Sydney, observations by month Jan 0 Feb 0 Mar 0 Apr 3 May 6 Jun 13 Jul 1 Aug 0 Sep 0 Oct 1 Nov 0 Dec 0 → May, Jun; iNaturalist observations histogram (https://api.inaturalist.org/v1/observations/histogram?taxon_id=47727%2C49156%2C54858%2C54806%2C64355%2C48498%2C58322%2C68717%2C49661%2C53580%2C54500%2C48319%2C72301%2C49664%2C47566%2C47351%2C58736%2C47851%2C56089%2C54856%2C72408%2C53549%2C129056&place_id=7858&interval=month_of_year&date_field=observed&verifiable=any&term_id=36&term_value_id=39, fetched 2026-12-05): the same, Melbourne, observations by month Jan 0 Feb 1 Mar 1 Apr 16 May 20 Jun 6 Jul 5 Aug 2 Sep 1 Oct 4 Nov 1 Dec 1 → Apr, May, Jun. No source gives this species its own months. Colour Measured from photographs (photos.py): the median of 4 photographs' mean leaf colour, Wikimedia Commons '20161031Liriodendron tulipifera.jpg' (CC0, AnRo0002) #af9353; Wikimedia Commons '20131029Tulpenbaum Staden.jpg' (CC0, AnRo0002) #ad8c4f; Wikimedia Commons 'Cimetière de Bourg-la-Reine - Tulipier de Virginie (1).jpg' (CC0, YANN92340) #b7a334; Wikimedia Commons '20141023Liriodendron tulipifera1.jpg' (CC0, AnRo0002) #a98e41",
@@ -6853,7 +6853,7 @@
    "rank": "genus",
    "name": "Stenocarpus",
    "common": null,
-   "form": "columnar",
+   "form": "oval",
    "evergreen": true,
    "bare": [],
    "flower": {
@@ -6870,7 +6870,7 @@
    "foliage": "#9dad74",
    "src": {
     "name": "Genus as the councils spell it, after rules.json genus_synonyms, or of the species row a spelling names: 159 City of Sydney trees (cos-trees) and 286 in Melbourne's ten council inventories (docs/natural-world/melbourne-tree-taxa.csv); not a common genus (at least 200 trees in the City of Sydney or the City of Melbourne, 2,000 in Melbourne's ten or 1,000 ha in Sydney's bush), but a species of it has a row",
-    "form": "Its one species row has it: its species rows in this table (Stenocarpus sinuatus) cover 100% of the genus's 445 trees in the City of Sydney and Melbourne's ten council inventories. From Stenocarpus sinuatus: columnar: the list's F_Shape 'Conical/Columnar/Upright', columnar for a tree that is not a conifer (Proteaceae) (rules.json cos_list.forms): City of Sydney Tree Species List (City of Sydney, CC BY-SA 4.0), layer City_of_Sydney_Tree_Species_List_June23, data last edited 29 May 2025: OBJECTID_1 158 Stenocarpus sinuatus, F_Shape 'Conical/Columnar/Upright'",
+    "form": "Its one species row has it: its species rows in this table (Stenocarpus sinuatus) cover 100% of the genus's 445 trees in the City of Sydney and Melbourne's ten council inventories. From Stenocarpus sinuatus: oval: the list's F_Shape 'Conical/Columnar/Upright', oval for a broadleaf (Proteaceae) (rules.json cos_list.forms): City of Sydney Tree Species List (City of Sydney, CC BY-SA 4.0), layer City_of_Sydney_Tree_Species_List_June23, data last edited 29 May 2025: OBJECTID_1 158 Stenocarpus sinuatus, F_Shape 'Conical/Columnar/Upright'",
     "evergreen": "Its one species row has it: its species rows in this table (Stenocarpus sinuatus) cover 100% of the genus's 445 trees in the City of Sydney and Melbourne's ten council inventories. From Stenocarpus sinuatus: Evergreen (weight 1 to 0): AusTraits 8.0.0, leaf_phenology of Stenocarpus sinuatus: evergreen (3) (n_records 3; dataset_id ABRS_1981; Kooyman_2011; RadfordSmith_2024)",
     "flower": "Its one species row has it: its species rows in this table (Stenocarpus sinuatus) cover 100% of the genus's 445 trees in the City of Sydney and Melbourne's ten council inventories. From Stenocarpus sinuatus: Months Mar, Apr, May: iNaturalist observations histogram (https://api.inaturalist.org/v1/observations/histogram?taxon_id=83360&place_id=6825%2C7830%2C12986&interval=month_of_year&date_field=observed&verifiable=any&term_id=12&term_value_id=13, fetched 2026-12-05): annotated Flowers, New South Wales, Victoria and the ACT, observations by month Jan 0 Feb 4 Mar 7 Apr 9 May 7 Jun 3 Jul 1 Aug 1 Sep 1 Oct 0 Nov 0 Dec 0; months whose count, smoothed 1-2-1 over the months either side, is at least 50% of the smoothed peak. Colour colour 'bright red' → #d8322b (rules.json flower palette; the first colour named): Flora of Australia online, Stenocarpus sinuatus (https://profiles.ala.org.au/opus/foa/profile/b94b4d04-457a-4e4b-bcbb-20b2c512ca8f), Description: 'Flowers 25–38 mm long, bright red, with a prominent, globular, yellowish limb in bud'",
     "height": "Median measured height of genus Stenocarpus in the open inventories that measure it: 7.0 m over 159 City of Sydney trees (cos-trees, TreeHeight) and 14 City of Port Phillip trees (height, 2022). Typical as planted, not the largest",

@@ -31,7 +31,7 @@ photographs of crowns in daylight, and read the floras' leaf-colour words throug
       Sydney's, with their hectares and trees there.
     - `rules.json`: every mapping from a source's words to a value of the table: the form, bark and `show` words, the
       colour palettes, the thresholds, the pool of deciduous genera and the measurement of `show` from photographs.
-    - `cells.json`: the passages read by hand, 301 cells in 129 rows. Each is quoted, and `build.py` checks the quote against the cached text and
+    - `cells.json`: the passages read by hand, 302 cells in 129 rows. Each is quoted, and `build.py` checks the quote against the cached text and
       checks that a rule in `rules.json` maps its words to the value given.
     - `photos.json`: the photographs chosen, each looked at, with a crop to the crown where needed; those marked
       `"use": "show"` are of whole trees in flower, those marked `"use": "flower"` of a tree's flowers, and those
@@ -1128,10 +1128,16 @@ licence, CC BY-SA 4.0.
 | Vase | vase |
 | Weeping | weeping |
 | Palm | palm |
-| Pyramidal | conical |
-| Conical/Columnar/Upright | conical for the conifer families (Araucariaceae, Cupressaceae, Pinaceae, Podocarpaceae), columnar otherwise |
+| Pyramidal | conical for a conifer, oval for a broadleaf |
+| Conical/Columnar/Upright | conical for a conifer, oval for a broadleaf |
 | Irregular | none |
 
+- **Conifers and broadleaves.** In the contract `conical`, `tiered` and `columnar` are a conifer's cone and tiers and
+  a fastigiate column, and `oval` is the upright crown. So the list's narrow shapes, 'Pyramidal' and
+  'Conical/Columnar/Upright', give `conical` only to a conifer and `oval` to a broadleaf. A conifer, for this rule, is a
+  tree whose family the list gives as Araucariaceae, Cupressaceae, Pinaceae or Podocarpaceae; every other family is a
+  broadleaf. `conical`, `tiered` and `columnar` stay for conifers and for a tree whose flora calls it fastigiate or
+  columnar. (The first version of this pass made the broadleaves columnar; see "Corrected after T drew the forms".)
 - **Form.** The list gives a form only where the floras' passages and the rule for gums (`form_by_genus`) give none.
   Where both give one and they differ, the table keeps the flora's or the rule's, and the report lists the difference.
 - **Evergreen.** `Dormancy` is a vote of weight 1, like Wikidata's foliage type or the Urban Tree Database's tree type.
@@ -1168,26 +1174,26 @@ By trees, through a taxon's own row or else its genus row, as the fourth pass co
 - **Form is no longer the City of Sydney's weakest column.** The list was written for the City's own street trees, and
   so gives a form to the exotic and Queensland street trees that Flora of Australia does not describe. Examples are the
   London plane, jacaranda, liquidambar, brush box and Hill's weeping fig.
-- **Species rows filled (59).**
+- **Species rows filled (58).**
   - round (27): *Platanus × hispanica*, *Acacia melanoxylon*, *Lophostemon confertus*, *Tristaniopsis laurina*,
     *Platanus orientalis*, *Brachychiton populneus*, *Allocasuarina littoralis*, *Cupaniopsis anacardioides*, *Fraxinus
     griffithii*, *F. pennsylvanica*, *Koelreuteria paniculata*, *Magnolia grandiflora*, *Glochidion ferdinandi*,
     *Syzygium smithii*, *Fraxinus angustifolia*, *Olea europaea*, *Gleditsia triacanthos*, *Syzygium luehmannii*,
     *S. paniculatum*, *Brachychiton discolor*, *Buckinghamia celsissima*, *Melaleuca bracteata*, *Acer buergerianum*,
     *Koelreuteria bipinnata*, *Acacia binervia*, *A. decurrens*, *Hibiscus tiliaceus*;
-  - oval (12): *Casuarina cunninghamiana*, *Banksia integrifolia*, *Pyrus calleryana*, *Melaleuca quinquenervia*,
+  - oval (18): *Casuarina cunninghamiana*, *Banksia integrifolia*, *Pyrus calleryana*, *Melaleuca quinquenervia*,
     *Callistemon viminalis*, *Flindersia australis*, *Triadica sebifera*, *Populus simonii*, *Callistemon salignus*,
-    *Syncarpia glomulifera*, *Harpullia pendula*, *Castanospermum australe*;
+    *Syncarpia glomulifera*, *Harpullia pendula*, *Castanospermum australe*, and the six broadleaves the list calls
+    narrow: *Brachychiton acerifolius* (Pyramidal), *Liriodendron tulipifera*, *Backhousia citriodora*, *Ceratopetalum
+    gummiferum*, *Stenocarpus sinuatus* and *Elaeocarpus eumundi* (Conical/Columnar/Upright);
   - spreading (8): *Quercus palustris*, *Zelkova serrata*, *Ficus microcarpa*, *Jacaranda mimosifolia*, *Liquidambar
     styraciflua*, *Harpephyllum caffrum*, *Populus deltoides*, *Ficus obliqua*;
-  - columnar (6): *Liriodendron tulipifera*, *Backhousia citriodora*, *Ceratopetalum gummiferum*, *Stenocarpus
-    sinuatus*, *Elaeocarpus eumundi*, *Hymenosporum flavum*;
-  - conical (3): *Brachychiton acerifolius* (Pyramidal), *Agathis robusta*, *Araucaria cunninghamii*;
+  - conical (2), both conifers (Araucariaceae): *Agathis robusta*, *Araucaria cunninghamii*;
   - vase (2): *Robinia pseudoacacia*, *Libidibia ferrea*;
   - open (1): *Casuarina glauca*.
-- **Genus rows filled (29).** Each takes the form its species rows share, as before: Backhousia, Ceratopetalum,
-  Hymenosporum, Liriodendron and Stenocarpus columnar; Agathis conical; Castanospermum, Flindersia, Harpullia, Syncarpia
-  and Triadica oval; Buckinghamia, Cupaniopsis, Gleditsia, Glochidion, Koelreuteria, Lophostemon, Magnolia, Olea,
+- **Genus rows filled (29).** Each takes the form its species rows share, as before: Agathis conical; Backhousia,
+  Castanospermum, Ceratopetalum, Flindersia, Harpullia, Hymenosporum, Liriodendron, Stenocarpus, Syncarpia and Triadica
+  oval; Buckinghamia, Cupaniopsis, Gleditsia, Glochidion, Koelreuteria, Lophostemon, Magnolia, Olea,
   Platanus and Tristaniopsis round; Ficus, Harpephyllum, Jacaranda, Liquidambar, Quercus and Zelkova spreading;
   Libidibia and Robinia vase.
 - **Still without a form: 17 species**, none of them on the list: *Acacia implexa*, *Melia azedarach*, *Acer ×
@@ -1207,7 +1213,7 @@ By trees, through a taxon's own row or else its genus row, as the fourth pass co
 
 ### Where the list and the table disagree, and what was kept
 
-The table keeps its own value in every case. Where the list and the table both give a form, they agree for 31 rows and
+The table keeps its own value in every case. Where the list and the table both give a form, they agree for 32 rows and
 differ for 15:
 
 | Row | Table (from) | List |
@@ -1234,7 +1240,8 @@ differ for 15:
   asked whether *Angophora costata* should be `open`. The list now says so too, for both.
 - **The six shrubs.** These are small trees planted in streets, which the floras describe as shrubs. The list gives
   them a crown ('Rounded' for five, 'Conical/Columnar/Upright' for the blueberry ash). That supports the doubt already
-  under form, that `shrub` may draw them too low. Changing them is a call for T or the orchestrating session. The rule
+  under form, that `shrub` may draw them too low. (The blueberry ash's
+  'Conical/Columnar/Upright' would now read as `oval`, a broadleaf's upright crown.) Changing them is a call for T or the orchestrating session. The rule
   was to keep the flora's value.
 
 For `evergreen`, the list agrees with 91 species rows and 48 planted species with no row. It differs for 2 rows and 3
@@ -1254,14 +1261,43 @@ flame tree drops its leaves before it flowers in late spring, not in winter. Cou
 would have given it June to August, which is wrong for it. A `bare` of its own would need months that no allowed
 source gives.
 
+### Corrected after T drew the forms
+
+The first version of this pass (4b9da03) read 'Conical/Columnar/Upright' as `columnar` and 'Pyramidal' as `conical`
+for every tree that is not a conifer. When T drew the forms, seven broadleaves came out shaped like conifers: the
+Illawarra flame tree as a cone, the NSW Christmas bush as a column across its many trees in Sydney's bush, and the
+other street trees as columns. The orchestrating session decided that a broadleaf takes no conifer's form from this
+list, and the rule above now makes them `oval`. These rows moved:
+
+| Row | Was | Now | From |
+|---|---|---|---|
+| Brachychiton acerifolius | conical | oval | the list's 'Pyramidal', a broadleaf (Malvaceae) |
+| Ceratopetalum gummiferum | columnar | oval | 'Conical/Columnar/Upright', a broadleaf (Cunoniaceae) |
+| Stenocarpus sinuatus | columnar | oval | 'Conical/Columnar/Upright', a broadleaf (Proteaceae) |
+| Liriodendron tulipifera | columnar | oval | 'Conical/Columnar/Upright', a broadleaf (Magnoliaceae) |
+| Backhousia citriodora | columnar | oval | 'Conical/Columnar/Upright', a broadleaf (Myrtaceae) |
+| Elaeocarpus eumundi | columnar | oval | 'Conical/Columnar/Upright', a broadleaf (Elaeocarpaceae) |
+| Hymenosporum flavum | columnar | oval | Flora of Australia: "with a narrow canopy" (a new `form_rules` word, below) |
+| genus Backhousia, Ceratopetalum, Hymenosporum, Liriodendron, Stenocarpus | columnar | oval | their one species row |
+
+- **Where a flora speaks, the flora.** Of the seven, only the native frangipani has a flora passage that describes its
+  crown: Flora of Australia's "Small to medium tree to c. 22 m high … with a narrow canopy". A narrow canopy is an
+  upright crown, so `rules.json` `form_rules` now maps 'narrow canopy' to `oval`, and `cells.json` quotes the passage.
+  Its form rests on the flora now, not the list, and the list's word counts among the agreements.
+- **No flora for the others.** The cached floras have no page for the Illawarra flame tree, the NSW Christmas bush, the
+  tulip tree, the lemon-scented myrtle or the Eumundi quandong, and Flora of Australia's page for the firewheel tree
+  says only "Tree to 30 m tall". So no flora gives a truer word, such as the Christmas bush as a small tree or shrub in
+  the bush, or the flame tree's own crown. They stay `oval` from the list.
+- **The conifers keep the list's cone**: *Agathis robusta* and *Araucaria cunninghamii* (Araucariaceae) are `conical`.
+- **A test checks it.** A species row whose form is `conical`, `tiered` or `columnar` and comes from the list must name
+  a conifer family in its `src`, and the Illawarra flame tree and the Christmas bush are `oval`.
+- **Nothing else moved.** Compared with 4b9da03's table, only these twelve forms (and their `src`) changed.
+
 ### To look at by eye
 
-- **The columnar trees.** 'Conical/Columnar/Upright' joins three shapes. For a tree that is not a conifer the rule reads
-  it as `columnar`, the weakest step in the mapping. The six are the tulip tree, lemon myrtle, NSW Christmas bush,
-  firewheel tree, Eumundi quandong and native frangipani. The tulip tree in particular is broadly conical rather than
-  narrow.
-- **Round and oval.** The list's commonest words ('Rounded' 102, 'Oval' 46) now give 39 species rows. If the page
-  draws them alike, the street will look more uniform than it did when they were null.
+- **Round and oval.** The list's commonest words ('Rounded' 102, 'Oval' 46), with the narrow shapes of six
+  broadleaves, now give 45 species rows. If the page draws them alike, the street will look more uniform than it did
+  when they were null.
 
 ### What changed in the scripts
 
@@ -1276,6 +1312,13 @@ source gives.
   - the report has a section for the list, with every row it filled, every disagreement and what was kept.
 - `rules.json`: `cos_list` (the mapping above), the list among `sources`, and the list taken out of `forbidden_sources`.
 - `tests/trait-table.test.ts`: the list is no longer forbidden, and one new test checks its cells (21 tests).
+- After T drew the forms:
+  - `rules.json`: the narrow shapes give a conifer `conical` and a broadleaf `oval`, and `form_rules` maps 'narrow
+    canopy' to `oval`;
+  - `build.py`: `cos_form` chooses between them by the family, and the `src` says which ("oval for a broadleaf
+    (Malvaceae)");
+  - `cells.json`: the native frangipani's "with a narrow canopy" (Flora of Australia);
+  - the list's test checks that only a conifer takes a narrow form from the list.
 - `DATA_LICENSES.md`: the list is credited, and the cells resting on it are said to be CC BY-SA 4.0.
 
 ## Column by column
@@ -1318,8 +1361,8 @@ describes the 22 species and 9 genera it added, and "Fourth pass" the 53 species
 - **The City of Sydney's species list.** Since the sixth pass, a row that neither gives a form takes the list's
   `F_Shape`, through `rules.json` `cos_list.forms` (59 species). Where the list and a flora or the gum rule both give one
   and differ (15 rows), the table keeps the flora's or the rule's (see "Sixth pass").
-- **Sources.** 59 species from the list, 37 from the rule for gums, and 40 from a flora's habit sentence.
-- **Values.** open 38, round 29, spreading 23, oval 12, shrub 11, columnar 7, palm 6, weeping 5, conical 3, vase 2.
+- **Sources.** 58 species from the list, 37 from the rule for gums, and 41 from a flora's habit sentence.
+- **Values.** open 38, round 29, spreading 23, oval 19, shrub 11, palm 6, weeping 5, conical 2, vase 2, columnar 1.
 - **Shrub is my rule.** It applies only when the habit sentence names a shrub first ("Shrub or small tree") and the usual
   maximum is 10 m or less. That covers Bursaria spinosa, Acacia pycnantha, Myoporum insulare, Elaeocarpus reticulatus,
   Melaleuca linariifolia and M. styphelioides. Banksia marginata fails it and is left null. Glochidion ferdinandi
@@ -1334,7 +1377,8 @@ describes the 22 species and 9 genera it added, and "Fourth pass" the 53 species
   - Angophora costata is `spreading`, from VicFlora's "crown spreading", where `open` would match the other gums. The
     list says 'Open'.
   - Ulmus procera is `round`.
-  - The six columnar trees from the list's 'Conical/Columnar/Upright' (see "Sixth pass").
+  - The seven broadleaves the list calls narrow are `oval`, a broadleaf's upright crown (see "Corrected after T drew
+    the forms" under "Sixth pass").
 
 ### evergreen, bare and semi: 145 species decided (112 evergreen, 33 deciduous), 71 genera; 2 species and 2 genera semi
 
@@ -1639,7 +1683,7 @@ its photographs are listed in each row's `src.foliage` and, for the commonest ta
    windows differ and the weighted means also differ by at least half a month, with at least 100 flowering annotations
    (flowers) or 15 colour annotations (autumn) in each city.
 5. **Pooled months.** Bare and autumn months come from pooled genera, not from each species, as described above.
-6. **Size.** The file is 798 KB, 97 KB gzipped, because `src` quotes its sources at length; the fifth pass's foliage
+6. **Size.** The file is 797 KB, 97 KB gzipped, because `src` quotes its sources at length; the fifth pass's foliage
    sources, which cite every photograph and the palette's own rows, added 111 KB, and the sixth pass's citations of the
    City of Sydney's list 41 KB. If the page should load less,
    a build step could strip `src` for the client; that is T's call.
@@ -1678,7 +1722,8 @@ this table. The rule is unchanged: `autumn_city_min` in `rules.json` is 15 annot
   rows", from a diff against 779b3a1's.
 - **The sixth pass** was compared with fa22ff9's table for every row: 88 forms, 14 evergreens and 2 rows' bare months
   were filled, and no value was lost or changed. Every other change is a `src` that now names the list: 7 evergreen rows'
-  empty `bare`, one `autumn`, and 3 genus rows' `evergreen`.
+  empty `bare`, one `autumn`, and 3 genus rows' `evergreen`. The correction after T drew the forms was compared with
+  4b9da03's table: the seven species and five genus forms in "Corrected after T drew the forms" moved, and nothing else.
 - **Problems.** `build.py --report` lists none for the committed table.
 
 ## Not checked; to look at by eye

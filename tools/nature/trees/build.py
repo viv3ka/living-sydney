@@ -1407,8 +1407,9 @@ def cos_cite(k, field, use):
 
 
 def cos_form(k):
-    """The contract's form for the list's F_Shape (rules.json cos_list.forms, written once): 'Conical/Columnar/Upright' is
-    conical for the conifer families, else columnar; 'Irregular' gives none."""
+    """The contract's form for the list's F_Shape (rules.json cos_list.forms, written once): its narrow shapes ('Pyramidal',
+    'Conical/Columnar/Upright') are conical for a conifer (a family of cos_list.conifer_families) and oval for a broadleaf;
+    'Irregular' gives none."""
     v, use = cos_value(k, "shape")
     if not v: return None, None, None
     m = RULES["cos_list"]["forms"].get(v, "missing")
@@ -1418,8 +1419,8 @@ def cos_form(k):
     if isinstance(m, dict):
         fam = ", ".join(sorted({e["family"] for e in use if e["family"]})) or "no family given"
         con = any(e["family"] in RULES["cos_list"]["conifer_families"] for e in use)
-        m = m["conifer" if con else "other"]
-        why = f", {m} for {'a conifer' if con else 'a tree that is not a conifer'} ({fam})"
+        m = m["conifer" if con else "broadleaf"]
+        why = f", {m} for {'a conifer' if con else 'a broadleaf'} ({fam})"
     if not m: return None, None, v
     return m, f"{m}: the list's F_Shape '{v}'{why} (rules.json cos_list.forms): " + cos_cite(k, "shape", use), v
 
