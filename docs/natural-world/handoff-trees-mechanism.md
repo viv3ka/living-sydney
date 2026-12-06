@@ -1667,6 +1667,43 @@ four columns: cones and columns, oval now, and the two experiments. Within 350 m
 23 tulip trees, 15 firewheel trees, 9 Eumundi quandongs and 5 lemon-scented myrtles, and no Christmas bush; of Lane Cove's,
 37 Christmas bushes (median 13.2 m), 3 coachwoods and 2 flame trees.
 
+## No more dots, and Viveka's verdict on the street trees' forms (6 December 2026)
+
+Viveka, on `forms-street-trees.jpg` (eight street trees before the City of Sydney list's forms and after): "The after
+trees are mostly better, except for the Hills fig, Illawarra flame three and NSW Christmas bush - for those three the
+Before is better. Also, the spotty texture as shown on Christmas Bush and Water gum is no good - eliminate it altogether."
+
+**The dots are gone** (`a1d6b8f`). A crown in flower whose blossom is not a `mass` drew round dots of its flower's colour
+up close and an even tint from afar. It now takes the tint at every distance: its colour moved `BLOSSOM.some.far` (a
+tenth) of the way toward the flower's as the eye sees it. Up close a crown is a little lighter or pinker than its leaves
+and has no pattern; from afar it is as it was. `BLOSSOM` loses `some.near` and `dot`, the shader its `FLECK` grid; the test
+now holds the even tint and that no dots are drawn. All 217 tests pass. A `mass` (a jacaranda, a flame tree in flower) is
+unchanged: the flower's colour over the whole crown, which up close at part bloom leaves square patches of leaf among the
+flowers. They are not dots, but if Viveka reads them as the same spottiness, the mass can take its far blend at every
+distance too, a one-line change.
+
+**The three forms.** Before the list all three drew `oval`, the page's default for an evergreen row. The flame tree and
+the Christmas bush are `oval` again since S's `dbfab69`. Hill's fig (`ficus-microcarpa`) is still `spreading`, from the
+list's F_Shape 'Spreading' for *Ficus microcarpa* 'Hillii'; S's rules have no way to set one species' form against the
+list, so that change belongs in S's table (an override with her verdict as its source). It is not made here. The
+street-tree sheet draws the fig `oval` in a scratch build only, to show the three as she chose them.
+
+**Sheets**, in the notes folder's `trees-look-grown/` and in `docs/natural-world/sheets/trees-grown/` (untracked):
+`street-trees-now.jpg` (the eight street trees before the list's forms, after, and now: no dots, the three oval, the fig
+in scratch); `nodots-melbourne.jpg` (Royal Park at 220 m and its gums at 160 m, Queen Victoria Gardens at 300 m),
+`nodots-sydney.jpg` (Hyde Park, Lane Cove, Ku-ring-gai), each with dots at `2156930` beside without at `a1d6b8f`;
+`nodots-lanecove-crops.jpg` and `nodots-royal-crops.jpg`, the patches that changed most, enlarged.
+
+**Found while rendering, not yet understood: near trees missing in the Blue Mountains.** The same view (-81700,-15300,
+160 m, tilt 35; ground about 600 m up) rendered from the same build sometimes leaves out a few of the trees nearest the
+eye while their shadows stay; it happened in 3 of 11 runs (`sc-syd-oval2`, `diag4`, `diag11`/`diag12` matching it, in the
+scratch folder `shape/`). Every run had all tiles loaded, 600 trees drawn whole, the same four source tiles and the same
+radius to a tenth of a metre; the eye's height differed by a metre between runs and the parts' counts by one or two trees.
+Views nearer sea level (Hyde Park, Lane Cove) repeat to within 2,000 pixels. Two leads: the tile's visibility test is a
+sphere at 60 m (`tiles.ts`, `sph.center.set(cx, 60, cz)`, radius 800), which leaves a high tile's corners outside it, and
+shadow casters are gathered apart from what is drawn. It predates today's change; the Blue Mountains view is left off the
+dots sheets until it is found.
+
 ## Where the contract bends, and why
 
 1. **Two additions to the bytes the contract left to T.** `c` keeps each tree's crown width, which `TREES` already hands
