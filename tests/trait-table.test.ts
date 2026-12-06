@@ -12,6 +12,9 @@ type Row = {
   src: Record<string, string>;
 };
 const T = JSON.parse(readFileSync(`${ROOT}shared/nature/trees.json`, 'utf8')) as { forms: string[]; barks: string[]; rows: Row[] };
+const RULES = JSON.parse(readFileSync(`${ROOT}tools/nature/trees/rules.json`, 'utf8')) as {
+  form_verdicts: { rows: Record<string, { form: string }> };
+};
 
 const FORMS = ['round', 'oval', 'columnar', 'conical', 'tiered', 'spreading', 'vase', 'weeping', 'open', 'palm', 'shrub'];
 const BARKS = ['smooth-white', 'smooth-grey', 'smooth-salmon', 'mottled', 'fibrous', 'stringy', 'ironbark', 'papery',
@@ -231,6 +234,20 @@ describe('the tree trait table', () => {
     expect(T.rows.find((r) => r.key === 'brachychiton-acerifolius')?.form).toBe('oval');
     expect(T.rows.find((r) => r.key === 'ceratopetalum-gummiferum')?.form).toBe('oval');
     expect(T.rows.find((r) => r.key === 'eucalyptus-camaldulensis')?.src.form).not.toMatch(/Tree Species List/);
+  });
+  it('sets a form by her verdict only for the rows rules.json form_verdicts names, and moves no genus row with it', () => {
+    const verdicts = Object.keys(RULES.form_verdicts.rows);
+    expect(verdicts).toEqual(['ficus-microcarpa']);
+    for (const r of T.rows) {
+      const v = /^\w+: Viveka's verdict on the drawn trees \(rules\.json form_verdicts\), \d+ \w+ \d{4}, on .+ What the sources give, set aside: /;
+      if (verdicts.includes(r.key)) {
+        expect(r.form, r.key).toBe(RULES.form_verdicts.rows[r.key].form);
+        expect(r.src.form, r.key).toMatch(v);
+      } else expect(r.src.form ?? '', r.key).not.toMatch(v);
+    }
+    // Hill's fig is oval; the figs as a genus stay spreading, as their sources give them
+    expect(T.rows.find((r) => r.key === 'ficus-microcarpa')?.form).toBe('oval');
+    expect(T.rows.find((r) => r.key === 'ficus' && r.rank === 'genus')?.form).toBe('spreading');
   });
   it('draws on no forbidden source', () => {
     for (const r of T.rows) for (const [c, s] of Object.entries(r.src)) for (const f of FORBIDDEN) expect(s, `${r.key}.${c}`).not.toMatch(f);
