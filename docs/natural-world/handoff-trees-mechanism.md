@@ -1600,12 +1600,12 @@ page's dark default `#5d7040`, is now measured, `#869662` (hue 78°, saturation 
 planes are lighter and yellower.
 
 **A concern for Viveka's eye.** `conical` and `columnar` were drawn for conifers and narrow street trees: a leader to
-the top with whorls of short branches, and a column of stacked clumps. The list puts eight broadleaves in them
-(rules.json `cos_list`: Pyramidal to `conical`, and Conical, Columnar or Upright to `columnar` for any tree not a
+the top with whorls of short branches, and a column of stacked clumps. The list puts seven broadleaf species in
+them (rules.json `cos_list`: Pyramidal to `conical`, and Conical, Columnar or Upright to `columnar` for any tree not a
 conifer): the Illawarra flame tree, now a tiered cone like a fir; the NSW Christmas bush, now a topiary column across
-288,000 trees of Sydney's bush; and the firewheel tree, the tulip tree, the lemon-scented myrtle, the native frangipani,
-the quandong and (as `conical`) the Queensland kauri, a conifer, which suits it. The hoop pine went from the genus's
-`tiered` to `conical`. Either the list's words for a broadleaf could map to a narrow broadleaf habit (an `oval` drawn
+288,000 trees of Sydney's bush; and, as columns, the firewheel tree, the tulip tree, the lemon-scented myrtle, the
+native frangipani and the Eumundi quandong. Two conifers became `conical` too, which suits them: the Queensland kauri,
+and the hoop pine, from its genus's `tiered`. Either the list's words for a broadleaf could map to a narrow broadleaf habit (an `oval` drawn
 narrow, say), which is S's mapping and a new habit here, or Viveka may judge the drawing acceptable; it is her call on
 the look, and nothing is changed for it yet. `forms-street-trees.jpg` shows eight of them before and after.
 
