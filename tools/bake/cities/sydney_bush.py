@@ -19,7 +19,9 @@ source a community, in the table's order; `TREE_POOLS(geo, bounds)` gives the co
 
   python tools/bake/cities/sydney_bush.py fetch .geo/sydney    fetch what is missing (about 110 + 20 requests, once)
   python tools/bake/cities/sydney_bush.py grid .geo/sydney     trace the cached polygons onto the grid
-  python tools/bake/cities/sydney_bush.py build .geo/sydney    the pools table, names.csv's new rows and the tally
+  python tools/bake/cities/sydney_bush.py fetch-strata .geo/sydney   BioNet's strata and descriptions and AusTraits (28 requests)
+  python tools/bake/cities/sydney_bush.py build .geo/sydney    the pools table, names.csv's new rows, the strata and the tally
+  python tools/bake/cities/sydney_bush.py strata .geo/sydney   the strata alone, into the table as it stands, and what they give
   python tools/bake/cities/sydney_bush.py pools .geo/sydney    what TREE_POOLS gives for the whole map, and how long it takes
 
 Requests carry a generic client name and nothing else; one at a time, a second apart at least.
@@ -193,6 +195,35 @@ def fetch_bionet(misc, get=None, batch=8):
         print(f'bionet species: {len(rows)} records for {len(names)} names, {nb:,} bytes', flush=True)
         _write(path + '.part', dict(fetched=time.strftime('%Y-%m-%d'), bytes=nb, rows=rows))
         os.replace(path + '.part', path)
+    return get.n - n0, get.bytes - b0
+
+
+ST_FIELDS = ('PCTID,PCTName,dominantStratum,emergentStratumSpeciesList,upperStratumSpeciesList,midStratumSpeciesList,'
+             'upper1HeightData,mid1HeightData')
+DESC_FIELDS = 'PCTID,PCTName,vegetationDescription'
+
+
+def fetch_strata(misc, get=None, batch=8):
+    """For each pooled tree's stratum: every one of BioNet's stratum records that names a species in an emergent, upper or
+    mid stratum, into misc/bionet/strata.json (only the types before 2022 have any; the map's have none), and the
+    description of every community the cached map holds, into misc/bionet/descriptions.json. Returns (requests, bytes)."""
+    d = os.path.join(misc, 'bionet'); os.makedirs(d, exist_ok=True)
+    get = get or Polite(); n0, b0 = get.n, get.bytes
+    path = os.path.join(d, 'strata.json')
+    if not os.path.exists(path):
+        rows, nb = odata(get, 'VegetationClassification_PCTStratumData', 'emergentStratumSpeciesList ne null or '
+                         'upperStratumSpeciesList ne null or midStratumSpeciesList ne null', ST_FIELDS)
+        print(f'bionet strata: {len(rows)} records, {nb:,} bytes', flush=True)
+        _write(path + '.part', dict(fetched=time.strftime('%Y-%m-%d'), bytes=nb, rows=rows)); os.replace(path + '.part', path)
+    path = os.path.join(d, 'descriptions.json')
+    if not os.path.exists(path):
+        pcts = [c['PCTID'] for c in _read(os.path.join(misc, 'svtm', 'communities.json'))['communities'] if c['PCTID'] > 0]
+        rows, nb = [], 0
+        for i in range(0, len(pcts), batch):
+            r, b = odata(get, 'VegetationClassification_PCTDefinition', ' or '.join(f'PCTID eq {p}' for p in pcts[i:i + batch]), DESC_FIELDS)
+            rows += r; nb += b
+        print(f'bionet descriptions: {len(rows)} communities, {nb:,} bytes', flush=True)
+        _write(path + '.part', dict(fetched=time.strftime('%Y-%m-%d'), bytes=nb, rows=rows)); os.replace(path + '.part', path)
     return get.n - n0, get.bytes - b0
 
 
@@ -380,9 +411,10 @@ def sources(table, council):
 
 
 def pools(table, first):
-    """The contract's pools, by number: [None, {src, taxa: [(name, common, weight)]}, …]; `first` is the source index of
-    pool 1."""
-    return [None] + [dict(src=first + i, taxa=[(t['name'], t['common'], t['weight']) for t in c['taxa']]) for i, c in enumerate(pooled(table))]
+    """The contract's pools, by number: [None, {src, taxa: [(name, common, weight, stratum)]}, …], the stratum ('canopy',
+    'small' or 'mangrove') left off an entry that has none; `first` is the source index of pool 1."""
+    return [None] + [dict(src=first + i, taxa=[(t['name'], t['common'], t['weight']) + ((t['stratum'],) if t.get('stratum') else ())
+                                               for t in c['taxa']]) for i, c in enumerate(pooled(table))]
 
 
 def window(box, cell, bounds, shape):
@@ -407,8 +439,9 @@ def TREE_POOLS(geo, bounds):
     cells (1/10,000 of a degree) and held to the map. `grid` is a 2-D uint16 numpy array of pool numbers, rows from north
     to south and columns from west to east, 0 where the map shows no native vegetation or a community with no trees;
     `pools[k]` is pool k's { src, taxa }, `src` an index into TREE_SOURCES and `taxa` a list of (accepted botanical name,
-    common name, weight), the weights summing to 1; `pools[0]` is None. Read from the cache (the traced grid) and the
-    table in the repository; the grid is traced first if it is not cached."""
+    common name, weight, stratum), the weights summing to 1 and the stratum 'canopy', 'small' or 'mangrove' (the table's
+    word for that taxon in that community: see "each pooled tree's stratum" below); `pools[0]` is None. Read from the
+    cache (the traced grid) and the table in the repository; the grid is traced first if it is not cached."""
     import numpy as np
     t = time.time()
     g, box, cell = load_grid(geo)
@@ -562,8 +595,8 @@ def build(geo):
                  bionet=dict(id=BIONET_ID, licence=LICENCE, fetched=gfj['fetched'],
                              modified=rights['records'].get('VegetationClassification_PCTGrowthForm', {}).get('dcterms_modified', '')),
                  cover=COVER, floor=FLOOR, least_trees=LEAST_TREES, palms=sorted(PALMS), communities=out)
-    with open(TABLE + '.part', 'w', encoding='utf-8') as fo: json.dump(table, fo, indent=1, ensure_ascii=False); fo.write('\n')
-    os.replace(TABLE + '.part', TABLE)
+    rows, info = add_strata(table, geo)
+    write_table(table); write_strata(rows)
     tally(table)
     return table
 
@@ -580,6 +613,242 @@ def tally(table, path=TALLY):
             r, k = row(name); w.writerow([name, cm[name], f'{ha[name]:.1f}', n[name], r, k])
 
 
+# ---- each pooled tree's stratum (python sydney_bush.py strata .geo/sydney)
+#
+# The tree contract lets a pool's entry carry a fourth word, its stratum: 'small' (drawn 3 to 10 m), 'mangrove' (2 to 10 m)
+# or 'canopy' (the bake's height for the land use), so that an understorey species does not stand in the canopy. BioNet
+# gives the map's communities no strata, so the word comes from what the sources say of the taxon, in this order:
+#
+#   decided    by hand, from the sources, for the doubtful taxa: tools/bake/trees/sydney-bush-strata-decided.csv, a row for
+#              every pool (where blank), for one community (its PCT id) or for a formation as the map names it; and, with
+#              the name '*', for every taxon of one community, where its description says its trees are mallees or low
+#   mangrove   by name
+#   habit      small where AusTraits records the taxon mostly as a mallee or a shrub, or its recorded heights average under
+#              SMALL_HEIGHT: a mallee heath's eucalypts are its upper stratum and stand 2 to 6 m
+#   strata     the types before 2022, whose stratum records list each stratum's species: small where a taxon is listed in a
+#              mid stratum more often than in an upper or emergent one, canopy otherwise
+#   described  for a taxon those lists never name, the descriptions of the communities it is pooled in: small where they
+#              put it in a mid stratum more often than in a canopy, canopy where they put it in a canopy
+#   shrub      small where BioNet gives the species Shrub as a secondary growth form
+#   tree       canopy where AusTraits records it mostly as a tree, or it is a eucalypt
+#
+# and no word, keeping the bake's height, where none of these speaks. tools/bake/trees/sydney-bush-strata.csv is the table,
+# a taxon a row, with the word, which step gave it and the tally behind it; the word is also written into each pool's
+# entries in sydney-bush.json, which TREE_POOLS reads.
+
+AUSTRAITS_RECORD = 'https://zenodo.org/api/records/24543275'     # AusTraits 8.0.0, CC BY 4.0, as tools/nature/trees/fetch.py reads it
+AUSTRAITS_FILE = 'austraits-8.0.0-observed-means.csv.gz'
+STRATA_CSV = os.path.join(HERE, '..', 'trees', 'sydney-bush-strata.csv')
+DECIDED_CSV = os.path.join(HERE, '..', 'trees', 'sydney-bush-strata-decided.csv')
+STRATA = ('canopy', 'small', 'mangrove')
+MANGROVES = {'Avicennia marina', 'Aegiceras corniculatum', 'Bruguiera gymnorhiza', 'Rhizophora stylosa', 'Excoecaria agallocha'}
+CANOPY_GENERA = {'Eucalyptus', 'Corymbia', 'Angophora'}
+SMALL_HEIGHT = 6.0     # metres: AusTraits' mean of a taxon's recorded heights under which it is a small tree wherever it stands
+# a stratum named in a description, nearest before a species in its sentence: the words the descriptions use
+STRATUM_WORDS = re.compile(r'sub-?\s?canopy|mid-?\s?stratum|mid-?\s?storey|smaller trees|small trees?|understorey|shrub canopy|'
+                           r'shrub (?:layer|stratum)|lower (?:shrub )?(?:layer|stratum)|ground (?:layer|cover|stratum)|tree canopy|'
+                           r'canopy|upper stratum|tallest strat\w*|overstorey|emergents?', re.I)
+
+
+def fetch_austraits(misc, get=None):
+    """AusTraits' observed means (one file, about 20 MB, its checksum checked against the record), into misc/austraits/.
+    Returns (requests, bytes)."""
+    import hashlib
+    d = os.path.join(misc, 'austraits'); path = os.path.join(d, AUSTRAITS_FILE)
+    if os.path.exists(path): return 0, 0
+    os.makedirs(d, exist_ok=True); get = get or Polite(); n0, b0 = get.n, get.bytes
+    rec, nb = get('GET', AUSTRAITS_RECORD)
+    f = next(f for f in rec['files'] if f['key'] == AUSTRAITS_FILE)
+    time.sleep(get.gap); r = get.s.get(f['links']['self'], timeout=600); r.raise_for_status()
+    get.n += 1; get.bytes += len(r.content); get.last = time.time()
+    if 'md5:' + hashlib.md5(r.content).hexdigest() != f['checksum']: raise IOError(f'{AUSTRAITS_FILE}: checksum differs from the record')
+    with open(path + '.part', 'wb') as fo: fo.write(r.content)
+    os.replace(path + '.part', path)
+    _write(os.path.join(d, 'record.json'), dict(fetched=time.strftime('%Y-%m-%d'), doi=rec.get('doi'), version=rec['metadata'].get('version'),
+                                                licence=(rec['metadata'].get('license') or {}).get('id'), file=AUSTRAITS_FILE, checksum=f['checksum']), indent=1)
+    return get.n - n0, get.bytes - b0
+
+
+def austraits_of(path, taxa):
+    """{taxon: {'forms': {growth form: records}, 'height': (mean, greatest, records)}} for the names in `taxa`, from
+    AusTraits' observed means (one row a taxon and trait)."""
+    out = {}
+    with gzip.open(path, 'rt', encoding='utf-8', newline='') as f:
+        for d in csv.DictReader(f):
+            t = d['taxon_name']
+            if t not in taxa: continue
+            if d['trait_name'] == 'plant_growth_form':
+                out.setdefault(t, {})['forms'] = {k: int(v) for k, v in re.findall(r'([a-z][a-z_ ]*?) \((\d+)\)', d['value_count'] or '')}
+            elif d['trait_name'] == 'plant_height' and d['arithmetic_mean']:
+                out.setdefault(t, {})['height'] = (round(float(d['arithmetic_mean']), 1), float(d['value_max'] or 'nan'), int(d['n_records'] or 0))
+    return out
+
+
+def layer_tally(rows, accepted):
+    """{accepted name: {'emergent': n, 'upper': n, 'mid': n}}: in how many of BioNet's stratum records each taxon is listed in
+    each stratum, once a record; `accepted(spelling)` gives the accepted names a spelling stands for."""
+    out = collections.defaultdict(collections.Counter)
+    for r in rows:
+        for st in ('emergent', 'upper', 'mid'):
+            seen = set()
+            for s in (r.get(st + 'StratumSpeciesList') or '').split(';'):
+                if s.strip(): seen |= accepted(s.strip())
+            for n in seen: out[n][st] += 1
+    return {n: dict(c) for n, c in out.items()}
+
+
+def _sentences(text):
+    t = re.sub(r'\b(subsp|var|sp|spp|ssp|e\.g|i\.e|cf|aff|f)\.', lambda m: m.group(1) + '․', text or '')
+    return [s.replace('․', '.') for s in re.split(r'(?<=[.;])\s+(?=[A-Z])', t)]
+
+
+def described(text, names):
+    """Where a community's description puts a species, by the first sentence after the first (which gives the structure)
+    that names it, in full or as 'E. piperita': 'mid', 'canopy', 'emergent' or 'ground' by the stratum named nearest before
+    it in that sentence; 'named' if none is; None if no sentence names it."""
+    ss = _sentences(text); ss = ss[1:] or ss
+    pats = []
+    for n in names:
+        w = n.split()
+        if len(w) >= 2 and w[1] != 'x': pats.append(r'\b(?:' + re.escape(w[0]) + r'|' + re.escape(w[0][0]) + r'\.)\s*' + re.escape(w[1]) + r'\b')
+    if not pats: return None
+    pat = re.compile('|'.join(pats))
+    for s in ss:
+        m = pat.search(s)
+        if not m: continue
+        before = list(STRATUM_WORDS.finditer(s[:m.start()]))
+        if not before: return 'named'
+        k = before[-1].group(0).lower()
+        if k.startswith('ground'): return 'ground'
+        if k.startswith('emergent'): return 'emergent'
+        if re.match(r'sub-?\s?canopy|mid|small|understorey|shrub|lower', k): return 'mid'
+        return 'canopy'
+    return None
+
+
+def stratum_by_rule(name, layers=None, said=(), austraits=None, secondary=()):
+    """The word the rule gives a taxon, and the step that gave it: ('small', 'habit') and so on, or (None, 'none').
+    `layers` is its layer_tally() entry, `said` what the descriptions of its communities say (described()'s words),
+    `austraits` its austraits_of() entry, `secondary` BioNet's secondary growth forms for it."""
+    if name in MANGROVES: return 'mangrove', 'mangrove'
+    a = austraits or {}; forms = a.get('forms') or {}; h = a.get('height')
+    if forms.get('mallee', 0) + forms.get('shrub', 0) > forms.get('tree', 0) or (h and h[0] < SMALL_HEIGHT): return 'small', 'habit'
+    l = layers or {}; up = l.get('upper', 0) + l.get('emergent', 0); mid = l.get('mid', 0)
+    if up or mid: return ('small' if mid > up else 'canopy'), 'strata'
+    said = collections.Counter(said); can = said['canopy'] + said['emergent']
+    if said['mid'] > can: return 'small', 'described'
+    if can: return 'canopy', 'described'
+    if any('Shrub' in (s or '') for s in secondary): return 'small', 'shrub'
+    if forms and forms.get('tree', 0) * 2 > sum(forms.values()) or name.split()[0] in CANOPY_GENERA: return 'canopy', 'tree'
+    return None, 'none'
+
+
+def load_decided(path=DECIDED_CSV):
+    """The hand-kept decisions: {(name, where): (stratum, why)}, where '' for every pool, a PCT id, or a formation."""
+    out = {}
+    if not os.path.exists(path): return out
+    with open(path, encoding='utf-8', newline='') as f:
+        for r in csv.DictReader(f):
+            if not r['name'].strip(): continue
+            s = r['stratum'].strip() or None
+            if s is not None and s not in STRATA: raise ValueError(f'{path}: {r["name"]} {r["where"]}: no stratum {s!r}')
+            out[(r['name'].strip(), r['where'].strip())] = (s, r['why'].strip())
+    return out
+
+
+def decided_for(decided, name, pct, formation):
+    """A decision for this taxon in this community, the narrowest that applies: for it in this community (its PCT id), for
+    every taxon of this community (name '*'), for it in this formation, for it in every pool. ((stratum, why), (name,
+    where)) or None."""
+    for k in ((name, str(pct)), ('*', str(pct)), (name, formation), (name, '')):
+        if k[1] is not None and k in decided: return decided[k], k
+    return None
+
+
+def add_strata(table, geo, decided=None):
+    """Write each pool entry's stratum into `table` (the pools table, changed in place) and return the table of taxa
+    (STRATA_CSV's rows), from the cache: BioNet's stratum records and descriptions (fetch_strata), its species records
+    (fetch_bionet) and AusTraits (fetch_austraits)."""
+    from cities.tree_inventory import NAMES_CSV, key
+    misc = os.path.join(geo, 'misc'); bio = os.path.join(misc, 'bionet')
+    for p in ('strata.json', 'descriptions.json'):
+        if not os.path.exists(os.path.join(bio, p)): raise SystemExit(f'{bio}/{p} is missing: run  sydney_bush.py fetch-strata {geo}')
+    aus_path = os.path.join(misc, 'austraits', AUSTRAITS_FILE)
+    if not os.path.exists(aus_path): raise SystemExit(f'{aus_path} is missing: run  sydney_bush.py fetch-strata {geo}')
+    decided = load_decided() if decided is None else decided
+    with open(NAMES_CSV, encoding='utf-8') as f: names = {key(r['spelling']): r['name'] for r in csv.DictReader(f)}
+    comm = pooled(table); taxa = {t['name'] for c in comm for t in c['taxa']}
+    def accepted(spelling):
+        return {n for s, _ in parts(spelling) for n in [names.get(key(s)) or (s if s in taxa else None)] if n}
+    layers = layer_tally(_read(os.path.join(bio, 'strata.json'))['rows'], accepted)
+    desc = {r['PCTID']: r.get('vegetationDescription') or '' for r in _read(os.path.join(bio, 'descriptions.json'))['rows']}
+    aus = austraits_of(aus_path, taxa)
+    secondary = collections.defaultdict(set)
+    for r in _read(os.path.join(bio, 'species.json'))['rows']:
+        for n in accepted(r['scientificName']): secondary[n].add(r.get('secondaryGrowthForms') or '')
+    said = collections.defaultdict(list); where_said = {}
+    for c in comm:
+        for t in c['taxa']:
+            w = described(desc.get(c['pct'], ''), {t['name']} | {' '.join(b[0].split()[:2]) for b in t.get('bionet', [])})
+            where_said[(c['pct'], t['name'])] = w
+            if w: said[t['name']].append(w)
+    rule = {n: stratum_by_rule(n, layers.get(n), said[n], aus.get(n), secondary[n]) for n in taxa}
+    used = set(); entries = collections.defaultdict(collections.Counter); ha = collections.Counter(); cm = {}
+    where_word = collections.defaultdict(dict)
+    for c in comm:
+        for t in c['taxa']:
+            n = t['name']; d = decided_for(decided, n, c['pct'], c.get('formation'))
+            if d: used.add(d[1])
+            s = d[0][0] if d else rule[n][0]
+            kept = {k: v for k, v in t.items() if k != 'stratum'}; t.clear()
+            for k, v in kept.items():
+                t[k] = v
+                if k == 'weight' and s: t['stratum'] = s
+            entries[n][s or 'none'] += 1; ha[n] += c['ha'] * t['weight']; cm.setdefault(n, t['common']); where_word[n][c['pct']] = s or 'none'
+    unused = sorted(k for k in decided if k not in used)
+    rows = []
+    for n in sorted(taxa, key=lambda k: (-ha[k], k)):
+        l = layers.get(n, {}); a = aus.get(n, {}); h = a.get('height'); s, by = rule[n]
+        d = decided.get((n, '')); s0 = d[0] if d else s
+        other = collections.defaultdict(list)
+        for p, w in sorted(where_word[n].items()):
+            if w != (s0 or 'none'): other[w].append(str(p))
+        why = ' | '.join(f'{w or "everywhere"}: {ds or "no word"}, {y}' for (m, w), (ds, y) in sorted(decided.items(), key=lambda kv: (kv[0][1] != '', kv[0][1])) if m == n)
+        rows.append(dict(name=n, common=cm[n], stratum=s0 or '', by='decided' if d else by, rule=s or '', entries='; '.join(f'{k} {v}' for k, v in sorted(entries[n].items())),
+                         elsewhere='; '.join(f'{w} in {", ".join(ps)}' for w, ps in sorted(other.items())), ha=f'{ha[n]:.1f}', upper=l.get('upper', 0), emergent=l.get('emergent', 0), mid=l.get('mid', 0),
+                         described='; '.join(f'{k} {v}' for k, v in sorted(collections.Counter(said[n]).items())),
+                         austraits_forms='; '.join(f'{k} {v}' for k, v in sorted((a.get('forms') or {}).items())),
+                         austraits_height=f'{h[0]:g}' if h else '', austraits_greatest=f'{h[1]:g}' if h and h[1] == h[1] else '', austraits_records=h[2] if h else '',
+                         bionet_secondary='; '.join(sorted(x for x in secondary[n] if x)), why=why))
+    return rows, dict(layers=layers, said=where_said, rule=rule, unused=unused)
+
+
+STRATA_COLUMNS = ['name', 'common', 'stratum', 'by', 'rule', 'entries', 'elsewhere', 'ha', 'upper', 'emergent', 'mid', 'described', 'austraits_forms',
+                  'austraits_height', 'austraits_greatest', 'austraits_records', 'bionet_secondary', 'why']
+
+
+def write_strata(rows, path=STRATA_CSV):
+    with open(path + '.part', 'w', encoding='utf-8', newline='') as f:
+        w = csv.DictWriter(f, STRATA_COLUMNS, lineterminator='\n'); w.writeheader(); w.writerows(rows)
+    os.replace(path + '.part', path)
+
+
+def report_strata(table, rows, info):
+    """What the strata step prints: entries and hectares by word, by step, and the decisions that matched nothing."""
+    by = collections.Counter(); ha = collections.Counter(); steps = collections.Counter()
+    for c in pooled(table):
+        for t in c['taxa']: by[t.get('stratum', 'none')] += 1; ha[t.get('stratum', 'none')] += c['ha'] * t['weight']
+    for r in rows: steps[(r['by'], r['stratum'] or 'none')] += 1
+    print('pool entries by stratum:', dict(by), '| hectares:', {k: round(v) for k, v in ha.items()})
+    print('taxa by step and word:', dict(sorted(steps.items())))
+    if info['unused']: print('decisions that matched no pool entry:', info['unused'])
+
+
+def write_table(table, path=TABLE):
+    with open(path + '.part', 'w', encoding='utf-8') as fo: json.dump(table, fo, indent=1, ensure_ascii=False); fo.write('\n')
+    os.replace(path + '.part', path)
+
+
 if __name__ == '__main__':
     what, geo = sys.argv[1], sys.argv[2]
     misc = os.path.join(geo, 'misc')
@@ -587,12 +856,22 @@ if __name__ == '__main__':
         get = Polite()
         print('svtm', fetch_svtm(misc, get=get))
         print('bionet', fetch_bionet(misc, get=get))
+        print('bionet strata and descriptions', fetch_strata(misc, get=get))
+        print('austraits', fetch_austraits(misc, get=get))
     elif what == 'bionet':
         print('bionet', fetch_bionet(misc))
+    elif what == 'fetch-strata':
+        get = Polite()
+        print('bionet strata and descriptions', fetch_strata(misc, get=get))
+        print('austraits', fetch_austraits(misc, get=get))
     elif what == 'grid':
         make_grid(geo)
     elif what == 'build':
         build(geo)
+    elif what == 'strata':
+        table = load_table(); rows, info = add_strata(table, geo)
+        write_table(table); write_strata(rows)
+        report_strata(table, rows, info)
     elif what == 'pools':
         t = time.time(); p = TREE_POOLS(geo, city_bounds())
         print({k: p[k] for k in ('south', 'west', 'north', 'east')}, p['grid'].shape, p['grid'].dtype, f'{p["grid"].nbytes:,} bytes',
