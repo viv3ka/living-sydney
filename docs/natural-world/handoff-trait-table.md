@@ -1293,6 +1293,16 @@ list, and the rule above now makes them `oval`. These rows moved:
   a conifer family in its `src`, and the Illawarra flame tree and the Christmas bush are `oval`.
 - **Nothing else moved.** Compared with 4b9da03's table, only these twelve forms (and their `src`) changed.
 
+### Hill's fig, by Viveka's verdict
+
+On 6 December 2026, judging T's sheet `forms-street-trees.jpg`, Viveka wrote that the trees drawn after the list's forms
+are mostly better, but for Hill's fig, the flame tree and the Christmas bush the before is better. Before the list, all
+three were drawn `oval`. The broadleaf rule had already made the other two `oval`, so `rules.json` `form_verdicts` now
+sets *Ficus microcarpa* to `oval` over the list's 'Spreading', with her words, the date and the sheet. Its `src` keeps
+the list's word as set aside. The genus Ficus stays `spreading`, from what its five species rows' sources share, and
+its `src` names the verdict. A test checks that only the rows `form_verdicts` names carry a verdict. Compared with
+e789ae1's table, only the fig's `form` and `src` and one clause of the genus's `src` changed.
+
 ### To look at by eye
 
 - **Round and oval.** The list's commonest words ('Rounded' 102, 'Oval' 46), with the narrow shapes of six
@@ -1683,7 +1693,7 @@ its photographs are listed in each row's `src.foliage` and, for the commonest ta
    windows differ and the weighted means also differ by at least half a month, with at least 100 flowering annotations
    (flowers) or 15 colour annotations (autumn) in each city.
 5. **Pooled months.** Bare and autumn months come from pooled genera, not from each species, as described above.
-6. **Size.** The file is 797 KB, 97 KB gzipped, because `src` quotes its sources at length; the fifth pass's foliage
+6. **Size.** The file is 798 KB, 98 KB gzipped, because `src` quotes its sources at length; the fifth pass's foliage
    sources, which cite every photograph and the palette's own rows, added 111 KB, and the sixth pass's citations of the
    City of Sydney's list 41 KB. If the page should load less,
    a build step could strip `src` for the client; that is T's call.

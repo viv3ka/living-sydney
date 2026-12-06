@@ -425,6 +425,19 @@
   "Corymbia": "open",
   "Angophora": "open"
  },
+ "form_verdicts": {
+  "about": "A species row's form set by Viveka's judgement of the drawn trees, over every source (build.py form_decided). Only for her verdict on a sheet, one row at a time, with her words, the date and the sheet. The row's src keeps what its sources give, set aside. A genus row still takes the form its species rows' sources share, so a verdict moves only its own row.",
+  "rows": {
+   "ficus-microcarpa": {
+    "form": "oval",
+    "by": "Viveka",
+    "date": "6 December 2026",
+    "sheet": "T's sheet forms-street-trees.jpg (eight street trees whose form the City of Sydney list changed, each drawn whole, before the list's forms and after)",
+    "words": "The after trees are mostly better, except for the Hills fig, Illawarra flame tree and NSW Christmas bush - for those three the Before is better.",
+    "note": "Before the list's forms, Hill's fig had no form and the page drew it oval, and the list's 'Spreading' made it spreading; the flame tree and the Christmas bush are oval by the rule for broadleaves (cos_list.forms)."
+   }
+  }
+ },
  "cos_list": {
   "about": "How the City of Sydney Tree Species List's words become the table's (build.py cos_form, cos_vote). F_Shape → form, written once. The list's narrow shapes, 'Pyramidal' and 'Conical/Columnar/Upright', are conical for a conifer and oval for a broadleaf: in the contract conical, tiered and columnar are a conifer's cone and a fastigiate column, kept for conifers and for a tree a flora's own words call fastigiate or columnar, and oval is the contract's upright crown (decided by the orchestrating session on 6 December 2026, after T drew the list's forms). A conifer, for this rule, is a tree whose family the list gives as one of conifer_families; every other family is a broadleaf. 'Irregular' names no form. Dormancy → a vote of weight 1 on evergreen: 'Deciduous Other' (bare in a season other than winter, its months not given) is no vote. A species' own entry is used before its cultivars', and cultivars only where they all say the same.",
   "name": "City of Sydney Tree Species List",

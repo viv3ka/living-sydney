@@ -892,6 +892,28 @@ def form_with_list(sp, at, foa, vf):
     return None, None
 
 
+FORM_BY_SOURCES = {}   # key → (form, src) as the sources gave it, for a row whose form is set by a verdict (rules.json form_verdicts)
+
+
+def form_decided(sp, at, foa, vf):
+    """form_with_list's form, unless rules.json form_verdicts sets this row's form by Viveka's judgement of the drawn trees:
+    then the verdict's, with her words, the date and the sheet, and what the sources gave kept in the src. The sources'
+    form is kept aside too, so that a genus row takes what its species rows' sources share and a verdict moves one row."""
+    k = sp["key"]
+    v, s = form_with_list(sp, at, foa, vf)
+    vd = RULES["form_verdicts"]["rows"].get(k)
+    if not vd: return v, s
+    f = vd["form"]
+    if f not in FORMS: problem(f"form_verdicts: {k} {f} not a form"); return v, s
+    if COS_NOTES["form_filled"] and COS_NOTES["form_filled"][-1][0] == k:
+        COS_NOTES["form_verdict"].append(COS_NOTES["form_filled"].pop() + (f,))
+    elif v == f:
+        problem(f"form_verdicts: {k} {f} is what the sources give already")
+    FORM_BY_SOURCES[k] = (v, s)
+    return f, (f"{f}: {vd['by']}'s verdict on the drawn trees (rules.json form_verdicts), {vd['date']}, on {vd['sheet']}: "
+               f"'{vd['words']}' {vd['note']} What the sources give, set aside: " + (s if v else "none"))
+
+
 def bark_cell(sp, at, foa, vf):
     k = sp["key"]
     cell, cite = checked_cell(k, "bark", foa, vf)
@@ -1248,9 +1270,14 @@ def genus_row(g, rows, facts, foa, vf, wd, at_genus, c, planted, utd):
         f"{bshare:.0%} of its {ha:,.0f} ha in Sydney's bush tally" if bush else "") if x)
     agreed = "Its one species row has it" if len(members) == 1 else f"All {len(members)} species rows agree"
     if members and (share >= T["genus_cover"] or not council) and (bshare >= T["genus_cover"] or not bush):
+        def got(r, col):
+            """A species row's value, or for a form set by a verdict, what its sources give (FORM_BY_SOURCES)."""
+            return FORM_BY_SOURCES[r["key"]][0] if col == "form" and r["key"] in FORM_BY_SOURCES else r.get(col)
+        def said(r, col):
+            return FORM_BY_SOURCES[r["key"]][1] if col == "form" and r["key"] in FORM_BY_SOURCES else r["src"].get(col)
         for col in ("form", "evergreen", "bare", "semi", "flower", "autumn", "bark"):
-            vals = [json.dumps(r.get(col), sort_keys=True) for r in members]
-            if any(r.get(col) is None for r in members) and col not in ("bare",):
+            vals = [json.dumps(got(r, col), sort_keys=True) for r in members]
+            if any(got(r, col) is None for r in members) and col not in ("bare",):
                 continue
             if len(set(vals)) == 1:
                 if col == "semi":
@@ -1259,10 +1286,14 @@ def genus_row(g, rows, facts, foa, vf, wd, at_genus, c, planted, utd):
                     src["evergreen"] = ("Null, because semi-deciduous, as " + ("its one species row is" if len(members) == 1 else
                                         f"all {len(members)} species rows are") + f": {why}. See semi")
                 else:
-                    row[col] = members[0][col]
+                    row[col] = got(members[0], col)
                 if row[col] not in (None, []):
-                    src[col] = f"{agreed}: {why}. From " + "; ".join(f"{r['name']}: {r['src'].get(col)}" for r in members[:1]) + \
+                    src[col] = f"{agreed}: {why}. From " + "; ".join(f"{r['name']}: {said(r, col)}" for r in members[:1]) + \
                         ("" if len(members) == 1 else f" (and the same for {', '.join(r['name'] for r in members[1:])})")
+                    vd = [r for r in members if col == "form" and r["key"] in FORM_BY_SOURCES]
+                    if vd:
+                        src[col] += "; " + ", ".join(f"{r['name']} is drawn {r['form']} by {RULES['form_verdicts']['rows'][r['key']]['by']}'s verdict"
+                                                    for r in vd) + " (rules.json form_verdicts), and the genus takes what the sources give"
                     if col == "flower" and row[col].get("show"):
                         src["show"] = f"{agreed}, flower and show: {why}. From {members[0]['name']}: {members[0]['src']['show']}"
         if row["evergreen"] is None: row["bare"] = []
@@ -1660,7 +1691,7 @@ def build(c):
         src["name"] = name_src(c, sp)
         row["common"], s = common_name(k, foa, facts, wd)
         if s: src["common"] = s
-        row["form"], s = form_with_list(sp, at, foa, vf)
+        row["form"], s = form_decided(sp, at, foa, vf)
         if s: src["form"] = s
         ev, s, votes = decide_evergreen(sp, at, foa, vf, wd, utd)
         row["evergreen"] = None if ev == "semi" else ev
@@ -1690,6 +1721,8 @@ def build(c):
         if s: src["foliage"] = s
         rows.append(row)
     decide_members(planted, rows, at, {**foa, **foam}, {**vf, **vfm}, {**wd, **wdm}, utd)
+    for k in sorted(set(RULES["form_verdicts"]["rows"]) - {r["key"] for r in rows}):
+        problem(f"form_verdicts: {k} has no species row")
     grows = [genus_row(g, rows, facts, foa, vf, wd, at_genus, c, planted, utd) for g in genera]
     for r in grows: mark_genus(r, rows, planted)
     for k in CELLS:
@@ -1751,6 +1784,7 @@ def report(out, facts, genera):
     lines.append(f"- form filled from the list ({len(COS_NOTES['form_filled'])}): " + "; ".join(f"{kn(k)} {v} ('{w}')" for k, v, w in COS_NOTES["form_filled"]))
     lines.append(f"- form: the list agrees with the table for {len(COS_NOTES['form_agree'])} rows and differs for {len(COS_NOTES['form_disagree'])}, "
                  "where the table's is kept: " + "; ".join(f"{kn(k)} {v} from {fr}, list '{w}' ({lv})" for k, v, fr, lv, w in COS_NOTES["form_disagree"]))
+    lines.append(f"- form set aside by a verdict (rules.json form_verdicts) ({len(COS_NOTES['form_verdict'])}): " + "; ".join(f"{kn(k)} {f}, the list's {v} ('{w}')" for k, v, w, f in COS_NOTES["form_verdict"]))
     lines.append(f"- form: the list's word gives none ({len(COS_NOTES['form_none'])}): " + "; ".join(f"{kn(k)} '{w}'" for k, w in COS_NOTES["form_none"]))
     word = {True: "evergreen", False: "deciduous", None: "null"}
     lines.append(f"- evergreen settled by the list ({len(COS_NOTES['evergreen_filled'])}): " + "; ".join(f"{kn(k)} {word[v]} ('{w}')" for k, v, w in COS_NOTES["evergreen_filled"]))
