@@ -177,5 +177,49 @@ class Cover(unittest.TestCase):
             self.assertEqual(int(vt.counts(box, (-37.812, 144.995, -37.808, 145.005))[0].sum()), 3)   # a box bake reads the city's cache
 
 
+@unittest.skipIf(np is None, 'numpy is not installed')
+class Thin(unittest.TestCase):
+    def test_density(self):
+        n = np.ones((9, 9))   # a point to a cell of 100 by 100 m: 100 a square kilometre, at the edge too
+        self.assertTrue(np.allclose(vt.density(n, 100.0, 100.0, r=250.0), 100.0))
+        n = np.zeros((9, 9)); n[4, 4] = 13   # 13 points in the middle cell, 21 cells (0.21 km2) within 250 m of it
+        d = vt.density(n, 100.0, 100.0, r=250.0)
+        self.assertAlmostEqual(d[4, 4], 13 / 0.21); self.assertEqual(d[0, 0], 0.0); self.assertGreater(d[4, 6], 0.0)
+
+    def test_thin(self):
+        res, wood, reserve = (vt.AREA_ORDER.index(k) + 1 for k in ('residential', 'wood', 'reserve'))
+        lu = np.array([[res] * 6 + [wood] * 6 + [reserve] * 6] * 6, 'u1')
+        sparse = np.zeros(lu.shape); sparse[:, ::3] = 1   # a point to three cells of 30 by 30 m: 370 a km2
+        th = vt.thin(sparse, lu, 30.0, 30.0)
+        self.assertFalse(th['residential'][:, :4].any())     # more than a fifth of 1,667 a km2: the survey saw these houses' trees
+        self.assertTrue(th['wood'][:, 8:10].all())           # under a fifth of the 5,200 the bake draws in a wood: thin
+        empty = vt.thin(np.zeros(lu.shape), lu, 30.0, 30.0)
+        self.assertTrue(empty['residential'][:, :6].all()); self.assertTrue(empty['wood'][:, 6:12].all())
+        for m in empty.values(): self.assertFalse(m[:, 12:].any())   # a reserve (the grasslands) stays covered, however bare
+
+    def test_area_order(self):
+        import ast, re
+        src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'bake.py')).read()
+        self.assertEqual(vt.AREA_ORDER, ast.literal_eval(re.search(r'^area_order = (\[.*?\])$', src, re.M).group(1)))
+
+
+try: import shapely
+except ImportError: shapely = None
+
+
+@unittest.skipIf(np is None or shapely is None, 'numpy or shapely is not installed')
+class Towers(unittest.TestCase):
+    def test_towers(self):
+        from shapely.geometry import box
+        tower, house = box(0, 0, 30, 30), box(100, 0, 110, 10)   # metres: a tower 60 m tall, a block of flats 26 m
+        x = np.array([33.0, 33.0, 40.0, 33.0, 104.0, 15.0]); y = np.array([15.0, 15.0, 15.0, 15.0, 13.0, 15.0])
+        h = np.array([58.0, 44.0, 60.0, 80.1, 27.0, 31.0])
+        got = vt.towers(x, y, h, np.array([tower, house], object), np.array([60.0, 26.0]))
+        # 3 m off the tower at its height: gone; at 44 m, beyond a quarter of 60's: kept; 10 m off: kept; 80 m: kept (the
+        # tower is not within a quarter of it); 3 m off the flats, as tall: gone; on the tower's roof, half its height: kept
+        self.assertEqual(got.tolist(), [True, False, False, False, True, False])
+        self.assertFalse(vt.towers(x, y, h, np.zeros(0, object), np.zeros(0)).any())
+
+
 if __name__ == '__main__':
     unittest.main()

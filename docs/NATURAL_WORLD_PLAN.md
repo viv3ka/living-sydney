@@ -82,7 +82,8 @@ little; and an adapter's live payload stays in the hundreds of items, so archive
    the sites will be a free geowiki under whichever Creative Commons licence serves the ecosystem best, and she may build
    paid tools on top that read from it and write to it. A paid tool cannot read non-commercial data, and a non-commercial
    record cannot be offered again under the wiki's licence. So the wiki takes only what allows commercial reuse and
-   derivatives: CC0, CC BY, and data with terms as open. Non-commercial, NoDerivatives, personal-use and unlicensed sources
+   derivatives: CC0, CC BY, and data with terms as open; and, since her word of 6 December 2026, CC BY-SA wherever it is
+   found, with what derives from it marked ShareAlike. Non-commercial, NoDerivatives, personal-use and unlicensed sources
    stay out of it, record by record where a source mixes licences (iNaturalist, the Atlas), until their owners give
    written permission that names both uses. Counts made from a whole archive (records a week, species a month) are
    statistics about it and stay in, credited; that reading is ours and wants a second opinion before launch.
@@ -437,6 +438,14 @@ a Sydney peppermint, estimated from the State Vegetation Type Map (Sydney Coasta
 The taxon is kept in the tile, though the page could draw it from the pool for a third of the bytes (28 MB against 8.5
 over Sydney): one place says what a tree is, for the drawing and the panel alike.
 
+Since 6 December 2026 a pool's entry may carry a fourth word, its stratum: `(name, common, weight, stratum)`, `canopy`,
+`small` or `mangrove`. A pooled tree had kept the height the bake drew for its land use, so Sydney's Christmas bush stood
+10 to 19 m tall in the canopy and its grey mangroves at a median of 13 m. The bands live once in the hook: a `small` tree
+is drawn between 3 and 10 m and a `mangrove` between 2 and 10 m, by a second hash of its position and never taller than
+the bake drew it; a `canopy` tree, or an entry with no word, keeps the bake's height. A pool names a band, never metres.
+F's finding and what stays wrong after it (a canopy's height follows the land use, not the community) are in
+`docs/natural-world/handoff-sydney-bush.md`, "A height for a pooled tree".
+
 Built by T on 5 December 2026 and supplied the same night: G fetched Vicmap's layer (6,836,772 points in the map, 593 MB
 over the wire as CSV; 6,699,457 kept between 1 and 81 m) with a cover over 93% of the map's land
 (`docs/natural-world/handoff-vicmap-aerial.md`), and F made 177 pools over 264,852 hectares of Sydney's bush from the
@@ -534,6 +543,14 @@ under CC BY 4.0, ten times the councils' count, with heights and no species (G's
 download of about 1.6 GB, which Viveka approved on 5 December 2026; G fetches it and T builds the bake's part (the
 contract's hook for an aerial survey).
 
+**Both went live in the seventh deploy**, early on 6 December 2026 (`sydney` at `118a406`). Melbourne `08eb3f2b17`:
+7,332,268 trees, 5,331,499 of them from Vicmap's survey at their own places and heights, the councils' 701,880 unchanged,
+1,298,889 the bake's own where the survey does not reach or is thin; the step in density at council borders is gone.
+Sydney `c9d40c528a`: 15,301,448 of the bake's own trees carry a likely species from 161 communities' pools; the
+council's trees and everything outside the bush as before. Against the cities they replaced only the trees changed.
+Known and not mended: a pooled tree keeps the bake's own height, so Towra Point's mangroves stand 13 m tall; frame rate
+with Melbourne's extra trees is unmeasured on a phone (T measured at most 18% more frame time in a phone's window).
+
 **The look of the trees is not right yet.** Viveka, on sheets of Melbourne's trees at four strengths of `FOLIAGE_PULL`
 (6 December 2026): "None have the genuine blue-green of eucalypts, and the geometry is wrong - native Australian trees
 don't look like popsicles." Every tree was one ball on one stick, `open` only a lumpier ball; and 14 of the 23 eucalypt
@@ -541,6 +558,17 @@ rows carried a yellow-green or dark green from the floras' bare word "green". In
 tall pale trunk forking into limbs that carry clumps of foliage) and draws a crown so that its lit mid-tone lands on its
 row's colour; S measures foliage from photographs, the eucalypts first. She judges the result on before-and-after sheets
 before it is deployed.
+
+She then asked T for procedural trees with levels of detail, EUCLID's guide to eucalypt habit as the reference: each
+form grown from a seed and drawn whole only near the eye, as clumps further off and as discs beyond
+(`web/src/engine/arbor.ts`, on T's branch from `84efc81`; sheets in `docs/natural-world/sheets/trees-grown/`, not
+committed). On colour she chose, in S's session, "Measured; light adds blue": a row keeps the colour S measured in
+sunlight (the eucalypts came out olive-grey, `#7a806b` for their "green"), and the side of a crown the sky lights takes a
+blue cast, since photographs show a crown blue-green only where a clear sky, not the sun, lights the side in view. T
+drew it (`SKY_CAST` 0.3 on the eucalypts' faces turned from the sun; grey under cloud; faded out as the sun falls from
+30° to 10°): a river red gum's shaded side at 2 pm on a clear day measures hue 138°, inside the 120° to 150° of S's
+photographs. Her verdict on those sheets, the same day: "Excellent colours and light treatment." The grown trees'
+shapes she had not yet judged, and none of the redraw is merged.
 
 **Sydney's bush** (F, item 2) began the same evening, on her word that estimated species are good for now: each tree of
 the bake's own in mapped native vegetation takes a likely species from its community's table (the contract's hook for
@@ -598,7 +626,14 @@ Decisions:
    community and leave its trees unnamed. Answered on 5 December 2026: the estimate "is good for now", for Sydney.
 8. **ShareAlike.** The City of Sydney's species list (crown form and dormancy for 297 species) is CC BY-SA: using it makes
    the trait table ShareAlike. The plan leaves it out until you say, and the answer follows the next decision: it can come
-   in only if the wiki's own licence is CC BY-SA.
+   in only if the wiki's own licence is CC BY-SA. Answered in part on 6 December 2026, in the trait table's session, of
+   the photographs foliage is measured from: "CC BY-SA is fine, I'm happy to share our copies of the photos or derivative
+   works from them under those conditions." So S now measures from CC BY-SA photographs too (still nothing
+   non-commercial or NoDerivatives) and marks those cells ShareAlike in `DATA_LICENSES.md`. Answered in full the same
+   day, to the orchestrating session: "Cc-by-SA as a license is fine wherever you find it." So the City of Sydney's
+   species list may be used, and so may any other CC BY-SA source; what is made from one is shared alike and says so
+   where it sits. It bears on decision 9: a table holding ShareAlike cells is offered under CC BY-SA, whatever the rest
+   of the wiki's data carries, and GBIF, OpenStreetMap and Wikidata cannot take it back.
 9. **The wiki's own licence.** Nothing in flight waits on it. Three layers already have theirs: the city tiles are under
    the Open Database License because they hold OpenStreetMap's and Overture's data; each source keeps its own licence and
    credit; the code is MIT. What is open is the licence on what the wiki's contributors and tools write. CC0 flows

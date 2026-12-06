@@ -43,6 +43,17 @@ Sydney (`tools/bake/cities/sydney.py`):
   18 listed twice are dropped, names are matched to accepted names by the sources listed under Melbourne below, and the few
   heights the council gives beyond any tree's are estimated (`docs/natural-world/handoff-sydney-trees.md`). Nothing is read
   from the City's Tree Species List (CC BY-SA), its register of significant trees or its street tree master plan
+- The likely species of the bake's own trees in the bush (`tools/bake/cities/sydney_bush.py`; each such tree's panel says it is
+  estimated and names the map and its plant community): © NSW Department of Climate Change, Energy, the Environment and
+  Water, [NSW State Vegetation Type Map (Extant)](https://datasets.seed.nsw.gov.au/dataset/nsw-state-vegetation-type-map),
+  release C2.0.M2.2, and the [BioNet Vegetation Classification](https://www.environment.nsw.gov.au/topics/animals-and-plants/biodiversity/nsw-bionet/about-bionet-vegetation-classification)
+  (plant community types and their species by growth form, read 5 December 2026), both
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): the map by its SEED record and BioNet by each record's
+  `dcterms_rights` (read 5 December 2026); neither asks for wording of its own beyond BioNet's citation, "BioNet Vegetation
+  Classification" with the date read. They are changed: the map's polygons are simplified to about 3 m and traced onto a
+  grid of 1/10,000 of a degree, and each community's trees in BioNet's plots are weighted by frequency and cover, the rarest
+  cut and the names matched to accepted names (`docs/natural-world/handoff-sydney-bush.md`). Each species is an estimate
+  for a tree the bake placed; none is surveyed
 
 Melbourne (`tools/bake/cities/melbourne.py`). Its city form is credited in its About panel (`credits` in
 `shared/cities/melbourne.json`): © OpenStreetMap contributors and the Overture Maps Foundation (ODbL), the City of Melbourne's
