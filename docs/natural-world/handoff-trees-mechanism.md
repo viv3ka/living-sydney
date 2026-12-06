@@ -1697,7 +1697,7 @@ in scratch); `nodots-melbourne.jpg` (Royal Park at 220 m and its gums at 160 m, 
 **Found while rendering, not yet understood: near trees missing in the Blue Mountains.** The same view (-81700,-15300,
 160 m, tilt 35; ground about 600 m up) rendered from the same build sometimes leaves out a few of the trees nearest the
 eye while their shadows stay. It happened in 4 of the 8 runs that came to it third, after Hyde Park and Lane Cove
-(`sc-syd-oval2`, `diag4`, `diag11`, `diag12` in the scratch folder `shape/`), and in none of the 13 that came to it first or
+(`sc-syd-oval2`, `diag4`, `diag11`, `diag12` in the scratch folder `shape/`), and in none of the 14 that came to it first or
 straight from Lane Cove, so what was loaded before seems to matter. Every run had all tiles loaded, 600 trees drawn whole, the same four source tiles and the same
 radius to a tenth of a metre; the eye's height differed by a metre between runs and the parts' counts by one or two trees.
 Views nearer sea level (Hyde Park, Lane Cove) repeat to within 2,000 pixels. Two leads: the tile's visibility test is a
