@@ -13,14 +13,16 @@ A third pass added `semi` for semi-deciduous trees, now in the contract: the Chi
 genera (see "Third pass"). A fourth pass added 53 species and 13 genera for Sydney's bush and the City of Sydney's
 trees, from the two tallies the orchestrating session made (see "Fourth pass"). A fifth pass measured the foliage from
 photographs of crowns in daylight, and read the floras' leaf-colour words through palettes measured the same way (see
-"Fifth pass"). The headings of the column-by-column section count the whole table as it now is.
+"Fifth pass"). A sixth pass took crown form and leaf fall from the City of Sydney's species list, which is CC BY-SA (see
+"Sixth pass"). The headings of the column-by-column section count the whole table as it now is.
 
 ## What was built
 
 - `shared/nature/trees.json`, the table. It replaces T's five-row placeholder whole.
 - `tools/nature/trees/`, the scripts that build it, all stdlib Python except `photos.py`:
   - `fetch.py` downloads every source into a cache outside the repository, recording each response's address, date and
-    SHA-256 in the cache's `manifest.json`.
+    SHA-256 in the cache's `manifest.json`. Since the sixth pass its `cos_list` part fetches the City of Sydney's species
+    list.
   - `photos.py` measures autumn colour, a flower colour that no text gives, how much of a crown its blossom covers and,
     since the fifth pass, the colour of a crown's foliage in daylight, from Wikimedia Commons photographs (needs Pillow and NumPy, which `tools/bake/requirements.txt` already lists).
   - `build.py` writes the table from the cache and four hand-kept files:
@@ -55,8 +57,11 @@ photographs of crowns in daylight, and read the floras' leaf-colour words throug
   - that `flower.show`, where present, is `mass` or `some` and has its `src.show`, and that no row has a `src.show` without
     a `show`;
   - that colours are hex and heights are in metres;
-  - that a foliage colour measured from photographs names at least three, each CC0, CC BY or public domain, that a genus
-    row's foliage is a weighted middle of its species rows', and that any other names the palette it was read through;
+  - that a foliage colour measured from photographs names at least three, each CC0, CC BY, CC BY-SA or public domain,
+    that a genus row's foliage is a weighted middle of its species rows', and that any other names the palette it was
+    read through;
+  - that a cell resting on the City of Sydney's species list names it and its licence, fills only `form`, `evergreen`
+    or a cell resting on them, and gives a form only where no flora passage or gum rule did;
   - that every filled cell has a `src`, and that no `src` names a forbidden source.
   
   It is not called `trees.test.ts` because T's branch already has a file at that path.
@@ -724,8 +729,8 @@ Against 779b3a1's table, these earlier rows changed values:
 - **The City of Sydney.** With no row (1,035 trees): *Plumeria acutifolia* 54, *Murraya paniculata* 54, *Podocarpus elatus* 51,
   *Cinnamomum camphora* 49, *Auranticarpa rhombifolia* 49, *Butia capitata* 48 and smaller. Falling to a genus row
   (1,167): *Syzygium australe* 58, *Koelreuteria elegans* 56, *Acer negundo* 52, *Celtis sinensis* 47 and smaller.
-- **Form is the City of Sydney's weakest column** (31.6%). The floras rarely give a planted exotic's crown. The City's
-  own species list would fill it, but it is ShareAlike (see "What the City of Sydney's species list would add").
+- **Form was the City of Sydney's weakest column** (31.6%). The floras rarely give a planted exotic's crown. Since the
+  sixth pass the City's own species list fills it, to 94.6% (see "Sixth pass").
 - **`avicennia`** is empty: AusTraits holds one species of it, fewer than the all-agree rule needs, and `cells.json`
   has no genus passage for it. The grey mangrove's 1,120 ha draw with no traits; a row for *Avicennia marina* is the
   way to give them some.
@@ -760,13 +765,13 @@ palettes measured the same way. The page finds the new values without a rebake.
 
 1. **Measured from its own photographs**, where at least three serve: `src.foliage` begins "Measured", names each
    photograph (file, licence, author, date, crop, its colour) and the spread between them, and gives the flora's words
-   beside the measurement, saying whether they agree. 24 species rows.
+   beside the measurement, saying whether they agree. 42 species rows.
 2. **Else the flora's words, through the palette of the row's group** (below): `src.foliage` begins with the words.
-   59 species rows.
-3. **A genus row** takes the weighted middle of its species rows' colours (below). 29 genus rows, 12
+   51 species rows.
+3. **A genus row** takes the weighted middle of its species rows' colours (below). 35 genus rows, 18
    of which had no foliage before (they used to need their species rows to share one colour exactly).
-4. **Else null**: no flora gives a leaf colour and fewer than three photographs serve. 70 species rows and
-   52 genus rows.
+4. **Else null**: no flora gives a leaf colour and fewer than three photographs serve. 60 species rows and
+   46 genus rows.
 
 Every foliage colour in the table changed. The words' colours are lighter and greyer than before, and the eucalypts'
 greyer and more olive than the other trees'.
@@ -796,15 +801,16 @@ Each photograph was looked at before it was taken:
 
 Three helper agents and I chose the photographs from contact sheets of each taxon's Commons category, its subcategories
 and a search for its name, and checked each crop against a painting of what the measure takes (lit leaf as it is, shaded
-leaf dimmed, the rest grey). All are CC0, CC BY or public domain, each licence read from the file's own page.
+leaf dimmed, the rest grey). All are CC0, public domain, CC BY or, since Viveka allowed it (below), CC BY-SA, each
+licence read from the file's own page. The CC BY-SA photographs were searched for after the others, in a second round.
 
 ### What the photographs show
 
-- **Eucalypt crowns in daylight are olive-grey, not blue-green.** The 36 photographs of 18 eucalypts
-  (Eucalyptus, Corymbia, Angophora) have a median hue of 69° (61–82°), saturation 0.10 (0.09–0.13) and lightness 0.49 (0.43–0.57)
+- **Eucalypt crowns in daylight are olive-grey, not blue-green.** The 54 photographs of 24 eucalypts
+  (Eucalyptus, Corymbia, Angophora) have a median hue of 73° (63–83°), saturation 0.11 (0.09–0.15) and lightness 0.50 (0.43–0.57)
   (quartiles in brackets). Five of them are bluer than hue 100°, and two bluer than 120°; a blue-green such
-  as the old palette's "blue-green" is about 160°. The other trees' 106 photographs of 55 taxa are a little
-  greener and more saturated: hue 83° (75–92°), saturation 0.17 (0.12–0.22), lightness 0.51 (0.46–0.57).
+  as the old palette's "blue-green" is about 160°. The other trees' 155 photographs of 70 taxa are a little
+  greener and more saturated: hue 82° (74–90°), saturation 0.18 (0.13–0.22), lightness 0.52 (0.47–0.57).
 - **Where a eucalypt does read blue-green, the sky lights it.** I looked again at the bluest: the swamp mahogany's three
   frames of one tree in Chermside, under a clear sky with its crown out of the sun (hue 126–141°; they count as one
   photograph), and two of the bangalay's, a crown on Maui and a stand in New Zealand, both against a clear blue sky (hue
@@ -812,23 +818,27 @@ leaf dimmed, the rest grey). All are CC0, CC BY or public domain, each licence r
   real, but it is a crown lit by a blue sky more than the colour of its leaves in sun; it varies with the weather, as
   the spread below shows.
 - **The shaded half of a crown is darker, not bluer.** Taking every leaf pixel instead of the brighter half moves the
-  hue by +0.2° (the mean over 162 photographs), the saturation by -0.010 and the lightness by -0.11. The
+  hue by +0.4° (the mean over 236 photographs), the saturation by -0.010 and the lightness by -0.11. The
   blue does not hide in a crown's shade within one photograph; it comes with the light of the day.
 - **Much lighter and greyer than the old palette.** The old "green", `#4b6b2f`, has saturation 0.39 and lightness 0.30;
   the eucalypts' photographs, 0.10 and 0.49. The page's default for a row with no foliage, `#5d7040` (saturation 0.27,
-  lightness 0.35), is darker and more saturated than 150 of the 162 photographs.
+  lightness 0.35), is darker and more saturated than 217 of the 236 photographs.
 
 ### Where the floras' words and the photographs disagree
 
-Of the 16 measured rows whose flora also gives a colour, 8 disagree by `rules.json`'s
+Of the 24 measured rows whose flora also gives a colour, 12 disagree by `rules.json`'s
 `foliage_photo.agree`: hue more than 25° apart where both saturations are 0.12 or more (below that, hue is not stable), or
 saturation or lightness more than 0.1 apart. Each keeps the measurement, and its `src.foliage` cites both.
 
 | Taxon | The flora's words and their colour | Measured | Measured less words | Words |
 |---|---|---|---|---|
-| Acacia melanoxylon | 'dark green' `#595f51` | `#919f6b` | hue -10° (not counted: below saturation 0.12 hue is not stable), saturation +0.13, lightness +0.18 | disagree |
-| Banksia integrifolia | 'dark green' `#595f51` | `#899078` | hue -8° (not counted: below saturation 0.12 hue is not stable), saturation +0.02, lightness +0.17 | disagree |
-| Eucalyptus melliodora | 'green, grey' `#969a90` | `#76765c` | hue -24° (not counted: below saturation 0.12 hue is not stable), saturation +0.08, lightness -0.17 | disagree |
+| Acacia melanoxylon | 'dark green' `#666c5d` | `#919f6b` | hue -8° (not counted: below saturation 0.12 hue is not stable), saturation +0.14, lightness +0.13 | disagree |
+| Banksia integrifolia | 'dark green' `#666c5d` | `#899078` | hue -6° (not counted: below saturation 0.12 hue is not stable), saturation +0.02, lightness +0.12 | disagree |
+| Corymbia citriodora | 'green' `#888e77` | `#6b7159` | hue -1° (not counted: below saturation 0.12 hue is not stable), saturation +0.03, lightness -0.12 | disagree |
+| Eucalyptus melliodora | 'green, grey' `#a4a89d` | `#76765c` | hue -22° (not counted: below saturation 0.12 hue is not stable), saturation +0.06, lightness -0.23 | disagree |
+| Eucalyptus polyanthemos | 'grey, glaucous' `#bec2bf` | `#979f85` | hue -57° (not counted: below saturation 0.12 hue is not stable), saturation +0.09, lightness -0.18 | disagree |
+| Lagunaria patersonia | 'dark green' `#6d7b61` | `#a9ae89` | hue -24° (not counted: below saturation 0.12 hue is not stable), saturation +0.07, lightness +0.18 | disagree |
+| Livistona australis | 'dark green' `#6d7b61` | `#a2af90` | hue -7° (not counted: below saturation 0.12 hue is not stable), saturation +0.04, lightness +0.19 | disagree |
 | Olea europaea | 'grey-green' `#a4ad99` | `#81846f` | hue -18° (not counted: below saturation 0.12 hue is not stable), saturation -0.02, lightness -0.16 | disagree |
 | Phoenix canariensis | 'glaucous, green' `#afbdac` | `#7e886d` | hue -27° (not counted: below saturation 0.12 hue is not stable), saturation -0.00, lightness -0.23 | disagree |
 | Pinus radiata | 'green' `#8e9e77` | `#6c835e` | hue +13°, saturation -0.00, lightness -0.10 | disagree |
@@ -836,19 +846,23 @@ saturation or lightness more than 0.1 apart. Each keeps the measurement, and its
 | Syagrus romanzoffiana | 'dark green' `#6d7b61` | `#949c82` | hue -14° (not counted: below saturation 0.12 hue is not stable), saturation -0.00, lightness +0.13 | disagree |
 | Betula pendula | 'green' `#8e9e77` | `#808c66` | hue -6°, saturation -0.01, lightness -0.07 | agree |
 | Brachychiton populneus | 'green' `#8e9e77` | `#96a475` | hue -7°, saturation +0.04, lightness +0.01 | agree |
-| Corymbia citriodora | 'green' `#7a806b` | `#6b7159` | hue -2° (not counted: below saturation 0.12 hue is not stable), saturation +0.03, lightness -0.06 | agree |
-| Eucalyptus botryoides | 'green' `#7a806b` | `#6f7a6c` | hue +30° (not counted: below saturation 0.12 hue is not stable), saturation -0.03, lightness -0.01 | agree |
-| Eucalyptus camaldulensis | 'green' `#7a806b` | `#949881` | hue -7° (not counted: below saturation 0.12 hue is not stable), saturation +0.01, lightness +0.09 | agree |
+| Eucalyptus botryoides | 'green' `#888e77` | `#6f7a6c` | hue +31° (not counted: below saturation 0.12 hue is not stable), saturation -0.03, lightness -0.06 | agree |
+| Eucalyptus camaldulensis | 'green' `#888e77` | `#949881` | hue -5° (not counted: below saturation 0.12 hue is not stable), saturation +0.01, lightness +0.04 | agree |
+| Eucalyptus cladocalyx | 'dark green' `#666c5d` | `#868d6b` | hue -12° (not counted: below saturation 0.12 hue is not stable), saturation +0.06, lightness +0.09 | agree |
+| Eucalyptus moluccana | 'green' `#888e77` | `#8e8f7c` | hue -12° (not counted: below saturation 0.12 hue is not stable), saturation -0.01, lightness +0.01 | agree |
+| Eucalyptus robusta | 'green' `#888e77` | `#78886c` | hue +19° (not counted: below saturation 0.12 hue is not stable), saturation +0.02, lightness -0.03 | agree |
+| Hesperocyparis macrocarpa | 'dark green' `#6d7b61` | `#6e7751` | hue -18° (not counted: below saturation 0.12 hue is not stable), saturation +0.07, lightness -0.04 | agree |
 | Quercus robur | 'mid green' `#8e9e77` | `#899a6c` | hue -2°, saturation +0.02, lightness -0.03 | agree |
 | Stenocarpus sinuatus | 'green' `#8e9e77` | `#9dad74` | hue -8°, saturation +0.09, lightness +0.02 | agree |
+| Ulmus procera | 'dark green' `#6d7b61` | `#6d7e62` | hue +4° (not counted: below saturation 0.12 hue is not stable), saturation +0.01, lightness +0.01 | agree |
 | Washingtonia robusta | 'mid green' `#8e9e77` | `#76836e` | hue +13° (not counted: below saturation 0.12 hue is not stable), saturation -0.08, lightness -0.07 | agree |
 
 A row whose flora says only "green" agrees partly by construction, since its photographs help set the palette's "green".
 The other words are the real test, and they mostly fail it in the same way:
 
 - **"Dark green" rows measure lighter, not darker.** The rows whose flora says only "dark green" (or "deep green") and
-  that have any photograph measure, as a middle, in the sclerophyll group `#929a79`, lightness 0.54, from 4 rows (Acacia melanoxylon #919f6b (3), Banksia integrifolia #899078 (3), Corymbia ficifolia #939676 (2), Eucalyptus cladocalyx #98a17e (2)), against the group's "green", `#7a806b`, lightness 0.46; in the other group `#8e9978`, lightness 0.54, from 8 rows (Archontophoenix alexandrae #66724f (1), Archontophoenix cunninghamiana #7d8a6c (1), Hesperocyparis macrocarpa #565b47 (1), Lagunaria patersonia #adb683 (1), Livistona australis #91a183 (2), Quercus palustris #96a483 (1), Syagrus romanzoffiana #949c82 (3), Triadica sebifera #859668 (1)), against the group's "green", `#8e9e77`, lightness 0.54.
-- **"Blue-green", "glaucous" and "grey" rows measure olive like the rest**, from one to four photographs each: Eucalyptus crebra ('green, grey-green': 1 photograph, `#6f6f5c`, hue 60°, saturation 0.09, lightness 0.40); Eucalyptus mannifera ('blue-green, grey-green': 2 photographs, `#8b9683`, hue 95°, saturation 0.08, lightness 0.55); Eucalyptus melliodora ('green, grey': 4 photographs, `#76765c`, hue 60°, saturation 0.12, lightness 0.41); Eucalyptus polyanthemos ('grey, glaucous': 2 photographs, `#97a086`, hue 81°, saturation 0.12, lightness 0.58); Olea europaea ('grey-green': 3 photographs, `#81846f`, hue 69°, saturation 0.09, lightness 0.48); Phoenix canariensis ('glaucous, green': 4 photographs, `#7e886d`, hue 82°, saturation 0.11, lightness 0.48).
+  that have any photograph measure, as a middle, in the sclerophyll group `#8e9372`, lightness 0.51, from 6 rows (Acacia melanoxylon #919f6b (3), Acacia pycnantha #a0a486 (1), Banksia integrifolia #899078 (3), Banksia marginata #777955 (1), Corymbia ficifolia #939676 (2), Eucalyptus cladocalyx #868d6b (3)), against the group's "green", `#888e77`, lightness 0.51; in the other group `#859070`, lightness 0.50, from 10 rows (Archontophoenix alexandrae #7a8861 (2), Archontophoenix cunninghamiana #7d8a6c (1), Hesperocyparis macrocarpa #6e7751 (3), Lagunaria patersonia #a9ae89 (4), Livistona australis #a2af90 (3), Quercus palustris #7f8e70 (2), Syagrus romanzoffiana #949c82 (3), Syzygium smithii #8a9372 (1), Triadica sebifera #8f9b71 (2), Ulmus procera #6d7e62 (3)), against the group's "green", `#8e9e77`, lightness 0.54.
+- **"Blue-green", "glaucous" and "grey" rows measure olive like the rest**, from one to four photographs each: Angophora floribunda ('green, grey-green': 2 photographs, `#97a879`, hue 82°, saturation 0.21, lightness 0.57); Eucalyptus crebra ('green, grey-green': 2 photographs, `#7c7f69`, hue 68°, saturation 0.09, lightness 0.45); Eucalyptus fibrosa ('green, grey-green': 1 photograph, `#7b8057`, hue 67°, saturation 0.19, lightness 0.42); Eucalyptus mannifera ('blue-green, grey-green': 2 photographs, `#8b9683`, hue 95°, saturation 0.08, lightness 0.55); Eucalyptus melliodora ('green, grey': 4 photographs, `#76765c`, hue 60°, saturation 0.12, lightness 0.41); Eucalyptus polyanthemos ('grey, glaucous': 3 photographs, `#979f85`, hue 78°, saturation 0.12, lightness 0.57); Olea europaea ('grey-green': 3 photographs, `#81846f`, hue 69°, saturation 0.09, lightness 0.48); Phoenix canariensis ('glaucous, green': 4 photographs, `#7e886d`, hue 82°, saturation 0.11, lightness 0.48).
   A flora describes a leaf in the hand, often its wax; a photograph, a crown in daylight.
 
 So the words separate taxa more than the photographs do. A row read from "dark green" is 13 points of CIELAB lightness
@@ -858,39 +872,40 @@ photographs are too few to replace them (item 3, below).
 
 ### How good the measure is
 
-- **Between photographs of one taxon.** Over the 24 taxa with three photographs or more, a taxon's photographs
-  span a median 18° of hue, 0.07 of saturation and 0.11 of lightness: as much as the eucalypts' photographs
+- **Between photographs of one taxon.** Over the 42 taxa with three photographs or more, a taxon's photographs
+  span a median 20° of hue, 0.09 of saturation and 0.11 of lightness: as much as the eucalypts' photographs
   differ from the other trees' (above). The middle of three to five photographs is good to perhaps a third of that,
-  ±6° of hue and ±0.04 of lightness, so a measured row that differs from its group's "green" by less is not
+  ±7° of hue and ±0.04 of lightness, so a measured row that differs from its group's "green" by less is not
   shown to differ.
 - **White balance.** Warming or cooling a photograph by 8% (red up and blue down in linear light, or the reverse), about
   what separates a camera's daylight and cloudy settings, moves its measured hue by a median 9° (at most
-  37°), and by 12° where the colour's saturation is under 0.12, against 8° above it. Hue is the
+  37°), and by 13° where the colour's saturation is under 0.12, against 8° above it. Hue is the
   least certain of the three, and least of all for the greyest crowns, which are the eucalypts. Saturation and lightness
   barely move (saturation by a median 0.01, lightness by 0.01).
 - **Exposure.** A third of a stop either way moves lightness by a median 0.03 (at most 0.27).
 - **The lit half.** Taking the brightest 30% or 70% of the leaf pixels instead of 50% moves lightness by -0.05 and +0.07, and
   every leaf pixel by -0.11; hue hardly moves. The table's lightness is that of the sunny side of a crown, as T asked.
-- **Season.** Two deciduous rows are measured, the English oak (five photographs) and the silver birch (three). Their
-  photographs, and those of the deciduous rows with too few, were taken in full leaf: June to mid-September in the
-  north (the latest, a ginkgo on 13 September, with no yellowing), late November to February in the south, where the
-  file gives a date and a place. Six do not, and were judged by the crown: the pin oak, the Dutch elm, the Chinese elm
-  and one of the oriental plane's (a year and no month), the false acacia (only the date it was uploaded) and the
-  Chinese tallow (April, no place). The evergreens' photographs come from every
-  month, too few a taxon to say whether the season moves their colour. Flush and flowering, which do move it, were left
-  out by eye.
+- **Season.** Nine deciduous rows are measured: the English oak (five photographs), the oriental plane (four), and the
+  silver birch, London plane, Callery pear, English elm, Japanese zelkova, European ash and ginkgo (three each). Where
+  the file gives a date and a place, their photographs, and those of the deciduous rows with too few, were taken in full
+  leaf: late May to the start of October in the north, late November to February in the south. The latest are two
+  Callery pears and a zelkova in Newark on 21 September and five zelkovas in Tokyo on 1 October, none of them turning.
+  Seven photographs give only a year or no date, and were judged by the crown: the pin oak's at the White House, the
+  Dutch elm's, the Chinese elm's, one of the oriental plane's, the 'World Champion' English elm, and the false acacia's
+  two (a year, and an upload date). The Chinese tallow's is dated April, with no place. The evergreens' photographs come
+  from every month, too few for any one taxon to say whether the season moves its colour. Flush and flowering, which do
+  move it, were left out by eye.
 - **Light.** Clear sky against overcast moves the colour more than white balance does (the bangalay, above). The table
   does not record each photograph's light, only its file, licence, author, date, crop and colour; a taxon's colour is the
   middle of whatever light its photographs had.
-- **Too few photographs.** 60 taxa have one or two photographs, too few to give a row its own colour (listed in
+- **Too few photographs.** 66 taxa have one or two photographs, too few to give a row its own colour (listed in
   `build.py`'s report, with their colours); their photographs still set their group's "green". Of the 30 commonest taxa,
-  15 species have no photograph that serves: *Eucalyptus piperita*, *Corymbia gummifera*, *Lophostemon confertus*, *Angophora costata*, *Eucalyptus punctata*, *Pyrus calleryana*, *Angophora bakeri*, *Eucalyptus leucoxylon*, *Tristaniopsis laurina*, *Eucalyptus fibrosa*, *Corymbia maculata*, *Eucalyptus moluccana*, *Eucalyptus globoidea*, *Melia azedarach*, *Eucalyptus eugenioides*. Most have very few open photographs at all. Of
-  the 127 files in the grey box's Commons categories and its name's search, none is CC0, CC BY or public domain, whole
-  (no part named in its title) and 800 pixels wide; of the brush box's 111, two (both botanical plates); of the spotted
-  gum's 109, seven; of the Sydney peppermint's 30, two (drawings). Where I counted licences, ShareAlike was most of what
-  was left out: 217 of the broad-leaved paperbark's 268 photographs are CC BY-SA, 196 of the oriental plane's 260, 174 of the
-  sweetgum's 261 and 324 of the tulip tree's 438. But for the black wattle and the swamp oak the open ones are most (244 of 279, and 111 of 142),
-  and still few show a crown in leaf from outside it: most are close-ups, views from beneath, or crowns in flower.
+  10 species have no photograph that serves, even with CC BY-SA: *Eucalyptus piperita*, *Corymbia gummifera*, *Lophostemon confertus*, *Eucalyptus punctata*, *Angophora bakeri*, *Eucalyptus leucoxylon*, *Tristaniopsis laurina*, *Corymbia maculata*, *Eucalyptus globoidea*, *Eucalyptus eugenioides*. Commons has few photographs of these trees' whole crowns under any licence. For three (the
+  Sydney peppermint, white stringybark and thin-leaved stringybark) it has no CC BY-SA photograph whose title names no
+  part of the tree. The other seven have four to fourteen each, and none served. They are views from beneath or of trunks
+  in forest, close-ups, and crowns in warm low sun or lit from behind; the spotted gum's one fine crown, three frames at
+  7th Brigade Park, was taken in the hour before sunset. Most of the yellow gum's are of *E. sideroxylon*, filed under
+  it.
 
 ### The palettes of words (item 3)
 
@@ -912,21 +927,21 @@ and the rows that say "dark green" measure lighter than those that say "green" (
 
 | Word | Before (general palette) | Sclerophyll | Other |
 |---|---|---|---|
-| dark green | `#2f4a24` (hue 103°, saturation 0.35, lightness 0.22) | `#595f51` (hue 86°, saturation 0.08, lightness 0.35) | `#6d7b61` (hue 92°, saturation 0.12, lightness 0.43) |
-| green | `#4b6b2f` (hue 92°, saturation 0.39, lightness 0.30) | `#7a806b` (hue 77°, saturation 0.09, lightness 0.46) | `#8e9e77` (hue 85°, saturation 0.17, lightness 0.54) |
-| bright green | `#5f8a35` (hue 90°, saturation 0.45, lightness 0.37) | `#969e81` (hue 77°, saturation 0.13, lightness 0.56) | `#a9be88` (hue 83°, saturation 0.29, lightness 0.64) |
-| light green | `#6f9442` (hue 87°, saturation 0.38, lightness 0.42) | `#a3a98d` (hue 73°, saturation 0.14, lightness 0.61) | `#b7c995` (hue 81°, saturation 0.32, lightness 0.69) |
-| pale green | `#86a35a` (hue 84°, saturation 0.29, lightness 0.50) | `#b5b9a0` (hue 70°, saturation 0.15, lightness 0.68) | `#ccd9ab` (hue 77°, saturation 0.38, lightness 0.76) |
-| yellow-green | `#859a3a` (hue 73°, saturation 0.45, lightness 0.42) | `#b1b091` (hue 58°, saturation 0.17, lightness 0.63) | `#cad095` (hue 66°, saturation 0.39, lightness 0.70) |
-| olive-green | `#5f6a35` (hue 72°, saturation 0.33, lightness 0.31) | `#828270` (hue 60°, saturation 0.07, lightness 0.47) | `#9b9e7c` (hue 65°, saturation 0.15, lightness 0.55) |
-| dull green | `#5a6b45` (hue 87°, saturation 0.22, lightness 0.35) | `#7f8275` (hue 74°, saturation 0.05, lightness 0.48) | `#979f86` (hue 79°, saturation 0.12, lightness 0.57) |
-| grey-green | `#67775a` (hue 93°, saturation 0.14, lightness 0.41) | `#8c8f85` (hue 78°, saturation 0.04, lightness 0.54) | `#a4ad99` (hue 87°, saturation 0.11, lightness 0.64) |
-| blue-green | `#55746a` (hue 161°, saturation 0.15, lightness 0.39) | `#828c87` (hue 150°, saturation 0.04, lightness 0.53) | `#96a9a2` (hue 158°, saturation 0.10, lightness 0.63) |
-| glaucous | `#8a9d96` (hue 158°, saturation 0.09, lightness 0.58) | `#b2b8b5` (hue 150°, saturation 0.04, lightness 0.71) | `#cad6d1` (hue 155°, saturation 0.13, lightness 0.82) |
-| grey | `#8b938a` (hue 113°, saturation 0.04, lightness 0.56) | `#acafab` (hue 105°, saturation 0.02, lightness 0.68) | `#c7ccc6` (hue 110°, saturation 0.06, lightness 0.79) |
-| silvery | `#a3aba3` (hue 120°, saturation 0.05, lightness 0.65) | `#c5c7c4` (hue 100°, saturation 0.03, lightness 0.77) | `#e1e5e0` (hue 108°, saturation 0.09, lightness 0.89) |
+| dark green | `#2f4a24` (hue 103°, saturation 0.35, lightness 0.22) | `#666c5d` (hue 84°, saturation 0.07, lightness 0.39) | `#6d7b61` (hue 92°, saturation 0.12, lightness 0.43) |
+| green | `#4b6b2f` (hue 92°, saturation 0.39, lightness 0.30) | `#888e77` (hue 76°, saturation 0.09, lightness 0.51) | `#8e9e77` (hue 85°, saturation 0.17, lightness 0.54) |
+| bright green | `#5f8a35` (hue 90°, saturation 0.45, lightness 0.37) | `#a5ad8d` (hue 75°, saturation 0.16, lightness 0.62) | `#a9be88` (hue 83°, saturation 0.29, lightness 0.64) |
+| light green | `#6f9442` (hue 87°, saturation 0.38, lightness 0.42) | `#b2b899` (hue 72°, saturation 0.18, lightness 0.66) | `#b7c995` (hue 81°, saturation 0.32, lightness 0.69) |
+| pale green | `#86a35a` (hue 84°, saturation 0.29, lightness 0.50) | `#c4c8ad` (hue 69°, saturation 0.20, lightness 0.73) | `#ccd9ab` (hue 77°, saturation 0.38, lightness 0.76) |
+| yellow-green | `#859a3a` (hue 73°, saturation 0.45, lightness 0.42) | `#c1bf9d` (hue 57°, saturation 0.22, lightness 0.69) | `#cad095` (hue 66°, saturation 0.39, lightness 0.70) |
+| olive-green | `#5f6a35` (hue 72°, saturation 0.33, lightness 0.31) | `#908f7c` (hue 57°, saturation 0.08, lightness 0.53) | `#9b9e7c` (hue 65°, saturation 0.15, lightness 0.55) |
+| dull green | `#5a6b45` (hue 87°, saturation 0.22, lightness 0.35) | `#8e9082` (hue 69°, saturation 0.06, lightness 0.54) | `#979f86` (hue 79°, saturation 0.12, lightness 0.57) |
+| grey-green | `#67775a` (hue 93°, saturation 0.14, lightness 0.41) | `#9a9e92` (hue 80°, saturation 0.06, lightness 0.60) | `#a4ad99` (hue 87°, saturation 0.11, lightness 0.64) |
+| blue-green | `#55746a` (hue 161°, saturation 0.15, lightness 0.39) | `#909a95` (hue 150°, saturation 0.05, lightness 0.58) | `#96a9a2` (hue 158°, saturation 0.10, lightness 0.63) |
+| glaucous | `#8a9d96` (hue 158°, saturation 0.09, lightness 0.58) | `#c0c7c3` (hue 146°, saturation 0.06, lightness 0.77) | `#cad6d1` (hue 155°, saturation 0.13, lightness 0.82) |
+| grey | `#8b938a` (hue 113°, saturation 0.04, lightness 0.56) | `#bbbdba` (hue 100°, saturation 0.02, lightness 0.74) | `#c7ccc6` (hue 110°, saturation 0.06, lightness 0.79) |
+| silvery | `#a3aba3` (hue 120°, saturation 0.05, lightness 0.65) | `#d4d6d3` (hue 100°, saturation 0.04, lightness 0.83) | `#e1e5e0` (hue 108°, saturation 0.09, lightness 0.89) |
 
-- **What "green" now is.** Sclerophyll: the middle (CIELAB lightness, chroma and hue) of the 10 sclerophyll rows whose flora says only 'green/mid-green/mid green' and that have photographs, each the middle of its photographs (Corymbia citriodora #6b7159, 4, Eucalyptus botryoides #6f7a6c, 4, Eucalyptus camaldulensis #949881, 5, Eucalyptus racemosa #757968, 1, Eucalyptus robusta #6a7b70, 1, Eucalyptus saligna #787765, 1, Eucalyptus scoparia #838570, 1, Eucalyptus sieberi #969e83, 1, Eucalyptus tereticornis #9b9b85, 1, Eucalyptus viminalis #98997c, 2). Other: the middle (CIELAB lightness, chroma and hue) of the 10 other rows whose flora says only 'green/mid-green/mid green' and that have photographs, each the middle of its photographs (Betula pendula #808c66, 3, Brachychiton populneus #96a475, 3, Pinus radiata #6c835e, 3, Pittosporum undulatum #a3b680, 3, Prunus cerasifera #869b85, 2, Quercus robur #899a6c, 5, Stenocarpus sinuatus #9dad74, 3, Ulmus parvifolia #979f80, 1, Ulmus × hollandica #9eb392, 1, Washingtonia robusta #76836e, 3).
+- **What "green" now is.** Sclerophyll: the middle (CIELAB lightness, chroma and hue) of the 13 sclerophyll rows whose flora says only 'green/mid-green/mid green' and that have photographs, each the middle of its photographs (Corymbia citriodora #6b7159, 4, Eucalyptus amplifolia #95a17a, 1, Eucalyptus botryoides #6f7a6c, 4, Eucalyptus camaldulensis #949881, 5, Eucalyptus microcorys #82906e, 2, Eucalyptus moluccana #8e8f7c, 3, Eucalyptus racemosa #757968, 1, Eucalyptus robusta #78886c, 3, Eucalyptus saligna #787765, 1, Eucalyptus scoparia #838570, 1, Eucalyptus sieberi #969e83, 1, Eucalyptus tereticornis #90917d, 2, Eucalyptus viminalis #98997c, 2). Other: the middle (CIELAB lightness, chroma and hue) of the 10 other rows whose flora says only 'green/mid-green/mid green' and that have photographs, each the middle of its photographs (Betula pendula #808c66, 3, Brachychiton populneus #96a475, 3, Pinus radiata #6c835e, 3, Pittosporum undulatum #a3b680, 3, Prunus cerasifera #869b85, 2, Quercus robur #899a6c, 5, Stenocarpus sinuatus #9dad74, 3, Ulmus parvifolia #979f80, 1, Ulmus × hollandica #9eb392, 1, Washingtonia robusta #76836e, 3).
 - **For a sclerophyll leaf** (item 3), "green" is an olive-grey. "Dull green" and "grey-green" are the same olive-grey,
   greyer still. "Blue-green" and "glaucous" are a grey with a little blue: they keep a third and a fifth of "green"'s
   chroma, so they read as grey rather than blue, and "glaucous" much lighter. That is what the general palette's
@@ -941,39 +956,45 @@ the genus is common by (its trees in the City of Sydney and Melbourne's ten coun
 counting alike where both apply, and the rows with a colour must cover half of each, as for the other columns. `src`
 names each species row, its colour, its weight and whether it was measured or read from words.
 
-29 genus rows have a foliage colour, 12 of them for the first time.
+35 genus rows have a foliage colour, 18 of them for the first time.
 
 | Genus | Foliage | Hue, saturation, lightness | Weight measured | Species rows |
 |---|---|---|---|---|
-| Acacia | `#7a816d` | hue 81°, saturation 0.08, lightness 0.47 | 14% | 8 |
+| Acacia | `#868c78` | hue 78°, saturation 0.08, lightness 0.51 | 14% | 8 |
 | Agathis | `#89946c` | hue 77°, saturation 0.16, lightness 0.50 | 100% | 1 |
 | Agonis | `#a0aa82` | hue 75°, saturation 0.19, lightness 0.59 | 100% | 1 |
 | Archontophoenix | `#6d7b61` | hue 92°, saturation 0.12, lightness 0.43 | 0% | 2 |
-| Banksia | `#7c836d` | hue 79°, saturation 0.09, lightness 0.47 | 39% | 3 |
+| Banksia | `#858b75` | hue 76°, saturation 0.09, lightness 0.50 | 39% | 3 |
 | Betula | `#808c66` | hue 79°, saturation 0.16, lightness 0.47 | 100% | 1 |
-| Corymbia | `#676d5c` | hue 81°, saturation 0.08, lightness 0.39 | 10% | 5 |
+| Brachychiton | `#95a576` | hue 80°, saturation 0.21, lightness 0.55 | 100% | 3 |
+| Corymbia | `#737967` | hue 80°, saturation 0.08, lightness 0.44 | 10% | 5 |
 | Cupaniopsis | `#728152` | hue 79°, saturation 0.22, lightness 0.41 | 100% | 1 |
 | Elaeocarpus | `#b7c995` | hue 81°, saturation 0.32, lightness 0.69 | 0% | 1 |
-| Eucalyptus | `#7d8271` | hue 78°, saturation 0.07, lightness 0.48 | 15% | 31 |
+| Eucalyptus | `#898f7b` | hue 78°, saturation 0.08, lightness 0.52 | 25% | 31 |
 | Geijera | `#98a87e` | hue 83°, saturation 0.19, lightness 0.58 | 0% | 1 |
-| Hesperocyparis | `#6d7b61` | hue 92°, saturation 0.12, lightness 0.43 | 0% | 1 |
-| Lagunaria | `#6d7b61` | hue 92°, saturation 0.12, lightness 0.43 | 0% | 1 |
-| Livistona | `#6d7b61` | hue 92°, saturation 0.12, lightness 0.43 | 0% | 1 |
+| Ginkgo | `#a1ae8b` | hue 82°, saturation 0.18, lightness 0.61 | 100% | 1 |
+| Hesperocyparis | `#6e7751` | hue 74°, saturation 0.19, lightness 0.39 | 100% | 1 |
+| Lagunaria | `#a9ae89` | hue 68°, saturation 0.19, lightness 0.61 | 100% | 1 |
+| Libidibia | `#6c8153` | hue 87°, saturation 0.22, lightness 0.42 | 100% | 1 |
+| Livistona | `#a2af90` | hue 85°, saturation 0.16, lightness 0.63 | 100% | 1 |
 | Magnolia | `#828a63` | hue 72°, saturation 0.16, lightness 0.46 | 100% | 1 |
 | Olea | `#81846f` | hue 69°, saturation 0.09, lightness 0.48 | 100% | 1 |
 | Phoenix | `#7e886d` | hue 82°, saturation 0.11, lightness 0.48 | 100% | 1 |
 | Pinus | `#6c835e` | hue 97°, saturation 0.16, lightness 0.44 | 100% | 1 |
 | Pittosporum | `#a3b680` | hue 81°, saturation 0.27, lightness 0.61 | 100% | 1 |
+| Platanus | `#889a66` | hue 81°, saturation 0.20, lightness 0.50 | 100% | 2 |
 | Prunus | `#8e9e77` | hue 85°, saturation 0.17, lightness 0.54 | 0% | 1 |
+| Pyrus | `#8e997b` | hue 82°, saturation 0.13, lightness 0.54 | 100% | 1 |
 | Quercus | `#788765` | hue 86°, saturation 0.14, lightness 0.46 | 39% | 2 |
 | Robinia | `#a4b587` | hue 82°, saturation 0.24, lightness 0.62 | 0% | 1 |
 | Schinus | `#7f8b70` | hue 87°, saturation 0.11, lightness 0.49 | 100% | 1 |
 | Stenocarpus | `#9dad74` | hue 77°, saturation 0.26, lightness 0.57 | 100% | 1 |
 | Syagrus | `#949c82` | hue 78°, saturation 0.12, lightness 0.56 | 100% | 1 |
 | Triadica | `#6d7b61` | hue 92°, saturation 0.12, lightness 0.43 | 0% | 1 |
-| Tristaniopsis | `#595f51` | hue 86°, saturation 0.08, lightness 0.35 | 0% | 1 |
-| Ulmus | `#879773` | hue 87°, saturation 0.15, lightness 0.52 | 0% | 3 |
+| Tristaniopsis | `#666c5d` | hue 84°, saturation 0.07, lightness 0.39 | 0% | 1 |
+| Ulmus | `#879873` | hue 88°, saturation 0.15, lightness 0.52 | 20% | 3 |
 | Washingtonia | `#76836e` | hue 97°, saturation 0.09, lightness 0.47 | 100% | 1 |
+| Zelkova | `#7f8d6d` | hue 86°, saturation 0.13, lightness 0.49 | 100% | 1 |
 
 ### The 30 commonest taxa (item 4)
 
@@ -985,36 +1006,36 @@ folder, for looking at before the new colours reach the live cities.
 
 | # | taxon | commonest in | row | before | after | after H S L | from | photographs |
 |---|---|---|---|---|---|---|---|---|
-| 1 | Eucalyptus piperita | bush 11.9% | own | #507053 | #7e867a | 100° 0.05 0.50 | words: green, blue-green | 0 |
-| 2 | Corymbia gummifera | bush 10.1% | own | #2f4a24 | #595f51 | 86° 0.08 0.35 | words: dark green | 0 |
+| 1 | Eucalyptus piperita | bush 11.9% | own | #507053 | #8c9487 | 97° 0.06 0.55 | words: green, blue-green | 0 |
+| 2 | Corymbia gummifera | bush 10.1% | own | #2f4a24 | #666c5d | 84° 0.07 0.39 | words: dark green | 0 |
 | 3 | Lophostemon confertus | CoS 9.1% · Melb 3.7% | own | – | – | – | – | 0 |
-| 4 | Platanus × hispanica | CoS 7.2% · Melb 2.7% | own | – | – | – | – | 2: [London Plane trees at The Ci](https://commons.wikimedia.org/wiki/File:London_Plane_trees_at_The_Circus,_Bath_2025-07-24.jpg) #58624d; [San Severo, church tower and](https://commons.wikimedia.org/wiki/File:San_Severo,_church_tower_and_plane_tree_(Bardolino).JPG) #929a65 |
+| 4 | Platanus × hispanica | CoS 7.2% · Melb 2.7% | own | – | #869662 | 78° 0.21 0.49 | photographs | 3: [London Plane trees at The Ci](https://commons.wikimedia.org/wiki/File:London_Plane_trees_at_The_Circus,_Bath_2025-07-24.jpg) #58624d; [San Severo, church tower and](https://commons.wikimedia.org/wiki/File:San_Severo,_church_tower_and_plane_tree_(Bardolino).JPG) #929a65; [Joshua Street, Goulburn, New](https://commons.wikimedia.org/wiki/File:Joshua_Street,_Goulburn,_New_South_Wales,_Australia_-_an_avenue_of_plane_trees_in_summer.JPG) #82975d |
 | 5 | Melaleuca quinquenervia | CoS 7.0% · Melb 0.1% | own | – | – | – | – | 1: [Melaleuca quinquenervia Tree](https://commons.wikimedia.org/wiki/File:Melaleuca_quinquenervia_Tree_1.jpg) #929a72 |
-| 6 | Angophora costata | CoS 2.8% · Melb 1.6% · bush 5.4% | own | – | – | – | – | 0 |
-| 7 | Eucalyptus punctata | CoS 0.4% · bush 5.0% | own | #2f4a24 | #595f51 | 86° 0.08 0.35 | words: dark green | 0 |
-| 8 | Eucalyptus racemosa | CoS 0.1% · bush 4.9% | own | #4b6b2f | #7a806b | 77° 0.09 0.46 | words: green | 1: [Eucalyptus signata (96228107](https://commons.wikimedia.org/wiki/File:Eucalyptus_signata_(9622810704).jpg) #757968 |
-| 9 | Pyrus calleryana | CoS 0.5% · Melb 4.1% | own | – | – | – | – | 0 |
-| 10 | Angophora bakeri | bush 4.1% | own | #4b6b2f | #7a806b | 77° 0.09 0.46 | words: green | 0 |
-| 11 | Syncarpia glomulifera | CoS 0.2% · bush 4.1% | own | – | – | – | – | 1: [Starr-030405-0052-Syncarpia ](https://commons.wikimedia.org/wiki/File:Starr-030405-0052-Syncarpia_glomulifera-habit-Makawao_Forest_Reserve-Maui_(24001319234).jpg) #9ca485 |
-| 12 | Eucalyptus leucoxylon | Melb 4.0% | own | #4b6b2f | #7a806b | 77° 0.09 0.46 | words: green | 0 |
-| 13 | Tristaniopsis laurina | CoS 3.9% · Melb 2.8% · bush 0.4% | own | #2f4a24 | #595f51 | 86° 0.08 0.35 | words: dark green | 0 |
-| 14 | Eucalyptus tereticornis | CoS 0.3% · Melb 0.1% · bush 3.9% | own | #4b6b2f | #7a806b | 77° 0.09 0.46 | words: green | 1: [Eucalyptus terticornis trees](https://commons.wikimedia.org/wiki/File:Eucalyptus_terticornis_trees.jpg) #9b9b85 |
-| 15 | Eucalyptus fibrosa | bush 3.8% | own | #5a7148 | #838879 | 80° 0.06 0.50 | words: green, grey-green | 0 |
-| 16 | Corymbia maculata | CoS 3.1% · Melb 3.2% · bush 0.7% | own | #4b6b2f | #7a806b | 77° 0.09 0.46 | words: green | 0 |
+| 6 | Angophora costata | CoS 2.8% · Melb 1.6% · bush 5.4% | own | – | – | – | – | 1: [Angophora costata-tree.JPG](https://commons.wikimedia.org/wiki/File:Angophora_costata-tree.JPG) #97a583 |
+| 7 | Eucalyptus punctata | CoS 0.4% · bush 5.0% | own | #2f4a24 | #666c5d | 84° 0.07 0.39 | words: dark green | 0 |
+| 8 | Eucalyptus racemosa | CoS 0.1% · bush 4.9% | own | #4b6b2f | #888e77 | 76° 0.09 0.51 | words: green | 1: [Eucalyptus signata (96228107](https://commons.wikimedia.org/wiki/File:Eucalyptus_signata_(9622810704).jpg) #757968 |
+| 9 | Pyrus calleryana | CoS 0.5% · Melb 4.1% | own | – | #8e997b | 82° 0.13 0.54 | photographs | 3: [C4-1-Pyrus colleryana (Colla](https://commons.wikimedia.org/wiki/File:C4-1-Pyrus_colleryana_(Collary_Pear_tree).JPG) #8b9a7c; [Survivor Tree at the Nationa](https://commons.wikimedia.org/wiki/File:Survivor_Tree_at_the_National_September_11_Memorial.jpg) #8b9f77; [A1-1-Pyrus calleryana (Calle](https://commons.wikimedia.org/wiki/File:A1-1-Pyrus_calleryana_(Callery_Pear).JPG) #7f8365 |
+| 10 | Angophora bakeri | bush 4.1% | own | #4b6b2f | #888e77 | 76° 0.09 0.51 | words: green | 0 |
+| 11 | Syncarpia glomulifera | CoS 0.2% · bush 4.1% | own | – | – | – | – | 2: [Starr-030405-0052-Syncarpia ](https://commons.wikimedia.org/wiki/File:Starr-030405-0052-Syncarpia_glomulifera-habit-Makawao_Forest_Reserve-Maui_(24001319234).jpg) #9ca485; [Syncarpia glomulifera subsp.](https://commons.wikimedia.org/wiki/File:Syncarpia_glomulifera_subsp._glomulifera.jpg) #90a56c |
+| 12 | Eucalyptus leucoxylon | Melb 4.0% | own | #4b6b2f | #888e77 | 76° 0.09 0.51 | words: green | 0 |
+| 13 | Tristaniopsis laurina | CoS 3.9% · Melb 2.8% · bush 0.4% | own | #2f4a24 | #666c5d | 84° 0.07 0.39 | words: dark green | 0 |
+| 14 | Eucalyptus tereticornis | CoS 0.3% · Melb 0.1% · bush 3.9% | own | #4b6b2f | #888e77 | 76° 0.09 0.51 | words: green | 2: [Eucalyptus terticornis trees](https://commons.wikimedia.org/wiki/File:Eucalyptus_terticornis_trees.jpg) #9b9b85; [Eucalyptus tereticornis tree](https://commons.wikimedia.org/wiki/File:Eucalyptus_tereticornis_tree.jpg) #858876 |
+| 15 | Eucalyptus fibrosa | bush 3.8% | own | #5a7148 | #919685 | 78° 0.07 0.55 | words: green, grey-green | 1: [Eucalyptus fibrosa 7th Briga](https://commons.wikimedia.org/wiki/File:Eucalyptus_fibrosa_7th_Brigade_Park_Chermside_L1090828.jpg) #7b8057 |
+| 16 | Corymbia maculata | CoS 3.1% · Melb 3.2% · bush 0.7% | own | #4b6b2f | #888e77 | 76° 0.09 0.51 | words: green | 0 |
 | 17 | Jacaranda mimosifolia | CoS 3.2% · Melb 0.3% | own | – | – | – | – | 1: [Jacaranda - Japan.jpg](https://commons.wikimedia.org/wiki/File:Jacaranda_-_Japan.jpg) #828b60 |
-| 18 | Eucalyptus sieberi | bush 3.1% | own | #4b6b2f | #7a806b | 77° 0.09 0.46 | words: green | 1: [Eucalyptus sieberi (41960734](https://commons.wikimedia.org/wiki/File:Eucalyptus_sieberi_(41960734864).jpg) #969e83 |
-| 19 | Eucalyptus moluccana | bush 3.0% | own | #4b6b2f | #7a806b | 77° 0.09 0.46 | words: green | 0 |
-| 20 | Eucalyptus crebra | CoS 0.3% · bush 2.9% | own | #5a7148 | #838879 | 80° 0.06 0.50 | words: green, grey-green | 1: [Eucalyptus crebra tree.jpg](https://commons.wikimedia.org/wiki/File:Eucalyptus_crebra_tree.jpg) #6f6f5c |
+| 18 | Eucalyptus sieberi | bush 3.1% | own | #4b6b2f | #888e77 | 76° 0.09 0.51 | words: green | 1: [Eucalyptus sieberi (41960734](https://commons.wikimedia.org/wiki/File:Eucalyptus_sieberi_(41960734864).jpg) #969e83 |
+| 19 | Eucalyptus moluccana | bush 3.0% | own | #4b6b2f | #8e8f7c | 63° 0.08 0.52 | photographs | 3: [Eucalyptus moluccana 7th Bri](https://commons.wikimedia.org/wiki/File:Eucalyptus_moluccana_7th_Brigade_Park_Chermside_IMGP3107.jpg) #8d8b68; [Eucalyptus moluccana tree.jp](https://commons.wikimedia.org/wiki/File:Eucalyptus_moluccana_tree.jpg) #8e8f7d; [Eucalyptus moluccana habit.j](https://commons.wikimedia.org/wiki/File:Eucalyptus_moluccana_habit.jpg) #9da28f |
+| 20 | Eucalyptus crebra | CoS 0.3% · bush 2.9% | own | #5a7148 | #919685 | 78° 0.07 0.55 | words: green, grey-green | 2: [Eucalyptus crebra tree.jpg](https://commons.wikimedia.org/wiki/File:Eucalyptus_crebra_tree.jpg) #6f6f5c; [Eucalyptus crebra.jpg](https://commons.wikimedia.org/wiki/File:Eucalyptus_crebra.jpg) #899076 |
 | 21 | Eucalyptus camaldulensis | Melb 2.8% | own | #4b6b2f | #949881 | 70° 0.10 0.55 | photographs | 5: [Orroroo, Giant tree.JPG](https://commons.wikimedia.org/wiki/File:Orroroo,_Giant_tree.JPG) #939881; [CSIRO ScienceImage 4624 Refl](https://commons.wikimedia.org/wiki/File:CSIRO_ScienceImage_4624_Reflections_along_the_banks_of_the_River_Murray.jpg) #a2a389; [Murray River South Australia](https://commons.wikimedia.org/wiki/File:Murray_River_South_Australia.jpg) #898973; [Paschendale River Red Gum 00](https://commons.wikimedia.org/wiki/File:Paschendale_River_Red_Gum_001.JPG) #83907d; [PikiWiki Israel 11717 Kishon](https://commons.wikimedia.org/wiki/File:PikiWiki_Israel_11717_Kishon_Park_near_Kiryat_Tivon.JPG) #999b82 |
 | 22 | Ulmus parvifolia | CoS 1.0% · Melb 2.7% | own | #4b6b2f | #8e9e77 | 85° 0.17 0.54 | words: green | 1: [RN Ulmus parvifolia (Hilvers](https://commons.wikimedia.org/wiki/File:RN_Ulmus_parvifolia_(Hilversum).JPG) #979f80 |
-| 23 | Eucalyptus globoidea | bush 2.6% | own | #4b6b2f | #7a806b | 77° 0.09 0.46 | words: green | 0 |
-| 24 | Robinia pseudoacacia | CoS 2.5% · Melb 0.6% | own | #5f8239 | #a4b587 | 82° 0.24 0.62 | words: mid-green, light green | 1: [33352239 - panoramio.jpg](https://commons.wikimedia.org/wiki/File:33352239_-_panoramio.jpg) #889462 |
-| 25 | Melia azedarach | CoS 0.1% · Melb 2.4% | own | – | – | – | – | 0 |
-| 26 | Eucalyptus | CoS 0.2% · Melb 2.4% | own | – | #7d8271 | 78° 0.07 0.48 | genus middle | 0 |
+| 23 | Eucalyptus globoidea | bush 2.6% | own | #4b6b2f | #888e77 | 76° 0.09 0.51 | words: green | 0 |
+| 24 | Robinia pseudoacacia | CoS 2.5% · Melb 0.6% | own | #5f8239 | #a4b587 | 82° 0.24 0.62 | words: mid-green, light green | 2: [33352239 - panoramio.jpg](https://commons.wikimedia.org/wiki/File:33352239_-_panoramio.jpg) #889462; [Voorburcht, overzicht van he](https://commons.wikimedia.org/wiki/File:Voorburcht,_overzicht_van_het_voorplein,_met_de_in_1678_geplante_acacia_-_Doorwerth_-_20424067_-_RCE.jpg) #6b7a5c |
+| 25 | Melia azedarach | CoS 0.1% · Melb 2.4% | own | – | – | – | – | 1: [Aqueduc du coté de bardo 5.J](https://commons.wikimedia.org/wiki/File:Aqueduc_du_cot%C3%A9_de_bardo_5.JPG) #9ea175 |
+| 26 | Eucalyptus | CoS 0.2% · Melb 2.4% | own | – | #898f7b | 78° 0.08 0.52 | genus middle | 0 |
 | 27 | Cupaniopsis anacardioides | CoS 2.3% · Melb 0.1% | own | – | #728152 | 79° 0.22 0.41 | photographs | 3: [Starr-090806-3962-Cupaniopsi](https://commons.wikimedia.org/wiki/File:Starr-090806-3962-Cupaniopsis_anacardioides-habit-Wailuku-Maui_(24945361486).jpg) #a3b96b; [Cupaniopsis anacardioides Ra](https://commons.wikimedia.org/wiki/File:Cupaniopsis_anacardioides_Radlk._(AM_AK299938-1).jpg) #696d58; [Cupaniopsis anacardioides.jp](https://commons.wikimedia.org/wiki/File:Cupaniopsis_anacardioides.jpg) #6e8254 |
-| 28 | Eucalyptus eugenioides | bush 2.2% | own | #4b6b2f | #7a806b | 77° 0.09 0.46 | words: green | 0 |
+| 28 | Eucalyptus eugenioides | bush 2.2% | own | #4b6b2f | #888e77 | 76° 0.09 0.51 | words: green | 0 |
 | 29 | Callistemon viminalis | CoS 2.1% · Melb 1.7% | own | – | – | – | – | 1: [San Bartolomeo al Mare007.jp](https://commons.wikimedia.org/wiki/File:San_Bartolomeo_al_Mare007.jpg) #6f796c |
-| 30 | Casuarina cunninghamiana | CoS 2.0% · Melb 0.9% · bush 0.2% | own | – | – | – | – | 1: [Casuarina cunninghamiana (16](https://commons.wikimedia.org/wiki/File:Casuarina_cunninghamiana_(16029870098).jpg) #707957 |
+| 30 | Casuarina cunninghamiana | CoS 2.0% · Melb 0.9% · bush 0.2% | own | – | – | – | – | 2: [Casuarina cunninghamiana (16](https://commons.wikimedia.org/wiki/File:Casuarina_cunninghamiana_(16029870098).jpg) #707957; [Casuarina cunninghamiana gro](https://commons.wikimedia.org/wiki/File:Casuarina_cunninghamiana_growing_next_to_the_Wollundry_Lagoon_(3).jpg) #8fa46e |
 
 ### For T
 
@@ -1026,27 +1047,30 @@ folder, for looking at before the new colours reach the live cities.
   photographs (hue 120–150°), and its sunlit side olive (see "What the photographs show"). If the page's light gives the
   skylit side of a crown a blue cast, the blue-green would appear where it does in life; the row's colour is the sunlit
   side.
-- **A null foliage is common**: 70 species rows, among them the brush box, the plane, the broad-leaved
-  paperbark, the smooth-barked apple and the Callery pear. The page draws them with its own default, `#5d7040` (hue
-  84°, saturation 0.27, lightness 0.35), which is now darker and more saturated than every measured row and than
-  101 of the 112 rows with a foliage colour. The group's
+- **A null foliage is common**: 60 species rows, among them the brush box, the broad-leaved paperbark, the
+  smooth-barked apple, the jacaranda and the white cedar. The page draws them with its own default, `#5d7040` (hue 84°,
+  saturation 0.27, lightness 0.35). That default is now darker than every measured row, and darker and more saturated
+  than 125 of the 128 rows with a foliage colour. The group's
   measured "green" (`build.py`'s report) would be a default of the same kind as the rest; the species row's genus row,
   where it has foliage, another.
 - **`tests/trees.test.ts` fails one assertion** on this table: it expects the river red gum's foliage to draw as
   `#4b6b2f`, the old palette's "green". The river red gum is now measured, `#949881` (hue 70°, saturation 0.10, lightness 0.55, from five photographs). The test is T's, so I left it.
 
-### Decisions that are not mine
+### Decided by Viveka, 6 December 2026
 
-- **ShareAlike photographs.** For many of these trees most of Commons' photographs are CC BY-SA, which the request left
-  out (counts under "How good the measure is"). Taking them would make more taxa measurable, the broad-leaved paperbark
-  and the oriental plane among them, though by how many I cannot say without vetting them; for the grey box and the brush box
-  Commons holds few photographs of any licence that show a crown. Whether a colour measured from a photograph is a
-  derivative of it is a reading that wants a second opinion; if it is, this is the ShareAlike decision already in the
-  plan (decision 8).
-- **Blue-green.** The photographs show the eucalypts blue-green only where a clear sky, not the sun, lights the side of
-  the crown in view (above). A row's colour is the middle of its photographs, mostly sunlit, so it is olive-grey. Whether
-  the page should show eucalypts bluer than that is Viveka's call on the look; the way to it is the light (T's), not the
-  table's colour.
+- **ShareAlike photographs.** Asked whether CC BY-SA photographs could be measured, she wrote: "CC BY-SA is fine, I'm
+  happy to share our copies of the photos or derivative works from them under those conditions." So `photos.py` now
+  takes CC BY-SA 2.0 to 4.0 as well as CC0, public domain and CC BY (still no NonCommercial or NoDerivatives), and the
+  candidates of every species row not yet measured were searched again for CC BY-SA photographs. The foliage values,
+  measured from such photographs directly or through the palettes and genus middles, are shared under CC BY-SA 4.0
+  (`DATA_LICENSES.md`, and the `commons` entry of the table's `sources`); the other columns keep their sources' terms.
+  Later the same day she allowed any CC BY-SA source ("Yes, any CC BY-SA source"), the City of Sydney's species list
+  (plan decision 8) included. This pass does not use the list.
+- **Blue-green.** Asked how eucalypts should look, given that their photographs are olive-grey in sun and blue-green only
+  where a clear sky lights the side in view, she chose to keep the measured colour in the table and have the light add
+  the blue: T gives the sky-lit side of a crown a blue cast (see "For T").
+
+With ShareAlike admitted, 74 of the 236 foliage photographs are CC BY-SA. 18 of the 42 measured species rows use at least one, and 18 of those would have had too few photographs without them: *Brachychiton acerifolius*, *Brachychiton discolor*, *Eucalyptus cladocalyx*, *Eucalyptus moluccana*, *Eucalyptus polyanthemos*, *Eucalyptus robusta*, *Ficus benjamina*, *Fraxinus excelsior*, *Ginkgo biloba*, *Hesperocyparis macrocarpa*, *Lagunaria patersonia*, *Libidibia ferrea*, *Livistona australis*, *Platanus orientalis*, *Platanus × hispanica*, *Pyrus calleryana*, *Ulmus procera*, *Zelkova serrata*.
 
 ### What changed in the scripts
 
@@ -1055,12 +1079,204 @@ folder, for looking at before the new colours reach the live cities.
   (`lab`, `lch`, `from_lch`, `lch_middle`); the report lists the palettes, what the rows saying each other word
   measure, and the taxa with too few photographs. Genus rows no longer take foliage only where their species agree.
 - `rules.json`: `foliage_photo`, with `agree` and `palette`.
-- `photos.json`: 162 foliage photographs of 84 taxa.
-- `tests/trait-table.test.ts`: a measured foliage names at least three open photographs and no SA, NC or ND licence; a
+- `photos.json`: 236 foliage photographs of 108 taxa.
+- `tests/trait-table.test.ts`: a measured foliage names at least three CC0, public-domain, CC BY or CC BY-SA photographs
+  and no NC or ND licence; a
   genus row's is a weighted middle; any other names its palette.
 - **Commons rate-limited the fetching.** Fetching candidates for several taxa at once drew HTTP 429 from the Commons API.
   The candidate fetcher (kept in the session's scratchpad, not in the repository) then ran one request at a time and
   waited as long as each 429's `Retry-After` asked.
+
+## Sixth pass, 6 December 2026: crown form and leaf fall from the City of Sydney's species list
+
+Viveka allowed any CC BY-SA source on 6 December ("Yes, any CC BY-SA source"), and the orchestrating session asked for
+two columns of the City of Sydney's species list: crown form and dormancy. They now fill most of the forms the floras
+left open, and settle eight species rows whose `evergreen` was null. Every cell that rests on the list names it and its
+licence, CC BY-SA 4.0.
+
+### The list
+
+- **What it is.** The *City of Sydney Tree Species List* (City of Sydney, ArcGIS item
+  [2aad56707de6411baa30819cc3128455](https://www.arcgis.com/home/item.html?id=2aad56707de6411baa30819cc3128455),
+  CC BY-SA 4.0). Its layer is named `City_of_Sydney_Tree_Species_List_June23`, and its data were last edited on
+  29 May 2025. It has 297 entries: genus, species, a cultivar where there is one, and two columns this pass reads:
+  - `F_Shape`: Rounded 102, Oval 46, Open 40, Spreading 38, Conical/Columnar/Upright 31, Palm 16, Vase 10, Pyramidal 7,
+    Weeping 4, Irregular 3;
+  - `Dormancy`: Evergreen 216, Deciduous Winter 56, Deciduous Other 25.
+
+  Nothing else is read from it. `fetch.py --only cos_list` fetches it in three requests (the item, the layer, and one
+  query for all 297 rows).
+- **How its names meet the rows.** An entry meets a species row through the row's name, a synonym or a council
+  spelling (`species.json`), or else through the Atlas's name that `names.csv` gives that spelling. *Cupressus
+  macrocarpa*, for one, meets *Hesperocyparis macrocarpa*, and *Waterhousea floribunda* meets *Syzygium floribundum*.
+  Otherwise the entry names a planted species with no row, which still counts where a genus row is decided by what is
+  planted. Of the 297 entries, 121 meet 107 species rows, and 174 name 172 species with no row. Two are crosses of two
+  species and meet nothing (*Eucalyptus saligna × botryoides*, *Lagerstroemia indica × fauriei*).
+- **A species and its cultivars.** A species' own entry (no cultivar) is used where the list has one. Otherwise its
+  cultivars' entries are used, and only where they all say the same. A cell resting on cultivars says so. One row gets
+  nothing for that reason: *Syzygium floribundum*, which the list has twice, as *Waterhousea floribunda* 'Spreading' and
+  *Syzygium floribundum* 'Oval'.
+
+### The rule, written once (`rules.json` `cos_list`)
+
+| `F_Shape` | form |
+|---|---|
+| Rounded | round |
+| Oval | oval |
+| Open | open |
+| Spreading | spreading |
+| Vase | vase |
+| Weeping | weeping |
+| Palm | palm |
+| Pyramidal | conical |
+| Conical/Columnar/Upright | conical for the conifer families (Araucariaceae, Cupressaceae, Pinaceae, Podocarpaceae), columnar otherwise |
+| Irregular | none |
+
+- **Form.** The list gives a form only where the floras' passages and the rule for gums (`form_by_genus`) give none.
+  Where both give one and they differ, the table keeps the flora's or the rule's, and the report lists the difference.
+- **Evergreen.** `Dormancy` is a vote of weight 1, like Wikidata's foliage type or the Urban Tree Database's tree type.
+  It is counted only where the other sources leave the row null. So no decided row changed, and a decided row's `src`
+  does not cite the list. 'Evergreen' votes evergreen and 'Deciduous Winter' votes deciduous. The rule that a deciduous
+  row needs two sources still holds. 'Deciduous Other' means bare in another season, without the months, so it is no
+  vote: the bare months the table can give are the pooled June to August.
+- **Marking.** A cell that rests on the list names it as "City of Sydney Tree Species List (City of Sydney, CC BY-SA
+  4.0)", with the entries' `OBJECTID_1` and the list's own word. So do the cells that rest on such a cell:
+  - a `bare` or `autumn` cell whose row the list made deciduous or evergreen;
+  - a genus cell taken from species rows, one of which rests on the list;
+  - a genus `evergreen` decided by what is planted, where a planted species was decided by the list.
+
+  A test checks that every cell naming the list carries its licence, and that the list fills only `form` and `evergreen`
+  and the cells resting on them. Those cells are shared under CC BY-SA 4.0, and `DATA_LICENSES.md` says so.
+
+### Coverage, before and after
+
+By rows:
+
+| Column | Species rows (153), before | after | Genus rows (81), before | after |
+|---|--:|--:|--:|--:|
+| form | 77 | 136 | 23 | 52 |
+| evergreen decided | 137 | 145 | 65 | 71 |
+| bare months | 32 | 33 | 20 | 21 |
+
+By trees, through a taxon's own row or else its genus row, as the fourth pass counted them:
+
+| Column | City of Sydney (49,543 trees), before | after | Sydney's bush (264,848 ha), before | after | Melbourne's ten (652,283 trees), before | after |
+|---|--:|--:|--:|--:|--:|--:|
+| form | 31.6% | 94.6% | 84.9% | 94.6% | 50.7% | 79.5% |
+| evergreen decided | 90.5% | 94.8% | 92.5% | 92.6% | 82.0% | 83.5% |
+
+- **Form is no longer the City of Sydney's weakest column.** The list was written for the City's own street trees, and
+  so gives a form to the exotic and Queensland street trees that Flora of Australia does not describe. Examples are the
+  London plane, jacaranda, liquidambar, brush box and Hill's weeping fig.
+- **Species rows filled (59).**
+  - round (27): *Platanus × hispanica*, *Acacia melanoxylon*, *Lophostemon confertus*, *Tristaniopsis laurina*,
+    *Platanus orientalis*, *Brachychiton populneus*, *Allocasuarina littoralis*, *Cupaniopsis anacardioides*, *Fraxinus
+    griffithii*, *F. pennsylvanica*, *Koelreuteria paniculata*, *Magnolia grandiflora*, *Glochidion ferdinandi*,
+    *Syzygium smithii*, *Fraxinus angustifolia*, *Olea europaea*, *Gleditsia triacanthos*, *Syzygium luehmannii*,
+    *S. paniculatum*, *Brachychiton discolor*, *Buckinghamia celsissima*, *Melaleuca bracteata*, *Acer buergerianum*,
+    *Koelreuteria bipinnata*, *Acacia binervia*, *A. decurrens*, *Hibiscus tiliaceus*;
+  - oval (12): *Casuarina cunninghamiana*, *Banksia integrifolia*, *Pyrus calleryana*, *Melaleuca quinquenervia*,
+    *Callistemon viminalis*, *Flindersia australis*, *Triadica sebifera*, *Populus simonii*, *Callistemon salignus*,
+    *Syncarpia glomulifera*, *Harpullia pendula*, *Castanospermum australe*;
+  - spreading (8): *Quercus palustris*, *Zelkova serrata*, *Ficus microcarpa*, *Jacaranda mimosifolia*, *Liquidambar
+    styraciflua*, *Harpephyllum caffrum*, *Populus deltoides*, *Ficus obliqua*;
+  - columnar (6): *Liriodendron tulipifera*, *Backhousia citriodora*, *Ceratopetalum gummiferum*, *Stenocarpus
+    sinuatus*, *Elaeocarpus eumundi*, *Hymenosporum flavum*;
+  - conical (3): *Brachychiton acerifolius* (Pyramidal), *Agathis robusta*, *Araucaria cunninghamii*;
+  - vase (2): *Robinia pseudoacacia*, *Libidibia ferrea*;
+  - open (1): *Casuarina glauca*.
+- **Genus rows filled (29).** Each takes the form its species rows share, as before: Backhousia, Ceratopetalum,
+  Hymenosporum, Liriodendron and Stenocarpus columnar; Agathis conical; Castanospermum, Flindersia, Harpullia, Syncarpia
+  and Triadica oval; Buckinghamia, Cupaniopsis, Gleditsia, Glochidion, Koelreuteria, Lophostemon, Magnolia, Olea,
+  Platanus and Tristaniopsis round; Ficus, Harpephyllum, Jacaranda, Liquidambar, Quercus and Zelkova spreading;
+  Libidibia and Robinia vase.
+- **Still without a form: 17 species**, none of them on the list: *Acacia implexa*, *Melia azedarach*, *Acer ×
+  freemanii*, *Banksia marginata*, *Casuarina obesa*, *Syzygium floribundum* (its two entries differ), *Acacia
+  retinodes*, *Ginkgo biloba*, *Grevillea robusta*, *Agonis flexuosa*, *Pyrus ussuriensis*, *Lagunaria patersonia*,
+  *Pinus radiata*, *Acer platanoides*, *Fraxinus excelsior*, *Banksia serrata* ('Irregular') and *Eucalyptus
+  oblonga*. And 29 genera.
+- **Evergreen settled (8 species).** Seven have no other source, and the list's 'Evergreen' decides them: *Livistona
+  australis*, *Fraxinus griffithii*, *Hesperocyparis macrocarpa*, *Archontophoenix cunninghamiana* and *A. alexandrae*,
+  *Harpephyllum caffrum* and *Hymenosporum flavum*. *Koelreuteria bipinnata* had Wikidata's 'deciduous plant' alone,
+  and the list's 'Deciduous Winter' is its second source. It is bare June to August, from the pooled months, like the
+  other deciduous rows.
+- **Genus rows settled (6).** Archontophoenix, Harpephyllum, Hesperocyparis and Hymenosporum are evergreen and
+  Koelreuteria deciduous, from their species rows. Cupressus is evergreen by what is planted. The list's 'Evergreen' for
+  *Cupressus torulosa*, a planted species with no row (317 trees), raises the genus's decided evergreen share from 75.3%
+  to 94.6%. That passes the 90% the rule asks for.
+
+### Where the list and the table disagree, and what was kept
+
+The table keeps its own value in every case. Where the list and the table both give a form, they agree for 31 rows and
+differ for 15:
+
+| Row | Table (from) | List |
+|---|---|---|
+| Corymbia citriodora | open (rule for gums) | Spreading |
+| Eucalyptus microcorys | open (rule for gums) | Spreading |
+| Eucalyptus racemosa | open (rule for gums) | Spreading |
+| Angophora costata | spreading (VicFlora's "crown spreading") | Open |
+| Angophora floribunda | spreading (flora) | Open |
+| Celtis australis | spreading (flora) | Rounded |
+| Pistacia chinensis | spreading (flora) | Rounded |
+| Lagerstroemia indica | spreading (flora) | Vase |
+| Geijera parviflora | weeping (flora) | Rounded |
+| Elaeocarpus reticulatus | shrub (flora) | Conical/Columnar/Upright |
+| Melaleuca linariifolia | shrub (flora) | Rounded |
+| Melaleuca styphelioides | shrub (flora) | Rounded |
+| Melaleuca armillaris | shrub (flora) | Rounded |
+| Callistemon citrinus | shrub (flora) | Rounded |
+| Leptospermum petersonii | shrub (flora) | Rounded |
+
+- **The gums.** The list's 'Spreading' for three gums is a fair description, but `open` is the contract's word for a
+  gum, so it stays.
+- **The two angophoras.** Here the list says 'Open', which matches the other gums. "Check by eye" under form already
+  asked whether *Angophora costata* should be `open`. The list now says so too, for both.
+- **The six shrubs.** These are small trees planted in streets, which the floras describe as shrubs. The list gives
+  them a crown ('Rounded' for five, 'Conical/Columnar/Upright' for the blueberry ash). That supports the doubt already
+  under form, that `shrub` may draw them too low. Changing them is a call for T or the orchestrating session. The rule
+  was to keep the flora's value.
+
+For `evergreen`, the list agrees with 91 species rows and 48 planted species with no row. It differs for 2 rows and 3
+species with no row, and the table's value is kept:
+- *Brachychiton populneus*: the table says evergreen; the list says 'Deciduous Other'.
+- *Jacaranda mimosifolia*: both say deciduous; the list's 'Deciduous Other' matches the table's September, outside
+  winter.
+- Three planted species with no row: *Ficus virens* (the table deciduous, the list 'Evergreen'), *Flindersia
+  bennettii* and *F. brayleyana* (the table evergreen, the list 'Deciduous Other').
+
+*Celtis australis* ('Deciduous Winter') and *Ulmus parvifolia* ('Deciduous Other') stay semi-deciduous, from their
+floras.
+
+**Left null though the list speaks (4 species).** *Brachychiton acerifolius*, *B. discolor*, *Flindersia australis*
+and *Libidibia ferrea* are 'Deciduous Other' in the list. Each still has one deciduous source at most. The Illawarra
+flame tree drops its leaves before it flowers in late spring, not in winter. Counting the list as a deciduous vote
+would have given it June to August, which is wrong for it. A `bare` of its own would need months that no allowed
+source gives.
+
+### To look at by eye
+
+- **The columnar trees.** 'Conical/Columnar/Upright' joins three shapes. For a tree that is not a conifer the rule reads
+  it as `columnar`, the weakest step in the mapping. The six are the tulip tree, lemon myrtle, NSW Christmas bush,
+  firewheel tree, Eumundi quandong and native frangipani. The tulip tree in particular is broadly conical rather than
+  narrow.
+- **Round and oval.** The list's commonest words ('Rounded' 102, 'Oval' 46) now give 39 species rows. If the page
+  draws them alike, the street will look more uniform than it did when they were null.
+
+### What changed in the scripts
+
+- `fetch.py`: a `cos_list` part, which fetches the list's item, layer and rows into `inventories/cos_list/`.
+- `build.py`:
+  - `load_cos_list` matches the list's names to the rows;
+  - `cos_value` takes a species' own entry before its cultivars;
+  - `cos_form` and `cos_vote` apply `rules.json` `cos_list`;
+  - `form_with_list` puts the list after the floras and the rule for gums;
+  - `decide_evergreen` counts the list's vote only where the rest leave null, and its weighing moved into `settle`;
+  - `mark_genus` marks the genus cells that rest on it;
+  - the report has a section for the list, with every row it filled, every disagreement and what was kept.
+- `rules.json`: `cos_list` (the mapping above), the list among `sources`, and the list taken out of `forbidden_sources`.
+- `tests/trait-table.test.ts`: the list is no longer forbidden, and one new test checks its cells (21 tests).
+- `DATA_LICENSES.md`: the list is credited, and the cells resting on it are said to be CC BY-SA 4.0.
 
 ## Column by column
 
@@ -1093,34 +1309,34 @@ describes the 22 species and 9 genera it added, and "Fourth pass" the 53 species
   Myrsine, Notelaea and Stenocarpus. For 20 genera Wikidata's English name is the genus itself ("Acacia", "Harpullia").
 - **Check by eye.** Whether "Broad leaf paperbark" and "Lilly pilly" are the names the page should show.
 
-### form: 77 species, 23 genera
+### form: 136 species, 52 genera
 
-- **How it is read.** The habit sentence of Flora of Australia (35) or VicFlora (14) is mapped through `rules.json`
-  `form_rules` ('spreading', 'broad-crowned', 'drooping', 'pendulous', 'rounded', 'palm', 'whorled', 'conical', 'shrub'
-  and so on).
+- **How it is read.** The habit sentence of Flora of Australia or VicFlora is mapped through `rules.json` `form_rules`
+  ('spreading', 'broad-crowned', 'drooping', 'pendulous', 'rounded', 'palm', 'whorled', 'conical', 'shrub' and so on).
 - **Eucalypts.** A eucalypt, corymbia or angophora that the flora calls a tree takes `open`, the contract's own word for
   a gum. That comes from `form_by_genus`, unless the text gives a form word of its own.
-- **Values.** open 19, spreading 12, shrub 9, weeping 4, palm 3, round 2.
+- **The City of Sydney's species list.** Since the sixth pass, a row that neither gives a form takes the list's
+  `F_Shape`, through `rules.json` `cos_list.forms` (59 species). Where the list and a flora or the gum rule both give one
+  and differ (15 rows), the table keeps the flora's or the rule's (see "Sixth pass").
+- **Sources.** 59 species from the list, 37 from the rule for gums, and 40 from a flora's habit sentence.
+- **Values.** open 38, round 29, spreading 23, oval 12, shrub 11, columnar 7, palm 6, weeping 5, conical 3, vase 2.
 - **Shrub is my rule.** It applies only when the habit sentence names a shrub first ("Shrub or small tree") and the usual
   maximum is 10 m or less. That covers Bursaria spinosa, Acacia pycnantha, Myoporum insulare, Elaeocarpus reticulatus,
-  Melaleuca linariifolia and M. styphelioides. Glochidion ferdinandi and Banksia marginata fail it and are left null.
-- **Nulls: 51 species.** The floras give no crown word for them, mostly the street trees from overseas and from
-  Queensland that Flora of Australia does not describe, or describes without a crown (London plane, jacaranda,
-  liquidambar, brush box, Hill's weeping fig). No allowed open source gives crown form as data.
-- **Genus rows.** 14 take a form all their species rows share, where those rows hold at least half the genus's trees.
-  Five more take it from a genus or family text:
-  - Araucaria: tiered, from 'whorled';
-  - Archontophoenix: palm;
-  - Callitris: conical;
-  - Hakea: shrub;
-  - Kunzea: shrub.
+  Melaleuca linariifolia and M. styphelioides. Banksia marginata fails it and is left null. Glochidion ferdinandi
+  failed it too, and since the sixth pass takes the list's 'Rounded'.
+- **Nulls: 17 species**, none of them on the list (see "Sixth pass").
+- **Genus rows.** 46 take a form all their species rows share, where those rows hold at least half the genus's trees
+  (29 of them since the sixth pass). Four take it from a genus or family text (Araucaria tiered, from 'whorled';
+  Callitris conical; Hakea and Kunzea shrub), and two from the rule for gums.
 - **Check by eye:**
-  - Elaeocarpus reticulatus, Melaleuca styphelioides and M. linariifolia are planted as small street trees, and `shrub`
-    may draw them too low.
-  - Angophora costata is `spreading`, from VicFlora's "crown spreading", where `open` would match the other gums.
+  - Elaeocarpus reticulatus, the melaleucas, Callistemon citrinus and Leptospermum petersonii are planted as small
+    street trees, and `shrub` may draw them too low. The list gives five of them 'Rounded' (see "Sixth pass").
+  - Angophora costata is `spreading`, from VicFlora's "crown spreading", where `open` would match the other gums. The
+    list says 'Open'.
   - Ulmus procera is `round`.
+  - The six columnar trees from the list's 'Conical/Columnar/Upright' (see "Sixth pass").
 
-### evergreen, bare and semi: 137 species decided (105 evergreen, 32 deciduous), 65 genera; 2 species and 2 genera semi
+### evergreen, bare and semi: 145 species decided (112 evergreen, 33 deciduous), 71 genera; 2 species and 2 genera semi
 
 - **How it is decided.** Each source votes:
   - a Flora of Australia or VicFlora species sentence (weight 2);
@@ -1129,30 +1345,38 @@ describes the 22 species and 9 genera it added, and "Fourth pass" the 53 species
   - Wikidata foliage type, P10906 (1);
   - the Urban Tree Database's tree type (1). Since the second pass, where the database has no row for the species, its row
     for the genus counts instead ("Pyrus spp."). It has such rows for five genera only: Lagerstroemia, Malus, Morus,
-    Prunus and Pyrus.
+    Prunus and Pyrus;
+  - since the sixth pass, the City of Sydney's species list's `Dormancy` (1), counted only where the other sources leave
+    the row null. 'Deciduous Other' is no vote (see "Sixth pass").
 - **When a tree counts as deciduous.** The deciduous weight must be greater than the evergreen weight, and at least two
   different sources must say deciduous. So every deciduous row is checked against a second source, and its `src.evergreen`
   names them all with the weights.
 - **The London plane.** AusTraits calls it evergreen (ABRS_1981, one record). It is outvoted 4 to 1, and the `src` says so.
-- **Nulls: 9 species.**
+- **Nulls: 8 species.**
   - Ties or a single source:
     - Eucalyptus leucoxylon: AusTraits CPBR_2002 says deciduous, against Myrtaceae's "mostly evergreen".
-    - Celtis australis: AusTraits says evergreen, Wikidata says deciduous. Since the third pass it has `semi`, from its
-      genus pages.
-    - Brachychiton acerifolius and Grevillea robusta: only AusTraits says deciduous.
-    - Flindersia australis: AusTraits says deciduous, against the genus text's "Trees, evergreen".
-  - Semi-deciduous: Ulmus parvifolia ("Deciduous or (often in Australia) semi-deciduous"). Since the third pass it has
-    `semi`.
-  - No source at all: Livistona australis, Fraxinus griffithii and, since the second pass, Hesperocyparis macrocarpa.
+    - Brachychiton acerifolius, B. discolor and Grevillea robusta: only AusTraits says deciduous. The list's 'Deciduous
+      Other' for the two flame trees is no vote.
+    - Flindersia australis: AusTraits says deciduous, against the genus text's "Trees, evergreen"; the list says
+      'Deciduous Other'.
+    - Libidibia ferrea: no source but the list's 'Deciduous Other'.
+  - Semi-deciduous, since the third pass, with `semi`: Celtis australis (AusTraits says evergreen, Wikidata deciduous,
+    its genus pages semi-deciduous) and Ulmus parvifolia ("Deciduous or (often in Australia) semi-deciduous").
+  - Livistona australis, Fraxinus griffithii and Hesperocyparis macrocarpa, which no source decided before, are evergreen
+    since the sixth pass, from the list.
 
   A null evergreen has `bare: []`, and T's shader draws it in leaf all year.
-- **Genus rows.** 11 are null. Since the second pass a genus the species rows leave null is weighed by what is planted
+- **Genus rows.** 10 are null. Since the second pass a genus the species rows leave null is weighed by what is planted
   (see "Second pass"), and these are the ones that weighing still leaves null:
   - Fraxinus, Ulmus and Celtis: their species differ, or some are undecided. Ulmus and Celtis have `semi` since the
     third pass;
-  - Brachychiton, Flindersia, Grevillea and Eucalyptus: a species row that holds much of the genus is null;
-  - Archontophoenix, Livistona, Cupressus and Hesperocyparis: no source decides most of what is planted.
+  - Brachychiton, Flindersia, Grevillea, Eucalyptus and Libidibia: a species row that holds much of the genus is null;
+  - Hibiscus: its commonest planted species, *H. syriacus*, has only the list's 'Deciduous Winter', one source;
+  - Avicennia: no species row; AusTraits holds one species of it, fewer than the all-agree rule needs, and `cells.json`
+    has no genus passage for it.
 
+  Six genus rows that were null are decided since the sixth pass: Archontophoenix, Cupressus, Harpephyllum,
+  Hesperocyparis and Hymenosporum are evergreen, and Koelreuteria deciduous.
   Acer, Quercus, Pinus, Cedrus and Tilia, null in the first version, are now decided, and Malus is new and deciduous.
 - **Bare months.** No species has the 15 "No Live Leaves" annotations of its own that `rules.json` asks for, so 27 of the 28
   deciduous species take months pooled over the 22 deciduous genera (18 in the first version; the second pass added
@@ -1337,16 +1561,16 @@ the table's rule: a value only where an allowed source supports it, through a ma
 - **Check by eye.** "Rough" maps to furrowed for Acacia implexa (grey) and Banksia integrifolia (brown). E. robusta and
   E. botryoides are `fibrous`.
 
-### foliage: 83 species, 29 genera
+### foliage: 93 species, 35 genera
 
-- **How it is read.** Since the fifth pass, from photographs of the crown in daylight where at least three serve (24
-  species), else from the floras' leaf-colour words (59), read through the palette of the row's group, sclerophyll or
+- **How it is read.** Since the fifth pass, from photographs of the crown in daylight where at least three serve (42
+  species), else from the floras' leaf-colour words (51), read through the palette of the row's group, sclerophyll or
   other, whose "green" is measured from photographs too (see "Fifth pass"). The words are VicFlora's or Flora of
   Australia's.
 - **Adult leaves.** For the eucalypts I quoted the adult leaves, where a flora describes juvenile and adult leaves apart.
-- **Nulls: 70 species.** No leaf colour in an allowed source and fewer than three photographs.
+- **Nulls: 60 species.** No leaf colour in an allowed source and fewer than three photographs.
 - **Genus rows.** Since the fifth pass, the weighted middle of their species rows' colours where those rows cover half
-  the genus (29 genera); `corymbia`, which lost its foliage in the second pass, has one again.
+  the genus (35 genera); `corymbia`, which lost its foliage in the second pass, has one again.
 
 ## Genus rows
 
@@ -1403,23 +1627,6 @@ its photographs are listed in each row's `src.foliage` and, for the commonest ta
   - The plane and the tulip tree come out yellow-brown. The Callery pear comes out a dull red, from photographs ranging
     from orange-red to yellow.
 
-## What the City of Sydney's species list would add
-
-The list is CC BY-SA 4.0 and was not used. Taking anything from it makes the table ShareAlike, which is Viveka's
-decision 8 in the plan. Nothing was read from it for this table.
-
-The research (`research-plants.md`, section 2.7) reports that the list has these columns: `Dormancy` (Evergreen /
-Deciduous Winter / Deciduous Other), `F_Shape` (ten crown forms), and a nominal height and spread. It covers all 48
-Sydney species and 27 of Melbourne's. Of the cells now null among the 48 Sydney species, it would fill:
-
-| Column | Null now (Sydney species) | From the list |
-|---|---|---|
-| form | 28: platanus-x-hispanica, casuarina-cunninghamiana, lophostemon-confertus, banksia-integrifolia, zelkova-serrata, tristaniopsis-laurina, ficus-microcarpa, casuarina-glauca, platanus-orientalis, syzygium-floribundum, brachychiton-acerifolius, melaleuca-quinquenervia, jacaranda-mimosifolia, robinia-pseudoacacia, cupaniopsis-anacardioides, callistemon-viminalis, fraxinus-griffithii, fraxinus-pennsylvanica, flindersia-australis, triadica-sebifera, populus-simonii, liriodendron-tulipifera, liquidambar-styraciflua, koelreuteria-paniculata, magnolia-grandiflora, glochidion-ferdinandi, backhousia-citriodora, syzygium-smithii | `F_Shape`, through a mapping from its ten forms to the contract's eleven |
-| evergreen | 6: celtis-australis, ulmus-parvifolia, brachychiton-acerifolius, livistona-australis, fraxinus-griffithii, flindersia-australis | `Dormancy`, as a second source; "Deciduous Winter" would also support the June–August bare months |
-
-The list would fill more forms among the 27 Melbourne species it covers. It gives no bark, foliage, flower or autumn
-colour, and the table already has a height for every species.
-
 ## Where the table departs from the contract, or meets it in a way to know
 
 1. **Added top-level keys.** The file has `about` and `sources` (the sources with their licences) beside `forms`,
@@ -1432,8 +1639,9 @@ colour, and the table already has a height for every species.
    windows differ and the weighted means also differ by at least half a month, with at least 100 flowering annotations
    (flowers) or 15 colour annotations (autumn) in each city.
 5. **Pooled months.** Bare and autumn months come from pooled genera, not from each species, as described above.
-6. **Size.** The file is 731 KB, 87 KB gzipped, because `src` quotes its sources at length; the fifth pass's foliage
-   sources, which cite every photograph and the palette's own rows, added 85 KB. If the page should load less,
+6. **Size.** The file is 798 KB, 97 KB gzipped, because `src` quotes its sources at length; the fifth pass's foliage
+   sources, which cite every photograph and the palette's own rows, added 111 KB, and the sixth pass's citations of the
+   City of Sydney's list 41 KB. If the page should load less,
    a build step could strip `src` for the client; that is T's call.
 7. **Flowers that do not show.** The contract used to make `flower` null where the flowers do not show from a distance;
    since 5 December it is `{ months, colour }` for any tree a source says flowers, with `show` saying how much. The table
@@ -1451,8 +1659,8 @@ this table. The rule is unchanged: `autumn_city_min` in `rules.json` is 15 annot
 
 ## Checked, and how
 
-- **Tests.** `tests/trait-table.test.ts` passes (20 tests). In the whole suite one assertion of T's
-  `tests/trees.test.ts` fails on the fifth pass's table, as expected (see "For T" under "Fifth pass"): 198 passed, 1
+- **Tests.** `tests/trait-table.test.ts` passes (21 tests). In the whole suite one assertion of T's
+  `tests/trees.test.ts` fails on the fifth pass's table, as expected (see "For T" under "Fifth pass"): 199 passed, 1
   failed and 48 skipped (the baked-city tests, with no baked city here).
 - **Rebuild.** `build.py --check` rebuilds the table identically.
 - **Hand passages.** `build.py` checks every one against the cached text, and every form and bark word against
@@ -1462,16 +1670,23 @@ this table. The rule is unchanged: `autumn_city_min` in `rules.json` is 15 annot
   and at a painting of each crop's measured pixels; I looked again myself at the ones the findings rest on (the bluest
   eucalypts, the Barcelona photographs).
 - **The fifth pass's colours** were compared with f49efd8's for every row: every foliage colour changed, and no row lost
-  one.
+  one. The ShareAlike round was compared with 57963e2's table: 16 rows gained a colour and none lost one. 57
+  changed: 40 rows read from words, because the sclerophyll "green" took in the new eucalypts' photographs and moved from
+  `#7a806b` to `#888e77`; 8 rows that were read from words and are now measured; and 9 genus rows that weigh them.
 - **What the second pass changed in the first version's rows** is listed under "What changed in the first version's
   rows", from a diff of every row against f1c4c15's table; what the fourth changed, under "What changed in the earlier
   rows", from a diff against 779b3a1's.
+- **The sixth pass** was compared with fa22ff9's table for every row: 88 forms, 14 evergreens and 2 rows' bare months
+  were filled, and no value was lost or changed. Every other change is a `src` that now names the list: 7 evergreen rows'
+  empty `bare`, one `autumn`, and 3 genus rows' `evergreen`.
 - **Problems.** `build.py --report` lists none for the committed table.
 
 ## Not checked; to look at by eye
 
 - The fifth pass's colours on the page. I have only seen them as swatches beside their photographs. Viveka wants to see
   sheets before a change of look is deployed; the sheet is in the shared notes folder (see "Fifth pass").
+- The sixth pass's forms on the page. T draws a crown by its form, and 88 rows that had none now have one, most of
+  them round or oval. That too is a change of look to show her before it is deployed.
 
 - I have not seen the table drawn on the page: there is no baked city here with T's tile changes. The orchestrating
   session reports `semi` live in both cities since `sydney` 59bc612; I have not seen it drawn.
@@ -1483,5 +1698,5 @@ this table. The rule is unchanged: `autumn_city_min` in `rules.json` is 15 annot
 
 ## Keys and permissions
 
-The table needs no keys and no permissions. One decision is Viveka's: ShareAlike, above, which since the fifth pass
-also decides whether CC BY-SA photographs may be measured for foliage (see "Fifth pass").
+The table needs no keys and no permissions. Viveka decided ShareAlike on 6 December: CC BY-SA sources may be used, and
+what is derived from them is shared under CC BY-SA 4.0 and marked as such (see "Decided by Viveka" under "Fifth pass").

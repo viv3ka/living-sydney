@@ -82,6 +82,14 @@
    "licence": "CC BY 4.0"
   },
   {
+   "id": "cos-list",
+   "name": "City of Sydney Tree Species List, crown shape (F_Shape) and dormancy only",
+   "by": "City of Sydney",
+   "url": "https://www.arcgis.com/home/item.html?id=2aad56707de6411baa30819cc3128455",
+   "licence": "CC BY-SA 4.0",
+   "note": "Allowed by Viveka on 6 December 2026 ('Yes, any CC BY-SA source'). Its F_Shape gives a form only where the floras and the rule for gums give none, and its Dormancy votes on evergreen only where the other sources leave it null; every cell that rests on it names it and its licence, and those cells are shared under CC BY-SA 4.0. Its other columns are not used."
+  },
+  {
    "id": "com-trees",
    "name": "City of Melbourne trees with species and dimensions (urban forest)",
    "by": "City of Melbourne",
@@ -111,10 +119,10 @@
   },
   {
    "id": "commons",
-   "name": "Wikimedia Commons photographs, measured for autumn colour",
+   "name": "Wikimedia Commons photographs, measured for autumn colour, flower colour, how much a crown flowers, and foliage",
    "by": "each photograph's author",
    "url": "https://commons.wikimedia.org",
-   "licence": "each photograph's own CC0 or CC BY licence, as its file page gives it; only the measured colour is kept"
+   "licence": "each photograph's own CC0, public domain, CC BY or CC BY-SA (2.0 or later) licence, as its file page gives it; only the measured colour is kept, and each cell measured so names its photographs, their licences and authors. Since Viveka allowed ShareAlike photographs (6 December 2026), the foliage values, measured or read through palettes and genus middles measured from such photographs, are shared under CC BY-SA 4.0."
   },
   {
    "id": "rules",
@@ -129,8 +137,6 @@
   "PlantNET",
   "Which Plant Where",
   "GIFT",
-  "Tree Species List",
-  "cos-tree-species-list",
   "VicFlora image",
   "VicFlora's images"
  ],
@@ -412,6 +418,38 @@
   "Eucalyptus": "open",
   "Corymbia": "open",
   "Angophora": "open"
+ },
+ "cos_list": {
+  "about": "How the City of Sydney Tree Species List's words become the table's (build.py cos_form, cos_vote). F_Shape → form, written once: 'Conical/Columnar/Upright' is conical for the conifer families and columnar otherwise; 'Pyramidal' is conical; 'Irregular' names no form. Dormancy → a vote of weight 1 on evergreen: 'Deciduous Other' (bare in a season other than winter, its months not given) is no vote. A species' own entry is used before its cultivars', and cultivars only where they all say the same.",
+  "name": "City of Sydney Tree Species List",
+  "cite": "City of Sydney Tree Species List (City of Sydney, CC BY-SA 4.0)",
+  "layer": "City_of_Sydney_Tree_Species_List_June23, data last edited 29 May 2025",
+  "forms": {
+   "Rounded": "round",
+   "Oval": "oval",
+   "Open": "open",
+   "Spreading": "spreading",
+   "Vase": "vase",
+   "Weeping": "weeping",
+   "Palm": "palm",
+   "Pyramidal": "conical",
+   "Conical/Columnar/Upright": {
+    "conifer": "conical",
+    "other": "columnar"
+   },
+   "Irregular": null
+  },
+  "conifer_families": [
+   "Araucariaceae",
+   "Cupressaceae",
+   "Pinaceae",
+   "Podocarpaceae"
+  ],
+  "dormancy": {
+   "Evergreen": "evergreen",
+   "Deciduous Winter": "deciduous",
+   "Deciduous Other": null
+  }
  },
  "bark_rules": [
   {

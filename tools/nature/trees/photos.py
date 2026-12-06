@@ -4,7 +4,8 @@
     python3 -I tools/nature/trees/photos.py --cache DIR
 
 Reads photos.json (Wikimedia Commons files chosen by hand, each looked at, with an optional crop to the crown), asks Commons
-for each file's own licence field and keeps only CC0, public domain or CC BY (no ShareAlike, NonCommercial or NoDerivatives),
+for each file's own licence field and keeps only CC0, public domain, CC BY or CC BY-SA (no NonCommercial or NoDerivatives;
+ShareAlike since 6 December 2026, when Viveka allowed it, a colour measured from such a photograph being shared under its terms),
 downloads a 640-pixel thumbnail into DIR/photos/, and measures it: the mean colour, in linear light, of the pixels that are
 leaf-coloured in autumn and in light (hue from red through yellow, saturation at least 0.3, value from 0.5 to 0.97), so
 that sky, bark, grass, shade and still-green leaves are left out. A species' colour is the per-channel median of its photographs' colours.
@@ -36,7 +37,8 @@ FLOWER = json.load(open(os.path.join(HERE, "rules.json")))["flower_photo"]
 FOL = json.load(open(os.path.join(HERE, "rules.json")))["foliage_photo"]
 UA = {"User-Agent": "living-city-trees/0.1"}
 API = "https://commons.wikimedia.org/w/api.php"
-ALLOWED = ("CC0", "Public domain", "CC BY 1.0", "CC BY 2.0", "CC BY 2.5", "CC BY 3.0", "CC BY 4.0")
+ALLOWED = ("CC0", "Public domain", "CC BY 1.0", "CC BY 2.0", "CC BY 2.5", "CC BY 3.0", "CC BY 4.0",
+           "CC BY-SA 2.0", "CC BY-SA 2.5", "CC BY-SA 3.0", "CC BY-SA 4.0")   # ShareAlike: Viveka, 6 December 2026
 HUE = (330.0, 70.0)      # degrees: from crimson through red and orange to yellow, wrapping through 0
 # leaves in light: shaded leaves and brown twigs (dark) and glare (near white) are left out, so that a measured colour is
 # a lit leaf's, as the palette's named colours are
@@ -168,7 +170,7 @@ def main():
             time.sleep(2)
         m = meta[f]
         lic = m["licence"]
-        if not any(lic.startswith(x) for x in ALLOWED) or any(x in lic for x in ("SA", "NC", "ND")):
+        if not any(lic.startswith(x) for x in ALLOWED) or any(x in lic for x in ("NC", "ND")):
             print("SKIP (licence)", lic, f); continue
         local = os.path.join(out_dir, p["key"], f.replace("/", "_"))
         if not os.path.exists(local):

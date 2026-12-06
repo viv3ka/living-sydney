@@ -624,20 +624,44 @@ def decide_evergreen(sp, at, foa, vf, wd, utd):
     own = [x for x in votes["deciduous"] + votes["evergreen"] if x[1] == 2]
     sem = [x for x in votes["semi"] if x[1] == 2 or (x[0].startswith(("foa:", "vicflora:")) and not own)]
     if sem:
+        word = cos_vote(k)[2]
+        if word: COS_NOTES["evergreen_semi"].append((k, word))
         others = [c for v in ("deciduous", "evergreen") for _, _, c in votes[v]]
         return "semi", ("Null, because semi-deciduous: neither evergreen nor bare holds, and `semi` gives the months the crown thins. "
                         + "; ".join(c for _, _, c in votes["semi"]) + (". Also: " + "; ".join(others) if others else "")), votes
+    v, txt = settle(votes)
+    lv, lcite, word = cos_vote(k)
+    if word:
+        if v is None and lv:
+            votes[lv].append(("cos_list", 1, lcite))
+            v2, txt2 = settle(votes)
+            if v2 is not None:
+                COS_NOTES["evergreen_filled"].append((k, v2, word))
+                return v2, txt2, votes
+            votes[lv].pop()
+            COS_NOTES["evergreen_open"].append((k, word, txt or "no other source"))
+        elif v is None:
+            COS_NOTES["evergreen_open"].append((k, word, txt or "no other source"))
+        else:
+            agree = lv is not None and (lv == "evergreen") == v
+            COS_NOTES["evergreen_agree" if agree else "evergreen_disagree"].append((k, v, word))
+    return v, txt, votes
+
+
+def settle(votes):
+    """The value the votes give, and its citation: deciduous needs at least two sources and more weight than evergreen;
+    evergreen needs more weight than deciduous; else null."""
     D = sum(w for _, w, _ in votes["deciduous"]); E = sum(w for _, w, _ in votes["evergreen"])
     nD = len({s for s, _, _ in votes["deciduous"]})
     dtxt = "; ".join(c for _, _, c in votes["deciduous"]); etxt = "; ".join(c for _, _, c in votes["evergreen"])
     if D > E and nD >= 2:
-        return False, f"Deciduous (weight {D} to {E}): " + dtxt + (f". Against: {etxt}" if etxt else ""), votes
+        return False, f"Deciduous (weight {D} to {E}): " + dtxt + (f". Against: {etxt}" if etxt else "")
     if E > D:
-        return True, f"Evergreen (weight {E} to {D}): " + etxt + (f". Against: {dtxt}" if dtxt else ""), votes
+        return True, f"Evergreen (weight {E} to {D}): " + etxt + (f". Against: {dtxt}" if dtxt else "")
     if D or E:
         return None, f"Left null: the sources do not settle it (deciduous {D}, evergreen {E}, from {nD} source(s) for deciduous). " + \
-            "; ".join(x for x in (("Deciduous: " + dtxt) if dtxt else "", ("Evergreen: " + etxt) if etxt else "") if x), votes
-    return None, None, votes
+            "; ".join(x for x in (("Deciduous: " + dtxt) if dtxt else "", ("Evergreen: " + etxt) if etxt else "") if x)
+    return None, None
 
 
 def months_from_text(k, foa, vf):
@@ -847,6 +871,24 @@ def form_cell(sp, at, foa, vf):
             return f, f"{f}: the contract's word for a gum (rules.json form_by_genus, {g}), and the flora calls it a tree: " + cite_text(src, k, "Description" if src == "foa" else None, habit, foa, vf)
         if r and "tree" in at_counts(r) and max(at_counts(r), key=at_counts(r).get) == "tree":
             return f, f"{f}: the contract's word for a gum (rules.json form_by_genus, {g}), and " + at_src(r, r["value_count"])
+    return None, None
+
+
+def form_with_list(sp, at, foa, vf):
+    """form_cell's form; where it gives none, the City of Sydney list's. Where both give one and they differ, the flora's
+    (or the rule for gums) is kept, and the difference goes to the report."""
+    k = sp["key"]
+    v, s = form_cell(sp, at, foa, vf)
+    lv, ls, word = cos_form(k)
+    if v and lv:
+        COS_NOTES["form_agree" if lv == v else "form_disagree"].append(
+            (k, v, "the rule for gums" if "form_by_genus" in s else "the flora", lv, word))
+        return v, s
+    if v: return v, s
+    if lv:
+        COS_NOTES["form_filled"].append((k, lv, word))
+        return lv, ls
+    if word: COS_NOTES["form_none"].append((k, word))
     return None, None
 
 
@@ -1299,6 +1341,100 @@ def genus_row(g, rows, facts, foa, vf, wd, at_genus, c, planted, utd):
     return row
 
 
+# ------------------------------------------------------------------------------------------- the City of Sydney's species list
+COS = {}               # row or planted-species key -> [entry]: what the City of Sydney Tree Species List says of it
+COS_NOTES = collections.defaultdict(list)   # what the list gave, where it disagreed and which value was kept: for the report
+COS_REL = "inventories/cos_list/list.json"
+
+
+def cos_name():
+    """How a cell names the list, with its licence, which a cell resting on it must carry (rules.json cos_list)."""
+    return RULES["cos_list"]["cite"]
+
+
+def load_cos_list(c):
+    """The City of Sydney Tree Species List (fetch.py cos_list), keyed as the table keys: the species row whose name, synonym
+    or council spelling (species.json) the list's genus and species give, else the row of the name names.csv gives that
+    spelling, else the planted species of that name. A cross of two species ('saligna x botryoides') meets no row. Each entry
+    keeps the list's own words: OBJECTID_1, name, variety (a cultivar, or None for the species itself), family, F_Shape and
+    Dormancy."""
+    d = c.json(COS_REL)
+    if not d:
+        problem("no City of Sydney Tree Species List in the cache: run fetch.py --only cos_list"); return
+    nm = load_names_csv()
+    for f in d["features"]:
+        a = f["attributes"]
+        g, sp_, var = clean(a.get("Genus")), clean(a.get("Species")), clean(a.get("Variety")).strip("' /") or None
+        sp_ = re.sub(r"\s*\bcv\.?$", "", sp_).strip()
+        name = f"{g} {sp_}".strip()
+        e = {"id": a["OBJECTID_1"], "name": name, "variety": var, "family": clean(a.get("Family")),
+             "shape": clean(a.get("F_Shape")), "dormancy": clean(a.get("Dormancy"))}
+        if re.search(r"\w\s+x\s+\w", sp_):
+            COS_NOTES["unmatched"].append(f"{name} (a cross of two species)"); continue
+        k = key_of(name)
+        if not k:
+            acc = nm.get(spelling_key(name))
+            k = (key_of(acc) or trait_key(acc)) if acc else None
+        if not k and binomial(name):
+            w = binomial(name).split()
+            k = trait_key(" ".join(w))
+        if not k:
+            COS_NOTES["unmatched"].append(name); continue
+        COS.setdefault(k, []).append(e)
+
+
+def cos_value(k, field):
+    """The list's word for a key's field ('shape' or 'dormancy'), and the entries it rests on: the species' own entry (no
+    variety) where the list has one, else its cultivars' entries where they all say the same; None where they differ."""
+    es = COS.get(k) or []
+    own = [e for e in es if not e["variety"]]
+    use = own or es
+    vals = {e[field] for e in use if e[field]}
+    if len(vals) != 1:
+        note = f"{k}: " + "; ".join(f"{e['name']}{' ' + repr(e['variety']) if e['variety'] else ''} '{e[field]}'" for e in use)
+        if len(vals) > 1 and note not in COS_NOTES[field + "_split"]: COS_NOTES[field + "_split"].append(note)
+        return None, []
+    return vals.pop(), use
+
+
+def cos_cite(k, field, use):
+    """The cells' citation: the list, its licence, and the entries by OBJECTID_1, with the list's own word."""
+    head = cos_name() + f", layer {RULES['cos_list']['layer']}"
+    what = {"shape": "F_Shape", "dormancy": "Dormancy"}[field]
+    ents = "; ".join(f"OBJECTID_1 {e['id']} {e['name']}" + (f" '{e['variety']}'" if e["variety"] else "") + f", {what} '{e[field]}'" for e in use)
+    of = "" if not any(e["variety"] for e in use) else ", its cultivars, the list having no entry for the species itself, all saying the same"
+    return f"{head}: {ents}{of}"
+
+
+def cos_form(k):
+    """The contract's form for the list's F_Shape (rules.json cos_list.forms, written once): 'Conical/Columnar/Upright' is
+    conical for the conifer families, else columnar; 'Irregular' gives none."""
+    v, use = cos_value(k, "shape")
+    if not v: return None, None, None
+    m = RULES["cos_list"]["forms"].get(v, "missing")
+    if m == "missing":
+        problem(f"cos_list: F_Shape '{v}' has no form in rules.json cos_list.forms"); return None, None, v
+    why = ""
+    if isinstance(m, dict):
+        fam = ", ".join(sorted({e["family"] for e in use if e["family"]})) or "no family given"
+        con = any(e["family"] in RULES["cos_list"]["conifer_families"] for e in use)
+        m = m["conifer" if con else "other"]
+        why = f", {m} for {'a conifer' if con else 'a tree that is not a conifer'} ({fam})"
+    if not m: return None, None, v
+    return m, f"{m}: the list's F_Shape '{v}'{why} (rules.json cos_list.forms): " + cos_cite(k, "shape", use), v
+
+
+def cos_vote(k):
+    """The list's dormancy as a vote of weight 1, like Wikidata's or the Urban Tree Database's: 'Evergreen' for evergreen,
+    'Deciduous Winter' for deciduous; 'Deciduous Other' (bare in another season, its months not given) is no vote."""
+    v, use = cos_value(k, "dormancy")
+    if not v: return None, None, None
+    m = RULES["cos_list"]["dormancy"].get(v, "missing")
+    if m == "missing":
+        problem(f"cos_list: Dormancy '{v}' has no value in rules.json cos_list.dormancy"); return None, None, v
+    return m, cos_cite(k, "dormancy", use), v
+
+
 # ---------------------------------------------------------------------------------------------------------- what is planted
 def load_tally():
     """Melbourne's ten council inventories by accepted name (rules.json tally.path): rows by key, and trees by genus."""
@@ -1430,7 +1566,28 @@ def decide_members(planted, rows, at, foa, vf, wd, utd):
             m.append(s)
 
 
-SOURCE_WORD = {"austraits": "AusTraits", "foa": "Flora of Australia", "vicflora": "VicFlora", "wikidata": "Wikidata", "utd": "Urban Tree Database"}
+SOURCE_WORD = {"austraits": "AusTraits", "foa": "Flora of Australia", "vicflora": "VicFlora", "wikidata": "Wikidata", "utd": "Urban Tree Database",
+               "cos_list": "the City of Sydney Tree Species List (CC BY-SA 4.0)"}
+
+
+def mark_genus(row, rows, planted):
+    """A genus cell that rests on a species row's cell, or on a planted species' value, that rests on the City of Sydney
+    list says so, naming the list and its licence; and so do its bare and autumn cells where its evergreen does."""
+    name = RULES["cos_list"]["name"]
+    g, src = row["name"], row["src"]
+    members = [r for r in rows if r["name"].split()[0] == g]
+    for col in ("form", "evergreen", "semi", "bare", "autumn"):
+        t = src.get(col)
+        if not t or name in t: continue
+        why = []
+        if t.startswith(("Its one species row", "All ", "Null, because semi-deciduous, as")):
+            why = [r["name"] for r in members if name in (r["src"].get(col) or "")]
+        if "by what is planted" in t:
+            why += [m[0] for m in (planted.get(g) or {}).values() if len(m) > 4 and SOURCE_WORD["cos_list"] in (m[4] or "")]
+        if col in ("bare", "autumn") and name in (src.get("evergreen") or ""):
+            why = why or ["the genus's evergreen cell"]
+        if why:
+            src[col] = t + f". {', '.join(dict.fromkeys(why))} rest{'s' if len(why) == 1 else ''} on the {cos_name()}"
 
 
 def planted_cell(g, ms):
@@ -1492,6 +1649,7 @@ def build(c):
     fol = load_foliage(c)
     pals = foliage_palettes(fol)
     PALETTES.update(pals)
+    load_cos_list(c)
     rows = []
     for sp in SPECIES:
         k = sp["key"]
@@ -1501,7 +1659,7 @@ def build(c):
         src["name"] = name_src(c, sp)
         row["common"], s = common_name(k, foa, facts, wd)
         if s: src["common"] = s
-        row["form"], s = form_cell(sp, at, foa, vf)
+        row["form"], s = form_with_list(sp, at, foa, vf)
         if s: src["form"] = s
         ev, s, votes = decide_evergreen(sp, at, foa, vf, wd, utd)
         row["evergreen"] = None if ev == "semi" else ev
@@ -1516,6 +1674,9 @@ def build(c):
             if s: src["autumn"] = s
         elif ev is True:
             src["bare"] = "Empty: evergreen (see evergreen)"
+        if any(x[0] == "cos_list" for vs in votes.values() for x in vs):
+            for col in ("bare", "autumn"):
+                if src.get(col): src[col] += f". It rests on the evergreen cell, which rests on the {cos_name()}"
         row["flower"], s = flower_cell(sp, at, foa, vf, c, flowers)
         if s: src["flower"] = s
         v, s = show_cell(sp["key"], row["flower"], foa, vf, shown)
@@ -1529,6 +1690,7 @@ def build(c):
         rows.append(row)
     decide_members(planted, rows, at, {**foa, **foam}, {**vf, **vfm}, {**wd, **wdm}, utd)
     grows = [genus_row(g, rows, facts, foa, vf, wd, at_genus, c, planted, utd) for g in genera]
+    for r in grows: mark_genus(r, rows, planted)
     for k in CELLS:
         if k == "about": continue
         if k.startswith("genus_") and k[6:] not in genera: problem(f"cells.json has {k}, which is not a common genus")
@@ -1577,6 +1739,29 @@ def report(out, facts, genera):
         lines.append(f"- {grp} '{w}': {h} ({hsl_str(h)}) from {len(rs)} rows: " + ", ".join(f"{key_name(r[0])} {r[1]} ({r[2]})" for r in rs))
     lines.append("\n## foliage photographs, too few to use (taxon: photographs, their colours)")
     lines += ["- " + p for p in FOLIAGE_FEW] or ["- none"]
+    lines.append("\n## the City of Sydney Tree Species List (rules.json cos_list)")
+    rowkeys = {r["key"] for r in out["rows"] if r["rank"] == "species"}
+    on = sum(len(v) for v in COS.values())
+    lines.append(f"- {on + len(COS_NOTES['unmatched'])} list entries: {sum(len(v) for k, v in COS.items() if k in rowkeys)} meet "
+                 f"{len([k for k in COS if k in rowkeys])} species rows; {sum(len(v) for k, v in COS.items() if k not in rowkeys)} name "
+                 f"{len([k for k in COS if k not in rowkeys])} species with no row; {len(COS_NOTES['unmatched'])} meet nothing: "
+                 + "; ".join(COS_NOTES["unmatched"]))
+    def kn(k): return key_name(k) if k in rowkeys else k + " (no row)"
+    lines.append(f"- form filled from the list ({len(COS_NOTES['form_filled'])}): " + "; ".join(f"{kn(k)} {v} ('{w}')" for k, v, w in COS_NOTES["form_filled"]))
+    lines.append(f"- form: the list agrees with the table for {len(COS_NOTES['form_agree'])} rows and differs for {len(COS_NOTES['form_disagree'])}, "
+                 "where the table's is kept: " + "; ".join(f"{kn(k)} {v} from {fr}, list '{w}' ({lv})" for k, v, fr, lv, w in COS_NOTES["form_disagree"]))
+    lines.append(f"- form: the list's word gives none ({len(COS_NOTES['form_none'])}): " + "; ".join(f"{kn(k)} '{w}'" for k, w in COS_NOTES["form_none"]))
+    word = {True: "evergreen", False: "deciduous", None: "null"}
+    lines.append(f"- evergreen settled by the list ({len(COS_NOTES['evergreen_filled'])}): " + "; ".join(f"{kn(k)} {word[v]} ('{w}')" for k, v, w in COS_NOTES["evergreen_filled"]))
+    def both(xs): return f"{sum(x[0] in rowkeys for x in xs)} species rows and {sum(x[0] not in rowkeys for x in xs)} species with no row"
+    lines.append(f"- evergreen: the list agrees for {both(COS_NOTES['evergreen_agree'])}, and differs for {both(COS_NOTES['evergreen_disagree'])}, where the "
+                 "table's is kept: " + "; ".join(f"{kn(k)} {word[v]}, list '{w}'" for k, v, w in COS_NOTES["evergreen_disagree"]))
+    lines.append(f"- evergreen left null though the list speaks ({len(COS_NOTES['evergreen_open'])}): " + "; ".join(f"{kn(k)} '{w}' ({t[:160]})" for k, w, t in COS_NOTES["evergreen_open"]))
+    lines.append(f"- semi-deciduous rows the list speaks of, kept semi ({len(COS_NOTES['evergreen_semi'])}): " + "; ".join(f"{kn(k)} '{w}'" for k, w in COS_NOTES["evergreen_semi"]))
+    for f in ("shape", "dormancy"):
+        lines.append(f"- {f}: entries that differ, so no value ({len(COS_NOTES[f + '_split'])}): " + " | ".join(COS_NOTES[f + "_split"]))
+    marked = collections.Counter(r["rank"] + " " + col for r in out["rows"] for col, t in r["src"].items() if RULES["cos_list"]["name"] in t)
+    lines.append("- cells whose src names the list: " + ", ".join(f"{v} {k}" for k, v in sorted(marked.items())))
     lines.append("\n## problems")
     lines += ["- " + p for p in PROBLEMS] or ["- none"]
     lines.append("\n## unmatched inventory names (top 15 each)")

@@ -125,7 +125,7 @@ Boston, the upstream city (`tools/bake/cities/boston.py`):
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Credit CSIRO Bluelink, as the About panel does. Rebuild it
   with `npx tsx tools/sea-normals.ts`.
 - `shared/nature/trees.json`: the tree trait table (form, leaf fall, flowering, autumn colour, height, bark and foliage for
-  100 species and 68 genera), built by `tools/nature/trees/` (`fetch.py`, then `photos.py`, then `build.py`). Every filled
+  153 species and 81 genera), built by `tools/nature/trees/` (`fetch.py`, then `photos.py`, then `build.py`). Every filled
   cell names its source and the place in it in the row's `src`; credit those sources with the table:
   - **AusTraits 8.0.0** (Wenk, Falster, Gallagher et al. 2026), [doi:10.5281/zenodo.24543275](https://doi.org/10.5281/zenodo.24543275),
     [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Each cell drawn from it cites the AusTraits `dataset_id`s
@@ -147,11 +147,23 @@ Boston, the upstream city (`tools/bake/cities/boston.py`):
     Living Australia's, matched in `tools/bake/trees/names.csv`. Only counts are taken.
   - Names checked against the **Australian Plant Census** (through the ALA's name matching) and the **World Checklist of
     Vascular Plants** (Royal Botanic Gardens, Kew, on ChecklistBank), both CC BY.
-  - Autumn colours, a flower colour that no text gives, and how much of a crown its blossom covers, measured from
-    **Wikimedia Commons photographs**, each CC0, public domain or CC BY by its own file page; each cell measured so names
-    its photographs, their licences and authors, and only the measurement is kept.
-  Nothing in it comes from SelecTree, PlantNET, Which Plant Where, GIFT, VicFlora's images or the City of Sydney's Tree
-  Species List. Rebuild it as `tools/nature/trees/build.py` describes.
+  - Autumn colours, a flower colour that no text gives, how much of a crown its blossom covers, and the colour of a
+    crown's foliage in daylight, measured from **Wikimedia Commons photographs**, each CC0, public domain, CC BY or
+    CC BY-SA by its own file page; each cell measured so names its photographs, their licences and authors, and only the
+    measurement is kept. Since 6 December 2026, when Viveka allowed ShareAlike photographs, the foliage colours are
+    derived in part from CC BY-SA photographs: directly where a row is measured, and through the measured palettes and
+    the genus rows' middles elsewhere. So the `foliage` values and their `src` are shared under
+    [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), with the attributions `src.foliage` gives; the
+    other columns keep their sources' terms, except as the next item says.
+  - Crown form and leaf fall from the **City of Sydney Tree Species List** (City of Sydney,
+    [ArcGIS item 2aad56707de6411baa30819cc3128455](https://www.arcgis.com/home/item.html?id=2aad56707de6411baa30819cc3128455),
+    [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)), used since Viveka allowed any CC BY-SA source on
+    6 December 2026: its `F_Shape` gives a row's `form` where the floras give none, and its `Dormancy` votes on `evergreen`
+    where the other sources leave it open. Each cell that rests on it, and each `bare`, `autumn` or genus cell that rests on
+    such a cell, names the list and its licence in its `src`; those cells are shared under CC BY-SA 4.0. Its other columns
+    are not used.
+  Nothing in it comes from SelecTree, PlantNET, Which Plant Where, GIFT or VicFlora's images. Rebuild it as
+  `tools/nature/trees/build.py` describes.
 
 ## Feeds whose terms are not stated or are unclear
 

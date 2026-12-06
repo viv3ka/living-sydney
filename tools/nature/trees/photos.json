@@ -395,6 +395,17 @@
   ]
  },
  {
+  "key": "acacia-pycnantha",
+  "file": "Acacia pycnantha 50D 2351.jpg",
+  "use": "foliage",
+  "crop": [
+   0.07,
+   0.12,
+   0.78,
+   0.86
+  ]
+ },
+ {
   "key": "acer-buergerianum",
   "file": "Acer buergerianum - Nagai Botanical Garden - DSC07648.JPG",
   "use": "foliage",
@@ -494,6 +505,50 @@
   ]
  },
  {
+  "key": "allocasuarina-torulosa",
+  "file": "Allocasuarina torulosa habit.jpg",
+  "use": "foliage",
+  "crop": [
+   0.2,
+   0.04,
+   0.73,
+   0.36
+  ]
+ },
+ {
+  "key": "angophora-costata",
+  "file": "Angophora costata-tree.JPG",
+  "use": "foliage",
+  "crop": [
+   0.16,
+   0.0,
+   0.98,
+   0.42
+  ]
+ },
+ {
+  "key": "angophora-floribunda",
+  "file": "Angophora floribunda tree.jpg",
+  "use": "foliage",
+  "crop": [
+   0.1,
+   0.09,
+   0.9,
+   0.55
+  ]
+ },
+ {
+  "key": "angophora-floribunda",
+  "file": "Angophora floribunda 2.jpg",
+  "use": "foliage",
+  "crop": [
+   0.08,
+   0.04,
+   0.76,
+   0.48
+  ]
+ },
+ {
   "key": "araucaria-cunninghamii",
   "file": "Araucaria cunninghamii cunninghamii Mudie (AM AK257597).jpg",
   "use": "foliage",
@@ -535,6 +590,17 @@
    0.03,
    0.8,
    0.32
+  ]
+ },
+ {
+  "key": "archontophoenix-alexandrae",
+  "file": "Archontophoenix alexandrae 001.JPG",
+  "use": "foliage",
+  "crop": [
+   0.33,
+   0.1,
+   0.93,
+   0.47
   ]
  },
  {
@@ -593,6 +659,17 @@
   ]
  },
  {
+  "key": "banksia-marginata",
+  "file": "Banksia marginata antsandbee3.JPG",
+  "use": "foliage",
+  "crop": [
+   0.2,
+   0.06,
+   0.76,
+   0.78
+  ]
+ },
+ {
   "key": "betula-pendula",
   "file": "Betula pendula tree Bulgaria.jpg",
   "use": "foliage",
@@ -648,6 +725,17 @@
   ]
  },
  {
+  "key": "brachychiton-acerifolius",
+  "file": "Brachychiton acerifolius 7th Brigade Park Chermside L1020228.jpg",
+  "use": "foliage",
+  "crop": [
+   0.18,
+   0.1,
+   0.62,
+   0.65
+  ]
+ },
+ {
   "key": "brachychiton-discolor",
   "file": "Brachychiton discolor (villa Hanbury, Italy).jpg",
   "use": "foliage",
@@ -667,6 +755,28 @@
    0.05,
    0.62,
    0.7
+  ]
+ },
+ {
+  "key": "brachychiton-discolor",
+  "file": "Brachychiton discolor-2.jpg",
+  "use": "foliage",
+  "crop": [
+   0.36,
+   0.08,
+   0.75,
+   0.7
+  ]
+ },
+ {
+  "key": "brachychiton-discolor",
+  "file": "Gardenology.org-IMG 0602 hunt07mar.jpg",
+  "use": "foliage",
+  "crop": [
+   0.12,
+   0.02,
+   0.98,
+   0.8
   ]
  },
  {
@@ -736,6 +846,17 @@
   ]
  },
  {
+  "key": "casuarina-cunninghamiana",
+  "file": "Casuarina cunninghamiana growing next to the Wollundry Lagoon (3).jpg",
+  "use": "foliage",
+  "crop": [
+   0.1,
+   0.01,
+   0.78,
+   0.74
+  ]
+ },
+ {
   "key": "casuarina-glauca",
   "file": "Casuarina glauca (villa Hanbury, Italy).jpg",
   "use": "foliage",
@@ -799,6 +920,17 @@
    0.1,
    1.0,
    0.95
+  ]
+ },
+ {
+  "key": "celtis-occidentalis",
+  "file": "Bodjos.jpg",
+  "use": "foliage",
+  "crop": [
+   0.08,
+   0.02,
+   0.95,
+   0.58
   ]
  },
  {
@@ -934,6 +1066,17 @@
   ]
  },
  {
+  "key": "eucalyptus-amplifolia",
+  "file": "Eucalyptus amplifolia - immature tree.jpg",
+  "use": "foliage",
+  "crop": [
+   0.2,
+   0.0,
+   0.8,
+   0.56
+  ]
+ },
+ {
   "key": "eucalyptus-botryoides",
   "file": "Starr 051123-5417 Eucalyptus botryoides.jpg",
   "use": "foliage",
@@ -1055,6 +1198,17 @@
   ]
  },
  {
+  "key": "eucalyptus-cladocalyx",
+  "file": "Two Sugar Gums growing next to the Wollundry Lagoon in the Victory Memorial Gardens.jpg",
+  "use": "foliage",
+  "crop": [
+   0.5,
+   0.04,
+   0.98,
+   0.48
+  ]
+ },
+ {
   "key": "eucalyptus-crebra",
   "file": "Eucalyptus crebra tree.jpg",
   "use": "foliage",
@@ -1066,6 +1220,28 @@
   ]
  },
  {
+  "key": "eucalyptus-crebra",
+  "file": "Eucalyptus crebra.jpg",
+  "use": "foliage",
+  "crop": [
+   0.26,
+   0.06,
+   0.95,
+   0.5
+  ]
+ },
+ {
+  "key": "eucalyptus-fibrosa",
+  "file": "Eucalyptus fibrosa 7th Brigade Park Chermside L1090828.jpg",
+  "use": "foliage",
+  "crop": [
+   0.16,
+   0.08,
+   0.82,
+   0.62
+  ]
+ },
+ {
   "key": "eucalyptus-grandis",
   "file": "Eucalyptus grandis 7th Brigade Park Chermside P1090339.jpg",
   "use": "foliage",
@@ -1074,6 +1250,17 @@
    0.08,
    0.95,
    0.55
+  ]
+ },
+ {
+  "key": "eucalyptus-grandis",
+  "file": "Eucalipto (Eucaliptus grandis) - Flickr - Alejandro Bayer.jpg",
+  "use": "foliage",
+  "crop": [
+   0.0,
+   0.19,
+   0.98,
+   0.64
   ]
  },
  {
@@ -1143,6 +1330,61 @@
   ]
  },
  {
+  "key": "eucalyptus-microcorys",
+  "file": "Eucalyptus microcorys 7th Brigade Park Chermside L1080751.jpg",
+  "use": "foliage",
+  "crop": [
+   0.05,
+   0.11,
+   0.88,
+   0.55
+  ]
+ },
+ {
+  "key": "eucalyptus-microcorys",
+  "file": "Eucalyptus microcorys 7th Brigade Park Chermside P1020479.jpg",
+  "use": "foliage",
+  "crop": [
+   0.06,
+   0.16,
+   0.76,
+   0.72
+  ]
+ },
+ {
+  "key": "eucalyptus-moluccana",
+  "file": "Eucalyptus moluccana 7th Brigade Park Chermside IMGP3107.jpg",
+  "use": "foliage",
+  "crop": [
+   0.18,
+   0.06,
+   0.91,
+   0.55
+  ]
+ },
+ {
+  "key": "eucalyptus-moluccana",
+  "file": "Eucalyptus moluccana tree.jpg",
+  "use": "foliage",
+  "crop": [
+   0.2,
+   0.01,
+   0.88,
+   0.42
+  ]
+ },
+ {
+  "key": "eucalyptus-moluccana",
+  "file": "Eucalyptus moluccana habit.jpg",
+  "use": "foliage",
+  "crop": [
+   0.2,
+   0.03,
+   0.8,
+   0.33
+  ]
+ },
+ {
   "key": "eucalyptus-polyanthemos",
   "file": "Eucalyptus polyanthemos vestita.jpg",
   "use": "foliage",
@@ -1165,6 +1407,17 @@
   ]
  },
  {
+  "key": "eucalyptus-polyanthemos",
+  "file": "Gardenology.org-IMG 8979 rbgc10dec.jpg",
+  "use": "foliage",
+  "crop": [
+   0.18,
+   0.02,
+   0.7,
+   0.52
+  ]
+ },
+ {
   "key": "eucalyptus-racemosa",
   "file": "Eucalyptus signata (9622810704).jpg",
   "use": "foliage",
@@ -1183,6 +1436,28 @@
    0.22,
    0.04,
    0.74,
+   0.55
+  ]
+ },
+ {
+  "key": "eucalyptus-robusta",
+  "file": "Eucalyptus robusta 7th Brigade Park Chermside L1040590.jpg",
+  "use": "foliage",
+  "crop": [
+   0.06,
+   0.23,
+   0.76,
+   0.68
+  ]
+ },
+ {
+  "key": "eucalyptus-robusta",
+  "file": "Eucalyptus robusta robson1.jpg",
+  "use": "foliage",
+  "crop": [
+   0.1,
+   0.08,
+   0.88,
    0.55
   ]
  },
@@ -1220,6 +1495,17 @@
   ]
  },
  {
+  "key": "eucalyptus-sideroxylon",
+  "file": "Eucalyptus sideroxylon Marchant Park Aspley L1030003.jpg",
+  "use": "foliage",
+  "crop": [
+   0.12,
+   0.15,
+   0.95,
+   0.55
+  ]
+ },
+ {
   "key": "eucalyptus-sieberi",
   "file": "Eucalyptus sieberi (41960734864).jpg",
   "use": "foliage",
@@ -1239,6 +1525,17 @@
    0.0,
    1.0,
    0.58
+  ]
+ },
+ {
+  "key": "eucalyptus-tereticornis",
+  "file": "Eucalyptus tereticornis tree.jpg",
+  "use": "foliage",
+  "crop": [
+   0.08,
+   0.04,
+   0.94,
+   0.4
   ]
  },
  {
@@ -1286,6 +1583,17 @@
   ]
  },
  {
+  "key": "ficus-benjamina",
+  "file": "2026-03-25 Ficus benjamina (Boquete) 1410405.jpg",
+  "use": "foliage",
+  "crop": [
+   0.03,
+   0.07,
+   0.88,
+   0.55
+  ]
+ },
+ {
   "key": "ficus-macrophylla",
   "file": "Ficus on sea shore in Menton.jpg",
   "use": "foliage",
@@ -1294,6 +1602,17 @@
    0.06,
    0.6,
    0.45
+  ]
+ },
+ {
+  "key": "ficus-macrophylla",
+  "file": "Die groot Australiese baniaan, Pretoria-dieretuin, a.jpg",
+  "use": "foliage",
+  "crop": [
+   0.3,
+   0.1,
+   0.98,
+   0.42
   ]
  },
  {
@@ -1341,6 +1660,17 @@
   ]
  },
  {
+  "key": "ficus-rubiginosa",
+  "file": "Ficus rubiginosa Heirich Gerns Park Wavell Heights P1390526.jpg",
+  "use": "foliage",
+  "crop": [
+   0.18,
+   0.08,
+   0.72,
+   0.8
+  ]
+ },
+ {
   "key": "fraxinus-angustifolia",
   "file": "PikiWiki Israel 13295 Syrian Ash in Alroy spring.jpg",
   "use": "foliage",
@@ -1349,6 +1679,17 @@
    0.05,
    0.75,
    0.55
+  ]
+ },
+ {
+  "key": "fraxinus-angustifolia",
+  "file": "Frassino monumentale.jpg",
+  "use": "foliage",
+  "crop": [
+   0.19,
+   0.07,
+   0.97,
+   0.6
   ]
  },
  {
@@ -1363,6 +1704,50 @@
   ]
  },
  {
+  "key": "fraxinus-excelsior",
+  "file": "Fraxinus excelsior tree 2.jpg",
+  "use": "foliage",
+  "crop": [
+   0.1,
+   0.17,
+   0.98,
+   0.7
+  ]
+ },
+ {
+  "key": "fraxinus-excelsior",
+  "file": "Fraxinus excelsior - City Park in Lučenec (5).jpg",
+  "use": "foliage",
+  "crop": [
+   0.35,
+   0.15,
+   1.0,
+   0.7
+  ]
+ },
+ {
+  "key": "fraxinus-griffithii",
+  "file": "Fraxinus griffithii pruned by buses and traffic, Hamilton Rd Chermside DSCF8660.jpg",
+  "use": "foliage",
+  "crop": [
+   0.09,
+   0.33,
+   0.63,
+   0.6
+  ]
+ },
+ {
+  "key": "fraxinus-pennsylvanica",
+  "file": "Baum des Jahres 2018, Pestistrasse, 2024 Ceglédbercel.jpg",
+  "use": "foliage",
+  "crop": [
+   0.06,
+   0.05,
+   0.85,
+   0.68
+  ]
+ },
+ {
   "key": "geijera-parviflora",
   "file": "Geijera parviflora 5.jpg",
   "use": "foliage",
@@ -1371,6 +1756,17 @@
    0.03,
    0.97,
    0.6
+  ]
+ },
+ {
+  "key": "geijera-parviflora",
+  "file": "Geijera parviflora 1.jpg",
+  "use": "foliage",
+  "crop": [
+   0.12,
+   0.05,
+   0.9,
+   0.68
   ]
  },
  {
@@ -1396,6 +1792,28 @@
   ]
  },
  {
+  "key": "ginkgo-biloba",
+  "file": "Ginkgo biloba habitus.jpg",
+  "use": "foliage",
+  "crop": [
+   0.36,
+   0.23,
+   0.88,
+   0.8
+  ]
+ },
+ {
+  "key": "glochidion-ferdinandi",
+  "file": "Glochidion ferdinandi habit.jpg",
+  "use": "foliage",
+  "crop": [
+   0.1,
+   0.2,
+   0.9,
+   0.8
+  ]
+ },
+ {
   "key": "grevillea-robusta",
   "file": "Grevillea robusta - Leaning Pine Arboretum - DSC05463.JPG",
   "use": "foliage",
@@ -1404,6 +1822,17 @@
    0.03,
    0.95,
    0.62
+  ]
+ },
+ {
+  "key": "harpephyllum-caffrum",
+  "file": "Gardenology.org-IMG 0473 rbgs10dec.jpg",
+  "use": "foliage",
+  "crop": [
+   0.02,
+   0.04,
+   0.98,
+   0.8
   ]
  },
  {
@@ -1426,6 +1855,39 @@
    0.05,
    1.0,
    0.5
+  ]
+ },
+ {
+  "key": "hesperocyparis-macrocarpa",
+  "file": "Canberra Yarralumla Monterey cypress in Stirling Park.jpg",
+  "use": "foliage",
+  "crop": [
+   0.34,
+   0.22,
+   0.84,
+   0.8
+  ]
+ },
+ {
+  "key": "hesperocyparis-macrocarpa",
+  "file": "Point Lobos. 2010 04 17 - panoramio - Vadim Manuylov (7).jpg",
+  "use": "foliage",
+  "crop": [
+   0.12,
+   0.17,
+   0.92,
+   0.47
+  ]
+ },
+ {
+  "key": "hibiscus-tiliaceus",
+  "file": "HK KowloonPark Hibiscus tiliaceus.JPG",
+  "use": "foliage",
+  "crop": [
+   0.3,
+   0.09,
+   0.68,
+   0.62
   ]
  },
  {
@@ -1473,6 +1935,39 @@
   ]
  },
  {
+  "key": "lagunaria-patersonia",
+  "file": "Lagunaria patersonia-tree.jpg",
+  "use": "foliage",
+  "crop": [
+   0.4,
+   0.03,
+   0.72,
+   0.55
+  ]
+ },
+ {
+  "key": "lagunaria-patersonia",
+  "file": "Lagunaria del teatre grec P1250863.jpg",
+  "use": "foliage",
+  "crop": [
+   0.02,
+   0.02,
+   0.92,
+   0.62
+  ]
+ },
+ {
+  "key": "lagunaria-patersonia",
+  "file": "Lagunaria patersonia 1c.JPG",
+  "use": "foliage",
+  "crop": [
+   0.25,
+   0.02,
+   0.95,
+   0.45
+  ]
+ },
+ {
   "key": "libidibia-ferrea",
   "file": "Libidibia ferrea Queen Street Mall Brisbane L1030100.jpg",
   "use": "foliage",
@@ -1495,6 +1990,28 @@
   ]
  },
  {
+  "key": "libidibia-ferrea",
+  "file": "Libidibia ferrea Sunbury St Geebung P1100865.jpg",
+  "use": "foliage",
+  "crop": [
+   0.24,
+   0.09,
+   0.88,
+   0.58
+  ]
+ },
+ {
+  "key": "liquidambar-styraciflua",
+  "file": "Liquidambar styraciflua habitus, VMA, Belgrade.jpg",
+  "use": "foliage",
+  "crop": [
+   0.2,
+   0.02,
+   0.8,
+   0.62
+  ]
+ },
+ {
   "key": "liriodendron-tulipifera",
   "file": "Tulip Tree at Skyfields Arboretum, Athol MA.jpg",
   "use": "foliage",
@@ -1503,6 +2020,17 @@
    0.02,
    0.78,
    0.55
+  ]
+ },
+ {
+  "key": "liriodendron-tulipifera",
+  "file": "Tulip tree in the grounds of Berrington Hall - geograph.org.uk - 3103554.jpg",
+  "use": "foliage",
+  "crop": [
+   0.26,
+   0.03,
+   0.66,
+   0.72
   ]
  },
  {
@@ -1525,6 +2053,17 @@
    0.02,
    0.86,
    0.58
+  ]
+ },
+ {
+  "key": "livistona-australis",
+  "file": "Livistona australis Liwistona australijska 2023-02-24 01.jpg",
+  "use": "foliage",
+  "crop": [
+   0.12,
+   0.03,
+   0.97,
+   0.3
   ]
  },
  {
@@ -1558,6 +2097,28 @@
    0.22,
    0.92,
    0.78
+  ]
+ },
+ {
+  "key": "melaleuca-bracteata",
+  "file": "1 melaleuca bracteata habit.jpg",
+  "use": "foliage",
+  "crop": [
+   0.12,
+   0.08,
+   0.93,
+   0.45
+  ]
+ },
+ {
+  "key": "melaleuca-bracteata",
+  "file": "1 melaleuca bracteata habitus.jpg",
+  "use": "foliage",
+  "crop": [
+   0.03,
+   0.14,
+   0.95,
+   0.5
   ]
  },
  {
@@ -1602,6 +2163,17 @@
    0.06,
    0.9,
    0.86
+  ]
+ },
+ {
+  "key": "melia-azedarach",
+  "file": "Aqueduc du coté de bardo 5.JPG",
+  "use": "foliage",
+  "crop": [
+   0.68,
+   0.38,
+   0.94,
+   0.7
   ]
  },
  {
@@ -1715,6 +2287,17 @@
   ]
  },
  {
+  "key": "pistacia-chinensis",
+  "file": "Pistacia chinensis (Anacardiaceae) (tree).JPG",
+  "use": "foliage",
+  "crop": [
+   0.1,
+   0.13,
+   0.96,
+   0.7
+  ]
+ },
+ {
   "key": "pittosporum-undulatum",
   "file": "Starr 040828-0002 Pittosporum undulatum.jpg",
   "use": "foliage",
@@ -1770,6 +2353,28 @@
   ]
  },
  {
+  "key": "platanus-orientalis",
+  "file": "Skhtorashen, Platane tree 2000 years old - panoramio.jpg",
+  "use": "foliage",
+  "crop": [
+   0.12,
+   0.0,
+   1.0,
+   0.72
+  ]
+ },
+ {
+  "key": "platanus-orientalis",
+  "file": "Villette.Park.2768.JPG",
+  "use": "foliage",
+  "crop": [
+   0.02,
+   0.02,
+   0.85,
+   0.72
+  ]
+ },
+ {
   "key": "platanus-x-hispanica",
   "file": "London Plane trees at The Circus, Bath 2025-07-24.jpg",
   "use": "foliage",
@@ -1792,6 +2397,17 @@
   ]
  },
  {
+  "key": "platanus-x-hispanica",
+  "file": "Joshua Street, Goulburn, New South Wales, Australia - an avenue of plane trees in summer.JPG",
+  "use": "foliage",
+  "crop": [
+   0.0,
+   0.0,
+   0.36,
+   0.4
+  ]
+ },
+ {
   "key": "populus-deltoides",
   "file": "Medal of Honor Trees at Arlington National Cemetery, Arlington, Virginia, June 18, 2024 - 26.jpg",
   "use": "foliage",
@@ -1800,6 +2416,28 @@
    0.02,
    0.85,
    0.55
+  ]
+ },
+ {
+  "key": "populus-deltoides",
+  "file": "Populus deltoides - Guelph, Ontario 2020-06-07 (03).jpg",
+  "use": "foliage",
+  "crop": [
+   0.05,
+   0.01,
+   0.92,
+   0.66
+  ]
+ },
+ {
+  "key": "populus-nigra",
+  "file": "Populus nigra Plantierensis1.jpg",
+  "use": "foliage",
+  "crop": [
+   0.1,
+   0.07,
+   0.91,
+   0.62
   ]
  },
  {
@@ -1825,6 +2463,39 @@
   ]
  },
  {
+  "key": "pyrus-calleryana",
+  "file": "C4-1-Pyrus colleryana (Collary Pear tree).JPG",
+  "use": "foliage",
+  "crop": [
+   0.0,
+   0.04,
+   0.95,
+   0.6
+  ]
+ },
+ {
+  "key": "pyrus-calleryana",
+  "file": "Survivor Tree at the National September 11 Memorial.jpg",
+  "use": "foliage",
+  "crop": [
+   0.03,
+   0.0,
+   0.75,
+   0.6
+  ]
+ },
+ {
+  "key": "pyrus-calleryana",
+  "file": "A1-1-Pyrus calleryana (Callery Pear).JPG",
+  "use": "foliage",
+  "crop": [
+   0.12,
+   0.06,
+   0.76,
+   0.6
+  ]
+ },
+ {
   "key": "pyrus-ussuriensis",
   "file": "Reykjavík Botanic Garden Pyrus ussuriensis 2014-08-02.jpg",
   "use": "foliage",
@@ -1844,6 +2515,17 @@
    0.1,
    0.52,
    0.62
+  ]
+ },
+ {
+  "key": "quercus-palustris",
+  "file": "2017-09-29 12 53 57 Pin Oak along Kinross Circle near Scotsmore Way in the Chantilly Highlands section of Oak Hill, Fairfax County, Virginia during the early stages of a dry spell, with dry grass showing up within the root zone of the tree.jpg",
+  "use": "foliage",
+  "crop": [
+   0.28,
+   0.12,
+   0.69,
+   0.68
   ]
  },
  {
@@ -1910,6 +2592,17 @@
    0.05,
    0.88,
    0.85
+  ]
+ },
+ {
+  "key": "robinia-pseudoacacia",
+  "file": "Voorburcht, overzicht van het voorplein, met de in 1678 geplante acacia - Doorwerth - 20424067 - RCE.jpg",
+  "use": "foliage",
+  "crop": [
+   0.4,
+   0.26,
+   0.8,
+   0.6
   ]
  },
  {
@@ -2034,6 +2727,17 @@
   ]
  },
  {
+  "key": "syncarpia-glomulifera",
+  "file": "Syncarpia glomulifera subsp. glomulifera.jpg",
+  "use": "foliage",
+  "crop": [
+   0.15,
+   0.04,
+   0.75,
+   0.5
+  ]
+ },
+ {
   "key": "syzygium-floribundum",
   "file": "Syzygium floribundum F.Muell. (AM AK224525-1).jpg",
   "use": "foliage",
@@ -2067,6 +2771,50 @@
   ]
  },
  {
+  "key": "syzygium-luehmannii",
+  "file": "Syzygium luehmannii (SRBG).jpg",
+  "use": "foliage",
+  "crop": [
+   0.08,
+   0.11,
+   0.98,
+   0.6
+  ]
+ },
+ {
+  "key": "syzygium-paniculatum",
+  "file": "Arrayán de Manizales (Syzygium paniculatum) (14253597000).jpg",
+  "use": "foliage",
+  "crop": [
+   0.12,
+   0.12,
+   0.92,
+   0.78
+  ]
+ },
+ {
+  "key": "syzygium-paniculatum",
+  "file": "Arrayán de Manizales (Syzygium paniculatum) (14460379163).jpg",
+  "use": "foliage",
+  "crop": [
+   0.03,
+   0.08,
+   0.92,
+   0.78
+  ]
+ },
+ {
+  "key": "syzygium-smithii",
+  "file": "Syzygium smithii in Wellington Botanical Garden 02.jpg",
+  "use": "foliage",
+  "crop": [
+   0.08,
+   0.1,
+   0.75,
+   0.6
+  ]
+ },
+ {
   "key": "triadica-sebifera",
   "file": "Sapium sebiferum.jpg",
   "use": "foliage",
@@ -2078,6 +2826,17 @@
   ]
  },
  {
+  "key": "triadica-sebifera",
+  "file": "Sapium sebiferum in the Educational grove in Kiryat Ono.JPG",
+  "use": "foliage",
+  "crop": [
+   0.15,
+   0.03,
+   0.8,
+   0.62
+  ]
+ },
+ {
   "key": "ulmus-parvifolia",
   "file": "RN Ulmus parvifolia (Hilversum).JPG",
   "use": "foliage",
@@ -2086,6 +2845,39 @@
    0.04,
    0.88,
    0.58
+  ]
+ },
+ {
+  "key": "ulmus-procera",
+  "file": "Chandler Street, Belconnen 1.JPG",
+  "use": "foliage",
+  "crop": [
+   0.2,
+   0.0,
+   0.85,
+   0.5
+  ]
+ },
+ {
+  "key": "ulmus-procera",
+  "file": "Large English Elm at West Point, NY 4 Sep 2009.jpg",
+  "use": "foliage",
+  "crop": [
+   0.02,
+   0.06,
+   0.98,
+   0.62
+  ]
+ },
+ {
+  "key": "ulmus-procera",
+  "file": "World Champion English elm.JPG",
+  "use": "foliage",
+  "crop": [
+   0.6,
+   0.14,
+   0.99,
+   0.7
   ]
  },
  {
@@ -2141,6 +2933,28 @@
    0.02,
    0.97,
    0.45
+  ]
+ },
+ {
+  "key": "zelkova-serrata",
+  "file": "C18-1-UNKNOWN.JPG",
+  "use": "foliage",
+  "crop": [
+   0.03,
+   0.0,
+   0.9,
+   0.33
+  ]
+ },
+ {
+  "key": "zelkova-serrata",
+  "file": "Five Zelkovas.jpg",
+  "use": "foliage",
+  "crop": [
+   0.22,
+   0.08,
+   0.76,
+   0.5
   ]
  }
 ]
