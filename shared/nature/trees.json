@@ -880,14 +880,15 @@
    "autumn": null,
    "height": 8,
    "bark": null,
-   "foliage": null,
+   "foliage": "#7f8b70",
    "src": {
     "name": "APC by the ALA's name matching (api.ala.org.au/namematching): 'Schinus molle' (City of Melbourne) → Schinus molle (exactMatch); WCVP 16 (ChecklistBank dataset 2232): Schinus molle accepted. Accepted name as research-plants.md section 2.7 matched it",
     "common": "Flora of Australia online, Schinus molle var. areira (https://profiles.ala.org.au/opus/foa/profile/5199e0a3-8350-4259-ac5a-bf2d3bb4497c), Common Name: 'Pepperina, Pepper Tree, Peppercorn, Aguaribay, Mulli.', the first named",
     "form": "'pendulous' → weeping (rules.json form words): Flora of Australia online, Schinus molle var. areira (https://profiles.ala.org.au/opus/foa/profile/5199e0a3-8350-4259-ac5a-bf2d3bb4497c), Description: 'branchlets slender, pendulous.'",
     "evergreen": "Evergreen (weight 1 to 0): USFS Urban Tree Database (RDS-2016-0005), TS2_Regional_species_and_counts.csv: Schinus molle tree type BEM",
     "bare": "Empty: evergreen (see evergreen)",
-    "height": "Median measured height of this species in the open inventories that measure it: 8.0 m over 75 City of Sydney trees (cos-trees, TreeHeight) and 382 City of Port Phillip trees (height, 2022). Typical as planted, not the largest"
+    "height": "Median measured height of this species in the open inventories that measure it: 8.0 m over 75 City of Sydney trees (cos-trees, TreeHeight) and 382 City of Port Phillip trees (height, 2022). Typical as planted, not the largest",
+    "foliage": "Measured from photographs of the crown in daylight (photos.py, rules.json foliage_photo): the middle of 4 photographs' colours (the median of their CIELAB lightness and chroma, their mean hue), each the mean, in linear light, of the lit leaf pixels (the brighter 50% by luminance) inside a crop to the crown; #7f8b70 is hue 87°, saturation 0.11, lightness 0.49, and the photographs range over hue 77–120°, saturation 0.09–0.16 and lightness 0.44–0.56: Wikimedia Commons 'Berrigan Harris Street.JPG' (CC BY 3.0, Mattinbgn, 2012-05-27, crop [0.27, 0.26, 0.94, 0.58]) #889377; Wikimedia Commons 'Berrigan Jerilderie Street 002.JPG' (CC BY 3.0, Mattinbgn, 2012-05-27, crop [0.56, 0.08, 1.0, 0.52]) #79835f; Wikimedia Commons 'Weethalle Wee St 001.JPG' (CC BY 3.0, Mattinbgn, 2011-11-04, crop [0.06, 0.22, 0.32, 0.55]) #6b806b; Wikimedia Commons 'Arbre del pebre 004.jpg' (Public domain, Jordi coll costa, crop [0.01, 0.05, 0.95, 0.52]) #929c80"
    }
   },
   {
@@ -1508,7 +1509,7 @@
    "autumn": null,
    "height": 12,
    "bark": "ringed",
-   "foliage": "#afbdac",
+   "foliage": "#7e886d",
    "src": {
     "name": "APC by the ALA's name matching (api.ala.org.au/namematching): 'Phoenix canariensis' (City of Melbourne) → Phoenix canariensis (exactMatch); WCVP 16 (ChecklistBank dataset 2232): Phoenix canariensis accepted. Accepted name as research-plants.md section 2.7 matched it",
     "common": "Wikidata Q27657 (Phoenix canariensis), taxon common names (P1843, en): ['Canary Island date palm']; 'Canary Island date palm' is the one the councils use most (1,621 trees; City of Melbourne trees (com-trees), common_name: 'Canary Island Date Palm')",
@@ -1518,7 +1519,7 @@
     "flower": "Null: a colour is known (colour 'yellowish' → #efe18e (rules.json flower palette; the first colour named): Flora of Australia online, Phoenix canariensis (https://profiles.ala.org.au/opus/foa/profile/5f2b8ea7-2d4e-4fd4-944b-b5158a4fe215), Description: 'flowers yellowish, 9–10 mm long.') but no open source gives the months",
     "height": "Median measured height of this species in the open inventories that measure it: 12.0 m over 130 City of Sydney trees (cos-trees, TreeHeight) and 1,082 City of Port Phillip trees (height, 2022). Typical as planted, not the largest",
     "bark": "'leaf scars' → ringed (rules.json bark words): Flora of Australia online, Arecaceae (https://profiles.ala.org.au/opus/foa/profile/7aec5182-76e1-4e66-b30d-735c7389fc69), Description: 'leaf scars annular.'",
-    "foliage": "'glaucous, green' → #afbdac (mixed in linear light), rules.json foliage_photo.palette, the other palette: 'glaucous' #cad6d1, the measured 'green' #8e9e77 moved as the general palette moves 'glaucous' #8a9d96 from 'green' #4b6b2f: lightness +22, chroma ×0.22, hue +43° (CIELAB); 'green' #8e9e77, measured: the middle (CIELAB lightness, chroma and hue) of the 10 other rows whose flora says only 'green/mid-green/mid green' and that have photographs, each the middle of its photographs (Betula pendula #808c66, 3, Brachychiton populneus #96a475, 3, Pinus radiata #6c835e, 3, Pittosporum undulatum #a3b680, 3, Prunus cerasifera #869b85, 2, Quercus robur #899a6c, 5, Stenocarpus sinuatus #9dad74, 3, Ulmus parvifolia #979f80, 1, Ulmus × hollandica #9eb392, 1, Washingtonia robusta #76836e, 3). Words from Flora of Australia online, Phoenix canariensis (https://profiles.ala.org.au/opus/foa/profile/5f2b8ea7-2d4e-4fd4-944b-b5158a4fe215), Description: 'dull glaucous green on both surfaces.'"
+    "foliage": "Measured from photographs of the crown in daylight (photos.py, rules.json foliage_photo): the middle of 4 photographs' colours (the median of their CIELAB lightness and chroma, their mean hue), each the mean, in linear light, of the lit leaf pixels (the brighter 50% by luminance) inside a crop to the crown; #7e886d is hue 82°, saturation 0.11, lightness 0.48, and the photographs range over hue 68–112°, saturation 0.09–0.22 and lightness 0.46–0.53: Wikimedia Commons 'Freshwater Lake Reserve, Delfin Island 20260113-104117.jpg' (CC0, RegionVisitor90, 2026-01-13, crop [0.32, 0.03, 0.92, 0.32]) #9aa16d; Wikimedia Commons 'White Hills Bendigo Botanical Gardens Entrance from Midland Highway 001.JPG' (CC BY 3.0, Mattinbgn, 2017-02-03, crop [0.42, 0.07, 0.64, 0.42]) #7a8468; Wikimedia Commons 'Low palm tree.jpg' (Public domain, Rosendahl, crop [0.05, 0.08, 0.92, 0.58]) #7a8e77; Wikimedia Commons 'CanaryDateI.jpg' (CC0, עמית לונן, 2026-07-03, crop [0.3, 0.24, 0.66, 0.46]) #768069. The flora's words disagree: 'glaucous, green' → #afbdac (mixed in linear light), rules.json foliage_photo.palette, the other palette: 'glaucous' #cad6d1, the measured 'green' #8e9e77 moved as the general palette moves 'glaucous' #8a9d96 from 'green' #4b6b2f: lightness +22, chroma ×0.22, hue +43° (CIELAB); 'green' #8e9e77, measured: the middle (CIELAB lightness, chroma and hue) of the 10 other rows whose flora says only 'green/mid-green/mid green' and that have photographs, each the middle of its photographs (Betula pendula #808c66, 3, Brachychiton populneus #96a475, 3, Pinus radiata #6c835e, 3, Pittosporum undulatum #a3b680, 3, Prunus cerasifera #869b85, 2, Quercus robur #899a6c, 5, Stenocarpus sinuatus #9dad74, 3, Ulmus parvifolia #979f80, 1, Ulmus × hollandica #9eb392, 1, Washingtonia robusta #76836e, 3). Words from Flora of Australia online, Phoenix canariensis (https://profiles.ala.org.au/opus/foa/profile/5f2b8ea7-2d4e-4fd4-944b-b5158a4fe215), Description: 'dull glaucous green on both surfaces.'; the measurement less the words' colour, hue -27° (not counted: below saturation 0.12 hue is not stable), saturation -0.00, lightness -0.23; the measurement is kept, as rules.json foliage_photo says"
    }
   },
   {
@@ -2400,13 +2401,14 @@
    "autumn": null,
    "height": 5,
    "bark": null,
-   "foliage": null,
+   "foliage": "#828a63",
    "src": {
     "name": "APC by the ALA's name matching (api.ala.org.au/namematching): 'Magnolia grandiflora' (City of Sydney) → Magnolia grandiflora (exactMatch); WCVP 16 (ChecklistBank dataset 2232): Magnolia grandiflora accepted. Accepted name as research-plants.md section 2.7 matched it",
     "common": "Wikidata Q161116 (Magnolia grandiflora), taxon common names (P1843, en): ['Southern Magnolia', 'Evergreen Magnolia', 'Bull-bay', 'Big-laurel', 'southern magnolia']; 'Southern Magnolia' is the one the councils use most (560 trees; City of Melbourne trees (com-trees), common_name: 'Southern Magnolia')",
     "evergreen": "Evergreen (weight 2 to 0): Wikidata Q161116 (Magnolia grandiflora), foliage type (P10906): evergreen plant; USFS Urban Tree Database (RDS-2016-0005), TS2_Regional_species_and_counts.csv: Magnolia grandiflora tree type BEL",
     "bare": "Empty: evergreen (see evergreen)",
-    "height": "Median measured height of this species in the open inventories that measure it: 5.0 m over 304 City of Sydney trees (cos-trees, TreeHeight) and 211 City of Port Phillip trees (height, 2022). Typical as planted, not the largest"
+    "height": "Median measured height of this species in the open inventories that measure it: 5.0 m over 304 City of Sydney trees (cos-trees, TreeHeight) and 211 City of Port Phillip trees (height, 2022). Typical as planted, not the largest",
+    "foliage": "Measured from photographs of the crown in daylight (photos.py, rules.json foliage_photo): the middle of 3 photographs' colours (the median of their CIELAB lightness and chroma, their mean hue), each the mean, in linear light, of the lit leaf pixels (the brighter 50% by luminance) inside a crop to the crown; #828a63 is hue 72°, saturation 0.16, lightness 0.46, and the photographs range over hue 69–75°, saturation 0.15–0.23 and lightness 0.43–0.47: Wikimedia Commons 'Jamieson Courthouse Hotel 009.JPG' (CC BY 3.0, Mattinbgn, 2012-10-20, crop [0.24, 0.13, 0.6, 0.6]) #818a65; Wikimedia Commons 'Magnolia grandiflora Tree.jpg' (CC BY 2.0, Riverbanks Outdoor Store from New Port Richey, FL, United States, 2009-12-06, crop [0.1, 0.02, 0.92, 0.62]) #7a8654; Wikimedia Commons 'Medal of Honor Trees at Arlington National Cemetery, Arlington, Virginia, June 18, 2024 - 23.jpg' (Public domain, Arlington National Cemetery, 2024-06-18, crop [0.03, 0.22, 0.92, 0.78]) #858b64"
    }
   },
   {
@@ -2842,14 +2844,15 @@
    "autumn": null,
    "height": 6,
    "bark": null,
-   "foliage": null,
+   "foliage": "#a0aa82",
    "src": {
     "name": "APC by the ALA's name matching (api.ala.org.au/namematching): 'Agonis flexuosa' → Agonis flexuosa (exactMatch); WCVP 16 (ChecklistBank dataset 2232): Agonis flexuosa accepted. Accepted name as Melbourne's tally gives it from the Atlas of Living Australia (docs/natural-world/melbourne-tree-taxa.csv: 6,885 trees)",
     "common": "City of Melbourne trees (com-trees), common_name: 'Willow myrtle' on 561 of the inventories' 561 trees of this species, the commonest name",
     "evergreen": "Evergreen (weight 1 to 0): Flora of Australia online, Myrtaceae (https://profiles.ala.org.au/opus/foa/profile/37a496a8-3afa-4521-92f9-44e8db1019ff), Description: 'Trees or shrubs with oil glands in leaves and often other parts, mostly evergreen.'",
     "bare": "Empty: evergreen (see evergreen)",
     "flower": "Months Oct, Nov, Dec: iNaturalist observations histogram (https://api.inaturalist.org/v1/observations/histogram?taxon_id=145380&place_id=6825%2C7830%2C12986&interval=month_of_year&date_field=observed&verifiable=any&term_id=12&term_value_id=13, fetched 2026-12-05): annotated Flowers, New South Wales, Victoria and the ACT, observations by month Jan 1 Feb 0 Mar 0 Apr 0 May 0 Jun 0 Jul 0 Aug 1 Sep 1 Oct 11 Nov 10 Dec 3; months whose count, smoothed 1-2-1 over the months either side, is at least 50% of the smoothed peak. Colour class 'white_cream' → #f4f1e8 (rules.json): AusTraits 8.0.0, flower_colour of Agonis flexuosa: white_cream (1) (n_records 1; dataset_id eFLOWER_Dun_2022)",
-    "height": "Median measured height of this species in the open inventories that measure it: 6.0 m over 57 City of Sydney trees (cos-trees, TreeHeight) and 466 City of Port Phillip trees (height, 2022). Typical as planted, not the largest"
+    "height": "Median measured height of this species in the open inventories that measure it: 6.0 m over 57 City of Sydney trees (cos-trees, TreeHeight) and 466 City of Port Phillip trees (height, 2022). Typical as planted, not the largest",
+    "foliage": "Measured from photographs of the crown in daylight (photos.py, rules.json foliage_photo): the middle of 4 photographs' colours (the median of their CIELAB lightness and chroma, their mean hue), each the mean, in linear light, of the lit leaf pixels (the brighter 50% by luminance) inside a crop to the crown; #a0aa82 is hue 75°, saturation 0.19, lightness 0.59, and the photographs range over hue 70–86°, saturation 0.15–0.26 and lightness 0.50–0.68: Wikimedia Commons 'Starr-110307-2465-Agonis flexuosa-habit-Kula Botanical Garden-Maui (25078131315).jpg' (CC BY 3.0 us, Forest and Kim Starr, 2011-03-07, crop [0.05, 0.0, 0.95, 0.68]) #a5b492; Wikimedia Commons 'Agonis flexuosa (Willd.) Sweet (AM AK295622-2).jpg' (CC BY 4.0, Ewen Cameron, crop [0.33, 0.12, 0.7, 0.38]) #88916c; Wikimedia Commons 'Agonis flexuosa - Jardín Botánico de Barcelona - Barcelona, Spain - DSC08965.JPG' (CC0, Daderot, 2014-10-13, crop [0.15, 0.08, 0.75, 0.6]) #b7c297; Wikimedia Commons 'Leeuwin Road at west side of Flinders Bay locality.jpg' (CC BY 2.5 au, JarrahTree, 2018-03-01, crop [0.0, 0.08, 0.42, 0.55]) #9aa175"
    }
   },
   {
@@ -4088,14 +4091,15 @@
    "autumn": null,
    "height": 7,
    "bark": "smooth-grey",
-   "foliage": null,
+   "foliage": "#89946c",
    "src": {
     "name": "APC by the ALA's name matching (api.ala.org.au/namematching): 'Agathis robusta' → Agathis robusta (exactMatch); WCVP 16 (ChecklistBank dataset 2232): Agathis robusta accepted. Accepted name as the City of Sydney's tally gives it from the Atlas of Living Australia (docs/natural-world/sydney-tree-taxa.csv: 185 trees)",
     "common": "Flora of Australia online, Agathis robusta (https://profiles.ala.org.au/opus/foa/profile/95bf9081-0fa6-4e9e-bfc9-97392db4a96d), Common Name: 'Kauri, Queensland Kauri.'; 'Queensland Kauri' is the one the councils use most (149 trees; City of Sydney trees (cos-trees), CommonName: 'Queensland Kauri')",
     "evergreen": "Evergreen (weight 1 to 0): AusTraits 8.0.0, leaf_phenology of Agathis robusta: evergreen (1) (n_records 1; dataset_id Kooyman_2011)",
     "bare": "Empty: evergreen (see evergreen)",
     "height": "Median measured height of this species in the open inventories that measure it: 7.0 m over 185 City of Sydney trees (cos-trees, TreeHeight) and 21 City of Port Phillip trees (height, 2022). Typical as planted, not the largest",
-    "bark": "'smooth, brown' → smooth-grey (rules.json bark words): Flora of Australia online, Agathis robusta (https://profiles.ala.org.au/opus/foa/profile/95bf9081-0fa6-4e9e-bfc9-97392db4a96d), Description: 'Bark smooth, orange-brown, brown or grey, shedding in broad scales.'"
+    "bark": "'smooth, brown' → smooth-grey (rules.json bark words): Flora of Australia online, Agathis robusta (https://profiles.ala.org.au/opus/foa/profile/95bf9081-0fa6-4e9e-bfc9-97392db4a96d), Description: 'Bark smooth, orange-brown, brown or grey, shedding in broad scales.'",
+    "foliage": "Measured from photographs of the crown in daylight (photos.py, rules.json foliage_photo): the middle of 3 photographs' colours (the median of their CIELAB lightness and chroma, their mean hue), each the mean, in linear light, of the lit leaf pixels (the brighter 50% by luminance) inside a crop to the crown; #89946c is hue 77°, saturation 0.16, lightness 0.50, and the photographs range over hue 66–90°, saturation 0.14–0.17 and lightness 0.43–0.51: Wikimedia Commons 'Agathis robusta - Orto botanico - Rome, Italy - DSC09972.jpg' (CC0, Daderot, 2019-04-05, crop [0.25, 0.03, 0.68, 0.6]) #8b986d; Wikimedia Commons 'Agathis robusta at the Huntington Library Rose Garden in San Marino California.jpg' (CC0, Rmostell, 2022-03-14, crop [0.33, 0.06, 0.68, 0.68]) #8f936a; Wikimedia Commons 'Agathisrobusta03.jpg' (Public domain, Kahuroa, 2007-01-03, crop [0.06, 0.02, 0.98, 0.52]) #6d7c5e"
    }
   },
   {
@@ -4520,13 +4524,14 @@
    "autumn": null,
    "height": 10,
    "bark": null,
-   "foliage": null,
+   "foliage": "#6e7c60",
    "src": {
     "name": "APC by the ALA's name matching (api.ala.org.au/namematching): 'Araucaria cunninghamii' → Araucaria cunninghamii (exactMatch); WCVP 16 (ChecklistBank dataset 2232): Araucaria cunninghamii accepted. Accepted name as the City of Sydney's tally gives it from the Atlas of Living Australia (docs/natural-world/sydney-tree-taxa.csv: 101 trees)",
     "common": "Flora of Australia online, Araucaria cunninghamii (https://profiles.ala.org.au/opus/foa/profile/a35232f5-2861-4244-9719-459c1b257346), Common Name: 'Hoop Pine.'; 'Hoop Pine' is the one the councils use most (451 trees; City of Melbourne trees (com-trees), common_name: 'Hoop Pine')",
     "evergreen": "Evergreen (weight 1 to 0): AusTraits 8.0.0, leaf_phenology of Araucaria cunninghamii: evergreen (4) (n_records 4; dataset_id ABRS_1981; Kooyman_2011; RadfordSmith_2024; Richards_2008)",
     "bare": "Empty: evergreen (see evergreen)",
-    "height": "Median measured height of this species in the open inventories that measure it: 10.0 m over 101 City of Sydney trees (cos-trees, TreeHeight) and 70 City of Port Phillip trees (height, 2022). Typical as planted, not the largest"
+    "height": "Median measured height of this species in the open inventories that measure it: 10.0 m over 101 City of Sydney trees (cos-trees, TreeHeight) and 70 City of Port Phillip trees (height, 2022). Typical as planted, not the largest",
+    "foliage": "Measured from photographs of the crown in daylight (photos.py, rules.json foliage_photo): the middle of 3 photographs' colours (the median of their CIELAB lightness and chroma, their mean hue), each the mean, in linear light, of the lit leaf pixels (the brighter 50% by luminance) inside a crop to the crown; #6e7c60 is hue 90°, saturation 0.13, lightness 0.43, and the photographs range over hue 83–94°, saturation 0.09–0.17 and lightness 0.36–0.47: Wikimedia Commons 'Araucaria cunninghamii cunninghamii Mudie (AM AK257597).jpg' (CC BY 4.0, Ewen Cameron, crop [0.3, 0.07, 0.82, 0.68]) #606c4d; Wikimedia Commons 'Bell Memorial Public Hall Lone Pine Tree.JPG' (CC BY 3.0, Mattinbgn, 2017-11-21, crop [0.22, 0.15, 0.62, 0.45]) #6f7b66; Wikimedia Commons 'Araucaria cunninghamii Cape Hillsborough NP Queensland.jpg' (CC BY 2.0, Rob and Stephanie Levy from Townsville, Australia, 2008-10-19, crop [0.18, 0.12, 0.62, 0.55]) #78876b"
    }
   },
   {
@@ -4653,7 +4658,7 @@
    "autumn": null,
    "height": 10,
    "bark": null,
-   "foliage": "#6d7b61",
+   "foliage": "#949c82",
    "src": {
     "name": "APC by the ALA's name matching (api.ala.org.au/namematching): 'Syagrus romanzoffiana' → Syagrus romanzoffiana (exactMatch); WCVP 16 (ChecklistBank dataset 2232): Syagrus romanzoffiana accepted. Accepted name as the City of Sydney's tally gives it from the Atlas of Living Australia (docs/natural-world/sydney-tree-taxa.csv: 78 trees)",
     "common": "Flora of Australia online, Syagrus romanzoffiana (https://profiles.ala.org.au/opus/foa/profile/1a808e36-52b6-4b9f-bf91-34eab80fa458), Common Name: 'Queen Palm.'; 'Queen Palm' is the one the councils use most (43 trees; City of Melbourne trees (com-trees), common_name: 'Queen Palm')",
@@ -4661,7 +4666,7 @@
     "evergreen": "Evergreen (weight 1 to 0): USFS Urban Tree Database (RDS-2016-0005), TS2_Regional_species_and_counts.csv: Syagrus romanzoffiana tree type PEL",
     "bare": "Empty: evergreen (see evergreen)",
     "height": "Median measured height of this species in the open inventories that measure it: 10.0 m over 78 City of Sydney trees (cos-trees, TreeHeight) and 32 City of Port Phillip trees (height, 2022). Typical as planted, not the largest",
-    "foliage": "'dark green' → #6d7b61, rules.json foliage_photo.palette, the other palette: 'dark green' #6d7b61, the measured 'green' #8e9e77 moved as the general palette moves 'dark green' #2f4a24 from 'green' #4b6b2f: lightness -13, chroma ×0.72, hue +6° (CIELAB). Words from Flora of Australia online, Syagrus romanzoffiana (https://profiles.ala.org.au/opus/foa/profile/1a808e36-52b6-4b9f-bf91-34eab80fa458), Description: 'to 90 cm long, dark green.'"
+    "foliage": "Measured from photographs of the crown in daylight (photos.py, rules.json foliage_photo): the middle of 3 photographs' colours (the median of their CIELAB lightness and chroma, their mean hue), each the mean, in linear light, of the lit leaf pixels (the brighter 50% by luminance) inside a crop to the crown; #949c82 is hue 78°, saturation 0.12, lightness 0.56, and the photographs range over hue 69–92°, saturation 0.10–0.12 and lightness 0.52–0.56: Wikimedia Commons 'Syagrus romanzoffiana in Park Ceret São Paulo 002.jpg' (CC BY 2.0, mauroguanandi, 2010-01-16, crop [0.0, 0.02, 0.46, 0.36]) #8f9d83; Wikimedia Commons 'Gruppetto di Syagrus romanzoffiana - panoramio.jpg' (CC BY 3.0, Terensky, crop [0.05, 0.1, 0.5, 0.32]) #8c9077; Wikimedia Commons 'Jeriva 21.jpg' (CC BY 4.0, Vitor Moris, 2024-05-12, crop [0.15, 0.03, 0.85, 0.2]) #989c82. The flora's words disagree: 'dark green' → #6d7b61, rules.json foliage_photo.palette, the other palette: 'dark green' #6d7b61, the measured 'green' #8e9e77 moved as the general palette moves 'dark green' #2f4a24 from 'green' #4b6b2f: lightness -13, chroma ×0.72, hue +6° (CIELAB). Words from Flora of Australia online, Syagrus romanzoffiana (https://profiles.ala.org.au/opus/foa/profile/1a808e36-52b6-4b9f-bf91-34eab80fa458), Description: 'to 90 cm long, dark green.'; the measurement less the words' colour, hue -14° (not counted: below saturation 0.12 hue is not stable), saturation -0.00, lightness +0.13; the measurement is kept, as rules.json foliage_photo says"
    }
   },
   {
@@ -4924,13 +4929,14 @@
    "autumn": null,
    "height": 7,
    "bark": "smooth-grey",
-   "foliage": null,
+   "foliage": "#89946c",
    "src": {
     "name": "Genus as the councils spell it, after rules.json genus_synonyms, or of the species row a spelling names: 193 City of Sydney trees (cos-trees) and 393 in Melbourne's ten council inventories (docs/natural-world/melbourne-tree-taxa.csv); a common genus, with at least 200 trees in the City of Sydney or the City of Melbourne, 2,000 in Melbourne's ten or 1,000 ha in Sydney's bush",
     "common": "Wikidata Q216113 (Agathis), taxon common name (P1843, en): 'agathis'",
     "evergreen": "Its one species row has it: its species rows in this table (Agathis robusta) cover 97% of the genus's 586 trees in the City of Sydney and Melbourne's ten council inventories. From Agathis robusta: Evergreen (weight 1 to 0): AusTraits 8.0.0, leaf_phenology of Agathis robusta: evergreen (1) (n_records 1; dataset_id Kooyman_2011)",
     "bark": "Its one species row has it: its species rows in this table (Agathis robusta) cover 97% of the genus's 586 trees in the City of Sydney and Melbourne's ten council inventories. From Agathis robusta: 'smooth, brown' → smooth-grey (rules.json bark words): Flora of Australia online, Agathis robusta (https://profiles.ala.org.au/opus/foa/profile/95bf9081-0fa6-4e9e-bfc9-97392db4a96d), Description: 'Bark smooth, orange-brown, brown or grey, shedding in broad scales.'",
-    "height": "Median measured height of genus Agathis in the open inventories that measure it: 7.0 m over 193 City of Sydney trees (cos-trees, TreeHeight) and 21 City of Port Phillip trees (height, 2022). Typical as planted, not the largest"
+    "height": "Median measured height of genus Agathis in the open inventories that measure it: 7.0 m over 193 City of Sydney trees (cos-trees, TreeHeight) and 21 City of Port Phillip trees (height, 2022). Typical as planted, not the largest",
+    "foliage": "The weighted middle, in CIELAB (the weighted mean of lightness and chroma, the mean hue weighted by chroma), of its 1 species rows with a foliage colour, which cover 97% of its 586 trees in the City of Sydney and Melbourne's ten council inventories; each weighs its share of the genus by trees. #89946c is hue 77°, saturation 0.16, lightness 0.50; 100% of the weight is measured from photographs, the rest from the floras' words: Agathis robusta #89946c (100%, measured)"
    }
   },
   {
@@ -4952,12 +4958,13 @@
    "autumn": null,
    "height": 6,
    "bark": null,
-   "foliage": null,
+   "foliage": "#a0aa82",
    "src": {
     "name": "Genus as the councils spell it, after rules.json genus_synonyms, or of the species row a spelling names: 57 City of Sydney trees (cos-trees) and 6,886 in Melbourne's ten council inventories (docs/natural-world/melbourne-tree-taxa.csv); a common genus, with at least 200 trees in the City of Sydney or the City of Melbourne, 2,000 in Melbourne's ten or 1,000 ha in Sydney's bush",
     "evergreen": "Its one species row has it: its species rows in this table (Agonis flexuosa) cover 100% of the genus's 6,943 trees in the City of Sydney and Melbourne's ten council inventories. From Agonis flexuosa: Evergreen (weight 1 to 0): Flora of Australia online, Myrtaceae (https://profiles.ala.org.au/opus/foa/profile/37a496a8-3afa-4521-92f9-44e8db1019ff), Description: 'Trees or shrubs with oil glands in leaves and often other parts, mostly evergreen.'",
     "flower": "Its one species row has it: its species rows in this table (Agonis flexuosa) cover 100% of the genus's 6,943 trees in the City of Sydney and Melbourne's ten council inventories. From Agonis flexuosa: Months Oct, Nov, Dec: iNaturalist observations histogram (https://api.inaturalist.org/v1/observations/histogram?taxon_id=145380&place_id=6825%2C7830%2C12986&interval=month_of_year&date_field=observed&verifiable=any&term_id=12&term_value_id=13, fetched 2026-12-05): annotated Flowers, New South Wales, Victoria and the ACT, observations by month Jan 1 Feb 0 Mar 0 Apr 0 May 0 Jun 0 Jul 0 Aug 1 Sep 1 Oct 11 Nov 10 Dec 3; months whose count, smoothed 1-2-1 over the months either side, is at least 50% of the smoothed peak. Colour class 'white_cream' → #f4f1e8 (rules.json): AusTraits 8.0.0, flower_colour of Agonis flexuosa: white_cream (1) (n_records 1; dataset_id eFLOWER_Dun_2022)",
-    "height": "Median measured height of genus Agonis in the open inventories that measure it: 6.0 m over 57 City of Sydney trees (cos-trees, TreeHeight) and 466 City of Port Phillip trees (height, 2022). Typical as planted, not the largest"
+    "height": "Median measured height of genus Agonis in the open inventories that measure it: 6.0 m over 57 City of Sydney trees (cos-trees, TreeHeight) and 466 City of Port Phillip trees (height, 2022). Typical as planted, not the largest",
+    "foliage": "The weighted middle, in CIELAB (the weighted mean of lightness and chroma, the mean hue weighted by chroma), of its 1 species rows with a foliage colour, which cover 100% of its 6,943 trees in the City of Sydney and Melbourne's ten council inventories; each weighs its share of the genus by trees. #a0aa82 is hue 75°, saturation 0.19, lightness 0.59; 100% of the weight is measured from photographs, the rest from the floras' words: Agonis flexuosa #a0aa82 (100%, measured)"
    }
   },
   {
@@ -6191,12 +6198,13 @@
    "autumn": null,
    "height": 4,
    "bark": null,
-   "foliage": null,
+   "foliage": "#828a63",
    "src": {
     "name": "Genus as the councils spell it, after rules.json genus_synonyms, or of the species row a spelling names: 327 City of Sydney trees (cos-trees) and 923 in Melbourne's ten council inventories (docs/natural-world/melbourne-tree-taxa.csv); a common genus, with at least 200 trees in the City of Sydney or the City of Melbourne, 2,000 in Melbourne's ten or 1,000 ha in Sydney's bush",
     "common": "Wikidata Q157017 (Magnolia), taxon common name (P1843, en): 'magnolia'",
     "evergreen": "Its one species row has it: its species rows in this table (Magnolia grandiflora) cover 80% of the genus's 1,250 trees in the City of Sydney and Melbourne's ten council inventories. From Magnolia grandiflora: Evergreen (weight 2 to 0): Wikidata Q161116 (Magnolia grandiflora), foliage type (P10906): evergreen plant; USFS Urban Tree Database (RDS-2016-0005), TS2_Regional_species_and_counts.csv: Magnolia grandiflora tree type BEL",
-    "height": "Median measured height of genus Magnolia in the open inventories that measure it: 4.0 m over 327 City of Sydney trees (cos-trees, TreeHeight) and 231 City of Port Phillip trees (height, 2022). Typical as planted, not the largest"
+    "height": "Median measured height of genus Magnolia in the open inventories that measure it: 4.0 m over 327 City of Sydney trees (cos-trees, TreeHeight) and 231 City of Port Phillip trees (height, 2022). Typical as planted, not the largest",
+    "foliage": "The weighted middle, in CIELAB (the weighted mean of lightness and chroma, the mean hue weighted by chroma), of its 1 species rows with a foliage colour, which cover 80% of its 1,250 trees in the City of Sydney and Melbourne's ten council inventories; each weighs its share of the genus by trees. #828a63 is hue 72°, saturation 0.16, lightness 0.46; 100% of the weight is measured from photographs, the rest from the floras' words: Magnolia grandiflora #828a63 (100%, measured)"
    }
   },
   {
@@ -6389,7 +6397,7 @@
    "autumn": null,
    "height": 11,
    "bark": "ringed",
-   "foliage": "#afbdac",
+   "foliage": "#7e886d",
    "src": {
     "name": "Genus as the councils spell it, after rules.json genus_synonyms, or of the species row a spelling names: 182 City of Sydney trees (cos-trees) and 2,397 in Melbourne's ten council inventories (docs/natural-world/melbourne-tree-taxa.csv); a common genus, with at least 200 trees in the City of Sydney or the City of Melbourne, 2,000 in Melbourne's ten or 1,000 ha in Sydney's bush",
     "common": "Wikidata Q27685 (Phoenix), taxon common name (P1843, en): 'date palm'",
@@ -6397,7 +6405,7 @@
     "evergreen": "Its one species row has it: its species rows in this table (Phoenix canariensis) cover 94% of the genus's 2,579 trees in the City of Sydney and Melbourne's ten council inventories. From Phoenix canariensis: Evergreen (weight 1 to 0): USFS Urban Tree Database (RDS-2016-0005), TS2_Regional_species_and_counts.csv: Phoenix canariensis tree type PEL",
     "bark": "Its one species row has it: its species rows in this table (Phoenix canariensis) cover 94% of the genus's 2,579 trees in the City of Sydney and Melbourne's ten council inventories. From Phoenix canariensis: 'leaf scars' → ringed (rules.json bark words): Flora of Australia online, Arecaceae (https://profiles.ala.org.au/opus/foa/profile/7aec5182-76e1-4e66-b30d-735c7389fc69), Description: 'leaf scars annular.'",
     "height": "Median measured height of genus Phoenix in the open inventories that measure it: 11.0 m over 182 City of Sydney trees (cos-trees, TreeHeight) and 1,108 City of Port Phillip trees (height, 2022). Typical as planted, not the largest",
-    "foliage": "The weighted middle, in CIELAB (the weighted mean of lightness and chroma, the mean hue weighted by chroma), of its 1 species rows with a foliage colour, which cover 94% of its 2,579 trees in the City of Sydney and Melbourne's ten council inventories; each weighs its share of the genus by trees. #afbdac is hue 109°, saturation 0.11, lightness 0.71; 0% of the weight is measured from photographs, the rest from the floras' words: Phoenix canariensis #afbdac (100%, words)"
+    "foliage": "The weighted middle, in CIELAB (the weighted mean of lightness and chroma, the mean hue weighted by chroma), of its 1 species rows with a foliage colour, which cover 94% of its 2,579 trees in the City of Sydney and Melbourne's ten council inventories; each weighs its share of the genus by trees. #7e886d is hue 82°, saturation 0.11, lightness 0.48; 100% of the weight is measured from photographs, the rest from the floras' words: Phoenix canariensis #7e886d (100%, measured)"
    }
   },
   {
@@ -6699,13 +6707,14 @@
    "autumn": null,
    "height": 8,
    "bark": null,
-   "foliage": null,
+   "foliage": "#7f8b70",
    "src": {
     "name": "Genus as the councils spell it, after rules.json genus_synonyms, or of the species row a spelling names: 75 City of Sydney trees (cos-trees) and 2,213 in Melbourne's ten council inventories (docs/natural-world/melbourne-tree-taxa.csv); a common genus, with at least 200 trees in the City of Sydney or the City of Melbourne, 2,000 in Melbourne's ten or 1,000 ha in Sydney's bush",
     "common": "Wikidata Q786249 (Schinus), taxon common name (P1843, en): 'peppertree'",
     "form": "Its one species row has it: its species rows in this table (Schinus molle) cover 99% of the genus's 2,288 trees in the City of Sydney and Melbourne's ten council inventories. From Schinus molle: 'pendulous' → weeping (rules.json form words): Flora of Australia online, Schinus molle var. areira (https://profiles.ala.org.au/opus/foa/profile/5199e0a3-8350-4259-ac5a-bf2d3bb4497c), Description: 'branchlets slender, pendulous.'",
     "evergreen": "Its one species row has it: its species rows in this table (Schinus molle) cover 99% of the genus's 2,288 trees in the City of Sydney and Melbourne's ten council inventories. From Schinus molle: Evergreen (weight 1 to 0): USFS Urban Tree Database (RDS-2016-0005), TS2_Regional_species_and_counts.csv: Schinus molle tree type BEM",
-    "height": "Median measured height of genus Schinus in the open inventories that measure it: 8.0 m over 75 City of Sydney trees (cos-trees, TreeHeight) and 383 City of Port Phillip trees (height, 2022). Typical as planted, not the largest"
+    "height": "Median measured height of genus Schinus in the open inventories that measure it: 8.0 m over 75 City of Sydney trees (cos-trees, TreeHeight) and 383 City of Port Phillip trees (height, 2022). Typical as planted, not the largest",
+    "foliage": "The weighted middle, in CIELAB (the weighted mean of lightness and chroma, the mean hue weighted by chroma), of its 1 species rows with a foliage colour, which cover 99% of its 2,288 trees in the City of Sydney and Melbourne's ten council inventories; each weighs its share of the genus by trees. #7f8b70 is hue 87°, saturation 0.11, lightness 0.49; 100% of the weight is measured from photographs, the rest from the floras' words: Schinus molle #7f8b70 (100%, measured)"
    }
   },
   {
@@ -6748,14 +6757,14 @@
    "autumn": null,
    "height": 10,
    "bark": null,
-   "foliage": "#6d7b61",
+   "foliage": "#949c82",
    "src": {
     "name": "Genus as the councils spell it, after rules.json genus_synonyms, or of the species row a spelling names: 78 City of Sydney trees (cos-trees) and 95 in Melbourne's ten council inventories (docs/natural-world/melbourne-tree-taxa.csv); not a common genus (at least 200 trees in the City of Sydney or the City of Melbourne, 2,000 in Melbourne's ten or 1,000 ha in Sydney's bush), but a species of it has a row",
     "common": "Wikidata Q136774 (Syagrus), taxon common name (P1843, en): 'syagrus'",
     "form": "Its one species row has it: its species rows in this table (Syagrus romanzoffiana) cover 100% of the genus's 173 trees in the City of Sydney and Melbourne's ten council inventories. From Syagrus romanzoffiana: 'palm' → palm (rules.json form words): Flora of Australia online, Syagrus romanzoffiana (https://profiles.ala.org.au/opus/foa/profile/1a808e36-52b6-4b9f-bf91-34eab80fa458), Description: 'Solitary palm to 15 m tall'",
     "evergreen": "Its one species row has it: its species rows in this table (Syagrus romanzoffiana) cover 100% of the genus's 173 trees in the City of Sydney and Melbourne's ten council inventories. From Syagrus romanzoffiana: Evergreen (weight 1 to 0): USFS Urban Tree Database (RDS-2016-0005), TS2_Regional_species_and_counts.csv: Syagrus romanzoffiana tree type PEL",
     "height": "Median measured height of genus Syagrus in the open inventories that measure it: 10.0 m over 78 City of Sydney trees (cos-trees, TreeHeight) and 32 City of Port Phillip trees (height, 2022). Typical as planted, not the largest",
-    "foliage": "The weighted middle, in CIELAB (the weighted mean of lightness and chroma, the mean hue weighted by chroma), of its 1 species rows with a foliage colour, which cover 100% of its 173 trees in the City of Sydney and Melbourne's ten council inventories; each weighs its share of the genus by trees. #6d7b61 is hue 92°, saturation 0.12, lightness 0.43; 0% of the weight is measured from photographs, the rest from the floras' words: Syagrus romanzoffiana #6d7b61 (100%, words)"
+    "foliage": "The weighted middle, in CIELAB (the weighted mean of lightness and chroma, the mean hue weighted by chroma), of its 1 species rows with a foliage colour, which cover 100% of its 173 trees in the City of Sydney and Melbourne's ten council inventories; each weighs its share of the genus by trees. #949c82 is hue 78°, saturation 0.12, lightness 0.56; 100% of the weight is measured from photographs, the rest from the floras' words: Syagrus romanzoffiana #949c82 (100%, measured)"
    }
   },
   {

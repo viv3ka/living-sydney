@@ -395,6 +395,94 @@
   ]
  },
  {
+  "key": "acer-buergerianum",
+  "file": "Acer buergerianum - Nagai Botanical Garden - DSC07648.JPG",
+  "use": "foliage",
+  "crop": [
+   0.2,
+   0.05,
+   0.75,
+   0.55
+  ]
+ },
+ {
+  "key": "agathis-robusta",
+  "file": "Agathis robusta - Orto botanico - Rome, Italy - DSC09972.jpg",
+  "use": "foliage",
+  "crop": [
+   0.25,
+   0.03,
+   0.68,
+   0.6
+  ]
+ },
+ {
+  "key": "agathis-robusta",
+  "file": "Agathis robusta at the Huntington Library Rose Garden in San Marino California.jpg",
+  "use": "foliage",
+  "crop": [
+   0.33,
+   0.06,
+   0.68,
+   0.68
+  ]
+ },
+ {
+  "key": "agathis-robusta",
+  "file": "Agathisrobusta03.jpg",
+  "use": "foliage",
+  "crop": [
+   0.06,
+   0.02,
+   0.98,
+   0.52
+  ]
+ },
+ {
+  "key": "agonis-flexuosa",
+  "file": "Starr-110307-2465-Agonis flexuosa-habit-Kula Botanical Garden-Maui (25078131315).jpg",
+  "use": "foliage",
+  "crop": [
+   0.05,
+   0.0,
+   0.95,
+   0.68
+  ]
+ },
+ {
+  "key": "agonis-flexuosa",
+  "file": "Agonis flexuosa (Willd.) Sweet (AM AK295622-2).jpg",
+  "use": "foliage",
+  "crop": [
+   0.33,
+   0.12,
+   0.7,
+   0.38
+  ]
+ },
+ {
+  "key": "agonis-flexuosa",
+  "file": "Agonis flexuosa - Jardín Botánico de Barcelona - Barcelona, Spain - DSC08965.JPG",
+  "use": "foliage",
+  "crop": [
+   0.15,
+   0.08,
+   0.75,
+   0.6
+  ]
+ },
+ {
+  "key": "agonis-flexuosa",
+  "file": "Leeuwin Road at west side of Flinders Bay locality.jpg",
+  "use": "foliage",
+  "crop": [
+   0.0,
+   0.08,
+   0.42,
+   0.55
+  ]
+ },
+ {
   "key": "allocasuarina-torulosa",
   "file": "Casuarina torulosa.jpg",
   "use": "foliage",
@@ -403,6 +491,72 @@
    0.03,
    0.72,
    0.45
+  ]
+ },
+ {
+  "key": "araucaria-cunninghamii",
+  "file": "Araucaria cunninghamii cunninghamii Mudie (AM AK257597).jpg",
+  "use": "foliage",
+  "crop": [
+   0.3,
+   0.07,
+   0.82,
+   0.68
+  ]
+ },
+ {
+  "key": "araucaria-cunninghamii",
+  "file": "Bell Memorial Public Hall Lone Pine Tree.JPG",
+  "use": "foliage",
+  "crop": [
+   0.22,
+   0.15,
+   0.62,
+   0.45
+  ]
+ },
+ {
+  "key": "araucaria-cunninghamii",
+  "file": "Araucaria cunninghamii Cape Hillsborough NP Queensland.jpg",
+  "use": "foliage",
+  "crop": [
+   0.18,
+   0.12,
+   0.62,
+   0.55
+  ]
+ },
+ {
+  "key": "archontophoenix-alexandrae",
+  "file": "Archontophoenix-alex-nz.jpg",
+  "use": "foliage",
+  "crop": [
+   0.12,
+   0.03,
+   0.8,
+   0.32
+  ]
+ },
+ {
+  "key": "archontophoenix-cunninghamiana",
+  "file": "Parc Gonzalez - Archontophoenix cunninghamiana.jpg",
+  "use": "foliage",
+  "crop": [
+   0.3,
+   0.24,
+   0.95,
+   0.5
+  ]
+ },
+ {
+  "key": "backhousia-citriodora",
+  "file": "Backhousia citriodora F.Muell. (AM AK315443-2).jpg",
+  "use": "foliage",
+  "crop": [
+   0.08,
+   0.02,
+   0.64,
+   0.55
   ]
  },
  {
@@ -472,6 +626,50 @@
   ]
  },
  {
+  "key": "brachychiton-acerifolius",
+  "file": "Domaine du Rayol - Brachychiton acerifolius.jpg",
+  "use": "foliage",
+  "crop": [
+   0.38,
+   0.06,
+   0.76,
+   0.72
+  ]
+ },
+ {
+  "key": "brachychiton-acerifolius",
+  "file": "Brachychiton acerifolius (A.Cunn. ex G.Don) Macarthur and C.Moore (AM AK297338-3).jpg",
+  "use": "foliage",
+  "crop": [
+   0.34,
+   0.28,
+   0.74,
+   0.56
+  ]
+ },
+ {
+  "key": "brachychiton-discolor",
+  "file": "Brachychiton discolor (villa Hanbury, Italy).jpg",
+  "use": "foliage",
+  "crop": [
+   0.03,
+   0.08,
+   0.97,
+   0.68
+  ]
+ },
+ {
+  "key": "brachychiton-discolor",
+  "file": "Brachychiton discolor - Leaning Pine Arboretum - DSC05420.JPG",
+  "use": "foliage",
+  "crop": [
+   0.0,
+   0.05,
+   0.62,
+   0.7
+  ]
+ },
+ {
   "key": "brachychiton-populneus",
   "file": "Brachychiton populneus Glen Davis NSW 2.jpg",
   "use": "foliage",
@@ -513,6 +711,17 @@
    0.12,
    0.72,
    0.58
+  ]
+ },
+ {
+  "key": "castanospermum-australe",
+  "file": "Starr-091104-0891-Castanospermum australe-habit with Forest-Kahanu Gardens NTBG Kaeleku Hana-Maui (24987789155).jpg",
+  "use": "foliage",
+  "crop": [
+   0.1,
+   0.03,
+   0.98,
+   0.7
   ]
  },
  {
@@ -579,6 +788,39 @@
    0.02,
    0.76,
    0.58
+  ]
+ },
+ {
+  "key": "celtis-australis",
+  "file": "20130817Celtis australis2.jpg",
+  "use": "foliage",
+  "crop": [
+   0.0,
+   0.1,
+   1.0,
+   0.95
+  ]
+ },
+ {
+  "key": "ceratopetalum-gummiferum",
+  "file": "Ceratopetalum gummiferum - Dunedin Botanic Garden - Dunedin, NZ - DSC03578.jpg",
+  "use": "foliage",
+  "crop": [
+   0.12,
+   0.12,
+   0.78,
+   0.85
+  ]
+ },
+ {
+  "key": "ceratopetalum-gummiferum",
+  "file": "Starr 980528-4083 Ceratopetalum gummiferum.jpg",
+  "use": "foliage",
+  "crop": [
+   0.0,
+   0.05,
+   1.0,
+   0.95
   ]
  },
  {
@@ -1099,6 +1341,94 @@
   ]
  },
  {
+  "key": "fraxinus-angustifolia",
+  "file": "PikiWiki Israel 13295 Syrian Ash in Alroy spring.jpg",
+  "use": "foliage",
+  "crop": [
+   0.22,
+   0.05,
+   0.75,
+   0.55
+  ]
+ },
+ {
+  "key": "fraxinus-excelsior",
+  "file": "Fraxinus excelsior 002.jpg",
+  "use": "foliage",
+  "crop": [
+   0.15,
+   0.1,
+   0.78,
+   0.6
+  ]
+ },
+ {
+  "key": "geijera-parviflora",
+  "file": "Geijera parviflora 5.jpg",
+  "use": "foliage",
+  "crop": [
+   0.13,
+   0.03,
+   0.97,
+   0.6
+  ]
+ },
+ {
+  "key": "ginkgo-biloba",
+  "file": "Ginkgo biloba tree (Celina, Ohio, USA) 1 (49047011003).jpg",
+  "use": "foliage",
+  "crop": [
+   0.15,
+   0.03,
+   0.98,
+   0.66
+  ]
+ },
+ {
+  "key": "ginkgo-biloba",
+  "file": "Tremont Fountain Park (29679246525).jpg",
+  "use": "foliage",
+  "crop": [
+   0.2,
+   0.03,
+   0.85,
+   0.42
+  ]
+ },
+ {
+  "key": "grevillea-robusta",
+  "file": "Grevillea robusta - Leaning Pine Arboretum - DSC05463.JPG",
+  "use": "foliage",
+  "crop": [
+   0.03,
+   0.03,
+   0.95,
+   0.62
+  ]
+ },
+ {
+  "key": "harpullia-pendula",
+  "file": "Starr-091021-8496-Harpullia pendula-habit-County Building Wailuku-Maui (24986737385).jpg",
+  "use": "foliage",
+  "crop": [
+   0.12,
+   0.06,
+   0.88,
+   0.6
+  ]
+ },
+ {
+  "key": "hesperocyparis-macrocarpa",
+  "file": "2016-06-03 USA, CA, Carmel Beach DSC 8536 DxO.jpg",
+  "use": "foliage",
+  "crop": [
+   0.45,
+   0.05,
+   1.0,
+   0.5
+  ]
+ },
+ {
   "key": "jacaranda-mimosifolia",
   "file": "Jacaranda - Japan.jpg",
   "use": "foliage",
@@ -1107,6 +1437,72 @@
    0.0,
    0.68,
    0.4
+  ]
+ },
+ {
+  "key": "lagerstroemia-indica",
+  "file": "Medicinal plants in Switzerland in 2026 June 31.jpg",
+  "use": "foliage",
+  "crop": [
+   0.05,
+   0.02,
+   0.95,
+   0.55
+  ]
+ },
+ {
+  "key": "lagerstroemia-indica",
+  "file": "Lagerstroemia indica 'Tuscarora'.jpg",
+  "use": "foliage",
+  "crop": [
+   0.0,
+   0.03,
+   1.0,
+   0.55
+  ]
+ },
+ {
+  "key": "lagunaria-patersonia",
+  "file": "Lagunaria patersonia - Jardín Botánico de Barcelona - Barcelona, Spain - DSC08912.JPG",
+  "use": "foliage",
+  "crop": [
+   0.0,
+   0.12,
+   0.75,
+   0.9
+  ]
+ },
+ {
+  "key": "libidibia-ferrea",
+  "file": "Libidibia ferrea Queen Street Mall Brisbane L1030100.jpg",
+  "use": "foliage",
+  "crop": [
+   0.14,
+   0.15,
+   0.86,
+   0.42
+  ]
+ },
+ {
+  "key": "libidibia-ferrea",
+  "file": "Caesalpinia ferrea.jpg",
+  "use": "foliage",
+  "crop": [
+   0.15,
+   0.06,
+   0.95,
+   0.55
+  ]
+ },
+ {
+  "key": "liriodendron-tulipifera",
+  "file": "Tulip Tree at Skyfields Arboretum, Athol MA.jpg",
+  "use": "foliage",
+  "crop": [
+   0.3,
+   0.02,
+   0.78,
+   0.55
   ]
  },
  {
@@ -1129,6 +1525,39 @@
    0.02,
    0.86,
    0.58
+  ]
+ },
+ {
+  "key": "magnolia-grandiflora",
+  "file": "Jamieson Courthouse Hotel 009.JPG",
+  "use": "foliage",
+  "crop": [
+   0.24,
+   0.13,
+   0.6,
+   0.6
+  ]
+ },
+ {
+  "key": "magnolia-grandiflora",
+  "file": "Magnolia grandiflora Tree.jpg",
+  "use": "foliage",
+  "crop": [
+   0.1,
+   0.02,
+   0.92,
+   0.62
+  ]
+ },
+ {
+  "key": "magnolia-grandiflora",
+  "file": "Medal of Honor Trees at Arlington National Cemetery, Arlington, Virginia, June 18, 2024 - 23.jpg",
+  "use": "foliage",
+  "crop": [
+   0.03,
+   0.22,
+   0.92,
+   0.78
   ]
  },
  {
@@ -1209,6 +1638,50 @@
   ]
  },
  {
+  "key": "phoenix-canariensis",
+  "file": "Freshwater Lake Reserve, Delfin Island 20260113-104117.jpg",
+  "use": "foliage",
+  "crop": [
+   0.32,
+   0.03,
+   0.92,
+   0.32
+  ]
+ },
+ {
+  "key": "phoenix-canariensis",
+  "file": "White Hills Bendigo Botanical Gardens Entrance from Midland Highway 001.JPG",
+  "use": "foliage",
+  "crop": [
+   0.42,
+   0.07,
+   0.64,
+   0.42
+  ]
+ },
+ {
+  "key": "phoenix-canariensis",
+  "file": "Low palm tree.jpg",
+  "use": "foliage",
+  "crop": [
+   0.05,
+   0.08,
+   0.92,
+   0.58
+  ]
+ },
+ {
+  "key": "phoenix-canariensis",
+  "file": "CanaryDateI.jpg",
+  "use": "foliage",
+  "crop": [
+   0.3,
+   0.24,
+   0.66,
+   0.46
+  ]
+ },
+ {
   "key": "pinus-radiata",
   "file": "Lopez Lake tree2.jpg",
   "use": "foliage",
@@ -1275,6 +1748,28 @@
   ]
  },
  {
+  "key": "platanus-orientalis",
+  "file": "Tree of Hippocrates NIH.jpg",
+  "use": "foliage",
+  "crop": [
+   0.1,
+   0.03,
+   0.92,
+   0.6
+  ]
+ },
+ {
+  "key": "platanus-orientalis",
+  "file": "Platanus orientalis Digitata JPG1a.jpg",
+  "use": "foliage",
+  "crop": [
+   0.06,
+   0.02,
+   0.97,
+   0.55
+  ]
+ },
+ {
   "key": "platanus-x-hispanica",
   "file": "London Plane trees at The Circus, Bath 2025-07-24.jpg",
   "use": "foliage",
@@ -1297,6 +1792,17 @@
   ]
  },
  {
+  "key": "populus-deltoides",
+  "file": "Medal of Honor Trees at Arlington National Cemetery, Arlington, Virginia, June 18, 2024 - 26.jpg",
+  "use": "foliage",
+  "crop": [
+   0.16,
+   0.02,
+   0.85,
+   0.55
+  ]
+ },
+ {
   "key": "prunus-cerasifera",
   "file": "20110716Prunus cerasifera Hockenheim1.jpg",
   "use": "foliage",
@@ -1316,6 +1822,17 @@
    0.1,
    0.95,
    0.88
+  ]
+ },
+ {
+  "key": "pyrus-ussuriensis",
+  "file": "Reykjavík Botanic Garden Pyrus ussuriensis 2014-08-02.jpg",
+  "use": "foliage",
+  "crop": [
+   0.05,
+   0.08,
+   0.88,
+   0.46
   ]
  },
  {
@@ -1396,6 +1913,50 @@
   ]
  },
  {
+  "key": "schinus-molle",
+  "file": "Berrigan Harris Street.JPG",
+  "use": "foliage",
+  "crop": [
+   0.27,
+   0.26,
+   0.94,
+   0.58
+  ]
+ },
+ {
+  "key": "schinus-molle",
+  "file": "Berrigan Jerilderie Street 002.JPG",
+  "use": "foliage",
+  "crop": [
+   0.56,
+   0.08,
+   1.0,
+   0.52
+  ]
+ },
+ {
+  "key": "schinus-molle",
+  "file": "Weethalle Wee St 001.JPG",
+  "use": "foliage",
+  "crop": [
+   0.06,
+   0.22,
+   0.32,
+   0.55
+  ]
+ },
+ {
+  "key": "schinus-molle",
+  "file": "Arbre del pebre 004.jpg",
+  "use": "foliage",
+  "crop": [
+   0.01,
+   0.05,
+   0.95,
+   0.52
+  ]
+ },
+ {
   "key": "stenocarpus-sinuatus",
   "file": "Stenocarpus sinuatus 74 Sunbury Street Geebung L1030335.jpg",
   "use": "foliage",
@@ -1429,6 +1990,39 @@
   ]
  },
  {
+  "key": "syagrus-romanzoffiana",
+  "file": "Syagrus romanzoffiana in Park Ceret São Paulo 002.jpg",
+  "use": "foliage",
+  "crop": [
+   0.0,
+   0.02,
+   0.46,
+   0.36
+  ]
+ },
+ {
+  "key": "syagrus-romanzoffiana",
+  "file": "Gruppetto di Syagrus romanzoffiana - panoramio.jpg",
+  "use": "foliage",
+  "crop": [
+   0.05,
+   0.1,
+   0.5,
+   0.32
+  ]
+ },
+ {
+  "key": "syagrus-romanzoffiana",
+  "file": "Jeriva 21.jpg",
+  "use": "foliage",
+  "crop": [
+   0.15,
+   0.03,
+   0.85,
+   0.2
+  ]
+ },
+ {
   "key": "syncarpia-glomulifera",
   "file": "Starr-030405-0052-Syncarpia glomulifera-habit-Makawao Forest Reserve-Maui (24001319234).jpg",
   "use": "foliage",
@@ -1437,6 +2031,39 @@
    0.12,
    0.78,
    0.7
+  ]
+ },
+ {
+  "key": "syzygium-floribundum",
+  "file": "Syzygium floribundum F.Muell. (AM AK224525-1).jpg",
+  "use": "foliage",
+  "crop": [
+   0.0,
+   0.05,
+   0.56,
+   0.82
+  ]
+ },
+ {
+  "key": "syzygium-floribundum",
+  "file": "Syzygium floribundum George Street Brisbane L1030386.jpg",
+  "use": "foliage",
+  "crop": [
+   0.15,
+   0.15,
+   0.7,
+   0.55
+  ]
+ },
+ {
+  "key": "syzygium-luehmannii",
+  "file": "Syzygium luehmannii Sunbury Street Geebung P1140624.jpg",
+  "use": "foliage",
+  "crop": [
+   0.12,
+   0.08,
+   0.88,
+   0.58
   ]
  },
  {
@@ -1503,6 +2130,17 @@
    0.03,
    0.7,
    0.28
+  ]
+ },
+ {
+  "key": "zelkova-serrata",
+  "file": "Zelkova serrata, Bercy 2.jpg",
+  "use": "foliage",
+  "crop": [
+   0.2,
+   0.02,
+   0.97,
+   0.45
   ]
  }
 ]
