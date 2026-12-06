@@ -1497,6 +1497,70 @@ level of the grown trees could bring the two within a point of their row and of 
 - The variants were judged on one tree of each form close up and on the city views; the forms most seen in the two
   cities (the gums, the planes and elms, the brush boxes) were looked at most.
 
+## The sky's cast on a eucalypt's shaded side (6 December 2026)
+
+Viveka chose how the eucalypts should be coloured, in the trait table's session, and the orchestrating session passed it
+on: "Measured; light adds blue". A row keeps the colour S measured in sunlight (olive-grey), and the side of a crown the
+sky lights, not the sun, takes a blue cast, so that blue-green shows where it does in life: on the shaded side, on clear
+days. S's evidence is in `handoff-trait-table.md`, "Fifth pass": eucalypts read hue 120 to 150° in photographs only where
+a clear sky lights the side in view (a swamp mahogany out of the sun, 126 to 141°; bangalays against a clear sky, 120°
+and 149°), and olive under overcast (73° and 97°). S's branch is merged as of `57963e2` (`43228e3`).
+
+**What is drawn** (`litTree()` in `trees.ts`, `5eac8b7` and `9dae54f`). On a crown with a eucalypt's sheen, the faces
+turned from the sun give back the sky's light as its own colour, `uSkyCol`, the colour `sky.ts` already gives the sky's
+light for the hour and the weather: `SKY_CAST` (0.3, `species.ts`) of it, times how far the face looks up at the sky
+(`N.y*.5+.5`) and the crown's occlusion. The cast is full where the face turns from the sun by 0.25 or more (the dot of
+its normal with the sun's direction) and none from 0.15 toward the sun, so it adds nothing to a face the sun lights as
+`LIT` was measured (0.2 and above), and the sunlit side still lands on the row's colour. Under a clear sky `uSkyCol` is
+a pale blue; under overcast `sky.ts` turns it grey and lighter, so the cast is grey; at night it is next to nothing. The
+cast also fades as the sun falls from 30° to 10° above the horizon: at dusk the page's own light already turns every
+shade slate-blue, and the cast on top of it drew the shaded sides a vivid blue (`cast-gums-sides.jpg`, before
+`9dae54f`); S's photographs are of daylight. At 2 pm on 5 December the sun stands at 71°.
+
+**Which trees.** The cast is the eucalypts' alone: the three genera `hasSheen()` already names (*Eucalyptus*,
+*Corymbia*, *Angophora*), in proportion to `sheenOf()`, which takes it away from a row so dark that the sky's light would
+be more than half its mid-tone. It is not given to every tree, nor to all of S's sclerophyll group (which adds *Acacia*,
+*Banksia*, *Callistemon*, *Melaleuca*, *Lophostemon* and others). What it rests on: the blue-green crowns in S's
+photographs are all eucalypts, and the other trees' 106 photographs are greener and more saturated with no blue reported;
+and the cause the page already draws for eucalypts is their leaves, hanging edge-on with a waxy bloom, which give back the
+sky's light as the sky's colour, where a matte leaf gives it back through its own green. Every tree already takes the
+sky's light through its own leaf on its shaded side (the ambient term), which makes that side a little bluer than its
+sunny one. No column is needed. Should another genus show the cast in photographs, it is one word in `SHEEN`
+(`species.ts`); a cast that differs by row rather than by genus would want a column, which is the orchestrating
+session's to grant.
+
+**What a crown's shaded side measures.** 48 river red gums in Royal Park at 2 pm on 5 December under a clear sky
+(cloud 0), seen from 300 m at a tilt of 12° looking north-west, toward the sun: the median of the crown pixels whose faces
+turn from the sun (the dot of normal and sun below -0.05), the trunks left out.
+
+| | side turned from the sun | sunlit side |
+|---|---|---|
+| without the cast | (57, 68, 54), hue 107°, saturation 0.11, lightness 24% | (141, 146, 124), hue 74°, saturation 0.09, lightness 53% |
+| with the cast, clear | (71, 81, 74), hue 138°, saturation 0.07, lightness 30% | (141, 146, 124), hue 74°, saturation 0.09, lightness 53% |
+| with the cast, overcast | (84, 91, 85), hue 129°, saturation 0.04, lightness 34% | (105, 115, 103), hue 110°, saturation 0.06, lightness 43% |
+
+Clear, the shaded side lands at 138°, in the middle of S's 120 to 150°: `SKY_CAST` was set by trying 0.15, 0.3, 0.5 and
+0.8 (125°, 138°, 153° and 169°), and a second run of the same build gave 142°. It is greyer than the sunlit side
+(saturation 0.07 against 0.09) and darker (30% against 53%); S found a crown's shaded half darker within one photograph,
+and gives no saturation for the blue-green ones. Under overcast both sides are grey, at saturations of 0.04 to 0.06, where
+S counts a hue as unstable (below 0.12); the shaded side is no longer blue. The table's colour for the river red gum is
+`#949881` (hue 70°, saturation 0.10, lightness 55%); the sunlit side measured here, against the light from behind the
+trees, is 2 points darker and 4° greener, and measured as before (noon, from the south-south-west) it lands where it did:
+
+| row | table (S) | drawn whole, noon | drawn as clumps, noon |
+|---|---|---|---|
+| river red gum | `#949881`, hue 70°, lightness 55% | (144, 147, 124), hue 68°, 53% | (152, 156, 132), hue 70°, 56% |
+| spotted gum | `#7a806b`, hue 77°, 46% | (118, 124, 103), hue 77°, 45% | (127, 132, 111), hue 74°, 48% |
+| yellow box | `#76765c`, hue 60°, 41% | (114, 114, 88), hue 60°, 40% | (123, 123, 96), hue 60°, 43% |
+
+**The sheets** are in the notes folder under `trees-look-grown/`, beside the others: `cast-<view>.jpg` for the seven
+views, without the cast and with it, clear and overcast at 2 pm on 5 December; and `cast-gums-sides.jpg`, Royal Park's
+gums from 160 m from the sunny side (looking south-east) and the shaded side (looking north-west), clear, overcast and at
+dusk, each without and with the cast. From above, as in most city views, a crown shows mostly its sunlit top, and the
+cast shows little; it shows where the eye looks toward the sun. The before-and-after sheets beside them were drawn with
+S's table as of `47854d1`; the cast sheets with it as of `57963e2`. The harness took a cloud setting for these
+(`bloom.mjs` and `zoo.mjs` set `clock.weather` to the shot's cloud and let the sky settle for six seconds).
+
 ## Where the contract bends, and why
 
 1. **Two additions to the bytes the contract left to T.** `c` keeps each tree's crown width, which `TREES` already hands
@@ -1589,9 +1653,10 @@ level of the grown trees could bring the two within a point of their row and of 
   governor, not trees, and wait on the orchestrating session: a browser capped at 30 fps loses sharpness for nothing, and
   a spell of throttled frames lowers the tier's ceiling for the rest of the visit.
 - **The look waits on Viveka.** The forms and the colour as lit, and the trees grown from a seed (6 December), are
-  committed to this branch only, with S's measured foliage (`47854d1`) merged into it. The sheets for her are in the
-  shared notes folder under `trees-look-shapes/` and `trees-look-grown/` (the latter drawn with S's colours); nothing of
-  this is to be deployed until she has judged them.
+  committed to this branch only, with S's measured foliage (to `57963e2`) merged into it, and the sky's cast on a
+  eucalypt's shaded side, as she chose. The sheets for her are in the shared notes folder under `trees-look-shapes/` and
+  `trees-look-grown/` (the latter drawn with S's colours, the `cast-` sheets with the cast); nothing of this is to be
+  deployed until she has judged them.
 - **S, forms and foliage:** a row's `form` now decides its silhouette, and a row with none falls to its genus row's, else
   `round` or `oval` (under "Trees drawn as their forms"). The formless genera that would gain most from a form are listed
   there. A row's `foliage` is now drawn as what its crown looks like in daylight, so a colour measured from photographs
