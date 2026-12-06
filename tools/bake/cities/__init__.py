@@ -77,10 +77,13 @@ terrain is optional: a city without an official 3D model, LiDAR heights or trans
                   likely in each place, from a vegetation map. `grid` is laid out as TREE_COVER's and holds pool numbers, 0
                   for none (a numpy array of u1 or u2). `pools` is a list by number, so pools[0] is None and pool n is
                   pools[n]: {src, taxa}, `src` an index into TREE_SOURCES of a source of kind "map", from 0, and `taxa` a list
-                  of (accepted name, common name, weight), weights above 0 and relative within the pool. Each tree of the
-                  bake's own that stands in a cell with a pool takes a taxon from it, by weight, drawn with a hash of where it
-                  stands (tree_hook.unit), so every bake draws the same; its basis is estimated (1), its source the pool's, its
-                  height estimated (hsrc 2), and its place and height stay the bake's own. A city's own trees keep theirs.
-                  The bake refuses a grid that names a pool the list lacks, a pool whose source is not a map, a taxon with no
-                  name and a weight that is not above 0, each with a message that says so.
+                  of (accepted name, common name, weight[, stratum]), weights above 0 and relative within the pool. Each tree
+                  of the bake's own that stands in a cell with a pool takes a taxon from it, by weight, drawn with a hash of
+                  where it stands (tree_hook.unit), so every bake draws the same; its basis is estimated (1), its source the
+                  pool's, its height estimated (hsrc 2), and its place stays the bake's own. Its height does too, unless the
+                  entry names a stratum: `small` or `mangrove` draws it within that stratum's band (tree_hook.STRATA: 3 to
+                  10 m and 2 to 10 m) by a second hash of its place, never taller than the bake drew it; `canopy`, or no
+                  fourth word, keeps the bake's. A city's own trees keep theirs. The bake refuses a grid that names a pool
+                  the list lacks, a pool whose source is not a map, a taxon with no name, a weight that is not above 0 and a
+                  stratum it does not know, each with a message that says so.
 """

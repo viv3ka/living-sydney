@@ -24,7 +24,8 @@ BLOCK = 10     # cells a block
 
 def TREE_POOLS(geo, bounds):
     """The contract's shape: the grid's numbers name pools (0 none), pools[n] is pool n, pools[0] None; each pool's src
-    indexes TREE_SOURCES and its taxa are (accepted name, common name, weight), the weights relative within the pool."""
+    indexes TREE_SOURCES and its taxa are (accepted name, common name, weight), the weights relative within the pool, with a
+    fourth word where an entry names its stratum (the second pool's: a canopy tree, a small tree, and one with none)."""
     # the grid's own bounds: the ones asked for, widened to whole cells of a grid fixed on the earth, so that a box and the
     # whole city agree on every cell (the bounds a reader returns need not be the ones it was given)
     s, w, n, e = math.floor(bounds[0] / CELL), math.floor(bounds[1] / CELL), math.ceil(bounds[2] / CELL), math.ceil(bounds[3] / CELL)
@@ -33,6 +34,6 @@ def TREE_POOLS(geo, bounds):
     pools = [None,
              {'src': 0, 'taxa': [('Eucalyptus piperita', 'Sydney peppermint', 5), ('Angophora costata', 'smooth-barked apple', 4),
                                  ('Corymbia gummifera', 'red bloodwood', 2), ('Eucalyptus punctata', 'grey gum', 1)]},
-             {'src': 1, 'taxa': [('Eucalyptus haemastoma', 'scribbly gum', 3), ('Banksia serrata', 'old man banksia', 2),
+             {'src': 1, 'taxa': [('Eucalyptus haemastoma', 'scribbly gum', 3, 'canopy'), ('Banksia serrata', 'old man banksia', 2, 'small'),
                                  ('Angophora costata', 'smooth-barked apple', 1)]}]
     return {'south': s * CELL, 'west': w * CELL, 'north': n * CELL, 'east': e * CELL, 'grid': grid, 'pools': pools}

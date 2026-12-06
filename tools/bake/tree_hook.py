@@ -18,7 +18,9 @@ trunk stands inside the crown's radius where the two heights agree (replace()), 
 are kept as an inventory's are, past the cap. Where the survey reaches (TREE_COVER) the bake places none
 of its own. A vegetation map ('map') names no tree: it gives pools of the species likely in each place (TREE_POOLS), and each
 tree of the bake's own in a pool's cell takes a taxon from it, drawn by weight with a hash of where it stands, so that every
-bake draws the same; its basis is estimated, its source the pool's, its place and height still the bake's own.
+bake draws the same; its basis is estimated, its source the pool's, its place still the bake's own. Its height is the bake's
+own too, unless the pool's entry names a stratum (STRATA) that bands it: then it takes a height in that band, by a second
+hash of where it stands, and never taller than the bake drew it.
 
 Beside the four int16 of section `t` (east, ground, south, height x 10), a tree tile may carry, index for index:
   k  u2  the tree's taxon: an index into trees.json's `taxa`; 0 for none
@@ -49,6 +51,12 @@ SOURCES = 1023   # room in q's bits 0-9, after the 0 that means none
 # where a tree stands, by the land use under it (bake.py's area classes); anything else, or none, is a street or garden
 BUSH, PARK, STREET = 1, 2, 3
 SETTING = {**{c: BUSH for c in ('wood', 'reserve', 'scrub', 'wetland')}, **{c: PARK for c in ('park', 'grass', 'cemetery', 'golf', 'campus', 'pitch', 'playground')}}
+# A pool's entry may name the stratum its taxon grows in, a fourth word (the contract, 6 December 2026). A pooled tree had
+# kept the height the bake drew for its land use, so a small tree stood in the canopy; a `small` tree or a `mangrove` is
+# drawn at a height in its band instead, in metres, and never taller than the bake drew it; a `canopy` tree, or an entry
+# with no word, keeps the bake's height. A pool names a band, never metres: the bands live here alone.
+STRATA = {'canopy': None, 'small': (3.0, 10.0), 'mangrove': (2.0, 10.0)}
+HEIGHT_SALT = 0x5EED_4E16   # the height's own draw, apart from the one that picks the taxon (unit's salt 0)
 
 def trait_key(name):
     """An accepted name as a trait table key: lower case, ASCII, hyphens ("Platanus × hispanica" -> platanus-x-hispanica)."""
@@ -73,10 +81,11 @@ def hook_module(city):
     return importlib.import_module(m) if m else city
 
 _MIX = [np.uint64(v) for v in (0x9E3779B97F4A7C15, 0xC2B2AE3D27D4EB4F, 0x632BE59BD9B4E019, 0xFF51AFD7ED558CCD, 0xC4CEB9FE1A85EC53)]
-def unit(X, Y):
+def unit(X, Y, salt=0):
     """A number in [0, 1) for each pair of whole numbers, the same on every machine and at every bake: the pools' draw, keyed
-    on where a tree stands in sixteenths of a metre (a multiply-xorshift finaliser, as in SplitMix64)."""
-    h = (np.ascontiguousarray(X, 'i8').view('u8') * _MIX[0]) ^ (np.ascontiguousarray(Y, 'i8').view('u8') * _MIX[1]) ^ _MIX[2]
+    on where a tree stands in sixteenths of a metre (a multiply-xorshift finaliser, as in SplitMix64). Another salt gives
+    another draw from the same places, unrelated to the first; salt 0 is the taxon's."""
+    h = (np.ascontiguousarray(X, 'i8').view('u8') * _MIX[0]) ^ (np.ascontiguousarray(Y, 'i8').view('u8') * _MIX[1]) ^ _MIX[2] ^ np.uint64(salt)
     for m in _MIX[3:]: h ^= h >> np.uint64(33); h *= m
     h ^= h >> np.uint64(33)
     return (h >> np.uint64(11)).astype('f8') / float(1 << 53)
@@ -202,16 +211,21 @@ class Hook:
         if g.max >= len(lst): raise ValueError(f'TREE_POOLS: the grid names pool {g.max}, but pools has only {len(lst) - 1} after pools[0]; pool n is pools[n]')
         used = np.zeros(len(lst), bool)   # which pools the grid names, a band of rows at a time: a whole map's grid is large
         for i in range(0, g.shape[0], 256): used |= np.bincount(g.g[i:i + 256].ravel(), minlength=len(lst)) > 0
-        self.pool_cum, self.pool_tax, self.pool_q = [None] * len(lst), [None] * len(lst), np.zeros(len(lst), 'i8')
+        self.pool_cum, self.pool_tax, self.pool_q, self.pool_band = [None] * len(lst), [None] * len(lst), np.zeros(len(lst), 'i8'), [None] * len(lst)
+        self.n_strata = {k: 0 for k in STRATA}   # pool entries naming each stratum
         for n, p in enumerate(lst):
             if n == 0 or (p is None and not used[n]): continue
             if not isinstance(p, dict) or 'src' not in p or 'taxa' not in p: raise ValueError(f'TREE_POOLS: pools[{n}] must be a dict of src and taxa')
             s = p['src']
             if not isinstance(s, (int, np.integer)) or not 0 <= s < len(self.sources): raise ValueError(f'TREE_POOLS: pools[{n}] src must index TREE_SOURCES (0 to {len(self.sources) - 1})')
             if self.sources[s]['kind'] != 'map': raise ValueError(f'TREE_POOLS: pools[{n}] src {s} is a source of kind {self.sources[s]["kind"]!r}; a pool\'s must say kind "map"')
-            tx, w = [], []
+            tx, w, band = [], [], []
             for t in p['taxa']:
-                if not isinstance(t, (list, tuple)) or len(t) != 3: raise ValueError(f'TREE_POOLS: pools[{n}] taxa must be (name, common, weight)')
+                if not isinstance(t, (list, tuple)) or len(t) not in (3, 4): raise ValueError(f'TREE_POOLS: pools[{n}] taxa must be (name, common, weight) or (name, common, weight, stratum)')
+                st = t[3] if len(t) == 4 else None
+                if st is not None and st not in STRATA: raise ValueError(f'TREE_POOLS: pools[{n}] gives {t[0]} the stratum {st!r}; a stratum is one of {", ".join(STRATA)}')
+                if st is not None: self.n_strata[st] += 1
+                band.append(STRATA.get(st) or (math.nan, math.nan))
                 j = self._name(t[0], t[1], idx, common)
                 if not j: raise ValueError(f'TREE_POOLS: pools[{n}] gives a taxon with no name')
                 try: wt = float(t[2])
@@ -220,6 +234,7 @@ class Hook:
                 tx.append(j); w.append(wt)
             if not tx: raise ValueError(f'TREE_POOLS: pools[{n}] has no taxa')
             c = np.cumsum(w); self.pool_cum[n], self.pool_tax[n] = c / c[-1], np.array(tx, 'i4')
+            if any(math.isfinite(b[0]) for b in band): self.pool_band[n] = np.array(band, 'f8')   # lowest and highest, NaN for none
             self.pool_q[n] = (s + 1) | (2 << 10) | (BASIS['estimated'] << 12)   # its height the bake's own, so estimated
         self.n_pools = int(sum(c is not None for c in self.pool_cum))
 
@@ -264,17 +279,24 @@ class Hook:
 
     def pool(self, out, start, tx, ty):
         """Give each of the bake's own trees (out's rows from start) that stands in a pool's cell a taxon from it, by weight, with
-        a hash of where it stands in the bake's frame in sixteenths of a metre; its basis estimated and its source the pool's."""
+        a hash of where it stands in the bake's frame in sixteenths of a metre; its basis estimated and its source the pool's.
+        One whose entry names a banded stratum takes a height in the band by a second hash of the same place (HEIGHT_SALT),
+        evenly between its lowest and highest, and keeps the bake's height where that is lower."""
         if len(out) <= start: return
         s = self.tile_size; X = out[start:, 0] + tx * s; Y = out[start:, 1] + ty * s
         p = self.pools.at(X, Y); has = np.flatnonzero(p > 0)
         if not len(has): return
-        u, p = unit(np.round(X[has] * 16), np.round(Y[has] * 16)), p[has]
+        Xs, Ys = np.round(X[has] * 16), np.round(Y[has] * 16); u, p = unit(Xs, Ys), p[has]; v = None
         for n in np.unique(p):
             m = p == n; cum = self.pool_cum[n]
             if cum is None: continue
             rows = has[m] + start; j = np.minimum(np.searchsorted(cum, u[m], side='right'), len(cum) - 1)
             out[rows, 3] = self.pool_tax[n][j]; out[rows, 4] += self.pool_q[n]
+            if self.pool_band[n] is None: continue
+            lo, hi = self.pool_band[n][j, 0], self.pool_band[n][j, 1]; b = np.isfinite(lo)
+            if not b.any(): continue
+            if v is None: v = unit(Xs, Ys, HEIGHT_SALT)
+            out[rows[b], 2] = np.minimum(out[rows[b], 2], lo[b] + v[m][b] * (hi[b] - lo[b]))
 
     def json(self):
         def src(s):

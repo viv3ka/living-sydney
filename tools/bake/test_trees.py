@@ -233,10 +233,15 @@ def hooks(write, keys):
     assert J['sources'][1] == {'id': 'fixture-vegetation-map', 'name': 'fixture vegetation map', 'asof': '2026', 'licence': 'test fixture, not data', 'kind': 'map', 'community': 'Fixture Sandstone Gully Forest'}
     assert [(t['n'], t['c'], t['k']) for t in J['taxa'][1:]] == [('Eucalyptus piperita', 'Sydney peppermint', 'eucalyptus'), ('Angophora costata', 'smooth-barked apple', None), ('Corymbia gummifera', 'red bloodwood', None), ('Eucalyptus punctata', 'grey gum', 'eucalyptus'), ('Eucalyptus haemastoma', 'scribbly gum', 'eucalyptus'), ('Banksia serrata', 'old man banksia', None)]
     P = POOL.TREE_POOLS(None, BOX); g = P['grid']; rows, cols = g.shape; want = {1: [1, 2, 3, 4], 2: [5, 6, 2]}; wts = {1: [5, 4, 2, 1], 2: [3, 2, 1]}
-    count = {1: np.zeros(7), 2: np.zeros(7)}; got = {}
+    count = {1: np.zeros(7), 2: np.zeros(7)}; got = {}; small = []
     for k in sorted({tile_of(pl, lo, la) for lo in np.arange(144.89, 144.99, 0.02) for la in np.arange(-37.85, -37.79, 0.02)}):
         own = np.column_stack([rng.uniform(0, 1000, (2500, 2)), rng.uniform(4, 15, 2500), rng.integers(0, 4, 2500)])
-        m = pl.merge(*k, own, None); assert np.array_equal(m[:, :3], own[:, :3])   # place and height the bake's own, none dropped
+        m = pl.merge(*k, own, None); assert np.array_equal(m[:, :2], own[:, :2])   # place the bake's own, none dropped
+        # height the bake's own, but a small tree's (the banksia, 6): drawn in its band, never taller than the bake drew it
+        sm = m[:, 3] == 6; assert np.array_equal(m[~sm, 2], own[~sm, 2])
+        v = tree_hook.unit(np.round((own[sm, 0] + k[0] * 1000) * 16), np.round((own[sm, 1] + k[1] * 1000) * 16), tree_hook.HEIGHT_SALT)
+        assert np.allclose(m[sm, 2], np.minimum(own[sm, 2], 3 + 7 * v)), k
+        small.append(np.column_stack([own[sm, 2], m[sm, 2], tree_hook.unit(np.round((own[sm, 0] + k[0] * 1000) * 16), np.round((own[sm, 1] + k[1] * 1000) * 16))]))
         lo, la = back(own[:, 0] + k[0] * 1000, own[:, 1] + k[1] * 1000)
         r = np.floor((P['north'] - la) / (P['north'] - P['south']) * rows).astype(int); c = np.floor((lo - P['west']) / (P['east'] - P['west']) * cols).astype(int)
         pool = np.where((r >= 0) & (r < rows) & (c >= 0) & (c < cols), g[np.clip(r, 0, rows - 1), np.clip(c, 0, cols - 1)], 0)
@@ -248,12 +253,22 @@ def hooks(write, keys):
         for i in range(0, len(own), 97): got[(k, round(own[i, 0], 6), round(own[i, 1], 6))] = m[i, 3]
     for n in (1, 2):   # drawn by weight
         f = count[n][want[n]] / count[n].sum(); w = np.array(wts[n]) / sum(wts[n]); assert count[n].sum() > 5000 and np.abs(f - w).max() < 0.02, (n, f, w)
+    # the small trees' heights: where the bake drew one 10 m or taller, evenly between 3 and 10 m; never taller than the bake
+    # drew it; and drawn apart from the taxon (the number that picked the banksia lies in a narrow band of the pool's, the
+    # height's spans its own band evenly all the same)
+    sm = np.concatenate(small); tall = sm[sm[:, 0] >= 10, 1]
+    assert len(sm) > 1500 and np.all(sm[:, 1] <= sm[:, 0]) and np.all(sm[:, 1] >= np.minimum(sm[:, 0], 3)) and len(tall) > 500
+    assert tall.min() >= 3 and tall.max() <= 10 and np.abs(np.histogram(tall, bins=7, range=(3, 10))[0] / len(tall) - 1 / 7).max() < 0.04
+    assert np.ptp(sm[:, 2]) < 0.34 and abs(np.corrcoef(sm[:, 2], sm[:, 1])[0, 1]) < 0.1
     # the same at every bake: another hook, the trees in another order and fewer at a time, each tree the same taxon
     again = tree_hook.Hook(POOL, '/nowhere', BOX, fwd, 1000, keys)
     for (k, x, y), tx in list(got.items())[::-1]: assert again.merge(*k, [[x, y, 9.0, 1]], None)[0, 3] == tx
     # the draw is pinned: its numbers must never change, or two bakes would disagree
     u = tree_hook.unit(np.array([0, 1, -1, 123456789, -987654321]), np.array([0, 2, 5, -987654321, 123456789]))
     assert np.allclose(u, UNIT, rtol=0, atol=1e-15), u.tolist()
+    v = tree_hook.unit(np.array([0, 1, -1, 123456789, -987654321]), np.array([0, 2, 5, -987654321, 123456789]), tree_hook.HEIGHT_SALT)
+    assert np.allclose(v, UNIT_H, rtol=0, atol=1e-15), v.tolist()
+    assert tree_hook.STRATA == {'canopy': None, 'small': (3.0, 10.0), 'mangrove': (2.0, 10.0)}
     # a city's own trees in a pool's cell keep their own taxon; only the bake's own take one
     both = module(TREE_SOURCES=AER.TREE_SOURCES + POOL.TREE_SOURCES, TREES=AER.TREES, TREE_COVER=AER.TREE_COVER,
                   TREE_POOLS=lambda g, b: {**POOL.TREE_POOLS(g, b), 'pools': [None] + [{**p, 'src': p['src'] + 2} for p in POOL.TREE_POOLS(g, b)['pools'][1:]]})
@@ -264,7 +279,14 @@ def hooks(write, keys):
         srcs = [{'id': 'a', 'name': 'a', 'kind': 'inventory'}, {'id': 'm', 'name': 'm', 'kind': kind, 'community': 'c'}]
         p = [None, {'src': 1 if src is None else src, 'taxa': [('Eucalyptus piperita', '', 1)]}] if pools is None else pools
         return tree_hook.Hook(module(TREE_SOURCES=srcs, TREE_POOLS=lambda g, b: dict(south=-37.9, west=144.8, north=-37.7, east=145.0, grid=[[0, 1]] if grid is None else grid, pools=p)), '/nowhere', BOX, fwd, 1000, keys)
-    assert poolmod().n_pools == 1
+    assert poolmod().n_pools == 1 and pl.n_strata == {'canopy': 1, 'small': 1, 'mangrove': 0}
+    # a mangrove between 2 and 10 m, never taller than the bake drew it; a canopy tree, or one with no word, as the bake drew it
+    for st, lo, hi in (('mangrove', 2, 10), ('small', 3, 10), ('canopy', None, None), (None, None, None)):
+        e = ('Avicennia marina', 'grey mangrove', 1) + ((st,) if st else ())
+        mg = poolmod(pools=[None, {'src': 1, 'taxa': [e]}]); k = tile_of(mg, 144.95, -37.8)
+        own = np.column_stack([rng.uniform(0, 1000, (800, 2)), np.r_[np.full(700, 14.0), np.full(100, 1.5)], np.ones(800)]); h = mg.merge(*k, own, None)[:, 2]
+        if lo is None: assert np.array_equal(h, own[:, 2]), st
+        else: assert h[:700].min() >= lo and h[:700].max() <= hi and np.ptp(h[:700]) > (hi - lo) * 0.9 and np.array_equal(h[700:], own[700:, 2]), st
     assert 'pools[0] must be None' in refused(lambda: poolmod(pools=[{'src': 1, 'taxa': [('E', '', 1)]}, {'src': 1, 'taxa': [('F', '', 1)]}]))
     assert 'names pool 2' in refused(lambda: poolmod(grid=[[0, 2]]))
     assert 'kind' in refused(lambda: poolmod(src=0)) and 'kind' in refused(lambda: poolmod(kind='aerial'))
@@ -273,6 +295,8 @@ def hooks(write, keys):
     assert 'no taxa' in refused(lambda: poolmod(pools=[None, {'src': 1, 'taxa': []}]))
     assert 'no name' in refused(lambda: poolmod(pools=[None, {'src': 1, 'taxa': [('', 'x', 1)]}]))
     assert 'must be a dict' in refused(lambda: poolmod(pools=[None, None]))
+    assert 'stratum' in refused(lambda: poolmod(pools=[None, {'src': 1, 'taxa': [('E', '', 1, 'shrub')]}]))
+    assert 'stratum' in refused(lambda: poolmod(pools=[None, {'src': 1, 'taxa': [('E', '', 1, 'small', 'extra')]}]))
 
     # ---- the hooks' fixture tile, through the bake's sections and codec, read back: the council's planes, crowns from the air
     # (some under a mask), and the bake's own, some with a pool's taxon (each tile's own corner taken as this one's)
@@ -298,5 +322,6 @@ def hooks(write, keys):
                                   int(((q & 1023) == 2).sum()), 'from the air,', int(((q & 1023) >= 3).sum()), 'from pools')
 
 UNIT = [0.08326754726861196, 0.46744386082093703, 0.4606659980455591, 0.13916607313346796, 0.11679748090037578]   # unit()'s numbers for five pairs, pinned 5 December 2026
+UNIT_H = [0.7257160991224623, 0.7078100284458197, 0.8489020491720111, 0.5437631400647369, 0.298631293010882]   # the same pairs under HEIGHT_SALT, pinned 6 December 2026
 
 if __name__ == '__main__': main('--write' in sys.argv)
