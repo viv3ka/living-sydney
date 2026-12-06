@@ -151,10 +151,10 @@ tree nearest a point, filtered by basis and setting.
 
 What looks wrong, or may:
 
-1. **The mangroves are too tall.** 39,706 pooled mangroves (*Avicennia marina*, *Aegiceras corniculatum*, *Bruguiera
-   gymnorhiza*): median 13.2 m, 83% over 10 m, the 90th percentile 18.1 m. Sydney's grey mangroves mostly stand well under
-   10 m. The heights are the bake's own, which the pools leave alone by design; now that the panel names them, they read
-   wrong. A height by community or by taxon would be a later step.
+1. **The mangroves are too tall.** 39,706 pooled mangroves, all *Avicennia marina* (an earlier draft named two more,
+   wrongly; see "A height for a pooled tree"): median 13.2 m, 83% over 10 m, the 90th percentile 18.1 m. Sydney's grey
+   mangroves mostly stand well under 10 m. The heights are the bake's own, which the pools leave alone by design; now that
+   the panel names them, they read wrong. A height by community or by taxon would be a later step.
 2. **December's bush is pale at a middle distance**, where a flowering crown's flecks are too small to see and too large to
    fade to the tenth's tint the page gives from afar (`BLOSSOM.some` in `species.ts`). True to the rows, and the live city
    shows it too with its own mix, but with a third of a sandstone forest in flower it reads as a grey-green wash. The
@@ -176,9 +176,10 @@ with the generic User-Agent (one to a wrong path, which returned nothing); nothi
   woodland", 3320 Cumberland Shale Plains Woodland "a tall sclerophyll open forest or woodland". Words, not metres, and for
   the mangroves they span low to tall.
 - **BioNet's strata** (`VegetationClassification_PCTStratumData`) hold each stratum's height and cover
-  (`upper1HeightData` to `ground2HeightData`, values like `null;null;27.5;no;`, whose parts I did not find documented), and
-  which stratum dominates. 1,364 records carry an upper stratum's height, but none of PCT 3000 and up, the classification
-  the map uses: 4091's and 3320's are null in every field. The heights belong to the older types, ids below 3000.
+  (`upper1HeightData` to `ground2HeightData`, values like `null;null;27.5;no;`: least, greatest and mean in metres, and
+  whether estimated, by BioNet's data standard; see the next section), and which stratum dominates. 685 of its 1,467
+  records give a number for an upper stratum's height, but none of PCT 3000 and up, the classification the map uses:
+  4091's and 3320's are null in every field. The heights belong to the older types, ids below 3000.
 - **BioNet's benchmarks** (`VegetationClassification_PCTBenchmarks`), by class, IBRA region and rainfall: tree cover (4091 in
   the South East Corner, 37 to 39%), richness, a large-tree threshold and count. No height.
 - **The map's layer** carries `PCTID`, `PCTName`, `vegClass`, `vegForm`, `form_PCT`, `PCT_form` and labels. No height.
@@ -189,6 +190,143 @@ strata heights carried across to the new types, which would need a table from ol
 hold (their "derived from" fields are for derived communities, such as a grassland cleared from a woodland, and are empty
 for 3320). A height by taxon, from the trait table's `height`, would need rows these pools
 mostly lack (*Avicennia marina* has none).
+
+## A height for a pooled tree: what could give it, and a proposal
+
+Asked on 6 December, after T found the NSW Christmas bush standing 10 to 19 m tall in the canopy. Nothing here is code or
+baked. The counts are of Sydney `c9d40c528a`'s tree tiles, read in scratch; the records came from about a hundred small
+requests to BioNet's OData service (`https://data.bionet.nsw.gov.au/biosvcapp/odata/`) and the map's layer, with the
+generic User-Agent.
+
+**The fault.** A pool gives each of the bake's own trees a taxon and leaves the height the bake drew, uniform in its land
+use's band (`TREE_LAND` in `bake.py`: wood 9–20 m, reserve 8–16, park 7–15, scrub 3–7). So every pooled taxon has the same
+heights: the 15,301,448 pooled trees stand at a median of 14 m (10th percentile 10, 90th 18), a Sydney Blue Gum and a
+Christmas bush alike. T's 288,000 are the genus *Ceratopetalum*: *C. gummiferum*, the Christmas bush, 212,424 trees,
+193,416 of them 10 m or taller; and *C. apetalum*, Coachwood, 76,018, a rainforest canopy tree, rightly tall. The pooled
+mangroves are all *Avicennia marina*, 39,706 trees, 33,238 of them 10 m or taller. (The look above named three mangroves;
+it was wrong. BioNet records *Aegiceras corniculatum* as a shrub, which the pools leave out, and lists *Bruguiera
+gymnorhiza* only in a saltmarsh, 4096, whose 25 pooled trees drew none, and in 4103, which holds no pooled tree.)
+
+### 1. What BioNet's classification gives a species in a community
+
+- **Growth form.** `VegetationClassification_PCTGrowthForm` gives each species in a community its primary growth form
+  group, frequency and cover. The pools keep only `Tree (TG)`, so the field cannot tell a canopy tree from a small one.
+  `SpeciesNames` adds a secondary form for some: 30 of the 205 pool taxa have `Shrub` as a second form, the Christmas bush,
+  *Banksia serrata* and *Avicennia marina* subsp. *australasica* among them. A hint, not a stratum.
+- **Strata of the current communities: none.** `VegetationClassification_PCTStratumData` for all 177 pooled communities
+  (ids 3000 and up, the 2022 classification the map uses): every field null, `dominantStratum` "UNKNOWN". No stratum, no
+  species by stratum, no height. 0 of 177.
+- **Strata of the older communities.** The same entity holds 1,467 records for the older types (ids 2 to 2250, the
+  classification before 2022). Each lists the species of each stratum (upper, mid, ground, emergent: 1,356 records list an
+  upper stratum's species, 1,417 a mid stratum's) and may give a stratum's height: 685 a number for the upper stratum (505
+  measured, 180 estimated), 219 for the mid. BioNet's data standard (v2.5, B.3 Height data) defines the field:
+  `min;max;mean;surrogate`, the least, greatest and mean of the plots' estimated maximum height of the stratum in metres,
+  and whether that was estimated (`yes`) or measured (`no`). Most give the mean alone, and the means cluster at 4.5, 9, 16
+  and 27.5 m, the midpoints of 3–6, 6–12, 12–20 and 20–35 m, as if only a height class was recorded and its midpoint
+  entered. That reading is mine: neither the standard nor the 2022 report gives a table of classes.
+- **What the older lists say of the pool taxa.** They name 187 of the 205. Christmas bush: mid stratum in 8 types, upper
+  in 2. *Banksia serrata* mid 28, upper 10; *Allocasuarina littoralis* mid 64, upper 11; *A. torulosa* mid 90, upper 16;
+  *Notelaea longifolia* mid 40. *Angophora costata* upper 74; *Corymbia gummifera* upper 74; *Syncarpia glomulifera* upper
+  67, mid 1; *Eucalyptus piperita* upper 42. *Avicennia marina* upper 3, mid 1. In the older types that list Sydney's small
+  trees in the mid, measured heights run (10th, 50th, 90th percentile): upper stratum 9.0, 16.0, 29.7 m (272 records); mid
+  1.8, 6.0, 12.0 m (59). The one grey mangrove type with a height, 1747 "Grey Mangrove low closed forest", gives its upper
+  stratum 2 to 10 m, mean 5.8, measured; the others (915 to 920) are null.
+
+So BioNet gives a species a stratum only in the older types, and only as a tally over every type that lists it across
+NSW, not in the communities the pools are drawn from. A table from old types to new would carry it across; BioNet's
+records hold none.
+
+### 2. What the map or the descriptions give a community's canopy
+
+- **The map** (`SVTM_NSW_Extant_PCT`, layer 3): `PCTID`, `PCTName`, `vegClass`, `vegForm`, `form_PCT`, `PCT_form`, labels,
+  shape. No height.
+- **The descriptions** (`vegetationDescription`, all 177) give metres only for elevation. Their first sentence names the
+  structure in words, "a tall to very tall sclerophyll open forest". By that phrase, the pooled trees stand in communities
+  described as tall to very tall (8,127,166 trees), tall (3,068,183), mid-high to tall (2,073,311), very tall (563,483),
+  low to mid-high (460,756), tall to extremely tall (372,767), very tall to extremely tall (369,800), mid-high to very tall
+  (116,779), and smaller groups; 98,420 in communities with no such phrase. By the tallest word in it: very tall 57.6%,
+  tall 33.7%, extremely tall 4.9%, mid-high 3.1%, low 0.05%, none 0.6%. No source I found puts metres to the words. The
+  older types' measured upper strata, grouped by the words in their names, suggest the classes above: "very tall" median
+  23.5 m (10th to 90th percentile 13 to 27.5, 42 records), "tall" 16 (9 to 31, 173), "mid-high" 9 (5.4 to 9, 52).
+- The descriptions also name the canopy's species and the mid stratum's: "The mid-stratum includes a sparse small tree
+  layer that very frequently includes *Ceratopetalum gummiferum* and *Banksia serrata*". Parsed by sentence, they put the
+  taxa of 61.9% of pooled trees in a canopy sentence and 5.5% in a mid-stratum one; the rest in another sentence or none.
+  That is per community, which the older lists are not, but the parse is rough, and below it decides only where the older
+  lists say nothing.
+
+### 3. `shared/nature/trees.json`'s `height`
+
+Not fit for this. 164 of its 168 rows have one: 160 the median measured height of a species' street trees in the City of
+Sydney's and Port Phillip's inventories (at least 20 trees, "typical as planted, not the largest"), 4 AusTraits' geometric
+means. A planted street tree is not a tree in the bush: *Angophora costata*, Sydney Red Gum, is 7 m in the table and 15 to
+30 m in VicFlora; the *Eucalyptus* genus row is 9. And most pooled taxa have no row: the Christmas bush and the grey
+mangrove have none. AusTraits 8.0.0 (CC BY 4.0, already a source of the table) has `plant_height` for 188 of the 190 taxa
+that drew trees, but its means run low (many records are a herbarium label's "shrub to 3 m") and its maxima come from
+anywhere in a range (*Avicennia marina*: mean 5.2 m, greatest 30 m, from the tropics). It could order the taxa from small
+to tall; it does not give a band to trust.
+
+### 4. A proposal
+
+**The least a pool would carry:** a stratum word for each taxon in each pool, `(name, common, weight, stratum)`, with
+stratum `'canopy'`, `'small'` or `'mangrove'`, or absent to keep the bake's height. The bands live once in `tree_hook.py`,
+for both cities; a pool names a band, never metres. A word per pool entry rather than per taxon lets a later pool put
+*Banksia integrifolia* in a dune's canopy and in the mid elsewhere, though the first table would give one word per taxon.
+
+**The draw:** in `Hook.pool`, where a tree takes its taxon, it takes its height too (`out[rows, 2]`, metres):
+`min(h, lo + (hi - lo) * v)`, with `h` the height the bake drew and `v` a second hash of the same position under its own
+salt (say `unit(X16, Y16 + 2**40)`). Not the taxon's own number: that one picks the taxon by cumulative weight, so reusing
+it would give the first taxa in a pool the low end of the band. The `min` keeps a small tree no taller than the land use
+allows, so on scrub it stays under 7 m. Heights stay estimated (hsrc 2); positions, taxa and every other tree are as now.
+
+**The bands:**
+
+| Stratum | Band | From | Pooled trees | Now 10 m or taller |
+|---|---|---|---|---|
+| canopy | the land use's, as now (wood 9–20 m, reserve 8–16, park 7–15, scrub 3–7) | measured upper strata 9, 16, 29.7 m | 13,774,011 (90.0%) | unchanged |
+| small | 3–10 m | measured mid strata 1.8, 6, 12 m; AusTraits means of these taxa 3.1 to 12.2 m | 1,487,239 (9.7%) | 1,339,770 |
+| mangrove | 2–10 m | 1747's plots: 2 to 10 m, mean 5.8 | 39,706 (0.26%) | 33,238 |
+| none | keep | no record | 492 | — |
+
+The small trees' mean height would fall from 14.4 m to about 6.5; the mangroves' median from 13.2 m to about 6.
+
+**Which taxon takes which word.** The mangroves by name; otherwise the older strata lists, small where a taxon is listed in
+the mid more often than in the upper and emergent together, else canopy (13,726,855 canopy trees and 1,478,530 small
+decided so); otherwise the descriptions' sentences (11 canopy; *Eucalyptus gregsoniana*, 7,122, small); otherwise BioNet's
+secondary form Shrub (*Acacia aulacocarpa*, 1,587, small); otherwise a eucalypt genus (47,145, canopy). Left: *Auranticarpa
+rhombifolia* (463) and five rainforest trees with 29 between them. The 35 small taxa, the largest first: *Banksia serrata*
+300,045; *Allocasuarina torulosa* 238,404; *A. littoralis* 218,569; *Ceratopetalum gummiferum* 212,424; *Notelaea
+longifolia* 106,300; *Acacia parramattensis* 99,173; *A. decurrens* 97,885; *Angophora hispida* 69,317; *Tristaniopsis
+collina* 32,423; *Banksia aemula* 23,144; *Glochidion ferdinandi* 18,829; *Acacia elata* 16,803; *Clerodendrum tomentosum*
+15,612; *Banksia integrifolia* 13,966; *Schizomeria ovata* 8,609; *Eucalyptus gregsoniana* 7,122; *Acacia melanoxylon*
+3,156; and 18 with fewer. The rule is mechanical and should be a table read by eye before a bake: *Banksia integrifolia*
+(upper 20, mid 34) is a canopy tree on the dunes, *Allocasuarina torulosa* and *Acacia elata* reach the canopy of some wet
+forests, and *Acacia melanoxylon* and *Schizomeria ovata* grow into the canopy of wet forest and rainforest.
+
+**A second step, if wanted:** a canopy band per community from its description's words, with the inferred classes (low
+3–6 m, mid-high 6–12, tall 12–20, very tall 20–35, extremely tall 35–45, the cap mine): "tall to very tall" 12–35 m. It
+would move most of the 13.8 million canopy trees and rests on an inference; and a word's metres depend on the formation,
+since 4086 Sydney Coastal Sandstone Riparian Scrub is "a very tall to extremely tall shrubland". I would not take it
+without her.
+
+**What stays wrong after the first step:**
+
+- **The canopy's height follows the land use, not the community.** 484,228 pooled trees stand in communities whose first
+  sentence goes no higher than mid-high (6–12 m by the inferred classes) under a 9–20 m band; 9,554,620 in communities that
+  reach very or extremely tall (20 m and over) under the same band, so tall wet forests, Blue Gum High Forest and the Blue
+  Mountains' wet gullies among them, stand short. (That count takes in 44,729 trees of 4086, a shrubland, whose "very
+  tall" is not a forest's.)
+- **One word per taxon, from NSW-wide tallies.** A taxon is small or canopy everywhere; eucalypt regrowth in a mid stratum
+  stays canopy; the doubtful taxa above go one way or the other.
+- **Height without pattern.** Uniform in a band by a hash: no gradient up a slope, no clumps, no young and old.
+- **Smaller crowns, a thinner canopy.** The page sizes a crown with no width from its height (radius 0.36 h, between 1.2
+  and 7 m, `web/src/engine/tiles.ts:204`). A small tree's crown would shrink to about a fifth of its area (from 89 m² to
+  19 m² on average), the pooled trees' crowns in all by 7.8% (overlap not counted), most where small trees are many, on
+  the sandstone ridges. The bake's density (one tree in 50 m² of wood) was set for a canopy of canopy trees; whether the
+  bush then reads too open from above is for a look.
+- **Untouched.** The 492 unresolved trees; the bake's 2.3 million own trees with no pool; any other city's pools until
+  they carry the word; crown width, still unset.
+- **The bands' grounds are thin.** The small band rests on 59 measured mid strata; the mangrove band on one community's
+  plots, from elsewhere in NSW.
 
 ## Credits
 
