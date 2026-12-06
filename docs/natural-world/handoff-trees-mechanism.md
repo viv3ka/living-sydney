@@ -124,10 +124,10 @@ hashed from its position, so the same tree draws the same at every load, and sti
 
 Blossom follows the contract's `flower.show` (`BLOSSOM` in `species.ts`). A `"mass"` (a jacaranda) colours the whole
 crown: clusters up close that blend to the flower's colour from afar, and a bare tree in flower keeps its crown. Any
-other flowering tree, `"some"` or no `show` at all, shows round dots of its flower's colour up close, about a tenth of
-the crown at full bloom, and from afar moves the crown's colour a tenth of the way toward the flower's at most, as the
-eye sees it, so that a gum in flower stays a green tree with a pale cast. As the dots shrink toward a pixel they thin to
-the tint's light, and the tint takes over from them: see "The blossom from afar".
+other flowering tree, `"some"` or no `show` at all, moves the whole crown's colour a tenth of the way toward the
+flower's at most, as the eye sees it, the same near and far, so that a gum in flower stays a green tree with a pale cast.
+It showed round dots of its flower's colour up close until Viveka found them spotty (6 December 2026); see "No more
+dots" below. "The blossom from afar" tells how the dots and the tint were matched while there were dots.
 
 **Semi-deciduous rows** (the contract's `semi`, S's proposal of 5 December for the Chinese elm). A row may give
 `"semi": { "months": [6, 7, 8] }`, or a plain list, with `cities` as the other month cells have; the page reads it as
