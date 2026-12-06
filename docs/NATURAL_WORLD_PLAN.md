@@ -444,7 +444,9 @@ Since 6 December 2026 a pool's entry may carry a fourth word, its stratum: `(nam
 is drawn between 3 and 10 m and a `mangrove` between 2 and 10 m, by a second hash of its position and never taller than
 the bake drew it; a `canopy` tree, or an entry with no word, keeps the bake's height. A pool names a band, never metres.
 F's finding and what stays wrong after it (a canopy's height follows the land use, not the community) are in
-`docs/natural-world/handoff-sydney-bush.md`, "A height for a pooled tree".
+`docs/natural-world/handoff-sydney-bush.md`, "A height for a pooled tree". Live since the eighth deploy, 6 December
+2026 (`sydney` at `57a1891`, Sydney `735496ff8a`): 2,270,288 small trees stand at a mean of 6.5 m where they stood at
+14.4, the 39,706 grey mangroves at a median of 6.0 m where they stood at 13.2, and nothing else in the city changed.
 
 Built by T on 5 December 2026 and supplied the same night: G fetched Vicmap's layer (6,836,772 points in the map, 593 MB
 over the wire as CSV; 6,699,457 kept between 1 and 81 m) with a cover over 93% of the map's land
