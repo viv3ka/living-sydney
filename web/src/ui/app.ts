@@ -37,7 +37,7 @@ export class App {
       h('nav', { class: 'rail', 'aria-label': 'Tools' }, btn('search', I.search, 'Search  /'), btn('layers', I.layers, 'Layers  L'), btn('places', I.places, 'Places & saved views  P'), btn('locate', I.compass, 'Go to my location', () => this.locate()),btn('time', I.moon, 'Time of day & playback  T'), btn('ambient', I.film, 'Ambient mode  M', () => this.setAmbient(!this.ambient)), btn('settings', I.cog, 'Settings'), btn('about', I.info, 'About  ?')),
       h('section', { class: 'feedbox', 'aria-label': 'City activity' }, h('button', { class: 'feedhead', 'aria-expanded': String(this.feedOpen), onclick: (e: Event) => { this.feedOpen = !this.feedOpen; put('feed', this.feedOpen); (e.currentTarget as HTMLElement).setAttribute('aria-expanded', String(this.feedOpen)); this.feedEl.hidden = !this.feedOpen; } }, 'City activity', h('i')), this.feedEl), this.drawer, this.panel, this.bar, this.hud, this.status, this.toast);
     this.feedEl.hidden = !this.feedOpen; live.onObs.push(() => this.renderFeed()); live.onEvents.push((a, snap) => { this.renderFeed(); if (!snap && this.notify) this.pushNotes(a); }); live.onState.push(() => this.renderStatus()); setInterval(() => { this.renderStatus(); this.renderFeed(); if (this.open === 'sources' || this.open === 'places') return; }, 15000); setInterval(() => this.renderMast(), 1000); clock.onChange.push(() => { this.renderMast(); this.renderBar(); if (this.open === 'time') this.renderTime(); }); live.onEnv.push(() => this.renderMast());
-    en.rig.onFollowLost = () => this.refreshPanel(true); addEventListener('keydown', (e) => this.key(e)); let idle: any; const wake = () => { document.body.classList.remove('idle'); clearTimeout(idle); if (this.ambient) idle = setTimeout(() => document.body.classList.add('idle'), 3500); }; addEventListener('pointermove', wake); addEventListener('keydown', wake); addEventListener('pointerdown', wake);
+    en.rig.onFollowLost = () => this.refreshPanel(true); en.rig.onCarry = (ph, at) => this.carry(ph, at); en.rig.holdable = (cx, cy) => { if (!this.here || this.pin.hidden) return false; const r = this.pin.getBoundingClientRect(), k = 12; return cx > r.left - k && cx < r.right + k && cy > r.top - k && cy < r.bottom + k; }; addEventListener('keydown', (e) => this.key(e)); let idle: any; const wake = () => { document.body.classList.remove('idle'); clearTimeout(idle); if (this.ambient) idle = setTimeout(() => document.body.classList.add('idle'), 3500); }; addEventListener('pointermove', wake); addEventListener('keydown', wake); addEventListener('pointerdown', wake);
     document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && this.ambient) this.setAmbient(false); }); en.rig.onUser = () => { if (this.ambient) this.cineHold = performance.now() + 25000; }; this.renderMast(); this.renderBar(); this.renderStatus();
   }
   private cineHold = 0; private opts: DisplayOptions;
@@ -135,15 +135,23 @@ export class App {
   /** The compass: asks the browser where this device is (the browser asks the person first) and, if it is on the map, flies there,
    *  pins it and circles it until the compass, Escape or the strip's Done lets go, or something else takes the camera.
    *  The position stays in the page: nothing is sent anywhere. A coarse fix (a desktop placed by its network) is seen from further back. */
-  private locating = false; private here: Vector3 | null = null; private pinV = new Vector3();
+  private locating = false; private here: Vector3 | null = null; private centre = new Vector3(); private pinV = new Vector3();
   private pin = (() => { const e = h('div', { class: 'here', hidden: true, 'aria-hidden': 'true' }); e.innerHTML = '<svg viewBox="0 0 28 36"><path d="M14 35C14 35 3 21.500 3 13a11 11 0 0 1 22 0c0 8.500-11 22-11 22z"/><circle cx="14" cy="13" r="4"/></svg>'; return e; })();
-  private hud = h('div', { class: 'hud', hidden: true, role: 'group', 'aria-label': 'Your location' }, h('i'), h('b', {}, 'Your location'), h('span', {}, matchMedia('(pointer: coarse)').matches ? 'Drag to turn, pinch to zoom' : 'Drag to turn, scroll to zoom'), h('button', { title: 'Let go  Esc', onclick: () => this.leave() }, 'Done'));
+  private hud = h('div', { class: 'hud', hidden: true, role: 'group', 'aria-label': 'Your location' }, h('i'), h('b', {}, 'Your location'), h('span', {}, 'Drag to turn, hold the pin to move it'), h('button', { title: 'Let go  Esc', onclick: () => this.leave() }, 'Done'));
   private placePin() {
-    const v = this.pinV.copy(this.here!).project(this.en.rig.cam), s = this.pin.style; if (v.z > 1) { s.visibility = 'hidden'; return; }
+    const p = this.here!; p.y = Math.max(0, this.en.city.height(p.x, p.z)); const v = this.pinV.copy(p).project(this.en.rig.cam), s = this.pin.style; if (v.z > 1) { s.visibility = 'hidden'; return; }
     s.visibility = ''; s.transform = `translate(${(((v.x + 1) / 2) * this.en.canvas.clientWidth).toFixed(1)}px,${(((1 - v.y) / 2) * this.en.canvas.clientHeight).toFixed(1)}px)`; s.setProperty('--t', Math.max(0.25, Math.sin((this.en.rig.pose.tilt * Math.PI) / 180)).toFixed(2));
   }
+  /** What the camera circles: the pin where it was last put down, so it holds still while the pin is carried. */
+  private circle = () => this.centre.setY(Math.max(0, this.en.city.height(this.centre.x, this.centre.z)));
+  /** The pin picked up by a held press: it rises over the spot it would land on, follows the finger within the map, and once put down the camera glides to circle it there. */
+  private carry(phase: 'lift' | 'move' | 'drop', at: Vector3 | null) {
+    if (!this.here) return; if (phase === 'lift') { this.pin.classList.add('lift'); navigator.vibrate?.(12); return; }
+    if (phase === 'move') { if (at && inBounds(toLat(at.z), toLon(at.x))) this.here.set(at.x, 0, at.z); return; }
+    this.pin.classList.remove('lift'); this.centre.set(this.here.x, 0, this.here.z); if (this.en.rig.orbiting) this.en.rig.orbit(this.circle);
+  }
   /** Lets go of your location: the pin and the strip go, and the camera stays where it is, free to move again. */
-  leave() { if (!this.here) return; this.here = null; if (this.en.rig.orbiting) this.en.rig.follow = null; this.pin.hidden = this.hud.hidden = true; const b = document.getElementById('b-locate'); b?.classList.remove('act'); b?.setAttribute('aria-pressed', 'false'); }
+  leave() { if (!this.here) return; this.here = null; if (this.en.rig.orbiting) this.en.rig.follow = null; this.pin.hidden = this.hud.hidden = true; this.pin.classList.remove('lift'); const b = document.getElementById('b-locate'); b?.classList.remove('act'); b?.setAttribute('aria-pressed', 'false'); }
   locate() {
     if (this.here) return this.leave(); if (this.locating) return; const b = document.getElementById('b-locate'), geo = navigator.geolocation;
     if (!geo || !isSecureContext) return this.say('This browser cannot share its location');
@@ -154,8 +162,8 @@ export class App {
     geo.getCurrentPosition((p) => {
       done(); const { latitude: lat, longitude: lon, accuracy: acc } = p.coords;
       if (!inBounds(lat, lon)) return this.say(`You are ${this.far(lat, lon)}, beyond the map`, 5000);
-      const x = toX(lon), z = toZ(lat), at = new Vector3(x, 0, z); this.here = at; this.pin.hidden = this.hud.hidden = false; b?.classList.add('act'); b?.setAttribute('aria-pressed', 'true');
-      this.en.rig.flyTo({ x, z, dist: Math.min(12000, Math.max(1500, acc * 3)) }); this.en.rig.orbit(() => at.setY(Math.max(0, this.en.city.height(x, z)))); this.say(acc < 500 ? 'You are here' : `You are here, give or take ${Math.max(1, Math.round(acc / 1000))} km`, 4000);
+      const x = toX(lon), z = toZ(lat); this.here = new Vector3(x, 0, z); this.centre.set(x, 0, z); this.pin.hidden = this.hud.hidden = false; b?.classList.add('act'); b?.setAttribute('aria-pressed', 'true');
+      this.en.rig.flyTo({ x, z, dist: Math.min(12000, Math.max(1500, acc * 3)) }); this.en.rig.orbit(this.circle); this.say(acc < 500 ? 'You are here' : `You are here, give or take ${Math.max(1, Math.round(acc / 1000))} km`, 4000);
     }, async (e) => { done(); this.say(e.code !== e.PERMISSION_DENIED ? 'Your location could not be found just now' : (await before) === 'denied' ? 'Location is blocked for this page in your browser’s settings' : 'Location not shared', 5000); }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
   }
   // ------------------------------------------------------------ drawers
