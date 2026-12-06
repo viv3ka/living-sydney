@@ -1514,8 +1514,8 @@ its normal with the sun's direction) and none from 0.15 toward the sun, so it ad
 `LIT` was measured (0.2 and above), and the sunlit side still lands on the row's colour. Under a clear sky `uSkyCol` is
 a pale blue; under overcast `sky.ts` turns it grey and lighter, so the cast is grey; at night it is next to nothing. The
 cast also fades as the sun falls from 30° to 10° above the horizon: at dusk the page's own light already turns every
-shade slate-blue, and the cast on top of it drew the shaded sides a vivid blue (`cast-gums-sides.jpg`, before
-`9dae54f`); S's photographs are of daylight. At 2 pm on 5 December the sun stands at 71°.
+shade slate-blue, and the cast on top of it drew the shaded sides a vivid blue (a render before `9dae54f`); S's
+photographs are of daylight. At 2 pm on 5 December the sun stands at 71°.
 
 **Which trees.** The cast is the eucalypts' alone: the three genera `hasSheen()` already names (*Eucalyptus*,
 *Corymbia*, *Angophora*), in proportion to `sheenOf()`, which takes it away from a row so dark that the sky's light would
@@ -1544,8 +1544,8 @@ Clear, the shaded side lands at 138°, in the middle of S's 120 to 150°: `SKY_C
 (saturation 0.07 against 0.09) and darker (30% against 53%); S found a crown's shaded half darker within one photograph,
 and gives no saturation for the blue-green ones. Under overcast both sides are grey, at saturations of 0.04 to 0.06, where
 S counts a hue as unstable (below 0.12); the shaded side is no longer blue. The table's colour for the river red gum is
-`#949881` (hue 70°, saturation 0.10, lightness 55%); the sunlit side measured here, against the light from behind the
-trees, is 2 points darker and 4° greener, and measured as before (noon, from the south-south-west) it lands where it did:
+`#949881` (hue 70°, saturation 0.10, lightness 55%); the sunlit side seen in this view, looking toward the sun, is 2 points
+darker and 4° greener, and measured as before (noon, from the south-south-west) it lands where it did:
 
 | row | table (S) | drawn whole, noon | drawn as clumps, noon |
 |---|---|---|---|
