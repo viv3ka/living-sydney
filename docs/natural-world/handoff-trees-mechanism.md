@@ -1694,16 +1694,61 @@ in scratch); `nodots-melbourne.jpg` (Royal Park at 220 m and its gums at 160 m, 
 `nodots-sydney.jpg` (Hyde Park, Lane Cove, Ku-ring-gai), each with dots at `2156930` beside without at `a1d6b8f`;
 `nodots-lanecove-crops.jpg` and `nodots-royal-crops.jpg`, the patches that changed most, enlarged.
 
-**Found while rendering, not yet understood: near trees missing in the Blue Mountains.** The same view (-81700,-15300,
-160 m, tilt 35; ground about 600 m up) rendered from the same build sometimes leaves out a few of the trees nearest the
-eye while their shadows stay. It happened in 4 of the 8 runs that came to it third, after Hyde Park and Lane Cove
-(`sc-syd-oval2`, `diag4`, `diag11`, `diag12` in the scratch folder `shape/`), and in none of the 14 that came to it first or
-straight from Lane Cove, so what was loaded before seems to matter. Every run had all tiles loaded, 600 trees drawn whole, the same four source tiles and the same
-radius to a tenth of a metre; the eye's height differed by a metre between runs and the parts' counts by one or two trees.
-Views nearer sea level (Hyde Park, Lane Cove) repeat to within 2,000 pixels. Two leads: the tile's visibility test is a
-sphere at 60 m (`tiles.ts`, `sph.center.set(cx, 60, cz)`, radius 800), which leaves a high tile's corners outside it, and
-shadow casters are gathered apart from what is drawn. It predates today's change; the Blue Mountains view is left off the
-dots sheets until it is found.
+**Near trees missing in the Blue Mountains**: found and mended the same day, under "Chosen trees that were never drawn",
+below.
+
+## Chosen trees that were never drawn (6 December 2026)
+
+The Blue Mountains view (-81700,-15300, 160 m, tilt 35) sometimes left out trees near the eye. The orchestrating session
+asked whether the cause was the cap of 600, the tiles' order, the hand-over band or the view's place near the map's edge.
+It was none of them. NearTrees chose the right trees every time, and some of its parts did not draw all they were given.
+
+**The cause.** The nearest trees are drawn as 48 instanced meshes, one per form and variant. Each part's instance buffers
+began at room for 16 trees and were made anew, twice as large, whenever a choice needed more. three.js (0.187) sets an
+instanced geometry's `_maxInstanceCount` from its instanced attributes the first time it draws it, and only then
+(`setupVertexAttributes`, where it is still undefined); only disposing the geometry clears it. So a part never drew more
+trees than it had room for at its first draw, and the far level does not draw any tree inside the near radius, so the
+others were drawn neither whole nor as clumps. Measured in a failing run (the probe reads each part's `instanceCount` and
+`_maxInstanceCount` after the frame is drawn): 600 trees chosen, 346 drawn. The four `oval` parts held 63 to 77 trees each
+in room first drawn at 30 to 42, and the four `open` parts held 42 to 54 each, first drawn at room for 16.
+
+**Why only sometimes, and why there.** A part is first drawn while the first view's tiles are still loading, so the room
+it had then depends on how far the loading had got, which differs from run to run. Of the 600 trees nearest the eye in the Blue
+Mountains, 468 are `oval` or `open`, so those two forms need far more room there than in the parks that came before. Lane Cove
+was cut too in that run (the `open` parts held 70 to 79 trees each and drew 16), but the trees it lost were out of view:
+the nearest trees are chosen in a sphere about the eye, and at 300 m and a low tilt most of that sphere lies behind and
+below the camera. Its renders match the mended page's to within 1,500 pixels. Even the runs of the Blue Mountains that looked right drew fewer
+trees than the mended page does (`diag3` against `diag31` in the scratch folder `shape/`). The shadow pass draws through the same geometries, so it must
+have lost the same trees; the first note of this fault said their shadows stayed, which was never checked.
+
+**The mend** (`e847b8c`). Each part's buffers are made once, in the constructor, with room for every tree the cap allows,
+since all of them may be of one form and variant: 48 parts of 600 trees, 576 KB. A choice uploads only the trees it wrote
+(`addUpdateRange`), as `live/world.ts` does for the map's marks. `room` keeps the cap the parts were made with; `cap`, which
+the tiers lower, cannot raise it. No other instanced geometry in the page grows its buffers after its first draw (the
+far trees' are made per tile, the marks' once at their maximum, and `InstancedMesh` is exempt from the rule). The new test
+copies three.js's rule: the first tree alone in reach, then all 100. It fails on the old code (92 of 100 drawn) and passes
+now; all 218 tests pass.
+
+**Checked in the page.** Four runs of the failing order (Hyde Park, Lane Cove, Blue Mountains) with the mend: 600 chosen,
+600 drawn, no part cut, every tree inside the radius chosen. The four Blue Mountains renders agree to within 10,500 pixels
+(old runs differed by up to 106,000), Hyde Park's and Lane Cove's to within 6,300. A run that came to the Blue Mountains
+first draws the same trees.
+
+**Sheets drawn with the fault.** Any render made before `e847b8c` may lack near trees, and which ones depends on the
+run. Each no-dots sheet's renders were drawn again with the mend and compared view by view (pixels changed by more than 28
+in a channel, the UI bands cut off). In `nodots-sydney.jpg`, Hyde Park and Lane Cove are as they should be (1,460 to 1,741
+pixels from the mended renders, the noise between runs), and so are the Lane Cove crops. The Ku-ring-gai row lacked a
+whole stand of trees in both columns, the nearest of them standing at the lens (448,000 and 457,000 pixels); mended, the
+view looks out through that tree's crown. Melbourne's sheet is unaffected in view: its renders differ from the mended by
+671 to 19,218 pixels, spread thin over the frame as sway and traffic spread them. Counted in cells of 40 pixels, a quarter
+or more changed in 338 and 340 cells of the Ku-ring-gai renders, in none of Hyde Park's or Lane Cove's, and in one of
+Queen Victoria Gardens', where a car had moved.
+
+Sheets, in the notes folder's `trees-look-grown/` and `docs/natural-world/sheets/trees-grown/` (untracked):
+`nodots-sydney-mended.jpg` (Hyde Park, Lane Cove, the Blue Mountains and Ku-ring-gai, with dots at `2156930` and without
+at `e847b8c`, both with the mend; the with-dots build is `2156930` exported with only the mend applied);
+`nodots-kuringgai-mended-crops.jpg` (the patches that changed most there); `near-trees-mended.jpg` (Ku-ring-gai and the
+Blue Mountains as drawn before the mend and after, no dots). No Melbourne sheet is drawn again.
 
 ## Where the contract bends, and why
 
@@ -1792,6 +1837,9 @@ dots sheets until it is found.
   without a row from the city's mix; Sydney's `any` list (its street trees) then serves streets and anywhere the bake found
   no land use, its `park` and `bush` lists the rest. Melbourne gives `any` and `bush` only. Neither live city's `meta.json`
   has `trees`, so neither asks for `trees.json`; a rebake with a hook writes both.
+- **Instanced geometries in three.js** draw no more instances than their instanced attributes held at their first draw
+  (`_maxInstanceCount`, set once). Make the buffers once at their largest, as `NearTrees` and `live/world.ts` do, or
+  dispose the geometry when they grow; "Chosen trees that were never drawn" tells what happened when they were not.
 - **The frame's cost** with the new tiles, and the indexed tree mesh that takes it back, are under "What the trees cost to
   draw". Measure with runs of frames closed by a readback, never this Mac's GPU timer. Two findings there are about the
   governor, not trees, and wait on the orchestrating session: a browser capped at 30 fps loses sharpness for nothing, and
