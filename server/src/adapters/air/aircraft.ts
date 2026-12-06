@@ -11,12 +11,15 @@ const MID = { lat: (BOUNDS.south + BOUNDS.north) / 2, lon: (BOUNDS.west + BOUNDS
 export const REACH = { ...MID, nm: Math.min(250, Math.ceil((distM(MID.lat, MID.lon, BOUNDS.north, BOUNDS.east) / 1852 + 25) / 5) * 5) };
 const AT = `${REACH.lat.toFixed(2)}/${REACH.lon.toFixed(2)}`;
 const FI = `https://opendata.adsb.fi/api/v3/lat/${AT.replace('/', '/lon/')}/dist/${REACH.nm}`, LOL = `https://api.adsb.lol/v2/point/${AT}/${REACH.nm}`;
-/** adsb.lol allows 500 requests a day without a key (1,000 with a free one). */
+/** adsb.lol allows 500 requests a day from one address without a key (1,000 with a free one), counted from midnight UTC. The
+ *  cities on one server share that allowance: ADSB_LOL_SHARED_BY says how many, and each asks that many times less often. On
+ *  7 December 2026 two cities each asking every 175 s ran out at about 11 pm in Melbourne and showed no aircraft until 11 am. */
 const LOL_EVERY = { keyless: 175e3, keyed: 90e3 };
+export const lolEvery = (keyed: boolean, sharedBy?: string) => (keyed ? LOL_EVERY.keyed : LOL_EVERY.keyless) * Math.max(1, Math.round(+(sharedBy ?? 1)) || 1);
 /** GPS height minus sea-level height around the city (geoid undulation, metres). */
 const GEOID = CITY.geoidM ?? 0;
 
-const st = { fiAfter: 0, fiFails: 0, lolAfter: 0, lolAt: 0, fiError: undefined as unknown };
+const st = { fiAfter: 0, fiFails: 0, lolAfter: 0, lolAt: 0, lolEvery: LOL_EVERY.keyless, fiError: undefined as unknown };
 const log = new RunwayLog();
 /** hex → last time adsb.fi (which carries owners and privacy flags) showed it may be published */
 const cleared = new Map<string, number>();
@@ -37,13 +40,13 @@ async function snapshot(ctx: AdapterContext): Promise<{ list: Ac[]; now: number;
   }
   if (t >= st.lolAfter) {
     const key = ctx.secret('ADSB_LOL_API_KEY');
-    st.lolAfter = t + (key ? LOL_EVERY.keyed : LOL_EVERY.keyless);
+    st.lolEvery = lolEvery(!!key, ctx.secret('ADSB_LOL_SHARED_BY')); st.lolAfter = t + st.lolEvery;
     const d = await ctx.json<any>(LOL, { timeoutMs: 25e3, headers: key ? { 'x-api-key': key } : {} });
     st.lolAt = Date.now();
     return { list: d.ac ?? d.aircraft ?? [], now: ts(d.now) ?? t, via: 'adsb.lol' };
   }
   // Between budgeted fallback polls there is nothing new to say; past that, admit the outage.
-  if (t - st.lolAt < 200e3) return undefined;
+  if (t - st.lolAt < st.lolEvery + 25e3) return undefined;
   throw st.fiError ?? new Error('no aircraft provider available');
 }
 
@@ -52,7 +55,7 @@ export default defineAdapter({
   id: 'aircraft',
   intervalMs: 5000,
   staleAfterMs: 60e3,
-  optional: ['AIRCRAFT_PROVIDER', 'ADSB_LOL_API_KEY'],
+  optional: ['AIRCRAFT_PROVIDER', 'ADSB_LOL_API_KEY', 'ADSB_LOL_SHARED_BY'],
   async poll(ctx) {
     const snap = await snapshot(ctx); if (!snap) return;
     const { list, now, via } = snap, t0 = Date.now();

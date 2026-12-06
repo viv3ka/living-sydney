@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CARRIERS, carrierFlight } from '../server/src/adapters/air/_privacy.ts';
-import { REACH } from '../server/src/adapters/air/aircraft.ts';
+import { REACH, lolEvery } from '../server/src/adapters/air/aircraft.ts';
 import { distM } from '../server/src/core/adapter.ts';
 import { BOUNDS } from '../shared/model.ts';
 import { CITY } from '../shared/city.ts';
@@ -23,5 +23,14 @@ describe('the aircraft search', () => {
   it('reaches every corner of the map with at least 20 nautical miles to spare', () => {
     for (const [lat, lon] of [[BOUNDS.north, BOUNDS.west], [BOUNDS.north, BOUNDS.east], [BOUNDS.south, BOUNDS.west], [BOUNDS.south, BOUNDS.east]]) expect(REACH.nm - distM(REACH.lat, REACH.lon, lat, lon) / 1852).toBeGreaterThanOrEqual(20);
     expect(REACH.nm).toBeLessThanOrEqual(250);
+  });
+});
+
+describe('adsb.lol\'s daily allowance', () => {
+  const day = 86400e3, calls = (every: number) => day / every;
+  it('keeps a city within it, with a key or without', () => { expect(calls(lolEvery(false))).toBeLessThanOrEqual(500); expect(calls(lolEvery(true))).toBeLessThanOrEqual(1000); });
+  it('keeps the cities that share a server within it together', () => {
+    for (const n of [2, 3]) { expect(n * calls(lolEvery(false, String(n)))).toBeLessThanOrEqual(500); expect(n * calls(lolEvery(true, String(n)))).toBeLessThanOrEqual(1000); }
+    expect(lolEvery(true, 'two')).toBe(lolEvery(true)); expect(lolEvery(true, '0')).toBe(lolEvery(true)); // a setting it cannot read counts as one city
   });
 });

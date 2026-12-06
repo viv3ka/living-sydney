@@ -57,7 +57,8 @@ below and run `setup.sh` with `sudo`.
    deploy/push.sh root@SERVER_IP
    ```
    In `.env.production` set `PUBLIC_URL=https://your.domain`, `TRUST_PROXY=cloudflare` and `AIRCRAFT_PROVIDER=adsb.lol` (adsb.fi's
-   licence is for personal use, not a public site), and give the server its own `TFNSW_API_KEY`: Transport for NSW limits each key,
+   licence is for personal use, not a public site; with more than one city on the server, also `ADSB_LOL_SHARED_BY` to their number,
+   since they share its daily allowance), and give the server its own `TFNSW_API_KEY`: Transport for NSW limits each key,
    so two servers sharing one will both run short. `push.sh` deploys the last commit, so run it again to update; the city is sent
    only when the server lacks the pinned version.
 5. Cloudflare dashboard, for the domain:
