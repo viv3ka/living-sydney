@@ -160,6 +160,25 @@ export function planned(f: any, now: number): CityEvent | undefined {
   };
 }
 
+/** A road's place in the register's classes: freeway, arterial highway, other arterial, local (municipal). */
+const RANK: Record<string, number> = { FW: 0, AH: 1, AO: 2, MU: 3 };
+/**
+ * The planned records as events, at most 200: work under way first, then what starts soonest. One job is often many records, a
+ * segment of road each (ten for one developer's job in Tarneit on 7 December 2026). Segments with the same words and hours show
+ * once; every closed segment stays on the map, but only the job's busiest road is lifted to severity 1, so City activity names
+ * the job once.
+ */
+export function plannedEvents(features: any[], now: number): CityEvent[] {
+  const rank = (f: any) => RANK[one(f?.properties?.rmaClass)] ?? 4, seen = new Set<string>(), jobs = new Set<string>(), out: CityEvent[] = [];
+  for (const f of [...features].sort((a, b) => rank(a) - rank(b))) {
+    const e = planned(f, now), k = e ? `${e.title}|${e.start}|${e.end}` : ''; if (!e || seen.has(k)) continue;
+    seen.add(k); out.push(e);
+    const job = e.id.replace(/:LOCSEG-[^:]+$/, '');
+    if (e.severity > 0) { if (jobs.has(job)) e.severity = 0; else jobs.add(job); }
+  }
+  return out.sort((a, b) => +(b.props.state === 'live') - +(a.props.state === 'live') || b.severity - a.severity || (a.start ?? 0) - (b.start ?? 0)).slice(0, 200);
+}
+
 const wait = (msec: number, signal: AbortSignal) => new Promise<void>((ok, no) => { const t = setTimeout(ok, msec); signal.addEventListener('abort', () => { clearTimeout(t); no(new Error('aborted')); }, { once: true }); });
 let plannedAt = 0, plannedFeatures: any[] = [];
 
@@ -214,12 +233,7 @@ export default defineAdapter([
         if (newest && now - newest > 3 * DAY) throw new Error(`Transport Victoria planned disruptions: newest update ${cityDate(newest)}`);
         plannedFeatures = features; plannedAt = now;
       }
-      // one piece of work is often several records, a segment of road each, with the same words and hours: show it once
-      const seen = new Set<string>(), events = plannedFeatures.map((f) => planned(f, now)).filter((e): e is CityEvent => {
-        const k = e ? `${e.title}|${e.start}|${e.end}` : ''; if (!e || seen.has(k)) return false; seen.add(k); return true;
-      });
-      // work under way first, then what starts soonest
-      ctx.setEvents(events.sort((a, b) => +(b.props.state === 'live') - +(a.props.state === 'live') || b.severity - a.severity || (a.start ?? 0) - (b.start ?? 0)).slice(0, 200));
+      ctx.setEvents(plannedEvents(plannedFeatures, now));
     },
   },
 ], 'AU-VIC');

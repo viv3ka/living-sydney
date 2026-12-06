@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { bureau, calls, hush, incident, read, suburb, warning } from '../server/src/adapters/civic/vicemergency.ts';
 import { danger, day } from '../server/src/adapters/env/cfa-fire-danger.ts';
-import { planned, plannedKept, recurrence, timetable, unplanned } from '../server/src/adapters/roads/vic-disruptions.ts';
+import { planned, plannedEvents, plannedKept, recurrence, timetable, unplanned } from '../server/src/adapters/roads/vic-disruptions.ts';
 import { latestQuarter, parking, pedestrians, span, tally, usual } from '../server/src/adapters/roads/melbourne-sensors.ts';
 import { LAYERS, layerOfEntity, layerOfEvent } from '../web/src/live/layers.ts';
 import { HERE, cityTime, xmlAll } from '../server/src/core/adapter.ts';
@@ -292,6 +292,22 @@ describe.runIf(VIC)('Transport Victoria road disruptions', () => {
     // Pending before its start is work to come
     const soon = night('Planned:MTIA:21736')!;
     expect([soon.kind, soon.severity, soon.props.state, soon.title, soon.start]).toEqual(['construction', 0, undefined, 'Roadworks, Watsons Road bridge, Diggers Rest', Date.parse('2026-12-07T20:30:00Z')]);
+  });
+
+  it('lifts one road of a job, the busiest, and shows a segment repeated in the same words once', () => {
+    const seg = (n: number, road: string, cls: string, job = 'IMP-1') => pl({ id: `Planned:OneView:${job}:LOCSEG-${n}`, closedRoadName: road, rmaClass: cls }, { impactType: 'Closures' });
+    const es = plannedEvents([seg(1, 'MORRIS ROAD', 'MU'), seg(2, 'DOHERTYS ROAD', 'AO'), seg(3, 'MORRIS ROAD', 'MU'), seg(4, 'PUNT ROAD', 'AH', 'IMP-2')], at(4, 23));
+    expect(es.map((e) => [e.title, e.severity])).toEqual([
+      ['Road closed: roadworks, Punt Road, Scoresby', 1], ['Road closed: roadworks, Dohertys Road, Scoresby', 1], ['Road closed: roadworks, Morris Road, Scoresby', 0],
+    ]);
+    expect(es.every((e) => e.kind === 'road-closure')).toBe(true); // a lowered segment is still on the map as a closure
+  });
+
+  it('real reply: shows the night\'s work under way first, two records for one place and shift once', () => {
+    expect(plannedEvents(realPl(), seen).map((e) => e.title)).toEqual([
+      'Road closed: roadworks, Grange Road at Garden Avenue, Glen Huntly', 'Road closed: roadworks, Browns Road, Werribee',
+      'Roadworks, Kings Way at Fitzpatrick Street, South Melbourne', 'Roadworks, Watsons Road bridge, Diggers Rest',
+    ]);
   });
 
   it('real reply: reads the major projects register\'s names and words, and keeps a closure of many months quiet', () => {

@@ -78,7 +78,8 @@ pages of 100, Melbourne times without a zone, status Active or Reopened; a Reope
 lanes closed. Planned: 22 pages of 500, paged only by the `NextPageToken` header, oldest first, so the old cap of ten pages
 missed the newest work; status Pending (a permit, 10,149) or Active (work started, 802). Read as before, the permits put 1,170
 roads "closed" at midnight; now only Active work is under way, a Pending record shows only before its start, a closure of many
-months with no shifts is severity 0, and a record for each segment of one job shows once.
+months with no shifts is severity 0, segments repeated in the same words show once, and only a job's busiest road is lifted to
+severity 1 (13 closures at midnight that night, from 13 jobs, where the segments alone gave 46).
 
 ### City of Melbourne street sensors
 
