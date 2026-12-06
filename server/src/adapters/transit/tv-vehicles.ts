@@ -24,6 +24,8 @@ export function vehicleEntity(source: string, mode: Mode, v: RtVehicle, tt: Time
   const found = tt && findLine(tt, mode, v.route, v.trip), l = found || unknownLine(mode, v.route, v.trip), kind = kindOf(l);
   const bus = kind === 'bus', name = l.short || l.long ? lineName(l) : undefined;
   const id = v.id || v.label || `${v.route ?? ''}-${v.trip ?? ''}`;
+  // the tram feed's label is the tram's class ("C1", "Z3", "E") and its id the fleet number (3020, 199, 6076)
+  const cls = mode === 'tram' && /^[A-Z]\d?$/.test(v.label ?? '') ? v.label : undefined;
   return {
     known: !!found,
     e: {
@@ -36,7 +38,7 @@ export function vehicleEntity(source: string, mode: Mode, v: RtVehicle, tt: Time
         route: l.id ? lineKey(l) : undefined, line: name, color: l.color, textColor: l.textColor, service: serviceOf(l),
         to: headsign(tt, v.trip), stop: stopName(tt, v.stop),
         status: v.status == null ? undefined : STATUS[v.status], occupancy: v.occupancy == null ? undefined : OCCUPANCY[v.occupancy],
-        vehicle: v.label || undefined, dir: v.dir,
+        vehicle: (cls ? v.id : v.label) || undefined, fleet: cls ? `${cls} class` : undefined, dir: v.dir,
       },
     },
   };

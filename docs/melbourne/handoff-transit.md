@@ -131,6 +131,13 @@ vehicles on no route in the timetable" (if there is one, its example shows the l
 it); the alerts adapter's events, and whether the bus and V/Line paths answered or were "not asked again for an hour". Then
 record what was seen in each record's `tested` in `registry/melbourne/transit.json`.
 
+**Checked on 7 December 2026**, with Viveka's key, a quarter past midnight on a Monday: every feed answered at these paths with
+`KeyId`, and every vehicle in the box was named from the timetable (no "on no route" line). Bus route ids are bare numbers
+(`907`), so buses are found by trip id; some train trip ids (`vic:02SUY:_:H:vpt._Sunbury_Z559_20261206`) are not in the
+timetable, so those trains show no destination. The tram label is the class (`C1`) and the id the fleet number (`3020`): the
+panel now shows the number, with the class as its fleet. The bus and V/Line alert paths answer 403 and are no longer asked.
+What was seen is in each record's `tested`.
+
 ## What the client now draws
 
 - **Trams** are their own kind, `tram`, in their own layer, **Trams** (green `#78BE20`, the train icon, offered only in

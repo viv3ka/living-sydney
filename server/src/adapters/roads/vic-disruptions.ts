@@ -7,7 +7,7 @@ import { title as capitalise, type P } from './_util.ts';
 const API = 'https://api.opendata.transport.vic.gov.au', SITE = 'https://traffic.transport.vic.gov.au/';
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR, ATTR = '© State of Victoria (Department of Transport and Planning), CC BY 4.0';
 const one = (v: unknown) => String(v ?? '').replace(/\s+/g, ' ').trim();
-const real = (v: unknown) => { const s = one(v); return s && !/^(null|undefined|unnamed|n\/a|-)$/i.test(s) ? s : ''; };
+const real = (v: unknown) => { const s = one(v); return s && !/^(null|undefined|unnamed|unknown|n\/a|-)$/i.test(s) ? s : ''; };
 /** The registers write names in capitals ("FERNTREE GULLY ROAD", "BEACONSFIELD UPPER"); names already in mixed case are kept. */
 const name = (v: unknown) => { const s = real(v); return s && s === s.toUpperCase() ? capitalise(s) : s; };
 const sentence = (s: string) => { const t = one(s).toLowerCase(); return t ? t[0].toUpperCase() + t.slice(1) : t; };
@@ -37,14 +37,18 @@ const sentences = (s: string) => s.split(/(?<=[.!?])\s+/).map((x) => x.trim()).f
 /**
  * One unplanned disruption from Transport Victoria's unplanned road disruptions API (v3) as an event, or nothing if it is over
  * or off the map. A crash is "Crash" in the title, and its description keeps only the sentences that name no party. A towing
- * job keeps only its road and suburb, at about a hundred metres, since a stopped car tells nothing more worth showing.
+ * job keeps only its road and suburb, at about a hundred metres, since a stopped car tells nothing more worth showing. The feed
+ * keeps a record whose road has reopened, with the status Reopened (a crash from August among them on 7 December 2026); that is
+ * over, and so is a crash, breakdown or the like not updated for twelve hours, whatever its status.
  */
 export function unplanned(f: any, now: number): CityEvent | undefined {
   const p = f?.properties ?? {}, { at, line } = geometry(f?.geometry); if (!at || !inBounds(at[0], at[1])) return;
-  if (/resolved|closed|cleared|cancel|complete/i.test(one(p.status)) || one(p.eventLocationStatus) === 'Inactive') return;
+  if (/resolved|closed|cleared|cancel|complete|reopen/i.test(one(p.status)) || one(p.eventLocationStatus) === 'Inactive') return;
   const end = ms(p.endTime); if (end && end < now) return;
   const type = one(p.eventType), sub = one(p.eventSubType ?? p.eventSubtype), impact = one(p.impact?.impactType), dir = real(p.impact?.direction).toLowerCase();
   const tow = /^tow/i.test(one(p.source?.sourceName)) || /^tow allocation$/i.test(type), crash = /crash|collision|accident/i.test(`${type} ${sub}`);
+  const passing = crash || tow || /breakdown|debris|vehicle fire|rollover|stationary/i.test(`${type} ${sub}`), updated = ms(p.lastUpdated);
+  if (passing && updated && now - updated > 12 * HOUR) return;
   const ref = p.reference ?? {}, road = name(p.closedRoadName) || name(ref.localRoadName) || name(p.declaredRoadName), cross = name(ref.startIntersectionRoadName), suburb = name(ref.startIntersectionLocality);
   const shut = /^(road closed|closures?|closed)$/i.test(impact), lanes = /lanes? (closed|blocked)/i.test(impact);
 
@@ -103,27 +107,44 @@ export function timetable(text: string): { fromDay: string; startTime: string; f
     .map((x) => ({ fromDay: /^daily$/i.test(x[1]) ? 'Every day' : x[1][0].toUpperCase() + x[1].slice(1).toLowerCase(), startTime: x[2], finishTime: x[3] }));
 }
 
+/** Whether a planned record can become an event before the feed is read again, half an hour on: on the map, not over, starting
+ *  within a day and a half, and not a permit whose window has opened without the work being started (status Pending). The rest
+ *  are dropped as each page arrives, so the state's eleven thousand records are never held at once. */
+export function plannedKept(f: any, now: number): boolean {
+  const { at } = geometry(f?.geometry), d = f?.properties?.duration ?? {}, from = ms(d.start), to = ms(d.end);
+  return !!at && inBounds(at[0], at[1]) && !(to && to < now) && !(from && from > now + 36 * HOUR + 30 * MIN) && !(pending(f?.properties) && (!from || from <= now));
+}
+const pending = (p: any) => /^pending$/i.test(one(p?.status));
+
 /**
  * One planned disruption from Transport Victoria's planned road disruptions API (v1) as an event, or nothing if it is over,
- * more than 36 hours off, or off the map. Roadwork is routine: severity 0, unless it shuts a carriageway (not a ramp) during
- * the shift under way now. While a shift is under way, its start and end are that shift's, not the months the project runs.
+ * more than 36 hours off, or off the map. The register holds permits as well as work: a record is Pending until the work is
+ * started, then Active (on 7 December 2026, 10,149 Pending and 802 Active across the state; the Active ones were updated that
+ * day and their night shifts were under way). So only Active work is under way, during its shift if it has one, and a Pending
+ * record is shown only before its start, as work to come. Roadwork is routine: severity 0, unless it shuts a carriageway (not a
+ * ramp) during the shift under way now, or, with no shifts, in its first week. While a shift is under way, its start and end are
+ * that shift's, not the months the project runs.
  */
 export function planned(f: any, now: number): CityEvent | undefined {
   const p = f?.properties ?? {}, { at, line } = geometry(f?.geometry); if (!at || !inBounds(at[0], at[1])) return;
   if (/resolved|closed|cleared|cancel|complete|inactive/i.test(one(p.status))) return;
-  const d = p.duration ?? {}, from = ms(d.start), to = ms(d.end);
-  if ((to && to < now) || (from && from > now + 36 * HOUR)) return;
-  const text = plain(one(p.description), 2000), periods = timetable(text), active = periods.length ? current(periods, now) : undefined;
+  const d = p.duration ?? {}, from = ms(d.start), to = ms(d.end), started = !from || from <= now;
+  if ((to && to < now) || (from && from > now + 36 * HOUR) || (started && pending(p))) return;
+  // the major projects register (MTIA) writes its plain words in `information` and a list of names in `description`
+  const text = plain(one(p.information) || one(p.description), 2000), periods = timetable(text), active = periods.length ? current(periods, now) : undefined;
   const wins = ((d.recurrences ?? []) as any[]).map((r) => recurrence(r, now)), known = wins.some((w) => w !== undefined), win = wins.find((w): w is [number, number] => !!w);
-  const started = !from || from <= now, under = started && (periods.length ? !!active : known ? !!win : true);
+  const under = started && (periods.length ? !!active : known ? !!win : true);
   const hours = !under ? undefined : active ? shift(active, now) : win;
+  const settled = !periods.length && !known && !!from && now - from > 7 * DAY; // shut round the clock for over a week: the way things are
 
   const type = one(p.eventType), sub = one(p.eventSubtype), impact = p.impact ?? {}, what = one(impact.impactType), dir = real(impact.direction).toLowerCase();
-  const road = name(p.closedRoadName), cross = name(p.startIntersectionRoadName), suburb = name(p.startIntersectionLocality);
+  let road = name(p.closedRoadName), suburb = name(p.startIntersectionLocality);
+  const cross = name(p.startIntersectionRoadName), split = !suburb && /^(.+?)\s+-\s+([^-]+)$/.exec(road); // MTIA: "McComas Grove - Burwood"
+  if (split) { road = split[1]; suburb = split[2]; }
   const works = /roadwork/i.test(`${type} ${sub}`), label = works ? 'Roadworks' : sentence(type || sub || 'Planned disruption');
   const shut = /^(road closed|closures?|closed)$/i.test(what), ramp = /\bramp\b/i.test(`${road} ${cross}`);
   const place = [road + (cross && cross !== road ? ` at ${cross}` : ''), suburb].filter(Boolean).join(', ');
-  const severity: 0 | 1 = shut && under && !ramp ? 1 : 0;
+  const severity: 0 | 1 = shut && under && !ramp && !settled ? 1 : 0;
   const lanes = real(impact.numberLanesImpacted), speed = real(impact.speedLimitOnSite), delay = real(impact.delay);
   const taken = what ? `${sentence(what)}${dir ? ', ' + dir : ''}${lanes && /lane/i.test(what) ? ` (${lanes})` : ''}` : '';
   return {
@@ -163,8 +184,10 @@ export default defineAdapter([
         if (!Array.isArray(d?.data?.features)) throw new Error('Transport Victoria unplanned disruptions: no features');
         features.push(...d.data.features); pages = +d.meta?.total_pages || 1;
       }
+      // a quiet register is not a stopped one: at midnight on a Sunday in December its newest active record was ten hours old,
+      // and VicTraffic's map showed the same
       const newest = Math.max(0, ...features.map((f) => ms(f?.properties?.lastUpdated) ?? 0));
-      if (features.length && now - newest > 6 * HOUR) throw new Error(`Transport Victoria unplanned disruptions: newest update ${Math.round((now - newest) / HOUR)} h ago`);
+      if (features.length && now - newest > 2 * DAY) throw new Error(`Transport Victoria unplanned disruptions: newest update ${Math.round((now - newest) / HOUR)} h ago`);
       const events = features.map((f) => unplanned(f, now)).filter((e): e is CityEvent => !!e);
       ctx.setEvents(events.sort((a, b) => b.severity - a.severity || b.t - a.t).slice(0, 200));
     },
@@ -175,23 +198,26 @@ export default defineAdapter([
     async poll(ctx) {
       const now = Date.now();
       if (now - plannedAt >= 30 * MIN) {
-        const KeyId = ctx.secret('TRANSPORT_VIC_KEY')!, features: any[] = [];
-        // The OpenAPI file pages by a request header on one URL (so the last answer's ETag must not be repeated); the dataset
-        // page speaks of page numbers. Whichever the reply shows is followed, ten pages at most, seven seconds apart.
-        for (let page = 1, token = ''; page <= 10; page++) {
+        const KeyId = ctx.secret('TRANSPORT_VIC_KEY')!, features: any[] = []; let newest = 0, page = 1;
+        // Pages of 500 come by a NextPageToken request header on one URL (page and limit parameters are ignored), oldest records
+        // first, so the newest work is on the last pages: 22 pages for the whole state on 7 December 2026. Seven seconds apart
+        // keeps under the ten calls a minute the OpenAPI file allows.
+        for (let token = ''; page <= 40; page++) {
           if (page > 1) await wait(7000, ctx.signal);
-          const url = `${API}/opendata/roads/disruptions/planned/v1/?format=GeoJson${page > 1 && !token ? `&page=${page}` : ''}`;
-          const d = await ctx.json(url, { headers: token ? { KeyId, NextPageToken: token } : { KeyId }, timeoutMs: 60000, conditional: false });
+          const d = await ctx.json(`${API}/opendata/roads/disruptions/planned/v1/?format=GeoJson`, { headers: token ? { KeyId, NextPageToken: token } : { KeyId }, timeoutMs: 60000, conditional: false });
           if (!Array.isArray(d?.features)) throw new Error('Transport Victoria planned disruptions: no features');
-          features.push(...d.features); token = one(d.nextPageDetails?.nextPageToken);
-          const more = d.nextPageDetails ? !!d.nextPageDetails.hasMoreRecords && !!token : page < (+d.meta?.total_pages || 1);
-          if (!more) break;
+          for (const f of d.features) { newest = Math.max(newest, ms(f?.properties?.lastUpdated) ?? 0); if (plannedKept(f, now)) features.push(f); }
+          token = one(d.nextPageDetails?.nextPageToken);
+          if (!d.nextPageDetails?.hasMoreRecords || !token) break;
         }
-        const newest = Math.max(0, ...features.map((f) => ms(f?.properties?.lastUpdated) ?? 0));
-        if (features.length && now - newest > 3 * DAY) throw new Error(`Transport Victoria planned disruptions: newest update ${cityDate(newest)}`);
+        if (page > 40) ctx.log('more than 40 pages of planned disruptions: the last were not read');
+        if (newest && now - newest > 3 * DAY) throw new Error(`Transport Victoria planned disruptions: newest update ${cityDate(newest)}`);
         plannedFeatures = features; plannedAt = now;
       }
-      const events = plannedFeatures.map((f) => planned(f, now)).filter((e): e is CityEvent => !!e);
+      // one piece of work is often several records, a segment of road each, with the same words and hours: show it once
+      const seen = new Set<string>(), events = plannedFeatures.map((f) => planned(f, now)).filter((e): e is CityEvent => {
+        const k = e ? `${e.title}|${e.start}|${e.end}` : ''; if (!e || seen.has(k)) return false; seen.add(k); return true;
+      });
       // work under way first, then what starts soonest
       ctx.setEvents(events.sort((a, b) => +(b.props.state === 'live') - +(a.props.state === 'live') || b.severity - a.severity || (a.start ?? 0) - (b.start ?? 0)).slice(0, 200));
     },

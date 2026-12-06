@@ -36,28 +36,20 @@ export function alertEvents(source: string, mode: Mode, buf: Buffer, tt: Timetab
   return out;
 }
 
-/** The portal documents alert feeds for metropolitan trains and trams. Paths of the same form for buses and V/Line answered an
- *  unkeyed request the way the documented ones do (401), so they are asked too, but a failure there only pauses them an hour. */
-const FEEDS: { mode: Mode; documented: boolean }[] = [{ mode: 'metro', documented: true }, { mode: 'tram', documented: true }, { mode: 'bus', documented: false }, { mode: 'vline', documented: false }];
-const resting = new Map<Mode, number>();
+/** The portal documents alert feeds for metropolitan trains and trams only. Paths of the same form for buses and V/Line answer a
+ *  keyed request 403 (7 December 2026), so they are not asked; bus and coach disruptions are in the PTV Timetable API, which
+ *  needs a key of its own (docs/MELBOURNE_KEYS.md). */
+const FEEDS: Mode[] = ['metro', 'tram'];
 
-/** Service alerts for trains, trams, buses and V/Line, kept to what is in effect now in the city. Each feed is its own scope. */
+/** Service alerts for trains and trams, kept to what is in effect now in the city. Each feed is its own scope. */
 export default defineAdapter({
   id: 'tv-gtfsr-alerts', where: 'AU-VIC',
   intervalMs: 3 * 60e3,
   requires: ['TRANSPORT_VIC_KEY'],
   async poll(ctx) {
     const tt = await timetable(ctx); let ok = 0, err: unknown;
-    for (const { mode, documented } of FEEDS) {
-      if ((resting.get(mode) ?? 0) > Date.now()) continue;
-      let buf: Buffer;
-      try { buf = await tv(ctx, `/${mode}/service-alerts`); } catch (e) {
-        ctx.log(`${mode} alerts: ${e}${documented ? '' : '; not asked again for an hour'}`);
-        if (documented) err = e; else resting.set(mode, Date.now() + 3600e3);
-        continue;
-      }
-      if (documented) ok++;
-      ctx.setEvents(alertEvents('tv-gtfsr-alerts', mode, buf, tt), mode);
+    for (const mode of FEEDS) {
+      try { ctx.setEvents(alertEvents('tv-gtfsr-alerts', mode, await tv(ctx, `/${mode}/service-alerts`), tt), mode); ok++; } catch (e) { ctx.log(`${mode} alerts: ${e}`); err = e; }
     }
     if (!ok) throw err ?? new Error('no alert feed answered');
   },

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { bureau, calls, hush, incident, read, suburb, warning } from '../server/src/adapters/civic/vicemergency.ts';
 import { danger, day } from '../server/src/adapters/env/cfa-fire-danger.ts';
-import { planned, recurrence, timetable, unplanned } from '../server/src/adapters/roads/vic-disruptions.ts';
+import { planned, plannedKept, recurrence, timetable, unplanned } from '../server/src/adapters/roads/vic-disruptions.ts';
 import { latestQuarter, parking, pedestrians, span, tally, usual } from '../server/src/adapters/roads/melbourne-sensors.ts';
 import { LAYERS, layerOfEntity, layerOfEvent } from '../web/src/live/layers.ts';
 import { HERE, cityTime, xmlAll } from '../server/src/core/adapter.ts';
@@ -258,6 +258,46 @@ describe.runIf(VIC)('Transport Victoria road disruptions', () => {
     // with recurrences and no timetable in the description, the recurrences decide whether work is under way
     const e = planned(pl({ description: 'Night works.', duration: { start: '2026-11-30T00:00:00Z', end: '2026-12-20T00:00:00Z', recurrences: [nights] } }), at(5, 23))!;
     expect(e.props.state).toBeUndefined();
+  });
+
+  it('lets a crash go once half a day passes without word of it', () => {
+    expect(unplanned(un(), at(5, 3))).toBeDefined(); // eleven hours on
+    expect(unplanned(un(), at(5, 6))).toBeUndefined();
+    expect(unplanned(un({ eventType: 'Flooding', eventSubType: 'Flood On Road' }), at(9, 6))?.severity).toBe(1); // a flooded road stays
+  });
+
+  // ---- real replies, captured with a key at midnight on Sunday 6 December 2026, Melbourne time --------------------------------
+  const seen = Date.parse('2026-12-06T13:20:00Z'), noon = Date.parse('2026-12-07T01:00:00Z');
+  const realUn = () => fx('tv-unplanned-disruptions-road.json').data.features as any[];
+  const realPl = () => fx('tv-planned-disruptions-road.json').features as any[];
+  const byId = (fs: any[], id: string) => fs.find((f) => f.properties.id === id);
+
+  it('real reply: drops what the register marks Reopened, though its other fields still say lanes closed', () => {
+    const fs = realUn();
+    expect(byId(fs, 'Unplanned:RID:RUD-INC1043650_RUD-IMP1043651').properties.status).toBe('Reopened');
+    expect(fs.map((f) => unplanned(f, seen)?.title).filter(Boolean)).toEqual([
+      'Road closed: emergency incident, Kingston Road at Warrigal Road, Heatherton',
+      'Road closed: hazard (road damage), Summerhill Road, Footscray, West Footscray',
+    ]);
+  });
+
+  it('real reply: shows Active work in its shift, and leaves out a Pending permit whose window has opened', () => {
+    const fs = realPl(), night = (id: string) => planned(byId(fs, id), seen), day = (id: string) => planned(byId(fs, id), noon);
+    const grange = night('Planned:OneView:IMP-0169517:LOCSEG-00140223')!;
+    expect([grange.kind, grange.severity, grange.props.state, grange.title]).toEqual(['road-closure', 1, 'live', 'Road closed: roadworks, Grange Road at Garden Avenue, Glen Huntly']);
+    expect([grange.start, grange.end]).toEqual([Date.parse('2026-12-06T10:00:00Z'), Date.parse('2026-12-06T18:00:00Z')]); // 9 pm to 5 am
+    expect([day('Planned:OneView:IMP-0169517:LOCSEG-00140223')?.kind, day('Planned:OneView:IMP-0169517:LOCSEG-00140223')?.props.state]).toEqual(['construction', undefined]);
+    const permit = byId(fs, 'Planned:OneView:IMP-0197781:LOCSEG-00212733');
+    expect(permit.properties.status).toBe('Pending'); expect(planned(permit, seen)).toBeUndefined(); expect(plannedKept(permit, seen)).toBe(false);
+    // Pending before its start is work to come
+    const soon = night('Planned:MTIA:21736')!;
+    expect([soon.kind, soon.severity, soon.props.state, soon.title, soon.start]).toEqual(['construction', 0, undefined, 'Roadworks, Watsons Road bridge, Diggers Rest', Date.parse('2026-12-07T20:30:00Z')]);
+  });
+
+  it('real reply: reads the major projects register\'s names and words, and keeps a closure of many months quiet', () => {
+    const e = planned(byId(realPl(), 'Planned:MTIA:17151'), seen)!;
+    expect([e.title, e.place, e.kind, e.severity, e.props.state]).toEqual(['Road closed: roadworks, Browns Road, Werribee', 'Browns Road, Werribee', 'road-closure', 0, 'live']);
+    expect(e.detail).toBe('Closures. Closed in both directions south of Alfred Road until late 2026.');
   });
 });
 

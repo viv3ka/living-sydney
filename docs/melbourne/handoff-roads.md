@@ -73,6 +73,13 @@ VicTraffic file uses; what `daysDuration` and `duration` mean in a recurrence (t
 paging the planned feed uses (the adapter follows `nextPageDetails` when it is there and page numbers otherwise); whether
 `limit` above 100 is allowed on the unplanned feed.
 
+**Checked on 7 December 2026** with Viveka's key (the records' `tested` say more). The words match VicTraffic's. Unplanned: three
+pages of 100, Melbourne times without a zone, status Active or Reopened; a Reopened record is over though its impact still says
+lanes closed. Planned: 22 pages of 500, paged only by the `NextPageToken` header, oldest first, so the old cap of ten pages
+missed the newest work; status Pending (a permit, 10,149) or Active (work started, 802). Read as before, the permits put 1,170
+roads "closed" at midnight; now only Active work is under way, a Pending record shows only before its start, a closure of many
+months with no shifts is severity 0, and a record for each segment of one job shows once.
+
 ### City of Melbourne street sensors
 
 Both from the City's Opendatasoft portal (CC BY 4.0), asked for sums and filters rather than rows.

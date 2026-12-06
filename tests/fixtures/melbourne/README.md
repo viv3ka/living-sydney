@@ -7,7 +7,8 @@ reply's `Date` header where one was kept, otherwise from the moment of the reque
 `cap.contact` (a staff member's email) and VicTraffic's `orgContact` (phone numbers). The organisational addresses in the ABC
 feed's channel and the VicEmergency hotline number (1800 226 226) are public and kept.
 
-For the keyed sources (Transport Victoria, EPA Victoria's API, the PTV Timetable API, Servo Saver) no provider publishes an example
+The three `tv-…` files dated 6 December 2026 were fetched later, with Viveka's Transport Victoria key, which is sent in a header and
+appears in no reply. For the other keyed sources (EPA Victoria's API, the PTV Timetable API, Servo Saver) no provider publishes an example
 reply to guests, so there is no documentation sample; the EPA files show what an unkeyed request gets. Restricted sources have no
 fixture: their terms forbid copying.
 
@@ -85,6 +86,9 @@ kept to three items for testing only.
 | `sea-state.open-meteo-heads.json` | `sea-state` | marine-api.open-meteo.com at -38.30, 144.62 | 2026-12-04 05:24:18 | 24 hours of hourly values, with the current block. |
 | `sea-temp.csv` | `sea-temp` | NOAA CoastWatch ERDDAP blended SST, cells around the Heads | 2026-12-04 05:25:51 | One time step (1 December 12:00 UTC), 196 cells around the Heads and the southern bay. |
 | `silo-station-point-86071.near.txt` | `silo-station-point-86071` | SILO station list near 086071 | 2026-12-04 05:24:34 | The 45 stations nearest 086071. No data request (it needs an email address). |
+| `tv-gtfsr-tram.vehicle-positions.pb` | `tv-gtfsr-tram` | .../gtfs/realtime/v1/tram/vehicle-positions, with a key | 2026-12-06 13:17:11 | Whole reply: eight trams, a quarter past midnight in Melbourne. Binary protobuf, unchanged. |
+| `tv-planned-disruptions-road.json` | `tv-planned-disruptions-road` | .../roads/disruptions/planned/v1/?format=GeoJson, with a key, following NextPageToken | 2026-12-06 13:19:50 to 13:23:25 | 6 of 10,951 features from 22 pages: an Active night closure, a Pending permit already open, two major-projects (MTIA) records, and two Active records for one place and shift. `nextPageDetails` cut to `hasMoreRecords: false` (its token dropped). Compact JSON, otherwise unchanged. |
+| `tv-unplanned-disruptions-road.json` | `tv-unplanned-disruptions-road` | .../api/opendata/roads/disruptions/unplanned/v3?page=1&limit=100, with a key (pages 1 to 3) | 2026-12-06 13:17:28 to 13:18:46 | 5 of 283 features: two marked Reopened, an emergency-access track, a closure for an event, a road shut for works. `meta` and `links` are page 1's. Compact JSON, otherwise unchanged. |
 | `tv-metro-station-entries.csv` | `tv-metro-station-entries` | Transport Victoria portal CSV (FY24-25) | 2026-12-04 05:19:41 | First rows (BOM kept). |
 | `tv-monthly-patronage-by-mode.csv` | `tv-monthly-patronage-by-mode` | Transport Victoria portal CSV | 2026-12-04 05:19:41 | First rows. |
 | `tv-traffic-signal-volume.VSDATA_20261110.csv` | `tv-traffic-signal-volume` | Transport Victoria portal monthly ZIP, one day file | 2026-12-04 about 05:23 | First rows of 10 November. |

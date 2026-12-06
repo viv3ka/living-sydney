@@ -173,6 +173,18 @@ describe.runIf(VIC)('Victorian realtime, from CONSTRUCTED feeds (not captured re
   });
 });
 
+describe.runIf(VIC)('Victorian realtime, from a real reply', () => {
+  // the tram feed as it answered with a key at 13:17 UTC on 6 December 2026, a quarter past midnight in Melbourne: eight trams
+  const feed = vehiclePositions(readFileSync(join(FX, 'tv-gtfsr-tram.vehicle-positions.pb'))), seen = feed.t! + 30e3;
+  it('real reply: names trams by route, numbers them by fleet number, and gives their class', () => {
+    expect(feed.vehicles.length).toBe(8);
+    const e = feed.vehicles.map((v) => vehicleEntity('tv-gtfsr-tram', 'tram', v, undefined, feed.t, seen)?.e).filter(Boolean) as Entity[];
+    const c1 = e.find((x) => x.id === 'tv-gtfsr-tram:3020')!;
+    expect([c1.kind, c1.label, c1.props.vehicle, c1.props.fleet]).toEqual(['tram', '48', '3020', 'C1 class']);
+    expect(new Set(e.map((x) => x.props.fleet))).toEqual(new Set(['C1 class', 'Z3 class', 'A2 class', 'B2 class', 'E class']));
+  });
+});
+
 describe('Victorian adapters', () => {
   it('load in Victoria and nowhere else, and wait for TRANSPORT_VIC_KEY', async () => {
     const all = (await loadAdapters(undefined, { all: true })).filter((a) => a.id.startsWith('tv-gtfsr-')), here = await loadAdapters();
