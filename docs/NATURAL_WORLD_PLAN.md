@@ -82,7 +82,8 @@ little; and an adapter's live payload stays in the hundreds of items, so archive
    the sites will be a free geowiki under whichever Creative Commons licence serves the ecosystem best, and she may build
    paid tools on top that read from it and write to it. A paid tool cannot read non-commercial data, and a non-commercial
    record cannot be offered again under the wiki's licence. So the wiki takes only what allows commercial reuse and
-   derivatives: CC0, CC BY, and data with terms as open. Non-commercial, NoDerivatives, personal-use and unlicensed sources
+   derivatives: CC0, CC BY, and data with terms as open; and, since her word of 6 December 2026, CC BY-SA wherever it is
+   found, with what derives from it marked ShareAlike. Non-commercial, NoDerivatives, personal-use and unlicensed sources
    stay out of it, record by record where a source mixes licences (iNaturalist, the Atlas), until their owners give
    written permission that names both uses. Counts made from a whole archive (records a week, species a month) are
    statistics about it and stay in, credited; that reading is ours and wants a second opinion before launch.
@@ -609,9 +610,11 @@ Decisions:
    in only if the wiki's own licence is CC BY-SA. Answered in part on 6 December 2026, in the trait table's session, of
    the photographs foliage is measured from: "CC BY-SA is fine, I'm happy to share our copies of the photos or derivative
    works from them under those conditions." So S now measures from CC BY-SA photographs too (still nothing
-   non-commercial or NoDerivatives) and marks those cells ShareAlike in `DATA_LICENSES.md`. Her words were about the
-   photographs; the City of Sydney's list stays out until she says so of it. It bears on decision 9: a table holding
-   ShareAlike cells is offered under CC BY-SA, whatever the rest of the wiki's data carries.
+   non-commercial or NoDerivatives) and marks those cells ShareAlike in `DATA_LICENSES.md`. Answered in full the same
+   day, to the orchestrating session: "Cc-by-SA as a license is fine wherever you find it." So the City of Sydney's
+   species list may be used, and so may any other CC BY-SA source; what is made from one is shared alike and says so
+   where it sits. It bears on decision 9: a table holding ShareAlike cells is offered under CC BY-SA, whatever the rest
+   of the wiki's data carries, and GBIF, OpenStreetMap and Wikidata cannot take it back.
 9. **The wiki's own licence.** Nothing in flight waits on it. Three layers already have theirs: the city tiles are under
    the Open Database License because they hold OpenStreetMap's and Overture's data; each source keeps its own licence and
    credit; the code is MIT. What is open is the licence on what the wiki's contributors and tools write. CC0 flows
