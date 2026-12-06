@@ -1655,8 +1655,9 @@ S's table as of `47854d1`; the cast sheets with it as of `57963e2`. The harness 
 - **The look waits on Viveka.** The forms and the colour as lit, and the trees grown from a seed (6 December), are
   committed to this branch only, with S's measured foliage (to `57963e2`) merged into it, and the sky's cast on a
   eucalypt's shaded side, as she chose. The sheets for her are in the shared notes folder under `trees-look-shapes/` and
-  `trees-look-grown/` (the latter drawn with S's colours, the `cast-` sheets with the cast); nothing of this is to be
-  deployed until she has judged them.
+  `trees-look-grown/` (the latter drawn with S's colours, the `cast-` sheets with the cast). On the cast sheets she
+  wrote, on 6 December, "Excellent colours and light treatment": the colour and the light are judged. The shapes (the
+  trees grown from a seed) wait on her word; nothing of this is to be deployed until she has given it.
 - **S, forms and foliage:** a row's `form` now decides its silhouette, and a row with none falls to its genus row's, else
   `round` or `oval` (under "Trees drawn as their forms"). The formless genera that would gain most from a form are listed
   there. A row's `foliage` is now drawn as what its crown looks like in daylight, so a colour measured from photographs
