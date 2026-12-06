@@ -13,14 +13,16 @@ A third pass added `semi` for semi-deciduous trees, now in the contract: the Chi
 genera (see "Third pass"). A fourth pass added 53 species and 13 genera for Sydney's bush and the City of Sydney's
 trees, from the two tallies the orchestrating session made (see "Fourth pass"). A fifth pass measured the foliage from
 photographs of crowns in daylight, and read the floras' leaf-colour words through palettes measured the same way (see
-"Fifth pass"). The headings of the column-by-column section count the whole table as it now is.
+"Fifth pass"). A sixth pass took crown form and leaf fall from the City of Sydney's species list, which is CC BY-SA (see
+"Sixth pass"). The headings of the column-by-column section count the whole table as it now is.
 
 ## What was built
 
 - `shared/nature/trees.json`, the table. It replaces T's five-row placeholder whole.
 - `tools/nature/trees/`, the scripts that build it, all stdlib Python except `photos.py`:
   - `fetch.py` downloads every source into a cache outside the repository, recording each response's address, date and
-    SHA-256 in the cache's `manifest.json`.
+    SHA-256 in the cache's `manifest.json`. Since the sixth pass its `cos_list` part fetches the City of Sydney's species
+    list.
   - `photos.py` measures autumn colour, a flower colour that no text gives, how much of a crown its blossom covers and,
     since the fifth pass, the colour of a crown's foliage in daylight, from Wikimedia Commons photographs (needs Pillow and NumPy, which `tools/bake/requirements.txt` already lists).
   - `build.py` writes the table from the cache and four hand-kept files:
@@ -55,8 +57,11 @@ photographs of crowns in daylight, and read the floras' leaf-colour words throug
   - that `flower.show`, where present, is `mass` or `some` and has its `src.show`, and that no row has a `src.show` without
     a `show`;
   - that colours are hex and heights are in metres;
-  - that a foliage colour measured from photographs names at least three, each CC0, CC BY or public domain, that a genus
-    row's foliage is a weighted middle of its species rows', and that any other names the palette it was read through;
+  - that a foliage colour measured from photographs names at least three, each CC0, CC BY, CC BY-SA or public domain,
+    that a genus row's foliage is a weighted middle of its species rows', and that any other names the palette it was
+    read through;
+  - that a cell resting on the City of Sydney's species list names it and its licence, fills only `form`, `evergreen`
+    or a cell resting on them, and gives a form only where no flora passage or gum rule did;
   - that every filled cell has a `src`, and that no `src` names a forbidden source.
   
   It is not called `trees.test.ts` because T's branch already has a file at that path.
@@ -724,8 +729,8 @@ Against 779b3a1's table, these earlier rows changed values:
 - **The City of Sydney.** With no row (1,035 trees): *Plumeria acutifolia* 54, *Murraya paniculata* 54, *Podocarpus elatus* 51,
   *Cinnamomum camphora* 49, *Auranticarpa rhombifolia* 49, *Butia capitata* 48 and smaller. Falling to a genus row
   (1,167): *Syzygium australe* 58, *Koelreuteria elegans* 56, *Acer negundo* 52, *Celtis sinensis* 47 and smaller.
-- **Form is the City of Sydney's weakest column** (31.6%). The floras rarely give a planted exotic's crown. The City's
-  own species list would fill it, but it is ShareAlike (see "What the City of Sydney's species list would add").
+- **Form was the City of Sydney's weakest column** (31.6%). The floras rarely give a planted exotic's crown. Since the
+  sixth pass the City's own species list fills it, to 94.6% (see "Sixth pass").
 - **`avicennia`** is empty: AusTraits holds one species of it, fewer than the all-agree rule needs, and `cells.json`
   has no genus passage for it. The grey mangrove's 1,120 ha draw with no traits; a row for *Avicennia marina* is the
   way to give them some.
@@ -1082,6 +1087,197 @@ With ShareAlike admitted, 74 of the 236 foliage photographs are CC BY-SA. 18 of 
   The candidate fetcher (kept in the session's scratchpad, not in the repository) then ran one request at a time and
   waited as long as each 429's `Retry-After` asked.
 
+## Sixth pass, 6 December 2026: crown form and leaf fall from the City of Sydney's species list
+
+Viveka allowed any CC BY-SA source on 6 December ("Yes, any CC BY-SA source"), and the orchestrating session asked for
+two columns of the City of Sydney's species list: crown form and dormancy. They now fill most of the forms the floras
+left open, and settle eight species rows whose `evergreen` was null. Every cell that rests on the list names it and its
+licence, CC BY-SA 4.0.
+
+### The list
+
+- **What it is.** The *City of Sydney Tree Species List* (City of Sydney, ArcGIS item
+  [2aad56707de6411baa30819cc3128455](https://www.arcgis.com/home/item.html?id=2aad56707de6411baa30819cc3128455),
+  CC BY-SA 4.0). Its layer is named `City_of_Sydney_Tree_Species_List_June23`, and its data were last edited on
+  29 May 2025. It has 297 entries: genus, species, a cultivar where there is one, and two columns this pass reads:
+  - `F_Shape`: Rounded 102, Oval 46, Open 40, Spreading 38, Conical/Columnar/Upright 31, Palm 16, Vase 10, Pyramidal 7,
+    Weeping 4, Irregular 3;
+  - `Dormancy`: Evergreen 216, Deciduous Winter 56, Deciduous Other 25.
+
+  Nothing else is read from it. `fetch.py --only cos_list` fetches it in three requests (the item, the layer, and one
+  query for all 297 rows).
+- **How its names meet the rows.** An entry meets a species row through the row's name, a synonym or a council
+  spelling (`species.json`), or else through the Atlas's name that `names.csv` gives that spelling. *Cupressus
+  macrocarpa*, for one, meets *Hesperocyparis macrocarpa*, and *Waterhousea floribunda* meets *Syzygium floribundum*.
+  Otherwise the entry names a planted species with no row, which still counts where a genus row is decided by what is
+  planted. Of the 297 entries, 121 meet 107 species rows, and 174 name 172 species with no row. Two are crosses of two
+  species and meet nothing (*Eucalyptus saligna × botryoides*, *Lagerstroemia indica × fauriei*).
+- **A species and its cultivars.** A species' own entry (no cultivar) is used where the list has one. Otherwise its
+  cultivars' entries are used, and only where they all say the same. A cell resting on cultivars says so. One row gets
+  nothing for that reason: *Syzygium floribundum*, which the list has twice, as *Waterhousea floribunda* 'Spreading' and
+  *Syzygium floribundum* 'Oval'.
+
+### The rule, written once (`rules.json` `cos_list`)
+
+| `F_Shape` | form |
+|---|---|
+| Rounded | round |
+| Oval | oval |
+| Open | open |
+| Spreading | spreading |
+| Vase | vase |
+| Weeping | weeping |
+| Palm | palm |
+| Pyramidal | conical |
+| Conical/Columnar/Upright | conical for the conifer families (Araucariaceae, Cupressaceae, Pinaceae, Podocarpaceae), columnar otherwise |
+| Irregular | none |
+
+- **Form.** The list gives a form only where the floras' passages and the rule for gums (`form_by_genus`) give none.
+  Where both give one and they differ, the table keeps the flora's or the rule's, and the report lists the difference.
+- **Evergreen.** `Dormancy` is a vote of weight 1, like Wikidata's foliage type or the Urban Tree Database's tree type.
+  It is counted only where the other sources leave the row null. So no decided row changed, and a decided row's `src`
+  does not cite the list. 'Evergreen' votes evergreen and 'Deciduous Winter' votes deciduous. The rule that a deciduous
+  row needs two sources still holds. 'Deciduous Other' means bare in another season, without the months, so it is no
+  vote: the bare months the table can give are the pooled June to August.
+- **Marking.** A cell that rests on the list names it as "City of Sydney Tree Species List (City of Sydney, CC BY-SA
+  4.0)", with the entries' `OBJECTID_1` and the list's own word. So do the cells that rest on such a cell:
+  - a `bare` or `autumn` cell whose row the list made deciduous or evergreen;
+  - a genus cell taken from species rows, one of which rests on the list;
+  - a genus `evergreen` decided by what is planted, where a planted species was decided by the list.
+
+  A test checks that every cell naming the list carries its licence, and that the list fills only `form` and `evergreen`
+  and the cells resting on them. Those cells are shared under CC BY-SA 4.0, and `DATA_LICENSES.md` says so.
+
+### Coverage, before and after
+
+By rows:
+
+| Column | Species rows (153), before | after | Genus rows (81), before | after |
+|---|--:|--:|--:|--:|
+| form | 77 | 136 | 23 | 52 |
+| evergreen decided | 137 | 145 | 65 | 71 |
+| bare months | 32 | 33 | 20 | 21 |
+
+By trees, through a taxon's own row or else its genus row, as the fourth pass counted them:
+
+| Column | City of Sydney (49,543 trees), before | after | Sydney's bush (264,848 ha), before | after | Melbourne's ten (652,283 trees), before | after |
+|---|--:|--:|--:|--:|--:|--:|
+| form | 31.6% | 94.6% | 84.9% | 94.6% | 50.7% | 79.5% |
+| evergreen decided | 90.5% | 94.8% | 92.5% | 92.6% | 82.0% | 83.5% |
+
+- **Form is no longer the City of Sydney's weakest column.** The list was written for the City's own street trees, and
+  so gives a form to the exotic and Queensland street trees that Flora of Australia does not describe. Examples are the
+  London plane, jacaranda, liquidambar, brush box and Hill's weeping fig.
+- **Species rows filled (59).**
+  - round (27): *Platanus × hispanica*, *Acacia melanoxylon*, *Lophostemon confertus*, *Tristaniopsis laurina*,
+    *Platanus orientalis*, *Brachychiton populneus*, *Allocasuarina littoralis*, *Cupaniopsis anacardioides*, *Fraxinus
+    griffithii*, *F. pennsylvanica*, *Koelreuteria paniculata*, *Magnolia grandiflora*, *Glochidion ferdinandi*,
+    *Syzygium smithii*, *Fraxinus angustifolia*, *Olea europaea*, *Gleditsia triacanthos*, *Syzygium luehmannii*,
+    *S. paniculatum*, *Brachychiton discolor*, *Buckinghamia celsissima*, *Melaleuca bracteata*, *Acer buergerianum*,
+    *Koelreuteria bipinnata*, *Acacia binervia*, *A. decurrens*, *Hibiscus tiliaceus*;
+  - oval (12): *Casuarina cunninghamiana*, *Banksia integrifolia*, *Pyrus calleryana*, *Melaleuca quinquenervia*,
+    *Callistemon viminalis*, *Flindersia australis*, *Triadica sebifera*, *Populus simonii*, *Callistemon salignus*,
+    *Syncarpia glomulifera*, *Harpullia pendula*, *Castanospermum australe*;
+  - spreading (8): *Quercus palustris*, *Zelkova serrata*, *Ficus microcarpa*, *Jacaranda mimosifolia*, *Liquidambar
+    styraciflua*, *Harpephyllum caffrum*, *Populus deltoides*, *Ficus obliqua*;
+  - columnar (6): *Liriodendron tulipifera*, *Backhousia citriodora*, *Ceratopetalum gummiferum*, *Stenocarpus
+    sinuatus*, *Elaeocarpus eumundi*, *Hymenosporum flavum*;
+  - conical (3): *Brachychiton acerifolius* (Pyramidal), *Agathis robusta*, *Araucaria cunninghamii*;
+  - vase (2): *Robinia pseudoacacia*, *Libidibia ferrea*;
+  - open (1): *Casuarina glauca*.
+- **Genus rows filled (29).** Each takes the form its species rows share, as before: Backhousia, Ceratopetalum,
+  Hymenosporum, Liriodendron and Stenocarpus columnar; Agathis conical; Castanospermum, Flindersia, Harpullia, Syncarpia
+  and Triadica oval; Buckinghamia, Cupaniopsis, Gleditsia, Glochidion, Koelreuteria, Lophostemon, Magnolia, Olea,
+  Platanus and Tristaniopsis round; Ficus, Harpephyllum, Jacaranda, Liquidambar, Quercus and Zelkova spreading;
+  Libidibia and Robinia vase.
+- **Still without a form: 17 species**, none of them on the list: *Acacia implexa*, *Melia azedarach*, *Acer ×
+  freemanii*, *Banksia marginata*, *Casuarina obesa*, *Syzygium floribundum* (its two entries differ), *Acacia
+  retinodes*, *Ginkgo biloba*, *Grevillea robusta*, *Agonis flexuosa*, *Pyrus ussuriensis*, *Lagunaria patersonia*,
+  *Pinus radiata*, *Acer platanoides*, *Fraxinus excelsior*, *Banksia serrata* ('Irregular') and *Eucalyptus
+  oblonga*. And 29 genera.
+- **Evergreen settled (8 species).** Seven have no other source, and the list's 'Evergreen' decides them: *Livistona
+  australis*, *Fraxinus griffithii*, *Hesperocyparis macrocarpa*, *Archontophoenix cunninghamiana* and *A. alexandrae*,
+  *Harpephyllum caffrum* and *Hymenosporum flavum*. *Koelreuteria bipinnata* had Wikidata's 'deciduous plant' alone,
+  and the list's 'Deciduous Winter' is its second source. It is bare June to August, from the pooled months, like the
+  other deciduous rows.
+- **Genus rows settled (6).** Archontophoenix, Harpephyllum, Hesperocyparis and Hymenosporum are evergreen and
+  Koelreuteria deciduous, from their species rows. Cupressus is evergreen by what is planted. The list's 'Evergreen' for
+  *Cupressus torulosa*, a planted species with no row (317 trees), raises the genus's decided evergreen share from 75.3%
+  to 94.6%. That passes the 90% the rule asks for.
+
+### Where the list and the table disagree, and what was kept
+
+The table keeps its own value in every case. Where the list and the table both give a form, they agree for 31 rows and
+differ for 15:
+
+| Row | Table (from) | List |
+|---|---|---|
+| Corymbia citriodora | open (rule for gums) | Spreading |
+| Eucalyptus microcorys | open (rule for gums) | Spreading |
+| Eucalyptus racemosa | open (rule for gums) | Spreading |
+| Angophora costata | spreading (VicFlora's "crown spreading") | Open |
+| Angophora floribunda | spreading (flora) | Open |
+| Celtis australis | spreading (flora) | Rounded |
+| Pistacia chinensis | spreading (flora) | Rounded |
+| Lagerstroemia indica | spreading (flora) | Vase |
+| Geijera parviflora | weeping (flora) | Rounded |
+| Elaeocarpus reticulatus | shrub (flora) | Conical/Columnar/Upright |
+| Melaleuca linariifolia | shrub (flora) | Rounded |
+| Melaleuca styphelioides | shrub (flora) | Rounded |
+| Melaleuca armillaris | shrub (flora) | Rounded |
+| Callistemon citrinus | shrub (flora) | Rounded |
+| Leptospermum petersonii | shrub (flora) | Rounded |
+
+- **The gums.** The list's 'Spreading' for three gums is a fair description, but `open` is the contract's word for a
+  gum, so it stays.
+- **The two angophoras.** Here the list says 'Open', which matches the other gums. "Check by eye" under form already
+  asked whether *Angophora costata* should be `open`. The list now says so too, for both.
+- **The six shrubs.** These are small trees planted in streets, which the floras describe as shrubs. The list gives
+  them a crown ('Rounded' for five, 'Conical/Columnar/Upright' for the blueberry ash). That supports the doubt already
+  under form, that `shrub` may draw them too low. Changing them is a call for T or the orchestrating session. The rule
+  was to keep the flora's value.
+
+For `evergreen`, the list agrees with 91 species rows and 48 planted species with no row. It differs for 2 rows and 3
+species with no row, and the table's value is kept:
+- *Brachychiton populneus*: the table says evergreen; the list says 'Deciduous Other'.
+- *Jacaranda mimosifolia*: both say deciduous; the list's 'Deciduous Other' matches the table's September, outside
+  winter.
+- Three planted species with no row: *Ficus virens* (the table deciduous, the list 'Evergreen'), *Flindersia
+  bennettii* and *F. brayleyana* (the table evergreen, the list 'Deciduous Other').
+
+*Celtis australis* ('Deciduous Winter') and *Ulmus parvifolia* ('Deciduous Other') stay semi-deciduous, from their
+floras.
+
+**Left null though the list speaks (4 species).** *Brachychiton acerifolius*, *B. discolor*, *Flindersia australis*
+and *Libidibia ferrea* are 'Deciduous Other' in the list. Each still has one deciduous source at most. The Illawarra
+flame tree drops its leaves before it flowers in late spring, not in winter. Counting the list as a deciduous vote
+would have given it June to August, which is wrong for it. A `bare` of its own would need months that no allowed
+source gives.
+
+### To look at by eye
+
+- **The columnar trees.** 'Conical/Columnar/Upright' joins three shapes. For a tree that is not a conifer the rule reads
+  it as `columnar`, the weakest step in the mapping. The six are the tulip tree, lemon myrtle, NSW Christmas bush,
+  firewheel tree, Eumundi quandong and native frangipani. The tulip tree in particular is broadly conical rather than
+  narrow.
+- **Round and oval.** The list's commonest words ('Rounded' 102, 'Oval' 46) now give 39 species rows. If the page
+  draws them alike, the street will look more uniform than it did when they were null.
+
+### What changed in the scripts
+
+- `fetch.py`: a `cos_list` part, which fetches the list's item, layer and rows into `inventories/cos_list/`.
+- `build.py`:
+  - `load_cos_list` matches the list's names to the rows;
+  - `cos_value` takes a species' own entry before its cultivars;
+  - `cos_form` and `cos_vote` apply `rules.json` `cos_list`;
+  - `form_with_list` puts the list after the floras and the rule for gums;
+  - `decide_evergreen` counts the list's vote only where the rest leave null, and its weighing moved into `settle`;
+  - `mark_genus` marks the genus cells that rest on it;
+  - the report has a section for the list, with every row it filled, every disagreement and what was kept.
+- `rules.json`: `cos_list` (the mapping above), the list among `sources`, and the list taken out of `forbidden_sources`.
+- `tests/trait-table.test.ts`: the list is no longer forbidden, and one new test checks its cells (21 tests).
+- `DATA_LICENSES.md`: the list is credited, and the cells resting on it are said to be CC BY-SA 4.0.
+
 ## Column by column
 
 The counts in each heading are species rows out of 153, then genus rows out of 81. The notes under a heading describe
@@ -1113,34 +1309,34 @@ describes the 22 species and 9 genera it added, and "Fourth pass" the 53 species
   Myrsine, Notelaea and Stenocarpus. For 20 genera Wikidata's English name is the genus itself ("Acacia", "Harpullia").
 - **Check by eye.** Whether "Broad leaf paperbark" and "Lilly pilly" are the names the page should show.
 
-### form: 77 species, 23 genera
+### form: 136 species, 52 genera
 
-- **How it is read.** The habit sentence of Flora of Australia (35) or VicFlora (14) is mapped through `rules.json`
-  `form_rules` ('spreading', 'broad-crowned', 'drooping', 'pendulous', 'rounded', 'palm', 'whorled', 'conical', 'shrub'
-  and so on).
+- **How it is read.** The habit sentence of Flora of Australia or VicFlora is mapped through `rules.json` `form_rules`
+  ('spreading', 'broad-crowned', 'drooping', 'pendulous', 'rounded', 'palm', 'whorled', 'conical', 'shrub' and so on).
 - **Eucalypts.** A eucalypt, corymbia or angophora that the flora calls a tree takes `open`, the contract's own word for
   a gum. That comes from `form_by_genus`, unless the text gives a form word of its own.
-- **Values.** open 19, spreading 12, shrub 9, weeping 4, palm 3, round 2.
+- **The City of Sydney's species list.** Since the sixth pass, a row that neither gives a form takes the list's
+  `F_Shape`, through `rules.json` `cos_list.forms` (59 species). Where the list and a flora or the gum rule both give one
+  and differ (15 rows), the table keeps the flora's or the rule's (see "Sixth pass").
+- **Sources.** 59 species from the list, 37 from the rule for gums, and 40 from a flora's habit sentence.
+- **Values.** open 38, round 29, spreading 23, oval 12, shrub 11, columnar 7, palm 6, weeping 5, conical 3, vase 2.
 - **Shrub is my rule.** It applies only when the habit sentence names a shrub first ("Shrub or small tree") and the usual
   maximum is 10 m or less. That covers Bursaria spinosa, Acacia pycnantha, Myoporum insulare, Elaeocarpus reticulatus,
-  Melaleuca linariifolia and M. styphelioides. Glochidion ferdinandi and Banksia marginata fail it and are left null.
-- **Nulls: 51 species.** The floras give no crown word for them, mostly the street trees from overseas and from
-  Queensland that Flora of Australia does not describe, or describes without a crown (London plane, jacaranda,
-  liquidambar, brush box, Hill's weeping fig). No allowed open source gives crown form as data.
-- **Genus rows.** 14 take a form all their species rows share, where those rows hold at least half the genus's trees.
-  Five more take it from a genus or family text:
-  - Araucaria: tiered, from 'whorled';
-  - Archontophoenix: palm;
-  - Callitris: conical;
-  - Hakea: shrub;
-  - Kunzea: shrub.
+  Melaleuca linariifolia and M. styphelioides. Banksia marginata fails it and is left null. Glochidion ferdinandi
+  failed it too, and since the sixth pass takes the list's 'Rounded'.
+- **Nulls: 17 species**, none of them on the list (see "Sixth pass").
+- **Genus rows.** 46 take a form all their species rows share, where those rows hold at least half the genus's trees
+  (29 of them since the sixth pass). Four take it from a genus or family text (Araucaria tiered, from 'whorled';
+  Callitris conical; Hakea and Kunzea shrub), and two from the rule for gums.
 - **Check by eye:**
-  - Elaeocarpus reticulatus, Melaleuca styphelioides and M. linariifolia are planted as small street trees, and `shrub`
-    may draw them too low.
-  - Angophora costata is `spreading`, from VicFlora's "crown spreading", where `open` would match the other gums.
+  - Elaeocarpus reticulatus, the melaleucas, Callistemon citrinus and Leptospermum petersonii are planted as small
+    street trees, and `shrub` may draw them too low. The list gives five of them 'Rounded' (see "Sixth pass").
+  - Angophora costata is `spreading`, from VicFlora's "crown spreading", where `open` would match the other gums. The
+    list says 'Open'.
   - Ulmus procera is `round`.
+  - The six columnar trees from the list's 'Conical/Columnar/Upright' (see "Sixth pass").
 
-### evergreen, bare and semi: 137 species decided (105 evergreen, 32 deciduous), 65 genera; 2 species and 2 genera semi
+### evergreen, bare and semi: 145 species decided (112 evergreen, 33 deciduous), 71 genera; 2 species and 2 genera semi
 
 - **How it is decided.** Each source votes:
   - a Flora of Australia or VicFlora species sentence (weight 2);
@@ -1149,30 +1345,38 @@ describes the 22 species and 9 genera it added, and "Fourth pass" the 53 species
   - Wikidata foliage type, P10906 (1);
   - the Urban Tree Database's tree type (1). Since the second pass, where the database has no row for the species, its row
     for the genus counts instead ("Pyrus spp."). It has such rows for five genera only: Lagerstroemia, Malus, Morus,
-    Prunus and Pyrus.
+    Prunus and Pyrus;
+  - since the sixth pass, the City of Sydney's species list's `Dormancy` (1), counted only where the other sources leave
+    the row null. 'Deciduous Other' is no vote (see "Sixth pass").
 - **When a tree counts as deciduous.** The deciduous weight must be greater than the evergreen weight, and at least two
   different sources must say deciduous. So every deciduous row is checked against a second source, and its `src.evergreen`
   names them all with the weights.
 - **The London plane.** AusTraits calls it evergreen (ABRS_1981, one record). It is outvoted 4 to 1, and the `src` says so.
-- **Nulls: 9 species.**
+- **Nulls: 8 species.**
   - Ties or a single source:
     - Eucalyptus leucoxylon: AusTraits CPBR_2002 says deciduous, against Myrtaceae's "mostly evergreen".
-    - Celtis australis: AusTraits says evergreen, Wikidata says deciduous. Since the third pass it has `semi`, from its
-      genus pages.
-    - Brachychiton acerifolius and Grevillea robusta: only AusTraits says deciduous.
-    - Flindersia australis: AusTraits says deciduous, against the genus text's "Trees, evergreen".
-  - Semi-deciduous: Ulmus parvifolia ("Deciduous or (often in Australia) semi-deciduous"). Since the third pass it has
-    `semi`.
-  - No source at all: Livistona australis, Fraxinus griffithii and, since the second pass, Hesperocyparis macrocarpa.
+    - Brachychiton acerifolius, B. discolor and Grevillea robusta: only AusTraits says deciduous. The list's 'Deciduous
+      Other' for the two flame trees is no vote.
+    - Flindersia australis: AusTraits says deciduous, against the genus text's "Trees, evergreen"; the list says
+      'Deciduous Other'.
+    - Libidibia ferrea: no source but the list's 'Deciduous Other'.
+  - Semi-deciduous, since the third pass, with `semi`: Celtis australis (AusTraits says evergreen, Wikidata deciduous,
+    its genus pages semi-deciduous) and Ulmus parvifolia ("Deciduous or (often in Australia) semi-deciduous").
+  - Livistona australis, Fraxinus griffithii and Hesperocyparis macrocarpa, which no source decided before, are evergreen
+    since the sixth pass, from the list.
 
   A null evergreen has `bare: []`, and T's shader draws it in leaf all year.
-- **Genus rows.** 11 are null. Since the second pass a genus the species rows leave null is weighed by what is planted
+- **Genus rows.** 10 are null. Since the second pass a genus the species rows leave null is weighed by what is planted
   (see "Second pass"), and these are the ones that weighing still leaves null:
   - Fraxinus, Ulmus and Celtis: their species differ, or some are undecided. Ulmus and Celtis have `semi` since the
     third pass;
-  - Brachychiton, Flindersia, Grevillea and Eucalyptus: a species row that holds much of the genus is null;
-  - Archontophoenix, Livistona, Cupressus and Hesperocyparis: no source decides most of what is planted.
+  - Brachychiton, Flindersia, Grevillea, Eucalyptus and Libidibia: a species row that holds much of the genus is null;
+  - Hibiscus: its commonest planted species, *H. syriacus*, has only the list's 'Deciduous Winter', one source;
+  - Avicennia: no species row; AusTraits holds one species of it, fewer than the all-agree rule needs, and `cells.json`
+    has no genus passage for it.
 
+  Six genus rows that were null are decided since the sixth pass: Archontophoenix, Cupressus, Harpephyllum,
+  Hesperocyparis and Hymenosporum are evergreen, and Koelreuteria deciduous.
   Acer, Quercus, Pinus, Cedrus and Tilia, null in the first version, are now decided, and Malus is new and deciduous.
 - **Bare months.** No species has the 15 "No Live Leaves" annotations of its own that `rules.json` asks for, so 27 of the 28
   deciduous species take months pooled over the 22 deciduous genera (18 in the first version; the second pass added
@@ -1423,23 +1627,6 @@ its photographs are listed in each row's `src.foliage` and, for the commonest ta
   - The plane and the tulip tree come out yellow-brown. The Callery pear comes out a dull red, from photographs ranging
     from orange-red to yellow.
 
-## What the City of Sydney's species list would add
-
-The list is CC BY-SA 4.0 and has not been used yet. Viveka has since allowed any CC BY-SA source (see "Decided by
-Viveka" under "Fifth pass"), and the next pass takes form and dormancy from the list.
-
-The research (`research-plants.md`, section 2.7) reports that the list has these columns: `Dormancy` (Evergreen /
-Deciduous Winter / Deciduous Other), `F_Shape` (ten crown forms), and a nominal height and spread. It covers all 48
-Sydney species and 27 of Melbourne's. Of the cells now null among the 48 Sydney species, it would fill:
-
-| Column | Null now (Sydney species) | From the list |
-|---|---|---|
-| form | 28: platanus-x-hispanica, casuarina-cunninghamiana, lophostemon-confertus, banksia-integrifolia, zelkova-serrata, tristaniopsis-laurina, ficus-microcarpa, casuarina-glauca, platanus-orientalis, syzygium-floribundum, brachychiton-acerifolius, melaleuca-quinquenervia, jacaranda-mimosifolia, robinia-pseudoacacia, cupaniopsis-anacardioides, callistemon-viminalis, fraxinus-griffithii, fraxinus-pennsylvanica, flindersia-australis, triadica-sebifera, populus-simonii, liriodendron-tulipifera, liquidambar-styraciflua, koelreuteria-paniculata, magnolia-grandiflora, glochidion-ferdinandi, backhousia-citriodora, syzygium-smithii | `F_Shape`, through a mapping from its ten forms to the contract's eleven |
-| evergreen | 6: celtis-australis, ulmus-parvifolia, brachychiton-acerifolius, livistona-australis, fraxinus-griffithii, flindersia-australis | `Dormancy`, as a second source; "Deciduous Winter" would also support the June–August bare months |
-
-The list would fill more forms among the 27 Melbourne species it covers. It gives no bark, foliage, flower or autumn
-colour, and the table already has a height for every species.
-
 ## Where the table departs from the contract, or meets it in a way to know
 
 1. **Added top-level keys.** The file has `about` and `sources` (the sources with their licences) beside `forms`,
@@ -1452,8 +1639,9 @@ colour, and the table already has a height for every species.
    windows differ and the weighted means also differ by at least half a month, with at least 100 flowering annotations
    (flowers) or 15 colour annotations (autumn) in each city.
 5. **Pooled months.** Bare and autumn months come from pooled genera, not from each species, as described above.
-6. **Size.** The file is 757 KB, 93 KB gzipped, because `src` quotes its sources at length; the fifth pass's foliage
-   sources, which cite every photograph and the palette's own rows, added 111 KB. If the page should load less,
+6. **Size.** The file is 798 KB, 97 KB gzipped, because `src` quotes its sources at length; the fifth pass's foliage
+   sources, which cite every photograph and the palette's own rows, added 111 KB, and the sixth pass's citations of the
+   City of Sydney's list 41 KB. If the page should load less,
    a build step could strip `src` for the client; that is T's call.
 7. **Flowers that do not show.** The contract used to make `flower` null where the flowers do not show from a distance;
    since 5 December it is `{ months, colour }` for any tree a source says flowers, with `show` saying how much. The table
@@ -1471,8 +1659,8 @@ this table. The rule is unchanged: `autumn_city_min` in `rules.json` is 15 annot
 
 ## Checked, and how
 
-- **Tests.** `tests/trait-table.test.ts` passes (20 tests). In the whole suite one assertion of T's
-  `tests/trees.test.ts` fails on the fifth pass's table, as expected (see "For T" under "Fifth pass"): 198 passed, 1
+- **Tests.** `tests/trait-table.test.ts` passes (21 tests). In the whole suite one assertion of T's
+  `tests/trees.test.ts` fails on the fifth pass's table, as expected (see "For T" under "Fifth pass"): 199 passed, 1
   failed and 48 skipped (the baked-city tests, with no baked city here).
 - **Rebuild.** `build.py --check` rebuilds the table identically.
 - **Hand passages.** `build.py` checks every one against the cached text, and every form and bark word against
@@ -1488,12 +1676,17 @@ this table. The rule is unchanged: `autumn_city_min` in `rules.json` is 15 annot
 - **What the second pass changed in the first version's rows** is listed under "What changed in the first version's
   rows", from a diff of every row against f1c4c15's table; what the fourth changed, under "What changed in the earlier
   rows", from a diff against 779b3a1's.
+- **The sixth pass** was compared with fa22ff9's table for every row: 88 forms, 14 evergreens and 2 rows' bare months
+  were filled, and no value was lost or changed. Every other change is a `src` that now names the list: 7 evergreen rows'
+  empty `bare`, one `autumn`, and 3 genus rows' `evergreen`.
 - **Problems.** `build.py --report` lists none for the committed table.
 
 ## Not checked; to look at by eye
 
 - The fifth pass's colours on the page. I have only seen them as swatches beside their photographs. Viveka wants to see
   sheets before a change of look is deployed; the sheet is in the shared notes folder (see "Fifth pass").
+- The sixth pass's forms on the page. T draws a crown by its form, and 88 rows that had none now have one, most of
+  them round or oval. That too is a change of look to show her before it is deployed.
 
 - I have not seen the table drawn on the page: there is no baked city here with T's tile changes. The orchestrating
   session reports `semi` live in both cities since `sydney` 59bc612; I have not seen it drawn.

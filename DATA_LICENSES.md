@@ -154,9 +154,16 @@ Boston, the upstream city (`tools/bake/cities/boston.py`):
     derived in part from CC BY-SA photographs: directly where a row is measured, and through the measured palettes and
     the genus rows' middles elsewhere. So the `foliage` values and their `src` are shared under
     [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), with the attributions `src.foliage` gives; the
-    other columns keep their sources' terms.
-  Nothing in it comes from SelecTree, PlantNET, Which Plant Where, GIFT, VicFlora's images or the City of Sydney's Tree
-  Species List. Rebuild it as `tools/nature/trees/build.py` describes.
+    other columns keep their sources' terms, except as the next item says.
+  - Crown form and leaf fall from the **City of Sydney Tree Species List** (City of Sydney,
+    [ArcGIS item 2aad56707de6411baa30819cc3128455](https://www.arcgis.com/home/item.html?id=2aad56707de6411baa30819cc3128455),
+    [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)), used since Viveka allowed any CC BY-SA source on
+    6 December 2026: its `F_Shape` gives a row's `form` where the floras give none, and its `Dormancy` votes on `evergreen`
+    where the other sources leave it open. Each cell that rests on it, and each `bare`, `autumn` or genus cell that rests on
+    such a cell, names the list and its licence in its `src`; those cells are shared under CC BY-SA 4.0. Its other columns
+    are not used.
+  Nothing in it comes from SelecTree, PlantNET, Which Plant Where, GIFT or VicFlora's images. Rebuild it as
+  `tools/nature/trees/build.py` describes.
 
 ## Feeds whose terms are not stated or are unclear
 
