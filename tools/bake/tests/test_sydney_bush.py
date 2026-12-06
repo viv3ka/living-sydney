@@ -2,7 +2,7 @@
 from BioNet's and the vegetation map's answers of 5 December 2026), and the table in the repository against names.csv and
 the contract. Standard library only: python3 -m unittest discover -s tools/bake/tests (tests/bake-python.test.ts runs it
 with the rest)."""
-import gzip, json, math, os, sys, tempfile, unittest
+import collections, csv, gzip, json, math, os, sys, tempfile, time, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 from cities import sydney_bush as sb
 from cities.tree_inventory import key, load_names
@@ -170,6 +170,97 @@ class Service(unittest.TestCase):
 
 
 TABLE = sb.load_table()
+try: import numpy; HAS_NUMPY = True
+except ImportError: HAS_NUMPY = False
+
+
+# a description as BioNet gives it (PCTDefinition.vegetationDescription), cut down: the first sentence gives the structure,
+# the later ones name the strata
+GULLY_TEXT = ('Tall open forest in sheltered sandstone gullies. The canopy is dominated by Angophora costata and E. piperita, '
+              'with Corymbia gummifera on the upper slopes. A sub-canopy of small trees includes Ceratopetalum apetalum and '
+              'Acacia elata. Banksia serrata is common. The ground layer has Lepidosperma laterale.')
+
+
+class Strata(unittest.TestCase):
+    """Each pooled tree's stratum: the rule, step by step, on samples."""
+    def test_mangroves_first(self):
+        self.assertEqual(sb.stratum_by_rule('Avicennia marina', dict(upper=9)), ('mangrove', 'mangrove'))
+
+    def test_habit_from_austraits(self):
+        # mostly a mallee or a shrub where it was recorded, or short on average: small wherever it stands, whatever the strata say
+        self.assertEqual(sb.stratum_by_rule('Eucalyptus stricta', dict(upper=5), austraits=dict(forms=dict(mallee=8, tree=2))), ('small', 'habit'))
+        self.assertEqual(sb.stratum_by_rule('Eucalyptus luehmanniana', austraits=dict(forms=dict(shrub=3, mallee=1, tree=3))), ('small', 'habit'))
+        self.assertEqual(sb.stratum_by_rule('Banksia serrata', dict(upper=9), austraits=dict(forms=dict(tree=4), height=(5.6, 16, 30))),
+                         ('small', 'habit'))
+        # more tree records than mallee and shrub together, and tall enough: the habit says nothing
+        self.assertEqual(sb.stratum_by_rule('Corymbia gummifera', dict(upper=74), austraits=dict(forms=dict(mallee=3, tree=16), height=(13.9, 40, 92))),
+                         ('canopy', 'strata'))
+
+    def test_strata_of_the_older_types(self):
+        self.assertEqual(sb.stratum_by_rule('Allocasuarina torulosa', dict(upper=12, mid=30)), ('small', 'strata'))
+        self.assertEqual(sb.stratum_by_rule('Eucalyptus piperita', dict(upper=42)), ('canopy', 'strata'))
+        self.assertEqual(sb.stratum_by_rule('Syncarpia glomulifera', dict(upper=10, emergent=1, mid=11)), ('canopy', 'strata'))  # a tie goes up
+        self.assertEqual(sb.stratum_by_rule('Acacia elata', dict(upper=3, mid=4)), ('small', 'strata'))
+        # the strata come before the descriptions
+        self.assertEqual(sb.stratum_by_rule('Acacia elata', dict(upper=3, mid=4), said=['canopy', 'canopy']), ('small', 'strata'))
+
+    def test_descriptions_then_habit_then_genus(self):
+        self.assertEqual(sb.stratum_by_rule('Glochidion ferdinandi', said=['mid', 'mid', 'canopy']), ('small', 'described'))
+        self.assertEqual(sb.stratum_by_rule('Glochidion ferdinandi', said=['mid', 'canopy', 'emergent']), ('canopy', 'described'))
+        self.assertEqual(sb.stratum_by_rule('Hakea salicifolia', said=['named'], secondary={'Shrub (SG)'}), ('small', 'shrub'))
+        self.assertEqual(sb.stratum_by_rule('Ficus coronata', austraits=dict(forms=dict(tree=3, shrub=1))), ('canopy', 'tree'))
+        self.assertEqual(sb.stratum_by_rule('Eucalyptus bakeri'), ('canopy', 'tree'))
+        self.assertEqual(sb.stratum_by_rule('Pittosporum revolutum'), (None, 'none'))
+
+    def test_described(self):
+        self.assertEqual(sb.described(GULLY_TEXT, {'Eucalyptus piperita'}), 'canopy')       # as 'E. piperita'
+        self.assertEqual(sb.described(GULLY_TEXT, {'Corymbia gummifera'}), 'canopy')
+        self.assertEqual(sb.described(GULLY_TEXT, {'Ceratopetalum apetalum'}), 'mid')       # 'A sub-canopy of small trees'
+        self.assertEqual(sb.described(GULLY_TEXT, {'Acacia elata'}), 'mid')
+        self.assertEqual(sb.described(GULLY_TEXT, {'Banksia serrata'}), 'named')            # named, in no stratum
+        self.assertEqual(sb.described(GULLY_TEXT, {'Lepidosperma laterale'}), 'ground')
+        self.assertIsNone(sb.described(GULLY_TEXT, {'Syncarpia glomulifera'}))
+        self.assertIsNone(sb.described(GULLY_TEXT, {'Eucalyptus x kirtoniana'}))
+        # the first sentence gives the structure and places nothing
+        self.assertIsNone(sb.described('Woodland of Angophora costata over shrubs. Banksia serrata is common.', {'Angophora costata'}))
+        self.assertEqual(sb.described('Forest. Emergent Eucalyptus saligna stand above the canopy.', {'Eucalyptus saligna'}), 'emergent')
+        # 'subsp.' does not end a sentence
+        self.assertEqual(sb.described('Forest. A mid-stratum of Acacia longifolia subsp. longifolia and Banksia serrata.', {'Banksia serrata'}), 'mid')
+
+    def test_layer_tally(self):
+        rows = [dict(upperStratumSpeciesList='Eucalyptus piperita;Angophora costata', midStratumSpeciesList='Allocasuarina torulosa;Banksia serrata'),
+                dict(emergentStratumSpeciesList='Eucalyptus piperita', upperStratumSpeciesList='Allocasuarina torulosa',
+                     midStratumSpeciesList='Banksia serrata subsp. serrata;Banksia serrata'),
+                dict(upperStratumSpeciesList=None, midStratumSpeciesList='')]
+        t = sb.layer_tally(rows, lambda s: {' '.join(s.split()[:2])})
+        self.assertEqual(t['Eucalyptus piperita'], dict(upper=1, emergent=1))
+        self.assertEqual(t['Allocasuarina torulosa'], dict(upper=1, mid=1))
+        self.assertEqual(t['Banksia serrata'], dict(mid=2))      # once a record, though the second names it twice
+
+    def test_decisions(self):
+        decided = {('Cryptocarya glaucescens', ''): ('small', 'a'), ('Cryptocarya glaucescens', 'Rainforests'): ('canopy', 'b'),
+                   ('Cryptocarya glaucescens', '3134'): ('small', 'c'), ('*', '3807'): ('small', 'd')}
+        f = lambda pct, formation, name='Cryptocarya glaucescens': sb.decided_for(decided, name, pct, formation)
+        self.assertEqual(f(3134, 'Rainforests'), (('small', 'c'), ('Cryptocarya glaucescens', '3134')))
+        self.assertEqual(f(3001, 'Rainforests'), (('canopy', 'b'), ('Cryptocarya glaucescens', 'Rainforests')))
+        self.assertEqual(f(3595, 'Wet Sclerophyll Forests (Shrubby sub-formation)'), (('small', 'a'), ('Cryptocarya glaucescens', '')))
+        self.assertEqual(f(3807, 'Heathlands'), (('small', 'd'), ('*', '3807')))
+        self.assertEqual(f(3807, 'Heathlands', 'Eucalyptus stricta'), (('small', 'd'), ('*', '3807')))
+        self.assertIsNone(f(3595, None, 'Eucalyptus piperita'))
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, 'decided.csv')
+            with open(p, 'w') as fo: fo.write('name,where,stratum,why\nBanksia serrata,3586,canopy,x\n,,,\n')
+            self.assertEqual(sb.load_decided(p), {('Banksia serrata', '3586'): ('canopy', 'x')})
+            with open(p, 'w') as fo: fo.write('name,where,stratum,why\nBanksia serrata,,tall,x\n')
+            with self.assertRaises(ValueError): sb.load_decided(p)
+
+    def test_pools_carry_the_word(self):
+        table = dict(map=Contract.SMALL['map'], communities=[dict(pct=3595, name='Gully', taxa=[
+            dict(name='Angophora costata', common='Sydney Red Gum', weight=0.7, stratum='canopy'),
+            dict(name='Banksia serrata', common='Old Man Banksia', weight=0.2, stratum='small'),
+            dict(name='Acacia elata', common='Cedar Wattle', weight=0.1)])])
+        self.assertEqual(sb.pools(table, 1)[1]['taxa'], [('Angophora costata', 'Sydney Red Gum', 0.7, 'canopy'),
+                                                        ('Banksia serrata', 'Old Man Banksia', 0.2, 'small'), ('Acacia elata', 'Cedar Wattle', 0.1)])
 
 
 class Contract(unittest.TestCase):
@@ -214,6 +305,47 @@ class Contract(unittest.TestCase):
         gully = next(c for c in pooled if c['pct'] == 3595)
         self.assertEqual({t['name'] for t in gully['taxa'][:2]}, {'Angophora costata', 'Eucalyptus piperita'})
         self.assertIn('Banksia serrata', [t['name'] for t in gully['taxa']])
+
+    @unittest.skipUnless(TABLE['communities'], 'no table built')
+    def test_the_strata(self):
+        """Every pooled entry has a word; the readable table says what the pools carry; every decision matches a pool entry."""
+        pooled = sb.pooled(TABLE)
+        words = {}
+        for c in pooled:
+            for t in c['taxa']:
+                self.assertIn(t.get('stratum'), sb.STRATA, f'{t["name"]} in {c["name"]}')
+                self.assertEqual(list(t)[:4], ['name', 'common', 'weight', 'stratum'])
+                words.setdefault(t['name'], {})[c['pct']] = t['stratum']
+        self.assertTrue(all(len(e) == 4 and e[3] in sb.STRATA for p in sb.pools(TABLE, 1)[1:] for e in p['taxa']))
+        with open(sb.STRATA_CSV, encoding='utf-8', newline='') as f: rows = {r['name']: r for r in csv.DictReader(f)}
+        self.assertEqual(set(rows), set(words))
+        for n, r in rows.items():
+            self.assertIn(r['stratum'], sb.STRATA, n)
+            self.assertEqual(r['entries'], '; '.join(f'{k} {v}' for k, v in sorted(collections.Counter(words[n].values()).items())), n)
+            other = {p for p, w in words[n].items() if w != r['stratum']}
+            listed = {int(p) for part in r['elsewhere'].split('; ') if part for p in part.split(' in ', 1)[1].split(', ')}
+            self.assertEqual(other, listed, n)
+        formations = {c['formation'] for c in pooled}; pcts = {c['pct']: c for c in pooled}
+        for (n, where), (s, why) in sb.load_decided().items():
+            self.assertTrue(why, f'{n} {where}: a decision gives its reason')
+            if n == '*': self.assertIn(int(where), pcts); continue
+            self.assertIn(n, words, n)
+            if where.isdigit(): self.assertIn(int(where), words[n], f'{n} is in no pool of {where}')
+            elif where: self.assertIn(where, formations)
+        # the mangroves, the mallee heaths and the gully forest, as decided
+        self.assertTrue(all(w == 'mangrove' for w in words['Avicennia marina'].values()))
+        for pct in (3807, 3813, 3814, 3857, 3863):
+            self.assertTrue(all(t['stratum'] == 'small' for t in pcts[pct]['taxa']), pct)
+        self.assertEqual(words['Eucalyptus piperita'][3595], 'canopy')
+        self.assertEqual(words['Banksia serrata'][3595], 'small')
+
+    @unittest.skipUnless(TABLE['communities'] and HAS_NUMPY and os.path.exists(sb.grid_path(os.path.join(sb.ROOT, '.geo', 'sydney'))),
+                         'no grid traced, or no numpy')
+    def test_tree_pools_is_quick(self):
+        t0 = time.time(); out = sb.TREE_POOLS(os.path.join(sb.ROOT, '.geo', 'sydney'), sb.city_bounds())
+        self.assertLess(time.time() - t0, 20)
+        self.assertEqual(len(out['pools']), 1 + len(sb.pooled(TABLE)))
+        self.assertTrue(0 < int(out['grid'].max()) <= len(sb.pooled(TABLE)))
 
 
 if __name__ == '__main__':

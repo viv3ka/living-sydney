@@ -328,6 +328,148 @@ without her.
 - **The bands' grounds are thin.** The small band rests on 59 measured mid strata; the mangrove band on one community's
   plots, from elsewhere in NSW.
 
+## Each pooled tree's stratum: the words, as decided
+
+Written 6 December 2026. The proposal's first step is in the tree contract (`docs/NATURAL_WORLD_PLAN.md`, "Two more hooks",
+pools): a pool's entry may carry a fourth word, `(name, common, weight, stratum)`, `canopy`, `small` or `mangrove`, and the
+bands live once in the hook. This branch supplies the words; T builds the draw. Nothing is baked.
+
+**Until T's side lands, a bake with this branch fails at the hook, loudly.** `tree_hook.py` as merged here still asks for
+three words (`TREE_POOLS: pools[n] taxa must be (name, common, weight)`), and every entry now carries four. Merge T's hook
+first, or with this.
+
+### The rule, and where it is kept
+
+`python tools/bake/cities/sydney_bush.py strata .geo/sydney` writes the word into each pool entry of
+`tools/bake/trees/sydney-bush.json` (after `weight`) and the readable table `tools/bake/trees/sydney-bush-strata.csv`, a
+taxon a row; `build` does the same at its end. The first step that speaks gives the word:
+
+| Step | Gives | Taxa |
+|---|---|---|
+| decided | the hand-kept rows of `tools/bake/trees/sydney-bush-strata-decided.csv`, narrowest first: this taxon in this community (PCT id), every taxon of this community (`*`), this taxon in a formation as the map names it, this taxon in every pool | 71 rows: 39 taxa (25 of them with a row for every pool) and five communities |
+| mangrove | by name | 2 |
+| habit | small where AusTraits records the taxon more often as a mallee or shrub than as a tree, or its recorded heights average under 6 m | 21 |
+| strata | the older types' stratum lists: small where listed in a mid stratum more often than in an upper and emergent together, canopy otherwise (a tie goes up) | 131 canopy, 13 small |
+| described | for a taxon the lists never name, its communities' descriptions: small where they put it in a mid stratum more often than in a canopy | 2 canopy |
+| shrub | small where BioNet gives Shrub as a secondary growth form | 1 |
+| tree | canopy where AusTraits records it mostly as a tree, or it is a eucalypt | 10 |
+
+No entry is left without a word. The table's columns give each taxon its word, the step that gave it, the rule's own word
+(so a decision that overrides it shows), its entries by word, the communities where it takes another word, its hectares,
+the older types' upper, emergent and mid counts, what the descriptions say of it (`canopy 22; emergent 1; named 10`),
+AusTraits' growth forms and heights, BioNet's secondary forms, and the reasons of every decision for it. `described` reads
+each description from its second sentence on (the first gives the structure) and takes the stratum named nearest before the
+species in the first sentence that names it, in full or as *E. piperita*.
+
+### The doubtful taxa, one by one
+
+Read by eye against the descriptions of the communities they are pooled in, not the tally alone. Trees are the live bake's
+(c9d40c528a) in each word.
+
+- ***Banksia integrifolia*: small, canopy in two.** Older types mid 34, upper 20. Every description that places it puts it
+  in a mid stratum or shrub layer, or in the top of a shrubland or low forest (3546 "low to mid-high open forest or very
+  tall to extremely tall shrubland", 4162 "tall to very tall shrubland", 3125 "wind-sheared low to mid-high"): a small
+  tree's height. Canopy in 3133 Sydney Coast Tuckeroo Littoral Rainforest ("The tree canopy very frequently includes ...
+  *Banksia integrifolia*") and 3182 Far South Coastal Apple Gully Forest. 13,961 small, 5 canopy.
+- ***Allocasuarina torulosa*: small everywhere.** Older types mid 90, upper 16. Twenty-one of the 22 descriptions that name
+  it put it in a layer of small trees, the mid stratum or a sub-canopy, the wet forests among them (3230 "A layer of small
+  trees ... dominated by *Allocasuarina torulosa*"); the other, 3111 Sydney Hinterland Grey Myrtle Riparian Forest, names it among
+  "Other canopy or sub-canopy species which generally have lower cover" beneath emergent eucalypts, and it is small there
+  too (2,537 trees). 238,404 small.
+- ***Acacia elata*: small, canopy in 3043.** Older types mid 4, upper 3. Every description that places it under eucalypts
+  puts it in the mid stratum (3140, 3692, 3138 "the taller *Acacia elata*"); 3043 Upper Blue Mountains Gully Rainforest
+  says it "is occasionally present as a canopy tree". 16,646 small, 157 canopy.
+- ***Acacia melanoxylon*: small, canopy in 3047.** Older types mid 48, upper 22. Under eucalypts the descriptions put it
+  among smaller trees (3209, 3210, 3211); in 3047 Sydney Montane Basalt Rainforest the canopy "very frequently" includes it.
+  3,058 small, 98 canopy.
+- ***Schizomeria ovata*: small, canopy in rainforests.** No description names it. The older types list it in the mid
+  stratum of 13 tall eucalypt forests and in the upper of 9, six of them rainforests. 8,233 small, 376 canopy.
+- **Rainforest trees under eucalypts.** The older types show it, and the descriptions say it: coachwood, sassafras,
+  lilly pilly, water gum, red cedar and *Cryptocarya glaucescens* are in the canopy of a rainforest and a layer of smaller
+  trees beneath eucalypts (3210 "a mid-dense layer of smaller trees, very frequently dominated by ... *Doryphora
+  sassafras*"). Each is small in every pool and canopy in the formation Rainforests. *Ceratopetalum apetalum*: 59,513
+  canopy, 16,505 small (older types upper 17, mid 5, the mid ones all tall eucalypt forest). *Doryphora sassafras*: 43,380
+  canopy, 743 small. *Syzygium smithii*: 17,353 canopy, 2,629 small, small also in the dry rainforest 3151 ("Mid-stratum
+  tree and shrub species"). *Tristaniopsis laurina*: 10,641 canopy, 41,981 small, most of them in 4086, "a very tall to
+  extremely tall shrubland" by sandstone creeks. *Toona ciliata*: 5,408 canopy, 94 small. *Cryptocarya glaucescens*: 352
+  canopy, 1,833 small, small also in 3134 ("Other mid-stratum species").
+- ***Livistona australis*: small, against its tally.** Older types upper 22, mid 11, but every description that places it
+  puts it in the sub-canopy, the mid stratum or a lower layer (3039 "usually in the sub-canopy or rarely the canopy"), save
+  3040's "tree canopy or sub-canopy". 3,558 small. Its AusTraits mean is 19 m, so the band's 10 m is short for it: see
+  below.
+- ***Glochidion ferdinandi*: small, canopy in three rainforests** (3039, 3040, 3133, each naming it in the tree canopy).
+  17,998 small, 831 canopy.
+- ***Casuarina glauca*: canopy, small in nine** where it stands in a low forest, a shrubland, a headland or a saltmarsh, or
+  a description puts it in a small-tree layer (3407, 3546, 3811, 3985, 4006, 4009, 4056, 4095, 4096). 63,330 canopy, 7,050
+  small.
+- **Close counts, decided from the descriptions or AusTraits:** *Acacia binervia* (upper 1, mid 1; "an open layer of small
+  trees" in 3145, "smaller trees" in 3476): small, 44,355. *Tristaniopsis collina* (mid 3, upper 2; "occasional mesophyll
+  shrubs" in 3140, AusTraits mean 7 m): small, 32,423. *Callitris rhomboidea* (1 and 1, its pools two heaths): small.
+  *Clerodendrum tomentosum* (3110: "in the mid-stratum, or sometimes in the canopy"; mean 3.5 m): small. *Eucalyptus
+  ligustrina* (mallee or shrub 6 times in 13, its pools a low heathy woodland, heaths and a swamp woodland): small, 22,576.
+  *Angophora hispida*, the dwarf apple (mallee or shrub 9 times in 15, mean 3.1 m): small, 69,317. *Notelaea longifolia*
+  (mid 40; three low rainforests name it in their canopy, but AusTraits records none over 9.1 m): small, 106,300.
+- **Kept as the rule gave them**, the counts close but nothing in the sources against it: *Archontophoenix cunninghamiana*
+  canopy (upper 5, mid 3; a palm of gallery rainforest, mean 18.9 m), *Melia azedarach* canopy, *Daphnandra micrantha*
+  canopy and *Baloghia inophylla* small (their one pool, 3056, places neither), *Polyosma cunninghamii* canopy, *Eucalyptus
+  bakeri* canopy (mallee and tree five times each; its one pool a moist forest).
+- **Small in one community, by its description's words:** *Angophora bakeri* in 3475 and 3616 and *A. floribunda* in 3152
+  and 3478 (a layer of smaller trees), *Alphitonia excelsa* and *Brachychiton populneus* in 3519, *Callitris endlicheri* in
+  3476, *Casuarina cunninghamiana* in 4155, *Cupaniopsis anacardioides* in 3445 and 3546, *Ficus rubiginosa* in 3594,
+  *F. obliqua* in 3134. **Canopy in one:** *Banksia serrata* in 3586 Northern Sydney Scribbly Gum Woodland ("The tree
+  canopy ... commonly with *Corymbia gummifera*, *Angophora hispida* and/or *Banksia serrata*"), *Guioa semiglauca* in
+  3133 and 3134, *Endiandra sieberi* in 3133.
+- **Five mallee heaths: every taxon small.** 3807 Northern Sydney Heath-Mallee, 3813 Sydney Hinterland Dwarf Apple Low
+  Woodland, 3814 Woronora Plateau Heath-Mallee, 3857 Blue Mountains Rocky Mallee Heath and 3863 Upper Blue Mountains Mallee
+  Heath, whose descriptions say their eucalypts are mallees or low (3814 "low-growing and have only a sparse foliage
+  cover"). 625,343 trees, 232,094 of which the rule had made canopy.
+
+### What it comes to
+
+| Word | Pool entries | Hectares | Trees in the live bake | Share | Now 10 m or taller |
+|---|---|---|---|---|---|
+| canopy | 1,311 | 225,322 | 12,991,454 | 84.9% | 11,785,163 |
+| small | 553 | 38,405 | 2,270,288 | 14.8% | 2,049,669 |
+| mangrove | 8 | 1,120 | 39,706 | 0.3% | 33,238 |
+
+Against the proposal's first table, 783,049 more trees are small (2,270,288 against 1,487,239): the habit step and the
+mallee heaths. The small taxa with the most trees: *Banksia serrata* 298,048; *Allocasuarina torulosa* 238,404; *A.
+littoralis* 218,569; *Ceratopetalum gummiferum* 212,424; *Eucalyptus stricta* 205,313; *Notelaea longifolia* 106,300;
+*Acacia parramattensis* 99,173; *A. decurrens* 97,885; *Eucalyptus luehmanniana* 93,730; *Angophora hispida* 69,317;
+*Eucalyptus racemosa* (in the heaths) 67,665; *Corymbia gummifera* (in the heaths) 61,518.
+
+### What stays wrong
+
+- **Canopy words in low communities.** 412,480 trees in low woodlands, swamps and heaths with emergents carry `canopy` and
+  so the land use's 9 to 20 m: 3578 Blue Mountains Low Heathy Woodland 220,200; 3590 Southern Sydney Scribbly Gum Woodland
+  92,834; 3929 Blue Mountains Swamp Heath 47,253; 3924 Sydney Coastal Upland Swamp Heath 15,097; 3546 Coastal Sands
+  Littoral Scrub-Forest 14,653; and seven with fewer (4010, 4127, 3812, 3894, 3805, 3922, 3811). Their eucalypts are
+  canopy trees of their community, so the word is right and the band is not: the community-height step, which is hers to
+  weigh.
+- **The small band is short for tall understorey trees.** Mid-stratum trees stay small so they read as understorey, but
+  forest oak's AusTraits mean is 10.6 m, cedar wattle's 12.2 m, the cabbage palm's 19 m; the band tops at 10.
+- **The canopy still follows the land use**, as "What stays wrong after the first step" says.
+- **The description reading is rough.** A sentence such as "canopy or sub-canopy" reads as the nearer word; a species named
+  twice is read at its first naming. That is why the table is read by eye and the doubtful taxa decided by hand.
+- **NSW-wide tallies.** The strata lists come from the older types across the state, not from these communities.
+
+### Tests, time and requests
+
+`tools/bake/tests/test_sydney_bush.py` tests the rule step by step on samples, the description reading, the tally (once a
+record), the order of decisions, a bad word in the decisions file, `pools()` with and without a word, and the table in the
+repository: every pooled entry has a word, `sydney-bush-strata.csv` agrees with the pools, every decision names a pool
+entry, community or formation that exists. `TREE_POOLS` over the whole map takes 0.2 s (a test holds it under 20 s). 108
+Python tests pass.
+
+Requests (generic User-Agent): BioNet, 26 (the older types' stratum records, 1,470, 935,546 bytes; the descriptions of the
+map's 191 communities, 343,432 bytes), into `.geo/sydney/misc/bionet/strata.json` and `descriptions.json`
+(`sydney_bush.py fetch-strata .geo/sydney`); Zenodo, 2 (AusTraits 8.0.0's observed means, CC BY 4.0, 20,667,181 bytes, its
+checksum checked), into `.geo/sydney/misc/austraits/`.
+
+`build` was run again from the cache: the same table and words. It rewrote `docs/natural-world/sydney-bush-taxa.csv`
+because `shared/nature/trees.json`, as merged, now has 62 of the pooled taxa at species level (33 before): 237,092 ha
+of 264,849.
+
 ## Credits
 
 - `DATA_LICENSES.md`, Sydney: the map (release C2.0.M2.2) and BioNet, © NSW Department of Climate Change, Energy, the
@@ -586,6 +728,8 @@ the typecheck is clean.
 - `tools/bake/trees/sydney-bush.json` (new), `docs/natural-world/sydney-bush-taxa.csv` (new): made by `build`.
 - `tools/bake/trees/names.csv`: 232 rows added, 133 rows' `sources` grown by one id.
 - `tools/bake/tests/test_sydney_bush.py` (new).
+- The strata (6 December): `tools/bake/trees/sydney-bush-strata.csv` (made by `strata` and `build`),
+  `tools/bake/trees/sydney-bush-strata-decided.csv` (kept by hand), the word in each entry of `sydney-bush.json`.
 - `registry/sydney/vegetation.json` (new; part two: `baked`).
 - Part two: `tools/bake/compare_city.py` (pools), `tools/bake/tests/test_compare_city.py` (new), `DATA_LICENSES.md`,
   `shared/cities/sydney.json` (credits), `deploy/cities/sydney.env` (the pin).
