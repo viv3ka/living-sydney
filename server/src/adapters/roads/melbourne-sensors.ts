@@ -87,7 +87,7 @@ function pedestrian(l: any, quarter: Map<number, Tally>, hour: Map<number, Tally
 }
 
 /** The pedestrian counters as a feed. */
-export const PEDESTRIANS = { id: 'com-pedestrian-past-hour', name: "The City of Melbourne's pedestrian counters", rest: 'Each counter shows its usual for the hour until three hours running reach 40% of it.' };
+export const PEDESTRIANS = { id: 'com-pedestrian-past-hour', name: "The City of Melbourne's pedestrian counters", rest: 'Each counter shows its usual for the hour until three hours running reach 40% of it.', late: 'Each counter shows its usual for the hour until the counts come again.' };
 
 /**
  * Judge the newest clock hour `h` of every pedestrian counter, and of them all as a feed, step the standings in `k`, and give
@@ -102,9 +102,9 @@ export function judgePedestrians(input: PedestrianInput & { k: Kept; table?: Map
   for (const r of alive ?? []) { const t = Date.parse(r.last); if (Number.isFinite(t)) last.set(+r.location_id, t); }
   const site = (id: number) => table?.get(`com-pedestrian-hourly:${id}`), usualAt = (id: number) => (t: number) => tableUsual(site(id), t);
   // the feed: every counter in the table this hour against its usual; one with no row in the hour counted nobody
-  let counted = 0, usual = 0;
-  for (const [id] of last) { const u = usualAt(id)(at); if (u == null) continue; usual += u; counted += hour.get(id)?.total ?? 0; }
-  k.feed = step(k.feed, input.stale != null ? staleFeed(at, input.stale) : judgeFeed({ at, counted, usual }));
+  let counted = 0, usual = 0, n = 0;
+  for (const [id] of last) { const u = usualAt(id)(at); if (u == null) continue; usual += u; counted += hour.get(id)?.total ?? 0; n++; }
+  k.feed = step(k.feed, input.stale != null ? staleFeed(at, input.stale) : judgeFeed({ at, counted, usual, n }));
   const feed = { id: PEDESTRIANS.id, name: PEDESTRIANS.name, st: k.feed };
   for (const l of locations ?? []) {
     const id = +l.location_id, e = pedestrian(l, quarter, hour, base, q, h, now); if (!e) continue;
@@ -218,7 +218,7 @@ export default defineAdapter([
         locations: pedDay.locations, alive: stale ? [] : alive, quarter: q, hour: h, usual: usual(pedDay.usual, localHour(hour[0])), q: quarter, h: hour, now,
         k, table: countsTable(), seenFrom: newest - 14 * HOUR, stale: stale ? (newest || hour[0]) : undefined,
       });
-      ctx.note?.(feedNote(k.feed, now, PEDESTRIANS.rest));
+      ctx.note?.(feedNote(k.feed, now, PEDESTRIANS));
       keep(ctx, k);
       ctx.setEntities(list);
     },

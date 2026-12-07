@@ -44,6 +44,12 @@ export const RULE = {
   up: 0.4,
   /** A feed hour whose usual adds to fewer people than this says nothing either way. */
   feedUsual: 100,
+  /** Nor does a feed hour summing fewer counters than this: the share of a few is a counter's share, and a counter is never
+   *  judged by its share. Feeds of k of the City's pedestrian counters, chosen at random, every one of them counting, fell
+   *  under `low` by chance in 0.33% of hours at k = 2, 0.066% at 3, 0.0057% at 10 and 0.0017% at 20. Casey's street
+   *  channels (2 to 9 at a time), judged by their share, stepped down 32 times in 19 weeks, 26 of them between midnight and
+   *  7 am, and every failing hour had a channel counting nobody, which the counter rule judges channel by channel. */
+  feedCounters: 10,
   /** Hours that qualify, one after another, before a counter or a feed steps up. The fall's whole hours came one at a time.
    *  Of 1,034 times a pedestrian counter counted again within a day of a silence and then fell silent again, 110 counted for
    *  under three hours: three keeps those down without holding back the many that count half the day between nightly gaps. */
@@ -54,7 +60,8 @@ export const RULE = {
    *  2026, never filled. */
   afterLate: 1,
 } as const;
-export type Rule = typeof RULE;
+/** The rule's numbers as a type, any of them changeable (a test may judge a fixture of a few lines as the feed they stand for). */
+export type Rule = { [K in keyof typeof RULE]: number };
 
 /** What was seen, in numbers; `whyWords` says it in words. */
 export type Reason =
@@ -204,14 +211,14 @@ export function quietHours(lastCount: number | undefined, at: number, usual: (t:
 
 // ---- a feed -------------------------------------------------------------------------------------------------------------
 
-/** One hour of a feed: what all its counters counted that have a usual, and their usual summed. For a feed of vehicles that
- *  report fullness, `counted` is the vehicles reporting and `usual` the number that usually do. */
-export interface FeedHour { at: number; counted: number; usual: number }
+/** One hour of a feed: what all its counters counted that have a usual, their usual summed, and how many they are (`n`). For a
+ *  feed of vehicles that report fullness, `counted` is the vehicles reporting and `usual` the number that usually do. */
+export interface FeedHour { at: number; counted: number; usual: number; n?: number }
 
 /** Fails when the hour holds less than `rule.low` of the usual (missing when it holds nothing), qualifies at `rule.up` or
- *  more, falls short between, and holds when the usual is too small to tell. */
-export function judgeFeed(h: FeedHour, rule: Pick<Rule, 'low' | 'up' | 'feedUsual'> = RULE): Verdict {
-  if (!(h.usual >= rule.feedUsual)) return { at: h.at, says: 'holds' };
+ *  more, falls short between, and holds when the usual is too small to tell, or the counters too few. */
+export function judgeFeed(h: FeedHour, rule: Pick<Rule, 'low' | 'up' | 'feedUsual' | 'feedCounters'> = RULE): Verdict {
+  if (!(h.usual >= rule.feedUsual) || (h.n != null && h.n < rule.feedCounters)) return { at: h.at, says: 'holds' };
   const share = h.counted / h.usual;
   if (share <= 0) return { at: h.at, says: 'fails', state: 'missing', since: h.at, reason: { code: 'none', at: h.at } };
   if (share < rule.low) return { at: h.at, says: 'fails', state: 'impaired', since: h.at, reason: { code: 'low', at: h.at, share } };

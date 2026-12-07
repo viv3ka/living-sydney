@@ -82,10 +82,12 @@ export function remember(hours: CounterHour[] | undefined, h: CounterHour, max =
   return [...(last && last.at === h.at - HOUR ? prev : []), h].slice(-max);
 }
 
-/** The feed's words for the Sources panel while it is not counted, or undefined while it is. */
-export function feedNote(feed: Standing | undefined, now: number, fallback: string): string | undefined {
+/** The feed's words for the Sources panel while it is not counted, or undefined while it is: why, and what its counters show
+ *  until when (`rest`; `late` for a feed down only because nothing new came, which steps up at its first whole hour). */
+export function feedNote(feed: Standing | undefined, now: number, words: string | { rest: string; late?: string }): string | undefined {
   if (!feed || feed.state === 'counted') return undefined;
-  return `${standingWords(feed, now)} ${fallback}`;
+  const w = typeof words === 'string' ? { rest: words } : words;
+  return `${standingWords(feed, now)} ${feed.late && w.late ? w.late : w.rest}`;
 }
 
 /** What `props.quality` says of a counter shown as `shown`, its feed being `feed`. */

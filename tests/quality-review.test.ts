@@ -6,7 +6,7 @@ import { CsvRows, readCsv } from '../server/src/adapters/roads/_csvrows.ts';
 import { archiveHours, ArchiveRows, judgeCasey, judgeLines, LINES, linePlaces, pollLines, replayLines, type CountLinesInput, type LinePlace } from '../server/src/adapters/roads/melbourne-counts.ts';
 import { judgePedestrians } from '../server/src/adapters/roads/melbourne-sensors.ts';
 import { countsTable, feedNote, usualEntity, type Kept } from '../server/src/adapters/roads/_quality.ts';
-import { judgeFeed, replay, standingWords, step, type CounterQuality, type Standing, type Verdict } from '../shared/movement/quality.ts';
+import { judgeFeed, replay, RULE, standingWords, step, type CounterQuality, type Standing, type Verdict } from '../shared/movement/quality.ts';
 import type { Entity } from '../shared/model.ts';
 
 /** The mending of what the review of 8 December found in workstream Q (docs/active-travel/handoff-quality.md, "The review of
@@ -14,6 +14,8 @@ import type { Entity } from '../shared/model.ts';
  *  (tests/fixtures/melbourne/README.md). */
 const MEL = HERE.has('melbourne');
 const H = 3600e3;
+/** The count lines' fixtures from the API keep 7 or 8 of an hour's 186 rows: judged as the feed they stand for (RULE.feedCounters). */
+const FEW = { ...RULE, feedCounters: 1 };
 const fx = (f: string) => JSON.parse(readFileSync(new URL(`./fixtures/melbourne/${f}`, import.meta.url), 'utf8'));
 const text = (f: string) => readFileSync(new URL(`./fixtures/melbourne/${f}`, import.meta.url), 'utf8');
 const rowsOf = (t: string, size = Infinity) => {
@@ -140,11 +142,11 @@ describe.runIf(MEL)('2. late rows, in each adapter', () => {
     const store = new Map<string, unknown>([['quality', { feed: { state: 'counted', run: 0, at: at - H }, counters: {} }]]);
     // the first two lines to land are the quietest: 4 people walking, 3 riding
     const a = linesCtx({ rows: whole.filter((r: any) => r.countlineid === '44864' || r.countlineid === '45038'), newest: hour, store });
-    await pollLines(a.ctx, now);
+    await pollLines(a.ctx, now, FEW);
     expect((store.get('quality') as Kept).feed).toMatchObject({ state: expect.stringMatching(/impaired|missing/), since: at });
     expect(a.seen.set[0].every((e) => e.basis === 'estimated')).toBe(true);
     const b = linesCtx({ rows: whole, newest: hour, store });
-    await pollLines(b.ctx, now + 15 * 60e3);
+    await pollLines(b.ctx, now + 15 * 60e3, FEW);
     expect((store.get('quality') as Kept).feed).toMatchObject({ state: 'counted', at });
     expect(b.seen.set[0].filter((e) => e.basis === 'observed').length).toBe(whole.length);
     expect(b.seen.notes).toEqual([undefined]);
@@ -215,11 +217,11 @@ describe.runIf(MEL)('6. a late feed, through the adapters', () => {
   it('count lines: three hours behind, every line shows its usual; at the first whole hour after, every line counts again (from the API)', async () => {
     const at = Date.parse('2026-11-16T08:00:00Z'), store = new Map<string, unknown>([['quality', { feed: { state: 'counted', run: 0, at: at - 5 * H }, counters: {} }]]);
     const a = linesCtx({ newest: '2026-11-16T04:00:00+00:00', store });
-    await pollLines(a.ctx, at + H + 72 * 60e3);
+    await pollLines(a.ctx, at + H + 72 * 60e3, FEW);
     expect((store.get('quality') as Kept).feed).toMatchObject({ state: 'missing', since: at - 3 * H, late: true });
     expect(a.seen.set[0].every((e) => e.basis === 'estimated')).toBe(true);
     const b = linesCtx({ rows: fx('com-transport-activity-counts-before.json'), newest: '2026-11-16T08:00:00+00:00', store });
-    await pollLines(b.ctx, at + H + 87 * 60e3);
+    await pollLines(b.ctx, at + H + 87 * 60e3, FEW);
     expect((store.get('quality') as Kept).feed).toMatchObject({ state: 'counted', at });
     expect(b.seen.set[0].filter((e) => e.basis === 'observed')).toHaveLength(8);
     expect(b.seen.notes).toEqual([undefined]);
@@ -239,7 +241,7 @@ describe.runIf(MEL)('7. nothing observed without a row for the hour it speaks of
   const whole = fx('com-transport-activity-counts-before.json'), alive = fx('com-transport-activity-counts-alive.json');
   const input = (rows: any[], t = table): CountLinesInput => ({ rows, alive, places, table: t, hour: [at, at + H], now: at + H + 72 * 60e3 });
   it('shows a counted line with no row this hour as its usual, its counts null, and says so (from the API)', () => {
-    const k: Kept = { counters: {} }, list = judgeLines({ ...input(whole.filter((r: any) => r.countlineid !== '56066')), k });
+    const k: Kept = { counters: {} }, list = judgeLines({ ...input(whole.filter((r: any) => r.countlineid !== '56066')), k, rule: FEW });
     expect(k.feed!.state).toBe('counted');
     const e = list.find((x) => x.id.endsWith(':56066'))!;
     expect(e.basis).toBe('estimated');
@@ -347,5 +349,35 @@ describe.runIf(MEL)('4. the words on counter 56 as it counts again, 11 July 2026
     expect(status[t(21)]).toBe("The usual for this hour, the past year's mean. Missing from 11 am; counting again since 9 pm.");
     expect(status[t(22)]).toBe("The usual for this hour, the past year's mean. Missing from 11 am; counting again since 9 pm.");
     expect(status[t(23)]).toMatch(/^Counted by the minute/);
+  });
+});
+
+describe('5. a feed of a few counters is not judged by its share', () => {
+  const at = Date.parse('2026-12-07T02:00:00Z');
+  it('holds whatever its share while fewer than ten counters with a usual sum into it', () => {
+    expect(judgeFeed({ at, counted: 16, usual: 154, n: 2 }).says).toBe('holds');
+    expect(judgeFeed({ at, counted: 16, usual: 154, n: 9 }).says).toBe('holds');
+    expect(judgeFeed({ at, counted: 16, usual: 154, n: 10 })).toMatchObject({ says: 'fails', state: 'impaired' });
+    // a feed whose hour does not say how many counters it sums is judged as before
+    expect(judgeFeed({ at, counted: 16, usual: 154 })).toMatchObject({ says: 'fails' });
+  });
+});
+
+describe.runIf(MEL)("5. Casey's street counters through a night of 23 and 24 August 2026 (casey-pedestrian-night.json, from the portal)", () => {
+  if (!MEL) return;   // a skipped suite's body still runs; Melbourne's lines and counters are off Sydney's map
+  const rows = fx('casey-pedestrian-night.json'), table = countsTable(), from = Date.parse('2026-08-23T10:00:00Z');
+  const k: Kept = { counters: {} }, feed: string[] = [], down = new Set<string>();
+  for (let hour = from; hour <= Date.parse('2026-08-24T00:00:00Z'); hour += H) {
+    judgeCasey({ rows: rows.filter((r: any) => Date.parse(r.date) <= hour), hour, from, now: hour + H + 15 * 60e3, k, table });
+    feed.push(k.feed!.state);
+    for (const [id, c] of Object.entries(k.counters)) if (c.st && c.st.state !== 'counted') down.add(id);
+  }
+  it('keeps the feed counted through the night its share fell to 5% with eight or nine channels counting', () => {
+    const midnight = rows.filter((r: any) => r.date === '2026-08-23T14:00:00+00:00' && r.dev_label === 'Active');
+    expect(midnight.length).toBeGreaterThanOrEqual(8);
+    expect(feed.every((s) => s === 'counted')).toBe(true);
+  });
+  it('leaves each channel to the counter rule, which steps down only a channel silent through a busy span', () => {
+    for (const id of down) expect(k.counters[id].st!.reason!.code).toMatch(/silent|nobody|stuck/);
   });
 });

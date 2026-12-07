@@ -1,12 +1,14 @@
 """Measures what the rule in shared/movement/quality.ts rests on (workstream Q of docs/ACTIVE_TRAVEL_PLAN.md), and prints every
 figure its comments and docs/active-travel/handoff-quality.md quote:
 
-    python3 -I tools/movement/quality_measure.py .geo/melbourne/counts/dl/tac .geo/melbourne/counts/dl/q/com-pedestrian-hourly-all.csv
+    python3 -I tools/movement/quality_measure.py .geo/melbourne/counts/dl/tac .geo/melbourne/counts/dl/q/com-pedestrian-hourly-all.csv \
+      [.geo/melbourne/counts/dl/casey-pedestrian-streets.json]
 
 The first argument is a folder of the City of Melbourne's count lines' monthly archive files (YYYY-MM.csv.gz, from the
 dataset's archive, archive-au2.peclet.com.au/ods-melbourne/data/transport-activity-counts/downloads); the second the City's
 hourly pedestrian counts (com-pedestrian-hourly: location_id, sensing_date, hourday, pedestriancount) over the years to be
-measured. The usual is the adapters' own: the counts table (shared/movement/melbourne/counts.json), the mean for the kind of
+measured; the third, if given, the City of Casey's street channels' rows over its portal's window (pedestrian/exports/json, the
+fields the adapter asks for). The usual is the adapters' own: the counts table (shared/movement/melbourne/counts.json), the mean for the kind of
 day and hour where six such days lie behind it. A public holiday is compared with a working day, as the adapters compare it
 (they do not know holidays); holidays are named here (tools/movement/holidays.py) only to report them apart.
 
@@ -319,11 +321,85 @@ def pedestrians(path):
     short = sum(g < R['run'] for g in respites)
     print(f'  a counter counting again within a day of a silence, then silent again: {len(respites)} times; '
           f'counting for fewer than {R["run"]:.0f} hours in {short} of them;', sorted(Counter(min(g, 24) for g in respites).items()))
+    few(V, hours, with_usual)
+
+
+def few(V, hours, with_usual):
+    """How often a feed of k counters chosen at random, every one of them counting in the hour, holds less than `low` of its
+    usual by chance: how many counters a feed needs before its share says something of the feed (RULE.feedCounters)."""
+    import random
+    rnd = random.Random(8)
+    us = {s: {t: usual(f'com-pedestrian-hourly:{s}', t) for t in hours} for s in with_usual}
+    for k in (1, 2, 3, 5, 10, 20):
+        judged = low = 0
+        for _ in range(40):
+            pick = rnd.sample(with_usual, k)
+            for t in hours:
+                n = [V.get((x, t)) for x in pick]
+                if any(not v for v in n):
+                    continue
+                u = [us[x][t] for x in pick]
+                if any(v is None for v in u) or sum(u) < R['feedUsual']:
+                    continue
+                judged += 1
+                low += sum(n) / sum(u) < R['low']
+        print(f'  a feed of {k:2} counters at random, every one counting: {judged} hours judged, {low / judged:.4%} under low')
+
+
+# ---- the City of Casey's street channels --------------------------------------------------------------------------------
+
+def casey(path):
+    """Casey's street channels as a feed, hour by hour over the portal's window: how many channels sum into each hour, and how
+    often the feed would have stepped down were it judged by its share, as the count lines and the pedestrian counters are."""
+    by = defaultdict(dict)
+    for r in json.loads(Path(path).read_text()):
+        if r.get('dev_site') not in ('Berwick Village', 'Narre Warren Village', 'Cranbourne High Street'):
+            continue
+        if r.get('dev_label') == 'Active' and r.get('val_calibrated') is not None:
+            t = int(datetime.fromisoformat(r['date']).timestamp() * 1000)
+            by[t][r['dev_netid']] = r['val_calibrated']
+    hours = sorted(by)
+    sizes, judged, fails, zeros = Counter(), 0, 0, 0
+    state, run, downs, down_hours = 'counted', 0, [], 0
+    for t in hours:
+        c = u = n = z = 0
+        for i, v in by[t].items():
+            mu = usual(f'casey-pedestrian-hourly:{i}', t)
+            if mu is None:
+                continue
+            c, u, n, z = c + v, u + mu, n + 1, z + (v == 0)
+        sizes[n] += 1
+        says = 'holds'
+        if u >= R['feedUsual']:
+            judged += 1
+            says = 'fails' if c / u < R['low'] else 'qualifies' if c / u >= R['up'] else 'short'
+            if says == 'fails':
+                fails += 1
+                zeros += z > 0
+        if says == 'fails':
+            if state == 'counted':
+                downs.append(t)
+            state, run = 'down', 0
+        elif state == 'down' and says == 'short':
+            run = 0
+        elif state == 'down' and says == 'qualifies':
+            run += 1
+            if run >= R['run']:
+                state, run = 'counted', 0
+        down_hours += state == 'down'
+    night = sum(0 <= local(t).hour < 7 for t in downs)
+    print(f"Casey's street channels: {len(hours)} hours with a row marked Active, {label(hours[0])} to {label(hours[-1])}; "
+          f'channels with a usual summing into an hour: {sorted(sizes.items())}')
+    print(f'  judged by its share: {judged} hours told; {fails} failing, {zeros} of them with a channel counting nobody; '
+          f'{len(downs)} step-downs, {night} of them between midnight and 7 am, {down_hours} hours down ({down_hours / len(hours):.1%})')
+    print(f'  at most {max(sizes)} channels in an hour: under feedCounters ({R["feedCounters"]:.0f}), so the feed is judged only for want of anything new')
 
 
 if __name__ == '__main__':
-    if len(sys.argv) != 3:
+    if len(sys.argv) not in (3, 4):
         sys.exit(__doc__)
     print('rule:', {k: (int(v) if v == int(v) else v) for k, v in R.items()})
     lines(sys.argv[1])
     pedestrians(sys.argv[2])
+    if len(sys.argv) == 4:
+        casey(sys.argv[3])

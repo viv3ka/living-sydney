@@ -1,7 +1,7 @@
 import { cityDate, cityOffsetMs, defineAdapter, type AdapterContext } from '../../core/adapter.ts';
 import { inBounds, type Entity } from '../../../../shared/model.ts';
 import type { CountSite } from '../../../../shared/movement/shapes.ts';
-import { judgeCounter, judgeFeed, quietHours, shownAs, staleFeed, step, type CounterHour, type FeedHour, type Standing } from '../../../../shared/movement/quality.ts';
+import { judgeCounter, judgeFeed, quietHours, RULE, shownAs, staleFeed, step, type CounterHour, type FeedHour, type Rule, type Standing } from '../../../../shared/movement/quality.ts';
 import { readings } from '../env/_readings.ts';
 import { span } from './melbourne-sensors.ts';
 import { CsvRows, flat, readCsv, yielder } from './_csvrows.ts';
@@ -147,13 +147,14 @@ export function lineHours({ rows, alive, places, table, hour }: Omit<CountLinesI
  *  riding (cyclists and e-scooters) where it has one for riding. Only lines that sent a row in the day up to this hour are
  *  summed: a line silent longer is judged on its own, and does not weigh on the feed. */
 export function feedHour(lines: LineHour[], at: number): FeedHour {
-  let counted = 0, usual = 0;
+  let counted = 0, usual = 0, n = 0;
   for (const l of lines) {
     if (!l.row && !(l.last != null && at - l.last < DAY)) continue;
     if (l.uw != null) { counted += l.walk; usual += l.uw; }
     if (l.ur != null) { counted += l.cycle + l.scoot; usual += l.ur; }
+    if (l.uw != null || l.ur != null) n++;
   }
-  return { at, counted, usual };
+  return { at, counted, usual, n };
 }
 
 const lineLabel = (l: LineHour) => `Count line, ${lineName(l.name)}`;
@@ -190,7 +191,7 @@ export function countLines(input: CountLinesInput): Entity[] {
 }
 
 /** The count lines as a feed, for the Sources panel and the reading. */
-export const LINES = { id: 'com-transport-activity-counts', name: "The City of Melbourne's count lines", rest: 'Each line shows its usual for the hour until three hours running reach 40% of it.' };
+export const LINES = { id: 'com-transport-activity-counts', name: "The City of Melbourne's count lines", rest: 'Each line shows its usual for the hour until three hours running reach 40% of it.', late: 'Each line shows its usual for the hour until the counts come again.' };
 
 /** A line's hour for the judgement: the people it counted in the modes it has a usual for, against that usual. A road line
  *  with a usual for riding only is judged by its riders: cyclists counted 44 an hour five hours running on La Trobe Street
@@ -211,7 +212,7 @@ const usualOf = (table: Map<string, CountSite> | undefined, id: string) => (t: n
  * are counted; otherwise its usual, labelled as the usual, with why and since when. `stale` is the end of the newest hour when
  * the feed has nothing newer than it should (its lines then keep their standings and show their usual).
  */
-export function judgeLines(input: CountLinesInput & { k: Kept; stale?: number }): Entity[] {
+export function judgeLines(input: CountLinesInput & { k: Kept; stale?: number; rule?: Rule }): Entity[] {
   const { hour, now, k } = input, at = hour[0], lines = stepLines(input), out: Entity[] = [];
   for (const l of lines) {
     const c = (k.counters[l.id] ??= {});
@@ -230,14 +231,15 @@ export function judgeLines(input: CountLinesInput & { k: Kept; stale?: number })
   return out;
 }
 
-/** Judge one hour of the count lines and step every standing in `k`, without making entities: what a replay needs. */
-export function stepLines(input: Omit<CountLinesInput, 'now'> & { k: Kept; stale?: number }): LineHour[] {
-  const { hour, k, table } = input, at = hour[0], lines = lineHours(input);
-  k.feed = step(k.feed, input.stale != null ? staleFeed(at, input.stale) : judgeFeed(feedHour(lines, at)));
+/** Judge one hour of the count lines and step every standing in `k`, without making entities: what a replay needs. `rule` is
+ *  the rule's (a test of a fixture that keeps a few of an hour's lines judges them as the feed they stand for). */
+export function stepLines(input: Omit<CountLinesInput, 'now'> & { k: Kept; stale?: number; rule?: Rule }): LineHour[] {
+  const { hour, k, table, rule = RULE } = input, at = hour[0], lines = lineHours(input);
+  k.feed = step(k.feed, input.stale != null ? staleFeed(at, input.stale) : judgeFeed(feedHour(lines, at), rule), rule);
   if (input.stale != null) return lines;
   for (const l of lines) {
     const c = (k.counters[l.id] ??= {}), hours = lineCount(l, at, usualOf(table, l.id), c.hours);
-    c.st = step(c.st, judgeCounter(hours));
+    c.st = step(c.st, judgeCounter(hours, rule), rule);
     // a line with no row yet keeps the hours it had, so that its row landing late finds them
     if (l.row) c.hours = hours;
   }
@@ -365,7 +367,7 @@ function caseyEntity(r: any, t: number, now: number, usual?: Map<string, { mean:
 }
 
 /** Casey's street counters as a feed. */
-export const CASEY_FEED = { id: 'casey-pedestrian-hourly', name: "The City of Casey's street counters", rest: 'Each counter shows its usual for the hour until three hours running reach 40% of it.' };
+export const CASEY_FEED = { id: 'casey-pedestrian-hourly', name: "The City of Casey's street counters", rest: 'Each counter shows its usual for the hour until three hours running reach 40% of it.', late: 'Each counter shows its usual for the hour until the counts come again.' };
 
 /**
  * Judge Casey's street channels on the newest hour `hour` (its start), from their rows over the hours asked for (`rows`, every
@@ -386,13 +388,14 @@ export function judgeCasey({ rows, usual, usualHour, hour, from, now, k, table, 
   }
   const ids = new Set([...by.keys(), ...[...(table?.keys() ?? [])].filter((x) => x.startsWith('casey-pedestrian-hourly:')).map((x) => x.split(':')[1])]);
   const usualAt = (id: string) => (t: number) => tableUsual(table?.get(`casey-pedestrian-hourly:${id}`), t);
-  // the feed: the channels that sent a row marked Active for this hour, against their usual
-  let counted = 0, sum = 0;
+  // the feed: the channels that sent a row marked Active for this hour, against their usual; too few (RULE.feedCounters) to be
+  // judged by their share, so it steps down only when the portal has nothing new
+  let counted = 0, sum = 0, n = 0;
   for (const id of ids) {
     const u = usualAt(id)(hour), r = by.get(id)?.get(hour); if (u == null || r?.dev_label !== 'Active') continue;
-    sum += u; counted += num(r.val_calibrated);
+    sum += u; counted += num(r.val_calibrated); n++;
   }
-  k.feed = step(k.feed, stale !== undefined ? staleFeed(hour, stale ?? undefined) : judgeFeed({ at: hour, counted, usual: sum }));
+  k.feed = step(k.feed, stale !== undefined ? staleFeed(hour, stale ?? undefined) : judgeFeed({ at: hour, counted, usual: sum, n }));
   const out: Entity[] = [];
   for (const id of ids) {
     const last = newest.get(id); if (last?.dev_label === 'Deactivated') continue;
@@ -435,7 +438,7 @@ export const caseyLastActive = (rows: any[]) => new Map((rows ?? []).map((r) => 
  * for a server starting without its store, the past from the archive, replayed (tools/movement/quality_cold.ts measures this
  * under production's heap).
  */
-export async function pollLines(ctx: AdapterContext, now: number): Promise<void> {
+export async function pollLines(ctx: AdapterContext, now: number, rule: Rule = RULE): Promise<void> {
   const today = cityDate(now), k = kept(ctx), table = countsTable();
   // the portal answers max() over this dataset once per row, so the newest hour is asked for by order
   const top = await ctx.json(q(`${TAC}/records`, { select: 'datetime', order_by: 'datetime desc', limit: '1' }), { timeoutMs: 30000 });
@@ -458,8 +461,8 @@ export async function pollLines(ctx: AdapterContext, now: number): Promise<void>
     ctx.json(q(`${TAC}/exports/json`, { select: 'countlineid,countlinename,datetime,classcounts_pedestrian,classcounts_cyclist,classcounts_escooter', where: `datetime = date'${iso(at)}'` }), { timeoutMs: 60000 }),
     ctx.json(q(`${TAC}/exports/json`, { select: 'countlineid,max(datetime) as last', where: `datetime >= date'${iso(at - 8 * DAY)}' and datetime < date'${iso(at)}'`, group_by: 'countlineid' }), { timeoutMs: 60000 }),
   ]);
-  const list = judgeLines({ rows, alive, places: lineDay.places, table, hour: [at, at + HOUR], now, k, stale: stale ? (Number.isFinite(newest) ? newest + HOUR : due) : undefined });
-  ctx.note?.(feedNote(k.feed, now, LINES.rest));
+  const list = judgeLines({ rows, alive, places: lineDay.places, table, hour: [at, at + HOUR], now, k, rule, stale: stale ? (Number.isFinite(newest) ? newest + HOUR : due) : undefined });
+  ctx.note?.(feedNote(k.feed, now, LINES));
   keep(ctx, k);
   ctx.setEntities(list);
 }
@@ -506,7 +509,7 @@ export default defineAdapter([
         rows: stale ? rows.filter((r) => Date.parse(r.date) <= hour) : rows, usual: caseyBase.usual, usualHour: caseyBase.hour, hour, from, now, k, table: countsTable(), lastActive: caseyLast.last,
         ...(stale ? { stale: Number.isFinite(newest) ? newest + HOUR : null } : {}),
       });
-      ctx.note?.(feedNote(k.feed, now, CASEY_FEED.rest));
+      ctx.note?.(feedNote(k.feed, now, CASEY_FEED));
       keep(ctx, k);
       ctx.setEntities(list);
     },
