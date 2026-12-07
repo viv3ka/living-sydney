@@ -856,3 +856,223 @@ These are the same as in the second round, measured at `7c98bf8`. `quality_repla
   and the pedestrian counters only.
 - **Not covered by the moves.** Rows that land more than an hour after their hour, past the look at the hour before,
   are judged as they stand then. For the pedestrian counters the tests show this holds with counters 70 minutes behind.
+
+## The fourth review of 8 December
+
+The fourth review of `913a0e3` found the server safe and the real fall caught, and four things to mend before the deploy.
+One principle covers the first three, as the orchestrating session put it: an answer that cannot be right is a failed
+poll. Nothing is judged from it and nothing is shown from it; the list a visitor has stays as it was; `staleFeed` deals
+with a portal that goes on failing. Where a mend could remove a path instead of adding a state, it does.
+
+Each mend is its own commit, with tests that fail on the code before it. The rule tests came first (`1c063de`), red where
+findings 1 and 2 said they would be.
+
+At the end (`3967ec6`): `npm run typecheck` is clean; `npm test` passes 391 with 100 skipped; `CITY=melbourne npm test`
+passes 563 with 46 skipped. The reviewer's scripts for findings 1 to 4, run against this worktree at `3967ec6`, give what
+they should (below, under each finding).
+
+### 5. The rule tests read the visitor's list (`1c063de`)
+
+The poll-driven tests in `tests/quality-portal.test.ts` now keep the visitor's list and the Sources note across a poll
+that fails, as the runtime does, and allow a failure only where an answer came back empty (or where a test says so).
+
+- **Rules 3 and 4 read the list.** A feed whose every hour is sound and published is shown counted at every poll, late
+  included; a feed back from an outage is shown counted by its first whole sound hour.
+- **Rule 6 reads the list.** Counters the list shows down on their own count beside those the store has down.
+- **Two new rules.** A fallen feed is shown impaired; a counted feed shows every count the portal holds for the hour shown.
+- **The worlds.** The pedestrian world can cut its sums to a share for a span (rows going from an hour already seen
+  whole), and says what its table holds at a time.
+
+The review's two mutants now fail: the count lines never stepped down (a fallen feed not shown impaired), and no
+pedestrian count ever shown while the feed is counted (counts held but not shown, 577 polls). At `1c063de` three tests
+failed, as findings 1 and 2 said: under every 37th request answered empty the count lines were shown missing in 9 polls
+and Casey's channels in 10, and the pedestrian counters showed none of the counts held in 48 polls.
+
+### 1. A look set aside as the portal failing was still shown (`c3f9bea`, `3967ec6`)
+
+**Changed.** Where a look at the hour shown holds less than the look before it (`fewer`), each judge throws (`Unsound`),
+and the poll fails. Nothing is judged from it, and the list stays as it was. The paths that judged nothing but showed the
+look anyway are gone.
+
+**The look again at the hour before is set aside, not failed.** Once a newer hour has come, the hour before is looked at
+again, whole. Where that look holds less, it is set aside: it judges nothing, and its list is never shown, because only the
+newest hour's list is. Failing the poll on it would hold every poll until that hour left the window (the pedestrian
+table's sixteen hours, the count lines' day) were the portal to have rewritten the hour for good. The hour shown moves on
+within the hour, or the feed goes stale, so a failing look at it holds the list no longer than that.
+
+**Tested.** Every sum of the pedestrian table at 30% and at 8% of what it holds for half an hour, the hour shown read
+whole before: six failed polls, the list as it was, and no count shown under half the hour's (before: 594 and 588
+counter-polls under half). The count lines' and Casey's hour shown answered with a third of its rows for half an hour:
+two failed polls each, and every count held shown.
+
+The reviewer's `odd-rows` G2c, every sum of the pedestrian table at 30% and at 8% for half an hour: six failed polls
+each, and no count shown under half of what was counted (before: 582 counter-polls in six polls). `rounds` B gives the
+same (before: 582 counter-polls shown wrong). G2b, all but 8% of an hour's line rows gone: two failed polls, and a count
+shown at every poll (before: no count shown in two polls).
+
+**A row answered twice is one line's (`3967ec6`).** The same script, run on the words' commit, showed what this mend
+cost the count lines: they measured a look by its rows, so in G1b, every row answered twice on an hour's first looks and
+once after, 41 of 56 polls failed, though every answer held every line's count. A look at the count lines now holds the
+lines that sent a row; a row gone still fails the poll. G1b fails none. Casey's look already held channels. A test in
+`tests/quality-portal.test.ts` drives G1b; on the code before, its first look again at an hour failed the poll.
+
+### 2. One empty answer left a sound feed missing for up to an hour (`c08461a`)
+
+**Changed, at both ends.**
+
+- **An empty answer fails the poll.** An empty answer to the newest-count request, to the hour's sum, or to Casey's two
+  days, from a portal that holds years of counts, cannot be right. The poll fails and the list stays as it was, as before
+  round 2. This reverses round 2's `3456f0d` for its first ten minutes.
+- **Ten minutes of them is the feed gone quiet.** The adapter keeps when the empty answers began (`empty` in its store,
+  read by `sound()`). Once they have gone on for ten minutes (`EMPTY_FOR`), the poll takes round 2's path: every counter
+  the counts table knows shows its usual, and the feed is missing since its newest count. A table two hours behind (the
+  pedestrian counters) or three (the count lines, Casey) is stale at once, as before.
+- **A late feed steps up at its first sound look, whichever hour that look is of.** After a short spell, the first look
+  is often at the hour it judged before going quiet, which `step` had refused as judged already.
+
+**After how many failed polls the nightly emptying shows every counter on its usual.**
+
+| Polled | Pedestrian counters (every 5 minutes) | Count lines and Casey (every 15 minutes) |
+|---|---|---|
+| At the interval alone | the third poll, 10 minutes in | the second poll, 15 minutes in |
+| With the runtime's retries after a failure (2, 4, 8 minutes, each ±20%) | the fourth poll, 11 to 17 minutes in | the fourth poll, 11 to 17 minutes in |
+
+Until then the map keeps the counts it had, all of them read whole before the table emptied. The runtime's own
+`staleAfterMs` (90 minutes for the pedestrian counters, 4 hours for the others) comes long after.
+
+**What a visitor sees through the morning of 8 December**, played on the July fixture (test "II.2 … a server running"):
+
+| Time | The pedestrian counters' panels | The Sources panel |
+|---|---|---|
+| Before 1:58 am | Counted: over 80 counters show their counts. | Nothing. |
+| 2 am, the first empty answer | The poll fails; the counts stay on show as they were. | Nothing. |
+| 2:16 and 2:30, ten minutes and more of empty answers | No counter shows a count. Every counter the counts table knows shows its usual: "The usual for this hour, the mean of N Sundays. The City of Melbourne's pedestrian counters have been missing since 1:05 am." | "Missing since 1:05 am. Each counter shows its usual for the hour until the counts come again." |
+| 2:43 am, the table back | Counted at once, over 80 counters with counts. | Nothing. |
+
+A server started cold while the table is empty shows nothing for ten minutes, then every counter on its usual, "Missing."
+
+**Tested.**
+
+- One empty answer to the newest-count request at each poll of an hour in turn, for each adapter: that poll fails, the
+  list is as it was, the feed is shown counted.
+- The portal answering every request empty for 45 minutes, for each adapter, polled at its interval and with the
+  runtime's retries, with a restart inside the ten minutes: the polls fail for ten minutes, then every counter shows its
+  usual and the feed is missing, and the first poll after is counted with counts shown.
+- Half an hour empty, the hour shown the same before and after (lines, pedestrian counters): missing after ten minutes,
+  counted at the first poll after.
+- `step` on a late feed and an older sound hour (`tests/quality.test.ts`).
+- Ten older tests that asserted round 2's rule (late at the first empty answer) now assert this one.
+
+The reviewer's `empty-once`, one empty answer to each adapter's newest-count request at 1:02, 1:22 and 1:47 pm: that
+poll fails, and the feed is counted throughout (before: the pedestrian counters not counted for 15 to 50 minutes, the
+count lines and Casey for 15 to 30). `empty-37`, every 37th request answered empty: the feed never late, and a count
+shown at every poll, for each adapter (before: the count lines late in 9 polls and Casey in 10; no count shown in 15, 48
+and 10 polls). `rounds` A: one failed poll each, the feed counted throughout (before: not counted in 6 polls and in 3).
+In `odd-rows` G3b, every pedestrian counter's newest minute dated an hour ahead for an hour, the hour's sum answers empty:
+two polls fail, then the feed is missing for ten (before: missing for twelve, from the first). In `late-dead`, the
+pedestrian table back after its minutes were lost answers the hour's sum empty twice, and those two polls fail; the feed
+was missing already, and is counted again when it was in round 3.
+
+### 3. An empty answer to the lines alive stepped sound lines down (`5146aba`)
+
+**Changed.** Where the lines-alive answer is empty and the store holds a line's count from the days it asked over, the
+answer cannot be right: the poll fails, as with an empty hour, and ten minutes of it is the feed gone quiet.
+
+**Tested.** A new move, `nobody`, lets a line count nobody, and send no row, in an hour. With the quiet lines (a usual
+under 10 people) counting nobody from 1 to 6 am, as many do on a real night, the lines-alive answer was emptied once at
+each poll from 2 to 7 am in turn. Before the mend, 12 to 64 sound lines stepped down silent at each poll that looked
+again at the hour before. Now that poll fails, the list is as it was, and no line steps down. The feed falling to 5%, its
+first look in part, and the lines alive empty at the first poll that holds the fallen hour: before, two lines were shown
+as counted on an hour whose whole look fails; now none.
+
+The reviewer's `alive-empty` A, the real archive with the lines-alive answer emptied at 5:22 am and at 3:22 pm on 10
+November: no line steps down (before: 53, not back within 14 hours, and 2). B, the fall to 8% with the lines alive empty
+at its first look: that poll fails, and no line is shown as a count on the fallen hour (before: 5). `alive-empty2`: 72
+line-polls down in all, as with no empty answer (before: 976).
+
+### 4. Words (`b3bc630`)
+
+| The review found | Now |
+|---|---|
+| Two sinces that disagree: "Missing since 2 pm on 16 November: no count since at least 4 pm on 16 November, a span that usually sees about 1,414 people." | "Missing: no count since 2 pm on 16 November." A standing down already that fails again, with no hour counted between, keeps its spell's start (`still`) where the newer look sees less of the spell. The people a span usually sees are named within sixteen hours of its start, the pedestrian table's reach, not a day: past it the span is seen in part, and its people are not known whole though its start is (before, sixteen hours on, the number fell to about half). |
+| "Impaired since 2 pm on 16 November: only zeros since at least 3 pm on 16 November." (Casey) | "Impaired: only zeros since at least 2 pm on 16 November." |
+| "Impaired since 5 am: 444 counted in each of 8 hours since 6 am." | "Impaired: 444 counted in each of 9 hours since 5 am." |
+| Casey two days in: "Missing since 2 pm: no count since 1 pm", an hour early | A channel whose last row marked Active is the hour before the hours asked for counted in that hour; its silence begins at the first of them, and is not "at least". |
+| "This hour's counts are still coming in." | "The counts for this hour so far are too few to show." What the look holds, not what will happen. |
+| Casey's "Missing: no count for this hour yet." beside "No count for this hour." | "No count for this hour." for all three. A counted Casey channel with no row and no usual for the hour leaves the map, as a line or a pedestrian counter does. |
+| "The usual for this hour is unknown. Missing: no count for this hour yet." | A counter with no usual for the hour shows its words alone. |
+| "Impaired since 12 pm: the hour from 3 pm held 22% of the usual count. Each line shows its usual for the hour until the counts come again." | A feed only late whose hour back falls short is impaired from that hour, and its note says what steps it up: "Impaired: the hour from 3 pm held 22% of the usual count. Each line shows its usual for the hour until an hour in which the lines together count 40% of their usual." It stays late, as before: such an hour may hold only what came after a portal's gap. |
+| "until three hours running reach 40% of it" | "until the lines (the counters) together count 40% of their usual three hours running". Casey's feed is never judged by its share, so its note has the late feed's words only. |
+| The count lines' Status ends without a full stop | It ends with one. (A Status of one clause, as Casey's and the pedestrian counters' are, ends without one across the site.) |
+| A failed poll's message, which the Sources panel shows after "stale:": "pedestrian counts: the table answered empty, 0 min after the first empty answer" | "pedestrian counts: the table answered empty", then "… answered empty again, 5 minutes after the first time". |
+| `registry/melbourne/roads.json` | No file or workstream named; the pedestrian record says what a minute with no row is, how a failed poll and a quiet table show, and how a long silence is dated; no "(not verified)" after a claim. |
+
+**Tested.** Seven tests in `tests/quality.test.ts` ("the fourth review of 8 December, finding 4") and the span's sixteen
+hours, Casey's counted channel with no row, the count lines' Status, and a fifth of the pedestrian counters silent from
+2 pm for a day, driven through `poll`: one since throughout, and the people named exact while they are named (before:
+from sixteen hours on the reason's since slid past the standing's, and the number fell to about half).
+
+The reviewer's `strings`, every sentence the three feeds give through sound, fallen, late, recovering, dead and empty
+portals: each reads as the table's right-hand column says, and none says "still", "yet" or "unknown" or names two sinces
+for one spell. Its `late-dead`, a portal away three hours with 70% of the lines or counters dead from its start, gives the
+late feed's short hour back: "Impaired: the hour from 3 pm held 22% of the usual count. Each line shows its usual for the
+hour until an hour in which the lines together count 40% of their usual." Every time it gives for a feed counted again
+is round 3's.
+
+**Two mends the rule tests turned back.**
+
+- *Dating a pedestrian counter's silence from its last count kept*, once the table no longer holds it, would have named
+  the span's people exactly for a day. But a portal outage whose minutes are lost then counts as the counter's silence:
+  the counters stepped down after the pedestrian table came back from 3 to 960 hours away. Reverted; the people are named
+  within sixteen hours instead.
+- *Making a late feed's short hour back impaired and not late* would have removed a state. But the first whole hour after
+  an outage whose minutes are lost holds only what came after it (31% in the tests), and the feed then stayed impaired
+  for three hours for a gap the portal made. Kept late, with its own sentence.
+
+### What a day's log of each pedestrian poll would need
+
+The orchestrating session means to decide on second looks for the pedestrian counters from a day's log of each poll. To
+tell how the per-minute table fills an hour, each line of the log would hold:
+
+- the time of the poll, and how long each request took;
+- each answer's kind: a list, an empty list, a body that is not a list, an error and its status;
+- the newest minute by counter (the `max(sensing_datetime)` answer, whole);
+- the hour's sum and its number of minutes by counter, for the hour judged and for the hour before it, and the
+  quarter-hour's sum;
+- which hour was judged, the feed's standing after, and whether the poll failed.
+
+At one poll every five minutes and 99 counters that is about 288 lines a day, a megabyte or two as JSON lines. It would
+show how far behind each counter's minutes run and whether they land in order, whether an hour's sum ever falls between
+two looks (rows going), when the table drains and for how long, and how often an answer is empty. Nothing in this round
+writes it.
+
+### Measured under production's limits
+
+`tools/movement/quality_cold.ts` was run three times per scenario on node 22.23.1 at `3967ec6`, with
+`NODE_OPTIONS='--max-old-space-size=640 --expose-gc'`. V8 reports a limit of 721 MB.
+
+| Scenario | Heap added at peak | Longest block | Time | Kept |
+|---|---|---|---|---|
+| Cold in December | 16 to 17 MB | 30 to 33 ms | 1.1 to 1.2 s | 80 KB |
+| Cold in October | 17 to 19 MB | 26 to 28 ms | 2.1 to 2.2 s | 97 KB |
+| Daily read of places | 9 MB | 5 to 6 ms | 0.4 s | 27 KB |
+
+These are within two megabytes and three milliseconds of round 3. `quality_replay.ts` gives what it gave then: the fall
+impaired from 2 pm on 18 November and not stepped up since, the feed never down before it, February missing from 11 pm on
+21 February and counted again at 9 am on 23 February, and before the fall 1,646 silent, 3 stuck and 88 nobody step-downs
+by line, with 1,716 step-ups.
+
+### Where I differ, or answer
+
+- **Beyond the words.** Finding 4 changed what is shown in two places, each to make the words true rather than to say
+  more: a counted Casey channel with no row and no usual for the hour leaves the map, and the people a silent span usually
+  sees are named for sixteen hours, not a day. `still` changes no standing's state, only its reason.
+- **Minutes loaded twice.** In the reviewer's `odd-rows` G1c the pedestrian table's sums are doubled from 2 pm to 3 pm,
+  then right. The right look holds less, so the seven polls from 3:02 fail and the doubled counts stay on show until
+  3:37, when the hour from 2 pm is shown. In round 3 the right counts were shown from 3:02, by finding 1's fault. Summed,
+  minutes loaded twice look like rows going; the number of minutes each counter holds tells them apart, and the day's log
+  above would show whether either happens.
+- **One number for three portals.** `EMPTY_FOR` is ten minutes for each. The pedestrian table's nightly emptying of 45
+  minutes is the only real one measured.
+- **Not this round, as asked:** the quarter-hour (finding 7), a counter running behind the rest (4), what "whole" means
+  for the count lines (5), a first look in part (6), Casey's three-hour window, and the clock changes.
