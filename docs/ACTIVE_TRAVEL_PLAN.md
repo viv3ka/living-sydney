@@ -1266,6 +1266,22 @@ Sources note. What has been done toward it, in order:
   97 pedestrian counters counted, 200 count lines on their usual and impaired, Casey's 2 counted and 5 on their
   usual, no error in the log; a counted counter's panel, a count line's panel and the Sources panel seen in a
   browser.
+- **Deployed** (8 December 2026, 9:06 am), after the morning's recording of the live site ended at 9:05. `sydney`
+  had gained one more commit (c1b9f24, the deploy script restarting a service whose city it has just sent, and
+  documents); the plan branch at 7d2c78e was merged into it in the main checkout as b4f41e3, a tree that differs
+  from the tested one only in that script and in documents, and `deploy/push.sh living-sydney caddy` sent it. No
+  city was sent: the server held both pins. Not pushed to GitHub. Before: live Melbourne had 97 pedestrian
+  counters counted and no count line; its container stood at 302 MB and Sydney's at 288 MB. After: both services
+  healthy; **Melbourne's 97 pedestrian counters counted, the 200 count lines each on its usual and the feed
+  impaired since 2 pm on 18 November, Casey's 2 counted and 5 on their usual, 33 seconds after the start**;
+  Melbourne's container 182 MB at 23 seconds, 226 MB at 33 seconds, 255 MB at a minute and a half, with nothing
+  but information in its log; every Transport Victoria feed ok. Seen in a browser on the live site: the map with
+  its counters' marks, a pedestrian counter's panel, and the Sources panel ("44 live (1 with data impaired or
+  missing), 0 failing"), with no error in the console. In Sydney the restart's first second of requests drew HTTP
+  401 from Transport for NSW on two of them: the buses came back at their retry, and the light rail's timetable
+  download, which a failure holds off for ten minutes (`_tfnsw.ts`, as it has since the adapter was written), was
+  due again at 9:17. That is the restart and the shared key, not this change: no file of the Transport for NSW
+  adapters is in the merge.
 - **Second looks, to be decided after the deploy.** The reviewer counts 362 distinct standings with second looks
   at an hour against 28 with whole hours only, and each of four rounds has found its faults there. Intended:
   whole hours only for the count lines and Casey, which are hourly feeds already more than an hour behind; for
