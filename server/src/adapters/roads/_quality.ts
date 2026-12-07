@@ -5,7 +5,7 @@ import { ROOT } from '../../core/paths.ts';
 import type { Entity } from '../../../../shared/model.ts';
 import type { CountSite, CountsFile } from '../../../../shared/movement/shapes.ts';
 import { readings } from '../env/_readings.ts';
-import { RULE, standingWords, type CounterHour, type CounterQuality, type Quality, type Standing } from '../../../../shared/movement/quality.ts';
+import { RULE, standingWords, type CounterHour, type CounterQuality, type Quality, type Reason, type Standing } from '../../../../shared/movement/quality.ts';
 
 /**
  * What the three count adapters share in falling back and stepping up (workstream Q of docs/ACTIVE_TRAVEL_PLAN.md): the usual
@@ -81,15 +81,28 @@ export function kept(ctx: Pick<AdapterContext, 'cacheGet'>, now = Date.now()): K
   try { return sound(ctx.cacheGet?.('quality'), now); } catch { /* a store that cannot be read keeps nothing */ }
   return { counters: {} };
 }
-const QUALITY = new Set(['counted', 'impaired', 'missing']), REASONS = new Set(['silent', 'nobody', 'stuck', 'low', 'short', 'none', 'stale']);
+const QUALITY = new Set(['counted', 'impaired', 'missing']);
 const num = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
+/** A reason as kept, with the numbers its words need, or undefined (`standingWords` would throw on one without them). */
+function reason(r: any): Reason | undefined {
+  if (!r || typeof r !== 'object') return undefined;
+  switch (r.code) {
+    case 'silent': case 'nobody': return num(r.since) && num(r.expected) ? { code: r.code, since: r.since, expected: r.expected, ...(r.atLeast === true ? { atLeast: true } : {}) } : undefined;
+    case 'stuck': return num(r.since) && num(r.value) && num(r.hours) ? { code: 'stuck', since: r.since, value: r.value, hours: r.hours } : undefined;
+    case 'low': case 'short': return num(r.at) && num(r.share) ? { code: r.code, at: r.at, share: r.share } : undefined;
+    case 'none': return num(r.at) ? { code: 'none', at: r.at } : undefined;
+    case 'stale': return r.since == null || num(r.since) ? { code: 'stale', ...(num(r.since) ? { since: r.since } : {}) } : undefined;
+    default: return undefined;
+  }
+}
 /** A standing as kept, or undefined when it is not one; an `at` past `now` (a row dated in the future) is forgotten, so that the
  *  hours that come after are judged. */
 function standing(x: any, now: number, deep = true): Standing | undefined {
   if (!x || typeof x !== 'object' || !QUALITY.has(x.state)) return undefined;
   const s: Standing = { state: x.state, run: num(x.run) && x.run >= 0 ? Math.floor(x.run) : 0 };
   if (num(x.since)) s.since = x.since;
-  if (x.reason && typeof x.reason === 'object' && REASONS.has(x.reason.code)) s.reason = x.reason;
+  // a reason without the numbers it needs is no reason, and its standing starts afresh
+  if (x.reason != null) { const r = reason(x.reason); if (!r) return undefined; s.reason = r; }
   if (s.state !== 'counted' && !s.reason) return undefined;
   if (num(x.at) && x.at <= now + HOUR) s.at = x.at;
   if (x.late === true) s.late = true;

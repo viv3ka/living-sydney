@@ -544,3 +544,26 @@ describe('8. the lower findings', () => {
     expect(a.seen.notes[0]).toBe(`Missing: nothing since 4 pm. ${LINES.late}`);
   });
 });
+
+// The second review of 8 December (docs/active-travel/handoff-quality.md, "The second review of 8 December")
+
+describe('II.4. a stored reason without its numbers starts its standing afresh', () => {
+  const now = Date.parse('2026-12-07T10:12:00Z');
+  it('drops a standing whose reason lacks what its words need, so that no poll throws on it', () => {
+    const k = sound({ feed: { state: 'impaired', since: now - 9 * H, run: 0, reason: { code: 'low' } }, counters: {
+      a: { st: { state: 'missing', since: now - 5 * H, run: 0, reason: { code: 'silent', expected: 400 } } },
+      b: { st: { state: 'impaired', since: now - 5 * H, run: 0, reason: { code: 'stuck', since: now - 5 * H, hours: 5 } } },
+      c: { st: { state: 'impaired', since: now - 5 * H, run: 0, reason: { code: 'stuck', since: now - 5 * H, value: 44, hours: 5 } } },
+      d: { st: { state: 'missing', since: now - 5 * H, run: 0, reason: { code: 'stale', since: 'yesterday' } } },
+      e: { st: { state: 'missing', run: 0, reason: { code: 'stale' } } },
+    } }, now);
+    expect(k.feed).toBeUndefined();
+    expect(k.counters.a.st).toBeUndefined();
+    expect(k.counters.b.st).toBeUndefined();
+    expect(k.counters.d.st).toBeUndefined();
+    expect(standingWords(k.counters.c.st, now)).toBe('Impaired: 44 counted in each of 5 hours since 4:12 pm.');
+    expect(standingWords(k.counters.e.st, now)).toBe('Missing: nothing new.');
+    // what was dropped is judged afresh, as a counter first seen
+    expect(step(k.counters.a.st, { at: now, says: 'qualifies' })).toMatchObject({ state: 'counted' });
+  });
+});
