@@ -1114,7 +1114,7 @@
       "at": "2026-12-07",
       "result": "Metadata HTTP 200; ZIP HTTP 200, 17.0 MB, unpacking to an 844 MB attribute table"
     },
-    "limitations": "Old, volunteer and skewed to keen commuters. 500 m cells, not GPS points. The address on the TfNSW page (citydata.be.unsw.edu.au) has an expired certificate and redirects; the GeoServer answered 502.",
+    "limitations": "The licence, as read on 7 December 2026: UNSW's catalogue (https://citydata.ada.unsw.edu.au/api/3/action/package_search?q=riderlog&rows=30, HTTP 200, 19 datasets) gives license_id cc-by, 'Creative Commons Attribution', on all eleven RiderLog ride datasets, Sydney's and Melbourne's years among them; the eight 500 m grid files carry no licence field, so they are not taken (the rides' Cell_ID places them). Research Data Australia holds one RiderLog record, 'Rider Log GPS', owned by Transport for NSW through data.nsw.gov.au and marked 'Open Licence'; no record there is marked non-commercial. Rider id, year of birth, age and sex are in every row: never read or kept; aggregate to cell-to-cell flows. Old, volunteer and skewed to keen commuters. 500 m cells, not GPS points. The address on the TfNSW page (citydata.be.unsw.edu.au) has an expired certificate and redirects; the GeoServer answered 502.",
     "replaces": [],
     "match": "new",
     "adapterWork": "Build-time: route-choice prior for cyclists (which corridors riders favoured) and start-hour profile by purpose; basis observed (historical sample)"

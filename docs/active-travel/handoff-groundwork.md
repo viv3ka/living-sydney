@@ -308,3 +308,15 @@ here too. Sydney's research did not look into it. I left it as researched.
 passed and 2 skipped, 246 passed and 46 skipped. The bake's Python tests pass under its venv (one skipped, as before) and
 `test_ptile.py` under the system's python3. The validator passes every good sample and `parameters.json`, and exits 1 on
 a bad one. The baked-city tests still could not run here, for the same reason as before.
+
+### RiderLog, last
+
+The orchestrating session read the sources itself. UNSW's catalogue gives CC BY (`license_id cc-by`) on all eleven RiderLog
+ride datasets. Research Data Australia's one RiderLog record, owned by Transport for NSW, is marked "Open Licence". The
+CC BY-NC report could not be found. So `riderlog-melbourne` is verified again, its licence as the catalogue states it, and
+both it and `riderlog-sydney-2010-2013` carry those two findings in their limitations. Both keep the rule that rider id,
+year of birth, age and sex are never read or kept.
+
+One point follows from the rule on unlicensed data, and it is mine: the eight 500 m grid files carry no licence field, so
+both records say they are not taken (the rides' own `Cell_ID` places them), and Melbourne's endpoint marks its grid file
+so. `strava-heatmap` stays rejected in both cities. Typecheck and both cities' tests pass again.

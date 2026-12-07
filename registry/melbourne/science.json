@@ -595,7 +595,7 @@
     "provider": "UNSW City Futures Research Centre (data from Bicycle Network's RiderLog app)",
     "category": "crowdsourced",
     "docs": "https://citydata.ada.unsw.edu.au/dataset/greatermelbourne_vic_riderlogpublic_2013",
-    "endpoint": "https://citydata.ada.unsw.edu.au/downloads/shapefiles/greatermelbourne_vic_riderlogpublic_2013.zip (and _2010, _2011, _2012); grid https://citydata.ada.unsw.edu.au/downloads/documents/Grid500m_GreaterMelbourne_VIC_RiderLog-Public.zip",
+    "endpoint": "https://citydata.ada.unsw.edu.au/downloads/shapefiles/greatermelbourne_vic_riderlogpublic_2013.zip (and _2010, _2011, _2012); grid https://citydata.ada.unsw.edu.au/downloads/documents/Grid500m_GreaterMelbourne_VIC_RiderLog-Public.zip (no licence field: not taken)",
     "dataType": "Zipped point shapefile, one point per 500 m cell a ride passed: RouteId, RiderID, RidePurpos, Distance, Duration, AvSpeed, TopSpeed, SA1_start, SA1_end, Gender, YOB, Age, startyear, startmonth, startdate, startday, starthour, startmin, Cell_SA1, Cell_SA2, Cell_ID",
     "coverage": "Greater Melbourne. 2013: 440,055 points, 426,430 in the box over 6,064 cells; 12,986 rides by 653 riders",
     "auth": "none",
@@ -603,17 +603,17 @@
     "rateLimit": "none stated",
     "updateFrequency": "none (collection ended 2013)",
     "observedLatency": null,
-    "license": "CC BY, version unstated (each dataset page: 'Creative Commons Attribution', license_id cc-by). A search result reports the national collection's Research Data Australia record as CC BY-NC 4.0 (not read): the two disagree",
+    "license": "CC BY, version unstated (UNSW's catalogue: license_id cc-by, 'Creative Commons Attribution', on each RiderLog ride dataset); attribute UNSW City Futures Research Centre",
     "class": "historical",
-    "status": "restricted",
+    "status": "verified",
     "tested": {
       "at": "2026-12-07",
       "result": "CKAN search HTTP 200 (19 datasets). 2013 zip HTTP 200, 18,270,549 bytes; shapefile read. HEAD for 2010, 2011, 2012: 20, 46 and 33 MB. The old host citydata.be.unsw.edu.au fails certificate verification."
     },
-    "limitations": "Restricted on 7 December 2026: the project takes no unlicensed data. Its dataset pages say CC BY and the national collection's record is reported as CC BY-NC: out until that is settled. Licence to be settled before use. Rider id, year of birth and sex in every row: aggregate to cell-to-cell flows and keep none of them. Volunteers with an app, 2010-2013: a biased sample from before most protected lanes. No 2014 file for Melbourne.",
+    "limitations": "The licence, as read on 7 December 2026: UNSW's catalogue (https://citydata.ada.unsw.edu.au/api/3/action/package_search?q=riderlog&rows=30, HTTP 200, 19 datasets) gives license_id cc-by, 'Creative Commons Attribution', on all eleven RiderLog ride datasets, Sydney's and Melbourne's years among them; the eight 500 m grid files carry no licence field, so they are not taken (the rides' Cell_ID places them). Research Data Australia holds one RiderLog record, 'Rider Log GPS', owned by Transport for NSW through data.nsw.gov.au and marked 'Open Licence'; no record there is marked non-commercial. A report of a CC BY-NC record could not be found, so the record is verified again, as Sydney's is; it was restricted for some hours on 7 December over that report. Rider id, year of birth, age and sex are in every row: never read or kept; aggregate to cell-to-cell flows. Volunteers with an app, 2010-2013: a biased sample from before most protected lanes. No 2014 file for Melbourne.",
     "replaces": [],
     "match": "new",
-    "adapterWork": "Bake, if the licence holds: relative route choice across the box (flows between 500 m cells by hour and purpose) to weight the cycling graph where no counter stands."
+    "adapterWork": "Bake: relative route choice across the box (flows between 500 m cells by hour and purpose) to weight the cycling graph where no counter stands."
   },
   {
     "id": "strava-metro",
