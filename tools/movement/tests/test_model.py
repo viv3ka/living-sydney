@@ -474,6 +474,24 @@ class Junctions(unittest.TestCase):
                          ntype=np.zeros(8, np.uint8), version='t', box=None))
         self.assertEqual(self.matched(net, 12.0), [23, 24])
 
+    def test_a_riding_line_past_the_end_of_its_path_keeps_the_path(self):
+        """A riding count line 2 m past the end of its path, where the path meets two others at a T: no line parallel to
+        the path passes the point, and a site matched alone then takes its nearest piece; a line of a street's cross-section
+        took nothing. On N's second bakes no section's links change by it: another line of the same section held the piece."""
+        nx = np.array([0.0, 10, 10, 10]); ny = np.array([0.0, 0, 10, -10])
+        a = np.array([0, 1, 1, 2, 3]); b = np.array([1, 2, 3, 0, 0]); ids = np.array([31, 32, 33, 34, 35]); L = len(a)
+        d = np.zeros((L, 8), np.uint8); d[:, 0] = N.K['path']; d[:, 1] = N.WALK | N.RIDE | N.SEALED
+        net = N.Net(dict(a=a, b=b, length=np.hypot(nx[b] - nx[a], ny[b] - ny[a]).astype(np.float32), d=d, nkey=np.arange(4), nx=nx, ny=ny, id=ids,
+                         tx=np.zeros(L, int), ty=np.zeros(L, int), idx=np.arange(L), mid=np.column_stack([(nx[a] + nx[b]) / 2, (ny[a] + ny[b]) / 2]),
+                         vs=np.arange(0, 2 * L + 1, 2), vx=np.column_stack([nx[a], nx[b]]).ravel(), vy=np.column_stack([ny[a], ny[b]]).ravel(),
+                         ntype=np.zeros(4, np.uint8), version='t', box=None))
+        from modellib import counts as Cn
+        s = Cn.Site.__new__(Cn.Site)
+        s.__dict__.update(id='t:2', src='com-transport-activity-counts', mode='ride', name='Edge, path', lon=12.0, lat=0.0, on='path',
+                          period=None, days=[1, 0, 0], links=[], dist=np.inf, wd=np.ones(24), sa=np.ones(24), su=np.ones(24))
+        out = Cn.match(net, [s], type('G', (), {'fwd': staticmethod(lambda lon, lat: (lon, lat))})(), graphs=None)
+        self.assertEqual([int(net.id[i]) for i, w in out[0].links], [31])
+
     def test_a_junction_counts_each_rider_once(self):
         """The review of 8 December: a junction's count was set against every riding link within 30 m of it, halved where
         one ended there, so a junction whose ways the network cut short of it counted each rider four times, the short links

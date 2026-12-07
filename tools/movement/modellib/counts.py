@@ -312,7 +312,11 @@ def sections(net, sites, grid, ride_ok=None):
             d, bear = _seg_dist(net, cand, xy[a]); j = int(np.lexsort((net.id[cand], d))[0])
             if d[j] > 40.0: continue
             par = np.abs((bear * bear[j]).sum(1)) > 0.9
-            links |= set(one_piece(net, cand[(d <= ACROSS_M) & par & (net.kind[cand] != N.K['crossing'])], xy[a], bear[j]))
+            ok = (d <= ACROSS_M) & par & (net.kind[cand] != N.K['crossing'])
+            # as a site matched alone: where no line passes the point (a line drawn just past a path's end), its nearest piece
+            got = one_piece(net, cand[ok], xy[a], bear[j])
+            if not got and ok.any(): k = np.nonzero(ok)[0]; got = [int(cand[k[np.lexsort((net.id[cand[k]], d[k]))[0]]])]
+            links |= set(got)
         s0 = ms[0]
         if len(ms) > 1:
             s0.name = f"{s0.name.split(',')[0].strip()}, {len(ms)} count lines ({', '.join(m.on for m in ms)})"
