@@ -56,7 +56,7 @@ function run(from: number, until = Infinity) {
   const downs: Record<string, number> = {}, ups = { n: 0 };
   const prev = new Map<string, Quality>();
   const k = replayLines(part, places, table, undefined, until, (at, k, input) => {
-    const f = input ? feedHour(lineHours(input), at) : undefined;
+    const f = input ? feedHour(lineHours(input), at, true) : undefined;
     feed.push({ at, state: k.feed!.state, since: k.feed!.since, run: k.feed!.run, ...(f ? { share: f.usual ? f.counted / f.usual : undefined, counted: f.counted, usual: f.usual } : {}) });
     if (at >= FALL) return;
     for (const [id, c] of Object.entries(k.counters)) {

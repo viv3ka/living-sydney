@@ -127,8 +127,9 @@ export function judgePedestrians(input: PedestrianInput & { k: Kept; table?: Map
     const id = +l.location_id, e = pedestrian(l, quarter, hour, base, q, h, now); if (!e) continue;
     const seen = last.get(id); if (seen == null && !site(id) && !k.counters[id]) continue;
     const c = (k.counters[id] ??= {});
-    // judged only on an hour the feed has counts for: not while it is stale, nor while it is late still
-    if (!stale && !set && !k.feed!.late) {
+    // judged only on an hour the feed has counts for: not while it is stale, nor while it is late still; and a counter with no
+    // minute yet in the hour, whose minutes may still land, only once the hour is looked at again whole
+    if (!stale && !set && !k.feed!.late && ((seen != null && seen >= at) || input.whole)) {
       const n = hour.get(id)?.total, hours = seen != null && seen >= at ? remember(c.hours, { at, n: n ?? 0, usual: usualAt(id)(at) }) : quietHours(seen, at, usualAt(id), input.seenFrom);
       c.st = step(c.st, judgeCounter(hours));
       // a counter with no minutes yet keeps the hours it had, so that its minutes landing late find them

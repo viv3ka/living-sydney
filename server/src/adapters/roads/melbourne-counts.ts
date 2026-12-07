@@ -147,15 +147,17 @@ export function lineHours({ rows, alive, places, table, hour }: Omit<CountLinesI
 }
 
 /** What the lines that have a usual counted this hour, and their usual, summed: walking where a line has a usual for walking,
- *  riding (cyclists and e-scooters) where it has one for riding. Only lines that sent a row in the day up to this hour are
- *  summed: a line silent longer is judged on its own, and does not weigh on the feed. `whole` where every row of the hour is
- *  in; otherwise a line silent longer that sent a row in the week before may still send one for this hour and join the sum
- *  (`more`, `moreN`). */
+ *  riding (cyclists and e-scooters) where it has one for riding. `whole` where every row of the hour is in: then a line alive
+ *  in the day before with no row counted nobody, and is summed as such; a line silent longer is judged on its own, and does
+ *  not weigh on the feed. A first look at the hour holds the rows come so far: a line that sent a row in the days before and
+ *  none yet may still send one (a feed catching up publishes an hour's first rows before the rest), and is not in the sum
+ *  but still to come (`more`, `moreN`): the look cannot fail for it, and fails only for the lines it holds. */
 export function feedHour(lines: LineHour[], at: number, whole = false): FeedHour {
   let counted = 0, usual = 0, n = 0, more = 0, moreN = 0;
   for (const l of lines) {
     const u = (l.uw ?? 0) + (l.ur ?? 0); if (l.uw == null && l.ur == null) continue;
-    if (!l.row && !(l.last != null && at - l.last < DAY)) { if (!whole && l.last != null) { more += u; moreN++; } continue; }
+    if (!l.row && !whole) { if (l.last != null) { more += u; moreN++; } continue; }
+    if (!l.row && !(l.last != null && at - l.last < DAY)) continue;
     if (l.uw != null) { counted += l.walk; usual += l.uw; }
     if (l.ur != null) { counted += l.cycle + l.scoot; usual += l.ur; }
     n++;
@@ -196,6 +198,8 @@ export function countLines(input: CountLinesInput): Entity[] {
   return lineHours(input).filter((l) => l.row).map((l) => lineEntity(l, input.hour, input.now));
 }
 
+/** What a line shows while its feed's hour is still coming in. */
+export const COMING = "This hour's counts are still coming in.";
 /** The count lines as a feed, for the Sources panel and the reading. */
 export const LINES = { id: 'com-transport-activity-counts', name: "The City of Melbourne's count lines", rest: 'Each line shows its usual for the hour until three hours running reach 40% of it.', late: 'Each line shows its usual for the hour until the counts come again.' };
 
@@ -219,7 +223,11 @@ const usualOf = (table: Map<string, CountSite> | undefined, id: string) => (t: n
  * the feed has nothing newer than it should (its lines then keep their standings and show their usual).
  */
 export function judgeLines(input: CountLinesInput & { k: Kept; stale?: number | null; rule?: Rule }): Entity[] {
-  const { hour, now, k } = input, at = hour[0], lines = stepLines(input), out: Entity[] = [];
+  const { hour, now, k, rule = RULE } = input, at = hour[0], lines = stepLines(input), out: Entity[] = [];
+  // the feed counted, and the hour as it stands failing were it whole (a line alive in the day before with no row yet then
+  // counted nobody): its rows are still coming, and it is not yet the feed's to show; every line shows its usual until they
+  // come, or the hour is judged whole
+  const pending = input.stale === undefined && k.feed?.state === 'counted' && judgeFeed(feedHour(lines, at, true), rule).says === 'fails';
   for (const l of lines) {
     const c = (k.counters[l.id] ??= {});
     const shown = shownAs(c.st, k.feed), counted = shown.state === 'counted';
@@ -227,12 +235,12 @@ export function judgeLines(input: CountLinesInput & { k: Kept; stale?: number | 
       ...(l.uw != null ? { walk: [l.walk, l.uw] as [number, number] } : {}), ...(l.ur != null ? { ride: [l.cycle + l.scoot, l.ur] as [number, number] } : {}),
     });
     const e = lineEntity(l, hour, now);
-    if (counted && l.row) { out.push({ ...e, props: { ...e.props, quality: q } }); continue; }
+    if (counted && l.row && !pending) { out.push({ ...e, props: { ...e.props, quality: q } }); continue; }
     // counted, with no row for this hour: a line sends none when it counts nobody, and none when it has stopped, so nothing
     // on it is a count; shown as its usual where it has one, and left off the map where it has none
     if (counted && l.uw == null && l.ur == null) continue;
     const name = `${KIND_LABEL[kindOfDay(at)]} ${span(hour[0], hour[1])}`;
-    out.push(usualEntity(e, [[`Usual walking, ${name}`, l.uw, l.dw], [`Usual riding, ${name}`, l.ur, l.dr]], counted ? noCount(q) : q, { name: LINES.name, st: k.feed }, now, at));
+    out.push(usualEntity(e, [[`Usual walking, ${name}`, l.uw, l.dw], [`Usual riding, ${name}`, l.ur, l.dr]], counted ? (pending ? { ...noCount(q), why: COMING } : noCount(q)) : q, { name: LINES.name, st: k.feed }, now, at));
   }
   return out;
 }
@@ -249,9 +257,11 @@ export function stepLines(input: Omit<CountLinesInput, 'now'> & { k: Kept; stale
   // the lines are judged only on an hour the feed has counts for: not while it is stale, nor while it is late still
   if (stale || k.feed.late) return lines;
   for (const l of lines) {
+    // a line with no row yet may still send one: judged on its rows, and on none only once the hour is whole
+    if (!l.row && !input.whole) continue;
     const c = (k.counters[l.id] ??= {}), hours = lineCount(l, at, usualOf(table, l.id), c.hours);
     c.st = step(c.st, judgeCounter(hours, rule), rule);
-    // a line with no row yet keeps the hours it had, so that its row landing late finds them
+    // a line with no row keeps the hours it had, so that its row landing late finds them
     if (l.row) c.hours = hours;
   }
   return lines;
@@ -409,7 +419,9 @@ export const CASEY_FEED = { id: 'casey-pedestrian-hourly', name: "The City of Ca
  * been silent. `stale`, when no channel has sent anything newer than it should, is the end of the newest hour sent: the feed is
  * missing, and the channels keep their standings.
  */
-export function judgeCasey({ rows, usual, usualHour, hour, from, now, k, table, stale, lastActive }: { rows: any[]; usual?: Map<string, { mean: number; days: number }>; usualHour?: number; hour: number; from: number; now: number; k: Kept; table?: Map<string, CountSite>; stale?: number | null; lastActive?: Map<string, number> }): Entity[] {
+export function judgeCasey({ rows, usual, usualHour, hour, from, now, k, table, stale, lastActive, whole }: { rows: any[]; usual?: Map<string, { mean: number; days: number }>; usualHour?: number; hour: number; from: number; now: number; k: Kept; table?: Map<string, CountSite>; stale?: number | null; lastActive?: Map<string, number>;
+  /** every row of `hour` is in: the hour looked at again once a newer one has come */
+  whole?: boolean }): Entity[] {
   const by = new Map<string, Map<number, any>>(), newest = new Map<string, any>();
   for (const r of rows ?? []) {
     const t = Date.parse(r.date), id = String(r.dev_netid ?? ''); if (!id || !Number.isFinite(t) || !STREETS.includes(r.dev_site)) continue;
@@ -438,7 +450,8 @@ export function judgeCasey({ rows, usual, usualHour, hour, from, now, k, table, 
       hours.push({ at: t, n: r?.dev_label === 'Active' && r.val_calibrated != null ? num(r.val_calibrated) : null, usual: usualAt(id)(t), ...(t === from && !hours.length ? { open: true } : {}) });
     }
     const c = (k.counters[id] ??= {});
-    if (judging) c.st = step(c.st, judgeCounter(hours));
+    // a channel's rows land up to half an hour apart: one with no row yet for the hour is judged on it once the hour is whole
+    if (judging && (whole || by.get(id)?.has(hour))) c.st = step(c.st, judgeCounter(hours));
     const shown = shownAs(c.st, k.feed), site = table?.get(`casey-pedestrian-hourly:${id}`);
     // a counted channel shows its newest row marked Active from the last three hours, as it always has
     const fresh = [...(by.get(id)?.values() ?? [])].filter((r) => r.dev_label === 'Active' && r.val_calibrated != null && now - Date.parse(r.date) <= 3 * HOUR).sort((a, b) => Date.parse(b.date) - Date.parse(a.date))[0];
@@ -582,7 +595,7 @@ export default defineAdapter([
       // in the hours asked for: one older, a server or the portal away two days, has no rows here to judge
       if (!stale && k.feed?.was && k.feed.at != null && k.feed.at < hour && k.feed.at >= from) {
         const again = k.feed.at;
-        judgeCasey({ rows: rows.filter((r) => Date.parse(r.date) <= again), usual: caseyBase.usual, usualHour: caseyBase.hour, hour: again, from, now, k, table: countsTable(), lastActive: caseyLast.last });
+        judgeCasey({ rows: rows.filter((r) => Date.parse(r.date) <= again), usual: caseyBase.usual, usualHour: caseyBase.hour, hour: again, from, now, k, table: countsTable(), lastActive: caseyLast.last, whole: true });
       }
       const list = judgeCasey({
         rows: stale ? rows.filter((r) => Date.parse(r.date) <= hour) : rows, usual: caseyBase.usual, usualHour: caseyBase.hour, hour, from, now, k, table: countsTable(), lastActive: caseyLast.last,

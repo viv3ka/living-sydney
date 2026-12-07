@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { csv, HERE } from '../server/src/core/adapter.ts';
 import { CsvRows, readCsv } from '../server/src/adapters/roads/_csvrows.ts';
-import { archiveHours, ArchiveRows, CASEY_FEED, judgeCasey, judgeLines, LINES, linePlaces, pollLines, replayLines, sameHourBefore, weeksBefore, type CountLinesInput, type LinePlace } from '../server/src/adapters/roads/melbourne-counts.ts';
+import { archiveHours, ArchiveRows, CASEY_FEED, COMING, judgeCasey, judgeLines, LINES, linePlaces, pollLines, replayLines, sameHourBefore, weeksBefore, type CountLinesInput, type LinePlace } from '../server/src/adapters/roads/melbourne-counts.ts';
 import { judgePedestrians, PEDESTRIANS } from '../server/src/adapters/roads/melbourne-sensors.ts';
 import { countsTable, feedNote, kept, meanWords, sound, usualEntity, type Kept } from '../server/src/adapters/roads/_quality.ts';
 import { judgeCounter, judgeFeed, replay, RULE, staleFeed, standingWords, step, type CounterQuality, type Standing, type Verdict } from '../shared/movement/quality.ts';
@@ -140,14 +140,17 @@ describe('2. an hour judged again while its rows still come in', () => {
 
 describe.runIf(MEL)('2. late rows, in each adapter', () => {
   if (!MEL) return;   // a skipped suite's body still runs; Melbourne's lines and counters are off Sydney's map
-  it('count lines: a poll that falls while the hour is loading steps the feed down; the whole hour a poll later puts it back (from the API)', async () => {
+  // (the third review's rules, tests/quality-portal.test.ts: a first look cannot fail for the lines still to come, and an hour
+  // that would fail as it stands is not shown; the second round stepped the feed down here, and back a poll later)
+  it('count lines: a poll while the hour is loading leaves the feed counted and shows every line as its usual, the counts still coming; the whole hour a poll later shows them (from the API)', async () => {
     const hour = '2026-11-16T08:00:00+00:00', at = Date.parse(hour), now = at + H + 72 * 60e3, whole = fx('com-transport-activity-counts-before.json');
     const store = new Map<string, unknown>([['quality', { feed: { state: 'counted', run: 0, at: at - H }, counters: {} }]]);
     // the first two lines to land are the quietest: 4 people walking, 3 riding
     const a = linesCtx({ rows: whole.filter((r: any) => r.countlineid === '44864' || r.countlineid === '45038'), newest: hour, store });
     await pollLines(a.ctx, now, FEW);
-    expect((store.get('quality') as Kept).feed).toMatchObject({ state: expect.stringMatching(/impaired|missing/), since: at });
-    expect(a.seen.set[0].every((e) => e.basis === 'estimated')).toBe(true);
+    expect((store.get('quality') as Kept).feed).toMatchObject({ state: 'counted', at });
+    expect(a.seen.set[0].every((e) => e.basis === 'estimated' && String(e.props.status).endsWith(COMING))).toBe(true);
+    expect(a.seen.notes).toEqual([undefined]);
     const b = linesCtx({ rows: whole, newest: hour, store });
     await pollLines(b.ctx, now + 15 * 60e3, FEW);
     expect((store.get('quality') as Kept).feed).toMatchObject({ state: 'counted', at });
@@ -345,7 +348,8 @@ describe.runIf(MEL)('4. the words on counter 56 as it counts again, 11 July 2026
       let j = i; while (j >= 0 && j > i - 16 && v[j] == null) j--;
       if (j >= 0 && j > i - 16) alive.push({ location_id: id, last: new Date(from + j * H + 59 * 60e3).toISOString() });
     }
-    const e = judgePedestrians({ locations: cut.locations, alive, quarter: new Map(), hour, q: [at + 45 * 60e3, at + H], h: [at, at + H], now: at + H + 35 * 60e3, k, table, seenFrom: Math.max(from, at - 14 * H) }).find((x) => x.id === 'com-pedestrian-past-hour:56');
+    // each hour whole, as the hourly table holds it
+    const e = judgePedestrians({ locations: cut.locations, alive, quarter: new Map(), hour, q: [at + 45 * 60e3, at + H], h: [at, at + H], now: at + H + 35 * 60e3, k, table, seenFrom: Math.max(from, at - 14 * H), whole: true }).find((x) => x.id === 'com-pedestrian-past-hour:56');
     status[at] = String(e?.props.status ?? '');
   }
   it('says it is missing while it sends nothing, and counting again once it counts, until it steps up', () => {
@@ -658,8 +662,9 @@ describe.runIf(MEL)('II.1. a feed that was only late steps up at its first whole
     const store = new Map<string, unknown>([['quality', { feed: { state: 'missing', since: at - 6 * H, run: 0, at: at - 7 * H, late: true, reason: { code: 'stale', since: at - 6 * H } }, counters: {} }]]);
     const a = linesCtx({ rows: whole.filter((r: any) => r.countlineid === '44864' || r.countlineid === '45038'), newest: new Date(at).toISOString(), store });
     await pollLines(a.ctx, at + H + 12 * 60e3, FEW);
-    // two lines of eight: a part of an hour, judged as it stands
-    expect((store.get('quality') as Kept).feed).toMatchObject({ state: 'impaired', reason: { code: 'low', at } });
+    // two lines of eight: a part of an hour, which the six still to come could make sound; still late (the second round took
+    // it as it stood, impaired)
+    expect((store.get('quality') as Kept).feed).toMatchObject({ state: 'missing', late: true, at });
     // the next poll: the next hour is the newest, and the first, whole now, is judged again before it
     const b = linesCtx({ rows: whole, newest: new Date(at + H).toISOString(), store });
     await pollLines(b.ctx, at + 2 * H + 12 * 60e3, FEW);

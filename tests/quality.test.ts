@@ -310,7 +310,8 @@ describe.runIf(MEL)('one pedestrian counter falls silent while the others go on,
       if (j >= 0 && j > i - 16) alive.push({ location_id: id, last: new Date(from + j * H + 59 * 60e3).toISOString() });
     }
     if (i < 10) continue;   // the first ten hours are what the table already held
-    shown[at] = judgePedestrians({ locations: cut.locations, alive, quarter: new Map(), hour, q: [at + 45 * 60e3, at + H], h: [at, at + H], now: at + H + 35 * 60e3, k, table, seenFrom: Math.max(from, at - 14 * H) });
+    // each hour whole, as the hourly table holds it (a first look leaves a counter with no minute yet unjudged)
+    shown[at] = judgePedestrians({ locations: cut.locations, alive, quarter: new Map(), hour, q: [at + 45 * 60e3, at + H], h: [at, at + H], now: at + H + 35 * 60e3, k, table, seenFrom: Math.max(from, at - 14 * H), whole: true });
     states[at] = Object.fromEntries(Object.entries(k.counters).map(([id, c]) => [id, c.st?.state ?? 'counted']));
     feed[at] = k.feed!.state;
   }
@@ -369,8 +370,9 @@ describe.runIf(MEL)('one pedestrian counter falls silent while the others go on,
 describe.runIf(MEL)("Casey's street counters, judged (casey-pedestrian-streets.json, the live reply of 7 December)", () => {
   if (!MEL) return;   // a skipped suite's body still runs; Melbourne's lines and counters are off Sydney's map
   const rows = fx('casey-pedestrian-streets.json'), hour = Date.parse('2026-12-07T09:00:00Z'), now = Date.parse('2026-12-07T10:13:00Z');
+  // the hour whole, as the poll judges it once a newer one has come (a first look leaves a channel with no row yet unjudged)
   const k: Kept = { counters: {} };
-  const list = judgeCasey({ rows, hour, from: Date.parse('2026-12-07T05:00:00Z'), now, k, table: countsTable() });
+  const list = judgeCasey({ rows, hour, from: Date.parse('2026-12-07T05:00:00Z'), now, k, table: countsTable(), whole: true });
   it('counts the two channels marked Active, as before, and leaves the Deactivated off the map', () => {
     const counted = list.filter((e) => e.basis === 'observed').map((e) => e.id).sort();
     expect(counted).toEqual(caseyCounters({ rows, now }).map((e) => e.id).sort());
@@ -386,7 +388,7 @@ describe.runIf(MEL)("Casey's street counters, judged (casey-pedestrian-streets.j
   });
   it("says since when a channel silent for weeks has been, from its last row marked Active (casey-pedestrian-last-active.json)", () => {
     const last = caseyLastActive(fx('casey-pedestrian-last-active.json')), kk: Kept = { counters: {} };
-    const judged = judgeCasey({ rows, hour, from: Date.parse('2026-12-07T05:00:00Z'), now, k: kk, table: countsTable(), lastActive: last });
+    const judged = judgeCasey({ rows, hour, from: Date.parse('2026-12-07T05:00:00Z'), now, k: kk, table: countsTable(), lastActive: last, whole: true });
     // Narre Warren Village, Web Street South: last Active in the hour from 4 am on 10 November (17:00 UTC on the 9th)
     expect(kk.counters['807D3A9487CC'].st).toMatchObject({ state: 'missing', since: Date.parse('2026-11-09T18:00:00Z'), reason: { code: 'silent' } });
     expect((kk.counters['807D3A9487CC'].st!.reason as { atLeast?: boolean }).atLeast).toBeUndefined();
@@ -394,5 +396,12 @@ describe.runIf(MEL)("Casey's street counters, judged (casey-pedestrian-streets.j
     expect(e.props.status).toMatch(/Missing: no count since 5 am on 10 November\.$/);
     // without it, the same channel's silence is said to have begun at least as far back as the hours asked for
     expect(k.counters['807D3A9487CC'].st).toMatchObject({ state: 'missing', since: Date.parse('2026-12-07T05:00:00Z'), reason: { atLeast: true } });
+  });
+  // the third review's rules (tests/quality-portal.test.ts): a channel's rows land up to half an hour apart, so one with no row
+  // yet is judged on the hour only once it is whole; until then it keeps its standing, and shows its usual
+  it('leaves a channel with no row yet unjudged on a first look at the hour', () => {
+    const kk: Kept = { counters: {} }, first = judgeCasey({ rows, hour, from: Date.parse('2026-12-07T05:00:00Z'), now, k: kk, table: countsTable(), lastActive: caseyLastActive(fx('casey-pedestrian-last-active.json')) });
+    expect(kk.counters['807D3A9487CC'].st).toBeUndefined();
+    expect(first.find((x) => x.id.endsWith('807D3A9487CC'))!.props.status).toMatch(/Missing: no count for this hour yet\.$/);
   });
 });
