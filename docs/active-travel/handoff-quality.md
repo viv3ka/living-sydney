@@ -94,7 +94,7 @@ Measured with `python3 -I tools/movement/quality_measure.py .geo/melbourne/count
 | Pedestrian counters as a feed, two years | lowest 0.271 on an ordinary day, 0.163 on a holiday (8 am on New Year's Day 2025) | The same. The second 2 am of April, which the hourly table leaves without a row of its own, is left out. |
 | Count lines since the fall | 444 hours; the first (2 pm on 18 November) 0.089; median 0.077; 36 hours at or above 0.125 | Steps down on the first. The 36 fall short and keep it down. |
 | Hours since the fall at 30% or more | 1.053 (5 pm, Thursday 19 November), 0.326 (11 pm, Friday 4 December), 1.043 (10 am, Saturday 5 December) | Two qualify and one falls short, never three running: the feed stays down. |
-| Whole hours with no row from any line | 33 hours from 11 pm on 21 February 2026; three single hours | The feed is missing from the second; after the 33 it counts again on the third whole hour (1.01, 0.95, 1.15), at 10 am on 23 February. A single hour without a row does nothing, as in the poll. |
+| Whole hours with no row from any line | 33 hours from 11 pm on 21 February 2026; three single hours | The feed is missing from the second; after the 33 it counts again on the first whole hour (1.01), at 8 am on 23 February, as it was only late (the review of 8 December, finding 6). A single hour without a row does nothing, as in the poll. |
 | Silences of 100 usual people, a counter-year | pedestrian counters 9.4 (1,833 in 195.6 counter-years; 1,246 on five counters with nightly gaps: 37, 140, 161, 48, 142); count lines before the fall 11.5 (1,765 in 153.9 line-years; 648 on ten of 216 lines) | Each steps that counter down until it counts three hours running. At 50, 200 and 400 people: pedestrian counters 13.5, 6.6, 4.0; lines 19.5, 7.4, 4.6. |
 | The same count hour after hour, where 10 or more usually pass | pedestrian counters: runs of 4 eleven times, never 5; count lines: 6 × 1 (line 44864), 5 × 44 (58256, its cyclists), 5 × 1 (46418) | `stuck` 5 catches the three lines and none of the pedestrian counters. |
 | A counter counting again within a day of a silence, then silent again | 1,034 times; under three hours in 110 (71 one hour, 39 two) | `run` 3 keeps those 110 down. The many that count half a day between nightly gaps still come back each day. |
@@ -102,7 +102,7 @@ Measured with `python3 -I tools/movement/quality_measure.py .geo/melbourne/count
 Replayed through the adapter (`CITY=melbourne npx tsx tools/movement/quality_replay.ts …`), the archive gives:
 
 - **The feed:** counted from 1 November 2025; missing at midnight on 22 February 2026, since 11 pm on the 21st; counted
-  at 10 am on 23 February; impaired from 2 pm on 18 November 2026, since then, to the archive's newest hour, 1 am on 7
+  at 8 am on 23 February; impaired from 2 pm on 18 November 2026, since then, to the archive's newest hour, 1 am on 7
   December.
 - **Each line before the fall:** 1,805 step-downs (1,714 silent, 88 counting nobody, 3 stuck) and 1,784 step-ups.
 - **At the newest hour:** 196 lines counted on their own and 23 down on their own, all shown as their usual while the
@@ -115,8 +115,8 @@ Replayed through the adapter (`CITY=melbourne npx tsx tools/movement/quality_rep
   their hour ends). Before it, the feed never stepped down. Checked twice:
   - in the replay tool, through the adapter's own `replayLines`, on the whole archive;
   - in `tests/quality.test.ts`, on the feed's hours cut from it.
-- **A recovery:** after February's 33 hours without a row the feed counts again on the third whole hour and not on the
-  first two (replay and test).
+- **A recovery:** after February's 33 hours without a row the feed counts again on the first whole hour, as it was only
+  late (replay and test; the run of three before the review of 8 December).
 - **The afternoon of the fall, through the adapter on every line's real rows:**
   - at 1 pm the feed is counted and over 150 lines may bend the field;
   - at 2 pm the feed is impaired and every line shows only its usual, with the words below;
@@ -170,8 +170,8 @@ Replayed through the adapter (`CITY=melbourne npx tsx tools/movement/quality_rep
 
 > **Count line, Queens Bridge St, Path**
 > Usual walking, weekdays 9–10 pm: 286 people · Usual riding, weekdays 9–10 pm: 23.7 people · On: path
-> Status: Not a count: the usual for this hour, the past year's mean. The City of Melbourne's count lines: Impaired since
-> 2 pm on 18 November: the hour from 9 pm held 9% of the usual count, too little to be true.
+> Status: The usual for this hour, the mean of 184 weekdays. The City of Melbourne's count lines have been impaired since
+> 2 pm on 18 November: the hour from 9 pm held 9% of the usual count.
 > **Estimated** · 1 h ago · City of Melbourne transport activity counts (AI road survey sensors)
 
 Before, the lines were not shown at all.
@@ -179,14 +179,14 @@ Before, the lines were not shown at all.
 For a pedestrian counter that has gone silent:
 
 > Usual, Saturdays 3–4 pm: … people
-> Status: Not a count: the usual for this hour, the past year's mean. Missing: no count since 11 am, when about 4,368
-> people would usually have passed.
+> Status: The usual for this hour, the mean of 48 Saturdays. Missing: no count since 11 am, a span that usually sees
+> about 4,368 people.
 
 After a day the count of people is dropped: "Missing: no count since 5 am on 10 November."
 
-**In the Sources panel**, for the count lines: "ok: Impaired since 2 pm on 18 November: the hour from 9 pm held 9% of the
-usual count, too little to be true. Each line shows its usual for the hour, not a count, until three hours running hold
-at least 40% of the usual." Before, it was an error, and the lines were withheld.
+**In the Sources panel**, for the count lines: "Impaired since 2 pm on 18 November: the hour from 9 pm held 9% of the
+usual count. Each line shows its usual for the hour until three hours running reach 40% of it." Before, it was an
+error, and the lines were withheld. (These are the words since the site's words of 8 December and the review below.)
 
 ## Words the contract should gain
 
@@ -242,3 +242,188 @@ For the reading and the Sources panel, from `standingWords` and `feedNote`:
   hold at least 40% of the usual."
 - If the table stops: "The City of Melbourne's pedestrian counters: missing since 1 am, with nothing newer than 1 am."
 - For one counter: "Missing: no count since 11 am, when about 4,368 people would usually have passed."
+
+## The review of 8 December
+
+An independent review stopped the first deploy of Melbourne's counters: on production's memory the count lines' cold
+start killed the server. Production runs node 22 with `--max-old-space-size=640` in a 1 GB container, and a watchdog
+kills a server blocked for 60 s. The orchestrating session passed on its findings; each is mended in its own commit on
+this branch, after merging the plan branch at `d3d4eb7`. What the review found sound is left as it was: Sydney loads the
+same 52 adapters, `ctx.note` changes nothing for other adapters, the city's clock holds across both changes, an hour
+judged twice counts once, no path puts a count on an `estimated` entity, and the requests are modest.
+
+Every test named here is in `tests/quality-review.test.ts` (41 tests), under the finding's number. Each new test was run
+against the code before its commit: it fails there, except where said.
+
+At the end: `npm run typecheck` is clean; `npm test` passes 374 with 88 skipped; `CITY=melbourne npm test` passes 449
+with 46 skipped. `SYDNEY_SOURCES` is unchanged.
+
+### 1. The cold start ran out of memory (`104b816`)
+
+**Changed.** A month of the archive is no longer parsed whole by `csv()`, which builds every field a character at a time
+and costs about 8 KB a row; a month is 85,000 to 133,000 rows.
+
+- `_csvrows.ts` (new): `CsvRows` reads the text a chunk at a time and hands each row on and forgets it. `readCsv`
+  gunzips as a stream, stops past 150 MB of text, and yields to the event loop every 15 ms.
+- `ArchiveRows` keeps only what the adapter needs: each line's place once (its geometry parsed only when it changes),
+  and, for a cold start, each hour's sums by line. Ids are interned and kept fields are copied, so that no slice holds a
+  chunk alive.
+- The replay is a generator, stepped by `replayLinesAsync`, which yields as it goes.
+- A month that fails part way adds nothing.
+
+**Tested.** `tools/movement/quality_cold.ts` (new) runs the whole poll, `pollLines`, on the real archive files under
+production's heap, with the API's answers cut from the same files, and reports the heap the poll added at its peak, the
+longest the event loop was blocked, and the time. Four runs each, on the final code, with
+`NODE_OPTIONS='--max-old-space-size=640 --expose-gc'` (V8 reports a limit of 772 MB, the young generation included):
+
+| Scenario | Heap added at peak | Longest block | Time | Downloaded |
+|---|---|---|---|---|
+| Cold, 3:30 am on 7 December (December so far and November) | 58 to 83 MB | 26 to 37 ms | 1.05 to 1.11 s | 3.1 MB |
+| Cold, 11 pm on 31 October (October and September, the two largest months) | 65 to 99 MB | 25 to 33 ms | 1.8 to 1.9 s | 9.1 MB |
+| The daily read of places, a store present (October whole) | 9 MB | 5 to 6 ms | 0.33 s | 4.6 MB |
+
+The peak varies with when the collector runs. The standings kept come to 80 to 97 KB. The rows read by `CsvRows`
+equal `csv()`'s on both fixtures, cut into chunks of 1, 7, 64 and 1,000 characters, with quoted fields, doubled quotes,
+line breaks inside quotes, CRLF and a last row without a line break. A gzip that decompresses past its bound is
+stopped. `quality_replay.ts` gives the same steps for the count lines' feed and lines as before (above, with February
+now counted at 8 am). That tool is for measuring, never run by the server: it holds fourteen months of lines and two years
+of the pedestrian table at once, and under a 640 MB heap it runs out of memory in its pedestrian part, after the count
+lines' results; it is run with node's default heap.
+
+**Not measured:** the server's own heap with all of Melbourne's adapters running, to which the poll's peak adds. Running
+the server here would poll every provider for the whole city, so it was not done; the poll alone stays under 100 MB.
+
+### 3. A cold start was kept only if the whole poll succeeded (`70ce1a4`)
+
+**Changed.** The replay's standings are kept the moment they exist, before the API is asked for the hour's rows, so a
+request that fails after it costs no second replay. The standings are also held in memory for the life of the process
+(a `WeakMap` by context); the store is read only when a process starts. Where there is no store, the log says once: "no
+store: the standings are kept in memory, and a restart judges the counts afresh". A restart is then the only thing that
+starts an adapter cold.
+
+**Tested.** A poll whose rows request fails after the replay leaves the standings in the store, and the next poll
+downloads nothing; with no store, three polls replay once and say so once.
+
+### 2. An hour was judged at first sight and could not be bettered (`69e0182`)
+
+**Changed.** The newest hour may be judged again while its rows still come in. The standing remembers the newest hour's
+verdict and the standing before it (`was`). The same hour judged again with a verdict as good or better (fails, short,
+holds, qualifies, in that order) is judged afresh from the standing before it; a worse one is ignored, since rows only
+come in. An older hour that fails still steps down, and ends the newest hour's second look. A counter with no row this
+hour keeps the hours it had, so that its row landing late finds them.
+
+**Tested.** Six tests of `step`, all failing on the old one: a partial hour that fails then qualifies; one that falls
+short then qualifies; a worse look ignored; a qualifying hour judged twice counted once, as before; the run of three
+reached across a hour judged again; and an older failing hour. Late rows through each adapter: the count lines (two
+quiet lines' rows first, every line's later, from the API fixture), the pedestrian counters (a counter's minutes
+landing after the hour was first judged) and Casey's channels.
+
+### 6. A late table cost three hours of real counts (`06ec0d9`)
+
+**Changed.** A feed down only because nothing new came (`stale`) is marked `late`. It steps up at its first whole hour
+(`RULE.afterLate`, 1), and an hour too quiet to tell steps it up too. A feed whose counts were wrong keeps the run of
+three, and so does a late feed that was wrong before it went quiet. An empty reply from any of the three portals now
+fails the poll, as a failed request, rather than marking the feed stale. While a feed is late its note says "Each line
+shows its usual for the hour until the counts come again."
+
+February's 33 hours without a row now count again at 8 am on 23 February, the first whole hour after, not at 10 am.
+
+**How often each portal has run late:** the archives cannot tell. They keep each row under the hour it counts, not when
+it was published, so a table late by two hours and then filled looks the same as one on time. All they show is gaps
+never filled: the count lines' 33 hours in February 2026, the only whole-feed gap longer than an hour; the pedestrian
+table's two single hours, which look like the clock changes; and none in Casey's window.
+
+**Tested.** Late then whole steps up at once; late then too quiet steps up; wrong then late keeps the run of three;
+late then wrong loses `late`. Through the count lines' poll: three hours behind, every line shows its usual; at the
+first whole hour after, every line counts again and the note goes. An empty reply fails the poll and changes nothing.
+
+### 7. A silent count line with no usual was published as observed zeros (`41ede94`)
+
+**Changed.** No entity is `observed` without a row for the hour it speaks of.
+
+- A counted line with no row this hour is shown as its usual, missing for this hour ("No count for this hour."), its
+  counts null; with no usual it leaves the map for the hour.
+- The same for a pedestrian counter with no minute in the hour. Its quarter-hour and hour readings are given only
+  where minutes exist.
+- Casey already showed a counted channel with no row as its usual ("no count for this hour yet").
+
+A count line sends no row for an hour it counted nobody in: October's archive has no row of all zeros, and at 3 am about
+141 of 195 lines send one. So a line without a row has counted nobody or sent nothing, and the archive cannot say which.
+Either way it is no count.
+
+**Tested.** Through each adapter: a counted line with no row and a usual is shown as its usual, its counts null; one
+with no usual is left off; a pedestrian counter with no minutes is its usual. C's test that read a line with no row as
+observed zeros is inverted (`tests/counts.test.ts`). One property test (an hour with no rows at all, in the fall) passes
+on the old code too, as every line was already its usual there, so it is not a check of this mend.
+
+### 4. The words outlasted their truth (`5b1a2d5`)
+
+**Changed.** While a standing steps up again, its words say so, once:
+
+- a counter: "Missing from 11 am; counting again since 9 pm."
+- a feed's share: "Impaired from 2 pm on 18 November; recovering since 10 am."
+- a feed beside a counter's usual: "The City of Melbourne's count lines were impaired from 2 pm on 18 November and have
+  been recovering since 10 am."
+
+A feed whose newest hour falls short says that hour, in place of an older reason, and is impaired: "Impaired since 2 pm
+on 18 November: the hour from 10 am held 30% of the usual count." The words keep the site's register: no disclaimer, no
+"no X has Y".
+
+**Tested.** The words at each hour of counter 56's return on 11 July 2026, from the hourly table; a feed stepping up
+after a share and after a silence; the newest short hour.
+
+### 5. Casey's feed of two channels (`7e52a8d`)
+
+**Measured** on Casey's window (`quality_measure.py`'s `casey`, nineteen weeks): judged by its share, the feed steps down
+32 times, 26 of them between midnight and 7 am, and is down 286 hours (8.9%). In each of its 67 failing hours a channel
+counted nobody. At most nine channels count in an hour. In the City's pedestrian table, a feed of k counters drawn at
+random, every one counting, falls under 12.5% of its usual in 0.33% of hours at k = 2, 0.066% at 3, 0.0145% at 5,
+0.0057% at 10 and 0.0017% at 20.
+
+**Changed.** A feed is judged by its share only when ten counters or more with a usual sum into the hour
+(`RULE.feedCounters`); with fewer, the hour holds. Casey's channels are then judged one by one, by the counter rule. The
+count lines (about 190) and the pedestrian counters (about 100) are unaffected; tests whose fixtures keep seven or eight
+of an hour's rows judge them with `feedCounters` 1.
+
+**Tested.** A night of 23 and 24 August 2026 from Casey's portal, whose share fell to 5% with eight or nine channels
+counting: the feed stays counted, and only channels silent through a busy span step down. On the old rule the feed
+steps down.
+
+### 8. The lower findings (`0d8553f`)
+
+- **a. A row dated in the future moved `at` ahead.** The count lines ask for the newest hour that has ended; Casey drops
+  rows dated after now; a pedestrian minute dated ahead does not move the newest hour, and its counter is taken as seen
+  at the table's newest minute; a kept `at` more than an hour ahead is forgotten. Tested through each poll and on the
+  store.
+- **b. The archive down after midnight failed the poll.** The places in memory serve, the log says so, and the archive
+  is asked again an hour later. Tested.
+- **c. A line silent since before the 1st left the map.** The places are the union of every day's read and are kept in
+  the store (key `places`), so a restart while the archive is down places the lines from the store. A cold start still
+  needs the archive, as it replays it. The union grows only by lines the City adds. Tested.
+- **d. `countsTable()` failed open and silently.** It throws, with the reason, when the table cannot be read or has no
+  sites. Tested.
+- **e. `kept()` validated only `counters`.** It keeps a standing only if it is one (a known state, a reason where it is
+  down, numbers where numbers go) and hours only if they are hours. Tested on malformed values: no throw, no NaN.
+- **f. Casey's usual stepped by 7 × 24 h.** It takes the same clock hour on each week before (`sameHourBefore`). Tested
+  across 4 October and 5 April 2026.
+- **g. "the past year's mean".** Neither that nor the review's "one to five months" holds for every counter: the counts
+  table's weekday means rest on 7 to 251 days (Casey's on 28 to 85). The words now name the days: "the mean of 184
+  weekdays", or "the mean of 38 to 50 Saturdays" for a line whose two modes differ. Tested.
+- **h. `newestObservation` advanced while a feed was stale.** A counter shown as its usual while its feed is stale is as
+  of the feed's newest count. Tested through the count lines' poll.
+
+### Where I differ from the review, or answer it
+
+- **A relapse whose first hour is between 12.5% and 40% is published as observed.** Kept as it is. Since the fall, 34
+  of 444 hours lay in that band, and the longest run without a failing hour was seven. Before the fall, the only runs in
+  the band were real quiet days: Sunday 25 October (twelve hours, when the pedestrian counters were quiet too) and Cup
+  Day, 3 November (three hours). Stepping down on the band would have stepped the feed down on both. The cost is a
+  relapse shown for up to a few hours until an hour under 12.5%. If that cost is judged too high, a narrower mend is a
+  probation: a feed that stepped up within the past day steps down again on a short hour. Not built; the choice is the
+  orchestrator's.
+- **The pedestrian quarter-hour comes from an hour not yet judged.** Kept. The quarter is at most 45 minutes newer than
+  the judged hour, is shown only on a counter shown as counted, and only from minutes that exist (finding 7). A fault
+  that begins inside it shows for at most those minutes.
+- **The lateness the review asks to measure** cannot be told from the archives (6, above).
+- **This hand-over's "What R must do"** still describes the server's stand-in for `note` in `main.ts`. R has since
+  removed it, and `web/src/ui/sources.ts` reads the note; the plan's list for R says the same.

@@ -47,7 +47,7 @@ export function tableDays(site: CountSite | undefined, t: number): number | unde
   return site!.days[k === 'weekday' ? 0 : k === 'saturday' ? 1 : 2];
 }
 /** What a usual is the mean of, from the days behind it: "the mean of 41 weekdays", "the mean of 12 to 19 Saturdays". The
- *  counts table's means span from one month to fourteen, so no span is named but the days. */
+ *  counts table's weekday means rest on 7 to 251 days (Casey's on 28 to 85), so the days are named, not a span of time. */
 export function meanWords(days: (number | undefined)[], t: number): string {
   const d = days.filter((x): x is number => x != null); if (!d.length) return '';
   const lo = Math.min(...d), hi = Math.max(...d);
