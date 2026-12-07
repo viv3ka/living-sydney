@@ -1,5 +1,10 @@
 # First p tiles, for R (workstream N, 7 December 2026)
 
+**Replaced the same evening by the whole cities.** Both cities are now baked whole with `tools/bake.sh` in this worktree, at
+the same paths (`web/public/<city>/city/p/`, listed in `meta.json`'s `tiles.p`): Sydney `v` `cc98eb8ec4`, 2,398,405 links in
+4,364 tiles; Melbourne `v` `d869a81180`, 4,123,952 links in 3,769 tiles. `docs/active-travel/handoff-network.md` has what
+was checked. The boxes below are kept as a record of the first tiles.
+
 Real `p` tiles of the walking and riding network for a central box of each city, baked by `tools/bake/paths.py` on the
 pinned cities (Sydney `acfe1dcf21`, Melbourne `b83ba1c6b2`) and left beside their other tiles, with `meta.json` naming them
 in `tiles.p`. Nothing else in either city differs from the pinned one (`tools/bake/compare_city.py`: only `p` is new, and

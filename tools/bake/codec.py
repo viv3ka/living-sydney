@@ -28,7 +28,7 @@ def convert(f):
     write(f[:-3], h, s); return 1
 if __name__ == '__main__':
     import sys, glob, os, hashlib; from multiprocessing import Pool
-    C = sys.argv[1]; fs = [f for k in 'gfbmlt' for f in glob.glob(f'{C}/{k}/*.gz')]
+    C = sys.argv[1]; fs = [f for k in 'gfbmltp' for f in glob.glob(f'{C}/{k}/*.gz')]
     with Pool() as p: print('converted', sum(p.imap_unordered(convert, fs, 32)), 'of', len(fs))
     m = json.load(open(C + '/meta.json')); raw = gzip.open(C + '/height.bin.gz').read()
     if raw[:4] != b'LBH2': height(C + '/height.bin.gz', np.frombuffer(raw, '<i2').reshape(m['gh'], m['gw']))
