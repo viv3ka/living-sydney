@@ -190,7 +190,10 @@ export class People {
   at: number | null = null;
   /** figures up close: on the device tiers' quality, as many as `cap` × quality */
   near: Near; cap = 6000;
-  private denAt = 0; private denWall = 0; private readingSeen: unknown = null; private schoolsSeen: unknown = null; private nearDirty = false;
+  private denAt = 0; private denWall = 0;
+  /** the next densities, worked out a tile a frame into copies and shown together once every tile has them */
+  private next: { at: number; wall: number; todo: Tile[]; done: [Tile, Float32Array][] } | null = null;
+  private readingSeen: unknown = null; private schoolsSeen: unknown = null; private nearDirty = false;
   private stations: Map<string, Set<number>> | null = null;
   constructor(o: PeopleOptions) {
     this.movement = o.movement; this.P = o.P ?? parameters(PARAMETERS); this.D = defaultRhythms(this.P); this.group.matrixAutoUpdate = false; this.near = new Near(this.cap, this.group);
@@ -226,7 +229,8 @@ export class People {
     // and the whole tile, at every fourth and every sixteenth place: sixteen meshes cost a far tile more than one does
     const all = box.filter((b) => b.n).reduce((u, b) => ({ x0: Math.min(u.x0, b.x0), z0: Math.min(u.z0, b.z0), x1: Math.max(u.x1, b.x1), z1: Math.max(u.z1, b.z1), y: u.y + b.y, n: u.n + b.n }), { x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity, y: 0, n: 0 });
     if (p.n) for (const m of STRIDES) { const slots = p.slots[m]; if (m === 1 || !slots?.length) continue; t.whole.push({ m, mark: mesh(new T.InstancedBufferAttribute(slots, 1), M.mark[m], 8, all) }); t.bytes += slots.length * 4; }
-    this.tiles.set(key, t); this.writeTile(t, this.moment()); return t.bytes;
+    // its densities for the moment the others show, and for the next if that is being worked out (none while nothing is drawn)
+    this.tiles.set(key, t); if (this.denWall) this.writeTile(t, this.denAt); this.next?.todo.push(t); return t.bytes;
   }
   drop(key: string) {
     const t = this.tiles.get(key); if (!t) return; this.tiles.delete(key);
@@ -239,17 +243,17 @@ export class People {
   see(key: string, frame: number, vis: boolean, near: number) { const t = this.tiles.get(key); if (t) { t.seen = frame; t.vis = vis; t.near = near; } }
 
   /** The moment the numbers are for: the clock's (or the still's), its kind of day and hour, the reading. */
-  moment(dt = 0): Moment {
-    const t = (this.at ?? this.now()) + dt * 1000, r = this.reading, day = dayKind(t, r), hour = D.hourIn(t);
+  moment(dt = 0): Moment { return this.momentAt(this.at ?? this.now(), dt); }
+  private momentAt(base: number, dt = 0): Moment {
+    const t = base + dt * 1000, r = this.reading, day = dayKind(t, r), hour = D.hourIn(t);
     return { day, hour, reading: r, field: this.field, school: r?.school ?? day === 'weekday', bell: bell(hour) };
   }
   private field: Moment['field'] = {};
-  private writeTile(t: Tile, m0: Moment) {
-    this.schoolOf(t.plan.streams);
-    writeDensity(t.plan, (dt) => (dt ? this.moment(dt) : m0));
-    this.pulses(t, t.plan);
-    t.dyn.needsUpdate = true;
-    this.flowColours(t);
+  /** A tile's densities and pulses for the clock's time `at` (ms): into its texture, or into `into`, a copy of its `dyn`. */
+  private writeTile(t: Tile, at: number, into?: Float32Array) {
+    const p = t.plan, live = p.dyn, m0 = this.momentAt(at); if (into) p.dyn = into;
+    try { this.schoolOf(p.streams); writeDensity(p, (dt) => (dt ? this.momentAt(at, dt) : m0)); this.pulses(t, p, at); } finally { p.dyn = live; }
+    if (!into) { t.dyn.needsUpdate = true; this.flowColours(t); }
   }
   /** How near a school each walking stream is, once places.json has given the schools: 1 at the gate, 0 from 400 m. */
   private schoolOf(streams: Stream[]) {
@@ -261,11 +265,11 @@ export class People {
    *  stream holds one pulse, the last; its people are the places that come onto the link in the PULSE_SPAN seconds (or more,
    *  for a crowd) from PULSE_DELAY after the vehicle came to rest. They walk that first link only, and fade at its end as everyone does.
    *  Without the stations' nodes the page has nowhere to start them, and draws none. */
-  private pulses(t: Tile, p: Plan) {
+  private pulses(t: Tile, p: Plan, at: number) {
     for (const st of p.streams) p.dyn.set([-1e4, 0, 0], st.i * 8 + 4);
     const R = this.reading?.pulses, S = this.stations; if (!R?.length || !S) return;
     for (const pu of R) {
-      const nodes = S.get(pu.station), t0 = ((pu.t > 1e11 ? pu.t : pu.t * 1000) - this.denAt) / 1000 + PULSE_DELAY; if (!nodes || t0 < -900 || t0 > 600) continue;
+      const nodes = S.get(pu.station), t0 = ((pu.t > 1e11 ? pu.t : pu.t * 1000) - at) / 1000 + PULSE_DELAY; if (!nodes || t0 < -900 || t0 > 600) continue;
       // the links that leave this station's nodes, in every loaded tile: how many, to share the people between them
       let links = 0; const mine: Stream[] = [];
       for (const u of this.tiles.values()) { const seen = new Set<number>(); for (const st of this.leaving(u, nodes)) { if (!seen.has(st.link)) { seen.add(st.link); links++; } if (u === t) mine.push(st); } }
@@ -288,9 +292,24 @@ export class People {
     const reading = this.reading, schools = this.schools;
     if (reading !== this.readingSeen) { this.readingSeen = reading; this.field = { walk: decodeField(reading?.field?.walk), ride: decodeField(reading?.field?.ride) }; this.denWall = 0; }
     if (schools !== this.schoolsSeen) { this.schoolsSeen = schools; this.denWall = 0; for (const t of this.tiles.values()) for (const st of t.plan.streams) st.schoolDone = false; }
-    // the densities, worked out for the clock's moment twice a minute, or at once when the clock jumps or the reading changes
-    if (!this.denWall || wall - this.denWall > 30e3 || Math.abs(clock - this.denAt - (wall - this.denWall)) > 120e3) {
-      const m0 = this.moment(); this.denAt = clock; this.denWall = wall; for (const t of this.tiles.values()) this.writeTile(t, m0); this.nearDirty = true;
+    // the densities, for the clock's moment. None while nothing is drawn. Every tile's at once when first drawn, when the clock
+    // jumps or the reading changes. Otherwise twice a minute, a tile a frame (more if they fit in a millisecond) into copies,
+    // shown together when all are done: every tile's people follow one moment, and no frame works out all of them (12 to 16
+    // ms for 20 of N's tiles on an M1 Ultra, more on a phone)
+    if (!(this.on.walk || this.on.ride || this.on.flow)) { this.denWall = 0; this.next = null; }
+    else if (!this.denWall || Math.abs(clock - this.denAt - (wall - this.denWall)) > 120e3) {
+      this.next = null; this.denAt = clock; this.denWall = wall; for (const t of this.tiles.values()) this.writeTile(t, clock); this.nearDirty = true;
+    } else {
+      if (!this.next && wall - this.denWall > 30e3) this.next = { at: clock, wall, todo: [...this.tiles.values()], done: [] };
+      const n = this.next, t0 = performance.now();
+      while (n?.todo.length) {
+        const t = n.todo.pop()!; if (this.tiles.get(t.key) === t) { const into = t.plan.dyn.slice(); this.writeTile(t, n.at, into); n.done.push([t, into]); }
+        if (performance.now() - t0 > 1) break;
+      }
+      if (n && !n.todo.length) {
+        for (const [t, into] of n.done) if (this.tiles.get(t.key) === t) { t.plan.dyn.set(into); t.dyn.needsUpdate = true; this.flowColours(t); }
+        this.denAt = n.at; this.denWall = n.wall; this.next = null; this.nearDirty = true;
+      }
     }
     PU.uSince.value = (clock - this.denAt) / 1000;
     PU.uShow.value.set(this.on.walk ? 1 : 0, this.on.ride ? 1 : 0);

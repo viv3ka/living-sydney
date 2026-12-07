@@ -1,6 +1,6 @@
 // Workstream R, the drawing of people on foot and on wheels (docs/ACTIVE_TRAVEL_PLAN.md, "The design", part 4). The shaders
 // cannot run here; people-plan.ts `placeAt` is their lattice in double precision, and these tests hold it to the plan's rules.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import * as THREE from 'three';
@@ -136,7 +136,8 @@ describe('pulses', () => {
   it('send a vehicle\'s people out along the links that leave its station\'s nodes, for 90 seconds (more for a crowd) from 40 after it stops', () => {
     init({ T: THREE, U, COMMON_FRAG, COMMON_VERT, a2c: { value: 1 }, hourIn: () => 13, timeZone: 'Australia/Sydney' });
     const T0 = Date.parse('2026-12-08T13:05:00+11:00'), p = new People({ movement: null, stations: [{ id: 'S1', nodes: [211] }] }); p.at = T0;
-    (p as any).denAt = T0; p.reading = { pulses: [{ station: 'S1', t: T0 + 5000, n: 300, why: 'test' }] };
+    // densities already shown for T0 (as after the first frame), so that add() works the new tile's out for that moment
+    (p as any).denAt = T0; (p as any).denWall = 1; p.reading = { pulses: [{ station: 'S1', t: T0 + 5000, n: 300, why: 'test' }] };
     p.add('p:0_0', 0, 0, dec.s as Record<string, unknown>);
     const t = p.tileOf('p:0_0')!, Q = t.plan, link = tile.links().findIndex((l) => l.id === 17);
     const out = Q.streams.filter((st) => st.link === link && st.mode === 'walk' && st.dir === -1), back = Q.streams.filter((st) => st.link === link && st.dir === 1), other = Q.streams.filter((st) => st.link !== link);
@@ -149,8 +150,31 @@ describe('pulses', () => {
     const full = (since: number) => { let n = 0; for (const s of Q.slots[1]) { const r = placeAt(Q, 1, s, 600, since, origin); if (r.on && out.some((st) => st.i === Q.data[(Q.off[0] + (s >> 5)) * 4 + 2])) n++; } return n; };
     expect(full(45 + 60)).toBeGreaterThan(full(30) + 3);
     // no stations' nodes, no pulses
-    const q = new People({ movement: null }); (q as any).denAt = T0; q.reading = p.reading; q.add('p:0_0', 0, 0, dec.s as Record<string, unknown>);
+    const q = new People({ movement: null }); (q as any).denAt = T0; (q as any).denWall = 1; q.reading = p.reading; q.add('p:0_0', 0, 0, dec.s as Record<string, unknown>);
     for (const st of q.tileOf('p:0_0')!.plan.streams) expect(q.tileOf('p:0_0')!.plan.dyn[st.i * 8 + 5]).toBe(0);
+  });
+});
+
+describe('densities', () => {
+  it('work out none while nothing is drawn, and show the next only when every tile has them, a tile a frame', () => {
+    init({ T: THREE, U, COMMON_FRAG, COMMON_VERT, a2c: { value: 1 }, hourIn: () => 13, timeZone: 'Australia/Sydney' });
+    const T0 = Date.parse('2026-12-08T13:05:00+11:00'), p = new People({ movement: null }); let wall = T0; p.at = T0; p.wall = () => wall;
+    const cam = new THREE.PerspectiveCamera(); cam.position.set(400, 300, -400);
+    p.add('p:a', 0, 0, dec.s as Record<string, unknown>); p.add('p:b', 0, 0, dec.s as Record<string, unknown>);
+    const dyn = (k: string) => p.tileOf(k)!.plan.dyn, mark = () => { dyn('p:a')[0] = dyn('p:b')[0] = 12345; }, P2 = p as any;
+    // nothing drawn: nothing worked out
+    p.on = { walk: false, ride: false, flow: false }; mark(); p.update(cam, 1, 0.2, 1); expect(dyn('p:a')[0]).toBe(12345); expect(P2.denWall).toBe(0);
+    // drawn: every tile at once
+    p.on = { walk: true, ride: false, flow: false }; p.update(cam, 2, 0.2, 1); expect(dyn('p:a')[0]).not.toBe(12345); expect(dyn('p:b')[0]).not.toBe(12345); expect(P2.denAt).toBe(T0);
+    // 31 s on, a millisecond's work a tile: the first frame works one out into a copy and shows nothing new
+    let ms = 0; const now = vi.spyOn(performance, 'now').mockImplementation(() => (ms += 2));
+    try {
+      wall += 31e3; p.at = T0 + 31e3; mark(); p.update(cam, 3, 0.2, 1);
+      expect(P2.next?.done.length).toBe(1); expect(dyn('p:a')[0]).toBe(12345); expect(dyn('p:b')[0]).toBe(12345); expect(P2.denAt).toBe(T0);
+      // the second frame, the other; then both are shown, for the one moment
+      p.update(cam, 4, 0.2, 1);
+      expect(P2.next).toBeNull(); expect(dyn('p:a')[0]).not.toBe(12345); expect(dyn('p:b')[0]).not.toBe(12345); expect(P2.denAt).toBe(T0 + 31e3);
+    } finally { now.mockRestore(); }
   });
 });
 
