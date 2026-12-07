@@ -46,7 +46,12 @@ export function validateCounts(x: unknown, bounds?: Box): string[] {
   const c = new Check();
   if (!c.obj('counts', x)) return c.out;
   const srcs = c.arr('sources', x.sources) ? (x.sources as unknown[]) : [], sites = c.arr('sites', x.sites) ? (x.sites as unknown[]) : [];
-  srcs.forEach((s, i) => { const at = `sources[${i}]`; if (c.obj(at, s)) { c.str(at + '.id', s.id); c.str(at + '.name', s.name); c.str(at + '.method', s.method); c.licence(at + '.licence', s.licence); } });
+  srcs.forEach((s, i) => {
+    const at = `sources[${i}]`; if (!c.obj(at, s)) return;
+    c.str(at + '.id', s.id); c.str(at + '.name', s.name); c.str(at + '.method', s.method); c.licence(at + '.licence', s.licence);
+    if (s.asof !== undefined && c.str(at + '.asof', s.asof) && !/^\d{4}(-\d\d)?$/.test(s.asof)) c.bad(at + '.asof', `${s.asof} is not a month YYYY-MM or a year`);
+    if (s.note !== undefined) c.str(at + '.note', s.note);
+  });
   c.unique('sources', srcs.map((s) => (s as { id?: string })?.id));
   sites.forEach((s, i) => {
     const at = `sites[${i}]`; if (!c.obj(at, s)) return;
@@ -62,9 +67,74 @@ export function validateCounts(x: unknown, bounds?: Box): string[] {
     });
     if (s.dirs !== null && c.arr(at + '.dirs', s.dirs, 2)) { const [a, b] = s.dirs as unknown[]; if (c.str(at + '.dirs[0]', a) && c.str(at + '.dirs[1]', b) && a === b) c.bad(at + '.dirs', 'the same direction twice'); }
     if (c.hours(at + '.forward', s.forward, 0, 1, true) && s.dirs === null && (s.forward as unknown[]).some((v) => v !== null)) c.bad(at + '.forward', 'shares where dirs says the site does not count by direction');
+    // beside the hours: a weekend day the source does not name, daily means, the scooters within riding, and words
+    const counted = (h: unknown) => Array.isArray(h) && h.some((v) => v !== null);
+    let total = days.reduce((a: number, n) => a + (typeof n === 'number' && n > 0 ? n : 0), 0);
+    if (s.weekend !== undefined || s.weekendDays !== undefined) {
+      if (c.hours(at + '.weekend', s.weekend, 0, Infinity, true) && c.int(at + '.weekendDays', s.weekendDays)) {
+        const n = s.weekendDays as number; total += n;
+        if (n === 0 && counted(s.weekend)) c.bad(at + '.weekend', 'counts where weekendDays says no day was counted');
+        if (n > 0 && !counted(s.weekend)) c.bad(at + '.weekend', `every hour null though weekendDays says ${n} were counted`);
+        if (n > 0 && (days[1] || days[2] || counted(s.saturday) || counted(s.sunday))) c.bad(at + '.weekend', 'beside saturday or sunday: a site has the one or the other');
+      }
+    }
+    if (s.daily !== undefined && c.obj(at + '.daily', s.daily)) {
+      const d = s.daily, dd = c.arr(at + '.daily.days', d.days, 3) ? (d.days as unknown[]) : [];
+      DAYS.forEach((k, j) => {
+        const v = d[k], n = dd[j];
+        if (v !== null) c.num(`${at}.daily.${k}`, v, 0);
+        if (c.int(`${at}.daily.days[${j}]`, n)) {
+          total += n as number;
+          if (n === 0 && v !== null && v !== undefined) c.bad(`${at}.daily.${k}`, 'a mean where days says no day was counted');
+          if ((n as number) > 0 && v === null) c.bad(`${at}.daily.${k}`, `null though days says ${n} were counted`);
+        }
+      });
+      if (d.forward !== undefined && c.arr(at + '.daily.forward', d.forward, 3)) {
+        if (s.dirs === null) c.bad(at + '.daily.forward', 'shares where dirs says the site does not count by direction');
+        (d.forward as unknown[]).forEach((f, j) => {
+          const where = `${at}.daily.forward[${j}]`;
+          if (f !== null) c.num(where, f, 0, 1);
+          if (f !== null && d[DAYS[j]] === null) c.bad(where, `a share on ${DAYS[j]}s, which have no mean`);
+        });
+      }
+    }
+    if (total === 0) c.bad(at, 'counted on no day: no hours, no weekend and no daily means');
+    if (s.scooters !== undefined && c.obj(at + '.scooters', s.scooters)) {
+      if (s.mode !== 'ride') c.bad(at + '.scooters', 'on a site that is not riding');
+      const sc = s.scooters;
+      DAYS.forEach((k) => {
+        if (!c.hours(`${at}.scooters.${k}`, sc[k], 0, Infinity, true)) return;
+        const r = Array.isArray(s[k]) ? (s[k] as unknown[]) : [];
+        (sc[k] as (number | null)[]).forEach((v, h) => {
+          const all = r[h], where = `${at}.scooters.${k}[${h}]`;
+          if (v !== null && typeof all !== 'number') c.bad(where, 'scooters in an hour the riding means do not count');
+          else if (v === null && typeof all === 'number') c.bad(where, 'null in an hour the riding means count');
+          // the two are rounded apart: a hundredth of slack
+          else if (v !== null && typeof all === 'number' && v > all + 0.01) c.bad(where, `${v} scooters among ${all} riders`);
+        });
+      });
+    }
+    for (const k of ['on', 'purpose', 'note']) if (s[k] !== undefined) c.str(`${at}.${k}`, s[k]);
   });
   c.unique('sites', sites.map((s) => (s as { id?: string })?.id));
   return c.out;
+}
+
+/** What is worth a word in a good counts file but is not wrong: a site whose daily mean for a kind of day is far from the sum
+ *  of its hours, where all 24 are counted. Empty when nothing is. */
+export function countsWarnings(x: unknown): string[] {
+  const out: string[] = [], sites = (x as { sites?: unknown })?.sites;
+  if (!Array.isArray(sites)) return out;
+  for (const s of sites as Record<string, any>[]) {
+    const d = s?.daily; if (!d || !Array.isArray(s.days) || !Array.isArray(d.days)) continue;
+    DAYS.forEach((k, j) => {
+      const h = s[k], v = d[k];
+      if (!(s.days[j] > 0) || !(d.days[j] > 0) || typeof v !== 'number' || !Array.isArray(h) || h.some((y) => typeof y !== 'number')) return;
+      const sum = (h as number[]).reduce((a, b) => a + b, 0);
+      if (Math.abs(sum - v) > Math.max(1, 0.1 * Math.max(sum, v))) out.push(`${s.id}: a daily mean of ${v} on ${k}s against ${+sum.toFixed(1)} from its hours`);
+    });
+  }
+  return out;
 }
 
 export function validateStations(x: unknown, bounds?: Box): string[] {

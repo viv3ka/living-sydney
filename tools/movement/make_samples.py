@@ -86,3 +86,47 @@ w('reading.invalid.json', {
   'walk': {'commute': -1, 'shopping': 0.8}, 'ride': {},
   'field': {'walk': {'x0': -2000, 'z0': -1500, 'cell': 250, 'w': 4, 'h': 3, 'ratio': b(11, 128), 'trust': 'not base64!', 'from': b(12, 3)}},
   'pulses': [{'station': '2000', 't': 1796000000000, 'n': 420}]})
+
+# What a counts file may carry beside the hours (workstream C, the amendments of 7 December 2026): a weekend day the source does
+# not name, daily means where it gives no hours (with each direction's share), the e-scooters within a riding site's means, and words on sources and sites.
+day_sum = sum(hours)
+scoot = [None if v is None else round(v * 0.05, 2) for v in peak]
+w('counts.optional.valid.json', {
+  'sources': [
+    {'id': 'example-survey', 'name': 'An example survey', 'method': 'manual', 'licence': 'CC BY 4.0', 'asof': '2026-03',
+     'note': 'Each hour is ten minutes counted and multiplied by six.'},
+    {'id': 'example-counter', 'name': 'An example counter', 'method': 'automatic', 'licence': 'CC BY', 'asof': '2021'}],
+  'sites': [
+    {'id': 'example-survey:1', 'src': 0, 'mode': 'walk', 'name': 'A weekday and an unnamed weekend day', 'lat': -37.81, 'lon': 144.96,
+     'period': ['2024-10', '2026-03'], 'weekday': hours, 'saturday': N, 'sunday': N, 'days': [4, 0, 0], 'dirs': None, 'forward': N,
+     'weekend': hours, 'weekendDays': 4},
+    {'id': 'example-counter:2', 'src': 1, 'mode': 'ride', 'name': 'Daily totals only', 'lat': -37.82, 'lon': 144.97,
+     'period': ['2019-01', '2019-12'], 'weekday': N, 'saturday': N, 'sunday': N, 'days': [0, 0, 0], 'dirs': ['north', 'south'], 'forward': N,
+     'daily': {'weekday': 540, 'saturday': 610, 'sunday': None, 'days': [240, 50, 0], 'forward': [0.52, 0.47, None]}, 'on': 'shared path'},
+    {'id': 'example-counter:3', 'src': 1, 'mode': 'walk', 'name': 'Hours and daily means that agree', 'lat': -37.82, 'lon': 144.98,
+     'period': ['2019-01', '2019-12'], 'weekday': hours, 'saturday': N, 'sunday': N, 'days': [200, 0, 0], 'dirs': None, 'forward': N,
+     'daily': {'weekday': day_sum, 'saturday': None, 'sunday': None, 'days': [200, 0, 0]}},
+    {'id': 'example-counter:4', 'src': 1, 'mode': 'walk', 'name': 'Hours and daily means far apart: a warning, not a failure', 'lat': -37.83, 'lon': 144.98,
+     'period': ['2019-01', '2019-12'], 'weekday': hours, 'saturday': N, 'sunday': N, 'days': [200, 0, 0], 'dirs': None, 'forward': N,
+     'daily': {'weekday': day_sum * 2, 'saturday': None, 'sunday': None, 'days': [200, 0, 0]}},
+    {'id': 'example-survey:5', 'src': 0, 'mode': 'ride', 'name': 'Riders, with the scooters among them', 'lat': -37.80, 'lon': 144.97,
+     'period': ['2026-03', '2026-03'], 'weekday': peak, 'saturday': N, 'sunday': N, 'days': [1, 0, 0], 'dirs': None, 'forward': N,
+     'scooters': {'weekday': scoot, 'saturday': N, 'sunday': N}, 'on': 'cycle lane', 'purpose': 'commuter', 'note': 'An example.'}]})
+too_many = list(scoot); too_many[8] = 500
+w('counts.optional.invalid.json', {
+  'sources': [{'id': 'example-survey', 'name': 'An example survey', 'method': 'manual', 'licence': 'CC BY 4.0', 'asof': 'spring 2026', 'note': ''}],
+  'sites': [
+    {'id': 'example-survey:1', 'src': 0, 'mode': 'walk', 'name': 'A weekend beside a Saturday', 'lat': -37.81, 'lon': 144.96,
+     'period': ['2024-10', '2026-03'], 'weekday': hours, 'saturday': hours, 'sunday': N, 'days': [4, 4, 0], 'dirs': None, 'forward': N,
+     'weekend': hours, 'weekendDays': 4},
+    {'id': 'example-survey:2', 'src': 0, 'mode': 'walk', 'name': 'A weekend counted on no day', 'lat': -37.81, 'lon': 144.96,
+     'period': ['2024-10', '2026-03'], 'weekday': hours, 'saturday': N, 'sunday': N, 'days': [4, 0, 0], 'dirs': None, 'forward': N,
+     'weekend': hours, 'weekendDays': 0},
+    {'id': 'example-survey:3', 'src': 0, 'mode': 'ride', 'name': 'Daily means that break the rules', 'lat': -37.82, 'lon': 144.97,
+     'period': ['2019-01', '2019-12'], 'weekday': N, 'saturday': N, 'sunday': N, 'days': [0, 0, 0], 'dirs': None, 'forward': N,
+     'daily': {'weekday': None, 'saturday': 0, 'sunday': -3, 'days': [240, 0, 50], 'forward': [0.5, 1.2, None]}},
+    {'id': 'example-survey:4', 'src': 0, 'mode': 'ride', 'name': 'Counted on no day at all', 'lat': -37.82, 'lon': 144.97,
+     'period': ['2019-01', '2019-12'], 'weekday': N, 'saturday': N, 'sunday': N, 'days': [0, 0, 0], 'dirs': None, 'forward': N},
+    {'id': 'example-survey:5', 'src': 0, 'mode': 'walk', 'name': 'Scooters on foot, and more of them than riders', 'lat': -37.80, 'lon': 144.97,
+     'period': ['2026-03', '2026-03'], 'weekday': peak, 'saturday': N, 'sunday': N, 'days': [1, 0, 0], 'dirs': None, 'forward': N,
+     'scooters': {'weekday': [0.5] + too_many[1:7] + [None] + too_many[8:], 'saturday': N, 'sunday': N}, 'on': ''}]})
