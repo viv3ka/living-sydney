@@ -6,7 +6,7 @@
 
 /** The lattice, shared by every shader: sets fOff (nobody there), and when someone is, fP (where the person stands, in the mesh's
  *  frame), fD and fL (the way they go and their left), fKm (the place's number in the hour), fX (metres along the stream), fA
- *  (metres along the link), fKind (0 walker, 1 runner, 2 rider), fVar (a child, or a scooter), fH (height), fFade (0 at a link's
+ *  (metres along the link), fKind (0 walker, 1 runner, 2 rider, 3 a rider walking the bicycle), fVar (a child, or a scooter), fH (height), fFade (0 at a link's
  *  end) and fLamp (the street's light at night). Its only attribute is the slot; the rest it reads from the tile's textures
  *  (people-plan.ts `Plan` says what is where). The TypeScript mirror is people-plan.ts `placeAt`: keep the two the same. */
 export const LATTICE = /* glsl */ `
@@ -126,15 +126,20 @@ void main(){
     else { float sd=part==4?1.:-1., th=-B*sw*sd+(runner?.6:0.); a=vec3(0.,1.40,.2*sd); b=a+(runner?.48:.62)*vec3(sin(th),-cos(th),0.); hw=vec2(.045); col=h3>.5?top:(t>.5?sk:top); }
     if(runner) { a.y+=.04*abs(sw); b.y+=.04*abs(sw); }
   } else {
-    float cr=fX/4.6*6.2832+ph; vec3 hip=scoot?vec3(0.,1.,0.):vec3(-.12,.95,0.), sh=scoot?vec3(.06,1.5,0.):vec3(.22,1.38,0.), bar=scoot?vec3(.4,1.05,0.):vec3(.46,1.,0.);
+    ${'' /* a rider pushing (bit 7) walks on the bicycle's left, upright, a hand on its near grip, the other arm swinging */}
+    bool push=fKind>2.5; float cr=fX/4.6*6.2832+ph, sw=sin(fX/1.45*6.2832+ph); vec3 hip=scoot?vec3(0.,1.,0.):vec3(-.12,.95,0.), sh=scoot?vec3(.06,1.5,0.):vec3(.22,1.38,0.), bar=scoot?vec3(.4,1.05,0.):vec3(.46,1.,0.);
+    if(push){ hip=vec3(-.06,.9,.46); sh=vec3(-.04,1.43,.46); }
     if(part==0){ a=hip; b=sh; hw=vec2(.11,.16); }
     else if(part==1){ a=sh+vec3(.05,.06,0.); b=a+vec3(.03,.22,0.); hw=vec2(.11,.09); col=scoot?mix(sk,hair(h2,sk),t):mix(sk,helmet(h2),t); }
     else if(part<6){
       float sd=mod(float(part),2.)<.5?1.:-1., c=cr+(sd>0.?0.:3.1416); vec3 z=vec3(0.,0.,.1*sd);
-      vec3 ft=scoot?vec3(sd>0.?-.08:.14,.13,0.):vec3(0.,.3,0.)+.17*vec3(cos(c),sin(c),0.), kn=knee(hip,ft,.47);
+      vec3 ft=scoot?vec3(sd>0.?-.08:.14,.13,0.):vec3(0.,.3,0.)+.17*vec3(cos(c),sin(c),0.);
+      if(push){ float th=.36*sw*sd; ft=hip+.9*vec3(sin(th),-cos(th),0.); }
+      vec3 kn=knee(hip,ft,.47);
       if(part<4){ a=hip+z; b=kn+z; hw=vec2(mix(.075,.06,t),.07); } else { a=kn+z; b=ft+z; hw=vec2(.05,.05); } col=bot;
     }
-    else if(part<8){ float sd=part==6?1.:-1.; a=sh+vec3(0.,0.,.17*sd); b=bar+vec3(0.,0.,.2*sd); hw=vec2(.045); }
+    else if(part<8){ float sd=part==6?1.:-1.; a=sh+vec3(0.,0.,.17*sd); b=bar+vec3(0.,0.,.2*sd); hw=vec2(.045);
+      if(push){ b=sd>0.?a+.62*vec3(-.3*sw,-.95,.05):bar+vec3(-.04,0.,.2); } }
     else if(part<13){
       ${'' /* the frame, or a scooter's deck and stem */}
       vec3 R=vec3(-.52,.34,0.), F=vec3(.52,.34,0.), Bb=vec3(0.,.28,0.), S=vec3(-.14,.86,0.), H=vec3(.38,.9,0.);

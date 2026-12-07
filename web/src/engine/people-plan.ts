@@ -141,8 +141,10 @@ export const word = (q: number, mode: Mode) => (q >= WORDS[mode][0] ? 'busy' : q
 export function range(q: number): [number, number] { const r = (x: number) => { if (x < 10) return Math.max(0, Math.round(x)); const p = 10 ** (Math.floor(Math.log10(x)) - 1); return Math.round(x / p) * p; }; return [r(q / Math.SQRT2), r(q * Math.SQRT2)]; }
 
 // ---------------------------------------------------------------------------------------------------------- the slots
-/** What a figure is, as the shader reads it (the whole part of `sc.z`; the fraction is the share of children or scooters). */
-export const KIND = { walker: 0, runner: 1, rider: 2 } as const;
+/** What a figure is, as the shader reads it (the whole part of `sc.z`; the fraction is the share of children or scooters). A rider
+ *  pushing walks a bicycle along a link the bake marks with bit 7 ("riders walk their bicycles here"): a rider to the riding
+ *  layer and the riders' figures (over 1.5), on foot beside the bicycle to the figure shader (over 2.5). */
+export const KIND = { walker: 0, runner: 1, rider: 2, pushing: 3 } as const;
 /** Widths a link of each kind is taken to have where nobody mapped one, metres: this workstream's. */
 export const WIDTH: Record<PathKind, number> = { footpath: 1.8, path: 2, shared: 2.5, cycleway: 2, lane: 1.5, street: 3, mall: 10, steps: 2, crossing: 3, track: 1.2 };
 /** A tile with no week for a mode (the bake writes one for every link, so this is only for a tile made before): people an
@@ -155,7 +157,7 @@ export const NO_WEEK: Record<Mode, Partial<Record<PathKind, number>>> = {
  *  field and pulses, the more beside a station. */
 const HEADROOM = 1.6, STATION_HEADROOM = 3.5;
 /** The smallest gap between lattice places, metres, by kind of figure. */
-const MIN_GAP = [1.6, 3, 6];
+const MIN_GAP = [1.6, 3, 6, 3];
 /** A link-direction expected to hold this many people at its busiest gets two walking (or riding) speeds, so that people pass. */
 const BUSY = 2.5;
 
@@ -236,6 +238,8 @@ export function plan({ tile, P, D, movement, strides = [1] }: PlanInput): Plan {
     // a link in a tunnel lies at the height of the ground above it, and no one is drawn on it (the contract's amendments from wave 1)
     if (!(L > 0.5) || ((d[a + 1] >> 6) & 1) === 1) continue;
     const walk = ((d[a + 1] >> 0) & 1) === 1, ride = ((d[a + 1] >> 1) & 1) === 1, oneway = ((d[a + 1] >> 2) & 1) === 1, grade = (d[a + 5] << 24) >> 24;
+    // bit 7: riders walk their bicycles here, so the riding bit means a rider on foot (the contract's amendments from wave 2)
+    const push = ride && ((d[a + 1] >> 7) & 1) === 1;
     const width = d[a + 4] ? d[a + 4] / 4 : WIDTH[kind], station = (d[a + 6] & 15) !== 0, id = s.u[i];
     // the link's stretches: at most four vertices each, sharing their ends
     const st0 = stretch.length;
@@ -243,7 +247,8 @@ export function plan({ tile, P, D, movement, strides = [1] }: PlanInput): Plan {
     const midR = first + ((last - first) >> 1), mx = ox + s.v[midR * 4] / 16, mz = oz + s.v[midR * 4 + 2] / 16;
     for (const mode of ['walk', 'ride'] as Mode[]) {
       if (mode === 'walk' ? !walk : !ride) continue;
-      let week = tile.week(i, mode); if (!week) { const v = NO_WEEK[mode][kind]; week = v ? { volume: Math.round(14 * Math.log2(1 + v)), class: 0, tide: 128, basis: 'representative', source: 0 } : undefined; }
+      // where the bake wrote no week, a link riders walk across gets no default riders: only the model's are drawn there
+      let week = tile.week(i, mode); if (!week) { const v = mode === 'ride' && push ? 0 : NO_WEEK[mode][kind]; week = v ? { volume: Math.round(14 * Math.log2(1 + v)), class: 0, tide: 128, basis: 'representative', source: 0 } : undefined; }
       if (!week || !week.volume) continue;
       const r = rhythmOf(week, kind, mode, movement, D), daily = perDay(week.volume), peak = daily * peakOf(r) * (station ? STATION_HEADROOM : HEADROOM);
       const dirs: (1 | -1)[] = mode === 'ride' && oneway ? [1] : [1, -1];
@@ -259,6 +264,10 @@ export function plan({ tile, P, D, movement, strides = [1] }: PlanInput): Plan {
           else kinds.push({ kind: KIND.walker, share: walkers, speed: slow || (walkMean + (hash01(id, dir, 7) - 0.5) * 1.2 * walkSd) * tob });
           if (runners > 0 && (r.weather === 'recreation' || (qPeak * runners * L) / (3600 * run) >= 0.15)) kinds.push({ kind: KIND.runner, share: runners, speed: (run + (hash01(id, dir, 11) - 0.5) * 0.8) * tob });
           else if (runners > 0) kinds[0].share = kinds.length === 1 ? 1 : kinds[0].share; // too few to be seen: walkers carry the whole
+        } else if (push) {
+          // on foot beside the bicycle, at a walker's pace (and a climber's on steps)
+          const slow = kind === 'steps' ? stairs * Math.hypot(1, grade / 100) : 0;
+          kinds.push({ kind: KIND.pushing, share: 1, speed: slow || (walkMean + (hash01(id, dir, 13) - 0.5) * 1.2 * walkSd) * tobler(g, k, off) });
         } else {
           const base = kind === 'shared' || kind === 'path' ? shared / flat : kind === 'track' ? 0.7 : 1, kmh = Math.min(cap, rideKmh(g, slope) * base);
           const busy = (qPeak * L) / (3600 * (kmh / 3.6)) >= BUSY;
@@ -298,7 +307,7 @@ export function plan({ tile, P, D, movement, strides = [1] }: PlanInput): Plan {
     data.set([st.speed * st.dir, st.gap, lat, seed, L, st.J, spread, ns], si * 8); dyn.set([0, 0, st.kind, lamp, -1e4, 0, 0, 0], si * 8);
     for (const p of parts) {
       // its box: the stretches its stretch of the way touches
-      const pc: Piece = { stream: si, stretch: st0, ns, a0: p.a0, a1: p.a1, n: p.n, rider: st.kind === KIND.rider, x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity, y: 0 }; let nv = 0;
+      const pc: Piece = { stream: si, stretch: st0, ns, a0: p.a0, a1: p.a1, n: p.n, rider: st.kind >= KIND.rider, x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity, y: 0 }; let nv = 0;
       for (let q = st0; q < st0 + ns; q++) {
         const S = stretch[q], x0 = st.dir > 0 ? S.a0 : L - S.a1, x1 = st.dir > 0 ? S.a1 : L - S.a0; if (x1 < p.a0 || x0 > p.a1) continue;
         for (let c = 0; c < 4; c++) { const r = Math.min(S.r0 + c, S.r1); const x = ox + s.v[r * 4] / 16, z = oz + s.v[r * 4 + 2] / 16; pc.x0 = Math.min(pc.x0, x); pc.x1 = Math.max(pc.x1, x); pc.z0 = Math.min(pc.z0, z); pc.z1 = Math.max(pc.z1, z); pc.y += s.v[r * 4 + 1] / 16; nv++; }
@@ -383,6 +392,8 @@ const KIND_WORDS: Record<PathKind, string> = { footpath: 'Footpath', path: 'Path
 const CROSSING_WORDS = { signalised: 'Crossing at the lights', marked: 'Pedestrian crossing', unmarked: 'Crossing, unmarked' } as const;
 const DAY_WORDS: Record<DayKind, string> = { weekday: 'a weekday', saturday: 'a Saturday', sunday: 'a Sunday' };
 const MODE_WORDS: Record<Mode, string> = { walk: 'on foot', ride: 'riding' };
+/** Riders on a link the bake marks with bit 7 walk their bicycles there: how many, in a word. */
+const PUSH_WORDS = { busy: 'many', steady: 'some', quiet: 'a few' } as const;
 const fmt = (n: number) => Math.round(n).toLocaleString('en-AU');
 /** A figure to two significant places: a volume code is a step of about 5%, so its fourth digit means nothing. */
 const fmt2 = (n: number) => { if (n < 100) return fmt(n); const p = 10 ** (Math.floor(Math.log10(n)) - 1); return fmt(Math.round(n / p) * p); };
@@ -412,33 +423,35 @@ export function describeLink(L: PLink, flows: Record<Mode, number>, movement: Mo
   for (const mode of ['walk', 'ride'] as Mode[]) {
     const w = mode === 'walk' ? L.walkWeek : L.rideWeek; if (!(mode === 'walk' ? L.walk : L.ride) || !w || !w.volume) continue;
     const q = flows[mode], src = movement?.sources[w.source] ?? null, at = `on ${DAY_WORDS[day]} at ${when}`;
+    // on a link the bake marks with bit 7 the riders are on foot: it is never called a way to ride
+    const pushed = mode === 'ride' && L.push, how = pushed ? 'walking their bicycles' : MODE_WORDS[mode];
     if (BASES.indexOf(w.basis) > BASES.indexOf(basis)) basis = w.basis;
-    if (w.basis === 'observed') lines.push(`About ${fmt(q)} people an hour ${MODE_WORDS[mode]} ${at}, as ${src?.name ?? 'a count'} counted here${src?.asof ? ` (${src.asof})` : ''}.`);
+    if (w.basis === 'observed') lines.push(`About ${fmt(q)} people an hour ${how} ${at}, as ${src?.name ?? 'a count'} counted here${src?.asof ? ` (${src.asof})` : ''}.`);
     else if (w.basis === 'tied') {
       const [a, b] = range(q), fit = movement?.fit[mode] as Fit | undefined, share = fit && 'sites' in fit && fit.sites ? ` At ${fit.withinTwo} of ${fit.sites} counted streets the model comes within a factor of two.` : '';
-      lines.push(`Between ${fmt(a)} and ${fmt(b)} people an hour ${MODE_WORDS[mode]} ${at}: the model, corrected to ${src?.name ?? 'a count'} nearby.${share}`);
+      lines.push(`Between ${fmt(a)} and ${fmt(b)} people an hour ${how} ${at}: the model, corrected to ${src?.name ?? 'a count'} nearby.${share}`);
     } else if (w.basis === 'estimated') {
-      const [a, b] = range(q), word = cap(wordFor(q, mode)), daily = perDay(w.volume);
-      lines.push(NUMBERS_EVERYWHERE ? `${word} ${MODE_WORDS[mode]} at this hour: between ${fmt(a)} and ${fmt(b)} an hour, estimated by the model.` : `${word} ${MODE_WORDS[mode]} at this hour. Estimated by the model.`);
-      more.push(`The model gives ${fmt(a)} to ${fmt(b)} people an hour ${MODE_WORDS[mode]} ${at}, and about ${fmt2(daily)} across an average weekday.`);
+      const [a, b] = range(q), word = cap(wordFor(q, mode)), daily = perDay(w.volume), said = pushed ? `${cap(PUSH_WORDS[wordFor(q, mode)])} riders walk their bicycles here at this hour` : `${word} ${how} at this hour`;
+      lines.push(NUMBERS_EVERYWHERE ? `${said}: between ${fmt(a)} and ${fmt(b)} an hour, estimated by the model.` : `${said}. Estimated by the model.`);
+      more.push(`The model gives ${fmt(a)} to ${fmt(b)} people an hour ${how} ${at}, and about ${fmt2(daily)} across an average weekday.`);
       if (!unchecked) more.push(`It rests on the homes, jobs, shops and stations within reach, and on how the network leads people past this ${noun}${src?.name ? ` (${src.name})` : ''}.`);
-      more.push(fitWords(movement?.fit[mode], daily, mode)); unchecked = true;
-    } else lines.push(`Not yet modelled: the people ${MODE_WORDS[mode]} follow a default for a ${noun}.`);
+      more.push(fitWords(movement?.fit[mode], daily, pushed ? 'riders' : `people ${how}`)); unchecked = true;
+    } else lines.push(`Not yet modelled: the people ${how} follow a default for a ${noun}.`);
     // decision 5: a riding class's share on scooters, and how it is known
     const k = movement?.classes?.[w.class] ?? null;
-    if (mode === 'ride' && SCOOTERS && k?.mode === 'ride' && k.scooter) lines.push(`${cap(pct(k.scooter))} of the riders here are on scooters${k.scooterBasis ? `, ${SCOOTER_WORDS[k.scooterBasis]}` : ''}.`);
+    if (mode === 'ride' && !pushed && SCOOTERS && k?.mode === 'ride' && k.scooter) lines.push(`${cap(pct(k.scooter))} of the riders here are on scooters${k.scooterBasis ? `, ${SCOOTER_WORDS[k.scooterBasis]}` : ''}.`);
   }
   for (const c of crowds) lines.push(`A crowd here now: ${c}.`);
   if (lines.length === 1) lines.push('Nobody is drawn here.');
   return { title, lines, basis, more };
 }
 /** The model's record at counted streets in a link's band of volume (`daily`, people an average weekday), from movement.json's `fit`. */
-function fitWords(f: Fit | Record<string, never> | undefined, daily: number, mode: Mode): string {
-  if (!f || !('sites' in f) || !f.sites) return `The model is not yet tested against counts of people ${MODE_WORDS[mode]}.`;
+function fitWords(f: Fit | Record<string, never> | undefined, daily: number, who: string): string {
+  if (!f || !('sites' in f) || !f.sites) return `The model is not yet tested against counts of ${who}.`;
   const bands = [...(f.bands ?? [])].sort((x, y) => x.under - y.under), k = bands.findIndex((x) => daily < x.under), b = bands[k];
   const band = k > 0 ? `${fmt(bands[k - 1].under)} to ${fmt(b.under)}` : `under ${fmt(b?.under ?? 0)}`;
   if (b && b.sites) return `At ${b.withinTwo} of ${b.sites} counted ${b.sites === 1 ? 'street' : 'streets'} carrying ${band} people a day, kept out of its fit, the model came within a factor of two.`;
   return `At ${f.withinTwo} of ${f.sites} counted streets kept out of its fit, none of this one's volume, the model came within a factor of two.`;
 }
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
-const wordFor = (q: number, mode: Mode) => word(q, mode);
+const wordFor = (q: number, mode: Mode) => word(q, mode) as keyof typeof PUSH_WORDS;
