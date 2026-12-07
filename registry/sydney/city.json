@@ -657,12 +657,12 @@
     "observedLatency": "",
     "license": "Not stated on the dataset: the item's licence field holds only links named 'Terms of Service' and 'Copyright'; the second leads to the NSW Government site's CC BY 4.0 notice. Data.NSW lists Spatial Services layers as 'License Not Specified'",
     "class": "static",
-    "status": "verified",
+    "status": "restricted",
     "tested": {
       "at": "2026-12-07",
       "result": "HTTP 200; counts returned by returnCountOnly queries; maxRecordCount 2000"
     },
-    "limitations": "Licence wording needs confirming before use (same gap as nsw-transport-theme-crossings). Far fewer paths than OSM.",
+    "limitations": "Restricted on 7 December 2026: the project takes no unlicensed data. No licence is stated on the dataset itself. Licence wording needs confirming before use (same gap as nsw-transport-theme-crossings). Far fewer paths than OSM.",
     "replaces": [],
     "match": "new",
     "adapterWork": "Optional cross-check on OSM; not needed if the licence stays unclear"
@@ -891,12 +891,12 @@
     "observedLatency": "",
     "license": "Not stated on the dataset: item licence field links only to 'Terms of Service' and 'Copyright' (the latter leads to the NSW Government site's CC BY 4.0 notice)",
     "class": "static",
-    "status": "verified",
+    "status": "restricted",
     "tested": {
       "at": "2026-12-07",
       "result": "HTTP 200; counts by returnCountOnly. The older NSW_POI service answers 499 'Token Required'"
     },
-    "limitations": "Positions without size: no enrolments, beds or staff. Licence wording to confirm.",
+    "limitations": "Restricted on 7 December 2026: the project takes no unlicensed data. No licence is stated on the dataset itself. Positions without size: no enrolments, beds or staff. Licence wording to confirm.",
     "replaces": [],
     "match": "new",
     "adapterWork": "Bake: positions of every school and campus, including non-government ones, as generators of unknown size"
@@ -943,12 +943,12 @@
     "observedLatency": "",
     "license": "No licence in the report: it states only '© 2026 State of NSW and Department of Climate Change, Energy, the Environment and Water'",
     "class": "historical",
-    "status": "verified",
+    "status": "restricted",
     "tested": {
       "at": "2026-12-07",
       "result": "HTTP 200, 2.2 MB; figures read from the text"
     },
-    "limitations": "A telephone survey of 17,072 residents, not counters. Whole parks, not entrances or tracks; much of Blue Mountains and Royal lies outside the box. Yearly. Figures are facts that can be cited; the report's licence is not stated.",
+    "limitations": "Restricted on 7 December 2026: the project takes no unlicensed data. The report carries a copyright notice only, and no licence. A telephone survey of 17,072 residents, not counters. Whole parks, not entrances or tracks; much of Blue Mountains and Royal lies outside the box. Yearly. Figures are facts that can be cited; the report's licence is not stated.",
     "replaces": [],
     "match": "new",
     "adapterWork": "Hand-entered annual totals to size bushwalkers per park, spread over npws-track-sections; basis estimated"
@@ -981,29 +981,29 @@
   },
   {
     "id": "parkrun-events",
-    "name": "parkrun event locations",
-    "provider": "parkrun",
+    "name": "parkrun events and results",
+    "provider": "parkrun Global Limited",
     "category": "generator",
-    "docs": "https://www.parkrun.com.au/events/",
-    "endpoint": "https://images.parkrun.com/events.json",
-    "dataType": "GeoJSON-like: eventname, EventLongName, EventShortName, EventLocation, countrycode, point",
-    "coverage": "3,032 events worldwide; 37 in the box (Centennial, Parramatta, Curl Curl, Mosman, Cooks River, GreenWay, Rhodes, North Sydney, ...)",
+    "docs": "https://www.parkrun.com.au/terms-conditions/; https://www.parkrun.com.au/events/",
+    "endpoint": "https://images.parkrun.com/events.json (event names and coordinates; undocumented, read by parkrun's own map); results on each event's pages",
+    "dataType": "JSON: events as point features (eventname, EventLongName, EventShortName, seriesid, EventLocation, countrycode, coordinates); countries with bounds",
+    "coverage": "3,032 events worldwide, 557 in Australia; 37 in Sydney's box (Centennial, Parramatta, Curl Curl, Mosman, Cooks River, GreenWay, Rhodes, North Sydney, ...), 49 in Melbourne's (47 Saturday 5 km, 2 junior)",
     "auth": "none",
-    "pricing": "free",
-    "rateLimit": "none stated",
-    "updateFrequency": "",
+    "pricing": "free to view",
+    "rateLimit": "robots.txt: Crawl-delay 10, most paths disallowed",
+    "updateFrequency": "weekly events, Saturday mornings",
     "observedLatency": "",
-    "license": "Unlicensed: no licence on the file; parkrun's terms were not read",
+    "license": "Not open. robots.txt: 'We request that automated scraping does not take place' and results are for 'personal, non-commercial use only'. The terms forbid 'scraping' and use of content 'without express permission from parkrun'",
     "class": "static",
     "status": "restricted",
     "tested": {
       "at": "2026-12-07",
-      "result": "HTTP 200, 950 kB"
+      "result": "robots.txt HTTP 200 (825 bytes) and the terms page HTTP 200, both read; events.json HTTP 200, 950 kB, opened only to count events. No results page was requested. https://www.parkrun.com.au/ answered 403 to a plain client"
     },
-    "limitations": "Undocumented file behind parkrun's own map. Positions only: finisher numbers are on each event's results pages, not requested.",
+    "limitations": "All rights reserved, and scraping is asked against in plain words. The events file holds no attendance: finisher numbers are on each event's results pages, not requested. One record since 7 December 2026, folding both cities' parkrun-events (the terms then unread) and parkrun-terms (the terms read).",
     "replaces": [],
     "match": "new",
-    "adapterWork": "none until terms are read; the events are public knowledge (Saturdays at 8 am) and could be entered by hand"
+    "adapterWork": "none from their files. The same places can be had from OpenStreetMap or Wikidata; a Saturday-morning burst of runners in a park could be entered by hand from public knowledge (Saturdays at 8 am), or permission asked of parkrun Australia; attendance would have to be assumed"
   },
   {
     "id": "abs-population-grid-1km",
@@ -1212,31 +1212,5 @@
     "replaces": [],
     "match": "new",
     "adapterWork": "none: superseded here by mesh block counts and the 2025 grid"
-  },
-  {
-    "id": "parkrun-terms",
-    "name": "parkrun events and results: terms of use",
-    "provider": "parkrun Global Limited",
-    "category": "generator",
-    "docs": "https://www.parkrun.com.au/terms-conditions/",
-    "endpoint": "https://images.parkrun.com/events.json (event names and coordinates); results on each event's pages",
-    "dataType": "JSON: events as point features with eventname, EventLongName, EventLocation, countrycode; countries with bounds",
-    "coverage": "3,032 events worldwide, 557 in Australia",
-    "auth": "none",
-    "pricing": "free to view",
-    "rateLimit": "robots.txt: Crawl-delay 10, most paths disallowed",
-    "updateFrequency": "weekly events, Saturday mornings",
-    "observedLatency": "",
-    "license": "Not open. robots.txt: 'We request that automated scraping does not take place' and results are for 'personal, non-commercial use only'. The terms forbid 'scraping' and use of content 'without express permission from parkrun'",
-    "class": "static",
-    "status": "restricted",
-    "tested": {
-      "at": "2026-12-07",
-      "result": "robots.txt HTTP 200 (825 bytes) and the terms page HTTP 200, both read; events.json HTTP 200, 950 kB, opened only to count events. No results page was requested"
-    },
-    "limitations": "All rights reserved, and scraping is asked against in plain words. The city files list this as parkrun-events with the terms unread; they are now read, and the answer is no.",
-    "replaces": [],
-    "match": "new",
-    "adapterWork": "none from their files. A Saturday-morning burst of runners in a park could be entered by hand from public knowledge, or permission asked of parkrun Australia"
   }
 ]

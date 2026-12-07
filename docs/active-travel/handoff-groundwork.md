@@ -1,7 +1,9 @@
 # Workstream A, groundwork: hand-over
 
 Branch `claude/active-travel-a-groundwork-7392dd`, cut from `claude/non-car-movement-modelling-dad473` at 7d22d1a (which sits
-on `sydney`). Nothing is pushed, merged or deployed. Five commits build the work, and this note is the sixth:
+on `sydney`). Nothing is pushed, merged or deployed. Five commits build the work, the sixth is this note, and two more
+(4a6ee73 and the commit that adds the last section) carry out the orchestrating session's answers of the same evening. Read
+"After the answers of 7 December", at the end, for what changed since the sections before it were written.
 
 | Commit | What |
 |---|---|
@@ -164,7 +166,8 @@ only.
 
 ## The contract: what is awkward or wrong
 
-These need the orchestrating session's decision. I changed nothing in the contract.
+These need the orchestrating session's decision. I changed nothing in the contract. (All ten are answered: see "After the
+answers of 7 December".)
 
 1. **The codec cannot carry a uint32 above 2^31.** `codec.py` writes a u4 section as deltas between neighbours and
    truncates the zigzag value to 32 bits, so a delta of 2^31 or more is lost: 4,000,000,000 comes back as 1,852,516,352
@@ -200,7 +203,8 @@ These need the orchestrating session's decision. I changed nothing in the contra
 
 ## The registry: what to look at
 
-Moved as researched; not resolved, because resolving them means judging the research.
+Moved as researched; not resolved, because resolving them means judging the research. (Settled the same evening: see "After
+the answers of 7 December".)
 
 - **The same source under different ids:**
   - census travel to work: national `abs-census-travel-to-work-api`, Sydney's `abs-census-2021-travel-to-work` and
@@ -234,3 +238,73 @@ Moved as researched; not resolved, because resolving them means judging the rese
   tile with no link is not written. Either every link in a tile has a week for a mode or none does.
 - **Everyone:** run `npx tsx tools/movement/validate.ts <file>` before committing a `counts.json`, `stations.json` or
   `movement.json`. It mentions a counts file over 1 MB, the plan's budget, without failing it.
+
+## After the answers of 7 December
+
+The orchestrating session checked the work, answered the ten points, and amended the contract (the plan on
+`claude/non-car-movement-modelling-dad473` at 2a5c91c, "Amendments of 7 December 2026"). This branch carries out what the
+answers asked of it, in two commits: 4a6ee73 for the contract, and the commit that adds this section for the registry.
+
+### The contract (4a6ee73)
+
+- **One node is one key at one point.** Keys and ids stay 31-bit hashes; the codec is not touched. `ptile.py`'s docstring
+  and `ptile.ts` say that two link ends are one node only when their keys are equal and their end vertices are the same
+  point in all three coordinates, and that an id is unique only within its tile. `same_node` (Python) and `sameNode`
+  (TypeScript) apply the rule; `linkRef(tx, ty, id)` names a link across tiles; `sections()` refuses an id twice in one
+  tile.
+- **The fixture changed in one link.** The shared path (id 11) now climbs to the footbridge's deck at 14.5 m. Before, it
+  ended 4.5 m below the deck while sharing its key, which under the new rule made two nodes, not one. Its grade byte went
+  from −2 to 2; nothing else in `expected.json` moved. Both sides test the rule on the fixture: every key that link ends
+  share is one point, and the same key moved under the deck is another node.
+- **The reading's bytes.** `shared/movement/shapes.ts` has `ratioOf(b) = 2^((b − 128) / 32)`, `ratioByte(r)`,
+  `trustOf(b) = b / 255` and `trustByte(t)`, for L and R alike. The test reads every byte back and checks the ends.
+- **Scooters.** `MovementClass` has an optional `scooter`, the share of a riding class's riders on scooters. The validator
+  refuses it on a walking class or outside 0 to 1. `movement.valid.json` has a riding class with a share of 0.12;
+  `movement.invalid.json` has one on a walking class and a share of 1.5.
+- **Decay for walks to school and for visitors.** `reach.walkDecay.school` and `.visitors` are null with a new standing,
+  `pending`, and `fitBy: "G"`, and no fallback. The `why` says G fits them from VISTA's trip lengths by purpose. The rule
+  that every null has a fallback now excepts a pending value, which must have `why` and `fitBy` and must not have a
+  fallback; `use()` gives null for it, and `isPending()` says so. `isFallback()` is now true only where there is a
+  fallback.
+- `Fit`'s comment now cites the amendment for `withinTwo` and `withinThree` as numbers of sites. Points 2, 3, 7, 9 and 10
+  needed nothing here.
+
+### The registry
+
+Sydney goes from 273 records to 269 and Melbourne from 237 to 233, no id twice in either.
+
+- **Restricted**, each with the reason first in its limitations ("the project takes no unlicensed data"): Sydney's
+  `npws-park-visitation-survey` (a copyright notice only), `nsw-transport-theme-pathways` and `nsw-foi-education-health`
+  (no licence stated on the dataset); Melbourne's `osm-gps-traces` (licence unclear, now agreeing with Sydney's and with
+  `osm-gps-traces-api`) and `riderlog-melbourne` (CC BY on its pages, reported CC BY-NC on the national collection's).
+- **Still verified, caveat kept:** `tfnsw-opal-tap-on-off-samples` (its further terms link is dead) and
+  `open-meteo-archive`, whose limitations now say in so many words that a paid tool must not lean on the free service.
+- **One id for one source, the same record in both cities:**
+  - `abs-census-travel-to-work-api` folds Sydney's `abs-census-2021-travel-to-work` and Melbourne's
+    `abs-census-2021-g62`: each state's CSV query, the SA1 DataPacks and the place-of-work pack, Victoria's coverage, and
+    each city's test results are in it.
+  - `abs-census-tablebuilder-od` folds `abs-tablebuilder-od` (Sydney) and `abs-tablebuilder-journey-to-work`
+    (Melbourne), with Sydney's finding that TfNSW withdrew its 2016 travel-zone release.
+  - `strava-metro` folds both cities' `strava-metro` and the Metro half of `strava-metro-and-heatmap`.
+  - `strava-heatmap` folds Sydney's `strava-global-heatmap`, Melbourne's `strava-heatmap` and the heatmap half of
+    `strava-metro-and-heatmap`. **Its status was my call**: Sydney's research had it rejected and Melbourne's restricted;
+    it is now rejected in both, since Strava's terms forbid automated access and derivative works and offer no way to
+    permission. Change it back if restricted was meant.
+  - `parkrun-events` folds both cities' `parkrun-events` and `parkrun-terms`: the terms as read, the events file, and
+    each city's count of events in its box.
+  - Each folded record says in its limitations what it folds and when.
+- **The Opal files.** `tfnsw-opal-tap-data` and `tfnsw-opal-assignment-models` now quote the provider's instruction to
+  send the referrer, as read on 7 December 2026, and say that decision 8 is answered and the files may be used. The tap
+  data's sentence that decision 8 was open is gone.
+
+One thing for the orchestrating session to look at: **`riderlog-sydney-2010-2013` is still verified, as CC BY.** It
+appears to come from the same RiderLog collection as `riderlog-melbourne`: both records name UNSW's
+`citydata.be.unsw.edu.au` as its old host. If the CC BY-NC report that Melbourne's research found is true, it would apply
+here too. Sydney's research did not look into it. I left it as researched.
+
+### Checks, again
+
+`npm run typecheck` is clean. `npm test` (Sydney): 15 files, 235 passed, 57 skipped. `CITY=melbourne npm test`: 13 files
+passed and 2 skipped, 246 passed and 46 skipped. The bake's Python tests pass under its venv (one skipped, as before) and
+`test_ptile.py` under the system's python3. The validator passes every good sample and `parameters.json`, and exits 1 on
+a bad one. The baked-city tests still could not run here, for the same reason as before.

@@ -356,7 +356,7 @@
       "at": "2026-12-07",
       "result": "With the Referer header: HTTP 200, 29 kB, 684 rows for 2026-12-05 (Sydney CBD trains: 19,800 tap-offs in the hour from 11:00, 19,300 tap-ons in the hour from 22:00). Without it: 403. Bucket listing HTTP 200. At 07:55 UTC on 2026-12-07 the newest file was for 5 December, written 2026-12-06T21:06Z"
     },
-    "limitations": "The documentation says the last two days refresh every 15 minutes; today nothing existed for 6 or 7 December, so the lag was two days. Each file is rewritten four days later at 23:04 UTC. Rounding to 100 hides small centres at night. Six centres, not stops. Until 7 December 2026 this record was 'restricted' after a 403 to plain requests (tested 2026-12-03); its note then said a portal listing tells programmatic clients to send the Referer header. The files answer only with that header: the plan's decision 8 asks for the portal's instruction to be quoted here before an adapter is built on it.",
+    "limitations": "The documentation says the last two days refresh every 15 minutes; today nothing existed for 6 or 7 December, so the lag was two days. Each file is rewritten four days later at 23:04 UTC. Rounding to 100 hides small centres at night. Six centres, not stops. Until 7 December 2026 this record was 'restricted' after a 403 to plain requests (tested 2026-12-03); its note then said a portal listing tells programmatic clients to send the Referer header. The files answer only with that header. The provider asks for the header itself: the Data Browser resource of Opal Tap Data on the Open Data Hub says 'To download the files programmatically, please remember to include referrer \"https://opendata.transport.nsw.gov.au/\" in the header request.' (the provider's own instruction, read on 7 December 2026). Decision 8 is answered: the files may be used.",
     "replaces": [],
     "match": "new",
     "adapterWork": "New adapter: list the month, fetch the newest one or two files once an hour; centre pulse compared with the same weekday's norm, basis observed (two days old). Send the Referer header"
@@ -494,7 +494,7 @@
       "at": "2026-12-07",
       "result": "Listings HTTP 200; FOAM_20261204.txt 200 (1.6 MB); LOAM_20261205.txt 200 (6.5 MB); first 60 kB of ROAM_20261204.txt (350 MB) and BOAM_20261204.txt (404 MB) by range request, 206. Files for 4 December were written 2026-12-06T08:01Z"
     },
-    "limitations": "Occupancy is a band of twenty people aboard ('0-20', '21-40', ...), 'based on arrivals at the stop' by the bus documentation: not boardings or alightings. Rail and bus files are 300 to 400 MB a day. ROAM includes regional coach rows. Two days behind.",
+    "limitations": "Occupancy is a band of twenty people aboard ('0-20', '21-40', ...), 'based on arrivals at the stop' by the bus documentation: not boardings or alightings. Rail and bus files are 300 to 400 MB a day. ROAM includes regional coach rows. Two days behind. The provider asks for the header itself: the Data Browser resource of each of the four models (rail, bus, ferry and light rail) on the Open Data Hub says 'To download the files programmatically, please remember to include referrer \"https://opendata.transport.nsw.gov.au/\" in the header request.' (the provider's own instruction, read on 7 December 2026). Decision 8 is answered: the files may be used.",
     "replaces": [],
     "match": "new",
     "adapterWork": "Nightly job, not an adapter: reduce each day to stop-by-hour arrivals and load change; an estimated generator of people stepping off at every stop, basis estimated"

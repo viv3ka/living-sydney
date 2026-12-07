@@ -584,66 +584,14 @@
     "adapterWork": "Build-time: weekday walking totals and trip lengths for each council area, the level the model must reproduce; basis estimated (survey)"
   },
   {
-    "id": "abs-census-2021-travel-to-work",
-    "name": "Census 2021 method of travel to work (walked only, bicycle) by SA2, suburb and SA1",
-    "provider": "Australian Bureau of Statistics",
-    "category": "survey",
-    "docs": "https://www.abs.gov.au/census/find-census-data/datapacks",
-    "endpoint": "https://data.api.abs.gov.au/rest/data/ABS,C21_G62_SA2/232+10+_T.3..SA2.1?dimensionAtObservation=AllDimensions (Accept: text/csv); SA1 in https://www.abs.gov.au/census/find-census-data/datapacks/download/2021_GCP_SA1_for_NSW_short-header.zip; place of work in .../2021_WPP_SA2_for_NSW_short-header.zip",
-    "dataType": "SDMX CSV: MTWP (232 Walked only, 10 Bicycle, _T Total, 33 other methods), SEXP, REGION, REGION_TYPE, STATE, OBS_VALUE",
-    "coverage": "644 NSW SA2s through the API; Greater Sydney 56,206 walked only, 8,990 bicycle; SA1 only in the DataPack",
-    "auth": "none",
-    "pricing": "free",
-    "rateLimit": "none stated",
-    "updateFrequency": "five-yearly",
-    "observedLatency": "",
-    "license": "CC BY 4.0 (ABS site: 'provided under a Creative Commons Attribution 4.0 International licence'); attribute Australian Bureau of Statistics",
-    "class": "historical",
-    "status": "verified",
-    "tested": {
-      "at": "2026-12-07",
-      "result": "API HTTP 200, 104 kB, 1,932 rows, no key; SA1 through the API 404 'NoRecordsFound'; DataPack HEAD 200 (125 MB, not downloaded); WPP SA2 HEAD 200 (10 MB)"
-    },
-    "limitations": "Census night, 10 August 2021, fell in Sydney's lockdown (general knowledge, not checked today), so commuting counts are low and atypical; 2016 is in the same API as ABS_C16_G59_SA. Small cells are perturbed. Work trips only.",
-    "replaces": [],
-    "match": "new",
-    "adapterWork": "Build-time: share of walk and bicycle commuters by home area; use as shares, not levels"
-  },
-  {
-    "id": "abs-tablebuilder-od",
-    "name": "Census origin to destination by mode and destination zone (TableBuilder)",
-    "provider": "Australian Bureau of Statistics",
-    "category": "survey",
-    "docs": "https://www.abs.gov.au/statistics/microdata-tablebuilder/tablebuilder",
-    "endpoint": "https://tablebuilder.abs.gov.au/ (account required; not requested)",
-    "dataType": "Custom tables",
-    "coverage": "Australia, to SA1 and destination zone",
-    "auth": "account",
-    "pricing": "free",
-    "rateLimit": "none stated",
-    "updateFrequency": "",
-    "observedLatency": "",
-    "license": "CC BY 4.0 for the tables produced, by the ABS site notice; access needs an account",
-    "class": "historical",
-    "status": "restricted",
-    "tested": {
-      "at": "2026-12-07",
-      "result": "https://tablebuilder.abs.gov.au/ redirects to a login page (HTTP 200): an account is required, so nothing was extracted. The TfNSW journey-to-work page (package_show?id=journey-work-jtw-2016, HTTP 200) says the 2016 travel-zone release was withdrawn and asks users to delete it"
-    },
-    "limitations": "Not verified. The only route to home-to-work pairs by mode.",
-    "replaces": [],
-    "match": "new",
-    "adapterWork": "Manual extraction by someone with an account"
-  },
-  {
     "id": "abs-census-travel-to-work-api",
-    "name": "Census method of travel to work by place of residence, 2021 (G62) and 2016 (G59), ABS Data API",
+    "name": "Census method of travel to work by place of residence, 2021 (G62) and 2016 (G59): ABS Data API, and DataPacks for SA1",
     "provider": "Australian Bureau of Statistics",
     "category": "survey",
-    "docs": "https://www.abs.gov.au/about/data-services/application-programming-interfaces-apis/data-api-user-guide",
-    "endpoint": "https://data.api.abs.gov.au/rest/data/ABS,C21_G62_SA2,1.0.0/10+232+_T.3..SA2.1?startPeriod=2021 (key order MTWP.SEXP.REGION.REGION_TYPE.STATE; STATE 1 NSW, 2 Victoria) and https://data.api.abs.gov.au/rest/data/ABS,ABS_C16_G59_SA,1.0.0/3.10+232+TOT..GCCSA.1GSYD+2GMEL?startPeriod=2016 (key order SEX_ABS.MTWP_C16.STATE.REGIONTYPE.ASGS_2016), both with Accept: application/vnd.sdmx.data+csv; structures at https://data.api.abs.gov.au/rest/dataflow/ABS/C21_G62_SA2/1.0.0?references=all",
+    "docs": "https://www.abs.gov.au/about/data-services/application-programming-interfaces-apis/data-api-user-guide; DataPacks: https://www.abs.gov.au/census/find-census-data/datapacks",
+    "endpoint": "https://data.api.abs.gov.au/rest/data/ABS,C21_G62_SA2,1.0.0/10+232+_T.3..SA2.1?startPeriod=2021 (key order MTWP.SEXP.REGION.REGION_TYPE.STATE; STATE 1 NSW, 2 Victoria) and https://data.api.abs.gov.au/rest/data/ABS,ABS_C16_G59_SA,1.0.0/3.10+232+TOT..GCCSA.1GSYD+2GMEL?startPeriod=2016 (key order SEX_ABS.MTWP_C16.STATE.REGIONTYPE.ASGS_2016), both with Accept: application/vnd.sdmx.data+csv; structures at https://data.api.abs.gov.au/rest/dataflow/ABS/C21_G62_SA2/1.0.0?references=all. One state alone, as CSV: https://data.api.abs.gov.au/rest/data/ABS,C21_G62_SA2,1.0.0/232+10+_T.3..SA2.1?dimensionAtObservation=AllDimensions for New South Wales, .../232+10+_T.3..SA2.2 for Victoria (Accept: text/csv). SA1 only in the 2021 General Community Profile DataPacks: https://www.abs.gov.au/census/find-census-data/datapacks/download/2021_GCP_SA1_for_NSW_short-header.zip and .../2021_GCP_SA1_for_VIC_short-header.zip; place of work by SA2 in .../2021_WPP_SA2_for_NSW_short-header.zip",
     "dataType": "SDMX CSV: DATAFLOW, MTWP (36 codes: 232 Walked only, 10 Bicycle, 1 Train, 2 Bus, 3 Ferry, 4 Tram/light rail, 233 Worked at home, 234 Did not go to work, _T Total, two- and three-method combinations), SEXP, REGION, REGION_TYPE, STATE, TIME_PERIOD, OBS_VALUE. G62 dataflows also exist for LGA, postal area, suburb (SAL) and electoral divisions",
-    "coverage": "Australia; SA2 and larger through the API (644 SA2s in NSW). 2021: Greater Sydney 56,206 walked only and 8,990 by bicycle of 2,430,704 employed; Greater Melbourne 48,326 and 18,099 of 2,444,991. 2016: Greater Sydney 91,577 and 16,471 of 2,272,718; Greater Melbourne 63,214 and 29,712 of 2,115,493",
+    "coverage": "Australia; SA2 and larger through the API (644 SA2s in NSW). 2021: Greater Sydney 56,206 walked only and 8,990 by bicycle of 2,430,704 employed; Greater Melbourne 48,326 and 18,099 of 2,444,991. 2016: Greater Sydney 91,577 and 16,471 of 2,272,718; Greater Melbourne 63,214 and 29,712 of 2,115,493. Victoria in 2021: 524 SA2s, 72,430 walked only and 22,256 by bicycle of 3,162,928 employed",
     "auth": "none",
     "pricing": "free",
     "rateLimit": "none stated; 1,228 dataflows listed",
@@ -654,12 +602,12 @@
     "status": "verified",
     "tested": {
       "at": "2026-12-07",
-      "result": "HTTP 200 without a key for both tables. 2021 NSW SA2 query: 104 kB, 1,932 rows. Shares of employed people, 2016 then 2021: Greater Sydney walked only 4.03% then 2.31%, bicycle 0.72% then 0.37%, train 10.87% then 2.50%, worked at home 4.35% then 38.86%; Greater Melbourne walked only 2.99% then 1.98%, bicycle 1.40% then 0.74%, train 7.22% then 2.06%, worked at home 4.19% then 28.85%"
+      "result": "HTTP 200 without a key for both tables. 2021 NSW SA2 query: 104 kB, 1,932 rows. Shares of employed people, 2016 then 2021: Greater Sydney walked only 4.03% then 2.31%, bicycle 0.72% then 0.37%, train 10.87% then 2.50%, worked at home 4.35% then 38.86%; Greater Melbourne walked only 2.99% then 1.98%, bicycle 1.40% then 0.74%, train 7.22% then 2.06%, worked at home 4.19% then 28.85%. For New South Wales: SA1 through the API answered 404 NoRecordsFound; the SA1 DataPack HEAD 200 (125 MB) and the place-of-work SA2 pack HEAD 200 (10 MB), neither downloaded. For Victoria: the SA2 query 1,572 rows; the SA1 DataPack HEAD 200 (101 MB), the SA2 pack 12.9 MB, not downloaded"
     },
-    "limitations": "The 2021 Census (10 August 2021) was taken in lockdown in both cities, as the figures above show: use 2016 for levels and 2021 only for where commuters live. Journey to work only, one day in winter, main methods only. Small cells are perturbed. SA1 is not in the API. The city files hold the same table per state (sydney.records.json abs-census-2021-travel-to-work, melbourne.records.json abs-census-2021-g62).",
+    "limitations": "The 2021 Census (10 August 2021) was taken in lockdown in both cities, as the figures above show: use 2016 for levels and 2021 only for where commuters live. Journey to work only, one day in winter, main methods only. Small cells are perturbed. SA1 is not in the API. Origin-destination by mode and counts by workplace need Census TableBuilder (abs-census-tablebuilder-od). One record since 7 December 2026, folding the city records abs-census-2021-travel-to-work (Sydney) and abs-census-2021-g62 (Melbourne).",
     "replaces": [],
     "match": "new",
-    "adapterWork": "Bake-time: walk and bicycle commuters by home SA2 (2016 for level), as origins for the cycling assignment and as a check on modelled walking per resident"
+    "adapterWork": "Bake-time: walk and bicycle commuters by home SA2 (2016 for level), as origins for the cycling assignment and as a check on modelled walking per resident; SA1 from the DataPack where finer than SA2 is wanted; 2021 as shares, never levels"
   },
   {
     "id": "abs-census-2021-datapack-gcp-sa1",
@@ -732,9 +680,9 @@
     "status": "restricted",
     "tested": {
       "at": "2026-12-07",
-      "result": "Not tested: the ABS TableBuilder page (HTTP 200) says users register with an email address. No open file holds origin-destination pairs: the Data API lists no place-of-work dataflow among 1,228, and the Working Population DataPack stops at SA2 of workplace"
+      "result": "Not tested: the ABS TableBuilder page (HTTP 200) says users register with an email address. No open file holds origin-destination pairs: the Data API lists no place-of-work dataflow among 1,228, and the Working Population DataPack stops at SA2 of workplace. https://tablebuilder.abs.gov.au/ redirects to a login page (HTTP 200), so nothing was extracted. The TfNSW journey-to-work page (package_show?id=journey-work-jtw-2016, HTTP 200) says the 2016 travel-zone release was withdrawn and asks users to delete it"
     },
-    "limitations": "Needs the owner to register and export tables by hand. Cells are perturbed, and many small pairs come out as 0 or 3. Destination-zone boundaries are open (abs-asgs-2021-boundaries).",
+    "limitations": "Needs the owner to register and export tables by hand. Cells are perturbed, and many small pairs come out as 0 or 3. Destination-zone boundaries are open (abs-asgs-2021-boundaries). Not verified: nothing was extracted. The only route to home-to-work pairs by mode. One record since 7 December 2026, folding the city records abs-tablebuilder-od (Sydney) and abs-tablebuilder-journey-to-work (Melbourne).",
     "replaces": [],
     "match": "new",
     "adapterWork": "Manual: export SA2 of residence by SA2 or destination zone of work for Bicycle and Walked only, 2016 and 2021; until then a doubly constrained gravity model between G59/G62 origins and Working Population destinations stands in"

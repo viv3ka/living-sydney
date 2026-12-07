@@ -1028,29 +1028,29 @@
   },
   {
     "id": "parkrun-events",
-    "name": "parkrun event list",
-    "provider": "parkrun",
+    "name": "parkrun events and results",
+    "provider": "parkrun Global Limited",
     "category": "generator",
-    "docs": "https://www.parkrun.com.au/",
-    "endpoint": "https://images.parkrun.com/events.json",
-    "dataType": "JSON: events as GeoJSON features (eventname, EventLongName, EventShortName, seriesid, EventLocation, coordinates)",
-    "coverage": "world: 3,032 events; 49 in the box (47 Saturday 5 km, 2 junior)",
+    "docs": "https://www.parkrun.com.au/terms-conditions/; https://www.parkrun.com.au/events/",
+    "endpoint": "https://images.parkrun.com/events.json (event names and coordinates; undocumented, read by parkrun's own map); results on each event's pages",
+    "dataType": "JSON: events as point features (eventname, EventLongName, EventShortName, seriesid, EventLocation, countrycode, coordinates); countries with bounds",
+    "coverage": "3,032 events worldwide, 557 in Australia; 37 in Sydney's box (Centennial, Parramatta, Curl Curl, Mosman, Cooks River, GreenWay, Rhodes, North Sydney, ...), 49 in Melbourne's (47 Saturday 5 km, 2 junior)",
     "auth": "none",
-    "pricing": "free",
-    "rateLimit": "none stated",
-    "updateFrequency": "",
-    "observedLatency": null,
-    "license": "none stated; the site answered 403 to a plain client, so its terms were not read: unlicensed",
+    "pricing": "free to view",
+    "rateLimit": "robots.txt: Crawl-delay 10, most paths disallowed",
+    "updateFrequency": "weekly events, Saturday mornings",
+    "observedLatency": "",
+    "license": "Not open. robots.txt: 'We request that automated scraping does not take place' and results are for 'personal, non-commercial use only'. The terms forbid 'scraping' and use of content 'without express permission from parkrun'",
     "class": "static",
     "status": "restricted",
     "tested": {
       "at": "2026-12-07",
-      "result": "events.json HTTP 200, 950,335 bytes. https://www.parkrun.com.au/ HTTP 403."
+      "result": "robots.txt HTTP 200 (825 bytes) and the terms page HTTP 200, both read; events.json HTTP 200, 950 kB, opened only to count events. No results page was requested. https://www.parkrun.com.au/ answered 403 to a plain client"
     },
-    "limitations": "Undocumented file read by parkrun's own map. No attendance in it.",
+    "limitations": "All rights reserved, and scraping is asked against in plain words. The events file holds no attendance: finisher numbers are on each event's results pages, not requested. One record since 7 December 2026, folding both cities' parkrun-events (the terms then unread) and parkrun-terms (the terms read).",
     "replaces": [],
     "match": "new",
-    "adapterWork": "none from this file. The same places can be had from OpenStreetMap or Wikidata; attendance would have to be assumed."
+    "adapterWork": "none from their files. The same places can be had from OpenStreetMap or Wikidata; a Saturday-morning burst of runners in a park could be entered by hand from public knowledge (Saturdays at 8 am), or permission asked of parkrun Australia; attendance would have to be assumed"
   },
   {
     "id": "afl-tables-crowds",
@@ -1311,31 +1311,5 @@
     "replaces": [],
     "match": "new",
     "adapterWork": "none: superseded here by mesh block counts and the 2025 grid"
-  },
-  {
-    "id": "parkrun-terms",
-    "name": "parkrun events and results: terms of use",
-    "provider": "parkrun Global Limited",
-    "category": "generator",
-    "docs": "https://www.parkrun.com.au/terms-conditions/",
-    "endpoint": "https://images.parkrun.com/events.json (event names and coordinates); results on each event's pages",
-    "dataType": "JSON: events as point features with eventname, EventLongName, EventLocation, countrycode; countries with bounds",
-    "coverage": "3,032 events worldwide, 557 in Australia",
-    "auth": "none",
-    "pricing": "free to view",
-    "rateLimit": "robots.txt: Crawl-delay 10, most paths disallowed",
-    "updateFrequency": "weekly events, Saturday mornings",
-    "observedLatency": "",
-    "license": "Not open. robots.txt: 'We request that automated scraping does not take place' and results are for 'personal, non-commercial use only'. The terms forbid 'scraping' and use of content 'without express permission from parkrun'",
-    "class": "static",
-    "status": "restricted",
-    "tested": {
-      "at": "2026-12-07",
-      "result": "robots.txt HTTP 200 (825 bytes) and the terms page HTTP 200, both read; events.json HTTP 200, 950 kB, opened only to count events. No results page was requested"
-    },
-    "limitations": "All rights reserved, and scraping is asked against in plain words. The city files list this as parkrun-events with the terms unread; they are now read, and the answer is no.",
-    "replaces": [],
-    "match": "new",
-    "adapterWork": "none from their files. A Saturday-morning burst of runners in a park could be entered by hand from public knowledge, or permission asked of parkrun Australia"
   }
 ]
