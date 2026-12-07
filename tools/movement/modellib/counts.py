@@ -1,0 +1,248 @@
+"""The counts (shared/movement/<city>/counts.json, workstream C) as what the model is fitted to and tested on, each site matched
+to the links it counts.
+
+What a site counts, on the network:
+- a pedestrian counter (City of Melbourne, Casey; the City of Sydney's automatic counters) stands on one footpath: the nearest
+  walking link that is not a crossing, with those beside it (below);
+- a count line (City of Melbourne's transport activity counts) is drawn across what its `on` says: a path, a crossing, a cycle
+  lane or a road. Walkers on a path or crossing are counted on the nearest link of that kind. Riders: the lines of one place
+  on a street are summed into its cross-section and set against every riding link across the street there (`sections`);
+  a section that leaves part of the street uncounted is kept out; riders on a crossing are counted on the crossing;
+- a survey site of the City of Sydney (cos-walking-count-surveys) is named for a street between two others ("Harris Street,
+  Between Allen Street and Fig Street"): the count is taken here to cover both footpaths, so it is matched to the walking links
+  that a short line across the street at that point crosses, crossings aside. Nothing the City publishes says whether a site
+  counts one footpath or both; that is the model's reading, named in the hand-over;
+- a bicycle count at a junction (City of Sydney, Super Tuesday) counts riders through the junction: every riding link that ends
+  within 30 m of it, halved, since each rider passes two of them, and every riding link passing through it without ending
+  there, once;
+- the State's riding counters count one path or road both ways, as a count line on a road does.
+
+A walking counter or count line takes every walking link along its side of the street within 8 m of its point, parallel to
+the nearest and of its kind (footway, crossing or carriageway): the network can hold two alignments of one footway, a mapped
+path beside an inferred footpath, and the routes keep to one of them (the fault of 8 December, below).
+
+Every site is matched only to links on a through-route of its mode (`on_routes`, `through`): the network its routes run on,
+with its dead-end spurs pruned away, its largest part. Given the mode's graph, that network is the graph's: of two links
+joining the same two nodes it keeps the cheaper and routes nothing along the other, and for riding it holds the short walks
+a rider pushes a bicycle along, so a cycleway closed at one end by a few metres of crossing is no spur. A counter counts
+people passing; a spur carries only those bound for its end, an island none, and a merged twin none (the fault of 8
+December: sixteen of Melbourne's walking sites had been matched to such links, among them a count line on Swanston Street
+of 17,437 a day and the Southern Cross Bridge's of 17,033, and the model laid nothing on them; and, once riders could
+push across the Harbour Bridge's south end, the whole cycleway still counted as a spur, so its counters were set against
+the streets beside it).
+
+Each site carries its hours by kind of day (people an hour; None where nobody counted), its source, its days and its age.
+"""
+import json, os
+import numpy as np
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
+from scipy.spatial import cKDTree
+
+from . import network as N
+from .trips import BANDS, DAYS
+
+WALK_ON = {'path': ('path', 'shared', 'footpath', 'mall', 'steps', 'track', 'street'), 'crossing': ('crossing',),
+           None: ('footpath', 'path', 'shared', 'mall', 'steps', 'track', 'street'), 'other': ('footpath', 'path', 'shared', 'mall', 'steps', 'track', 'street', 'crossing')}
+RIDE_ON = {'road': ('street', 'lane'), 'cycle lane': ('lane', 'cycleway', 'street'), 'path': ('path', 'shared', 'cycleway', 'footpath', 'track'),
+           'bike path': ('path', 'shared', 'cycleway', 'track'), 'bike lane': ('lane', 'cycleway', 'street'), 'crossing': ('crossing',),
+           'other': ('street', 'lane', 'cycleway', 'shared', 'path', 'footpath', 'mall', 'crossing', 'track'), None: ('street', 'lane', 'cycleway', 'shared', 'path', 'track')}
+
+
+PREFER = 8.0   # metres: a footpath this much farther than the nearest link is still taken for a pedestrian counter's
+
+
+def _hours(v): return np.array([np.nan if x is None else float(x) for x in v]) if v is not None else np.full(24, np.nan)
+
+
+class Site:
+    def __init__(self, s, src):
+        self.id, self.mode, self.name, self.src = s['id'], s['mode'], s.get('name', ''), src['id']
+        self.lat, self.lon, self.on = s['lat'], s['lon'], s.get('on')
+        self.period = s.get('period'); self.days = s.get('days', [0, 0, 0]); self.asof = src.get('asof')
+        self.wd, self.sa, self.su = (_hours(s.get(k)) for k in DAYS)
+        self.we = _hours(s.get('weekend')) if s.get('weekend') is not None else None
+        self.daily = s.get('daily'); self.dirs = s.get('dirs'); self.forward = _hours(s.get('forward')) if s.get('forward') is not None else None
+        self.links = []; self.dist = np.inf
+
+    def band(self, b):
+        """People in a band of a weekday (its hours summed), or a Saturday's or Sunday's whole day; NaN where any hour of it
+        was not counted. A weekend day the source does not name (`weekend`) stands for both."""
+        if b in BANDS:
+            h0, h1 = BANDS[b]; v = self.wd[h0:h1]; return float(v.sum()) if np.isfinite(v).all() else np.nan
+        v = self.sa if b == 'saturday' else self.su
+        if not np.isfinite(v).all() and self.we is not None: v = self.we
+        return float(v.sum()) if np.isfinite(v).all() else np.nan
+
+    def weekday(self):
+        """People on an average weekday: the 24 hours summed, or the daily mean where only that is known; NaN otherwise."""
+        if np.isfinite(self.wd).all(): return float(self.wd.sum())
+        if self.daily and self.daily.get('weekday') is not None: return float(self.daily['weekday'])
+        return np.nan
+
+    def hours_known(self): return np.isfinite(self.wd)
+
+
+def load(city, root=N.ROOT):
+    with open(os.path.join(root, 'shared', 'movement', city, 'counts.json'), encoding='utf-8') as f: d = json.load(f)
+    return [Site(s, d['sources'][s['src']]) for s in d['sites']], d['sources']
+
+
+def _seg_dist(net, links, p):
+    """Distance from point p to each link's line, and the bearing (unit east, north) of the nearest segment."""
+    out = np.full(len(links), np.inf); bear = np.zeros((len(links), 2))
+    for k, i in enumerate(links):
+        L = net.line(i).astype(np.float64)
+        a, b = L[:-1], L[1:]; ab = b - a; t = np.clip(((p - a) * ab).sum(1) / np.maximum((ab * ab).sum(1), 1e-9), 0, 1)
+        q = a + t[:, None] * ab; d = np.hypot(*(p - q).T); j = int(np.argmin(d)); out[k] = d[j]
+        n = np.hypot(*ab[j]); bear[k] = ab[j] / n if n > 0 else (1, 0)
+    return out, bear
+
+
+def through(net, use):
+    """Links on a through-route of the mode: in the 2-core of its network (every node left has two or more links, once the
+    dead-end spurs are pruned, leaf by leaf) and in that core's largest part."""
+    n = len(net.nkey); live = use.copy(); live &= net.a != net.b
+    while True:
+        i = np.nonzero(live)[0]
+        deg = np.bincount(np.r_[net.a[i], net.b[i]], minlength=n)
+        leaf = live & ((deg[net.a] < 2) | (deg[net.b] < 2))
+        if not leaf.any(): break
+        live &= ~leaf
+    i = np.nonzero(live)[0]
+    if not len(i): return live
+    _, lab = connected_components(coo_matrix((np.ones(len(i)), (net.a[i], net.b[i])), shape=(n, n)), directed=False)
+    big = np.bincount(lab[net.a[i]]).argmax()
+    return live & (lab[net.a] == big)
+
+
+def on_routes(net, graphs=None):
+    """The links each mode's counts may be set against: those on a through-route of the network its routes run on. Given
+    the mode's graph, that network is the graph's links: the walks a rider pushes a bicycle along are in it (so a cycleway
+    closed at one end by a few metres of crossing is no spur: the Harbour Bridge's), and a link the graph merged into a
+    cheaper one between the same two nodes is not, since no route takes it. A count is set only against links its mode may
+    use: a rider pushing is not counted as riding."""
+    out = {'walk': through(net, net.walk), 'ride': through(net, net.ride)}
+    for mode, G in (graphs or {}).items():
+        kept = np.zeros(len(net.id), bool); kept[G.link] = True
+        out[mode] = through(net, kept) & (net.walk if mode == 'walk' else net.ride)
+    return out
+
+
+def match(net, sites, grid, reach=40.0, graphs=None):
+    """Give each site its links (indices into net) and how far its point lies from them. Sites with no link within reach keep
+    none."""
+    kd = cKDTree(net.mid.astype(np.float64)); kname = np.array(N.KINDS, object)
+    on_route = on_routes(net, graphs)
+    for s in sites:
+        p = np.array(grid.fwd(s.lon, s.lat), float)
+        cand = np.array(kd.query_ball_point(p, 300.0), int)
+        if not len(cand): continue
+        mode_ok = on_route[s.mode][cand]
+        cand = cand[mode_ok]
+        if not len(cand): continue
+        names = kname[net.kind[cand]]
+        if s.mode == 'walk':
+            kinds = WALK_ON.get(s.on, WALK_ON[None])
+            if s.src == 'cos-walking-count-surveys': kinds = WALK_ON[None]
+        else:
+            kinds = RIDE_ON.get(s.on, RIDE_ON[None])
+        cand = cand[np.isin(names, kinds) & ~net.tunnel[cand]]
+        if not len(cand): continue
+        d, bear = _seg_dist(net, cand, p)
+        j = int(np.argmin(d))
+        if s.mode == 'walk' and s.on is None and s.src != 'cos-walking-count-surveys':
+            # a counter stands on a footpath: a minor path or a street's edge nearer by a few metres is passed over
+            pref = np.isin(net.kind[cand], [N.K['footpath'], N.K['mall'], N.K['shared']]) & (d <= d[j] + PREFER)
+            if pref.any(): j = int(np.nonzero(pref)[0][np.argmin(d[pref])])
+        s.dist = float(d[j])
+        if s.dist > reach: continue
+        if s.src in ('city-of-sydney-bicycle-counts', 'com-super-tuesday-bike-counts'):
+            # a junction: every riding link ending near it, each rider passing two
+            ends = np.minimum(np.hypot(net.nx[net.a[cand]] - p[0], net.ny[net.a[cand]] - p[1]), np.hypot(net.nx[net.b[cand]] - p[0], net.ny[net.b[cand]] - p[1]))
+            near = d <= JUNCTION_M
+            s.links = [(int(i), 0.5 if e <= JUNCTION_M else 1.0) for i, e in zip(cand[near], ends[near])] or [(int(cand[j]), 1.0)]
+        elif (s.mode == 'ride' and s.on in ('road', 'cycle lane', 'bike lane', None)) or s.src == 'cos-walking-count-surveys':
+            # across the carriageway: links parallel to the nearest, within the street's width, each crossed once
+            par = np.abs((bear * bear[j]).sum(1)) > 0.9
+            width = 25.0 if s.mode == 'walk' else 15.0
+            pick = cand[(d <= width) & par]
+            if s.mode == 'walk': pick = pick[net.kind[pick] != N.K['crossing']]
+            s.links = [(int(i), 1.0) for i in pick] or [(int(cand[j]), 1.0)]
+        elif s.mode == 'walk':
+            # one side of the street: every walking link parallel to the nearest and within SIDE_M of the point, of the
+            # nearest's kind of way (a carriageway only where the nearest is one), each crossed once. The network can hold
+            # two alignments of one footway (a mapped path beside an inferred footpath), and the routes keep to one of them
+            par = np.abs((bear * bear[j]).sum(1)) > 0.9
+            street, crossing = net.kind[cand] == N.K['street'], net.kind[cand] == N.K['crossing']
+            same = (street == street[j]) & (crossing == crossing[j])
+            pick = cand[(d <= SIDE_M) & par & same]
+            s.links = [(int(i), 1.0) for i in pick] or [(int(cand[j]), 1.0)]
+        else:
+            s.links = [(int(cand[j]), 1.0)]
+    return sections(net, sites, grid, on_route['ride'])
+
+
+JUNCTION_M = 30.0   # metres: a junction's riding links, those passing within this of its point
+SIDE_M = 8.0        # metres: a walking counter's links, those along its side of the street within this of its point
+SECTION_M = 30.0    # metres: count lines of one street this near one another, counted in one period, are one cross-section
+ACROSS_M = 15.0     # metres: the riding links across a street, parallel to it, within this of a line's point
+PART = {'street': 'road', 'lane': 'lane', 'cycleway': 'lane path', 'shared': 'path', 'path': 'path', 'footpath': 'path', 'track': 'path', 'mall': 'path'}
+ON_PART = {'road': 'road', 'cycle lane': 'lane', 'bike lane': 'lane', 'path': 'path', 'bike path': 'path'}
+
+
+def _street(name): return name.split(',')[0].strip().lower()
+
+
+def sections(net, sites, grid, ride_ok=None):
+    """The City of Melbourne's riding count lines as cross-sections of a street (the fault found on 8 December: a line counts
+    one part of a street, the road or its bicycle lane or its path, while the network carries a street's riders on whichever
+    of its parallel links they route by, so a line alone set against one link compared unlike things). Lines on the same
+    street within SECTION_M of one another, counted in the same period, are summed into one site; its links are every riding
+    link parallel to the street within ACROSS_M of any of its lines. A section whose lines leave a part of the street
+    uncounted that the network has a link for (the road counted but not the separated lane beside it) is marked `part` and
+    kept out of the fit and the test alike. Crossing lines and lines `on` other stay as they were."""
+    lines = [k for k, s in enumerate(sites) if s.mode == 'ride' and s.src == 'com-transport-activity-counts' and s.on in ON_PART]
+    if not lines: return sites
+    xy = np.array([grid.fwd(sites[k].lon, sites[k].lat) for k in lines], float)
+    group = list(range(len(lines)))
+    def root(a):
+        while group[a] != a: group[a] = group[group[a]]; a = group[a]
+        return a
+    for a in range(len(lines)):
+        for b in range(a + 1, len(lines)):
+            sa, sb = sites[lines[a]], sites[lines[b]]
+            if np.hypot(*(xy[a] - xy[b])) <= SECTION_M and _street(sa.name) == _street(sb.name) and sa.period == sb.period:
+                group[root(b)] = root(a)
+    kd = cKDTree(net.mid.astype(np.float64)); out = [s for k, s in enumerate(sites) if k not in set(lines)]
+    for g in sorted(set(root(a) for a in range(len(lines)))):
+        members = [a for a in range(len(lines)) if root(a) == g]; ms = [sites[lines[a]] for a in members]
+        links = set()
+        for a, s in zip(members, ms):
+            cand = np.array(kd.query_ball_point(xy[a], 120.0), int)
+            ok = net.ride if ride_ok is None else ride_ok
+            cand = cand[ok[cand] & ~net.tunnel[cand]] if len(cand) else cand
+            if not len(cand): continue
+            d, bear = _seg_dist(net, cand, xy[a]); j = int(np.argmin(d))
+            if d[j] > 40.0: continue
+            par = np.abs((bear * bear[j]).sum(1)) > 0.9
+            links |= set(int(i) for i in cand[(d <= ACROSS_M) & par & (net.kind[cand] != N.K['crossing'])])
+        s0 = ms[0]
+        if len(ms) > 1:
+            s0.name = f"{s0.name.split(',')[0].strip()}, {len(ms)} count lines ({', '.join(m.on for m in ms)})"
+            s0.id = '+'.join(m.id for m in ms)
+            for k in ('wd', 'sa', 'su'):
+                setattr(s0, k, np.sum([getattr(m, k) for m in ms], axis=0))      # NaN where any line was not counted
+            s0.days = [min(m.days[i] for m in ms) for i in range(3)]
+            s0.members = [m.id for m in ms]
+        s0.links = [(i, 1.0) for i in sorted(links)]
+        s0.dist = min(m.dist for m in ms)
+        counted = set(p for m in ms for p in ON_PART[m.on].split())
+        s0.part = any(not (set(PART.get(N.KINDS[net.kind[i]], 'path').split()) & counted) for i in links)
+        out.append(s0)
+    return out
+
+
+def value(s, loads, col):
+    """A site's model value: the sum over its links of a load column (both ways)."""
+    return sum(w * float(loads[i, col]) for i, w in s.links)

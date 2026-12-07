@@ -1,0 +1,269 @@
+"""Unit tests for the model (tools/movement/model.py and modellib), on small networks made here: the tree sums, the
+assignment's conservation of trips and person-kilometres, journeys between units, the fit's test arithmetic, the week's
+bytes, and the write step's promise that only `w` and `r` change.
+
+    /Users/viveka/living-sydney/.geo/venv/bin/python -m unittest discover -s tools/movement/tests -p 'test_model.py'
+"""
+import gzip, json, os, shutil, sys, tempfile, unittest
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
+sys.path.insert(0, os.path.join(ROOT, 'tools', 'movement'))
+from modellib import network as N, assign as A, fit as F, week as W  # noqa: E402
+from scipy.sparse import coo_matrix  # noqa: E402
+import codec, ptile  # noqa: E402  (tools/bake, put on the path by network.py)
+
+
+def grid_net(n=21, step=50.0):
+    """A square grid of footpaths, n x n nodes step metres apart, as a Net."""
+    xs, ys = np.meshgrid(np.arange(n) * step, np.arange(n) * step); nx, ny = xs.ravel(), ys.ravel()
+    a, b = [], []
+    for r in range(n):
+        for c in range(n):
+            i = r * n + c
+            if c + 1 < n: a.append(i); b.append(i + 1)
+            if r + 1 < n: a.append(i); b.append(i + n)
+    a, b = np.array(a), np.array(b); L = len(a)
+    d = np.zeros((L, 8), np.uint8); d[:, 0] = N.K['footpath']; d[:, 1] = N.WALK | N.SEALED
+    vx = np.column_stack([nx[a], nx[b]]).ravel(); vy = np.column_stack([ny[a], ny[b]]).ravel()
+    return N.Net(dict(a=a, b=b, length=np.full(L, step, np.float32), d=d, nkey=np.arange(n * n), nx=nx.astype(float), ny=ny.astype(float),
+                      id=np.arange(L), tx=np.zeros(L, int), ty=np.zeros(L, int), idx=np.arange(L), mid=np.column_stack([(nx[a] + nx[b]) / 2, (ny[a] + ny[b]) / 2]),
+                      vs=np.arange(0, 2 * L + 1, 2), vx=vx, vy=vy, ntype=np.zeros(n * n, np.uint8), version='test', box=None))
+
+
+class TreeSums(unittest.TestCase):
+    def test_c_and_numpy_agree(self):
+        rng = np.random.default_rng(1); n = 2000
+        parent = np.array([-1] + [int(rng.integers(0, i)) for i in range(1, n)])
+        depth = np.zeros(n)
+        for i in range(1, n): depth[i] = depth[parent[i]] + 1
+        S0 = rng.random((n, 3)).astype(np.float32); order = np.argsort(-depth, kind='stable')
+        S1 = A.accumulate(order, parent, S0.copy())
+        lib, A._LIB = A._LIB, False
+        try: S2 = A.accumulate(order, parent, S0.copy())
+        finally: A._LIB = lib
+        np.testing.assert_allclose(S1, S2, rtol=1e-5)
+        self.assertAlmostEqual(float(S1[0].sum()), float(S0.sum()), delta=1e-2)
+
+
+class Assignment(unittest.TestCase):
+    def setUp(self):
+        self.net = grid_net(); self.G = A.Graph(self.net, 'walk', 'metric')
+
+    def test_every_trip_is_laid_along_its_route(self):
+        """Trips are kept, and the person-metres on the links are the trips' lengths (less the walk to the network), also
+        where a block's network has more than 46,341 nodes would overflow 32-bit sums (the fault of 8 December)."""
+        O_xy = np.array([[0.0, 0.0]]); O = np.array([[100.0]]); D_xy = np.array([[1000.0, 1000.0]]); D = np.ones((1, 1))
+        L, st = A.run(self.G, O_xy, self.G.attach(O_xy, k=1), O, D_xy, self.G.attach(D_xy, k=1), D, [dict(o=0, d=0, beta=1.0, reach=3000)], procs=1)
+        self.assertAlmostEqual(float(st['trips'][0]), 100.0, places=3)
+        pm = float((L.sum(1)[:, 0] * self.net.length).sum())
+        self.assertAlmostEqual(pm, 100 * 2000.0, delta=1.0)           # a Manhattan route of 2 km on the grid
+        # every link loaded lies on a monotone route: no link carries more than all the trips
+        self.assertLessEqual(float(L.sum(1).max()), 100.0 + 1e-3)
+
+    def test_routes_spread_over_near_shortest_paths(self):
+        """On a grid many routes are equally short: the noise spreads trips over them rather than one."""
+        O_xy = np.array([[0.0, 0.0]]); O = np.array([[1000.0]]); D_xy = np.array([[500.0, 500.0]]); D = np.ones((1, 1))
+        O_xy = np.repeat(O_xy, 32, 0); O = np.repeat(O, 32, 0)
+        L, st = A.run(self.G, O_xy, self.G.attach(O_xy, k=1), O, D_xy, self.G.attach(D_xy, k=1), D, [dict(o=0, d=0, beta=1.0, reach=3000)], procs=1, batch=4)
+        self.assertGreater(int((L.sum(1)[:, 0] > 0).sum()), 20)
+
+    def test_decay_shortens_trips(self):
+        O_xy = np.array([[500.0, 500.0]]); O = np.array([[1.0]])
+        xs, ys = np.meshgrid(np.arange(0, 1001, 100.0), np.arange(0, 1001, 100.0)); D_xy = np.column_stack([xs.ravel(), ys.ravel()]); D = np.ones((len(D_xy), 1))
+        cols = [dict(o=0, d=0, beta=0.5, reach=3000), dict(o=0, d=0, beta=5.0, reach=3000)]
+        _, st = A.run(self.G, O_xy, self.G.attach(O_xy, k=1), O, D_xy, self.G.attach(D_xy, k=1), D, cols, procs=1)
+        mean = st['dsum'] / st['trips']
+        self.assertGreater(mean[0], mean[1] * 1.5)
+
+    def test_a_rider_walks_a_short_gap_and_no_long_one(self):
+        """The fault of 8 December: a few metres of walk-only crossing between two cycleways closed the way to riders (the
+        Harbour Bridge's south end). A rider now walks a bicycle across a gap of up to 30 m, at walking pace, and no further."""
+        nx = np.array([0.0, 300.0, 318.0, 618.0, 718.0, 1018.0]); ny = np.zeros(6)
+        a = np.array([0, 1, 2, 3, 4]); b = np.array([1, 2, 3, 4, 5]); L = np.array([300, 18, 300, 100, 300], np.float32)
+        d = np.zeros((5, 8), np.uint8); d[:, 0] = [N.K['cycleway'], N.K['crossing'], N.K['cycleway'], N.K['footpath'], N.K['cycleway']]
+        d[:, 1] = [N.RIDE, N.WALK, N.RIDE, N.WALK, N.RIDE]
+        net = N.Net(dict(a=a, b=b, length=L, d=d, nkey=np.arange(6), nx=nx, ny=ny, id=np.arange(5), tx=np.zeros(5, int), ty=np.zeros(5, int),
+                         idx=np.arange(5), mid=np.column_stack([(nx[a] + nx[b]) / 2, np.zeros(5)]), vs=np.arange(0, 11, 2),
+                         vx=np.column_stack([nx[a], nx[b]]).ravel(), vy=np.zeros(10), ntype=np.zeros(6, np.uint8), version='t', box=None))
+        self.assertEqual(A.push_gaps(net).tolist(), [False, True, False, False, False])
+        G = A.Graph(net, 'ride')
+        from scipy.sparse.csgraph import dijkstra as dj
+        dist = dj(coo_matrix((G.cost, (G.src, G.dst)), shape=(6, 6)).tocsr(), indices=0)
+        self.assertTrue(np.isfinite(dist[3])); self.assertFalse(np.isfinite(dist[4]))
+        self.assertAlmostEqual(dist[2] - dist[1], 18 * A.PUSH, delta=0.1)
+
+    def test_counts_meet_only_through_routes(self):
+        """The fault of 8 December: counters matched to a dead-end spur or an island, where no route passes."""
+        from modellib import counts as Cn
+        net = grid_net(n=5)                       # a 5 x 5 grid: every link on a through-route
+        self.assertTrue(Cn.through(net, net.walk).all())
+        n0 = len(net.nkey)                        # a spur of two links off a corner, and an island of one loop (a triangle)
+        a = np.r_[net.a, 0, n0, n0 + 2, n0 + 3, n0 + 4]; b = np.r_[net.b, n0, n0 + 1, n0 + 3, n0 + 4, n0 + 2]
+        net2 = grid_net(n=5); net2.a, net2.b = a, b
+        net2.nkey = np.arange(n0 + 5); net2.d = np.vstack([net.d] + [net.d[:1]] * 5)
+        ok = Cn.through(net2, np.ones(len(a), bool))
+        self.assertTrue(ok[:len(net.a)].all()); self.assertFalse(ok[len(net.a):].any())
+
+    def test_a_cycleway_closed_by_a_gap_is_no_spur(self):
+        """The fault of 8 December, after riders could push across a gap: the Harbour Bridge's cycleway, closed to riding at
+        its south end by 18 m of crossing, was pruned from riding's through-routes as a spur, and its counters were set
+        against the streets beside it. A ring of cycleway closed by an 18 m crossing is now a through-route, the crossing
+        excepted."""
+        from modellib import counts as Cn
+        nx = np.array([0.0, 300.0, 300.0, 0.0]); ny = np.array([0.0, 0.0, 18.0, 18.0])
+        a = np.array([0, 1, 2, 3]); b = np.array([1, 2, 3, 0]); L = np.array([300, 18, 300, 18], np.float32)
+        d = np.zeros((4, 8), np.uint8); d[:, 0] = [N.K['cycleway']] * 3 + [N.K['crossing']]; d[:, 1] = [N.RIDE] * 3 + [N.WALK]
+        net = N.Net(dict(a=a, b=b, length=L, d=d, nkey=np.arange(4), nx=nx, ny=ny, id=np.arange(4), tx=np.zeros(4, int), ty=np.zeros(4, int),
+                         idx=np.arange(4), mid=np.column_stack([(nx[a] + nx[b]) / 2, (ny[a] + ny[b]) / 2]), vs=np.arange(0, 9, 2),
+                         vx=np.column_stack([nx[a], nx[b]]).ravel(), vy=np.column_stack([ny[a], ny[b]]).ravel(), ntype=np.zeros(4, np.uint8), version='t', box=None))
+        self.assertFalse(Cn.through(net, net.ride).any())
+        self.assertEqual(Cn.on_routes(net, {'ride': A.Graph(net, 'ride')})['ride'].tolist(), [True, True, True, False])
+
+    def test_pairs_carry_what_the_table_gives(self):
+        """An origin in unit 0 sends its trips to units 1 and 2 in the table's proportion, whatever the distance."""
+        O_xy = np.array([[0.0, 0.0]]); O = np.array([[300.0]])
+        D_xy = np.array([[200.0, 0.0], [1000.0, 1000.0]]); D = np.ones((2, 1))
+        P = coo_matrix(([1.0, 2.0], ([0, 0], [1, 2])), shape=(3, 3))
+        L, st = A.run(self.G, O_xy, self.G.attach(O_xy, k=1), O, D_xy, self.G.attach(D_xy, k=1), D, [dict(o=0, d=0, beta=0.0, reach=5000, pair=0)],
+                      procs=1, pairs=[(P, np.array([0]), np.array([1, 2]))])
+        self.assertAlmostEqual(float(st['dsum'][0] / st['trips'][0]), (100 * 200 + 200 * 2000) / 300 / 1.075 * 1.0, delta=60)
+
+
+class TestArithmetic(unittest.TestCase):
+    def test_scores_and_bands(self):
+        y = np.array([100.0, 1000.0, 5000.0, 50.0]); p = np.array([150.0, 400.0, 16000.0, 200.0])
+        s = F.scores(y, p)
+        self.assertEqual((s['sites'], s['withinTwo'], s['withinThree']), (4, 1, 2))
+        b = F.by_volume(y, p)
+        self.assertEqual(b[0]['under'], 300); self.assertEqual(b[0]['sites'], 2); self.assertEqual(b[0]['withinTwo'], 1); self.assertEqual(b[0]['overstated'], 2)
+
+
+class SurveyConstraint(unittest.TestCase):
+    """The sum form holds the city's kilometres to the survey's, whatever the sites would rather."""
+
+    def test_the_survey_total_holds(self):
+        from types import SimpleNamespace
+        rng = np.random.default_rng(3); n = 60
+        X = rng.random((n, 1, 2)) * 100; y = X[:, 0, 0] * 5 + X[:, 0, 1] * 1 + 1
+        T = SimpleNamespace(y=y[:, None], X=X, H=np.zeros((n, 1)), age=np.zeros(n))
+        free = F.fit_sum(T, np.arange(n), 0)
+        np.testing.assert_allclose(free, [5, 1], rtol=0.05)
+        T.K = np.array([[1000.0, 1000.0]]); T.Kt = np.array([3000.0])      # free, they would lay 6,000 km; the survey says 3,000
+        s = F.fit_sum(T, np.arange(n), 0)
+        self.assertAlmostEqual(float(s @ T.K[0]), 3000.0, delta=30.0)
+
+
+class WeekBytes(unittest.TestCase):
+    def test_volume_and_tide(self):
+        self.assertEqual(int(W.volume_byte(np.array([0.0]))[0]), 0)
+        self.assertEqual(int(W.volume_byte(np.array([1.0]))[0]), 14)
+        self.assertEqual(int(W.volume_byte(np.array([1e9]))[0]), 255)
+        H = np.zeros((2, 3, 24, 2), np.float32); H[0, 0, 7, 0] = 30; H[0, 0, 7, 1] = 10; H[1, 0, 8, :] = 5
+        tb, share = W.tide_byte(H)
+        self.assertEqual(int(tb[0]), round(0.75 * 255)); self.assertEqual(int(tb[1]), 128)
+
+
+class WriteStep(unittest.TestCase):
+    """The step after the bake replaces w and r and nothing else."""
+
+    def make_city(self, d):
+        links = []
+        for i in range(5):
+            line = [(10.0 * i + 400, 0.0, -500.0), (10.0 * i + 405, 0.0, -505.0)]
+            links.append({'id': 100 + i, 'ends': (1000 + i, 2000 + i), 'line': line, 'kind': 'footpath', 'mapped': 2, 'walk': True, 'ride': i % 2 == 0,
+                          'walkWeek': {'volume': 10, 'class': 0, 'tide': 128, 'basis': 'representative', 'source': 0},
+                          'rideWeek': {'volume': 0, 'class': 0, 'tide': 128, 'basis': 'representative', 'source': 0}})
+        os.makedirs(os.path.join(d, 'p')); os.makedirs(os.path.join(d, 'g'))
+        codec.write(os.path.join(d, 'p', '0_0.bin'), {}, ptile.sections(0, 0, links))
+        codec.write(os.path.join(d, 'g', '0_0.bin'), {}, {'x': np.arange(10, dtype='<i2')})
+        for f in ('height.bin.gz', 'shore.bin.gz'):
+            with open(os.path.join(d, f), 'wb') as fh: fh.write(gzip.compress(b'x', mtime=0))
+        for f in ('shapes.json', 'places.json'):
+            with open(os.path.join(d, f), 'w') as fh: fh.write('{}')
+        with open(os.path.join(d, 'meta.json'), 'w') as fh: json.dump({'v': 'old', 'tiles': {'p': [[0, 0]]}}, fh)
+
+    def test_only_weeks_change(self):
+        from modellib import write as Wr
+        d = tempfile.mkdtemp()
+        try:
+            self.make_city(d)
+            before = gzip.open(os.path.join(d, 'p', '0_0.bin.gz')).read()
+            net0 = N.load('test', root=d, city_path=d, procs=1)
+            w = np.array([[200, 3, 140, 1 | (1 << 2)]] * 2, np.uint8)
+            proof = Wr.write(d, {(0, 0): {'w': (np.array([1, 3]), w)}}, {'asof': 'x'}, procs=1)
+            self.assertTrue(proof['ok'], proof)
+            # the city's version changes with the weeks; the network's, which names the model's caches, does not
+            net1 = N.load('test', root=d, city_path=d, procs=1)
+            self.assertNotEqual(net0.bake, net1.bake); self.assertEqual(net0.version, net1.version)
+            after = gzip.open(os.path.join(d, 'p', '0_0.bin.gz')).read()
+            self.assertTrue(Wr.same_but_weeks(before, after)[0])
+            _, s = ptile.read(os.path.join(d, 'p', '0_0.bin.gz'))
+            self.assertEqual(s['w'][1].tolist(), [200, 3, 140, 5]); self.assertEqual(s['w'][0].tolist(), [10, 0, 128, 0])
+            self.assertEqual(s['r'].tolist(), [[0, 0, 128, 0]] * 5)
+            m = json.load(open(os.path.join(d, 'meta.json')))
+            self.assertEqual(m['movement'], 'movement.json'); self.assertNotEqual(m['v'], 'old')
+            self.assertEqual(m['v'], Wr.version(d))
+            self.assertEqual(proof['otherFilesChanged'], [])
+        finally:
+            shutil.rmtree(d)
+
+    def test_a_changed_section_is_caught(self):
+        from modellib import write as Wr
+        d = tempfile.mkdtemp()
+        try:
+            self.make_city(d)
+            a = gzip.open(os.path.join(d, 'p', '0_0.bin.gz')).read()
+            b = bytearray(a); r, _ = Wr._section_ranges(a); b[r['d'][0]] ^= 1
+            self.assertFalse(Wr.same_but_weeks(a, bytes(b))[0])
+        finally:
+            shutil.rmtree(d)
+
+
+class Correction(unittest.TestCase):
+    def test_toward_the_count_never_past_it(self):
+        """The fault of 8 December: a counter of 144 a day where the model laid 6 (ratio 24, held to four round it) raised the
+        shared path beside it, which carried the route, from 620 to 2,496. Round a site a link moves toward its count and no
+        further; its own links take the count in full."""
+        from types import SimpleNamespace as NS
+        sites = [NS(links=[(0, 1.0)]), NS(links=[(4, 1.0)])]
+        ratios = np.array([24.0, 0.25])                    # 144 counted against 6; 50 counted against 200
+        pre = np.array([6.0, 620.0, 10.0, 0.0, 200.0, 30.0, 400.0])
+        who = np.array([0, 0, 0, -1, 1, 1, 1]); own = np.array([True, False, False, False, True, False, False])
+        factor = np.array([24.0, 4.0, 4.0, 1.0, 0.25, 0.25, 0.25])
+        f = W.toward(factor, who, own, pre, sites, ratios)
+        np.testing.assert_allclose(f, [24.0, 1.0, 4.0, 1.0, 0.25, 1.0, 0.25])
+        np.testing.assert_allclose(W.toward(np.array([24.0, 2.0, 1.0]), np.array([0, 0, -1]), np.array([True, False, False]),
+                                            np.array([6.0, 100.0, 5.0]), sites[:1], ratios[:1]), [24.0, 1.44, 1.0])
+
+
+class Parameters(unittest.TestCase):
+    """--parameters writes the model's section and leaves every other line of parameters.json as it was."""
+
+    def test_only_the_model_section(self):
+        from modellib import params as Pm
+        d = tempfile.mkdtemp()
+        try:
+            os.makedirs(os.path.join(d, 'shared', 'movement'))
+            src = os.path.join(ROOT, 'shared', 'movement', 'parameters.json'); dst = os.path.join(d, 'shared', 'movement', 'parameters.json')
+            shutil.copy(src, dst)
+            before = open(src, encoding='utf-8').read()
+            calib = {'walk.rail': 1.8, 'walk.rail.how': {'target': 749, 'what': 'median', 'tries': [[1.8, 750]]},
+                     'walk.errands': 2.4, 'walk.errands.how': {'target': 815, 'what': 'mean', 'tries': [[2.4, 812]], 'basis': 'VISTA'}}
+            Pm.record('melbourne', calib, root=d); Pm.record('sydney', calib, root=d); Pm.record('melbourne', calib, root=d)
+            after = open(dst, encoding='utf-8').read()
+            cut = before.index(',\n "model": {') if '\n "model": {' in before else len(before.rstrip()) - 2
+            self.assertEqual(after[:cut], before[:cut])
+            P = json.loads(after)
+            self.assertEqual(sorted(P['model']['stopDecay']), ['melbourne', 'sydney'])
+            self.assertEqual(P['model']['stopDecay']['melbourne']['rail']['value'], 1.8)
+            self.assertEqual(P['model']['tripDecay']['sydney']['walk.errands']['standing'], 'computed')
+            for k, v in P['model'].items():
+                if k not in ('stopDecay', 'tripDecay'): self.assertEqual(v['standing'], 'assumed'); self.assertIsNone(v['value']); self.assertIn('fallback', v)
+        finally:
+            shutil.rmtree(d)
+
+
+if __name__ == '__main__':
+    unittest.main()
