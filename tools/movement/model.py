@@ -340,16 +340,31 @@ def choose_form(T, lo, fitset, why, thin, S, LG, km=None):
 
 
 def site_model(T, comps, loads, infos, scales, logfit, form, profiles):
-    """The model at each site, as the week will have it: the sum over its links of their hours, over the hours it counted
-    (or its whole weekday for a site with only a daily mean)."""
-    out = np.full(len(T.sites), np.nan)
+    """The model at each site, as the week will have it, by kind of day (sites, 3): the sum over its links of their hours,
+    over the hours it counted that day (nan for a day it did not count; its whole weekday for a site with only a daily
+    mean)."""
+    out = np.full((len(T.sites), 3), np.nan)
     for k, s in enumerate(T.sites):
         idx = np.array([i for i, w in s.links], np.int64); wt = np.array([w for i, w in s.links])
         H = W.hourly(idx, comps, loads, infos, scales, profiles)
         if form == 'log': H = W.to_log_form(H, idx, comps, loads, infos, logfit, profiles)
         h = (H.sum(3) * wt[:, None, None]).sum(0)                    # (3, 24)
         kn = T.known[k]
-        out[k] = h[kn].sum() if kn.any() else h[0].sum()
+        if not kn.any(): out[k, 0] = h[0].sum(); continue
+        for d in range(3):
+            if kn[d].any(): out[k, d] = h[d][kn[d]].sum()
+    return out
+
+
+def site_counts(T):
+    """Each site's count by kind of day (sites, 3), over the hours it counted that day (nan for a day it did not count; its
+    daily mean on the weekday for a site that gives only that)."""
+    out = np.full((len(T.sites), 3), np.nan)
+    for k in range(len(T.sites)):
+        kn = T.known[k]
+        if not kn.any(): out[k, 0] = T.daily_count[k]; continue
+        for d in range(3):
+            if kn[d].any(): out[k, d] = np.nansum(T.hours[k][d][kn[d]])
     return out
 
 
@@ -371,12 +386,13 @@ def site_links_weekday(T, comps, loads, infos, scales, logfit, form, profiles):
 WITHHELD_BANDS = (100, 250, 500, 1000, 1e12)      # metres to the nearest other count that corrects the week
 
 
-def withheld(T, city, pairs, nl, ratios, st, weight, pre, per_link, asof):
+def withheld(T, city, pairs, nl, y3, pm3, st, weight, pre3, per_link, asof):
     """What a visitor is shown at a counted site if its own count is withheld: the week corrected by every other count, on
     a weekday over the hours the site counted, against its count; beside the model alone, by distance to the nearest other
     count that corrects the week. Sites the model laid nothing on, bike sheds and thin sites are left aside."""
     k_, i_, d_, o_ = pairs
-    xy = np.asarray(T.xy, float); corrects = np.isfinite(ratios) & (st > 0)
+    ok = np.isfinite(y3) & (y3 > 0) & (pm3 > 0) & (st[:, None] > 0)
+    xy = np.asarray(T.xy, float); corrects = ok.any(1)
     rows = []
     for k, s in enumerate(T.sites):
         kn = T.known[k][0]
@@ -385,7 +401,7 @@ def withheld(T, city, pairs, nl, ratios, st, weight, pre, per_link, asof):
         if not (y > 0) or not len(v) or v.sum() <= 0: continue
         links = np.array([i for i, _ in s.links], np.int64)
         m = np.isin(i_, links) & (k_ != k)
-        f = W.correct((k_[m], i_[m], d_[m], o_[m]), nl, T.sites, ratios, st, weight, pre)[0][links]
+        f = W.correct_days((k_[m], i_[m], d_[m], o_[m]), nl, T.sites, y3, pm3, st, weight, pre3)[0][links, 0]
         others = np.nonzero(corrects & (np.arange(len(T.sites)) != k))[0]
         dist = float(np.hypot(*(xy[others] - xy[k]).T).min()) if len(others) else float('inf')
         rows.append((y, float(v.sum()), float((v * f).sum()), dist))
@@ -435,17 +451,16 @@ def make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources
     idx_all = np.nonzero(allowed)[0]; n = len(idx_all)
     N.log(f'{mode}: the week of {n:,} links ({form} form)')
     # the correction toward the counts
-    pm = site_model(T, cm, loads, infos, S, LG, form, profiles)
-    y = np.array([np.nansum(T.hours[k][T.known[k]]) if T.known[k].any() else T.daily_count[k] for k in range(len(T.sites))])
+    pm3 = site_model(T, cm, loads, infos, S, LG, form, profiles); y3 = site_counts(T)   # by kind of day: each corrects its own
+    pm = np.nansum(pm3, 1); y = np.nansum(y3, 1); y[np.isnan(y3).all(1)] = np.nan
     asof = inputs_asof(city)
     st = np.array([F.strength(s, city, xy, asof) for s, xy in zip(T.sites, T.xy)])     # only counts the fit takes, by age
-    ratios = np.where((st > 0) & np.isfinite(y) & (y > 0) & (pm > 0), y / np.maximum(pm, 1e-9), np.nan)
     weight = np.array([(1 - F.AGE_WEIGHT) ** F.age_years(s, asof) for s in T.sites])   # the fit's weight by age: ties on a link
     G = inp.graph(mode)
-    pairs = W.reach(net, G, T.sites, [k for k in range(len(T.sites)) if np.isfinite(ratios[k])])
+    pairs = W.reach(net, G, T.sites, [k for k in range(len(T.sites)) if st[k] > 0 and (np.isfinite(y3[k]) & (y3[k] > 0) & (pm3[k] > 0)).any()])
     site_src = np.array([sources.index_of(s.src) for s in T.sites] + [1])
     # pass 1: features for the classes
-    vol = np.zeros(n); feats = np.zeros((n, 74), np.float32); shape = np.zeros((3, 24, 2))     # shape: the mode's week, every link
+    vol = np.zeros(n); vol3 = np.zeros((n, 3)); feats = np.zeros((n, 74), np.float32); shape = np.zeros((3, 24, 2))     # shape: the mode's week, every link
     before = {'sum': np.zeros(n), 'log': np.zeros(n)}       # each form's weekday people before the correction, for the survey's km
     for a in range(0, n, CHUNK):
         idx = idx_all[a:a + CHUNK]
@@ -453,13 +468,14 @@ def make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources
         Hl = W.to_log_form(Hs, idx, cm, loads, infos, LG, profiles) if any(x is not None for x in LG) else Hs
         before['sum'][a:a + CHUNK] = Hs[:, 0].sum((1, 2)); before['log'][a:a + CHUNK] = Hl[:, 0].sum((1, 2))
         H = Hl if form == 'log' else Hs
-        vol[a:a + CHUNK] = H[:, 0].sum((1, 2)); feats[a:a + CHUNK] = W.features(H); shape += H.sum(0, dtype=np.float64)
+        vol3[a:a + CHUNK] = H.sum((2, 3)); vol[a:a + CHUNK] = vol3[a:a + CHUNK, 0]
+        feats[a:a + CHUNK] = W.features(H); shape += H.sum(0, dtype=np.float64)
         del Hs, Hl
-    pre = np.zeros(len(net.id)); pre[idx_all] = vol
-    factor, wt, who, counted = W.correct(pairs, len(net.id), T.sites, ratios, st, weight, pre)   # blended; never past a count
-    held_back = withheld(T, city, pairs, len(net.id), ratios, st, weight, pre,
+    pre3 = np.zeros((len(net.id), 3)); pre3[idx_all] = vol3
+    factor, wt, who, counted = W.correct_days(pairs, len(net.id), T.sites, y3, pm3, st, weight, pre3)   # each day by its counts
+    held_back = withheld(T, city, pairs, len(net.id), y3, pm3, st, weight, pre3,
                          site_links_weekday(T, cm, loads, infos, S, LG, form, profiles), asof)
-    vol = vol * factor[idx_all]
+    vol = vol * factor[idx_all, 0]; feats = W.relevel(feats, vol3, factor[idx_all])     # each link's class on its corrected week
     # a counted site whose links the model laid nothing on carries its count all the same, in the mode's shape (W.lay)
     zero = [k for k in range(len(T.sites)) if st[k] > 0 and np.isfinite(y[k]) and y[k] > 0 and not pm[k] > 0]
     laid = {}
@@ -482,7 +498,7 @@ def make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources
         idx = idx_all[a:a + CHUNK]; lb = lab[a:a + CHUNK]
         Hs, parts = W.hourly(idx, cm, loads, infos, S, profiles, parts=True)
         H = W.to_log_form(Hs, idx, cm, loads, infos, LG, profiles) if form == 'log' else Hs
-        H = H * factor[idx][:, None, None, None].astype(np.float32)
+        H = H * factor[idx][:, :, None, None].astype(np.float32)
         here = [r for r in laid if a <= r < a + CHUNK]
         if here: H[np.array(here) - a] += np.stack([laid[r] for r in here])
         v = H[:, 0].sum((1, 2))

@@ -147,7 +147,7 @@ def reach(net, graph, sites, use):
 FULL = 1 - 1e-9     # a pull this strong carries a link in full
 
 
-def correct(pairs, nl, sites, ratios, strength, weight, pre):
+def correct(pairs, nl, sites, ratios, strength, weight, pre, prior=None):
     """The correction on every link from the counts that reach it (`reach`), whatever their order.
 
     Each count k pulls a link i toward its ratio, in logs, with a = strength[k] x exp(-d / FADE_M): on its own links the
@@ -159,10 +159,13 @@ def correct(pairs, nl, sites, ratios, strength, weight, pre):
     links, or links touching them, within a year of the newest count) they alone decide it, each weighing its weight in the
     fit (`weight`, by age, newer more).
 
+    `prior` (nl,; logs), where given, takes the place of the model's one that the pulls blend against: a day no count of
+    its own reaches keeps what the counts of another day make of the link (`correct_days`).
+
     Returns the factor (nl,), the counts' share of the link's figure (nl,; one where a count carries it in full), the
     count that weighs most on it (nl,; -1 none) and the links that carry a count in full (nl,; their basis observed)."""
     k, i, d, own = pairs
-    factor = np.ones(nl); share = np.zeros(nl); who = np.full(nl, -1); counted = np.zeros(nl, bool)
+    factor = np.ones(nl) if prior is None else np.exp(prior); share = np.zeros(nl); who = np.full(nl, -1); counted = np.zeros(nl, bool)
     if len(k) == 0: return factor, share, who, counted
     count = np.array([ratios[q] * sum(w * pre[j] for j, w in s.links) if np.isfinite(ratios[q]) else np.nan for q, s in enumerate(sites)])
     l = np.log(ratios[k]); lim = np.log(RATIO_LIMIT)
@@ -173,7 +176,8 @@ def correct(pairs, nl, sites, ratios, strength, weight, pre):
     dn = ~own & (t < 0); t[dn] = np.maximum(t[dn], np.minimum(0.0, g[dn]))
     a = strength[k] * np.exp(-d / FADE_M); full = a >= FULL
     w = np.where(full, 0.0, a / np.maximum(1 - a, 1e-12))
-    Ws = np.bincount(i, w, nl); lr = np.bincount(i, w * t, nl) / (1 + Ws); share = Ws / (1 + Ws)
+    Ws = np.bincount(i, w, nl); share = Ws / (1 + Ws)
+    lr = (np.bincount(i, w * t, nl) + (0.0 if prior is None else prior)) / (1 + Ws)
     if full.any():
         fi, fw = i[full], weight[k[full]]
         den = np.bincount(fi, fw, nl); m = den > 0
@@ -183,6 +187,40 @@ def correct(pairs, nl, sites, ratios, strength, weight, pre):
     first = np.unique(i[order], return_index=True)[1]
     who[i[order][first]] = k[order][first]
     return np.exp(lr), share, who, counted
+
+
+DAY_ORDER = (0, 1, 2)      # weekday, Saturday, Sunday: of two other days as well informed at a link, the earlier lends it
+
+
+def correct_days(pairs, nl, sites, y3, pm3, strength, weight, pre3):
+    """The correction for each kind of day (weekday, Saturday, Sunday; the decision of 8 December 2026). A count corrects
+    the days it counted, each by its own ratio over that day's counted hours (y3, pm3: (sites, 3)): a weekday count the
+    weekdays, a survey's weekend day the weekend. A day no count speaks of at a link keeps the model's shape, scaled by the
+    nearest evidence: the link's correction on the other day whose counts weigh most on it there (the weekday before the
+    weekend where they weigh alike), which takes the place of the model's one that the day's own pulls, if any, blend
+    against. Until then one factor, the count over the model over every hour counted, scaled the whole week, and the
+    Harbour Bridge walkway, whose survey counts the weekend as busy as the weekday where the model lays an eighth, came
+    out at 2.5 times its weekday count.
+
+    Returns the factor (nl, 3), the counts' share of the link's figure (nl,; the most of the three days), the count that
+    weighs most on it (nl,; the weekday's, else Saturday's, else Sunday's; -1 none) and the links that carry a count in
+    full on any day (nl,)."""
+    k, i, d, own = pairs
+    ratios = np.where(np.isfinite(y3) & (y3 > 0) & (pm3 > 0) & (strength[:, None] > 0), y3 / np.maximum(pm3, 1e-9), np.nan)
+    first = []
+    for dd in DAY_ORDER:
+        use = np.isfinite(ratios[k, dd]) if len(k) else np.zeros(0, bool)
+        first.append(((k[use], i[use], d[use], own[use]), correct((k[use], i[use], d[use], own[use]), nl, sites, ratios[:, dd], strength, weight, pre3[:, dd])))
+    lr0 = np.log(np.stack([f[1][0] for f in first], 1)); sh0 = np.stack([f[1][1] for f in first], 1)
+    factor = np.ones((nl, 3)); share = np.zeros(nl); who = np.full(nl, -1); counted = np.zeros(nl, bool)
+    for dd in DAY_ORDER:
+        others = [o for o in DAY_ORDER if o != dd]
+        best = np.array(others)[np.argmax(np.stack([sh0[:, o] for o in others], 1), axis=1)]
+        prior = np.where(sh0[np.arange(nl), best] > 0, lr0[np.arange(nl), best], 0.0)
+        f, sh, w_, c_ = correct(first[dd][0], nl, sites, ratios[:, dd], strength, weight, pre3[:, dd], prior=prior)
+        factor[:, dd] = f; share = np.maximum(share, sh); counted |= c_
+        who = np.where(who >= 0, who, w_)
+    return factor, share, who, counted
 
 
 def correction(net, graph, sites, ratios, strength, weight, pre):
@@ -232,6 +270,16 @@ def features(H):
     sh = T / np.maximum(tot[:, :, None], 1e-9)
     lv = np.log(np.maximum(tot[:, 1:], 1e-3) / np.maximum(tot[:, :1], 1e-3)).clip(-3, 3)
     return np.concatenate([sh.reshape(len(H), 72) * 4, lv * 0.5], 1).astype(np.float32)
+
+
+def relevel(feats, tot, factor):
+    """`features` of the weeks once each kind of day is scaled by its own correction (`factor`, (n, 3); `tot`, (n, 3), the
+    days' people before it): the days' shares stand, the weekend's levels move. A link's weekend reaches a visitor only
+    through its class, so the class must be chosen on the corrected week: the Harbour Bridge walkway, whose survey counts
+    the weekend as busy as the weekday, belongs among links busy at the weekend, not among the model's quiet ones."""
+    out = feats.copy(); t = tot * factor
+    out[:, 72:] = (np.log(np.maximum(t[:, 1:], 1e-3) / np.maximum(t[:, :1], 1e-3)).clip(-3, 3) * 0.5).astype(np.float32)
+    return out
 
 
 def volume_byte(people):

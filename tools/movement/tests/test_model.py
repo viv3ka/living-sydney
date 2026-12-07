@@ -365,6 +365,32 @@ class Correction(unittest.TestCase):
         f, share, who, counted = self.run_([20, 20], [2.0, 0.5], strength=[1.0, 0.3], weight=[1.0, 0.3 * 2 / 3])
         self.assertAlmostEqual(f[20], 2.0); self.assertEqual(who[20], 0); self.assertTrue(counted[20])
 
+    def test_a_count_corrects_the_days_it_counted(self):
+        """The fault of 8 December: one factor, the count over the model over every hour counted, scaled a link's whole week.
+        The Harbour Bridge walkway's survey counts 6,236 people on a weekday and 6,165 on a weekend day where the model lays
+        755 and 99 (13%): one factor of 19.5 put its weekday at 14,700, 2.4 times its count. A count now corrects the days
+        it counted, each by its own ratio, and a day no count speaks of takes the correction of the day whose counts weigh
+        most at the link."""
+        from types import SimpleNamespace as NS
+        sites = [self.NS(links=[(36, 1.0)]), self.NS(links=[(3, 1.0)])]       # 1,650 m apart: neither reaches the other
+        y3 = np.array([[6236.0, 6165.0, 6165.0], [1000.0, np.nan, np.nan]])
+        pm3 = np.array([[755.0, 99.0, 99.0], [500.0, np.nan, np.nan]])
+        pre3 = np.full((40, 3), 100.0); pre3[36] = pm3[0]; pre3[3] = [500.0, 80.0, 60.0]
+        one = np.ones(2); pairs = W.reach(self.net, self.G, sites, [0, 1])
+        f, share, who, counted = W.correct_days(pairs, 40, sites, y3, pm3, one, one, pre3)
+        np.testing.assert_allclose(f[36] * pm3[0], y3[0])          # the walkway at its counts on every day
+        np.testing.assert_allclose(f[3], 2.0)                       # a weekday count: the weekend takes the weekday's factor
+        self.assertTrue(counted[36] and counted[3]); self.assertEqual((who[36], who[3]), (0, 1))
+        np.testing.assert_allclose(f[4:16, 1:], f[4:16, :1].repeat(2, 1))   # round it, beyond the walkway's reach, the same
+        # a link's weekend reaches a visitor through its class: the class is chosen on the corrected week
+        H = np.random.default_rng(1).random((5, 3, 24, 2)).astype(np.float32); g = np.array([[1, 2, 3], [4, 1, 1], [1, 1, 1], [2, .5, 8], [62, 62, 62]], float)
+        np.testing.assert_allclose(W.relevel(W.features(H), H.sum((2, 3)), g), W.features(H * g[:, :, None, None].astype(np.float32)), atol=1e-5)
+        # each site's count and model by day, over the hours it counted that day
+        hours = np.full((2, 3, 24), np.nan); hours[0, 0, 7:9] = 10.0; hours[0, 1, 7:19] = 5.0
+        T = NS(sites=[1, 2], hours=hours, known=np.isfinite(hours), daily_count=np.array([np.nan, 400.0]))
+        import model as M
+        np.testing.assert_allclose(M.site_counts(T), [[20.0, 60.0, np.nan], [400.0, np.nan, np.nan]])
+
 
 class Correctors(unittest.TestCase):
     def site(self, **k):
