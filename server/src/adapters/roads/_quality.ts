@@ -13,18 +13,30 @@ import { RULE, standingWords, type CounterHour, type CounterQuality, type Qualit
  * judgement itself is shared/movement/quality.ts.
  */
 const HOUR = 3600e3, DAY = 24 * HOUR;
-const local = (t: number) => new Date(t + cityOffsetMs(t));
 
 export type Kind = 'weekday' | 'saturday' | 'sunday';
+/** The kind of day and the hour by the city's clock, for the clock hour holding `t`: asked of the time zone once an hour and
+ *  remembered, since a replay asks it millions of times. */
+const clock = new Map<number, [Kind, number]>();
+function clockOf(t: number): [Kind, number] {
+  const k = Math.floor(t / HOUR);
+  let c = clock.get(k);
+  if (!c) {
+    if (clock.size > 50000) clock.clear();
+    const d = new Date(k * HOUR + cityOffsetMs(k * HOUR)), w = d.getUTCDay();
+    clock.set(k, (c = [w === 0 ? 'sunday' : w === 6 ? 'saturday' : 'weekday', d.getUTCHours()]));
+  }
+  return c;
+}
 /** The kind of day the counts table keeps an hour under. Public holidays are left out of the table and not known here: a
  *  holiday is compared with a working day (handoff-quality.md says what that costs). */
-export const kindOfDay = (t: number): Kind => { const d = local(t).getUTCDay(); return d === 0 ? 'sunday' : d === 6 ? 'saturday' : 'weekday'; };
+export const kindOfDay = (t: number): Kind => clockOf(t)[0];
 export const KIND_LABEL: Record<Kind, string> = { weekday: 'weekdays', saturday: 'Saturdays', sunday: 'Sundays' };
 
 /** The usual from the counts table: the site's mean for this kind of day and hour, when at least six such days lie behind it. */
 export function tableUsual(site: CountSite | undefined, t: number): number | undefined {
   if (!site) return undefined;
-  const k = kindOfDay(t), i = k === 'weekday' ? 0 : k === 'saturday' ? 1 : 2, v = site[k]?.[local(t).getUTCHours()];
+  const [k, h] = clockOf(t), i = k === 'weekday' ? 0 : k === 'saturday' ? 1 : 2, v = site[k]?.[h];
   return site.days[i] >= 6 && v != null ? v : undefined;
 }
 

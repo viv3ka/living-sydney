@@ -24,25 +24,29 @@ export type Quality = 'counted' | 'impaired' | 'missing';
 /** The numbers of the rule, each measured on the City of Melbourne's own archives (handoff-quality.md, "The rule"). */
 export const RULE = {
   /** A counter that has counted nobody, or sent nothing, through hours whose usual adds to this many people has stopped, not
-   *  the street. In two years of the City's 102 pedestrian counters, silences this deep came 7.8 times a counter-year, almost
-   *  all on a few counters with daily blind hours or outages; a street that truly empties stays far below it. */
+   *  the street. Silences this deep came 9.4 times a counter-year to the City's pedestrian counters over two years, two
+   *  thirds of them on five counters with nightly gaps, and 11.5 times a line-year to the count lines before their fall; a
+   *  street that truly empties stays far below it. (At 200 people: 6.6 and 7.4.) */
   silent: 100,
   /** The same number counted in this many hours running, each usually seeing at least `stuckUsual` people, is a stuck sensor.
-   *  The pedestrian counters' longest such run in two years was 4 (nine times, values a Poisson count repeats by chance);
-   *  the count lines' runs of 5 and 6 were three, each a value that cannot be true (1 person an hour for six hours). */
+   *  The pedestrian counters' longest such run in two years was 4 (eleven times, as a count by chance can repeat); the
+   *  count lines' three runs of 5 and 6 were each unlikely by chance: 44 in each of five evening hours, 1 an hour for six. */
   stuck: 5,
   stuckUsual: 10,
   /** A feed whose hour holds less than this share of its usual, summed over its counters, cannot be true. The count lines'
-   *  ordinary hours never fell below 0.236 in the year before their fall, their holiday hours below 0.14, the pedestrian
-   *  counters' hours below 0.152 in two years; since the fall the lines' hours sit at a median of 0.077, the first at 0.089. */
+   *  hours on ordinary days never fell below 0.236 in the year before their fall, on public holidays below 0.140; the
+   *  pedestrian counters' never below 0.271 and 0.163 in two years. Since the fall the lines' hours sit at a median of 0.077,
+   *  the first at 0.089. */
   low: 0.125,
-  /** An hour of a feed holding at least this share of its usual qualifies it to step up. Since the fall no hour of the count
-   *  lines reached it but two whole hours (1.05, 1.04); the highest of the rest was 0.326. Before it, 99.2% of hours did. */
+  /** An hour of a feed holding at least this share of its usual qualifies it to step up; one between `low` and this falls
+   *  short, breaking the run. Since the fall no hour of the count lines reached it but two whole hours a fortnight apart (1.053,
+   *  1.043); the highest of the rest was 0.326. Before it, 99.2% of hours on ordinary days did. */
   up: 0.4,
   /** A feed hour whose usual adds to fewer people than this says nothing either way. */
   feedUsual: 100,
-  /** Hours that qualify, one after another, before a counter or a feed steps up. The fall's good hours came one at a time;
-   *  a pedestrian counter that resumed between two silences counted for one or two hours in 18 of 26 short respites. */
+  /** Hours that qualify, one after another, before a counter or a feed steps up. The fall's whole hours came one at a time.
+   *  Of 1,034 times a pedestrian counter counted again within a day of a silence and then fell silent again, 110 counted for
+   *  under three hours: three keeps those down without holding back the many that count half the day between nightly gaps. */
   run: 3,
 } as const;
 export type Rule = typeof RULE;
@@ -63,11 +67,12 @@ export type Reason =
   /** a feed with nothing newer than `since` */
   | { code: 'stale'; since?: number };
 
-/** What one hour says. `fails` steps a counted counter down; `qualifies` counts toward the run that steps it up; `holds` does
- *  neither (an hour too quiet to tell, or between the two thresholds). */
+/** What one hour says. `fails` steps a counted counter down; `qualifies` counts toward the run that steps it up; `short` (an
+ *  hour of a feed between the two thresholds) does neither but breaks the run; `holds` (an hour too quiet to tell) leaves
+ *  everything as it was. */
 export type Verdict =
   | { at: number; says: 'fails'; state: 'impaired' | 'missing'; since: number; reason: Reason }
-  | { at: number; says: 'qualifies' | 'holds' };
+  | { at: number; says: 'qualifies' | 'short' | 'holds' };
 
 /** A counter's or a feed's standing between hours: what is kept between runs, and survives a restart. */
 export interface Standing {
@@ -93,6 +98,7 @@ export function step(prev: Standing | undefined, v: Verdict, rule: Pick<Rule, 'r
   if (!prev) return { state: 'counted', run: 0, at };
   if (prev.at != null && v.at <= prev.at) return prev;
   if (prev.state === 'counted' || v.says === 'holds') return { ...prev, at };
+  if (v.says === 'short') return { ...prev, run: 0, at };
   const run = prev.run + 1;
   return run >= rule.run ? { state: 'counted', run: 0, at } : { ...prev, run, at };
 }
@@ -160,13 +166,13 @@ export function quietHours(lastCount: number | undefined, at: number, usual: (t:
 export interface FeedHour { at: number; counted: number; usual: number }
 
 /** Fails when the hour holds less than `rule.low` of the usual (missing when it holds nothing), qualifies at `rule.up` or
- *  more, and holds between or when the usual is too small to tell. */
+ *  more, falls short between, and holds when the usual is too small to tell. */
 export function judgeFeed(h: FeedHour, rule: Pick<Rule, 'low' | 'up' | 'feedUsual'> = RULE): Verdict {
   if (!(h.usual >= rule.feedUsual)) return { at: h.at, says: 'holds' };
   const share = h.counted / h.usual;
   if (share <= 0) return { at: h.at, says: 'fails', state: 'missing', since: h.at, reason: { code: 'none', at: h.at } };
   if (share < rule.low) return { at: h.at, says: 'fails', state: 'impaired', since: h.at, reason: { code: 'low', at: h.at, share } };
-  return { at: h.at, says: share >= rule.up ? 'qualifies' : 'holds' };
+  return { at: h.at, says: share >= rule.up ? 'qualifies' : 'short' };
 }
 
 /** A feed with nothing newer than `since` when the hour starting `at` should have come: missing from `since`. */
@@ -175,9 +181,11 @@ export const staleFeed = (at: number, since?: number): Verdict =>
 
 // ---- words --------------------------------------------------------------------------------------------------------------
 
+/** The city's clock, made once: a DateTimeFormat is slow to make, and the words are written for many counters an hour. */
+let fmt: Intl.DateTimeFormat | undefined;
 const parts = (t: number) => {
   const p: Record<string, string> = {};
-  for (const x of new Intl.DateTimeFormat('en-AU', { timeZone: CITY.timeZone, hourCycle: 'h23', year: 'numeric', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }).formatToParts(new Date(t))) p[x.type] = x.value;
+  for (const x of (fmt ??= new Intl.DateTimeFormat('en-AU', { timeZone: CITY.timeZone, hourCycle: 'h23', year: 'numeric', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })).formatToParts(new Date(t))) p[x.type] = x.value;
   return p;
 };
 /** "2 pm on 18 November 2026", "2:14 pm" on the day of `now`, "2 pm on 18 November" in the year of `now`. */

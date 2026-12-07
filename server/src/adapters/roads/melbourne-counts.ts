@@ -55,10 +55,11 @@ export interface LinePlace { lat: number; lon: number; name: string }
  * and a point beside it, written with doubled braces, so not JSON until `{{` and `}}` are made single. The place is the
  * middle of the line, where people cross it. The API's own rows have carried no geometry since November 2026.
  */
-export function linePlaces(text: string): Map<string, LinePlace> {
-  const out = new Map<string, LinePlace>();
-  for (const r of csv(text)) {
-    const id = String(r.CountLineId ?? '').trim(); if (!id || !r.geometry) continue;
+export function linePlaces(text: string | Record<string, string>[]): Map<string, LinePlace> {
+  const out = new Map<string, LinePlace>(), rows = typeof text === 'string' ? csv(text) : text;
+  // the newest row that places a line places it; its geometry is read once
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const r = rows[i], id = String(r.CountLineId ?? '').trim(); if (!id || !r.geometry || out.has(id)) continue;
     try {
       const g = JSON.parse(r.geometry.replace(/\{\{/g, '{').replace(/\}\}/g, '}'));
       const c = (g.geometries ?? []).find((x: any) => x.type === 'LineString')?.coordinates;
@@ -104,10 +105,12 @@ export function lineHours({ rows, alive, places, table, hour }: Omit<CountLinesI
 }
 
 /** What the lines that have a usual counted this hour, and their usual, summed: walking where a line has a usual for walking,
- *  riding (cyclists and e-scooters) where it has one for riding. */
+ *  riding (cyclists and e-scooters) where it has one for riding. Only lines that sent a row in the day up to this hour are
+ *  summed: a line silent longer is judged on its own, and does not weigh on the feed. */
 export function feedHour(lines: LineHour[], at: number): FeedHour {
   let counted = 0, usual = 0;
   for (const l of lines) {
+    if (!l.row && !(l.last != null && at - l.last < DAY)) continue;
     if (l.uw != null) { counted += l.walk; usual += l.uw; }
     if (l.ur != null) { counted += l.cycle + l.scoot; usual += l.ur; }
   }
@@ -149,9 +152,15 @@ export function countLines(input: CountLinesInput): Entity[] {
 /** The count lines as a feed, for the Sources panel and the reading. */
 export const LINES = { id: 'com-transport-activity-counts', name: "The City of Melbourne's count lines", rest: 'Each line shows its usual for the hour, not a count, until three hours running hold at least 40% of the usual.' };
 
-/** A line's hour for the judgement: everyone it counted, walking or riding, against its usual for both. */
-const lineCount = (l: LineHour, at: number, usualAt: (t: number) => number | undefined, kept?: CounterHour[]): CounterHour[] =>
-  l.row ? remember(kept, { at, n: l.walk + l.cycle + l.scoot, usual: (l.uw ?? 0) + (l.ur ?? 0) }) : quietHours(l.last, at, usualAt, at - 8 * DAY);
+/** A line's hour for the judgement: the people it counted in the modes it has a usual for, against that usual. A road line
+ *  with a usual for riding only is judged by its riders: cyclists counted 44 an hour five hours running on La Trobe Street
+ *  while its walkers varied (10 October 2026). */
+const lineCount = (l: LineHour, at: number, usualAt: (t: number) => number | undefined, kept?: CounterHour[]): CounterHour[] => {
+  if (!l.row) return quietHours(l.last, at, usualAt, at - 8 * DAY);
+  const known = l.uw != null || l.ur != null;
+  const n = known ? (l.uw != null ? l.walk : 0) + (l.ur != null ? l.cycle + l.scoot : 0) : l.walk + l.cycle + l.scoot;
+  return remember(kept, { at, n, usual: (l.uw ?? 0) + (l.ur ?? 0) });
+};
 const usualOf = (table: Map<string, CountSite> | undefined, id: string) => (t: number) => {
   const w = tableUsual(table?.get(`com-transport-activity-counts:${id}:walk`), t), r = tableUsual(table?.get(`com-transport-activity-counts:${id}:ride`), t);
   return w == null && r == null ? undefined : (w ?? 0) + (r ?? 0);
@@ -163,16 +172,9 @@ const usualOf = (table: Map<string, CountSite> | undefined, id: string) => (t: n
  * the feed has nothing newer than it should (its lines then keep their standings and show their usual).
  */
 export function judgeLines(input: CountLinesInput & { k: Kept; stale?: number }): Entity[] {
-  const { hour, now, k, table } = input, at = hour[0], lines = lineHours(input);
-  k.feed = step(k.feed, input.stale != null ? staleFeed(at, input.stale) : judgeFeed(feedHour(lines, at)));
-  const out: Entity[] = [];
+  const { hour, now, k } = input, at = hour[0], lines = stepLines(input), out: Entity[] = [];
   for (const l of lines) {
     const c = (k.counters[l.id] ??= {});
-    if (input.stale == null) {
-      const hours = lineCount(l, at, usualOf(table, l.id), c.hours);
-      c.st = step(c.st, judgeCounter(hours));
-      c.hours = l.row ? hours : undefined;
-    }
     const shown = shownAs(c.st, k.feed), counted = shown.state === 'counted';
     const q = quality(shown, { id: LINES.id, name: LINES.name, st: k.feed }, now, {
       ...(l.uw != null ? { walk: [l.walk, l.uw] as [number, number] } : {}), ...(l.ur != null ? { ride: [l.cycle + l.scoot, l.ur] as [number, number] } : {}),
@@ -185,10 +187,23 @@ export function judgeLines(input: CountLinesInput & { k: Kept; stale?: number })
   return out;
 }
 
+/** Judge one hour of the count lines and step every standing in `k`, without making entities: what a replay needs. */
+export function stepLines(input: Omit<CountLinesInput, 'now'> & { k: Kept; stale?: number }): LineHour[] {
+  const { hour, k, table } = input, at = hour[0], lines = lineHours(input);
+  k.feed = step(k.feed, input.stale != null ? staleFeed(at, input.stale) : judgeFeed(feedHour(lines, at)));
+  if (input.stale != null) return lines;
+  for (const l of lines) {
+    const c = (k.counters[l.id] ??= {}), hours = lineCount(l, at, usualOf(table, l.id), c.hours);
+    c.st = step(c.st, judgeCounter(hours));
+    c.hours = l.row ? hours : undefined;
+  }
+  return lines;
+}
+
 /** Every hour the archive holds for every line: what it counted walking and riding (cyclists and e-scooters), by hour. */
-export function archiveHours(text: string): Map<number, Map<string, [number, number]>> {
+export function archiveHours(text: string | Record<string, string>[]): Map<number, Map<string, [number, number]>> {
   const out = new Map<number, Map<string, [number, number]>>();
-  for (const r of csv(text)) {
+  for (const r of typeof text === 'string' ? csv(text) : text) {
     const id = String(r.CountLineId ?? '').trim(), t = Date.parse(r.datetime); if (!id || !Number.isFinite(t)) continue;
     let m = out.get(t); if (!m) out.set(t, (m = new Map()));
     m.set(id, [num(r.pedestrian), num(r.cyclist) + num(r.escooter)]);
@@ -199,20 +214,25 @@ export function archiveHours(text: string): Map<number, Map<string, [number, num
 /**
  * The standings the archive's hours lead to, judged hour by hour as the poll would have judged them: what a server starting
  * without its store takes as its past, so that it knows a fault began before it did. An hour the archive holds no row for at
- * all is the feed gone quiet (stale); a line alive in the day before an hour and sending no row in it counted nobody.
+ * all, the second running, is the feed gone quiet (stale), as the poll finds it; a line alive in the day before an hour and
+ * sending no row in it counted nobody.
  */
-export function replayLines(hours: Map<number, Map<string, [number, number]>>, places: Map<string, LinePlace>, table: Map<string, CountSite> | undefined, from?: Kept, until = Infinity): Kept {
+export function replayLines(hours: Map<number, Map<string, [number, number]>>, places: Map<string, LinePlace>, table: Map<string, CountSite> | undefined, from?: Kept, until = Infinity,
+  each?: (at: number, k: Kept, input?: Omit<CountLinesInput, 'now'>) => void): Kept {
   const k: Kept = from ?? { counters: {} }, ts = [...hours.keys()].sort((a, b) => a - b), last = new Map<string, number>();
   if (!ts.length) return k;
   let seen = ts[0];
   for (let at = ts[0]; at <= Math.min(ts[ts.length - 1], until); at += HOUR) {
     const m = hours.get(at);
-    if (!m) { k.feed = step(k.feed, staleFeed(at, seen + HOUR)); continue; }
+    // the poll judges its newest hour again while one hour is late, and finds the feed quiet when two are
+    if (!m) { if (at - seen >= 2 * HOUR) k.feed = step(k.feed, staleFeed(at, seen + HOUR)); each?.(at, k); continue; }
     seen = at;
     const rows = [...m].map(([id, [walk, ride]]) => ({ countlineid: id, classcounts_pedestrian: walk, classcounts_cyclist: ride }));
     for (const id of m.keys()) last.set(id, at);
     const alive = [...last].filter(([, t]) => at - t < DAY).map(([id, t]) => ({ countlineid: id, last: new Date(t).toISOString() }));
-    judgeLines({ rows, alive, places, table, hour: [at, at + HOUR], now: at + HOUR, k });
+    const input = { rows, alive, places, table, hour: [at, at + HOUR] as [number, number] };
+    stepLines({ ...input, k });
+    each?.(at, k, input);
   }
   return k;
 }
@@ -232,10 +252,10 @@ async function archive(ctx: Pick<AdapterContext, 'buffer'>, now: number, past: b
   let places = new Map<string, LinePlace>(), hours = new Map<number, Map<string, [number, number]>>();
   for (const [i, m] of months.entries()) {
     if (places.size && !past) break;
-    let text: string;
-    try { text = await archiveMonth(ctx, m.getUTCFullYear(), m.getUTCMonth()); } catch (e) { if (i === 1 && !places.size) throw e; continue; }
-    if (!places.size) places = linePlaces(text);
-    if (past) for (const [t, v] of archiveHours(text)) hours.set(t, v);
+    let rows: Record<string, string>[];
+    try { rows = csv(await archiveMonth(ctx, m.getUTCFullYear(), m.getUTCMonth())); } catch (e) { if (i === 1 && !places.size) throw e; continue; }
+    if (!places.size) places = linePlaces(rows);
+    if (past) for (const [t, v] of archiveHours(rows)) hours.set(t, v);
   }
   return { places, hours };
 }

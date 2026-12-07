@@ -222,11 +222,11 @@ describe.runIf(MEL)('count lines, two days before the fall', () => {
   });
   it('steps down on either side of the threshold only, and never for want of lines', () => {
     const at = (share: number) => judgeFeed({ ...f, counted: f.usual * share });
-    expect(at(RULE.low * 1.01).says).toBe('holds');
+    expect(at(RULE.low * 1.01).says).toBe('short');
     expect(at(RULE.low * 0.99)).toMatchObject({ says: 'fails', state: 'impaired', reason: { code: 'low' } });
     expect(at(0)).toMatchObject({ says: 'fails', state: 'missing', reason: { code: 'none' } });
     expect(at(RULE.up).says).toBe('qualifies');
-    expect(at(RULE.up * 0.99).says).toBe('holds');
+    expect(at(RULE.up * 0.99).says).toBe('short');
     expect(judgeFeed(feedHour([], hour[0])).says).toBe('holds');
     expect(judgeFeed(feedHour(lineHours({ ...input, table: undefined }), hour[0])).says).toBe('holds');
   });
