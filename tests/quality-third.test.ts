@@ -333,3 +333,26 @@ describe('III.5. the lower findings', () => {
     expect(a.out.asked.filter((u) => u.includes('max(date)'))).toHaveLength(0);
   });
 });
+
+describe('III.6. the words say each thing once', () => {
+  const t = Date.parse('2026-12-07T14:05:00Z'), now = t + 90 * MIN, fall = Date.parse('2026-11-18T03:00:00Z'), name = "The City of Melbourne's pedestrian counters";
+  it('a feed with nothing new: missing since its newest count, or missing; impaired before, and silent since', () => {
+    const late = step({ state: 'counted', run: 0, at: t - 2 * H }, staleFeed(t, t));
+    expect(standingWords(late, now)).toBe('Missing since 1:05 am.');
+    expect(standingWords(late, now, undefined, name)).toBe(`${name} have been missing since 1:05 am.`);
+    const cold = step(undefined, staleFeed(t));
+    expect(standingWords(cold, now)).toBe('Missing.');
+    expect(standingWords(cold, now, undefined, name)).toBe(`${name} are missing.`);
+    const impaired: Standing = { state: 'impaired', since: fall, run: 0, at: t - 2 * H, reason: { code: 'low', at: t - 2 * H, share: 0.08 } };
+    const quiet = step(impaired, staleFeed(t, Date.parse('2026-12-07T16:00:00Z')));
+    expect(standingWords(quiet, Date.parse('2026-12-07T17:00:00Z'))).toBe('Impaired since 2 pm on 18 November, and silent since 3 am.');
+  });
+  it('the hour that failed, where it is when the feed stepped down, is said once', () => {
+    const low = step({ state: 'counted', run: 0, at: t - H }, judgeFeed({ at: t, counted: 90, usual: 1000, n: 50 }));
+    expect(standingWords(low, now)).toBe('Impaired: the hour from 1:05 am held 9% of the usual count.');
+    const none = step({ state: 'counted', run: 0, at: t - H }, judgeFeed({ at: t, counted: 0, usual: 1000, n: 50 }));
+    expect(standingWords(none, now)).toBe('Missing since 1:05 am.');
+    // a later hour that fails says which
+    expect(standingWords(step(low, judgeFeed({ at: t + H, counted: 0, usual: 1000, n: 50 })), now + H)).toBe('Missing since 1:05 am: the hour from 2:05 am was empty.');
+  });
+});

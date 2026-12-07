@@ -196,7 +196,7 @@ describe.runIf(MEL)('count lines, live', () => {
     for (const e of judged) {
       expect(e).toMatchObject({ basis: 'estimated', t: hour[1] });
       for (const r of e.props.readings as { name: string }[]) expect(r.name).toMatch(/^Usual (walking|riding), weekdays 7–8 pm$/);
-      expect(e.props.status).toMatch(/^The usual for this hour, the mean of \d+( to \d+)? weekdays\. The City of Melbourne's count lines have been impaired since 7 pm: the hour from 7 pm held 9% of the usual count\.$/);
+      expect(e.props.status).toMatch(/^The usual for this hour, the mean of \d+( to \d+)? weekdays\. The City of Melbourne's count lines are impaired: the hour from 7 pm held 9% of the usual count\.$/);
       const q = e.props.quality as CounterQuality;
       expect(q).toMatchObject({ state: 'impaired', since: hour[0], feed: { id: LINES.id, state: 'impaired' } });
       for (const m of [q.walk, q.ride]) if (m) expect(m[0]).toBeNull();
@@ -206,7 +206,7 @@ describe.runIf(MEL)('count lines, live', () => {
   it('says why in words the Sources panel can show whole', () => {
     const k: Kept = { counters: {} }; judgeLines({ ...input, k, rule: FEW });
     const why = feedNote(k.feed, now, LINES.rest)!;
-    expect(why).toBe('Impaired since 7 pm: the hour from 7 pm held 9% of the usual count. Each line shows its usual for the hour until three hours running reach 40% of it.');
+    expect(why).toBe('Impaired: the hour from 7 pm held 9% of the usual count. Each line shows its usual for the hour until three hours running reach 40% of it.');
     expect(why.length).toBeLessThanOrEqual(220);
   });
   it('lands in the walking and riding counters', () => { for (const e of list) expect(layerOfEntity(e)?.id).toBe('people'); });

@@ -157,7 +157,7 @@ function stepOnce(prev: Standing | undefined, v: Verdict, rule: Pick<Rule, 'run'
     if (!base || base.state === 'counted') return { state: v.state, ...(v.since != null ? { since: v.since } : {}), reason: v.reason, run: 0, at, ...late };
     const { late: _, back: __, ...rest } = base;
     // down for counts that were wrong, and now with nothing new as well: still what it was since it stepped down, the quiet its
-    // newest word ("Impaired since 2 pm on 18 November: nothing since 3 am.")
+    // newest word ("Impaired since 2 pm on 18 November, and silent since 3 am.")
     if (v.reason.code === 'stale' && !base.late) return { ...rest, reason: v.reason, run: 0, at };
     // down only for want of anything new, or since a time not known (a server that never saw a count), and now failing for
     // its counts: it steps down from this hour, as a feed counted would
@@ -302,17 +302,19 @@ export function whyWords(r: Reason, now?: number, unit = 'count'): string {
     case 'nobody': return `only zeros since ${r.atLeast ? 'at least ' : ''}${when(r.since, now)}${passed(r, now)}`;
     case 'stuck': return `${r.value.toLocaleString('en-AU')} counted in each of ${r.hours} hours since ${when(r.since, now)}`;
     case 'low': case 'short': return `the hour from ${when(r.at, now)} held ${pct(r.share)} of the usual ${unit}`;
-    case 'none': return `the hour from ${when(r.at, now)} held nothing`;
-    case 'stale': return r.since != null ? `nothing since ${when(r.since, now)}` : 'nothing new';
+    case 'none': return `the hour from ${when(r.at, now)} was empty`;
+    case 'stale': return r.since != null ? `silent since ${when(r.since, now)}` : 'silent';
   }
 }
 
 /**
- * The standing as one sentence, or, given `subject` (a feed's name, plural), as a sentence about it. Down:
- * "Impaired since 2 pm on 18 November 2026: the hour from 7 pm held 8% of the usual count." / "The City of Melbourne's count
- * lines have been impaired since 2 pm on 18 November: …". Stepping up again, a run of hours qualifying: "Missing from 11 am;
- * counting again since 9 pm." / "The City of Melbourne's count lines were impaired from 2 pm on 18 November and have been
- * recovering since 10 am." Empty for a counted standing.
+ * The standing as one sentence, or, given `subject` (a feed's name, plural), as a sentence about it, saying each thing once.
+ * Down: "Impaired since 2 pm on 18 November 2026: the hour from 7 pm held 8% of the usual count." / "The City of Melbourne's
+ * count lines have been impaired since 2 pm on 18 November: …"; where the hour that failed is when it stepped down, "Impaired:
+ * the hour from 7 pm held 9% of the usual count." Nothing new: "Missing since 1:05 am." / "Missing." / "Impaired since 2 pm on
+ * 18 November, and silent since 3 am." Stepping up again, a run of hours qualifying: "Missing from 11 am; counting again since
+ * 9 pm." / "The City of Melbourne's count lines were impaired from 2 pm on 18 November and have been recovering since 10 am."
+ * Empty for a counted standing.
  */
 export function standingWords(s: Standing | undefined, now?: number, unit?: string, subject?: string): string {
   if (!s || s.state === 'counted' || !s.reason) return '';
@@ -324,11 +326,19 @@ export function standingWords(s: Standing | undefined, now?: number, unit?: stri
       ? `${subject} were ${word.toLowerCase()} from ${when(s.since, now)} and have been ${again} since ${when(s.back, now)}.`
       : `${word} from ${when(s.since, now)}; ${again} since ${when(s.back, now)}.`;
   }
-  // a silence, a stuck count or a stale feed says since when itself
-  const told = (r.code === 'silent' || r.code === 'nobody' || r.code === 'stuck' || r.code === 'stale') && r.since === s.since;
-  const since = !told && s.since != null ? ` since ${when(s.since, now)}` : '';
-  if (!subject) return `${word}${since}: ${whyWords(r, now, unit)}.`;
-  return `${subject} ${since ? 'have been' : 'are'} ${word.toLowerCase()}${since}: ${whyWords(r, now, unit)}.`;
+  let since = s.since != null ? ` since ${when(s.since, now)}` : '', tail = '';
+  if (r.code === 'stale') {
+    // nothing new: missing says it, since its newest count; impaired before, the quiet is added to it
+    if (!since && r.since != null) since = ` since ${when(r.since, now)}`;
+    else if (s.state === 'impaired') tail = r.since != null && r.since !== s.since ? `, and silent since ${when(r.since, now)}` : ', and now silent';
+  } else if (r.code === 'none' && r.at === s.since) {
+    // the empty hour is when it went missing: said by its since
+  } else if (((r.code === 'low' || r.code === 'short' || r.code === 'none') && r.at === s.since) || ((r.code === 'silent' || r.code === 'nobody' || r.code === 'stuck') && r.since === s.since)) {
+    // the reason says since when itself
+    since = ''; tail = `: ${whyWords(r, now, unit)}`;
+  } else tail = `: ${whyWords(r, now, unit)}`;
+  if (!subject) return `${word}${since}${tail}.`;
+  return `${subject} ${since ? 'have been' : 'are'} ${word.toLowerCase()}${since}${tail}.`;
 }
 
 // ---- on an entity, and for the present hour (L) -------------------------------------------------------------------------

@@ -33,7 +33,7 @@ describe('stepping down and up', () => {
     // impaired, then nothing new as well: still impaired since it stepped down, the quiet its newest word (the second review, 5a)
     const quiet = step(s, staleFeed(T0 + 4 * H, T0 + 4 * H));
     expect(quiet).toMatchObject({ state: 'impaired', since: T0 + 2 * H, reason: { code: 'stale' } });
-    expect(standingWords(quiet, T0 + 5 * H)).toBe(`Impaired since ${when(T0 + 2 * H, T0 + 5 * H)}: nothing since ${when(T0 + 4 * H, T0 + 5 * H)}.`);
+    expect(standingWords(quiet, T0 + 5 * H)).toBe(`Impaired since ${when(T0 + 2 * H, T0 + 5 * H)}, and silent since ${when(T0 + 4 * H, T0 + 5 * H)}.`);
   });
   it(`steps up only after ${RULE.run} qualifying hours running, and not before`, () => {
     const down = step(undefined, fails(T0));
@@ -124,8 +124,8 @@ describe('in words', () => {
     expect(whyWords({ code: 'nobody', since: fall, expected: 120 })).toBe('only zeros since 2 pm on 18 November 2026, a span that usually sees about 120 people');
     expect(whyWords({ code: 'stuck', since: fall, value: 44, hours: 5 })).toBe('44 counted in each of 5 hours since 2 pm on 18 November 2026');
     expect(whyWords({ code: 'low', at: fall, share: 0.089 })).toBe('the hour from 2 pm on 18 November 2026 held 9% of the usual count');
-    expect(whyWords({ code: 'none', at: fall })).toBe('the hour from 2 pm on 18 November 2026 held nothing');
-    expect(whyWords({ code: 'stale', since: fall })).toBe('nothing since 2 pm on 18 November 2026');
+    expect(whyWords({ code: 'none', at: fall })).toBe('the hour from 2 pm on 18 November 2026 was empty');
+    expect(whyWords({ code: 'stale', since: fall })).toBe('silent since 2 pm on 18 November 2026');
   });
   it('says how many would usually have passed only within a day of a silence beginning', () => {
     const r = { code: 'silent' as const, since: fall, expected: 222263 };
@@ -156,7 +156,7 @@ describe('kept between runs', () => {
   it('words the Sources panel only while the feed is down', () => {
     expect(feedNote(undefined, T0, LINES.rest)).toBeUndefined();
     expect(feedNote({ state: 'counted', run: 0 }, T0, LINES.rest)).toBeUndefined();
-    expect(feedNote(step(undefined, staleFeed(T0, T0)), T0 + H, LINES.rest)).toBe(`Missing: nothing since 11 am. ${LINES.rest}`);
+    expect(feedNote(step(undefined, staleFeed(T0, T0)), T0 + H, LINES.rest)).toBe(`Missing since 11 am. ${LINES.rest}`);
   });
 });
 
@@ -256,7 +256,7 @@ describe.runIf(MEL)('the count lines on the afternoon of the fall, through the a
     for (const e of list) {
       expect(e.basis).toBe('estimated');
       for (const r of e.props.readings as { name: string }[]) expect(r.name).toMatch(/^Usual (walking|riding), weekdays 2–3 pm$/);
-      expect(e.props.status).toMatch(/^(The usual for this hour, the mean of [\d]+( to [\d]+)? weekdays|The usual for this hour is unknown)\. The City of Melbourne's count lines have been impaired since 2 pm: the hour from 2 pm held 9% of the usual count\.$/);
+      expect(e.props.status).toMatch(/^(The usual for this hour, the mean of [\d]+( to [\d]+)? weekdays|The usual for this hour is unknown)\. The City of Melbourne's count lines are impaired: the hour from 2 pm held 9% of the usual count\.$/);
     }
   });
   it('shows every line as its usual when the feed has gone quiet, the lines keeping their standings', () => {
@@ -272,7 +272,7 @@ describe.runIf(MEL)('the count lines on the afternoon of the fall, through the a
     const { list } = at(FALL);
     const field = forField(list);
     for (const c of field.counters) expect(c).toMatchObject({ trust: 0, count: null });
-    expect(field.down).toEqual([{ id: LINES.id, name: LINES.name, state: 'impaired', since: FALL, why: 'Impaired since 2 pm: the hour from 2 pm held 9% of the usual count.' }]);
+    expect(field.down).toEqual([{ id: LINES.id, name: LINES.name, state: 'impaired', since: FALL, why: 'Impaired: the hour from 2 pm held 9% of the usual count.' }]);
   });
 });
 
@@ -353,7 +353,7 @@ describe.runIf(MEL)('one pedestrian counter falls silent while the others go on,
     expect(kk.feed).toMatchObject({ state: 'missing', since: at - H, reason: { code: 'stale', since: at - H } });
     expect(list.length).toBeGreaterThan(80);
     for (const e of list) expect(e.basis).toBe('estimated');
-    expect(list[0].props.status).toMatch(/^(The usual for this hour, the mean of [\d]+( to [\d]+)? Sundays|The usual for this hour is unknown)\. The City of Melbourne's pedestrian counters are missing: nothing since 1 am\.$/);
+    expect(list[0].props.status).toMatch(/^(The usual for this hour, the mean of [\d]+( to [\d]+)? Sundays|The usual for this hour is unknown)\. The City of Melbourne's pedestrian counters have been missing since 1 am\.$/);
     // the counters keep their own standings while nothing is judged
     expect(kk.counters).toEqual(k.counters);
   });

@@ -104,7 +104,7 @@ export async function readCsv(bytes: Buffer, onRow: (fields: string[], col: Map<
     }
   } finally { if (gz) (src as any).destroy?.(); }
   const rest = dec.end();
-  if (!gz && seen && bytes[bytes.length - 1] !== 10) throw new Error('csv: the file ends part way through a row, cut short');
+  if (!gz && seen && bytes[bytes.length - 1] !== 10) throw new Error('csv: the file ends part way through a row');
   rows.push(rest); rows.end();
 }
 

@@ -322,7 +322,7 @@ describe('4. the words while a standing steps up again', () => {
   it('end where a feed that was only late comes back too quiet to tell: it is counted', () => {
     const stale: Verdict = { at: ten + H, says: 'fails', state: 'missing', since: ten, reason: { code: 'stale', since: ten } };
     const late = replay([ok(ten - H), stale])!;
-    expect(standingWords(late, ten + 2 * H)).toBe('Missing: nothing since 10 am.');
+    expect(standingWords(late, ten + 2 * H)).toBe('Missing since 10 am.');
     expect(step(late, { at: ten + 2 * H, says: 'holds' })).toMatchObject({ state: 'counted' });
   });
   it('are written once, beside the usual, on a counter shown as its usual while its feed steps up', () => {
@@ -544,7 +544,7 @@ describe('8. the lower findings', () => {
     expect(a.seen.set[0].length).toBeGreaterThan(5);
     expect(Math.max(...a.seen.set[0].map((e) => e.t))).toBe(at - 3 * H);
     // nothing since the end of the newest hour, 3 to 4 pm
-    expect(a.seen.notes[0]).toBe(`Missing: nothing since 4 pm. ${LINES.late}`);
+    expect(a.seen.notes[0]).toBe(`Missing since 4 pm. ${LINES.late}`);
   });
 });
 
@@ -565,7 +565,7 @@ describe('II.4. a stored reason without its numbers starts its standing afresh',
     expect(k.counters.b.st).toBeUndefined();
     expect(k.counters.d.st).toBeUndefined();
     expect(standingWords(k.counters.c.st, now)).toBe('Impaired: 44 counted in each of 5 hours since 4:12 pm.');
-    expect(standingWords(k.counters.e.st, now)).toBe('Missing: nothing new.');
+    expect(standingWords(k.counters.e.st, now)).toBe('Missing.');
     // what was dropped is judged afresh, as a counter first seen
     expect(step(k.counters.a.st, { at: now, says: 'qualifies' })).toMatchObject({ state: 'counted' });
   });
@@ -637,7 +637,7 @@ describe.runIf(MEL)('II.1. a feed that was only late steps up at its first whole
     expect(at(22).observed).toBe(0);
     // back at 2:04 am: the hour judged, 1 to 2 am, holds nothing; the outage still, not a fault
     expect(at(2).feed).toMatchObject({ state: 'missing', late: true, reason: { code: 'stale' } });
-    expect(at(2).note).toBe(`Missing: nothing since 7:59 pm on 11 July. ${PEDESTRIANS.late}`);
+    expect(at(2).note).toBe(`Missing since 7:59 pm on 11 July. ${PEDESTRIANS.late}`);
     // 2 to 3 am holds counts: counted at once
     // 80 counters counted between 2 and 3 am; a counter down on its own before the outage waits for its run
     expect(at(3).feed).toMatchObject({ state: 'counted' });
@@ -725,10 +725,10 @@ describe.runIf(MEL)('II.2. an empty answer is counts missing: the feed late, eve
     expect(at(1, 45).observed).toBeGreaterThan(80);
     for (const [h, m] of [[2, 0], [2, 16], [2, 30]]) {
       expect(at(h, m).feed).toMatchObject({ state: 'missing', late: true, reason: { code: 'stale', since: july(1, 5) } });
-      expect(at(h, m).note).toBe(`Missing: nothing since 1:05 am. ${PEDESTRIANS.late}`);
+      expect(at(h, m).note).toBe(`Missing since 1:05 am. ${PEDESTRIANS.late}`);
       expect(at(h, m).observed).toBe(0);
       expect(at(h, m).shown).toBeGreaterThan(95);
-      expect(at(h, m).status).toMatch(/\. The City of Melbourne's pedestrian counters are missing: nothing since 1:05 am\.$/);
+      expect(at(h, m).status).toMatch(/\. The City of Melbourne's pedestrian counters have been missing since 1:05 am\.$/);
     }
     // back: the hour from 1 am is whole in the table, and the feed was only late
     expect(at(2, 43).feed).toMatchObject({ state: 'counted' });
@@ -738,7 +738,7 @@ describe.runIf(MEL)('II.2. an empty answer is counts missing: the feed late, eve
   it('pedestrian counters, a server started cold while the table is empty: every counter shows its usual, missing', async () => {
     const [s] = await pollPedestrians(table, [july(2, 16)]);
     expect(s.feed).toEqual({ state: 'missing', run: 0, reason: { code: 'stale' }, late: true });
-    expect(s.note).toBe(`Missing: nothing new. ${PEDESTRIANS.late}`);
+    expect(s.note).toBe(`Missing. ${PEDESTRIANS.late}`);
     expect(s.observed).toBe(0);
     expect(s.shown).toBeGreaterThan(95);
   });
@@ -761,7 +761,7 @@ describe.runIf(MEL)('II.2. an empty answer is counts missing: the feed late, eve
     await casey.poll(ctx);
     const ids = [...countsTable().keys()].filter((x) => x.startsWith('casey-pedestrian-hourly:'));
     expect((store.get('quality') as Kept).feed).toMatchObject({ state: 'missing', late: true });
-    expect(note).toBe(`Missing: nothing since 11 am. ${CASEY_FEED.late}`);
+    expect(note).toBe(`Missing since 11 am. ${CASEY_FEED.late}`);
     expect(list.map((e) => e.id).sort()).toEqual(ids.sort());
     expect(list.every((e) => e.basis === 'estimated')).toBe(true);
     rows = { error: 'busy' };
@@ -775,7 +775,7 @@ describe.runIf(MEL)('II.2. an empty answer is counts missing: the feed late, eve
     const json = b.ctx.json; b.ctx.json = async (u: string) => (u.includes('order_by=datetime') ? { results: [] } : json(u));
     await pollLines(b.ctx, Date.parse('2026-12-07T10:27:00Z'));
     expect((store.get('quality') as Kept).feed).toMatchObject({ state: 'missing', late: true, reason: { code: 'stale', since: Date.parse('2026-12-07T09:00:00Z') } });
-    expect(b.seen.notes[0]).toBe(`Missing: nothing since 8 pm. ${LINES.late}`);
+    expect(b.seen.notes[0]).toBe(`Missing since 8 pm. ${LINES.late}`);
     expect(b.seen.set[0].length).toBeGreaterThan(5);
     expect(b.seen.set[0].every((e) => e.basis === 'estimated')).toBe(true);
   });
@@ -787,8 +787,8 @@ describe('II.5. the lower findings', () => {
     const low: Verdict = { at: FALL, says: 'fails', state: 'impaired', since: FALL, reason: { code: 'low', at: FALL, share: 0.089 } };
     let s = replay([{ at: FALL - H, says: 'qualifies' }, low, staleFeed(three + 2 * H, three)])!;
     expect(s).toMatchObject({ state: 'impaired', since: FALL, reason: { code: 'stale', since: three } });
-    expect(standingWords(s, three + 3 * H)).toBe('Impaired since 2 pm on 18 November: nothing since 3 am.');
-    expect(standingWords(s, three + 3 * H, undefined, LINES.name)).toBe("The City of Melbourne's count lines have been impaired since 2 pm on 18 November: nothing since 3 am.");
+    expect(standingWords(s, three + 3 * H)).toBe('Impaired since 2 pm on 18 November, and silent since 3 am.');
+    expect(standingWords(s, three + 3 * H, undefined, LINES.name)).toBe("The City of Melbourne's count lines have been impaired since 2 pm on 18 November, and silent since 3 am.");
     s = step(s, { at: ten, says: 'qualifies' });
     expect(standingWords(s, ten + H)).toBe('Impaired from 2 pm on 18 November; recovering since 10 am.');
     expect(standingWords(s, ten + H, undefined, LINES.name)).toBe("The City of Melbourne's count lines were impaired from 2 pm on 18 November and have been recovering since 10 am.");
@@ -820,7 +820,7 @@ describe('II.5. the lower findings', () => {
     const rows: string[][] = [];
     await readCsv(Buffer.from(whole), (f) => { rows.push([...f]); });
     expect(rows).toEqual([['1', '2'], ['3', '4']]);
-    await expect(readCsv(Buffer.from(whole.slice(0, -2)), () => {})).rejects.toThrow(/cut short/);
+    await expect(readCsv(Buffer.from(whole.slice(0, -2)), () => {})).rejects.toThrow(/part way through a row/);
     const gz = gzipSync(Buffer.from('a,b\n' + '1,2\n'.repeat(5000)));
     await expect(readCsv(gz.subarray(0, gz.length - 20), () => {})).rejects.toThrow();
   });
