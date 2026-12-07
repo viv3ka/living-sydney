@@ -16,11 +16,11 @@ import { countsTable, quality, tableUsual } from '../server/src/adapters/roads/_
 import { PEDESTRIANS } from '../server/src/adapters/roads/melbourne-sensors.ts';
 import { Db, type FrameRow } from '../server/src/core/db.ts';
 import { Store } from '../server/src/core/store.ts';
-import { ArrivalWatch, fixOfRow, speedSources, VEHICLES } from '../server/src/movement/arrivals.ts';
+import { ArrivalWatch, fixOfRow, speedSources, VEHICLES, type Arrival } from '../server/src/movement/arrivals.ts';
 import { RainMemory } from '../server/src/movement/conditions.ts';
 import { FullnessBook } from '../server/src/movement/fullness.ts';
-import { groundPulses } from '../server/src/movement/pulses.ts';
-import { Stations } from '../server/src/movement/stations.ts';
+import { groundPulses, vehiclePulse } from '../server/src/movement/pulses.ts';
+import { perService, servicesIn, Stations, type StationMore } from '../server/src/movement/stations.ts';
 import { at } from '../server/src/movement/day.ts';
 import { HISTORY_EVERY, loadTables, PresentHour, readTables, type Tables } from '../server/src/movement/hour.ts';
 
@@ -293,5 +293,15 @@ describe(`finding 9: the lesser findings (${CITY.name})`, () => {
     expect(after[0]).toBe(0);
     expect(sum(after.slice(0, 8))).toBeLessThanOrEqual(sum(steady.slice(k, k + 8)));
     expect(sum(after.slice(8)) / sum(steady.slice(k + 8))).toBeGreaterThan(0.9);
+  });
+  it("draws each station's people as the table has them over an hour, not each pulse rounded up to one person", () => {
+    let table = 0, drawn = 0;
+    for (const st of tables.stations.stations) for (const day of ['weekday', 'saturday', 'sunday'] as const) for (let h = 0; h < 24; h++) {
+      const services = servicesIn(st, day, h), per = perService(st, day, h); if (!services || !per) continue;
+      const share = typeof (st as StationMore).streetShare === 'number' && (st as StationMore).streetShare! > 0 ? (st as StationMore).streetShare! : 1;
+      const a = { vehicle: 'v', station: st.id, t: 0, how: 'speed', fix: { id: 'v', kind: st.modes[0], source: 's', lat: st.lat, lon: st.lon, label: '' } } as Arrival;
+      table += per * share * services; drawn += (vehiclePulse(st, a, day, h, CITY.timeZone)?.n ?? 0) * services;
+    }
+    expect(drawn / table).toBeGreaterThan(0.99); expect(drawn / table).toBeLessThan(1.01);
   });
 });

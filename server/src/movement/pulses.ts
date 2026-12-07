@@ -43,14 +43,18 @@ export function vehicleWords(kind: string, label: string): string {
   return (kind === 'bus' || kind === 'tram') && /^\d/.test(line) ? `route ${line} ${one}` : `${line} ${one}`;
 }
 
-/** A vehicle's pulse, or null where the station has no `perService` for the hour. */
+/** A vehicle's pulse, or null where the station has no `perService` for the hour, or one too small to carry anyone. */
 export function vehiclePulse(s: Station, a: Arrival, day: DayKind, hour: number, timeZone: string, full?: { ratio: number }): Pulse | null {
   const per = perService(s, day, Math.floor(hour)); if (per === null) return null;
   const ss = (s as StationMore).streetShare, share = typeof ss === 'number' && ss > 0 ? ss : 1;
   const n = per * (full?.ratio ?? 1) * share, what = vehicleWords(a.fix.kind, a.fix.label), time = clock(a.t, timeZone);
   const fuller = !full ? '' : full.ratio >= FULLER ? ', fuller than usual' : full.ratio <= 1 / FULLER ? ', emptier than usual' : '';
   const why = a.how === 'pass' ? `off the ${what} at ${s.name}, about ${time}${fuller}` : `off the ${time} ${what} at ${s.name}${fuller}`;
-  return { station: s.id, t: Math.round(a.t / 1000), n: Math.max(1, Math.round(n)), ...(full ? { full: Math.round(full.ratio * 100) / 100 } : {}), why };
+  // people to the hundredth, not rounded up to one: the page lays a pulse's people along its streams as a rate, so a stop
+  // where one bus sets down a fifth of a person on the hour's average draws a fifth (Melbourne's bus stops drew 3.4 times
+  // the table's people when each pulse was at least one)
+  const people = Math.round(n * 100) / 100; if (!(people > 0)) return null;
+  return { station: s.id, t: Math.round(a.t / 1000), n: people, ...(full ? { full: Math.round(full.ratio * 100) / 100 } : {}), why };
 }
 
 /** A ground in stations.json's `venues`. */

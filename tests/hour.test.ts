@@ -23,7 +23,7 @@ import { buildField, counterRatio, densest } from '../server/src/movement/field.
 import { FullnessBook, MIN_ARRIVALS, YOUNG } from '../server/src/movement/fullness.ts';
 import { PresentHour, readTables, type Tables } from '../server/src/movement/hour.ts';
 import { groundPulses } from '../server/src/movement/pulses.ts';
-import { servicesIn, Stations } from '../server/src/movement/stations.ts';
+import { perService, servicesIn, Stations } from '../server/src/movement/stations.ts';
 
 const fx = (f: string) => new URL(`./fixtures/hour/${f}`, import.meta.url);
 const P = parameters(JSON.parse(readFileSync(new URL('../shared/movement/parameters.json', import.meta.url), 'utf8')));
@@ -344,7 +344,7 @@ describe.runIf(CITY.id === 'sydney' && tables)('the reading in Sydney: the field
     const p = r.pulses.find((p) => p.station === 'bus:202622')!;
     // about twice the usual: 47 against 23.6, each standing report one arrival against the seed's 3,184
     expect(p.full).toBeGreaterThan(1.95); expect(p.full).toBeLessThanOrEqual(2.01);
-    expect(p.n).toBe(Math.round(2.4 * p.full!));
+    expect(p.n).toBeCloseTo(perService(bondi, 'weekday', 8)! * p.full!, 1);
     expect(p.why).toMatch(/^off the \d+:\d\d [ap]m route 333 bus at Bondi Beach, fuller than usual$/);
     expect(new Set(Buffer.from(r.field.walk!.from, 'base64'))).toEqual(new Set([0, 2]));
     expect(trustOf(Math.max(...Buffer.from(r.field.walk!.trust, 'base64')))).toBeLessThanOrEqual(0.4);
@@ -368,7 +368,7 @@ describe.runIf(CITY.id === 'sydney' && tables)('the reading in Sydney: the field
   it('gives a bus that reports no fullness its usual crowd, and no fullness', () => {
     const { store, hour } = present(), t = at('2026-12-08', 8.5, SYD.timeZone);
     const r = call(store, hour, vehicle({ id: 'tfnsw-buses:9', kind: 'bus', source: 'tfnsw-buses', lat: bondi.lat, lon: bondi.lon, speed: 0, label: 'Route 333' }, t, { route: '2509_333' }), t), p = r.pulses.find((p) => p.station === 'bus:202622')!;
-    expect(p.full).toBeUndefined(); expect(p.n).toBe(2); expect(r.field.walk).toBeUndefined(); expect(r.walk.why ?? '').not.toMatch(/field/);
+    expect(p.full).toBeUndefined(); expect(p.n).toBe(Math.round(perService(bondi, 'weekday', 8)! * 100) / 100); expect(r.field.walk).toBeUndefined(); expect(r.walk.why ?? '').not.toMatch(/field/);
     expect(p.why).toMatch(/^off the \d+:\d\d [ap]m route 333 bus at Bondi Beach$/);
   });
 });
