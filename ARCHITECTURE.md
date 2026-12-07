@@ -37,6 +37,38 @@ Terrarium is optional there, so Sydney bakes without Boston's 3D model, LiDAR an
    - `g` ground 1 km: land cut to the true coast and terrain grid, land use, sidewalks, roads, rail; bridges follow LiDAR deck heights
    - `b` buildings, full meshes with names; `m` simplified; `l` 4 km far; `f` 4 km far ground; `t` trees (LiDAR canopy maxima, or
      without LiDAR OpenStreetMap's mapped trees and a scatter by land use; a city's own trees first, below) and street lamps
+   - `p` the walking and riding network, 1 km (`tools/bake/paths.py`, written by `ptile.py`; below), once every other tile is written
+
+   A `p` tile holds every link of the network whose midpoint (along the link) lies in its square kilometre; a tile with no
+   link is not written, and `meta.json`'s `tiles.p` lists those that are. Its sections, in the codec's types
+   (docs/ACTIVE_TRAVEL_PLAN.md, "The contract"): `v` (int16 × 4) every link's vertices in order, east, height and south in
+   sixteenths of a metre from the tile's centre, and the distance along the link in quarter metres, measured in three
+   dimensions; `n` (u16) each link's count of vertices; `e` (u32 × 2) the keys of its end nodes; `u` (u32) its id; `w` and
+   `r` (u8 × 4) the typical week for walking and for riding: volume `v` (`2^(v/14) − 1` people a weekday, both ways), class,
+   tide (the share heading along the link from 6 to 10 am, 128 even), and basis in bits 0-1 with the source in bits 2-7. And
+   `d` (u8 × 8), each link's attributes:
+
+   | byte | what |
+   |---|---|
+   | 0 | kind, 1 to 10: footpath, path, shared, cycleway, lane, street, mall, steps, crossing, track |
+   | 1 | bits 0 walking allowed, 1 riding allowed, 2 one way for riders (along the link), 3 lit, 4 sealed, 5 bridge, 6 tunnel |
+   | 2 | bits 0-1 mapped (2 its own way in OpenStreetMap, 1 from a tag on the street, 0 inferred by the bake); bits 2-3 the crossing (1 signalised, 2 marked, 3 unmarked); bits 4-5 the side of the carriageway it is beside (1 left, 2 right, of the way's own direction) |
+   | 3 | the class of the carriageway it is beside plus one (0 motorway … 9 track, as `osm_extract.ROAD`), 0 if none |
+   | 4 | width in quarter metres, 0 unknown |
+   | 5 | grade in whole per cent along the link (int8) |
+   | 6 | bits 0-1 what its start node is, bits 2-3 its end node (1 a station entrance, 2 a stop, 3 a wharf) |
+   | 7 | 0 |
+
+   Keys and ids are 31-bit hashes (the codec loses a u32 delta of 2^31 or more), so two link ends are one node when their keys
+   are equal and their end vertices are the same point in all three coordinates; the bake snaps every node to one point. An
+   id is unique within its tile, and stays from bake to bake while OpenStreetMap's way does. `shared/movement/ptile.ts` reads
+   the tile on the page. Until the model's weeks are baked, every link carries a placeholder week (basis representative,
+   source 0) from `paths.DEFAULT_WEEK`, by kind and the land use around it. A pedestrian street or square mapped as an area
+   as well as a way has the area's width across it, and runs down its middle where nothing else is mapped across it.
+
+   Beside the tiles, `stations.json` (named in `meta.json` as `stations`) gives each station, stop group and wharf of
+   `shared/movement/<id>/stations.json` that the bake can place the keys of the nodes people leave it by: `[{ "id", "nodes" }]`,
+   found from its entrances, else its platforms in the timetable, else its place (`paths.station_nodes`).
 
    A tree is four int16 in section `t`: east, ground and south in sixteenths of a metre, height in tenths. Three optional sections
    beside it say, tree by tree, what it is and how that is known (`tools/bake/tree_hook.py`): `k` (u16) its taxon, an index into the
@@ -82,6 +114,18 @@ Metal drivers and cost a factor of ten. Normals come from screen-space derivativ
   click on a tree names it and says how that is known, from the tile and `trees.json` alone: from an inventory, mapped from
   the air (its species not recorded, its height measured), or probably one species of the community a vegetation map puts
   there (with no height or crown, since those are the bake's own).
+- **people** on foot and on wheels (`people.ts`, `people-plan.ts`, `people-gl.ts`; `docs/ACTIVE_TRAVEL_PLAN.md`, part 4 of the
+  design): simulated, never observed. They are loaded only in a city whose `meta.json` lists `p` tiles (a city without them
+  loads, draws and costs what it did; the module is a chunk of its own, handed three.js by the page). Each link carries
+  streams (a direction, a kind: walker, runner or rider, a speed), and each stream a lattice of places a fixed gap apart that
+  slides along at its speed and repeats every hour, by the wall clock, so every visitor sees the same people in the same places.
+  A place holds a person when a hash of it falls under the stream's density now, from the link's week (its flow, rhythm and
+  tide) and the reading `movement`; nothing is remembered between frames. A slot is one float; streams, pieces and stretches
+  are read by number from two float textures a tile. Up close the nearest places are figures (boxes that walk, run or pedal,
+  with lamps on bicycles at night) chosen on the CPU as the trees' nearest are; beyond, cards a person tall; further, one card
+  for 4 people, then for 16 (`GROUP`, decision 3), the coarser places being every fourth and sixteenth of the finer, so nothing
+  jumps. The cost is the number of places the lattice is worked out for, nearly all of them empty or out of view, so a tile's
+  slots are kept in cells 250 m a side, each culled and given its stride on its own; no one under 4 pixels tall casts a shadow. The flow layer draws each link as a ribbon at least 2.4 pixels wide, coloured on a log scale by its people an hour now, and is built for a tile the first time it is turned on. A click finds the link, never a person, and the panel says what is known of its flow in its basis's words: where nothing is counted a word and no number, with the model's figure, what it rests on and its record at counted streets one tap further (decision 11).
 - **ground**: one shader for all surfaces. Overlays use painter's order with no depth writes. Lane markings, a hierarchy of street
   light (arterials bright, side streets dim, park paths dark) and representative cars are procedural.
 - **buildings**: facades, windows and occupancy by hour are procedural; the form is measured. Beyond window range a facade still
@@ -129,7 +173,7 @@ Metal drivers and cost a factor of ten. Normals come from screen-space derivativ
 
 ## What is not observed
 
-Cars on streets (labeled simulated), window lights, street-lamp pools outside Boston, tree species outside council inventories
+Cars on streets (labeled simulated), people on foot and riding (labeled simulated; where a count or a model says how many pass, the panel says which), window lights, street-lamp pools outside Boston, tree species outside council inventories
 (estimated from vegetation maps where shown, and labelled so), the species of a tree mapped only from the air, and the kind,
 size and place of every tree no inventory or survey gives (each drawn from the city's default mix), the grass's season (a curve set by hand), roof pitch of small houses outside Boston, and lane
 counts where OSM has none. These are representative and never presented as data.

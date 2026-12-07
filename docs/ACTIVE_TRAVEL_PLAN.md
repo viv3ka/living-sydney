@@ -1,0 +1,1544 @@
+# People on foot and on wheels: the plan
+
+Goal: Living Sydney and Living Melbourne show the people who move without a car, walking, running, riding a bicycle or
+a scooter, on every footpath, path and cycleway of the map, in numbers that follow what is counted where anything is
+counted and an honest estimate everywhere else. Written 7 December 2026 on the branch
+`claude/non-car-movement-modelling-dad473`, which sits on `sydney` at `59c57e8`.
+
+**Status.** A design and a plan; nothing is built and no workstream has started. Three research reports are in (Sydney's
+data, Melbourne's data, and method with the data both cities share) and their headline figures are quoted below. The
+session that wrote this plan asked again for five of them, and they held: the City of Sydney's walking counts (5,453
+rows, 120 sites, newest wave autumn 2026), Victoria's train counts (2.8 GB, with boardings, alightings and loads),
+Casey's and the City of Melbourne's counters (both within the hour), and what the running servers say of how full
+vehicles are. The rest stand on the reports.
+
+Viveka's word on the evening of 7 December 2026: "Commit, then begin orchestration of Opus sessions for Workstream A."
+So the session that wrote this plan orchestrates it from this branch, and A began that evening. She has not yet spoken
+of merging or deploying: A's checked work waits on its branch until she does, and the other decisions at the end
+stand open, except the seventh and eighth: the large downloads are fine, and so are the Opal files.
+
+Workstream A finished the same evening on the branch `claude/active-travel-a-groundwork-7392dd` (`f915754`), and the
+orchestrating session checked it: typecheck clean; 232 tests passing for Sydney and 243 for Melbourne; its eight
+Python tests passing; the fixture tile read back with 20 links of all ten kinds; the validator refusing its bad
+samples; 273 records in Sydney's registry and 237 in Melbourne's with no id twice; and the layer list changed only as
+the plan said. Its hand-over (`docs/active-travel/handoff-groundwork.md` on that branch) raised ten points about the
+contract, answered under "Amendments" below. A applied the answers and the registry corrections the same evening
+(`a77ee97`: 235 and 246 tests, nine Python tests, 269 and 233 records), and the orchestrating session ran those checks
+again.
+
+Later that evening she said: "You have permission to merge and deploy, and begin the five wave-1 work streams. I'll
+answer the 12 questions here next." So A is merged here (`e21af54`; on the merged branch, with the pinned cities
+present so that the baked-city tests run, 244 tests pass for Sydney and 250 for Melbourne), and N, R, C, S and G began
+that evening, each in its own worktree cut from this branch. Later still she answered all twelve decisions; her
+answers are at the end, and what they change in the contract is under "Amendments".
+
+Workstream C handed over the same night (`claude/active-travel-c-counts-0c8556`): 322 count sites for Sydney and 537
+for Melbourne, two live adapters for Melbourne, and a finding that changes what may be shown. **The City of Melbourne's
+count lines have reported about a twelfth of their usual counts since 18 November 2026.** Its table ends them on the
+17th; its adapter is to hold them back, showing nothing, until the feed recovers. So the only live riding and scooter
+counts in either city are, for now, not usable live, and the present hour in Melbourne rests on the pedestrian
+counters alone. Its measured scooter share is 3.8% of riders across the lines, but half of all scooters pass seven
+lines beside the Yarra, and the middle line's share is 1.3%.
+
+C then made the adapter hold the count lines back: while the newest hour holds under 30% of its usual, summed over
+the lines, it shows nothing and says why in the Sources panel, and it returns by itself when the feed does. Over the
+year before the fall that rule would have held back 7 of 8,810 ordinary hours. C is merged here (`1985b34`; on the
+merged branch 267 tests pass for Sydney and 291 for Melbourne, and both tables validate).
+
+She then asked for two things. A fault report to the City of Melbourne, which is drafted for her to send
+(`docs/active-travel/letters/city-of-melbourne-count-lines.md`; its figures were read again from the City's data that
+night: the step at 2 pm on 18 November, the null geometry, and the pedestrian counters' totals). And a new workstream,
+Q, set out under "Workstreams", which began that night.
+
+**Wave 1 is merged here.** N, R, S, G and Q handed over before midnight on 7 December, and the orchestrating session
+checked each against its diff and ran its checks again in its own worktree before merging (`37296b7` Q, `5847456` S,
+`335b607` G, `3e26add` N, `0497710` R, `ce19de4` the tally's script). On the merged branch typecheck is clean, 349
+tests pass for Sydney and 396 for Melbourne, the bake's 162 Python tests and the trip ends' 22 pass, and the
+parameters, both stations files and both counts tables validate. What was seen again here, beyond the tests:
+
+- *N.* Every `g`, `f`, `b`, `m` and `t` tile of N's two full bakes is the same bytes as the pinned city's (compared
+  file by file here, not with N's tool), with `height.bin.gz`, `shore.bin.gz`, `places.json` and `trees.json`. About
+  half the far building tiles (`l`) differ in bytes, as they do on any rebake, since their parts are assembled in the
+  order they finish; N's `compare_city` run reads them as the same content. A sample of 228 and 229 `p` tiles
+  (252,551 and 438,126 links) keeps the contract: no id twice in a tile, ids and keys under 2^31, no link over 450 m,
+  a week on every link. In that sample 7 keys in Sydney and 17 in Melbourne each name two places, all at least 900 m
+  apart: the 31-bit hashes colliding as often as the arithmetic says they should, which is why two ends are one node
+  only when their vertices coincide too.
+- *R.* The merged page was built for both cities on N's full bakes and opened in a browser. Pitt Street Mall draws
+  its walkers, with shadows, at 12:45 pm on a weekday; a click on the mall gives the link's panel ("No model has run
+  here yet: the people on foot follow a default for a pedestrian street"); the drawer offers the three layers with
+  the line about marks standing for 4 and 16. The light preview moves the sun and not the people, as it does not move
+  the cars.
+- *Q.* The three probes ran again: the count lines "Impaired since 2 pm on 18 November", all 200 shown as their usual
+  with basis `estimated`; 100 pedestrian counters counted; Casey's two counted and five as their usual. In the
+  running Melbourne server the same, and the Sources panel's row, unfolded, reads "Status ok: Impaired since 2 pm on
+  18 November: …". Folded, the row shows nothing of it.
+- *S and G.* Both stations files, the parameters and the tests, as above. Neither workstream's figures were worked
+  out again here; their own checks against published totals are in their hand-overs.
+
+Nothing is merged into `sydney` and nothing is deployed. The sheets (`docs/active-travel/sheets/index.html`) go to
+Viveka before anything of the drawing does. What the hand-overs asked of the contract is answered under "Amendments
+from wave 1", and what each workstream still owes is under "After wave 1".
+
+The arrays the model needs are not committed and live only in the worktrees that made them: S's in
+`active-travel-s-stations-200be7/.geo/<id>/movement/` (`stops.npz`, `fullness-kept.json`, Melbourne's quarter-hours)
+with 7.2 GB of downloads beside them, G's in `active-travel-g-ends-51d897/.geo/<id>/movement/` (89 MB and 64 MB) with
+1 GB of downloads, and N's two full bakes in `active-travel-n-network-1808fa/web/public/<id>/city/` (Sydney
+`cc98eb8ec4`, Melbourne `d869a81180`). Clone them (`cp -cR`); do not clean those worktrees up before M has run.
+
+**Transport for NSW's quota.** While checking S's station ids against the live feeds, the orchestrating session found
+that Transport for NSW had refused every request from Viveka's local server and from the live Sydney site alike
+since 9:56 pm on 7 December (HTTP 429, "Your API quota…"). One server asks about 33,600 times a day (the five vehicle
+feeds, light rail three requests a turn, and the alerts); two servers on one key ask about 67,000. If the key's plan
+allows 60,000 a day, as the Hub's standard plan is remembered to, it runs out a little before 10 pm on any day both
+run from midnight. That is an inference from the refusal's wording and the arithmetic, not something the Hub has
+said. It matters here twice: the week's tally (decision 12) has nothing to count in those hours, and S's ids cannot be
+checked while the feeds are refused. It is told to Viveka; her server and her keys are hers.
+
+The feeds answered again between 12:11 and 12:13 am on 8 December, on both servers, with no one having touched
+either: so the quota is a day's and resets at midnight in Sydney. A first look at the live names then, thin at that
+hour (237 buses, 65 trains, 20 light rail, no metro, no ferries): 16 of 19 light rail vehicles were at a stop S's
+table names for that feed, and three reported "Town Hall Station", "Wynyard Station" and "Central Station", the
+timetable's parent of a light rail stop, which the table holds only under the trains; S is adding them. A bus's
+entity carries no stop at all, nor a train's, so L finds their arrivals by position. A recording of both cities'
+vehicles through the morning peak of 8 December, whole entities every twenty seconds from 7:45 to 9:05 am, is being
+made for L (`.geo/recorded/<city>-snapshots-2026-12-08-0745.jsonl.gz` in the orchestrating session's worktree), and
+the names are checked again on it.
+
+## What the cities show of people today
+
+| | Sydney | Melbourne |
+|---|---|---|
+| Cars | simulated: a pattern the ground shader draws on streets, avenues and highways. Its density is one curve by hour of the day for the whole city, lower at weekends, pulled toward observed road speeds where a feed gives them (`web/src/engine/ground.ts`, `web/src/main.ts`) | the same |
+| Public transport | observed: every train, metro, tram, bus and ferry the feeds report | the same |
+| People counted | none | the City of Melbourne's pedestrian counters, 99 reporting, as points half an hour to three quarters late (`com-pedestrian-past-hour`) |
+| People drawn | none | none |
+| Where they could go | footways, paths, cycleways and steps are drawn as one material, `footpath`; streets of classes 2 to 5 get a footpath casing on both sides whether or not a footpath exists; crossings are painted where OpenStreetMap maps them (`docs/INTERSECTIONS.md`) | the same |
+
+The network is already large. Sydney's extract, as cached before the map grew west, holds 12,738 km of footway, 2,514 km
+of path, 2,337 km of cycleway, 141 km of steps and 46 km of pedestrian street, beside 20,793 km of carriageway. Of that
+carriageway 19,076 km carries no `sidewalk` tag at all, so for most streets nobody has recorded whether a footpath runs
+beside them. Footpaths mapped as ways of their own come to 0.46 of the length of Sydney's streets and 0.77 of
+Melbourne's, where both sides of every street would be 2.
+
+A street with cars and no people is a model of a road system. The cars are also the weakest precedent to copy: one curve
+for the whole map makes a cul-de-sac in Penrith as busy at 5 pm as George Street. People differ far more from street to
+street than cars do, so they need a model with a place in it.
+
+## Kinds of data
+
+No source measures movement across a whole city. Each kind below is exact about one thing and silent about the rest, and
+the design exists to join them.
+
+| Kind | What it knows | What it cannot say | Examples |
+|---|---|---|---|
+| **Counts at a place** | how many passed one line, by hour or by minute, often each way | anything a block away; who they were; where they were going | automatic counters (infrared, thermal, laser, video), tubes and loops for bicycles, manual surveys, ticket gates, the push buttons at signals |
+| **Traces of journeys** | the routes some people took | the people who do not carry the app; absolute numbers | fitness and navigation apps, phone-network products, share-scheme trips, public GPS traces |
+| **Trip ends** | where journeys begin and end, and roughly when | the streets in between | the census journey to work, household travel surveys, boardings and alightings, jobs and floor space, schools, shops, venues, beaches |
+| **The network** | where one can go, how steep, how wide, lit or not, shaded or not, with what wait to cross | whether anyone does | OpenStreetMap, councils' footpath and cycleway registers, the ground model, the trees, the signals |
+| **The moment** | what is different about now | the baseline it differs from | weather, daylight, the calendar (school terms, public holidays), events and closures, a train pulling in, how full it is |
+| **Data that could exist** | whatever is asked for or made | nothing yet | a licence for counts a council already shows the public; counts contributed to the wiki by people standing on a corner; window sensors run by residents |
+
+Two consequences follow. Counts calibrate and never cover, so most of the map will be estimated and must say so. And the
+freshest signals (a counter, a train's arrival, the rain) are local or city-wide, so the present is drawn as the typical
+hour bent by what is observed, as the natural-world plan draws the present against the usual.
+
+## The design
+
+Four parts. Each can be built, checked and replaced without the others, and each has its own truth label.
+
+```
+ OpenStreetMap, ground model ──► 1 network ──► p tiles: every link a person can walk or ride
+ census, surveys, boardings,
+ jobs, schools, places, counts ─► 2 typical week ──► a volume and a rhythm for every link   (estimated)
+ counters, weather, calendar,
+ arrivals, events ──────────────► 3 present hour ──► one small reading, `movement`          (observed where counted)
+ p tiles + the reading ─────────► 4 drawing ──► figures on the paths                        (simulated)
+```
+
+### 1. The network (the bake)
+
+The bake already reads every way a person can use and throws away what distinguishes them. Part 1 keeps it: a graph of
+**links**, each a stretch between two junctions of the walking and riding network with one set of attributes, written as
+a new kind of tile, `p`, beside the ground tiles and without changing them.
+
+A link comes from one of three places, and says which:
+
+- **Mapped paths.** OpenStreetMap's footways, paths, cycleways, steps, pedestrian streets and tracks, with what the tags
+  say of them: who may use them (`foot`, `bicycle`, `segregated`, `access`), `surface`, `width`, `lit`, `incline`, bridge,
+  tunnel and layer.
+- **Footpaths beside streets.** Where OpenStreetMap maps the footpath as its own way (`footway=sidewalk`) that way is the
+  link. Where the street says `sidewalk=both`, `left`, `right` or `no`, the bake obeys. Elsewhere it infers a footpath on
+  each side of every street that gets a footpath casing today, and marks the link *inferred*: the figure walks on what the
+  city already draws, and the label admits nobody mapped it. A council's footpath register, where one is open, confirms an
+  inferred link or removes it.
+- **Riding on the carriageway.** Every street a bicycle may use is a riding link along its left edge, with the street's
+  class and speed limit as a measure of how unpleasant it is, and `cycleway=*` where a lane is mapped.
+
+Crossings join the two sides: the crossings the junction step already keeps (signalised, marked or unmarked), and at
+every junction an implied crossing of each arm at the kerb line. Stations, stops and wharves are nodes of the graph:
+entrances where OpenStreetMap maps them, the platform or stop otherwise. Heights come from the bake's own height
+function, so a link on the Harbour Bridge lies on the deck, and each link's grade comes from its heights.
+
+### 2. The typical week (the model)
+
+For every link, each mode (walking, riding) and each hour of the week, the model gives an expected flow:
+
+```
+flow(link, mode, hour) = Σ over components  scale[component, band of the day] × load[component](link) × rhythm[component](hour)
+```
+
+A **component** is one reason people are on the street, with its own trip ends and its own rhythm:
+
+| Mode | Component | Trip ends | Rhythm |
+|---|---|---|---|
+| Walk | to and from public transport | boardings and alightings at each stop, spread over the homes and jobs within walking reach | the stop's own, and tidal: toward the station in the morning where people live, away from it where they work |
+| Walk | walking all the way to work | the census journey to work, home to workplace | commuter peaks |
+| Walk | school | enrolments, the children living within reach | the bells, on school days only |
+| Walk | errands, lunch and the evening | residents and workers to shops, food and drink within reach | midday in a centre, the evening on an eating street, Saturday on a high street |
+| Walk | for its own sake | residents to parks, foreshore and tracks, and round again | early morning and evening, following daylight; weekends |
+| Walk | visitors | the places visitors go | the middle of the day |
+| Ride | to work | the census journey to work by bicycle | commuter peaks, tidal |
+| Ride | for its own sake | the known circuits and trails, from where riders live | early weekend mornings |
+| Ride | errands and deliveries | residents to centres; food outlets to homes | the day; the dinner hours |
+
+A component's **load** on a link is how many of its trips pass along it. The model spreads each origin's trips over
+the destinations in reach by distance decay, lays them on the routes through the network that are no more than 15%
+longer than the shortest (a bounded search from each cell of a grid of origins; cost is time, with grade and, for
+riding, a preference for separated paths and quiet streets), and sums what crosses each link. For walking this is the
+method Sevtsuk and others fitted to Melbourne's own counters; "What the research found" gives its parameters, the fit
+it reached and what that fit means for how the panel may speak.
+
+The **scales** are fitted to counts: one number for each component, band of the day and city, found so that the
+model's flows match the counts at the sites that have them, and tested on sites the fit was not shown. Fitted by band,
+a scale is in effect that component's rate of trips at that hour, so a component's rhythm is partly a result of the
+fit, not all an assumption. Where a city has no counts for a component it borrows the other city's scale and says so.
+Survey totals (walking trips per person per day by area) hold the suburbs to a plausible level where no counter will
+ever stand.
+
+Near a counter the model is corrected to it: the ratio of count to estimate at the site is applied to links around it,
+fading with distance along the network. So a link carries one of four bases, and each has its own way of speaking:
+
+| Basis | Meaning | What the panel may say |
+|---|---|---|
+| observed | a counter or a survey stands on this link; its typical week is the count's own | the count, its date, and the usual for the hour |
+| estimated, tied to a count | the model, corrected to a count within reach | a range, and how often the model comes within a factor of two at the counted streets nearby |
+| estimated | the model alone, with no count in reach | a word (busy, steady, quiet), and "Estimated by the model" |
+| representative | not yet modelled: a default for a link of this kind in land of this use | that it is a default |
+
+The literature's own results set these limits: a model of this kind is typically wrong by a factor of two at a street
+it was not fitted to, and worse in a city or a suburb it has never been checked in. A number there would claim more
+than anyone knows.
+
+The model stores, for each link and mode, a volume for an average weekday of the year, a **class** (one of a dozen or so
+rhythms, each a share for every hour of a weekday, a Saturday and a Sunday), and a **tide** (the share heading along the
+link in the morning peak). With a byte for how it is known, four bytes a link and mode hold a week.
+
+### 3. The present hour (the server)
+
+The server turns the typical week into now, with one reading, `movement`, that the page reads as it reads the weather:
+
+```
+flow now = flow(link, mode, this hour of this kind of day) × weather[mode, kind of trip] × field(place, mode) + pulses
+```
+
+- **The day.** A public holiday keeps Sunday's rhythm; school components run on school days only; the components that
+  follow daylight shift with sunrise and sunset.
+- **Weather.** A multiplier for each mode and kind of trip from rain, heat, wind and darkness: recreation loses about
+  half in steady rain, commuting and shopping about a quarter. Riding's come from studies of Melbourne's counters;
+  walking's had to be computed for this plan from the City of Melbourne's sensors, since nothing Australian was in
+  print. They are scaled so that their average over a year is one, since the counts the model was fitted to were made
+  in all weathers.
+- **The field.** Where counters report live, each gives the ratio of what it counts to what it usually counts at that
+  hour. The server spreads those ratios over a coarse grid, trusting each less with distance, and sends the grid. Far
+  from any counter the field is one and claims nothing.
+- **How full the vehicles are.** Some feeds report each vehicle's occupancy (Viveka's suggestion of 7 December 2026;
+  what the feeds carry today is under "What the feeds say of fullness" below). The server compares each vehicle with
+  how full that line usually is at that place and hour, and the ratio does two jobs. It sizes the pulse when the
+  vehicle stops. And, taken over all the vehicles serving a centre or a corridor, it stands in for a counter: it bends
+  the field for the walking that begins and ends at stops. It is trusted less than a count of walkers, because it
+  measures the vehicles and not the street, and the panel says which of the two a place rests on.
+- **Pulses.** A train, tram, bus or ferry that comes to rest at a station or stop releases a pulse of people there:
+  what that stop usually sets down from a service at that hour, scaled by how full the vehicle is against its usual
+  where the feed says. The first of them reach the street some 40 seconds after the doors open, plus the walk through
+  the station, and they thin out along the links around it. The arrival is observed, the fullness is observed where
+  reported, and the number of people and their timing are estimated; the label says so. Events do the same on a
+  larger scale: a ground fills before the start and empties after the end, and a street closed for a run or a march
+  carries people where it carried cars.
+- **Sentences.** The rules that already speak in the feed gain a few: a counter far above its usual, the city's counters
+  down a quarter in the rain, a station emptying after a match.
+
+### 4. The drawing (the page)
+
+The page draws **figures** whose number on a link follows the flow now. A flow of `q` people an hour moving at `v`
+metres an hour puts `q / v` people on each metre of the link. At a walking pace of 1.3 m a second, a mall carrying
+3,000 an hour holds about two people every three metres, and a suburban street carrying 20 an hour holds one person
+every 230 m.
+
+- **Placing.** A figure has no memory. Its place is a hash of its link and its number, moved along the link by the
+  clock, so every visitor sees the same person at the same spot and the processor works only when tiles load or the
+  flow changes. This is how the cars are drawn. Figures pass through one another, as they do in A/B Street, the one
+  browser tool the research found that simulates walkers across a whole city. At a link's end a figure fades over a
+  few metres; walking through a junction and waiting at the lights is a later part.
+- **Levels of detail.** Near the eye, an instanced upright figure with a gait: people of varied height, build and
+  dress, runners, riders on bicycles with helmets. Further off, a mark with a shadow, drawn either as a cheaper
+  instance or by a fragment shader on ribbons the page builds from the links, as the cars' shader draws cars; R measures
+  both and keeps one. Either way a mark becomes a figure in place, because both come from the same hash. Beyond that,
+  one mark stands for several people and the layer says how many, as the vehicles already grow with distance so that
+  they stay legible.
+- **Night.** Figures take the street lamps' light. A bicycle carries a white lamp ahead and a red one behind.
+- **The flow as data.** A second layer, off by default, colours each link by its flow now, for a reader who wants the
+  estimate without the figures.
+- **A click** on a link or a figure selects the link, never a person, and the panel says what is known and how. The
+  wording, with invented numbers: "Swanston Street, east footpath. Between 1,500 and 3,000 people an hour on a Monday
+  at 1 pm: the model, corrected to the City of Melbourne's counter 140 m north, which counted 1,930 in the last hour it
+  published." And in a suburb: "Quiet at this hour. Estimated by the model." The panel's foot says "Simulated" and
+  the link's basis, once. (Viveka's rules for the site's words, of 8 December 2026, are under "Amendments".)
+
+### What stays out
+
+- **Individuals.** No source in this plan follows a person, and none may be added that does. Counts enter as totals by
+  hour; traces, if any are ever licensed, enter as totals by link above a minimum count. A figure is a drawing of a
+  number.
+- **Cameras.** No image of a street is fetched, stored or analysed, including the cities' own cameras.
+- **Who people are.** Nothing shown or stored says anything about the age, sex or origin of the people in a place, beyond
+  drawing children near a school at the bell.
+
+### Later parts
+
+Named here so that the first four leave room for them:
+
+- **Crossing and waiting.** Figures that wait at a kerb, cross when the signal would let them and walk on into the next
+  link. It shares its missing piece, a notion of when each arm of a junction runs, with the cars that do not yet queue at
+  stop lines (`docs/INTERSECTIONS.md`, "What is not done").
+- **People at rest and on the shore.** A park on a warm evening, a pitch on Saturday morning, a beach in January, swimmers
+  between the flags, paddlers and dinghies that carry no transponder. The same four parts with areas in place of links.
+- **Counts contributed to the wiki.** A page on which a person standing at a corner tallies fifteen minutes each way, and
+  the tally becomes a count the model is fitted to. This is the cheapest way to make data that does not exist, and it is
+  the kind of tool the geowiki is meant to carry.
+
+## The contract
+
+The workstreams build to this, so that they can work at the same time. A change to it goes to the orchestrating
+session, not from one workstream to another. Where it gives bytes, the workstream named may repack them and must then
+record the packing in `ARCHITECTURE.md`; the fields themselves are fixed.
+
+**A link** is a stretch of the network between two nodes with one set of attributes, at most 500 m long. It belongs to
+the tile that holds its midpoint. It carries:
+
+| Field | Values |
+|---|---|
+| line | its vertices in order: east, height and south, on the deck where it is on a bridge |
+| kind | `footpath` (beside a carriageway), `path` (away from one), `shared` (walking and riding together), `cycleway` (riding only), `lane` (a marked lane on the carriageway), `street` (riding in traffic), `mall` (a pedestrian street or a line across a square), `steps`, `crossing`, `track` (unsealed, in bush or park) |
+| who | walking allowed, riding allowed, one way for riders or not |
+| mapped | 2 its own way in OpenStreetMap; 1 from a tag on the street (`sidewalk`, `cycleway`); 0 inferred by the bake |
+| width, grade | metres; per cent, signed along the link's own direction |
+| lit, sealed, bridge, tunnel | yes or no |
+| beside | for a footpath, lane or street: the class of the carriageway and which side of it |
+| crossing | for a crossing: signalised, marked or unmarked |
+| ends | a key for the node at each end, the same in every tile that meets there, so that the graph joins across tiles; and whether the node is a station entrance, a stop or a wharf |
+| id | a number that stays the same between bakes while OpenStreetMap's way does: a hash of the way's id, the stretch's index along it and its side |
+
+**The `p` tile** (workstream N; one a square kilometre, in the baked city beside `g`). Proposed sections, in the
+codec's types: `v` (int16 × 4) the vertices of every link in order, as east, height and south in sixteenths of a metre
+from the tile's origin and the distance along the link in quarter metres; `n` (uint16) the number of vertices of each
+link; `d` (uint8 × 8) each link's attributes; `e` (uint32 × 2) its end keys; `u` (uint32) its id. Two more sections
+hold the typical week, four bytes a link: `w` for walking and `r` for riding, each (uint8 × 4) **volume**, **class**,
+**tide**, and **basis and source**. The letters `p`, `a` and `i` are left alone: in every other tile they are a mesh's
+positions, attributes and indices, and `tools/bake/compare_city.py` reads them so.
+
+**Amendments of 7 December 2026**, from workstream A's hand-over. Each stands as part of the contract.
+
+- *Keys and ids are below 2^31.* The codec loses a uint32 delta of 2^31 or more, and mending it would touch the codec
+  every live tile passes through. So `e` and `u` hold 31-bit hashes, which collide in the hundreds across a city. Two
+  link ends are therefore one node only when their keys are equal **and** their end vertices are the same point, in all
+  three coordinates; N snaps the ends of links that meet to one point. An id need only be unique within its tile (N
+  checks, and changes one that is not): a link is known by its tile and its id together.
+- *The attribute bytes* (`d`) are as `tools/bake/ptile.py`'s docstring gives them. N records them in `ARCHITECTURE.md`
+  with the first real tile.
+- *Distance along a link* is the walk, measured in three dimensions, so that a flight of steps is as long as it is to
+  climb.
+- *Scooters are not a mode.* A riding class in `movement.json` may carry `scooter`, the share of its riders on
+  scooters from 0 to 1, and the page draws that share of them so. Nothing else in the tile or the reading knows of
+  scooters.
+- *`fit.withinTwo` and `withinThree`* are numbers of sites, so the share is the number over `sites`.
+- *The reading's bytes.* A `ratio` byte `b` means `2^((b − 128) / 32)`, from a sixteenth to nearly sixteen in steps of
+  about 2%; a `trust` byte means `b / 255`. One pair of functions in `shared/movement/` encodes and decodes them for L
+  and R alike.
+- *`stations.json`* has the shape `shared/movement/shapes.ts` gives it: each number says whether it is the provider's
+  count, the provider's model or our own spreading; fullness is a share for each of the feeds' occupancy categories,
+  with each category's meaning in people from the provider's own definition, or null.
+- *Decay for school and visitor walks* is in no source the research opened. G fits both from VISTA's trip lengths by
+  purpose and writes them into `parameters.json` with that source; until then they are null and nothing uses a guess.
+- *Counts by the day* (from workstream C, the same evening). Some counters publish a total for each day and no hours:
+  Transport for NSW's cycle counters of 2018 to 2021 are so. A site in `counts.json` may carry `daily`, the mean
+  people a day on a weekday, a Saturday and a Sunday with the days behind each, null where none. A site has hours or
+  a `daily` or both. The model takes level and rank from a daily site and never rhythm. The validator checks it.
+- *A weekend day unnamed* (from C again). The City of Sydney's walking surveys count a weekday and "a day on the
+  weekend" without saying which. A site may carry `weekend`, 24 means or null, with `weekendDays`; its `saturday` and
+  `sunday` then stay null, and the count is given to neither. The model reads it as a Saturday or a Sunday, unknown
+  which. A source also says how its hours were made where they are samples: the City counts ten minutes of each hour
+  and multiplies by six, which the model must know when it weighs the error.
+- *Scooters wherever there is data or a fair guess* (Viveka's answer 5). A riding class's `scooter` share comes with
+  `scooterBasis`: `observed` where the city's counters count scooters on links of that kind, `estimated` where
+  the share comes from the travel survey, `representative` where it is borrowed from the other city as a guess. The
+  panel says which when a rider on a scooter, or the link under one, is tapped.
+- *Children at the bell* (her answer 4). A walking class may carry `children`: 24 shares, the part of its walkers
+  who are children at each hour of a school day, from the school component's part in the class. The page draws that
+  share of figures smaller, and none of them on a day the reading says school is out.
+- *The panel unfolds* (her answer 11). Where nothing is counted the panel gives its word and no number. A tap for
+  how this is known unfolds the rest: the model's figure with its range, what it rests on (the homes, jobs, shops and
+  station in reach), and the model's record at counted streets in that band of volume. `movement.json`'s `fit`
+  holds what that needs. (It first ended with a sentence that no count had checked the link; her rules of 8 December
+  took it out, since "Estimated by the model" has said so.)
+
+**Amendments from wave 1** (the night of 7 December 2026), from the hand-overs of N, R, S, G and Q. Each stands as
+part of the contract.
+
+*The tile and the bake (N).*
+
+- *How a link is known* (`mapped`): 2 its own way in OpenStreetMap, 1 from a tag on the street or from the State's
+  bicycle network naming a lane, 0 inferred by the bake. The value 3 is kept for "inferred, and confirmed by a
+  council's register"; nothing writes it yet.
+- *Waverley's register measures the inference and removes nothing.* Taking out the inferred footpaths it does not
+  know would cut the walking network wherever one went, and one council's register cannot speak for sixty. What it
+  found is the inference's record, which a panel may quote: of Waverley's inferred footpath, 80% lies within 5 m of a
+  registered one, at a median of 2.1 m, and 11% has none within 10 m; OpenStreetMap's own footpaths lie within 1.5 m
+  of a registered one for 97.7% of their length.
+- *The State's names that do not say whether a lane is marked* (Transport for NSW's Parking Lane, Victoria's
+  Intermittent/informal) agree with either kind and change nothing, as N built it. A shoulder is `street`.
+- *Tunnels.* A link in a tunnel lies at the height of the ground above it and carries the tunnel bit. The page draws
+  no one on it.
+- *Heights.* A link may rise over its last 30 m to meet a deck or a link at another height; those stretches are left
+  out of the 0.3 m rule. One link in each city breaks the rule on a deck whose own drawn profile is broken (way
+  1510897983 in North Sydney, way 24591289 on St Kilda Road); mending them would change `g` tiles, so they stand.
+- *The stations' nodes.* The bake writes `city/stations.json`, `[{ "id": "…", "nodes": [keys] }]` and nothing else,
+  one entry for each station, stop group and wharf of `shared/movement/<id>/stations.json` that it can place, and
+  names it in `meta.json` as `stations`. A station's nodes are the network's nodes nearest its `entrances`, else
+  its platforms, else its place, within N's reach for a stop. The page reads this file for pulses; `nodes` in
+  `shared/movement/<id>/stations.json` stays empty, and M reads the baked file too.
+- *`movement.json`* sits beside the tiles and is named in `meta.json` as `movement`.
+- *A mall's width.* Where OpenStreetMap maps a pedestrian street or square as an area, the link takes the area's
+  width and runs down its middle; Pitt Street Mall's link is 5 m wide in the first bake and its crowd hugs one side.
+- *What changes on any rebake and is not a change:* the order of parts in the far building tiles (`l`), and the
+  order of tiles listed in `meta.json`.
+
+*Stations and stops (S).*
+
+- *Beside the contract's fields* a station may carry `entrances` (places, with their source), `lines`, `streetShare`
+  (the share of its people who pass its gates: 1 in Sydney, whose figures are gate counts; under 1 in Melbourne,
+  whose figures count a change of trains twice), `shape` (Sydney: whether each profile's hours are the assignment
+  model's, the station's own Opal week, or borrowed from the nearest station) and `venues` (the large grounds it
+  serves, each with the metres to it). The file's own `venues` lists the grounds, each with Wikidata's capacity or
+  null. S types these in `shapes.ts` and the validator checks them.
+- *Who applies `streetShare`.* M multiplies a Melbourne station's alightings and boardings by it; L multiplies a
+  pulse's people by it before sending the pulse. The page does neither.
+- *How many arrivals lie behind a usual.* Each cell of the usual fullness carries the number of arrivals it rests on.
+  L gives a seed the weight of that number, and says "fuller than usual" of no line and hour that rests on fewer
+  than 40.
+- *Two manifests.* The stops' trip ends are `tools/movement/stops.py`'s, in `stops.npz`, with
+  `shared/movement/<id>/ends.stops.manifest.json`; the rest are `ends.py`'s, with `ends.manifest.json`. M reads both.
+- *Standing.* No station's or stop's figure is a count of people on a street. Sydney's are the provider's counts
+  spread by us (`spread`), Melbourne's stations the department's model (`model`), Melbourne's tram and bus stops the
+  network's total shared out by the timetable (`spread`), which knows nothing of where people go: M gives those
+  little weight, or reweights them by G's places, and no sentence is made of one.
+- *A crowd at a ground* is a simulation from capacity and says so (her answer 6); where Wikidata states no
+  capacity it is null, and no figure is borrowed from elsewhere.
+
+*Homes, jobs and places (G).*
+
+- *The journey to work by pair of zones* is the gravity model's, simulated, until the Census's own table is saved
+  from TableBuilder (the table is set out under "What Viveka will need to decide or supply"); then it is observed by
+  zone and estimated by cell, and nothing else changes.
+- *The walking model sends people too far*: 1.47 km and 1.53 km on a straight line against VISTA's 1.02 km along
+  the route. M tests a steeper decay against VISTA's lengths before it uses these flows.
+- *The two decays G fitted* stand in `parameters.json`: 0.99 per km for walks to school, 1.05 for walks to the places
+  visitors go, both from VISTA.
+- *Scooters from the survey*: 2.5% of Melbourne's riding trips (1.6% to 3.9%), on 28 trips. M may use the share for
+  all of Melbourne, or by purpose or band of hours where ten trips lie behind it, and never by council.
+- *Bell times*: Melbourne's from VISTA, estimated; Sydney's the same figures borrowed, representative.
+
+*Falling back and stepping up (Q).*
+
+- *A counter's standing* travels with its entity as `props.quality` (`CounterQuality` in `shared/movement/quality.ts`):
+  counted, impaired or missing, since when, why, and its feed's standing. **A counter entity whose basis is not
+  `observed` carries no count**: its readings are named "Usual …" and nothing on it reads as a count.
+- *A source that succeeds with impaired data* says so in `SourceHealth.note`, which the Sources panel shows beside
+  its state, on the folded row as well as the unfolded.
+- *The field* (L) takes `forField(entities)`: only a counter that is counted, with a count and a usual, has trust;
+  every other has none, and the reading names each feed that has stepped down and since when.
+- *The rule's numbers* are Q's, each measured on the archives (`RULE` in `quality.ts`): a feed steps down under
+  12.5% of its usual and up after three hours running at 40% or more; a counter steps down when silent or at zero
+  through hours whose usual adds to 100 people, or stuck on one number five hours running.
+- *Not yet in the contract:* a low quantile beside each hour's mean in `counts.json`, against which a silence could
+  be judged in place of the mean that events lift. The rule steps a good counter down about ten times a year as it
+  is; the quantile waits until that is seen to matter.
+
+*The drawing (R).*
+
+- *The layers are offered from the city's own tiles*: where `meta.json` lists `p` tiles, and nowhere else. No
+  `where` on them.
+- *A fit band's `under`* is in people a day on an average weekday, the unit of a link's volume.
+- *A pulse's `n`* is people reaching the street. Its `why` is written for a visitor, since the panel quotes it:
+  "a train from Frankston, fuller than usual". A pulse may be an event's, at a station that serves the ground: its
+  `why` names the fixture and says that the size comes from the ground's capacity.
+- *The people's moment* is the clock's, not the light preview's.
+
+**Amendments from wave 2** (8 December 2026), decided by the orchestrating session on M's hand-over and its review.
+Each stands as part of the contract once N's third bake carries it.
+
+- *Riders who walk across.* Bit 7 of a link's byte 1, which the contract left as 0, says "riders walk their bicycles
+  here". The bake sets it, with the riding bit, on the walk-only links of any walk of up to 30 m between riding
+  links (M's rule, `model.pushAcross`, built in the bake as `paths.push_gaps`), so the riding network no longer
+  stops at an untagged crossing or connecting footway: the Harbour Bridge's cycleway reaches Upper Fort Street. The
+  rule is geometry alone: a walk-only link of 30 m or less opens where the walk to it from a riding node, along it,
+  and on to a riding node comes to 30 m or less. The walk may return to the node it left, so a dead end of up to 15 m
+  off a riding link carries the mark too, and so do short flights of steps. It opens 1,314 km in Sydney and 1,988 km
+  in Melbourne, most of it crossings and the footpath corners beside them. Which of these a rider takes is the
+  model's judgement (it prices a push at four times a ride), and no cost of the model's is in the bake. **With bit 7
+  the riding bit means a rider on foot:** anything that draws or describes riding reads bit 7 with it, and says a
+  rider walks there only where the week has riders. On a bake that carries the bit the model runs no rule of its
+  own.
+- *One footway where the ground has one.* Where a footpath the bake inferred doubles a footway mapped as its own
+  way, the bake leaves one, so a route's people are not all laid on one of two lines a few metres apart. The bake's
+  test for a mapped footway begins 3 m inside the kerb it assumes (it began 0.5 m inside), never nearer than 1 m to
+  the street's centreline: N measured that this drops 129 km of inferred footpath in Sydney and 157 km in
+  Melbourne, 40 m of it in each city with no mapped footway within 10 m, and brings doubled stretches of 20 m or
+  more from 121 to 13 km and from 174 to 43 km with every checked route unchanged.
+- *A station's nodes are marked.* Every node `city/stations.json` lists carries its entry's kind in byte 6, and a
+  pulse may start at any marked node an entry lists, a stop's and a wharf's as well as a station's.
+- *A join takes the nearest.* `attach_ends` joins an end to the nearest line within 0.3 m, and of two as near the
+  smaller key, so a change in one place cannot turn a join in another.
+- *`fit` is banded by the model's volume*, which is what the page knows of a link, in people an average weekday
+  for both modes; and it carries, beside the model's record, the record of a flat guess (the other sites' median
+  count) and the rank correlation, so that what a visitor unfolds can be stated truthfully.
+- *A count corrects, and a link is called observed, only where the fit would have taken that count.*
+
+**The site's words** (Viveka's verdict on the sheets' panels, 8 December 2026; applied in `4c86fa5`, merged here at
+`48f92a0`). They bind every string a visitor reads: a panel's lines, a note or a status the server writes, a pulse's
+`why`, a sentence in the feed, a source's name where a panel shows it, and the registry fields the Sources panel
+shows. The plan's own prose, the hand-overs and the sessions may run as long as they need.
+
+- *A statement says it once.* "Estimated by the model." takes no semicolon and no apology after it: not "; no count
+  has checked it", not "not counted here", not "nothing counts scooters here". Her words: "You can omit the redundant
+  disclaimer entirely." No sentence stands alone to disclaim either ("No count has checked this one.").
+- *Not "no X has Y".* She finds the construction, and "nothing does X", machine-flavoured, and would have it gone
+  "all throughout the public site". Say what is so: "Not yet modelled", "The model is not yet tested against counts
+  of people riding".
+- *No needless "own".* "The city's counters", not "the city's own counters": "redundant and mawkish. Omit needless
+  words." It stays where it does work (schools that set their own terms).
+- *One word where one word carries it.* The panel's foot is "Simulated" and the link's basis, not "Simulated · the
+  people drawn are simulated".
+- *Concise and scannable.* "The geowiki prose should be concise and scannable."
+
+What this changes in what was agreed before, and what it does not. The truth labels stand: observed, estimated and
+simulated are still never blurred. They are carried by the label, said once. A crowd's line is now "A crowd here
+now: <why>", so the pulse's `why` must itself say what the crowd is: an event's crowd names the fixture and says it
+is simulated from the ground's capacity (her answer 6), in those few words and no more. The panel as it now reads:
+"Busy riding at this hour. Estimated by the model."; unfolded, "The model gives 780 to 1,600 people an hour riding
+on a weekday at 8:15 am, and about 8,200 across an average weekday.", what it rests on, and "At 5 of 7 counted
+streets carrying 500 to 100,000 people a day, kept out of its fit, the model came within a factor of two."; of
+scooters, "counted by the city on links of this kind", "from the travel survey" or "a guess from another city's
+counts"; of a default, "Not yet modelled: the people on foot follow a default for a footpath."
+
+Not yet passed over with these rules: the words workstream Q wrote for a counter that is not counted and for its
+feed (`whyWords` and `standingWords` in `shared/movement/quality.ts`, `feedNote` and `usualEntity` in
+`server/src/adapters/roads/_quality.ts`), which run long ("…too little to be true. Each line shows its usual for the
+hour, not a count, until three hours running hold at least 40% of the usual."). They reach a visitor when
+Melbourne's counters are deployed, so that deploy waits for them.
+
+- Volume `v` means `2^(v/14) − 1` people passing in both directions on an average weekday of the year, in all weathers.
+  Zero is none; 255 is about 300,000. One step is 5%.
+- Class is an index into `movement.json`'s classes; 0 is none.
+- Tide is the share heading in the link's own direction between 6 and 10 am on a weekday, from 0 to 255; 128 is even.
+- The last byte holds the basis in bits 0 and 1 (0 representative, 1 estimated, 2 estimated and tied to a count, 3
+  observed) and in bits 2 to 7 an index into `movement.json`'s sources.
+
+N writes `w` and `r` itself with a default for each kind of link in each land use, basis 0, so that the page has
+something to draw before the model exists. M replaces them. Nothing else in the baked city changes: N proves it with
+`tools/bake/compare_city.py`.
+
+**`movement.json`** (workstream M; in the baked city beside `trees.json`, and named in `meta.json`):
+
+```json
+{ "asof": "2026-12", "volume": { "per": 14 },
+  "sources": [null, { "id": "model", "kind": "model", "name": "…" },
+                    { "id": "com-pedestrian-hourly", "kind": "count", "name": "City of Melbourne", "asof": "2026", "licence": "CC BY 4.0" }],
+  "classes": [null, { "key": "walk-centre-weekday", "mode": "walk", "weekday": [24 shares], "saturday": [24], "sunday": [24],
+                      "level": { "saturday": 0.8, "sunday": 0.6 }, "tidal": [24 values from −1 to 1], "daylight": 0.0, "weather": "utility" }],
+  "fit": { "walk": { "sites": 0, "withinTwo": 0, "withinThree": 0, "bands": [{ "under": 100, "sites": 0, "withinTwo": 0 }], "how": "…" }, "ride": { } } }
+```
+
+(The values shown are for shape only.) A class's `weekday`, `saturday` and `sunday` each sum to one; `level` is the
+day's total against a weekday's; `tidal` says how far the tide applies at each hour (1 in the morning peak, −1 in the
+evening's, 0 at midday); `daylight` from 0 to 1 says how far the rhythm follows sunrise and sunset in place of the
+clock; `weather` names the row of multipliers the class takes. `fit` is the test on sites the fit was not shown, by
+band of volume, and is what the panel quotes.
+
+**`shared/movement/parameters.json`** (workstream A, from `research-methods.md`; one file for both cities): walking,
+running and riding speeds and how grade changes them; the weather multipliers by row (`commute`, `utility`,
+`recreation`, for each mode); distance-decay constants and reach by component; the share of a station's passengers who
+arrive and leave on foot. Every value has a `src` saying where it comes from, as the trait table's cells do. A value
+nobody can source is null, and the code falls back to a stated default.
+
+**The counts** (workstream C; `shared/movement/<id>/counts.json`, committed, under about 1 MB a city). What the model
+is fitted to and what the field compares the present with:
+
+```json
+{ "sources": [{ "id": "com-pedestrian-hourly", "name": "City of Melbourne", "method": "automatic", "licence": "CC BY 4.0" }],
+  "sites": [{ "id": "com-pedestrian-hourly:4", "src": 0, "mode": "walk", "name": "…", "lat": 0, "lon": 0,
+              "period": ["2025-12", "2026-11"], "weekday": [24 means or null], "saturday": [24], "sunday": [24],
+              "days": [0, 0, 0], "dirs": ["north", "south"], "forward": [24 shares or null] }] }
+```
+
+An hour nobody counted is null, never zero: a manual survey of a morning and an evening peak fills those hours only.
+`days` is how many days of each kind lie behind the means. A site keeps its source's own id, so that a live counter's
+entity (`com-pedestrian-past-hour:4`) can be matched to its usual.
+
+**The trip ends** (workstreams G and S, the stops being S's; made by `tools/movement/ends.py` into
+`.geo/<id>/movement/`, not committed, with a manifest that is). Arrays on a 100 m grid or at points, each with its
+source, year and licence in the manifest: residents; jobs; school enrolments; boardings and alightings at each stop by hour of a weekday, a Saturday and a Sunday
+(where a source gives only a total, the total and the hours a profile lends it, marked so); weights for shops, food and
+drink; weights for parks, foreshore, beaches and the places visitors go; the census journey to work by walking and by
+bicycle, home zone to work zone; and the survey's control totals, trips per person per day by mode and region.
+
+**`stations.json`** (workstream S; in `shared/movement/<id>/`): each station, stop group and wharf with the names and
+ids the vehicle feeds use for it, its place, the nodes of the network people leave it by, its alightings by hour, and
+what one service usually sets down there at each hour. Beside it, where a source gives one, **the usual fullness**: for
+each line and hour of each kind of day, the share of its vehicles in each of the feed's occupancy categories, and what
+each category means in people for each kind of vehicle. The server keeps its own running version of the same table
+from the live feed, and prefers it once it has four weeks behind it.
+
+**The reading `movement`** (workstream L; `ctx.env('movement', …)` or its equal for a module that reads the store):
+
+```json
+{ "t": 0, "day": "weekday", "school": true, "sun": [6.1, 19.9],
+  "walk": { "commute": 0.95, "utility": 0.8, "recreation": 0.55, "why": "rain, 3 mm an hour" }, "ride": { },
+  "field": { "walk": { "x0": 0, "z0": 0, "cell": 250, "w": 0, "h": 0, "ratio": "base64, uint8", "trust": "base64, uint8",
+                       "from": "base64, uint8: 0 nothing, 1 counters, 2 vehicles' fullness" } },
+  "pulses": [{ "station": "…", "t": 0, "n": 420, "full": 1.3, "why": "T1 from Penrith, came to rest 8:42 am, fuller than usual" }] }
+```
+
+A pulse's `full` is the vehicle's fullness against its usual, absent where the feed gives none; `n` already includes
+it. Where counters and vehicles both speak for a cell, the counters win.
+
+The page must draw sensibly with no reading at all (every multiplier one, no field, no pulses), so that R does not wait
+for L, and a city whose server is down still has people in it.
+
+**Layers** (workstream A; `web/src/live/layers.ts`). Proposed: "People on foot" and "People riding" in the group Moving,
+on, each noted *simulated* as "Ambient traffic" is; "Walking and riding counters" in Streets, in place of Melbourne's
+"Pedestrian counters", noted *delayed* where it is; "Walking and riding, estimated" in Streets, off: the links coloured
+by flow. Each is offered only in a city that has something behind it.
+
+## What the research found
+
+Three reports are in `docs/active-travel/`; their candidate records are in `registry/<city>/` once workstream A's
+branch is merged, and in `docs/active-travel/*.records.json` until then. Read a report before building from
+it: each gives the exact request behind every figure, the licence in the provider's own words, and a list of what it
+could not verify. Every request was made on 7 December 2026 without a key, an account or a login.
+
+### Sydney (`research-sydney.md`, 50 records)
+
+Sydney measures walking and cycling well in one council and poorly everywhere else, and what the State measures it
+mostly keeps in dashboards.
+
+| Find | Form | Licence |
+|---|---|---|
+| The City of Sydney's walking counts: 120 sites, every hour from 6 am to midnight, a weekday and a weekend day, each March and October from 2013 to March 2026 | what the walking model is fitted to, and the shape of the day on each of 120 streets | CC BY 4.0 (join the two open layers; the ready-joined "summary" layer is all rights reserved) |
+| The City's four automatic counters: 188,720 hours from February 2020 to 4 July 2025, when the trial ended | how the centre's footfall bends with weekday, season, rain and holidays; not a live signal | CC BY 4.0 |
+| Station entries and exits by month at 383 stations and light-rail stops (newest October 2026), with Opal taps by quarter-hour at 264 stations, 37 wharves and 48 tram stops for eight sample weeks of 2016 and 2020 | level from the first and shape from the second: people leaving every station in every quarter-hour, estimated | CC BY (the samples name further terms whose link is dead) |
+| Opal Tap Data: taps by hour in six centres, daily since 2020, about two days behind in practice | whether a centre was busier than usual the day before yesterday; a profile by hour for every day since 2020 | CC BY; fetched with the referrer its own page asks for (decision 8) |
+| The Opal assignment files: the load of every train, bus, ferry and tram at every stop, in bands of twenty, two days behind; 300 to 400 MB a day for rail and for bus | the only measure at bus stops: the fall in load across a stop bounds who got off; and how full each line usually is | CC BY; the same |
+| Transport for NSW's bicycle network: 31,738 segments in the box in 36 council areas, each with its kind (2,462 km of shared path, 1,355 km of mixed traffic) and its crossings' kinds, refreshed monthly | the authority for what kind of riding link each street and path is | CC BY |
+| The City's bicycle counts (110 junctions, the six peak hours, twice a year to March 2026); the State's older counters (26 permanent and about 25 pop-up sites, daily, 2018 to October 2021: the Harbour Bridge averaged 1,464 a day in 2019); door events at 44 station bike sheds, to the second | what the riding model is fitted to: current in the City, five years old in the middle ring | CC BY |
+| The Household Travel Survey by 45 council areas and 58 SA3s: 3,616,000 walk-only trips a weekday across Greater Sydney, 0.8 km and 12.7 minutes on average, and 3,071,000 walks to or from another mode | the totals the model must reproduce where nothing counts. No hour of day, no weekend, and the bicycle is hidden in "Other" | CC BY |
+| 911 government schools with enrolments; the City's jobs and floor space for 1,116 blocks; the Census by SA2; NPWS tracks with their class; 807 station entrances; 3,464 signal sites; Waverley's footpaths with widths | trip ends and the network | CC BY, but non-government enrolments are under terms that forbid reuse |
+| RiderLog: 14,313 rides of 2010 to 2013 on a 500 m grid, with purpose and hour | which streets riders chose, as a prior for route choice | CC BY |
+| Live Traffic's major events, already read by the app: 42 in the box, with the streets closed and the hours | the only live signal of crowds | CC BY |
+
+Closed: Transport for NSW counts walkers at 123 sites and riders at 240, by the hour, refreshed daily, and shows them
+only in two dashboards whose page reserves copyright; this is the largest body of counts in the State. Shared e-bikes
+have reported to a State platform since 14 August 2026, which only the State and councils can open. Liverpool's fourteen
+counting cameras (13 million people in 2023, to September 2024) carry no licence. Pedestrian phases and button presses
+at signals are not published. Nothing counts people on a beach or on the water: Beachsafe's attendance field is empty
+and its terms forbid reuse.
+
+### Melbourne (`research-melbourne.md`, 46 records)
+
+Melbourne has the best live pedestrian record in the country in one council, and the best open record of who gets off
+which train anywhere.
+
+| Find | Form | Licence |
+|---|---|---|
+| The City of Melbourne's pedestrian counters: 99 reporting, half an hour to three quarters behind, and every hour since 2009 | fit, rhythm and live signal, for the centre only | CC BY 4.0 |
+| The City's transport activity counts: people walking, riding and on e-scooters each hour on 200 lines (81 on paths, 24 on crossings, 30 on cycle lanes, 57 on roads), about an hour and a half behind. Its lost positions are in the dataset's own monthly archive, written with doubled braces | fit and live signal for riding and scooters, and for walking on paths and crossings the counters miss | CC BY 4.0 |
+| Train Service Passenger Counts: boardings and alightings at every station for every timetabled train of every day, seven years to 30 June 2025, from the department's model of ticketing and surveys, binned to tens; 2.8 GB a year. The registry had rejected it as a yearly average | people leaving and entering every station by quarter-hour and kind of day: the largest generator of walkers in the box | CC BY 4.0 |
+| Station entries by year with five time bands (209 stations in the box; 585,350 entries on a normal weekday); average daily boardings by mode, month and kind of day to March 2026 | the scale of tram and bus boardings, which nothing gives by stop | CC BY 4.0 |
+| Bicycle Volume and Speed: every bicycle at 54 sites in the box, to the second, 2015 to 24 June 2024, when publication stopped | the only riding counts outside the centre | CC BY 4.0 |
+| The department's Bicycle Infrastructure Network: 46,285 cycling ways in eight kinds | the authority for riding links | CC BY 4.0 |
+| VISTA 2024-25 as unit records: 19,864 trips with mode (walking, running, bicycle, e-scooter), start minute, purpose and legs; places by council only | the rhythm of each purpose, trip lengths, and how much walking is a leg of a transit trip | CC BY 4.0 |
+| The City's census of land use by block (520,544 jobs over 603 blocks, floor space by use, 181,372 cafe seats, 55,443 bicycle spaces); 1,224 schools in the box with enrolments, all sectors; the Census by SA2; 4,147 signal sites, 1,187 of them pedestrian-operated | trip ends and the network | CC BY 4.0 |
+| Casey's pedestrian counters: ten street channels in Berwick, Narre Warren and Cranbourne, hourly, one to two hours behind | the only suburban walking counts in either city, and live | CC BY 3 |
+| Port Phillip's surveys of 2013 and 2019; the City's Super Tuesday counts, 2010 to 2017 | older counts to check against | CC BY |
+
+Closed: boardings by tram stop and bus stop have never been published, so the inner city's main mode enters as a
+monthly total spread by the timetable. The State's bicycle counters have published nothing since June 2024. Three
+councils' Eco-Counter totems report within the hour on the maker's map with no licence and no data address. Neuron's
+GBFS server answers and asks for a token; Lime has no Melbourne feed. The Strategic Cycling Corridors were withdrawn
+from open data. No trail counter, beach count or event attendance is published.
+
+### What the reports agree on
+
+- **Counts stop at a council's border.** Each city has about a hundred good walking sites inside its central council
+  and almost none outside it: Casey's three main streets, Sydney's shared-path counters of 2021. The suburbs, where most
+  of each map lies, rest on the model and the survey totals, and the label must say so.
+- **Stations are the strongest thing known everywhere.** Both States publish who uses each station and roughly when.
+  Trams and buses are the weak half: by centre or postcode in Sydney, by mode alone in Melbourne.
+- **The 2021 Census was taken in lockdown in both cities.** Between 2016 and 2021 the share of workers who walked all
+  the way fell from 4.0% to 2.3% in Greater Sydney and from 3.0% to 2.0% in Greater Melbourne, the bicycle's share
+  halved, and working at home rose from 4% to 39% and 29%. So 2016 gives the levels and 2021 only where people and jobs
+  are. The 2026 Census was held on 11 August; its travel to work is due in October 2027. Origin to destination by mode
+  needs a TableBuilder account, which is Viveka's to open or not.
+- **Each city has half a present.** Melbourne counts people on the street as they pass and its vehicles say nothing of
+  how full they are. Sydney has no live count of anyone on foot or on a bicycle, and its buses, metro and most of its
+  trains report their fullness with every position they send. So Melbourne's field comes from counters, over the
+  centre, and Sydney's from vehicles, along every route, with less trust.
+- **The best closed data costs a letter.** Transport for NSW's 363 counter sites, Victoria's counters since 2024, the
+  totems and Liverpool's cameras are all collected with public money and shown to the public already.
+
+### What the feeds say of fullness
+
+Read from the running servers at 7:20 pm on Monday 7 December 2026: Viveka's local Sydney, which holds the Transport
+for NSW key, and the live Melbourne site. One evening reading, not a survey.
+
+| Feed | Vehicles | Reporting occupancy | Reporting a stop status |
+|---|---|---|---|
+| Sydney buses | 1,187 | all (1,160 many seats, 27 few seats) | none |
+| Sydney Metro | 33 | all (20 many seats, 10 few seats, 3 standing room only) | all |
+| Sydney Trains, suburban | 119 | 76 | none |
+| NSW TrainLink, intercity | 18 | 6 | none |
+| Sydney light rail | 35 | 7 | all |
+| Sydney Ferries | 19 | none | all |
+| Melbourne trains, trams, buses and V/Line | 1,311 | none | none |
+
+- **Sydney has the signal and Melbourne has not.** Victoria's portal said on 29 September 2025 that tram occupancy was
+  removed "until a later date" (`docs/MELBOURNE_SOURCES.md`); the adapter passes it through the day it returns.
+- **The categories are coarse**: six steps from empty to full. Three metro trains stood at standing room only at 7:20
+  on a Monday evening, so the steps do move; how they move through a peak has not been measured, because the history
+  keeps each vehicle's place and not its properties.
+- **The usual has two possible sources.** Transport for NSW's Opal assignment files give the load of every service at
+  every stop in bands of twenty beside its capacity, two days behind and years deep: the same quantity, measured
+  another way. Or the server learns the usual from the feed itself, as a running mean by line and hour of the week,
+  which needs a few weeks and no other source. The plan takes the second and seeds it from the first where the files
+  may be used, as they now may (decision 8). Victoria's train counts hold each train's load arriving at and leaving each station, to
+  June 2025: a usual with nothing live to set against it, kept for the day there is.
+- **Most vehicles do not say when they stop.** Only the metro, light rail and ferries carry a stop status. For trains
+  and buses in Sydney, and for everything in Melbourne, an arrival is a position that comes to rest at a stop.
+- The Sydney feeds' published extension also defines occupancy for each carriage of a train. The plan does not need it.
+
+### Method (`research-methods.md`, 21 national records)
+
+The report marks every citation by how it was read: full text, abstract, at second hand, or from memory. Build on the
+first kind only.
+
+**Which model.** For walking, the one method fitted to Melbourne's own counters and published with its parameters is
+Sevtsuk, Basu and Chancey's (PLOS ONE 2021): trips between typed pairs of trip ends (homes and jobs, stations and jobs,
+stops and homes, shops and shops, jobs and food, homes and parks) within 800 m, spread over every route up to 15%
+longer than the shortest, decaying at 2.0 per kilometre, summed on each link; then a regression of the counters on
+those typed flows, in logs, for each band of the day. It needs no counts to run, so it reaches the suburbs. A model
+learned freely from the sensors does not: Asher, Oswald and Malleson (2025) found that knowing only which sensor a
+count came from did nearly as well as every feature of its surroundings. For riding, Bhowmick and others (2024) laid
+survey trips on routes chosen for distance, slope and kind of path across Greater Melbourne and matched 48 counted
+links with an error of 25%, after calibrating on those same links. Their review of 41 riding studies found errors of
+29 to 38% among those that tested themselves, and ten that did not.
+
+Transport for NSW has such a model already. Saberi and Lilasathapornkit (2024) built one for the Six Cities from 634
+walking and 160 cycling count sites, phone-network counts and Strava. It is not published as data, and it over-states
+quiet links: a tenth of its walking links come out at more than eight times the phone count.
+
+**The error to expect.**
+
+| Where | Expect | From |
+|---|---|---|
+| A counted street, after calibration | R² above 0.9 | Sevtsuk, with an effect for each sensor |
+| An uncounted street in central Melbourne | R² about 0.55 | Sevtsuk, the same sensors a year later with no sensor effects |
+| A site kept out of the fit | a typical error of a factor of two | Utah, 1,494 signals; Berlin, 67 to 71% at independent sites |
+| Another city, or the suburbs | about half of streets within a factor of two and three quarters within three; quiet streets over-stated, the busiest under-stated | the report's own inference from those spreads |
+
+So the panel speaks in three ways, and none of them is a bare number from the model. Where a count was made: the count, its date and the usual
+for the hour. Where the model stands near counts: a range, with the share of nearby counted streets it gets within a
+factor of two. Where no count lies within reach: a word (busy, steady, quiet) and "Estimated by the model", which
+says the rest.
+
+**Parameters the plan takes**, each with its source and standing in the report's table of defaults:
+
+| What | Value | From |
+|---|---|---|
+| Walking | 1.34 m a second (65 and over, 1.15); on a slope, Tobler's function | Weidmann; Bohannon; Campbell 2019 |
+| Riding | 20 km/h on the flat, 13 up a 4% grade, 26 down a 2% one; 16 on a shared path | Queensland's guidance; Boufous 2018 in Sydney; the grades derived by the report, not measured |
+| Walking to a train | half within 750 m, three quarters within 1,020 m; half of a station's passengers reach it on foot from home | Daniels and Mulley 2013, Sydney |
+| Walking to a bus or tram | 480 m on average; nine in ten arrive on foot | the same; Victoria Walks 2019 |
+| A train's arrival | people reach the exits from 40 s after the doors open and are gone within one or two minutes; nine in ten leave the station | Molyneaux and others 2014, Lausanne. Nobody has timed a Sydney or Melbourne station |
+| Walking in rain | ×0.93 in a light hour (0.1 to 0.5 mm), ×0.77 at 0.5 to 2 mm, ×0.65 above; on a promenade ×0.87, ×0.58, ×0.41 | computed for the report from 14 of Melbourne's sensors over a year; nothing Australian was in print |
+| Walking in heat | none from 8 to 28 °C; ×0.93 at 28 to 32; ×0.87 at 32 to 36 | the same; few hot days, so weak |
+| Riding in rain; in strong wind | ×0.79 light, ×0.54 heavy; ×0.79 to 0.89 for commuters, ×0.71 to 0.84 for recreation | Ahmed and others 2013; Phung and Rose 2007, both Melbourne |
+| Darkness at the same clock hour | walking ×0.62, riding ×0.72 | Uttley and Fotios 2017, United States |
+| Rhythms | eight rows of 24 shares (commuter, recreation, retail, nightlife; weekday and weekend) | built for the report from Melbourne's sensors |
+
+Weak, and said to be: every distance-decay constant (Minnesota, or one Sydney survey of 2006 to 2009); the heat effect;
+the rain effect, which rests on one year in one city against a weather model's rain; the time from a train's doors to
+the street.
+
+**Data both cities share**, each requested without a key: the Bureau of Statistics' travel to work by SA2 for 2016 and
+2021; its Working Population Profile, travel by SA2 of workplace; mesh block counts of people and dwellings; the 1 km
+population grid of June 2025; Overture's places (241,367 in Sydney's box, 224,942 in Melbourne's) for shops and food;
+and OpenStreetMap read directly, which holds more footpaths than Overture's copy does.
+
+## What can be modelled where
+
+| | Sydney | Melbourne |
+|---|---|---|
+| The network | OpenStreetMap, with the State's bicycle network to name each riding link's kind, the City's stairs, station entrances and NPWS track classes | OpenStreetMap, with the department's bicycle network and the signal list |
+| Walking, observed | 120 survey sites in the City of Sydney, as of the last survey; nothing live | 99 counters and 105 path and crossing lines in the City of Melbourne, and Casey's ten channels, all within two hours |
+| Walking, tied to a count | the City of Sydney, about 26 km² of a map of 5,800 | the City of Melbourne and three main streets in Casey |
+| Walking, estimated | everywhere else: stations strong, bus stops weak, held to the travel survey's totals by council area | everywhere else: train stations strong, tram and bus stops weak, held to VISTA's totals by council |
+| Riding, observed | 110 junctions in the City of Sydney at peak hours | 30 cycle-lane and 57 road lines in the City of Melbourne, live |
+| Riding, tied to a count | the City; the middle ring from counters five years old, marked as that | the City; 54 sites across the box from counters that stopped in 2024, marked as that |
+| Riding, estimated | everywhere else, with no survey total to hold it (the survey hides the bicycle) | everywhere else, held to VISTA and the Census |
+| Scooters | a share of riders borrowed from Melbourne's as a guess, and said to be one | a counted share on the kinds of link the City's lines count them on; the survey's share elsewhere |
+| The present | calendar, weather, arrivals, events, and a field from how full the buses, metro and trains are along their routes | calendar, weather, arrivals, events, and a field from the counters over the centre; nothing from fullness until the feeds carry it again |
+| Shape of the day | the City's surveys and its four counters to 2025; elsewhere borrowed from the nearest kind of place | the counters; VISTA by purpose; the train counts by station |
+
+Three choices follow from the table.
+
+1. **One model, two cities, fitted together.** The two councils' counts are pooled, so that what Melbourne's 17 years of
+   hours teach about rhythm serves Sydney, and each city keeps its own scale. A borrowed rhythm is named as borrowed.
+2. **The error is measured where it can be and admitted everywhere.** The model is tested on sites it was not shown, and
+   on the few counts far from a centre (Casey's streets, Sydney's shared paths, the State's old bicycle counters), which
+   are kept out of the fit for that purpose. Sydney's survey sites are a test of Melbourne's coefficients before they
+   are a calibration of Sydney's. Outside the two central councils the panel gives a word and no number, whatever the
+   model's figure, until a count exists there to check it.
+3. **Stale counts fit rank, not level.** A counter that stopped in 2021 or 2024 says which places are busy and how the
+   week runs. It enters the fit with a year and a lower weight, and a link tied to it says how old the count is.
+
+## Workstreams
+
+Three waves. A wave starts when what it needs has been merged here and checked. Each lettered workstream is one
+session's job in its own worktree.
+
+```
+ wave 1                                  wave 2                              wave 3
+ A groundwork ─┬─► N network ──────────┬─► M model (needs N, C, S, G) ──┬─► X crossing and waiting
+               ├─► C counts ───────────┤                                ├─► W at rest and on the shore
+               ├─► S stations, stops ──┼─► L present hour (needs C, S)  └─► K contributed counts
+               ├─► G homes, jobs, places
+               └─► R drawing: from the fixture first, then N's tiles, M's week and L's reading as each arrives
+```
+
+### Wave 1
+
+**A. Groundwork.** Everything the others would otherwise collide on. Small; alone; first.
+
+- The candidate records from `docs/active-travel/*.records.json` moved into `registry/<city>/`, statuses as researched,
+  with the corrections the reports list: `tv-train-service-passenger-counts` from rejected to verified,
+  `tfnsw-opal-tap-data` from restricted to verified, the archive that holds `com-transport-activity-counts`'s positions.
+- The contract in code: one Python module that packs and unpacks a `p` tile (`tools/bake/ptile.py`), its mirror for the
+  page and the server (`shared/movement/ptile.ts`), a fixture tile of a few hand-made links of every kind, and a test
+  that reads the fixture on both sides. N and R build to these and do not repack without the orchestrating session.
+- `shared/movement/parameters.json` from the table in this plan and `research-methods.md`, each value with its source.
+- The layers of the contract, each hidden where nothing feeds it; Melbourne's "Pedestrian counters" renamed into the new
+  counters layer without changing what it shows.
+- Type and schema for `counts.json`, `stations.json`, `movement.json` and the reading `movement` in `shared/movement/`,
+  with a validator the other workstreams run.
+- Done when both cities typecheck and pass their tests, each loads exactly what it loaded before, the fixture
+  round-trips, and `docs/active-travel/handoff-groundwork.md` names the files, layers and validators for the others.
+
+**N. The network.** Part 1 of the design, in the bake.
+
+1. Keep what the extract drops: the way's id, and the tags that say who may use a way and what it is like (`foot`,
+   `bicycle`, `segregated`, `access`, `surface`, `lit`, `incline`, `width`, `cycleway` and `sidewalk` with their sides,
+   `footway`, `crossing`, entrances and platforms).
+2. Build the graph in a file of its own (`tools/bake/paths.py`): mapped paths; footpaths beside streets, mapped, tagged
+   or inferred, at the offset where the casing is drawn; riding links on carriageways; crossings from the junction step
+   and the implied crossing of each arm; station, stop and wharf nodes. Links split at junctions and at 500 m, with ids
+   that survive a rebake.
+3. Name each riding link's kind from the State's network where it differs from OpenStreetMap's tags (Transport for
+   NSW's bicycle network; Victoria's Bicycle Infrastructure Network), and record the disagreement, not hide it.
+4. Heights from the bake's height function, grade from the heights, and the default week for each kind of link in each
+   land use (`w` and `r`, basis 0).
+5. Write the `p` tiles for both cities, and list them in `meta.json`. The codec's hash takes them in.
+6. A report by council area: kilometres of footpath mapped, tagged and inferred. Waverley's footpath register (4,081
+   segments, CC BY) is the one open check on the inference in Sydney: measure against it.
+- Done when both cities bake with `p` tiles and every `g`, `b`, `m`, `l`, `f` and `t` tile is byte for byte what it was
+  (`tools/bake/compare_city.py`); a walk can be routed on the graph from Town Hall station to the Opera House forecourt
+  and across the Harbour Bridge on its eastern walkway, and a ride across on its western cycleway, each within 5% of
+  the length measured on the map; the same from Flinders Street Station to the MCG over the William Barak Bridge; no
+  link floats above or sinks below the ground it is drawn on by more than 0.3 m; and `ARCHITECTURE.md` records the tile.
+
+**R. The drawing.** Part 4 of the design, on the page, from the fixture first and N's tiles as they arrive.
+
+1. Load `p` tiles near the eye, under the tile budget, and build instances from them: placing by hash, motion in the
+   vertex shader, a fade at a link's ends, the tide as the split between directions.
+2. The figures. Walkers, runners and riders that read as people at the distances the app is used at, checked against
+   photographs of the two cities' streets from above. Riders keep left, on the carriageway's edge or the path. Lamps on
+   bicycles at night.
+3. Levels of detail and the budget for each device tier. One mark for several people beyond a distance, with the number
+   in the layer's note.
+4. The reading `movement` applied when present, with sensible defaults when absent. Pulses drawn as people leaving a
+   station's nodes along its links.
+5. The estimated-flow layer; the click and its panel, in the words the bases call for.
+6. Sheets for Viveka before anything is merged for deploying: a mall at lunchtime, a suburban street, a station at the
+   evening peak, a foreshore path on a Sunday morning, a bridge with riders, each by day, at dusk and at night, at three
+   distances, beside a photograph of the place.
+- Done when the fixture and both cities' central boxes draw; the frame time the figures add is measured at each tier's
+  settings in a laptop's window and a phone's, and is no more than a tenth of the frame; switching the layers off
+  returns the frame to what it was; no figure stands off its link by more than half a metre; and the sheets exist.
+  Whether the figures are good enough is hers to say.
+
+**C. Counts.** Every count either city has, as the table the model is fitted to, and the live ones as adapters.
+
+1. Sydney: the City's walking surveys (the two open layers joined, never the summary layer); its four counters' hours
+   to 2025; its bicycle counts; the State's cycle counters of 2018 to 2021; the bike sheds' door events.
+2. Melbourne: the pedestrian counters' usual week from the last twelve months; the transport activity counts, with
+   positions from the monthly archive and each line's kind from its name; Casey's street channels (not its occupancy or
+   dwell channels, and not the three with wrong coordinates); Bicycle Volume and Speed to June 2024; the older surveys.
+3. Adapters for what is live and not yet built: the transport activity counts (people walking, riding and on scooters
+   by line, hourly) and Casey's counters, each beside a usual for the hour as the pedestrian adapter has.
+4. `counts.json` for each city, validated, with every site's period and its days.
+- Done when both tables validate; each live adapter runs against its real endpoint and its per-item function is tested
+  on rows in the feed's real shape; `SYDNEY_SOURCES` is unchanged, since Sydney gains no live source, and Melbourne's
+  two new adapters say `where: 'melbourne'`; and the hand-over says which sites it would keep out of the fit as a test,
+  and why.
+
+**S. Stations and stops.** Public transport as the source of people on foot.
+
+1. Sydney: monthly entries and exits for level, the quarter-hour Opal samples for shape, the time-band workbook as a
+   check; wharves and light-rail stops from the same files; bus stops from the Opal assignment files reduced once to
+   stop by hour (a week of days is enough to begin), or from postcode totals spread by the timetable where that fails.
+2. Melbourne: one year of Train Service Passenger Counts streamed once and reduced to station by kind of day by
+   quarter-hour, boardings and alightings; tram and bus stops from the monthly totals by mode, spread by each stop's
+   services in the timetable and marked as that.
+3. `stations.json` for each city: the ids and names the vehicle feeds use, each station's nodes on N's network (its
+   mapped entrances, Transport for NSW's entrance list, or the platform), alightings by hour, and what one service
+   sets down.
+4. The usual fullness. What each of the feed's occupancy categories means in people for each kind of vehicle, from
+   the provider's own definition and never a guess. For Sydney, the usual by line and hour from the Opal assignment
+   files, their bands of twenty against capacity turned into the feed's categories (decision 8 lets the files be
+   used); for Melbourne, each train's usual load at each station from the train counts, kept for the day the feed
+   reports fullness. And a measurement nobody has made: a week of the keyed server's snapshots tallied every five
+   minutes by feed, line and category, which the orchestrating session records, to show how far the categories move
+   through a peak and whether the older trains ever report.
+5. The arrays the model wants, in the trip-ends form.
+- Done when the stations' totals add up to the published totals for the same period within 2%; every station and stop
+  group in the vehicle feeds' fixtures is found in the table; each number says whether it is the provider's count, the
+  provider's model, or this workstream's spreading; and the big downloads are reduced by a script anyone can run again.
+
+**G. Homes, jobs and places.** The other trip ends, and the totals to hold the model to.
+
+1. Residents on the 100 m grid from the Census's mesh blocks; jobs from its Working Population Profile by SA2,
+   sharpened by the two councils' block surveys in the centres; walkers and riders to work by home area and by
+   workplace area, their numbers from 2016 and their places from 2021.
+2. Schools with enrolments (Victoria: all sectors; NSW: government schools, and the positions of the rest with an
+   enrolment estimated from their kind, marked so). School days from each State's published terms.
+3. Weights for shops, food and drink (Overture's places and OpenStreetMap, and the City of Melbourne's seats), for
+   parks, foreshore, beaches and tracks (NPWS classes in Sydney), and for the places visitors go.
+4. The control totals: the Household Travel Survey by council area and SA3; VISTA by council, with its rhythms by
+   purpose and its trip lengths, pooled over years for the bicycle and the scooter.
+5. The riders' prior: RiderLog's rides summed by cell, in both cities. Its licence is settled as far as it can be
+   read: UNSW's catalogue gives every ride dataset, Sydney's and Melbourne's four years alike, as Creative Commons
+   Attribution, and the non-commercial record one search result spoke of could not be found (Research Data Australia
+   holds one RiderLog record, Transport for NSW's, under an open licence; both read on 7 December 2026). The 500 m
+   grid files carry no licence field of their own. The file repeats each rider's age and sex on every point:
+   those columns are dropped unread, and a cell with fewer than five rides is left empty.
+- Done when `tools/movement/ends.py` rebuilds every array for both cities from open downloads; the residents in each
+  box come within 1% of the Census's count for it; and the manifest gives each array's source, year and licence.
+
+### Added on 7 December 2026
+
+**Q. Falling back and stepping up.** Viveka's words, after C found the count lines at a twelfth: "adding the capability
+to fall back to simulation while real counts are missing or impaired, and to step back up to visualising counts when
+they qualify again." C's adapter shows nothing while its feed is faulty. Q makes that general and gentler: a count that
+is missing or impaired is never shown as a count, the place it stood for goes on being drawn from the typical week,
+which is the simulation, and the count returns by itself once it has earned it.
+
+1. One judgement in one place (`shared/movement/quality.ts`, pure and tested): for one counter and for a whole feed,
+   whether it is *counted*, *impaired* or *missing*, since when and why. It steps down at the first hour that fails
+   and steps up only after a run of hours that qualify, so that one good hour in a faulty week changes nothing. The
+   thresholds and the length of the run are measured, not chosen: on the archive of the count lines' year and their
+   fall, and on the pedestrian counters' own gaps and stuck sensors.
+2. The three count adapters use it. A counter that is not counted keeps its place on the map and shows the usual for
+   the hour, labelled as the usual and not a count, with why and since when; a feed that is impaired says so in the
+   Sources panel without failing. The state survives a restart.
+3. For the present hour (L): only counted counters bend the field; an impaired one has no trust; the reading names
+   each feed that has stepped down and since when.
+4. For the drawing (R): nothing new to draw. Where the field has no trust the figures follow the typical week, and the
+   panel says that the counts nearby are impaired, since when, and that what is shown is the usual.
+- Done when a replay of the count lines from October to December 2026 steps down within one poll of 2 pm on 18
+  November and has not stepped up since; a replay of a recovery steps up after the run and not before; a single
+  stuck or silent pedestrian counter steps down alone; both cities' tests pass; and the hand-over gives the words the
+  contract should gain.
+
+**Wave 2 began on 8 December 2026**, on Viveka's word ("Start wave 2"), just after midnight: M and L, each an Opus
+session in its own worktree cut from this branch at the commit that records this. What they are given beyond the plan:
+
+- *For both.* The hand-overs' own sections for them: `handoff-network.md` ("What M must know"), `handoff-stations.md`
+  ("What M and L must know", "What the occupancy categories mean", "The large grounds and venues"), `handoff-ends.md`
+  ("What the model (M) must know to read the arrays"), `handoff-counts.md` and `scooter-shares.md`,
+  `handoff-quality.md` ("What L must do"), `handoff-drawing.md` ("For the other workstreams").
+- *For M.* N's first full bakes, cloned from the orchestrating session's worktree
+  (`non-car-movement-modelling-dad473/web/public/<id>/city`, Sydney `cc98eb8ec4`, Melbourne `d869a81180`); S's and
+  G's arrays cloned from their worktrees. N is rebaking for the malls and the stations' nodes: M works to a link's
+  tile and id, and runs once more on N's second bake before it finishes. M writes the weeks in a step of its own
+  after the bake, not in `paths.py`, which is N's.
+- *For L.* Neither city's vehicle feed answers without a key, so L cannot see a live vehicle. The orchestrating
+  session copied two hours of each city's history out for it, Monday 7 December from 8 am and from 5 pm, 240 frames
+  of fifteen seconds each (`non-car-movement-modelling-dad473/.geo/recorded/<city>-history-2026-12-07-<hour>.json.gz`;
+  a frame is `{t, rows}`, a row an entity's id, kind, place, bearing, speed and label). History keeps no `props`,
+  so no stop status and no fullness is in them: an hour of whole snapshots, with both, is recorded for L once
+  Transport for NSW answers again, and anything that needs the keyed feed itself is run here.
+
+**The hand-overs of the small hours** (8 December 2026, about 4 am). N's follow-up, M, L and Q's second round all
+handed over within the hour. Each was read against its diff here, and Q, L and M each went to an independent reviewer
+as well, a subagent given the code and the rules and not this session's opinion.
+
+- **N's follow-up is merged** (c96ca1b; N's d9c99d0 and 053f6ba). Checked here: the bake's 167 tests pass; against
+  the pinned cities only the `p` tiles, `stations.json`, `meta.json`'s `built`, `stations` and `v`, and the order
+  within 162 and 141 `l` tiles differ (`compare_city.py`, and `diff -rq` beside it); every key `city/stations.json`
+  lists is the end of a walking link in the `p` tiles, in both cities (364 of 364 entries in Sydney, 1,327 of 1,328
+  in Melbourne, Caroline Springs out of reach); Pitt Street Mall's link is 19.0 m wide and allows riding by its tag.
+  The second bakes are in N's worktree, Sydney `7eae6431e1` and Melbourne `30281ba2ee`. What the check turned up
+  and the hand-over left, for N's third round: one of Union Station's two nodes (`vic:rail:UNN`, key 1511308726)
+  lies 424 m from the station, on a street corner, placed from one of its platform ids; `attach_ends` takes the
+  first line within 0.3 m that the search returns and not the nearest, so a change anywhere can turn a join
+  kilometres away (decided here: the nearest, and of two as near the smaller key, now, while nothing keeps a link's
+  id); and R's `leaving()` starts a pulse only at a node marked as a station's entrance, which leaves out 83
+  stations in Sydney, 94 in Melbourne, and every stop and wharf (decided here: the bake marks in byte 6 the nodes it
+  lists, by the entry's kind, and R starts a pulse at any marked node an entry lists).
+- **L is not merged.** Its review: nothing in it can stall or crash a running server, and its measures under node 22
+  and 640 MB hold (ticks of 4 to 23 ms, 170 ms the first; heap 103 to 146 MB). But it is not dormant: it gates on
+  `shared/movement/<id>/stations.json`, which both cities ship, and never reads `meta.json`, so a deploy would run
+  it in both live cities, write its rows, and put its sentences in the City activity feed (confirmed here by
+  reading). A malformed table stops the server starting, since `presentHour` is called outside `safe`. And some
+  sentences say what is not so: a public holiday's ratio taken against a weekday's usual and called a Sunday's; "3
+  of the last 6 buses" from six; a weather reading twenty hours old read as now; a fixture at one ground released
+  from its neighbour's capacity. All back with L, a finding to a commit. **Decided here, on the history rows** (1.6
+  to 2.7 GB a city a month as written): pulses are left out of the row written to history and `movement` is written
+  once per five-minute block, the one reader (`/api/history/context`) flooring its time to five minutes anyway; L
+  may make that change in `server/src/core/` as narrowly as it can be made. **New for Viveka:** the reading's
+  sentences reach the City activity feed, which is a change to what a visitor reads, so L makes a page of every
+  sentence it can say, with real examples, for her before any deploy. L's last check still waits for the morning's
+  recording.
+- **M is not merged.** The model ran on both of N's bakes in both cities; `validate.ts` passes its files; its
+  writes change only `w`, `r` and `meta.json`'s `v` and `movement` (its own proof, and the reviewer's parse of all
+  8,133 tiles). Its ten busiest links are places a resident would name, and the Harbour Bridge comes within ×1.09
+  (cycleway) and ×1.48 (walkway). **Its level is weak and it says so:** of the sites left out of the fit, within a
+  factor of two are 51% of Sydney's walking, 29% of Melbourne's, 44% and 37% of riding; both centres are
+  under-stated, Melbourne's to a third. The review added what the hand-over did not have: a flat guess (the other
+  sites' median count) does as well or better on level in three of the four (63 of 187 against the model's 55 for
+  Melbourne walking, 60 of 110 against 48 for Sydney riding, 30 of 63 against 23 for Melbourne riding; only Sydney
+  walking beats it, 63 against 48), while the model does rank the sites (Spearman 0.64 to 0.72; Melbourne riding
+  0.39). The correction toward counts lifts Melbourne walking, each site's own count withheld, from 61 to 102 of
+  209 within two. Faults the review found, each run or read again here, all back with M: `fit` is banded by the
+  count while the page looks a link up by the model's volume, so the page would quote the wrong record; the
+  correction takes counts the fit refuses (25 partial cross-sections marked observed, a Casey counter at half a
+  person a day emptying its link); where two counts meet, the order of the file decides; a junction's count is set
+  against every link within 30 m, which measures how the bake cut the junction; a site where the model lays
+  nothing keeps volume 0 whatever was counted (Southern Cross Bridge, 17,033 a day); the write is not atomic and a
+  failed proof exits 0. **M's three decisions, made here:** (a) the survey's kilometres stay held over the whole
+  city, because the reviewer ran all three and it is not the cause (Melbourne walking 55 of 187 whole, 59 on the
+  suburbs alone, 60 not held); the fit scales the walks from rail to 0.22 and from tram to 0.32 either way, so the
+  fault to look for is in the loads, and M looks before anything is tuned; (b) the gaps riders walk across go into
+  the bake, flagged (the contract's amendments from wave 2); (c) footways mapped twice are merged in the bake, N
+  measuring first. M runs again on N's third bake.
+- **N's third round** is under way: the nearest join, the stations' marks, Union Station's stray node, the gaps
+  riders walk across, and a measure of the doubled footways; it bakes on this session's word. **For R, when N's
+  round is merged:** a pulse at any marked node an entry lists; riders at walking pace on a flagged link; then the
+  sheets drawn again on the model's weeks, which is what goes to Viveka.
+- **Q's second round is not merged** (see "Toward the first deploy").
+
+**At first light** (8 December 2026, about 6 am). N, M and L handed over again; Q was still measuring its third
+round.
+
+- **N has the word to bake**, Melbourne then Sydney, on commits 0f47fc9 and db70b8b (173 bake tests pass, run
+  here) and one more for the footways. Two decisions it asked for, made here and written into the contract's
+  amendments above. *The gaps riders walk across:* M's rule as built, steps kept. It is the rule the model's
+  results were got with, link for link; the Harbour Bridge's steps are among them; the narrower rule N measured
+  (open a walk only where riding round is four times as far, 443 and 566 km) would put the model's cost into the
+  bake. The price is that 1,314 and 1,988 km of footpath and crossing carry the riding bit, and R's people code,
+  the one reader of that bit outside the model, must read bit 7 before any `p` tile reaches a visitor. *Footways
+  mapped twice:* N's 3 m rule. N's measure also says what the rule cannot do: in the centres most parallels are
+  mapped footways beside mapped footways (36 km in Sydney, 15 km in Melbourne), which the bake keeps, so the
+  centres' empty links are the model's or the drawing's to spread. Item 1 renumbers about 8,460 links in Sydney
+  and 44,800 in Melbourne: whatever is keyed by link id is matched again. Union Station's far node came from a
+  rail replacement bus stop, which the bake now skips (245 such stops in the feeds), so S drops nothing.
+- **M's second round** (to 47d0f02) mends the review's nine findings, a commit and a failing-first test each, and
+  is not yet checked: it goes to an independent reviewer once its tables are the third bake's. On the second bake
+  with the mends Sydney's riding is 63 of 110 within two (48 before; flat guess 60), Sydney's walking 63 of 123
+  (flat guess 47) and Melbourne's walking 56 of 187, below its flat guess of 63. Its look at the walks from
+  stations found that the fit gives them next to nothing whether or not the survey's kilometres are held, that
+  four count lines at Melbourne's station mouths hold three quarters of the pull, and two faults: every walk
+  leaves by the entrance nearest its destination, a lift as readily as the stairs (Melbourne Central's Swanston
+  Street lift, 25,567 a weekday at scale one against 630 counted), and the walks are long against the surveys
+  (0.63 km in Melbourne and 0.68 in Sydney against legs of 0.50 and 0.6). **Decided here, for M to do while N
+  bakes:** a station's walks are shared among its entrances by weight and distance, the weight from what
+  OpenStreetMap maps at each (if it cannot tell that lift from stairs, M stops and says so, and the kind comes
+  through S or N in a later round); the walks to stops are held to each city's own survey's mean leg, keeping the
+  published proportion between the walk to a train and to a tram or bus; the test on left-out sites before and
+  after each; nothing else tuned, and the fit not reshaped round four sites. M also reports, changing nothing,
+  what the three crossing and lane count lines among those four count against the links they are matched to. M
+  adds `baseline` and `rank` to `Fit` in `shapes.ts`.
+- **L's second round** (to b459dba) claims all of its review mended and the reading dormant until the baked city
+  names `movement`; an independent reviewer has it. Its sheet of every sentence
+  (`docs/active-travel/sentences.html` on its branch) goes to Viveka once the review has read the sentences. One
+  thing the sheet itself raises looks like a fault and is with the reviewer: the counters' sentence sets a Monday
+  night against a weekday mean that includes Friday nights ("28% fewer than the usual" at 11 pm on a Monday), so it
+  would say so every Monday.
+- **L's second round, reviewed** (8 December, about 6:20 am): safe to merge and to lie dormant, **not fit to wake**.
+  The reviewer started the server five ways and saw the gate hold (no timer, reading, history row or sentence
+  unless the baked city names `movement`), and measured it under node 22 and 640 MB (231 to 255 MB peak resident
+  for the whole process, a first reading 165 ms, a reading 5 to 18 ms). It is held out of the plan branch all the
+  same until its third round, because the plan branch is about to be deployed for Melbourne's counters and
+  Viveka's word covers that alone. Findings, the first, second, fourth and sixth run again here, all back with L:
+  the mend against a burst of arrivals at restart drops real trains in Sydney for good (Sydney Trains gives a
+  train a new id at Central: 107 of the timetable's 178 arrivals found at 8 am where 176 were before, Bondi
+  Junction's trains none), with its test loosened to pass; after midnight the counters' sentence names the wrong
+  day and passes the holiday rule; darkness alone makes the weather's sentence, sometimes falsely ("dark, where
+  this hour is light on 100% of days" at 7 am in late March, with no weather read); a reading that cannot be made
+  leaves the last one served with no age; a sentence that persists keeps the time it was first said; the ground's
+  sentence is said where no pulse is sent. **Decided here:** the counters' sentence is set against that day of the
+  week's usual and said only at 15% or more and beyond two standard deviations of that hour's ordinary spread
+  (the reviewer measured it said in 38% of the year's hours for walking as coded, 5% so); C adds each live
+  counter's mean by day of the week and each feed's spread by hour of the week to the counts table, as optional
+  fields, and until a table carries them the sentence is not said. Light is part of the hour's usual and makes no
+  sentence. A sentence about a counted hour carries that hour in its id. A reading carries its end, and **R's page
+  ignores one past it** (to go with R's other asks). For Viveka on the sheet: whether sentences that describe what
+  the map draws should carry a label of their own, where they are now marked "Inferred".
+
+**Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
+Sources note. What has been done toward it, in order:
+
+- Viveka's wording for the site was merged (`48f92a0`), and then the words Q wrote for a counter that is not counted,
+  reworded under her rules by the session she was judging the words in (`bebe8ad`). A count line's panel now reads
+  "The usual for this hour, the past year's mean. The City of Melbourne's count lines have been impaired since 2 pm on
+  18 November: the hour from 11 pm on 7 December held 6% of the usual count."
+- The commit that would deploy was built in a scratch checkout with the pinned cities, which have no `p` tiles, and
+  both pages were opened. Sydney: by day and by night as it is; no people module fetched, no `p` tile, no new layer,
+  nothing in the console. Melbourne: the counters on the map by day, at dusk and at night, the count line's panel as
+  above, the Sources row marked impaired.
+- Two independent reviews were asked of what production will run, one of the server's changes and one of the
+  page's. The page's found the people code dormant without `p` tiles (a chunk of its own, never fetched; nothing new
+  each frame or on a click), Sydney's layers what they are today, and one fault in Melbourne's: the map draws one
+  mark to a layer in each 6 m cell, and the count lines stand several to a site, so 26 of 328 counters would have no
+  mark (2 of 100 today), and at La Trobe Street's crossing and at Flinders Lane and Degraves Street a pedestrian
+  counter that counts could lose its mark to a count line shown as its usual. R mended the second part (`07f5c3b`,
+  merged at `d8c2acb`: a sensor that counts takes its layer's mark in a cell from one that does not, in whichever
+  order they come), and on the running page the counters at both places hold their marks. Count lines that share a
+  cell with one another still show one mark between them; search finds the rest. Whether one mark should speak for
+  a site's several lines is a change to what a visitor sees, and is Viveka's.
+- A restarted server shows a slow source's last output until its next poll, fifteen minutes at most for the count
+  lines. The live server has never run these adapters, so it has no old words to show.
+- Found by the page's review and older than this plan: both cities keep their layer choices under one name in the
+  browser's storage, so a toggle in one city rewrites the other's saved choices. Told to Viveka; not touched.
+- **The server's review stopped the deploy.** On production's memory the count lines' cold start kills Melbourne's
+  server. The image runs node with a heap of 640 MB in a container of 1 GB (`Dockerfile`, `compose.yaml`); the
+  adapter, starting without kept standings as production would, parses two months of the archive into arrays of
+  rows, about 8 KB a row, and dies on the second: December's 22,290 rows take 188 MB and November's 119,922 run out
+  of heap. The orchestrating session ran it and saw it die (the reviewer's script on the archive's local copies,
+  `NODE_OPTIONS=--max-old-space-size=640`). Nothing was kept, so the restarted server would have been cold again:
+  a loop. Every check of Q's until then had run on this Mac with node's default heap, the orchestrating session's
+  as-deployed look among them, which is why none saw it. The review's other findings, in brief: an hour is judged
+  at first sight and a row that lands a poll later cannot better it; a table that is merely late now costs three
+  hours of real counts on the pedestrian adapter that is live today; a silent count line with no usual is published
+  as observed zeros for up to eight days; the words of a standing outlast their truth while it steps up; Casey's
+  feed of two channels can step up in only a few hours of the day; and a cold start is kept only if the whole poll
+  succeeds. What it found sound: Sydney loads the same 52 adapters and nothing new runs there; no count is ever put
+  on an estimated entity; the city's clock is right across both changes of the clock; the store does not grow. All
+  of it went back to Q's session on 8 December, to be mended a finding to a commit. **Nothing is deployed, and the
+  first deploy waits for those commits to be checked here under production's limits.**
+  What the reading takes as written, measured here with the heap let run to 6 GB (the adapter's own functions on
+  the archive's local copies, alone in a process): today's cold start, December to the 7th and all of November,
+  1.17 GB of heap and 1.45 GB resident; a cold start on two whole months, 1.96 GB and 2.36 GB; the daily read of one
+  whole month for the lines' places, 1.08 GB and 1.39 GB. The live servers hold 329 MB (Sydney) and 429 MB
+  (Melbourne) resident, each under a heap of 640 MB in a container of 1 GB, on a machine of 2 GB
+  (`docs/MELBOURNE_PLAN.md`). So no limit on that machine would carry it as written. A month of the archive is 39
+  to 43 MB of text; read a row at a time and kept as sums by line and hour, it should need tens of megabytes, which
+  is to be measured when Q's mending comes back, not assumed.
+- **Mended and merged** (Viveka: "fix, then merge"; `e5f8de5`, 8 December, about 2:15 am). Q mended the review's
+  findings a commit to each (`104b816` to `0d8553f`, with its account in `handoff-quality.md`, "The review of 8
+  December"): the archive is read a row at a time and its decompressed size bounded; the replay's standings are kept
+  as soon as they exist, and in memory where there is no store; the newest hour is judged again while its rows come
+  in; a feed that was only late steps up at its first whole hour, and an empty reply is a failed request; nothing is
+  observed without a row for the hour it speaks of; a standing that is stepping up says so; a feed is judged by its
+  share only when ten counters or more sum into the hour, so Casey's channels are judged one by one. On the merged
+  branch typecheck is clean and 383 tests pass for Sydney and 453 for Melbourne. Seen again here, under production's
+  heap (`--max-old-space-size=640`) on the archive's real files, with Q's `tools/movement/quality_cold.ts`: a cold
+  start adds 52 MB of heap at its peak for December and November and 90 MB for October and September, blocks the
+  loop for 31 ms at most and takes one to two seconds; the daily read of a whole month adds 10 MB; the worst case
+  still passes with the heap at 160 MB. And the whole Melbourne server, as it would deploy, started cold under the
+  same limit: 516 MB resident in its first seconds, 235 MB once settled, the count lines impaired and shown as their
+  usual, Casey's two channels counting. (Node 26 here, 22 in production; Docker is not on this Mac.)
+- During that run the City of Melbourne's per-minute pedestrian table was empty (no row at all at 2:16 am; the live
+  site's adapter had been failing since 1:58 am with "newest minute missing"). The mended adapter reads an empty
+  reply as a failed request, so with a cold store it showed no pedestrian counter. That is the City's table, not the
+  mending; but a deploy restarts the server, which would drop the counters the live site still holds from before, so
+  no deploy goes out while that table is empty.
+- A second independent review, of the nine mending commits alone, came back at about 2:45 am: **nothing in them
+  should stop a deploy.** Seven of the eight findings mended and the sixth partly; `CsvRows` equal to `csv()` over
+  20,000 fuzzed files cut at every kind of boundary; `step` unable to oscillate or to count an hour twice; the cold
+  start on node 22, production's, adding 17 MB of heap; Sydney untouched. What it left, sent back to Q for one more
+  round: a feed that was only late still waits three hours where the lost minutes are never filled in, or where the
+  first poll after sees the returning hour part way; an empty reply fails the poll, so an empty table takes the
+  counters off the map instead of leaving them as their usual; a first sight too thin to judge can step a late feed
+  up before the whole hour shows it wrong, for up to an hour, in a case that needs four things at once; a corrupted
+  stored reason throws; and some words. The empty table is not a supposition: the City's per-minute pedestrian table
+  held nothing from about 1:58 to some time before 2:43 am on 8 December, and then 81 counters again.
+- **What a visitor would notice that was not told to Viveka before:** a pedestrian counter that counts nobody in an
+  hour will show its usual and "No count for this hour", since the table has no row for a minute without a count;
+  in the fixture's night that is 13 to 21 of 99 counters between 1 and 3 am. On the live site today such a counter
+  is simply absent (81 of about 100 at 2:43 am).
+- **Q's second round** (3c6fd34 to 2ea1f3b, the five lesser findings, a commit each) **is not merged.** On a trial
+  merge here both cities' tests pass (388 and 470), the cold start on node 22 under 640 MB adds 9 to 17 MB, and a
+  Melbourne server started cold as it would deploy settled at 219 MB resident with 98 pedestrian counters, 200 count
+  lines as their usual and Casey's seven. But a third review found that the round itself brings faults, and the
+  first three were run again here and hold: Casey's adapter throws at every poll, for good, once its feed was last
+  judged more than two days ago (the second look asks for an hour older than its query reaches); a second look that
+  comes back empty steps a sound feed down for two hours (the pedestrians after twenty hours without a poll, the
+  count lines on one empty answer), since the last look at an hour is now final whatever the portal sent; and a feed
+  silent longer than eight days, back at a twelfth, is counted on its first partial look until the next poll (6
+  cyclists shown as counted against a usual of 80.8). Lesser: a pedestrian table away under two hours with its
+  minutes lost still waits three; some words ("Missing: nothing new."). All back with Q for a third round, with one
+  more ask: tests that drive each adapter's `poll` through what a portal can do (away an hour to forty days, an
+  empty answer to any request, a first look in part, an hour never filled, a restart from a store of any age) and
+  assert the rules themselves, since three rounds have each found the next edge.
+- **What could go out meanwhile** is the first mending as merged (e5f8de5, in this branch): reviewed, with five
+  lesser findings known, none worse than the live site does today.
+- **The deploy waits for Viveka's word**: she said to fix and to merge, and after a deploy that would have failed,
+  the next one is hers to release.
+- **Her word** (8 December, about 6 am), to the question whether to deploy Melbourne's counters once Q's third
+  round passes its review or to ask her first: "Yes, deploy once the review passes". It covers that deploy and no
+  other piece.
+- **Q's third round** (to 913a0e3) mends the third review's six findings and adds poll-driven tests of the rules
+  (59), which found four more faults of one kind, mended by one rule: a look judges what it holds and takes
+  nothing as nobody until the hour is whole. Trial-merged here onto the plan branch with `sydney`'s one newer
+  commit (documents): no conflict, typecheck clean, Melbourne 545 and Sydney 394 tests pass. Started cold as
+  deployed under a 640 MB heap, Melbourne's server brought up 82 pedestrian counters counted and 14 on their usual,
+  the 200 count lines on their usual and impaired since 18 November, Casey's 3 counted and 4 on their usual; 492 MB
+  resident at nine seconds, 225 MB after three minutes; the Sources panel, seen in a browser, lists the count
+  lines as impaired with its note.
+- **The fourth review did not pass it for a deploy** (about 6:40 am): the server is safe (35 to 79 MB added by a
+  cold start on node 22 at 640 MB, longest block 66 ms) and the real fall of 18 November is called impaired at the
+  first poll after its rows appear with no line of a failing hour shown as a count, but four things are to be
+  mended first, the first three run again here. (1) A pedestrian look set aside as the portal failing is still
+  what a visitor is shown: Melbourne Central "2–3 pm: 150 people", Observed, where it counted 1,877 (new in this
+  round's mending). (2) One empty answer to the newest-count request leaves a sound feed "missing" for up to 50
+  minutes, because a late feed cannot step up on the hour it had already judged. (3) One empty answer to the
+  count lines' request for the lines alive steps 53 sound lines down for hours (real archive, 10 November). (4)
+  Words: a since said twice with two times, "This hour's counts are still coming in." said of rows that had gone,
+  Casey's "yet", and three caveats in the registry. It also showed the poll-driven tests pass with the count
+  lines' feed never stepped down and with no pedestrian count ever shown. All back with Q as a narrow fourth
+  round under one principle: an answer that cannot be right is a failed poll, nothing judged or shown from it.
+  The same reviewer reads that round before anything is deployed.
+- **Q's fourth round** (to 8236dfc; about 8 am): the four things mended a commit each (`c3f9bea`, `c08461a`,
+  `5146aba`, `b3bc630`), the rule tests made to read the list a visitor gets (`1c063de`), and one more mend its
+  own check found (`3967ec6`: the count lines measure a look by the lines that sent a row, so a row answered
+  twice counts once).
+- **The fifth review passed it: "safe to deploy to the live Melbourne site as it stands".** The same reviewer ran
+  each adapter as the server runs it, through the repo's `Runner` and `Store` on a clock moved a minute at a time.
+  The four things are mended; the real fall is caught as before; the three mutants now fail the poll-driven file
+  and each finding fails a test on the commit before its mend; a cold start on node 22 at 640 MB adds 30 to 63 MB
+  and blocks 31 ms at most; 3,000 failed polls move the heap by under 1 MB. The nightly emptying of the pedestrian
+  table now runs: three failed polls with the counts kept, then from the fourteenth minute every counter on its
+  usual with "missing since", then counts at the first poll after the table is back. **One new cost, filed as the
+  next work and not a condition:** a later look that holds less, where the later look is the right one (the first
+  was doubled, or the portal has revised the hour down for good), fails every poll until the hour shown moves on;
+  the pedestrian counters keep the old figures for up to 40 minutes and then leave the map for 8 to 23 minutes. No
+  portal is known to do what triggers it. **To watch on the first day:** if the pedestrian counters' line in the
+  Sources panel reads "…fewer than when it was last read" more than once in a day, the table does lower an hour's
+  sum and the bound goes in then. Later work it names: bound the refusal of a lesser look to ten minutes, then
+  take it and judge it; check a lines-alive answer cut short, not only an empty one, against the lines the store
+  knows; forget the mark of when empty answers began when the server starts; the failed-poll message's time in the
+  city's clock; a file name still in one caveat; one test that runs the `Runner` and `Store`, so that expiry and
+  retries are seen.
+- **Merged** into the plan branch at b4a03f4 (8:39 am). The tree that goes out is this with `sydney`, which has
+  moved to 0d76b03 since the morning (the measured junction at Springwood and Sydney's pin ba401db6e8, the
+  skylines on the loading screens, all live already): trial-merged in the scratch checkout, typecheck clean,
+  Melbourne 568 and Sydney 401 tests pass, both cities build. Started cold as deployed under a 640 MB heap at 8:39:
+  97 pedestrian counters counted, 200 count lines on their usual and impaired, Casey's 2 counted and 5 on their
+  usual, no error in the log; a counted counter's panel, a count line's panel and the Sources panel seen in a
+  browser.
+- **Second looks, to be decided after the deploy.** The reviewer counts 362 distinct standings with second looks
+  at an hour against 28 with whole hours only, and each of four rounds has found its faults there. Intended:
+  whole hours only for the count lines and Casey, which are hourly feeds already more than an hour behind; for
+  the pedestrian counters, where it would make counts an hour staler (1½ to 2 hours against 36 to 51 minutes) and
+  is a change a visitor would notice, a day's log of how the table fills an hour first, and then Viveka's word.
+  Left for then as well: the pedestrian quarter-hour is not judged, so a fall shows a twelfth as a count for up to
+  40 minutes; a counter running behind the rest shows a part-filled hour as a count; "whole" means a newer hour
+  has begun to arrive.
+
+### After wave 1
+
+What the hand-overs left, each a short return to the session that has the context, on its own branch brought up to
+this one first. None changes what a visitor sees until it is merged and deployed.
+
+- **N.** `city/stations.json` and its name in `meta.json`, from S's entrances, now that both are here; a mall's and
+  a square's width from its mapped area, and its link down the middle; and a look at who may ride where: Pitt Street
+  Mall's link allows riding, and the default week puts riders on it. The check that no tile but `p` changed, again.
+- **S.** The five fields beside the contract typed in `shapes.ts` and checked by the validator; the number of
+  arrivals behind each cell of the usual fullness.
+- **R.** The Sources panel shows a source's `note`, folded and unfolded, and the server's stand-in for it goes
+  (`sourceHealth` in `server/src/main.ts`); the Fitzroy sheet drawn again on N's own network, now that the whole
+  city is baked; the cost measured again on the full bake, as its hand-over says it must be before a deploy.
+- **The orchestrating session.** S's Sydney station ids and names checked against a day of live stop ids, before L
+  relies on them (waiting on Transport for NSW's quota, above). A phone: R's cost on a phone's own GPU can only be
+  seen on the deployed page, which is hers to try. `registry/sydney/DATA_SOURCES.md` regenerated when a city's
+  server next runs here. The week's tally summarised and committed about 14 December.
+
+**What could be deployed, and what a visitor would notice.** C and Q together stand on their own for Melbourne. A
+deploy of them would put the City of Melbourne's 200 count lines back on the map under "Walking and riding
+counters", each showing the usual for the hour and saying "Not a count", with why and since when, until the City
+mends its feed; Casey's seven street counters would appear in Berwick and Cranbourne, two counting and five as their
+usual; a pedestrian counter gone silent would show its usual in place of nothing; and the Sources panel would say
+the count lines are impaired. Sydney would look as it does: its page gains 2.5 kB and draws no one, since its
+deployed city has no `p` tiles. The people themselves wait on Viveka's verdict on the sheets, on M's week, and on a
+rebake of both cities with `p` tiles (75 MB more for Sydney, 107 MB for Melbourne).
+
+### Wave 2
+
+**M. The model.** Part 2 of the design. Needs N, C, S and G.
+
+1. Loads: for each component, the bounded search and the sum over links, on `scipy`'s sparse graph routines; cached, so
+   that changing a scale costs seconds. Begin with Sevtsuk's published parameters and see how near the model comes to
+   his fit on Melbourne's sensors before changing anything: if it falls far short on the same city's counters, look
+   for a fault before tuning.
+2. Scales: fitted first to Melbourne's sensors, by band of the day; then carried to Sydney and scored against the
+   City's survey sites before those sites are let into the fit; then both cities together, each with its own scale.
+   Stale counts weighted down; the survey totals as constraints. Two forms are tried on the sites left out, the sum
+   of components this plan writes and the regression in logs the paper used, and the better is kept. No model learned
+   freely from the sensors.
+3. The test: sites left out in turn, with neighbouring sensors left out together so that one does not vouch for the
+   next; then the counts far from a centre, never shown to the fit. The share within a factor of two and within three,
+   by band of volume, with the quiet links reported apart, since every published model over-states them.
+4. Riding: demand from the 2016 Census and the surveys, laid on routes weighted for distance, slope and kind of path,
+   scaled to the counters; recreation as a layer of its own on foreshore and park paths.
+5. Correction toward counters, classes by clustering the links' weeks, the tide, and the four bytes a link and mode
+   written into the `p` tiles; `movement.json` with its sources and its fit.
+- Done when both cities have a typical week; the ten busiest walking links of each are places a resident would name
+  (Pitt Street Mall, George Street, Circular Quay; Bourke Street Mall, Swanston Street, Southbank Promenade), and the
+  ten busiest riding links likewise; each council area's walking trips come within 20% of its survey total; the Harbour
+  Bridge's cycleway and walkway come within a factor of two of the State's published figures; the table of the test is
+  in `movement.json` and in the hand-over; and the hand-over shows where the model is worst, on a map, without
+  softening it. A fit worse than the literature's is a finding to report, not a reason to tune until it passes.
+
+**L. The present hour.** Part 3 of the design, on the server. Needs C and S; R reads what it writes.
+
+1. The day: weekday, Saturday, Sunday or public holiday; school in or out; sunrise and sunset.
+2. Weather multipliers from `parameters.json`, by row, from the weather the server already holds.
+3. The field from counters: each live counter against its usual, spread over the grid with a trust that falls with
+   distance and with the count's age. Tested on a recorded day of Melbourne's counters.
+4. The field from vehicles: each vehicle's occupancy against the usual for its line and hour, kept as a running mean in
+   SQLite as the rules' baselines are and seeded from S's table; summed along each route and laid on the cells round
+   its stops, for the component that walks to and from public transport, at a lower trust than a counter's. A feed
+   that reports no occupancy contributes nothing, and neither does a line whose usual is younger than four weeks and
+   has no seed.
+5. Pulses: a vehicle that comes to rest at a station or stop (by its stop status where the feed gives one, by its
+   position and speed elsewhere), matched through `stations.json`, releasing what a service usually sets down there
+   at that hour, scaled by its fullness against the usual; events and closures from the feeds the cities already read.
+6. Sentences, each marked observed, correlation or inferred with its evidence: a counter far from its usual; the
+   centre's counters down in the rain against the multiplier's prediction; a line's vehicles fuller than usual for
+   the hour; a station emptying after an event.
+- Done when both cities emit the reading; Sydney's field comes from vehicles alone and Melbourne's from counters
+  alone, and each says so; a vehicle's fullness never appears as a count of people on a street; the pulse logic
+  finds real arrivals in recorded vehicle positions (the fixtures in `tests/fixtures`, and an hour of frames from each
+  city's history that the orchestrating session copies out for it); and no sentence states an estimate as a count.
+
+### Wave 3: crossing and waiting first, then counts contributed to the wiki
+
+**X. Crossing and waiting.** With the cars' stop lines: when each arm of a junction runs, figures that wait and cross,
+cars that queue. **W. People at rest and on the shore.** Parks, pitches, beaches and small craft, as areas.
+**K. Counts contributed to the wiki.** The tally page and the path from a tally into `counts.json`. Each wants a plan
+of its own once the first four parts are live and their faults are known.
+
+### Size
+
+A is half a day. C, S, G and L are a session each of the size of the natural-world plan's B or C. N, R and M are the
+large ones: N because the bake must not change what it already makes, R because the look decides whether the work was
+worth doing, M because it is the part most likely to be wrong in an interesting way.
+
+## Orchestration
+
+One session orchestrates: the one that wrote this plan, or another that Viveka names. It holds this branch, starts the
+workstreams, checks what comes back and, once Viveka allows it, merges it here. It writes no workstream's code itself.
+
+**Starting a workstream.** Each lettered workstream is one Opus session in its own worktree. A new worktree is cut from
+`main` unless told otherwise, and `main` is Boston: cut it from this branch (`source_branch`), after the workstreams it
+depends on have been merged here. The brief is short because the plan is long:
+
+> You are workstream N of `docs/ACTIVE_TRAVEL_PLAN.md`. Read that plan in full, then `ARCHITECTURE.md`, `docs/CITIES.md`
+> and the files your workstream names. Build what the plan sets out for N, to the contract, under its rules for every
+> workstream. Where the plan and the code disagree, or the contract cannot be kept, stop and say so: do not change the
+> contract yourself. Finish with `docs/active-travel/handoff-n.md` and a list of what you verified and how.
+
+Add to it whatever has changed since the plan was written: which branches are merged, a decision of Viveka's, a
+correction from another workstream's hand-over.
+
+**Checked** means: the hand-over read against the diff; the contract kept; typecheck and the tests of both cities
+passing; and what the hand-over claims seen again by the orchestrating session, in a browser where it is something a
+visitor sees.
+
+**Ready to deploy** means, further: this branch brought up to date with `sydney`; each city the piece touches looked at
+in a browser by day, at dusk and at night; where tiles changed, the city rebaked, compared with its last bake so that
+only what was meant has changed, packed and pinned in `deploy/cities/`. `docs/NATURAL_WORLD_PLAN.md` describes the rest
+of a deploy and what has gone wrong in one.
+
+**Permissions.** On 7 December 2026 Viveka gave this plan's orchestrating session permission to merge and to deploy,
+as she had given the natural-world plan's on 5 December. It is the orchestrating session's and no workstream's. It
+does not reach GitHub: nothing is pushed without her word. And it does not reach the look: a change to what a visitor
+sees goes to her first as sheets, the figures before anyone else sees them, as the trees did, and what a deploy would
+change that a visitor would notice is told to her before it goes. A piece is deployed when it stands on its own;
+groundwork alone is not one.
+
+## Rules for every workstream
+
+- Work in your own worktree and commit to your own branch. Do not push, do not merge into `sydney`, do not deploy, do not
+  connect to the server, and do not touch any `.env*` file. The main checkout at `/Users/viveka/living-sydney` runs
+  Viveka's local Sydney on port 8800: leave its files and its server alone. Its bake caches (`.geo/`) may be read or
+  cloned, never changed.
+- Do not create accounts or keys, place orders, or write to anyone. What needs a key is built to lie dormant without it
+  and is listed in `docs/KEYS.md` or `docs/MELBOURNE_KEYS.md`. What needs a letter is listed at the end of this plan.
+- Read `docs/ADAPTERS.md`. No scraping behind logins, no browser identities, no contact details in requests, nothing
+  made up; `t` is the provider's time. Each adapter exports a pure per-item function tested on samples in the feed's
+  real shape.
+- **Licences.** The sites are a free geowiki that paid tools may read. Take only CC0, CC BY, CC BY-SA (and mark what
+  derives from it ShareAlike) or terms as open. Nothing non-commercial, NoDerivatives or unlicensed enters a table, a
+  tile or the model's fit, however good it is; record it in the registry as `restricted` with the reason.
+- **Truth labels.** A count is observed, as of its hour. A flow from the model is estimated: near a count it is given as
+  a range with the model's measured record there, and with no count in reach it is given as a word, never a number. A
+  figure is simulated. An inferred footpath says it is inferred. A vehicle's fullness is the vehicle's, not the
+  street's. Nothing derived is shown as counted.
+- **The site's words** (Viveka, 8 December 2026; set out under "Amendments"). A label says a thing once. No
+  disclaimer after a statement, no sentence of the form "no X has Y" or "nothing does X", no needless "own". The
+  truth labels above are kept by the one word that carries them, not by an apology added to it.
+- **What stays out** (above) binds every adapter, table and bake step: no individuals, no cameras, nothing about who
+  people are.
+- **The look is Viveka's to judge.** Check a drawing against photographs of the real thing before showing it. Put
+  before-and-after sheets in `docs/active-travel/sheets/` and wait for her verdict before anything a visitor would see is
+  merged for deploying.
+- **The cities are live.** No workstream changes what either city loads except on purpose: `SYDNEY_SOURCES` in
+  `tests/city.test.ts` is edited by the workstream that adds a source, in the same commit. No workstream changes a
+  tile the cities already have (`g`, `f`, `b`, `m`, `l`, `t`); one that touches the bake proves it with
+  `tools/bake/compare_city.py`.
+- A second running server asks the same providers the first one does. Use a spare port (8810 and up), keep runs short,
+  stop it.
+- **Production is smaller than this Mac.** The server runs on node 22 with `NODE_OPTIONS=--max-old-space-size=640`
+  in a container of 1 GB, and a watchdog kills it if it blocks for 60 s (`Dockerfile`, `compose.yaml`). Anything
+  the server will run that reads a large file, replays an archive or builds a table is run under that heap limit
+  on real inputs before it is handed over, with the peak heap and the longest stretch that blocks reported. The
+  first deploy of this plan was stopped by a cold start that no one had run so (8 December 2026).
+- The pinned cities (Sydney `acfe1dcf21`, Melbourne `b83ba1c6b2`) and the bake caches they were made from are in the
+  worktree `/Users/viveka/living-sydney/.claude/worktrees/precise-intersections-87ccf1`, under `web/public/<id>/city`
+  and `.geo/`; the packed cities are in `/Users/viveka/living-sydney/release/`. Read them or clone them (`cp -cR`,
+  which costs no space on this disk); never write there.
+- Wave 1's five workstreams run at once. Each adds its tests in a test file of its own and keeps to the files its
+  brief names; where two must touch one file (`web/src/live/layers.ts`, a registry file) each changes only its own
+  lines.
+- This Mac: port 8787 belongs to another app; `grep` is ugrep; quote globs under zsh; run `npm ci` first in a new
+  worktree; the baked-city tests need a baked city in `web/public`; Docker is not installed. Develop the bake in a small
+  box (`BAKE_BOX`), and run a full bake only to finish.
+- Finish with `docs/active-travel/handoff-<workstream>.md`: what was built, what was verified and how, what was not,
+  which keys and permissions it waits on, what sentence in the feed its data can support, and anything the next person
+  must know.
+
+## What Viveka will need to decide or supply
+
+All twelve were answered on 7 December 2026. The answers come first, and the decisions as they were put follow.
+
+| | Her answer | What follows |
+|---|---|---|
+| 1 | "Answered." | this session orchestrates, and may merge and deploy |
+| 2 | "The plan is good, go with the proposed names." | people on foot and people riding on at first; the estimated layer off; the names as proposed |
+| 3 | "One mark for several people is good." | as proposed |
+| 4 | "Children at the bell is good." | as proposed; the contract gains `children` |
+| 5 | "Scooters wherever we have the data or can guess; say which on tap." | scooters in both cities, each share marked counted, estimated or a guess, and the panel says which |
+| 6 | "Crowd simulation from capacity is fine, just say that's what it is." | L and R build it, and the panel says a crowd is simulated from the fixture and the ground's capacity |
+| 7 | "Yes, fetch the Opal files as well." | S fetches them |
+| 8 | "Is there a question for me here? I'm happy with your plan." | none was left: the header is the Hub's own instruction |
+| 9 | "I'll get a TableBuilder account and report back here with it." | G builds the gravity model now, made so that a table of journeys from home zone to work zone can take its place |
+| 10 | "Begin with the visualisation, then add counts to the geowiki." | read as: crossing and waiting (X) first, then counts contributed to the wiki (K); people at rest and on the shore (W) after |
+| 11 | "Words where nothing is counted. Unfold a longer explanation with the estimated figures if the user taps for source info." | the panel unfolds, as the contract now says |
+| 12 | "Send the task to keep a week's tally to an Opus background session, effort set as low as practicable." | started that evening |
+
+Decisions:
+
+1. **Who orchestrates, and what it may do.** Answered on 7 December 2026: this session, and it may merge and deploy
+   (under "Permissions" above).
+2. **What a visitor sees first.** The plan puts people on foot and people riding on by default, as the cars are, and
+   the estimated-flow layer off. The names are proposals.
+3. **One mark for several people.** Beyond the distance at which a person is a pixel, the plan draws one mark for
+   several and says how many. The alternative is to let people vanish with distance, as they do from a tall building.
+4. **Children at the bell.** Drawing smaller figures near a school at 8:45 and 3:15 is the one place a figure says who
+   someone is. It is true to the street and it is a choice.
+5. **Scooters.** Drawn only where something counts them, which today is the City of Melbourne. Say if you would rather
+   have none until both cities can.
+6. **Crowds at events.** A ground that fills before a match and empties after it can be simulated from the fixture and
+   the ground's capacity, labelled as the figures are. No source gives the attendance on the day.
+7. **Large downloads.** Victoria's train counts are 2.8 GB for one year. The Census's small-area packs are 101 and 125
+   MB. A week of the Opal assignment files for rail and bus is about 5 GB. RiderLog is 17 MB and unpacks to 844 MB. Each
+   is fetched once and reduced to a small table. Answered on 7 December 2026: "The large downloads are fine." So S
+   fetches the train counts and G the Census packs and RiderLog. The Opal files are fine for their size; whether
+   they may be fetched at all is the next decision, and still open.
+8. **The Opal files' header.** Transport for NSW's Opal bucket answers 403 to a plain request and 200 to one that names
+   the Open Data Hub as its referrer. Answered on 7 December 2026. Viveka pointed to the Hub's Opal pages as fine to
+   use, and the Hub itself asks for the header: the Data Browser resource of each of the five datasets (Opal Tap Data,
+   and the rail, bus, ferry and light-rail Opal assignment models, read that evening through the Hub's own catalogue)
+   says "To download the files programmatically, please remember to include referrer
+   "https://opendata.transport.nsw.gov.au/" in the header request", and each is under "Creative Commons Attribution".
+   So the header is the provider's instruction, the files may be used, and S copies that sentence into each record.
+   The page she linked, Opal Trips - All Modes, is the monthly count by mode, already in the registry as
+   `tfnsw-opal-trips-monthly` and fetched plainly; its notes link to the rail assignment model. What the files add is
+   bus stops, and a usual fullness from the first day in place of the fourth week.
+9. **A TableBuilder account.** Free from the Bureau of Statistics, and yours to open or not. It would give journeys to
+   work from home zone to work zone by mode, and jobs by destination zone. Without it the model spreads each area's
+   walkers and riders over the jobs in reach, which is the usual substitute.
+   *The table, once the account is open* (G's reader is built and tested on a made-up export; no real one has been
+   seen). One table a city, from the 2016 Census dataset that counts employed people by place of work (2016, not
+   2021, whose Census day fell in lockdown). Rows: SA2 of usual residence, with SA2 of place of work nested under
+   it, for Greater Sydney's 312 SA2s and Helensburgh, or Greater Melbourne's 309 and Portarlington and Clifton
+   Springs. Columns: Method of Travel to Work, the two categories "Walked only" and "Bicycle". The count is
+   persons. Export as CSV and save it as `.geo/dl/ends/tablebuilder/sydney.csv` or `melbourne.csv` in the checkout
+   that runs the build, then run `tools/movement/ends.py` again. `docs/active-travel/handoff-ends.md` has the steps
+   in full. The orchestrating session cannot type a password: she signs in herself, or exports the table herself.
+10. **Which later part first:** crossing and waiting, people at rest and on the shore, or counts contributed to the
+    wiki. The third makes data nobody has and suits the geowiki; the first makes the largest difference to how a
+    street corner looks.
+11. **Words where nothing is counted.** Outside the two central councils the plan has the panel say busy, steady or
+    quiet and give no number, because a model of this kind is typically wrong by a factor of two where it has been
+    checked and by more where it has not. The figures on the street still follow the model's number. Say if you would
+    rather see the number with its range everywhere.
+12. **A week's tally of fullness.** How the occupancy categories move through a peak is unmeasured. The orchestrating
+    session can record it from your local Sydney server: one request for the snapshot every five minutes for a week,
+    keeping counts by feed, line and category and nothing else. Say if you would rather it ran elsewhere or not at all.
+
+Keys: none new. Only a server that holds your Transport for NSW key sees how full the vehicles are, so anything that
+needs the live feed is run by the orchestrating session against a server that has the key. No workstream reads a key.
+
+Letters worth writing, in order of what they would open:
+
+| To | For |
+|---|---|
+| Transport for NSW, Open Data program | hourly counts and positions for its 123 walking and 240 cycling counter sites, as a file or an interface under the Hub's CC BY. The single largest gain: it would give Sydney counts outside one council, and perhaps a present. And the link-level estimates of the walking and cycling model built for it in 2024, which rest on phone and Strava data no open model can have |
+| Department of Transport and Planning, Victoria | the bicycle counters since June 2024; boardings by tram stop and bus stop in time bands, as the station entries are published; when occupancy will return to the vehicle feeds; a licence for the Strategic Cycling Corridors |
+| City of Melbourne, open data team | not a request but two fault reports on the transport activity counts. Rows since November 2026 have no geometry, because the source writes it with doubled braces. And from the 2 pm hour on 18 November 2026 every count line holds about a twelfth of what it held before, for every class, as if each hour now carried one of its twelve five-minute intervals; the City's pedestrian counters on the same streets did not change (workstream C's finding, `docs/active-travel/handoff-counts.md`) |
+| Liverpool City Council | a licence for its camera counts, and whether the cameras still count |
+| Merri-bek, Darebin and Stonnington councils | an export or a public address for their Eco-Counter totems, and a licence |
+| City of Sydney | whether automatic counters will return; a licence for the ready-joined "summary" layers |
+| Transport for NSW, sharing schemes; Neuron | shared e-bike trips by area and hour, aggregated; a token for Neuron's Melbourne feed |
+| Waverley, Randwick, Northern Beaches and Sutherland councils; Surf Life Saving NSW; Life Saving Victoria | beach attendance by day; consent to show whether a beach is patrolled |
+| Greater Sydney Parklands, Sydney Olympic Park Authority, Placemaking NSW, NPWS; Parks Victoria, Melbourne Water | counts at gates and on tracks and trails, if any are kept |
+| Bicycle Network, and the councils that paid for them | Super Tuesday counts since 2017 under CC BY |
+| ACARA | enrolments at New South Wales's non-government schools, for a use the My School terms do not cover |
+| Transport for NSW | the terms file its Opal sample pages link to, which is gone |
+
+Strava is not on the list. Its Metro product admits only bodies that plan, own or maintain infrastructure and forbids a
+partner to distribute the data, and its heatmap's terms forbid collection.
+
+No session writes to anyone: the letters are yours to send, or to ask for as drafts.

@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 150" fill="none" stroke="#e9c98c" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" style="background:#171c22">
+<!-- Sydney from the harbour to the east, looking west: the city on the left, Bennelong Point, the bridge on the right.
+     The loading screen draws #line in gold, every path at once from its first point, over #sea (web/src/skyline.ts). -->
+<g id="line">
+  <!-- The skyline is one line from the left edge to the bridge: each path starts where the one before it ends. -->
+  <!-- St Mary's Cathedral -->
+  <path d="M0 128H6V117H8L11 102 14 117H16L19 102 22 117H28"/>
+  <!-- Sydney Tower over its podium -->
+  <path d="M28 117V84H38V106H48V48L43.5 41V33.5H46V29H54V33.5H56.5V41L52 48V106H62M50 29V14"/>
+  <!-- MLC Centre -->
+  <path d="M62 106H66V48L69 44H79L82 48V96H86"/>
+  <!-- Deutsche Bank Place and the frame on its roof -->
+  <path d="M86 96V68H104M91 68V40M97 68V40M91 61H97M91 54H97M91 47H97"/>
+  <!-- Chifley Tower -->
+  <path d="M104 68V58H110V50H124V80M120 50V38"/>
+  <!-- Aurora Place -->
+  <path d="M124 80Q125 67 131 62L146 52V100H150M146 52V45"/>
+  <!-- Governor Phillip Tower -->
+  <path d="M150 100V44H168V104H172M150 51H168"/>
+  <!-- Quay Quarter Tower -->
+  <path d="M172 104V90H175V70H172V50L190 47V70H193V90H190V100H196"/>
+  <!-- Salesforce Tower -->
+  <path d="M196 100V33L208 31V116H212"/>
+  <!-- Crown Sydney and its lower wing, then down to Circular Quay -->
+  <path d="M212 116Q213 70 219.5 33Q221.5 28 224 33Q227 60 226 90L234 88V116H238V120H250V128H254"/>
+  <!-- Opera House: the podium, the restaurant's shell, the shell that faces the city, then the four that face the harbour -->
+  <path d="M254 128L260 123H349L353 128H356"/>
+  <path d="M265 123L263 116A20 20 0 0 1 279 123"/>
+  <path d="M285 123L282 108A30 30 0 0 1 298 120A30 30 0 0 1 319 95L316.8 104"/>
+  <path d="M303 118A32 32 0 0 1 329 96L325 111.5"/>
+  <path d="M320 118A26 26 0 0 1 337 104L334.2 116"/>
+  <path d="M331 119A24 24 0 0 1 347 109L344 123"/>
+  <!-- Harbour Bridge: deck, pylons, the arch's two chords, its web, the hangers -->
+  <path d="M356 128V113H540V128H560"/>
+  <path d="M365 128L366.5 100H372.5L374 128M522 128L523.5 100H529.5L531 128"/>
+  <path d="M374 109Q448 66 522 109M374 126Q448 60 522 126"/>
+  <path d="M374 109L386.3 115.9 398.7 97.1 411 101.3 423.3 89.9 435.7 93.9 448 87.5 460.3 93.9 472.7 89.9 485 101.3 497.3 97.1 509.7 115.9 522 109"/>
+  <path d="M398.7 107.7V113M411 101.3V113M423.3 96.7V113M435.7 93.9V113M448 93V113M460.3 93.9V113M472.7 96.7V113M485 101.3V113M497.3 107.7V113"/>
+  <!-- Luna Park's wheel at Milsons Point -->
+  <path d="M545 119a6 6 0 1 0 12 0a6 6 0 1 0-12 0M551 119L547 128M551 119L555 128"/>
+</g>
+<path id="sea" stroke="#6fa3b866" d="M60 139q14-5 28 0t28 0M170 142q14-5 28 0t28 0M262 138q14-5 28 0t28 0 28 0M392 141q14-5 28 0t28 0 28 0 28 0"/>
+</svg>

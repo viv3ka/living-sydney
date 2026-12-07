@@ -1,0 +1,503 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { HERE } from '../server/src/core/adapter.ts';
+import { feedHour, lineHours, type LinePlace } from '../server/src/adapters/roads/melbourne-counts.ts';
+import { COMING, countsTable, EMPTY_FOR, sound, tableUsual, type Kept } from '../server/src/adapters/roads/_quality.ts';
+import { judgeFeed, RULE, type Standing, type Verdict } from '../shared/movement/quality.ts';
+import type { Entity } from '../shared/model.ts';
+import { caseyWorld, DAY, H, linesWorld, MIN, pedWorld, type Moves } from './portals.ts';
+
+/**
+ * Each count adapter's poll driven through what its portal can do (tests/portals.ts), the rules of falling back and stepping
+ * up checked after every poll (the third review of 8 December, docs/active-travel/handoff-quality.md):
+ *
+ * 1. a poll fails only on an answer that cannot be right (an empty answer, here: in these worlds no hour is rewritten), and a
+ *    poll that fails leaves the list a visitor has as it was, as the runtime does;
+ * 2. no counter is shown as counted in an hour whose whole look is under `low`; a fallen feed is shown impaired;
+ * 3. a feed whose every hour is sound and published is shown counted at every poll, late included; where an hour is never
+ *    published it is never shown impaired; and it steps down only on an hour whose whole look fails (an hour of minutes lost
+ *    while the portal was away fails, the minutes it holds being a part of it);
+ * 4. a feed that was only late is shown counted by its first whole sound hour;
+ * 5. whatever any step stores, `sound()` reads;
+ * 6. what a portal does in passing (a first look in part, an empty answer, an outage whose hours are filled in after, a
+ *    server restarted on its store, counters behind the rest) shows no counter down: every counter here counts its usual,
+ *    give or take 15%;
+ * 7. a counted feed shows every count the portal holds for the hour shown, where its every hour is sound and published.
+ *
+ * The visitor's list is what each rule reads, beside what the adapter stores.
+ */
+const MEL = HERE.has('melbourne');
+const fx = (f: string) => JSON.parse(readFileSync(new URL(`./fixtures/melbourne/${f}`, import.meta.url), 'utf8'));
+const iso = (t: number) => new Date(t).toISOString().slice(0, 16);
+
+type Kind = 'lines' | 'ped' | 'casey';
+interface Poll { at: number; feed?: Standing; list: Entity[]; stored: unknown; note?: string;
+  /** when the list shown was made: the poll before, where this one failed */
+  made: number; threw?: string; empty: string[] }
+
+/** A Monday, 8 am in Melbourne (AEDT): the worlds begin three days before. */
+const T = Date.parse('2026-11-16T08:00:00+11:00');
+const EVERY: Record<Kind, number> = { lines: 15 * MIN, ped: 5 * MIN, casey: 15 * MIN };
+
+/** The times an adapter polls from `from` to `to`, every `step`, hourly while the portal is away more than a day (the rules
+ *  hold the same; the test is quicker), with none while the server is down (`down`). */
+function schedule(from: number, to: number, step: number, moves: Moves, down: { from: number; to: number }[] = []): number[] {
+  const out: number[] = [];
+  for (let t = from; t <= to;) {
+    if (!down.some((d) => t >= d.from && t < d.to)) out.push(t);
+    const long = (moves.away ?? []).some((a) => t >= a.from + 2 * H && t < a.to - 2 * H && a.to - a.from > DAY);
+    t += long ? H : step;
+  }
+  return out;
+}
+
+/**
+ * Drive `kind`'s poll at each of `times` against `world`, a process started afresh at the first and at each of `restarts`
+ * (the store kept), and check the rules after each poll through `check`. A poll that fails keeps the list and the note a
+ * visitor has, as the runtime does; it may fail only where an answer was empty, or where `fails` allows.
+ */
+async function drive(kind: Kind, world: { json: (now: number) => (u: string) => Promise<any>; buffer?: (now: number) => (u: string) => Promise<Buffer>; asked: string[] }, times: number[], restarts: number[], check: (p: Poll, store: Map<string, unknown>) => void, fails?: (at: number) => boolean) {
+  const store = new Map<string, unknown>();
+  let poll: ((ctx: any) => Promise<void>) | undefined, n = 0, list: Entity[] = [], note: string | undefined, made = -Infinity;
+  vi.useFakeTimers({ toFake: ['Date'] });
+  for (const at of times) {
+    if (!poll || restarts.some((r) => r <= at && r > (times[times.indexOf(at) - 1] ?? -Infinity))) {
+      vi.resetModules();
+      const mod = await import(kind === 'ped' ? '../server/src/adapters/roads/melbourne-sensors.ts' : '../server/src/adapters/roads/melbourne-counts.ts');
+      const a = (mod.default as any[]).find((x) => x.id === (kind === 'lines' ? 'com-transport-activity-counts' : kind === 'ped' ? 'com-pedestrian-past-hour' : 'casey-pedestrian-hourly'));
+      poll = (ctx) => a.poll(ctx);
+    }
+    vi.setSystemTime(at);
+    const json = world.json(at), empty: string[] = [];
+    const ctx = {
+      json: async (u: string) => {
+        const r = await json(u);
+        if ((Array.isArray(r) && !r.length) || (Array.isArray(r?.results) && !r.results.length)) empty.push(decodeURIComponent(u));
+        return r;
+      },
+      ...(world.buffer ? { buffer: world.buffer(at) } : {}),
+      setEntities: (l: Entity[]) => { list = l; made = at; }, log: () => {}, note: (x?: string) => { note = x; },
+      cacheGet: (k: string) => store.get(k), cacheSet: (k: string, v: unknown) => store.set(k, JSON.parse(JSON.stringify(v))),
+    };
+    // 1. fails only on an answer that cannot be right, keeping the list a visitor has
+    let threw: string | undefined;
+    try { await poll!(ctx); } catch (e) { threw = (e as Error).message; }
+    if (threw && !empty.length && !fails?.(at)) throw new Error(`${kind} at ${iso(at)}: the poll failed with no answer empty: ${threw}`);
+    n++;
+    const stored = store.get('quality') as Kept;
+    check({ at, feed: stored?.feed, list, stored, note, made, threw, empty }, store);
+  }
+  vi.useRealTimers();
+  return n;
+}
+
+/** 5. what is stored, read back by `sound`, is what was stored. */
+function readsBack(p: Poll) {
+  expect(sound(JSON.parse(JSON.stringify(p.stored)), p.at), `sound() at ${iso(p.at)}`).toEqual(p.stored);
+}
+
+// ---- each feed's whole look at an hour, as the portal will hold it, judged by the adapter's own rule ----------------------
+
+const places = () => new Map<string, LinePlace>(Object.entries(fx('count-lines-places.json') as Record<string, [number, number, string]>).map(([id, [lat, lon, name]]) => [id, { lat, lon, name }]));
+function linesWhole(w: ReturnType<typeof linesWorld>, X: number): Verdict {
+  const last = new Map<string, number>();
+  for (let h = X - 8 * DAY; h < X; h += H) for (const r of w.rows(h)) last.set(r.countlineid, h);
+  const lines = lineHours({ rows: w.rows(X), alive: [...last].map(([countlineid, h]) => ({ countlineid, last: new Date(h).toISOString() })), places: places(), table: countsTable(), hour: [X, X + H] });
+  return judgeFeed(feedHour(lines, X, true));
+}
+function pedWhole(w: ReturnType<typeof pedWorld>, X: number): Verdict {
+  const table = countsTable(), now = w.final(X);
+  let counted = 0, usual = 0, n = 0;
+  for (const id of w.ids) {
+    let alive = false;
+    for (let h = X - 15 * H; h <= X && !alive; h += H) alive = (w.final(h).get(id) ?? 0) > 0;
+    const u = tableUsual(table.get(`com-pedestrian-hourly:${id}`), X); if (!alive || u == null) continue;
+    usual += u; counted += now.get(id)!; n++;
+  }
+  return judgeFeed({ at: X, counted, usual, n });
+}
+/** Casey's feed is never judged by its share (judgeCasey): an hour fails only when the portal holds nothing for it. */
+const caseyWhole = (w: ReturnType<typeof caseyWorld>, X: number): Verdict => (w.rows(X).length ? { at: X, says: 'holds' } : { at: X, says: 'fails', state: 'missing', reason: { code: 'none', at: X } as any });
+const whole = (kind: Kind, w: any) => (X: number) => (kind === 'lines' ? linesWhole(w, X) : kind === 'ped' ? pedWhole(w, X) : caseyWhole(w, X));
+
+/** The feed's standing as a visitor's list shows it (every entity says the same), or undefined for no list. */
+const shownFeed = (list: Entity[]): string | undefined => (list[0]?.props.quality as any)?.feed?.state;
+/** 6. the counters a visitor's list shows down on their own (its feed counted, its own standing not, since a time). */
+const shownDown = (list: Entity[]) => list.filter((e) => { const q = e.props.quality as any; return q && q.state !== 'counted' && q.feed?.state === 'counted' && q.since != null; });
+
+/** Whether the portal held, when the list was made, a count for the counter `e` shows, for the hour it shows. */
+function holds(kind: Kind, w: any, e: Entity, p: Poll): boolean {
+  const id = e.id.slice(e.id.indexOf(':') + 1);
+  if (kind === 'lines') return (w as ReturnType<typeof linesWorld>).rows(e.t - H, p.made).some((r) => r.countlineid === id);
+  if (kind === 'ped') return p.feed?.at != null && ((w as ReturnType<typeof pedWorld>).held(p.feed.at, p.made).get(id) ?? 0) > 0;
+  // a channel shows its newest row from the three hours before
+  for (let h = Math.floor(p.made / H) * H; h >= p.made - 3 * H; h -= H) if ((w as ReturnType<typeof caseyWorld>).rows(h, p.made).some((r) => r.dev_netid === id)) return true;
+  return false;
+}
+/** 7. each poll at which a counted feed shows a counter without its count, where the portal held one for the hour shown. */
+function showsCounts(kind: Kind, w: any) {
+  const wrong: string[] = [];
+  return {
+    wrong,
+    check(p: Poll) {
+      if (shownFeed(p.list) !== 'counted') return;
+      const gone = p.list.filter((e) => e.basis !== 'observed' && holds(kind, w, e, p));
+      if (gone.length) wrong.push(`${iso(p.at)}: ${gone.length} of ${p.list.length}, as "${String(gone[0].props.status).slice(-60)}"${p.threw ? ' (the poll failed)' : ''}`);
+    },
+  };
+}
+
+/** 6. each counter that steps down, and when: none, where every hour of every counter is sound. */
+function countersDown() {
+  const prev = new Map<string, string>(), downs: string[] = [];
+  return {
+    downs,
+    check(p: Poll) {
+      for (const [id, c] of Object.entries((p.stored as Kept | undefined)?.counters ?? {})) {
+        const s = c.st?.state ?? 'counted';
+        if (s !== 'counted' && (prev.get(id) ?? 'counted') === 'counted') downs.push(`${id} at ${iso(p.at)}, ${c.st!.reason?.code}`);
+        prev.set(id, s);
+      }
+      for (const e of shownDown(p.list)) if (!downs.some((d) => d.startsWith(`shown ${e.id} `))) downs.push(`shown ${e.id} at ${iso(p.at)}: ${(e.props.quality as any).why}`);
+    },
+  };
+}
+
+/**
+ * 3. the feed steps down (impaired, or missing for a fault: late, for want of anything new, is not a step down, and 4 holds
+ * it) only on an hour whose whole look fails. Checked where it steps down, on the hour it was judged on.
+ */
+function stepsDownOnlyFor(kind: Kind, judge: (X: number) => Verdict, label: string) {
+  let before: Standing | undefined;
+  const down = (s?: Standing) => !!s && s.state !== 'counted' && !s.late;
+  return (p: Poll) => {
+    if (down(p.feed) && !down(before)) {
+      const v = judge(p.feed!.at!);
+      expect(v.says, `${kind} (${label}) stepped down at ${iso(p.at)} on ${iso(p.feed!.at!)}, whose whole look ${v.says}: ${JSON.stringify(p.feed)}`).toBe('fails');
+    }
+    before = p.feed;
+  };
+}
+
+const MOVES: [string, Moves][] = [
+  ['as it should', {}],
+  ['a first look in part', { part: 0.1, partLag: 20 * MIN }],
+  ['an hour never filled', { never: (h: number) => (h - T) % DAY === 13 * H }],
+  ['every 37th request answered empty', { empty: (n: number) => n % 37 === 5 }],
+];
+/** The pedestrian table loads each counter's minutes in order, some counters behind the rest: past the hour judged. */
+const PED_MOVES: [string, Moves][] = [
+  ['with a tenth of its counters 70 minutes behind the rest', { part: 0.9, partLag: 70 * MIN }],
+  ['with nine tenths of its counters 70 minutes behind the rest', { part: 0.1, partLag: 70 * MIN }],
+];
+
+describe.runIf(MEL)('the count adapters through what a portal can do', () => {
+  if (!MEL) return;   // a skipped suite's body still runs; Melbourne's counters are off Sydney's map
+  afterEach(() => { vi.useRealTimers(); vi.resetModules(); });
+  const from = T, to = T + 2 * DAY;
+
+  for (const kind of ['lines', 'ped', 'casey'] as const) {
+    const world = (moves: Moves) => (kind === 'lines' ? linesWorld(T - 3 * DAY, moves) : kind === 'ped' ? pedWorld(moves) : caseyWorld(T - 3 * DAY, moves));
+
+    for (const [label, moves] of [...MOVES, ...(kind === 'ped' ? PED_MOVES : [])]) {
+      it(`${kind}, the portal ${label}, polled two days: steps down only on an hour whose whole look fails${moves.never ? '' : ', and steps no counter down'}`, async () => {
+        const w = world(moves), down = stepsDownOnlyFor(kind, whole(kind, w), label), counters = countersDown(), counts = showsCounts(kind, w), shown: string[] = [];
+        await drive(kind, w, schedule(from, to, EVERY[kind], moves), [], (p) => {
+          readsBack(p); down(p); counters.check(p);
+          // 3. every hour sound and published: counted at every poll; an hour never published: never impaired
+          const f = shownFeed(p.list) ?? 'counted';
+          if (moves.never ? f === 'impaired' : f !== 'counted') shown.push(`${iso(p.at)}: ${f}${p.note ? `, "${p.note}"` : ''}${p.threw ? ' (the poll failed)' : ''}`);
+          // 7. as it should, and an empty answer in passing: a counted feed shows the counts the portal holds
+          if (!moves.never && moves.part == null) counts.check(p);
+        });
+        expect(shown, `${kind} (${label}): the feed shown not counted`).toEqual([]);
+        if (!moves.never) expect(counters.downs, `${kind} (${label}): counters stepped down`).toEqual([]);
+        expect(counts.wrong, `${kind} (${label}): counts held but not shown`).toEqual([]);
+      }, 120_000);
+    }
+
+    for (const away of [1 * H, 3 * H, 20 * H, 3 * DAY, 9 * DAY, 40 * DAY]) {
+      for (const lost of [false, true]) {
+        const label = `away ${away / H} hours, its hours ${lost ? 'never filled' : 'filled in'}`;
+        it(`${kind}, the portal ${label}: steps down only on an hour whose whole look fails, and is late only until its first whole sound hour${lost ? '' : '; steps no counter down'}`, async () => {
+          const a = { from: T + 6 * H + 17 * MIN, to: T + 6 * H + 17 * MIN + away, lost }, moves: Moves = { away: [a] }, w = world(moves), down = stepsDownOnlyFor(kind, whole(kind, w), label), counters = countersDown();
+          const late: string[] = [];
+          await drive(kind, w, schedule(from, a.to + DAY, EVERY[kind], moves), [], (p) => {
+            readsBack(p); down(p); counters.check(p);
+            // 4. once a whole hour newer than the outage is sound and the adapter has looked at it, the feed is shown counted
+            if (p.at > a.to + (kind === 'ped' ? 2 * H : 3 * H) && (shownFeed(p.list) ?? 'counted') !== 'counted') late.push(`${iso(p.at)} ${shownFeed(p.list)}${p.feed?.late ? ' late' : ''}`);
+          });
+          expect(late, `${kind} still late after its first whole sound hour`).toEqual([]);
+          if (!lost) expect(counters.downs, `${kind} (${label}): counters stepped down`).toEqual([]);
+        }, 120_000);
+      }
+    }
+
+    it(`${kind}: the server down an hour to forty days, then started afresh on its store: steps down only on an hour whose whole look fails, steps no counter down, and is counted again`, async () => {
+      for (const down of [1 * H, 20 * H, 3 * DAY, 9 * DAY, 40 * DAY]) {
+        const label = `server down ${down / H} hours`, moves: Moves = {}, w = world(moves), d = { from: T + 5 * H, to: T + 5 * H + down }, check = stepsDownOnlyFor(kind, whole(kind, w), label), counters = countersDown();
+        let last: Poll | undefined;
+        await drive(kind, w, schedule(from, d.to + 6 * H, EVERY[kind], moves, [d]), [d.to], (p) => { readsBack(p); check(p); counters.check(p); last = p; });
+        expect(last!.feed, `${kind} after ${label}`).toMatchObject({ state: 'counted' });
+        expect(counters.downs, `${kind} (${label}): counters stepped down`).toEqual([]);
+      }
+    }, 120_000);
+  }
+
+  for (const [label, moves] of MOVES) {
+    it(`lines and pedestrian counters, the portal ${label}, the feed falling: never shown as counted on an hour whose whole look fails`, async () => {
+      const fall = T + 10 * H, m: Moves = { ...moves, health: (h) => (h >= fall ? 0.05 : 1) };
+      const lw = linesWorld(T - 3 * DAY, m), named: string[] = [];
+      let shown = 0;
+      // 2. fallen, the feed is shown impaired once its first fallen hour is looked at whole (an hour never published: missing)
+      const impaired = (kind: Kind, p: Poll, by: number) => {
+        const f = shownFeed(p.list);
+        if (p.at >= fall + by && f !== 'impaired' && !(moves.never && f === 'missing')) named.push(`${kind} at ${iso(p.at)}: ${f}`);
+      };
+      await drive('lines', lw, schedule(from, T + DAY, EVERY.lines, m), [], (p) => {
+        readsBack(p); impaired('lines', p, 4 * H);
+        for (const e of p.list) {
+          if (e.basis !== 'observed') continue;
+          const X = e.t - H, v = linesWhole(lw, X);
+          expect(v.says === 'fails', `count line ${e.id} shown as counted at ${iso(p.at)} for ${iso(X)}, whose whole look fails`).toBe(false);
+          shown++;
+        }
+      });
+      expect(shown).toBeGreaterThan(0);
+      const pw = pedWorld(m);
+      await drive('ped', pw, schedule(from, T + DAY, EVERY.ped, m), [], (p) => {
+        readsBack(p); impaired('ped', p, 3 * H);
+        const X = p.feed?.at; if (X == null) return;
+        if (p.list.some((e) => e.basis === 'observed')) expect(pedWhole(pw, X).says === 'fails', `pedestrian counters shown as counted at ${iso(p.at)} for ${iso(X)}, whose whole look fails`).toBe(false);
+      });
+      expect(named, 'a fallen feed not shown impaired').toEqual([]);
+    }, 120_000);
+  }
+
+  // ---- an answer that cannot be right (the fourth review of 8 December) ------------------------------------------------
+
+  for (const share of [0.3, 0.08]) {
+    it(`pedestrian counters, every sum of the table at ${share * 100}% for half an hour, the hour shown read whole before: the polls fail, the list as it was (finding 1)`, async () => {
+      // 4 pm: the hour from 2 pm has been shown whole since about 3:40, and is shown until about 4:36
+      const cut = { from: T + 8 * H, to: T + 8 * H + 30 * MIN, share }, w = pedWorld({ cut: [cut] }), short: string[] = [];
+      let failed = 0;
+      await drive('ped', w, schedule(T, T + 12 * H, EVERY.ped, {}), [], (p) => {
+        readsBack(p); if (p.threw) failed++;
+        const X = p.feed?.at; if (X == null) return;
+        const whole = w.final(X);
+        for (const e of p.list) {
+          const n = (e.props.quality as any)?.walk?.[0], all = whole.get(e.id.split(':')[1]);
+          if (e.basis === 'observed' && n != null && all != null && n < all / 2) short.push(`${iso(p.at)}: ${e.label} shows ${n} for the hour from ${iso(X)}, which holds ${all}`);
+        }
+      }, (at) => at >= cut.from && at < cut.to);
+      expect(short.slice(0, 3), `${short.length} counts shown under half the hour's`).toEqual([]);
+      expect(failed).toBe(6);
+    }, 120_000);
+  }
+
+  /** `world`, its answers to requests matching `match` cut to the rows of `keep`, while `cut` lasts. */
+  const cutting = (world: any, match: string, keep: (r: any) => boolean, cut: { from: number; to: number }) => ({
+    ...world, json: (now: number) => async (u: string) => {
+      const r = await world.json(now)(u);
+      return now >= cut.from && now < cut.to && decodeURIComponent(u).includes(match) && Array.isArray(r) ? r.filter(keep) : r;
+    },
+  });
+  it('count lines and Casey\'s channels, the hour shown answered with fewer rows than before for half an hour: the polls fail, the list as it was (finding 1)', async () => {
+    const third = (id: string) => [...id].reduce((a, c) => a + c.charCodeAt(0), 0) % 3 === 0;
+    // the count lines' hour from 2 pm is all in at 4:15; Casey's from 1 pm by 3:30, and the next begins at 4
+    for (const [kind, w, cut] of [
+      ['lines', cutting(linesWorld(T - 3 * DAY, {}), "datetime = date'", (r) => third(r.countlineid), { from: T + 8 * H + 20 * MIN, to: T + 8 * H + 50 * MIN }), { from: T + 8 * H + 20 * MIN, to: T + 8 * H + 50 * MIN }],
+      ['casey', cutting(caseyWorld(T - 3 * DAY, {}), 'date >=', (r) => third(r.dev_netid), { from: T + 7 * H + 30 * MIN, to: T + 8 * H }), { from: T + 7 * H + 30 * MIN, to: T + 8 * H }],
+    ] as [Kind, any, { from: number; to: number }][]) {
+      const counts = showsCounts(kind, w); let failed = 0;
+      await drive(kind, w, schedule(T, T + 12 * H, EVERY[kind], {}), [], (p) => {
+        readsBack(p); counts.check(p); if (p.threw) failed++;
+        expect(shownFeed(p.list) ?? 'counted', `${kind} at ${iso(p.at)}`).toBe('counted');
+      }, (at) => at >= cut.from && at < cut.to);
+      expect(counts.wrong, `${kind}: counts held but not shown`).toEqual([]);
+      expect(failed, kind).toBe(2);
+    }
+  }, 120_000);
+
+  it('count lines, every row of an hour answered twice for its first quarter-hour of looks, once after: no poll fails, the counts shown (finding 1, as the review\'s odd-rows G1b drives it)', async () => {
+    // a look that holds a line's row twice holds that line once: the look after it, each row once, holds as many lines
+    const w0 = linesWorld(T - 3 * DAY, {});
+    const w = { ...w0, json: (now: number) => async (u: string) => {
+      const r = await w0.json(now)(u), m = /datetime = date'([^']+)'/.exec(decodeURIComponent(u));
+      return m && Array.isArray(r) && now < Date.parse(m[1]) + H + 90 * MIN ? [...r, ...r] : r;
+    } };
+    const counts = showsCounts('lines', w);
+    await drive('lines', w, schedule(T, T + 12 * H, EVERY.lines, {}), [], (p) => {
+      readsBack(p); counts.check(p);
+      expect(shownFeed(p.list) ?? 'counted', `at ${iso(p.at)}`).toBe('counted');
+    });
+    expect(counts.wrong, 'counts held but not shown').toEqual([]);
+  }, 120_000);
+
+  /** The request each adapter asks its newest count by. */
+  const NEWEST: Record<Kind, string> = { lines: 'order_by=datetime', ped: 'max(sensing_datetime)', casey: 'date >=' };
+  const empty = (kind: Kind, u: string) => (kind === 'lines' && u.includes('order_by=datetime') ? { results: [] } : []);
+  for (const kind of ['lines', 'ped', 'casey'] as const) {
+    it(`${kind}: one empty answer to the newest-count request, at each poll of an hour in turn: that poll fails, the list as it was, the feed shown counted (finding 2)`, async () => {
+      const base = T + 5 * H;
+      for (let blip = base; blip < base + H; blip += EVERY[kind]) {
+        const w0: any = kind === 'lines' ? linesWorld(T - 3 * DAY, {}) : kind === 'ped' ? pedWorld({}) : caseyWorld(T - 3 * DAY, {});
+        const w = { ...w0, json: (now: number) => async (u: string) => { const d = decodeURIComponent(u); return now === blip && d.includes(NEWEST[kind]) && !d.includes('avg(') ? empty(kind, d) : w0.json(now)(u); } };
+        const counts = showsCounts(kind, w); let prev: Entity[] | undefined;
+        await drive(kind, w, schedule(base - 2 * H, base + 3 * H, EVERY[kind], {}), [], (p) => {
+          readsBack(p); counts.check(p);
+          expect(shownFeed(p.list) ?? 'counted', `${kind}, the answer at ${iso(blip)} empty: at ${iso(p.at)}`).toBe('counted');
+          if (p.at === blip) { expect(p.threw, iso(blip)).toBeDefined(); expect(p.list).toBe(prev); }
+          prev = p.list;
+        });
+        expect(counts.wrong, `${kind}, the answer at ${iso(blip)} empty`).toEqual([]);
+      }
+    }, 120_000);
+  }
+
+  /** Polls every `step`, and after a poll that fails, again 2, 4, 8 and then 15 minutes later, as the runtime does: those
+   *  in `span` fail until it has lasted `EMPTY_FOR` from the first of them. */
+  function retrying(from: number, to: number, step: number, span: { from: number; to: number }): number[] {
+    const out: number[] = [];
+    let first: number | undefined;
+    for (let t = from, n = 0; t <= to;) {
+      out.push(t);
+      if (t >= span.from && t < span.to) first ??= t;
+      n = first != null && t < span.to && t < first + EMPTY_FOR ? n + 1 : 0;
+      t += n ? Math.min(MIN * 2 ** n, 15 * MIN) : step;
+    }
+    return out;
+  }
+  for (const kind of ['ped', 'lines', 'casey'] as const) {
+    it(`${kind}: the portal answering every request empty for 45 minutes (the pedestrian table drained, as on 8 December): the polls fail for ten minutes, then every counter shows its usual and the feed is missing; counted again at the first poll after (finding 2)`, async () => {
+      // 2 pm, a restart in the middle of the ten minutes (the time of the first empty answer is in the store)
+      const d = { from: T + 6 * H + 3 * MIN, to: T + 6 * H + 48 * MIN };
+      const w0: any = kind === 'lines' ? linesWorld(T - 3 * DAY, {}) : kind === 'ped' ? pedWorld({ drain: [d] }) : caseyWorld(T - 3 * DAY, {});
+      const w = kind === 'ped' ? w0 : { ...w0, json: (now: number) => async (u: string) => (now >= d.from && now < d.to ? empty(kind, decodeURIComponent(u)) : w0.json(now)(u)) };
+      for (const [label, times] of [
+        ['polled at its interval', schedule(T + 4 * H, T + 9 * H, EVERY[kind], {})],
+        ['polled again 2, 4 and 8 minutes after a failure', retrying(T + 4 * H, T + 9 * H, EVERY[kind], d)],
+      ] as [string, number[]][]) {
+        const seen: { at: number; threw: boolean; feed?: string; observed: number; n: number }[] = [];
+        let first: number | undefined;
+        await drive(kind, w, times, [times.filter((t) => t >= d.from)[1]], (p) => {
+          readsBack(p);
+          if (p.at >= d.from) first ??= p.at;
+          seen.push({ at: p.at, threw: !!p.threw, feed: shownFeed(p.list), observed: p.list.filter((e) => e.basis === 'observed').length, n: p.list.length });
+        });
+        const at = (t: number) => seen.filter((s) => s.at >= t)[0], within = seen.filter((s) => s.at >= d.from && s.at < d.to);
+        // before the ten minutes are out: each poll fails, and the counts stay on show
+        for (const s of within.filter((x) => x.at < first! + EMPTY_FOR)) expect(s, `${kind} (${label}) at ${iso(s.at)}`).toMatchObject({ threw: true, feed: 'counted' });
+        // from then until the portal answers again: every counter shows its usual, the feed missing
+        const after = within.filter((x) => x.at >= first! + EMPTY_FOR);
+        expect(after.length, `${kind} (${label})`).toBeGreaterThan(0);
+        for (const s of after) expect(s, `${kind} (${label}) at ${iso(s.at)}`).toMatchObject({ threw: false, feed: 'missing', observed: 0 });
+        expect(after[0].n, `${kind} (${label}): the counters keep their places`).toBeGreaterThan(0);
+        // the first poll after: counted, counts shown
+        expect(at(d.to), `${kind} (${label}) after`).toMatchObject({ threw: false, feed: 'counted' });
+        expect(at(d.to).observed, `${kind} (${label}) after`).toBeGreaterThan(0);
+      }
+    }, 120_000);
+  }
+
+  for (const [kind, d] of [['lines', { from: T + 6 * H + 16 * MIN, to: T + 6 * H + 46 * MIN }], ['ped', { from: T + 6 * H + 45 * MIN, to: T + 7 * H + 15 * MIN }]] as [Kind, { from: number; to: number }][]) {
+    it(`${kind}: the portal answering empty for half an hour, the hour shown the same before and after: missing after ten minutes, counted at the first poll after (finding 2)`, async () => {
+      const w0: any = kind === 'lines' ? linesWorld(T - 3 * DAY, {}) : pedWorld({ drain: [d] });
+      const w = kind === 'ped' ? w0 : { ...w0, json: (now: number) => async (u: string) => (now >= d.from && now < d.to ? empty(kind, decodeURIComponent(u)) : w0.json(now)(u)) };
+      const seen: Poll[] = [];
+      await drive(kind, w, retrying(T + 4 * H, T + 9 * H, EVERY[kind], d), [], (p) => { readsBack(p); seen.push(p); });
+      const before = seen.filter((p) => p.at < d.from).pop()!, within = seen.filter((p) => p.at >= d.from && p.at < d.to), after = seen.find((p) => p.at >= d.to)!;
+      expect(within.some((p) => shownFeed(p.list) === 'missing' && !p.threw), kind).toBe(true);
+      // the hour it judged before it went quiet is the one it looks at first after: a sound look at it steps it up
+      expect(after.feed?.at, kind).toBe(before.feed?.at);
+      expect(shownFeed(after.list), kind).toBe('counted');
+      expect(after.list.filter((e) => e.basis === 'observed').length, kind).toBeGreaterThan(0);
+    }, 120_000);
+  }
+
+  // the lines alive answered empty: an answer that cannot be right where the store holds counts from the days asked over
+  const ALIVE = 'group_by=countlineid';
+  it('count lines, the quiet lines counting nobody from 1 to 6 am: one empty answer to the lines alive, at each poll from 2 to 7 am in turn: that poll fails, the list as it was, the feed shown counted, no line down (finding 3)', async () => {
+    // a line whose usual for the hour is under 10 people counts nobody, and sends no row, from 1 to 6 am: under the rule's
+    // 100 people for a silence, and as many lines do on a real night (10 November 2026: 147 rows in the hour from 2 am)
+    const table = countsTable(), usual = (id: string, h: number) => (tableUsual(table.get(`com-transport-activity-counts:${id}:walk`), h) ?? 0) + (tableUsual(table.get(`com-transport-activity-counts:${id}:ride`), h) ?? 0);
+    const local = (h: number) => ((((h - T) / H + 8) % 24) + 24) % 24, quiet: Moves = { nobody: (id, h) => local(h) >= 1 && local(h) < 6 && usual(id, h) < 10 };
+    const night = T + 18 * H;
+    for (let blip = night; blip < night + 5 * H; blip += EVERY.lines) {
+      const w0 = linesWorld(T - 3 * DAY, quiet);
+      const w = { ...w0, json: (now: number) => async (u: string) => (now === blip && decodeURIComponent(u).includes(ALIVE) ? [] : w0.json(now)(u)) };
+      const counters = countersDown(); let prev: Entity[] | undefined, at: Poll | undefined, kept = false;
+      await drive('lines', w, schedule(blip - 2 * H, blip + 6 * H, EVERY.lines, quiet), [], (p) => {
+        readsBack(p); counters.check(p);
+        expect(shownFeed(p.list) ?? 'counted', `the lines alive answered empty at ${iso(blip)}: at ${iso(p.at)}`).toBe('counted');
+        if (p.at === blip) { at = p; kept = p.list === prev; }
+        prev = p.list;
+      });
+      expect(counters.downs, `the lines alive answered empty at ${iso(blip)}`).toEqual([]);
+      expect(at?.threw, iso(blip)).toBeDefined();
+      expect(kept, iso(blip)).toBe(true);
+    }
+  }, 600_000);
+  it('count lines, the feed falling, the lines alive answered empty at the first poll that holds the fallen hour: that poll fails, and no line is shown as counted on an hour whose whole look fails (finding 3)', async () => {
+    const fall = T + 10 * H, m: Moves = { part: 0.1, partLag: 20 * MIN, health: (h) => (h >= fall ? 0.05 : 1) }, w0 = linesWorld(T - 3 * DAY, m);
+    const times = schedule(T, T + DAY, EVERY.lines, m), blip = times.find((t) => w0.rows(fall, t).length)!;
+    const w = { ...w0, json: (now: number) => async (u: string) => (now === blip && decodeURIComponent(u).includes(ALIVE) ? [] : w0.json(now)(u)) };
+    let shown = 0, prev: Entity[] | undefined, threw: string | undefined, kept = false;
+    const wrong: string[] = [];
+    await drive('lines', w, times, [], (p) => {
+      readsBack(p);
+      if (p.at === blip) { threw = p.threw; kept = p.list === prev; }
+      prev = p.list;
+      for (const e of p.list) {
+        if (e.basis !== 'observed') continue;
+        const X = e.t - H;
+        if (linesWhole(w0, X).says === 'fails') wrong.push(`${e.id} at ${iso(p.at)} for ${iso(X)}`);
+        shown++;
+      }
+    });
+    expect(wrong, 'count lines shown as counted on an hour whose whole look fails').toEqual([]);
+    expect(shown).toBeGreaterThan(0);
+    expect(threw, iso(blip)).toBeDefined();
+    expect(kept, iso(blip)).toBe(true);
+  }, 120_000);
+
+  it('pedestrian counters, a fifth of them silent from 2 pm for a day: each says one since, from 2 pm, and names the people that span usually sees only while the table holds it whole (finding 4)', async () => {
+    const dead = T + 6 * H, fifth = new Set(pedWorld({}).ids.filter((_, i) => i % 5 === 0)), m: Moves = { nobody: (id, h) => fifth.has(id) && h >= dead };
+    const pw = pedWorld(m), table = countsTable(), wrong: string[] = [];
+    let named = 0, after = 0;
+    await drive('ped', pw, schedule(T, dead + 26 * H, EVERY.ped, m), [], (p) => {
+      readsBack(p);
+      const counters = (p.stored as Kept).counters;
+      for (const [id, c] of Object.entries(counters)) {
+        const st = c.st, r = st?.reason as any; if (!st || st.state === 'counted' || !fifth.has(id)) continue;
+        if (st.since !== dead || r.since !== dead) wrong.push(`${iso(p.at)} ${id}: since ${iso(st.since!)}, its reason since ${iso(r.since)}`);
+      }
+      for (const e of p.list) {
+        const why = String((e.props.quality as any)?.why ?? ''), id = e.id.split(':')[1], st = counters[id]?.st;
+        if (/^(Missing|Impaired) since [^:]*: .* since /.test(why)) wrong.push(`${iso(p.at)} ${e.label}: ${why}`);
+        const span = /a span that usually sees about ([\d,]+) people/.exec(why);
+        if (!span || !st?.at) { if (fifth.has(id) && p.at > dead + 17 * H) after++; continue; }
+        let usual = 0; for (let h = dead; h <= st.at; h += H) usual += tableUsual(table.get(`com-pedestrian-hourly:${id}`), h) ?? 0;
+        if (Math.abs(+span[1].replace(/,/g, '') - usual) > 1) wrong.push(`${iso(p.at)} ${e.label}: "${why}", of ${Math.round(usual)}`);
+        named++;
+      }
+    });
+    expect(wrong.slice(0, 3), `${wrong.length} wrong`).toEqual([]);
+    expect(named).toBeGreaterThan(0);
+    expect(after).toBeGreaterThan(0);
+  }, 120_000);
+
+  for (const [label, moves] of PED_MOVES) {
+    it(`pedestrian counters, the portal ${label}, the feed falling: never shown as counted on an hour whose whole look fails; an hour still coming in says so`, async () => {
+      const m: Moves = { ...moves, health: (h) => (h >= T + 10 * H ? 0.05 : 1) }, pw = pedWorld(m), coming: string[] = [];
+      await drive('ped', pw, schedule(from, T + DAY, EVERY.ped, m), [], (p) => {
+        readsBack(p);
+        const X = p.feed?.at; if (X == null) return;
+        if (p.list.some((e) => e.basis === 'observed')) expect(pedWhole(pw, X).says === 'fails', `pedestrian counters shown as counted at ${iso(p.at)} for ${iso(X)}, whose whole look fails`).toBe(false);
+        if (p.list.some((e) => String(e.props.status).endsWith(COMING))) coming.push(iso(p.at));
+      });
+      // most counters an hour behind: the first looks at a sound hour hold too little to show, and say why
+      if (moves.part! < 0.5) expect(coming.length).toBeGreaterThan(0);
+    }, 120_000);
+  }
+});

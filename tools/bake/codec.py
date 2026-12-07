@@ -28,12 +28,12 @@ def convert(f):
     write(f[:-3], h, s); return 1
 if __name__ == '__main__':
     import sys, glob, os, hashlib; from multiprocessing import Pool
-    C = sys.argv[1]; fs = [f for k in 'gfbmlt' for f in glob.glob(f'{C}/{k}/*.gz')]
+    C = sys.argv[1]; fs = [f for k in 'gfbmltp' for f in glob.glob(f'{C}/{k}/*.gz')]
     with Pool() as p: print('converted', sum(p.imap_unordered(convert, fs, 32)), 'of', len(fs))
     m = json.load(open(C + '/meta.json')); raw = gzip.open(C + '/height.bin.gz').read()
     if raw[:4] != b'LBH2': height(C + '/height.bin.gz', np.frombuffer(raw, '<i2').reshape(m['gh'], m['gw']))
     H = hashlib.sha256()
-    extra = [f for f in ('trees.json',) if os.path.exists(f'{C}/{f}')]   # a city that hands the bake its trees (tree_hook.py)
+    extra = [f for f in ('trees.json', 'stations.json') if os.path.exists(f'{C}/{f}')]   # a city that hands the bake its trees (tree_hook.py); the stations' nodes (paths.py)
     for f in sorted(fs) + [C + '/height.bin.gz', C + '/shore.bin.gz', C + '/shapes.json', C + '/places.json'] + [f'{C}/{f}' for f in extra]: H.update(open(f, 'rb').read())
     m['v'] = H.hexdigest()[:10]; json.dump(m, open(C + '/meta.json', 'w'), separators=(',', ':'))
     for f in ['meta.json', 'places.json', 'shapes.json'] + extra: open(f'{C}/{f}.gz', 'wb').write(gzip.compress(open(f'{C}/{f}', 'rb').read(), 9, mtime=0))

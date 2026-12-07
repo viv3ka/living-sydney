@@ -113,10 +113,11 @@ class Junction:
 class Junctions:
     """The city's junctions. polys: (polygon, the class of road whose surface it takes); cut[k] and plain[k]: intervals
     (s0, s1) of road k, in metres along it, not drawn, or drawn with no lines; edge[k]: (s0, s1, EDGE_LEFT or EDGE_RIGHT) where
-    its edge line breaks; paint: (two points, width, pattern, road class) for every painted line."""
+    its edge line breaks; paint: (points, width, pattern, road class) for every painted line. islands: raised islands, drawn
+    over the roads; traced: the ground where a traced junction stands (traced.py), on which the bake lays no footpath casing."""
 
     def __init__(s):
-        s.list = []; s.polys = []; s.paint = []; s.stats = collections.Counter()
+        s.list = []; s.polys = []; s.paint = []; s.islands = []; s.traced = []; s.stats = collections.Counter()
         s.cut = collections.defaultdict(list); s.plain = collections.defaultdict(list); s.edge = collections.defaultdict(list)
 
 
@@ -279,6 +280,7 @@ def build(roads, signs=(), crossings_dir=None):
     for n, j in enumerate(J.list): _shape(J, j, sig.get(n, []))
     _medians(J, jid)
     crossings = _crossings(J, roads, C, S, occ, at_node, crossings_dir or {})
+    J.crossings = crossings   # kept for the walking network (paths.py), which joins the footpaths across them
     claimed = set()
     for j in J.list: _lines(J, j, crossings, claimed)
     _midblock(J, roads, C, S, crossings, claimed)

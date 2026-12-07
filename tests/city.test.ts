@@ -166,6 +166,18 @@ describe('renderer portability', () => {
     for (const f of readdirSync(ROOT + 'shared/cities').filter((f) => f.endsWith('.json'))) for (const m of ['social.jpg', 'poster.jpg']) expect(existsSync(`${ROOT}web/media/${f.replace('.json', '')}/${m}`), `${f}: ${m}`).toBe(true);
     expect(existsSync(ROOT + 'web/static/media'), 'media shared by every city').toBe(false);
   });
+  it('gives every city its own skyline for the loading screen to draw', async () => {
+    const { skyline, VIEW_BOX } = await import('../web/src/skyline.ts'), page = readFileSync(ROOT + 'web/index.html', 'utf8'), drawn = new Map<string, string>();
+    for (const id of readdirSync(ROOT + 'shared/cities').filter((f) => f.endsWith('.json')).map((f) => f.replace('.json', ''))) {
+      const file = `${ROOT}web/skyline/${id}.svg`; expect(existsSync(file), `web/skyline/${id}.svg`).toBe(true);
+      const { line, sea } = skyline(readFileSync(file, 'utf8'));
+      // path data and nothing else: the build writes it into an attribute of the page
+      for (const d of [line, sea]) expect(d, id).toMatch(/^M[-\d.,\sMLHVQTCSAZmlhvqtcsaz]+$/);
+      expect(drawn.has(line), `${id} waits under ${drawn.get(line)}'s skyline`).toBe(false); drawn.set(line, id);
+    }
+    // the page holds no drawing itself, and frames the one the build gives it as the drawings are framed
+    expect(page).toContain(`<svg viewBox="${VIEW_BOX}"`); expect(page.match(/d="%CITY_SKYLINE%"/g)?.length).toBe(2); expect(page).toContain('d="%CITY_SEA%"'); expect(page).not.toMatch(/\sd="M/);
+  });
   it('asks for nothing by a path from the site root, so it can be served under one', () => { expect(src + readFileSync(ROOT + 'web/index.html', 'utf8')).not.toMatch(/[\x27"`(=]\/(api|city|media|assets|icon)\b/); });
   it('orders quality tiers sensibly', async () => { const { SETTINGS, TIERS } = await import('../web/src/engine/device.ts'); for (let i = 1; i < TIERS.length; i++) { const a = SETTINGS[TIERS[i - 1]], b = SETTINGS[TIERS[i]]; expect(b.maxPx).toBeGreaterThan(a.maxPx); expect(b.city).toBeGreaterThan(a.city); expect(b.budget).toBeGreaterThan(a.budget); } expect(SETTINGS.high.refl && SETTINGS.high.ao).toBe(true); });
 });

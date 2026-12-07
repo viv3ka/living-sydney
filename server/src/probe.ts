@@ -25,7 +25,7 @@ const kinds = (xs: Iterable<{ source: string; kind: string }>, s: string) => {
 };
 for (const r of runners) {
   const h = r.health, id = r.adapter.id, age = h.newestObservation ? Math.round((Date.now() - h.newestObservation) / 1000) + 's' : '-';
-  console.log(`\n■ ${id}  ${h.state}${h.error ? '  ' + h.error : ''}${h.missing ? '  missing ' + h.missing : ''}  ${h.latencyMs ?? '-'}ms  newest ${age}`);
+  console.log(`\n■ ${id}  ${h.state}${h.error ? '  ' + h.error : ''}${h.note ? '  note: ' + h.note : ''}${h.missing ? '  missing ' + h.missing : ''}  ${h.latencyMs ?? '-'}ms  newest ${age}`);
   console.log(`   entities ${kinds(store.entities.values(), id) || 0}   events ${kinds(store.events.values(), id) || 0}`);
   const n = full ? 12 : 2;
   for (const e of [...store.entities.values()].filter((x) => x.source === id).slice(0, n)) console.log('   E', JSON.stringify(e));
