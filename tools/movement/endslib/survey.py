@@ -111,9 +111,9 @@ def vista(d):
     con.execute(f'create or replace table hh as {hh}')
     # a few people carry no weight (NaN in the file): they and their trips are left out of the rates
     con.execute(f'create or replace table pp as select * from ({pp}) where w is not null and not isnan(w)')
-    persons = con.execute("select homelga, daytype, sum(w), count(*) from pp join hh using (hhid) group by all").fetchall()
+    persons = con.execute("select homelga, daytype, sum(w), count(*) from pp join hh using (hhid) group by all order by all").fetchall()
     trips = con.execute(f"""select homelga, raw.daytype, {M} m, sum(raw.w), count(*) from raw join hh using (hhid) join pp using (persid)
-        where wave <> '2012_2020' group by all""").fetchall()
+        where wave <> '2012_2020' group by all order by all""").fetchall()
     unweighted_persons = con.execute(' + '.join(f"(select count(*) from read_csv_auto('{d}/person_vista_{w}.csv', all_varchar=true) where perspoststratweight ilike 'nan')" for w in WAVES_NEW).join(['select ', ''])).fetchone()[0]
     per = {}
     for lga, dt, wsum, n in persons:
@@ -130,14 +130,14 @@ def vista(d):
     tot = {}
     for dt in ('Weekday', 'Weekend'):
         pw = sum(v[0] for k, v in per.items() if k[1] == dt)
-        rs = con.execute(f"select {M} m, sum(raw.w), count(*) from raw join pp using (persid) where wave <> '2012_2020' and raw.daytype = '{dt}' group by all").fetchall()
+        rs = con.execute(f"select {M} m, sum(raw.w), count(*) from raw join pp using (persid) where wave <> '2012_2020' and raw.daytype = '{dt}' group by all order by all").fetchall()
         tot[dt.lower()] = {m: {'perPerson': round(s / pw, 4), 'n': n} for m, s, n in rs if n >= MIN_N}
     out['all'] = tot
 
     # when trips start, by purpose: walking (recent waves), bicycle (all waves pooled), every mode (recent waves)
     rh = {}
     for label, where in (('walk', f"{M} = 'walk' and wave <> '2012_2020'"), ('bicycle', f"{M} = 'bicycle'"), ('all', "wave <> '2012_2020'")):
-        rs = con.execute(f"select daytype, {P} p, hr, sum(wn), count(*) from trips where {where} and hr between 0 and 23 group by all").fetchall()
+        rs = con.execute(f"select daytype, {P} p, hr, sum(wn), count(*) from trips where {where} and hr between 0 and 23 group by all order by all").fetchall()
         acc = {}
         for dt, p, hr, s, n in rs:
             for key in (p, 'all'):
@@ -149,7 +149,7 @@ def vista(d):
     # how long trips are, by mode and purpose
     tl = {}
     for label, where in (('walk', f"{M} = 'walk' and wave <> '2012_2020'"), ('run', f"{M} = 'run'"), ('bicycle', f"{M} = 'bicycle'"), ('scooter', f"{M} = 'scooter'")):
-        x = con.execute(f"select km, wn, {P} p from trips where {where} and km > 0").fetchall()
+        x = con.execute(f"select km, wn, {P} p from trips where {where} and km > 0 order by all").fetchall()
         km = np.array([r[0] for r in x]); wn = np.array([r[1] for r in x]); pur = np.array([r[2] for r in x])
         res = {}
         for p in ['all'] + sorted(set(pur)):
@@ -166,7 +166,7 @@ def vista(d):
     legs = ' + '.join(f"(mode{i} = 'Walking')::int" for i in range(1, 10))
     legkm = ' + '.join(f"case when mode{i} = 'Walking' then coalesce(dist{i}, 0) else 0 end" for i in range(1, 10))
     rs = con.execute(f"""select daytype, {M} m, sum(w), sum(w * ({legs})), sum(w * ({legkm})), sum(w * km), count(*) from raw
-        where wave <> '2012_2020' group by all""").fetchall()
+        where wave <> '2012_2020' group by all order by all""").fetchall()
     wl = {}
     for dt, m, w, nl, kl, kt, n in rs:
         e = wl.setdefault(dt.lower(), {'walkTrips': 0, 'walkKm': 0, 'legs': 0, 'legKm': 0, 'byMode': {}})
@@ -213,7 +213,7 @@ def fit_beta(km, w, persons=None, boot=1000, seed=7):
 
 def decays(con):
     def get(where):
-        x = con.execute(f"select km, wn, wave || ':' || persid from trips where linkmode = 'Walking' and km > 0 and {where}").fetchall()
+        x = con.execute(f"select km, wn, wave || ':' || persid from trips where linkmode = 'Walking' and km > 0 and {where} order by all").fetchall()
         return np.array([r[0] for r in x]), np.array([r[1] for r in x]), np.array([r[2] for r in x])
     res = {}
     for k, where in (('school', SCHOOL_WHERE), ('visitors', VISIT_WHERE)):

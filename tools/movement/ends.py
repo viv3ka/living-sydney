@@ -37,7 +37,7 @@ class Out:
         np.save(os.path.join(self.dir, name + '.npy'), a)
         self.used.update(s for s in srcs if s in sources.SOURCES)
         e = {'file': name + '.npy', 'grid': grid, 'shape': list(a.shape), 'unit': unit, 'what': what, 'standing': standing,
-             'sources': srcs, 'year': year, 'licence': '; '.join(dict.fromkeys(sources.licence(s) for s in srcs if s in sources.SOURCES)),
+             'sources': srcs, 'year': year, 'licence': '; '.join(dict.fromkeys(sources.licence(s) for s in srcs)),
              'total': round(float(np.nansum(a)), 1)}
         if check: e['check'] = check
         if extra: e.update(extra)
@@ -46,7 +46,7 @@ class Out:
     def put_file(self, name, file, unit, what, standing, srcs, year, total=None, check=None, extra=None):
         self.used.update(s for s in srcs if s in sources.SOURCES)
         e = {'file': file, 'grid': 'points' if file.endswith('.json') else 'pairs', 'unit': unit, 'what': what, 'standing': standing, 'sources': srcs,
-             'year': year, 'licence': '; '.join(dict.fromkeys(sources.licence(s) for s in srcs if s in sources.SOURCES))}
+             'year': year, 'licence': '; '.join(dict.fromkeys(sources.licence(s) for s in srcs))}
         if total is not None: e['total'] = round(float(total), 1)
         if check: e['check'] = check
         if extra: e.update(extra)
@@ -206,7 +206,7 @@ def schools_part(city, dl, out, g, L):
     out.put('school_enrolment', g.points(x, n, e), 'students', 'The schools above summed by cell (estimated enrolments included; school_enrolment_published '
             'holds only the published)', 'observed and estimated' if est.any() else OBSERVED, out.arrays['schools']['sources'], 2026)
     if est.any():
-        out.put('school_enrolment_published', g.points(x[~est], n[~est], e[~est]), 'students', 'Published enrolments only', OBSERVED, srcs[:1], 2026)
+        out.put('school_enrolment_published', g.points(x[~est], n[~est], e[~est]), 'students', 'The government schools\' published enrolments alone (FTE), without the estimated non-government schools', OBSERVED, srcs[:1], 2026)
     # the days schools are open
     if city == 'sydney':
         texts = [open(sources.path(dl, k), encoding='utf-8', errors='replace').read() for k in ('nsw_terms_2026', 'nsw_terms_2027')]
@@ -224,7 +224,7 @@ def schools_part(city, dl, out, g, L):
                          f'up to {hol_years[-1]}: later years have no holidays taken out. Non-government schools set their own terms.',
                 'sources': ['vic_dates']}
     days.update({'urls': [sources.url(s) for s in days['sources']], 'licence': '; '.join(dict.fromkeys(sources.licence(s) for s in days['sources'])),
-                 'shape': 'terms[]: year, term, first and last student day, days (student days in the term), closed (public holidays inside it)', 'terms': terms})
+                 'shape': 'terms[]: year, term, first and last student day, days (student days in the term), closed (the weekdays between the first and last student day that are not student days: public holidays, and in NSW any day the calendar\'s weeks leave out)', 'terms': terms})
     write_json(os.path.join(ROOT, 'shared', 'movement', city, 'school-days.json'), days)
     out.used.update(days['sources'])
 
@@ -455,12 +455,12 @@ def main():
     srcs = {k: {'url': sources.url(k), 'file': sources.SOURCES[k][1], 'registry': sources.registry(k), 'licence': sources.licence(k), 'what': sources.SOURCES[k][4]}
             for k in sorted(out.used) if k in sources.SOURCES}
     srcs['overture'] = {'url': f's3://overturemaps-us-west-2/release/{sources.OVERTURE_RELEASE}/theme=places/type=place/', 'file': os.path.basename(pq),
-                        'registry': 'overture-places', 'licence': 'per row: CDLA-Permissive-2.0 (Meta, Microsoft), Apache-2.0 (Foursquare: keep its notice), CC0 (AllThePlaces)',
+                        'registry': 'overture-places', 'licence': sources.licence('overture'),
                         'what': 'Overture Maps places in the box, read over S3 with DuckDB, no key'}
-    srcs['overture_buildings'] = {'file': f'.geo/{city}/overture/building.parquet', 'registry': 'overture-buildings' + ('-melbourne' if city == 'melbourne' else ''),
-                                  'licence': 'ODbL 1.0 (OpenStreetMap) and CDLA-Permissive-2.0', 'what': 'the bake\'s Overture buildings, for floor area'}
+    srcs['overture_buildings'] = {'file': f'.geo/{city}/overture/building.parquet', 'registry': f'overture-buildings-{city}',
+                                  'licence': sources.licence('overture_buildings'), 'what': 'the bake\'s Overture buildings, for floor area'}
     srcs['osm'] = {'file': f'.geo/{city}/osm/city.osm.pbf', 'bytes': st.st_size, 'modified': datetime.date.fromtimestamp(st.st_mtime).isoformat(),
-                   'registry': 'osm-active-travel-features', 'licence': 'ODbL 1.0; attribute OpenStreetMap contributors (arrays made from it are a derived database under the same licence)',
+                   'registry': {'sydney': 'osm-nsw-extract', 'melbourne': 'osm-vic-extract'}[city], 'licence': sources.licence('osm'),
                    'what': 'the bake\'s OpenStreetMap extract of the city'}
     manifest = {'about': 'The trip ends for ' + city.capitalize() + ', made by tools/movement/ends.py into .geo/' + city + '/movement/ (not committed). Every '
                 'array is float32 on the grid in grid.json unless it says otherwise; standing says whether it was observed (counted or mapped), estimated '

@@ -3,7 +3,7 @@
  "city": "melbourne",
  "built": "2026-12-07",
  "command": "CITY=melbourne .geo/venv/bin/python tools/movement/ends.py",
- "seconds": 34,
+ "seconds": 36,
  "grid": {
   "cell": 100,
   "x0": -32000,
@@ -98,7 +98,7 @@
     "clue_blocks"
    ],
    "year": 2021,
-   "licence": "CC BY 4.0 (ABS copyright page); attribute Australian Bureau of Statistics; CC BY 4.0; attribute City of Melbourne",
+   "licence": "CC BY 4.0 (ABS copyright page); attribute Australian Bureau of Statistics; ODbL 1.0 (OpenStreetMap) and CDLA-Permissive-2.0 (Overture); attribute OpenStreetMap contributors and Overture Maps Foundation; CC BY 4.0; attribute City of Melbourne",
    "total": 2213740.0,
    "check": {
     "published": 2213740.0,
@@ -377,7 +377,7 @@
     "overture"
    ],
    "year": 2026,
-   "licence": "",
+   "licence": "per row: CDLA-Permissive-2.0 (Meta, Microsoft), Apache-2.0 (Foursquare: keep its notice), CC0 (AllThePlaces)",
    "total": 31519.0,
    "overture": {
     "release": "2026-11-18.0",
@@ -402,7 +402,7 @@
     "overture"
    ],
    "year": 2026,
-   "licence": "",
+   "licence": "per row: CDLA-Permissive-2.0 (Meta, Microsoft), Apache-2.0 (Foursquare: keep its notice), CC0 (AllThePlaces)",
    "total": 21939.0,
    "overture": {
     "release": "2026-11-18.0",
@@ -427,7 +427,7 @@
     "osm"
    ],
    "year": 2026,
-   "licence": "",
+   "licence": "ODbL 1.0; attribute OpenStreetMap contributors (arrays made from it are a derived database under the same licence)",
    "total": 17465.0
   },
   "food_osm": {
@@ -444,7 +444,7 @@
     "osm"
    ],
    "year": 2026,
-   "licence": "",
+   "licence": "ODbL 1.0; attribute OpenStreetMap contributors (arrays made from it are a derived database under the same licence)",
    "total": 11235.0
   },
   "food_seats": {
@@ -505,7 +505,7 @@
     "osm"
    ],
    "year": 2026,
-   "licence": "",
+   "licence": "ODbL 1.0; attribute OpenStreetMap contributors (arrays made from it are a derived database under the same licence)",
    "total": 283112384.0
   },
   "beaches_m2": {
@@ -522,7 +522,7 @@
     "osm"
    ],
    "year": 2026,
-   "licence": "",
+   "licence": "ODbL 1.0; attribute OpenStreetMap contributors (arrays made from it are a derived database under the same licence)",
    "total": 1416400.0
   },
   "shore_m": {
@@ -539,7 +539,7 @@
     "osm"
    ],
    "year": 2026,
-   "licence": "",
+   "licence": "ODbL 1.0; attribute OpenStreetMap contributors (arrays made from it are a derived database under the same licence)",
    "total": 120103.3
   },
   "tracks_m": {
@@ -556,7 +556,7 @@
     "osm"
    ],
    "year": 2026,
-   "licence": "",
+   "licence": "ODbL 1.0; attribute OpenStreetMap contributors (arrays made from it are a derived database under the same licence)",
    "total": 2299353.0
   },
   "visitor_places": {
@@ -573,7 +573,7 @@
     "osm"
    ],
    "year": 2026,
-   "licence": "",
+   "licence": "ODbL 1.0; attribute OpenStreetMap contributors (arrays made from it are a derived database under the same licence)",
    "total": 504.0
   },
   "visitor_places_notable": {
@@ -590,7 +590,7 @@
     "osm"
    ],
    "year": 2026,
-   "licence": "",
+   "licence": "ODbL 1.0; attribute OpenStreetMap contributors (arrays made from it are a derived database under the same licence)",
    "total": 67.0
   },
   "riderlog_total": {
@@ -1074,14 +1074,14 @@
   "overture_buildings": {
    "file": ".geo/melbourne/overture/building.parquet",
    "registry": "overture-buildings-melbourne",
-   "licence": "ODbL 1.0 (OpenStreetMap) and CDLA-Permissive-2.0",
+   "licence": "ODbL 1.0 (OpenStreetMap) and CDLA-Permissive-2.0 (Overture); attribute OpenStreetMap contributors and Overture Maps Foundation",
    "what": "the bake's Overture buildings, for floor area"
   },
   "osm": {
    "file": ".geo/melbourne/osm/city.osm.pbf",
    "bytes": 116258603,
    "modified": "2026-12-04",
-   "registry": "osm-active-travel-features",
+   "registry": "osm-vic-extract",
    "licence": "ODbL 1.0; attribute OpenStreetMap contributors (arrays made from it are a derived database under the same licence)",
    "what": "the bake's OpenStreetMap extract of the city"
   }

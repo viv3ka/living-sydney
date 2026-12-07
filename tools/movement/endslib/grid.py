@@ -14,7 +14,7 @@ TILE = 1000
 
 def frame(city):
     """The bake's frame for a city, as tools/bake/geo.py computes it (tests hold the two together)."""
-    c = json.load(open(os.path.join(ROOT, 'shared', 'cities', city + '.json'), encoding='utf-8'))
+    with open(os.path.join(ROOT, 'shared', 'cities', city + '.json'), encoding='utf-8') as f: c = json.load(f)
     lat0, lon0 = c['center']['lat'], c['center']['lon']
     p = math.radians(lat0)
     m_lat = 111132.954 - 559.822 * math.cos(2 * p) + 1.175 * math.cos(4 * p)

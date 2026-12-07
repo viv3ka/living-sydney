@@ -144,7 +144,9 @@ NSW_HOLIDAYS = ("New Years' Day", "New Year's Day", 'Australia Day', 'Good Frida
 
 def nsw_school_days(ics_texts, division='E'):
     """Student days of NSW government schools in one division (E, the eastern, holds Sydney): weekdays of the calendar's term
-    weeks, less its School Development Days for that division (or for both) and the public holidays it lists."""
+    weeks, less its School Development Days for that division (or for both) and the public holidays it lists. closed is every
+    weekday between a term's first and last student day that is not one: a holiday, or a day the calendar's weeks leave out
+    (they leave out Easter)."""
     terms, sdd, hol = {}, set(), set()
     for text in ics_texts:
         for s, a, b in ics_events(text):
@@ -160,8 +162,10 @@ def nsw_school_days(ics_texts, division='E'):
     out = []
     for (y, t), days in sorted(terms.items()):
         ds = sorted(d for d in set(days) if d not in sdd and d not in hol)
-        if ds: out.append({'year': y, 'term': t, 'first': ds[0].isoformat(), 'last': ds[-1].isoformat(), 'days': len(ds),
-                           'closed': sorted(d.isoformat() for d in set(days) if d in hol)})
+        if ds:
+            on = set(ds)
+            out.append({'year': y, 'term': t, 'first': ds[0].isoformat(), 'last': ds[-1].isoformat(), 'days': len(ds),
+                        'closed': [d.isoformat() for d in _weekdays(ds[0], ds[-1]) if d not in on]})
     return out
 
 

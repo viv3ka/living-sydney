@@ -3,7 +3,7 @@
  "city": "sydney",
  "built": "2026-12-07",
  "command": "CITY=sydney .geo/venv/bin/python tools/movement/ends.py",
- "seconds": 38,
+ "seconds": 46,
  "grid": {
   "cell": 100,
   "x0": -87000,
@@ -97,7 +97,7 @@
     "fes"
    ],
    "year": 2021,
-   "licence": "CC BY 4.0 (ABS copyright page); attribute Australian Bureau of Statistics; CC BY 4.0 (City of Sydney hub); attribute City of Sydney",
+   "licence": "CC BY 4.0 (ABS copyright page); attribute Australian Bureau of Statistics; ODbL 1.0 (OpenStreetMap) and CDLA-Permissive-2.0 (Overture); attribute OpenStreetMap contributors and Overture Maps Foundation; CC BY 4.0 (City of Sydney hub); attribute City of Sydney",
    "total": 2231068.0,
    "check": {
     "published": 2231067.9,
@@ -328,7 +328,7 @@
     "osm"
    ],
    "year": 2026,
-   "licence": "CC BY 4.0 except ACARA items (ICSEA), which are not read; attribute NSW Department of Education; CC BY 4.0; attribute Victorian Department of Education",
+   "licence": "CC BY 4.0 except ACARA items (ICSEA), which are not read; attribute NSW Department of Education; CC BY 4.0; attribute Victorian Department of Education; ODbL 1.0; attribute OpenStreetMap contributors (arrays made from it are a derived database under the same licence)",
    "total": 786295.1,
    "check": {
     "published": 772481.7,
@@ -389,7 +389,7 @@
     "osm"
    ],
    "year": 2026,
-   "licence": "CC BY 4.0 except ACARA items (ICSEA), which are not read; attribute NSW Department of Education; CC BY 4.0; attribute Victorian Department of Education",
+   "licence": "CC BY 4.0 except ACARA items (ICSEA), which are not read; attribute NSW Department of Education; CC BY 4.0; attribute Victorian Department of Education; ODbL 1.0; attribute OpenStreetMap contributors (arrays made from it are a derived database under the same licence)",
    "total": 786295.1
   },
   "school_enrolment_published": {
@@ -400,7 +400,7 @@
     1050
    ],
    "unit": "students",
-   "what": "Published enrolments only",
+   "what": "The government schools' published enrolments alone (FTE), without the estimated non-government schools",
    "standing": "observed",
    "sources": [
     "nsw_schools"
@@ -423,7 +423,7 @@
     "overture"
    ],
    "year": 2026,
-   "licence": "",
+   "licence": "per row: CDLA-Permissive-2.0 (Meta, Microsoft), Apache-2.0 (Foursquare: keep its notice), CC0 (AllThePlaces)",
    "total": 30939.0,
    "overture": {
     "release": "2026-11-18.0",
@@ -448,7 +448,7 @@
     "overture"
    ],
    "year": 2026,
-   "licence": "",
+   "licence": "per row: CDLA-Permissive-2.0 (Meta, Microsoft), Apache-2.0 (Foursquare: keep its notice), CC0 (AllThePlaces)",
    "total": 22567.0,
    "overture": {
     "release": "2026-11-18.0",
@@ -473,7 +473,7 @@
     "osm"
    ],
    "year": 2026,
-   "licence": "",
+   "licence": "ODbL 1.0; attribute OpenStreetMap contributors (arrays made from it are a derived database under the same licence)",
    "total": 12402.0
   },
   "food_osm": {
@@ -490,7 +490,7 @@
     "osm"
    ],
    "year": 2026,
-   "licence": "",
+   "licence": "ODbL 1.0; attribute OpenStreetMap contributors (arrays made from it are a derived database under the same licence)",
    "total": 10160.0
   },
   "parks_m2": {
@@ -507,7 +507,7 @@
     "osm"
    ],
    "year": 2026,
-   "licence": "",
+   "licence": "ODbL 1.0; attribute OpenStreetMap contributors (arrays made from it are a derived database under the same licence)",
    "total": 169025200.0
   },
   "beaches_m2": {
@@ -524,7 +524,7 @@
     "osm"
    ],
    "year": 2026,
-   "licence": "",
+   "licence": "ODbL 1.0; attribute OpenStreetMap contributors (arrays made from it are a derived database under the same licence)",
    "total": 2627600.0
   },
   "shore_m": {
@@ -541,7 +541,7 @@
     "osm"
    ],
    "year": 2026,
-   "licence": "",
+   "licence": "ODbL 1.0; attribute OpenStreetMap contributors (arrays made from it are a derived database under the same licence)",
    "total": 222076.2
   },
   "tracks_m": {
@@ -558,7 +558,7 @@
     "osm"
    ],
    "year": 2026,
-   "licence": "",
+   "licence": "ODbL 1.0; attribute OpenStreetMap contributors (arrays made from it are a derived database under the same licence)",
    "total": 4148567.0
   },
   "tracks_npws_other_m": {
@@ -694,7 +694,7 @@
     "osm"
    ],
    "year": 2026,
-   "licence": "",
+   "licence": "ODbL 1.0; attribute OpenStreetMap contributors (arrays made from it are a derived database under the same licence)",
    "total": 1428.0
   },
   "visitor_places_notable": {
@@ -711,7 +711,7 @@
     "osm"
    ],
    "year": 2026,
-   "licence": "",
+   "licence": "ODbL 1.0; attribute OpenStreetMap contributors (arrays made from it are a derived database under the same licence)",
    "total": 91.0
   },
   "visits": {
@@ -729,7 +729,7 @@
     "osm"
    ],
    "year": 2025,
-   "licence": "CC BY; attribute NSW Government",
+   "licence": "CC BY; attribute NSW Government; ODbL 1.0; attribute OpenStreetMap contributors (arrays made from it are a derived database under the same licence)",
    "total": 6515709.0,
    "check": {
     "published": 7604490.0,
@@ -1009,14 +1009,14 @@
   "nsw_terms_2026": {
    "url": "https://education.nsw.gov.au/content/dam/main-education/schooling/calendars/2026/2026Calendar_v2.ics",
    "file": "nsw_terms/2026Calendar_v2.ics",
-   "registry": "nsw-public-schools-master",
+   "registry": "nsw-school-calendars",
    "licence": "CC BY 4.0 (education.nsw.gov.au/about-us/copyright); attribute NSW Department of Education",
    "what": "NSW school calendar 2026 (terms, eastern and western divisions)"
   },
   "nsw_terms_2027": {
    "url": "https://education.nsw.gov.au/content/dam/main-education/schooling/calendars/2027/2027_Calendar.ics",
    "file": "nsw_terms/2027_Calendar.ics",
-   "registry": "nsw-public-schools-master",
+   "registry": "nsw-school-calendars",
    "licence": "CC BY 4.0 (education.nsw.gov.au/about-us/copyright); attribute NSW Department of Education",
    "what": "NSW school calendar 2027"
   },
@@ -1071,15 +1071,15 @@
   },
   "overture_buildings": {
    "file": ".geo/sydney/overture/building.parquet",
-   "registry": "overture-buildings",
-   "licence": "ODbL 1.0 (OpenStreetMap) and CDLA-Permissive-2.0",
+   "registry": "overture-buildings-sydney",
+   "licence": "ODbL 1.0 (OpenStreetMap) and CDLA-Permissive-2.0 (Overture); attribute OpenStreetMap contributors and Overture Maps Foundation",
    "what": "the bake's Overture buildings, for floor area"
   },
   "osm": {
    "file": ".geo/sydney/osm/city.osm.pbf",
    "bytes": 80946591,
    "modified": "2026-12-04",
-   "registry": "osm-active-travel-features",
+   "registry": "osm-nsw-extract",
    "licence": "ODbL 1.0; attribute OpenStreetMap contributors (arrays made from it are a derived database under the same licence)",
    "what": "the bake's OpenStreetMap extract of the city"
   }

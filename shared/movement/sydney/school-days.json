@@ -9,7 +9,7 @@
   "https://education.nsw.gov.au/content/dam/main-education/schooling/calendars/2027/2027_Calendar.ics"
  ],
  "licence": "CC BY 4.0 (education.nsw.gov.au/about-us/copyright); attribute NSW Department of Education",
- "shape": "terms[]: year, term, first and last student day, days (student days in the term), closed (public holidays inside it)",
+ "shape": "terms[]: year, term, first and last student day, days (student days in the term), closed (the weekdays between the first and last student day that are not student days: public holidays, and in NSW any day the calendar's weeks leave out)",
  "terms": [
   {
    "year": 2026,
@@ -51,7 +51,10 @@
    "first": "2027-02-03",
    "last": "2027-04-09",
    "days": 46,
-   "closed": []
+   "closed": [
+    "2027-03-26",
+    "2027-03-29"
+   ]
   },
   {
    "year": 2027,

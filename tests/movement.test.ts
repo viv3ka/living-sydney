@@ -65,9 +65,9 @@ describe('parameters', async () => {
     for (const [at, p] of all) if (['M', 'X', 'assumed'].includes(p.standing)) expect(p.value, at).toBeNull();
     expect(isFallback(P.speed.walk.pram)).toBe(true); expect(use(P.speed.walk.pram)).toBe(1.0); expect(use(P.speed.walk.mean)).toBe(1.34);
   });
-  it('leave the decay of walks to school and of visitors to G, with nothing in their place', () => {
-    for (const k of ['school', 'visitors'] as const) { const p = P.reach.walkDecay[k]; expect(isPending(p)).toBe(true); expect(p.fitBy).toBe('G'); expect(use(p)).toBeNull(); expect(isFallback(p)).toBe(false); expect(p.why).toMatch(/VISTA/); }
-    expect(all.filter(([, p]) => isPending(p)).map(([at]) => at)).toEqual(['reach.walkDecay.school', 'reach.walkDecay.visitors']);
+  it('take the decay of walks to school and of visitors from G\'s fit of VISTA, and leave nothing pending', () => {
+    for (const k of ['school', 'visitors'] as const) { const p = P.reach.walkDecay[k]; expect(p.standing).toBe('computed'); expect(p.value).toBeGreaterThan(0); expect(isFallback(p)).toBe(false); expect(p.src).toMatch(/VISTA.*workstream G/); }
+    expect(all.filter(([, p]) => isPending(p)).map(([at]) => at)).toEqual([]);
   });
   it('copy the report\'s eight rhythms exactly', () => {
     const md = readFileSync(new URL('../docs/active-travel/research-methods.md', import.meta.url), 'utf8'), block = md.slice(md.indexOf('hour          0')).split('```')[0];
@@ -80,8 +80,8 @@ describe('parameters', async () => {
   });
   it('refuse a value from memory, a null without a fallback, and a value with no source', () => {
     const bad = structuredClone(P); bad.speed.walk.mean.standing = 'M'; (bad.speed.run.sd as { fallback?: unknown }).fallback = undefined; bad.reach.betweenness.radius.src = '';
-    bad.reach.walkDecay.school.fallback = 1.5; bad.reach.walkDecay.visitors.fitBy = undefined;
-    expect(checkParameters(bad)).toEqual(['speed.walk.mean: a value whose standing is M must be null', 'speed.run.sd: null without why and fallback', 'reach.walkDecay.school: a pending value is null, with why and fitBy and no fallback', 'reach.walkDecay.visitors: a pending value is null, with why and fitBy and no fallback', 'reach.betweenness.radius: no src']);
+    bad.reach.walkDecay.school.fallback = 1.5; Object.assign(bad.reach.walkDecay.visitors, { value: null, standing: 'pending', why: 'to be fitted', fitBy: undefined });
+    expect(checkParameters(bad)).toEqual(['speed.walk.mean: a value whose standing is M must be null', 'speed.run.sd: null without why and fallback', 'reach.walkDecay.school: a value with a fallback', 'reach.walkDecay.visitors: a pending value is null, with why and fitBy and no fallback', 'reach.betweenness.radius: no src']);
   });
 });
 

@@ -54,10 +54,10 @@ SOURCES = {
     'vic_dates': ('https://discover.data.vic.gov.au/dataset/a8bc540d-181b-4fb5-8110-5fe52a04f6a7/resource/caaa47de-8626-46a6-aa28-3d948c15c5d9/download/important-dates-october-2026.csv',
                   'vic_important_dates.csv', 'vic-important-dates', 'CC BY 4.0; attribute State of Victoria', 'Victoria\'s school terms and public holidays'),
     'nsw_terms_2026': ('https://education.nsw.gov.au/content/dam/main-education/schooling/calendars/2026/2026Calendar_v2.ics', 'nsw_terms/2026Calendar_v2.ics',
-                       'nsw-public-schools-master', 'CC BY 4.0 (education.nsw.gov.au/about-us/copyright); attribute NSW Department of Education',
+                       'nsw-school-calendars', 'CC BY 4.0 (education.nsw.gov.au/about-us/copyright); attribute NSW Department of Education',
                        'NSW school calendar 2026 (terms, eastern and western divisions)'),
     'nsw_terms_2027': ('https://education.nsw.gov.au/content/dam/main-education/schooling/calendars/2027/2027_Calendar.ics', 'nsw_terms/2027_Calendar.ics',
-                       'nsw-public-schools-master', 'CC BY 4.0 (education.nsw.gov.au/about-us/copyright); attribute NSW Department of Education',
+                       'nsw-school-calendars', 'CC BY 4.0 (education.nsw.gov.au/about-us/copyright); attribute NSW Department of Education',
                        'NSW school calendar 2027'),
     'npws_tracks': ('https://datasets.seed.nsw.gov.au/dataset/d814e21d-56d0-4ee6-a594-afb57d142de9/resource/162c4a2c-5e73-42b9-bc10-6555ab8b30c2/download/infrastructure_npws_tracksection.zip',
                     'npws_tracksection.zip', 'npws-track-sections', 'CC BY; attribute NSW Department of Climate Change, Energy, the Environment and Water',
@@ -145,6 +145,14 @@ def fetch_places(dl, city, bounds):
     return out
 
 
-def licence(key): return SOURCES[key][3]
+# read from the bake's caches or over S3, not downloaded by fetch(): their licences, for the arrays made from them
+OTHER_LICENCES = {
+    'overture': 'per row: CDLA-Permissive-2.0 (Meta, Microsoft), Apache-2.0 (Foursquare: keep its notice), CC0 (AllThePlaces)',
+    'overture_buildings': 'ODbL 1.0 (OpenStreetMap) and CDLA-Permissive-2.0 (Overture); attribute OpenStreetMap contributors and Overture Maps Foundation',
+    'osm': 'ODbL 1.0; attribute OpenStreetMap contributors (arrays made from it are a derived database under the same licence)',
+}
+
+
+def licence(key): return SOURCES[key][3] if key in SOURCES else OTHER_LICENCES[key]
 def registry(key): return SOURCES[key][2]
 def url(key): return SOURCES[key][0]

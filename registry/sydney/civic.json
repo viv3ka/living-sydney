@@ -573,15 +573,15 @@
     "observedLatency": "",
     "license": "CC BY (dataset page: 'Creative Commons Attribution', CKAN id cc-by; no version on the page, the Hub's licence is 4.0 by the existing registry); attribute Transport for NSW",
     "class": "historical",
-    "status": "verified",
+    "status": "baked",
     "tested": {
       "at": "2026-12-07",
-      "result": "HTTP 200 for all three (141 kB, 167 kB, 37 kB). Sydney 2024/25: 3,616,000 walk-only trips a weekday (0.8 km, 12.7 min) and 3,071,000 walk-linked (0.6 km)"
+      "result": "HTTP 200 for all three (141 kB, 167 kB, 37 kB), read. Sydney 2024/25: 3,616,000 walk-only trips a weekday (0.8 km, 12.7 min) and 3,071,000 walk-linked (0.6 km). 103 areas written: Greater Sydney, its council areas and its SA3s, each year's trips by mode and journeys by purpose with the survey's stars."
     },
     "limitations": "Bicycle is inside 'Other'. No time of day, no weekend, no destination. Estimates with a relative standard error of 25% or more are starred and some council areas carry a caution mark. A sample of 2,000 to 3,000 households a year.",
     "replaces": [],
     "match": "new",
-    "adapterWork": "Build-time: weekday walking totals and trip lengths for each council area, the level the model must reproduce; basis estimated (survey)"
+    "adapterWork": "Built by workstream G (tools/movement/ends.py, arrays in .geo/<id>/movement/, described in shared/movement/<id>/ends.manifest.json): shared/movement/sydney/totals.json, the weekday totals by area and year that the model is held to. Still to come (the model): Build-time: weekday walking totals and trip lengths for each council area, the level the model must reproduce; basis estimated (survey)"
   },
   {
     "id": "abs-census-travel-to-work-api",
@@ -599,15 +599,15 @@
     "observedLatency": "",
     "license": "CC BY 4.0 (ABS copyright page: 'provided under a Creative Commons Attribution 4.0 International licence'); attribute Australian Bureau of Statistics",
     "class": "historical",
-    "status": "verified",
+    "status": "baked",
     "tested": {
       "at": "2026-12-07",
-      "result": "HTTP 200 without a key for both tables. 2021 NSW SA2 query: 104 kB, 1,932 rows. Shares of employed people, 2016 then 2021: Greater Sydney walked only 4.03% then 2.31%, bicycle 0.72% then 0.37%, train 10.87% then 2.50%, worked at home 4.35% then 38.86%; Greater Melbourne walked only 2.99% then 1.98%, bicycle 1.40% then 0.74%, train 7.22% then 2.06%, worked at home 4.19% then 28.85%. For New South Wales: SA1 through the API answered 404 NoRecordsFound; the SA1 DataPack HEAD 200 (125 MB) and the place-of-work SA2 pack HEAD 200 (10 MB), neither downloaded. For Victoria: the SA2 query 1,572 rows; the SA1 DataPack HEAD 200 (101 MB), the SA2 pack 12.9 MB, not downloaded"
+      "result": "HTTP 200 without a key for both tables. 2021 NSW SA2 query: 104 kB, 1,932 rows. Shares of employed people, 2016 then 2021: Greater Sydney walked only 4.03% then 2.31%, bicycle 0.72% then 0.37%, train 10.87% then 2.50%, worked at home 4.35% then 38.86%; Greater Melbourne walked only 2.99% then 1.98%, bicycle 1.40% then 0.74%, train 7.22% then 2.06%, worked at home 4.19% then 28.85%. In place of the API the build reads the 2016 General Community Profile by SA2 (G59, one method, by usual residence; 12,750,090 bytes for New South Wales, 11,224,760 for Victoria): walked only 88,510 and cycled 15,991 in Sydney's box, 59,313 and 29,215 in Melbourne's; the States 131,034 and 23,324, 87,819 and 33,884."
     },
     "limitations": "The 2021 Census (10 August 2021) was taken in lockdown in both cities, as the figures above show: use 2016 for levels and 2021 only for where commuters live. Journey to work only, one day in winter, main methods only. Small cells are perturbed. SA1 is not in the API. Origin-destination by mode and counts by workplace need Census TableBuilder (abs-census-tablebuilder-od). One record since 7 December 2026, folding the city records abs-census-2021-travel-to-work (Sydney) and abs-census-2021-g62 (Melbourne).",
     "replaces": [],
     "match": "new",
-    "adapterWork": "Bake-time: walk and bicycle commuters by home SA2 (2016 for level), as origins for the cycling assignment and as a check on modelled walking per resident; SA1 from the DataPack where finer than SA2 is wanted; 2021 as shares, never levels"
+    "adapterWork": "Built by workstream G (tools/movement/ends.py, arrays in .geo/<id>/movement/, described in shared/movement/<id>/ends.manifest.json): 2016 walkers and riders to work by home SA2 (G59) spread over 2021 employed residents (walk_home.npy, ride_home.npy), the origins of the gravity model (od_walk_500m.npz, od_ride_1000m.npz); 2021 never for levels."
   },
   {
     "id": "abs-census-2021-datapack-gcp-sa1",
@@ -625,15 +625,15 @@
     "observedLatency": "",
     "license": "CC BY 4.0 (the pack's readme: 'DataPacks is licensed under a Creative Commons Attribution 4.0 International licence')",
     "class": "historical",
-    "status": "verified",
+    "status": "baked",
     "tested": {
       "at": "2026-12-07",
-      "result": "HEAD 200: NSW 124,600,647 bytes, Victoria 101,054,207 bytes, G62 GeoPackage for NSW 236,751,164 bytes. Not downloaded. The licence readme was read from the Working Population pack, which carries the same file"
+      "result": "Downloaded and read: New South Wales 124,600,647 bytes, Victoria 101,054,207. G01 gives the States' persons (8,072,460 and 6,503,324); G62 by SA1 gives employed people by where they live, 2021: 3,684,205 in New South Wales and 3,162,789 in Victoria, 2,232,271 and 2,159,036 of them in the boxes; walked only 88,968 and 69,432, cycled 10,438 and 18,830 (the States, in lockdown). The licence readme was read from the Working Population pack, which carries the same file."
     },
-    "limitations": "Not opened, only sized. Taken in lockdown (see abs-census-travel-to-work-api). At SA1 the walked and bicycle cells are small and perturbed. The 2016 packs are on the same page under 2016.",
+    "limitations": "Taken in lockdown (see abs-census-travel-to-work-api). At SA1 the walked and bicycle cells are small and perturbed. The 2016 packs are on the same page under 2016.",
     "replaces": [],
     "match": "new",
-    "adapterWork": "Bake-time, optional: finer origins than SA2 where the SA2 is large"
+    "adapterWork": "Built by workstream G (tools/movement/ends.py, arrays in .geo/<id>/movement/, described in shared/movement/<id>/ends.manifest.json): employed residents by SA1 (G62) shared to mesh blocks by persons (workers_home_2021.npy), the weight that spreads the 2016 walkers and riders inside each 2016 SA2; G01 as the State's check."
   },
   {
     "id": "abs-census-2021-wpp-pow-sa2",
@@ -651,15 +651,15 @@
     "observedLatency": "",
     "license": "CC BY 4.0 (readme in the pack: 'DataPacks is licensed under a Creative Commons Attribution 4.0 International licence')",
     "class": "historical",
-    "status": "verified",
+    "status": "baked",
     "tested": {
       "at": "2026-12-07",
-      "result": "HTTP 200, 10,277,085 bytes, downloaded and read. People who walked only, and who cycled, to a workplace in: Sydney (North) - Millers Point 3,305 and 862; Sydney (South) - Haymarket 1,565 and 217; Waterloo 309 and 64"
+      "result": "Downloaded and read: 2021 for New South Wales (10,277,085 bytes) and Victoria (9,238,127), 2016 for both (9,916,196 and 8,938,612). W22E gives jobs by workplace SA2: 2,231,068 in Sydney's box and 2,213,740 in Melbourne's (2021). W22D gives people who walked only, and who cycled, by workplace in 2016: 87,650 and 15,815 in Sydney's box, 58,147 and 28,815 in Melbourne's. People who walked only, and who cycled, to a workplace in 2021 in: Sydney (North) - Millers Point 3,305 and 862; Sydney (South) - Haymarket 1,565 and 217; Waterloo 309 and 64."
     },
-    "limitations": "Taken in lockdown, so levels are low. SA2 is coarse in the centre: the whole of the northern CBD is one area. Gives destinations only, not pairs of home and workplace.",
+    "limitations": "Taken in lockdown, so levels are low. SA2 is coarse in the centre: the whole of the northern CBD is one area. Gives destinations only, not pairs of home and workplace. Jobs by workplace are not low in 2021: the Census counted people who worked at home on the day at their usual workplace (in Sydney (North) - Millers Point, 221,209 of 290,697), so the jobs come from 2021 and only the method of travel from 2016.",
     "replaces": [],
     "match": "new",
-    "adapterWork": "Bake-time: jobs and walk or bicycle arrivals by workplace SA2, spread to mesh blocks by category and building floor area, as destinations for both models"
+    "adapterWork": "Built by workstream G (tools/movement/ends.py, arrays in .geo/<id>/movement/, described in shared/movement/<id>/ends.manifest.json): 2021 jobs by workplace SA2 spread over building floor area in non-residential mesh blocks, or over the council's survey of jobs where it covers the SA2 (jobs.npy); 2016 walkers and riders by workplace spread over those jobs (walk_work.npy, ride_work.npy), the destinations of the gravity model that stands in for origin and destination."
   },
   {
     "id": "abs-census-tablebuilder-od",
@@ -712,5 +712,31 @@
     "replaces": [],
     "match": "new",
     "adapterWork": "none to load; cite as a check on city-wide totals, and for the share of riders on e-bikes and e-scooters"
+  },
+  {
+    "id": "nsw-school-calendars",
+    "name": "NSW school calendars 2026 and 2027 (terms, development days, holidays)",
+    "provider": "NSW Department of Education",
+    "category": "calendar",
+    "docs": "https://education.nsw.gov.au/schooling/calendars",
+    "endpoint": "https://education.nsw.gov.au/content/dam/main-education/schooling/calendars/2026/2026Calendar_v2.ics ; https://education.nsw.gov.au/content/dam/main-education/schooling/calendars/2027/2027_Calendar.ics",
+    "dataType": "iCalendar: each week of each term, School Development Days for the Eastern and Western divisions, public holidays",
+    "coverage": "New South Wales government schools; Sydney is in the Eastern division",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "none stated",
+    "updateFrequency": "yearly",
+    "observedLatency": null,
+    "license": "CC BY 4.0 (education.nsw.gov.au/about-us/copyright: 'licensed under a Creative Commons Attribution 4.0 International (CC BY 4.0) licence'); attribute NSW Department of Education",
+    "class": "static",
+    "status": "baked",
+    "tested": {
+      "at": "2026-12-07",
+      "result": "HTTP 200 for both (35,493 and 38,090 bytes). 2026 Term 1: students from Monday 2 February to Thursday 2 April, 44 days; four terms a year for 2026 and 2027."
+    },
+    "limitations": "Government schools only: Catholic and independent schools set their own terms. A school's own pupil-free days are not in it. Two years ahead at most.",
+    "replaces": [],
+    "match": "new",
+    "adapterWork": "Built by workstream G (tools/movement/ends.py, arrays in .geo/<id>/movement/, described in shared/movement/<id>/ends.manifest.json): student days of each term, less development days and holidays (shared/movement/sydney/school-days.json)."
   }
 ]
