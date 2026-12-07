@@ -52,7 +52,7 @@ SOURCES = [
     {'id': 'city-of-sydney-bicycle-counts', 'name': 'City of Sydney, bicycle counts', 'method': 'survey', 'licence': LIC_COS, 'asof': '2026-03',
      'note': 'Riders through a junction in the six peak hours (6 to 9 am, 4 to 7 pm) of one day each March and October. The day is not named; its peak hours are a working day\'s, so it is in weekday.'},
     {'id': 'tfnsw-historic-cycle-counters', 'name': 'Transport for NSW, cycleway counters', 'method': 'automatic', 'licence': LIC_TFNSW, 'asof': '2021-10',
-     'note': 'Daily totals only, so every hour is null and the daily means are in daily, with the share heading the first of dirs where the file counts each direction. Published to October 2021 and not since; the permanent counters\' means are 2019, the pop-up cycleways\' July 2020 to June 2021, before the lockdown of 26 June 2021.'},
+     'note': 'Daily totals only, so every hour is null and the daily means are in daily, with the riders\' share heading the first of dirs where the file counts each direction. The file\'s pedestrian columns each way are their total halved on nearly every day, which says nothing of direction, so walkers have no dirs. Published to October 2021 and not since; the permanent counters\' means are 2019, the pop-up cycleways\' July 2020 to June 2021, before the lockdown of 26 June 2021.'},
     {'id': 'tfnsw-bike-shed-usage', 'name': 'Transport for NSW, station bike sheds', 'method': 'door events', 'licence': LIC_TFNSW, 'asof': '2026-07',
      'note': 'Entries granted at the door of an Opal-gated bike shed at a station: riders arriving to park, not riders passing. Refused taps and exits (rarely logged) are left out.'},
 ]
