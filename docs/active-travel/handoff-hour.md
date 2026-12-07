@@ -9,7 +9,8 @@ pushed, merged or deployed.
 | c3f2ce3 | this hand-over |
 | 1ff0fca to f1fc65b | the review of 8 December, a finding to a commit (the last section) |
 | 9ea414a | every sentence the reading says, on one page for Viveka (`docs/active-travel/sentences.html`) |
-| d9dbd2c to be37882 | the review of b459dba, a finding to a commit (the last section), and this hand-over brought up to it |
+| d9dbd2c to be37882 | the review of b459dba, a finding to a commit, and this hand-over brought up to it |
+| 8c483b0 to the commit after bf781b9 | the recording from 7:45 am on 8 December: two faults it showed, a real fuller example on the sheet, and the last section |
 
 Where the baked city's `meta.json` names its typical week (M's `movement.json`, which neither pinned city names yet), the
 server sets the env reading `movement` every 15 s (`PERIOD`); elsewhere the present hour lies dormant. The reading is to the contract (`MovementReading` in
@@ -217,14 +218,12 @@ counter feeds enabled, no key read:
 
 ## What was not verified
 
-- **Sydney's live vehicles, and Melbourne's.** Neither feed answers without a key, so these never reached the reading here:
-  - stop status and stop names;
-  - fullness;
-  - each vehicle's own report time, which the live `hold` and `pass` rules use where a recording has only frame times.
-- **Unmatched Sydney stop names.** The recordings of 7 December keep no props, so I could list none. The server logs them
-  once an hour ("movement: stop names no station carries…"). The orchestrating session is recording both cities' vehicles
-  with their props from 7:45 to 9:05 am on 8 December; `reading_replay.ts` lists the names from it.
-- **The field from vehicles on real reports.** Tested only on made-up buses.
+- **Sydney's live vehicles, and Melbourne's.** Neither feed answers without a key, so I have read them only as the
+  orchestrating session recorded them from 7:45 to 9:05 am on 8 December, whole with their props: stop status and names,
+  fullness, and each vehicle's own report time (the last section). No live server of mine has read them.
+- **Unmatched stop names.** Listed from that recording (the last section). The server logs them once an hour
+  ("movement: stop names no station carries…").
+- **The field from vehicles on real reports.** Read from that recording (the last section), not live.
 - **Grounds on a real fixture.** Neither city has an event source that names fixtures.
 - **The page.** `city/stations.json` is not baked yet, so no pulse is drawn, and I have not looked at the page.
 
@@ -644,3 +643,116 @@ crowd takes to leave; that is R's and mine together, and not done.
 
 Still to do, when told: the replays on the 7:45 snapshots (unmatched stop names, a real fuller example, and the real
 month's history), and `field_day.ts` on Grand Final Friday, Cup day and the Tuesday once Q's mended judgement merges.
+
+## 8 December 2026: the recording from 7:45 am
+
+The orchestrating session recorded both cities' vehicles every 20 seconds from 7:45 to 9:05 am on Tuesday 8 December, 240
+frames a city, each the store's vehicle entities whole with their props (`.geo/recorded/<city>-snapshots-2026-12-08-0745.jsonl.gz`
+in the plan's worktree; Sydney from the local server, Melbourne from the live site). I ran every frame through the watch and
+the reading as the server would run them. Nothing asked a provider; no key was read.
+
+**Central's arrivals, the rule of d9dbd2c beside b459dba's** (`hour_replay.ts`'s method: the usual weighs each hour by the
+frames in it, a quarter of 7 am, all of 8 and a twelfth of 9; the usual is the station's, all its modes):
+
+| Station | Usual | Found now | Found at b459dba |
+|---|---|---|---|
+| Central (suburban, intercity, Metro) | 230 | 225 (0.98): 185 trains, 40 Metro | 157 (0.68): 117 trains, 40 Metro |
+| Lidcombe | 65 | 58 (0.90) | 53 (0.82) |
+| Bondi Junction | 43 | 24 (0.56) | 1 (0.02) |
+| Cronulla | 14 | 6 (0.44) | 0 |
+| Town Hall, Wynyard, Redfern, Strathfield, Parramatta, Chatswood, Hornsby, Circular Quay | 40 to 149 each | 0.95 to 1.14, the same under both | |
+
+- By the kinds a station serves: suburban and intercity 1.06 (b459dba 1.03, its lowest tenth from 0.60 to 0.85 now); the
+  interchanges with Metro 1.06 (0.93); suburban alone 1.10 (1.08); Metro 0.97; light rail 0.83; buses 0.72 (0.71); ferries
+  0.72 (0.68). Melbourne moves by 1% or less (trams 0.63, buses 0.93, suburban 1.10), but for the stations V/Line alone
+  serves, 1.06 to 1.10: two arrivals of 66.
+- On these snapshots the old rule lost more at Central than on the history of 7 December (0.68 against 0.79). I have not
+  established why.
+- Redfern is over (1.14) under both rules, so the new rule is not what lifts it. Bondi Junction and Cronulla, line ends,
+  stay low under both; not looked into.
+
+**Stop names no station carries**, every sighting over the 240 frames against this branch's stations.json (S's as merged),
+not only those at STOPPED_AT:
+
+- Sydney ferries, carried by no station:
+
+  | Name | Sightings | At STOPPED_AT | Ferries |
+  |---|---|---|---|
+  | Circular Quay Wharf 4 | 427 | 85 | 10 |
+  | Circular Quay Wharf 5 | 383 | 120 | 12 |
+  | Circular Quay Wharf 2 | 190 | 48 | 2 |
+  | Rose Bay Wharf | 154 | 31 | 2 |
+  | Circular Quay Wharf 3 | 87 | 6 | 3 |
+
+  S's Circular Quay Wharf carries "Circular Quay" and "Circular Quay Wharf", so the four numbered wharves want adding to
+  its names. Rose Bay has no wharf in stations.json at all: it wants a station, not a name. Meanwhile the watch finds those
+  ferries by their speed where they stop within reach of a wharf it knows.
+- Sydney light rail, carried only by a station of another feed: Central Station (355 sightings, 22 vehicles), Town Hall
+  Station (264, 20), Wynyard Station (237, 20), Circular Quay Station (163, 20) and Westmead Station (40, 10). Every
+  sighting was IN_TRANSIT_TO; none was at STOPPED_AT. At the stop itself the vehicles give the light rail stop's own name,
+  which S carries ("Central Grand Concourse Light Rail" 116 times, "Westmead Hospital Light Rail" 25). The watch reads a
+  name only at STOPPED_AT, so these five cost no arrival; were one given there, the vehicle's own nearest stop is taken.
+  Westmead Station is not in the list from one frame.
+- Sydney Metro: every name carried. Sydney's buses and trains give no stop name.
+- Melbourne: no vehicle gives a stop name (0 of 2,220: trains, trams, buses, V/Line).
+
+**A real fuller sentence.** Three lines said one that morning, and no other: route 180X from 8:14 am, 379 from 8:30, 616X
+from 8:39. The sheet now shows 379's and 616X's in place of route 333's made one; the "under 1%" example stays made (route
+199), since no line whose model has under 1% reported standing room only. A line's counts move from look to look as reports
+come and go (379: 5 of 10, 5 of 9, 4 of 8, 5 of 10 within ten minutes). The pulses' "fuller than usual" and "emptier than
+usual" on the sheet are real too (route 420 at Campsie, M1 at Gadigal and Tallawong, L4 at Fennell Street).
+
+The recording showed two faults, each mended with a test that failed before:
+
+- **8c483b0.** At each change of the 20-minute block a line's sentence stood twice in the feed for up to 90 s, the earlier
+  block's kept beside the later's in the same words (616X from 8:40:01 to 8:41:01). The earlier now leaves the feed as the
+  later is first said, and the same for the counters' sentence of each mode as the next hour's counts arrive. History keeps
+  a row of each.
+- **bf781b9.** The walking `why` read "34 bus and Metro arrivals" and later "2068 Metro and bus arrivals": the kinds came in
+  the order they first appeared among the vehicles kept. Now the most numerous come first.
+
+**Fullness on real reports.** 5,721 of the 11,034 pulses carried a fullness. Arrivals reporting occupancy: bus 5,144,
+suburban 2,242, Metro 1,168, light rail 289, intercity 86. Sydney Trains report it, but S's table gives their categories no
+meaning in people, so the field is from buses and Metro alone: "field from the fullness of 2112 bus and Metro arrivals" at
+9:04 am, a grid of 76 by 73 cells, in 239 of the 240 readings.
+
+**The reading's size with a real field.** Sydney: 60 KB a reading on average and 64.5 KB at most, as JSON; 8.8 KB and 9.5 KB
+deflated as the stream sends it. The field is 21 KB of it, 1.8 KB deflated. Melbourne: 48 KB, 7.9 KB deflated (the 400-pulse
+cap holds). "The reading's size" under the decisions above was written on 25 KB, Sydney without fullness: with it the
+reading is two and a half times that as JSON, and as sent it is above the review's 5.5 to 7.9 KB.
+
+**History, a month, on real occupancy** (`Db` on a scratch file, the reading's rows through `writeEvents`): 16 rows over
+the 80 minutes, 21.1 KB a row, of which the field is 20.9 KB. A month of rows like this morning's is 187 MB: between the
+review's 167 MB and my 210 MB, a little nearer the review's. Whether nights are smaller no recording here shows. Melbourne,
+whose vehicles report no occupancy: 0.2 KB a row from them alone (2 MB a month), 2.1 KB with the counters of the hour from
+11 pm (19 MB).
+
+**A ground's crowd: what each side must do.** Today the reading sends a ground's pulse from 45 to 19 minutes before the
+start: its time is 22½ minutes before, and it is kept four minutes after (`KEEP`). The page starts its people 40 s after its
+time and spreads them over 90 s or what the crowd needs at 0.85 to a place, whichever is longer; but each time it draws, it
+clears every stream and draws only the pulses in the reading, and skips one more than 900 s past its start
+(`web/src/engine/people.ts`, `pulses`). So Accor Stadium's 83,500 are drawn for 3⅓ minutes, however long their span.
+
+- **The reading (L).**
+  - Give a ground's pulse the span over which its crowd arrives, in seconds, on the pulse. I propose from 45 minutes before
+    the start to 10 minutes before (35 minutes), with the pulse's time at the span's start.
+  - Keep the pulse in the reading until its span ends and a margin after for the walk off the first link, which the reading
+    cannot know (five minutes).
+  - Keep it out of `PER_STATION`'s count and `MOST`'s cut, so trains arriving at the same station do not push it out.
+  - The ground's sentence is said while its pulses are sent, so it follows the span with no further change.
+  - The contract's `Pulse` gains an optional `span`, with a bound in `validate.ts`: a change to `shapes.ts` for the
+    orchestrating session to decide.
+- **The page (R).**
+  - Read `span` where a pulse gives one: spread its people over it, and over no less than the crowd needs at 0.85 to a place.
+  - Do not skip such a pulse at 900 s past its time while its span lasts.
+  - Let a ground's crowd and a vehicle's people share a stream: today a stream holds one pulse, the last, so the next train
+    into Olympic Park would replace the crowd on every link it shares. The crowd needs a slot of its own, or the two summed.
+  - `crowdsOn` already reads a stream's span, so it quotes the ground's words while its people are on the link once the two
+    above are done.
+  - Ignore a reading past its `until` (asked before).
+- Sending the crowd as a chain of short pulses instead would need no change to the contract, but each would replace the one
+  before on a shared stream and be replaced by the next train's, so it does not spare the page its change.
+
+Still to do: wire the counters' sentence to C's `byWeekday` and `spread` once the orchestrating session has merged C into
+the plan branch and I have brought this branch up to it; then `field_day.ts` on Grand Final Friday, Cup day and the Tuesday
+on Q's merged judgement.
