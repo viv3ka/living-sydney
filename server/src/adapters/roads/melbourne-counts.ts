@@ -1,10 +1,10 @@
-import { gunzipSync } from 'node:zlib';
-import { cityDate, cityOffsetMs, csv, defineAdapter, type AdapterContext } from '../../core/adapter.ts';
+import { cityDate, cityOffsetMs, defineAdapter, type AdapterContext } from '../../core/adapter.ts';
 import { inBounds, type Entity } from '../../../../shared/model.ts';
 import type { CountSite } from '../../../../shared/movement/shapes.ts';
 import { judgeCounter, judgeFeed, quietHours, shownAs, staleFeed, step, type CounterHour, type FeedHour, type Standing } from '../../../../shared/movement/quality.ts';
 import { readings } from '../env/_readings.ts';
 import { span } from './melbourne-sensors.ts';
+import { CsvRows, flat, readCsv, yielder } from './_csvrows.ts';
 import { countsTable, feedNote, keep, kept, KIND_LABEL, kindOfDay, quality, remember, tableUsual, usualEntity, type Kept } from './_quality.ts';
 
 export { kindOfDay, tableUsual } from './_quality.ts';
@@ -50,26 +50,65 @@ export function lineName(name: string): string {
 }
 
 export interface LinePlace { lat: number; lon: number; name: string }
-/**
- * Where each line is, from a month of the dataset's archive (CSV): its geometry is a GeometryCollection of the line's two ends
- * and a point beside it, written with doubled braces, so not JSON until `{{` and `}}` are made single. The place is the
- * middle of the line, where people cross it. The API's own rows have carried no geometry since November 2026.
- */
-export function linePlaces(text: string | Record<string, string>[]): Map<string, LinePlace> {
-  const out = new Map<string, LinePlace>(), rows = typeof text === 'string' ? csv(text) : text;
-  // the newest row that places a line places it; its geometry is read once
-  for (let i = rows.length - 1; i >= 0; i--) {
-    const r = rows[i], id = String(r.CountLineId ?? '').trim(); if (!id || !r.geometry || out.has(id)) continue;
-    try {
-      const g = JSON.parse(r.geometry.replace(/\{\{/g, '{').replace(/\}\}/g, '}'));
-      const c = (g.geometries ?? []).find((x: any) => x.type === 'LineString')?.coordinates;
-      if (!Array.isArray(c) || c.length < 2) continue;
-      const [[lo1, la1], [lo2, la2]] = c, lat = (la1 + la2) / 2, lon = (lo1 + lo2) / 2;
-      if (Number.isFinite(lat) && Number.isFinite(lon)) out.set(id, { lat, lon, name: String(r.CountLineName ?? '') });
-    } catch { /* a row whose geometry does not parse places nothing */ }
-  }
-  return out;
+/** Where a line is from its geometry: a GeometryCollection of the line's two ends and a point beside it, written with doubled
+ *  braces, so not JSON until `{{` and `}}` are made single. The place is the middle of the line, where people cross it. */
+function placeOf(geometry: string): { lat: number; lon: number } | undefined {
+  try {
+    const g = JSON.parse(geometry.replace(/\{\{/g, '{').replace(/\}\}/g, '}'));
+    const c = (g.geometries ?? []).find((x: any) => x.type === 'LineString')?.coordinates;
+    if (!Array.isArray(c) || c.length < 2) return undefined;
+    const [[lo1, la1], [lo2, la2]] = c, lat = (la1 + la2) / 2, lon = (lo1 + lo2) / 2;
+    return Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : undefined;
+  } catch { return undefined; /* a row whose geometry does not parse places nothing */ }
 }
+
+/** Every hour's counts by line: what each line counted walking and riding (cyclists and e-scooters). */
+export type ArchiveHours = Map<number, Map<string, [number, number]>>;
+
+/**
+ * The archive's rows taken one at a time (`row`), keeping only what the judgement and the map need: each line's place from
+ * its newest row that places it, its geometry parsed only when it changes, and, where `hours` is asked for, each hour's counts
+ * by line. A month read this way costs a few megabytes, not the 500 MB its rows cost as objects. The API's own rows have
+ * carried no geometry since November 2026, so the archive is where the lines are.
+ */
+export class ArchiveRows {
+  readonly places = new Map<string, LinePlace & { t: number; g: string }>();
+  readonly hours?: ArchiveHours;
+  private ids = new Map<string, string>();
+  private dt = ''; private t = NaN;
+  constructor(hours: boolean) { if (hours) this.hours = new Map(); }
+  row = (f: string[], col: Map<string, number>): void => {
+    const raw = f[col.get('CountLineId') ?? -1]?.trim(); if (!raw) return;
+    const dt = f[col.get('datetime') ?? -1] ?? '';
+    if (dt !== this.dt) { this.dt = dt; this.t = Date.parse(dt); }
+    const t = this.t; if (!Number.isFinite(t)) return;
+    // one string per line, kept: the row's own fields are slices of the text read
+    let id = this.ids.get(raw); if (id === undefined) { id = flat(raw); this.ids.set(id, id); }
+    if (this.hours) {
+      let m = this.hours.get(t); if (!m) this.hours.set(t, (m = new Map()));
+      const n = (c: string) => num(f[col.get(c) ?? -1]);
+      m.set(id, [n('pedestrian'), n('cyclist') + n('escooter')]);
+    }
+    const g = f[col.get('geometry') ?? -1], p = this.places.get(id);
+    if (!g || (p && t < p.t)) return;
+    if (p && p.g === g) { p.t = t; return; }
+    const at = placeOf(g);
+    if (at) this.places.set(id, { ...at, name: flat(String(f[col.get('CountLineName') ?? -1] ?? '')), t, g: flat(g) });
+  };
+  /** The places alone, as the adapter keeps them. */
+  linePlaces(): Map<string, LinePlace> { return new Map([...this.places].map(([id, p]) => [id, { lat: p.lat, lon: p.lon, name: p.name }])); }
+  /** Another month's rows added to these: places by their newest row, hours as they are. */
+  add(o: ArchiveRows): void {
+    for (const [id, p] of o.places) { const q = this.places.get(id); if (!q || p.t >= q.t) this.places.set(id, p); }
+    if (this.hours && o.hours) for (const [t, m] of o.hours) this.hours.set(t, m);
+  }
+}
+/** The archive's text read through `ArchiveRows`, at once: for tests and tools, never for a whole month in the server. */
+function readText(text: string, hours: boolean): ArchiveRows {
+  const a = new ArchiveRows(hours), r = new CsvRows(a.row); r.push(text); r.end(); return a;
+}
+/** Where each line is, from archive text (CSV). */
+export const linePlaces = (text: string): Map<string, LinePlace> => readText(text, false).linePlaces();
 
 export interface CountLinesInput {
   /** the API's rows for one hour: countlineid, countlinename, datetime, classcounts_pedestrian, _cyclist, _escooter */
@@ -200,16 +239,8 @@ export function stepLines(input: Omit<CountLinesInput, 'now'> & { k: Kept; stale
   return lines;
 }
 
-/** Every hour the archive holds for every line: what it counted walking and riding (cyclists and e-scooters), by hour. */
-export function archiveHours(text: string | Record<string, string>[]): Map<number, Map<string, [number, number]>> {
-  const out = new Map<number, Map<string, [number, number]>>();
-  for (const r of typeof text === 'string' ? csv(text) : text) {
-    const id = String(r.CountLineId ?? '').trim(), t = Date.parse(r.datetime); if (!id || !Number.isFinite(t)) continue;
-    let m = out.get(t); if (!m) out.set(t, (m = new Map()));
-    m.set(id, [num(r.pedestrian), num(r.cyclist) + num(r.escooter)]);
-  }
-  return out;
-}
+/** Every hour archive text (CSV) holds for every line: what it counted walking and riding (cyclists and e-scooters), by hour. */
+export const archiveHours = (text: string): ArchiveHours => readText(text, true).hours!;
 
 /**
  * The standings the archive's hours lead to, judged hour by hour as the poll would have judged them: what a server starting
@@ -217,15 +248,27 @@ export function archiveHours(text: string | Record<string, string>[]): Map<numbe
  * all, the second running, is the feed gone quiet (stale), as the poll finds it; a line alive in the day before an hour and
  * sending no row in it counted nobody.
  */
-export function replayLines(hours: Map<number, Map<string, [number, number]>>, places: Map<string, LinePlace>, table: Map<string, CountSite> | undefined, from?: Kept, until = Infinity,
+export function replayLines(hours: ArchiveHours, places: Map<string, LinePlace>, table: Map<string, CountSite> | undefined, from?: Kept, until = Infinity,
   each?: (at: number, k: Kept, input?: Omit<CountLinesInput, 'now'>) => void): Kept {
-  const k: Kept = from ?? { counters: {} }, ts = [...hours.keys()].sort((a, b) => a - b), last = new Map<string, number>();
-  if (!ts.length) return k;
+  const k = from ?? { counters: {} };
+  for (const _ of replaySteps(hours, places, table, k, until, each)) { /* every hour in turn */ }
+  return k;
+}
+/** The same, handing the event loop back as it goes (`pause`, from `yielder`): what the server runs. */
+export async function replayLinesAsync(hours: ArchiveHours, places: Map<string, LinePlace>, table: Map<string, CountSite> | undefined, until: number, pause: () => Promise<void> | void): Promise<Kept> {
+  const k: Kept = { counters: {} };
+  for (const _ of replaySteps(hours, places, table, k, until)) await pause();
+  return k;
+}
+function* replaySteps(hours: ArchiveHours, places: Map<string, LinePlace>, table: Map<string, CountSite> | undefined, k: Kept, until: number,
+  each?: (at: number, k: Kept, input?: Omit<CountLinesInput, 'now'>) => void): Generator<number> {
+  const ts = [...hours.keys()].sort((a, b) => a - b), last = new Map<string, number>();
+  if (!ts.length) return;
   let seen = ts[0];
   for (let at = ts[0]; at <= Math.min(ts[ts.length - 1], until); at += HOUR) {
     const m = hours.get(at);
     // the poll judges its newest hour again while one hour is late, and finds the feed quiet when two are
-    if (!m) { if (at - seen >= 2 * HOUR) k.feed = step(k.feed, staleFeed(at, seen + HOUR)); each?.(at, k); continue; }
+    if (!m) { if (at - seen >= 2 * HOUR) k.feed = step(k.feed, staleFeed(at, seen + HOUR)); each?.(at, k); yield at; continue; }
     seen = at;
     const rows = [...m].map(([id, [walk, ride]]) => ({ countlineid: id, classcounts_pedestrian: walk, classcounts_cyclist: ride }));
     for (const id of m.keys()) last.set(id, at);
@@ -233,31 +276,31 @@ export function replayLines(hours: Map<number, Map<string, [number, number]>>, p
     const input = { rows, alive, places, table, hour: [at, at + HOUR] as [number, number] };
     stepLines({ ...input, k });
     each?.(at, k, input);
+    yield at;
   }
-  return k;
 }
 
 let lineDay = { day: '', places: new Map<string, LinePlace>() };
-/** The archive's file for a month, as text. */
-async function archiveMonth(ctx: Pick<AdapterContext, 'buffer'>, y: number, m: number): Promise<string> {
-  const mm = String(m + 1).padStart(2, '0');
-  let b = await ctx.buffer(`${ARCHIVE}/${y}/${y}-${mm}.csv.gz`, { timeoutMs: 120000, maxBytes: 40e6 });
-  if (b[0] === 0x1f && b[1] === 0x8b) b = gunzipSync(b);
-  return b.toString('utf8');
-}
-/** This month's archive file, or last month's early in a month before this one is written: where each line is. With `past`,
- *  both months' hours too, for a server starting without its store. */
-async function archive(ctx: Pick<AdapterContext, 'buffer'>, now: number, past: boolean) {
+/** The archive's file for a month, as it comes (gzipped): at most 40 MB, about 4.6 MB for a busy month. */
+const archiveMonth = (ctx: Pick<AdapterContext, 'buffer'>, m: Date) =>
+  ctx.buffer(`${ARCHIVE}/${m.getUTCFullYear()}/${m.getUTCFullYear()}-${String(m.getUTCMonth() + 1).padStart(2, '0')}.csv.gz`, { timeoutMs: 120000, maxBytes: 40e6 });
+/**
+ * This month's archive file, or last month's early in a month before this one is written: where each line is. With `past`,
+ * both months' hours too, for a server starting without its store; then last month must be read, or the past would be
+ * judged from the 1st. A month is read a row at a time (`ArchiveRows`), decompressing to at most 150 MB, and yields to the
+ * event loop as it goes; one that fails part way adds nothing.
+ */
+export async function archive(ctx: Pick<AdapterContext, 'buffer'>, now: number, past: boolean, pause = yielder()): Promise<{ places: Map<string, LinePlace>; hours?: ArchiveHours }> {
   const d = local(now), months = [0, 1].map((back) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - back, 1)));
-  let places = new Map<string, LinePlace>(), hours = new Map<number, Map<string, [number, number]>>();
+  const all = new ArchiveRows(past); let err: unknown;
   for (const [i, m] of months.entries()) {
-    if (places.size && !past) break;
-    let rows: Record<string, string>[];
-    try { rows = csv(await archiveMonth(ctx, m.getUTCFullYear(), m.getUTCMonth())); } catch (e) { if (i === 1 && !places.size) throw e; continue; }
-    if (!places.size) places = linePlaces(rows);
-    if (past) for (const [t, v] of archiveHours(rows)) hours.set(t, v);
+    if (!past && all.places.size) break;
+    const one = new ArchiveRows(past);
+    try { await readCsv(await archiveMonth(ctx, m), one.row, { pause }); } catch (e) { err = e; if (past && i === 1) throw e; continue; }
+    all.add(one);
   }
-  return { places, hours };
+  if (!all.places.size) throw err instanceof Error ? err : new Error('count lines: the archive placed no line');
+  return { places: all.linePlaces(), hours: all.hours };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
@@ -382,6 +425,37 @@ let caseyLast = { day: '', last: new Map<string, number>() };
 /** Each street channel's newest row marked Active, from the portal's whole window: since when a silent channel has been. */
 export const caseyLastActive = (rows: any[]) => new Map((rows ?? []).map((r) => [String(r.dev_netid), Date.parse(r.last)] as [string, number]).filter(([, t]) => Number.isFinite(t)));
 
+/**
+ * One poll of the count lines at `now`: the newest hour from the API, judged; the lines' places from the archive once a day; and,
+ * for a server starting without its store, the past from the archive, replayed (tools/movement/quality_cold.ts measures this
+ * under production's heap).
+ */
+export async function pollLines(ctx: AdapterContext, now: number): Promise<void> {
+  const today = cityDate(now), k = kept(ctx), table = countsTable();
+  // the portal answers max() over this dataset once per row, so the newest hour is asked for by order
+  const top = await ctx.json(q(`${TAC}/records`, { select: 'datetime', order_by: 'datetime desc', limit: '1' }), { timeoutMs: 30000 });
+  const newest = Date.parse(top?.results?.[0]?.datetime);
+  // the lines come about an hour and a quarter after their hour ends; three hours after it the feed has gone quiet
+  const due = Math.floor((now - 78 * MIN) / HOUR) * HOUR - HOUR, stale = !Number.isFinite(newest) || now - (newest + HOUR) > 3 * HOUR;
+  const cold = !k.feed;
+  if (cold || lineDay.day !== today || !lineDay.places.size) {
+    const pause = yielder(), a = await archive(ctx, now, cold, pause);
+    lineDay = { day: today, places: a.places };
+    // a server starting without its store reads its past from the archive, so that it knows when a fault began
+    if (cold) Object.assign(k, await replayLinesAsync(a.hours!, a.places, table, (Number.isFinite(newest) ? newest : due) - HOUR, pause));
+  }
+  if (!lineDay.places.size) throw new Error('count lines: the archive placed no line');
+  const at = stale ? due : newest;
+  const [rows, alive] = stale ? [[], []] : await Promise.all([
+    ctx.json(q(`${TAC}/exports/json`, { select: 'countlineid,countlinename,datetime,classcounts_pedestrian,classcounts_cyclist,classcounts_escooter', where: `datetime = date'${iso(at)}'` }), { timeoutMs: 60000 }),
+    ctx.json(q(`${TAC}/exports/json`, { select: 'countlineid,max(datetime) as last', where: `datetime >= date'${iso(at - 8 * DAY)}' and datetime < date'${iso(at)}'`, group_by: 'countlineid' }), { timeoutMs: 60000 }),
+  ]);
+  const list = judgeLines({ rows, alive, places: lineDay.places, table, hour: [at, at + HOUR], now, k, stale: stale ? (Number.isFinite(newest) ? newest + HOUR : due) : undefined });
+  ctx.note?.(feedNote(k.feed, now, LINES.rest));
+  keep(ctx, k);
+  ctx.setEntities(list);
+}
+
 export default defineAdapter([
   {
     /**
@@ -390,31 +464,7 @@ export default defineAdapter([
      * the usual from the counts table. Each line and the feed as a whole are judged every hour (`judgeLines`).
      */
     id: 'com-transport-activity-counts', intervalMs: 15 * MIN, staleAfterMs: 4 * HOUR,
-    async poll(ctx) {
-      const now = Date.now(), today = cityDate(now), k = kept(ctx), table = countsTable();
-      // the portal answers max() over this dataset once per row, so the newest hour is asked for by order
-      const top = await ctx.json(q(`${TAC}/records`, { select: 'datetime', order_by: 'datetime desc', limit: '1' }), { timeoutMs: 30000 });
-      const newest = Date.parse(top?.results?.[0]?.datetime);
-      // the lines come about an hour and a quarter after their hour ends; three hours after it the feed has gone quiet
-      const due = Math.floor((now - 78 * MIN) / HOUR) * HOUR - HOUR, stale = !Number.isFinite(newest) || now - (newest + HOUR) > 3 * HOUR;
-      const cold = !k.feed;
-      if (cold || lineDay.day !== today || !lineDay.places.size) {
-        const a = await archive(ctx, now, cold);
-        lineDay = { day: today, places: a.places };
-        // a server starting without its store reads its past from the archive, so that it knows when a fault began
-        if (cold) Object.assign(k, replayLines(a.hours, a.places, table, undefined, (Number.isFinite(newest) ? newest : due) - HOUR));
-      }
-      if (!lineDay.places.size) throw new Error('count lines: the archive placed no line');
-      const at = stale ? due : newest;
-      const [rows, alive] = stale ? [[], []] : await Promise.all([
-        ctx.json(q(`${TAC}/exports/json`, { select: 'countlineid,countlinename,datetime,classcounts_pedestrian,classcounts_cyclist,classcounts_escooter', where: `datetime = date'${iso(at)}'` }), { timeoutMs: 60000 }),
-        ctx.json(q(`${TAC}/exports/json`, { select: 'countlineid,max(datetime) as last', where: `datetime >= date'${iso(at - 8 * DAY)}' and datetime < date'${iso(at)}'`, group_by: 'countlineid' }), { timeoutMs: 60000 }),
-      ]);
-      const list = judgeLines({ rows, alive, places: lineDay.places, table, hour: [at, at + HOUR], now, k, stale: stale ? (Number.isFinite(newest) ? newest + HOUR : due) : undefined });
-      ctx.note?.(feedNote(k.feed, now, LINES.rest));
-      keep(ctx, k);
-      ctx.setEntities(list);
-    },
+    poll: (ctx) => pollLines(ctx, Date.now()),
   },
   {
     /**

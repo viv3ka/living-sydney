@@ -12,7 +12,8 @@ import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { csv, HERE } from '../../server/src/core/adapter.ts';
-import { archiveHours, feedHour, lineHours, linePlaces, replayLines, type LinePlace } from '../../server/src/adapters/roads/melbourne-counts.ts';
+import { ArchiveRows, feedHour, lineHours, replayLines, type LinePlace } from '../../server/src/adapters/roads/melbourne-counts.ts';
+import { CsvRows } from '../../server/src/adapters/roads/_csvrows.ts';
 import { countsTable } from '../../server/src/adapters/roads/_quality.ts';
 import { standingWords, when, type Quality } from '../../shared/movement/quality.ts';
 
@@ -33,14 +34,17 @@ const places = new Map<string, LinePlace>(), hours = new Map<number, Map<string,
 /** the rows the fixtures are cut from: every line through the five hours around the fall, and line 58256 one evening */
 const fallRows: Record<string, string>[] = [], stuckRows: Record<string, string>[] = [];
 for (const f of files) {
-  const rows = csv(gunzipSync(readFileSync(join(dir, f))).toString('utf8'));
-  for (const [id, p] of linePlaces(rows)) places.set(id, p);
-  for (const [t, m] of archiveHours(rows)) hours.set(t, m);
-  for (const r of rows) {
-    const t = Date.parse(r.datetime);
-    if (t >= FALL - 3 * HOUR && t < FALL + 2 * HOUR) fallRows.push(r);
-    if (r.CountLineId === STUCK.line && t >= STUCK.from && t < STUCK.from + 9 * HOUR) stuckRows.push(r);
-  }
+  // a row at a time, as the server reads it; only the rows the fixtures are cut from are kept as rows
+  const a = new ArchiveRows(true);
+  const r = new CsvRows((fl, col) => {
+    a.row(fl, col);
+    const t = Date.parse(fl[col.get('datetime')!]), id = fl[col.get('CountLineId')!];
+    const fall = t >= FALL - 3 * HOUR && t < FALL + 2 * HOUR, stuck = id === STUCK.line && t >= STUCK.from && t < STUCK.from + 9 * HOUR;
+    if (fall || stuck) { const o = Object.fromEntries([...col].map(([k, i]) => [k, fl[i] ?? ''])); if (fall) fallRows.push(o); if (stuck) stuckRows.push(o); }
+  });
+  r.push(gunzipSync(readFileSync(join(dir, f))).toString('utf8')); r.end();
+  for (const [id, p] of a.linePlaces()) places.set(id, p);
+  for (const [t, m] of a.hours!) hours.set(t, m);
 }
 const table = countsTable(), ts = [...hours.keys()].sort((a, b) => a - b);
 console.log(`count lines: ${files.length} months, ${hours.size} hours, ${places.size} lines placed; ${day(ts[0])} to ${day(ts[ts.length - 1])}`);
