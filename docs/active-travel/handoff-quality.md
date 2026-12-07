@@ -614,3 +614,245 @@ February, the fall impaired from 2 pm on 18 November, 1,805 step-downs and 1,784
 - **An empty answer** (2) is taken as nothing new at once, not after two hours. A table that answers empty holds no count
   to show; the late feed's step up at its first whole hour means it costs nothing when the table comes back.
 - **The first round's section "2."** above describes the order of verdicts; it is superseded here.
+
+## The third review of 8 December
+
+A third independent review of the second round (`13f0688..2ea1f3b`) found faults that round brought in, and the
+orchestrating session confirmed the first three. This round mends each finding in its own commit. The orchestrating
+session also asked for tests that drive each adapter's `poll` through what a portal can do and check the rules
+themselves. Those tests found four more faults of one kind, mended in two commits.
+
+Tests are in `tests/quality-third.test.ts` under "III." and the finding's number, and in `tests/quality-portal.test.ts`.
+Each finding's tests were run against the code before its commit, where they fail.
+
+At the end (`7c98bf8`): `npm run typecheck` is clean; `npm test` passes 385 with 99 skipped; `CITY=melbourne npm test`
+passes 541 with 46 skipped. The reviewer's scripts (`casey-gap`, `ped-gap`, `ped-short`, `lines`, `fuzz`, `csvcut`,
+`share`) give the results below.
+
+### 1. Casey threw at every poll after two days without one (`ea1fc9a`)
+
+**Changed.** The hour judged before is looked at again only where it lies in the hours asked for, and a channel is judged
+only on those hours. A store whose hour was more than two days old had made the second look judge an hour with no rows in
+hand, and `judgeCounter([])` threw before the store was kept, so every later poll threw too.
+
+**Tested.** Gaps of 3, 30, 47, 50, 72 and 504 hours. The reviewer's `casey-gap` runs without a throw, counted throughout.
+
+### 2. A second look that came back with less stepped a sound feed down (`e96c50e`)
+
+**Changed.**
+
+- **A later look that holds less is set aside.** Each verdict now carries what its look held (`held`): the rows for the
+  count lines and Casey, the people counted for the pedestrian counters. Rows only come in, so a later look at the same
+  hour that holds less is the portal failing. It changes neither the feed nor its counters (`fewer`).
+- **The hour before is looked at again only while the portal still answers for it.** That means within a day for the
+  count lines, within the per-minute table's sixteen hours for the pedestrian counters, and within the hours asked for
+  for Casey.
+
+**Tested.** `fewer` in `step`, pedestrian polls stopped for 20 hours, and the reviewer's lines S3 and S4. The reviewer's
+`ped-gap` B and `lines` S3 and S4 now stay counted.
+
+### 3. A late feed silent longer than a week was counted on a part (`c6c67b0`)
+
+**Changed.**
+
+- **The count lines.** For a feed that was only late, the lines alive are asked for from a day before its newest count,
+  forty days back at most. So after nine days unpublished, the lines that were counting when it went quiet are still to
+  come (`more`), and a first look of two lines leaves it late.
+- **The pedestrian counters.** The counters the store had counting, and not yet back in the table, are still to come.
+- **Too few to tell.** An hour of fewer than ten counters (`few`) leaves a late feed late. An hour too quiet to tell
+  still steps it up.
+
+**Tested.** The reviewer's `lines` S1 is late on its first look and impaired once whole, at 9%.
+
+**One consequence, in the archive's replay** (`00e1ea1`). February's outage of 33 hours ends with an hour of four lines,
+8 am on 23 February. The feed is now counted again at 9 am, which holds 72 lines, not at 8 am. 68 fewer lines step down
+silent before the fall: round 2 stepped 104 down on the four-line hour, and 36 step down now at 9 am, the lines with no row
+in it. The replay's check now expects the first hour with lines enough to judge.
+
+### 4. A pedestrian table away under two hours, its minutes lost, waited three hours (`aafbeee`)
+
+**Changed.** An hour that holds nothing, while later hours come (`none`), is a gap in what was published. It makes a
+counted or late feed late, as nothing new does, and the first hour with counts steps it up. A feed already down for
+wrong counts keeps its run of three.
+
+**Tested.** The reviewer's `ped-short` F: away 80 minutes by day, minutes lost, late at 2 pm and counted again at 2:40.
+
+### 5. The lesser findings (`93312f8`)
+
+- **a. A feed down since a time not known.** A cold server answered empty had no since, and its words gave the old
+  reason while it stepped up. A feed only late kept the time it went quiet as when its counts went wrong. Both now step
+  down from the hour that failed.
+- **b. Dating a cold server's estimates.** A server without its store, answered empty, now learns when the newest count
+  came:
+  - the count lines from the archive's newest hour;
+  - Casey from its channels' newest rows marked Active.
+
+  The words say since when, and the estimates are dated by it, not by the hour due.
+  - **The pedestrian counters cannot do this.** Their per-minute table is the only record of the newest count. When it
+    answers empty to a server with no store, nothing says when the newest count came, and the hourly table runs a day
+    behind. Their estimates are then dated by the hour due, and the words say "Missing." with no since.
+- **c. Casey's last Active rows.** An empty answer to them is asked again at the next poll, not kept for the day.
+
+### 6. Words (`42a3ad6`)
+
+Each thing is said once:
+
+| Before | Now |
+|---|---|
+| Missing: nothing new. | Missing. |
+| Missing: nothing since 1:05 am. | Missing since 1:05 am. |
+| The City of Melbourne's pedestrian counters are missing: nothing since 1:05 am. | The City of Melbourne's pedestrian counters have been missing since 1:05 am. |
+| Impaired since 7 pm: the hour from 7 pm held 9% of the usual count. | Impaired: the hour from 7 pm held 9% of the usual count. |
+| Impaired since 2 pm on 18 November: nothing since 3 am. | Impaired since 2 pm on 18 November, and silent since 3 am. |
+| …the hour from 2:05 am held nothing. | …the hour from 2:05 am was empty. |
+| csv: the file was cut short part way through a row | csv: the file ends part way through a row |
+
+The hour that failed is named once. Where it is the hour the feed stepped down, the since goes: the hour says when.
+
+### The rules, driven through each poll (`0c31fe8`, `7c98bf8`)
+
+**The simulated portals.** `tests/portals.ts` simulates the three portals from the counts table's usual. Every counter
+counts its usual for the hour, give or take 15%, so every hour of the world is sound unless a move makes it otherwise.
+Each portal is published as the real one is:
+
+- **The count lines.** An hour's rows come an hour and a quarter after it ends. The API answers for the newest hour, an
+  hour's rows, and the lines alive over a span. The archive, as gzipped CSV, holds the hours before the day began.
+- **The pedestrian counters.** A per-minute table, 36 minutes behind and holding sixteen hours. Each counter's minutes
+  land in order, and only minutes with someone in them are rows.
+- **Casey.** Ten channels, each sending a row an hour, which lands an hour to an hour and a half after the hour ends.
+
+**What the portal does.**
+
+- It is away for 1 hour, 3 hours, 20 hours, 3 days, 9 days or 40 days, and its hours are filled in afterwards or never.
+- Every 37th request is answered empty.
+- A first look comes in part: a tenth of an hour's rows first, the rest 20 minutes later.
+- For the pedestrian counters, a tenth, and then nine tenths, of the counters run 70 minutes behind the rest.
+- One hour is never filled.
+- The server is down for an hour to forty days, then starts afresh on its store.
+
+**The rules,** checked after every poll:
+
+1. A poll never throws on a well-formed answer.
+2. No counter is shown as counted on an hour whose whole look fails.
+3. The feed steps down only on an hour whose whole look fails. Late, for want of anything new, is not a step down.
+4. A feed that was only late steps up by its first whole sound hour.
+5. Whatever is stored, `sound()` reads back unchanged.
+6. Nothing the portal does in passing steps a counter down. In passing means a first look in part, an empty answer, an
+   outage whose hours are filled in afterwards, a restart, or counters behind the rest.
+
+There are 59 tests, which take about two and a half minutes.
+
+**What they found.** Each fault was a look taking what had not yet come as nobody.
+
+- **The count lines, a first look in part.** The lines alive with no row yet were summed as nobody, so the feed stepped
+  down for a poll (rule 3). In two days, 501 lines stepped down silent for a poll on such looks, and 53 on empty answers
+  (rule 6).
+- **Casey, a portal as it should be.** Its channels' rows land up to half an hour apart. In two days, 60 channels stepped
+  down silent for a poll.
+- **The pedestrian counters, a tenth of them 70 minutes behind.** 277 counters stepped down silent. With nine tenths
+  behind, the feed stepped down on every first look.
+
+**Changed** (`60dcf45`, `8317e02`). A look judges what it holds, and takes nothing as nobody until the hour is whole,
+that is, once the hour before is looked at again after a newer one has come.
+
+- On a first look, a line, channel or counter with nothing yet in the hour is not judged.
+- In the feed's sum it is still to come (`more`), so the look cannot fail for it.
+- A pedestrian counter whose newest minute is before the hour's last is treated the same way.
+- Where the feed is counted but the hour as it stands would fail if it were whole, the hour is not yet the feed's to
+  show. Every line or counter then shows its usual, with the words "This hour's counts are still coming in." Nothing
+  steps for it.
+
+**How much the tests catch.** The final 59 were run against earlier code. One failure in each run below is only the
+check that the new words appear.
+
+- **Round 2's code (`2ea1f3b`): 17 fail.**
+  - Rule 3 fails five ways: the count lines on a first look in part and on empty answers; the pedestrian counters on
+    empty answers, with nine tenths behind, and on a restart after 20 hours down.
+  - Rule 6 fails eleven ways: the pedestrian counters with a tenth behind, and Casey in ten tests, a portal as it should
+    be among them.
+- **This morning's code before these two commits (`42a3ad6`): 15 fail.**
+  - Rule 3 fails twice: the count lines on a first look in part, and the pedestrian counters with nine tenths behind.
+  - Rule 6 fails twelve ways: the count lines on empty answers, the pedestrian counters with a tenth behind, and Casey's
+    ten.
+- **On `0c31fe8`, before the pedestrian fix,** the nine-tenths move steps the feed down.
+
+**Two artefacts of the world, mended in it.** At first the simulated table decided a counter's lag hour by hour, so its
+later minutes could land before its earlier ones. It also spread each count one person a minute over the hour's first
+minutes, so a look cut at minute 54 read 54 every hour and looked stuck. Both are mended in `tests/portals.ts`: minutes
+land in order, and each count is spread over minutes chosen by lot.
+
+### Second looks: what they cost, what they give, and the simpler rule
+
+**What second looks are.** The same hour is looked at again as its rows come in, and judged afresh from the standing
+before it (`was`). The hour before the newest is looked at again, whole, once a newer one has come. Together they let the
+site show the newest hour from its first rows.
+
+**What they gave.**
+
+- **Count lines.** The newest hour shows from an hour and a quarter after it ends, so what is shown is 1¼ to 2¼ hours
+  behind the end of its hour.
+- **Casey.** The newest hour shows from an hour to an hour and a half after it ends: 1 to 2½ hours behind.
+- **Pedestrian counters.** The past hour shows 36 minutes after it ends: 36 to 51 minutes behind.
+
+**What they cost.** Most of the faults found in three reviews and in these tests lay in what a look that is not whole may
+conclude:
+
+- the second round's 1b and 3;
+- this round's 1, 2 and 3;
+- the four faults the rule tests found.
+
+The machinery is `was`, `held` and `fewer`, `open`, `more` and `few`, the pending display, and each adapter's look at the
+hour before, each with its window.
+
+**My reading.** The tests do not show that second looks cost more than they give. Every fault they found was mended by
+the same principle, and all six rules now hold under every move for all three adapters. The principle fits in one
+sentence, and the tests check it: a look judges what it holds, and takes nothing as nobody until the hour is whole.
+
+**The simpler rule, should you or Viveka weigh it otherwise: judge and show whole hours only.**
+
+- Count lines and Casey would show the hour before the newest.
+- The pedestrian counters would show the hour before the newest complete one.
+
+It would drop `was`, `held` and `fewer`, `open` and `more`, the pending display and the first-look guards. It would keep
+late and stale, `few` and `none`.
+
+What it costs:
+
+- Every count is an hour staler: the count lines 2¼ to 3¼ hours behind, Casey 2 to 3½, and the pedestrian counters'
+  "past hour" would be the hour before it, 1½ to 2 hours behind.
+- A feed that falls is seen an hour later.
+- A late feed steps up an hour later.
+
+I recommend keeping second looks, with the rule tests as their guard, and taking the simpler rule if a fourth review
+finds another edge in them.
+
+### Measured under production's limits
+
+`tools/movement/quality_cold.ts` was run three times per scenario on node 22.23.1 (Homebrew's `node@22`, production's
+version), with `NODE_OPTIONS='--max-old-space-size=640 --expose-gc'`. V8 reports a limit of 721 MB.
+
+| Scenario | Heap added at peak | Longest block | Time | Kept |
+|---|---|---|---|---|
+| Cold in December | 16 to 17 MB | 26 to 30 ms | 1.2 s | 80 KB |
+| Cold in October | 16 to 17 MB | 25 to 33 ms | 2.1 s | 97 KB |
+| Daily read of places | 8 to 9 MB | 5 ms | 0.4 s | 27 KB |
+
+These are the same as in the second round, measured at `7c98bf8`. `quality_replay.ts` (node 22, its default heap) gives the following:
+
+- The fall is impaired from 2 pm on 18 November, and has not stepped up since.
+- Before the fall the feed never stepped down.
+- February is missing from 11 pm on 21 February, and counted again at 9 am on 23 February (see 3 above).
+- Before the fall, lines took 1,737 step-downs (1,646 silent, 3 stuck, 88 nobody) and 1,716 step-ups.
+
+### Where I differ, or answer
+
+- **A late feed's first look in part.** The second round's accepted difference was that such a look "marks a late feed
+  impaired". This round supersedes it. A first look cannot fail for what it does not yet hold, so a late feed's partial
+  first look stays late. Only a look whose known counters fail steps anything down.
+- **Finding 4** is mended, not argued.
+- **Unchanged, as accepted.** Casey's channel without a usual leaves the map on an empty answer, and a plain body cut at
+  a row's end is read as a shorter month.
+- **Not tested here.** Casey's feed is never judged by its share, so rule 2's falling feed is tested for the count lines
+  and the pedestrian counters only.
+- **Not covered by the moves.** Rows that land more than an hour after their hour, past the look at the hour before,
+  are judged as they stand then. For the pedestrian counters the tests show this holds with counters 70 minutes behind.
