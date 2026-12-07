@@ -130,8 +130,9 @@ export function step(prev: Standing | undefined, v: Verdict, rule: Pick<Rule, 'r
   if (prev?.was && prev.at === v.at) return fewer(prev, v) ? prev : once(prev.was.from, v, rule);
   return once(prev, v, rule);
 }
-/** Whether `v` looks again at the hour `prev` judged last and holds less than that look did (fewer rows, fewer people): rows
- *  only come in, so it is set aside. An adapter asks before judging the hour's counters, which are set aside with it. */
+/** Whether `v` looks again at the hour `prev` judged last and holds less than that look did (fewer lines or channels,
+ *  fewer people): rows only come in, so it is set aside. An adapter asks before judging the hour's counters, which are set
+ *  aside with it. */
 export const fewer = (prev: Standing | undefined, v: Verdict): boolean =>
   prev?.was?.held != null && v.held != null && prev.at === v.at && v.held < prev.was.held;
 function once(prev: Standing | undefined, v: Verdict, rule: Pick<Rule, 'run' | 'afterLate'>): Standing {

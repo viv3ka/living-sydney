@@ -247,10 +247,11 @@ export function judgeLines(input: CountLinesInput & { k: Kept; stale?: number | 
  *  the rule's (a test of a fixture that keeps a few of an hour's lines judges them as the feed they stand for). */
 export function stepLines(input: Omit<CountLinesInput, 'now'> & { k: Kept; stale?: number | null; rule?: Rule; whole?: boolean }): LineHour[] {
   const { hour, k, table, rule = RULE } = input, at = hour[0], lines = lineHours(input), stale = input.stale !== undefined;
-  // what the look held: the hour's rows, which only come in
-  const v = stale ? staleFeed(at, input.stale ?? undefined) : judgeFeed({ ...feedHour(lines, at, input.whole), held: (input.rows ?? []).length }, rule);
-  // a later look at the hour that holds fewer rows than the one before it is the portal failing: it fails the poll
-  if (fewer(k.feed, v)) throw new Unsound(`count lines: the hour from ${new Date(at).toISOString()} holds ${(input.rows ?? []).length} rows, fewer than when it was last read`);
+  // what the look held: the lines that sent a row for the hour, which only come in (a row answered twice is one line's)
+  const held = new Set((input.rows ?? []).map((r) => String(r.countlineid))).size;
+  const v = stale ? staleFeed(at, input.stale ?? undefined) : judgeFeed({ ...feedHour(lines, at, input.whole), held }, rule);
+  // a later look at the hour that holds fewer lines than the one before it is the portal failing: it fails the poll
+  if (fewer(k.feed, v)) throw new Unsound(`count lines: the hour from ${new Date(at).toISOString()} holds rows from ${held} lines, fewer than when it was last read`);
   k.feed = step(k.feed, v, rule);
   // the lines are judged only on an hour the feed has counts for: not while it is stale, nor while it is late still
   if (stale || k.feed.late) return lines;
@@ -547,7 +548,7 @@ export async function pollLines(ctx: AdapterContext, now: number, rule: Rule = R
     // alive in the days asked over, where the store holds a line's count from them
     const aliveSound = alive.length > 0 || !Object.values(k.counters).some((c) => c.hours?.some((h) => !!h.n && h.at >= aliveFrom && h.at < at));
     if (rows.length && aliveSound) {
-      // a look again that holds fewer rows than the one before is set aside: nothing is judged from it, and it shows nothing
+      // a look again that holds fewer lines than the one before is set aside: nothing is judged from it, and it shows nothing
       if (again != null) {
         try { stepLines({ rows: before, alive, places: lineDay.places, table, hour: [again, again + HOUR], k, rule, whole: true }); } catch (e) { if (!(e instanceof Unsound)) throw e; }
       }
@@ -626,7 +627,7 @@ export default defineAdapter([
         // in the hours asked for: one older, a server or the portal away two days, has no rows here to judge
         if (!stale && k.feed?.was && k.feed.at != null && k.feed.at < hour && k.feed.at >= from) {
           const again = k.feed.at;
-          // one that holds fewer rows than the look before is set aside: nothing is judged from it, and it shows nothing
+          // one that holds fewer channels than the look before is set aside: nothing is judged from it, and it shows nothing
           try {
             judgeCasey({ rows: rows.filter((r) => Date.parse(r.date) <= again), usual: caseyBase.usual, usualHour: caseyBase.hour, hour: again, from, now, k, table: countsTable(), lastActive: caseyLast.last, whole: true });
           } catch (e) { if (!(e instanceof Unsound)) throw e; }

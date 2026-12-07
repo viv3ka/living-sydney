@@ -319,6 +319,21 @@ describe.runIf(MEL)('the count adapters through what a portal can do', () => {
     }
   }, 120_000);
 
+  it('count lines, every row of an hour answered twice for its first quarter-hour of looks, once after: no poll fails, the counts shown (finding 1, as the review\'s odd-rows G1b drives it)', async () => {
+    // a look that holds a line's row twice holds that line once: the look after it, each row once, holds as many lines
+    const w0 = linesWorld(T - 3 * DAY, {});
+    const w = { ...w0, json: (now: number) => async (u: string) => {
+      const r = await w0.json(now)(u), m = /datetime = date'([^']+)'/.exec(decodeURIComponent(u));
+      return m && Array.isArray(r) && now < Date.parse(m[1]) + H + 90 * MIN ? [...r, ...r] : r;
+    } };
+    const counts = showsCounts('lines', w);
+    await drive('lines', w, schedule(T, T + 12 * H, EVERY.lines, {}), [], (p) => {
+      readsBack(p); counts.check(p);
+      expect(shownFeed(p.list) ?? 'counted', `at ${iso(p.at)}`).toBe('counted');
+    });
+    expect(counts.wrong, 'counts held but not shown').toEqual([]);
+  }, 120_000);
+
   /** The request each adapter asks its newest count by. */
   const NEWEST: Record<Kind, string> = { lines: 'order_by=datetime', ped: 'max(sensing_datetime)', casey: 'date >=' };
   const empty = (kind: Kind, u: string) => (kind === 'lines' && u.includes('order_by=datetime') ? { results: [] } : []);
