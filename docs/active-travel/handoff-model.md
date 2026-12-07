@@ -38,7 +38,9 @@ the City of Sydney ×1.47).
 ## Results
 
 These tables are the first round's code (4dd0d10) on N's second bakes. The review's mends change them (Sydney's riding,
-for one, from 48 to 63 of 110 within ×2 with the junctions' arms); N's third bake, run with every mend, replaces them.
+for one, from 48 to 63 of 110 within ×2 with the junctions' arms), and the mend that sets a count against one piece of
+each line changes them most ("The mend: one piece of each line", below). N's third bake, run with every mend, replaces
+them.
 
 On N's second bakes: Melbourne network df09d54cbc (city 30281ba2ee, written ba0e060720), Sydney f7047bcaf9 (city
 7eae6431e1, written 6e5a7571cb). Every figure is in `.geo/<city>/movement/model/report-<network>.json`.
@@ -526,9 +528,9 @@ What the look found (`.geo/<city>/movement/model/`; the scripts were the session
 - **The survey's kilometres are not what holds them down in Melbourne.** Fitted with the kilometres free, the train walks'
   scale stays 0 to 0.23 (Sydney 0.03 to 0.81, highest at night). The counts decide it.
 - **Which sites pull the scale down.** The gradient of the fit's weighted error in the train walks' scale, site by site:
-  in Melbourne four count lines at station mouths hold three quarters of the downward pull in the morning: the lift
-  entrance on Swanston Street at Melbourne Central (86 counted in the morning against 6,487 at scale one), the Swanston
-  Street crossing beside it (364 against 5,439), the crossing at the Flinders Street car park (82 against 1,785) and
+  in Melbourne four count lines at station mouths hold three quarters of the downward pull in the morning: a lift's door
+  on Swanston Street at Franklin Street (86 counted in the morning against 6,487 at scale one; it is State Library
+  station's, not Melbourne Central's, as decision 1 below found), the Swanston Street crossing beside it (364 against 5,439), the crossing at the Flinders Street car park (82 against 1,785) and
   Little Bourke Street in Chinatown (278 against 3,744). In Sydney: George Street at Wynyard Street (5,631 against 53,933), Elizabeth
   Street between Park and Bathurst Streets, George Street at Liverpool Street, Chalmers Street at Central, Bridge, Erskine and King Streets, Customs House.
 - **How far they reach against the counts.** The train walks at scale one over the count, median by distance from the
@@ -542,7 +544,8 @@ What the look found (`.geo/<city>/movement/model/`; the scripts were the session
   marked nodes within 400 m, Southern Cross 8, Melbourne Central 6; Wynyard 24, Town Hall 17, Central 13.
 - **Two faults, by component.** (i) *The entrances weigh alike.* A walk leaves by whichever marked entrance is nearest
   its destination, a lift as readily as the main stairs, so a lift entrance takes a station's walks to that side of it:
-  Melbourne Central's on Swanston Street, 25,567 a weekday at scale one against a count of 630. (ii) *The walks are long
+  Melbourne Central's walks leave by State Library station's Franklin Street doors, 270 m north, and lay 25,567 a weekday
+  at scale one at the lift's count line, against a count of 630. (ii) *The walks are long
   against the survey.* The decay is held to the published median walk to a train (749 m, Daniels and Mulley), and its
   tail gives a mean of 0.82 km in Melbourne and 0.85 in Sydney. With the walks to trams and buses (held to the
   published mean of 480 m), the model's walks to and from every stop average 0.63 km in Melbourne and 0.68 in Sydney,
@@ -560,6 +563,283 @@ Neither fault was mended and nothing was tuned: (i) wants a weight for each entr
 to S's or N's data; (ii) is a choice of target between a published median and the survey's mean. The level is left as it
 is.
 
+## Decision 2: the walk to a stop, held to each city's survey
+
+The orchestrator's decision: Melbourne's walks to and from stops average VISTA's leg, Sydney's the Household Travel
+Survey's, keeping the published proportion between the walk to a train and to a tram or bus, unless VISTA's unit records
+give the walking legs by mode. They do (`modellib/legs.py`, 9f40e6a): each trip's legs carry a mode and a distance, so a
+walking leg next to a leg by train, tram or bus can be told. Over the three recent waves (2022-23 to 2024-25), weekdays,
+by the trips' weights, with walks between two services (changes) left out:
+
+| Walking legs next to a leg by | Legs in the sample | Mean | Median |
+|---|---|---|---|
+| train | 2,126 | 695 m | 576 m |
+| tram | 1,169 | 391 m | 291 m |
+| bus | 1,333 | 424 m | 305 m |
+| (a change between two services) | 505 | 185 m | 125 m |
+
+Melbourne's three kinds of stop take these means. Their proportion, train against tram or bus, is 1.7 where the
+published one is 1.56, and with the changes left out they average 0.53 km where VISTA's walking legs of every trip
+average 0.50. Sydney's take the Household Travel Survey's 600 m (walk linked, Greater Sydney, 2024/25) over all its
+stops, each kind weighed by the people its stops take on and set down on a weekday, with a walk to a train 749/480 times
+a walk to a bus or tram: 712 m to a train or wharf and 456 m to a bus or light rail. They were the published median of
+749 m to a train and mean of 480 m to a tram or bus, in both cities. Every target is now a mean, and the calibration's
+cache key carries it. Where VISTA's unit records are not on disk (`.geo/dl/ends/vista`, G's downloads) Melbourne is held
+as Sydney is, to VISTA's mean leg of 495 m in `totals.json`.
+
+The walks reach their targets: Melbourne 698, 391 and 425 m (train, tram, bus) against 695, 391 and 424; Sydney 713,
+458 and 453 against 712, 456 and 456. They were 734, 481 and 480 in Melbourne and 739, 487 and 479 in Sydney.
+
+**The test, decision 2 on top of the mend** (the mend's code, then 9f40e6a's on it; N's second bakes; walking only, since
+riding has no walks to stops):
+
+| Left out with their neighbours | Sites | Within ×2 | Flat guess within ×2 | Within ×3 | Flat guess within ×3 | Rank | Median model/count |
+|---|---|---|---|---|---|---|---|
+| Melbourne walking | 187 | 45 → 45 | 63 | 77 → 77 | 91 | 0.64 → 0.64 | 0.29 → 0.29 |
+| Sydney walking | 123 | 69 → 70 | 47 | 92 → 93 | 65 | 0.78 → 0.78 | 0.65 → 0.63 |
+
+- Every site the fit was not shown, within ×2: Melbourne 56 → 57 of 214, Sydney 74 → 75 of 133.
+- At scale one the shorter walks lay a little less at most sites: 158 of Melbourne's 201 lower and 12 higher, a changed
+  site's median ×0.92; Sydney 101 of 126 lower, ×0.93.
+- The fit's scale for the walks to trains moves little:
+  - Melbourne: am 0.07 → 0.07, mid 0.18 → 0.16, pm 0.21 → 0.21.
+  - Sydney: am 0.39 → 0.46, mid 0.29 → 0.30, pm 0.43 → 0.45.
+  - Melbourne's trams rise in the morning (0.40 → 0.52) and at midday (0 → 0.14).
+- Observed and tied links do not change. The Harbour Bridge walkway: 11,780 → 11,816 an average day.
+- Decision 2 does not lift the walks from stations toward the counts: the shorter walks lay less at the station mouths,
+  and the fit scales them about as before.
+
+## Decision 1: the stations' entrances, stopped where the orchestrator asked
+
+The orchestrator's decision: share a station's walks among its entrances in reach by a weight read from what
+OpenStreetMap maps at each (a lift, steps, an escalator, a gate), unless OpenStreetMap cannot tell the counted lift on
+Swanston Street from stairs. It cannot, so nothing was built. What was found (read from N's kept `city.osm.pbf` and the
+marked nodes of N's second bakes; the scripts were the session's own):
+
+- **The counted lift is not Melbourne Central's.** The count line `S2_SwanstonSt_elevatorEntrance_bn003` (the City's
+  camera 4604, counting since March 2026) is a line 3 m long at a lift's door at Swanston and Franklin Streets: the
+  Franklin Street entrance of State Library station, on the Metro Tunnel, 270 m north of Melbourne Central. The model
+  sends Melbourne Central's walks out through it because the bake marks its entrances and the model takes any marked
+  node within 400 m of a station.
+- **What OpenStreetMap maps there.** Two entrance nodes, both "Franklin Street", ref 2 (node 13313520956: `bicycle=yes`,
+  `wheelchair=designated`; node 13332803561: `entrance=subway_entrance`, `wheelchair=yes`), 4 m apart; two lifts to the
+  street (`highway=elevator`, `level=0;-2`), 11 and 13 m from the count line; and three escalators. Both entrance nodes
+  have the same two lifts and three escalators within 15 m, and neither says which way in it is. OpenStreetMap tells the
+  lift from the escalators as things, then, but not as entrances: a weight read from what is mapped at each entrance
+  would give the two the same. The kind has to come through S or N.
+- **The bake's kept layers drop the lifts.** `osm_extract.py` keeps a stop's own tags (`STOP_TAGS`) and steps and
+  escalators as ways (`conveying` is among `PATH_TAGS`), but no `highway=elevator` node; the PBF has them.
+- **How many marked entrances could be told as lifts.** A marked station node with a lift to the street
+  (`highway=elevator` whose level includes 0, or has none) within 15 m, on N's second bakes:
+
+| | Melbourne | Sydney |
+|---|---|---|
+| Station nodes the bake marks (byte 6, kind 1) | 347 | 385 |
+| of which on a mapped entrance (within 3 m) | 76 | 203 |
+| with a lift to the street within 15 m | 25 | 66 |
+| with a lift and no steps or escalator within 15 m | 7 | 6 |
+| with steps within 15 m | 35 | 126 |
+| with an escalator within 15 m | 26 | 67 |
+| with none of the three | 18 | 55 |
+
+  Melbourne's seven are Parkville's Grattan Street and Royal Parade entrances and the Bourke Street footbridge at
+  Southern Cross. The marked nodes not on a mapped entrance are stations with no entrance mapped, placed at the station.
+- **A larger gap.** S's table has none of the Metro Tunnel's five stations (State Library, Town Hall, Parkville, Arden,
+  Anzac): its train figures are Transport Victoria's of 2024-25. The bake marks those stations' entrances from
+  OpenStreetMap, so the walks of the stations beside them leave by their doors, and the walks of their own passengers
+  are not laid. Two of the four count lines that pull the walks to trains down stand at State Library's Franklin Street
+  entrance.
+
+## Three count lines that pull the walks to trains down, looked at and left as they were
+
+The orchestrator asked what three of the four count lines count, which links each is matched to, and whether the
+model's thousands lie on that link or on the street it stands for. Nothing was changed. Figures are a weekday morning
+(the fit's band), the walks to and from trains at scale one, both ways, on N's second bake with the second round's code
+(47d0f02).
+
+| Count line | What it counts | Matched to | Walks to trains at scale one |
+|---|---|---|---|
+| Swanston, crossing (`s2_Swanston_crossing_bn001`, the City's camera 4604; 364 counted) | one crossing at Franklin Street, by State Library station's Franklin Street entrance: a line 7 m long across it, people walking north or south | three pieces of that one crossing, end to end (0.8, 5.2 and 3.0 m) | 1,806 to 1,828 on each piece, 5,439 summed; on the piece that spans the line, 1,806 |
+| 114 Flinders Street Car Park Crossing (the City's sensor 118, `Fli114C_T`; 82) | people walking north or south over a crossing; its partner, sensor 117 (`Fli114F_T`), counts the footpath beside it east and west (943 in the morning hours) | two pieces of the Flinders Street footpath, the links sensor 117 is matched to: a pedestrian sensor is never set against a crossing | 893 on each piece, 1,785 summed. On the crossing it counts, 3 m from its point: none, and 122 walks to trams |
+| Chinatown-Lt Bourke St (South) (sensor 20, `LtB170_T`; 278) | Little Bourke Street's south footpath in Chinatown, east and west | six pieces of that footpath, end to end (38.8 m to 0.5 m) | 532 to 808 on each piece, 3,744 summed; on the two that meet at the point, 808 and 532 |
+
+So the thousands lie on the counted links themselves, or on the footpath beside the crossing, and they are thousands
+because a site's links are summed. **The fault is the matching's**: a site takes every walking link parallel to its
+nearest within 8 m of its point (Sydney's surveys every one within 25 m, a riding section every one within 15 m), to
+catch two alignments of one footway side by side. The bake cuts a footway into short pieces at every node, so pieces
+before and after the point along the same footway are taken too, and the people passing are counted once on each. On a
+piece that spans the point, the walks to trains at scale one are about five times the Swanston crossing's count (1,806
+against 364) and two to three times Little Bourke Street's, and the car park's crossing has none on it at all.
+
+How widely, on N's second bakes: a link counts once only if it spans the site's point along the way. At 93 of
+Melbourne's 227 matched walking sites some links lie before or after the point (171 links), and at 68 of them the links
+add to twice the spanning ones or more (45 ×2 to ×3, 19 ×3 to ×5, 4 above). Sydney: 83 of 133 walking sites (330 links;
+58 at ×2 or more). Riding: 53 of Melbourne's 79 sections, 5 of its 44 other sites, 25 of Sydney's 72 (the Harbour
+Bridge cycleway's counter among them, two pieces). The fit's scales and every score in the test rest on these sums. The
+orchestrator called it a fault in what the model is measured against, not a tuning, and had it mended (next section).
+
+The fourth line, the lift's door at Franklin Street (86), is matched to the footpath that runs into State Library's
+Franklin Street entrance node (two pieces, 2,591 and 3,244) and a path beside it (653): the walks there are Melbourne
+Central's, leaving by that entrance (decision 1), and the line counts only those who take the lift.
+
+## The mend: one piece of each line (e59d10f, ded89be, 50ffdfb)
+
+What a site is set against now (`counts.one_piece`):
+
+- The links parallel to the site's nearest within its reach (8 m on its side of the street; 25 m across for a survey of
+  the City of Sydney; 15 m for a line of a riding section) fall into lines. Pieces are of one line when they lie end to
+  end along the way, overlapping by no more than a metre, and share a node or lie within 1.5 m of each other across the
+  way. A line never overlaps itself, so lines side by side stay apart and are still summed: both footpaths a survey
+  counts, the road and lane of a riding section, a mapped path beside an inferred footpath.
+- Each line that passes the point gives one piece: the piece that holds the point. A point on the node between two
+  pieces takes the one further east (further north on a way due north), whatever the order of the file. A line broken
+  at the point, with pieces on both sides of it (a footway cut by a crossing of a side street, or by a gap in the
+  mapping), gives its piece nearest the point. A line that ends short of the point gives none. A site that no line
+  passes keeps its nearest piece, whether matched alone or as a line of a section.
+- The tests that fail before each step:
+  - e59d10f: a footway in three pieces in series past a counted point, beside a second footway in one piece, gives one
+    piece of each; and a point on the node gives the same pieces in three orders of the file.
+  - ded89be: a footway broken at the point by a crossing, beside another, gives its nearest piece, and a third footway
+    that ends short of the point gives none.
+  - 50ffdfb: a riding line just past its path's end at a T keeps the path.
+- e59d10f alone kept only pieces that reached the point, and so dropped any line broken there:
+  - George Street between Park and Bathurst Streets kept its two emptiest paths (0 and 19 a weekday at scale one)
+    and lost the footpath, whose piece nearest the point carries 4,068.
+  - Bourke Street between Portman Street and Botany Road lost its far footway.
+- ded89be mends that, and the figures below are its own. 50ffdfb changes no site's links on the second bakes: there,
+  another line of the same section held the piece.
+- **The ring had no such fault.** A junction's count is set against the links that cross a ring of 30 m round it, each
+  counted a half for every crossing (768172b). A piece is taken only where it crosses the ring, so of an arm's pieces in
+  series only the one across the ring counts. No junction's links changed: 46 in Melbourne, 110 in Sydney.
+
+**The sites that changed** (links before and after the mend, N's second bakes):
+
+| Sites | Matched | Links changed | To half the links or fewer | Links |
+|---|---|---|---|---|
+| Melbourne walking | 227 | 90 | 83 | 437 → 261 |
+| Melbourne riding, sections of a street | 79 | 51 | 36 | 328 → 170 |
+| Melbourne riding, other sites | 44 | 5 | 3 | 66 → 56 |
+| Melbourne riding, junctions | 46 | 0 | | 392 → 392 |
+| Sydney walking | 133 | 84 | 62 | 603 → 272 |
+| Sydney riding, other sites | 72 | 25 | 16 | 155 → 115 |
+| Sydney riding, junctions | 110 | 0 | | 944 → 944 |
+
+The look before the mend counted 93 and 83 walking sites, 53 sections and 25 of Sydney's other riding sites with links
+before or after the point. It measured along the longest link's way, where the mend measures along the nearest's, so the
+two differ by a few sites each way.
+
+The model at each site at scale one on a weekday (every fitted component at one, the held ones as held):
+
+- Melbourne walking: 73 of 201 sites lower, 52 of them to half or less and 18 to a third or less.
+- Melbourne riding: 31 of 135 lower, 12 to half.
+- Sydney walking: 78 of 126 lower, 42 to half and 20 to a third.
+- Sydney riding: 13 of 142 lower, 10 to half.
+- None is higher. A changed site's median is ×0.48 and ×0.47 in walking (Melbourne, Sydney), and ×0.51 and ×0.50 in
+  riding: about half, as most of these sites had been counted on two pieces in series.
+
+**The test, the mend alone** (47d0f02's code and the mend's, on N's second bakes; sum form kept in all four):
+
+| Left out with their neighbours | Sites | Within ×2 | Flat guess within ×2 | Within ×3 | Flat guess within ×3 | Rank | Median model/count |
+|---|---|---|---|---|---|---|---|
+| Melbourne walking | 187 | 56 → 45 | 63 | 88 → 77 | 91 | 0.63 → 0.64 | 0.35 → 0.29 |
+| Melbourne riding | 63 → 65 | 23 → 17 | 30 → 24 | 32 → 31 | 45 → 44 | 0.39 → 0.39 | 0.56 → 0.42 |
+| Sydney walking | 123 | 63 → 69 | 47 | 88 → 92 | 65 | 0.73 → 0.78 | 0.81 → 0.65 |
+| Sydney riding | 110 | 63 → 63 | 60 | 80 → 80 | 86 | 0.75 → 0.75 | 0.61 → 0.61 |
+
+| Every site the fit was not shown | Sites | Within ×2 | Flat guess within ×2 |
+|---|---|---|---|
+| Melbourne walking | 214 | 64 → 56 | 64 |
+| Melbourne riding | 140 → 143 | 48 → 42 | 74 → 68 |
+| Sydney walking | 133 | 65 → 74 | 48 |
+| Sydney riding | 144 | 68 → 72 | 72 |
+
+The flat guess is the median of the other counts, and the rank is Spearman's. Two of Melbourne's riding sections came
+into the fit: with fewer links, no part of their street goes uncounted. Melbourne's walking falls further below its flat
+guess, and Sydney's walking rises above its own. Sydney's sites far from a centre (the State's old counters) come down
+from ×4.35 the count to ×1.89. Walking was where pieces in series were summed most.
+
+**What the fit gives the walks from stations** (sum form, scale by band; night, am, mid, pm, eve, Saturday, Sunday):
+
+| | Before | After |
+|---|---|---|
+| Melbourne, trains | 0.22, 0, 0.003, 0.07, 0.14, 0.06, 0.03 | 0.08, 0.07, 0.18, 0.21, 0.18, 0.22, 0.20 |
+| Melbourne, trams | am 0.32, else 0 | am 0.40, else 0 |
+| Melbourne, buses | am 1.03, else 0 | 0 |
+| Sydney, trains | 0.23, 0, 0, 0.05, 0.20, 0.04, 0.03 | 0.09, 0.39, 0.29, 0.43, 0.10, 0.002, 0 |
+| Sydney, light rail | 0, 0.13, 0.28, 0.57, 1.09, 0.63, 0.80 | 0, 0.73, 3.59, 3.29, 6.06, 4.92, 5.57 |
+| Sydney, buses | 0, 1.07, 1.59, 0.49, 0, 0.14, 0.04 | 0, 0.16, 0, 0, 0, 0, 0 |
+
+- The walks to trains are no longer near nothing through the day, but they stay at a fifth (Melbourne) to two fifths
+  (Sydney) of their level at scale one.
+- Sydney's fit moves its weight from the walks to buses onto those to light rail, scaled three to six times from midday
+  on. The light rail runs along George Street, where the City's surveys are thickest.
+
+**The correction toward the counts and the links called observed** use the same matching, so they changed with it:
+
+- A count now carries its own links in full on one piece of each line, where it carried every piece within reach.
+  Observed walking links: Melbourne 346 → 220, Sydney 576 → 252. Observed riding links: Melbourne 170 → 108, Sydney
+  706 → 706.
+- Links tied to a count change little: Melbourne walking 76,007 → 74,710, Sydney 74,700 → 73,946, riding within 0.3%.
+- A count's ratio (the count over the model on its links) rises where pieces fell away, and the pull round it carries
+  the rise, held between a quarter and four. Weekday walking kilometres after the correction: Melbourne 2.90 → 2.96
+  million (survey 2.54), Sydney 4.65 → 4.82 million (survey 4.33).
+- Sites where the model laid nothing, and whose links carry the count in the model's place: Melbourne walking 6 → 8,
+  Sydney walking 1 → 6, Melbourne riding 4 → 3, Sydney riding 0 → 1.
+
+**The Harbour Bridge walkway: 5,065 an average day before the mend, 11,780 after, against the State's 3,562.** The
+correction, not the mend, puts it over:
+
+- The figure is the busiest deck link's. The City's survey at the walkway's south end counts 6,236 on a weekday from
+  7 am to midnight, and 6,165 on a weekend day.
+- Before the mend it was set against two pieces in series. Now one piece carries all of it.
+- The correction scales a link's whole week by one factor: the count over the model at it, over every hour counted,
+  weekend included.
+- On the walkway the model lays 99 people a weekend day in those hours against 755 a weekday. The survey counts the
+  weekend as busy as the weekday. The one factor, 18,566 over 953, is 19.5, so:
+  - the weekday comes out at 2.5 times its count (15,592 a weekday);
+  - a weekend day comes out at a third of its own.
+- Before the mend the factor was 7.1 over the two pieces, and each piece's weekday came to about the count by chance.
+- Every count with a weekend day is corrected this way. Where the model's weekend differs from the count's, the weekday
+  overshoots or falls short.
+- The test is untouched by it: the test sets the model against the weekday.
+- A factor for each kind of day would mend it. That is a decision for the orchestrator.
+- The City's survey and the State's "1.3 million pedestrians" a year differ by themselves: about 6,200 a day against
+  3,562.
+
+**A fault the mend lays bare, not mended.** A site is matched along the way of its nearest link. Where that link runs
+across the counted street, the site is matched along the wrong way: a side street's end, steps, or a path into a plaza.
+Before the mend, summing every parallel piece within 25 m caught some walkers by chance. One piece of each line along
+the wrong way catches none. In Sydney (counts a weekday, 6 am to midnight):
+
+- William Street between College and Yurong Streets (9,276): the nearest link is the side street's carriageway,
+  12.7 m off, and the footpaths that carry the walkers run across it.
+- St James Road, north side, between Hospital Road and Macquarie Street (6,196): the nearest are steps, and the shared
+  path carrying 9,258 at scale one runs across them.
+- City Road between Broadway and Myrtle Street (6,966); Moore Park Road between Cook and Lang Roads (2,841); Oxford
+  Street between Greens and Verona Roads (5,265).
+- These five are in the fit, and the model laid nothing on their links, so their links now carry their counts.
+- George Street between Argyle and Alfred Streets (17,946) has 15 at scale one, where it had 2,617; George Street itself
+  runs across its nearest path.
+- At 10 of Sydney's walking sites and 33 of Melbourne's (most of them count lines at a path's bend or end), no line along
+  the nearest's way passes the point, and the nearest piece stands alone.
+
+The way could come from the street a survey names (OpenStreetMap's names, in N's kept PBF), or from the links within
+reach that run along one way. That is a decision for the orchestrator.
+
+**What this morning's figures become:**
+
+- *"Centres under-stated to a third."* Melbourne's walking sites left out are now at a median of 0.29 the count, where
+  they were at 0.35. With decision 2 (above) they stay at 0.29: under-stated to below a third. Sydney's are at 0.65,
+  where they were at 0.81.
+- *"A flat guess matching the model's level in three of four tests"* still holds. Within ×2:
+  - Melbourne walking: the flat guess 63, the model 45 (was 56).
+  - Melbourne riding: the flat guess 24, the model 17 (was 23).
+  - Sydney riding: the flat guess 60, the model 63 (unchanged).
+  - Sydney walking: the model beats the flat guess, 69 against 47 (was 63).
+- In Melbourne the gap is wider than this morning.
+- The ranks change little (Sydney walking 0.73 → 0.78), and the model still orders the sites, which a flat guess does
+  not.
+
 ## For N: the push-gap rule, as the model applies it
 
 `assign.push_gaps`, at 4dd0d10 and since. A riding node is either end of any link with the RIDE bit (byte 1 of `d`, bit
@@ -574,7 +854,7 @@ is a gap only where the whole walk from riding node to riding node is within 30 
 
 Since 510a20f the model reads bit 7 of byte 1 (`network.PUSHED`, "riders walk their bicycles here"), set by the bake with
 RIDE on these links: it costs a marked link as a gap and writes riders' weeks on it (it has the RIDE bit). On a bake that
-marks any link the model's own rule does not run (`assign.gaps`, since the commit after 47d0f02): the marked links' ends are
+marks any link the model's own rule does not run (`assign.gaps`, since 82148e5): the marked links' ends are
 riding nodes, and the rule run again would open walks beyond the marked ones, as N found. The rule serves only bakes made
 before bit 7. The run's report says which gave the gaps and how many links (`pushGaps`).
 
@@ -658,8 +938,10 @@ below are Melbourne's walking record; the page reads them from `movement.json`'s
 - Nothing was tuned after the test, by the plan's rule; the findings stand as found.
 - The first test (Sevtsuk's parameters) was not rerun after faults 9 to 11.
 - Footways mapped twice wait on N's merge (decision c); `SIDE_M` stays until it is measured.
-- The walks from stations: neither fault decision (a)'s look found is mended (the entrances' weights; the length of the
-  walk to a train against the survey's legs).
+- The stations' entrances weigh alike: decision 1 stopped where OpenStreetMap cannot tell the counted lift from the
+  escalators beside it (above). The Metro Tunnel's stations are not in S's table.
+- A site is matched along its nearest link's way, which at some sites runs across the counted street (the mend's
+  section): not mended.
 - Weekend tides are not fitted (R's 0.3 holds).
 - TableBuilder's table is not in; riding and walking to work rest on G's simulated journeys.
 - Sydney borrows the Melbourne fit last written in Melbourne's work folder, whichever bake it came from: run Melbourne
@@ -670,12 +952,20 @@ below are Melbourne's walking record; the page reads them from `movement.json`'s
 
 ## Decisions for the orchestrator or Viveka
 
-The three of the first hand-over are decided: the survey's kilometres stay held over the whole city (a); N's bake opens
-the push gaps and marks them (b); N's bake merges footways mapped twice (c). What decision (a)'s look leaves open:
+Decided: the survey's kilometres stay held over the whole city (a); N's bake opens the push gaps and marks them (b); N's
+bake merges footways mapped twice (c); the walks to stops are held to each city's survey (decision 2, done); the
+stations' entrances are weighted by what OpenStreetMap maps (decision 1, stopped, above); a count is set against one piece
+of each line (the mend, done). What is left open:
 
-1. **The stations' entrances.** Every walk to or from a station leaves by the marked entrance nearest its destination, a
-   lift as readily as the main stairs. Weighting each entrance (by its stairs, gates or lifts) would be S's or N's data.
-2. **The walk to a train.** Its decay is held to the published median of 749 m (Daniels and Mulley), whose mean is
-   0.82 km; with the walks to trams and buses the model's walks to and from stops average 0.63 km in Melbourne and 0.68
-   in Sydney, against the surveys' walking legs of 0.50 km (VISTA) and 0.6 km (HTS). Hold the walks to stops to the
-   surveys' legs instead, or keep the published median?
+1. **The kind of each entrance, and the Metro Tunnel's stations.** Where OpenStreetMap maps a lift and escalators at one
+   entrance it does not say which entrance node is which. The kind would come from S (a table of each station's ways in)
+   or N (an entrance per lift, stair and escalator, from the PBF's lifts, steps and `conveying` ways). S's table has none
+   of the Metro Tunnel's five stations; their figures would come with the next train counts.
+2. **The way a site is matched along.** Taken from the nearest link, it is wrong where that link runs across the counted
+   street: five of Sydney's surveys in the fit now carry their counts on a side street's or a path's links. It could be
+   taken from the street a survey names (OpenStreetMap's names, in N's kept PBF), or from the links within reach that
+   run along one way.
+3. **The correction's one factor over the week.** A count's ratio is taken over every hour it counted, weekend days
+   included, and scales the link's whole week. Where the model's weekend differs from the count's, the weekday overshoots
+   or falls short: the Harbour Bridge walkway's weekday comes out at 2.5 times its count. A factor for each kind of day
+   (weekday, Saturday, Sunday) would mend it.
