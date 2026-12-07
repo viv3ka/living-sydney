@@ -281,9 +281,10 @@ const plain = (r: MovementReading, store?: Store) => {
 describe.runIf(CITY.id === 'melbourne' && tables)('the reading in Melbourne: the field from counters alone (recorded: the City of Melbourne\'s counts on 25 September 2026)', () => {
   const lines = readFileSync(fx('com-pedestrian-hourly-2026-09-25.csv'), 'utf8').trim().split(/\r?\n/).slice(1).map((l) => l.split(','));
   const counts = read<CountsFile>('melbourne', 'counts.json'), sites = new Map(counts.sites.map((s) => [s.id, s]));
+  /** the counters' entities for the hour from `hour`, timed as the adapter times them, at the hour's end */
   const counters = (hour: number, now: number, feed?: { st: { state: 'impaired'; run: number; since: number } }) => lines.filter((r) => +r[2] === hour).flatMap((r) => {
     const s = sites.get(`com-pedestrian-hourly:${r[0]}`), u = s?.sunday?.[hour]; if (!s || u == null || s.days[2] < 6) return [];
-    return [{ id: `com-pedestrian-past-hour:${r[0]}`, kind: 'sensor', source: PEDESTRIANS.id, basis: 'observed', label: s.name, lat: s.lat, lon: s.lon, t: now - (now - at('2026-09-25', hour, MEL.timeZone)) % 86400e3,
+    return [{ id: `com-pedestrian-past-hour:${r[0]}`, kind: 'sensor', source: PEDESTRIANS.id, basis: 'observed', label: s.name, lat: s.lat, lon: s.lon, t: now - (now - at('2026-09-25', hour + 1, MEL.timeZone)) % 86400e3,
       props: { quality: quality(feed ? { state: 'impaired', run: 3, since: feed.st.since } : { state: 'counted', run: 0 }, { id: PEDESTRIANS.id, name: PEDESTRIANS.name, ...(feed ?? {}) }, now, { walk: [+r[5], u] }) } } as Entity];
   });
   it('bends the field where the counters counted more than usual, and says it is from counters alone', () => {
@@ -299,7 +300,7 @@ describe.runIf(CITY.id === 'melbourne' && tables)('the reading in Melbourne: the
     expect(ratioOf(R[Math.floor((toZ(mall.lat) - f.z0) / f.cell) * f.w + Math.floor((toX(mall.lon) - f.x0) / f.cell)])).toBeGreaterThan(1.2);
     expect(r.walk.why).toMatch(/^field from \d+ counters$/);
     const said = store.observations.get('movement:counters:walk')!;
-    expect(said.certainty).toBe('observed'); expect(said.text).toMatch(/^\d+ pedestrian counters counted [\d,]+ people in the last hour, \d+% more than the usual [\d,]+ for a Sunday\.$/);
+    expect(said.certainty).toBe('observed'); expect(said.text).toMatch(/^\d+ pedestrian counters counted [\d,]+ people from 9 to 10 am, \d+% more than the usual [\d,]+ for that hour on a Sunday\.$/);
     plain(r, store);
   });
   it('takes only the counters forField trusts, and names a feed that has stepped down with since when', () => {
@@ -437,7 +438,7 @@ describe.runIf(CITY.id === 'melbourne')("the sentences of a real hour: Melbourne
   const r = hour.tick(s.now)!, said = [...store.observations.values()].filter((o) => o.id.startsWith('movement:'));
   it("says what the pedestrian counters counted in the hour from 11 pm on Monday 7 December, and that the count lines' feed is impaired, and nothing else", () => {
     expect(said.map((o) => [o.certainty, o.text])).toEqual([
-      ['observed', '76 pedestrian counters counted 10,242 people in the last hour, 28% fewer than the usual 14,303 for a weekday.'],
+      ['observed', '76 pedestrian counters counted 10,242 people from 11 pm to midnight, 28% fewer than the usual 14,303 for that hour on a weekday.'],
       ['observed', "The City of Melbourne's count lines impaired since 2 pm on 18 November."],
     ]);
   });

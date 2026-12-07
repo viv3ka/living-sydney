@@ -1,12 +1,26 @@
 /** The present hour (server/src/movement/, workstream L) against the third round of review, of b459dba on 8 December 2026: a
  *  finding to a describe, each test failing before its mend. "Made up" and "recorded" as in tests/hour-review.test.ts. */
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { CITY } from '../shared/city.ts';
+import type { Entity } from '../shared/model.ts';
+import { Store } from '../server/src/core/store.ts';
 import { ArrivalWatch, VEHICLES, type Fix } from '../server/src/movement/arrivals.ts';
 import { Stations } from '../server/src/movement/stations.ts';
-import { readTables } from '../server/src/movement/hour.ts';
+import { hourSpan, PresentHour, readTables } from '../server/src/movement/hour.ts';
 
 const tables = readTables()!;
+const HERE = { lat: CITY.center.lat, lon: CITY.center.lon, timeZone: CITY.timeZone };
+/** Recorded: Melbourne's counters as the store held them at 12:42 am on Tuesday 8 December 2026, the hour counted from 11 pm on
+ *  the Monday (tests/fixtures/hour/README.md), moved `days` and `ms` later: each entity, its hour counted and now alike. */
+function night(days = 0, ms = 0) {
+  const s = JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/hour/melbourne-2026-12-07-2300.json.gz', import.meta.url))).toString()) as { now: number; up: Entity[] };
+  const d = days * 86400e3 + ms, store = new Store(), hour = new PresentHour(store, null, { ...tables, drawn: null }, HERE), up = s.up.map((e) => ({ ...e, t: e.t + d }));
+  for (const source of new Set(up.map((e) => e.source))) store.setEntities(source, 'all', up.filter((e) => e.source === source));
+  const r = hour.tick(s.now + d)!;
+  return { r, said: [...store.observations.values()].filter((o) => o.id.startsWith('movement:counters')).map((o) => o.text) };
+}
 /** A station the feeds name, a vehicle of whose feed can be made to stop there by name. */
 const named = tables.stations.stations.find((s) => s.feeds.some((f) => f.names.length) && VEHICLES.has(s.modes[0]))!;
 
@@ -39,5 +53,30 @@ describe(`finding 1: a new id first seen at rest is a vehicle arriving unseen, u
     expect(looks(a, aHere, ...both(2), [fix('a', true), fix('b', false), other])).toEqual(['a', 'b']);
     const gap = Array.from({ length: 9 }, () => [other]);
     expect(looks(a, aHere, ...gap, [fix('b', true), other])).toEqual(['a', 'b']);
+  });
+});
+
+describe.runIf(CITY.id === 'melbourne')('finding 2: the counters\' sentence takes its day, and the holiday, from the hour counted (recorded, moved)', () => {
+  it('sets an hour counted on Friday night against a weekday at 12:42 am on Saturday, naming the hour', () => {
+    // moved four days: the hour from 11 pm on Friday 11 December, read at 12:42 am on the Saturday
+    expect(night(4).said).toEqual(['76 pedestrian counters counted 10,242 people from 11 pm to midnight, 28% fewer than the usual 14,303 for that hour on a weekday.']);
+  });
+  it('leaves out counters whose hour counted fell on a public holiday, read after midnight on an ordinary day', () => {
+    // moved three weeks: the hour from 11 pm on Monday 28 December (Boxing Day, observed), read at 12:42 am on the Tuesday
+    const { r, said } = night(21);
+    expect(said).toEqual([]);
+    expect(r.walk.why).toMatch(/^\d+ counters left out, their hour counted a public holiday's and their usual a working day's/);
+    expect(r.field.walk).toBeUndefined();
+  });
+  it('names the hour counted, not "the last hour", when it is read later', () => {
+    // the counts of the hour from 7 to 8 am, read at 8:42
+    expect(night(0, 8 * 3600e3).said[0]).toMatch(/ counted 10,242 people from 7 to 8 am, /);
+  });
+});
+
+describe('finding 2: an hour named by the city\'s clock', () => {
+  it('says "from 7 to 8 am", "from 11 pm to midnight", "from midnight to 1 am", "from 11 am to noon" and "from noon to 1 pm"', () => {
+    const tz = 'Australia/Melbourne', on = (h: number) => Date.UTC(2026, 11, 7, h) - 11 * 3600e3;
+    expect([7, 23, 0, 11, 12, 17].map((h) => hourSpan(on(h), tz))).toEqual(['from 7 to 8 am', 'from 11 pm to midnight', 'from midnight to 1 am', 'from 11 am to noon', 'from noon to 1 pm', 'from 5 to 6 pm']);
   });
 });

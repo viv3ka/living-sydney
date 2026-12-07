@@ -9,14 +9,14 @@
 import { CITY } from '../../../shared/city.ts';
 import { toX, toZ } from '../../../shared/geo.ts';
 import type { Observation } from '../../../shared/model.ts';
-import { forField, when, type FeedDown } from '../../../shared/movement/quality.ts';
+import { forField, when, type FeedDown, type FieldCounter } from '../../../shared/movement/quality.ts';
 import type { Field, Mode, MovementReading, Pulse } from '../../../shared/movement/shapes.ts';
 import { validateReading } from '../../../shared/movement/validate.ts';
 import type { Db } from '../core/db.ts';
 import type { Store } from '../core/store.ts';
 import { ArrivalWatch, VEHICLES, fixOf, type Arrival } from './arrivals.ts';
 import { conditionsNow, RainMemory, type WeatherNow } from './conditions.ts';
-import { darkShares, today, type Today } from './day.ts';
+import { darkShares, dayOf, kindOf, local, today, type Day, type Today } from './day.ts';
 import { ageTrust, buildField, COUNTER_REACH, counterRatio, densest, VEHICLE_REACH, vehicleAgeTrust, type Point } from './field.ts';
 import { FullnessBook, MIN_ARRIVALS } from './fullness.ts';
 import { groundPulses, KEEP, MOST, PER_STATION, vehiclePulse } from './pulses.ts';
@@ -33,6 +33,11 @@ const KV = { fullness: 'movement:fullness', rain: 'movement:rain' };
 export const WEATHER_AGE = 100 * 60e3;
 /** The reading goes to the history's env table at most once in each block this long, ms (core/db.ts historyOf). */
 export const HISTORY_EVERY = 5 * 60e3;
+/** A counter's entity is timed at the end of the hour it counted (melbourne-sensors.ts and melbourne-counts.ts give `t` as the
+ *  hour's end): the hour counted begins this long, ms, before it. */
+const COUNTED = 3600e3;
+/** The hour a counter counted: when it began, and its day by the city's clock (after midnight, the day before's). */
+export interface CountedHour { start: number; day: Day; kind: DayKind }
 
 export { loadTables, readTables, type Tables } from './tables.ts';
 
@@ -103,14 +108,14 @@ export class PresentHour {
     const pulses = [...each.values()].flatMap((l) => l.sort((a, b) => a.at - b.at).slice(-PER_STATION)).sort((a, b) => a.at - b.at).slice(-MOST).map((h) => h.pulse);
 
     // the field: counters (quality.ts forField) and vehicles' fullness
-    // On a public holiday the counters stay out: their usual is the working day's (the counts table keeps no holidays,
-    // _quality.ts), and the reading and the page take a holiday as a Sunday (day.ts, people.ts), so a ratio against it would
-    // multiply the wrong day's usual.
+    // A counter whose hour counted fell on a public holiday stays out: its usual is the working day's (the counts table keeps
+    // no holidays, _quality.ts), and the reading and the page take a holiday as a Sunday (day.ts, people.ts), so a ratio
+    // against it would multiply the wrong day's usual. The day is the hour counted's, not now's: after midnight, the day before.
     const { counters: all, down } = forField(ents), field: Partial<Record<Mode, Field>> = {}, from: Record<Mode, string[]> = { walk: [], ride: [] }, aside: Partial<Record<Mode, string>> = {};
-    const counters = T.day === 'holiday' ? [] : all;
+    const holiday = (c: FieldCounter) => this.countedHour(c)?.day === 'holiday', counters = all.filter((c) => !holiday(c));
     for (const mode of ['walk', 'ride'] as const) {
       const pts: Point[] = [], kindOf = new Map<Point, string>();
-      if (T.day === 'holiday') { const out = all.filter((c) => c.mode === mode && c.trust && c.count !== null && c.usual !== null).length; if (out) aside[mode] = `${out} counter${out > 1 ? 's' : ''} left out on a public holiday, their usual a working day's`; }
+      const out = all.filter((c) => c.mode === mode && c.trust && c.count !== null && c.usual !== null && holiday(c)).length; if (out) aside[mode] = `${out} counter${out > 1 ? 's' : ''} left out, their hour counted a public holiday's and their usual a working day's`;
       for (const c of counters) {
         if (c.mode !== mode || !c.trust || c.count === null || c.usual === null) continue;
         const e = this.store.entities.get(c.id), trust = c.trust * ageTrust(now - (e?.t ?? now)); if (trust <= 0.01) continue;
@@ -140,6 +145,13 @@ export class PresentHour {
     if (now - this.toldAt >= 3600e3) { this.toldAt = now; if (this.watch.unmatched.size) { console.log(`movement: stop names no station carries in the last hour: ${[...this.watch.unmatched].sort((a, b) => b[1] - a[1]).slice(0, 30).map(([k, n]) => `${k} (${n})`).join('; ')}`); this.watch.unmatched.clear(); } }
     if (now - this.keptAt > 5 * 60e3) { this.keptAt = now; try { this.db?.kvSet(KV.fullness, this.book.kept()); this.db?.kvSet(KV.rain, this.rain); } catch { /* history optional */ } }
     return (this.last = reading);
+  }
+
+  /** The hour a counter counted, from its entity's time (COUNTED); undefined where the store holds no entity for it. */
+  countedHour(c: { id: string }): CountedHour | undefined {
+    const e = this.store.entities.get(c.id); if (!e || !Number.isFinite(e.t)) return undefined;
+    const start = e.t - COUNTED, l = local(start, this.place.timeZone), d = dayOf(l.date, l.weekday, this.tables.holidays).day;
+    return { start, day: d, kind: kindOf(d) };
   }
 
   /** Say once a year, in the server's log, where the year lies past the holidays or the school terms the tables give: its
@@ -185,14 +197,18 @@ export class PresentHour {
    *  the data", "Inferred"), so the words say what is so, once, and add no disclaimer (the site's words, docs/ACTIVE_TRAVEL_PLAN.md). */
   private sentences(r: MovementReading, T: Today, counters: ReturnType<typeof forField>['counters'], down: FeedDown[], now: number, weather: { walk?: string }) {
     const out: Observation[] = [], base = { t: now, lat: undefined, lon: undefined, expires: now + 90e3 };
-    // counters against their usual: observed, and only where they are counted
+    // counters against their usual: observed, and only where they are counted; the hour most of them counted, named, and its
+    // day's usual (after midnight, the day before's)
     for (const mode of ['walk', 'ride'] as const) {
-      const cs = counters.filter((c) => c.mode === mode && c.trust && c.count !== null && c.usual !== null && c.usual >= 20 && ageTrust(now - (this.store.entities.get(c.id)?.t ?? now)) >= 1);
-      if (cs.length < 3) continue;
+      const fresh = counters.filter((c) => c.mode === mode && c.trust && c.count !== null && c.usual !== null && c.usual >= 20 && ageTrust(now - (this.store.entities.get(c.id)?.t ?? now)) >= 1);
+      const by = new Map<number, { h: CountedHour; cs: FieldCounter[] }>();
+      for (const c of fresh) { const h = this.countedHour(c); if (h) (by.get(h.start) ?? by.set(h.start, { h, cs: [] }).get(h.start)!).cs.push(c); }
+      const { h, cs } = [...by.values()].sort((a, b) => b.cs.length - a.cs.length || b.h.start - a.h.start)[0] ?? { cs: [] };
+      if (!h || cs.length < 3) continue;
       const sum = cs.reduce((a, c) => a + c.count!, 0), usual = cs.reduce((a, c) => a + c.usual!, 0), ratio = sum / usual;
       if (Math.abs(ratio - 1) < 0.15) continue;
       out.push({ ...base, id: `movement:counters:${mode}`, kind: 'movement', certainty: 'observed', weight: Math.min(0.6, 0.25 + Math.abs(Math.log(ratio))),
-        text: `${cs.length} ${mode === 'walk' ? 'pedestrian' : 'bicycle'} counters counted ${sum.toLocaleString('en-AU')} ${mode === 'walk' ? 'people' : 'riders'} in the last hour, ${Math.round(Math.abs(ratio - 1) * 100)}% ${ratio < 1 ? 'fewer' : 'more'} than the usual ${Math.round(usual).toLocaleString('en-AU')} for ${DAY_WORDS[T.kind]}.`,
+        text: `${cs.length} ${mode === 'walk' ? 'pedestrian' : 'bicycle'} counters counted ${sum.toLocaleString('en-AU')} ${mode === 'walk' ? 'people' : 'riders'} ${hourSpan(h.start, this.place.timeZone)}, ${Math.round(Math.abs(ratio - 1) * 100)}% ${ratio < 1 ? 'fewer' : 'more'} than the usual ${Math.round(usual).toLocaleString('en-AU')} for that hour on ${DAY_WORDS[h.kind]}.`,
         evidence: cs.slice(0, 12).map((c) => c.id), sources: [...new Set(cs.map((c) => c.source))] });
     }
     // a feed of counters stepped down: observed
@@ -235,6 +251,14 @@ const KIND_PLURAL: Record<string, string> = { bus: 'buses', metro: 'Metro trains
 /** The kind of day a usual is of. On a holiday the counters say nothing (above), and the lines' usual fullness is Sunday's. */
 const DAY_WORDS: Record<DayKind, string> = { weekday: 'a weekday', saturday: 'a Saturday', sunday: 'a Sunday' };
 const CATEGORY_WORDS: Record<string, string> = { MANY_SEATS_AVAILABLE: 'many seats free', FEW_SEATS_AVAILABLE: 'few seats free', STANDING_ROOM_ONLY: 'standing room only' };
+
+/** An hour by the city's clock, from its start: "from 7 to 8 am", "from 11 pm to midnight", "from noon to 1 pm". */
+export function hourSpan(start: number, timeZone: string): string {
+  const a = Math.floor(local(start, timeZone).hour), b = Math.floor(local(start + 3600e3, timeZone).hour) || 24;
+  const name = (h: number) => (h % 24 === 0 ? 'midnight' : h === 12 ? 'noon' : String(h % 12)), half = (h: number) => (h < 12 ? 'am' : 'pm');
+  const tail = (h: number) => (h % 12 === 0 ? '' : ` ${half(h)}`);
+  return a % 12 && b % 12 && half(a) === half(b) ? `from ${name(a)} to ${name(b)} ${half(b)}` : `from ${name(a)}${tail(a)} to ${name(b)}${tail(b)}`;
+}
 
 /** A feed of counters stepped down, and since when: "impaired since 2 pm on 18 November", "silent since 9 am". */
 const downState = (d: FeedDown, now: number) => `${d.state === 'missing' ? 'silent' : 'impaired'}${d.since ? ' since ' + when(d.since, now) : ''}`;
