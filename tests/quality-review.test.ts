@@ -1,12 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { csv, HERE } from '../server/src/core/adapter.ts';
 import { CsvRows, readCsv } from '../server/src/adapters/roads/_csvrows.ts';
-import { archiveHours, ArchiveRows, judgeCasey, judgeLines, LINES, linePlaces, pollLines, replayLines, type CountLinesInput, type LinePlace } from '../server/src/adapters/roads/melbourne-counts.ts';
+import { archiveHours, ArchiveRows, judgeCasey, judgeLines, LINES, linePlaces, pollLines, replayLines, sameHourBefore, weeksBefore, type CountLinesInput, type LinePlace } from '../server/src/adapters/roads/melbourne-counts.ts';
 import { judgePedestrians } from '../server/src/adapters/roads/melbourne-sensors.ts';
-import { countsTable, feedNote, usualEntity, type Kept } from '../server/src/adapters/roads/_quality.ts';
-import { judgeFeed, replay, RULE, standingWords, step, type CounterQuality, type Standing, type Verdict } from '../shared/movement/quality.ts';
+import { countsTable, feedNote, kept, meanWords, sound, usualEntity, type Kept } from '../server/src/adapters/roads/_quality.ts';
+import { judgeCounter, judgeFeed, replay, RULE, standingWords, step, type CounterQuality, type Standing, type Verdict } from '../shared/movement/quality.ts';
 import type { Entity } from '../shared/model.ts';
 
 /** The mending of what the review of 8 December found in workstream Q (docs/active-travel/handoff-quality.md, "The review of
@@ -60,16 +60,17 @@ describe('1. the archive read a row at a time', () => {
 
 /** The count lines' portal and archive as the fixtures have them (from the API and the archive), for one hour of rows; a store
  *  (or none); and what the adapter said and asked for. */
-function linesCtx(o: { rows?: any[]; newest?: string; store?: Map<string, unknown> | null; fail?: () => boolean } = {}) {
-  const seen = { downloads: 0, set: [] as Entity[][], notes: [] as (string | undefined)[], logs: [] as string[] };
+function linesCtx(o: { rows?: any[]; newest?: string; store?: Map<string, unknown> | null; fail?: () => boolean; archive?: () => string } = {}) {
+  const seen = { downloads: 0, set: [] as Entity[][], notes: [] as (string | undefined)[], logs: [] as string[], urls: [] as string[] };
   const store = o.store === undefined ? new Map<string, unknown>() : o.store;
   const ctx = {
     json: async (url: string) => {
+      seen.urls.push(decodeURIComponent(url));
       if (url.includes('order_by=datetime')) return { results: [{ datetime: o.newest ?? '2026-12-07T08:00:00+00:00' }] };
       if (o.fail?.()) throw new Error('HTTP 503');
       return url.includes('group_by=countlineid') ? fx('com-transport-activity-counts-alive.json') : o.rows ?? fx('com-transport-activity-counts-hour.json');
     },
-    buffer: async () => { seen.downloads++; return Buffer.from(text('com-transport-activity-counts-archive.csv')); },
+    buffer: async () => { seen.downloads++; return Buffer.from(o.archive ? o.archive() : text('com-transport-activity-counts-archive.csv')); },
     setEntities: (l: Entity[]) => seen.set.push(l), log: (m: string) => seen.logs.push(m), note: (t?: string) => seen.notes.push(t),
     ...(store ? { cacheGet: (k: string) => store.get(k), cacheSet: (k: string, v: unknown) => store.set(k, JSON.parse(JSON.stringify(v))) } : { cacheGet: () => undefined, cacheSet: () => {} }),
   } as any;
@@ -245,7 +246,7 @@ describe.runIf(MEL)('7. nothing observed without a row for the hour it speaks of
     expect(k.feed!.state).toBe('counted');
     const e = list.find((x) => x.id.endsWith(':56066'))!;
     expect(e.basis).toBe('estimated');
-    expect(e.props.status).toMatch(/^The usual for this hour, the past year's mean\. No count for this hour\.$/);
+    expect(e.props.status).toMatch(/^The usual for this hour, the mean of \d+( to \d+)? (weekdays|Saturdays|Sundays)\. No count for this hour\.$/);
     expect(e.props.quality).toMatchObject({ state: 'missing', feed: { state: 'counted' } });
     for (const m of [(e.props.quality as CounterQuality).walk, (e.props.quality as CounterQuality).ride]) if (m) expect(m[0]).toBeNull();
     expect((e.props.readings as { name: string }[]).every((r) => r.name.startsWith('Usual'))).toBe(true);
@@ -324,8 +325,8 @@ describe('4. the words while a standing steps up again', () => {
   it('are written once, beside the usual, on a counter shown as its usual while its feed steps up', () => {
     const s = replay([low, ok(ten)])!;
     const q: CounterQuality = { state: 'impaired', since: FALL, why: standingWords(s, ten + H), feed: { id: LINES.id, name: LINES.name, state: 'impaired', since: FALL, why: standingWords(s, ten + H) } };
-    const e = usualEntity({ id: 'x', kind: 'sensor', source: LINES.id, basis: 'observed', label: 'Count line', lat: 0, lon: 0, t: ten + H, props: {} } as Entity, [['Usual walking, weekdays 10–11 am', 120]], q, { name: LINES.name, st: s }, ten + H);
-    expect(e.props.status).toBe("The usual for this hour, the past year's mean. The City of Melbourne's count lines were impaired from 2 pm on 18 November and have been recovering since 10 am.");
+    const e = usualEntity({ id: 'x', kind: 'sensor', source: LINES.id, basis: 'observed', label: 'Count line', lat: 0, lon: 0, t: ten + H, props: {} } as Entity, [['Usual walking, weekdays 10–11 am', 120, 41]], q, { name: LINES.name, st: s }, ten + H, ten);
+    expect(e.props.status).toBe("The usual for this hour, the mean of 41 weekdays. The City of Melbourne's count lines were impaired from 2 pm on 18 November and have been recovering since 10 am.");
   });
 });
 
@@ -346,8 +347,8 @@ describe.runIf(MEL)('4. the words on counter 56 as it counts again, 11 July 2026
   }
   it('says it is missing while it sends nothing, and counting again once it counts, until it steps up', () => {
     expect(status[t(20)]).toMatch(/Missing: no count since 11 am, a span that usually sees about [\d,]+ people\.$/);
-    expect(status[t(21)]).toBe("The usual for this hour, the past year's mean. Missing from 11 am; counting again since 9 pm.");
-    expect(status[t(22)]).toBe("The usual for this hour, the past year's mean. Missing from 11 am; counting again since 9 pm.");
+    expect(status[t(21)]).toBe("The usual for this hour, the mean of 48 Saturdays. Missing from 11 am; counting again since 9 pm.");
+    expect(status[t(22)]).toBe("The usual for this hour, the mean of 48 Saturdays. Missing from 11 am; counting again since 9 pm.");
     expect(status[t(23)]).toMatch(/^Counted by the minute/);
   });
 });
@@ -379,5 +380,167 @@ describe.runIf(MEL)("5. Casey's street counters through a night of 23 and 24 Aug
   });
   it('leaves each channel to the counter rule, which steps down only a channel silent through a busy span', () => {
     for (const id of down) expect(k.counters[id].st!.reason!.code).toMatch(/silent|nobody|stuck/);
+  });
+});
+
+describe('8. the lower findings', () => {
+  afterEach(() => { vi.useRealTimers(); vi.doUnmock('node:fs'); vi.resetModules(); });
+  const now = Date.parse('2026-12-07T10:12:00Z');
+
+  it('a. forgets a kept hour dated in the future, so that the hours after it are judged', () => {
+    const k = sound({ feed: { state: 'counted', run: 0, at: now + 3 * 24 * H, was: { says: 'qualifies' } }, counters: { a: { st: { state: 'counted', run: 0, at: now + 24 * H }, hours: [{ at: now - 2 * H, n: 4 }, { at: now + 24 * H, n: 9 }] } } }, now);
+    expect(k.feed).toEqual({ state: 'counted', run: 0 });
+    expect(step(k.feed, judgeFeed({ at: now - H, counted: 5, usual: 100, n: 20 }))).toMatchObject({ state: 'impaired', at: now - H });
+    expect(k.counters.a.hours).toEqual([{ at: now - 2 * H, n: 4 }]);
+  });
+  it.runIf(MEL)('a. count lines: asks for the newest hour that has ended', async () => {
+    const a = linesCtx({ store: new Map<string, unknown>([['quality', { feed: { state: 'counted', run: 0 }, counters: {} }]]) });
+    await pollLines(a.ctx, now, FEW);
+    expect(a.seen.urls[0]).toContain(`datetime <= date'${new Date(now - H).toISOString().replace('.000', '')}'`);
+  });
+  it.runIf(MEL)("a. Casey: a row dated in the future moves nothing (casey-pedestrian-night.json, from the portal)", async () => {
+    vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(Date.parse('2026-08-24T01:20:00Z'));
+    const adapters = (await import('../server/src/adapters/roads/melbourne-counts.ts')).default as any[];
+    const casey = adapters.find((x) => x.id === 'casey-pedestrian-hourly');
+    const rows = fx('casey-pedestrian-night.json'), ahead = { ...rows.find((r: any) => r.dev_label === 'Active'), date: '2026-08-27T00:00:00+00:00', val_calibrated: 50 };
+    const store = new Map<string, unknown>();
+    const ctx = { json: async (u: string) => (decodeURIComponent(u).includes('avg(val_calibrated)') || decodeURIComponent(u).includes('max(date)') ? [] : [...rows, ahead]), setEntities: () => {}, log: () => {}, note: () => {},
+      cacheGet: (k: string) => store.get(k), cacheSet: (k: string, v: unknown) => store.set(k, JSON.parse(JSON.stringify(v))) };
+    await casey.poll(ctx);
+    expect((store.get('quality') as Kept).feed!.at).toBe(Date.parse('2026-08-24T00:00:00Z'));
+  });
+  it.runIf(MEL)('a. pedestrian counters: a minute dated in the future moves nothing', async () => {
+    const t = Date.parse('2026-07-11T10:40:00Z');
+    vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(t);
+    const adapters = (await import('../server/src/adapters/roads/melbourne-sensors.ts')).default as any[];
+    const ped = adapters.find((x) => x.id === 'com-pedestrian-past-hour');
+    const cut = fx('com-pedestrian-silent-56.json'), store = new Map<string, unknown>();
+    const alive = [{ location_id: '3', last: new Date(t - 40 * 60e3).toISOString() }, { location_id: '4', last: new Date(t + 3 * 24 * H).toISOString() }];
+    const ctx = { json: async (u: string) => (u.includes('sensor-locations') ? cut.locations : decodeURIComponent(u).includes('max(sensing_datetime)') ? alive : []), setEntities: () => {}, log: () => {}, note: () => {},
+      cacheGet: (k: string) => store.get(k), cacheSet: (k: string, v: unknown) => store.set(k, JSON.parse(JSON.stringify(v))) };
+    await ped.poll(ctx);
+    const k = store.get('quality') as Kept;
+    expect(k.feed!.at).toBeLessThan(t);
+    // the counter whose minute is dated ahead is taken as seen, at the table's newest minute
+    expect(k.counters['4']?.st?.state).not.toBe('missing');
+  });
+
+  it.runIf(MEL)("b. keeps yesterday's places when the archive's host is down after midnight, and asks again an hour later", async () => {
+    vi.resetModules();
+    const m = await import('../server/src/adapters/roads/melbourne-counts.ts');
+    const store = new Map<string, unknown>([['quality', { feed: { state: 'counted', run: 0 }, counters: {} }]]);
+    const day1 = Date.parse('2026-12-09T10:12:00Z');
+    const a = linesCtx({ newest: '2026-12-09T08:00:00+00:00', store });
+    await m.pollLines(a.ctx, day1, FEW);
+    expect(a.seen.downloads).toBe(1);
+    let down = true;
+    const day2 = Date.parse('2026-12-09T13:30:00Z');   // half past midnight on the 10th
+    const b = linesCtx({ newest: '2026-12-09T11:00:00+00:00', store, archive: () => { if (down) throw new Error('HTTP 502'); return text('com-transport-activity-counts-archive.csv'); } });
+    await m.pollLines(b.ctx, day2, FEW);
+    expect(b.seen.set).toHaveLength(1);
+    expect(b.seen.set[0].length).toBeGreaterThan(5);
+    expect(b.seen.logs.some((l) => /archive unread, the lines' places kept from 2026-12-09: HTTP 502/.test(l))).toBe(true);
+    // this month's file and last month's were both asked for
+    const tried = b.seen.downloads;
+    expect(tried).toBe(2);
+    await m.pollLines(b.ctx, day2 + 15 * 60e3, FEW);
+    expect(b.seen.downloads).toBe(tried);
+    down = false;
+    await m.pollLines(b.ctx, day2 + H, FEW);
+    expect(b.seen.downloads).toBe(tried + 1);
+    await m.pollLines(b.ctx, day2 + H + 15 * 60e3, FEW);
+    expect(b.seen.downloads).toBe(tried + 1);
+  });
+  it.runIf(MEL)('c. keeps a line on the map that the newest archive no longer places, and keeps the places in the store for a restart', async () => {
+    vi.resetModules();
+    let m = await import('../server/src/adapters/roads/melbourne-counts.ts');
+    const store = new Map<string, unknown>([['quality', { feed: { state: 'counted', run: 0 }, counters: {} }]]);
+    const whole = text('com-transport-activity-counts-archive.csv'), without = whole.split('\n').filter((l) => !l.startsWith('57885,')).join('\n');
+    const a = linesCtx({ newest: '2026-12-09T08:00:00+00:00', store });
+    await m.pollLines(a.ctx, Date.parse('2026-12-09T10:12:00Z'), FEW);
+    const b = linesCtx({ newest: '2026-12-10T08:00:00+00:00', store, archive: () => without });
+    await m.pollLines(b.ctx, Date.parse('2026-12-10T10:12:00Z'), FEW);
+    expect(b.seen.downloads).toBe(1);
+    expect(b.seen.set[0].some((e) => e.id === 'com-transport-activity-counts:57885')).toBe(true);
+    expect((store.get('places') as [string, LinePlace][]).some(([id]) => id === '57885')).toBe(true);
+    // a process started afresh while the archive's host is down places the lines from the store
+    vi.resetModules();
+    m = await import('../server/src/adapters/roads/melbourne-counts.ts');
+    const c = linesCtx({ newest: '2026-12-11T08:00:00+00:00', store, archive: () => { throw new Error('HTTP 502'); } });
+    await m.pollLines(c.ctx, Date.parse('2026-12-11T10:12:00Z'), FEW);
+    expect(c.seen.set[0].some((e) => e.id === 'com-transport-activity-counts:57885')).toBe(true);
+    expect(c.seen.logs.some((l) => /from the store/.test(l))).toBe(true);
+  });
+  it.runIf(MEL)('c. a server starting cold with the archive down fails the poll, as it has nothing to place the lines by', async () => {
+    vi.resetModules();
+    const m = await import('../server/src/adapters/roads/melbourne-counts.ts');
+    const a = linesCtx({ archive: () => { throw new Error('HTTP 502'); } });
+    await expect(m.pollLines(a.ctx, now, FEW)).rejects.toThrow(/502/);
+  });
+
+  it('d. fails the poll, and says why, when the counts table cannot be read', async () => {
+    vi.resetModules();
+    vi.doMock('node:fs', async (orig) => {
+      const fs = await orig<typeof import('node:fs')>();
+      return { ...fs, readFileSync: ((p: any, ...r: any[]) => (String(p).endsWith('counts.json') ? '{"sites": []}' : (fs.readFileSync as any)(p, ...r))) as typeof fs.readFileSync };
+    });
+    const q = await import('../server/src/adapters/roads/_quality.ts');
+    expect(() => q.countsTable()).toThrow('counts table unreadable: no sites');
+  });
+
+  it('e. keeps only what is a standing, and judges on without a throw or NaN', () => {
+    const bad = { feed: { state: 'bogus' }, counters: { a: null, b: { st: { state: 'impaired' } }, c: { st: { state: 'counted', run: 'x', at: 'y' }, hours: [{ at: 'x' }, { at: now - H, n: 2 }, { at: now, n: 'many' }, null] }, d: 7 } };
+    const k = kept({ cacheGet: () => bad } as any, now);
+    expect(k.feed).toBeUndefined();
+    expect(Object.keys(k.counters).sort()).toEqual(['b', 'c']);
+    expect(k.counters.b).toEqual({});
+    expect(k.counters.c).toEqual({ st: { state: 'counted', run: 0 }, hours: [{ at: now - H, n: 2 }] });
+    const s = step(k.counters.c.st, judgeCounter([...k.counters.c.hours!, { at: now, n: 3, usual: 10 }]));
+    expect(s).toMatchObject({ state: 'counted', run: 0, at: now });
+    expect(kept({ cacheGet: () => 'nonsense' } as any, now)).toEqual({ counters: {} });
+    expect(kept({ cacheGet: () => { throw new Error('locked'); } } as any, now)).toEqual({ counters: {} });
+  });
+
+  it("f. Casey's usual takes the same clock hour each week before, across a change of the clock", () => {
+    // 10 am on Monday 5 October 2026, the day after the clocks went forward: a week before was 10 am, an hour more than 7 × 24 h earlier
+    const t = Date.parse('2026-10-05T10:00:00+11:00');
+    expect(sameHourBefore(t, 7)).toBe(Date.parse('2026-09-28T10:00:00+10:00'));
+    expect(sameHourBefore(t, 14)).toBe(Date.parse('2026-09-21T10:00:00+10:00'));
+    // and back, after they went back on 5 April 2026
+    const u = Date.parse('2026-04-06T10:00:00+10:00');
+    expect(sameHourBefore(u, 7)).toBe(Date.parse('2026-03-30T10:00:00+11:00'));
+    // within one offset, a week is 7 × 24 h
+    const w = Date.parse('2026-12-07T10:00:00+11:00');
+    for (let i = 1; i <= 8; i++) expect(sameHourBefore(w, 7 * i)).toBe(w - i * 7 * 24 * H);
+    expect(weeksBefore(t)).toContain("date = date'2026-09-28T00:00:00Z'");
+    // an hour the clock skipped a week before (2 am on 4 October) gives an hour near it, and never throws
+    expect(Math.abs(sameHourBefore(Date.parse('2026-10-11T02:00:00+11:00'), 7) - Date.parse('2026-10-04T02:00:00+10:00'))).toBeLessThanOrEqual(H);
+  });
+
+  it('g. says how many days lie behind a mean, not a span the table does not have', () => {
+    const mon = Date.parse('2026-12-07T10:00:00+11:00'), sat = Date.parse('2026-12-05T10:00:00+11:00');
+    expect(meanWords([41], mon)).toBe('the mean of 41 weekdays');
+    expect(meanWords([41, 12, undefined], mon)).toBe('the mean of 12 to 41 weekdays');
+    expect(meanWords([9], sat)).toBe('the mean of 9 Saturdays');
+    expect(meanWords([undefined], mon)).toBe('');
+  });
+  it.runIf(MEL)("g. a line's words name the days behind its usual (from the API)", async () => {
+    // the hour is the fall's, a tenth of the usual: the feed is left unjudged here, so that the line shows its count
+    const a = linesCtx({ store: new Map<string, unknown>([['quality', { feed: { state: 'counted', run: 0 }, counters: {} }]]) });
+    await pollLines(a.ctx, now, { ...RULE, feedCounters: Infinity });
+    const e = a.seen.set[0].find((x) => x.id === 'com-transport-activity-counts:57885')!;
+    expect(e.basis).toBe('observed');
+    const site = countsTable().get('com-transport-activity-counts:57885:walk')!;
+    expect(e.props.status).toMatch(new RegExp(`no images are kept\\. The usual is the mean of (${site.days[0]}|\\d+ to \\d+) weekdays$`));
+  });
+
+  it.runIf(MEL)("h. a feed gone quiet shows its usual as of its newest count, so the newest observation does not move, and says it is late (from the API)", async () => {
+    const at = Date.parse('2026-11-16T08:00:00Z'), store = new Map<string, unknown>([['quality', { feed: { state: 'counted', run: 0, at: at - 5 * H }, counters: {} }]]);
+    const a = linesCtx({ newest: '2026-11-16T04:00:00+00:00', store });
+    await pollLines(a.ctx, at + H + 72 * 60e3, FEW);
+    expect(a.seen.set[0].length).toBeGreaterThan(5);
+    expect(Math.max(...a.seen.set[0].map((e) => e.t))).toBe(at - 3 * H);
+    // nothing since the end of the newest hour, 3 to 4 pm
+    expect(a.seen.notes[0]).toBe(`Missing: nothing since 4 pm. ${LINES.late}`);
   });
 });

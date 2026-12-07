@@ -40,15 +40,29 @@ export function tableUsual(site: CountSite | undefined, t: number): number | und
   return site.days[i] >= 6 && v != null ? v : undefined;
 }
 
+/** How many days of this kind lie behind the site's usual for the hour holding `t`, where it has one. */
+export function tableDays(site: CountSite | undefined, t: number): number | undefined {
+  if (tableUsual(site, t) == null) return undefined;
+  const k = clockOf(t)[0];
+  return site!.days[k === 'weekday' ? 0 : k === 'saturday' ? 1 : 2];
+}
+/** What a usual is the mean of, from the days behind it: "the mean of 41 weekdays", "the mean of 12 to 19 Saturdays". The
+ *  counts table's means span from one month to fourteen, so no span is named but the days. */
+export function meanWords(days: (number | undefined)[], t: number): string {
+  const d = days.filter((x): x is number => x != null); if (!d.length) return '';
+  const lo = Math.min(...d), hi = Math.max(...d);
+  return `the mean of ${lo === hi ? lo : `${lo} to ${hi}`} ${KIND_LABEL[kindOfDay(t)]}`;
+}
+
 let table: Map<string, CountSite> | undefined;
-/** Melbourne's counts table, read once: the usual for every counter it keeps (shared/movement/melbourne/counts.json). */
+/** Melbourne's counts table, read once: the usual for every counter it keeps (shared/movement/melbourne/counts.json). One that
+ *  cannot be read fails the poll, and says so, rather than leaving every counter without a usual (and so never judged). */
 export function countsTable(): Map<string, CountSite> {
   if (table) return table;
-  try {
-    const f = JSON.parse(readFileSync(join(ROOT, 'shared/movement/melbourne/counts.json'), 'utf8')) as CountsFile;
-    table = new Map(f.sites.map((s) => [s.id, s]));
-  } catch { table = new Map(); }
-  return table;
+  let f: CountsFile;
+  try { f = JSON.parse(readFileSync(join(ROOT, 'shared/movement/melbourne/counts.json'), 'utf8')) as CountsFile; } catch (e) { throw new Error(`counts table unreadable: ${(e as Error).message}`.slice(0, 200)); }
+  if (!Array.isArray(f?.sites) || !f.sites.length) throw new Error('counts table unreadable: no sites');
+  return (table = new Map(f.sites.map((s) => [s.id, s])));
 }
 
 /** What an adapter keeps between runs: its feed's standing and each counter's, with the counter's newest judged hours. */
@@ -60,11 +74,46 @@ export interface Kept { feed?: Standing; counters: Record<string, { st?: Standin
  * a restart is the only thing that starts an adapter cold. Copies go in and out, so a poll that fails part way changes nothing.
  */
 const memory = new WeakMap<object, Kept>(), told = new WeakSet<object>();
-/** The standings kept: from memory, or from the adapter's own store (SQLite, so they survive a restart); empty the first time. */
-export function kept(ctx: Pick<AdapterContext, 'cacheGet'>): Kept {
+/** The standings kept: from memory, or from the adapter's own store (SQLite, so they survive a restart); empty the first time.
+ *  What the store gives is checked (`sound`): a standing that is not one is dropped, and one judged in the future forgets when. */
+export function kept(ctx: Pick<AdapterContext, 'cacheGet'>, now = Date.now()): Kept {
   const m = memory.get(ctx); if (m) return structuredClone(m);
-  try { const k = ctx.cacheGet?.<Kept>('quality'); if (k && typeof k === 'object' && k.counters) return k; } catch { /* a store that cannot be read keeps nothing */ }
+  try { return sound(ctx.cacheGet?.('quality'), now); } catch { /* a store that cannot be read keeps nothing */ }
   return { counters: {} };
+}
+const QUALITY = new Set(['counted', 'impaired', 'missing']), REASONS = new Set(['silent', 'nobody', 'stuck', 'low', 'short', 'none', 'stale']);
+const num = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
+/** A standing as kept, or undefined when it is not one; an `at` past `now` (a row dated in the future) is forgotten, so that the
+ *  hours that come after are judged. */
+function standing(x: any, now: number, deep = true): Standing | undefined {
+  if (!x || typeof x !== 'object' || !QUALITY.has(x.state)) return undefined;
+  const s: Standing = { state: x.state, run: num(x.run) && x.run >= 0 ? Math.floor(x.run) : 0 };
+  if (num(x.since)) s.since = x.since;
+  if (x.reason && typeof x.reason === 'object' && REASONS.has(x.reason.code)) s.reason = x.reason;
+  if (s.state !== 'counted' && !s.reason) return undefined;
+  if (num(x.at) && x.at <= now + HOUR) s.at = x.at;
+  if (x.late === true) s.late = true;
+  if (num(x.back) && s.run > 0) s.back = x.back;
+  if (deep && s.at != null && x.was && typeof x.was === 'object' && ['fails', 'short', 'holds', 'qualifies'].includes(x.was.says)) {
+    const from = x.was.from == null ? undefined : standing(x.was.from, now, false);
+    if (x.was.from == null || from) s.was = { says: x.was.says, ...(from ? { from } : {}) };
+  }
+  return s;
+}
+/** The standings kept, as far as they are sound. */
+export function sound(k: any, now = Date.now()): Kept {
+  const out: Kept = { counters: {} };
+  if (!k || typeof k !== 'object') return out;
+  const f = standing(k.feed, now); if (f) out.feed = f;
+  if (k.counters && typeof k.counters === 'object' && !Array.isArray(k.counters)) {
+    for (const [id, c] of Object.entries<any>(k.counters)) {
+      if (!c || typeof c !== 'object') continue;
+      const st = standing(c.st, now);
+      const hours = Array.isArray(c.hours) ? c.hours.filter((h: any) => h && num(h.at) && h.at <= now + HOUR && (h.n === null || num(h.n)) && (h.usual == null || num(h.usual))) : undefined;
+      out.counters[id] = { ...(st ? { st } : {}), ...(hours?.length ? { hours } : {}) };
+    }
+  }
+  return out;
 }
 /** Keep them for the next run: in memory, and in the store for a month. */
 export function keep(ctx: Pick<AdapterContext, 'cacheSet'> & Partial<Pick<AdapterContext, 'cacheGet' | 'log'>>, k: Kept): void {
@@ -113,16 +162,18 @@ export function noCount(q: CounterQuality): CounterQuality {
  * its counts the usual for the hour from the counts table, named as the usual, with why and since when. Nothing on it reads
  * as a count, and its words need not say so: the readings are named "Usual" and the basis is estimated. `usual` is [name, value] pairs; a counter with no usual for the hour keeps its place with the words alone.
  */
-export function usualEntity(base: Entity, usual: [string, number | undefined][], q: CounterQuality, feed: { name: string; st?: Standing }, now: number): Entity {
+export function usualEntity(base: Entity, usual: [string, number | undefined, number | undefined][], q: CounterQuality, feed: { name: string; st?: Standing }, now: number, at: number): Entity {
   // "The City of Melbourne's count lines have been impaired since 2 pm on 18 November: the hour from 7 pm held 9% of the usual count."
   const why = q.feed.state !== 'counted' ? standingWords(feed.st, now, undefined, feed.name) : q.why ?? '';
-  const known = usual.filter(([, v]) => v != null);
+  const known = usual.filter(([, v]) => v != null), mean = meanWords(known.map(([, , d]) => d), at);
+  // a feed that has nothing new: the entity is as of its newest count, so that the source's newest observation does not move
+  const r = feed.st?.state !== 'counted' ? feed.st?.reason : undefined, t = r?.code === 'stale' && r.since != null ? Math.min(base.t, r.since) : base.t;
   return {
-    ...base, basis: 'estimated',
+    ...base, basis: 'estimated', t,
     props: {
       readings: readings(known.map(([name, value]) => [name, value, 'people'])),
       ...(base.props.on ? { on: base.props.on } : {}),
-      status: `${known.length ? "The usual for this hour, the past year's mean" : 'The usual for this hour is unknown'}. ${why}`.trim(),
+      status: `${known.length ? `The usual for this hour${mean ? `, ${mean}` : ''}` : 'The usual for this hour is unknown'}. ${why}`.trim(),
       quality: q,
       attribution: base.props.attribution,
     },

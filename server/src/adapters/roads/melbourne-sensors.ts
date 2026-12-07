@@ -3,7 +3,7 @@ import { inBounds, type Entity } from '../../../../shared/model.ts';
 import type { CountSite } from '../../../../shared/movement/shapes.ts';
 import { judgeCounter, judgeFeed, quietHours, shownAs, staleFeed, step } from '../../../../shared/movement/quality.ts';
 import { readings } from '../env/_readings.ts';
-import { countsTable, feedNote, keep, kept, KIND_LABEL, kindOfDay, noCount, quality, remember, tableUsual, usualEntity, type Kept } from './_quality.ts';
+import { countsTable, feedNote, keep, kept, KIND_LABEL, kindOfDay, noCount, quality, remember, tableDays, tableUsual, usualEntity, type Kept } from './_quality.ts';
 
 /**
  * The City of Melbourne's street sensors, from its open data portal (Opendatasoft, CC BY 4.0): the pedestrian counting system
@@ -121,7 +121,7 @@ export function judgePedestrians(input: PedestrianInput & { k: Kept; table?: Map
     if (counted && has) { out.push({ ...e, props: { ...e.props, quality: qy } }); continue; }
     // counted, with no minute in the hour judged: no count for it, so its usual where it has one; off the map otherwise
     if (counted && (seen == null || tu == null)) continue;
-    out.push(usualEntity({ ...e, t: h[1] }, [[`Usual, ${KIND_LABEL[kindOfDay(at)]} ${span(h[0], h[1])}`, tu]], counted ? noCount(qy) : qy, { name: PEDESTRIANS.name, st: k.feed }, now));
+    out.push(usualEntity({ ...e, t: h[1] }, [[`Usual, ${KIND_LABEL[kindOfDay(at)]} ${span(h[0], h[1])}`, tu, tableDays(site(id), at)]], counted ? noCount(qy) : qy, { name: PEDESTRIANS.name, st: k.feed }, now, at));
   }
   return out;
 }
@@ -199,7 +199,11 @@ export default defineAdapter([
       const alive: any[] = await ctx.json(ods(PED, { select: 'location_id,max(sensing_datetime) as last', group_by: 'location_id' }), { timeoutMs: 30000 });
       // an empty reply says nothing of the counters: a failed request, not a table gone quiet
       if (!Array.isArray(alive) || !alive.length) throw new Error('pedestrian counts: the table answered with no counter');
-      const newest = Math.max(0, ...alive.map((r) => Date.parse(r.last)).filter(Number.isFinite));
+      // a minute dated in the future does not move the newest hour; its counter sent something, when is unknown, and it is
+      // taken as seen no later than the table's newest minute
+      const future = (r: any) => Date.parse(r.last) > now + 2 * MIN;
+      const newest = Math.max(0, ...alive.filter((r) => !future(r)).map((r) => Date.parse(r.last)).filter(Number.isFinite));
+      for (const r of alive) if (future(r)) r.last = newest ? new Date(newest).toISOString() : undefined;
       // the table runs about three quarters of an hour behind; two hours behind, it has gone quiet, and every counter is missing
       const stale = !newest || now - newest > 2 * HOUR;
       const { quarter, hour } = latestQuarter(stale ? now - 50 * MIN : newest);

@@ -253,7 +253,7 @@ describe.runIf(MEL)('the count lines on the afternoon of the fall, through the a
     for (const e of list) {
       expect(e.basis).toBe('estimated');
       for (const r of e.props.readings as { name: string }[]) expect(r.name).toMatch(/^Usual (walking|riding), weekdays 2–3 pm$/);
-      expect(e.props.status).toMatch(/^(The usual for this hour, the past year's mean|The usual for this hour is unknown)\. The City of Melbourne's count lines have been impaired since 2 pm: the hour from 2 pm held 9% of the usual count\.$/);
+      expect(e.props.status).toMatch(/^(The usual for this hour, the mean of [\d]+( to [\d]+)? weekdays|The usual for this hour is unknown)\. The City of Melbourne's count lines have been impaired since 2 pm: the hour from 2 pm held 9% of the usual count\.$/);
     }
   });
   it('shows every line as its usual when the feed has gone quiet, the lines keeping their standings', () => {
@@ -335,7 +335,7 @@ describe.runIf(MEL)('one pedestrian counter falls silent while the others go on,
     const e = e56(t(15));
     expect(e).toMatchObject({ basis: 'estimated', label: 'Pedestrian counter, Lonsdale St - Elizabeth St (North)', t: t(16) });
     expect((e.props.readings as { name: string }[]).map((r) => r.name)).toEqual(['Usual, Saturdays 3–4 pm']);
-    expect(e.props.status).toMatch(/^The usual for this hour, the past year's mean\. Missing: no count since 11 am, a span that usually sees about [\d,]+ people\.$/);
+    expect(e.props.status).toMatch(/^The usual for this hour, the mean of \d+ Saturdays\. Missing: no count since 11 am, a span that usually sees about [\d,]+ people\.$/);
     expect((e.props.quality as CounterQuality)).toMatchObject({ state: 'missing', since: t(11), walk: [null, expect.any(Number)], feed: { id: PEDESTRIANS.id, state: 'counted' } });
     const others = shown[t(15)].filter((x) => x.id !== e.id && x.basis === 'observed');
     expect(others.length).toBeGreaterThan(70);
@@ -350,7 +350,7 @@ describe.runIf(MEL)('one pedestrian counter falls silent while the others go on,
     expect(kk.feed).toMatchObject({ state: 'missing', since: at - H, reason: { code: 'stale', since: at - H } });
     expect(list.length).toBeGreaterThan(80);
     for (const e of list) expect(e.basis).toBe('estimated');
-    expect(list[0].props.status).toMatch(/^(The usual for this hour, the past year's mean|The usual for this hour is unknown)\. The City of Melbourne's pedestrian counters are missing: nothing since 1 am\.$/);
+    expect(list[0].props.status).toMatch(/^(The usual for this hour, the mean of [\d]+( to [\d]+)? Sundays|The usual for this hour is unknown)\. The City of Melbourne's pedestrian counters are missing: nothing since 1 am\.$/);
     // the counters keep their own standings while nothing is judged
     expect(kk.counters).toEqual(k.counters);
   });
