@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync, statSync } from 'node:fs';
-import adapters, { caseyCounters, caseyUsual, countLines, feedHour, judgeLines, kindOfDay, LINES, lineHours, lineKind, lineName, linePlaces, STREETS, tableUsual, weeksBefore } from '../server/src/adapters/roads/melbourne-counts.ts';
+import { caseyCounters, caseyUsual, countLines, feedHour, judgeLines, kindOfDay, LINES, lineHours, lineKind, lineName, linePlaces, pollLines, STREETS, tableUsual, weeksBefore } from '../server/src/adapters/roads/melbourne-counts.ts';
 import { feedNote, type Kept } from '../server/src/adapters/roads/_quality.ts';
 import { judgeFeed, RULE, type CounterQuality } from '../shared/movement/quality.ts';
 import { layerOfEntity } from '../web/src/live/layers.ts';
@@ -145,6 +145,10 @@ describe('count lines, by name and place', () => {
   });
 });
 
+/** The fixtures keep 7 of the hour's 186 rows: judged as the feed they stand for, not as a feed too few to judge by its share
+ *  (RULE.feedCounters, workstream Q's review of 8 December, finding 5). */
+const FEW = { ...RULE, feedCounters: 1 };
+
 describe.runIf(MEL)('count lines, live', () => {
   const now = Date.parse('2026-12-07T10:12:00Z'), hour: [number, number] = [Date.parse('2026-12-07T08:00:00Z'), Date.parse('2026-12-07T09:00:00Z')];
   const places = linePlaces(text('com-transport-activity-counts-archive.csv'));
@@ -153,8 +157,8 @@ describe.runIf(MEL)('count lines, live', () => {
   const list = countLines(input), f = feedHour(lineHours(input), hour[0]);
   const get = (id: string) => list.find((e) => e.id === `com-transport-activity-counts:${id}`);
 
-  it('makes one observed counter per line, its id the source and the line', () => {
-    expect(list.map((e) => e.id.split(':')[1]).sort()).toEqual(['43772', '44864', '45038', '45039', '45040', '56066', '57885', '58147']);
+  it('makes one observed counter per line with a row this hour, its id the source and the line', () => {
+    expect(list.map((e) => e.id.split(':')[1]).sort()).toEqual(['43772', '45038', '45039', '45040', '56066', '57885', '58147']);
     for (const e of list) expect(e).toMatchObject({ kind: 'sensor', source: 'com-transport-activity-counts', basis: 'observed', t: hour[1] });
   });
   it('gives the hour walking, cycling and on e-scooters, and the usual for a weekday at that hour from the table', () => {
@@ -167,10 +171,13 @@ describe.runIf(MEL)('count lines, live', () => {
       { name: 'Usual riding, weekdays 7–8 pm', value: t.get('com-transport-activity-counts:57885:ride')!.weekday[19], unit: 'people' },
     ]);
   });
-  it('reads a class the row leaves empty as nobody, and a line alive today with no row this hour as nobody at all', () => {
+  // workstream Q's review of 8 December, finding 7: a line sends no row for an hour it counted nobody in, and none when it has
+  // stopped, so a line with no row is no count, and is not shown as one
+  it('reads a class the row leaves empty as nobody, and shows no count for a line alive today with no row this hour', () => {
     expect(reading(get('45039'), 'Walking, 7–8 pm')).toBe(0);
     expect(reading(get('45039'), 'Cycling, 7–8 pm')).toBe(6);
-    for (const k of ['Walking', 'Cycling', 'E-scooters']) expect(reading(get('44864'), `${k}, 7–8 pm`)).toBe(0);
+    expect(input.rows.some((r: any) => String(r.countlineid) === '44864')).toBe(false);
+    expect(get('44864')).toBeUndefined();
   });
   it('gives no usual walking on a road, where the table keeps none', () => {
     expect(get('45038')!.props.on).toBe('road');
@@ -183,13 +190,13 @@ describe.runIf(MEL)('count lines, live', () => {
   it('sees that this hour is a tenth of the usual, the fall of 18 November', () => expect(f.counted / f.usual).toBeLessThan(0.15));
   // workstream Q: the feed steps down in place of C's holding back, and its lines go on showing, as their usual
   it('steps the feed down on this hour, and shows every line as its usual, labelled, never as a count', () => {
-    const k: Kept = { counters: {} }, judged = judgeLines({ ...input, k });
+    const k: Kept = { counters: {} }, judged = judgeLines({ ...input, k, rule: FEW });
     expect(k.feed).toMatchObject({ state: 'impaired', since: hour[0], reason: { code: 'low', at: hour[0] } });
-    expect(judged.map((e) => e.id).sort()).toEqual(list.map((e) => e.id).sort());
+    expect(judged.map((e) => e.id.split(':')[1]).sort()).toEqual(['43772', '44864', '45038', '45039', '45040', '56066', '57885', '58147']);
     for (const e of judged) {
       expect(e).toMatchObject({ basis: 'estimated', t: hour[1] });
       for (const r of e.props.readings as { name: string }[]) expect(r.name).toMatch(/^Usual (walking|riding), weekdays 7–8 pm$/);
-      expect(e.props.status).toBe(`The usual for this hour, the past year's mean. The City of Melbourne's count lines have been impaired since 7 pm: the hour from 7 pm held 9% of the usual count.`);
+      expect(e.props.status).toMatch(/^The usual for this hour, the mean of \d+( to \d+)? weekdays\. The City of Melbourne's count lines have been impaired since 7 pm: the hour from 7 pm held 9% of the usual count\.$/);
       const q = e.props.quality as CounterQuality;
       expect(q).toMatchObject({ state: 'impaired', since: hour[0], feed: { id: LINES.id, state: 'impaired' } });
       for (const m of [q.walk, q.ride]) if (m) expect(m[0]).toBeNull();
@@ -197,7 +204,7 @@ describe.runIf(MEL)('count lines, live', () => {
     expect(reading(judged.find((e) => e.id.endsWith(':57885')), 'Usual walking, weekdays 7–8 pm')).toBe(Math.round(t.get('com-transport-activity-counts:57885:walk')!.weekday[19]!));
   });
   it('says why in words the Sources panel can show whole', () => {
-    const k: Kept = { counters: {} }; judgeLines({ ...input, k });
+    const k: Kept = { counters: {} }; judgeLines({ ...input, k, rule: FEW });
     const why = feedNote(k.feed, now, LINES.rest)!;
     expect(why).toBe('Impaired since 7 pm: the hour from 7 pm held 9% of the usual count. Each line shows its usual for the hour until three hours running reach 40% of it.');
     expect(why.length).toBeLessThanOrEqual(220);
@@ -215,25 +222,26 @@ describe.runIf(MEL)('count lines, two days before the fall', () => {
   it('finds a whole hour near its usual, and shows every line as counted', () => {
     expect(f.counted / f.usual).toBeGreaterThan(RULE.low);
     expect(f.counted / f.usual).toBeGreaterThan(0.7);
-    const k: Kept = { counters: {} }, judged = judgeLines({ ...input, k });
+    const k: Kept = { counters: {} }, judged = judgeLines({ ...input, k, rule: FEW });
     expect(k.feed).toMatchObject({ state: 'counted' });
     expect(judged.filter((e) => e.basis === 'observed').map((e) => e.id.split(':')[1]).sort()).toEqual(['43772', '44864', '45038', '45039', '45040', '56066', '57885', '58147']);
     for (const e of judged) expect((e.props.quality as CounterQuality).feed.state).toBe('counted');
   });
   it('steps down on either side of the threshold only, and never for want of lines', () => {
-    const at = (share: number) => judgeFeed({ ...f, counted: f.usual * share });
+    const at = (share: number) => judgeFeed({ ...f, counted: f.usual * share }, FEW);
     expect(at(RULE.low * 1.01).says).toBe('short');
     expect(at(RULE.low * 0.99)).toMatchObject({ says: 'fails', state: 'impaired', reason: { code: 'low' } });
     expect(at(0)).toMatchObject({ says: 'fails', state: 'missing', reason: { code: 'none' } });
     expect(at(RULE.up).says).toBe('qualifies');
     expect(at(RULE.up * 0.99).says).toBe('short');
     expect(judgeFeed(feedHour([], hour[0])).says).toBe('holds');
-    expect(judgeFeed(feedHour(lineHours({ ...input, table: undefined }), hour[0])).says).toBe('holds');
+    expect(judgeFeed(feedHour(lineHours({ ...input, table: undefined }), hour[0]), FEW).says).toBe('holds');
+    // seven lines alone are too few to be judged by their share
+    expect(judgeFeed(f).says).toBe('holds');
   });
 });
 
 describe.runIf(MEL)('count lines, the poll', () => {
-  const adapter = adapters.find((a) => a.id === 'com-transport-activity-counts')!;
   /** The portal and the archive as the fixtures have them, for an hour of rows; the adapter's store, and its words for the
    *  Sources panel. */
   const ctx = (rows: any[], newest: string, set: Entity[][], store = new Map<string, unknown>(), notes: (string | undefined)[] = []) => ({
@@ -250,7 +258,7 @@ describe.runIf(MEL)('count lines, the poll', () => {
   it('goes on while the feed is at a twelfth: each line shows its usual, and the Sources panel says why and since when', async () => {
     vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(Date.parse('2026-12-07T10:12:00Z'));
     const set: Entity[][] = [], store = down(), notes: (string | undefined)[] = [];
-    await adapter.poll!(ctx(fx('com-transport-activity-counts-hour.json'), '2026-12-07T08:00:00+00:00', set, store, notes));
+    await pollLines(ctx(fx('com-transport-activity-counts-hour.json'), '2026-12-07T08:00:00+00:00', set, store, notes), Date.now(), FEW);
     expect(set).toHaveLength(1);
     expect(set[0].map((e) => e.id.split(':')[1]).sort()).toEqual(['43772', '44864', '45038', '45039', '45040', '56066', '57885', '58147']);
     for (const e of set[0]) expect(e.basis).toBe('estimated');
@@ -260,7 +268,7 @@ describe.runIf(MEL)('count lines, the poll', () => {
   it('shows the lines again by itself once an hour is whole, starting without a store', async () => {
     vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(Date.parse('2026-11-16T09:12:00Z'));
     const set: Entity[][] = [], notes: (string | undefined)[] = [];
-    await adapter.poll!(ctx(fx('com-transport-activity-counts-before.json'), '2026-11-16T08:00:00+00:00', set, undefined, notes));
+    await pollLines(ctx(fx('com-transport-activity-counts-before.json'), '2026-11-16T08:00:00+00:00', set, undefined, notes), Date.now(), FEW);
     expect(set).toHaveLength(1);
     expect(set[0].map((e) => e.id.split(':')[1]).sort()).toEqual(['43772', '44864', '45038', '45039', '45040', '56066', '57885', '58147']);
     for (const e of set[0]) expect(e.basis).toBe('observed');
@@ -270,7 +278,7 @@ describe.runIf(MEL)('count lines, the poll', () => {
     vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(Date.parse('2026-12-07T10:12:00Z'));
     const set: Entity[][] = [], store = down();
     // the hour of 16 November, whole, as if it were the newest: the feed counts one hour toward the three, and stays down
-    await adapter.poll!(ctx(fx('com-transport-activity-counts-before.json'), '2026-12-07T08:00:00+00:00', set, store));
+    await pollLines(ctx(fx('com-transport-activity-counts-before.json'), '2026-12-07T08:00:00+00:00', set, store), Date.now(), FEW);
     expect(store.get('quality')).toMatchObject({ feed: { state: 'impaired', since: FALL, run: 1 } });
     for (const e of set[0]) expect(e.basis).toBe('estimated');
   });

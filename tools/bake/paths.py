@@ -669,7 +669,125 @@ def facts(box=None):
             one = 1 if ride and ow1 in ('yes', '1', 'true') else -1 if ride and ow1 == '-1' else 0
             MP.append(dict(oid=oid, c=c, hw=hw, t=t, kind=kind, walk=walk, ride=ride, oneway=one != 0, width=wd, lit=lit,
                            sealed=sealed(t, kind != 'track'), br=br, tn=tn, deck=deck, k=k, co=co[::-1] if one == -1 else co))
+    widen_malls(ways, MP)
     return CW, ways, MP
+
+
+MALL_STEP = 2.0      # metres between the cross-sections of a pedestrian street's area
+MALL_TAPER = 10.0    # over which a pedestrian street's link leaves the middle of its area for a carriageway it meets
+MALL_REACH = 150.0   # the farthest a cross-section looks for the area's edge, each way
+MALL_MOVE = 10.0     # a way farther than this from the middle of its area (the median of its cross-sections) keeps its place
+MALL_EVERY = 10.0    # metres between the points a pedestrian way laid down the middle of its area is given
+MALL_SMOOTH = 11     # cross-sections in the running median, and then the running mean, of the way's offsets to the middle
+WIDTH_MAX = 63.75    # the widest a link can say it is (the d byte's quarter metres)
+MALL_REPORT = collections.Counter()
+
+
+def widen_malls(ways, MP):
+    """A pedestrian street or square that OpenStreetMap maps as an area as well as a way: the way's link takes the area's width
+    across it and, where it has the area to itself, runs down the middle of it. Every MALL_STEP metres a cross-section of the
+    area is drawn square to the way, except where the area reaches farther across the way than along it (there the way
+    crosses the area). Where another mapped line (a path, a street, or the way itself coming back) crosses a cross-section,
+    the way's share of it ends halfway to that line. A way whose cross-sections mostly reach the area's edges on both sides
+    has the area to itself and, unless it lies more than MALL_MOVE metres from their middles, runs through them (smoothed
+    over MALL_SMOOTH cross-sections, never moving more than MALL_MOVE, and given a point every MALL_EVERY metres to follow
+    them by); a mapped path that shares one of its points moves with it. A way that shares its area with other mapped lines
+    (a square crossed by several paths, a street with its footpaths mapped inside it), or lies far from its middle, keeps
+    its place. Either way the link's width is twice the nearer side of its share, measured from where the link lies (the
+    median of its cross-sections, at most WIDTH_MAX): the whole cross-section for a link down the middle. A way with no
+    area, mostly outside its area or mostly crossing it keeps its place and its width (its tag, else PATH_W's). Counted in
+    MALL_REPORT."""
+    def share(LO, HI, at):   # twice the nearer side of a way's share of its cross-sections, from where its link lies, as a width
+        k = ~np.isnan(LO); at = np.broadcast_to(at, LO.shape)[k]
+        return round(min(float(np.median(np.maximum(2 * np.minimum(HI[k] - at, at - LO[k]), 0))), WIDTH_MAX), 2)
+    rep = MALL_REPORT; rep.clear()
+    plazas = [g for g, c in S['AREAS'] if c == 'plaza']
+    peds = [m for m in MP if m['hw'] == 'pedestrian']
+    if not peds: return
+    tree = STRtree(plazas) if plazas else None
+    lines = [shapely.linestrings(co) for co in ways if len(co) >= 2] + [shapely.linestrings(m['co']) for m in MP if len(m['co']) >= 2]
+    others = STRtree(lines)
+    fixed = {vk(*p) for co in ways for p in co}   # points a carriageway passes through stay where they are
+    plan = []
+    for m in peds:
+        c = m['co']; s = cum(c); km = s[-1] / 1000
+        hit = tree.query(shapely.linestrings(c), predicate='intersects') if tree is not None and s[-1] >= 1 else []
+        if not len(hit): rep['ways with no area, km'] += km; continue
+        A = shapely.union_all([plazas[i] for i in hit])
+        ss = np.arange(MALL_STEP / 2, s[-1], MALL_STEP); P = at(c, s, ss)
+        q = np.clip(np.searchsorted(s, ss, 'right') - 1, 0, len(c) - 2); u = c[q + 1] - c[q]
+        u = u / np.maximum(np.hypot(*u.T), 1e-9)[:, None]; n = np.column_stack([-u[:, 1], u[:, 0]])
+        inside = shapely.contains_xy(A, P[:, 0], P[:, 1])
+        if not len(ss) or inside.mean() < 0.5: rep['ways mostly outside their area, km'] += km; continue
+        def chord(j, v):   # the piece of the area through sample j along direction v
+            ch = shapely.intersection(A, shapely.linestrings([P[j] - MALL_REACH * v, P[j] + MALL_REACH * v]))
+            parts = [g for g in shapely.get_parts(ch) if g.geom_type == 'LineString' and shapely.distance(g, shapely.Point(P[j])) < 1e-6]
+            return parts[0] if parts else None
+        d, LO, HI, along, alone = np.zeros(len(ss)), np.full(len(ss), np.nan), np.full(len(ss), np.nan), 0, 0
+        for j in np.flatnonzero(inside):
+            across = chord(j, n[j])
+            if across is None: continue
+            e = shapely.get_coordinates(across); lo, hi = sorted(float((x - P[j]) @ n[j]) for x in (e[0], e[-1]))
+            ahead = chord(j, u[j])   # where the area reaches farther across the way than along it, the way crosses it here
+            if ahead is None or hi - lo > ahead.length: continue
+            along += 1; edge = [True, True]
+            for k in others.query(across, predicate='intersects'):   # the lines that cross it: halfway to each is the way's share
+                for g in shapely.get_parts(shapely.intersection(lines[k], across)):
+                    if g.geom_type != 'Point': continue   # a line along the cross-section itself
+                    tk = float((shapely.get_coordinates(g)[0] - P[j]) @ n[j])
+                    if tk < -0.5 and tk / 2 > lo: lo = tk / 2; edge[0] = False
+                    elif tk > 0.5 and tk / 2 < hi: hi = tk / 2; edge[1] = False
+            LO[j], HI[j], d[j] = lo, hi, (lo + hi) / 2; alone += edge[0] and edge[1]
+        if along < 0.5 * inside.sum(): rep['ways that mostly cross their area, km'] += km; continue
+        k = ~np.isnan(LO)
+        if alone < 0.5 * along or np.median(np.abs(d[k])) > MALL_MOVE:
+            # it shares its area with other mapped lines, or follows something (a building's edge, a line across a square) far
+            # from its middle: it keeps its place, and its share either side of it
+            m['width'] = share(LO, HI, 0)
+            rep['ways sharing their area with other lines, kept in place, km' if alone < 0.5 * along else
+                f'ways more than {MALL_MOVE:g} m from the middle of their area, kept in place, km'] += km; continue
+        # smoothed (a running median, so that a corner of the area does not pull the line aside, then a running mean), and
+        # never more than MALL_MOVE metres
+        h = MALL_SMOOTH // 2; pad = np.pad(d, h, mode='edge'); d = np.median(np.stack([pad[i:i + len(d)] for i in range(2 * h + 1)]), axis=0)
+        pad = np.pad(d, h, mode='edge'); d = np.clip(np.mean(np.stack([pad[i:i + len(d)] for i in range(2 * h + 1)]), axis=0), -MALL_MOVE, MALL_MOVE)
+        plan.append((m, d, ss, LO, HI))
+        rep['ways laid down the middle of their area, km'] += km
+    # each way to the middle, by the offset where it lies along, tapering to nothing over MALL_TAPER metres where it meets a
+    # carriageway or a pedestrian way that keeps its place; given a point every MALL_EVERY metres and at each taper's end, so
+    # that it follows the middle between its own points. A point two ways move goes to the mean of where they would put it.
+    laid = {id(p[0]) for p in plan}
+    keep = fixed | {vk(*p) for m in peds if id(m) not in laid for p in m['co']}
+    want, lay = collections.defaultdict(list), []
+    for m, d, ss, LO, HI in plan:
+        c = m['co']; s = cum(c); L = s[-1]
+        fs = np.array([s[i] for i, p in enumerate(c) if vk(*p) in keep])
+        t = np.concatenate([np.arange(MALL_EVERY, L, MALL_EVERY), fs - MALL_TAPER, fs + MALL_TAPER])
+        t = np.unique(t[(t > 0.5) & (t < L - 0.5)])
+        t = t[np.min(np.abs(t[:, None] - s[None]), axis=1) > 0.5] if len(t) else t   # not on top of one of its own points
+        def dv(x):
+            v = np.interp(x, ss, d) if len(ss) > 1 else np.zeros(len(x))
+            return v * np.clip(np.min(np.abs(x[:, None] - fs[None]), axis=1) / MALL_TAPER, 0, 1) if len(fs) else v
+        seg = np.diff(c, axis=0); seg = seg / np.maximum(np.hypot(*seg.T), 1e-9)[:, None]
+        tv = np.vstack([seg[:1], seg[:-1] + seg[1:], seg[-1:]]); tv = tv / np.maximum(np.hypot(*tv.T), 1e-9)[:, None]
+        nv = np.column_stack([-tv[:, 1], tv[:, 0]]); dvs = dv(s)
+        for i, p in enumerate(c):
+            if vk(*p) not in keep and abs(dvs[i]) > 0.05: want[vk(*p)].append(p + dvs[i] * nv[i])
+        q = np.clip(np.searchsorted(s, t, 'right') - 1, 0, len(c) - 2); n = np.column_stack([-seg[q, 1], seg[q, 0]])
+        lay.append((m, s, nv, t, at(c, s, t) + dv(t)[:, None] * n, dv(t)))
+    moved = {k: np.mean(v, axis=0) for k, v in want.items()}
+    for (m, s, nv, t, new, dt), (_, d, ss, LO, HI) in zip(lay, plan):
+        c = m['co']
+        off = np.array([(moved[vk(*p)] - p) @ nv[i] if vk(*p) in moved else 0.0 for i, p in enumerate(c)])
+        order = np.argsort(np.concatenate([s, t]), kind='stable')
+        m['co'] = np.vstack([c, new])[order]   # its own points move below, with the other paths that share them
+        so = np.concatenate([s, t])[order]; oo = np.concatenate([off, dt])[order]
+        m['width'] = share(LO, HI, np.interp(ss, so, oo))   # the width, from where the link now lies
+        rep['largest move from the way, m'] = max(rep['largest move from the way, m'], round(float(np.abs(oo).max()), 1))
+    for m in MP:   # every mapped path that shares a moved point moves with it
+        if any(vk(*p) in moved for p in m['co']):
+            m['co'] = np.array([moved.get(vk(*p), p) for p in m['co']], float)
+    rep['points moved'] = len(moved)
+    log('pedestrian streets and squares', {k: round(float(v), 1) for k, v in rep.items()})
 
 
 def taper(c, p, start=True):
@@ -1180,6 +1298,129 @@ def _links(idx):
     return out
 
 
+# ------------------------------------------------------------------ the stations' nodes (city/stations.json)
+STATIONS_IN = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'shared', 'movement', '{city}', 'stations.json')
+STATION_NODE = {'station': 'station', 'stop': 'stop', 'wharf': 'wharf'}   # the kind of node that marks each kind of S's entries
+STATIONS_REPORT, META = {}, {}
+PLURAL = {'station': 'stations', 'stop': 'stops', 'wharf': 'wharves'}
+
+
+def timetable_stops(GEO):
+    """{stop id: (lon, lat, location_type, parent)} from the timetable the bake keeps beside its other inputs: Sydney's
+    GEO/misc/gtfs.zip, Melbourne's GEO/misc/ptv-gtfs.zip (a zip of zips, one for each mode). Empty if neither is there."""
+    import csv, io, zipfile
+    out = {}
+    def read(z):
+        if 'stops.txt' not in z.namelist(): return
+        for r in csv.DictReader(io.TextIOWrapper(z.open('stops.txt'), 'utf-8-sig')):
+            try: out[r['stop_id']] = (float(r['stop_lon']), float(r['stop_lat']), r.get('location_type') or '0', r.get('parent_station') or '')
+            except (KeyError, ValueError): pass
+    for f in ('gtfs.zip', 'ptv-gtfs.zip'):
+        path = f'{GEO}/misc/{f}'
+        if not os.path.exists(path): continue
+        with zipfile.ZipFile(path) as z:
+            read(z)
+            for n in z.namelist():
+                if n.endswith('.zip'):
+                    with zipfile.ZipFile(io.BytesIO(z.read(n))) as zz: read(zz)
+    return out
+
+
+def station_nodes(tiles, out, GEO):
+    """city/stations.json, [{"id", "nodes": [keys]}]: for each station, stop group and wharf of
+    shared/movement/<city>/stations.json, the network's nodes people leave it by. They are found from its entrances there,
+    else from its platforms (the timetable's stops for the ids its feeds use, a station's own and its children), else from
+    its place: from each entrance and platform the nearest node of the walking network marked as its kind (a station's
+    entrance, a stop, a wharf), and from its place every such node, within reach (STOP_REACH: 25 m of an entrance, 40 m of
+    a platform, and of a place 60 m for a station or wharf and 25 m for a stop); else the nearest node of any walking link
+    within the same reach. An entry none of whose places has a node within reach is left out. Returns the file's name, or
+    None where there is no such file for the city."""
+    import geo as G_
+    src = STATIONS_IN.format(city=G_.CITY_ID)
+    if not os.path.exists(src): return None
+    entries = json.load(open(src, encoding='utf-8'))['stations']
+    tt = timetable_stops(GEO) if any(not e.get('entrances') for e in entries) else {}
+    rows, rep = place_stations(entries, *walk_nodes(tiles), tt, S.get('LIMIT'))
+    json.dump(rows, open(f'{out}/stations.json', 'w', encoding='utf-8'), separators=(',', ':'), ensure_ascii=False)
+    STATIONS_REPORT.clear(); STATIONS_REPORT.update(rep); META['stations'] = 'stations.json'
+    log('stations', len(rows), 'of', len(entries), rep)
+    return 'stations.json'
+
+
+def walk_nodes(tiles):
+    """Every node of a walking link in {tile: [link]}, once: its key, its point (east, north) and what it is (ptile.NODES).
+    A node is its key and its point together: keys are 31-bit hashes, and a few are shared by nodes far apart."""
+    seen, keys, xy, kind = set(), [], [], []
+    for ls in tiles.values():
+        for L in ls:
+            if not L['walk']: continue
+            for e in (0, 1):
+                p = L['line'][-e]; n = (L['ends'][e], round(p[0] * 16), round(p[2] * 16))
+                if n in seen: continue
+                seen.add(n); keys.append(L['ends'][e]); xy.append((p[0], -p[2])); kind.append(L['nodes'][e])
+    return np.array(keys, dtype=np.int64), np.array(xy, float).reshape(-1, 2), np.array(kind, dtype=object)
+
+
+def place_stations(entries, keys, xy, kind, tt, limit=None):
+    """station_nodes' rows for S's entries, from the walking network's nodes (walk_nodes) and the timetable's stops
+    (timetable_stops), and what was found, for the log and the hand-over."""
+    import geo as G_
+    from scipy.spatial import cKDTree
+    every = cKDTree(xy) if len(xy) else None
+    marked = {k: (cKDTree(xy[kind == k]), np.flatnonzero(kind == k)) for k in ('station', 'stop', 'wharf') if (kind == k).any()}
+    children = collections.defaultdict(list)
+    for i, (_, _, lt, par) in tt.items():
+        if par and lt in ('', '0'): children[par].append(i)
+    def near(tr, ix, p, reach, every_one=False):   # (key, distance) of the nodes of a tree within reach of p, nearest first,
+        js = tr.query_ball_point(p, reach)          # and of two as near, the smaller key: whatever order the nodes came in
+        c = sorted((round(float(np.hypot(*(xy[ix[j]] - p))), 4), int(keys[ix[j]])) for j in js)
+        return [(k, d) for d, k in (c if every_one else c[:1])]
+    def nearest(P, reach, nk, every_marked=False):   # the nearest marked node of kind nk within reach of each point (or all of
+        got = []                                      # them), else the nearest node of any walking link
+        for p in P:
+            m = near(*marked[nk], p, reach, every_marked) if nk in marked else []
+            if m: got += [(k, d, True) for k, d in m]; continue
+            a = near(every, np.arange(len(xy)), p, reach) if every is not None else []
+            got.append((a[0][0], a[0][1], False) if a else None)
+        return got
+    rows, rep, ent_d, left = [], collections.Counter(), [], []
+    for e in entries:
+        nk = STATION_NODE.get(e.get('kind'), 'stop'); found, how = [], None
+        ents = [(x['lon'], x['lat']) for x in e.get('entrances') or []]
+        if ents:
+            g = nearest(np.column_stack(G_.fwd(*np.array(ents).T)), STOP_REACH['entrance'], nk)
+            found = [x for x in g if x]; how = 'entrances'
+            rep['entrances'] += len(g); rep['entrances with a marked node'] += sum(bool(x and x[2]) for x in g)
+            rep["entrances with only a walking link's node"] += sum(bool(x and not x[2]) for x in g)
+            rep['entrances with no node within reach'] += sum(x is None for x in g); ent_d += [x[1] for x in found]
+        if not found:
+            ids = [i for f in e.get('feeds') or [] for i in f.get('ids') or []]
+            pl = [tt[i] for i in ids if i in tt and tt[i][2] in ('', '0')] + [tt[c] for i in ids for c in children.get(i, ())]
+            if pl:
+                found = [x for x in nearest(np.column_stack(G_.fwd(*np.array([q[:2] for q in pl]).T)), STOP_REACH['platform'], nk) if x]
+                how = 'platforms'
+        if not found and e.get('lat') is not None:
+            found = [x for x in nearest(np.column_stack(G_.fwd(np.array([e['lon']]), np.array([e['lat']]))), STOP_REACH[nk], nk, True) if x]
+            how = 'place'
+        if not found:
+            P = np.column_stack(G_.fwd(np.array([e['lon']]), np.array([e['lat']])))[0] if e.get('lat') is not None else None
+            inb = P is not None and (limit is None or limit.contains(shapely.points(*P)))
+            why = 'no walking node within reach' if inb else 'beyond the baked area'
+            rep[f"{PLURAL.get(e.get('kind'))} left out: {why}"] += 1
+            left.append((e['id'], e.get('name'), why, round(float(every.query(P)[0]), 1) if P is not None and every is not None else None)); continue
+        rows.append({'id': e['id'], 'nodes': list(dict.fromkeys(x[0] for x in found))})
+        rep[f"{PLURAL.get(e.get('kind'))} placed by their {how}"] += 1
+        rep[f'nodes from {how}, marked'] += sum(x[2] for x in found); rep[f"nodes from {how}, a walking link's"] += sum(not x[2] for x in found)
+    rep = {k: rep[k] for k in sorted(rep)}
+    if ent_d: rep['an entrance to its node, m (median, 90%, furthest)'] = [round(float(np.percentile(ent_d, q)), 1) for q in (50, 90, 100)]
+    if left: rep['left out (id, name, why, nearest walking node, m)'] = left
+    return rows, rep
+
+
+def _walk_ends(f):   # a p tile's walking links, as much of them as walk_nodes reads
+    return [dict(walk=True, ends=L['ends'], line=[L['line'][0], L['line'][-1]], nodes=L['nodes']) for L in ptile.unpack(f) if L['walk']]
+
+
 def _pack(job):
     out, (tx, ty), links = job
     ptile.pack(f'{out}/p/{tx}_{ty}.bin', tx, ty, links); return (tx, ty)
@@ -1202,6 +1443,7 @@ def bake(B, OUT):
     except Exception as e: log('the State\'s inputs could not be fetched; riding kinds from OpenStreetMap alone:', repr(e)[:200])
     tiles = finish(build())
     done = write_tiles(OUT, tiles)
+    station_nodes(tiles, OUT, S['GEO'])
     log('p tiles', len(done), round(time.time() - t), 's')
     return done
 
@@ -1406,7 +1648,7 @@ def version(OUT, meta):
     import glob, hashlib
     fs = [f for k in 'gfbmltp' for f in glob.glob(f'{OUT}/{k}/*.gz')]
     H = hashlib.sha256()
-    extra = [f for f in ('trees.json',) if os.path.exists(f'{OUT}/{f}')]
+    extra = [f for f in ('trees.json', 'stations.json') if os.path.exists(f'{OUT}/{f}')]
     for f in sorted(fs) + [OUT + '/height.bin.gz', OUT + '/shore.bin.gz', OUT + '/shapes.json', OUT + '/places.json'] + [f'{OUT}/{f}' for f in extra]:
         H.update(open(f, 'rb').read())
     return H.hexdigest()[:10]
@@ -1436,11 +1678,27 @@ if __name__ == '__main__':
             for f in os.listdir(OUT + '/p'): os.remove(f'{OUT}/p/{f}')
         done = write_tiles(OUT, tiles)
         log('wrote', len(done), 'p tiles', dict(net.stats))
+        station_nodes(tiles, OUT, S['GEO'])
         if os.path.exists(OUT + '/meta.json'):
-            m = json.load(open(OUT + '/meta.json')); m['tiles']['p'] = done; m['v'] = version(OUT, m)
+            m = json.load(open(OUT + '/meta.json')); m['tiles']['p'] = done; m.update(META); m['v'] = version(OUT, m)
             json.dump(m, open(OUT + '/meta.json', 'w'), separators=(',', ':'))
-            open(OUT + '/meta.json.gz', 'wb').write(gzip.compress(open(OUT + '/meta.json', 'rb').read(), 9, mtime=0))
+            for f in ['meta.json'] + list(META.values()):
+                open(f'{OUT}/{f}.gz', 'wb').write(gzip.compress(open(f'{OUT}/{f}', 'rb').read(), 9, mtime=0))
             log('meta.json names them; version', m['v'])
+    elif cmd == 'stations':   # CITY_DIR GEO: place the stations again from a baked city's p tiles, without baking the network
+        OUT, GEO = sys.argv[2], sys.argv[3]
+        from multiprocessing import get_context
+        names = sorted(os.listdir(OUT + '/p'))
+        with get_context('fork').Pool(min(16, os.cpu_count() or 4)) as p:
+            parts = p.map(_walk_ends, [f'{OUT}/p/{f}' for f in names], 16)
+        import geo as G_
+        S = {'GEO': GEO, 'LIMIT': shapely.box(*G_.fwd(G_.W, G_.S), *G_.fwd(G_.E, G_.N))}   # the city's bounds
+        if station_nodes({i: ls for i, ls in enumerate(parts)}, OUT, GEO) and os.path.exists(OUT + '/meta.json'):
+            m = json.load(open(OUT + '/meta.json')); m.update(META); m['v'] = version(OUT, m)
+            json.dump(m, open(OUT + '/meta.json', 'w'), separators=(',', ':'))
+            for f in ['meta.json'] + list(META.values()):
+                open(f'{OUT}/{f}.gz', 'wb').write(gzip.compress(open(f'{OUT}/{f}', 'rb').read(), 9, mtime=0))
+            log('meta.json names it; version', m['v'])
     elif cmd == 'inputs':   # GEO: fetch the State's bicycle network, the council areas and Waverley's footpaths
         inputs(sys.argv[2])
     else: sys.exit(__doc__)

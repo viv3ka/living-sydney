@@ -1008,6 +1008,49 @@ Sources note. What has been done toward it, in order:
   on an estimated entity; the city's clock is right across both changes of the clock; the store does not grow. All
   of it went back to Q's session on 8 December, to be mended a finding to a commit. **Nothing is deployed, and the
   first deploy waits for those commits to be checked here under production's limits.**
+  What the reading takes as written, measured here with the heap let run to 6 GB (the adapter's own functions on
+  the archive's local copies, alone in a process): today's cold start, December to the 7th and all of November,
+  1.17 GB of heap and 1.45 GB resident; a cold start on two whole months, 1.96 GB and 2.36 GB; the daily read of one
+  whole month for the lines' places, 1.08 GB and 1.39 GB. The live servers hold 329 MB (Sydney) and 429 MB
+  (Melbourne) resident, each under a heap of 640 MB in a container of 1 GB, on a machine of 2 GB
+  (`docs/MELBOURNE_PLAN.md`). So no limit on that machine would carry it as written. A month of the archive is 39
+  to 43 MB of text; read a row at a time and kept as sums by line and hour, it should need tens of megabytes, which
+  is to be measured when Q's mending comes back, not assumed.
+- **Mended and merged** (Viveka: "fix, then merge"; `e5f8de5`, 8 December, about 2:15 am). Q mended the review's
+  findings a commit to each (`104b816` to `0d8553f`, with its account in `handoff-quality.md`, "The review of 8
+  December"): the archive is read a row at a time and its decompressed size bounded; the replay's standings are kept
+  as soon as they exist, and in memory where there is no store; the newest hour is judged again while its rows come
+  in; a feed that was only late steps up at its first whole hour, and an empty reply is a failed request; nothing is
+  observed without a row for the hour it speaks of; a standing that is stepping up says so; a feed is judged by its
+  share only when ten counters or more sum into the hour, so Casey's channels are judged one by one. On the merged
+  branch typecheck is clean and 383 tests pass for Sydney and 453 for Melbourne. Seen again here, under production's
+  heap (`--max-old-space-size=640`) on the archive's real files, with Q's `tools/movement/quality_cold.ts`: a cold
+  start adds 52 MB of heap at its peak for December and November and 90 MB for October and September, blocks the
+  loop for 31 ms at most and takes one to two seconds; the daily read of a whole month adds 10 MB; the worst case
+  still passes with the heap at 160 MB. And the whole Melbourne server, as it would deploy, started cold under the
+  same limit: 516 MB resident in its first seconds, 235 MB once settled, the count lines impaired and shown as their
+  usual, Casey's two channels counting. (Node 26 here, 22 in production; Docker is not on this Mac.)
+- During that run the City of Melbourne's per-minute pedestrian table was empty (no row at all at 2:16 am; the live
+  site's adapter had been failing since 1:58 am with "newest minute missing"). The mended adapter reads an empty
+  reply as a failed request, so with a cold store it showed no pedestrian counter. That is the City's table, not the
+  mending; but a deploy restarts the server, which would drop the counters the live site still holds from before, so
+  no deploy goes out while that table is empty.
+- A second independent review, of the nine mending commits alone, came back at about 2:45 am: **nothing in them
+  should stop a deploy.** Seven of the eight findings mended and the sixth partly; `CsvRows` equal to `csv()` over
+  20,000 fuzzed files cut at every kind of boundary; `step` unable to oscillate or to count an hour twice; the cold
+  start on node 22, production's, adding 17 MB of heap; Sydney untouched. What it left, sent back to Q for one more
+  round: a feed that was only late still waits three hours where the lost minutes are never filled in, or where the
+  first poll after sees the returning hour part way; an empty reply fails the poll, so an empty table takes the
+  counters off the map instead of leaving them as their usual; a first sight too thin to judge can step a late feed
+  up before the whole hour shows it wrong, for up to an hour, in a case that needs four things at once; a corrupted
+  stored reason throws; and some words. The empty table is not a supposition: the City's per-minute pedestrian table
+  held nothing from about 1:58 to some time before 2:43 am on 8 December, and then 81 counters again.
+- **What a visitor would notice that was not told to Viveka before:** a pedestrian counter that counts nobody in an
+  hour will show its usual and "No count for this hour", since the table has no row for a minute without a count;
+  in the fixture's night that is 13 to 21 of 99 counters between 1 and 3 am. On the live site today such a counter
+  is simply absent (81 of about 100 at 2:43 am).
+- **The deploy waits for Viveka's word**: she said to fix and to merge, and after a deploy that would have failed,
+  the next one is hers to release.
 
 ### After wave 1
 

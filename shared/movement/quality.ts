@@ -44,12 +44,24 @@ export const RULE = {
   up: 0.4,
   /** A feed hour whose usual adds to fewer people than this says nothing either way. */
   feedUsual: 100,
+  /** Nor does a feed hour summing fewer counters than this: the share of a few is a counter's share, and a counter is never
+   *  judged by its share. Feeds of k of the City's pedestrian counters, chosen at random, every one of them counting, fell
+   *  under `low` by chance in 0.33% of hours at k = 2, 0.066% at 3, 0.0057% at 10 and 0.0017% at 20. Casey's street
+   *  channels (2 to 9 at a time), judged by their share, stepped down 32 times in 19 weeks, 26 of them between midnight and
+   *  7 am, and every failing hour had a channel counting nobody, which the counter rule judges channel by channel. */
+  feedCounters: 10,
   /** Hours that qualify, one after another, before a counter or a feed steps up. The fall's whole hours came one at a time.
    *  Of 1,034 times a pedestrian counter counted again within a day of a silence and then fell silent again, 110 counted for
    *  under three hours: three keeps those down without holding back the many that count half the day between nightly gaps. */
   run: 3,
+  /** Hours that qualify before a feed down only because nothing new came (stale) steps up: lateness is not a fault in the
+   *  counts, so its first whole hour is enough. The archives hold what was published, not when, so how often each portal ran
+   *  late they cannot tell; the only whole-feed gap longer than an hour in them is the count lines' 33 hours of February
+   *  2026, never filled. */
+  afterLate: 1,
 } as const;
-export type Rule = typeof RULE;
+/** The rule's numbers as a type, any of them changeable (a test may judge a fixture of a few lines as the feed they stand for). */
+export type Rule = { [K in keyof typeof RULE]: number };
 
 /** What was seen, in numbers; `whyWords` says it in words. */
 export type Reason =
@@ -62,17 +74,20 @@ export type Reason =
   | { code: 'stuck'; since: number; value: number; hours: number }
   /** a feed whose hour starting `at` held `share` of its usual */
   | { code: 'low'; at: number; share: number }
+  /** a feed down already whose newest hour, starting `at`, held `share` of its usual: more than `low`, less than `up` */
+  | { code: 'short'; at: number; share: number }
   /** a feed that reported nothing in the hour starting `at` (a feed of vehicles that reports no fullness) */
   | { code: 'none'; at: number }
   /** a feed with nothing newer than `since` */
   | { code: 'stale'; since?: number };
 
 /** What one hour says. `fails` steps a counted counter down; `qualifies` counts toward the run that steps it up; `short` (an
- *  hour of a feed between the two thresholds) does neither but breaks the run; `holds` (an hour too quiet to tell) leaves
- *  everything as it was. */
+ *  hour of a feed between the two thresholds, holding `share` of its usual) does neither but breaks the run; `holds` (an hour
+ *  too quiet to tell) leaves everything as it was. */
 export type Verdict =
   | { at: number; says: 'fails'; state: 'impaired' | 'missing'; since: number; reason: Reason }
-  | { at: number; says: 'qualifies' | 'short' | 'holds' };
+  | { at: number; says: 'short'; share?: number }
+  | { at: number; says: 'qualifies' | 'holds' };
 
 /** A counter's or a feed's standing between hours: what is kept between runs, and survives a restart. */
 export interface Standing {
@@ -85,26 +100,61 @@ export interface Standing {
   run: number;
   /** the start of the newest hour judged, so that an hour judged again is not counted twice */
   at?: number;
+  /** down only because nothing new came: it steps up at its first whole hour (`RULE.afterLate`), not after a run */
+  late?: true;
+  /** the start of the first hour of the run that is stepping it up, while `run` is above 0: since when it has counted again */
+  back?: number;
+  /** what the newest hour was judged, and the standing before it: the hour judged again while its rows still come in is
+   *  judged afresh from that standing when it is judged better, so that a row landing late is not lost */
+  was?: { says: Verdict['says']; from?: Omit<Standing, 'was'> };
 }
 
-/** One step: the standing after the hour `v`. A counter or feed first seen is counted unless its first hour fails. */
-export function step(prev: Standing | undefined, v: Verdict, rule: Pick<Rule, 'run'> = RULE): Standing {
+/** How good a verdict is, for an hour judged again: more rows can only better it. */
+const RANK: Record<Verdict['says'], number> = { fails: 0, short: 1, holds: 2, qualifies: 3 };
+
+/**
+ * One step: the standing after the hour `v`. A counter or feed first seen is counted unless its first hour fails. The newest
+ * hour judged again (a poll that comes back before the next hour, its late rows landed) is judged afresh from the standing
+ * before it when the new verdict is as good or better, and left as it was when worse: rows only come in, so the later look
+ * is the fuller one, and a portal's partial hour never stands against its whole one.
+ */
+export function step(prev: Standing | undefined, v: Verdict, rule: Pick<Rule, 'run' | 'afterLate'> = RULE): Standing {
+  if (prev?.was && prev.at === v.at) return RANK[v.says] < RANK[prev.was.says] ? prev : once(prev.was.from, v, rule);
+  return once(prev, v, rule);
+}
+function once(prev: Standing | undefined, v: Verdict, rule: Pick<Rule, 'run' | 'afterLate'>): Standing {
+  const s = stepOnce(prev, v, rule);
+  if (s === prev) return prev;
+  // an older hour that fails steps down, and the newest can no longer be judged again
+  if (prev?.at != null && v.at < prev.at) { const { was: _, ...rest } = s; return rest; }
+  const from = prev && (({ was: _, ...rest }) => rest)(prev);
+  return { ...s, was: { says: v.says, ...(from ? { from } : {}) } };
+}
+function stepOnce(prev: Standing | undefined, v: Verdict, rule: Pick<Rule, 'run' | 'afterLate'>): Standing {
   const at = Math.max(prev?.at ?? -Infinity, v.at);
+  const base = prev && (({ was: _, ...rest }) => rest)(prev);
   if (v.says === 'fails') {
+    // only late while every hour that failed since it stepped down failed for want of anything new
+    const late = v.reason.code === 'stale' && (!base || base.state === 'counted' || base.late) ? { late: true as const } : {};
     // a failing hour steps down at once, even one judged before; down already, it keeps the time it stepped down
-    if (!prev || prev.state === 'counted') return { state: v.state, since: v.since, reason: v.reason, run: 0, at };
-    return { ...prev, state: v.state, reason: v.reason, run: 0, at };
+    if (!base || base.state === 'counted') return { state: v.state, since: v.since, reason: v.reason, run: 0, at, ...late };
+    const { late: _, back: __, ...rest } = base;
+    return { ...rest, state: v.state, reason: v.reason, run: 0, at, ...late };
   }
-  if (!prev) return { state: 'counted', run: 0, at };
-  if (prev.at != null && v.at <= prev.at) return prev;
-  if (prev.state === 'counted' || v.says === 'holds') return { ...prev, at };
-  if (v.says === 'short') return { ...prev, run: 0, at };
-  const run = prev.run + 1;
-  return run >= rule.run ? { state: 'counted', run: 0, at } : { ...prev, run, at };
+  if (!base) return { state: 'counted', run: 0, at };
+  if (base.at != null && v.at <= base.at) return prev!;
+  if (base.state === 'counted') return { ...base, at };
+  // a feed down only for want of anything new, whose hours come again too quiet to tell: nothing says its counts are wrong
+  if (v.says === 'holds') return base.late ? { state: 'counted', run: 0, at } : { ...base, at };
+  const { back, ...rest } = base;
+  // an hour that falls short breaks the run, and is the newest word on the feed: its share, impaired (counts came, too few)
+  if (v.says === 'short') return { ...rest, run: 0, at, ...(v.share != null ? { state: 'impaired' as const, reason: { code: 'short' as const, at: v.at, share: v.share } } : {}) };
+  const run = base.run + 1;
+  return run >= (base.late ? rule.afterLate : rule.run) ? { state: 'counted', run: 0, at } : { ...rest, run, at, back: back ?? v.at };
 }
 
 /** Every verdict in turn, oldest first. */
-export const replay = (verdicts: Iterable<Verdict>, from?: Standing, rule: Pick<Rule, 'run'> = RULE) => {
+export const replay = (verdicts: Iterable<Verdict>, from?: Standing, rule: Pick<Rule, 'run' | 'afterLate'> = RULE) => {
   let s = from;
   for (const v of verdicts) s = step(s, v, rule);
   return s;
@@ -161,18 +211,18 @@ export function quietHours(lastCount: number | undefined, at: number, usual: (t:
 
 // ---- a feed -------------------------------------------------------------------------------------------------------------
 
-/** One hour of a feed: what all its counters counted that have a usual, and their usual summed. For a feed of vehicles that
- *  report fullness, `counted` is the vehicles reporting and `usual` the number that usually do. */
-export interface FeedHour { at: number; counted: number; usual: number }
+/** One hour of a feed: what all its counters counted that have a usual, their usual summed, and how many they are (`n`). For a
+ *  feed of vehicles that report fullness, `counted` is the vehicles reporting and `usual` the number that usually do. */
+export interface FeedHour { at: number; counted: number; usual: number; n?: number }
 
 /** Fails when the hour holds less than `rule.low` of the usual (missing when it holds nothing), qualifies at `rule.up` or
- *  more, falls short between, and holds when the usual is too small to tell. */
-export function judgeFeed(h: FeedHour, rule: Pick<Rule, 'low' | 'up' | 'feedUsual'> = RULE): Verdict {
-  if (!(h.usual >= rule.feedUsual)) return { at: h.at, says: 'holds' };
+ *  more, falls short between, and holds when the usual is too small to tell, or the counters too few. */
+export function judgeFeed(h: FeedHour, rule: Pick<Rule, 'low' | 'up' | 'feedUsual' | 'feedCounters'> = RULE): Verdict {
+  if (!(h.usual >= rule.feedUsual) || (h.n != null && h.n < rule.feedCounters)) return { at: h.at, says: 'holds' };
   const share = h.counted / h.usual;
   if (share <= 0) return { at: h.at, says: 'fails', state: 'missing', since: h.at, reason: { code: 'none', at: h.at } };
   if (share < rule.low) return { at: h.at, says: 'fails', state: 'impaired', since: h.at, reason: { code: 'low', at: h.at, share } };
-  return { at: h.at, says: share >= rule.up ? 'qualifies' : 'short' };
+  return share >= rule.up ? { at: h.at, says: 'qualifies' } : { at: h.at, says: 'short', share };
 }
 
 /** A feed with nothing newer than `since` when the hour starting `at` should have come: missing from `since`. */
@@ -209,20 +259,34 @@ export function whyWords(r: Reason, now?: number, unit = 'count'): string {
     case 'silent': return `no count since ${r.atLeast ? 'at least ' : ''}${when(r.since, now)}${passed(r, now)}`;
     case 'nobody': return `only zeros since ${r.atLeast ? 'at least ' : ''}${when(r.since, now)}${passed(r, now)}`;
     case 'stuck': return `${r.value.toLocaleString('en-AU')} counted in each of ${r.hours} hours since ${when(r.since, now)}`;
-    case 'low': return `the hour from ${when(r.at, now)} held ${pct(r.share)} of the usual ${unit}`;
+    case 'low': case 'short': return `the hour from ${when(r.at, now)} held ${pct(r.share)} of the usual ${unit}`;
     case 'none': return `the hour from ${when(r.at, now)} held nothing`;
     case 'stale': return r.since != null ? `nothing since ${when(r.since, now)}` : 'nothing new';
   }
 }
 
-/** The standing as one sentence: "Impaired since 2 pm on 18 November 2026: the hour from 7 pm held 8% of the usual count."
- *  Empty for a counted standing. */
-export function standingWords(s: Standing | undefined, now?: number, unit?: string): string {
+/**
+ * The standing as one sentence, or, given `subject` (a feed's name, plural), as a sentence about it. Down:
+ * "Impaired since 2 pm on 18 November 2026: the hour from 7 pm held 8% of the usual count." / "The City of Melbourne's count
+ * lines have been impaired since 2 pm on 18 November: …". Stepping up again, a run of hours qualifying: "Missing from 11 am;
+ * counting again since 9 pm." / "The City of Melbourne's count lines were impaired from 2 pm on 18 November and have been
+ * recovering since 10 am." Empty for a counted standing.
+ */
+export function standingWords(s: Standing | undefined, now?: number, unit?: string, subject?: string): string {
   if (!s || s.state === 'counted' || !s.reason) return '';
   const word = s.state === 'missing' ? 'Missing' : 'Impaired', r = s.reason;
+  if (s.run > 0 && s.back != null && s.since != null) {
+    // a feed's share recovers; a counter, or a feed that was missing, counts again
+    const again = r.code === 'low' || r.code === 'short' || r.code === 'none' ? 'recovering' : 'counting again';
+    return subject
+      ? `${subject} were ${word.toLowerCase()} from ${when(s.since, now)} and have been ${again} since ${when(s.back, now)}.`
+      : `${word} from ${when(s.since, now)}; ${again} since ${when(s.back, now)}.`;
+  }
   // a silence, a stuck count or a stale feed says since when itself
   const told = (r.code === 'silent' || r.code === 'nobody' || r.code === 'stuck' || r.code === 'stale') && r.since === s.since;
-  return `${word}${!told && s.since != null ? ` since ${when(s.since, now)}` : ''}: ${whyWords(r, now, unit)}.`;
+  const since = !told && s.since != null ? ` since ${when(s.since, now)}` : '';
+  if (!subject) return `${word}${since}: ${whyWords(r, now, unit)}.`;
+  return `${subject} ${since ? 'have been' : 'are'} ${word.toLowerCase()}${since}: ${whyWords(r, now, unit)}.`;
 }
 
 // ---- on an entity, and for the present hour (L) -------------------------------------------------------------------------

@@ -63,7 +63,12 @@ Terrarium is optional there, so Sydney bakes without Boston's 3D model, LiDAR an
    are equal and their end vertices are the same point in all three coordinates; the bake snaps every node to one point. An
    id is unique within its tile, and stays from bake to bake while OpenStreetMap's way does. `shared/movement/ptile.ts` reads
    the tile on the page. Until the model's weeks are baked, every link carries a placeholder week (basis representative,
-   source 0) from `paths.DEFAULT_WEEK`, by kind and the land use around it.
+   source 0) from `paths.DEFAULT_WEEK`, by kind and the land use around it. A pedestrian street or square mapped as an area
+   as well as a way has the area's width across it, and runs down its middle where nothing else is mapped across it.
+
+   Beside the tiles, `stations.json` (named in `meta.json` as `stations`) gives each station, stop group and wharf of
+   `shared/movement/<id>/stations.json` that the bake can place the keys of the nodes people leave it by: `[{ "id", "nodes" }]`,
+   found from its entrances, else its platforms in the timetable, else its place (`paths.station_nodes`).
 
    A tree is four int16 in section `t`: east, ground and south in sixteenths of a metre, height in tenths. Three optional sections
    beside it say, tree by tree, what it is and how that is known (`tools/bake/tree_hook.py`): `k` (u16) its taxon, an index into the
