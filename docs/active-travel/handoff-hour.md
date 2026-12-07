@@ -122,6 +122,7 @@ All of it is in `server/src/movement/`, pure where it can be.
   - Both take `--stations <file>` to read another stations.json in place of this branch's
     (`git show <branch>:shared/movement/sydney/stations.json > <file>`).
   - `field_day.ts`: the counters' field on a recorded day of the City of Melbourne's counts.
+  - `hour_cost.ts`: the reading's cost under production's limits (see "8 December 2026: under production's limits").
   - `hour_fixtures.ts`: cuts the fixtures.
   - `holidays_json.py`: the holidays files.
   - `weather_normal.ts`: the weather's yearly divisors from a download (see "Still owed").
@@ -358,4 +359,106 @@ the 40-arrival rule and the first few dozen reports on a thin cell. The median b
 
 `npm run typecheck`, `npm test` (385 passed) and `CITY=melbourne npm test` (434 passed) are clean. Melbourne has no lines
 in `fullness`, so none of this reaches it.
+
+## 8 December 2026: under production's limits
+
+The rule (docs/ACTIVE_TRAVEL_PLAN.md, "Production is smaller than this Mac"): node 22,
+`NODE_OPTIONS=--max-old-space-size=640`, a container of 1 GB, a watchdog that kills a server blocked for 60 s.
+
+**How it was measured.** `tools/movement/hour_cost.ts` ran under node 22.23.1 (`/opt/homebrew/opt/node@22/bin/node
+--max-old-space-size=640 --expose-gc --import tsx`). V8 reported a heap limit of 688 MB.
+- It loads the tables as the server does (`loadTables`: Sydney's `stations.json` 1.8 MB, Melbourne's 2 MB, with
+  parameters, holidays, school days).
+- It builds `PresentHour` and streams a recorded peak hour into a store one frame at a time, as the server's store holds
+  it. The frames are the 8 am and 5 pm hours of 7 December, every 15 s: Sydney 2,800 to 3,500 entities, Melbourne about
+  1,900. Melbourne's store also held the 99 City of Melbourne counters of a recorded hour (counted, with counts.json's
+  usual), so the counters' field ran every tick.
+- It ticks once a frame, as the 15 s timer does. Sydney ran twice: on the recording as it is, and with made-up
+  occupancy on its buses, Metro and light rail (`--occupancy`, since the history keeps none), so the fullness path and
+  the vehicles' field ran too.
+- The history's kv and observations were a stand-in that serialises as `core/db.ts` does. better-sqlite3 in this worktree
+  is built for this Mac's node 26 and does not load in 22, and I did not rebuild it.
+- The 640 MB cap applied to the whole process, the tool's streaming included.
+- A history recording is one 67 MB JSON array, so it is first split a frame a line, without the cap
+  (`hour_cost.ts --split`). The snapshots of 8 December are already a frame a line.
+
+| | Sydney 8 am | Sydney 5 pm | Sydney 8 am, made-up occupancy | Melbourne 8 am, with counters | Melbourne 5 pm, with counters |
+|---|---|---|---|---|---|
+| Tables loaded (once, at start) | 13 ms, 5.3 MB retained | 14 ms, 5.3 MB | 14 ms, 5.3 MB | 16 ms, 4.6 MB | 16 ms, 4.6 MB |
+| `PresentHour` built | 1.6 ms, 0.8 MB | 1.6 ms, 0.8 MB | 1.5 ms, 0.8 MB | 3.1 ms, 2.1 MB | 3.2 ms, 2.1 MB |
+| A tick: median, 95th percentile | 4.8, 9.4 ms | 4.6, 9.1 ms | 10.2, 14.7 ms | 6.6, 13.7 ms | 6.6, 15.2 ms |
+| Longest tick (the first) | 179 ms | 178 ms | 184 ms | 161 ms | 160 ms |
+| Longest tick after the first (a second run) | 13.5 ms | 14.9 ms | 19.8 ms | 22.5 ms | 26.3 ms |
+| Heap used, the most seen after a tick (whole process, garbage included) | 143 MB | 126 MB | 146 MB | 104 MB | 105 MB |
+| Retained after the hour (whole process, after a full collection) | 18.3 MB | 17.8 MB | 20.0 MB | 18.4 MB | 18.2 MB |
+| What the hour's running added to the tables and `PresentHour` | 2.6 MB | 2.5 MB | 4.0 MB | 3.1 MB | 3.1 MB |
+| The reading written to the history's env table | 35 KB a minute | 36 KB | 62 KB | 49 KB | 49 KB |
+
+**How often, and what it loops over.**
+- The reading runs every 15 s (`main.ts`, line 57).
+- Each tick goes over every entity in the store twice: once to pick out the vehicles, once in `forField`. That is
+  2,000 to 3,500 entities, and it is within the 5 to 15 ms above.
+- It reads no file after start. The tables are read once by `loadTables` (13 to 16 ms).
+- Every five minutes it writes the usual fullness the live reports have touched, and the rain of the last two hours, to
+  the history's kv. After an hour with occupancy that was 49 KB.
+
+**The longest stretch that blocks the event loop** is the first tick, 160 to 184 ms.
+- Of that, 142 to 147 ms is `darkShares`: how often each clock hour is dark, from the sun on every day of the year. It
+  is made at start and again once a year.
+- After the first tick, the 95th percentile was at most 15.5 ms and the longest tick 13.5 to 26.3 ms.
+- At its worst the usual fullness has every cell touched (all 23,450 of Sydney's, after weeks of live reports on every
+  line):
+  - its kv is 2.2 MB, serialised in 11 to 13 ms every five minutes and read back at start in 15 to 16 ms;
+  - it holds 8.2 MB more heap.
+- Nothing comes near the 60 s watchdog, and nothing comes near 640 MB: the reading's own retained heap is about 6 to 7 MB
+  over the server's, and 15 MB with a full book.
+
+**What the measure found that is not the reading's heap: the history's env table.**
+- `core/db.ts` `writeEvents` runs once a minute. It inserts every env reading under (key, t), and `prune` keeps them
+  `EVENT_DAYS`, 30 days.
+- The reading's `t` changes every tick, so a row of it is kept every minute: 35 to 62 KB, of which 64 to 99% is pulses.
+- That is 49 to 87 MB a day, and 1.5 to 2.6 GB over the 30 days the table keeps, for each city's server.
+- I have not changed it, since `core/` is not mine. Ways to cut it, for the orchestrating session to choose:
+  - leave the reading's pulses out of the row written to history (about 1% to 36% of the bytes remain);
+  - write `movement` to history less often than the other env readings;
+  - prune `movement`'s rows after 48 hours, as the frames are.
+- The same 35 to 62 KB also goes to every page every 15 s, uncompressed (see "The reading's size" above).
+
+To run it again:
+```bash
+CITY=sydney npx tsx tools/movement/hour_cost.ts --split <history.json.gz> <frames.jsonl.gz>
+```
+```bash
+CITY=sydney /opt/homebrew/opt/node@22/bin/node --max-old-space-size=640 --expose-gc --import tsx tools/movement/hour_cost.ts <frames.jsonl.gz> --occupancy --fill-book
+```
+For Melbourne, add `--counters tests/fixtures/hour/com-pedestrian-hourly-2026-09-25.csv --date 2026-09-25 --hour 9`.
+
+## 8 December 2026: what the reading takes from the counters' judgement
+
+The review found faults in the counters' judgement (`shared/movement/quality.ts` and the Melbourne count adapters), and they
+are being mended in workstream Q. Which counters have trust, and when, will change. The reading is built so that it
+follows the change without a change of its own:
+
+- **It reads `forField` and nothing else of the judgement.**
+  - From `counters` it takes each counter's `trust`, `count`, `usual`, `mode`, `source` and place.
+  - From `down` it takes each feed's `id`, `name`, `state` and `since`.
+  - It holds no copy of the rule. Its own additions are:
+    - the trust lost with the age of a report (`ageTrust`: full for two hours, then halving each hour);
+    - a counter with no usual left out of the field;
+    - a usual of 20 or more for the counters' sentence.
+- **A silent count line with no usual**, which the review found published as observed zeros, never reaches the field or
+  the sentences, since both need a usual.
+- **A standing's words.** The reading stopped using Q's words for a feed that is down (`why`, from `standingWords`) on
+  8 December, under the site's words, so words that outlast their truth do not reach it. It says the state and since when
+  in its own words.
+- **The tests rest on no hour at which a standing steps.**
+  - They give the standing directly: `quality({ state: 'counted', run: 0 }, …)`, or `{ state: 'impaired', run: 3,
+    since }`.
+  - The test of a feed that has stepped down now asks `forField` which counters keep trust, and expects a field exactly
+    when some do.
+  - `tests/hour.test.ts`, `tools/movement/field_day.ts` and `tools/movement/hour_cost.ts` call `quality()` from
+    `server/src/adapters/roads/_quality.ts` to make counter entities. If its signature changes, those calls change with
+    it.
+- When the mended judgement is merged, I will run `field_day.ts` on Grand Final Friday, Cup day and the Tuesday again,
+  and set the field's agreement with the counters beside the 81 to 98% above.
 

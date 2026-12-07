@@ -12,6 +12,7 @@ import { parameters } from '../shared/movement/parameters.ts';
 import { ratioOf, trustOf, type CountsFile, type Fullness, type MovementReading } from '../shared/movement/shapes.ts';
 import { validateReading } from '../shared/movement/validate.ts';
 import { quality } from '../server/src/adapters/roads/_quality.ts';
+import { forField } from '../shared/movement/quality.ts';
 import { PEDESTRIANS } from '../server/src/adapters/roads/melbourne-sensors.ts';
 import type { FrameRow } from '../server/src/core/db.ts';
 import { Store } from '../server/src/core/store.ts';
@@ -281,12 +282,14 @@ describe.runIf(CITY.id === 'melbourne' && tables)('the reading in Melbourne: the
     expect(said.certainty).toBe('observed'); expect(said.text).toMatch(/^\d+ pedestrian counters counted [\d,]+ people in the last hour, \d+% more than the usual [\d,]+ for a Sunday or holiday\.$/);
     plain(r, store);
   });
-  it('leaves out a feed that has stepped down, and names it with since when', () => {
+  it('takes only the counters forField trusts, and names a feed that has stepped down with since when', () => {
+    // the standing is given, not judged from hours; which counters keep trust while their feed is down is quality.ts's to say
+    // (workstream Q, whose judgement is being mended), so the test asks forField rather than holding a copy of its rule
     const since = Date.UTC(2026, 10, 18, 3), { store, hour } = present(), now = at('2026-11-25', 10.25, MEL.timeZone);
     store.setEntities(PEDESTRIANS.id, 'all', counters(9, now, { st: { state: 'impaired', run: 3, since } }));
-    const r = hour.tick(now)!;
-    expect(r.field.walk).toBeUndefined();
-    expect(r.walk.why).toBe("the City of Melbourne's pedestrian counters impaired since 2 pm on 18 November, shown as a usual weekday");
+    const r = hour.tick(now)!, trusted = forField(store.entities.values()).counters.filter((c) => c.trust && c.count !== null && c.usual !== null);
+    expect(!!r.field.walk).toBe(trusted.length > 0);
+    expect(r.walk.why).toMatch(/(?:^|; )the City of Melbourne's pedestrian counters impaired since 2 pm on 18 November, shown as a usual weekday$/);
     expect(store.observations.get(`movement:down:${PEDESTRIANS.id}`)!.text).toBe("The City of Melbourne's pedestrian counters impaired since 2 pm on 18 November; shown as a usual weekday.");
     plain(r, store);
   });
