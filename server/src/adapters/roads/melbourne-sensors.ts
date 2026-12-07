@@ -86,7 +86,7 @@ function pedestrian(l: any, quarter: Map<number, Tally>, hour: Map<number, Tally
 }
 
 /** The pedestrian counters as a feed. */
-export const PEDESTRIANS = { id: 'com-pedestrian-past-hour', name: "The City of Melbourne's pedestrian counters", rest: 'Each counter shows its usual for the hour, not a count, until three hours running hold at least 40% of the usual.' };
+export const PEDESTRIANS = { id: 'com-pedestrian-past-hour', name: "The City of Melbourne's pedestrian counters", rest: 'Each counter shows its usual for the hour until three hours running reach 40% of it.' };
 
 /**
  * Judge the newest clock hour `h` of every pedestrian counter, and of them all as a feed, step the standings in `k`, and give

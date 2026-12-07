@@ -37,7 +37,7 @@
     "rateLimit": "not published; polled gently",
     "updateFrequency": "2 min",
     "observedLatency": null,
-    "license": "own computation",
+    "license": "computed here",
     "class": "scheduled",
     "status": "integrated",
     "tested": {
@@ -527,7 +527,7 @@
     "rateLimit": "none stated (WFS; use count and paging)",
     "updateFrequency": "periodic snapshots (vers_date 18/10/2024 on the records read)",
     "observedLatency": "0.9 s; records decades old to the snapshot date",
-    "license": "CC BY 3.0 AU per the data.gov.au listings of the VBA datasets (DataVic’s own page not read)",
+    "license": "CC BY 3.0 AU per the data.gov.au listings of the VBA datasets (DataVic’s page not read)",
     "class": "historical",
     "status": "verified",
     "tested": {
@@ -766,7 +766,7 @@
       "at": "2026-12-07",
       "result": "Without a token the API answers HTTP 500 with 'Invalid OAuth 2.0 Access Token'; the documentation and terms pages HTTP 200 and read"
     },
-    "limitations": "A token needs an account. Its use here would be counting people in images to estimate volume (as Chen et al. 2020 did with other imagery), which is a project of its own, biased to the hours and streets someone photographed, and raises privacy questions.",
+    "limitations": "A token needs an account. Its use here would be counting people in images to estimate volume (as Chen et al. 2020 did with other imagery), which is a separate project, biased to the hours and streets someone photographed, and raises privacy questions.",
     "replaces": [],
     "match": "new",
     "adapterWork": "none planned"

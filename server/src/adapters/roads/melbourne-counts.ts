@@ -150,7 +150,7 @@ export function countLines(input: CountLinesInput): Entity[] {
 }
 
 /** The count lines as a feed, for the Sources panel and the reading. */
-export const LINES = { id: 'com-transport-activity-counts', name: "The City of Melbourne's count lines", rest: 'Each line shows its usual for the hour, not a count, until three hours running hold at least 40% of the usual.' };
+export const LINES = { id: 'com-transport-activity-counts', name: "The City of Melbourne's count lines", rest: 'Each line shows its usual for the hour until three hours running reach 40% of it.' };
 
 /** A line's hour for the judgement: the people it counted in the modes it has a usual for, against that usual. A road line
  *  with a usual for riding only is judged by its riders: cyclists counted 44 an hour five hours running on La Trobe Street
@@ -317,7 +317,7 @@ function caseyEntity(r: any, t: number, now: number, usual?: Map<string, { mean:
 }
 
 /** Casey's street counters as a feed. */
-export const CASEY_FEED = { id: 'casey-pedestrian-hourly', name: "The City of Casey's street counters", rest: 'Each counter shows its usual for the hour, not a count, until three hours running hold at least 40% of the usual.' };
+export const CASEY_FEED = { id: 'casey-pedestrian-hourly', name: "The City of Casey's street counters", rest: 'Each counter shows its usual for the hour until three hours running reach 40% of it.' };
 
 /**
  * Judge Casey's street channels on the newest hour `hour` (its start), from their rows over the hours asked for (`rows`, every

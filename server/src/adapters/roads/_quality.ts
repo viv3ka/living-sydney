@@ -89,17 +89,19 @@ export function quality(shown: Standing, feed: { id: string; name: string; st?: 
 /**
  * The entity a counter becomes while it is not counted: the same id, place and label, its basis `estimated`, and in place of
  * its counts the usual for the hour from the counts table, named as the usual, with why and since when. Nothing on it reads
- * as a count. `usual` is [name, value] pairs; a counter with no usual for the hour keeps its place with the words alone.
+ * as a count, and its words need not say so: the readings are named "Usual" and the basis is estimated. `usual` is [name, value] pairs; a counter with no usual for the hour keeps its place with the words alone.
  */
 export function usualEntity(base: Entity, usual: [string, number | undefined][], q: CounterQuality, whose: string): Entity {
-  const why = q.feed.state !== 'counted' ? `${whose}: ${q.feed.why}` : q.why ?? '';
+  // "The City of Melbourne's count lines have been impaired since 2 pm on 18 November: the hour from 7 pm held 9% of the usual count."
+  const fw = q.feed.why ?? '', verb = / since /.test(fw.split(':')[0]) ? 'have been' : 'are';
+  const why = q.feed.state !== 'counted' && fw ? `${whose} ${verb} ${fw[0].toLowerCase()}${fw.slice(1)}` : q.why ?? '';
   const known = usual.filter(([, v]) => v != null);
   return {
     ...base, basis: 'estimated',
     props: {
       readings: readings(known.map(([name, value]) => [name, value, 'people'])),
       ...(base.props.on ? { on: base.props.on } : {}),
-      status: `Not a count: ${known.length ? "the usual for this hour, the past year's mean" : 'no usual is known for this hour'}. ${why}`.trim(),
+      status: `${known.length ? "The usual for this hour, the past year's mean" : 'The usual for this hour is unknown'}. ${why}`.trim(),
       quality: q,
       attribution: base.props.attribution,
     },

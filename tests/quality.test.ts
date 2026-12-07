@@ -103,7 +103,7 @@ describe('a feed', () => {
     expect(judgeFeed({ at: T0, counted: 400, usual: 1000 }).says).toBe('qualifies');
     expect(judgeFeed({ at: T0, counted: 0, usual: 99 }).says).toBe('holds');
   });
-  it('is missing when it has nothing newer than it should', () => {
+  it('is missing when it has nothing since it should', () => {
     expect(staleFeed(T0, T0 - 2 * H)).toEqual({ at: T0, says: 'fails', state: 'missing', since: T0 - 2 * H, reason: { code: 'stale', since: T0 - 2 * H } });
     expect(staleFeed(T0)).toMatchObject({ since: T0, reason: { code: 'stale' } });
   });
@@ -117,23 +117,23 @@ describe('in words', () => {
     expect(when(fall + 30 * 60e3, fall + H)).toBe('2:30 pm');
   });
   it('says why for each reason', () => {
-    expect(whyWords({ code: 'silent', since: fall, expected: 1234, atLeast: true })).toBe('no count since at least 2 pm on 18 November 2026, when about 1,234 people would usually have passed');
-    expect(whyWords({ code: 'nobody', since: fall, expected: 120 })).toBe('it has counted nobody since 2 pm on 18 November 2026, when about 120 people would usually have passed');
-    expect(whyWords({ code: 'stuck', since: fall, value: 44, hours: 5 })).toBe('it counted 44 in each of 5 hours running since 2 pm on 18 November 2026');
-    expect(whyWords({ code: 'low', at: fall, share: 0.089 })).toBe('the hour from 2 pm on 18 November 2026 held 9% of the usual count, too little to be true');
+    expect(whyWords({ code: 'silent', since: fall, expected: 1234, atLeast: true })).toBe('no count since at least 2 pm on 18 November 2026, a span that usually sees about 1,234 people');
+    expect(whyWords({ code: 'nobody', since: fall, expected: 120 })).toBe('only zeros since 2 pm on 18 November 2026, a span that usually sees about 120 people');
+    expect(whyWords({ code: 'stuck', since: fall, value: 44, hours: 5 })).toBe('44 counted in each of 5 hours since 2 pm on 18 November 2026');
+    expect(whyWords({ code: 'low', at: fall, share: 0.089 })).toBe('the hour from 2 pm on 18 November 2026 held 9% of the usual count');
     expect(whyWords({ code: 'none', at: fall })).toBe('the hour from 2 pm on 18 November 2026 held nothing');
-    expect(whyWords({ code: 'stale', since: fall })).toBe('nothing newer than 2 pm on 18 November 2026');
+    expect(whyWords({ code: 'stale', since: fall })).toBe('nothing since 2 pm on 18 November 2026');
   });
   it('says how many would usually have passed only within a day of a silence beginning', () => {
     const r = { code: 'silent' as const, since: fall, expected: 222263 };
-    expect(whyWords(r, fall + 23 * H)).toBe('no count since 2 pm on 18 November, when about 222,263 people would usually have passed');
+    expect(whyWords(r, fall + 23 * H)).toBe('no count since 2 pm on 18 November, a span that usually sees about 222,263 people');
     expect(whyWords(r, fall + 25 * H)).toBe('no count since 2 pm on 18 November');
   });
   it('says since when once', () => {
     expect(standingWords({ state: 'missing', since: fall, run: 0, reason: { code: 'silent', since: fall, expected: 300 } }, fall + 2 * H))
-      .toBe('Missing: no count since 2 pm, when about 300 people would usually have passed.');
+      .toBe('Missing: no count since 2 pm, a span that usually sees about 300 people.');
     expect(standingWords({ state: 'impaired', since: fall, run: 0, reason: { code: 'low', at: fall + 5 * H, share: 0.077 } }, fall + 24 * H))
-      .toBe('Impaired since 2 pm on 18 November: the hour from 7 pm on 18 November held 8% of the usual count, too little to be true.');
+      .toBe('Impaired since 2 pm on 18 November: the hour from 7 pm on 18 November held 8% of the usual count.');
     expect(standingWords({ state: 'counted', run: 0 })).toBe('');
   });
 });
@@ -153,7 +153,7 @@ describe('kept between runs', () => {
   it('words the Sources panel only while the feed is down', () => {
     expect(feedNote(undefined, T0, LINES.rest)).toBeUndefined();
     expect(feedNote({ state: 'counted', run: 0 }, T0, LINES.rest)).toBeUndefined();
-    expect(feedNote(step(undefined, staleFeed(T0, T0)), T0 + H, LINES.rest)).toBe(`Missing since 11 am: nothing newer than 11 am. ${LINES.rest}`);
+    expect(feedNote(step(undefined, staleFeed(T0, T0)), T0 + H, LINES.rest)).toBe(`Missing: nothing since 11 am. ${LINES.rest}`);
   });
 });
 
@@ -254,7 +254,7 @@ describe.runIf(MEL)('the count lines on the afternoon of the fall, through the a
     for (const e of list) {
       expect(e.basis).toBe('estimated');
       for (const r of e.props.readings as { name: string }[]) expect(r.name).toMatch(/^Usual (walking|riding), weekdays 2–3 pm$/);
-      expect(e.props.status).toMatch(/^Not a count: (the usual for this hour, the past year's mean|no usual is known for this hour)\. The City of Melbourne's count lines: Impaired since 2 pm: the hour from 2 pm held 9% of the usual count, too little to be true\.$/);
+      expect(e.props.status).toMatch(/^(The usual for this hour, the past year's mean|The usual for this hour is unknown)\. The City of Melbourne's count lines have been impaired since 2 pm: the hour from 2 pm held 9% of the usual count\.$/);
     }
   });
   it('shows every line as its usual when the feed has gone quiet, the lines keeping their standings', () => {
@@ -270,7 +270,7 @@ describe.runIf(MEL)('the count lines on the afternoon of the fall, through the a
     const { list } = at(FALL);
     const field = forField(list);
     for (const c of field.counters) expect(c).toMatchObject({ trust: 0, count: null });
-    expect(field.down).toEqual([{ id: LINES.id, name: LINES.name, state: 'impaired', since: FALL, why: 'Impaired since 2 pm: the hour from 2 pm held 9% of the usual count, too little to be true.' }]);
+    expect(field.down).toEqual([{ id: LINES.id, name: LINES.name, state: 'impaired', since: FALL, why: 'Impaired since 2 pm: the hour from 2 pm held 9% of the usual count.' }]);
   });
 });
 
@@ -287,7 +287,7 @@ describe.runIf(MEL)('a count line stuck at 44, 10 October 2026, through the adap
   it('steps down on the fifth hour of 44, impaired, stuck since 5 pm, and not before', () => {
     expect(states.find(([, x]) => x.state !== 'counted')![0]).toBe(fivePm + 4 * H);
     expect(k.counters['58256'].st).toMatchObject({ state: 'impaired', since: fivePm, reason: { code: 'stuck', value: 44, hours: 5 } });
-    expect(standingWords(k.counters['58256'].st, fivePm + 6 * H)).toBe('Impaired: it counted 44 in each of 5 hours running since 5 pm.');
+    expect(standingWords(k.counters['58256'].st, fivePm + 6 * H)).toBe('Impaired: 44 counted in each of 5 hours since 5 pm.');
   });
 });
 
@@ -334,7 +334,7 @@ describe.runIf(MEL)('one pedestrian counter falls silent while the others go on,
     const e = e56(t(15));
     expect(e).toMatchObject({ basis: 'estimated', label: 'Pedestrian counter, Lonsdale St - Elizabeth St (North)', t: t(16) });
     expect((e.props.readings as { name: string }[]).map((r) => r.name)).toEqual(['Usual, Saturdays 3–4 pm']);
-    expect(e.props.status).toMatch(/^Not a count: the usual for this hour, the past year's mean\. Missing: no count since 11 am, when about [\d,]+ people would usually have passed\.$/);
+    expect(e.props.status).toMatch(/^The usual for this hour, the past year's mean\. Missing: no count since 11 am, a span that usually sees about [\d,]+ people\.$/);
     expect((e.props.quality as CounterQuality)).toMatchObject({ state: 'missing', since: t(11), walk: [null, expect.any(Number)], feed: { id: PEDESTRIANS.id, state: 'counted' } });
     const others = shown[t(15)].filter((x) => x.id !== e.id && x.basis === 'observed');
     expect(others.length).toBeGreaterThan(70);
@@ -349,7 +349,7 @@ describe.runIf(MEL)('one pedestrian counter falls silent while the others go on,
     expect(kk.feed).toMatchObject({ state: 'missing', since: at - H, reason: { code: 'stale', since: at - H } });
     expect(list.length).toBeGreaterThan(80);
     for (const e of list) expect(e.basis).toBe('estimated');
-    expect(list[0].props.status).toMatch(/^Not a count: (the usual for this hour, the past year's mean|no usual is known for this hour)\. The City of Melbourne's pedestrian counters: Missing since 1 am: nothing newer than 1 am\.$/);
+    expect(list[0].props.status).toMatch(/^(The usual for this hour, the past year's mean|The usual for this hour is unknown)\. The City of Melbourne's pedestrian counters are missing: nothing since 1 am\.$/);
     // the counters keep their own standings while nothing is judged
     expect(kk.counters).toEqual(k.counters);
   });
@@ -376,7 +376,7 @@ describe.runIf(MEL)("Casey's street counters, judged (casey-pedestrian-streets.j
   it('keeps a channel the table knows in its place, as its usual, while it sends nothing', () => {
     for (const e of list.filter((x) => x.basis !== 'observed')) {
       expect(e.basis).toBe('estimated');
-      expect(e.props.status).toMatch(/^Not a count: /);
+      expect(e.props.status).toMatch(/^The usual for this hour/);
       expect((e.props.quality as CounterQuality).state).not.toBe('counted');
     }
   });

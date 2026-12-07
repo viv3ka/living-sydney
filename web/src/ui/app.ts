@@ -105,7 +105,7 @@ export class App {
     return [h('p', { class: 'kick' }, this.hoodAt(s.x, s.z) ?? 'Path'), h('h2', {}, d.title), ...d.lines.map((l) => h('p', { class: 'detail' }, l)),
       more.length ? h('div', { class: 'acts' }, h('button', { 'aria-expanded': String(open), onclick: () => { this.linkOpen = open ? null : id; this.refreshPanel(true); } }, open ? 'Less' : 'How this is known')) : null,
       ...(open ? more.map((l) => h('p', { class: 'detail' }, l)) : []),
-      h('p', { class: 'prov soft' }, h('b', {}, BASIS.simulated), ' · the people drawn are simulated', ` · ${d.basis === 'tied' ? 'estimated, tied to a count' : d.basis}`)];
+      h('p', { class: 'prov soft' }, h('b', {}, BASIS.simulated), ` · ${d.basis === 'tied' ? 'estimated, tied to a count' : d.basis}`)];
   }
   private tree(s: Extract<Sel, { t: 'tree' }>): (Node | null)[] {
     const d = SPECIES.describe(s.taxon, s.q, s.h, s.crown);
