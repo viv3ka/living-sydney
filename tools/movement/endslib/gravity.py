@@ -31,7 +31,12 @@ def balance(O, D, rows, cols, f, iters=200, tol=1e-6):
 
 def pairs(xo, no, xd, nd, limit):
     """Every origin-destination pair within limit metres, by a KD-tree."""
-    from scipy.spatial import cKDTree
+    try:
+        from scipy.spatial import cKDTree
+    except ImportError:  # the tests' Python may have numpy alone: small inputs by brute force, the build's never
+        if len(xo) * len(xd) > 4_000_000: raise
+        r, c = np.nonzero(np.subtract.outer(np.asarray(xo, float), xd) ** 2 + np.subtract.outer(np.asarray(no, float), nd) ** 2 <= limit * limit)
+        return r.astype(np.int64), c.astype(np.int64)
     t = cKDTree(np.column_stack([xd, nd]))
     lists = t.query_ball_point(np.column_stack([xo, no]), r=limit)
     rows = np.repeat(np.arange(len(lists)), [len(l) for l in lists])
@@ -45,25 +50,37 @@ def model(home, work, cell, beta, limit, detour=1.0):
     trip length."""
     h, w = home.shape
     oi = np.flatnonzero(home > 0); di = np.flatnonzero(work > 0)
-    O = home.ravel()[oi]; D = work.ravel()[di]
+    (r, c, T), info = model_points(home.ravel()[oi], work.ravel()[di], (oi % w + 0.5) * cell, (oi // w + 0.5) * cell,
+                                   (di % w + 0.5) * cell, (di // w + 0.5) * cell, cell, beta, limit, detour)
+    return (oi[r], di[c], T), info
+
+
+def distance_km(xo, no, xd, nd, cell, detour=1.0):
+    """The straight line between two places in km; within one cell, the mean distance between two points of it."""
+    d = np.hypot(xo - xd, no - nd)
+    return np.where(d == 0, SQUARE_MEAN * cell, d) * detour / 1000.0
+
+
+def model_points(O, D, xo, no, xd, nd, cell, beta, limit, detour=1.0):
+    """The same between any origins and destinations placed at cell centres (a unit may be part of a cell): returns
+    (r, c, flow) as indices into O and D, and the summary."""
+    O = np.asarray(O, float); D = np.asarray(D, float)
+    work_total = float(D.sum())
     # the two sides come from different tables and different edges of the box: the work side is scaled to the home side
     D = D * (O.sum() / D.sum())
-    xo, no = (oi % w + 0.5) * cell, (oi // w + 0.5) * cell
-    xd, nd = (di % w + 0.5) * cell, (di // w + 0.5) * cell
     r, c = pairs(xo, no, xd, nd, limit)
     # a home with no workplace in reach (or a workplace with no home), far out in the bush, sends nothing: left out and counted
     ro_ok = np.bincount(r, minlength=len(O)) > 0; co_ok = np.bincount(c, minlength=len(D)) > 0
     lost_o, lost_d = float(O[~ro_ok].sum()), float(D[~co_ok].sum())
     O = np.where(ro_ok, O, 0); D = np.where(co_ok, D, 0); D = D * (O.sum() / D.sum())
-    d = np.hypot(xo[r] - xd[c], no[r] - nd[c])
-    d = np.where(d == 0, SQUARE_MEAN * cell, d) * detour / 1000.0
+    d = distance_km(xo[r], no[r], xd[c], nd[c], cell, detour)
     f = np.exp(-beta * d)
     T, miss, iters = balance(O, D, r, c, f)
     keep = T > 1e-6
     reached = np.bincount(r, weights=T, minlength=len(O))
     cs = np.bincount(c, weights=T, minlength=len(D))
-    return (oi[r][keep], di[c][keep], T[keep]), {
-        'homeTotal': float(O.sum()), 'workTotal': float(work.sum()), 'workScaledBy': float(O.sum() / work.sum()),
+    return (r[keep], c[keep], T[keep]), {
+        'homeTotal': float(O.sum()), 'workTotal': work_total, 'workScaledBy': float(O.sum() / work_total),
         'flowTotal': float(T.sum()), 'rowMiss': miss, 'rowMissShare': float(np.abs(reached - O).sum() / max(O.sum(), 1e-9) / 2), 'colMiss': float(np.max(np.abs(cs - D) / np.maximum(D, 1e-9))), 'iterations': iters,
         'homeCellsUnreached': int((~ro_ok).sum()), 'homeUnreached': lost_o, 'workUnreached': lost_d, 'pairs': int(len(r)),
         'meanKm': float((T * d).sum() / max(T.sum(), 1e-9)), 'medianKm': float(_wmedian(d, T)),

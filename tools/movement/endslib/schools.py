@@ -45,6 +45,32 @@ def median_enrolment_vic_nongov(rows):
     return {k: (float(np.median(v)), len(v)) for k, v in by.items() if v}
 
 
+def secondary_shares_vic(rows):
+    """The share of students in secondary years at Victoria's combined and special schools, government and not: how a NSW
+    school of the same kind is split when only its total is known."""
+    acc = {}
+    for r in rows:
+        k = VIC_KIND.get(r['School_Type'])
+        if k not in ('combined', 'special'): continue
+        g = 'government' if r['Education_Sector'] == 'Government' else 'non-government'
+        a = acc.setdefault((g, k), [0.0, 0.0, 0])
+        a[0] += float(r['Primary Total'] or 0); a[1] += float(r['Secondary Total'] or 0); a[2] += 1
+    return {key: (a[1] / (a[0] + a[1]), a[2]) for key, a in acc.items() if a[0] + a[1] > 0}
+
+
+def split(school, shares, group):
+    """Add primary and secondary to a school: all of it to its one level, or by Victoria's share for a school of both."""
+    e = school['enrolment'] or 0.0
+    k = school['kind']
+    if k == 'primary': school.update(primary=e, secondary=0.0, split='by its level')
+    elif k == 'secondary': school.update(primary=0.0, secondary=e, split='by its level')
+    else:
+        sh, n = shares[(group, k)]
+        school.update(primary=round(e * (1 - sh), 1), secondary=round(e * sh, 1),
+                      split=f"estimated: {sh:.1%} secondary, as at Victoria's {n} {group} {k} schools (2026)")
+    return school
+
+
 def read_csv(path):
     with open(path, encoding='utf-8-sig', errors='replace') as f:
         rd = csv.reader(f)
@@ -64,11 +90,12 @@ def vic_schools(loc_path, enr_path, grid):
         if not grid.in_box(x, n): continue
         out.append({'id': f"vic-{r['Education_Sector'][:3].lower()}-{r['School_No']}", 'name': r['School_Name'], 'sector': r['Education_Sector'],
                     'kind': VIC_KIND.get(r['School_Type'], 'combined'), 'x': round(x, 1), 'n': round(n, 1), 'enrolment': float(r['Grand Total'] or 0),
+                    'primary': float(r['Primary Total'] or 0), 'secondary': float(r['Secondary Total'] or 0), 'split': 'published',
                     'standing': 'published', 'year': int(r.get('Year') or 0)})
     return out, {'unplaced': missing, 'stateEnrolment': sum(float(r['Grand Total'] or 0) for r in enr), 'stateSchools': len(enr)}
 
 
-def nsw_schools(master_path, osm_schools, medians, grid):
+def nsw_schools(master_path, osm_schools, medians, grid, shares):
     rows = read_csv(master_path)
     gov, skipped = [], {}
     for r in rows:
@@ -78,9 +105,9 @@ def nsw_schools(master_path, osm_schools, medians, grid):
         if not grid.in_box(x, n): continue
         try: e = float(r['latest_year_enrolment_FTE'])
         except ValueError: e = None
-        gov.append({'id': f"nsw-gov-{r['School_code']}", 'name': r['School_name'], 'sector': 'Government',
-                    'kind': NSW_KIND.get(r['Level_of_schooling'], 'combined'), 'x': round(x, 1), 'n': round(n, 1), 'enrolment': e,
-                    'standing': 'published' if e is not None else 'unknown'})
+        gov.append(split({'id': f"nsw-gov-{r['School_code']}", 'name': r['School_name'], 'sector': 'Government',
+                          'kind': NSW_KIND.get(r['Level_of_schooling'], 'combined'), 'x': round(x, 1), 'n': round(n, 1), 'enrolment': e,
+                          'standing': 'published' if e is not None else 'unknown'}, shares, 'government'))
     gx = np.array([s['x'] for s in gov]); gn = np.array([s['n'] for s in gov])
     gnames = [_tokens(s['name']) for s in gov]
     others, dropped = [], {'notASchool': 0, 'government': 0, 'unnamed': 0, 'duplicate': 0}
@@ -103,10 +130,11 @@ def nsw_schools(master_path, osm_schools, medians, grid):
         seen.append((x, n))
         k = kind_from_name(name, tags)
         m = medians.get(k, medians.get('combined'))
-        others.append({'id': f'osm-{ref}', 'name': name, 'sector': 'Non-government', 'kind': k, 'x': round(x, 1), 'n': round(n, 1),
-                       'enrolment': m[0], 'standing': 'estimated',
-                       'how': f"median enrolment of Victoria's {m[1]} Catholic and Independent {k} schools (2026); its kind from "
-                              + ('its OpenStreetMap tags' if tags.get('isced:level') or tags.get('school:level') else 'its name')})
+        others.append(split({'id': f'osm-{ref}', 'name': name, 'sector': 'Non-government', 'kind': k, 'x': round(x, 1), 'n': round(n, 1),
+                             'enrolment': m[0], 'standing': 'estimated',
+                             'how': f"median enrolment of Victoria's {m[1]} Catholic and Independent {k} schools (2026); its kind from "
+                                    + ('its OpenStreetMap tags' if tags.get('isced:level') or tags.get('school:level') else 'its name')},
+                            shares, 'non-government'))
     return gov, others, {'governmentSkipped': skipped, 'osmDropped': dropped}
 
 

@@ -3,7 +3,7 @@
  "city": "sydney",
  "built": "2026-12-07",
  "command": "CITY=sydney .geo/venv/bin/python tools/movement/ends.py",
- "seconds": 46,
+ "seconds": 94,
  "grid": {
   "cell": 100,
   "x0": -87000,
@@ -240,11 +240,11 @@
     "note": "the State: 23157, 361 with no place of work; in 2021 (W22D): 14443"
    }
   },
-  "od_walk_500m": {
-   "file": "od_walk_500m.npz",
+  "journeys_walk_sa2": {
+   "file": "journeys_walk_sa2.csv",
    "grid": "pairs",
-   "unit": "persons a day (both ways counted once)",
-   "what": "Walkers to work from each 500 m home cell to each 500 m work cell: a doubly constrained gravity model between the counts by home and by workplace above, exp(-1.68 d) with d the straight line between cell centres in km (Iacono, Krizek and El-Geneidy 2008, MnDOT 2008-11 (research-methods.md §4): walk to work), pairs within 5 km. It stands in for the Census's origin-destination table, which needs a TableBuilder account nobody is to open: the flows are the model's, not the Census's. o and d are flat indices on a grid of 210 by 112 cells (row * 210 + column, row 0 the southernmost) with the 100 m grid's origin.",
+   "unit": "persons a day (one journey to work each)",
+   "what": "Walkers to work from each home SA2 (2016) to each work SA2: the gravity model's flows (exp(-1.68 d), d the straight line between cell centres in km, Iacono, Krizek and El-Geneidy 2008, MnDOT 2008-11 (research-methods.md §4): walk to work, pairs within 5 km, both sides balanced) summed by pair of zones. It stands in for the Census's own table, which needs a TableBuilder account: a table saved in .geo/dl/ends/tablebuilder/ takes its place (journeys.py).",
    "standing": "simulated",
    "sources": [
     "gcp2016_nsw",
@@ -257,20 +257,22 @@
    "year": 2016,
    "licence": "CC BY 4.0 (ABS copyright page); attribute Australian Bureau of Statistics",
    "total": 88509.0,
+   "source": "gravity",
+   "zonePairs": 6482,
    "model": {
-    "homeTotal": 88509.07443838667,
+    "homeTotal": 88509.07443838665,
     "workTotal": 87650.29997912588,
-    "workScaledBy": 1.0097977355407262,
+    "workScaledBy": 1.009797735540726,
     "flowTotal": 88509.07443838665,
     "rowMiss": 0.8738080184769287,
-    "rowMissShare": 0.0075400378560483506,
-    "colMiss": 3.1595300549203774e-15,
+    "rowMissShare": 0.007453375616417804,
+    "colMiss": 3.3609263947404993e-15,
     "iterations": 200,
-    "homeCellsUnreached": 101,
-    "homeUnreached": 0.5382740239685326,
+    "homeCellsUnreached": 106,
+    "homeUnreached": 0.5382740239685325,
     "workUnreached": 0.0,
-    "pairs": 1792109,
-    "meanKm": 1.4670681258687663,
+    "pairs": 2464963,
+    "meanKm": 1.4678815700707109,
     "medianKm": 1.118033988749895,
     "beta": 1.68,
     "limitM": 5000,
@@ -278,11 +280,67 @@
     "cellM": 500
    }
   },
-  "od_ride_1000m": {
-   "file": "od_ride_1000m.npz",
+  "od_walk_500m": {
+   "file": "od_walk_500m.npz",
    "grid": "pairs",
-   "unit": "persons a day (both ways counted once)",
-   "what": "Riders to work from each 1000 m home cell to each 1000 m work cell: a doubly constrained gravity model between the counts by home and by workplace above, exp(-0.2 d) with d the straight line between cell centres in km (Iacono et al. 2008 (research-methods.md §4): cycle to work), pairs within 30 km. It stands in for the Census's origin-destination table, which needs a TableBuilder account nobody is to open: the flows are the model's, not the Census's. o and d are flat indices on a grid of 105 by 56 cells (row * 105 + column, row 0 the southernmost) with the 100 m grid's origin.",
+   "unit": "persons a day (one journey to work each; the way home is not in it)",
+   "what": "Walkers to work from each 500 m home cell to each 500 m work cell: the journeys of journeys_walk_sa2 laid over the parts of cells inside each zone, in proportion to the walkers by home in the one, by workplace in the other and exp(-1.68 d), balanced so that each pair of zones carries what the zone table says and each part of a cell sends and receives as near its own count as the table allows. The pairs of zones are the gravity model's, so the flows are the model's, not the Census's: it stands in for the Census's origin-destination table, which needs a TableBuilder account. o and d are flat indices on a grid of 210 by 112 cells (row * 210 + column, row 0 the southernmost) with the 100 m grid's origin.",
+   "standing": "simulated",
+   "sources": [
+    "gcp2016_nsw",
+    "sa2_2016_shp",
+    "gcp2021_nsw",
+    "mb_counts",
+    "mb_shp",
+    "wpp2016_nsw",
+    "sa2_2016_shp"
+   ],
+   "year": 2016,
+   "licence": "CC BY 4.0 (ABS copyright page); attribute Australian Bureau of Statistics",
+   "total": 88509.0,
+   "source": "gravity",
+   "spread": {
+    "zonePairs": 6482,
+    "people": 88508.9995467212,
+    "placed": 88508.99954672117,
+    "lost": 0.0,
+    "zonePairsBeyondReach": 0,
+    "unitPairs": 2444692,
+    "rowMissShare": 0.0016300781444459917,
+    "colMissShare": 0.0003529548172001888,
+    "iterations": 500,
+    "meanKm": 1.4680458097488311,
+    "beta": 1.68,
+    "limitM": 5000,
+    "cellM": 500,
+    "differsFromModel": 0.0008327726290131997
+   },
+   "model": {
+    "homeTotal": 88509.07443838665,
+    "workTotal": 87650.29997912588,
+    "workScaledBy": 1.009797735540726,
+    "flowTotal": 88509.07443838665,
+    "rowMiss": 0.8738080184769287,
+    "rowMissShare": 0.007453375616417804,
+    "colMiss": 3.3609263947404993e-15,
+    "iterations": 200,
+    "homeCellsUnreached": 106,
+    "homeUnreached": 0.5382740239685325,
+    "workUnreached": 0.0,
+    "pairs": 2464963,
+    "meanKm": 1.4678815700707109,
+    "medianKm": 1.118033988749895,
+    "beta": 1.68,
+    "limitM": 5000,
+    "detour": 1.0,
+    "cellM": 500
+   }
+  },
+  "journeys_ride_sa2": {
+   "file": "journeys_ride_sa2.csv",
+   "grid": "pairs",
+   "unit": "persons a day (one journey to work each)",
+   "what": "Riders to work from each home SA2 (2016) to each work SA2: the gravity model's flows (exp(-0.2 d), d the straight line between cell centres in km, Iacono et al. 2008 (research-methods.md §4): cycle to work, pairs within 30 km, both sides balanced) summed by pair of zones. It stands in for the Census's own table, which needs a TableBuilder account: a table saved in .geo/dl/ends/tablebuilder/ takes its place (journeys.py).",
    "standing": "simulated",
    "sources": [
     "gcp2016_nsw",
@@ -294,21 +352,79 @@
    ],
    "year": 2016,
    "licence": "CC BY 4.0 (ABS copyright page); attribute Australian Bureau of Statistics",
-   "total": 15990.7,
+   "total": 15990.4,
+   "source": "gravity",
+   "zonePairs": 48360,
    "model": {
     "homeTotal": 15990.949615450221,
     "workTotal": 15814.478956750138,
     "workScaledBy": 1.011158803219676,
     "flowTotal": 15990.949615450218,
-    "rowMiss": 9.803242270704321e-07,
-    "rowMissShare": 7.702346540671355e-09,
-    "colMiss": 7.775984010599684e-15,
-    "iterations": 141,
+    "rowMiss": 9.600087647487318e-07,
+    "rowMissShare": 7.542732176978517e-09,
+    "colMiss": 8.980770450427552e-15,
+    "iterations": 140,
     "homeCellsUnreached": 0,
     "homeUnreached": 0.0,
     "workUnreached": 0.0,
-    "pairs": 3718219,
-    "meanKm": 6.7383261887394434,
+    "pairs": 7488106,
+    "meanKm": 6.73832619167443,
+    "medianKm": 5.385164807134505,
+    "beta": 0.2,
+    "limitM": 30000,
+    "detour": 1.0,
+    "cellM": 1000
+   }
+  },
+  "od_ride_1000m": {
+   "file": "od_ride_1000m.npz",
+   "grid": "pairs",
+   "unit": "persons a day (one journey to work each; the way home is not in it)",
+   "what": "Riders to work from each 1000 m home cell to each 1000 m work cell: the journeys of journeys_ride_sa2 laid over the parts of cells inside each zone, in proportion to the walkers by home in the one, by workplace in the other and exp(-0.2 d), balanced so that each pair of zones carries what the zone table says and each part of a cell sends and receives as near its own count as the table allows. The pairs of zones are the gravity model's, so the flows are the model's, not the Census's: it stands in for the Census's origin-destination table, which needs a TableBuilder account. o and d are flat indices on a grid of 105 by 56 cells (row * 105 + column, row 0 the southernmost) with the 100 m grid's origin.",
+   "standing": "simulated",
+   "sources": [
+    "gcp2016_nsw",
+    "sa2_2016_shp",
+    "gcp2021_nsw",
+    "mb_counts",
+    "mb_shp",
+    "wpp2016_nsw",
+    "sa2_2016_shp"
+   ],
+   "year": 2016,
+   "licence": "CC BY 4.0 (ABS copyright page); attribute Australian Bureau of Statistics",
+   "total": 15990.4,
+   "source": "gravity",
+   "spread": {
+    "zonePairs": 48360,
+    "people": 15990.449951892146,
+    "placed": 15990.449951892146,
+    "lost": 0.0,
+    "zonePairsBeyondReach": 0,
+    "unitPairs": 7475502,
+    "rowMissShare": 9.964234523558896e-07,
+    "colMissShare": 7.932929400393011e-07,
+    "iterations": 4,
+    "meanKm": 6.737941525946237,
+    "beta": 0.2,
+    "limitM": 30000,
+    "cellM": 1000,
+    "differsFromModel": 2.976942417334916e-05
+   },
+   "model": {
+    "homeTotal": 15990.949615450221,
+    "workTotal": 15814.478956750138,
+    "workScaledBy": 1.011158803219676,
+    "flowTotal": 15990.949615450218,
+    "rowMiss": 9.600087647487318e-07,
+    "rowMissShare": 7.542732176978517e-09,
+    "colMiss": 8.980770450427552e-15,
+    "iterations": 140,
+    "homeCellsUnreached": 0,
+    "homeUnreached": 0.0,
+    "workUnreached": 0.0,
+    "pairs": 7488106,
+    "meanKm": 6.73832619167443,
     "medianKm": 5.385164807134505,
     "beta": 0.2,
     "limitM": 30000,
@@ -391,6 +507,46 @@
    "year": 2026,
    "licence": "CC BY 4.0 except ACARA items (ICSEA), which are not read; attribute NSW Department of Education; CC BY 4.0; attribute Victorian Department of Education; ODbL 1.0; attribute OpenStreetMap contributors (arrays made from it are a derived database under the same licence)",
    "total": 786295.1
+  },
+  "school_primary": {
+   "file": "school_primary.npy",
+   "grid": "100 m",
+   "shape": [
+    560,
+    1050
+   ],
+   "unit": "students",
+   "what": "Students in primary years at the schools above, summed by cell: a primary or secondary school's all to its level; a school of both (central and community schools, schools for specific purposes, and the combined non-government schools) split by the share of secondary students at Victoria's schools of the same kind and sector",
+   "standing": "observed and estimated",
+   "sources": [
+    "nsw_schools",
+    "vic_school_enrolments",
+    "osm"
+   ],
+   "year": 2026,
+   "licence": "CC BY 4.0 except ACARA items (ICSEA), which are not read; attribute NSW Department of Education; CC BY 4.0; attribute Victorian Department of Education; ODbL 1.0; attribute OpenStreetMap contributors (arrays made from it are a derived database under the same licence)",
+   "total": 426086.9,
+   "splitEstimated": 112505
+  },
+  "school_secondary": {
+   "file": "school_secondary.npy",
+   "grid": "100 m",
+   "shape": [
+    560,
+    1050
+   ],
+   "unit": "students",
+   "what": "Students in secondary years at the schools above, summed by cell: a primary or secondary school's all to its level; a school of both (central and community schools, schools for specific purposes, and the combined non-government schools) split by the share of secondary students at Victoria's schools of the same kind and sector",
+   "standing": "observed and estimated",
+   "sources": [
+    "nsw_schools",
+    "vic_school_enrolments",
+    "osm"
+   ],
+   "year": 2026,
+   "licence": "CC BY 4.0 except ACARA items (ICSEA), which are not read; attribute NSW Department of Education; CC BY 4.0; attribute Victorian Department of Education; ODbL 1.0; attribute OpenStreetMap contributors (arrays made from it are a derived database under the same licence)",
+   "total": 360208.2,
+   "splitEstimated": 164133
   },
   "school_enrolment_published": {
    "file": "school_enrolment_published.npy",
@@ -1047,6 +1203,90 @@
    "registry": "vic-school-locations-enrolments",
    "licence": "CC BY 4.0; attribute Victorian Department of Education",
    "what": "every Victorian school's enrolment, February census 2026"
+  },
+  "vista_household_vista_2022_2023": {
+   "url": "https://opendata.transport.vic.gov.au/dataset/174fbf40-bef0-434a-8af0-891c7f3d2323/resource/e9d250fe-ceb6-4244-8250-5a0f143db35e/download/household_vista_2022_2023.csv",
+   "file": "vista/household_vista_2022_2023.csv",
+   "registry": "vista-travel-survey",
+   "licence": "CC BY 4.0; attribute Department of Transport and Planning, Victoria",
+   "what": "VISTA, the Victorian Integrated Survey of Travel and Activity: household vista 2022 2023"
+  },
+  "vista_household_vista_2023_2024": {
+   "url": "https://opendata.transport.vic.gov.au/dataset/174fbf40-bef0-434a-8af0-891c7f3d2323/resource/539ca066-f4d2-4e59-b61a-899970a353c6/download/household_vista_2023_2024.csv",
+   "file": "vista/household_vista_2023_2024.csv",
+   "registry": "vista-travel-survey",
+   "licence": "CC BY 4.0; attribute Department of Transport and Planning, Victoria",
+   "what": "VISTA, the Victorian Integrated Survey of Travel and Activity: household vista 2023 2024"
+  },
+  "vista_household_vista_2024_2025": {
+   "url": "https://opendata.transport.vic.gov.au/dataset/174fbf40-bef0-434a-8af0-891c7f3d2323/resource/1b73f806-1565-4243-96d7-78f9002c3e8f/download/household_vista_2024_2025.csv",
+   "file": "vista/household_vista_2024_2025.csv",
+   "registry": "vista-travel-survey",
+   "licence": "CC BY 4.0; attribute Department of Transport and Planning, Victoria",
+   "what": "VISTA, the Victorian Integrated Survey of Travel and Activity: household vista 2024 2025"
+  },
+  "vista_households_vista_2012_2020_lga_v1": {
+   "url": "https://opendata.transport.vic.gov.au/dataset/174fbf40-bef0-434a-8af0-891c7f3d2323/resource/0c174bda-2645-4b15-a46a-6da0046858b1/download/households_vista_2012_2020_lga_v1.csv",
+   "file": "vista/households_vista_2012_2020_lga_v1.csv",
+   "registry": "vista-travel-survey",
+   "licence": "CC BY 4.0; attribute Department of Transport and Planning, Victoria",
+   "what": "VISTA, the Victorian Integrated Survey of Travel and Activity: households vista 2012 2020 lga v1"
+  },
+  "vista_person_vista_2022_2023": {
+   "url": "https://opendata.transport.vic.gov.au/dataset/174fbf40-bef0-434a-8af0-891c7f3d2323/resource/6a963ad0-fe4e-4303-a15d-9a1322557cf1/download/person_vista_2022_2023.csv",
+   "file": "vista/person_vista_2022_2023.csv",
+   "registry": "vista-travel-survey",
+   "licence": "CC BY 4.0; attribute Department of Transport and Planning, Victoria",
+   "what": "VISTA, the Victorian Integrated Survey of Travel and Activity: person vista 2022 2023"
+  },
+  "vista_person_vista_2023_2024": {
+   "url": "https://opendata.transport.vic.gov.au/dataset/174fbf40-bef0-434a-8af0-891c7f3d2323/resource/6b8ec11b-a94d-465a-93ae-a3c514ff84bc/download/person_vista_2023_2024.csv",
+   "file": "vista/person_vista_2023_2024.csv",
+   "registry": "vista-travel-survey",
+   "licence": "CC BY 4.0; attribute Department of Transport and Planning, Victoria",
+   "what": "VISTA, the Victorian Integrated Survey of Travel and Activity: person vista 2023 2024"
+  },
+  "vista_person_vista_2024_2025": {
+   "url": "https://opendata.transport.vic.gov.au/dataset/174fbf40-bef0-434a-8af0-891c7f3d2323/resource/2a38732d-04dc-4af5-8a52-f281a8ecebb7/download/person_vista_2024_2025.csv",
+   "file": "vista/person_vista_2024_2025.csv",
+   "registry": "vista-travel-survey",
+   "licence": "CC BY 4.0; attribute Department of Transport and Planning, Victoria",
+   "what": "VISTA, the Victorian Integrated Survey of Travel and Activity: person vista 2024 2025"
+  },
+  "vista_persons_vista_2012_2020_lga_v1": {
+   "url": "https://opendata.transport.vic.gov.au/dataset/174fbf40-bef0-434a-8af0-891c7f3d2323/resource/992a1ab5-6c41-43be-855c-7d4c3e24c3ef/download/persons_vista_2012_2020_lga_v1.csv",
+   "file": "vista/persons_vista_2012_2020_lga_v1.csv",
+   "registry": "vista-travel-survey",
+   "licence": "CC BY 4.0; attribute Department of Transport and Planning, Victoria",
+   "what": "VISTA, the Victorian Integrated Survey of Travel and Activity: persons vista 2012 2020 lga v1"
+  },
+  "vista_trips_vista_2012_2020_lga_v1": {
+   "url": "https://opendata.transport.vic.gov.au/dataset/174fbf40-bef0-434a-8af0-891c7f3d2323/resource/a05137c7-9593-40d7-9310-9a2bdfdbfe5d/download/trips_vista_2012_2020_lga_v1.csv",
+   "file": "vista/trips_vista_2012_2020_lga_v1.csv",
+   "registry": "vista-travel-survey",
+   "licence": "CC BY 4.0; attribute Department of Transport and Planning, Victoria",
+   "what": "VISTA, the Victorian Integrated Survey of Travel and Activity: trips vista 2012 2020 lga v1"
+  },
+  "vista_trips_vista_2022_2023": {
+   "url": "https://opendata.transport.vic.gov.au/dataset/174fbf40-bef0-434a-8af0-891c7f3d2323/resource/0ca7e68d-24f4-4124-854a-346336a0a7b8/download/trips_vista_2022_2023.csv",
+   "file": "vista/trips_vista_2022_2023.csv",
+   "registry": "vista-travel-survey",
+   "licence": "CC BY 4.0; attribute Department of Transport and Planning, Victoria",
+   "what": "VISTA, the Victorian Integrated Survey of Travel and Activity: trips vista 2022 2023"
+  },
+  "vista_trips_vista_2023_2024": {
+   "url": "https://opendata.transport.vic.gov.au/dataset/174fbf40-bef0-434a-8af0-891c7f3d2323/resource/c37bf08d-f4d0-4c92-b341-499ceb0eab1d/download/trips_vista_2023_2024.csv",
+   "file": "vista/trips_vista_2023_2024.csv",
+   "registry": "vista-travel-survey",
+   "licence": "CC BY 4.0; attribute Department of Transport and Planning, Victoria",
+   "what": "VISTA, the Victorian Integrated Survey of Travel and Activity: trips vista 2023 2024"
+  },
+  "vista_trips_vista_2024_2025": {
+   "url": "https://opendata.transport.vic.gov.au/dataset/174fbf40-bef0-434a-8af0-891c7f3d2323/resource/f8d93c74-cf02-48d7-a368-fc207c0b3c4f/download/trips_vista_2024_2025.csv",
+   "file": "vista/trips_vista_2024_2025.csv",
+   "registry": "vista-travel-survey",
+   "licence": "CC BY 4.0; attribute Department of Transport and Planning, Victoria",
+   "what": "VISTA, the Victorian Integrated Survey of Travel and Activity: trips vista 2024 2025"
   },
   "wpp2016_nsw": {
    "url": "https://www.abs.gov.au/census/find-census-data/datapacks/download/2016_WPP_SA2_for_NSW_short-header.zip",

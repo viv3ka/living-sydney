@@ -255,13 +255,15 @@ class Census:
         pts = shapely.points(self.mb_x, self.mb_n)
         pi, gi = tree.query(pts, predicate='within')
         mb16 = np.full(len(pts), -1); mb16[pi] = gi
+        self.sa2_2016_names = [str(x) for x in a['SA2_NAME16']]
         self._s16 = (codes, {c: i for i, c in enumerate(codes)}, r, mb16)
         return self._s16
 
     def journey_2016(self, by, weight_pix, weight_mb):
         """Walkers and riders to work in 2016, by home (G59, usual residence) or by workplace (W22D, place of work),
         spread over each 2016 SA2 by a 2021 weight: weight_pix on the fine pixels, weight_mb by mesh block (for each SA2's
-        share in the box)."""
+        share in the box). Also returns, for each mode, (SA2, 100 m cell, people) wherever an SA2 and a cell meet, and each
+        SA2's share in the box: the zones the journeys from home to work run between (journeys.py)."""
         codes, idx, pix16, mb16 = self.sa2_2016()
         if by == 'home':
             d = zcsv(sources.path(self.dl, f'gcp2016_{self.st.lower()}'), f'G59_{self.st}_SA2.csv', ['One_method_Walked_only_P', 'One_method_Bicycle_P', 'Tot_P'])
@@ -275,14 +277,14 @@ class Census:
         aall = np.bincount(mb16[ok], weights=self.mb_area[ok], minlength=len(codes))
         ain = np.bincount(mb16[ok], weights=(self.mb_area * self.mb_rep_in)[ok], minlength=len(codes))
         inbox = np.where(wall > 0, win / np.maximum(wall, 1e-12), ain / np.maximum(aall, 1e-12))
-        out, info = {}, {}
+        out, info, zones = {}, {}, {'inbox': inbox}
         for j, name in enumerate(['walk', 'ride', 'all']):
             tot = np.array([d.get(c, [0, 0, 0])[j] for c in codes])
-            arr, placed = share_by_weight(tot, pix16, weight_pix, self.coarse_idx, self.ncell, inbox)
+            arr, placed, zones[name] = share_by_weight(tot, pix16, weight_pix, self.coarse_idx, self.ncell, inbox, by_area=True)
             out[name] = arr.reshape(self.grid.h, self.grid.w)
             info[name] = {'statePublished': float(sum(v[j] for v in d.values())), 'noPlace': float(sum(v[j] for k, v in d.items() if k not in idx or is_pseudo(k))),
                           'publishedInBox': float((tot * inbox).sum()), 'publishedWhollyInBox': float(tot[inbox >= 0.999].sum()), 'grid': float(arr.sum())}
-        return out, info
+        return out, info, zones
 
     def journey_2021_totals(self):
         """The 2021 counts the 2016 numbers stand in for, State-wide, so that the hand-over can show the lockdown's mark."""

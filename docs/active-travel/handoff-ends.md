@@ -1,7 +1,8 @@
 # Hand-over: homes, jobs and places (workstream G)
 
 Branch `claude/active-travel-g-ends-51d897`, cut from `claude/non-car-movement-modelling-dad473` at `94b3b05`.
-Written 7 December 2026. Nothing was pushed, merged or deployed, no `.env*` file was read or touched, no account or key
+Written 7 December 2026, and extended the same day for Viveka's decisions 4 (children at the bell), 5 (scooters) and 9
+(TableBuilder). Nothing was pushed, merged or deployed, no `.env*` file was read or touched, no account or key
 was made, and every request went out without a key and without contact details.
 
 ## What was built
@@ -14,12 +15,14 @@ CITY=melbourne .geo/venv/bin/python tools/movement/ends.py [--parameters]
 ```
 
 The first run downloads about 1.0 GB into `.geo/dl/ends/` and reads each city's OpenStreetMap extract from the bake's
-cache. Later runs take about 40 seconds a city. `--parameters` (Melbourne only) writes the two decays into
+cache. Later runs take about 90 seconds a city, half of it laying the journeys to work over the cells. `--parameters` (Melbourne only) writes the two decays into
 `shared/movement/parameters.json`. The code is in `tools/movement/endslib/`:
 
 - `grid.py`: the 100 m grid and the bake's frame.
 - `census.py`: mesh blocks, jobs, and the journey to work.
 - `gravity.py`: the origin and destination model.
+- `journeys.py`: the journeys to work by pair of zones, from the gravity model or from TableBuilder's table, and their
+  spread over the cells.
 - `schools.py`: schools and school days.
 - `places.py`: shops, food, parks, tracks and visits.
 - `osm.py`: one pass over the extract.
@@ -38,34 +41,95 @@ cache. Later runs take about 40 seconds a city. `--parameters` (Melbourne only) 
 
 **Not committed:** the arrays themselves, in `.geo/<id>/movement/` (89 MB for Sydney, 64 MB for Melbourne).
 
-The registry now marks as `baked` the records that `ends.py` reads, each with what was read and what came out: 14 in
-Sydney (two of them new) and 13 in Melbourne. Where the record's earlier plan for the model is not done, it stays after "Still to come (the model)".
-Sydney gains two records:
+The registry now marks as `baked` the records that `ends.py` reads, each with what was read and what came out: 15 in
+Sydney (three of them new) and 13 in Melbourne. Where the record's earlier plan for the model is not done, it stays after "Still to come (the model)".
+Sydney gains three records:
 
 - `nsw-school-calendars`
-- a Sydney copy of `vic-school-locations-enrolments`, because Sydney's non-government schools are sized from it.
+- a Sydney copy of `vic-school-locations-enrolments`, because Sydney's non-government schools are sized and split
+  from it;
+- a Sydney copy of `vista-travel-survey`, for the bell times Sydney borrows.
+
+`abs-census-tablebuilder-od` stays `restricted` in both cities. Its `adapterWork` now says that the reader is built,
+which table to export and where to save it.
 
 `registry/sydney/DATA_SOURCES.md` was not regenerated. It dates from 3 December and lists 198 of the 273 records, and
 regenerating it needs a city's server running (port 8787 is another app's).
 
 **Tests.**
 
-- `tools/movement/tests/test_ends.py` (15 tests, standard library and numpy) covers:
+- `tools/movement/tests/test_ends.py` (22 tests, standard library and numpy) covers:
   - the grid against `tools/bake/geo.py`;
   - spreading and balancing;
+  - the journeys: units, the spread giving back the gravity model's flows, a table unlike the model kept pair by pair,
+    and TableBuilder's CSV read from a synthetic export;
+  - the split of a school between primary and secondary;
+  - the Wilson interval;
   - RiderLog's reader on a synthetic file with personal columns;
   - suppression;
   - both calendars;
   - the decay fit;
   - the xlsx reader.
-- `tests/movement-ends.test.ts` (18 tests) runs those tests and checks both cities' committed files, whichever city the
+- `tests/movement-ends.test.ts` (24 tests) runs those tests and checks both cities' committed files, whichever city the
   suite runs as.
 - `tests/movement.test.ts` is workstream A's file. Two expectations there assumed the decays were still pending, so I
   changed them: they now expect computed values, and the check of the pending rule uses a value made pending inside
   the test.
 
-`npm run typecheck`, `npm test` (253 passed) and `CITY=melbourne npm test` (264 passed) all pass. The validator accepts
+`npm run typecheck`, `npm test` (259 passed) and `CITY=melbourne npm test` (270 passed) all pass. The tests' Python
+has numpy but not scipy, so `gravity.pairs` finds pairs by brute force there for small inputs; the build uses the
+bake's Python and its KD-tree. The validator accepts
 `parameters.json`. Two Melbourne rebuilds in a row give byte-identical `totals.json`.
+
+## For Viveka: the TableBuilder table
+
+The Census's own table of journeys to work, by home and workplace, takes the gravity model's place once it is saved.
+Nothing else needs to change. Make one table a city, in one sitting:
+
+1. **Dataset.** Choose the 2016 Census dataset that counts employed people by place of work. I could not see
+   TableBuilder's list without an account, so I cannot give its exact name. It should begin "2016 Census" and mention
+   place of work. Use 2016, not 2021: the 2021 Census day fell in lockdown, when walkers to work in NSW fell by a third
+   and riders by more than half. The build also matches the 2016 SA2s.
+2. **Rows, outer: home.** Take the Statistical Area Level 2 (SA2) of place of usual residence, 2016 boundaries, from
+   the Main Statistical Area Structure.
+   - Sydney: Greater Sydney's 312 SA2s (GCCSA `1GSYD`), plus Helensburgh, which reaches into the box from the south.
+   - Melbourne: Greater Melbourne's 309 SA2s (`2GMEL`), plus Portarlington and Clifton Springs, which reach into the
+     box across the bay.
+3. **Rows, inner: workplace.** Take the SA2 of place of work, 2016, nested under home, with the same SA2s as the
+   rows.
+4. **Columns: Method of Travel to Work (MTWP).** Take two categories:
+   - `232` Walked only;
+   - `010` Bicycle, which means one method, the bicycle the whole way.
+   These are the categories the build's counts by home (G59) and by workplace (W22D) use. If TableBuilder adds a
+   total column or total rows, leave them in: the reader skips them.
+5. **Count.** Use the default summation, persons.
+6. **Export** as CSV (comma-separated values), not Excel or SDMX. If the table comes as a zip, unpack it.
+7. **Save** it as `.geo/dl/ends/tablebuilder/sydney.csv` or `.geo/dl/ends/tablebuilder/melbourne.csv` in the checkout
+   that runs the build. If you split it by method, save several files, such as `sydney-walk.csv` and
+   `sydney-bicycle.csv`. The reader takes the method from a column heading, else from a row label, else from the
+   file's name. It takes SA2s by name, by nine-digit code, or both.
+8. **Rebuild** with `CITY=sydney .geo/venv/bin/python tools/movement/ends.py`, and the same for Melbourne.
+
+**Size.** Each city's table has about 97,000 pairs of home and workplace, with three cells each. The ABS asks users
+not to cross every SA2 in Australia with every other, and one city's SA2s on both sides keep the table well inside
+that.
+
+**What changes when it is saved.**
+
+- `journeys_walk_sa2` and `journeys_ride_sa2` become observed, as the ABS perturbs them.
+- `od_walk_500m` and `od_ride_1000m` become estimated: the Census's pairs, spread over the cells.
+- The manifest names the file under the source `tablebuilder_<city>`, with the registry record
+  `abs-census-tablebuilder-od`.
+- Under `tablebuilder`, the manifest reports:
+  - the rows read;
+  - the people whose home or workplace named no SA2 in the State, such as "POW not stated" or "No usual address";
+  - the twenty largest such labels. If a name failed to match, it shows up there.
+- Each pair is scaled by two shares: the share of its home SA2's walkers (or riders) who live in the box, and the
+  share of its work SA2's who work there.
+
+**Perturbation.** TableBuilder adjusts every cell a little so that no one can be singled out. A pair of one or two
+people may come out as 0 or 3, and the cells do not add up exactly to the totals. The reader sums the cells and
+ignores the totals.
 
 ## What the model (M) must know to read the arrays
 
@@ -98,22 +162,61 @@ model's). The manifest says which. Nothing estimated or simulated may be shown a
 - A count by workplace includes people who live outside the box. Scale it to the count by home before pairing the
   two, as the gravity model does.
 
-**The gravity model.**
+**The journeys to work, from home zone to work zone.**
 
-- `od_walk_500m.npz` and `od_ride_1000m.npz` hold `o`, `d` and `flow`.
+- `journeys_walk_sa2.csv` and `journeys_ride_sa2.csv` give people a day by pair of 2016 SA2s (`home_sa2_2016`,
+  `work_sa2_2016`, `people`), the box's part of them. Every journey array after them is made from this one table
+  (`journeys.zone_table`).
+- Until a TableBuilder table is saved, the pairs are the gravity model's flows summed by pair of zones: `source`
+  `gravity`, simulated. Once it is saved, they are the Census's: `source` `tablebuilder`, observed.
+- `od_walk_500m.npz` and `od_ride_1000m.npz` hold `o`, `d` and `flow`. They lay the zone table over units: each unit
+  is a 500 m (riding: 1 km) cell cut by SA2. The flows are in proportion to walkers by home, walkers by workplace and
+  exp(-βd), balanced three ways: by unit sent, by unit received and by pair of zones (`spread` in the manifest). With
+  the gravity model's table they give back the model's own flows, within 0.08% (walking) and 0.003% (riding) in
+  Sydney and within 0.05% and 0.002% in Melbourne (`spread.differsFromModel`). They are simulated with the model's
+  table and estimated with TableBuilder's.
 - `o` and `d` are flat indices `row * W + column` on a 500 m or 1 km grid with the same origin. W is 210 (500 m) and
   105 (1 km) for Sydney, 142 and 71 for Melbourne.
 - `flow` is people a day each making one journey to work. The journey home is not in it, so count it separately.
-- Both sides are met. The model's report is in the manifest under `model`.
+- Both sides are met. The model's report is in the manifest under `model`, and the spread's under `spread`.
 - Distance is the straight line between cell centres, never the network. Pairs further apart than 5 km (walking) or
   30 km (riding) are dropped.
-- It is simulated. It stands in for the Census's table of origin and destination by mode, which needs a TableBuilder
-  account that nobody is to open.
+- While it is the model's, it stands in for the Census's table of origin and destination by mode. That table needs a
+  TableBuilder account, which Viveka will open (above).
 
 **Schools.**
 
 - `school_enrolment` includes the estimated non-government schools in Sydney.
 - `school_enrolment_published` holds only the government schools.
+- `school_primary` and `school_secondary` hold the students in primary and in secondary years, summed by cell.
+  Together they make `school_enrolment`.
+  - Victoria publishes both figures for each school.
+  - In NSW, a primary or a secondary school counts wholly to its level. A school that teaches both levels is split by
+    the share of secondary students at Victoria's schools of the same kind and sector. Such schools are the
+    government central and community schools, the schools for specific purposes, and OpenStreetMap's combined and
+    special non-government schools. The shares are:
+
+    | Sector | Combined | Special |
+    |---|---|---|
+    | Government | 55.6% (81 schools) | 45.1% (87) |
+    | Non-government | 59.6% (170) | 94.3% (32) |
+
+    The splits are estimated. They hold 112,505 primary and 164,133 secondary students in Sydney (`splitEstimated`),
+    and each school's `split` in `schools.json` says how it was split.
+- `school-days.json` gives the bell times under `bells`:
+  - `published` is what the State says. Victoria publishes one general school day, 8:30 am to 3:30 pm, and each
+    school sets its own times. NSW publishes none, so Sydney's is null, with `why`.
+  - `survey` comes from VISTA: weekday trips by students at primary and at secondary school. Arrivals are trips to
+    school between 06:00 and 11:00; departures are trips from school between 13:00 and 18:00. All four waves are
+    pooled and weighted. Each entry gives the median, the busiest quarter hour, shares by quarter hour, and `n`.
+
+    | | Arrive: median | Arrive: busiest | Leave: median | Leave: busiest |
+    |---|---|---|---|---|
+    | Primary | 08:40 (4,511 trips) | 08:45–09:00 | 15:30 (4,453) | 15:30–15:45 |
+    | Secondary | 08:30 (3,189) | 08:30–08:45 | 15:20 (3,142) | 15:15–15:30 |
+
+  - Melbourne's survey times are estimated. Sydney's are the same figures, borrowed as a guess and labelled
+    representative.
 - `schools.json` gives each school as a point (`x`, `n`) with `standing` published or estimated, and `how` for an
   estimate.
 - `shared/movement/<id>/school-days.json` gives each term's first and last student day, its days, and `closed`: the
@@ -256,6 +359,16 @@ Each file says its own shape under `shape`, one area to a line.
 - `tripLengths[mode].byPurpose[purpose]`: `n`, `meanKm`, `p25`, `median`, `p75` and `p90` of the distance along the
   trip.
 - `walkLegs[weekday|weekend]`: walking as a leg of trips by another mode.
+- `scooters`: the share of riding made on e-scooters. Riding here means trips whose main mode is a bicycle or an
+  e-scooter. The share comes from the three waves that ask about e-scooters (2022-23 to 2024-25), weighted.
+  - It is given as `all`, and by `byDay`, `byPurpose`, `byHours` (RiderLog's five bands) and `byCouncil` (the
+    council the trip starts in, with `code` and `name`).
+  - Each figure has `share`, `ci95`, `ridingTrips`, `scooterTrips` and `effectiveTrips`. The interval is the Wilson
+    interval of the weighted share over Kish's effective number of trips.
+  - `share` is null, with `why`, below 30 riding trips. `thin` marks a share with fewer than ten scooter trips behind
+    it.
+  - Sydney's `scooters.share` is null, with `why`: the Household Travel Survey's tables keep bicycles and scooters
+    inside "other", and the survey's unit records are not open.
 - `decays`: the fits behind `parameters.json`, with the same method on walks to work and to shops set beside
   Iacono's values.
 - No figure rests on fewer than 30 trips: below that, `perPerson` is null with `why`.
@@ -280,6 +393,30 @@ Each file says its own shape under `shape`, one area to a line.
     along the route (median 0.55). The walking model sends people too far. Why was not measured: balancing toward the
     workplaces in the centre may lengthen the walks, and Iacono's 1.68 per km, fitted to trips in Minnesota, may not
     suit these cities. M should test a steeper decay against VISTA's lengths before using these flows.
+- **The spread of the journeys** gives back the gravity model's flows when it is given the model's table (figures
+  above).
+  - Riding balances in four rounds.
+  - Walking stops at its limit of 500 rounds. By then 0.16% of Sydney's walkers by home and 0.02% of Melbourne's are
+    still not met: they are walkers in units the model could barely reach.
+- **TableBuilder's reader** was tested on a synthetic export built to the shape of the ABS's CSV:
+  - title lines;
+  - method headings one column off;
+  - blank cells for repeated labels;
+  - a total row and a total column;
+  - a workplace not stated;
+  - codes in place of names.
+  No real export has been seen.
+- **Scooters.** The sample is thin:
+  - 28 e-scooter trips among 1,050 riding trips: 2.5% weighted (1.6% to 3.9%);
+  - weekdays: 3.3% (28 of 804);
+  - weekends: none in 246.
+  Only four figures rest on ten or more scooter trips: all trips, weekdays, journeys to work (7.0%, 3.8% to 12.5%,
+  12 of 209) and the morning band (3.0%, 10 of 342). Most councils have fewer than 30 riding trips, so their share
+  is null. The nine with a share are all thin, with four scooter trips at most. M should use the share for all of
+  Melbourne, by purpose or by hour at most, and never a council's.
+- **Bells.** The survey times are when students' trips end or begin, not when the bell rings. Students who arrive
+  early or stay late spread them out. A few trips fall outside the windows: 124 to 191 of them, against 3,142 to
+  4,511 inside. The medians fall within Victoria's published day; two of them, 08:30 and 15:30, fall on its edges.
 - **The decays** come from VISTA by maximum likelihood, with intervals from resampling people:
   - walks to school: 0.99 per km (0.93 to 1.05, 1,527 trips);
   - walks to the places visitors go: 1.05 (0.89 to 1.25, 120 trips: residents' walks to tourist places, galleries,
@@ -316,8 +453,12 @@ Each file says its own shape under `shape`, one area to a line.
 
 ## What could not be verified, or was not done
 
-- **Pairs of home and workplace.** No observed origin and destination by mode can be read without TableBuilder, so
-  the gravity model's pairs are checked only against both of their sides and against VISTA's trip lengths.
+- **Pairs of home and workplace.** No observed origin and destination by mode can be read until Viveka saves the
+  TableBuilder table, so the gravity model's pairs are checked only against both of their sides and against VISTA's
+  trip lengths.
+- **Primary and secondary in NSW.** Schools that teach both levels are split by Victoria's shares, which may not suit
+  NSW. A NSW central school is not the same as a Victorian P–12 school.
+- **Sydney's bell times** are Victoria's. No open source gives Sydney's.
 - **NSW non-government enrolments** are estimates from Victoria's medians and cannot be checked against the true
   figures, which are not to be read.
 - **Jobs inside an SA2** outside the council surveys rest on floor area, unchecked. Floor area counts a warehouse's
@@ -333,7 +474,7 @@ Each file says its own shape under `shape`, one area to a line.
 - **Downloads.** The mesh block shapes (228 MB) were not among the large downloads the brief named; I downloaded them
   because the residents cannot be placed without them.
 
-Nothing waits on a key or a permission.
+Only the TableBuilder table waits on an account, and Viveka will open it.
 
 ## A sentence for the feed
 

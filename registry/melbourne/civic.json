@@ -573,7 +573,7 @@
     "limitations": "Geography is the council (origlga, destlga) and the home region: no SA1, SA2 or coordinates. Small samples for bikes, runners and scooters: pool years. Unit records about people: use weighted aggregates only.",
     "replaces": [],
     "match": "new",
-    "adapterWork": "Built by workstream G (tools/movement/ends.py, arrays in .geo/<id>/movement/, described in shared/movement/<id>/ends.manifest.json): shared/movement/melbourne/totals.json (trips a person by mode and council, rhythms by hour, trip lengths, walking legs), and the decays in parameters.json: walks to school 0.99 per km (1,527 trips), to the places visitors go 1.05 (120 trips)."
+    "adapterWork": "Built by workstream G (tools/movement/ends.py, arrays in .geo/<id>/movement/, described in shared/movement/<id>/ends.manifest.json): shared/movement/melbourne/totals.json (trips a person by mode and council, rhythms by hour, trip lengths, walking legs), and the decays in parameters.json: walks to school 0.99 per km (1,527 trips), to the places visitors go 1.05 (120 trips); the share of riding trips made on e-scooters by council, purpose and time of day, with the trips behind each figure (totals.json, scooters); and when primary and secondary students reach school and leave it (school-days.json, bells)."
   },
   {
     "id": "abs-census-travel-to-work-api",
@@ -677,7 +677,7 @@
     "limitations": "Needs the owner to register and export tables by hand. Cells are perturbed, and many small pairs come out as 0 or 3. Destination-zone boundaries are open (abs-asgs-2021-boundaries). Not verified: nothing was extracted. The only route to home-to-work pairs by mode. One record since 7 December 2026, folding the city records abs-tablebuilder-od (Sydney) and abs-tablebuilder-journey-to-work (Melbourne).",
     "replaces": [],
     "match": "new",
-    "adapterWork": "Manual: export SA2 of residence by SA2 or destination zone of work for Bicycle and Walked only, 2016 and 2021; until then a doubly constrained gravity model between G59/G62 origins and Working Population destinations stands in"
+    "adapterWork": "Reader built by workstream G (tools/movement/endslib/journeys.py, read by tools/movement/ends.py): export the 2016 Census, place of usual residence SA2 by place of work SA2 for each city's Greater Capital City, by Method of Travel to Work 232 Walked only and 010 Bicycle, as CSV to .geo/dl/ends/tablebuilder/<city>.csv (the table, step by step: docs/active-travel/handoff-ends.md), and rerun the build: its pairs then replace the model's, and nothing after them changes. Until then a doubly constrained gravity model between the 2016 counts by home (G59) and by workplace (Working Population Profile W22D) stands in, labelled simulated."
   },
   {
     "id": "cwanz-participation-survey",

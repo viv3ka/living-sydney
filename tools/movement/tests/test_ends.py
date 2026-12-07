@@ -8,7 +8,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
 sys.path.insert(0, os.path.join(ROOT, 'tools', 'movement'))
-from endslib import gravity, riderlog, schools, survey  # noqa: E402
+from endslib import gravity, journeys, riderlog, schools, survey  # noqa: E402
 from endslib.grid import Grid, frame, share_by_weight  # noqa: E402
 from endslib.xlsx import sheets, rows  # noqa: E402
 
@@ -119,7 +119,116 @@ class SchoolsTest(unittest.TestCase):
         self.assertEqual(schools.median_enrolment_vic_nongov(rs)['primary'], (200.0, 3))
 
 
+class SplitTest(unittest.TestCase):
+    def test_victorias_secondary_shares_and_a_school_split_by_them(self):
+        rs = [{'School_Type': 'Pri/Sec', 'Education_Sector': 'Government', 'Primary Total': '100', 'Secondary Total': '300'},
+              {'School_Type': 'Pri/Sec', 'Education_Sector': 'Government', 'Primary Total': '100', 'Secondary Total': '100'},
+              {'School_Type': 'Special', 'Education_Sector': 'Catholic', 'Primary Total': '10', 'Secondary Total': '30'},
+              {'School_Type': 'Primary', 'Education_Sector': 'Government', 'Primary Total': '500', 'Secondary Total': '0'}]
+        sh = schools.secondary_shares_vic(rs)
+        self.assertEqual(sh, {('government', 'combined'): (2 / 3, 2), ('non-government', 'special'): (0.75, 1)})
+        s = schools.split({'enrolment': 300.0, 'kind': 'combined'}, sh, 'government')
+        self.assertEqual((s['primary'], s['secondary']), (100.0, 200.0)); self.assertTrue(s['split'].startswith('estimated'))
+        s = schools.split({'enrolment': 80.0, 'kind': 'primary'}, sh, 'government')
+        self.assertEqual((s['primary'], s['secondary'], s['split']), (80.0, 0.0, 'by its level'))
+
+
+class JourneysTest(unittest.TestCase):
+    """The journeys to work come from one place (zone_table), from the gravity model or from TableBuilder's table, and are
+    laid over the units the same way either way."""
+    W100, K = 20, 5  # a 100 m grid 20 cells wide; units on a 500 m grid 4 wide
+
+    def cell(self, row, col):  # the 100 m cell at the middle of a 500 m square
+        return (row * self.K + 2) * self.W100 + col * self.K + 2
+
+    def units(self):
+        c = self.cell
+        home = (np.array([0, 0, 1, 1]), np.array([c(0, 0), c(0, 1), c(0, 2), c(0, 3)]), np.array([10.0, 20.0, 5.0, 15.0]))
+        work = (np.array([0, 1, 1]), np.array([c(1, 0), c(1, 2), c(0, 3)]), np.array([12.0, 30.0, 8.0]))
+        return journeys.Units(home, work, self.W100, self.K, 500)
+
+    def test_units_are_zones_cut_by_cells(self):
+        U = self.units()
+        self.assertEqual(len(U.zone), 6); self.assertEqual(U.W, 4)
+        self.assertEqual(U.home.sum(), 50); self.assertEqual(U.work.sum(), 50)
+        i = int(np.flatnonzero((U.zone == 1) & (U.cell == 3))[0])  # zone 1's unit at row 0, column 3 holds homes and work
+        self.assertEqual((U.home[i], U.work[i], U.x[i], U.n[i]), (15.0, 8.0, 1750.0, 250.0))
+
+    def test_the_spread_gives_back_the_gravity_models_flows(self):
+        U = self.units()
+        table, info, flows = journeys.zone_table('walk', U, 1.0, 5000)
+        self.assertEqual(info['source'], 'gravity')
+        (o, d, f), si = journeys.spread(table, U, 1.0, 5000, iters=2000, tol=1e-9)
+        self.assertAlmostEqual(si['placed'], 50.0, 6); self.assertAlmostEqual(table[2].sum(), 50.0, 6)
+        mine = {(a, b): v for a, b, v in zip(*journeys.group(o, d, f))}
+        theirs = {(a, b): v for a, b, v in zip(*journeys.group(*flows))}
+        self.assertEqual(set(k for k, v in theirs.items() if v > 1e-6), set(k for k, v in mine.items() if v > 1e-6))
+        for k, v in theirs.items(): self.assertAlmostEqual(mine.get(k, 0.0), v, 4)
+
+    def test_a_table_unlike_the_model_is_kept_pair_by_pair(self):
+        U = self.units()
+        table = (np.array([0, 0, 1]), np.array([1, 0, 1]), np.array([25.0, 5.0, 20.0]))  # most of zone 0's walkers to zone 1
+        (o, d, f), si = journeys.spread(table, U, 1.0, 5000, iters=2000, tol=1e-9)
+        hz, wz, v = journeys.group(U.zone[o], U.zone[d], f)
+        self.assertEqual(dict(zip(zip(hz.tolist(), wz.tolist()), np.round(v, 6).tolist())), {(0, 0): 5.0, (0, 1): 25.0, (1, 1): 20.0})
+        self.assertEqual(si['lost'], 0.0)
+        cells = journeys.to_cells(U, (o, d, f))
+        self.assertAlmostEqual(cells[2].sum(), 50.0, 6)
+
+    CSV = """"Australian Bureau of Statistics"
+
+"2016 Census - Counting Persons, Place of Work (MTWP)"
+"SA2 (UR) by SA2 (POW) and MTWP Method of Travel to Work"
+"Counting: Persons Place of Work"
+
+Filters:
+"Default Summation","Persons Place of Work"
+
+"MTWP Method of Travel to Work","Walked only","Bicycle","Total",
+"SA2 (UR)","SA2 (POW)",
+"Alpha","Alpha","10","2","12",
+"","Beta – East","3","1,004","1,007",
+"","POW not stated","5","0","5",
+"","Total","18","1,006","1,024",
+"101011002","101011001","0","7","7",
+"","Beta - East","4","","4",
+"Total","Total","22","1,013","1,035",
+
+"INFO","Cells in this table have been randomly adjusted to avoid the release of confidential data."
+"Copyright Commonwealth of Australia, 2018, see abs.gov.au/copyright"
+"""
+
+    def test_tablebuilder_csv(self):
+        with tempfile.TemporaryDirectory() as t:
+            os.makedirs(os.path.join(t, 'tablebuilder'))
+            path = os.path.join(t, 'tablebuilder', 'sydney.csv')
+            with open(path, 'w', encoding='utf-8-sig') as f: f.write(self.CSV)
+            self.assertEqual(journeys.tablebuilder_files(t, 'sydney'), [path]); self.assertEqual(journeys.tablebuilder_files(t, 'melbourne'), [])
+            tables, info = journeys.read_tablebuilder([path], ['101011001', '101011002'], ['Alpha', 'Beta - East'])
+            walk = dict(zip(zip(*[a.tolist() for a in tables['walk'][:2]]), tables['walk'][2].tolist()))
+            ride = dict(zip(zip(*[a.tolist() for a in tables['ride'][:2]]), tables['ride'][2].tolist()))
+            self.assertEqual(walk, {(0, 0): 10.0, (0, 1): 3.0, (1, 1): 4.0})
+            self.assertEqual(ride, {(0, 0): 2.0, (0, 1): 1004.0, (1, 0): 7.0})
+            self.assertEqual(info['totalRows'], 2); self.assertEqual(info['peopleUnplaced'], 5.0)
+            self.assertEqual(info['labelsUnplaced'], {'Alpha / POW not stated': 5.0})
+            (hz, wz, v), zi, flows = journeys.zone_table('ride', None, 1.0, 5000, [path], ['101011001', '101011002'], ['Alpha', 'Beta - East'],
+                                                         (np.array([1.0, 0.5]), np.array([1.0, 1.0])))
+            self.assertEqual((zi['source'], zi['published'], zi['inBox'], flows), ('tablebuilder', 1013.0, 2.0 + 1004.0 + 3.5, None))
+
+    def test_the_method_from_the_files_name_when_the_table_has_none(self):
+        with tempfile.TemporaryDirectory() as t:
+            path = os.path.join(t, 'melbourne-bicycle.csv')
+            with open(path, 'w') as f: f.write('"SA2 (UR)","SA2 (POW)","Count",\n"Alpha","Beta - East","12",\n')
+            tables, _ = journeys.read_tablebuilder([path], ['201011001', '201011002'], ['Alpha', 'Beta - East'])
+            self.assertEqual(list(tables), ['ride']); self.assertEqual(tables['ride'][2].tolist(), [12.0])
+
+
 class SurveyTest(unittest.TestCase):
+    def test_wilson_interval(self):
+        self.assertEqual(survey.wilson(5, 10), [0.2366, 0.7634])
+        lo, hi = survey.wilson(0, 28); self.assertEqual(lo, 0.0); self.assertLess(hi, 0.13)
+        self.assertEqual(survey.wilson(0, 0), [0.0, 1.0])
+
     def test_exponential_fit(self):
         rng = np.random.default_rng(3); km = rng.exponential(1 / 1.3, 4000)
         f = survey.fit_beta(km, np.ones(len(km)), boot=200)

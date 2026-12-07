@@ -98,7 +98,7 @@ def keys_for(city):
     st = STATE[city][1].lower()
     ks = ['mb_counts', 'mb_shp', 'lga_shp', 'sa2_2016_shp', f'wpp2021_{st}', f'wpp2016_{st}', f'gcp2016_{st}', f'gcp2021_{st}', 'vic_school_enrolments']
     if city == 'sydney':
-        ks += ['fes', 'nsw_schools', 'nsw_terms_2026', 'nsw_terms_2027', 'npws_tracks', 'nsw_visits', 'hts_lga', 'hts_sa3', 'hts_region', 'riderlog_sydney']
+        ks += ['fes', 'nsw_schools', 'nsw_terms_2026', 'nsw_terms_2027', 'npws_tracks', 'nsw_visits', 'hts_lga', 'hts_sa3', 'hts_region', 'riderlog_sydney'] + VISTA_KEYS
     else:
         ks += ['clue_jobs', 'clue_blocks', 'clue_cafes', 'clue_bars', 'vic_school_locations', 'vic_dates'] + VISTA_KEYS + \
               [f'riderlog_melbourne_{y}' for y in (2010, 2011, 2012, 2013)]
@@ -150,6 +150,9 @@ OTHER_LICENCES = {
     'overture': 'per row: CDLA-Permissive-2.0 (Meta, Microsoft), Apache-2.0 (Foursquare: keep its notice), CC0 (AllThePlaces)',
     'overture_buildings': 'ODbL 1.0 (OpenStreetMap) and CDLA-Permissive-2.0 (Overture); attribute OpenStreetMap contributors and Overture Maps Foundation',
     'osm': 'ODbL 1.0; attribute OpenStreetMap contributors (arrays made from it are a derived database under the same licence)',
+    # a table exported by hand from Census TableBuilder and saved in .geo/dl/ends/tablebuilder/ (journeys.py): only when there is one
+    'tablebuilder_sydney': 'CC BY 4.0 (ABS site notice); attribute Australian Bureau of Statistics',
+    'tablebuilder_melbourne': 'CC BY 4.0 (ABS site notice); attribute Australian Bureau of Statistics',
 }
 
 

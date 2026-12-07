@@ -4,6 +4,169 @@
   "nsw_terms_2026",
   "nsw_terms_2027"
  ],
+ "bells": {
+  "about": "When students reach school and leave it on a school day. published is what the State says; survey is when the students in VISTA (Victoria's travel survey, the waves listed pooled, weighted) arrived at school and set off from it on weekdays, by quarter hour inside the window, for those at primary and at secondary school. Sydney has no open survey of its own trips by the hour, so these are Victoria's, borrowed as a guess: representative.",
+  "published": {
+   "window": null,
+   "standing": null,
+   "why": "The NSW Department of Education publishes no school hours for the State: each school sets its own bell times and posts them on its own site"
+  },
+  "survey": {
+   "basis": "representative",
+   "source": "vista",
+   "waves": [
+    "2012_2020",
+    "2022_2023",
+    "2023_2024",
+    "2024_2025"
+   ],
+   "primary": {
+    "arrive": {
+     "window": [
+      "06:00",
+      "11:00"
+     ],
+     "n": 4511,
+     "outsideWindow": 124,
+     "median": "08:40",
+     "peak": [
+      "08:45",
+      "09:00"
+     ],
+     "quarterHours": [
+      0.0009,
+      0.0,
+      0.0005,
+      0.0009,
+      0.0056,
+      0.0067,
+      0.0104,
+      0.0153,
+      0.0438,
+      0.1064,
+      0.369,
+      0.3824,
+      0.0475,
+      0.0042,
+      0.0008,
+      0.0018,
+      0.0007,
+      0.0012,
+      0.0016,
+      0.0002
+     ]
+    },
+    "leave": {
+     "window": [
+      "13:00",
+      "18:00"
+     ],
+     "n": 4453,
+     "outsideWindow": 181,
+     "median": "15:30",
+     "peak": [
+      "15:30",
+      "15:45"
+     ],
+     "quarterHours": [
+      0.0014,
+      0.001,
+      0.0019,
+      0.002,
+      0.0039,
+      0.0014,
+      0.0072,
+      0.0061,
+      0.0723,
+      0.2295,
+      0.4697,
+      0.0847,
+      0.0282,
+      0.009,
+      0.0155,
+      0.0108,
+      0.0124,
+      0.0112,
+      0.0195,
+      0.0122
+     ]
+    }
+   },
+   "secondary": {
+    "arrive": {
+     "window": [
+      "06:00",
+      "11:00"
+     ],
+     "n": 3189,
+     "outsideWindow": 141,
+     "median": "08:30",
+     "peak": [
+      "08:30",
+      "08:45"
+     ],
+     "quarterHours": [
+      0.0002,
+      0.0014,
+      0.0015,
+      0.0047,
+      0.0028,
+      0.0053,
+      0.0084,
+      0.0281,
+      0.1255,
+      0.2652,
+      0.3237,
+      0.1726,
+      0.0379,
+      0.0053,
+      0.0033,
+      0.0032,
+      0.0017,
+      0.0027,
+      0.0034,
+      0.0029
+     ]
+    },
+    "leave": {
+     "window": [
+      "13:00",
+      "18:00"
+     ],
+     "n": 3142,
+     "outsideWindow": 191,
+     "median": "15:20",
+     "peak": [
+      "15:15",
+      "15:30"
+     ],
+     "quarterHours": [
+      0.0116,
+      0.0077,
+      0.0035,
+      0.0036,
+      0.0039,
+      0.0081,
+      0.0133,
+      0.0259,
+      0.22,
+      0.3235,
+      0.2331,
+      0.0648,
+      0.025,
+      0.0127,
+      0.0138,
+      0.0057,
+      0.0108,
+      0.0043,
+      0.0065,
+      0.0022
+     ]
+    }
+   }
+  },
+  "shape": "survey.primary|secondary.arrive|leave: window, n (trips inside it), outsideWindow, median, peak (the busiest quarter hour), quarterHours (shares of the trips in each quarter hour of the window, summing to one)"
+ },
  "urls": [
   "https://education.nsw.gov.au/content/dam/main-education/schooling/calendars/2026/2026Calendar_v2.ics",
   "https://education.nsw.gov.au/content/dam/main-education/schooling/calendars/2027/2027_Calendar.ics"

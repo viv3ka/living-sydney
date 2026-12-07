@@ -73,16 +73,98 @@ def _vista_view(con, d):
     legs_new = ', '.join(f"mode{i}, try_cast(replace(dist{i}, ',', '') as double) dist{i}" for i in range(1, 10))
     for w in WAVES_NEW:
         parts.append(f"""select '{w}' wave, tripid, persid, hhid, dayType daytype, try_cast(replace(starthour, ',', '') as int) hr, linkmode, trippurp, destpurp1, destpurp2,
-            destplace1, destplace2, try_cast(replace(cumdist, ',', '') as double) km, try_cast(replace(trippoststratweight, ',', '') as double) w, {legs_new}
+            destplace1, destplace2, try_cast(replace(cumdist, ',', '') as double) km, try_cast(replace(trippoststratweight, ',', '') as double) w, {legs_new},
+            origpurp2, origlga, try_cast(replace(startime, ',', '') as int) t0, try_cast(replace(arrtime, ',', '') as int) t1
             from read_csv_auto('{d}/trips_vista_{w}.csv', all_varchar=true)""")
     parts.append(f"""select '2012_2020' wave, tripid, persid, hhid, case when try_cast(replace(wdtripwgt_LGA, ',', '') as double) > 0 then 'Weekday' else 'Weekend' end daytype,
         try_cast(replace(starthour, ',', '') as int) hr, linkmode, trippurp, destpurp1, destpurp2, destplace1, destplace2, try_cast(replace(cumdist, ',', '') as double) km,
-        coalesce(try_cast(replace(wdtripwgt_LGA, ',', '') as double), 0) + coalesce(try_cast(replace(wetripwgt_LGA, ',', '') as double), 0) w, {legs_new}
+        coalesce(try_cast(replace(wdtripwgt_LGA, ',', '') as double), 0) + coalesce(try_cast(replace(wetripwgt_LGA, ',', '') as double), 0) w, {legs_new},
+        origpurp2, origLGA origlga, try_cast(replace(startime, ',', '') as int) t0, try_cast(replace(arrtime, ',', '') as int) t1
         from read_csv_auto('{d}/trips_vista_2012_2020_lga_v1.csv', all_varchar=true)""")
     # Numbers are read as text and cleaned first: the 2012-2020 file writes large weights with a thousands separator
     # ("1,675.90"), which a plain cast would silently turn into nothing. A table, not a view, so the files are read once.
     con.execute('create or replace table raw as ' + ' union all '.join(parts))
     con.execute("create or replace table trips as select *, w / avg(w) over (partition by wave) wn from raw where w > 0")
+
+
+def _students(con, d):
+    """Whether each person is at primary or secondary school (VISTA's studying), every wave; persid carries its wave."""
+    parts = [f"select persid, studying from read_csv_auto('{d}/person_vista_{w}.csv', all_varchar=true)" for w in WAVES_NEW]
+    parts.append(f"select persid, studying from read_csv_auto('{d}/persons_vista_2012_2020_lga_v1.csv', all_varchar=true)")
+    con.execute('create or replace table stud as ' + ' union all '.join(parts))
+
+
+def wilson(k, n, z=1.96):
+    """The 95% Wilson interval of k in n (k and n may be weighted: a share times an effective sample size, and that size)."""
+    if n <= 0: return [0.0, 1.0]
+    p = k / n; den = 1 + z * z / n
+    mid = (p + z * z / (2 * n)) / den; half = z * np.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / den
+    return [round(float(max(0.0, mid - half)), 4), round(float(min(1.0, mid + half)), 4)]
+
+
+SCOOTER_THIN = 10
+
+
+def scooters(con):
+    """The share of riding (trips whose main mode is a bicycle or an e-scooter) made on e-scooters: overall, by day, by
+    purpose, by the hour the trip starts and by the council it starts in, from the waves that ask about e-scooters
+    (2022-23 on), weighted. Each share comes with the riding and scooter trips behind it and a 95% interval from those
+    weighted share over the trips' effective number (Kish); null below MIN_N riding trips, and thin where fewer than SCOOTER_THIN scooter trips stand behind it."""
+    from .riderlog import BANDS
+    P = _purpose_case()
+    rs = con.execute(f"""select origlga, {P} p, hr, daytype, linkmode = 'e-Scooter' s, wn from trips
+        where wave <> '2012_2020' and linkmode in ('Bicycle', 'e-Scooter') order by all""").fetchall()
+    lga = np.array([r[0] or '' for r in rs], object); pur = np.array([r[1] for r in rs], object)
+    hr = np.array([r[2] if r[2] is not None else -1 for r in rs]); day = np.array([r[3] for r in rs], object)
+    sc = np.array([bool(r[4]) for r in rs]); w = np.array([r[5] for r in rs], float)
+
+    def share(m):
+        n, k = int(m.sum()), int((m & sc).sum())
+        e = {'ridingTrips': n, 'scooterTrips': k}
+        if n < MIN_N: return {'share': None, **e, 'why': f'fewer than {MIN_N} riding trips in the sample'}
+        p = float(w[m & sc].sum() / w[m].sum()); neff = float(w[m].sum() ** 2 / (w[m] ** 2).sum())  # Kish's effective sample size
+        e = {'share': round(p, 4), 'ci95': wilson(p * neff, neff), **e, 'effectiveTrips': round(neff, 1)}
+        if k < SCOOTER_THIN: e['thin'] = True
+        return e
+    allm = np.ones(len(rs), bool)
+    return {'waves': list(WAVES_NEW), 'all': share(allm),
+            'byDay': {d.lower(): share(day == d) for d in ('Weekday', 'Weekend')},
+            'byPurpose': {p: share(pur == p) for p in sorted(set(pur))},
+            'byHours': {b[2]: share((hr >= b[0]) & (hr < b[1])) for b in BANDS},
+            'byCouncil': {v: share(lga == v) for v in sorted(set(lga)) if v}}
+
+
+def _hhmm(m):
+    m = int(round(m)); return f'{m // 60:02d}:{m % 60:02d}'
+
+
+BELL_WINDOWS = {'arrive': (6 * 60, 11 * 60), 'leave': (13 * 60, 18 * 60)}
+
+
+def bells(d):
+    """When primary and secondary students reach school and leave it on weekdays, by quarter hour: VISTA's trips to school
+    (destination purpose At school, by arrival time) and from it (origin purpose At school, by start time) of people at
+    primary or secondary school, every wave pooled, weighted."""
+    import duckdb
+    con = duckdb.connect()
+    _vista_view(con, d); _students(con, d)
+    out = {'waves': [w[0] for w in con.execute("select distinct wave from trips order by 1").fetchall()]}
+    for level in ('Primary', 'Secondary'):
+        e = out[level.lower()] = {}
+        for what, col, cond in (('arrive', 't1', "destpurp2 = 'At school'"), ('leave', 't0', "origpurp2 = 'At school'")):
+            lo, hi = BELL_WINDOWS[what]
+            x = con.execute(f"""select {col}, wn from trips join stud using (persid) where studying = '{level}' and daytype = 'Weekday' and {cond}
+                and {col} is not null order by all""").fetchall()
+            t = np.array([r[0] for r in x], float); w = np.array([r[1] for r in x], float)
+            m = (t >= lo) & (t < hi)
+            if m.sum() < MIN_N:
+                e[what] = {'n': int(m.sum()), 'why': f'fewer than {MIN_N} trips'}; continue
+            bins = np.arange(lo, hi + 1, 15)
+            h = np.histogram(t[m], bins, weights=w[m])[0]
+            peak = int(bins[np.argmax(h)])
+            e[what] = {'window': [_hhmm(lo), _hhmm(hi)], 'n': int(m.sum()), 'outsideWindow': int((~m).sum()), 'median': _hhmm(_wq(t[m], w[m], [0.5])[0]),
+                       'peak': [_hhmm(peak), _hhmm(peak + 15)], 'quarterHours': [round(float(v), 4) for v in h / h.sum()]}
+    return out
 
 
 def _wq(x, w, qs):
@@ -181,6 +263,7 @@ def vista(d):
         for k in ('walkTrips', 'walkKm', 'legs', 'legKm'): e[k] = round(e[k])
         for v in e['byMode'].values(): v['trips'] = round(v['trips'])
     out['walkLegs'] = wl
+    out['scooters'] = scooters(con)
     out['con'] = con
     return out
 

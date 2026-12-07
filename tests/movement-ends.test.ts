@@ -12,7 +12,7 @@ const CITIES = ['sydney', 'melbourne'] as const;
 const NOT_OPEN = /\bNC\b|non-?commercial|\bND\b|no-?deriv/i;
 
 type Check = { published: number; what: string; difference?: string; shareInBox?: string; note?: string };
-type Arr = { file: string; grid: string; shape?: number[]; unit: string; what: string; standing: string; sources: string[]; year: number | string; licence: string; total: number; check?: Check; model?: Record<string, number> };
+type Arr = { file: string; grid: string; shape?: number[]; unit: string; what: string; standing: string; sources: string[]; year: number | string; licence: string; total: number; check?: Check; model?: Record<string, number>; source?: string; spread?: Record<string, number>; splitEstimated?: number };
 type Manifest = { city: string; command: string; grid: { cell: number; x0: number; n0: number; w: number; h: number }; arrays: Record<string, Arr>; sources: Record<string, { registry: string; licence: string; url?: string; file: string }> };
 type Term = { year: number; term: number; first: string; last: string; days: number; closed: string[] };
 
@@ -37,7 +37,7 @@ for (const city of CITIES) describe(`trip ends for ${city}`, () => {
   it('give every array its unit, standing, sources, year and licence', () => {
     expect(Object.keys(m.arrays).length).toBeGreaterThan(25);
     for (const [k, a] of Object.entries(m.arrays)) {
-      expect(a.file, k).toMatch(new RegExp(`^${k}\\.(npy|npz|json)$`)); expect(a.unit, k).toBeTruthy(); expect(a.what.length, k).toBeGreaterThan(30);
+      expect(a.file, k).toMatch(new RegExp(`^${k}\\.(npy|npz|json|csv)$`)); expect(a.unit, k).toBeTruthy(); expect(a.what.length, k).toBeGreaterThan(30);
       expect(a.standing, k).toMatch(/^(observed|estimated|simulated)\b/); expect(a.year, k).toBeTruthy(); expect(a.licence, k).toBeTruthy();
       expect(Number.isFinite(a.total) && a.total >= 0, k).toBe(true);
       if (a.grid === '100 m') expect(a.shape, k).toEqual([m.grid.h, m.grid.w]);
@@ -56,13 +56,27 @@ for (const city of CITIES) describe(`trip ends for ${city}`, () => {
     expect(checked.map(([k]) => k)).toEqual(expect.arrayContaining(['residents', 'jobs', 'walk_home', 'walk_work', 'ride_home', 'ride_work']));
     for (const [k, a] of checked) expect(Math.abs(parseFloat(a.check!.difference!)), k).toBeLessThan(1);
   });
-  it('say the origin and destination of walks and rides to work are a gravity model\'s, which meets both sides', () => {
-    for (const k of ['od_walk_500m', 'od_ride_1000m']) {
-      const a = m.arrays[k], i = a.model!;
-      expect(a.standing).toBe('simulated'); expect(a.what).toMatch(/gravity model/); expect(a.what).toMatch(/TableBuilder/);
-      expect(i.rowMissShare).toBeLessThan(0.01); expect(Math.abs(i.flowTotal - i.homeTotal) / i.homeTotal).toBeLessThan(1e-6);
+  it('take the journeys to work from one table of zone pairs, the gravity model\'s until TableBuilder\'s is saved, and lay it over the cells', () => {
+    for (const [mode, od] of [['walk', 'od_walk_500m'], ['ride', 'od_ride_1000m']] as const) {
+      const z = m.arrays[`journeys_${mode}_sa2`], a = m.arrays[od], s = a.spread!;
+      expect(z.source).toBe(a.source); expect(['gravity', 'tablebuilder']).toContain(z.source);
+      expect(Math.abs(s.placed - s.people) / s.people, od).toBeLessThan(1e-6); expect(s.lost).toBe(0);
+      expect(Math.abs(a.total - z.total) / z.total, od).toBeLessThan(1e-4);
+      if (z.source === 'gravity') {
+        const i = a.model!;
+        expect(z.standing).toBe('simulated'); expect(a.standing).toBe('simulated');
+        expect(a.what).toMatch(/gravity model/); expect(a.what).toMatch(/TableBuilder/); expect(z.what).toMatch(/TableBuilder/);
+        expect(i.rowMissShare).toBeLessThan(0.01); expect(Math.abs(i.flowTotal - i.homeTotal) / i.homeTotal).toBeLessThan(1e-6);
+        expect(s.differsFromModel, od).toBeLessThan(0.01);
+      } else { expect(z.standing).toBe('observed'); expect(a.standing).toBe('estimated'); expect(m.sources[`tablebuilder_${city}`]).toBeDefined(); }
     }
-    expect(m.arrays.od_walk_500m.model!.meanKm).toBeLessThan(m.arrays.od_ride_1000m.model!.meanKm);
+    expect(m.arrays.od_walk_500m.spread!.meanKm).toBeLessThan(m.arrays.od_ride_1000m.spread!.meanKm);
+  });
+  it('keep primary and secondary students apart, together the schools\' enrolment', () => {
+    const [e, p, s] = ['school_enrolment', 'school_primary', 'school_secondary'].map((k) => m.arrays[k].total);
+    expect(Math.abs(p + s - e) / e).toBeLessThan(1e-3); expect(p).toBeGreaterThan(0.4 * e); expect(s).toBeGreaterThan(0.3 * e);
+    if (city === 'melbourne') expect(m.arrays.school_primary.standing).toBe('observed');
+    else { expect(m.arrays.school_secondary.standing).toMatch(/estimated/); expect(m.arrays.school_secondary.splitEstimated).toBeGreaterThan(0); }
   });
   it('count rides only where five or more pass', () => {
     const a = m.arrays.riderlog_total;
@@ -83,8 +97,33 @@ for (const city of CITIES) describe(`trip ends for ${city}`, () => {
     else for (const a of T.areas) for (const d of ['weekday', 'weekend']) for (const [mode, t] of Object.entries((a[d]?.trips ?? {}) as Record<string, { perPerson: number | null; n: number }>))
       expect(t.perPerson === null || t.n >= 30, `${a.name} ${d} ${mode}`).toBe(true);
   });
+  it('give the share of riding on e-scooters with the trips behind it, or say there is none', () => {
+    type Share = { share: number | null; ci95?: [number, number]; ridingTrips: number; scooterTrips: number; thin?: boolean; why?: string };
+    const S = T.scooters as { share?: null; why?: string; all: Share; byDay: Record<string, Share>; byPurpose: Record<string, Share>; byHours: Record<string, Share>; byCouncil: Record<string, Share> };
+    if (city === 'sydney') { expect(S.share).toBeNull(); expect(S.why).toMatch(/Melbourne/); expect(S.why).toMatch(/guess/); return; }
+    const all = [S.all, ...[S.byDay, S.byPurpose, S.byHours, S.byCouncil].flatMap((o) => Object.values(o))];
+    expect(Object.keys(S.byCouncil).length).toBeGreaterThan(20); expect(S.all.share!).toBeGreaterThan(0); expect(S.all.share!).toBeLessThan(0.2);
+    for (const x of all) {
+      expect(x.scooterTrips).toBeLessThanOrEqual(x.ridingTrips);
+      if (x.ridingTrips < 30) { expect(x.share).toBeNull(); expect(x.why).toBeTruthy(); continue; }
+      expect(x.ci95![0]).toBeLessThanOrEqual(x.share!); expect(x.ci95![1]).toBeGreaterThanOrEqual(x.share!);
+      expect(Boolean(x.thin)).toBe(x.scooterTrips < 10);
+    }
+  });
 
-  const D = read(`shared/movement/${city}/school-days.json`) as { licence: string; terms: Term[] };
+  type Bell = { window: [string, string]; n: number; median: string; peak: [string, string]; quarterHours: number[] };
+  const D = read(`shared/movement/${city}/school-days.json`) as { licence: string; terms: Term[]; bells: { published: { window: [string, string] | null; url?: string; why?: string }; survey: { basis: string; source: string } & Record<'primary' | 'secondary', Record<'arrive' | 'leave', Bell>> } };
+  it('say when the bells ring: what the State publishes, else when the survey\'s students come and go, and which', () => {
+    const b = D.bells;
+    if (city === 'melbourne') { expect(b.published.window).toEqual(['08:30', '15:30']); expect(b.published.url).toMatch(/^https:\/\/www2\.education\.vic\.gov\.au\//); expect(b.survey.basis).toBe('estimated'); }
+    else { expect(b.published.window).toBeNull(); expect(b.published.why).toBeTruthy(); expect(b.survey.basis).toBe('representative'); }
+    for (const level of ['primary', 'secondary'] as const) for (const w of ['arrive', 'leave'] as const) {
+      const e = b.survey[level][w];
+      expect(e.n).toBeGreaterThanOrEqual(30); expect(e.quarterHours.reduce((x, y) => x + y, 0)).toBeCloseTo(1, 3);
+      expect(e.median >= e.window[0] && e.median < e.window[1]).toBe(true);
+    }
+    expect(b.survey.secondary.arrive.median <= b.survey.primary.arrive.median).toBe(true);
+  });
   it('give each term\'s student days, weekdays less the days it is closed', () => {
     expect(D.licence).toMatch(/^CC BY 4\.0/);
     const key = (t: Term) => t.year * 10 + t.term;

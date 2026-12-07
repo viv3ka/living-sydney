@@ -10,12 +10,12 @@ Overture buildings from .geo/<id>/ (made by `CITY=<id> npm run bake`), and write
 and its total beside the published one), totals.json (the surveys' totals the model is held to) and school-days.json.
 docs/active-travel/handoff-ends.md says how each part was made and what it can and cannot say.
 """
-import datetime, json, os, re, sys, time
+import csv, datetime, json, os, re, sys, time
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from endslib import sources, gravity, osm, places, riderlog, schools, survey  # noqa: E402
+from endslib import sources, journeys, osm, places, riderlog, schools, survey  # noqa: E402
 from endslib.census import Census, survey_pixels, log  # noqa: E402
 from endslib.grid import ROOT, Grid  # noqa: E402
 from endslib.xlsx import sheets, rows  # noqa: E402
@@ -122,9 +122,9 @@ def census_part(city, dl, out, g):
                   f"place of work (no fixed address, not stated, migratory)"),
             extra={'sharpenedSA2': ji['sharpenedSA2'], 'councilSurvey': {**sinfo, 'name': sname,
                    'wppForTheSameSA2s': float(sum(tot[codes.index(s)] for s in ji['sharpenedSA2']))}, 'floor': finfo})
-    home, hi = c.journey_2016('home', c.pix_value(emp), emp)
+    home, hi, hzones = c.journey_2016('home', c.pix_value(emp), emp)
     land = c.mb_area * c.mb_nonres
-    work, wi = c.journey_2016('work', c.jobs_pix, np.where(land > 0, land, c.mb_area * 0.01))
+    work, wi, wzones = c.journey_2016('work', c.jobs_pix, np.where(land > 0, land, c.mb_area * 0.01))
     j21 = c.journey_2021_totals()
     joined = ('2016 counts (one method only: walked the whole way, or rode a bicycle the whole way) for each 2016 SA2, spread over that SA2\'s 2016 '
               'shape by where the 2021 Census puts ')
@@ -138,20 +138,53 @@ def census_part(city, dl, out, g):
                 check(wi[mode]['publishedInBox'], f'WPP 2016 (W22D) for the 2016 SA2s in the box, those on its edge by their share', wi[mode]['grid'],
                       f"the State: {wi[mode]['statePublished']:.0f}, {wi[mode]['noPlace']:.0f} with no place of work; in 2021 (W22D): "
                       f"{j21['walkedOnly' if mode == 'walk' else 'bicycleOnly']:.0f}"))
-    # the journey to work, home cell to work cell: a gravity model in place of the Census's own table
+    # the journey to work: journeys from home zone to work zone (journeys.zone_table: the gravity model, or the Census's own
+    # table from TableBuilder where one is saved), then laid over cells the same way whichever it was
     P = parameters()['reach']
+    codes16, names16 = c.sa2_2016()[0], c.sa2_2016_names
+    tb = journeys.tablebuilder_files(dl, city)
     for mode, cell, beta, limit in (('walk', 500, P['walkDecay']['work'], 5000), ('ride', 1000, P['rideDecay']['work'], 30000)):
         k = cell // g.cell
-        (o, d, f), gi = gravity.model(g.coarsen(home[mode], k), g.coarsen(work[mode], k), cell, beta['value'], limit)
+        U = journeys.Units(hzones[mode], wzones[mode], g.w, k, cell)
+        (hz, wz, people), zi, model_flows = journeys.zone_table(mode, U, beta['value'], limit, tb, codes16, names16, (hzones['inbox'], wzones['inbox']))
+        flows, si = journeys.spread((hz, wz, people), U, beta['value'], limit)
+        o, d, f = journeys.to_cells(U, flows)
+        observed = zi['source'] == 'tablebuilder'
+        if model_flows is not None:
+            mo, md, mf = journeys.to_cells(U, model_flows)
+            a = dict(zip(zip(o.tolist(), d.tolist()), f.tolist())); b = dict(zip(zip(mo.tolist(), md.tolist()), mf.tolist()))
+            si['differsFromModel'] = sum(abs(a.get(x, 0) - b.get(x, 0)) for x in set(a) | set(b)) / 2 / max(sum(b.values()), 1e-9)
+        zname = f'journeys_{mode}_sa2'
+        with open(os.path.join(out.dir, zname + '.csv'), 'w', newline='', encoding='utf-8') as fh:
+            wr = csv.writer(fh); wr.writerow(['home_sa2_2016', 'work_sa2_2016', 'people'])
+            for h_, w_, v_ in sorted(zip(hz.tolist(), wz.tolist(), people.tolist())):
+                if v_ > 0: wr.writerow([codes16[h_], codes16[w_], round(v_, 3)])
+        label = 'Walkers' if mode == 'walk' else 'Riders'
+        src_zone = ([f'tablebuilder_{city}'] if observed else [s for s in out.arrays[f'{mode}_home']['sources']] + [f'wpp2016_{c.st.lower()}'])
+        if observed:
+            zwhat = (f'{label} to work on Census day 2016 from each home SA2 (2016) to each work SA2, from the Census\'s own table (TableBuilder: place of '
+                     f'usual residence by place of work by method of travel, {"Walked only" if mode == "walk" else "Bicycle"}), as the ABS perturbs it; each '
+                     'pair by the home zone\'s share in the box times the work zone\'s.')
+        else:
+            zwhat = (f'{label} to work from each home SA2 (2016) to each work SA2: the gravity model\'s flows (exp(-{beta["value"]} d), d the straight '
+                     f'line between cell centres in km, {beta["src"]}, pairs within {limit // 1000} km, both sides balanced) summed by pair of zones. It '
+                     'stands in for the Census\'s own table, which needs a TableBuilder account: a table saved in .geo/dl/ends/tablebuilder/ takes its '
+                     'place (journeys.py).')
+        out.put_file(zname, zname + '.csv', 'persons a day (one journey to work each)', zwhat, OBSERVED if observed else SIMULATED, src_zone, 2016,
+                     total=float(people.sum()), extra={'source': zi['source'], 'zonePairs': int((people > 0).sum()),
+                                                       **({'tablebuilder': zi} if observed else {'model': zi['model']})})
         name = f'od_{mode}_{cell}m'
         np.savez_compressed(os.path.join(out.dir, name + '.npz'), o=o.astype(np.int32), d=d.astype(np.int32), flow=f.astype(np.float32))
-        out.put_file(name, name + '.npz', 'persons a day (both ways counted once)',
-                     f'{"Walkers" if mode == "walk" else "Riders"} to work from each {cell} m home cell to each {cell} m work cell: a doubly constrained '
-                     f'gravity model between the counts by home and by workplace above, exp(-{beta["value"]} d) with d the straight line between cell '
-                     f'centres in km ({beta["src"]}), pairs within {limit // 1000} km. It stands in for the Census\'s origin-destination table, which needs a '
-                     'TableBuilder account nobody is to open: the flows are the model\'s, not the Census\'s. o and d are flat indices on a grid of '
+        out.put_file(name, name + '.npz', 'persons a day (one journey to work each; the way home is not in it)',
+                     f'{label} to work from each {cell} m home cell to each {cell} m work cell: the journeys of {zname} laid over the parts of cells inside '
+                     f'each zone, in proportion to the walkers by home in the one, by workplace in the other and exp(-{beta["value"]} d), balanced so '
+                     'that each pair of zones carries what the zone table says and each part of a cell sends and receives as near its own count as the '
+                     'table allows. ' + ('The pairs of zones are the Census\'s; their spread over cells is estimated. ' if observed else
+                     'The pairs of zones are the gravity model\'s, so the flows are the model\'s, not the Census\'s: it stands in for the Census\'s '
+                     'origin-destination table, which needs a TableBuilder account. ') + 'o and d are flat indices on a grid of '
                      f'{g.w // k} by {g.h // k} cells (row * {g.w // k} + column, row 0 the southernmost) with the 100 m grid\'s origin.',
-                     SIMULATED, [s for s in out.arrays[f'{mode}_home']['sources']] + [f'wpp2016_{c.st.lower()}'], 2016, total=f.sum(), extra={'model': gi})
+                     ESTIMATED if observed else SIMULATED, src_zone + ['sa2_2016_shp'], 2016, total=float(f.sum()),
+                     extra={'source': zi['source'], 'spread': si, **({} if observed else {'model': zi['model']})})
     return c, et, j21
 
 
@@ -179,12 +212,13 @@ def council_survey(city, dl, c, fp):
 def schools_part(city, dl, out, g, L):
     enr = schools.read_csv(sources.path(dl, 'vic_school_enrolments'))
     med = schools.median_enrolment_vic_nongov(enr)
+    shares = schools.secondary_shares_vic(enr)
     if city == 'melbourne':
         pts, info = schools.vic_schools(sources.path(dl, 'vic_school_locations'), sources.path(dl, 'vic_school_enrolments'), g)
         srcs, chk = ['vic_school_locations', 'vic_school_enrolments'], None
         what = 'Every school in the box, all sectors, with its enrolment at the February 2026 census, at its published place'
     else:
-        gov, oth, info = schools.nsw_schools(sources.path(dl, 'nsw_schools'), L['school'], med, g)
+        gov, oth, info = schools.nsw_schools(sources.path(dl, 'nsw_schools'), L['school'], med, g, shares)
         pts = gov + oth
         srcs = ['nsw_schools', 'vic_school_enrolments']
         what = ('NSW government schools in the box with their latest enrolment (full-time equivalent, as the master dataset gives it), at their published '
@@ -205,6 +239,15 @@ def schools_part(city, dl, out, g, L):
                  extra={'schools': len(pts), 'estimated': int(est.sum()), 'estimatedStudents': round(float(e[est].sum())), 'info': info})
     out.put('school_enrolment', g.points(x, n, e), 'students', 'The schools above summed by cell (estimated enrolments included; school_enrolment_published '
             'holds only the published)', 'observed and estimated' if est.any() else OBSERVED, out.arrays['schools']['sources'], 2026)
+    split_est = np.array([p['split'].startswith('estimated') for p in pts])
+    for level in ('primary', 'secondary'):
+        v = np.array([p[level] or 0 for p in pts], float)
+        out.put(f'school_{level}', g.points(x, n, v), 'students', f'Students in {level} years at the schools above, summed by cell: '
+                + ('as each school publishes them' if city == 'melbourne' else
+                   'a primary or secondary school\'s all to its level; a school of both (central and community schools, schools for specific purposes, '
+                   'and the combined non-government schools) split by the share of secondary students at Victoria\'s schools of the same kind and sector'),
+                OBSERVED if city == 'melbourne' else 'observed and estimated', out.arrays['schools']['sources'], 2026,
+                extra={'splitEstimated': round(float(v[split_est].sum()))} if split_est.any() else None)
     if est.any():
         out.put('school_enrolment_published', g.points(x[~est], n[~est], e[~est]), 'students', 'The government schools\' published enrolments alone (FTE), without the estimated non-government schools', OBSERVED, srcs[:1], 2026)
     # the days schools are open
@@ -223,6 +266,8 @@ def schools_part(city, dl, out, g, L):
                          '(Term 1 from the day the entry says students start) to its last, less the public holidays the same file lists, which it lists '
                          f'up to {hol_years[-1]}: later years have no holidays taken out. Non-government schools set their own terms.',
                 'sources': ['vic_dates']}
+    days['bells'] = bells_part(city, dl)
+    out.used.update(sources.VISTA_KEYS)
     days.update({'urls': [sources.url(s) for s in days['sources']], 'licence': '; '.join(dict.fromkeys(sources.licence(s) for s in days['sources'])),
                  'shape': 'terms[]: year, term, first and last student day, days (student days in the term), closed (the weekdays between the first and last student day that are not student days: public holidays, and in NSW any day the calendar\'s weeks leave out)', 'terms': terms})
     write_json(os.path.join(ROOT, 'shared', 'movement', city, 'school-days.json'), days)
@@ -233,6 +278,31 @@ def schools_part(city, dl, out, g, L):
 VISIT_PLACES_NSW = {  # the visitation table's institutions with one site, and the name OpenStreetMap gives that site
     'Australia Museum': 'Australian Museum', 'Art Gallery of NSW': 'Art Gallery of New South Wales',
     'State Library of NSW': 'State Library of New South Wales', 'Sydney Opera House': 'Sydney Opera House'}
+
+
+VIC_HOURS = ('https://www2.education.vic.gov.au/pal/school-hours/print-all', 'Victorian Department of Education, School Hours (including variation to hours) policy')
+
+
+def bells_part(city, dl):
+    """When the bells ring: what each State publishes, and when VISTA's students reach school and leave it."""
+    b = survey.bells(os.path.join(dl, 'vista'))
+    if city == 'melbourne':
+        published = {'window': ['08:30', '15:30'], 'standing': 'published', 'source': VIC_HOURS[1], 'url': VIC_HOURS[0],
+                     'what': 'the school day is generally between 8:30 am and 3:30 pm; each school sets its own times (buses, nearby schools, its speed '
+                             'zone), with at least 25 hours of instruction a week'}
+        basis = 'estimated'
+    else:
+        published = {'window': None, 'standing': None, 'why': 'The NSW Department of Education publishes no school hours for the State: each school '
+                                                              'sets its own bell times and posts them on its own site'}
+        basis = 'representative'
+    return {'about': 'When students reach school and leave it on a school day. published is what the State says; survey is when the students in '
+                     'VISTA (Victoria\'s travel survey, the waves listed pooled, weighted) arrived at school and set off from it on weekdays, '
+                     'by quarter hour inside the window, for those at primary and at secondary school. '
+                     + ('Melbourne\'s own survey: estimated.' if city == 'melbourne' else
+                        'Sydney has no open survey of its own trips by the hour, so these are Victoria\'s, borrowed as a guess: representative.'),
+            'published': published, 'survey': {'basis': basis, 'source': 'vista', **b},
+            'shape': 'survey.primary|secondary.arrive|leave: window, n (trips inside it), outsideWindow, median, peak (the busiest quarter hour), '
+                     'quarterHours (shares of the trips in each quarter hour of the window, summing to one)'}
 
 
 def places_part(city, dl, out, g, L, places_parquet):
@@ -358,6 +428,10 @@ def totals_part(city, dl, out, c):
                       'the survey\'s rhythms come only from its unit records, which are not open. Melbourne\'s totals.json carries VISTA\'s.',
                       'Mode is of unlinked trips (each leg by its own mode); purpose of linked journeys (all legs of one journey together).',
                       'Council areas 2021/22 to 2024/25 (2021/22 only some), SA3s from 2022/23, Greater Sydney from 2020/21; the survey paused from late March to early October 2020.']
+        T['scooters'] = {'share': None, 'why': 'The Household Travel Survey\'s published tables put bicycles and e-scooters inside "other", and its unit '
+                                              'records are not open: Sydney has no estimate of its own. The model borrows Melbourne\'s (shared/movement/'
+                                              'melbourne/totals.json, scooters) as a guess and says so (scooterBasis representative).'}
+        T['shape']['scooters'] = 'share null, with why: no survey separates them in Sydney'
         T['sources'] = {k: {'url': sources.url(k), 'licence': sources.licence(k), 'registry': sources.registry(k)} for k in ('hts_region', 'hts_lga', 'hts_sa3', 'mb_counts', 'lga_shp')}
         out.used.update(['hts_region', 'hts_lga', 'hts_sa3'])
     else:
@@ -376,6 +450,16 @@ def totals_part(city, dl, out, c):
             T['areas'].append({'kind': 'lga', 'code': code, 'name': lga_name.get(code, vname), 'vistaName': vname, 'residents2021': round(pop[0]) if pop else None,
                                'inBox': round(pop[1], 4) if pop else None, 'waves': list(survey.WAVES_NEW), **e})
         T['all'] = v['all']; T['rhythms'] = v['rhythms']; T['tripLengths'] = v['tripLengths']; T['walkLegs'] = v['walkLegs']; T['decays'] = dec
+        sc = v['scooters']
+        code_of = {a['vistaName']: a['code'] for a in T['areas']}
+        sc['byCouncil'] = {vname: {'code': code_of.get(vname), 'name': lga_name.get(code_of.get(vname), vname), **e} for vname, e in sc['byCouncil'].items()}
+        T['scooters'] = {'about': 'The share of riding made on e-scooters: trips whose main mode is an e-scooter among those whose main mode is a bicycle '
+                                  'or an e-scooter (mobility scooters and motorcycles are not riding), from the waves that ask about e-scooters (2022-23 '
+                                  'to 2024-25), weighted. By the council a trip starts in, its purpose, the hour it starts and the kind of day. The '
+                                  'interval is the 95% Wilson interval of the weighted share over the effective number of trips behind it (Kish: the weights make the sample worth fewer trips than it holds). Estimated: the model may give it to a riding '
+                                  'class as its scooter share, scooterBasis estimated; Sydney has none of its own and borrows this one as a guess.',
+                         'thin': f'thin: true where fewer than {survey.SCOOTER_THIN} e-scooter trips stand behind a share: it says little more '
+                                 'than that scooters are few', **sc}
         T['about'] = ('Trips per person per day by the residents of each council area, weekday and weekend, from VISTA\'s trip files (Department of Transport and '
                       'Planning, Victoria), weighted by its own post-stratified weights and pooled over its three latest waves (2022-23 to 2024-25) as ratios of '
                       'weighted sums: the model is held to these. With them: when trips start by purpose, how long they are, how much walking is a leg of a '
@@ -387,6 +471,7 @@ def totals_part(city, dl, out, c):
                       'tripLengths[mode].byPurpose[purpose]': 'n, meanKm, p25, median, p75, p90 of cumdist (km along the trip); waves pooled as listed',
                       'walkLegs[weekday|weekend]': 'walkTrips and walkKm (trips made on foot), legs and legKm (walking legs of trips by another mode, a day), their shares of all walking, and by mode: legsPerTrip, legKmPerTrip',
                       'decays': 'the fits behind parameters.json reach.walkDecay.school and .visitors, and the same method on walks to work and to shops beside Iacono et al.\'s values',
+                      'scooters': 'all, byDay[weekday|weekend], byPurpose[purpose], byHours[night|morning|middle|afternoon|evening], byCouncil[VISTA name] (with code and name): share (weighted), ci95, ridingTrips, scooterTrips, effectiveTrips; share null with why below 30 riding trips; thin where fewer than ten scooter trips',
                       'modes': MODES, 'purposes': sorted(set(survey.VISTA_PURPOSE.values()) | {'other'})}
         T['notes'] = [f'VISTA names its councils as they are now: {", ".join(unmatched) or "all"} matched to the 2021 boundaries by name (Merri-bek as Moreland).',
                       f'{v["personsWithoutWeight"]} people in the three latest waves carry no weight in the file (NaN): they and their trips are left out of the rates.',
@@ -459,6 +544,10 @@ def main():
                         'what': 'Overture Maps places in the box, read over S3 with DuckDB, no key'}
     srcs['overture_buildings'] = {'file': f'.geo/{city}/overture/building.parquet', 'registry': f'overture-buildings-{city}',
                                   'licence': sources.licence('overture_buildings'), 'what': 'the bake\'s Overture buildings, for floor area'}
+    tbf = journeys.tablebuilder_files(dl, city)
+    if tbf:
+        srcs[f'tablebuilder_{city}'] = {'file': ', '.join(os.path.relpath(f, ROOT) for f in tbf), 'registry': 'abs-census-tablebuilder-od',
+                                        'licence': sources.licence(f'tablebuilder_{city}'), 'what': 'journeys to work from home SA2 to work SA2 by method, 2016, exported from TableBuilder'}
     srcs['osm'] = {'file': f'.geo/{city}/osm/city.osm.pbf', 'bytes': st.st_size, 'modified': datetime.date.fromtimestamp(st.st_mtime).isoformat(),
                    'registry': {'sydney': 'osm-nsw-extract', 'melbourne': 'osm-vic-extract'}[city], 'licence': sources.licence('osm'),
                    'what': 'the bake\'s OpenStreetMap extract of the city'}

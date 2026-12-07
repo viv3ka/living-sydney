@@ -113,12 +113,13 @@ def spread_to_cells(values, pix_owner, npix, coarse_idx, ncell):
     return np.bincount(coarse_idx[ok], weights=per[pix_owner[ok]], minlength=ncell)
 
 
-def share_by_weight(total_by_area, area_of_pix, weight_of_pix, coarse_idx, ncell, inbox_share=None):
+def share_by_weight(total_by_area, area_of_pix, weight_of_pix, coarse_idx, ncell, inbox_share=None, by_area=False):
     """Share each area's total over its pixels in proportion to a weight; an area whose pixels weigh nothing is shared evenly.
 
     total_by_area[a]: the count for area a; area_of_pix[p]: area of pixel p (-1 none); weight_of_pix[p] >= 0.
     inbox_share[a]: the part of area a's count that falls in the box (1 where the area lies wholly in it).
-    Returns the cells' sums and, for each area, the part of its count placed.
+    Returns the cells' sums and, for each area, the part of its count placed; with by_area, also (area, cell, value) for
+    each cell and area that meet, so that a cell cut by two areas keeps each one's part.
     """
     na = len(total_by_area)
     ok = area_of_pix >= 0
@@ -132,4 +133,10 @@ def share_by_weight(total_by_area, area_of_pix, weight_of_pix, coarse_idx, ncell
     per_n = np.where(even & (nsum > 0), tot / np.maximum(nsum, 1), 0.0)
     pv = weight_of_pix[ok] * per_w[a] + per_n[a]
     placed = np.bincount(a, weights=pv, minlength=na)
-    return np.bincount(coarse_idx[ok], weights=pv, minlength=ncell), placed
+    cells = np.bincount(coarse_idx[ok], weights=pv, minlength=ncell)
+    if not by_area: return cells, placed
+    key = a.astype(np.int64) * ncell + coarse_idx[ok]
+    u, inv = np.unique(key, return_inverse=True)
+    v = np.bincount(inv, weights=pv, minlength=len(u))
+    m = v > 0
+    return cells, placed, (u[m] // ncell, u[m] % ncell, v[m])

@@ -685,7 +685,7 @@
     "limitations": "Needs the owner to register and export tables by hand. Cells are perturbed, and many small pairs come out as 0 or 3. Destination-zone boundaries are open (abs-asgs-2021-boundaries). Not verified: nothing was extracted. The only route to home-to-work pairs by mode. One record since 7 December 2026, folding the city records abs-tablebuilder-od (Sydney) and abs-tablebuilder-journey-to-work (Melbourne).",
     "replaces": [],
     "match": "new",
-    "adapterWork": "Manual: export SA2 of residence by SA2 or destination zone of work for Bicycle and Walked only, 2016 and 2021; until then a doubly constrained gravity model between G59/G62 origins and Working Population destinations stands in"
+    "adapterWork": "Reader built by workstream G (tools/movement/endslib/journeys.py, read by tools/movement/ends.py): export the 2016 Census, place of usual residence SA2 by place of work SA2 for each city's Greater Capital City, by Method of Travel to Work 232 Walked only and 010 Bicycle, as CSV to .geo/dl/ends/tablebuilder/<city>.csv (the table, step by step: docs/active-travel/handoff-ends.md), and rerun the build: its pairs then replace the model's, and nothing after them changes. Until then a doubly constrained gravity model between the 2016 counts by home (G59) and by workplace (Working Population Profile W22D) stands in, labelled simulated."
   },
   {
     "id": "cwanz-participation-survey",
@@ -738,5 +738,31 @@
     "replaces": [],
     "match": "new",
     "adapterWork": "Built by workstream G (tools/movement/ends.py, arrays in .geo/<id>/movement/, described in shared/movement/<id>/ends.manifest.json): student days of each term, less development days and holidays (shared/movement/sydney/school-days.json)."
+  },
+  {
+    "id": "vista-travel-survey",
+    "name": "Victorian Integrated Survey of Travel and Activity (VISTA), unit records",
+    "provider": "Department of Transport and Planning",
+    "category": "survey",
+    "docs": "https://opendata.transport.vic.gov.au/dataset/victorian-integrated-survey-of-travel-and-activity-vista",
+    "endpoint": "https://opendata.transport.vic.gov.au/dataset/174fbf40-bef0-434a-8af0-891c7f3d2323/resource/f8d93c74-cf02-48d7-a368-fc207c0b3c4f/download/trips_vista_2024_2025.csv (and households, persons, stops, journey to work, journey to education, for 2024-25, 2023-24, 2022-23 and 2012-2020)",
+    "dataType": "CSV trips: tripid, persid, starthour, startime, arrtime, origplace1/2, origpurp1/2, origlga, destplace1/2, destpurp1/2, destlga, triptime, travtime, cumdist, linkmode, trippurp, mode1-9, time1-9, dist1-9, trippoststratweight, homesubregion_ASGS, homeregion_ASGS, dayType",
+    "coverage": "residents of Greater Melbourne and Geelong: 19,864 trips in 2024-25 (17,217 by Greater Melbourne residents). Not Sydney: read here only for what Sydney has no open survey of, and labelled representative",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "none stated",
+    "updateFrequency": "yearly ('Ad-hoc'); 2024-25 published 2026-02-18",
+    "observedLatency": null,
+    "license": "CC BY 4.0 (dataset page: 'Creative Commons Attribution 4.0')",
+    "class": "historical",
+    "status": "baked",
+    "tested": {
+      "at": "2026-12-07",
+      "result": "HTTP 200, 16,280,970 bytes, 19,864 trips. linkmode: Walking 3,169, Bicycle 343, Running/jogging 42, e-Scooter 9, Train 523, Tram 163, Public Bus 146. Weighted: walking 16.5% of trips, cycling 1.6%; walking starts peak at 8 am, noon and 3 pm. Read in full on 7 December 2026: the 2012-2020 files and the 2022-23, 2023-24 and 2024-25 waves (trips, persons, households). A weekday's trips a person: walking 0.46, cycling 0.042, running 0.005. Walking legs of trips by other modes are 47% of weekday walking trips and 34% of its distance; a public transport trip has 1.98 walking legs, 0.98 km."
+    },
+    "limitations": "Geography is the council (origlga, destlga) and the home region: no SA1, SA2 or coordinates. Small samples for bikes, runners and scooters: pool years. Unit records about people: use weighted aggregates only.",
+    "replaces": [],
+    "match": "new",
+    "adapterWork": "Built by workstream G (tools/movement/ends.py): when students reach school and leave it, Victoria's, borrowed for Sydney as a guess and labelled representative (shared/movement/sydney/school-days.json, bells), since NSW publishes no school hours and its Household Travel Survey gives no open trips by the hour. Sydney has no e-scooter share of its own: totals.json says so, and the model borrows Melbourne's and calls it a guess."
   }
 ]
