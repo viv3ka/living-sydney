@@ -15,7 +15,7 @@ import { csv, HERE } from '../../server/src/core/adapter.ts';
 import { ArchiveRows, feedHour, lineHours, replayLines, type LinePlace } from '../../server/src/adapters/roads/melbourne-counts.ts';
 import { CsvRows } from '../../server/src/adapters/roads/_csvrows.ts';
 import { countsTable } from '../../server/src/adapters/roads/_quality.ts';
-import { standingWords, when, type Quality } from '../../shared/movement/quality.ts';
+import { RULE, standingWords, when, type Quality } from '../../shared/movement/quality.ts';
 
 const HOUR = 3600e3, DAY = 24 * HOUR;
 const args = process.argv.slice(2), write = args.includes('--write'), [dir, pedCsv, pedLocations] = args.filter((a) => !a.startsWith('--'));
@@ -52,12 +52,12 @@ console.log(`count lines: ${files.length} months, ${hours.size} hours, ${places.
 /** One replay from `from` (fresh, as a server starting without its store would have been on that day) to `until`. */
 function run(from: number, until = Infinity) {
   const part = new Map([...hours].filter(([t]) => t >= from && t <= until));
-  const feed: { at: number; state: Quality; since?: number; run: number; share?: number; counted?: number; usual?: number }[] = [];
+  const feed: { at: number; state: Quality; since?: number; run: number; share?: number; counted?: number; usual?: number; n?: number }[] = [];
   const downs: Record<string, number> = {}, ups = { n: 0 };
   const prev = new Map<string, Quality>();
   const k = replayLines(part, places, table, undefined, until, (at, k, input) => {
-    const f = input ? feedHour(lineHours(input), at) : undefined;
-    feed.push({ at, state: k.feed!.state, since: k.feed!.since, run: k.feed!.run, ...(f ? { share: f.usual ? f.counted / f.usual : undefined, counted: f.counted, usual: f.usual } : {}) });
+    const f = input ? feedHour(lineHours(input), at, true) : undefined;
+    feed.push({ at, state: k.feed!.state, since: k.feed!.since, run: k.feed!.run, ...(f ? { share: f.usual ? f.counted / f.usual : undefined, counted: f.counted, usual: f.usual, n: f.n } : {}) });
     if (at >= FALL) return;
     for (const [id, c] of Object.entries(k.counters)) {
       const s = c.st?.state ?? 'counted', was = prev.get(id) ?? 'counted';
@@ -84,13 +84,14 @@ check(first?.at === FALL && first.since === FALL, `October to December 2026: the
 check(oct.feed.filter((h) => h.at >= FALL).every((h) => h.state !== 'counted' && h.since === FALL), `and has not stepped up since, to ${day(oct.feed[oct.feed.length - 1].at)}; it is ${oct.feed[oct.feed.length - 1].state} since ${day(FALL)}`);
 check(oct.feed.filter((h) => h.at < FALL).every((h) => h.state === 'counted'), 'and before the fall it never stepped down');
 
-// the 33 hours of February with no row from any line, and the first whole hour after them
+// the 33 hours of February with no row from any line, and the first whole hour after them with lines enough to judge (the
+// first, 8 am on the 23rd, holds four: too few to tell, which keeps a late feed late since the third review's finding 3)
 const gapFrom = Date.parse('2026-02-21T23:00:00+11:00'), gapTo = gapFrom + 33 * HOUR;
 const feb = run(Date.parse('2026-02-20T00:00:00+11:00'), Date.parse('2026-02-25T00:00:00+11:00'));
 const down = feb.feed.find((h) => h.state !== 'counted'), up = feb.feed.find((h) => h.at > (down?.at ?? Infinity) && h.state === 'counted');
-const after = feb.feed.filter((h) => h.at >= gapTo && h.share != null);
+const after = feb.feed.filter((h) => h.at >= gapTo && h.share != null), judged = after.find((h) => (h.n ?? 0) >= RULE.feedCounters && (h.usual ?? 0) >= RULE.feedUsual);
 check(down?.at === gapFrom + HOUR && down.since === gapFrom && down.state === 'missing', `February 2026: the feed is missing at the second hour with no row, as the poll would find it, since the first, ${down?.since != null ? day(down.since) : 'never'}`);
-check(!!up && up.at === after[0]?.at && after[0].share! >= 0.4, `and, having been only late, counted again on the first whole hour after, ${up ? day(up.at) : 'never'} (${after.slice(0, 3).map((h) => h.share!.toFixed(2)).join(', ')})`);
+check(!!up && up.at === judged?.at && judged.share! >= RULE.up, `and, having been only late, counted again on the first whole hour after with lines enough to judge, ${up ? day(up.at) : 'never'} (${after.slice(0, 3).map((h) => `${h.n} lines at ${h.share!.toFixed(2)}`).join(', ')})`);
 console.log(`the Sources panel after the newest hour: "${standingWords(oct.k.feed, ts[ts.length - 1] + 2 * HOUR)}"`);
 const lines = Object.values(oct.k.counters).map((c) => c.st?.state ?? 'counted');
 console.log(`the lines then: ${lines.filter((s) => s === 'counted').length} counted on their own, ${lines.filter((s) => s !== 'counted').length} down on their own; all shown as their usual while the feed is down`);
