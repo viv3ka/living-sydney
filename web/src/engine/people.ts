@@ -81,7 +81,9 @@ interface Cell { x0: number; z0: number; x1: number; z1: number; y: number; laye
 /** Cells a side in a tile */
 const CELLS = 4;
 interface Tile extends Bound {
-  key: string; tile: PTile; cx: number; cz: number; plan: Plan; cells: Cell[]; bytes: number;
+  key: string; tile: PTile; cx: number; cz: number; plan: Plan; cells: Cell[];
+  /** the whole tile at the coarser strides, one mesh each, drawn when every cell would draw that stride (a far tile) */
+  whole: Layer[]; bytes: number;
   /** this frame: wanted, in view, the eye's distance to its nearest point */ seen: number; vis: boolean; near: number;
   flow?: { mesh: THREE.Mesh; link: Int32Array; mode: Uint8Array; attr: THREE.BufferAttribute };
 }
@@ -200,7 +202,7 @@ export class People {
   /** A p tile's sections, as the worker decoded them: slots laid out and meshes made. Returns the bytes it keeps on the card. */
   add(key: string, tx: number, ty: number, s: Record<string, unknown>): number {
     const tile = readPTile(s, tx, ty), [cx, cz] = tile.origin, p = plan({ tile, P: this.P, D: this.D, movement: this.movement, strides: STRIDES });
-    const t: Tile = { key, tile, cx, cz, plan: p, data: texture(p.data), dyn: texture(p.dyn), off: p.off, cells: [], bytes: (p.data.length + p.dyn.length) * 4, seen: -1, vis: false, near: Infinity };
+    const t: Tile = { key, tile, cx, cz, plan: p, data: texture(p.data), dyn: texture(p.dyn), off: p.off, cells: [], whole: [], bytes: (p.data.length + p.dyn.length) * 4, seen: -1, vis: false, near: Infinity };
     // each piece's cell, by the middle of its bounds; each cell's bounds, the union of its pieces'
     const size = TILE_M / CELLS, of = new Uint8Array(p.pieces.length), box = Array.from({ length: CELLS * CELLS }, () => ({ x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity, y: 0, n: 0 }));
     p.pieces.forEach((pc, k) => {
@@ -221,11 +223,14 @@ export class People {
       }
       if (cell.layers.length) t.cells.push(cell);
     });
+    // and the whole tile, at every fourth and every sixteenth place: sixteen meshes cost a far tile more than one does
+    const all = box.filter((b) => b.n).reduce((u, b) => ({ x0: Math.min(u.x0, b.x0), z0: Math.min(u.z0, b.z0), x1: Math.max(u.x1, b.x1), z1: Math.max(u.z1, b.z1), y: u.y + b.y, n: u.n + b.n }), { x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity, y: 0, n: 0 });
+    if (p.n) for (const m of STRIDES) { const slots = p.slots[m]; if (m === 1 || !slots?.length) continue; t.whole.push({ m, mark: mesh(new T.InstancedBufferAttribute(slots, 1), M.mark[m], 8, all) }); t.bytes += slots.length * 4; }
     this.tiles.set(key, t); this.writeTile(t, this.moment()); return t.bytes;
   }
   drop(key: string) {
     const t = this.tiles.get(key); if (!t) return; this.tiles.delete(key);
-    for (const c of t.cells) for (const L of c.layers) for (const o of [L.mark, L.shadow]) if (o) { this.group.remove(o); o.geometry.dispose(); }
+    for (const L of [...t.cells.flatMap((c) => c.layers), ...t.whole]) for (const o of [L.mark, L.shadow]) if (o) { this.group.remove(o); o.geometry.dispose(); }
     t.data.dispose(); t.dyn.dispose();
     if (t.flow) { this.group.remove(t.flow.mesh); t.flow.mesh.geometry.dispose(); }
     this.nearDirty = true;
@@ -296,15 +301,19 @@ export class People {
     const px = U.uPx.value, lv = PU.uLv.value, shown: Tile[] = [], shadowTo = 3 * U.uFocusDist.value, e = cam.position;
     PU.uFar.value = (2200 * quality) / pxScale;
     for (const t of this.tiles.values()) {
-      const want = t.seen === frame && t.vis && any; let fine = false;
-      for (const c of t.cells) {
+      const want = t.seen === frame && t.vis && any; let fine = false, one = -1;
+      const pick = (Ls: Layer[], m: number) => { const L = Ls.find((x) => x.m === m) ?? Ls.find((x) => x.m < m && Ls.every((y) => y.m <= x.m || y.m > m)) ?? Ls[0]; return L && L.m > m ? Ls[0] : L; };
+      const how = t.cells.map((c) => {
         const d = Math.hypot(Math.max(c.x0 - e.x, 0, e.x - c.x1), Math.max(Math.abs(c.y - e.y) - 25, 0), Math.max(c.z0 - e.z, 0, e.z - c.z1)), ph = 1.85 / (Math.max(1, d) * px);
-        const m = !GROUP ? 1 : ph >= lv.x ? 1 : ph >= lv.y ? 4 : 16, Ls = c.layers;
-        let L = Ls.find((x) => x.m === m) ?? Ls.find((x) => x.m < m && Ls.every((y) => y.m <= x.m || y.m > m)) ?? Ls[0];
-        if (L && L.m > m) L = Ls[0];
-        for (const x of Ls) { x.mark.visible = want && x === L; if (x.shadow) x.shadow.visible = want && sun && x === L && m === 1 && d < shadowTo && ph >= SHADOW_PX; }
-        if (m === 1) fine = true;
-      }
+        const m = !GROUP ? 1 : ph >= lv.x ? 1 : ph >= lv.y ? 4 : 16; one = one === -1 || one === m ? m : 0; if (m === 1) fine = true; return { d, ph, m };
+      });
+      // every cell at the same coarser stride: the whole tile in one mesh
+      const whole = want && one > 1 ? pick(t.whole, one) : undefined;
+      for (const x of t.whole) x.mark.visible = !!whole && x === whole;
+      t.cells.forEach((c, k) => {
+        const { d, ph, m } = how[k], L = whole ? undefined : pick(c.layers, m);
+        for (const x of c.layers) { x.mark.visible = want && x === L; if (x.shadow) x.shadow.visible = want && sun && x === L && m === 1 && d < shadowTo && ph >= SHADOW_PX; }
+      });
       if (t.flow) t.flow.mesh.visible = t.seen === frame && t.vis && this.on.flow;
       else if (this.on.flow && t.seen === frame) this.makeFlow(t);
       if (want && fine) shown.push(t);

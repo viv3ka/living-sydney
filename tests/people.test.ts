@@ -161,7 +161,7 @@ describe('figures up close', () => {
 });
 
 describe('cells', () => {
-  it('hold every slot of a tile once, at every stride, each in the cell its piece lies in, within that cell\'s bounds', () => {
+  it('hold every slot of a tile once, at every stride, each in the cell its piece lies in, within that cell\'s bounds; and the whole tile at 4 and 16', () => {
     init({ T: THREE, U, COMMON_FRAG, COMMON_VERT, a2c: { value: 1 }, hourIn: () => 13, timeZone: 'Australia/Sydney' });
     const p = new People({ movement: null }); p.add('p:0_0', 0, 0, dec.s as Record<string, unknown>);
     const t = p.tileOf('p:0_0')! as any; expect(t.cells.length).toBeGreaterThan(1);
@@ -173,6 +173,8 @@ describe('cells', () => {
         for (const v of a) { const pc = t.plan.pieces[v >> 5]; expect(pc.x0).toBeGreaterThanOrEqual(c.x0); expect(pc.x1).toBeLessThanOrEqual(c.x1); expect(pc.z0).toBeGreaterThanOrEqual(c.z0); expect(pc.z1).toBeLessThanOrEqual(c.z1); }
       }
       expect(got.sort((a, b) => a - b)).toEqual([...t.plan.slots[m]].sort((a, b) => a - b));
+      // and a far tile's one mesh at the coarser strides holds them all
+      const w = t.whole.find((L: any) => L.m === m); if (m === 1) expect(w).toBeUndefined(); else expect([...w.mark.geometry.getAttribute('slot').array]).toEqual([...t.plan.slots[m]]);
     }
   });
 });
