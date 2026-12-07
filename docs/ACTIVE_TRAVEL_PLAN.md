@@ -967,6 +967,39 @@ session in its own worktree cut from this branch at the commit that records this
   so no stop status and no fullness is in them: an hour of whole snapshots, with both, is recorded for L once
   Transport for NSW answers again, and anything that needs the keyed feed itself is run here.
 
+**The hand-overs of the small hours** (8 December 2026, about 4 am). N's follow-up, M, L and Q's second round all
+handed over within the hour. Each was read against its diff here, and Q, L and M each went to an independent reviewer
+as well, a subagent given the code and the rules and not this session's opinion.
+
+- **N's follow-up is merged** (c96ca1b; N's d9c99d0 and 053f6ba). Checked here: the bake's 167 tests pass; against
+  the pinned cities only the `p` tiles, `stations.json`, `meta.json`'s `built`, `stations` and `v`, and the order
+  within 162 and 141 `l` tiles differ (`compare_city.py`, and `diff -rq` beside it); every key `city/stations.json`
+  lists is the end of a walking link in the `p` tiles, in both cities (364 of 364 entries in Sydney, 1,327 of 1,328
+  in Melbourne, Caroline Springs out of reach); Pitt Street Mall's link is 19.0 m wide and allows riding by its tag.
+  The second bakes are in N's worktree, Sydney `7eae6431e1` and Melbourne `30281ba2ee`. What the check turned up
+  and the hand-over left, for N's third round: one of Union Station's two nodes (`vic:rail:UNN`, key 1511308726)
+  lies 424 m from the station, on a street corner, placed from one of its platform ids; `attach_ends` takes the
+  first line within 0.3 m that the search returns and not the nearest, so a change anywhere can turn a join
+  kilometres away (decided here: the nearest, and of two as near the smaller key, now, while nothing keeps a link's
+  id); and R's `leaving()` starts a pulse only at a node marked as a station's entrance, which leaves out 83
+  stations in Sydney, 94 in Melbourne, and every stop and wharf (decided here: the bake marks in byte 6 the nodes it
+  lists, by the entry's kind, and R starts a pulse at any marked node an entry lists).
+- **L is not merged.** Its review: nothing in it can stall or crash a running server, and its measures under node 22
+  and 640 MB hold (ticks of 4 to 23 ms, 170 ms the first; heap 103 to 146 MB). But it is not dormant: it gates on
+  `shared/movement/<id>/stations.json`, which both cities ship, and never reads `meta.json`, so a deploy would run
+  it in both live cities, write its rows, and put its sentences in the City activity feed (confirmed here by
+  reading). A malformed table stops the server starting, since `presentHour` is called outside `safe`. And some
+  sentences say what is not so: a public holiday's ratio taken against a weekday's usual and called a Sunday's; "3
+  of the last 6 buses" from six; a weather reading twenty hours old read as now; a fixture at one ground released
+  from its neighbour's capacity. All back with L, a finding to a commit. **Decided here, on the history rows** (1.6
+  to 2.7 GB a city a month as written): pulses are left out of the row written to history and `movement` is written
+  once per five-minute block, the one reader (`/api/history/context`) flooring its time to five minutes anyway; L
+  may make that change in `server/src/core/` as narrowly as it can be made. **New for Viveka:** the reading's
+  sentences reach the City activity feed, which is a change to what a visitor reads, so L makes a page of every
+  sentence it can say, with real examples, for her before any deploy. L's last check still waits for the morning's
+  recording.
+- **Q's second round is not merged** (see "Toward the first deploy").
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
@@ -1049,6 +1082,22 @@ Sources note. What has been done toward it, in order:
   hour will show its usual and "No count for this hour", since the table has no row for a minute without a count;
   in the fixture's night that is 13 to 21 of 99 counters between 1 and 3 am. On the live site today such a counter
   is simply absent (81 of about 100 at 2:43 am).
+- **Q's second round** (3c6fd34 to 2ea1f3b, the five lesser findings, a commit each) **is not merged.** On a trial
+  merge here both cities' tests pass (388 and 470), the cold start on node 22 under 640 MB adds 9 to 17 MB, and a
+  Melbourne server started cold as it would deploy settled at 219 MB resident with 98 pedestrian counters, 200 count
+  lines as their usual and Casey's seven. But a third review found that the round itself brings faults, and the
+  first three were run again here and hold: Casey's adapter throws at every poll, for good, once its feed was last
+  judged more than two days ago (the second look asks for an hour older than its query reaches); a second look that
+  comes back empty steps a sound feed down for two hours (the pedestrians after twenty hours without a poll, the
+  count lines on one empty answer), since the last look at an hour is now final whatever the portal sent; and a feed
+  silent longer than eight days, back at a twelfth, is counted on its first partial look until the next poll (6
+  cyclists shown as counted against a usual of 80.8). Lesser: a pedestrian table away under two hours with its
+  minutes lost still waits three; some words ("Missing: nothing new."). All back with Q for a third round, with one
+  more ask: tests that drive each adapter's `poll` through what a portal can do (away an hour to forty days, an
+  empty answer to any request, a first look in part, an hour never filled, a restart from a store of any age) and
+  assert the rules themselves, since three rounds have each found the next edge.
+- **What could go out meanwhile** is the first mending as merged (e5f8de5, in this branch): reviewed, with five
+  lesser findings known, none worse than the live site does today.
 - **The deploy waits for Viveka's word**: she said to fix and to merge, and after a deploy that would have failed,
   the next one is hers to release.
 
