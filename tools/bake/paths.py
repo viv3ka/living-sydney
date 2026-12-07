@@ -526,7 +526,8 @@ def lay_streets(net, C, groups, on, junction, arms, CW, ways, cross_keys, JX, CR
         for ci, e in arm_list:
             ch = C[ci]; x = min(15.0, ch.L); p = at(ch.P, ch.s, x if e == 0 else ch.L - x)[0]
             ang = math.atan2(p[1] - ctr[1], p[0] - ctr[0]); left = 1 if e == 0 else -1
-            info.append(dict(ci=ci, e=e, ang=ang, left=left, right=-left, trim={1: 0.0, -1: 0.0}))
+            info.append(dict(ci=ci, e=e, ang=ang, left=left, right=-left, trim={1: 0.0, -1: 0.0}, joined=set(),
+                             iv={sd: touching(ci, sd, e) for sd in (1, -1)}))
         info.sort(key=lambda a: a['ang'])
         seq = [(n, side) for n in range(len(info)) for side in ('right', 'left')]
         have = {(n, side): touching(info[n]['ci'], info[n][side], info[n]['e']) is not None for n, side in seq}
@@ -564,7 +565,17 @@ def lay_streets(net, C, groups, on, junction, arms, CW, ways, cross_keys, JX, CR
                     for arm, iv in ((a, ia), (b, ib)):
                         if arm['e'] == 0: iv[3] = m
                         else: iv[4] = m
-                elif g < CORNER_GAP: corners.append(('c', a, ia, b, ib))
+                elif g < CORNER_GAP: corners.append(('c', a, ia, b, ib)); a['joined'].add(a['left']); b['joined'].add(b['right'])
+        # a footpath that meets no other at the junction stops where the street it meets has its own footpaths
+        for arm in info:
+            others = [CW[C[o['ci']].wi[0 if o['e'] == 0 else -1]]['w'] / 2 for o in info if o is not arm]
+            if not others: continue
+            back = max(others) + CASING[5][1]; ch = C[arm['ci']]
+            for sd, iv in arm['iv'].items():
+                if iv is None or sd in arm['joined'] or arm['trim'][sd] or (iv[3] if arm['e'] == 0 else iv[4]) is not None: continue
+                if arm['e'] == 0: iv[0] = max(iv[0], min(back, 0.45 * ch.L))
+                else: iv[1] = min(iv[1], ch.L - min(back, 0.45 * ch.L))
+                arm['trim'][sd] = min(back, 0.45 * ch.L)
         # an implied crossing of each arm just beyond its corners, unless a crossing stands near; a divided road's two
         # carriageways (arms with only the median between them) are crossed as one
         groups_ = []
@@ -583,8 +594,8 @@ def lay_streets(net, C, groups, on, junction, arms, CW, ways, cross_keys, JX, CR
                 arm['sc'] = sc
             if skip: continue
             a1, an = grp[0], grp[-1]
-            r_ok = touching(a1['ci'], a1['right'], a1['e']) is not None or end_reason(a1['ci'], a1['right'], a1['e']) == 1
-            l_ok = touching(an['ci'], an['left'], an['e']) is not None or end_reason(an['ci'], an['left'], an['e']) == 1
+            r_ok = a1['iv'][a1['right']] is not None or end_reason(a1['ci'], a1['right'], a1['e']) == 1
+            l_ok = an['iv'][an['left']] is not None or end_reason(an['ci'], an['left'], an['e']) == 1
             if not (r_ok and l_ok): continue
             corners.append(('x', grp))
     return FI, RI, FL, RL, jx, corners
@@ -720,7 +731,7 @@ def build(box=None):
             wd = width_tag(f['t'].get('cycleway:width', '')) if kind != 'street' else None
             li = net.add(c, attrs(kind, walk, True, 1 if kind in ('lane', 'cycleway') else 2, oneway=True, lit=f['lit'], bridge=f['br'],
                                   tunnel=f['tn'], width=wd or (1.5 if kind == 'lane' else 2.0 if kind == 'cycleway' else None),
-                                  beside=None if kind == 'cycleway' else {'class': f['c'], 'side': wside}),
+                                  beside=None if kind == 'cycleway' else {'class': f['c'], 'side': wside}, _beside={'class': f['c'], 'side': wside}),
                          zmode(f, 0.05), ('r', f['oid'], 3 if sg * d > 0 else 4, wpos(wi, ch, a)))
             if li is not None: RLI[ci, sg].append((a, z, li, walk))
     # crossings: the junction step's, and the implied ones at the junctions' arms
@@ -791,6 +802,7 @@ def build(box=None):
     attach_ends(net, 0.3)
     attach_stops(net, box)
     join_loose(net, ways, CW)
+    state_kinds(net)
     net.stats.update(carriageways=len(CW), mapped=len(MP), chains=len(C))
     return net
 
@@ -891,8 +903,8 @@ def attach_stops(net, box=None):
 
 
 def join_loose(net, ways, CW):
-    """A walking line's loose end is joined to the nearest walking line within LOOSE, unless the join would cross a carriageway
-    (only a crossing's end may)."""
+    """A walking line's loose end is joined to the nearest walking line within LOOSE that it does not already touch, unless the
+    join would cross a carriageway (only a crossing's end may)."""
     idx, G, tree = walking_tree(net)
     deg = degrees(net, idx)
     cw = [shapely.linestrings(ways[i]) for i, f in enumerate(CW) if f['c'] <= 5 and not f['deck'] and not f['tn']]
@@ -909,6 +921,7 @@ def join_loose(net, ways, CW):
             for g_ in cand:
                 if g_ == j or level(net.lines[idx[g_]]) != level(L): continue
                 dd = float(shapely.distance(G[g_], P))
+                if (best is None or dd < best[0]) and shapely.distance(G[g_], G[j]) < SNAP: continue   # met already
                 if best is None or dd < best[0]: best = (dd, g_)
             if best is None or best[0] < 1e-6: continue
             g_ = best[1]; tp = shapely.get_coordinates(shapely.line_interpolate_point(G[g_], shapely.line_locate_point(G[g_], P)))[0]
@@ -934,17 +947,18 @@ def ground_split(c):
     conform.tri), and which vertices are its own."""
     CELL, ox, on = S['CELL'], S['GX0'], S['GN0']
     u, w = (c[:, 0] - ox) / CELL, (c[:, 1] - on) / CELL
-    out, fl = [c[:1]], [True]
-    for k in range(len(c) - 1):
-        ts = []
-        for g0, g1 in ((u[k], u[k + 1]), (w[k], w[k + 1]), (u[k] + w[k], u[k + 1] + w[k + 1])):
-            if g0 == g1: continue
-            lo, hi = min(g0, g1), max(g0, g1)
-            ts.extend(((np.arange(np.floor(lo) + 1, np.ceil(hi)) - g0) / (g1 - g0)).tolist())
-        ts = np.unique(np.clip(ts, 0, 1)) if ts else np.zeros(0); ts = ts[(ts > 1e-9) & (ts < 1 - 1e-9)]
-        out.append(c[k] + np.outer(ts, c[k + 1] - c[k])); fl += [False] * len(ts)
-        out.append(c[k + 1:k + 2]); fl.append(True)
-    return np.concatenate(out), np.array(fl)
+    K, T = [np.arange(len(c), dtype=float)], [np.zeros(len(c))]
+    for g in (u, w, u + w):
+        g0, g1 = g[:-1], g[1:]; lo, hi = np.minimum(g0, g1), np.maximum(g0, g1)
+        first = np.floor(lo) + 1; n = np.maximum(0, np.ceil(hi) - first).astype(int)
+        if not n.sum(): continue
+        k = np.repeat(np.arange(len(g0)), n); v = np.repeat(first, n) + (np.arange(n.sum()) - np.repeat(np.cumsum(n) - n, n))
+        t = (v - g0[k]) / (g1[k] - g0[k]); ok = (t > 1e-9) & (t < 1 - 1e-9)
+        K.append(k[ok].astype(float)); T.append(t[ok])
+    k, t = np.concatenate(K), np.concatenate(T); o = np.lexsort((t, k)); k, t = k[o], t[o]
+    keep = np.concatenate([[True], (np.diff(k) != 0) | (np.diff(t) > 1e-9)]); k, t = k[keep].astype(int), t[keep]
+    nxt = np.minimum(k + 1, len(c) - 1)
+    return c[k] + (c[nxt] - c[k]) * t[:, None], t == 0
 
 
 def densify(c, step):
@@ -1052,23 +1066,23 @@ def finish(net, inside=None):
     E = np.array([p[2][e, :2] for p in P for e in (0, -1)])
     lv = [level(net.lines[p[0]]) for p in P for _ in (0, 1)]
     from scipy.spatial import cKDTree
-    parent = np.arange(len(E))
-    def find(a):
-        while parent[a] != a: parent[a] = parent[parent[a]]; a = parent[a]
-        return a
-    for a, b in cKDTree(E).query_pairs(SNAP, output_type='ndarray'):
-        ra, rb = find(a), find(b)
-        if ra != rb: parent[max(ra, rb)] = min(ra, rb)
-    root = np.array([find(a) for a in range(len(E))])
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    pr = cKDTree(E).query_pairs(SNAP, output_type='ndarray').reshape(-1, 2)
+    _, lab = connected_components(coo_matrix((np.ones(len(pr)), (pr[:, 0], pr[:, 1])), shape=(len(E), len(E))), directed=False)
+    root = np.full(lab.max() + 1, len(E)); np.minimum.at(root, lab, np.arange(len(E))); root = root[lab]   # each node's first end
     Z = np.array([p[2][e, 2] for p in P for e in (0, -1)])
     pri = np.array([2 if isinstance(l, tuple) else 1 if l == 'g' else 0 for l in lv])
-    best = {}
-    for a in range(len(E)):
-        r = root[a]; cur = best.get(r)
-        if cur is None or (pri[a], Z[a]) > cur: best[r] = (pri[a], Z[a])
-    NZ = np.array([best[root[a]][1] for a in range(len(E))])
+    o = np.lexsort((Z, pri, lab)); last = np.ones(len(o), bool); last[:-1] = lab[o][1:] != lab[o][:-1]
+    top = np.empty(lab.max() + 1); top[lab[o][last]] = Z[o][last]
+    NZ = top[lab]   # each end's node height: the highest of the ends of the highest kind (deck, ground, tunnel) there
+    NK = {}   # what each node is (a station, stop or wharf), from any of its ends
+    if net.kind_at:
+        ek = np.round(E * 16).astype(np.int64); ek = ek[:, 0] * (1 << 32) + ek[:, 1]
+        kk = {kx * (1 << 32) + ky: v for (kx, ky), v in net.kind_at.items()}
+        for a in np.flatnonzero(np.isin(ek, np.fromiter(kk.keys(), np.int64))): NK[root[a]] = kk[int(ek[a])]
     mids = np.array([p[2][len(p[2]) // 2, :2] for p in P]); land = land_of(mids)
-    FIN = (P, E, root, NZ, land, inside)
+    FIN = (P, E, root, NZ, land, inside, NK)
     parts = pool_map(_links, list(range(len(P))), 2000) if len(P) > 20000 else _links(list(range(len(P))))
     tiles = collections.defaultdict(list); chk = collections.Counter(); worst = []
     for t, a, dev in parts:
@@ -1092,7 +1106,7 @@ def finish(net, inside=None):
 
 def _links(idx):
     """Links for pieces idx: [((tx, ty), link, its largest distance from what it is drawn on)]."""
-    P, E, root, NZ, land, inside = FIN; out = []
+    P, E, root, NZ, land, inside, NK = FIN; out = []
     for j in idx:
         i, pi, c3 = P[j]; L = NET.lines[i]; c3 = c3.copy(); ramp = False
         for e, a in ((0, 2 * j), (-1, 2 * j + 1)):
@@ -1116,7 +1130,7 @@ def _links(idx):
         k0 = h31(*(int(v) for v in np.round(line[0] * 16))); k1 = h31(*(int(v) for v in np.round(line[-1] * 16)))
         a = dict(L.a); kd = a['kind']
         a.update(id=h31(*L.src, pi), ends=[k0, k1], line=line, src=L.src, ramp=ramp,
-                 nodes=[NET.kind_at.get(vk(*E[root[2 * j]])), NET.kind_at.get(vk(*E[root[2 * j + 1]]))],
+                 nodes=[NK.get(root[2 * j]), NK.get(root[2 * j + 1])],
                  walkWeek=week('walk', kd, land[j], a['walk']), rideWeek=week('ride', kd, land[j], a['ride']))
         out.append(((tx, ty), a, dev))
     return out
@@ -1140,10 +1154,196 @@ def bake(B, OUT):
     """Called by bake.py with itself once its own tiles are written: bakes the network into OUT/p and returns the tiles written."""
     global S
     S = state(B); t = time.time()
+    try: inputs(S['GEO'])   # the State's bicycle network and the council areas, fetched once into GEO/paths
+    except Exception as e: log('the State\'s inputs could not be fetched; riding kinds from OpenStreetMap alone:', repr(e)[:200])
     tiles = finish(build())
     done = write_tiles(OUT, tiles)
     log('p tiles', len(done), round(time.time() - t), 's')
     return done
+
+
+# ------------------------------------------------------------------ the State's bicycle network, council areas, Waverley's footpaths
+# Fetched into GEO/paths by `paths.py inputs GEO` (bake() fetches what is missing), each from the registry record named.
+SOURCES = {
+    'sydney': {
+        'bike': ('tfnsw-bicycle-network', 'https://opendata.transport.nsw.gov.au/data/dataset/14f72d42-b09d-4b8b-900a-9e4887991f38/resource/5290a9bd-0dc8-4cfc-b7db-354c5434a7eb/download/existing_bicycle_network.zip'),
+        'councils': ('nsw-suburbs-lgas', 'https://portal.spatial.nsw.gov.au/server/rest/services/NSW_Administrative_Boundaries_Theme/FeatureServer/8/query'),
+        'waverley': ('waverley-streets-2021', 'https://opendata.transport.nsw.gov.au/data/dataset/5a6d694f-fbbf-49d9-a147-b7d7b00c8013/resource/96bf917c-9d02-40f6-8c41-81cf56452564/download/footpathdata_5.zip'),
+    },
+    'melbourne': {
+        'bike': ('dtp-bicycle-infrastructure-network', 'https://opendata.transport.vic.gov.au/dataset/6cb739f0-ccf1-47a2-b215-192daf1e501a/resource/49bd2abe-126e-439d-95ba-bdbc95c5ba9f/download/bicycle_infrastructure_network.parquet'),
+        'councils': ('vicmap-lgas', 'https://services-ap1.arcgis.com/P744lA0wf4LlBZ84/arcgis/rest/services/Vicmap_Admin/FeatureServer/9/query'),
+    },
+}
+# the State's kinds of riding way, as the contract's
+STATE_KIND = {
+    # Transport for NSW's `facility`
+    'Shared Use Path': 'shared', 'Separated Path': 'cycleway', 'Bicycle Path': 'cycleway', 'Bicycle Lane': 'lane',
+    'Mixed Traffic': 'street', 'Quietway': 'street', 'Shared Zone': 'street', 'Parking Lane': 'street', 'Contra-flow Permitted': 'street',
+    'Emergency Stopping Lane': 'street', 'High-speed Shoulder': 'street', 'Bus Lane': 'lane',   # not 'Vehicle (motor) Only', bus or tram only
+    # Victoria's `InfraType`
+    'Shared use path (off-road)': 'shared', 'Separated path (off-road)': 'cycleway', 'Protected bike lane (on-road)': 'cycleway',
+    'Basic painted lane': 'lane', 'Buffered painted lane': 'lane', 'Shared bike/parking lane': 'lane',
+    'Shared street (sharrows)': 'street', 'Intermittent/informal (on-road)': 'street'}
+STATE_REACH = {'r': 12.0, 'w': 6.0}   # metres from a riding line to the State's line taken for the same way (a road's, a path's)
+
+
+def fetch(url, path):
+    import urllib.request
+    if os.path.exists(path) and os.path.getsize(path): return path
+    req = urllib.request.Request(url, headers={'User-Agent': 'living-city-bake'})
+    with urllib.request.urlopen(req, timeout=300) as r, open(path + '.part', 'wb') as f: f.write(r.read())
+    os.replace(path + '.part', path); return path
+
+
+def read_shp(zpath, name):
+    """A zipped shapefile of lines: ([parts of each record, in the file's coordinates], [its fields as text])."""
+    import zipfile
+    z = zipfile.ZipFile(zpath); shp, dbf = z.read(name + '.shp'), z.read(name + '.dbf')
+    n, hl, rl = struct.unpack_from('<IHH', dbf, 4); fields, o = [], 32
+    while dbf[o] != 0x0D:
+        fields.append((dbf[o:o + 11].split(b'\0')[0].decode('latin1'), dbf[o + 16])); o += 32
+    recs = []
+    for i in range(n):
+        r = dbf[hl + i * rl: hl + (i + 1) * rl]; p, d = 1, {}
+        for nm, ln in fields: d[nm] = r[p:p + ln].decode('latin1').strip(); p += ln
+        recs.append(d)
+    geoms, o = [], 100
+    while o < len(shp):
+        num, clen = struct.unpack_from('>II', shp, o); o += 8; st = struct.unpack_from('<i', shp, o)[0]
+        if st == 0: geoms.append([])
+        else:
+            npart, npt = struct.unpack_from('<ii', shp, o + 36); parts = list(struct.unpack_from(f'<{npart}i', shp, o + 44))
+            pts = np.frombuffer(shp, '<f8', npt * 2, o + 44 + 4 * npart).reshape(-1, 2)
+            geoms.append([pts[a:b] for a, b in zip(parts, parts[1:] + [npt])])
+        o += clen * 2
+    return geoms, recs
+
+
+def to_local(parts, epsg):
+    """Lines in a projected system (EPSG code) -> lines in the bake's metres."""
+    from rasterio.warp import transform
+    import geo as G_
+    allp = np.vstack(parts); lon, lat = transform(f'EPSG:{epsg}', 'EPSG:4326', allp[:, 0].tolist(), allp[:, 1].tolist())
+    x, y = G_.fwd(np.array(lon), np.array(lat)); xy = np.column_stack([x, y]); out, k = [], 0
+    for p in parts: out.append(xy[k:k + len(p)]); k += len(p)
+    return out
+
+
+def arcgis(url, bounds, fields):
+    """Polygons of an ArcGIS feature service within bounds (south, west, north, east), as GeoJSON features, page by page."""
+    import urllib.request, urllib.parse
+    s_, w_, n_, e_ = bounds; out, off = [], 0
+    env = json.dumps({'xmin': w_, 'ymin': s_, 'xmax': e_, 'ymax': n_, 'spatialReference': {'wkid': 4326}})
+    while True:
+        q = urllib.parse.urlencode({'where': '1=1', 'geometry': env, 'geometryType': 'esriGeometryEnvelope', 'inSR': 4326,
+                                    'spatialRel': 'esriSpatialRelIntersects', 'outFields': fields, 'outSR': 4326, 'f': 'geojson',
+                                    'resultOffset': off, 'resultRecordCount': 100})
+        req = urllib.request.Request(url + '?' + q, headers={'User-Agent': 'living-city-bake'})
+        with urllib.request.urlopen(req, timeout=300) as r: fc = json.load(r)
+        out += fc.get('features', [])
+        if not fc.get('features') or not (fc.get('exceededTransferLimit') or fc.get('properties', {}).get('exceededTransferLimit')): break
+        off += len(fc['features'])
+    return out
+
+
+def inputs(GEO):
+    """Fetch the State's bicycle network, the council areas and (Sydney) Waverley's footpaths into GEO/paths, in the bake's metres."""
+    import geo as G_
+    cid = G_.CITY_ID; src = SOURCES.get(cid, {}); out = f'{GEO}/paths'; os.makedirs(out, exist_ok=True)
+    dl = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '.geo', 'dl', 'paths'); os.makedirs(dl, exist_ok=True)
+    bounds = (G_.S, G_.W, G_.N, G_.E); pad = 0.01
+    inb = lambda lon, lat: (bounds[1] - pad < lon < bounds[3] + pad) & (bounds[0] - pad < lat < bounds[2] + pad)
+    if 'bike' in src and not os.path.exists(f'{out}/bike.pkl'):
+        rid, url = src['bike']; f = fetch(url, os.path.join(dl, os.path.basename(url)))
+        feats = []
+        if f.endswith('.zip'):
+            geoms, recs = read_shp(f, 'Existing_Bicycle_Network')
+            keep = [(g, r) for g, r in zip(geoms, recs) if g]
+            parts = [p for g, r in keep for p in g]; loc = to_local(parts, 8058); k = 0
+            for g, r in keep:
+                for p in g:
+                    c = loc[k]; k += 1
+                    feats.append(dict(c=c, what=r.get('facility', ''), infra=r.get('infra', ''), oneway=r.get('oneway', ''), oid=None, dir=None))
+        else:
+            import duckdb
+            rows = duckdb.connect().execute(f"select OsmID, InfraType, DirRelToWay, geometry::BLOB from '{f}'").fetchall()
+            for oid, kind, d, wkb in rows:
+                g = shapely.from_wkb(bytes(wkb))
+                for p in shapely.get_parts(g):
+                    c = shapely.get_coordinates(p); x, y = G_.fwd(c[:, 0], c[:, 1])
+                    feats.append(dict(c=np.column_stack([x, y]), what=kind, infra='', oneway='', oid=oid, dir=d))
+        lim = shapely.box(*G_.fwd(bounds[1] - pad, bounds[0] - pad), *G_.fwd(bounds[3] + pad, bounds[2] + pad))
+        feats = [f_ for f_ in feats if len(f_['c']) > 1 and lim.intersects(shapely.linestrings(f_['c']))]
+        pickle.dump(dict(source=rid, feats=feats), open(f'{out}/bike.pkl', 'wb'), protocol=5); log('State bicycle network', rid, len(feats), 'lines')
+    if 'councils' in src and not os.path.exists(f'{out}/councils.pkl'):
+        rid, url = src['councils']; fs = arcgis(url, bounds, '*'); cs = []
+        for ft in fs:
+            pr = ft.get('properties') or {}
+            name = next((pr[k] for k in ('lganame', 'lga_name', 'LGANAME', 'councilname', 'abb_name') if pr.get(k)), None)
+            if not name or not ft.get('geometry'): continue
+            g = shapely.from_geojson(json.dumps(ft['geometry']))
+            g = shapely.transform(g, lambda c: np.column_stack(G_.fwd(c[:, 0], c[:, 1])))
+            cs.append((str(name).title(), g if g.is_valid else g.buffer(0)))
+        pickle.dump(dict(source=rid, councils=cs), open(f'{out}/councils.pkl', 'wb'), protocol=5); log('council areas', rid, len(cs))
+    if 'waverley' in src and not os.path.exists(f'{out}/waverley.pkl'):
+        rid, url = src['waverley']; f = fetch(url, os.path.join(dl, os.path.basename(url)))
+        geoms, recs = read_shp(f, 'FootpathData'); keep = [(g, r) for g, r in zip(geoms, recs) if g]
+        parts = [p for g, r in keep for p in g]; loc = to_local(parts, 28356); k = 0; fp = []
+        for g, r in keep:
+            for p in g:   # each a footpath's outline
+                fp.append(dict(c=loc[k], width=width_tag(r.get('PathWidth', '')), length=width_tag(r.get('PathLength', '')), side=r.get('Side', ''), street=r.get('Street', ''))); k += 1
+        pickle.dump(dict(source=rid, footpaths=fp), open(f'{out}/waverley.pkl', 'wb'), protocol=5); log("Waverley's footpaths", len(fp))
+
+
+def state_kinds(net):
+    """Each riding line's kind as the State's bicycle network names it, where that differs from what OpenStreetMap's tags
+    give; every difference is counted (net.report['state']), and the State's lines that no riding line runs along."""
+    path = f"{S['GEO']}/paths/bike.pkl"
+    if not os.path.exists(path): log('no State bicycle network: riding kinds from OpenStreetMap alone'); return
+    B = pickle.load(open(path, 'rb')); feats = [f for f in B['feats'] if f['what'] in STATE_KIND]
+    rep = {'source': B['source'], 'changed km': collections.Counter(), 'agreed km': collections.Counter(), 'kept km': collections.Counter(),
+           'State lines no riding link runs along, km': collections.Counter()}
+    ride = [i for i, L in enumerate(net.lines) if L.a['ride'] and L.src[0] in ('r', 'w')]
+    byoid = collections.defaultdict(list)
+    for j, f in enumerate(feats):
+        f['j'] = j
+        if f['oid'] is not None: byoid[int(f['oid'])].append(f)
+    segs, own = [], []
+    for j, f in enumerate(feats):
+        c = f['c']; segs.append(shapely.linestrings(np.stack([c[:-1], c[1:]], 1))); own.append(np.full(len(c) - 1, j))
+    segs = np.concatenate(segs) if segs else np.zeros(0); own = np.concatenate(own) if own else np.zeros(0, int)
+    sdir = np.array([shapely.get_coordinates(g)[1] - shapely.get_coordinates(g)[0] for g in segs]).reshape(-1, 2)
+    sdir = sdir / np.maximum(np.hypot(*sdir.T), 1e-9)[:, None]
+    tree = STRtree(segs) if len(segs) else None; used = np.zeros(len(feats), bool)
+    for i in ride:
+        L = net.lines[i]; kind = L.a['kind']; st = None
+        if byoid and L.src[0] in ('r', 'w') and L.src[1] in byoid:   # Victoria's names the way: its direction too
+            want = {3: 'Forward', 4: 'Reverse'}.get(L.src[2])
+            got = [f for f in byoid[L.src[1]] if want is None or f['dir'] in (want, 'Both')]
+            if got: st = STATE_KIND[got[0]['what']]; used[got[0]['j']] = True
+        elif tree is not None:   # Transport for NSW's does not: by place, along the line
+            c = L.c; s = cum(c); ss = s[-1] * np.array([0.25, 0.5, 0.75]); P = at(c, s, ss)
+            q = np.clip(np.searchsorted(s, ss, 'right') - 1, 0, len(c) - 2); u = c[q + 1] - c[q]; u = u / np.maximum(np.hypot(*u.T), 1e-9)[:, None]
+            pi, gi = tree.query(shapely.points(P), predicate='dwithin', distance=STATE_REACH[L.src[0]])
+            votes = collections.Counter(); hit = set()
+            for a, b in zip(pi, gi):
+                if abs(float((u[a] * sdir[b]).sum())) > 0.85 and a not in hit:
+                    hit.add(a); votes[STATE_KIND[feats[own[b]]['what']]] += 1; used[own[b]] = True
+            if sum(votes.values()) >= 2: st = votes.most_common(1)[0][0]
+        if st is None: continue
+        km = cum(L.c)[-1] / 1000
+        ok = st in (('lane', 'street', 'cycleway') if L.src[0] == 'r' else ('shared', 'cycleway'))
+        if st == kind: rep['agreed km'][kind] += km
+        elif ok:
+            rep['changed km'][f'{kind} -> {st}'] += km; L.a['kind'] = st
+            if st == 'cycleway': L.a['beside'] = None
+            elif L.src[0] == 'r' and L.a.get('_beside'): L.a['beside'] = L.a['_beside']
+        else: rep['kept km'][f'{kind} (the State: {st})'] += km
+    for j, f in enumerate(feats):
+        if not used[j]: rep['State lines no riding link runs along, km'][STATE_KIND[f['what']]] += cum(f['c'])[-1] / 1000
+    net.report['state'] = {k: ({kk: round(vv, 1) for kk, vv in v.most_common()} if isinstance(v, collections.Counter) else v) for k, v in rep.items()}
+    log('the State\'s bicycle network', json.dumps(net.report['state']))
 
 
 def version(OUT, meta):
@@ -1186,4 +1386,6 @@ if __name__ == '__main__':
             json.dump(m, open(OUT + '/meta.json', 'w'), separators=(',', ':'))
             open(OUT + '/meta.json.gz', 'wb').write(gzip.compress(open(OUT + '/meta.json', 'rb').read(), 9, mtime=0))
             log('meta.json names them; version', m['v'])
+    elif cmd == 'inputs':   # GEO: fetch the State's bicycle network, the council areas and Waverley's footpaths
+        inputs(sys.argv[2])
     else: sys.exit(__doc__)

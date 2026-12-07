@@ -168,8 +168,75 @@ def check(city, ST, out=None):
     rep['walking'] = {'km': round(tot / 1000, 1), 'components': int(nc), 'share in the largest': round(big / max(tot, 1), 4),
                       'components under 100 m': sum(1 for v in length.values() if v < 100)}
     print(json.dumps(rep['walking']))
+    geo = S['GEO']
+    if os.path.exists(f'{geo}/paths/councils.pkl'): rep['councils'] = councils(links, f'{geo}/paths/councils.pkl')
+    if os.path.exists(f'{geo}/paths/waverley.pkl') and os.path.exists(f'{geo}/paths/councils.pkl'):
+        rep['waverley'] = waverley(links, f'{geo}/paths/waverley.pkl', f'{geo}/paths/councils.pkl'); print(json.dumps(rep['waverley']))
+    rep['size'] = {'p tiles': len(glob.glob(f'{city}/p/*.bin.gz')), 'MB': round(sum(os.path.getsize(f) for f in glob.glob(f'{city}/p/*.bin.gz')) / 1e6, 2)}
+    print(json.dumps(rep['size']))
     if out: json.dump(rep, open(out, 'w'), indent=1)
     return rep
+
+
+def flat(L):
+    """A link's line on the map, (east, north)."""
+    return np.array(L['line'])[:, [0, 2]] * [1, -1]
+
+
+def councils(links, path):
+    """Kilometres of footpath beside streets in each council area: mapped as their own ways, from a tag on the street, and
+    inferred; and the other walking ways, for scale. A link counts where its middle is."""
+    C = pickle.load(open(path, 'rb'))['councils']; tree = shapely.STRtree([g for n, g in C])
+    W = [L for L in links if L['walk']]
+    mids = shapely.points(np.array([flat(L)[len(L['line']) // 2] for L in W]))
+    where = np.full(len(W), -1); pi, ci = tree.query(mids, predicate='within'); where[pi] = ci
+    rows = collections.defaultdict(collections.Counter)
+    for L, c in zip(W, where):
+        name = C[c][0] if c >= 0 else '(outside a council area)'; km = L['line'][-1][3] / 1000
+        if L['kind'] == 'footpath': rows[name][('mapped', 'tagged', 'inferred')[2 - L['mapped']]] += km
+        else: rows[name]['other walking ways'] += km
+    out = {n: {k: round(v, 1) for k, v in sorted(r.items())} for n, r in sorted(rows.items(), key=lambda kv: -sum(kv[1].values()))}
+    tot = collections.Counter()
+    for r in rows.values(): tot.update(r)
+    out['(all)'] = {k: round(v, 1) for k, v in sorted(tot.items())}
+    print(json.dumps(out['(all)']))
+    return out
+
+
+def waverley(links, path, cpath):
+    """The footpaths the network infers in Waverley, measured against the council's own register of its footpaths (their
+    outlines): how much of the inferred length lies on a registered footpath (within REACH of its outline), and how much of
+    the register's area has a footpath of the network (any) or an inferred one running in it."""
+    REACH = 1.5
+    reg = pickle.load(open(path, 'rb'))['footpaths']; C = dict(pickle.load(open(cpath, 'rb'))['councils'])
+    wav = C.get('Waverley')
+    polys = []
+    for f in reg:
+        g = shapely.polygons(f['c']) if len(f['c']) >= 4 else None
+        if g is None: continue
+        polys.append((g if g.is_valid else g.buffer(0), f['width']))
+    R = shapely.union_all([g for g, w in polys]); near = R.buffer(REACH)
+    foot = [L for L in links if L['kind'] == 'footpath' and wav.intersects(shapely.linestrings(flat(L)))]
+    def km(ls, within=None):
+        g = shapely.union_all([shapely.intersection(shapely.linestrings(flat(L)), wav) for L in ls]) if ls else shapely.GeometryCollection()
+        return g.length / 1000 if within is None else shapely.intersection(g, within).length / 1000
+    out = {'register': {'footpaths': len(polys), 'square km': round(R.area / 1e6, 3)}}
+    for name, m in (('inferred', 0), ('tagged', 1), ('mapped', 2)):
+        ls = [L for L in foot if L['mapped'] == m]; tot = km(ls)
+        out[name] = {'km': round(tot, 1), 'on a registered footpath': round(km(ls, near) / tot, 3) if tot else None}
+    walk = [L for L in links if L['walk'] and L['kind'] in ('footpath', 'path', 'shared', 'mall')]
+    for name, ls in (('any footpath or path', walk), ('inferred', [L for L in foot if L['mapped'] == 0])):
+        cover = shapely.union_all([shapely.buffer(shapely.linestrings(flat(L)), REACH) for L in ls]) if ls else shapely.GeometryCollection()
+        hit = sum(1 for g, w in polys if g.intersection(cover).area > 0.5 * g.area)
+        out['register'][f'footpaths at least half within {REACH} m of ' + name] = round(hit / len(polys), 3)
+    # widths: what the register says where the network infers a 2.2 m or 1.7 m footpath
+    wd = collections.defaultdict(list); tree = shapely.STRtree([g for g, w in polys])
+    for L in foot:
+        if L['mapped'] != 0 or not L['width']: continue
+        m = shapely.points(flat(L)[len(L['line']) // 2]); j = tree.query_nearest(m, max_distance=REACH)
+        if len(j) and polys[int(j[0])][1]: wd[L['width']].append(polys[int(j[0])][1])
+    out['widths'] = {f'inferred {w} m': {'links': len(v), "register's median": round(float(np.median(v)), 2)} for w, v in wd.items()}
+    return out
 
 
 if __name__ == '__main__':

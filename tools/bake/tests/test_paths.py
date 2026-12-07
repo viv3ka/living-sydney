@@ -1,0 +1,155 @@
+"""The walking and riding network (tools/bake/paths.py) on a made-up neighbourhood: two residential streets crossing, a third
+meeting one of them, a footpath mapped beside one stretch, a street with no footpath on one side, a zebra crossing, a shared
+path that meets a street between its junctions, and a bus stop, all on ground rising 2% to the east. Needs numpy, shapely and
+scipy, so it runs with the bake's Python (.geo/venv/bin/python -m unittest discover -s tools/bake/tests) and is skipped by a
+Python without them."""
+import collections, os, sys, tempfile, unittest
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, '..'))
+try:
+    import numpy as np
+    import shapely
+    from shapely.geometry import LineString, box
+    import scipy  # noqa: F401
+    import paths, ptile
+    from conform import split_line
+except ImportError:   # the standard library's Python, which tests/bake-python.test.ts may run
+    paths = None
+
+GRADE = 0.02
+AREA_ORDER = ['residential', 'commercial', 'industrial', 'campus', 'aerodrome', 'railyard', 'cemetery', 'reserve', 'park', 'golf', 'wetland',
+              'wood', 'scrub', 'grass', 'beach', 'rock', 'construction', 'parking', 'apron', 'plaza', 'track', 'pitch', 'playground', 'pool']   # bake.py's
+
+
+def made_up():
+    """A bake state (paths.state's shape) for the made-up neighbourhood."""
+    road, ROADS = [], []
+    def way(oid, pts, c, hw, name='', ow='', t=None, sw=''):
+        g = LineString(pts); t = dict(t or {})
+        road.append((g, c, False, False, False, '0', name, '', ow, '', '', sw, hw, '', '', {}, (oid, t)))
+        w = 9.0 if c == 5 else 1.8 if hw == 'footway' else 2.4
+        ROADS.append((g, c, 0, w, False, 0, ow in ('yes', '1', '-1'), 2, name, False))
+    way(1, [(-200, 0), (-150, 0), (0, 0), (100, 0), (200, 0)], 5, 'residential', 'A Street')
+    way(2, [(0, -200), (0, 0), (0, 200)], 5, 'residential', 'B Street', t={'sidewalk:left': 'no', 'sidewalk:right': 'yes'})
+    way(3, [(100, 0), (100, 60), (100, 150)], 5, 'residential', 'C Street')
+    way(4, [(-190, -6.0), (-60, -6.0)], 8, 'footway', t={'footway': 'sidewalk'})                     # A Street's south footpath, mapped
+    way(5, [(92, 60), (100, 60), (108, 60)], 8, 'footway', t={'footway': 'crossing', 'crossing': 'zebra'})
+    way(6, [(-150, 120), (-150, 0)], 8, 'cycleway', t={'foot': 'yes', 'bicycle': 'designated'})       # a shared path to A Street
+    CELL, GX0, GN0, n = 2.0, -300.0, -300.0, 301
+    HG = np.tile((GRADE * (GX0 + np.arange(n) * CELL)).astype('f4'), (n, 1))
+    return dict(road=road, sign=[], stop=[('platform', 50.0, -8.0, None, 'n9', {'highway': 'bus_stop', 'public_transport': 'platform'})],
+                ROADS=ROADS, PROF={}, HG=HG, CELL=CELL, GX0=GX0, GN0=GN0, crossings=None, CROSS_DIR={},
+                AREAS=[(box(-300, -300, 300, 300), 'residential')], area_order=AREA_ORDER, LIMIT=box(-300, -300, 300, 300),
+                GEO=tempfile.mkdtemp(), WIDTH={0: 3.7, 1: 3.6, 2: 3.5, 3: 3.4, 4: 3.4, 5: 3.2, 6: 3.0, 7: 3.0, 8: 2.0, 9: 2.4},
+                DEFL={0: 3, 1: 2, 2: 3, 3: 2, 4: 2, 5: 2, 6: 1, 7: 2, 8: 1, 9: 1})
+
+
+def bake_links():
+    paths.S = made_up(); tiles = paths.finish(paths.build())
+    out = tempfile.mkdtemp(); os.makedirs(out + '/p')
+    for (tx, ty), ls in tiles.items(): ptile.pack(f'{out}/p/{tx}_{ty}.bin', tx, ty, ls)
+    return tiles, [L for f in sorted(os.listdir(out + '/p')) for L in ptile.unpack(f'{out}/p/{f}')]
+
+
+def flat(L): return np.array(L['line'])[:, [0, 2]] * [1, -1]
+
+
+@unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
+class Network(unittest.TestCase):
+    @classmethod
+    def setUpClass(c):
+        c.tiles, c.L = bake_links()
+
+    def test_ground_split_is_conform_split_line(s):
+        paths.S = {'CELL': 2.0, 'GX0': -1000.0, 'GN0': -1000.0}; rng = np.random.default_rng(1)
+        for _ in range(200):
+            c = np.cumsum(rng.normal(0, 7, (rng.integers(2, 9), 2)), axis=0)
+            a, own = paths.ground_split(c); b = split_line(c, 2.0, -1000.0, -1000.0)
+            s.assertEqual(len(a), len(b)); s.assertTrue(np.allclose(a, b)); s.assertTrue(np.allclose(a[own], c))
+
+    def test_tiles_read_back_as_written(s):
+        s.assertEqual(sum(len(v) for v in s.tiles.values()), len(s.L))
+        for (tx, ty), ls in s.tiles.items():
+            for L in ls: s.assertEqual(ptile.tile_of(L['line']), (tx, ty))
+
+    def test_footpaths_inferred_in_the_casing_where_none_is_mapped(s):
+        # A Street is 9 m wide: its footpaths' middles 0.85 m beyond the kerb, 5.35 m from its middle, 1.7 m wide
+        north = [L for L in s.L if L['kind'] == 'footpath' and L['mapped'] == 0 and abs(flat(L)[:, 1] - 5.35).max() < 0.05
+                 and flat(L)[:, 0].min() > 5 and flat(L)[:, 0].max() < 95]
+        s.assertTrue(north)
+        for L in north: s.assertEqual(L['beside'], {'class': 5, 'side': 'left'}); s.assertEqual(L['width'], 1.75); s.assertTrue(L['walk'] and not L['ride'])   # 1.7 m in quarter metres
+        # none beside the stretch where one is mapped (A Street's south side, -190 to -60), and the mapped one is there
+        south = [L for L in s.L if L['kind'] == 'footpath' and L['mapped'] == 0 and np.all(np.abs(flat(L)[:, 1] + 5.35) < 0.05)]
+        s.assertFalse([L for L in south if -170 < flat(L)[:, 0].mean() < -80])
+        s.assertTrue([L for L in s.L if L['kind'] == 'footpath' and L['mapped'] == 2 and np.all(np.abs(flat(L)[:, 1] + 6) < 0.05)])
+
+    def test_a_tag_says_where_a_street_has_no_footpath(s):
+        # B Street runs north: sidewalk:left=no (west), sidewalk:right=yes (east, tagged)
+        west = [L for L in s.L if L['kind'] == 'footpath' and np.all(np.abs(flat(L)[:, 0] + 5.35) < 0.05)]
+        east = [L for L in s.L if L['kind'] == 'footpath' and np.all(np.abs(flat(L)[:, 0] - 5.35) < 0.05) and flat(L)[:, 1].max() > 20]
+        s.assertFalse(west); s.assertTrue(east); s.assertTrue(all(L['mapped'] == 1 for L in east))
+        # on the west side people walk on the street's edge, with the riders going north
+        edge = [L for L in s.L if L['kind'] == 'street' and L['walk'] and len(L['line']) > 2 and np.all(np.abs(flat(L)[1:-1, 0] + 3.5) < 0.05)]
+        s.assertTrue(edge); s.assertTrue(all(L['walk'] and L['ride'] and L['oneway'] for L in edge))
+        for L in edge: s.assertGreater(flat(L)[-1, 1], flat(L)[0, 1])
+
+    def test_riders_keep_left_one_way_and_meet_at_the_junction(s):
+        east = [L for L in s.L if L['kind'] == 'street' and L['ride'] and np.all(np.abs(flat(L)[1:-1, 1] - 3.5) < 0.05) and len(L['line']) > 2]
+        west = [L for L in s.L if L['kind'] == 'street' and L['ride'] and np.all(np.abs(flat(L)[1:-1, 1] + 3.5) < 0.05) and len(L['line']) > 2]
+        s.assertTrue(east and west)
+        for L in east: s.assertTrue(L['oneway']); s.assertGreater(flat(L)[-1, 0], flat(L)[0, 0])
+        for L in west: s.assertTrue(L['oneway']); s.assertLess(flat(L)[-1, 0], flat(L)[0, 0])
+        at0 = [(L['ends'][e], tuple(L['line'][-e][:3])) for L in s.L if L['ride'] for e in (0, 1) if np.hypot(*flat(L)[-e]) < 1e-6]
+        s.assertGreaterEqual(len(at0), 8)   # four arms, two directions, each in and out of the junction's one node
+        s.assertEqual(len(set(at0)), 1)
+
+    def test_crossings(s):
+        z = [L for L in s.L if L['kind'] == 'crossing' and L['mapped'] == 2]
+        s.assertTrue(z); s.assertEqual({L['crossing'] for L in z}, {'marked'})
+        implied = [L for L in s.L if L['kind'] == 'crossing' and L['mapped'] == 0]
+        s.assertGreaterEqual(len(implied), 4); s.assertEqual({L['crossing'] for L in implied}, {'unmarked'})
+
+    def test_walking_hangs_together(s):
+        import paths_check
+        from scipy.sparse.csgraph import connected_components
+        G, ids = paths_check.network(s.L, 'walk'); n, lab = connected_components(G.M, directed=False)
+        length = collections.Counter()
+        for L in s.L:
+            if L['walk']: length[lab[ids[(L['ends'][0], *L['line'][0][:3])]]] += L['line'][-1][3]
+        s.assertGreater(max(length.values()) / sum(length.values()), 0.97)
+        # the shared path joins A Street's riding links where it meets the street
+        G, ids = paths_check.network(s.L, 'ride'); n, lab = connected_components(G.M, directed=False)
+        shared = [L for L in s.L if L['kind'] == 'shared']; street = [L for L in s.L if L['kind'] == 'street']
+        s.assertTrue(shared)
+        s.assertEqual(lab[ids[(shared[0]['ends'][0], *shared[0]['line'][0][:3])]], lab[ids[(street[0]['ends'][0], *street[0]['line'][0][:3])]])
+
+    def test_a_node_is_one_point(s):
+        at = collections.defaultdict(set)
+        for L in s.L:
+            for e in (0, 1): at[L['ends'][e]].add(tuple(L['line'][-e][:3]))
+        s.assertEqual([k for k, v in at.items() if len(v) > 1], [])
+        for t, ls in s.tiles.items(): s.assertEqual(len({L['id'] for L in ls}), len(ls))
+
+    def test_heights_lie_on_the_ground(s):
+        for L in s.L:
+            p = np.array(L['line']); want = np.ceil(GRADE * p[:, 0] * 16 - 1e-6) / 16
+            s.assertLess(np.abs(p[:, 1] - want).max(), paths.TOL + 1 / 16, L['kind'])
+        a = [L for L in s.L if L['kind'] == 'street' and np.all(np.abs(flat(L)[1:-1, 1] - 3.5) < 0.05) and L['line'][-1][3] > 50]
+        s.assertTrue(a); s.assertAlmostEqual(a[0]['grade'], 2, delta=1)
+
+    def test_a_stop_is_a_node(s):
+        s.assertTrue([L for L in s.L if 'stop' in L['nodes']])
+
+    def test_every_link_has_a_placeholder_week(s):
+        for L in s.L:
+            for m, k in (('walk', 'walkWeek'), ('ride', 'rideWeek')):
+                w = L[k]; s.assertEqual((w['basis'], w['class'], w['tide'], w['source']), ('representative', 0, 128, 0))
+                want = paths.DEFAULT_WEEK.get((m, L['kind']), (0,) * 6)[paths.LAND.index('residential')] if L[m] else 0
+                s.assertEqual(w['volume'], ptile.volume_code(want), (m, L['kind']))
+
+    def test_a_second_bake_gives_the_same_ids_and_keys(s):
+        _, again = bake_links()
+        s.assertEqual(sorted((L['id'], *L['ends']) for L in s.L), sorted((L['id'], *L['ends']) for L in again))
+
+
+if __name__ == '__main__':
+    unittest.main()
