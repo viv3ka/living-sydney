@@ -136,8 +136,20 @@ class TestArithmetic(unittest.TestCase):
         y = np.array([100.0, 1000.0, 5000.0, 50.0]); p = np.array([150.0, 400.0, 16000.0, 200.0])
         s = F.scores(y, p)
         self.assertEqual((s['sites'], s['withinTwo'], s['withinThree']), (4, 1, 2))
-        b = F.by_volume(y, p)
+        b = F.by_volume(y, p, p)
         self.assertEqual(b[0]['under'], 300); self.assertEqual(b[0]['sites'], 2); self.assertEqual(b[0]['withinTwo'], 1); self.assertEqual(b[0]['overstated'], 2)
+
+
+class Bands(unittest.TestCase):
+    def test_bands_by_what_the_page_knows(self):
+        """The review of 4dd0d10 (finding 1): the page looks a link's record up by the model's people on an average weekday,
+        and the bands were by the count, over whatever hours it counted (five peak hours for Sydney's riding). A site goes in
+        the band of the model's whole weekday there; within two still compares the count with the model over its hours."""
+        y = np.array([20000.0, 500.0, 40.0])       # counted over the hours each site counted
+        p = np.array([2000.0, 450.0, 60.0])        # the model over the same hours
+        v = np.array([2000.0, 1200.0, 150.0])      # the model's people on an average weekday at the site
+        b = F.by_volume(y, p, v)
+        self.assertEqual([(x['under'], x['sites'], x['withinTwo']) for x in b], [(300, 1, 1), (3000, 2, 1)])
 
 
 class SurveyConstraint(unittest.TestCase):

@@ -117,6 +117,10 @@ class Table:
         self.age = np.array([age_years(s) for s in self.sites])
         self.cluster = fcluster(linkage(self.xy, 'complete'), CLUSTER_M, 'distance') if n > 1 else np.ones(n, int)
 
+    def day(self, Pf):
+        """The model's people on an average weekday at each site, every hour of it (Pf, over every hour, by band)."""
+        return Pf[:, [BAND_KEYS.index(b) for b in BANDS]].sum(1)
+
     def weekday(self, P, Pf):
         """The test's weekday pair for each site, (counted, model): over the weekday bands it counted, or its daily mean
         against the model's whole day where it gives only that."""
@@ -216,11 +220,13 @@ def scores(y, p):
 VOLUME_BANDS = (300, 1000, 3000, 10000, 30000, 1e12)   # people an average weekday: the bands of volume the test is given in
 
 
-def by_volume(y, p):
-    """The test by band of volume (people on an average weekday, the count's): under, sites, within two, within three."""
+def by_volume(y, p, v):
+    """The test by band of volume: under, sites, within two, within three, over-stated. A site's band is v, the model's
+    people on an average weekday there, every hour of it: what the page knows of a link, and looks its record up by. Within
+    two sets the count y against the model p over the hours the site counted."""
     out = []; lo = 0
     for u in VOLUME_BANDS:
-        ok = np.isfinite(y) & np.isfinite(p) & (y > lo) & (y <= u)
+        ok = np.isfinite(y) & (y > 0) & np.isfinite(p) & np.isfinite(v) & (v > lo) & (v <= u)
         if ok.any():
             f = np.maximum(p[ok] / y[ok], y[ok] / np.maximum(p[ok], 1e-9))
             out.append({'under': int(u) if u < 1e12 else None, 'sites': int(ok.sum()), 'withinTwo': int((f <= 2).sum()), 'withinThree': int((f <= 3).sum()),

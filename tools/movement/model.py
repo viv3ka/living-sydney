@@ -203,7 +203,7 @@ def fit_json(m):
     return {'sites': sites, 'withinTwo': wt, 'withinThree': w3, 'bands': [{'under': u, 'sites': v[0], 'withinTwo': v[1]} for u, v in sorted(bands.items())],
             # a visitor may read `how` (the plan's "The site's words": said once, short and plain); the hand-over says the rest
             'how': ('Counted sites kept out of the fit, each with its neighbours within 250 m. Within two: between half and twice '
-                    'the count on an average weekday. Under: people a weekday at the site.')}
+                    'the count, over the hours counted. Under: the model\'s people on an average weekday.')}
 
 
 def melbourne_fit(mode):
@@ -234,7 +234,7 @@ def carried_over(city, mode, T, comps):
         else:
             LG = [None if x is None else np.array(x) for x in mf['log']]
             P, Pf = T.predict(None, 'log', LG), T.predict(None, 'log', LG, full=True)
-        y, p = T.weekday(P, Pf); out[form] = F.scores(y, p) | {'bands': F.by_volume(y, p)}
+        y, p = T.weekday(P, Pf); out[form] = F.scores(y, p) | {'bands': F.by_volume(y, p, T.day(Pf))}
     return out
 
 
@@ -265,7 +265,7 @@ def fit_mode(city, mode, comps, loads, infos, inp, sites, E, verbose=True):
         for f in ('sum', 'log'):
             y, p = T.weekday(*lo[f]); y = np.where(fitset, y, np.nan)
             print(f'  weekday left out ({f}): {F.scores(y, p)}')
-            print('     by volume', F.by_volume(y, p))
+            print('     by volume', F.by_volume(y, p, T.day(lo[f][1])))
         P, Pf = T.predict(S), T.predict(S, full=True)
         y, p = T.weekday(P, Pf); ho = ~fitset & ~thin
         for w in sorted(set(x for x in why[ho] if x)):
@@ -340,17 +340,17 @@ def site_model(T, comps, loads, infos, scales, logfit, form, profiles):
 
 def test_table(T, lo, form, fitset, why, thin, S, LG):
     """The test: fitted sites left out by cluster, and held-out sites from the fit on every fitted site; by band of volume."""
-    y_lo, p_lo = T.weekday(*lo[form])
+    y_lo, p_lo = T.weekday(*lo[form]); v_lo = T.day(lo[form][1])
     P = T.predict(S) if form == 'sum' else T.predict(None, 'log', LG)
     Pf = T.predict(S, full=True) if form == 'sum' else T.predict(None, 'log', LG, full=True)
-    y_ho, p_ho = T.weekday(P, Pf)
+    y_ho, p_ho = T.weekday(P, Pf); v_ho = T.day(Pf)
     rows = []
-    sets = [('left out with their neighbours', fitset, y_lo, p_lo)]
+    sets = [('left out with their neighbours', fitset, y_lo, p_lo, v_lo)]
     for w in sorted(set(x for x in why if x and x != F.SHED)):     # a bike shed is not a flow: never compared
-        m = (why == w) & ~thin; sets.append((w, m, y_ho, p_ho))
-    for name, m, y, p in sets:
+        m = (why == w) & ~thin; sets.append((w, m, y_ho, p_ho, v_ho))
+    for name, m, y, p, v in sets:
         yy = np.where(m, y, np.nan)
-        rows.append({'set': name, **F.scores(yy, p), 'bands': F.by_volume(yy, p)})
+        rows.append({'set': name, **F.scores(yy, p), 'bands': F.by_volume(yy, p, v)})
     shed = why == F.SHED
     unseen = np.where(fitset, y_lo, np.where(~thin & ~shed & (why != None), y_ho, np.nan)); pu = np.where(fitset, p_lo, p_ho)  # noqa: E711
     return rows, unseen, pu
