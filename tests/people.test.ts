@@ -53,6 +53,15 @@ describe('people on the lattice', () => {
     for (const st of pl.streams) { expect(Number.isInteger(st.gap * 0) && st.gap).toBeGreaterThan(0); const N = (st.speed * 3600) / st.gap; expect(Math.abs(N - Math.round(N))).toBeLessThan(1e-6); expect(Math.round(N) % 16).toBe(0); }
   });
 
+  it('draw no one on a link in a tunnel (the contract\'s amendments from wave 1)', () => {
+    const used = [...new Set(pl.streams.map((st) => st.link))], under = new Set(used.filter((_, k) => k % 3 === 0));
+    const d = (dec.s.d as Uint8Array).slice(); for (const i of under) d[i * 8 + 1] |= 1 << 6;
+    const t2 = readPTile({ ...dec.s, d }, 0, 0); expect(t2.link(used[0]).tunnel).toBe(true);
+    const p2 = plan({ tile: t2, P, D, movement: null, strides: STRIDES });
+    expect(p2.streams.some((st) => under.has(st.link))).toBe(false);
+    expect(new Set(p2.streams.map((st) => st.link))).toEqual(new Set(used.filter((i) => !under.has(i))));
+  });
+
   it('stand no one off their link by more than half a metre, at any moment in the hour', () => {
     let n = 0, worst = 0;
     for (const pt of [0, 7.3, 600, 1799.5, 3599.9]) for (const M of STRIDES) for (const s of full.slots[M]) {

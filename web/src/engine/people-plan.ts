@@ -233,7 +233,8 @@ export function plan({ tile, P, D, movement, strides = [1] }: PlanInput): Plan {
   const peaks = new Map<Rhythm, number>(); const peakOf = (r: Rhythm) => { let p = peaks.get(r); if (p === undefined) peaks.set(r, (p = peakRate(r))); return p; };
   for (let i = 0; i < tile.count; i++) {
     const kind = tile.kind(i), a = i * 8, d = s.d, first = tile.first[i], last = tile.first[i + 1] - 1, L = s.v[last * 4 + 3] / 4;
-    if (!(L > 0.5)) continue;
+    // a link in a tunnel lies at the height of the ground above it, and no one is drawn on it (the contract's amendments from wave 1)
+    if (!(L > 0.5) || ((d[a + 1] >> 6) & 1) === 1) continue;
     const walk = ((d[a + 1] >> 0) & 1) === 1, ride = ((d[a + 1] >> 1) & 1) === 1, oneway = ((d[a + 1] >> 2) & 1) === 1, grade = (d[a + 5] << 24) >> 24;
     const width = d[a + 4] ? d[a + 4] / 4 : WIDTH[kind], station = (d[a + 6] & 15) !== 0, id = s.u[i];
     // the link's stretches: at most four vertices each, sharing their ends
