@@ -59,26 +59,29 @@ function schedule(from: number, to: number, step: number, moves: Moves, down: { 
 async function drive(kind: Kind, world: { json: (now: number) => (u: string) => Promise<any>; buffer?: (now: number) => (u: string) => Promise<Buffer>; asked: string[] }, times: number[], restarts: number[], check: (p: Poll, store: Map<string, unknown>) => void, fails?: (at: number) => boolean) {
   const store = new Map<string, unknown>();
   let poll: ((ctx: any) => Promise<void>) | undefined, n = 0, list: Entity[] = [], note: string | undefined, made = -Infinity;
+  let ctx: any, at = 0, json: (u: string) => Promise<any> = async () => undefined, empty: string[] = [];
   vi.useFakeTimers({ toFake: ['Date'] });
-  for (const at of times) {
-    if (!poll || restarts.some((r) => r <= at && r > (times[times.indexOf(at) - 1] ?? -Infinity))) {
+  for (const t of times) {
+    if (!poll || restarts.some((r) => r <= t && r > (times[times.indexOf(t) - 1] ?? -Infinity))) {
       vi.resetModules();
       const mod = await import(kind === 'ped' ? '../server/src/adapters/roads/melbourne-sensors.ts' : '../server/src/adapters/roads/melbourne-counts.ts');
       const a = (mod.default as any[]).find((x) => x.id === (kind === 'lines' ? 'com-transport-activity-counts' : kind === 'ped' ? 'com-pedestrian-past-hour' : 'casey-pedestrian-hourly'));
-      poll = (ctx) => a.poll(ctx);
+      poll = (c) => a.poll(c);
+      // one context for the life of a process, as the runtime gives an adapter: what it keeps in memory lasts until a restart
+      ctx = {
+        json: async (u: string) => {
+          const r = await json(u);
+          if ((Array.isArray(r) && !r.length) || (Array.isArray(r?.results) && !r.results.length)) empty.push(decodeURIComponent(u));
+          return r;
+        },
+        ...(world.buffer ? { buffer: (u: string) => world.buffer!(at)(u) } : {}),
+        setEntities: (l: Entity[]) => { list = l; made = at; }, log: () => {}, note: (x?: string) => { note = x; },
+        cacheGet: (k: string) => store.get(k), cacheSet: (k: string, v: unknown) => store.set(k, JSON.parse(JSON.stringify(v))),
+      };
     }
+    at = t;
     vi.setSystemTime(at);
-    const json = world.json(at), empty: string[] = [];
-    const ctx = {
-      json: async (u: string) => {
-        const r = await json(u);
-        if ((Array.isArray(r) && !r.length) || (Array.isArray(r?.results) && !r.results.length)) empty.push(decodeURIComponent(u));
-        return r;
-      },
-      ...(world.buffer ? { buffer: world.buffer(at) } : {}),
-      setEntities: (l: Entity[]) => { list = l; made = at; }, log: () => {}, note: (x?: string) => { note = x; },
-      cacheGet: (k: string) => store.get(k), cacheSet: (k: string, v: unknown) => store.set(k, JSON.parse(JSON.stringify(v))),
-    };
+    json = world.json(at); empty = [];
     // 1. fails only on an answer that cannot be right, keeping the list a visitor has
     let threw: string | undefined;
     try { await poll!(ctx); } catch (e) { threw = (e as Error).message; }
@@ -374,8 +377,8 @@ describe.runIf(MEL)('the count adapters through what a portal can do', () => {
     return out;
   }
   for (const kind of ['ped', 'lines', 'casey'] as const) {
-    it(`${kind}: the portal answering every request empty for 45 minutes (the pedestrian table drained, as on 8 December): the polls fail for ten minutes, then every counter shows its usual and the feed is missing; counted again at the first poll after (finding 2)`, async () => {
-      // 2 pm, a restart in the middle of the ten minutes (the time of the first empty answer is in the store)
+    it(`${kind}: the portal answering every request empty for 45 minutes (the pedestrian table drained, as on 8 December), a restart at its second poll: the polls fail for ten minutes from the restart, then every counter shows its usual and the feed is missing; counted again at the first poll after (finding 2 of the fourth review, 3 of the fifth)`, async () => {
+      // 2 pm, a restart in the middle of the ten minutes: when the empty answers began is the last process's, and forgotten
       const d = { from: T + 6 * H + 3 * MIN, to: T + 6 * H + 48 * MIN };
       const w0: any = kind === 'lines' ? linesWorld(T - 3 * DAY, {}) : kind === 'ped' ? pedWorld({ drain: [d] }) : caseyWorld(T - 3 * DAY, {});
       const w = kind === 'ped' ? w0 : { ...w0, json: (now: number) => async (u: string) => (now >= d.from && now < d.to ? empty(kind, decodeURIComponent(u)) : w0.json(now)(u)) };
@@ -384,17 +387,16 @@ describe.runIf(MEL)('the count adapters through what a portal can do', () => {
         ['polled again 2, 4 and 8 minutes after a failure', retrying(T + 4 * H, T + 9 * H, EVERY[kind], d)],
       ] as [string, number[]][]) {
         const seen: { at: number; threw: boolean; feed?: string; observed: number; n: number }[] = [];
-        let first: number | undefined;
-        await drive(kind, w, times, [times.filter((t) => t >= d.from)[1]], (p) => {
+        const restart = times.filter((t) => t >= d.from)[1];
+        await drive(kind, w, times, [restart], (p) => {
           readsBack(p);
-          if (p.at >= d.from) first ??= p.at;
           seen.push({ at: p.at, threw: !!p.threw, feed: shownFeed(p.list), observed: p.list.filter((e) => e.basis === 'observed').length, n: p.list.length });
         });
         const at = (t: number) => seen.filter((s) => s.at >= t)[0], within = seen.filter((s) => s.at >= d.from && s.at < d.to);
-        // before the ten minutes are out: each poll fails, and the counts stay on show
-        for (const s of within.filter((x) => x.at < first! + EMPTY_FOR)) expect(s, `${kind} (${label}) at ${iso(s.at)}`).toMatchObject({ threw: true, feed: 'counted' });
+        // before ten minutes from the restart are out: each poll fails, and the counts stay on show
+        for (const s of within.filter((x) => x.at < restart + EMPTY_FOR)) expect(s, `${kind} (${label}) at ${iso(s.at)}`).toMatchObject({ threw: true, feed: 'counted' });
         // from then until the portal answers again: every counter shows its usual, the feed missing
-        const after = within.filter((x) => x.at >= first! + EMPTY_FOR);
+        const after = within.filter((x) => x.at >= restart + EMPTY_FOR);
         expect(after.length, `${kind} (${label})`).toBeGreaterThan(0);
         for (const s of after) expect(s, `${kind} (${label}) at ${iso(s.at)}`).toMatchObject({ threw: false, feed: 'missing', observed: 0 });
         expect(after[0].n, `${kind} (${label}): the counters keep their places`).toBeGreaterThan(0);

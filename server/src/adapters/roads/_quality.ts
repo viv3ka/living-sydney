@@ -65,10 +65,11 @@ export function countsTable(): Map<string, CountSite> {
   return (table = new Map(f.sites.map((s) => [s.id, s])));
 }
 
-/** What an adapter keeps between runs: its feed's standing and each counter's, with the counter's newest judged hours, when
- *  the feed's newest count came (`newest`), for the words of a table that answers empty, and, while the portal answers empty
- *  where it holds counts, when it began to (`empty`); while its looks at the hour shown hold less than the look before, when
- *  they began to (`lesser`). */
+/** What an adapter keeps between runs: its feed's standing and each counter's, with the counter's newest judged hours, and
+ *  when the feed's newest count came (`newest`), for the words of a table that answers empty. Two marks of a run of failed
+ *  polls are kept in memory only, for a run begun before a stop is not this process's: while the portal answers empty where
+ *  it holds counts, when it began to (`empty`); while its looks at the hour shown hold less than the look before, when they
+ *  began to (`lesser`). */
 export interface Kept { feed?: Standing; counters: Record<string, { st?: Standing; hours?: CounterHour[] }>; newest?: number; empty?: number; lesser?: number }
 
 /**
@@ -122,8 +123,6 @@ export function sound(k: any, now = Date.now()): Kept {
   if (!k || typeof k !== 'object') return out;
   const f = standing(k.feed, now); if (f) out.feed = f;
   if (num(k.newest) && k.newest <= now + HOUR) out.newest = k.newest;
-  if (num(k.empty) && k.empty <= now + HOUR) out.empty = k.empty;
-  if (num(k.lesser) && k.lesser <= now + HOUR) out.lesser = k.lesser;
   if (k.counters && typeof k.counters === 'object' && !Array.isArray(k.counters)) {
     for (const [id, c] of Object.entries<any>(k.counters)) {
       if (!c || typeof c !== 'object') continue;
@@ -134,10 +133,11 @@ export function sound(k: any, now = Date.now()): Kept {
   }
   return out;
 }
-/** Keep them for the next run: in memory, and in the store for a month. */
+/** Keep them for the next run: in memory, and in the store for a month, without the marks of a run of failed polls. */
 export function keep(ctx: Pick<AdapterContext, 'cacheSet'> & Partial<Pick<AdapterContext, 'cacheGet' | 'log'>>, k: Kept): void {
   memory.set(ctx, structuredClone(k));
-  try { ctx.cacheSet?.('quality', k, 30 * DAY); } catch { /* optional */ }
+  const { empty: _, lesser: __, ...stored } = k;
+  try { ctx.cacheSet?.('quality', stored, 30 * DAY); } catch { /* optional */ }
   if (!told.has(ctx)) {
     told.add(ctx);
     let stored = false; try { stored = ctx.cacheGet?.('quality') != null; } catch { /* none */ }
@@ -153,8 +153,8 @@ export const EMPTY_FOR = 10 * MIN;
  * The portal answered empty where it holds counts, or short of what it is known to hold (`what` names the answer, `how` says
  * what was wrong with it): a failed poll, the list a visitor has staying as it was, until the answers have been so for
  * `EMPTY_FOR` running. Then the standings as kept are returned, for the poll to take the feed as having nothing newer than its
- * newest count (`staleFeed`). When the empty answers began is kept between
- * polls and restarts; a poll whose answers are sound forgets it.
+ * newest count (`staleFeed`). When the empty answers began is kept in memory between polls, and a process starting has none
+ * (`Kept`); a poll whose answers are sound forgets it.
  */
 export function emptyAnswer(ctx: Pick<AdapterContext, 'cacheGet' | 'cacheSet'> & Partial<Pick<AdapterContext, 'log'>>, now: number, what: string, how = 'answered empty'): Kept {
   const k = kept(ctx, now);

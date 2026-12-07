@@ -21,7 +21,7 @@ class Db {
   writeHealth() { /* history is optional */ }
 }
 
-interface Minute { at: number; list: Entity[]; state: string; error?: string }
+interface Minute { at: number; list: Entity[]; state: string; error?: string; note?: string }
 type World = { json: (now: number) => (u: string) => Promise<any> };
 
 /**
@@ -55,7 +55,7 @@ async function serve(world: World, from: number, to: number, each: (m: Minute) =
     while (inflight) { const p = inflight; await p; if (inflight === p) inflight = undefined; }
     store.sweep(t); runner.checkStale(t);
     const h = runner.health;
-    each({ at: t, list: [...store.entities.values()].filter((e: Entity) => e.source === ID), state: h.state, error: h.error });
+    each({ at: t, list: [...store.entities.values()].filter((e: Entity) => e.source === ID), state: h.state, error: h.error, note: h.note });
   }
   runner.stop();
   vi.useRealTimers(); vi.restoreAllMocks();
@@ -109,5 +109,18 @@ describe.runIf(MEL)('the pedestrian adapter as the server runs it', () => {
     expect.soft(empty, 'minutes with nothing on the map').toEqual([]);
     expect.soft(longest, 'the longest run of minutes the feed was failing').toBeLessThanOrEqual(15);
     expect.soft(failing, 'minutes failing in eleven hours').toBeLessThan(11 * 15);
+  }, 120_000);
+
+  it('one empty answer at 2 pm, the server down from 2:01 to 5 pm and started on its store into one more: the feed never taken as gone quiet (finding 3)', async () => {
+    const w = pedWorld({}), empty = (now: number) => (now >= F && now < F + 3 * MIN) || (now >= F + 3 * H && now < F + 3 * H + 3 * MIN);
+    const world: World = { json: (now) => async (u) => (empty(now) && !/sensor-locations|monthly-counts/.test(decodeURIComponent(u)) ? [] : w.json(now)(u)) };
+    const quiet: string[] = [];
+    let after = 0;
+    await serve(world, T, F + 4 * H, (m) => {
+      if (/Missing/.test(m.note ?? '') || m.list.some((e) => (e.props.quality as any)?.feed?.state === 'missing')) quiet.push(`${iso(m.at)}: ${m.note}`);
+      if (m.at > F + 3 * H + 10 * MIN && m.list.some((e) => e.basis === 'observed')) after++;
+    }, { down: [[F + MIN, F + 3 * H]] });
+    expect(quiet, 'minutes with the feed shown gone quiet').toEqual([]);
+    expect(after, 'minutes with counts on the map after the second empty answer').toBeGreaterThan(0);
   }, 120_000);
 });
