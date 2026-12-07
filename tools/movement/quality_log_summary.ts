@@ -159,7 +159,7 @@ for (const o of C) {
 }
 const firstPoll = C.length ? C[0].t : 0;
 const lags = [...land].filter(([, at]) => at > firstPoll).map(([k, at]) => mins(at - (+k.split('|')[1] + H)));
-say(`- A channel's row for an hour lands ${q(lags, 0.5)} minutes after the hour ends at the median (${q(lags, 0.1)} to ${q(lags, 0.9)} for the middle 80%, ${Math.min(...lags)} to ${Math.max(...lags)} in all; seen at 15-minute polls).`);
+say(lags.length ? `- A channel's row for an hour lands ${q(lags, 0.5)} minutes after the hour ends at the median (${q(lags, 0.1)} to ${q(lags, 0.9)} for the middle 80%, ${Math.min(...lags)} to ${Math.max(...lags)} in all; seen at 15-minute polls).` : "- No channel's row landed after the first poll.");
 const fill = [...perHour].filter(([t]) => t > firstPoll).sort((a, b) => a[0] - b[0]).slice(-12).map(([t, xs]) => `${clock(t).slice(6)} ${xs.map((x) => x.n).join('→')}`);
-say(`- Channels with an Active row for an hour, poll by poll (the last twelve hours): ${fill.join(' | ')}`);
+say(`- Channels with an Active row for an hour, poll by poll (the last twelve hours): ${fill.length ? fill.join(' | ') : 'none yet'}`);
 say(`- Rows changed after they landed (label or count): ${changed.length}${changed.length ? `, e.g. ${changed.slice(0, 5).join('; ')}` : ''}`);
