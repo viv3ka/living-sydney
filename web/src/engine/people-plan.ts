@@ -166,36 +166,44 @@ export function rideKmh(grade: number, t: { grade: number[]; kmh: number[] }): n
 export function hash01(...xs: number[]): number { let h = 0x811c9dc5; for (const x of xs) { h ^= x >>> 0; h = Math.imul(h, 0x01000193); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; } return (h >>> 0) / 4294967296; }
 
 export interface Stream {
+  /** its number in the tile: its texels are 2i and 2i + 1 in Plan.data and Plan.dyn */ i: number;
   /** the link's index in its tile */ link: number; mode: Mode; dir: 1 | -1; kind: number;
   /** 1 where everyone goes the link's own way (riders on a one-way link), else 2 */ ways: 1 | 2;
   /** the share of the link-direction's people in this stream */ share: number;
   /** metres a second; metres between lattice places; how far a place may sit behind its lattice point, as a share of the gap */
   speed: number; gap: number; J: number;
-  /** its slots, [s0, s1) */ s0: number; s1: number;
   rhythm: Rhythm; week: Week | undefined; station: boolean;
   /** how near a school a walking stream is, 1 at the gate to 0 from 400 m (people.ts works it out once the schools load) */
   school: number; schoolDone?: boolean;
   /** the link's middle, in the map's frame, for the field */ mx: number; mz: number;
 }
-/** A run of slots on one stretch of one stream, for choosing the nearest figures: its box in the map's frame. */
-export interface Chunk { s0: number; s1: number; rider: boolean; x0: number; z0: number; x1: number; z1: number; y: number }
+/** A piece: one stream's stretch of a link (or part of one), on which at most 32 of its places can stand at once. Its box in the
+ *  map's frame is for choosing the nearest figures. */
+export interface Piece { stream: number; stretch: number; a0: number; a1: number; /** slots at stride 1 */ n: number; rider: boolean; x0: number; z0: number; x1: number; z1: number; y: number }
+/** Texels a row in the data textures. */
+export const ROW = 1024;
+/** A tile's people as the shaders read them (people-gl.ts `lattice`). Each slot is one float, its piece's number times 32 plus
+ *  its number on the piece; everything else is in two float textures of ROW texels a row, read by number:
+ *
+ *  - `data`, written once: per stream two texels, (speed, signed: + along the link; gap; lateral place, metres to the walker's
+ *    left; seed) and (the link's length; J; the lateral spread; 0); from `off[0]` one texel a piece, (from, to: metres along the
+ *    stream's way; stream; stretch); from `off[1]` four texels a stretch, its vertices (east, height, south: metres from the
+ *    tile's centre; along: metres).
+ *  - `dyn`, rewritten as the hour goes: per stream two texels, (density at uSince 0; its change a second; kind, plus the share
+ *    of children or scooters; light at night) and (a pulse's start, seconds after the densities were written; its density; 0; 0).
+ *
+ *  Slots are laid out for each stride: every place (1), every fourth (4), every sixteenth (16). */
 export interface Plan {
-  n: number;
-  /** the stride: every place (1), every fourth (4) or every sixteenth (16) */ m: number;
-  /** per slot, as instance attributes (people.ts): the stretch's four vertices as the tile stores them, one array each (int16:
-   *  east, height and south in sixteenths of a metre from the tile's centre, along in quarter metres) */
-  v: Int16Array[];
-  /** speed (signed: + along the link), gap, lateral place (metres to the walker's left), seed */ sa: Float32Array;
-  /** the stretch, [x0, x1) metres along the stream's way, the link's length, the slot's number on the stretch */ sb: Float32Array;
-  /** density at uDenT, its change a second, kind (+ the share of children or scooters), light at night */ sc: Float32Array;
-  /** a pulse's start (seconds of the clock's hour) and density, J, the lateral spread */ sd: Float32Array;
-  streams: Stream[]; chunks: Chunk[];
+  /** slots at stride 1 */ n: number;
+  slots: Record<number, Float32Array>;
+  data: Float32Array; dyn: Float32Array; off: [number, number];
+  streams: Stream[]; pieces: Piece[];
 }
 
 export interface PlanInput {
   tile: PTile; P: Parameters; D: ReturnType<typeof defaultRhythms>; movement: MovementFile | null;
-  /** lay out slots for every place (1, the default), or only every fourth or sixteenth, for marks that stand for several */
-  stride?: number;
+  /** the strides to lay slots out for (default [1]) */
+  strides?: readonly number[];
 }
 
 /** The light a link has at night, from what it is beside (as the ground shader lights its streets: arterials bright, side
@@ -208,16 +216,15 @@ function lampOf(d: Uint8Array, i: number): number {
 
 /** Lays out the slots of a tile: streams for each link, mode and direction, and each stream's slots along the link's
  *  stretches of at most four vertices. Deterministic: the same tile gives the same slots everywhere. */
-export function plan({ tile, P, D, movement, stride = 1 }: PlanInput): Plan {
-  const M = stride;
-  const s = tile.s, [ox, oz] = tile.origin, streams: Stream[] = [], chunks: Chunk[] = [];
+export function plan({ tile, P, D, movement, strides = [1] }: PlanInput): Plan {
+  const s = tile.s, [ox, oz] = tile.origin, streams: Stream[] = [], pieces: Piece[] = [];
   const W = P.speed.walk, walkMean = W.mean.value ?? 1.34, walkSd = W.sd.value ?? 0.26, run = P.speed.run.mean.value ?? 2.6, stairs = W.stairs.value ?? 0.5;
   const slope = P.speed.ride.slope.value!, shared = P.speed.ride.sharedPath.value ?? 16, flat = P.speed.ride.cycleway.value ?? 20, cap = P.speed.ride.cap.value ?? 35;
   const k = P.speed.walkSlope.k.value ?? 3.5, off = P.speed.walkSlope.offset.value ?? 0.05;
   const stretch: { link: number; r0: number; r1: number; a0: number; a1: number }[] = [];
   // the slots are counted first, then written
   type Pend = { st: Stream; parts: { st: number; a0: number; a1: number; n: number }[] };
-  const pend: Pend[] = []; let n = 0;
+  const pend: Pend[] = [];
   const peakRate = (r: Rhythm) => { let m = 0; for (const day of ['weekday', 'saturday', 'sunday'] as DayKind[]) for (let h = 0; h < 24; h += 0.5) m = Math.max(m, rate(r, day, h)); return m; };
   const peaks = new Map<Rhythm, number>(); const peakOf = (r: Rhythm) => { let p = peaks.get(r); if (p === undefined) peaks.set(r, (p = peakRate(r))); return p; };
   for (let i = 0; i < tile.count; i++) {
@@ -261,23 +268,24 @@ export function plan({ tile, P, D, movement, stride = 1 }: PlanInput): Plan {
           let gap = Math.max(MIN_GAP[K.kind], 1 / (2 * Math.max(rho, 1e-9)));
           const N = Math.max(16, 16 * Math.round((speed * 3600) / gap / 16)); gap = (speed * 3600) / N;
           const J = gap < L / 2 ? 0.6 : 0;
-          const st: Stream = { link: i, mode, dir, kind: K.kind, ways: dirs.length as 1 | 2, share: K.share, speed, gap, J, s0: 0, s1: 0, rhythm: r, week, station, school: 0, mx, mz };
+          const st: Stream = { i: 0, link: i, mode, dir, kind: K.kind, ways: dirs.length as 1 | 2, share: K.share, speed, gap, J, rhythm: r, week, station, school: 0, mx, mz };
           const parts: Pend['parts'] = [];
           for (let q = st0; q < stretch.length; q++) {
             const S = stretch[q], x0 = dir > 0 ? S.a0 : L - S.a1, x1 = dir > 0 ? S.a1 : L - S.a0, len = x1 - x0; if (len <= 0) continue;
             // a stretch needing more than 32 slots is cut into pieces along its way, each with the same four vertices
-            const need = Math.floor((len / gap + J) / M) + 1, pieces = Math.ceil(need / 32);
-            for (let p = 0; p < pieces; p++) { const b0 = x0 + (len * p) / pieces, b1 = p === pieces - 1 ? x1 : x0 + (len * (p + 1)) / pieces, m = Math.floor(((b1 - b0) / gap + J) / M) + 1; parts.push({ st: q, a0: b0, a1: b1, n: m }); n += m; }
+            const need = Math.floor(len / gap + J) + 1, cut = Math.ceil(need / 32);
+            for (let p = 0; p < cut; p++) { const b0 = x0 + (len * p) / cut, b1 = p === cut - 1 ? x1 : x0 + (len * (p + 1)) / cut; parts.push({ st: q, a0: b0, a1: b1, n: Math.floor((b1 - b0) / gap + J) + 1 }); }
           }
           pend.push({ st, parts });
         });
       }
     }
   }
-  const v = [0, 1, 2, 3].map(() => new Int16Array(n * 4)), sa = new Float32Array(n * 4), sb = new Float32Array(n * 4), sc = new Float32Array(n * 4), sd = new Float32Array(n * 4);
-  let o = 0;
-  for (const { st, parts } of pend) {
-    st.s0 = o; const i = st.link, L = s.v[(tile.first[i + 1] - 1) * 4 + 3] / 4, kind = tile.kind(i), a = i * 8, width = s.d[a + 4] ? s.d[a + 4] / 4 : WIDTH[kind];
+  const nS = pend.length, nP = pend.reduce((t, x) => t + x.parts.length, 0), at: [number, number] = [2 * nS, 2 * nS + nP];
+  const data = new Float32Array(Math.max(1, Math.ceil((at[1] + 4 * stretch.length) / ROW)) * ROW * 4), dyn = new Float32Array(Math.max(1, Math.ceil((2 * nS) / ROW)) * ROW * 4);
+  stretch.forEach((S, q) => { for (let c = 0; c < 4; c++) { const r = Math.min(S.r0 + c, S.r1); data.set([s.v[r * 4] / 16, s.v[r * 4 + 1] / 16, s.v[r * 4 + 2] / 16, s.v[r * 4 + 3] / 4], (at[1] + q * 4 + c) * 4); } });
+  pend.forEach(({ st, parts }, si) => {
+    st.i = si; const i = st.link, L = s.v[(tile.first[i + 1] - 1) * 4 + 3] / 4, kind = tile.kind(i), a = i * 8, width = s.d[a + 4] ? s.d[a + 4] / 4 : WIDTH[kind];
     // a seed of 24 bits, which a float carries exactly to the shader
     const seed = Math.floor(hash01(tile.tx, tile.ty, s.u[i], st.mode === 'walk' ? 1 : 2, st.dir + 1, st.kind, Math.round(st.speed * 100)) * 16777216) / 16777216, lamp = lampOf(s.d, i), oneway = ((s.d[a + 1] >> 2) & 1) === 1;
     // where across the link people keep: to their left of its middle, by a quarter of its width, spread about that; riders in
@@ -286,18 +294,24 @@ export function plan({ tile, P, D, movement, stride = 1 }: PlanInput): Plan {
     let lat = width * 0.25, spread = width * 0.4;
     if (kind === 'mall' || kind === 'crossing' || width >= 6) { lat = width * 0.12; spread = width * 0.7; }
     if (st.mode === 'ride') { if (kind === 'street' || kind === 'lane') { lat = oneway ? 0 : 1; spread = 0.5; } else { lat = width * 0.25; spread = Math.min(0.5, width * 0.2); } }
+    data.set([st.speed * st.dir, st.gap, lat, seed, L, st.J, spread, 0], si * 8); dyn.set([0, 0, st.kind, lamp, -1e4, 0, 0, 0], si * 8);
     for (const p of parts) {
-      const S = stretch[p.st], ch: Chunk = { s0: o, s1: o + p.n, rider: st.kind === KIND.rider, x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity, y: 0 };
-      for (let q = 0; q < 4; q++) { const r = Math.min(S.r0 + q, S.r1); const x = ox + s.v[r * 4] / 16, z = oz + s.v[r * 4 + 2] / 16; ch.x0 = Math.min(ch.x0, x); ch.x1 = Math.max(ch.x1, x); ch.z0 = Math.min(ch.z0, z); ch.z1 = Math.max(ch.z1, z); ch.y += s.v[r * 4 + 1] / 64; }
-      const pad = Math.abs(lat) + spread + 2; ch.x0 -= pad; ch.z0 -= pad; ch.x1 += pad; ch.z1 += pad; chunks.push(ch);
-      for (let j = 0; j < p.n; j++, o++) {
-        for (let q = 0; q < 4; q++) { const r = Math.min(S.r0 + q, S.r1); v[q].set(s.v.subarray(r * 4, r * 4 + 4), o * 4); }
-        sa.set([st.speed * st.dir, st.gap, lat, seed], o * 4); sb.set([p.a0, p.a1, L, j], o * 4); sc.set([0, 0, st.kind, lamp], o * 4); sd.set([-1e4, 0, st.J, spread], o * 4);
-      }
+      const S = stretch[p.st], pc: Piece = { stream: si, stretch: p.st, a0: p.a0, a1: p.a1, n: p.n, rider: st.kind === KIND.rider, x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity, y: 0 };
+      for (let q = 0; q < 4; q++) { const r = Math.min(S.r0 + q, S.r1); const x = ox + s.v[r * 4] / 16, z = oz + s.v[r * 4 + 2] / 16; pc.x0 = Math.min(pc.x0, x); pc.x1 = Math.max(pc.x1, x); pc.z0 = Math.min(pc.z0, z); pc.z1 = Math.max(pc.z1, z); pc.y += s.v[r * 4 + 1] / 64; }
+      const pad = Math.abs(lat) + spread + 2; pc.x0 -= pad; pc.z0 -= pad; pc.x1 += pad; pc.z1 += pad;
+      data.set([p.a0, p.a1, si, p.st], (at[0] + pieces.length) * 4); pieces.push(pc);
     }
-    st.s1 = o; streams.push(st);
+    streams.push(st);
+  });
+  // the slots at each stride: on a piece, every M-th place from the first, as many as can stand on it at once
+  const slots: Record<number, Float32Array> = {};
+  for (const M of strides) {
+    const count = (pc: Piece) => { const st = streams[pc.stream]; return M === 1 ? pc.n : Math.floor(((pc.a1 - pc.a0) / st.gap + st.J) / M) + 1; };
+    const out = new Float32Array(pieces.reduce((t, pc) => t + count(pc), 0)); let o = 0;
+    pieces.forEach((pc, k) => { for (let j = 0, m = count(pc); j < m; j++) out[o++] = k * 32 + j; });
+    slots[M] = out;
   }
-  return { n, m: M, v, sa, sb, sc, sd, streams, chunks };
+  return { n: slots[1]?.length ?? pieces.reduce((t, pc) => t + pc.n, 0), slots, data, dyn, off: at, streams, pieces };
 }
 
 /** The moment the densities are worked out for: its day, hour, the reading and the decoded field. */
@@ -322,7 +336,7 @@ export function writeDensity(p: Plan, at: (dt: number) => Moment, dt = 60): void
     const d0 = density(st, m0), d1 = density(st, m1), slope = (d1 - d0) / dt;
     let share = 0; if (st.kind === KIND.rider) share = st.rhythm.scooter; else if (st.kind === KIND.walker && CHILDREN && st.school > 0 && m0.school) share = 0.45 * st.school * m0.bell;
     const z = st.kind + Math.min(0.99, Math.max(0, share));
-    for (let i = st.s0; i < st.s1; i++) { p.sc[i * 4] = d0; p.sc[i * 4 + 1] = slope; p.sc[i * 4 + 2] = z; }
+    const o = st.i * 8; p.dyn[o] = d0; p.dyn[o + 1] = slope; p.dyn[o + 2] = z;
   }
 }
 
@@ -331,20 +345,21 @@ const hu = (x: number) => { x >>>= 0; x ^= x >>> 16; x = Math.imul(x, 0x7feb352d
 /** The shader's hash (people-gl.ts `hk`): a lattice place, a stream's seed as 24 bits, and a salt, to [0, 1). */
 export const hk = (k: number, s: number, salt: number) => hu((k >>> 0) ^ hu((s + salt) >>> 0)) / 4294967296;
 export interface Placed { on: boolean; km: number; x: number; a: number; kind: number; variant: boolean; p: [number, number, number]; dir: [number, number]; den: number }
-/** Where slot `i` of a plan puts its person at `pt` seconds into the hour, `since` seconds after the densities were written: the
- *  vertex shader's `lattice()` (people-gl.ts) in double precision, for tests. `p` is in the map's frame. */
-export function placeAt(P: Plan, i: number, pt: number, since: number, origin: [number, number]): Placed {
-  const sa = P.sa.subarray(i * 4, i * 4 + 4), sb = P.sb.subarray(i * 4, i * 4 + 4), sc = P.sc.subarray(i * 4, i * 4 + 4), sd = P.sd.subarray(i * 4, i * 4 + 4), M = P.m;
-  const sp = Math.abs(sa[0]), gap = sa[1], N = Math.floor((sp * 3600) / gap + 0.5), J = sd[2], sh = (N * pt) / 3600;
-  const k = M * Math.ceil((sb[0] / gap - sh - J * 0.5) / M) + M * sb[3], km = ((k % N) + N) % N, S = Math.floor(sa[3] * 16777216);
+/** Where `slot` of a plan at stride M puts its person at `pt` seconds into the hour, `since` seconds after the densities were
+ *  written: the vertex shader's `lattice()` (people-gl.ts) in double precision, for tests. `p` is in the map's frame. */
+export function placeAt(P: Plan, M: number, slot: number, pt: number, since: number, origin: [number, number]): Placed {
+  const tx = (a: Float32Array, i: number) => a.subarray(i * 4, i * 4 + 4), pi = slot >> 5, j = slot & 31;
+  const pc = tx(P.data, P.off[0] + pi), si = pc[2], ri = pc[3], sa = tx(P.data, si * 2), sx = tx(P.data, si * 2 + 1), sc = tx(P.dyn, si * 2), sd = tx(P.dyn, si * 2 + 1);
+  const sp = Math.abs(sa[0]), gap = sa[1], N = Math.floor((sp * 3600) / gap + 0.5), J = sx[1], sh = (N * pt) / 3600;
+  const k = M * Math.ceil((pc[0] / gap - sh - J * 0.5) / M) + M * j, km = ((k % N) + N) % N, S = Math.floor(sa[3] * 16777216);
   const x = (k + sh + J * (hk(km, S, 0) - 0.5)) * gap, te = since - x / sp; let den = sc[0] + sc[1] * te; if (te >= sd[0] && te < sd[0] + 90) den += sd[1];
-  const kind = Math.floor(sc[2] + 0.001), variant = hk(km, S, 3) < sc[2] - kind, L = sb[2], a = sa[0] > 0 ? x : L - x;
-  const w = P.v.map((V) => { const o = i * 4; return [V[o] / 16, V[o + 1] / 16, V[o + 2] / 16, V[o + 3] / 4]; });
+  const kind = Math.floor(sc[2] + 0.001), variant = hk(km, S, 3) < sc[2] - kind, L = sx[0], a = sa[0] > 0 ? x : L - x;
+  const w = [0, 1, 2, 3].map((c) => tx(P.data, P.off[1] + ri * 4 + c));
   let A = w[0], B = w[1]; if (a > w[1][3] && w[2][3] > w[1][3]) { A = w[1]; B = w[2]; } if (a > w[2][3] && w[3][3] > w[2][3]) { A = w[2]; B = w[3]; }
-  const f = Math.min(1, Math.max(0, (a - A[3]) / Math.max(B[3] - A[3], 0.01))), sx = B[0] - A[0], sz = B[2] - A[2], l = Math.max(Math.hypot(sx, sz), 1e-4), g = Math.sign(sa[0]), dx = (sx / l) * g, dz = (sz / l) * g;
-  const lat = sa[2] + (hk(km, S, 2) - 0.5) * sd[3];
+  const f = Math.min(1, Math.max(0, (a - A[3]) / Math.max(B[3] - A[3], 0.01))), ex = B[0] - A[0], ez = B[2] - A[2], l = Math.max(Math.hypot(ex, ez), 1e-4), g = Math.sign(sa[0]), dx = (ex / l) * g, dz = (ez / l) * g;
+  const lat = sa[2] + (hk(km, S, 2) - 0.5) * sx[2];
   const p: [number, number, number] = [origin[0] + A[0] + (B[0] - A[0]) * f + dz * lat, A[1] + (B[1] - A[1]) * f, origin[1] + A[2] + (B[2] - A[2]) * f - dx * lat];
-  return { on: !(x < sb[0] || x >= sb[1] || hk(km, S, 1) >= den), km, x, a, kind, variant, p, dir: [dx, dz], den };
+  return { on: !(x < pc[0] || x >= pc[1] || hk(km, S, 1) >= den), km, x, a, kind, variant, p, dir: [dx, dz], den };
 }
 
 // ------------------------------------------------------------------------------------------------------------- the panel

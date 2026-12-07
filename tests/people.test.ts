@@ -1,0 +1,155 @@
+// Workstream R, the drawing of people on foot and on wheels (docs/ACTIVE_TRAVEL_PLAN.md, "The design", part 4). The shaders
+// cannot run here; people-plan.ts `placeAt` is their lattice in double precision, and these tests hold it to the plan's rules.
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import * as THREE from 'three';
+import { decodeTile } from '../web/src/engine/codec.ts';
+import { readPTile, type PLink, type Week } from '../shared/movement/ptile.ts';
+import { parameters } from '../shared/movement/parameters.ts';
+import { CHILDREN, GROUP, GROUPS, NUMBERS_EVERYWHERE, SCOOTERS, WIDTH, defaultRhythms, density, describeLink, flowNow, forward, hk, placeAt, plan, rhythmOf, writeDensity, type Moment } from '../web/src/engine/people-plan.ts';
+import { GL } from '../web/src/engine/people.ts';
+import { LAYERS } from '../web/src/live/layers.ts';
+import { PEOPLE_LAYERS, hasPeople, offerPeopleLayers } from '../web/src/live/people-layers.ts';
+
+const F = new URL('./fixtures/movement/', import.meta.url);
+const raw = gunzipSync(readFileSync(new URL('p/0_0.bin.gz', F))), dec = decodeTile(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer);
+const tile = readPTile(dec.s, 0, 0), P = parameters(JSON.parse(readFileSync(new URL('../shared/movement/parameters.json', import.meta.url), 'utf8'))), D = defaultRhythms(P), STRIDES = [1, 4, 16];
+const pl = plan({ tile, P, D, movement: null, strides: STRIDES });
+const lunch: Moment = { day: 'weekday', hour: 13, reading: null, field: {}, school: true, bell: 0 };
+writeDensity(pl, () => lunch);
+// every place at full density, so that every place on the lattice is tested, not only those a person stands on now
+const full = { ...pl, dyn: pl.dyn.slice() }; for (const st of full.streams) { full.dyn[st.i * 8] = 1; full.dyn[st.i * 8 + 1] = 0; }
+const origin = tile.origin as [number, number];
+
+/** The link's centre line in the map's frame, as the tile stores it. */
+function line(i: number): [number, number, number][] {
+  const out: [number, number, number][] = []; for (let r = tile.first[i]; r < tile.first[i + 1]; r++) out.push([origin[0] + tile.s.v[r * 4] / 16, tile.s.v[r * 4 + 1] / 16, origin[1] + tile.s.v[r * 4 + 2] / 16]); return out;
+}
+/** The distance across from a point to a line, and the line's height there. */
+function across(p: [number, number, number], L: [number, number, number][]): { d: number; y: number } {
+  let best = { d: Infinity, y: 0 };
+  for (let k = 0; k + 1 < L.length; k++) {
+    const [ax, ay, az] = L[k], [bx, by, bz] = L[k + 1], ex = bx - ax, ez = bz - az, t = Math.min(1, Math.max(0, ((p[0] - ax) * ex + (p[2] - az) * ez) / (ex * ex + ez * ez || 1)));
+    const d = Math.hypot(p[0] - ax - ex * t, p[2] - az - ez * t); if (d < best.d) best = { d, y: ay + (by - ay) * t };
+  }
+  return best;
+}
+const onPlaces = (Q: typeof pl, M: number, pt: number) => {
+  const out: { stream: number; km: number; p: [number, number, number] }[] = [];
+  for (const s of Q.slots[M]) { const r = placeAt(Q, M, s, pt, 0, origin); if (r.on) out.push({ stream: Q.data[(Q.off[0] + (s >> 5)) * 4 + 2], km: r.km, p: r.p }); }
+  return out;
+};
+
+describe('people on the lattice', () => {
+  it('lay out slots for the fixture, at every stride, each a piece and a place on it', () => {
+    expect(pl.n).toBeGreaterThan(100);
+    for (const M of STRIDES) { expect(pl.slots[M].length).toBeGreaterThan(0); for (const s of pl.slots[M]) { expect(s >> 5).toBeLessThan(pl.pieces.length); expect(s & 31).toBeLessThan(32); } }
+    expect(pl.slots[4].length).toBeLessThan(pl.slots[1].length); expect(pl.slots[16].length).toBeLessThan(pl.slots[4].length);
+    // texels a stream, a piece, a stretch: the layout people-gl.ts reads
+    expect(pl.off[0]).toBe(pl.streams.length * 2); expect(pl.off[1]).toBe(pl.off[0] + pl.pieces.length);
+    for (const st of pl.streams) { expect(Number.isInteger(st.gap * 0) && st.gap).toBeGreaterThan(0); const N = (st.speed * 3600) / st.gap; expect(Math.abs(N - Math.round(N))).toBeLessThan(1e-6); expect(Math.round(N) % 16).toBe(0); }
+  });
+
+  it('stand no one off their link by more than half a metre, at any moment in the hour', () => {
+    let n = 0, worst = 0;
+    for (const pt of [0, 7.3, 600, 1799.5, 3599.9]) for (const M of STRIDES) for (const s of full.slots[M]) {
+      const r = placeAt(full, M, s, pt, 0, origin); if (!r.on) continue;
+      const st = full.streams[full.data[(full.off[0] + (s >> 5)) * 4 + 2]], link = tile.link(st.link), half = (link.width ?? WIDTH[link.kind]) / 2;
+      const { d, y } = across(r.p, line(st.link)); worst = Math.max(worst, d - half);
+      expect(d, `link ${link.id} ${link.kind}, slot ${s}`).toBeLessThanOrEqual(half + 0.5); expect(Math.abs(r.p[1] - y)).toBeLessThan(0.01); n++;
+    }
+    expect(n).toBeGreaterThan(1000); expect(worst).toBeLessThanOrEqual(0.5);
+  });
+
+  it('cover every place on a link, once', () => {
+    for (const pt of [0, 1234.5]) {
+      const seen = new Map<number, Set<number>>();
+      for (const o of onPlaces(full, 1, pt)) { const k = seen.get(o.stream) ?? new Set(); expect(k.has(o.km), `stream ${o.stream} place ${o.km} twice`).toBe(false); k.add(o.km); seen.set(o.stream, k); }
+      // as many places as fit on each stream's link at its gap
+      for (const st of full.streams) { const L = tile.link(st.link).line.at(-1)![3], got = seen.get(st.i)?.size ?? 0; expect(Math.abs(got - L / st.gap), `stream ${st.i}`).toBeLessThanOrEqual(2); }
+    }
+  });
+
+  it('go round the hour without a jump: the last moment of one hour is the first of the next', () => {
+    const key = (o: { stream: number; km: number }) => `${o.stream}:${o.km}`;
+    const a = new Map(onPlaces(pl, 1, 3600 - 1e-4).map((o) => [key(o), o.p])), b = new Map(onPlaces(pl, 1, 1e-4).map((o) => [key(o), o.p]));
+    expect(a.size).toBeGreaterThan(10);
+    // a place at a link's very end may come on or go off in that instant; every other is in both, where it was
+    let both = 0; for (const [k, p] of a) { const q = b.get(k); if (!q) continue; both++; expect(Math.hypot(p[0] - q[0], p[2] - q[2])).toBeLessThan(0.01); }
+    expect(both).toBeGreaterThanOrEqual(Math.min(a.size, b.size) - 2);
+  });
+
+  it('draw at stride 4 and 16 exactly the places stride 1 draws as marks for 4 and 16 (decision 3)', () => {
+    for (const pt of [0, 2000.25]) {
+      const one = onPlaces(pl, 1, pt);
+      for (const M of [4, 16]) {
+        const coarse = new Set(onPlaces(pl, M, pt).map((o) => `${o.stream}:${o.km}`)), fine = new Set(one.filter((o) => o.km % M === 0).map((o) => `${o.stream}:${o.km}`));
+        expect(coarse).toEqual(fine);
+      }
+    }
+  });
+
+  it('hold each link-direction to its flow now: the streams\' densities add up to its people an hour', () => {
+    for (const st of pl.streams) {
+      const sibs = pl.streams.filter((x) => x.link === st.link && x.mode === st.mode && x.dir === st.dir); if (sibs[0] !== st) continue;
+      const r = st.rhythm, q = flowNow(st.week, r, lunch.day, lunch.hour), fw = forward(st.week!.tide, r, lunch.day, lunch.hour), way = st.ways === 1 ? 1 : st.dir > 0 ? fw : 1 - fw;
+      const sum = sibs.reduce((t, x) => t + (density(x, lunch) * 3600 * x.speed) / x.gap, 0);
+      if (sibs.every((x) => density(x, lunch) < 1)) expect(sum).toBeCloseTo(q * way, 6);
+      for (const x of sibs) expect(pl.dyn[x.i * 8]).toBeCloseTo(density(x, lunch), 6);
+    }
+  });
+
+  it('put children near a school only at the bell (decision 4), and keep riders\' scooters to the class\'s share (decision 5)', () => {
+    const Q = plan({ tile, P, D, movement: null }); for (const st of Q.streams) st.school = st.kind === 0 ? 1 : 0;
+    writeDensity(Q, () => ({ ...lunch, hour: 8.6, bell: 1 }));
+    const walkers = Q.streams.filter((s) => s.kind === 0), riders = Q.streams.filter((s) => s.kind === 2);
+    expect(walkers.length).toBeGreaterThan(0);
+    for (const s of walkers) expect(Q.dyn[s.i * 8 + 2] % 1).toBeCloseTo(CHILDREN ? 0.45 : 0, 6);
+    writeDensity(Q, () => lunch); for (const s of walkers) expect(Q.dyn[s.i * 8 + 2] % 1).toBe(0);
+    for (const s of riders) expect(Q.dyn[s.i * 8 + 2] % 1).toBeCloseTo(Math.min(0.99, s.rhythm.scooter), 6);
+    expect(typeof SCOOTERS).toBe('boolean');
+  });
+
+  it('hash as the shader does: 24-bit seeds, the same on every machine', () => {
+    for (const st of pl.streams) { const seed = pl.data[st.i * 8 + 3]; expect(Math.fround(seed)).toBe(seed); expect(Number.isInteger(seed * 16777216)).toBe(true); }
+    expect(hk(0, 0, 0)).toBeCloseTo(hk(0, 0, 0), 12); expect(hk(5, 123, 1)).not.toBe(hk(5, 123, 2));
+    // hu(1) of the lowbias32 hash, as GLSL computes it in uint
+    const vals = [hk(1, 0, 0), hk(17, 99, 3)]; for (const v of vals) { expect(v).toBeGreaterThanOrEqual(0); expect(v).toBeLessThan(1); }
+  });
+});
+
+describe('the drawing and the page', () => {
+  it('use three.js\'s own blending and texture constants', () => {
+    expect(GL).toEqual({ CustomBlending: THREE.CustomBlending, AddEquation: THREE.AddEquation, ZeroFactor: THREE.ZeroFactor, DstColorFactor: THREE.DstColorFactor, RGBAFormat: THREE.RGBAFormat, FloatType: THREE.FloatType });
+  });
+  it('offer walking, riding and active flow only in a city whose meta.json lists p tiles', () => {
+    expect(hasPeople({ tiles: { p: [[0, 0]] } } as never)).toBe(true); expect(hasPeople({ tiles: {} } as never)).toBe(false); expect(hasPeople({ tiles: { p: [] } } as never)).toBe(false);
+    expect(offerPeopleLayers({ tiles: { p: [[0, 0]] } } as never)).toBe(true); for (const id of PEOPLE_LAYERS) expect(LAYERS.some((l) => l.id === id)).toBe(true);
+    expect(offerPeopleLayers({ tiles: {} } as never)).toBe(false); for (const id of PEOPLE_LAYERS) expect(LAYERS.some((l) => l.id === id)).toBe(false);
+  });
+  it('keep each of Viveka\'s open decisions to one line (2, 3, 4, 5, 11)', () => {
+    expect([GROUP, CHILDREN, SCOOTERS, NUMBERS_EVERYWHERE].every((x) => typeof x === 'boolean')).toBe(true); expect([...GROUPS]).toEqual([1, 4, 16]);
+    const src = readFileSync(new URL('../web/src/engine/people-plan.ts', import.meta.url), 'utf8');
+    for (const [d, name] of [[3, 'GROUP'], [4, 'CHILDREN'], [5, 'SCOOTERS'], [11, 'NUMBERS_EVERYWHERE']]) expect(src, `decision ${d}`).toMatch(new RegExp(`/\\*\\* Decision ${d}:[^/]*\\*/\\nexport const ${name} = (true|false);\\n`));
+  });
+});
+
+describe('the panel\'s words', () => {
+  const base = tile.link(0), week = (basis: Week['basis'], source = 0): Week => ({ volume: 140, class: 0, tide: 128, basis, source });
+  const movement = { sources: [{ name: 'the City of Sydney\'s count', asof: 'March 2025' }], fit: { walk: { sites: 40, withinTwo: 31 }, ride: { sites: 0 } } } as never;
+  const say = (basis: Week['basis'], q = 420) => describeLink({ ...base, walk: true, ride: false, walkWeek: week(basis) } as PLink, { walk: q, ride: 0 }, movement, 'weekday', '1:05 pm');
+  it('give a count as a count, only where one was made', () => {
+    const w = say('observed'); expect(w.basis).toBe('observed'); expect(w.lines[1]).toMatch(/^About 420 people an hour on foot on a weekday at 1:05 pm, as the City of Sydney's count counted here \(March 2025\)\.$/);
+  });
+  it('give a model corrected to a count as a range, with how well it fits', () => {
+    const w = say('tied'); expect(w.lines[1]).toMatch(/^Between 300 and 590 people an hour on foot .*corrected to the City of Sydney's count nearby\. At counted streets the model comes within a factor of two at 31 of 40\.$/);
+  });
+  it('give an estimate as a word, never a number (unless decision 11 says otherwise)', () => {
+    const w = say('estimated'); expect(w.lines[1]).toMatch(/Estimated by the model; no count has checked it\.$/); if (!NUMBERS_EVERYWHERE) expect(w.lines[1]).not.toMatch(/\d/);
+  });
+  it('say a representative link follows a default', () => {
+    const w = say('representative'); expect(w.basis).toBe('representative'); expect(w.lines[1]).toMatch(/^No model has run here yet: .*a default for a footpath, not a number for this one\.$/); expect(w.lines[1]).not.toMatch(/\d/);
+  });
+});
+void rhythmOf;

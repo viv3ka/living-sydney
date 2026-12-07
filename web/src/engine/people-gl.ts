@@ -1,42 +1,42 @@
 /** The shaders that draw people on foot and on wheels (people.ts builds the buffers they read; docs/ACTIVE_TRAVEL_PLAN.md, "The
- *  design", part 4). Every instance is one slot: a stretch of a link (four vertices) on which one stream's lattice places may
- *  stand. The vertex shader finds which place lies on its stretch now, whether a person stands there (a hash under the stream's
+ *  design", part 4). Every instance is one slot: one of the places that can stand at once on a piece, a stream's stretch of a
+ *  link. The vertex shader finds which place lies on the piece now, whether a person stands there (a hash under the stream's
  *  density, judged when the place came onto the link), and where; then draws it as a mark (a person-shaped card facing the
  *  eye), a figure (boxes that walk, run or pedal), or a shadow. Nothing is remembered between frames. */
 
-/** The lattice, shared by every shader: sets fP (where the person stands, in the mesh's frame), fD and fL (the way they go and
- *  their left), fKm (the place's number in the hour), fX (metres along the stream), fA (metres along the link), fKind (0 walker,
- *  1 runner, 2 rider), fVar (a child, or a scooter), fH (height), fFade (0 at a link's end) and fOff (nobody there). The
- *  TypeScript mirror is people-plan.ts `placeAt`: keep the two the same. */
+/** The lattice, shared by every shader: sets fOff (nobody there), and when someone is, fP (where the person stands, in the mesh's
+ *  frame), fD and fL (the way they go and their left), fKm (the place's number in the hour), fX (metres along the stream), fA
+ *  (metres along the link), fKind (0 walker, 1 runner, 2 rider), fVar (a child, or a scooter), fH (height), fFade (0 at a link's
+ *  end) and fLamp (the street's light at night). Its only attribute is the slot; the rest it reads from the tile's textures
+ *  (people-plan.ts `Plan` says what is where). The TypeScript mirror is people-plan.ts `placeAt`: keep the two the same. */
 export const LATTICE = /* glsl */ `
-attribute vec4 v0,v1,v2,v3,sa,sb,sc,sd;
-#ifdef NEAR
-attribute vec2 org;
-#endif
+attribute float slot;
+uniform highp sampler2D uData, uDyn; uniform vec2 uOff;
 uniform float uPT,uSince,uGroup,uFar,uPx,uFocusDist; uniform vec2 uShow,uNear; uniform vec3 uNearEye,uSunDir; uniform vec4 uLv;
 uint hu(uint x){ x^=x>>16u; x*=0x7feb352du; x^=x>>15u; x*=0x846ca68bu; x^=x>>16u; return x; }
 float hk(float k, uint s, uint salt){ return float(hu(uint(k)^hu(s+salt)))*(1./4294967296.); }
-vec4 dv(vec4 v){ return vec4(v.xyz*(32767./16.),v.w*(32767./4.)); }
-vec3 fP, fD, fL; float fKm, fX, fA, fKind, fVar, fH, fFade; uint fS; bool fOff;
+vec4 tx(highp sampler2D t, int i){ return texelFetch(t,ivec2(i&1023,i>>10),0); }
+vec3 fP, fD, fL; float fKm, fX, fA, fKind, fVar, fH, fFade, fLamp; uint fS; bool fOff;
 void lattice(float M){
-  float sp=abs(sa.x), gap=sa.y, N=floor(sp*3600./gap+.5), J=sd.z;
+  int sl=int(slot+.5), si, ri; float j=float(sl&31);
+  vec4 pc=tx(uData,int(uOff.x+.5)+(sl>>5)); si=int(pc.z+.5); ri=int(pc.w+.5);
+  vec4 sa=tx(uData,si*2), sx=tx(uData,si*2+1), sc=tx(uDyn,si*2), sd=tx(uDyn,si*2+1);
+  float sp=abs(sa.x), gap=sa.y, N=floor(sp*3600./gap+.5), J=sx.y;
   ${'' /* the lattice slides sp metres a second; its places are gap apart and N pass in an hour, so it repeats each hour */}
-  float sh=N*uPT/3600., k=M*ceil((sb.x/gap-sh-J*.5)/M)+M*sb.w;
+  float sh=N*uPT/3600., k=M*ceil((pc.x/gap-sh-J*.5)/M)+M*j;
   fKm=mod(k,N); fS=uint(sa.w*16777216.);
   float x=(k+sh+J*(hk(fKm,fS,0u)-.5))*gap; fX=x;
   ${'' /* the density when the place came onto the link, and a pulse of people off a train */}
   float te=uSince-x/sp, den=sc.x+sc.y*te; if(te>=sd.x&&te<sd.x+90.) den+=sd.y;
-  fKind=floor(sc.z+.001); fVar=hk(fKm,fS,3u)<fract(sc.z)?1.:0.;
-  fOff=x<sb.x||x>=sb.y||hk(fKm,fS,1u)>=den||(fKind<1.5?uShow.x:uShow.y)<.5;
-  float L=sb.z, a=sa.x>0.?x:L-x; fA=a;
-  vec4 w0=dv(v0),w1=dv(v1),w2=dv(v2),w3=dv(v3),A=w0,B=w1;
+  fKind=floor(sc.z+.001); fVar=hk(fKm,fS,3u)<fract(sc.z)?1.:0.; fLamp=sc.w;
+  fOff=x<pc.x||x>=pc.y||hk(fKm,fS,1u)>=den||(fKind<1.5?uShow.x:uShow.y)<.5;
+  if(fOff) return;
+  float L=sx.x, a=sa.x>0.?x:L-x; fA=a;
+  int r=int(uOff.y+.5)+ri*4; vec4 w0=tx(uData,r),w1=tx(uData,r+1),w2=tx(uData,r+2),w3=tx(uData,r+3),A=w0,B=w1;
   if(a>w1.w&&w2.w>w1.w){A=w1;B=w2;} if(a>w2.w&&w3.w>w2.w){A=w2;B=w3;}
   float f=clamp((a-A.w)/max(B.w-A.w,.01),0.,1.); vec3 seg=B.xyz-A.xyz;
   vec2 dh=seg.xz/max(length(seg.xz),1e-4)*sign(sa.x); fD=vec3(dh.x,0.,dh.y); fL=vec3(dh.y,0.,-dh.x);
-  fP=mix(A.xyz,B.xyz,f)+fL*(sa.z+(hk(fKm,fS,2u)-.5)*sd.w);
-#ifdef NEAR
-  fP.xz+=org;
-#endif
+  fP=mix(A.xyz,B.xyz,f)+fL*(sa.z+(hk(fKm,fS,2u)-.5)*sx.z);
   float fl=min(fKind>1.5?4.:1.5,L*.25); fFade=clamp(min(a,L-a)/max(fl,.01),0.,1.);
   fH=fKind>1.5?(fVar>.5?1.85:1.72):(1.62+.22*hk(fKm,fS,6u))*(fKind<.5&&fVar>.5?.68:1.);
 }
@@ -57,6 +57,7 @@ export const MARK_V = /* glsl */ `${LATTICE}
 varying vec2 vUv; varying vec3 vW, vC0, vC1, vC2, vRt, vTc; varying float vAl, vLamp, vKind, vPh, vFront;
 void main(){
   lattice(float(STRIDE));
+  if(fOff){ gl_Position=vec4(0.,0.,2.,1.); return; }
   vec3 wp=(modelMatrix*vec4(fP,1.)).xyz; float d=distance(wp,cameraPosition), px=d*uPx, ph=fH/px, m=max(level(ph),float(STRIDE));
   if(mod(fKm,m)>.5) fOff=true;
 #if STRIDE==1
@@ -71,7 +72,7 @@ void main(){
   float h1=hk(fKm,fS,7u), h2=hk(fKm,fS,8u), h3=hk(fKm,fS,9u); vec3 sk=skin(h3);
   if(fKind>1.5){ vC0=cloth(fract(h1*3.7)); vC1=vec3(.03,.032,.036); vC2=fVar>.5?hair(h2,sk):helmet(h2); }
   else { vC0=cloth(h1); vC1=legs(h2,sk); vC2=mix(sk,hair(fract(h2*5.3),sk),.6); }
-  vLamp=sc.w; vKind=fKind; vPh=Hd/px; vFront=dot(fD,vTc);
+  vLamp=fLamp; vKind=fKind; vPh=Hd/px; vFront=dot(fD,vTc);
   vec3 p=wp+vRt*position.x*Wd*.5+vec3(0.,position.y*Hd,0.);
   vUv=position.xy; vW=p; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
 }`;
@@ -99,6 +100,7 @@ attribute vec4 fig; varying vec3 vW, vC; varying float vE, vR, vFade, vLamp;
 vec3 knee(vec3 h, vec3 f, float l){ vec3 m=(h+f)*.5, d=f-h; float e=sqrt(max(l*l-dot(d,d)*.25,0.)); vec3 n=normalize(vec3(d.y,-d.x,0.)+1e-5); if(n.x<0.) n=-n; return m+n*e; }
 void main(){
   lattice(1.);
+  if(fOff){ gl_Position=vec4(0.,0.,2.,1.); return; }
   vec3 wp=fP;
   bool rider=fKind>1.5;
 #ifdef RIDER
@@ -141,7 +143,7 @@ void main(){
   if(part<13||part>14){ vec3 u=normalize(b-a+vec3(0.,1e-5,0.)), z=vec3(0.,0.,1.), n=normalize(cross(u,z)); q=mix(a,b,t)+n*o.x*hw.x+z*o.y*hw.y; }
   q.x+=q.y*lean; q*=s;
   vec3 p=wp+fD*q.x+vec3(0.,q.y,0.)+fL*q.z;
-  vC=col; vFade=fFade; vLamp=sc.w; vW=p; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+  vC=col; vFade=fFade; vLamp=fLamp; vW=p; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
 }`;
 export const FIG_F = /* glsl */ `
 uniform float uA2C; varying vec3 vW, vC; varying float vE, vR, vFade, vLamp;
@@ -161,6 +163,7 @@ export const SHADOW_V = /* glsl */ `${LATTICE}
 varying vec3 vW; varying float vK, vY;
 void main(){
   lattice(float(STRIDE));
+  if(fOff){ gl_Position=vec4(0.,0.,2.,1.); return; }
   vec3 wp=(modelMatrix*vec4(fP,1.)).xyz; float d=distance(wp,cameraPosition), px=d*uPx, ph=fH/px;
   if(level(ph)>1.||float(STRIDE)>1.) fOff=true;
   if(fOff||uSunDir.y<.03||ph<1.2){ gl_Position=vec4(0.,0.,2.,1.); return; }
