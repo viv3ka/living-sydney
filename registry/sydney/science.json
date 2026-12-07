@@ -1109,15 +1109,15 @@
     "observedLatency": "",
     "license": "CC BY (CKAN: 'Creative Commons Attribution'); cite Leao and Pettit (2017), City Futures Research Centre",
     "class": "historical",
-    "status": "verified",
+    "status": "baked",
     "tested": {
       "at": "2026-12-07",
-      "result": "Metadata HTTP 200; ZIP HTTP 200, 17.0 MB, unpacking to an 844 MB attribute table"
+      "result": "Metadata HTTP 200; ZIP HTTP 200, 17,031,780 bytes, unpacking to an 844 MB attribute table, read in blocks decoding only RouteId, RidePurpos, startyear and starthour (never the rider's id, year of birth, age or sex): 454,819 points, 14,313 rides (13,585 touch the box), 10,180 for transport and 4,133 for recreation. 3,650 of the 500 m cells hold five rides or more and are published; the rest are empty."
     },
     "limitations": "The licence, as read on 7 December 2026: UNSW's catalogue (https://citydata.ada.unsw.edu.au/api/3/action/package_search?q=riderlog&rows=30, HTTP 200, 19 datasets) gives license_id cc-by, 'Creative Commons Attribution', on all eleven RiderLog ride datasets, Sydney's and Melbourne's years among them; the eight 500 m grid files carry no licence field, so they are not taken (the rides' Cell_ID places them). Research Data Australia holds one RiderLog record, 'Rider Log GPS', owned by Transport for NSW through data.nsw.gov.au and marked 'Open Licence'; no record there is marked non-commercial. Rider id, year of birth, age and sex are in every row: never read or kept; aggregate to cell-to-cell flows. Old, volunteer and skewed to keen commuters. 500 m cells, not GPS points. The address on the TfNSW page (citydata.be.unsw.edu.au) has an expired certificate and redirects; the GeoServer answered 502.",
     "replaces": [],
     "match": "new",
-    "adapterWork": "Build-time: route-choice prior for cyclists (which corridors riders favoured) and start-hour profile by purpose; basis observed (historical sample)"
+    "adapterWork": "Built by workstream G (tools/movement/ends.py, arrays in .geo/<id>/movement/, described in shared/movement/<id>/ends.manifest.json): distinct rides through each 500 m cell, by purpose and by five bands of start hour (riderlog_*.npy), a cell under five rides left empty and a part that would reveal one by subtraction left empty with it. Cell counts, not flows between cells. Still to come (the model): Build-time: route-choice prior for cyclists (which corridors riders favoured) and start-hour profile by purpose; basis observed (historical sample)"
   },
   {
     "id": "osm-gps-traces",

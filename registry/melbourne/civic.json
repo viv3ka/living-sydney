@@ -71,15 +71,15 @@
     "observedLatency": null,
     "license": "CC BY 4.0 (dataset metadata license 'CC BY'; the portal: 'free to share and adapt our data for any purpose, provided you give the appropriate credit'); attribute City of Melbourne",
     "class": "static",
-    "status": "verified",
+    "status": "baked",
     "tested": {
-      "at": "2026-12-04",
-      "result": "5,304 records."
+      "at": "2026-12-07",
+      "result": "Read on 7 December 2026 (1,068,699 bytes): patron capacity 88,766 in the 2024 census year."
     },
     "limitations": "Census snapshot, not a live register.",
     "replaces": [],
     "match": "new",
-    "adapterWork": "Bake: newest census year as a night-life layer."
+    "adapterWork": "Built by workstream G (tools/movement/ends.py, arrays in .geo/<id>/movement/, described in shared/movement/<id>/ends.manifest.json): patron capacity in each 100 m cell, newest census year (bar_patrons.npy). Still to come (the model): Bake: newest census year as a night-life layer."
   },
   {
     "id": "com-clue-cafes",
@@ -97,15 +97,15 @@
     "observedLatency": null,
     "license": "CC BY 4.0 (dataset metadata license 'CC BY'; the portal: 'free to share and adapt our data for any purpose, provided you give the appropriate credit'); attribute City of Melbourne",
     "class": "static",
-    "status": "verified",
+    "status": "baked",
     "tested": {
-      "at": "2026-12-04",
-      "result": "66,356 records."
+      "at": "2026-12-07",
+      "result": "Read on 7 December 2026 (15,995,120 bytes): 181,372 seats in the 2024 census year."
     },
     "limitations": "Census snapshot; the only open food-business list in Victoria found.",
     "replaces": [],
     "match": "new",
-    "adapterWork": "Bake: newest census year; outdoor seating as a summer-evening layer."
+    "adapterWork": "Built by workstream G (tools/movement/ends.py, arrays in .geo/<id>/movement/, described in shared/movement/<id>/ends.manifest.json): seats in each 100 m cell, newest census year (food_seats.npy). Still to come (the model): Bake: newest census year; outdoor seating as a summer-evening layer."
   },
   {
     "id": "com-council-meetings",
@@ -405,15 +405,15 @@
     "observedLatency": null,
     "license": "CC BY 4.0",
     "class": "static",
-    "status": "verified",
+    "status": "baked",
     "tested": {
-      "at": "2026-12-04",
-      "result": "Downloaded: includes Melbourne Cup Day, 3 November 2026."
+      "at": "2026-12-07",
+      "result": "Downloaded on 7 December 2026 (549,886 bytes): includes Melbourne Cup Day, 3 November 2026; school terms from 2026 to 2030, public holidays only to 2028."
     },
-    "limitations": "Melbourne Cup Day is a holiday in metropolitan Melbourne only.",
+    "limitations": "Melbourne Cup Day is a holiday in metropolitan Melbourne only. Public holidays are listed only to 2028, so terms after that have none taken out.",
     "replaces": [],
     "match": "new",
-    "adapterWork": "Bake into the calendar the city uses for \"today is a public holiday\" and school-term traffic."
+    "adapterWork": "Built by workstream G (tools/movement/ends.py, arrays in .geo/<id>/movement/, described in shared/movement/<id>/ends.manifest.json): student days of each term of Victoria's government schools, less public holidays (shared/movement/melbourne/school-days.json). Still to come (the model): Bake into the calendar the city uses for \"today is a public holiday\" and school-term traffic."
   },
   {
     "id": "vic-liquor-licences",
@@ -565,15 +565,15 @@
     "observedLatency": null,
     "license": "CC BY 4.0 (dataset page: 'Creative Commons Attribution 4.0')",
     "class": "historical",
-    "status": "verified",
+    "status": "baked",
     "tested": {
       "at": "2026-12-07",
-      "result": "HTTP 200, 16,280,970 bytes, 19,864 trips. linkmode: Walking 3,169, Bicycle 343, Running/jogging 42, e-Scooter 9, Train 523, Tram 163, Public Bus 146. Weighted: walking 16.5% of trips, cycling 1.6%; walking starts peak at 8 am, noon and 3 pm. Stops and persons files: headers read by range request."
+      "result": "HTTP 200, 16,280,970 bytes, 19,864 trips. linkmode: Walking 3,169, Bicycle 343, Running/jogging 42, e-Scooter 9, Train 523, Tram 163, Public Bus 146. Weighted: walking 16.5% of trips, cycling 1.6%; walking starts peak at 8 am, noon and 3 pm. Read in full on 7 December 2026: the 2012-2020 files and the 2022-23, 2023-24 and 2024-25 waves (trips, persons, households). A weekday's trips a person: walking 0.46, cycling 0.042, running 0.005. Walking legs of trips by other modes are 47% of weekday walking trips and 34% of its distance; a public transport trip has 1.98 walking legs, 0.98 km."
     },
     "limitations": "Geography is the council (origlga, destlga) and the home region: no SA1, SA2 or coordinates. Small samples for bikes, runners and scooters: pool years. Unit records about people: use weighted aggregates only.",
     "replaces": [],
     "match": "new",
-    "adapterWork": "Bake: start-time profiles by mode, purpose and day type; trip length and speed distributions; the share of walking that is a leg of a transit or car trip; mode shares by council to scale the model."
+    "adapterWork": "Built by workstream G (tools/movement/ends.py, arrays in .geo/<id>/movement/, described in shared/movement/<id>/ends.manifest.json): shared/movement/melbourne/totals.json (trips a person by mode and council, rhythms by hour, trip lengths, walking legs), and the decays in parameters.json: walks to school 0.99 per km (1,527 trips), to the places visitors go 1.05 (120 trips); the share of riding trips made on e-scooters by council, purpose and time of day, with the trips behind each figure (totals.json, scooters); and when primary and secondary students reach school and leave it (school-days.json, bells)."
   },
   {
     "id": "abs-census-travel-to-work-api",
@@ -591,15 +591,15 @@
     "observedLatency": "",
     "license": "CC BY 4.0 (ABS copyright page: 'provided under a Creative Commons Attribution 4.0 International licence'); attribute Australian Bureau of Statistics",
     "class": "historical",
-    "status": "verified",
+    "status": "baked",
     "tested": {
       "at": "2026-12-07",
-      "result": "HTTP 200 without a key for both tables. 2021 NSW SA2 query: 104 kB, 1,932 rows. Shares of employed people, 2016 then 2021: Greater Sydney walked only 4.03% then 2.31%, bicycle 0.72% then 0.37%, train 10.87% then 2.50%, worked at home 4.35% then 38.86%; Greater Melbourne walked only 2.99% then 1.98%, bicycle 1.40% then 0.74%, train 7.22% then 2.06%, worked at home 4.19% then 28.85%. For New South Wales: SA1 through the API answered 404 NoRecordsFound; the SA1 DataPack HEAD 200 (125 MB) and the place-of-work SA2 pack HEAD 200 (10 MB), neither downloaded. For Victoria: the SA2 query 1,572 rows; the SA1 DataPack HEAD 200 (101 MB), the SA2 pack 12.9 MB, not downloaded"
+      "result": "HTTP 200 without a key for both tables. 2021 NSW SA2 query: 104 kB, 1,932 rows. Shares of employed people, 2016 then 2021: Greater Sydney walked only 4.03% then 2.31%, bicycle 0.72% then 0.37%, train 10.87% then 2.50%, worked at home 4.35% then 38.86%; Greater Melbourne walked only 2.99% then 1.98%, bicycle 1.40% then 0.74%, train 7.22% then 2.06%, worked at home 4.19% then 28.85%. In place of the API the build reads the 2016 General Community Profile by SA2 (G59, one method, by usual residence; 12,750,090 bytes for New South Wales, 11,224,760 for Victoria): walked only 88,510 and cycled 15,991 in Sydney's box, 59,313 and 29,215 in Melbourne's; the States 131,034 and 23,324, 87,819 and 33,884."
     },
     "limitations": "The 2021 Census (10 August 2021) was taken in lockdown in both cities, as the figures above show: use 2016 for levels and 2021 only for where commuters live. Journey to work only, one day in winter, main methods only. Small cells are perturbed. SA1 is not in the API. Origin-destination by mode and counts by workplace need Census TableBuilder (abs-census-tablebuilder-od). One record since 7 December 2026, folding the city records abs-census-2021-travel-to-work (Sydney) and abs-census-2021-g62 (Melbourne).",
     "replaces": [],
     "match": "new",
-    "adapterWork": "Bake-time: walk and bicycle commuters by home SA2 (2016 for level), as origins for the cycling assignment and as a check on modelled walking per resident; SA1 from the DataPack where finer than SA2 is wanted; 2021 as shares, never levels"
+    "adapterWork": "Built by workstream G (tools/movement/ends.py, arrays in .geo/<id>/movement/, described in shared/movement/<id>/ends.manifest.json): 2016 walkers and riders to work by home SA2 (G59) spread over 2021 employed residents (walk_home.npy, ride_home.npy), the origins of the gravity model (od_walk_500m.npz, od_ride_1000m.npz); 2021 never for levels."
   },
   {
     "id": "abs-census-2021-datapack-gcp-sa1",
@@ -617,15 +617,15 @@
     "observedLatency": "",
     "license": "CC BY 4.0 (the pack's readme: 'DataPacks is licensed under a Creative Commons Attribution 4.0 International licence')",
     "class": "historical",
-    "status": "verified",
+    "status": "baked",
     "tested": {
       "at": "2026-12-07",
-      "result": "HEAD 200: NSW 124,600,647 bytes, Victoria 101,054,207 bytes, G62 GeoPackage for NSW 236,751,164 bytes. Not downloaded. The licence readme was read from the Working Population pack, which carries the same file"
+      "result": "Downloaded and read: New South Wales 124,600,647 bytes, Victoria 101,054,207. G01 gives the States' persons (8,072,460 and 6,503,324); G62 by SA1 gives employed people by where they live, 2021: 3,684,205 in New South Wales and 3,162,789 in Victoria, 2,232,271 and 2,159,036 of them in the boxes; walked only 88,968 and 69,432, cycled 10,438 and 18,830 (the States, in lockdown). The licence readme was read from the Working Population pack, which carries the same file."
     },
-    "limitations": "Not opened, only sized. Taken in lockdown (see abs-census-travel-to-work-api). At SA1 the walked and bicycle cells are small and perturbed. The 2016 packs are on the same page under 2016.",
+    "limitations": "Taken in lockdown (see abs-census-travel-to-work-api). At SA1 the walked and bicycle cells are small and perturbed. The 2016 packs are on the same page under 2016.",
     "replaces": [],
     "match": "new",
-    "adapterWork": "Bake-time, optional: finer origins than SA2 where the SA2 is large"
+    "adapterWork": "Built by workstream G (tools/movement/ends.py, arrays in .geo/<id>/movement/, described in shared/movement/<id>/ends.manifest.json): employed residents by SA1 (G62) shared to mesh blocks by persons (workers_home_2021.npy), the weight that spreads the 2016 walkers and riders inside each 2016 SA2; G01 as the State's check."
   },
   {
     "id": "abs-census-2021-wpp-pow-sa2",
@@ -643,15 +643,15 @@
     "observedLatency": "",
     "license": "CC BY 4.0 (readme in the pack: 'DataPacks is licensed under a Creative Commons Attribution 4.0 International licence')",
     "class": "historical",
-    "status": "verified",
+    "status": "baked",
     "tested": {
       "at": "2026-12-07",
-      "result": "HTTP 200, 10,277,085 bytes, downloaded and read. People who walked only, and who cycled, to a workplace in: Sydney (North) - Millers Point 3,305 and 862; Sydney (South) - Haymarket 1,565 and 217; Waterloo 309 and 64"
+      "result": "Downloaded and read: 2021 for New South Wales (10,277,085 bytes) and Victoria (9,238,127), 2016 for both (9,916,196 and 8,938,612). W22E gives jobs by workplace SA2: 2,231,068 in Sydney's box and 2,213,740 in Melbourne's (2021). W22D gives people who walked only, and who cycled, by workplace in 2016: 87,650 and 15,815 in Sydney's box, 58,147 and 28,815 in Melbourne's. People who walked only, and who cycled, to a workplace in 2021 in: Sydney (North) - Millers Point 3,305 and 862; Sydney (South) - Haymarket 1,565 and 217; Waterloo 309 and 64."
     },
-    "limitations": "Taken in lockdown, so levels are low. SA2 is coarse in the centre: the whole of the northern CBD is one area. Gives destinations only, not pairs of home and workplace.",
+    "limitations": "Taken in lockdown, so levels are low. SA2 is coarse in the centre: the whole of the northern CBD is one area. Gives destinations only, not pairs of home and workplace. Jobs by workplace are not low in 2021: the Census counted people who worked at home on the day at their usual workplace (in Sydney (North) - Millers Point, 221,209 of 290,697), so the jobs come from 2021 and only the method of travel from 2016.",
     "replaces": [],
     "match": "new",
-    "adapterWork": "Bake-time: jobs and walk or bicycle arrivals by workplace SA2, spread to mesh blocks by category and building floor area, as destinations for both models"
+    "adapterWork": "Built by workstream G (tools/movement/ends.py, arrays in .geo/<id>/movement/, described in shared/movement/<id>/ends.manifest.json): 2021 jobs by workplace SA2 spread over building floor area in non-residential mesh blocks, or over the council's survey of jobs where it covers the SA2 (jobs.npy); 2016 walkers and riders by workplace spread over those jobs (walk_work.npy, ride_work.npy), the destinations of the gravity model that stands in for origin and destination."
   },
   {
     "id": "abs-census-tablebuilder-od",
@@ -677,7 +677,7 @@
     "limitations": "Needs the owner to register and export tables by hand. Cells are perturbed, and many small pairs come out as 0 or 3. Destination-zone boundaries are open (abs-asgs-2021-boundaries). Not verified: nothing was extracted. The only route to home-to-work pairs by mode. One record since 7 December 2026, folding the city records abs-tablebuilder-od (Sydney) and abs-tablebuilder-journey-to-work (Melbourne).",
     "replaces": [],
     "match": "new",
-    "adapterWork": "Manual: export SA2 of residence by SA2 or destination zone of work for Bicycle and Walked only, 2016 and 2021; until then a doubly constrained gravity model between G59/G62 origins and Working Population destinations stands in"
+    "adapterWork": "Reader built by workstream G (tools/movement/endslib/journeys.py, read by tools/movement/ends.py): export the 2016 Census, place of usual residence SA2 by place of work SA2 for each city's Greater Capital City, by Method of Travel to Work 232 Walked only and 010 Bicycle, as CSV to .geo/dl/ends/tablebuilder/<city>.csv (the table, step by step: docs/active-travel/handoff-ends.md), and rerun the build: its pairs then replace the model's, and nothing after them changes. Until then a doubly constrained gravity model between the 2016 counts by home (G59) and by workplace (Working Population Profile W22D) stands in, labelled simulated."
   },
   {
     "id": "cwanz-participation-survey",

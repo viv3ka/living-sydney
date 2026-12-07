@@ -990,15 +990,15 @@
     "observedLatency": null,
     "license": "CC BY 4.0 (dataset metadata: license 'CC BY', license_url https://creativecommons.org/licenses/by/4.0/legalcode); attribute City of Melbourne",
     "class": "static",
-    "status": "verified",
+    "status": "baked",
     "tested": {
       "at": "2026-12-07",
-      "result": "HTTP 200 for each; newest census_year 2024; data_processed 2026-03-16."
+      "result": "HTTP 200 for each; newest census_year 2024; data_processed 2026-03-16. Read: 603 blocks holding 520,544 jobs in 2024, against 464,053 in WPP 2021 for the same 14 SA2s."
     },
     "limitations": "Cells for two or fewer businesses are blank (row totals are true). 'CLUE Block boundaries have been re-aligned and modified during 2025.' Unconfidentialised data 'subject to a data supply agreement' (cityfacts@melbourne.vic.gov.au, per the dataset page).",
     "replaces": [],
     "match": "new",
-    "adapterWork": "Bake: jobs, retail and education floor space, student accommodation and bicycle spaces per block as generator weights for the centre; with com-clue-cafes and com-clue-bars for the evening."
+    "adapterWork": "Built by workstream G (tools/movement/ends.py, arrays in .geo/<id>/movement/, described in shared/movement/<id>/ends.manifest.json): in the 14 SA2s where CLUE holds at least 80% of the floor, its jobs by block, not building floor area, spread the Census's 2021 jobs (jobs.npy). Still to come (the model): Bake: jobs, retail and education floor space, student accommodation and bicycle spaces per block as generator weights for the centre; with com-clue-cafes and com-clue-bars for the evening."
   },
   {
     "id": "vic-school-locations-enrolments",
@@ -1016,15 +1016,15 @@
     "observedLatency": null,
     "license": "CC BY 4.0 (state directory: 'Creative Commons Attribution 4.0 International')",
     "class": "static",
-    "status": "verified",
+    "status": "baked",
     "tested": {
       "at": "2026-12-07",
-      "result": "HTTP 200 for both (539,003 and 404,500 bytes)."
+      "result": "HTTP 200 for both (539,003 and 404,500 bytes), read and joined on School_No: 1,224 schools with 702,828 students in the box, 65.7% of Victoria's 1,070,240, every one placed."
     },
     "limitations": "Positions are of the administration campus. Enrolment column names carry stray quotation marks. Join on School_No.",
     "replaces": [],
     "match": "new",
-    "adapterWork": "Bake: each school as a generator sized by enrolment, active 8:15-9 am and 3-3:45 pm on school days (vic-important-dates gives terms)."
+    "adapterWork": "Built by workstream G (tools/movement/ends.py, arrays in .geo/<id>/movement/, described in shared/movement/<id>/ends.manifest.json): each school a point with its enrolment on the 100 m grid (school_enrolment.npy, schools.json); its non-government medians size Sydney's Catholic and independent schools. Term days from vic-important-dates. Still to come (the model): Bake: each school as a generator sized by enrolment, active 8:15-9 am and 3-3:45 pm on school days (vic-important-dates gives terms)."
   },
   {
     "id": "parkrun-events",
@@ -1146,15 +1146,15 @@
     "observedLatency": "",
     "license": "CC BY 4.0 (ABS copyright page)",
     "class": "static",
-    "status": "verified",
+    "status": "baked",
     "tested": {
       "at": "2026-12-07",
-      "result": "HTTP 200, 15,147,466 bytes; workbook opened: sheets Table 1 to Table 9 and Explanatory Notes; the columns and category names above were read from it. Rows were not counted"
+      "result": "Downloaded and read (15,147,466 bytes): persons by mesh block from Table 1 and 1.1 (New South Wales) and Table 2 and 2.1 (Victoria), whose State column is the State's number, not its name. On the 100 m grid: 4,785,147 residents in Sydney's box and 4,308,731 in Melbourne's, against the blocks' own count for each box, 4,785,147 and 4,308,746 (a block on the edge by the share of its area inside). The States' blocks sum to 8,069,912 and 6,502,955, against 8,072,460 and 6,503,324 in the General Community Profile (G01)."
     },
     "limitations": "Counts are of usual residents on Census night 2021, perturbed for confidentiality. The category is the block's main use, so a mixed block reads as one thing. Shapes come separately (abs-asgs-2021-boundaries).",
     "replaces": [],
     "match": "new",
-    "adapterWork": "Bake-time: homes as origins at street-block grain; commercial, education, hospital and parkland blocks as destination areas"
+    "adapterWork": "Built by workstream G (tools/movement/ends.py, arrays in .geo/<id>/movement/, described in shared/movement/<id>/ends.manifest.json): each block's persons shared over the 20 m squares whose centres it holds and summed to 100 m cells (residents.npy); its category keeps jobs off residential blocks."
   },
   {
     "id": "abs-asgs-2021-boundaries",
@@ -1172,15 +1172,15 @@
     "observedLatency": "",
     "license": "CC BY 4.0 (ABS copyright page)",
     "class": "static",
-    "status": "verified",
+    "status": "baked",
     "tested": {
       "at": "2026-12-07",
-      "result": "HEAD 200, application/zip, for the mesh block and destination zone files; sizes not given by the server. Not downloaded"
+      "result": "Downloaded and read inside the zips with DuckDB's spatial reader: the 2021 mesh blocks (MB_2021_AUST_SHP_GDA2020.zip, 228,000,896 bytes), the 2021 local government areas (39,858,973 bytes) and the 2016 SA2s (SA2_2016_AUST_SHP.zip, 49,823,762 bytes)."
     },
-    "limitations": "National files; the mesh block file is large. An Edition 4 for the 2026 Census will replace these.",
+    "limitations": "National files; the mesh block file is large. An Edition 4 for the 2026 Census will replace these. The 2016 SA2s come from the 2016 edition (catalogue 1270.0.55.001), on the ABS's own site under the same licence.",
     "replaces": [],
     "match": "new",
-    "adapterWork": "Bake-time: clip to each city's bounds once and cache"
+    "adapterWork": "Built by workstream G (tools/movement/ends.py, arrays in .geo/<id>/movement/, described in shared/movement/<id>/ends.manifest.json): mesh blocks laid on a 20 m grid over each box; council areas for the travel surveys' totals; the 2016 SA2s to place the 2016 journey to work."
   },
   {
     "id": "overture-places",
@@ -1198,15 +1198,15 @@
     "observedLatency": "newest source record 2026-11-09",
     "license": "Per row, in sources.license. In Sydney's box: Meta 162,270 and Microsoft 33,892 rows under CDLA-Permissive-2.0; Foursquare 40,172 under Apache-2.0; AllThePlaces 3,996 under CC0-1.0. Overture's attribution page gives the same ('Available under CDLA Permissive 2.0')",
     "class": "static",
-    "status": "verified",
+    "status": "baked",
     "tested": {
       "at": "2026-12-07",
-      "result": "Read over S3 with DuckDB 2.0.1 from the bake's environment: about 10 s for a 4 km2 box and 15 to 20 s for a city box"
+      "result": "Read with DuckDB over S3, no key, from release 2026-11-18.0 (pinned), one box at a time: 18,676,134 bytes for Sydney and 17,521,719 for Melbourne as cached. With confidence 0.7 or more and not marked closed: 30,939 shops and 22,567 places to eat or drink in Sydney's box (OpenStreetMap maps 12,402 and 10,160), 31,519 and 21,939 in Melbourne's (OpenStreetMap 17,465 and 11,235). Each array's rows by licence are in the manifest."
     },
     "limitations": "A point per business with no size: a kiosk and a department store weigh the same unless joined to building floor area. Offices and services dominate the centre (43% of the sample). Duplicates and closed businesses remain, and operating_status is empty for 99.7% of rows: filter on confidence. Foursquare rows need its Apache notice kept.",
     "replaces": [],
     "match": "new",
-    "adapterWork": "Bake-time: add a places fetch beside buildings; count by a short list of trip-end kinds (food and drink, shopping, education, health, entertainment, lodging) per mesh block or per 100 m of frontage"
+    "adapterWork": "Built by workstream G (tools/movement/ends.py, arrays in .geo/<id>/movement/, described in shared/movement/<id>/ends.manifest.json): shops and places to eat or drink counted in 100 m cells (shops.npy, food.npy), with OpenStreetMap's beside them (shops_osm.npy, food_osm.npy). Not yet joined to floor area: a count of places, not of people. Still to come (the model): Bake-time: add a places fetch beside buildings; count by a short list of trip-end kinds (food and drink, shopping, education, health, entertainment, lodging) per mesh block or per 100 m of frontage"
   },
   {
     "id": "overture-transportation",
