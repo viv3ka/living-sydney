@@ -166,7 +166,9 @@ function stepOnce(prev: Standing | undefined, v: Verdict, rule: Pick<Rule, 'run'
     return { ...rest, ...since, state: v.state, reason: v.reason, run: 0, at, ...late };
   }
   if (!base) return { state: 'counted', run: 0, at };
-  if (base.at != null && v.at <= base.at) return prev!;
+  // an hour judged before is not counted twice; but a feed down only for want of anything new steps up at its first sound
+  // look, whichever hour that look is of (the hour it had judged before going quiet, as like as a newer one)
+  if (base.at != null && v.at <= base.at && !base.late) return prev!;
   if (base.state === 'counted') return { ...base, at };
   // a look that more rows could still worsen steps nothing up: the hour is judged again as its rows come in, and whole
   if ((v.says === 'holds' || v.says === 'qualifies') && v.open) return { ...base, at };

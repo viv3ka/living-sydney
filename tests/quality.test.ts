@@ -49,6 +49,18 @@ describe('stepping down and up', () => {
     // a counted feed's short hour is no matter
     expect(step({ state: 'counted', run: 0, at: T0 }, { at: T0 + H, says: 'short' })).toMatchObject({ state: 'counted', run: 0, at: T0 + H });
   });
+  it('steps a feed that was only late up at its first sound look, whichever hour that look is of (the fourth review of 8 December, finding 2)', () => {
+    const late = step(step(undefined, ok(T0)), staleFeed(T0 + H, T0 + H));
+    expect(late).toMatchObject({ state: 'missing', late: true, at: T0 });
+    // the hour it had judged before it went quiet, or an older one
+    expect(step(late, ok(T0))).toMatchObject({ state: 'counted', at: T0 });
+    expect(step(late, ok(T0 - H))).toMatchObject({ state: 'counted', at: T0 });
+    // not on a look that more rows could still worsen
+    expect(step(late, { at: T0, says: 'qualifies', open: true })).toMatchObject({ state: 'missing', late: true });
+    // a feed down for its counts is not stepped up by an hour judged before
+    const down = step(step(undefined, ok(T0)), fails(T0 + H));
+    expect(step(down, ok(T0))).toBe(down);
+  });
   it('does not count an hour judged again twice', () => {
     const one = step(step(undefined, fails(T0)), ok(T0 + H));
     expect(step(step(one, ok(T0 + H)), ok(T0 + H))).toEqual(one);

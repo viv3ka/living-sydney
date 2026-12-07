@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { HERE } from '../server/src/core/adapter.ts';
 import { feedHour, lineHours, type LinePlace } from '../server/src/adapters/roads/melbourne-counts.ts';
-import { COMING, countsTable, sound, tableUsual, type Kept } from '../server/src/adapters/roads/_quality.ts';
+import { COMING, countsTable, EMPTY_FOR, sound, tableUsual, type Kept } from '../server/src/adapters/roads/_quality.ts';
 import { judgeFeed, RULE, type Standing, type Verdict } from '../shared/movement/quality.ts';
 import type { Entity } from '../shared/model.ts';
 import { caseyWorld, DAY, H, linesWorld, MIN, pedWorld, type Moves } from './portals.ts';
@@ -318,6 +318,87 @@ describe.runIf(MEL)('the count adapters through what a portal can do', () => {
       expect(failed, kind).toBe(2);
     }
   }, 120_000);
+
+  /** The request each adapter asks its newest count by. */
+  const NEWEST: Record<Kind, string> = { lines: 'order_by=datetime', ped: 'max(sensing_datetime)', casey: 'date >=' };
+  const empty = (kind: Kind, u: string) => (kind === 'lines' && u.includes('order_by=datetime') ? { results: [] } : []);
+  for (const kind of ['lines', 'ped', 'casey'] as const) {
+    it(`${kind}: one empty answer to the newest-count request, at each poll of an hour in turn: that poll fails, the list as it was, the feed shown counted (finding 2)`, async () => {
+      const base = T + 5 * H;
+      for (let blip = base; blip < base + H; blip += EVERY[kind]) {
+        const w0: any = kind === 'lines' ? linesWorld(T - 3 * DAY, {}) : kind === 'ped' ? pedWorld({}) : caseyWorld(T - 3 * DAY, {});
+        const w = { ...w0, json: (now: number) => async (u: string) => { const d = decodeURIComponent(u); return now === blip && d.includes(NEWEST[kind]) && !d.includes('avg(') ? empty(kind, d) : w0.json(now)(u); } };
+        const counts = showsCounts(kind, w); let prev: Entity[] | undefined;
+        await drive(kind, w, schedule(base - 2 * H, base + 3 * H, EVERY[kind], {}), [], (p) => {
+          readsBack(p); counts.check(p);
+          expect(shownFeed(p.list) ?? 'counted', `${kind}, the answer at ${iso(blip)} empty: at ${iso(p.at)}`).toBe('counted');
+          if (p.at === blip) { expect(p.threw, iso(blip)).toBeDefined(); expect(p.list).toBe(prev); }
+          prev = p.list;
+        });
+        expect(counts.wrong, `${kind}, the answer at ${iso(blip)} empty`).toEqual([]);
+      }
+    }, 120_000);
+  }
+
+  /** Polls every `step`, and after a poll that fails, again 2, 4, 8 and then 15 minutes later, as the runtime does: those
+   *  in `span` fail until it has lasted `EMPTY_FOR` from the first of them. */
+  function retrying(from: number, to: number, step: number, span: { from: number; to: number }): number[] {
+    const out: number[] = [];
+    let first: number | undefined;
+    for (let t = from, n = 0; t <= to;) {
+      out.push(t);
+      if (t >= span.from && t < span.to) first ??= t;
+      n = first != null && t < span.to && t < first + EMPTY_FOR ? n + 1 : 0;
+      t += n ? Math.min(MIN * 2 ** n, 15 * MIN) : step;
+    }
+    return out;
+  }
+  for (const kind of ['ped', 'lines', 'casey'] as const) {
+    it(`${kind}: the portal answering every request empty for 45 minutes (the pedestrian table drained, as on 8 December): the polls fail for ten minutes, then every counter shows its usual and the feed is missing; counted again at the first poll after (finding 2)`, async () => {
+      // 2 pm, a restart in the middle of the ten minutes (the time of the first empty answer is in the store)
+      const d = { from: T + 6 * H + 3 * MIN, to: T + 6 * H + 48 * MIN };
+      const w0: any = kind === 'lines' ? linesWorld(T - 3 * DAY, {}) : kind === 'ped' ? pedWorld({ drain: [d] }) : caseyWorld(T - 3 * DAY, {});
+      const w = kind === 'ped' ? w0 : { ...w0, json: (now: number) => async (u: string) => (now >= d.from && now < d.to ? empty(kind, decodeURIComponent(u)) : w0.json(now)(u)) };
+      for (const [label, times] of [
+        ['polled at its interval', schedule(T + 4 * H, T + 9 * H, EVERY[kind], {})],
+        ['polled again 2, 4 and 8 minutes after a failure', retrying(T + 4 * H, T + 9 * H, EVERY[kind], d)],
+      ] as [string, number[]][]) {
+        const seen: { at: number; threw: boolean; feed?: string; observed: number; n: number }[] = [];
+        let first: number | undefined;
+        await drive(kind, w, times, [times.filter((t) => t >= d.from)[1]], (p) => {
+          readsBack(p);
+          if (p.at >= d.from) first ??= p.at;
+          seen.push({ at: p.at, threw: !!p.threw, feed: shownFeed(p.list), observed: p.list.filter((e) => e.basis === 'observed').length, n: p.list.length });
+        });
+        const at = (t: number) => seen.filter((s) => s.at >= t)[0], within = seen.filter((s) => s.at >= d.from && s.at < d.to);
+        // before the ten minutes are out: each poll fails, and the counts stay on show
+        for (const s of within.filter((x) => x.at < first! + EMPTY_FOR)) expect(s, `${kind} (${label}) at ${iso(s.at)}`).toMatchObject({ threw: true, feed: 'counted' });
+        // from then until the portal answers again: every counter shows its usual, the feed missing
+        const after = within.filter((x) => x.at >= first! + EMPTY_FOR);
+        expect(after.length, `${kind} (${label})`).toBeGreaterThan(0);
+        for (const s of after) expect(s, `${kind} (${label}) at ${iso(s.at)}`).toMatchObject({ threw: false, feed: 'missing', observed: 0 });
+        expect(after[0].n, `${kind} (${label}): the counters keep their places`).toBeGreaterThan(0);
+        // the first poll after: counted, counts shown
+        expect(at(d.to), `${kind} (${label}) after`).toMatchObject({ threw: false, feed: 'counted' });
+        expect(at(d.to).observed, `${kind} (${label}) after`).toBeGreaterThan(0);
+      }
+    }, 120_000);
+  }
+
+  for (const [kind, d] of [['lines', { from: T + 6 * H + 16 * MIN, to: T + 6 * H + 46 * MIN }], ['ped', { from: T + 6 * H + 45 * MIN, to: T + 7 * H + 15 * MIN }]] as [Kind, { from: number; to: number }][]) {
+    it(`${kind}: the portal answering empty for half an hour, the hour shown the same before and after: missing after ten minutes, counted at the first poll after (finding 2)`, async () => {
+      const w0: any = kind === 'lines' ? linesWorld(T - 3 * DAY, {}) : pedWorld({ drain: [d] });
+      const w = kind === 'ped' ? w0 : { ...w0, json: (now: number) => async (u: string) => (now >= d.from && now < d.to ? empty(kind, decodeURIComponent(u)) : w0.json(now)(u)) };
+      const seen: Poll[] = [];
+      await drive(kind, w, retrying(T + 4 * H, T + 9 * H, EVERY[kind], d), [], (p) => { readsBack(p); seen.push(p); });
+      const before = seen.filter((p) => p.at < d.from).pop()!, within = seen.filter((p) => p.at >= d.from && p.at < d.to), after = seen.find((p) => p.at >= d.to)!;
+      expect(within.some((p) => shownFeed(p.list) === 'missing' && !p.threw), kind).toBe(true);
+      // the hour it judged before it went quiet is the one it looks at first after: a sound look at it steps it up
+      expect(after.feed?.at, kind).toBe(before.feed?.at);
+      expect(shownFeed(after.list), kind).toBe('counted');
+      expect(after.list.filter((e) => e.basis === 'observed').length, kind).toBeGreaterThan(0);
+    }, 120_000);
+  }
 
   for (const [label, moves] of PED_MOVES) {
     it(`pedestrian counters, the portal ${label}, the feed falling: never shown as counted on an hour whose whole look fails; an hour still coming in says so`, async () => {

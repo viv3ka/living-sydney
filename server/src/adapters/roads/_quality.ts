@@ -12,7 +12,7 @@ import { RULE, standingWords, type CounterHour, type CounterQuality, type Qualit
  * from the counts table, the standings kept between runs, and the entity a counter becomes while it is not counted. The
  * judgement itself is shared/movement/quality.ts.
  */
-const HOUR = 3600e3, DAY = 24 * HOUR;
+const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 
 export type Kind = 'weekday' | 'saturday' | 'sunday';
 /** The kind of day and the hour by the city's clock, for the clock hour holding `t`: asked of the time zone once an hour and
@@ -65,9 +65,10 @@ export function countsTable(): Map<string, CountSite> {
   return (table = new Map(f.sites.map((s) => [s.id, s])));
 }
 
-/** What an adapter keeps between runs: its feed's standing and each counter's, with the counter's newest judged hours, and
- *  when the feed's newest count came (`newest`), for the words of a table that answers empty. */
-export interface Kept { feed?: Standing; counters: Record<string, { st?: Standing; hours?: CounterHour[] }>; newest?: number }
+/** What an adapter keeps between runs: its feed's standing and each counter's, with the counter's newest judged hours, when
+ *  the feed's newest count came (`newest`), for the words of a table that answers empty, and, while the portal answers empty
+ *  where it holds counts, when it began to (`empty`). */
+export interface Kept { feed?: Standing; counters: Record<string, { st?: Standing; hours?: CounterHour[] }>; newest?: number; empty?: number }
 
 /**
  * The standings each adapter holds for the life of the process, by its context (one per adapter): the store is read only when
@@ -120,6 +121,7 @@ export function sound(k: any, now = Date.now()): Kept {
   if (!k || typeof k !== 'object') return out;
   const f = standing(k.feed, now); if (f) out.feed = f;
   if (num(k.newest) && k.newest <= now + HOUR) out.newest = k.newest;
+  if (num(k.empty) && k.empty <= now + HOUR) out.empty = k.empty;
   if (k.counters && typeof k.counters === 'object' && !Array.isArray(k.counters)) {
     for (const [id, c] of Object.entries<any>(k.counters)) {
       if (!c || typeof c !== 'object') continue;
@@ -140,6 +142,24 @@ export function keep(ctx: Pick<AdapterContext, 'cacheSet'> & Partial<Pick<Adapte
     if (!stored) ctx.log?.('no store: the standings are kept in memory, and a restart judges the counts afresh');
   }
 }
+/** How long a portal may answer empty where it holds counts before its feed is taken as having nothing new: ten minutes. At
+ *  the pedestrian counters' five-minute polls the third empty answer running, ten minutes after the first, takes the feed as
+ *  gone quiet; after a failed poll the runtime asks again about 2, 4 and 8 minutes later, so in service it is the fourth, about
+ *  fourteen minutes after the first. The City's pedestrian table drained to empty for 45 minutes on 8 December. */
+export const EMPTY_FOR = 10 * MIN;
+/**
+ * The portal answered empty where it holds counts (`what` names the answer): a failed poll, the list a visitor has staying as
+ * it was, until the answers have been empty for `EMPTY_FOR` running. Then the standings as kept are returned, for the poll to
+ * take the feed as having nothing newer than its newest count (`staleFeed`). When the empty answers began is kept between
+ * polls and restarts; a poll whose answers are sound forgets it.
+ */
+export function emptyAnswer(ctx: Pick<AdapterContext, 'cacheGet' | 'cacheSet'> & Partial<Pick<AdapterContext, 'log'>>, now: number, what: string): Kept {
+  const k = kept(ctx, now);
+  k.empty ??= now;
+  if (now - k.empty < EMPTY_FOR) { keep(ctx, k); throw new Error(`${what} answered empty, ${Math.round((now - k.empty) / MIN)} min after the first empty answer`); }
+  return k;
+}
+
 /** A counter's newest judged hours with `h` added in its place, consecutive and at most `max`. */
 export function remember(hours: CounterHour[] | undefined, h: CounterHour, max = RULE.stuck + 3): CounterHour[] {
   const prev = (hours ?? []).filter((x) => x.at < h.at), last = prev[prev.length - 1];

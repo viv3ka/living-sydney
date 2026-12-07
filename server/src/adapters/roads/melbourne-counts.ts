@@ -5,7 +5,7 @@ import { fewer, judgeCounter, judgeFeed, quietHours, RULE, shownAs, staleFeed, s
 import { readings } from '../env/_readings.ts';
 import { span } from './melbourne-sensors.ts';
 import { CsvRows, flat, readCsv, yielder } from './_csvrows.ts';
-import { COMING, Unsound, countsTable, feedNote, keep, kept, KIND_LABEL, kindOfDay, meanWords, noCount, quality, remember, tableDays, tableUsual, usualEntity, type Kept } from './_quality.ts';
+import { COMING, emptyAnswer, Unsound, countsTable, feedNote, keep, kept, KIND_LABEL, kindOfDay, meanWords, noCount, quality, remember, tableDays, tableUsual, usualEntity, type Kept } from './_quality.ts';
 
 export { kindOfDay, tableUsual } from './_quality.ts';
 
@@ -483,16 +483,18 @@ export const caseyLastActive = (rows: any[]) => new Map((rows ?? []).map((r) => 
  * under production's heap).
  */
 export async function pollLines(ctx: AdapterContext, now: number, rule: Rule = RULE): Promise<void> {
-  const today = cityDate(now), k = kept(ctx), table = countsTable();
+  const today = cityDate(now), table = countsTable();
+  let k = kept(ctx);
   // the portal answers max() over this dataset once per row, so the newest hour is asked for by order
   // a row dated in the future is none yet: the newest hour asked for is one that has ended
   const top = await ctx.json(q(`${TAC}/records`, { select: 'datetime', where: `datetime <= date'${iso(now - HOUR)}'`, order_by: 'datetime desc', limit: '1' }), { timeoutMs: 30000 });
-  // a body without a list is a failed request; an empty list is the portal's answer, holding nothing: the feed is late
+  // a body without a list is a failed request; an empty list, from a dataset that holds years of hours, is the API failing:
+  // a failed poll, until it has answered empty for ten minutes (`emptyAnswer`)
   if (!Array.isArray(top?.results)) throw new Error('count lines: the API answered with no list');
   const newest = Date.parse(top.results[0]?.datetime);
   if (Number.isFinite(newest)) k.newest = newest + HOUR;
   // the lines come about an hour and a quarter after their hour ends; three hours after it the feed has gone quiet
-  const due = Math.floor((now - 78 * MIN) / HOUR) * HOUR - HOUR, stale = !Number.isFinite(newest) || now - (newest + HOUR) > 3 * HOUR;
+  const due = Math.floor((now - 78 * MIN) / HOUR) * HOUR - HOUR, behind = Number.isFinite(newest) && now - (newest + HOUR) > 3 * HOUR;
   const cold = !k.feed;
   if (!lineDay.places.size) lineDay.places = storedPlaces(ctx);
   if (cold || !lineDay.places.size || (lineDay.day !== today && now >= lineDay.retry)) {
@@ -521,26 +523,39 @@ export async function pollLines(ctx: AdapterContext, now: number, rule: Rule = R
     }
   }
   if (!lineDay.places.size) throw new Error('count lines: the archive placed no line');
-  const at = stale ? due : newest;
-  // the hour judged before, while it was the newest, is judged again, whole, once a newer hour has come: its rows may have
-  // come in after it was last seen (a feed catching up publishes an hour's first rows, then the next hour's). Within a day:
-  // the lines alive are asked for the newest hour, and an hour older, a server or the API away that long, is past closing
-  const again = !stale && k.feed?.was && k.feed.at != null && k.feed.at < at && k.feed.at >= at - DAY ? k.feed.at : undefined;
-  const hourRows = (t: number) => ctx.json(q(`${TAC}/exports/json`, { select: 'countlineid,countlinename,datetime,classcounts_pedestrian,classcounts_cyclist,classcounts_escooter', where: `datetime = date'${iso(t)}'` }), { timeoutMs: 60000 });
-  // the lines alive, asked over the week before; for a feed that was only late, from a day before its newest count too, so
-  // that the lines counting when it went quiet, and still to come, are known however long it was away (forty days at most)
-  const quiet = k.feed?.late && k.feed.reason?.code === 'stale' ? k.feed.reason.since : undefined;
-  const aliveFrom = Math.min(at - 8 * DAY, quiet != null ? Math.max(quiet - DAY, at - 40 * DAY) : Infinity);
-  const [rows, alive, before] = stale ? [[], [], undefined] : await Promise.all([
-    hourRows(at),
-    ctx.json(q(`${TAC}/exports/json`, { select: 'countlineid,max(datetime) as last', where: `datetime >= date'${iso(aliveFrom)}' and datetime < date'${iso(at)}'`, group_by: 'countlineid' }), { timeoutMs: 60000 }),
-    again != null ? hourRows(again) : undefined,
-  ]);
-  // a look again that holds fewer rows than the one before is set aside: nothing is judged from it, and it shows nothing
-  if (again != null) {
-    try { stepLines({ rows: before, alive, places: lineDay.places, table, hour: [again, again + HOUR], k, rule, whole: true }); } catch (e) { if (!(e instanceof Unsound)) throw e; }
+  let list: Entity[] | undefined;
+  if (Number.isFinite(newest) && !behind) {
+    const at = newest;
+    // the hour judged before, while it was the newest, is judged again, whole, once a newer hour has come: its rows may have
+    // come in after it was last seen (a feed catching up publishes an hour's first rows, then the next hour's). Within a day:
+    // the lines alive are asked for the newest hour, and an hour older, a server or the API away that long, is past closing
+    const again = k.feed?.was && k.feed.at != null && k.feed.at < at && k.feed.at >= at - DAY ? k.feed.at : undefined;
+    const hourRows = (t: number) => ctx.json(q(`${TAC}/exports/json`, { select: 'countlineid,countlinename,datetime,classcounts_pedestrian,classcounts_cyclist,classcounts_escooter', where: `datetime = date'${iso(t)}'` }), { timeoutMs: 60000 });
+    // the lines alive, asked over the week before; for a feed that was only late, from a day before its newest count too, so
+    // that the lines counting when it went quiet, and still to come, are known however long it was away (forty days at most)
+    const quiet = k.feed?.late && k.feed.reason?.code === 'stale' ? k.feed.reason.since : undefined;
+    const aliveFrom = Math.min(at - 8 * DAY, quiet != null ? Math.max(quiet - DAY, at - 40 * DAY) : Infinity);
+    const [rows, alive, before] = await Promise.all([
+      hourRows(at),
+      ctx.json(q(`${TAC}/exports/json`, { select: 'countlineid,max(datetime) as last', where: `datetime >= date'${iso(aliveFrom)}' and datetime < date'${iso(at)}'`, group_by: 'countlineid' }), { timeoutMs: 60000 }),
+      again != null ? hourRows(again) : undefined,
+    ]);
+    if (!Array.isArray(rows) || !Array.isArray(alive)) throw new Error('count lines: the API answered with no list');
+    // the hour the API has just named its newest, answered with no rows, is taken as the API answering empty
+    if (rows.length) {
+      // a look again that holds fewer rows than the one before is set aside: nothing is judged from it, and it shows nothing
+      if (again != null) {
+        try { stepLines({ rows: before, alive, places: lineDay.places, table, hour: [again, again + HOUR], k, rule, whole: true }); } catch (e) { if (!(e instanceof Unsound)) throw e; }
+      }
+      list = judgeLines({ rows, alive, places: lineDay.places, table, hour: [at, at + HOUR], now, k, rule });
+      delete k.empty;
+    }
   }
-  const list = judgeLines({ rows, alive, places: lineDay.places, table, hour: [at, at + HOUR], now, k, rule, stale: stale ? (Number.isFinite(newest) ? newest + HOUR : k.newest ?? null) : undefined });
+  if (!list) {
+    // nothing new: the newest hour three hours old, or the API answering empty for ten minutes (until then the poll fails here)
+    if (behind) delete k.empty; else k = emptyAnswer(ctx, now, Number.isFinite(newest) ? "count lines: the newest hour's rows" : 'count lines: the newest hour');
+    list = judgeLines({ rows: [], alive: [], places: lineDay.places, table, hour: [due, due + HOUR], now, k, rule, stale: (behind ? newest + HOUR : k.newest) ?? null });
+  }
   ctx.note?.(feedNote(k.feed, now, LINES));
   keep(ctx, k);
   ctx.setEntities(list);
@@ -564,26 +579,16 @@ export default defineAdapter([
      */
     id: 'casey-pedestrian-hourly', intervalMs: 15 * MIN, staleAfterMs: 4 * HOUR,
     async poll(ctx) {
-      const now = Date.now(), k = kept(ctx), from = Math.floor((now - 2 * DAY) / HOUR) * HOUR, today = cityDate(now);
+      const now = Date.now(), from = Math.floor((now - 2 * DAY) / HOUR) * HOUR, today = cityDate(now), due = Math.floor(now / HOUR) * HOUR - 2 * HOUR;
+      let k = kept(ctx);
       const rows: any[] = await ctx.json(q(`${CASEY}/exports/json`, {
         select: 'date,dev_site,devicename,location_desc,dev_netid,dev_label,val_calibrated,loc_lat,loc_lng', where: `${streets} and date >= date'${iso(from)}'`,
       }), { timeoutMs: 30000 });
-      // a body that is not a list is a failed request; an empty list is the portal's answer: nothing in the hours asked for,
-      // every channel the counts table knows shown as its usual
+      // a body that is not a list is a failed request; an empty list, from a portal that keeps every channel's last four months,
+      // is the portal failing: a failed poll, until it has answered empty for ten minutes (`emptyAnswer`)
       if (!Array.isArray(rows)) throw new Error("Casey's counters: the portal answered with no list");
       // a row dated in the future is none yet
       for (let i = rows.length - 1; i >= 0; i--) if (!(Date.parse(rows[i].date) <= now)) rows.splice(i, 1);
-      const active = rows.filter((r) => r.dev_label === 'Active').map((r) => Date.parse(r.date)).filter(Number.isFinite);
-      // the channels come an hour or two after their hour; the newest hour any Active channel has sent is the one judged
-      const newest = active.length ? Math.max(...active) : NaN, due = Math.floor(now / HOUR) * HOUR - 2 * HOUR;
-      const stale = !Number.isFinite(newest) || now - (newest + HOUR) > 4 * HOUR, hour = stale ? due : newest;
-      if (Number.isFinite(newest)) k.newest = newest + HOUR;
-      if (!stale && caseyBase.hour !== hour) {
-        const base = await ctx.json(q(`${CASEY}/exports/json`, {
-          select: 'dev_netid,avg(val_calibrated) as n,count(*) as days', where: `dev_label = 'Active' and ${streets} and (${weeksBefore(hour)})`, group_by: 'dev_netid',
-        }), { timeoutMs: 30000 });
-        caseyBase = { hour, usual: caseyUsual(base) };
-      }
       if (caseyLast.day !== today) {
         try {
           const last = await ctx.json(q(`${CASEY}/exports/json`, { select: 'dev_netid,max(date) as last', where: `dev_label = 'Active' and ${streets}`, group_by: 'dev_netid' }), { timeoutMs: 30000 });
@@ -591,21 +596,42 @@ export default defineAdapter([
           if (Array.isArray(last) && last.length) caseyLast = { day: today, last: caseyLastActive(last) };
         } catch { /* without it a channel silent for days says "since at least" the hours asked for */ }
       }
-      // the portal answering empty to a server that has never seen a count: when its newest Active row came, from the channels'
-      if (k.newest == null && caseyLast.last.size) k.newest = Math.max(...caseyLast.last.values()) + HOUR;
-      // the hour judged before, judged again whole once a newer one has come (the portal's rows are all in hand), where it lies
-      // in the hours asked for: one older, a server or the portal away two days, has no rows here to judge
-      if (!stale && k.feed?.was && k.feed.at != null && k.feed.at < hour && k.feed.at >= from) {
-        const again = k.feed.at;
-        // one that holds fewer rows than the look before is set aside: nothing is judged from it, and it shows nothing
-        try {
-          judgeCasey({ rows: rows.filter((r) => Date.parse(r.date) <= again), usual: caseyBase.usual, usualHour: caseyBase.hour, hour: again, from, now, k, table: countsTable(), lastActive: caseyLast.last, whole: true });
-        } catch (e) { if (!(e instanceof Unsound)) throw e; }
+      let list: Entity[];
+      if (!rows.length) {
+        // nothing in two days: the portal answering empty for ten minutes (until then the poll fails here)
+        k = emptyAnswer(ctx, now, "Casey's counters: the two days asked for");
+        // a server that has never seen a count: when the newest Active row came, from the channels'
+        if (k.newest == null && caseyLast.last.size) k.newest = Math.max(...caseyLast.last.values()) + HOUR;
+        list = judgeCasey({ rows: [], usual: caseyBase.usual, usualHour: caseyBase.hour, hour: due, from, now, k, table: countsTable(), lastActive: caseyLast.last, stale: k.newest ?? null });
+      } else {
+        delete k.empty;
+        const active = rows.filter((r) => r.dev_label === 'Active').map((r) => Date.parse(r.date)).filter(Number.isFinite);
+        // the channels come an hour or two after their hour; the newest hour any Active channel has sent is the one judged
+        const newest = active.length ? Math.max(...active) : NaN;
+        const stale = !Number.isFinite(newest) || now - (newest + HOUR) > 4 * HOUR, hour = stale ? due : newest;
+        if (Number.isFinite(newest)) k.newest = newest + HOUR;
+        if (!stale && caseyBase.hour !== hour) {
+          const base = await ctx.json(q(`${CASEY}/exports/json`, {
+            select: 'dev_netid,avg(val_calibrated) as n,count(*) as days', where: `dev_label = 'Active' and ${streets} and (${weeksBefore(hour)})`, group_by: 'dev_netid',
+          }), { timeoutMs: 30000 });
+          caseyBase = { hour, usual: caseyUsual(base) };
+        }
+        // a server that has never seen a count, the portal holding none marked Active: when the newest came, from the channels'
+        if (k.newest == null && caseyLast.last.size) k.newest = Math.max(...caseyLast.last.values()) + HOUR;
+        // the hour judged before, judged again whole once a newer one has come (the portal's rows are all in hand), where it lies
+        // in the hours asked for: one older, a server or the portal away two days, has no rows here to judge
+        if (!stale && k.feed?.was && k.feed.at != null && k.feed.at < hour && k.feed.at >= from) {
+          const again = k.feed.at;
+          // one that holds fewer rows than the look before is set aside: nothing is judged from it, and it shows nothing
+          try {
+            judgeCasey({ rows: rows.filter((r) => Date.parse(r.date) <= again), usual: caseyBase.usual, usualHour: caseyBase.hour, hour: again, from, now, k, table: countsTable(), lastActive: caseyLast.last, whole: true });
+          } catch (e) { if (!(e instanceof Unsound)) throw e; }
+        }
+        list = judgeCasey({
+          rows: stale ? rows.filter((r) => Date.parse(r.date) <= hour) : rows, usual: caseyBase.usual, usualHour: caseyBase.hour, hour, from, now, k, table: countsTable(), lastActive: caseyLast.last,
+          ...(stale ? { stale: Number.isFinite(newest) ? newest + HOUR : k.newest ?? null } : {}),
+        });
       }
-      const list = judgeCasey({
-        rows: stale ? rows.filter((r) => Date.parse(r.date) <= hour) : rows, usual: caseyBase.usual, usualHour: caseyBase.hour, hour, from, now, k, table: countsTable(), lastActive: caseyLast.last,
-        ...(stale ? { stale: Number.isFinite(newest) ? newest + HOUR : k.newest ?? null } : {}),
-      });
       ctx.note?.(feedNote(k.feed, now, CASEY_FEED));
       keep(ctx, k);
       ctx.setEntities(list);

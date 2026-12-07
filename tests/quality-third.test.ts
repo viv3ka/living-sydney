@@ -57,21 +57,25 @@ function pedestrianTable(o: { stop?: number; back?: number; lost?: boolean; lag?
   return { json, asked };
 }
 /** The pedestrian adapter, fresh, polled at each of `times` on `table` with one store; what the store and the entities said
- *  after each. */
+ *  after each. A poll that fails on an empty answer keeps the list and the words a visitor had, as the runtime does, and
+ *  `failed` says so; any other failure throws. */
 async function pollPedestrians(table: ReturnType<typeof pedestrianTable>, times: number[], store = new Map<string, unknown>()) {
   vi.resetModules();
   vi.useFakeTimers({ toFake: ['Date'] });
   const ped = ((await import('../server/src/adapters/roads/melbourne-sensors.ts')).default as any[]).find((x) => x.id === 'com-pedestrian-past-hour');
-  const seen: { at: number; feed?: Standing; observed: number; shown: number; down: number; note?: string; asked: string[] }[] = [];
+  const seen: { at: number; feed?: Standing; observed: number; shown: number; down: number; note?: string; asked: string[]; failed?: string }[] = [];
+  let list: Entity[] = [], note: string | undefined;
   for (const t of times) {
     vi.setSystemTime(t);
-    let list: Entity[] = [], note: string | undefined;
     const n = table.asked.length;
-    await ped.poll({ json: table.json(t), setEntities: (l: Entity[]) => { list = l; }, log: () => {}, note: (x?: string) => { note = x; },
-      cacheGet: (k: string) => store.get(k), cacheSet: (k: string, v: unknown) => store.set(k, JSON.parse(JSON.stringify(v))) });
-    const k = store.get('quality') as Kept;
+    let failed: string | undefined;
+    try {
+      await ped.poll({ json: table.json(t), setEntities: (l: Entity[]) => { list = l; }, log: () => {}, note: (x?: string) => { note = x; },
+        cacheGet: (k: string) => store.get(k), cacheSet: (k: string, v: unknown) => store.set(k, JSON.parse(JSON.stringify(v))) });
+    } catch (e) { failed = (e as Error).message; if (!/answered empty/.test(failed)) throw e; }
+    const k = (store.get('quality') ?? { counters: {} }) as Kept;
     seen.push({ at: t, feed: k.feed, observed: list.filter((e) => e.basis === 'observed').length, shown: list.length, note, asked: table.asked.slice(n),
-      down: Object.values(k.counters).filter((c) => c.st && c.st.state !== 'counted').length });
+      down: Object.values(k.counters).filter((c) => c.st && c.st.state !== 'counted').length, ...(failed ? { failed } : {}) });
   }
   vi.useRealTimers();
   return seen;
@@ -240,16 +244,22 @@ describe('III.3. a feed that was only late is back only when the counters it had
     const ids = Object.keys(fx('com-pedestrian-silent-56.json').sensors).sort((a, b) => +a - +b);
     const refill = july(11, 14, 0), back = (k: number) => refill + k * 10 * MIN;
     const table = pedestrianTable({ empty: (now) => now >= july(11, 13, 0) && now < refill, present: (id, now) => now < july(11, 13, 0) || ids.indexOf(id) < (now >= back(3) ? ids.length : now >= back(2) ? 20 : now >= back(1) ? 5 : 0) });
-    const seen = await pollPedestrians(table, [july(11, 12), july(11, 13, 20), back(1), back(2), back(3)]);
+    const seen = await pollPedestrians(table, [july(11, 12), july(11, 13, 20), july(11, 13, 25), july(11, 13, 30), back(1), back(2), back(3)]);
     expect(seen[0].feed).toMatchObject({ state: 'counted' });
-    expect(seen[1].feed).toMatchObject({ state: 'missing', late: true });
+    // drained: failed polls for ten minutes, the list as it was (the fourth review of 8 December, finding 2); then late
+    for (const s of [seen[1], seen[2]]) {
+      expect(s.failed).toMatch(/answered empty/);
+      expect(s.feed).toMatchObject({ state: 'counted' });
+      expect(s.observed).toBe(seen[0].observed);
+    }
+    expect(seen[3].feed).toMatchObject({ state: 'missing', late: true });
     // five counters back: too few to tell; twenty of 99: those not back may still come
-    for (const s of [seen[2], seen[3]]) {
+    for (const s of [seen[4], seen[5]]) {
       expect(s.feed, new Date(s.at).toISOString()).toMatchObject({ state: 'missing', late: true });
       expect(s.observed).toBe(0);
     }
-    expect(seen[4].feed).toMatchObject({ state: 'counted' });
-    expect(seen[4].observed).toBeGreaterThan(90);
+    expect(seen[6].feed).toMatchObject({ state: 'counted' });
+    expect(seen[6].observed).toBeGreaterThan(90);
   });
 });
 
@@ -304,7 +314,10 @@ describe('III.5. the lower findings', () => {
     const now = Date.parse('2026-12-07T10:12:00Z'), store = new Map<string, unknown>();
     const c = linesApi({ rowsAt: () => [], newest: now, alive: [], store });
     const json = c.ctx.json; c.ctx.json = async (url: string) => (decodeURIComponent(url).includes('order_by=datetime') ? { results: [] } : json(url));
-    await pollLines(c.ctx, now);
+    // a failed poll, the API answering empty, until it has done so for ten minutes
+    await expect(pollLines(c.ctx, now)).rejects.toThrow(/answered empty/);
+    expect(c.seen.set).toHaveLength(0);
+    await pollLines(c.ctx, now + 10 * MIN);
     // the archive fixture's newest hour starts at 1 am on 7 December (+11:00)
     const since = Date.parse('2026-12-07T02:00:00+11:00');
     expect((store.get('quality') as Kept).feed).toMatchObject({ state: 'missing', late: true, reason: { code: 'stale', since } });
@@ -317,7 +330,10 @@ describe('III.5. the lower findings', () => {
     let last: unknown = [];
     const store = new Map<string, unknown>(), a = await caseyAdapter(store, () => [], () => last);
     const now = newest + 3 * DAY;
-    await a.poll(now);
+    // a failed poll, the portal answering empty, until it has done so for ten minutes
+    await expect(a.poll(now)).rejects.toThrow(/answered empty/);
+    expect(a.out.list).toHaveLength(0);
+    await a.poll(now + 10 * MIN);
     expect((store.get('quality') as Kept).feed).toMatchObject({ state: 'missing', late: true, reason: { code: 'stale' } });
     expect((store.get('quality') as Kept).feed!.reason).toEqual({ code: 'stale' });
     // asked again at the next poll, and answered
