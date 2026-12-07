@@ -96,7 +96,9 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
     sites, _ = Cn.load(city); sites = Cn.match(inp.net, sites, E.grid, graphs={m: inp.graph(m) for m in modes})
     tag = ('box-' if box_only else '') + inp.net.version
     wd = N.work_dir(city)
-    rep = {'city': city, 'version': inp.net.version, 'bake': inp.net.bake, 'box': box, 'components': [c.describe() | {'load': {k: infos[c.key].get(k) for k in ('origins', 'trips', 'lost', 'meanKm', 'medianM', 'pairs')}} for c in comps],
+    gaps = {'bake': int(inp.net.pushed.sum()), 'model': int(A.push_gaps(inp.net).sum())}     # where riders walk their bicycles
+    N.log(f'{city}: riders walk their bicycles on {gaps["bake"]:,} links the bake marks and {gaps["model"]:,} more the model finds')
+    rep = {'city': city, 'version': inp.net.version, 'bake': inp.net.bake, 'box': box, 'pushGaps': gaps, 'components': [c.describe() | {'load': {k: infos[c.key].get(k) for k in ('origins', 'trips', 'lost', 'meanKm', 'medianM', 'pairs')}} for c in comps],
            'calibration': calib, 'modes': {}}
     fits = {}
     for mode in modes:

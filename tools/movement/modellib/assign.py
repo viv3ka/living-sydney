@@ -122,7 +122,12 @@ def push_gaps(net):
     footway and path, none open to riding, and a ride from North Sydney to Wynyard went 37 km round by the Gladesville
     Bridge rather than 3.5 km over the harbour. Sydney's network has 6,910 riding dead ends where walking goes on,
     Melbourne's 8,462. A rider crosses such a gap at walking pace; a longer footway stays closed. The riders on these links
-    are not written into `r` (the bake does not open them to riding), only counted on the riding links either side."""
+    are not written into `r` (the bake does not open them to riding), only counted on the riding links either side.
+
+Decision (b) of 8 December: the bake now opens these links to riding itself and marks them with bit 7 of byte 1 (N.PUSHED,
+"riders walk their bicycles here"; the rule as given to N is in the hand-over). A marked link has the RIDE bit, so this
+rule no longer finds it, and riders' weeks are written on it; `Graph` costs it as a gap. This rule stays for the gaps the
+bake leaves out."""
     n = len(net.nkey); r = np.nonzero(net.ride)[0]
     riding = np.zeros(n, bool); riding[net.a[r]] = True; riding[net.b[r]] = True
     w = np.nonzero(net.walk & ~net.ride & (net.length <= PUSH_M))[0]
@@ -164,7 +169,7 @@ class Graph:
         if mode == 'walk':
             use = net.walk; fw, bw = walk_costs(net, how); back = use
         else:
-            fw, bw = ride_costs(net); gap = push_gaps(net)
+            fw, bw = ride_costs(net); gap = push_gaps(net) | net.pushed      # the bake's marked gaps, and any it left out
             fw[gap] = bw[gap] = net.length[gap].astype(np.float64) * PUSH
             use = net.ride | gap; back = (net.ride & ~net.oneway) | gap
         i = np.nonzero(use)[0]; j = np.nonzero(back)[0]

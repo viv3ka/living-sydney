@@ -24,7 +24,9 @@ import ptile  # noqa: E402
 
 KINDS = ptile.KINDS
 K = {k: i for i, k in enumerate(KINDS) if k}
-WALK, RIDE, ONEWAY, LIT, SEALED, BRIDGE, TUNNEL = (1 << i for i in range(7))
+WALK, RIDE, ONEWAY, LIT, SEALED, BRIDGE, TUNNEL, PUSHED = (1 << i for i in range(8))
+# PUSHED: "riders walk their bicycles here", set by the bake (with RIDE) on the walk-only links of the push-gap rule
+# (assign.push_gaps; decision (b) of 8 December)
 
 
 def log(*a): print(f'[model {time.strftime("%H:%M:%S")}]', *a, file=sys.stderr, flush=True)
@@ -111,6 +113,8 @@ class Net:
     def oneway(self): return (self.d[:, 1] & ONEWAY) > 0
     @property
     def tunnel(self): return (self.d[:, 1] & TUNNEL) > 0
+    @property
+    def pushed(self): return (self.d[:, 1] & PUSHED) > 0
 
     def kinds(self, *names): return np.isin(self.d[:, 0], [K[n] for n in names])
 
