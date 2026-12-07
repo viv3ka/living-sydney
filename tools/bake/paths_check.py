@@ -23,13 +23,13 @@ ROUTES = {
         ('ride', 'across the Harbour Bridge on its western cycleway', (-33.85905, 151.20600), (-33.84530, 151.21140), (-33.85060, 151.21060)),
     ],
     'melbourne': [
-        ('walk', 'Flinders Street Station to the MCG over William Barak Bridge', (-37.81810, 144.96710), (-37.81960, 144.98330), None),
+        ('walk', 'Flinders Street Station to the MCG over William Barak Bridge', (-37.81782, 144.96702), (-37.81880, 144.98270), (-37.81845, 144.97820)),
     ],
 }
 THROUGH = {   # a route's `through` point must be on the way of this name (OpenStreetMap) or within 6 m of it (the network)
     'across the Harbour Bridge on its eastern walkway': 142518149,
     'across the Harbour Bridge on its western cycleway': 142518156,
-    'Flinders Street Station to the MCG over William Barak Bridge': None,
+    'Flinders Street Station to the MCG over William Barak Bridge': 8038239,
 }
 SNAP = 60.0   # metres: a route starts and ends at the nearest node that its mode may use within this
 
