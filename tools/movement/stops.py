@@ -637,8 +637,9 @@ def assign_view(c, kind: str) -> str:
     if kind == 'BOAM':
         lo, hi = band_sql('OCCUPANCY_RANGE')
         # replacement buses: "Additional services for replacement buses may appear and OCCUPANCY_RANGE value should be
-        # ignored" (BOAM documentation v2.0); they run under rail-replacement route names
-        sel = f"""select SERVICE_DATE sday, TRIP_ID trip, try_cast(TRANSIT_STOP_SEQUENCE as int) seq, TRANSIT_STOP stop,
+        # ignored" (BOAM documentation v2.0); they run under rail-replacement route names. A TRIP_ID can carry two buses, each
+        # with its own TRIP_CODE (its start time and the id), and now and then two depots: the three together are one bus's run
+        sel = f"""select SERVICE_DATE sday, TRIP_ID || '|' || TRIP_CODE || '|' || coalesce(DEPOT, '') trip, try_cast(TRANSIT_STOP_SEQUENCE as int) seq, TRANSIT_STOP stop,
                  regexp_replace(TRANSIT_STOP_DESCRIPTION, '^\\d+ - ', '') name, try_cast(LATITUDE as double) lat,
                  try_cast(LONGITUDE as double) lon, try_cast(split_part(coalesce(ACTUAL_ARRIVE_TIME, SCHD_ARRIVE_TIME), ':', 1) as int) % 24 shr,
                  {lo} lo, {hi} hi, try_cast(SEATED_CAPACITY as double) seats, try_cast(TOTAL_CAPACITY as double) cap, ROUTE line
@@ -677,8 +678,9 @@ def assign_view(c, kind: str) -> str:
         with y as (
           select *, (lo + hi) / 2 m, lead(lo) over w lo2, lead(hi) over w hi2, lead((lo + hi) / 2) over w m2,
                  row_number() over w k, count(*) over (partition by sday, trip) n
-          from {kind.lower()}_raw where lo is not null and hi is not null and seq is not null and shr is not null
-          window w as (partition by sday, trip order by seq))
+          from {kind.lower()}_raw where trip is not null and lo is not null and hi is not null and seq is not null and shr is not null
+          -- the few calls a trip still lists twice under one sequence number are put in a fixed order, so a rerun gives the same
+          window w as (partition by sday, trip order by seq, shr, stop, lo, hi))
         select *, k = n last, k = 1 first,
           case when n = 1 then 0 when k = n then m when k = 1 then 0 else greatest(0, m - m2) end fall,
           case when n = 1 then 0 when k = n then 0 when k = 1 then m2 else greatest(0, m2 - m) end rise,
@@ -740,7 +742,11 @@ def assign_reduce(kind: str, mode: str) -> dict:
     c.sql("set threads to 8")
     t = assign_view(c, kind)
     # the stops: the most common name and place each TSN has in the week
-    stops = c.sql(f"""select stop, mode(name) name, avg(lat) lat, avg(lon) lon, count(*) visits from {t} group by stop order by stop""").fetchall()
+    # the commonest name (ties to the first in order) and the median place, which unlike a mean is the same on every run
+    stops = c.sql(f"""with nm as (select stop, name, count(*) n from {t} group by all),
+                          pick as (select stop, name from nm qualify row_number() over (partition by stop order by n desc, name) = 1)
+                       select stop, any_value(pick.name) name, median(lat) lat, median(lon) lon, count(*) visits
+                       from {t} join pick using (stop) group by stop order by stop""").fetchall()
     index = {s[0]: i for i, s in enumerate(stops)}
     agg = c.sql(f"""select sday, shr, stop, count(*) services, sum(fall), sum(rise), sum(exch), sum(alo), sum(ahi), sum(blo), sum(bhi), sum(m)
                     from {t} group by all""").fetchnumpy()
@@ -781,11 +787,11 @@ def assign_reduce(kind: str, mode: str) -> dict:
     fit = {'days': days, 'beta': beta.round(3).tolist(), 'tapOn': on.tolist(), 'tapOff': off.tolist(),
            'board': (rise + beta * exch).round(0).tolist(), 'alight': (fall + beta * exch).round(0).tolist(),
            'fallOnly': fall.round(0).tolist(), 'riseOnly': rise.round(0).tolist()}
+    fit['over'] = int(((rise > on) & (on > 0)).sum())    # day-hours where the rises alone pass the tap-ons
+    fit['short'] = int(((beta >= 1) & (rise + exch < on)).sum())   # day-hours where every exchange still falls short
     dump_json(os.path.join(work_dir('sydney'), f'{kind.lower()}.json'),
               {'stops': [{'tsn': s[0], 'name': s[1], 'lat': s[2], 'lon': s[3], 'visits': s[4]} for s in stops], 'fit': fit,
                'lines': lines, 'stopLines': stop_lines})
-    fit['over'] = int(((rise > on) & (on > 0)).sum())    # day-hours where the rises alone pass the tap-ons
-    fit['short'] = int(((beta >= 1) & (rise + exch < on)).sum())   # day-hours where every exchange still falls short
     tot = lambda a: float(np.nansum(a))
     log(f'  {kind}: {n} stops; week boardings {tot(fit["board"]):.0f} against tap-ons {tot(on):.0f}; '
         f'alightings {tot(fit["alight"]):.0f} against tap-offs {tot(off):.0f}; falls alone {tot(fall):.0f}; '
