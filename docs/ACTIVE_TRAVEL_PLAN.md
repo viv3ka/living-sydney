@@ -40,6 +40,11 @@ counts in either city are, for now, not usable live, and the present hour in Mel
 counters alone. Its measured scooter share is 3.8% of riders across the lines, but half of all scooters pass seven
 lines beside the Yarra, and the middle line's share is 1.3%.
 
+C then made the adapter hold the count lines back: while the newest hour holds under 30% of its usual, summed over
+the lines, it shows nothing and says why in the Sources panel, and it returns by itself when the feed does. Over the
+year before the fall that rule would have held back 7 of 8,810 ordinary hours. C is merged here (`1985b34`; on the
+merged branch 267 tests pass for Sydney and 291 for Melbourne, and both tables validate).
+
 ## What the cities show of people today
 
 | | Sydney | Melbourne |
