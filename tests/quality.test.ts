@@ -212,13 +212,12 @@ describe.runIf(MEL)('the count lines after 33 hours without a row, February 2026
     const first = s.find(([, x]) => x.state !== 'counted')!;
     expect(first).toEqual([gapFrom + H, expect.objectContaining({ state: 'missing', since: gapFrom, reason: { code: 'stale', since: gapFrom } })]);
   });
-  it('counts again on the third whole hour after, and not on the first two', () => {
+  it('counts again on the first whole hour after, the feed having been only late (review of 8 December, finding 6)', () => {
     const back = (g.hours as unknown[]).findIndex((h, i) => h && from + i * H > gapFrom);
     const t = from + back * H;
-    expect(s.find(([u]) => u === t)![1]).toMatchObject({ state: 'missing', run: 1 });
-    expect(s.find(([u]) => u === t + H)![1]).toMatchObject({ state: 'missing', run: 2 });
-    expect(s.find(([u]) => u === t + 2 * H)![1]).toMatchObject({ state: 'counted' });
-    expect(t + 2 * H).toBe(Date.parse('2026-02-23T10:00:00+11:00'));
+    expect(s.find(([u]) => u === t - H)![1]).toMatchObject({ state: 'missing', late: true });
+    expect(s.find(([u]) => u === t)![1]).toMatchObject({ state: 'counted', run: 0 });
+    expect(t).toBe(Date.parse('2026-02-23T08:00:00+11:00'));
   });
 });
 

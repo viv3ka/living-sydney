@@ -435,7 +435,9 @@ export async function pollLines(ctx: AdapterContext, now: number): Promise<void>
   const today = cityDate(now), k = kept(ctx), table = countsTable();
   // the portal answers max() over this dataset once per row, so the newest hour is asked for by order
   const top = await ctx.json(q(`${TAC}/records`, { select: 'datetime', order_by: 'datetime desc', limit: '1' }), { timeoutMs: 30000 });
-  const newest = Date.parse(top?.results?.[0]?.datetime);
+  // an empty reply says nothing of the lines: a failed request, not a feed gone quiet
+  if (!top?.results?.length) throw new Error('count lines: the API answered with no row');
+  const newest = Date.parse(top.results[0].datetime);
   // the lines come about an hour and a quarter after their hour ends; three hours after it the feed has gone quiet
   const due = Math.floor((now - 78 * MIN) / HOUR) * HOUR - HOUR, stale = !Number.isFinite(newest) || now - (newest + HOUR) > 3 * HOUR;
   const cold = !k.feed;
@@ -480,6 +482,7 @@ export default defineAdapter([
       const rows: any[] = await ctx.json(q(`${CASEY}/exports/json`, {
         select: 'date,dev_site,devicename,location_desc,dev_netid,dev_label,val_calibrated,loc_lat,loc_lng', where: `${streets} and date >= date'${iso(from)}'`,
       }), { timeoutMs: 30000 });
+      if (!Array.isArray(rows) || !rows.length) throw new Error("Casey's counters: the portal answered with no row");
       const active = rows.filter((r) => r.dev_label === 'Active').map((r) => Date.parse(r.date)).filter(Number.isFinite);
       // the channels come an hour or two after their hour; the newest hour any Active channel has sent is the one judged
       const newest = active.length ? Math.max(...active) : NaN, due = Math.floor(now / HOUR) * HOUR - 2 * HOUR;

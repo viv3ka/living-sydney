@@ -195,6 +195,8 @@ export default defineAdapter([
     async poll(ctx) {
       const now = Date.now(), today = cityDate(now), k = kept(ctx);
       const alive: any[] = await ctx.json(ods(PED, { select: 'location_id,max(sensing_datetime) as last', group_by: 'location_id' }), { timeoutMs: 30000 });
+      // an empty reply says nothing of the counters: a failed request, not a table gone quiet
+      if (!Array.isArray(alive) || !alive.length) throw new Error('pedestrian counts: the table answered with no counter');
       const newest = Math.max(0, ...alive.map((r) => Date.parse(r.last)).filter(Number.isFinite));
       // the table runs about three quarters of an hour behind; two hours behind, it has gone quiet, and every counter is missing
       const stale = !newest || now - newest > 2 * HOUR;

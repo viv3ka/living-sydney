@@ -184,3 +184,51 @@ describe.runIf(MEL)('2. late rows, in each adapter', () => {
     expect(k.counters[id].st!.state).toBe('counted');
   });
 });
+
+describe('6. a feed that was only late', () => {
+  const T0 = Date.parse('2026-12-07T00:00:00Z');
+  const ok = (at: number): Verdict => ({ at, says: 'qualifies' });
+  const low = (at: number): Verdict => ({ at, says: 'fails', state: 'impaired', since: at, reason: { code: 'low', at, share: 0.05 } });
+  const stale = (at: number, since: number): Verdict => ({ at, says: 'fails', state: 'missing', since, reason: { code: 'stale', since } });
+  it('steps up at its first whole hour', () => {
+    const down = replay([ok(T0), stale(T0 + 2 * H, T0 + H), stale(T0 + 3 * H, T0 + H)])!;
+    expect(down).toMatchObject({ state: 'missing', since: T0 + H, late: true });
+    expect(step(down, ok(T0 + 4 * H))).toMatchObject({ state: 'counted', run: 0 });
+    expect(step(down, ok(T0 + 4 * H)).late).toBeUndefined();
+    // an hour that falls short does not end its lateness, nor step it up
+    expect(step(step(down, { at: T0 + 4 * H, says: 'short' }), ok(T0 + 5 * H)).state).toBe('counted');
+  });
+  it('keeps the run of three for counts that were wrong, before or after it went quiet', () => {
+    const wrong = replay([ok(T0), low(T0 + H), stale(T0 + 3 * H, T0 + 2 * H)])!;
+    expect(wrong).toMatchObject({ state: 'missing', since: T0 + H });
+    expect(wrong.late).toBeUndefined();
+    expect(replay([ok(T0 + 4 * H), ok(T0 + 5 * H)], wrong)!.state).toBe('missing');
+    expect(replay([ok(T0 + 4 * H), ok(T0 + 5 * H), ok(T0 + 6 * H)], wrong)!.state).toBe('counted');
+    const thenWrong = replay([ok(T0), stale(T0 + 2 * H, T0 + H), low(T0 + 3 * H)])!;
+    expect(thenWrong.late).toBeUndefined();
+    expect(step(thenWrong, ok(T0 + 4 * H)).state).toBe('impaired');
+  });
+});
+
+describe.runIf(MEL)('6. a late feed, through the adapters', () => {
+  if (!MEL) return;   // a skipped suite's body still runs; Melbourne's lines and counters are off Sydney's map
+  it('count lines: three hours behind, every line shows its usual; at the first whole hour after, every line counts again (from the API)', async () => {
+    const at = Date.parse('2026-11-16T08:00:00Z'), store = new Map<string, unknown>([['quality', { feed: { state: 'counted', run: 0, at: at - 5 * H }, counters: {} }]]);
+    const a = linesCtx({ newest: '2026-11-16T04:00:00+00:00', store });
+    await pollLines(a.ctx, at + H + 72 * 60e3);
+    expect((store.get('quality') as Kept).feed).toMatchObject({ state: 'missing', since: at - 3 * H, late: true });
+    expect(a.seen.set[0].every((e) => e.basis === 'estimated')).toBe(true);
+    const b = linesCtx({ rows: fx('com-transport-activity-counts-before.json'), newest: '2026-11-16T08:00:00+00:00', store });
+    await pollLines(b.ctx, at + H + 87 * 60e3);
+    expect((store.get('quality') as Kept).feed).toMatchObject({ state: 'counted', at });
+    expect(b.seen.set[0].filter((e) => e.basis === 'observed')).toHaveLength(8);
+    expect(b.seen.notes).toEqual([undefined]);
+  });
+  it('an empty reply fails the poll and leaves the standings as they were', async () => {
+    const store = new Map<string, unknown>([['quality', { feed: { state: 'counted', run: 0, at: 0 }, counters: {} }]]);
+    const a = linesCtx({ store });
+    a.ctx.json = async () => ({ results: [] });
+    await expect(pollLines(a.ctx, Date.parse('2026-12-07T10:12:00Z'))).rejects.toThrow(/no row/);
+    expect(store.get('quality')).toEqual({ feed: { state: 'counted', run: 0, at: 0 }, counters: {} });
+  });
+});

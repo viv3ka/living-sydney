@@ -84,13 +84,13 @@ check(first?.at === FALL && first.since === FALL, `October to December 2026: the
 check(oct.feed.filter((h) => h.at >= FALL).every((h) => h.state !== 'counted' && h.since === FALL), `and has not stepped up since, to ${day(oct.feed[oct.feed.length - 1].at)}; it is ${oct.feed[oct.feed.length - 1].state} since ${day(FALL)}`);
 check(oct.feed.filter((h) => h.at < FALL).every((h) => h.state === 'counted'), 'and before the fall it never stepped down');
 
-// the 33 hours of February with no row from any line, and the recovery after them
+// the 33 hours of February with no row from any line, and the first whole hour after them
 const gapFrom = Date.parse('2026-02-21T23:00:00+11:00'), gapTo = gapFrom + 33 * HOUR;
 const feb = run(Date.parse('2026-02-20T00:00:00+11:00'), Date.parse('2026-02-25T00:00:00+11:00'));
 const down = feb.feed.find((h) => h.state !== 'counted'), up = feb.feed.find((h) => h.at > (down?.at ?? Infinity) && h.state === 'counted');
 const after = feb.feed.filter((h) => h.at >= gapTo && h.share != null);
 check(down?.at === gapFrom + HOUR && down.since === gapFrom && down.state === 'missing', `February 2026: the feed is missing at the second hour with no row, as the poll would find it, since the first, ${down?.since != null ? day(down.since) : 'never'}`);
-check(!!up && up.at === after[2]?.at && after.slice(0, 3).every((h) => h.share! >= 0.4), `and counted again on the third whole hour after, ${up ? day(up.at) : 'never'}, not before (${after.slice(0, 3).map((h) => h.share!.toFixed(2)).join(', ')})`);
+check(!!up && up.at === after[0]?.at && after[0].share! >= 0.4, `and, having been only late, counted again on the first whole hour after, ${up ? day(up.at) : 'never'} (${after.slice(0, 3).map((h) => h.share!.toFixed(2)).join(', ')})`);
 console.log(`the Sources panel after the newest hour: "${standingWords(oct.k.feed, ts[ts.length - 1] + 2 * HOUR)}"`);
 const lines = Object.values(oct.k.counters).map((c) => c.st?.state ?? 'counted');
 console.log(`the lines then: ${lines.filter((s) => s === 'counted').length} counted on their own, ${lines.filter((s) => s !== 'counted').length} down on their own; all shown as their usual while the feed is down`);
