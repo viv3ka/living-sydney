@@ -1,7 +1,7 @@
 import { cityDate, cityOffsetMs, defineAdapter, type AdapterContext } from '../../core/adapter.ts';
 import { inBounds, type Entity } from '../../../../shared/model.ts';
 import type { CountSite } from '../../../../shared/movement/shapes.ts';
-import { judgeCounter, judgeFeed, quietHours, RULE, shownAs, staleFeed, step, type CounterHour, type FeedHour, type Rule, type Standing, type Verdict } from '../../../../shared/movement/quality.ts';
+import { judgeCounter, judgeFeed, quietHours, RULE, shownAs, staleFeed, step, when, type CounterHour, type FeedHour, type Rule, type Standing, type Verdict } from '../../../../shared/movement/quality.ts';
 import { readings } from '../env/_readings.ts';
 import { span } from './melbourne-sensors.ts';
 import { CsvRows, flat, readCsv, yielder } from './_csvrows.ts';
@@ -252,7 +252,7 @@ export function stepLines(input: Omit<CountLinesInput, 'now'> & { k: Kept; stale
   const v = stale ? staleFeed(at, input.stale ?? undefined) : judgeFeed({ ...feedHour(lines, at, input.whole), held }, rule);
   // a later look at the hour that holds fewer lines than the one before it is the portal failing: it fails the poll, until
   // such looks have stood ten minutes, when the portal has revised the hour (`lesser`)
-  lesser(k, v, input.now, () => `count lines: the hour from ${new Date(at).toISOString()} holds rows from ${held} lines, fewer than when it was last read`);
+  lesser(k, v, input.now, () => `count lines: the hour from ${when(at, input.now)} holds rows from ${held} lines, fewer than when it was last read`);
   k.feed = step(k.feed, v, rule);
   // the lines are judged only on an hour the feed has counts for: not while it is stale, nor while it is late still
   if (stale || k.feed.late) return lines;
@@ -439,7 +439,7 @@ export function judgeCasey({ rows, usual, usualHour, hour, from, now, k, table, 
   // looks have stood ten minutes (`lesser`).
   const held = [...by.values()].filter((m) => { const r = m.get(hour); return r?.dev_label === 'Active' && r.val_calibrated != null; }).length;
   const v: Verdict = stale !== undefined ? staleFeed(hour, stale ?? undefined) : { at: hour, says: 'holds', held };
-  lesser(k, v, now, () => `Casey's counters: the hour from ${new Date(hour).toISOString()} holds ${held} channels, fewer than when it was last read`);
+  lesser(k, v, now, () => `Casey's counters: the hour from ${when(hour, now)} holds ${held} channels, fewer than when it was last read`);
   k.feed = step(k.feed, v);
   // a channel is judged on the hours asked for, the newest included: never on none
   const judging = stale === undefined && !k.feed.late && hour >= from;

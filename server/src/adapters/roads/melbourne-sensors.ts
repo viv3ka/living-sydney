@@ -1,7 +1,7 @@
 import { cityDate, cityOffsetMs, defineAdapter, type AdapterContext } from '../../core/adapter.ts';
 import { inBounds, type Entity } from '../../../../shared/model.ts';
 import type { CountSite } from '../../../../shared/movement/shapes.ts';
-import { judgeCounter, judgeFeed, quietHours, shownAs, staleFeed, step } from '../../../../shared/movement/quality.ts';
+import { judgeCounter, judgeFeed, quietHours, shownAs, staleFeed, step, when } from '../../../../shared/movement/quality.ts';
 import { readings } from '../env/_readings.ts';
 import { COMING, emptyAnswer, lesser, lesserFailed, Unsound, countsTable, feedNote, keep, kept, KIND_LABEL, kindOfDay, noCount, quality, remember, tableDays, tableUsual, usualEntity, type Kept } from './_quality.ts';
 
@@ -129,7 +129,7 @@ export function judgePedestrians(input: PedestrianInput & { k: Kept; table?: Map
     }
   }
   const v = stale ? staleFeed(at, input.stale ?? undefined) : judgeFeed({ at, counted, usual, n, held, ...(moreN ? { more, moreN } : {}) });
-  lesser(k, v, now, () => `pedestrian counts: the hour from ${new Date(at).toISOString()} holds ${held} people, fewer than when it was last read`);
+  lesser(k, v, now, () => `pedestrian counts: the hour from ${when(at, now)} holds ${held.toLocaleString('en-AU')} people, fewer than when it was last read`);
   k.feed = step(k.feed, v);
   // the feed counted, and the hour as it stands failing were it whole (the counters with minutes still to land holding what
   // they hold): it is not yet the feed's to show, and every counter shows its usual until they land, or the hour is judged whole

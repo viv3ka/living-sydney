@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { HERE } from '../server/src/core/adapter.ts';
+import { emptyAnswer } from '../server/src/adapters/roads/_quality.ts';
 import type { Entity } from '../shared/model.ts';
 import { H, MIN, pedWorld } from './portals.ts';
 
@@ -122,5 +124,25 @@ describe.runIf(MEL)('the pedestrian adapter as the server runs it', () => {
     }, { down: [[F + MIN, F + 3 * H]] });
     expect(quiet, 'minutes with the feed shown gone quiet').toEqual([]);
     expect(after, 'minutes with counts on the map after the second empty answer').toBeGreaterThan(0);
+  }, 120_000);
+
+  it('the words a visitor reads of a failed poll: the hour by the clock, the people with a comma, one minute as one; the caveats name no file and say how long the map keeps what it had (finding 4)', async () => {
+    const w = pedWorld({});
+    const world: World = { json: (now) => async (u) => {
+      const r = await w.json(now)(u);
+      return now >= F && now < F + H && decodeURIComponent(u).includes('sum(total_of_directions)') && Array.isArray(r) ? r.map((x: any) => ({ ...x, total_of_directions: 2 * x.total_of_directions })) : r;
+    } };
+    const errors = new Set<string>();
+    await serve(world, F - H, F + 2 * H, (m) => { if (m.error) errors.add(m.error); });
+    expect([...errors].length).toBeGreaterThan(0);
+    for (const e of errors) expect(e).toMatch(/^pedestrian counts: the hour from \d{1,2} (am|pm) holds \d{1,3}(,\d{3})+ people, fewer than when it was last read$/);
+    const store = new Map<string, unknown>(), ctx = { cacheGet: (k: string) => store.get(k), cacheSet: (k: string, v: unknown) => { store.set(k, v); } } as any;
+    expect(() => emptyAnswer(ctx, F, 'the table')).toThrow(/^the table answered empty$/);
+    expect(() => emptyAnswer(ctx, F + 70e3, 'the table')).toThrow(/^the table answered empty again, 1 minute after the first time$/);
+    expect(() => emptyAnswer(ctx, F + 2 * MIN, 'the table')).toThrow(/^the table answered empty again, 2 minutes after the first time$/);
+    const roads = JSON.parse(readFileSync(new URL('../registry/melbourne/roads.json', import.meta.url), 'utf8'));
+    const sources: any[] = Array.isArray(roads) ? roads : roads.sources;
+    for (const id of [ID, 'com-transport-activity-counts', 'casey-pedestrian-hourly']) expect(sources.find((x) => x.id === id).limitations, id).not.toMatch(/[\w-]+\/[\w./-]+\.(json|ts|py)/);
+    expect(sources.find((x) => x.id === ID).limitations).toMatch(/the map keeps what it had for forty minutes/);
   }, 120_000);
 });

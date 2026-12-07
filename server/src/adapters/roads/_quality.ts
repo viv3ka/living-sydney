@@ -160,7 +160,7 @@ export function emptyAnswer(ctx: Pick<AdapterContext, 'cacheGet' | 'cacheSet'> &
   const k = kept(ctx, now);
   k.empty ??= now;
   const mins = Math.round((now - k.empty) / MIN);
-  if (now - k.empty < EMPTY_FOR) { keep(ctx, k); throw new Error(`${what} ${how}${mins ? ` again, ${mins} minutes after the first time` : ''}`); }
+  if (now - k.empty < EMPTY_FOR) { keep(ctx, k); throw new Error(`${what} ${how}${mins ? ` again, ${mins} minute${mins === 1 ? '' : 's'} after the first time` : ''}`); }
   return k;
 }
 
