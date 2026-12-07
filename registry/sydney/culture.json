@@ -456,7 +456,7 @@
       "at": "2026-12-03",
       "result": "HTTP 200, 187 KB, dates like '3 Dec 2026'...'16 Dec 2026' in cards; /jsonapi 404"
     },
-    "limitations": "Scraping only and fragile; SOH sells its own tickets (not on Ticketmaster); a few SOH events appear in cos-whats-on.",
+    "limitations": "Scraping only and fragile; SOH sells tickets directly (not on Ticketmaster); a few SOH events appear in cos-whats-on.",
     "replaces": [
       "boch-center-events",
       "boston-lyric-opera"
@@ -524,5 +524,31 @@
     ],
     "match": "same-source",
     "adapterWork": "same venues.ts, new list"
+  },
+  {
+    "id": "wikidata-venue-capacity",
+    "name": "Wikidata: the large grounds' items and stated capacities",
+    "provider": "Wikimedia Foundation (Wikidata)",
+    "category": "venues",
+    "docs": "https://www.wikidata.org/wiki/Property:P1083",
+    "endpoint": "https://www.wikidata.org/w/api.php?action=wbgetentities&ids=Q295886&props=labels|claims|sitelinks&languages=en&sitefilter=enwiki&format=json",
+    "dataType": "JSON entities: English label, maximum capacity (P1083) with its rank and qualifiers, coordinates (P625), English Wikipedia title",
+    "coverage": "the grounds OpenStreetMap maps in the box as stadiums, racecourses and exhibition or convention centres and links to Wikidata, and by title Sydney Cricket Ground, Randwick Racecourse, Sydney Showground and seven more",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "Wikimedia asks automated clients for about ten requests a minute; a bake makes two or three",
+    "updateFrequency": "manual: read by each fetch of tools/movement/stops.py",
+    "observedLatency": "n/a",
+    "license": "CC0 1.0 (Wikidata structured data)",
+    "class": "static",
+    "status": "baked",
+    "tested": {
+      "at": "2026-12-07",
+      "result": "26 items: 22 grounds in the box, 16 with a stated capacity (Accor Stadium 83,500, the SCG 43,649); Sydney Showground is left out, placed by neither Wikidata nor an outline linked in OpenStreetMap"
+    },
+    "limitations": "A capacity is the item's preferred value, else its only one, else its latest dated, and null where several values tie. Allianz Stadium, the racecourses and the International Convention Centre carry null. Wikidata's names often differ from OpenStreetMap's (Sydney SuperDome for Afterpay Arena): stations.json takes OpenStreetMap's name and keeps Wikidata's beside it.",
+    "replaces": [],
+    "match": "new",
+    "adapterWork": "Bake: tools/movement/stops.py sydney (docs/active-travel/handoff-stations.md) lists the large grounds in shared/movement/sydney/stations.json (venues) with their capacities, and marks each station and stop within reach of one; a ground stated to hold fewer than 10,000 is left out."
   }
 ]

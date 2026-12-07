@@ -215,7 +215,8 @@ describe('trams on the map', () => {
     expect(layerOfEntity({ kind: 'suburban', source: 'tv-gtfsr-metro-train' } as Entity)?.id).toBe('commuter');
   });
   it.runIf(CITY.id === 'sydney')('leave Sydney\'s layers as they were', () => expect(LAYERS.map((l) => l.id)).toEqual([
-    'commuter', 'rail', 'bus', 'air', 'sea', 'traffic', 'stations', 'transitalerts', 'buoys', 'marine', 'sky', 'weatheralerts', 'radar', 'cameras', 'roads', 'speed', 'construction', 'bikes', 'ev', 'crashes', 'counters',
+    // walking, riding and active-flow: offered at run time only where meta.json lists p tiles (live/people-layers.ts)
+    'commuter', 'rail', 'bus', 'air', 'sea', 'traffic', 'walking', 'riding', 'stations', 'transitalerts', 'buoys', 'marine', 'sky', 'weatheralerts', 'radar', 'cameras', 'roads', 'speed', 'construction', 'bikes', 'ev', 'crashes', 'counters', 'active-flow',
     'sports', 'stage', 'culture', 'community', 'venues', 'art', '311', 'dev', 'meetings', 'outages', 'safety', 'wildlife', 'air-sensors', 'infra',
   ]));
 });

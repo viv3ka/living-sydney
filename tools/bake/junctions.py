@@ -280,6 +280,7 @@ def build(roads, signs=(), crossings_dir=None):
     for n, j in enumerate(J.list): _shape(J, j, sig.get(n, []))
     _medians(J, jid)
     crossings = _crossings(J, roads, C, S, occ, at_node, crossings_dir or {})
+    J.crossings = crossings   # kept for the walking network (paths.py), which joins the footpaths across them
     claimed = set()
     for j in J.list: _lines(J, j, crossings, claimed)
     _midblock(J, roads, C, S, crossings, claimed)

@@ -63,7 +63,7 @@
     "rateLimit": "10 requests a minute per address, across all Wikimedia sites, for clients whose User-Agent gives no contact details; 200 with a URL or email address in USER_AGENT. Without one this adapter asks once every 20 s (both cities on one server, with wikipedia-edits, stay at 8 a minute); with one, once a second. About 6 requests per 40 new ships, plus one or two per photo found by browsing Commons; none when no new ship arrives",
     "updateFrequency": "on arrival of a ship not looked up before; records kept 21 days, misses 4 days",
     "observedLatency": null,
-    "license": "Wikidata CC0; Wikipedia text CC BY-SA 4.0 (credited and linked in the panel); Commons photos under each file's own free licence, author and licence shown in the caption",
+    "license": "Wikidata CC0; Wikipedia text CC BY-SA 4.0 (credited and linked in the panel); Commons photos under each file's free licence, author and licence shown in the caption",
     "class": "static",
     "status": "integrated",
     "tested": {
@@ -261,5 +261,83 @@
     ],
     "match": "partial",
     "adapterWork": "New HTML scraper + gazetteer lookup for bays/points"
+  },
+  {
+    "id": "slsa-beachsafe",
+    "name": "Beachsafe beach list: patrol status, hours, water temperature",
+    "provider": "Surf Life Saving Australia",
+    "category": "water",
+    "docs": "https://beachsafe.org.au/",
+    "endpoint": "https://beachsafe.org.au/api/v4/map/beaches?neCoords[]=-33.85&neCoords[]=151.30&swCoords[]=-33.93&swCoords[]=151.24",
+    "dataType": "JSON: id, title, url, latitude, longitude, status (Open|Closed|Unpatrolled), is_patrolled_today {flag, start, end}, weather {air_temp, wind, water_temperatures}, hazards, attendance (empty), facilities flags",
+    "coverage": "Australian beaches; 38 between Coogee and Vaucluse; the whole box returned exactly 100, which looks like a cap",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "none stated",
+    "updateFrequency": "",
+    "observedLatency": "",
+    "license": "Not reusable: terms of use linked from the site say visitors 'must not copy, reproduce, modify, distribute' its contents without written consent",
+    "class": "live",
+    "status": "restricted",
+    "tested": {
+      "at": "2026-12-07",
+      "result": "HTTP 200, 35 kB; Bondi, Bronte, Tamarama and Clovelly 'Open' with patrol 06:00 or 07:00 to 19:00; attendance arrays empty for every beach"
+    },
+    "limitations": "Undocumented API, closed terms. No attendance. Query in tiles to get past the cap.",
+    "replaces": [],
+    "match": "new",
+    "adapterWork": "none without written consent from Surf Life Saving; patrol hours would say when a beach is flagged"
+  },
+  {
+    "id": "tfnsw-boat-ramps-wharves",
+    "name": "Maritime NSW boat ramps and public wharves",
+    "provider": "Transport for NSW (Maritime)",
+    "category": "water",
+    "docs": "https://opendata.transport.nsw.gov.au/dataset/maritime-nsw-boat-ramps",
+    "endpoint": "https://opendata.transport.nsw.gov.au/data/dataset/912cd680-15ed-4be5-9d09-1a9d0f15e6ee/resource/7c4ca115-ee33-4f6e-9821-b75040ba5cf6/download/boating_ramps.geojson ; https://opendata.transport.nsw.gov.au/data/dataset/c3769dbb-f096-4d7a-ba85-3731fe09b540/resource/9204259b-d9b2-46e5-bc28-6f2bf46a6d6c/download/maritime_public_wharf.geojson",
+    "dataType": "GeoJSON. Ramps: ASSET_OWNER, BOAT_RAMP_ID, WATERWAY, NO_OF_RAMP_LANE, CAR_TRAILER_SPACE, CONDITION, facilities. Wharves: SYMBOL, TYPE",
+    "coverage": "701 ramps in NSW, 70 in the box; 269 public wharves and jetties, 149 in the box",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "none stated",
+    "updateFrequency": "",
+    "observedLatency": "",
+    "license": "CC BY (dataset page: 'Creative Commons Attribution', CKAN id cc-by; no version on the page, the Hub's licence is 4.0 by the existing registry); attribute Transport for NSW",
+    "class": "static",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-07",
+      "result": "HTTP 200 both (640 kB, 57 kB)"
+    },
+    "limitations": "Places, not use. Kayak and dinghy launching also happens from beaches and clubs that are not listed.",
+    "replaces": [],
+    "match": "new",
+    "adapterWork": "Bake: launch points for simulated small craft"
+  },
+  {
+    "id": "tfnsw-boat-registrations",
+    "name": "NSW boat registrations and licences by postcode",
+    "provider": "Transport for NSW (Maritime)",
+    "category": "water",
+    "docs": "https://opendata.transport.nsw.gov.au/dataset/nsw-boat-registrations-and-licences",
+    "endpoint": "https://opendata.transport.nsw.gov.au/data/dataset/4913c152-f170-43df-bcf3-4a1e64760e5a/resource/85ddba24-3ba1-47a2-a110-220edaf16605/download/trp-rm-15-_gls_licences_and_registration_report_-_by_display_names_and_postcode_20261202.xlsx (file name carries the date; find it with package_show)",
+    "dataType": "XLSX: counts of current recreational vessel and personal watercraft registrations and boat licences by postcode",
+    "coverage": "NSW postcodes",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "none stated",
+    "updateFrequency": "monthly",
+    "observedLatency": "",
+    "license": "CC BY (dataset page: 'Creative Commons Attribution', CKAN id cc-by; no version on the page, the Hub's licence is 4.0 by the existing registry); attribute Transport for NSW",
+    "class": "historical",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-07",
+      "result": "HTTP 200, 78 kB, 2,032 rows, run 2026-12-02"
+    },
+    "limitations": "Registered powered craft and licences: kayaks, paddleboards and most dinghies are not registered. Where owners live, not where boats go.",
+    "replaces": [],
+    "match": "new",
+    "adapterWork": "Weak weighting of small-craft activity by nearby ownership; probably not worth an adapter"
   }
 ]

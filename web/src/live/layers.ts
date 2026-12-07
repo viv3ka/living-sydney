@@ -15,6 +15,10 @@ export const LAYERS: Layer[] = ([
   { id: 'air', name: 'Aircraft', group: 'Moving', on: true, kinds: ['aircraft', 'helicopter'], icon: 'plane', color: '#7d9db5', far: 99 },
   { id: 'sea', name: 'Ferries & vessels', group: 'Moving', on: true, kinds: ['ferry', 'vessel'], icon: 'boat', color: '#2f86a6', far: 99 },
   { id: 'traffic', name: 'Ambient traffic', group: 'Moving', on: true, icon: 'car', color: '#8d8a86', far: 99, note: 'simulated' },
+  // People on foot and on wheels (docs/ACTIVE_TRAVEL_PLAN.md, "Layers"): drawn from a baked city's p tiles, so offered in a city
+  // whose meta.json lists them and taken out in any other (live/people-layers.ts). Decision 2: `on` and `name` here.
+  { id: 'walking', name: 'People on foot', group: 'Moving', on: true, icon: 'walk', color: '#8a7f6f', far: 99, note: 'simulated' },
+  { id: 'riding', name: 'People riding', group: 'Moving', on: true, icon: 'bike', color: '#6f7f8a', far: 99, note: 'simulated' },
   { id: 'stations', name: 'Stations', group: 'Moving', on: true, kinds: ['station'], icon: 'T', color: '#3a3f45', far: 5.5 },
   { id: 'transitalerts', name: 'Transit alerts', group: 'Moving', on: true, events: ['transit-alert', 'elevator-outage'], icon: 'alert', color: '#d98a2b', far: 4 },
   { id: 'buoys', name: 'Buoys, tides & currents', group: 'Harbor & sky', on: true, kinds: ['buoy', 'gauge'], icon: 'wave', color: '#3f8fa8', far: 14 },
@@ -29,8 +33,11 @@ export const LAYERS: Layer[] = ([
   { id: 'bikes', name: 'Bike share docks', group: 'Streets', on: true, kinds: ['bikeshare'], icon: 'bike', color: '#2f7fc1', far: 1.4 },
   { id: 'ev', name: 'EV charging & parking', group: 'Streets', on: false, kinds: ['ev', 'parking'], events: ['parking', 'street-cleaning'], icon: 'bolt', color: '#4a9a6a', far: 3.5 },
   { id: 'crashes', name: 'Past crashes', group: 'Streets', on: false, events: ['crash'], icon: 'dot', color: '#a35b4d', far: 5, note: 'historical' },
-  { id: 'counters', name: 'Bike & traffic counters', group: 'Streets', on: false, kinds: ['sensor'], icon: 'dot', color: '#7f8a5d', far: 5, sources: /count/ },
-  { id: 'people', name: 'Pedestrian counters', group: 'Streets', on: true, kinds: ['sensor'], icon: 'walk', color: '#6f8a4d', far: 2.5, note: 'delayed', sources: /^com-pedestrian/, where: ['melbourne'] },
+  { id: 'counters', name: 'Bike & traffic counters', group: 'Streets', on: false, kinds: ['sensor'], icon: 'dot', color: '#7f8a5d', far: 5, sources: /count/, notSources: /^com-transport-activity/ },
+  // Melbourne's walking and riding counters: the City's pedestrian counters and count lines, and Casey's street counters
+  { id: 'people', name: 'Walking and riding counters', group: 'Streets', on: true, kinds: ['sensor'], icon: 'walk', color: '#6f8a4d', far: 2.5, note: 'delayed', sources: /^(com-pedestrian|com-transport-activity|casey-pedestrian)/, where: ['melbourne'] },
+  // every link coloured by its flow now, for a reader who wants the estimate without the figures: offered where a city has p tiles
+  { id: 'active-flow', name: 'Walking and riding, estimated', group: 'Streets', on: false, icon: 'walk', color: '#8a6f4d', far: 99, note: 'estimated' },
   { id: 'sports', name: 'Games & matches', group: 'City life', on: true, events: ['sports'], icon: 'ball', color: '#c9574d', far: 16 },
   { id: 'stage', name: 'Concerts, theater & film', group: 'City life', on: true, events: ['concert', 'theater', 'film', 'fireworks', 'parade', 'festival'], icon: 'note', color: '#b0568f', far: 6 },
   { id: 'culture', name: 'Museums, talks & campus', group: 'City life', on: false, events: ['museum', 'lecture', 'university'], icon: 'book', color: '#6f7fb8', far: 4 },

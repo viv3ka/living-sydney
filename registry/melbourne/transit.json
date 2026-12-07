@@ -17,10 +17,10 @@
     "class": "live",
     "status": "unavailable",
     "tested": {
-      "at": "2026-12-04",
-      "result": "HTTP 404 for the Melbourne GBFS path; MobilityData’s systems list has no Australian system and nothing from Neuron."
+      "at": "2026-12-07",
+      "result": "HTTP 404 for the melbourne and port_phillip v2 paths and the melbourne v1 path. MobilityData systems.csv (HTTP 200): 1,287 systems, none in Australia. Lime's Melbourne page answered 403."
     },
-    "limitations": "No operator in Melbourne publishes an open GBFS feed that could be found (the City of Melbourne ended its e-scooter trial in 2024, per news reports not re-checked here). City of Melbourne transport activity counts include e-scooters seen by its sensors (com-transport-activity-counts).",
+    "limitations": "No open feed. Who operates in which council today could not be read from a primary source: the councils' and Lime's pages refuse plain clients. Neuron runs a GBFS server that answers 401 without a token (neuron-gbfs). City of Melbourne transport activity counts include e-scooters seen by its sensors (com-transport-activity-counts).",
     "replaces": [
       "city-of-sydney-bike-share-parking"
     ],
@@ -34,7 +34,7 @@
     "category": "transit",
     "docs": "https://opendata.transport.vic.gov.au/dataset/gtfs-schedule",
     "endpoint": "https://data.ptv.vic.gov.au/downloads/gtfs.zip (274,884,095 bytes, Last-Modified 3 Dec 2026 01:15 GMT; the portal’s CKAN download URL serves an older, larger build: 294,363,511 bytes, 28 Nov 2026)",
-    "dataType": "ZIP of folders, each holding its own deflated google_transit.zip (ZIP64): 1 Regional Train, 2 Metro Train, 3 Tram, 4 Metro Bus and regional town bus, 5 Regional Coach, 6 Regional Bus, 10 Interstate, 11 SkyBus. Inside each: agency, calendar, calendar_dates, routes, stops, trips, stop_times, shapes (.txt); some files start with a UTF-8 BOM",
+    "dataType": "ZIP of folders, each holding a deflated google_transit.zip (ZIP64): 1 Regional Train, 2 Metro Train, 3 Tram, 4 Metro Bus and regional town bus, 5 Regional Coach, 6 Regional Bus, 10 Interstate, 11 SkyBus. Inside each: agency, calendar, calendar_dates, routes, stops, trips, stop_times, shapes (.txt); some files start with a UTF-8 BOM",
     "coverage": "every public transport service in Victoria, a rolling 30 days ahead",
     "auth": "none",
     "pricing": "free",
@@ -48,7 +48,8 @@
       "at": "2026-12-04",
       "result": "Downloaded whole (274,884,095 bytes, Last-Modified 3 Dec 2026 01:15 GMT) and read with server/src/adapters/transit/_ptv.ts: folders 1, 2, 3, 4, 6 and 11 hold 1,031 routes and 474,469 trips; 23,151 of their stops are in or near the box. Every trip's id carries a code that names its route (tests/vic-transit.test.ts checks all of them when the file is cached). Shapes: 18 Metro Trains lines, 5 V/Line corridors and 24 tram routes in the box (70 alignments); 527 bus routes."
     },
-    "limitations": "Two uses. The bake: `CITY=melbourne npx tsx server/src/adapters/transit/_shapes.ts .geo/melbourne/misc/gtfs.zip` (run by tools/bake.sh when TRANSIT_SHAPES is set) keeps the timetable in .geo/melbourne/misc/ptv-gtfs.zip, writes data/melbourne/transit-shapes.json (types suburban, intercity, and lightrail for trams, so tools/bake/shapes.py reads tram track) and writes misc/gtfs.zip as a flat GTFS of the bus routes that enter the box, since shapes.py cannot open a zip of zips. The server: the tv-gtfsr-* adapters keep their own copy in data/melbourne/ptv-gtfs/ for names, destinations and stations, read in about 2 s (routes, trips and stops only). Replacement buses share route_type 400 with trains: told apart by the -R route id suffix. route_type 701 (regional bus) is not in the base GTFS spec. Folders 5 (coach) and 10 (interstate) are not read: no positions are published for them."
+    "limitations": "Two uses. The bake: `CITY=melbourne npx tsx server/src/adapters/transit/_shapes.ts .geo/melbourne/misc/gtfs.zip` (run by tools/bake.sh when TRANSIT_SHAPES is set) keeps the timetable in .geo/melbourne/misc/ptv-gtfs.zip, writes data/melbourne/transit-shapes.json (types suburban, intercity, and lightrail for trams, so tools/bake/shapes.py reads tram track) and writes misc/gtfs.zip as a flat GTFS of the bus routes that enter the box, since shapes.py cannot open a zip of zips. The server: the tv-gtfsr-* adapters keep a copy in data/melbourne/ptv-gtfs/ for names, destinations and stations, read in about 2 s (routes, trips and stops only). Replacement buses share route_type 400 with trains: told apart by the -R route id suffix. route_type 701 (regional bus) is not in the base GTFS spec. Folders 5 (coach) and 10 (interstate) are not read: no positions are published for them.",
+    "adapterWork": "Read by tools/movement/stops.py melbourne (docs/active-travel/handoff-stations.md): the stop names and ids of stations.json as the vehicle adapters name them, station entrances (location_type 2), and each stop's services on 9, 12 and 13 December 2026."
   },
   {
     "id": "ptv-timetable-api-v3",
@@ -99,7 +100,7 @@
       "at": "2026-12-07",
       "result": "With a key, 13:17 UTC 6 December 2026 (a quarter past midnight on Monday in Melbourne): metro 46 kB and tram 21 kB answered 200, 24 alerts in effect (weekend works on the Werribee, Williamstown and Pakenham lines, car park closures). The bus and V/Line paths answered 403 (application/soap+xml) to the key, so they are no longer asked."
     },
-    "limitations": "Only two modes documented, and only those two answer a key: the same paths for buses and V/Line answer 403, so they are not asked; bus, coach and V/Line disruptions need the PTV Timetable API's disruptions call (ptv-timetable-api-v3). Dormant until TRANSPORT_VIC_KEY is set. Each feed is its own scope, and one failing does not stop the other. Only alerts in effect now; train and tram alerts are kept even when they name no line or stop. Severity from GTFS-realtime severity_level where given, otherwise derived as for tfnsw-alerts (shared in _gtfs.ts).",
+    "limitations": "Only two modes documented, and only those two answer a key: the same paths for buses and V/Line answer 403, so they are not asked; bus, coach and V/Line disruptions need the PTV Timetable API's disruptions call (ptv-timetable-api-v3). Dormant until TRANSPORT_VIC_KEY is set. Each feed is a separate scope, and one failing does not stop the other. Only alerts in effect now; train and tram alerts are kept even when they name no line or stop. Severity from GTFS-realtime severity_level where given, otherwise derived as for tfnsw-alerts (shared in _gtfs.ts).",
     "adapter": "tv-gtfsr-alerts"
   },
   {
@@ -123,7 +124,7 @@
       "at": "2026-12-07",
       "result": "With a key, 13:17 UTC 6 December 2026 (a quarter past midnight on Monday in Melbourne): HTTP 200, 2 kB: 19 buses, 14 in the box and fresh, all named. route_id is the bare route number (907), so buses are named from their trip ids (14-907--1-Sun1-907810); vehicle ids look like registration plates (BS05BE) and are not shown."
     },
-    "limitations": "Statewide: clip to the box before anything else. Bus routes are route_type 3 and 701 in the static GTFS. Dormant until TRANSPORT_VIC_KEY is set. Run with a key on 7 December 2026: the feed's route and trip ids are the timetable's, and every vehicle in the box was named from it; one that is not still shows, with the mode's colour and the code in its ids, and the adapter logs how many it could not name. Names, colours, destinations and stations come from the open timetable (ptv-gtfs-schedule), which the server keeps in data/melbourne/ptv-gtfs/ (275 MB) and asks for again every twelve hours with If-Modified-Since. Positions older than 10 minutes or outside the box are left out; t is the vehicle's own report time, or the feed's. Metropolitan and town buses and SkyBus, labelled \"Route 200\" (SkyBus by its long name); props.route is the timetable's route id, the key of the bus routes tools/bake/shapes.py draws from the bus timetable that _shapes.ts cuts for it. Regional buses outside the box are dropped by the clip.",
+    "limitations": "Statewide: clip to the box before anything else. Bus routes are route_type 3 and 701 in the static GTFS. Dormant until TRANSPORT_VIC_KEY is set. Run with a key on 7 December 2026: the feed's route and trip ids are the timetable's, and every vehicle in the box was named from it; one that is not still shows, with the mode's colour and the code in its ids, and the adapter logs how many it could not name. Names, colours, destinations and stations come from the open timetable (ptv-gtfs-schedule), which the server keeps in data/melbourne/ptv-gtfs/ (275 MB) and asks for again every twelve hours with If-Modified-Since. Positions older than 10 minutes or outside the box are left out; t is the vehicle's report time, or the feed's. Metropolitan and town buses and SkyBus, labelled \"Route 200\" (SkyBus by its long name); props.route is the timetable's route id, the key of the bus routes tools/bake/shapes.py draws from the bus timetable that _shapes.ts cuts for it. Regional buses outside the box are dropped by the clip.",
     "adapter": "tv-gtfsr-bus"
   },
   {
@@ -147,7 +148,7 @@
       "at": "2026-12-07",
       "result": "With a key, 13:17 UTC 6 December 2026 (a quarter past midnight on Monday in Melbourne): HTTP 200, 8 kB protobuf: 58 trains, 47 in the box and fresh, all named from the timetable by route id (aus:vic:vic-02-SUY:). Trip ids come in two forms, 02-SUY--78-T3-Z663 (the timetable's) and vic:02SUY:_:H:vpt._Sunbury_Z559_20261206 (not in it, so that train has no destination). Vehicle ids are the cars of the set (9001M-9901M; 1145T-1182T-582M-651M-663M-664M); no label."
     },
-    "limitations": "Sydney has two train feeds (Sydney Trains and Metro); Melbourne has one suburban network, so both Sydney ids map here. Dormant until TRANSPORT_VIC_KEY is set. Run with a key on 7 December 2026: the feed's route and trip ids are the timetable's, and every vehicle in the box was named from it; one that is not still shows, with the mode's colour and the code in its ids, and the adapter logs how many it could not name. Names, colours, destinations and stations come from the open timetable (ptv-gtfs-schedule), which the server keeps in data/melbourne/ptv-gtfs/ (275 MB) and asks for again every twelve hours with If-Modified-Since. Positions older than 10 minutes or outside the box are left out; t is the vehicle's own report time, or the feed's. Trains are kind suburban, labelled by line (\"Frankston\", the key of its track in the route shapes) and titled \"Frankston Line\" under \"Metro Trains\"; they are drawn as single-deck six-car trains. Replacement buses (route ids ending -R) are drawn as buses, titled \"Frankston Line replacement bus\". Every Victorian feed shares one gate of two requests a second.",
+    "limitations": "Sydney has two train feeds (Sydney Trains and Metro); Melbourne has one suburban network, so both Sydney ids map here. Dormant until TRANSPORT_VIC_KEY is set. Run with a key on 7 December 2026: the feed's route and trip ids are the timetable's, and every vehicle in the box was named from it; one that is not still shows, with the mode's colour and the code in its ids, and the adapter logs how many it could not name. Names, colours, destinations and stations come from the open timetable (ptv-gtfs-schedule), which the server keeps in data/melbourne/ptv-gtfs/ (275 MB) and asks for again every twelve hours with If-Modified-Since. Positions older than 10 minutes or outside the box are left out; t is the vehicle's report time, or the feed's. Trains are kind suburban, labelled by line (\"Frankston\", the key of its track in the route shapes) and titled \"Frankston Line\" under \"Metro Trains\"; they are drawn as single-deck six-car trains. Replacement buses (route ids ending -R) are drawn as buses, titled \"Frankston Line replacement bus\". Every Victorian feed shares one gate of two requests a second.",
     "adapter": "tv-gtfsr-metro-train"
   },
   {
@@ -171,7 +172,7 @@
       "at": "2026-12-07",
       "result": "With a key, 13:17 UTC 6 December 2026 (a quarter past midnight on Monday in Melbourne): HTTP 200, 1 kB: 8 trams, all named. The vehicle id is the fleet number (3020) and the label the class (C1, Z3, A2, B2, E); no bearing, stop or occupancy. Captured as tests/fixtures/melbourne/tv-gtfsr-tram.vehicle-positions.pb."
     },
-    "limitations": "Yarra Trams long lacked positions; the portal now lists them. Dormant until TRANSPORT_VIC_KEY is set. Run with a key on 7 December 2026: the feed's route and trip ids are the timetable's, and every vehicle in the box was named from it; one that is not still shows, with the mode's colour and the code in its ids, and the adapter logs how many it could not name. Names, colours, destinations and stations come from the open timetable (ptv-gtfs-schedule), which the server keeps in data/melbourne/ptv-gtfs/ (275 MB) and asks for again every twelve hours with If-Modified-Since. Positions older than 10 minutes or outside the box are left out; t is the vehicle's own report time, or the feed's. Trams are their own kind, tram, with their own layer (Trams, Melbourne only) and model: labelled by route number (\"96\", the key of its track), titled \"Route 96\" under \"Tram\", with its fleet number and class (\"C1 class\") from the feed's id and label, with the destination and stop (\"Glenferrie Rd/Wattletree Rd (stop 45)\"). Polled each minute, as the feed refreshes. A portal news item of 29 September 2025: occupancy removed 'until a later date', stop_id given only while a tram is at a stop.",
+    "limitations": "Yarra Trams long lacked positions; the portal now lists them. Dormant until TRANSPORT_VIC_KEY is set. Run with a key on 7 December 2026: the feed's route and trip ids are the timetable's, and every vehicle in the box was named from it; one that is not still shows, with the mode's colour and the code in its ids, and the adapter logs how many it could not name. Names, colours, destinations and stations come from the open timetable (ptv-gtfs-schedule), which the server keeps in data/melbourne/ptv-gtfs/ (275 MB) and asks for again every twelve hours with If-Modified-Since. Positions older than 10 minutes or outside the box are left out; t is the vehicle's report time, or the feed's. Trams are kind tram, with the Trams layer (Melbourne only) and a tram model: labelled by route number (\"96\", the key of its track), titled \"Route 96\" under \"Tram\", with its fleet number and class (\"C1 class\") from the feed's id and label, with the destination and stop (\"Glenferrie Rd/Wattletree Rd (stop 45)\"). Polled each minute, as the feed refreshes. A portal news item of 29 September 2025: occupancy removed 'until a later date', stop_id given only while a tram is at a stop.",
     "adapter": "tv-gtfsr-tram"
   },
   {
@@ -223,7 +224,7 @@
       "at": "2026-12-07",
       "result": "With a key, 13:17 UTC 6 December 2026 (a quarter past midnight on Monday in Melbourne): HTTP 200: one train (Geelong line, toward Waurn Ponds), named from route aus:vic:vic-01-GEL: and trip 01-GEL--4-T3-8819."
     },
-    "limitations": "Trains only: V/Line coaches have no positions. Inside the map only the inner ends of the Geelong, Ballarat, Bendigo, Seymour, Traralgon lines show. Dormant until TRANSPORT_VIC_KEY is set. Run with a key on 7 December 2026: the feed's route and trip ids are the timetable's, and every vehicle in the box was named from it; one that is not still shows, with the mode's colour and the code in its ids, and the adapter logs how many it could not name. Names, colours, destinations and stations come from the open timetable (ptv-gtfs-schedule), which the server keeps in data/melbourne/ptv-gtfs/ (275 MB) and asks for again every twelve hours with If-Modified-Since. Positions older than 10 minutes or outside the box are left out; t is the vehicle's own report time, or the feed's. Trains are kind intercity, labelled by corridor as the timetable groups them (\"Ballarat\" also carries the Ararat and Maryborough trains) and titled \"Ballarat Line\" under \"V/Line\"; drawn as single-deck three-car trains.",
+    "limitations": "Trains only: V/Line coaches have no positions. Inside the map only the inner ends of the Geelong, Ballarat, Bendigo, Seymour, Traralgon lines show. Dormant until TRANSPORT_VIC_KEY is set. Run with a key on 7 December 2026: the feed's route and trip ids are the timetable's, and every vehicle in the box was named from it; one that is not still shows, with the mode's colour and the code in its ids, and the adapter logs how many it could not name. Names, colours, destinations and stations come from the open timetable (ptv-gtfs-schedule), which the server keeps in data/melbourne/ptv-gtfs/ (275 MB) and asks for again every twelve hours with If-Modified-Since. Positions older than 10 minutes or outside the box are left out; t is the vehicle's report time, or the feed's. Trains are kind intercity, labelled by corridor as the timetable groups them (\"Ballarat\" also carries the Ararat and Maryborough trains) and titled \"Ballarat Line\" under \"V/Line\"; drawn as single-deck three-car trains.",
     "adapter": "tv-gtfsr-vline"
   },
   {
@@ -242,7 +243,7 @@
     "observedLatency": null,
     "license": "CC BY 4.0",
     "class": "historical",
-    "status": "verified",
+    "status": "baked",
     "tested": {
       "at": "2026-12-04",
       "result": "Downloaded; FY24-25, 222 stations with coordinates. A regional equivalent is listed."
@@ -252,7 +253,7 @@
       "tfnsw-station-entries-exits"
     ],
     "match": "equivalent",
-    "adapterWork": "Bake: weight station markers by Pax_norm_weekday; join to GTFS stops by Stop_ID."
+    "adapterWork": "Bake: tools/movement/stops.py melbourne (docs/active-travel/handoff-stations.md) checks the train counts against it and gives each station in stations.json its streetShare, the year's entries over the counts' boardings."
   },
   {
     "id": "tv-monthly-patronage-by-mode",
@@ -275,7 +276,7 @@
       "at": "2026-12-04",
       "result": "Downloaded; January 2026: 14.3 million metropolitan train trips, 12.5 million tram, 7.6 million bus."
     },
-    "limitations": "Months behind its own schedule. Header 'Metropolitan tram ' has a trailing space.",
+    "limitations": "Months behind schedule. Header 'Metropolitan tram ' has a trailing space.",
     "replaces": [
       "tfnsw-opal-trips-monthly"
     ],
@@ -312,28 +313,184 @@
   },
   {
     "id": "tv-train-service-passenger-counts",
-    "name": "Train service passenger counts",
+    "name": "Train Service Passenger Counts (boardings and alightings per train per station per day)",
+    "provider": "Department of Transport and Planning",
+    "category": "transit",
+    "docs": "https://opendata.transport.vic.gov.au/dataset/train-service-passenger-counts",
+    "endpoint": "https://opendata.transport.vic.gov.au/dataset/46b559b9-1846-4bf9-8ca6-fa4458f090ba/resource/3efba881-89bc-40f9-8e82-c1b433dd1422/download/train_service_passenger_counts_fy_2024_2025.csv (one CSV per financial year, 2018-19 to 2024-25)",
+    "dataType": "CSV: Business_Date, Day_of_Week, Day_Type, Mode (Metro Trains, V/Line), Train_Number, Line_Name, Group, Direction, Origin_Station, Destination_Station, Station_Name, Station_Latitude, Station_Longitude, Station_Chainage, Stop_Sequence_Number, Arrival_Time_Scheduled, Departure_Time_Scheduled, Passenger_Boardings, Passenger_Alightings, Passenger_Arrival_Load, Passenger_Departure_Load",
+    "coverage": "every metropolitan and V/Line train at every station, each day: all stations in the box",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "none stated",
+    "updateFrequency": "yearly",
+    "observedLatency": "newest day 30 June 2025",
+    "license": "CC BY 4.0 (dataset page: 'Creative Commons Attribution 4.0')",
+    "class": "historical",
+    "status": "baked",
+    "tested": {
+      "at": "2026-12-07",
+      "result": "HEAD HTTP 200: 2,837,419,169 bytes, Last-Modified 2026-08-31, accept-ranges bytes. Range requests (HTTP 206) for the first 60 kB and last 19 kB: first row 2024-07-01 (Alamein line), last rows 2025-06-30 (a V/Line service, 350 alighting at Tarneit at 17:22)."
+    },
+    "limitations": "Rejected on 4 December 2026 from its documentation alone as 'a yearly average'; read on 7 December, it is per train, per station, per day. 2.6 to 2.8 GB a year: stream it, do not store it. A model, not a count; passenger fields 'aggregated into Bin sizes to protect passenger privacy' (tens in the sample); 'Services lacking a patronage data source are recorded as having zero counts'; weaker at the City Loop and interchanges. Yearly; newest day 17 months old. Read 7 December 2026: 36,597 of 844,267 Metro services (4.3%) and 1,259 of 114,293 V/Line services have every count zero; they are left out and each station's quarter-hour is scaled up by the calls they stand for. Boardings include people changing trains: over the year they are 1.32 times the station entries of tv-metro-station-entries, the excess mostly at Flinders Street, Southern Cross, Richmond and North Melbourne, while the median station is 0.98. Day_Type is Normal Weekday, School Holiday, Saturday, Sunday or Public Holiday.",
+    "replaces": [],
+    "match": "new",
+    "adapterWork": "Bake: tools/movement/stops.py melbourne (docs/active-travel/handoff-stations.md) streams 2024-25 once into station by kind of day by quarter-hour boardings and alightings with the trains that called (.geo/melbourne/movement/stops-work/counts.npz), hourly in shared/movement/melbourne/stations.json (basis model), and keeps each line's mean load arriving at each station (.geo/melbourne/movement/fullness-kept.json) for the day the feed reports fullness."
+  },
+  {
+    "id": "tv-public-transport-stops",
+    "name": "Public Transport Lines and Stops (stops as points, all modes)",
+    "provider": "Department of Transport and Planning",
+    "category": "transit",
+    "docs": "https://opendata.transport.vic.gov.au/dataset/public-transport-lines-and-stops",
+    "endpoint": "https://opendata.transport.vic.gov.au/dataset/6d36dfd9-8693-4552-8a03-05eb29a391fd/resource/6d7a28c4-9839-4590-baea-053b690ca167/download/public_transport_stops.geojson",
+    "dataType": "GeoJSON points: STOP_ID, STOP_NAME, MODE",
+    "coverage": "Victoria: 32,055 points; in the box 1,619 tram stops, 2,769 metropolitan train stop points, 17,167 metropolitan bus stops, 410 regional train, 32 SkyBus",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "none stated",
+    "updateFrequency": "weekly",
+    "observedLatency": null,
+    "license": "CC BY 4.0 (dataset page: 'Creative Commons Attribution 4.0')",
+    "class": "static",
+    "status": "verified",
+    "tested": {
+      "at": "2026-12-07",
+      "result": "HTTP 200, 8,422,858 bytes; resource dated 2026-11-27."
+    },
+    "limitations": "The baked GTFS has the same stops. The lines file is 473 MB (not downloaded).",
+    "replaces": [],
+    "match": "same-source",
+    "adapterWork": "Bake: stops as generators of people on foot, weighted by service frequency from the timetable and scaled to the monthly patronage by mode."
+  },
+  {
+    "id": "tv-monthly-average-patronage-day-type",
+    "name": "Monthly average patronage by day type and by mode",
+    "provider": "Department of Transport and Planning",
+    "category": "transit",
+    "docs": "https://opendata.transport.vic.gov.au/dataset/monthly-average-patronage-by-day-type-and-by-mode",
+    "endpoint": "https://opendata.transport.vic.gov.au/dataset/c2ebbb89-0098-48b0-a5a4-4af219b8bb28/resource/c2f1279b-c414-4371-a12e-e1cc5836ee1a/download/monthly_average_patronage_by_day_type_and_by_mode.csv",
+    "dataType": "CSV: Year, Month, Month_name, Day_of_week, Day_type (Normal Weekday, School Holiday Weekday, Weekend), Mode (MetroTrain, Tram, MetroBus, RegionalTrain, RegionalBus), Pax_daily",
+    "coverage": "Victoria by mode: 4,450 rows since January 2018",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "none stated",
+    "updateFrequency": "'Monthly' (dataset page)",
+    "observedLatency": "newest month March 2026",
+    "license": "CC BY 4.0 (dataset page: 'Creative Commons Attribution 4.0')",
+    "class": "historical",
+    "status": "baked",
+    "tested": {
+      "at": "2026-12-07",
+      "result": "HTTP 200, 234,233 bytes; newest month March 2026 (Wednesday, normal weekday: 555,800 tram boardings)."
+    },
+    "limitations": "Nine months behind. Whole-network totals: nothing by stop or route. Day_type is Normal Weekday, School Holiday Weekday or Weekend; on 7 December 2026 the file ran to March 2026.",
+    "replaces": [],
+    "match": "new",
+    "adapterWork": "Bake: tools/movement/stops.py melbourne (docs/active-travel/handoff-stations.md) takes the latest twelve months (April 2025 to March 2026 when read) of trams and metropolitan buses, a weekday being 199/250 a normal one and 51/250 a school holiday, and spreads each kind of day over the stops by their services in the timetable (basis spread)."
+  },
+  {
+    "id": "ptv-stop-level-boardings",
+    "name": "Tram stop and bus stop boardings",
     "provider": "Department of Transport and Planning",
     "category": "transit",
     "docs": "https://opendata.transport.vic.gov.au/",
-    "endpoint": "annual CSV, about 2.8 GB a year",
-    "dataType": "CSV",
-    "coverage": "metropolitan trains",
+    "endpoint": "none",
+    "dataType": "n/a",
+    "coverage": "none",
     "auth": "none",
     "pricing": "free",
-    "rateLimit": "none",
-    "updateFrequency": "annual",
+    "rateLimit": "none stated",
+    "updateFrequency": "",
     "observedLatency": null,
-    "license": "CC BY 4.0",
+    "license": "n/a",
+    "class": "historical",
+    "status": "unavailable",
+    "tested": {
+      "at": "2026-12-07",
+      "result": "The portal's package_search (HTTP 200) lists 40 packages; none gives boardings by tram stop, bus stop or route. State directory search for 'tram stop' and 'patronage' found none."
+    },
+    "limitations": "Not published.",
+    "replaces": [],
+    "match": "new",
+    "adapterWork": "none; ask the department for stop-level averages by time band, as it publishes for stations."
+  },
+  {
+    "id": "myki-datathon-2018",
+    "name": "Myki touch-on and touch-off events released for the 2018 Melbourne Datathon",
+    "provider": "Public Transport Victoria",
+    "category": "transit",
+    "docs": "https://arxiv.org/abs/1908.05004",
+    "endpoint": "none (withdrawn)",
+    "dataType": "n/a",
+    "coverage": "July 2015 to June 2018, by published accounts",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "none stated",
+    "updateFrequency": "",
+    "observedLatency": null,
+    "license": "n/a",
     "class": "historical",
     "status": "rejected",
     "tested": {
-      "at": "2026-12-04",
-      "result": "Documentation only: Size from the resource listing; not downloaded."
+      "at": "2026-12-07",
+      "result": "Not requested: nothing is published. By a paper and news reports found by search: about 1.8 billion events from 15 million cards, taken offline on 26 September 2018, found by the Victorian Information Commissioner to have breached privacy."
     },
-    "limitations": "2.8 GB a year for a yearly average; the station entries file says enough.",
+    "limitations": "Withdrawn; re-identifiable. No copy should be used.",
     "replaces": [],
     "match": "new",
     "adapterWork": "none"
+  },
+  {
+    "id": "neuron-gbfs",
+    "name": "Neuron Mobility GBFS service",
+    "provider": "Neuron Mobility",
+    "category": "micromobility",
+    "docs": "https://www.rideneuron.com/",
+    "endpoint": "https://gbfs.neuron-mobility.com/gbfs.json",
+    "dataType": "GBFS behind authorisation",
+    "coverage": "unknown",
+    "auth": "token (not held)",
+    "pricing": "free",
+    "rateLimit": "unknown",
+    "updateFrequency": "unknown",
+    "observedLatency": null,
+    "license": "n/a",
+    "class": "live",
+    "status": "restricted",
+    "tested": {
+      "at": "2026-12-07",
+      "result": "https://gbfs.neuron-mobility.com/ HTTP 200: {\"description\":\"This is the GBFS service for Neuron GCP-based\"}. /gbfs.json HTTP 401: {\"error\":\"INVALID_REQUEST\",\"errorDescription\":\"Authorization is missing\"}."
+    },
+    "limitations": "Needs a token from Neuron. Which Melbourne councils Neuron serves today was not verified.",
+    "replaces": [],
+    "match": "new",
+    "adapterWork": "A standard GBFS adapter if Neuron grants a token and a licence to show vehicle positions."
+  },
+  {
+    "id": "gbfs-systems-catalogue",
+    "name": "GBFS systems catalogue (shared bikes and scooters)",
+    "provider": "MobilityData",
+    "category": "micromobility",
+    "docs": "https://github.com/MobilityData/gbfs/blob/master/systems.csv",
+    "endpoint": "https://raw.githubusercontent.com/MobilityData/gbfs/master/systems.csv",
+    "dataType": "CSV: Country Code, Name, Location, System ID, URL, Auto-Discovery URL, Supported Versions, Authentication Info URL, Authentication Type, Authentication Parameter Name",
+    "coverage": "1,287 systems worldwide; none in Australia",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "none stated",
+    "updateFrequency": "as operators register; last commit to the file 2026-11-30",
+    "observedLatency": "",
+    "license": "CC BY 3.0 (the repository's LICENSE: Creative Commons 'Attribution 3.0 Unported')",
+    "class": "static",
+    "status": "unavailable",
+    "tested": {
+      "at": "2026-12-07",
+      "result": "HTTP 200, 187,261 bytes, 1,287 rows; no row with country code AU and no row naming Australia, Sydney, Melbourne, Brisbane, Adelaide, Perth or Canberra"
+    },
+    "limitations": "Australian operators (Lime, Neuron, Beam, Ario) publish no open feed listed here; the city files record the 404s (lime-gbfs-sydney, lime-gbfs-melbourne).",
+    "replaces": [],
+    "match": "new",
+    "adapterWork": "none; re-read the file a few times a year"
   }
 ]

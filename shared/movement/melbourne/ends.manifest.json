@@ -1,0 +1,1239 @@
+{
+ "about": "The trip ends for Melbourne, made by tools/movement/ends.py into .geo/melbourne/movement/ (not committed). Every array is float32 on the grid in grid.json unless it says otherwise; standing says whether it was observed (counted or mapped), estimated (spread or inferred from a count) or simulated (a model's). check sets an array's total beside a published one.",
+ "city": "melbourne",
+ "built": "2026-12-07",
+ "command": "CITY=melbourne .geo/venv/bin/python tools/movement/ends.py",
+ "seconds": 86,
+ "grid": {
+  "cell": 100,
+  "x0": -32000,
+  "n0": -39000,
+  "w": 710,
+  "h": 650,
+  "rows": "row 0 is the southernmost; cell (r, c) covers x0 + cell*c to x0 + cell*(c + 1) east and n0 + cell*r to n0 + cell*(r + 1) north",
+  "frame": "metres east and north of the city centre (-37.8136, 144.9631), as tools/bake/geo.py",
+  "lonlat": {
+   "southwest": [
+    144.599688,
+    -38.164974
+   ],
+   "northeast": [
+    145.406009,
+    -37.579351
+   ]
+  },
+  "box": {
+   "south": -38.16,
+   "west": 144.6,
+   "north": -37.58,
+   "east": 145.4,
+   "note": "cells outside the box hold nothing"
+  }
+ },
+ "arrays": {
+  "residents": {
+   "file": "residents.npy",
+   "grid": "100 m",
+   "shape": [
+    650,
+    710
+   ],
+   "unit": "persons",
+   "what": "People counted at home in each mesh block on Census night, 10 August 2021, each block's count shared evenly over the 20 m squares whose centres it holds (a block too small for one, at its own point); a block that runs out of the box keeps the share its area inside holds",
+   "standing": "observed",
+   "sources": [
+    "mb_counts",
+    "mb_shp"
+   ],
+   "year": 2021,
+   "licence": "CC BY 4.0 (ABS copyright page); attribute Australian Bureau of Statistics",
+   "total": 4308731.0,
+   "check": {
+    "published": 4308745.6,
+    "what": "the Census's count for the box: every mesh block's count, those on its edge by the share of their area inside",
+    "difference": "-0.00%",
+    "note": "blocks whose representative point lies in the box: 4310009; the State's blocks sum to 6502955 against 6503324 persons in the State's General Community Profile (G01), which the ABS perturbs slightly"
+   }
+  },
+  "workers_home_2021": {
+   "file": "workers_home_2021.npy",
+   "grid": "100 m",
+   "shape": [
+    650,
+    710
+   ],
+   "unit": "persons",
+   "what": "Employed people by where they live, 2021 (G62 by SA1, shared among its mesh blocks by their residents); the weight the 2016 counts by home are spread by",
+   "standing": "observed",
+   "sources": [
+    "gcp2021_vic",
+    "mb_counts",
+    "mb_shp"
+   ],
+   "year": 2021,
+   "licence": "CC BY 4.0 (ABS copyright page); attribute Australian Bureau of Statistics",
+   "total": 2159035.5,
+   "check": {
+    "published": 3162789.0,
+    "what": "employed people in the State, 2021 (G62)",
+    "shareInBox": "68.3%"
+   }
+  },
+  "jobs": {
+   "file": "jobs.npy",
+   "grid": "100 m",
+   "shape": [
+    650,
+    710
+   ],
+   "unit": "jobs (employed people by place of work)",
+   "what": "Employed people by their usual place of work, 2021 Census (WPP, W22, by place-of-work SA2), each SA2's count spread over the floor area of buildings (Overture: footprint by storeys, a storey of 3.5 m where only height is given) in its non-residential mesh blocks, or over all its floor where it has none; in SA2s where CLUE 2024 (City of Melbourne's Census of Land Use and Employment) holds at least 80% of the floor, over that survey's jobs by block instead. An SA2 on the box's edge keeps the share of its non-residential land inside.",
+   "standing": "estimated",
+   "sources": [
+    "wpp2021_vic",
+    "mb_shp",
+    "mb_counts",
+    "overture_buildings",
+    "clue_jobs",
+    "clue_blocks"
+   ],
+   "year": 2021,
+   "licence": "CC BY 4.0 (ABS copyright page); attribute Australian Bureau of Statistics; ODbL 1.0 (OpenStreetMap) and CDLA-Permissive-2.0 (Overture); attribute OpenStreetMap contributors and Overture Maps Foundation; CC BY 4.0; attribute City of Melbourne",
+   "total": 2213740.0,
+   "check": {
+    "published": 2213740.0,
+    "what": "WPP 2021 employed people for the SA2s in the box, those on its edge by their share",
+    "difference": "+0.00%",
+    "note": "SA2s wholly in the box: 2162738; the State: 3163761, of whom 137672 have no place of work (no fixed address, not stated, migratory)"
+   },
+   "sharpenedSA2": [
+    "206041117",
+    "206041118",
+    "206041119",
+    "206041120",
+    "206041124",
+    "206041127",
+    "206041503",
+    "206041504",
+    "206041505",
+    "206041506",
+    "206041507",
+    "206041508",
+    "206041509",
+    "206041510"
+   ],
+   "councilSurvey": {
+    "blocks": 603,
+    "published": 520544.0,
+    "placed": 520544.0,
+    "year": 2024,
+    "blocksWithoutGeometry": [],
+    "name": "CLUE 2024 (City of Melbourne's Census of Land Use and Employment)",
+    "wppForTheSameSA2s": 464053.0
+   },
+   "floor": {
+    "buildings": 1525278,
+    "floorArea": 502198662.0671587
+   }
+  },
+  "walk_home": {
+   "file": "walk_home.npy",
+   "grid": "100 m",
+   "shape": [
+    650,
+    710
+   ],
+   "unit": "persons",
+   "what": "Walked to work on Census day 2016, by where they live: 2016 counts (one method only: walked the whole way, or rode a bicycle the whole way) for each 2016 SA2, spread over that SA2's 2016 shape by where the 2021 Census puts employed residents (G62)",
+   "standing": "estimated",
+   "sources": [
+    "gcp2016_vic",
+    "sa2_2016_shp",
+    "gcp2021_vic",
+    "mb_counts",
+    "mb_shp"
+   ],
+   "year": 2016,
+   "licence": "CC BY 4.0 (ABS copyright page); attribute Australian Bureau of Statistics",
+   "total": 59312.8,
+   "check": {
+    "published": 59312.7,
+    "what": "G59 2016 One_method_Walked_only_P for the 2016 SA2s in the box, those on its edge by their share",
+    "difference": "+0.00%",
+    "note": "the State: 87819; in 2021, in lockdown, the State's count was 69432"
+   }
+  },
+  "walk_work": {
+   "file": "walk_work.npy",
+   "grid": "100 m",
+   "shape": [
+    650,
+    710
+   ],
+   "unit": "persons",
+   "what": "Walked to work on Census day 2016, by where they work: 2016 counts (one method only: walked the whole way, or rode a bicycle the whole way) for each 2016 SA2, spread over that SA2's 2016 shape by where the 2021 Census puts the jobs above",
+   "standing": "estimated",
+   "sources": [
+    "wpp2016_vic",
+    "sa2_2016_shp",
+    "wpp2021_vic",
+    "mb_shp"
+   ],
+   "year": 2016,
+   "licence": "CC BY 4.0 (ABS copyright page); attribute Australian Bureau of Statistics",
+   "total": 58147.1,
+   "check": {
+    "published": 58147.1,
+    "what": "WPP 2016 (W22D) for the 2016 SA2s in the box, those on its edge by their share",
+    "difference": "+0.00%",
+    "note": "the State: 87593, 1108 with no place of work; in 2021 (W22D): 72342"
+   }
+  },
+  "ride_home": {
+   "file": "ride_home.npy",
+   "grid": "100 m",
+   "shape": [
+    650,
+    710
+   ],
+   "unit": "persons",
+   "what": "Rode a bicycle to work on Census day 2016, by where they live: 2016 counts (one method only: walked the whole way, or rode a bicycle the whole way) for each 2016 SA2, spread over that SA2's 2016 shape by where the 2021 Census puts employed residents (G62)",
+   "standing": "estimated",
+   "sources": [
+    "gcp2016_vic",
+    "sa2_2016_shp",
+    "gcp2021_vic",
+    "mb_counts",
+    "mb_shp"
+   ],
+   "year": 2016,
+   "licence": "CC BY 4.0 (ABS copyright page); attribute Australian Bureau of Statistics",
+   "total": 29215.0,
+   "check": {
+    "published": 29215.0,
+    "what": "G59 2016 One_method_Bicycle_P for the 2016 SA2s in the box, those on its edge by their share",
+    "difference": "-0.00%",
+    "note": "the State: 33884; in 2021, in lockdown, the State's count was 18830"
+   }
+  },
+  "ride_work": {
+   "file": "ride_work.npy",
+   "grid": "100 m",
+   "shape": [
+    650,
+    710
+   ],
+   "unit": "persons",
+   "what": "Rode a bicycle to work on Census day 2016, by where they work: 2016 counts (one method only: walked the whole way, or rode a bicycle the whole way) for each 2016 SA2, spread over that SA2's 2016 shape by where the 2021 Census puts the jobs above",
+   "standing": "estimated",
+   "sources": [
+    "wpp2016_vic",
+    "sa2_2016_shp",
+    "wpp2021_vic",
+    "mb_shp"
+   ],
+   "year": 2016,
+   "licence": "CC BY 4.0 (ABS copyright page); attribute Australian Bureau of Statistics",
+   "total": 28815.5,
+   "check": {
+    "published": 28815.5,
+    "what": "WPP 2016 (W22D) for the 2016 SA2s in the box, those on its edge by their share",
+    "difference": "+0.00%",
+    "note": "the State: 33760, 486 with no place of work; in 2021 (W22D): 22232"
+   }
+  },
+  "journeys_walk_sa2": {
+   "file": "journeys_walk_sa2.csv",
+   "grid": "pairs",
+   "unit": "persons a day (one journey to work each)",
+   "what": "Walkers to work from each home SA2 (2016) to each work SA2: the gravity model's flows (exp(-1.68 d), d the straight line between cell centres in km, Iacono, Krizek and El-Geneidy 2008, MnDOT 2008-11 (research-methods.md §4): walk to work, pairs within 5 km, both sides balanced) summed by pair of zones. It stands in for the Census's own table, which needs a TableBuilder account: a table saved in .geo/dl/ends/tablebuilder/ takes its place (journeys.py).",
+   "standing": "simulated",
+   "sources": [
+    "gcp2016_vic",
+    "sa2_2016_shp",
+    "gcp2021_vic",
+    "mb_counts",
+    "mb_shp",
+    "wpp2016_vic"
+   ],
+   "year": 2016,
+   "licence": "CC BY 4.0 (ABS copyright page); attribute Australian Bureau of Statistics",
+   "total": 59312.6,
+   "source": "gravity",
+   "zonePairs": 6642,
+   "model": {
+    "homeTotal": 59312.748183991396,
+    "workTotal": 58147.12937071109,
+    "workScaledBy": 1.0200460250728633,
+    "flowTotal": 59312.748183991396,
+    "rowMiss": 2.443377746191553,
+    "rowMissShare": 0.004842260904943094,
+    "colMiss": 3.507692580391611e-15,
+    "iterations": 200,
+    "homeCellsUnreached": 0,
+    "homeUnreached": 0.0,
+    "workUnreached": 0.0,
+    "pairs": 2752065,
+    "meanKm": 1.5287789120839832,
+    "medianKm": 1.118033988749895,
+    "beta": 1.68,
+    "limitM": 5000,
+    "detour": 1.0,
+    "cellM": 500
+   }
+  },
+  "od_walk_500m": {
+   "file": "od_walk_500m.npz",
+   "grid": "pairs",
+   "unit": "persons a day (one journey to work each; the way home is not in it)",
+   "what": "Walkers to work from each 500 m home cell to each 500 m work cell: the journeys of journeys_walk_sa2 laid over the parts of cells inside each zone, in proportion to the walkers by home in the one, by workplace in the other and exp(-1.68 d), balanced so that each pair of zones carries what the zone table says and each part of a cell sends and receives as near its own count as the table allows. The pairs of zones are the gravity model's, so the flows are the model's, not the Census's: it stands in for the Census's origin-destination table, which needs a TableBuilder account. o and d are flat indices on a grid of 142 by 130 cells (row * 142 + column, row 0 the southernmost) with the 100 m grid's origin.",
+   "standing": "simulated",
+   "sources": [
+    "gcp2016_vic",
+    "sa2_2016_shp",
+    "gcp2021_vic",
+    "mb_counts",
+    "mb_shp",
+    "wpp2016_vic"
+   ],
+   "year": 2016,
+   "licence": "CC BY 4.0 (ABS copyright page); attribute Australian Bureau of Statistics",
+   "total": 59312.6,
+   "source": "gravity",
+   "spread": {
+    "zonePairs": 6642,
+    "people": 59312.64230417248,
+    "placed": 59312.64230417249,
+    "lost": 0.0,
+    "zonePairsBeyondReach": 0,
+    "unitPairs": 2727104,
+    "rowMissShare": 0.0001550542825216694,
+    "colMissShare": 0.00010492194267615473,
+    "iterations": 500,
+    "meanKm": 1.529053454476508,
+    "beta": 1.68,
+    "limitM": 5000,
+    "cellM": 500,
+    "differsFromModel": 0.0005170073354566326
+   },
+   "model": {
+    "homeTotal": 59312.748183991396,
+    "workTotal": 58147.12937071109,
+    "workScaledBy": 1.0200460250728633,
+    "flowTotal": 59312.748183991396,
+    "rowMiss": 2.443377746191553,
+    "rowMissShare": 0.004842260904943094,
+    "colMiss": 3.507692580391611e-15,
+    "iterations": 200,
+    "homeCellsUnreached": 0,
+    "homeUnreached": 0.0,
+    "workUnreached": 0.0,
+    "pairs": 2752065,
+    "meanKm": 1.5287789120839832,
+    "medianKm": 1.118033988749895,
+    "beta": 1.68,
+    "limitM": 5000,
+    "detour": 1.0,
+    "cellM": 500
+   }
+  },
+  "journeys_ride_sa2": {
+   "file": "journeys_ride_sa2.csv",
+   "grid": "pairs",
+   "unit": "persons a day (one journey to work each)",
+   "what": "Riders to work from each home SA2 (2016) to each work SA2: the gravity model's flows (exp(-0.2 d), d the straight line between cell centres in km, Iacono et al. 2008 (research-methods.md §4): cycle to work, pairs within 30 km, both sides balanced) summed by pair of zones. It stands in for the Census's own table, which needs a TableBuilder account: a table saved in .geo/dl/ends/tablebuilder/ takes its place (journeys.py).",
+   "standing": "simulated",
+   "sources": [
+    "gcp2016_vic",
+    "sa2_2016_shp",
+    "gcp2021_vic",
+    "mb_counts",
+    "mb_shp",
+    "wpp2016_vic"
+   ],
+   "year": 2016,
+   "licence": "CC BY 4.0 (ABS copyright page); attribute Australian Bureau of Statistics",
+   "total": 29214.5,
+   "source": "gravity",
+   "zonePairs": 52025,
+   "model": {
+    "homeTotal": 29214.951360733547,
+    "workTotal": 28815.497547866078,
+    "workScaledBy": 1.0138624645367975,
+    "flowTotal": 29214.95136073354,
+    "rowMiss": 7.344328306880851e-07,
+    "rowMissShare": 1.4283595735843492e-08,
+    "colMiss": 9.998485322857252e-15,
+    "iterations": 43,
+    "homeCellsUnreached": 0,
+    "homeUnreached": 0.0,
+    "workUnreached": 0.0,
+    "pairs": 8099270,
+    "meanKm": 6.727693671005245,
+    "medianKm": 5.830951894845301,
+    "beta": 0.2,
+    "limitM": 30000,
+    "detour": 1.0,
+    "cellM": 1000
+   }
+  },
+  "od_ride_1000m": {
+   "file": "od_ride_1000m.npz",
+   "grid": "pairs",
+   "unit": "persons a day (one journey to work each; the way home is not in it)",
+   "what": "Riders to work from each 1000 m home cell to each 1000 m work cell: the journeys of journeys_ride_sa2 laid over the parts of cells inside each zone, in proportion to the walkers by home in the one, by workplace in the other and exp(-0.2 d), balanced so that each pair of zones carries what the zone table says and each part of a cell sends and receives as near its own count as the table allows. The pairs of zones are the gravity model's, so the flows are the model's, not the Census's: it stands in for the Census's origin-destination table, which needs a TableBuilder account. o and d are flat indices on a grid of 71 by 65 cells (row * 71 + column, row 0 the southernmost) with the 100 m grid's origin.",
+   "standing": "simulated",
+   "sources": [
+    "gcp2016_vic",
+    "sa2_2016_shp",
+    "gcp2021_vic",
+    "mb_counts",
+    "mb_shp",
+    "wpp2016_vic"
+   ],
+   "year": 2016,
+   "licence": "CC BY 4.0 (ABS copyright page); attribute Australian Bureau of Statistics",
+   "total": 29214.5,
+   "source": "gravity",
+   "spread": {
+    "zonePairs": 52025,
+    "people": 29214.47846986677,
+    "placed": 29214.478469866764,
+    "lost": 0.0,
+    "zonePairsBeyondReach": 0,
+    "unitPairs": 8082428,
+    "rowMissShare": 5.613430586318326e-07,
+    "colMissShare": 6.509719309200146e-07,
+    "iterations": 4,
+    "meanKm": 6.727483798482122,
+    "beta": 0.2,
+    "limitM": 30000,
+    "cellM": 1000,
+    "differsFromModel": 1.5261357481032672e-05
+   },
+   "model": {
+    "homeTotal": 29214.951360733547,
+    "workTotal": 28815.497547866078,
+    "workScaledBy": 1.0138624645367975,
+    "flowTotal": 29214.95136073354,
+    "rowMiss": 7.344328306880851e-07,
+    "rowMissShare": 1.4283595735843492e-08,
+    "colMiss": 9.998485322857252e-15,
+    "iterations": 43,
+    "homeCellsUnreached": 0,
+    "homeUnreached": 0.0,
+    "workUnreached": 0.0,
+    "pairs": 8099270,
+    "meanKm": 6.727693671005245,
+    "medianKm": 5.830951894845301,
+    "beta": 0.2,
+    "limitM": 30000,
+    "detour": 1.0,
+    "cellM": 1000
+   }
+  },
+  "schools": {
+   "file": "schools.json",
+   "grid": "points",
+   "unit": "students",
+   "what": "Every school in the box, all sectors, with its enrolment at the February 2026 census, at its published place",
+   "standing": "observed",
+   "sources": [
+    "vic_school_locations",
+    "vic_school_enrolments"
+   ],
+   "year": 2026,
+   "licence": "CC BY 4.0; attribute Victorian Department of Education",
+   "total": 702827.6,
+   "check": {
+    "published": 1070240.3,
+    "what": "enrolment of every school in Victoria, February 2026",
+    "shareInBox": "65.7%"
+   },
+   "schools": 1224,
+   "estimated": 0,
+   "estimatedStudents": 0,
+   "info": {
+    "unplaced": 0,
+    "stateEnrolment": 1070240.3,
+    "stateSchools": 2319
+   }
+  },
+  "school_enrolment": {
+   "file": "school_enrolment.npy",
+   "grid": "100 m",
+   "shape": [
+    650,
+    710
+   ],
+   "unit": "students",
+   "what": "The schools above summed by cell (estimated enrolments included; school_enrolment_published holds only the published)",
+   "standing": "observed",
+   "sources": [
+    "vic_school_locations",
+    "vic_school_enrolments"
+   ],
+   "year": 2026,
+   "licence": "CC BY 4.0; attribute Victorian Department of Education",
+   "total": 702827.6
+  },
+  "school_primary": {
+   "file": "school_primary.npy",
+   "grid": "100 m",
+   "shape": [
+    650,
+    710
+   ],
+   "unit": "students",
+   "what": "Students in primary years at the schools above, summed by cell: as each school publishes them",
+   "standing": "observed",
+   "sources": [
+    "vic_school_locations",
+    "vic_school_enrolments"
+   ],
+   "year": 2026,
+   "licence": "CC BY 4.0; attribute Victorian Department of Education",
+   "total": 373403.9
+  },
+  "school_secondary": {
+   "file": "school_secondary.npy",
+   "grid": "100 m",
+   "shape": [
+    650,
+    710
+   ],
+   "unit": "students",
+   "what": "Students in secondary years at the schools above, summed by cell: as each school publishes them",
+   "standing": "observed",
+   "sources": [
+    "vic_school_locations",
+    "vic_school_enrolments"
+   ],
+   "year": 2026,
+   "licence": "CC BY 4.0; attribute Victorian Department of Education",
+   "total": 329423.7
+  },
+  "shops": {
+   "file": "shops.npy",
+   "grid": "100 m",
+   "shape": [
+    650,
+    710
+   ],
+   "unit": "places",
+   "what": "Overture's shops (top category shopping), confidence at least 0.7, not marked closed, counted by cell: a count of businesses, not of floor or customers",
+   "standing": "observed",
+   "sources": [
+    "overture"
+   ],
+   "year": 2026,
+   "licence": "per row: CDLA-Permissive-2.0 (Meta, Microsoft), Apache-2.0 (Foursquare: keep its notice), CC0 (AllThePlaces)",
+   "total": 31519.0,
+   "overture": {
+    "release": "2026-11-18.0",
+    "licences": {
+     "Apache-2.0": 8247,
+     "CC0-1.0": 1557,
+     "CDLA-Permissive-2.0": 21715
+    }
+   }
+  },
+  "food": {
+   "file": "food.npy",
+   "grid": "100 m",
+   "shape": [
+    650,
+    710
+   ],
+   "unit": "places",
+   "what": "Overture's places to eat and drink (top category food_and_drink), confidence at least 0.7, not marked closed, counted by cell: a count of businesses, not of floor or customers",
+   "standing": "observed",
+   "sources": [
+    "overture"
+   ],
+   "year": 2026,
+   "licence": "per row: CDLA-Permissive-2.0 (Meta, Microsoft), Apache-2.0 (Foursquare: keep its notice), CC0 (AllThePlaces)",
+   "total": 21939.0,
+   "overture": {
+    "release": "2026-11-18.0",
+    "licences": {
+     "Apache-2.0": 3586,
+     "CC0-1.0": 640,
+     "CDLA-Permissive-2.0": 17713
+    }
+   }
+  },
+  "shops_osm": {
+   "file": "shops_osm.npy",
+   "grid": "100 m",
+   "shape": [
+    650,
+    710
+   ],
+   "unit": "places",
+   "what": "OpenStreetMap's shops (any shop=*, not vacant), counted by cell: a second count to set beside Overture's",
+   "standing": "observed",
+   "sources": [
+    "osm"
+   ],
+   "year": 2026,
+   "licence": "ODbL 1.0; attribute OpenStreetMap contributors (arrays made from it are a derived database under the same licence)",
+   "total": 17465.0
+  },
+  "food_osm": {
+   "file": "food_osm.npy",
+   "grid": "100 m",
+   "shape": [
+    650,
+    710
+   ],
+   "unit": "places",
+   "what": "OpenStreetMap's restaurants, cafes, fast food, bars, pubs, food courts, ice cream and beer gardens, counted by cell",
+   "standing": "observed",
+   "sources": [
+    "osm"
+   ],
+   "year": 2026,
+   "licence": "ODbL 1.0; attribute OpenStreetMap contributors (arrays made from it are a derived database under the same licence)",
+   "total": 11235.0
+  },
+  "food_seats": {
+   "file": "food_seats.npy",
+   "grid": "100 m",
+   "shape": [
+    650,
+    710
+   ],
+   "unit": "seats",
+   "what": "Seats in cafes and restaurants (indoor and outdoor), City of Melbourne, CLUE 2024: the council's area only",
+   "standing": "observed",
+   "sources": [
+    "clue_cafes"
+   ],
+   "year": 2024,
+   "licence": "CC BY 4.0; attribute City of Melbourne",
+   "total": 181372.0,
+   "check": {
+    "published": 181372.0,
+    "what": "every seat in the CLUE 2024 file",
+    "difference": "+0.00%"
+   }
+  },
+  "bar_patrons": {
+   "file": "bar_patrons.npy",
+   "grid": "100 m",
+   "shape": [
+    650,
+    710
+   ],
+   "unit": "patrons",
+   "what": "Patron capacity of bars and pubs, City of Melbourne, CLUE 2024: the council's area only",
+   "standing": "observed",
+   "sources": [
+    "clue_bars"
+   ],
+   "year": 2024,
+   "licence": "CC BY 4.0; attribute City of Melbourne",
+   "total": 88766.0,
+   "check": {
+    "published": 88766.0,
+    "what": "all patron capacity in the CLUE 2024 file",
+    "difference": "+0.00%"
+   }
+  },
+  "parks_m2": {
+   "file": "parks_m2.npy",
+   "grid": "100 m",
+   "shape": [
+    650,
+    710
+   ],
+   "unit": "square metres",
+   "what": "Area of parks, gardens, dog parks, playgrounds, commons, recreation grounds and village greens in OpenStreetMap (their union, from 20 m squares); national parks and nature reserves are not in it (see tracks)",
+   "standing": "observed",
+   "sources": [
+    "osm"
+   ],
+   "year": 2026,
+   "licence": "ODbL 1.0; attribute OpenStreetMap contributors (arrays made from it are a derived database under the same licence)",
+   "total": 283112384.0
+  },
+  "beaches_m2": {
+   "file": "beaches_m2.npy",
+   "grid": "100 m",
+   "shape": [
+    650,
+    710
+   ],
+   "unit": "square metres",
+   "what": "Area of beaches (natural=beach) in OpenStreetMap",
+   "standing": "observed",
+   "sources": [
+    "osm"
+   ],
+   "year": 2026,
+   "licence": "ODbL 1.0; attribute OpenStreetMap contributors (arrays made from it are a derived database under the same licence)",
+   "total": 1416400.0
+  },
+  "shore_m": {
+   "file": "shore_m.npy",
+   "grid": "100 m",
+   "shape": [
+    650,
+    710
+   ],
+   "unit": "metres",
+   "what": "Length of coastline (natural=coastline, which runs round the harbour and the bays) in each cell: how much shore there is to walk beside, not whether a path runs along it",
+   "standing": "observed",
+   "sources": [
+    "osm"
+   ],
+   "year": 2026,
+   "licence": "ODbL 1.0; attribute OpenStreetMap contributors (arrays made from it are a derived database under the same licence)",
+   "total": 120103.3
+  },
+  "tracks_m": {
+   "file": "tracks_m.npy",
+   "grid": "100 m",
+   "shape": [
+    650,
+    710
+   ],
+   "unit": "metres",
+   "what": "Length of unsealed paths and tracks in OpenStreetMap (highway path, footway, bridleway or track with an unsealed surface or a hiking grade, and every highway=track)",
+   "standing": "observed",
+   "sources": [
+    "osm"
+   ],
+   "year": 2026,
+   "licence": "ODbL 1.0; attribute OpenStreetMap contributors (arrays made from it are a derived database under the same licence)",
+   "total": 2299353.0
+  },
+  "visitor_places": {
+   "file": "visitor_places.npy",
+   "grid": "100 m",
+   "shape": [
+    650,
+    710
+   ],
+   "unit": "places (a rank, not visits)",
+   "what": "OpenStreetMap's attractions, museums, galleries, zoos, aquariums, theme parks and viewpoints, counted by cell. No source measures how many people each draws: this is a count of such places, a rank, and says nothing about how many go",
+   "standing": "observed",
+   "sources": [
+    "osm"
+   ],
+   "year": 2026,
+   "licence": "ODbL 1.0; attribute OpenStreetMap contributors (arrays made from it are a derived database under the same licence)",
+   "total": 504.0
+  },
+  "visitor_places_notable": {
+   "file": "visitor_places_notable.npy",
+   "grid": "100 m",
+   "shape": [
+    650,
+    710
+   ],
+   "unit": "places (a rank, not visits)",
+   "what": "The same, only those OpenStreetMap links to Wikipedia or Wikidata: a cruder rank of how widely known a place is",
+   "standing": "observed",
+   "sources": [
+    "osm"
+   ],
+   "year": 2026,
+   "licence": "ODbL 1.0; attribute OpenStreetMap contributors (arrays made from it are a derived database under the same licence)",
+   "total": 67.0
+  },
+  "riderlog_total": {
+   "file": "riderlog_total.npy",
+   "grid": "500 m",
+   "shape": [
+    130,
+    142
+   ],
+   "unit": "rides",
+   "what": "Distinct RiderLog rides with a point in each 500 m cell, 2010 to 2013. Empty (NaN) where fewer than five rides, and a part also where it alone would give away a small one by subtraction. A prior for which streets riders choose, from volunteers with a phone app a decade ago: not a count of riders today.",
+   "standing": "observed",
+   "sources": [
+    "riderlog_melbourne_2010",
+    "riderlog_melbourne_2011",
+    "riderlog_melbourne_2012",
+    "riderlog_melbourne_2013"
+   ],
+   "year": "2010-2013",
+   "licence": "CC BY (UNSW catalogue); cite Leao and Pettit (2017), City Futures Research Centre",
+   "total": 1923289.0,
+   "riderlog": {
+    "files": [
+     {
+      "file": "riderlog_melbourne_2010.zip",
+      "points": 488450,
+      "rides": 18755,
+      "ridesInBox": 18575,
+      "years": [
+       2010
+      ],
+      "capped": false,
+      "purposes": {
+       "Recreation": 3141,
+       "Transport": 15614
+      }
+     },
+     {
+      "file": "riderlog_melbourne_2011.zip",
+      "points": 1000000,
+      "rides": 25693,
+      "ridesInBox": 25418,
+      "years": [
+       2011
+      ],
+      "capped": true,
+      "purposes": {
+       "Recreation": 5932,
+       "Transport": 19761
+      }
+     },
+     {
+      "file": "riderlog_melbourne_2012.zip",
+      "points": 801586,
+      "rides": 20487,
+      "ridesInBox": 20253,
+      "years": [
+       2012
+      ],
+      "capped": false,
+      "purposes": {
+       "Recreation": 4095,
+       "Transport": 16392
+      }
+     },
+     {
+      "file": "riderlog_melbourne_2013.zip",
+      "points": 440055,
+      "rides": 12986,
+      "ridesInBox": 12767,
+      "years": [
+       2013
+      ],
+      "capped": false,
+      "purposes": {
+       "Recreation": 2442,
+       "Transport": 10544
+      }
+     }
+    ],
+    "cell": 500,
+    "cellsPublished": 6968,
+    "cellsWithAnyRide": 8837,
+    "rideCellsSuppressed": 3988,
+    "bands": {
+     "night": [
+      0,
+      6
+     ],
+     "morning": [
+      6,
+      10
+     ],
+     "middle": [
+      10,
+      15
+     ],
+     "afternoon": [
+      15,
+      19
+     ],
+     "evening": [
+      19,
+      24
+     ]
+    },
+    "purposesOther": 0
+   },
+   "check": {
+    "published": 77921,
+    "what": "distinct rides in the files",
+    "note": "77013 of them touch the box"
+   }
+  },
+  "riderlog_purpose_transport": {
+   "file": "riderlog_purpose_transport.npy",
+   "grid": "500 m",
+   "shape": [
+    130,
+    142
+   ],
+   "unit": "rides",
+   "what": "The same, rides their riders called Transport. Empty (NaN) where fewer than five rides, and a part also where it alone would give away a small one by subtraction. A prior for which streets riders choose, from volunteers with a phone app a decade ago: not a count of riders today.",
+   "standing": "observed",
+   "sources": [
+    "riderlog_melbourne_2010",
+    "riderlog_melbourne_2011",
+    "riderlog_melbourne_2012",
+    "riderlog_melbourne_2013"
+   ],
+   "year": "2010-2013",
+   "licence": "CC BY (UNSW catalogue); cite Leao and Pettit (2017), City Futures Research Centre",
+   "total": 1445684.0
+  },
+  "riderlog_purpose_recreation": {
+   "file": "riderlog_purpose_recreation.npy",
+   "grid": "500 m",
+   "shape": [
+    130,
+    142
+   ],
+   "unit": "rides",
+   "what": "The same, rides their riders called Recreation. Empty (NaN) where fewer than five rides, and a part also where it alone would give away a small one by subtraction. A prior for which streets riders choose, from volunteers with a phone app a decade ago: not a count of riders today.",
+   "standing": "observed",
+   "sources": [
+    "riderlog_melbourne_2010",
+    "riderlog_melbourne_2011",
+    "riderlog_melbourne_2012",
+    "riderlog_melbourne_2013"
+   ],
+   "year": "2010-2013",
+   "licence": "CC BY (UNSW catalogue); cite Leao and Pettit (2017), City Futures Research Centre",
+   "total": 435474.0
+  },
+  "riderlog_hours_night": {
+   "file": "riderlog_hours_night.npy",
+   "grid": "500 m",
+   "shape": [
+    130,
+    142
+   ],
+   "unit": "rides",
+   "what": "The same, rides that started between 0:00 and 6:00. Empty (NaN) where fewer than five rides, and a part also where it alone would give away a small one by subtraction. A prior for which streets riders choose, from volunteers with a phone app a decade ago: not a count of riders today.",
+   "standing": "observed",
+   "sources": [
+    "riderlog_melbourne_2010",
+    "riderlog_melbourne_2011",
+    "riderlog_melbourne_2012",
+    "riderlog_melbourne_2013"
+   ],
+   "year": "2010-2013",
+   "licence": "CC BY (UNSW catalogue); cite Leao and Pettit (2017), City Futures Research Centre",
+   "total": 48308.0
+  },
+  "riderlog_hours_morning": {
+   "file": "riderlog_hours_morning.npy",
+   "grid": "500 m",
+   "shape": [
+    130,
+    142
+   ],
+   "unit": "rides",
+   "what": "The same, rides that started between 6:00 and 10:00. Empty (NaN) where fewer than five rides, and a part also where it alone would give away a small one by subtraction. A prior for which streets riders choose, from volunteers with a phone app a decade ago: not a count of riders today.",
+   "standing": "observed",
+   "sources": [
+    "riderlog_melbourne_2010",
+    "riderlog_melbourne_2011",
+    "riderlog_melbourne_2012",
+    "riderlog_melbourne_2013"
+   ],
+   "year": "2010-2013",
+   "licence": "CC BY (UNSW catalogue); cite Leao and Pettit (2017), City Futures Research Centre",
+   "total": 863018.0
+  },
+  "riderlog_hours_middle": {
+   "file": "riderlog_hours_middle.npy",
+   "grid": "500 m",
+   "shape": [
+    130,
+    142
+   ],
+   "unit": "rides",
+   "what": "The same, rides that started between 10:00 and 15:00. Empty (NaN) where fewer than five rides, and a part also where it alone would give away a small one by subtraction. A prior for which streets riders choose, from volunteers with a phone app a decade ago: not a count of riders today.",
+   "standing": "observed",
+   "sources": [
+    "riderlog_melbourne_2010",
+    "riderlog_melbourne_2011",
+    "riderlog_melbourne_2012",
+    "riderlog_melbourne_2013"
+   ],
+   "year": "2010-2013",
+   "licence": "CC BY (UNSW catalogue); cite Leao and Pettit (2017), City Futures Research Centre",
+   "total": 219979.0
+  },
+  "riderlog_hours_afternoon": {
+   "file": "riderlog_hours_afternoon.npy",
+   "grid": "500 m",
+   "shape": [
+    130,
+    142
+   ],
+   "unit": "rides",
+   "what": "The same, rides that started between 15:00 and 19:00. Empty (NaN) where fewer than five rides, and a part also where it alone would give away a small one by subtraction. A prior for which streets riders choose, from volunteers with a phone app a decade ago: not a count of riders today.",
+   "standing": "observed",
+   "sources": [
+    "riderlog_melbourne_2010",
+    "riderlog_melbourne_2011",
+    "riderlog_melbourne_2012",
+    "riderlog_melbourne_2013"
+   ],
+   "year": "2010-2013",
+   "licence": "CC BY (UNSW catalogue); cite Leao and Pettit (2017), City Futures Research Centre",
+   "total": 685781.0
+  },
+  "riderlog_hours_evening": {
+   "file": "riderlog_hours_evening.npy",
+   "grid": "500 m",
+   "shape": [
+    130,
+    142
+   ],
+   "unit": "rides",
+   "what": "The same, rides that started between 19:00 and 24:00. Empty (NaN) where fewer than five rides, and a part also where it alone would give away a small one by subtraction. A prior for which streets riders choose, from volunteers with a phone app a decade ago: not a count of riders today.",
+   "standing": "observed",
+   "sources": [
+    "riderlog_melbourne_2010",
+    "riderlog_melbourne_2011",
+    "riderlog_melbourne_2012",
+    "riderlog_melbourne_2013"
+   ],
+   "year": "2010-2013",
+   "licence": "CC BY (UNSW catalogue); cite Leao and Pettit (2017), City Futures Research Centre",
+   "total": 69587.0
+  }
+ },
+ "sources": {
+  "clue_bars": {
+   "url": "https://data.melbourne.vic.gov.au/api/explore/v2.1/catalog/datasets/bars-and-pubs-with-patron-capacity/exports/csv?delimiter=%2C",
+   "file": "clue_bars.csv",
+   "registry": "com-clue-bars",
+   "licence": "CC BY 4.0; attribute City of Melbourne",
+   "what": "bars and pubs with their patron capacity, each CLUE year"
+  },
+  "clue_blocks": {
+   "url": "https://data.melbourne.vic.gov.au/api/explore/v2.1/catalog/datasets/blocks-for-census-of-land-use-and-employment-clue/exports/geojson",
+   "file": "clue_blocks.geojson",
+   "registry": "com-clue-jobs-floor-space",
+   "licence": "CC BY 4.0; attribute City of Melbourne",
+   "what": "the blocks CLUE counts by"
+  },
+  "clue_cafes": {
+   "url": "https://data.melbourne.vic.gov.au/api/explore/v2.1/catalog/datasets/cafes-and-restaurants-with-seating-capacity/exports/csv?delimiter=%2C",
+   "file": "clue_cafes.csv",
+   "registry": "com-clue-cafes",
+   "licence": "CC BY 4.0; attribute City of Melbourne",
+   "what": "cafes and restaurants with their seats, each CLUE year"
+  },
+  "clue_jobs": {
+   "url": "https://data.melbourne.vic.gov.au/api/explore/v2.1/catalog/datasets/employment-by-block-by-clue-industry/exports/csv?delimiter=%2C",
+   "file": "clue_jobs_by_block.csv",
+   "registry": "com-clue-jobs-floor-space",
+   "licence": "CC BY 4.0; attribute City of Melbourne",
+   "what": "Census of Land Use and Employment, jobs by block and year"
+  },
+  "gcp2016_vic": {
+   "url": "https://www.abs.gov.au/census/find-census-data/datapacks/download/2016_GCP_SA2_for_VIC_short-header.zip",
+   "file": "2016_GCP_SA2_VIC.zip",
+   "registry": "abs-census-travel-to-work-api",
+   "licence": "CC BY 4.0 (ABS copyright page); attribute Australian Bureau of Statistics",
+   "what": "General Community Profile 2016, Victoria, by usual-residence SA2"
+  },
+  "gcp2021_vic": {
+   "url": "https://www.abs.gov.au/census/find-census-data/datapacks/download/2021_GCP_SA1_for_VIC_short-header.zip",
+   "file": "2021_GCP_SA1_VIC.zip",
+   "registry": "abs-census-2021-datapack-gcp-sa1",
+   "licence": "CC BY 4.0 (ABS copyright page); attribute Australian Bureau of Statistics",
+   "what": "General Community Profile 2021, Victoria, by SA1 (125 MB)"
+  },
+  "lga_shp": {
+   "url": "https://www.abs.gov.au/statistics/standards/australian-statistical-geography-standard-asgs-edition-3/jul2021-jun2026/access-and-downloads/digital-boundary-files/LGA_2021_AUST_GDA2020_SHP.zip",
+   "file": "LGA_2021_AUST_GDA2020_SHP.zip",
+   "registry": "abs-asgs-2021-boundaries",
+   "licence": "CC BY 4.0 (ABS copyright page); attribute Australian Bureau of Statistics",
+   "what": "local government area boundaries, 2021, GDA2020"
+  },
+  "mb_counts": {
+   "url": "https://www.abs.gov.au/census/guide-census-data/mesh-block-counts/2021/Mesh%20Block%20Counts%2C%202021.xlsx",
+   "file": "mb_counts_2021.xlsx",
+   "registry": "abs-mesh-block-counts-2021",
+   "licence": "CC BY 4.0 (ABS copyright page); attribute Australian Bureau of Statistics",
+   "what": "persons and dwellings counted in each mesh block, Census night 10 August 2021"
+  },
+  "mb_shp": {
+   "url": "https://www.abs.gov.au/statistics/standards/australian-statistical-geography-standard-asgs-edition-3/jul2021-jun2026/access-and-downloads/digital-boundary-files/MB_2021_AUST_SHP_GDA2020.zip",
+   "file": "MB_2021_AUST_SHP_GDA2020.zip",
+   "registry": "abs-asgs-2021-boundaries",
+   "licence": "CC BY 4.0 (ABS copyright page); attribute Australian Bureau of Statistics",
+   "what": "mesh block boundaries, ASGS Edition 3 (2021), GDA2020"
+  },
+  "riderlog_melbourne_2010": {
+   "url": "https://citydata.ada.unsw.edu.au/downloads/shapefiles/greatermelbourne_vic_riderlogpublic_2010.zip",
+   "file": "riderlog_melbourne_2010.zip",
+   "registry": "riderlog-melbourne",
+   "licence": "CC BY (UNSW catalogue); cite Leao and Pettit (2017), City Futures Research Centre",
+   "what": "RiderLog rides in Greater Melbourne, 2010"
+  },
+  "riderlog_melbourne_2011": {
+   "url": "https://citydata.ada.unsw.edu.au/downloads/shapefiles/greatermelbourne_vic_riderlogpublic_2011.zip",
+   "file": "riderlog_melbourne_2011.zip",
+   "registry": "riderlog-melbourne",
+   "licence": "CC BY (UNSW catalogue); cite Leao and Pettit (2017), City Futures Research Centre",
+   "what": "RiderLog rides in Greater Melbourne, 2011"
+  },
+  "riderlog_melbourne_2012": {
+   "url": "https://citydata.ada.unsw.edu.au/downloads/shapefiles/greatermelbourne_vic_riderlogpublic_2012.zip",
+   "file": "riderlog_melbourne_2012.zip",
+   "registry": "riderlog-melbourne",
+   "licence": "CC BY (UNSW catalogue); cite Leao and Pettit (2017), City Futures Research Centre",
+   "what": "RiderLog rides in Greater Melbourne, 2012"
+  },
+  "riderlog_melbourne_2013": {
+   "url": "https://citydata.ada.unsw.edu.au/downloads/shapefiles/greatermelbourne_vic_riderlogpublic_2013.zip",
+   "file": "riderlog_melbourne_2013.zip",
+   "registry": "riderlog-melbourne",
+   "licence": "CC BY (UNSW catalogue); cite Leao and Pettit (2017), City Futures Research Centre",
+   "what": "RiderLog rides in Greater Melbourne, 2013"
+  },
+  "sa2_2016_shp": {
+   "url": "https://www.abs.gov.au/AUSSTATS/subscriber.nsf/log?openagent&1270055001_sa2_2016_aust_shape.zip&1270.0.55.001&Data%20Cubes&A09309ACB3FA50B8CA257FED0013D420&0&July%202016&12.07.2016&Latest",
+   "file": "SA2_2016_AUST_SHP.zip",
+   "registry": "abs-asgs-2021-boundaries",
+   "licence": "CC BY 4.0 (ABS copyright page); attribute Australian Bureau of Statistics",
+   "what": "SA2 boundaries, ASGS 2016, GDA94: the areas the 2016 counts are given for"
+  },
+  "vic_dates": {
+   "url": "https://discover.data.vic.gov.au/dataset/a8bc540d-181b-4fb5-8110-5fe52a04f6a7/resource/caaa47de-8626-46a6-aa28-3d948c15c5d9/download/important-dates-october-2026.csv",
+   "file": "vic_important_dates.csv",
+   "registry": "vic-important-dates",
+   "licence": "CC BY 4.0; attribute State of Victoria",
+   "what": "Victoria's school terms and public holidays"
+  },
+  "vic_school_enrolments": {
+   "url": "https://content.vic.gov.au/DE-All-Schools-Enrolments-2026",
+   "file": "vic_school_enrolments_2026.csv",
+   "registry": "vic-school-locations-enrolments",
+   "licence": "CC BY 4.0; attribute Victorian Department of Education",
+   "what": "every Victorian school's enrolment, February census 2026"
+  },
+  "vic_school_locations": {
+   "url": "https://content.vic.gov.au/DE-School-Locations%20-2026",
+   "file": "vic_school_locations_2026.csv",
+   "registry": "vic-school-locations-enrolments",
+   "licence": "CC BY 4.0; attribute Victorian Department of Education",
+   "what": "every Victorian school, all sectors, with its place, 2026"
+  },
+  "vista_household_vista_2022_2023": {
+   "url": "https://opendata.transport.vic.gov.au/dataset/174fbf40-bef0-434a-8af0-891c7f3d2323/resource/e9d250fe-ceb6-4244-8250-5a0f143db35e/download/household_vista_2022_2023.csv",
+   "file": "vista/household_vista_2022_2023.csv",
+   "registry": "vista-travel-survey",
+   "licence": "CC BY 4.0; attribute Department of Transport and Planning, Victoria",
+   "what": "VISTA, the Victorian Integrated Survey of Travel and Activity: household vista 2022 2023"
+  },
+  "vista_household_vista_2023_2024": {
+   "url": "https://opendata.transport.vic.gov.au/dataset/174fbf40-bef0-434a-8af0-891c7f3d2323/resource/539ca066-f4d2-4e59-b61a-899970a353c6/download/household_vista_2023_2024.csv",
+   "file": "vista/household_vista_2023_2024.csv",
+   "registry": "vista-travel-survey",
+   "licence": "CC BY 4.0; attribute Department of Transport and Planning, Victoria",
+   "what": "VISTA, the Victorian Integrated Survey of Travel and Activity: household vista 2023 2024"
+  },
+  "vista_household_vista_2024_2025": {
+   "url": "https://opendata.transport.vic.gov.au/dataset/174fbf40-bef0-434a-8af0-891c7f3d2323/resource/1b73f806-1565-4243-96d7-78f9002c3e8f/download/household_vista_2024_2025.csv",
+   "file": "vista/household_vista_2024_2025.csv",
+   "registry": "vista-travel-survey",
+   "licence": "CC BY 4.0; attribute Department of Transport and Planning, Victoria",
+   "what": "VISTA, the Victorian Integrated Survey of Travel and Activity: household vista 2024 2025"
+  },
+  "vista_households_vista_2012_2020_lga_v1": {
+   "url": "https://opendata.transport.vic.gov.au/dataset/174fbf40-bef0-434a-8af0-891c7f3d2323/resource/0c174bda-2645-4b15-a46a-6da0046858b1/download/households_vista_2012_2020_lga_v1.csv",
+   "file": "vista/households_vista_2012_2020_lga_v1.csv",
+   "registry": "vista-travel-survey",
+   "licence": "CC BY 4.0; attribute Department of Transport and Planning, Victoria",
+   "what": "VISTA, the Victorian Integrated Survey of Travel and Activity: households vista 2012 2020 lga v1"
+  },
+  "vista_person_vista_2022_2023": {
+   "url": "https://opendata.transport.vic.gov.au/dataset/174fbf40-bef0-434a-8af0-891c7f3d2323/resource/6a963ad0-fe4e-4303-a15d-9a1322557cf1/download/person_vista_2022_2023.csv",
+   "file": "vista/person_vista_2022_2023.csv",
+   "registry": "vista-travel-survey",
+   "licence": "CC BY 4.0; attribute Department of Transport and Planning, Victoria",
+   "what": "VISTA, the Victorian Integrated Survey of Travel and Activity: person vista 2022 2023"
+  },
+  "vista_person_vista_2023_2024": {
+   "url": "https://opendata.transport.vic.gov.au/dataset/174fbf40-bef0-434a-8af0-891c7f3d2323/resource/6b8ec11b-a94d-465a-93ae-a3c514ff84bc/download/person_vista_2023_2024.csv",
+   "file": "vista/person_vista_2023_2024.csv",
+   "registry": "vista-travel-survey",
+   "licence": "CC BY 4.0; attribute Department of Transport and Planning, Victoria",
+   "what": "VISTA, the Victorian Integrated Survey of Travel and Activity: person vista 2023 2024"
+  },
+  "vista_person_vista_2024_2025": {
+   "url": "https://opendata.transport.vic.gov.au/dataset/174fbf40-bef0-434a-8af0-891c7f3d2323/resource/2a38732d-04dc-4af5-8a52-f281a8ecebb7/download/person_vista_2024_2025.csv",
+   "file": "vista/person_vista_2024_2025.csv",
+   "registry": "vista-travel-survey",
+   "licence": "CC BY 4.0; attribute Department of Transport and Planning, Victoria",
+   "what": "VISTA, the Victorian Integrated Survey of Travel and Activity: person vista 2024 2025"
+  },
+  "vista_persons_vista_2012_2020_lga_v1": {
+   "url": "https://opendata.transport.vic.gov.au/dataset/174fbf40-bef0-434a-8af0-891c7f3d2323/resource/992a1ab5-6c41-43be-855c-7d4c3e24c3ef/download/persons_vista_2012_2020_lga_v1.csv",
+   "file": "vista/persons_vista_2012_2020_lga_v1.csv",
+   "registry": "vista-travel-survey",
+   "licence": "CC BY 4.0; attribute Department of Transport and Planning, Victoria",
+   "what": "VISTA, the Victorian Integrated Survey of Travel and Activity: persons vista 2012 2020 lga v1"
+  },
+  "vista_trips_vista_2012_2020_lga_v1": {
+   "url": "https://opendata.transport.vic.gov.au/dataset/174fbf40-bef0-434a-8af0-891c7f3d2323/resource/a05137c7-9593-40d7-9310-9a2bdfdbfe5d/download/trips_vista_2012_2020_lga_v1.csv",
+   "file": "vista/trips_vista_2012_2020_lga_v1.csv",
+   "registry": "vista-travel-survey",
+   "licence": "CC BY 4.0; attribute Department of Transport and Planning, Victoria",
+   "what": "VISTA, the Victorian Integrated Survey of Travel and Activity: trips vista 2012 2020 lga v1"
+  },
+  "vista_trips_vista_2022_2023": {
+   "url": "https://opendata.transport.vic.gov.au/dataset/174fbf40-bef0-434a-8af0-891c7f3d2323/resource/0ca7e68d-24f4-4124-854a-346336a0a7b8/download/trips_vista_2022_2023.csv",
+   "file": "vista/trips_vista_2022_2023.csv",
+   "registry": "vista-travel-survey",
+   "licence": "CC BY 4.0; attribute Department of Transport and Planning, Victoria",
+   "what": "VISTA, the Victorian Integrated Survey of Travel and Activity: trips vista 2022 2023"
+  },
+  "vista_trips_vista_2023_2024": {
+   "url": "https://opendata.transport.vic.gov.au/dataset/174fbf40-bef0-434a-8af0-891c7f3d2323/resource/c37bf08d-f4d0-4c92-b341-499ceb0eab1d/download/trips_vista_2023_2024.csv",
+   "file": "vista/trips_vista_2023_2024.csv",
+   "registry": "vista-travel-survey",
+   "licence": "CC BY 4.0; attribute Department of Transport and Planning, Victoria",
+   "what": "VISTA, the Victorian Integrated Survey of Travel and Activity: trips vista 2023 2024"
+  },
+  "vista_trips_vista_2024_2025": {
+   "url": "https://opendata.transport.vic.gov.au/dataset/174fbf40-bef0-434a-8af0-891c7f3d2323/resource/f8d93c74-cf02-48d7-a368-fc207c0b3c4f/download/trips_vista_2024_2025.csv",
+   "file": "vista/trips_vista_2024_2025.csv",
+   "registry": "vista-travel-survey",
+   "licence": "CC BY 4.0; attribute Department of Transport and Planning, Victoria",
+   "what": "VISTA, the Victorian Integrated Survey of Travel and Activity: trips vista 2024 2025"
+  },
+  "wpp2016_vic": {
+   "url": "https://www.abs.gov.au/census/find-census-data/datapacks/download/2016_WPP_SA2_for_VIC_short-header.zip",
+   "file": "2016_WPP_SA2_VIC.zip",
+   "registry": "abs-census-2021-wpp-pow-sa2",
+   "licence": "CC BY 4.0 (ABS copyright page); attribute Australian Bureau of Statistics",
+   "what": "Working Population Profile 2016, Victoria, by place-of-work SA2"
+  },
+  "wpp2021_vic": {
+   "url": "https://www.abs.gov.au/census/find-census-data/datapacks/download/2021_WPP_SA2_for_VIC_short-header.zip",
+   "file": "2021_WPP_SA2_VIC.zip",
+   "registry": "abs-census-2021-wpp-pow-sa2",
+   "licence": "CC BY 4.0 (ABS copyright page); attribute Australian Bureau of Statistics",
+   "what": "Working Population Profile 2021, Victoria, by place-of-work SA2"
+  },
+  "overture": {
+   "url": "s3://overturemaps-us-west-2/release/2026-11-18.0/theme=places/type=place/",
+   "file": "overture_places_melbourne_2026-11-18.0.parquet",
+   "registry": "overture-places",
+   "licence": "per row: CDLA-Permissive-2.0 (Meta, Microsoft), Apache-2.0 (Foursquare: keep its notice), CC0 (AllThePlaces)",
+   "what": "Overture Maps places in the box, read over S3 with DuckDB, no key"
+  },
+  "overture_buildings": {
+   "file": ".geo/melbourne/overture/building.parquet",
+   "registry": "overture-buildings-melbourne",
+   "licence": "ODbL 1.0 (OpenStreetMap) and CDLA-Permissive-2.0 (Overture); attribute OpenStreetMap contributors and Overture Maps Foundation",
+   "what": "the bake's Overture buildings, for floor area"
+  },
+  "osm": {
+   "file": ".geo/melbourne/osm/city.osm.pbf",
+   "bytes": 116258603,
+   "modified": "2026-12-04",
+   "registry": "osm-vic-extract",
+   "licence": "ODbL 1.0; attribute OpenStreetMap contributors (arrays made from it are a derived database under the same licence)",
+   "what": "the bake's OpenStreetMap extract of the city"
+  }
+ }
+}

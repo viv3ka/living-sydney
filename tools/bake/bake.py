@@ -7,7 +7,9 @@
     f/{x}_{y}.bin                 ground, 4 km far LOD
     b/{x}_{y}.bin  m/  l/         buildings: full, mid, far (4 km)
     t/{x}_{y}.bin                 trees + street lights; what each tree is and how that is known (tree_hook.py)
+    p/{x}_{y}.bin                 the walking and riding network, 1 km (paths.py, ptile.py)
     trees.json                    the taxa and sources a tree tile's sections index, when the city hands the bake its trees
+    stations.json                 the network's nodes people leave each station, stop group and wharf by (paths.py), named in meta.json
 """
 import sys, os, json, struct, pickle, gzip, math, time, collections, traceback, re, functools
 import numpy as np, shapely, mapbox_earcut as earcut
@@ -955,7 +957,9 @@ if __name__ == '__main__':
         if name and c <= 5:
             p = g.interpolate(.5, normalized=True); k = (name, round(p.x / 2500), round(p.y / 2500))
             if k not in st or g.length > st[k][2]: st[k] = (round(p.x), round(p.y), g.length)
-    json.dump(dict(lat0=LAT0, lon0=LON0, mLat=M_LAT, mLon=M_LON, tile=TILE, cell=CELL, gx0=GX0, gn0=GN0, gw=GW, gh=GH, mats=list(MAT), styles=list(STY), tiles=man, hoods=hd, built=time.strftime('%Y-%m-%d'), trees=HOOK.on), open(f'{OUT}/meta.json', 'w'), separators=(',', ':'))
+    import paths   # the walking and riding network (p tiles), from what was prepared above; it changes nothing written so far
+    man['p'] = paths.bake(sys.modules[__name__], OUT)
+    json.dump(dict(lat0=LAT0, lon0=LON0, mLat=M_LAT, mLon=M_LON, tile=TILE, cell=CELL, gx0=GX0, gn0=GN0, gw=GW, gh=GH, mats=list(MAT), styles=list(STY), tiles=man, hoods=hd, built=time.strftime('%Y-%m-%d'), trees=HOOK.on, **paths.META), open(f'{OUT}/meta.json', 'w'), separators=(',', ':'))
     json.dump(dict(places=places, poi=poi, streets=[[k[0], v[0], v[1]] for k, v in st.items()]), open(f'{OUT}/places.json', 'w'), separators=(',', ':'))
     if HOOK.on: json.dump(HOOK.json(), open(f'{OUT}/trees.json', 'w', encoding='utf-8'), separators=(',', ':'), ensure_ascii=False)
     log('done', dict(tot), {k: len(v) for k, v in man.items()})

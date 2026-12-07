@@ -1,0 +1,174 @@
+{
+ "about": "Parameters for people walking, running and riding in both cities (docs/ACTIVE_TRAVEL_PLAN.md, \"The contract\"), from the table \"Recommended defaults\" and the sections behind it in docs/active-travel/research-methods.md, and the plan's table \"Parameters the plan takes\". Every value carries src (the source and where in it) and standing (how the report read it). A value the report recalled from memory, took from a source it did not open, or assumed with no source is null, with why, and fallback: what the code uses in its place. A value a later workstream will fit from data is null with standing pending, names that workstream in fitBy, and has no fallback: nothing uses a guess in its place. The weather multipliers are as measured; the plan scales them so that their average over a year is one (workstream L). Read with shared/movement/parameters.ts.",
+ "asof": "2026-12-07",
+ "standings": {
+  "F": "the full text was opened and the relevant part read",
+  "A": "only an abstract or a catalogue record was opened",
+  "S": "from a secondary source that was read, named in src",
+  "M": "recalled from memory and not verified: never a value here",
+  "X": "the source could not be opened: never a value here",
+  "computed": "computed for the report from data or sources it names",
+  "assumed": "an assumption no source supports: never a value here",
+  "pending": "no source yet: the workstream named in fitBy fits it from data; null until then, with no fallback"
+ },
+ "speed": {
+  "walk": {
+   "mean": {"value": 1.34, "unit": "m/s", "src": "Weidmann 1993 (not opened), confirmed in Seyfried et al. 2005, arXiv physics/0506170 (research-methods.md §5, Walking)", "standing": "F"},
+   "sd": {"value": 0.26, "unit": "m/s", "src": "Weidmann 1993, at second hand (research-methods.md §5, Walking)", "standing": "S"},
+   "limits": {"value": null, "unit": "m/s", "src": "research-methods.md, Recommended defaults: \"limits 0.6–2.2\", given as Weidmann 1993's", "standing": "X", "why": "Weidmann 1993 was not opened, and nothing the report read gives the limits", "fallback": [0.6, 2.2]},
+   "older": {"value": 1.15, "unit": "m/s", "src": "research-methods.md, Recommended defaults: mean at 65 and over, after Bohannon and Williams Andrews 2011, Physiotherapy 97:182–189 (table read from a university sheet)", "standing": "A"},
+   "olderSlow": {"value": 0.97, "unit": "m/s", "src": "Knoblauch, Pietrucha and Nitzburg 1996, TRR 1538:27–38 (research-methods.md §5): 15th percentile crossing a road at 65 and over", "standing": "A"},
+   "pram": {"value": null, "unit": "m/s", "src": "research-methods.md, Recommended defaults: \"Assumption; FHWA's slow design value\"", "standing": "assumed", "why": "nobody measured people with prams or small children: 1.0 m/s is FHWA-RD-98-107's design speed where more than a fifth of walkers are elderly", "fallback": 1.0},
+   "stairs": {"value": 0.5, "unit": "m/s along the ground", "src": "FHWA-RD-98-107 after Fruin (research-methods.md §5): 0.40–0.53 m/s along the ground; Weidmann's 0.44 at second hand", "standing": "F"}
+  },
+  "walkSlope": {
+   "k": {"value": 3.5, "src": "Tobler's hiking function, W = 6·exp(−3.5·|S + 0.05|) km/h, confirmed in Campbell et al. 2019, Applied Geography 106:93–107 (research-methods.md §5, Gradient)", "standing": "F", "note": "speed = flat speed × exp(−k·|S + offset|) ÷ exp(−k·offset), S the grade as a fraction"},
+   "offset": {"value": 0.05, "src": "Tobler, as in Campbell et al. 2019 (research-methods.md §5): fastest on a 5% descent", "standing": "F"}
+  },
+  "crowd": {
+   "free": {"value": 1.34, "unit": "m/s", "src": "Weidmann's relation as given in Duives et al. 2019, arXiv 1908.07208 (research-methods.md §5, From a flow to a crowd)", "standing": "F", "note": "v = free·[1 − exp(−gamma·(1/D − 1/jam))] at D people per m²"},
+   "gamma": {"value": 1.913, "unit": "people per m²", "src": "Weidmann, as in Duives et al. 2019 (research-methods.md §5)", "standing": "F"},
+   "jam": {"value": 5.4, "unit": "people per m²", "src": "Weidmann, as in Duives et al. 2019 (research-methods.md §5)", "standing": "F"},
+   "fruin": {"value": [23, 33, 49, 66, 82], "unit": "people a minute per metre of width", "src": "Fruin as tabulated in Metrolinx DS-12, 2024 (research-methods.md §5, levels of service): the upper bounds of levels A to E", "standing": "F"}
+  },
+  "run": {
+   "mean": {"value": 2.6, "unit": "m/s", "src": "Strava's 2024 average run, 2.62 m/s (news report), and parkrun's average 5 km (snippet) (research-methods.md §5, Running)", "standing": "S"},
+   "sd": {"value": null, "unit": "m/s", "src": "research-methods.md, Recommended defaults: \"sd 0.5 … spread assumed\"", "standing": "assumed", "why": "no source gave a spread of running speeds", "fallback": 0.5},
+   "limits": {"value": null, "unit": "m/s", "src": "research-methods.md, Recommended defaults: \"limits 1.9–4.2 … spread assumed\"", "standing": "assumed", "why": "no source gave a spread of running speeds", "fallback": [1.9, 4.2]}
+  },
+  "ride": {
+   "cycleway": {"value": 20, "unit": "km/h", "src": "Queensland TMR 2020, \"Speed management on shared paths\": permanent counters in south-east Queensland average 20 km/h (research-methods.md §5, Cycling)", "standing": "F"},
+   "cyclewaySd": {"value": null, "unit": "km/h", "src": "research-methods.md, Recommended defaults: \"(sd 5)\"", "standing": "assumed", "why": "the report gives no source for the spread", "fallback": 5},
+   "sharedPath": {"value": 16, "unit": "km/h", "src": "Boufous, Hatfield and Grzebieta 2018, Accident Analysis and Prevention 110:171–176 (research-methods.md §5): median on twelve Sydney shared paths", "standing": "A", "note": "mean 18.4; about 80% at or under 20; slower where more than twenty pedestrians an hour"},
+   "slope": {"value": {"grade": [-6, -4, -2, 0, 2, 4, 6, 8, 10], "kmh": [35, 35, 26, 20, 17, 13, 10, 8, 6]}, "unit": "km/h by grade in per cent", "src": "research-methods.md §5, \"Derived for this report\": a steady-speed power balance with Parkin and Rotheram 2010's powers (abstract), scaled so the flat matches Queensland's 20 km/h", "standing": "computed"},
+   "cap": {"value": 35, "unit": "km/h", "src": "research-methods.md §5: the cap of the derived table, after Parkin and Rotheram 2010's design speed for steeper descents", "standing": "computed"}
+  },
+  "ebike": {
+   "flatGain": {"value": 2, "unit": "km/h over a bicycle", "src": "Schleinitz et al. 2017, Safety Science 92:290–297, abstract snippet (research-methods.md §5)", "standing": "S"},
+   "assistTo": {"value": 25, "unit": "km/h", "src": "NSW Government, e-bike rules (research-methods.md §5, Rules): assistance ends at 25 km/h", "standing": "F"},
+   "slope": {"value": {"grade": [-6, -4, -2, 0, 2, 4, 6, 8, 10], "kmh": [35, 35, 31, 25, 25, 21, 16, 13, 11]}, "unit": "km/h by grade in per cent", "src": "research-methods.md §5, derived for the report (250 W to 25 km/h)", "standing": "computed", "note": "what the motor allows, not what riders do"}
+  },
+  "scooter": {
+   "cruise": {"value": null, "unit": "km/h", "src": "research-methods.md, Recommended defaults: \"15–18 km/h … cruising speed assumed\"", "standing": "assumed", "why": "no measured Australian e-scooter speed was found", "fallback": [15, 18]},
+   "capVictoria": {"value": 20, "unit": "km/h", "src": "Victoria Police (research-methods.md §5, Rules)", "standing": "F"},
+   "capNswSharedPath": {"value": 10, "unit": "km/h", "src": "nsw.gov.au (research-methods.md §5, Rules): shared e-scooters in trial areas, on shared paths", "standing": "F"},
+   "capNswRoad": {"value": 20, "unit": "km/h", "src": "nsw.gov.au (research-methods.md §5, Rules): shared e-scooters on bicycle paths and roads signed 50 or less", "standing": "F"}
+  }
+ },
+ "reach": {
+  "walkDecay": {
+   "work": {"value": 1.68, "unit": "per km", "src": "Iacono, Krizek and El-Geneidy 2008, MnDOT 2008-11 (research-methods.md §4): walk to work", "standing": "F", "note": "exp(−βd); Minnesota. The report rounds it to 1.7"},
+   "shops": {"value": 2.11, "unit": "per km", "src": "Iacono et al. 2008 (research-methods.md §4): walk to shops", "standing": "F"},
+   "food": {"value": 1.4, "unit": "per km", "src": "Iacono et al. 2008 (research-methods.md §4): walk to a restaurant", "standing": "F"},
+   "recreation": {"value": 0.7, "unit": "per km", "src": "Iacono et al. 2008 (research-methods.md §4): walk for recreation, 0.69 to 0.77; the report recommends 0.7", "standing": "F"},
+   "bus": {"value": 2.15, "unit": "per km", "src": "Iacono et al. 2008 (research-methods.md §4): walk to a local bus", "standing": "F"},
+   "lightRail": {"value": 1.93, "unit": "per km", "src": "Iacono et al. 2008 (research-methods.md §4): walk to light rail", "standing": "F"},
+   "school": {"value": 0.99, "unit": "per km", "src": "VISTA 2012-13 to 2019-20 and 2022-23 to 2024-25 (Department of Transport and Planning, Victoria; CC BY 4.0): 1527 walking trips whose destination purpose was At school; beta is one over the mean trip length, the maximum-likelihood fit of exp(-beta d), each wave's weights scaled to average one; fitted by workstream G with tools/movement/ends.py --parameters", "standing": "computed", "note": "95% interval 0.93 to 1.05 from resampling the 1505 people; mean 1.01 km, median 0.82 km (ln 2 over the median gives 0.84). The same method on VISTA gives 1.19 per km for walks to work and 1.29 for walks to shops, where Iacono et al. (the other values here) give 1.68 and 2.11: Melbourne's walks run longer than those, so this value sits with VISTA's own, not Iacono's."},
+   "visitors": {"value": 1.05, "unit": "per km", "src": "VISTA 2012-13 to 2019-20 and 2022-23 to 2024-25 (Department of Transport and Planning, Victoria; CC BY 4.0): 120 walking trips for social or recreational purposes to a Tourist Place, Gallery or Museum, Theatre or Lookout: residents' walks to the places visitors go, since no survey follows visitors themselves; beta is one over the mean trip length, the maximum-likelihood fit of exp(-beta d), each wave's weights scaled to average one; fitted by workstream G with tools/movement/ends.py --parameters", "standing": "computed", "note": "95% interval 0.89 to 1.25 from resampling the 114 people; mean 0.95 km, median 0.81 km (ln 2 over the median gives 0.86). The same method on VISTA gives 1.19 per km for walks to work and 1.29 for walks to shops, where Iacono et al. (the other values here) give 1.68 and 2.11: Melbourne's walks run longer than those, so this value sits with VISTA's own, not Iacono's."}
+  },
+  "rideDecay": {
+   "work": {"value": 0.2, "unit": "per km", "src": "Iacono et al. 2008 (research-methods.md §4): cycle to work", "standing": "F"},
+   "shops": {"value": 0.51, "unit": "per km", "src": "Iacono et al. 2008 (research-methods.md §4): cycle to shops", "standing": "F"},
+   "recreation": {"value": 0.3, "unit": "per km", "src": "Iacono et al. 2008 (research-methods.md §4): cycle for recreation, 0.23 to 0.38; the report recommends 0.3", "standing": "F"}
+  },
+  "betweenness": {
+   "radius": {"value": 800, "unit": "m", "src": "Sevtsuk, Basu and Chancey 2021, PLOS ONE 16(9):e0257534 (research-methods.md §1, Network models): routing within 800 m", "standing": "F"},
+   "detour": {"value": 1.15, "src": "Sevtsuk, Basu and Chancey 2021 (research-methods.md §1): detour ratio", "standing": "F"},
+   "beta": {"value": 2.0, "unit": "per km", "src": "Sevtsuk, Basu and Chancey 2021 (research-methods.md §1): β = 0.002 per metre", "standing": "F"},
+   "betaStationsJobs": {"value": 1.0, "unit": "per km", "src": "Sevtsuk, Basu and Chancey 2021 (research-methods.md §1): 0.001 per metre between stations and jobs", "standing": "F"},
+   "radiusCarParksJobs": {"value": 400, "unit": "m", "src": "Sevtsuk, Basu and Chancey 2021 (research-methods.md §1): car parks to jobs limited to 400 m", "standing": "F"}
+  },
+  "toTrain": {
+   "scale": {"value": 870, "unit": "m", "src": "research-methods.md §4: share of train walkers from beyond d is exp(−(d/scale)^shape), fitted for the report to Daniels and Mulley 2013's quartiles", "standing": "computed"},
+   "shape": {"value": 2.5, "src": "research-methods.md §4, the same fit", "standing": "computed"},
+   "median": {"value": 749, "unit": "m", "src": "Daniels and Mulley 2013, J. Transport and Land Use 6(2):5–20 (research-methods.md §4): walks from home to a train, Sydney 2006–09, network distance", "standing": "F"},
+   "upperQuartile": {"value": 1018, "unit": "m", "src": "Daniels and Mulley 2013 (research-methods.md §4)", "standing": "F"},
+   "medianInner": {"value": 688, "unit": "m", "src": "Daniels and Mulley 2013 (research-methods.md §4): inner Sydney", "standing": "F"},
+   "medianOuter": {"value": 829, "unit": "m", "src": "Daniels and Mulley 2013 (research-methods.md §4): outer Sydney", "standing": "F"},
+   "limit": {"value": null, "unit": "m", "src": "research-methods.md, Recommended defaults: \"limit 2 km\"", "standing": "assumed", "why": "the report gives the limit without a source", "fallback": 2000}
+  },
+  "toBusTram": {
+   "mean": {"value": 480, "unit": "m", "src": "research-methods.md §4: a plain exponential fitted for the report to Daniels and Mulley 2013's bus quartiles (their mean 461 m)", "standing": "computed"},
+   "median": {"value": 364, "unit": "m", "src": "Daniels and Mulley 2013 (research-methods.md §4): walks from home to a bus", "standing": "F", "note": "Victoria Walks 2019: 390 m to a bus and 360 m to a tram in Melbourne"},
+   "limit": {"value": null, "unit": "m", "src": "research-methods.md, Recommended defaults: \"limit 1 km\"", "standing": "assumed", "why": "the report gives the limit without a source", "fallback": 1000}
+  },
+  "toMetroFerry": {"value": null, "src": "research-methods.md, Recommended defaults: \"metro and ferry as train\"", "standing": "assumed", "why": "no source was found for ferries or metro (research-methods.md §4); the report treats them as trains", "fallback": "toTrain"},
+  "fromCentreStation": {"value": 330, "unit": "m, mean", "src": "O'Sullivan and Morrall 1996, TRR 1538, at second hand (research-methods.md §4): 326 m from light rail in central Calgary", "standing": "S"}
+ },
+ "onFoot": {
+  "trainFromHome": {"value": 0.5, "unit": "share", "src": "Daniels and Mulley 2013 (research-methods.md §4): from home, 50% reach the train on foot", "standing": "F", "note": "Victoria Walks 2019: 48% in Melbourne"},
+  "trainAllOrigins": {"value": 0.66, "unit": "share", "src": "Victoria Walks (Eady and Burtt) 2019 (research-methods.md §4): from all origins 66% walk to the train", "standing": "F", "note": "the report's defaults table rounds it to 65%"},
+  "busTram": {"value": [0.89, 0.94], "unit": "share", "src": "Daniels and Mulley 2013: 89% reach the bus on foot from home; Victoria Walks 2019: 94% to bus and tram stops (research-methods.md §4)", "standing": "F"}
+ },
+ "arrival": {
+  "delay": {"value": 40, "unit": "s after the doors open", "src": "Molyneaux, Hänseler and Bierlaire 2014, STRC draft (research-methods.md §4, From train door to street): a dead time of 30 to 38 s before anyone leaves the platform; the report recommends 40 s", "standing": "F"},
+  "delaySd": {"value": 13, "unit": "s", "src": "Molyneaux et al. 2014 (research-methods.md §4)", "standing": "F"},
+  "lasts": {"value": [60, 120], "unit": "s", "src": "Molyneaux et al. 2014; Hänseler, Molyneaux and Bierlaire 2015 (research-methods.md §4): under a minute for up to 333 people, never seen to pass two", "standing": "F"},
+  "leave": {"value": 0.91, "unit": "share", "src": "Molyneaux et al. 2014 (research-methods.md §4): 91% leave the station, the rest change trains", "standing": "F"},
+  "throughStation": {"value": null, "src": "research-methods.md §4 and Gaps", "standing": "assumed", "why": "nobody has timed a Sydney or Melbourne station, from train to street", "fallback": "the walk from the platform to the exit at the walking speed"}
+ },
+ "week": {
+  "weekendOverWeekday": {
+   "commuterStreet": {"value": [0.16, 0.27], "unit": "weekend day over weekday", "src": "research-methods.md §2: computed for the report from the City of Melbourne's Southern Cross Station and Collins Place sensors", "standing": "computed"},
+   "retail": {"value": [1.0, 1.2], "unit": "weekend day over weekday", "src": "research-methods.md, Recommended defaults: computed for the report from the City of Melbourne's sensors (Bourke Street Mall and Town Hall 1.16, §2)", "standing": "computed"},
+   "nightlife": {"value": 1.6, "unit": "weekend day over weekday", "src": "research-methods.md §2: computed for the report (Chinatown 1.57, Lygon Street 1.59)", "standing": "computed"},
+   "commuterCycle": {"value": [0.4, 0.8], "unit": "weekend day over weekday", "src": "Phung and Rose 2007 (research-methods.md §2): weekday over weekend 1.25–2.55 on Melbourne's commuter trails", "standing": "F"},
+   "recreationalPath": {"value": [1.5, 2.0], "unit": "weekend day over weekday", "src": "Phung and Rose 2007 (1.5); Miranda-Moreno et al. 2013 (2.0) (research-methods.md §2)", "standing": "F"}
+  }
+ },
+ "rhythms": {
+  "commuter": {
+   "weekday": {"value": [0.002, 0.001, 0.0, 0.0, 0.0, 0.002, 0.014, 0.057, 0.168, 0.1, 0.048, 0.044, 0.071, 0.063, 0.051, 0.06, 0.105, 0.128, 0.044, 0.016, 0.009, 0.007, 0.006, 0.004], "unit": "share of the day in each hour from midnight", "src": "research-methods.md §2, Default profiles: the mean of the City of Melbourne's Southern Cross Station and Collins Place sensors, December 2025 to November 2026", "standing": "computed"},
+   "weekend": {"value": [0.01, 0.006, 0.004, 0.003, 0.003, 0.003, 0.008, 0.018, 0.029, 0.048, 0.064, 0.075, 0.091, 0.084, 0.083, 0.082, 0.083, 0.073, 0.068, 0.051, 0.033, 0.026, 0.032, 0.023], "unit": "share of the day in each hour from midnight", "src": "research-methods.md §2, Default profiles: the mean of the City of Melbourne's Southern Cross Station and Collins Place sensors, December 2025 to November 2026", "standing": "computed"}
+  },
+  "recreation": {
+   "weekday": {"value": [0.003, 0.002, 0.002, 0.002, 0.003, 0.005, 0.012, 0.096, 0.094, 0.04, 0.055, 0.055, 0.051, 0.073, 0.078, 0.068, 0.108, 0.1, 0.091, 0.028, 0.016, 0.008, 0.006, 0.004], "unit": "share of the day in each hour from midnight", "src": "research-methods.md §2, Default profiles: weekday: Miranda-Moreno et al. 2013's mixed-recreational shape rescaled to Phung and Rose 2007's shares; weekend: Miranda-Moreno's recreational class (Quebec trails, so no dawn peak)", "standing": "computed"},
+   "weekend": {"value": [0.0, 0.0, 0.0, 0.0, 0.0, 0.002, 0.011, 0.015, 0.026, 0.064, 0.114, 0.118, 0.104, 0.111, 0.12, 0.093, 0.067, 0.051, 0.045, 0.037, 0.016, 0.004, 0.001, 0.001], "unit": "share of the day in each hour from midnight", "src": "research-methods.md §2, Default profiles: weekday: Miranda-Moreno et al. 2013's mixed-recreational shape rescaled to Phung and Rose 2007's shares; weekend: Miranda-Moreno's recreational class (Quebec trails, so no dawn peak)", "standing": "computed"}
+  },
+  "retail": {
+   "weekday": {"value": [0.004, 0.002, 0.001, 0.001, 0.0, 0.002, 0.005, 0.013, 0.033, 0.037, 0.049, 0.069, 0.1, 0.106, 0.089, 0.085, 0.085, 0.096, 0.07, 0.051, 0.04, 0.031, 0.02, 0.011], "unit": "share of the day in each hour from midnight", "src": "research-methods.md §2, Default profiles: the City of Melbourne's Bourke Street Mall, Town Hall and Collins Street sensors", "standing": "computed"},
+   "weekend": {"value": [0.012, 0.007, 0.005, 0.003, 0.002, 0.002, 0.002, 0.004, 0.01, 0.025, 0.047, 0.073, 0.09, 0.1, 0.108, 0.105, 0.098, 0.082, 0.063, 0.052, 0.039, 0.031, 0.024, 0.016], "unit": "share of the day in each hour from midnight", "src": "research-methods.md §2, Default profiles: the City of Melbourne's Bourke Street Mall, Town Hall and Collins Street sensors", "standing": "computed"}
+  },
+  "nightlife": {
+   "weekday": {"value": [0.009, 0.005, 0.003, 0.002, 0.002, 0.001, 0.003, 0.009, 0.017, 0.022, 0.032, 0.047, 0.072, 0.074, 0.06, 0.056, 0.054, 0.075, 0.09, 0.099, 0.096, 0.084, 0.058, 0.03], "unit": "share of the day in each hour from midnight", "src": "research-methods.md §2, Default profiles: the City of Melbourne's Chinatown (Little Bourke Street) and Lygon Street sensors", "standing": "computed"},
+   "weekend": {"value": [0.04, 0.019, 0.011, 0.007, 0.003, 0.002, 0.002, 0.003, 0.007, 0.014, 0.026, 0.042, 0.058, 0.067, 0.064, 0.061, 0.058, 0.068, 0.081, 0.091, 0.088, 0.079, 0.064, 0.045], "unit": "share of the day in each hour from midnight", "src": "research-methods.md §2, Default profiles: the City of Melbourne's Chinatown (Little Bourke Street) and Lygon Street sensors", "standing": "computed"}
+  }
+ },
+ "weather": [
+  {"mode": "walk", "rows": ["commute", "utility"], "when": "rain", "over": [0.1, 0.5], "measure": "mm an hour", "value": 0.93, "src": "research-methods.md §3, Walking: computed for the report from 14 City of Melbourne sensors against Open-Meteo's archive, December 2025 to November 2026, the column \"All 14\"", "standing": "computed"},
+  {"mode": "walk", "rows": ["commute", "utility"], "when": "rain", "over": [0.5, 2], "measure": "mm an hour", "value": 0.77, "src": "research-methods.md §3, Walking: computed for the report from 14 City of Melbourne sensors against Open-Meteo's archive, December 2025 to November 2026, the column \"All 14\"", "standing": "computed"},
+  {"mode": "walk", "rows": ["commute", "utility"], "when": "rain", "over": [2, null], "measure": "mm an hour", "value": 0.65, "src": "research-methods.md §3, Walking: computed for the report from 14 City of Melbourne sensors against Open-Meteo's archive, December 2025 to November 2026, the column \"All 14\" (26 days)", "standing": "computed"},
+  {"mode": "walk", "rows": ["recreation"], "when": "rain", "over": [0.1, 0.5], "measure": "mm an hour", "value": 0.87, "src": "research-methods.md §3, Walking: computed for the report from 14 City of Melbourne sensors against Open-Meteo's archive, December 2025 to November 2026, the column \"River promenade and bridges\"", "standing": "computed"},
+  {"mode": "walk", "rows": ["recreation"], "when": "rain", "over": [0.5, 2], "measure": "mm an hour", "value": 0.58, "src": "research-methods.md §3, Walking: computed for the report from 14 City of Melbourne sensors against Open-Meteo's archive, December 2025 to November 2026, the column \"River promenade and bridges\"", "standing": "computed"},
+  {"mode": "walk", "rows": ["recreation"], "when": "rain", "over": [2, null], "measure": "mm an hour", "value": 0.41, "src": "research-methods.md §3, Walking: computed for the report from 14 City of Melbourne sensors against Open-Meteo's archive, December 2025 to November 2026, the column \"River promenade and bridges\"", "standing": "computed"},
+  {"mode": "walk", "rows": ["commute", "utility", "recreation"], "when": "after-rain", "over": [0.5, null], "measure": "mm in the last two hours, dry now", "value": 0.91, "src": "research-methods.md §3, Walking: computed for the report from 14 City of Melbourne sensors against Open-Meteo's archive, December 2025 to November 2026, \"Dry now, 0.5 mm or more in the last two hours\"", "standing": "computed"},
+  {"mode": "walk", "rows": ["commute", "utility", "recreation"], "when": "heat", "over": [8, 28], "measure": "°C, dry hours, 10 am to 7 pm", "value": 1.0, "src": "research-methods.md §3, Walking: computed for the report from 14 City of Melbourne sensors against Open-Meteo's archive, December 2025 to November 2026: \"no effect from 8 to 28 °C (0.99–1.01)\"", "standing": "computed"},
+  {"mode": "walk", "rows": ["commute", "utility", "recreation"], "when": "heat", "over": [28, 32], "measure": "°C, dry hours, 10 am to 7 pm", "value": 0.93, "src": "research-methods.md §3, Walking: computed for the report from 14 City of Melbourne sensors against Open-Meteo's archive, December 2025 to November 2026", "standing": "computed", "note": "weak: few hot days"},
+  {"mode": "walk", "rows": ["commute", "utility", "recreation"], "when": "heat", "over": [32, 36], "measure": "°C, dry hours, 10 am to 7 pm", "value": 0.87, "src": "research-methods.md §3, Walking: computed for the report from 14 City of Melbourne sensors against Open-Meteo's archive, December 2025 to November 2026 (7 days)", "standing": "computed", "note": "weak: few hot days"},
+  {"mode": "walk", "rows": ["commute", "utility", "recreation"], "when": "heat", "over": [36, null], "measure": "°C, dry hours, 10 am to 7 pm", "value": null, "src": "research-methods.md §3, Walking: computed for the report from 14 City of Melbourne sensors against Open-Meteo's archive, December 2025 to November 2026", "standing": "computed", "why": "the report's ×0.59 rests on two days either side of the Australia Day holiday, and the report says not to trust it", "fallback": 0.87, "note": "the fallback carries the 32–36 °C value on; that is groundwork's choice, not a source's"},
+  {"mode": "walk", "rows": ["commute", "utility", "recreation"], "when": "wind", "over": [0, 60], "measure": "km/h, gusts", "value": 1.0, "src": "research-methods.md §3, Walking: computed for the report from 14 City of Melbourne sensors against Open-Meteo's archive, December 2025 to November 2026: \"Gusts up to 60 km/h: no effect\"", "standing": "computed"},
+  {"mode": "walk", "rows": ["commute", "utility", "recreation"], "when": "dark", "value": 0.62, "src": "Uttley and Fotios 2017, J. Environmental Psychology 53:1–10 (research-methods.md §3, Darkness): daylight has 1.62 times the pedestrians that darkness has at the same clock hour", "standing": "F", "note": "Arlington, Virginia"},
+  {"mode": "ride", "rows": ["commute", "utility", "recreation"], "when": "rain-light", "value": 0.79, "src": "Ahmed, Rose and Jakob 2013, 13th WCTR (research-methods.md §3): light rain in the 6–9 am period, Melbourne, St Georges Road", "standing": "F", "note": "recreational riders lose about as much to rain as commuters (Phung and Rose 2007)"},
+  {"mode": "ride", "rows": ["commute", "utility", "recreation"], "when": "rain-heavy", "value": 0.54, "src": "Ahmed, Rose and Jakob 2013 (research-methods.md §3): heavy rain in the period, St Georges Road", "standing": "F"},
+  {"mode": "ride", "rows": ["commute", "utility"], "when": "wind", "over": [40, 62], "measure": "km/h", "value": [0.79, 0.89], "src": "Phung and Rose 2007, ATRF 30 (research-methods.md §3): strong wind, commuter trails, daily volumes at thirteen Melbourne sites", "standing": "F", "note": "utility riding takes the commuter trails' figure: no source separates it"},
+  {"mode": "ride", "rows": ["recreation"], "when": "wind", "over": [40, 62], "measure": "km/h", "value": [0.71, 0.84], "src": "Phung and Rose 2007 (research-methods.md §3): strong wind, recreational trails", "standing": "F"},
+  {"mode": "ride", "rows": ["commute", "utility", "recreation"], "when": "dark", "value": 0.72, "src": "Uttley and Fotios 2017 (research-methods.md §3, Darkness): daylight has 1.38 times the cyclists that darkness has at the same clock hour", "standing": "F", "note": "Arlington, Virginia"},
+  {"mode": "ride", "rows": ["commute"], "when": "holiday", "value": 0.25, "src": "Ahmed, Rose and Jakob 2013 (research-methods.md §3): a public holiday, −75% in the 6–9 am period at St Georges Road", "standing": "F"},
+  {"mode": "ride", "rows": ["recreation"], "when": "holiday", "value": 1.37, "src": "Phung and Rose 2007 (research-methods.md §2): public holidays lift recreational trails by up to 37%", "standing": "F", "note": "an upper bound"}
+ ],
+ "rideRainBands": {
+  "lightFrom": {"value": null, "unit": "mm an hour", "src": "Ahmed, Rose and Jakob 2013 (research-methods.md §3)", "standing": "assumed", "why": "the report does not give the paper's thresholds for light and heavy rain in the period", "fallback": 0.1, "note": "the fallback borrows walking's bands; groundwork's choice"},
+  "heavyFrom": {"value": null, "unit": "mm an hour", "src": "Ahmed, Rose and Jakob 2013 (research-methods.md §3)", "standing": "assumed", "why": "the report does not give the paper's thresholds for light and heavy rain in the period", "fallback": 2, "note": "the fallback borrows walking's bands; groundwork's choice"}
+ },
+ "rideTemperature": {
+  "k": {"value": 0.0013, "unit": "per °C²", "src": "Ahmed, Rose and Jakob 2013 (research-methods.md §3): ln Q = 0.05·AT − 0.0013·AT², a multiplier of exp(−k·(AT − best)²) on apparent temperature, Melbourne", "standing": "F"},
+  "best": {"value": 20, "unit": "°C apparent", "src": "Ahmed, Rose and Jakob 2013 (research-methods.md §3): best apparent temperature about 20 °C at St Georges Road", "standing": "F"},
+  "recreationSensitivity": {"value": [1.3, 2.0], "unit": "times the commuter k", "src": "Phung and Rose 2007 (research-methods.md §3): recreational trails 1.3 to 2 times as sensitive to temperature as commuter trails", "standing": "F"}
+ },
+ "signal": {
+  "cycleSydney": {"value": 90, "unit": "s", "src": "City of Sydney Council resolution, 17 September 2018 (research-methods.md §5, Crossings and signals): most cycles in the centre cut from 110 s to 90 s", "standing": "F"},
+  "cycleMelbourne": {"value": null, "unit": "s", "src": "research-methods.md §5 and Gaps", "standing": "assumed", "why": "no cycle length was found for Melbourne", "fallback": 90, "note": "the fallback is Sydney's; groundwork's choice"},
+  "clearanceAsGreen": {"value": 0.69, "unit": "share of the clearance", "src": "FHWA-RD-98-107 (research-methods.md §5): in Brisbane people treated about 69% of the flashing clearance as green", "standing": "F", "note": "mean wait (C − g)²/(2C), chance of waiting (C − g)/C, g = walk + this share of the clearance"}
+ },
+ "keepLeft": {"value": "left", "src": "Australian Road Rules 250 and 242, for riders (research-methods.md §5, Which side); custom for people on foot", "standing": "F"}
+}
