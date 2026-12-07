@@ -1035,9 +1035,22 @@ Sources note. What has been done toward it, in order:
   reply as a failed request, so with a cold store it showed no pedestrian counter. That is the City's table, not the
   mending; but a deploy restarts the server, which would drop the counters the live site still holds from before, so
   no deploy goes out while that table is empty.
-- A second independent review, of the nine mending commits alone, was started at the merge. **The deploy waits for
-  it, and for Viveka's word**: she said to fix and to merge, and after a deploy that would have failed, the next one
-  is hers to release.
+- A second independent review, of the nine mending commits alone, came back at about 2:45 am: **nothing in them
+  should stop a deploy.** Seven of the eight findings mended and the sixth partly; `CsvRows` equal to `csv()` over
+  20,000 fuzzed files cut at every kind of boundary; `step` unable to oscillate or to count an hour twice; the cold
+  start on node 22, production's, adding 17 MB of heap; Sydney untouched. What it left, sent back to Q for one more
+  round: a feed that was only late still waits three hours where the lost minutes are never filled in, or where the
+  first poll after sees the returning hour part way; an empty reply fails the poll, so an empty table takes the
+  counters off the map instead of leaving them as their usual; a first sight too thin to judge can step a late feed
+  up before the whole hour shows it wrong, for up to an hour, in a case that needs four things at once; a corrupted
+  stored reason throws; and some words. The empty table is not a supposition: the City's per-minute pedestrian table
+  held nothing from about 1:58 to some time before 2:43 am on 8 December, and then 81 counters again.
+- **What a visitor would notice that was not told to Viveka before:** a pedestrian counter that counts nobody in an
+  hour will show its usual and "No count for this hour", since the table has no row for a minute without a count;
+  in the fixture's night that is 13 to 21 of 99 counters between 1 and 3 am. On the live site today such a counter
+  is simply absent (81 of about 100 at 2:43 am).
+- **The deploy waits for Viveka's word**: she said to fix and to merge, and after a deploy that would have failed,
+  the next one is hers to release.
 
 ### After wave 1
 
