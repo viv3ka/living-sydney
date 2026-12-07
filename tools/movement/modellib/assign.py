@@ -126,8 +126,9 @@ def push_gaps(net):
 
 Decision (b) of 8 December: the bake now opens these links to riding itself and marks them with bit 7 of byte 1 (N.PUSHED,
 "riders walk their bicycles here"; the rule as given to N is in the hand-over). A marked link has the RIDE bit, so this
-rule no longer finds it, and riders' weeks are written on it; `Graph` costs it as a gap. This rule stays for the gaps the
-bake leaves out."""
+rule no longer finds it, and riders' weeks are written on it; `Graph` costs it as a gap. On such a bake this rule does not
+run (`gaps`): the marked links' ends are riding nodes, and the rule would open walks beyond the marked ones (N's finding of 8
+December). It serves bakes made before bit 7."""
     n = len(net.nkey); r = np.nonzero(net.ride)[0]
     riding = np.zeros(n, bool); riding[net.a[r]] = True; riding[net.b[r]] = True
     w = np.nonzero(net.walk & ~net.ride & (net.length <= PUSH_M))[0]
@@ -139,6 +140,12 @@ bake leaves out."""
     out = np.zeros(len(net.id), bool)
     out[w] = d[net.a[w]] + net.length[w] + d[net.b[w]] <= PUSH_M + 3 * EPS
     return out
+
+
+def gaps(net):
+    """The walk-only links riders walk their bicycles along: on a bake that marks them (bit 7 of byte 1), exactly the marked
+    ones; on an older bake, those the model's own rule finds (push_gaps)."""
+    return net.pushed.copy() if net.pushed.any() else push_gaps(net)
 
 
 def ride_costs(net):
@@ -169,7 +176,7 @@ class Graph:
         if mode == 'walk':
             use = net.walk; fw, bw = walk_costs(net, how); back = use
         else:
-            fw, bw = ride_costs(net); gap = push_gaps(net) | net.pushed      # the bake's marked gaps, and any it left out
+            fw, bw = ride_costs(net); gap = gaps(net)                        # the bake's marked gaps (the model's rule on older bakes)
             fw[gap] = bw[gap] = net.length[gap].astype(np.float64) * PUSH
             use = net.ride | gap; back = (net.ride & ~net.oneway) | gap
         i = np.nonzero(use)[0]; j = np.nonzero(back)[0]

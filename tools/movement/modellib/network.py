@@ -26,7 +26,7 @@ KINDS = ptile.KINDS
 K = {k: i for i, k in enumerate(KINDS) if k}
 WALK, RIDE, ONEWAY, LIT, SEALED, BRIDGE, TUNNEL, PUSHED = (1 << i for i in range(8))
 # PUSHED: "riders walk their bicycles here", set by the bake (with RIDE) on the walk-only links of the push-gap rule
-# (assign.push_gaps; decision (b) of 8 December)
+# (assign.push_gaps; decision (b) of 8 December); on a bake that marks them the model's own rule does not run (assign.gaps)
 
 
 def log(*a): print(f'[model {time.strftime("%H:%M:%S")}]', *a, file=sys.stderr, flush=True)

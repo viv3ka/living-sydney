@@ -97,21 +97,29 @@ class Assignment(unittest.TestCase):
     def test_the_bake_marks_where_riders_walk(self):
         """Decision (b) of 8 December: the bake opens to riding the walk-only links of the push-gap rule and marks them with
         bit 7 of byte 1, "riders walk their bicycles here". A marked link is ridden at walking pace both ways (four times a
-        level ride's cost a metre), whatever its kind or one-way tag, and carries riders' weeks as any riding link does; the
-        model's own rule finds only the gaps the bake leaves out."""
+        level ride's cost a metre), whatever its kind or one-way tag, and carries riders' weeks as any riding link does.
+        On a bake that marks them the pushed links are exactly the marked ones: the model's own rule does not run, since the
+        marked links' ends are riding nodes and the rule would open walks beyond them (N's finding, 8 December). On an older
+        bake, with no link marked, the rule finds the gaps itself."""
         nx = np.array([0.0, 300.0, 318.0, 618.0, 628.0, 928.0]); ny = np.zeros(6)
         a = np.array([0, 1, 2, 3, 4]); b = np.array([1, 2, 3, 4, 5]); L = np.array([300, 18, 300, 10, 300], np.float32)
         d = np.zeros((5, 8), np.uint8); d[:, 0] = [N.K['cycleway'], N.K['crossing'], N.K['cycleway'], N.K['footpath'], N.K['cycleway']]
         d[:, 1] = [N.RIDE, N.WALK | N.RIDE | N.ONEWAY | N.PUSHED, N.RIDE, N.WALK, N.RIDE]     # the bake marked the crossing; the footpath it left
-        net = N.Net(dict(a=a, b=b, length=L, d=d, nkey=np.arange(6), nx=nx, ny=ny, id=np.arange(5), tx=np.zeros(5, int), ty=np.zeros(5, int),
-                         idx=np.arange(5), mid=np.column_stack([(nx[a] + nx[b]) / 2, np.zeros(5)]), vs=np.arange(0, 11, 2),
-                         vx=np.column_stack([nx[a], nx[b]]).ravel(), vy=np.zeros(10), ntype=np.zeros(6, np.uint8), version='t', box=None))
+        net_of = lambda d: N.Net(dict(a=a, b=b, length=L, d=d, nkey=np.arange(6), nx=nx, ny=ny, id=np.arange(5), tx=np.zeros(5, int), ty=np.zeros(5, int),
+                                      idx=np.arange(5), mid=np.column_stack([(nx[a] + nx[b]) / 2, np.zeros(5)]), vs=np.arange(0, 11, 2),
+                                      vx=np.column_stack([nx[a], nx[b]]).ravel(), vy=np.zeros(10), ntype=np.zeros(6, np.uint8), version='t', box=None))
+        net = net_of(d)
         self.assertEqual(net.pushed.tolist(), [False, True, False, False, False])
-        self.assertEqual(A.push_gaps(net).tolist(), [False, False, False, True, False])
+        self.assertEqual(A.gaps(net).tolist(), net.pushed.tolist())                     # exactly the marked ones
         G = A.Graph(net, 'ride')
         for e in np.nonzero(G.link == 1)[0]: self.assertAlmostEqual(G.cost[e], 18 * A.PUSH + A.EPS, places=3)
         self.assertEqual(sorted(G.dir[G.link == 1].tolist()), [0, 1])                    # both ways, one-way or not
+        self.assertFalse((G.link == 3).any())                                            # the footpath the bake left stays closed
         self.assertTrue(net.ride[1])                                                      # riders' weeks are written on it
+        old = d.copy(); old[1, 1] = N.WALK | N.ONEWAY                                     # an older bake, before bit 7
+        net = net_of(old)
+        self.assertEqual(A.gaps(net).tolist(), [False, True, False, True, False])
+        self.assertTrue((A.Graph(net, 'ride').link == 3).any())
 
     def test_counts_meet_only_through_routes(self):
         """The fault of 8 December: counters matched to a dead-end spur or an island, where no route passes."""

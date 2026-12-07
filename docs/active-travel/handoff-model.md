@@ -573,8 +573,10 @@ is a gap only where the whole walk from riding node to riding node is within 30 
 (`PUSH`, walking pace against 20 km/h on the level), both ways, with no slope or preference.
 
 Since 510a20f the model reads bit 7 of byte 1 (`network.PUSHED`, "riders walk their bicycles here"), set by the bake with
-RIDE on these links: it costs a marked link as a gap, writes riders' weeks on it (it has the RIDE bit), and keeps its own
-rule for the gaps the bake leaves out. The run reports how many links each gives.
+RIDE on these links: it costs a marked link as a gap and writes riders' weeks on it (it has the RIDE bit). On a bake that
+marks any link the model's own rule does not run (`assign.gaps`, since the commit after 47d0f02): the marked links' ends are
+riding nodes, and the rule run again would open walks beyond the marked ones, as N found. The rule serves only bakes made
+before bit 7. The run's report says which gave the gaps and how many links (`pushGaps`).
 
 ## What R must know (the drawing)
 
