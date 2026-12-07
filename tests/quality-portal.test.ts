@@ -446,6 +446,32 @@ describe.runIf(MEL)('the count adapters through what a portal can do', () => {
     expect(kept, iso(blip)).toBe(true);
   }, 120_000);
 
+  it('pedestrian counters, a fifth of them silent from 2 pm for a day: each says one since, from 2 pm, and names the people that span usually sees only while the table holds it whole (finding 4)', async () => {
+    const dead = T + 6 * H, fifth = new Set(pedWorld({}).ids.filter((_, i) => i % 5 === 0)), m: Moves = { nobody: (id, h) => fifth.has(id) && h >= dead };
+    const pw = pedWorld(m), table = countsTable(), wrong: string[] = [];
+    let named = 0, after = 0;
+    await drive('ped', pw, schedule(T, dead + 26 * H, EVERY.ped, m), [], (p) => {
+      readsBack(p);
+      const counters = (p.stored as Kept).counters;
+      for (const [id, c] of Object.entries(counters)) {
+        const st = c.st, r = st?.reason as any; if (!st || st.state === 'counted' || !fifth.has(id)) continue;
+        if (st.since !== dead || r.since !== dead) wrong.push(`${iso(p.at)} ${id}: since ${iso(st.since!)}, its reason since ${iso(r.since)}`);
+      }
+      for (const e of p.list) {
+        const why = String((e.props.quality as any)?.why ?? ''), id = e.id.split(':')[1], st = counters[id]?.st;
+        if (/^(Missing|Impaired) since [^:]*: .* since /.test(why)) wrong.push(`${iso(p.at)} ${e.label}: ${why}`);
+        const span = /a span that usually sees about ([\d,]+) people/.exec(why);
+        if (!span || !st?.at) { if (fifth.has(id) && p.at > dead + 17 * H) after++; continue; }
+        let usual = 0; for (let h = dead; h <= st.at; h += H) usual += tableUsual(table.get(`com-pedestrian-hourly:${id}`), h) ?? 0;
+        if (Math.abs(+span[1].replace(/,/g, '') - usual) > 1) wrong.push(`${iso(p.at)} ${e.label}: "${why}", of ${Math.round(usual)}`);
+        named++;
+      }
+    });
+    expect(wrong.slice(0, 3), `${wrong.length} wrong`).toEqual([]);
+    expect(named).toBeGreaterThan(0);
+    expect(after).toBeGreaterThan(0);
+  }, 120_000);
+
   for (const [label, moves] of PED_MOVES) {
     it(`pedestrian counters, the portal ${label}, the feed falling: never shown as counted on an hour whose whole look fails; an hour still coming in says so`, async () => {
       const m: Moves = { ...moves, health: (h) => (h >= T + 10 * H ? 0.05 : 1) }, pw = pedWorld(m), coming: string[] = [];

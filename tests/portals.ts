@@ -33,7 +33,7 @@ export interface Moves {
   away?: { from: number; to: number; lost?: boolean }[];
   /** hours never published at all */
   never?: (hour: number) => boolean;
-  /** the hours a count line counts nobody in, and so sends no row for (lines only) */
+  /** the hours a count line or a pedestrian counter counts nobody in, and so sends no row for */
   nobody?: (id: string, hour: number) => boolean;
   /** a first look in part: the share of an hour's counters published first, the rest `partLag` later */
   part?: number; partLag?: number;
@@ -156,7 +156,7 @@ export function pedWorld(moves: Moves & { drain?: { from: number; to: number }[]
   const cache = new Map<number, Map<string, number>>();
   const hour = (h: number) => {
     let c = cache.get(h); if (c) return c;
-    c = new Map(ids.map((id) => [id, counted(tableUsual(table.get(`com-pedestrian-hourly:${id}`), h), id, h, moves)]));
+    c = new Map(ids.map((id) => [id, moves.nobody?.(id, h) ? 0 : counted(tableUsual(table.get(`com-pedestrian-hourly:${id}`), h), id, h, moves)]));
     cache.set(h, c); return c;
   };
   /** the minutes of hour `h` holding counter `id`'s count `n`, as offsets from the hour, in order: n minutes of the hour's

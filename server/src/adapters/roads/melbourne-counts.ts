@@ -181,7 +181,7 @@ function lineEntity(l: LineHour, hour: [number, number], now: number): Entity {
         [`Usual riding, ${usualName}`, l.ur, 'people'],
       ]),
       on: l.kind,
-      status: `Counted by computer vision across a line on a ${l.kind === 'other' ? 'path or square' : l.kind}, by the hour, an hour or so behind; no images are kept.${mean ? ` The usual is ${mean}` : ''}`,
+      status: `Counted by computer vision across a line on a ${l.kind === 'other' ? 'path or square' : l.kind}, by the hour, an hour or so behind; no images are kept.${mean ? ` The usual is ${mean}.` : ''}`,
       attribution: COM,
     },
   };
@@ -199,7 +199,7 @@ export function countLines(input: CountLinesInput): Entity[] {
 }
 
 /** The count lines as a feed, for the Sources panel and the reading. */
-export const LINES = { id: 'com-transport-activity-counts', name: "The City of Melbourne's count lines", rest: 'Each line shows its usual for the hour until three hours running reach 40% of it.', late: 'Each line shows its usual for the hour until the counts come again.' };
+export const LINES = { id: 'com-transport-activity-counts', name: "The City of Melbourne's count lines", rest: 'Each line shows its usual for the hour until the lines together count 40% of their usual three hours running.', late: 'Each line shows its usual for the hour until the counts come again.', short: 'Each line shows its usual for the hour until an hour in which the lines together count 40% of their usual.' };
 
 /** A line's hour for the judgement: the people it counted in the modes it has a usual for, against that usual. A road line
  *  with a usual for riding only is judged by its riders: cyclists counted 44 an hour five hours running on La Trobe Street
@@ -405,7 +405,8 @@ function caseyEntity(r: any, t: number, now: number, usual?: Map<string, { mean:
 }
 
 /** Casey's street counters as a feed. */
-export const CASEY_FEED = { id: 'casey-pedestrian-hourly', name: "The City of Casey's street counters", rest: 'Each counter shows its usual for the hour until three hours running reach 40% of it.', late: 'Each counter shows its usual for the hour until the counts come again.' };
+/** Casey's feed is never judged by its share (`judgeCasey`): it is down only when nothing new comes, and its words say so. */
+export const CASEY_FEED = { id: 'casey-pedestrian-hourly', name: "The City of Casey's street counters", late: 'Each counter shows its usual for the hour until the counts come again.' };
 
 /**
  * Judge Casey's street channels on the newest hour `hour` (its start), from their rows over the hours asked for (`rows`, every
@@ -442,11 +443,12 @@ export function judgeCasey({ rows, usual, usualHour, hour, from, now, k, table, 
   const out: Entity[] = [];
   for (const id of ids) {
     const last = newest.get(id); if (last?.dev_label === 'Deactivated') continue;
-    // the hours since its last Active row, where that was before the hours asked for (about three months at most)
-    const before = lastActive?.get(id), hours: CounterHour[] = before != null && before < from ? quietHours(before, from - HOUR, usualAt(id), from, 24 * 92) : [];
+    // the hours since its last Active row, where that was before the hour before the hours asked for (about three months at
+    // most); one in that hour leaves none quiet before them, and the first of them is the first after a row
+    const before = lastActive?.get(id), hours: CounterHour[] = before != null && before < from - HOUR ? quietHours(before, from - HOUR, usualAt(id), from, 24 * 92) : [];
     for (let t = from; t <= hour; t += HOUR) {
       const r = by.get(id)?.get(t);
-      hours.push({ at: t, n: r?.dev_label === 'Active' && r.val_calibrated != null ? num(r.val_calibrated) : null, usual: usualAt(id)(t), ...(t === from && !hours.length ? { open: true } : {}) });
+      hours.push({ at: t, n: r?.dev_label === 'Active' && r.val_calibrated != null ? num(r.val_calibrated) : null, usual: usualAt(id)(t), ...(t === from && !hours.length && before !== from - HOUR ? { open: true } : {}) });
     }
     const c = (k.counters[id] ??= {});
     // a channel's rows land up to half an hour apart: one with no row yet for the hour is judged on it once the hour is whole
@@ -460,14 +462,14 @@ export function judgeCasey({ rows, usual, usualHour, hour, from, now, k, table, 
       out.push({ ...e, props: { ...e.props, quality: quality(shown, feed, now, { walk: [num(fresh.val_calibrated), tableUsual(site, t) ?? null] }) } });
       continue;
     }
+    const tu = usualAt(id)(hour);
+    // counted, with no row for this hour: no count for it, as the other counters say, so its usual where it has one; off the
+    // map otherwise
+    if (shown.state === 'counted' && tu == null) continue;
     const ref = last ?? (site ? { dev_netid: id, devicename: site.name.split(', ').slice(1).join(', ').split(':')[0], dev_site: site.name.split(', ')[0], loc_lat: site.lat, loc_lng: site.lon } : undefined);
     const e = ref && caseyEntity(ref, hour, now); if (!e) continue;
-    const tu = usualAt(id)(hour);
-    // counted, but with nothing yet for this hour: shown as the usual, and nothing on it taken as a count
-    const q = shown.state === 'counted'
-      ? { ...quality(shown, feed, now, { walk: [null, tu ?? null] }), state: 'missing' as const, why: 'Missing: no count for this hour yet.' }
-      : quality(shown, feed, now, { walk: [null, tu ?? null] });
-    out.push(usualEntity(e, [[`Usual, ${KIND_LABEL[kindOfDay(hour)]} ${span(hour, hour + HOUR)}`, tu, tableDays(site, hour)]], q, { name: CASEY_FEED.name, st: k.feed }, now, hour));
+    const q = quality(shown, feed, now, { walk: [null, tu ?? null] });
+    out.push(usualEntity(e, [[`Usual, ${KIND_LABEL[kindOfDay(hour)]} ${span(hour, hour + HOUR)}`, tu, tableDays(site, hour)]], shown.state === 'counted' ? noCount(q) : q, { name: CASEY_FEED.name, st: k.feed }, now, hour));
   }
   return out;
 }
@@ -634,7 +636,7 @@ export default defineAdapter([
           ...(stale ? { stale: Number.isFinite(newest) ? newest + HOUR : k.newest ?? null } : {}),
         });
       }
-      ctx.note?.(feedNote(k.feed, now, CASEY_FEED));
+      ctx.note?.(feedNote(k.feed, now, CASEY_FEED.late));
       keep(ctx, k);
       ctx.setEntities(list);
     },

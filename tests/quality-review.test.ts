@@ -540,7 +540,7 @@ describe('8. the lower findings', () => {
     const e = a.seen.set[0].find((x) => x.id === 'com-transport-activity-counts:57885')!;
     expect(e.basis).toBe('observed');
     const site = countsTable().get('com-transport-activity-counts:57885:walk')!;
-    expect(e.props.status).toMatch(new RegExp(`no images are kept\\. The usual is the mean of (${site.days[0]}|\\d+ to \\d+) weekdays$`));
+    expect(e.props.status).toMatch(new RegExp(`no images are kept\\. The usual is the mean of (${site.days[0]}|\\d+ to \\d+) weekdays\\.$`));
   });
 
   it.runIf(MEL)("h. a feed gone quiet shows its usual as of its newest count, so the newest observation does not move, and says it is late (from the API)", async () => {

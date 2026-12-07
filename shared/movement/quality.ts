@@ -163,7 +163,8 @@ function stepOnce(prev: Standing | undefined, v: Verdict, rule: Pick<Rule, 'run'
     // its counts: it steps down from this hour, as a feed counted would
     const fault = v.reason.code !== 'stale' && v.reason.code !== 'none';
     const since = ((base.late && fault) || rest.since == null) && v.since != null ? { since: v.since } : {};
-    return { ...rest, ...since, state: v.state, reason: v.reason, run: 0, at, ...late };
+    // failing again with no hour counted between: the same spell, said with one since
+    return { ...rest, ...since, state: v.state, reason: base.run === 0 ? still(base.reason, v.reason) : v.reason, run: 0, at, ...late };
   }
   if (!base) return { state: 'counted', run: 0, at };
   // an hour judged before is not counted twice; but a feed down only for want of anything new steps up at its first sound
@@ -176,10 +177,33 @@ function stepOnce(prev: Standing | undefined, v: Verdict, rule: Pick<Rule, 'run'
   // An hour of too few counters is not the feed back: a table filling again a counter at a time
   if (v.says === 'holds') return base.late && !v.few ? { state: 'counted', run: 0, at } : { ...base, at };
   const { back, ...rest } = base;
-  // an hour that falls short breaks the run, and is the newest word on the feed: its share, impaired (counts came, too few)
-  if (v.says === 'short') return { ...rest, run: 0, at, ...(v.share != null ? { state: 'impaired' as const, reason: { code: 'short' as const, at: v.at, share: v.share } } : {}) };
+  // an hour that falls short breaks the run, and is the newest word on the feed: its share, impaired (counts came, too few).
+  // A feed down only for want of anything new is impaired from its first hour back that falls short, and stays late: the
+  // hour may hold only what came after a portal's gap, and its first hour that qualifies steps it up
+  if (v.says === 'short') {
+    if (v.share == null) return { ...rest, run: 0, at };
+    const from = rest.since == null || (rest.late && rest.state === 'missing') ? { since: v.at } : {};
+    return { ...rest, ...from, state: 'impaired', reason: { code: 'short', at: v.at, share: v.share }, run: 0, at };
+  }
   const run = base.run + 1;
   return run >= (base.late ? rule.afterLate : rule.run) ? { state: 'counted', run: 0, at } : { ...rest, run, at, back: back ?? v.at };
+}
+
+/**
+ * The reason of a standing down already that fails again with no hour counted between: the spell it is in, from its start,
+ * where the newer look sees less of it (a silence older than the hours a source holds, one number counted longer than the
+ * hours kept), so that its words name one since. A newer look that sees as far back, or further, is taken as it is.
+ */
+function still(prev: Reason | undefined, next: Reason): Reason {
+  const quiet = (r: Reason): r is Extract<Reason, { code: 'silent' | 'nobody' }> => r.code === 'silent' || r.code === 'nobody';
+  // a look that begins where the spell began sees no further back: the start known before stands
+  if (prev && quiet(prev) && quiet(next) && prev.since <= next.since) {
+    return { code: next.code, since: prev.since, expected: Math.max(prev.expected, next.expected), ...(prev.atLeast && (prev.since < next.since || next.atLeast) ? { atLeast: true as const } : {}) };
+  }
+  if (prev?.code === 'stuck' && next.code === 'stuck' && prev.value === next.value && prev.since < next.since) {
+    return { ...next, since: prev.since, hours: next.hours + Math.round((next.since - prev.since) / HOUR) };
+  }
+  return next;
 }
 
 /** Every verdict in turn, oldest first. */
@@ -292,8 +316,11 @@ export function when(t: number, now?: number): string {
 const pct = (x: number) => (x < 0.01 ? 'less than 1%' : `${Math.round(x * 100)}%`);
 /** How many would usually have passed in a silence, while that says something: within a day of its start. A silence of weeks
  *  is said by its since alone. */
+/** The people a span of silence or zeros usually sees, named only within sixteen hours of its start: the reach of the
+ *  shortest window a source gives (the pedestrian table's), past which a spell is seen in part and its people are not known
+ *  whole, though its start is (`still`). */
 const passed = (r: { since: number; expected: number }, now?: number) =>
-  now != null && now - r.since > 24 * HOUR ? '' : `, a span that usually sees about ${r.expected.toLocaleString('en-AU')} people`;
+  now != null && now - r.since > 16 * HOUR ? '' : `, a span that usually sees about ${r.expected.toLocaleString('en-AU')} people`;
 
 /** What was seen, as the clause after a colon: "no count since 2:14 pm, a span that usually sees about 640 people". `unit`
  *  names what a feed's numbers are of (people; vehicles reporting how full they are). The public site's words say a thing

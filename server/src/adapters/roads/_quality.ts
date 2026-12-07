@@ -156,7 +156,8 @@ export const EMPTY_FOR = 10 * MIN;
 export function emptyAnswer(ctx: Pick<AdapterContext, 'cacheGet' | 'cacheSet'> & Partial<Pick<AdapterContext, 'log'>>, now: number, what: string): Kept {
   const k = kept(ctx, now);
   k.empty ??= now;
-  if (now - k.empty < EMPTY_FOR) { keep(ctx, k); throw new Error(`${what} answered empty, ${Math.round((now - k.empty) / MIN)} min after the first empty answer`); }
+  const mins = Math.round((now - k.empty) / MIN);
+  if (now - k.empty < EMPTY_FOR) { keep(ctx, k); throw new Error(`${what} answered empty${mins ? ` again, ${mins} minutes after the first time` : ''}`); }
   return k;
 }
 
@@ -167,11 +168,12 @@ export function remember(hours: CounterHour[] | undefined, h: CounterHour, max =
 }
 
 /** The feed's words for the Sources panel while it is not counted, or undefined while it is: why, and what its counters show
- *  until when (`rest`; `late` for a feed down only because nothing new came, which steps up at its first whole hour). */
-export function feedNote(feed: Standing | undefined, now: number, words: string | { rest: string; late?: string }): string | undefined {
+ *  until when (`rest`; `late` for a feed down only because nothing new came, which steps up at its first whole hour; `short`
+ *  for such a feed whose hour back fell short, which steps up at its first hour that qualifies). */
+export function feedNote(feed: Standing | undefined, now: number, words: string | { rest: string; late?: string; short?: string }): string | undefined {
   if (!feed || feed.state === 'counted') return undefined;
   const w = typeof words === 'string' ? { rest: words } : words;
-  return `${standingWords(feed, now)} ${feed.late && w.late ? w.late : w.rest}`;
+  return `${standingWords(feed, now)} ${feed.late ? (feed.state === 'impaired' ? w.short : w.late) ?? w.rest : w.rest}`;
 }
 
 /** What `props.quality` says of a counter shown as `shown`, its feed being `feed`. */
@@ -189,8 +191,8 @@ export function quality(shown: Standing, feed: { id: string; name: string; st?: 
  *  come in). The poll fails, so that nothing is judged or shown from it, and the list a visitor has stays as it was. */
 export class Unsound extends Error {}
 
-/** What a counter shows while its feed's hour is still coming in: the hour as it stands would fail were it whole. */
-export const COMING = "This hour's counts are still coming in.";
+/** What a counter shows while its feed's hour, as it stands, would fail were it whole: what the look holds. */
+export const COMING = 'The counts for this hour so far are too few to show.';
 /** What `props.quality` says of a counter that is counted but sent nothing for the hour shown: missing for this hour, its
  *  counts null, so that nothing on it is taken as a count. */
 export function noCount(q: CounterQuality): CounterQuality {
@@ -214,7 +216,8 @@ export function usualEntity(base: Entity, usual: [string, number | undefined, nu
     props: {
       readings: readings(known.map(([name, value]) => [name, value, 'people'])),
       ...(base.props.on ? { on: base.props.on } : {}),
-      status: `${known.length ? `The usual for this hour${mean ? `, ${mean}` : ''}` : 'The usual for this hour is unknown'}. ${why}`.trim(),
+      // without a usual, the words alone: the readings show none, and the panel names one thing it lacks
+      status: known.length ? `The usual for this hour${mean ? `, ${mean}` : ''}. ${why}`.trim() : why || 'The usual for this hour is unknown.',
       quality: q,
       attribution: base.props.attribution,
     },

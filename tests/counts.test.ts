@@ -206,7 +206,7 @@ describe.runIf(MEL)('count lines, live', () => {
   it('says why in words the Sources panel can show whole', () => {
     const k: Kept = { counters: {} }; judgeLines({ ...input, k, rule: FEW });
     const why = feedNote(k.feed, now, LINES.rest)!;
-    expect(why).toBe('Impaired: the hour from 7 pm held 9% of the usual count. Each line shows its usual for the hour until three hours running reach 40% of it.');
+    expect(why).toBe('Impaired: the hour from 7 pm held 9% of the usual count. Each line shows its usual for the hour until the lines together count 40% of their usual three hours running.');
     expect(why.length).toBeLessThanOrEqual(220);
   });
   it('lands in the walking and riding counters', () => { for (const e of list) expect(layerOfEntity(e)?.id).toBe('people'); });
@@ -262,7 +262,7 @@ describe.runIf(MEL)('count lines, the poll', () => {
     expect(set).toHaveLength(1);
     expect(set[0].map((e) => e.id.split(':')[1]).sort()).toEqual(['43772', '44864', '45038', '45039', '45040', '56066', '57885', '58147']);
     for (const e of set[0]) expect(e.basis).toBe('estimated');
-    expect(notes).toEqual(['Impaired since 2 pm on 18 November: the hour from 7 pm held 9% of the usual count. Each line shows its usual for the hour until three hours running reach 40% of it.']);
+    expect(notes).toEqual(['Impaired since 2 pm on 18 November: the hour from 7 pm held 9% of the usual count. Each line shows its usual for the hour until the lines together count 40% of their usual three hours running.']);
     expect(store.get('quality')).toMatchObject({ feed: { state: 'impaired', since: FALL, at: Date.parse('2026-12-07T08:00:00Z') } });
   });
   it('shows the lines again by itself once an hour is whole, starting without a store', async () => {
