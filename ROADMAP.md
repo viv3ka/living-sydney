@@ -97,7 +97,6 @@ for and refetches the inputs cut to them when they change; the ground tiles keep
 - **Harbour floor.** The NSW bathymetry mosaic, for depth and tidal flats.
 - **Street lights.** City of Sydney's light and smart poles.
 - **Landmarks.** The Harbour Bridge's approach spans and the pylons' string courses; Anzac Bridge; Sydney Tower's turret.
-- **Boot screen.** The loading drawing is still Boston's skyline and cable-stayed bridge.
 
 ## 5. Housekeeping the review turned up
 
