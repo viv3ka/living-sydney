@@ -10,8 +10,8 @@ inferred here):
 - Footpaths beside streets: where the street's `sidewalk` tags say so (1), and else beside every street the city draws a
   footpath casing for (classes 2 to 5, not links; docs/INTERSECTIONS.md), in the middle of the casing: 1.1 m beyond the kerb
   (0.85 m on residential streets), 2.2 m wide (1.7 m). Inferred (0) unless tagged. No footpath is inferred along a stretch where
-  a mapped path runs beside the street on that side (it is the footpath), on the median side of a divided road, or where the
-  tags say `no` or `separate`.
+  a mapped path runs beside the street on that side, from 3 m inside the kerb to 9 m beyond it (it is the footpath: COVER_BAND),
+  on the median side of a divided road, or where the tags say `no` or `separate`.
 - Riding on the carriageway: every carriageway a bicycle may use carries a riding link for each direction it may be ridden,
   RIDE_IN in from the kerb on the left of that direction, kind `lane` where a lane is mapped on that side and `street`
   otherwise, one way. A riding link tapers into the centreline over the last TAPER metres at each end of its street, so that
@@ -59,7 +59,10 @@ TAGGED_FOOT = (2.2, 1.1)       # a footpath the street's tags give, beside a str
 RIDE_IN = 1.0                  # a rider keeps this far in from the kerb (or the edge of a service lane)
 TAPER = 8.0                    # metres over which a riding link leaves its edge for the junction's node
 SAMPLE = 8.0                   # how often the side of a street is tested for a mapped footpath beside it
-COVER_BAND = (-0.5, 9.0)       # a mapped path this far beyond the kerb, running with the street, is its footpath
+COVER_BAND = (-3.0, 9.0)       # a mapped path from this far inside the kerb to this far beyond it, running with the street,
+                               # is its footpath: footways are often mapped a metre or two inside the kerb the bake assumes
+COVER_MID = 1.0                # but the test comes no nearer the street's middle than this, so one side's footway never
+                               # stands for the other's, however narrow the street
 COVER_ANGLE = math.cos(math.radians(35))
 MEDIAN_REACH = 25.0            # a one-way carriageway with another running the other way this far beyond its kerb has a median there
 MEDIAN_ANGLE = math.cos(math.radians(25))
@@ -387,7 +390,7 @@ def streets(net, CW, ways, mapped_segs, sign_at):
         trav = np.array([CW[ch.wi[j]]['drive'] * ch.d[j] for j in q])
         ch.reason = {1: np.zeros(len(ss), 'u1'), -1: np.zeros(len(ss), 'u1'), 'ss': ss}
         for sg in (1, -1):
-            a = p + nm * sg * (h + COVER_BAND[0])[:, None]; b = p + nm * sg * (h + COVER_BAND[1])[:, None]
+            a = p + nm * sg * np.maximum(h + COVER_BAND[0], COVER_MID)[:, None]; b = p + nm * sg * (h + COVER_BAND[1])[:, None]
             probes.append(shapely.linestrings(np.stack([a, b], 1))); owner.append(np.column_stack([np.full(len(ss), ci), np.full(len(ss), sg), np.arange(len(ss)), u[:, 0], u[:, 1]]))
             if one.any():
                 k = np.flatnonzero(one); a = p[k] + nm[k] * sg * (h[k] + 0.3)[:, None]; b = p[k] + nm[k] * sg * (h[k] + MEDIAN_REACH)[:, None]

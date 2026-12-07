@@ -242,6 +242,31 @@ class AttachEnds(unittest.TestCase):
 
 
 @unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
+class CoverInsideTheKerb(unittest.TestCase):
+    """A footway mapped 2 m inside A Street's north kerb, east of C Street (120 to 190 m east): the bake takes it for the
+    street's footpath there and infers none beside it. A Street's south side there, and C Street, with no footway mapped,
+    keep the footpaths the bake infers."""
+    @classmethod
+    def setUpClass(c):
+        S = made_up(); g = LineString([(120, 2.5), (190, 2.5)])
+        S['road'].append((g, 8, False, False, False, '0', '', '', '', '', '', '', 'footway', '', '', {}, (7, {'footway': 'sidewalk'})))
+        S['ROADS'].append((g, 8, 0, 1.8, False, 0, False, 2, '', False))
+        paths.S = S; c.L = [L for ls in paths.finish(paths.build()).values() for L in ls]
+
+    def inferred(s, along, at, lo, hi):   # the bake's footpaths along x (0) or y (1), at that distance across, between lo and hi
+        return [L for L in s.L if L['kind'] == 'footpath' and L['mapped'] == 0 and np.all(np.abs(flat(L)[:, 1 - along] - at) < 0.05)
+                and lo < flat(L)[:, along].mean() < hi]
+
+    def test_a_footway_mapped_inside_the_kerb_is_the_footpath(s):
+        s.assertFalse(s.inferred(0, 5.35, 130, 180))
+        s.assertTrue([L for L in s.L if L['kind'] == 'footpath' and L['mapped'] == 2 and np.all(np.abs(flat(L)[:, 1] - 2.5) < 0.05)])
+
+    def test_a_street_with_none_mapped_keeps_its_own(s):
+        s.assertTrue(s.inferred(0, -5.35, 130, 180))                                       # the other side of A Street
+        s.assertTrue(s.inferred(1, 105.35, 20, 140)); s.assertTrue(s.inferred(1, 94.65, 20, 140))   # both sides of C Street
+
+
+@unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
 class PushGaps(unittest.TestCase):
     """push_gaps on made-up links: a cycleway and a street joined by 18 m of footway, crossing and footpath; two riding links
     40 m apart; a flight of steps 10 m long off the street's far end; and a node whose key repeats at another point."""
