@@ -402,4 +402,15 @@ describe('the replays of 8 December: a sentence ends as the one that follows it 
     put(3600e3); hour.tick(one + 15e3); store.sweep(one + 15e3);
     expect(feed(store, 'movement:counters:walk')).toEqual(['movement:counters:walk:2026-12-08T00:00']);
   });
+  it.runIf(CITY.id === 'sydney')("names the kinds of vehicle the field is from most first, however they came (made up: an M1 Metro at Gadigal Station, then three buses on route 333 at Bondi Beach, all reporting a fullness at 8:35 am; the order flipped in the recording of 7:45)", () => {
+    const store = new Store(), hour = new PresentHour(store, null, { ...tables, drawn: null }, HERE), bondi = tables.stations.stations.find((x) => x.id === 'bus:202622')!;
+    const gadigal = tables.stations.stations.find((x) => x.feeds.some((f) => f.adapter === 'tfnsw-metro' && f.names.includes('Gadigal Station')))!;
+    const t0 = at('2026-12-08', 8 + 35 / 60, CITY.timeZone);
+    const metro = (t: number, stopped: boolean) => ({ id: 'tfnsw-metro:RS001', kind: 'metro', source: 'tfnsw-metro', lat: gadigal.lat + (stopped ? 0 : 0.02), lon: gadigal.lon, speed: stopped ? 0 : 20, label: 'M1', t, basis: 'observed', props: { route: 'M1', stop: 'Gadigal Station', status: stopped ? 'STOPPED_AT' : 'IN_TRANSIT_TO', occupancy: 'STANDING_ROOM_ONLY' } }) as Entity;
+    const bus = (id: string, t: number, away = false) => ({ id: `tfnsw-buses:${id}`, kind: 'bus', source: 'tfnsw-buses', lat: bondi.lat + (away ? 0.02 : 0), lon: bondi.lon, speed: away ? 8 : 0, label: 'Route 333', t, basis: 'observed', props: { route: '2509_333', occupancy: 'STANDING_ROOM_ONLY' } }) as Entity;
+    store.setEntities('tfnsw-metro', 'all', [metro(t0 - 60e3, false)]); hour.tick(t0 - 60e3); store.setEntities('tfnsw-metro', 'all', [metro(t0 - 30e3, true)]); hour.tick(t0 - 30e3);
+    let r: ReturnType<PresentHour['tick']> = null;
+    ['a', 'b', 'c'].forEach((id, i) => { const t = t0 + i * 60e3; store.setEntities('tfnsw-buses', 'all', [bus(id, t - 30e3, true)]); hour.tick(t - 30e3); store.setEntities('tfnsw-buses', 'all', [bus(id, t)]); r = hour.tick(t + 1); });
+    expect(r!.walk.why).toBe('field from the fullness of 4 bus and Metro arrivals');
+  });
 });

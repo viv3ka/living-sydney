@@ -148,7 +148,10 @@ export class PresentHour {
       if (mode === 'walk') for (const v of this.vehicles) { const p: Point = { x: v.x, z: v.z, ratio: v.ratio, trust: ARRIVAL_TRUST * vehicleAgeTrust(now - v.t), reach: VEHICLE_REACH, from: 2 }; pts.push(p); kindOf.set(p, KIND_ONE[v.kind] ?? v.kind); }
       // what the field is from, counted after the densest 10 km is kept
       const { kept, left } = densest(pts), f = buildField(kept); if (f) field[mode] = f;
-      const n = kept.filter((p) => p.from === 1).length, vs = kept.filter((p) => p.from === 2), kinds = [...new Set(vs.map((p) => kindOf.get(p)!))];
+      const n = kept.filter((p) => p.from === 1).length, vs = kept.filter((p) => p.from === 2);
+      // the kinds most first (by name where as many), so the words do not change order as vehicles come and go
+      const many = new Map<string, number>(); for (const p of vs) many.set(kindOf.get(p)!, (many.get(kindOf.get(p)!) ?? 0) + 1);
+      const kinds = [...many].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([k]) => k);
       if (n) from[mode].push(`${n} counter${n > 1 ? 's' : ''}`);
       if (vs.length) from[mode].push(`the fullness of ${vs.length} ${kinds.length > 1 ? kinds.slice(0, -1).join(', ') + ' and ' + kinds.at(-1) : kinds[0]} arrival${vs.length > 1 ? 's' : ''}`);
       const far = left.filter((p) => p.from === 1).length; if (far) aside[mode] = [aside[mode], `${far} counter${far > 1 ? 's' : ''} beyond 10 km left out`].filter(Boolean).join('; ');
