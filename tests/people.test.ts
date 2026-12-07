@@ -196,6 +196,25 @@ describe('figures up close', () => {
   });
 });
 
+describe('the flow layer', () => {
+  it('lays every ribbon face up, so that it is drawn from above, and colours each link with volume on the scale', () => {
+    init({ T: THREE, U, COMMON_FRAG, COMMON_VERT, a2c: { value: 1 }, hourIn: () => 13, timeZone: 'Australia/Sydney' });
+    const p = new People({ movement: null }); p.at = Date.parse('2026-12-08T13:05:00+11:00'); p.add('p:0_0', 0, 0, dec.s as Record<string, unknown>);
+    const t = p.tileOf('p:0_0')! as any; (p as any).makeFlow(t);
+    const g = t.flow.mesh.geometry as THREE.BufferGeometry, pos = g.getAttribute('position').array as Float32Array, rib = g.getAttribute('rib').array as Float32Array, idx = g.getIndex()!.array;
+    // each corner as the vertex shader puts it, at the ribbon's own half width
+    const at = (v: number) => new THREE.Vector3(pos[v * 3] + rib[v * 4] * rib[v * 4 + 2] * rib[v * 4 + 3], pos[v * 3 + 1], pos[v * 3 + 2] + rib[v * 4 + 1] * rib[v * 4 + 2] * rib[v * 4 + 3]);
+    let up = 0, flat = 0;
+    for (let k = 0; k < idx.length; k += 3) {
+      const a = at(idx[k]), n = at(idx[k + 1]).sub(a).cross(at(idx[k + 2]).sub(a));
+      if (n.length() < 1e-6) { flat++; continue; } expect(n.y).toBeGreaterThan(0); up++;
+    }
+    expect(up).toBeGreaterThan(40); expect(flat).toBe(0);
+    const f = t.flow.attr.array as Float32Array; expect(f.length).toBe(pos.length / 3);
+    for (const v of f) { expect(v === -1 || (v >= 0 && v < 1)).toBe(true); } expect(f.some((v) => v > 0)).toBe(true);
+  });
+});
+
 describe('cells', () => {
   it('hold every slot of a tile once, at every stride, each in the cell its piece lies in, within that cell\'s bounds; and the whole tile at 4 and 16', () => {
     init({ T: THREE, U, COMMON_FRAG, COMMON_VERT, a2c: { value: 1 }, hourIn: () => 13, timeZone: 'Australia/Sydney' });

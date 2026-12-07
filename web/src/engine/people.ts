@@ -355,7 +355,7 @@ export class People {
       for (let r = Q.first[i]; r < Q.first[i + 1] - 1; r++) {
         const x0 = s.v[r * 4] / 16, y0 = s.v[r * 4 + 1] / 16, z0 = s.v[r * 4 + 2] / 16, x1 = s.v[r * 4 + 4] / 16, y1 = s.v[r * 4 + 5] / 16, z1 = s.v[r * 4 + 6] / 16, L = Math.hypot(x1 - x0, z1 - z0) || 1, ax = (z1 - z0) / L, az = -(x1 - x0) / L, b = pos.length / 3;
         for (const [x, y, z] of [[x0, y0, z0], [x1, y1, z1]]) for (const side of [-1, 1]) { pos.push(x, y, z); rib.push(ax, az, Math.min(w, 6) * 0.35, side); link.push(i); mode.push(m); }
-        idx.push(b, b + 1, b + 3, b, b + 3, b + 2);
+        idx.push(b, b + 3, b + 1, b, b + 2, b + 3); // counter-clockwise seen from above, or the ribbon is culled as a back face
       }
     }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('rib', new T.Float32BufferAttribute(rib, 4));
