@@ -10,9 +10,9 @@
  *  no event. The third file is the store's counters and weather at 12:42 am on 8 December (tests/fixtures/hour/README.md).
  *  `--live` is the same session's snapshots of Sydney's vehicles from 7:45 to 9:05 am on Tuesday 8 December, whole with their
  *  props, occupancy among them: the fuller sentence's example, and the fullness in the pulses' words and in `why`.
- *  The counters' sentence is said only where the counts table carries each counter's mean by day of the week and each feed's
- *  spread by hour of the week, which it does not yet: its example is made on the week tests/_week.ts makes up (each weekday's
- *  mean the table's for its kind of day, every spread 5%). Prints JSON. Nothing here asks any provider. */
+ *  The counters' sentence sets a count against that hour on that day of the week (counts.json's `byWeekday` and `spread`):
+ *  the night of 7 December said nothing against the Monday, so its example is the same counts moved four days on, to a
+ *  Friday. Prints JSON. Nothing here asks any provider. */
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { CITY } from '../../shared/city.ts';
@@ -21,11 +21,10 @@ import { Store } from '../../server/src/core/store.ts';
 import { at } from '../../server/src/movement/day.ts';
 import { PresentHour, readTables } from '../../server/src/movement/hour.ts';
 import { loadRecorded } from './_recorded.ts';
-import { madeUpWeek } from '../../tests/_week.ts';
 import type { Tables } from '../../server/src/movement/tables.ts';
 
 const argv = process.argv.slice(2), li = argv.indexOf('--live'), live = li >= 0 ? argv[li + 1] : undefined;
-const [am, pm, snapshot] = argv.filter((_, i) => i !== li && i !== li + 1), TZ = CITY.timeZone, tables = readTables()!;
+const [am, pm, snapshot] = argv.filter((_, i) => li < 0 || (i !== li && i !== li + 1)), TZ = CITY.timeZone, tables = readTables()!;
 type Said = { at: string; certainty: string; text: string };
 const clock = (t: number) => new Intl.DateTimeFormat('en-AU', { timeZone: TZ, weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(t));
 /** The reading's sentences in the store now, into `out`: each the first time it is said, or (`again`) as it stands now. */
@@ -95,8 +94,9 @@ out.ground = { ground, ...once(start - 30 * 60e3, [], [], [{ id: 'sample', kind:
 if (snapshot) {
   const s = JSON.parse(gunzipSync(readFileSync(snapshot)).toString()) as { now: number; up: Entity[]; env: { key: string; value: unknown; t: number }[] };
   out.night = { now: clock(s.now), weather: s.env[0].value, ...once(s.now, s.up, s.env) };
-  // the same on the made-up week, and with the stepped-down feed's since unknown
-  out.nightWeek = once(s.now, s.up, s.env, [], { ...tables, week: madeUpWeek(0.05) });
+  // the same counts and weather moved four days on, to Friday 11 December, and with the stepped-down feed's since unknown
+  const d = 4 * 86400e3;
+  out.nightFriday = once(s.now + d, s.up.map((e) => ({ ...e, t: e.t + d })), s.env.map((e) => ({ ...e, t: e.t + d })));
   const unknown = s.up.map((e) => { const q = e.props?.quality as { feed?: { state: string; since?: number } } | undefined; return q?.feed && q.feed.state !== 'counted' ? { ...e, props: { ...e.props, quality: { ...q, feed: { ...q.feed, since: undefined } } } } : e; });
   out.nightNoSince = once(s.now, unknown, s.env).sentences.filter((x) => !/counted/.test(x.text));
 }

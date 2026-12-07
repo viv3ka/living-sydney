@@ -31,9 +31,9 @@ export interface Tables {
   drawn: Set<string> | null;
   /** the weather's yearly divisors (tools/movement/weather_normal.ts), where made */
   normal?: Normal | null;
-  /** the counts table's week, by the day of the week: what the counters' sentence sets a count against. Null until the counts
-   *  table carries each counter's mean by day of the week and each feed's spread by hour of the week (C's fields, asked for on
-   *  8 December), and while it is null the counters' sentence is not said */
+  /** the counts table's week, by the day of the week: what the counters' sentence sets a count against (counts.json's
+   *  `byWeekday` and `spread`, C's amendment of 8 December 2026). Null where the table carries none (Sydney's, which has no
+   *  live counter), and while it is null the counters' sentence is not said */
   week?: CountsWeek | null;
 }
 
@@ -45,6 +45,52 @@ export interface CountsWeek {
   /** how much a feed's total ordinarily varies at that hour of the week: its standard deviation over the weeks behind the
    *  means, as a share of its mean, where the table has one */
   spread(feed: string, mode: Mode, weekday: number, hour: number): number | undefined;
+}
+
+const WEEKDAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'] as const;
+/** A live feed whose counts table source has another id: the City of Melbourne's pedestrian counters are read live from its
+ *  past hour's counts and their usual made from its hourly counts (melbourne-sensors.ts looks a counter up so). */
+const LIVE_FEED: Record<string, string> = { 'com-pedestrian-past-hour': 'com-pedestrian-hourly' };
+/** counts.json's week, as the counters' sentence reads it. A counter's mean is its site's for that day of the week and hour:
+ *  Monday to Friday its `byWeekday`, the weekend its `saturday` and `sunday`; the site's id is its live counter's entity's. A
+ *  feed's spread is its `sd` for the mode and hour of the week (rows Monday to Sunday), read from `sources` as C's hand-over
+ *  says. It is the feed's whole, over every site, where the sentence takes counters with a usual of 20 or more: for the
+ *  City's pedestrian counters and the count lines' walking the same to 0.001, for the count lines' riding 0.016 wider at the
+ *  median, for Casey's up to 0.23 (C's hand-over, 8 December 2026); taken as it is. A counter or a feed's mode whose numbers
+ *  are not means or spreads is left out, said; a table with no `byWeekday` on any site, or no `spread` on any source, gives
+ *  none, and says nothing (Sydney's has no live counter). */
+function soundWeek(x: unknown, name: string, say: Say): { week: CountsWeek | null } | null {
+  if (!isObj(x) || !Array.isArray(x.sites) || !Array.isArray(x.sources)) return null;
+  const hours = (h: unknown, b: readonly [number, number]): (number | null)[] | undefined => (Array.isArray(h) && h.length === 24 && h.every((v) => v === null || within(v, b)) ? h : undefined);
+  const means = new Map<string, { mode: Mode; days: ((number | null)[] | undefined)[] }>(), spreads = new Map<string, Partial<Record<Mode, (number | null)[][]>>>();
+  let badSites = 0, any = false;
+  for (const s of x.sites) {
+    if (!isObj(s) || s.byWeekday === undefined) continue; any = true;
+    const b = s.byWeekday, mode = s.mode, five = isObj(b) ? WEEKDAYS.map((d) => hours(b[d], BOUNDS.countMean)) : [];
+    const sat = s.saturday === null || s.saturday === undefined ? undefined : hours(s.saturday, BOUNDS.countMean), sun = s.sunday === null || s.sunday === undefined ? undefined : hours(s.sunday, BOUNDS.countMean);
+    if (!isStr(s.id) || (mode !== 'walk' && mode !== 'ride') || five.length !== 5 || five.some((h) => !h) || (s.saturday != null && !sat) || (s.sunday != null && !sun)) { badSites++; continue; }
+    means.set(s.id, { mode, days: [sun, ...five, sat] });
+  }
+  if (badSites) say(`${name}: ${badSites} counter${badSites > 1 ? 's\'' : '\'s'} means by day of the week cannot be read, left out`);
+  for (const src of x.sources) {
+    if (!isObj(src) || !isObj(src.spread)) continue;
+    for (const mode of ['walk', 'ride'] as const) {
+      const f = src.spread[mode]; if (f === undefined) continue;
+      const sd = isObj(f) && Array.isArray(f.sd) && f.sd.length === 7 ? f.sd.map((r) => hours(r, BOUNDS.spread)) : [];
+      if (!isStr(src.id) || sd.length !== 7 || sd.some((r) => !r)) { say(`${name}: ${isStr(src.id) ? src.id : 'a source'}'s spread for ${mode === 'walk' ? 'walking' : 'riding'} cannot be read, left out`); continue; }
+      (spreads.get(src.id) ?? spreads.set(src.id, {}).get(src.id)!)[mode] = sd as (number | null)[][];
+    }
+  }
+  if (!any || !means.size || !spreads.size) return { week: null };
+  // a live counter's site as the adapters find it (melbourne-sensors.ts, melbourne-counts.ts): its entity's id with the table's
+  // source in place of the live feed's, and where the table keeps a site for each mode (the count lines), the mode after it
+  const table = (feed: string) => LIVE_FEED[feed] ?? feed, site = (id: string, mode: Mode) => {
+    const i = id.indexOf(':'), t = i < 0 ? id : table(id.slice(0, i)) + id.slice(i); return means.get(`${t}:${mode}`) ?? means.get(t);
+  };
+  return { week: {
+    mean: (id, mode, weekday, hour) => { const m = site(id, mode); return m && m.mode === mode ? (m.days[weekday]?.[hour] ?? undefined) : undefined; },
+    spread: (feed, mode, weekday, hour) => spreads.get(table(feed))?.[mode]?.[(weekday + 6) % 7]?.[hour] ?? undefined,
+  } };
 }
 
 /** What a value the present hour reads may be: a number outside its bounds is a table's error (or a hand's), never a city's.
@@ -66,6 +112,8 @@ export const BOUNDS = {
   share: [0, 1], arrivals: [0, 1e7],
   /** the weather's yearly divisors, the mean of a multiplier over the year at an hour */
   normal: [0.2, 5],
+  /** a counter's mean people an hour (3,645), and a feed's spread, the standard deviation of its hour about its usual (2.2) */
+  countMean: [0, 1e5], spread: [0, 50],
   /** a weather multiplier, and riding's apparent temperature: its k, best temperature and leisure's sensitivity; a rain band */
   multiplier: [0, 5], k: [0, 1], best: [-10, 45], sensitivity: [0, 10], band: [0, 100],
 } as const;
@@ -170,8 +218,7 @@ export function readTables(dir = join(ROOT, 'shared/movement', CITY.id), say: Sa
     holidays: table(join(dir, 'holidays.json'), soundHolidays, 'every day is taken by its weekday, with no public holidays', say, true),
     school: table(join(dir, 'school-days.json'), soundSchool, 'no day is taken for a school day', say, true),
     normal: table(join(dir, 'weather-normal.json'), soundNormal, 'the weather is set against a dry, mild hour', say),
-    // no counts table carries a mean by day of the week nor a spread by hour of the week yet
-    week: null,
+    week: table(join(dir, 'counts.json'), (x) => soundWeek(x, nameOf(join(dir, 'counts.json')), say), "the counters' sentence is not said", say)?.week ?? null,
     drawn: null,
   };
 }

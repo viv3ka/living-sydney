@@ -91,9 +91,8 @@ describe('finding 2: an hour named by the city\'s clock', () => {
 });
 
 describe.runIf(CITY.id === 'melbourne')("finding 3: the counters' sentence sets them against that hour of that day of the week, and only beyond what it ordinarily varies by (recorded: 11 pm to midnight on Monday 7 December; the week made up, tests/_week.ts)", () => {
-  it('says nothing until the counts table carries a mean by day of the week and a spread by hour of the week', () => {
+  it('says nothing where the tables carry no week (a counts table without a mean by day of the week and a spread by hour of the week)', () => {
     expect(night(0, 0, null).said).toEqual([]);
-    expect(tables.week).toBeNull();
   });
   it('says it where the count is 15% or more from the mean and beyond twice the spread', () => {
     // 28% fewer: beyond twice a spread of 5% and of 13%, within twice one of 15%
@@ -412,5 +411,68 @@ describe('the replays of 8 December: a sentence ends as the one that follows it 
     let r: ReturnType<PresentHour['tick']> = null;
     ['a', 'b', 'c'].forEach((id, i) => { const t = t0 + i * 60e3; store.setEntities('tfnsw-buses', 'all', [bus(id, t - 30e3, true)]); hour.tick(t - 30e3); store.setEntities('tfnsw-buses', 'all', [bus(id, t)]); r = hour.tick(t + 1); });
     expect(r!.walk.why).toBe('field from the fullness of 4 bus and Metro arrivals');
+  });
+});
+
+describe("finding 3, finished: the counters' week read from C's counts table (byWeekday and spread, merged 8 December)", () => {
+  const real = new URL(`../shared/movement/${CITY.id}/`, import.meta.url).pathname, P = new URL('../shared/movement/parameters.json', import.meta.url).pathname;
+  const counts = JSON.parse(readFileSync(join(real, 'counts.json'), 'utf8'));
+  /** The city's own tables copied, counts.json as `edit` leaves it: the tables readTables makes of them, and what it says. */
+  const withCounts = (edit: (c: any) => void = () => {}) => {
+    const root = mkdtempSync(join(tmpdir(), 'hour-week-')), d = join(root, 'shared', CITY.id); mkdirSync(d, { recursive: true });
+    for (const f of ['stations.json', 'holidays.json', 'school-days.json']) cpSync(join(real, f), join(d, f));
+    cpSync(P, join(root, 'shared', 'parameters.json'));
+    const c = structuredClone(counts); edit(c); writeFileSync(join(d, 'counts.json'), JSON.stringify(c));
+    const told: string[] = [], t = readTables(d, (m) => told.push(m)); rmSync(root, { recursive: true, force: true });
+    return { week: t!.week, told };
+  };
+  const site = counts.sites.find((s: any) => s.byWeekday && s.byWeekday.monday[23] !== null && s.saturday?.[23] != null && s.sunday?.[23] != null);
+  const feed = counts.sources.find((s: any) => s.spread?.walk);
+
+  it.runIf(CITY.id === 'sydney')('carries none in Sydney, whose counts table has no live counter, and says nothing of it', () => {
+    const { week, told } = withCounts();
+    expect(week).toBeNull(); expect(told).toEqual([]);
+  });
+  it.runIf(CITY.id === 'melbourne')("gives each live counter's mean for its day of the week and hour, and each feed's spread for the hour of the week, as the table writes them", () => {
+    const w = tables.week!;
+    expect(w).toBeTruthy();
+    // Sunday 0 to Saturday 6, by the city's clock: Monday to Friday from byWeekday, the weekend its own
+    expect([1, 2, 3, 4, 5, 6, 0].map((d) => w.mean(site.id, site.mode, d, 23))).toEqual([...['monday', 'tuesday', 'wednesday', 'thursday', 'friday'].map((k) => site.byWeekday[k][23] ?? undefined), site.saturday[23], site.sunday[23]]);
+    expect(w.mean(site.id, site.mode === 'walk' ? 'ride' : 'walk', 1, 23)).toBeUndefined();
+    expect(w.mean('made-up:nowhere', 'walk', 1, 23)).toBeUndefined();
+    // the spread's rows run Monday to Sunday
+    expect([1, 2, 3, 4, 5, 6, 0].map((d) => w.spread(feed.id, 'walk', d, 20))).toEqual(feed.spread.walk.sd.map((r: (number | null)[]) => r[20] ?? undefined));
+    expect(w.spread('made-up:nowhere', 'walk', 1, 20)).toBeUndefined();
+    // C's line for the page: 8 pm on Fridays, the City's counters, 0.16
+    expect(w.spread('com-pedestrian-hourly', 'walk', 5, 20)).toBeCloseTo(0.16, 2);
+  });
+  it.runIf(CITY.id === 'melbourne')("finds the table's site and spread for every live counter the adapters give, by the ids they give it (recorded: the store at 12:42 am on 8 December)", () => {
+    const s = JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/hour/melbourne-2026-12-07-2300.json.gz', import.meta.url))).toString()) as { up: Entity[] };
+    const w = tables.week!, missing: string[] = [];
+    for (const e of s.up) for (const mode of ['walk', 'ride'] as const) {
+      const q = (e.props as { quality?: Record<string, unknown> }).quality; if (!q || !Array.isArray(q[mode]) || (q[mode] as unknown[])[1] == null) continue;
+      if (w.mean(e.id, mode, 1, 12) === undefined) missing.push(`${e.id} ${mode} mean`);
+      if (w.spread(e.source, mode, 1, 12) === undefined) missing.push(`${e.source} ${mode} spread`);
+    }
+    expect([...new Set(missing)]).toEqual([]);
+    // and a counter's mean is its own site's: the City's counter 3 is the table's com-pedestrian-hourly:3
+    expect(w.mean('com-pedestrian-past-hour:3', 'walk', 1, 23)).toBe(counts.sites.find((x: any) => x.id === 'com-pedestrian-hourly:3').byWeekday.monday[23]);
+  });
+  it.runIf(CITY.id === 'melbourne')("leaves out a counter whose means are not means, and a feed's spread that is not one, saying so once each, and keeps the rest", () => {
+    const other = counts.sites.find((s: any) => s.byWeekday && s.id !== site.id && s.byWeekday.monday[12] !== null);
+    const { week, told } = withCounts((c) => { c.sites.find((s: any) => s.id === site.id).byWeekday.monday[3] = -1; c.sources.find((s: any) => s.id === feed.id).spread.walk.sd[0][5] = 'x'; });
+    expect(week!.mean(site.id, site.mode, 1, 23)).toBeUndefined();
+    expect(week!.mean(other.id, other.mode, 1, 12)).toBe(other.byWeekday.monday[12]);
+    expect(week!.spread(feed.id, 'walk', 2, 20)).toBeUndefined();
+    expect(told).toEqual([expect.stringMatching(/counts\.json: 1 counter's means by day of the week cannot be read, left out$/), expect.stringMatching(new RegExp(`counts\\.json: ${feed.id}'s spread for walking cannot be read, left out$`))]);
+  });
+  it.runIf(CITY.id === 'melbourne')("says nothing of 11 pm on Monday 7 December against the Monday's own mean, and says it of the same counts on a Friday (recorded, and moved four days on)", () => {
+    // 67 counters with a Monday mean of 20 or more counted 9,996 against 7,746, 29% more: within twice that hour's spread, 0.355
+    expect(night(0, 0, tables.week).said).toEqual([]);
+    expect(night(4, 0, tables.week).said).toEqual(['76 pedestrian counters counted 10,242 people from 11 pm to midnight, 62% fewer than the usual 27,073 for that hour on a Friday.']);
+  });
+  it.runIf(CITY.id === 'melbourne')('carries none where no counter has a mean by day of the week, and says nothing of it', () => {
+    const { week, told } = withCounts((c) => { for (const s of c.sites) delete s.byWeekday; });
+    expect(week).toBeNull(); expect(told).toEqual([]);
   });
 });
