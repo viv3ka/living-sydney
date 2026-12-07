@@ -110,7 +110,8 @@ export function judgePedestrians(input: PedestrianInput & { k: Kept; table?: Map
     const id = +l.location_id, e = pedestrian(l, quarter, hour, base, q, h, now); if (!e) continue;
     const seen = last.get(id); if (seen == null && !site(id) && !k.counters[id]) continue;
     const c = (k.counters[id] ??= {});
-    if (input.stale == null) {
+    // judged only on an hour the feed has counts for: not while it is stale, nor while it is late still
+    if (input.stale == null && !k.feed.late) {
       const n = hour.get(id)?.total, hours = seen != null && seen >= at ? remember(c.hours, { at, n: n ?? 0, usual: usualAt(id)(at) }) : quietHours(seen, at, usualAt(id), input.seenFrom);
       c.st = step(c.st, judgeCounter(hours));
       // a counter with no minutes yet keeps the hours it had, so that its minutes landing late find them
@@ -217,7 +218,15 @@ export default defineAdapter([
         if (!Array.isArray(locations) || !locations.length) throw new Error('pedestrian counts: no sensor locations');
         pedDay = { day: today, locations, usual: Array.isArray(base) ? base : [] };
       }
-      const [q, h] = stale ? [new Map<number, Tally>(), new Map<number, Tally>()] : await Promise.all([counts(ctx, quarter), counts(ctx, hour)]);
+      // the hour judged before, while it was the newest, is judged again, whole, once a newer hour is judged: minutes land late
+      const again = !stale && k.feed?.was && k.feed.at != null && k.feed.at < hour[0] ? k.feed.at : undefined;
+      const [q, h, before] = stale ? [new Map<number, Tally>(), new Map<number, Tally>(), undefined] : await Promise.all([counts(ctx, quarter), counts(ctx, hour), again != null ? counts(ctx, [again, again + HOUR]) : undefined]);
+      if (again != null) {
+        judgePedestrians({
+          locations: pedDay.locations, alive, quarter: new Map(), hour: before!, q: [again + 45 * MIN, again + HOUR], h: [again, again + HOUR], now,
+          k, table: countsTable(), seenFrom: newest - 14 * HOUR,
+        });
+      }
       const list = judgePedestrians({
         locations: pedDay.locations, alive: stale ? [] : alive, quarter: q, hour: h, usual: usual(pedDay.usual, localHour(hour[0])), q: quarter, h: hour, now,
         k, table: countsTable(), seenFrom: newest - 14 * HOUR, stale: stale ? (newest || hour[0]) : undefined,

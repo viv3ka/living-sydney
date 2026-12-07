@@ -119,6 +119,12 @@ const RANK: Record<Verdict['says'], number> = { fails: 0, short: 1, holds: 2, qu
  * is the fuller one, and a portal's partial hour never stands against its whole one.
  */
 export function step(prev: Standing | undefined, v: Verdict, rule: Pick<Rule, 'run' | 'afterLate'> = RULE): Standing {
+  // a feed with nothing new: the newest hour it has sent stays the newest judged, so that the hours it sends on coming back,
+  // older than the one that should have come, are judged; and nothing more will come for that hour
+  if (v.says === 'fails' && v.reason.code === 'stale') {
+    const { was: _, at: __, ...s } = stepOnce(prev, v, rule);
+    return prev?.at != null ? { ...s, at: prev.at } : s;
+  }
   if (prev?.was && prev.at === v.at) return RANK[v.says] < RANK[prev.was.says] ? prev : once(prev.was.from, v, rule);
   return once(prev, v, rule);
 }
@@ -134,6 +140,9 @@ function stepOnce(prev: Standing | undefined, v: Verdict, rule: Pick<Rule, 'run'
   const at = Math.max(prev?.at ?? -Infinity, v.at);
   const base = prev && (({ was: _, ...rest }) => rest)(prev);
   if (v.says === 'fails') {
+    // a late feed's hour that holds nothing at all is the outage still: a table back after hours away whose lost minutes are
+    // never filled in; it stays late, and steps up at its first hour that holds counts
+    if (base?.late && v.reason.code === 'none') return { ...base, at };
     // only late while every hour that failed since it stepped down failed for want of anything new
     const late = v.reason.code === 'stale' && (!base || base.state === 'counted' || base.late) ? { late: true as const } : {};
     // a failing hour steps down at once, even one judged before; down already, it keeps the time it stepped down

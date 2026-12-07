@@ -239,7 +239,8 @@ export function judgeLines(input: CountLinesInput & { k: Kept; stale?: number; r
 export function stepLines(input: Omit<CountLinesInput, 'now'> & { k: Kept; stale?: number; rule?: Rule }): LineHour[] {
   const { hour, k, table, rule = RULE } = input, at = hour[0], lines = lineHours(input);
   k.feed = step(k.feed, input.stale != null ? staleFeed(at, input.stale) : judgeFeed(feedHour(lines, at), rule), rule);
-  if (input.stale != null) return lines;
+  // the lines are judged only on an hour the feed has counts for: not while it is stale, nor while it is late still
+  if (input.stale != null || k.feed.late) return lines;
   for (const l of lines) {
     const c = (k.counters[l.id] ??= {}), hours = lineCount(l, at, usualOf(table, l.id), c.hours);
     c.st = step(c.st, judgeCounter(hours, rule), rule);
@@ -414,6 +415,7 @@ export function judgeCasey({ rows, usual, usualHour, hour, from, now, k, table, 
     sum += u; counted += num(r.val_calibrated); n++;
   }
   k.feed = step(k.feed, stale !== undefined ? staleFeed(hour, stale ?? undefined) : judgeFeed({ at: hour, counted, usual: sum, n }));
+  const judging = stale === undefined && !k.feed.late;
   const out: Entity[] = [];
   for (const id of ids) {
     const last = newest.get(id); if (last?.dev_label === 'Deactivated') continue;
@@ -424,7 +426,7 @@ export function judgeCasey({ rows, usual, usualHour, hour, from, now, k, table, 
       hours.push({ at: t, n: r?.dev_label === 'Active' && r.val_calibrated != null ? num(r.val_calibrated) : null, usual: usualAt(id)(t), ...(t === from && !hours.length ? { open: true } : {}) });
     }
     const c = (k.counters[id] ??= {});
-    if (stale === undefined) c.st = step(c.st, judgeCounter(hours));
+    if (judging) c.st = step(c.st, judgeCounter(hours));
     const shown = shownAs(c.st, k.feed), site = table?.get(`casey-pedestrian-hourly:${id}`);
     // a counted channel shows its newest row marked Active from the last three hours, as it always has
     const fresh = [...(by.get(id)?.values() ?? [])].filter((r) => r.dev_label === 'Active' && r.val_calibrated != null && now - Date.parse(r.date) <= 3 * HOUR).sort((a, b) => Date.parse(b.date) - Date.parse(a.date))[0];
@@ -488,10 +490,16 @@ export async function pollLines(ctx: AdapterContext, now: number, rule: Rule = R
   }
   if (!lineDay.places.size) throw new Error('count lines: the archive placed no line');
   const at = stale ? due : newest;
-  const [rows, alive] = stale ? [[], []] : await Promise.all([
-    ctx.json(q(`${TAC}/exports/json`, { select: 'countlineid,countlinename,datetime,classcounts_pedestrian,classcounts_cyclist,classcounts_escooter', where: `datetime = date'${iso(at)}'` }), { timeoutMs: 60000 }),
+  // the hour judged before, while it was the newest, is judged again, whole, once a newer hour has come: its rows may have
+  // come in after it was last seen (a feed catching up publishes an hour's first rows, then the next hour's)
+  const again = !stale && k.feed?.was && k.feed.at != null && k.feed.at < at ? k.feed.at : undefined;
+  const hourRows = (t: number) => ctx.json(q(`${TAC}/exports/json`, { select: 'countlineid,countlinename,datetime,classcounts_pedestrian,classcounts_cyclist,classcounts_escooter', where: `datetime = date'${iso(t)}'` }), { timeoutMs: 60000 });
+  const [rows, alive, before] = stale ? [[], [], undefined] : await Promise.all([
+    hourRows(at),
     ctx.json(q(`${TAC}/exports/json`, { select: 'countlineid,max(datetime) as last', where: `datetime >= date'${iso(at - 8 * DAY)}' and datetime < date'${iso(at)}'`, group_by: 'countlineid' }), { timeoutMs: 60000 }),
+    again != null ? hourRows(again) : undefined,
   ]);
+  if (again != null) stepLines({ rows: before, alive, places: lineDay.places, table, hour: [again, again + HOUR], k, rule });
   const list = judgeLines({ rows, alive, places: lineDay.places, table, hour: [at, at + HOUR], now, k, rule, stale: stale ? (Number.isFinite(newest) ? newest + HOUR : due) : undefined });
   ctx.note?.(feedNote(k.feed, now, LINES));
   keep(ctx, k);
@@ -537,6 +545,11 @@ export default defineAdapter([
         try {
           caseyLast = { day: today, last: caseyLastActive(await ctx.json(q(`${CASEY}/exports/json`, { select: 'dev_netid,max(date) as last', where: `dev_label = 'Active' and ${streets}`, group_by: 'dev_netid' }), { timeoutMs: 30000 })) };
         } catch { /* without it a channel silent for days says "since at least" the hours asked for */ }
+      }
+      // the hour judged before, judged again whole once a newer one has come (the portal's rows are all in hand)
+      if (!stale && k.feed?.was && k.feed.at != null && k.feed.at < hour) {
+        const again = k.feed.at;
+        judgeCasey({ rows: rows.filter((r) => Date.parse(r.date) <= again), usual: caseyBase.usual, usualHour: caseyBase.hour, hour: again, from, now, k, table: countsTable(), lastActive: caseyLast.last });
       }
       const list = judgeCasey({
         rows: stale ? rows.filter((r) => Date.parse(r.date) <= hour) : rows, usual: caseyBase.usual, usualHour: caseyBase.hour, hour, from, now, k, table: countsTable(), lastActive: caseyLast.last,
