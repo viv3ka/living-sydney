@@ -1,0 +1,355 @@
+/** The present hour (server/src/movement/, workstream L): the day, the weather's multipliers, the field, fullness, arrivals and
+ *  pulses, and the reading they make. Where a test says "recorded", its vehicles or counts are real (tests/fixtures/hour/README.md
+ *  says what each fixture was cut from); where it says "made up", the entities are written here in the shapes the adapters give,
+ *  because no recording keeps a vehicle's props (stop, status, fullness) and no event source runs in either city. */
+import { existsSync, readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { describe, expect, it } from 'vitest';
+import { CITY } from '../shared/city.ts';
+import { toLat, toLon, toX, toZ } from '../shared/geo.ts';
+import type { CityEvent, Entity } from '../shared/model.ts';
+import { parameters } from '../shared/movement/parameters.ts';
+import { ratioOf, trustOf, type CountsFile, type Fullness, type MovementReading } from '../shared/movement/shapes.ts';
+import { validateReading } from '../shared/movement/validate.ts';
+import { quality } from '../server/src/adapters/roads/_quality.ts';
+import { PEDESTRIANS } from '../server/src/adapters/roads/melbourne-sensors.ts';
+import type { FrameRow } from '../server/src/core/db.ts';
+import { Store } from '../server/src/core/store.ts';
+import { ArrivalWatch, fixOfRow, speedSources, type Arrival, type Fix } from '../server/src/movement/arrivals.ts';
+import { conditionsNow, normalFrom, RainMemory } from '../server/src/movement/conditions.ts';
+import { at, darkShares, dayOf, local, schoolDay, sunHours, today, type HolidaysFile, type SchoolDaysFile } from '../server/src/movement/day.ts';
+import { buildField, counterRatio, densest } from '../server/src/movement/field.ts';
+import { FullnessBook, MIN_ARRIVALS, YOUNG } from '../server/src/movement/fullness.ts';
+import { loadTables, PresentHour, type Tables } from '../server/src/movement/hour.ts';
+import { groundPulses } from '../server/src/movement/pulses.ts';
+import { servicesIn, Stations } from '../server/src/movement/stations.ts';
+
+const fx = (f: string) => new URL(`./fixtures/hour/${f}`, import.meta.url);
+const P = parameters(JSON.parse(readFileSync(new URL('../shared/movement/parameters.json', import.meta.url), 'utf8')));
+const read = <T>(id: string, f: string) => JSON.parse(readFileSync(new URL(`../shared/movement/${id}/${f}`, import.meta.url), 'utf8')) as T;
+const SYD = { lat: -33.8688, lon: 151.2093, timeZone: 'Australia/Sydney' }, MEL = { lat: -37.8136, lon: 144.9631, timeZone: 'Australia/Melbourne' };
+const HERE = { lat: CITY.center.lat, lon: CITY.center.lon, timeZone: CITY.timeZone };
+const tables = existsSync(new URL(`../shared/movement/${CITY.id}/stations.json`, import.meta.url)) ? loadTables() : null;
+
+describe('the day', () => {
+  const nsw = read<HolidaysFile>('sydney', 'holidays.json'), vic = read<HolidaysFile>('melbourne', 'holidays.json');
+  const nswSchool = read<SchoolDaysFile>('sydney', 'school-days.json'), vicSchool = read<SchoolDaysFile>('melbourne', 'school-days.json');
+  it('takes a public holiday for a holiday, and a holiday for a Sunday in the tables', () => {
+    expect(dayOf('2026-12-25', 5, nsw)).toEqual({ day: 'holiday', holiday: 'Christmas Day' });
+    expect(dayOf('2026-11-03', 2, vic).day).toBe('holiday'); // Melbourne Cup, Victoria's only
+    expect(dayOf('2026-11-03', 2, nsw).day).toBe('weekday');
+    expect(dayOf('2026-08-03', 1, nsw).day).toBe('weekday'); // NSW's Bank Holiday is not a public holiday
+    expect(dayOf('2026-12-12', 6, nsw).day).toBe('saturday');
+    expect(today(Date.UTC(2026, 11, 24, 23), SYD, nsw, nswSchool, new Array(24).fill(0)).kind).toBe('sunday');
+  });
+  it('has school on a term weekday, and not on a weekend, a holiday or between terms', () => {
+    expect(schoolDay('2026-12-08', 2, nsw, nswSchool)).toBe(true);
+    expect(schoolDay('2026-12-12', 6, nsw, nswSchool)).toBe(false);
+    expect(schoolDay('2026-12-25', 5, nsw, nswSchool)).toBe(false);
+    expect(schoolDay('2027-01-12', 2, nsw, nswSchool)).toBe(false);
+    expect(schoolDay('2026-07-01', 3, nsw, nswSchool)).toBe(true); // NSW's term 2 runs to 3 July
+    expect(schoolDay('2026-07-01', 3, vic, vicSchool)).toBe(false); // Victoria's ended on 26 June
+  });
+  it('reads the local clock, and finds sunrise and sunset', () => {
+    expect(local(Date.UTC(2026, 11, 7, 21, 30), 'Australia/Sydney')).toMatchObject({ date: '2026-12-08', hour: 8.5, weekday: 2 });
+    expect(local(at('2026-12-08', 17.25, 'Australia/Melbourne'), 'Australia/Melbourne').hour).toBe(17.25);
+    const [rise, set] = sunHours('2026-12-08', SYD);
+    // Sydney on 8 December: about 5:37 am and 7:56 pm
+    expect(rise).toBeCloseTo(5.62, 1); expect(set).toBeCloseTo(19.95, 1);
+    const [wr, ws] = sunHours('2026-06-21', MEL); expect(wr).toBeGreaterThan(7.4); expect(ws).toBeLessThan(17.3);
+  });
+  it('knows how often each clock hour is dark across the year', () => {
+    const s = darkShares(2026, MEL);
+    expect(s[12]).toBe(0); expect(s[1]).toBe(1);
+    expect(s[18]).toBeGreaterThan(0.3); expect(s[18]).toBeLessThan(0.6); // 6 pm is dark in winter only
+  });
+});
+
+describe('the weather', () => {
+  const base = { hour: 14, dark: false, darkShare: 0 };
+  it('is one in a dry mild hour', () => {
+    const c = conditionsNow(P, { ...base, weather: { tempC: 22, feelsC: 20, precipMmH: 0, gustMps: 5, windMps: 3 } });
+    expect(c.walk).toEqual({}); expect(c.ride).toEqual({});
+  });
+  it('takes rain by row and by band', () => {
+    const c = conditionsNow(P, { ...base, weather: { tempC: 18, feelsC: 20, precipMmH: 3 } });
+    expect(c.walk.commute).toBeCloseTo(0.65); expect(c.walk.utility).toBeCloseTo(0.65); expect(c.walk.recreation).toBeCloseTo(0.41);
+    expect(c.ride.commute).toBeCloseTo(0.54); expect(c.walk.why).toMatch(/rain at 3\.0 mm an hour/);
+    const light = conditionsNow(P, { ...base, weather: { tempC: 18, feelsC: 20, precipMmH: 0.3 } });
+    expect(light.walk.commute).toBeCloseTo(0.93); expect(light.ride.commute).toBeCloseTo(0.79);
+  });
+  it('takes heat only in dry hours from 10 am to 7 pm, and the hour after rain only when dry now', () => {
+    expect(conditionsNow(P, { ...base, weather: { tempC: 30, precipMmH: 0 } }).walk.commute).toBeCloseTo(0.93);
+    expect(conditionsNow(P, { ...base, hour: 8, weather: { tempC: 30, precipMmH: 0 } }).walk).toEqual({});
+    expect(conditionsNow(P, { ...base, weather: { tempC: 37, precipMmH: 0 } }).walk.commute).toBeCloseTo(0.87); // the fallback
+    expect(conditionsNow(P, { ...base, rain2h: 1.2, weather: { tempC: 20, precipMmH: 0 } }).walk.commute).toBeCloseTo(0.91);
+    expect(conditionsNow(P, { ...base, rain2h: 1.2, weather: { tempC: 20, precipMmH: 1 } }).walk.commute).toBeCloseTo(0.77);
+  });
+  it('sets darkness against how often the hour is dark', () => {
+    // 6 pm in Melbourne is dark on about 42% of days: a dark one is under its usual, a light one over
+    const dark = conditionsNow(P, { hour: 18, dark: true, darkShare: 0.42, weather: { tempC: 15, precipMmH: 0 } }), light = conditionsNow(P, { hour: 18, dark: false, darkShare: 0.42, weather: { tempC: 15, precipMmH: 0 } });
+    expect(dark.walk.commute).toBeCloseTo(0.62 / (0.42 * 0.62 + 0.58), 2); expect(light.walk.commute).toBeCloseTo(1 / (0.42 * 0.62 + 0.58), 2);
+    // midnight is always dark: nothing to set against
+    expect(conditionsNow(P, { hour: 0, dark: true, darkShare: 1, weather: { tempC: 15, precipMmH: 0 } }).walk).toEqual({});
+  });
+  it('takes riding wind and apparent temperature', () => {
+    const c = conditionsNow(P, { ...base, weather: { tempC: 20, feelsC: 20, precipMmH: 0, windMps: 50 / 3.6 } });
+    expect(c.ride.commute).toBeCloseTo(0.84); expect(c.ride.recreation).toBeCloseTo(0.775);
+    const cold = conditionsNow(P, { ...base, weather: { tempC: 6, feelsC: 5, precipMmH: 0 } });
+    expect(cold.ride.commute).toBeCloseTo(Math.exp(-0.0013 * 225), 2); expect(cold.ride.recreation!).toBeLessThan(cold.ride.commute!);
+  });
+  it('sets each row against its yearly mean at the clock hour, where the divisors are made', () => {
+    // a made-up year: every 2 pm wet at 3 mm an hour on one day in five, dry and mild otherwise
+    const year = Array.from({ length: 365 * 24 }, (_, i) => ({ hour: i % 24, weather: { tempC: 20, feelsC: 20, precipMmH: i % 24 === 14 && Math.floor(i / 24) % 5 === 0 ? 3 : 0 } }));
+    const n = normalFrom(P, year);
+    expect(n.walk.commute[14]).toBeCloseTo(0.8 + 0.2 * 0.65, 3); expect(n.walk.commute[3]).toBe(1);
+    const dry = conditionsNow(P, { ...base, weather: { tempC: 20, feelsC: 20, precipMmH: 0 }, normal: n });
+    expect(dry.walk.commute).toBeCloseTo(1 / 0.93, 2); // a dry 2 pm is over the year's mean 2 pm
+    expect(conditionsNow(P, { ...base, hour: 3, weather: { tempC: 20, feelsC: 20, precipMmH: 0 }, normal: n }).walk).toEqual({});
+  });
+  it('remembers the last two hours of rain', () => {
+    const m = new RainMemory(), t0 = Date.UTC(2026, 11, 8);
+    for (let t = t0; t <= t0 + 2 * 3600e3; t += 60e3) m.add(t, t < t0 + 3600e3 ? 1 : 0);
+    expect(m.last2h(t0 + 2 * 3600e3)).toBeCloseTo(1, 1);
+    expect(new RainMemory().last2h(t0)).toBeUndefined();
+  });
+});
+
+describe('the field', () => {
+  it('spreads points over cells, trusts them less with distance, and lets counters win', () => {
+    const f = buildField([
+      { x: 0, z: 0, ratio: 2, trust: 1, reach: 300, from: 1 },
+      { x: 3000, z: 0, ratio: 0.5, trust: 1, reach: 300, from: 2 },
+      { x: 100, z: 0, ratio: 0.25, trust: 1, reach: 300, from: 2 },
+    ])!;
+    const R = Buffer.from(f.ratio, 'base64'), T = Buffer.from(f.trust, 'base64'), F = Buffer.from(f.from, 'base64');
+    expect(R.length).toBe(f.w * f.h); expect(T.length).toBe(f.w * f.h);
+    const cell = (x: number, z: number) => Math.floor((z - f.z0) / f.cell) * f.w + Math.floor((x - f.x0) / f.cell);
+    expect(F[cell(0, 0)]).toBe(1); expect(ratioOf(R[cell(0, 0)])).toBeCloseTo(2, 0); expect(trustOf(T[cell(0, 0)])).toBeGreaterThan(0.6); // the cell's middle is 177 m from the point
+    expect(F[cell(3000, 0)]).toBe(2); expect(trustOf(T[cell(3000, 0)])).toBeLessThanOrEqual(0.4); expect(ratioOf(R[cell(3000, 0)])).toBeCloseTo(0.5, 1);
+    expect(F[cell(1500, 0)]).toBe(0); expect(T[cell(1500, 0)]).toBe(0); expect(R[cell(1500, 0)]).toBe(128);
+    expect(buildField([])).toBeUndefined();
+  });
+  it('keeps to the densest 10 km, leaving a far counter out', () => {
+    const near = Array.from({ length: 20 }, (_, i) => ({ x: i * 100, z: 0, ratio: 1.2, trust: 1, reach: 300, from: 1 as const })), far = { x: 40_000, z: 15_000, ratio: 0.5, trust: 1, reach: 300, from: 1 as const };
+    const { kept, left } = densest([...near, far]); expect(kept.length).toBe(20); expect(left).toEqual([far]);
+    const f = buildField(kept)!; expect(f.w * f.h).toBeLessThan(200);
+  });
+  it('shrinks a quiet counter toward one', () => {
+    expect(counterRatio(3, 1)).toBeCloseTo(13 / 11); expect(counterRatio(600, 300)).toBeCloseTo(610 / 310);
+  });
+});
+
+describe('fullness', () => {
+  const file = (arrivals?: number): Fullness => ({
+    categories: ['EMPTY', 'MANY_SEATS_AVAILABLE', 'FEW_SEATS_AVAILABLE', 'STANDING_ROOM_ONLY', 'CRUSHED_STANDING_ROOM_ONLY', 'FULL', 'NOT_ACCEPTING_PASSENGERS'],
+    people: { bus: { range: [null, [0, 23], [24, 46], [47, null], null, null, null], src: 0 }, suburban: { range: [null, null, null, null, null, null, null], src: 0 } },
+    lines: [{ line: '2509_333', mode: 'bus', weekday: Array.from({ length: 24 }, (_, h) => (h === 8 ? [0, 0.55, 0.33, 0.12, 0, 0, 0] : null)), saturday: [], sunday: [], reports: 74917, src: 0, ...(arrivals ? { arrivals: { weekday: Array.from({ length: 24 }, (_, h) => (h === 8 ? arrivals : null)), saturday: [], sunday: [] } } : {}) } as never],
+  });
+  const now = Date.UTC(2026, 11, 8);
+  it('sets a report against the line usual, in people the provider defines', () => {
+    const b = new FullnessBook(file(120)), a = b.against('bus', '2509_333', 'weekday', 8, 'STANDING_ROOM_ONLY', now)!;
+    // 47 or more aboard, against 0.55 × 11.5 + 0.33 × 35 + 0.12 × 47 people
+    expect(a.ratio).toBeCloseTo(47 / (0.55 * 11.5 + 0.33 * 35 + 0.12 * 47), 2); expect(a.asFull).toBeCloseTo(0.12); expect(a.n).toBe(120);
+    expect(b.against('bus', '2509_333', 'weekday', 8, 'MANY_SEATS_AVAILABLE', now)!.ratio).toBeLessThan(1);
+  });
+  it('says nothing under 40 arrivals, nor for categories with no meaning in people', () => {
+    const b = new FullnessBook(file());
+    expect(b.against('bus', '2509_333', 'weekday', 8, 'STANDING_ROOM_ONLY', now)).toBeUndefined();
+    for (let i = 0; i < MIN_ARRIVALS; i++) b.observe('2509_333', 'weekday', 8, 'FEW_SEATS_AVAILABLE', now);
+    expect(b.against('bus', '2509_333', 'weekday', 8, 'STANDING_ROOM_ONLY', now)).toBeDefined();
+    expect(b.peopleOf('suburban', 'STANDING_ROOM_ONLY')).toBeUndefined();
+    expect(b.against('suburban', '2509_333', 'weekday', 8, 'STANDING_ROOM_ONLY', now)).toBeUndefined();
+  });
+  it('gives a line with no seed no usual until its first report is four weeks old', () => {
+    const b = new FullnessBook(file());
+    b.observe('T1', 'weekday', 8, 'FEW_SEATS_AVAILABLE', now);
+    expect(b.usual('T1', 'weekday', 8, now + 7 * 86400e3)).toBeUndefined();
+    expect(b.usual('T1', 'weekday', 8, now + YOUNG)).toBeDefined();
+    expect(b.kept().map(([k]) => k)).toEqual(['T1|weekday|8']);
+  });
+});
+
+/** Run the watch over a recorded fixture: arrivals by station name. */
+function replay(file: string, S: Stations): { arrivals: Arrival[]; by: Map<string, Arrival[]>; frames: { t: number; rows: FrameRow[] }[] } {
+  const frames: { t: number; rows: FrameRow[] }[] = JSON.parse(gunzipSync(readFileSync(fx(file))).toString()), sp = speedSources(frames), w = new ArrivalWatch(S), arrivals: Arrival[] = [];
+  for (const f of frames) arrivals.push(...w.observe(f.t, f.rows.map((r) => fixOfRow(r, sp))));
+  const by = new Map<string, Arrival[]>(); for (const a of arrivals) { const n = S.byId.get(a.station)!.station.name; (by.get(n) ?? by.set(n, []).get(n)!).push(a); }
+  return { arrivals, by, frames };
+}
+const usualIn = (S: Stations, name: string, minutes: number) => (servicesIn([...S.byId.values()].find((p) => p.station.name === name)!.station, 'weekday', 8) ?? 0) * (minutes / 60);
+
+describe.runIf(CITY.id === 'sydney' && tables)('arrivals in Sydney (recorded: 15 minutes from 8 am on 7 December 2026 within 2.5 km of Town Hall)', () => {
+  const S = new Stations(tables!.stations), { by } = replay('sydney-rail-0800.json.gz', S);
+  it('finds trains coming to rest from their places alone, about as often as the timetable has them', () => {
+    for (const name of ['Town Hall Station', 'Central Station', 'Wynyard Station', 'Redfern Station']) {
+      const trains = by.get(name)!.filter((a) => a.how === 'hold'), u = usualIn(S, name, 15) * (name === 'Central Station' ? 44.6 / 44.6 : 1);
+      expect(trains.length / u, name).toBeGreaterThan(0.6); expect(trains.length / u, name).toBeLessThan(1.3);
+    }
+  });
+  it('finds Metro and light rail at rest by their speed', () => {
+    expect(by.get('Barangaroo Station')!.every((a) => a.how === 'speed' && a.fix.kind === 'metro')).toBe(true);
+    expect(by.get('Barangaroo Station')!.length / usualIn(S, 'Barangaroo Station', 15)).toBeGreaterThan(0.6);
+    expect(by.get('Chinatown Light Rail')!.length).toBeGreaterThan(4);
+  });
+});
+
+describe.runIf(CITY.id === 'melbourne' && tables)('arrivals in Melbourne (recorded: 15 minutes from 8 am on 7 December 2026 within 2 km of Flinders Street)', () => {
+  const S = new Stations(tables!.stations), { by } = replay('melbourne-rail-tram-0800.json.gz', S);
+  it('finds trains by their held places and by the stations their places pass', () => {
+    const fs = by.get('Flinders Street Station')!; expect(fs.length).toBeGreaterThan(25);
+    expect(fs.some((a) => a.how === 'hold')).toBe(true); expect(fs.some((a) => a.how === 'pass')).toBe(true);
+  });
+  it('finds trams passing the Collins Street stops about as often as the timetable has them', () => {
+    for (const name of ['Southern Cross Station/Collins St (stop 1)', 'Melbourne Town Hall/Collins St (stop 6)', 'Elizabeth St/Collins St (stop 5)']) {
+      const r = by.get(name)!.length / usualIn(S, name, 15); expect(r, name).toBeGreaterThan(0.6); expect(r, name).toBeLessThan(1.4);
+    }
+  });
+});
+
+/** A made-up vehicle in the shape tfnsw-vehicles.ts or tv-vehicles.ts gives. */
+const vehicle = (o: Partial<Fix> & { id: string; kind: string; source: string; lat: number; lon: number; label: string }, t: number, props: Record<string, unknown> = {}): Entity =>
+  ({ id: o.id, kind: o.kind, source: o.source, lat: o.lat, lon: o.lon, speed: o.speed, label: o.label, t, basis: 'observed', props }) as Entity;
+
+describe('arrivals from made-up vehicles', () => {
+  const st = { id: 'X', kind: 'station', name: 'Here Station', modes: ['suburban', 'metro'], feeds: [{ adapter: 'tfnsw-metro', ids: ['1'], names: ['Here Station'] }, { adapter: 'tv-gtfsr-metro-train', ids: ['2'], names: ['Here Station'] }], lat: toLat(0), lon: toLon(0), nodes: [],
+    alight: { weekday: [], saturday: [], sunday: [], src: 0, basis: 'spread' }, perService: { weekday: Array(24).fill(100), saturday: [], sunday: [], src: 0, basis: 'spread' } };
+  const S = new Stations({ asof: '', sources: [], stations: [st as never] });
+  const fix = (x: number, z: number, more: Partial<Fix> = {}): Fix => ({ id: 'tv-gtfsr-metro-train:1', kind: 'suburban', source: 'tv-gtfsr-metro-train', lat: toLat(z), lon: toLon(x), label: 'Frankston', ...more });
+  it('takes STOPPED_AT with a stop name S carries, and counts a name it does not', () => {
+    const w = new ArrivalWatch(S);
+    expect(w.observe(0, [{ ...fix(500, 0), id: 'tfnsw-metro:1', kind: 'metro', source: 'tfnsw-metro', status: 'STOPPED_AT', stop: 'Here Station', speed: 0, label: 'M1' }])[0]).toMatchObject({ station: 'X', how: 'status' });
+    w.observe(15e3, [{ ...fix(500, 0), id: 'tfnsw-metro:2', kind: 'metro', source: 'tfnsw-metro', status: 'STOPPED_AT', stop: 'Nowhere Station', speed: 0, label: 'M1' }]);
+    expect([...w.unmatched]).toEqual([['tfnsw-metro|Nowhere Station', 1]]);
+  });
+  it('takes a train holding its place for two reports, and not one running through between them', () => {
+    const w = new ArrivalWatch(S), got: Arrival[] = [];
+    // a stopping train: reports every 30 s, two of them at the platform
+    for (const [t, x] of [[0, -900], [30e3, -300], [45e3, -300], [60e3, 20], [75e3, 20], [90e3, 20], [105e3, 20], [120e3, 400]] as const) got.push(...w.observe(t, [fix(x, 0)]));
+    expect(got.map((a) => a.how)).toEqual(['hold']);
+    // an express: 30 s from 400 m before to 400 m after, 27 m a second
+    const e = new ArrivalWatch(S), ex: Arrival[] = [];
+    for (const [t, x] of [[0, -1200], [30e3, -400], [45e3, -400], [60e3, 400], [75e3, 400], [90e3, 1200]] as const) ex.push(...e.observe(t, [{ ...fix(x, 0), id: 'tv-gtfsr-metro-train:2' }]));
+    expect(ex).toEqual([]);
+    // a slow one whose reports straddle the station: passed it, inferred
+    const p = new ArrivalWatch(S), pa: Arrival[] = [];
+    for (const [t, x] of [[0, -150], [30e3, -150], [45e3, 150], [60e3, 150]] as const) pa.push(...p.observe(t, [{ ...fix(x, 0), id: 'tv-gtfsr-metro-train:3' }]));
+    expect(pa.map((a) => a.how)).toEqual(['pass']);
+  });
+});
+
+/** Store + present hour for a test: the city's tables with what the test changes. */
+function present(t: Partial<Tables> = {}) {
+  const store = new Store(); return { store, hour: new PresentHour(store, null, { ...tables!, drawn: null, ...t }, HERE) };
+}
+const ESTIMATE = /usually|not counted|capacity|simulation/;
+const noCount = (r: MovementReading) => { for (const p of r.pulses) expect(p.why, p.why).toMatch(ESTIMATE); };
+
+describe.runIf(CITY.id === 'melbourne' && tables)('the reading in Melbourne: the field from counters alone (recorded: the City of Melbourne\'s counts on 25 September 2026)', () => {
+  const lines = readFileSync(fx('com-pedestrian-hourly-2026-09-25.csv'), 'utf8').trim().split(/\r?\n/).slice(1).map((l) => l.split(','));
+  const counts = read<CountsFile>('melbourne', 'counts.json'), sites = new Map(counts.sites.map((s) => [s.id, s]));
+  const counters = (hour: number, now: number, feed?: { st: { state: 'impaired'; run: number; since: number } }) => lines.filter((r) => +r[2] === hour).flatMap((r) => {
+    const s = sites.get(`com-pedestrian-hourly:${r[0]}`), u = s?.sunday?.[hour]; if (!s || u == null || s.days[2] < 6) return [];
+    return [{ id: `com-pedestrian-past-hour:${r[0]}`, kind: 'sensor', source: PEDESTRIANS.id, basis: 'observed', label: s.name, lat: s.lat, lon: s.lon, t: at('2026-09-25', hour, MEL.timeZone),
+      props: { quality: quality(feed ? { state: 'impaired', run: 3, since: feed.st.since } : { state: 'counted', run: 0 }, { id: PEDESTRIANS.id, name: PEDESTRIANS.name, ...(feed ?? {}) }, now, { walk: [+r[5], u] }) } } as Entity];
+  });
+  it('bends the field where the counters counted more than usual, and says it is from counters alone', () => {
+    // the Friday before the AFL Grand Final, a holiday: the parade through the city in the morning
+    const { store, hour } = present(), now = at('2026-09-25', 10.25, MEL.timeZone), list = counters(9, now);
+    store.setEntities(PEDESTRIANS.id, 'all', list);
+    const r = hour.tick(now)!, f = r.field.walk!;
+    expect(validateReading(r)).toEqual([]);
+    expect(r.day).toBe('holiday'); expect(r.field.ride).toBeUndefined();
+    expect(new Set(Buffer.from(f.from, 'base64'))).toEqual(new Set([0, 1]));
+    const mall = list.find((e) => /Bourke Street Mall/.test(e.label))!, R = Buffer.from(f.ratio, 'base64');
+    expect(ratioOf(R[Math.floor((toZ(mall.lat) - f.z0) / f.cell) * f.w + Math.floor((toX(mall.lon) - f.x0) / f.cell)])).toBeGreaterThan(1.2);
+    expect(r.walk.why).toMatch(/the field is from \d+ live counters alone/);
+    const said = store.observations.get('movement:counters:walk')!;
+    expect(said.certainty).toBe('observed'); expect(said.text).toMatch(/counted [\d,]+ people on foot in their last hour, \d+% more than their usual/);
+    noCount(r);
+  });
+  it('leaves out a feed that has stepped down, and names it with since when', () => {
+    const since = Date.UTC(2026, 10, 18, 3), { store, hour } = present(), now = at('2026-11-25', 10.25, MEL.timeZone);
+    store.setEntities(PEDESTRIANS.id, 'all', counters(9, now, { st: { state: 'impaired', run: 3, since } }));
+    const r = hour.tick(now)!;
+    expect(r.field.walk).toBeUndefined();
+    expect(r.walk.why).toMatch(/The City of Melbourne's pedestrian counters left out: [Ii]mpaired since 2 pm on 18 November/);
+    expect(store.observations.get(`movement:down:${PEDESTRIANS.id}`)!.text).toMatch(/The City of Melbourne's pedestrian counters: not counting as they should since 2 pm on 18 Nov/);
+  });
+});
+
+describe.runIf(CITY.id === 'sydney' && tables)('the reading in Sydney: the field from vehicles alone (made up: buses at Bondi Beach in the shape tfnsw-vehicles.ts gives)', () => {
+  const bondi = tables!.stations.stations.find((s) => s.id === 'bus:202622')!;
+  const withArrivals = (): Tables['stations'] => {
+    // S's arrivals per cell (branch claude/active-travel-s-stations-200be7, not yet merged here): 120 behind 333's 8 am weekday
+    const f = structuredClone(tables!.stations.fullness!), l = f.lines.find((l) => l.line === '2509_333')! as never as { arrivals: unknown; weekday: unknown[] };
+    l.arrivals = { weekday: Array.from({ length: 24 }, () => 120), saturday: [], sunday: [] };
+    return { ...tables!.stations, fullness: f };
+  };
+  it('sets a standing-room bus against its line, draws its crowd fuller, and lays its fullness round the stop', () => {
+    const { store, hour } = present({ stations: withArrivals() }), t0 = at('2026-12-08', 8.5, SYD.timeZone);
+    const bus = (n: number, occupancy: string, t: number) => vehicle({ id: `tfnsw-buses:${n}`, kind: 'bus', source: 'tfnsw-buses', lat: bondi.lat, lon: bondi.lon, speed: 0, label: 'Route 333' }, t, { route: '2509_333', occupancy, status: undefined });
+    let r: MovementReading | null = null;
+    for (let i = 0; i < 6; i++) { store.setEntities('tfnsw-buses', 'all', [bus(i, 'STANDING_ROOM_ONLY', t0 + i * 60e3)]); r = hour.tick(t0 + i * 60e3 + 1); store.setEntities('tfnsw-buses', 'all', []); hour.tick(t0 + i * 60e3 + 30e3); }
+    r = hour.last!;
+    expect(validateReading(r)).toEqual([]);
+    const p = r.pulses.find((p) => p.station === 'bus:202622')!;
+    // about twice the usual: 47 against 23.6, less as each standing report moves the running mean
+    expect(p.full).toBeGreaterThan(1.7); expect(p.full).toBeLessThanOrEqual(2);
+    expect(p.n).toBe(Math.round(2.4 * p.full!));
+    expect(p.why).toMatch(/the \d+:\d\d[ap]m 333 bus at rest at Bondi Beach; about 2\.4 people usually leave each one here at this hour on a weekday, from Transport for NSW's figures; it reported standing room only, as 1\d% of its line's buses at this hour usually are or fuller, so its crowd is drawn at 1\d\d% of the usual/);
+    expect(new Set(Buffer.from(r.field.walk!.from, 'base64'))).toEqual(new Set([0, 2]));
+    expect(trustOf(Math.max(...Buffer.from(r.field.walk!.trust, 'base64')))).toBeLessThanOrEqual(0.4);
+    expect(r.walk.why).toMatch(/the field is from the fullness of \d+ buses arrivals? against their lines' usual, a correlation alone/);
+    expect(store.observations.get('movement:full:2509_333')?.text).toMatch(/of the last \d+ Route 333 buses to arrive reported standing room only; at this hour on a weekday about 12% of its buses usually are/);
+    noCount(r);
+  });
+  it('gives a bus that reports no fullness its usual crowd, and no fullness', () => {
+    const { store, hour } = present(), t = at('2026-12-08', 8.5, SYD.timeZone);
+    store.setEntities('tfnsw-buses', 'all', [vehicle({ id: 'tfnsw-buses:9', kind: 'bus', source: 'tfnsw-buses', lat: bondi.lat, lon: bondi.lon, speed: 0, label: 'Route 333' }, t, { route: '2509_333' })]);
+    const r = hour.tick(t + 1)!, p = r.pulses.find((p) => p.station === 'bus:202622')!;
+    expect(p.full).toBeUndefined(); expect(p.n).toBe(2); expect(r.field.walk).toBeUndefined(); expect(r.walk.why).toMatch(/no field/);
+  });
+});
+
+describe.runIf(!!tables)(`a ground's crowd in ${CITY.name} (made up: a fixture, since no event source runs here)`, () => {
+  const g = (tables!.stations.venues ?? []).find((v) => v.capacity), none = (tables!.stations.venues ?? []).find((v) => v.capacity === null);
+  const event = (v: { name: string; lat: number; lon: number }, start: number): CityEvent => ({ id: 'e1', kind: 'sports', source: 'test', title: 'A made-up match', lat: v.lat, lon: v.lon, place: v.name, t: start - 86400e3, start, severity: 1, basis: 'scheduled', props: {} });
+  it.runIf(!!g)('is the ground capacity shared among its stations, and says it is a simulation', () => {
+    const now = Date.UTC(2026, 11, 8, 8), ps = groundPulses(tables!.stations, [event(g!, now + 30 * 60e3)], now, CITY.timeZone, (lat, lon) => [toX(lon), toZ(lat)]);
+    expect(ps.length).toBeGreaterThan(0);
+    expect(ps.reduce((a, p) => a + p.n, 0)).toBeCloseTo(g!.capacity!, -1);
+    for (const p of ps) expect(p.why).toMatch(new RegExp(`A made-up match at .+ starts at .+; the crowd is the ground's capacity \\(${g!.capacity!.toLocaleString('en-AU')}, Wikidata\\).+a simulation, not tickets sold or people counted`));
+    expect(groundPulses(tables!.stations, [event(g!, now + 3 * 3600e3)], now, CITY.timeZone, (lat, lon) => [toX(lon), toZ(lat)])).toEqual([]);
+    // through the present hour: the pulses, and a sentence marked inferred that says what the crowd is
+    const { store, hour } = present(); store.events.set('e1', event(g!, now + 30 * 60e3));
+    const r = hour.tick(now)!; expect(validateReading(r)).toEqual([]); expect(r.pulses.filter((p) => /capacity/.test(p.why)).length).toBe(ps.length);
+    const said = [...store.observations.values()].find((o) => o.id.startsWith('movement:ground:'))!;
+    expect(said.certainty).toBe('inferred'); expect(said.text).toMatch(/sized from the ground's capacity, a simulation rather than tickets sold or people counted/);
+  });
+  it.runIf(!!none)('is nothing at a ground with no capacity', () => {
+    const now = Date.UTC(2026, 11, 8, 8);
+    expect(groundPulses(tables!.stations, [event(none!, now + 30 * 60e3)], now, CITY.timeZone, (lat, lon) => [toX(lon), toZ(lat)])).toEqual([]);
+  });
+});
+
+describe.runIf(!!tables)(`the reading in ${CITY.name} from a recorded quarter hour of rail${CITY.id === 'melbourne' ? ' and trams' : ''}`, () => {
+  it('keeps the contract, sends pulses oldest first with the newest two at each station, and calls none a count', () => {
+    const file = CITY.id === 'sydney' ? 'sydney-rail-0800.json.gz' : 'melbourne-rail-tram-0800.json.gz';
+    const frames: { t: number; rows: FrameRow[] }[] = JSON.parse(gunzipSync(readFileSync(fx(file))).toString()), sp = speedSources(frames), { store, hour } = present(), placed = new Map<string, [number, number, number]>();
+    for (const f of frames) {
+      store.setEntities('replay', 'all', f.rows.map((r) => { const p = placed.get(r[0]); if (!p || p[0] !== r[2] || p[1] !== r[3]) placed.set(r[0], [r[2], r[3], f.t]); const src = r[0].split(':')[0];
+        return { id: r[0], kind: r[1], source: src, lat: r[2], lon: r[3], speed: sp.has(src) ? r[6] : undefined, label: r[7], t: placed.get(r[0])![2], basis: 'observed', props: {} } as Entity; }));
+      const r = hour.tick(f.t)!; expect(validateReading(r)).toEqual([]);
+    }
+    const r = hour.last!;
+    expect(r.pulses.length).toBeGreaterThan(10);
+    expect(r.pulses.map((p) => p.t)).toEqual([...r.pulses.map((p) => p.t)].sort((a, b) => a - b));
+    const per = new Map<string, number>(); for (const p of r.pulses) per.set(p.station, (per.get(p.station) ?? 0) + 1);
+    expect(Math.max(...per.values())).toBeLessThanOrEqual(2);
+    expect(r.pulses.every((p) => p.t < 1e11 && p.full === undefined)).toBe(true);
+    noCount(r);
+    if (CITY.id === 'melbourne') expect(r.pulses.some((p) => /inferred from its places a minute apart/.test(p.why))).toBe(true);
+    expect(store.envs.get('movement')?.value).toBe(r);
+  });
+});
