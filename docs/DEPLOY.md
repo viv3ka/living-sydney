@@ -60,7 +60,7 @@ below and run `setup.sh` with `sudo`.
    licence is for personal use, not a public site; with more than one city on the server, also `ADSB_LOL_SHARED_BY` to their number,
    since they share its daily allowance), and give the server its own `TFNSW_API_KEY`: Transport for NSW limits each key,
    so two servers sharing one will both run short. `push.sh` deploys the last commit, so run it again to update; the city is sent
-   only when the server lacks the pinned version.
+   only when the server lacks the pinned version, and its service then starts again to serve it.
 5. Cloudflare dashboard, for the domain:
    - **Caching → Cache Rules**: when URI path *starts with* `/city/` or `/assets/` or `/media/` or `/api/history/block`:
      Eligible for cache, Edge TTL *Use cache-control header*.

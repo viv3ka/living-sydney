@@ -51,7 +51,7 @@ Terrarium is optional there, so Sydney bakes without Boston's 3D model, LiDAR an
    | byte | what |
    |---|---|
    | 0 | kind, 1 to 10: footpath, path, shared, cycleway, lane, street, mall, steps, crossing, track |
-   | 1 | bits 0 walking allowed, 1 riding allowed, 2 one way for riders (along the link), 3 lit, 4 sealed, 5 bridge, 6 tunnel |
+   | 1 | bits 0 walking allowed, 1 riding allowed, 2 one way for riders (along the link), 3 lit, 4 sealed, 5 bridge, 6 tunnel, 7 riders walk their bicycles here (with 0 and 1 only) |
    | 2 | bits 0-1 mapped (2 its own way in OpenStreetMap, 1 from a tag on the street, 0 inferred by the bake); bits 2-3 the crossing (1 signalised, 2 marked, 3 unmarked); bits 4-5 the side of the carriageway it is beside (1 left, 2 right, of the way's own direction) |
    | 3 | the class of the carriageway it is beside plus one (0 motorway … 9 track, as `osm_extract.ROAD`), 0 if none |
    | 4 | width in quarter metres, 0 unknown |
@@ -64,11 +64,15 @@ Terrarium is optional there, so Sydney bakes without Boston's 3D model, LiDAR an
    id is unique within its tile, and stays from bake to bake while OpenStreetMap's way does. `shared/movement/ptile.ts` reads
    the tile on the page. Until the model's weeks are baked, every link carries a placeholder week (basis representative,
    source 0) from `paths.DEFAULT_WEEK`, by kind and the land use around it. A pedestrian street or square mapped as an area
-   as well as a way has the area's width across it, and runs down its middle where nothing else is mapped across it.
+   as well as a way has the area's width across it, and runs down its middle where nothing else is mapped across it. A
+   walk-only link on a walk of at most 30 m between two riding links (`paths.push_gaps`, the model's rule) is opened to
+   riding with bit 7 set: riders walk their bicycles there, and its placeholder week for riding is none.
 
    Beside the tiles, `stations.json` (named in `meta.json` as `stations`) gives each station, stop group and wharf of
    `shared/movement/<id>/stations.json` that the bake can place the keys of the nodes people leave it by: `[{ "id", "nodes" }]`,
-   found from its entrances, else its platforms in the timetable, else its place (`paths.station_nodes`).
+   found from its entrances, else its platforms in the timetable (never a stop for the buses that replace its trains), else
+   its place (`paths.station_nodes`). Every node it lists is marked in the tiles as its entry's kind (a station's entrance,
+   a stop, a wharf) unless the network had marked it already, so a pulse may start at any marked node an entry lists.
 
    A tree is four int16 in section `t`: east, ground and south in sixteenths of a metre, height in tenths. Three optional sections
    beside it say, tree by tree, what it is and how that is known (`tools/bake/tree_hook.py`): `k` (u16) its taxon, an index into the

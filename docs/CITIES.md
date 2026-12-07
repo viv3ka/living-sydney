@@ -38,6 +38,7 @@ on one machine without touching each other.
 | Sea-temperature normals | `shared/sea-normals/<id>.json` | `CITY=<id> npx tsx tools/sea-normals.ts` | yes |
 | Bake rules | `tools/bake/cities/<id>.py` | hand | yes |
 | Share card and dusk poster | `web/media/<id>/social.jpg` (1280 by 640, lettered), `web/media/<id>/poster.jpg`, served at `media/` | rendered from the baked city | yes |
+| Skyline the loading screen draws | `web/skyline/<id>.svg` | hand | yes |
 | Pin of the packed city | `deploy/cities/<id>.env` | `CITY=<id> tools/pack-city.sh` | yes |
 | Caddy route (not Sydney's) | `deploy/caddy/<id>.caddy` | hand | yes |
 | Baked city | `web/public/<id>/city/`, served at `city/` | `CITY=<id> npm run bake`, or `tools/get-city.sh` | no |
@@ -120,6 +121,7 @@ city, and the `city definitions` tests check every file in `shared/cities/`.
 CITY=melbourne npm run bake               # needs tools/bake/cities/melbourne.py; writes web/public/melbourne/city/
 CITY=melbourne tools/pack-city.sh         # release/living-melbourne-city-<version>.tar, pinned in deploy/cities/melbourne.env
 CITY=melbourne tools/get-city.sh          # installs the pinned version (or a file given as the argument)
+gh release upload city release/living-melbourne-city-<version>.tar   # publishes it: get-city.sh downloads a pin from the `city` release
 CITY=melbourne npx tsx tools/sea-normals.ts   # needs `ocean` in the definition; writes shared/sea-normals/melbourne.json
 ```
 
@@ -133,7 +135,8 @@ only with the compose profile `melbourne`.
 
 `deploy/push.sh` deploys every city pinned in `deploy/cities/`. For each one other than Sydney it adds that city's profile, and
 with Caddy it requires the city's route, `deploy/caddy/<id>.caddy`, which `deploy/Caddyfile.path` imports. It sends each city's
-packed file when the server lacks that version, and reloads Caddy after starting the services. Committing a city's pin and route
+packed file when the server lacks that version, restarts a service whose city it sent if compose left it running (a running
+server keeps the sizes of the files it has served), and reloads Caddy after starting the services. Committing a city's pin and route
 is therefore what puts it on the server. To put Melbourne live once its city is baked:
 
 ```sh
@@ -161,7 +164,11 @@ for in what it prints, and what to check before the first deploy of this layout.
 5. **Share card.** `web/media/<id>/social.jpg` and `poster.jpg`, rendered from the city's own bake: a link preview shows the
    card, and the page falls back to the poster where it cannot run. A test fails until both exist, so that no city goes out
    under another's picture. Set `blurb` in the definition to what the preview may truthfully say.
-6. **Deploy.** Copy the `melbourne` service in `compose.yaml` under the new id: its own `profiles`, `build.args.CITY`, `image`
+6. **Skyline.** `web/skyline/<id>.svg`, the outline the loading screen draws while the city loads. Copy `melbourne.svg` and
+   redraw it: one path to a landmark inside `<g id="line">`, the water in `<path id="sea">`, in the same 560 by 150 frame. Draw
+   the skyline as one line from edge to edge, each path starting where the last one ends, with no wall dropping to the ground
+   between buildings. The file opens on its own in a browser, which is the quickest way to see it. The build stops without it.
+7. **Deploy.** Copy the `melbourne` service in `compose.yaml` under the new id: its own `profiles`, `build.args.CITY`, `image`
    (`living-<id>`), `CITY`, `PUBLIC_URL` variable, history volume (also listed under `volumes:`), loopback port and
    `web/public/<id>` mount. Then pack, add the route and deploy as above.
 

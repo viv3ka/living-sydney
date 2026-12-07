@@ -31,6 +31,8 @@ describe('p tiles', () => {
     expect(new Set(links.flatMap((l) => l.nodes))).toEqual(new Set([null, 'station', 'stop', 'wharf']));
     expect(new Set(links.flatMap((l) => [l.walkWeek!.basis, l.rideWeek!.basis]))).toEqual(new Set(BASES));
     expect(links.some((l) => l.ends.includes(KEY_LIMIT - 1)) && links.some((l) => l.id === KEY_LIMIT - 1)).toBe(true);
+    // riders walk their bicycles only where both may go, so a reader that ignores the bit sees a link riders may use
+    expect(links.some((l) => l.push) && links.every((l) => !l.push || (l.walk && l.ride))).toBe(true);
     expect(p.first[p.count]).toBe(tile.s.v.length / 4);
   });
   it('keep the head empty and the letters of a mesh unused', () => { expect(tile.head).toEqual({}); for (const k of ['p', 'a', 'i']) expect(tile.s[k]).toBeUndefined(); });

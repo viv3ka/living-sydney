@@ -87,6 +87,8 @@ export function yielder(ms = 15): () => Promise<void> | void {
 /**
  * Read a CSV, gzipped or not, from `bytes` a chunk at a time, giving each row to `onRow`. Throws once the text passes
  * `maxBytes` (a file that decompresses past it is not the file it claims to be), and hands the event loop back as it goes.
+ * A body cut short throws: a gzip by its own end, which gunzip checks; a plain body by its last row, which a whole file ends
+ * with a line break (the archive's do; node's fetch hands on a plain body where a host sends the file content-encoded).
  */
 export async function readCsv(bytes: Buffer, onRow: (fields: string[], col: Map<string, number>) => void, { maxBytes = 150e6, pause = yielder() } = {}): Promise<void> {
   const rows = new CsvRows(onRow), dec = new StringDecoder('utf8');
@@ -101,7 +103,9 @@ export async function readCsv(bytes: Buffer, onRow: (fields: string[], col: Map<
       await pause();
     }
   } finally { if (gz) (src as any).destroy?.(); }
-  rows.push(dec.end()); rows.end();
+  const rest = dec.end();
+  if (!gz && seen && bytes[bytes.length - 1] !== 10) throw new Error('csv: the file ends part way through a row');
+  rows.push(rest); rows.end();
 }
 
 function* chunks(b: Buffer, n: number): Generator<Buffer> { for (let i = 0; i < b.length; i += n) yield b.subarray(i, i + n); }

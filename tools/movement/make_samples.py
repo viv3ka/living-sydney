@@ -150,3 +150,35 @@ w('counts.optional.invalid.json', {
     {'id': 'example-survey:5', 'src': 0, 'mode': 'walk', 'name': 'Scooters on foot, and more of them than riders', 'lat': -37.80, 'lon': 144.97,
      'period': ['2026-03', '2026-03'], 'weekday': peak, 'saturday': N, 'sunday': N, 'days': [1, 0, 0], 'dirs': None, 'forward': N,
      'scooters': {'weekday': [0.5] + too_many[1:7] + [None] + too_many[8:], 'saturday': N, 'sunday': N}, 'on': ''}]})
+
+# A live counter's weekday means by day of the week, and its feed's spread (workstream C, the amendment of 8 December 2026).
+r1 = lambda x: round(x, 2 if x < 10 else 1)
+by = {'monday': [r1(v * 0.9) for v in hours], 'tuesday': hours, 'wednesday': hours, 'thursday': hours, 'friday': [r1(v * 1.1) for v in hours],
+      'days': [10, 10, 10, 10, 10]}
+row = lambda d: [round(0.08 + 0.01 * d + (0.1 if h < 6 else 0), 3) for h in range(24)]
+spread = {'mean': [[1.0] * 24 for _ in range(7)], 'sd': [row(d) for d in range(7)], 'weeks': [[50] * 24 for _ in range(5)] + [[51] * 24, [49] * 24], 'period': ['2025-12-07', '2026-12-06']}
+w('counts.weekdays.valid.json', {
+  'sources': [{'id': 'example-counter', 'name': 'An example of a live counter', 'method': 'automatic', 'licence': 'CC BY 4.0', 'asof': '2026-12',
+               'spread': {'walk': spread}}],
+  'sites': [
+    {'id': 'example-counter:1', 'src': 0, 'mode': 'walk', 'name': 'Quieter on Mondays, busier on Fridays', 'lat': -37.81, 'lon': 144.96,
+     'period': ['2025-12', '2026-12'], 'weekday': hours, 'saturday': hours, 'sunday': hours, 'days': [50, 51, 49], 'dirs': None, 'forward': N,
+     'byWeekday': by}]})
+off = dict(by, monday=list(by['monday']), days=[10, 10, 10, 10, 9]); off['monday'][8] = 400
+lone = [None] * 24; lone[3] = 2
+gaps = [None] * 24; gaps[8] = 210
+bad_spread = {'mean': [[1.0] * 24 for _ in range(7)], 'sd': [row(d) for d in range(6)], 'weeks': [[50] * 24 for _ in range(7)], 'period': ['2026-12-06', '2025-12-07']}
+null_sd = {'mean': [[1.0] * 24 for _ in range(7)], 'sd': [row(d) for d in range(7)], 'weeks': [[50] * 24 for _ in range(7)]}
+null_sd['sd'][0] = [None] + row(0)[1:]; null_sd['weeks'][6] = [1] + [49] * 23
+null_sd['mean'][1] = [None] + [1.0] * 23; null_sd['mean'][2] = [-0.5] + [1.0] * 23
+w('counts.weekdays.invalid.json', {
+  'sources': [{'id': 'example-counter', 'name': 'An example of a live counter', 'method': 'automatic', 'licence': 'CC BY 4.0', 'asof': '2026-12',
+               'spread': {'walk': null_sd, 'ride': bad_spread, 'swim': spread}}],
+  'sites': [
+    {'id': 'example-counter:1', 'src': 0, 'mode': 'walk', 'name': 'Days that do not sum to the weekdays', 'lat': -37.81, 'lon': 144.96,
+     'period': ['2025-12', '2026-12'], 'weekday': hours, 'saturday': hours, 'sunday': hours, 'days': [50, 51, 49], 'dirs': None, 'forward': N,
+     'byWeekday': off},
+    {'id': 'example-counter:2', 'src': 0, 'mode': 'walk', 'name': 'A Monday far from the weekdays, and a Friday counted on no day', 'lat': -37.81, 'lon': 144.96,
+     'period': ['2025-12', '2026-12'], 'weekday': gaps, 'saturday': N, 'sunday': N, 'days': [40, 0, 0], 'dirs': None, 'forward': N,
+     'byWeekday': {'monday': [None] * 8 + [400] + [None] * 15, 'tuesday': lone[:8] + [210] + lone[9:], 'wednesday': gaps, 'thursday': gaps, 'friday': gaps,
+                   'days': [10, 10, 10, 10, 0]}}]})

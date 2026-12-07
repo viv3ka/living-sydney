@@ -5,14 +5,14 @@ import { ROOT } from '../../core/paths.ts';
 import type { Entity } from '../../../../shared/model.ts';
 import type { CountSite, CountsFile } from '../../../../shared/movement/shapes.ts';
 import { readings } from '../env/_readings.ts';
-import { RULE, standingWords, type CounterHour, type CounterQuality, type Quality, type Standing } from '../../../../shared/movement/quality.ts';
+import { RULE, standingWords, type CounterHour, type CounterQuality, type Quality, type Reason, type Standing } from '../../../../shared/movement/quality.ts';
 
 /**
  * What the three count adapters share in falling back and stepping up (workstream Q of docs/ACTIVE_TRAVEL_PLAN.md): the usual
  * from the counts table, the standings kept between runs, and the entity a counter becomes while it is not counted. The
  * judgement itself is shared/movement/quality.ts.
  */
-const HOUR = 3600e3, DAY = 24 * HOUR;
+const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 
 export type Kind = 'weekday' | 'saturday' | 'sunday';
 /** The kind of day and the hour by the city's clock, for the clock hour holding `t`: asked of the time zone once an hour and
@@ -65,8 +65,10 @@ export function countsTable(): Map<string, CountSite> {
   return (table = new Map(f.sites.map((s) => [s.id, s])));
 }
 
-/** What an adapter keeps between runs: its feed's standing and each counter's, with the counter's newest judged hours. */
-export interface Kept { feed?: Standing; counters: Record<string, { st?: Standing; hours?: CounterHour[] }> }
+/** What an adapter keeps between runs: its feed's standing and each counter's, with the counter's newest judged hours, when
+ *  the feed's newest count came (`newest`), for the words of a table that answers empty, and, while the portal answers empty
+ *  where it holds counts, when it began to (`empty`). */
+export interface Kept { feed?: Standing; counters: Record<string, { st?: Standing; hours?: CounterHour[] }>; newest?: number; empty?: number }
 
 /**
  * The standings each adapter holds for the life of the process, by its context (one per adapter): the store is read only when
@@ -81,22 +83,35 @@ export function kept(ctx: Pick<AdapterContext, 'cacheGet'>, now = Date.now()): K
   try { return sound(ctx.cacheGet?.('quality'), now); } catch { /* a store that cannot be read keeps nothing */ }
   return { counters: {} };
 }
-const QUALITY = new Set(['counted', 'impaired', 'missing']), REASONS = new Set(['silent', 'nobody', 'stuck', 'low', 'short', 'none', 'stale']);
+const QUALITY = new Set(['counted', 'impaired', 'missing']);
 const num = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
+/** A reason as kept, with the numbers its words need, or undefined (`standingWords` would throw on one without them). */
+function reason(r: any): Reason | undefined {
+  if (!r || typeof r !== 'object') return undefined;
+  switch (r.code) {
+    case 'silent': case 'nobody': return num(r.since) && num(r.expected) ? { code: r.code, since: r.since, expected: r.expected, ...(r.atLeast === true ? { atLeast: true } : {}) } : undefined;
+    case 'stuck': return num(r.since) && num(r.value) && num(r.hours) ? { code: 'stuck', since: r.since, value: r.value, hours: r.hours } : undefined;
+    case 'low': case 'short': return num(r.at) && num(r.share) ? { code: r.code, at: r.at, share: r.share } : undefined;
+    case 'none': return num(r.at) ? { code: 'none', at: r.at } : undefined;
+    case 'stale': return r.since == null || num(r.since) ? { code: 'stale', ...(num(r.since) ? { since: r.since } : {}) } : undefined;
+    default: return undefined;
+  }
+}
 /** A standing as kept, or undefined when it is not one; an `at` past `now` (a row dated in the future) is forgotten, so that the
  *  hours that come after are judged. */
 function standing(x: any, now: number, deep = true): Standing | undefined {
   if (!x || typeof x !== 'object' || !QUALITY.has(x.state)) return undefined;
   const s: Standing = { state: x.state, run: num(x.run) && x.run >= 0 ? Math.floor(x.run) : 0 };
   if (num(x.since)) s.since = x.since;
-  if (x.reason && typeof x.reason === 'object' && REASONS.has(x.reason.code)) s.reason = x.reason;
+  // a reason without the numbers it needs is no reason, and its standing starts afresh
+  if (x.reason != null) { const r = reason(x.reason); if (!r) return undefined; s.reason = r; }
   if (s.state !== 'counted' && !s.reason) return undefined;
   if (num(x.at) && x.at <= now + HOUR) s.at = x.at;
   if (x.late === true) s.late = true;
   if (num(x.back) && s.run > 0) s.back = x.back;
   if (deep && s.at != null && x.was && typeof x.was === 'object' && ['fails', 'short', 'holds', 'qualifies'].includes(x.was.says)) {
     const from = x.was.from == null ? undefined : standing(x.was.from, now, false);
-    if (x.was.from == null || from) s.was = { says: x.was.says, ...(from ? { from } : {}) };
+    if (x.was.from == null || from) s.was = { says: x.was.says, ...(from ? { from } : {}), ...(num(x.was.held) ? { held: x.was.held } : {}) };
   }
   return s;
 }
@@ -105,6 +120,8 @@ export function sound(k: any, now = Date.now()): Kept {
   const out: Kept = { counters: {} };
   if (!k || typeof k !== 'object') return out;
   const f = standing(k.feed, now); if (f) out.feed = f;
+  if (num(k.newest) && k.newest <= now + HOUR) out.newest = k.newest;
+  if (num(k.empty) && k.empty <= now + HOUR) out.empty = k.empty;
   if (k.counters && typeof k.counters === 'object' && !Array.isArray(k.counters)) {
     for (const [id, c] of Object.entries<any>(k.counters)) {
       if (!c || typeof c !== 'object') continue;
@@ -125,6 +142,25 @@ export function keep(ctx: Pick<AdapterContext, 'cacheSet'> & Partial<Pick<Adapte
     if (!stored) ctx.log?.('no store: the standings are kept in memory, and a restart judges the counts afresh');
   }
 }
+/** How long a portal may answer empty where it holds counts before its feed is taken as having nothing new: ten minutes. At
+ *  the pedestrian counters' five-minute polls the third empty answer running, ten minutes after the first, takes the feed as
+ *  gone quiet; after a failed poll the runtime asks again about 2, 4 and 8 minutes later, so in service it is the fourth, about
+ *  fourteen minutes after the first. The City's pedestrian table drained to empty for 45 minutes on 8 December. */
+export const EMPTY_FOR = 10 * MIN;
+/**
+ * The portal answered empty where it holds counts (`what` names the answer): a failed poll, the list a visitor has staying as
+ * it was, until the answers have been empty for `EMPTY_FOR` running. Then the standings as kept are returned, for the poll to
+ * take the feed as having nothing newer than its newest count (`staleFeed`). When the empty answers began is kept between
+ * polls and restarts; a poll whose answers are sound forgets it.
+ */
+export function emptyAnswer(ctx: Pick<AdapterContext, 'cacheGet' | 'cacheSet'> & Partial<Pick<AdapterContext, 'log'>>, now: number, what: string): Kept {
+  const k = kept(ctx, now);
+  k.empty ??= now;
+  const mins = Math.round((now - k.empty) / MIN);
+  if (now - k.empty < EMPTY_FOR) { keep(ctx, k); throw new Error(`${what} answered empty${mins ? ` again, ${mins} minutes after the first time` : ''}`); }
+  return k;
+}
+
 /** A counter's newest judged hours with `h` added in its place, consecutive and at most `max`. */
 export function remember(hours: CounterHour[] | undefined, h: CounterHour, max = RULE.stuck + 3): CounterHour[] {
   const prev = (hours ?? []).filter((x) => x.at < h.at), last = prev[prev.length - 1];
@@ -132,11 +168,12 @@ export function remember(hours: CounterHour[] | undefined, h: CounterHour, max =
 }
 
 /** The feed's words for the Sources panel while it is not counted, or undefined while it is: why, and what its counters show
- *  until when (`rest`; `late` for a feed down only because nothing new came, which steps up at its first whole hour). */
-export function feedNote(feed: Standing | undefined, now: number, words: string | { rest: string; late?: string }): string | undefined {
+ *  until when (`rest`; `late` for a feed down only because nothing new came, which steps up at its first whole hour; `short`
+ *  for such a feed whose hour back fell short, which steps up at its first hour that qualifies). */
+export function feedNote(feed: Standing | undefined, now: number, words: string | { rest: string; late?: string; short?: string }): string | undefined {
   if (!feed || feed.state === 'counted') return undefined;
   const w = typeof words === 'string' ? { rest: words } : words;
-  return `${standingWords(feed, now)} ${feed.late && w.late ? w.late : w.rest}`;
+  return `${standingWords(feed, now)} ${feed.late ? (feed.state === 'impaired' ? w.short : w.late) ?? w.rest : w.rest}`;
 }
 
 /** What `props.quality` says of a counter shown as `shown`, its feed being `feed`. */
@@ -150,6 +187,12 @@ export function quality(shown: Standing, feed: { id: string; name: string; st?: 
   };
 }
 
+/** An answer that cannot be right: a look at an hour that holds less than the look before it (rows, or people counted, only
+ *  come in). The poll fails, so that nothing is judged or shown from it, and the list a visitor has stays as it was. */
+export class Unsound extends Error {}
+
+/** What a counter shows while its feed's hour, as it stands, would fail were it whole: what the look holds. */
+export const COMING = 'The counts for this hour so far are too few to show.';
 /** What `props.quality` says of a counter that is counted but sent nothing for the hour shown: missing for this hour, its
  *  counts null, so that nothing on it is taken as a count. */
 export function noCount(q: CounterQuality): CounterQuality {
@@ -173,7 +216,8 @@ export function usualEntity(base: Entity, usual: [string, number | undefined, nu
     props: {
       readings: readings(known.map(([name, value]) => [name, value, 'people'])),
       ...(base.props.on ? { on: base.props.on } : {}),
-      status: `${known.length ? `The usual for this hour${mean ? `, ${mean}` : ''}` : 'The usual for this hour is unknown'}. ${why}`.trim(),
+      // without a usual, the words alone: the readings show none, and the panel names one thing it lacks
+      status: known.length ? `The usual for this hour${mean ? `, ${mean}` : ''}. ${why}`.trim() : why || 'The usual for this hour is unknown.',
       quality: q,
       attribution: base.props.attribution,
     },

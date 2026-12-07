@@ -530,3 +530,200 @@ The ground check finds one link per city more than 0.3 m from what it is drawn o
 map's length (0.9995 before), the bridge's eastern walkway 1.014, its western cycleway 1.0037, Flinders Street to the MCG
 1.0047. The network falls into as many unconnected parts as before (3,953 in Sydney, 4,540 in Melbourne), and has 0.1 km
 more link in each city.
+
+## 8 December 2026: the third bake
+
+The orchestrating session's third round: five changes, measured before the bake and decided on, then both cities baked
+whole (Melbourne first). This branch was brought up to the plan branch (363be86) before the bake. Nothing is pushed, merged
+or deployed. The bakes are in this worktree's `web/public/<city>/city`, `v` Sydney `c2e598723d` and Melbourne `9a69060edf`,
+for the model workstream to clone (`cp -cR`).
+
+| Commit | What |
+|---|---|
+| 0f47fc9 | `attach_ends` takes the nearest line; the stations' nodes marked in byte 6; replacement bus stops left out of a station's platforms |
+| db70b8b | byte 1's bit 7 (`push`) in `ptile.py`, `ptile.ts`, the fixture and their tests; `paths.push_gaps`, the model's rule |
+| cea4f06 | the plan branch merged in (363be86) |
+| 02fc13b | the cover test for a mapped footway starts 3 m inside the kerb (`COVER_BAND`, `COVER_MID`), and its test |
+| (last) | this section |
+
+### The contract's amendment: byte 1, bit 7
+
+Bit 7 of byte 1, which the contract left as 0, now says "riders walk their bicycles here". The bake sets it only together
+with bits 0 and 1 (walking and riding); `ptile._attrs` refuses it otherwise. So a reader that ignores the bit sees a link
+riders may use, and one that reads it knows a rider there is on foot. `ptile.links` and `ptile.ts`'s `PLink` carry it as
+`push`. The fixture's link 20 is a 12 m footway off the end of the footbridge, marked. The contract's words are the
+orchestrating session's (the plan, "Amendments from wave 2").
+
+### A join takes the nearest
+
+`attach_ends` moves the end of a walking line onto the nearest walking line within 0.3 m, and of two as near, onto the
+one at the smaller key (its point's key, then its source). The answer no longer depends on how a search tree packs the rest
+of the city (the 8 December section above). An end moved onto another line's end goes where that end goes, if it moves too,
+so the two still meet.
+
+| | Sydney | Melbourne |
+|---|---|---|
+| ends attached (the third bake) | 120,001 | 285,278 |
+| of them, moved onto an end that moved too, and following it | 7,810 | 17,149 |
+| ends with two or more lines in reach (measured before the footway rule) | 16,257 | 46,490 |
+| of them, going to another line or point than before | 8,295 | 23,473 |
+| link ids renumbered by it (a new cut renumbers every later piece of its line) | about 8,460 | about 44,800 |
+
+Measured alone, before the footway rule, the change reaches 1,621 of Sydney's 4,364 `p` tiles and 2,142 of Melbourne's
+3,769. Moves are at most 0.3 m; the routes did not change, and the walking network had 14 and 13 more unconnected parts.
+
+### A station's nodes are marked
+
+Every node `city/stations.json` lists is marked in byte 6 with its entry's kind (station, stop, wharf) where it carried no
+mark (`paths.marks`, `paths.mark`, run in `station_nodes` before the tiles are written; `paths.py stations` marks the tiles
+again when it places the entries again). A mark already there stays. Where entries of two kinds list one unmarked node,
+station goes before wharf before stop (`MARK_FIRST`; one node in each city). So a pulse can start at any marked node an
+entry lists.
+
+| the third bake | Sydney | Melbourne |
+|---|---|---|
+| entries | 364 of 364 | 1,327 of 1,328 (Caroline Springs, as before) |
+| nodes listed | 1,166 | 2,756 |
+| carrying their entry's kind | 1,164 | 2,753 |
+| carrying a stop's mark from before, in a station's list | 2 (Allawah, Rockdale) | 3 (Bonbeach, Footscray, Hawthorn) |
+| entries with no marked node | none | none |
+| listed keys that two marked nodes in the city share | none | none |
+
+The five stations whose list holds a node marked as a stop all have other nodes marked as stations.
+
+### Union, and entries whose nodes lie far apart
+
+Union's (`vic:rail:UNN`) node 424 m from S's place came from stop 26321, "Union Rail Replacement Bus Stop", which the metro
+train feed lists as a child of the station with the platform code "Replacement bus". It is not a platform. `place_stations`
+now leaves out any stop whose platform code says replacement: 245 in the feeds, of which only Union's reached a node. S need
+not drop it from Union's ids, since N would reach it as a child of the station anyway. Union's nodes are now at its
+platforms (26535 to 26537), 128 m from S's place, which is the parent stop's point.
+
+The other entries with a node more than 80 m from S's place (100 entry–stop pairs in Sydney, 32 in Melbourne) are real
+stands of their group: each node lies within 40 m of a timetable stop of the group by rule, and the stops' names are the
+group's. The distance is the group's spread, Central's eleven stands or two stops of one name on opposite corners (Austin
+Hospital/Burgundy Street, 347 m apart), with S's place between them.
+
+### One footway where the ground has one
+
+A footpath the bake infers beside a street is left out along a stretch where a mapped way runs beside the street on that
+side. The test for one now starts 3 m inside the kerb, where it started 0.5 m inside, and comes no nearer than 1 m to the
+street's middle (`COVER_BAND`, `COVER_MID`); the rest of the test is as it was (every 8 m, 9 m beyond the kerb). Footways are
+often mapped a metre or two inside the kerb the bake assumes, where the test did not look. `CoverInsideTheKerb` fails on
+the old rule: a footway mapped 2 m inside the kerb is the street's footpath there, and the other side, and a street with
+none mapped, keep the bake's own.
+
+The measure: the bake's footpaths (kind footpath, mapped 0 or 1) running within 20° of parallel and within 8 m of a way
+mapped on its own (mapped 2, not a carriageway's edge or a crossing), on the same side of the street, away from the mapped
+link's ends. The centre is within 1.5 km of the frame's origin. Measured on the network step alone, from the saved states.
+
+| | Sydney | Sydney's centre | Melbourne | Melbourne's centre |
+|---|---|---|---|---|
+| the bake's footpaths before, km | 22,992 | 54.7 | 19,843 | 22.5 |
+| doubled before | 353.2 | 5.2 | 649.4 | 2.3 |
+| of it beside a way mapped more than 0.5 m inside the kerb | 122.4 | 3.1 | 216.9 | 1.4 |
+| doubled in stretches of 20 m or more, before and after | 120.9 and 12.8 | 2.6 and 0.1 | 173.9 and 43.4 | 1.1 and 0 |
+| doubled after | 233.0 | 2.3 | 504.4 | 1.2 |
+| footpath left out by the rule | 129.0 | 3.3 | 157.0 | 1.2 |
+| of it with no mapped way within 10 m | 0.04 | 0 | 0.04 | 0 |
+| of it beside a path, shared path or track in a park or reserve | 2.0 | 0.04 | 3.6 | 0 |
+| for comparison: mapped footways beside another mapped footway | 457.3 | 35.9 | 642.9 | 14.8 |
+
+What is left doubled is in pieces under 20 m: where a mapped footway ends or bends and the inferred footpath meets it,
+which are the joins. A broader rule tried in scratch (tests every 4 m, gaps of up to 16 m bridged, free stretches under 12 m
+dropped) left out 819 km in Sydney and 1,638 km in Melbourne to remove 252 and 437 km of doubles, 72 and 138 km of it beside
+no mapped way at all, and split Melbourne's walking network further (4,553 parts to 4,962); it was not taken. The two
+footpaths of a narrow lane are safe: the test keeps to its own side of the street's middle. The likeliest wrong drops are the
+2.0 and 3.6 km beside park paths, where the bake takes a street to be wider than its mapped footways allow; the mapped way
+is kept there, so the walk goes on. Waverley's register: inferred footpath on a registered footpath 39.9% before, 39.6% after.
+
+In the centres the bake's footpaths doubling a mapped one were few (5.2 and 2.3 km), and mapped footways beside other
+mapped footways many (35.9 and 14.8 km). The bake keeps every mapped way, so spreading people across those parallels is
+the model's or the drawing's to do.
+
+### Riders who walk across
+
+`paths.push_gaps` runs on the finished links, before the stations' nodes are placed. It is the model's rule
+(`tools/movement/modellib/assign.py`, `push_gaps`): a walk-only link u–v of length l opens to riding when d(u) + l + d(v) is
+at most 30 m, d being the distance from the nearest end of a riding link along walk-only links of at most 30 m each, with
+the model's nodes (a key and a point in sixteenths of a metre), lengths (along in three dimensions, in quarter metres) and
+0.01 m added to each link in the search. Opened links get the riding bit and bit 7, and a default riding week of none.
+Steps are among them (`PUSH_STEPS = True`, decided: riders carry bicycles up short flights). The rule is geometry only;
+which pushes are worth taking is the model's to judge (decided).
+
+| the third bake | Sydney | Melbourne |
+|---|---|---|
+| links with bit 7 | 360,118 | 586,176 |
+| km | 1,309.5 | 1,983.8 |
+| crossing | 515.1 | 760.1 |
+| footpath | 445.8 | 664.0 |
+| path | 293.9 | 498.9 |
+| street (walk-only) | 24.3 | 44.0 |
+| track | 17.5 | 10.1 |
+| steps | 10.9 (1,953 links) | 5.05 (867 links) |
+| mall | 2.2 | 1.6 |
+| places where riding stops and walking goes on, before and after | 6,926 and 47,666 | 8,468 and 68,465 |
+
+It is so large because every crossing is cut where it crosses the riding line along the carriageway's edge, so its halves
+are walk-only links a few metres long with a riding node at one end; the rule opens them, and the footpath corners round
+them, at nearly every junction. It also opens spurs of up to 15 m off a riding node, since d(v) counts the walk back: a spur
+moves a dead end rather than closing it, which is why there are more of them after. On the second bakes, of Sydney's 6,909
+dead ends 3,903 had a walk of 30 m or less to another riding link and the rule joined them; 1,545 had only a spur; 1,461
+neither. Melbourne's 8,462: 4,238, 2,201 and 2,023. In the spurs: 476 km of Sydney's marked links and 731 km of Melbourne's.
+
+### The third bakes against the pinned cities and the second bakes
+
+`compare_city.py` against the release tars (Sydney `acfe1dcf21`, Melbourne `b83ba1c6b2`):
+
+| | Sydney | Melbourne |
+|---|---|---|
+| g, f, b, m, t tiles; `height.bin`, `shore.bin`, `places.json`, `trees.json`, and their `.gz` | the same bytes | the same bytes |
+| `shapes.json` and its `.gz` | the same content, two keys of `bus` in another order | the same bytes |
+| l tiles | 114 the same bytes, 157 the same content in another order | 101 and 147 |
+| p tiles, `stations.json` and its `.gz` | only in the new | only in the new |
+| `meta.json` | `built`, `stations`, `v`, and `tiles.p` | the same four |
+
+`shapes.py` writes the bus routes in the order of a Python set (above, "What was verified"); the second bake happened to
+match the release's order and this one swapped two routes (positions 636 and 637 of `bus`). The tree tiles the compare
+lists "at the cap" (2,769 and 191) are a note on tiles that hold the most trees a tile may, not a difference: every `t` tile
+is the same bytes.
+
+| against the second bake | Sydney | Melbourne |
+|---|---|---|
+| `p` tiles changed | 2,872 of 4,364 | 2,910 of 3,769 |
+| links, second and third | 2,398,405 and 2,392,117 | 4,123,965 and 4,119,570 |
+| km of link | 87,100.0 and 86,978.7 | 110,550.4 and 110,408.2 |
+| walking km | 51,701.5 and 51,580.2 | 64,728.1 and 64,585.9 |
+| riding km (of it with bit 7) | 46,304.9 and 47,614.5 (1,309.5) | 57,647.9 and 59,631.7 (1,983.8) |
+| `p` tiles, MB gzipped | 71.44 and 71.52 | 102.30 and 102.54 |
+
+The links marked with bit 7 are the model's rule's, link for link, on these bakes. With bit 7 and the riding bit it brought
+taken off, the model's `assign.push_gaps` (run from M's worktree, read only) opens exactly the links the bake marked:
+360,118 in Sydney and 586,176 in Melbourne, none on one side only.
+
+The routes are within 5% of the map's: Town Hall to the Opera House 0.9995, the bridge's eastern walkway 1.014, its western
+cycleway 1.0049 (1.0037 before: its start now meets the riding network 4.2 m away rather than 6.4 m, more links being open
+to riding), Flinders Street to the MCG
+1.0047. The largest walking part holds 97.74% of Sydney's walking network and 98.17% of Melbourne's, as before; the
+network falls into 3,942 and 4,532 parts (3,953 and 4,540 before). The ground check finds the same one link in each city
+more than 0.3 m from what it is drawn on (0.37 m and 0.43 m).
+
+The Harbour Bridge's cycleway (13 links, 1.76 km) is now in Sydney's largest riding part (46,727 km), joined at both ends
+for a rider. At the south end the three links the model named (872803810, 1203589280, 422073145, tile −1_1) keep their ids
+and carry bit 7, with the crossings and paths between them and Upper Fort Street. The north end, at Milsons Point, is a
+ramp: the cycleway runs on as a shared path and a cycleway to the streets there, with no steps within 80 m; three short
+links beside it (a 3.5 m path, two crossings) carry bit 7. A 12 m spur of the cycleway (1622892416, tile 0_2) leaves it
+about 200 m short of its north end and leads nowhere, as mapped.
+
+### What R, M and L must know
+
+- **M.** On these bakes the links riders push along carry the riding bit and bit 7. Price them as pushes from bit 7, not
+  as rides. Do not run `push_gaps` on these bakes: their ends are riding nodes, and the rule would open the walks beyond
+  them (M's `assign.gaps` already takes the marked links where any are marked). Riders on them may now be written into `r`.
+  Link ids changed with the nearest-line join and the footway rule (2,872 and 2,910 tiles): match the counters again.
+- **R.** `people.ts` and `people-plan.ts` read the riding bit, so a reader of it alone takes 1,309.5 km of Sydney's
+  footpaths and crossings, and 1,983.8 km of Melbourne's, as riding; read bit 7 (`PLink.push`) before any `p` tile reaches
+  a visitor, and draw a rider there on foot. Their riding week is none until the model writes it. Byte 6 now marks every
+  node `stations.json` lists, a stop's and a wharf's as well as a station's; five listed station nodes keep a stop's mark.
+  Union's nodes moved from the replacement bus stop to its platforms.
+- **L.** Nothing new beyond the riding weeks the model writes on the links marked with bit 7.
