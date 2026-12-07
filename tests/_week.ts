@@ -1,0 +1,17 @@
+/** A made-up week for the counters' sentence (server/src/movement/tables.ts CountsWeek), until the counts table carries each
+ *  counter's mean by day of the week and each feed's spread by hour of the week: each weekday's mean is the table's mean for
+ *  its kind of day (Monday's the weekday's), and every feed's spread at every hour is `spread`. For tests alone. */
+import { readFileSync } from 'node:fs';
+import type { CountsFile, Mode } from '../shared/movement/shapes.ts';
+import type { CountsWeek } from '../server/src/movement/tables.ts';
+
+export function madeUpWeek(spread: number, city = 'melbourne'): CountsWeek {
+  const f = JSON.parse(readFileSync(new URL(`../shared/movement/${city}/counts.json`, import.meta.url), 'utf8')) as CountsFile;
+  const sites = new Map(f.sites.map((s) => [`${s.id}|${s.mode}`, s]));
+  // a pedestrian counter's entity (melbourne-sensors.ts) is com-pedestrian-past-hour:N, its site com-pedestrian-hourly:N
+  const site = (id: string, mode: Mode) => sites.get(`${id.replace(/^com-pedestrian-past-hour:/, 'com-pedestrian-hourly:')}|${mode}`);
+  return {
+    mean: (id, mode, weekday, hour) => { const s = site(id, mode), k = weekday === 0 ? 'sunday' : weekday === 6 ? 'saturday' : 'weekday'; return s?.[k]?.[hour] ?? undefined; },
+    spread: () => spread,
+  };
+}

@@ -23,6 +23,7 @@ import { groundPulses, vehiclePulse } from '../server/src/movement/pulses.ts';
 import { perService, servicesIn, Stations, type StationMore } from '../server/src/movement/stations.ts';
 import { at, sunHours } from '../server/src/movement/day.ts';
 import { HISTORY_EVERY, loadTables, PresentHour, readTables, type Tables } from '../server/src/movement/hour.ts';
+import { madeUpWeek } from './_week.ts';
 
 const tables = readTables()!;
 const HERE = { lat: CITY.center.lat, lon: CITY.center.lon, timeZone: CITY.timeZone };
@@ -179,8 +180,8 @@ describe.runIf(CITY.id === 'melbourne')("finding 4: on a public holiday the coun
     // on an ordinary Friday, against the weekday's: 44,820 against 41,200, within 15%, so a field and no sentence
     { const { store, hour } = present(), now = at('2026-10-02', 10.25, CITY.timeZone); store.setEntities(PEDESTRIANS.id, 'all', counters('2026-10-02', now));
       const r = hour.tick(now)!; expect(r.day).toBe('weekday'); expect(r.field.walk).toBeDefined(); expect(store.observations.get('movement:counters:walk')).toBeUndefined(); }
-    // on a Sunday, against Sunday's
-    const { store, hour } = present(), now = at('2026-09-27', 10.25, CITY.timeZone); store.setEntities(PEDESTRIANS.id, 'all', counters('2026-09-27', now));
+    // on a Sunday, against Sunday's (made up: the week the counts table will carry, tests/_week.ts)
+    const { store, hour } = present({ week: madeUpWeek(0.05) }), now = at('2026-09-27', 10.25, CITY.timeZone); store.setEntities(PEDESTRIANS.id, 'all', counters('2026-09-27', now));
     const r = hour.tick(now)!, cs = forField(store.entities.values()).counters.filter((c) => c.trust && c.count !== null && c.usual !== null && c.usual >= 20);
     const usual = cs.reduce((a, c) => a + c.usual!, 0);
     expect(r.day).toBe('sunday'); expect(r.field.walk).toBeDefined();
@@ -251,7 +252,7 @@ describe.runIf(CITY.id === 'melbourne')("finding 7: the field's why counts what 
     const sites = countsTable(), now = at('2026-09-27', 10.25, CITY.timeZone);
     const list = lines.filter((r) => +r[2] === 9).flatMap((r) => {
       const s = sites.get(`com-pedestrian-hourly:${r[0]}`), u = tableUsual(s, now - 75 * 60e3); if (!s || u == null) return [];
-      return [{ id: `com-pedestrian-past-hour:${r[0]}`, kind: 'sensor', source: PEDESTRIANS.id, basis: 'observed', label: s.name, lat: s.lat, lon: s.lon, t: now - 75 * 60e3,
+      return [{ id: `com-pedestrian-past-hour:${r[0]}`, kind: 'sensor', source: PEDESTRIANS.id, basis: 'observed', label: s.name, lat: s.lat, lon: s.lon, t: now - 15 * 60e3,
         props: { quality: quality({ state: 'counted', run: 0 }, { id: PEDESTRIANS.id, name: PEDESTRIANS.name }, now, { walk: [+r[5], u] }) } } as Entity];
     });
     const far = list.slice(0, 3).map((e, i) => ({ ...e, id: `far:${i}`, lat: -38.11, lon: 145.28 + i * 0.001 }));
@@ -349,10 +350,10 @@ describe(`finding 10: each thing said once, counted things as counts, modelled t
     const sites = countsTable(), now = at('2026-09-27', 10.25, CITY.timeZone);
     const list = lines.filter((r) => +r[2] === 9).flatMap((r) => {
       const s = sites.get(`com-pedestrian-hourly:${r[0]}`), u = tableUsual(s, now - 75 * 60e3); if (!s || u == null) return [];
-      return [{ id: `com-pedestrian-past-hour:${r[0]}`, kind: 'sensor', source: PEDESTRIANS.id, basis: 'observed', label: s.name, lat: s.lat, lon: s.lon, t: now - 75 * 60e3,
+      return [{ id: `com-pedestrian-past-hour:${r[0]}`, kind: 'sensor', source: PEDESTRIANS.id, basis: 'observed', label: s.name, lat: s.lat, lon: s.lon, t: now - 15 * 60e3,
         props: { quality: quality({ state: 'counted', run: 0 }, { id: PEDESTRIANS.id, name: PEDESTRIANS.name }, now, { walk: [+r[5], u] }) } } as Entity];
     });
-    const { store, hour } = present(); store.setEntities(PEDESTRIANS.id, 'all', list); store.setEnv(rain(now - 10 * 60e3));
+    const { store, hour } = present({ week: madeUpWeek(0.05) }); store.setEntities(PEDESTRIANS.id, 'all', list); store.setEnv(rain(now - 10 * 60e3));
     hour.tick(now);
     const said = [...store.observations.values()].filter((o) => o.id.startsWith('movement:'));
     expect(said.filter((o) => /counted/.test(o.text)).map((o) => o.id)).toEqual(['movement:counters:walk']);

@@ -12,7 +12,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { CITY } from '../../../shared/city.ts';
 import { parameters, type Parameters } from '../../../shared/movement/parameters.ts';
-import type { StationsFile } from '../../../shared/movement/shapes.ts';
+import type { Mode, StationsFile } from '../../../shared/movement/shapes.ts';
 import { BAKED, ROOT } from '../core/paths.ts';
 import type { Normal } from './conditions.ts';
 import type { HolidaysFile, SchoolDaysFile } from './day.ts';
@@ -28,6 +28,20 @@ export interface Tables {
   drawn: Set<string> | null;
   /** the weather's yearly divisors (tools/movement/weather_normal.ts), where made */
   normal?: Normal | null;
+  /** the counts table's week, by the day of the week: what the counters' sentence sets a count against. Null until the counts
+   *  table carries each counter's mean by day of the week and each feed's spread by hour of the week (C's fields, asked for on
+   *  8 December), and while it is null the counters' sentence is not said */
+  week?: CountsWeek | null;
+}
+
+/** The counts table's week, as the counters' sentence reads it (hour.ts). */
+export interface CountsWeek {
+  /** a counter's mean for one hour of one day of the week (`weekday` 0 Sunday, by the city's clock), by the id of its entity in
+   *  the store, where the table has one */
+  mean(id: string, mode: Mode, weekday: number, hour: number): number | undefined;
+  /** how much a feed's total ordinarily varies at that hour of the week: its standard deviation over the weeks behind the
+   *  means, as a share of its mean, where the table has one */
+  spread(feed: string, mode: Mode, weekday: number, hour: number): number | undefined;
 }
 
 export type Say = (m: string) => void;
@@ -96,6 +110,8 @@ export function readTables(dir = join(ROOT, 'shared/movement', CITY.id), say: Sa
     holidays: table(join(dir, 'holidays.json'), soundHolidays, 'every day is taken by its weekday, with no public holidays', say, true),
     school: table(join(dir, 'school-days.json'), soundSchool, 'no day is taken for a school day', say, true),
     normal: table(join(dir, 'weather-normal.json'), soundNormal, 'the weather is set against a dry, mild hour', say),
+    // no counts table carries a mean by day of the week nor a spread by hour of the week yet
+    week: null,
     drawn: null,
   };
 }

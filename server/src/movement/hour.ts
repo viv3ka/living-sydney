@@ -37,7 +37,7 @@ export const HISTORY_EVERY = 5 * 60e3;
  *  hour's end): the hour counted begins this long, ms, before it. */
 const COUNTED = 3600e3;
 /** The hour a counter counted: when it began, and its day by the city's clock (after midnight, the day before's). */
-export interface CountedHour { start: number; day: Day; kind: DayKind }
+export interface CountedHour { start: number; day: Day; kind: DayKind; /** 0 Sunday */ weekday: number; hour: number }
 
 export { loadTables, readTables, type Tables } from './tables.ts';
 
@@ -151,7 +151,7 @@ export class PresentHour {
   countedHour(c: { id: string }): CountedHour | undefined {
     const e = this.store.entities.get(c.id); if (!e || !Number.isFinite(e.t)) return undefined;
     const start = e.t - COUNTED, l = local(start, this.place.timeZone), d = dayOf(l.date, l.weekday, this.tables.holidays).day;
-    return { start, day: d, kind: kindOf(d) };
+    return { start, day: d, kind: kindOf(d), weekday: l.weekday, hour: Math.floor(l.hour) };
   }
 
   /** Say once a year, in the server's log, where the year lies past the holidays or the school terms the tables give: its
@@ -197,19 +197,29 @@ export class PresentHour {
    *  the data", "Inferred"), so the words say what is so, once, and add no disclaimer (the site's words, docs/ACTIVE_TRAVEL_PLAN.md). */
   private sentences(r: MovementReading, T: Today, counters: ReturnType<typeof forField>['counters'], down: FeedDown[], now: number, weather: { walk?: string }) {
     const out: Observation[] = [], base = { t: now, lat: undefined, lon: undefined, expires: now + 90e3 };
-    // counters against their usual: observed, and only where they are counted; the hour most of them counted, named, and its
-    // day's usual (after midnight, the day before's)
-    for (const mode of ['walk', 'ride'] as const) {
+    // counters against their usual: observed, and only where they are counted; the hour most of them counted, named, against
+    // the mean of that hour on that day of the week (after midnight, the day before's), and only where the difference is
+    // 15% or more and beyond twice what that hour of the week ordinarily varies by. Until the counts table carries both,
+    // nothing is said: set against the weekday's usual, Monday and Friday nights differ by 15% in 88 to 98% of weeks.
+    const week = this.tables.week;
+    for (const mode of week ? (['walk', 'ride'] as const) : []) {
       const fresh = counters.filter((c) => c.mode === mode && c.trust && c.count !== null && c.usual !== null && c.usual >= 20 && ageTrust(now - (this.store.entities.get(c.id)?.t ?? now)) >= 1);
       const by = new Map<number, { h: CountedHour; cs: FieldCounter[] }>();
       for (const c of fresh) { const h = this.countedHour(c); if (h) (by.get(h.start) ?? by.set(h.start, { h, cs: [] }).get(h.start)!).cs.push(c); }
       const { h, cs } = [...by.values()].sort((a, b) => b.cs.length - a.cs.length || b.h.start - a.h.start)[0] ?? { cs: [] };
-      if (!h || cs.length < 3) continue;
-      const sum = cs.reduce((a, c) => a + c.count!, 0), usual = cs.reduce((a, c) => a + c.usual!, 0), ratio = sum / usual;
-      if (Math.abs(ratio - 1) < 0.15) continue;
+      if (!h) continue;
+      const ms = cs.map((c) => ({ c, m: week!.mean(c.id, mode, h.weekday, h.hour) })).filter((x): x is { c: FieldCounter; m: number } => x.m !== undefined && x.m >= 20);
+      if (ms.length < 3) continue;
+      const sum = ms.reduce((a, x) => a + x.c.count!, 0), usual = ms.reduce((a, x) => a + x.m, 0), ratio = sum / usual;
+      // the spread of their total: each feed's, on its counters' share of the mean, the feeds taken as independent
+      const feeds = new Map<string, number>(); for (const x of ms) feeds.set(x.c.source, (feeds.get(x.c.source) ?? 0) + x.m);
+      const sds = [...feeds].map(([f, m]) => (week!.spread(f, mode, h.weekday, h.hour) ?? NaN) * m);
+      if (sds.some((v) => !Number.isFinite(v))) continue;
+      const spread = Math.sqrt(sds.reduce((a, v) => a + v * v, 0)) / usual;
+      if (Math.abs(ratio - 1) < 0.15 || Math.abs(ratio - 1) <= 2 * spread) continue;
       out.push({ ...base, id: `movement:counters:${mode}`, kind: 'movement', certainty: 'observed', weight: Math.min(0.6, 0.25 + Math.abs(Math.log(ratio))),
-        text: `${cs.length} ${mode === 'walk' ? 'pedestrian' : 'bicycle'} counters counted ${sum.toLocaleString('en-AU')} ${mode === 'walk' ? 'people' : 'riders'} ${hourSpan(h.start, this.place.timeZone)}, ${Math.round(Math.abs(ratio - 1) * 100)}% ${ratio < 1 ? 'fewer' : 'more'} than the usual ${Math.round(usual).toLocaleString('en-AU')} for that hour on ${DAY_WORDS[h.kind]}.`,
-        evidence: cs.slice(0, 12).map((c) => c.id), sources: [...new Set(cs.map((c) => c.source))] });
+        text: `${ms.length} ${mode === 'walk' ? 'pedestrian' : 'bicycle'} counters counted ${sum.toLocaleString('en-AU')} ${mode === 'walk' ? 'people' : 'riders'} ${hourSpan(h.start, this.place.timeZone)}, ${Math.round(Math.abs(ratio - 1) * 100)}% ${ratio < 1 ? 'fewer' : 'more'} than the usual ${Math.round(usual).toLocaleString('en-AU')} for that hour on a ${WEEKDAY[h.weekday]}.`,
+        evidence: ms.slice(0, 12).map((x) => x.c.id), sources: [...feeds.keys()] });
     }
     // a feed of counters stepped down: observed
     for (const d of down) out.push({ ...base, id: `movement:down:${d.id}`, kind: 'movement', certainty: 'observed', weight: 0.15,
@@ -250,6 +260,7 @@ const KIND_ONE: Record<string, string> = { bus: 'bus', metro: 'Metro', lightrail
 const KIND_PLURAL: Record<string, string> = { bus: 'buses', metro: 'Metro trains', lightrail: 'light rail vehicles', suburban: 'trains', intercity: 'trains', tram: 'trams', ferry: 'ferries' };
 /** The kind of day a usual is of. On a holiday the counters say nothing (above), and the lines' usual fullness is Sunday's. */
 const DAY_WORDS: Record<DayKind, string> = { weekday: 'a weekday', saturday: 'a Saturday', sunday: 'a Sunday' };
+const WEEKDAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const CATEGORY_WORDS: Record<string, string> = { MANY_SEATS_AVAILABLE: 'many seats free', FEW_SEATS_AVAILABLE: 'few seats free', STANDING_ROOM_ONLY: 'standing room only' };
 
 /** An hour by the city's clock, from its start: "from 7 to 8 am", "from 11 pm to midnight", "from noon to 1 pm". */

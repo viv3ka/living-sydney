@@ -9,14 +9,16 @@ import { Store } from '../server/src/core/store.ts';
 import { ArrivalWatch, VEHICLES, type Fix } from '../server/src/movement/arrivals.ts';
 import { Stations } from '../server/src/movement/stations.ts';
 import { hourSpan, PresentHour, readTables } from '../server/src/movement/hour.ts';
+import type { CountsWeek } from '../server/src/movement/tables.ts';
+import { madeUpWeek } from './_week.ts';
 
 const tables = readTables()!;
 const HERE = { lat: CITY.center.lat, lon: CITY.center.lon, timeZone: CITY.timeZone };
 /** Recorded: Melbourne's counters as the store held them at 12:42 am on Tuesday 8 December 2026, the hour counted from 11 pm on
  *  the Monday (tests/fixtures/hour/README.md), moved `days` and `ms` later: each entity, its hour counted and now alike. */
-function night(days = 0, ms = 0) {
+function night(days = 0, ms = 0, week: CountsWeek | null = madeUpWeek(0.05)) {
   const s = JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/hour/melbourne-2026-12-07-2300.json.gz', import.meta.url))).toString()) as { now: number; up: Entity[] };
-  const d = days * 86400e3 + ms, store = new Store(), hour = new PresentHour(store, null, { ...tables, drawn: null }, HERE), up = s.up.map((e) => ({ ...e, t: e.t + d }));
+  const d = days * 86400e3 + ms, store = new Store(), hour = new PresentHour(store, null, { ...tables, drawn: null, week }, HERE), up = s.up.map((e) => ({ ...e, t: e.t + d }));
   for (const source of new Set(up.map((e) => e.source))) store.setEntities(source, 'all', up.filter((e) => e.source === source));
   const r = hour.tick(s.now + d)!;
   return { r, said: [...store.observations.values()].filter((o) => o.id.startsWith('movement:counters')).map((o) => o.text) };
@@ -56,10 +58,10 @@ describe(`finding 1: a new id first seen at rest is a vehicle arriving unseen, u
   });
 });
 
-describe.runIf(CITY.id === 'melbourne')('finding 2: the counters\' sentence takes its day, and the holiday, from the hour counted (recorded, moved)', () => {
-  it('sets an hour counted on Friday night against a weekday at 12:42 am on Saturday, naming the hour', () => {
+describe.runIf(CITY.id === 'melbourne')('finding 2: the counters\' sentence takes its day, and the holiday, from the hour counted (recorded, moved; the week made up, tests/_week.ts)', () => {
+  it('sets an hour counted on Friday night against a Friday at 12:42 am on Saturday, naming the hour', () => {
     // moved four days: the hour from 11 pm on Friday 11 December, read at 12:42 am on the Saturday
-    expect(night(4).said).toEqual(['76 pedestrian counters counted 10,242 people from 11 pm to midnight, 28% fewer than the usual 14,303 for that hour on a weekday.']);
+    expect(night(4).said).toEqual(['76 pedestrian counters counted 10,242 people from 11 pm to midnight, 28% fewer than the usual 14,303 for that hour on a Friday.']);
   });
   it('leaves out counters whose hour counted fell on a public holiday, read after midnight on an ordinary day', () => {
     // moved three weeks: the hour from 11 pm on Monday 28 December (Boxing Day, observed), read at 12:42 am on the Tuesday
@@ -78,5 +80,27 @@ describe('finding 2: an hour named by the city\'s clock', () => {
   it('says "from 7 to 8 am", "from 11 pm to midnight", "from midnight to 1 am", "from 11 am to noon" and "from noon to 1 pm"', () => {
     const tz = 'Australia/Melbourne', on = (h: number) => Date.UTC(2026, 11, 7, h) - 11 * 3600e3;
     expect([7, 23, 0, 11, 12, 17].map((h) => hourSpan(on(h), tz))).toEqual(['from 7 to 8 am', 'from 11 pm to midnight', 'from midnight to 1 am', 'from 11 am to noon', 'from noon to 1 pm', 'from 5 to 6 pm']);
+  });
+});
+
+describe.runIf(CITY.id === 'melbourne')("finding 3: the counters' sentence sets them against that hour of that day of the week, and only beyond what it ordinarily varies by (recorded: 11 pm to midnight on Monday 7 December; the week made up, tests/_week.ts)", () => {
+  it('says nothing until the counts table carries a mean by day of the week and a spread by hour of the week', () => {
+    expect(night(0, 0, null).said).toEqual([]);
+    expect(tables.week).toBeNull();
+  });
+  it('says it where the count is 15% or more from the mean and beyond twice the spread', () => {
+    // 28% fewer: beyond twice a spread of 5% and of 13%, within twice one of 15%
+    expect(night(0, 0, madeUpWeek(0.05)).said).toEqual(['76 pedestrian counters counted 10,242 people from 11 pm to midnight, 28% fewer than the usual 14,303 for that hour on a Monday.']);
+    expect(night(0, 0, madeUpWeek(0.13)).said).toHaveLength(1);
+    expect(night(0, 0, madeUpWeek(0.15)).said).toEqual([]);
+  });
+  it('says nothing under 15%, however little the hour varies', () => {
+    // the same counts against a mean 10% below the recorded hour's
+    const m = madeUpWeek(0.001), near: CountsWeek = { mean: (id, mode, wd, h) => { const v = m.mean(id, mode, wd, h); return v === undefined ? v : v * 0.8; }, spread: m.spread };
+    expect(night(0, 0, near).said).toEqual([]);
+  });
+  it('says nothing where a feed of its counters has no spread for the hour', () => {
+    const m = madeUpWeek(0.05);
+    expect(night(0, 0, { mean: m.mean, spread: () => undefined }).said).toEqual([]);
   });
 });

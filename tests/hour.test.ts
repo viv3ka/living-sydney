@@ -22,6 +22,7 @@ import { at, darkShares, dayOf, local, schoolDay, sunHours, today, type Holidays
 import { buildField, counterRatio, densest } from '../server/src/movement/field.ts';
 import { FullnessBook, MIN_ARRIVALS, YOUNG } from '../server/src/movement/fullness.ts';
 import { PresentHour, readTables, type Tables } from '../server/src/movement/hour.ts';
+import { madeUpWeek } from './_week.ts';
 import { groundPulses } from '../server/src/movement/pulses.ts';
 import { perService, servicesIn, Stations } from '../server/src/movement/stations.ts';
 
@@ -290,7 +291,8 @@ describe.runIf(CITY.id === 'melbourne' && tables)('the reading in Melbourne: the
   it('bends the field where the counters counted more than usual, and says it is from counters alone', () => {
     // the counts of the Friday before the AFL Grand Final, the parade through the city in the morning, set two days later on
     // a Sunday against Sunday's usual (on the holiday itself the counters stay out: tests/hour-review.test.ts, finding 4)
-    const { store, hour } = present(), now = at('2026-09-27', 10.25, MEL.timeZone), list = counters(9, now);
+    // made up: the week the counts table will carry (tests/_week.ts), with a spread of 5% at every hour
+    const { store, hour } = present({ week: madeUpWeek(0.05) }), now = at('2026-09-27', 10.25, MEL.timeZone), list = counters(9, now);
     store.setEntities(PEDESTRIANS.id, 'all', list);
     const r = hour.tick(now)!, f = r.field.walk!;
     expect(validateReading(r)).toEqual([]);
@@ -432,13 +434,19 @@ describe.runIf(!!tables)(`the reading in ${CITY.name} from a recorded quarter ho
 
 describe.runIf(CITY.id === 'melbourne')("the sentences of a real hour: Melbourne's counters and weather at 12:42 am on 8 December (docs/active-travel/sentences.html)", () => {
   const s = JSON.parse(gunzipSync(readFileSync(fx('melbourne-2026-12-07-2300.json.gz'))).toString()) as { now: number; up: Entity[]; env: { key: string; value: unknown; t: number }[] };
-  const store = new Store(), hour = new PresentHour(store, null, tables!);
-  for (const source of new Set(s.up.map((e) => e.source))) store.setEntities(source, 'all', s.up.filter((e) => e.source === source));
-  for (const e of s.env) store.setEnv({ ...e, source: 'weather-now', basis: 'observed' });
-  const r = hour.tick(s.now)!, said = [...store.observations.values()].filter((o) => o.id.startsWith('movement:'));
-  it("says what the pedestrian counters counted in the hour from 11 pm on Monday 7 December, and that the count lines' feed is impaired, and nothing else", () => {
-    expect(said.map((o) => [o.certainty, o.text])).toEqual([
-      ['observed', '76 pedestrian counters counted 10,242 people from 11 pm to midnight, 28% fewer than the usual 14,303 for that hour on a weekday.'],
+  const run = (t: Tables) => {
+    const store = new Store(), hour = new PresentHour(store, null, t);
+    for (const source of new Set(s.up.map((e) => e.source))) store.setEntities(source, 'all', s.up.filter((e) => e.source === source));
+    for (const e of s.env) store.setEnv({ ...e, source: 'weather-now', basis: 'observed' });
+    return { r: hour.tick(s.now)!, said: [...store.observations.values()].filter((o) => o.id.startsWith('movement:')) };
+  };
+  const { r, said } = run(tables!);
+  it("says that the count lines' feed is impaired, and nothing of the counters' count until the counts table carries its week", () => {
+    expect(said.map((o) => [o.certainty, o.text])).toEqual([['observed', "The City of Melbourne's count lines impaired since 2 pm on 18 November."]]);
+  });
+  it('says what the pedestrian counters counted in the hour from 11 pm on Monday 7 December, given a week (made up: a weekday\'s mean for a Monday\'s, a spread of 5%)', () => {
+    expect(run({ ...tables!, week: madeUpWeek(0.05) }).said.map((o) => [o.certainty, o.text])).toEqual([
+      ['observed', '76 pedestrian counters counted 10,242 people from 11 pm to midnight, 28% fewer than the usual 14,303 for that hour on a Monday.'],
       ['observed', "The City of Melbourne's count lines impaired since 2 pm on 18 November."],
     ]);
   });
