@@ -19,7 +19,8 @@ share is at least 0.1). The pulls of several counts blend as odds against the mo
 newer and nearer weigh more, and the correction runs on without a jump from one counter to the next. A count says how many
 pass it, not that every way near it is as far off (the fault of 8 December: a counter on the Captain Cook Bridge's
 cycleway, where the routes keep to the shared path beside it, counted 24 times the model, and the shared path was raised
-four times to 2,496 a day past a count of 144).
+four times to 2,496 a day past a count of 144). A site whose links the model laid nothing on carries its count all the
+same, in the shape of the mode's week (`lay`).
 
 Classes. Each link's weekday, Saturday and Sunday shares and its weekend levels are clustered (k-means on a sample weighted
 by volume); a class is its members' volume-weighted mean. Its tidal value in an hour is how the share heading along a link
@@ -188,6 +189,24 @@ def correction(net, graph, sites, ratios, strength, weight, pre):
     """The correction from the sites with a ratio and some strength: `reach`, then `correct`."""
     use = [q for q in range(len(sites)) if np.isfinite(ratios[q]) and strength[q] > 0]
     return correct(reach(net, graph, sites, use), len(net.id), sites, ratios, strength, weight, pre)
+
+
+def lay(sites, known, y, strength, shape, ks):
+    """The week laid on the links of each site in `ks`, where the model laid nothing and no ratio can correct it: the site's
+    count times its strength, in the mode's week `shape` (3 days, 24 hours, 2 ways: every link's hours summed), scaled so
+    that the hours it counted (`known`, (sites, 3, 24); its whole weekday where it gives a daily mean only) hold the count.
+    A link of weight w in the site carries the count over the sum of its links' weights, as `Table` sets a site against its
+    links. A link of two such sites takes their mean. Returns {link: (3, 24, 2)}."""
+    acc, n = {}, {}
+    for k in ks:
+        kn = known[k]; day = shape.sum(2)
+        tot = day[kn].sum() if kn.any() else day[0].sum()
+        ws = sum(w for _, w in sites[k].links)
+        if tot <= 0 or ws <= 0 or not np.isfinite(y[k]): continue
+        week = shape * (strength[k] * y[k] / tot / ws)
+        for i, _ in sites[k].links:
+            acc[i] = acc.get(i, 0.0) + week; n[i] = n.get(i, 0) + 1
+    return {i: acc[i] / n[i] for i in acc}
 
 
 def classes(F, vol, k, seed=7, sample=300000):

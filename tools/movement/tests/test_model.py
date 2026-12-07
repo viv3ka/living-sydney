@@ -410,6 +410,28 @@ class Junctions(unittest.TestCase):
             self.assertFalse(any(max(np.hypot(net.nx[net.a[i]], net.ny[net.a[i]]), np.hypot(net.nx[net.b[i]], net.ny[net.b[i]])) < Cn.RING_M for i, _ in links))   # nothing wholly inside
 
 
+class CountOnly(unittest.TestCase):
+    def test_a_count_the_model_missed_is_carried(self):
+        """The review of 8 December: a counted site whose links the model laid nothing on kept nothing (a ratio over zero
+        corrects nothing), and a site matched to no link went unremarked. A counted site's links now carry its count whatever
+        the model laid, in the shape of the mode's week, scaled to the count over the hours it counted; and every site that
+        matches nothing is listed with how far its nearest candidate lay."""
+        from types import SimpleNamespace as NS
+        from modellib import counts as Cn
+        shape = np.ones((3, 24, 2)); shape[0, 8] = 3.0                        # the mode's week: a weekday peak at 8 am
+        known = np.zeros((3, 3, 24), bool); known[0, 0, 7:10] = True             # site 0 counted 7 to 10 am on a weekday
+        sites = [NS(links=[(5, 1.0), (6, 1.0)]), NS(links=[(9, 0.5), (10, 0.5), (11, 0.5), (12, 0.5)]), NS(links=[(20, 1.0)])]
+        y = np.array([300.0, 1000.0, 50.0]); st = np.array([1.0, 1.0, 0.5])
+        laid = W.lay(sites, known, y, st, shape, [0, 1, 2])
+        self.assertAlmostEqual(sum(laid[i][0, 7:10].sum() for i in (5, 6)), 300.0)          # the count, over its hours
+        self.assertAlmostEqual(laid[5][0, 8, 0] / laid[5][0, 7, 0], 3.0)                    # in the mode's shape
+        self.assertAlmostEqual(sum(0.5 * laid[i][0].sum() for i in (9, 10, 11, 12)), 1000.0)  # a junction's arms, its daily mean
+        self.assertAlmostEqual(laid[20][0].sum(), 25.0)                                      # an old count, by its strength
+        far = [NS(id='a', name='Nowhere Lane', src='x', mode='walk', links=[], dist=55.0), NS(id='b', name='On it', src='x', mode='walk', links=[(1, 1.0)], dist=2.0),
+               NS(id='c', name='Off the map', src='x', mode='ride', links=[], dist=np.inf)]
+        self.assertEqual([(u['name'], u['metres']) for u in Cn.unmatched(far)], [('Nowhere Lane', 55.0), ('Off the map', None)])
+
+
 class Parameters(unittest.TestCase):
     """--parameters writes the model's section and leaves every other line of parameters.json as it was."""
 

@@ -262,6 +262,13 @@ def sections(net, sites, grid, ride_ok=None):
     return out
 
 
+def unmatched(sites):
+    """The sites matched to no link, for the report: id, name, source, mode and how far the nearest link of a kind they
+    could count lay (None where there was none within 300 m)."""
+    return [{'id': s.id, 'name': s.name, 'src': s.src, 'mode': s.mode, 'metres': round(float(s.dist), 1) if np.isfinite(s.dist) else None}
+            for s in sites if not s.links]
+
+
 def value(s, loads, col):
     """A site's model value: the sum over its links of a load column (both ways)."""
     return sum(w * float(loads[i, col]) for i, w in s.links)

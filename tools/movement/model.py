@@ -111,7 +111,9 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
                               'scales': {c.key: dict(zip(BAND_KEYS, np.round(S[:, i], 5).tolist())) for i, c in enumerate(T.fitted)},
                               'log': [None if x is None else np.round(x, 5).tolist() for x in LG], 'logTerms': ['intercept', 'held'] + [c.key for c in T.fitted],
                               'borrowed': getattr(T, 'borrowed', []),
-                              'sites': {'matched': len(T.sites), 'fit': int(fitset.sum()), 'heldOut': int(sum(w is not None for w in why)), 'thin': int(thin.sum())}}
+                              'sites': {'matched': len(T.sites), 'fit': int(fitset.sum()), 'heldOut': int(sum(w is not None for w in why)), 'thin': int(thin.sum())},
+                              'unmatched': Cn.unmatched([s for s in sites if s.mode == mode])}
+        for u in rep['modes'][mode]['unmatched']: print(f"{mode}: matched to no link: {u['name'][:60]} ({u['src']}; nearest {u['metres']} m)")
         print(f'{mode}: kept the {form} form; test:')
         for r in rows + [every]: print(f"   {r['set'][:70]:70s} {r.get('sites', 0):4d} sites, within 2x {r.get('withinTwo', 0)}, 3x {r.get('withinThree', 0)}; "
                                        f"baseline {r.get('baseline', {}).get('withinTwo')}, {r.get('baseline', {}).get('withinThree')}; rank {r.get('rank')}")
@@ -151,6 +153,7 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
         weeks[mode] = (idx_all, out)
         people = 2 ** (out[:, 0] / 14) - 1
         rep['modes'][mode]['week'] = summary
+        for c_ in summary['countOnly']: print(f"{mode}: the model laid nothing at {c_['name'][:60]}; its links carry its count, {c_['count']}")
         rep['modes'][mode]['km'] = R.person_km(inp, inp.net, idx_all, people, mode, before)
         del before
         rep['modes'][mode]['busiest'] = R.busiest(inp.net, idx_all, people, [s for s in T.sites], inp.stops, E.grid)
@@ -385,7 +388,7 @@ def make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources
     pairs = W.reach(net, G, T.sites, [k for k in range(len(T.sites)) if np.isfinite(ratios[k])])
     site_src = np.array([sources.index_of(s.src) for s in T.sites] + [1])
     # pass 1: features for the classes
-    vol = np.zeros(n); feats = np.zeros((n, 74), np.float32)
+    vol = np.zeros(n); feats = np.zeros((n, 74), np.float32); shape = np.zeros((3, 24, 2))     # shape: the mode's week, every link
     before = {'sum': np.zeros(n), 'log': np.zeros(n)}       # each form's weekday people before the correction, for the survey's km
     for a in range(0, n, CHUNK):
         idx = idx_all[a:a + CHUNK]
@@ -393,11 +396,21 @@ def make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources
         Hl = W.to_log_form(Hs, idx, cm, loads, infos, LG, profiles) if any(x is not None for x in LG) else Hs
         before['sum'][a:a + CHUNK] = Hs[:, 0].sum((1, 2)); before['log'][a:a + CHUNK] = Hl[:, 0].sum((1, 2))
         H = Hl if form == 'log' else Hs
-        vol[a:a + CHUNK] = H[:, 0].sum((1, 2)); feats[a:a + CHUNK] = W.features(H)
+        vol[a:a + CHUNK] = H[:, 0].sum((1, 2)); feats[a:a + CHUNK] = W.features(H); shape += H.sum(0, dtype=np.float64)
         del Hs, Hl
     pre = np.zeros(len(net.id)); pre[idx_all] = vol
     factor, wt, who, counted = W.correct(pairs, len(net.id), T.sites, ratios, st, weight, pre)   # blended; never past a count
     vol = vol * factor[idx_all]
+    # a counted site whose links the model laid nothing on carries its count all the same, in the mode's shape (W.lay)
+    zero = [k for k in range(len(T.sites)) if st[k] > 0 and np.isfinite(y[k]) and y[k] > 0 and not pm[k] > 0]
+    laid = {}
+    for i, week in W.lay(T.sites, T.known, y, st, shape, zero).items():
+        r = int(np.searchsorted(idx_all, i))
+        if r < n and idx_all[r] == i: laid[r] = week.astype(np.float32)
+    for k in zero:
+        for i, _ in T.sites[k].links: who[i] = k; wt[i] = max(wt[i], st[k]); counted[i] |= st[k] >= 1.0
+    if laid:
+        rr = np.array(sorted(laid)); X = np.stack([laid[r] for r in rr]); vol[rr] = X[:, 0].sum((1, 2)); feats[rr] = W.features(X)
     K = 48 if mode == 'walk' else 24
     C, lab = W.classes(feats, vol, K)
     K = len(C); del feats
@@ -411,6 +424,8 @@ def make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources
         Hs, parts = W.hourly(idx, cm, loads, infos, S, profiles, parts=True)
         H = W.to_log_form(Hs, idx, cm, loads, infos, LG, profiles) if form == 'log' else Hs
         H = H * factor[idx][:, None, None, None].astype(np.float32)
+        here = [r for r in laid if a <= r < a + CHUNK]
+        if here: H[np.array(here) - a] += np.stack([laid[r] for r in here])
         v = H[:, 0].sum((1, 2))
         tb, am = W.tide_byte(H)
         out[a:a + CHUNK, 0] = W.volume_byte(v); out[a:a + CHUNK, 1] = (lb + 1 + cls_offset).astype(np.uint8); out[a:a + CHUNK, 2] = tb
@@ -443,7 +458,8 @@ def make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources
             c['children'] = np.round(np.clip(school[k] / np.maximum(wd[k], 1e-9), 0, 1), 4).tolist()
         classes.append((c, kinds[k]))
     summary = {'links': int(n), 'classes': K, 'observed': int((out[:, 3] & 3 == 3).sum()), 'tied': int((out[:, 3] & 3 == 2).sum()),
-               'peopleWeekday': float((2 ** (out[:, 0] / 14) - 1).sum())}
+               'peopleWeekday': float((2 ** (out[:, 0] / 14) - 1).sum()),
+               'countOnly': [{'name': T.sites[k].name, 'src': T.sites[k].src, 'count': round(float(y[k]), 1)} for k in zero]}
     return out, idx_all, classes, summary, vol, lab, before
 
 
