@@ -416,3 +416,21 @@ describe.runIf(!!tables)(`the reading in ${CITY.name} from a recorded quarter ho
     expect(store.envs.get('movement')?.value).toBe(r);
   });
 });
+
+describe.runIf(CITY.id === 'melbourne')("the sentences of a real hour: Melbourne's counters and weather at 12:42 am on 8 December (docs/active-travel/sentences.html)", () => {
+  const s = JSON.parse(gunzipSync(readFileSync(fx('melbourne-2026-12-07-2300.json.gz'))).toString()) as { now: number; up: Entity[]; env: { key: string; value: unknown; t: number }[] };
+  const store = new Store(), hour = new PresentHour(store, null, tables!);
+  for (const source of new Set(s.up.map((e) => e.source))) store.setEntities(source, 'all', s.up.filter((e) => e.source === source));
+  for (const e of s.env) store.setEnv({ ...e, source: 'weather-now', basis: 'observed' });
+  const r = hour.tick(s.now)!, said = [...store.observations.values()].filter((o) => o.id.startsWith('movement:'));
+  it("says what the pedestrian counters counted in the hour from 11 pm on Monday 7 December, and that the count lines' feed is impaired, and nothing else", () => {
+    expect(said.map((o) => [o.certainty, o.text])).toEqual([
+      ['observed', '76 pedestrian counters counted 10,242 people in the last hour, 28% fewer than the usual 14,303 for a weekday.'],
+      ['observed', "The City of Melbourne's count lines impaired since 2 pm on 18 November."],
+    ]);
+  });
+  it('gives each mode its why: the field from the counters, those beyond 10 km, the feed stepped down, and a cool night for riding', () => {
+    expect(r.walk.why).toBe("field from 98 counters; 2 counters beyond 10 km left out; the City of Melbourne's count lines impaired since 2 pm on 18 November");
+    expect(r.ride.why).toBe("feels like 13 °C: 6% fewer for commuting and errands, 10% fewer for leisure; the City of Melbourne's count lines impaired since 2 pm on 18 November");
+  });
+});
