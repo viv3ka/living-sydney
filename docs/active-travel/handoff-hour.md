@@ -7,6 +7,8 @@ pushed, merged or deployed.
 |---|---|
 | 4b77988 | `server/src/movement/`, the three lines in `main.ts`, holidays, the tools, the fixtures and `tests/hour.test.ts` |
 | c3f2ce3 | this hand-over |
+| 1ff0fca to f1fc65b | the review of 8 December, a finding to a commit (the last section) |
+| 9ea414a | every sentence the reading says, on one page for Viveka (`docs/active-travel/sentences.html`) |
 
 Every 15 s the server now sets the env reading `movement` in both cities, to the contract (`MovementReading` in
 `shared/movement/shapes.ts`, checked by `validateReading` before it is sent; a reading that breaks the contract is not sent and
@@ -171,7 +173,9 @@ All of it is in `server/src/movement/`, pure where it can be.
 entities the live adapter makes and ran each hour through `PresentHour`:
 
 - **25 September 2026**, the Friday before the Grand Final, a holiday, against Sunday's usual. The 98 counters ran ×1.61 at
-  9 am, the parade, and ×1.4 to ×1.9 in the evening.
+  9 am, the parade, and ×1.4 to ×1.9 in the evening. (The review of 8 December found the usual was in truth a working
+  day's, while the page multiplied Sunday's: since then the counters stay out of the field on a public holiday. See the
+  last section.)
 - **3 November**, Melbourne Cup. ×0.71 to ×0.82 through the day; the crowd was at Flemington, not in the city.
 - **10 November**, an ordinary Tuesday. ×0.88 to ×1.26.
 - At each counter the field lay on the same side of one as the counter in 81 to 98% of hours. Its median distance from the
@@ -230,7 +234,7 @@ counter feeds enabled, no key read:
      hour prints arrivals by kind and how ("metro status …").
    - After the hour, take the log's "stop names no station carries" line to S.
    - Check that buses with occupancy give pulses with `full`, and a `field.walk` whose `walk.why` says "field from the
-     fullness of … (a correlation)". A line and hour under 40 arrivals in S's table gives none until live reports bring
+     fullness of …". A line and hour under 40 arrivals in S's table gives none until live reports bring
      it to 40.
    - `npx tsx tools/movement/hour_replay.ts` on a recording of that hour gives the arrival table again, and
      `reading_replay.ts` the reading, from history or from snapshots with props.
@@ -242,7 +246,8 @@ counter feeds enabled, no key read:
 ## Decisions taken here, for the orchestrating session or Viveka
 
 - **The reading's size.** With the short `why`s it is about 25 KB every 15 s in Sydney and 48 KB in Melbourne, to every
-  page, and the stream is not compressed (it was 72 to 99 KB with the first words). Most pulses are one to six people at
+  page, before the stream deflates it (`core/stream.ts`): the review measured 5.5 to 7.9 KB a reading as sent. (It was 72
+  to 99 KB with the first words; this hand-over said wrongly that the stream is not compressed.) Most pulses are one to six people at
   bus and tram stops. Two ways to cut it further: send only pulses of three or more people, or send every 30 s. Neither is
   done.
 - **The site's words** (Viveka, 8 December 2026), as I applied them to what the reading writes:
@@ -251,10 +256,10 @@ counter feeds enabled, no key read:
     give the time bare.
   - Each mode's `why` says each weather condition once with what it does to each row ("rain, 3 mm an hour: 35% fewer for
     commuting and errands, 59% fewer for leisure"); then "field from 100 counters" or "field from the fullness of 25 bus
-    arrivals (a correlation)", the one word that marks the vehicles' field; then a feed stepped down. Where there is no
+    arrivals"; then a feed stepped down. Where there is no
     field the `why` says nothing of it (it used to say "no field: nothing live to set against the usual").
   - A feed stepped down is said in my own words, not Q's (`standingWords`, which the plan says have not been passed
-    over): "the City of Melbourne's pedestrian counters impaired since 2 pm on 18 November, shown as a usual weekday";
+    over): "the City of Melbourne's count lines impaired since 2 pm on 18 November";
     "silent" where nothing arrives. The name is Q's `PEDESTRIANS.name`.
   - The feed's sentences drop "a model's estimate … not a count" and "a simulation rather than …": the feed shows the
     mark beneath each ("Coincidence in the data", "Inferred"), so the words say what is so.
@@ -270,8 +275,8 @@ counter feeds enabled, no key read:
   out of a station, and the contract has nothing for people walking to one. Street closures carrying people are not
   done either.
 - **Fullness in people.** A standing-room report is taken as its least, 47 on a bus, so a fuller bus is if anything
-  understated. With the 2% floor, the running mean forgets its seed after about 50 reports; the seed's weight still
-  decides the 40-arrival rule.
+  understated. The running mean steps by 1/(n+1), so a seed of n arrivals keeps its weight
+  (the 2% floor it had until the review of 8 December let it forget its seed after about 50 reports).
 - **Measured numbers.**
   - The arrival rule: still 0.5 m/s, hold 45 s and two reports, a pass reach of 30 m for trams and buses and 80 m for
     trains, at 10 m/s at most.
@@ -282,9 +287,10 @@ counter feeds enabled, no key read:
 
 ## What a visitor would notice
 
-- Once the bake writes `city/stations.json`, crowds leave stations and stops as trains, trams, buses and ferries come in. A
-  link's panel says "A crowd here now: off the 8:42 am T1 train at Redfern Station, fuller than usual.", above its
-  "Simulated".
+- Once the baked city names its typical week (`movement` in its `meta.json`) and its stations' nodes (`stations`), crowds
+  leave stations and stops as trains, trams, buses and ferries come in. A link's panel says "A crowd here now: off the
+  8:00 am T3 train at Central Station", above its "Simulated"; a Sydney bus, Metro or light rail fuller than its line's
+  usual adds ", fuller than usual". Until the baked city names both, the reading lies dormant.
 - In rain, dark or heat, fewer people walk and ride than on a dry, mild day at that hour.
 - In central Melbourne, while the City's counters are counting, the streets near counters that are busier than usual carry
   more people, and quieter ones fewer.
@@ -293,22 +299,20 @@ counter feeds enabled, no key read:
 
 ## The sentences the reading supports
 
-| Sentence | Marked | Example |
-|---|---|---|
-The words are those of 8 December 2026, under Viveka's rules for the site's words. The feed shows each sentence's mark
-beneath it, so the words do not repeat it.
+Every sentence the reading says, with when it is said, its label and an example from 7 December, Melbourne and Sydney
+apart, is on one page for Viveka: `docs/active-travel/sentences.html` (made by `tools/movement/sentence_examples.ts`). The
+words are those of the review of 8 December, under her rules for the site's words:
 
-| Sentence | Marked | Example |
+| Sentence | Label | Example |
 |---|---|---|
-| Counters against their usual, when three or more fresh counters with a usual of 20 or more are 15% or more off | observed | "76 pedestrian counters counted 10,242 people in the last hour, 28% fewer than the usual 14,303 for a weekday." (the live figures, in today's words) |
-| A feed of counters stepped down | observed | "The City of Melbourne's pedestrian counters impaired since 2 pm on 18 November; shown as a usual weekday." (the tests' recorded case) |
-| Counters in rain against the multiplier | correlation | "Rain, 3.2 mm an hour: 95 pedestrian counters counted 4% fewer people than usual; the model expects 35% fewer for commuting and errands." (made-up rain over Grand Final Friday's counts) |
-| A line fuller than usual: half or more of the last 20 minutes' arrivals, and three or more, in a category 15% or fewer of its vehicles usually reach, and over 1.3 times the usual | observed (the category is the feed's; the usual is the provider's model and the server's mean) | "Route 333: 4 of the last 6 buses reported standing room only, where about 12% usually do at this hour on a weekday." (made up) |
-| Fewer people drawn for the weather | inferred | "Fewer people walking than usual for this hour. Rain, 3.2 mm an hour: 35% fewer for commuting and errands, 59% fewer for leisure." (made-up rain) |
-| A ground's crowd | inferred | "A made-up match at AAMI Park, 7:30 pm: crowds simulated from the ground's capacity, arriving at 2 stations nearby." (made up) |
+| Counters against their usual | observed | "76 pedestrian counters counted 10,242 people in the last hour, 28% fewer than the usual 14,303 for a weekday." (Melbourne, the hour from 11 pm on 7 December) |
+| A feed of counters stepped down | observed | "The City of Melbourne's count lines impaired since 2 pm on 18 November." (the same hour) |
+| The weather's effect on what the map draws | inferred | "The map draws fewer people walking. Rain, 3 mm an hour: 35% fewer for commuting and errands, 59% fewer for leisure." (made-up rain) |
+| A line's vehicles reporting standing room only, beside the provider's model | correlation | "Route 333: in the last 20 minutes, 29 of 29 buses reported standing room only; Transport for NSW's model has 12% at this hour on a weekday." (route 333's buses of 8 am on 7 December, their reports made up) |
+| A ground's crowd | inferred | "Home v Away at Accor Stadium, 7:30 pm: crowds simulated from the ground's capacity, arriving at the station nearby." (a made-up fixture) |
 
-No sentence or `why` gives an estimate as a count: a pulse states no number of people (`n` carries it), a vehicle's
-fullness appears only as fuller or emptier than its line's usual, and the vehicles' field is marked a correlation.
+No sentence or `why` gives an estimate as a count: a pulse states no number of people (`n` carries it), and a vehicle's
+fullness appears only as fuller or emptier than its line's usual.
 
 ## 8 December 2026: the arrivals behind each cell of the usual fullness
 
@@ -342,7 +346,8 @@ carries its arrivals"):
   to 6 am.
 
 **What the seed's weight changes, and what it does not.** The running mean steps by 1/(n+1), never under 2%. A seed of 49
-or more arrivals is therefore moved by each live report as much as the floor allows, whatever its size. The weight decides
+or more arrivals is therefore moved by each live report as much as the floor allows, whatever its size. (The review of 8
+December removed the floor: see the last section.) The weight decides
 the 40-arrival rule and the first few dozen reports on a thin cell. The median bus cell rests on 165.
 
 **Verified on S's table, as merged** (`tests/hour.test.ts`, "the usual fullness on S's table"):
@@ -418,11 +423,13 @@ The rule (docs/ACTIVE_TRAVEL_PLAN.md, "Production is smaller than this Mac"): no
   `EVENT_DAYS`, 30 days.
 - The reading's `t` changes every tick, so a row of it is kept every minute: 35 to 62 KB, of which 64 to 99% is pulses.
 - That is 49 to 87 MB a day, and 1.5 to 2.6 GB over the 30 days the table keeps, for each city's server.
-- I have not changed it, since `core/` is not mine. Ways to cut it, for the orchestrating session to choose:
+- Changed in the review of 8 December, on the orchestrating session's decision (the last section): the reading goes to
+  history without its pulses, once a five-minute block. Before that, the ways to cut it were:
   - leave the reading's pulses out of the row written to history (about 1% to 36% of the bytes remain);
   - write `movement` to history less often than the other env readings;
   - prune `movement`'s rows after 48 hours, as the frames are.
-- The same 35 to 62 KB also goes to every page every 15 s, uncompressed (see "The reading's size" above).
+- The same 35 to 62 KB also goes to every page every 15 s, deflated by the stream to a fraction of it (see "The reading's
+  size" above).
 
 To run it again:
 ```bash
@@ -462,3 +469,78 @@ follows the change without a change of its own:
 - When the mended judgement is merged, I will run `field_day.ts` on Grand Final Friday, Cup day and the Tuesday again,
   and set the field's agreement with the counters beside the 81 to 98% above.
 
+
+## 8 December 2026: the review of 1950dfa
+
+An independent review found the branch sound to build on and not ready to merge. The branch was first brought up to the
+plan branch at c96ca1b (230604c, with Q's first mending, e5f8de5), then mended a finding to a commit, each with a test in
+`tests/hour-review.test.ts` unless named otherwise. I reverted the change and saw its test fail for findings 2, 3 and 8 and
+for the restart, the rounding and the sun in 9. For the others the test asks for words or behaviour the old code could not
+give, and I did not run it against the old code. `npm run typecheck` is clean; `npm test` passes 444 with 98 skipped, and
+`CITY=melbourne npm test` 516 with 59 skipped.
+
+1. **Dormant unless named** (1ff0fca). `loadTables` gives nothing unless the baked city's `meta.json` names `movement`
+   (M's typical week) and the file is there: then there is no timer, no reading, no history and no sentence. Pulses go
+   only to stations with nodes in the `stations` file the meta names; where it names none, there are no pulses. **Neither
+   pinned city names `movement` yet, so a deploy of this branch leaves the present hour dormant in both cities** until
+   M's `movement.json` is baked in and named.
+2. **No file stops the server** (ab3fdf6, `server/src/movement/tables.ts`). Each table is parsed and checked for the shape
+   the reading uses. What is wrong is said once in the log, naming the file ("shared/movement/melbourne/holidays.json
+   cannot be read (…): every day is taken by its weekday, with no public holidays"). Without `stations.json` or
+   `parameters.json` the reading lies dormant; without the rest it goes without them; a station, ground or line it cannot
+   read is dropped and counted. A reading that throws is logged once and not sent, and the next tick tries again. Nineteen
+   bad files are tested.
+3. **History** (ebb94e3), on the orchestrating session's decision. `core/db.ts` gains `historyOf(key, { every, form })`, a
+   reading's own say over its history: the reading registers `movement` to be written once a five-minute block, without its
+   pulses. Every other env reading has no entry and is written as before; a test on a real `Db(':memory:')` checks both.
+   **A month's growth after it**, measured on disk through `writeEvents` over the recorded hours of 7 December: Sydney about
+   210 MB (23.6 KB a row, nearly all of it the field from buses, Metro and light rail reporting occupancy, made up on the
+   recording), Melbourne about 40 MB (4.6 KB a row, its counters' field). Before, it was 1.5 to 2.6 GB. `hour_cost.ts`
+   gives 21.8 KB a row and 184 MB over 30 days for Sydney's 8 am hour with occupancy. Under node 22 with a 640 MB heap the
+   ticks after the first took 10.9 ms at the median, 19.7 ms at the 95th percentile and 35 ms at most; the heap peaked at
+   149 MB, and the reading kept about 20 MB.
+4. **Public holidays in Melbourne** (6a941c2). The counts table's usual is a working day's, while the reading and the page
+   take a holiday as a Sunday. On a holiday the counters now stay out of the field and the sentence, and the `why` says so
+   ("{N} counters left out on a public holiday, their usual a working day's"). Every sentence names the kind of day its usual
+   is of ("for a weekday", "for a Sunday"), the day the page multiplies. Tested on Grand Final Friday (counters out), Friday
+   2 October (a field, ×1.09, and no sentence) and Sunday 27 September ("for a Sunday"). The next holiday is 25 December.
+5. **The fuller sentence** (a0958e7). Each vehicle counts once, by its latest report in the last 20 minutes; one category
+   is counted and named exactly; the model's share is S's table as it stands, never the running mean, and must rest on 40
+   arrivals or more. The label is a correlation: two facts set side by side. The running mean lost its 2% floor and now steps
+   by 1/(n+1), so a seed keeps its weight: sixty standing-room reports move route 333's 8 am usual, behind which lie 3,184
+   arrivals, by under 3%.
+6. **A silent weather feed** (8e9ea33). A weather reading older than 100 minutes (`WEATHER_AGE`) is none. The rain of the
+   last two hours is known only where 1 h 55 min of it is: a sample holds five minutes at most, so a gap is not read as dry.
+7. **`why` counts after the 10 km cut** (237fdd8, `tests/hour.test.ts`): "field from 98 counters; 2 counters beyond 10 km
+   left out".
+8. **Grounds** (f6ca41c). A fixture is at the ground its place names, else the nearest within 400 m among all the grounds;
+   a ground with no capacity draws no crowd and lends none to a neighbour (Allianz Stadium lies 300 m from the Sydney
+   Cricket Ground).
+9. **Lesser.**
+   - **Restart** (8f8d4e2): a vehicle at rest where it was first seen takes its station without arriving, so a restart
+     sends no burst. Over the whole recorded hours this lowered Sydney's buses from 0.76 to 0.70 of the timetable, its
+     suburban trains from 0.96 to 0.92, and Central from 0.98 to 0.79; Melbourne moved less than 3%. In the Sydney fixture
+     test Central now needs over 0.3 and Redfern over 0.45, for reasons the test states. What the hour's 0.79 at Central
+     misses is not established.
+   - **Pulses** (579980f) carry their people to the hundredth, not rounded up to one: their people now sum to within 1% of
+     the table's (the review found Melbourne's bus stops at ×3.4).
+   - **The sun** (f3c2025) is read on the local clock: on 4 October 2026 and 4 April 2027 sunrise and sunset are within
+     0.1 h of the next day's.
+   - **Tables past their years** (ca096a0): once a year the log says "shared/movement/sydney/holidays.json covers 2026, 2027:
+     2028's public holidays are taken as ordinary days", and the same for school terms.
+   - **The stream** is deflated (`core/stream.ts`): this hand-over said otherwise, and is corrected above.
+10. **Words** (f1fc65b), to Viveka's rules. The weather is said once, as what the map draws ("The map draws fewer people
+    walking. Rain, 3 mm an hour: …", inferred); the counters say what they counted and nothing of the weather, so the
+    sentence that set the two side by side is gone; "(a correlation)", "shown as a usual weekday" and "Fewer people walking
+    than usual" are gone; darkness reads "light, where this hour is dark on 16% of days" (Sydney, 5 pm on 7 December). The test's list of words never said
+    grows to match.
+11. **For Viveka** (9ea414a): `docs/active-travel/sentences.html`, every sentence the reading says, Melbourne and Sydney
+    apart, each with its label and an example from 7 December. The real ones are the pulses' words from the recordings of 8
+    and 5, and Melbourne's counters' sentence and count lines' feed from its store for the hour from 11 pm (kept as
+    `tests/fixtures/hour/melbourne-2026-12-07-2300.json.gz`; a test pins them word for word). The recordings keep no
+    occupancy, weather or event, so the fuller sentence, the weather's and the ground's are made on real lines and grounds,
+    with the made input said beside each. Four questions for her close the page.
+
+Still to do, when told: the replays on the 7:45 snapshots (which keep occupancy, and so can give the fuller sentence a real
+example), with the stop names no station carries; and `field_day.ts` on Grand Final Friday, Cup day and the Tuesday once
+Q's mended judgement merges.
