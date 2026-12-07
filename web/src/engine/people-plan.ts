@@ -177,17 +177,17 @@ export interface Stream {
   school: number; schoolDone?: boolean;
   /** the link's middle, in the map's frame, for the field */ mx: number; mz: number;
 }
-/** A piece: one stream's stretch of a link (or part of one), on which at most 32 of its places can stand at once. Its box in the
+/** A piece: one stream's link, or a part of it, on which at most 32 of its places can stand at once. Its box in the
  *  map's frame is for choosing the nearest figures. */
-export interface Piece { stream: number; stretch: number; a0: number; a1: number; /** slots at stride 1 */ n: number; rider: boolean; x0: number; z0: number; x1: number; z1: number; y: number }
+export interface Piece { stream: number; /** its link's first stretch, and how many it has */ stretch: number; ns: number; a0: number; a1: number; /** slots at stride 1 */ n: number; rider: boolean; x0: number; z0: number; x1: number; z1: number; y: number }
 /** Texels a row in the data textures. */
 export const ROW = 1024;
 /** A tile's people as the shaders read them (people-gl.ts `lattice`). Each slot is one float, its piece's number times 32 plus
  *  its number on the piece; everything else is in two float textures of ROW texels a row, read by number:
  *
  *  - `data`, written once: per stream two texels, (speed, signed: + along the link; gap; lateral place, metres to the walker's
- *    left; seed) and (the link's length; J; the lateral spread; 0); from `off[0]` one texel a piece, (from, to: metres along the
- *    stream's way; stream; stretch); from `off[1]` four texels a stretch, its vertices (east, height, south: metres from the
+ *    left; seed) and (the link's length; J; the lateral spread; how many stretches the link has); from `off[0]` one texel a
+ *    piece, (from, to: metres along the stream's way; stream; the link's first stretch); from `off[1]` four texels a stretch, its vertices (east, height, south: metres from the
  *    tile's centre; along: metres).
  *  - `dyn`, rewritten as the hour goes: per stream two texels, (density at uSince 0; its change a second; kind, plus the share
  *    of children or scooters; light at night) and (a pulse's start, seconds after the densities were written; its density; how many seconds it lasts; 0).
@@ -223,7 +223,7 @@ export function plan({ tile, P, D, movement, strides = [1] }: PlanInput): Plan {
   const k = P.speed.walkSlope.k.value ?? 3.5, off = P.speed.walkSlope.offset.value ?? 0.05;
   const stretch: { link: number; r0: number; r1: number; a0: number; a1: number }[] = [];
   // the slots are counted first, then written
-  type Pend = { st: Stream; parts: { st: number; a0: number; a1: number; n: number }[] };
+  type Pend = { st: Stream; st0: number; ns: number; parts: { a0: number; a1: number; n: number }[] };
   const pend: Pend[] = [];
   const peakRate = (r: Rhythm) => { let m = 0; for (const day of ['weekday', 'saturday', 'sunday'] as DayKind[]) for (let h = 0; h < 24; h += 0.5) m = Math.max(m, rate(r, day, h)); return m; };
   const peaks = new Map<Rhythm, number>(); const peakOf = (r: Rhythm) => { let p = peaks.get(r); if (p === undefined) peaks.set(r, (p = peakRate(r))); return p; };
@@ -269,14 +269,10 @@ export function plan({ tile, P, D, movement, strides = [1] }: PlanInput): Plan {
           const N = Math.max(16, 16 * Math.round((speed * 3600) / gap / 16)); gap = (speed * 3600) / N;
           const J = gap < L / 2 ? 0.6 : 0;
           const st: Stream = { i: 0, link: i, mode, dir, kind: K.kind, ways: dirs.length as 1 | 2, share: K.share, speed, gap, J, rhythm: r, week, station, school: 0, mx, mz };
-          const parts: Pend['parts'] = [];
-          for (let q = st0; q < stretch.length; q++) {
-            const S = stretch[q], x0 = dir > 0 ? S.a0 : L - S.a1, x1 = dir > 0 ? S.a1 : L - S.a0, len = x1 - x0; if (len <= 0) continue;
-            // a stretch needing more than 32 slots is cut into pieces along its way, each with the same four vertices
-            const need = Math.floor(len / gap + J) + 1, cut = Math.ceil(need / 32);
-            for (let p = 0; p < cut; p++) { const b0 = x0 + (len * p) / cut, b1 = p === cut - 1 ? x1 : x0 + (len * (p + 1)) / cut; parts.push({ st: q, a0: b0, a1: b1, n: Math.floor((b1 - b0) / gap + J) + 1 }); }
-          }
-          pend.push({ st, parts });
+          // the link in pieces of at most 32 places at once, each reaching over every stretch it needs (the shader finds which)
+          const parts: Pend['parts'] = [], need = Math.floor(L / gap + J) + 1, cut = Math.ceil(need / 32);
+          for (let p = 0; p < cut; p++) { const b0 = (L * p) / cut, b1 = p === cut - 1 ? L : (L * (p + 1)) / cut; parts.push({ a0: b0, a1: b1, n: Math.floor((b1 - b0) / gap + J) + 1 }); }
+          pend.push({ st, st0, ns: stretch.length - st0, parts });
         });
       }
     }
@@ -284,7 +280,7 @@ export function plan({ tile, P, D, movement, strides = [1] }: PlanInput): Plan {
   const nS = pend.length, nP = pend.reduce((t, x) => t + x.parts.length, 0), at: [number, number] = [2 * nS, 2 * nS + nP];
   const data = new Float32Array(Math.max(1, Math.ceil((at[1] + 4 * stretch.length) / ROW)) * ROW * 4), dyn = new Float32Array(Math.max(1, Math.ceil((2 * nS) / ROW)) * ROW * 4);
   stretch.forEach((S, q) => { for (let c = 0; c < 4; c++) { const r = Math.min(S.r0 + c, S.r1); data.set([s.v[r * 4] / 16, s.v[r * 4 + 1] / 16, s.v[r * 4 + 2] / 16, s.v[r * 4 + 3] / 4], (at[1] + q * 4 + c) * 4); } });
-  pend.forEach(({ st, parts }, si) => {
+  pend.forEach(({ st, st0, ns, parts }, si) => {
     st.i = si; const i = st.link, L = s.v[(tile.first[i + 1] - 1) * 4 + 3] / 4, kind = tile.kind(i), a = i * 8, width = s.d[a + 4] ? s.d[a + 4] / 4 : WIDTH[kind];
     // a seed of 24 bits, which a float carries exactly to the shader
     const seed = Math.floor(hash01(tile.tx, tile.ty, s.u[i], st.mode === 'walk' ? 1 : 2, st.dir + 1, st.kind, Math.round(st.speed * 100)) * 16777216) / 16777216, lamp = lampOf(s.d, i), oneway = ((s.d[a + 1] >> 2) & 1) === 1;
@@ -294,12 +290,16 @@ export function plan({ tile, P, D, movement, strides = [1] }: PlanInput): Plan {
     let lat = width * 0.25, spread = width * 0.4;
     if (kind === 'mall' || kind === 'crossing' || width >= 6) { lat = width * 0.12; spread = width * 0.7; }
     if (st.mode === 'ride') { if (kind === 'street' || kind === 'lane') { lat = oneway ? 0 : 1; spread = 0.5; } else { lat = width * 0.25; spread = Math.min(0.5, width * 0.2); } }
-    data.set([st.speed * st.dir, st.gap, lat, seed, L, st.J, spread, 0], si * 8); dyn.set([0, 0, st.kind, lamp, -1e4, 0, 0, 0], si * 8);
+    data.set([st.speed * st.dir, st.gap, lat, seed, L, st.J, spread, ns], si * 8); dyn.set([0, 0, st.kind, lamp, -1e4, 0, 0, 0], si * 8);
     for (const p of parts) {
-      const S = stretch[p.st], pc: Piece = { stream: si, stretch: p.st, a0: p.a0, a1: p.a1, n: p.n, rider: st.kind === KIND.rider, x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity, y: 0 };
-      for (let q = 0; q < 4; q++) { const r = Math.min(S.r0 + q, S.r1); const x = ox + s.v[r * 4] / 16, z = oz + s.v[r * 4 + 2] / 16; pc.x0 = Math.min(pc.x0, x); pc.x1 = Math.max(pc.x1, x); pc.z0 = Math.min(pc.z0, z); pc.z1 = Math.max(pc.z1, z); pc.y += s.v[r * 4 + 1] / 64; }
-      const pad = Math.abs(lat) + spread + 2; pc.x0 -= pad; pc.z0 -= pad; pc.x1 += pad; pc.z1 += pad;
-      data.set([p.a0, p.a1, si, p.st], (at[0] + pieces.length) * 4); pieces.push(pc);
+      // its box: the stretches its stretch of the way touches
+      const pc: Piece = { stream: si, stretch: st0, ns, a0: p.a0, a1: p.a1, n: p.n, rider: st.kind === KIND.rider, x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity, y: 0 }; let nv = 0;
+      for (let q = st0; q < st0 + ns; q++) {
+        const S = stretch[q], x0 = st.dir > 0 ? S.a0 : L - S.a1, x1 = st.dir > 0 ? S.a1 : L - S.a0; if (x1 < p.a0 || x0 > p.a1) continue;
+        for (let c = 0; c < 4; c++) { const r = Math.min(S.r0 + c, S.r1); const x = ox + s.v[r * 4] / 16, z = oz + s.v[r * 4 + 2] / 16; pc.x0 = Math.min(pc.x0, x); pc.x1 = Math.max(pc.x1, x); pc.z0 = Math.min(pc.z0, z); pc.z1 = Math.max(pc.z1, z); pc.y += s.v[r * 4 + 1] / 16; nv++; }
+      }
+      pc.y /= Math.max(1, nv); const pad = Math.abs(lat) + spread + 2; pc.x0 -= pad; pc.z0 -= pad; pc.x1 += pad; pc.z1 += pad;
+      data.set([p.a0, p.a1, si, st0], (at[0] + pieces.length) * 4); pieces.push(pc);
     }
     streams.push(st);
   });
@@ -354,7 +354,8 @@ export function placeAt(P: Plan, M: number, slot: number, pt: number, since: num
   const k = M * Math.ceil((pc[0] / gap - sh - J * 0.5) / M) + M * j, km = ((k % N) + N) % N, S = Math.floor(sa[3] * 16777216);
   const x = (k + sh + J * (hk(km, S, 0) - 0.5)) * gap, te = since - x / sp; let den = sc[0] + sc[1] * te; if (te >= sd[0] && te < sd[0] + sd[2]) den += sd[1];
   const kind = Math.floor(sc[2] + 0.001), variant = hk(km, S, 3) < sc[2] - kind, L = sx[0], a = sa[0] > 0 ? x : L - x;
-  const w = [0, 1, 2, 3].map((c) => tx(P.data, P.off[1] + ri * 4 + c));
+  let r = P.off[1] + ri * 4; for (let q = 1; q < sx[3] && a > tx(P.data, r + 3)[3]; q++) r += 4;
+  const w = [0, 1, 2, 3].map((c) => tx(P.data, r + c));
   let A = w[0], B = w[1]; if (a > w[1][3] && w[2][3] > w[1][3]) { A = w[1]; B = w[2]; } if (a > w[2][3] && w[3][3] > w[2][3]) { A = w[2]; B = w[3]; }
   const f = Math.min(1, Math.max(0, (a - A[3]) / Math.max(B[3] - A[3], 0.01))), ex = B[0] - A[0], ez = B[2] - A[2], l = Math.max(Math.hypot(ex, ez), 1e-4), g = Math.sign(sa[0]), dx = (ex / l) * g, dz = (ez / l) * g;
   const lat = sa[2] + (hk(km, S, 2) - 0.5) * sx[2];

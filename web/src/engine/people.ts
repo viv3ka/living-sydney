@@ -80,8 +80,9 @@ interface Tile extends Bound {
 export interface LinkHit { key: string; tx: number; ty: number; i: number; dist: number; point: THREE.Vector3 }
 
 /** The nearest places drawn as figures: a walkers' mesh and a riders' mesh, each with room for `room` slots, filled from the
- *  pieces nearest the eye whenever it has moved a fiftieth of the radius, as the trees' NearTrees does. Their textures hold
- *  each chosen piece in eight texels, in the tiles' layout (people-plan.ts Plan) with the strides changed: piece k's stream is
+ *  pieces nearest the eye whenever it has moved a fiftieth of the radius, as the trees' NearTrees does. A tile's piece may
+ *  reach over several stretches; here it is cut where they meet, each part with as many slots as its length needs, and the
+ *  places it covers are the same. Their textures hold each part in eight texels, in the tiles' layout (people-plan.ts Plan) with the strides changed: piece k's stream is
  *  4k (its texels 8k and 8k + 1), the piece itself is texel 8k + 2 (offset 2, piece number 8k), its stretch 2k (texels 8k + 3
  *  to 8k + 6, offset 3), in the map's frame rather than a tile's. */
 class Near {
@@ -110,17 +111,27 @@ class Near {
       if (d < this.reach) found.push({ d, t, pc });
     }
     found.sort((a, b) => a.d - b.d);
-    // the radius the nearest `cap` slots of either kind reach
-    const room = Math.min(cap, this.room); let R0 = this.reach; const used = [0, 0];
-    for (const f of found) { const k = f.pc.rider ? 1 : 0; if (used[k] + f.pc.n > room) { R0 = f.d; break; } used[k] += f.pc.n; }
-    const at = [0, 0], D_ = this.b.data.image.data as Float32Array, Y = this.b.dyn.image.data as Float32Array; let k = 0;
+    // each piece cut where its link's stretches meet, so that a near piece has one stretch (the layout above): the nearest
+    // pieces of either kind until `cap` slots are taken, which sets the radius
+    const room = Math.min(cap, this.room), used = [0, 0], subs: { t: Tile; pc: Piece; q: number; b0: number; b1: number; n: number }[] = []; let R0 = this.reach;
     for (const f of found) {
-      if (f.d >= R0) break; const P = f.t.plan, pc = f.pc, si = pc.stream, o = k * 32, w = pc.rider ? 1 : 0, p = this.parts[w];
-      D_.set(P.data.subarray(si * 8, si * 8 + 8), o); Y.set(P.dyn.subarray(si * 8, si * 8 + 8), o);
-      D_[o + 8] = pc.a0; D_[o + 9] = pc.a1; D_[o + 10] = 4 * k; D_[o + 11] = 2 * k;
-      const r0 = (P.off[1] + pc.stretch * 4) * 4;
-      for (let c = 0; c < 4; c++) { const q = o + 12 + c * 4, r = r0 + c * 4; D_[q] = P.data[r] + f.t.cx; D_[q + 1] = P.data[r + 1]; D_[q + 2] = P.data[r + 2] + f.t.cz; D_[q + 3] = P.data[r + 3]; }
-      for (let j = 0; j < pc.n; j++) p.slot[at[w]++] = 8 * k * 32 + j;
+      const P = f.t.plan, pc = f.pc, si = pc.stream, gap = P.data[si * 8 + 1], dir = Math.sign(P.data[si * 8]), L = P.data[si * 8 + 4], J = P.data[si * 8 + 5], w = pc.rider ? 1 : 0, mine: typeof subs = []; let n = 0;
+      for (let q = pc.stretch; q < pc.stretch + pc.ns; q++) {
+        const o = (P.off[1] + q * 4) * 4, A0 = P.data[o + 3], A1 = P.data[o + 15], x0 = dir > 0 ? A0 : L - A1, x1 = dir > 0 ? A1 : L - A0, b0 = Math.max(x0, pc.a0), b1 = Math.min(x1, pc.a1);
+        if (b1 <= b0) continue;
+        const m = Math.floor((b1 - b0) / gap + J) + 1; mine.push({ t: f.t, pc, q, b0, b1, n: m }); n += m;
+      }
+      if (used[w] + n > room || subs.length + mine.length > 2 * this.room) { R0 = f.d; break; }
+      used[w] += n; subs.push(...mine);
+    }
+    const at = [0, 0], D_ = this.b.data.image.data as Float32Array, Y = this.b.dyn.image.data as Float32Array; let k = 0;
+    for (const u of subs) {
+      const P = u.t.plan, si = u.pc.stream, o = k * 32, w = u.pc.rider ? 1 : 0, p = this.parts[w];
+      D_.set(P.data.subarray(si * 8, si * 8 + 8), o); D_[o + 7] = 1; Y.set(P.dyn.subarray(si * 8, si * 8 + 8), o);
+      D_[o + 8] = u.b0; D_[o + 9] = u.b1; D_[o + 10] = 4 * k; D_[o + 11] = 2 * k;
+      const r0 = (P.off[1] + u.q * 4) * 4;
+      for (let c = 0; c < 4; c++) { const q = o + 12 + c * 4, r = r0 + c * 4; D_[q] = P.data[r] + u.t.cx; D_[q + 1] = P.data[r + 1]; D_[q + 2] = P.data[r + 2] + u.t.cz; D_[q + 3] = P.data[r + 3]; }
+      for (let j = 0; j < u.n; j++) p.slot[at[w]++] = 8 * k * 32 + j;
       k++;
     }
     // upload the rows used, now or before
@@ -260,14 +271,15 @@ export class People {
     PU.uShow.value.set(this.on.walk ? 1 : 0, this.on.ride ? 1 : 0);
     const any = this.on.walk || this.on.ride, sun = U.uSunDir.value.y > 0.03 && U.uShadowOn.value > 0.5;
     // a tile draws every place while anyone in it may be over uLv.x pixels tall, then every fourth, then every sixteenth
-    const px = U.uPx.value, lv = PU.uLv.value, shown: Tile[] = [];
+    // shadows fade out between 1.2 and 3 times the focus distance (people-gl.ts SHADOW_V): none drawn for a tile beyond
+    const px = U.uPx.value, lv = PU.uLv.value, shown: Tile[] = [], shadowTo = 3 * U.uFocusDist.value;
     PU.uFar.value = (2200 * quality) / pxScale;
     for (const t of this.tiles.values()) {
       const want = t.seen === frame && t.vis && any, ph = 1.85 / (Math.max(1, t.near) * px);
       const m = !GROUP ? 1 : ph >= lv.x ? 1 : ph >= lv.y ? 4 : 16;
       let L = t.layers.find((x) => x.m === m) ?? t.layers.find((x) => x.m < m && t.layers.every((y) => y.m <= x.m || y.m > m)) ?? t.layers[0];
       if (L && L.m > m) L = t.layers[0];
-      for (const x of t.layers) { x.mark.visible = want && x === L; if (x.shadow) x.shadow.visible = want && sun && x === L && m === 1; }
+      for (const x of t.layers) { x.mark.visible = want && x === L; if (x.shadow) x.shadow.visible = want && sun && x === L && m === 1 && t.near < shadowTo; }
       if (t.flow) t.flow.mesh.visible = t.seen === frame && t.vis && this.on.flow;
       else if (this.on.flow && t.seen === frame) this.makeFlow(t);
       if (want && m === 1) shown.push(t);

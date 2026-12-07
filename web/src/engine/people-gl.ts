@@ -32,7 +32,10 @@ void lattice(float M){
   fOff=x<pc.x||x>=pc.y||hk(fKm,fS,1u)>=den||(fKind<1.5?uShow.x:uShow.y)<.5;
   if(fOff) return;
   float L=sx.x, a=sa.x>0.?x:L-x; fA=a;
-  int r=int(uOff.y+.5)+ri*4; vec4 w0=tx(uData,r),w1=tx(uData,r+1),w2=tx(uData,r+2),w3=tx(uData,r+3),A=w0,B=w1;
+  int r=int(uOff.y+.5)+ri*4, ns=int(sx.w+.5);
+  ${'' /* the stretch this place is on: the link's stretches follow one another, each ending where the next begins */}
+  for(int q=1;q<64;q++){ if(q>=ns||a<=tx(uData,r+3).w) break; r+=4; }
+  vec4 w0=tx(uData,r),w1=tx(uData,r+1),w2=tx(uData,r+2),w3=tx(uData,r+3),A=w0,B=w1;
   if(a>w1.w&&w2.w>w1.w){A=w1;B=w2;} if(a>w2.w&&w3.w>w2.w){A=w2;B=w3;}
   float f=clamp((a-A.w)/max(B.w-A.w,.01),0.,1.); vec3 seg=B.xyz-A.xyz;
   vec2 dh=seg.xz/max(length(seg.xz),1e-4)*sign(sa.x); fD=vec3(dh.x,0.,dh.y); fL=vec3(dh.y,0.,-dh.x);

@@ -142,6 +142,24 @@ describe('pulses', () => {
   });
 });
 
+describe('figures up close', () => {
+  it('stand where the marks they replace would stand: the near set\'s places are the tile\'s', () => {
+    init({ T: THREE, U, COMMON_FRAG, COMMON_VERT, a2c: { value: 1 }, hourIn: () => 13, timeZone: 'Australia/Sydney' });
+    const p = new People({ movement: null }); p.at = Date.parse('2026-12-08T13:05:00+11:00'); p.add('p:0_0', 0, 0, dec.s as Record<string, unknown>);
+    const t = p.tileOf('p:0_0')!, near = (p as any).near;
+    // everyone on, so that every place is compared
+    for (const st of t.plan.streams) { t.plan.dyn[st.i * 8] = 1; t.plan.dyn[st.i * 8 + 1] = 0; }
+    near.reach = 1e5; near.update([t], new THREE.Vector3(origin[0], 30, origin[1]), 100000, true);
+    const N = { data: near.b.data.image.data as Float32Array, dyn: near.b.dyn.image.data as Float32Array, off: [2, 3] as [number, number] };
+    const key = (o: { p: [number, number, number] }) => o.p.map((x) => x.toFixed(3)).join(',');
+    for (const pt of [0, 1234.5, 3599.5]) {
+      const tilePlaces = new Set(onPlaces(t.plan, 1, pt).map(key)), nearPlaces = new Set<string>();
+      for (const part of near.parts) for (let i = 0; i < part.g.instanceCount; i++) { const r = placeAt({ ...t.plan, ...N } as typeof pl, 1, part.slot[i], pt, 0, [0, 0]); if (r.on) nearPlaces.add(r.p.map((x: number) => x.toFixed(3)).join(',')); }
+      expect(nearPlaces.size).toBeGreaterThan(100); expect(nearPlaces).toEqual(tilePlaces);
+    }
+  });
+});
+
 describe('the drawing and the page', () => {
   it('use three.js\'s own blending and texture constants', () => {
     expect(GL).toEqual({ CustomBlending: THREE.CustomBlending, AddEquation: THREE.AddEquation, ZeroFactor: THREE.ZeroFactor, DstColorFactor: THREE.DstColorFactor, RGBAFormat: THREE.RGBAFormat, FloatType: THREE.FloatType });
