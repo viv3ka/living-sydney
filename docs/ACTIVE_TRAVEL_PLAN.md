@@ -300,6 +300,11 @@ positions, attributes and indices, and `tools/bake/compare_city.py` reads them s
   Transport for NSW's cycle counters of 2018 to 2021 are so. A site in `counts.json` may carry `daily`, the mean
   people a day on a weekday, a Saturday and a Sunday with the days behind each, null where none. A site has hours or
   a `daily` or both. The model takes level and rank from a daily site and never rhythm. The validator checks it.
+- *A weekend day unnamed* (from C again). The City of Sydney's walking surveys count a weekday and "a day on the
+  weekend" without saying which. A site may carry `weekend`, 24 means or null, with `weekendDays`; its `saturday` and
+  `sunday` then stay null, and the count is given to neither. The model reads it as a Saturday or a Sunday, unknown
+  which. A source also says how its hours were made where they are samples: the City counts ten minutes of each hour
+  and multiplies by six, which the model must know when it weighs the error.
 
 - Volume `v` means `2^(v/14) − 1` people passing in both directions on an average weekday of the year, in all weathers.
   Zero is none; 255 is about 300,000. One step is 5%.
