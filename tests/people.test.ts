@@ -7,10 +7,11 @@ import * as THREE from 'three';
 import { decodeTile } from '../web/src/engine/codec.ts';
 import { readPTile, volumeCode, type PLink, type Week } from '../shared/movement/ptile.ts';
 import { parameters } from '../shared/movement/parameters.ts';
-import { CHILDREN, GROUP, GROUPS, NUMBERS_EVERYWHERE, SCOOTERS, WIDTH, defaultRhythms, density, describeLink, flowNow, forward, hk, placeAt, plan, rhythmOf, writeDensity, type Moment } from '../web/src/engine/people-plan.ts';
+import { CHILDREN, GROUP, GROUPS, NUMBERS_EVERYWHERE, SCOOTERS, WIDTH, bell, childShare, classRhythm, defaultRhythms, density, describeLink, flowNow, forward, hk, placeAt, plan, rhythmOf, writeDensity, type Moment } from '../web/src/engine/people-plan.ts';
 import { GL, People, init } from '../web/src/engine/people.ts';
 import { COMMON_FRAG, COMMON_VERT, U } from '../web/src/engine/env.ts';
 import { LAYERS } from '../web/src/live/layers.ts';
+import { validate } from '../shared/movement/validate.ts';
 import { PEOPLE_LAYERS, hasPeople, offerPeopleLayers } from '../web/src/live/people-layers.ts';
 
 const F = new URL('./fixtures/movement/', import.meta.url);
@@ -149,6 +150,9 @@ describe('pulses', () => {
     // and on the lattice: more people on the link while the pulse walks it than before it starts
     const full = (since: number) => { let n = 0; for (const s of Q.slots[1]) { const r = placeAt(Q, 1, s, 600, since, origin); if (r.on && out.some((st) => st.i === Q.data[(Q.off[0] + (s >> 5)) * 4 + 2])) n++; } return n; };
     expect(full(45 + 60)).toBeGreaterThan(full(30) + 3);
+    // the panel names the crowd while its people are on the link, and not before or after (decision 6)
+    expect(p.crowdsOn('p:0_0', link, T0 + 5000 + 60e3)).toEqual(['test']); expect(p.crowdsOn('p:0_0', link, T0)).toEqual([]); expect(p.crowdsOn('p:0_0', link, T0 + 3600e3)).toEqual([]);
+    expect(p.crowdsOn('p:0_0', (link + 1) % tile.count, T0 + 5000 + 60e3)).toEqual([]);
     // no stations' nodes, no pulses
     const q = new People({ movement: null }); (q as any).denAt = T0; (q as any).denWall = 1; q.reading = p.reading; q.add('p:0_0', 0, 0, dec.s as Record<string, unknown>);
     for (const st of q.tileOf('p:0_0')!.plan.streams) expect(q.tileOf('p:0_0')!.plan.dyn[st.i * 8 + 5]).toBe(0);
@@ -250,6 +254,40 @@ describe('the drawing and the page', () => {
   });
 });
 
+describe('children at the bell (decision 4)', () => {
+  const walker = (children: number[] | null, school = 0) => ({ kind: 0, school, rhythm: { children } }) as unknown as Parameters<typeof childShare>[0];
+  const at = (hour: number, school = true) => ({ ...lunch, hour, school, bell: bell(hour) });
+  const kids = [0, 0, 0, 0, 0, 0, 0, 0, 0.35, 0.1, 0, 0, 0, 0, 0, 0.3, 0.12, 0, 0, 0, 0, 0, 0, 0];
+  it('draw the class\'s share of children at the hour, and none when the reading says school is out', () => {
+    expect(childShare(walker(kids), at(8))).toBeCloseTo(0.35, 6); expect(childShare(walker(kids), at(8.5))).toBeCloseTo(0.225, 6); expect(childShare(walker(kids), at(12))).toBe(0);
+    expect(childShare(walker(kids), at(8, false))).toBe(0);
+    // a rider is never a child
+    expect(childShare({ ...walker(kids), kind: 2 } as never, at(8))).toBe(0);
+  });
+  it('until the model gives a share, draw children only near a school at the bell', () => {
+    expect(childShare(walker(null, 1), at(8.6))).toBeCloseTo(0.45, 6); expect(childShare(walker(null, 0), at(8.6))).toBe(0); expect(childShare(walker(null, 1), at(12))).toBe(0);
+  });
+  it('take the share from movement.json\'s walking class, and the scooters\' basis from its riding class', () => {
+    const f = JSON.parse(readFileSync(new URL('samples/movement.optional.valid.json', F), 'utf8'));
+    const walk = classRhythm(f.classes[1]), ride = classRhythm(f.classes[4]);
+    expect(walk.children).toEqual(f.classes[1].children); expect([ride.scooter, ride.scooterBasis, ride.children]).toEqual([0.038, 'representative', null]);
+  });
+});
+
+describe('the validator, for what her answers add to a class', () => {
+  const read = (f: string) => JSON.parse(readFileSync(new URL(`samples/${f}`, F), 'utf8'));
+  it('passes children on a walking class and a scooter share with its basis', () => expect(validate('movement', read('movement.optional.valid.json'))).toEqual([]));
+  it('finds what is wrong with children and scooters\' bases', () =>
+    expect(validate('movement', read('movement.optional.invalid.json'))).toEqual([
+      'classes[1].children: 23 items, not 24',
+      'classes[2].children[0]: 1.2 is not 0 to 1',
+      'classes[3].children: children belong to a walking class only',
+      'classes[4].scooter: no scooterBasis: the panel must say whether the share is counted, estimated or a guess',
+      'classes[5].scooterBasis: "guess" is not one of observed, estimated, representative',
+      'classes[6].scooterBasis: a basis with no scooter share',
+    ]));
+});
+
 describe('the panel\'s words', () => {
   const base = tile.link(0), week = (basis: Week['basis'], source = 0): Week => ({ volume: 140, class: 0, tide: 128, basis, source });
   const movement = { sources: [{ name: 'the City of Sydney\'s count', asof: 'March 2025' }], fit: { walk: { sites: 40, withinTwo: 31 }, ride: { sites: 0 } } } as never;
@@ -262,6 +300,36 @@ describe('the panel\'s words', () => {
   });
   it('give an estimate as a word, never a number (unless decision 11 says otherwise)', () => {
     const w = say('estimated'); expect(w.lines[1]).toMatch(/Estimated by the model; no count has checked it\.$/); if (!NUMBERS_EVERYWHERE) expect(w.lines[1]).not.toMatch(/\d/);
+  });
+  it('unfold, for an estimate, the model\'s figure and range, what it rests on, its record in this band of volume, and that no count checked it (decision 11)', () => {
+    const fit = { walk: { sites: 40, withinTwo: 31, withinThree: 37, bands: [{ under: 1000, sites: 12, withinTwo: 7 }, { under: 100000, sites: 28, withinTwo: 24 }], how: '' }, ride: {} };
+    const w = describeLink({ ...base, walk: true, ride: false, walkWeek: week('estimated') } as PLink, { walk: 420, ride: 0 }, { ...(movement as object), fit } as never, 'weekday', '1:05 pm');
+    expect(w.more).toEqual([
+      'The model\'s figure on foot: between 300 and 590 people an hour on a weekday at 1:05 pm, and about 1,023 on an average weekday.',
+      'It rests on the homes, jobs, shops and stations within reach, and on how the network leads people past this footpath (the City of Sydney\'s count).',
+      'At 28 counted streets carrying under 100,000 people a day, kept out of its fit, the model came within a factor of two of the count at 24.',
+      'No count has checked this one.',
+    ]);
+    // the word stays in the panel, and the numbers only in what unfolds
+    if (!NUMBERS_EVERYWHERE) expect(w.lines[1]).not.toMatch(/\d/);
+    // a count or a default has nothing to unfold; a model not yet tested says so
+    expect(say('observed').more).toEqual([]); expect(say('representative').more).toEqual([]);
+    expect(describeLink({ ...base, walk: true, ride: false, walkWeek: week('estimated') } as PLink, { walk: 420, ride: 0 }, null, 'weekday', '1:05 pm').more[2]).toBe('The model has not yet been tested against counted streets for people on foot.');
+  });
+  it('say how a share of riders on scooters is known: counted, from the survey, or a guess (decision 5)', () => {
+    const cls = (scooter: number, scooterBasis?: string) => ({ key: 'r', mode: 'ride', scooter, scooterBasis });
+    const m = { sources: [null], classes: [null, cls(0.038, 'observed'), cls(0.07, 'estimated'), cls(0.038, 'representative'), cls(0.005)], fit: { walk: {}, ride: {} } } as never;
+    const ride = (c: number) => describeLink({ ...base, walk: false, ride: true, rideWeek: { ...week('estimated'), class: c } } as PLink, { walk: 0, ride: 60 }, m, 'weekday', '8:15 am').lines.at(-1);
+    expect([1, 2, 3, 4].map(ride)).toEqual([
+      'About 4% of the riders here are on scooters, as the city\'s own counters count them on links of this kind.',
+      'About 7% of the riders here are on scooters, a share from the travel survey, not counted here.',
+      'About 4% of the riders here are on scooters, a guess, borrowed from another city\'s counts; nothing counts scooters here.',
+      'Under 1% of the riders here are on scooters.',
+    ]);
+  });
+  it('say a crowd is simulated, in the words its pulse gives (decision 6)', () => {
+    const w = describeLink({ ...base, walk: true, ride: false, walkWeek: week('estimated') } as PLink, { walk: 420, ride: 0 }, movement, 'saturday', '7:10 pm', ['Swans v Giants at the SCG, from the fixture and the ground\'s capacity']);
+    expect(w.lines.at(-1)).toBe('A crowd is drawn here now: Swans v Giants at the SCG, from the fixture and the ground\'s capacity. The crowd is simulated, not counted.');
   });
   it('say a representative link follows a default', () => {
     const w = say('representative'); expect(w.basis).toBe('representative'); expect(w.lines[1]).toMatch(/^No model has run here yet: .*a default for a footpath, not a number for this one\.$/); expect(w.lines[1]).not.toMatch(/\d/);

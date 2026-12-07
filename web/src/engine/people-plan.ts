@@ -12,7 +12,7 @@
  *  Nothing here is observed. The figures are simulated; their number follows the link's week (the p tile's w and r), its class
  *  (movement.json, or a default by kind until the model writes one), and the reading `movement` where there is one. */
 import { BASES, people as perDay, type Basis, type PLink, type PTile, type PathKind, type Week } from '../../../shared/movement/ptile.ts';
-import type { Field, Fit, MovementClass, MovementFile, MovementReading, Mode, WeatherRow } from '../../../shared/movement/shapes.ts';
+import type { Field, Fit, MovementClass, MovementFile, MovementReading, Mode, ScooterBasis, WeatherRow } from '../../../shared/movement/shapes.ts';
 import { ratioOf, trustOf } from '../../../shared/movement/shapes.ts';
 import type { Parameters } from '../../../shared/movement/parameters.ts';
 
@@ -23,10 +23,11 @@ export type DayKind = 'weekday' | 'saturday' | 'sunday';
  *  people a mark stands for at 1, 2 and 4 times that distance). `false` lets people thin out and vanish with distance instead. */
 export const GROUP = true;
 export const GROUPS = [1, 4, 16] as const;
-/** Decision 4: children near a school when the bell goes, on school days. `false` draws no child anywhere. */
+/** Decision 4: "Children at the bell is good." A walking class's `children` share at each hour of a school day, and until the
+ *  model gives one, walkers near a school when the bell goes; none on a day the reading says school is out. `false` draws no child. */
 export const CHILDREN = true;
-/** Decision 5: scooters where a riding class says how many of its riders are on them (movement.json's `scooter`, which only the
- *  City of Melbourne's counts can fill). `false` draws every rider on a bicycle. */
+/** Decision 5: "Scooters wherever we have the data or can guess; say which on tap." A riding class's `scooter` share, with its
+ *  `scooterBasis` said in the panel. `false` draws every rider on a bicycle. */
 export const SCOOTERS = true;
 /** Decision 11: where no count has checked a link, the panel gives a word (busy, steady, quiet) and no number. `true` gives the
  *  number with its range everywhere. */
@@ -39,8 +40,10 @@ export interface Rhythm {
   weekday: number[]; saturday: number[]; sunday: number[];
   level: { saturday: number; sunday: number };
   tidal: number[]; daylight: number; weather: WeatherRow;
-  /** a riding class's share of riders on scooters, 0 to 1 */
-  scooter: number;
+  /** a riding class's share of riders on scooters, 0 to 1, and how it is known (null: not said) */
+  scooter: number; scooterBasis: ScooterBasis | null;
+  /** a walking class's share of children at each hour of a school day; null where the class gives none */
+  children: number[] | null;
   /** the share of walkers who run: no source gives it, so it is this workstream's assumption (see the hand-over) */
   runners: number;
   own: boolean;
@@ -63,7 +66,7 @@ export function defaultRhythms(P: Parameters): Record<'street' | 'mall' | 'park'
   const cw = v(R.commuter.weekday), ce = v(R.commuter.weekend), rw = v(R.retail.weekday), re = v(R.retail.weekend), xw = v(R.recreation.weekday), xe = v(R.recreation.weekend);
   const lv = (k: keyof typeof W, d: number) => { const x = mid(W[k].value ?? W[k].fallback, d); return { saturday: x, sunday: x }; };
   const make = (key: string, mode: Mode, wd: number[], we: number[], level: { saturday: number; sunday: number }, tidal: number[], weather: WeatherRow): Rhythm =>
-    ({ key, mode, weekday: wd, saturday: we, sunday: we, level, tidal, daylight: 0, weather, scooter: 0, runners: RUNNERS[weather], own: false });
+    ({ key, mode, weekday: wd, saturday: we, sunday: we, level, tidal, daylight: 0, weather, scooter: 0, scooterBasis: null, children: null, runners: RUNNERS[weather], own: false });
   const street = lv('commuterStreet', 0.2), retail = lv('retail', 1.1);
   return {
     street: make('default-street', 'walk', blend(cw, rw), blend(ce, re), { saturday: (street.saturday + retail.saturday) / 2, sunday: (street.sunday + retail.sunday) / 2 }, COMMUTE_TIDE.map((x) => x * 0.5), 'utility'),
@@ -76,7 +79,8 @@ export function defaultRhythms(P: Parameters): Record<'street' | 'mall' | 'park'
 
 /** A class of movement.json as a rhythm. */
 export function classRhythm(c: MovementClass): Rhythm {
-  return { key: c.key, mode: c.mode, weekday: c.weekday, saturday: c.saturday, sunday: c.sunday, level: c.level, tidal: c.tidal, daylight: c.daylight, weather: c.weather, scooter: SCOOTERS ? c.scooter ?? 0 : 0, runners: RUNNERS[c.weather] ?? 0.03, own: true };
+  return { key: c.key, mode: c.mode, weekday: c.weekday, saturday: c.saturday, sunday: c.sunday, level: c.level, tidal: c.tidal, daylight: c.daylight, weather: c.weather, scooter: SCOOTERS ? c.scooter ?? 0 : 0, scooterBasis: c.scooterBasis ?? null,
+    children: c.mode === 'walk' && Array.isArray(c.children) && c.children.length === 24 ? c.children : null, runners: RUNNERS[c.weather] ?? 0.03, own: true };
 }
 
 /** The rhythm a link's week follows: its class in movement.json, or the default for its kind. */
@@ -328,13 +332,20 @@ export function density(st: Stream, m: Moment): number {
   return Math.min(1, ((q * way * st.share) / (3600 * st.speed)) * st.gap);
 }
 
-/** Writes each slot's density at time t (seconds) and its change a second, and the share of children (walkers near a school
- *  at the bell) or scooters (riders, where a class gives the share). `at` gives the moment at another time, for the slope. */
+/** The share of a walking stream's people who are children now: none unless school is in; the class's share at this hour where
+ *  the model gives one; otherwise, near a school (`st.school`), at most 0.45 at the bell. */
+export function childShare(st: Stream, m: Moment): number {
+  if (!CHILDREN || st.kind !== KIND.walker || !m.school) return 0; const c = st.rhythm.children;
+  if (c) { const h = ((m.hour % 24) + 24) % 24, i = Math.floor(h), f = h - i; return c[i] + (c[(i + 1) % 24] - c[i]) * f; }
+  return st.school > 0 ? 0.45 * st.school * m.bell : 0;
+}
+/** Writes each slot's density at time t (seconds) and its change a second, and the share of children (childShare) or scooters
+ *  (riders, where a class gives the share). `at` gives the moment at another time, for the slope. */
 export function writeDensity(p: Plan, at: (dt: number) => Moment, dt = 60): void {
   const m0 = at(0), m1 = at(dt);
   for (const st of p.streams) {
     const d0 = density(st, m0), d1 = density(st, m1), slope = (d1 - d0) / dt;
-    let share = 0; if (st.kind === KIND.rider) share = st.rhythm.scooter; else if (st.kind === KIND.walker && CHILDREN && st.school > 0 && m0.school) share = 0.45 * st.school * m0.bell;
+    const share = st.kind === KIND.rider ? st.rhythm.scooter : childShare(st, m0);
     const z = st.kind + Math.min(0.99, Math.max(0, share));
     const o = st.i * 8; p.dyn[o] = d0; p.dyn[o + 1] = slope; p.dyn[o + 2] = z;
   }
@@ -372,18 +383,27 @@ const CROSSING_WORDS = { signalised: 'Crossing at the lights', marked: 'Pedestri
 const DAY_WORDS: Record<DayKind, string> = { weekday: 'a weekday', saturday: 'a Saturday', sunday: 'a Sunday' };
 const MODE_WORDS: Record<Mode, string> = { walk: 'on foot', ride: 'riding' };
 const fmt = (n: number) => Math.round(n).toLocaleString('en-AU');
-export interface LinkWords { title: string; lines: string[]; basis: Basis }
+export interface LinkWords { title: string; lines: string[]; basis: Basis; more: string[] }
+/** How a riding class's share on scooters is known, in the panel's words (decision 5: "say which on tap"). */
+const SCOOTER_WORDS: Record<ScooterBasis, string> = {
+  observed: 'as the city\'s own counters count them on links of this kind',
+  estimated: 'a share from the travel survey, not counted here',
+  representative: 'a guess, borrowed from another city\'s counts; nothing counts scooters here',
+};
+const pct = (x: number) => (x < 0.01 ? 'under 1%' : `about ${Math.round(x * 100)}%`);
 /** What a click on a link says (docs/ACTIVE_TRAVEL_PLAN.md, "The design", part 2: each basis in its own words): what the link
  *  is and how it is known to be there, then for each mode on it how many people pass now, as its basis allows. `flows` are
- *  people an hour now; `when` the clock's time in words ("1:05 pm"). */
-export function describeLink(L: PLink, flows: Record<Mode, number>, movement: MovementFile | null, day: DayKind, when: string): LinkWords {
+ *  people an hour now; `when` the clock's time in words ("1:05 pm"); `crowds` the words of each crowd drawn on it now.
+ *  `more` is what a tap for how this is known unfolds (decision 11): where nothing is counted, the model's figure with its
+ *  range, what it rests on, its record at counted streets of this volume, and that no count has checked this one. */
+export function describeLink(L: PLink, flows: Record<Mode, number>, movement: MovementFile | null, day: DayKind, when: string, crowds: string[] = []): LinkWords {
   const title = L.kind === 'crossing' && L.crossing ? CROSSING_WORDS[L.crossing] : KIND_WORDS[L.kind];
-  const lines: string[] = [], about: string[] = [];
+  const lines: string[] = [], about: string[] = [], more: string[] = [];
   about.push(L.mapped === 2 ? 'Mapped in OpenStreetMap' : L.mapped === 1 ? 'From a tag on the street in OpenStreetMap' : 'Not mapped: drawn along the street by this map');
   if (L.width) about.push(`${L.width.toFixed(1)} m wide`); if (L.lit) about.push('lit'); if (L.bridge) about.push('on a bridge'); if (L.tunnel) about.push('in a tunnel');
   if (Math.abs(L.grade) >= 4) about.push(`${Math.abs(L.grade)}% grade`);
   lines.push(about.join(', ') + '.');
-  let basis: Basis = 'representative';
+  let basis: Basis = 'representative', unchecked = false;
   for (const mode of ['walk', 'ride'] as Mode[]) {
     const w = mode === 'walk' ? L.walkWeek : L.rideWeek; if (!(mode === 'walk' ? L.walk : L.ride) || !w || !w.volume) continue;
     const q = flows[mode], src = movement?.sources[w.source] ?? null, at = `on ${DAY_WORDS[day]} at ${when}`;
@@ -393,12 +413,27 @@ export function describeLink(L: PLink, flows: Record<Mode, number>, movement: Mo
       const [a, b] = range(q), fit = movement?.fit[mode] as Fit | undefined, share = fit && 'sites' in fit && fit.sites ? ` At counted streets the model comes within a factor of two at ${fit.withinTwo} of ${fit.sites}.` : '';
       lines.push(`Between ${fmt(a)} and ${fmt(b)} people an hour ${MODE_WORDS[mode]} ${at}: the model, corrected to ${src?.name ?? 'a count'} nearby.${share}`);
     } else if (w.basis === 'estimated') {
-      const [a, b] = range(q), word = cap(wordFor(q, mode));
+      const [a, b] = range(q), word = cap(wordFor(q, mode)), daily = perDay(w.volume);
       lines.push(NUMBERS_EVERYWHERE ? `${word} ${MODE_WORDS[mode]} at this hour: between ${fmt(a)} and ${fmt(b)} an hour, estimated by the model; no count has checked it.` : `${word} ${MODE_WORDS[mode]} at this hour. Estimated by the model; no count has checked it.`);
+      more.push(`The model's figure ${MODE_WORDS[mode]}: between ${fmt(a)} and ${fmt(b)} people an hour ${at}, and about ${fmt(daily)} on an average weekday.`);
+      if (!unchecked) more.push(`It rests on the homes, jobs, shops and stations within reach, and on how the network leads people past this ${title.toLowerCase()}${src?.name ? ` (${src.name})` : ''}.`);
+      more.push(fitWords(movement?.fit[mode], daily, mode)); unchecked = true;
     } else lines.push(`No model has run here yet: the people ${MODE_WORDS[mode]} follow a default for a ${title.toLowerCase()}, not a number for this one.`);
+    // decision 5: a riding class's share on scooters, and how it is known
+    const k = movement?.classes?.[w.class] ?? null;
+    if (mode === 'ride' && SCOOTERS && k?.mode === 'ride' && k.scooter) lines.push(`${cap(pct(k.scooter))} of the riders here are on scooters${k.scooterBasis ? `, ${SCOOTER_WORDS[k.scooterBasis]}` : ''}.`);
   }
+  if (unchecked) more.push('No count has checked this one.');
+  for (const c of crowds) lines.push(`A crowd is drawn here now: ${c}. The crowd is simulated, not counted.`);
   if (lines.length === 1) lines.push('Nobody is drawn here.');
-  return { title, lines, basis };
+  return { title, lines, basis, more };
+}
+/** The model's record at counted streets in a link's band of volume (`daily`, people an average weekday), from movement.json's `fit`. */
+function fitWords(f: Fit | Record<string, never> | undefined, daily: number, mode: Mode): string {
+  if (!f || !('sites' in f) || !f.sites) return `The model has not yet been tested against counted streets for people ${MODE_WORDS[mode]}.`;
+  const b = [...(f.bands ?? [])].sort((x, y) => x.under - y.under).find((x) => daily < x.under);
+  if (b && b.sites) return `At ${b.sites} counted ${b.sites === 1 ? 'street' : 'streets'} carrying under ${fmt(b.under)} people a day, kept out of its fit, the model came within a factor of two of the count at ${b.withinTwo}.`;
+  return `At ${f.sites} counted streets kept out of its fit, the model came within a factor of two of the count at ${f.withinTwo}, none of them in this one's band of volume.`;
 }
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 const wordFor = (q: number, mode: Mode) => word(q, mode);

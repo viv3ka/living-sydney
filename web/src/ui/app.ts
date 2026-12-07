@@ -93,12 +93,17 @@ export class App {
   private place(s: Extract<Sel, { t: 'building' | 'place' }>): (Node | null)[] { const b = s.t === 'building'; return [h('p', { class: 'kick' }, b ? (this.hoodAt(s.x, s.z) ?? 'Building') : s.kind), h('h2', {}, s.name || 'Building'), b ? h('dl', {}, ...([this.row('Height', fHeight(s.top - s.base)), this.row('Ground', `${fHeight(s.base)} above sea level`)].filter(Boolean) as Node[])) : null, b && CITY.buildingCredits?.official && this.hoodAt(s.x, s.z) ? h('p', { class: 'prov soft' }, CITY.buildingCredits.official) : b && CITY.buildingCredits ? h('p', { class: 'prov soft' }, CITY.buildingCredits.other) : null]; }
   /** A tree says what it is and how that is known, from its tile and the baked city's trees.json (species.ts): no request. */
   /** a link of people on foot or riding: its words come from the people module (engine/people.ts), loaded where a city has p tiles */
-  linkPanel: ((key: string, i: number) => { title: string; lines: string[]; basis: string } | null) | null = null;
+  linkPanel: ((key: string, i: number) => { title: string; lines: string[]; basis: string; more?: string[] } | null) | null = null;
+  /** the link whose "How this is known" is unfolded (decision 11) */
+  private linkOpen: string | null = null;
   /** a line under a layer's name, by id: the people module's word on how many a far mark stands for (decision 3) */
   layerHints: Record<string, string> = {};
   private link(s: Extract<Sel, { t: 'link' }>): (Node | null)[] {
     const d = this.linkPanel?.(s.key, s.i); if (!d) return [h('p', { class: 'gone' }, 'No longer drawn.')];
+    const id = `${s.key}:${s.i}`, open = this.linkOpen === id, more = d.more ?? [];
     return [h('p', { class: 'kick' }, this.hoodAt(s.x, s.z) ?? 'Path'), h('h2', {}, d.title), ...d.lines.map((l) => h('p', { class: 'detail' }, l)),
+      more.length ? h('div', { class: 'acts' }, h('button', { 'aria-expanded': String(open), onclick: () => { this.linkOpen = open ? null : id; this.refreshPanel(true); } }, open ? 'Less' : 'How this is known')) : null,
+      ...(open ? more.map((l) => h('p', { class: 'detail' }, l)) : []),
       h('p', { class: 'prov soft' }, h('b', {}, BASIS.simulated), ' · the people drawn are simulated', ` · ${d.basis === 'tied' ? 'estimated, tied to a count' : d.basis}`)];
   }
   private tree(s: Extract<Sel, { t: 'tree' }>): (Node | null)[] {

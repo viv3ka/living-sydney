@@ -65,15 +65,35 @@ w('movement.valid.json', {
   'asof': '2026-12', 'volume': {'per': 14},
   'sources': [None, {'id': 'model', 'kind': 'model', 'name': 'The model'},
               {'id': 'com-pedestrian-hourly', 'kind': 'count', 'name': 'City of Melbourne', 'asof': '2026', 'licence': 'CC BY 4.0'}],
-  'classes': [None, cls, {**cls, 'key': 'ride-centre-weekday', 'mode': 'ride', 'weather': 'commute', 'scooter': 0.12}],
+  'classes': [None, cls, {**cls, 'key': 'ride-centre-weekday', 'mode': 'ride', 'weather': 'commute', 'scooter': 0.12, 'scooterBasis': 'observed'}],
   'fit': {'walk': {'sites': 40, 'withinTwo': 31, 'withinThree': 37, 'bands': [{'under': 100, 'sites': 12, 'withinTwo': 7}], 'how': 'held out one site in five'},
           'ride': {}}})
 w('movement.invalid.json', {
   'asof': '2026-12', 'volume': {'per': 10},
   'sources': [{'id': 'model', 'kind': 'model', 'name': 'The model'}],
   'classes': [None, {**cls, 'weekday': [v * 2 for v in day], 'tidal': [2] + tidal[1:], 'daylight': 1.5, 'weather': 'shopping', 'scooter': 0.3},
-              {**cls, 'mode': 'run'}, {**cls, 'key': 'ride-centre-weekday', 'mode': 'ride', 'scooter': 1.5}],
+              {**cls, 'mode': 'run'}, {**cls, 'key': 'ride-centre-weekday', 'mode': 'ride', 'scooter': 1.5, 'scooterBasis': 'observed'}],
   'fit': {'walk': {'sites': 40, 'withinTwo': 38, 'withinThree': 37, 'bands': [], 'how': 'held out one site in five'}, 'ride': {}}})
+
+# What a class may carry since Viveka's answers of 7 December 2026 (workstream R): `children`, a walking class's share of children
+# at each hour of a school day (answer 4), and `scooterBasis` beside a riding class's `scooter` share (answer 5).
+kids = [0]*8 + [0.35, 0.1] + [0]*5 + [0.3, 0.12] + [0]*7
+w('movement.optional.valid.json', {
+  'asof': '2026-12', 'volume': {'per': 14}, 'sources': [None, {'id': 'model', 'kind': 'model', 'name': 'The model'}],
+  'classes': [None, {**cls, 'key': 'walk-school', 'children': kids},
+              {**cls, 'key': 'ride-lane-counted', 'mode': 'ride', 'weather': 'commute', 'scooter': 0.04, 'scooterBasis': 'observed'},
+              {**cls, 'key': 'ride-path-survey', 'mode': 'ride', 'weather': 'commute', 'scooter': 0.07, 'scooterBasis': 'estimated'},
+              {**cls, 'key': 'ride-street-guess', 'mode': 'ride', 'weather': 'commute', 'scooter': 0.038, 'scooterBasis': 'representative'}],
+  'fit': {'walk': {}, 'ride': {}}})
+w('movement.optional.invalid.json', {
+  'asof': '2026-12', 'volume': {'per': 14}, 'sources': [None, {'id': 'model', 'kind': 'model', 'name': 'The model'}],
+  'classes': [None, {**cls, 'key': 'walk-school', 'children': kids[:23]},
+              {**cls, 'key': 'walk-school-2', 'children': [1.2] + kids[1:]},
+              {**cls, 'key': 'ride-children', 'mode': 'ride', 'weather': 'commute', 'children': kids},
+              {**cls, 'key': 'ride-no-basis', 'mode': 'ride', 'weather': 'commute', 'scooter': 0.04},
+              {**cls, 'key': 'ride-basis-guessed', 'mode': 'ride', 'weather': 'commute', 'scooter': 0.04, 'scooterBasis': 'guess'},
+              {**cls, 'key': 'ride-basis-alone', 'mode': 'ride', 'weather': 'commute', 'scooterBasis': 'observed'}],
+  'fit': {'walk': {}, 'ride': {}}})
 
 b = lambda n, v=0: base64.b64encode(bytes([v] * n)).decode()
 w('reading.valid.json', {

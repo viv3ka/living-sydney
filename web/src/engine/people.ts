@@ -277,6 +277,19 @@ export class People {
       for (const st of mine) { const n = (pu.n / links) * st.share, span = Math.max(PULSE_SPAN, (n * st.gap) / (0.85 * st.speed)); p.dyn.set([t0, (n * st.gap) / (span * st.speed), span], st.i * 8 + 4); }
     }
   }
+  /** The words of each crowd drawn on link i of a tile now: a pulse whose people are on the link at this moment (decision 6: the
+   *  panel says the crowd is simulated; the pulse's own `why` says from what). */
+  crowdsOn(key: string, i: number, at = this.at ?? this.now()): string[] {
+    const t = this.tiles.get(key), R = this.reading?.pulses, S = this.stations, out: string[] = []; if (!t || !R?.length || !S) return out;
+    for (const pu of R) {
+      const nodes = S.get(pu.station); if (!nodes) continue; const t0 = (pu.t > 1e11 ? pu.t : pu.t * 1000) + PULSE_DELAY * 1000;
+      for (const st of this.leaving(t, nodes)) {
+        if (st.link !== i) continue; const span = Math.max(PULSE_SPAN, t.plan.dyn[st.i * 8 + 6] || 0), len = t.plan.data[st.i * 8 + 4];
+        if (at >= t0 && at <= t0 + (span + len / st.speed) * 1000) { out.push(pu.why); break; }
+      }
+    }
+    return out;
+  }
   /** A tile's walking streams that start at one of these station nodes. */
   private leaving(t: Tile, nodes: Set<number>): Stream[] {
     const out: Stream[] = [], d = t.tile.s.d, e = t.tile.s.e;
@@ -411,7 +424,7 @@ export { GROUPS, density };
 export const LAYER_HINT = GROUP ? `Far off, a mark stands for ${GROUPS[1]} people; farther, for ${GROUPS[2]}.` : '';
 
 /** The panel's words for link `i` of tile `key` now (app.ts shows them). */
-export function linkWords(p: People, key: string, i: number, when: string): { title: string; lines: string[]; basis: string } | null {
+export function linkWords(p: People, key: string, i: number, when: string): { title: string; lines: string[]; basis: string; more: string[] } | null {
   const t = p.tileOf(key); if (!t || i >= t.tile.count) return null; const m = p.moment(), f = p.flowOf(t, i, m);
-  return describeLink(t.tile.link(i), f, p.movement, m.day, when);
+  return describeLink(t.tile.link(i), f, p.movement, m.day, when, p.crowdsOn(key, i));
 }

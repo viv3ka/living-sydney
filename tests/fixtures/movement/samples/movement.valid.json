@@ -247,7 +247,8 @@
    ],
    "daylight": 0.0,
    "weather": "commute",
-   "scooter": 0.12
+   "scooter": 0.12,
+   "scooterBasis": "observed"
   }
  ],
  "fit": {
