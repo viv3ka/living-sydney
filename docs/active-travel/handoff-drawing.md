@@ -40,18 +40,19 @@ is on N's full bake, and so is the cost ("After wave 1", at the end).
   people, then for 16, and the drawer says so under both layers: "Far off, a mark stands for 4 people; farther, for 16."
   (decision 3). People take the street lamps' light at night and cast shadows by day.
 - **A click** on a link or on anyone on it selects the link, never a person (`People.pick`). The panel says what is known
-  of its flow, in its basis's words, and that the people drawn are simulated:
+  of its flow, in its basis's words, and its foot reads "Simulated · <the basis>":
   - observed: the count;
   - tied: a range, with how well the model fits the count;
-  - estimated: busy, steady or quiet, and no number (decision 11), with "How this is known", which unfolds (below);
-  - representative: that the link follows a default.
+  - estimated: busy, steady or quiet, and no number (decision 11): "Busy riding at this hour. Estimated by the model.",
+    with "How this is known", which unfolds (below);
+  - representative: "Not yet modelled: the people on foot follow a default for a footpath."
 
   On a riding link whose class carries a `scooter` share, a line says it and how it is known: "About 4% of the riders
-  here are on scooters, as the city's own counters count them on links of this kind" (observed), "a share from the
-  travel survey, not counted here" (estimated), or "a guess, borrowed from another city's counts; nothing counts scooters
-  here" (representative). Where a crowd from a station is drawn on the link now: "A crowd is drawn here now: <the
-  pulse's why>. The crowd is simulated, not counted." `describeLink` in `people-plan.ts` writes these, and tests hold
-  them.
+  here are on scooters, counted by the city on links of this kind" (observed), "from the travel survey" (estimated), or
+  "a guess from another city's counts" (representative). Where a crowd from a station is drawn on the link now: "A
+  crowd here now: <the pulse's why>." `describeLink` in `people-plan.ts` writes these, and tests hold them. These are
+  the words since Viveka's verdict of 8 December (4c86fa5, under "After wave 1"): each says a thing once, with no
+  disclaimer after it.
 - **The flow layer** colours every link by its people an hour now, on a log scale from 1 to 10,000, in one blue. The blue
   runs light to dark over the day's pale ground and dark to light over the night's (the dataviz skill's sequential ramp;
   the stops are in `people.ts`). Ribbons are at least 2.4 px wide. It is built for a tile the first time the layer is
@@ -391,19 +392,20 @@ so a later change of mind is one edit. The test "keep each of Viveka's open deci
 - **5, scooters in both cities.** A riding class's `scooter` share comes with `scooterBasis`, and the panel says which
   (words under "What a visitor sees"), on a tap on the link or on a rider on it, since a tap on anyone selects their link.
 - **6, crowds.** A crowd off a train is the pulse L sends; the page draws it on the links leaving the station's nodes
-  and, while it is on a link, the panel adds the pulse's `why` and "The crowd is simulated, not counted." The contract
-  has no pulse for an event, so the page can only say what a pulse's `why` says (see "For L").
+  and, while it is on a link, the panel adds "A crowd here now: <the pulse's why>." Since her verdict of 8 December
+  the line carries no disclaimer, so the `why` must say what the crowd is. The contract has no pulse for an event, so
+  the page can only say what a pulse's `why` says (see "For L").
 - **11, a word and no number where nothing is counted.** An estimated link says busy, steady or quiet. "How this is
-  known" unfolds four things, as she asked:
-  1. the model's figure with its range: "between 810 and 1,600 people an hour on a weekday at 8:15 am, and about 8,200
-     on an average weekday" (the hour's range a factor of √2 each side; the day to two significant places);
+  known" unfolds three things. She asked for four; the fourth, "No count has checked this one.", went by her verdict of
+  8 December:
+  1. the model's figure with its range: "The model gives 780 to 1,600 people an hour riding on a weekday at 8:15 am,
+     and about 8,200 across an average weekday." (the hour's range a factor of √2 each side; the day to two significant
+     places);
   2. what it rests on: "the homes, jobs, shops and stations within reach, and how the network leads people past this
      cycleway (<source's name>)";
-  3. the model's record at counted streets in that band of volume, from `movement.json`'s `fit`: "At 7 counted streets
-     carrying between 500 and 100,000 people a day, kept out of its fit, the model came within a factor of two of the
-     count at 5." With no `fit` for the mode: "The model has not yet been tested against counted streets for people
-     riding.";
-  4. "No count has checked this one."
+  3. the model's record at counted streets in that band of volume, from `movement.json`'s `fit`: "At 5 of 7 counted
+     streets carrying 500 to 100,000 people a day, kept out of its fit, the model came within a factor of two." With no
+     `fit` for the mode: "The model is not yet tested against counts of people riding."
 
   The unfolding is a button in the panel (`aria-expanded`), "How this is known" and "Less", shown only where there is
   something to unfold. A representative link has no figure to unfold, and says that it follows a default. The panel's
@@ -439,10 +441,11 @@ so a later change of mind is one edit. The test "keep each of Viveka's open deci
   - The page shares a pulse's people equally between the links that leave the station's nodes, and between the streams
     on each.
   - It spreads a crowd over more than 90 s when 90 s cannot hold it at 0.85 a place.
-  - **The panel quotes a pulse's `why`** while its crowd is on a link: "A crowd is drawn here now: <why>. The crowd is
-    simulated, not counted." So word `why` for a visitor ("a train from Frankston, fuller than usual"). The contract has
-    no pulse for an event; if L sends one at a station for a game or a concert, its `why` should name the fixture and
-    that the size comes from the ground's capacity (decision 6).
+  - **The panel quotes a pulse's `why`** while its crowd is on a link: "A crowd here now: <why>." No disclaimer
+    follows it (her rules for the site's words), so word `why` for a visitor and let it say what the crowd is ("a train
+    from Frankston, fuller than usual"). The contract has no pulse for an event; if L sends one at a station for a game
+    or a concert, its `why` should name the fixture and say it is simulated from the ground's capacity (decision 6), in
+    those few words.
 - **S (stations).** As for N: the page needs only each station's id and its nodes, small, in a file of its own.
 - **A (groundwork).** A's note asked the drawing workstream to fill `where` on the three layers. I took `where: []` out
   and offer the layers from `meta.json` instead (`people-layers.ts`): a city gains people when its bake writes `p` tiles,
@@ -465,16 +468,20 @@ so a later change of mind is one edit. The test "keep each of Viveka's open deci
 
 The orchestrating session merged R into the plan branch (0497710) and set three short things under "After wave 1" in the
 plan, with a question. I brought this branch up to the plan branch first (b9c26e4, a fast-forward) and read "Amendments
-from wave 1". Nothing is pushed, merged or deployed.
+from wave 1". Later the same night the plan branch took Viveka's verdict on the panels' words; I merged it again
+(378c784, in f4050b5) before touching the words, and read "The site's words" under the amendments. Nothing is pushed,
+merged or deployed.
 
 | Commit | What |
 |---|---|
 | 0930035 | the Sources panel reads a source's `note`, folded and unfolded; the server's stand-in for it gone |
 | c867ac5 | Fitzroy's sheet on N's full bake of Melbourne; no one drawn on a link in a tunnel |
-| (this section's commit) | the cost on the full bake, and this section |
+| 2f1e389 | the cost on the full bake, and this section |
+| f4050b5 | the plan branch merged again (378c784): her words for the panels (4c86fa5) and for a counter's standing (7e2a38a) |
+| (this commit) | the panel's lines quoted as they now read, here and in the sheets' note |
 
 `npm test` gives 355 passed and 68 skipped (`people.test.ts` now 30, `sources-note.test.ts` 5); with `CITY=melbourne`,
-402 passed and 42 skipped. The typecheck is clean.
+402 passed and 42 skipped. The typecheck is clean. The same after the second merge (f4050b5).
 
 ### The Sources panel and a source's note
 
@@ -484,7 +491,9 @@ from wave 1". Nothing is pushed, merged or deployed.
   after the failing ones and before ok, and the panel's first line counts it: "37 live (1 with data impaired or
   missing), 0 failing, …".
 - **Unfolded**, Status gives the state, any error, then the note: "ok. Impaired since 2 pm on 18 November: the hour from
-  10 pm held 9% of the usual count, too little to be true. Each line shows …". A source that fails while a note stands
+  10 pm held 9% of the usual count. Each line shows its usual for the hour until three hours running reach 40% of it."
+  (Q's words as reworded under her rules in 7e2a38a; when I ran it they still ended "too little to be true. Each line
+  shows …"). A source that fails while a note stands
   reads "stale: fetch failed. Impaired since …", since the runtime keeps the last note.
 - `healthWords` in `web/src/ui/sources.ts` (new) writes both; `app.ts` and `style.css` gain a few words each.
 - **Q's stand-in is gone.** `sourceHealth` in `server/src/main.ts`, which put the note in `error` for a page that did not
@@ -499,6 +508,24 @@ from wave 1". Nothing is pushed, merged or deployed.
 - **Not mine to change**: Q's hand-over (`handoff-quality.md`, its lines on `sourceHealth` and "ok: Impaired since …")
   and the plan's line under the quality work still describe the stand-in and its wording. The panel now reads
   "ok. Impaired since …", with a full stop where the stand-in had a colon.
+
+### The panel's words, by her verdict of 8 December
+
+Viveka's verdict on the sheets' panels changed their words (4c86fa5, by another session, merged into the plan branch
+in 48f92a0 with 0930035 and c867ac5). Her rules, under "The site's words" in the plan, bind every string a visitor
+reads: a thing is said once, with no disclaimer after it; no "no X has Y" and no "nothing does X"; no needless "own";
+"Simulated" alone at the panel's foot. So the estimate's line ends at "Estimated by the model."; "How this is known"
+unfolds three things, not four, without "No count has checked this one."; the scooters' lines lose "not counted here"
+and "nothing counts scooters here"; a default reads "Not yet modelled: …"; a crowd reads "A crowd here now: <why>.",
+so the pulse's `why` must say what the crowd is. I have quoted the lines as they now read under "What a visitor sees",
+"Her answers, as built" and "For L", and in the sample's note in `sheets/index.html`. The sample panels on the sheets
+were shot before the verdict and still show the old words; the next sheets will be made from the new ones.
+
+My other strings a visitor reads hold to the rules as they stand: the Sources panel's "impaired" or "missing", its
+"ok. <note>" and its "37 live (1 with data impaired or missing), …"; the drawer's "Far off, a mark stands for 4
+people; farther, for 16."; the layers' names; "Nobody is drawn here." and "No longer drawn.". Q's note for the City of
+Melbourne's count lines, which the Sources panel shows, was reworded under the rules in 7e2a38a; the panel shows it as
+it comes.
 
 ### Fitzroy on N's full bake
 
