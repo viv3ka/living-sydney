@@ -1,0 +1,39 @@
+/** Checks files of people on foot and on wheels against the contract (docs/ACTIVE_TRAVEL_PLAN.md; shared/movement/validate.ts):
+ *    npx tsx tools/movement/validate.ts shared/movement/melbourne/counts.json
+ *    npx tsx tools/movement/validate.ts --kind reading reading.json
+ *    npx tsx tools/movement/validate.ts --city sydney some/where/stations.json
+ *  The kind comes from the file's name (counts, stations, movement, parameters) unless --kind gives it. Sites and stations are
+ *  also placed inside the city's bounds when the city is known: from --city, or from a path under shared/movement/<id>/.
+ *  Prints what is wrong, one line each, and exits 1 if anything is. */
+import { existsSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import type { Box } from '../../shared/city.ts';
+import { KINDS, kindOf, validate, type Kind } from '../../shared/movement/validate.ts';
+
+const args = process.argv.slice(2), files: string[] = [];
+let kind: Kind | null = null, city: string | null = null;
+for (let i = 0; i < args.length; i++) {
+  if (args[i] === '--kind') kind = args[++i] as Kind;
+  else if (args[i] === '--city') city = args[++i];
+  else files.push(args[i]);
+}
+if (!files.length || (kind && !KINDS.includes(kind))) { console.error(`usage: npx tsx tools/movement/validate.ts [--kind ${KINDS.join('|')}] [--city <id>] <file>…`); process.exit(2); }
+
+const bounds = (id: string | null): Box | undefined => {
+  if (!id) return undefined;
+  const f = fileURLToPath(new URL(`../../shared/cities/${id}.json`, import.meta.url));
+  if (!existsSync(f)) { console.error(`no city ${id} in shared/cities`); process.exit(2); }
+  return (JSON.parse(readFileSync(f, 'utf8')) as { bounds: Box }).bounds;
+};
+
+let failed = false;
+for (const file of files) {
+  const k = kind ?? kindOf(file);
+  if (!k) { console.error(`${file}: cannot tell its kind from its name; pass --kind ${KINDS.join('|')}`); failed = true; continue; }
+  let x: unknown;
+  try { x = JSON.parse(readFileSync(file, 'utf8')); } catch (e) { console.error(`${file}: ${(e as Error).message}`); failed = true; continue; }
+  const problems = validate(k, x, bounds(city ?? file.match(/shared\/movement\/([a-z-]+)\//)?.[1] ?? null));
+  if (problems.length) { failed = true; for (const p of problems) console.log(`${file}: ${p}`); }
+  else console.log(`${file}: a good ${k} file`);
+}
+process.exit(failed ? 1 : 0);

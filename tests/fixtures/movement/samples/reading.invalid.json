@@ -1,0 +1,33 @@
+{
+ "t": 1796000000000,
+ "day": "tuesday",
+ "school": "yes",
+ "sun": [
+  19.9,
+  6.1
+ ],
+ "walk": {
+  "commute": -1,
+  "shopping": 0.8
+ },
+ "ride": {},
+ "field": {
+  "walk": {
+   "x0": -2000,
+   "z0": -1500,
+   "cell": 250,
+   "w": 4,
+   "h": 3,
+   "ratio": "gICAgICAgICAgIA=",
+   "trust": "not base64!",
+   "from": "AwMDAwMDAwMDAwMD"
+  }
+ },
+ "pulses": [
+  {
+   "station": "2000",
+   "t": 1796000000000,
+   "n": 420
+  }
+ ]
+}

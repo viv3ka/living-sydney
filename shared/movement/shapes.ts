@@ -1,0 +1,206 @@
+/** The shapes of the files and the reading that people on foot and on wheels pass between workstreams
+ *  (docs/ACTIVE_TRAVEL_PLAN.md, "The contract"). shared/movement/validate.ts checks a file against them;
+ *  `npx tsx tools/movement/validate.ts <file>` runs it from the shell.
+ *
+ *  counts.json    C   shared/movement/<id>/counts.json: what the model is fitted to and what the field compares the present with
+ *  stations.json  S   shared/movement/<id>/stations.json: stations, stops and wharves as sources of people, and the usual fullness
+ *  movement.json  M   in the baked city beside trees.json, named in meta.json: the classes and sources the p tiles' weeks index
+ *  movement       L   the env reading the server sends and the page reads as it reads the weather
+ *
+ *  A day's 24 values run from midnight, in the city's own time. An hour nobody counted is null, never zero. */
+
+/** 24 values from midnight. */
+export type Hours<T = number> = T[];
+export type Mode = 'walk' | 'ride';
+export type WeatherRow = 'commute' | 'utility' | 'recreation';
+
+// ---- counts.json (C) -------------------------------------------------------------------------------------------------------
+
+export interface CountSource {
+  /** the registry id, `com-pedestrian-hourly` */
+  id: string;
+  name: string;
+  /** how it counts: `automatic` (a counter), `manual` (a survey) or another word C names */
+  method: string;
+  licence: string;
+}
+
+export interface CountSite {
+  /** the source's own id for the site, `<source id>:<native id>`, so a live counter's entity finds its usual */
+  id: string;
+  /** an index into `sources` */
+  src: number;
+  mode: Mode;
+  name: string;
+  lat: number;
+  lon: number;
+  /** the first and last month behind the means, `YYYY-MM` */
+  period: [string, string];
+  /** mean people an hour, or null for an hour nobody counted */
+  weekday: Hours<number | null>;
+  saturday: Hours<number | null>;
+  sunday: Hours<number | null>;
+  /** how many days of each kind lie behind the means: weekday, Saturday, Sunday */
+  days: [number, number, number];
+  /** the two directions counted, the first being `forward`'s; null where the site does not count by direction */
+  dirs: [string, string] | null;
+  /** the share heading the first way in each hour, or null */
+  forward: Hours<number | null>;
+}
+
+export interface CountsFile { sources: CountSource[]; sites: CountSite[] }
+
+// ---- stations.json (S) -----------------------------------------------------------------------------------------------------
+// The plan names what the file holds and gives no example, so this shape is groundwork's proposal: S builds to it, and a
+// change goes through the orchestrating session.
+
+/** The occupancy categories the GTFS-realtime feeds report (server/src/adapters/transit/_tfnsw.ts and _ptv.ts, OCCUPANCY). */
+export const OCCUPANCY = ['EMPTY', 'MANY_SEATS_AVAILABLE', 'FEW_SEATS_AVAILABLE', 'STANDING_ROOM_ONLY', 'CRUSHED_STANDING_ROOM_ONLY', 'FULL', 'NOT_ACCEPTING_PASSENGERS'] as const;
+export type Occupancy = (typeof OCCUPANCY)[number];
+
+/** Where a number comes from: the provider's count, the provider's model (Victoria's train counts), or this project's
+ *  spreading of a total over hours or stops. Every number in stations.json says which. */
+export type StationBasis = 'count' | 'model' | 'spread';
+
+export interface StationSource { id: string; name: string; licence: string; asof: string }
+
+/** One profile of a station: people by hour of each kind of day, with its source and basis. */
+export interface StationProfile {
+  weekday: Hours<number | null>;
+  saturday: Hours<number | null>;
+  sunday: Hours<number | null>;
+  /** an index into `sources` */
+  src: number;
+  basis: StationBasis;
+}
+
+export interface Station {
+  /** stable across rebuilds: the feeds' parent stop id where there is one */
+  id: string;
+  kind: 'station' | 'stop' | 'wharf';
+  name: string;
+  /** the vehicle kinds that serve it, as the feeds' entities name them (shared/model.ts EntityKind): suburban, metro, tram, bus, ferry… */
+  modes: string[];
+  /** the ids and names each vehicle feed uses for it, by adapter id */
+  feeds: { adapter: string; ids: string[]; names: string[] }[];
+  lat: number;
+  lon: number;
+  /** the node keys of the p tiles' network that people leave it by (its entrances, or the platform where none is mapped) */
+  nodes: number[];
+  /** people leaving vehicles there, by hour */
+  alight: StationProfile;
+  /** people boarding there, by hour, where a source gives it */
+  board?: StationProfile;
+  /** what one service usually sets down there, by hour */
+  perService: StationProfile;
+}
+
+/** For one line: in each hour of each kind of day, the share of its vehicles in each of OCCUPANCY's categories (null where
+ *  nothing reported). */
+export interface LineFullness {
+  /** the line as the vehicle feed names it (an entity's props.route) */
+  line: string;
+  /** the vehicle kind, as the feed's entities name it */
+  mode: string;
+  weekday: Hours<number[] | null>;
+  saturday: Hours<number[] | null>;
+  sunday: Hours<number[] | null>;
+  /** reports behind the shares */
+  reports: number;
+  src: number;
+}
+
+export interface Fullness {
+  categories: readonly Occupancy[];
+  /** what each category means in people, for each kind of vehicle: [fewest, most], from the provider's own definition and never a
+   *  guess (null where the provider gives none) */
+  people: Record<string, { range: ([number | null, number | null] | null)[]; src: number }>;
+  lines: LineFullness[];
+}
+
+export interface StationsFile {
+  asof: string;
+  sources: StationSource[];
+  stations: Station[];
+  /** where a source gives one */
+  fullness?: Fullness;
+}
+
+// ---- movement.json (M) -----------------------------------------------------------------------------------------------------
+
+export interface MovementSource { id: string; kind: string; name: string; asof?: string; licence?: string }
+
+export interface MovementClass {
+  key: string;
+  mode: Mode;
+  /** shares of the day, each summing to one */
+  weekday: Hours;
+  saturday: Hours;
+  sunday: Hours;
+  /** the day's total against a weekday's */
+  level: { saturday: number; sunday: number };
+  /** how far the tide applies in each hour: 1 the morning peak, −1 the evening's, 0 midday */
+  tidal: Hours;
+  /** 0 to 1: how far the rhythm follows sunrise and sunset in place of the clock */
+  daylight: number;
+  /** the row of weather multipliers it takes (shared/movement/parameters.json) */
+  weather: WeatherRow;
+}
+
+/** The test on sites the fit was not shown. withinTwo and withinThree are read here as numbers of sites (so a share is
+ *  withinTwo / sites); groundwork's reading of the contract's example, which shows only zeros. */
+export interface Fit {
+  sites: number;
+  withinTwo: number;
+  withinThree: number;
+  bands: { under: number; sites: number; withinTwo: number }[];
+  how: string;
+}
+
+export interface MovementFile {
+  asof: string;
+  /** volume v means 2^(v/per) − 1 people a weekday: per is 14 */
+  volume: { per: number };
+  /** index 0 is null: a p tile's source bits 0 mean none; at most 64 (six bits) */
+  sources: (MovementSource | null)[];
+  /** index 0 is null: class 0 means none; at most 256 (a byte) */
+  classes: (MovementClass | null)[];
+  /** an empty object for a mode not yet fitted */
+  fit: { walk: Fit | Record<string, never>; ride: Fit | Record<string, never> };
+}
+
+// ---- the env reading `movement` (L) ----------------------------------------------------------------------------------------
+
+/** Multipliers by row for one mode now, and why; an empty object means every multiplier is one. */
+export type ModeNow = Partial<Record<WeatherRow, number>> & { why?: string };
+
+/** A coarse grid over the map. ratio, trust and from are base64 of w × h bytes, row by row from (x0, z0) in the map's frame
+ *  (metres east and south), cell metres a side. from: 0 nothing, 1 counters, 2 vehicles' fullness. How a byte of ratio or
+ *  trust maps to a number is not in the contract yet (see docs/active-travel/handoff-groundwork.md). */
+export interface Field { x0: number; z0: number; cell: number; w: number; h: number; ratio: string; trust: string; from: string }
+
+export interface Pulse {
+  /** a station's id in stations.json */
+  station: string;
+  t: number;
+  /** people, fullness included */
+  n: number;
+  /** the vehicle's fullness against its usual; absent where the feed gives none */
+  full?: number;
+  why: string;
+}
+
+export interface MovementReading {
+  t: number;
+  day: 'weekday' | 'saturday' | 'sunday' | 'holiday';
+  school: boolean;
+  /** sunrise and sunset, hours of the local day */
+  sun: [number, number];
+  walk: ModeNow;
+  ride: ModeNow;
+  field: Partial<Record<Mode, Field>>;
+  pulses: Pulse[];
+}
+
+/** What the page assumes with no reading at all: every multiplier one, no field, no pulses. */
+export const NO_READING: Omit<MovementReading, 't' | 'day' | 'school' | 'sun'> = { walk: {}, ride: {}, field: {}, pulses: [] };

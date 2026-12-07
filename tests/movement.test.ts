@@ -7,6 +7,9 @@ import { BASES, KEY_LIMIT, KINDS, people, readPTile, volumeCode, type PLink } fr
 import { checkParameters, isFallback, leaves, loadParameters, use } from '../shared/movement/parameters.ts';
 import { LAYERS } from '../web/src/live/layers.ts';
 import { CITY } from '../shared/city.ts';
+import { KINDS as FILE_KINDS, kindOf, validate } from '../shared/movement/validate.ts';
+import { NO_READING, OCCUPANCY } from '../shared/movement/shapes.ts';
+import { execFileSync } from 'node:child_process';
 
 // The fixture tile was written by the bake's own codec (tools/bake/ptile_fixture.py) from hand-made links; expected.json is
 // what tools/bake/ptile.py reads back from it, and tools/bake/tests/test_ptile.py checks the same file against the same tile.
@@ -74,4 +77,81 @@ describe('layers', () => {
   it('offer none of them while no city has p tiles', () => { for (const id of ['walking', 'riding', 'active-flow']) expect(LAYERS.map((l) => l.id)).not.toContain(id); });
   it.runIf(CITY.id === 'melbourne')('show Melbourne\'s pedestrian counters as walking and riding counters, delayed, as they were', () =>
     expect(LAYERS.find((l) => l.id === 'people')).toMatchObject({ name: 'Walking and riding counters', group: 'Streets', on: true, kinds: ['sensor'], note: 'delayed', sources: /^com-pedestrian/ }));
+});
+
+// The samples (tools/movement/make_samples.py) are invented for shape: one good and one bad of each file in the contract.
+describe('the validator', () => {
+  const S = new URL('samples/', F), read = (f: string) => JSON.parse(readFileSync(new URL(f, S), 'utf8'));
+  const melbourne = JSON.parse(readFileSync(new URL('../shared/cities/melbourne.json', import.meta.url), 'utf8')).bounds;
+  const kinds = ['counts', 'stations', 'movement', 'reading'] as const;
+  it("tells a file's kind from its name", () => {
+    expect(kinds.map((k) => kindOf(`a/b/${k}.valid.json`))).toEqual(kinds);
+    expect(kindOf('shared/movement/parameters.json')).toBe('parameters'); expect(kindOf('trees.json')).toBeNull(); expect(FILE_KINDS).toContain('reading');
+  });
+  it('passes every good sample, and parameters.json', () => {
+    for (const k of kinds) expect(validate(k, read(`${k}.valid.json`)), k).toEqual([]);
+    expect(validate('counts', read('counts.valid.json'), melbourne)).toEqual([]);
+    expect(validate('parameters', JSON.parse(readFileSync(new URL('../shared/movement/parameters.json', import.meta.url), 'utf8')))).toEqual([]);
+  });
+  it('finds what is wrong with the bad counts: a closed licence, a zero for an hour not counted, a site in the wrong city', () =>
+    expect(validate('counts', read('counts.invalid.json'), melbourne)).toEqual([
+      'sources[0].licence: "CC BY-NC 4.0" is not open enough for the geowiki: no NC, ND or all rights reserved',
+      "sites[0].id: pedestrian:4 does not begin with its source's id, com-pedestrian-hourly:",
+      'sites[0].mode: "run" is not one of walk, ride',
+      "sites[0]: -33.87, 151.21 is outside the city's bounds",
+      'sites[0].period: ["2026-11","2025-12"] is not two months YYYY-MM in order',
+      'sites[0].weekday[3]: -1 is not 0 or more',
+      'sites[0].saturday: 23 items, not 24',
+      'sites[0].forward: shares where dirs says the site does not count by direction',
+      'sites[1].src: 3 points at nothing: the list has 1',
+      'sites[1].weekday: every hour null though days says 10 were counted',
+      'sites[1].dirs: the same direction twice',
+      'sites: pedestrian:4 twice',
+    ]));
+  it('finds what is wrong with the bad stations, and their fullness', () =>
+    expect(validate('stations', read('stations.invalid.json'))).toEqual([
+      'stations[0].kind: "platform" is not one of station, stop, wharf',
+      'stations[0].modes: empty',
+      'stations[0].nodes[0]: 4294967295 is not 0 to 2147483647',
+      'stations[0].alight.basis: "guess" is not one of count, model, spread',
+      'stations[0].perService.src: 2 points at nothing: the list has 1',
+      "fullness.categories: not the feeds' 7 categories in their order",
+      'fullness.people.suburban.range[0]: fewest above most',
+      'fullness.lines[0].weekday[0]: sums to 1.1, not one',
+    ]));
+  it('finds what is wrong with the bad movement.json', () =>
+    expect(validate('movement', read('movement.invalid.json'))).toEqual([
+      "volume.per: 10, not 14: the p tile's volume byte is 2^(v/14) − 1",
+      'sources[0]: not null: source 0 means none',
+      'classes[1].weekday: sums to 2, not one',
+      'classes[1].tidal[0]: 2 is not -1 to 1',
+      'classes[1].daylight: 1.5 is not 0 to 1',
+      'classes[1].weather: "shopping" is not one of commute, utility, recreation',
+      'classes[2].mode: "run" is not one of walk, ride',
+      'classes: walk-centre-weekday twice',
+      'fit.walk.withinTwo: 38 is not 0 to 37',
+    ]));
+  it('finds what is wrong with the bad reading', () =>
+    expect(validate('reading', read('reading.invalid.json'))).toEqual([
+      'day: "tuesday" is not one of weekday, saturday, sunday, holiday',
+      'school: not true or false',
+      'sun: sunrise after sunset',
+      'walk.commute: -1 is not 0 or more',
+      'walk.shopping: "shopping" is not one of commute, utility, recreation',
+      'field.walk.ratio: 11 bytes for 4 × 3 cells',
+      'field.walk.trust: not base64',
+      'field.walk.from: a byte other than 0 nothing, 1 counters, 2 vehicles',
+      'pulses[0].why: not a word',
+    ]));
+  it('accepts no reading at all, as the page must', () => expect(validate('reading', { t: 0, day: 'weekday', school: false, sun: [6, 20], ...NO_READING })).toEqual([]));
+  it('uses the categories the vehicle feeds report', () => {
+    for (const f of ['_tfnsw.ts', '_ptv.ts']) expect(readFileSync(new URL(`../server/src/adapters/transit/${f}`, import.meta.url), 'utf8')).toContain(`export const OCCUPANCY = ${JSON.stringify(OCCUPANCY).replace(/"/g, "'").replace(/,/g, ', ')};`);
+  });
+  it('runs from the shell, exiting 1 on a bad file and 0 on good ones', () => {
+    const run = (...a: string[]) => { try { return { out: execFileSync('npx', ['tsx', 'tools/movement/validate.ts', ...a], { encoding: 'utf8' }), code: 0 }; } catch (e) { return { out: (e as { stdout: string }).stdout, code: (e as { status: number }).status }; } };
+    const dir = 'tests/fixtures/movement/samples/';
+    expect(run(...kinds.map((k) => `${dir}${k}.valid.json`))).toEqual({ out: kinds.map((k) => `${dir}${k}.valid.json: a good ${k} file\n`).join(''), code: 0 });
+    const bad = run('--city', 'melbourne', `${dir}stations.valid.json`);
+    expect(bad).toEqual({ out: `${dir}stations.valid.json: stations[0]: -33.88, 151.21 is outside the city's bounds\n`, code: 1 });
+  }, 30_000);
 });
