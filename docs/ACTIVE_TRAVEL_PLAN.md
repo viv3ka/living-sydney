@@ -296,6 +296,10 @@ positions, attributes and indices, and `tools/bake/compare_city.py` reads them s
   with each category's meaning in people from the provider's own definition, or null.
 - *Decay for school and visitor walks* is in no source the research opened. G fits both from VISTA's trip lengths by
   purpose and writes them into `parameters.json` with that source; until then they are null and nothing uses a guess.
+- *Counts by the day* (from workstream C, the same evening). Some counters publish a total for each day and no hours:
+  Transport for NSW's cycle counters of 2018 to 2021 are so. A site in `counts.json` may carry `daily`, the mean
+  people a day on a weekday, a Saturday and a Sunday with the days behind each, null where none. A site has hours or
+  a `daily` or both. The model takes level and rank from a daily site and never rhythm. The validator checks it.
 
 - Volume `v` means `2^(v/14) − 1` people passing in both directions on an average weekday of the year, in all weathers.
   Zero is none; 255 is about 300,000. One step is 5%.
