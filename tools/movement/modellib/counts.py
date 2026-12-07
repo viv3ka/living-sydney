@@ -12,9 +12,9 @@ What a site counts, on the network:
   Between Allen Street and Fig Street"): the count is taken here to cover both footpaths, so it is matched to the walking links
   that a short line across the street at that point crosses, crossings aside. Nothing the City publishes says whether a site
   counts one footpath or both; that is the model's reading, named in the hand-over;
-- a bicycle count at a junction (City of Sydney, Super Tuesday) counts riders through the junction: every riding link that ends
-  within 30 m of it, halved, since each rider passes two of them, and every riding link passing through it without ending
-  there, once;
+- a bicycle count at a junction (City of Sydney, Super Tuesday) counts riders through the junction: its arms, the riding
+  links that cross a ring of 30 m round it, each a half for every time it crosses (a rider crosses the ring twice, in and
+  out), so that however the network cuts the junction each rider is counted once (`arms`);
 - the State's riding counters count one path or road both ways, as a count line on a road does.
 
 A walking counter or count line takes every walking link along its side of the street within 8 m of its point, parallel to
@@ -158,10 +158,8 @@ def match(net, sites, grid, reach=40.0, graphs=None):
         s.dist = float(d[j])
         if s.dist > reach: continue
         if s.src in ('city-of-sydney-bicycle-counts', 'com-super-tuesday-bike-counts'):
-            # a junction: every riding link ending near it, each rider passing two
-            ends = np.minimum(np.hypot(net.nx[net.a[cand]] - p[0], net.ny[net.a[cand]] - p[1]), np.hypot(net.nx[net.b[cand]] - p[0], net.ny[net.b[cand]] - p[1]))
-            near = d <= JUNCTION_M
-            s.links = [(int(i), 0.5 if e <= JUNCTION_M else 1.0) for i, e in zip(cand[near], ends[near])] or [(int(cand[j]), 1.0)]
+            # a junction: its arms, the riding links that cross a ring round it, each rider crossing the ring twice
+            s.links = arms(net, cand[d <= RING_M], p) or [(int(cand[j]), 1.0)]
         elif (s.mode == 'ride' and s.on in ('road', 'cycle lane', 'bike lane', None)) or s.src == 'cos-walking-count-surveys':
             # across the carriageway: links parallel to the nearest, within the street's width, each crossed once
             par = np.abs((bear * bear[j]).sum(1)) > 0.9
@@ -183,7 +181,28 @@ def match(net, sites, grid, reach=40.0, graphs=None):
     return sections(net, sites, grid, on_route['ride'])
 
 
-JUNCTION_M = 30.0   # metres: a junction's riding links, those passing within this of its point
+RING_M = 30.0       # metres: a junction's arms are the riding links that cross a ring of this radius round its point
+
+
+def arms(net, links, p, R=RING_M):
+    """A junction's arms: each link whose line crosses the ring of radius R round p, weighing a half for each time it does,
+    since a rider through the junction crosses the ring twice, into it and out. However the network cuts the junction (its
+    ways meeting at one node, split short of it or beyond the ring, or one way running through without a node), each
+    rider is counted once. Returns [(link, weight)]."""
+    out = []
+    for i in links:
+        L = net.line(int(i)).astype(np.float64) - p
+        a, b = L[:-1], L[1:]; v = b - a
+        A = (v * v).sum(1); B = 2 * (a * v).sum(1); C = (a * a).sum(1) - R * R
+        disc = B * B - 4 * A * C; ok = (A > 0) & (disc > 0)
+        sq = np.sqrt(np.where(ok, disc, 0.0))
+        n = 0
+        for t in ((-B - sq) / np.where(ok, 2 * A, 1.0), (-B + sq) / np.where(ok, 2 * A, 1.0)):
+            n += int((ok & (t >= 0) & (t < 1)).sum())
+        if n: out.append((int(i), 0.5 * n))
+    return out
+
+
 SIDE_M = 8.0        # metres: a walking counter's links, those along its side of the street within this of its point
 SECTION_M = 30.0    # metres: count lines of one street this near one another, counted in one period, are one cross-section
 ACROSS_M = 15.0     # metres: the riding links across a street, parallel to it, within this of a line's point

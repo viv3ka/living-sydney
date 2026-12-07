@@ -373,6 +373,43 @@ class Correctors(unittest.TestCase):
         self.assertAlmostEqual(np.log(f[3]), 0.5 * np.exp(-100 / W.FADE_M) * np.log(2.0), places=4)
 
 
+class Junctions(unittest.TestCase):
+    def plus(self, cuts):
+        """A '+' junction at (0, 0): four arms of 100 m, each cut into links at the distances `cuts` from the centre (a cut of
+        None runs east to west through the centre as one link, without a node there)."""
+        pts, a, b = [np.zeros(2)], [], []
+        def node(x):
+            pts.append(np.asarray(x, float)); return len(pts) - 1
+        if cuts is None:
+            w, e = node((-100, 0)), node((100, 0)); a.append(w); b.append(e)
+            for v in ((0, 100), (0, -100)): a.append(0); b.append(node(v))
+        else:
+            for v in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                prev = 0
+                for c in list(cuts) + [100.0]:
+                    q = node(np.array(v) * c); a.append(prev); b.append(q); prev = q
+        P = np.array(pts); a = np.array(a); b = np.array(b); L = len(a)
+        d = np.zeros((L, 8), np.uint8); d[:, 0] = N.K['cycleway']; d[:, 1] = N.RIDE
+        return N.Net(dict(a=a, b=b, length=np.hypot(*(P[a] - P[b]).T).astype(np.float32), d=d, nkey=np.arange(len(P)), nx=P[:, 0], ny=P[:, 1],
+                          id=np.arange(L), tx=np.zeros(L, int), ty=np.zeros(L, int), idx=np.arange(L), mid=(P[a] + P[b]) / 2, vs=np.arange(0, 2 * L + 1, 2),
+                          vx=np.column_stack([P[a, 0], P[b, 0]]).ravel(), vy=np.column_stack([P[a, 1], P[b, 1]]).ravel(),
+                          ntype=np.zeros(len(P), np.uint8), version='t', box=None))
+
+    def test_a_junction_counts_each_rider_once(self):
+        """The review of 8 December: a junction's count was set against every riding link within 30 m of it, halved where
+        one ended there, so a junction whose ways the network cut short of it counted each rider four times, the short links
+        inside it with the arms. A junction's count is now set against its arms, the links that cross a ring round it, once
+        each: a rider through it crosses the ring twice. However the junction is cut, a hundred riders on each way through
+        it, east to west and north to south, are two hundred through it."""
+        from modellib import counts as Cn
+        for cuts in ([], [10.0], [40.0], [10.0, 20.0, 50.0], None):
+            net = self.plus(cuts)
+            links = Cn.arms(net, np.arange(len(net.a)), np.zeros(2))
+            flow = np.full(len(net.a), 100.0)
+            self.assertAlmostEqual(sum(w * flow[i] for i, w in links), 200.0, msg=str(cuts))
+            self.assertFalse(any(max(np.hypot(net.nx[net.a[i]], net.ny[net.a[i]]), np.hypot(net.nx[net.b[i]], net.ny[net.b[i]])) < Cn.RING_M for i, _ in links))   # nothing wholly inside
+
+
 class Parameters(unittest.TestCase):
     """--parameters writes the model's section and leaves every other line of parameters.json as it was."""
 
