@@ -188,8 +188,8 @@ class Series:
 
 
 def site(id, src, mode, name, lat, lon, first, last, wk, dirs=None, forward=None, **extra):
-    """One site in the contract's shape. `wk` is {kind: (24 means or None, days)}. `extra` carries the optional fields this
-    workstream proposes (`daily`, `weekend`, `note`), which the contract does not name and the validator does not read."""
+    """One site in the contract's shape. `wk` is {kind: (24 means or None, days)}. `extra` carries the contract's optional
+    fields (`daily`, `weekend` and `weekendDays`, `scooters`, `on`, `purpose`, `note`), left out where None."""
     s = {
         'id': id, 'src': src, 'mode': mode, 'name': name, 'lat': round(lat, 6), 'lon': round(lon, 6),
         'period': [month(first), month(last)],

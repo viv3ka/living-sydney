@@ -4,11 +4,12 @@
  *    npx tsx tools/movement/validate.ts --city sydney some/where/stations.json
  *  The kind comes from the file's name (counts, stations, movement, parameters) unless --kind gives it. Sites and stations are
  *  also placed inside the city's bounds when the city is known: from --city, or from a path under shared/movement/<id>/.
- *  Prints what is wrong, one line each, and exits 1 if anything is; a counts file over 1 MB is mentioned but not failed. */
+ *  Prints what is wrong, one line each, and exits 1 if anything is; a counts file over 1 MB, or a site whose daily means are far
+ *  from the sum of its hours, is mentioned but not failed. */
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Box } from '../../shared/city.ts';
-import { KINDS, kindOf, validate, type Kind } from '../../shared/movement/validate.ts';
+import { KINDS, countsWarnings, kindOf, validate, type Kind } from '../../shared/movement/validate.ts';
 
 const args = process.argv.slice(2), files: string[] = [];
 let kind: Kind | null = null, city: string | null = null;
@@ -37,5 +38,7 @@ for (const file of files) {
   else console.log(`${file}: a good ${k} file`);
   // the plan keeps a city's counts under about 1 MB, committed as they are; past that is worth a word, not a failure
   if (k === 'counts' && statSync(file).size > 1e6) console.log(`${file}: ${(statSync(file).size / 1e6).toFixed(1)} MB, past the plan's budget of about 1 MB a city`);
+  // a site's daily means far from the sum of its hours: worth a word, not a failure
+  if (k === 'counts') for (const w of countsWarnings(x)) console.log(`${file}: warning: ${w}`);
 }
 process.exit(failed ? 1 : 0);

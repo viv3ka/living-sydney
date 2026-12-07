@@ -3,7 +3,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { caseyCounters, caseyUsual, countLines, kindOfDay, lineKind, lineName, linePlaces, shareOfUsual, STREETS, tableUsual, weeksBefore } from '../server/src/adapters/roads/melbourne-counts.ts';
 import { layerOfEntity } from '../web/src/live/layers.ts';
 import { HERE } from '../server/src/core/adapter.ts';
-import { validateCounts } from '../shared/movement/validate.ts';
+import { countsWarnings, validateCounts } from '../shared/movement/validate.ts';
 import type { CountSite, CountsFile } from '../shared/movement/shapes.ts';
 import type { Entity } from '../shared/model.ts';
 
@@ -11,9 +11,9 @@ import type { Entity } from '../shared/model.ts';
  *  and the City of Casey's pedestrian counters (fixtures: real replies of 7 December 2026, tests/fixtures/melbourne/README.md). */
 const MEL = HERE.has('melbourne');
 const root = (p: string) => new URL(`../${p}`, import.meta.url);
-/** A site with the fields this workstream adds beside the contract's (on, scooter, daily, weekend ...). */
-type Site = CountSite & Record<string, any>;
+type Site = CountSite;
 const table = (city: string) => JSON.parse(readFileSync(root(`shared/movement/${city}/counts.json`), 'utf8')) as { sources: (CountsFile['sources'][number] & { asof: string })[]; sites: Site[] };
+const sample = (f: string) => JSON.parse(readFileSync(new URL(`./fixtures/movement/samples/${f}`, import.meta.url), 'utf8'));
 const bounds = (city: string) => JSON.parse(readFileSync(root(`shared/cities/${city}.json`), 'utf8')).bounds;
 const text = (f: string) => readFileSync(new URL(`./fixtures/melbourne/${f}`, import.meta.url), 'utf8');
 const fx = (f: string) => JSON.parse(text(f));
@@ -27,7 +27,7 @@ describe('the counts tables', () => {
     it(`${city}: says how old each source is`, () => { for (const s of t.sources) expect(s.asof, s.id).toMatch(/^\d{4}-\d\d$/); });
     it(`${city}: never writes a mean for a kind of day it counted on no day, and counts every site on some day`, () => {
       for (const s of t.sites) {
-        ['weekday', 'saturday', 'sunday'].forEach((k, i) => { if (!s.days[i]) expect((s as any)[k].every((v: unknown) => v === null), `${s.id} ${k}`).toBe(true); });
+        (['weekday', 'saturday', 'sunday'] as const).forEach((k, i) => { if (!s.days[i]) expect(s[k].every((v) => v === null), `${s.id} ${k}`).toBe(true); });
         expect(s.days.some(Boolean) || !!s.daily || !!s.weekendDays, s.id).toBe(true);
       }
     });
@@ -38,12 +38,22 @@ describe('the counts tables', () => {
         expect(lines.length).toBeGreaterThan(300);
         for (const s of lines) expect(s.period[1] <= '2026-11', s.id).toBe(true);
       });
-      it('keeps no walking site on a line drawn across a road or a cycle lane, and riding with its share on e-scooters', () => {
+      it('keeps no walking site on a line drawn across a road or a cycle lane, and every riding site with its e-scooters by hour', () => {
+        let riding = 0, scooters = 0;
         for (const s of t.sites.filter((x) => src(x) === 'com-transport-activity-counts')) {
           expect(s.id).toMatch(/^com-transport-activity-counts:\d+:(walk|ride)$/);
-          if (s.mode === 'walk') expect(['road', 'cycle lane']).not.toContain(s.on);
-          if (s.mode === 'ride' && s.scooter != null) expect(s.scooter).toBeGreaterThanOrEqual(0), expect(s.scooter).toBeLessThanOrEqual(1);
+          if (s.mode === 'walk') expect(['road', 'cycle lane']).not.toContain(s.on), expect(s.scooters).toBeUndefined();
+          if (s.mode !== 'ride') continue;
+          expect(s.scooters, s.id).toBeDefined();
+          (['weekday', 'saturday', 'sunday'] as const).forEach((k, i) => s.weekday.forEach((_, h) => {
+            const all = s[k][h], e = s.scooters![k][h];
+            expect(e === null, `${s.id} ${k} ${h}`).toBe(all === null);
+            if (e !== null && all !== null) { expect(e).toBeLessThanOrEqual(all + 0.01); riding += all * s.days[i]; scooters += e * s.days[i]; }
+          }));
         }
+        // the share across every line, as the hand-over gives it: a few percent, nowhere near none or all
+        expect(scooters / riding).toBeGreaterThan(0.01);
+        expect(scooters / riding).toBeLessThan(0.1);
       });
       it("keeps Casey's street channels only", () => {
         const casey = t.sites.filter((s) => src(s) === 'casey-pedestrian-hourly');
@@ -57,13 +67,51 @@ describe('the counts tables', () => {
         }
       });
     } else {
-      it("keeps the State's old cycle counters as daily totals, with no hour said", () => {
+      it("keeps the State's old cycle counters as daily totals, with no hour said, and the riders' share each way", () => {
         const old = t.sites.filter((s) => src(s) === 'tfnsw-historic-cycle-counters');
         expect(old.length).toBeGreaterThan(0);
-        for (const s of old) expect(s.days).toEqual([0, 0, 0]), expect(s.daily.days.some(Boolean)).toBe(true);
+        for (const s of old) expect(s.days).toEqual([0, 0, 0]), expect(s.daily!.days.some(Boolean)).toBe(true);
+        // the pedestrians' columns each way are their total halved, so only riders keep a direction
+        const split = old.filter((s) => s.dirs);
+        expect(split.length).toBeGreaterThan(20);
+        for (const s of split) expect(s.mode, s.id).toBe('ride'), expect(s.daily!.forward, s.id).toHaveLength(3);
+        expect(old.find((s) => s.id === 'tfnsw-historic-cycle-counters:bridge-road-both-directions')?.dirs).toEqual(['westbound', 'eastbound']);
+      });
+      it('keeps the walking surveys\' unnamed weekend day as weekend, never as Saturday or Sunday, and says each hour is a sample', () => {
+        const surveys = t.sites.filter((s) => src(s) === 'cos-walking-count-surveys');
+        expect(surveys.length).toBeGreaterThan(100);
+        for (const s of surveys) expect(s.days.slice(1), s.id).toEqual([0, 0]), expect(s.weekendDays ?? 0).toBeGreaterThanOrEqual(0);
+        expect(surveys.some((s) => (s.weekendDays ?? 0) > 0)).toBe(true);
+        expect(t.sources.find((x) => x.id === 'cos-walking-count-surveys')!.note).toContain('counts are carried out for 10 minutes every hour then multiplied by 6');
       });
     }
   }
+});
+
+describe("what a counts file may carry beside the hours (the contract's amendments of 7 December 2026)", () => {
+  it('takes the good sample, with a word on the one daily mean far from its hours', () => {
+    expect(validateCounts(sample('counts.optional.valid.json'))).toEqual([]);
+    expect(countsWarnings(sample('counts.optional.valid.json'))).toEqual(['example-counter:4: a daily mean of 4136 on weekdays against 2068 from its hours']);
+  });
+  it('finds every fault in the bad sample', () => expect(validateCounts(sample('counts.optional.invalid.json'))).toEqual([
+    'sources[0].asof: spring 2026 is not a month YYYY-MM or a year',
+    'sources[0].note: not a word',
+    'sites[0].weekend: beside saturday or sunday: a site has the one or the other',
+    'sites[1].weekend: counts where weekendDays says no day was counted',
+    'sites[2].daily.weekday: null though days says 240 were counted',
+    'sites[2].daily.saturday: a mean where days says no day was counted',
+    'sites[2].daily.sunday: -3 is not 0 or more',
+    'sites[2].daily.forward: shares where dirs says the site does not count by direction',
+    'sites[2].daily.forward[0]: a share on weekdays, which have no mean',
+    'sites[2].daily.forward[1]: 1.2 is not 0 to 1',
+    'sites[3]: counted on no day: no hours, no weekend and no daily means',
+    'sites[4].scooters: on a site that is not riding',
+    'sites[4].scooters.weekday[0]: scooters in an hour the riding means do not count',
+    'sites[4].scooters.weekday[7]: null in an hour the riding means count',
+    'sites[4].scooters.weekday[8]: 500 scooters among 420 riders',
+    'sites[4].on: not a word',
+  ]));
+  it('finds nothing to say of the contract\'s own samples', () => expect(countsWarnings(sample('counts.valid.json'))).toEqual([]));
 });
 
 describe('count lines, by name and place', () => {

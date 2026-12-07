@@ -10,7 +10,7 @@ run, or again with --fresh; about 260 MB, most of it two years of the State's bi
   com-transport-activity-counts   the City's count lines: people walking, riding and on e-scooters by hour, the last twelve
                                   months from the dataset's own monthly archive, whose rows carry each line's position (written
                                   with doubled braces); each line's kind from its name. Scooters are counted with riding, and
-                                  their share of the riders is kept in the optional `scooter`
+                                  kept apart in the optional `scooters`, their means by hour over the same days
   casey-pedestrian-hourly         Casey's ten street channels (Berwick, Narre Warren, Cranbourne): not its doors, occupancy or
                                   dwell channels, nor the three with wrong coordinates, which are all building channels
   dtp-bicycle-volume-speed        the State's bicycle counters, every bicycle to the second, each site's last 365 days to
@@ -18,9 +18,9 @@ run, or again with --fresh; about 260 MB, most of it two years of the State's bi
   com-super-tuesday-bike-counts   the City's copy of Bicycle Network's Super Tuesday counts, 7 to 9 am, each site's last year
                                   (2010 to 2017); asked for its totals only, never its counts of riders by sex
 
-What the contract cannot say is carried in optional fields it does not name: `on` (what a line or counter stands on),
-`scooter`, `purpose` and `note` on a site; `asof` and `note` on a source. The hand-over, docs/active-travel/handoff-counts.md,
-gives the reasons.
+Beside the hours the file uses the contract's optional fields (its amendments of 7 December 2026): `on` (what a line or
+counter stands on), `scooters`, `purpose` and `note` on a site; `asof` and `note` on a source. The hand-over,
+docs/active-travel/handoff-counts.md, gives the reasons.
 
 Left out: Port Phillip's transport surveys (data.gov.au `transport`, CC BY 2.5 AU: riders through 24 junctions in October
 2019 and people on footpaths from 2013). None of the four files places a site: `Site_geom` is empty in every row of
@@ -67,7 +67,7 @@ SOURCES = [
     {'id': 'com-pedestrian-hourly', 'name': 'City of Melbourne, pedestrian counters', 'method': 'automatic', 'licence': 'CC BY 4.0', 'asof': '2026-12',
      'note': 'Counts each way by the hour. The table writes no row for an hour nobody passed: a day counts when each block of 7 to 11 am, 11 am to 3 pm and 3 to 7 pm has a row, and its other empty hours are zero.'},
     {'id': 'com-transport-activity-counts', 'name': 'City of Melbourne, transport activity counts', 'method': 'automatic', 'licence': 'CC BY 4.0', 'asof': '2026-11',
-     'note': 'Computer vision counting people walking, riding and on e-scooters across a line on a path, a crossing, a cycle lane or a road, by the hour. Riding is cyclists and e-scooters together; scooter is the share on e-scooters. Days as for the pedestrian counters. The twelve months end on 17 November 2026: from 2 pm on 18 November every line holds about a twelfth of its usual count, while the pedestrian counters do not change.'},
+     'note': 'Computer vision counting people walking, riding and on e-scooters across a line on a path, a crossing, a cycle lane or a road, by the hour. Riding is cyclists and e-scooters together; scooters holds the e-scooters within it, by hour. Days as for the pedestrian counters. The twelve months end on 17 November 2026: from 2 pm on 18 November every line holds about a twelfth of its usual count, while the pedestrian counters do not change.'},
     {'id': 'casey-pedestrian-hourly', 'name': 'City of Casey, pedestrian counters', 'method': 'automatic', 'licence': 'CC BY 3.0', 'asof': '2026-12',
      'note': 'Street channels in three suburban centres, from the portal\'s rolling window of about four months, rows marked Active only. Some channels count one way only, as their names say.'},
     {'id': 'dtp-bicycle-volume-speed', 'name': 'Department of Transport and Planning, bicycle counters', 'method': 'automatic', 'licence': 'CC BY 4.0', 'asof': '2024-06',
@@ -159,6 +159,11 @@ def geometry(text):
     return line
 
 
+def fine(x):
+    """A scooter mean: three decimals below one, two below ten, one above, so a share of a quiet hour survives rounding."""
+    return round(x, 3 if x < 1 else 2 if x < 10 else 1)
+
+
 def archive_months():
     m, out = date(TAC_SINCE.year, TAC_SINCE.month, 1), []
     while m <= TAC_UNTIL:
@@ -168,7 +173,8 @@ def archive_months():
 
 
 def count_lines(sites):
-    walk, ride, scoot = defaultdict(lambda: C.Series(blocks=DAYTIME)), defaultdict(lambda: C.Series(blocks=DAYTIME)), defaultdict(Counter)
+    walk, ride = defaultdict(lambda: C.Series(blocks=DAYTIME)), defaultdict(lambda: C.Series(blocks=DAYTIME))
+    scoot = defaultdict(Counter)  # line -> (day, hour) -> e-scooters
     names, where, rows = {}, {}, 0
     for m in archive_months():
         body = C.get(f'{ARCHIVE}/{m.year}/{m.year}-{m.month:02d}.csv.gz', D / 'tac' / f'{m.year}-{m.month:02d}.csv.gz')
@@ -186,8 +192,7 @@ def count_lines(sites):
             p, c, e = (int(r[k] or 0) for k in ('pedestrian', 'cyclist', 'escooter'))
             walk[lid].add(d, h, p)
             ride[lid].add(d, h, c + e)
-            scoot[lid][d] += e
-            scoot[lid][('c', d)] += c
+            scoot[lid][(d, h)] += e
     count[('com-transport-activity-counts', 'rows')] = rows
     for lid in sorted(walk, key=int):
         if lid not in where:
@@ -208,12 +213,16 @@ def count_lines(sites):
                 continue  # fewer than one a day: the line is not drawn where this mode goes
             extra = {}
             if mode == 'ride':
-                used = {d for d, _ in s.days(HOL, TAC_SINCE, TAC_UNTIL)}
-                e = sum(scoot[lid][d] for d in used)
-                c = sum(scoot[lid][('c', d)] for d in used)
-                extra['scooter'] = round(e / (e + c), 3) if e + c else None
+                # the e-scooters within the riding means: the same days, the same hours, each mean a little finer than r1
+                used = s.days(HOL, TAC_SINCE, TAC_UNTIL)
+                sums = {k: [0] * 24 for k in C.KINDS}
+                for d, k in used:
+                    for h in range(24):
+                        sums[k][h] += scoot[lid][(d, h)]
+                extra['scooters'] = {k: ([fine(v / wk[k][1]) for v in sums[k]] if wk[k][1] else [None] * 24) for k in C.KINDS}
+                e = sum(sum(v) for v in sums.values())
                 count[('com-transport-activity-counts', 'scooters')] += e
-                count[('com-transport-activity-counts', 'cyclists')] += c
+                count[('com-transport-activity-counts', 'cyclists')] += sum(sum(v for v in s.n[d] if v) for d, _ in used) - e
             put(sites, C.site(f'com-transport-activity-counts:{lid}:{mode}', SRC['com-transport-activity-counts'], mode, name, lat, lon,
                               first, last, wk, on=kind, **extra))
 

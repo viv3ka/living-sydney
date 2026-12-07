@@ -13,13 +13,14 @@ again with --fresh). Five sources, each CC BY:
   city-of-sydney-bicycle-counts           its bicycle counts at junctions: the six peak hours of one day, four newest waves
   tfnsw-historic-cycle-counters           Transport for NSW's cycleway counters: daily totals only, 2019 (and July 2020 to
                                           June 2021 for the pop-up cycleways), so their hours are null and the daily means
-                                          go in the optional `daily`
+                                          go in the optional `daily`, with each direction's share where the file gives it
   tfnsw-bike-shed-usage                   entries granted at 44 station bike sheds, by the second: the rhythm of riding to
                                           stations, the twelve months to July 2026
 
-What the contract cannot say is carried in optional fields it does not name: `weekend` (a weekend day the source does not
-name, with `weekendDays`), `daily` (mean people a day by kind of day, with its days), and `asof` and `note` on a source.
-The hand-over, docs/active-travel/handoff-counts.md, gives the reasons.
+Beside the hours the file uses the contract's optional fields (its amendments of 7 December 2026): `weekend` (a weekend
+day the source does not name, with `weekendDays`), `daily` (mean people a day by kind of day, with its days and each
+direction's share), and `asof` and `note` on a source. The hand-over, docs/active-travel/handoff-counts.md, gives the
+reasons.
 """
 import csv
 import io
@@ -45,13 +46,13 @@ LIC_COS, LIC_TFNSW = 'CC BY 4.0', 'CC BY'
 
 SOURCES = [
     {'id': 'cos-walking-count-surveys', 'name': 'City of Sydney, walking count surveys', 'method': 'survey', 'licence': LIC_COS, 'asof': '2026-03',
-     'note': 'Each hour is ten minutes counted and multiplied by six. A weekday and a weekend day each March and October, 6 am to midnight, fair weather only; the weekend day is not named, so it is in weekend, not saturday or sunday.'},
+     'note': 'Each hour is a sample: in the City\'s words, "counts are carried out for 10 minutes every hour then multiplied by 6". By hand from 2013, by video since. A weekday and a weekend day each March and October, 6 am to midnight, fair weather only; the weekend day is not named, so it is in weekend, not saturday or sunday.'},
     {'id': 'cos-automatic-hourly-pedestrian-counts', 'name': 'City of Sydney, automatic pedestrian counters', 'method': 'automatic', 'licence': LIC_COS, 'asof': '2025-07',
      'note': 'A trial of four counters in the city centre, February 2020 to 4 July 2025, when it ended. The means are the last 365 days.'},
     {'id': 'city-of-sydney-bicycle-counts', 'name': 'City of Sydney, bicycle counts', 'method': 'survey', 'licence': LIC_COS, 'asof': '2026-03',
      'note': 'Riders through a junction in the six peak hours (6 to 9 am, 4 to 7 pm) of one day each March and October. The day is not named; its peak hours are a working day\'s, so it is in weekday.'},
     {'id': 'tfnsw-historic-cycle-counters', 'name': 'Transport for NSW, cycleway counters', 'method': 'automatic', 'licence': LIC_TFNSW, 'asof': '2021-10',
-     'note': 'Daily totals only, so every hour is null and the daily means are in daily. Published to October 2021 and not since; the permanent counters\' means are 2019, the pop-up cycleways\' July 2020 to June 2021, before the lockdown of 26 June 2021.'},
+     'note': 'Daily totals only, so every hour is null and the daily means are in daily, with the share heading the first of dirs where the file counts each direction. Published to October 2021 and not since; the permanent counters\' means are 2019, the pop-up cycleways\' July 2020 to June 2021, before the lockdown of 26 June 2021.'},
     {'id': 'tfnsw-bike-shed-usage', 'name': 'Transport for NSW, station bike sheds', 'method': 'door events', 'licence': LIC_TFNSW, 'asof': '2026-07',
      'note': 'Entries granted at the door of an Opal-gated bike shed at a station: riders arriving to park, not riders passing. Refused taps and exits (rarely logged) are left out.'},
 ]
@@ -190,8 +191,9 @@ TF = {
 # The pop-up file's columns that are counters of their own, each with the name of its placemark in the October 2021 KMZ.
 # Left out: the Harbour Bridge, Naremburn, the Greenway (Richard Murden Reserve), Iron Cove Bridge, Meadowbank and Wigram
 # Street, which are the 2018-2020 file's counters 90902, 90946, 90931, 30011, 90908 and 90955 under other names; Pitt Street
-# and Henderson Road, which have no placemark; the one-way halves of Bridge Road and Dunning Avenue, whose both-ways columns
-# are kept; and Smith Street, which is in Wollongong.
+# and Henderson Road, which have no placemark; and Smith Street, which is in Wollongong. Bridge Road's two one-way columns
+# give its both-ways column's share heading west (they sum to it every day); Dunning Avenue's "one direction" is half its
+# both-ways column every day, so it says nothing of direction and is left out.
 POPUP = {
     'Alison Rd, Centennial Park': 'Alison Road', 'Bennelong Br': 'Bennelong Bridge', 'Bridge Road (both directions)': 'Bridge Road - Westbound',
     'Dunning Ave, Zetland (both directions)': 'Dunning Ave - southbound', 'Fitzroy St': 'Fitzroy St', 'Moore Park Rd': 'Moore Park Road',
@@ -217,17 +219,24 @@ def _num(v):
         return None
 
 
-def daily_means(days):
-    """{date: n} -> the optional `daily` field: mean people a day by kind, and its days."""
-    s, c = Counter(), Counter()
+def daily_means(days, first=None):
+    """{date: n} -> the optional `daily` field: mean people a day by kind, and its days. `first` ({date: n}, the people
+    heading the first of the site's dirs, on the days the file splits) adds each kind's share heading that way."""
+    s, c, f, fs = Counter(), Counter(), Counter(), Counter()
     for d, n in days.items():
         k = C.kind_of(d, HOL)
         if k:
             s[k] += n
             c[k] += 1
+            if first and d in first:
+                f[k] += first[d]
+                fs[k] += n
     if not sum(c.values()):
         return None
-    return {k: (round(s[k] / c[k]) if c[k] else None) for k in C.KINDS} | {'days': [c[k] for k in C.KINDS]}
+    out = {k: (round(s[k] / c[k]) if c[k] else None) for k in C.KINDS} | {'days': [c[k] for k in C.KINDS]}
+    if first:
+        out['forward'] = [round(f[k] / fs[k], 3) if fs[k] else None for k in C.KINDS]
+    return out
 
 
 def tfnsw_counters(sites):
@@ -246,7 +255,9 @@ def tfnsw_counters(sites):
         if idm and idm.group(1).strip().isdigit():  # the KMZ places one of the older counters, 90946, under its number
             where.setdefault(idm.group(1).strip(), (float(la), float(lo), m.group(1).strip()))
 
-    # 2018 to September 2020: blocks of 15 columns a station, cycling then pedestrians, four directions and all
+    # 2018 to September 2020: blocks of 15 columns a station, cycling then pedestrians then both, each north, east, south, west
+    # and all directions; a counter fills one pair, north and south or east and west, and the pair sums to all every day. The
+    # pedestrians' pair is their total halved on nearly every day, which says nothing of direction, so such a pair is not kept.
     path = D / TF['daily18'].rsplit('/', 1)[1]
     rows = list(_xlsx.rows(path, 'daily counts'))
     head = rows[0]
@@ -255,7 +266,7 @@ def tfnsw_counters(sites):
         sid, name = title.split(' - ', 1)
         name = re.sub(r'\s*\((Cycleway|Cyc|Ped|Bicycle)[^)]*\)\s*$', '', name).strip()
         for mode, col in (('ride', i + 4), ('walk', i + 9)):
-            days = {}
+            days, ways = {}, {(0, 2): {}, (1, 3): {}}
             for r in rows[3:]:
                 if not r or r[0] is None:
                     continue
@@ -268,12 +279,21 @@ def tfnsw_counters(sites):
                 n = _num(r[col]) if col < len(r) else None
                 if n is not None:
                     days[d] = n
+                    for (a, b), got in ways.items():
+                        x, y = (_num(r[col - 4 + j]) if col - 4 + j < len(r) else None for j in (a, b))
+                        if x is not None and y is not None and abs(x + y - n) < 0.5 and x + y > 0:
+                            got[d] = x
             if not days or not sum(days.values()):
                 continue
             mean = sum(days.values()) / len(days)
             if mean > 50:  # a busy path with nobody on it all day is a counter down, not an empty path
                 days = {d: n for d, n in days.items() if n > 0}
-            daily = daily_means(days)
+            pair = max(ways, key=lambda w: len(ways[w]))
+            halved = sum(abs(x - days[d] / 2) <= 0.5 for d, x in ways[pair].items() if d in days)
+            dirs = (('north', 'south'), ('east', 'west'))[pair[0]] if ways[pair] and halved < 0.9 * len(ways[pair]) else None
+            if ways[pair] and not dirs:
+                count[('tfnsw-historic-cycle-counters', 'directions halved, not kept')] += 1
+            daily = daily_means(days, ways[pair] if dirs else None)
             if sid not in where:
                 C.say(f'  cycleway counter {sid} ({name}, {mode}) has no position in the counter list or the KMZ: left out')
                 count[('tfnsw-historic-cycle-counters', 'unplaced')] += 1
@@ -281,7 +301,7 @@ def tfnsw_counters(sites):
             la, lo, _ = where[sid]
             first, last = min(days), max(days)
             if not put(sites, C.site(f'tfnsw-historic-cycle-counters:{sid}:{mode}', SRC['tfnsw-historic-cycle-counters'], mode, name, la, lo, first, last,
-                              C.empty_week(), daily=daily)):
+                              C.empty_week(), dirs=dirs, daily=daily)):
                 continue
             count[('tfnsw-historic-cycle-counters', 'sites')] += 1
             count[('tfnsw-historic-cycle-counters', 'days')] += sum(daily['days'])
@@ -290,10 +310,12 @@ def tfnsw_counters(sites):
     path = D / TF['daily20'].rsplit('/', 1)[1]
     rows = list(_xlsx.rows(path, 'Daily Counts'))
     head = [re.sub(r'\s+', ' ', str(h or '')).strip() for h in rows[0]]
+    split = {'Bridge Road (both directions)': (('westbound', 'eastbound'), head.index('Bridge Rd, Glebe (Westbound)'), head.index('Bridge Rd, Glebe (Eastbound)'))}
     for col, title in enumerate(head):
         if title not in POPUP:
             continue
-        days = {}
+        days, first = {}, {}
+        dirs, a, b = split.get(title, (None, None, None))
         for r in rows[1:]:
             if not r or r[0] is None or not isinstance(r[0], (int, float)):
                 continue
@@ -301,14 +323,18 @@ def tfnsw_counters(sites):
             n = _num(r[col]) if col < len(r) else None
             if d < LOCKDOWN and n is not None:
                 days[d] = n
+                if dirs:
+                    x, y = _num(r[a]) if a < len(r) else None, _num(r[b]) if b < len(r) else None
+                    if x is not None and y is not None and abs(x + y - n) < 0.5 and x + y > 0:
+                        first[d] = x
         days = {d: n for d, n in days.items() if n > 0}
         if not days:
             continue
         la, lo = marks[POPUP[title]]
         slug = re.sub(r'[^a-z0-9]+', '-', title.lower()).strip('-')
-        daily = daily_means(days)
+        daily = daily_means(days, first if dirs and first else None)
         if not put(sites, C.site(f'tfnsw-historic-cycle-counters:{slug}', SRC['tfnsw-historic-cycle-counters'], 'ride', title, la, lo, min(days), max(days),
-                          C.empty_week(), daily=daily)):
+                          C.empty_week(), dirs=dirs if first else None, daily=daily)):
             continue
         count[('tfnsw-historic-cycle-counters', 'sites')] += 1
         count[('tfnsw-historic-cycle-counters', 'days')] += sum(daily['days'])

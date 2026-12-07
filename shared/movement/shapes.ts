@@ -23,6 +23,31 @@ export interface CountSource {
   /** how it counts: `automatic` (a counter), `manual` (a survey) or another word C names */
   method: string;
   licence: string;
+  /** the newest month (`YYYY-MM`) or year behind any of its means: how old the source is */
+  asof?: string;
+  /** what a reader of its numbers must know, in the provider's words where it gives them: above all an hour that is a sample
+   *  ("counts are carried out for 10 minutes every hour then multiplied by 6"), which bears on the error */
+  note?: string;
+}
+
+/** A site's daily means where the source gives no hours: people a day of each kind, or null for a kind no day was counted. */
+export interface DailyMeans {
+  weekday: number | null;
+  saturday: number | null;
+  sunday: number | null;
+  /** how many days lie behind each mean */
+  days: [number, number, number];
+  /** for a site that counts by direction (`dirs`), the share of each kind of day's people heading the first way, or null for a
+   *  kind no day was counted: the daily form of `forward`, so a source that gives each direction a day loses nothing */
+  forward?: [number | null, number | null, number | null];
+}
+
+/** The e-scooters within a riding site's means, people an hour by kind of day over the same days: a counter that tells them
+ *  from cyclists keeps them here, so the share is never lost to the sum. Null where the riding hour is null. */
+export interface ScooterHours {
+  weekday: Hours<number | null>;
+  saturday: Hours<number | null>;
+  sunday: Hours<number | null>;
 }
 
 export interface CountSite {
@@ -42,10 +67,28 @@ export interface CountSite {
   sunday: Hours<number | null>;
   /** how many days of each kind lie behind the means: weekday, Saturday, Sunday */
   days: [number, number, number];
-  /** the two directions counted, the first being `forward`'s; null where the site does not count by direction */
+  /** the two directions counted, the first being `forward`'s (and `daily.forward`'s); null where the site does not count by
+   *  direction */
   dirs: [string, string] | null;
   /** the share heading the first way in each hour, or null */
   forward: Hours<number | null>;
+  /** a source that counts a day of the weekend without saying which: its means, with `saturday` and `sunday` null and their
+   *  days 0. A site has `weekend` or `saturday` and `sunday`, never both; the model reads it as Saturday or Sunday, unknown
+   *  which. */
+  weekend?: Hours<number | null>;
+  /** how many weekend days lie behind `weekend` */
+  weekendDays?: number;
+  /** daily means, for a source that gives no hours (every hour then null and `days` [0, 0, 0]), or beside the hours; the
+   *  model uses a daily-only site for level and rank, never for rhythm. A site has hours for some kind of day, or `weekend`,
+   *  or a `daily`. */
+  daily?: DailyMeans;
+  /** on a riding site, the e-scooters within its means */
+  scooters?: ScooterHours;
+  /** what the counter stands on, in its source's words: `path`, `crossing`, `cycle lane`, `road`, `bike path` ... */
+  on?: string;
+  /** the provider's own word for the site's riders, `commuter` or `recreational` */
+  purpose?: string;
+  note?: string;
 }
 
 export interface CountsFile { sources: CountSource[]; sites: CountSite[] }

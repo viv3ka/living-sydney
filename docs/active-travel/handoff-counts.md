@@ -1,14 +1,17 @@
 # Hand-over: the counts (workstream C)
 
 Workstream C of `docs/ACTIVE_TRAVEL_PLAN.md`, written 7 December 2026 on branch `claude/active-travel-c-counts-0c8556`
-(from `94b3b05`). Commits: `3e3e5aa` Sydney's table, `5eec3e6` Melbourne's table, `0646452` the two adapters, and this
-note. Nothing was pushed, merged or deployed, and no `.env*` file was touched.
+(from `94b3b05`). Commits: `3e3e5aa` Sydney's table, `5eec3e6` Melbourne's table, `0646452` the two adapters, `b1f7b95`
+the first hand-over, and the one after it that brings `daily`, `weekend`, the notes and the scooters into the contract.
+Nothing was pushed, merged or deployed, and no `.env*` file was touched.
 
 ## What is built
 
-- **`shared/movement/sydney/counts.json`**: 5 sources, 322 sites, 268 KB. `npx tsx tools/movement/validate.ts` calls it a
-  good counts file.
-- **`shared/movement/melbourne/counts.json`**: 5 sources, 537 sites, 415 KB; good likewise.
+- **`shared/movement/sydney/counts.json`**: 5 sources, 322 sites, 269 KB. `npx tsx tools/movement/validate.ts` calls it a
+  good counts file, with no warning.
+- **`shared/movement/melbourne/counts.json`**: 5 sources, 537 sites, 497 KB; good likewise.
+- **`docs/active-travel/scooter-shares.md`**: the share of riders on e-scooters across the count lines by kind of line, time
+  of day and weekday against weekend, written by `tools/movement/scooter_shares.py` from Melbourne's table (below).
 - **`tools/movement/`**: `counts_sydney.py` and `counts_melbourne.py` write the two tables from open downloads alone;
   `_counts.py` holds what they share (cached polite downloads, ArcGIS and Opendatasoft paging, the kinds of day, the
   typical week); `_xlsx.py` reads the State's workbooks with the standard library; `holidays.py` gives each state's
@@ -24,23 +27,36 @@ note. Nothing was pushed, merged or deployed, and no `.env*` file was touched.
   `walking`, `riding` and `active-flow` are untouched.
 - **`registry/melbourne/roads.json`**: both records `integrated`, with the adapter, what the probes saw, and the fall
   described below; `replaces`, `match` and `adapterWork` dropped. `SYDNEY_SOURCES` in `tests/city.test.ts` is unchanged.
-- **`tests/counts.test.ts`** (32 tests under Melbourne, the table tests under Sydney) and five fixtures in
-  `tests/fixtures/melbourne/`, listed in its README.
+- **`tests/counts.test.ts`** (36 tests under Melbourne, the table and sample tests under Sydney) and five fixtures in
+  `tests/fixtures/melbourne/`, listed in its README; the two `counts.optional` samples in `tests/fixtures/movement/samples/`.
 
-## Beside the contract
+## In the contract since its amendments of 7 December
 
-The contract is unchanged. Where it could not say what a source gives, the tables carry fields it does not name, which
-the validator ignores and nothing yet reads. I asked the orchestrating session about the first two on 7 December and had
-no answer by the time of writing; they need a decision: name them in the contract, or tell me to drop them.
+The fields the first tables carried beside the contract are now in it (the orchestrating session's answers of 7 December,
+recorded in the plan's amendments, `614e844` on `claude/non-car-movement-modelling-dad473`). C owns the counts part of
+`shared/movement/shapes.ts` and `shared/movement/validate.ts`, and changed nothing else in either file.
 
-| Field | Where | Why |
+| Field | Where | What the validator holds it to |
 |---|---|---|
-| `daily: {weekday, saturday, sunday, days}` | Sydney, `tfnsw-historic-cycle-counters` | The State published daily totals only. Every hour is null and `days` is `[0,0,0]`, as the contract requires of an hour nobody counted; the daily means and their days are here. |
-| `weekend` (24 hours) and `weekendDays` | Sydney, `cos-walking-count-surveys` | The City counts one weekend day a wave without saying whether it was a Saturday or a Sunday. Putting it under either would be invented. |
-| `asof`, `note` | every source | How old the newest count behind it is, and what a reader of the numbers must know. |
-| `on` | Melbourne count lines and the State's counters | What the line or loop stands on: path, crossing, cycle lane, road, other; bike path, bike lane. |
-| `scooter` | Melbourne count lines, `ride` | The share of riders on e-scooters, since riding is cyclists and scooters together. |
-| `purpose` | Melbourne, the State's counters | The State's own word for the site: commuter or recreational. |
+| `daily: {weekday, saturday, sunday, days}` | Sydney, `tfnsw-historic-cycle-counters` | A mean is null exactly where its `days` is 0, never zero for a day not counted; a site with only `daily` keeps every hour null and `days` `[0,0,0]`. Where a site has both hours and `daily`, `countsWarnings` warns (never fails) when a kind's daily mean is more than a tenth from the sum of its 24 hours. |
+| `daily.forward: [weekday, saturday, sunday]` | Sydney, 24 of the State's riding counters and Bridge Road | The share of each kind of day's riders heading the first of `dirs`, 0 to 1, null where the kind has no mean; only on a site with `dirs`. The daily form of `forward`, so the State's directions are not lost (see below). |
+| `weekend` (24 hours) and `weekendDays` | Sydney, `cos-walking-count-surveys` | The City counts one weekend day a wave without saying whether a Saturday or a Sunday. `saturday` and `sunday` stay null with their days 0; a site has `weekend` or `saturday` and `sunday`, never both; counts exactly where `weekendDays` is above 0. |
+| `scooters: {weekday, saturday, sunday}` | Melbourne count lines, `ride` | The e-scooters within the riding means, hour by hour over the same days: only on a riding site, null exactly where the riding hour is null, never more than the riders (a hundredth of slack for rounding). |
+| `asof`, `note` on a source | every source | `asof` a month or a year; `note` what a reader of the numbers must know, in the provider's words where it gives them. The walking surveys' note quotes the City of Sydney: "counts are carried out for 10 minutes every hour then multiplied by 6". No other source's hours are samples, as far as its page says. |
+| `on`, `purpose`, `note` on a site | Melbourne count lines (`on`), the State's counters (`on`, `purpose`) | Words: what the line or loop stands on (path, crossing, cycle lane, road, other; bike path, bike lane), and the State's own word for the site, commuter or recreational. |
+
+A site must be counted on some day: hours for some kind of day, or `weekend`, or `daily`. Good and bad samples:
+`tests/fixtures/movement/samples/counts.optional.valid.json` and `.invalid.json`, written by `tools/movement/make_samples.py`
+(which still writes the other samples byte for byte as before). `tools/movement/validate.ts` prints `countsWarnings` after
+"a good counts file"; that one line and its import are the only change outside C's part of the contract.
+
+**Directions in Sydney's old counters.** The State's 2018-20 workbook gives every counter each way (north and south, or east
+and west) beside all directions, and the pair sums to the total on every day of 2019. For riders the split is real; for
+pedestrians it is the total halved on nearly every day (at all eleven counters with walkers), which says nothing of
+direction, so the walkers keep no `dirs`. The pop-up file splits Bridge Road, Glebe the same way (westbound plus eastbound
+is the both-ways column every day); its Dunning Avenue "one direction" is the both-ways column halved, every day, and is
+left out. I kept the riders' split as `daily.forward` on the one site rather than as two half-sites: two sites at one
+place, each with half the riders, would read to the fit as two counts of the same path.
 
 ## The sources, their sites and hours
 
@@ -57,7 +73,7 @@ no door event being nobody. An hour no source counted is null, never zero.
 | `cos-walking-count-surveys` | 120 walk | each site's four newest waves, 2013-10 to 2026-03 | 3-4 weekdays, and 3-4 unnamed weekend days in `weekend` | 6 am to midnight | March 2026 |
 | `cos-automatic-hourly-pedestrian-counts` | 4 walk | 2024-07 to 2025-07, the last 365 days | 350-353 | all 24 | July 2025, when the trial ended |
 | `city-of-sydney-bicycle-counts` | 110 ride | four newest waves, 2016-03 to 2026-03 | 4 | 6-9 am and 4-7 pm | March 2026 |
-| `tfnsw-historic-cycle-counters` | 37 ride, 9 walk | 2019 for the permanent counters; July 2020 to June 2021 for the pop-up cycleways | daily totals only (`daily`) | none | October 2021 |
+| `tfnsw-historic-cycle-counters` | 37 ride (25 each way), 9 walk | 2019 for the permanent counters; July 2020 to June 2021 for the pop-up cycleways | daily totals only (`daily`) | none | October 2021 |
 | `tfnsw-bike-shed-usage` | 42 ride | 2025-08 to 2026-07 | 191-353 | all 24 | July 2026 |
 
 **Melbourne**
@@ -82,8 +98,15 @@ reserved, never read); Super Sunday (hourly totals not split by mode, and not in
 
 - Both tables pass the validator and `tests/counts.test.ts`: the contract within each city's bounds, under a megabyte, every
   source dated, no mean for a kind of day with no days, every period no later than its source's date; Melbourne's count
-  lines all end by November 2026, no walking site on a road or cycle lane line, Casey's streets only, Super Tuesday at
-  7 and 8 am only; Sydney's old counters daily only.
+  lines all end by November 2026, no walking site on a road or cycle lane line, every riding line with its scooters hour
+  by hour, null where riding is and never more than the riders; Casey's streets only, Super Tuesday at 7 and 8 am only;
+  Sydney's old counters daily only, a direction on riders alone; the walking surveys' weekend never under Saturday or
+  Sunday, and their note in the City's words.
+- Rebuilding for the amendments changed nothing but what was meant: every Melbourne site keeps its id and means, and each
+  riding line's share from its new `scooters` is within 0.0015 of the old `scooter`; in Sydney, beside two sources'
+  notes, only the 25 riding counters with a direction changed (`dirs` and `daily.forward`), their daily means the same.
+- The State's direction columns checked against its totals: each pair sums to all directions on every day of 2019, at
+  every counter; the pedestrians' pair is the total halved on 359 of 362 days at Ridge Street and as many elsewhere.
 - Each licence read live from its provider before building: all CC BY (4.0, 3.0 or unversioned "CC BY"), the holiday lists
   likewise. Nothing NC, ND or all rights reserved is read.
 - The count lines' archive against the API: November's 119,922 rows match one for one, and one line's hour checked by
@@ -93,7 +116,8 @@ reserved, never read); Super Sunday (hourly totals not split by mode, and not in
 - `CITY=melbourne npm run probe -- '^com-transport-activity-counts$'` at 10:17 UTC on 7 December: ok, 200 lines placed from
   the December archive, newest hour 7-8 pm, 1 h 18 min after it ended. `'^casey-pedestrian-hourly$'`: ok, 2 counters,
   newest hour 8-9 pm (09:00 UTC), 18 minutes after it ended if the hour is the one beginning then.
-- `npm run typecheck`, `npm test` (254 passed) and `CITY=melbourne npm test` (278 passed) all pass.
+- `npm run typecheck`, `npm test` (258 passed) and `CITY=melbourne npm test` (282 passed) all pass; `tests/movement.test.ts`
+  is unchanged and passes, and `make_samples.py` writes its samples byte for byte as before.
 
 ## Not verified
 
@@ -105,7 +129,9 @@ reserved, never read); Super Sunday (hourly totals not split by mode, and not in
 - Why the City of Sydney's Park Street counter (A004) counts 250-380 people an hour on weekday nights and 700-970 on
   weekend nights. It may be the Town Hall night buses; it may be a fault. Its 2022 fault (3 July to 11 November) is outside
   the window anyway.
-- What the count lines' cameras call an e-scooter on a footpath (below), and the cause of the fall.
+- What the count lines' cameras call an e-scooter on a footpath (below), how often they mistake a bicycle for a scooter
+  or the reverse, and the cause of the fall.
+- Which way the State's "North" and "East" columns mean (heading north, or on the north side); `dirs` keeps its words.
 
 ## Oddities
 
@@ -130,21 +156,34 @@ two stopped on 6 December and the rest between September and November. One Cranb
 Deactivated yet still writes plausible counts (28 to 55 people an hour that evening); they are not used. Two Cranbourne
 channels share the name "High Street, Middle, East Side" at different points.
 
-**Scooters on footpaths.** Across the count lines that count riders, weighted by riders, 3.9% are on e-scooters (median
-by line 1.3%): 6.4% on paths, 4.4% at crossings, 3.2% in cycle lanes, 1.4% on roads. A few lines on footpaths and crossings are far higher:
-Queens Bridge Street path 45.5% of 576 riders a day, Grattan Street path 37.9%, Elizabeth Street crossing 32.5%, Swanston
-Street path LHS 27.9%. Either people ride scooters on those footpaths or the cameras call something else a scooter.
+**Scooters, and the river.** The full table is `docs/active-travel/scooter-shares.md`; observed, all of it, by the City's
+cameras. Across 219 riding count lines, November 2025 to November 2026, 3.8% of the riders counted were on e-scooters
+(671,911 of 17.6 million): weekdays 3.8%, weekends 3.7%. By line: paths 6.5%, crossings 3.1%, cycle lanes 3.2%, roads
+1.1%, the eleven lines whose names say no kind 9.2%. By time of day the share is highest at weekday midday (6.1%, 10 am to
+4 pm) and weekend mornings (6.0%, 6 to 10 am), where cyclists are fewest against scooters, and lowest in the evening and at
+night (1.7% to 2.6%); the commuting peaks sit near the mean (3.7% and 3.2% on weekdays). Every cell has 219 lines and at
+least 230,000 riders behind it, so the all-lines shares are not thin; by kind of line, only the weekend morning in cycle
+lanes and most of the "other" lines' cells are too thin to carry a share, one line holding most of their scooters.
+
+The share is the river's more than the kind of line's. Half of all scooters pass seven lines, all on or beside the Yarra:
+Queens Bridge Street path (13.6% of every scooter counted, 45.5% of its own riders, 262 scooters a day), Princes Walk,
+Yarra Promenade East and West, Southbank Promenade, and the Capital City Trail's path and cycle lane. The middle line's
+share is 1.3% across all lines, 2.0% on paths, 0.5% at crossings, 1.4% in cycle lanes and 0.0% on roads. For a class's
+`scooter` in the model, the middle line is nearer a street away from the river than the weighted share is. Either people
+ride scooters on those riverside paths in those numbers, or the cameras call something else a scooter there; nothing
+here tells which. No Sydney source in `counts.json` tells scooters from bicycles (the City's counts and the State's
+counters give riders, cyclists or totals only), so a Sydney share can only be a guess from Melbourne's, and should say so.
 
 **Smaller things.**
 - The City of Melbourne's hourly table holds outdoor counters only: the 34 indoor sensors in its list have no rows in
   the year. It writes no row for an hour nobody passed (one zero row in 820,894), and its missing hours are mostly 1 to
   5 am, which is why its days are judged by daytime blocks.
-- The City of Sydney's walking survey hours are ten minutes counted and multiplied by six; 28 of its 98,154 values are
-  not multiples of six (3 of them in the waves used).
+- The City of Sydney's walking survey hours are ten minutes counted and multiplied by six (by hand from 2013, by video
+  now, the City says); 28 of its 98,154 values are not multiples of six (3 of them in the waves used).
 - The count lines' portal answers `max()` without `group_by` once per row (1,185,477 times), so the adapter asks for the
   newest hour by order. An export that asks for it that way streams the whole table.
-- Sydney's pop-up cycleway counters duplicate older counters in places (Pitt Street, Henderson Road, the one-way halves of
-  a pair); the duplicates are left out, as is Smith Street, Wollongong.
+- Sydney's pop-up cycleway counters duplicate older counters in places; the duplicates are left out, as are Pitt Street
+  and Henderson Road (no placemark) and Smith Street, Wollongong.
 - 23 of the count-line sites have fewer than 60 days behind them, some only the 7 days of December 2025 before their line
   stopped.
 
@@ -181,7 +220,11 @@ count says how many people are out. While the fall lasts, the count lines suppor
 
 ## For the orchestrating session
 
-- Files shared with other workstreams: `web/src/live/layers.ts` (two lines, `counters` and `people`) and
-  `registry/melbourne/roads.json` (two records). Nothing else outside C's own files.
-- Decisions: the contract's view of `daily` and `weekend`; whether the count lines show live while the fall lasts; who asks
-  the City of Melbourne about it.
+- Files shared with other workstreams: `web/src/live/layers.ts` (two lines, `counters` and `people`),
+  `registry/melbourne/roads.json` (two records), the counts part of `shared/movement/shapes.ts` and
+  `shared/movement/validate.ts` (the new `countsWarnings` is exported beside `validateCounts`), one line and an import in
+  `tools/movement/validate.ts` (it prints the warnings), and two samples appended to `tools/movement/make_samples.py`.
+  Nothing else outside C's own files.
+- `daily.forward` is a field I added within `daily` for the State's directions, rather than half-sites; say if you would
+  rather have the half-sites.
+- Decisions still open: whether the count lines show live while the fall lasts; who asks the City of Melbourne about it.
