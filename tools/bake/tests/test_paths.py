@@ -206,6 +206,40 @@ class Stations(unittest.TestCase):
         s.assertEqual(a, b); s.assertEqual(a[0]['nodes'], [20, 30])   # both stops within reach of the place, nearer first
         s.assertEqual(a[1]['nodes'], [20])   # no station marked: the nearest walking node, the smaller key of two as near
 
+    def test_the_nodes_listed_are_marked(s):
+        links = [dict(walk=True, ends=[7, 8], line=[[0, 0, 0, 0], [10, 0, 0, 10]], nodes=[None, None]),
+                 dict(walk=True, ends=[8, 9], line=[[10, 0, 0, 0], [20, 0, 0, 10]], nodes=[None, 'stop'])]
+        es = [s.entry('station', 0, 100, [(1, 0)]), s.entry('stop', -20, 0), s.entry('stop', 30, 0)]
+        keys, xy, kind = paths.walk_nodes({(0, 0): links})
+        rows, _, at = paths.place_stations(es, keys, xy, kind, {})
+        s.assertEqual([r['nodes'] for r in rows], [[7], [7], [9]])
+        want, rep = paths.marks(rows, at, keys, xy, kind)
+        s.assertEqual(want, {(7, 0, 0): 'station'})   # a station's and a stop group's: the station's; the marked stop stays a stop
+        s.assertEqual(rep['listed nodes: listed by entries of two kinds station and stop'], 1)
+        paths.MARKS.clear(); paths.MARKS.update(want)
+        s.assertEqual(paths.mark({(0, 0): links}), 1)
+        s.assertEqual([L['nodes'] for L in links], [['station', None], [None, 'stop']])
+
+
+@unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
+class AttachEnds(unittest.TestCase):
+    """attach_ends on a footpath with two long mapped paths beside it, within 0.3 m of both its ends."""
+    def ends(s, others):
+        from unittest import mock
+        net = paths.Net()
+        net.add([(0, -10), (0, 0)], paths.attrs('footpath', True, False, 0), ('g',), ('f', 1))
+        for x, n in others: net.add([(x, -50), (x, 50)], paths.attrs('path', True, False, 2), ('g',), ('w', n, 0, 0))
+        with mock.patch.object(paths, 'log', lambda *a: None): paths.attach_ends(net, 0.3)
+        return [tuple(np.round(net.lines[0].c[e], 3)) for e in (0, -1)], {L.src[1]: len(L.splits) for L in net.lines[1:]}
+
+    def test_the_nearer_line_whatever_the_order(s):
+        a, b = s.ends([(0.25, 1), (0.1, 2)]), s.ends([(0.1, 2), (0.25, 1)])
+        s.assertEqual(a, b); s.assertEqual(a[0], [(0.1, -10.0), (0.1, 0.0)]); s.assertEqual(a[1], {1: 0, 2: 2})
+
+    def test_of_two_as_near_the_smaller_key(s):
+        a, b = s.ends([(0.2, 1), (-0.2, 2)]), s.ends([(-0.2, 2), (0.2, 1)])
+        s.assertEqual(a, b); s.assertEqual(a[0], [(-0.2, -10.0), (-0.2, 0.0)])
+
 
 if __name__ == '__main__':
     unittest.main()

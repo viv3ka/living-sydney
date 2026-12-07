@@ -68,7 +68,9 @@ Terrarium is optional there, so Sydney bakes without Boston's 3D model, LiDAR an
 
    Beside the tiles, `stations.json` (named in `meta.json` as `stations`) gives each station, stop group and wharf of
    `shared/movement/<id>/stations.json` that the bake can place the keys of the nodes people leave it by: `[{ "id", "nodes" }]`,
-   found from its entrances, else its platforms in the timetable, else its place (`paths.station_nodes`).
+   found from its entrances, else its platforms in the timetable (never a stop for the buses that replace its trains), else
+   its place (`paths.station_nodes`). Every node it lists is marked in the tiles as its entry's kind (a station's entrance,
+   a stop, a wharf) unless the network had marked it already, so a pulse may start at any marked node an entry lists.
 
    A tree is four int16 in section `t`: east, ground and south in sixteenths of a metre, height in tenths. Three optional sections
    beside it say, tree by tree, what it is and how that is known (`tools/bake/tree_hook.py`): `k` (u16) its taxon, an index into the

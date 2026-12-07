@@ -957,7 +957,10 @@ def node_crossings(net):
 
 
 def attach_ends(net, reach):
-    """An end of a laid walking line (or of a mapped one) within `reach` of another walking line, but not on it, is moved onto it."""
+    """An end of a laid walking line (or of a mapped one) within `reach` of another walking line, but not on it, is moved onto
+    the nearest such line; of two as near (to the 0.1 mm), onto the one whose point for it has the smaller key, and of one
+    point on two lines, onto the line whose source sorts first. So the choice hangs on the lines near the end alone, never on
+    the order a search tree over the whole city returns them in."""
     idx, G, tree = walking_tree(net)
     pts, own = [], []
     for j, i in enumerate(idx):
@@ -965,20 +968,32 @@ def attach_ends(net, reach):
         for e in (0, -1): pts.append(L.c[e]); own.append((j, e))
     P = shapely.points(np.array(pts))
     pi, gi = tree.query(P, predicate='dwithin', distance=reach)
-    done = set(); n = 0
+    best = {}
     for p_, g_ in zip(pi, gi):
         j, e = own[p_]; i = idx[j]
-        if g_ == j or (i, e) in done: continue
+        if g_ == j: continue
         L, T = net.lines[i], net.lines[idx[g_]]
         if level(L) != level(T) or (L.src[0] == 'w' and T.src[0] == 'w'): continue
-        d = shapely.line_locate_point(G[g_], P[p_]); tp = shapely.get_coordinates(shapely.line_interpolate_point(G[g_], d))[0]
-        if float(np.hypot(*(tp - L.c[e]))) < 1e-6: continue
+        d = float(shapely.line_locate_point(G[g_], P[p_])); tp = shapely.get_coordinates(shapely.line_interpolate_point(G[g_], d))[0]
+        dd = float(np.hypot(*(tp - L.c[e])))
+        if dd < 1e-6: continue
         tl = float(shapely.length(G[g_]))
-        if d < 0.05: tp = T.c[0].copy()
-        elif d > tl - 0.05: tp = T.c[-1].copy()
-        else: net.split(idx[g_], tuple(tp))
-        L.c[e] = tp; done.add((i, e)); n += 1
-    log('ends moved onto a line', n); net.stats['ends attached'] = n
+        tp = T.c[0].copy() if d < 0.05 else T.c[-1].copy() if d > tl - 0.05 else tp
+        rank = (round(dd, 4), vk(*tp[:2]), repr(T.src))
+        if (i, e) not in best or rank < best[(i, e)][0]: best[(i, e)] = (rank, g_, d, tl, tp)
+    # an end moved onto another line's end goes where that end goes, if it moves too, so that the two still meet
+    goes = {k: (idx[g_], 0 if d < 0.05 else -1) if not 0.05 <= d <= tl - 0.05 else None for k, (_, g_, d, tl, tp) in best.items()}
+    def final(k):
+        seen = {k}
+        while goes.get(k) is not None and goes[k] in best and goes[k] not in seen: k = goes[k]; seen.add(k)
+        return best[k][4], len(seen) > 1
+    followed = 0
+    for (i, e), (_, g_, d, tl, tp) in sorted(best.items()):
+        if goes[(i, e)] is None: net.split(idx[g_], tuple(tp))
+    moved = {k: final(k) for k in best}
+    for (i, e), (tp, f) in moved.items(): net.lines[i].c[e] = tp; followed += f
+    log('ends moved onto a line', len(best), '; onto an end that moved as well, followed', followed)
+    net.stats['ends attached'] = len(best)
 
 
 def degrees(net, idx):
@@ -1306,14 +1321,16 @@ PLURAL = {'station': 'stations', 'stop': 'stops', 'wharf': 'wharves'}
 
 
 def timetable_stops(GEO):
-    """{stop id: (lon, lat, location_type, parent)} from the timetable the bake keeps beside its other inputs: Sydney's
-    GEO/misc/gtfs.zip, Melbourne's GEO/misc/ptv-gtfs.zip (a zip of zips, one for each mode). Empty if neither is there."""
+    """{stop id: (lon, lat, location_type, parent, platform_code)} from the timetable the bake keeps beside its other inputs:
+    Sydney's GEO/misc/gtfs.zip, Melbourne's GEO/misc/ptv-gtfs.zip (a zip of zips, one for each mode; a stop in two of them
+    stands at one point in both). Empty if neither is there."""
     import csv, io, zipfile
     out = {}
     def read(z):
         if 'stops.txt' not in z.namelist(): return
         for r in csv.DictReader(io.TextIOWrapper(z.open('stops.txt'), 'utf-8-sig')):
-            try: out[r['stop_id']] = (float(r['stop_lon']), float(r['stop_lat']), r.get('location_type') or '0', r.get('parent_station') or '')
+            try: out[r['stop_id']] = (float(r['stop_lon']), float(r['stop_lat']), r.get('location_type') or '0', r.get('parent_station') or '',
+                                      r.get('platform_code') or '')
             except (KeyError, ValueError): pass
     for f in ('gtfs.zip', 'ptv-gtfs.zip'):
         path = f'{GEO}/misc/{f}'
@@ -1333,18 +1350,69 @@ def station_nodes(tiles, out, GEO):
     its place: from each entrance and platform the nearest node of the walking network marked as its kind (a station's
     entrance, a stop, a wharf), and from its place every such node, within reach (STOP_REACH: 25 m of an entrance, 40 m of
     a platform, and of a place 60 m for a station or wharf and 25 m for a stop); else the nearest node of any walking link
-    within the same reach. An entry none of whose places has a node within reach is left out. Returns the file's name, or
-    None where there is no such file for the city."""
+    within the same reach. An entry none of whose places has a node within reach is left out. Every node listed that carries
+    no mark is then marked in `tiles`, with its entry's kind (marks, mark), so call it before the tiles are written. Returns
+    the file's name, or None where there is no such file for the city."""
     import geo as G_
     src = STATIONS_IN.format(city=G_.CITY_ID)
     if not os.path.exists(src): return None
     entries = json.load(open(src, encoding='utf-8'))['stations']
     tt = timetable_stops(GEO) if any(not e.get('entrances') for e in entries) else {}
-    rows, rep = place_stations(entries, *walk_nodes(tiles), tt, S.get('LIMIT'))
+    keys, xy, kind = walk_nodes(tiles)
+    rows, rep, at = place_stations(entries, keys, xy, kind, tt, S.get('LIMIT'))
+    want, mrep = marks(rows, at, keys, xy, kind)
+    MARKS.clear(); MARKS.update(want); mark(tiles)
     json.dump(rows, open(f'{out}/stations.json', 'w', encoding='utf-8'), separators=(',', ':'), ensure_ascii=False)
-    STATIONS_REPORT.clear(); STATIONS_REPORT.update(rep); META['stations'] = 'stations.json'
-    log('stations', len(rows), 'of', len(entries), rep)
+    STATIONS_REPORT.clear(); STATIONS_REPORT.update(rep); STATIONS_REPORT.update(mrep); META['stations'] = 'stations.json'
+    log('stations', len(rows), 'of', len(entries), rep, mrep)
     return 'stations.json'
+
+
+MARK_FIRST = ('station', 'wharf', 'stop')   # of entries of two kinds listing one node with no mark, the kind that marks it
+MARKS = {}                                  # (key, east * 16, south * 16) of a node: the kind it is to be marked
+
+
+def marks(rows, at, keys, xy, kind):
+    """The nodes the stations' entries list (place_stations' rows, and `at`: each row's kind and the indices of its nodes in
+    walk_nodes' arrays) that carry no mark, each with the kind to mark it: its entry's, or of entries of two kinds, the first
+    in MARK_FIRST. A node already marked keeps its mark. -> ({(key, east * 16, south * 16): kind}, what was found)."""
+    by = collections.defaultdict(set)
+    for nk, ns in at:
+        for n in ns: by[n].add(nk)
+    want, rep = {}, collections.Counter()
+    for n, ks in sorted(by.items()):
+        if len(ks) > 1: rep['listed nodes: listed by entries of two kinds ' + ' and '.join(sorted(ks))] += 1
+        if kind[n] is not None:
+            rep['listed nodes: already marked, as their entry\'s kind' if kind[n] in ks else 'listed nodes: already marked, as another kind'] += 1
+            continue
+        k = next(m for m in MARK_FIRST if m in ks)
+        want[(int(keys[n]), int(round(xy[n][0] * 16)), int(round(-xy[n][1] * 16)))] = k; rep[f'listed nodes: marked now, {k}'] += 1
+    after = kind.copy()
+    for n in by: after[n] = after[n] or next(m for m in MARK_FIRST if m in by[n])
+    listed = {int(keys[n]) for n in by}
+    marked = collections.Counter(int(k) for k, m in zip(keys, after) if m is not None and int(k) in listed)
+    two = sorted(k for k, c in marked.items() if c > 1)
+    rep['listed keys that two marked nodes in the city share'] = len(two)
+    if two: rep['listed keys that two marked nodes share'] = two[:20]
+    return want, {k: rep[k] for k in sorted(rep)}
+
+
+def mark(tiles):
+    """Marks, in {tile: [link]}, the ends of links at the nodes in MARKS (see marks). -> how many link ends it marked."""
+    n = 0
+    for ls in tiles.values():
+        for L in ls:
+            for e in (0, 1):
+                p = L['line'][-e]; k = MARKS.get((L['ends'][e], int(round(p[0] * 16)), int(round(p[2] * 16))))
+                if k is not None and L['nodes'][e] is None: L['nodes'][e] = k; n += 1
+    return n
+
+
+def _mark_tile(f):   # a p tile written again with its stations' nodes marked, if any is in it: whether it was
+    tx, ty = map(int, os.path.basename(f).split('.')[0].split('_'))
+    links = ptile.unpack(f)
+    if not mark({0: links}): return False
+    ptile.pack(f[:-3] if f.endswith('.gz') else f, tx, ty, links); return True
 
 
 def walk_nodes(tiles):
@@ -1369,21 +1437,23 @@ def place_stations(entries, keys, xy, kind, tt, limit=None):
     every = cKDTree(xy) if len(xy) else None
     marked = {k: (cKDTree(xy[kind == k]), np.flatnonzero(kind == k)) for k in ('station', 'stop', 'wharf') if (kind == k).any()}
     children = collections.defaultdict(list)
-    for i, (_, _, lt, par) in tt.items():
+    for i, (_, _, lt, par, *_) in tt.items():
         if par and lt in ('', '0'): children[par].append(i)
+    def platform(i):   # a stop of the timetable a train or a tram stops at: not a stand for the buses that replace it
+        return i in tt and tt[i][2] in ('', '0') and 'replacement' not in (tt[i][4] if len(tt[i]) > 4 else '').lower()
     def near(tr, ix, p, reach, every_one=False):   # (key, distance) of the nodes of a tree within reach of p, nearest first,
         js = tr.query_ball_point(p, reach)          # and of two as near, the smaller key: whatever order the nodes came in
-        c = sorted((round(float(np.hypot(*(xy[ix[j]] - p))), 4), int(keys[ix[j]])) for j in js)
-        return [(k, d) for d, k in (c if every_one else c[:1])]
+        c = sorted((round(float(np.hypot(*(xy[ix[j]] - p))), 4), int(keys[ix[j]]), int(ix[j])) for j in js)
+        return [(k, d, n) for d, k, n in (c if every_one else c[:1])]
     def nearest(P, reach, nk, every_marked=False):   # the nearest marked node of kind nk within reach of each point (or all of
         got = []                                      # them), else the nearest node of any walking link
         for p in P:
             m = near(*marked[nk], p, reach, every_marked) if nk in marked else []
-            if m: got += [(k, d, True) for k, d in m]; continue
+            if m: got += [(k, d, True, n) for k, d, n in m]; continue
             a = near(every, np.arange(len(xy)), p, reach) if every is not None else []
-            got.append((a[0][0], a[0][1], False) if a else None)
+            got.append((a[0][0], a[0][1], False, a[0][2]) if a else None)
         return got
-    rows, rep, ent_d, left = [], collections.Counter(), [], []
+    rows, rep, ent_d, left, at = [], collections.Counter(), [], [], []
     for e in entries:
         nk = STATION_NODE.get(e.get('kind'), 'stop'); found, how = [], None
         ents = [(x['lon'], x['lat']) for x in e.get('entrances') or []]
@@ -1395,7 +1465,7 @@ def place_stations(entries, keys, xy, kind, tt, limit=None):
             rep['entrances with no node within reach'] += sum(x is None for x in g); ent_d += [x[1] for x in found]
         if not found:
             ids = [i for f in e.get('feeds') or [] for i in f.get('ids') or []]
-            pl = [tt[i] for i in ids if i in tt and tt[i][2] in ('', '0')] + [tt[c] for i in ids for c in children.get(i, ())]
+            pl = [tt[i] for i in ids if platform(i)] + [tt[c] for i in ids for c in children.get(i, ()) if platform(c)]
             if pl:
                 found = [x for x in nearest(np.column_stack(G_.fwd(*np.array([q[:2] for q in pl]).T)), STOP_REACH['platform'], nk) if x]
                 how = 'platforms'
@@ -1408,13 +1478,13 @@ def place_stations(entries, keys, xy, kind, tt, limit=None):
             why = 'no walking node within reach' if inb else 'beyond the baked area'
             rep[f"{PLURAL.get(e.get('kind'))} left out: {why}"] += 1
             left.append((e['id'], e.get('name'), why, round(float(every.query(P)[0]), 1) if P is not None and every is not None else None)); continue
-        rows.append({'id': e['id'], 'nodes': list(dict.fromkeys(x[0] for x in found))})
+        rows.append({'id': e['id'], 'nodes': list(dict.fromkeys(x[0] for x in found))}); at.append((nk, sorted({x[3] for x in found})))
         rep[f"{PLURAL.get(e.get('kind'))} placed by their {how}"] += 1
         rep[f'nodes from {how}, marked'] += sum(x[2] for x in found); rep[f"nodes from {how}, a walking link's"] += sum(not x[2] for x in found)
     rep = {k: rep[k] for k in sorted(rep)}
     if ent_d: rep['an entrance to its node, m (median, 90%, furthest)'] = [round(float(np.percentile(ent_d, q)), 1) for q in (50, 90, 100)]
     if left: rep['left out (id, name, why, nearest walking node, m)'] = left
-    return rows, rep
+    return rows, rep, at
 
 
 def _walk_ends(f):   # a p tile's walking links, as much of them as walk_nodes reads
@@ -1442,8 +1512,8 @@ def bake(B, OUT):
     try: inputs(S['GEO'])   # the State's bicycle network and the council areas, fetched once into GEO/paths
     except Exception as e: log('the State\'s inputs could not be fetched; riding kinds from OpenStreetMap alone:', repr(e)[:200])
     tiles = finish(build())
+    station_nodes(tiles, OUT, S['GEO'])   # before the tiles are written: it marks the nodes it lists
     done = write_tiles(OUT, tiles)
-    station_nodes(tiles, OUT, S['GEO'])
     log('p tiles', len(done), round(time.time() - t), 's')
     return done
 
@@ -1676,24 +1746,28 @@ if __name__ == '__main__':
         net = build(box); tiles = finish(net, inside)
         if os.path.isdir(OUT + '/p'):
             for f in os.listdir(OUT + '/p'): os.remove(f'{OUT}/p/{f}')
+        os.makedirs(OUT, exist_ok=True); station_nodes(tiles, OUT, S['GEO'])
         done = write_tiles(OUT, tiles)
         log('wrote', len(done), 'p tiles', dict(net.stats))
-        station_nodes(tiles, OUT, S['GEO'])
         if os.path.exists(OUT + '/meta.json'):
             m = json.load(open(OUT + '/meta.json')); m['tiles']['p'] = done; m.update(META); m['v'] = version(OUT, m)
             json.dump(m, open(OUT + '/meta.json', 'w'), separators=(',', ':'))
             for f in ['meta.json'] + list(META.values()):
                 open(f'{OUT}/{f}.gz', 'wb').write(gzip.compress(open(f'{OUT}/{f}', 'rb').read(), 9, mtime=0))
             log('meta.json names them; version', m['v'])
-    elif cmd == 'stations':   # CITY_DIR GEO: place the stations again from a baked city's p tiles, without baking the network
-        OUT, GEO = sys.argv[2], sys.argv[3]
-        from multiprocessing import get_context
+    elif cmd == 'stations':   # CITY_DIR GEO: place the stations again from a baked city's p tiles, without baking the network,
+        OUT, GEO = sys.argv[2], sys.argv[3]   # and mark their nodes in the tiles. A mark an earlier placement made stays, and
+        from multiprocessing import get_context   # counts as the network's own: bake again for a clean slate
         names = sorted(os.listdir(OUT + '/p'))
         with get_context('fork').Pool(min(16, os.cpu_count() or 4)) as p:
             parts = p.map(_walk_ends, [f'{OUT}/p/{f}' for f in names], 16)
         import geo as G_
         S = {'GEO': GEO, 'LIMIT': shapely.box(*G_.fwd(G_.W, G_.S), *G_.fwd(G_.E, G_.N))}   # the city's bounds
-        if station_nodes({i: ls for i, ls in enumerate(parts)}, OUT, GEO) and os.path.exists(OUT + '/meta.json'):
+        placed = station_nodes({i: ls for i, ls in enumerate(parts)}, OUT, GEO)
+        if placed and MARKS:
+            with get_context('fork').Pool(min(16, os.cpu_count() or 4)) as p:
+                log('tiles written again with nodes marked', sum(p.map(_mark_tile, [f'{OUT}/p/{f}' for f in names], 16)))
+        if placed and os.path.exists(OUT + '/meta.json'):
             m = json.load(open(OUT + '/meta.json')); m.update(META); m['v'] = version(OUT, m)
             json.dump(m, open(OUT + '/meta.json', 'w'), separators=(',', ':'))
             for f in ['meta.json'] + list(META.values()):

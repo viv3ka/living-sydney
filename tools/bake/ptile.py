@@ -18,7 +18,8 @@ A tile is written and read through the bake's codec (codec.py, LBT2): seven sect
                    3  the class of the carriageway it is beside plus one (osm_extract.ROAD: 0 motorway to 9 track), 0 if none
                    4  width in quarter metres, 255 for 63.75 m or more, 0 unknown
                    5  grade in whole per cent, signed along the link's own direction (int8, -127 to 127)
-                   6  bits 0-1 what the node at the start is, bits 2-3 at the end (an index into NODES); 4-7 are 0
+                   6  bits 0-1 what the node at the start is, bits 2-3 at the end (an index into NODES); 4-7 are 0.
+                      A node city/stations.json lists is marked too, with its entry's kind, unless it had a mark
                    7  0
   e  uint32 x 2  the keys of the nodes at its start and end, the same in every tile that meets there
   u  uint32      its id, which stays the same between bakes while OpenStreetMap's way does
