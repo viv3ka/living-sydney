@@ -318,6 +318,9 @@ reached across a hour judged again; and an older failing hour. Late rows through
 quiet lines' rows first, every line's later, from the API fixture), the pedestrian counters (a counter's minutes
 landing after the hour was first judged) and Casey's channels.
 
+*Since the second review (its finding 3, below):* the later look replaces the earlier whatever it says, and the hour is
+judged once more, whole, when a newer one comes.
+
 ### 6. A late table cost three hours of real counts (`06ec0d9`)
 
 **Changed.** A feed down only because nothing new came (`stale`) is marked `late`. It steps up at its first whole hour
@@ -427,3 +430,187 @@ steps down.
 - **The lateness the review asks to measure** cannot be told from the archives (6, above).
 - **This hand-over's "What R must do"** still describes the server's stand-in for `note` in `main.ts`. R has since
   removed it, and `web/src/ui/sources.ts` reads the note; the plan's list for R says the same.
+
+## The second review of 8 December
+
+The orchestrating session merged the first round at `e5f8de5`. A second independent review of it found nothing that
+should stop a deploy, and left five lesser findings. This branch merged the plan branch at `13f0688` (a fast-forward) and
+mended each in its own commit. Tests are in `tests/quality-review.test.ts` under "II." and the finding's number. Each was
+run against the code before its commit, where it fails, except where said.
+
+At the end: `npm run typecheck` is clean; `npm test` passes 379 with 91 skipped; `CITY=melbourne npm test` passes 466
+with 46 skipped.
+
+### 1. A feed that was only late still waited three hours in two ordinary cases (`371850c`)
+
+**Changed.**
+
+- **A late feed's hour that holds nothing at all is the outage still.** The pedestrian table came back after six hours
+  with its lost minutes never filled in, and the first hour judged (1 to 2 am) held nothing. That hour now leaves the
+  feed late, with its words ("Missing: nothing since 7:59 pm on 11 July."), and its counters are not judged on it. The
+  first hour that holds counts steps it up.
+- **The hour judged before is judged again, whole, once a newer hour comes.** A count-line feed six hours late whose
+  first hour back is first seen in part (two lines of eight, 4% of the usual) is impaired by that look. When the next
+  hour arrives, the first is fetched again and judged afresh from the standing before it: late, and whole now, it
+  qualifies, and the feed is counted.
+  - This costs one more request an hour for the count lines and one for the pedestrian counters.
+  - Casey's rows are all in hand, so it costs Casey nothing.
+- **A stale verdict no longer moves the newest hour judged ahead.** A late feed catching up sends hours older than the
+  one that should have come, and those were set aside as already judged. They are now judged.
+
+**Tested.**
+
+- **Pedestrian table, minutes lost.** `com-pedestrian-silent-56.json` is played as the per-minute table, 36 minutes
+  behind, stopping after 7:59 pm on 11 July and back at 2 am, and polled hourly at 40 past.
+  - Up to 1:40 am: late.
+  - At 2:40 am: still late on the empty hour.
+  - At 3:40 am: counted, with 75 to 80 of the 80 counters that counted between 2 and 3 am shown as counts.
+- **Pedestrian table, minutes filled in.** Counted at 2:40 am. This is the control; it passed before too.
+- **Count lines.** Through `pollLines` on the API fixture: impaired on the part, counted at the next poll.
+- **The rule.** A late standing catching up on an older hour.
+
+### 3. A look that holds outranked one that fails, though more rows can turn the one into the other (`81e2cb8`)
+
+**Changed.**
+
+- **The later look wins.** The same hour judged again is judged afresh from the standing before it, whatever the later,
+  fuller look says. The first round's order (fails, short, holds, qualifies) is gone.
+- **An open look steps nothing up.** A feed hour now carries the usual of the counters that may still join its sum with
+  a row (`more`, `moreN`). For the count lines, these are lines silent for more than a day that sent a row in the week
+  before. A verdict they could worsen, were each of them to count nobody, is `open`:
+  - an hour with too few counters to tell, which they would make one to judge;
+  - an hour that qualifies only while they are left out.
+
+  An open look steps nothing up, a late feed included. It also closes nothing: the hour is judged again as its rows come
+  in, and whole when a newer hour comes. The replay's hours, and an hour judged again whole, are never open. A look that
+  fails or falls short steps nothing up, so it needs no mark; a later look replaces it either way.
+
+**Tested.**
+
+- **The reviewer's case, through `pollLines`.** The count lines are thirty hours unpublished, then back at a twelfth.
+  - The first look holds two lines; the feed stays late, and nothing is observed.
+  - The look five minutes later holds every line, at 9% of the usual: impaired.
+  - Before the change, the first look stepped the feed up, and the whole hour was set aside.
+- **The first round's "a worse look ignored".** This test is inverted.
+
+### 2. An empty reply failed the poll, and the pedestrian table does drain to empty (`3456f0d`)
+
+**Changed.**
+
+- An empty list from any of the three portals is now its answer: nothing new. The feed is late, every counter the counts
+  table knows shows its usual, and the feed steps up at its first whole hour after.
+- A request that fails, or a body that is not a list, still fails the poll.
+- Each adapter keeps when its newest count came (`newest` in its store), so its words can say since when. A server that
+  has never seen a count says "Missing: nothing new."
+- Casey's channels take their places from the counts table when the portal answers empty. The tenth channel
+  (`807D3A945AD4`) is not in the table, so it has no place without a row and leaves the map.
+
+**What a visitor sees, through this morning's half hour.** This is played on the July fixture, 39 minutes behind, the
+table empty from 1:58 am and holding its counters again by 2:43 am, newest minute 2:04. The test
+"II.2 … a server running" walks through it.
+
+| Time | The pedestrian counters' panels | The Sources panel |
+|---|---|---|
+| Before 1:58 am | Counted: over 80 counters show their counts. | Nothing. |
+| From 1:58 am, the table empty (2 am, 2:16, 2:30) | No counter shows a count. Every counter the counts table knows (over 95) shows its usual, labelled "Usual", with "The usual for this hour, the mean of N Sundays. The City of Melbourne's pedestrian counters are missing: nothing since 1:05 am." | "Missing: nothing since 1:05 am. Each counter shows its usual for the hour until the counts come again." The source is not in error. |
+| A server started cold at 2:16 am | The same, every counter as its usual. | "Missing: nothing new. Each counter shows its usual for the hour until the counts come again." |
+| 2:43 am, the table back | The hour from 1 am is whole and the feed was only late, so it is counted at once: over 80 counters show counts. Those with no minute in that hour show their usual and "No count for this hour." | Nothing. |
+
+On the live site that morning, the source was in error from 1:58 am. With the first round's mending, a cold server at
+2:16 showed no pedestrian counter at all.
+
+Casey and the count lines are tested the same way, with an empty answer and a body that is not a list.
+
+### 4. A stored reason's numbers were not checked (`3c6fd34`)
+
+**Changed.** `sound()` checks each reason by its code:
+
+- `since` and `expected` for a silence or zeros;
+- `since`, `value` and `hours` for a stuck count;
+- `at` and `share` for a low or short hour;
+- `at` for an empty one;
+- a number or nothing for a stale feed's `since`.
+
+A standing whose reason fails these checks is dropped and judged afresh.
+
+**Tested.** On each code's missing numbers.
+
+### 5. The lower findings (`ddbd167`)
+
+- **a. Words.** A feed impaired for weeks that then goes quiet stays impaired, since when it was: "Impaired since 2 pm on
+  18 November: nothing since 3 am." It recovers in those words: "Impaired from 2 pm on 18 November; recovering since 10
+  am." What was impaired recovers, and what was missing counts again. So the stuck line 58256 now reads "Impaired from 5
+  pm; recovering since 10 pm." A late feed, missing only for want of anything new, is unchanged. Tested.
+- **b. Casey's feed.** Casey's channels are never judged together by their share, however many report. This rests on the
+  measure, not on the table knowing nine of the ten: judged by share, the feed stepped down 32 times in 19 weeks, and
+  every failing hour was one channel counting nobody, which the counter rule finds. Tested with a tenth channel given a
+  usual.
+- **c. A cold start with this month's file unread.** It now logs: "archive: this month's file unread, 2026-12 (…); the
+  past replayed from last month alone, so a fault that began this month is dated from this start". Tested.
+- **d. A plain body cut short.** It now throws when it ends part way through a row. A whole archive file ends with a
+  line break; the local copies all do. A gzip cut short throws too.
+  - Can the plain case reach production? Only if the host sends the `.csv.gz` content-encoded, in which case node's
+    fetch would hand on a plain body. The local copies are gzip, as served.
+  - A cut that falls exactly at a row's end still reads as a shorter month. `Http.buffer` does not compare the body
+    with its Content-Length.
+
+  Tested.
+
+### The night counters, for Viveka to judge
+
+A pedestrian counter that counted nobody in an hour now shows its usual and "No count for this hour". The per-minute table
+has no row for a minute without a count, so an hour without one is an hour the counter sent nothing for.
+
+| Hour | Counters with no minute, mean of those that counted that day (about 99) | 90th percentile |
+|---|---|---|
+| 12 am | 8 | 13 |
+| 1 am | 13 | 19 |
+| 2 am | 17 | 23 |
+| 3 am | 19.5 | 26 |
+| 4 am | 18 | 23 |
+| 5 am | 9 | 13 |
+| 6 am | 3 | 7 |
+| 7 am to 6 pm | about 1 | 1 to 2 |
+| 11 pm | 6 | 9 |
+
+These are from the City's hourly table over the past year. On the fixture's nights, 9 to 20 of 99 counters had no count
+in an hour between midnight and 5 am.
+
+On the live site such a counter is not shown at all: 81 of about 100 at 2:43 am on 8 December. Here it keeps its place,
+shown as its usual, and says nothing it does not know.
+
+### Measured under production's limits
+
+`tools/movement/quality_cold.ts`, three runs each, with `NODE_OPTIONS='--max-old-space-size=640 --expose-gc'`.
+
+On node 22.23.1, production's version (Homebrew's `node@22`; V8 reports a limit of 721 MB):
+
+| Scenario | Heap added at peak | Longest block | Time |
+|---|---|---|---|
+| Cold in December | 17 MB | 27 to 32 ms | 1.3 s |
+| Cold in October | 16 to 18 MB | 28 to 31 ms | 2.4 s |
+| Daily read of places | 8 to 14 MB | 6 ms | 0.4 s |
+
+On node 26, the default here:
+
+| Scenario | Heap added at peak | Longest block | Time |
+|---|---|---|---|
+| Cold in December | 50 to 82 MB | 26 to 32 ms | 1.1 s |
+| Cold in October | 65 to 87 MB | 26 to 32 ms | 1.9 s |
+| Daily read of places | 9 to 10 MB | 5 to 6 ms | 0.3 s |
+
+The cold poll now includes the hour before the newest being judged again, whole. The standings kept come to 81 to 97 KB.
+`quality_replay.ts` (node 22, its default heap) gives the same steps as before: February counted again at 8 am on 23
+February, the fall impaired from 2 pm on 18 November, 1,805 step-downs and 1,784 step-ups of lines before it.
+
+### Where I differ, or answer
+
+- **A late feed's first look in part that fails** (1b) still steps it down, impaired with that look's share, until a
+  fuller look or the whole hour, at most an hour. I did not hold every late feed's failing look until its hour is whole:
+  a feed that comes back wrong should say so, and the counters show their usual either way. Only a look that more rows
+  could worsen is held (3).
+- **The order of verdicts** (3) is gone rather than mended: the later look is the fuller, so it replaces the earlier.
+  The finding's own case shows that no order can stand.
+- **An empty answer** (2) is taken as nothing new at once, not after two hours. A table that answers empty holds no count
+  to show; the late feed's step up at its first whole hour means it costs nothing when the table comes back.
+- **The first round's section "2."** above describes the order of verdicts; it is superseded here.
