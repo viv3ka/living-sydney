@@ -19,9 +19,13 @@ What a site counts, on the network:
   out), so that however the network cuts the junction each rider is counted once (`arms`);
 - the State's riding counters count one path or road both ways, as a count line on a road does.
 
-A walking counter or count line takes every walking link along its side of the street within 8 m of its point, parallel to
-the nearest and of its kind (footway, crossing or carriageway): the network can hold two alignments of one footway, a mapped
-path beside an inferred footpath, and the routes keep to one of them (the fault of 8 December, below).
+A walking counter or count line takes one piece of each walking line along its side of the street within 8 m of its
+point, parallel to the nearest and of its kind (footway, crossing or carriageway): the network can hold two alignments of
+one footway, a mapped path beside an inferred footpath, and the routes keep to one of them (the fault of 8 December,
+below). One piece of each (`one_piece`): the bake cuts a line at every node, and the pieces before and after the point
+carry the same people again (the fault found in the look at three count lines, 8 December). A survey's line across the
+street and a riding section take one piece of each line the same way; a junction's arms were never summed along a line,
+since a piece is taken only where it crosses the ring.
 
 Every site is matched only to links on a through-route of its mode (`on_routes`, `through`): the network its routes run on,
 with its dead-end spurs pruned away, its largest part. Given the mode's graph, that network is the graph's: of two links
@@ -101,6 +105,44 @@ def _seg_dist(net, links, p):
     return out, bear
 
 
+SPAN_TOL = 1.0      # metres: a piece spans a site's point if its extent along the way reaches within this of it
+
+
+def one_piece(net, links, p, u, tol=SPAN_TOL):
+    """Of the parallel links round a point p, one piece of each line: the links whose extent along the way (bearing u)
+    reaches the point, and of those joined end to end (pieces of one line) the one that holds the point; a point on the
+    node between two pieces takes the one further east (further north on a way running due north). Lines side by side
+    (both footways of a street, a road and its lane) are kept each. The choice rests on the geometry alone, not on the
+    order of the links in the file.
+
+    The fault found in the look at three count lines (8 December): the bake cuts a line into pieces at every node, and a
+    site took every parallel link within reach of its point, so the pieces before and after the point were summed as if
+    side by side and the people passing were counted once on each (the Swanston Street crossing three times, Little
+    Bourke Street's south footpath six)."""
+    u = np.asarray(u, np.float64); u = u / (np.hypot(*u) or 1.0)
+    if u[0] < -1e-9 or (abs(u[0]) <= 1e-9 and u[1] < 0): u = -u
+    cand = []
+    for i in links:
+        t = (net.line(int(i)).astype(np.float64) - p) @ u
+        gap = max(t.min(), -t.max(), 0.0)
+        if gap <= tol: cand.append((int(i), gap, float(t.mean())))
+    if not cand: return []
+    ends = {}                                        # pieces of one line share a node: group them
+    for k, (i, _, _) in enumerate(cand):
+        for n in (int(net.a[i]), int(net.b[i])): ends.setdefault(n, []).append(k)
+    group = list(range(len(cand)))
+    def root(k):
+        while group[k] != k: group[k] = group[group[k]]; k = group[k]
+        return k
+    for ks in ends.values():
+        for k in ks[1:]: group[root(k)] = root(ks[0])
+    best = {}
+    for k, (i, gap, mid) in enumerate(cand):
+        g = root(k); key = (round(gap, 6), -mid)
+        if g not in best or key < best[g][0]: best[g] = (key, i)
+    return sorted(i for _, i in best.values())
+
+
 def through(net, use):
     """Links on a through-route of the mode: in the 2-core of its network (every node left has two or more links, once the
     dead-end spurs are pruned, leaf by leaf) and in that core's largest part."""
@@ -152,32 +194,32 @@ def match(net, sites, grid, reach=40.0, graphs=None):
         cand = cand[np.isin(names, kinds) & ~net.tunnel[cand]]
         if not len(cand): continue
         d, bear = _seg_dist(net, cand, p)
-        j = int(np.argmin(d))
+        j = int(np.lexsort((net.id[cand], d))[0])        # the nearest, and of two as near the smaller id, whatever the file's order
         if s.mode == 'walk' and s.on is None and s.src != 'cos-walking-count-surveys':
             # a counter stands on a footpath: a minor path or a street's edge nearer by a few metres is passed over
             pref = np.isin(net.kind[cand], [N.K['footpath'], N.K['mall'], N.K['shared']]) & (d <= d[j] + PREFER)
-            if pref.any(): j = int(np.nonzero(pref)[0][np.argmin(d[pref])])
+            if pref.any(): k = np.nonzero(pref)[0]; j = int(k[np.lexsort((net.id[cand[k]], d[k]))[0]])
         s.dist = float(d[j])
         if s.dist > reach: continue
         if s.src in ('city-of-sydney-bicycle-counts', 'com-super-tuesday-bike-counts'):
             # a junction: its arms, the riding links that cross a ring round it, each rider crossing the ring twice
             s.links = arms(net, cand[d <= RING_M], p) or [(int(cand[j]), 1.0)]
         elif (s.mode == 'ride' and s.on in ('road', 'cycle lane', 'bike lane', None)) or s.src == 'cos-walking-count-surveys':
-            # across the carriageway: links parallel to the nearest, within the street's width, each crossed once
+            # across the carriageway: one piece of each line parallel to the nearest, within the street's width
             par = np.abs((bear * bear[j]).sum(1)) > 0.9
             width = 25.0 if s.mode == 'walk' else 15.0
             pick = cand[(d <= width) & par]
             if s.mode == 'walk': pick = pick[net.kind[pick] != N.K['crossing']]
-            s.links = [(int(i), 1.0) for i in pick] or [(int(cand[j]), 1.0)]
+            s.links = [(i, 1.0) for i in one_piece(net, pick, p, bear[j])] or [(int(cand[j]), 1.0)]
         elif s.mode == 'walk':
-            # one side of the street: every walking link parallel to the nearest and within SIDE_M of the point, of the
-            # nearest's kind of way (a carriageway only where the nearest is one), each crossed once. The network can hold
+            # one side of the street: one piece of each walking line parallel to the nearest and within SIDE_M of the point,
+            # of the nearest's kind of way (a carriageway only where the nearest is one). The network can hold
             # two alignments of one footway (a mapped path beside an inferred footpath), and the routes keep to one of them
             par = np.abs((bear * bear[j]).sum(1)) > 0.9
             street, crossing = net.kind[cand] == N.K['street'], net.kind[cand] == N.K['crossing']
             same = (street == street[j]) & (crossing == crossing[j])
             pick = cand[(d <= SIDE_M) & par & same]
-            s.links = [(int(i), 1.0) for i in pick] or [(int(cand[j]), 1.0)]
+            s.links = [(i, 1.0) for i in one_piece(net, pick, p, bear[j])] or [(int(cand[j]), 1.0)]
         else:
             s.links = [(int(cand[j]), 1.0)]
     return sections(net, sites, grid, on_route['ride'])
@@ -219,8 +261,8 @@ def sections(net, sites, grid, ride_ok=None):
     """The City of Melbourne's riding count lines as cross-sections of a street (the fault found on 8 December: a line counts
     one part of a street, the road or its bicycle lane or its path, while the network carries a street's riders on whichever
     of its parallel links they route by, so a line alone set against one link compared unlike things). Lines on the same
-    street within SECTION_M of one another, counted in the same period, are summed into one site; its links are every riding
-    link parallel to the street within ACROSS_M of any of its lines. A section whose lines leave a part of the street
+    street within SECTION_M of one another, counted in the same period, are summed into one site; its links are, for each of
+    its lines, one piece of each riding line parallel to the street within ACROSS_M of it (`one_piece`). A section whose lines leave a part of the street
     uncounted that the network has a link for (the road counted but not the separated lane beside it) is marked `part` and
     kept out of the fit and the test alike. Crossing lines and lines `on` other stay as they were."""
     lines = [k for k, s in enumerate(sites) if s.mode == 'ride' and s.src == 'com-transport-activity-counts' and s.on in ON_PART]
@@ -244,10 +286,10 @@ def sections(net, sites, grid, ride_ok=None):
             ok = net.ride if ride_ok is None else ride_ok
             cand = cand[ok[cand] & ~net.tunnel[cand]] if len(cand) else cand
             if not len(cand): continue
-            d, bear = _seg_dist(net, cand, xy[a]); j = int(np.argmin(d))
+            d, bear = _seg_dist(net, cand, xy[a]); j = int(np.lexsort((net.id[cand], d))[0])
             if d[j] > 40.0: continue
             par = np.abs((bear * bear[j]).sum(1)) > 0.9
-            links |= set(int(i) for i in cand[(d <= ACROSS_M) & par & (net.kind[cand] != N.K['crossing'])])
+            links |= set(one_piece(net, cand[(d <= ACROSS_M) & par & (net.kind[cand] != N.K['crossing'])], xy[a], bear[j]))
         s0 = ms[0]
         if len(ms) > 1:
             s0.name = f"{s0.name.split(',')[0].strip()}, {len(ms)} count lines ({', '.join(m.on for m in ms)})"

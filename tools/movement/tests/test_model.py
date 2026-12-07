@@ -422,6 +422,41 @@ class Junctions(unittest.TestCase):
                           vx=np.column_stack([P[a, 0], P[b, 0]]).ravel(), vy=np.column_stack([P[a, 1], P[b, 1]]).ravel(),
                           ntype=np.zeros(len(P), np.uint8), version='t', box=None))
 
+    def footways(self, order=None):
+        """Two footways 4 m apart from x = 0 to 30, joined at both ends: the first in three pieces (cut at 10 and 20 m), the
+        second in one. Links in the given order (a permutation of the five), as a file might hold them."""
+        nx = np.array([0.0, 10, 20, 30, 0, 30]); ny = np.array([0.0, 0, 0, 0, 4, 4])
+        a = np.array([0, 1, 2, 4, 0]); b = np.array([1, 2, 3, 5, 4]); ids = np.array([11, 12, 13, 14, 15])
+        a = np.r_[a, 3]; b = np.r_[b, 5]; ids = np.r_[ids, 16]                      # the second rung
+        o = np.arange(len(a)) if order is None else np.asarray(order)
+        a, b, ids = a[o], b[o], ids[o]; L = len(a)
+        d = np.zeros((L, 8), np.uint8); d[:, 0] = N.K['footpath']; d[:, 1] = N.WALK | N.SEALED
+        return N.Net(dict(a=a, b=b, length=np.hypot(nx[b] - nx[a], ny[b] - ny[a]).astype(np.float32), d=d, nkey=np.arange(6), nx=nx, ny=ny, id=ids,
+                          tx=np.zeros(L, int), ty=np.zeros(L, int), idx=np.arange(L), mid=np.column_stack([(nx[a] + nx[b]) / 2, (ny[a] + ny[b]) / 2]),
+                          vs=np.arange(0, 2 * L + 1, 2), vx=np.column_stack([nx[a], nx[b]]).ravel(), vy=np.column_stack([ny[a], ny[b]]).ravel(),
+                          ntype=np.zeros(6, np.uint8), version='t', box=None))
+
+    def matched(self, net, x, y=1.0):
+        from modellib import counts as Cn
+        s = Cn.Site.__new__(Cn.Site)
+        s.__dict__.update(id='t:1', src='com-pedestrian-hourly', mode='walk', name='t', lon=x, lat=y, on=None, period=None, links=[], dist=np.inf)
+        Cn.match(net, [s], type('G', (), {'fwd': staticmethod(lambda lon, lat: (lon, lat))})(), graphs=None)
+        return sorted(int(net.id[i]) for i, w in s.links)
+
+    def test_a_count_takes_one_piece_of_each_footway(self):
+        """The fault found in the look at three count lines (8 December): the bake cuts a footway into pieces at every
+        node, and a site took every parallel link within 8 m of its point, so the pieces before and after the point were
+        summed as if they ran side by side and the people passing were counted once on each (the Swanston Street crossing
+        three times, Little Bourke Street's footpath six). A site takes one piece of each footway: the one that spans its
+        point along the way. Footways side by side are still summed."""
+        self.assertEqual(self.matched(self.footways(), 15.0), [12, 14])              # the middle piece, and the other footway
+
+    def test_a_point_on_a_node_takes_one_side(self):
+        """A point on the node between two pieces takes one of them, not both: the piece further east (further north on a
+        way running due north), whatever the order of the links in the file."""
+        for order in (None, [5, 3, 2, 1, 0, 4], [2, 0, 4, 1, 5, 3]):
+            self.assertEqual(self.matched(self.footways(order), 10.0), [12, 14])
+
     def test_a_junction_counts_each_rider_once(self):
         """The review of 8 December: a junction's count was set against every riding link within 30 m of it, halved where
         one ended there, so a junction whose ways the network cut short of it counted each rider four times, the short links
