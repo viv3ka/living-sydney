@@ -457,6 +457,23 @@ class Junctions(unittest.TestCase):
         for order in (None, [5, 3, 2, 1, 0, 4], [2, 0, 4, 1, 5, 3]):
             self.assertEqual(self.matched(self.footways(order), 10.0), [12, 14])
 
+    def test_a_footway_broken_at_the_point_still_counts(self):
+        """The mend's own fault, found on the second bakes (George Street between Park and Bathurst Streets, Bourke Street
+        between Portman Street and Botany Road): where a footway is broken at the point, by a crossing of a side street
+        (which a footway's count is never set against) or a gap in the mapping, no piece of it reached the point and the
+        footway was dropped. A line's pieces either side of the break are one line, and its piece nearest the point along
+        the way is taken (the further east of two as near); a footway that ends short of the point (the third, south of
+        the first) is not."""
+        nx = np.array([0.0, 10, 14, 30, 0, 30, 0, 8]); ny = np.array([0.0, 0, 0, 0, 4, 4, -3, -3])
+        a = np.array([0, 1, 2, 4, 0, 3, 6, 0, 7]); b = np.array([1, 2, 3, 5, 4, 5, 7, 6, 1])
+        ids = np.array([21, 22, 23, 24, 25, 26, 27, 28, 29]); L = len(a)
+        d = np.zeros((L, 8), np.uint8); d[:, 0] = N.K['footpath']; d[1, 0] = N.K['crossing']; d[:, 1] = N.WALK | N.SEALED
+        net = N.Net(dict(a=a, b=b, length=np.hypot(nx[b] - nx[a], ny[b] - ny[a]).astype(np.float32), d=d, nkey=np.arange(8), nx=nx, ny=ny, id=ids,
+                         tx=np.zeros(L, int), ty=np.zeros(L, int), idx=np.arange(L), mid=np.column_stack([(nx[a] + nx[b]) / 2, (ny[a] + ny[b]) / 2]),
+                         vs=np.arange(0, 2 * L + 1, 2), vx=np.column_stack([nx[a], nx[b]]).ravel(), vy=np.column_stack([ny[a], ny[b]]).ravel(),
+                         ntype=np.zeros(8, np.uint8), version='t', box=None))
+        self.assertEqual(self.matched(net, 12.0), [23, 24])
+
     def test_a_junction_counts_each_rider_once(self):
         """The review of 8 December: a junction's count was set against every riding link within 30 m of it, halved where
         one ended there, so a junction whose ways the network cut short of it counted each rider four times, the short links

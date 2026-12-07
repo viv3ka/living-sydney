@@ -23,7 +23,8 @@ A walking counter or count line takes one piece of each walking line along its s
 point, parallel to the nearest and of its kind (footway, crossing or carriageway): the network can hold two alignments of
 one footway, a mapped path beside an inferred footpath, and the routes keep to one of them (the fault of 8 December,
 below). One piece of each (`one_piece`): the bake cuts a line at every node, and the pieces before and after the point
-carry the same people again (the fault found in the look at three count lines, 8 December). A survey's line across the
+carry the same people again (the fault found in the look at three count lines, 8 December); a line broken at the point,
+running on past it, still counts, by its piece nearest the point. A survey's line across the
 street and a riding section take one piece of each line the same way; a junction's arms were never summed along a line,
 since a piece is taken only where it crosses the ring.
 
@@ -106,41 +107,63 @@ def _seg_dist(net, links, p):
 
 
 SPAN_TOL = 1.0      # metres: a piece spans a site's point if its extent along the way reaches within this of it
+LINE_M = 1.5        # metres: pieces end to end whose offsets across the way differ by no more than this are pieces of one line
+
+
+def _across(t, s):
+    """A link's offset across the way where it comes nearest the point along the way (t, s: its vertices' coordinates along
+    and across the way, from the point)."""
+    for k in range(len(t) - 1):
+        if t[k] * t[k + 1] <= 0:
+            return float(s[k]) if t[k] == t[k + 1] else float(s[k] + (s[k + 1] - s[k]) * (-t[k]) / (t[k + 1] - t[k]))
+    k = int(np.argmin(np.abs(t))); return float(s[k])
 
 
 def one_piece(net, links, p, u, tol=SPAN_TOL):
-    """Of the parallel links round a point p, one piece of each line: the links whose extent along the way (bearing u)
-    reaches the point, and of those joined end to end (pieces of one line) the one that holds the point; a point on the
-    node between two pieces takes the one further east (further north on a way running due north). Lines side by side
-    (both footways of a street, a road and its lane) are kept each. The choice rests on the geometry alone, not on the
-    order of the links in the file.
+    """Of the parallel links round a point p, one piece of each line. Pieces are of one line when they lie end to end along
+    the way (bearing u), overlapping by no more than tol, and either share a node or lie within LINE_M of each other across
+    it; a line never overlaps itself, so lines side by side (both footways of a street, a road and its lane, a mapped
+    path beside an inferred footpath) are kept each. Of each line the piece that holds the point is taken; a point on the
+    node between two pieces takes the one further east (further north on a way running due north); a line broken at the
+    point, with pieces on both sides of it (a footway cut by a crossing of a side street or by a gap in the mapping), takes
+    its piece nearest the point along the way; a line that ends short of the point is not taken. The choice rests on the
+    geometry and the links' ids, not on the order of the links in the file.
 
     The fault found in the look at three count lines (8 December): the bake cuts a line into pieces at every node, and a
     site took every parallel link within reach of its point, so the pieces before and after the point were summed as if
     side by side and the people passing were counted once on each (the Swanston Street crossing three times, Little
-    Bourke Street's south footpath six)."""
+    Bourke Street's south footpath six). The first mend kept only pieces that reached the point, and so dropped a line
+    broken there (George Street between Park and Bathurst Streets kept its two emptiest paths)."""
     u = np.asarray(u, np.float64); u = u / (np.hypot(*u) or 1.0)
     if u[0] < -1e-9 or (abs(u[0]) <= 1e-9 and u[1] < 0): u = -u
-    cand = []
+    v = np.array([-u[1], u[0]])
+    links = sorted(set(int(i) for i in links), key=lambda i: int(net.id[i]))
+    if not links: return []
+    lo, hi, off, mid, gap = [], [], [], [], []
     for i in links:
-        t = (net.line(int(i)).astype(np.float64) - p) @ u
-        gap = max(t.min(), -t.max(), 0.0)
-        if gap <= tol: cand.append((int(i), gap, float(t.mean())))
-    if not cand: return []
-    ends = {}                                        # pieces of one line share a node: group them
-    for k, (i, _, _) in enumerate(cand):
-        for n in (int(net.a[i]), int(net.b[i])): ends.setdefault(n, []).append(k)
-    group = list(range(len(cand)))
+        L = net.line(i).astype(np.float64) - p; t, s = L @ u, L @ v
+        lo.append(t.min()); hi.append(t.max()); off.append(_across(t, s)); mid.append(float(t.mean()))
+        gap.append(max(t.min(), -t.max(), 0.0))
+    n = len(links); ends = [{int(net.a[i]), int(net.b[i])} for i in links]
+    over = lambda a, b: min(hi[a], hi[b]) - max(lo[a], lo[b])
+    group = list(range(n)); members = {k: [k] for k in range(n)}
     def root(k):
         while group[k] != k: group[k] = group[group[k]]; k = group[k]
         return k
-    for ks in ends.values():
-        for k in ks[1:]: group[root(k)] = root(ks[0])
+    # pieces joined at a node first, then the nearest in offset; a merge that would make a line overlap itself is refused
+    pairs = sorted(((not ends[a] & ends[b], abs(off[a] - off[b]), max(-over(a, b), 0.0), int(net.id[links[a]]), int(net.id[links[b]]), a, b)
+                    for a in range(n) for b in range(a + 1, n)
+                    if over(a, b) <= tol and (ends[a] & ends[b] or abs(off[a] - off[b]) <= LINE_M)))
+    for *_, a, b in pairs:
+        ra, rb = root(a), root(b)
+        if ra == rb or any(over(x, y) > tol for x in members[ra] for y in members[rb]): continue
+        group[rb] = ra; members[ra] += members.pop(rb)
     best = {}
-    for k, (i, gap, mid) in enumerate(cand):
-        g = root(k); key = (round(gap, 6), -mid)
+    for k, i in enumerate(links):
+        g = root(k); key = (round(gap[k], 6), -round(mid[k], 6), int(net.id[i]))
         if g not in best or key < best[g][0]: best[g] = (key, i)
-    return sorted(i for _, i in best.values())
+    passes = lambda g: min(lo[k] for k in members[g]) <= tol and max(hi[k] for k in members[g]) >= -tol
+    return sorted(i for g, (_, i) in best.items() if passes(g))
 
 
 def through(net, use):
