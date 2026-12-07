@@ -15,7 +15,7 @@ vehicles are. The rest stand on the reports.
 Viveka's word on the evening of 7 December 2026: "Commit, then begin orchestration of Opus sessions for Workstream A."
 So the session that wrote this plan orchestrates it from this branch, and A began that evening. She has not yet spoken
 of merging or deploying: A's checked work waits on its branch until she does, and the other decisions at the end
-stand open, except the seventh: the large downloads are fine.
+stand open, except the seventh and eighth: the large downloads are fine, and so are the Opal files.
 
 ## What the cities show of people today
 
@@ -358,8 +358,8 @@ mostly keeps in dashboards.
 | The City of Sydney's walking counts: 120 sites, every hour from 6 am to midnight, a weekday and a weekend day, each March and October from 2013 to March 2026 | what the walking model is fitted to, and the shape of the day on each of 120 streets | CC BY 4.0 (join the two open layers; the ready-joined "summary" layer is all rights reserved) |
 | The City's four automatic counters: 188,720 hours from February 2020 to 4 July 2025, when the trial ended | how the centre's footfall bends with weekday, season, rain and holidays; not a live signal | CC BY 4.0 |
 | Station entries and exits by month at 383 stations and light-rail stops (newest October 2026), with Opal taps by quarter-hour at 264 stations, 37 wharves and 48 tram stops for eight sample weeks of 2016 and 2020 | level from the first and shape from the second: people leaving every station in every quarter-hour, estimated | CC BY (the samples name further terms whose link is dead) |
-| Opal Tap Data: taps by hour in six centres, daily since 2020, about two days behind in practice | whether a centre was busier than usual the day before yesterday; a profile by hour for every day since 2020 | CC BY; answers only to the header of decision 8 |
-| The Opal assignment files: the load of every train, bus, ferry and tram at every stop, in bands of twenty, two days behind; 300 to 400 MB a day for rail and for bus | the only measure at bus stops: the fall in load across a stop bounds who got off; and how full each line usually is | CC BY; the same header |
+| Opal Tap Data: taps by hour in six centres, daily since 2020, about two days behind in practice | whether a centre was busier than usual the day before yesterday; a profile by hour for every day since 2020 | CC BY; fetched with the referrer its own page asks for (decision 8) |
+| The Opal assignment files: the load of every train, bus, ferry and tram at every stop, in bands of twenty, two days behind; 300 to 400 MB a day for rail and for bus | the only measure at bus stops: the fall in load across a stop bounds who got off; and how full each line usually is | CC BY; the same |
 | Transport for NSW's bicycle network: 31,738 segments in the box in 36 council areas, each with its kind (2,462 km of shared path, 1,355 km of mixed traffic) and its crossings' kinds, refreshed monthly | the authority for what kind of riding link each street and path is | CC BY |
 | The City's bicycle counts (110 junctions, the six peak hours, twice a year to March 2026); the State's older counters (26 permanent and about 25 pop-up sites, daily, 2018 to October 2021: the Harbour Bridge averaged 1,464 a day in 2019); door events at 44 station bike sheds, to the second | what the riding model is fitted to: current in the City, five years old in the middle ring | CC BY |
 | The Household Travel Survey by 45 council areas and 58 SA3s: 3,616,000 walk-only trips a weekday across Greater Sydney, 0.8 km and 12.7 minutes on average, and 3,071,000 walks to or from another mode | the totals the model must reproduce where nothing counts. No hour of day, no weekend, and the bicycle is hidden in "Other" | CC BY |
@@ -441,7 +441,7 @@ for NSW key, and the live Melbourne site. One evening reading, not a survey.
   every stop in bands of twenty beside its capacity, two days behind and years deep: the same quantity, measured
   another way. Or the server learns the usual from the feed itself, as a running mean by line and hour of the week,
   which needs a few weeks and no other source. The plan takes the second and seeds it from the first where the files
-  may be used (decision 8). Victoria's train counts hold each train's load arriving at and leaving each station, to
+  may be used, as they now may (decision 8). Victoria's train counts hold each train's load arriving at and leaving each station, to
   June 2025: a usual with nothing live to set against it, kept for the day there is.
 - **Most vehicles do not say when they stop.** Only the metro, light rail and ferries carry a stop status. For trains
   and buses in Sydney, and for everything in Melbourne, an arrival is a position that comes to rest at a stop.
@@ -634,7 +634,7 @@ session's job in its own worktree.
    sets down.
 4. The usual fullness. What each of the feed's occupancy categories means in people for each kind of vehicle, from
    the provider's own definition and never a guess. For Sydney, the usual by line and hour from the Opal assignment
-   files, their bands of twenty against capacity turned into the feed's categories (if decision 8 lets the files be
+   files, their bands of twenty against capacity turned into the feed's categories (decision 8 lets the files be
    used); for Melbourne, each train's usual load at each station from the train counts, kept for the day the feed
    reports fullness. And a measurement nobody has made: a week of the keyed server's snapshots tallied every five
    minutes by feed, line and category, which the orchestrating session records, to show how far the categories move
@@ -794,7 +794,7 @@ the figures before anyone else sees them, as the trees did.
 ## What Viveka will need to decide or supply
 
 A can start without any of these. The rest of wave 1 starts from A merged into this branch, which waits on the
-first decision. S waits further on 8 for part of its work; 7 is answered.
+first decision. Decisions 7 and 8, which S waited on, are answered.
 
 Decisions:
 
@@ -816,10 +816,14 @@ Decisions:
    fetches the train counts and G the Census packs and RiderLog. The Opal files are fine for their size; whether
    they may be fetched at all is the next decision, and still open.
 8. **The Opal files' header.** Transport for NSW's Opal bucket answers 403 to a plain request and 200 to one that names
-   the Open Data Hub as its referrer. The registry's note of 3 December says a listing on the portal tells programmatic
-   clients to send it. S finds and quotes that instruction in the record before building on it; if the portal does not
-   say it, the header is a way round a wall and the files stay closed. Sydney's stations do not depend on them: the
-   monthly entries and the quarter-hour samples come from the Hub's ordinary downloads. What the files would add is
+   the Open Data Hub as its referrer. Answered on 7 December 2026. Viveka pointed to the Hub's Opal pages as fine to
+   use, and the Hub itself asks for the header: the Data Browser resource of each of the five datasets (Opal Tap Data,
+   and the rail, bus, ferry and light-rail Opal assignment models, read that evening through the Hub's own catalogue)
+   says "To download the files programmatically, please remember to include referrer
+   "https://opendata.transport.nsw.gov.au/" in the header request", and each is under "Creative Commons Attribution".
+   So the header is the provider's instruction, the files may be used, and S copies that sentence into each record.
+   The page she linked, Opal Trips - All Modes, is the monthly count by mode, already in the registry as
+   `tfnsw-opal-trips-monthly` and fetched plainly; its notes link to the rail assignment model. What the files add is
    bus stops, and a usual fullness from the first day in place of the fourth week.
 9. **A TableBuilder account.** Free from the Bureau of Statistics, and yours to open or not. It would give journeys to
    work from home zone to work zone by mode, and jobs by destination zone. Without it the model spreads each area's
