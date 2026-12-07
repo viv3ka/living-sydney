@@ -6,12 +6,27 @@ from geo import *
 pbf, out = sys.argv[1], sys.argv[2]
 fab = osmium.geom.WKBFactory()
 PAD = 0.01
-L = {k: [] for k in ('road', 'rail', 'area', 'water', 'waterway', 'pier', 'tree', 'place', 'poi', 'runway', 'barrier', 'named_building', 'part', 'sign')}
+L = {k: [] for k in ('road', 'rail', 'area', 'water', 'waterway', 'pier', 'tree', 'place', 'poi', 'runway', 'barrier', 'named_building', 'part', 'sign', 'stop')}
 # what a junction is drawn from (junctions.py): the signals, signs and crossings mapped on the roads' nodes, and a few of a
 # road's own tags, kept with it as its last item
 SIGN = ('traffic_signals', 'stop', 'give_way', 'crossing', 'mini_roundabout')
 SIGN_TAGS = ('crossing', 'crossing:markings', 'crossing_ref', 'direction', 'traffic_signals:direction')
 ROAD_TAGS = ('junction', 'width', 'footway', 'crossing', 'crossing:markings', 'oneway')
+# what the walking and riding network is drawn from (paths.py): each road's way id and who may use it and how, kept with it as
+# one more item after ROAD_TAGS' (so a reader of the items before it is unchanged), and the stations' entrances, platforms,
+# stops and wharves, in a layer of their own
+PATH_TAGS = ('foot', 'bicycle', 'access', 'vehicle', 'motor_vehicle', 'segregated', 'surface', 'tracktype', 'smoothness', 'lit',
+             'incline', 'width', 'est_width', 'oneway', 'oneway:bicycle', 'junction', 'sidewalk', 'sidewalk:left', 'sidewalk:right',
+             'sidewalk:both', 'cycleway', 'cycleway:left', 'cycleway:right', 'cycleway:both', 'footway', 'cycleway:width',
+             'crossing', 'crossing:markings', 'crossing:signals', 'informal', 'indoor', 'level', 'conveying', 'sac_scale', 'covered', 'area')
+STOP_TAGS = ('name', 'ref', 'railway', 'public_transport', 'highway', 'amenity', 'train', 'subway', 'light_rail', 'tram', 'bus', 'ferry',
+             'station', 'entrance', 'level', 'network')
+def stop_kind(t):
+    if t.get('railway') in ('subway_entrance', 'train_station_entrance') or t.get('public_transport') == 'entrance': return 'entrance'
+    if t.get('amenity') == 'ferry_terminal' or (t.get('ferry') == 'yes' and t.get('public_transport') in ('stop_position', 'platform', 'station')): return 'wharf'
+    if t.get('railway') in ('station', 'halt') or t.get('public_transport') == 'station': return 'station'
+    if t.get('railway') in ('platform', 'tram_stop') or t.get('public_transport') == 'platform' or t.get('highway') in ('bus_stop', 'platform'): return 'platform'
+    return None
 ROAD = {'motorway':0,'motorway_link':0,'trunk':1,'trunk_link':1,'primary':2,'primary_link':2,'secondary':3,'secondary_link':3,'tertiary':4,'tertiary_link':4,
         'residential':5,'unclassified':5,'living_street':5,'service':6,'pedestrian':7,'footway':8,'cycleway':8,'path':8,'steps':8,'busway':4,'track':9}
 AREA = {('leisure','park'):'park',('leisure','garden'):'park',('leisure','golf_course'):'golf',('leisure','pitch'):'pitch',('leisure','track'):'track',('leisure','playground'):'playground',
@@ -42,8 +57,15 @@ for o in fp:
             for k, vs in POI.items():
                 if t.get(k) in vs: L['poi'].append((x, y, k, t[k], t['name'], '', 0.0, 'n%d' % o.id)); break
         if t.get('man_made') == 'lighthouse' and 'name' not in t: L['poi'].append((x, y, 'man_made', 'lighthouse', 'Light', '', 0.0, 'n%d' % o.id))
+        sk = stop_kind(t)
+        if sk: L['stop'].append((sk, x, y, None, 'n%d' % o.id, {k: t[k] for k in STOP_TAGS if k in t}))
         continue
     if o.is_way():
+        sk = stop_kind(t)
+        if sk:   # a platform or wharf drawn as a way: its line, for the network to reach it at its nearest point
+            try: sg = wkb.loads(fab.create_linestring(o), hex=True); sc = shapely.get_coordinates(sg)
+            except Exception: sc = None
+            if sc is not None and len(sc) and inb(*sc[0]): sc = shapely.get_coordinates(to_local(sg)); L['stop'].append((sk, float(sc[:, 0].mean()), float(sc[:, 1].mean()), sc, 'w%d' % o.id, {k: t[k] for k in STOP_TAGS if k in t}))
         hw, rw, ww = t.get('highway'), t.get('railway'), t.get('waterway')
         ae, mm = t.get('aeroway'), t.get('man_made')
         if not (hw or rw or ww or ae or mm == 'breakwater' or t.get('barrier') in ('city_wall', 'wall')): continue
@@ -55,7 +77,7 @@ for o in fp:
         g = to_local(g)
         br = t.get('bridge') not in (None, 'no'); tn = t.get('tunnel') not in (None, 'no') ; ly = t.get('layer', '0')
         if hw in ROAD:
-            L['road'].append((g, ROAD[hw], hw.endswith('_link'), br, tn, ly, t.get('name', ''), t.get('lanes', ''), t.get('oneway', ''), t.get('service', ''), t.get('ref', ''), t.get('sidewalk', ''), hw, t.get('maxspeed', ''), t.get('turn:lanes',''), {k: t[k] for k in ROAD_TAGS if k in t}))
+            L['road'].append((g, ROAD[hw], hw.endswith('_link'), br, tn, ly, t.get('name', ''), t.get('lanes', ''), t.get('oneway', ''), t.get('service', ''), t.get('ref', ''), t.get('sidewalk', ''), hw, t.get('maxspeed', ''), t.get('turn:lanes',''), {k: t[k] for k in ROAD_TAGS if k in t}, (o.id, {k: t[k] for k in PATH_TAGS if k in t})))
         elif rw in ('rail', 'subway', 'light_rail', 'tram', 'narrow_gauge'):
             L['rail'].append((g, rw, br, tn, ly, t.get('name', ''), t.get('service', ''), t.get('usage', '')))
         elif ww in ('river', 'stream', 'canal'): L['waterway'].append((g, ww, t.get('name', ''), tn))

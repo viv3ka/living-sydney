@@ -37,6 +37,33 @@ Terrarium is optional there, so Sydney bakes without Boston's 3D model, LiDAR an
    - `g` ground 1 km: land cut to the true coast and terrain grid, land use, sidewalks, roads, rail; bridges follow LiDAR deck heights
    - `b` buildings, full meshes with names; `m` simplified; `l` 4 km far; `f` 4 km far ground; `t` trees (LiDAR canopy maxima, or
      without LiDAR OpenStreetMap's mapped trees and a scatter by land use; a city's own trees first, below) and street lamps
+   - `p` the walking and riding network, 1 km (`tools/bake/paths.py`, written by `ptile.py`; below), once every other tile is written
+
+   A `p` tile holds every link of the network whose midpoint (along the link) lies in its square kilometre; a tile with no
+   link is not written, and `meta.json`'s `tiles.p` lists those that are. Its sections, in the codec's types
+   (docs/ACTIVE_TRAVEL_PLAN.md, "The contract"): `v` (int16 × 4) every link's vertices in order, east, height and south in
+   sixteenths of a metre from the tile's centre, and the distance along the link in quarter metres, measured in three
+   dimensions; `n` (u16) each link's count of vertices; `e` (u32 × 2) the keys of its end nodes; `u` (u32) its id; `w` and
+   `r` (u8 × 4) the typical week for walking and for riding: volume `v` (`2^(v/14) − 1` people a weekday, both ways), class,
+   tide (the share heading along the link from 6 to 10 am, 128 even), and basis in bits 0-1 with the source in bits 2-7. And
+   `d` (u8 × 8), each link's attributes:
+
+   | byte | what |
+   |---|---|
+   | 0 | kind, 1 to 10: footpath, path, shared, cycleway, lane, street, mall, steps, crossing, track |
+   | 1 | bits 0 walking allowed, 1 riding allowed, 2 one way for riders (along the link), 3 lit, 4 sealed, 5 bridge, 6 tunnel |
+   | 2 | bits 0-1 mapped (2 its own way in OpenStreetMap, 1 from a tag on the street, 0 inferred by the bake); bits 2-3 the crossing (1 signalised, 2 marked, 3 unmarked); bits 4-5 the side of the carriageway it is beside (1 left, 2 right, of the way's own direction) |
+   | 3 | the class of the carriageway it is beside plus one (0 motorway … 9 track, as `osm_extract.ROAD`), 0 if none |
+   | 4 | width in quarter metres, 0 unknown |
+   | 5 | grade in whole per cent along the link (int8) |
+   | 6 | bits 0-1 what its start node is, bits 2-3 its end node (1 a station entrance, 2 a stop, 3 a wharf) |
+   | 7 | 0 |
+
+   Keys and ids are 31-bit hashes (the codec loses a u32 delta of 2^31 or more), so two link ends are one node when their keys
+   are equal and their end vertices are the same point in all three coordinates; the bake snaps every node to one point. An
+   id is unique within its tile, and stays from bake to bake while OpenStreetMap's way does. `shared/movement/ptile.ts` reads
+   the tile on the page. Until the model's weeks are baked, every link carries a placeholder week (basis representative,
+   source 0) from `paths.DEFAULT_WEEK`, by kind and the land use around it.
 
    A tree is four int16 in section `t`: east, ground and south in sixteenths of a metre, height in tenths. Three optional sections
    beside it say, tree by tree, what it is and how that is known (`tools/bake/tree_hook.py`): `k` (u16) its taxon, an index into the

@@ -1,0 +1,1446 @@
+"""The walking and riding network, baked as `p` tiles (docs/ACTIVE_TRAVEL_PLAN.md, "The design", part 1, and "The contract";
+workstream N). bake.py calls `bake(B, OUT)` with itself once its own tiles are written, and lists what comes back in meta.json's
+tiles as `p`; nothing else in the baked city changes. ptile.py packs each tile and refuses what breaks the contract.
+
+A link comes from one of three places, and says which (`mapped`: 2 its own way in OpenStreetMap, 1 a tag on the street, 0
+inferred here):
+
+- Mapped paths: OpenStreetMap's footways, paths, cycleways, steps, pedestrian streets, tracks and crossings, with who may use
+  them and what they are like from their tags.
+- Footpaths beside streets: where the street's `sidewalk` tags say so (1), and else beside every street the city draws a
+  footpath casing for (classes 2 to 5, not links; docs/INTERSECTIONS.md), in the middle of the casing: 1.1 m beyond the kerb
+  (0.85 m on residential streets), 2.2 m wide (1.7 m). Inferred (0) unless tagged. No footpath is inferred along a stretch where
+  a mapped path runs beside the street on that side (it is the footpath), on the median side of a divided road, or where the
+  tags say `no` or `separate`.
+- Riding on the carriageway: every carriageway a bicycle may use carries a riding link for each direction it may be ridden,
+  RIDE_IN in from the kerb on the left of that direction, kind `lane` where a lane is mapped on that side and `street`
+  otherwise, one way. A riding link tapers into the centreline over the last TAPER metres at each end of its street, so that
+  the links of every street that meets there share one node. On a street with no footpath on that side (a service lane, or
+  `sidewalk=no`), people walk on that edge too.
+
+Crossings join the two sides of a street: the crossings the junction step keeps (junctions.py), and at every junction an implied
+crossing of each arm just beyond the corners, unless a mapped crossing is near. At a junction the footpaths of neighbouring arms
+meet where their lines cross; one that meets none stops where the other street's footpaths run. A footpath, crossing or corner
+left with a loose end is joined to the nearest walking link within a few metres that it does not already meet.
+
+The State's bicycle network (Transport for NSW's, matched by place; Victoria's, which names OpenStreetMap's ways) renames a
+riding link's kind where the two disagree: its on-road names the riding links on the carriageway, its off-road names the mapped
+paths. Every disagreement is counted in the log, those followed and those kept. Station entrances, stops and wharves are nodes of the network: an entrance where OpenStreetMap maps one, else the
+platform (or the station) at its nearest point on the network.
+
+Heights are the bake's: the ground as drawn (height(), flat triangles, rounded up to 1/16 m as overlays are) with a vertex
+wherever the ground's slope changes enough to matter, and on a bridge the deck's profile (PROF). A link in a tunnel lies at the
+ground's height and says it is in a tunnel. A link is at most 500 m long measured up and down as well as along. Every node is one point in all three coordinates, on the 1/16 m grid the tiles
+quantise to, so two link ends are one node exactly when they are the same point; its key is a hash of that point.
+
+The default week (`w` and `r`, basis 0 representative) comes from DEFAULT_WEEK: placeholders, so that the page has people to
+draw before the model (workstream M) writes its weeks.
+
+  python tools/bake/paths.py state GEO STATE      run the bake's preparation for GEO and keep what the network needs (development)
+  python tools/bake/paths.py tiles STATE OUT [south,west,north,east]   bake p tiles from a kept state, into OUT/p (development)
+  python tools/bake/paths.py inputs GEO           fetch the State's bicycle network and the council areas into GEO/paths
+"""
+import collections, json, math, os, pickle, struct, sys, time, zlib
+import numpy as np
+import shapely
+from shapely import STRtree
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ptile
+from conform import tri, split_line
+
+T0 = time.time()
+def log(*a): print(f'[paths {time.time() - T0:6.1f}]', *a, flush=True)
+
+# ------------------------------------------------------------------ parameters
+CASING = {2: (2.2, 1.1), 3: (2.2, 1.1), 4: (2.2, 1.1), 5: (1.7, 0.85)}   # class -> (footpath width, its middle beyond the kerb):
+                                                                          # bake.py's casing is 4.4 m wider than the road, 3.4 m on residential
+DECK_FOOT = (1.5, 0.75)        # on a bridge the deck is 3 m wider than the road (bake.py), so a footpath 1.5 m wide each side
+TAGGED_FOOT = (2.2, 1.1)       # a footpath the street's tags give, beside a street with no casing
+RIDE_IN = 1.0                  # a rider keeps this far in from the kerb (or the edge of a service lane)
+TAPER = 8.0                    # metres over which a riding link leaves its edge for the junction's node
+SAMPLE = 8.0                   # how often the side of a street is tested for a mapped footpath beside it
+COVER_BAND = (-0.5, 9.0)       # a mapped path this far beyond the kerb, running with the street, is its footpath
+COVER_ANGLE = math.cos(math.radians(35))
+MEDIAN_REACH = 25.0            # a one-way carriageway with another running the other way this far beyond its kerb has a median there
+MEDIAN_ANGLE = math.cos(math.radians(25))
+CLUSTER = 20.0                 # junctions joined by a street this short are one junction (a divided road's, or a staggered one)
+CORNER_REACH = 35.0            # the footpaths of two arms meet where their lines cross, within this far out
+CORNER_GAP = 12.0              # or, if they do not cross, are joined when their ends are this close
+CROSS_BEYOND = 1.0             # an implied crossing stands this far beyond the farther of its arm's two corners
+CROSS_NEAR = 25.0              # a mapped crossing this near the junction on an arm stands for the implied one
+LOOSE = 10.0                   # a loose end of a footpath, crossing or corner is joined to a walking link this near
+STOP_REACH = {'entrance': 25.0, 'station': 60.0, 'platform': 40.0, 'stop': 25.0, 'wharf': 60.0}
+ENTRANCE_NEAR = 300.0          # a station with an entrance mapped this near has its entrances as its nodes, not its platforms
+TOL = 0.10                     # metres a link may stray from the ground or deck between its vertices before one is kept
+CHECK_STEP = 1.0               # metres between the points at which the ground check compares a link with what it is drawn on
+DECK_STEP = 0.25   # a deck's height bends where a line beside its road curves: lines on decks are laid and checked this finely
+
+YES = ('yes', 'designated', 'permissive', 'official', 'destination', 'customers')
+NO = ('no', 'private', 'use_sidepath', 'dismount', 'discouraged')
+SEALED = {'asphalt', 'concrete', 'paved', 'paving_stones', 'concrete:plates', 'concrete:lanes', 'sett', 'brick', 'bricks', 'metal',
+          'wood', 'chipseal', 'tartan', 'rubber', 'cobblestone', 'unhewn_cobblestone', 'acrylic', 'stone', 'plastic', 'metal_grid'}
+UNSEALED = {'unpaved', 'gravel', 'fine_gravel', 'compacted', 'dirt', 'earth', 'ground', 'grass', 'sand', 'mud', 'rock',
+            'pebblestone', 'woodchips', 'grass_paver', 'shells', 'soil', 'dirt/sand', 'clay', 'stepping_stones'}
+LANES = {'lane', 'opposite_lane', 'buffered_lane', 'shared_busway'}   # a marked lane on the carriageway (shared_busway: a bus lane riders share)
+TRACKS = {'track', 'opposite_track', 'separate_track'}
+
+# The default week: placeholders, not estimates. People a weekday in both directions, by kind of link and the land use around
+# its middle, written with basis 0 (representative), class 0 and an even tide, so that the page has something to draw before
+# the model (M) replaces every one. Each row says where its numbers come from; none was fitted to anything.
+LAND = ('centre', 'residential', 'industrial', 'park', 'campus', 'other')
+LAND_OF = {'commercial': 'centre', 'plaza': 'centre', 'residential': 'residential', 'industrial': 'industrial', 'railyard': 'industrial',
+           'construction': 'industrial', 'aerodrome': 'industrial', 'apron': 'industrial', 'parking': 'industrial', 'park': 'park',
+           'golf': 'park', 'reserve': 'park', 'wood': 'park', 'scrub': 'park', 'grass': 'park', 'wetland': 'park', 'beach': 'park',
+           'rock': 'park', 'cemetery': 'park', 'pitch': 'park', 'track': 'park', 'playground': 'park', 'pool': 'park',
+           'campus': 'campus'}
+BUSH = {'wood', 'scrub', 'reserve', 'wetland', 'rock'}
+DEFAULT_WEEK = {
+    # walking                  centre  resid.  indus.  park  campus  other
+    ('walk', 'mall'):        (24000,  3000,   300,  3000,  6000,  3000),   # the plan's "a mall carrying 3,000 an hour", over eight busy hours
+    ('walk', 'footpath'):    ( 3000,   150,    60,   300,  1200,   100),   # the plan's "a suburban street carrying 20 an hour", over eight; the centre at an eighth of a mall
+    ('walk', 'path'):        ( 1500,   150,    40,   300,   800,    80),   # half a footpath's in a centre; a park path as a park's footpath
+    ('walk', 'shared'):      ( 1500,   200,    60,   400,   800,   100),   # a path's, and more in a park, where shared paths carry the walkers who exercise
+    ('walk', 'crossing'):    ( 1500,    75,    30,   150,   600,    50),   # half the footpath's: a crossing carries those who cross there, not all who pass
+    ('walk', 'steps'):       ( 1000,    80,    20,   150,   400,    50),   # a third of a footpath's in a centre
+    ('walk', 'track'):       (  100,    40,    10,    60,    40,    20),   # a few walkers a day in the bush
+    ('walk', 'street'):      (  300,    20,    10,    20,   100,    10),   # a service lane or a street with no footpath: a tenth of a footpath's
+    # riding
+    ('ride', 'cycleway'):    ( 1500,   300,   150,   400,   400,   200),   # the Harbour Bridge cycleway averaged 1,464 a day in 2019 (Transport for NSW's counters, CC BY)
+    ('ride', 'shared'):      (  600,   150,    80,   300,   300,   100),   # Anzac Bridge's 1,090 a day in 2019 (the same), less away from the centre
+    ('ride', 'lane'):        (  500,   100,    80,   100,   200,    80),   # a third of a cycleway's in a centre
+    ('ride', 'street'):      (  150,    20,    20,    20,    60,    15),   # riders in traffic: a tenth of a cycleway's in a centre, a few a day elsewhere
+    ('ride', 'track'):       (   20,    10,     5,    30,    10,    10),   # a few riders a day on a fire trail
+    ('ride', 'path'):        (   50,    20,    10,    30,    30,    10),   # where riding is allowed on a footway or path
+    ('ride', 'footpath'):    (   50,    20,    10,    30,    30,    10),
+    ('ride', 'mall'):        (  100,    20,    10,    20,    50,    10),
+    ('ride', 'crossing'):    (   75,    10,    10,    10,    30,    10),   # a crossing riders may use: half of a lane's elsewhere
+    ('ride', 'steps'):       (    0,     0,     0,     0,     0,     0),
+    ('walk', 'cycleway'):    (    0,     0,     0,     0,     0,     0),
+    ('walk', 'lane'):        (    0,     0,     0,     0,     0,     0),
+}
+
+
+def yes(v): return v in YES
+def vk(x, y): return (int(round(x * 16)), int(round(y * 16)))   # a point's key on the tiles' 1/16 m grid
+def h31(*parts): return zlib.crc32(repr(parts).encode()) & 0x7fffffff
+def up16(z): return np.ceil(np.asarray(z) * 16 - 1e-6) / 16       # rounded up to the tiles' 1/16 m, as the overlays are laid
+
+
+def cum(c):
+    return np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(np.asarray(c)[:, :2], axis=0).T))]) if len(c) > 1 else np.zeros(len(c))
+
+
+def at(c, s, d):
+    """Points at distances d along polyline c (cumulative distances s)."""
+    d = np.atleast_1d(np.asarray(d, float)); j = np.clip(np.searchsorted(s, d, 'right') - 1, 0, len(s) - 2)
+    f = np.where(s[j + 1] > s[j], (d - s[j]) / np.maximum(s[j + 1] - s[j], 1e-12), 0.0)[:, None]
+    return c[j] + (c[j + 1] - c[j]) * f
+
+
+def cut(c, s, a, b, pa=None, pb=None):
+    """The piece of polyline c from distance a to b (its vertices between, and the points at a and b, or pa and pb if given)."""
+    inner = c[(s > a + 1e-6) & (s < b - 1e-6)]
+    p0 = at(c, s, a)[0] if pa is None else np.asarray(pa, float); p1 = at(c, s, b)[0] if pb is None else np.asarray(pb, float)
+    return np.vstack([p0, inner, p1])
+
+
+# ------------------------------------------------------------------ what a link is, from its tags
+def access(hw, t):
+    """(walk, ride) allowed on a mapped path."""
+    closed = t.get('access') in ('no', 'private')
+    foot, bike = t.get('foot'), t.get('bicycle')
+    walk = (yes(foot) or foot not in NO and not closed) if hw != 'cycleway' else (yes(foot) or t.get('segregated') in ('yes', 'no'))
+    if hw == 'cycleway': ride = bike not in NO and not (closed and not yes(bike))
+    elif hw == 'track': ride = bike not in NO and not (closed and not yes(bike))
+    else: ride = yes(bike)
+    return bool(walk), bool(ride)
+
+
+def sealed(t, default):
+    s = t.get('surface', '').split(';')[0]
+    return True if s in SEALED else False if s in UNSEALED else default
+
+
+def crossing_kind(t, sign=None):
+    """signalised, marked or unmarked, from a crossing's tags (the way's, else the node's where it meets the street)."""
+    for x in ([t] + ([sign] if sign else [])):
+        cr, m = x.get('crossing', ''), x.get('crossing:markings', '')
+        if cr == 'traffic_signals' or x.get('crossing:signals') == 'yes' or x.get('crossing_ref') in ('pelican', 'toucan', 'puffin', 'pegasus'): return 'signalised'
+        if cr in ('zebra', 'marked', 'uncontrolled') or x.get('crossing_ref') == 'zebra' or m not in ('', 'no', 'surface'): return 'marked'
+        if cr in ('unmarked', 'informal', 'no') or m in ('no', 'surface'): return 'unmarked'
+    return 'unmarked'
+
+
+def mapped_kind(hw, t, walk, ride):
+    if t.get('footway') == 'crossing' or t.get('cycleway') == 'crossing' or t.get('path') == 'crossing' or t.get('bicycle') == 'crossing': return 'crossing'
+    if hw == 'steps': return 'steps'
+    if hw == 'pedestrian': return 'mall'
+    if hw == 'track': return 'track' if not sealed(t, False) else ('shared' if walk and ride else 'cycleway' if ride else 'path')
+    if walk and ride: return 'shared'
+    if ride: return 'cycleway'
+    if t.get('sac_scale') or (hw == 'path' and t.get('surface', '') in UNSEALED): return 'track'
+    if t.get('footway') == 'sidewalk': return 'footpath'
+    return 'path'
+
+
+def side_tags(t, side):
+    """A street's footpath on one side of the way ('left' or 'right'): 'yes', 'no', 'separate' or None (untagged)."""
+    v = t.get(f'sidewalk:{side}') or t.get('sidewalk:both')
+    if v is None:
+        s = t.get('sidewalk')
+        if s in ('both', 'yes'): v = 'yes'
+        elif s == side: v = 'yes'
+        elif s in ('left', 'right'): v = 'no'
+        elif s in ('no', 'none'): v = 'no'
+        elif s == 'separate': v = 'separate'
+    if v in ('yes', 'both'): return 'yes'
+    if v in ('no', 'none'): return 'no'
+    if v == 'separate': return 'separate'
+    return None
+
+
+def lane_tag(t, side):
+    v = t.get(f'cycleway:{side}') or t.get('cycleway:both') or t.get('cycleway') or ''
+    return 'lane' if v in LANES else 'cycleway' if v in TRACKS else None
+
+
+def drive(ow, x, hw):
+    """Which way a carriageway's traffic runs along its way, as bake.py works it out: 1 along, -1 against, 0 both."""
+    return 1 if ow in ('yes', '1', 'true') or (ow != 'no' and (x.get('junction') in ('roundabout', 'circular') or hw in ('motorway', 'motorway_link'))) else -1 if ow == '-1' else 0
+
+
+# ------------------------------------------------------------------ the bake's state
+def state(B):
+    """What the network needs of bake.py's module, B, as a plain dict (picklable, for development)."""
+    return dict(road=B.L['road'], sign=B.L.get('sign', []), stop=B.L.get('stop'), ROADS=B.ROADS, PROF={k: v for k, v in B.PROF.items() if k[0] == 'r'},
+                HG=B.HG, CELL=B.CELL, GX0=B.GX0, GN0=B.GN0, crossings=getattr(B.JN, 'crossings', None), CROSS_DIR=B.CROSS_DIR,
+                AREAS=B.AREAS, area_order=B.area_order, LIMIT=B.LIMIT, GEO=B.GEO, WIDTH=B.WIDTH, DEFL=B.DEFL)
+
+
+S = None   # the state, global so that forked workers share it
+
+
+def height(x, n): return tri(S['HG'], S['CELL'], S['GX0'], S['GN0'], x, n)
+
+
+def width_of(c, link, hw, ln, ow, svc, x):
+    """A carriageway's width, as bake.py works it out (for the ways it does not keep: those in tunnels)."""
+    one = ow in ('yes', '1', '-1')
+    d = 1 if link else (S['DEFL'][c] if (not one or c in (0,)) else max(1, S['DEFL'][c] - (1 if c > 3 else 0)))
+    try: n = max(1, min(8, int(float(ln.split(';')[0]))))
+    except Exception: n = d
+    w = n * S['WIDTH'][c]
+    if c == 5: w = max(w, 5.0 if one else 7.2); w += 1.8 if not one else 2.2
+    if c in (2, 3, 4) and not link: w += 1.5
+    if c in (0, 1): w += 2.2
+    if c == 6: w = 3.2 if svc in ('driveway', 'parking_aisle', 'alley', 'drive-through') else 4.4
+    return w
+
+
+class Line:
+    """A stretch of the network before it is cut into links: a polyline in the bake's metres (east, north), what it is, how its
+    heights are found, and the points where it must be cut (splits: distance along it, the point)."""
+    __slots__ = ('c', 'a', 'z', 'src', 'splits', 'way')
+
+    def __init__(s, c, a, z, src, way=None):
+        s.c = np.asarray(c, float); s.a = a; s.z = z; s.src = src; s.splits = []; s.way = way
+
+
+class Net:
+    def __init__(s): s.lines = []; s.kind_at = {}; s.stops = []; s.stats = collections.Counter(); s.report = {}
+
+    def add(s, c, a, z, src, way=None):
+        c = np.asarray(c, float)
+        if len(c) < 2: return None
+        keep = np.concatenate([[True], np.hypot(*np.diff(c, axis=0).T) > 1e-3])
+        c = c[keep]
+        if len(c) < 2 or cum(c)[-1] < 0.05: return None
+        s.lines.append(Line(c, a, z, src, way)); return len(s.lines) - 1
+
+    def split(s, i, p):
+        """Cut line i at the point nearest p (moved onto p); returns p."""
+        L = s.lines[i]; d = float(shapely.line_locate_point(shapely.linestrings(L.c), shapely.points(p)))
+        L.splits.append((d, (float(p[0]), float(p[1])))); return p
+
+
+# ------------------------------------------------------------------ streets: chains of carriageway between junctions
+def chains(ways):
+    """Chains of carriageway ways: each a run of ways joined end to end where nothing else meets, from a junction (three or
+    more arms), a dead end or a loop's start to the next. -> (chains as [(way, first vertex, last vertex, +1 along the way or
+    -1 against)], the keys where three or more arms meet, every vertex key's count of arms)."""
+    occ = collections.defaultdict(list)
+    for wi, c in enumerate(ways):
+        for j in range(len(c)): occ[vk(*c[j])].append((wi, j))
+    arms = {key: sum((j > 0) + (j < len(ways[wi]) - 1) for wi, j in v) for key, v in occ.items()}
+    brk = {key for key, n in arms.items() if n != 2}
+    spans = []
+    for wi, c in enumerate(ways):
+        idx = [0] + [j for j in range(1, len(c) - 1) if vk(*c[j]) in brk] + [len(c) - 1]
+        spans += [(wi, a, b) for a, b in zip(idx, idx[1:]) if b > a]
+    ends = collections.defaultdict(list)
+    for si, (wi, a, b) in enumerate(spans): ends[vk(*ways[wi][a])].append((si, 0)); ends[vk(*ways[wi][b])].append((si, 1))
+    used = np.zeros(len(spans), bool); out = []
+
+    def key_of(si, e): wi, a, b = spans[si]; return vk(*ways[wi][a if e == 0 else b])
+
+    def onward(si, e):
+        """The span the chain carries on into from span si's end e, and which of its ends it enters by."""
+        k = key_of(si, e)
+        if k in brk or len(ends[k]) != 2: return None
+        o = [x for x in ends[k] if x != (si, e)]
+        return o[0] if o else None
+    for s0 in range(len(spans)):
+        if used[s0]: continue
+        used[s0] = True; seq = collections.deque([(s0, 1)])
+        cur, e = s0, 1
+        while True:   # forward from s0's last vertex
+            nx = onward(cur, e)
+            if nx is None or used[nx[0]]: break
+            sj, ej = nx; used[sj] = True; d = 1 if ej == 0 else -1; seq.append((sj, d)); cur, e = sj, (1 if d == 1 else 0)
+        cur, e = s0, 0
+        while True:   # back from s0's first vertex
+            nx = onward(cur, e)
+            if nx is None or used[nx[0]]: break
+            sj, ej = nx; used[sj] = True; d = 1 if ej == 1 else -1; seq.appendleft((sj, d)); cur, e = sj, (0 if d == 1 else 1)
+        out.append([(spans[si][0], spans[si][1], spans[si][2], d) for si, d in seq])
+    junction = {key for key, n in arms.items() if n >= 3}
+    return out, junction, arms
+
+
+def frames(P):
+    """Each vertex's mitred normal (to the left) and its stretch, as bake.py's ribbons have them."""
+    d = np.diff(P, axis=0); ln = np.maximum(np.hypot(d[:, 0], d[:, 1]), 1e-9); u = d / ln[:, None]
+    nrm = np.column_stack([-u[:, 1], u[:, 0]]); a = np.vstack([nrm[:1], nrm]); b = np.vstack([nrm, nrm[-1:]])
+    m = a + b; ml = np.hypot(m[:, 0], m[:, 1]); m = np.where(ml[:, None] < 0.3, b, m / np.maximum(ml, 1e-6)[:, None])
+    k = np.clip(1 / np.maximum((m * b).sum(1), 0.5), 1, 1.8)
+    return m * k[:, None], u
+
+
+def vertex_offsets(seg):
+    """Per-vertex offsets from per-segment ones (NaN where a segment has none): the mean of the segments either side."""
+    a = np.concatenate([seg[:1], seg]); b = np.concatenate([seg, seg[-1:]])
+    return np.where(np.isnan(a), b, np.where(np.isnan(b), a, (a + b) / 2))
+
+
+def runs(vals):
+    """Runs of equal values: [(first, last + 1, value)]."""
+    out, i = [], 0
+    for j in range(1, len(vals) + 1):
+        if j == len(vals) or vals[j] != vals[i]: out.append((i, j, vals[i])); i = j
+    return out
+
+
+class Chain:
+    __slots__ = ('P', 's', 'L', 'wi', 'd', 'keys', 'mk', 'side', 'reason', 'xs', 'splits', 'junk', 'trim', 'pt')
+
+
+def streets(net, CW, ways, mapped_segs, sign_at):
+    """Footpaths, riding links, corners and crossings along every carriageway (CW: each way's facts; ways: its points)."""
+    chs, junction, arms = chains(ways)
+    log('streets', len(CW), 'ways in', len(chs), 'chains;', len(junction), 'junctions')
+    C = []
+    for seq in chs:
+        pts, wi_, d_ = [], [], []
+        for wi, a, b, d in seq:
+            c = ways[wi][a:b + 1] if d == 1 else ways[wi][a:b + 1][::-1]
+            pts.append(c if not pts else c[1:]); wi_ += [wi] * (len(c) - 1); d_ += [d] * (len(c) - 1)
+        ch = Chain(); ch.P = np.vstack(pts); ch.s = cum(ch.P); ch.L = ch.s[-1]; ch.wi = np.array(wi_); ch.d = np.array(d_)
+        ch.keys = (vk(*ch.P[0]), vk(*ch.P[-1])); ch.side = {}; ch.reason = {}; ch.xs = []; ch.splits = {1: [], -1: []}; ch.junk = False
+        ch.trim = {}; ch.pt = {}
+        if ch.L > 0.05: C.append(ch)
+    # where each way runs in which chain, so that a crossing found by road and distance can be placed on its chain
+    on = collections.defaultdict(list)
+    for ci, ch in enumerate(C):
+        off = 0.0
+        for q0, q1, (wi, d) in runs(list(zip(ch.wi.tolist(), ch.d.tolist()))):
+            sw = CW[wi]['sw']; ln = ch.s[q1] - ch.s[q0]
+            seg0 = ch.P[q0]; j = int(np.argmin(np.hypot(*(ways[wi] - seg0).T)))   # the way's vertex where this run starts
+            on[wi].append((ci, ch.s[q0], ch.s[q1], sw[j], d))
+    # what each side of each chain carries, segment by segment
+    for ch in C:
+        n = len(ch.P) - 1; W = [CW[w] for w in ch.wi]
+        for sg in (1, -1):
+            foot = []; ride = []
+            for q in range(n):
+                f = W[q]; wside = 'left' if sg * ch.d[q] > 0 else 'right'; h = f['w'] / 2
+                st = f['foot'][wside]
+                if st == 'yes' or (st is None and f['casing']):
+                    wd, off = (DECK_FOOT if f['deck'] else CASING.get(f['c'], TAGGED_FOOT) if st is None or f['casing'] else TAGGED_FOOT)
+                    foot.append((h + off, wd, 1 if st == 'yes' else 0, wside))
+                else: foot.append(None)
+                trav = sg * ch.d[q]   # the way's own direction for the traffic on this side (+1 along it)
+                if trav in f['dirs']:
+                    lane = lane_tag(f['t'], wside)
+                    walk = f['walkedge'][wside]
+                    ride.append((max(h - RIDE_IN, 0.5), 'lane' if lane == 'lane' else 'cycleway' if lane == 'cycleway' else 'street', walk, wside))
+                else: ride.append(None)
+            ch.side[('f', sg)] = foot; ch.side[('r', sg)] = ride
+    # a footpath beside a street is not inferred where a mapped path runs beside it (it is the footpath), nor where the other
+    # carriageway of a divided road runs the other way (the median): tested every SAMPLE metres along each side
+    probes, owner, medp, mown = [], [], [], []
+    for ci, ch in enumerate(C):
+        if not any(x is not None for sg in (1, -1) for x in ch.side[('f', sg)]): continue
+        ss = np.arange(SAMPLE / 2, ch.L, SAMPLE) if ch.L > SAMPLE else np.array([ch.L / 2])
+        q = np.clip(np.searchsorted(ch.s, ss, 'right') - 1, 0, len(ch.P) - 2)
+        p = at(ch.P, ch.s, ss); u = ch.P[q + 1] - ch.P[q]; u = u / np.maximum(np.hypot(*u.T), 1e-9)[:, None]; nm = np.column_stack([-u[:, 1], u[:, 0]])
+        h = np.array([CW[ch.wi[j]]['w'] / 2 for j in q]); one = np.array([CW[ch.wi[j]]['drive'] != 0 for j in q])
+        trav = np.array([CW[ch.wi[j]]['drive'] * ch.d[j] for j in q])
+        ch.reason = {1: np.zeros(len(ss), 'u1'), -1: np.zeros(len(ss), 'u1'), 'ss': ss}
+        for sg in (1, -1):
+            a = p + nm * sg * (h + COVER_BAND[0])[:, None]; b = p + nm * sg * (h + COVER_BAND[1])[:, None]
+            probes.append(shapely.linestrings(np.stack([a, b], 1))); owner.append(np.column_stack([np.full(len(ss), ci), np.full(len(ss), sg), np.arange(len(ss)), u[:, 0], u[:, 1]]))
+            if one.any():
+                k = np.flatnonzero(one); a = p[k] + nm[k] * sg * (h[k] + 0.3)[:, None]; b = p[k] + nm[k] * sg * (h[k] + MEDIAN_REACH)[:, None]
+                tv = u[k] * trav[k][:, None]
+                medp.append(shapely.linestrings(np.stack([a, b], 1))); mown.append(np.column_stack([np.full(len(k), ci), np.full(len(k), sg), k, tv[:, 0], tv[:, 1]]))
+    if probes:
+        probes = np.concatenate(probes); owner = np.concatenate(owner)
+        segs, sdir = mapped_segs
+        if len(segs):
+            pi, si = STRtree(segs).query(probes, predicate='intersects')
+            ok = np.abs((owner[pi, 3:5] * sdir[si]).sum(1)) > COVER_ANGLE
+            for i in np.unique(pi[ok]):
+                ci, sg, j = int(owner[i, 0]), int(owner[i, 1]), int(owner[i, 2]); C[ci].reason[sg][j] = 1
+        if medp:
+            medp = np.concatenate(medp); mown = np.concatenate(mown)
+            cw_segs, cw_dir, cw_way = [], [], []
+            for wi, f in enumerate(CW):
+                if f['c'] > 5 or f['drive'] == 0: continue
+                c = ways[wi]; d = np.diff(c, axis=0); ln = np.maximum(np.hypot(*d.T), 1e-9)
+                cw_segs.append(shapely.linestrings(np.stack([c[:-1], c[1:]], 1))); cw_dir.append(d / ln[:, None] * f['drive']); cw_way.append(np.full(len(d), wi))
+            if cw_segs:
+                cw_segs = np.concatenate(cw_segs); cw_dir = np.concatenate(cw_dir)
+                pi, si = STRtree(cw_segs).query(medp, predicate='intersects')
+                ok = (mown[pi, 3:5] * cw_dir[si]).sum(1) < -MEDIAN_ANGLE
+                for i in np.unique(pi[ok]):
+                    ci, sg, j = int(mown[i, 0]), int(mown[i, 1]), int(mown[i, 2]); C[ci].reason[sg][j] = 2
+    # blocked stretches: gaps of up to two samples between blocked samples are blocked; a lone blocked sample within a chain is not
+    for ch in C:
+        if not len(ch.reason): continue
+        for sg in (1, -1):
+            r = ch.reason[sg]; b = r > 0
+            if b.any():
+                for i0, i1, v in runs(b.tolist()):
+                    if not v and 0 < i0 and i1 < len(b) and i1 - i0 <= 2: b[i0:i1] = True
+                for i0, i1, v in runs(b.tolist()):
+                    if v and i1 - i0 == 1 and 0 < i0 and i1 < len(b): b[i0:i1] = False
+            ch.reason[sg] = np.where(b, np.maximum(r, 1), 0)
+    # junctions, and junctions joined by a short street into one
+    parent = {}
+    def find(k):
+        while parent.get(k, k) != k: k = parent[k]
+        return k
+    for ci, ch in enumerate(C):
+        if ch.L < CLUSTER and ch.keys[0] in junction and ch.keys[1] in junction and ch.keys[0] != ch.keys[1]:
+            a, b = find(ch.keys[0]), find(ch.keys[1])
+            if a != b: parent[a] = b
+            ch.junk = True   # inside a junction: no footpath of its own
+    groups = collections.defaultdict(list)   # junction (its cluster's root) -> arms (chain, end)
+    for ci, ch in enumerate(C):
+        if ch.junk: continue
+        for e in (0, 1):
+            if ch.keys[e] in junction: groups[find(ch.keys[e])].append((ci, e))
+    net.stats['junctions'] = len(groups)
+    return C, groups, on, junction, arms
+
+
+def side_line(ch, kind, sg):
+    """The whole offset line of one side of a chain (NaN offsets where it carries nothing)."""
+    m, _ = frames(ch.P); per = ch.side[(kind, sg)]
+    off = np.array([np.nan if x is None else x[0] for x in per])
+    return ch.P + m * (sg * vertex_offsets(off))[:, None]
+
+
+def intervals(ch, kind, sg):
+    """The stretches of a chain's side that carry a footpath (kind 'f') or a riding link ('r'): [(s0, s1, attrs)], a footpath's
+    without its blocked samples."""
+    per = ch.side[(kind, sg)]; out = []
+    vals = [(None if x is None else (int(ch.wi[q]), int(ch.d[q])) + tuple(x[1:])) for q, x in enumerate(per)]
+    for q0, q1, v in runs(vals):
+        if v is None: continue
+        s0, s1 = ch.s[q0], ch.s[q1]
+        if kind == 'f' and len(ch.reason):
+            ss, r = ch.reason['ss'], ch.reason[sg]; cuts = [s0]
+            for i0, i1, b in runs((r > 0).tolist()):
+                if not b: continue
+                a, z = (0.0 if i0 == 0 else ss[i0] - SAMPLE / 2), (ch.L if i1 == len(ss) else ss[i1 - 1] + SAMPLE / 2)
+                cuts.append((a, z))
+            free = [(s0, s1)]
+            for a, z in cuts[1:]:
+                free = [p for lo, hi in free for p in ((lo, min(hi, a)), (max(lo, z), hi)) if p[1] - p[0] > 1e-6]
+            out += [(a, z, v) for a, z in free if z - a >= 4.0]
+        else: out.append((s0, s1, v))
+    return out
+
+
+def clean(c):
+    """A polyline without its non-finite points and repeated ones, or None if fewer than two are left."""
+    c = np.asarray(c, float); c = c[np.isfinite(c).all(1)]
+    if len(c) < 2: return None
+    c = c[np.concatenate([[True], np.hypot(*np.diff(c, axis=0).T) > 1e-6])]
+    return c if len(c) >= 2 else None
+
+
+def outward(line, s, L, e, reach):
+    """The first `reach` metres of a chain's side line from end e (0 its start, 1 its end), running away from that end."""
+    return cut(line, s, 0.0, min(L, reach)) if e == 0 else cut(line, s, max(0.0, L - reach), L)[::-1]
+
+
+def lay_streets(net, C, groups, on, junction, arms, CW, ways, cross_keys, JX, CROSS_DIR):
+    """Turn each chain's sides into lines: footpaths trimmed to meet at the junctions' corners, riding links that taper into
+    the junctions' nodes, and the crossings (the junction step's, and one implied at each arm of every junction)."""
+    FI, RI, FL, RL = {}, {}, {}, {}
+    for ci, ch in enumerate(C):
+        for sg in (1, -1):
+            FI[ci, sg] = [] if ch.junk else [[a, z, v, None, None] for a, z, v in intervals(ch, 'f', sg)]
+            RI[ci, sg] = intervals(ch, 'r', sg)
+            if FI[ci, sg]: FL[ci, sg] = side_line(ch, 'f', sg)
+            if RI[ci, sg]: RL[ci, sg] = side_line(ch, 'r', sg)
+    # where crossings already stand on each chain: the mapped crossing ways' nodes on it, and the junction step's crossings
+    jx = []
+    for ci, ch in enumerate(C):
+        for q in range(1, len(ch.P) - 1):
+            if vk(*ch.P[q]) in cross_keys: ch.xs.append(ch.s[q])
+    for wi, items in JX.items():
+        for sc_road, lit, painted, reach in items:
+            for ci, s0, s1, sw0, d in on.get(wi, ()):
+                x = s0 + (sc_road - sw0) * d
+                if s0 - 1e-6 <= x <= s1 + 1e-6:
+                    ch = C[ci]; p = at(ch.P, ch.s, x)[0]; ch.xs.append(x)
+                    if (round(p[0] * 4), round(p[1] * 4)) not in CROSS_DIR:
+                        jx.append((ci, x, 'signalised' if lit else 'marked' if painted else 'unmarked'))
+                    break
+
+    def touching(ci, sg, e):
+        iv = FI[ci, sg]
+        if not iv: return None
+        ch = C[ci]
+        if e == 0 and iv[0][0] <= 1.0: return iv[0]
+        if e == 1 and iv[-1][1] >= ch.L - 1.0: return iv[-1]
+        return None
+
+    def end_reason(ci, sg, e):
+        ch = C[ci]
+        if not len(ch.reason): return 0
+        r = ch.reason[sg]; return int(r[0] if e == 0 else r[-1])
+    corners = []
+    for root, arm_list in groups.items():
+        keys = {C[ci].keys[e] for ci, e in arm_list}
+        ctr = np.mean([C[ci].P[0 if e == 0 else -1] for ci, e in arm_list], axis=0)
+        info = []
+        for ci, e in arm_list:
+            ch = C[ci]; x = min(15.0, ch.L); p = at(ch.P, ch.s, x if e == 0 else ch.L - x)[0]
+            ang = math.atan2(p[1] - ctr[1], p[0] - ctr[0]); left = 1 if e == 0 else -1
+            info.append(dict(ci=ci, e=e, ang=ang, left=left, right=-left, trim={1: 0.0, -1: 0.0}, joined=set(),
+                             iv={sd: touching(ci, sd, e) for sd in (1, -1)}))
+        info.sort(key=lambda a: a['ang'])
+        seq = [(n, side) for n in range(len(info)) for side in ('right', 'left')]
+        have = {(n, side): touching(info[n]['ci'], info[n][side], info[n]['e']) is not None for n, side in seq}
+        for i, (n, side) in enumerate(seq):
+            if side != 'left' or not have[n, side]: continue
+            nxt = next((seq[(i + j) % len(seq)] for j in range(1, len(seq)) if have[seq[(i + j) % len(seq)]]), None)
+            if nxt is None or nxt[1] != 'right': continue
+            a, b = info[n], info[nxt[0]]
+            ia, ib = touching(a['ci'], a['left'], a['e']), touching(b['ci'], b['right'], b['e'])
+            ca, cb = C[a['ci']], C[b['ci']]
+            la = outward(FL[a['ci'], a['left']], ca.s, ca.L, a['e'], CORNER_REACH + 5)
+            lb = outward(FL[b['ci'], b['right']], cb.s, cb.L, b['e'], CORNER_REACH + 5)
+            la, lb = clean(la), clean(lb)
+            if la is None or lb is None: continue
+            try: hit = shapely.intersection(shapely.linestrings(la), shapely.linestrings(lb)) if a is not b else None
+            except shapely.errors.GEOSException: hit = None
+            pts = shapely.get_coordinates(hit) if hit is not None and not hit.is_empty else np.zeros((0, 2))
+            done = False
+            if len(pts):
+                pt = pts[np.argmin(np.hypot(*(pts - ctr).T))]
+                da = float(shapely.line_locate_point(shapely.linestrings(la), shapely.points(pt)))
+                db = float(shapely.line_locate_point(shapely.linestrings(lb), shapely.points(pt)))
+                la_len = ia[1] - ia[0]; lb_len = ib[1] - ib[0]
+                if da <= CORNER_REACH and db <= CORNER_REACH and da < la_len - 1.0 and db < lb_len - 1.0:
+                    for arm, iv, dd, sd in ((a, ia, da, a['left']), (b, ib, db, b['right'])):
+                        ch = C[arm['ci']]
+                        if arm['e'] == 0: iv[0] = max(iv[0], dd); iv[3] = tuple(pt)
+                        else: iv[1] = min(iv[1], ch.L - dd); iv[4] = tuple(pt)
+                        arm['trim'][sd] = dd
+                    done = True
+            if not done:
+                pa, pb = la[0], lb[0]; g = float(np.hypot(*(pa - pb)))
+                if g < 0.5:
+                    m = tuple((pa + pb) / 2)
+                    for arm, iv in ((a, ia), (b, ib)):
+                        if arm['e'] == 0: iv[3] = m
+                        else: iv[4] = m
+                elif g < CORNER_GAP: corners.append(('c', a, ia, b, ib)); a['joined'].add(a['left']); b['joined'].add(b['right'])
+        # a footpath that meets no other at the junction stops where the street it meets has its own footpaths
+        for arm in info:
+            others = [CW[C[o['ci']].wi[0 if o['e'] == 0 else -1]]['w'] / 2 for o in info if o is not arm]
+            if not others: continue
+            back = max(others) + CASING[5][1]; ch = C[arm['ci']]
+            for sd, iv in arm['iv'].items():
+                if iv is None or sd in arm['joined'] or arm['trim'][sd] or (iv[3] if arm['e'] == 0 else iv[4]) is not None: continue
+                if arm['e'] == 0: iv[0] = max(iv[0], min(back, 0.45 * ch.L))
+                else: iv[1] = min(iv[1], ch.L - min(back, 0.45 * ch.L))
+                arm['trim'][sd] = min(back, 0.45 * ch.L)
+        # an implied crossing of each arm just beyond its corners, unless a crossing stands near; a divided road's two
+        # carriageways (arms with only the median between them) are crossed as one
+        groups_ = []
+        for n, arm in enumerate(info):
+            if groups_ and end_reason(groups_[-1][-1]['ci'], groups_[-1][-1]['left'], groups_[-1][-1]['e']) == 2 and end_reason(arm['ci'], arm['right'], arm['e']) == 2:
+                groups_[-1].append(arm)
+            else: groups_.append([arm])
+        for grp in groups_:
+            pts, ends, skip = [], [], False
+            for arm in grp:
+                ch = C[arm['ci']]; f = CW[ch.wi[0 if arm['e'] == 0 else -1]]
+                x = max(arm['trim'][1], arm['trim'][-1], 1.0) + CROSS_BEYOND; x = min(x, 0.45 * ch.L, 30.0)
+                sc = x if arm['e'] == 0 else ch.L - x
+                near = [abs(xx - (0 if arm['e'] == 0 else ch.L)) for xx in ch.xs]
+                if f['deck'] or f['tn'] or f['c'] == 0 or any(v <= CROSS_NEAR for v in near): skip = True; break
+                arm['sc'] = sc
+            if skip: continue
+            a1, an = grp[0], grp[-1]
+            r_ok = a1['iv'][a1['right']] is not None or end_reason(a1['ci'], a1['right'], a1['e']) == 1
+            l_ok = an['iv'][an['left']] is not None or end_reason(an['ci'], an['left'], an['e']) == 1
+            if not (r_ok and l_ok): continue
+            corners.append(('x', grp))
+    return FI, RI, FL, RL, jx, corners
+
+
+
+# ------------------------------------------------------------------ the whole network
+PATH_W = {'footway': 1.8, 'path': 1.8, 'cycleway': 2.4, 'steps': 1.8, 'pedestrian': 5.0, 'track': 2.4}
+
+
+def width_tag(v):
+    try: return float(str(v).strip().removesuffix('m').strip())
+    except Exception: return None
+
+
+def attrs(kind, walk, ride, mapped, **kw):
+    a = dict(kind=kind, walk=bool(walk), ride=bool(ride), oneway=False, mapped=mapped, width=None, lit=False, sealed=True,
+             bridge=False, tunnel=False, beside=None, crossing=None)
+    a.update(kw); return a
+
+
+def zmode(f, off):
+    """How a line's heights are found: on a bridge's deck (PROF of ROADS[k], raised by off), in a tunnel, or on the ground."""
+    return ('d', f['k'], off) if f['deck'] else ('t',) if f['tn'] else ('g',)
+
+
+def level(L): return L.z[:2] if L.z[0] == 'd' else L.z[0]
+
+
+def facts(box=None):
+    """Each road's facts: the carriageways (CW, with their points in ways) and the mapped paths (MP)."""
+    RO = S['ROADS']; rid = {id(r[0]): k for k, r in enumerate(RO)}
+    CW, ways, MP = [], [], []
+    for r in S['road']:
+        g, c, link, br, tn, ly, name, ln, ow, svc, ref, sw_, hw, ms, tl, x, pt = r[:17]
+        if box is not None and not box.intersects(g): continue
+        oid, t = pt; co = shapely.get_coordinates(g)
+        if len(co) < 2: continue
+        k = rid.get(id(g)); deck = k is not None and ('r', k) in S['PROF']
+        lit = t.get('lit', 'no') not in ('no', 'disused'); tn = bool(tn); br = bool(br) or deck
+        if c <= 6:
+            if svc in ('driveway', 'parking_aisle', 'drive-through', 'emergency_access') or t.get('area') == 'yes': continue
+            bike, foot = t.get('bicycle'), t.get('foot')
+            if hw == 'busway' and not yes(bike): continue
+            closed = t.get('access') in ('no', 'private') or t.get('vehicle') in ('no', 'private')
+            dr = drive(ow, x, hw); dirs = set()
+            if yes(bike) or (bike not in NO and not closed and c != 0):
+                cyc = [t.get('cycleway' + s) or '' for s in ('', ':left', ':right', ':both')]
+                dirs = {1, -1} if dr == 0 or t.get('oneway:bicycle') == 'no' or any(v.startswith('opposite') for v in cyc) else {dr}
+            casing = c in (2, 3, 4, 5) and not link
+            fs = {s: side_tags(t, s) for s in ('left', 'right')}
+            walkable = c >= 2 and foot not in NO and not (closed and not yes(foot))
+            we = {s: walkable and (fs[s] == 'no' or (fs[s] is None and (c == 6 or (yes(foot) and not casing)))) for s in ('left', 'right')}
+            w = RO[k][3] if k is not None else width_of(c, link, hw, ln, ow, svc, x)
+            CW.append(dict(oid=oid, c=c, link=link, deck=deck, k=k, tn=tn, br=br, w=w, drive=dr, dirs=dirs, hw=hw, t=t, foot=fs,
+                           casing=casing, walkedge=we, sw=cum(co), lit=lit, name=name))
+            ways.append(co)
+        else:
+            walk, ride = access(hw, t)
+            if hw == 'steps': ride = False
+            if not (walk or ride): continue
+            kind = mapped_kind(hw, t, walk, ride)
+            wd = width_tag(t.get('width', '')) or width_tag(t.get('est_width', ''))
+            if not wd or not 0.3 <= wd <= 60: wd = PATH_W.get(hw, 1.8)
+            ow1 = t.get('oneway:bicycle') or t.get('oneway', '')
+            one = 1 if ride and ow1 in ('yes', '1', 'true') else -1 if ride and ow1 == '-1' else 0
+            MP.append(dict(oid=oid, c=c, hw=hw, t=t, kind=kind, walk=walk, ride=ride, oneway=one != 0, width=wd, lit=lit,
+                           sealed=sealed(t, kind != 'track'), br=br, tn=tn, deck=deck, k=k, co=co[::-1] if one == -1 else co))
+    return CW, ways, MP
+
+
+def taper(c, p, start=True):
+    """Line c with its first TAPER metres (a third of it, if shorter) replaced by a straight run from point p."""
+    if not start: return taper(c[::-1], p)[::-1]
+    s = cum(c); T = min(TAPER, s[-1] / 3)
+    return np.vstack([np.asarray(p, float)[None], cut(c, s, T, s[-1])])
+
+
+def kerb_point(C, FL, FI, CW, ci, sg, x):
+    """A point on side sg of chain ci at x along it: on its footpath where it has one there, else just beyond the kerb."""
+    ch = C[ci]
+    if (ci, sg) in FL and any(a - 1.0 <= x <= z + 1.0 for a, z, *_ in FI[ci, sg]):
+        p = at(FL[ci, sg], ch.s, x)[0]
+        if np.isfinite(p).all(): return p
+    q = int(np.clip(np.searchsorted(ch.s, x, 'right') - 1, 0, len(ch.P) - 2))
+    u = ch.P[q + 1] - ch.P[q]; u = u / max(float(np.hypot(*u)), 1e-9)
+    return at(ch.P, ch.s, x)[0] + np.array([-u[1], u[0]]) * sg * (CW[ch.wi[q]]['w'] / 2 + 1.1)
+
+
+def build(box=None):
+    """The network as lines with their cut points (Net), from the state S; box (a polygon in the bake's metres) for development."""
+    net = Net()
+    CW, ways, MP = facts(box)
+    log('carriageways', len(CW), 'mapped paths', len(MP))
+    segs, sdir = [], []
+    for m in MP:   # what a mapped path beside a street is, to the street's probes
+        if not m['walk'] or m['kind'] in ('crossing', 'steps'): continue
+        c = m['co']; d = np.diff(c, axis=0); ln = np.maximum(np.hypot(*d.T), 1e-9)
+        segs.append(shapely.linestrings(np.stack([c[:-1], c[1:]], 1))); sdir.append(d / ln[:, None])
+    mapped_segs = (np.concatenate(segs), np.concatenate(sdir)) if segs else (np.zeros(0), np.zeros((0, 2)))
+    C, groups, on, junction, arms = streets(net, CW, ways, mapped_segs, None)
+    cross_keys = {vk(*p) for m in MP if m['kind'] == 'crossing' for p in m['co']}
+    cw_of_k = {f['k']: i for i, f in enumerate(CW) if f['k'] is not None}
+    JX = {cw_of_k[k]: v for k, v in (S['crossings'] or {}).items() if k in cw_of_k}
+    FI, RI, FL, RL, jx, corners = lay_streets(net, C, groups, on, junction, arms, CW, ways, cross_keys, JX, S['CROSS_DIR'])
+    WG = [shapely.linestrings(w) for w in ways]
+    def wpos(wi, ch, x):   # where a point of a chain is along its way, in whole metres: with the way's id, a stretch's place
+        return int(round(float(shapely.line_locate_point(WG[wi], shapely.points(at(ch.P, ch.s, x)[0])))))
+    log('streets laid:', len(jx), 'crossings from the junction step,', sum(1 for c in corners if c[0] == 'x'), 'implied,',
+        sum(1 for c in corners if c[0] == 'c'), 'corners joined across a gap')
+
+    # footpaths beside streets
+    for (ci, sg), ivs in FI.items():
+        ch = C[ci]
+        for a, z, v, pa, pb in ivs:
+            if z - a < 1.0: continue
+            wi, d, width, mapped, wside = v; f = CW[wi]
+            c = cut(FL[ci, sg], ch.s, a, z, pa, pb)
+            if not np.isfinite(c).all(): continue
+            net.add(c, attrs('footpath', True, False, mapped, width=width, lit=f['lit'], bridge=f['br'], tunnel=f['tn'],
+                             beside={'class': f['c'], 'side': wside}), zmode(f, -0.06), ('f', f['oid'], 1 if wside == 'left' else 2, wpos(wi, ch, a)))
+    # riding on the carriageway, each side in the direction its traffic runs
+    RLI = collections.defaultdict(list)
+    for (ci, sg), ivs in RI.items():
+        ch = C[ci]
+        for a, z, v in ivs:
+            wi, d, kind, walk, wside = v; f = CW[wi]
+            c = cut(RL[ci, sg], ch.s, a, z)
+            if not np.isfinite(c).all(): continue
+            if a <= 1e-6: c = taper(c, ch.P[0], True)
+            if z >= ch.L - 1e-6: c = taper(c, ch.P[-1], False)
+            if sg < 0: c = c[::-1]
+            wd = width_tag(f['t'].get('cycleway:width', '')) if kind != 'street' else None
+            li = net.add(c, attrs(kind, walk, True, 1 if kind in ('lane', 'cycleway') else 2, oneway=True, lit=f['lit'], bridge=f['br'],
+                                  tunnel=f['tn'], width=wd or (1.5 if kind == 'lane' else 2.0 if kind == 'cycleway' else None),
+                                  beside=None if kind == 'cycleway' else {'class': f['c'], 'side': wside}, _beside={'class': f['c'], 'side': wside}),
+                         zmode(f, 0.05), ('r', f['oid'], 3 if sg * d > 0 else 4, wpos(wi, ch, a)))
+            if li is not None: RLI[ci, sg].append((a, z, li, walk))
+    # crossings: the junction step's, and the implied ones at the junctions' arms
+    for ci, x, kind in jx:
+        ch = C[ci]; q = int(np.clip(np.searchsorted(ch.s, x, 'right') - 1, 0, len(ch.P) - 2)); f = CW[ch.wi[q]]
+        if f['deck'] or f['tn']: continue
+        net.add([kerb_point(C, FL, FI, CW, ci, 1, x), kerb_point(C, FL, FI, CW, ci, -1, x)],
+                attrs('crossing', True, False, 1, crossing=kind, lit=f['lit'], width=3.0), ('g',), ('j', f['oid'], 5, wpos(ch.wi[q], ch, x)))
+    for cn in corners:
+        if cn[0] == 'x':
+            grp = cn[1]; a1, an = grp[0], grp[-1]; w1 = C[a1['ci']].wi[0 if a1['e'] == 0 else -1]; f = CW[w1]
+            p1 = kerb_point(C, FL, FI, CW, a1['ci'], a1['right'], a1['sc']); p2 = kerb_point(C, FL, FI, CW, an['ci'], an['left'], an['sc'])
+            net.add([p1, p2], attrs('crossing', True, False, 0, crossing='unmarked', lit=f['lit'], width=3.0), ('g',), ('x', f['oid'], 6, wpos(w1, C[a1['ci']], a1['sc'])))
+        else:
+            _, a, ia, b, ib = cn; ca, cb = C[a['ci']], C[b['ci']]
+            ends = []
+            for arm, iv, sd in ((a, ia, a['left']), (b, ib, b['right'])):
+                ch = C[arm['ci']]
+                if arm['e'] == 0: ends.append(np.asarray(iv[3]) if iv[3] is not None else at(FL[arm['ci'], sd], ch.s, iv[0])[0])
+                else: ends.append(np.asarray(iv[4]) if iv[4] is not None else at(FL[arm['ci'], sd], ch.s, iv[1])[0])
+            f = CW[ca.wi[0 if a['e'] == 0 else -1]]
+            net.add(ends, attrs('footpath', True, False, 0, width=ia[2][2], lit=f['lit'], beside={'class': f['c'], 'side': ia[2][4]}),
+                    ('g',), ('c', f['oid'], 7, vk(*ends[0])))
+    # mapped paths
+    sign = {vk(x, y): tg for x, y, hw, tg in S['sign'] if hw in ('crossing', 'traffic_signals')}
+    MLI = {}
+    for mi, m in enumerate(MP):
+        cr = None
+        if m['kind'] == 'crossing':
+            cr = crossing_kind(m['t'], next((sign[vk(*p)] for p in m['co'] if vk(*p) in sign), None))
+        MLI[mi] = net.add(m['co'], attrs(m['kind'], m['walk'], m['ride'], 2, oneway=m['oneway'], width=m['width'], lit=m['lit'],
+                                         sealed=m['sealed'], bridge=m['br'], tunnel=m['tn'], crossing=cr),
+                          zmode(m, 0.05), ('w', m['oid'], 0, 0), way=mi)
+    # mapped paths meet where OpenStreetMap joins them: each is cut at every vertex it shares with another, or with the end of
+    # a street's chain (where that street's riding links meet)
+    cnt = collections.Counter()
+    for mi, m in enumerate(MP):
+        if MLI.get(mi) is not None: cnt.update({vk(*p) for p in m['co']})
+    for ch in C: cnt.update(set(ch.keys))
+    for mi, m in enumerate(MP):
+        if MLI.get(mi) is None: continue
+        for p in m['co'][1:-1]:
+            if cnt[vk(*p)] >= 2: net.split(MLI[mi], (float(p[0]), float(p[1])))
+    # a mapped path that meets a street between its junctions reaches the riding (or walked) edges of both sides
+    vmap = {}
+    for ci, ch in enumerate(C):
+        for q in range(1, len(ch.P) - 1): vmap.setdefault(vk(*ch.P[q]), (ci, q))
+    nconn = 0
+    for mi, m in enumerate(MP):
+        if MLI.get(mi) is None or (m['kind'] == 'crossing' and not m['ride']): continue
+        for p in m['co']:
+            hit = vmap.get(vk(*p))
+            if hit is None: continue
+            ci, q = hit; ch = C[ci]; x = ch.s[q]; P = ch.P[q]
+            for sg in (1, -1):
+                for a, z, li, walk in RLI.get((ci, sg), ()):
+                    if not (a + 1 < x < z - 1): continue
+                    w_, r_ = m['walk'] and walk, m['ride']
+                    if not (w_ or r_): break
+                    g = shapely.linestrings(net.lines[li].c)
+                    tp = shapely.get_coordinates(shapely.line_interpolate_point(g, shapely.line_locate_point(g, shapely.points(P))))[0]
+                    net.split(li, tp); net.split(MLI[mi], P)
+                    net.add([P, tp], attrs('street', w_, r_, 0), ('g',) if not CW[ch.wi[q]]['deck'] else zmode(CW[ch.wi[q]], 0.05),
+                            ('k', m['oid'], 8, vk(*P), sg))
+                    nconn += 1; break
+    log('lines', len(net.lines), 'connectors from paths to streets', nconn)
+    node_crossings(net)
+    attach_ends(net, 0.3)
+    attach_stops(net, box)
+    join_loose(net, ways, CW)
+    state_kinds(net)
+    net.stats.update(carriageways=len(CW), mapped=len(MP), chains=len(C))
+    return net
+
+
+def walking_tree(net, idx=None):
+    idx = [i for i, L in enumerate(net.lines) if L.a['walk']] if idx is None else idx
+    G = np.array([shapely.linestrings(net.lines[i].c) for i in idx], dtype=object)
+    return idx, G, STRtree(G)
+
+
+def node_crossings(net):
+    """Where a walking line the bake lays (a footpath, crossing, corner or walked edge) crosses another walking line at the same
+    level, both are cut there and meet. Mapped paths meet each other only where OpenStreetMap joins them."""
+    idx, G, tree = walking_tree(net)
+    laid = np.array([net.lines[i].src[0] != 'w' for i in idx])
+    qi = np.flatnonzero(laid)
+    a, b = tree.query(G[qi], predicate='intersects'); a = qi[a]
+    keep = (a != b) & (~laid[b] | (a < b))
+    a, b = a[keep], b[keep]
+    lv = [level(net.lines[i]) for i in idx]
+    ok = np.array([lv[x] == lv[y] for x, y in zip(a, b)], bool) if len(a) else np.zeros(0, bool)
+    a, b = a[ok], b[ok]
+    hits = shapely.intersection(G[a], G[b])
+    co, ix = shapely.get_coordinates(hits, return_index=True)
+    for (x, y), j in zip(co, ix):
+        p = (float(x), float(y)); net.split(idx[a[j]], p); net.split(idx[b[j]], p)
+    net.stats['crossings of laid lines'] = len(co)
+    log('noded', len(co), 'crossings of laid walking lines')
+
+
+def attach_ends(net, reach):
+    """An end of a laid walking line (or of a mapped one) within `reach` of another walking line, but not on it, is moved onto it."""
+    idx, G, tree = walking_tree(net)
+    pts, own = [], []
+    for j, i in enumerate(idx):
+        L = net.lines[i]
+        for e in (0, -1): pts.append(L.c[e]); own.append((j, e))
+    P = shapely.points(np.array(pts))
+    pi, gi = tree.query(P, predicate='dwithin', distance=reach)
+    done = set(); n = 0
+    for p_, g_ in zip(pi, gi):
+        j, e = own[p_]; i = idx[j]
+        if g_ == j or (i, e) in done: continue
+        L, T = net.lines[i], net.lines[idx[g_]]
+        if level(L) != level(T) or (L.src[0] == 'w' and T.src[0] == 'w'): continue
+        d = shapely.line_locate_point(G[g_], P[p_]); tp = shapely.get_coordinates(shapely.line_interpolate_point(G[g_], d))[0]
+        if float(np.hypot(*(tp - L.c[e]))) < 1e-6: continue
+        tl = float(shapely.length(G[g_]))
+        if d < 0.05: tp = T.c[0].copy()
+        elif d > tl - 0.05: tp = T.c[-1].copy()
+        else: net.split(idx[g_], tuple(tp))
+        L.c[e] = tp; done.add((i, e)); n += 1
+    log('ends moved onto a line', n); net.stats['ends attached'] = n
+
+
+def degrees(net, idx):
+    """Each node's count of walking line ends, the lines cut at their split points."""
+    deg = collections.Counter()
+    for i in idx:
+        L = net.lines[i]; deg[vk(*L.c[0])] += 1; deg[vk(*L.c[-1])] += 1
+        for d, p in L.splits:
+            k = vk(*p)
+            if k != vk(*L.c[0]) and k != vk(*L.c[-1]): deg[k] += 2
+    return deg
+
+
+def attach_stops(net, box=None):
+    """Station entrances, stops and wharves become nodes: each at its nearest point on a walking line within reach, joined to it
+    by a short path where it stands more than 3 m off."""
+    stops = S.get('stop') or []
+    if box is not None: stops = [s for s in stops if box.contains(shapely.points(s[1], s[2]))]
+    ent = np.array([[s[1], s[2]] for s in stops if s[0] == 'entrance']).reshape(-1, 2)
+    et = STRtree(shapely.points(ent)) if len(ent) else None
+    idx, G, tree = walking_tree(net, [i for i, L in enumerate(net.lines) if L.a['walk'] and L.z[0] != 'd'])
+    n = collections.Counter()
+    for sk, x, y, co, sid, tg in stops:
+        if sk == 'platform':
+            if tg.get('railway') == 'platform' and not any(tg.get(m) == 'yes' for m in ('bus', 'tram', 'light_rail')) and tg.get('highway') != 'bus_stop': continue
+            node = 'stop'
+        elif sk == 'station':
+            if tg.get('station') in ('light_rail', 'tram') or tg.get('light_rail') == 'yes' or tg.get('tram') == 'yes': node = 'stop'
+            else:
+                if et is not None and len(et.query(shapely.points(x, y), predicate='dwithin', distance=ENTRANCE_NEAR)): continue
+                node = 'station'
+        else: node = {'entrance': 'station', 'wharf': 'wharf'}[sk]
+        P = shapely.points(x, y)
+        r = tree.query_nearest(P, max_distance=STOP_REACH[sk], return_distance=True)
+        if not len(r[0]): n['unreached'] += 1; continue
+        g_ = int(r[0][0]) if np.ndim(r[0]) == 1 else int(r[0][1][0])
+        dist = float(r[1][0])
+        d = shapely.line_locate_point(G[g_], P); tp = tuple(shapely.get_coordinates(shapely.line_interpolate_point(G[g_], d))[0])
+        net.split(idx[g_], tp)
+        if dist > 3.0:
+            net.add([(x, y), tp], attrs('path', True, False, 0), ('g',), ('s', sid, 10, 0)); net.kind_at[vk(x, y)] = node
+        else: net.kind_at[vk(*tp)] = node
+        n[node] += 1
+    log('stops', dict(n)); net.stats.update({f'stops {k}': v for k, v in n.items()})
+
+
+def join_loose(net, ways, CW):
+    """A walking line's loose end is joined to the nearest walking line within LOOSE that it does not already touch, unless the
+    join would cross a carriageway (only a crossing's end may)."""
+    idx, G, tree = walking_tree(net)
+    deg = degrees(net, idx)
+    cw = [shapely.linestrings(ways[i]) for i, f in enumerate(CW) if f['c'] <= 5 and not f['deck'] and not f['tn']]
+    ct = STRtree(cw) if cw else None
+    pos = {i: j for j, i in enumerate(idx)}; n = 0; new = []
+    for j, i in enumerate(idx):
+        L = net.lines[i]
+        for e in (0, -1):
+            p = L.c[e]
+            if deg[vk(*p)] != 1: continue
+            P = shapely.points(p)
+            cand = tree.query(P, predicate='dwithin', distance=LOOSE)
+            best = None
+            for g_ in cand:
+                if g_ == j or level(net.lines[idx[g_]]) != level(L): continue
+                dd = float(shapely.distance(G[g_], P))
+                if (best is None or dd < best[0]) and shapely.distance(G[g_], G[j]) < SNAP: continue   # met already
+                if best is None or dd < best[0]: best = (dd, g_)
+            if best is None or best[0] < 1e-6: continue
+            g_ = best[1]; tp = shapely.get_coordinates(shapely.line_interpolate_point(G[g_], shapely.line_locate_point(G[g_], P)))[0]
+            seg = shapely.linestrings([p, tp])
+            if L.a['kind'] != 'crossing' and ct is not None and len(ct.query(seg, predicate='crosses')): continue
+            new.append((i, e, g_, tuple(tp)))
+    for i, e, g_, tp in new:
+        L = net.lines[i]; T = net.lines[idx[g_]]; net.split(idx[g_], tp)
+        kind = L.a['kind'] if L.a['kind'] in ('footpath', 'path', 'mall', 'track') else 'path'
+        net.add([L.c[e], tp], attrs(kind, True, False, 0, beside=L.a['beside'] if kind == 'footpath' else None), L.z if L.z[0] != 'd' else ('g',),
+                ('l', vk(*L.c[e]), 9, 0)); n += 1
+    log('loose ends joined', n); net.stats['loose ends joined'] = n
+
+
+# ------------------------------------------------------------------ links: cut, lifted, joined, and packed into tiles
+NET = FIN = None    # the network being finished and its pieces, global so that forked workers share them
+PIECE = 450.0       # a line is cut into links of at most this many metres on the map (the contract allows 500 along the walk)
+SNAP = 0.08         # link ends this close at the same level are one node
+
+
+def ground_split(c):
+    """Polyline c with a vertex added wherever it crosses a ground cell's edge or diagonal (the drawn ground's planes,
+    conform.tri), and which vertices are its own."""
+    CELL, ox, on = S['CELL'], S['GX0'], S['GN0']
+    u, w = (c[:, 0] - ox) / CELL, (c[:, 1] - on) / CELL
+    K, T = [np.arange(len(c), dtype=float)], [np.zeros(len(c))]
+    for g in (u, w, u + w):
+        g0, g1 = g[:-1], g[1:]; lo, hi = np.minimum(g0, g1), np.maximum(g0, g1)
+        first = np.floor(lo) + 1; n = np.maximum(0, np.ceil(hi) - first).astype(int)
+        if not n.sum(): continue
+        k = np.repeat(np.arange(len(g0)), n); v = np.repeat(first, n) + (np.arange(n.sum()) - np.repeat(np.cumsum(n) - n, n))
+        t = (v - g0[k]) / (g1[k] - g0[k]); ok = (t > 1e-9) & (t < 1 - 1e-9)
+        K.append(k[ok].astype(float)); T.append(t[ok])
+    k, t = np.concatenate(K), np.concatenate(T); o = np.lexsort((t, k)); k, t = k[o], t[o]
+    keep = np.concatenate([[True], (np.diff(k) != 0) | (np.diff(t) > 1e-9)]); k, t = k[keep].astype(int), t[keep]
+    nxt = np.minimum(k + 1, len(c) - 1)
+    return c[k] + (c[nxt] - c[k]) * t[:, None], t == 0
+
+
+def densify(c, step):
+    out, fl = [c[:1]], [True]
+    for k in range(len(c) - 1):
+        n = int(np.hypot(*(c[k + 1] - c[k])) // step)
+        if n: t = np.arange(1, n + 1) / (n + 1); out.append(c[k] + np.outer(t, c[k + 1] - c[k])); fl += [False] * n
+        out.append(c[k + 1:k + 2]); fl.append(True)
+    return np.concatenate(out), np.array(fl)
+
+
+def dp_keep(s, h, fixed, tol):
+    """Which points of a height profile (s along, h) to keep so that the rest lie within tol of it; the fixed ones always."""
+    keep = fixed.copy(); idx = np.flatnonzero(fixed); stack = list(zip(idx[:-1], idx[1:]))
+    while stack:
+        a, b = stack.pop()
+        if b - a < 2: continue
+        t = (s[a + 1:b] - s[a]) / max(s[b] - s[a], 1e-9); e = np.abs(h[a + 1:b] - (h[a] + t * (h[b] - h[a])))
+        j = int(np.argmax(e))
+        if e[j] > tol: m = a + 1 + j; keep[m] = True; stack += [(a, m), (m, b)]
+    return keep
+
+
+def deck_height(k, off, c):
+    """The deck's height at points c, in order along a line: each found where it lies along the deck's road, followed
+    along it, so that a line on a ramp that turns back over itself (a spiral) is not taken to the loop above or below."""
+    s_, p_, z_ = S['PROF'][('r', k)]; g = S['ROADS'][k][0]
+    d = shapely.line_locate_point(g, shapely.points(c))
+    if len(c) > 1:
+        st = np.hypot(*np.diff(np.asarray(c)[:, :2], axis=0).T); R = 2 * st + 0.5; ok = np.abs(np.diff(d)) <= R
+        if not ok.all():   # from the longest run of points that agree (a loop's first point may be at its start or its end)
+            from shapely.ops import substring
+            best, a, run = (0, 0), 0, 0
+            for i, v in enumerate(ok):
+                run = run + 1 if v else 0
+                if run > best[0]: best = (run, i + 1 - run)
+            a = best[1]
+            for i, j in [(i, i - 1) for i in range(a + 1, len(d))] + [(i, i + 1) for i in range(a - 1, -1, -1)]:
+                r = R[min(i, j)]
+                if abs(d[i] - d[j]) > r:
+                    lo, hi = max(0.0, d[j] - r), min(g.length, d[j] + r)
+                    d[i] = lo + substring(g, lo, hi).project(shapely.Point(c[i][:2]))
+    return np.interp(d, s_, z_) + off
+
+
+def lift(c, z):
+    """(east, north) points -> (east, north, height): on the drawn ground (or a deck), with a vertex wherever the line would
+    otherwise stray from it by more than TOL."""
+    if z[0] == 'd':
+        d, fixed = densify(c, DECK_STEP); h = deck_height(z[1], z[2], d)
+    else:
+        d, fixed = ground_split(c); h = up16(height(d[:, 0], d[:, 1]))
+    keep = dp_keep(cum(d), h, fixed, TOL)
+    return np.column_stack([d[keep], h[keep]])
+
+
+def drawn_height(z, c):
+    """The height of what a line is drawn on at points c: the ground as drawn, or the deck."""
+    return deck_height(z[1], z[2], c) if z[0] == 'd' else up16(height(c[:, 0], c[:, 1]))
+
+
+def pieces_of(i):
+    """Line i cut at its split points, then into pieces of at most PIECE metres: [(i, index, (east, north, height) points)]."""
+    L = NET.lines[i]; c = L.c; s = cum(c)
+    cuts = [(0.0, tuple(c[0])), (float(s[-1]), tuple(c[-1]))]
+    if L.splits:
+        P = np.array([p for _, p in L.splits]); d = shapely.line_locate_point(shapely.linestrings(c), shapely.points(P))
+        cuts += [(float(dd), p) for dd, (_, p) in zip(d, L.splits) if 0.05 < dd < s[-1] - 0.05]
+    cuts.sort(key=lambda t: t[0]); keep = [cuts[0]]
+    for d, p in cuts[1:-1]:
+        if d - keep[-1][0] >= 0.05 and s[-1] - d >= 0.05: keep.append((d, p))
+    keep.append(cuts[-1])
+    out = []
+    for (a, pa), (b, pb) in zip(keep, keep[1:]):
+        n = max(1, int(math.ceil((b - a) / PIECE)))
+        while True:   # on steep drawn ground (a cliff's edge) a piece's length up and down can pass the contract's 500 m
+            ps = []
+            for j in range(n):
+                a_, b_ = a + (b - a) * j / n, a + (b - a) * (j + 1) / n
+                sub = cut(c, s, a_, b_, pa if j == 0 else None, pb if j == n - 1 else None)
+                if cum(sub)[-1] < 0.05: continue
+                ps.append(lift(sub, L.z))
+            longest = max((float(np.hypot.reduce(np.diff(q, axis=0), axis=1).sum()) for q in ps), default=0.0)
+            if longest <= PIECE: break
+            n = int(math.ceil(n * longest / PIECE))
+        out += [(i, len(out) + k, q) for k, q in enumerate(ps)]
+    return out
+
+
+def _pieces(chunk): return [p for i in chunk for p in pieces_of(i)]
+
+
+def pool_map(fn, items, chunk):
+    jobs = [items[j:j + chunk] for j in range(0, len(items), chunk)]
+    from multiprocessing import get_context
+    with get_context('fork').Pool(min(16, os.cpu_count() or 4)) as p:
+        return [x for part in p.imap(fn, jobs) for x in part]
+
+
+def land_of(mids):
+    """The land use under each point, as LAND names: the area drawn on top there (bake.py's painter's order), passing over
+    small things (car parks, pitches, verges)."""
+    skip = {'parking', 'pitch', 'playground', 'pool', 'track', 'construction', 'grass', 'apron'}
+    A = [(g, c) for g, c in S['AREAS'] if c in LAND_OF and c not in skip]
+    out = np.full(len(mids), len(LAND) - 1)
+    if not A or not len(mids): return out
+    order = np.array([S['area_order'].index(c) for g, c in A]); grp = np.array([LAND.index(LAND_OF[c]) for g, c in A])
+    pi, ai = STRtree([g for g, c in A]).query(shapely.points(mids), predicate='within')
+    best = np.full(len(mids), -1)
+    for p_, a_ in zip(pi, ai):
+        if best[p_] < 0 or order[a_] > order[best[p_]]: best[p_] = a_
+    has = best >= 0; out[has] = grp[best[has]]
+    return out
+
+
+def week(mode, kind, land, allowed):
+    v = DEFAULT_WEEK.get((mode, kind), (0,) * len(LAND))[land] if allowed else 0
+    return {'volume': ptile.volume_code(v), 'class': 0, 'tide': 128, 'basis': 'representative', 'source': 0}
+
+
+def finish(net, inside=None):
+    """The links of the network, by tile: {(tx, ty): [link]}. inside(tx, ty) says which tiles to keep (development)."""
+    global NET, FIN
+    NET = net; n = len(net.lines)
+    P = pool_map(_pieces, list(range(n)), 400) if n > 4000 else _pieces(list(range(n)))
+    log('pieces', len(P))
+    # ends within SNAP of one another are one node: one point, at one height (a deck's over the ground's over a tunnel's)
+    E = np.array([p[2][e, :2] for p in P for e in (0, -1)])
+    lv = [level(net.lines[p[0]]) for p in P for _ in (0, 1)]
+    from scipy.spatial import cKDTree
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    pr = cKDTree(E).query_pairs(SNAP, output_type='ndarray').reshape(-1, 2)
+    _, lab = connected_components(coo_matrix((np.ones(len(pr)), (pr[:, 0], pr[:, 1])), shape=(len(E), len(E))), directed=False)
+    root = np.full(lab.max() + 1, len(E)); np.minimum.at(root, lab, np.arange(len(E))); root = root[lab]   # each node's first end
+    Z = np.array([p[2][e, 2] for p in P for e in (0, -1)])
+    pri = np.array([2 if isinstance(l, tuple) else 1 if l == 'g' else 0 for l in lv])
+    o = np.lexsort((Z, pri, lab)); last = np.ones(len(o), bool); last[:-1] = lab[o][1:] != lab[o][:-1]
+    top = np.empty(lab.max() + 1); top[lab[o][last]] = Z[o][last]
+    NZ = top[lab]   # each end's node height: the highest of the ends of the highest kind (deck, ground, tunnel) there
+    tp = np.empty(lab.max() + 1, int); tp[lab[o][last]] = pri[o][last]; NP = tp[lab]   # and that kind
+    NK = {}   # what each node is (a station, stop or wharf), from any of its ends
+    if net.kind_at:
+        ek = np.round(E * 16).astype(np.int64); ek = ek[:, 0] * (1 << 32) + ek[:, 1]
+        kk = {kx * (1 << 32) + ky: v for (kx, ky), v in net.kind_at.items()}
+        for a in np.flatnonzero(np.isin(ek, np.fromiter(kk.keys(), np.int64))): NK[root[a]] = kk[int(ek[a])]
+    mids = np.array([p[2][len(p[2]) // 2, :2] for p in P]); land = land_of(mids)
+    FIN = (P, E, root, NZ, NP, land, inside, NK)
+    parts = pool_map(_links, list(range(len(P))), 2000) if len(P) > 20000 else _links(list(range(len(P))))
+    tiles = collections.defaultdict(list); chk = collections.Counter(); worst = []
+    for t, a, dev in parts:
+        tiles[t].append(a)
+        r = a.pop('ramp')
+        if r: chk['links that rise to meet a deck' if r == 'deck' else 'links that rise or fall to meet a line at another height'] += 1; continue
+        if dev > 0.3: chk['links more than 0.3 m from what they are drawn on'] += 1; worst.append((round(dev, 2), a['src']))
+        chk['largest distance from what a link is drawn on, cm'] = max(chk['largest distance from what a link is drawn on, cm'], int(round(dev * 100)))
+    # an id is unique within its tile
+    clash = 0
+    for t, ls in tiles.items():
+        seen = set()
+        for a in ls:
+            salt = 0
+            while a['id'] in seen: salt += 1; a['id'] = h31(*a['src'], a['id'], salt); clash += 1
+            seen.add(a['id'])
+    nl = sum(len(v) for v in tiles.values())
+    log('links', nl, 'in', len(tiles), 'tiles; ids changed for a clash', clash, '; ground check', dict(chk), sorted(worst)[-5:])
+    net.stats.update(links=nl, clashes=clash, **chk)
+    return tiles
+
+
+def _links(idx):
+    """Links for pieces idx: [((tx, ty), link, its largest distance from what it is drawn on)]."""
+    P, E, root, NZ, NP, land, inside, NK = FIN; out = []
+
+    def snapped(c3, relift=False):
+        c3 = c3.copy(); ramp = False
+        for e, a in ((0, 2 * j), (-1, 2 * j + 1)): c3[e, :2] = E[root[a]]
+        if relift: c3 = lift(c3[:, :2], L.z)
+        for e, a in ((0, 2 * j), (-1, 2 * j + 1)):
+            dz = NZ[a] - c3[e, 2]
+            if abs(dz) > 1e-6:
+                if abs(dz) > 0.05:   # a line that meets a deck (or a line higher or lower) rises or falls to it over its last 30 m
+                    s = cum(c3[:, :2]); t = s if e == 0 else s[-1] - s
+                    c3[:, 2] += dz * np.clip(1 - t / min(30.0, max(s[-1], 1e-6)), 0, 1)
+                    ramp = 'deck' if NP[a] == 2 and level(L) == 'g' else 'other'
+                c3[e, 2] = NZ[a]
+        q = np.round(c3 * 16) / 16
+        line = np.column_stack([q[:, 0], q[:, 2], -q[:, 1]])
+        return line[np.concatenate([[True], np.abs(np.diff(line, axis=0)).sum(1) > 0])], ramp
+
+    def strays(line):   # how far it strays from what it is drawn on (the ground, or the deck), every CHECK_STEP metres
+        pl = line[:, [0, 2]] * [1, -1]; s = cum(pl)
+        ss = np.unique(np.concatenate([np.arange(0, s[-1], DECK_STEP if L.z[0] == 'd' else CHECK_STEP), [s[-1]]]))
+        pts = at(pl, s, ss); zl = np.interp(ss, s, line[:, 1])
+        return float(np.abs(zl - drawn_height(L.z, pts)).max())
+    for j in idx:
+        i, pi, c3 = P[j]; L = NET.lines[i]
+        line, ramp = snapped(c3)
+        if len(line) < 2: continue
+        tx, ty = ptile.tile_of(line)
+        if inside is not None and not inside(tx, ty): continue
+        dev = strays(line)
+        if dev > 0.25 and not ramp:   # an end moved onto its node, on steep ground: lay the line on the ground again
+            l2, r2 = snapped(c3, True)
+            if len(l2) >= 2 and not r2:
+                d2 = strays(l2)
+                if d2 < dev and ptile.tile_of(l2) == (tx, ty): line, dev = l2, d2
+        k0 = h31(*(int(v) for v in np.round(line[0] * 16))); k1 = h31(*(int(v) for v in np.round(line[-1] * 16)))
+        a = dict(L.a); kd = a['kind']
+        a.update(id=h31(*L.src, pi), ends=[k0, k1], line=line, src=L.src, ramp=ramp,
+                 nodes=[NK.get(root[2 * j]), NK.get(root[2 * j + 1])],
+                 walkWeek=week('walk', kd, land[j], a['walk']), rideWeek=week('ride', kd, land[j], a['ride']))
+        out.append(((tx, ty), a, dev))
+    return out
+
+
+def _pack(job):
+    out, (tx, ty), links = job
+    ptile.pack(f'{out}/p/{tx}_{ty}.bin', tx, ty, links); return (tx, ty)
+
+
+def write_tiles(out, tiles):
+    os.makedirs(f'{out}/p', exist_ok=True)
+    jobs = [(out, t, ls) for t, ls in sorted(tiles.items())]
+    from multiprocessing import get_context
+    with get_context('fork').Pool(min(16, os.cpu_count() or 4)) as p:
+        done = sorted(p.imap_unordered(_pack, jobs, chunksize=4))
+    return [list(t) for t in done]
+
+
+def bake(B, OUT):
+    """Called by bake.py with itself once its own tiles are written: bakes the network into OUT/p and returns the tiles written."""
+    global S
+    S = state(B); t = time.time()
+    try: inputs(S['GEO'])   # the State's bicycle network and the council areas, fetched once into GEO/paths
+    except Exception as e: log('the State\'s inputs could not be fetched; riding kinds from OpenStreetMap alone:', repr(e)[:200])
+    tiles = finish(build())
+    done = write_tiles(OUT, tiles)
+    log('p tiles', len(done), round(time.time() - t), 's')
+    return done
+
+
+# ------------------------------------------------------------------ the State's bicycle network, council areas, Waverley's footpaths
+# Fetched into GEO/paths by `paths.py inputs GEO` (bake() fetches what is missing), each from the registry record named.
+SOURCES = {
+    'sydney': {
+        'bike': ('tfnsw-bicycle-network', 'https://opendata.transport.nsw.gov.au/data/dataset/14f72d42-b09d-4b8b-900a-9e4887991f38/resource/5290a9bd-0dc8-4cfc-b7db-354c5434a7eb/download/existing_bicycle_network.zip'),
+        'councils': ('nsw-suburbs-lgas', 'https://portal.spatial.nsw.gov.au/server/rest/services/NSW_Administrative_Boundaries_Theme/FeatureServer/8/query'),
+        'waverley': ('waverley-streets-2021', 'https://opendata.transport.nsw.gov.au/data/dataset/5a6d694f-fbbf-49d9-a147-b7d7b00c8013/resource/96bf917c-9d02-40f6-8c41-81cf56452564/download/footpathdata_5.zip'),
+    },
+    'melbourne': {
+        'bike': ('dtp-bicycle-infrastructure-network', 'https://opendata.transport.vic.gov.au/dataset/6cb739f0-ccf1-47a2-b215-192daf1e501a/resource/49bd2abe-126e-439d-95ba-bdbc95c5ba9f/download/bicycle_infrastructure_network.parquet'),
+        'councils': ('vicmap-lgas', 'https://services-ap1.arcgis.com/P744lA0wf4LlBZ84/arcgis/rest/services/Vicmap_Admin/FeatureServer/9/query'),
+    },
+}
+# the State's kinds of riding way, as the contract's
+STATE_KIND = {
+    # Transport for NSW's `facility`
+    'Shared Use Path': 'shared', 'Separated Path': 'cycleway', 'Bicycle Path': 'cycleway', 'Bicycle Lane': 'lane',
+    'Parking Lane': 'street',   # riding in the kerbside parking lane: marked or not, the State does not say (STATE_AGREES)
+    'Mixed Traffic': 'street', 'Quietway': 'street', 'Shared Zone': 'street', 'Contra-flow Permitted': 'street',
+    'Emergency Stopping Lane': 'street', 'High-speed Shoulder': 'street', 'Bus Lane': 'lane',   # not 'Vehicle (motor) Only', bus or tram only
+    # Victoria's `InfraType`
+    'Shared use path (off-road)': 'shared', 'Separated path (off-road)': 'cycleway', 'Protected bike lane (on-road)': 'cycleway',
+    'Basic painted lane': 'lane', 'Buffered painted lane': 'lane', 'Shared bike/parking lane': 'lane',
+    'Shared street (sharrows)': 'street', 'Intermittent/informal (on-road)': 'street'}
+STATE_AGREES = {'Parking Lane': ('street', 'lane'), 'Intermittent/informal (on-road)': ('street', 'lane')}   # the State's names that do
+# not say whether a lane is marked there, and so agree with either of OpenStreetMap's kinds
+OFF_ROAD = {'Shared Use Path', 'Separated Path', 'Bicycle Path', 'Shared use path (off-road)', 'Separated path (off-road)'}   # the rest are on the carriageway
+STATE_REACH = {'r': 12.0, 'w': 6.0}   # metres from a riding line to the State's line taken for the same way (a road's, a path's)
+
+
+def fetch(url, path):
+    import urllib.request
+    if os.path.exists(path) and os.path.getsize(path): return path
+    req = urllib.request.Request(url, headers={'User-Agent': 'living-city-bake'})
+    with urllib.request.urlopen(req, timeout=300) as r, open(path + '.part', 'wb') as f: f.write(r.read())
+    os.replace(path + '.part', path); return path
+
+
+def read_shp(zpath, name):
+    """A zipped shapefile of lines: ([parts of each record, in the file's coordinates], [its fields as text])."""
+    import zipfile
+    z = zipfile.ZipFile(zpath); shp, dbf = z.read(name + '.shp'), z.read(name + '.dbf')
+    n, hl, rl = struct.unpack_from('<IHH', dbf, 4); fields, o = [], 32
+    while dbf[o] != 0x0D:
+        fields.append((dbf[o:o + 11].split(b'\0')[0].decode('latin1'), dbf[o + 16])); o += 32
+    recs = []
+    for i in range(n):
+        r = dbf[hl + i * rl: hl + (i + 1) * rl]; p, d = 1, {}
+        for nm, ln in fields: d[nm] = r[p:p + ln].decode('latin1').strip(); p += ln
+        recs.append(d)
+    geoms, o = [], 100
+    while o < len(shp):
+        num, clen = struct.unpack_from('>II', shp, o); o += 8; st = struct.unpack_from('<i', shp, o)[0]
+        if st == 0: geoms.append([])
+        else:
+            npart, npt = struct.unpack_from('<ii', shp, o + 36); parts = list(struct.unpack_from(f'<{npart}i', shp, o + 44))
+            pts = np.frombuffer(shp, '<f8', npt * 2, o + 44 + 4 * npart).reshape(-1, 2)
+            geoms.append([pts[a:b] for a, b in zip(parts, parts[1:] + [npt])])
+        o += clen * 2
+    return geoms, recs
+
+
+def to_local(parts, epsg):
+    """Lines in a projected system (EPSG code) -> lines in the bake's metres."""
+    from rasterio.warp import transform
+    import geo as G_
+    allp = np.vstack(parts); lon, lat = transform(f'EPSG:{epsg}', 'EPSG:4326', allp[:, 0].tolist(), allp[:, 1].tolist())
+    x, y = G_.fwd(np.array(lon), np.array(lat)); xy = np.column_stack([x, y]); out, k = [], 0
+    for p in parts: out.append(xy[k:k + len(p)]); k += len(p)
+    return out
+
+
+def arcgis(url, bounds, fields):
+    """Polygons of an ArcGIS feature service within bounds (south, west, north, east), as GeoJSON features, page by page."""
+    import urllib.request, urllib.parse
+    s_, w_, n_, e_ = bounds; out, off = [], 0
+    env = json.dumps({'xmin': w_, 'ymin': s_, 'xmax': e_, 'ymax': n_, 'spatialReference': {'wkid': 4326}})
+    while True:
+        q = urllib.parse.urlencode({'where': '1=1', 'geometry': env, 'geometryType': 'esriGeometryEnvelope', 'inSR': 4326,
+                                    'spatialRel': 'esriSpatialRelIntersects', 'outFields': fields, 'outSR': 4326, 'f': 'geojson',
+                                    'resultOffset': off, 'resultRecordCount': 100})
+        req = urllib.request.Request(url + '?' + q, headers={'User-Agent': 'living-city-bake'})
+        with urllib.request.urlopen(req, timeout=300) as r: fc = json.load(r)
+        out += fc.get('features', [])
+        if not fc.get('features') or not (fc.get('exceededTransferLimit') or fc.get('properties', {}).get('exceededTransferLimit')): break
+        off += len(fc['features'])
+    return out
+
+
+def inputs(GEO):
+    """Fetch the State's bicycle network, the council areas and (Sydney) Waverley's footpaths into GEO/paths, in the bake's metres."""
+    import geo as G_
+    cid = G_.CITY_ID; src = SOURCES.get(cid, {}); out = f'{GEO}/paths'; os.makedirs(out, exist_ok=True)
+    dl = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '.geo', 'dl', 'paths'); os.makedirs(dl, exist_ok=True)
+    bounds = (G_.S, G_.W, G_.N, G_.E); pad = 0.01
+    inb = lambda lon, lat: (bounds[1] - pad < lon < bounds[3] + pad) & (bounds[0] - pad < lat < bounds[2] + pad)
+    if 'bike' in src and not os.path.exists(f'{out}/bike.pkl'):
+        rid, url = src['bike']; f = fetch(url, os.path.join(dl, os.path.basename(url)))
+        feats = []
+        if f.endswith('.zip'):
+            geoms, recs = read_shp(f, 'Existing_Bicycle_Network')
+            keep = [(g, r) for g, r in zip(geoms, recs) if g]
+            parts = [p for g, r in keep for p in g]; loc = to_local(parts, 8058); k = 0
+            for g, r in keep:
+                for p in g:
+                    c = loc[k]; k += 1
+                    feats.append(dict(c=c, what=r.get('facility', ''), infra=r.get('infra', ''), oneway=r.get('oneway', ''), oid=None, dir=None))
+        else:
+            import duckdb
+            rows = duckdb.connect().execute(f"select OsmID, InfraType, DirRelToWay, geometry::BLOB from '{f}'").fetchall()
+            for oid, kind, d, wkb in rows:
+                g = shapely.from_wkb(bytes(wkb))
+                for p in shapely.get_parts(g):
+                    c = shapely.get_coordinates(p); x, y = G_.fwd(c[:, 0], c[:, 1])
+                    feats.append(dict(c=np.column_stack([x, y]), what=kind, infra='', oneway='', oid=oid, dir=d))
+        lim = shapely.box(*G_.fwd(bounds[1] - pad, bounds[0] - pad), *G_.fwd(bounds[3] + pad, bounds[2] + pad))
+        feats = [f_ for f_ in feats if len(f_['c']) > 1 and lim.intersects(shapely.linestrings(f_['c']))]
+        pickle.dump(dict(source=rid, feats=feats), open(f'{out}/bike.pkl', 'wb'), protocol=5); log('State bicycle network', rid, len(feats), 'lines')
+    if 'councils' in src and not os.path.exists(f'{out}/councils.pkl'):
+        rid, url = src['councils']; fs = arcgis(url, bounds, '*'); cs = []
+        for ft in fs:
+            pr = ft.get('properties') or {}
+            name = next((pr[k] for k in ('lganame', 'lga_name', 'LGANAME', 'councilname', 'abb_name') if pr.get(k)), None)
+            if not name or not ft.get('geometry'): continue
+            g = shapely.from_geojson(json.dumps(ft['geometry']))
+            g = shapely.transform(g, lambda c: np.column_stack(G_.fwd(c[:, 0], c[:, 1])))
+            cs.append((str(name).title(), g if g.is_valid else g.buffer(0)))
+        pickle.dump(dict(source=rid, councils=cs), open(f'{out}/councils.pkl', 'wb'), protocol=5); log('council areas', rid, len(cs))
+    if 'waverley' in src and not os.path.exists(f'{out}/waverley.pkl'):
+        rid, url = src['waverley']; f = fetch(url, os.path.join(dl, os.path.basename(url)))
+        geoms, recs = read_shp(f, 'FootpathData'); keep = [(g, r) for g, r in zip(geoms, recs) if g]
+        parts = [p for g, r in keep for p in g]; loc = to_local(parts, 28356); k = 0; fp = []
+        for g, r in keep:
+            for p in g:   # each a footpath's outline
+                fp.append(dict(c=loc[k], width=width_tag(r.get('PathWidth', '')), length=width_tag(r.get('PathLength', '')), side=r.get('Side', ''), street=r.get('Street', ''))); k += 1
+        pickle.dump(dict(source=rid, footpaths=fp), open(f'{out}/waverley.pkl', 'wb'), protocol=5); log("Waverley's footpaths", len(fp))
+
+
+def state_kinds(net):
+    """Each riding line's kind as the State's bicycle network names it, where that differs from what OpenStreetMap's tags
+    give; every difference is counted (net.report['state']), and the State's lines that no riding line runs along. What the
+    State has on the carriageway names the riding links there (lane, street or a protected lane); what it has off the road
+    names the mapped paths, where it calls a cycleway shared (a path the State says is shared is open to walkers). A path
+    OpenStreetMap shares that the State calls a separated or bicycle path keeps its walkers and is counted as kept."""
+    path = f"{S['GEO']}/paths/bike.pkl"
+    if not os.path.exists(path): log('no State bicycle network: riding kinds from OpenStreetMap alone'); return
+    B = pickle.load(open(path, 'rb')); feats = [f for f in B['feats'] if f['what'] in STATE_KIND]
+    rep = {'source': B['source'], 'changed km': collections.Counter(), 'changed km, by the State\'s own name': collections.Counter(),
+           'agreed km': collections.Counter(), 'kept km': collections.Counter(), 'State lines no riding link runs along, km': collections.Counter()}
+    ride = [i for i, L in enumerate(net.lines) if L.a['ride'] and L.src[0] in ('r', 'w')]
+    byoid = collections.defaultdict(list)
+    for j, f in enumerate(feats):
+        f['j'] = j
+        if f['oid'] is not None: byoid[int(f['oid'])].append(f)
+    segs, own = [], []
+    for j, f in enumerate(feats):
+        c = f['c']; segs.append(shapely.linestrings(np.stack([c[:-1], c[1:]], 1))); own.append(np.full(len(c) - 1, j))
+    segs = np.concatenate(segs) if segs else np.zeros(0); own = np.concatenate(own) if own else np.zeros(0, int)
+    sdir = np.array([shapely.get_coordinates(g)[1] - shapely.get_coordinates(g)[0] for g in segs]).reshape(-1, 2)
+    sdir = sdir / np.maximum(np.hypot(*sdir.T), 1e-9)[:, None]
+    tree = STRtree(segs) if len(segs) else None; used = np.zeros(len(feats), bool)
+    for i in ride:
+        L = net.lines[i]; kind = L.a['kind']; st = None
+        if byoid and L.src[0] in ('r', 'w') and L.src[1] in byoid:   # Victoria's names the way: its direction too
+            want = {3: 'Forward', 4: 'Reverse'}.get(L.src[2])
+            got = [f for f in byoid[L.src[1]] if (want is None or f['dir'] in (want, 'Both')) and (f['what'] in OFF_ROAD) == (L.src[0] == 'w')]
+            if got: st = STATE_KIND[got[0]['what']]; name = got[0]['what']; used[got[0]['j']] = True
+        elif tree is not None and not byoid:   # Transport for NSW's does not: by place, along the line
+            c = L.c; s = cum(c); ss = s[-1] * np.array([0.25, 0.5, 0.75]); P = at(c, s, ss)
+            q = np.clip(np.searchsorted(s, ss, 'right') - 1, 0, len(c) - 2); u = c[q + 1] - c[q]; u = u / np.maximum(np.hypot(*u.T), 1e-9)[:, None]
+            pi, gi = tree.query(shapely.points(P), predicate='dwithin', distance=STATE_REACH[L.src[0]])
+            votes = collections.Counter(); names = collections.Counter(); hit = set()
+            for a, b in zip(pi, gi):
+                w_ = feats[own[b]]['what']
+                if (w_ in OFF_ROAD) == (L.src[0] == 'w') and abs(float((u[a] * sdir[b]).sum())) > 0.85 and a not in hit:
+                    hit.add(a); votes[STATE_KIND[w_]] += 1; names[w_] += 1; used[own[b]] = True
+            if sum(votes.values()) >= 2:
+                st = votes.most_common(1)[0][0]; name = next(n_ for n_, _ in names.most_common() if STATE_KIND[n_] == st)
+        if st is None: continue
+        km = cum(L.c)[-1] / 1000
+        ok = kind in ('lane', 'street', 'cycleway') and st in ('lane', 'street', 'cycleway') if L.src[0] == 'r' else (kind, st) == ('cycleway', 'shared')
+        if st == kind or kind in STATE_AGREES.get(name, ()): rep['agreed km'][kind if st == kind else f'{kind} (the State: {name})'] += km
+        elif ok:
+            rep['changed km'][f'{kind} -> {st}'] += km; rep['changed km, by the State\'s own name'][f'{kind} -> {name}'] += km; L.a['kind'] = st
+            if L.src[0] == 'r': L.a['mapped'] = 1 if st in ('lane', 'cycleway') else 2
+            else: L.a['walk'] = True
+            if st == 'cycleway': L.a['beside'] = None
+            elif L.src[0] == 'r' and L.a.get('_beside'): L.a['beside'] = L.a['_beside']
+        else: rep['kept km'][f'{kind} (the State: {st})'] += km
+    for j, f in enumerate(feats):
+        if not used[j]: rep['State lines no riding link runs along, km'][STATE_KIND[f['what']]] += cum(f['c'])[-1] / 1000
+    net.report['state'] = {k: ({kk: round(vv, 1) for kk, vv in v.most_common()} if isinstance(v, collections.Counter) else v) for k, v in rep.items()}
+    log('the State\'s bicycle network', json.dumps(net.report['state']))
+
+
+def version(OUT, meta):
+    """meta.json's version, as codec.py works it out, with the p tiles among the tiles it hashes."""
+    import glob, hashlib
+    fs = [f for k in 'gfbmltp' for f in glob.glob(f'{OUT}/{k}/*.gz')]
+    H = hashlib.sha256()
+    extra = [f for f in ('trees.json',) if os.path.exists(f'{OUT}/{f}')]
+    for f in sorted(fs) + [OUT + '/height.bin.gz', OUT + '/shore.bin.gz', OUT + '/shapes.json', OUT + '/places.json'] + [f'{OUT}/{f}' for f in extra]:
+        H.update(open(f, 'rb').read())
+    return H.hexdigest()[:10]
+
+
+if __name__ == '__main__':
+    import gzip
+    cmd = sys.argv[1]
+    if cmd == 'state':   # GEO STATE: run bake.py's preparation (not its tiles) and keep what the network needs
+        GEO, ST = sys.argv[2], sys.argv[3]; scratch = ST + '.out'
+        sys.argv = ['bake.py', GEO, scratch]
+        import bake as B
+        pickle.dump(state(B), open(ST, 'wb'), protocol=5); log('state written', ST)
+    elif cmd == 'tiles':   # STATE OUT [south,west,north,east]: bake p tiles into OUT/p and name them in OUT/meta.json
+        ST, OUT = sys.argv[2], sys.argv[3]
+        S = pickle.load(open(ST, 'rb')); box = inside = None
+        if len(sys.argv) > 4:
+            from geo import fwd
+            s_, w_, n_, e_ = map(float, sys.argv[4].split(','))
+            (x0, y0), (x1, y1) = fwd(w_, s_), fwd(e_, n_)
+            tb = [math.floor(float(v) / 1000) for v in (x0, y0, x1, y1)]
+            inside = lambda tx, ty: tb[0] <= tx <= tb[2] and tb[1] <= ty <= tb[3]
+            box = shapely.box(tb[0] * 1000 - 500, tb[1] * 1000 - 500, (tb[2] + 1) * 1000 + 500, (tb[3] + 1) * 1000 + 500)
+            log('tiles', tb)
+        net = build(box); tiles = finish(net, inside)
+        if os.path.isdir(OUT + '/p'):
+            for f in os.listdir(OUT + '/p'): os.remove(f'{OUT}/p/{f}')
+        done = write_tiles(OUT, tiles)
+        log('wrote', len(done), 'p tiles', dict(net.stats))
+        if os.path.exists(OUT + '/meta.json'):
+            m = json.load(open(OUT + '/meta.json')); m['tiles']['p'] = done; m['v'] = version(OUT, m)
+            json.dump(m, open(OUT + '/meta.json', 'w'), separators=(',', ':'))
+            open(OUT + '/meta.json.gz', 'wb').write(gzip.compress(open(OUT + '/meta.json', 'rb').read(), 9, mtime=0))
+            log('meta.json names them; version', m['v'])
+    elif cmd == 'inputs':   # GEO: fetch the State's bicycle network, the council areas and Waverley's footpaths
+        inputs(sys.argv[2])
+    else: sys.exit(__doc__)
