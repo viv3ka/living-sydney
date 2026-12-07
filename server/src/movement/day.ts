@@ -1,6 +1,8 @@
 /** The day as the present hour reads it (docs/ACTIVE_TRAVEL_PLAN.md, part 3, "The day"): a weekday, Saturday, Sunday or public
- *  holiday; school in or out; sunrise and sunset; whether it is dark now, and how often this clock hour is dark across the
- *  year, so that darkness can be set against the usual it is already part of. Pure: the files are passed in. */
+ *  holiday; school in or out; sunrise and sunset; how dark the hour around now is, and how dark the hour around this time of
+ *  day is across the year, so that darkness can be set against the usual it is already part of. Both are taken the same way,
+ *  over the same hour by the local clock, from each day's civil dawn and dusk, so that neither steps at sunrise or sunset.
+ *  Pure: the files are passed in. */
 import { altaz, sun } from '../adapters/science/_astro.ts';
 import type { DayKind } from './stations.ts';
 
@@ -26,9 +28,10 @@ export interface Today {
   school: boolean;
   /** sunrise and sunset, local hours */
   sun: [number, number];
-  /** the sun is more than 6° below the horizon (civil twilight is over) */
-  dark: boolean;
-  /** the share of the year's days on which this clock hour's middle is dark */
+  /** the share of the hour around now (half an hour either side, by the local clock) that is dark today: the sun more than 6°
+   *  below the horizon, civil twilight over */
+  dark: number;
+  /** the same share at this time of day, the mean over the year's days */
   darkShare: number;
 }
 
@@ -56,32 +59,44 @@ export function at(date: string, hour: number, timeZone: string): number {
 
 const elevation = (ms: number, p: Place) => altaz(sun(ms), ms, p.lat, p.lon).el;
 
-/** Sunrise and sunset on a local date, local hours: where the sun's elevation crosses RISE, found to the second, read on the
- *  local clock (on the two days the clocks change, the hours since midnight are an hour off it). A day with no rise or no
- *  set (none in Australia) gives [0, 24]. */
-export function sunHours(date: string, p: Place): [number, number] {
+/** Where the sun's elevation crosses `below` on a local date, local hours, found to the second, read on the local clock (on
+ *  the two days the clocks change, the hours since midnight are an hour off it). A day with no crossing either way (none in
+ *  Australia) gives [0, 24]. */
+function crossings(date: string, p: Place, below: number): [number, number] {
   const t0 = at(date, 0, p.timeZone), step = 10 * 60e3, out: number[] = [];
   let a = elevation(t0, p);
   for (let t = t0 + step; t <= t0 + 24 * 3600e3 && out.length < 2; t += step) {
     const b = elevation(t, p);
-    if ((a < RISE) !== (b < RISE)) { let x = t - step, y = t; for (let i = 0; i < 12; i++) { const m = (x + y) / 2; if ((elevation(m, p) < RISE) === (a < RISE)) x = m; else y = m; } out.push(local(x, p.timeZone).hour); }
+    if ((a < below) !== (b < below)) { let x = t - step, y = t; for (let i = 0; i < 12; i++) { const m = (x + y) / 2; if ((elevation(m, p) < below) === (a < below)) x = m; else y = m; } out.push(local(x, p.timeZone).hour); }
     a = b;
   }
-  return out.length === 2 ? [round2(out[0]), round2(out[1])] : [0, 24];
+  return out.length === 2 ? [out[0], out[1]] : [0, 24];
 }
+/** Sunrise and sunset on a local date, local hours: where the sun's upper edge meets the horizon (RISE). */
+export function sunHours(date: string, p: Place): [number, number] { const [a, b] = crossings(date, p, RISE); return [round2(a), round2(b)]; }
+/** Civil dawn and dusk on a local date, local hours: where the sun passes DARK_BELOW. */
+export const twilight = (date: string, p: Place): [number, number] => crossings(date, p, DARK_BELOW);
 const round2 = (h: number) => Math.round(h * 100) / 100;
 
-/** For each clock hour, the share of a year's days on which the hour's middle is dark (DARK_BELOW). The usual of an hour
- *  (counts.json, the fitted week) is a mean over the year's days, dark and light alike, so a multiplier for darkness must be
- *  set against this share: dark × m / (share × m + 1 − share). */
-export function darkShares(year: number, p: Place): number[] {
-  const n = new Array(24).fill(0); let days = 0;
-  for (let t = Date.UTC(year, 0, 1, 12); t < Date.UTC(year + 1, 0, 1); t += 86400e3) {
-    const date = local(t, p.timeZone).date; days++;
-    for (let h = 0; h < 24; h++) if (elevation(at(date, h + 0.5, p.timeZone), p) < DARK_BELOW) n[h]++;
-  }
-  return n.map((v) => Math.round((v / days) * 1000) / 1000);
+/** Half the span, local hours, that darkness is taken over: the hour around an instant. */
+const HALF = 0.5;
+/** The share of the hour around `clock` (local hours) that is dark on a day with this civil dawn and dusk. A span past
+ *  midnight either way is night (no Australian dawn comes before half past three). */
+export function darkIn(clock: number, [dawn, dusk]: [number, number]): number {
+  const a = clock - HALF, b = clock + HALF, lit = Math.max(0, Math.min(b, dusk) - Math.max(a, dawn));
+  return 1 - lit / (b - a);
 }
+
+/** Each day's civil dawn and dusk over a year (twilight), from which `darkShareAt` takes the year's share at any time of day.
+ *  The usual of an hour (counts.json, the fitted week) is a mean over the year's days, dark and light alike, so a multiplier
+ *  for darkness is set against this share: (dark × m + 1 − dark) / (share × m + 1 − share). */
+export function darkYear(year: number, p: Place): [number, number][] {
+  const out: [number, number][] = [];
+  for (let t = Date.UTC(year, 0, 1, 12); t < Date.UTC(year + 1, 0, 1); t += 86400e3) out.push(twilight(local(t, p.timeZone).date, p));
+  return out;
+}
+/** The year's mean share of the hour around `clock` (local hours) that is dark. */
+export const darkShareAt = (clock: number, year: [number, number][]) => (year.length ? year.reduce((a, d) => a + darkIn(clock, d), 0) / year.length : 0);
 
 /** Within a term, a weekday that is no public holiday and no day the term closes. */
 export function schoolDay(date: string, weekday: number, holidays: HolidaysFile | null, school: SchoolDaysFile | null): boolean {
@@ -97,12 +112,12 @@ export function dayOf(date: string, weekday: number, holidays: HolidaysFile | nu
 }
 export const kindOf = (d: Day): DayKind => (d === 'holiday' ? 'sunday' : d);
 
-/** Everything about the day at `ms`. `shares` is darkShares for the year (computed once a year by the caller). */
-export function today(ms: number, p: Place, holidays: HolidaysFile | null, school: SchoolDaysFile | null, shares: number[]): Today {
+/** Everything about the day at `ms`. `year` is darkYear for the year (computed once a year by the caller). */
+export function today(ms: number, p: Place, holidays: HolidaysFile | null, school: SchoolDaysFile | null, year: [number, number][]): Today {
   const l = local(ms, p.timeZone), d = dayOf(l.date, l.weekday, holidays);
   return {
     date: l.date, hour: l.hour, day: d.day, kind: kindOf(d.day), holiday: d.holiday,
     school: schoolDay(l.date, l.weekday, holidays, school),
-    sun: sunHours(l.date, p), dark: elevation(ms, p) < DARK_BELOW, darkShare: shares[Math.min(23, Math.floor(l.hour))] ?? 0,
+    sun: sunHours(l.date, p), dark: darkIn(l.hour, twilight(l.date, p)), darkShare: darkShareAt(l.hour, year),
   };
 }

@@ -8,6 +8,8 @@ import type { Entity } from '../shared/model.ts';
 import { Store } from '../server/src/core/store.ts';
 import { ArrivalWatch, VEHICLES, type Fix } from '../server/src/movement/arrivals.ts';
 import { Stations } from '../server/src/movement/stations.ts';
+import { conditionsNow } from '../server/src/movement/conditions.ts';
+import { at, darkYear, today } from '../server/src/movement/day.ts';
 import { hourSpan, PresentHour, readTables } from '../server/src/movement/hour.ts';
 import type { CountsWeek } from '../server/src/movement/tables.ts';
 import { madeUpWeek } from './_week.ts';
@@ -102,5 +104,46 @@ describe.runIf(CITY.id === 'melbourne')("finding 3: the counters' sentence sets 
   it('says nothing where a feed of its counters has no spread for the hour', () => {
     const m = madeUpWeek(0.05);
     expect(night(0, 0, { mean: m.mean, spread: () => undefined }).said).toEqual([]);
+  });
+});
+
+describe("finding 4: the weather's sentence is the weather's, and light steps nowhere", () => {
+  const places = { sydney: { lat: -33.8688, lon: 151.2093, timeZone: 'Australia/Sydney' }, melbourne: { lat: -37.8136, lon: 144.9631, timeZone: 'Australia/Melbourne' } };
+  /** The walking multipliers at `t` from light alone, no weather. */
+  const lightAt = (t: number, place: typeof places.sydney, year: [number, number][]) => { const T = today(t, place, null, null, year); return conditionsNow(tables.P, { hour: T.hour, dark: T.dark, darkShare: T.darkShare }).walk; };
+  for (const [city, place] of Object.entries(places)) it(`changes by no more than 10% in five minutes from light alone, through the solstices and the days the clocks change (${city})`, () => {
+    for (const date of ['2026-12-22', '2027-06-21', '2026-10-04', '2027-04-04']) {
+      const year = darkYear(+date.slice(0, 4), place), t0 = at(date, 0, place.timeZone);
+      let prev = lightAt(t0, place, year), worst = 1;
+      for (let t = t0 + 5 * 60e3; t <= t0 + 24 * 3600e3; t += 5 * 60e3) {
+        const now = lightAt(t, place, year);
+        for (const k of ['commute', 'utility', 'recreation'] as const) { const r = (now[k] ?? 1) / (prev[k] ?? 1); worst = Math.max(worst, r, 1 / r); }
+        prev = now;
+      }
+      expect(worst, `${city} ${date}`).toBeLessThanOrEqual(1.1);
+    }
+  });
+  it('says nothing of the weather where the store holds no weather reading, and nothing of a dark hour as light (made up: 7 am on 25 March 2027 in Melbourne, 9:01 pm on 8 December 2026)', () => {
+    for (const [date, h] of [['2027-03-25', 7], ['2026-12-08', 21 + 1 / 60], ['2027-06-15', 17.9]] as const) {
+      const store = new Store(), hour = new PresentHour(store, null, { ...tables, drawn: null }, places.melbourne), r = hour.tick(at(date, h, 'Australia/Melbourne'))!;
+      expect(store.observations.get('movement:weather'), `${date} ${h}`).toBeUndefined();
+      expect(r.walk.why ?? '').not.toMatch(/% of days/);
+    }
+  });
+  it('says fewer only of the purposes the map draws fewer for, sourced to the weather reading (made up: rain at dawn on 8 December 2026 in Sydney, light where the hour is often dark)', () => {
+    const said = (h: number, mm: number) => {
+      const store = new Store(), hour = new PresentHour(store, null, { ...tables, drawn: null }, places.sydney), now = at('2026-12-08', h, 'Australia/Sydney');
+      store.setEnv({ key: 'weather', value: { tempC: 18, feelsC: 18, precipMmH: mm, gustMps: 3, windMps: 2 }, t: now - 5 * 60e3, source: 'weather-now', basis: 'observed' });
+      const r = hour.tick(now)!, o = store.observations.get('movement:weather'); return { r, text: o?.text, sources: o?.sources };
+    };
+    // 5:55 am, 1 mm an hour: fewer for every purpose (before, commuting and errands were drawn x1.074, more, and it said fewer)
+    const a = said(5 + 55 / 60, 1);
+    expect([a.r.walk.commute! < 1, a.r.walk.recreation! < 1]).toEqual([true, true]);
+    expect(a.text).toBe('The map draws fewer people walking. Rain, 1 mm an hour: 23% fewer for commuting and errands, 42% fewer for leisure.');
+    expect(a.sources).toEqual(['weather-now']);
+    // 5:30 am, 0.5 mm an hour: the light outweighs the rain for commuting and errands
+    const b = said(5.5, 0.5);
+    expect([b.r.walk.commute! > 1, b.r.walk.recreation! < 1]).toEqual([true, true]);
+    expect(b.text).toBe('The map draws fewer people walking for leisure. Rain, 0.5 mm an hour: 23% fewer for commuting and errands, 42% fewer for leisure.');
   });
 });

@@ -24,7 +24,7 @@ import { quality } from '../../server/src/adapters/roads/_quality.ts';
 import { PEDESTRIANS } from '../../server/src/adapters/roads/melbourne-sensors.ts';
 import type { Db } from '../../server/src/core/db.ts';
 import { Store } from '../../server/src/core/store.ts';
-import { darkShares, local } from '../../server/src/movement/day.ts';
+import { darkYear, local } from '../../server/src/movement/day.ts';
 import { FullnessBook } from '../../server/src/movement/fullness.ts';
 import { HISTORY_EVERY, PresentHour, readTables } from '../../server/src/movement/hour.ts';
 import { splitHistory, streamRecorded } from './_recorded.ts';
@@ -98,7 +98,7 @@ const h4 = retained();
 const sorted = [...ticks].sort((a, b) => a - b), q = (p: number) => sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))];
 const env = envBytes.reduce((a, b) => a + b, 0) / Math.max(1, envBytes.length), ofPulses = pulseBytes.reduce((a, b) => a + b, 0) / Math.max(1, envBytes.length);
 // what the first tick does once a year (and at start): how often each clock hour is dark, from the sun on every day of the year
-t = performance.now(); darkShares(new Date(last).getUTCFullYear(), { lat: CITY.center.lat, lon: CITY.center.lon, timeZone: CITY.timeZone }); const darkMs = performance.now() - t;
+t = performance.now(); darkYear(new Date(last).getUTCFullYear(), { lat: CITY.center.lat, lon: CITY.center.lon, timeZone: CITY.timeZone }); const darkMs = performance.now() - t;
 console.log(`${CITY.name}: node ${process.version}, heap limit ${MB(getHeapStatistics().heap_size_limit)}; ${frames} frames, ${new Date(first).toISOString()} to ${new Date(last).toISOString()}, at most ${most} entities in the store${counters.length ? ` (${counters.length} of them counters)` : ''}`);
 console.log(`  readTables: ${ms(loadMs)}, retaining ${MB(h1 - h0)}; PresentHour built in ${ms(buildMs)}, retaining ${MB(h2 - h1)} more`);
 console.log(`  a tick (every 15 s): median ${ms(q(0.5))}, 95th percentile ${ms(q(0.95))}, longest ${ms(sorted.at(-1)!)}, longest after the first ${ms(Math.max(...ticks.slice(1)))} (the first: ${ms(ticks[0])}, of which ${ms(darkMs)} the year's darkness by clock hour, made once a year; it also saves the kv)`);

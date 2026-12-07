@@ -15,8 +15,8 @@ import { validateReading } from '../../../shared/movement/validate.ts';
 import type { Db } from '../core/db.ts';
 import type { Store } from '../core/store.ts';
 import { ArrivalWatch, VEHICLES, fixOf, type Arrival } from './arrivals.ts';
-import { conditionsNow, RainMemory, type WeatherNow } from './conditions.ts';
-import { darkShares, dayOf, kindOf, local, today, type Day, type Today } from './day.ts';
+import { conditionsNow, RainMemory, type WeatherNow, type WeatherPart } from './conditions.ts';
+import { darkYear, dayOf, kindOf, local, today, type Day, type Today } from './day.ts';
 import { ageTrust, buildField, COUNTER_REACH, counterRatio, densest, VEHICLE_REACH, vehicleAgeTrust, type Point } from './field.ts';
 import { FullnessBook, MIN_ARRIVALS } from './fullness.ts';
 import { groundPulses, KEEP, MOST, PER_STATION, vehiclePulse } from './pulses.ts';
@@ -53,7 +53,7 @@ export class PresentHour {
   readonly watch: ArrivalWatch;
   readonly book: FullnessBook;
   private rain: RainMemory;
-  private shares: { year: number; v: number[] } = { year: 0, v: [] };
+  private shares: { year: number; v: [number, number][] } = { year: 0, v: [] };
   private pulses: Held[] = [];
   private vehicles: VehiclePoint[] = [];
   /** by the line a visitor knows ("Route 333", "M1"), each vehicle's latest report */
@@ -85,13 +85,13 @@ export class PresentHour {
   }
 
   private read(now: number): MovementReading | null {
-    if (this.shares.year !== new Date(now).getUTCFullYear()) this.shares = { year: new Date(now).getUTCFullYear(), v: darkShares(new Date(now).getUTCFullYear(), this.place) };
+    if (this.shares.year !== new Date(now).getUTCFullYear()) this.shares = { year: new Date(now).getUTCFullYear(), v: darkYear(new Date(now).getUTCFullYear(), this.place) };
     const T = today(now, this.place, this.tables.holidays, this.tables.school, this.shares.v), hour = Math.floor(T.hour);
     this.pastTables(+T.date.slice(0, 4));
     // the weather only while it is the present: a reading older than weather-now calls current is none
     const w = this.store.envs.get('weather'), weather = w && now - w.t <= WEATHER_AGE ? (w.value as WeatherNow) : undefined;
     this.rain.add(now, weather?.precipMmH ?? weather?.rainMmH);
-    const { walk, ride } = conditionsNow(this.tables.P, { weather, rain2h: this.rain.last2h(now), hour: T.hour, dark: T.dark, darkShare: T.darkShare, normal: this.tables.normal });
+    const { walk, ride, weather: part } = conditionsNow(this.tables.P, { weather, rain2h: this.rain.last2h(now), hour: T.hour, dark: T.dark, darkShare: T.darkShare, normal: this.tables.normal });
 
     // vehicles: arrivals, their fullness, their pulses
     const ents = [...this.store.entities.values()];
@@ -140,7 +140,7 @@ export class PresentHour {
     const problems = validateReading(reading).join('; ');
     if (problems) { if (problems !== this.problems) console.error(`movement: the reading breaks the contract and is not sent: ${problems}`); this.problems = problems; return null; }
     this.store.setEnv({ key: 'movement', value: reading, t: now, source: 'movement', basis: 'estimated' });
-    this.sentences(reading, T, counters, down, now, { walk: walk.why });
+    this.sentences(reading, T, counters, down, now, weather && w ? { source: w.source, walk: part.walk } : undefined);
     // stop names the feeds gave that stations.json does not carry: said once an hour in the server's log, for S to add
     if (now - this.toldAt >= 3600e3) { this.toldAt = now; if (this.watch.unmatched.size) { console.log(`movement: stop names no station carries in the last hour: ${[...this.watch.unmatched].sort((a, b) => b[1] - a[1]).slice(0, 30).map(([k, n]) => `${k} (${n})`).join('; ')}`); this.watch.unmatched.clear(); } }
     if (now - this.keptAt > 5 * 60e3) { this.keptAt = now; try { this.db?.kvSet(KV.fullness, this.book.kept()); this.db?.kvSet(KV.rain, this.rain); } catch { /* history optional */ } }
@@ -195,7 +195,7 @@ export class PresentHour {
 
   /** The sentences the reading supports (Observations), each marked as what it is. The feed shows the mark ("Coincidence in
    *  the data", "Inferred"), so the words say what is so, once, and add no disclaimer (the site's words, docs/ACTIVE_TRAVEL_PLAN.md). */
-  private sentences(r: MovementReading, T: Today, counters: ReturnType<typeof forField>['counters'], down: FeedDown[], now: number, weather: { walk?: string }) {
+  private sentences(r: MovementReading, T: Today, counters: ReturnType<typeof forField>['counters'], down: FeedDown[], now: number, weather?: { source: string; walk: WeatherPart }) {
     const out: Observation[] = [], base = { t: now, lat: undefined, lon: undefined, expires: now + 90e3 };
     // counters against their usual: observed, and only where they are counted; the hour most of them counted, named, against
     // the mean of that hour on that day of the week (after midnight, the day before's), and only where the difference is
@@ -225,10 +225,14 @@ export class PresentHour {
     for (const d of down) out.push({ ...base, id: `movement:down:${d.id}`, kind: 'movement', certainty: 'observed', weight: 0.15,
       text: `${d.name} ${downState(d, now)}.`, evidence: [], sources: [d.id] });
     // the weather's multipliers: what the map draws, inferred from the research the parameters rest on, and the one place the
-    // weather is said (the counters' sentence says what they counted, and nothing of the weather)
-    const w = r.walk, worst = Math.min(w.commute ?? 1, w.utility ?? 1, w.recreation ?? 1);
-    if (worst < 0.85 && weather.walk) out.push({ ...base, id: 'movement:weather', kind: 'movement', certainty: 'inferred', weight: 0.2,
-      text: `The map draws fewer people walking. ${weather.walk[0].toUpperCase()}${weather.walk.slice(1)}.`, evidence: [], sources: ['weather'] });
+    // weather is said (the counters' sentence says what they counted, and nothing of the weather). Only on a weather reading
+    // that is the present, only of what the weather does (light is the hour's usual, and says nothing), and "fewer" only of
+    // the purposes the map draws fewer for and the weather is a cause of.
+    if (weather?.walk.why) {
+      const rows = (['commute', 'utility', 'recreation'] as const).filter((k) => weather.walk.rows[k] < 0.995 && (r.walk[k] ?? 1) < 0.995);
+      if (rows.length && Math.min(...rows.map((k) => weather.walk.rows[k])) < 0.85) out.push({ ...base, id: 'movement:weather', kind: 'movement', certainty: 'inferred', weight: 0.2,
+        text: `The map draws fewer people walking${rows.length === 3 ? '' : ' for ' + purposes(rows)}. ${weather.walk.why[0].toUpperCase()}${weather.walk.why.slice(1)}.`, evidence: [], sources: [weather.source] });
+    }
     // a line whose vehicles report a fuller category than the provider's model has for the hour: each vehicle once, by its
     // latest report in the last 20 minutes; one category, counted exactly; the model's share for it from S's table as it
     // stands, never from the running mean. Two facts set side by side, so a correlation.
@@ -260,6 +264,8 @@ const KIND_ONE: Record<string, string> = { bus: 'bus', metro: 'Metro', lightrail
 const KIND_PLURAL: Record<string, string> = { bus: 'buses', metro: 'Metro trains', lightrail: 'light rail vehicles', suburban: 'trains', intercity: 'trains', tram: 'trams', ferry: 'ferries' };
 /** The kind of day a usual is of. On a holiday the counters say nothing (above), and the lines' usual fullness is Sunday's. */
 const DAY_WORDS: Record<DayKind, string> = { weekday: 'a weekday', saturday: 'a Saturday', sunday: 'a Sunday' };
+const PURPOSE: Record<string, string> = { commute: 'commuting', utility: 'errands', recreation: 'leisure' };
+const purposes = (rows: readonly string[]) => (rows.length > 1 ? rows.slice(0, -1).map((r) => PURPOSE[r]).join(', ') + ' and ' + PURPOSE[rows.at(-1)!] : PURPOSE[rows[0]]);
 const WEEKDAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const CATEGORY_WORDS: Record<string, string> = { MANY_SEATS_AVAILABLE: 'many seats free', FEW_SEATS_AVAILABLE: 'few seats free', STANDING_ROOM_ONLY: 'standing room only' };
 

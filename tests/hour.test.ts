@@ -18,7 +18,7 @@ import type { FrameRow } from '../server/src/core/db.ts';
 import { Store } from '../server/src/core/store.ts';
 import { ArrivalWatch, fixOfRow, speedSources, type Arrival, type Fix } from '../server/src/movement/arrivals.ts';
 import { conditionsNow, normalFrom, RainMemory } from '../server/src/movement/conditions.ts';
-import { at, darkShares, dayOf, local, schoolDay, sunHours, today, type HolidaysFile, type SchoolDaysFile } from '../server/src/movement/day.ts';
+import { at, darkShareAt, darkYear, dayOf, local, schoolDay, sunHours, today, type HolidaysFile, type SchoolDaysFile } from '../server/src/movement/day.ts';
 import { buildField, counterRatio, densest } from '../server/src/movement/field.ts';
 import { FullnessBook, MIN_ARRIVALS, YOUNG } from '../server/src/movement/fullness.ts';
 import { PresentHour, readTables, type Tables } from '../server/src/movement/hour.ts';
@@ -42,7 +42,7 @@ describe('the day', () => {
     expect(dayOf('2026-11-03', 2, nsw).day).toBe('weekday');
     expect(dayOf('2026-08-03', 1, nsw).day).toBe('weekday'); // NSW's Bank Holiday is not a public holiday
     expect(dayOf('2026-12-12', 6, nsw).day).toBe('saturday');
-    expect(today(Date.UTC(2026, 11, 24, 23), SYD, nsw, nswSchool, new Array(24).fill(0)).kind).toBe('sunday');
+    expect(today(Date.UTC(2026, 11, 24, 23), SYD, nsw, nswSchool, []).kind).toBe('sunday');
   });
   it('has school on a term weekday, and not on a weekend, a holiday or between terms', () => {
     expect(schoolDay('2026-12-08', 2, nsw, nswSchool)).toBe(true);
@@ -60,15 +60,15 @@ describe('the day', () => {
     expect(rise).toBeCloseTo(5.62, 1); expect(set).toBeCloseTo(19.95, 1);
     const [wr, ws] = sunHours('2026-06-21', MEL); expect(wr).toBeGreaterThan(7.4); expect(ws).toBeLessThan(17.3);
   });
-  it('knows how often each clock hour is dark across the year', () => {
-    const s = darkShares(2026, MEL);
-    expect(s[12]).toBe(0); expect(s[1]).toBe(1);
-    expect(s[18]).toBeGreaterThan(0.3); expect(s[18]).toBeLessThan(0.6); // 6 pm is dark in winter only
+  it('knows how dark the hour around each time of day is across the year', () => {
+    const y = darkYear(2026, MEL);
+    expect(darkShareAt(12, y)).toBe(0); expect(darkShareAt(1, y)).toBe(1);
+    expect(darkShareAt(18.5, y)).toBeGreaterThan(0.3); expect(darkShareAt(18.5, y)).toBeLessThan(0.6); // 6 to 7 pm is dark in winter only
   });
 });
 
 describe('the weather', () => {
-  const base = { hour: 14, dark: false, darkShare: 0 };
+  const base = { hour: 14, dark: 0, darkShare: 0 };
   it('is one in a dry mild hour', () => {
     const c = conditionsNow(P, { ...base, weather: { tempC: 22, feelsC: 20, precipMmH: 0, gustMps: 5, windMps: 3 } });
     expect(c.walk).toEqual({}); expect(c.ride).toEqual({});
@@ -88,12 +88,14 @@ describe('the weather', () => {
     expect(conditionsNow(P, { ...base, rain2h: 1.2, weather: { tempC: 20, precipMmH: 1 } }).walk.commute).toBeCloseTo(0.77);
   });
   it('sets darkness against how often the hour is dark', () => {
-    // 6 pm in Melbourne is dark on about 42% of days: a dark one is under its usual, a light one over
-    const dark = conditionsNow(P, { hour: 18, dark: true, darkShare: 0.42, weather: { tempC: 15, precipMmH: 0 } }), light = conditionsNow(P, { hour: 18, dark: false, darkShare: 0.42, weather: { tempC: 15, precipMmH: 0 } });
+    // the hour around 6 pm in Melbourne is 42% dark across the year: a dark one is under its usual, a light one over
+    const dark = conditionsNow(P, { hour: 18, dark: 1, darkShare: 0.42, weather: { tempC: 15, precipMmH: 0 } }), light = conditionsNow(P, { hour: 18, dark: 0, darkShare: 0.42, weather: { tempC: 15, precipMmH: 0 } });
     expect(dark.walk.commute).toBeCloseTo(0.62 / (0.42 * 0.62 + 0.58), 2); expect(light.walk.commute).toBeCloseTo(1 / (0.42 * 0.62 + 0.58), 2);
-    expect(dark.walk.why).toMatch(/^dark, where this hour is light on 58% of days: \d+% fewer/); expect(light.walk.why).toMatch(/^light, where this hour is dark on 42% of days: \d+% more/);
+    expect(dark.walk.why).toMatch(/^darker than usual at this time of day: \d+% fewer/); expect(light.walk.why).toMatch(/^lighter than usual at this time of day: \d+% more/);
+    // half dark, as at dusk, half way
+    expect(conditionsNow(P, { hour: 18, dark: 0.5, darkShare: 0.42, weather: { tempC: 15, precipMmH: 0 } }).walk.commute).toBeCloseTo((0.5 * 0.62 + 0.5) / (0.42 * 0.62 + 0.58), 2);
     // midnight is always dark: nothing to set against
-    expect(conditionsNow(P, { hour: 0, dark: true, darkShare: 1, weather: { tempC: 15, precipMmH: 0 } }).walk).toEqual({});
+    expect(conditionsNow(P, { hour: 0, dark: 1, darkShare: 1, weather: { tempC: 15, precipMmH: 0 } }).walk).toEqual({});
   });
   it('takes riding wind and apparent temperature', () => {
     const c = conditionsNow(P, { ...base, weather: { tempC: 20, feelsC: 20, precipMmH: 0, windMps: 50 / 3.6 } });

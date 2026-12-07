@@ -337,12 +337,12 @@ describe('finding 9: a year past the tables is said, not passed over', () => {
 
 describe(`finding 10: each thing said once, counted things as counts, modelled things labelled once (${CITY.name}; made up: rain at 6 pm on a June weekday)`, () => {
   const rain = (t: number) => ({ key: 'weather', value: { tempC: 12, feelsC: 10, precipMmH: 3.2, gustMps: 6, windMps: 4 }, t, source: 'weather-now', basis: 'observed' as const });
-  it('says the weather once, as what the map draws, under its label, with darkness set against the days this hour is light', () => {
+  it('says the weather once, as what the map draws, under its label, and nothing of the dark (tests/hour-round3.test.ts, finding 4)', () => {
     const { store, hour } = present(), now = at('2027-06-15', 18.2, CITY.timeZone); store.setEnv(rain(now - 10 * 60e3));
     const r = hour.tick(now)!, said = [...store.observations.values()].filter((o) => o.id.startsWith('movement:'));
     const weather = said.filter((o) => /rain/i.test(o.text));
     expect(weather.map((o) => [o.id, o.certainty])).toEqual([['movement:weather', 'inferred']]);
-    expect(weather[0].text).toMatch(/^The map draws fewer people walking\. Rain, 3\.2 mm an hour: \d+% fewer for commuting and errands, \d+% fewer for leisure; dark, where this hour is light on \d+% of days: \d+% fewer for every purpose\.$/);
+    expect(weather[0].text).toMatch(/^The map draws fewer people walking\. Rain, 3\.2 mm an hour: \d+% fewer for commuting and errands, \d+% fewer for leisure\.$/);
     for (const w of [r.walk.why, r.ride.why]) expect(w ?? '').not.toMatch(/\(a correlation\)|shown as|as this hour is on/);
   });
   it.runIf(CITY.id === 'melbourne')("gives the counters' count in one sentence, and the rain in another, never both in one (recorded: the City of Melbourne's counts at 9 am on 25 September 2026, set on a Sunday)", () => {
