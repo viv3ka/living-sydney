@@ -7,12 +7,16 @@ import { decodeHeight, type Sections } from './codec.ts';
 import { SPAN } from './camera.ts';
 import { NearTrees, lampMaterial, treeDepth, treeGeometry, treeMaterial, treeUniforms, type TreeSource } from './trees.ts';
 import { SPECIES, loadSpecies } from './species.ts';
+import type { People } from './people.ts';
 
 export interface CityMeta {
   lat0: number; lon0: number; tile: number; cell: number; gx0: number; gn0: number; gw: number; gh: number; built: string; v?: string;
   /** true when the bake wrote trees.json (a city that hands it its trees: tools/bake/tree_hook.py); a city baked before says nothing */
   trees?: boolean;
-  tiles: Record<'g' | 'f' | 'b' | 'm' | 'l' | 't', [number, number][]>; hoods: { n: string; x: number; y: number; a: number; r: [number, number][] }[]; styles: string[];
+  /** `p`: people on foot and on wheels (docs/ACTIVE_TRAVEL_PLAN.md), in a city whose bake wrote them */
+  tiles: Record<'g' | 'f' | 'b' | 'm' | 'l' | 't', [number, number][]> & { p?: [number, number][] };
+  /** movement.json beside the tiles: true for that name, or another file's name; a city baked before says nothing */
+  movement?: boolean | string; hoods: { n: string; x: number; y: number; a: number; r: [number, number][] }[]; styles: string[];
 }
 type Decoded = { head: any; s: Sections; bytes: number };
 interface Tile { key: string; kind: string; tx: number; ty: number; cx: number; cz: number; state: 0 | 1 | 2 | 3; objs: THREE.Object3D[]; used: number; info?: Int16Array; names?: string[]; bytes: number; wantT: number; fails: number; trees?: TileTrees }
@@ -49,6 +53,8 @@ export class City {
   near = new NearTrees(); arbor = true; treeVer = 0; extraTrees: TreeSource[] = []; private nearSrc: TreeSource[] = [];
   /** bytes of decoded tiles kept on the GPU */
   budget = 260e6;
+  /** people on foot and on wheels (people.ts), set by main.ts in a city with p tiles: only then are p tiles fetched */
+  people: People | null = null;
 
   private workers: Worker[] = []; private jobs = new Map<number, { ok: (d: Decoded) => void; no: (e: unknown) => void }>(); private jid = 0;
   private decode(url: string): Promise<Decoded> {
@@ -107,6 +113,7 @@ export class City {
     } else if (t.kind === 'b' || t.kind === 'm') {
       const o = new THREE.Mesh(geom(s.p, s.a, s.i, R + 200), this.mats.bld); add(o, 7, true); if (t.kind === 'b') { t.info = s.info.slice(); t.names = head.names; }
     } else if (t.kind === 'l') { const o = new THREE.Mesh(geom(s.p, s.a, s.i, R), this.mats.bldFar); masked(o, 'bmask'); add(o, 7, true); }
+    else if (t.kind === 'p') { if (this.people) t.bytes = this.people.add(t.key, t.tx, t.ty, s); }
     else if (t.kind === 't') {
       if (s.t) {
         const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', this.treeGeo[0].getAttribute('position')); g.setAttribute('part', this.treeGeo[0].getAttribute('part')); g.setIndex(this.treeGeo[0].getIndex()); g.setAttribute('inst', once(new THREE.InstancedBufferAttribute(s.t, 4, true))); g.instanceCount = s.t.length / 4; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 20, 0), R);
@@ -146,7 +153,7 @@ export class City {
     this.frame++;
     const end = performance.now() + budgetMs; while (this.ready.length && performance.now() < end) this.ready.shift()!();
     const pxScale = Math.tan((cam.fov * Math.PI) / 360) * 2, q = this.quality, sph = new THREE.Sphere();
-    const NEAR_G = (3300 * q) / pxScale, FULL = (2100 * q) / pxScale, MID = (6400 * q) / pxScale, TREE = (2700 * q) / pxScale, TREE1 = (1000 * q) / pxScale; let water = false;
+    const NEAR_G = (3300 * q) / pxScale, FULL = (2100 * q) / pxScale, MID = (6400 * q) / pxScale, TREE = (2700 * q) / pxScale, TREE1 = (1000 * q) / pxScale, PEOPLE = (2200 * q) / pxScale; let water = false;
     for (const t of this.tiles.values()) if (t.state === 2) for (const o of t.objs) o.visible = false;
     const gmask = new Map<string, number>(), bmask = new Map<string, number>(); this.casters.length = 0; this.lights.length = 0;
     const cp = cam.position; let miss = 0; this.nearSrc.length = 0; this.near.reach = (260 * q) / pxScale; this.near.cap = Math.round(600 * Math.min(1, q));
@@ -167,6 +174,7 @@ export class City {
       if (d < TREE && this.showTrees) { const t = this.get('t', tx, ty); this.want(t, pri + 400); if (t?.state === 2) for (const o of t.objs) { if (o.userData.lamp) { o.visible = vis && U.uLamps.value > 0.02; if (U.uLamps.value > 0.02) this.lights.push(o); } else { o.visible = vis; const g = (o as THREE.Mesh).geometry as THREE.InstancedBufferGeometry, src = this.treeGeo[d < TREE1 ? 0 : 1]; if (g.getAttribute('position') !== src.getAttribute('position')) { g.setAttribute('position', src.getAttribute('position')); g.setAttribute('part', src.getAttribute('part')); g.setIndex(src.getIndex()); } const k = Math.min(1, Math.max(0.22, 1.25 - d / TREE)); g.instanceCount = Math.round(o.userData.n * k * (0.4 + 0.6 * Math.min(1, q))); if (d < TREE * 0.6) this.casters.push(o);
         // a tile any of whose trees may be within the nearest trees' reach (its corner is 707 m from its centre)
         if (vis && Math.hypot(cp.x - cx, cp.z - cz) - 720 < this.near.reach) this.nearSrc.push({ inst: t.trees!.t, kind: t.trees!.kind, ox: cx, oz: cz, count: g.instanceCount }); } } }
+      if (this.people && d < PEOPLE) { const p = this.get('p', tx, ty); this.want(p, pri + 600); if (p?.state === 2) this.people.see(p.key, this.frame, vis, d); }
     }
     for (const kind of ['f', 'l'] as const) for (const k of this.have[kind] ?? []) {
       const [tx, ty] = k.split('_').map(Number), cx = tx * 4000 + 2000, cz = -(ty * 4000 + 2000); sph.center.set(cx, 60, cz); sph.radius = 3000;
@@ -182,10 +190,11 @@ export class City {
     this.pump(); if (this.frame % 120 === 0) this.evict();
     this.sea.position.set(0, U.uTide.value, 0);
     treeUniforms.uKeep.value = 1;
+    this.people?.update(cam, this.frame, q, pxScale);
   }
   private evict() {
     const list = [...this.tiles.values()].filter((t) => t.state === 2 && t.kind !== 'f' && t.kind !== 'l').sort((a, b) => a.used - b.used); let bytes = list.reduce((s, t) => s + t.bytes, 0); const cap = this.budget * Math.min(1, this.quality);
-    for (const t of list) { if (bytes < cap || this.frame - t.used < 240) break; bytes -= t.bytes; for (const o of t.objs) { this.group.remove(o); (o as THREE.Mesh).geometry.dispose(); } t.objs = []; t.state = 0; t.info = undefined; t.trees = undefined; }
+    for (const t of list) { if (bytes < cap || this.frame - t.used < 240) break; bytes -= t.bytes; if (t.kind === 'p') this.people?.drop(t.key); for (const o of t.objs) { this.group.remove(o); (o as THREE.Mesh).geometry.dispose(); } t.objs = []; t.state = 0; t.info = undefined; t.trees = undefined; }
   }
   /** March a ray through building boxes of loaded tiles. Returns the first building hit; its id is the tile and the record's place in it. */
   pick(ray: THREE.Ray): { id: string; name: string; x: number; z: number; base: number; top: number; box: [number, number, number, number]; point: THREE.Vector3 } | null {

@@ -6,6 +6,7 @@ import { decodeTile } from '../web/src/engine/codec.ts';
 import { BASES, KEY_LIMIT, KINDS, linkRef, people, readPTile, sameNode, volumeCode, type PLink } from '../shared/movement/ptile.ts';
 import { checkParameters, isFallback, isPending, leaves, loadParameters, use } from '../shared/movement/parameters.ts';
 import { LAYERS } from '../web/src/live/layers.ts';
+import { offerPeopleLayers } from '../web/src/live/people-layers.ts';
 import { CITY } from '../shared/city.ts';
 import { KINDS as FILE_KINDS, kindOf, validate } from '../shared/movement/validate.ts';
 import { NO_READING, OCCUPANCY, ratioByte, ratioOf, trustByte, trustOf } from '../shared/movement/shapes.ts';
@@ -89,9 +90,10 @@ describe('layers', () => {
   const src = readFileSync(new URL('../web/src/live/layers.ts', import.meta.url), 'utf8');
   it('define the contract\'s layers for people on foot and riding, and the estimated flow', () => {
     for (const [id, name, group, on, note] of [['walking', 'People on foot', 'Moving', true, 'simulated'], ['riding', 'People riding', 'Moving', true, 'simulated'], ['active-flow', 'Walking and riding, estimated', 'Streets', false, 'estimated']] as const)
-      expect(src).toMatch(new RegExp(`id: '${id}', name: '${name}', group: '${group}', on: ${on},.*note: '${note}', where: \\[\\] \\}`));
+      expect(src).toMatch(new RegExp(`id: '${id}', name: '${name}', group: '${group}', on: ${on},.*note: '${note}' \\}`));
   });
-  it('offer none of them while no city has p tiles', () => { for (const id of ['walking', 'riding', 'active-flow']) expect(LAYERS.map((l) => l.id)).not.toContain(id); });
+  // workstream R offers them where meta.json lists p tiles (web/src/live/people-layers.ts; tests/people.test.ts)
+  it('offer none of them in a city without p tiles', () => { offerPeopleLayers({ tiles: {} }); for (const id of ['walking', 'riding', 'active-flow']) expect(LAYERS.map((l) => l.id)).not.toContain(id); });
   it.runIf(CITY.id === 'melbourne')('show Melbourne\'s pedestrian counters as walking and riding counters, delayed, as they were', () =>
     expect(LAYERS.find((l) => l.id === 'people')).toMatchObject({ name: 'Walking and riding counters', group: 'Streets', on: true, kinds: ['sensor'], note: 'delayed', sources: /^com-pedestrian/ }));
 });
