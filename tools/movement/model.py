@@ -41,7 +41,7 @@ def calibrations(inp, comps, root=N.ROOT):
     P = Cm.parameters(root)
     out = {}
     for c in comps:
-        path = os.path.join(N.work_dir(inp.city, root), f'calibration-{c.key}-' + N.digest(inp.stamp(), c.key, 'c3', A.RIDE_COST if c.mode == 'ride' else '') + '.json')
+        path = os.path.join(N.work_dir(inp.city, root), f'calibration-{c.key}-' + N.digest(inp.stamp(), Ld.inputs_key(inp, c.mode), c.describe(), P.get('reach'), 'c4') + '.json')
         if os.path.exists(path):
             with open(path) as f: out |= json.load(f)
             continue

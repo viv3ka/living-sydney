@@ -432,6 +432,44 @@ class CountOnly(unittest.TestCase):
         self.assertEqual([(u['name'], u['metres']) for u in Cn.unmatched(far)], [('Nowhere Lane', 55.0), ('Off the map', None)])
 
 
+class Reproducible(unittest.TestCase):
+    def test_the_loads_do_not_depend_on_the_pool(self):
+        """The review of 8 December: the blocks' loads were summed in float32 in the order the pool's workers finished, so
+        two runs of the same inputs could differ in their last bits, and with them a volume byte at a band's edge (here 790
+        cells of a small grid's loads, over four runs). The blocks are now summed in the order they were set, whatever
+        finishes first."""
+        net = grid_net(n=31, step=50.0); G = A.Graph(net, 'walk', 'metric'); rng = np.random.default_rng(0)
+        O_xy = rng.uniform(0, 1500, (600, 2)); O = rng.lognormal(3, 2, (600, 1)); D_xy = rng.uniform(0, 1500, (300, 2)); D = rng.lognormal(0, 1, (300, 1))
+        oa, da = G.attach(O_xy, k=1), G.attach(D_xy, k=1); cols = [dict(o=0, d=0, beta=1.0, reach=2000)]
+        L1, _ = A.run(G, O_xy, oa, O, D_xy, da, D, cols, block=100.0, procs=1)
+        for _ in range(4):
+            L4, _ = A.run(G, O_xy, oa, O, D_xy, da, D, cols, block=100.0, procs=6)
+            self.assertEqual(int((L4 != L1).sum()), 0)
+
+    def test_the_caches_know_what_they_rest_on(self):
+        """The review of 8 December: a cached load or decay was named by the network, the trip ends and the component, but
+        not by what the routes cost (the constants of walking's and riding's costs) nor by the survey totals the origins and
+        the decays are drawn from, so a change to either left the old loads in use. Both are now in every cache's key."""
+        from types import SimpleNamespace as NS
+        from modellib import loads as Ld
+        net = grid_net(n=5); net.d[:, 1] |= N.RIDE
+        d = tempfile.mkdtemp()
+        try:
+            os.makedirs(os.path.join(d, 'shared', 'movement', 'melbourne'))
+            tot = os.path.join(d, 'shared', 'movement', 'melbourne', 'totals.json')
+            with open(tot, 'w') as f: f.write('{"areas": []}')
+            inp = NS(city='melbourne', root=d, graph=lambda m: A.Graph(net, m))
+            k0 = Ld.inputs_key(inp, 'ride')
+            self.assertEqual(Ld.inputs_key(inp, 'ride'), k0)
+            was = A.RIDE_PREF['footpath']; A.RIDE_PREF['footpath'] = was * 2
+            try: self.assertNotEqual(Ld.inputs_key(inp, 'ride'), k0)
+            finally: A.RIDE_PREF['footpath'] = was
+            with open(tot, 'w') as f: f.write('{"areas": [1]}')
+            self.assertNotEqual(Ld.inputs_key(inp, 'ride'), k0)
+        finally:
+            shutil.rmtree(d)
+
+
 class Parameters(unittest.TestCase):
     """--parameters writes the model's section and leaves every other line of parameters.json as it was."""
 

@@ -109,7 +109,6 @@ def walk_costs(net, how):
 
 PUSH = 4.0            # a rider walking a bicycle across a gap: 5 km/h against 20 on the level (push_gaps)
 PUSH_M = 30.0         # metres: the longest walk-only link a rider walks a bicycle along, between two riding links
-RIDE_COST = 'distance-by-slope-times-preference; push 4 along walks of 30 m between riding'   # in the caches' keys for riding (the faults of 8 December, below)
 
 
 def push_gaps(net):
@@ -266,7 +265,9 @@ def run(graph, O_xy, O_att, O, D_xy, D_att, D, cols, block=1500.0, batch=16, pro
     if procs > 1 and len(jobs) > 1:
         from multiprocessing import get_context
         with get_context('fork').Pool(procs) as p:
-            it = p.imap_unordered(_block, jobs, chunksize=1)
+            # summed in the order the blocks were set, whatever finishes first: float32 sums in the pool's finishing order
+            # differed from run to run in their last bits (the review of 8 December)
+            it = p.imap(_block, jobs, chunksize=1)
             for k, res in enumerate(it):
                 _merge(loads, stats, res)
                 if label and (k + 1) % max(1, len(jobs) // 10) == 0: N.log(f'{label}: {k + 1}/{len(jobs)} blocks, {time.time() - t0:.0f} s')

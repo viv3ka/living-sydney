@@ -9,7 +9,7 @@ others, whose scale the fit finds). A cells or pairs component has one column. A
 the day: alightings, laid from the stop to the homes and jobs round it, and boardings, laid the same way, whose direction
 the week turns round.
 """
-import json, os, time
+import hashlib, json, os, time
 import numpy as np
 from scipy.sparse import coo_matrix
 from scipy.spatial import cKDTree
@@ -192,11 +192,22 @@ def _stop_attach(inp, comp, xy):
     marked = np.nonzero(net.ntype == 2)[0]; return G.attach_marked(xy, marked, 40.0, k=4, fallback=dict(k=4, reach=60.0))
 
 
+def inputs_key(inp, mode):
+    """What every cached load and decay of a mode rests on beyond the network and the trip ends (`Inputs.stamp`): what its
+    routes cost, as its graph has them (every constant of walk_costs, ride_costs and push_gaps), and the survey totals the
+    origins' trips and the decays' targets are drawn from (the city's totals.json, and Melbourne's, whose VISTA Sydney
+    borrows). The review of 8 December: a change to either had left the old loads in use."""
+    G = inp.graph(mode)
+    files = []
+    for c in sorted({inp.city, 'melbourne'}):
+        with open(os.path.join(inp.root, 'shared', 'movement', c, 'totals.json'), 'rb') as f: files.append(hashlib.sha256(f.read()).hexdigest())
+    return [N.digest(G.src, G.dst, G.link, G.cost)] + files
+
+
 def load(inp, comp, beta=None, force=False):
     """A component's loads (links, 2, columns) and what describes them, from the cache where it can."""
     beta = comp.beta if beta is None else beta
-    parts = [inp.stamp(), comp.describe(), beta, A.NOISE, MARGIN_SPEED, ATTACH, 'v4'] + ([A.RIDE_COST] if comp.mode == 'ride' else [])
-    key = N.digest(*parts)
+    key = N.digest(inp.stamp(), inputs_key(inp, comp.mode), comp.describe(), beta, A.NOISE, MARGIN_SPEED, ATTACH, 'v5')
     d = os.path.join(N.work_dir(inp.city, inp.root), 'loads'); os.makedirs(d, exist_ok=True)
     path = os.path.join(d, f'{comp.key}-{key}.npy'); mpath = path[:-4] + '.json'
     if os.path.exists(path) and os.path.exists(mpath) and not force:

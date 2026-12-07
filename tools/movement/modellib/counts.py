@@ -4,7 +4,9 @@ to the links it counts.
 What a site counts, on the network:
 - a pedestrian counter (City of Melbourne, Casey; the City of Sydney's automatic counters) stands on one footpath: the nearest
   walking link that is not a crossing, with those beside it (below);
-- a count line (City of Melbourne's transport activity counts) is drawn across what its `on` says: a path, a crossing, a cycle
+- a count line (City of Melbourne's transport activity counts; C ends their twelve months on 17 November 2026, since from
+  2 pm on 18 November every line holds about a twelfth of its usual count, handoff-counts.md, "The count lines fell to a
+  twelfth": a rerun on counts past that day must keep the cut or learn why) is drawn across what its `on` says: a path, a crossing, a cycle
   lane or a road. Walkers on a path or crossing are counted on the nearest link of that kind. Riders: the lines of one place
   on a street are summed into its cross-section and set against every riding link across the street there (`sections`);
   a section that leaves part of the street uncounted is kept out; riders on a crossing are counted on the crossing;
