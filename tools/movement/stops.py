@@ -1027,7 +1027,7 @@ def syd_build():
                 feeds.append({'adapter': 'tfnsw-metro', 'ids': [r['tsn']], 'names': [r['registerName']]})
         s, sv = six[how], svc[how]
         st = {'id': r['tsn'], 'kind': 'stop' if lr else 'station', 'name': r['registerName'], 'modes': modes, 'feeds': feeds,
-              'lat': round(r['lat'], 6), 'lon': round(r['lon'], 6), 'nodes': [],
+              'lat': round(r['lat'], 6), 'lon': round(r['lon'], 6), 'nodes': [], 'streetShare': 1.0,
               'alight': profile(out['alight'], s, 'spread'), 'board': profile(out['board'], s, 'spread'),
               'perService': profile(per_service(out['alight'], msv) if msv is not None else {k: [None] * 24 for k in DAYS}, sv, 'spread'),
               'shape': {'alight': prov['alight'], 'board': prov['board']},
@@ -1038,7 +1038,7 @@ def syd_build():
                                    'how': how, 'sumExits': sum(days[k] * sum(v or 0 for v in st['alight'][k]) for k in DAYS),
                                    'sumEntries': sum(days[k] * sum(v or 0 for v in st['board'][k]) for k in DAYS)})
         arrays.append({'id': r['tsn'], 'kind': st['kind'], 'name': st['name'], 'lat': r['lat'], 'lon': r['lon'], 'src': s,
-                       'alight': out['alight'], 'board': out['board'], 'bounds': None, 'services': msv})
+                       'alight': out['alight'], 'board': out['board'], 'bounds': None, 'services': msv, 'street': 1.0})
 
     # wharves and bus stops: the assignment files, read as people off and on, scaled from the week to the year
     reg = syd_register()
@@ -1283,6 +1283,7 @@ def ends_arrays(city: str, rows: list[dict], sources: list[dict], notes: dict, m
     import numpy as np
     n = len(rows)
     arr = {k: np.full((n, 3, 24), np.nan, dtype=np.float32) for k in ('alight', 'board', 'alightLo', 'alightHi', 'boardLo', 'boardHi', 'services')}
+    arr['streetShare'] = np.array([np.nan if r.get('street') is None else r['street'] for r in rows], dtype=np.float32)
     for i, r in enumerate(rows):
         for j, k in enumerate(DAYS):
             if r['alight']:
@@ -1314,6 +1315,7 @@ def ends_arrays(city: str, rows: list[dict], sources: list[dict], notes: dict, m
             'alightLo': 'where a row is read from loads in bands (Sydney\'s buses and wharves): the fewest who can have got off, by the bands alone',
             'alightHi': 'and the most', 'boardLo': 'the same for boarding', 'boardHi': 'and the most',
             'services': 'vehicles calling in the hour on the mean day of that kind, where a source gives them',
+            'streetShare': '[rows]: the share of a station\'s people who pass its gates, the rest changing vehicles inside (1 where alight and board are gate counts already)',
         },
         'nan': 'a value no source gives', 'sources': sources, 'notes': notes}
     dump_json(os.path.join(shared_dir(city), 'ends.stops.manifest.json'), manifest, compact=False)
@@ -1391,9 +1393,366 @@ def mel_fetch():
     mel_timetable()
 
 
+# ---- Melbourne: reduce ----------------------------------------------------------------------------------------------------
+
+# The train counts' kinds of day: school holidays are weekdays, public holidays keep Sunday's rhythm (as in Sydney).
+MEL_KIND_SQL = """case when Day_Type in ('Normal Weekday', 'School Holiday') then 0 when Day_Type = 'Saturday' then 1 else 2 end"""
+# One day of each kind in the timetable's first full week, none of them a holiday: the services that run that day
+MEL_DATES = {'weekday': dt.date(2026, 12, 9), 'saturday': dt.date(2026, 12, 12), 'sunday': dt.date(2026, 12, 13)}
+# The timetable's folders: 1 V/Line, 2 Metro Trains, 3 trams, 4 metropolitan buses (server/src/adapters/transit/_ptv.ts)
+MEL_FOLDERS = {'1': 'intercity', '2': 'suburban', '3': 'tram', '4': 'bus'}
+MEL_ADAPTER = {'1': 'tv-gtfsr-vline', '2': 'tv-gtfsr-metro-train', '3': 'tv-gtfsr-tram', '4': 'tv-gtfsr-bus'}
+MEL_BUS_KEEP = 150   # the bus stop groups with the most people off on a mean weekday that go in stations.json
+
+
+def stop_label(name: str) -> str:
+    """The name the Victorian vehicle adapters give a stop (_ptv.ts stopLabel): 'X Railway Station' → 'X Station',
+    'Glenferrie Rd/Wattletree Rd #45' → 'Glenferrie Rd/Wattletree Rd (stop 45)'."""
+    m = re.match(r'^(.*?)\s*#(\w+)$', name)
+    return f'{m.group(1)} (stop {m.group(2)})' if m else re.sub(r' Railway Station$', ' Station', name)
+
+
+def mel_counts():
+    """The train counts streamed once: each station's boardings and alightings by kind of day and quarter-hour, the mean day
+    of each kind over 2024-25, with the trains that called. A service with every count zero has, in the department's words,
+    no patronage data source: it is left out, and each station's quarter-hour is scaled by the calls it stands for."""
+    import duckdb
+    import numpy as np
+    c = duckdb.connect()
+    c.sql('set threads to 8')
+    src = f"read_csv('{os.path.join(dl_dir('melbourne'), MEL_COUNTS)}', header=true)"
+    c.sql(f"""create temp table t as select Business_Date d, Day_Type, Mode, Train_Number, Line_Name line, Station_Name stn,
+              Station_Latitude lat, Station_Longitude lon, Stop_Sequence_Number seq, {MEL_KIND_SQL} kind,
+              hour(coalesce(Arrival_Time_Scheduled, Departure_Time_Scheduled)) h,
+              minute(coalesce(Arrival_Time_Scheduled, Departure_Time_Scheduled)) // 15 q, Passenger_Boardings b, Passenger_Alightings a,
+              Passenger_Arrival_Load al from {src}""")
+    untimed = c.sql("select count(*), sum(b + a) from t where h is null").fetchall()[0]
+    c.sql("delete from t where h is null")
+    c.sql("""create temp table svc as select d, Mode, Train_Number, max(b + a + al) = 0 nodata, count(*) n from t group by all""")
+    zero = c.sql("select Mode, count(*), count(*) filter (where nodata), sum(n) filter (where nodata), sum(n) from svc group by all").fetchall()
+    ndays = dict(c.sql(f"select kind, count(distinct d) from t group by all").fetchall())
+    stations = c.sql("""select stn, avg(lat), avg(lon), list(distinct Mode), list(distinct line) from t group by stn order by stn""").fetchall()
+    ix = {s[0]: i for i, s in enumerate(stations)}
+    agg = c.sql("""select stn, kind, h * 4 + q slot, count(*) calls, count(*) filter (where not nodata) callsData,
+                   sum(b) filter (where not nodata) b, sum(a) filter (where not nodata) a
+                   from t join svc using (d, Mode, Train_Number) group by all""").fetchnumpy()
+    n = len(stations)
+    arr = {k: np.zeros((n, 3, 96)) for k in ('board', 'alight', 'calls', 'callsData')}
+    si = np.array([ix[x] for x in agg['stn']]); ki = agg['kind'].astype(int); qi = agg['slot'].astype(int)
+    for k, col in (('calls', 'calls'), ('callsData', 'callsData'), ('board', 'b'), ('alight', 'a')):
+        np.add.at(arr[k], (si, ki, qi), np.nan_to_num(agg[col].astype(float)))
+    scale = np.where(arr['callsData'] > 0, arr['calls'] / np.maximum(arr['callsData'], 1), 1.0)
+    nd = np.array([ndays.get(i, 0) for i in range(3)], dtype=float)[None, :, None]
+    for k in ('board', 'alight'):
+        arr[k] = arr[k] * scale / nd
+    arr['calls'] = arr['calls'] / nd
+    # each line's usual load arriving at each station, by kind of day and hour, for the day the feed reports fullness
+    loads = c.sql("""select line, stn, kind, h, avg(al), count(*) from t join svc using (d, Mode, Train_Number)
+                     where not nodata group by all""").fetchall()
+    kept: dict = {}
+    for line, stn, kind, h, al, cnt in loads:
+        x = kept.setdefault(line, {}).setdefault(stn, {k: [None] * 24 for k in DAYS})
+        x[DAYS[kind]][h] = round(al, 1)
+    np.savez_compressed(os.path.join(work_dir('melbourne'), 'counts.npz'), **{k: arr[k] for k in ('board', 'alight', 'calls')})
+    dump_json(os.path.join(work_dir('melbourne'), 'counts.json'), {
+        'year': ['2024-07-01', '2025-06-30'], 'days': {DAYS[k]: v for k, v in ndays.items()},
+        'stations': [{'name': s[0], 'lat': s[1], 'lon': s[2], 'modes': sorted(s[3]), 'lines': sorted(s[4])} for s in stations],
+        'noData': [{'mode': z[0], 'services': z[1], 'zero': z[2], 'zeroCalls': z[3], 'calls': z[4]} for z in zero],
+        'untimed': {'rows': untimed[0], 'people': untimed[1]}})
+    dump_json(os.path.join(out_dir('melbourne'), 'fullness-kept.json'), {
+        'asof': ASOF, 'year': '2024-25', 'what': ("each line's mean load arriving at each station, by kind of day and hour, from "
+        "the department's train counts (services with no data source left out); Victoria's feeds give the categories no meaning "
+        "in people, so these wait for the day they report fullness"), 'lines': kept}, compact=True)
+    log(f'  train counts: {n} stations; services without data {zero}; days {ndays}')
+
+
+def mel_unpack():
+    """The timetable's train, tram and metropolitan bus folders, unpacked once into the work folder."""
+    z = zipfile.ZipFile(mel_timetable())
+    for f in MEL_FOLDERS:
+        d = os.path.join(work_dir('melbourne'), 'gtfs', f)
+        if os.path.exists(os.path.join(d, 'stop_times.txt')):
+            continue
+        os.makedirs(d, exist_ok=True)
+        inner = zipfile.ZipFile(io.BytesIO(z.read(f'{f}/google_transit.zip')))
+        for n in ('stops.txt', 'routes.txt', 'trips.txt', 'stop_times.txt', 'calendar.txt', 'calendar_dates.txt'):
+            if n in inner.namelist():
+                with inner.open(n) as i, open(os.path.join(d, n), 'wb') as o:
+                    while True:
+                        b = i.read(1 << 20)
+                        if not b:
+                            break
+                        o.write(b)
+
+
+def mel_visits():
+    """Each stop's services in the timetable, by kind of day and hour (one day of each kind, MEL_DATES): calls, and calls at
+    which people can board (not a trip's last stop) and alight (not its first)."""
+    import duckdb
+    import numpy as np
+    mel_unpack()
+    c = duckdb.connect()
+    c.sql('set threads to 8')
+    out = {}
+    for f in MEL_FOLDERS:
+        d = os.path.join(work_dir('melbourne'), 'gtfs', f)
+        rd = lambda n: f"read_csv('{os.path.join(d, n)}', header=true, all_varchar=true)"
+        parts = []
+        for i, (k, day) in enumerate(MEL_DATES.items()):
+            dow = day.strftime('%A').lower()
+            ymd = day.strftime('%Y%m%d')
+            parts.append(f"""select service_id, {i} kind from {rd('calendar.txt')} where {dow} = '1' and start_date <= '{ymd}' and end_date >= '{ymd}'
+                             and service_id not in (select service_id from {rd('calendar_dates.txt')} where date = '{ymd}' and exception_type = '2')
+                             union select service_id, {i} from {rd('calendar_dates.txt')} where date = '{ymd}' and exception_type = '1'""")
+        c.sql(f"create or replace temp table active as {' union '.join(parts)}")
+        c.sql(f"""create or replace temp table v as
+                  with s as (select trip_id, stop_id, try_cast(stop_sequence as int) seq,
+                                    try_cast(split_part(coalesce(nullif(departure_time, ''), arrival_time), ':', 1) as int) % 24 h
+                             from {rd('stop_times.txt')}),
+                       tr as (select trip_id, route_id, kind from {rd('trips.txt')} join active using (service_id)),
+                       x as (select s.*, tr.route_id, tr.kind, min(seq) over (partition by s.trip_id, tr.kind) first,
+                                    max(seq) over (partition by s.trip_id, tr.kind) last from s join tr using (trip_id))
+                  select stop_id, kind, h, count(*) calls, count(*) filter (where seq < last) boardable,
+                         count(*) filter (where seq > first) alightable from x group by all""")
+        rows = c.sql('select * from v').fetchall()
+        routes = c.sql(f"""select distinct st.stop_id, r.route_short_name, r.route_id from {rd('stop_times.txt')} st
+                           join {rd('trips.txt')} t using (trip_id) join {rd('routes.txt')} r using (route_id)""").fetchall() if f in ('3', '4') else []
+        stops = read_csv(os.path.join(d, 'stops.txt'))
+        out[f] = {'rows': rows, 'routes': routes, 'stops': stops}
+        log(f'  timetable folder {f}: {len(rows)} stop-hours, {len(stops)} stops')
+    return out
+
+
+def mel_levels() -> dict:
+    """Mean daily boardings by mode for each kind of day over the latest twelve months of the monthly file. A weekday is
+    199/250 a normal weekday and 51/250 a school holiday, as in the train counts' year."""
+    rows = read_csv(os.path.join(dl_dir('melbourne'), 'monthly_average_patronage_by_day_type_and_by_mode.csv'))
+    months = sorted({(int(r['Year']), int(r['Month'])) for r in rows})[-12:]
+    acc: dict = defaultdict(lambda: defaultdict(list))
+    for r in rows:
+        if (int(r['Year']), int(r['Month'])) in months:
+            key = {'Normal Weekday': 'normal', 'School Holiday Weekday': 'school'}.get(r['Day_type'], r['Day_of_week'].lower())
+            acc[r['Mode']][key].append(float(r['Pax_daily']))
+    out = {}
+    for mode, x in acc.items():
+        mean = {k: sum(v) / len(v) for k, v in x.items()}
+        out[mode] = {'weekday': mean['normal'] * 199 / 250 + mean.get('school', mean['normal']) * 51 / 250,
+                     'saturday': mean['saturday'], 'sunday': mean['sunday']}
+    return {'months': [f'{y}-{m:02d}' for y, m in (months[0], months[-1])], 'levels': out}
+
+
+def mel_reduce():
+    mel_counts()
+    v = mel_visits()
+    import pickle
+    with open(os.path.join(work_dir('melbourne'), 'visits.pickle'), 'wb') as f:
+        pickle.dump(v, f)
+
+
+# ---- Melbourne: one table -----------------------------------------------------------------------------------------------
+
+def mel_build() -> dict:
+    import numpy as np
+    import pickle
+    w = work_dir('melbourne')
+    box = bounds('melbourne')
+    cj = load_json(os.path.join(w, 'counts.json'))
+    cz = np.load(os.path.join(w, 'counts.npz'))
+    with open(os.path.join(w, 'visits.pickle'), 'rb') as f:
+        V = pickle.load(f)
+    lv = mel_levels()
+    osm = osm_stations('melbourne')
+    src = Sources()
+    lic = 'CC BY 4.0'
+    s_counts = src('tv-train-service-passenger-counts',
+                   "Department of Transport and Planning: Train Service Passenger Counts, 2024-25, every train at every station, "
+                   "from the department's model (surveys, myki, barrier and conductor counts) and binned to tens: the mean day of "
+                   "each kind (school holidays weekdays, public holidays Sundays); a service with no data source left out and its "
+                   "station's quarter-hour scaled by the calls it stands for", lic, '2025-06')
+    s_calls = src('tv-train-service-passenger-counts:per-train',
+                  "The same counts: alightings in the hour over the trains that called", lic, '2025-06')
+    mo = f"{lv['months'][0]} to {lv['months'][1]}"
+    s_tram = src('tv-monthly-average-patronage-day-type+ptv-gtfs-schedule:tram',
+                 f"Department of Transport and Planning: mean daily tram boardings by kind of day, {mo}, spread over the stops by "
+                 f"each stop's tram services in the timetable of December 2026 (no boarding at a trip's last stop, no alighting at "
+                 f"its first): our spreading, not a count at any stop", lic, lv['months'][1])
+    s_bus = src('tv-monthly-average-patronage-day-type+ptv-gtfs-schedule:bus',
+                f"Department of Transport and Planning: mean daily metropolitan bus boardings by kind of day, {mo}, spread over the "
+                f"stops by each stop's bus services in the timetable of December 2026 (no boarding at a trip's last stop, no "
+                f"alighting at its first): our spreading, not a count at any stop", lic, lv['months'][1])
+    s_tt = {k: src(f'ptv-gtfs-schedule:{k}', f"The timetable of December 2026: the {k} services that called in the hour, over which "
+                   f"the spread alightings are divided: our spreading", lic, '2026-12') for k in ('tram', 'bus')}
+
+    # timetable stops: the parent stations of folders 1 and 2, their platforms and entrances; tram and bus stops
+    parents, children, entr = {}, defaultdict(list), defaultdict(list)
+    for f in ('1', '2'):
+        for s in V[f]['stops']:
+            lt = s.get('location_type', '')
+            if lt == '1':
+                parents[s['stop_id']] = {'name': s['stop_name'], 'lat': float(s['stop_lat']), 'lon': float(s['stop_lon']),
+                                         'folders': parents.get(s['stop_id'], {}).get('folders', set()) | {f}}
+            elif lt == '2' and s.get('parent_station'):
+                entr[s['parent_station']].append({'lat': round(float(s['stop_lat']), 6), 'lon': round(float(s['stop_lon']), 6),
+                                                  'src': 'ptv-gtfs', 'name': s['stop_name']})
+            elif lt in ('', '0') and s.get('parent_station'):
+                children[(s['parent_station'], f)].append(s['stop_id'])
+    for p, x in parents.items():
+        x['folders'] = {f for f in ('1', '2') if (p, f) in children} or x['folders']
+    by_name = defaultdict(list)
+    for p, x in parents.items():
+        by_name[norm_name(x['name'])].append(p)
+
+    stations, arrays, checks = [], [], {'unmatched': [], 'outside': []}
+    days = cj['days']
+    # the share of a station's boardings that came through its gates: the year's entries over the counts' boardings. The
+    # department's boardings include people changing trains, so at Flinders Street they are more than twice the entries
+    entries = {norm_name(r['Stop_name']): float(r['Pax_annual'] or 0)
+               for r in read_csv(os.path.join(dl_dir('melbourne'), 'annual_metropolitan_train_station_entries_fy_2024_2025.csv'))}
+    nd = np.array([days[k] for k in DAYS], dtype=float)
+    for i, s in enumerate(cj['stations']):
+        if not in_box(box, s['lat'], s['lon']):
+            checks['outside'].append(s['name'])
+            continue
+        k = norm_name(s['name'])
+        # 'Glenhuntly' is 'Glen Huntly', 'Jolimont' 'Jolimont-MCG' and 'St Albans' 'St Albans (St Albans)' in the timetable
+        cands = by_name.get(k) or [q for nm, ps in by_name.items() if nm.replace(' ', '') == k.replace(' ', '') or nm.startswith(k + ' ')
+                                   for q in ps]
+        p = min(cands, key=lambda q: haversine(s['lat'], s['lon'], parents[q]['lat'], parents[q]['lon'])) if cands else None
+        if not p or haversine(s['lat'], s['lon'], parents[p]['lat'], parents[p]['lon']) > 1500:
+            checks['unmatched'].append(s['name'])
+            p = None
+        hourly = {k: cz[k][i].reshape(3, 24, 4).sum(2) for k in ('board', 'alight', 'calls')}
+        al = {k: list(hourly['alight'][j]) for j, k in enumerate(DAYS)}
+        bo = {k: list(hourly['board'][j]) for j, k in enumerate(DAYS)}
+        modes = sorted({'suburban' if m == 'Metro Trains' else 'intercity' for m in s['modes']})
+        feeds = []
+        if p:
+            for f in sorted(parents[p]['folders']):
+                feeds.append({'adapter': MEL_ADAPTER[f], 'ids': [p] + sorted(children.get((p, f), [])), 'names': [stop_label(parents[p]['name'])]})
+        lat, lon = (parents[p]['lat'], parents[p]['lon']) if p else (s['lat'], s['lon'])
+        name = stop_label(parents[p]['name']) if p else s['name'] + ' Station'
+        yb = float((cz['board'][i].sum(1) * nd).sum())
+        street = round(min(1.0, entries[k] / yb), 3) if entries.get(k) and yb > 0 else None
+        stations.append({'id': p or 'train:' + norm_name(s['name']).replace(' ', '-'), 'kind': 'station', 'name': name, 'modes': modes,
+                         'feeds': feeds, 'lat': round(lat, 6), 'lon': round(lon, 6), 'nodes': [], 'streetShare': street,
+                         'alight': profile(al, s_counts, 'model'), 'board': profile(bo, s_counts, 'model'),
+                         'perService': profile(per_service(al, hourly['calls']), s_calls, 'model'),
+                         'entrances': entrance_list(osm, lat, lon, name, entr.get(p, []) if p else []), 'lines': s['lines']})
+        arrays.append({'id': stations[-1]['id'], 'kind': 'station', 'name': name, 'lat': lat, 'lon': lon, 'src': s_counts, 'basis': 'model',
+                       'alight': al, 'board': bo, 'bounds': None, 'services': hourly['calls'], 'street': street})
+
+    # trams and buses: the month's mean day of each kind spread by the timetable's services
+    groups_out = {}
+    for f, mode, level_key, s_x in (('3', 'tram', 'Tram', s_tram), ('4', 'bus', 'MetroBus', s_bus)):
+        rows, stops = V[f]['rows'], {s['stop_id']: s for s in V[f]['stops']}
+        sid = sorted({r[0] for r in rows})
+        ix = {x: i for i, x in enumerate(sid)}
+        n = len(sid)
+        calls, bw, aw = np.zeros((n, 3, 24)), np.zeros((n, 3, 24)), np.zeros((n, 3, 24))
+        for stop, kind, h, cl, b, a in rows:
+            calls[ix[stop], kind, h] += cl; bw[ix[stop], kind, h] += b; aw[ix[stop], kind, h] += a
+        lev = np.array([lv['levels'][level_key][k] for k in DAYS])[None, :, None]
+        board = bw / bw.sum((0, 2), keepdims=True) * lev
+        alight = aw / aw.sum((0, 2), keepdims=True) * lev
+        routes = defaultdict(set)
+        for stop, short, rid in V[f]['routes']:
+            routes[stop].add(short or rid)
+        groups = defaultdict(list)
+        for x in sid:
+            s = stops.get(x)
+            if not s:
+                continue
+            lat, lon = float(s['stop_lat']), float(s['stop_lon'])
+            if not in_box(box, lat, lon):
+                continue
+            groups[stop_label(s['stop_name'])].append(ix[x])
+            arrays.append({'id': x, 'kind': 'stop', 'name': stop_label(s['stop_name']), 'lat': lat, 'lon': lon, 'src': s_x, 'basis': 'spread',
+                           'alight': {k: list(alight[ix[x], j]) for j, k in enumerate(DAYS)},
+                           'board': {k: list(board[ix[x], j]) for j, k in enumerate(DAYS)}, 'bounds': None, 'services': calls[ix[x]]})
+        # one name can stand for stops far apart: a member more than 300 m from the group's middle is its own group
+        for g, mem in list(groups.items()):
+            if len(mem) > 1:
+                la = float(np.median([float(stops[sid[i]]['stop_lat']) for i in mem])); lo = float(np.median([float(stops[sid[i]]['stop_lon']) for i in mem]))
+                for i in [i for i in mem if haversine(la, lo, float(stops[sid[i]]['stop_lat']), float(stops[sid[i]]['stop_lon'])) > 300]:
+                    groups[g].remove(i)
+                    groups[g + '|' + sid[i]] = [i]
+        kept = 0
+        cut = sorted((alight[mem].sum(0)[0].sum() for mem in groups.values()), reverse=True)[MEL_BUS_KEEP - 1] if mode == 'bus' else 0
+        checks['busCut'] = round(float(cut)) if mode == 'bus' else checks.get('busCut')
+        for g, mem in groups.items():
+            al = alight[mem].sum(0)
+            if mode == 'bus' and al[0].sum() < cut:
+                continue
+            kept += 1
+            ids = sorted(sid[i] for i in mem)
+            ad = {k: list(al[j]) for j, k in enumerate(DAYS)}
+            name = g.split('|')[0]
+            stations.append({'id': f'{mode}:{ids[0]}', 'kind': 'stop', 'name': name, 'modes': [mode],
+                             'feeds': [{'adapter': MEL_ADAPTER[f], 'ids': ids, 'names': [name]}],
+                             'lat': round(float(np.mean([float(stops[sid[i]]['stop_lat']) for i in mem])), 6),
+                             'lon': round(float(np.mean([float(stops[sid[i]]['stop_lon']) for i in mem])), 6), 'nodes': [],
+                             'alight': profile(ad, s_x, 'spread'),
+                             'board': profile({k: list(board[mem].sum(0)[j]) for j, k in enumerate(DAYS)}, s_x, 'spread'),
+                             'perService': profile(per_service(ad, calls[mem].sum(0)), s_tt[mode], 'spread'), 'entrances': [],
+                             'lines': sorted({r for i in mem for r in routes.get(sid[i], ())})})
+        groups_out[mode] = {'stops': n, 'groups': len(groups), 'kept': kept, 'levels': lv['levels'][level_key]}
+    checks['groups'] = groups_out
+    checks['levelsMonths'] = lv['months']
+    return {'stations': stations, 'arrays': arrays, 'checks': checks, 'src': src, 'cj': cj, 'cz': cz}
+
+
+def mel_checks(b: dict) -> dict:
+    """The train counts against the year's station entries (whose totals, the department says, are the entries plus a 5%
+    transfer uplift), and what the services without data were."""
+    import numpy as np
+    cj, cz, out = b['cj'], b['cz'], {}
+    days = cj['days']
+    nd = np.array([days[k] for k in DAYS], dtype=float)
+    boards = {s['name']: float((cz['board'][i].sum(1) * nd).sum()) for i, s in enumerate(cj['stations']) if 'Metro Trains' in s['modes']}
+    ent = {}
+    for r in read_csv(os.path.join(dl_dir('melbourne'), 'annual_metropolitan_train_station_entries_fy_2024_2025.csv')):
+        ent[norm_name(r['Stop_name'])] = float(r['Pax_annual'] or 0)
+    both = [(n, boards[n], ent[norm_name(n)]) for n in boards if norm_name(n) in ent and ent[norm_name(n)] > 0]
+    tb, te = sum(x[1] for x in both), sum(x[2] for x in both)
+    ratios = sorted(x[1] / x[2] for x in both)
+    out['entries'] = {'stations': len(both), 'boardings': round(tb), 'entries': round(te), 'ratio': round(tb / te, 4),
+                      'againstUplift': round(tb / (te * 1.05), 4), 'medianStationRatio': round(ratios[len(ratios) // 2], 3),
+                      'stationsOff10pc': sum(1 for r in ratios if abs(r / 1.05 - 1) > 0.10),
+                      'countsOnly': sorted(n for n in boards if norm_name(n) not in ent),
+                      'entriesOnly': sorted(k for k in ent if k not in {norm_name(n) for n in boards})}
+    out['noData'] = cj['noData']
+    out['days'] = days
+    alight = sum(float((cz['alight'][i].sum(1) * nd).sum()) for i in range(len(cj['stations'])))
+    board = sum(float((cz['board'][i].sum(1) * nd).sum()) for i in range(len(cj['stations'])))
+    out['network'] = {'boardings': round(board), 'alightings': round(alight)}
+    return out
+
+
+def mel_write():
+    b = mel_build()
+    src = b['src']
+    none = src('tv-gtfsr:none', "No meaning in people: Victoria's realtime feeds and their documentation define none of the "
+               "occupancy categories for any mode (read 7 December 2026)", 'CC BY 4.0', '2026-12')
+    fullness = {'categories': list(OCCUPANCY), 'people': {k: {'range': [None] * 7, 'src': none} for k in ('suburban', 'intercity', 'tram', 'bus')},
+                'lines': []}
+    checks = mel_checks(b)
+    checks.update(b['checks'])
+    dump_json(os.path.join(work_dir('melbourne'), 'checks.json'), checks, compact=False)
+    stations_file('melbourne', b['stations'], src.list, fullness)
+    notes = {
+        'stations': "A station's alight and board are the department's modelled alightings and boardings, people changing trains included.",
+        'trams': "Tram and bus stops carry the month's mean day by mode spread by each stop's services: our spreading, not a count.",
+        'quarterHours': f'.geo/melbourne/movement/stops-work/counts.npz keeps the train counts by quarter-hour (rows as counts.json).',
+        'cut': f'stations.json carries every station and tram stop group, and the {MEL_BUS_KEEP} bus stop groups with the most people off on a mean weekday by the spreading; these arrays carry every stop.',
+        'streetShare': "A station's streetShare is its year's gate entries over the counts' boardings: the share of people boarding who came in from the street, the rest changing trains.",
+    }
+    ends_arrays('melbourne', b['arrays'], src.list, notes, 'python -I tools/movement/stops.py melbourne write')
+    log('  checks: ' + json.dumps({k: checks[k] for k in ('entries', 'noData', 'network', 'groups')}, default=str)[:3000])
+
+
 # ---- entry ----------------------------------------------------------------------------------------------------------------
 SYDNEY = {'fetch': syd_fetch, 'reduce': syd_reduce, 'write': syd_write}
-MELBOURNE = {'fetch': mel_fetch}
+MELBOURNE = {'fetch': mel_fetch, 'reduce': mel_reduce, 'write': mel_write}
 
 if __name__ == '__main__':
     sys.exit(main(sys.argv[1:]))

@@ -28,7 +28,8 @@
   "alightHi": "and the most",
   "boardLo": "the same for boarding",
   "boardHi": "and the most",
-  "services": "vehicles calling in the hour on the mean day of that kind, where a source gives them"
+  "services": "vehicles calling in the hour on the mean day of that kind, where a source gives them",
+  "streetShare": "[rows]: the share of a station's people who pass its gates, the rest changing vehicles inside (1 where alight and board are gate counts already)"
  },
  "nan": "a value no source gives",
  "sources": [
