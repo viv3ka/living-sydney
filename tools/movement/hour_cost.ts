@@ -7,12 +7,13 @@
  *        [--occupancy]  made-up fullness on Sydney's buses, Metro and light rail, where the recording has none
  *        [--fill-book]  then every cell of the usual fullness touched once, as after weeks of live reports
  *
- *  It loads the tables as the server does (`loadTables`), builds `PresentHour`, and streams the recording a frame at a time
- *  into a store (a frame a line: snapshots as recorded, history split by `--split`), ticking once a frame at the frame's time
- *  as the server's 15 s timer would. It reports the heap (used; "retained" after a full collection), each tick's time (the
- *  tick is synchronous, so its time is how long it holds the event loop), the bytes a minute the history's env table keeps of
- *  the reading, and the kv the usual fullness keeps. The history is a stand-in that serialises as core/db.ts does, since
- *  better-sqlite3 here is built for this Mac's node and not for 22. Nothing here asks any provider. */
+ *  It reads the shared tables (`readTables`: the baked city only gates the reading and names the stations drawn), builds
+ *  `PresentHour`, and streams the recording a frame at a time into a store (a frame a line: snapshots as recorded, history
+ *  split by `--split`), ticking once a frame at the frame's time as the server's 15 s timer would. It reports the heap (used;
+ *  "retained" after a full collection), each tick's time (the tick is synchronous, so its time is how long it holds the event
+ *  loop), the bytes a minute the history's env table keeps of the reading, and the kv the usual fullness keeps. The history
+ *  is a stand-in that serialises as core/db.ts does, since better-sqlite3 here is built for this Mac's node and not for 22.
+ *  Nothing here asks any provider. */
 import { readFileSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
 import { getHeapStatistics } from 'node:v8';
@@ -25,7 +26,7 @@ import type { Db } from '../../server/src/core/db.ts';
 import { Store } from '../../server/src/core/store.ts';
 import { darkShares, local } from '../../server/src/movement/day.ts';
 import { FullnessBook } from '../../server/src/movement/fullness.ts';
-import { loadTables, PresentHour } from '../../server/src/movement/hour.ts';
+import { PresentHour, readTables } from '../../server/src/movement/hour.ts';
 import { splitHistory, streamRecorded } from './_recorded.ts';
 
 const args = process.argv.slice(2), opt = (k: string, d?: string) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
@@ -45,7 +46,7 @@ const db = {
 } as unknown as Db;
 
 const h0 = retained();
-let t = performance.now(); const tables = loadTables(); const loadMs = performance.now() - t; if (!tables) throw new Error(`no stations.json for ${CITY.id}`);
+let t = performance.now(); const tables = readTables(); const loadMs = performance.now() - t; if (!tables) throw new Error(`no stations.json for ${CITY.id}`);
 const h1 = retained();
 const store = new Store();
 t = performance.now(); const hour = new PresentHour(store, db, tables); const buildMs = performance.now() - t;
@@ -97,7 +98,7 @@ const env = envBytes.reduce((a, b) => a + b, 0) / Math.max(1, envBytes.length), 
 // what the first tick does once a year (and at start): how often each clock hour is dark, from the sun on every day of the year
 t = performance.now(); darkShares(new Date(last).getUTCFullYear(), { lat: CITY.center.lat, lon: CITY.center.lon, timeZone: CITY.timeZone }); const darkMs = performance.now() - t;
 console.log(`${CITY.name}: node ${process.version}, heap limit ${MB(getHeapStatistics().heap_size_limit)}; ${frames} frames, ${new Date(first).toISOString()} to ${new Date(last).toISOString()}, at most ${most} entities in the store${counters.length ? ` (${counters.length} of them counters)` : ''}`);
-console.log(`  loadTables: ${ms(loadMs)}, retaining ${MB(h1 - h0)}; PresentHour built in ${ms(buildMs)}, retaining ${MB(h2 - h1)} more`);
+console.log(`  readTables: ${ms(loadMs)}, retaining ${MB(h1 - h0)}; PresentHour built in ${ms(buildMs)}, retaining ${MB(h2 - h1)} more`);
 console.log(`  a tick (every 15 s): median ${ms(q(0.5))}, 95th percentile ${ms(q(0.95))}, longest ${ms(sorted.at(-1)!)}, longest after the first ${ms(Math.max(...ticks.slice(1)))} (the first: ${ms(ticks[0])}, of which ${ms(darkMs)} the year's darkness by clock hour, made once a year; it also saves the kv)`);
 console.log(`  heap: ${MB(peak)} at most while running, all of it counted; after the hour ${MB(h3)} retained, ${MB(h4)} with the store emptied (the hour's running added ${MB(h4 - h2)} to the tables and PresentHour)`);
 console.log(`  the reading: up to ${pulses} pulses, a field in ${fields} of ${frames} readings; ${(env / 1024).toFixed(0)} KB a minute to the history's env table (${Math.round((ofPulses / env) * 100)}% of it pulses): ${MB(env * 1440)} a day, ${MB(env * 1440 * 30)} over 30 days`);

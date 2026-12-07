@@ -21,7 +21,7 @@ import { conditionsNow, normalFrom, RainMemory } from '../server/src/movement/co
 import { at, darkShares, dayOf, local, schoolDay, sunHours, today, type HolidaysFile, type SchoolDaysFile } from '../server/src/movement/day.ts';
 import { buildField, counterRatio, densest } from '../server/src/movement/field.ts';
 import { FullnessBook, MIN_ARRIVALS, YOUNG } from '../server/src/movement/fullness.ts';
-import { loadTables, PresentHour, type Tables } from '../server/src/movement/hour.ts';
+import { PresentHour, readTables, type Tables } from '../server/src/movement/hour.ts';
 import { groundPulses } from '../server/src/movement/pulses.ts';
 import { servicesIn, Stations } from '../server/src/movement/stations.ts';
 
@@ -30,7 +30,7 @@ const P = parameters(JSON.parse(readFileSync(new URL('../shared/movement/paramet
 const read = <T>(id: string, f: string) => JSON.parse(readFileSync(new URL(`../shared/movement/${id}/${f}`, import.meta.url), 'utf8')) as T;
 const SYD = { lat: -33.8688, lon: 151.2093, timeZone: 'Australia/Sydney' }, MEL = { lat: -37.8136, lon: 144.9631, timeZone: 'Australia/Melbourne' };
 const HERE = { lat: CITY.center.lat, lon: CITY.center.lon, timeZone: CITY.timeZone };
-const tables = existsSync(new URL(`../shared/movement/${CITY.id}/stations.json`, import.meta.url)) ? loadTables() : null;
+const tables = existsSync(new URL(`../shared/movement/${CITY.id}/stations.json`, import.meta.url)) ? readTables() : null;
 
 describe('the day', () => {
   const nsw = read<HolidaysFile>('sydney', 'holidays.json'), vic = read<HolidaysFile>('melbourne', 'holidays.json');

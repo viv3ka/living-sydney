@@ -12,12 +12,12 @@
 import { readFileSync } from 'node:fs';
 import { Store } from '../../server/src/core/store.ts';
 import type { Arrival } from '../../server/src/movement/arrivals.ts';
-import { loadTables, PresentHour } from '../../server/src/movement/hour.ts';
+import { PresentHour, readTables } from '../../server/src/movement/hour.ts';
 import { loadRecorded } from './_recorded.ts';
 
 const args = process.argv.slice(2), opt = (k: string, d: string) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
 const rec = loadRecorded(args[0]);
-const tables = loadTables(); if (!tables) throw new Error('no stations.json for this city');
+const tables = readTables(); if (!tables) throw new Error('no stations.json for this city');
 if (args.includes('--stations')) tables.stations = JSON.parse(readFileSync(opt('stations', ''), 'utf8'));
 const store = new Store(), hour = new PresentHour(store, null, tables);
 // every arrival the watch finds, by kind and how

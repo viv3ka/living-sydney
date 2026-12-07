@@ -4,7 +4,8 @@
  *  It reads the store and the tables, and nothing else: no provider, no key. The vehicles and counters are the entities other
  *  adapters put in the store; the weather is the env reading `weather`; the tables are shared/movement/<id>/ (stations.json,
  *  school-days.json, holidays.json) and shared/movement/parameters.json. What it keeps between runs (the lines' running
- *  fullness, the last hours' rain) is in the history's kv table. A city without stations.json gets no reading. */
+ *  fullness, the last hours' rain) is in the history's kv table. It runs only where the baked city names its typical week
+ *  (`loadTables`). */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CITY } from '../../../shared/city.ts';
@@ -36,21 +37,32 @@ export interface Tables {
   P: Parameters;
   holidays: HolidaysFile | null;
   school: SchoolDaysFile | null;
-  /** station ids that have nodes in the baked city (city/stations.json), where the bake has written it */
+  /** the station ids the baked city has nodes for (city/stations.json, named in its meta.json): only these get pulses. Null
+   *  for every station, in the tables `readTables` gives with no baked city */
   drawn: Set<string> | null;
   /** the weather's yearly divisors (tools/movement/weather_normal.ts), where made */
   normal?: Normal | null;
 }
 
 const readJson = <T>(p: string): T | null => (existsSync(p) ? (JSON.parse(readFileSync(p, 'utf8')) as T) : null);
-/** The tables for this city, or null where it has no stations.json. */
-export function loadTables(dir = join(ROOT, 'shared/movement', CITY.id), baked = BAKED): Tables | null {
+/** The city's shared tables (shared/movement/<id>/ and parameters.json), with no baked city behind them: what the tests and
+ *  the replays read, every station drawn. Null where the city has no stations.json. */
+export function readTables(dir = join(ROOT, 'shared/movement', CITY.id)): Tables | null {
   const stations = readJson<Tables['stations']>(join(dir, 'stations.json')); if (!stations) return null;
-  const nodes = readJson<{ id: string; nodes: number[] }[]>(join(baked, 'stations.json'));
-  return {
-    stations, P: parameters(readJson(join(dir, '..', 'parameters.json'))), holidays: readJson(join(dir, 'holidays.json')), school: readJson(join(dir, 'school-days.json')), normal: readJson(join(dir, 'weather-normal.json')),
-    drawn: Array.isArray(nodes) ? new Set(nodes.filter((s) => s.nodes?.length).map((s) => s.id)) : null,
-  };
+  return { stations, P: parameters(readJson(join(dir, '..', 'parameters.json'))), holidays: readJson(join(dir, 'holidays.json')), school: readJson(join(dir, 'school-days.json')), normal: readJson(join(dir, 'weather-normal.json')), drawn: null };
+}
+
+/** The tables as the server takes them. The reading is a difference from the typical week, so it is made only where the baked
+ *  city names that week in its meta.json (`movement`, M's movement.json) and the file is there; anywhere else this is null,
+ *  and the present hour lies dormant: no timer, no reading, no history, no sentence. Pulses go only to the stations the baked
+ *  city has nodes for, where it names `stations` too (N's city/stations.json); where it does not, there are none. */
+export function loadTables(dir = join(ROOT, 'shared/movement', CITY.id), baked = BAKED, say = (m: string) => console.log(`movement: ${m}`)): Tables | null {
+  const meta = readJson<{ movement?: unknown; stations?: unknown }>(join(baked, 'meta.json'));
+  if (typeof meta?.movement !== 'string' || !existsSync(join(baked, meta.movement))) { say(`the baked city (${join(baked, 'meta.json')}) names no movement.json, the typical week the reading differs from: the present hour lies dormant`); return null; }
+  const t = readTables(dir); if (!t) return null;
+  const nodes = typeof meta.stations === 'string' ? readJson<{ id: string; nodes: number[] }[]>(join(baked, meta.stations)) : null;
+  if (typeof meta.stations !== 'string') say(`the baked city names no stations.json: the reading carries no pulses`);
+  return { ...t, drawn: new Set(Array.isArray(nodes) ? nodes.filter((s) => s.nodes?.length).map((s) => s.id) : []) };
 }
 
 interface Held { pulse: Pulse; at: number; /** a ground's pulse: the fixture it is for */ fixture?: string }
@@ -223,7 +235,7 @@ const usualDay = (T: Today) => (T.day === 'holiday' ? 'a usual holiday' : `a usu
 
 const kv = (db: Db | null, k: string) => { try { return db?.kvGet(k); } catch { return undefined; } };
 
-/** The present hour for this city, or null where it has no stations.json (main.ts). */
+/** The present hour for this city, or null where it lies dormant (`loadTables`; main.ts). */
 export function presentHour(store: Store, db: Db | null): PresentHour | null {
   const t = loadTables(); return t ? new PresentHour(store, db, t) : null;
 }

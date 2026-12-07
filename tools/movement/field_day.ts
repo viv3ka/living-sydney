@@ -18,7 +18,7 @@ import { PEDESTRIANS } from '../../server/src/adapters/roads/melbourne-sensors.t
 import { Store } from '../../server/src/core/store.ts';
 import { at, dayOf, kindOf, local } from '../../server/src/movement/day.ts';
 import { counterRatio } from '../../server/src/movement/field.ts';
-import { loadTables, PresentHour } from '../../server/src/movement/hour.ts';
+import { PresentHour, readTables } from '../../server/src/movement/hour.ts';
 
 const args = process.argv.slice(2), opt = (k: string, d?: string) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
 const date = opt('date')!, csv = readFileSync(args[0], 'utf8').replace(/^﻿/, '').split(/\r?\n/);
@@ -27,7 +27,7 @@ const rows = csv.slice(1).map((l) => l.split(',')).filter((r) => r[col('sensing_
 if (opt('cut')) { writeFileSync(opt('cut')!, [csv[0], ...rows.map((r) => r.join(','))].join('\n') + '\n'); console.log(`cut ${rows.length} rows to ${opt('cut')}`); }
 const counts = JSON.parse(readFileSync(`shared/movement/${CITY.id}/counts.json`, 'utf8')) as CountsFile;
 const sites = new Map<string, CountSite>(counts.sites.map((s) => [s.id, s]));
-const tables = loadTables()!, TZ = CITY.timeZone;
+const tables = readTables()!, TZ = CITY.timeZone;
 const kind = kindOf(dayOf(date, local(at(date, 12, TZ), TZ).weekday, tables.holidays).day);
 console.log(`${date}: ${rows.length} rows, a ${kind}${tables.holidays?.dates[date] ? ` (${tables.holidays.dates[date]})` : ''}`);
 
