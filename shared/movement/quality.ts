@@ -83,12 +83,13 @@ export type Reason =
 /** What one hour says. `fails` steps a counted counter down; `qualifies` counts toward the run that steps it up; `short` (an
  *  hour of a feed between the two thresholds, holding `share` of its usual) does neither but breaks the run; `holds` (an hour
  *  too quiet to tell) leaves everything as it was. `open` marks a look at an hour whose rows still come in, which more rows
- *  could worsen: it steps nothing up. `held`, how much the look held (rows, or people counted), where the adapter says: a
+ *  could worsen: it steps nothing up. `few`, an hour that holds too few counters to tell: a feed that was only late is not
+ *  back on it. `held`, how much the look held (rows, or people counted), where the adapter says: a
  *  later look at the same hour that holds less is set aside (`fewer`). */
 export type Verdict = (
   | { at: number; says: 'fails'; state: 'impaired' | 'missing'; since?: number; reason: Reason }
   | { at: number; says: 'short'; share?: number }
-  | { at: number; says: 'qualifies' | 'holds'; open?: true }
+  | { at: number; says: 'qualifies' | 'holds'; open?: true; few?: true }
 ) & { held?: number };
 
 /** A counter's or a feed's standing between hours: what is kept between runs, and survives a restart. */
@@ -162,8 +163,9 @@ function stepOnce(prev: Standing | undefined, v: Verdict, rule: Pick<Rule, 'run'
   if (base.state === 'counted') return { ...base, at };
   // a look that more rows could still worsen steps nothing up: the hour is judged again as its rows come in, and whole
   if ((v.says === 'holds' || v.says === 'qualifies') && v.open) return { ...base, at };
-  // a feed down only for want of anything new, whose hours come again too quiet to tell: nothing says its counts are wrong
-  if (v.says === 'holds') return base.late ? { state: 'counted', run: 0, at } : { ...base, at };
+  // a feed down only for want of anything new, whose hours come again too quiet to tell: nothing says its counts are wrong.
+  // An hour of too few counters is not the feed back: a table filling again a counter at a time
+  if (v.says === 'holds') return base.late && !v.few ? { state: 'counted', run: 0, at } : { ...base, at };
   const { back, ...rest } = base;
   // an hour that falls short breaks the run, and is the newest word on the feed: its share, impaired (counts came, too few)
   if (v.says === 'short') return { ...rest, run: 0, at, ...(v.share != null ? { state: 'impaired' as const, reason: { code: 'short' as const, at: v.at, share: v.share } } : {}) };
@@ -236,9 +238,9 @@ export function quietHours(lastCount: number | undefined, at: number, usual: (t:
 export interface FeedHour { at: number; counted: number; usual: number; n?: number; more?: number; moreN?: number; held?: number }
 
 /** Fails when the hour holds less than `rule.low` of the usual (missing when it holds nothing), qualifies at `rule.up` or
- *  more, falls short between, and holds when the usual is too small to tell, or the counters too few. A verdict that the
- *  counters still to come could worsen, were each to count nobody, is `open`: an hour too few to tell that they would make
- *  one to judge, or one that qualifies only while they are left out. */
+ *  more, falls short between, and holds when the usual is too small to tell, or the counters too few (`few`). A verdict that
+ *  the counters still to come could worsen, were each to count nobody, is `open`: an hour too few to tell that they would
+ *  make one to judge, or one that qualifies only while they are left out. */
 export function judgeFeed(h: FeedHour, rule: Pick<Rule, 'low' | 'up' | 'feedUsual' | 'feedCounters'> = RULE): Verdict {
   const v = judgeFeedHour(h, rule);
   return h.held != null ? { ...v, held: h.held } : v;
@@ -246,7 +248,10 @@ export function judgeFeed(h: FeedHour, rule: Pick<Rule, 'low' | 'up' | 'feedUsua
 function judgeFeedHour(h: FeedHour, rule: Pick<Rule, 'low' | 'up' | 'feedUsual' | 'feedCounters'>): Verdict {
   const more = h.more ?? 0, moreN = h.moreN ?? 0, open = more > 0 ? { open: true as const } : {};
   const judged = (usual: number, n?: number) => usual >= rule.feedUsual && !(n != null && n < rule.feedCounters);
-  if (!judged(h.usual, h.n)) return { at: h.at, says: 'holds', ...(judged(h.usual + more, h.n != null ? h.n + moreN : undefined) ? open : {}) };
+  if (!judged(h.usual, h.n)) {
+    const few = h.n != null && h.n < rule.feedCounters ? { few: true as const } : {};
+    return { at: h.at, says: 'holds', ...(judged(h.usual + more, h.n != null ? h.n + moreN : undefined) ? open : {}), ...few };
+  }
   const share = h.counted / h.usual;
   if (share <= 0) return { at: h.at, says: 'fails', state: 'missing', since: h.at, reason: { code: 'none', at: h.at } };
   if (share < rule.low) return { at: h.at, says: 'fails', state: 'impaired', since: h.at, reason: { code: 'low', at: h.at, share } };

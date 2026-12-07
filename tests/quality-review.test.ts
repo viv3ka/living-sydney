@@ -681,8 +681,9 @@ describe('II.3. a look that more rows could worsen does not close the hour, nor 
   const t = Date.parse('2026-12-07T08:00:00Z');
   const late: Standing = { state: 'missing', since: t - 30 * H, run: 0, at: t - 31 * H, late: true, reason: { code: 'stale', since: t - 30 * H } };
   it('marks open an hour too few to tell that the counters still to come would make one to judge, and one that qualifies only without them', () => {
-    expect(judgeFeed({ at: t, counted: 60, usual: 80, n: 5, more: 2000, moreN: 190 })).toEqual({ at: t, says: 'holds', open: true });
-    expect(judgeFeed({ at: t, counted: 60, usual: 80, n: 5 })).toEqual({ at: t, says: 'holds' });
+    // (too few to tell, `few`, since the third review's finding 3)
+    expect(judgeFeed({ at: t, counted: 60, usual: 80, n: 5, more: 2000, moreN: 190 })).toEqual({ at: t, says: 'holds', open: true, few: true });
+    expect(judgeFeed({ at: t, counted: 60, usual: 80, n: 5 })).toEqual({ at: t, says: 'holds', few: true });
     expect(judgeFeed({ at: t, counted: 600, usual: 800, n: 20, more: 2000, moreN: 190 })).toEqual({ at: t, says: 'qualifies', open: true });
     expect(judgeFeed({ at: t, counted: 600, usual: 800, n: 20, more: 100, moreN: 5 })).toEqual({ at: t, says: 'qualifies' });
   });

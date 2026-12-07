@@ -96,7 +96,7 @@ export const PEDESTRIANS = { id: 'com-pedestrian-past-hour', name: "The City of 
  * so long as the counts table knows it. `seenFrom` is the oldest minute the table is known to hold; `stale`, when the table has
  * nothing newer than it should, is the end of its newest minute.
  */
-export function judgePedestrians(input: PedestrianInput & { k: Kept; table?: Map<string, CountSite>; seenFrom: number; stale?: number | null }): Entity[] {
+export function judgePedestrians(input: PedestrianInput & { k: Kept; table?: Map<string, CountSite>; seenFrom: number; stale?: number | null; whole?: boolean }): Entity[] {
   const { locations, alive, quarter, hour, usual: base, q, h, now, k, table } = input, at = h[0], out: Entity[] = [];
   const last = new Map<number, number>();
   for (const r of alive ?? []) { const t = Date.parse(r.last); if (Number.isFinite(t)) last.set(+r.location_id, t); }
@@ -108,7 +108,19 @@ export function judgePedestrians(input: PedestrianInput & { k: Kept; table?: Map
   // what the look held: the people counted in the hour by every counter, which only grows as minutes land; a later look at
   // the hour holding fewer (the hour leaving the table, a reply cut short) is the table failing, and changes nothing
   let held = 0; for (const [, t] of hour) held += t.total;
-  const v = stale ? staleFeed(at, input.stale ?? undefined) : judgeFeed({ at, counted, usual, n, held }), set = fewer(k.feed, v);
+  // a feed that was only late, its table filling again: the counters that were counting when it went quiet and are not back
+  // may still come, and an hour without them is not yet the feed's (judgeFeed, `more`). Not on the hour looked at again whole
+  let more = 0, moreN = 0;
+  const quiet = k.feed?.late && k.feed.reason?.code === 'stale' ? k.feed.reason.since : undefined;
+  if (!stale && k.feed?.late && !input.whole) {
+    for (const [key, c] of Object.entries(k.counters)) {
+      const id = +key, newestHour = c.hours?.[c.hours.length - 1]?.at;
+      if (last.has(id) || c.st?.state !== 'counted' || newestHour == null || (quiet != null && newestHour < quiet - DAY)) continue;
+      const u = usualAt(id)(at); if (u == null) continue;
+      more += u; moreN++;
+    }
+  }
+  const v = stale ? staleFeed(at, input.stale ?? undefined) : judgeFeed({ at, counted, usual, n, held, ...(moreN ? { more, moreN } : {}) }), set = fewer(k.feed, v);
   if (!set) k.feed = step(k.feed, v);
   const feed = { id: PEDESTRIANS.id, name: PEDESTRIANS.name, st: k.feed };
   for (const l of locations ?? []) {
@@ -232,7 +244,7 @@ export default defineAdapter([
       if (again != null) {
         judgePedestrians({
           locations: pedDay.locations, alive, quarter: new Map(), hour: before!, q: [again + 45 * MIN, again + HOUR], h: [again, again + HOUR], now,
-          k, table: countsTable(), seenFrom: newest - 14 * HOUR,
+          k, table: countsTable(), seenFrom: newest - 14 * HOUR, whole: true,
         });
       }
       const list = judgePedestrians({

@@ -510,9 +510,13 @@ export async function pollLines(ctx: AdapterContext, now: number, rule: Rule = R
   // the lines alive are asked for the newest hour, and an hour older, a server or the API away that long, is past closing
   const again = !stale && k.feed?.was && k.feed.at != null && k.feed.at < at && k.feed.at >= at - DAY ? k.feed.at : undefined;
   const hourRows = (t: number) => ctx.json(q(`${TAC}/exports/json`, { select: 'countlineid,countlinename,datetime,classcounts_pedestrian,classcounts_cyclist,classcounts_escooter', where: `datetime = date'${iso(t)}'` }), { timeoutMs: 60000 });
+  // the lines alive, asked over the week before; for a feed that was only late, from a day before its newest count too, so
+  // that the lines counting when it went quiet, and still to come, are known however long it was away (forty days at most)
+  const quiet = k.feed?.late && k.feed.reason?.code === 'stale' ? k.feed.reason.since : undefined;
+  const aliveFrom = Math.min(at - 8 * DAY, quiet != null ? Math.max(quiet - DAY, at - 40 * DAY) : Infinity);
   const [rows, alive, before] = stale ? [[], [], undefined] : await Promise.all([
     hourRows(at),
-    ctx.json(q(`${TAC}/exports/json`, { select: 'countlineid,max(datetime) as last', where: `datetime >= date'${iso(at - 8 * DAY)}' and datetime < date'${iso(at)}'`, group_by: 'countlineid' }), { timeoutMs: 60000 }),
+    ctx.json(q(`${TAC}/exports/json`, { select: 'countlineid,max(datetime) as last', where: `datetime >= date'${iso(aliveFrom)}' and datetime < date'${iso(at)}'`, group_by: 'countlineid' }), { timeoutMs: 60000 }),
     again != null ? hourRows(again) : undefined,
   ]);
   if (again != null) stepLines({ rows: before, alive, places: lineDay.places, table, hour: [again, again + HOUR], k, rule, whole: true });
