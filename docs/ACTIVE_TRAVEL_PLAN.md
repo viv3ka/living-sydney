@@ -904,6 +904,25 @@ which is the simulation, and the count returns by itself once it has earned it.
   stuck or silent pedestrian counter steps down alone; both cities' tests pass; and the hand-over gives the words the
   contract should gain.
 
+**Wave 2 began on 8 December 2026**, on Viveka's word ("Start wave 2"), just after midnight: M and L, each an Opus
+session in its own worktree cut from this branch at the commit that records this. What they are given beyond the plan:
+
+- *For both.* The hand-overs' own sections for them: `handoff-network.md` ("What M must know"), `handoff-stations.md`
+  ("What M and L must know", "What the occupancy categories mean", "The large grounds and venues"), `handoff-ends.md`
+  ("What the model (M) must know to read the arrays"), `handoff-counts.md` and `scooter-shares.md`,
+  `handoff-quality.md` ("What L must do"), `handoff-drawing.md` ("For the other workstreams").
+- *For M.* N's first full bakes, cloned from the orchestrating session's worktree
+  (`non-car-movement-modelling-dad473/web/public/<id>/city`, Sydney `cc98eb8ec4`, Melbourne `d869a81180`); S's and
+  G's arrays cloned from their worktrees. N is rebaking for the malls and the stations' nodes: M works to a link's
+  tile and id, and runs once more on N's second bake before it finishes. M writes the weeks in a step of its own
+  after the bake, not in `paths.py`, which is N's.
+- *For L.* Neither city's vehicle feed answers without a key, so L cannot see a live vehicle. The orchestrating
+  session copied two hours of each city's history out for it, Monday 7 December from 8 am and from 5 pm, 240 frames
+  of fifteen seconds each (`non-car-movement-modelling-dad473/.geo/recorded/<city>-history-2026-12-07-<hour>.json.gz`;
+  a frame is `{t, rows}`, a row an entity's id, kind, place, bearing, speed and label). History keeps no `props`,
+  so no stop status and no fullness is in them: an hour of whole snapshots, with both, is recorded for L once
+  Transport for NSW answers again, and anything that needs the keyed feed itself is run here.
+
 ### After wave 1
 
 What the hand-overs left, each a short return to the session that has the context, on its own branch brought up to
