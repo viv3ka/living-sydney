@@ -33,6 +33,8 @@ export interface Moves {
   away?: { from: number; to: number; lost?: boolean }[];
   /** hours never published at all */
   never?: (hour: number) => boolean;
+  /** the hours a count line counts nobody in, and so sends no row for (lines only) */
+  nobody?: (id: string, hour: number) => boolean;
   /** a first look in part: the share of an hour's counters published first, the rest `partLag` later */
   part?: number; partLag?: number;
   /** the n-th request (counting every request the adapter makes, from 0) answers an empty list */
@@ -82,6 +84,7 @@ export function linesWorld(start: number, moves: Moves, n = 40): LinesWorld {
     let c = cache.get(hour); if (c) return c;
     c = [];
     for (const id of ids) {
+      if (moves.nobody?.(id, hour)) continue;
       const uw = tableUsual(table.get(`com-transport-activity-counts:${id}:walk`), hour), ur = tableUsual(table.get(`com-transport-activity-counts:${id}:ride`), hour);
       const walk = uw != null ? counted(uw, id + 'w', hour, moves) : 0, ride = ur != null ? counted(ur, id + 'r', hour, moves) : 0;
       // a line sends no row for an hour it counted nobody in
