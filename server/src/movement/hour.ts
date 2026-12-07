@@ -288,6 +288,11 @@ export class PresentHour {
     for (const h of sent) if (h.fixture) { const g = grounds.get(h.fixture) ?? grounds.set(h.fixture, { n: 0, start: h.start }).get(h.fixture)!; g.n++; }
     for (const [k, { n, start }] of grounds) out.push({ ...base, id: `movement:ground:${k.replace(/\W+/g, '-').slice(0, 60)}:${start === undefined ? '' : this.stamp(start)}`, kind: 'movement', certainty: 'inferred', weight: 0.3,
       text: `${k}: crowds simulated from the ground's capacity, arriving at ${n === 1 ? 'the station' : `${n} stations`} nearby.`, evidence: [], sources: [] });
+    // a counted hour's or a block's sentence ends as the next hour's or block's of the same mode or line is first said: the
+    // two would otherwise stand together in the feed for the 90 s the earlier is kept (history keeps the row of each)
+    const follows = (id: string) => /^movement:(?:counters|full):/.test(id) ? id.replace(/:\d{4}-\d\d-\d\dT\d\d:\d\d$/, '') : undefined;
+    const saidNow = new Set(out.map((o) => o.id)), lines = new Set(out.map((o) => follows(o.id)).filter(Boolean));
+    for (const id of [...this.store.observations.keys()]) if (!saidNow.has(id) && lines.has(follows(id))) this.store.dropObservation(id);
     for (const o of out) { this.store.putObservation(o); if (this.written.get(o.id) !== o.text) { this.written.set(o.id, o.text); try { this.db?.writeObs(this.store.observations.get(o.id)!); } catch { /* history optional */ } } }
   }
 }

@@ -379,3 +379,27 @@ describe('finding 8: the lesser findings', () => {
     expect(usual([[k, { shares: [0, 0, 1], n: 200, seed: 100 }]])).not.toEqual(usual());
   });
 });
+
+describe('the replays of 8 December: a sentence ends as the one that follows it is first said', () => {
+  const feed = (store: Store, prefix: string) => [...store.observations.values()].filter((o) => o.id.startsWith(prefix)).map((o) => o.id);
+  it.runIf(CITY.id === 'sydney')("holds one fuller sentence for a line across a change of block, the new block's (made up: three buses on route 333 at Bondi Beach, standing room only, from 8:35 am; seen on route 616X at 8:40 am in the recording of 7:45)", () => {
+    const store = new Store(), hour = new PresentHour(store, null, { ...tables, drawn: null }, HERE), bondi = tables.stations.stations.find((x) => x.id === 'bus:202622')!;
+    const bus = (id: string, t: number, away = false) => ({ id: `tfnsw-buses:${id}`, kind: 'bus', source: 'tfnsw-buses', lat: bondi.lat + (away ? 0.02 : 0), lon: bondi.lon, speed: away ? 8 : 0, label: 'Route 333', t, basis: 'observed', props: { route: '2509_333', occupancy: 'STANDING_ROOM_ONLY' } }) as Entity;
+    ['a', 'b', 'c'].forEach((id, i) => { const t = at('2026-12-08', 8 + 35 / 60, CITY.timeZone) + i * 60e3; store.setEntities('tfnsw-buses', 'all', [bus(id, t - 30e3, true)]); hour.tick(t - 30e3); store.setEntities('tfnsw-buses', 'all', [bus(id, t)]); hour.tick(t + 1); });
+    const block = at('2026-12-08', 8 + 40 / 60, CITY.timeZone);
+    hour.tick(block - 10e3); store.sweep(block - 10e3);
+    expect(feed(store, 'movement:full:')).toEqual(['movement:full:Route-333:2026-12-08T08:20']);
+    hour.tick(block + 5e3); store.sweep(block + 5e3);
+    expect(feed(store, 'movement:full:')).toEqual(['movement:full:Route-333:2026-12-08T08:40']);
+  });
+  it.runIf(CITY.id === 'melbourne')("holds one counters' sentence for a mode as the next hour's counts arrive, the new hour's (recorded: 11 pm on Monday 7 December, then the same counts moved an hour on; the week made up)", () => {
+    const s = JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/hour/melbourne-2026-12-07-2300.json.gz', import.meta.url))).toString()) as { now: number; up: Entity[] };
+    const store = new Store(), hour = new PresentHour(store, null, { ...tables, drawn: null, week: madeUpWeek(0.05) }, HERE);
+    const put = (d: number) => { const up = s.up.map((e) => ({ ...e, t: e.t + d })); for (const source of new Set(up.map((e) => e.source))) store.setEntities(source, 'all', up.filter((e) => e.source === source)); };
+    const one = at('2026-12-08', 1, CITY.timeZone);
+    put(0); hour.tick(one - 15e3); store.sweep(one - 15e3);
+    expect(feed(store, 'movement:counters:walk')).toEqual(['movement:counters:walk:2026-12-07T23:00']);
+    put(3600e3); hour.tick(one + 15e3); store.sweep(one + 15e3);
+    expect(feed(store, 'movement:counters:walk')).toEqual(['movement:counters:walk:2026-12-08T00:00']);
+  });
+});
