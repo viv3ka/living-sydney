@@ -295,17 +295,17 @@
     "observedLatency": "0.57 s HTTP, 287 kB",
     "license": "CC BY 4.0 (Open Data Hub 'Data Licence' page and CKAN licence cc-by; attribute Transport for NSW)",
     "class": "static",
-    "status": "verified",
+    "status": "baked",
     "tested": {
       "at": "2026-12-03",
       "result": "HTTP 200, 287 kB, 797 records, 279 in box (167 stations, 52 light rail stops, 47 wharves, 13 other)"
     },
-    "limitations": "Gateway API version deprecated; use the CKAN download. Station geometry/lines come from GTFS static (other researcher).",
+    "limitations": "Gateway API version deprecated; use the CKAN download. Station geometry/lines come from GTFS static (other researcher). Lacks six of the city's light rail stops (placed from OpenStreetMap) and names the airports 'Domestic Airport Station' and 'International Airport Station'; Circular Quay's wharves are not in it (read 7 December 2026).",
     "replaces": [
       "mbta-stations"
     ],
     "match": "partial",
-    "adapterWork": "new static loader (CSV) or derive stations from baked GTFS stops with location_type=1; join TSN"
+    "adapterWork": "Bake: tools/movement/stops.py sydney (docs/active-travel/handoff-stations.md) takes each station's, light rail stop's and wharf's place and TSN (its id in stations.json) from the CSV download."
   },
   {
     "id": "tfnsw-on-time-running",
@@ -351,15 +351,15 @@
     "observedLatency": "about two days; under 1 s HTTP",
     "license": "CC BY (dataset page: 'Creative Commons Attribution', CKAN id cc-by; no version on the page, the Hub's licence is 4.0 by the existing registry); attribute Transport for NSW",
     "class": "near-real-time",
-    "status": "verified",
+    "status": "baked",
     "tested": {
       "at": "2026-12-07",
       "result": "With the Referer header: HTTP 200, 29 kB, 684 rows for 2026-12-05 (Sydney CBD trains: 19,800 tap-offs in the hour from 11:00, 19,300 tap-ons in the hour from 22:00). Without it: 403. Bucket listing HTTP 200. At 07:55 UTC on 2026-12-07 the newest file was for 5 December, written 2026-12-06T21:06Z"
     },
-    "limitations": "The documentation says the last two days refresh every 15 minutes; today nothing existed for 6 or 7 December, so the lag was two days. Each file is rewritten four days later at 23:04 UTC. Rounding to 100 hides small centres at night. Six centres, not stops. Until 7 December 2026 this record was 'restricted' after a 403 to plain requests (tested 2026-12-03); its note then said a portal listing tells programmatic clients to send the Referer header. The files answer only with that header. The provider asks for the header itself: the Data Browser resource of Opal Tap Data on the Open Data Hub says 'To download the files programmatically, please remember to include referrer \"https://opendata.transport.nsw.gov.au/\" in the header request.' (the provider's own instruction, read on 7 December 2026). Decision 8 is answered: the files may be used.",
+    "limitations": "The documentation says the last two days refresh every 15 minutes; today nothing existed for 6 or 7 December, so the lag was two days. Each file is rewritten four days later at 23:04 UTC. Rounding to 100 hides small centres at night. Six centres, not stops. Until 7 December 2026 this record was 'restricted' after a 403 to plain requests (tested 2026-12-03); its note then said a portal listing tells programmatic clients to send the Referer header. The files answer only with that header. The provider asks for the header itself: the Data Browser resource of Opal Tap Data on the Open Data Hub says 'To download the files programmatically, please remember to include referrer \"https://opendata.transport.nsw.gov.au/\" in the header request.' (the provider's own instruction, read on 7 December 2026). Decision 8 is answered: the files may be used. There is no metro mode: Sydney Metro's taps are under Train. Besides the six centres the regions are 'All - NSW', 'Other', 'Newcastle and surrounds' and 'Wollongong and surrounds'. A '<100' is taken as 50 (read 7 December 2026).",
     "replaces": [],
     "match": "new",
-    "adapterWork": "New adapter: list the month, fetch the newest one or two files once an hour; centre pulse compared with the same weekday's norm, basis observed (two days old). Send the Referer header"
+    "adapterWork": "Bake: tools/movement/stops.py sydney (docs/active-travel/handoff-stations.md) reads every day from November 2025 to October 2026 and 23 to 29 November 2026: the exchange at stops is fitted each hour to its tap-ons, the assignment week is scaled to the year by each kind of day's level, and the six centres check the bus reading. Later: New adapter: list the month, fetch the newest one or two files once an hour; centre pulse compared with the same weekday's norm, basis observed (two days old). Send the Referer header"
   },
   {
     "id": "tfnsw-opal-trips-monthly",
@@ -433,17 +433,17 @@
     "observedLatency": "fast",
     "license": "CC BY 4.0 (Open Data Hub 'Data Licence' page and CKAN licence cc-by; attribute Transport for NSW)",
     "class": "historical",
-    "status": "verified",
+    "status": "baked",
     "tested": {
-      "at": "2026-12-03",
-      "result": "HTTP 200, 1.17 MB, 18,744 rows, newest month 2026-10"
+      "at": "2026-12-07",
+      "result": "HTTP 200; 383 stations and light rail stops; November 2025 to October 2026 read, 258 of them inside the box"
     },
-    "limitations": "Small counts shown as 'Less than 50'. Older typical-day series ends 2023. The typical-day workbook (train-station-entries-and-exits-version-2.2.xlsx) gives four time bands, 6 to 10 am, 10 am to 3 pm, 3 to 7 pm and 7 pm to 6 am, for 2016 to 2023 without 2021 (docs/active-travel/research-sydney.md).",
+    "limitations": "Small counts shown as 'Less than 50'. Older typical-day series ends 2023. The typical-day workbook (train-station-entries-and-exits-version-2.2.xlsx) gives four time bands, 6 to 10 am, 10 am to 3 pm, 3 to 7 pm and 7 pm to 6 am, for 2016 to 2023 without 2021 (docs/active-travel/research-sydney.md). 'Less than 50' is counted as 25 (70 station-months of that year). The file calls the airport stations 'Domestic Station' and 'International Station'. Six of the city's light rail stops (Central Grand Concourse, Central Chalmers Street, Circular Quay, Town Hall, Wynyard, Westmead) are not in tfnsw-location-facilities and are placed from OpenStreetMap; Fish Market light rail has rows in the year but no stop of that name in November 2026 (read 7 December 2026).",
     "replaces": [
       "mbta-ridership"
     ],
     "match": "partial",
-    "adapterWork": "per-station panel stat; join on station name"
+    "adapterWork": "Bake: tools/movement/stops.py sydney (workstream S, docs/active-travel/handoff-stations.md) reads November 2025 to October 2026 as each station's and light rail stop's year in shared/movement/sydney/stations.json, exits as alight and entries as board, spread over the hours of each kind of day (basis spread). Every station's rebuilt year is within 2% of its published total."
   },
   {
     "id": "tfnsw-trip-planner-departures",
@@ -489,15 +489,15 @@
     "observedLatency": "two days",
     "license": "CC BY (dataset page: 'Creative Commons Attribution', CKAN id cc-by; no version on the page, the Hub's licence is 4.0 by the existing registry); attribute Transport for NSW",
     "class": "near-real-time",
-    "status": "verified",
+    "status": "baked",
     "tested": {
       "at": "2026-12-07",
       "result": "Listings HTTP 200; FOAM_20261204.txt 200 (1.6 MB); LOAM_20261205.txt 200 (6.5 MB); first 60 kB of ROAM_20261204.txt (350 MB) and BOAM_20261204.txt (404 MB) by range request, 206. Files for 4 December were written 2026-12-06T08:01Z"
     },
-    "limitations": "Occupancy is a band of twenty people aboard ('0-20', '21-40', ...), 'based on arrivals at the stop' by the bus documentation: not boardings or alightings. Rail and bus files are 300 to 400 MB a day. ROAM includes regional coach rows. Two days behind. The provider asks for the header itself: the Data Browser resource of each of the four models (rail, bus, ferry and light rail) on the Open Data Hub says 'To download the files programmatically, please remember to include referrer \"https://opendata.transport.nsw.gov.au/\" in the header request.' (the provider's own instruction, read on 7 December 2026). Decision 8 is answered: the files may be used.",
+    "limitations": "Occupancy is a band of twenty people aboard ('0-20', '21-40', ...), 'based on arrivals at the stop' by the bus documentation: not boardings or alightings. Rail and bus files are 300 to 400 MB a day. ROAM includes regional coach rows. Two days behind. The provider asks for the header itself: the Data Browser resource of each of the four models (rail, bus, ferry and light rail) on the Open Data Hub says 'To download the files programmatically, please remember to include referrer \"https://opendata.transport.nsw.gov.au/\" in the header request.' (the provider's own instruction, read on 7 December 2026). Decision 8 is answered: the files may be used. A ferry or light rail file holds the day before it complete and its own day in part (FOAM_20261124.txt holds all of 23 November), so service day D is read from file D + 1; a rail or bus file holds its own day only. ROAM's loads are on arrival too (a trip's last station still shows people aboard) and come once per card type: 'All card types' is the whole load. BOAM's ROUTE is the route number without the operator prefix of the bus feed's route ids, and school routes share numbers with regular ones. Trackwork empties days of the week at some stations (the T1 Western and Blue Mountains lines on 28 and 29 November 2026). Read 7 December 2026.",
     "replaces": [],
     "match": "new",
-    "adapterWork": "Nightly job, not an adapter: reduce each day to stop-by-hour arrivals and load change; an estimated generator of people stepping off at every stop, basis estimated"
+    "adapterWork": "Bake: tools/movement/stops.py sydney (docs/active-travel/handoff-stations.md) reduces 23 to 29 November 2026 to stop by kind of day by hour: people off as the fall in the band's middle across a stop plus an exchange fitted each hour to Opal Tap Data's tap-ons, the bounds from the bands alone kept beside them, and people on likewise. It gives the hours of each station's day, the wharves and the bus stops, the services that call each hour, and the usual fullness of each bus route, M1, L2, L3 and L4 (shared/movement/sydney/stations.json, .geo/sydney/movement/stops.npz). The week's fitted boardings are within 1% of the tap-ons for every mode."
   },
   {
     "id": "tfnsw-opal-tap-on-off-samples",
@@ -515,15 +515,15 @@
     "observedLatency": "",
     "license": "CC BY on the page ('Creative Commons Attribution'), which adds that the data is 'subject to specific terms and conditions'; the linked terms file answers 404, so those terms were not read",
     "class": "historical",
-    "status": "verified",
+    "status": "baked",
     "tested": {
       "at": "2026-12-07",
       "result": "location_16nov.csv HTTP 200 (380 kB, 10,137 rows); time_24feb.csv 200; head of time-loc_16nov.csv 206. Wednesday 2020-11-18: 53,554 tap-ons at Town Hall, 6,323 at Circular Quay wharf"
     },
-    "limitations": "Eight weeks in all, the newest from November 2020 and three of the four 2020 weeks inside the pandemic. Small counts are perturbed for privacy. Extra terms unreadable. Bus places are postcodes.",
+    "limitations": "Eight weeks in all, the newest from November 2020 and three of the four 2020 weeks inside the pandemic. Small counts are perturbed for privacy. Extra terms unreadable. Bus places are postcodes. Each file leaves out every quarter-hour with fewer than 18 taps at a place (the smallest count in the February 2020 week is 18), so at all but the busiest stations most hours are missing rather than zero, and trackwork in a sample week empties whole days at some stations (read 7 December 2026).",
     "replaces": [],
     "match": "new",
-    "adapterWork": "Build-time: 15-minute shape of entries and exits for every station, wharf and stop, scaled by tfnsw-station-entries-exits; basis estimated from observed history"
+    "adapterWork": "Bake: tools/movement/stops.py sydney (docs/active-travel/handoff-stations.md) gives a station a day's hours from its own 24 February to 1 March 2020 week only where every hour from 6 am to 9 pm has taps, corrected to the year by Opal Tap Data in its region; elsewhere it compares the samples with the rail assignment model's week: at the median station the two put about a tenth of the day's people in different hours."
   },
   {
     "id": "tfnsw-station-typical-day",
@@ -549,7 +549,7 @@
     "limitations": "No longer updated. A three-day sample each year. Small stations have only the 24-hour figure. The monthly file (tfnsw-station-entries-exits, in the registry; re-requested today: 18,744 rows, 383 stations and light rail stops, newest October 2026) carries the current level.",
     "replaces": [],
     "match": "new",
-    "adapterWork": "Build-time: direction of flow by time of day at each station"
+    "adapterWork": "Used by tools/movement/stops.py sydney (docs/active-travel/handoff-stations.md) as a check only: our weekday's four bands against 2023's at 170 stations differ at the median by about 6 points of the day's share in the band furthest off, and our weekday exits are 0.985 of 2023's at the median station."
   },
   {
     "id": "tfnsw-opal-trips-by-line",
@@ -598,7 +598,7 @@
       "at": "2026-12-07",
       "result": "Extension file gtfs-realtime_1007_extension.proto HTTP 200 (8 kB), fields read from it. Feeds not requested: they need the key"
     },
-    "limitations": "Not verified live. Which feeds fill the fields is unknown until a keyed test. The app's _tfnsw.ts already parses occupancy on vehicle positions.",
+    "limitations": "Not verified live. Which feeds fill the fields is unknown until a keyed test. The app's _tfnsw.ts already parses occupancy on vehicle positions. What the categories mean, from Transport for NSW's realtime documents (read 7 December 2026): for buses (Bus Technical Document v4.4, 1.25.1.6), Sydney Metro (M1 guide v1.1, 1.24) and the L2, L3 (CSELR v1.0) and L4 (PLR v1.3) light rail, MANY_SEATS_AVAILABLE is half the seats or fewer aboard, FEW_SEATS_AVAILABLE the seats or fewer, STANDING_ROOM_ONLY more than the seats, and the other four are not used. Sydney Trains' document (v3.7) uses the values without adopting their exact meaning; the ferries, the Manly Fast Ferry, L1 and Newcastle light rail give none. shared/movement/sydney/stations.json carries these meanings in people for the median vehicle's seats.",
     "replaces": [],
     "match": "new",
     "adapterWork": "Existing transit adapters: carry occupancy into stop arrivals to size the group that alights; basis observed where filled"
