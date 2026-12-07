@@ -419,7 +419,8 @@ export function judgeCasey({ rows, usual, usualHour, hour, from, now, k, table, 
   // that failed a channel had counted nobody: a fault of one channel, which the counter rule finds channel by channel
   // (handoff-quality.md, finding 5 of the review of 8 December, and 5b of the second).
   k.feed = step(k.feed, stale !== undefined ? staleFeed(hour, stale ?? undefined) : { at: hour, says: 'holds' });
-  const judging = stale === undefined && !k.feed.late;
+  // a channel is judged on the hours asked for, the newest included: never on none
+  const judging = stale === undefined && !k.feed.late && hour >= from;
   const out: Entity[] = [];
   for (const id of ids) {
     const last = newest.get(id); if (last?.dev_label === 'Deactivated') continue;
@@ -556,8 +557,9 @@ export default defineAdapter([
           caseyLast = { day: today, last: caseyLastActive(await ctx.json(q(`${CASEY}/exports/json`, { select: 'dev_netid,max(date) as last', where: `dev_label = 'Active' and ${streets}`, group_by: 'dev_netid' }), { timeoutMs: 30000 })) };
         } catch { /* without it a channel silent for days says "since at least" the hours asked for */ }
       }
-      // the hour judged before, judged again whole once a newer one has come (the portal's rows are all in hand)
-      if (!stale && k.feed?.was && k.feed.at != null && k.feed.at < hour) {
+      // the hour judged before, judged again whole once a newer one has come (the portal's rows are all in hand), where it lies
+      // in the hours asked for: one older, a server or the portal away two days, has no rows here to judge
+      if (!stale && k.feed?.was && k.feed.at != null && k.feed.at < hour && k.feed.at >= from) {
         const again = k.feed.at;
         judgeCasey({ rows: rows.filter((r) => Date.parse(r.date) <= again), usual: caseyBase.usual, usualHour: caseyBase.hour, hour: again, from, now, k, table: countsTable(), lastActive: caseyLast.last });
       }
