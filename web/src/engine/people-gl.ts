@@ -159,6 +159,10 @@ void main(){
   gl_FragColor=vec4(fog(c,vW,cameraPosition),1.);
 }`;
 
+/** The height in pixels below which a person casts no shadow, and from which a cell of a tile draws its shadows (people.ts):
+ *  a shadow under a person two or three pixels tall does not show, and costs as much as one that does. Shadows fade in over the
+ *  next two pixels. */
+export const SHADOW_PX = 4;
 /** A shadow on the ground from each person standing up close, a quad drawn by multiplying what is under it: thin across the sun
  *  for one on foot, a bicycle's length along their way for a rider, long when the sun is low. None where the ground is already
  *  in a building's or a cloud's shade, none for a mark that stands for several. */
@@ -169,11 +173,11 @@ void main(){
   if(fOff){ gl_Position=vec4(0.,0.,2.,1.); return; }
   vec3 wp=(modelMatrix*vec4(fP,1.)).xyz; float d=distance(wp,cameraPosition), px=d*uPx, ph=fH/px;
   if(level(ph)>1.||float(STRIDE)>1.) fOff=true;
-  if(fOff||uSunDir.y<.03||ph<1.2){ gl_Position=vec4(0.,0.,2.,1.); return; }
+  if(fOff||uSunDir.y<.03||ph<${SHADOW_PX.toFixed(1)}){ gl_Position=vec4(0.,0.,2.,1.); return; }
   vec2 s=-uSunDir.xz/max(uSunDir.y,.05)*fH; float sl=length(s); if(sl>30.) s*=30./sl;
   vec3 b=fKind>1.5?fD*(fVar>.5?.45:.85):normalize(vec3(-s.y,0.,s.x)+1e-5)*.2;
   vec3 p=wp+b*position.x*(1.-.45*position.y)+vec3(s.x,0.,s.y)*position.y; p.y+=.06;
-  vK=.55*fFade*smoothstep(1.2,3.,ph)*smoothstep(.03,.12,uSunDir.y)*(1.-smoothstep(uFocusDist*1.2,uFocusDist*3.,d)); vY=position.y;
+  vK=.55*fFade*smoothstep(${SHADOW_PX.toFixed(1)},${(SHADOW_PX + 2).toFixed(1)},ph)*smoothstep(.03,.12,uSunDir.y)*(1.-smoothstep(uFocusDist*1.2,uFocusDist*3.,d)); vY=position.y;
   vW=p; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
 }`;
 export const SHADOW_F = /* glsl */ `

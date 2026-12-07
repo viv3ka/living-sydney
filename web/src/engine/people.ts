@@ -1,9 +1,9 @@
 import type * as THREE from 'three';
 import type { U as EnvU } from './env.ts';
 import { quadGeometry, riderGeometry, walkerGeometry } from './figures.ts';
-import { FIG_F, FIG_V, FLOW_F, FLOW_V, MARK_F, MARK_V, SHADOW_F, SHADOW_V } from './people-gl.ts';
+import { FIG_F, FIG_V, FLOW_F, FLOW_V, MARK_F, MARK_V, SHADOW_F, SHADOW_PX, SHADOW_V } from './people-gl.ts';
 import { GROUP, GROUPS, ROW, bell, describeLink, decodeField, defaultRhythms, density, flowNow, multiplier, fieldAt, plan, rhythmOf, sunHour, writeDensity, type DayKind, type Moment, type Piece, type Plan, type Stream } from './people-plan.ts';
-import { readPTile, type PTile } from '../../../shared/movement/ptile.ts';
+import { TILE as TILE_M, readPTile, type PTile } from '../../../shared/movement/ptile.ts';
 import type { MovementFile, MovementReading } from '../../../shared/movement/shapes.ts';
 import { parameters, type Parameters } from '../../../shared/movement/parameters.ts';
 import PARAMETERS from '../../../shared/movement/parameters.json';
@@ -26,7 +26,12 @@ let T!: Kit, U!: typeof EnvU, D!: Deps;
  *  sixteenth. A tile up close draws every place, as figures near the eye and as marks beyond; once a person anywhere in the tile
  *  would be under uLv.x pixels tall, the tile draws only every fourth place, as marks that stand for four people (decision 3),
  *  and further still every sixteenth. A place at a coarser stride is one of the finer stride's own places, drawn the same, so a
- *  tile changing stride changes nothing on the screen; it only costs less. Shadows are drawn for the nearest tiles only. */
+ *  tile changing stride changes nothing on the screen; it only costs less. Shadows are drawn for the nearest tiles only.
+ *
+ *  Each tile's slots are kept in cells (CELLS by CELLS, by where each piece lies), each cell a mesh of its own at each stride
+ *  with its own bounds: a cell out of view is not drawn, and a cell far off draws its coarser stride while a near one draws
+ *  every place. What a frame costs is the number of places it runs the lattice for (most of them empty, or out of view), so
+ *  this is the saving that counts on a phone. */
 const makeUniforms = () => ({
   /** the tile's textures being drawn (people-plan.ts Plan), set before each draw */
   uData: { value: null as THREE.DataTexture | null }, uDyn: { value: null as THREE.DataTexture | null }, uOff: { value: new T.Vector2() },
@@ -71,8 +76,12 @@ function instanced(base: THREE.BufferGeometry, slot: THREE.InstancedBufferAttrib
 }
 
 interface Layer { m: number; mark: THREE.Mesh; shadow?: THREE.Mesh }
+/** A cell of a tile: its pieces' bounds, in the map's frame, and its meshes at each stride */
+interface Cell { x0: number; z0: number; x1: number; z1: number; y: number; layers: Layer[] }
+/** Cells a side in a tile */
+const CELLS = 4;
 interface Tile extends Bound {
-  key: string; tile: PTile; cx: number; cz: number; plan: Plan; layers: Layer[]; bytes: number;
+  key: string; tile: PTile; cx: number; cz: number; plan: Plan; cells: Cell[]; bytes: number;
   /** this frame: wanted, in view, the eye's distance to its nearest point */ seen: number; vis: boolean; near: number;
   flow?: { mesh: THREE.Mesh; link: Int32Array; mode: Uint8Array; attr: THREE.BufferAttribute };
 }
@@ -191,21 +200,32 @@ export class People {
   /** A p tile's sections, as the worker decoded them: slots laid out and meshes made. Returns the bytes it keeps on the card. */
   add(key: string, tx: number, ty: number, s: Record<string, unknown>): number {
     const tile = readPTile(s, tx, ty), [cx, cz] = tile.origin, p = plan({ tile, P: this.P, D: this.D, movement: this.movement, strides: STRIDES });
-    const t: Tile = { key, tile, cx, cz, plan: p, data: texture(p.data), dyn: texture(p.dyn), off: p.off, layers: [], bytes: (p.data.length + p.dyn.length) * 4, seen: -1, vis: false, near: Infinity };
-    const mesh = (slot: THREE.InstancedBufferAttribute, mat: THREE.ShaderMaterial, order: number) => {
-      const o = new T.Mesh(instanced(QUAD, slot), mat); o.position.set(cx, 0, cz); o.renderOrder = order; o.visible = false; o.matrixAutoUpdate = false; o.updateMatrix(); bind(o, t); this.group.add(o); o.updateMatrixWorld(true); return o;
+    const t: Tile = { key, tile, cx, cz, plan: p, data: texture(p.data), dyn: texture(p.dyn), off: p.off, cells: [], bytes: (p.data.length + p.dyn.length) * 4, seen: -1, vis: false, near: Infinity };
+    // each piece's cell, by the middle of its bounds; each cell's bounds, the union of its pieces'
+    const size = TILE_M / CELLS, of = new Uint8Array(p.pieces.length), box = Array.from({ length: CELLS * CELLS }, () => ({ x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity, y: 0, n: 0 }));
+    p.pieces.forEach((pc, k) => {
+      const i = Math.min(CELLS - 1, Math.max(0, Math.floor(((pc.x0 + pc.x1) / 2 - cx + TILE_M / 2) / size))), j = Math.min(CELLS - 1, Math.max(0, Math.floor(((pc.z0 + pc.z1) / 2 - cz + TILE_M / 2) / size))), b = box[(of[k] = j * CELLS + i)];
+      b.x0 = Math.min(b.x0, pc.x0); b.z0 = Math.min(b.z0, pc.z0); b.x1 = Math.max(b.x1, pc.x1); b.z1 = Math.max(b.z1, pc.z1); b.y += pc.y; b.n++;
+    });
+    const mesh = (slot: THREE.InstancedBufferAttribute, mat: THREE.ShaderMaterial, order: number, b: (typeof box)[number]) => {
+      const g = instanced(QUAD, slot), r = Math.hypot(b.x1 - b.x0, b.z1 - b.z0) / 2 + 30; g.boundingSphere = new T.Sphere(new T.Vector3((b.x0 + b.x1) / 2 - cx, b.y / b.n + 1, (b.z0 + b.z1) / 2 - cz), r);
+      const o = new T.Mesh(g, mat); o.position.set(cx, 0, cz); o.renderOrder = order; o.visible = false; o.matrixAutoUpdate = false; o.updateMatrix(); bind(o, t); this.group.add(o); o.updateMatrixWorld(true); return o;
     };
-    if (p.n) for (const m of STRIDES) {
-      const slots = p.slots[m]; if (!slots?.length) continue;
-      const slot = new T.InstancedBufferAttribute(slots, 1), L: Layer = { m, mark: mesh(slot, M.mark[m], 8) };
-      if (m === 1) L.shadow = mesh(slot, M.shadow, 3);
-      t.layers.push(L); t.bytes += slots.length * 4;
-    }
+    if (p.n) box.forEach((b, c) => {
+      if (!b.n) return; const cell: Cell = { x0: b.x0, z0: b.z0, x1: b.x1, z1: b.z1, y: b.y / b.n, layers: [] };
+      for (const m of STRIDES) {
+        const all = p.slots[m]; if (!all?.length) continue; const slots = all.filter((v) => of[v >> 5] === c); if (!slots.length) continue;
+        const slot = new T.InstancedBufferAttribute(slots, 1), L: Layer = { m, mark: mesh(slot, M.mark[m], 8, b) };
+        if (m === 1) L.shadow = mesh(slot, M.shadow, 3, b);
+        cell.layers.push(L); t.bytes += slots.length * 4;
+      }
+      if (cell.layers.length) t.cells.push(cell);
+    });
     this.tiles.set(key, t); this.writeTile(t, this.moment()); return t.bytes;
   }
   drop(key: string) {
     const t = this.tiles.get(key); if (!t) return; this.tiles.delete(key);
-    for (const L of t.layers) for (const o of [L.mark, L.shadow]) if (o) { this.group.remove(o); o.geometry.dispose(); }
+    for (const c of t.cells) for (const L of c.layers) for (const o of [L.mark, L.shadow]) if (o) { this.group.remove(o); o.geometry.dispose(); }
     t.data.dispose(); t.dyn.dispose();
     if (t.flow) { this.group.remove(t.flow.mesh); t.flow.mesh.geometry.dispose(); }
     this.nearDirty = true;
@@ -270,19 +290,24 @@ export class People {
     PU.uSince.value = (clock - this.denAt) / 1000;
     PU.uShow.value.set(this.on.walk ? 1 : 0, this.on.ride ? 1 : 0);
     const any = this.on.walk || this.on.ride, sun = U.uSunDir.value.y > 0.03 && U.uShadowOn.value > 0.5;
-    // a tile draws every place while anyone in it may be over uLv.x pixels tall, then every fourth, then every sixteenth
-    // shadows fade out between 1.2 and 3 times the focus distance (people-gl.ts SHADOW_V): none drawn for a tile beyond
-    const px = U.uPx.value, lv = PU.uLv.value, shown: Tile[] = [], shadowTo = 3 * U.uFocusDist.value;
+    // a cell draws every place while anyone in it may be over uLv.x pixels tall, then every fourth, then every sixteenth
+    // shadows fade out between 1.2 and 3 times the focus distance (people-gl.ts SHADOW_V), and are cast by no one under
+    // SHADOW_PX pixels tall: none drawn for a cell beyond either
+    const px = U.uPx.value, lv = PU.uLv.value, shown: Tile[] = [], shadowTo = 3 * U.uFocusDist.value, e = cam.position;
     PU.uFar.value = (2200 * quality) / pxScale;
     for (const t of this.tiles.values()) {
-      const want = t.seen === frame && t.vis && any, ph = 1.85 / (Math.max(1, t.near) * px);
-      const m = !GROUP ? 1 : ph >= lv.x ? 1 : ph >= lv.y ? 4 : 16;
-      let L = t.layers.find((x) => x.m === m) ?? t.layers.find((x) => x.m < m && t.layers.every((y) => y.m <= x.m || y.m > m)) ?? t.layers[0];
-      if (L && L.m > m) L = t.layers[0];
-      for (const x of t.layers) { x.mark.visible = want && x === L; if (x.shadow) x.shadow.visible = want && sun && x === L && m === 1 && t.near < shadowTo; }
+      const want = t.seen === frame && t.vis && any; let fine = false;
+      for (const c of t.cells) {
+        const d = Math.hypot(Math.max(c.x0 - e.x, 0, e.x - c.x1), Math.max(Math.abs(c.y - e.y) - 25, 0), Math.max(c.z0 - e.z, 0, e.z - c.z1)), ph = 1.85 / (Math.max(1, d) * px);
+        const m = !GROUP ? 1 : ph >= lv.x ? 1 : ph >= lv.y ? 4 : 16, Ls = c.layers;
+        let L = Ls.find((x) => x.m === m) ?? Ls.find((x) => x.m < m && Ls.every((y) => y.m <= x.m || y.m > m)) ?? Ls[0];
+        if (L && L.m > m) L = Ls[0];
+        for (const x of Ls) { x.mark.visible = want && x === L; if (x.shadow) x.shadow.visible = want && sun && x === L && m === 1 && d < shadowTo && ph >= SHADOW_PX; }
+        if (m === 1) fine = true;
+      }
       if (t.flow) t.flow.mesh.visible = t.seen === frame && t.vis && this.on.flow;
       else if (this.on.flow && t.seen === frame) this.makeFlow(t);
-      if (want && m === 1) shown.push(t);
+      if (want && fine) shown.push(t);
     }
     // the nearest figures: reach and number by quality, as the trees'
     this.near.reach = (170 * quality) / pxScale;
