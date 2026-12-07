@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CITY } from '../shared/city.ts';
 import { toX, toZ } from '../shared/geo.ts';
-import type { Entity } from '../shared/model.ts';
+import type { CityEvent, Entity } from '../shared/model.ts';
 import type { MovementReading, Station } from '../shared/movement/shapes.ts';
 import { forField } from '../shared/movement/quality.ts';
 import { validateReading } from '../shared/movement/validate.ts';
@@ -18,6 +18,7 @@ import { Store } from '../server/src/core/store.ts';
 import { VEHICLES } from '../server/src/movement/arrivals.ts';
 import { RainMemory } from '../server/src/movement/conditions.ts';
 import { FullnessBook } from '../server/src/movement/fullness.ts';
+import { groundPulses } from '../server/src/movement/pulses.ts';
 import { at } from '../server/src/movement/day.ts';
 import { HISTORY_EVERY, loadTables, PresentHour, readTables, type Tables } from '../server/src/movement/hour.ts';
 
@@ -254,5 +255,26 @@ describe.runIf(CITY.id === 'melbourne')("finding 7: the field's why counts what 
     const { store, hour } = present(); store.setEntities(PEDESTRIANS.id, 'all', [...list, ...far]);
     const r = hour.tick(now)!, kept = forField(store.entities.values()).counters.filter((c) => c.trust && c.count !== null && c.usual !== null).length - 3;
     expect(r.walk.why).toBe(`field from ${kept} counters; 3 counters beyond 10 km left out`);
+  });
+});
+
+describe("finding 8: a fixture's crowd is its own ground's, or none (made up: a fixture at each ground in stations.json, since no event source runs here)", () => {
+  const grounds = (tables.stations.venues ?? []) as { id: string; name: string; lat: number; lon: number; capacity: number | null }[], now = Date.UTC(2026, 11, 12, 8);
+  const fixture = (g: { name: string; lat: number; lon: number }, place?: string): CityEvent => ({ id: 'e', kind: 'sports', source: 'test', title: 'A match', lat: g.lat, lon: g.lon, place, t: now - 86400e3, start: now + 30 * 60e3, severity: 1, basis: 'scheduled', props: {} });
+  const xz = (lat: number, lon: number): [number, number] => [toX(lon), toZ(lat)];
+  it('sends the crowd of the ground the fixture names, and of the nearest ground where it names none', () => {
+    expect(grounds.length).toBeGreaterThan(0);
+    for (const g of grounds) for (const place of [g.name, undefined]) {
+      const ps = groundPulses(tables.stations, [fixture(g, place)], now, CITY.timeZone, xz);
+      if (!g.capacity) { expect(ps, g.name).toEqual([]); continue; }
+      if (!ps.length) continue; // a ground no station serves
+      expect(ps.every((p) => p.fixture.startsWith(`A match at ${g.name}, `)), g.name).toBe(true);
+      expect(Math.abs(ps.reduce((a, p) => a + p.pulse.n, 0) - g.capacity), g.name).toBeLessThanOrEqual(ps.length);
+    }
+  });
+  it.runIf(CITY.id === 'sydney')('sends no crowd to a fixture at Allianz Stadium, which has no capacity, though the Sydney Cricket Ground is 300 m off', () => {
+    const allianz = grounds.find((g) => g.name === 'Allianz Stadium')!; expect(allianz.capacity).toBeNull();
+    expect(groundPulses(tables.stations, [fixture(allianz, allianz.name)], now, CITY.timeZone, xz)).toEqual([]);
+    expect(groundPulses(tables.stations, [fixture(allianz)], now, CITY.timeZone, xz)).toEqual([]);
   });
 });

@@ -66,19 +66,28 @@ export const BEFORE = 45 * 60e3;
 export interface GroundPulse { pulse: Pulse; fixture: string }
 
 /** Pulses for fixtures at grounds that start within `BEFORE` of now: one at each station serving the ground, sharing its
- *  capacity. */
+ *  capacity. A fixture is at the ground its place names, else the nearest within `GROUND_REACH`, among all the grounds; one
+ *  with no capacity has no crowd, and lends it to no neighbour (Allianz Stadium is 300 m from the Sydney Cricket Ground). */
 export function groundPulses(file: StationsFile & { venues?: Ground[] }, events: Iterable<CityEvent>, now: number, timeZone: string, toXZ: (lat: number, lon: number) => [number, number]): GroundPulse[] {
-  const grounds = (file.venues ?? []).filter((g) => typeof g.capacity === 'number' && g.capacity > 0), out: GroundPulse[] = [];
-  if (!grounds.length) return out;
+  const grounds = file.venues ?? [], out: GroundPulse[] = [];
+  if (!grounds.some((g) => typeof g.capacity === 'number' && g.capacity > 0)) return out;
   const serving = new Map<string, Station[]>();
   for (const s of file.stations) for (const v of (s as StationMore).venues ?? []) (serving.get(v.id) ?? serving.set(v.id, []).get(v.id)!).push(s);
   for (const e of events) {
     if (!FIXTURES.has(e.kind) || e.start === undefined || now < e.start - BEFORE || now > e.start + 15 * 60e3) continue;
-    const g = grounds.find((g) => (e.place && g.name.toLowerCase() === e.place.toLowerCase()) || (e.lat !== undefined && e.lon !== undefined && dist(toXZ(e.lat, e.lon), toXZ(g.lat, g.lon)) <= GROUND_REACH));
-    const st = g && serving.get(g.id); if (!g || !st?.length) continue;
+    const g = groundOf(grounds, e, toXZ);
+    const st = g && typeof g.capacity === 'number' && g.capacity > 0 && serving.get(g.id); if (!g || !st || !st.length) continue;
     const n = g.capacity! / st.length, fixture = `${e.title} at ${g.name}, ${clock(e.start, timeZone)}`;
     for (const s of st) out.push({ fixture, pulse: { station: s.id, t: Math.round((e.start - BEFORE / 2) / 1000), n: Math.round(n), why: `going to ${fixture}, simulated from its capacity` } });
   }
   return out;
 }
 const dist = (a: [number, number], b: [number, number]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+/** The ground a fixture is at: the one its place names, else the nearest within GROUND_REACH. */
+function groundOf(grounds: Ground[], e: CityEvent, toXZ: (lat: number, lon: number) => [number, number]): Ground | undefined {
+  const place = e.place?.toLowerCase(), named = place ? grounds.find((g) => g.name.toLowerCase() === place) : undefined; if (named) return named;
+  if (e.lat === undefined || e.lon === undefined) return undefined;
+  const here = toXZ(e.lat, e.lon); let best: Ground | undefined, bd = GROUND_REACH;
+  for (const g of grounds) { const d = dist(here, toXZ(g.lat, g.lon)); if (d <= bd) { bd = d; best = g; } }
+  return best;
+}
