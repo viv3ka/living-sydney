@@ -75,6 +75,15 @@ export const RULE = {
   passSpeed: 10 as number,
   /** a vehicle unseen this long is forgotten */
   forget: 15 * 60e3,
+  /** A trip's id changes where the trip ends: Sydney Trains gives a train a new id at Central and at a line's end, often as it
+   *  comes in, so a new id first seen at rest at a station is usually a train arriving there unseen, and is counted. Where
+   *  another id's arrival there was counted no more than `twinBefore` ms before the new id was first seen, and that id was
+   *  last seen between `twinEnded` ms before and `twinAfter` ms after it (it ended there as the new one began), the two are
+   *  one train: the new id is not counted again. While such an id still reports there, the new one's arrival waits, up to
+   *  `twinAfter`. Measured on the recorded hours of 7 December (handoff-hour.md, "Arrivals"):
+   *  the old id is last seen from 45 s after to four minutes before the new one appears, and a train may stand ten minutes at
+   *  a platform before its trip ends. */
+  twinBefore: 15 * 60e3, twinEnded: 120e3, twinAfter: 60e3,
 };
 /** The feeds whose places come too seldom to see a vehicle stand at a stop (Victoria's: a tram's place once a minute, a train's
  *  every 30 s), with how near the stretch between two places a stop must lie, metres, to be passed. A station's place is its
@@ -85,29 +94,52 @@ export const PASS: Record<string, number> = { 'tv-gtfsr-tram': 30, 'tv-gtfsr-bus
 export const CADENCE: Record<string, number> = { 'tv-gtfsr-tram': 60, 'tv-gtfsr-vline': 60, 'tv-gtfsr-metro-train': 30, 'tv-gtfsr-bus': 30, 'tfnsw-trains': 30 };
 const LOOK = 15e3;
 
-interface Seen { x: number; z: number; since: number; at: number; last?: Place; away: boolean; fix: Fix; /** not seen to move since first seen */ still: boolean }
+interface Seen {
+  x: number; z: number; since: number; at: number; last?: Place; away: boolean; fix: Fix;
+  /** first seen, ms */
+  first: number;
+  /** at rest where first seen on its feed's first look (a start or restart): it came there unseen, and its station there is
+   *  not counted; cleared when it moves */
+  held: boolean;
+  /** first seen after its feed's first look and not yet seen to move: a new id, perhaps a train's next trip (RULE.twinBefore) */
+  fresh: boolean;
+  /** its arrival counted at its last station, and whether a new id has since been taken for the same train */
+  counted?: { t: number; twin: boolean };
+  /** a new id's arrival, waiting while an id it may follow still reports there (`settle`) */
+  pending?: { p: Place; t: number; how: How };
+}
 
 export class ArrivalWatch {
   private seen = new Map<string, Seen>();
+  /** the new ids whose arrival waits (`Seen.pending`) */
+  private waiting = new Set<string>();
   /** stop names a feed gave that no station in stations.json carries, with how often: for the hand-over */
   readonly unmatched = new Map<string, number>();
   constructor(private stations: Stations, private rule = RULE, private pass: Record<string, number> = PASS) {}
 
   /** The vehicles as they stand at `now`; returns the arrivals this moment completes. */
   observe(now: number, fixes: Iterable<Fix>): Arrival[] {
-    const out: Arrival[] = [];
-    for (const f of fixes) {
-      if (!VEHICLES.has(f.kind)) continue;
+    const out: Arrival[] = [], list = [...fixes].filter((f) => VEHICLES.has(f.kind)), here = new Set(list.map((f) => f.id));
+    // the feeds this watch has seen before: a feed it has not (at a start or restart, or back after a long silence) is on its
+    // first look, and every vehicle of it at a stop or platform came there unseen
+    const known = new Set([...this.seen.values()].map((v) => v.fix.source));
+    for (const f of list) {
       const x = toX(f.lon), z = toZ(f.lat), s = this.seen.get(f.id);
       const moved = !s || Math.hypot(s.x - x, s.z - z) > this.rule.same;
-      const v: Seen = s ?? { x, z, since: f.t ?? now, at: now, away: true, fix: f, still: true };
-      if (s && moved) v.still = false;
+      const first = !known.has(f.source);
+      const v: Seen = s ?? { x, z, since: f.t ?? now, at: now, away: true, fix: f, first: now, held: first, fresh: !first };
+      if (s && moved) { v.held = false; v.fresh = false; if (v.pending) this.settle(f.id, v, here, out); }
       // a vehicle that has gone well beyond its last station may arrive there again
-      if (v.last && Math.hypot(v.last.x - x, v.last.z - z) > 1.5 * reachOf(f.kind, v.last)) v.away = true;
-      // a vehicle at rest where it was first seen (every one at a stop or platform when the server starts) came there unseen:
-      // its station is where it is, and it arrives at the next
+      if (v.last && Math.hypot(v.last.x - x, v.last.z - z) > 1.5 * reachOf(f.kind, v.last)) { v.away = true; v.counted = undefined; }
       const arrive = (p: Place, t: number, how: How) => {
-        if (v.last === p && !v.away) return; v.last = p; v.away = false; if (v.still) return;
+        if (v.last === p && !v.away) return;
+        v.last = p; v.away = false;
+        // held: at a stop or platform on its feed's first look, it came there unseen; its station is where it is, and it
+        // arrives at the next
+        if (v.held) return;
+        // a new id at rest: counted, unless the id it follows was counted here (`settle`)
+        if (v.fresh) { v.pending = { p, t, how }; this.waiting.add(f.id); return; }
+        v.counted = { t, twin: false };
         out.push({ vehicle: f.id, station: p.station.id, t: Math.round(t), how, fix: f });
       };
       if (f.status !== undefined) {
@@ -135,8 +167,43 @@ export class ArrivalWatch {
       if (moved) { v.x = x; v.z = z; v.since = f.t ?? now; }
       v.at = now; v.fix = f; this.seen.set(f.id, v);
     }
-    for (const [id, v] of this.seen) if (now - v.at > this.rule.forget) this.seen.delete(id);
+    // the new ids waiting: settled once no id they may follow still reports at their station, or they have waited
+    // `twinAfter`, or they are gone
+    for (const id of this.waiting) {
+      const v = this.seen.get(id); if (!v?.pending) { this.waiting.delete(id); continue; }
+      if (!here.has(id) || now - v.first >= this.rule.twinAfter || !this.awaited(id, v, v.pending.p, here)) this.settle(id, v, here, out);
+    }
+    for (const [id, v] of this.seen) if (now - v.at > this.rule.forget) { this.seen.delete(id); this.waiting.delete(id); }
     return out;
+  }
+
+  /** A new id's waiting arrival: not counted where it is a twin, else counted at the time it came to rest. */
+  private settle(id: string, v: Seen, here: ReadonlySet<string>, out: Arrival[]) {
+    const { p, t, how } = v.pending!; v.pending = undefined; this.waiting.delete(id);
+    if (this.twin(id, v, p, here)) return;
+    v.counted = { t, twin: false };
+    out.push({ vehicle: id, station: p.station.id, t: Math.round(t), how, fix: v.fix });
+  }
+
+  /** Whether an id that a new id at `p` may follow still reports there: counted at `p` within `twinBefore` of the new one's
+   *  first sight, not yet taken, and in this look. */
+  private awaited(id: string, v: Seen, p: Place, here: ReadonlySet<string>): boolean {
+    for (const [o, s] of this.seen) if (o !== id && here.has(o) && s.last === p && !s.away && s.counted && !s.counted.twin && s.counted.t >= v.first - this.rule.twinBefore) return true;
+    return false;
+  }
+
+  /** Whether the new id `id`, at rest at `p`, is a train whose arrival there was counted under the id it ran in on: another id
+   *  counted at `p` within `twinBefore` of the new one's first sight, no longer reporting (absent from this look, `here`), and
+   *  last seen from `twinEnded` before to `twinAfter` after that sight; the nearest in time, which is then taken. */
+  private twin(id: string, v: Seen, p: Place, here: ReadonlySet<string>): boolean {
+    let best: Seen | undefined, gap = Infinity;
+    for (const [o, s] of this.seen) {
+      if (o === id || here.has(o) || s.last !== p || s.away || !s.counted || s.counted.twin || s.counted.t < v.first - this.rule.twinBefore) continue;
+      if (s.at < v.first - this.rule.twinEnded || s.at > v.first + this.rule.twinAfter) continue;
+      if (Math.abs(s.at - v.first) < gap) { gap = Math.abs(s.at - v.first); best = s; }
+    }
+    if (best) best.counted!.twin = true;
+    return !!best;
   }
 }
 

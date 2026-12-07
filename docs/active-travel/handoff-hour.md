@@ -518,10 +518,12 @@ give, and I did not run it against the old code. `npm run typecheck` is clean; `
    Cricket Ground).
 9. **Lesser.**
    - **Restart** (8f8d4e2): a vehicle at rest where it was first seen takes its station without arriving, so a restart
-     sends no burst. Over the whole recorded hours this lowered Sydney's buses from 0.76 to 0.70 of the timetable, its
-     suburban trains from 0.96 to 0.92, and Central from 0.98 to 0.79; Melbourne moved less than 3%. In the Sydney fixture
-     test Central now needs over 0.3 and Redfern over 0.45, for reasons the test states. What the hour's 0.79 at Central
-     misses is not established.
+     sends no burst. Over the recorded 8 am hour this lowered Sydney's buses from 0.76 to 0.70 of the timetable, its
+     suburban trains from 0.96 to 0.92, and its five stations of suburban, intercity and Metro trains together (Central
+     among them) from 0.98 to 0.79; Central alone fell from 0.99 to 0.60 (176 to 107 of 178), and Bondi Junction's and
+     Cronulla's trains to none. Melbourne moved less than 3%. *Wrong for Sydney, and mended in the third round (finding 1,
+     below): Sydney Trains gives a train a new id at Central and at a line's end, so a new id first seen at rest there is
+     usually a train arriving unseen.*
    - **Pulses** (579980f) carry their people to the hundredth, not rounded up to one: their people now sum to within 1% of
      the table's (the review found Melbourne's bus stops at ×3.4).
    - **The sun** (f3c2025) is read on the local clock: on 4 October 2026 and 4 April 2027 sunrise and sunset are within

@@ -184,13 +184,9 @@ const usualIn = (S: Stations, name: string, minutes: number) => (servicesIn([...
 describe.runIf(CITY.id === 'sydney' && tables)('arrivals in Sydney (recorded: 15 minutes from 8 am on 7 December 2026 within 2.5 km of Town Hall)', () => {
   const S = new Stations(tables!.stations), { by } = replay('sydney-rail-0800.json.gz', S);
   it('finds trains coming to rest from their places alone, about as often as the timetable has them where they run through', () => {
-    // A train first seen standing came there unseen and arrives at its next station (tests/hour-review.test.ts, finding 9):
-    // at Central, where many trips start, and at Redfern, at the edge of this 2.5 km cut, where trains entering it are
-    // first seen, that leaves fewer than the timetable's (Central 17 of 44.6, Redfern 16 of 29; before, 35 and 30, the
-    // trips leaving Central and the trains entering the cut counted as arrivals). The whole hour: handoff-hour.md.
-    for (const [name, lo] of [['Town Hall Station', 0.6], ['Wynyard Station', 0.6], ['Central Station', 0.3], ['Redfern Station', 0.45]] as const) {
+    for (const name of ['Town Hall Station', 'Wynyard Station', 'Central Station', 'Redfern Station']) {
       const trains = by.get(name)!.filter((a) => a.how === 'hold'), u = usualIn(S, name, 15);
-      expect(trains.length / u, name).toBeGreaterThan(lo); expect(trains.length / u, name).toBeLessThan(1.3);
+      expect(trains.length / u, name).toBeGreaterThan(0.6); expect(trains.length / u, name).toBeLessThan(1.3);
     }
   });
   it('finds Metro and light rail at rest by their speed', () => {
@@ -198,6 +194,22 @@ describe.runIf(CITY.id === 'sydney' && tables)('arrivals in Sydney (recorded: 15
     expect(by.get('Barangaroo Station')!.length / usualIn(S, 'Barangaroo Station', 15)).toBeGreaterThan(0.6);
     expect(by.get('Chinatown Light Rail')!.length).toBeGreaterThan(4);
   });
+});
+
+describe.runIf(CITY.id === 'sydney' && tables)('trains where Sydney Trains gives them a new id (recorded: the hours from 8 am and 5 pm on 7 December 2026, within 4 km of Central, Bondi Junction and Cronulla)', () => {
+  const S = new Stations(tables!.stations);
+  for (const [file, hour] of [['sydney-trains-ends-0800.json.gz', 8], ['sydney-trains-ends-1700.json.gz', 17]] as const) {
+    const { by } = replay(file, S), u = (name: string) => servicesIn([...S.byId.values()].find((p) => p.station.name === name && p.modes.has('suburban'))!.station, 'weekday', hour)!;
+    it(`finds Central's arrivals as the timetable has them, a train that runs in under one id and stands under the next counted once (from ${hour})`, () => {
+      // a train's id ends at Central, most often as it comes in, and the next trip's id is first seen at the platform: that
+      // new id is the train arriving, unless the old one was seen to arrive (before the review of b459dba, 0.60 and 0.59)
+      const r = by.get('Central Station')!.length / u('Central Station');
+      expect(r).toBeGreaterThan(0.85); expect(r).toBeLessThanOrEqual(1);
+    });
+    it(`finds trains arriving at the ends of the line at Bondi Junction and Cronulla (from ${hour})`, () => {
+      for (const name of ['Bondi Junction Station', 'Cronulla Station']) expect(by.get(name)?.length ?? 0, name).toBeGreaterThan(0);
+    });
+  }
 });
 
 describe.runIf(CITY.id === 'melbourne' && tables)('arrivals in Melbourne (recorded: 15 minutes from 8 am on 7 December 2026 within 2 km of Flinders Street)', () => {
