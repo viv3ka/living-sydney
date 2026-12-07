@@ -6,7 +6,7 @@ pushed, merged or deployed.
 | Commit | What |
 |---|---|
 | 4b77988 | `server/src/movement/`, the three lines in `main.ts`, holidays, the tools, the fixtures and `tests/hour.test.ts` |
-| (this) | this hand-over |
+| c3f2ce3 | this hand-over |
 
 Every 15 s the server now sets the env reading `movement` in both cities, to the contract (`MovementReading` in
 `shared/movement/shapes.ts`, checked by `validateReading` before it is sent; a reading that breaks the contract is not sent and
