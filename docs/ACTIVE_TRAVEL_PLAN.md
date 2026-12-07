@@ -489,11 +489,22 @@ Each stands as part of the contract once N's third bake carries it.
 
 - *Riders who walk across.* Bit 7 of a link's byte 1, which the contract left as 0, says "riders walk their bicycles
   here". The bake sets it, with the riding bit, on the walk-only links of any walk of up to 30 m between riding
-  links (M's rule, `model.pushAcross`), so the riding network no longer stops at an untagged crossing or connecting
-  footway: the Harbour Bridge's cycleway reaches Upper Fort Street. A reader that ignores the bit sees a link riders
-  may use; the model costs it at walking pace and writes riders' weeks on it; the drawing may slow them there.
+  links (M's rule, `model.pushAcross`, built in the bake as `paths.push_gaps`), so the riding network no longer
+  stops at an untagged crossing or connecting footway: the Harbour Bridge's cycleway reaches Upper Fort Street. The
+  rule is geometry alone: a walk-only link of 30 m or less opens where the walk to it from a riding node, along it,
+  and on to a riding node comes to 30 m or less. The walk may return to the node it left, so a dead end of up to 15 m
+  off a riding link carries the mark too, and so do short flights of steps. It opens 1,314 km in Sydney and 1,988 km
+  in Melbourne, most of it crossings and the footpath corners beside them. Which of these a rider takes is the
+  model's judgement (it prices a push at four times a ride), and no cost of the model's is in the bake. **With bit 7
+  the riding bit means a rider on foot:** anything that draws or describes riding reads bit 7 with it, and says a
+  rider walks there only where the week has riders. On a bake that carries the bit the model runs no rule of its
+  own.
 - *One footway where the ground has one.* Where a footpath the bake inferred doubles a footway mapped as its own
-  way, the bake leaves one, so a route's people are not all laid on one of two lines a few metres apart.
+  way, the bake leaves one, so a route's people are not all laid on one of two lines a few metres apart. The bake's
+  test for a mapped footway begins 3 m inside the kerb it assumes (it began 0.5 m inside), never nearer than 1 m to
+  the street's centreline: N measured that this drops 129 km of inferred footpath in Sydney and 157 km in
+  Melbourne, 40 m of it in each city with no mapped footway within 10 m, and brings doubled stretches of 20 m or
+  more from 121 to 13 km and from 174 to 43 km with every checked route unchanged.
 - *A station's nodes are marked.* Every node `city/stations.json` lists carries its entry's kind in byte 6, and a
   pulse may start at any marked node an entry lists, a stop's and a wharf's as well as a station's.
 - *A join takes the nearest.* `attach_ends` joins an end to the nearest line within 0.3 m, and of two as near the
@@ -1044,6 +1055,44 @@ as well, a subagent given the code and the rules and not this session's opinion.
   round is merged:** a pulse at any marked node an entry lists; riders at walking pace on a flagged link; then the
   sheets drawn again on the model's weeks, which is what goes to Viveka.
 - **Q's second round is not merged** (see "Toward the first deploy").
+
+**At first light** (8 December 2026, about 6 am). N, M and L handed over again; Q was still measuring its third
+round.
+
+- **N has the word to bake**, Melbourne then Sydney, on commits 0f47fc9 and db70b8b (173 bake tests pass, run
+  here) and one more for the footways. Two decisions it asked for, made here and written into the contract's
+  amendments above. *The gaps riders walk across:* M's rule as built, steps kept. It is the rule the model's
+  results were got with, link for link; the Harbour Bridge's steps are among them; the narrower rule N measured
+  (open a walk only where riding round is four times as far, 443 and 566 km) would put the model's cost into the
+  bake. The price is that 1,314 and 1,988 km of footpath and crossing carry the riding bit, and R's people code,
+  the one reader of that bit outside the model, must read bit 7 before any `p` tile reaches a visitor. *Footways
+  mapped twice:* N's 3 m rule. N's measure also says what the rule cannot do: in the centres most parallels are
+  mapped footways beside mapped footways (36 km in Sydney, 15 km in Melbourne), which the bake keeps, so the
+  centres' empty links are the model's or the drawing's to spread. Item 1 renumbers about 8,460 links in Sydney
+  and 44,800 in Melbourne: whatever is keyed by link id is matched again. Union Station's far node came from a
+  rail replacement bus stop, which the bake now skips (245 such stops in the feeds), so S drops nothing.
+- **M's second round** (to 47d0f02) mends the review's nine findings, a commit and a failing-first test each, and
+  is not yet checked: it goes to an independent reviewer once its tables are the third bake's. On the second bake
+  with the mends Sydney's riding is 63 of 110 within two (48 before; flat guess 60), Sydney's walking 63 of 123
+  (flat guess 47) and Melbourne's walking 56 of 187, below its flat guess of 63. Its look at the walks from
+  stations found that the fit gives them next to nothing whether or not the survey's kilometres are held, that
+  four count lines at Melbourne's station mouths hold three quarters of the pull, and two faults: every walk
+  leaves by the entrance nearest its destination, a lift as readily as the stairs (Melbourne Central's Swanston
+  Street lift, 25,567 a weekday at scale one against 630 counted), and the walks are long against the surveys
+  (0.63 km in Melbourne and 0.68 in Sydney against legs of 0.50 and 0.6). **Decided here, for M to do while N
+  bakes:** a station's walks are shared among its entrances by weight and distance, the weight from what
+  OpenStreetMap maps at each (if it cannot tell that lift from stairs, M stops and says so, and the kind comes
+  through S or N in a later round); the walks to stops are held to each city's own survey's mean leg, keeping the
+  published proportion between the walk to a train and to a tram or bus; the test on left-out sites before and
+  after each; nothing else tuned, and the fit not reshaped round four sites. M also reports, changing nothing,
+  what the three crossing and lane count lines among those four count against the links they are matched to. M
+  adds `baseline` and `rank` to `Fit` in `shapes.ts`.
+- **L's second round** (to b459dba) claims all of its review mended and the reading dormant until the baked city
+  names `movement`; an independent reviewer has it. Its sheet of every sentence
+  (`docs/active-travel/sentences.html` on its branch) goes to Viveka once the review has read the sentences. One
+  thing the sheet itself raises looks like a fault and is with the reviewer: the counters' sentence sets a Monday
+  night against a weekday mean that includes Friday nights ("28% fewer than the usual" at 11 pm on a Monday), so it
+  would say so every Monday.
 
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
