@@ -14,7 +14,7 @@ import { NO_READING, type Field, type Mode, type MovementReading, type Pulse } f
 import { validateReading } from '../../../shared/movement/validate.ts';
 import type { Db } from '../core/db.ts';
 import type { Store } from '../core/store.ts';
-import { ArrivalWatch, VEHICLES, fixOf, type Arrival } from './arrivals.ts';
+import { ArrivalWatch, VEHICLES, fixOf, type Arrival, type Fix } from './arrivals.ts';
 import { conditionsNow, RainMemory, type WeatherNow, type WeatherPart } from './conditions.ts';
 import { darkYear, dayOf, kindOf, local, today, type Day, type Today } from './day.ts';
 import { ageTrust, buildField, COUNTER_REACH, counterRatio, densest, VEHICLE_REACH, vehicleAgeTrust, type Point } from './field.ts';
@@ -113,7 +113,7 @@ export class PresentHour {
     // vehicles: arrivals, their fullness, their pulses
     // each entity, arrival and event on its own: one that cannot be read costs itself, not the reading
     const ents = [...this.store.entities.values()];
-    const fixes = ents.filter((e) => e && VEHICLES.has(e.kind)).flatMap((e) => { try { return [fixOf(e)]; } catch { this.watch.bad++; return []; } });
+    const fixes: Fix[] = []; for (const e of ents) if (e && VEHICLES.has(e.kind)) try { fixes.push(fixOf(e)); } catch { this.watch.bad++; }
     const arrivals = this.watch.observe(now, fixes);
     for (const a of arrivals) try { this.arrive(a, T.kind, hour, now); } catch { this.watch.bad++; }
     // the pulses held, past their keeping dropped first, so that a fixture held from a week before stands in for none now
@@ -177,9 +177,13 @@ export class PresentHour {
   /** The hour a counter counted, from its entity's time (COUNTED); undefined where the store holds no entity for it. */
   countedHour(c: { id: string }): CountedHour | undefined {
     const e = this.store.entities.get(c.id); if (!e || !Number.isFinite(e.t)) return undefined;
-    const start = e.t - COUNTED, l = local(start, this.place.timeZone), d = dayOf(l.date, l.weekday, this.tables.holidays).day;
-    return { start, day: d, kind: kindOf(d), weekday: l.weekday, hour: Math.floor(l.hour) };
+    // the counters share a few hours: each worked out once (the city's clock is the dear part)
+    const start = e.t - COUNTED, known = this.hours.get(start); if (known) return known;
+    const l = local(start, this.place.timeZone), d = dayOf(l.date, l.weekday, this.tables.holidays).day, h: CountedHour = { start, day: d, kind: kindOf(d), weekday: l.weekday, hour: Math.floor(l.hour) };
+    if (this.hours.size > 200) this.hours.clear();
+    this.hours.set(start, h); return h;
   }
+  private hours = new Map<number, CountedHour>();
 
   /** Say once a year, in the server's log, where the year lies past the holidays or the school terms the tables give: its
    *  public holidays are then taken as ordinary days, and none of its days as a school day. */
@@ -311,9 +315,11 @@ const downState = (d: FeedDown, now: number) => `${d.state === 'missing' ? 'sile
 
 /** The counters and the feeds stepped down (quality.ts forField), an entity at a time: one whose quality cannot be read costs
  *  itself, and a feed is named only by words. */
-function fieldOf(ents: Iterable<unknown>): ReturnType<typeof forField> {
+function fieldOf(ents: unknown[]): ReturnType<typeof forField> {
   const counters: FieldCounter[] = [], down = new Map<string, FeedDown>();
-  for (const e of ents) try { const r = forField([e as never]); counters.push(...r.counters); for (const d of r.down) if (typeof d.name === 'string' && typeof d.id === 'string' && !down.has(d.id)) down.set(d.id, d); } catch { /* costs itself */ }
+  const take = (r: ReturnType<typeof forField>) => { counters.push(...r.counters); for (const d of r.down) if (typeof d.name === 'string' && typeof d.id === 'string' && !down.has(d.id)) down.set(d.id, d); };
+  // all at once, and only where that throws, one at a time (forField is pure: the same counters either way)
+  try { take(forField(ents as never)); } catch { counters.length = 0; down.clear(); for (const e of ents) try { take(forField([e as never])); } catch { /* costs itself */ } }
   return { counters, down: [...down.values()] };
 }
 
