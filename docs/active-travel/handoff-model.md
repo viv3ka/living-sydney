@@ -802,14 +802,14 @@ correction, not the mend, puts it over:
 - Every count with a weekend day is corrected this way. Where the model's weekend differs from the count's, the weekday
   overshoots or falls short.
 - The test is untouched by it: the test sets the model against the weekday.
-- A factor for each kind of day would mend it. That is a decision for the orchestrator.
+- Mended since: each kind of day is corrected by its own counts ("A count corrects the days it counted", below).
 - The City's survey and the State's "1.3 million pedestrians" a year differ by themselves: about 6,200 a day against
   3,562.
 
-**A fault the mend lays bare, not mended.** A site is matched along the way of its nearest link. Where that link runs
-across the counted street, the site is matched along the wrong way: a side street's end, steps, or a path into a plaza.
-Before the mend, summing every parallel piece within 25 m caught some walkers by chance. One piece of each line along
-the wrong way catches none. In Sydney (counts a weekday, 6 am to midnight):
+**A fault the mend laid bare, mended since** ("A count runs along the street its source names", below). A site was
+matched along the way of its nearest link. Where that link runs across the counted street, the site was matched along
+the wrong way: a side street's end, steps, or a path into a plaza. Before the mend, summing every parallel piece within
+25 m caught some walkers by chance. One piece of each line along the wrong way catches none. In Sydney (counts a weekday, 6 am to midnight):
 
 - William Street between College and Yurong Streets (9,276): the nearest link is the side street's carriageway,
   12.7 m off, and the footpaths that carry the walkers run across it.
@@ -823,8 +823,6 @@ the wrong way catches none. In Sydney (counts a weekday, 6 am to midnight):
 - At 10 of Sydney's walking sites and 33 of Melbourne's (most of them count lines at a path's bend or end), no line along
   the nearest's way passes the point, and the nearest piece stands alone.
 
-The way could come from the street a survey names (OpenStreetMap's names, in N's kept PBF), or from the links within
-reach that run along one way. That is a decision for the orchestrator.
 
 **What this morning's figures become:**
 
@@ -839,6 +837,189 @@ reach that run along one way. That is a decision for the orchestrator.
 - In Melbourne the gap is wider than this morning.
 - The ranks change little (Sydney walking 0.73 → 0.78), and the model still orders the sites, which a flat guess does
   not.
+
+## A count runs along the street its source names (14b2097)
+
+A site was matched along the way of its nearest link. At a corner that link can be a side street's carriageway, steps,
+or a path into a plaza running across the counted street. Now a site is matched along what its source says of it, and
+along its nearest link only where the source says nothing (`modellib/ways.py`, `counts.match`; `s.way` records which,
+and the report's `unseen` carries it):
+
+- **The City of Sydney's surveys and automatic counters** ("Harris Street, Between Allen Street and Fig Street"): the
+  street named, at its bearing where it passes the point. The street comes from OpenStreetMap's named ways, which the
+  bake read into `.geo/<city>/osm/layers.pkl`, within 40 m of the point. Where the street is not mapped by that name
+  within 40 m, the line from the first street the survey lies between to the second (within 300 m). A side named ("St
+  James Road, North side") keeps that footpath alone.
+- **The City of Melbourne's count lines** ("Swanston St, cycle Lane"): the street that begins the name, along it for a
+  road, lane or path, across it for a crossing.
+- **The City of Melbourne's pedestrian counters, Casey's, and the State's counters**: the directions they count (east and
+  west, north and south), else the street that begins the State's name.
+- **A junction's count and a bike shed**: no way. A junction is counted on its arms, and a shed is not a flow.
+
+A link runs along a street's way within 25°, and along a compass direction within 40°. Where no link of the site's kind
+runs that way within its reach, the site keeps its nearest link, and `s.way` says so.
+
+**A compass direction is nominal.** The first run (S3 below) took the directions as bearings. Melbourne's grid streets
+gained by it: Lonsdale St (South), 231 Bourke St, the Convention Centre, Monash Rd–Swanston St, the counter at
+Flinders Street's Myki barriers, all set before against the cross street's footpath. But a bridge or a trail is
+labelled by the road it serves, however it runs:
+
+- Sandridge Bridge (7,468 a weekday) runs 43° off north and counts "north and south". The first run set it against
+  steps 42 m off, where the model lays nothing.
+- Birrarung Marr's bridge entry, the Darebin Creek Trail and the State's Rouse Hill to Parramatta cycleway went the same
+  way.
+
+So a compass direction now chooses only between the ways that pass the point, a street and its cross street at a
+corner: links within 10 m of the nearest of its kind (`ways.NOMINAL_M`). Beyond that it keeps its nearest link. The
+10 m was set by looking at these sites, the corners (a footpath and its cross street's, 1 to 8 m apart) and the bridges
+(14 to 32 m apart). It is a matching rule, not a fit, and it is the one figure here chosen by looking at sites.
+
+The tests that fail before (`test_a_survey_runs_along_the_street_it_names`):
+
+- a survey on Main Street beside Side Street's corner takes Main Street's footpaths, not the side street's;
+- naming its north side, it takes that footpath alone;
+- a counter labelled north and south at a corner takes the cross street's footpath, and mid-block, 12 m from the cross
+  street, keeps its own (this part fails on the first run's rule).
+
+**What told each site its way** (the second bakes; sites, by mode):
+
+| | Melbourne walking | Melbourne riding | Sydney walking | Sydney riding |
+|---|---|---|---|---|
+| the street it names | 31 | 49 | 106 | 7 |
+| across the street it names (a crossing) | 24 | 13 | | |
+| the two streets it lies between | | | 7 | |
+| the directions it counts | 104 | 44 | | 25 |
+| nothing: its nearest link | 68 | 90 (13 junctions with none) | 20 | 157 |
+
+The sites told a way that no link of their kind runs within reach keep their nearest link: in Melbourne 6 pedestrian
+counters (Sandridge Bridge, Birrarung Marr's bridge entry, the Flinders Street car park crossing, Boyd Park, 61-67 Power
+Street, the Convention Centre), 4 of the State's trail counters and 11 riding crossings, whose count line crosses the
+street's riding lane where the network has no riding link across it; in Sydney Craigend Road (no footway along the line
+between Nimrod and Surry Streets within 40 m) and 4 of the State's counters.
+
+**Every site whose links changed**, against the mend's matching (S1):
+
+Sydney, 18:
+
+| Site | Links before → after | What told it its way |
+|---|---|---|
+| William Street, between College and Yurong Streets | 1 → 2 | the street it names |
+| St James Road, north side, between Hospital Road and Macquarie Street | 2 → 1 | the street it names, its north side |
+| City Road, between Broadway and Myrtle Street | 1 → 2 | the street it names |
+| Moore Park Road, between Cook and Lang Roads | 1 → 2 | the street it names |
+| Oxford Street, between Greens and Verona Roads | 2 → 4 | the street it names |
+| George Street, between Argyle and Alfred Streets | 2 → 2 | the street it names |
+| George Street, between Park and Bathurst Streets | 3 → 5 | the two streets it lies between (George Street is not mapped by name within 40 m there) |
+| Bent Street, south side, between Macquarie and Phillip Streets | 2 → 1 | the street it names, its south side |
+| Elizabeth Street, west side, between Redfern and Phillip Streets | 3 → 2 | the street it names, its west side |
+| Druitt Street, between Clarence and York Streets | 2 → 3 | the street it names |
+| Hay Street, between Parker Lane and Parker Street | 2 → 3 | the street it names |
+| Margaret Street, between George and Carrington Streets | 1 → 2 | the street it names |
+| South Dowling Street, between Crescent and Maddison Streets | 1 → 3 | the street it names |
+| Darlinghurst Road, between Baroda Street and Barncleuth Square | 1 → 1 | the two streets it lies between |
+| Ridge St Bridge, North Sydney (walking) | 1 → 1 | the street it names (Ridge St) |
+| Iron Cove Bridge cycleway, near King George Park (riding) | 2 → 1 | the directions it counts (north and south) |
+| Liverpool to Parramatta Rail Trail, Broomfield Street (riding) | 2 → 2 | the directions it counts |
+| M4 Cycleway Holroyd, western approach at Fox Street (riding) | 1 → 1 | the directions it counts |
+
+Melbourne, 43:
+
+- Walking, by the directions it counts (7): 231 Bourke St, Lonsdale St (South), Monash Rd–Swanston St (West), I-Hub 526
+  La Trobe Street (Crossing), Flinders Underpass – Myki Barriers, Birrarung Marr East – Batman Ave Bridge Entry, COM Pole
+  1671 – Enterprize Park.
+- Walking, by the street it names (14): Capital City Trail, Collins St, Elizabeth St, Grattan St and Gratton St (the
+  source's two spellings; three lines), Leveson St, Swanston St (three lines: path, steps, elevator entrance); across the
+  street it names: Abbotsford St, Franklin St, Grattan St and Swanston crossings.
+- Riding, by the street it names (21 sections and lines): Abbotsford St, Albert St, Batman Ave, Claredon St,
+  Collins St, Elizabeth St, Exhibition St (two), Flinders St, Franklin St, Gratton St, La Trobe St (three), Royal Parade,
+  Swanston St (four), Victoria St; across it: Leveson St crossing.
+- Riding, by the directions it counts (1): the State's Moonee Ponds Creek Trail counter.
+
+**Where it may still be wrong.** The Iron Cove Bridge cycleway counter, "near King George Park", counts north and south.
+The bridge's cycleway runs 50° off north and the park's path 34° off, 1 m further from the point. It now takes the park's
+path, where the model lays 27 riders a day against the count's 487. Which the counter stands on, the State's label
+cannot say. It is far from a centre and was never shown to the fit.
+
+## A count corrects the days it counted (f6614ac, 25f4a2d)
+
+The correction scaled a link's whole week by one factor: the count over the model at it, over every hour counted,
+weekend days included. Where the model's weekend differs from the count's, the weekday overshot or fell short. Now
+(`week.correct_days`, `model.site_counts`, `site_model` by day):
+
+- **Each kind of day is corrected by its own counts.** A count's ratio is taken for each day it counted, over that day's
+  counted hours: a weekday count corrects weekdays, a survey's weekend day corrects Saturday and Sunday (the City of
+  Sydney's surveys give one weekend day, which the fit lays on both), a counter that counts all week corrects each day.
+  The pulls, the fade, the limits and the weights are the correction's as before, day by day.
+- **The State's counters** give daily means for a weekday, a Saturday and a Sunday, not hours: each corrects its day,
+  against the model's whole day (25f4a2d; f6614ac read their weekday alone).
+- **A day no count speaks of** at a link keeps the model's shape, scaled by the nearest evidence: the link's correction
+  on the other day whose counts weigh most at it (the weekday before the weekend where they weigh alike). That
+  correction takes the place of the model's one that the day's own pulls, if any, blend against. So the weekend round a
+  weekday-only counter follows the weekday's correction, as before; a link that a weekday counter carries in full and a
+  weekend survey reaches faintly takes the weekday's correction nudged toward the survey's.
+- **The class is chosen on the corrected week** (`week.relevel`). A link's bytes hold its weekday; its weekend reaches a
+  visitor only through its class's levels. The clustering now sees each link's weekend levels after the correction, so a
+  link whose counts make its weekend busy falls among links busy at the weekend. The days' shares within the day are
+  unchanged by a day's factor.
+- The withheld test (what a visitor is shown at a counted site, its own count withheld) uses the same correction.
+
+The test that fails before (`test_a_count_corrects_the_days_it_counted`): a site counting 6,236 on a weekday and 6,165
+on each weekend day, against a model of 755 and 99 (13%), comes out at its counts on all three days. One factor put its
+weekday at 14,709, 2.4 times its count. A weekday counter's link and the links round it take the weekday's factor on the
+weekend. `relevel` gives the features of the scaled week.
+
+### The two mends' before and after
+
+On N's second bakes, Melbourne run first each time. Before: decision 2 for walking, the mend for riding (above).
+
+| Left out with their neighbours, within ×2 (×3) | Before | The street named (14b2097) | Each day by its counts (f6614ac) | Flat guess |
+|---|---|---|---|---|
+| Melbourne walking, 187 sites | 45 (77) | 47 (74) | 47 (74) | 63 (91) |
+| Melbourne riding, 65 then 66 | 17 (31) | 23 (34) | 23 (34) | 24 (44), then 27 (46) |
+| Sydney walking, 123 | 70 (93) | 72 (99) | 72 (99) | 47 (65) |
+| Sydney riding, 110 | 63 (80) | 63 (80) | 63 (80) | 60 (86) |
+
+- Ranks: Melbourne walking 0.64 → 0.69, riding 0.39 → 0.44; Sydney walking 0.78 → 0.84, riding 0.75.
+- Medians, model over count: Melbourne walking 0.29 → 0.28, riding 0.42 → 0.47; Sydney walking 0.63 → 0.65.
+- Melbourne's riding takes one more site into the fit: a count line now matched to riding links where it had none.
+- The first run of the street mend read a compass direction as a bearing. Its left-out figures within ×2 were the same;
+  a site or two moved within ×3. It set Sandridge Bridge, Birrarung Marr's bridge entry and two trail counters against a
+  way their labels named and they did not run along, so the 10 m rule above was added before the commit.
+- The test sets the model against the weekday, so the correction by day leaves it as it was, as it should.
+
+**What a visitor is shown at a counted site** (the report's `week.withheld`): the week corrected by every other count,
+the site's own withheld, a weekday over the hours the site counted, against its count. "The model alone" is the fitted
+model before the correction, every site in the fit. Sites the model laid nothing on, sheds and thin sites are left aside.
+
+| Within ×2 | Model alone | Corrected, one factor (14b2097) | Corrected by day (f6614ac) |
+|---|---|---|---|
+| Melbourne walking, 207 sites | 59 | 111 | 119 |
+| Melbourne riding, 142 | 44 | 55 | 57 |
+| Sydney walking, 122 | 77 | 88 | 90 |
+| Sydney riding, 110 | 63 | 72 | 72 |
+
+By the distance to the nearest other count that corrects the week (f6614ac; model alone → corrected):
+
+| Nearest other count | Melbourne walking | Melbourne riding | Sydney walking | Sydney riding |
+|---|---|---|---|---|
+| under 100 m | 159 sites: 47 → 92 | 51: 12 → 23 | 32: 20 → 25 | 13: 4 → 9 |
+| 100 to 250 m | 41: 10 → 24 | 22: 5 → 4 | 51: 34 → 38 | 35: 23 → 24 |
+| 250 to 500 m | 6: 2 → 3 | 30: 5 → 6 | 35: 22 → 26 | 51: 27 → 30 |
+| 500 to 1,000 m | | 20: 10 → 12 | 4: 1 → 1 | 11: 9 → 9 |
+| 1,000 m and over | 1: 0 → 0 | 19: 12 → 12 | | |
+
+Near another counter the corrected week is what a visitor sees and it is better than the model by itself. Beyond
+250 m it is the model: the pull fades by e every 250 m.
+
+**The Harbour Bridge walkway**, on the day mend (f6614ac): 6,395 a weekday (the survey counts 6,236 from 7 am to
+midnight), 6,314 an average day, against the State's 3,562 (×1.77). One factor had made it 15,592 and 11,791. Its class
+now has weekend days nearly as busy as its weekday (0.96 of it, on average), as the survey has them. The cycleway: 2,260
+a weekday, 1,969 an average day, against the State's 1,464 (×1.35).
+
+**The State's daily means by day** (25f4a2d) change neither test, nor Melbourne's week (its State counters give hours).
+In Sydney riding's people fall 0.1%; the walkway's average day is 6,087 (×1.71) and the cycleway's 1,963 (×1.34), as
+the classes move a little. The cycleway's counter has Saturday and Sunday at 0.39 and 0.47 of its weekday; its link's
+class has them at 0.54 each on average, a class being the mean of many links.
 
 ## For N: the push-gap rule, as the model applies it
 
@@ -940,8 +1121,6 @@ below are Melbourne's walking record; the page reads them from `movement.json`'s
 - Footways mapped twice wait on N's merge (decision c); `SIDE_M` stays until it is measured.
 - The stations' entrances weigh alike: decision 1 stopped where OpenStreetMap cannot tell the counted lift from the
   escalators beside it (above). The Metro Tunnel's stations are not in S's table.
-- A site is matched along its nearest link's way, which at some sites runs across the counted street (the mend's
-  section): not mended.
 - Weekend tides are not fitted (R's 0.3 holds).
 - TableBuilder's table is not in; riding and walking to work rest on G's simulated journeys.
 - Sydney borrows the Melbourne fit last written in Melbourne's work folder, whichever bake it came from: run Melbourne
@@ -955,17 +1134,14 @@ below are Melbourne's walking record; the page reads them from `movement.json`'s
 Decided: the survey's kilometres stay held over the whole city (a); N's bake opens the push gaps and marks them (b); N's
 bake merges footways mapped twice (c); the walks to stops are held to each city's survey (decision 2, done); the
 stations' entrances are weighted by what OpenStreetMap maps (decision 1, stopped, above); a count is set against one piece
-of each line (the mend, done). What is left open:
+of each line (the mend, done); a count runs along the street its source names (done, 14b2097); a count corrects the days
+it counted (done). What is left open:
 
 1. **The kind of each entrance, and the Metro Tunnel's stations.** Where OpenStreetMap maps a lift and escalators at one
    entrance it does not say which entrance node is which. The kind would come from S (a table of each station's ways in)
    or N (an entrance per lift, stair and escalator, from the PBF's lifts, steps and `conveying` ways). S's table has none
    of the Metro Tunnel's five stations; their figures would come with the next train counts.
-2. **The way a site is matched along.** Taken from the nearest link, it is wrong where that link runs across the counted
-   street: five of Sydney's surveys in the fit now carry their counts on a side street's or a path's links. It could be
-   taken from the street a survey names (OpenStreetMap's names, in N's kept PBF), or from the links within reach that
-   run along one way.
-3. **The correction's one factor over the week.** A count's ratio is taken over every hour it counted, weekend days
-   included, and scales the link's whole week. Where the model's weekend differs from the count's, the weekday overshoots
-   or falls short: the Harbour Bridge walkway's weekday comes out at 2.5 times its count. A factor for each kind of day
-   (weekday, Saturday, Sunday) would mend it.
+2. **How the fit weighs its misses.** The fit is a least squares in people, so a few large misses rule it. In Melbourne
+   it takes the walks to trains down to a twentieth to answer a few stations' crossings, and its level without counts
+   falls below the flat guess ("The third bake", below). The log form weighs each miss by its count but lays many times
+   the survey's kilometres. A fit weighing misses by the count and holding the kilometres would be a change to the fit.
