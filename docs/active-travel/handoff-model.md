@@ -1533,6 +1533,11 @@ it counted (done). What is left open:
    or N (an entrance per lift, stair and escalator, from the PBF's lifts, steps and `conveying` ways). S's table has none
    of the Metro Tunnel's five stations; their figures would come with the next train counts.
 2. **How the fit weighs its misses.** The fit is a least squares in people, so a few large misses rule it. In Melbourne
-   it takes the walks to trains down to a twentieth to answer a few stations' crossings, and its level without counts
-   falls below the flat guess ("The third bake", below). The log form weighs each miss by its count but lays many times
-   the survey's kilometres. A fit weighing misses by the count and holding the kilometres would be a change to the fit.
+   it takes the walks to trains down to between a tenth and a quarter to answer a few stations' crossings, and its level
+   without counts falls below the flat guess ("N's third bake", above). The log form weighs each miss by its count but
+   lays 16 times the survey's kilometres. A fit weighing misses by the count and holding the kilometres would be a
+   change to the fit.
+3. **Riders counted on crossings.** On the third bake 21 of the City of Melbourne's riding count lines in the fit stand on
+   crossings the bake opens to riders on foot, where the model, pricing a push at four times a ride, lays almost no one
+   ("N's third bake", above). Whether such a count is set against the crossing, kept out of the riding fit, or met by a
+   cheaper push across a signalled crossing is the orchestrator's.
