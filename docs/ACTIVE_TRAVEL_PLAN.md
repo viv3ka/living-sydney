@@ -1008,6 +1008,14 @@ Sources note. What has been done toward it, in order:
   on an estimated entity; the city's clock is right across both changes of the clock; the store does not grow. All
   of it went back to Q's session on 8 December, to be mended a finding to a commit. **Nothing is deployed, and the
   first deploy waits for those commits to be checked here under production's limits.**
+  What the reading takes as written, measured here with the heap let run to 6 GB (the adapter's own functions on
+  the archive's local copies, alone in a process): today's cold start, December to the 7th and all of November,
+  1.17 GB of heap and 1.45 GB resident; a cold start on two whole months, 1.96 GB and 2.36 GB; the daily read of one
+  whole month for the lines' places, 1.08 GB and 1.39 GB. The live servers hold 329 MB (Sydney) and 429 MB
+  (Melbourne) resident, each under a heap of 640 MB in a container of 1 GB, on a machine of 2 GB
+  (`docs/MELBOURNE_PLAN.md`). So no limit on that machine would carry it as written. A month of the archive is 39
+  to 43 MB of text; read a row at a time and kept as sums by line and hour, it should need tens of megabytes, which
+  is to be measured when Q's mending comes back, not assumed.
 
 ### After wave 1
 
