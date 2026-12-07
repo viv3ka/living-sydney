@@ -24,3 +24,6 @@ export function said1(store: Store, prefix: string) {
   if (l.length > 1) throw new Error(`${l.length} sentences begin ${prefix}`);
   return l[0];
 }
+
+/** A made-up typical week (M's movement.json) as small as the contract allows: what loadTables needs to wake. For tests alone. */
+export const madeUpMovement = JSON.stringify({ asof: '2026-12-08', volume: { per: 14 }, sources: [null], classes: [null], fit: { walk: {}, ride: {} } });

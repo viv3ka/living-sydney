@@ -1,6 +1,6 @@
 /** The present hour (server/src/movement/, workstream L) against the third round of review, of b459dba on 8 December 2026: a
  *  finding to a describe, each test failing before its mend. "Made up" and "recorded" as in tests/hour-review.test.ts. */
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
@@ -14,9 +14,10 @@ import { ArrivalWatch, VEHICLES, type Fix } from '../server/src/movement/arrival
 import { Stations } from '../server/src/movement/stations.ts';
 import { conditionsNow } from '../server/src/movement/conditions.ts';
 import { at, darkYear, today } from '../server/src/movement/day.ts';
-import { hourSpan, PERIOD, PresentHour, readTables } from '../server/src/movement/hour.ts';
+import { hourSpan, loadTables, PERIOD, PresentHour, readTables, type Tables } from '../server/src/movement/hour.ts';
+import { FullnessBook } from '../server/src/movement/fullness.ts';
 import type { CountsWeek } from '../server/src/movement/tables.ts';
-import { madeUpWeek, said1 } from './_week.ts';
+import { madeUpMovement, madeUpWeek, said1 } from './_week.ts';
 
 const tables = readTables()!;
 const HERE = { lat: CITY.center.lat, lon: CITY.center.lon, timeZone: CITY.timeZone };
@@ -303,5 +304,78 @@ describe("finding 7: a ground's sentence is said while, and only while, the read
     store.setEvents('fixtures', 'all', [fixture]);
     const why = [...new Set(r.tick(start - 30 * 60e3)!.pulses.map((p) => p.why))];
     expect(why).toEqual([`going to Home v Away at ${ground!.name}, 7:30 pm, from the ground's capacity`]);
+  });
+});
+
+describe('finding 8: the lesser findings', () => {
+  const real = new URL(`../shared/movement/${CITY.id}/`, import.meta.url).pathname, P = new URL('../shared/movement/parameters.json', import.meta.url).pathname, quiet = () => {};
+  /** The city's own tables copied into a fresh directory, parameters.json beside them as in shared/movement/. */
+  const copy = () => {
+    const root = mkdtempSync(join(tmpdir(), 'hour-lesser-')), d = join(root, 'shared', CITY.id); mkdirSync(d, { recursive: true });
+    for (const f of ['stations.json', 'holidays.json', 'school-days.json']) cpSync(join(real, f), join(d, f));
+    cpSync(P, join(root, 'shared', 'parameters.json')); return d;
+  };
+  it('says once that stations.json is missing, and lies dormant', () => {
+    const d = copy(), told: string[] = []; rmSync(join(d, 'stations.json'));
+    expect(readTables(d, (m) => told.push(m))).toBeNull();
+    expect(told).toEqual([expect.stringMatching(/stations\.json is missing: the present hour lies dormant$/)]);
+  });
+
+  /** A made-up baked city whose meta.json names `movement`, with movement.json written, made a directory, or left out. */
+  const baked = (movement: string, file?: string) => {
+    const b = mkdtempSync(join(tmpdir(), 'hour-baked-')); writeFileSync(join(b, 'meta.json'), JSON.stringify({ movement }));
+    if (file === 'a directory') mkdirSync(join(b, 'movement.json')); else if (file !== undefined) writeFileSync(join(b, 'movement.json'), file);
+    return b;
+  };
+  const cases: [string, string, string | undefined, RegExp][] = [
+    ['names it as ""', '', undefined, /names no movement\.json, the typical week the reading differs from: the present hour lies dormant$/],
+    ['names a directory', 'movement.json', 'a directory', /movement\.json cannot be read \(EISDIR.*\): the present hour lies dormant$/],
+    ['names a file half written', 'movement.json', madeUpMovement.slice(0, 30), /movement\.json cannot be read \(.+\): the present hour lies dormant$/],
+    ['names a file the contract does not allow ({})', 'movement.json', '{}', /movement\.json holds \d+ values the contract does not allow \(asof: not a word, …\): the present hour lies dormant$/],
+    ['names a file that is not there', 'movement.json', undefined, /hour-baked-\w+\/movement\.json is missing: the present hour lies dormant$/],
+  ];
+  for (const [name, movement, file, said] of cases) it(`lies dormant where the baked city's meta.json ${name}, saying so once`, () => {
+    const told: string[] = [];
+    expect(loadTables(undefined, baked(movement, file), (m) => told.push(m))).toBeNull();
+    expect(told).toEqual([expect.stringMatching(said)]);
+  });
+  it('wakes on a typical week the contract allows', () => {
+    expect(loadTables(undefined, baked('movement.json', madeUpMovement), quiet)).not.toBeNull();
+  });
+
+  it("takes the years holidays.json covers from its dates where it names none, and says so only of a year it does not cover", () => {
+    const d = copy(), h = JSON.parse(readFileSync(join(d, 'holidays.json'), 'utf8')); delete h.years; writeFileSync(join(d, 'holidays.json'), JSON.stringify(h));
+    const t = readTables(d, quiet)!, told: string[] = [], warn = console.warn; console.warn = (m: unknown) => told.push(String(m));
+    try { for (const y of ['2026', '2027', '2031']) new PresentHour(new Store(), null, { ...t, drawn: null }, HERE).tick(at(`${y}-12-08`, 8.5, CITY.timeZone)); } finally { console.warn = warn; }
+    expect(t.holidays!.years).toEqual([2026, 2027]);
+    expect(told.filter((m) => /holidays\.json covers/.test(m))).toEqual([expect.stringMatching(/holidays\.json covers 2026, 2027: 2031's public holidays are taken as ordinary days$/)]);
+  });
+
+  /** Made up: buses on route 333 at Bondi Beach, each seen away and then at the stop a minute apart, reporting `occupancy`;
+   *  the line's fuller sentences said. */
+  const route333 = (t: Tables, date: string, occupancy = 'STANDING_ROOM_ONLY') => {
+    const store = new Store(), hour = new PresentHour(store, null, { ...t, drawn: null }, HERE), bondi = t.stations.stations.find((x) => x.id === 'bus:202622')!;
+    const bus = (id: string, tt: number, away = false) => ({ id: `tfnsw-buses:${id}`, kind: 'bus', source: 'tfnsw-buses', lat: bondi.lat + (away ? 0.02 : 0), lon: bondi.lon, speed: away ? 8 : 0, label: 'Route 333', t: tt, basis: 'observed', props: { route: '2509_333', occupancy } }) as Entity;
+    ['a', 'b', 'c', 'd'].forEach((id, i) => { const tt = at(date, 8.5, CITY.timeZone) + i * 60e3; store.setEntities('tfnsw-buses', 'all', [bus(id, tt - 30e3, true)]); hour.tick(tt - 30e3); store.setEntities('tfnsw-buses', 'all', [bus(id, tt)]); hour.tick(tt + 1); });
+    return [...store.observations.values()].filter((o) => o.id.startsWith('movement:full:')).map((o) => o.text);
+  };
+  it.runIf(CITY.id === 'sydney')("says no line's fuller sentence on a public holiday, whose usual is Sunday's (made up: route 333 on Christmas Day, a Friday, and on the Sunday after)", () => {
+    expect(route333(tables, '2026-12-25')).toEqual([]);
+    expect(route333(tables, '2026-12-27')).toEqual(["Route 333: in the last 20 minutes, 4 of 4 buses reported standing room only; Transport for NSW's model has 3% at this hour on a Sunday."]);
+  });
+  it.runIf(CITY.id === 'sydney')('counts standing room only, the one category it has words for, whatever fuller one the table may give people for (made up: crushed standing room meaning 70 or more on a bus)', () => {
+    const st = structuredClone(tables.stations); st.fullness!.people.bus.range[st.fullness!.categories.indexOf('CRUSHED_STANDING_ROOM_ONLY')] = [70, null];
+    expect(route333({ ...tables, stations: st }, '2026-12-08', 'CRUSHED_STANDING_ROOM_ONLY')).toEqual([]);
+  });
+
+  it("leaves out each cell kept in history that is not a cell, and takes one that is (made up: line L's usual at 8 am on a weekday)", () => {
+    const file = { categories: ['MANY', 'FEW', 'STANDING'], people: { bus: { range: [[0, 10], [11, 20], [21, null]] } },
+      lines: [{ line: 'L', mode: 'bus', src: 0, weekday: Array.from({ length: 24 }, (_, h) => (h === 8 ? [0.5, 0.3, 0.2] : null)), arrivals: { weekday: Array.from({ length: 24 }, (_, h) => (h === 8 ? 100 : 0)) } }] } as never;
+    const k = 'L|weekday|8', now = Date.UTC(2026, 11, 8), usual = (kept?: unknown) => new FullnessBook(file, kept).against('bus', 'L', 'weekday', 8, 'STANDING', now);
+    const bad: unknown[] = [{ shares: [1], n: 100, seed: 100 }, { shares: [NaN, 0.5, 0.5], n: 100, seed: 100 }, { shares: [-1, 1, 1], n: 100, seed: 100 }, { shares: ['1', 0, 0], n: 100, seed: 100 },
+      { shares: [0, 0, 1], n: -1, seed: 100 }, { shares: [0, 0, 1], n: '100', seed: 100 }, { shares: [0, 0, 1], n: 100 }, { shares: [0, 0, 1], n: 100, seed: 100, first: 'x' }, { n: 100, seed: 100 }, null];
+    for (const c of bad) expect(usual([[k, c]]), JSON.stringify(c)).toEqual(usual());
+    for (const e of [[7, { shares: [0, 0, 1], n: 200, seed: 100 }], 'L|weekday|8', null]) expect(usual([e]), JSON.stringify(e)).toEqual(usual());
+    expect(usual([[k, { shares: [0, 0, 1], n: 200, seed: 100 }]])).not.toEqual(usual());
   });
 });

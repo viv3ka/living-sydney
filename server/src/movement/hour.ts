@@ -261,21 +261,21 @@ export class PresentHour {
       if (rows.length && Math.min(...rows.map((k) => weather.walk.rows[k])) < 0.85) out.push({ ...base, id: 'movement:weather', kind: 'movement', certainty: 'inferred', weight: 0.2,
         text: `The map draws fewer people walking${rows.length === 3 ? '' : ' for ' + purposes(rows)}. ${weather.walk.why[0].toUpperCase()}${weather.walk.why.slice(1)}.`, evidence: [], sources: [weather.source] });
     }
-    // a line whose vehicles report a fuller category than the provider's model has for the hour: each vehicle once, by its
-    // latest report in the last 20 minutes; one category, counted exactly; the model's share for it from S's table as it
-    // stands, never from the running mean. Two facts set side by side, so a correlation.
-    // each block of 20 minutes its own sentence, as each counted hour (the block's id, `stamp`)
-    const at = this.book.categories.indexOf('STANDING_ROOM_ONLY'), hour = Math.floor(T.hour), block = this.stamp(Math.floor(now / REPORT_KEEP) * REPORT_KEEP);
-    for (const [label, m] of this.reports) {
-      const vs = [...m.values()]; if (vs.length < 3 || at < 0) continue;
-      const tally = new Map<string, number>();
-      for (const v of vs) if (this.book.categories.indexOf(v.category) >= at && this.book.peopleOf(v.kind, v.category) !== undefined) tally.set(v.category, (tally.get(v.category) ?? 0) + 1);
-      const [category, k] = [...tally].sort((x, y) => y[1] - x[1])[0] ?? ['', 0]; if (k < 3 || k < vs.length / 2) continue;
-      const v = vs.find((x) => x.category === category)!, seed = this.book.seeded(v.line, T.kind, hour, category);
+    // a line whose vehicles report standing room only more than the provider's model has for the hour: each vehicle once, by
+    // its latest report in the last 20 minutes, counted exactly; the model's share from S's table as it stands, never from the
+    // running mean. Two facts set side by side, so a correlation. Each block of 20 minutes its own sentence, as each counted
+    // hour (the block's id, `stamp`). Not on a public holiday: the table's usual for one is Sunday's, and the sentence would
+    // name a Sunday on a Friday.
+    const category = 'STANDING_ROOM_ONLY', hour = Math.floor(T.hour), block = this.stamp(Math.floor(now / REPORT_KEEP) * REPORT_KEEP);
+    for (const [label, m] of T.day === 'holiday' || !this.book.categories.includes(category) ? [] : this.reports) {
+      const vs = [...m.values()]; if (vs.length < 3) continue;
+      const standing = vs.filter((v) => v.category === category && this.book.peopleOf(v.kind, category) !== undefined), k = standing.length;
+      if (k < 3 || k < vs.length / 2) continue;
+      const v = standing[0], seed = this.book.seeded(v.line, T.kind, hour, category);
       if (!seed || seed.arrivals < MIN_ARRIVALS || seed.share > 0.15) continue;
       const model = (this.tables.stations.sources?.[seed.src] as { name?: string } | undefined)?.name?.split(':')[0] || 'the provider', pct = seed.share < 0.005 ? 'under 1%' : `${Math.round(seed.share * 100)}%`;
       out.push({ ...base, id: `movement:full:${label.replace(/\W+/g, '-')}:${block}`, kind: 'movement', certainty: 'correlation', weight: 0.3,
-        text: `${label}: in the last 20 minutes, ${k} of ${vs.length} ${KIND_PLURAL[v.kind] ?? 'services'} reported ${CATEGORY_WORDS[category] ?? category.toLowerCase()}; ${model}'s model has ${pct} at this hour on ${DAY_WORDS[T.kind]}.`,
+        text: `${label}: in the last 20 minutes, ${k} of ${vs.length} ${KIND_PLURAL[v.kind] ?? 'services'} reported standing room only; ${model}'s model has ${pct} at this hour on ${DAY_WORDS[T.kind]}.`,
         evidence: [], sources: [] });
     }
     // a ground's crowd before a fixture: inferred, a simulation from its capacity, said while the reading sends its pulses (at
@@ -292,12 +292,11 @@ export class PresentHour {
 const lineName = (kind: string, line: string) => (kind === 'bus' ? `Route ${line.replace(/^\d+_/, '')}` : line);
 const KIND_ONE: Record<string, string> = { bus: 'bus', metro: 'Metro', lightrail: 'light rail', suburban: 'train', intercity: 'train', tram: 'tram', ferry: 'ferry' };
 const KIND_PLURAL: Record<string, string> = { bus: 'buses', metro: 'Metro trains', lightrail: 'light rail vehicles', suburban: 'trains', intercity: 'trains', tram: 'trams', ferry: 'ferries' };
-/** The kind of day a usual is of. On a holiday the counters say nothing (above), and the lines' usual fullness is Sunday's. */
+/** The kind of day a line's usual fullness is of. On a public holiday its sentence is not said. */
 const DAY_WORDS: Record<DayKind, string> = { weekday: 'a weekday', saturday: 'a Saturday', sunday: 'a Sunday' };
 const PURPOSE: Record<string, string> = { commute: 'commuting', utility: 'errands', recreation: 'leisure' };
 const purposes = (rows: readonly string[]) => (rows.length > 1 ? rows.slice(0, -1).map((r) => PURPOSE[r]).join(', ') + ' and ' + PURPOSE[rows.at(-1)!] : PURPOSE[rows[0]]);
 const WEEKDAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const CATEGORY_WORDS: Record<string, string> = { MANY_SEATS_AVAILABLE: 'many seats free', FEW_SEATS_AVAILABLE: 'few seats free', STANDING_ROOM_ONLY: 'standing room only' };
 
 /** An hour by the city's clock, from its start: "from 7 to 8 am", "from 11 pm to midnight", "from noon to 1 pm". */
 export function hourSpan(start: number, timeZone: string): string {

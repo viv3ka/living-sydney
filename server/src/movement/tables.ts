@@ -15,6 +15,7 @@ import { join, relative } from 'node:path';
 import { CITY } from '../../../shared/city.ts';
 import { parameters, use, type Parameters } from '../../../shared/movement/parameters.ts';
 import type { Mode, StationsFile } from '../../../shared/movement/shapes.ts';
+import { validateMovement } from '../../../shared/movement/validate.ts';
 import { BAKED, ROOT } from '../core/paths.ts';
 import type { Normal } from './conditions.ts';
 import type { HolidaysFile, SchoolDaysFile } from './day.ts';
@@ -130,8 +131,10 @@ function soundStations(x: unknown, name: string, say: Say): Tables['stations'] |
   return { ...(x as unknown as StationsFile), sources: sources as never, stations: stations as never, venues: venues as never, fullness };
 }
 
+/** holidays.json; the years it covers are those it names, or where it names none, the years its dates fall in. */
 const soundHolidays = (x: unknown): HolidaysFile | null =>
-  isObj(x) && isObj(x.dates) && Object.values(x.dates).every(isStr) ? { sources: strs(x.sources) ? x.sources : [], missing: strs(x.missing) ? x.missing : [], years: Array.isArray(x.years) ? x.years.filter(isNum) : [], dates: x.dates as Record<string, string> } : null;
+  isObj(x) && isObj(x.dates) && Object.values(x.dates).every(isStr) ? { sources: strs(x.sources) ? x.sources : [], missing: strs(x.missing) ? x.missing : [], dates: x.dates as Record<string, string>,
+    years: Array.isArray(x.years) ? x.years.filter(isNum) : [...new Set(Object.keys(x.dates).map((d) => +d.slice(0, 4)).filter(Number.isInteger))].sort() } : null;
 function soundSchool(x: unknown): SchoolDaysFile | null {
   if (!isObj(x) || !Array.isArray(x.terms)) return null;
   const terms = x.terms.filter((t) => isObj(t) && isStr(t.first) && isStr(t.last)).map((t) => ({ ...t, closed: strs(t.closed) ? t.closed : undefined }));
@@ -160,7 +163,7 @@ function soundParameters(x: unknown): Parameters | string | null {
  *  the replays read, every station drawn. Null where stations.json or parameters.json cannot be read. */
 export function readTables(dir = join(ROOT, 'shared/movement', CITY.id), say: Say = tell): Tables | null {
   const at = join(dir, 'stations.json'), name = nameOf(at);
-  const stations = table(at, (x) => soundStations(x, name, say), 'the present hour lies dormant', say); if (!stations) return null;
+  const stations = table(at, (x) => soundStations(x, name, say), 'the present hour lies dormant', say, true); if (!stations) return null;
   const P = table(join(dir, '..', 'parameters.json'), soundParameters, 'the present hour lies dormant', say, true); if (!P) return null;
   return {
     stations, P,
@@ -180,7 +183,10 @@ export function readTables(dir = join(ROOT, 'shared/movement', CITY.id), say: Sa
 export function loadTables(dir = join(ROOT, 'shared/movement', CITY.id), baked = BAKED, say: Say = tell): Tables | null {
   const at = join(baked, 'meta.json'), meta = table(at, (x) => (isObj(x) ? x : null), 'the present hour lies dormant', say);
   if (!meta) { if (!existsSync(at)) say(`there is no baked city (${at}): the present hour lies dormant`); return null; }
-  if (!isStr(meta.movement) || !existsSync(join(baked, meta.movement))) { say(`the baked city's meta.json (${at}) names no movement.json, the typical week the reading differs from: the present hour lies dormant`); return null; }
+  if (!isStr(meta.movement) || !meta.movement.trim()) { say(`the baked city's meta.json (${at}) names no movement.json, the typical week the reading differs from: the present hour lies dormant`); return null; }
+  // the typical week it names: there, read, and as the contract has it (shared/movement/validate.ts), or nothing wakes
+  const week = table(join(baked, meta.movement), (x) => { const e = validateMovement(x); return e.length ? `${e.length} value${e.length > 1 ? 's' : ''} the contract does not allow (${e[0]}${e.length > 1 ? ', …' : ''})` : true; }, 'the present hour lies dormant', say, true);
+  if (!week) return null;
   const t = readTables(dir, say); if (!t) return null;
   if (!isStr(meta.stations)) { say('the baked city names no stations.json: the reading carries no pulses'); return { ...t, drawn: new Set() }; }
   const nodes = table(join(baked, meta.stations), (x) => (Array.isArray(x) ? x : null), 'the reading carries no pulses', say, true) ?? [];

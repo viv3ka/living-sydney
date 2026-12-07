@@ -23,7 +23,7 @@ import { groundPulses, vehiclePulse } from '../server/src/movement/pulses.ts';
 import { perService, servicesIn, Stations, type StationMore } from '../server/src/movement/stations.ts';
 import { at, sunHours } from '../server/src/movement/day.ts';
 import { HISTORY_EVERY, loadTables, PresentHour, readTables, type Tables } from '../server/src/movement/hour.ts';
-import { madeUpWeek, said1 } from './_week.ts';
+import { madeUpMovement, madeUpWeek, said1 } from './_week.ts';
 
 const tables = readTables()!;
 const HERE = { lat: CITY.center.lat, lon: CITY.center.lon, timeZone: CITY.timeZone };
@@ -58,16 +58,16 @@ describe('finding 1: the reading lies dormant unless the baked city names its ty
     // named, but not there
     expect(loadTables(undefined, baked({ movement: 'movement.json' }), say)).toBeNull();
     expect(told[0]).toMatch(/^there is no baked city \(.+meta\.json\): the present hour lies dormant$/);
-    expect(told.slice(1)).toEqual([0, 1].map(() => expect.stringMatching(/^the baked city's meta\.json \(.+\) names no movement\.json, the typical week the reading differs from: the present hour lies dormant$/)));
+    expect(told.slice(1)).toEqual([expect.stringMatching(/^the baked city's meta\.json \(.+\) names no movement\.json, the typical week the reading differs from: the present hour lies dormant$/), expect.stringMatching(/hour-baked-\w+\/movement\.json is missing: the present hour lies dormant$/)]);
   });
   it('carries no pulses where the baked city names movement and not stations', () => {
-    const t = loadTables(undefined, baked({ movement: 'movement.json' }, { 'movement.json': '{}' }), quiet)!;
+    const t = loadTables(undefined, baked({ movement: 'movement.json' }, { 'movement.json': madeUpMovement }), quiet)!;
     expect(t.drawn).toEqual(new Set());
     const { store, hour } = present({ drawn: t.drawn }), r = stopAt(named, store, hour, at('2026-12-08', 8.5, CITY.timeZone));
     expect(r.pulses).toEqual([]);
   });
   it('sends pulses only to the stations the baked city has nodes for, where it names both', () => {
-    const t = loadTables(undefined, baked({ movement: 'movement.json', stations: 'stations.json' }, { 'movement.json': '{}', 'stations.json': JSON.stringify([{ id: named.id, nodes: [1, 2] }, { id: 'elsewhere', nodes: [] }]) }), quiet)!;
+    const t = loadTables(undefined, baked({ movement: 'movement.json', stations: 'stations.json' }, { 'movement.json': madeUpMovement, 'stations.json': JSON.stringify([{ id: named.id, nodes: [1, 2] }, { id: 'elsewhere', nodes: [] }]) }), quiet)!;
     expect(t.drawn).toEqual(new Set([named.id]));
     const t0 = at('2026-12-08', 8.5, CITY.timeZone);
     { const { store, hour } = present({ drawn: t.drawn }); expect(stopAt(named, store, hour, t0).pulses.map((p) => p.station)).toEqual([named.id]); }
@@ -104,7 +104,7 @@ describe('finding 2: no table, cut short, empty or of another shape, stops the s
     mkdirSync(d, { recursive: true }); mkdirSync(b);
     for (const f of ['stations.json', 'holidays.json', 'school-days.json']) cpSync(join(real, f), join(d, f));
     cpSync(shared, join(root, 'shared', 'parameters.json'));
-    writeFileSync(join(b, 'meta.json'), JSON.stringify({ movement: 'movement.json', stations: 'stations.json' })); writeFileSync(join(b, 'movement.json'), '{}');
+    writeFileSync(join(b, 'meta.json'), JSON.stringify({ movement: 'movement.json', stations: 'stations.json' })); writeFileSync(join(b, 'movement.json'), madeUpMovement);
     writeFileSync(join(b, 'stations.json'), JSON.stringify([{ id: named.id, nodes: [1] }]));
     spoil(d, b);
     const told: string[] = [], t = loadTables(d, b, (m) => told.push(m));
