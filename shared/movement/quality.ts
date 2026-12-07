@@ -86,7 +86,7 @@ export type Reason =
  *  too quiet to tell) leaves everything as it was. `open` marks a look at an hour whose rows still come in, which more rows
  *  could worsen: it steps nothing up. */
 export type Verdict =
-  | { at: number; says: 'fails'; state: 'impaired' | 'missing'; since: number; reason: Reason }
+  | { at: number; says: 'fails'; state: 'impaired' | 'missing'; since?: number; reason: Reason }
   | { at: number; says: 'short'; share?: number }
   | { at: number; says: 'qualifies' | 'holds'; open?: true };
 
@@ -144,7 +144,7 @@ function stepOnce(prev: Standing | undefined, v: Verdict, rule: Pick<Rule, 'run'
     // only late while every hour that failed since it stepped down failed for want of anything new
     const late = v.reason.code === 'stale' && (!base || base.state === 'counted' || base.late) ? { late: true as const } : {};
     // a failing hour steps down at once, even one judged before; down already, it keeps the time it stepped down
-    if (!base || base.state === 'counted') return { state: v.state, since: v.since, reason: v.reason, run: 0, at, ...late };
+    if (!base || base.state === 'counted') return { state: v.state, ...(v.since != null ? { since: v.since } : {}), reason: v.reason, run: 0, at, ...late };
     const { late: _, back: __, ...rest } = base;
     return { ...rest, state: v.state, reason: v.reason, run: 0, at, ...late };
   }
@@ -240,9 +240,10 @@ export function judgeFeed(h: FeedHour, rule: Pick<Rule, 'low' | 'up' | 'feedUsua
   return { at: h.at, says: 'qualifies', ...(h.counted / (h.usual + more) < rule.up ? open : {}) };
 }
 
-/** A feed with nothing newer than `since` when the hour starting `at` should have come: missing from `since`. */
+/** A feed with nothing newer than `since` when the hour starting `at` should have come: missing from `since`, or, where when
+ *  its newest count came is not known (a server that has never seen one, asking a table that answers empty), missing. */
 export const staleFeed = (at: number, since?: number): Verdict =>
-  ({ at, says: 'fails', state: 'missing', since: since ?? at, reason: { code: 'stale', since } });
+  ({ at, says: 'fails', state: 'missing', ...(since != null ? { since } : {}), reason: { code: 'stale', ...(since != null ? { since } : {}) } });
 
 // ---- words --------------------------------------------------------------------------------------------------------------
 

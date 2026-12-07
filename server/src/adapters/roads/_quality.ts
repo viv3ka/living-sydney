@@ -65,8 +65,9 @@ export function countsTable(): Map<string, CountSite> {
   return (table = new Map(f.sites.map((s) => [s.id, s])));
 }
 
-/** What an adapter keeps between runs: its feed's standing and each counter's, with the counter's newest judged hours. */
-export interface Kept { feed?: Standing; counters: Record<string, { st?: Standing; hours?: CounterHour[] }> }
+/** What an adapter keeps between runs: its feed's standing and each counter's, with the counter's newest judged hours, and
+ *  when the feed's newest count came (`newest`), for the words of a table that answers empty. */
+export interface Kept { feed?: Standing; counters: Record<string, { st?: Standing; hours?: CounterHour[] }>; newest?: number }
 
 /**
  * The standings each adapter holds for the life of the process, by its context (one per adapter): the store is read only when
@@ -118,6 +119,7 @@ export function sound(k: any, now = Date.now()): Kept {
   const out: Kept = { counters: {} };
   if (!k || typeof k !== 'object') return out;
   const f = standing(k.feed, now); if (f) out.feed = f;
+  if (num(k.newest) && k.newest <= now + HOUR) out.newest = k.newest;
   if (k.counters && typeof k.counters === 'object' && !Array.isArray(k.counters)) {
     for (const [id, c] of Object.entries<any>(k.counters)) {
       if (!c || typeof c !== 'object') continue;

@@ -105,7 +105,8 @@ describe('a feed', () => {
   });
   it('is missing when it has nothing since it should', () => {
     expect(staleFeed(T0, T0 - 2 * H)).toEqual({ at: T0, says: 'fails', state: 'missing', since: T0 - 2 * H, reason: { code: 'stale', since: T0 - 2 * H } });
-    expect(staleFeed(T0)).toMatchObject({ since: T0, reason: { code: 'stale' } });
+    // when the feed's newest count came is not known: missing, since no time
+    expect(staleFeed(T0)).toEqual({ at: T0, says: 'fails', state: 'missing', reason: { code: 'stale' } });
   });
 });
 
