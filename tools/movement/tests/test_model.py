@@ -287,21 +287,56 @@ class WriteStep(unittest.TestCase):
             shutil.rmtree(d)
 
 
+def line_net(n, step=50.0):
+    """A straight footpath of n nodes, step metres apart, as a Net: link i joins nodes i and i + 1."""
+    nx = np.arange(n) * step; ny = np.zeros(n); a = np.arange(n - 1); b = a + 1; L = n - 1
+    d = np.zeros((L, 8), np.uint8); d[:, 0] = N.K['footpath']; d[:, 1] = N.WALK | N.SEALED
+    return N.Net(dict(a=a, b=b, length=np.full(L, step, np.float32), d=d, nkey=np.arange(n), nx=nx, ny=ny, id=np.arange(L), tx=np.zeros(L, int),
+                      ty=np.zeros(L, int), idx=np.arange(L), mid=np.column_stack([(nx[a] + nx[b]) / 2, np.zeros(L)]), vs=np.arange(0, 2 * L + 1, 2),
+                      vx=np.column_stack([nx[a], nx[b]]).ravel(), vy=np.zeros(2 * L), ntype=np.zeros(n, np.uint8), version='t', box=None))
+
+
 class Correction(unittest.TestCase):
+    def setUp(self):
+        from types import SimpleNamespace as NS
+        self.NS = NS; self.net = line_net(41); self.G = A.Graph(self.net, 'walk', 'metric')
+
+    def run_(self, links, ratios, strength=None, weight=None, pre=None):
+        n = len(links); one = np.ones(n)
+        return W.correction(self.net, self.G, [self.NS(links=[(i, 1.0)]) for i in links], np.array(ratios, float),
+                            one if strength is None else np.array(strength, float), one if weight is None else np.array(weight, float),
+                            np.full(40, 100.0) if pre is None else np.asarray(pre, float))
+
     def test_toward_the_count_never_past_it(self):
         """The fault of 8 December: a counter of 144 a day where the model laid 6 (ratio 24, held to four round it) raised the
         shared path beside it, which carried the route, from 620 to 2,496. Round a site a link moves toward its count and no
         further; its own links take the count in full."""
-        from types import SimpleNamespace as NS
-        sites = [NS(links=[(0, 1.0)]), NS(links=[(4, 1.0)])]
-        ratios = np.array([24.0, 0.25])                    # 144 counted against 6; 50 counted against 200
-        pre = np.array([6.0, 620.0, 10.0, 0.0, 200.0, 30.0, 400.0])
-        who = np.array([0, 0, 0, -1, 1, 1, 1]); own = np.array([True, False, False, False, True, False, False])
-        factor = np.array([24.0, 4.0, 4.0, 1.0, 0.25, 0.25, 0.25])
-        f = W.toward(factor, who, own, pre, sites, ratios)
-        np.testing.assert_allclose(f, [24.0, 1.0, 4.0, 1.0, 0.25, 1.0, 0.25])
-        np.testing.assert_allclose(W.toward(np.array([24.0, 2.0, 1.0]), np.array([0, 0, -1]), np.array([True, False, False]),
-                                            np.array([6.0, 100.0, 5.0]), sites[:1], ratios[:1]), [24.0, 1.44, 1.0])
+        pre = np.full(40, 100.0); pre[:3] = [6.0, 620.0, 10.0]
+        f, share, who, counted = self.run_([0], [24.0], pre=pre)
+        self.assertAlmostEqual(f[0], 24.0); self.assertTrue(counted[0]); self.assertFalse(counted[1:].any())
+        self.assertAlmostEqual(f[1], 1.0)                       # 620 beside a count of 144: not raised
+        self.assertTrue(1.0 < f[2] <= 4.0 and f[2] * 10 <= 144)  # 10 beside it: raised, held to four
+        self.assertTrue((f[3:] <= 144 / 100 + 1e-9).all())       # 100 a link: never past the count
+
+    def test_counts_blend_by_age_and_distance(self):
+        """The review of 8 December: where two counts reached a link the nearer decided outright (a jump half way between
+        two counters), and two counts on one link went by the file's order. The counts now blend, each weighing its
+        strength times the fade as odds against the model's one, so that the newer and nearer weigh more, the correction
+        runs on without a jump between counters, and the order of the sites changes nothing."""
+        f, share, who, counted = self.run_([4, 33], [2.0, 0.5])
+        lr = np.log(f); step = np.abs(np.diff(lr))[10:28]           # the middle half of the way between the two counters
+        self.assertLess(step.max(), 0.06)                           # the nearer deciding jumped 0.4 half way
+        self.assertTrue((np.diff(lr[5:33]) <= 1e-12).all())         # from the one count to the other, falling all the way
+        g, *_ = self.run_([33, 4], [0.5, 2.0])
+        np.testing.assert_allclose(f, g)                            # the order of the sites changes nothing
+        # two counts on one link, both in full: the newer weighs more, whichever comes first
+        for order in ([0, 1], [1, 0]):
+            r = np.array([2.0, 0.5])[order]; w = np.array([1.0, (2 / 3) ** 2])[order]
+            f, *_ = self.run_([20, 20], r, weight=w)
+            self.assertGreater(f[20], 1.0); self.assertLess(f[20], 2.0)
+        # a count corrected only in part (old) gives way on its link to one in full
+        f, share, who, counted = self.run_([20, 20], [2.0, 0.5], strength=[1.0, 0.3], weight=[1.0, 0.3 * 2 / 3])
+        self.assertAlmostEqual(f[20], 2.0); self.assertEqual(who[20], 0); self.assertTrue(counted[20])
 
 
 class Correctors(unittest.TestCase):
@@ -329,14 +364,13 @@ class Correctors(unittest.TestCase):
         self.assertEqual(st(self.site(mode='ride', src='tfnsw-bike-shed-usage')), 0.0)
         self.assertEqual(st(self.site(mode='ride', src='com-super-tuesday-bike-counts', days=[1, 0, 0])), 0.0)
         self.assertAlmostEqual(st(self.site(period=['2024-01', '2024-11'])), 2 / 3)       # two years before the newest: a third less
-        # the strength carries into the correction: the site's link moves by its weight in logs, the links round it by the
-        # weight times the fade
+        # the strength carries into the correction: a lone count moves its link by its strength in logs, and the links
+        # round it by its strength times the fade
         from types import SimpleNamespace as NS
-        net = grid_net(n=11); G = A.Graph(net, 'walk', 'metric')
-        lr, wt, who = W.fade(net, G, [NS(links=[(0, 1.0)])], np.array([2.0]), np.array([0.5]))
-        self.assertAlmostEqual(lr[0], np.log(2.0)); self.assertAlmostEqual(wt[0], 0.5)
-        far = int(np.nonzero(who == 0)[0][np.argmin(wt[who == 0])])
-        self.assertLess(wt[far], 0.5 * np.exp(-50 / W.FADE_M) + 1e-9)
+        net = line_net(21); G = A.Graph(net, 'walk', 'metric')
+        f, share, who, counted = W.correction(net, G, [NS(links=[(0, 1.0)])], np.array([2.0]), np.array([0.5]), np.array([0.5]), np.full(20, 100.0))
+        self.assertAlmostEqual(np.log(f[0]), 0.5 * np.log(2.0)); self.assertAlmostEqual(share[0], 0.5); self.assertFalse(counted.any())
+        self.assertAlmostEqual(np.log(f[3]), 0.5 * np.exp(-100 / W.FADE_M) * np.log(2.0), places=4)
 
 
 class Parameters(unittest.TestCase):

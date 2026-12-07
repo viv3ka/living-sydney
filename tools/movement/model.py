@@ -380,13 +380,9 @@ def make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources
     asof = inputs_asof(city)
     st = np.array([F.strength(s, city, xy, asof) for s, xy in zip(T.sites, T.xy)])     # only counts the fit takes, by age
     ratios = np.where((st > 0) & np.isfinite(y) & (y > 0) & (pm > 0), y / np.maximum(pm, 1e-9), np.nan)
+    weight = np.array([(1 - F.AGE_WEIGHT) ** F.age_years(s, asof) for s in T.sites])   # the fit's weight by age: ties on a link
     G = inp.graph(mode)
-    lr, wt, who = W.fade(net, G, T.sites, ratios, st)
-    own = np.zeros(len(net.id), bool); counted = np.zeros(len(net.id), bool)     # a site's links; those that carry its count
-    for k, s in enumerate(T.sites):
-        if np.isfinite(ratios[k]):
-            for i, w in s.links: own[i] = True; counted[i] |= st[k] >= 1.0
-    factor = np.exp(lr * wt)
+    pairs = W.reach(net, G, T.sites, [k for k in range(len(T.sites)) if np.isfinite(ratios[k])])
     site_src = np.array([sources.index_of(s.src) for s in T.sites] + [1])
     # pass 1: features for the classes
     vol = np.zeros(n); feats = np.zeros((n, 74), np.float32)
@@ -400,7 +396,7 @@ def make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources
         vol[a:a + CHUNK] = H[:, 0].sum((1, 2)); feats[a:a + CHUNK] = W.features(H)
         del Hs, Hl
     pre = np.zeros(len(net.id)); pre[idx_all] = vol
-    factor = W.toward(factor, who, own, pre, T.sites, ratios)       # toward each count, never past it
+    factor, wt, who, counted = W.correct(pairs, len(net.id), T.sites, ratios, st, weight, pre)   # blended; never past a count
     vol = vol * factor[idx_all]
     K = 48 if mode == 'walk' else 24
     C, lab = W.classes(feats, vol, K)
