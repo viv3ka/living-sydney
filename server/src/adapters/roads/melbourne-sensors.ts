@@ -1,9 +1,9 @@
 import { cityDate, cityOffsetMs, defineAdapter, type AdapterContext } from '../../core/adapter.ts';
 import { inBounds, type Entity } from '../../../../shared/model.ts';
 import type { CountSite } from '../../../../shared/movement/shapes.ts';
-import { fewer, judgeCounter, judgeFeed, quietHours, shownAs, staleFeed, step } from '../../../../shared/movement/quality.ts';
+import { judgeCounter, judgeFeed, quietHours, shownAs, staleFeed, step } from '../../../../shared/movement/quality.ts';
 import { readings } from '../env/_readings.ts';
-import { COMING, emptyAnswer, Unsound, countsTable, feedNote, keep, kept, KIND_LABEL, kindOfDay, noCount, quality, remember, tableDays, tableUsual, usualEntity, type Kept } from './_quality.ts';
+import { COMING, emptyAnswer, lesser, lesserFailed, Unsound, countsTable, feedNote, keep, kept, KIND_LABEL, kindOfDay, noCount, quality, remember, tableDays, tableUsual, usualEntity, type Kept } from './_quality.ts';
 
 /**
  * The City of Melbourne's street sensors, from its open data portal (Opendatasoft, CC BY 4.0): the pedestrian counting system
@@ -113,7 +113,8 @@ export function judgePedestrians(input: PedestrianInput & { k: Kept; table?: Map
     usual += u; counted += hour.get(id)?.total ?? 0; n++;
   }
   // what the look held: the people counted in the hour by every counter, which only grows as minutes land; a later look at
-  // the hour holding fewer (the hour leaving the table, a reply cut short) is the table failing, and fails the poll
+  // the hour holding fewer (the hour leaving the table, a reply cut short) is the table failing, and fails the poll, until
+  // such looks have stood ten minutes: then the table has revised the hour (`lesser`)
   let held = 0; for (const [, t] of hour) held += t.total;
   // a feed that was only late, its table filling again: the counters that were counting when it went quiet and are not back
   // may still come, and an hour without them is not yet the feed's (judgeFeed, `more`). Not on the hour looked at again whole
@@ -128,7 +129,7 @@ export function judgePedestrians(input: PedestrianInput & { k: Kept; table?: Map
     }
   }
   const v = stale ? staleFeed(at, input.stale ?? undefined) : judgeFeed({ at, counted, usual, n, held, ...(moreN ? { more, moreN } : {}) });
-  if (fewer(k.feed, v)) throw new Unsound(`pedestrian counts: the hour from ${new Date(at).toISOString()} holds ${held} people, fewer than when it was last read`);
+  lesser(k, v, now, () => `pedestrian counts: the hour from ${new Date(at).toISOString()} holds ${held} people, fewer than when it was last read`);
   k.feed = step(k.feed, v);
   // the feed counted, and the hour as it stands failing were it whole (the counters with minutes still to land holding what
   // they hold): it is not yet the feed's to show, and every counter shows its usual until they land, or the hour is judged whole
@@ -259,7 +260,8 @@ export default defineAdapter([
         // answering empty: the sum failing, or the hour's minutes lost
         if (h.size) {
           k.newest = newest;
-          // a look again that holds less than the one before is set aside: nothing is judged from it, and it shows nothing
+          // a look again that holds less than the one before is set aside (unless such looks at the hour, as the hour shown,
+          // have stood ten minutes): nothing is judged from it, and it shows nothing
           if (again != null) {
             try {
               judgePedestrians({
@@ -268,7 +270,9 @@ export default defineAdapter([
               });
             } catch (e) { if (!(e instanceof Unsound)) throw e; }
           }
-          list = judgePedestrians({ locations: pedDay.locations, alive, quarter: q, hour: h, usual: usual(pedDay.usual, localHour(hour[0])), q: quarter, h: hour, now, k, table: countsTable(), seenFrom: newest - 14 * HOUR });
+          try {
+            list = judgePedestrians({ locations: pedDay.locations, alive, quarter: q, hour: h, usual: usual(pedDay.usual, localHour(hour[0])), q: quarter, h: hour, now, k, table: countsTable(), seenFrom: newest - 14 * HOUR });
+          } catch (e) { if (e instanceof Unsound) lesserFailed(ctx, now); throw e; }
           delete k.empty;
         }
       }
