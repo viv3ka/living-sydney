@@ -24,7 +24,12 @@ samples; 273 records in Sydney's registry and 237 in Melbourne's with no id twic
 the plan said. Its hand-over (`docs/active-travel/handoff-groundwork.md` on that branch) raised ten points about the
 contract, answered under "Amendments" below. A applied the answers and the registry corrections the same evening
 (`a77ee97`: 235 and 246 tests, nine Python tests, 269 and 233 records), and the orchestrating session ran those checks
-again. It is not merged here: that waits on her word.
+again.
+
+Later that evening she said: "You have permission to merge and deploy, and begin the five wave-1 work streams. I'll
+answer the 12 questions here next." So A is merged here (`e21af54`; on the merged branch, with the pinned cities
+present so that the baked-city tests run, 244 tests pass for Sydney and 250 for Melbourne), and N, R, C, S and G began
+that evening, each in its own worktree cut from this branch.
 
 ## What the cities show of people today
 
@@ -786,11 +791,12 @@ in a browser by day, at dusk and at night; where tiles changed, the city rebaked
 only what was meant has changed, packed and pinned in `deploy/cities/`. `docs/NATURAL_WORLD_PLAN.md` describes the rest
 of a deploy and what has gone wrong in one.
 
-**Permissions.** On 5 December 2026 Viveka let the natural-world plan's orchestrating session merge and deploy. That was
-given to that session for that plan. This plan has no such permission until she gives one: until then a checked
-workstream waits on its branch, nothing is merged into `sydney`, and nothing is deployed. Nothing is pushed to GitHub
-without her word in any case. And whatever she permits, a change to what a visitor sees goes to her first as sheets:
-the figures before anyone else sees them, as the trees did.
+**Permissions.** On 7 December 2026 Viveka gave this plan's orchestrating session permission to merge and to deploy,
+as she had given the natural-world plan's on 5 December. It is the orchestrating session's and no workstream's. It
+does not reach GitHub: nothing is pushed without her word. And it does not reach the look: a change to what a visitor
+sees goes to her first as sheets, the figures before anyone else sees them, as the trees did, and what a deploy would
+change that a visitor would notice is told to her before it goes. A piece is deployed when it stands on its own;
+groundwork alone is not one.
 
 ## Rules for every workstream
 
@@ -821,6 +827,13 @@ the figures before anyone else sees them, as the trees did.
   `tools/bake/compare_city.py`.
 - A second running server asks the same providers the first one does. Use a spare port (8810 and up), keep runs short,
   stop it.
+- The pinned cities (Sydney `acfe1dcf21`, Melbourne `b83ba1c6b2`) and the bake caches they were made from are in the
+  worktree `/Users/viveka/living-sydney/.claude/worktrees/precise-intersections-87ccf1`, under `web/public/<id>/city`
+  and `.geo/`; the packed cities are in `/Users/viveka/living-sydney/release/`. Read them or clone them (`cp -cR`,
+  which costs no space on this disk); never write there.
+- Wave 1's five workstreams run at once. Each adds its tests in a test file of its own and keeps to the files its
+  brief names; where two must touch one file (`web/src/live/layers.ts`, a registry file) each changes only its own
+  lines.
 - This Mac: port 8787 belongs to another app; `grep` is ugrep; quote globs under zsh; run `npm ci` first in a new
   worktree; the baked-city tests need a baked city in `web/public`; Docker is not installed. Develop the bake in a small
   box (`BAKE_BOX`), and run a full bake only to finish.
@@ -830,13 +843,13 @@ the figures before anyone else sees them, as the trees did.
 
 ## What Viveka will need to decide or supply
 
-A can start without any of these. The rest of wave 1 starts from A merged into this branch, which waits on the
-first decision. Decisions 7 and 8, which S waited on, are answered.
+Decisions 1, 7 and 8 are answered, and wave 1 is running. The others change how things are drawn or said, not
+whether they can be built: each workstream builds the plan's proposal so that her answer is a small change.
 
 Decisions:
 
-1. **Who orchestrates, and what it may do.** This session or another; and whether it may merge checked workstreams
-   into this branch, merge this branch into `sydney`, and deploy. Until you say, it may do none of the three.
+1. **Who orchestrates, and what it may do.** Answered on 7 December 2026: this session, and it may merge and deploy
+   (under "Permissions" above).
 2. **What a visitor sees first.** The plan puts people on foot and people riding on by default, as the cars are, and
    the estimated-flow layer off. The names are proposals.
 3. **One mark for several people.** Beyond the distance at which a person is a pixel, the plan draws one mark for
