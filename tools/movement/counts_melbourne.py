@@ -4,7 +4,7 @@
     python3 -I tools/movement/counts_melbourne.py [--fresh]
 
 writes shared/movement/melbourne/counts.json from open downloads kept in .geo/melbourne/counts/dl/ (fetched on the first
-run, or again with --fresh; about 230 MB, most of it two years of the State's bicycle counters). Five sources:
+run, or again with --fresh; about 260 MB, most of it two years of the State's bicycle counters). Five sources:
 
   com-pedestrian-hourly           the City of Melbourne's pedestrian counters, the last twelve months, each way
   com-transport-activity-counts   the City's count lines: people walking, riding and on e-scooters by hour, the last twelve
@@ -310,7 +310,7 @@ def bicycle_counters(sites):
         r0 = ls[0]
         # 'ANN TRAIL NO:1 NW BD 104M SOUTH OF WHITEHORSE RD' -> 'Ann Trail No:1 104 m South Of Whitehorse Rd': the leg's bearing is in dirs
         name = re.sub(r'\s+', ' ', re.sub(r'\b[NSEW]{1,2} ?BD\b', '', r0['TFM_DESC'])).strip().title()
-        name = re.sub(r'\b(\d+)M\b', r'\1 m', name)
+        name = re.sub(r'\b(\d+) ?M\b', r'\1 m', name)
         dirs = (ls[0]['BEARING_DESC'].lower().replace(' bound', 'bound'), ls[1]['BEARING_DESC'].lower().replace(' bound', 'bound')) if two else None
         put(sites, C.site(f'dtp-bicycle-volume-speed:{site}', SRC['dtp-bicycle-volume-speed'], 'ride', name, float(r0['GPS_LAT']), float(r0['GPS_LONG']),
                           first, lastd, wk, dirs=dirs, forward=fwd, on=r0['SURFACE_TYPE'].strip().lower() or None, purpose=(r0['PURPOSE'] or '').strip().lower() or None))
