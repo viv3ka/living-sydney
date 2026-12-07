@@ -111,10 +111,9 @@ export function noCount(q: CounterQuality): CounterQuality {
  * its counts the usual for the hour from the counts table, named as the usual, with why and since when. Nothing on it reads
  * as a count, and its words need not say so: the readings are named "Usual" and the basis is estimated. `usual` is [name, value] pairs; a counter with no usual for the hour keeps its place with the words alone.
  */
-export function usualEntity(base: Entity, usual: [string, number | undefined][], q: CounterQuality, whose: string): Entity {
+export function usualEntity(base: Entity, usual: [string, number | undefined][], q: CounterQuality, feed: { name: string; st?: Standing }, now: number): Entity {
   // "The City of Melbourne's count lines have been impaired since 2 pm on 18 November: the hour from 7 pm held 9% of the usual count."
-  const fw = q.feed.why ?? '', verb = / since /.test(fw.split(':')[0]) ? 'have been' : 'are';
-  const why = q.feed.state !== 'counted' && fw ? `${whose} ${verb} ${fw[0].toLowerCase()}${fw.slice(1)}` : q.why ?? '';
+  const why = q.feed.state !== 'counted' ? standingWords(feed.st, now, undefined, feed.name) : q.why ?? '';
   const known = usual.filter(([, v]) => v != null);
   return {
     ...base, basis: 'estimated',

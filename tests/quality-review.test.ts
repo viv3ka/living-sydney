@@ -3,10 +3,10 @@ import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { csv, HERE } from '../server/src/core/adapter.ts';
 import { CsvRows, readCsv } from '../server/src/adapters/roads/_csvrows.ts';
-import { archiveHours, ArchiveRows, judgeCasey, judgeLines, linePlaces, pollLines, replayLines, type CountLinesInput, type LinePlace } from '../server/src/adapters/roads/melbourne-counts.ts';
+import { archiveHours, ArchiveRows, judgeCasey, judgeLines, LINES, linePlaces, pollLines, replayLines, type CountLinesInput, type LinePlace } from '../server/src/adapters/roads/melbourne-counts.ts';
 import { judgePedestrians } from '../server/src/adapters/roads/melbourne-sensors.ts';
-import { countsTable, type Kept } from '../server/src/adapters/roads/_quality.ts';
-import { replay, step, type CounterQuality, type Standing, type Verdict } from '../shared/movement/quality.ts';
+import { countsTable, feedNote, usualEntity, type Kept } from '../server/src/adapters/roads/_quality.ts';
+import { judgeFeed, replay, standingWords, step, type CounterQuality, type Standing, type Verdict } from '../shared/movement/quality.ts';
 import type { Entity } from '../shared/model.ts';
 
 /** The mending of what the review of 8 December found in workstream Q (docs/active-travel/handoff-quality.md, "The review of
@@ -287,5 +287,65 @@ describe.runIf(MEL)('7. nothing observed without a row for the hour it speaks of
     }
     expect(observed).toBeGreaterThan(1000);
     expect(noCount).toBeGreaterThan(0);
+  });
+});
+
+describe('4. the words while a standing steps up again', () => {
+  const FALL = Date.parse('2026-11-18T14:00:00+11:00'), ten = Date.parse('2026-12-03T10:00:00+11:00');
+  const low: Verdict = { at: FALL, says: 'fails', state: 'impaired', since: FALL, reason: { code: 'low', at: FALL, share: 0.089 } };
+  const ok = (at: number): Verdict => ({ at, says: 'qualifies' });
+  it('say since when it has counted again, once, and no longer why it stepped down', () => {
+    const s = replay([low, ok(ten), ok(ten + H)])!;
+    expect(s).toMatchObject({ state: 'impaired', run: 2, back: ten });
+    expect(standingWords(s, ten + 2 * H)).toBe('Impaired from 2 pm on 18 November; recovering since 10 am.');
+    expect(standingWords(s, ten + 2 * H, undefined, LINES.name)).toBe("The City of Melbourne's count lines were impaired from 2 pm on 18 November and have been recovering since 10 am.");
+    expect(feedNote(s, ten + 2 * H, LINES.rest)).toBe(`Impaired from 2 pm on 18 November; recovering since 10 am. ${LINES.rest}`);
+    const silent: Verdict = { at: ten - 10 * H, says: 'fails', state: 'missing', since: ten - 10 * H, reason: { code: 'silent', since: ten - 10 * H, expected: 4368 } };
+    expect(standingWords(replay([silent, ok(ten)]), ten + H)).toBe('Missing from 12 am; counting again since 10 am.');
+  });
+  it('say the newest hour that fell short, impaired, in place of an older reason', () => {
+    const short = judgeFeed({ at: ten, counted: 30, usual: 100 });
+    expect(short).toEqual({ at: ten, says: 'short', share: 0.3 });
+    const s = replay([low, short])!;
+    expect(s).toMatchObject({ state: 'impaired', since: FALL, run: 0, reason: { code: 'short', at: ten, share: 0.3 } });
+    expect(standingWords(s, ten + H)).toBe('Impaired since 2 pm on 18 November: the hour from 10 am held 30% of the usual count.');
+    // a feed missing after counts that were wrong, whose counts come again too few, is impaired, not missing
+    const stale: Verdict = { at: FALL + 5 * H, says: 'fails', state: 'missing', since: FALL + 4 * H, reason: { code: 'stale', since: FALL + 4 * H } };
+    expect(replay([low, stale, { ...short, at: FALL + 6 * H }])).toMatchObject({ state: 'impaired', reason: { code: 'short' } });
+  });
+  it('end where a feed that was only late comes back too quiet to tell: it is counted', () => {
+    const stale: Verdict = { at: ten + H, says: 'fails', state: 'missing', since: ten, reason: { code: 'stale', since: ten } };
+    const late = replay([ok(ten - H), stale])!;
+    expect(standingWords(late, ten + 2 * H)).toBe('Missing: nothing since 10 am.');
+    expect(step(late, { at: ten + 2 * H, says: 'holds' })).toMatchObject({ state: 'counted' });
+  });
+  it('are written once, beside the usual, on a counter shown as its usual while its feed steps up', () => {
+    const s = replay([low, ok(ten)])!;
+    const q: CounterQuality = { state: 'impaired', since: FALL, why: standingWords(s, ten + H), feed: { id: LINES.id, name: LINES.name, state: 'impaired', since: FALL, why: standingWords(s, ten + H) } };
+    const e = usualEntity({ id: 'x', kind: 'sensor', source: LINES.id, basis: 'observed', label: 'Count line', lat: 0, lon: 0, t: ten + H, props: {} } as Entity, [['Usual walking, weekdays 10–11 am', 120]], q, { name: LINES.name, st: s }, ten + H);
+    expect(e.props.status).toBe("The usual for this hour, the past year's mean. The City of Melbourne's count lines were impaired from 2 pm on 18 November and have been recovering since 10 am.");
+  });
+});
+
+describe.runIf(MEL)('4. the words on counter 56 as it counts again, 11 July 2026 (from the hourly table)', () => {
+  if (!MEL) return;   // a skipped suite's body still runs; Melbourne's lines and counters are off Sydney's map
+  const cut = fx('com-pedestrian-silent-56.json') as { from: string; sensors: Record<string, (number | null)[]>; locations: any[] };
+  const from = Date.parse(cut.from), table = countsTable(), k: Kept = { counters: {} }, status: Record<number, string> = {};
+  const t = (h: number) => Date.parse(`2026-07-11T${String(h).padStart(2, '0')}:00:00+10:00`);
+  for (let i = 10; i < cut.sensors['56'].length; i++) {
+    const at = from + i * H, hour = new Map<number, { total: number; one: number; two: number }>(), alive: { location_id: string; last: string }[] = [];
+    for (const [id, v] of Object.entries(cut.sensors)) {
+      if (v[i] != null) hour.set(+id, { total: v[i]!, one: 0, two: 0 });
+      let j = i; while (j >= 0 && j > i - 16 && v[j] == null) j--;
+      if (j >= 0 && j > i - 16) alive.push({ location_id: id, last: new Date(from + j * H + 59 * 60e3).toISOString() });
+    }
+    const e = judgePedestrians({ locations: cut.locations, alive, quarter: new Map(), hour, q: [at + 45 * 60e3, at + H], h: [at, at + H], now: at + H + 35 * 60e3, k, table, seenFrom: Math.max(from, at - 14 * H) }).find((x) => x.id === 'com-pedestrian-past-hour:56');
+    status[at] = String(e?.props.status ?? '');
+  }
+  it('says it is missing while it sends nothing, and counting again once it counts, until it steps up', () => {
+    expect(status[t(20)]).toMatch(/Missing: no count since 11 am, a span that usually sees about [\d,]+ people\.$/);
+    expect(status[t(21)]).toBe("The usual for this hour, the past year's mean. Missing from 11 am; counting again since 9 pm.");
+    expect(status[t(22)]).toBe("The usual for this hour, the past year's mean. Missing from 11 am; counting again since 9 pm.");
+    expect(status[t(23)]).toMatch(/^Counted by the minute/);
   });
 });

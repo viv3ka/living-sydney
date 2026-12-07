@@ -286,7 +286,9 @@ describe.runIf(MEL)('a count line stuck at 44, 10 October 2026, through the adap
   it('steps down on the fifth hour of 44, impaired, stuck since 5 pm, and not before', () => {
     expect(states.find(([, x]) => x.state !== 'counted')![0]).toBe(fivePm + 4 * H);
     expect(k.counters['58256'].st).toMatchObject({ state: 'impaired', since: fivePm, reason: { code: 'stuck', value: 44, hours: 5 } });
-    expect(standingWords(k.counters['58256'].st, fivePm + 6 * H)).toBe('Impaired: 44 counted in each of 5 hours since 5 pm.');
+    expect(standingWords(states.find(([, x]) => x.state !== 'counted')![1], fivePm + 6 * H)).toBe('Impaired: 44 counted in each of 5 hours since 5 pm.');
+    // the line counted otherwise from 10 pm: stepping up again (the review of 8 December, finding 4)
+    expect(standingWords(k.counters['58256'].st, fivePm + 6 * H)).toBe('Impaired from 5 pm; counting again since 10 pm.');
   });
 });
 

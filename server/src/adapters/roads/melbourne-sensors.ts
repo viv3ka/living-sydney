@@ -121,7 +121,7 @@ export function judgePedestrians(input: PedestrianInput & { k: Kept; table?: Map
     if (counted && has) { out.push({ ...e, props: { ...e.props, quality: qy } }); continue; }
     // counted, with no minute in the hour judged: no count for it, so its usual where it has one; off the map otherwise
     if (counted && (seen == null || tu == null)) continue;
-    out.push(usualEntity({ ...e, t: h[1] }, [[`Usual, ${KIND_LABEL[kindOfDay(at)]} ${span(h[0], h[1])}`, tu]], counted ? noCount(qy) : qy, PEDESTRIANS.name));
+    out.push(usualEntity({ ...e, t: h[1] }, [[`Usual, ${KIND_LABEL[kindOfDay(at)]} ${span(h[0], h[1])}`, tu]], counted ? noCount(qy) : qy, { name: PEDESTRIANS.name, st: k.feed }, now));
   }
   return out;
 }

@@ -225,7 +225,7 @@ export function judgeLines(input: CountLinesInput & { k: Kept; stale?: number })
     // on it is a count; shown as its usual where it has one, and left off the map where it has none
     if (counted && l.uw == null && l.ur == null) continue;
     const name = `${KIND_LABEL[kindOfDay(at)]} ${span(hour[0], hour[1])}`;
-    out.push(usualEntity(e, [[`Usual walking, ${name}`, l.uw], [`Usual riding, ${name}`, l.ur]], counted ? noCount(q) : q, LINES.name));
+    out.push(usualEntity(e, [[`Usual walking, ${name}`, l.uw], [`Usual riding, ${name}`, l.ur]], counted ? noCount(q) : q, { name: LINES.name, st: k.feed }, now));
   }
   return out;
 }
@@ -420,7 +420,7 @@ export function judgeCasey({ rows, usual, usualHour, hour, from, now, k, table, 
     const q = shown.state === 'counted'
       ? { ...quality(shown, feed, now, { walk: [null, tu ?? null] }), state: 'missing' as const, why: 'Missing: no count for this hour yet.' }
       : quality(shown, feed, now, { walk: [null, tu ?? null] });
-    out.push(usualEntity(e, [[`Usual, ${KIND_LABEL[kindOfDay(hour)]} ${span(hour, hour + HOUR)}`, tu]], q, CASEY_FEED.name));
+    out.push(usualEntity(e, [[`Usual, ${KIND_LABEL[kindOfDay(hour)]} ${span(hour, hour + HOUR)}`, tu]], q, { name: CASEY_FEED.name, st: k.feed }, now));
   }
   return out;
 }
