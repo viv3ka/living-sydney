@@ -7,6 +7,11 @@ it, over the same files and movement.json after them, so that the page fetches t
 
 The proof (`prove`), run after every write: in every p tile the decompressed bytes outside the `w` and `r` sections are the
 same as before; every other file of the city is byte for byte the same; meta.json differs only in `v` and `movement`.
+A failed proof stops the command (`require`).
+
+A write killed part way leaves the city as it was or with some tiles new and the old `v`: every tile is first written beside
+itself as `.new.gz` and proved, and only when all are does each take its tile's place; movement.json and then meta.json
+follow. A write begins by removing any `.new.gz` a killed one left, which codec.py would otherwise hash and ship.
 
 The bake should call this step after codec.py, as:  python tools/movement/model.py CITY --stage write
 """
@@ -50,8 +55,25 @@ def _write_tile(job):
     ok, why = same_but_weeks(raw_old, raw_new)
     if not ok:
         os.remove(tmp + '.gz'); raise ValueError(f'{path}: {why}')
-    os.replace(tmp + '.gz', path)
     return path, hashlib.sha256(raw_old).hexdigest()[:16], hashlib.sha256(raw_new).hexdigest()[:16]
+
+
+def strays(C):
+    """Remove the `.new.gz` (and `.new`) files a killed write left beside the tiles and the city's files: their paths."""
+    out = []
+    for f in sorted(glob.glob(f'{C}/p/*.new.gz') + glob.glob(f'{C}/p/*.new') + glob.glob(f'{C}/*.json.new')):
+        os.remove(f); out.append(os.path.relpath(f, C))
+    return out
+
+
+def _replace_text(path, data):
+    with open(path + '.new', 'wb') as f: f.write(data)
+    os.replace(path + '.new', path)
+
+
+def require(proof):
+    """Stop the command (exit status non-zero) when a write's proof failed."""
+    if not proof.get('ok'): raise SystemExit(f'the write is not proved: {json.dumps(proof)[:400]}')
 
 
 def same_but_weeks(a, b):
@@ -93,20 +115,25 @@ def version(C, movement=True):
 def write(C, tiles, movement, procs=8):
     """tiles: {(tx, ty): {'w': (rows, bytes (n, 4) uint8), 'r': ...}}; movement: the movement.json object. Returns a record
     of what was written and the proof."""
+    removed = strays(C)
     before = city_files(C)
     with open(f'{C}/meta.json', encoding='utf-8') as f: meta0 = json.load(f)
     jobs = [(os.path.join(C, 'p', f'{tx}_{ty}.bin.gz'), upd) for (tx, ty), upd in sorted(tiles.items())]
     from multiprocessing import get_context
-    with get_context('fork').Pool(procs) as p: done = p.map(_write_tile, jobs, chunksize=32)
-    with open(f'{C}/movement.json', 'w', encoding='utf-8') as f: json.dump(movement, f, separators=(',', ':'), ensure_ascii=False)
-    with open(f'{C}/movement.json', 'rb') as f: data = f.read()
-    with open(f'{C}/movement.json.gz', 'wb') as f: f.write(gzip.compress(data, 9, mtime=0))
+    try:
+        if procs > 1:
+            with get_context('fork').Pool(procs) as p: done = p.map(_write_tile, jobs, chunksize=32)
+        else: done = [_write_tile(j) for j in jobs]
+    except BaseException:
+        strays(C); raise
+    for path, _, _ in done: os.replace(path[:-3] + '.new.gz', path)       # every tile written and proved: swap them in
+    data = json.dumps(movement, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
+    _replace_text(f'{C}/movement.json', data); _replace_text(f'{C}/movement.json.gz', gzip.compress(data, 9, mtime=0))
     meta = dict(meta0); meta['movement'] = 'movement.json'; meta['v'] = version(C)
-    with open(f'{C}/meta.json', 'w') as f: json.dump(meta, f, separators=(',', ':'))
-    with open(f'{C}/meta.json', 'rb') as f: data = f.read()
-    with open(f'{C}/meta.json.gz', 'wb') as f: f.write(gzip.compress(data, 9, mtime=0))
+    data = json.dumps(meta, separators=(',', ':')).encode('utf-8')
+    _replace_text(f'{C}/meta.json.gz', gzip.compress(data, 9, mtime=0)); _replace_text(f'{C}/meta.json', data)
     after = city_files(C)
-    return prove(before, after, meta0, meta, done)
+    return prove(before, after, meta0, meta, done) | {'strays': removed}
 
 
 def prove(before, after, meta0, meta, done):

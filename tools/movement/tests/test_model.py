@@ -209,6 +209,40 @@ class WriteStep(unittest.TestCase):
         finally:
             shutil.rmtree(d)
 
+    def test_a_killed_write_heals(self):
+        """The review of 4dd0d10 (finding 7): a write killed part way left p/*.bin.new.gz strays that codec.py would hash and
+        ship, and the rerun reported its proof failed and exited 0. A write now clears strays first, swaps the tiles in only
+        when every one is written and proved, and a failed proof stops the command."""
+        from modellib import write as Wr
+        d = tempfile.mkdtemp()
+        try:
+            self.make_city(d)
+            shutil.copy(os.path.join(d, 'p', '0_0.bin.gz'), os.path.join(d, 'p', '0_0.bin.new.gz'))
+            w = np.array([[200, 3, 140, 1 | (1 << 2)]], np.uint8)
+            proof = Wr.write(d, {(0, 0): {'w': (np.array([1]), w)}}, {'asof': 'x'}, procs=1)
+            self.assertTrue(proof['ok'], proof)
+            self.assertEqual(proof['strays'], ['p/0_0.bin.new.gz'])
+            self.assertEqual(sorted(os.listdir(os.path.join(d, 'p'))), ['0_0.bin.gz'])
+            with self.assertRaises(SystemExit): Wr.require(proof | {'ok': False})
+        finally:
+            shutil.rmtree(d)
+
+    def test_one_mode_never_writes(self):
+        """--mode walk alone would renumber the classes under riding's bytes: a write takes both modes or none."""
+        import model as M
+        with self.assertRaises(SystemExit): M.run('melbourne', stage='write', modes=('walk',))
+
+    def test_asof_from_the_inputs(self):
+        """movement.json's asof was the day's date, so the city's version changed every day: it is the inputs' month."""
+        import model as M, time as _t
+        real = _t.strftime
+        try:
+            _t.strftime = lambda *a, **k: '1999-01-01'
+            self.assertEqual(M.Sources('melbourne').list[1]['asof'], M.inputs_asof('melbourne'))
+            self.assertRegex(M.inputs_asof('melbourne'), r'^20\d\d-\d\d$')
+        finally:
+            _t.strftime = real
+
     def test_a_changed_section_is_caught(self):
         from modellib import write as Wr
         d = tempfile.mkdtemp()

@@ -77,6 +77,8 @@ def main():
 
 
 def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk', 'ride'), parameters=False):
+    if stage in ('write', 'all') and not box_only and set(modes) != {'walk', 'ride'}:
+        raise SystemExit('a write replaces w and r together, their classes numbered as one list: run both modes')
     from modellib.trips import Ends
     from modellib import report as R
     t0 = time.time()
@@ -161,7 +163,7 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
                                {'figure': round(1.3e6 / 365), 'what': 'walkway: "1.3 million pedestrians" a year (TfNSW page; research-sydney.md), over 365 days'})
             rep['modes'][mode]['harbourBridge'] = hb
     if 'walk' in fits: rep['councils'] = R.councils(inp, comps, fits['walk'][1], fits['walk'][3])
-    movement = {'asof': time.strftime('%Y-%m-%d'), 'volume': {'per': 14}, 'sources': sources.list, 'classes': classes,
+    movement = {'asof': inputs_asof(city), 'volume': {'per': 14}, 'sources': sources.list, 'classes': classes,
                 'fit': {m: fit_json(rep['modes'][m]) if m in rep['modes'] else {} for m in ('walk', 'ride')}}
     with open(os.path.join(wd, f'movement-{tag}.json'), 'w') as f: json.dump(movement, f, separators=(',', ':'))
     np.savez_compressed(os.path.join(wd, f'weeks-{tag}.npz'), **{f'{m}_idx': weeks[m][0] for m in weeks}, **{f'{m}_bytes': weeks[m][1] for m in weeks})
@@ -180,6 +182,7 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
         rep['written'] = proof
         print('written:', json.dumps(proof)[:600])
         _save(wd, tag, rep)
+        Wr.require(proof)
     N.log(f'{city}: done in {time.time() - t0:.0f} s')
     return rep
 
@@ -436,13 +439,20 @@ def make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources
     return out, idx_all, classes, summary, vol, lab, before
 
 
+def inputs_asof(city, root=N.ROOT):
+    """The month the model's inputs are as of: the latest of the count sources' months, so that movement.json, and with it
+    the city's version, changes only when they do."""
+    with open(os.path.join(root, 'shared', 'movement', city, 'counts.json'), encoding='utf-8') as f: srcs = json.load(f)['sources']
+    return max(s['asof'][:7] for s in srcs if s.get('asof'))
+
+
 class Sources:
     """movement.json's sources: none, the model, then each count source that a site ties links to."""
 
     def __init__(self, city):
         import json as _j
         with open(os.path.join(N.ROOT, 'shared', 'movement', city, 'counts.json'), encoding='utf-8') as f: srcs = _j.load(f)['sources']
-        self.list = [None, {'id': 'model', 'kind': 'model', 'name': 'the model', 'asof': time.strftime('%Y-%m')}]     # a panel prints it in brackets
+        self.list = [None, {'id': 'model', 'kind': 'model', 'name': 'the model', 'asof': inputs_asof(city)}]     # a panel prints it in brackets
         for s in srcs:
             e = {'id': s['id'], 'kind': 'count', 'name': s.get('name') or s['id']}
             if s.get('asof'): e['asof'] = s['asof']
