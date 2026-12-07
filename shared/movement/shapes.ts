@@ -28,6 +28,37 @@ export interface CountSource {
   /** what a reader of its numbers must know, in the provider's words where it gives them: above all an hour that is a sample
    *  ("counts are carried out for 10 minutes every hour then multiplied by 6"), which bears on the error */
   note?: string;
+  /** for a live feed, each mode it counts: how far its summed hour ordinarily varies about its usual (amendment of 8 December
+   *  2026), what a difference in the present hour is set against */
+  spread?: Partial<Record<Mode, FeedSpread>>;
+}
+
+/** How far a live feed's hour ordinarily varies, for one mode, in each of the 168 hours of the week. On a day that is no public
+ *  holiday the hour's ratio is the people the feed's sites of that mode counted in it, summed over the sites that counted that
+ *  day, against the sum of those sites' usual for that day of the week and hour (`byWeekday`, or `saturday`, `sunday`, as the
+ *  table writes them). Rows run Monday to Sunday, each 24 hours from midnight. */
+export interface FeedSpread {
+  /** that ratio's mean over the weeks behind it, or null with none: one where the same sites count every week, and away from
+   *  one where sites come and go in a quiet hour */
+  mean: Hours<number | null>[];
+  /** its standard deviation about that mean (n − 1 below), or null with fewer than two weeks */
+  sd: Hours<number | null>[];
+  /** how many weeks (days of that weekday) lie behind each */
+  weeks: Hours<number>[];
+  /** the first and last day behind it, `YYYY-MM-DD` */
+  period?: [string, string];
+}
+
+/** A site's weekday means split by day of the week, over the very days `weekday` is made from (amendment of 8 December 2026):
+ *  averaged by their days they give back `weekday`, to rounding. */
+export interface WeekdayMeans {
+  monday: Hours<number | null>;
+  tuesday: Hours<number | null>;
+  wednesday: Hours<number | null>;
+  thursday: Hours<number | null>;
+  friday: Hours<number | null>;
+  /** how many days lie behind each, Monday to Friday: they sum to the site's `days[0]` */
+  days: [number, number, number, number, number];
 }
 
 /** A site's daily means where the source gives no hours: people a day of each kind, or null for a kind no day was counted. */
@@ -84,6 +115,9 @@ export interface CountSite {
   daily?: DailyMeans;
   /** on a riding site, the e-scooters within its means */
   scooters?: ScooterHours;
+  /** for a site with a live counter, the weekday means for each day from Monday to Friday, so that the present is set against
+   *  that day's usual (Monday nights are quiet, Friday nights busy); `saturday` and `sunday` are already their own */
+  byWeekday?: WeekdayMeans;
   /** what the counter stands on, in its source's words: `path`, `crossing`, `cycle lane`, `road`, `bike path` ... */
   on?: string;
   /** the provider's own word for the site's riders, `commuter` or `recreational` */
