@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { healthWords } from '../web/src/ui/sources.ts';
 
-const NOTE = 'Impaired since 2 pm on 18 November: the hour from 7 pm held 9% of the usual count, too little to be true. Each line shows its usual for the hour, not a count, until three hours running hold at least 40% of the usual.';
+const NOTE = 'Impaired since 2 pm on 18 November: the hour from 7 pm held 9% of the usual count. Each line shows its usual for the hour until three hours running reach 40% of it.';
 
 describe('the Sources panel, for a source whose data is impaired while it answers', () => {
   it('marks the folded row with a word that is neither ok nor an error, and gives the note beside the state unfolded', () => {

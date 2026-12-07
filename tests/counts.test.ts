@@ -189,7 +189,7 @@ describe.runIf(MEL)('count lines, live', () => {
     for (const e of judged) {
       expect(e).toMatchObject({ basis: 'estimated', t: hour[1] });
       for (const r of e.props.readings as { name: string }[]) expect(r.name).toMatch(/^Usual (walking|riding), weekdays 7–8 pm$/);
-      expect(e.props.status).toBe(`Not a count: the usual for this hour, the past year's mean. The City of Melbourne's count lines: Impaired since 7 pm: the hour from 7 pm held 9% of the usual count, too little to be true.`);
+      expect(e.props.status).toBe(`The usual for this hour, the past year's mean. The City of Melbourne's count lines have been impaired since 7 pm: the hour from 7 pm held 9% of the usual count.`);
       const q = e.props.quality as CounterQuality;
       expect(q).toMatchObject({ state: 'impaired', since: hour[0], feed: { id: LINES.id, state: 'impaired' } });
       for (const m of [q.walk, q.ride]) if (m) expect(m[0]).toBeNull();
@@ -199,7 +199,7 @@ describe.runIf(MEL)('count lines, live', () => {
   it('says why in words the Sources panel can show whole', () => {
     const k: Kept = { counters: {} }; judgeLines({ ...input, k });
     const why = feedNote(k.feed, now, LINES.rest)!;
-    expect(why).toBe('Impaired since 7 pm: the hour from 7 pm held 9% of the usual count, too little to be true. Each line shows its usual for the hour, not a count, until three hours running hold at least 40% of the usual.');
+    expect(why).toBe('Impaired since 7 pm: the hour from 7 pm held 9% of the usual count. Each line shows its usual for the hour until three hours running reach 40% of it.');
     expect(why.length).toBeLessThanOrEqual(220);
   });
   it('lands in the walking and riding counters', () => { for (const e of list) expect(layerOfEntity(e)?.id).toBe('people'); });
@@ -254,7 +254,7 @@ describe.runIf(MEL)('count lines, the poll', () => {
     expect(set).toHaveLength(1);
     expect(set[0].map((e) => e.id.split(':')[1]).sort()).toEqual(['43772', '44864', '45038', '45039', '45040', '56066', '57885', '58147']);
     for (const e of set[0]) expect(e.basis).toBe('estimated');
-    expect(notes).toEqual(['Impaired since 2 pm on 18 November: the hour from 7 pm held 9% of the usual count, too little to be true. Each line shows its usual for the hour, not a count, until three hours running hold at least 40% of the usual.']);
+    expect(notes).toEqual(['Impaired since 2 pm on 18 November: the hour from 7 pm held 9% of the usual count. Each line shows its usual for the hour until three hours running reach 40% of it.']);
     expect(store.get('quality')).toMatchObject({ feed: { state: 'impaired', since: FALL, at: Date.parse('2026-12-07T08:00:00Z') } });
   });
   it('shows the lines again by itself once an hour is whole, starting without a store', async () => {

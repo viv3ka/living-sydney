@@ -967,6 +967,32 @@ session in its own worktree cut from this branch at the commit that records this
   so no stop status and no fullness is in them: an hour of whole snapshots, with both, is recorded for L once
   Transport for NSW answers again, and anything that needs the keyed feed itself is run here.
 
+**Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
+Sources note. What has been done toward it, in order:
+
+- Viveka's wording for the site was merged (`48f92a0`), and then the words Q wrote for a counter that is not counted,
+  reworded under her rules by the session she was judging the words in (`bebe8ad`). A count line's panel now reads
+  "The usual for this hour, the past year's mean. The City of Melbourne's count lines have been impaired since 2 pm on
+  18 November: the hour from 11 pm on 7 December held 6% of the usual count."
+- The commit that would deploy was built in a scratch checkout with the pinned cities, which have no `p` tiles, and
+  both pages were opened. Sydney: by day and by night as it is; no people module fetched, no `p` tile, no new layer,
+  nothing in the console. Melbourne: the counters on the map by day, at dusk and at night, the count line's panel as
+  above, the Sources row marked impaired.
+- Two independent reviews were asked of what production will run, one of the server's changes and one of the
+  page's. The page's found the people code dormant without `p` tiles (a chunk of its own, never fetched; nothing new
+  each frame or on a click), Sydney's layers what they are today, and one fault in Melbourne's: the map draws one
+  mark to a layer in each 6 m cell, and the count lines stand several to a site, so 26 of 328 counters would have no
+  mark (2 of 100 today), and at La Trobe Street's crossing and at Flinders Lane and Degraves Street a pedestrian
+  counter that counts could lose its mark to a count line shown as its usual. R mended the second part (`07f5c3b`,
+  merged at `d8c2acb`: a sensor that counts takes its layer's mark in a cell from one that does not, in whichever
+  order they come), and on the running page the counters at both places hold their marks. Count lines that share a
+  cell with one another still show one mark between them; search finds the rest. Whether one mark should speak for
+  a site's several lines is a change to what a visitor sees, and is Viveka's.
+- A restarted server shows a slow source's last output until its next poll, fifteen minutes at most for the count
+  lines. The live server has never run these adapters, so it has no old words to show.
+- Found by the page's review and older than this plan: both cities keep their layer choices under one name in the
+  browser's storage, so a toggle in one city rewrites the other's saved choices. Told to Viveka; not touched.
+
 ### After wave 1
 
 What the hand-overs left, each a short return to the session that has the context, on its own branch brought up to
