@@ -316,3 +316,19 @@ describe('finding 9: sunrise and sunset on the days the clocks change, by the lo
     }
   });
 });
+
+describe('finding 9: a year past the tables is said, not passed over', () => {
+  it("says once in the log that a year's holidays and school terms are not in the tables, and nothing within them", () => {
+    const { hour } = present(), warned: string[] = [], was = console.warn;
+    console.warn = (m: string) => warned.push(m);
+    try {
+      for (let i = 0; i < 3; i++) hour.tick(at('2027-06-15', 9 + i, CITY.timeZone));
+      expect(warned).toEqual([]);
+      for (let i = 0; i < 3; i++) hour.tick(at('2031-06-17', 9 + i, CITY.timeZone));
+    } finally { console.warn = was; }
+    expect(warned).toEqual([
+      `movement: shared/movement/${CITY.id}/holidays.json covers 2026, 2027: 2031's public holidays are taken as ordinary days`,
+      `movement: shared/movement/${CITY.id}/school-days.json has no term in 2031: none of its days is taken for a school day`,
+    ]);
+  });
+});

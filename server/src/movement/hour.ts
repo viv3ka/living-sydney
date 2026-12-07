@@ -58,6 +58,7 @@ export class PresentHour {
   private toldAt = Date.now();
   private problems = '';
   private failed = '';
+  private toldYear = 0;
   /** the last reading made, for tests and the hand-over's checks */
   last: MovementReading | null = null;
   constructor(private store: Store, private db: Db | null, readonly tables: Tables, private place = { lat: CITY.center.lat, lon: CITY.center.lon, timeZone: CITY.timeZone }) {
@@ -81,6 +82,7 @@ export class PresentHour {
   private read(now: number): MovementReading | null {
     if (this.shares.year !== new Date(now).getUTCFullYear()) this.shares = { year: new Date(now).getUTCFullYear(), v: darkShares(new Date(now).getUTCFullYear(), this.place) };
     const T = today(now, this.place, this.tables.holidays, this.tables.school, this.shares.v), hour = Math.floor(T.hour);
+    this.pastTables(+T.date.slice(0, 4));
     // the weather only while it is the present: a reading older than weather-now calls current is none
     const w = this.store.envs.get('weather'), weather = w && now - w.t <= WEATHER_AGE ? (w.value as WeatherNow) : undefined;
     this.rain.add(now, weather?.precipMmH ?? weather?.rainMmH);
@@ -138,6 +140,15 @@ export class PresentHour {
     if (now - this.toldAt >= 3600e3) { this.toldAt = now; if (this.watch.unmatched.size) { console.log(`movement: stop names no station carries in the last hour: ${[...this.watch.unmatched].sort((a, b) => b[1] - a[1]).slice(0, 30).map(([k, n]) => `${k} (${n})`).join('; ')}`); this.watch.unmatched.clear(); } }
     if (now - this.keptAt > 5 * 60e3) { this.keptAt = now; try { this.db?.kvSet(KV.fullness, this.book.kept()); this.db?.kvSet(KV.rain, this.rain); } catch { /* history optional */ } }
     return (this.last = reading);
+  }
+
+  /** Say once a year, in the server's log, where the year lies past the holidays or the school terms the tables give: its
+   *  public holidays are then taken as ordinary days, and none of its days as a school day. */
+  private pastTables(year: number) {
+    if (this.toldYear === year) return; this.toldYear = year;
+    const h = this.tables.holidays, s = this.tables.school, dir = `shared/movement/${CITY.id}`;
+    if (h && !h.years.includes(year)) console.warn(`movement: ${dir}/holidays.json covers ${h.years.join(', ') || 'no year'}: ${year}'s public holidays are taken as ordinary days`);
+    if (s && !s.terms.some((t) => t.first.startsWith(String(year)) || t.last.startsWith(String(year)))) console.warn(`movement: ${dir}/school-days.json has no term in ${year}: none of its days is taken for a school day`);
   }
 
   /** One arrival: its fullness against its line's usual (and into it), its pulse, and its point for the field. */
