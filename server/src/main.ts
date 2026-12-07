@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { brotliCompressSync, constants, gunzipSync, gzip, gzipSync } from 'node:zlib';
 import { promisify } from 'node:util';
-import type { Entity } from '../../shared/model.ts';
+import type { Entity, SourceHealth } from '../../shared/model.ts';
 import { Busy, BodyCache, clientKey, Gate, RateLimiter } from './core/guard.ts';
 import { installLog } from './core/log.ts';
 import { startWatchdog } from './core/watchdog.ts';
@@ -22,6 +22,10 @@ import { CITY, DEFAULT_CITY } from '../../shared/city.ts';
 
 loadEnv(); installLog(); startWatchdog();
 const gz = promisify(gzip);
+/** A source's health as the Sources panel reads it. The panel prints `error` beside the state and knows no `note` yet, so while
+ *  a source succeeds its note (a feed of counts impaired or missing: shared/movement/quality.ts) is given there too, read as
+ *  "ok: Impaired since ...". Once the page reads `note` itself (workstream R), this can give `h` as it is. */
+const sourceHealth = (h: SourceHealth): SourceHealth => (h.error || !h.note ? h : { ...h, error: h.note });
 const PORT = +(process.env.PORT ?? 8787), HOST = process.env.HOST ?? '0.0.0.0';
 const DATA = dataDir();
 const FRAME_HOURS = +(process.env.FRAME_HOURS ?? 48), EVENT_DAYS = +(process.env.EVENT_DAYS ?? 30), FRAME_MS = 15000;
@@ -133,7 +137,7 @@ async function api(req: IncomingMessage, res: ServerResponse, u: URL) {
     case '/api/sources': {
       return body(res, await cachedBody('sources', 10000, () => {
         const past = new Map((db?.health() ?? []).map((h) => [h.id, h]));
-        return gz(JSON.stringify(registry.map((r) => { const h = store.health.get(r.id), p = past.get(r.id); return { ...r, health: h ?? null, lastSuccess: h?.lastSuccess ?? p?.last_success ?? null, reliability: p && p.ok + p.fail ? p.ok / (p.ok + p.fail) : null }; })));
+        return gz(JSON.stringify(registry.map((r) => { const h = store.health.get(r.id), p = past.get(r.id); return { ...r, health: h ? sourceHealth(h) : null, lastSuccess: h?.lastSuccess ?? p?.last_success ?? null, reliability: p && p.ok + p.fail ? p.ok / (p.ok + p.fail) : null }; })));
       }), 'public, max-age=10');
     }
     case '/api/near': {
