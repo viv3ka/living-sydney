@@ -1,0 +1,78 @@
+{
+ "about": "Student days of NSW government schools, Eastern division (which holds Sydney), from the NSW Department of Education's published calendars: the weekdays of each term's weeks, less the School Development Days for the Eastern division and the public holidays the calendar lists. Non-government schools set their own terms, often a little different; a school's own pupil-free days are not known.",
+ "sources": [
+  "nsw_terms_2026",
+  "nsw_terms_2027"
+ ],
+ "licence": "CC BY 4.0 (education.nsw.gov.au/about-us/copyright); attribute NSW Department of Education; CC BY 4.0 (education.nsw.gov.au/about-us/copyright); attribute NSW Department of Education",
+ "terms": [
+  {
+   "year": 2026,
+   "term": 1,
+   "first": "2026-02-02",
+   "last": "2026-04-02",
+   "days": 44,
+   "closed": []
+  },
+  {
+   "year": 2026,
+   "term": 2,
+   "first": "2026-04-22",
+   "last": "2026-07-03",
+   "days": 52,
+   "closed": [
+    "2026-06-08"
+   ]
+  },
+  {
+   "year": 2026,
+   "term": 3,
+   "first": "2026-07-21",
+   "last": "2026-09-25",
+   "days": 49,
+   "closed": []
+  },
+  {
+   "year": 2026,
+   "term": 4,
+   "first": "2026-10-13",
+   "last": "2026-12-17",
+   "days": 48,
+   "closed": []
+  },
+  {
+   "year": 2027,
+   "term": 1,
+   "first": "2027-02-03",
+   "last": "2027-04-09",
+   "days": 46,
+   "closed": []
+  },
+  {
+   "year": 2027,
+   "term": 2,
+   "first": "2027-04-29",
+   "last": "2027-07-02",
+   "days": 46,
+   "closed": [
+    "2027-06-14"
+   ]
+  },
+  {
+   "year": 2027,
+   "term": 3,
+   "first": "2027-07-20",
+   "last": "2027-09-24",
+   "days": 49,
+   "closed": []
+  },
+  {
+   "year": 2027,
+   "term": 4,
+   "first": "2027-10-11",
+   "last": "2027-12-17",
+   "days": 50,
+   "closed": []
+  }
+ ]
+}

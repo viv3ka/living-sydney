@@ -1,0 +1,188 @@
+{
+ "about": "Student days of Victorian government schools, from the State's important dates: weekdays from each term's first student day (Term 1 from the day the entry says students start) to its last, less the public holidays the same file lists, which it lists up to 2028: later years have no holidays taken out. Non-government schools set their own terms.",
+ "sources": [
+  "vic_dates"
+ ],
+ "licence": "CC BY 4.0; attribute State of Victoria",
+ "terms": [
+  {
+   "year": 2026,
+   "term": 1,
+   "first": "2026-01-28",
+   "last": "2026-04-02",
+   "days": 46,
+   "closed": [
+    "2026-03-09"
+   ]
+  },
+  {
+   "year": 2026,
+   "term": 2,
+   "first": "2026-04-20",
+   "last": "2026-06-26",
+   "days": 49,
+   "closed": [
+    "2026-06-08"
+   ]
+  },
+  {
+   "year": 2026,
+   "term": 3,
+   "first": "2026-07-13",
+   "last": "2026-09-18",
+   "days": 50,
+   "closed": []
+  },
+  {
+   "year": 2026,
+   "term": 4,
+   "first": "2026-10-05",
+   "last": "2026-12-18",
+   "days": 54,
+   "closed": [
+    "2026-11-03"
+   ]
+  },
+  {
+   "year": 2027,
+   "term": 1,
+   "first": "2027-01-28",
+   "last": "2027-03-25",
+   "days": 40,
+   "closed": [
+    "2027-03-08"
+   ]
+  },
+  {
+   "year": 2027,
+   "term": 2,
+   "first": "2027-04-12",
+   "last": "2027-06-25",
+   "days": 54,
+   "closed": [
+    "2027-06-14"
+   ]
+  },
+  {
+   "year": 2027,
+   "term": 3,
+   "first": "2027-07-12",
+   "last": "2027-09-17",
+   "days": 50,
+   "closed": []
+  },
+  {
+   "year": 2027,
+   "term": 4,
+   "first": "2027-10-04",
+   "last": "2027-12-17",
+   "days": 54,
+   "closed": [
+    "2027-11-02"
+   ]
+  },
+  {
+   "year": 2028,
+   "term": 1,
+   "first": "2028-01-28",
+   "last": "2028-03-31",
+   "days": 45,
+   "closed": [
+    "2028-03-13"
+   ]
+  },
+  {
+   "year": 2028,
+   "term": 2,
+   "first": "2028-04-18",
+   "last": "2028-06-30",
+   "days": 52,
+   "closed": [
+    "2028-04-25",
+    "2028-06-12"
+   ]
+  },
+  {
+   "year": 2028,
+   "term": 3,
+   "first": "2028-07-17",
+   "last": "2028-09-22",
+   "days": 50,
+   "closed": []
+  },
+  {
+   "year": 2028,
+   "term": 4,
+   "first": "2028-10-09",
+   "last": "2028-12-21",
+   "days": 53,
+   "closed": [
+    "2028-11-07"
+   ]
+  },
+  {
+   "year": 2029,
+   "term": 1,
+   "first": "2029-01-30",
+   "last": "2029-03-29",
+   "days": 43,
+   "closed": []
+  },
+  {
+   "year": 2029,
+   "term": 2,
+   "first": "2029-04-16",
+   "last": "2029-06-29",
+   "days": 55,
+   "closed": []
+  },
+  {
+   "year": 2029,
+   "term": 3,
+   "first": "2029-07-16",
+   "last": "2029-09-21",
+   "days": 50,
+   "closed": []
+  },
+  {
+   "year": 2029,
+   "term": 4,
+   "first": "2029-10-08",
+   "last": "2029-12-21",
+   "days": 55,
+   "closed": []
+  },
+  {
+   "year": 2030,
+   "term": 1,
+   "first": "2030-01-30",
+   "last": "2030-04-05",
+   "days": 48,
+   "closed": []
+  },
+  {
+   "year": 2030,
+   "term": 2,
+   "first": "2030-04-23",
+   "last": "2030-06-28",
+   "days": 49,
+   "closed": []
+  },
+  {
+   "year": 2030,
+   "term": 3,
+   "first": "2030-07-15",
+   "last": "2030-09-20",
+   "days": 50,
+   "closed": []
+  },
+  {
+   "year": 2030,
+   "term": 4,
+   "first": "2030-10-07",
+   "last": "2030-12-20",
+   "days": 55,
+   "closed": []
+  }
+ ]
+}

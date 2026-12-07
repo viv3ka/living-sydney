@@ -1,0 +1,1088 @@
+{
+ "about": "The trip ends for Sydney, made by tools/movement/ends.py into .geo/sydney/movement/ (not committed). Every array is float32 on the grid in grid.json unless it says otherwise; standing says whether it was observed (counted or mapped), estimated (spread or inferred from a count) or simulated (a model's). check sets an array's total beside a published one.",
+ "city": "sydney",
+ "built": "2026-12-07",
+ "command": "CITY=sydney .geo/venv/bin/python tools/movement/ends.py",
+ "seconds": 37,
+ "grid": {
+  "cell": 100,
+  "x0": -87000,
+  "n0": -26000,
+  "w": 1050,
+  "h": 560,
+  "rows": "row 0 is the southernmost; cell (r, c) covers x0 + cell*c to x0 + cell*(c + 1) east and n0 + cell*r to n0 + cell*(r + 1) north",
+  "frame": "metres east and north of the city centre (-33.8688, 151.2093), as tools/bake/geo.py",
+  "lonlat": {
+   "southwest": [
+    150.269029,
+    -34.103203
+   ],
+   "northeast": [
+    151.403839,
+    -33.598335
+   ]
+  },
+  "box": {
+   "south": -34.1,
+   "west": 150.27,
+   "north": -33.6,
+   "east": 151.4,
+   "note": "cells outside the box hold nothing"
+  }
+ },
+ "arrays": {
+  "residents": {
+   "file": "residents.npy",
+   "grid": "100 m",
+   "shape": [
+    560,
+    1050
+   ],
+   "unit": "persons",
+   "what": "People counted at home in each mesh block on Census night, 10 August 2021, each block's count shared evenly over the 20 m squares whose centres it holds (a block too small for one, at its own point); a block that runs out of the box keeps the share its area inside holds",
+   "standing": "observed",
+   "sources": [
+    "mb_counts",
+    "mb_shp"
+   ],
+   "year": 2021,
+   "licence": "CC BY 4.0 (ABS copyright page); attribute Australian Bureau of Statistics",
+   "total": 4785147.0,
+   "check": {
+    "published": 4785147.2,
+    "what": "the Census's count for the box: every mesh block's count, those on its edge by the share of their area inside",
+    "difference": "+0.00%",
+    "note": "blocks whose representative point lies in the box: 4785235; the State's blocks sum to 8069912 against 8072460 persons in the State's General Community Profile (G01), which the ABS perturbs slightly"
+   }
+  },
+  "workers_home_2021": {
+   "file": "workers_home_2021.npy",
+   "grid": "100 m",
+   "shape": [
+    560,
+    1050
+   ],
+   "unit": "persons",
+   "what": "Employed people by where they live, 2021 (G62 by SA1, shared among its mesh blocks by their residents); the weight the 2016 counts by home are spread by",
+   "standing": "observed",
+   "sources": [
+    "gcp2021_nsw",
+    "mb_counts",
+    "mb_shp"
+   ],
+   "year": 2021,
+   "licence": "CC BY 4.0 (ABS copyright page); attribute Australian Bureau of Statistics",
+   "total": 2232270.5,
+   "check": {
+    "published": 3684205.0,
+    "what": "employed people in the State, 2021 (G62)",
+    "difference": "+0.00%",
+    "note": "the State's total against the State's, before the box"
+   }
+  },
+  "jobs": {
+   "file": "jobs.npy",
+   "grid": "100 m",
+   "shape": [
+    560,
+    1050
+   ],
+   "unit": "jobs (employed people by place of work)",
+   "what": "Employed people by their usual place of work, 2021 Census (WPP, W22, by place-of-work SA2), each SA2's count spread over the floor area of buildings (Overture: footprint by storeys, a storey of 3.5 m where only height is given) in its non-residential mesh blocks, or over all its floor where it has none; in SA2s where FES 2022 (City of Sydney's Floor Space and Employment Survey) holds at least 80% of the floor, over that survey's jobs by block instead. An SA2 on the box's edge keeps the share of its non-residential land inside.",
+   "standing": "estimated",
+   "sources": [
+    "wpp2021_nsw",
+    "mb_shp",
+    "mb_counts",
+    "overture_buildings",
+    "fes"
+   ],
+   "year": 2021,
+   "licence": "CC BY 4.0 (ABS copyright page); attribute Australian Bureau of Statistics; CC BY 4.0 (City of Sydney hub); attribute City of Sydney",
+   "total": 2231068.0,
+   "check": {
+    "published": 2231067.9,
+    "what": "WPP 2021 employed people for the SA2s in the box, those on its edge by their share",
+    "difference": "+0.00%",
+    "note": "SA2s wholly in the box: 2214007; the State: 3672203, of whom 152671 have no place of work (no fixed address, not stated, migratory)"
+   },
+   "sharpenedSA2": [
+    "117031329",
+    "117031330",
+    "117031333",
+    "117031336",
+    "117031638",
+    "117031639",
+    "117031641",
+    "117031642",
+    "117031643",
+    "117031644",
+    "117031645",
+    "117031646",
+    "117031647",
+    "117031648"
+   ],
+   "councilSurvey": {
+    "blocks": 1116,
+    "published": 519796.0,
+    "placed": 519795.99999999994,
+    "year": 2022,
+    "name": "FES 2022 (City of Sydney's Floor Space and Employment Survey)",
+    "wppForTheSameSA2s": 522714.0
+   },
+   "floor": {
+    "buildings": 1201715,
+    "floorArea": 421716790.99804306
+   }
+  },
+  "walk_home": {
+   "file": "walk_home.npy",
+   "grid": "100 m",
+   "shape": [
+    560,
+    1050
+   ],
+   "unit": "persons",
+   "what": "Walked to work on Census day 2016, by where they live: 2016 counts (one method only: walked the whole way, or rode a bicycle the whole way) for each 2016 SA2, spread over that SA2's 2016 shape by where the 2021 Census puts employed residents (G62)",
+   "standing": "estimated",
+   "sources": [
+    "gcp2016_nsw",
+    "sa2_2016_shp",
+    "gcp2021_nsw",
+    "mb_counts",
+    "mb_shp"
+   ],
+   "year": 2016,
+   "licence": "CC BY 4.0 (ABS copyright page); attribute Australian Bureau of Statistics",
+   "total": 88509.6,
+   "check": {
+    "published": 88509.6,
+    "what": "G59 2016 One_method_Walked_only_P for the 2016 SA2s in the box, those on its edge by their share",
+    "difference": "-0.00%",
+    "note": "the State: 131034; in 2021, in lockdown, the State's count was 88968"
+   }
+  },
+  "walk_work": {
+   "file": "walk_work.npy",
+   "grid": "100 m",
+   "shape": [
+    560,
+    1050
+   ],
+   "unit": "persons",
+   "what": "Walked to work on Census day 2016, by where they work: 2016 counts (one method only: walked the whole way, or rode a bicycle the whole way) for each 2016 SA2, spread over that SA2's 2016 shape by where the 2021 Census puts the jobs above",
+   "standing": "estimated",
+   "sources": [
+    "wpp2016_nsw",
+    "sa2_2016_shp",
+    "wpp2021_nsw",
+    "mb_shp"
+   ],
+   "year": 2016,
+   "licence": "CC BY 4.0 (ABS copyright page); attribute Australian Bureau of Statistics",
+   "total": 87650.3,
+   "check": {
+    "published": 87650.3,
+    "what": "WPP 2016 (W22D) for the 2016 SA2s in the box, those on its edge by their share",
+    "difference": "+0.00%",
+    "note": "the State: 131105, 1689 with no place of work; in 2021 (W22D): 92174"
+   }
+  },
+  "ride_home": {
+   "file": "ride_home.npy",
+   "grid": "100 m",
+   "shape": [
+    560,
+    1050
+   ],
+   "unit": "persons",
+   "what": "Rode a bicycle to work on Census day 2016, by where they live: 2016 counts (one method only: walked the whole way, or rode a bicycle the whole way) for each 2016 SA2, spread over that SA2's 2016 shape by where the 2021 Census puts employed residents (G62)",
+   "standing": "estimated",
+   "sources": [
+    "gcp2016_nsw",
+    "sa2_2016_shp",
+    "gcp2021_nsw",
+    "mb_counts",
+    "mb_shp"
+   ],
+   "year": 2016,
+   "licence": "CC BY 4.0 (ABS copyright page); attribute Australian Bureau of Statistics",
+   "total": 15991.0,
+   "check": {
+    "published": 15990.9,
+    "what": "G59 2016 One_method_Bicycle_P for the 2016 SA2s in the box, those on its edge by their share",
+    "difference": "+0.00%",
+    "note": "the State: 23324; in 2021, in lockdown, the State's count was 10438"
+   }
+  },
+  "ride_work": {
+   "file": "ride_work.npy",
+   "grid": "100 m",
+   "shape": [
+    560,
+    1050
+   ],
+   "unit": "persons",
+   "what": "Rode a bicycle to work on Census day 2016, by where they work: 2016 counts (one method only: walked the whole way, or rode a bicycle the whole way) for each 2016 SA2, spread over that SA2's 2016 shape by where the 2021 Census puts the jobs above",
+   "standing": "estimated",
+   "sources": [
+    "wpp2016_nsw",
+    "sa2_2016_shp",
+    "wpp2021_nsw",
+    "mb_shp"
+   ],
+   "year": 2016,
+   "licence": "CC BY 4.0 (ABS copyright page); attribute Australian Bureau of Statistics",
+   "total": 15814.5,
+   "check": {
+    "published": 15814.5,
+    "what": "WPP 2016 (W22D) for the 2016 SA2s in the box, those on its edge by their share",
+    "difference": "+0.00%",
+    "note": "the State: 23157, 361 with no place of work; in 2021 (W22D): 14443"
+   }
+  },
+  "od_walk_500m": {
+   "file": "od_walk_500m.npz",
+   "grid": "pairs",
+   "unit": "persons a day (both ways counted once)",
+   "what": "Walkers to work from each 500 m home cell to each 500 m work cell: a doubly constrained gravity model between the counts by home and by workplace above, exp(-1.68 d) with d the straight line between cell centres in km (Iacono, Krizek and El-Geneidy 2008, MnDOT 2008-11 (research-methods.md §4): walk to work), pairs within 5 km. It stands in for the Census's origin-destination table, which needs a TableBuilder account nobody is to open: the flows are the model's, not the Census's. o and d are flat indices on a grid of 210 by 112 cells (row * 210 + column, row 0 the southernmost) with the 100 m grid's origin.",
+   "standing": "simulated",
+   "sources": [
+    "gcp2016_nsw",
+    "sa2_2016_shp",
+    "gcp2021_nsw",
+    "mb_counts",
+    "mb_shp",
+    "wpp2016_nsw"
+   ],
+   "year": 2016,
+   "licence": "CC BY 4.0 (ABS copyright page); attribute Australian Bureau of Statistics",
+   "total": 88509.0,
+   "model": {
+    "homeTotal": 88509.07443838667,
+    "workTotal": 87650.29997912588,
+    "workScaledBy": 1.0097977355407262,
+    "flowTotal": 88509.07443838665,
+    "rowMiss": 0.8738080184769287,
+    "rowMissShare": 0.0075400378560483506,
+    "colMiss": 3.1595300549203774e-15,
+    "iterations": 200,
+    "homeCellsUnreached": 101,
+    "homeUnreached": 0.5382740239685326,
+    "workUnreached": 0.0,
+    "pairs": 1792109,
+    "meanKm": 1.4670681258687663,
+    "medianKm": 1.118033988749895,
+    "beta": 1.68,
+    "limitM": 5000,
+    "detour": 1.0,
+    "cellM": 500
+   }
+  },
+  "od_ride_1000m": {
+   "file": "od_ride_1000m.npz",
+   "grid": "pairs",
+   "unit": "persons a day (both ways counted once)",
+   "what": "Riders to work from each 1000 m home cell to each 1000 m work cell: a doubly constrained gravity model between the counts by home and by workplace above, exp(-0.2 d) with d the straight line between cell centres in km (Iacono et al. 2008 (research-methods.md §4): cycle to work), pairs within 30 km. It stands in for the Census's origin-destination table, which needs a TableBuilder account nobody is to open: the flows are the model's, not the Census's. o and d are flat indices on a grid of 105 by 56 cells (row * 105 + column, row 0 the southernmost) with the 100 m grid's origin.",
+   "standing": "simulated",
+   "sources": [
+    "gcp2016_nsw",
+    "sa2_2016_shp",
+    "gcp2021_nsw",
+    "mb_counts",
+    "mb_shp",
+    "wpp2016_nsw"
+   ],
+   "year": 2016,
+   "licence": "CC BY 4.0 (ABS copyright page); attribute Australian Bureau of Statistics",
+   "total": 15990.7,
+   "model": {
+    "homeTotal": 15990.949615450221,
+    "workTotal": 15814.478956750138,
+    "workScaledBy": 1.011158803219676,
+    "flowTotal": 15990.949615450218,
+    "rowMiss": 9.803242270704321e-07,
+    "rowMissShare": 7.702346540671355e-09,
+    "colMiss": 7.775984010599684e-15,
+    "iterations": 141,
+    "homeCellsUnreached": 0,
+    "homeUnreached": 0.0,
+    "workUnreached": 0.0,
+    "pairs": 3718219,
+    "meanKm": 6.7383261887394434,
+    "medianKm": 5.385164807134505,
+    "beta": 0.2,
+    "limitM": 30000,
+    "detour": 1.0,
+    "cellM": 1000
+   }
+  },
+  "schools": {
+   "file": "schools.json",
+   "grid": "points",
+   "unit": "students",
+   "what": "NSW government schools in the box with their latest enrolment (full-time equivalent, as the master dataset gives it), at their published places; and every other school OpenStreetMap maps in the box (Catholic and independent: their true enrolments are under ACARA's terms, which forbid reuse, and are not read), each with an enrolment estimated from its kind and marked so. OpenStreetMap entries that are not day schools for children (by name), that sit on a government school, or that repeat one within 80 m are left out.",
+   "standing": "observed (government) and estimated (the rest)",
+   "sources": [
+    "nsw_schools",
+    "vic_school_enrolments",
+    "osm"
+   ],
+   "year": 2026,
+   "licence": "CC BY 4.0 except ACARA items (ICSEA), which are not read; attribute NSW Department of Education; CC BY 4.0; attribute Victorian Department of Education",
+   "total": 786295.1,
+   "check": {
+    "published": 772481.7,
+    "what": "enrolment (FTE) of every NSW government school in the master dataset",
+    "difference": "-41.30%",
+    "note": "the box's government schools against the State's: the box holds a share"
+   },
+   "schools": 1427,
+   "estimated": 528,
+   "estimatedStudents": 332869,
+   "info": {
+    "governmentSkipped": {
+     "Primary School": 4,
+     "Central/Community School": 2,
+     "Secondary School": 5,
+     "Environmental Education Centre": 22,
+     "Schools for Specific Purposes": 1
+    },
+    "osmDropped": {
+     "notASchool": 21,
+     "government": 931,
+     "unnamed": 23,
+     "duplicate": 18
+    },
+    "estimatedFrom": {
+     "primary": {
+      "median": 246.0,
+      "schools": 420
+     },
+     "secondary": {
+      "median": 945.5,
+      "schools": 104
+     },
+     "combined": {
+      "median": 850.0,
+      "schools": 170
+     },
+     "special": {
+      "median": 56.9,
+      "schools": 32
+     }
+    }
+   }
+  },
+  "school_enrolment": {
+   "file": "school_enrolment.npy",
+   "grid": "100 m",
+   "shape": [
+    560,
+    1050
+   ],
+   "unit": "students",
+   "what": "The schools above summed by cell (estimated enrolments included; school_enrolment_published holds only the published)",
+   "standing": "observed and estimated",
+   "sources": [
+    "nsw_schools",
+    "vic_school_enrolments",
+    "osm"
+   ],
+   "year": 2026,
+   "licence": "CC BY 4.0 except ACARA items (ICSEA), which are not read; attribute NSW Department of Education; CC BY 4.0; attribute Victorian Department of Education",
+   "total": 786295.1
+  },
+  "school_enrolment_published": {
+   "file": "school_enrolment_published.npy",
+   "grid": "100 m",
+   "shape": [
+    560,
+    1050
+   ],
+   "unit": "students",
+   "what": "Published enrolments only",
+   "standing": "observed",
+   "sources": [
+    "nsw_schools"
+   ],
+   "year": 2026,
+   "licence": "CC BY 4.0 except ACARA items (ICSEA), which are not read; attribute NSW Department of Education",
+   "total": 453425.8
+  },
+  "shops": {
+   "file": "shops.npy",
+   "grid": "100 m",
+   "shape": [
+    560,
+    1050
+   ],
+   "unit": "places",
+   "what": "Overture's shops (top category shopping), confidence at least 0.7, not marked closed, counted by cell: a count of businesses, not of floor or customers",
+   "standing": "observed",
+   "sources": [
+    "overture"
+   ],
+   "year": 2026,
+   "licence": "",
+   "total": 30939.0,
+   "overture": {
+    "release": "2026-11-18.0",
+    "licences": {
+     "Apache-2.0": 8397,
+     "CC0-1.0": 1442,
+     "CDLA-Permissive-2.0": 21100
+    }
+   }
+  },
+  "food": {
+   "file": "food.npy",
+   "grid": "100 m",
+   "shape": [
+    560,
+    1050
+   ],
+   "unit": "places",
+   "what": "Overture's places to eat and drink (top category food_and_drink), confidence at least 0.7, not marked closed, counted by cell: a count of businesses, not of floor or customers",
+   "standing": "observed",
+   "sources": [
+    "overture"
+   ],
+   "year": 2026,
+   "licence": "",
+   "total": 22567.0,
+   "overture": {
+    "release": "2026-11-18.0",
+    "licences": {
+     "Apache-2.0": 4280,
+     "CC0-1.0": 525,
+     "CDLA-Permissive-2.0": 17762
+    }
+   }
+  },
+  "shops_osm": {
+   "file": "shops_osm.npy",
+   "grid": "100 m",
+   "shape": [
+    560,
+    1050
+   ],
+   "unit": "places",
+   "what": "OpenStreetMap's shops (any shop=*, not vacant), counted by cell: a second count to set beside Overture's",
+   "standing": "observed",
+   "sources": [
+    "osm"
+   ],
+   "year": 2026,
+   "licence": "",
+   "total": 12402.0
+  },
+  "food_osm": {
+   "file": "food_osm.npy",
+   "grid": "100 m",
+   "shape": [
+    560,
+    1050
+   ],
+   "unit": "places",
+   "what": "OpenStreetMap's restaurants, cafes, fast food, bars, pubs, food courts, ice cream and beer gardens, counted by cell",
+   "standing": "observed",
+   "sources": [
+    "osm"
+   ],
+   "year": 2026,
+   "licence": "",
+   "total": 10160.0
+  },
+  "parks_m2": {
+   "file": "parks_m2.npy",
+   "grid": "100 m",
+   "shape": [
+    560,
+    1050
+   ],
+   "unit": "square metres",
+   "what": "Area of parks, gardens, dog parks, playgrounds, commons, recreation grounds and village greens in OpenStreetMap (their union, from 20 m squares); national parks and nature reserves are not in it (see tracks)",
+   "standing": "observed",
+   "sources": [
+    "osm"
+   ],
+   "year": 2026,
+   "licence": "",
+   "total": 169025200.0
+  },
+  "beaches_m2": {
+   "file": "beaches_m2.npy",
+   "grid": "100 m",
+   "shape": [
+    560,
+    1050
+   ],
+   "unit": "square metres",
+   "what": "Area of beaches (natural=beach) in OpenStreetMap",
+   "standing": "observed",
+   "sources": [
+    "osm"
+   ],
+   "year": 2026,
+   "licence": "",
+   "total": 2627600.0
+  },
+  "shore_m": {
+   "file": "shore_m.npy",
+   "grid": "100 m",
+   "shape": [
+    560,
+    1050
+   ],
+   "unit": "metres",
+   "what": "Length of coastline (natural=coastline, which runs round the harbour and the bays) in each cell: how much shore there is to walk beside, not whether a path runs along it",
+   "standing": "observed",
+   "sources": [
+    "osm"
+   ],
+   "year": 2026,
+   "licence": "",
+   "total": 222076.2
+  },
+  "tracks_m": {
+   "file": "tracks_m.npy",
+   "grid": "100 m",
+   "shape": [
+    560,
+    1050
+   ],
+   "unit": "metres",
+   "what": "Length of unsealed paths and tracks in OpenStreetMap (highway path, footway, bridleway or track with an unsealed surface or a hiking grade, and every highway=track)",
+   "standing": "observed",
+   "sources": [
+    "osm"
+   ],
+   "year": 2026,
+   "licence": "",
+   "total": 4148567.0
+  },
+  "tracks_npws_other_m": {
+   "file": "tracks_npws_other_m.npy",
+   "grid": "100 m",
+   "shape": [
+    560,
+    1050
+   ],
+   "unit": "metres",
+   "what": "Length of NPWS walking tracks of no class (Not Applicable, Unknown, unnamed): Class 1 is a wheelchair path, Class 6 an untracked route",
+   "standing": "observed",
+   "sources": [
+    "npws_tracks"
+   ],
+   "year": 2026,
+   "licence": "CC BY; attribute NSW Department of Climate Change, Energy, the Environment and Water",
+   "total": 31275.2
+  },
+  "tracks_npws_class1_m": {
+   "file": "tracks_npws_class1_m.npy",
+   "grid": "100 m",
+   "shape": [
+    560,
+    1050
+   ],
+   "unit": "metres",
+   "what": "Length of NPWS walking tracks of Class 1 (Class 1 All Access Track): Class 1 is a wheelchair path, Class 6 an untracked route",
+   "standing": "observed",
+   "sources": [
+    "npws_tracks"
+   ],
+   "year": 2026,
+   "licence": "CC BY; attribute NSW Department of Climate Change, Energy, the Environment and Water",
+   "total": 7143.8
+  },
+  "tracks_npws_class2_m": {
+   "file": "tracks_npws_class2_m.npy",
+   "grid": "100 m",
+   "shape": [
+    560,
+    1050
+   ],
+   "unit": "metres",
+   "what": "Length of NPWS walking tracks of Class 2 (Class 2 Graded Track): Class 1 is a wheelchair path, Class 6 an untracked route",
+   "standing": "observed",
+   "sources": [
+    "npws_tracks"
+   ],
+   "year": 2026,
+   "licence": "CC BY; attribute NSW Department of Climate Change, Energy, the Environment and Water",
+   "total": 35957.7
+  },
+  "tracks_npws_class3_m": {
+   "file": "tracks_npws_class3_m.npy",
+   "grid": "100 m",
+   "shape": [
+    560,
+    1050
+   ],
+   "unit": "metres",
+   "what": "Length of NPWS walking tracks of Class 3 (Class 3 Walking Track): Class 1 is a wheelchair path, Class 6 an untracked route",
+   "standing": "observed",
+   "sources": [
+    "npws_tracks"
+   ],
+   "year": 2026,
+   "licence": "CC BY; attribute NSW Department of Climate Change, Energy, the Environment and Water",
+   "total": 206596.5
+  },
+  "tracks_npws_class4_m": {
+   "file": "tracks_npws_class4_m.npy",
+   "grid": "100 m",
+   "shape": [
+    560,
+    1050
+   ],
+   "unit": "metres",
+   "what": "Length of NPWS walking tracks of Class 4 (Class 4 Hiking Track): Class 1 is a wheelchair path, Class 6 an untracked route",
+   "standing": "observed",
+   "sources": [
+    "npws_tracks"
+   ],
+   "year": 2026,
+   "licence": "CC BY; attribute NSW Department of Climate Change, Energy, the Environment and Water",
+   "total": 125658.8
+  },
+  "tracks_npws_class5_m": {
+   "file": "tracks_npws_class5_m.npy",
+   "grid": "100 m",
+   "shape": [
+    560,
+    1050
+   ],
+   "unit": "metres",
+   "what": "Length of NPWS walking tracks of Class 5 (Class 5 Marked Route): Class 1 is a wheelchair path, Class 6 an untracked route",
+   "standing": "observed",
+   "sources": [
+    "npws_tracks"
+   ],
+   "year": 2026,
+   "licence": "CC BY; attribute NSW Department of Climate Change, Energy, the Environment and Water",
+   "total": 38162.7
+  },
+  "tracks_npws_class6_m": {
+   "file": "tracks_npws_class6_m.npy",
+   "grid": "100 m",
+   "shape": [
+    560,
+    1050
+   ],
+   "unit": "metres",
+   "what": "Length of NPWS walking tracks of Class 6 (Class 6 Unmarked Route): Class 1 is a wheelchair path, Class 6 an untracked route",
+   "standing": "observed",
+   "sources": [
+    "npws_tracks"
+   ],
+   "year": 2026,
+   "licence": "CC BY; attribute NSW Department of Climate Change, Energy, the Environment and Water",
+   "total": 17457.7
+  },
+  "visitor_places": {
+   "file": "visitor_places.npy",
+   "grid": "100 m",
+   "shape": [
+    560,
+    1050
+   ],
+   "unit": "places (a rank, not visits)",
+   "what": "OpenStreetMap's attractions, museums, galleries, zoos, aquariums, theme parks and viewpoints, counted by cell. No source measures how many people each draws: this is a count of such places, a rank, and says nothing about how many go",
+   "standing": "observed",
+   "sources": [
+    "osm"
+   ],
+   "year": 2026,
+   "licence": "",
+   "total": 1428.0
+  },
+  "visitor_places_notable": {
+   "file": "visitor_places_notable.npy",
+   "grid": "100 m",
+   "shape": [
+    560,
+    1050
+   ],
+   "unit": "places (a rank, not visits)",
+   "what": "The same, only those OpenStreetMap links to Wikipedia or Wikidata: a cruder rank of how widely known a place is",
+   "standing": "observed",
+   "sources": [
+    "osm"
+   ],
+   "year": 2026,
+   "licence": "",
+   "total": 91.0
+  },
+  "visits": {
+   "file": "visits.npy",
+   "grid": "100 m",
+   "shape": [
+    560,
+    1050
+   ],
+   "unit": "visits a year",
+   "what": "Onsite visits a year (2024-25) to the State's cultural institutions that have one site, at that site (OpenStreetMap's place for it): the Australian Museum, the Art Gallery, the State Library and the Opera House (ticketed performances, tours and Badu Gili, not the people on its forecourt). Museums of History and the Powerhouse have several sites each and are left out (visits.json lists them)",
+   "standing": "observed",
+   "sources": [
+    "nsw_visits",
+    "osm"
+   ],
+   "year": 2025,
+   "licence": "CC BY; attribute NSW Government",
+   "total": 6515709.0,
+   "check": {
+    "published": 7604490.0,
+    "what": "every institution in the table, 2024-25",
+    "difference": "-14.32%",
+    "note": "the placed ones against all six"
+   }
+  },
+  "riderlog_total": {
+   "file": "riderlog_total.npy",
+   "grid": "500 m",
+   "shape": [
+    112,
+    210
+   ],
+   "unit": "rides",
+   "what": "Distinct RiderLog rides with a point in each 500 m cell, 2010 to 2013. Empty (NaN) where fewer than five rides, and a part also where it alone would give away a small one by subtraction. A prior for which streets riders choose, from volunteers with a phone app a decade ago: not a count of riders today.",
+   "standing": "observed",
+   "sources": [
+    "riderlog_sydney"
+   ],
+   "year": "2010-2013",
+   "licence": "CC BY (UNSW catalogue); cite Leao and Pettit (2017), City Futures Research Centre",
+   "total": 292061.0,
+   "riderlog": {
+    "files": [
+     {
+      "file": "riderlog_sydney_2010to2013.zip",
+      "points": 454819,
+      "rides": 14313,
+      "ridesInBox": 13585,
+      "years": [
+       2010,
+       2011,
+       2012,
+       2013
+      ],
+      "capped": false,
+      "purposes": {
+       "Recreation": 4133,
+       "Transport": 10180
+      }
+     }
+    ],
+    "cell": 500,
+    "cellsPublished": 3650,
+    "cellsWithAnyRide": 6434,
+    "rideCellsSuppressed": 5073,
+    "bands": {
+     "night": [
+      0,
+      6
+     ],
+     "morning": [
+      6,
+      10
+     ],
+     "middle": [
+      10,
+      15
+     ],
+     "afternoon": [
+      15,
+      19
+     ],
+     "evening": [
+      19,
+      24
+     ]
+    },
+    "purposesOther": 0
+   },
+   "check": {
+    "published": 14313,
+    "what": "distinct rides in the files (the record names 14,313 for Sydney)",
+    "note": "13585 of them touch the box"
+   }
+  },
+  "riderlog_purpose_transport": {
+   "file": "riderlog_purpose_transport.npy",
+   "grid": "500 m",
+   "shape": [
+    112,
+    210
+   ],
+   "unit": "rides",
+   "what": "The same, rides their riders called Transport. Empty (NaN) where fewer than five rides, and a part also where it alone would give away a small one by subtraction. A prior for which streets riders choose, from volunteers with a phone app a decade ago: not a count of riders today.",
+   "standing": "observed",
+   "sources": [
+    "riderlog_sydney"
+   ],
+   "year": "2010-2013",
+   "licence": "CC BY (UNSW catalogue); cite Leao and Pettit (2017), City Futures Research Centre",
+   "total": 181327.0
+  },
+  "riderlog_purpose_recreation": {
+   "file": "riderlog_purpose_recreation.npy",
+   "grid": "500 m",
+   "shape": [
+    112,
+    210
+   ],
+   "unit": "rides",
+   "what": "The same, rides their riders called Recreation. Empty (NaN) where fewer than five rides, and a part also where it alone would give away a small one by subtraction. A prior for which streets riders choose, from volunteers with a phone app a decade ago: not a count of riders today.",
+   "standing": "observed",
+   "sources": [
+    "riderlog_sydney"
+   ],
+   "year": "2010-2013",
+   "licence": "CC BY (UNSW catalogue); cite Leao and Pettit (2017), City Futures Research Centre",
+   "total": 71677.0
+  },
+  "riderlog_hours_night": {
+   "file": "riderlog_hours_night.npy",
+   "grid": "500 m",
+   "shape": [
+    112,
+    210
+   ],
+   "unit": "rides",
+   "what": "The same, rides that started between 0:00 and 6:00. Empty (NaN) where fewer than five rides, and a part also where it alone would give away a small one by subtraction. A prior for which streets riders choose, from volunteers with a phone app a decade ago: not a count of riders today.",
+   "standing": "observed",
+   "sources": [
+    "riderlog_sydney"
+   ],
+   "year": "2010-2013",
+   "licence": "CC BY (UNSW catalogue); cite Leao and Pettit (2017), City Futures Research Centre",
+   "total": 15575.0
+  },
+  "riderlog_hours_morning": {
+   "file": "riderlog_hours_morning.npy",
+   "grid": "500 m",
+   "shape": [
+    112,
+    210
+   ],
+   "unit": "rides",
+   "what": "The same, rides that started between 6:00 and 10:00. Empty (NaN) where fewer than five rides, and a part also where it alone would give away a small one by subtraction. A prior for which streets riders choose, from volunteers with a phone app a decade ago: not a count of riders today.",
+   "standing": "observed",
+   "sources": [
+    "riderlog_sydney"
+   ],
+   "year": "2010-2013",
+   "licence": "CC BY (UNSW catalogue); cite Leao and Pettit (2017), City Futures Research Centre",
+   "total": 129257.0
+  },
+  "riderlog_hours_middle": {
+   "file": "riderlog_hours_middle.npy",
+   "grid": "500 m",
+   "shape": [
+    112,
+    210
+   ],
+   "unit": "rides",
+   "what": "The same, rides that started between 10:00 and 15:00. Empty (NaN) where fewer than five rides, and a part also where it alone would give away a small one by subtraction. A prior for which streets riders choose, from volunteers with a phone app a decade ago: not a count of riders today.",
+   "standing": "observed",
+   "sources": [
+    "riderlog_sydney"
+   ],
+   "year": "2010-2013",
+   "licence": "CC BY (UNSW catalogue); cite Leao and Pettit (2017), City Futures Research Centre",
+   "total": 30204.0
+  },
+  "riderlog_hours_afternoon": {
+   "file": "riderlog_hours_afternoon.npy",
+   "grid": "500 m",
+   "shape": [
+    112,
+    210
+   ],
+   "unit": "rides",
+   "what": "The same, rides that started between 15:00 and 19:00. Empty (NaN) where fewer than five rides, and a part also where it alone would give away a small one by subtraction. A prior for which streets riders choose, from volunteers with a phone app a decade ago: not a count of riders today.",
+   "standing": "observed",
+   "sources": [
+    "riderlog_sydney"
+   ],
+   "year": "2010-2013",
+   "licence": "CC BY (UNSW catalogue); cite Leao and Pettit (2017), City Futures Research Centre",
+   "total": 87076.0
+  },
+  "riderlog_hours_evening": {
+   "file": "riderlog_hours_evening.npy",
+   "grid": "500 m",
+   "shape": [
+    112,
+    210
+   ],
+   "unit": "rides",
+   "what": "The same, rides that started between 19:00 and 24:00. Empty (NaN) where fewer than five rides, and a part also where it alone would give away a small one by subtraction. A prior for which streets riders choose, from volunteers with a phone app a decade ago: not a count of riders today.",
+   "standing": "observed",
+   "sources": [
+    "riderlog_sydney"
+   ],
+   "year": "2010-2013",
+   "licence": "CC BY (UNSW catalogue); cite Leao and Pettit (2017), City Futures Research Centre",
+   "total": 10522.0
+  }
+ },
+ "sources": {
+  "fes": {
+   "url": "https://services1.arcgis.com/cNVyNtjGVZybOQWZ/arcgis/rest/services/FES2022_Block_Data/FeatureServer/0/query?where=1%3D1&outFields=*&outSR=4326&f=geojson",
+   "file": "cos_fes2022_blocks.geojson",
+   "registry": "cos-floor-space-employment-2022",
+   "licence": "CC BY 4.0 (City of Sydney hub); attribute City of Sydney",
+   "what": "Floor Space and Employment Survey 2022, jobs by block"
+  },
+  "gcp2016_nsw": {
+   "url": "https://www.abs.gov.au/census/find-census-data/datapacks/download/2016_GCP_SA2_for_NSW_short-header.zip",
+   "file": "2016_GCP_SA2_NSW.zip",
+   "registry": "abs-census-travel-to-work-api",
+   "licence": "CC BY 4.0 (ABS copyright page); attribute Australian Bureau of Statistics",
+   "what": "General Community Profile 2016, NSW, by usual-residence SA2"
+  },
+  "gcp2021_nsw": {
+   "url": "https://www.abs.gov.au/census/find-census-data/datapacks/download/2021_GCP_SA1_for_NSW_short-header.zip",
+   "file": "2021_GCP_SA1_NSW.zip",
+   "registry": "abs-census-2021-datapack-gcp-sa1",
+   "licence": "CC BY 4.0 (ABS copyright page); attribute Australian Bureau of Statistics",
+   "what": "General Community Profile 2021, NSW, by SA1 (101 MB)"
+  },
+  "hts_lga": {
+   "url": "https://opendata.transport.nsw.gov.au/data/dataset/c0f9a300-38e5-4086-90fb-c7a1f0b0fe31/resource/8b0a7e54-9dea-43c3-9804-5e2917bf4f1f/download/data-by-lga-2020_21-to-2024_25.xlsx",
+   "file": "hts_lga.xlsx",
+   "registry": "tfnsw-household-travel-survey",
+   "licence": "CC BY; attribute Transport for NSW",
+   "what": "Household Travel Survey, trips by mode and journeys by purpose, by council area of home"
+  },
+  "hts_region": {
+   "url": "https://opendata.transport.nsw.gov.au/data/dataset/c0f9a300-38e5-4086-90fb-c7a1f0b0fe31/resource/116c8de1-e840-49f1-96de-60ec94b1fecb/download/data-by-region-2020_21-to-2024_25.xlsx",
+   "file": "hts_region.xlsx",
+   "registry": "tfnsw-household-travel-survey",
+   "licence": "CC BY; attribute Transport for NSW",
+   "what": "Household Travel Survey by region (Sydney GCCSA)"
+  },
+  "hts_sa3": {
+   "url": "https://opendata.transport.nsw.gov.au/data/dataset/c0f9a300-38e5-4086-90fb-c7a1f0b0fe31/resource/e95e31d5-64ed-44f1-b845-250498849758/download/data-by-sa3-2020_21-to-2024_25.xlsx",
+   "file": "hts_sa3.xlsx",
+   "registry": "tfnsw-household-travel-survey",
+   "licence": "CC BY; attribute Transport for NSW",
+   "what": "Household Travel Survey by SA3 of home"
+  },
+  "lga_shp": {
+   "url": "https://www.abs.gov.au/statistics/standards/australian-statistical-geography-standard-asgs-edition-3/jul2021-jun2026/access-and-downloads/digital-boundary-files/LGA_2021_AUST_GDA2020_SHP.zip",
+   "file": "LGA_2021_AUST_GDA2020_SHP.zip",
+   "registry": "abs-asgs-2021-boundaries",
+   "licence": "CC BY 4.0 (ABS copyright page); attribute Australian Bureau of Statistics",
+   "what": "local government area boundaries, 2021, GDA2020"
+  },
+  "mb_counts": {
+   "url": "https://www.abs.gov.au/census/guide-census-data/mesh-block-counts/2021/Mesh%20Block%20Counts%2C%202021.xlsx",
+   "file": "mb_counts_2021.xlsx",
+   "registry": "abs-mesh-block-counts-2021",
+   "licence": "CC BY 4.0 (ABS copyright page); attribute Australian Bureau of Statistics",
+   "what": "persons and dwellings counted in each mesh block, Census night 10 August 2021"
+  },
+  "mb_shp": {
+   "url": "https://www.abs.gov.au/statistics/standards/australian-statistical-geography-standard-asgs-edition-3/jul2021-jun2026/access-and-downloads/digital-boundary-files/MB_2021_AUST_SHP_GDA2020.zip",
+   "file": "MB_2021_AUST_SHP_GDA2020.zip",
+   "registry": "abs-asgs-2021-boundaries",
+   "licence": "CC BY 4.0 (ABS copyright page); attribute Australian Bureau of Statistics",
+   "what": "mesh block boundaries, ASGS Edition 3 (2021), GDA2020"
+  },
+  "npws_tracks": {
+   "url": "https://datasets.seed.nsw.gov.au/dataset/d814e21d-56d0-4ee6-a594-afb57d142de9/resource/162c4a2c-5e73-42b9-bc10-6555ab8b30c2/download/infrastructure_npws_tracksection.zip",
+   "file": "npws_tracksection.zip",
+   "registry": "npws-track-sections",
+   "licence": "CC BY; attribute NSW Department of Climate Change, Energy, the Environment and Water",
+   "what": "NPWS walking track sections with their class"
+  },
+  "nsw_schools": {
+   "url": "https://data.nsw.gov.au/data/dataset/78c10ea3-8d04-4c9c-b255-bbf8547e37e7/resource/3e6d5f6a-055c-440d-a690-fc0537c31095/download/master_dataset.csv",
+   "file": "nsw_schools_master.csv",
+   "registry": "nsw-public-schools-master",
+   "licence": "CC BY 4.0 except ACARA items (ICSEA), which are not read; attribute NSW Department of Education",
+   "what": "NSW government schools with their latest enrolment (full-time equivalent)"
+  },
+  "nsw_terms_2026": {
+   "url": "https://education.nsw.gov.au/content/dam/main-education/schooling/calendars/2026/2026Calendar_v2.ics",
+   "file": "nsw_terms/2026Calendar_v2.ics",
+   "registry": "nsw-public-schools-master",
+   "licence": "CC BY 4.0 (education.nsw.gov.au/about-us/copyright); attribute NSW Department of Education",
+   "what": "NSW school calendar 2026 (terms, eastern and western divisions)"
+  },
+  "nsw_terms_2027": {
+   "url": "https://education.nsw.gov.au/content/dam/main-education/schooling/calendars/2027/2027_Calendar.ics",
+   "file": "nsw_terms/2027_Calendar.ics",
+   "registry": "nsw-public-schools-master",
+   "licence": "CC BY 4.0 (education.nsw.gov.au/about-us/copyright); attribute NSW Department of Education",
+   "what": "NSW school calendar 2027"
+  },
+  "nsw_visits": {
+   "url": "https://data.nsw.gov.au/data/dataset/59ca6acc-8b14-4e53-a7d1-a82af31af27f/resource/116834cb-9c89-4925-9c43-fb50def37f5d/download/annual-visitation-dciths-cultural-institutions.xlsx",
+   "file": "nsw_cultural_visitation.xlsx",
+   "registry": "nsw-cultural-institutions-visitation",
+   "licence": "CC BY; attribute NSW Government",
+   "what": "annual visits to the State's cultural institutions"
+  },
+  "riderlog_sydney": {
+   "url": "https://citydata.ada.unsw.edu.au/downloads/shapefiles/greatersydney_nsw_riderlog_2010to2013.zip",
+   "file": "riderlog_sydney_2010to2013.zip",
+   "registry": "riderlog-sydney-2010-2013",
+   "licence": "CC BY (UNSW catalogue); cite Leao and Pettit (2017), City Futures Research Centre",
+   "what": "RiderLog rides in Greater Sydney, 2010 to 2013"
+  },
+  "sa2_2016_shp": {
+   "url": "https://www.abs.gov.au/AUSSTATS/subscriber.nsf/log?openagent&1270055001_sa2_2016_aust_shape.zip&1270.0.55.001&Data%20Cubes&A09309ACB3FA50B8CA257FED0013D420&0&July%202016&12.07.2016&Latest",
+   "file": "SA2_2016_AUST_SHP.zip",
+   "registry": "abs-asgs-2021-boundaries",
+   "licence": "CC BY 4.0 (ABS copyright page); attribute Australian Bureau of Statistics",
+   "what": "SA2 boundaries, ASGS 2016, GDA94: the areas the 2016 counts are given for"
+  },
+  "vic_school_enrolments": {
+   "url": "https://content.vic.gov.au/DE-All-Schools-Enrolments-2026",
+   "file": "vic_school_enrolments_2026.csv",
+   "registry": "vic-school-locations-enrolments",
+   "licence": "CC BY 4.0; attribute Victorian Department of Education",
+   "what": "every Victorian school's enrolment, February census 2026"
+  },
+  "wpp2016_nsw": {
+   "url": "https://www.abs.gov.au/census/find-census-data/datapacks/download/2016_WPP_SA2_for_NSW_short-header.zip",
+   "file": "2016_WPP_SA2_NSW.zip",
+   "registry": "abs-census-2021-wpp-pow-sa2",
+   "licence": "CC BY 4.0 (ABS copyright page); attribute Australian Bureau of Statistics",
+   "what": "Working Population Profile 2016, NSW, by place-of-work SA2"
+  },
+  "wpp2021_nsw": {
+   "url": "https://www.abs.gov.au/census/find-census-data/datapacks/download/2021_WPP_SA2_for_NSW_short-header.zip",
+   "file": "2021_WPP_SA2_NSW.zip",
+   "registry": "abs-census-2021-wpp-pow-sa2",
+   "licence": "CC BY 4.0 (ABS copyright page); attribute Australian Bureau of Statistics",
+   "what": "Working Population Profile 2021, NSW, by place-of-work SA2"
+  },
+  "overture": {
+   "url": "s3://overturemaps-us-west-2/release/2026-11-18.0/theme=places/type=place/",
+   "file": "overture_places_sydney_2026-11-18.0.parquet",
+   "registry": "overture-places",
+   "licence": "per row: CDLA-Permissive-2.0 (Meta, Microsoft), Apache-2.0 (Foursquare: keep its notice), CC0 (AllThePlaces)",
+   "what": "Overture Maps places in the box, read over S3 with DuckDB, no key"
+  },
+  "overture_buildings": {
+   "file": ".geo/sydney/overture/building.parquet",
+   "registry": "overture-buildings",
+   "licence": "ODbL 1.0 (OpenStreetMap) and CDLA-Permissive-2.0",
+   "what": "the bake's Overture buildings, for floor area"
+  },
+  "osm": {
+   "file": ".geo/sydney/osm/city.osm.pbf",
+   "bytes": 80946591,
+   "modified": "2026-12-04",
+   "registry": "osm-active-travel-features",
+   "licence": "ODbL 1.0; attribute OpenStreetMap contributors (arrays made from it are a derived database under the same licence)",
+   "what": "the bake's OpenStreetMap extract of the city"
+  }
+ }
+}
