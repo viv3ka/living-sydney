@@ -1,6 +1,6 @@
 import type * as THREE from 'three';
 import type { U as EnvU } from './env.ts';
-import { pointGeometry, riderGeometry, walkerGeometry } from './figures.ts';
+import { quadGeometry, riderGeometry, walkerGeometry } from './figures.ts';
 import { FIG_F, FIG_V, FLOW_F, FLOW_V, MARK_F, MARK_V, SHADOW_F, SHADOW_V } from './people-gl.ts';
 import { GROUP, GROUPS, ROW, bell, describeLink, decodeField, defaultRhythms, density, flowNow, multiplier, fieldAt, plan, rhythmOf, sunHour, writeDensity, type DayKind, type Moment, type Piece, type Plan, type Stream } from './people-plan.ts';
 import { readPTile, type PTile } from '../../../shared/movement/ptile.ts';
@@ -12,7 +12,7 @@ import PARAMETERS from '../../../shared/movement/parameters.json';
  *  time. Imported, they would be shared between the page's own bundle and this module's, and the bundler would split the page
  *  into more files for every city, people or none; handed over, they leave the page's bundle exactly as it was. */
 /** the parts of three.js this module uses, all of which the page already bundles */
-export type Kit = Pick<typeof import('three'), 'BufferGeometry' | 'BufferAttribute' | 'Float32BufferAttribute' | 'InstancedBufferGeometry' | 'InstancedBufferAttribute' | 'ShaderMaterial' | 'Mesh' | 'Points' | 'Group' | 'Vector2' | 'Vector3' | 'Vector4' | 'Color' | 'Sphere' | 'DynamicDrawUsage' | 'DataTexture'>;
+export type Kit = Pick<typeof import('three'), 'BufferGeometry' | 'BufferAttribute' | 'Float32BufferAttribute' | 'InstancedBufferGeometry' | 'InstancedBufferAttribute' | 'ShaderMaterial' | 'Mesh' | 'Group' | 'Vector2' | 'Vector3' | 'Vector4' | 'Color' | 'Sphere' | 'DynamicDrawUsage' | 'DataTexture'>;
 /** three.js's blending constants for a multiplying pass, as numbers, since the page bundles none of them (tests/people.test.ts
  *  holds them equal to three's) */
 export const GL = { CustomBlending: 5, AddEquation: 100, ZeroFactor: 200, DstColorFactor: 208, RGBAFormat: 1023, FloatType: 1015 } as const;
@@ -53,15 +53,15 @@ function makeMats() {
   };
 }
 export let PU!: ReturnType<typeof makeUniforms>;
-let M!: ReturnType<typeof makeMats>, POINT!: THREE.BufferGeometry;
+let M!: ReturnType<typeof makeMats>, QUAD!: THREE.BufferGeometry;
 /** Hands the module what it takes from the page (Deps); once, before the first People. */
-export function init(d: Deps) { if (T) return; D = d; T = d.T; U = d.U; PU = makeUniforms(); M = makeMats(); POINT = pointGeometry(T); }
+export function init(d: Deps) { if (T) return; D = d; T = d.T; U = d.U; PU = makeUniforms(); M = makeMats(); QUAD = quadGeometry(T); }
 
 
 const texture = (a: Float32Array) => { const t = new T.DataTexture(a, ROW, a.length / 4 / ROW, GL.RGBAFormat as THREE.PixelFormat, GL.FloatType as THREE.TextureDataType); t.needsUpdate = true; return t; };
 /** The data a mesh of people reads, bound to the shared uniforms just before it draws. */
 interface Bound { data: THREE.DataTexture; dyn: THREE.DataTexture; off: [number, number] }
-function bind(mesh: THREE.Object3D, b: Bound) {
+function bind(mesh: THREE.Mesh, b: Bound) {
   mesh.onBeforeRender = (_r, _s, _c, _g, mat) => { PU.uData.value = b.data; PU.uDyn.value = b.dyn; PU.uOff.value.set(b.off[0], b.off[1]); (mat as THREE.ShaderMaterial).uniformsNeedUpdate = true; };
 }
 function instanced(base: THREE.BufferGeometry, slot: THREE.InstancedBufferAttribute, r = 760): THREE.InstancedBufferGeometry {
@@ -70,7 +70,7 @@ function instanced(base: THREE.BufferGeometry, slot: THREE.InstancedBufferAttrib
   g.setAttribute('slot', slot); g.instanceCount = slot.count; g.boundingSphere = new T.Sphere(new T.Vector3(0, 40, 0), r); return g;
 }
 
-interface Layer { m: number; mark: THREE.Points; shadow?: THREE.Points }
+interface Layer { m: number; mark: THREE.Mesh; shadow?: THREE.Mesh }
 interface Tile extends Bound {
   key: string; tile: PTile; cx: number; cz: number; plan: Plan; layers: Layer[]; bytes: number;
   /** this frame: wanted, in view, the eye's distance to its nearest point */ seen: number; vis: boolean; near: number;
@@ -192,13 +192,13 @@ export class People {
   add(key: string, tx: number, ty: number, s: Record<string, unknown>): number {
     const tile = readPTile(s, tx, ty), [cx, cz] = tile.origin, p = plan({ tile, P: this.P, D: this.D, movement: this.movement, strides: STRIDES });
     const t: Tile = { key, tile, cx, cz, plan: p, data: texture(p.data), dyn: texture(p.dyn), off: p.off, layers: [], bytes: (p.data.length + p.dyn.length) * 4, seen: -1, vis: false, near: Infinity };
-    const points = (slot: THREE.InstancedBufferAttribute, mat: THREE.ShaderMaterial, order: number) => {
-      const o = new T.Points(instanced(POINT, slot), mat); o.position.set(cx, 0, cz); o.renderOrder = order; o.visible = false; o.matrixAutoUpdate = false; o.updateMatrix(); bind(o, t); this.group.add(o); o.updateMatrixWorld(true); return o;
+    const mesh = (slot: THREE.InstancedBufferAttribute, mat: THREE.ShaderMaterial, order: number) => {
+      const o = new T.Mesh(instanced(QUAD, slot), mat); o.position.set(cx, 0, cz); o.renderOrder = order; o.visible = false; o.matrixAutoUpdate = false; o.updateMatrix(); bind(o, t); this.group.add(o); o.updateMatrixWorld(true); return o;
     };
     if (p.n) for (const m of STRIDES) {
       const slots = p.slots[m]; if (!slots?.length) continue;
-      const slot = new T.InstancedBufferAttribute(slots, 1), L: Layer = { m, mark: points(slot, M.mark[m], 8) };
-      if (m === 1) L.shadow = points(slot, M.shadow, 3);
+      const slot = new T.InstancedBufferAttribute(slots, 1), L: Layer = { m, mark: mesh(slot, M.mark[m], 8) };
+      if (m === 1) L.shadow = mesh(slot, M.shadow, 3);
       t.layers.push(L); t.bytes += slots.length * 4;
     }
     this.tiles.set(key, t); this.writeTile(t, this.moment()); return t.bytes;

@@ -55,13 +55,10 @@ vec3 helmet(float h){ return h<.3?vec3(.03):h<.55?vec3(.65):h<.7?vec3(.45,.06,.0
 `;
 
 /** A mark: a card a person tall facing the eye, banded head, top and legs (or helmet, rider and bicycle), never smaller than
- *  uLv.z pixels; when it would be, it is drawn that size and as much fainter, so the street keeps the ink its people give it.
- *  Drawn as one point, not a quad: the vertex shader does the lattice's work once a place, not four times, and gives the square
- *  on the screen that holds the card; the fragment shader keeps the card's own pixels. */
+ *  uLv.z pixels; when it would be, it is drawn that size and as much fainter, so the street keeps the ink its people give it. */
 export const MARK_V = /* glsl */ `${LATTICE}
-uniform vec2 uRes; varying vec4 vSq; varying vec3 vWp, vU, vC0, vC1, vC2, vRt, vTc; varying float vAl, vLamp, vKind, vPh, vFront, vHd, vWd;
+varying vec2 vUv; varying vec3 vW, vC0, vC1, vC2, vRt, vTc; varying float vAl, vLamp, vKind, vPh, vFront;
 void main(){
-  gl_PointSize=1.;
   lattice(float(STRIDE));
   if(fOff){ gl_Position=vec4(0.,0.,2.,1.); return; }
   vec3 wp=(modelMatrix*vec4(fP,1.)).xyz; float d=distance(wp,cameraPosition), px=d*uPx, ph=fH/px, m=max(level(ph),float(STRIDE));
@@ -79,24 +76,13 @@ void main(){
   if(fKind>1.5){ vC0=cloth(fract(h1*3.7)); vC1=vec3(.03,.032,.036); vC2=fVar>.5?hair(h2,sk):helmet(h2); }
   else { vC0=cloth(h1); vC1=legs(h2,sk); vC2=mix(sk,hair(fract(h2*5.3),sk),.6); }
   vLamp=fLamp; vKind=fKind; vPh=Hd/px; vFront=dot(fD,vTc);
-  ${'' /* the card's foot and head on the screen, in pixels from its middle, its way up there and its half width; the point is
-        the square that holds it */}
-  mat4 pv=projectionMatrix*viewMatrix; vec4 c0=pv*vec4(wp,1.), c1=pv*vec4(wp+vec3(0.,Hd,0.),1.), cm=pv*vec4(wp+vec3(0.,Hd*.5,0.),1.);
-  if(c0.w<.1||c1.w<.1){ gl_Position=vec4(0.,0.,2.,1.); return; }
-  vec2 hr=.5*uRes, mid=cm.xy/cm.w*hr, b=c0.xy/c0.w*hr-mid, t=c1.xy/c1.w*hr-mid, ax=t-b; float len=max(length(ax),1e-3), hw=.5*Wd/px;
-  vec2 u=ax/len, r=vec2(u.y,-u.x)*hw, e=max(max(abs(b+r),abs(b-r)),max(abs(t+r),abs(t-r))); float S=2.*max(e.x,e.y)+3.;
-  vSq=vec4(b,S,len); vU=vec3(u,hw); vWp=wp; vHd=Hd; vWd=Wd; gl_PointSize=S; gl_Position=cm;
+  vec3 p=wp+vRt*position.x*Wd*.5+vec3(0.,position.y*Hd,0.);
+  vUv=position.xy; vW=p; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
 }`;
 export const MARK_F = /* glsl */ `
-uniform float uA2C; varying vec4 vSq; varying vec3 vWp, vU, vC0, vC1, vC2, vRt, vTc; varying float vAl, vLamp, vKind, vPh, vFront, vHd, vWd;
+uniform float uA2C; varying vec2 vUv; varying vec3 vW, vC0, vC1, vC2, vRt, vTc; varying float vAl, vLamp, vKind, vPh, vFront;
 void main(){
-  ${'' /* where this pixel is on the card: x across from -1 to 1, y up from its foot, 0, to its head, 1 */}
-  vec2 o=(gl_PointCoord-.5)*vSq.z; o.y=-o.y; o-=vSq.xy;
-  ${'' /* and how much of the pixel the card covers, its edges smoothed over a pixel as a quad's would be */}
-  vec2 vUv=vec2(dot(o,vec2(vU.y,-vU.x))/vU.z,dot(o,vU.xy)/vSq.w);
-  float cov=clamp(min(min((1.-abs(vUv.x))*vU.z,vUv.y*vSq.w),(1.-vUv.y)*vSq.w)+.5,0.,1.); if(cov<.01) discard;
-  vUv=clamp(vUv,vec2(-1.,0.),vec2(1.)); vec3 vW=vWp+vRt*vUv.x*vWd*.5+vec3(0.,vUv.y*vHd,0.);
-  float y=vUv.y, x=abs(vUv.x), al=vAl*cov; bool rider=vKind>1.5;
+  float y=vUv.y, x=abs(vUv.x), al=vAl; bool rider=vKind>1.5;
   ${'' /* a person's outline, once the mark is big enough for one to show: the head narrower than the shoulders */}
   if(vPh>7.&&((y>.86&&x>.5)||(!rider&&y<.47&&x>.8))) discard;
   float dz=fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
@@ -173,46 +159,26 @@ void main(){
   gl_FragColor=vec4(fog(c,vW,cameraPosition),1.);
 }`;
 
-/** A shadow on the ground from each person standing up close, drawn by multiplying what is under it: thin across the sun for
- *  one on foot, a bicycle's length along their way for a rider, long when the sun is low. None where the ground is already in
- *  a building's or a cloud's shade, none for a mark that stands for several. Like a mark, one point a place: the vertex shader
- *  puts the shadow's frame on the screen (its root, its breadth and its length, in pixels), the fragment shader keeps the
- *  pixels that fall inside it and finds where on the ground each one is. */
+/** A shadow on the ground from each person standing up close, a quad drawn by multiplying what is under it: thin across the sun
+ *  for one on foot, a bicycle's length along their way for a rider, long when the sun is low. None where the ground is already
+ *  in a building's or a cloud's shade, none for a mark that stands for several. */
 export const SHADOW_V = /* glsl */ `${LATTICE}
-uniform vec2 uRes; varying vec4 vJ; varying vec3 vO, vB, vS; varying vec2 vQ; varying float vK, vSz;
+varying vec3 vW; varying float vK, vY;
 void main(){
-  gl_PointSize=1.;
   lattice(float(STRIDE));
   if(fOff){ gl_Position=vec4(0.,0.,2.,1.); return; }
   vec3 wp=(modelMatrix*vec4(fP,1.)).xyz; float d=distance(wp,cameraPosition), px=d*uPx, ph=fH/px;
   if(level(ph)>1.||float(STRIDE)>1.) fOff=true;
   if(fOff||uSunDir.y<.03||ph<1.2){ gl_Position=vec4(0.,0.,2.,1.); return; }
   vec2 s=-uSunDir.xz/max(uSunDir.y,.05)*fH; float sl=length(s); if(sl>30.) s*=30./sl;
-  vec3 b=fKind>1.5?fD*(fVar>.5?.45:.85):normalize(vec3(-s.y,0.,s.x)+1e-5)*.2, sv=vec3(s.x,0.,s.y), o=wp+vec3(0.,.06,0.);
-  vK=.55*fFade*smoothstep(1.2,3.,ph)*smoothstep(.03,.12,uSunDir.y)*(1.-smoothstep(uFocusDist*1.2,uFocusDist*3.,d));
-  ${'' /* a point has one depth, and polygon offset does not move it: its middle is taken towards the eye along its own line of
-        sight, which leaves it where it is on the screen, by enough to clear ground rising under a long shadow */}
-  vec3 pm=o+sv*.5; pm+=normalize(cameraPosition-pm)*(.5+.15*length(sv));
-  mat4 pv=projectionMatrix*viewMatrix; vec4 c0=pv*vec4(o,1.), cb=pv*vec4(o+b,1.), cs=pv*vec4(o+sv,1.), cm=pv*vec4(pm,1.);
-  if(vK<.004||c0.w<.1||cb.w<.1||cs.w<.1){ gl_Position=vec4(0.,0.,2.,1.); return; }
-  ${'' /* in pixels from the point's middle: the root, and the frame's two ways (across, and along to the shadow's tip) */}
-  vec2 hr=.5*uRes, m=cm.xy/cm.w*hr, r0=c0.xy/c0.w*hr-m, jb=cb.xy/cb.w*hr-m-r0, js=cs.xy/cs.w*hr-m-r0;
-  vec2 e=max(max(abs(r0+jb),abs(r0-jb)),max(abs(r0+js+.55*jb),abs(r0+js-.55*jb))); float S=2.*max(e.x,e.y)+3.;
-  vJ=vec4(jb,js); vQ=r0; vSz=S; vO=o; vB=b; vS=sv; gl_PointSize=S; gl_Position=cm;
+  vec3 b=fKind>1.5?fD*(fVar>.5?.45:.85):normalize(vec3(-s.y,0.,s.x)+1e-5)*.2;
+  vec3 p=wp+b*position.x*(1.-.45*position.y)+vec3(s.x,0.,s.y)*position.y; p.y+=.06;
+  vK=.55*fFade*smoothstep(1.2,3.,ph)*smoothstep(.03,.12,uSunDir.y)*(1.-smoothstep(uFocusDist*1.2,uFocusDist*3.,d)); vY=position.y;
+  vW=p; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
 }`;
 export const SHADOW_F = /* glsl */ `
-varying vec4 vJ; varying vec3 vO, vB, vS; varying vec2 vQ; varying float vK, vSz;
-void main(){
-  vec2 q=(gl_PointCoord-.5)*vSz; q.y=-q.y; q-=vQ;
-  float det=vJ.x*vJ.w-vJ.z*vJ.y; if(abs(det)<1e-6) discard;
-  float xb=(q.x*vJ.w-vJ.z*q.y)/det, y=(vJ.x*q.y-q.x*vJ.y)/det;
-  ${'' /* how much of the pixel the shadow covers: its half breadth here and its length in pixels, its edges smoothed over a
-        pixel, and a shadow narrower than a pixel as faint as it is narrow */}
-  float ls=max(length(vJ.zw),1e-3), hw=abs(det)/ls*(1.-.45*y), L=ls+length(vJ.xy)*.2;
-  float cov=clamp(min(min(hw+.5-abs(xb)/(1.-.45*clamp(y,0.,1.))*hw,2.*hw),min(y,1.-y)*L+.5),0.,1.); if(cov<.004) discard;
-  y=clamp(y,0.,1.); vec3 vW=vO+vB*clamp(xb,-1.,1.)+vS*y;
-  float k=cov*vK*(1.-.5*y)*shadowAt(vW,vec3(0.,1.,0.))*cloudShadow(vW); gl_FragColor=vec4(vec3(1.-k),1.);
-}`;
+varying vec3 vW; varying float vK, vY;
+void main(){ float k=vK*(1.-.5*vY)*shadowAt(vW,vec3(0.,1.,0.))*cloudShadow(vW); gl_FragColor=vec4(vec3(1.-k),1.); }`;
 
 /** The flow layer: each link a ribbon, at least 2.4 pixels wide, coloured by how many people pass it an hour now, on a log scale
  *  from one an hour to ten thousand. */
