@@ -653,6 +653,18 @@ def assign_view(c, kind: str) -> str:
                  try_cast(SEAT_CAPACITY as double) seats, try_cast(SEAT_CAPACITY as double) cap,
                  case when ROUTE_ID like 'IWLR%' then 'L1' when ROUTE_ID like 'NT_%' then 'NLR' else regexp_extract(ROUTE_ID, '_(L\\w+)$', 1) end line
                  from {src} where SERVICE_DATE in ({days}) and filename like '%' || strftime(try_cast(SERVICE_DATE as date) + 1, '%Y%m%d') || '.txt'"""
+    elif kind == 'ROAM':
+        lo, hi = band_sql('OCCUPANCY_RANGE')
+        # one row per train, station and card type: 'All card types' is the train's whole load. A joined trip (NEW_TRIP_NAME)
+        # runs through its segments in time order. NSW TrainLink's regional services, which Opal does not cover, are left out.
+        sel = f"""select left(SERVICE_DATE, 10) sday, NEW_TRIP_NAME trip,
+                 row_number() over (partition by left(SERVICE_DATE, 10), NEW_TRIP_NAME
+                                    order by coalesce(ACT_STN_ARRV_TIME, PLN_STN_ARRV_TIME), try_cast(NODE_SEQ_ORDER as int)) seq,
+                 ACT_STOP_STN stop, ACT_STOP_STN name, null::double lat, null::double lon,
+                 hour(try_cast(coalesce(ACT_STN_ARRV_TIME, PLN_STN_ARRV_TIME) as timestamp)) shr, {lo} lo, {hi} hi,
+                 try_cast(SEAT_CAPACITY as double) seats, try_cast(SEAT_CAPACITY as double) cap, REPORTING_LINE line
+                 from {src} where lower(CARD_TYPE) = 'all card types' and left(SERVICE_DATE, 10) in ({days})
+                   and not regexp_matches(coalesce(REPORTING_LINE, ''), 'NSW TrainLink|Southern NSW|Western NSW|North Coast NSW|North West NSW')"""
     else:
         raise ValueError(kind)
     c.sql(f'create or replace temp view {kind.lower()}_raw as {sel}')
@@ -672,6 +684,46 @@ def assign_view(c, kind: str) -> str:
           case when n = 1 or k = n then 0 else hi2 end bhi
         from y""")
     return kind.lower()
+
+
+def assign_fullness(c, t: str) -> dict:
+    """Each line's usual load by kind of day and hour, as the shares of its arrivals at stops (the first stop of a trip left
+    out, where nobody is aboard yet) in three of the feed's categories as Transport for NSW defines them for buses, Metro and
+    the CBD, South East and Parramatta light rail: MANY_SEATS_AVAILABLE "50% or less than the seating capacity",
+    FEW_SEATS_AVAILABLE "equal to or less than the seating capacity", STANDING_ROOM_ONLY "greater than the seating capacity".
+    A band of twenty is taken as every whole number in it equally likely, and each arrival is judged against its own
+    vehicle's seats. Also the mean load against seats, for lines whose categories have no meaning in people.
+    {line: {'seats': median, 'reports': n, kind: {'n': [24], 'shares': [24 × [many, few, standing]], 'perSeat': [24]}}}"""
+    rows = c.sql(f"""select line, sday, shr, count(*) n,
+                       sum(least(1, greatest(0, (floor(seats / 2) - lo + 1) / (hi - lo + 1)))) many,
+                       sum(least(1, greatest(0, (seats - lo + 1) / (hi - lo + 1)))) seated,
+                       sum(m / seats) perseat, median(seats) seats
+                     from {t} where seats > 0 and not first and line is not null and line <> '' group by all""").fetchall()
+    kinds = {d.isoformat(): day_kind(d, SYD_HOLIDAYS) for d in SYD_WEEK}
+    out: dict = {}
+    for line, sday, h, n, many, seated, perseat, seats in rows:
+        x = out.setdefault(line, {'seats': [], 'reports': 0, **{k: {'n': [0] * 24, 'many': [0.0] * 24, 'seated': [0.0] * 24,
+                                                                       'perSeat': [0.0] * 24} for k in DAYS}})
+        k = x[kinds[str(sday)[:10]]]
+        k['n'][h] += n; k['many'][h] += many; k['seated'][h] += seated; k['perSeat'][h] += perseat
+        x['reports'] += n
+        x['seats'].append((seats, n))
+    for line, x in out.items():
+        ss = sorted(x['seats'])
+        half, acc = sum(n for _, n in ss) / 2, 0
+        for v, n in ss:
+            acc += n
+            if acc >= half:
+                x['seats'] = v
+                break
+        for kd in DAYS:
+            k = x[kd]
+            k['shares'] = [None if not k['n'][h] else [round(k['many'][h] / k['n'][h], 3),
+                                                       round((k['seated'][h] - k['many'][h]) / k['n'][h], 3),
+                                                       round(1 - k['seated'][h] / k['n'][h], 3)] for h in range(24)]
+            k['perSeat'] = [None if not k['n'][h] else round(k['perSeat'][h] / k['n'][h], 3) for h in range(24)]
+            del k['many'], k['seated']
+    return out
 
 
 def assign_reduce(kind: str, mode: str) -> dict:
@@ -699,7 +751,9 @@ def assign_reduce(kind: str, mode: str) -> dict:
     np.add.at(rise, (di, hi_), v[:, 2]); np.add.at(exch, (di, hi_), v[:, 3]); np.add.at(fall, (di, hi_), v[:, 1])
     on = np.array([[taps.get(d, [[0, 0]] * 24)[h][0] for h in range(24)] for d in days])
     off = np.array([[taps.get(d, [[0, 0]] * 24)[h][1] for h in range(24)] for d in days])
-    beta = np.where(exch > 0, np.clip((on - rise) / np.maximum(exch, 1e-9), 0, None), 0.0)
+    # β lies between 0 and 1: nobody can be exchanged who was not aboard on both sides of the stop. Where the rises alone pass
+    # the tap-ons, or the rises and every possible exchange fall short of them, the fit stops at its bound and says so.
+    beta = np.where(exch > 0, np.clip((on - rise) / np.maximum(exch, 1e-9), 0, 1), 0.0)
     b = beta[di, hi_]
     alight = v[:, 1] + b * v[:, 3]
     board = v[:, 2] + b * v[:, 3]
@@ -715,14 +769,19 @@ def assign_reduce(kind: str, mode: str) -> dict:
     for name in out:
         out[name] /= ndays[None, :, None]
     np.savez_compressed(os.path.join(work_dir('sydney'), f'{kind.lower()}.npz'), **out)
+    lines = assign_fullness(c, t)
     fit = {'days': days, 'beta': beta.round(3).tolist(), 'tapOn': on.tolist(), 'tapOff': off.tolist(),
            'board': (rise + beta * exch).round(0).tolist(), 'alight': (fall + beta * exch).round(0).tolist(),
            'fallOnly': fall.round(0).tolist(), 'riseOnly': rise.round(0).tolist()}
     dump_json(os.path.join(work_dir('sydney'), f'{kind.lower()}.json'),
-              {'stops': [{'tsn': s[0], 'name': s[1], 'lat': s[2], 'lon': s[3], 'visits': s[4]} for s in stops], 'fit': fit})
+              {'stops': [{'tsn': s[0], 'name': s[1], 'lat': s[2], 'lon': s[3], 'visits': s[4]} for s in stops], 'fit': fit,
+               'lines': lines})
+    fit['over'] = int(((rise > on) & (on > 0)).sum())    # day-hours where the rises alone pass the tap-ons
+    fit['short'] = int(((beta >= 1) & (rise + exch < on)).sum())   # day-hours where every exchange still falls short
     tot = lambda a: float(np.nansum(a))
     log(f'  {kind}: {n} stops; week boardings {tot(fit["board"]):.0f} against tap-ons {tot(on):.0f}; '
-        f'alightings {tot(fit["alight"]):.0f} against tap-offs {tot(off):.0f}; falls alone {tot(fall):.0f}')
+        f'alightings {tot(fit["alight"]):.0f} against tap-offs {tot(off):.0f}; falls alone {tot(fall):.0f}; '
+        f'{fit["over"]} day-hours over, {fit["short"]} short')
     return {'stops': stops, 'arrays': out, 'fit': fit}
 
 
