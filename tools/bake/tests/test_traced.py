@@ -90,6 +90,13 @@ class Fitted(unittest.TestCase):
         # the side street's centre line is painted from the through road's kerb out, with the broken edge line across the mouth
         s.assertEqual(sorted(pat for _, _, pat, _ in s.J.paint), [jn.SOLID, jn.GIVE_WAY])
 
+    def test_surfaces_elsewhere_are_left_as_they_were(s):
+        # half a square metre of some other junction, and one in two parts: neither is near, so neither is touched
+        small = Polygon([(80, 20), (80.5, 20), (80.5, 21), (80, 21)])
+        two = small.union(Polygon([(90, 20), (95, 20), (95, 25), (90, 25)]))
+        s.J.polys += [(small, 5), (two, 5)]; traced.apply(s.J, s.roads, [s.f])
+        s.assertTrue(any(g is small for g, _ in s.J.polys)); s.assertTrue(any(g is two for g, _ in s.J.polys)); s.assertEqual(len(s.J.polys), 3)
+
     def test_a_fit_far_from_any_junction_is_left_out(s):
         f = traced.read_fit({**FIT, 'node': [50, 0]}, lambda lon, lat: (lon, lat)); traced.apply(s.J, s.roads, [f])
         s.assertEqual(s.J.stats['traced'], 0); s.assertEqual(s.J.stats['fits with no junction'], 1)

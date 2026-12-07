@@ -190,8 +190,8 @@ def apply(J, roads, traces, skip=()):
         # what the bake made of this ground gives way
         polys = []
         for g, cl in J.polys:
-            if g.intersects(near): g = g.difference(near)
-            polys += [(q, cl) for q in shapely.get_parts(g) if q.geom_type == 'Polygon' and q.area > 1.0]
+            if not g.intersects(near): polys.append((g, cl)); continue      # every other surface in the city stays as it was
+            polys += [(q, cl) for q in shapely.get_parts(g.difference(near)) if q.geom_type == 'Polygon' and q.area > 1.0]
         J.polys = polys
         J.paint = [p for p in J.paint if not S.contains(Point((p[0][0] + p[0][-1]) / 2))]
         for k, r in enumerate(roads):
