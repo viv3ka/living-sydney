@@ -911,7 +911,7 @@ def syd_build():
     S = {
         'sample': ('tfnsw-station-entries-exits+tfnsw-opal-tap-on-off-samples+tfnsw-opal-tap-data',
                    f"Transport for NSW: entries and exits by month, {yr}, spread over the hours of each kind of day by the "
-                   f"station's Opal taps in a sample week (24 February to 1 March 2020, or a 2016 week where 2020 has none), "
+                   f"station's Opal taps in a sample week (24 February to 1 March 2020, or a 2016 week for a station missing from 2020's), "
                    f"corrected to the year by Opal Tap Data in the provider's regions: our spreading of the provider's count", 'CC BY'),
         'roam': ('tfnsw-station-entries-exits+tfnsw-opal-assignment-models+tfnsw-opal-tap-data',
                  f"Transport for NSW: entries and exits by month, {yr}, spread over the hours by the Rail Opal Assignment Model's "
@@ -931,10 +931,9 @@ def syd_build():
     S['mixed'] = ('tfnsw-station-entries-exits+tfnsw-opal-tap-on-off-samples+tfnsw-opal-assignment-models+tfnsw-opal-tap-data',
                   f"Transport for NSW: entries and exits (or a light rail stop's taps) by month, {yr}, spread over the hours of each "
                   f"kind of day by the station's Opal taps in a sample week where it has that day, else by the Rail or Light "
-                  f"Rail Opal Assignment Model's loads there, {wk}, else by the nearest station's: our spreading (the station's "
-                  f"'shape' says which)", 'CC BY')
+                  f"Rail Opal Assignment Model's loads there, {wk}, else by the nearest station's: our spreading", 'CC BY')
     six = {k: src(v[0], v[1], v[2], rail['year'][1][:7] if k in ('sample', 'roam', 'loam', 'mixed') else f'{SYD_WEEK[-1]:%Y-%m}') for k, v in S.items()}
-    svc = {k: src(S[k][0] + '+services', S[k][1].replace(': our spreading', '') + f"; over the services that called in the "
+    svc = {k: src(S[k][0] + '+services', re.sub(r': our spreading.*$', '', S[k][1]) + f"; over the services that called in the "
                   f"{'Rail' if k in ('sample', 'roam') else {'mixed': 'Rail or Light Rail', 'loam': 'Light Rail', 'foam': 'Ferry', 'boam': 'Bus'}[k]} Opal "
                   f"Assignment Model's week, {wk}: our spreading", S[k][2], f'{SYD_WEEK[-1]:%Y-%m}') for k in S}
 
@@ -1138,13 +1137,14 @@ def syd_fullness(b: dict, src: Sources) -> tuple[dict, dict]:
                   "Transport for NSW's realtime documents for buses (Bus Technical Document v4.4, 1.25.1.6), Sydney Metro (M1 guide "
                   "v1.1, 1.24) and the CBD and South East and Parramatta light rail (L2, L3, L4): MANY_SEATS_AVAILABLE is 50% of the "
                   "seats or fewer aboard, FEW_SEATS_AVAILABLE the seats or fewer, STANDING_ROOM_ONLY more than the seats; the other "
-                  f"four are not to be used. Seats: the median vehicle's in the Opal assignment files of {wk}", 'CC BY 4.0', '2026-11')
+                  f"four unused. Seats: the median vehicle's in the Opal assignment files of {wk}", 'CC BY 4.0', '2026-11')
     none = src('tfnsw-gtfsr-occupancy:none',
-               "No meaning in people: Sydney Trains' realtime document (v3.7) uses the categories without adopting their exact "
-               "meaning, and Sydney Ferries', the Manly Fast Ferry's and the Inner West light rail's (L1) give none", 'CC BY 4.0', '2026-11')
+               "Transport for NSW's realtime documents: Sydney Trains' (v3.7) uses the categories without adopting their exact "
+               "meaning, and Sydney Ferries', the Manly Fast Ferry's and the Inner West light rail's (L1) leave them undefined in "
+               "people", 'CC BY 4.0', '2026-11')
     lsrc = src('tfnsw-opal-assignment-models:fullness',
                f"Transport for NSW: the Bus, Rail and Light Rail Opal Assignment Models' loads on arrival at each stop, {wk}, in bands "
-               "of twenty, each against its own vehicle's seats in the categories as defined (every number in a band taken as "
+               "of twenty, each against that vehicle's seats in the categories as defined (every number in a band taken as "
                "equally likely; a trip's first stop left out): our reading of the provider's model", 'CC BY 4.0', '2026-11')
 
     def seats_of(lines: dict, keep) -> float:
@@ -1190,8 +1190,10 @@ def syd_fullness(b: dict, src: Sources) -> tuple[dict, dict]:
             a = round(min(1.0, max(0.0, v[0])), 2)
             b_ = round(min(max(0.0, v[1]), 1 - a), 2)
             return [0, a, b_, round(max(0.0, 1 - a - b_), 2), 0, 0, 0]
+        # beside each cell, the arrivals it rests on, summed over the week's days of that kind (they add to the reports)
         return {'line': line, 'mode': mode, **{k: [None if v is None else two(v) for v in x[k]['shares']] for k in DAYS},
-                'reports': int(x['reports']), 'src': lsrc}
+                'reports': int(x['reports']), 'src': lsrc,
+                'arrivals': {k: [None if v is None else int(n) for v, n in zip(x[k]['shares'], x[k]['n'])] for k in DAYS}}
 
     lines, unmatched = [], []
     for ln, x in sorted(A['boam']['lines'].items()):
@@ -1595,19 +1597,19 @@ def mel_build() -> dict:
     s_counts = src('tv-train-service-passenger-counts',
                    "Department of Transport and Planning: Train Service Passenger Counts, 2024-25, every train at every station, "
                    "from the department's model (surveys, myki, barrier and conductor counts) and binned to tens: the mean day of "
-                   "each kind (school holidays weekdays, public holidays Sundays); a service with no data source left out and its "
-                   "station's quarter-hour scaled by the calls it stands for", lic, '2025-06')
+                   "each kind (school holidays weekdays, public holidays Sundays); services listed without a data source left out, "
+                   "their station's quarter-hour scaled up by the calls they stand for", lic, '2025-06')
     s_calls = src('tv-train-service-passenger-counts:per-train',
                   "The same counts: alightings in the hour over the trains that called", lic, '2025-06')
     mo = f"{lv['months'][0]} to {lv['months'][1]}"
     s_tram = src('tv-monthly-average-patronage-day-type+ptv-gtfs-schedule:tram',
                  f"Department of Transport and Planning: mean daily tram boardings by kind of day, {mo}, spread over the stops by "
-                 f"each stop's tram services in the timetable of December 2026 (no boarding at a trip's last stop, no alighting at "
-                 f"its first): our spreading, not a count at any stop", lic, lv['months'][1])
+                 f"each stop's tram services in the timetable of December 2026 (boardings at every stop but a trip's last, alightings "
+                 f"at every stop but its first): our spreading", lic, lv['months'][1])
     s_bus = src('tv-monthly-average-patronage-day-type+ptv-gtfs-schedule:bus',
                 f"Department of Transport and Planning: mean daily metropolitan bus boardings by kind of day, {mo}, spread over the "
-                f"stops by each stop's bus services in the timetable of December 2026 (no boarding at a trip's last stop, no "
-                f"alighting at its first): our spreading, not a count at any stop", lic, lv['months'][1])
+                f"stops by each stop's bus services in the timetable of December 2026 (boardings at every stop but a trip's "
+                f"last, alightings at every stop but its first): our spreading", lic, lv['months'][1])
     s_tt = {k: src(f'ptv-gtfs-schedule:{k}', f"The timetable of December 2026: the {k} services that called in the hour, over which "
                    f"the spread alightings are divided: our spreading", lic, '2026-12') for k in ('tram', 'bus')}
 
@@ -1759,8 +1761,8 @@ def mel_checks(b: dict) -> dict:
 def mel_write():
     b = mel_build()
     src = b['src']
-    none = src('tv-gtfsr:none', "No meaning in people: Victoria's realtime feeds and their documentation define none of the "
-               "occupancy categories for any mode (read 7 December 2026)", 'CC BY 4.0', '2026-12')
+    none = src('tv-gtfsr:none', "Victoria's realtime feeds and their documentation (read 7 December 2026), which leave the "
+               "occupancy categories undefined in people for every mode", 'CC BY 4.0', '2026-12')
     fullness = {'categories': list(OCCUPANCY), 'people': {k: {'range': [None] * 7, 'src': none} for k in ('suburban', 'intercity', 'tram', 'bus')},
                 'lines': []}
     checks = mel_checks(b)
@@ -1770,7 +1772,7 @@ def mel_write():
     stations_file('melbourne', b['stations'], src.list, fullness, venues)
     notes = {
         'stations': "A station's alight and board are the department's modelled alightings and boardings, people changing trains included.",
-        'trams': "Tram and bus stops carry the month's mean day by mode spread by each stop's services: our spreading, not a count.",
+        'trams': "Tram and bus stops carry the month's mean day by mode spread by each stop's services: our spreading.",
         'quarterHours': f'.geo/melbourne/movement/stops-work/counts.npz keeps the train counts by quarter-hour (rows as counts.json).',
         'cut': f'stations.json carries every station and tram stop group, and the {MEL_BUS_KEEP} bus stop groups with the most people off on a mean weekday by the spreading; these arrays carry every stop.',
         'streetShare': "A station's streetShare is its year's gate entries over the counts' boardings: the share of people boarding who came in from the street, the rest changing trains.",
@@ -1899,8 +1901,8 @@ def mark_venues(city: str, stations: list[dict], src: 'Sources') -> list[dict]:
     box, areas = bounds(city), venue_osm(city)
     wd = load_json(os.path.join(dl_dir(city), 'wikidata-venues.json'))
     ents = wd['entities']
-    cap_src = src('wikidata:venues', "Wikidata: each ground's maximum capacity (P1083) where the item states one (the preferred "
-                  f"value, else the only one, else the latest dated), read {wd['read']}; null where it states none", 'CC0 1.0',
+    cap_src = src('wikidata:venues', "Wikidata: each ground's maximum capacity (P1083) as the item states it (the preferred "
+                  f"value, else the only one, else the latest dated), read {wd['read']}", 'CC0 1.0',
                   wd['read'][:7])
     place_src = src('osm:venues', "OpenStreetMap: each ground's mapped outline and its name, from the bake's extract", 'ODbL 1.0', ASOF)
     by_qid = defaultdict(list)

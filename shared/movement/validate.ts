@@ -144,6 +144,45 @@ export function validateStations(x: unknown, bounds?: Box): string[] {
   const srcs = c.arr('sources', x.sources) ? (x.sources as unknown[]) : [], st = c.arr('stations', x.stations) ? (x.stations as unknown[]) : [];
   srcs.forEach((s, i) => { const at = `sources[${i}]`; if (c.obj(at, s)) { c.str(at + '.id', s.id); c.str(at + '.name', s.name); c.licence(at + '.licence', s.licence); c.str(at + '.asof', s.asof); } });
   const profile = (at: string, p: unknown) => { if (!c.obj(at, p)) return; for (const d of DAYS) c.hours(`${at}.${d}`, p[d], 0, Infinity, true); c.index(at + '.src', p.src, srcs.length); c.oneOf(at + '.basis', p.basis, ['count', 'model', 'spread']); };
+  // the fields beside the contract's (the amendments from wave 1), each checked where it is given: a place inside the city
+  const place = (at: string, p: Record<string, unknown>) => { if (c.num(at + '.lat', p.lat, -90, 90) && c.num(at + '.lon', p.lon, -180, 180) && bounds) { const { lat, lon } = p as { lat: number; lon: number }; if (lat < bounds.south || lat > bounds.north || lon < bounds.west || lon > bounds.east) c.bad(at, `${lat}, ${lon} is outside the city's bounds`); } };
+  // the large grounds, before the stations that point at them
+  const grounds = x.venues !== undefined && c.arr('venues', x.venues) ? (x.venues as unknown[]) : [];
+  grounds.forEach((v, i) => {
+    const at = `venues[${i}]`; if (!c.obj(at, v)) return;
+    if (c.str(at + '.id', v.id) && !/^Q\d+$/.test(v.id)) c.bad(at + '.id', `${v.id} is not a Wikidata id`);
+    c.str(at + '.name', v.name); if (v.wikidataName !== undefined) c.str(at + '.wikidataName', v.wikidataName); c.str(at + '.kind', v.kind); place(at, v);
+    // a capacity is Wikidata's or null, never a guess, and a null has no source
+    if (v.capacity === null) { if (v.capacitySrc !== null) c.bad(at + '.capacitySrc', 'a source for a capacity that is null'); }
+    else if (c.int(at + '.capacity', v.capacity, 1)) c.index(at + '.capacitySrc', v.capacitySrc, srcs.length);
+    if (v.osm !== null && c.str(at + '.osm', v.osm) && !/^[nwr]\d+$/.test(v.osm)) c.bad(at + '.osm', `${v.osm} is not an OpenStreetMap node, way or relation`);
+    c.index(at + '.src', v.src, srcs.length);
+  });
+  c.unique('venues', grounds.map((v) => (v as { id?: string })?.id));
+  const groundIds = new Set(grounds.map((v) => (v as { id?: string })?.id));
+  const SHAPE = /^(model|sample \d{4}-\d\d-\d\d|nearest \S.*)$/;
+  const beside = (at: string, s: Record<string, unknown>) => {
+    if (s.entrances !== undefined && c.arr(at + '.entrances', s.entrances)) (s.entrances as unknown[]).forEach((e, j) => {
+      const ea = `${at}.entrances[${j}]`; if (!c.obj(ea, e)) return; place(ea, e); c.str(ea + '.src', e.src);
+      if (typeof e.name !== 'string') c.bad(ea + '.name', 'not text');   // an entrance may have no name
+    });
+    if (s.lines !== undefined && c.arr(at + '.lines', s.lines)) (s.lines as unknown[]).forEach((l, j) => c.str(`${at}.lines[${j}]`, l));
+    if (s.streetShare !== undefined && s.streetShare !== null) c.num(at + '.streetShare', s.streetShare, 0, 1);
+    if (s.shape !== undefined && c.obj(at + '.shape', s.shape)) for (const [p, d] of Object.entries(s.shape)) {
+      const sa = `${at}.shape.${p}`; if (!c.oneOf(sa, p, ['alight', 'board']) || !c.obj(sa, d)) continue;
+      if (p === 'board' && s.board === undefined) c.bad(sa, 'for a profile the station does not have');
+      for (const k of DAYS) if (c.str(`${sa}.${k}`, d[k]) && !SHAPE.test(d[k] as string)) c.bad(`${sa}.${k}`, `"${d[k]}" is not model, sample YYYY-MM-DD or nearest <station>`);
+    }
+    if (s.venues !== undefined && c.arr(at + '.venues', s.venues)) {
+      let last = -Infinity;
+      (s.venues as unknown[]).forEach((v, j) => {
+        const va = `${at}.venues[${j}]`; if (!c.obj(va, v)) return;
+        if (c.str(va + '.id', v.id) && !groundIds.has(v.id)) c.bad(va + '.id', `${v.id} is not among the file's venues`);
+        if (c.num(va + '.m', v.m, 0)) { if ((v.m as number) < last) c.bad(va + '.m', 'nearer than the one before: the grounds go nearest first'); last = v.m as number; }
+      });
+      c.unique(at + '.venues', (s.venues as unknown[]).map((v) => (v as { id?: string })?.id));
+    }
+  };
   st.forEach((s, i) => {
     const at = `stations[${i}]`; if (!c.obj(at, s)) return;
     c.str(at + '.id', s.id); c.oneOf(at + '.kind', s.kind, ['station', 'stop', 'wharf']); c.str(at + '.name', s.name);
@@ -152,6 +191,7 @@ export function validateStations(x: unknown, bounds?: Box): string[] {
     if (c.num(at + '.lat', s.lat, -90, 90) && c.num(at + '.lon', s.lon, -180, 180) && bounds) { const { lat, lon } = s as { lat: number; lon: number }; if (lat < bounds.south || lat > bounds.north || lon < bounds.west || lon > bounds.east) c.bad(at, `${lat}, ${lon} is outside the city's bounds`); }
     if (c.arr(at + '.nodes', s.nodes)) (s.nodes as unknown[]).forEach((n, j) => c.int(`${at}.nodes[${j}]`, n, 0, KEY_LIMIT - 1));
     profile(at + '.alight', s.alight); profile(at + '.perService', s.perService); if (s.board !== undefined) profile(at + '.board', s.board);
+    beside(at, s);
   });
   c.unique('stations', st.map((s) => (s as { id?: string })?.id));
   if (x.fullness !== undefined && c.obj('fullness', x.fullness)) {
@@ -164,6 +204,22 @@ export function validateStations(x: unknown, bounds?: Box): string[] {
     if (c.arr('fullness.lines', f.lines)) (f.lines as unknown[]).forEach((l, i) => {
       const at = `fullness.lines[${i}]`; if (!c.obj(at, l)) return; c.str(at + '.line', l.line); c.str(at + '.mode', l.mode); c.int(at + '.reports', l.reports); c.index(at + '.src', l.src, srcs.length);
       for (const d of DAYS) if (c.arr(`${at}.${d}`, l[d], 24)) (l[d] as unknown[]).forEach((h, k) => { if (h !== null && c.arr(`${at}.${d}[${k}]`, h, n)) { (h as unknown[]).forEach((v, j) => c.num(`${at}.${d}[${k}][${j}]`, v, 0, 1)); c.sumsToOne(`${at}.${d}[${k}]`, h, 0.01); } });
+      // the arrivals each cell rests on (the amendments from wave 1): a whole number where the cell has shares, null where it is
+      // null, and all of them adding to the line's reports
+      if (l.arrivals !== undefined && c.obj(at + '.arrivals', l.arrivals)) {
+        const a = l.arrivals; let sum = 0, whole = true;
+        for (const d of DAYS) {
+          if (!c.arr(`${at}.arrivals.${d}`, a[d], 24)) { whole = false; continue; }
+          const cells = Array.isArray(l[d]) ? (l[d] as unknown[]) : [];
+          (a[d] as unknown[]).forEach((v, k) => {
+            const where = `${at}.arrivals.${d}[${k}]`;
+            if (v === null) { if (cells[k] != null) c.bad(where, 'null where the cell has shares'); }
+            else if (c.int(where, v, 1)) { sum += v as number; if (cells[k] === null) c.bad(where, 'arrivals where the cell is null'); }
+            else whole = false;
+          });
+        }
+        if (whole && typeof l.reports === 'number' && sum !== l.reports) c.bad(at + '.arrivals', `add to ${sum}, not the ${l.reports} reports`);
+      }
     });
   }
   return c.out;

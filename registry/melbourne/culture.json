@@ -570,7 +570,7 @@
       "at": "2026-12-07",
       "result": "23 items: 16 grounds in the box, 7 with a stated capacity (the MCG 100,024, Marvel Stadium 56,771 as its preferred value)"
     },
-    "limitations": "A capacity is used only as the item states it: the preferred value, else the only one, else the latest dated, and none where several values leave nothing to choose by. Allianz Stadium, the racecourses and the exhibition centres state none and carry null. Wikidata's names are often the formal ones (Docklands Stadium for Marvel Stadium): stations.json takes OpenStreetMap's name and keeps Wikidata's beside it.",
+    "limitations": "A capacity is the item's preferred value, else its only one, else its latest dated, and null where several values tie. Melbourne Park, the racecourses, the Exhibition Centre, Princes Park, Coburg City Oval and Albert Park Circuit carry null. Wikidata's names often differ from OpenStreetMap's (Docklands Stadium for Marvel Stadium): stations.json takes OpenStreetMap's name and keeps Wikidata's beside it.",
     "replaces": [],
     "match": "new",
     "adapterWork": "Bake: tools/movement/stops.py melbourne (docs/active-travel/handoff-stations.md) lists the large grounds in shared/movement/melbourne/stations.json (venues) with their capacities, and marks each station and stop within reach of one; a ground stated to hold fewer than 10,000 is left out."
