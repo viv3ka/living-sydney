@@ -478,7 +478,9 @@ merged or deployed.
 | c867ac5 | Fitzroy's sheet on N's full bake of Melbourne; no one drawn on a link in a tunnel |
 | 2f1e389 | the cost on the full bake, and this section |
 | f4050b5 | the plan branch merged again (378c784): her words for the panels (4c86fa5) and for a counter's standing (7e2a38a) |
-| (this commit) | the panel's lines quoted as they now read, here and in the sheets' note |
+| 6fec370 | the panel's lines quoted as they now read, here and in the sheets' note |
+| 07f5c3b | a counter that counts keeps its mark over one shown as its usual (`World.put`, through `Cells`) |
+| (this commit) | how many of Melbourne's counters have no mark, and how a visitor reaches them |
 
 `npm test` gives 355 passed and 68 skipped (`people.test.ts` now 30, `sources-note.test.ts` 5); with `CITY=melbourne`,
 402 passed and 42 skipped. The typecheck is clean. The same after the second merge (f4050b5).
@@ -690,3 +692,64 @@ move `clock.now()`, and the people with it?
   every 2 s at 60×. The fix is small and mine: call it a jump only when one frame's clock step is out of line with the
   wall's (a seek), and start the next copies when the clock, not only the wall, has moved 30 s. I have not made it,
   since it was not asked; it waits on a word.
+
+### A counter that counts keeps its mark
+
+An independent review of the page's diff, for the orchestrating session, found one thing in the live layer, and I mended
+it in 07f5c3b, a commit of its own. `World.put` (`web/src/live/world.ts`) draws one mark to a layer in each 6 m cell and
+drops the rest. Melbourne's "Walking and riding counters" now hold the City's pedestrian counters, its count lines (several
+to a site, all shown as their usual while the feed is impaired) and Casey's counters. So a line shown as its usual could
+take a cell from a pedestrian counter that was counting, whichever came first.
+
+- **The rule**: in a cell, a sensor whose basis is observed takes its layer's mark from one that is not, at the same
+  place in the cell's stack. Among equals the first keeps it, as before. The selected mark is drawn whatever holds the
+  cell, and one that counts is drawn beside it. Events never take a mark.
+- **The change**: the decision moves into `Cells` (`web/src/live/cells.ts`, new, 20 lines) so that it can be tested.
+  `world.ts` changes in two places: the import (line 9) and `put` (lines 42 and 43).
+- **Sydney is as it was.** On Sydney's live snapshot (`/api/snapshot` on the server, 01:12 on 8 December; 604 entities
+  and events with a place), the old rule and the new give the same 479 marks at the same lifts. That holds with nothing
+  selected and with each of the 604 selected in turn. No layer-cell there holds an entity that counts beside one that
+  does not, which is the only place the rule acts.
+- **Melbourne, on its live feeds** (`CITY=melbourne PORT=8813 npm start` in this worktree, 01:14 on 8 December, a few
+  minutes, stopped): 307 counters in the layer. All 200 lines were shown as their usual; 98 of the 100 pedestrian
+  counters and 2 of Casey's 7 were counting. In the order the server gave them, the old rule left pedestrian counters
+  167 (La Trobe St's crossing), 68 and 69 (Flinders Ln at Degraves St) without a mark, behind lines shown as their usual;
+  the new rule leaves none. In the page, 167 and 68 carry the marks; 69 shares its cell with 67, both counting, and the
+  first keeps it, as before. With the line at La Trobe St selected, both draw, the counter stacked above it.
+- **Tests**: `tests/marks-cells.test.ts`, seven, on entities in the shape the three adapters make. They cover either
+  order, a counting line over a pedestrian counter shown as its usual, equals, the stack's lifts and selection. One
+  compares the old rule on random marks of one basis. One, in Melbourne only, uses the two mixed sites' places and
+  shows the old rule losing a counting counter's mark.
+
+**Melbourne's counters with no mark.** The change decides which mark a cell keeps, not how many, so the number is as
+the review counted. By the places in `shared/movement/melbourne/counts.json`, 26 of 328 counters (100 pedestrian
+counters, 219 lines, 9 of Casey's) have no mark, in 21 shared cells. Before the lines and Casey's joined the layer, it
+was 2 of 100. On the live feeds it was 26 of 307. In each shared cell one is drawn and the rest are left out:
+
+- 2 pedestrian counters, one of each pair that share a cell: 114 Flinders Street car park, footpath and crossing (117,
+  118), and Flinders Ln at Degraves St, south and crossing (67, 69);
+- 4 lines at the two mixed sites, where the counter now keeps the mark: La Trobe St's crossing (58254), and Flinders
+  Ln's crossing, road and path (60975, 60977, 60978);
+- 20 lines where lines stand several to a site: 2 of Royal Park's three paths, 3 of the ICR Trail's four arms, and one
+  of each pair at Swanston St (three places), Grattan St (two), Queens Bridge St, Drummond St, William St and La Trobe
+  St, Powlett Park, Albert St, the Capital City Trail, Rathdowne St, Elizabeth St, Arden St and Leveson St.
+
+How a visitor reaches them:
+
+- **Search finds every one**, by its label ("Count line, Flinders Ln, road", "Pedestrian counter, …"), since it searches
+  every entity. Selecting one draws its mark whatever holds the cell.
+- **"Nearby" does not list them.** Among entities it lists only stations, venues, cameras, gauges, bike share and art
+  (`extra` in `app.ts`), so from a counter's panel the others at its site cannot be reached.
+
+**One mark for a site's several lines** (described, not built: it changes what a visitor sees, so it goes to Viveka
+first). The mark that holds a cell would keep the ids of the layer's sensors it stands for there, which `Cells` meets as
+it drops them. Its panel would end with a short list headed "Here too", a button for each by its label and
+whether it counts or shows its usual: "Count line, Flinders Ln, road · usual". A button selects that line, as Nearby's
+buttons do. Nothing on the map changes. The words would follow her rules for the site: a heading of two words and no
+disclaimer. The other way, adding `sensor` to Nearby's kinds, is one word, but it would fill a city-centre panel with
+counters from 320 m around and still show at most four.
+
+**Two things the review noted, for the record.** A source that had a note and then fails shows the flag word beside a
+red or amber dot, with "error: <message>. <note>" unfolded; that is as it should be. And `lb.layers` in local storage is
+shared by both cities on the one origin, so a toggle in one city rewrites the other's saved choices. That was so before
+this plan, and the orchestrating session has told Viveka.
