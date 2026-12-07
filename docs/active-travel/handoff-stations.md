@@ -20,6 +20,8 @@ Melbourne) are in its own `.geo/dl/movement/`, and the bake caches were only rea
 | 8bb3645, bbdf652 | the hand-over's section of 8 December |
 | 6671390 | the plan branch taken in at 378c784, with Viveka's verdict on the site's words |
 | bfd2960 | the files' words under her rules, and the files written again (see "The words a panel may show") |
+| 7d2c78e | the plan branch taken in, a fast-forward |
+| 00eed61 | the names the live feeds report, given to their stops (see "8 December 2026: the names the live feeds report") |
 
 Run it again with `/Users/viveka/living-sydney/.geo/venv/bin/python -I tools/movement/stops.py <sydney|melbourne> all`,
 or one step at a time with `fetch`, `reduce` and `write`. `fetch` downloads each file once and skips those already
@@ -681,7 +683,124 @@ come from the feed itself:
 Until then, this file has none of these names. The three from the first check were not added on their own, because the
 recording will include them.
 
+*Done on the same day: see "8 December 2026: the names the live feeds report" below. Central's name turned out to fit one
+stop, not two.*
+
 ### Still not mine
 
 Checking Sydney's station ids and names against a day of live stop ids is the orchestrating session's. Its recording
 from the morning peak is that check.
+
+## 8 December 2026: the names the live feeds report
+
+The orchestrating session recorded every vehicle that Viveka's local server reported, in both cities, every twenty
+seconds from 7:44:59 to 9:04:41 am on Tuesday 8 December 2026: 240 frames per city. The recording is in its worktree, at
+`.geo/recorded/{sydney,melbourne}-snapshots-2026-12-08-0745.jsonl.gz`. It asked me to check every frame and give each stop
+name the feeds reported, and the table lacked, to the entry it belongs to. **The names come from the live feed in that
+hour and twenty minutes, not from the timetable**, because the timetable that would give them sits behind the Open Data
+Hub key (see "Still to come" above).
+
+### What the feeds report
+
+Only three feeds give a vehicle a stop: Sydney's light rail, metro and ferries (`props.stop`, as `stopName` in `_tfnsw.ts`
+names it). Sydney's buses and trains give none, so they are matched by place. No Melbourne vehicle carries a stop in what
+the server sends: 409,661 vehicle-frames across the four Victorian feeds, none with one. The feeds give each stop's name
+and no id, so no ids were added.
+
+| Feed | Vehicle-frames with a stop | Names reported | Already in the table | Not in it |
+|---|---|---|---|---|
+| `tfnsw-metro` | 9,679 | 31 | 9,679 | none |
+| `tfnsw-lightrail` | 9,534 | 58 | 8,475 | 1,059, under 5 names |
+| `tfnsw-ferries` | 5,246 | 39 | 4,005 | 1,241, under 5 names |
+
+The ten names the table lacked, and where they went:
+
+| Feed | Name | Vehicle-frames | Joins |
+|---|---|---|---|
+| ferries | Circular Quay Wharf 4 | 427 | Circular Quay Wharf (`wharf:2000212`) |
+| ferries | Circular Quay Wharf 5 | 383 | Circular Quay Wharf |
+| ferries | Circular Quay Wharf 2 | 190 | Circular Quay Wharf |
+| ferries | Circular Quay Wharf 3 | 87 | Circular Quay Wharf |
+| ferries | Rose Bay Wharf | 154 | **nothing: the table has no entry there** |
+| light rail | Central Station | 355 | Central Chalmers Street Light Rail (`2000447`) |
+| light rail | Town Hall Station | 264 | Town Hall Light Rail (`2000458`) |
+| light rail | Wynyard Station | 237 | Wynyard Light Rail (`2000454`) |
+| light rail | Circular Quay Station | 163 | Circular Quay Light Rail (`2000449`) |
+| light rail | Westmead Station | 40 | Westmead Light Rail (`2145587`) |
+
+The orchestrating session's check at about 8:25 am found nine of these. Westmead Station is the tenth: the whole recording
+shows it on L4.
+
+So nine names touched six entries: five light rail stops and Circular Quay's wharves.
+
+### How each was placed
+
+**The numbered wharves.** A vehicle stopped at one of the four numbered wharves 259 times. Every such report lies 2 to
+122 m from the Circular Quay Wharf entry, and more than a kilometre from any other. That entry already groups Circular
+Quay's eight stops under one place: the ferry model names each of them "Circular Quay Wharf". The feed numbers the wharves.
+Wharves 1 and 6 were not reported this morning, so I did not add them.
+
+**The light rail names.** The vehicles reported each of the five only as `IN_TRANSIT_TO`, never as `STOPPED_AT`, so a
+vehicle's place alone could fall between two stops. I placed them by order first, then checked the place:
+
+- **Order.** In every passage, each name came between the same two stops in the table:
+  - Central Station: between Haymarket and Surry Hills, on L2, L3 and LX;
+  - Town Hall Station: between QVB and Chinatown;
+  - Wynyard Station: between QVB and Bridge Street;
+  - Circular Quay Station: after Bridge Street, at the end of L2 and L3;
+  - Westmead Station: after Westmead Hospital, at the end of L4.
+
+  On each line, only one stop lies there.
+- **Place.** The recording holds 143 whole passages of these names: passages the recording's start and end do not cut
+  short. In 138 of them, the vehicle came within 60 m of the stop it joins while still reporting the name. The closest
+  approach in the other five was 85 m (Central), 218 and 232 m (Wynyard), and 227 and 352 m (Town Hall). A vehicle's
+  position is a median 27 s old in each frame, so it can pass a stop between two reports.
+- **Why the names differ.** None of these five stops was ever reported under its own name. The feed gives each one the
+  name of the railway station beside it: the timetable gives the stop that station as its parent, and `stopName` reports
+  a parent's name.
+
+**Central fits one stop, not two.** The earlier note expected "Central Station" to fit both Central light rail stops. It
+fits only Chalmers Street. L1's stop at the Grand Concourse was reported under its own name, "Central Grand Concourse
+Light Rail", 274 times, and never as "Central Station". No L1 vehicle reported "Central Station". So each name now
+stands for one entry of its feed, and the present-hour workstream has nothing to choose between.
+
+`stops.py` checks this when it writes. Since this commit, no light rail, metro or ferry name stands for two entries of
+the same feed.
+
+**Rose Bay Wharf is left out.** The table has no entry for it. The ferry model's week, 23 to 29 November 2026, has no
+stop at Rose Bay: its F9 runs from Circular Quay to Watsons Bay only. So `stops.py` made no wharf there. This morning,
+F9's two vehicles shuttled between Circular Quay's Wharf 2 and Rose Bay, and none called at Watsons Bay. The 31 reports
+of a ferry stopped at Rose Bay lie 1.8 km from the nearest entry, Double Bay Wharf. Giving the name to that wharf would be
+wrong. An entry for Rose Bay would need a place and figures, which is more than names: that is for the orchestrating
+session to decide.
+
+### The stops no vehicle reported
+
+Every light rail stop (58) and every metro station (31) in the table was named by a vehicle at least once. Of the 37
+wharves, three were not, and they stay unchecked:
+
+- Abbotsford Wharf (F3);
+- Parramatta Wharf (F3);
+- Watsons Bay Wharf (F9).
+
+### What changed in the data, and what did not
+
+- **In `stops.py`.** `SYD_FEED_NAMES` lists the names, keyed by each entry's id and name. `syd_feed_names`, called at the
+  start of `syd_write`, adds them. It stops the bake if an entry is gone or renamed, or if a name would stand for two
+  entries of one feed.
+- **In `shared/movement/sydney/stations.json`.** Only six entries' `feeds[].names` changed. I loaded the file before and
+  after and compared everything but those names:
+  - the ids, places, `nodes`, entrances, lines, profiles, fullness, sources and venues are the same;
+  - `ends.stops.manifest.json` is the same, byte for byte;
+  - a second `write` gave the same bytes.
+
+  **No entry's place or entrances changed**, so the network's marks in the baked city do not need to move. Melbourne's
+  files were not touched.
+- **The fixture.** `tests/fixtures/movement/feed-stop-names-2026-12-08.json` holds every name the three feeds reported in
+  the recording, with its vehicle-frames, the ten placements, and Rose Bay as having no entry.
+- **The test.** A new test in `tests/stations.test.ts` asks that each reported name stand for exactly one entry, the
+  placed ones for the entry the fixture gives, and Rose Bay for none. It failed against the file before this change, at
+  "Circular Quay Wharf 2". It passes now.
+- **The checks.** Typecheck passes, and the file is a good stations file. The whole suite passes for Sydney (396 passed,
+  96 skipped) and Melbourne (567 passed, 43 skipped). The counts grew from the last section's because the plan branch
+  brought in its own tests.
