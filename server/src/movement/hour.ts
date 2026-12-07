@@ -90,10 +90,15 @@ export class PresentHour {
     const pulses = [...each.values()].flatMap((l) => l.sort((a, b) => a.at - b.at).slice(-PER_STATION)).sort((a, b) => a.at - b.at).slice(-MOST).map((h) => h.pulse);
 
     // the field: counters (quality.ts forField) and vehicles' fullness
-    const { counters, down } = forField(ents), field: Partial<Record<Mode, Field>> = {}, from: Record<Mode, string[]> = { walk: [], ride: [] }, aside: Partial<Record<Mode, string>> = {};
+    // On a public holiday the counters stay out: their usual is the working day's (the counts table keeps no holidays,
+    // _quality.ts), and the reading and the page take a holiday as a Sunday (day.ts, people.ts), so a ratio against it would
+    // multiply the wrong day's usual.
+    const { counters: all, down } = forField(ents), field: Partial<Record<Mode, Field>> = {}, from: Record<Mode, string[]> = { walk: [], ride: [] }, aside: Partial<Record<Mode, string>> = {};
+    const counters = T.day === 'holiday' ? [] : all;
     for (const mode of ['walk', 'ride'] as const) {
       const pts: Point[] = [];
       let n = 0;
+      if (T.day === 'holiday') { const out = all.filter((c) => c.mode === mode && c.trust && c.count !== null && c.usual !== null).length; if (out) aside[mode] = `${out} counter${out > 1 ? 's' : ''} left out on a public holiday, their usual a working day's`; }
       for (const c of counters) {
         if (c.mode !== mode || !c.trust || c.count === null || c.usual === null) continue;
         const e = this.store.entities.get(c.id), trust = c.trust * ageTrust(now - (e?.t ?? now)); if (trust <= 0.01) continue;
@@ -106,10 +111,10 @@ export class PresentHour {
         from.walk.push(`the fullness of ${this.vehicles.length} ${kinds.length > 1 ? kinds.slice(0, -1).join(', ') + ' and ' + kinds.at(-1) : kinds[0]} arrival${this.vehicles.length > 1 ? 's' : ''} (a correlation)`);
       }
       const { kept, left } = densest(pts), f = buildField(kept); if (f) field[mode] = f;
-      const far = left.filter((p) => p.from === 1).length; if (far) aside[mode] = `${far} counter${far > 1 ? 's' : ''} beyond 10 km left out`;
+      const far = left.filter((p) => p.from === 1).length; if (far) aside[mode] = [aside[mode], `${far} counter${far > 1 ? 's' : ''} beyond 10 km left out`].filter(Boolean).join('; ');
     }
     // each mode's why: the weather's, then the field's sources, then the feeds stepped down, each said once
-    const downs = this.downWords(down, counters, T, now);
+    const downs = this.downWords(down, all, T, now);
     const say = (m: Mode, now: { why?: string }) => {
       const words = [now.why, field[m] ? `field from ${from[m].join(' and ')}` : '', aside[m], downs[m]].filter(Boolean).join('; ');
       return words ? { ...now, why: words } : now;
@@ -205,7 +210,8 @@ export class PresentHour {
 
 const KIND_ONE: Record<string, string> = { bus: 'bus', metro: 'Metro', lightrail: 'light rail', suburban: 'train', intercity: 'train', tram: 'tram', ferry: 'ferry' };
 const KIND_PLURAL: Record<string, string> = { bus: 'buses', metro: 'Metro trains', lightrail: 'light rail vehicles', suburban: 'trains', intercity: 'trains', tram: 'trams', ferry: 'ferries' };
-const DAY_WORDS: Record<DayKind, string> = { weekday: 'a weekday', saturday: 'a Saturday', sunday: 'a Sunday or holiday' };
+/** The kind of day a usual is of. On a holiday the counters say nothing (above), and the lines' usual fullness is Sunday's. */
+const DAY_WORDS: Record<DayKind, string> = { weekday: 'a weekday', saturday: 'a Saturday', sunday: 'a Sunday' };
 const CATEGORY_WORDS: Record<string, string> = { MANY_SEATS_AVAILABLE: 'many seats free', FEW_SEATS_AVAILABLE: 'few seats free', STANDING_ROOM_ONLY: 'standing room only' };
 
 /** A feed of counters stepped down, and since when: "impaired since 2 pm on 18 November", "silent since 9 am". */

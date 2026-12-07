@@ -264,22 +264,23 @@ describe.runIf(CITY.id === 'melbourne' && tables)('the reading in Melbourne: the
   const counts = read<CountsFile>('melbourne', 'counts.json'), sites = new Map(counts.sites.map((s) => [s.id, s]));
   const counters = (hour: number, now: number, feed?: { st: { state: 'impaired'; run: number; since: number } }) => lines.filter((r) => +r[2] === hour).flatMap((r) => {
     const s = sites.get(`com-pedestrian-hourly:${r[0]}`), u = s?.sunday?.[hour]; if (!s || u == null || s.days[2] < 6) return [];
-    return [{ id: `com-pedestrian-past-hour:${r[0]}`, kind: 'sensor', source: PEDESTRIANS.id, basis: 'observed', label: s.name, lat: s.lat, lon: s.lon, t: at('2026-09-25', hour, MEL.timeZone),
+    return [{ id: `com-pedestrian-past-hour:${r[0]}`, kind: 'sensor', source: PEDESTRIANS.id, basis: 'observed', label: s.name, lat: s.lat, lon: s.lon, t: now - (now - at('2026-09-25', hour, MEL.timeZone)) % 86400e3,
       props: { quality: quality(feed ? { state: 'impaired', run: 3, since: feed.st.since } : { state: 'counted', run: 0 }, { id: PEDESTRIANS.id, name: PEDESTRIANS.name, ...(feed ?? {}) }, now, { walk: [+r[5], u] }) } } as Entity];
   });
   it('bends the field where the counters counted more than usual, and says it is from counters alone', () => {
-    // the Friday before the AFL Grand Final, a holiday: the parade through the city in the morning
-    const { store, hour } = present(), now = at('2026-09-25', 10.25, MEL.timeZone), list = counters(9, now);
+    // the counts of the Friday before the AFL Grand Final, the parade through the city in the morning, set two days later on
+    // a Sunday against Sunday's usual (on the holiday itself the counters stay out: tests/hour-review.test.ts, finding 4)
+    const { store, hour } = present(), now = at('2026-09-27', 10.25, MEL.timeZone), list = counters(9, now);
     store.setEntities(PEDESTRIANS.id, 'all', list);
     const r = hour.tick(now)!, f = r.field.walk!;
     expect(validateReading(r)).toEqual([]);
-    expect(r.day).toBe('holiday'); expect(r.field.ride).toBeUndefined();
+    expect(r.day).toBe('sunday'); expect(r.field.ride).toBeUndefined();
     expect(new Set(Buffer.from(f.from, 'base64'))).toEqual(new Set([0, 1]));
     const mall = list.find((e) => /Bourke Street Mall/.test(e.label))!, R = Buffer.from(f.ratio, 'base64');
     expect(ratioOf(R[Math.floor((toZ(mall.lat) - f.z0) / f.cell) * f.w + Math.floor((toX(mall.lon) - f.x0) / f.cell)])).toBeGreaterThan(1.2);
     expect(r.walk.why).toMatch(/^field from \d+ counters$/);
     const said = store.observations.get('movement:counters:walk')!;
-    expect(said.certainty).toBe('observed'); expect(said.text).toMatch(/^\d+ pedestrian counters counted [\d,]+ people in the last hour, \d+% more than the usual [\d,]+ for a Sunday or holiday\.$/);
+    expect(said.certainty).toBe('observed'); expect(said.text).toMatch(/^\d+ pedestrian counters counted [\d,]+ people in the last hour, \d+% more than the usual [\d,]+ for a Sunday\.$/);
     plain(r, store);
   });
   it('takes only the counters forField trusts, and names a feed that has stepped down with since when', () => {

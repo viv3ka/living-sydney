@@ -9,7 +9,10 @@ import { CITY } from '../shared/city.ts';
 import { toX, toZ } from '../shared/geo.ts';
 import type { Entity } from '../shared/model.ts';
 import type { MovementReading, Station } from '../shared/movement/shapes.ts';
+import { forField } from '../shared/movement/quality.ts';
 import { validateReading } from '../shared/movement/validate.ts';
+import { countsTable, quality, tableUsual } from '../server/src/adapters/roads/_quality.ts';
+import { PEDESTRIANS } from '../server/src/adapters/roads/melbourne-sensors.ts';
 import { Db } from '../server/src/core/db.ts';
 import { Store } from '../server/src/core/store.ts';
 import { VEHICLES } from '../server/src/movement/arrivals.ts';
@@ -146,5 +149,35 @@ describe('finding 3: the reading goes to history once a five-minute block, witho
   it('writes a reading whose maker asks nothing of history as before, whole each minute', () => {
     const rows = run(new Db(':memory:'), false).rows.filter((r) => r.key === 'movement');
     expect(rows.length).toBe(12); for (const r of rows) expect(JSON.parse(r.body).value.pulses.length).toBe(1);
+  });
+});
+
+describe.runIf(CITY.id === 'melbourne')("finding 4: on a public holiday the counters' usual is a working day's, so they stay out (recorded: the City of Melbourne's counts at 9 am on 25 September 2026, Grand Final Friday)", () => {
+  // as the live adapter gives each counter: its count and the usual tableUsual takes, by the weekday, holidays unknown
+  const lines = readFileSync(new URL('./fixtures/hour/com-pedestrian-hourly-2026-09-25.csv', import.meta.url), 'utf8').trim().split(/\r?\n/).slice(1).map((l) => l.split(','));
+  const sites = countsTable(), counters = (date: string, now: number) => lines.filter((r) => +r[2] === 9).flatMap((r) => {
+    const s = sites.get(`com-pedestrian-hourly:${r[0]}`), u = tableUsual(s, at(date, 9, CITY.timeZone)); if (!s || u == null) return [];
+    return [{ id: `com-pedestrian-past-hour:${r[0]}`, kind: 'sensor', source: PEDESTRIANS.id, basis: 'observed', label: s.name, lat: s.lat, lon: s.lon, t: at(date, 9, CITY.timeZone),
+      props: { quality: quality({ state: 'counted', run: 0 }, { id: PEDESTRIANS.id, name: PEDESTRIANS.name }, now, { walk: [+r[5], u] }) } } as Entity];
+  });
+  it('draws no field from them and says nothing of them against a usual, and says once that they are left out', () => {
+    const { store, hour } = present(), now = at('2026-09-25', 10.25, CITY.timeZone), list = counters('2026-09-25', now);
+    store.setEntities(PEDESTRIANS.id, 'all', list);
+    const r = hour.tick(now)!;
+    expect(r.day).toBe('holiday'); expect(r.field.walk).toBeUndefined();
+    expect([...store.observations.keys()].filter((k) => k.startsWith('movement:counters'))).toEqual([]);
+    const n = forField(store.entities.values()).counters.filter((c) => c.trust && c.count !== null && c.usual !== null).length;
+    expect(n).toBeGreaterThan(50); expect(r.walk.why).toBe(`${n} counters left out on a public holiday, their usual a working day's`);
+  });
+  it('sets the same counts against the usual they carry on any other day, and names that day in the sentence', () => {
+    // on an ordinary Friday, against the weekday's: 44,820 against 41,200, within 15%, so a field and no sentence
+    { const { store, hour } = present(), now = at('2026-10-02', 10.25, CITY.timeZone); store.setEntities(PEDESTRIANS.id, 'all', counters('2026-10-02', now));
+      const r = hour.tick(now)!; expect(r.day).toBe('weekday'); expect(r.field.walk).toBeDefined(); expect(store.observations.get('movement:counters:walk')).toBeUndefined(); }
+    // on a Sunday, against Sunday's
+    const { store, hour } = present(), now = at('2026-09-27', 10.25, CITY.timeZone); store.setEntities(PEDESTRIANS.id, 'all', counters('2026-09-27', now));
+    const r = hour.tick(now)!, cs = forField(store.entities.values()).counters.filter((c) => c.trust && c.count !== null && c.usual !== null && c.usual >= 20);
+    const usual = cs.reduce((a, c) => a + c.usual!, 0);
+    expect(r.day).toBe('sunday'); expect(r.field.walk).toBeDefined();
+    expect(store.observations.get('movement:counters:walk')!.text).toMatch(new RegExp(` than the usual ${Math.round(usual).toLocaleString('en-AU')} for a Sunday\\.$`));
   });
 });

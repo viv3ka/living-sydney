@@ -6,14 +6,15 @@
  *    CITY=melbourne npx tsx tools/movement/field_day.ts <com-pedestrian-hourly.csv> --date 2026-09-25 [--cut tests/fixtures/hour/x.csv]
  *
  *  The counts are the City of Melbourne's open hourly counts (CC BY 4.0), as workstream C downloaded them for 7 December 2025
- *  to 6 December 2026; the usual is counts.json's. Nothing here asks any provider. */
+ *  to 6 December 2026; the usual is counts.json's, taken as the live adapter takes it (`tableUsual`). Nothing here asks any
+ *  provider. */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { CITY } from '../../shared/city.ts';
 import { toX, toZ } from '../../shared/geo.ts';
 import type { Entity } from '../../shared/model.ts';
 import type { CountSite, CountsFile } from '../../shared/movement/shapes.ts';
 import { ratioOf, trustOf } from '../../shared/movement/shapes.ts';
-import { quality } from '../../server/src/adapters/roads/_quality.ts';
+import { quality, tableUsual } from '../../server/src/adapters/roads/_quality.ts';
 import { PEDESTRIANS } from '../../server/src/adapters/roads/melbourne-sensors.ts';
 import { Store } from '../../server/src/core/store.ts';
 import { at, dayOf, kindOf, local } from '../../server/src/movement/day.ts';
@@ -39,8 +40,10 @@ export function runDay(rows: string[][], date: string, hours = Array.from({ leng
     const start = at(date, h, TZ), now = start + 75 * 60e3, list: Entity[] = [];
     for (const r of rows) {
       if (+r[col('hourday')] !== h) continue;
-      const id = r[col('location_id')], site = sites.get(`com-pedestrian-hourly:${id}`), u = site?.[kind]?.[h], i = kind === 'weekday' ? 0 : kind === 'saturday' ? 1 : 2;
-      if (!site || u == null || site.days[i] < 6) continue;
+      // the usual as the live adapter takes it: by the weekday, holidays unknown to the counts table (on a holiday the present
+      // hour leaves the counters out, since its own day is a Sunday's)
+      const id = r[col('location_id')], site = sites.get(`com-pedestrian-hourly:${id}`), u = tableUsual(site, start);
+      if (!site || u == null) continue;
       list.push({ id: `com-pedestrian-past-hour:${id}`, kind: 'sensor', source: PEDESTRIANS.id, basis: 'observed', label: site.name, lat: site.lat, lon: site.lon, t: start,
         props: { quality: quality({ state: 'counted', run: 0 }, { id: PEDESTRIANS.id, name: PEDESTRIANS.name }, now, { walk: [+r[col('pedestriancount')], u] }) } } as Entity);
     }
