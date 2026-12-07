@@ -183,10 +183,14 @@ const usualIn = (S: Stations, name: string, minutes: number) => (servicesIn([...
 
 describe.runIf(CITY.id === 'sydney' && tables)('arrivals in Sydney (recorded: 15 minutes from 8 am on 7 December 2026 within 2.5 km of Town Hall)', () => {
   const S = new Stations(tables!.stations), { by } = replay('sydney-rail-0800.json.gz', S);
-  it('finds trains coming to rest from their places alone, about as often as the timetable has them', () => {
-    for (const name of ['Town Hall Station', 'Central Station', 'Wynyard Station', 'Redfern Station']) {
-      const trains = by.get(name)!.filter((a) => a.how === 'hold'), u = usualIn(S, name, 15) * (name === 'Central Station' ? 44.6 / 44.6 : 1);
-      expect(trains.length / u, name).toBeGreaterThan(0.6); expect(trains.length / u, name).toBeLessThan(1.3);
+  it('finds trains coming to rest from their places alone, about as often as the timetable has them where they run through', () => {
+    // A train first seen standing came there unseen and arrives at its next station (tests/hour-review.test.ts, finding 9):
+    // at Central, where many trips start, and at Redfern, at the edge of this 2.5 km cut, where trains entering it are
+    // first seen, that leaves fewer than the timetable's (Central 17 of 44.6, Redfern 16 of 29; before, 35 and 30, the
+    // trips leaving Central and the trains entering the cut counted as arrivals). The whole hour: handoff-hour.md.
+    for (const [name, lo] of [['Town Hall Station', 0.6], ['Wynyard Station', 0.6], ['Central Station', 0.3], ['Redfern Station', 0.45]] as const) {
+      const trains = by.get(name)!.filter((a) => a.how === 'hold'), u = usualIn(S, name, 15);
+      expect(trains.length / u, name).toBeGreaterThan(lo); expect(trains.length / u, name).toBeLessThan(1.3);
     }
   });
   it('finds Metro and light rail at rest by their speed', () => {
@@ -220,12 +224,15 @@ describe('arrivals from made-up vehicles', () => {
   const fix = (x: number, z: number, more: Partial<Fix> = {}): Fix => ({ id: 'tv-gtfsr-metro-train:1', kind: 'suburban', source: 'tv-gtfsr-metro-train', lat: toLat(z), lon: toLon(x), label: 'Frankston', ...more });
   it('takes STOPPED_AT with a stop name S carries, and counts a name it does not', () => {
     const w = new ArrivalWatch(S);
+    // first seen on its way (a vehicle first seen at rest came there unseen: tests/hour-review.test.ts, finding 9)
+    expect(w.observe(-15e3, [{ ...fix(3000, 0), id: 'tfnsw-metro:1', kind: 'metro', source: 'tfnsw-metro', status: 'IN_TRANSIT_TO', stop: 'Here Station', speed: 10, label: 'M1' }])).toEqual([]);
     expect(w.observe(0, [{ ...fix(500, 0), id: 'tfnsw-metro:1', kind: 'metro', source: 'tfnsw-metro', status: 'STOPPED_AT', stop: 'Here Station', speed: 0, label: 'M1' }])[0]).toMatchObject({ station: 'X', how: 'status' });
     w.observe(15e3, [{ ...fix(500, 0), id: 'tfnsw-metro:2', kind: 'metro', source: 'tfnsw-metro', status: 'STOPPED_AT', stop: 'Nowhere Station', speed: 0, label: 'M1' }]);
     expect([...w.unmatched]).toEqual([['tfnsw-metro|Nowhere Station', 1]]);
   });
   it.runIf(CITY.id === 'sydney' && !!tables)("takes a light rail stop that gives its railway station's name as the nearest light rail stop (made up, as the live feed was seen on 8 December 2026)", () => {
     const S = new Stations(tables!.stations), th = tables!.stations.stations.find((s) => s.name === 'Town Hall Light Rail')!, w = new ArrivalWatch(S);
+    w.observe(-30e3, [{ id: 'tfnsw-lightrail:1', kind: 'lightrail', source: 'tfnsw-lightrail', lat: th.lat + 0.01, lon: th.lon, speed: 6, label: 'L2', status: 'IN_TRANSIT_TO', stop: 'Town Hall Station' }]);
     const a = w.observe(0, [{ id: 'tfnsw-lightrail:1', kind: 'lightrail', source: 'tfnsw-lightrail', lat: th.lat, lon: th.lon, speed: 3, label: 'L2', status: 'STOPPED_AT', stop: 'Town Hall Station' }]);
     expect(a).toMatchObject([{ station: th.id, how: 'status' }]); expect(w.unmatched.size).toBe(0);
   });
@@ -320,13 +327,18 @@ describe.runIf(CITY.id === 'sydney' && tables)("the usual fullness on S's table:
 
 describe.runIf(CITY.id === 'sydney' && tables)('the reading in Sydney: the field from vehicles alone (made up: buses at Bondi Beach in the shape tfnsw-vehicles.ts gives, on the usual of S\'s table)', () => {
   const bondi = tables!.stations.stations.find((s) => s.id === 'bus:202622')!;
+  /** A bus seen on its way, half a minute before it stands at the stop: one arrival (a bus first seen at rest came unseen). */
+  const call = (store: Store, hour: PresentHour, e: Entity, t: number) => {
+    store.setEntities('tfnsw-buses', 'all', [{ ...e, lat: e.lat + 0.02, speed: 8, t: t - 30e3 }]); hour.tick(t - 30e3);
+    store.setEntities('tfnsw-buses', 'all', [e]); return hour.tick(t + 1)!;
+  };
   it('sets a standing-room bus against its line, draws its crowd fuller, and lays its fullness round the stop', () => {
     const { store, hour } = present(), t0 = at('2026-12-08', 8.5, SYD.timeZone);
     // the seed weighs the 3,184 arrivals behind 333's weekday 8 am in S's table
     expect(hour.book.usual('2509_333', 'weekday', 8, t0)!.seed).toBe(tables!.stations.fullness!.lines.find((l) => l.line === '2509_333')!.arrivals!.weekday[8]);
     const bus = (n: number, occupancy: string, t: number) => vehicle({ id: `tfnsw-buses:${n}`, kind: 'bus', source: 'tfnsw-buses', lat: bondi.lat, lon: bondi.lon, speed: 0, label: 'Route 333' }, t, { route: '2509_333', occupancy, status: undefined });
     let r: MovementReading | null = null;
-    for (let i = 0; i < 6; i++) { store.setEntities('tfnsw-buses', 'all', [bus(i, 'STANDING_ROOM_ONLY', t0 + i * 60e3)]); r = hour.tick(t0 + i * 60e3 + 1); store.setEntities('tfnsw-buses', 'all', []); hour.tick(t0 + i * 60e3 + 30e3); }
+    for (let i = 0; i < 6; i++) { r = call(store, hour, bus(i, 'STANDING_ROOM_ONLY', t0 + i * 60e3), t0 + i * 60e3); store.setEntities('tfnsw-buses', 'all', []); hour.tick(t0 + i * 60e3 + 30e3); }
     r = hour.last!;
     expect(validateReading(r)).toEqual([]);
     const p = r.pulses.find((p) => p.station === 'bus:202622')!;
@@ -346,8 +358,7 @@ describe.runIf(CITY.id === 'sydney' && tables)('the reading in Sydney: the field
     const fuller: boolean[] = [];
     for (let i = 0; i <= MIN_ARRIVALS - seed; i++) {
       const t = t0 + i * 60e3;
-      store.setEntities('tfnsw-buses', 'all', [vehicle({ id: `tfnsw-buses:${i}`, kind: 'bus', source: 'tfnsw-buses', lat: bondi.lat, lon: bondi.lon, speed: 0, label: 'Route 380' }, t, { route: '2509_380', occupancy: 'STANDING_ROOM_ONLY' })]);
-      const p = hour.tick(t + 1)!.pulses.filter((p) => p.station === 'bus:202622').at(-1)!;
+      const p = call(store, hour, vehicle({ id: `tfnsw-buses:${i}`, kind: 'bus', source: 'tfnsw-buses', lat: bondi.lat, lon: bondi.lon, speed: 0, label: 'Route 380' }, t, { route: '2509_380', occupancy: 'STANDING_ROOM_ONLY' }), t).pulses.filter((p) => p.station === 'bus:202622').at(-1)!;
       fuller.push(p.full !== undefined && /fuller than usual$/.test(p.why)); store.setEntities('tfnsw-buses', 'all', []); hour.tick(t + 30e3);
     }
     // every report under 40 arrivals says nothing of fullness; the one that finds 40 behind the usual says fuller
@@ -356,8 +367,7 @@ describe.runIf(CITY.id === 'sydney' && tables)('the reading in Sydney: the field
   });
   it('gives a bus that reports no fullness its usual crowd, and no fullness', () => {
     const { store, hour } = present(), t = at('2026-12-08', 8.5, SYD.timeZone);
-    store.setEntities('tfnsw-buses', 'all', [vehicle({ id: 'tfnsw-buses:9', kind: 'bus', source: 'tfnsw-buses', lat: bondi.lat, lon: bondi.lon, speed: 0, label: 'Route 333' }, t, { route: '2509_333' })]);
-    const r = hour.tick(t + 1)!, p = r.pulses.find((p) => p.station === 'bus:202622')!;
+    const r = call(store, hour, vehicle({ id: 'tfnsw-buses:9', kind: 'bus', source: 'tfnsw-buses', lat: bondi.lat, lon: bondi.lon, speed: 0, label: 'Route 333' }, t, { route: '2509_333' }), t), p = r.pulses.find((p) => p.station === 'bus:202622')!;
     expect(p.full).toBeUndefined(); expect(p.n).toBe(2); expect(r.field.walk).toBeUndefined(); expect(r.walk.why ?? '').not.toMatch(/field/);
     expect(p.why).toMatch(/^off the \d+:\d\d [ap]m route 333 bus at Bondi Beach$/);
   });

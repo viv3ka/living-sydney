@@ -4,6 +4,7 @@
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { CITY } from '../shared/city.ts';
 import { toX, toZ } from '../shared/geo.ts';
@@ -13,12 +14,13 @@ import { forField } from '../shared/movement/quality.ts';
 import { validateReading } from '../shared/movement/validate.ts';
 import { countsTable, quality, tableUsual } from '../server/src/adapters/roads/_quality.ts';
 import { PEDESTRIANS } from '../server/src/adapters/roads/melbourne-sensors.ts';
-import { Db } from '../server/src/core/db.ts';
+import { Db, type FrameRow } from '../server/src/core/db.ts';
 import { Store } from '../server/src/core/store.ts';
-import { VEHICLES } from '../server/src/movement/arrivals.ts';
+import { ArrivalWatch, fixOfRow, speedSources, VEHICLES } from '../server/src/movement/arrivals.ts';
 import { RainMemory } from '../server/src/movement/conditions.ts';
 import { FullnessBook } from '../server/src/movement/fullness.ts';
 import { groundPulses } from '../server/src/movement/pulses.ts';
+import { Stations } from '../server/src/movement/stations.ts';
 import { at } from '../server/src/movement/day.ts';
 import { HISTORY_EVERY, loadTables, PresentHour, readTables, type Tables } from '../server/src/movement/hour.ts';
 
@@ -276,5 +278,20 @@ describe("finding 8: a fixture's crowd is its own ground's, or none (made up: a 
     const allianz = grounds.find((g) => g.name === 'Allianz Stadium')!; expect(allianz.capacity).toBeNull();
     expect(groundPulses(tables.stations, [fixture(allianz, allianz.name)], now, CITY.timeZone, xz)).toEqual([]);
     expect(groundPulses(tables.stations, [fixture(allianz)], now, CITY.timeZone, xz)).toEqual([]);
+  });
+});
+
+describe(`finding 9: the lesser findings (${CITY.name})`, () => {
+  it('finds no arrival on a watch\'s first look, as after a restart, and then the steady rate (recorded: a quarter hour of rail from 8 am on 7 December 2026)', () => {
+    const file = CITY.id === 'sydney' ? 'sydney-rail-0800.json.gz' : 'melbourne-rail-tram-0800.json.gz';
+    const frames: { t: number; rows: FrameRow[] }[] = JSON.parse(gunzipSync(readFileSync(new URL(`./fixtures/hour/${file}`, import.meta.url))).toString()), sp = speedSources(frames), S = new Stations(tables.stations);
+    const look = (w: ArrivalWatch, f: { t: number; rows: FrameRow[] }) => w.observe(f.t, f.rows.map((r) => fixOfRow(r, sp))).length;
+    const all = new ArrivalWatch(S), steady = frames.map((f) => look(all, f)), mid = new ArrivalWatch(S), k = 20, after = frames.slice(k).map((f) => look(mid, f));
+    // a watch that starts late can only miss arrivals: none on its first look, and over its first two minutes (trains held
+    // at a platform since it began are no burst three looks on) no more than the steady watch found
+    const sum = (x: number[]) => x.reduce((a, b) => a + b, 0);
+    expect(after[0]).toBe(0);
+    expect(sum(after.slice(0, 8))).toBeLessThanOrEqual(sum(steady.slice(k, k + 8)));
+    expect(sum(after.slice(8)) / sum(steady.slice(k + 8))).toBeGreaterThan(0.9);
   });
 });

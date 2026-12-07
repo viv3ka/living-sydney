@@ -85,7 +85,7 @@ export const PASS: Record<string, number> = { 'tv-gtfsr-tram': 30, 'tv-gtfsr-bus
 export const CADENCE: Record<string, number> = { 'tv-gtfsr-tram': 60, 'tv-gtfsr-vline': 60, 'tv-gtfsr-metro-train': 30, 'tv-gtfsr-bus': 30, 'tfnsw-trains': 30 };
 const LOOK = 15e3;
 
-interface Seen { x: number; z: number; since: number; at: number; last?: Place; away: boolean; fix: Fix }
+interface Seen { x: number; z: number; since: number; at: number; last?: Place; away: boolean; fix: Fix; /** not seen to move since first seen */ still: boolean }
 
 export class ArrivalWatch {
   private seen = new Map<string, Seen>();
@@ -100,11 +100,15 @@ export class ArrivalWatch {
       if (!VEHICLES.has(f.kind)) continue;
       const x = toX(f.lon), z = toZ(f.lat), s = this.seen.get(f.id);
       const moved = !s || Math.hypot(s.x - x, s.z - z) > this.rule.same;
-      const v: Seen = s ?? { x, z, since: f.t ?? now, at: now, away: true, fix: f };
+      const v: Seen = s ?? { x, z, since: f.t ?? now, at: now, away: true, fix: f, still: true };
+      if (s && moved) v.still = false;
       // a vehicle that has gone well beyond its last station may arrive there again
       if (v.last && Math.hypot(v.last.x - x, v.last.z - z) > 1.5 * reachOf(f.kind, v.last)) v.away = true;
+      // a vehicle at rest where it was first seen (every one at a stop or platform when the server starts) came there unseen:
+      // its station is where it is, and it arrives at the next
       const arrive = (p: Place, t: number, how: How) => {
-        if (v.last === p && !v.away) return; v.last = p; v.away = false; out.push({ vehicle: f.id, station: p.station.id, t: Math.round(t), how, fix: f });
+        if (v.last === p && !v.away) return; v.last = p; v.away = false; if (v.still) return;
+        out.push({ vehicle: f.id, station: p.station.id, t: Math.round(t), how, fix: f });
       };
       if (f.status !== undefined) {
         // the feed names its stop: STOPPED_AT there is an arrival, wherever the stop's place is written
