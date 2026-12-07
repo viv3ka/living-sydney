@@ -180,7 +180,8 @@ export class People {
   movement: MovementFile | null; P: Parameters;
   /** what is drawn: the layers walking, riding and active-flow */
   on = { walk: true, ride: true, flow: false };
-  /** the env reading `movement` now, or null: then every multiplier is one, and there is no field and no pulse (NO_READING) */
+  /** the env reading `movement` now, or null: then every multiplier is one, and there is no field and no pulse (NO_READING).
+   *  Past its end (`until`) it is no reading (readingAt). */
   reading: Partial<MovementReading> | null = null;
   /** schools, [x, z] pairs in the map's frame, from places.json; null until it loads */
   schools: Float32Array | null = null;
@@ -193,7 +194,7 @@ export class People {
   private denAt = 0; private denWall = 0;
   /** the next densities, worked out a tile a frame into copies and shown together once every tile has them */
   private next: { at: number; wall: number; todo: Tile[]; done: [Tile, Float32Array][] } | null = null;
-  private readingSeen: unknown = null; private schoolsSeen: unknown = null; private nearDirty = false;
+  private readingSeen: unknown = null; private fieldOf: unknown = null; private schoolsSeen: unknown = null; private nearDirty = false;
   private stations: Map<string, Set<number>> | null = null;
   constructor(o: PeopleOptions) {
     this.movement = o.movement; this.P = o.P ?? parameters(PARAMETERS); this.D = defaultRhythms(this.P); this.group.matrixAutoUpdate = false; this.near = new Near(this.cap, this.group);
@@ -245,8 +246,15 @@ export class People {
   /** The moment the numbers are for: the clock's (or the still's), its kind of day and hour, the reading. */
   moment(dt = 0): Moment { return this.momentAt(this.at ?? this.now(), dt); }
   private momentAt(base: number, dt = 0): Moment {
-    const t = base + dt * 1000, r = this.reading, day = dayKind(t, r), hour = D.hourIn(t);
-    return { day, hour, reading: r, field: this.field, school: r?.school ?? day === 'weekday', bell: bell(hour) };
+    // the reading's end is judged at the moment itself, not at the moment the slope looks ahead to: L's readings end 30 s after
+    // they are made, and the next takes their place
+    const t = base + dt * 1000, r = this.readingAt(base), day = dayKind(t, r), hour = D.hourIn(t);
+    return { day, hour, reading: r, field: r ? this.field : {}, school: r?.school ?? day === 'weekday', bell: bell(hour) };
+  }
+  /** The reading at time t (ms): none from its end (`until`, workstream L), so that the typical week is drawn and nothing old is
+   *  drawn as now. A reading with no end, made before L gave readings one, stands as it is. */
+  readingAt(t: number): Partial<MovementReading> | null {
+    const r = this.reading, until = (r as { until?: unknown } | null)?.until; return r && !(typeof until === 'number' && t >= until) ? r : null;
   }
   private field: Moment['field'] = {};
   /** A tile's densities and pulses for the clock's time `at` (ms): into its texture, or into `into`, a copy of its `dyn`. */
@@ -267,7 +275,7 @@ export class People {
    *  Without the stations' nodes the page has nowhere to start them, and draws none. */
   private pulses(t: Tile, p: Plan, at: number) {
     for (const st of p.streams) p.dyn.set([-1e4, 0, 0], st.i * 8 + 4);
-    const R = this.reading?.pulses, S = this.stations; if (!R?.length || !S) return;
+    const R = this.readingAt(at)?.pulses, S = this.stations; if (!R?.length || !S) return;
     for (const pu of R) {
       const nodes = S.get(pu.station), t0 = ((pu.t > 1e11 ? pu.t : pu.t * 1000) - at) / 1000 + PULSE_DELAY; if (!nodes || t0 < -900 || t0 > 600) continue;
       // the links that leave this station's nodes, in every loaded tile: how many, to share the people between them
@@ -280,7 +288,7 @@ export class People {
   /** The words of each crowd drawn on link i of a tile now: a pulse whose people are on the link at this moment (decision 6: the
    *  panel says the crowd is simulated; the pulse's own `why` says from what). */
   crowdsOn(key: string, i: number, at = this.at ?? this.now()): string[] {
-    const t = this.tiles.get(key), R = this.reading?.pulses, S = this.stations, out: string[] = []; if (!t || !R?.length || !S) return out;
+    const t = this.tiles.get(key), R = this.readingAt(at)?.pulses, S = this.stations, out: string[] = []; if (!t || !R?.length || !S) return out;
     for (const pu of R) {
       const nodes = S.get(pu.station); if (!nodes) continue; const t0 = (pu.t > 1e11 ? pu.t : pu.t * 1000) + PULSE_DELAY * 1000;
       for (const st of this.leaving(t, nodes)) {
@@ -303,8 +311,10 @@ export class People {
     const clock = this.at ?? this.now(), wall = this.wall();
     // the lattice's clock: the wall's seconds in the hour, the same for every visitor
     PU.uPT.value = (wall / 1000) % 3600;
-    const reading = this.reading, schools = this.schools;
-    if (reading !== this.readingSeen) { this.readingSeen = reading; this.field = { walk: decodeField(reading?.field?.walk), ride: decodeField(reading?.field?.ride) }; this.denWall = 0; }
+    const reading = this.reading, live = this.readingAt(clock), schools = this.schools;
+    if (reading !== this.fieldOf) { this.fieldOf = reading; this.field = { walk: decodeField(reading?.field?.walk), ride: decodeField(reading?.field?.ride) }; }
+    // a new reading, or this one's end: every tile's densities at once
+    if (live !== this.readingSeen) { this.readingSeen = live; this.denWall = 0; }
     if (schools !== this.schoolsSeen) { this.schoolsSeen = schools; this.denWall = 0; for (const t of this.tiles.values()) for (const st of t.plan.streams) st.schoolDone = false; }
     // the densities, for the clock's moment. None while nothing is drawn. Every tile's at once when first drawn, when the clock
     // jumps or the reading changes. Otherwise twice a minute, a tile a frame (more if they fit in a millisecond) into copies,
