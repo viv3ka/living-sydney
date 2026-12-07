@@ -1016,6 +1016,28 @@ Sources note. What has been done toward it, in order:
   (`docs/MELBOURNE_PLAN.md`). So no limit on that machine would carry it as written. A month of the archive is 39
   to 43 MB of text; read a row at a time and kept as sums by line and hour, it should need tens of megabytes, which
   is to be measured when Q's mending comes back, not assumed.
+- **Mended and merged** (Viveka: "fix, then merge"; `e5f8de5`, 8 December, about 2:15 am). Q mended the review's
+  findings a commit to each (`104b816` to `0d8553f`, with its account in `handoff-quality.md`, "The review of 8
+  December"): the archive is read a row at a time and its decompressed size bounded; the replay's standings are kept
+  as soon as they exist, and in memory where there is no store; the newest hour is judged again while its rows come
+  in; a feed that was only late steps up at its first whole hour, and an empty reply is a failed request; nothing is
+  observed without a row for the hour it speaks of; a standing that is stepping up says so; a feed is judged by its
+  share only when ten counters or more sum into the hour, so Casey's channels are judged one by one. On the merged
+  branch typecheck is clean and 383 tests pass for Sydney and 453 for Melbourne. Seen again here, under production's
+  heap (`--max-old-space-size=640`) on the archive's real files, with Q's `tools/movement/quality_cold.ts`: a cold
+  start adds 52 MB of heap at its peak for December and November and 90 MB for October and September, blocks the
+  loop for 31 ms at most and takes one to two seconds; the daily read of a whole month adds 10 MB; the worst case
+  still passes with the heap at 160 MB. And the whole Melbourne server, as it would deploy, started cold under the
+  same limit: 516 MB resident in its first seconds, 235 MB once settled, the count lines impaired and shown as their
+  usual, Casey's two channels counting. (Node 26 here, 22 in production; Docker is not on this Mac.)
+- During that run the City of Melbourne's per-minute pedestrian table was empty (no row at all at 2:16 am; the live
+  site's adapter had been failing since 1:58 am with "newest minute missing"). The mended adapter reads an empty
+  reply as a failed request, so with a cold store it showed no pedestrian counter. That is the City's table, not the
+  mending; but a deploy restarts the server, which would drop the counters the live site still holds from before, so
+  no deploy goes out while that table is empty.
+- A second independent review, of the nine mending commits alone, was started at the merge. **The deploy waits for
+  it, and for Viveka's word**: she said to fix and to merge, and after a deploy that would have failed, the next one
+  is hers to release.
 
 ### After wave 1
 
