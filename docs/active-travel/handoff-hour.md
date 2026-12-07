@@ -10,7 +10,8 @@ pushed, merged or deployed.
 | 1ff0fca to f1fc65b | the review of 8 December, a finding to a commit (the last section) |
 | 9ea414a | every sentence the reading says, on one page for Viveka (`docs/active-travel/sentences.html`) |
 | d9dbd2c to be37882 | the review of b459dba, a finding to a commit, and this hand-over brought up to it |
-| 8c483b0 to the commit after bf781b9 | the recording from 7:45 am on 8 December: two faults it showed, a real fuller example on the sheet, and the last section |
+| 8c483b0 to 1a97fea | the recording from 7:45 am on 8 December: two faults it showed, a real fuller example on the sheet (the section of that name) |
+| f7981e3, 9f3cccb | the plan branch merged in (C's counts follow-up, Q's third and fourth rounds); the counters' sentence read from C's fields (the last section) |
 
 Where the baked city's `meta.json` names its typical week (M's `movement.json`, which neither pinned city names yet), the
 server sets the env reading `movement` every 15 s (`PERIOD`); elsewhere the present hour lies dormant. The reading is to the contract (`MovementReading` in
@@ -753,6 +754,65 @@ clears every stream and draws only the pulses in the reading, and skips one more
 - Sending the crowd as a chain of short pulses instead would need no change to the contract, but each would replace the one
   before on a shared stream and be replaced by the next train's, so it does not spare the page its change.
 
-Still to do: wire the counters' sentence to C's `byWeekday` and `spread` once the orchestrating session has merged C into
-the plan branch and I have brought this branch up to it; then `field_day.ts` on Grand Final Friday, Cup day and the Tuesday
-on Q's merged judgement.
+
+## 8 December 2026: the counters' sentence on C's table
+
+The plan branch is merged in (f7981e3: C's counts follow-up at b32b046, Q's third and fourth rounds at b4a03f4, and what
+the plan branch merged since); it merged with no conflict, and both cities' tests passed on it before anything of mine
+changed.
+
+**What the sentence reads** (9f3cccb, `tables.ts` `soundWeek`). `readTables` reads `shared/movement/<id>/counts.json` and
+makes `Tables.week` of it:
+
+- A live counter's mean for that day of the week and hour: Monday to Friday its site's `byWeekday`, the weekend its
+  `saturday` and `sunday`.
+- A feed's `sd` for the mode and hour of the week, from `sources`, as C's hand-over says to read it. It is taken as it
+  is, measured from one as C measures it: the whole feed's, over every site, while the sentence takes counters with a usual
+  of 20 or more (the same to 0.001 for the City's pedestrian counters and the count lines' walking, 0.016 wider at the
+  median for their riding, up to 0.23 for Casey's). The sheet's "said when" says so.
+- **The ids.** The store's entity for the City's counter 3 is `com-pedestrian-past-hour:3`; the table's site is
+  `com-pedestrian-hourly:3`, and a count line has a site for each mode (`…:<id>:walk`). `soundWeek` finds a counter's site
+  as `melbourne-sensors.ts` and `melbourne-counts.ts` do (`LIVE_FEED`, and the mode after the id where the table keeps
+  one). A test checks that every live counter in the recorded store of 12:42 am finds its site and its feed's spread.
+  Without this every lookup missed, and nothing would ever have been said.
+- A counter whose means are not means, or a feed's spread that is not one, is left out and said once naming the file.
+  Sydney's table, which has no live counter, gives no week and says nothing.
+
+**What it says.** At 11 pm to midnight on Monday 7 December it says nothing. The 67 counters with a Monday mean of 20 or
+more counted 9,996 people against 7,746, 29% more, where that hour's spread (0.355) asks for 71%. Against the weekday
+mean the same night had been 28% fewer: Monday nights are quiet, as the review said. The same counts moved to a Friday
+are said: "76 pedestrian counters counted 10,242 people from 11 pm to midnight, 62% fewer than the usual 27,073 for that
+hour on a Friday." That is the sheet's example now, beside the real Monday's silence.
+
+What the spread asks of the City's pedestrian counters, twice its `sd` and never under 15%, by hour of the week:
+
+| | Weekdays | Weekends |
+|---|---|---|
+| midnight to 6 am | 34% (21 to 86%) | 42% (36 to 96%) |
+| 6 to 9 am | 31% (19 to 40%) | 71% (37 to 118%) |
+| 9 am to 6 pm | 24% (18 to 39%) | 32% (22 to 47%) |
+| 6 to 9 pm | 38% (27 to 59%) | 51% (38 to 63%) |
+| 9 pm to midnight | 70% (35 to 184%) | 75% (44 to 101%) |
+
+So the sentence is mostly a daytime one: from 9 pm to midnight on a weekday a fall must be more than 70% at the median to
+be said. C measured that an ordinary hour passes in about 5% of hours.
+
+**Its cost** (node 22.23.1, `--max-old-space-size=640`, the review's `cost.mts`, three runs of each, against f7981e3):
+Melbourne's `loadTables` takes 35 to 36 ms (27 to 28 before) and keeps 0.9 MB more heap (13.2 to 13.4 MB); a reading's
+median is 6.7 to 7.1 ms (6.5 to 6.8); peak RSS 230 to 257 MB (233 to 247), within the spread between runs. Sydney's
+`loadTables` reads its counts.json and finds no week: 26.5 to 30.6 ms (26.0 to 26.4), the same heap.
+
+**`field_day.ts` on Q's merged judgement** (C's download of the City's hourly counts, read in place):
+
+- 10 November, a Tuesday: in each hour from 7 am to 10 pm the field lay on the counter's side of one at 81 to 95% of
+  counters (median 87%), its median distance from the counter's own ratio ×1.06 to ×1.12. It is the same hour for hour as
+  at b459dba, before Q's rounds: on a day every counter counts, the mended judgement changes nothing here.
+- 25 September (the Friday before the Grand Final) and 3 November (Melbourne Cup) are public holidays, and since 6a941c2
+  the counters are left out of the field on one (their usual is a working day's): there is no field to set beside the 81
+  to 98% of the first runs, which were made before that.
+
+`sentence_examples.ts` gives the counters' example on the real table (the same counts moved to the Friday); its
+argument parsing, which dropped the first file when `--live` was not given, is mended in the same commit.
+
+Still owed, not started: a ground's crowd for as long as it takes to leave (the halves above, with R and the contract's
+`span`).
