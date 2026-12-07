@@ -32,6 +32,14 @@ present so that the baked-city tests run, 244 tests pass for Sydney and 250 for 
 that evening, each in its own worktree cut from this branch. Later still she answered all twelve decisions; her
 answers are at the end, and what they change in the contract is under "Amendments".
 
+Workstream C handed over the same night (`claude/active-travel-c-counts-0c8556`): 322 count sites for Sydney and 537
+for Melbourne, two live adapters for Melbourne, and a finding that changes what may be shown. **The City of Melbourne's
+count lines have reported about a twelfth of their usual counts since 18 November 2026.** Its table ends them on the
+17th; its adapter is to hold them back, showing nothing, until the feed recovers. So the only live riding and scooter
+counts in either city are, for now, not usable live, and the present hour in Melbourne rests on the pedestrian
+counters alone. Its measured scooter share is 3.8% of riders across the lines, but half of all scooters pass seven
+lines beside the Yarra, and the middle line's share is 1.3%.
+
 ## What the cities show of people today
 
 | | Sydney | Melbourne |
@@ -933,7 +941,7 @@ Letters worth writing, in order of what they would open:
 |---|---|
 | Transport for NSW, Open Data program | hourly counts and positions for its 123 walking and 240 cycling counter sites, as a file or an interface under the Hub's CC BY. The single largest gain: it would give Sydney counts outside one council, and perhaps a present. And the link-level estimates of the walking and cycling model built for it in 2024, which rest on phone and Strava data no open model can have |
 | Department of Transport and Planning, Victoria | the bicycle counters since June 2024; boardings by tram stop and bus stop in time bands, as the station entries are published; when occupancy will return to the vehicle feeds; a licence for the Strategic Cycling Corridors |
-| City of Melbourne, open data team | not a request but a fault report: rows of the transport activity counts since November 2026 have no geometry, because the source writes it with doubled braces |
+| City of Melbourne, open data team | not a request but two fault reports on the transport activity counts. Rows since November 2026 have no geometry, because the source writes it with doubled braces. And from the 2 pm hour on 18 November 2026 every count line holds about a twelfth of what it held before, for every class, as if each hour now carried one of its twelve five-minute intervals; the City's pedestrian counters on the same streets did not change (workstream C's finding, `docs/active-travel/handoff-counts.md`) |
 | Liverpool City Council | a licence for its camera counts, and whether the cameras still count |
 | Merri-bek, Darebin and Stonnington councils | an export or a public address for their Eco-Counter totems, and a licence |
 | City of Sydney | whether automatic counters will return; a licence for the ready-joined "summary" layers |
