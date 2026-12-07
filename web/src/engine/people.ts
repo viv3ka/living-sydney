@@ -364,7 +364,7 @@ export class People {
   private makeFlow(t: Tile) {
     const Q = t.tile, s = Q.s, pos: number[] = [], rib: number[] = [], idx: number[] = [], link: number[] = [], mode: number[] = [];
     for (let i = 0; i < Q.count; i++) {
-      const d = s.d, a = i * 8, walk = (d[a + 1] & 1) === 1, ride = (d[a + 1] & 2) === 2, w = d[a + 4] ? d[a + 4] / 4 : 2, m = walk ? 0 : ride ? 1 : 2; if (m === 2) continue;
+      const d = s.d, a = i * 8, walk = (d[a + 1] & 1) === 1, ride = (d[a + 1] & 2) === 2, w = d[a + 4] ? d[a + 4] / 4 : 2, m = walk ? 0 : ride ? 1 : 2; if (m === 2 || (d[a + 1] & 64) === 64) continue; // none in a tunnel
       for (let r = Q.first[i]; r < Q.first[i + 1] - 1; r++) {
         const x0 = s.v[r * 4] / 16, y0 = s.v[r * 4 + 1] / 16, z0 = s.v[r * 4 + 2] / 16, x1 = s.v[r * 4 + 4] / 16, y1 = s.v[r * 4 + 5] / 16, z1 = s.v[r * 4 + 6] / 16, L = Math.hypot(x1 - x0, z1 - z0) || 1, ax = (z1 - z0) / L, az = -(x1 - x0) / L, b = pos.length / 3;
         for (const [x, y, z] of [[x0, y0, z0], [x1, y1, z1]]) for (const side of [-1, 1]) { pos.push(x, y, z); rib.push(ax, az, Math.min(w, 6) * 0.35, side); link.push(i); mode.push(m); }
@@ -405,7 +405,7 @@ export class People {
       if (!t.vis) continue; sph.center.set(t.cx, 40, t.cz); sph.radius = 760; if (!ray.intersectsSphere(sph)) continue;
       const Q = t.tile, s = Q.s;
       for (let i = 0; i < Q.count; i++) {
-        const walk = (s.d[i * 8 + 1] & 1) === 1, ride = (s.d[i * 8 + 1] & 2) === 2; if (!((walk && (this.on.walk || this.on.flow)) || (ride && (this.on.ride || this.on.flow)))) continue;
+        const walk = (s.d[i * 8 + 1] & 1) === 1, ride = (s.d[i * 8 + 1] & 2) === 2; if ((s.d[i * 8 + 1] & 64) === 64 || !((walk && (this.on.walk || this.on.flow)) || (ride && (this.on.ride || this.on.flow)))) continue;
         for (let r = Q.first[i]; r < Q.first[i + 1] - 1; r++) {
           a.set(t.cx + s.v[r * 4] / 16, s.v[r * 4 + 1] / 16 + 0.8, t.cz + s.v[r * 4 + 2] / 16); b.set(t.cx + s.v[r * 4 + 4] / 16, s.v[r * 4 + 5] / 16 + 0.8, t.cz + s.v[r * 4 + 6] / 16);
           const d2 = ray.distanceSqToSegment(a, b, onRay, onSeg), along = onRay.distanceTo(ray.origin); if (along > maxDist) continue;

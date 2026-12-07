@@ -259,7 +259,7 @@
     "docs": "https://www.fs.usda.gov/rds/archive/catalog/RDS-2016-0005",
     "endpoint": "https://www.fs.usda.gov/rds/archive/products/RDS-2016-0005/RDS-2016-0005.zip",
     "dataType": "Zip of CSVs: TS6_Growth_coefficients.csv gives, by species and US climate region, equations from trunk diameter (DBH) to height, crown and leaf area",
-    "coverage": "Heights from trunk diameter for the Melbourne trees with no measurement, no Vicmap point and no genus the councils' own measurements fit: 70 trees of 2 species",
+    "coverage": "Heights from trunk diameter for the Melbourne trees with no measurement, no Vicmap point and no genus the councils' measurements fit: 70 trees of 2 species",
     "auth": "none",
     "pricing": "free",
     "rateLimit": "None published",
@@ -272,7 +272,7 @@
       "at": "2026-12-05",
       "result": "Zip 200, 1,131,781 bytes; TS6 holds 350 equations from trunk diameter to height (170 species, 17 regions); 76 species have one from the six regions used. The regions nearest Melbourne's climate are used, in order: Northern California Coast, Southern California Coast, Pacific Northwest, Sacramento Valley, Inland Valleys, Inland Empire; a prediction is kept inside the equation's 'Apps min' to 'Apps max'. Baked into Melbourne a2ecdff0b5 on 5 December 2026 (workstream G; release/living-melbourne-city-a2ecdff0b5.tar, pinned in deploy/cities/melbourne.env)."
     },
-    "limitations": "US-grown trees; Melbourne's grow differently: on the councils' measured trees it reads about 2 m high at the median, against the councils' own fit by genus, which it is used after. Used only for a genus with no fit, where neither the council nor Vicmap gives a height.",
+    "limitations": "US-grown trees; Melbourne's grow differently: on the councils' measured trees it reads about 2 m high at the median, against the councils' fit by genus, which it is used after. Used only for a genus with no fit, where neither the council nor Vicmap gives a height.",
     "replaces": [
       "usfs-urban-tree-database"
     ],
