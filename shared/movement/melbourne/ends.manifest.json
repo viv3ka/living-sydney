@@ -3,7 +3,7 @@
  "city": "melbourne",
  "built": "2026-12-07",
  "command": "CITY=melbourne .geo/venv/bin/python tools/movement/ends.py",
- "seconds": 82,
+ "seconds": 86,
  "grid": {
   "cell": 100,
   "x0": -32000,
@@ -294,8 +294,7 @@
     "gcp2021_vic",
     "mb_counts",
     "mb_shp",
-    "wpp2016_vic",
-    "sa2_2016_shp"
+    "wpp2016_vic"
    ],
    "year": 2016,
    "licence": "CC BY 4.0 (ABS copyright page); attribute Australian Bureau of Statistics",
@@ -390,8 +389,7 @@
     "gcp2021_vic",
     "mb_counts",
     "mb_shp",
-    "wpp2016_vic",
-    "sa2_2016_shp"
+    "wpp2016_vic"
    ],
    "year": 2016,
    "licence": "CC BY 4.0 (ABS copyright page); attribute Australian Bureau of Statistics",

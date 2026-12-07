@@ -179,8 +179,9 @@ model's). The manifest says which. Nothing estimated or simulated may be shown a
   105 (1 km) for Sydney, 142 and 71 for Melbourne.
 - `flow` is people a day each making one journey to work. The journey home is not in it, so count it separately.
 - Both sides are met. The model's report is in the manifest under `model`, and the spread's under `spread`.
-- Distance is the straight line between cell centres, never the network. Pairs further apart than 5 km (walking) or
-  30 km (riding) are dropped.
+- Distance is the straight line between cell centres, never the network. The model drops pairs further apart than
+  5 km (walking) or 30 km (riding). A TableBuilder table may pair two zones that far apart; the spread then keeps every
+  pair of their units (`spread.zonePairsBeyondReach`).
 - While it is the model's, it stands in for the Census's table of origin and destination by mode. That table needs a
   TableBuilder account, which Viveka will open (above).
 
@@ -397,7 +398,7 @@ Each file says its own shape under `shape`, one area to a line.
   above).
   - Riding balances in four rounds.
   - Walking stops at its limit of 500 rounds. By then 0.16% of Sydney's walkers by home and 0.02% of Melbourne's are
-    still not met: they are walkers in units the model could barely reach.
+    still not met.
 - **TableBuilder's reader** was tested on a synthetic export built to the shape of the ABS's CSV:
   - title lines;
   - method headings one column off;
@@ -405,7 +406,11 @@ Each file says its own shape under `shape`, one area to a line.
   - a total row and a total column;
   - a workplace not stated;
   - codes in place of names.
-  No real export has been seen.
+  The whole build was then run with a synthetic export. It held the model's own Sydney pairs, written by SA2 name in
+  TableBuilder's layout, with a "POW not stated" row and a total row. All 5,384 rows matched an SA2, the total row
+  was skipped, and the 45 people with no workplace were counted as unplaced. The journeys came out observed and the
+  cells estimated, under the source `tablebuilder_sydney`. The file was then deleted and both cities rebuilt without
+  it. No real export has been seen.
 - **Scooters.** The sample is thin:
   - 28 e-scooter trips among 1,050 riding trips: 2.5% weighted (1.6% to 3.9%);
   - weekdays: 3.3% (28 of 804);

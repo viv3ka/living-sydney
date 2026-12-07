@@ -160,7 +160,8 @@ def census_part(city, dl, out, g):
             for h_, w_, v_ in sorted(zip(hz.tolist(), wz.tolist(), people.tolist())):
                 if v_ > 0: wr.writerow([codes16[h_], codes16[w_], round(v_, 3)])
         label = 'Walkers' if mode == 'walk' else 'Riders'
-        src_zone = ([f'tablebuilder_{city}'] if observed else [s for s in out.arrays[f'{mode}_home']['sources']] + [f'wpp2016_{c.st.lower()}'])
+        src_units = list(dict.fromkeys(out.arrays[f'{mode}_home']['sources'] + [f'wpp2016_{c.st.lower()}']))  # the counts each zone is spread by
+        src_zone = [f'tablebuilder_{city}'] if observed else src_units
         if observed:
             zwhat = (f'{label} to work on Census day 2016 from each home SA2 (2016) to each work SA2, from the Census\'s own table (TableBuilder: place of '
                      f'usual residence by place of work by method of travel, {"Walked only" if mode == "walk" else "Bicycle"}), as the ABS perturbs it; each '
@@ -183,7 +184,7 @@ def census_part(city, dl, out, g):
                      'The pairs of zones are the gravity model\'s, so the flows are the model\'s, not the Census\'s: it stands in for the Census\'s '
                      'origin-destination table, which needs a TableBuilder account. ') + 'o and d are flat indices on a grid of '
                      f'{g.w // k} by {g.h // k} cells (row * {g.w // k} + column, row 0 the southernmost) with the 100 m grid\'s origin.',
-                     ESTIMATED if observed else SIMULATED, src_zone + ['sa2_2016_shp'], 2016, total=float(f.sum()),
+                     ESTIMATED if observed else SIMULATED, list(dict.fromkeys(src_zone + src_units + ['sa2_2016_shp'])), 2016, total=float(f.sum()),
                      extra={'source': zi['source'], 'spread': si, **({} if observed else {'model': zi['model']})})
     return c, et, j21
 

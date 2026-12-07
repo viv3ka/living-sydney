@@ -3,7 +3,7 @@
  "city": "sydney",
  "built": "2026-12-07",
  "command": "CITY=sydney .geo/venv/bin/python tools/movement/ends.py",
- "seconds": 94,
+ "seconds": 111,
  "grid": {
   "cell": 100,
   "x0": -87000,
@@ -292,8 +292,7 @@
     "gcp2021_nsw",
     "mb_counts",
     "mb_shp",
-    "wpp2016_nsw",
-    "sa2_2016_shp"
+    "wpp2016_nsw"
    ],
    "year": 2016,
    "licence": "CC BY 4.0 (ABS copyright page); attribute Australian Bureau of Statistics",
@@ -388,8 +387,7 @@
     "gcp2021_nsw",
     "mb_counts",
     "mb_shp",
-    "wpp2016_nsw",
-    "sa2_2016_shp"
+    "wpp2016_nsw"
    ],
    "year": 2016,
    "licence": "CC BY 4.0 (ABS copyright page); attribute Australian Bureau of Statistics",
