@@ -1114,6 +1114,48 @@ round.
   ignores one past it** (to go with R's other asks). For Viveka on the sheet: whether sentences that describe what
   the map draws should carry a label of their own, where they are now marked "Inferred".
 
+**After the first deploy** (8 December 2026, about 9:15 am; the deploy itself is recorded under "Toward the first
+deploy").
+
+- **Merged into the plan branch:** C's follow-up (b32b046: `byWeekday` on all 446 live sites and `spread` on each
+  live feed, its means equal to the reviewer's independent working at every value by C's check; the table grows
+  from 497 to 825 KB) and N's third round (1eec561). N's third bakes, Melbourne 9a69060edf and Sydney c2e598723d,
+  were compared here byte for byte with the pinned cities b83ba1c6b2 and acfe1dcf21: only the `p` tiles,
+  `stations.json`, `meta.json` and 147 and 157 `l` tiles differ, and in Sydney `shapes.json`, the same content
+  with two bus routes' keys in another order (Viveka, asked by N: "Leave it"). Bit 7 is on 586,176 links in
+  Melbourne and 360,118 in Sydney, the model's rule's link for link by N's check; the Harbour Bridge's cycleway is
+  joined at both ends for a rider, its north end a ramp. On the trial merge the typecheck was clean, Melbourne's
+  575 and Sydney's 408 tests and the bake's 175 passed. Then the branch was brought up to `sydney` (6006c80).
+  **Sydney's pin has moved to ba401db6e8** (the measured junction at Springwood), so Sydney is baked again on
+  this code before any pin carries `p` tiles; the third bake serves the model and the drawing meanwhile. Still to
+  mend in the bake when it next runs: the tile lists in `meta.json` and the bus routes in `shapes.json` come out
+  in an order that differs between bakes.
+- **M** found, looking at the three count lines it was asked about, that a site's links were every parallel link
+  near its point, so the pieces of one footway in series were summed as if side by side (93 of Melbourne's 227
+  walking sites, 83 of Sydney's 133). Mended on its word here. Left-out sites within two after it: Sydney
+  walking 69 of 123 (63 before; flat guess 47), Melbourne walking 45 of 187 (56 before; flat guess 63), with
+  Melbourne's centre now at 0.29 of its counts. So Melbourne's level without counts is below a flat guess, and
+  what a visitor is shown near counters rests on the correction toward them. The mend exposed two more faults,
+  which M mends before it runs the third bakes: a site matched along its nearest link's direction, which at some
+  Sydney surveys runs across the counted street; and one correction factor for a link's whole week, weekend
+  included, which puts the Harbour Bridge walkway's weekday at 2.5 times its count. Decision 1 stopped or done
+  and decision 2 done, by its report: the walks to stops reach their survey means and the fit scales the walks
+  to trains about as before.
+- **L's third round** (to 8facaf8) claims the review's eight findings mended and awaits C's fields, now merged,
+  and the morning's recording, now whole (240 frames a city from 7:45 to 9:05 am; Sydney's with occupancy on
+  every bus, 104 of 200 trains, the Metro and 8 of 38 light rail vehicles). It goes to the same reviewer when the
+  counters' sentence is wired and the replays run.
+- **S** has the names the live feeds reported that its table lacks (Circular Quay's numbered wharves and Rose Bay
+  Wharf for the ferries; Wynyard, Central, Town Hall and Circular Quay Station for light rail) to check over the
+  whole recording and add.
+- **R** has its asks: bit 7 read wherever the riding bit is (walking pace there, nothing said of riding where
+  the week has no rider), a pulse at any marked node an entry lists, a reading past its end ignored. The sheets
+  on the model's weeks follow M's rerun.
+- **Q's next round** is the fifth review's later work (the bound on refusing a lesser look, a lines-alive answer
+  cut short, the empty mark forgotten at start, the failed-poll message's words, one test through the `Runner`
+  and `Store`) and a log of every poll of the three portals for 24 hours, which the decision on second looks
+  waits for.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
