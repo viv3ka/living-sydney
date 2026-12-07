@@ -274,6 +274,51 @@ describe.runIf(MEL)('the count adapters through what a portal can do', () => {
     }, 120_000);
   }
 
+  // ---- an answer that cannot be right (the fourth review of 8 December) ------------------------------------------------
+
+  for (const share of [0.3, 0.08]) {
+    it(`pedestrian counters, every sum of the table at ${share * 100}% for half an hour, the hour shown read whole before: the polls fail, the list as it was (finding 1)`, async () => {
+      // 4 pm: the hour from 2 pm has been shown whole since about 3:40, and is shown until about 4:36
+      const cut = { from: T + 8 * H, to: T + 8 * H + 30 * MIN, share }, w = pedWorld({ cut: [cut] }), short: string[] = [];
+      let failed = 0;
+      await drive('ped', w, schedule(T, T + 12 * H, EVERY.ped, {}), [], (p) => {
+        readsBack(p); if (p.threw) failed++;
+        const X = p.feed?.at; if (X == null) return;
+        const whole = w.final(X);
+        for (const e of p.list) {
+          const n = (e.props.quality as any)?.walk?.[0], all = whole.get(e.id.split(':')[1]);
+          if (e.basis === 'observed' && n != null && all != null && n < all / 2) short.push(`${iso(p.at)}: ${e.label} shows ${n} for the hour from ${iso(X)}, which holds ${all}`);
+        }
+      }, (at) => at >= cut.from && at < cut.to);
+      expect(short.slice(0, 3), `${short.length} counts shown under half the hour's`).toEqual([]);
+      expect(failed).toBe(6);
+    }, 120_000);
+  }
+
+  /** `world`, its answers to requests matching `match` cut to the rows of `keep`, while `cut` lasts. */
+  const cutting = (world: any, match: string, keep: (r: any) => boolean, cut: { from: number; to: number }) => ({
+    ...world, json: (now: number) => async (u: string) => {
+      const r = await world.json(now)(u);
+      return now >= cut.from && now < cut.to && decodeURIComponent(u).includes(match) && Array.isArray(r) ? r.filter(keep) : r;
+    },
+  });
+  it('count lines and Casey\'s channels, the hour shown answered with fewer rows than before for half an hour: the polls fail, the list as it was (finding 1)', async () => {
+    const third = (id: string) => [...id].reduce((a, c) => a + c.charCodeAt(0), 0) % 3 === 0;
+    // the count lines' hour from 2 pm is all in at 4:15; Casey's from 1 pm by 3:30, and the next begins at 4
+    for (const [kind, w, cut] of [
+      ['lines', cutting(linesWorld(T - 3 * DAY, {}), "datetime = date'", (r) => third(r.countlineid), { from: T + 8 * H + 20 * MIN, to: T + 8 * H + 50 * MIN }), { from: T + 8 * H + 20 * MIN, to: T + 8 * H + 50 * MIN }],
+      ['casey', cutting(caseyWorld(T - 3 * DAY, {}), 'date >=', (r) => third(r.dev_netid), { from: T + 7 * H + 30 * MIN, to: T + 8 * H }), { from: T + 7 * H + 30 * MIN, to: T + 8 * H }],
+    ] as [Kind, any, { from: number; to: number }][]) {
+      const counts = showsCounts(kind, w); let failed = 0;
+      await drive(kind, w, schedule(T, T + 12 * H, EVERY[kind], {}), [], (p) => {
+        readsBack(p); counts.check(p); if (p.threw) failed++;
+        expect(shownFeed(p.list) ?? 'counted', `${kind} at ${iso(p.at)}`).toBe('counted');
+      }, (at) => at >= cut.from && at < cut.to);
+      expect(counts.wrong, `${kind}: counts held but not shown`).toEqual([]);
+      expect(failed, kind).toBe(2);
+    }
+  }, 120_000);
+
   for (const [label, moves] of PED_MOVES) {
     it(`pedestrian counters, the portal ${label}, the feed falling: never shown as counted on an hour whose whole look fails; an hour still coming in says so`, async () => {
       const m: Moves = { ...moves, health: (h) => (h >= T + 10 * H ? 0.05 : 1) }, pw = pedWorld(m), coming: string[] = [];

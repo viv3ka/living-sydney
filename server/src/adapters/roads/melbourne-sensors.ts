@@ -3,7 +3,7 @@ import { inBounds, type Entity } from '../../../../shared/model.ts';
 import type { CountSite } from '../../../../shared/movement/shapes.ts';
 import { fewer, judgeCounter, judgeFeed, quietHours, shownAs, staleFeed, step } from '../../../../shared/movement/quality.ts';
 import { readings } from '../env/_readings.ts';
-import { COMING, countsTable, feedNote, keep, kept, KIND_LABEL, kindOfDay, noCount, quality, remember, tableDays, tableUsual, usualEntity, type Kept } from './_quality.ts';
+import { COMING, Unsound, countsTable, feedNote, keep, kept, KIND_LABEL, kindOfDay, noCount, quality, remember, tableDays, tableUsual, usualEntity, type Kept } from './_quality.ts';
 
 /**
  * The City of Melbourne's street sensors, from its open data portal (Opendatasoft, CC BY 4.0): the pedestrian counting system
@@ -113,7 +113,7 @@ export function judgePedestrians(input: PedestrianInput & { k: Kept; table?: Map
     usual += u; counted += hour.get(id)?.total ?? 0; n++;
   }
   // what the look held: the people counted in the hour by every counter, which only grows as minutes land; a later look at
-  // the hour holding fewer (the hour leaving the table, a reply cut short) is the table failing, and changes nothing
+  // the hour holding fewer (the hour leaving the table, a reply cut short) is the table failing, and fails the poll
   let held = 0; for (const [, t] of hour) held += t.total;
   // a feed that was only late, its table filling again: the counters that were counting when it went quiet and are not back
   // may still come, and an hour without them is not yet the feed's (judgeFeed, `more`). Not on the hour looked at again whole
@@ -127,8 +127,9 @@ export function judgePedestrians(input: PedestrianInput & { k: Kept; table?: Map
       more += u; moreN++;
     }
   }
-  const v = stale ? staleFeed(at, input.stale ?? undefined) : judgeFeed({ at, counted, usual, n, held, ...(moreN ? { more, moreN } : {}) }), set = fewer(k.feed, v);
-  if (!set) k.feed = step(k.feed, v);
+  const v = stale ? staleFeed(at, input.stale ?? undefined) : judgeFeed({ at, counted, usual, n, held, ...(moreN ? { more, moreN } : {}) });
+  if (fewer(k.feed, v)) throw new Unsound(`pedestrian counts: the hour from ${new Date(at).toISOString()} holds ${held} people, fewer than when it was last read`);
+  k.feed = step(k.feed, v);
   // the feed counted, and the hour as it stands failing were it whole (the counters with minutes still to land holding what
   // they hold): it is not yet the feed's to show, and every counter shows its usual until they land, or the hour is judged whole
   const pending = !stale && comingN > 0 && k.feed?.state === 'counted' && judgeFeed({ at, counted: counted + comingHeld, usual: usual + coming, n: n + comingN }).says === 'fails';
@@ -139,7 +140,7 @@ export function judgePedestrians(input: PedestrianInput & { k: Kept; table?: Map
     const c = (k.counters[id] ??= {});
     // judged only on an hour the feed has counts for: not while it is stale, nor while it is late still; and a counter with no
     // minute yet in the hour, whose minutes may still land, only once the hour is looked at again whole
-    if (!stale && !set && !k.feed!.late && ((seen != null && seen >= at) || input.whole)) {
+    if (!stale && !k.feed.late && ((seen != null && seen >= at) || input.whole)) {
       const n = hour.get(id)?.total, hours = seen != null && seen >= at ? remember(c.hours, { at, n: n ?? 0, usual: usualAt(id)(at) }) : quietHours(seen, at, usualAt(id), input.seenFrom);
       c.st = step(c.st, judgeCounter(hours));
       // a counter with no minutes yet keeps the hours it had, so that its minutes landing late find them
@@ -252,11 +253,14 @@ export default defineAdapter([
       // Only while the table still holds it, about sixteen hours: an hour older, a server away that long, is gone from it
       const again = !stale && k.feed?.was && k.feed.at != null && k.feed.at < hour[0] && k.feed.at >= newest - 14 * HOUR ? k.feed.at : undefined;
       const [q, h, before] = stale ? [new Map<number, Tally>(), new Map<number, Tally>(), undefined] : await Promise.all([counts(ctx, quarter), counts(ctx, hour), again != null ? counts(ctx, [again, again + HOUR]) : undefined]);
+      // a look again that holds less than the one before is set aside: nothing is judged from it, and it shows nothing
       if (again != null) {
-        judgePedestrians({
-          locations: pedDay.locations, alive, quarter: new Map(), hour: before!, q: [again + 45 * MIN, again + HOUR], h: [again, again + HOUR], now,
-          k, table: countsTable(), seenFrom: newest - 14 * HOUR, whole: true,
-        });
+        try {
+          judgePedestrians({
+            locations: pedDay.locations, alive, quarter: new Map(), hour: before!, q: [again + 45 * MIN, again + HOUR], h: [again, again + HOUR], now,
+            k, table: countsTable(), seenFrom: newest - 14 * HOUR, whole: true,
+          });
+        } catch (e) { if (!(e instanceof Unsound)) throw e; }
       }
       const list = judgePedestrians({
         locations: pedDay.locations, alive: stale ? [] : alive, quarter: q, hour: h, usual: usual(pedDay.usual, localHour(hour[0])), q: quarter, h: hour, now,

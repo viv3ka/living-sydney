@@ -165,6 +165,10 @@ export function quality(shown: Standing, feed: { id: string; name: string; st?: 
   };
 }
 
+/** An answer that cannot be right: a look at an hour that holds less than the look before it (rows, or people counted, only
+ *  come in). The poll fails, so that nothing is judged or shown from it, and the list a visitor has stays as it was. */
+export class Unsound extends Error {}
+
 /** What a counter shows while its feed's hour is still coming in: the hour as it stands would fail were it whole. */
 export const COMING = "This hour's counts are still coming in.";
 /** What `props.quality` says of a counter that is counted but sent nothing for the hour shown: missing for this hour, its
