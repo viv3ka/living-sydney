@@ -104,21 +104,24 @@ export function conditionsNow(P: Parameters, c: Conditions): { walk: ModeNow; ri
   return { walk: modeNow(P, 'walk', c), ride: modeNow(P, 'ride', c) };
 }
 
-/** Rain kept between readings, so that "the last two hours" can be read: one sample a minute at most. */
+/** Rain kept between readings, so that "the last two hours" can be read: one sample a minute at most, taken while the weather
+ *  is the present. A sample stands for at most `HOLD` after it, so a stretch with no sample (the server stopped, or the
+ *  weather fell silent) is not known, and the two hours are said only where nearly all of them are. */
 export class RainMemory {
+  static readonly HOLD = 5 * 60e3;
   private s: { t: number; mmh: number }[] = [];
   add(t: number, mmh: number | undefined) {
     if (mmh === undefined) return; const last = this.s.at(-1); if (last && t - last.t < 60e3) return;
     this.s.push({ t, mmh }); while (this.s.length && t - this.s[0].t > 2.5 * 3600e3) this.s.shift();
   }
-  /** millimetres in the two hours to `now`, or undefined where fewer than two hours are kept */
+  /** millimetres in the two hours to `now`, or undefined where less than two hours less five minutes of them is known */
   last2h(now: number): number | undefined {
-    if (!this.s.length || now - this.s[0].t < 2 * 3600e3 - 5 * 60e3) return undefined;
-    let mm = 0;
+    const from = now - 2 * 3600e3; let mm = 0, known = 0;
     for (let i = 0; i < this.s.length; i++) {
-      const a = Math.max(this.s[i].t, now - 2 * 3600e3), b = Math.min(this.s[i + 1]?.t ?? now, now);
-      if (b > a) mm += (this.s[i].mmh * (b - a)) / 3600e3;
+      const a = Math.max(this.s[i].t, from), b = Math.min(this.s[i + 1]?.t ?? now, now, this.s[i].t + RainMemory.HOLD);
+      if (b > a) { mm += (this.s[i].mmh * (b - a)) / 3600e3; known += b - a; }
     }
+    if (known < 2 * 3600e3 - 5 * 60e3) return undefined;
     return Math.round(mm * 100) / 100;
   }
   toJSON() { return this.s; }

@@ -28,6 +28,9 @@ export const ARRIVAL_TRUST = 0.2;
 /** A vehicle's fullness is kept for the field this long, ms. */
 const VEHICLE_KEEP = 45 * 60e3;
 const KV = { fullness: 'movement:fullness', rain: 'movement:rain' };
+/** The weather reading is the present for this long after its time, ms: the bound weather-now itself sets on an observation
+ *  it gives as current (server/src/adapters/env/weather.ts). A feed silent longer is read as no weather. */
+export const WEATHER_AGE = 100 * 60e3;
 /** The reading goes to the history's env table at most once in each block this long, ms (core/db.ts historyOf). */
 export const HISTORY_EVERY = 5 * 60e3;
 
@@ -78,7 +81,8 @@ export class PresentHour {
   private read(now: number): MovementReading | null {
     if (this.shares.year !== new Date(now).getUTCFullYear()) this.shares = { year: new Date(now).getUTCFullYear(), v: darkShares(new Date(now).getUTCFullYear(), this.place) };
     const T = today(now, this.place, this.tables.holidays, this.tables.school, this.shares.v), hour = Math.floor(T.hour);
-    const weather = this.store.envs.get('weather')?.value as WeatherNow | undefined;
+    // the weather only while it is the present: a reading older than weather-now calls current is none
+    const w = this.store.envs.get('weather'), weather = w && now - w.t <= WEATHER_AGE ? (w.value as WeatherNow) : undefined;
     this.rain.add(now, weather?.precipMmH ?? weather?.rainMmH);
     const { walk, ride } = conditionsNow(this.tables.P, { weather, rain2h: this.rain.last2h(now), hour: T.hour, dark: T.dark, darkShare: T.darkShare, normal: this.tables.normal });
 

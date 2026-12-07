@@ -16,6 +16,7 @@ import { PEDESTRIANS } from '../server/src/adapters/roads/melbourne-sensors.ts';
 import { Db } from '../server/src/core/db.ts';
 import { Store } from '../server/src/core/store.ts';
 import { VEHICLES } from '../server/src/movement/arrivals.ts';
+import { RainMemory } from '../server/src/movement/conditions.ts';
 import { FullnessBook } from '../server/src/movement/fullness.ts';
 import { at } from '../server/src/movement/day.ts';
 import { HISTORY_EVERY, loadTables, PresentHour, readTables, type Tables } from '../server/src/movement/hour.ts';
@@ -212,5 +213,30 @@ describe.runIf(CITY.id === 'sydney')("finding 5: a line's fuller sentence counts
     for (let i = 0; i < 60; i++) b.observe('2509_333', 'weekday', 8, 'STANDING_ROOM_ONLY', now);
     const after = b.against('bus', '2509_333', 'weekday', 8, 'STANDING_ROOM_ONLY', now)!;
     expect(at0.n).toBe(3184); expect(after.n).toBe(3244); expect(after.ratio / at0.ratio).toBeGreaterThan(0.97);
+  });
+});
+
+describe('finding 6: a weather feed that has fallen silent is not the present', () => {
+  const rainy = (t: number) => ({ key: 'weather', value: { tempC: 19, feelsC: 18, precipMmH: 3, gustMps: 6, windMps: 4 }, t, source: 'weather-now', basis: 'observed' as const });
+  it('reads weather last given 20 hours ago as no weather: no multiplier, no rain, no sentence', () => {
+    const { store, hour } = present(), now = at('2026-12-08', 10, CITY.timeZone);
+    store.setEnv(rainy(at('2026-12-07', 14, CITY.timeZone)));
+    const r = hour.tick(now)!;
+    expect(r.walk).toEqual({}); expect(r.ride).toEqual({});
+    expect([...store.observations.keys()].filter((k) => /weather|rain/.test(k))).toEqual([]);
+  });
+  it('reads weather given half an hour ago, as weather-now gives an observation, as the present', () => {
+    const { store, hour } = present(), now = at('2026-12-08', 10, CITY.timeZone);
+    store.setEnv(rainy(now - 30 * 60e3));
+    expect(hour.tick(now)!.walk.commute).toBeLessThan(1);
+  });
+  it('knows no two hours of rain across a stop: ten minutes of rain at 4 mm an hour, then 100 minutes with no sample', () => {
+    const m = new RainMemory(), stop = at('2026-12-08', 13, CITY.timeZone), start = stop + 100 * 60e3;
+    for (let t = stop - 2.4 * 3600e3; t <= stop; t += 60e3) m.add(t, t > stop - 10 * 60e3 ? 4 : 0);
+    const back = RainMemory.from(JSON.parse(JSON.stringify(m))); back.add(start, 0);
+    expect(back.last2h(start)).toBeUndefined();
+    // and once two hours of samples follow the stop, what fell in them
+    for (let t = start + 60e3; t <= start + 2 * 3600e3; t += 60e3) back.add(t, t < start + 30 * 60e3 ? 2 : 0);
+    expect(back.last2h(start + 2 * 3600e3)).toBeCloseTo(1, 1);
   });
 });
