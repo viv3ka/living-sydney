@@ -1,7 +1,7 @@
 import { cityDate, cityOffsetMs, defineAdapter, type AdapterContext } from '../../core/adapter.ts';
 import { inBounds, type Entity } from '../../../../shared/model.ts';
 import type { CountSite } from '../../../../shared/movement/shapes.ts';
-import { judgeCounter, judgeFeed, quietHours, RULE, shownAs, staleFeed, step, type CounterHour, type FeedHour, type Rule, type Standing } from '../../../../shared/movement/quality.ts';
+import { fewer, judgeCounter, judgeFeed, quietHours, RULE, shownAs, staleFeed, step, type CounterHour, type FeedHour, type Rule, type Standing, type Verdict } from '../../../../shared/movement/quality.ts';
 import { readings } from '../env/_readings.ts';
 import { span } from './melbourne-sensors.ts';
 import { CsvRows, flat, readCsv, yielder } from './_csvrows.ts';
@@ -241,7 +241,11 @@ export function judgeLines(input: CountLinesInput & { k: Kept; stale?: number | 
  *  the rule's (a test of a fixture that keeps a few of an hour's lines judges them as the feed they stand for). */
 export function stepLines(input: Omit<CountLinesInput, 'now'> & { k: Kept; stale?: number | null; rule?: Rule; whole?: boolean }): LineHour[] {
   const { hour, k, table, rule = RULE } = input, at = hour[0], lines = lineHours(input), stale = input.stale !== undefined;
-  k.feed = step(k.feed, stale ? staleFeed(at, input.stale ?? undefined) : judgeFeed(feedHour(lines, at, input.whole), rule), rule);
+  // what the look held: the hour's rows, which only come in
+  const v = stale ? staleFeed(at, input.stale ?? undefined) : judgeFeed({ ...feedHour(lines, at, input.whole), held: (input.rows ?? []).length }, rule);
+  // a later look at the hour that holds fewer rows than the one before it is the portal failing: it changes nothing
+  if (fewer(k.feed, v)) return lines;
+  k.feed = step(k.feed, v, rule);
   // the lines are judged only on an hour the feed has counts for: not while it is stale, nor while it is late still
   if (stale || k.feed.late) return lines;
   for (const l of lines) {
@@ -417,10 +421,13 @@ export function judgeCasey({ rows, usual, usualHour, hour, from, now, k, table, 
   // the feed steps down only when the portal has nothing new: its channels are never judged together by their share, however
   // many report. Judged so, they stepped down 32 times in 19 weeks, 26 of them between midnight and 7 am, and in every hour
   // that failed a channel had counted nobody: a fault of one channel, which the counter rule finds channel by channel
-  // (handoff-quality.md, finding 5 of the review of 8 December, and 5b of the second).
-  k.feed = step(k.feed, stale !== undefined ? staleFeed(hour, stale ?? undefined) : { at: hour, says: 'holds' });
+  // (handoff-quality.md, finding 5 of the review of 8 December, and 5b of the second). What the look held: the hour's rows
+  // marked Active with a count; a later look at the hour holding fewer is the portal failing, and changes nothing.
+  const held = [...by.values()].filter((m) => { const r = m.get(hour); return r?.dev_label === 'Active' && r.val_calibrated != null; }).length;
+  const v: Verdict = stale !== undefined ? staleFeed(hour, stale ?? undefined) : { at: hour, says: 'holds', held }, set = fewer(k.feed, v);
+  if (!set) k.feed = step(k.feed, v);
   // a channel is judged on the hours asked for, the newest included: never on none
-  const judging = stale === undefined && !k.feed.late && hour >= from;
+  const judging = stale === undefined && !set && !k.feed!.late && hour >= from;
   const out: Entity[] = [];
   for (const id of ids) {
     const last = newest.get(id); if (last?.dev_label === 'Deactivated') continue;
@@ -499,8 +506,9 @@ export async function pollLines(ctx: AdapterContext, now: number, rule: Rule = R
   if (!lineDay.places.size) throw new Error('count lines: the archive placed no line');
   const at = stale ? due : newest;
   // the hour judged before, while it was the newest, is judged again, whole, once a newer hour has come: its rows may have
-  // come in after it was last seen (a feed catching up publishes an hour's first rows, then the next hour's)
-  const again = !stale && k.feed?.was && k.feed.at != null && k.feed.at < at ? k.feed.at : undefined;
+  // come in after it was last seen (a feed catching up publishes an hour's first rows, then the next hour's). Within a day:
+  // the lines alive are asked for the newest hour, and an hour older, a server or the API away that long, is past closing
+  const again = !stale && k.feed?.was && k.feed.at != null && k.feed.at < at && k.feed.at >= at - DAY ? k.feed.at : undefined;
   const hourRows = (t: number) => ctx.json(q(`${TAC}/exports/json`, { select: 'countlineid,countlinename,datetime,classcounts_pedestrian,classcounts_cyclist,classcounts_escooter', where: `datetime = date'${iso(t)}'` }), { timeoutMs: 60000 });
   const [rows, alive, before] = stale ? [[], [], undefined] : await Promise.all([
     hourRows(at),

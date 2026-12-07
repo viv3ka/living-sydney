@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { HERE } from '../server/src/core/adapter.ts';
-import type { Kept } from '../server/src/adapters/roads/_quality.ts';
+import { pollLines } from '../server/src/adapters/roads/melbourne-counts.ts';
+import { sound, type Kept } from '../server/src/adapters/roads/_quality.ts';
+import { fewer, judgeFeed, RULE, step, type Standing } from '../shared/movement/quality.ts';
 import type { Entity } from '../shared/model.ts';
 
 /** The mending of what the third review of 8 December found in workstream Q (docs/active-travel/handoff-quality.md, "The
@@ -10,6 +12,90 @@ import type { Entity } from '../shared/model.ts';
 const MEL = HERE.has('melbourne');
 const H = 3600e3, MIN = 60e3, DAY = 24 * H;
 const fx = (f: string) => JSON.parse(readFileSync(new URL(`./fixtures/melbourne/${f}`, import.meta.url), 'utf8'));
+const text = (f: string) => readFileSync(new URL(`./fixtures/melbourne/${f}`, import.meta.url), 'utf8');
+/** The count lines' fixtures from the API keep 7 or 8 of an hour's 186 rows: judged as the feed they stand for (RULE.feedCounters). */
+const FEW = { ...RULE, feedCounters: 1 };
+
+/** The City's per-minute pedestrian table, played from `com-pedestrian-silent-56.json` (from the hourly table): each hour's
+ *  count spread over its minutes, the newest minute `lag` behind `now` (36 minutes), sixteen hours held. From `stop` the table
+ *  makes no progress until `back`, and with `lost` the minutes between are never filled in. Answers the adapter's queries as
+ *  the portal does, and counts them. */
+function pedestrianTable(o: { stop?: number; back?: number; lost?: boolean; lag?: number } = {}) {
+  const cut = fx('com-pedestrian-silent-56.json') as { from: string; sensors: Record<string, (number | null)[]>; locations: any[] };
+  const from = Date.parse(cut.from), M = 60e3, stop = o.stop ?? Infinity, back = o.back ?? Infinity, asked: string[] = [];
+  const newest = (now: number) => { const n = Math.floor((now - (o.lag ?? 36) * M) / M) * M; return n >= stop && n < back ? stop : n; };
+  const shown = (t: number, now: number) => t < newest(now) && t >= newest(now) - 16 * H && !(o.lost && t >= stop && t < back);
+  const json = (now: number) => async (url: string) => {
+    const u = decodeURIComponent(url); asked.push(u);
+    if (u.includes('sensor-locations')) return cut.locations;
+    if (u.includes('monthly-counts-per-hour')) return [];
+    if (u.includes('max(sensing_datetime)')) {
+      return Object.entries(cut.sensors).flatMap(([id, v]) => {
+        for (let i = v.length - 1; i >= 0; i--) {
+          const t = from + i * H; if (!v[i]) continue;
+          let last = Math.min(t + 59 * M, newest(now) - M); while (last >= t && !shown(last, now)) last -= M;
+          if (last >= t) return [{ location_id: id, last: new Date(last).toISOString() }];
+        }
+        return [];
+      });
+    }
+    const m = /sensing_datetime >= date'([^']+)' and sensing_datetime < date'([^']+)'/.exec(u);
+    if (!m) throw new Error(`unexpected ${u}`);
+    const a = Date.parse(m[1]), b = Date.parse(m[2]);
+    return Object.entries(cut.sensors).flatMap(([id, v]) => {
+      let total = 0;
+      for (let i = 0; i < v.length; i++) {
+        if (!v[i]) continue;
+        let minutes = 0; for (let t = from + i * H; t < from + (i + 1) * H; t += M) if (t >= a && t < b && shown(t, now)) minutes++;
+        total += (v[i]! * minutes) / 60;
+      }
+      return total > 0 ? [{ location_id: id, total_of_directions: Math.round(total), direction_1: 0, direction_2: 0 }] : [];
+    });
+  };
+  return { json, asked };
+}
+/** The pedestrian adapter, fresh, polled at each of `times` on `table` with one store; what the store and the entities said
+ *  after each. */
+async function pollPedestrians(table: ReturnType<typeof pedestrianTable>, times: number[], store = new Map<string, unknown>()) {
+  vi.resetModules();
+  vi.useFakeTimers({ toFake: ['Date'] });
+  const ped = ((await import('../server/src/adapters/roads/melbourne-sensors.ts')).default as any[]).find((x) => x.id === 'com-pedestrian-past-hour');
+  const seen: { at: number; feed?: Standing; observed: number; shown: number; down: number; note?: string; asked: string[] }[] = [];
+  for (const t of times) {
+    vi.setSystemTime(t);
+    let list: Entity[] = [], note: string | undefined;
+    const n = table.asked.length;
+    await ped.poll({ json: table.json(t), setEntities: (l: Entity[]) => { list = l; }, log: () => {}, note: (x?: string) => { note = x; },
+      cacheGet: (k: string) => store.get(k), cacheSet: (k: string, v: unknown) => store.set(k, JSON.parse(JSON.stringify(v))) });
+    const k = store.get('quality') as Kept;
+    seen.push({ at: t, feed: k.feed, observed: list.filter((e) => e.basis === 'observed').length, shown: list.length, note, asked: table.asked.slice(n),
+      down: Object.values(k.counters).filter((c) => c.st && c.st.state !== 'counted').length });
+  }
+  vi.useRealTimers();
+  return seen;
+}
+const july = (d: number, h: number, m = 40) => Date.parse(`2026-07-${d}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00+10:00`);
+
+/** The count lines' API, answering from the API fixtures: the newest hour `newest`, each hour's rows by `rowsAt`, the lines
+ *  alive by `alive`; the archive for the places. */
+function linesApi(o: { rowsAt: (t: number) => any[]; newest: number; alive: any[]; store: Map<string, unknown> }) {
+  const seen = { set: [] as Entity[][], notes: [] as (string | undefined)[], urls: [] as string[] };
+  const ctx = {
+    json: async (url: string) => {
+      const u = decodeURIComponent(url); seen.urls.push(u);
+      if (u.includes('order_by=datetime')) return { results: [{ datetime: new Date(o.newest).toISOString() }] };
+      if (u.includes('group_by=countlineid')) return o.alive;
+      return o.rowsAt(Date.parse(/datetime = date'([^']+)'/.exec(u)![1]));
+    },
+    buffer: async () => Buffer.from(text('com-transport-activity-counts-archive.csv')),
+    setEntities: (l: Entity[]) => seen.set.push(l), log: () => {}, note: (t?: string) => seen.notes.push(t),
+    cacheGet: (k: string) => o.store.get(k), cacheSet: (k: string, v: unknown) => o.store.set(k, JSON.parse(JSON.stringify(v))),
+  } as any;
+  return { ctx, seen };
+}
+const good = () => fx('com-transport-activity-counts-before.json') as any[];
+const at = (rows: any[], t: number) => rows.map((r) => ({ ...r, datetime: new Date(t).toISOString() }));
+const alive = (t: number) => good().map((r) => ({ countlineid: r.countlineid, last: new Date(t - H).toISOString() }));
 
 /** Casey's adapter, fresh, with a store and a portal answering `rows()` for the hours asked for, empty for the usual and the
  *  channels' last Active rows. */
@@ -50,5 +136,60 @@ describe.runIf(MEL)('III.1. Casey after two days without a poll', () => {
         expect(out.list.filter((e) => e.basis === 'observed').length, `${gap} h on`).toBeGreaterThan(0);
       }
     }
+  });
+});
+
+describe('III.2. a later look that holds less than the one before it changes nothing', () => {
+  afterEach(() => { vi.useRealTimers(); vi.resetModules(); });
+  const t = Date.parse('2026-11-16T08:00:00Z');
+
+  it('sets aside a look at the same hour holding fewer rows, and takes one holding as many or more', () => {
+    const first = step({ state: 'counted', run: 0, at: t - H }, judgeFeed({ at: t, counted: 900, usual: 1000, n: 20, held: 20 }));
+    expect(first.was).toMatchObject({ says: 'qualifies', held: 20 });
+    // the hour asked again answers empty: the portal failing, not an hour that held nothing
+    const empty = judgeFeed({ at: t, counted: 0, usual: 1000, n: 20, held: 0 });
+    expect(fewer(first, empty)).toBe(true);
+    expect(step(first, empty)).toBe(first);
+    // as many rows, or more: the later look is the fuller, whatever it says
+    expect(step(first, judgeFeed({ at: t, counted: 50, usual: 1000, n: 20, held: 20 }))).toMatchObject({ state: 'impaired' });
+    expect(step(first, judgeFeed({ at: t, counted: 950, usual: 1000, n: 20, held: 22 }))).toMatchObject({ state: 'counted', was: { held: 22 } });
+    // kept and read back
+    expect(sound({ feed: first, counters: {} }).feed).toEqual(first);
+  });
+
+  it.runIf(MEL)('pedestrian counters: polls stop twenty hours while the table runs on; the hour judged before has left it, is not asked again, and nothing steps down (com-pedestrian-silent-56.json, from the hourly table)', async () => {
+    const table = pedestrianTable(), times = [july(10, 16), july(11, 12), july(11, 12, 45), july(11, 13), july(11, 14), july(11, 15)];
+    const seen = await pollPedestrians(table, times);
+    for (const s of seen) {
+      expect(s.feed, new Date(s.at).toISOString()).toMatchObject({ state: 'counted' });
+      expect(s.down).toBeLessThanOrEqual(2);
+      expect(s.observed).toBeGreaterThan(90);
+    }
+    // the hour judged at 4:40 pm on the 10th, 3 to 4 pm, is not asked for again at 12:40 pm on the 11th
+    expect(seen[1].asked.some((u) => u.includes("sensing_datetime >= date'2026-07-10T05:00:00Z'"))).toBe(false);
+  });
+
+  it.runIf(MEL)('count lines: the hour judged before, asked again, answers empty once: the feed stays counted, every line shown (from the API)', async () => {
+    const X = t, store = new Map<string, unknown>([['quality', { feed: { state: 'counted', run: 0, at: X - H, was: { says: 'qualifies', from: { state: 'counted', run: 0, at: X - 2 * H } } }, counters: {} }]]);
+    let c = linesApi({ rowsAt: (h) => at(good(), h), newest: X, alive: alive(X), store });
+    await pollLines(c.ctx, X + H + 20 * MIN, FEW);
+    // (two hours on: the fixture's rows, the same each hour, would read as stuck counts by the fifth)
+    for (let i = 1; i <= 2; i++) {
+      const Y = X + i * H;
+      c = linesApi({ rowsAt: (h) => (i === 1 && h === X ? [] : at(good(), h)), newest: Y, alive: alive(Y), store });
+      await pollLines(c.ctx, Y + H + 20 * MIN, FEW);
+      expect((store.get('quality') as Kept).feed, `X+${i}`).toMatchObject({ state: 'counted', at: Y });
+      expect(c.seen.notes[0]).toBeUndefined();
+      expect(c.seen.set[0].filter((e) => e.basis === 'observed')).toHaveLength(8);
+    }
+  });
+
+  it.runIf(MEL)('count lines: a store judged forty days ago does not ask for that hour again (from the API)', async () => {
+    const store = new Map<string, unknown>([['quality', { feed: { state: 'counted', run: 0, at: t - 960 * H, was: { says: 'qualifies', from: { state: 'counted', run: 0, at: t - 961 * H } } }, counters: {} }]]);
+    const c = linesApi({ rowsAt: (h) => (h === t ? at(good(), t) : []), newest: t, alive: alive(t), store });
+    await pollLines(c.ctx, t + H + 12 * MIN, FEW);
+    expect(c.seen.urls.filter((u) => u.includes("datetime = date'"))).toHaveLength(1);
+    expect((store.get('quality') as Kept).feed).toMatchObject({ state: 'counted', at: t });
+    expect(c.seen.set[0].filter((e) => e.basis === 'observed')).toHaveLength(8);
   });
 });

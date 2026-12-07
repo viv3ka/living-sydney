@@ -83,11 +83,13 @@ export type Reason =
 /** What one hour says. `fails` steps a counted counter down; `qualifies` counts toward the run that steps it up; `short` (an
  *  hour of a feed between the two thresholds, holding `share` of its usual) does neither but breaks the run; `holds` (an hour
  *  too quiet to tell) leaves everything as it was. `open` marks a look at an hour whose rows still come in, which more rows
- *  could worsen: it steps nothing up. */
-export type Verdict =
+ *  could worsen: it steps nothing up. `held`, how much the look held (rows, or people counted), where the adapter says: a
+ *  later look at the same hour that holds less is set aside (`fewer`). */
+export type Verdict = (
   | { at: number; says: 'fails'; state: 'impaired' | 'missing'; since?: number; reason: Reason }
   | { at: number; says: 'short'; share?: number }
-  | { at: number; says: 'qualifies' | 'holds'; open?: true };
+  | { at: number; says: 'qualifies' | 'holds'; open?: true }
+) & { held?: number };
 
 /** A counter's or a feed's standing between hours: what is kept between runs, and survives a restart. */
 export interface Standing {
@@ -104,16 +106,17 @@ export interface Standing {
   late?: true;
   /** the start of the first hour of the run that is stepping it up, while `run` is above 0: since when it has counted again */
   back?: number;
-  /** what the newest hour was judged, and the standing before it: the hour judged again while its rows still come in is
-   *  judged afresh from that standing when it is judged better, so that a row landing late is not lost */
-  was?: { says: Verdict['says']; from?: Omit<Standing, 'was'> };
+  /** what the newest hour was judged, how much that look held, and the standing before it: the hour judged again while its
+   *  rows still come in is judged afresh from that standing, so that a row landing late is not lost */
+  was?: { says: Verdict['says']; from?: Omit<Standing, 'was'>; held?: number };
 }
 
 /**
  * One step: the standing after the hour `v`. A counter or feed first seen is counted unless its first hour fails. The newest
  * hour judged again (a poll that comes back before the next hour, its late rows landed, or the adapter's look at it whole once
  * a newer hour has come) is judged afresh from the standing before it, whatever the later look says: rows only come in, so
- * the later look is the fuller one, and more rows can turn an hour too quiet to tell into one that fails.
+ * the later look is the fuller one, and more rows can turn an hour too quiet to tell into one that fails. A later look that
+ * holds less than the one before it is the portal failing, not a fuller hour, and changes nothing (`fewer`).
  */
 export function step(prev: Standing | undefined, v: Verdict, rule: Pick<Rule, 'run' | 'afterLate'> = RULE): Standing {
   // a feed with nothing new: the newest hour it has sent stays the newest judged, so that the hours it sends on coming back,
@@ -122,16 +125,20 @@ export function step(prev: Standing | undefined, v: Verdict, rule: Pick<Rule, 'r
     const { was: _, at: __, ...s } = stepOnce(prev, v, rule);
     return prev?.at != null ? { ...s, at: prev.at } : s;
   }
-  if (prev?.was && prev.at === v.at) return once(prev.was.from, v, rule);
+  if (prev?.was && prev.at === v.at) return fewer(prev, v) ? prev : once(prev.was.from, v, rule);
   return once(prev, v, rule);
 }
+/** Whether `v` looks again at the hour `prev` judged last and holds less than that look did (fewer rows, fewer people): rows
+ *  only come in, so it is set aside. An adapter asks before judging the hour's counters, which are set aside with it. */
+export const fewer = (prev: Standing | undefined, v: Verdict): boolean =>
+  prev?.was?.held != null && v.held != null && prev.at === v.at && v.held < prev.was.held;
 function once(prev: Standing | undefined, v: Verdict, rule: Pick<Rule, 'run' | 'afterLate'>): Standing {
   const s = stepOnce(prev, v, rule);
   if (s === prev) return prev;
   // an older hour that fails steps down, and the newest can no longer be judged again
   if (prev?.at != null && v.at < prev.at) { const { was: _, ...rest } = s; return rest; }
   const from = prev && (({ was: _, ...rest }) => rest)(prev);
-  return { ...s, was: { says: v.says, ...(from ? { from } : {}) } };
+  return { ...s, was: { says: v.says, ...(from ? { from } : {}), ...(v.held != null ? { held: v.held } : {}) } };
 }
 function stepOnce(prev: Standing | undefined, v: Verdict, rule: Pick<Rule, 'run' | 'afterLate'>): Standing {
   const at = Math.max(prev?.at ?? -Infinity, v.at);
@@ -224,14 +231,19 @@ export function quietHours(lastCount: number | undefined, at: number, usual: (t:
 
 /** One hour of a feed: what all its counters counted that have a usual, their usual summed, and how many they are (`n`). For a
  *  feed of vehicles that report fullness, `counted` is the vehicles reporting and `usual` the number that usually do. `more`
- *  and `moreN`, where counters not in the sum may still join it with a row for the hour: their usual summed, and how many. */
-export interface FeedHour { at: number; counted: number; usual: number; n?: number; more?: number; moreN?: number }
+ *  and `moreN`, where counters not in the sum may still join it with a row for the hour: their usual summed, and how many.
+ *  `held`, how much the look held, passed on to the verdict. */
+export interface FeedHour { at: number; counted: number; usual: number; n?: number; more?: number; moreN?: number; held?: number }
 
 /** Fails when the hour holds less than `rule.low` of the usual (missing when it holds nothing), qualifies at `rule.up` or
  *  more, falls short between, and holds when the usual is too small to tell, or the counters too few. A verdict that the
  *  counters still to come could worsen, were each to count nobody, is `open`: an hour too few to tell that they would make
  *  one to judge, or one that qualifies only while they are left out. */
 export function judgeFeed(h: FeedHour, rule: Pick<Rule, 'low' | 'up' | 'feedUsual' | 'feedCounters'> = RULE): Verdict {
+  const v = judgeFeedHour(h, rule);
+  return h.held != null ? { ...v, held: h.held } : v;
+}
+function judgeFeedHour(h: FeedHour, rule: Pick<Rule, 'low' | 'up' | 'feedUsual' | 'feedCounters'>): Verdict {
   const more = h.more ?? 0, moreN = h.moreN ?? 0, open = more > 0 ? { open: true as const } : {};
   const judged = (usual: number, n?: number) => usual >= rule.feedUsual && !(n != null && n < rule.feedCounters);
   if (!judged(h.usual, h.n)) return { at: h.at, says: 'holds', ...(judged(h.usual + more, h.n != null ? h.n + moreN : undefined) ? open : {}) };

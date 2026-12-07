@@ -110,7 +110,7 @@ function standing(x: any, now: number, deep = true): Standing | undefined {
   if (num(x.back) && s.run > 0) s.back = x.back;
   if (deep && s.at != null && x.was && typeof x.was === 'object' && ['fails', 'short', 'holds', 'qualifies'].includes(x.was.says)) {
     const from = x.was.from == null ? undefined : standing(x.was.from, now, false);
-    if (x.was.from == null || from) s.was = { says: x.was.says, ...(from ? { from } : {}) };
+    if (x.was.from == null || from) s.was = { says: x.was.says, ...(from ? { from } : {}), ...(num(x.was.held) ? { held: x.was.held } : {}) };
   }
   return s;
 }
