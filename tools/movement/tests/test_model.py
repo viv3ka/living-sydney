@@ -265,5 +265,17 @@ class Parameters(unittest.TestCase):
             shutil.rmtree(d)
 
 
+
+class Words(unittest.TestCase):
+    def test_the_choices_say_what_they_are(self):
+        """parameters.json is bundled into the page, so its lines keep Viveka's rules for the site's words (8 December): each
+        says what the value is and that it is assumed, once; no "no X has Y", no "nobody", no needless "own"."""
+        import re
+        from modellib import params as Pm
+        bad = re.compile(r"\b(no|nobody|nothing|none|own)\b", re.I)
+        for k, v in Pm.choices().items():
+            self.assertIsNone(bad.search(v['why']), f'{k}: {v["why"]}')
+            self.assertLessEqual(len(re.findall(r'\bassum', v['why'], re.I)), 1, k)
+
 if __name__ == '__main__':
     unittest.main()
