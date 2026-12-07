@@ -15,7 +15,7 @@ vehicles are. The rest stand on the reports.
 Viveka's word on the evening of 7 December 2026: "Commit, then begin orchestration of Opus sessions for Workstream A."
 So the session that wrote this plan orchestrates it from this branch, and A began that evening. She has not yet spoken
 of merging or deploying: A's checked work waits on its branch until she does, and the other decisions at the end
-stand open.
+stand open, except the seventh: the large downloads are fine.
 
 ## What the cities show of people today
 
@@ -794,7 +794,7 @@ the figures before anyone else sees them, as the trees did.
 ## What Viveka will need to decide or supply
 
 A can start without any of these. The rest of wave 1 starts from A merged into this branch, which waits on the
-first decision. S waits further on 7 and 8 for part of its work.
+first decision. S waits further on 8 for part of its work; 7 is answered.
 
 Decisions:
 
@@ -812,7 +812,9 @@ Decisions:
    the ground's capacity, labelled as the figures are. No source gives the attendance on the day.
 7. **Large downloads.** Victoria's train counts are 2.8 GB for one year. The Census's small-area packs are 101 and 125
    MB. A week of the Opal assignment files for rail and bus is about 5 GB. RiderLog is 17 MB and unpacks to 844 MB. Each
-   is fetched once and reduced to a small table; S waits for your word before the first and the third.
+   is fetched once and reduced to a small table. Answered on 7 December 2026: "The large downloads are fine." So S
+   fetches the train counts and G the Census packs and RiderLog. The Opal files are fine for their size; whether
+   they may be fetched at all is the next decision, and still open.
 8. **The Opal files' header.** Transport for NSW's Opal bucket answers 403 to a plain request and 200 to one that names
    the Open Data Hub as its referrer. The registry's note of 3 December says a listing on the portal tells programmatic
    clients to send it. S finds and quotes that instruction in the record before building on it; if the portal does not
