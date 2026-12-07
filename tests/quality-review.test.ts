@@ -3,9 +3,9 @@ import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { csv, HERE } from '../server/src/core/adapter.ts';
 import { CsvRows, readCsv } from '../server/src/adapters/roads/_csvrows.ts';
-import { archiveHours, ArchiveRows, CASEY_FEED, COMING, judgeCasey, judgeLines, LINES, linePlaces, pollLines, replayLines, sameHourBefore, weeksBefore, type CountLinesInput, type LinePlace } from '../server/src/adapters/roads/melbourne-counts.ts';
+import { archiveHours, ArchiveRows, CASEY_FEED, judgeCasey, judgeLines, LINES, linePlaces, pollLines, replayLines, sameHourBefore, weeksBefore, type CountLinesInput, type LinePlace } from '../server/src/adapters/roads/melbourne-counts.ts';
 import { judgePedestrians, PEDESTRIANS } from '../server/src/adapters/roads/melbourne-sensors.ts';
-import { countsTable, feedNote, kept, meanWords, sound, usualEntity, type Kept } from '../server/src/adapters/roads/_quality.ts';
+import { COMING, countsTable, feedNote, kept, meanWords, sound, usualEntity, type Kept } from '../server/src/adapters/roads/_quality.ts';
 import { judgeCounter, judgeFeed, replay, RULE, staleFeed, standingWords, step, type CounterQuality, type Standing, type Verdict } from '../shared/movement/quality.ts';
 import type { Entity } from '../shared/model.ts';
 

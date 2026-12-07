@@ -5,7 +5,7 @@ import { fewer, judgeCounter, judgeFeed, quietHours, RULE, shownAs, staleFeed, s
 import { readings } from '../env/_readings.ts';
 import { span } from './melbourne-sensors.ts';
 import { CsvRows, flat, readCsv, yielder } from './_csvrows.ts';
-import { countsTable, feedNote, keep, kept, KIND_LABEL, kindOfDay, meanWords, noCount, quality, remember, tableDays, tableUsual, usualEntity, type Kept } from './_quality.ts';
+import { COMING, countsTable, feedNote, keep, kept, KIND_LABEL, kindOfDay, meanWords, noCount, quality, remember, tableDays, tableUsual, usualEntity, type Kept } from './_quality.ts';
 
 export { kindOfDay, tableUsual } from './_quality.ts';
 
@@ -198,8 +198,6 @@ export function countLines(input: CountLinesInput): Entity[] {
   return lineHours(input).filter((l) => l.row).map((l) => lineEntity(l, input.hour, input.now));
 }
 
-/** What a line shows while its feed's hour is still coming in. */
-export const COMING = "This hour's counts are still coming in.";
 /** The count lines as a feed, for the Sources panel and the reading. */
 export const LINES = { id: 'com-transport-activity-counts', name: "The City of Melbourne's count lines", rest: 'Each line shows its usual for the hour until three hours running reach 40% of it.', late: 'Each line shows its usual for the hour until the counts come again.' };
 

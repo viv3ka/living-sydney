@@ -165,6 +165,8 @@ export function quality(shown: Standing, feed: { id: string; name: string; st?: 
   };
 }
 
+/** What a counter shows while its feed's hour is still coming in: the hour as it stands would fail were it whole. */
+export const COMING = "This hour's counts are still coming in.";
 /** What `props.quality` says of a counter that is counted but sent nothing for the hour shown: missing for this hour, its
  *  counts null, so that nothing on it is taken as a count. */
 export function noCount(q: CounterQuality): CounterQuality {
