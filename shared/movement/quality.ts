@@ -199,28 +199,29 @@ const pct = (x: number) => (x < 0.01 ? 'less than 1%' : `${Math.round(x * 100)}%
 /** How many would usually have passed in a silence, while that says something: within a day of its start. A silence of weeks
  *  is said by its since alone. */
 const passed = (r: { since: number; expected: number }, now?: number) =>
-  now != null && now - r.since > 24 * HOUR ? '' : `, when about ${r.expected.toLocaleString('en-AU')} people would usually have passed`;
+  now != null && now - r.since > 24 * HOUR ? '' : `, a span that usually sees about ${r.expected.toLocaleString('en-AU')} people`;
 
-/** What was seen, as the clause after a colon: "no count since 2:14 pm, when about 640 people usually pass". `unit` names
- *  what a feed's numbers are of (people; vehicles reporting how full they are). */
+/** What was seen, as the clause after a colon: "no count since 2:14 pm, a span that usually sees about 640 people". `unit`
+ *  names what a feed's numbers are of (people; vehicles reporting how full they are). The public site's words say a thing
+ *  once (docs/ACTIVE_TRAVEL_PLAN.md, "The site's words"): "Impaired" needs no "too little to be true" after it. */
 export function whyWords(r: Reason, now?: number, unit = 'count'): string {
   switch (r.code) {
     case 'silent': return `no count since ${r.atLeast ? 'at least ' : ''}${when(r.since, now)}${passed(r, now)}`;
-    case 'nobody': return `it has counted nobody since ${r.atLeast ? 'at least ' : ''}${when(r.since, now)}${passed(r, now)}`;
-    case 'stuck': return `it counted ${r.value.toLocaleString('en-AU')} in each of ${r.hours} hours running since ${when(r.since, now)}`;
-    case 'low': return `the hour from ${when(r.at, now)} held ${pct(r.share)} of the usual ${unit}, too little to be true`;
+    case 'nobody': return `only zeros since ${r.atLeast ? 'at least ' : ''}${when(r.since, now)}${passed(r, now)}`;
+    case 'stuck': return `${r.value.toLocaleString('en-AU')} counted in each of ${r.hours} hours since ${when(r.since, now)}`;
+    case 'low': return `the hour from ${when(r.at, now)} held ${pct(r.share)} of the usual ${unit}`;
     case 'none': return `the hour from ${when(r.at, now)} held nothing`;
-    case 'stale': return r.since != null ? `nothing newer than ${when(r.since, now)}` : 'nothing new';
+    case 'stale': return r.since != null ? `nothing since ${when(r.since, now)}` : 'nothing new';
   }
 }
 
-/** The standing as one sentence: "Impaired since 2 pm on 18 November 2026: the hour from 7 pm held 8% of the usual count, too
- *  little to be true." Empty for a counted standing. */
+/** The standing as one sentence: "Impaired since 2 pm on 18 November 2026: the hour from 7 pm held 8% of the usual count."
+ *  Empty for a counted standing. */
 export function standingWords(s: Standing | undefined, now?: number, unit?: string): string {
   if (!s || s.state === 'counted' || !s.reason) return '';
   const word = s.state === 'missing' ? 'Missing' : 'Impaired', r = s.reason;
-  // a silence or a stuck count says since when itself
-  const told = (r.code === 'silent' || r.code === 'nobody' || r.code === 'stuck') && r.since === s.since;
+  // a silence, a stuck count or a stale feed says since when itself
+  const told = (r.code === 'silent' || r.code === 'nobody' || r.code === 'stuck' || r.code === 'stale') && r.since === s.since;
   return `${word}${!told && s.since != null ? ` since ${when(s.since, now)}` : ''}: ${whyWords(r, now, unit)}.`;
 }
 
