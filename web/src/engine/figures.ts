@@ -40,7 +40,5 @@ function build(T: Three, boxes: number[], discs: number[]): THREE.BufferGeometry
 export const walkerGeometry = (T: Three) => build(T, [0, 1, 2, 3, 4, 5], []);
 /** A rider and the bicycle or scooter: thirteen boxes, two lamps and two wheels, 158 vertices. */
 export const riderGeometry = (T: Three) => build(T, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 16], [13, 14]);
-/** A mark from afar, and a shadow: one quad, x across from −1 to 1, y up from 0 to 1. */
-export function quadGeometry(T: Three): THREE.BufferGeometry {
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); return g;
-}
+/** A mark from afar, and a shadow: one point, which the shaders size and fill (people-gl.ts MARK_V, SHADOW_V). */
+export function pointGeometry(T: Three): THREE.BufferGeometry { const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(3), 3)); return g; }
