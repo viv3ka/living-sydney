@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync, statSync } from 'node:fs';
-import { caseyCounters, caseyUsual, countLines, kindOfDay, lineKind, lineName, linePlaces, shareOfUsual, STREETS, tableUsual, weeksBefore } from '../server/src/adapters/roads/melbourne-counts.ts';
+import adapters, { caseyCounters, caseyUsual, countLines, HOLD, holdBack, kindOfDay, lineKind, lineName, linePlaces, shareOfUsual, STREETS, tableUsual, weeksBefore } from '../server/src/adapters/roads/melbourne-counts.ts';
 import { layerOfEntity } from '../web/src/live/layers.ts';
 import { HERE } from '../server/src/core/adapter.ts';
 import { countsWarnings, validateCounts } from '../shared/movement/validate.ts';
@@ -178,8 +178,59 @@ describe.runIf(MEL)('count lines, live', () => {
     for (const e of list) for (const r of e.props.readings as { name: string }[]) expect(r.name).toMatch(/^(Usual )?(walking|riding|Walking|Cycling|E-scooters)\b/);
   });
   it('sees that this hour is a tenth of the usual, the fall of 18 November', () => expect(shareOfUsual(list)).toBeLessThan(0.15));
+  it('holds this hour back, saying why in words the Sources panel can show whole', () => {
+    const why = holdBack(list)!;
+    expect(why).toBe(HOLD.why(shareOfUsual(list)!));
+    expect(why).toMatch(/about a twelfth of their usual counts since 18 November 2026 and are held back until they recover/);
+    expect(why.length).toBeLessThanOrEqual(220);
+  });
   it('lands in the walking and riding counters', () => { for (const e of list) expect(layerOfEntity(e)?.id).toBe('people'); });
   it('leaves other counters where they were', () => expect(layerOfEntity({ ...list[0], id: 'x:1', source: 'vic-traffic-volume-counts' })?.id).toBe('counters'));
+});
+
+describe.runIf(MEL)('count lines, two days before the fall', () => {
+  const hour: [number, number] = [Date.parse('2026-11-16T08:00:00Z'), Date.parse('2026-11-16T09:00:00Z')];
+  const t = new Map(table('melbourne').sites.map((s) => [s.id, s]));
+  const list = countLines({ rows: fx('com-transport-activity-counts-before.json'), alive: fx('com-transport-activity-counts-alive.json'), places: linePlaces(text('com-transport-activity-counts-archive.csv')), table: t, hour, now: hour[1] + 72 * 60e3 });
+
+  it('finds a whole hour near its usual, and shows it', () => {
+    expect(shareOfUsual(list)).toBeGreaterThan(HOLD.below);
+    expect(shareOfUsual(list)).toBeGreaterThan(0.7);
+    expect(holdBack(list)).toBeUndefined();
+  });
+  it('holds back on either side of the threshold only, and never for want of lines', () => {
+    const at = (share: number) => list.map((e) => ({ ...e, props: { ...e.props, readings: (e.props.readings as { name: string; value: number }[]).map((r) => (r.name.startsWith('Usual') ? r : { ...r, value: r.value * share / shareOfUsual(list)! })) } }));
+    expect(shareOfUsual(at(HOLD.below))).toBeCloseTo(HOLD.below, 9);
+    expect(holdBack(at(HOLD.below * 1.01))).toBeUndefined();
+    expect(holdBack(at(HOLD.below * 0.99))).toBe(HOLD.why(HOLD.below * 0.99));
+    expect(holdBack([])).toBeUndefined();
+    expect(holdBack(list.map((e) => ({ ...e, props: { ...e.props, readings: (e.props.readings as { name: string }[]).filter((r) => !r.name.startsWith('Usual')) } })))).toBe(HOLD.unchecked);
+  });
+});
+
+describe.runIf(MEL)('count lines, the poll', () => {
+  const adapter = adapters.find((a) => a.id === 'com-transport-activity-counts')!;
+  /** The portal and the archive as the fixtures have them, for an hour of rows. */
+  const ctx = (rows: any[], newest: string, set: Entity[][]) => ({
+    json: async (url: string) => (url.includes('order_by=datetime') ? { results: [{ datetime: newest }] } : url.includes('group_by=countlineid') ? fx('com-transport-activity-counts-alive.json') : rows),
+    buffer: async () => Buffer.from(text('com-transport-activity-counts-archive.csv')),
+    setEntities: (l: Entity[]) => set.push(l), log: () => {},
+  }) as any;
+  afterEach(() => vi.useRealTimers());
+
+  it('shows nothing while the feed is at a twelfth, and fails with the reason', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(Date.parse('2026-12-07T10:12:00Z'));
+    const set: Entity[][] = [];
+    await expect(adapter.poll!(ctx(fx('com-transport-activity-counts-hour.json'), '2026-12-07T08:00:00+00:00', set))).rejects.toThrow(/about a twelfth of their usual counts since 18 November 2026/);
+    expect(set).toEqual([[]]);
+  });
+  it('shows the lines again by itself once an hour is whole', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(Date.parse('2026-11-16T09:12:00Z'));
+    const set: Entity[][] = [];
+    await adapter.poll!(ctx(fx('com-transport-activity-counts-before.json'), '2026-11-16T08:00:00+00:00', set));
+    expect(set).toHaveLength(1);
+    expect(set[0].map((e) => e.id.split(':')[1]).sort()).toEqual(['43772', '44864', '45038', '45039', '45040', '56066', '57885', '58147']);
+  });
 });
 
 describe.runIf(MEL)("Casey's counters, live", () => {

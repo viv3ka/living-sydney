@@ -21,13 +21,14 @@ Nothing was pushed, merged or deployed, and no `.env*` file was touched.
   of downloads; Sydney's less. `counts_melbourne.py --until=YYYY-MM-DD` moves its twelve months.
 - **`server/src/adapters/roads/melbourne-counts.ts`**: `com-transport-activity-counts` (the City of Melbourne's count lines)
   and `casey-pedestrian-hourly` (Casey's street counters), both `where: 'melbourne'`, each with pure functions
-  (`countLines`, `caseyCounters`, `linePlaces`, `lineKind`, `lineName`, `tableUsual`, `caseyUsual`) tested on real replies.
+  (`countLines`, `caseyCounters`, `linePlaces`, `lineKind`, `lineName`, `tableUsual`, `caseyUsual`, `holdBack`) tested on
+  real replies. The count lines are held back while the feed is at a twelfth (below).
 - **`web/src/live/layers.ts`**: two lines. `counters` gains `notSources: /^com-transport-activity/` (its `/count/` would
   otherwise catch the count lines first); `people` takes `/^(com-pedestrian|com-transport-activity|casey-pedestrian)/`.
   `walking`, `riding` and `active-flow` are untouched.
 - **`registry/melbourne/roads.json`**: both records `integrated`, with the adapter, what the probes saw, and the fall
   described below; `replaces`, `match` and `adapterWork` dropped. `SYDNEY_SOURCES` in `tests/city.test.ts` is unchanged.
-- **`tests/counts.test.ts`** (36 tests under Melbourne, the table and sample tests under Sydney) and five fixtures in
+- **`tests/counts.test.ts`** (41 tests under Melbourne, the table and sample tests under Sydney) and six fixtures in
   `tests/fixtures/melbourne/`, listed in its README; the two `counts.optional` samples in `tests/fixtures/movement/samples/`.
 
 ## In the contract since its amendments of 7 December
@@ -116,7 +117,7 @@ reserved, never read); Super Sunday (hourly totals not split by mode, and not in
 - `CITY=melbourne npm run probe -- '^com-transport-activity-counts$'` at 10:17 UTC on 7 December: ok, 200 lines placed from
   the December archive, newest hour 7-8 pm, 1 h 18 min after it ended. `'^casey-pedestrian-hourly$'`: ok, 2 counters,
   newest hour 8-9 pm (09:00 UTC), 18 minutes after it ended if the hour is the one beginning then.
-- `npm run typecheck`, `npm test` (258 passed) and `CITY=melbourne npm test` (282 passed) all pass; `tests/movement.test.ts`
+- `npm run typecheck`, `npm test` (258 passed) and `CITY=melbourne npm test` (287 passed) all pass; `tests/movement.test.ts`
   is unchanged and passes, and `make_samples.py` writes its samples byte for byte as before.
 
 ## Not verified
@@ -145,11 +146,9 @@ as the first five minutes of an hour would); that is an inference, not verified.
 hour, one hour since, 5 pm on the 19th, holds a full hour's count. What follows from it:
 
 - Melbourne's table ends the count lines on 17 November, the last whole day before.
-- The live adapter shows the feed's counts as the feed gives them, and takes its usual from the table, not from the
-  feed's last eight weeks (which straddle the fall). Today a line shows 129 people walking against a usual of 1,327;
-  the adapter logs the share of the usual whenever it is under 30% (8% at 7-8 pm on 7 December). Whether to show the
-  count lines at all until the City answers is a decision for the orchestrating session and Viveka.
-- Someone should ask the City of Melbourne. I cannot write to anyone. The registry record says the same.
+- The live adapter shows no count line while the feed is at a twelfth (the next section), and takes its usual from the
+  table, not from the feed's last eight weeks, which straddle the fall.
+- The City of Melbourne should be asked. Viveka will be told of the fall, and the letter is hers to send.
 
 **Casey is thin.** Of the ten street channels, two (both in Berwick Village) are marked Active and current on 7 December;
 two stopped on 6 December and the rest between September and November. One Cranbourne channel (`807D3A947FB0`) is marked
@@ -209,6 +208,32 @@ As a test, not thrown away:
   lines named `s1_` to `S4_`), chosen before fitting, as the plain test of fit where the counts are thickest.
 - **The thin count-line sites** (fewer than 60 days): out of both the fit and the test.
 
+## The count lines held back while the feed is at a twelfth
+
+At the orchestrating session's word (7 December): a count known to be a twelfth of the truth is not published as
+observed, with or without a note, nor scaled up, nor greyed. So `com-transport-activity-counts` holds every line back
+while the newest hour holds less than 30% of its usual, summed over the lines that have a usual. It then publishes no
+entity (clearing the last hour's, which the scheduler would otherwise keep) and fails with a reason the Sources panel
+shows: "The City of Melbourne's count lines have reported about a twelfth of their usual counts since 18 November 2026
+and are held back until they recover (this hour: 8% of usual)." The scheduler retries within 15 minutes, so the lines
+come back by themselves with the first hour at 30% or more. If no line has a usual (the table missing), the lines are
+held back as unchecked. The threshold and both messages are `HOLD` in the adapter, the one place for them.
+
+The sum, not the median line's share, because it is the steadier. Measured on every hour of the archive, November 2025
+to 7 December 2026, against Melbourne's table: before the fall the sum was under 30% in 7 of 8,810 ordinary hours (the
+median line's in 48), and in 21 of 336 public-holiday hours, mostly early mornings (Christmas, New Year's Day, Good
+Friday, Easter Monday, King's Birthday, Cup Day); since the fall it is under 30% in 441 of 444 hours (the median line's
+in 442). Of the three hours above, two are whole hours, as noted above (5 pm on 19 November, 10 am on 5 December), and
+are rightly shown; the third, 11 pm on 4 December, holds 33% by the sum though the median line holds 15%, and would have
+been shown. A public holiday is compared with a working day, as the adapter knows no holidays, and is held back only if
+it too falls under 30%; so is any hour the whole centre truly empties, which is the price of not showing a faulty feed.
+
+Tests: the fixture hour of 7 December (9% across its eight lines) is held back and the poll clears the lines and fails with the reason; a real hour two
+days before the fall (7-8 pm on 16 November, the same eight lines from the archive, written in the API's shape:
+`com-transport-activity-counts-before.json`) holds 95% and is shown; scaled to just above and just below 30% it is shown
+and held back. `counts.json` is unchanged: its lines still end on 17 November. The registry record says the adapter
+withholds while the fault lasts, from 2 pm on 18 November 2026.
+
 ## What the feed can say
 
 The data supports a sentence for one counter and one hour, against its own usual: "6 people walked past the west end of
@@ -225,6 +250,5 @@ count says how many people are out. While the fall lasts, the count lines suppor
   `shared/movement/validate.ts` (the new `countsWarnings` is exported beside `validateCounts`), one line and an import in
   `tools/movement/validate.ts` (it prints the warnings), and two samples appended to `tools/movement/make_samples.py`.
   Nothing else outside C's own files.
-- `daily.forward` is a field I added within `daily` for the State's directions, rather than half-sites; say if you would
-  rather have the half-sites.
-- Decisions still open: whether the count lines show live while the fall lasts; who asks the City of Melbourne about it.
+- Settled 7 December: `daily.forward` kept; the State's pedestrian directions dropped (said on the source's note); the
+  count lines held back while the feed is at a twelfth; the letter to the City of Melbourne is Viveka's.

@@ -135,6 +135,28 @@ export function shareOfUsual(entities: Entity[]): number | undefined {
   return u > 0 ? n / u : undefined;
 }
 
+/**
+ * When the count lines are held back, and what the Sources panel says: the one place for both. Since 2 pm on 18 November 2026
+ * every line has reported about a twelfth of its counts (docs/active-travel/handoff-counts.md), and a count known to be a
+ * twelfth of the truth is not shown as observed, scaled up, or greyed: while the newest hour holds less than `below` of the
+ * usual, summed over the lines that have one, no line is shown and the poll fails with `why`, and the lines come back by
+ * themselves with the first hour above it. The sum is steadier than the median line's share: over the archived year before
+ * the fall it was under 0.3 in 7 of 8,810 ordinary hours (the median line's in 48), and after it in 441 of 444 hours. A public
+ * holiday is compared with a working day, as every day is, and held back only if it too falls under `below` (21 of 336
+ * holiday hours did in the year, mostly early mornings); so would a day the whole centre stayed home.
+ */
+export const HOLD = {
+  below: 0.3,
+  why: (share: number) => `The City of Melbourne's count lines have reported about a twelfth of their usual counts since 18 November 2026 and are held back until they recover (this hour: ${Math.round(share * 100)}% of usual).`,
+  unchecked: "The City of Melbourne's count lines are held back: no line this hour has a usual to check its counts against.",
+};
+/** Why this hour's lines must not be shown, or undefined when they may be. Nothing to show is not a reason to hold back. */
+export function holdBack(list: Entity[]): string | undefined {
+  if (!list.length) return undefined;
+  const share = shareOfUsual(list);
+  return share == null ? HOLD.unchecked : share < HOLD.below ? HOLD.why(share) : undefined;
+}
+
 let table: Map<string, CountSite> | undefined;
 /** The counts table, read once: the usual for every line it keeps. */
 function countsTable(): Map<string, CountSite> {
@@ -220,7 +242,7 @@ export default defineAdapter([
     /**
      * About two hundred count lines in the City of Melbourne, each counting people walking, cycling and on e-scooters (and
      * vehicles, not read here) by the hour, an hour or so behind. Positions from the dataset's monthly archive, once a day;
-     * the usual from the counts table.
+     * the usual from the counts table. Held back, with nothing shown, while the feed is far below its usual (`HOLD`).
      */
     id: 'com-transport-activity-counts', intervalMs: 15 * MIN, staleAfterMs: 4 * HOUR,
     async poll(ctx) {
@@ -236,8 +258,8 @@ export default defineAdapter([
         ctx.json(q(`${TAC}/exports/json`, { select: 'countlineid,max(datetime) as last', where: `datetime >= date'${iso(newest - DAY)}'`, group_by: 'countlineid' }), { timeoutMs: 60000 }),
       ]);
       const list = countLines({ rows, alive, places: lineDay.places, table: countsTable(), hour: [newest, newest + HOUR], now });
-      const share = shareOfUsual(list);
-      if (share != null && share < 0.3) ctx.log(`count lines: this hour holds ${Math.round(share * 100)}% of the usual across the lines that have one`);
+      const why = holdBack(list);
+      if (why) { ctx.setEntities([]); throw new Error(why); }
       ctx.setEntities(list);
     },
   },
