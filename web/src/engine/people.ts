@@ -405,7 +405,8 @@ export class People {
       if (!t.vis) continue; sph.center.set(t.cx, 40, t.cz); sph.radius = 760; if (!ray.intersectsSphere(sph)) continue;
       const Q = t.tile, s = Q.s;
       for (let i = 0; i < Q.count; i++) {
-        const walk = (s.d[i * 8 + 1] & 1) === 1, ride = (s.d[i * 8 + 1] & 2) === 2; if ((s.d[i * 8 + 1] & 64) === 64 || !((walk && (this.on.walk || this.on.flow)) || (ride && (this.on.ride || this.on.flow)))) continue;
+        // a link riders walk across (bit 7) is the riding layer's only where its week has riders on it
+        const walk = (s.d[i * 8 + 1] & 1) === 1, ride = (s.d[i * 8 + 1] & 2) === 2 && ((s.d[i * 8 + 1] & 128) === 0 || !!s.r?.[i * 4]); if ((s.d[i * 8 + 1] & 64) === 64 || !((walk && (this.on.walk || this.on.flow)) || (ride && (this.on.ride || this.on.flow)))) continue;
         for (let r = Q.first[i]; r < Q.first[i + 1] - 1; r++) {
           a.set(t.cx + s.v[r * 4] / 16, s.v[r * 4 + 1] / 16 + 0.8, t.cz + s.v[r * 4 + 2] / 16); b.set(t.cx + s.v[r * 4 + 4] / 16, s.v[r * 4 + 5] / 16 + 0.8, t.cz + s.v[r * 4 + 6] / 16);
           const d2 = ray.distanceSqToSegment(a, b, onRay, onSeg), along = onRay.distanceTo(ray.origin); if (along > maxDist) continue;
