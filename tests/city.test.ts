@@ -98,6 +98,14 @@ describe.runIf(melbourneBaked)('Melbourne\'s baked city', () => {
   it.skipIf(!luna)('paints Luna Park: Mr Moon between his towers, their poles 26 m up, in their own colours, lit at night', () => {
     expect(luna!.rise).toBeGreaterThan(24); expect(luna!.rise).toBeLessThan(30); expect(luna!.paint).toBeGreaterThan(4000); expect(luna!.lit).toBeGreaterThan(500); expect(luna!.other).toBe(0);
   });
+  it('carries the Power Street ramps over CityLink in Southbank unbroken, though a piece of each is not tagged a bridge', () => {
+    // bridge decks are a ground tile's `s` mesh; this tile's centre is 500 m east and 1,500 m south of the map's origin. Each ramp's
+    // untagged piece, 106 m east and 1,447 m south, and 126 m east and 1,492 m south, once lay on the ground between decks 6.5 m up
+    const z = gunzipSync(readFileSync(city + '/g/0_-2.bin.gz')), { s } = decodeTile(z.buffer.slice(z.byteOffset, z.byteOffset + z.byteLength) as ArrayBuffer), p = s.sp as Int16Array;
+    const hz = gunzipSync(readFileSync(city + '/height.bin.gz')), h = decodeHeight(hz.buffer.slice(hz.byteOffset, hz.byteOffset + hz.byteLength) as ArrayBuffer, meta.gw, meta.gh);
+    const up = (x0: number, n0: number) => { let top = -Infinity; for (let i = 0; i < p.length; i += 4) { const x = p[i] / 16 + 500, n = -1500 - p[i + 2] / 16; if (Math.hypot(x - x0, n - n0) < 6) top = Math.max(top, p[i + 1] / 16); } return top - h[Math.round((n0 - meta.gn0) / meta.cell) * meta.gw + Math.round((x0 - meta.gx0) / meta.cell)] / 16; };
+    expect(up(106, -1447)).toBeGreaterThan(5); expect(up(126, -1492)).toBeGreaterThan(5);
+  });
 });
 
 describe.runIf(sydneyBaked)('Sydney\'s baked city', () => {

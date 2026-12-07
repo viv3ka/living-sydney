@@ -133,10 +133,44 @@ for g, c, link, br, tn, ly, name, ln, ow, svc, ref, sw, hw, ms, _tl in L['road']
     ROADS.append((g, c, MAT[mat], w, br, lyr, one, n, name, link))
 rd_tree = STRtree([r[0] for r in ROADS])
 RAILS = [(g, k, br, tn, n, s) for g, k, br, tn, ly, n, s, u in L['rail'] if not tn]
+def layer(v):
+    try: return int(float(v))
+    except Exception: return 0
+RAIL_LAYER = [layer(ly) for g, k, br, tn, ly, n, s, u in L['rail'] if not tn]
 rl_tree = STRtree([r[0] for r in RAILS])
 RUN = [(g, k, (float(w) if w.replace('.', '').isdigit() else (45 if k == 'runway' else 22))) for g, k, r, w in L['runway']]
 rn_tree = STRtree([r[0] for r in RUN])
-log('roads', len(ROADS), 'rails', len(RAILS))
+def key(c): return (round(c[0] * 4), round(c[1] * 4))
+# OpenStreetMap splits a viaduct into ways wherever a tag changes, and now and then leaves a piece of it untagged: a carriageway
+# from one bridge's end to another's, with nothing else meeting it but paths. On the ground it pulled both decks down to meet
+# it, and the ramp broke in two (in Southbank the ramps between the West Gate Freeway and Power Street, 7 December 2026). Such
+# a piece, or a run of them, is part of the deck: up to 120 m, or 250 m when its layer puts it above the ground. A longer one
+# is a road between two bridges: Commercial Road in Prahran runs 384 m on the ground between two 10 m ones.
+def untagged_decks():
+    ends = collections.defaultdict(list)   # node: the roads (i) and the rails (-1 - i) that end there
+    for i, r in enumerate(ROADS):
+        for c in (r[0].coords[0], r[0].coords[-1]): ends[key(c)].append(i)
+    for i, r in enumerate(RAILS):
+        for c in (r[0].coords[0], r[0].coords[-1]): ends[key(c)].append(-1 - i)
+    deck = lambda k: k >= 0 and ROADS[k][4]
+    piece = lambda k: k >= 0 and not ROADS[k][4] and ROADS[k][1] <= 5
+    holds = lambda k: (k < 0 and not RAILS[-1 - k][2]) or (k >= 0 and not ROADS[k][4] and ROADS[k][1] <= 7)   # a way on the ground, not a path
+    seen, out = set(), []
+    for i in range(len(ROADS)):
+        if i in seen or not piece(i): continue
+        run, ln, at_ends = {i}, ROADS[i][0].length, []
+        for e in (0, -1):   # along the run both ways, through nodes where it meets only paths
+            j, c = i, ROADS[i][0].coords[e]
+            while True:
+                at = [k for k in ends[key(c)] if k != j]; nxt = [k for k in at if piece(k)]
+                if len(nxt) != 1 or nxt[0] in run or ln > 250 or any(deck(k) or holds(k) for k in at if k != nxt[0]): at_ends.append(at); break
+                j = nxt[0]; run.add(j); ln += ROADS[j][0].length; g = ROADS[j][0]; c = g.coords[-1] if key(g.coords[0]) == key(c) else g.coords[0]
+        seen |= run
+        if ln <= (250 if all(ROADS[k][5] >= 1 for k in run) else 120) and all(any(deck(k) for k in at) and not any(holds(k) for k in at if k not in run) for at in at_ends): out += run
+    return out
+LIFTED = untagged_decks()
+for k in LIFTED: ROADS[k] = ROADS[k][:4] + (True,) + ROADS[k][5:]
+log('roads', len(ROADS), 'rails', len(RAILS), 'untagged pieces of decks', len(LIFTED))
 
 # Without LiDAR a deck's height comes from what it crosses, and near the city's listed high crossings from that list
 DECKS = [(*(float(v) for v in fwd(lon, lat)), r, z) for lat, lon, r, z in getattr(C, 'DECKS', [])]
@@ -176,31 +210,76 @@ NODES = collections.defaultdict(list)
 BR = [i for i, r in enumerate(ROADS) if r[4]]
 BRR = [i for i, r in enumerate(RAILS) if r[2]]
 PROF = {}
-def key(c): return (round(c[0] * 4), round(c[1] * 4))
 for tag, idxs, arr in (('r', BR, ROADS), ('t', BRR, RAILS)):
     for i in idxs:
         s, p, z = profile(arr[i][0], True, tag == 'r' and arr[i][1] >= 6); PROF[(tag, i)] = [s, p, z]
         NODES[key(p[0])].append((tag, i, 0)); NODES[key(p[-1])].append((tag, i, -1))
-# reconcile heights at shared nodes; where a bridge meets the ground, meet the ground
+# Guessed, every deck that crosses a road stands 6.5 m up, so where one passes over another by its layer the two met at one
+# height and ran into each other. The upper is lifted where they cross to 5.5 m over the lower, easing back at 6 in 100, the
+# lowest layers first so a third deck clears the second's lift. A bridge with no layer is on layer 1, as OpenStreetMap reads it.
+# Lines that cross at less than 25 degrees are one deck's parts drawn side by side. Paths keep their own guess: BridgeClimb's
+# route over the Harbour Bridge's arch is a path on layer 3, and a lift would only stand it 5 m over the deck it crosses.
+def heading(g, d):
+    a, b = g.interpolate(max(d - 2, 0)), g.interpolate(min(d + 2, g.length)); return math.atan2(b.y - a.y, b.x - a.x)
+if not HAS_HAG:
+    DK = [(t, i) for t, i in PROF if t == 't' or ROADS[i][1] <= 5]; DG = [(ROADS if t == 'r' else RAILS)[i][0] for t, i in DK]
+    DL = [max(1, ROADS[i][5] if t == 'r' else RAIL_LAYER[i]) for t, i in DK]; dtree = STRtree(DG); lifts = 0
+    for a in sorted(range(len(DK)), key=lambda a: DL[a]):
+        for b in dtree.query(DG[a], predicate='crosses'):
+            if DL[b] >= DL[a]: continue
+            s, p, z = PROF[DK[a]]; sb, pb, zb = PROF[DK[b]]
+            for q in shapely.get_parts(shapely.intersection(DG[a], DG[b])):
+                if q.geom_type != 'Point': continue
+                da, db = DG[a].project(q), DG[b].project(q); turn = abs(math.sin(heading(DG[a], da) - heading(DG[b], db)))
+                if turn < math.sin(math.radians(25)): continue
+                need = min(float(np.interp(db, sb, zb)) + 5.5, float(height(q.x, q.y)) + 62)
+                PROF[DK[a]][2] = np.maximum(PROF[DK[a]][2], need - 0.06 * np.abs(s - da)); lifts += 1
+    log('decks lifted over lower ones', lifts)
+PROF0 = {k: v[2] for k, v in PROF.items()}
+# reconcile heights at shared nodes; where a bridge meets the ground, meet the ground. A path or a service lane that ends where
+# two road decks join does not hold them down: a stair, or a footway drawn to the deck's node.
+road_decks = collections.Counter(k for k, ends in NODES.items() for t, i, e in ends if t == 'r' and ROADS[i][1] <= 5)
 ground_nodes = set()
 for r in ROADS:
     if not r[4]:
-        for c in (r[0].coords[0], r[0].coords[-1]): ground_nodes.add(key(c))
+        for c in (r[0].coords[0], r[0].coords[-1]):
+            if r[1] <= 5 or road_decks[key(c)] < 2: ground_nodes.add(key(c))
 for r in RAILS:
     if not r[2]:
         for c in (r[0].coords[0], r[0].coords[-1]): ground_nodes.add(key(c))
+# Where decks meet, a measured deck takes the middle of their heights; a guessed one takes the highest, the guess of whichever
+# piece crosses something, so a short piece that crosses nothing does not pull a viaduct down to its own 0.1 m a metre.
 NH = {}
 for k, ends in NODES.items():
     zs = [PROF[(t, i)][2][e] for t, i, e in ends]; x, n = k[0] / 4, k[1] / 4; zg = float(height(x, n))
-    NH[k] = zg if (k in ground_nodes) else float(np.median(zs))
-for (t, i), (s, p, z) in PROF.items():
+    NH[k] = zg if (k in ground_nodes) else float(np.median(zs) if HAS_HAG else np.max(zs))
+def settle(t, i):
+    s, p, _ = PROF[(t, i)]; z = PROF0[(t, i)]
     a, b = NH[key(p[0])], NH[key(p[-1])]; LN = max(s[-1], 1e-6)
+    # a guessed deck between two others is no lower than the lower of them: one structure carries on across it
+    if not HAS_HAG: zg = height(p[:, 0], p[:, 1]); z = np.maximum(z, zg + min(a - zg[0], b - zg[-1]))
     da, db = a - z[0], b - z[-1]; R = min(LN / 2, 90)
     z = z + da * np.clip(1 - s / R, 0, 1) + db * np.clip(1 - (LN - s) / R, 0, 1)
     if len(z) > 5: z = ndimage.gaussian_filter1d(z, 1.6, mode='nearest'); z[0], z[-1] = a, b
     if len(z) <= 5: z = np.interp(s, [0, LN], [a, b]) if LN < 40 else z
     PROF[(t, i)][2] = z
-log('bridges', len(BR), len(BRR))
+for k in PROF: settle(*k)
+# A ramp may join a road deck at one of the deck's middle nodes rather than at an end, and a rail deck may join another so.
+# Settled with nothing but its own guess there the ramp stepped up or down to the deck; it now takes the deck's height at the
+# node. Footbridges are left as they were: joined in networks to their stairs and boardwalks, at heights no guess can know.
+TEES = collections.defaultdict(set)
+for tag, idxs, arr in (('r', [i for i in BR if ROADS[i][1] <= 5], ROADS), ('t', BRR, RAILS)):
+    nk = [k for k, ends in NODES.items() if k not in ground_nodes and any(t == tag and (t == 't' or ROADS[i][1] <= 5) for t, i, e in ends)]
+    if not nk or not idxs: continue
+    pn, pd = STRtree([arr[i][0] for i in idxs]).query(shapely.buffer(shapely.points(np.array(nk) / 4), 0.5), predicate='intersects')
+    for a_, b_ in zip(pn, pd):
+        k, j = nk[a_], idxs[b_]; g = arr[j][0]
+        if any(t == tag and i == j for t, i, e in NODES[k]) or k not in {key(c) for c in g.coords}: continue
+        s, p, z = PROF[(tag, j)]; h = float(np.interp(shapely.line_locate_point(g, shapely.points(k[0] / 4, k[1] / 4)), s, z))
+        NH[k] = max(NH[k], h) if TEES[k] else h; TEES[k].add((tag, j))
+for k in TEES:
+    for t, i, e in NODES[k]: settle(t, i)
+log('bridges', len(BR), len(BRR), 'ramps that join a deck between its ends', len(TEES))
 
 # ------------------------------------------------------------------ mesh helpers
 class Mesh:
