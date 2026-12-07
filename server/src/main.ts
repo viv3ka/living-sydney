@@ -17,7 +17,7 @@ import { Runner } from './core/runtime.ts';
 import { Store } from './core/store.ts';
 import { userAgent } from './core/http.ts';
 import { Intelligence } from './intel/engine.ts';
-import { presentHour } from './movement/hour.ts';
+import { PERIOD, presentHour } from './movement/hour.ts';
 import { ships } from './adapters/sea/_ships.ts';
 import { CITY, DEFAULT_CITY } from '../../shared/city.ts';
 
@@ -50,7 +50,7 @@ const timers = [
   setInterval(safe('events', () => db?.writeEvents(store, seen)), 60000),
   setInterval(safe('prune', () => db?.prune(FRAME_HOURS, EVENT_DAYS)), 15 * 60e3),
   setInterval(safe('intel', () => intel.tick()), 20000),
-  ...(present ? [setInterval(safe('movement', () => present.tick()), 15000)] : []),
+  ...(present ? [setInterval(safe('movement', () => present.tick()), PERIOD)] : []),
 ];
 setTimeout(safe('intel', () => intel.tick()), 15000);
 

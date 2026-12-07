@@ -1,16 +1,19 @@
 /** The present hour (server/src/movement/, workstream L) against the third round of review, of b459dba on 8 December 2026: a
  *  finding to a describe, each test failing before its mend. "Made up" and "recorded" as in tests/hour-review.test.ts. */
-import { readFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { CITY } from '../shared/city.ts';
-import type { Entity } from '../shared/model.ts';
+import type { CityEvent, Entity } from '../shared/model.ts';
+import { validateReading } from '../shared/movement/validate.ts';
 import { Store } from '../server/src/core/store.ts';
 import { ArrivalWatch, VEHICLES, type Fix } from '../server/src/movement/arrivals.ts';
 import { Stations } from '../server/src/movement/stations.ts';
 import { conditionsNow } from '../server/src/movement/conditions.ts';
 import { at, darkYear, today } from '../server/src/movement/day.ts';
-import { hourSpan, PresentHour, readTables } from '../server/src/movement/hour.ts';
+import { hourSpan, PERIOD, PresentHour, readTables } from '../server/src/movement/hour.ts';
 import type { CountsWeek } from '../server/src/movement/tables.ts';
 import { madeUpWeek } from './_week.ts';
 
@@ -145,5 +148,83 @@ describe("finding 4: the weather's sentence is the weather's, and light steps no
     const b = said(5.5, 0.5);
     expect([b.r.walk.commute! > 1, b.r.walk.recreation! < 1]).toEqual([true, true]);
     expect(b.text).toBe('The map draws fewer people walking for leisure. Rain, 0.5 mm an hour: 23% fewer for commuting and errands, 42% fewer for leisure.');
+  });
+});
+
+describe(`finding 5: what cannot be read costs itself, and a reading that cannot be made is withdrawn at the last one's end (${CITY.name})`, () => {
+  const feed = named.feeds.find((f) => f.names.length)!, t0 = at('2026-12-08', 8.5, CITY.timeZone);
+  /** Made up: a vehicle of the station's feed a kilometre off and on its way, then stopped there by name. */
+  const vehicle = (id: string, stopped: boolean, t: number, label: unknown = ''): Entity => ({ id, kind: named.modes[0], source: feed.adapter, lat: named.lat + (stopped ? 0 : 0.01), lon: named.lon, speed: stopped ? 0 : 8, label, t, basis: 'observed', props: { stop: feed.names[0], status: stopped ? 'STOPPED_AT' : 'IN_TRANSIT_TO' } }) as Entity;
+  it('makes the reading, and finds the other vehicles arriving, with a vehicle that has no label among them', () => {
+    const store = new Store(), hour = new PresentHour(store, null, { ...tables, drawn: null }, HERE), bad = { ...vehicle('made-up:bad', true, t0), label: undefined } as unknown as Entity;
+    store.setEntities(feed.adapter, 'all', [vehicle('made-up:1', false, t0 - 60e3), bad]); const a = hour.tick(t0 - 60e3);
+    store.setEntities(feed.adapter, 'all', [vehicle('made-up:1', true, t0), bad]); const b = hour.tick(t0 + 1);
+    expect(a).not.toBeNull(); expect(b!.pulses.some((p) => p.station === named.id)).toBe(true);
+  });
+
+  /** The city's own tables copied, one spoilt; what readTables says, and whether a present hour on them makes its reading. */
+  const real = new URL(`../shared/movement/${CITY.id}/`, import.meta.url).pathname, P = new URL('../shared/movement/parameters.json', import.meta.url).pathname;
+  const spoilt = (spoil: (stations: any, params: any) => { normal?: unknown } | void) => {
+    const root = mkdtempSync(join(tmpdir(), 'hour-values-')), d = join(root, 'shared', CITY.id); mkdirSync(d, { recursive: true });
+    for (const f of ['holidays.json', 'school-days.json']) cpSync(join(real, f), join(d, f));
+    const st = JSON.parse(readFileSync(join(real, 'stations.json'), 'utf8')), params = JSON.parse(readFileSync(P, 'utf8')), more = spoil(st, params);
+    // "1e999" is JSON, and reads as Infinity
+    writeFileSync(join(d, 'stations.json'), JSON.stringify(st).replace('"1e999"', '1e999')); writeFileSync(join(root, 'shared', 'parameters.json'), JSON.stringify(params));
+    if (more?.normal) writeFileSync(join(d, 'weather-normal.json'), JSON.stringify(more.normal));
+    const told: string[] = [], t = readTables(d, (m) => told.push(m));
+    let made = true;
+    if (t) { const store = new Store(), hour = new PresentHour(store, null, { ...t, drawn: null }, HERE), ground = (t.stations.venues ?? []).find((g) => g.capacity);
+      if (ground) store.setEvents('fixtures', 'all', [{ id: 'm', kind: 'sports', source: 'fixtures', title: 'Home v Away', place: ground.name, lat: ground.lat, lon: ground.lon, t: t0, start: t0 + 20 * 60e3, severity: 1 } as CityEvent]);
+      store.setEnv({ key: 'weather', value: { tempC: 12, feelsC: 10, precipMmH: 3, gustMps: 6, windMps: 4 }, t: t0 - 60e3, source: 'weather-now', basis: 'observed' });
+      store.setEntities(feed.adapter, 'all', [vehicle('made-up:1', false, t0 - 60e3)]); made &&= !!hour.tick(t0 - 60e3);
+      store.setEntities(feed.adapter, 'all', [vehicle('made-up:1', true, t0)]); const r = hour.tick(t0 + 1); made &&= !!r && validateReading(r).length === 0; }
+    return { t, told, made };
+  };
+  const normal = (v: number) => Object.fromEntries(['walk', 'ride'].map((m) => [m, Object.fromEntries(['commute', 'utility', 'recreation'].map((r) => [r, new Array(24).fill(v)]))]));
+  const first = (st: any) => st.stations.find((s: any) => s.id === named.id);
+  const cases: [string, (st: any, params: any) => { normal?: unknown } | void, RegExp][] = [
+    ["a station's venues [null]", (st) => { first(st).venues = [null]; }, /stations\.json: 1 station the present hour cannot read, left out$/],
+    ["a station's perService of 1e308", (st) => { first(st).perService.weekday[8] = 1e308; }, /stations\.json: 1 station the present hour cannot read, left out$/],
+    ["a station's streetShare of -1", (st) => { first(st).streetShare = -1; }, /stations\.json: 1 station the present hour cannot read, left out$/],
+    ["a ground's capacity of 1e999 (Infinity once read)", (st) => { st.venues.find((g: any) => g.capacity).capacity = '1e999'; }, /stations\.json: 1 ground the present hour cannot read, left out$/],
+    ['weather-normal.json divisors of -1', () => ({ normal: normal(-1) }), /weather-normal\.json holds a divisor of -1 for walking, commute, outside 0\.2 to 5: the weather is set against a dry, mild hour$/],
+    ['weather-normal.json divisors of 1e-9', () => ({ normal: normal(1e-9) }), /weather-normal\.json holds a divisor of 1e-9 for walking, commute, outside 0\.2 to 5: /],
+  ];
+  if (CITY.id === 'sydney') cases.push(['fullness.people.bus with no range', (st) => { st.fullness.people.bus = {}; }, /stations\.json: what the fullness of bus means in people cannot be read, so no such vehicle is set against a usual$/]);
+  for (const [name, spoil, said] of cases) it(`goes without what fails, says so once naming the file, and makes its reading: ${name}`, () => {
+    const { t, told, made } = spoilt((st, p) => { const r = spoil(st, p); return r; });
+    expect(t).not.toBeNull(); expect(made).toBe(true);
+    expect(told.filter((m) => said.test(m))).toHaveLength(1);
+  });
+  it.runIf(CITY.id === 'sydney')("makes its reading, and says a line's fuller sentence, with the sources' names numbers (made up: buses on route 333 at Bondi Beach)", () => {
+    const { t } = spoilt((st) => { for (const s of st.sources) s.name = 7; }), store = new Store(), hour = new PresentHour(store, null, { ...t!, drawn: null }, HERE);
+    const bondi = t!.stations.stations.find((x) => x.id === 'bus:202622')!, at0 = at('2026-12-08', 8.5, CITY.timeZone);
+    const bus = (id: string, tt: number, away = false) => ({ id: `tfnsw-buses:${id}`, kind: 'bus', source: 'tfnsw-buses', lat: bondi.lat + (away ? 0.02 : 0), lon: bondi.lon, speed: away ? 8 : 0, label: 'Route 333', t: tt, basis: 'observed', props: { route: '2509_333', occupancy: 'STANDING_ROOM_ONLY' } }) as Entity;
+    let made = 0;
+    ['a', 'b', 'c'].forEach((id, i) => { const tt = at0 + i * 60e3; store.setEntities('tfnsw-buses', 'all', [bus(id, tt - 30e3, true)]); made += +!!hour.tick(tt - 30e3); store.setEntities('tfnsw-buses', 'all', [bus(id, tt)]); made += +!!hour.tick(tt + 1); });
+    expect(made).toBe(6);
+    expect(store.observations.get('movement:full:Route-333')?.text).toMatch(/^Route 333: in the last 20 minutes, 3 of 3 buses reported standing room only; the provider's model has /);
+  });
+  it('lies dormant on a weather multiplier of -3 in parameters.json, saying so once', () => {
+    const { t, told } = spoilt((_, p) => { p.weather.find((w: any) => w.when === 'rain' && typeof w.value === 'number').value = -3; });
+    expect(t).toBeNull(); expect(told.filter((m) => /parameters\.json holds a weather multiplier of -3 \(weather\[\d+\], walk rain\), outside 0 to 5: the present hour lies dormant$/.test(m))).toHaveLength(1);
+  });
+
+  it('carries when it stops being true, two periods on', () => {
+    const r = new PresentHour(new Store(), null, { ...tables, drawn: null }, HERE).tick(t0)!;
+    expect(r.until).toBe(t0 + 2 * PERIOD); expect(PERIOD).toBe(15e3); expect(validateReading(r)).toEqual([]);
+  });
+  it('withdraws the last reading at its end where none can be made since, and serves it again once one can', () => {
+    const store = new Store(), hour = new PresentHour(store, null, { ...tables, drawn: null }, HERE), env = () => store.envs.get('movement')!.value as any;
+    store.setEnv({ key: 'weather', value: { tempC: 12, feelsC: 10, precipMmH: 3, gustMps: 6, windMps: 4 }, t: t0 - 60e3, source: 'weather-now', basis: 'observed' });
+    expect(hour.tick(t0)!.walk.why).toMatch(/^rain/);
+    const real = (hour as any).read; (hour as any).read = () => { throw new Error('made up: a reading that cannot be made'); };
+    const err = console.error; console.error = () => {};
+    try {
+      expect(hour.tick(t0 + PERIOD)).toBeNull(); expect(env().t).toBe(t0); expect(env().walk.why).toMatch(/^rain/);
+      expect(hour.tick(t0 + 2 * PERIOD)).toBeNull();
+      expect(env()).toMatchObject({ t: t0 + 2 * PERIOD, until: t0 + 2 * PERIOD, walk: {}, ride: {}, field: {}, pulses: [] }); expect(validateReading(env())).toEqual([]);
+    } finally { console.error = err; }
+    (hour as any).read = real; expect(hour.tick(t0 + 3 * PERIOD)).not.toBeNull(); expect(env().walk.why).toMatch(/^rain/);
   });
 });

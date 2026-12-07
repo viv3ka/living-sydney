@@ -1,7 +1,9 @@
 /** The tables the present hour reads (hour.ts), read so that no file can stop the server: each is parsed and checked for the
- *  shape the present hour uses, and one that is missing, cut short or of another shape is said once in the server's log, in
- *  words that name the file, and then either the reading lies dormant (stations.json, parameters.json, or a baked city that
- *  names no typical week) or it goes without that table (the rest). Nothing here asks any provider.
+ *  shape the present hour uses and for values within the bounds below (`BOUNDS`), and one that is missing, cut short, of
+ *  another shape or holding a value out of bounds is said once in the server's log, in words that name the file, and then
+ *  either the reading lies dormant (stations.json, parameters.json, or a baked city that names no typical week) or it goes
+ *  without that table (the rest). Within stations.json a station, ground, line or kind of vehicle that fails costs itself
+ *  alone. Nothing here asks any provider.
  *
  *  - shared/movement/<id>/stations.json (S): the stations, their feeds' names, what one vehicle sets down, the grounds and the
  *    lines' usual fullness. A station, ground or line the present hour cannot read is dropped and counted.
@@ -11,7 +13,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { CITY } from '../../../shared/city.ts';
-import { parameters, type Parameters } from '../../../shared/movement/parameters.ts';
+import { parameters, use, type Parameters } from '../../../shared/movement/parameters.ts';
 import type { Mode, StationsFile } from '../../../shared/movement/shapes.ts';
 import { BAKED, ROOT } from '../core/paths.ts';
 import type { Normal } from './conditions.ts';
@@ -44,6 +46,30 @@ export interface CountsWeek {
   spread(feed: string, mode: Mode, weekday: number, hour: number): number | undefined;
 }
 
+/** What a value the present hour reads may be: a number outside its bounds is a table's error (or a hand's), never a city's.
+ *  Each bound lies well beyond the tables of 8 December 2026 (in brackets, the largest in either city). */
+export const BOUNDS = {
+  /** people one vehicle sets down at a station in an hour, S's `perService` (331) */
+  perService: [0, 2000],
+  /** people alighting at a station in an hour, S's `alight` (30,831) */
+  alight: [0, 1e6],
+  /** the share of a station's people who come up to the street (0.33 to 1) */
+  streetShare: [0, 1],
+  /** metres from a station to a ground it serves (1,499) */
+  venueM: [0, 10000],
+  /** the people a ground holds (the MCG's 100,024) */
+  capacity: [0, 200000],
+  /** the people one category of fullness means in one vehicle (379) */
+  people: [0, 1000],
+  /** a line's share of reports in one category, and the arrivals behind a cell (5,087) */
+  share: [0, 1], arrivals: [0, 1e7],
+  /** the weather's yearly divisors, the mean of a multiplier over the year at an hour */
+  normal: [0.2, 5],
+  /** a weather multiplier, and riding's apparent temperature: its k, best temperature and leisure's sensitivity; a rain band */
+  multiplier: [0, 5], k: [0, 1], best: [-10, 45], sensitivity: [0, 10], band: [0, 100],
+} as const;
+const within = (v: unknown, [lo, hi]: readonly [number, number]) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
+
 export type Say = (m: string) => void;
 const tell: Say = (m) => console.warn(`movement: ${m}`);
 
@@ -55,38 +81,53 @@ const strs = (x: unknown): x is string[] => Array.isArray(x) && x.every(isStr);
 /** A file's name as the log gives it: from the repository's root, where it lies within it. */
 const nameOf = (path: string) => (path.startsWith(ROOT) ? relative(ROOT, path) : path);
 
-/** A file as JSON, or null: missing (said only where `needed`), unreadable, or not of the shape `sound` makes of it (said). */
-function table<T>(path: string, sound: (x: unknown) => T | null, without: string, say: Say, needed = false): T | null {
+/** A file as JSON, or null: missing (said only where `needed`), unreadable, or not of the shape `sound` makes of it (said;
+ *  `sound` may give the reason as a string). */
+function table<T>(path: string, sound: (x: unknown) => T | string | null, without: string, say: Say, needed = false): T | null {
   const name = nameOf(path);
   if (!existsSync(path)) { if (needed) say(`${name} is missing: ${without}`); return null; }
   let x: unknown;
   try { x = JSON.parse(readFileSync(path, 'utf8')); } catch (e) { say(`${name} cannot be read (${String((e as Error).message).slice(0, 80)}): ${without}`); return null; }
-  const t = sound(x); if (t === null) say(`${name} is not in the shape the present hour reads: ${without}`);
-  return t;
+  const t = sound(x);
+  if (t === null) say(`${name} is not in the shape the present hour reads: ${without}`);
+  else if (typeof t === 'string') { say(`${name} holds ${t}: ${without}`); return null; }
+  return t as T;
 }
 
 const DAYS = ['weekday', 'saturday', 'sunday'] as const;
+/** A profile by kind of day, each 24 hours of a number within `b` or null, where given. */
+const profile = (p: unknown, b: readonly [number, number]) => p === undefined || p === null || (isObj(p) && DAYS.every((d) => p[d] === undefined || p[d] === null || (Array.isArray(p[d]) && (p[d] as unknown[]).every((v) => v === null || within(v, b)))));
 /** stations.json as far as the present hour can read it, with what it had to drop said; null where nothing is left. */
 function soundStations(x: unknown, name: string, say: Say): Tables['stations'] | null {
   if (!isObj(x) || !Array.isArray(x.stations)) return null;
   const feedOk = (f: unknown) => isObj(f) && isStr(f.adapter) && Array.isArray(f.ids) && strs(f.names);
-  const stations = x.stations.filter((s): s is Obj => isObj(s) && isStr(s.id) && isStr(s.name) && isNum(s.lat) && isNum(s.lon) && strs(s.modes) && Array.isArray(s.feeds) && s.feeds.every(feedOk))
-    .map((s) => ({ ...s, ...(s.lines !== undefined && !strs(s.lines) ? { lines: undefined } : {}), ...(s.venues !== undefined && !Array.isArray(s.venues) ? { venues: undefined } : {}) }));
-  const venues = Array.isArray(x.venues) ? x.venues.filter((g) => isObj(g) && isStr(g.id) && isStr(g.name) && isNum(g.lat) && isNum(g.lon)) : [];
-  let fullness = x.fullness as StationsFile['fullness'] | undefined, lines = 0;
+  const venueOk = (v: unknown) => isObj(v) && isStr(v.id) && within(v.m, BOUNDS.venueM);
+  const stations = x.stations.filter((s): s is Obj => isObj(s) && isStr(s.id) && isStr(s.name) && within(s.lat, [-90, 90]) && within(s.lon, [-180, 180]) && strs(s.modes) && Array.isArray(s.feeds) && s.feeds.every(feedOk)
+    && profile(s.perService, BOUNDS.perService) && profile(s.alight, BOUNDS.alight) && (s.streetShare === undefined || s.streetShare === null || within(s.streetShare, BOUNDS.streetShare))
+    && (s.venues === undefined || (Array.isArray(s.venues) && s.venues.every(venueOk))))
+    .map((s) => ({ ...s, ...(s.lines !== undefined && !strs(s.lines) ? { lines: undefined } : {}) }));
+  const venues = Array.isArray(x.venues) ? x.venues.filter((g) => isObj(g) && isStr(g.id) && isStr(g.name) && within(g.lat, [-90, 90]) && within(g.lon, [-180, 180]) && (g.capacity === null || g.capacity === undefined || within(g.capacity, BOUNDS.capacity))) : [];
+  let fullness = x.fullness as StationsFile['fullness'] | undefined, lines = 0, kinds: string[] = [];
   if (fullness !== undefined) {
     const f = fullness as unknown as Obj;
     if (!isObj(f) || !strs(f.categories) || !isObj(f.people) || !Array.isArray(f.lines)) { say(`${name}: its usual fullness is not in the shape the present hour reads, so no vehicle is set against a usual`); fullness = undefined; }
     else {
-      const cell = (c: unknown) => c === null || c === undefined || (Array.isArray(c) && c.length === (f.categories as string[]).length && c.every(isNum));
-      const ok = f.lines.filter((l) => isObj(l) && isStr(l.line) && isStr(l.mode) && DAYS.every((d) => l[d] === undefined || (Array.isArray(l[d]) && (l[d] as unknown[]).every(cell))));
-      lines = f.lines.length - ok.length; fullness = { ...(f as unknown as NonNullable<StationsFile['fullness']>), lines: ok as never };
+      const n = (f.categories as string[]).length;
+      // what each category means in people, by kind of vehicle: a kind whose ranges cannot be read means nothing in people
+      const pair = (r: unknown) => r === null || (Array.isArray(r) && r.length === 2 && r.every((v) => v === null || within(v, BOUNDS.people)) && (r[0] === null || r[1] === null || (r[0] as number) <= (r[1] as number)));
+      const people = Object.fromEntries(Object.entries(f.people as Obj).filter(([k, p]) => { const ok = isObj(p) && Array.isArray(p.range) && p.range.length === n && p.range.every(pair); if (!ok) kinds.push(k); return ok; }));
+      const cell = (c: unknown) => c === null || c === undefined || (Array.isArray(c) && c.length === n && c.every((v) => within(v, BOUNDS.share)));
+      const ok = f.lines.filter((l) => isObj(l) && isStr(l.line) && isStr(l.mode) && DAYS.every((d) => l[d] === undefined || (Array.isArray(l[d]) && (l[d] as unknown[]).every(cell))) && profile(l.arrivals, BOUNDS.arrivals));
+      lines = f.lines.length - ok.length; fullness = { ...(f as unknown as NonNullable<StationsFile['fullness']>), people: people as never, lines: ok as never };
     }
   }
-  const dropped = [[x.stations.length - stations.length, 'station'], [(Array.isArray(x.venues) ? x.venues.length : 0) - venues.length, 'ground'], [lines, 'line of the usual fullness']] as const;
-  for (const [n, what] of dropped) if (n > 0) say(`${name}: ${n} ${what}${n > 1 ? 's' : ''} the present hour cannot read, left out`);
+  // the sources, each with its name only where it is words
+  const sources = Array.isArray(x.sources) ? x.sources.map((s) => (isObj(s) ? { ...s, name: isStr(s.name) ? s.name : undefined } : {})) : [];
+  const dropped = [[x.stations.length - stations.length, 'station', 'stations'], [(Array.isArray(x.venues) ? x.venues.length : 0) - venues.length, 'ground', 'grounds'], [lines, 'line of the usual fullness', 'lines of the usual fullness']] as const;
+  for (const [k, one, many] of dropped) if (k > 0) say(`${name}: ${k} ${k > 1 ? many : one} the present hour cannot read, left out`);
+  if (kinds.length) say(`${name}: what the fullness of ${kinds.join(', ')} means in people cannot be read, so no such vehicle is set against a usual`);
   if (!stations.length) return null;
-  return { ...(x as unknown as StationsFile), stations: stations as never, venues: venues as never, fullness };
+  return { ...(x as unknown as StationsFile), sources: sources as never, stations: stations as never, venues: venues as never, fullness };
 }
 
 const soundHolidays = (x: unknown): HolidaysFile | null =>
@@ -96,8 +137,24 @@ function soundSchool(x: unknown): SchoolDaysFile | null {
   const terms = x.terms.filter((t) => isObj(t) && isStr(t.first) && isStr(t.last)).map((t) => ({ ...t, closed: strs(t.closed) ? t.closed : undefined }));
   return terms.length || !x.terms.length ? { terms: terms as SchoolDaysFile['terms'] } : null;
 }
-const soundNormal = (x: unknown): Normal | null => (isObj(x) && isObj(x.walk) && isObj(x.ride) ? (x as unknown as Normal) : null);
-function soundParameters(x: unknown): Parameters | null { try { return parameters(x); } catch { return null; } }
+function soundNormal(x: unknown): Normal | string | null {
+  if (!isObj(x) || !isObj(x.walk) || !isObj(x.ride)) return null;
+  for (const m of ['walk', 'ride'] as const) for (const r of ['commute', 'utility', 'recreation']) {
+    const v = (x[m] as Obj)[r]; if (!Array.isArray(v) || v.length !== 24) return null;
+    const bad = v.find((d) => !within(d, BOUNDS.normal)); if (bad !== undefined) return `a divisor of ${JSON.stringify(bad)} for ${m === 'walk' ? 'walking' : 'riding'}, ${r}, outside ${BOUNDS.normal.join(' to ')}`;
+  }
+  return x as unknown as Normal;
+}
+/** parameters.json, checked whole (parameters.ts), and the values the present hour reads within their bounds. */
+function soundParameters(x: unknown): Parameters | string | null {
+  let P: Parameters; try { P = parameters(x); } catch { return null; }
+  const val = (p: unknown) => { const v = use(p as never); return Array.isArray(v) ? (v[0] + v[1]) / 2 : v; };
+  for (const [i, w] of P.weather.entries()) { const v = val(w); if (v !== null && v !== undefined && !within(v, BOUNDS.multiplier)) return `a weather multiplier of ${JSON.stringify(v)} (weather[${i}], ${w.mode} ${w.when}), outside ${BOUNDS.multiplier.join(' to ')}`; }
+  const checks: [string, unknown, readonly [number, number]][] = [['rideTemperature.k', val(P.rideTemperature.k), BOUNDS.k], ['rideTemperature.best', val(P.rideTemperature.best), BOUNDS.best],
+    ['rideTemperature.recreationSensitivity', val(P.rideTemperature.recreationSensitivity), BOUNDS.sensitivity], ['rideRainBands.lightFrom', val(P.rideRainBands.lightFrom), BOUNDS.band], ['rideRainBands.heavyFrom', val(P.rideRainBands.heavyFrom), BOUNDS.band]];
+  for (const [k, v, b] of checks) if (v !== null && v !== undefined && !within(v, b)) return `${k} of ${JSON.stringify(v)}, outside ${b.join(' to ')}`;
+  return P;
+}
 
 /** The city's shared tables (shared/movement/<id>/ and parameters.json), with no baked city behind them: what the tests and
  *  the replays read, every station drawn. Null where stations.json or parameters.json cannot be read. */

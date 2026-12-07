@@ -45,7 +45,7 @@ export const VEHICLES = new Set(['suburban', 'intercity', 'metro', 'lightrail', 
 const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
 export function fixOf(e: Entity): Fix {
   const p = e.props ?? {};
-  return { id: e.id, kind: e.kind, source: e.source, lat: e.lat, lon: e.lon, speed: typeof e.speed === 'number' ? e.speed : undefined, t: e.t, label: e.label,
+  return { id: e.id, kind: e.kind, source: e.source, lat: e.lat, lon: e.lon, speed: typeof e.speed === 'number' && Number.isFinite(e.speed) ? e.speed : undefined, t: Number.isFinite(e.t) ? e.t : undefined, label: str(e.label) ?? '',
     route: str(p.route), to: str(p.to), stop: str(p.stop), status: str(p.status), occupancy: str(p.occupancy), body: str(p.body) };
 }
 /** A row of recorded history (core/db.ts FrameRow). History keeps no props and no report time, and writes a missing speed as 0,
@@ -115,15 +115,22 @@ export class ArrivalWatch {
   private waiting = new Set<string>();
   /** stop names a feed gave that no station in stations.json carries, with how often: for the hand-over */
   readonly unmatched = new Map<string, number>();
+  /** vehicles left out because what the feed gave of them could not be read (no place, an id that is not words): each costs
+   *  itself, not the look; counted since the last time it was said */
+  bad = 0;
   constructor(private stations: Stations, private rule = RULE, private pass: Record<string, number> = PASS) {}
 
   /** The vehicles as they stand at `now`; returns the arrivals this moment completes. */
   observe(now: number, fixes: Iterable<Fix>): Arrival[] {
-    const out: Arrival[] = [], list = [...fixes].filter((f) => VEHICLES.has(f.kind)), here = new Set(list.map((f) => f.id));
+    const out: Arrival[] = [], all = [...fixes].filter((f) => f && VEHICLES.has(f.kind));
+    const list = all.filter((f) => typeof f.id === 'string' && typeof f.source === 'string' && Number.isFinite(f.lat) && Number.isFinite(f.lon) && typeof f.label === 'string');
+    this.bad += all.length - list.length;
+    const here = new Set(list.map((f) => f.id));
     // the feeds this watch has seen before: a feed it has not (at a start or restart, or back after a long silence) is on its
     // first look, and every vehicle of it at a stop or platform came there unseen
     const known = new Set([...this.seen.values()].map((v) => v.fix.source));
-    for (const f of list) {
+    // each vehicle on its own: one that cannot be read costs itself
+    for (const f of list) try {
       const x = toX(f.lon), z = toZ(f.lat), s = this.seen.get(f.id);
       const moved = !s || Math.hypot(s.x - x, s.z - z) > this.rule.same;
       const first = !known.has(f.source);
@@ -166,7 +173,7 @@ export class ArrivalWatch {
       }
       if (moved) { v.x = x; v.z = z; v.since = f.t ?? now; }
       v.at = now; v.fix = f; this.seen.set(f.id, v);
-    }
+    } catch { this.bad++; }
     // the new ids waiting: settled once no id they may follow still reports at their station, or they have waited
     // `twinAfter`, or they are gone
     for (const id of this.waiting) {

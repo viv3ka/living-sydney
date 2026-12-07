@@ -314,6 +314,10 @@ export interface Pulse {
 
 export interface MovementReading {
   t: number;
+  /** when it stops being true, ms: two of the present hour's periods after `t` (hour.ts PERIOD). A reading past it is no longer
+   *  the present, and the page draws none (NO_READING). Where no reading can be made, the last is withdrawn at its end: a
+   *  reading with nothing in it, ending as it is made. Optional only so that readings of before 8 December still read */
+  until?: number;
   day: 'weekday' | 'saturday' | 'sunday' | 'holiday';
   school: boolean;
   /** sunrise and sunset, hours of the local day */

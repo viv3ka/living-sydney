@@ -10,7 +10,7 @@ import { CITY } from '../../../shared/city.ts';
 import { toX, toZ } from '../../../shared/geo.ts';
 import type { Observation } from '../../../shared/model.ts';
 import { forField, when, type FeedDown, type FieldCounter } from '../../../shared/movement/quality.ts';
-import type { Field, Mode, MovementReading, Pulse } from '../../../shared/movement/shapes.ts';
+import { NO_READING, type Field, type Mode, type MovementReading, type Pulse } from '../../../shared/movement/shapes.ts';
 import { validateReading } from '../../../shared/movement/validate.ts';
 import type { Db } from '../core/db.ts';
 import type { Store } from '../core/store.ts';
@@ -31,6 +31,8 @@ const KV = { fullness: 'movement:fullness', rain: 'movement:rain' };
 /** The weather reading is the present for this long after its time, ms: the bound weather-now itself sets on an observation
  *  it gives as current (server/src/adapters/env/weather.ts). A feed silent longer is read as no weather. */
 export const WEATHER_AGE = 100 * 60e3;
+/** How often the server makes a reading, ms (main.ts); a reading is true for two of these (MovementReading.until). */
+export const PERIOD = 15e3;
 /** The reading goes to the history's env table at most once in each block this long, ms (core/db.ts historyOf). */
 export const HISTORY_EVERY = 5 * 60e3;
 /** A counter's entity is timed at the end of the hour it counted (melbourne-sensors.ts and melbourne-counts.ts give `t` as the
@@ -64,6 +66,9 @@ export class PresentHour {
   private problems = '';
   private failed = '';
   private toldYear = 0;
+  /** the reading in the store, while it is one that was made (not withdrawn) */
+  private served: MovementReading | null = null;
+  private toldBad = 0;
   /** the last reading made, for tests and the hand-over's checks */
   last: MovementReading | null = null;
   constructor(private store: Store, private db: Db | null, readonly tables: Tables, private place = { lat: CITY.center.lat, lon: CITY.center.lon, timeZone: CITY.timeZone }) {
@@ -77,11 +82,23 @@ export class PresentHour {
   }
 
   /** The reading for `now`, or null where it breaks the contract or fails: said once in the server's log, and the next tick
-   *  tries again. */
+   *  tries again. A reading the store holds past its end (`until`) with none made since is withdrawn. */
   tick(now = Date.now()): MovementReading | null {
-    try { return this.read(now); } catch (e) {
-      const m = String((e as Error)?.stack ?? e).split('\n').slice(0, 3).join(' '); if (m !== this.failed) console.error(`movement: the reading failed and is not sent: ${m}`); this.failed = m; return null;
+    let r: MovementReading | null = null;
+    try { r = this.read(now); } catch (e) {
+      const m = String((e as Error)?.stack ?? e).split('\n').slice(0, 3).join(' '); if (m !== this.failed) console.error(`movement: the reading failed and is not sent: ${m}`); this.failed = m;
     }
+    if (!r) this.withdraw(now);
+    return r;
+  }
+
+  /** Where no reading has been made since the last one's end, put in its place one with nothing in it, ending as it is made:
+   *  the page draws its usual, and nothing old is drawn as now. */
+  private withdraw(now: number) {
+    const s = this.served; if (!s || now < (s.until ?? s.t)) return;
+    this.served = null;
+    console.error(`movement: no reading made since ${new Date(s.t).toISOString()}: the last is withdrawn`);
+    this.store.setEnv({ key: 'movement', value: { t: now, until: now, day: s.day, school: s.school, sun: s.sun, ...structuredClone(NO_READING) }, t: now, source: 'movement', basis: 'estimated' });
   }
 
   private read(now: number): MovementReading | null {
@@ -94,11 +111,16 @@ export class PresentHour {
     const { walk, ride, weather: part } = conditionsNow(this.tables.P, { weather, rain2h: this.rain.last2h(now), hour: T.hour, dark: T.dark, darkShare: T.darkShare, normal: this.tables.normal });
 
     // vehicles: arrivals, their fullness, their pulses
+    // each entity, arrival and event on its own: one that cannot be read costs itself, not the reading
     const ents = [...this.store.entities.values()];
-    const arrivals = this.watch.observe(now, ents.filter((e) => VEHICLES.has(e.kind)).map(fixOf));
-    for (const a of arrivals) this.arrive(a, T.kind, hour, now);
-    for (const g of groundPulses(this.tables.stations, this.store.events.values(), now, this.place.timeZone, (lat, lon) => [toX(lon), toZ(lat)]))
-      if (!this.pulses.some((h) => h.pulse.station === g.pulse.station && h.fixture === g.fixture)) this.pulses.push({ pulse: g.pulse, at: g.pulse.t * 1000, fixture: g.fixture });
+    const fixes = ents.filter((e) => e && VEHICLES.has(e.kind)).flatMap((e) => { try { return [fixOf(e)]; } catch { this.watch.bad++; return []; } });
+    const arrivals = this.watch.observe(now, fixes);
+    for (const a of arrivals) try { this.arrive(a, T.kind, hour, now); } catch { this.watch.bad++; }
+    for (const e of this.store.events.values()) {
+      let gs: ReturnType<typeof groundPulses> = []; try { gs = groundPulses(this.tables.stations, [e], now, this.place.timeZone, (lat, lon) => [toX(lon), toZ(lat)]); } catch { continue; }
+      for (const g of gs) if (Number.isFinite(g.pulse.n) && Number.isFinite(g.pulse.t) && !this.pulses.some((h) => h.pulse.station === g.pulse.station && h.fixture === g.fixture)) this.pulses.push({ pulse: g.pulse, at: g.pulse.t * 1000, fixture: g.fixture });
+    }
+    if (this.watch.bad && now - this.toldBad >= 3600e3) { this.toldBad = now; console.warn(`movement: ${this.watch.bad} vehicle${this.watch.bad > 1 ? 's' : ''} left out in the last hour, what the feed gave of them unreadable`); this.watch.bad = 0; }
     this.pulses = this.pulses.filter((h) => now - h.at <= KEEP && h.at - now <= 60 * 60e3);
     this.vehicles = this.vehicles.filter((v) => now - v.t <= VEHICLE_KEEP);
     for (const [k, m] of this.reports) { for (const [id, r] of m) if (now - r.t > REPORT_KEEP) m.delete(id); if (!m.size) this.reports.delete(k); }
@@ -111,13 +133,13 @@ export class PresentHour {
     // A counter whose hour counted fell on a public holiday stays out: its usual is the working day's (the counts table keeps
     // no holidays, _quality.ts), and the reading and the page take a holiday as a Sunday (day.ts, people.ts), so a ratio
     // against it would multiply the wrong day's usual. The day is the hour counted's, not now's: after midnight, the day before.
-    const { counters: all, down } = forField(ents), field: Partial<Record<Mode, Field>> = {}, from: Record<Mode, string[]> = { walk: [], ride: [] }, aside: Partial<Record<Mode, string>> = {};
+    const { counters: all, down } = fieldOf(ents), field: Partial<Record<Mode, Field>> = {}, from: Record<Mode, string[]> = { walk: [], ride: [] }, aside: Partial<Record<Mode, string>> = {};
     const holiday = (c: FieldCounter) => this.countedHour(c)?.day === 'holiday', counters = all.filter((c) => !holiday(c));
     for (const mode of ['walk', 'ride'] as const) {
       const pts: Point[] = [], kindOf = new Map<Point, string>();
       const out = all.filter((c) => c.mode === mode && c.trust && c.count !== null && c.usual !== null && holiday(c)).length; if (out) aside[mode] = `${out} counter${out > 1 ? 's' : ''} left out, their hour counted a public holiday's and their usual a working day's`;
       for (const c of counters) {
-        if (c.mode !== mode || !c.trust || c.count === null || c.usual === null) continue;
+        if (c.mode !== mode || !c.trust || c.count === null || c.usual === null || ![c.lat, c.lon, c.count, c.usual].every(Number.isFinite)) continue;
         const e = this.store.entities.get(c.id), trust = c.trust * ageTrust(now - (e?.t ?? now)); if (trust <= 0.01) continue;
         pts.push({ x: toX(c.lon), z: toZ(c.lat), ratio: counterRatio(c.count, c.usual), trust, reach: COUNTER_REACH[mode], from: 1 });
       }
@@ -135,11 +157,11 @@ export class PresentHour {
       const words = [now.why, field[m] ? `field from ${from[m].join(' and ')}` : '', aside[m], downs[m]].filter(Boolean).join('; ');
       return words ? { ...now, why: words } : now;
     };
-    const reading: MovementReading = { t: now, day: T.day, school: T.school, sun: T.sun, walk: say('walk', walk), ride: say('ride', ride), field, pulses };
+    const reading: MovementReading = { t: now, until: now + 2 * PERIOD, day: T.day, school: T.school, sun: T.sun, walk: say('walk', walk), ride: say('ride', ride), field, pulses };
 
     const problems = validateReading(reading).join('; ');
     if (problems) { if (problems !== this.problems) console.error(`movement: the reading breaks the contract and is not sent: ${problems}`); this.problems = problems; return null; }
-    this.store.setEnv({ key: 'movement', value: reading, t: now, source: 'movement', basis: 'estimated' });
+    this.store.setEnv({ key: 'movement', value: reading, t: now, source: 'movement', basis: 'estimated' }); this.served = reading;
     this.sentences(reading, T, counters, down, now, weather && w ? { source: w.source, walk: part.walk } : undefined);
     // stop names the feeds gave that stations.json does not carry: said once an hour in the server's log, for S to add
     if (now - this.toldAt >= 3600e3) { this.toldAt = now; if (this.watch.unmatched.size) { console.log(`movement: stop names no station carries in the last hour: ${[...this.watch.unmatched].sort((a, b) => b[1] - a[1]).slice(0, 30).map(([k, n]) => `${k} (${n})`).join('; ')}`); this.watch.unmatched.clear(); } }
@@ -279,6 +301,14 @@ export function hourSpan(start: number, timeZone: string): string {
 
 /** A feed of counters stepped down, and since when: "impaired since 2 pm on 18 November", "silent since 9 am". */
 const downState = (d: FeedDown, now: number) => `${d.state === 'missing' ? 'silent' : 'impaired'}${d.since ? ' since ' + when(d.since, now) : ''}`;
+
+/** The counters and the feeds stepped down (quality.ts forField), an entity at a time: one whose quality cannot be read costs
+ *  itself, and a feed is named only by words. */
+function fieldOf(ents: Iterable<unknown>): ReturnType<typeof forField> {
+  const counters: FieldCounter[] = [], down = new Map<string, FeedDown>();
+  for (const e of ents) try { const r = forField([e as never]); counters.push(...r.counters); for (const d of r.down) if (typeof d.name === 'string' && typeof d.id === 'string' && !down.has(d.id)) down.set(d.id, d); } catch { /* costs itself */ }
+  return { counters, down: [...down.values()] };
+}
 
 const kv = (db: Db | null, k: string): unknown => { try { return db?.kvGet(k); } catch { return undefined; } };
 
