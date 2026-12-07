@@ -30,8 +30,15 @@ step is 5%). Class indexes movement.json's classes (0 none). Tide is the share h
 weekday, 0 to 255, 128 even. The last byte holds the basis in bits 0-1 (BASES) and an index into movement.json's sources in
 bits 2-7.
 
-Keys and ids must be below 2**31 (KEY_LIMIT): the codec writes a uint32 section as deltas between neighbours, and a delta of
-2**31 or more does not survive it (tests/test_ptile.py shows it). Hashes must be 31 bits until the codec is changed.
+Keys and ids are below 2**31 (KEY_LIMIT): the codec writes a uint32 section as deltas between neighbours, and a delta of
+2**31 or more does not survive it (tests/test_ptile.py shows it). The contract keeps the codec as it is (its amendments of
+7 December 2026), so keys and ids are 31-bit hashes, and across a city those collide in the hundreds. Hence two rules:
+
+  - Two link ends are one node only when their keys are equal AND their end vertices are the same point, in all three
+    coordinates (`same_node`). The bake snaps the ends of links that meet to one point; equal keys at different points are
+    two nodes whose hashes collided.
+  - An id need only be unique within its tile (`sections` refuses one twice): a link is known by its tile and its id
+    together.
 
 A tile with no link is not written. The letters p, a and i are not used as sections: in every other tile they are a mesh's.
 """
@@ -130,6 +137,7 @@ def sections(tx, ty, links):
         if np.abs(q).max() > 32767: raise ValueError(f"link {k['id']} reaches beyond what int16 holds from the tile's origin")
         for v in (k['id'], *k['ends']):
             if not 0 <= v < KEY_LIMIT: raise ValueError(f'key or id {v} is not 0 to 2**31 - 1: the codec cannot carry it')
+        if k['id'] in U: raise ValueError(f"id {k['id']} twice in tile {tx}_{ty}: an id is unique within its tile")
         V.append(q); N.append(len(p)); D.append(_attrs(k)); E.append(k['ends']); U.append(k['id'])
         W.append(k.get('walkWeek')); R.append(k.get('rideWeek'))
     week = lambda L, m: None if all(x is None for x in L) else np.array([_week(x) for x in L], 'u1') if all(x is not None for x in L) else _mixed(m)
@@ -192,6 +200,14 @@ def links(s, tx, ty):
                 x = s[sec][i]; L[key] = {'volume': int(x[0]), 'class': int(x[1]), 'tide': int(x[2]), 'basis': BASES[x[3] & 3], 'source': int(x[3]) >> 2}
         out.append(L)
     return out
+
+
+def same_node(a, end_a, b, end_b):
+    """Whether end `end_a` (0 the start, 1 the end) of link `a` and end `end_b` of link `b` are one node: the same key and the
+    same point, east, height and south. Links as `links` gives them, from one tile or two; the quantised points of tiles whose
+    origins are whole metres compare exactly."""
+    pa, pb = a['line'][0 if end_a == 0 else -1], b['line'][0 if end_b == 0 else -1]
+    return a['ends'][end_a] == b['ends'][end_b] and tuple(pa[:3]) == tuple(pb[:3])
 
 
 def unpack(path, tx=None, ty=None):

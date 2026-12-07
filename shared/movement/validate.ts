@@ -116,6 +116,7 @@ export function validateMovement(x: unknown): string[] {
     for (const d of DAYS) if (c.hours(`${at}.${d}`, k[d], 0, 1, false)) c.sumsToOne(`${at}.${d}`, k[d], 0.005);
     if (c.obj(at + '.level', k.level)) { c.num(at + '.level.saturday', k.level.saturday, 0); c.num(at + '.level.sunday', k.level.sunday, 0); }
     c.hours(at + '.tidal', k.tidal, -1, 1, false); c.num(at + '.daylight', k.daylight, 0, 1); c.oneOf(at + '.weather', k.weather, ROWS);
+    if (k.scooter !== undefined) { if (k.mode !== 'ride') c.bad(at + '.scooter', 'a share on scooters belongs to a riding class only'); else c.num(at + '.scooter', k.scooter, 0, 1); }
   });
   c.unique('classes', cls.slice(1).map((k) => (k as { key?: string })?.key));
   if (c.obj('fit', x.fit)) for (const m of ['walk', 'ride']) {

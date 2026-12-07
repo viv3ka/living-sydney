@@ -1,5 +1,5 @@
 {
- "about": "Parameters for people walking, running and riding in both cities (docs/ACTIVE_TRAVEL_PLAN.md, \"The contract\"), from the table \"Recommended defaults\" and the sections behind it in docs/active-travel/research-methods.md, and the plan's table \"Parameters the plan takes\". Every value carries src (the source and where in it) and standing (how the report read it). A value the report recalled from memory, took from a source it did not open, or assumed with no source is null, with why, and fallback: what the code uses in its place. The weather multipliers are as measured; the plan scales them so that their average over a year is one (workstream L). Read with shared/movement/parameters.ts.",
+ "about": "Parameters for people walking, running and riding in both cities (docs/ACTIVE_TRAVEL_PLAN.md, \"The contract\"), from the table \"Recommended defaults\" and the sections behind it in docs/active-travel/research-methods.md, and the plan's table \"Parameters the plan takes\". Every value carries src (the source and where in it) and standing (how the report read it). A value the report recalled from memory, took from a source it did not open, or assumed with no source is null, with why, and fallback: what the code uses in its place. A value a later workstream will fit from data is null with standing pending, names that workstream in fitBy, and has no fallback: nothing uses a guess in its place. The weather multipliers are as measured; the plan scales them so that their average over a year is one (workstream L). Read with shared/movement/parameters.ts.",
  "asof": "2026-12-07",
  "standings": {
   "F": "the full text was opened and the relevant part read",
@@ -8,7 +8,8 @@
   "M": "recalled from memory and not verified: never a value here",
   "X": "the source could not be opened: never a value here",
   "computed": "computed for the report from data or sources it names",
-  "assumed": "an assumption no source supports: never a value here"
+  "assumed": "an assumption no source supports: never a value here",
+  "pending": "no source yet: the workstream named in fitBy fits it from data; null until then, with no fallback"
  },
  "speed": {
   "walk": {
@@ -61,7 +62,9 @@
    "food": {"value": 1.4, "unit": "per km", "src": "Iacono et al. 2008 (research-methods.md §4): walk to a restaurant", "standing": "F"},
    "recreation": {"value": 0.7, "unit": "per km", "src": "Iacono et al. 2008 (research-methods.md §4): walk for recreation, 0.69 to 0.77; the report recommends 0.7", "standing": "F"},
    "bus": {"value": 2.15, "unit": "per km", "src": "Iacono et al. 2008 (research-methods.md §4): walk to a local bus", "standing": "F"},
-   "lightRail": {"value": 1.93, "unit": "per km", "src": "Iacono et al. 2008 (research-methods.md §4): walk to light rail", "standing": "F"}
+   "lightRail": {"value": 1.93, "unit": "per km", "src": "Iacono et al. 2008 (research-methods.md §4): walk to light rail", "standing": "F"},
+   "school": {"value": null, "unit": "per km", "src": "none yet: workstream G fits it from VISTA's trip lengths by purpose (docs/ACTIVE_TRAVEL_PLAN.md, the contract's amendments of 7 December 2026)", "standing": "pending", "fitBy": "G", "why": "no source the research opened gives a decay for walks to school; workstream G will fit it from VISTA's trip lengths by purpose, and until then nothing uses a guess"},
+   "visitors": {"value": null, "unit": "per km", "src": "none yet: workstream G fits it from VISTA's trip lengths by purpose (docs/ACTIVE_TRAVEL_PLAN.md, the contract's amendments of 7 December 2026)", "standing": "pending", "fitBy": "G", "why": "no source the research opened gives a decay for visitors' walks; workstream G will fit it from VISTA's trip lengths by purpose, and until then nothing uses a guess"}
   },
   "rideDecay": {
    "work": {"value": 0.2, "unit": "per km", "src": "Iacono et al. 2008 (research-methods.md §4): cycle to work", "standing": "F"},

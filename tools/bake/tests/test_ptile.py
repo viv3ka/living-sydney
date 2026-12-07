@@ -73,10 +73,23 @@ class PTile(unittest.TestCase):
                dict(base, beside={'class': 5, 'side': 'left'}), dict(base, walk=False), dict(base, ends=[1, ptile.KEY_LIMIT]),
                dict(base, id=ptile.KEY_LIMIT), dict(base, line=[(10, 0, -10), (520, 0, -10)]), dict(base, line=[(10, 0, 10), (20, 0, 10)]),
                dict(base, line=[(10, 0, -10)])]
+        with s.assertRaises(ValueError, msg='an id twice in one tile'): ptile.sections(0, 0, [base, dict(base, ends=[3, 4])])
         for b in bad:
             with s.assertRaises(ValueError, msg=str(b)): ptile.sections(0, 0, [b])
         with s.assertRaises(ValueError): ptile.sections(0, 0, [])
         with s.assertRaises(ValueError): ptile.sections(0, 0, [dict(base, walkWeek=ptile_fixture.NONE), base])
+
+    def test_one_node_is_one_key_at_one_point(s):
+        """Every key the fixture shares between link ends is one point; the same key somewhere else is another node."""
+        L = ptile.unpack(os.path.join(FIX, 'p', '0_0.bin.gz')); ends = [(l, e) for l in L for e in (0, 1)]; shared = 0
+        for i, (a, ea) in enumerate(ends):
+            for b, eb in ends[i + 1:]:
+                if a['ends'][ea] == b['ends'][eb]: s.assertTrue(ptile.same_node(a, ea, b, eb), (a['id'], b['id'])); shared += 1
+        s.assertGreater(shared, 5)
+        bridge = next(l for l in L if l['bridge']); path = next(l for l in L if l['ends'][1] == bridge['ends'][0])
+        s.assertTrue(ptile.same_node(path, 1, bridge, 0))
+        below = dict(bridge, line=[[p[0], p[1] - 4.5, p[2], p[3]] for p in bridge['line']])
+        s.assertFalse(ptile.same_node(path, 1, below, 0), 'the same key under the deck is another node')
 
     def test_codec_cannot_carry_a_32_bit_key(s):
         """Why KEY_LIMIT is 2**31: the codec's deltas for a uint32 section lose a jump of 2**31 or more. If the codec changes so

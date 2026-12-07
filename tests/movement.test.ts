@@ -3,12 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { decodeTile } from '../web/src/engine/codec.ts';
-import { BASES, KEY_LIMIT, KINDS, people, readPTile, volumeCode, type PLink } from '../shared/movement/ptile.ts';
-import { checkParameters, isFallback, leaves, loadParameters, use } from '../shared/movement/parameters.ts';
+import { BASES, KEY_LIMIT, KINDS, linkRef, people, readPTile, sameNode, volumeCode, type PLink } from '../shared/movement/ptile.ts';
+import { checkParameters, isFallback, isPending, leaves, loadParameters, use } from '../shared/movement/parameters.ts';
 import { LAYERS } from '../web/src/live/layers.ts';
 import { CITY } from '../shared/city.ts';
 import { KINDS as FILE_KINDS, kindOf, validate } from '../shared/movement/validate.ts';
-import { NO_READING, OCCUPANCY } from '../shared/movement/shapes.ts';
+import { NO_READING, OCCUPANCY, ratioByte, ratioOf, trustByte, trustOf } from '../shared/movement/shapes.ts';
 import { execFileSync } from 'node:child_process';
 
 // The fixture tile was written by the bake's own codec (tools/bake/ptile_fixture.py) from hand-made links; expected.json is
@@ -38,6 +38,18 @@ describe('p tiles', () => {
     expect(() => readPTile({ ...tile.s, d: (tile.s.d as Uint8Array).subarray(8) }, 0, 0)).toThrow(/disagree/);
     const d = (tile.s.d as Uint8Array).slice(); d[0] = 0; expect(() => readPTile({ ...tile.s, d }, 0, 0)).toThrow(/kind 0/);
   });
+  it('join two link ends only where the key and the point are both the same', () => {
+    let shared = 0;
+    for (const a of links) for (const b of links) for (const ea of [0, 1] as const) for (const eb of [0, 1] as const)
+      if ((a !== b || ea !== eb) && a.ends[ea] === b.ends[eb]) { expect(sameNode(a, ea, b, eb), `${a.id} and ${b.id}`).toBe(true); shared++; }
+    expect(shared).toBeGreaterThan(10);
+    const bridge = links.find((l) => l.bridge)!, path = links.find((l) => l.ends[1] === bridge.ends[0])!;
+    expect(sameNode(path, 1, bridge, 0)).toBe(true);
+    const below = { ...bridge, line: bridge.line.map(([e, h, s, a]) => [e, h - 4.5, s, a] as [number, number, number, number]) };
+    expect(sameNode(path, 1, below, 0), 'the same key under the deck is another node').toBe(false);
+    expect(sameNode(path, 1, bridge, 1)).toBe(false);
+    expect(linkRef(0, -3, KEY_LIMIT - 1)).toBe('0_-3:2147483647');
+  });
   it('read volumes as the contract says: 5% a step, 255 about 300,000', () => {
     expect(people(0)).toBe(0); expect(people(255)).toBeGreaterThan(300_000); expect(people(255)).toBeLessThan(306_000);
     expect(people(101) / people(100)).toBeCloseTo(1.0507, 3);
@@ -53,6 +65,10 @@ describe('parameters', async () => {
     for (const [at, p] of all) if (['M', 'X', 'assumed'].includes(p.standing)) expect(p.value, at).toBeNull();
     expect(isFallback(P.speed.walk.pram)).toBe(true); expect(use(P.speed.walk.pram)).toBe(1.0); expect(use(P.speed.walk.mean)).toBe(1.34);
   });
+  it('leave the decay of walks to school and of visitors to G, with nothing in their place', () => {
+    for (const k of ['school', 'visitors'] as const) { const p = P.reach.walkDecay[k]; expect(isPending(p)).toBe(true); expect(p.fitBy).toBe('G'); expect(use(p)).toBeNull(); expect(isFallback(p)).toBe(false); expect(p.why).toMatch(/VISTA/); }
+    expect(all.filter(([, p]) => isPending(p)).map(([at]) => at)).toEqual(['reach.walkDecay.school', 'reach.walkDecay.visitors']);
+  });
   it('copy the report\'s eight rhythms exactly', () => {
     const md = readFileSync(new URL('../docs/active-travel/research-methods.md', import.meta.url), 'utf8'), block = md.slice(md.indexOf('hour          0')).split('```')[0];
     const rows = Object.fromEntries(block.split('\n').slice(1).filter((l) => l.trim()).map((l) => { const m = l.trim().match(/^(\w+)\.?\s+(wd|we)\s+(.*)$/)!; return [`${m[1]} ${m[2]}`, m[3].split(/\s+/).map(Number)]; }));
@@ -64,7 +80,8 @@ describe('parameters', async () => {
   });
   it('refuse a value from memory, a null without a fallback, and a value with no source', () => {
     const bad = structuredClone(P); bad.speed.walk.mean.standing = 'M'; (bad.speed.run.sd as { fallback?: unknown }).fallback = undefined; bad.reach.betweenness.radius.src = '';
-    expect(checkParameters(bad)).toEqual(['speed.walk.mean: a value whose standing is M must be null', 'speed.run.sd: null without why and fallback', 'reach.betweenness.radius: no src']);
+    bad.reach.walkDecay.school.fallback = 1.5; bad.reach.walkDecay.visitors.fitBy = undefined;
+    expect(checkParameters(bad)).toEqual(['speed.walk.mean: a value whose standing is M must be null', 'speed.run.sd: null without why and fallback', 'reach.walkDecay.school: a pending value is null, with why and fitBy and no fallback', 'reach.walkDecay.visitors: a pending value is null, with why and fitBy and no fallback', 'reach.betweenness.radius: no src']);
   });
 });
 
@@ -127,7 +144,9 @@ describe('the validator', () => {
       'classes[1].tidal[0]: 2 is not -1 to 1',
       'classes[1].daylight: 1.5 is not 0 to 1',
       'classes[1].weather: "shopping" is not one of commute, utility, recreation',
+      'classes[1].scooter: a share on scooters belongs to a riding class only',
       'classes[2].mode: "run" is not one of walk, ride',
+      'classes[3].scooter: 1.5 is not 0 to 1',
       'classes: walk-centre-weekday twice',
       'fit.walk.withinTwo: 38 is not 0 to 37',
     ]));
@@ -143,6 +162,13 @@ describe('the validator', () => {
       'field.walk.from: a byte other than 0 nothing, 1 counters, 2 vehicles',
       'pulses[0].why: not a word',
     ]));
+  it("reads and writes the field's bytes as the contract says, for L and R alike", () => {
+    expect(ratioOf(128)).toBe(1); expect(ratioOf(0)).toBe(1 / 16); expect(ratioOf(160)).toBe(2); expect(ratioOf(96)).toBe(0.5);
+    expect(ratioOf(255)).toBeCloseTo(15.66, 2); expect(ratioOf(129) / ratioOf(128)).toBeCloseTo(1.0219, 4);
+    for (let b = 0; b < 256; b++) { expect(ratioByte(ratioOf(b))).toBe(b); expect(trustByte(trustOf(b))).toBe(b); }
+    expect([ratioByte(0), ratioByte(-1), ratioByte(0.01), ratioByte(1000)]).toEqual([0, 0, 0, 255]);
+    expect([trustOf(0), trustOf(255), trustByte(-0.5), trustByte(2), trustByte(0.5)]).toEqual([0, 1, 0, 255, 128]);
+  });
   it('accepts no reading at all, as the page must', () => expect(validate('reading', { t: 0, day: 'weekday', school: false, sun: [6, 20], ...NO_READING })).toEqual([]));
   it('uses the categories the vehicle feeds report', () => {
     for (const f of ['_tfnsw.ts', '_ptv.ts']) expect(readFileSync(new URL(`../server/src/adapters/transit/${f}`, import.meta.url), 'utf8')).toContain(`export const OCCUPANCY = ${JSON.stringify(OCCUPANCY).replace(/"/g, "'").replace(/,/g, ', ')};`);

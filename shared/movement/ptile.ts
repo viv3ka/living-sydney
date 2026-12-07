@@ -10,7 +10,12 @@
  *  (vertices a link), d uint8×8 (attributes), e uint32×2 (end keys), u uint32 (id), w and r uint8×4 (the week for walking and
  *  for riding: volume, class, tide, basis | source << 2). d's bytes: 0 kind; 1 bits walk, ride, one way for riders, lit,
  *  sealed, bridge, tunnel; 2 bits 0-1 mapped, 2-3 crossing, 4-5 side; 3 the carriageway's class + 1 (0 none); 4 width in
- *  quarter metres (0 unknown); 5 grade in per cent (int8); 6 bits 0-1 the start node's kind, 2-3 the end's; 7 zero. */
+ *  quarter metres (0 unknown); 5 grade in per cent (int8); 6 bits 0-1 the start node's kind, 2-3 the end's; 7 zero.
+ *
+ *  Keys and ids are 31-bit hashes (KEY_LIMIT), and across a city those collide in the hundreds, so (the contract's amendments
+ *  of 7 December 2026): two link ends are one node only when their keys are equal AND their end vertices are the same point, in
+ *  all three coordinates (`sameNode`); and an id is unique only within its tile, so a link is known by its tile and its id
+ *  together (`linkRef`). */
 
 export const KINDS = [null, 'footpath', 'path', 'shared', 'cycleway', 'lane', 'street', 'mall', 'steps', 'crossing', 'track'] as const;
 export const CROSSINGS = [null, 'signalised', 'marked', 'unmarked'] as const;
@@ -25,7 +30,7 @@ export type NodeKind = NonNullable<(typeof NODES)[number]>;
 export type Basis = (typeof BASES)[number];
 
 /** Tile size, sixteenths of a metre, quarter metres along, a link's longest, and the bound on keys and ids (the codec loses a
- *  uint32 delta of 2^31 or more, so the bake hashes to 31 bits). */
+ *  uint32 delta of 2^31 or more, so the bake hashes to 31 bits and the contract keeps the codec as it is). */
 export const TILE = 1000, Q = 16, QA = 4, MAX_LENGTH = 500, KEY_LIMIT = 2 ** 31;
 
 /** A link's typical week for one mode, as stored: `volume` is a byte (see `people`), `class` an index into movement.json's
@@ -34,6 +39,7 @@ export const TILE = 1000, Q = 16, QA = 4, MAX_LENGTH = 500, KEY_LIMIT = 2 ** 31;
 export interface Week { volume: number; class: number; tide: number; basis: Basis; source: number }
 
 export interface PLink {
+  /** unique within its tile only: `linkRef` names a link across tiles */
   id: number;
   kind: PathKind;
   walk: boolean; ride: boolean;
@@ -49,7 +55,8 @@ export interface PLink {
   /** for a footpath, lane or street: the carriageway's class (tools/bake/osm_extract.py, 0 motorway to 9 track) and side */
   beside: { class: number; side: Side } | null;
   crossing: CrossingKind | null;
-  /** node keys at the start and the end, the same in every tile that meets there */
+  /** node keys at the start and the end, the same in every tile that meets there; an equal key is the same node only at the
+   *  same point (`sameNode`) */
   ends: [number, number];
   /** what each end's node is, if it is a station (an entrance, or the platform where none is mapped), a stop or a wharf */
   nodes: [NodeKind | null, NodeKind | null];
@@ -65,6 +72,18 @@ export const people = (code: number) => 2 ** (code / 14) - 1;
 export const volumeCode = (n: number) => Math.min(255, Math.max(0, Math.round(14 * Math.log2(1 + Math.max(0, n)))));
 /** A tile's origin in the map's frame, [east, south]: its centre, as for the ground and building tiles. */
 export const origin = (tx: number, ty: number): [number, number] => [tx * TILE + TILE / 2, -(ty * TILE + TILE / 2)];
+
+/** A link across tiles: its tile and its id, `3_-2:1234`. */
+export const linkRef = (tx: number, ty: number, id: number) => `${tx}_${ty}:${id}`;
+
+/** Whether end `endA` (0 the start, 1 the end) of link `a` and end `endB` of link `b` are one node: the same key and the same
+ *  point, east, height and south. The links may come from different tiles: vertices are sixteenths of a metre from origins on
+ *  whole metres, so the same point compares exactly. */
+export function sameNode(a: PLink, endA: 0 | 1, b: PLink, endB: 0 | 1): boolean {
+  if (a.ends[endA] !== b.ends[endB]) return false;
+  const p = a.line[endA ? a.line.length - 1 : 0], q = b.line[endB ? b.line.length - 1 : 0];
+  return p[0] === q[0] && p[1] === q[1] && p[2] === q[2];
+}
 
 export interface PSections { v: Int16Array; n: Uint16Array; d: Uint8Array; e: Uint32Array; u: Uint32Array; w?: Uint8Array; r?: Uint8Array }
 

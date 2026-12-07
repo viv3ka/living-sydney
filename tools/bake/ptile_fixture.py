@@ -59,9 +59,10 @@ LINKS = [
     # a one-way separated cycleway
     dict(id=10, kind='cycleway', ride=True, oneway=True, mapped=2, lit=True, sealed=True, width=1.5, ends=[150, 151],
          line=P((160, 19, 520), (160, 21, 700), (170, 23, 850)), walkWeek=NONE, rideWeek=week(1464, 4, 40, 'observed', 2)),
-    # a shared path that crosses a creek on a footbridge: the bridge is a link of its own, on the deck
+    # a shared path that climbs to a footbridge over a creek: the bridge is a link of its own, on the deck, and meets the path
+    # at one point (one key and one place: a node)
     dict(id=11, kind='shared', walk=True, ride=True, mapped=2, lit=True, sealed=True, width=3.0, ends=[160, 161],
-         line=P((300, 12, 300), (340, 11, 260), (380, 10, 240)), walkWeek=week(800, 5, 128, 'estimated', 1), rideWeek=week(500, 5, 128, 'estimated', 1)),
+         line=P((300, 12, 300), (340, 13, 260), (380, 14.5, 240)), walkWeek=week(800, 5, 128, 'estimated', 1), rideWeek=week(500, 5, 128, 'estimated', 1)),
     dict(id=12, kind='shared', walk=True, ride=True, mapped=2, lit=True, sealed=True, bridge=True, width=3.0, grade=0, ends=[161, 162],
          line=P((380, 14.5, 240), (420, 14.5, 240)), walkWeek=week(800, 5, 128, 'estimated', 1), rideWeek=week(500, 5, 128, 'estimated', 1)),
     # a path through an underpass below the primary road

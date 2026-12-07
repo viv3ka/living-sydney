@@ -1,10 +1,11 @@
 /** The type of shared/movement/parameters.json and a small loader (docs/ACTIVE_TRAVEL_PLAN.md, "The contract"). Every value
  *  carries `src` and `standing`; one that no source the report trusts supports is null, with `why`, and `fallback` is what the
  *  code uses instead. `use` gives the one or the other, so a caller never mistakes a fallback for a measurement without
- *  asking (`isFallback`). */
+ *  asking (`isFallback`). A value a later workstream will fit from data is `pending`: null, naming that workstream in `fitBy`,
+ *  with no fallback, so `use` gives null and nothing uses a guess in its place. */
 
-/** How the research report read the source (research-methods.md, "How to read the citations"). */
-export type Standing = 'F' | 'A' | 'S' | 'M' | 'X' | 'computed' | 'assumed';
+/** How the research report read the source (research-methods.md, "How to read the citations"); `pending`, no source yet. */
+export type Standing = 'F' | 'A' | 'S' | 'M' | 'X' | 'computed' | 'assumed' | 'pending';
 export type Range = [number, number];
 export type Value = number | number[] | string | { grade: number[]; kmh: number[] };
 
@@ -18,6 +19,8 @@ export interface Param<T extends Value = Value> {
   why?: string;
   /** what the code uses when the value is null: a number, a list, or the name of the value to use in its place */
   fallback?: T | string;
+  /** for a pending value: the workstream that fits it from data (none uses a fallback meanwhile) */
+  fitBy?: string;
   note?: string;
 }
 
@@ -50,7 +53,7 @@ export interface Parameters {
   };
   reach: {
     /** exp(−βd), β per km, by the purpose of the trip */
-    walkDecay: Record<'work' | 'shops' | 'food' | 'recreation' | 'bus' | 'lightRail', Param<number>>;
+    walkDecay: Record<'work' | 'shops' | 'food' | 'recreation' | 'bus' | 'lightRail' | 'school' | 'visitors', Param<number>>;
     rideDecay: Record<'work' | 'shops' | 'recreation', Param<number>>;
     betweenness: Record<'radius' | 'detour' | 'beta' | 'betaStationsJobs' | 'radiusCarParksJobs', Param<number>>;
     toTrain: Record<'scale' | 'shape' | 'median' | 'upperQuartile' | 'medianInner' | 'medianOuter' | 'limit', Param<number>>;
@@ -70,7 +73,7 @@ export interface Parameters {
   keepLeft: Param<string>;
 }
 
-const STANDINGS = new Set<Standing>(['F', 'A', 'S', 'M', 'X', 'computed', 'assumed']);
+const STANDINGS = new Set<Standing>(['F', 'A', 'S', 'M', 'X', 'computed', 'assumed', 'pending']);
 const isParam = (x: unknown): x is Param => !!x && typeof x === 'object' && 'src' in x && 'standing' in x;
 
 /** Every leaf of the file with its path, `speed.walk.mean` or `weather.3`. */
@@ -89,7 +92,8 @@ export function checkParameters(raw: unknown): string[] {
   for (const [at, p] of leaves(raw)) {
     if (!p.src?.trim()) bad.push(`${at}: no src`);
     if (!STANDINGS.has(p.standing)) bad.push(`${at}: standing ${p.standing}`);
-    if (p.value === null && (!p.why || p.fallback === undefined)) bad.push(`${at}: null without why and fallback`);
+    if (p.standing === 'pending') { if (p.value !== null || !p.why || !p.fitBy || p.fallback !== undefined) bad.push(`${at}: a pending value is null, with why and fitBy and no fallback`); }
+    else if (p.value === null && (!p.why || p.fallback === undefined)) bad.push(`${at}: null without why and fallback`);
     if (p.value !== null && ['M', 'X', 'assumed'].includes(p.standing)) bad.push(`${at}: a value whose standing is ${p.standing} must be null`);
     if (p.value !== null && p.fallback !== undefined) bad.push(`${at}: a value with a fallback`);
   }
@@ -109,6 +113,8 @@ export function parameters(raw: unknown): Parameters {
 /** The file, loaded when asked for: the page bundles it apart, as it does the trait table. */
 export const loadParameters = async () => parameters((await import('./parameters.json')).default);
 
-/** The value, or the fallback where nobody can source it. A fallback that names another value is the caller's to follow. */
-export const use = <T extends Value>(p: Param<T>): T | string => (p.value ?? p.fallback) as T | string;
-export const isFallback = (p: Param) => p.value === null;
+/** The value, or the fallback where nobody can source it, or null for a pending value. A fallback that names another value
+ *  is the caller's to follow. */
+export const use = <T extends Value>(p: Param<T>): T | string | null => (p.value ?? p.fallback ?? null) as T | string | null;
+export const isFallback = (p: Param) => p.value === null && p.fallback !== undefined;
+export const isPending = (p: Param) => p.standing === 'pending';

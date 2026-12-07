@@ -145,10 +145,13 @@ export interface MovementClass {
   daylight: number;
   /** the row of weather multipliers it takes (shared/movement/parameters.json) */
   weather: WeatherRow;
+  /** a riding class only: the share of its riders on scooters, 0 to 1, whom the page draws so. Scooters are not a mode; nothing
+   *  else in the tile or the reading knows of them (the contract's amendments of 7 December 2026). */
+  scooter?: number;
 }
 
-/** The test on sites the fit was not shown. withinTwo and withinThree are read here as numbers of sites (so a share is
- *  withinTwo / sites); groundwork's reading of the contract's example, which shows only zeros. */
+/** The test on sites the fit was not shown, by band of volume. withinTwo and withinThree are numbers of sites, so a share is
+ *  withinTwo / sites (the contract's amendments of 7 December 2026). */
 export interface Fit {
   sites: number;
   withinTwo: number;
@@ -175,9 +178,19 @@ export interface MovementFile {
 export type ModeNow = Partial<Record<WeatherRow, number>> & { why?: string };
 
 /** A coarse grid over the map. ratio, trust and from are base64 of w × h bytes, row by row from (x0, z0) in the map's frame
- *  (metres east and south), cell metres a side. from: 0 nothing, 1 counters, 2 vehicles' fullness. How a byte of ratio or
- *  trust maps to a number is not in the contract yet (see docs/active-travel/handoff-groundwork.md). */
+ *  (metres east and south), cell metres a side. A ratio byte is the present against the usual (`ratioOf`), a trust byte how far
+ *  to believe it (`trustOf`); from: 0 nothing, 1 counters, 2 vehicles' fullness. */
 export interface Field { x0: number; z0: number; cell: number; w: number; h: number; ratio: string; trust: string; from: string }
+
+/** The present against the usual for a ratio byte b: 2^((b − 128) / 32), from a sixteenth (0) through one (128) to nearly
+ *  sixteen (255), in steps of about 2% (the contract's amendments of 7 December 2026). */
+export const ratioOf = (b: number) => 2 ** ((b - 128) / 32);
+/** The ratio byte for a ratio, the nearest step, held to 0 to 255; zero or less is 0. */
+export const ratioByte = (r: number) => (r > 0 ? Math.min(255, Math.max(0, Math.round(128 + 32 * Math.log2(r)))) : 0);
+/** How far to believe a cell, 0 to 1, for a trust byte b: b / 255. */
+export const trustOf = (b: number) => b / 255;
+/** The trust byte for a trust from 0 to 1, held to 0 to 255. */
+export const trustByte = (t: number) => Math.min(255, Math.max(0, Math.round(t * 255)));
 
 export interface Pulse {
   /** a station's id in stations.json */
