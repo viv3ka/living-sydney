@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { U } from './env.ts';
 import { groundMaterial } from './ground.ts';
-import { buildingMaterial, depthMaterial } from './buildings.ts';
+import { buildingMaterial, buildingProbe, buildingSel, depthMaterial } from './buildings.ts';
 import { waterMaterial, shore } from './water.ts';
 import { decodeHeight, type Sections } from './codec.ts';
 import { SPAN } from './camera.ts';
-import { NearTrees, lampMaterial, treeDepth, treeGeometry, treeMaterial, treeUniforms, type TreeSource } from './trees.ts';
+import { NearTrees, arborSel, lampMaterial, treeDepth, treeGeometry, treeMaterial, treeSel, treeUniforms, type TreeSource } from './trees.ts';
+import type { MaskList } from './select.ts';
 import { SPECIES, loadSpecies } from './species.ts';
 import type { People } from './people.ts';
 
@@ -19,7 +20,9 @@ export interface CityMeta {
   movement?: boolean | string; /** the stations' nodes for pulses (engine/people.ts StationNodes), proposed */ stations?: string; hoods: { n: string; x: number; y: number; a: number; r: [number, number][] }[]; styles: string[];
 }
 type Decoded = { head: any; s: Sections; bytes: number };
-interface Tile { key: string; kind: string; tx: number; ty: number; cx: number; cz: number; state: 0 | 1 | 2 | 3; objs: THREE.Object3D[]; used: number; info?: Int16Array; names?: string[]; bytes: number; wantT: number; fails: number; trees?: TileTrees }
+interface Tile { key: string; kind: string; tx: number; ty: number; cx: number; cz: number; state: 0 | 1 | 2 | 3; objs: THREE.Object3D[]; used: number; info?: Int16Array; names?: string[]; bytes: number; wantT: number; fails: number; trees?: TileTrees;
+  /** a ground tile's bridges and viaducts (its structure section), kept for deck() */
+  deck?: { p: Int16Array; i: Uint16Array | Uint32Array } }
 /** A tree tile's own sections (tools/bake/tree_hook.py), kept for a click: place and height, taxon, source and basis, crown. */
 interface TileTrees { t: Int16Array; k?: Uint16Array; q?: Uint16Array; c?: Uint8Array; /** each tree's trait row and crown width, as drawn (species.ts) */ kind: Uint16Array; mesh: THREE.Mesh }
 export interface TreeHit { x: number; z: number; ground: number; h: number; taxon: number; q: number; crown: number; dist: number }
@@ -105,7 +108,7 @@ export class City {
       if (s.bp) add(new THREE.Mesh(geom(s.bp, s.ba, s.bi, R), this.mats.base), 0);
       if (s.wp) { add(new THREE.Mesh(geom(s.wp, s.wa, s.wi, R), this.mats.water), 4); (t as any).wet = Math.abs(this.height(t.cx, t.cz) - 2) < 6; }
       if (s.op) add(new THREE.Mesh(geom(s.op, s.oa, s.oi, R), this.mats.overlay), 1);
-      if (s.sp) add(new THREE.Mesh(geom(s.sp, s.sa, s.si, R + 500), this.mats.structure), 6, true);
+      if (s.sp) { add(new THREE.Mesh(geom(s.sp, s.sa, s.si, R + 500), this.mats.structure), 6, true); t.deck = { p: s.sp, i: s.si }; }
     } else if (t.kind === 'f') {
       if (s.bp) { const o = new THREE.Mesh(geom(s.bp, s.ba, s.bi, R), this.mats.far); masked(o, 'gmask'); add(o, 0); }
       if (s.wp) { const o = new THREE.Mesh(geom(s.wp, s.wa, s.wi, R), this.mats.waterFar); masked(o, 'gmask'); add(o, 4); }
@@ -194,7 +197,7 @@ export class City {
   }
   private evict() {
     const list = [...this.tiles.values()].filter((t) => t.state === 2 && t.kind !== 'f' && t.kind !== 'l').sort((a, b) => a.used - b.used); let bytes = list.reduce((s, t) => s + t.bytes, 0); const cap = this.budget * Math.min(1, this.quality);
-    for (const t of list) { if (bytes < cap || this.frame - t.used < 240) break; bytes -= t.bytes; if (t.kind === 'p') this.people?.drop(t.key); for (const o of t.objs) { this.group.remove(o); (o as THREE.Mesh).geometry.dispose(); } t.objs = []; t.state = 0; t.info = undefined; t.trees = undefined; }
+    for (const t of list) { if (bytes < cap || this.frame - t.used < 240) break; bytes -= t.bytes; if (t.kind === 'p') this.people?.drop(t.key); for (const o of t.objs) { this.group.remove(o); (o as THREE.Mesh).geometry.dispose(); } t.objs = []; t.state = 0; t.info = undefined; t.trees = undefined; t.deck = undefined; }
   }
   /** March a ray through building boxes of loaded tiles. Returns the first building hit; its id is the tile and the record's place in it. */
   pick(ray: THREE.Ray): { id: string; name: string; x: number; z: number; base: number; top: number; box: [number, number, number, number]; point: THREE.Vector3 } | null {
@@ -225,6 +228,38 @@ export class City {
       }
     }
     return best;
+  }
+  /** The selected tree, for the selection mask (select.ts): the clumps of its tile and its neighbours', and the mesh drawing it whole, if one does. */
+  treeMask(x: number, z: number): MaskList {
+    const out: MaskList = [], tx = Math.floor(x / 1000), ty = Math.floor(-z / 1000);
+    for (let j = ty - 1; j <= ty + 1; j++) for (let i = tx - 1; i <= tx + 1; i++) { const m = this.tiles.get(`t${i}_${j}`)?.trees?.mesh; if (m?.visible) out.push([m, treeSel]); }
+    for (const m of this.near.holding(x, z)) out.push([m, arborSel]);
+    return out;
+  }
+  /** The drawn building meshes that may hold a building in box (x0, z0, x1, z1), near and far. */
+  private buildingsIn(box: readonly number[], far: boolean): THREE.Mesh[] {
+    const out: THREE.Mesh[] = [], S = far ? 4000 : 1000;
+    for (let ty = Math.floor(-box[3] / S); ty <= Math.floor(-box[1] / S); ty++) for (let tx = Math.floor(box[0] / S); tx <= Math.floor(box[2] / S); tx++)
+      for (const k of far ? ['l'] : ['b', 'm']) { const t = this.tiles.get(`${k}${tx}_${ty}`); if (t?.state === 2) for (const o of t.objs) if (o.visible) out.push(o as THREE.Mesh); }
+    return out;
+  }
+  private bldSel = buildingSel(false); private bldFarSel = buildingSel(true);
+  /** The selected building, for the selection mask (select.ts); its materials keep only what lies in its box and is like it. */
+  buildingMask(box: readonly number[]): MaskList { return [...this.buildingsIn(box, false).map((o) => [o, this.bldSel] as MaskList[number]), ...this.buildingsIn(box, true).map((o) => [o, this.bldFarSel] as MaskList[number])]; }
+  /** The near building meshes about a box, each to be drawn with what tells one building from another (Engine.probe). */
+  buildingProbe(box: readonly number[]): MaskList { return this.buildingsIn(box, false).map((o) => [o, buildingProbe]); }
+  /** The top of a bridge or viaduct drawn over (x, z): null if none is, undefined if the ground tile there is not loaded. */
+  deck(x: number, z: number): number | null | undefined {
+    const t = this.tiles.get(`g${Math.floor(x / 1000)}_${Math.floor(-z / 1000)}`); if (!t || t.state !== 2) return undefined; const D = t.deck; if (!D) return null;
+    const P = D.p, I = D.i, lx = (x - t.cx) * 16, lz = (z - t.cz) * 16; let top = -Infinity;
+    for (let k = 0; k + 2 < I.length; k += 3) {
+      const a = I[k] * 4, b = I[k + 1] * 4, c = I[k + 2] * 4, ax = P[a], az = P[a + 2], bx = P[b], bz = P[b + 2], cx = P[c], cz = P[c + 2];
+      if ((lx < ax && lx < bx && lx < cx) || (lx > ax && lx > bx && lx > cx) || (lz < az && lz < bz && lz < cz) || (lz > az && lz > bz && lz > cz)) continue;
+      const d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz); if (!d) continue;
+      const u = ((bz - cz) * (lx - cx) + (cx - bx) * (lz - cz)) / d, v = ((cz - az) * (lx - cx) + (ax - cx) * (lz - cz)) / d; if (u < 0 || v < 0 || u + v > 1) continue;
+      top = Math.max(top, (u * P[a + 1] + v * P[b + 1] + (1 - u - v) * P[c + 1]) / 16);
+    }
+    return top > -Infinity ? top : null;
   }
   /** Where a ray meets the ground (or water). */
   ground(ray: THREE.Ray, out = new THREE.Vector3()): THREE.Vector3 | null {
