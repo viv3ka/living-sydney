@@ -37,11 +37,16 @@ export class FullnessBook {
   /** the categories each kind of vehicle reports, in order, and the people each means */
   readonly categories: readonly string[];
   private people: Fullness['people'];
-  constructor(file: Fullness | undefined, kept?: [string, Cell][]) {
+  /** `kept` is what `kept()` gave a run before, read back from the history's kv: whatever in it is not a cell is left out. */
+  constructor(file: Fullness | undefined, kept?: unknown) {
     this.categories = file?.categories ?? [];
     this.people = file?.people ?? {};
     for (const l of file?.lines ?? []) this.lines.set(l.line, l);
-    for (const [k, c] of kept ?? []) this.cells.set(k, c);
+    const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+    for (const e of Array.isArray(kept) ? kept : []) {
+      const c = Array.isArray(e) && typeof e[0] === 'string' ? (e[1] as Partial<Cell> | null) : null;
+      if (c && Array.isArray(c.shares) && c.shares.length === this.categories.length && c.shares.every(num) && num(c.n) && num(c.seed) && (c.first === undefined || num(c.first))) this.cells.set(e[0], c as Cell);
+    }
   }
   /** The line's name in the table: the bus feed's route id, or the label (M1, L2) for Metro and light rail. */
   lineOf(route: string | undefined, label: string): string | undefined {

@@ -1,7 +1,7 @@
 /** The present hour (server/src/movement/, workstream L) against the review of 8 December 2026, a finding to a describe: each
  *  test failed before its mend. Where a test says "made up", its entities, files or events are written here in the shapes the
  *  adapters and the bake give; where it says "recorded", they are real (tests/fixtures/hour/README.md). */
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -46,7 +46,8 @@ describe('finding 1: the reading lies dormant unless the baked city names its ty
     expect(loadTables(undefined, baked({ tile: 500, tiles: {}, stations: 'stations.json' }, { 'stations.json': '[]' }), say)).toBeNull();
     // named, but not there
     expect(loadTables(undefined, baked({ movement: 'movement.json' }), say)).toBeNull();
-    expect(told.length).toBe(3); for (const m of told) expect(m).toMatch(/meta\.json\) names no movement\.json.*dormant$/);
+    expect(told[0]).toMatch(/^there is no baked city \(.+meta\.json\): the present hour lies dormant$/);
+    expect(told.slice(1)).toEqual([0, 1].map(() => expect.stringMatching(/^the baked city's meta\.json \(.+\) names no movement\.json, the typical week the reading differs from: the present hour lies dormant$/)));
   });
   it('carries no pulses where the baked city names movement and not stations', () => {
     const t = loadTables(undefined, baked({ movement: 'movement.json' }, { 'movement.json': '{}' }), quiet)!;
@@ -60,5 +61,54 @@ describe('finding 1: the reading lies dormant unless the baked city names its ty
     const t0 = at('2026-12-08', 8.5, CITY.timeZone);
     { const { store, hour } = present({ drawn: t.drawn }); expect(stopAt(named, store, hour, t0).pulses.map((p) => p.station)).toEqual([named.id]); }
     { const { store, hour } = present({ drawn: new Set(['elsewhere']) }); expect(stopAt(named, store, hour, t0).pulses).toEqual([]); }
+  });
+});
+
+describe('finding 2: no table, cut short, empty or of another shape, stops the server', () => {
+  // made up: the city's own tables copied, then one spoilt; and a kv as the history might hold it after a bad write
+  const real = new URL(`../shared/movement/${CITY.id}/`, import.meta.url).pathname, shared = new URL('../shared/movement/parameters.json', import.meta.url).pathname;
+  const cases: [string, (d: string, b: string) => void, RegExp | null, 'dormant' | 'reads', Record<string, unknown>?][] = [
+    ['the baked stations.json cut short', (_, b) => writeFileSync(join(b, 'stations.json'), '[{"id":"a","nodes":[1,2'), /city-baked\/stations\.json cannot be read .*: the reading carries no pulses$/, 'reads'],
+    ['the baked stations.json empty', (_, b) => writeFileSync(join(b, 'stations.json'), ''), /city-baked\/stations\.json cannot be read .*: the reading carries no pulses$/, 'reads'],
+    ['the baked stations.json [null]', (_, b) => writeFileSync(join(b, 'stations.json'), '[null]'), /city-baked\/stations\.json: 1 of its entries are not a station's nodes, left out$/, 'reads'],
+    ['the baked stations.json {}', (_, b) => writeFileSync(join(b, 'stations.json'), '{}'), /city-baked\/stations\.json is not in the shape the present hour reads: the reading carries no pulses$/, 'reads'],
+    ['the baked stations.json [] (the bake placed none)', (_, b) => writeFileSync(join(b, 'stations.json'), '[]'), null, 'reads'],
+    ['holidays.json cut short', (d) => writeFileSync(join(d, 'holidays.json'), '{"dates":{'), /holidays\.json cannot be read .*: every day is taken by its weekday, with no public holidays$/, 'reads'],
+    ['holidays.json {}', (d) => writeFileSync(join(d, 'holidays.json'), '{}'), /holidays\.json is not in the shape the present hour reads: every day is taken by its weekday, with no public holidays$/, 'reads'],
+    ['school-days.json {}', (d) => writeFileSync(join(d, 'school-days.json'), '{}'), /school-days\.json is not in the shape the present hour reads: no day is taken for a school day$/, 'reads'],
+    ['holidays.json and school-days.json missing', (d) => { rmSync(join(d, 'holidays.json')); rmSync(join(d, 'school-days.json')); }, /(?:holidays|school-days)\.json is missing: /, 'reads'],
+    ['parameters.json missing', (d) => rmSync(join(d, '..', 'parameters.json')), /parameters\.json is missing: the present hour lies dormant$/, 'dormant'],
+    ['parameters.json {}', (d) => writeFileSync(join(d, '..', 'parameters.json'), '{}'), /parameters\.json is not in the shape the present hour reads: the present hour lies dormant$/, 'dormant'],
+    ['stations.json {}', (d) => writeFileSync(join(d, 'stations.json'), '{}'), /stations\.json is not in the shape the present hour reads: the present hour lies dormant$/, 'dormant'],
+    ['stations.json cut short', (d) => writeFileSync(join(d, 'stations.json'), '{"stations":[{"id":'), /stations\.json cannot be read .*: the present hour lies dormant$/, 'dormant'],
+    ['stations.json with a null station', (d) => { const f = JSON.parse(readFileSync(join(d, 'stations.json'), 'utf8')); f.stations.push(null); f.fullness?.lines.push({ line: 7 }); writeFileSync(join(d, 'stations.json'), JSON.stringify(f)); }, /stations\.json: 1 (?:station|line of the usual fullness) the present hour cannot read, left out$/, 'reads'],
+    ['weather-normal.json cut short', (d) => writeFileSync(join(d, 'weather-normal.json'), '{"walk":'), /weather-normal\.json cannot be read .*: the weather is set against a dry, mild hour$/, 'reads'],
+    ['weather-normal.json {}', (d) => writeFileSync(join(d, 'weather-normal.json'), '{}'), /weather-normal\.json is not in the shape the present hour reads: the weather is set against a dry, mild hour$/, 'reads'],
+    ['the kv movement:fullness an object', () => {}, null, 'reads', { 'movement:fullness': { a: 1 }, 'movement:rain': [] }],
+    ['the kv movement:fullness with a null cell', () => {}, null, 'reads', { 'movement:fullness': [['x|weekday|8', null], 'y'], 'movement:rain': 'x' }],
+    ['the kv movement:rain with nulls', () => {}, null, 'reads', { 'movement:fullness': [], 'movement:rain': [null, { t: 1, mmh: 2 }] }],
+  ];
+  for (const [name, spoil, said, end, kv] of cases) it(`starts and ticks with ${name}, ${end === 'dormant' ? 'lying dormant' : 'going without it'}${said ? ', and says so once naming the file' : ''}`, () => {
+    const root = mkdtempSync(join(tmpdir(), 'hour-tables-')), d = join(root, 'shared', CITY.id), b = join(root, 'city-baked');
+    mkdirSync(d, { recursive: true }); mkdirSync(b);
+    for (const f of ['stations.json', 'holidays.json', 'school-days.json']) cpSync(join(real, f), join(d, f));
+    cpSync(shared, join(root, 'shared', 'parameters.json'));
+    writeFileSync(join(b, 'meta.json'), JSON.stringify({ movement: 'movement.json', stations: 'stations.json' })); writeFileSync(join(b, 'movement.json'), '{}');
+    writeFileSync(join(b, 'stations.json'), JSON.stringify([{ id: named.id, nodes: [1] }]));
+    spoil(d, b);
+    const told: string[] = [], t = loadTables(d, b, (m) => told.push(m));
+    if (said) { expect(told.length, told.join(' | ')).toBeGreaterThan(0); for (const m of told) expect(m).toMatch(said); } else expect(told).toEqual([]);
+    if (end === 'dormant') { expect(t).toBeNull(); return; }
+    const db = { kvGet: (k: string) => kv?.[k], kvSet() {}, writeObs() {} } as never, store = new Store(), hour = new PresentHour(store, db, t!, HERE);
+    const t0 = at('2026-12-08', 8.5, CITY.timeZone); for (let i = 0; i < 3; i++) expect(hour.tick(t0 + i * 15e3)).not.toBeNull();
+  });
+  it('says a reading that fails once, and sends none, rather than throwing at every tick', () => {
+    const { store, hour } = present(), errors: string[] = [], was = console.error;
+    console.error = (m: string) => errors.push(m);
+    try {
+      store.setEnv({ key: 'weather', value: { get precipMmH(): number { throw new Error('a getter that throws'); } }, t: Date.now(), source: 'weather-now', basis: 'observed' });
+      for (let i = 0; i < 4; i++) expect(hour.tick(Date.now() + i * 15e3)).toBeNull();
+    } finally { console.error = was; }
+    expect(errors.length).toBe(1); expect(errors[0]).toMatch(/^movement: the reading failed and is not sent: Error: a getter that throws/);
   });
 });

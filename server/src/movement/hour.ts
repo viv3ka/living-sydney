@@ -6,25 +6,22 @@
  *  school-days.json, holidays.json) and shared/movement/parameters.json. What it keeps between runs (the lines' running
  *  fullness, the last hours' rain) is in the history's kv table. It runs only where the baked city names its typical week
  *  (`loadTables`). */
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { CITY } from '../../../shared/city.ts';
 import { toX, toZ } from '../../../shared/geo.ts';
 import type { Observation } from '../../../shared/model.ts';
-import { parameters, type Parameters } from '../../../shared/movement/parameters.ts';
 import { forField, when, type FeedDown } from '../../../shared/movement/quality.ts';
-import type { Field, Mode, MovementReading, Pulse, StationsFile } from '../../../shared/movement/shapes.ts';
+import type { Field, Mode, MovementReading, Pulse } from '../../../shared/movement/shapes.ts';
 import { validateReading } from '../../../shared/movement/validate.ts';
 import type { Db } from '../core/db.ts';
-import { BAKED, ROOT } from '../core/paths.ts';
 import type { Store } from '../core/store.ts';
 import { ArrivalWatch, VEHICLES, fixOf, type Arrival } from './arrivals.ts';
-import { conditionsNow, DRY, mm, RainMemory, type Normal, type WeatherNow } from './conditions.ts';
-import { darkShares, today, type HolidaysFile, type SchoolDaysFile, type Today } from './day.ts';
+import { conditionsNow, DRY, mm, RainMemory, type WeatherNow } from './conditions.ts';
+import { darkShares, today, type Today } from './day.ts';
 import { ageTrust, buildField, COUNTER_REACH, counterRatio, densest, VEHICLE_REACH, vehicleAgeTrust, type Point } from './field.ts';
 import { FullnessBook, type Against } from './fullness.ts';
-import { groundPulses, KEEP, MOST, PER_STATION, vehiclePulse, type Ground } from './pulses.ts';
+import { groundPulses, KEEP, MOST, PER_STATION, vehiclePulse } from './pulses.ts';
 import { Stations, type DayKind } from './stations.ts';
+import { loadTables, type Tables } from './tables.ts';
 
 /** One vehicle's fullness at one stop is weak evidence: many make a cell's trust (field.ts). */
 export const ARRIVAL_TRUST = 0.2;
@@ -32,38 +29,7 @@ export const ARRIVAL_TRUST = 0.2;
 const VEHICLE_KEEP = 45 * 60e3;
 const KV = { fullness: 'movement:fullness', rain: 'movement:rain' };
 
-export interface Tables {
-  stations: StationsFile & { venues?: Ground[] };
-  P: Parameters;
-  holidays: HolidaysFile | null;
-  school: SchoolDaysFile | null;
-  /** the station ids the baked city has nodes for (city/stations.json, named in its meta.json): only these get pulses. Null
-   *  for every station, in the tables `readTables` gives with no baked city */
-  drawn: Set<string> | null;
-  /** the weather's yearly divisors (tools/movement/weather_normal.ts), where made */
-  normal?: Normal | null;
-}
-
-const readJson = <T>(p: string): T | null => (existsSync(p) ? (JSON.parse(readFileSync(p, 'utf8')) as T) : null);
-/** The city's shared tables (shared/movement/<id>/ and parameters.json), with no baked city behind them: what the tests and
- *  the replays read, every station drawn. Null where the city has no stations.json. */
-export function readTables(dir = join(ROOT, 'shared/movement', CITY.id)): Tables | null {
-  const stations = readJson<Tables['stations']>(join(dir, 'stations.json')); if (!stations) return null;
-  return { stations, P: parameters(readJson(join(dir, '..', 'parameters.json'))), holidays: readJson(join(dir, 'holidays.json')), school: readJson(join(dir, 'school-days.json')), normal: readJson(join(dir, 'weather-normal.json')), drawn: null };
-}
-
-/** The tables as the server takes them. The reading is a difference from the typical week, so it is made only where the baked
- *  city names that week in its meta.json (`movement`, M's movement.json) and the file is there; anywhere else this is null,
- *  and the present hour lies dormant: no timer, no reading, no history, no sentence. Pulses go only to the stations the baked
- *  city has nodes for, where it names `stations` too (N's city/stations.json); where it does not, there are none. */
-export function loadTables(dir = join(ROOT, 'shared/movement', CITY.id), baked = BAKED, say = (m: string) => console.log(`movement: ${m}`)): Tables | null {
-  const meta = readJson<{ movement?: unknown; stations?: unknown }>(join(baked, 'meta.json'));
-  if (typeof meta?.movement !== 'string' || !existsSync(join(baked, meta.movement))) { say(`the baked city (${join(baked, 'meta.json')}) names no movement.json, the typical week the reading differs from: the present hour lies dormant`); return null; }
-  const t = readTables(dir); if (!t) return null;
-  const nodes = typeof meta.stations === 'string' ? readJson<{ id: string; nodes: number[] }[]>(join(baked, meta.stations)) : null;
-  if (typeof meta.stations !== 'string') say(`the baked city names no stations.json: the reading carries no pulses`);
-  return { ...t, drawn: new Set(Array.isArray(nodes) ? nodes.filter((s) => s.nodes?.length).map((s) => s.id) : []) };
-}
+export { loadTables, readTables, type Tables } from './tables.ts';
 
 interface Held { pulse: Pulse; at: number; /** a ground's pulse: the fixture it is for */ fixture?: string }
 interface VehiclePoint { x: number; z: number; ratio: number; t: number; line: string; kind: string; against: Against; category: string; station: string }
@@ -80,16 +46,25 @@ export class PresentHour {
   private keptAt = 0;
   private toldAt = Date.now();
   private problems = '';
+  private failed = '';
   /** the last reading made, for tests and the hand-over's checks */
   last: MovementReading | null = null;
   constructor(private store: Store, private db: Db | null, readonly tables: Tables, private place = { lat: CITY.center.lat, lon: CITY.center.lon, timeZone: CITY.timeZone }) {
     this.stations = new Stations(tables.stations);
     this.watch = new ArrivalWatch(this.stations);
-    this.book = new FullnessBook(tables.stations.fullness, kv(db, KV.fullness) as never);
+    this.book = new FullnessBook(tables.stations.fullness, kv(db, KV.fullness));
     this.rain = RainMemory.from(kv(db, KV.rain));
   }
 
+  /** The reading for `now`, or null where it breaks the contract or fails: said once in the server's log, and the next tick
+   *  tries again. */
   tick(now = Date.now()): MovementReading | null {
+    try { return this.read(now); } catch (e) {
+      const m = String((e as Error)?.stack ?? e).split('\n').slice(0, 3).join(' '); if (m !== this.failed) console.error(`movement: the reading failed and is not sent: ${m}`); this.failed = m; return null;
+    }
+  }
+
+  private read(now: number): MovementReading | null {
     if (this.shares.year !== new Date(now).getUTCFullYear()) this.shares = { year: new Date(now).getUTCFullYear(), v: darkShares(new Date(now).getUTCFullYear(), this.place) };
     const T = today(now, this.place, this.tables.holidays, this.tables.school, this.shares.v), hour = Math.floor(T.hour);
     const weather = this.store.envs.get('weather')?.value as WeatherNow | undefined;
@@ -233,9 +208,9 @@ const downState = (d: FeedDown, now: number) => `${d.state === 'missing' ? 'sile
 /** What the map shows where a feed has stepped down: the usual for the kind of day. */
 const usualDay = (T: Today) => (T.day === 'holiday' ? 'a usual holiday' : `a usual ${T.kind === 'weekday' ? 'weekday' : T.kind === 'saturday' ? 'Saturday' : 'Sunday'}`);
 
-const kv = (db: Db | null, k: string) => { try { return db?.kvGet(k); } catch { return undefined; } };
+const kv = (db: Db | null, k: string): unknown => { try { return db?.kvGet(k); } catch { return undefined; } };
 
 /** The present hour for this city, or null where it lies dormant (`loadTables`; main.ts). */
 export function presentHour(store: Store, db: Db | null): PresentHour | null {
-  const t = loadTables(); return t ? new PresentHour(store, db, t) : null;
+  try { const t = loadTables(); return t ? new PresentHour(store, db, t) : null; } catch (e) { console.error('movement: the present hour cannot start and lies dormant:', e); return null; }
 }
