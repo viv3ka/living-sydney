@@ -313,6 +313,9 @@ export class People {
     }
     PU.uSince.value = (clock - this.denAt) / 1000;
     PU.uShow.value.set(this.on.walk ? 1 : 0, this.on.ride ? 1 : 0);
+    // nothing drawn: the group hidden whole, so that three.js does not visit its meshes, and nothing more done
+    this.group.visible = this.on.walk || this.on.ride || this.on.flow;
+    if (!this.group.visible) { if (this.near.drawn || PU.uNear.value.x) this.near.hide(); this.nearDirty = false; return; }
     const any = this.on.walk || this.on.ride, sun = U.uSunDir.value.y > 0.03 && U.uShadowOn.value > 0.5;
     // a cell draws every place while anyone in it may be over uLv.x pixels tall, then every fourth, then every sixteenth
     // shadows fade out between 1.2 and 3 times the focus distance (people-gl.ts SHADOW_V), and are cast by no one under
