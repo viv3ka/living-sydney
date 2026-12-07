@@ -11,7 +11,7 @@
  *  `PresentHour`, and streams the recording a frame at a time into a store (a frame a line: snapshots as recorded, history
  *  split by `--split`), ticking once a frame at the frame's time as the server's 15 s timer would. It reports the heap (used;
  *  "retained" after a full collection), each tick's time (the tick is synchronous, so its time is how long it holds the event
- *  loop), the bytes a minute the history's env table keeps of the reading, and the kv the usual fullness keeps. The history
+ *  loop), the bytes the history's env table keeps of the reading, and the kv the usual fullness keeps. The history
  *  is a stand-in that serialises as core/db.ts does, since better-sqlite3 here is built for this Mac's node and not for 22.
  *  Nothing here asks any provider. */
 import { readFileSync } from 'node:fs';
@@ -26,7 +26,7 @@ import type { Db } from '../../server/src/core/db.ts';
 import { Store } from '../../server/src/core/store.ts';
 import { darkShares, local } from '../../server/src/movement/day.ts';
 import { FullnessBook } from '../../server/src/movement/fullness.ts';
-import { PresentHour, readTables } from '../../server/src/movement/hour.ts';
+import { HISTORY_EVERY, PresentHour, readTables } from '../../server/src/movement/hour.ts';
 import { splitHistory, streamRecorded } from './_recorded.ts';
 
 const args = process.argv.slice(2), opt = (k: string, d?: string) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
@@ -78,7 +78,7 @@ const occupied = (e: Entity): Entity => {
 };
 
 const ticks: number[] = [], envBytes: number[] = [], pulseBytes: number[] = [];
-let frames = 0, first = 0, last = 0, most = 0, lastMinute = -1, pulses = 0, fields = 0;
+let frames = 0, first = 0, last = 0, most = 0, lastBlock = -1, pulses = 0, fields = 0;
 for await (const f of streamRecorded(args[0])) {
   first ||= f.t; last = f.t; frames++;
   store.setEntities('replay', 'all', args.includes('--occupancy') ? f.entities.map(occupied) : f.entities);
@@ -86,8 +86,10 @@ for await (const f of streamRecorded(args[0])) {
   most = Math.max(most, store.entities.size); sample();
   const s = performance.now(), r = hour.tick(f.t); ticks.push(performance.now() - s); sample();
   if (r) { pulses = Math.max(pulses, r.pulses.length); if (Object.keys(r.field).length) fields++; }
-  // core/db.ts writeEvents, once a minute: the env readings, each a row of the history's env table kept EVENT_DAYS
-  const minute = Math.floor(f.t / 60e3); if (minute !== lastMinute) { lastMinute = minute; const e = store.envs.get('movement'); if (e) { envBytes.push(JSON.stringify(e).length); pulseBytes.push(JSON.stringify((e.value as { pulses: unknown[] }).pulses).length); } }
+  // core/db.ts writeEvents: the reading's first in each five-minute block, without its pulses (hour.ts historyOf), a row of
+  // the history's env table kept EVENT_DAYS
+  const block = Math.floor(f.t / HISTORY_EVERY);
+  if (block !== lastBlock) { lastBlock = block; const e = store.envs.get('movement'); if (e) { const v = e.value as { pulses: unknown[] }; envBytes.push(JSON.stringify({ ...e, value: { ...v, pulses: [] } }).length); pulseBytes.push(JSON.stringify(v.pulses).length); } }
 }
 const h3 = retained();
 store.setEntities('replay', 'all', []); store.setEntities(PEDESTRIANS.id, 'all', []);
@@ -101,7 +103,7 @@ console.log(`${CITY.name}: node ${process.version}, heap limit ${MB(getHeapStati
 console.log(`  readTables: ${ms(loadMs)}, retaining ${MB(h1 - h0)}; PresentHour built in ${ms(buildMs)}, retaining ${MB(h2 - h1)} more`);
 console.log(`  a tick (every 15 s): median ${ms(q(0.5))}, 95th percentile ${ms(q(0.95))}, longest ${ms(sorted.at(-1)!)}, longest after the first ${ms(Math.max(...ticks.slice(1)))} (the first: ${ms(ticks[0])}, of which ${ms(darkMs)} the year's darkness by clock hour, made once a year; it also saves the kv)`);
 console.log(`  heap: ${MB(peak)} at most while running, all of it counted; after the hour ${MB(h3)} retained, ${MB(h4)} with the store emptied (the hour's running added ${MB(h4 - h2)} to the tables and PresentHour)`);
-console.log(`  the reading: up to ${pulses} pulses, a field in ${fields} of ${frames} readings; ${(env / 1024).toFixed(0)} KB a minute to the history's env table (${Math.round((ofPulses / env) * 100)}% of it pulses): ${MB(env * 1440)} a day, ${MB(env * 1440 * 30)} over 30 days`);
+console.log(`  the reading: up to ${pulses} pulses, a field in ${fields} of ${frames} readings; ${(env / 1024).toFixed(1)} KB a row to the history's env table every five minutes (the live reading's pulses, ${(ofPulses / 1024).toFixed(0)} KB, left out): ${MB(env * 288)} a day, ${MB(env * 288 * 30)} over 30 days as JSON`);
 console.log(`  kv kept: ${[...kv].map(([k, v]) => `${k} ${(v.length / 1024).toFixed(0)} KB`).join(', ')}; observations written ${(obsBytes / 1024).toFixed(0)} KB`);
 
 if (args.includes('--fill-book')) {

@@ -8,11 +8,13 @@ import { describe, expect, it } from 'vitest';
 import { CITY } from '../shared/city.ts';
 import { toX, toZ } from '../shared/geo.ts';
 import type { Entity } from '../shared/model.ts';
-import type { Station } from '../shared/movement/shapes.ts';
+import type { MovementReading, Station } from '../shared/movement/shapes.ts';
+import { validateReading } from '../shared/movement/validate.ts';
+import { Db } from '../server/src/core/db.ts';
 import { Store } from '../server/src/core/store.ts';
 import { VEHICLES } from '../server/src/movement/arrivals.ts';
 import { at } from '../server/src/movement/day.ts';
-import { loadTables, PresentHour, readTables, type Tables } from '../server/src/movement/hour.ts';
+import { HISTORY_EVERY, loadTables, PresentHour, readTables, type Tables } from '../server/src/movement/hour.ts';
 
 const tables = readTables()!;
 const HERE = { lat: CITY.center.lat, lon: CITY.center.lon, timeZone: CITY.timeZone };
@@ -110,5 +112,39 @@ describe('finding 2: no table, cut short, empty or of another shape, stops the s
       for (let i = 0; i < 4; i++) expect(hour.tick(Date.now() + i * 15e3)).toBeNull();
     } finally { console.error = was; }
     expect(errors.length).toBe(1); expect(errors[0]).toMatch(/^movement: the reading failed and is not sent: Error: a getter that throws/);
+  });
+});
+
+describe('finding 3: the reading goes to history once a five-minute block, without its pulses', () => {
+  // made up: two other env readings that change every minute, and the reading with a pulse in it, over twelve minutes
+  const run = (db: Db, withHour: boolean) => {
+    const store = new Store(), hour = withHour ? new PresentHour(store, db, { ...tables, drawn: null }, HERE) : null, seen = new Map<string, string>();
+    const t0 = at('2026-12-08', 8 + 3 / 60, CITY.timeZone), live: MovementReading[] = [];
+    if (hour) stopAt(named, store, hour, t0 - 30e3);
+    for (let i = 0; i < 12; i++) {
+      const t = t0 + i * 60e3;
+      store.setEnv({ key: 'weather', value: { tempC: 20 + i / 10 }, t: t - 7e3, source: 'weather-now', basis: 'observed' });
+      store.setEnv({ key: 'tide', value: { m: 1 + i / 100 }, t: t - 11e3, source: 'tide', basis: 'estimated' });
+      if (hour) { for (let k = 0; k < 4; k++) hour.tick(t + k * 15e3); live.push(store.envs.get('movement')!.value as MovementReading); }
+      else store.setEnv({ key: 'movement', value: { pulses: [{ station: 'x', t: 1, n: 1, why: 'w' }] }, t, source: 'movement', basis: 'estimated' });
+      db.writeEvents(store, seen);
+    }
+    return { rows: db.db.prepare('select key, t, body from env order by key, t').all() as { key: string; t: number; body: string }[], live };
+  };
+  it('writes one row of the reading in each five-minute block it ran in, with no pulses, where the live reading carried them', () => {
+    const { rows, live } = run(new Db(':memory:'), true), mine = rows.filter((r) => r.key === 'movement');
+    expect(live.some((r) => r.pulses.length > 0)).toBe(true);
+    expect(mine.map((r) => Math.floor(r.t / HISTORY_EVERY))).toEqual([...new Set(mine.map((r) => Math.floor(r.t / HISTORY_EVERY)))]);
+    expect(mine.length).toBe(new Set(live.map((r) => Math.floor(r.t / HISTORY_EVERY))).size);
+    for (const r of mine) { const e = JSON.parse(r.body); expect(e.value.pulses).toEqual([]); expect(validateReading(e.value)).toEqual([]); }
+  });
+  it("writes every other env reading's rows as before: each reading whole, each minute", () => {
+    const a = run(new Db(':memory:'), true).rows.filter((r) => r.key !== 'movement'), b = run(new Db(':memory:'), false).rows.filter((r) => r.key !== 'movement');
+    expect(a).toEqual(b); expect(a.length).toBe(24);
+    for (const r of a) expect(JSON.parse(r.body)).toMatchObject({ key: r.key, t: r.t, source: expect.any(String), basis: expect.any(String) });
+  });
+  it('writes a reading whose maker asks nothing of history as before, whole each minute', () => {
+    const rows = run(new Db(':memory:'), false).rows.filter((r) => r.key === 'movement');
+    expect(rows.length).toBe(12); for (const r of rows) expect(JSON.parse(r.body).value.pulses.length).toBe(1);
   });
 });

@@ -28,6 +28,8 @@ export const ARRIVAL_TRUST = 0.2;
 /** A vehicle's fullness is kept for the field this long, ms. */
 const VEHICLE_KEEP = 45 * 60e3;
 const KV = { fullness: 'movement:fullness', rain: 'movement:rain' };
+/** The reading goes to the history's env table at most once in each block this long, ms (core/db.ts historyOf). */
+export const HISTORY_EVERY = 5 * 60e3;
 
 export { loadTables, readTables, type Tables } from './tables.ts';
 
@@ -54,6 +56,9 @@ export class PresentHour {
     this.watch = new ArrivalWatch(this.stations);
     this.book = new FullnessBook(tables.stations.fullness, kv(db, KV.fullness));
     this.rain = RainMemory.from(kv(db, KV.rain));
+    // to history once a five-minute block, without its pulses: /api/history/context reads a block at a time, and a pulse
+    // lives four minutes (pulses.ts KEEP), so a pulse in history would never be drawn
+    db?.historyOf?.('movement', { every: HISTORY_EVERY, form: (r) => ({ ...r, value: { ...(r.value as MovementReading), pulses: [] } }) });
   }
 
   /** The reading for `now`, or null where it breaks the contract or fails: said once in the server's log, and the next tick

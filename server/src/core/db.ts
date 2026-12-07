@@ -2,14 +2,19 @@ import Database from 'better-sqlite3';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { MOVING, type Observation, type SourceHealth } from '../../../shared/model.ts';
+import { MOVING, type EnvReading, type Observation, type SourceHealth } from '../../../shared/model.ts';
 import type { Store } from './store.ts';
 
 /** [id, kind, lat, lon, alt, heading, speed, label, color] */
 export type FrameRow = [string, string, number, number, number, number, number, string, string];
 
+/** How an env reading goes to history, where whatever makes it asks (`historyOf`): at most one row in each `every` ms block
+ *  of the reading's own time, in the form `form` gives. Every other reading is written whole each time writeEvents runs. */
+export interface EnvHistory { every?: number; form?: (r: EnvReading) => EnvReading }
+
 export class Db {
   db: Database.Database;
+  private envHistory = new Map<string, EnvHistory & { block?: number }>();
   constructor(path: string) {
     if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
     this.db = new Database(path);
@@ -46,10 +51,13 @@ export class Db {
     const w = Math.max(1, Math.ceil((to - from) / 1000 / buckets));
     return this.db.prepare('select (t/?)*? as t, cast(avg(n) as int) as n from frames group by 1 order by 1').all(w, w) as { t: number; n: number }[];
   }
+  /** Give the env reading `key` its own form and cadence in history (EnvHistory). The present hour's `movement` changes every
+   *  15 s and is read back only by /api/history/context, a five-minute block at a time. */
+  historyOf(key: string, h: EnvHistory) { this.envHistory.set(key, { ...h }); }
   writeEvents(store: Store, seen: Map<string, string>) {
     const now = Date.now(), up = this.db.prepare(`insert into events values(@id,@kind,@source,@t,@start,@stop,@lat,@lon,@now,@now,@body)
       on conflict(id) do update set last_seen=@now, body=@body, start=@start, stop=@stop`);
-    const touch = this.db.prepare('update events set last_seen=? where id=?');
+    const touch = this.db.prepare('update events set last_seen=? where id=?'), blocks: [{ block?: number }, number][] = [];
     this.db.transaction(() => {
       for (const e of store.events.values()) {
         const body = JSON.stringify(e);
@@ -58,8 +66,13 @@ export class Db {
         up.run({ id: e.id, kind: e.kind, source: e.source, t: e.t, start: e.start ?? null, stop: e.end ?? null, lat: e.lat ?? null, lon: e.lon ?? null, now, body });
       }
       for (const id of seen.keys()) if (!store.events.has(id)) seen.delete(id);
-      for (const r of store.envs.values()) this.db.prepare('insert or ignore into env values(?,?,?)').run(r.key, r.t, JSON.stringify(r));
+      for (const r of store.envs.values()) {
+        const h = this.envHistory.get(r.key);
+        if (h?.every) { const b = Math.floor(r.t / h.every); if (b === h.block) continue; blocks.push([h, b]); }
+        this.db.prepare('insert or ignore into env values(?,?,?)').run(r.key, r.t, JSON.stringify(h?.form ? h.form(r) : r));
+      }
     })();
+    for (const [h, b] of blocks) h.block = b;
   }
   eventsBetween(from: number, to: number, limit = 1500) {
     return (this.db.prepare('select body from events where first_seen <= ? and last_seen >= ? order by first_seen desc limit ?').all(to, from, limit) as any[]).map((r) => JSON.parse(r.body));
