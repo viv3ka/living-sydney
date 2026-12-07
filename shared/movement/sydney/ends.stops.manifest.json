@@ -2,10 +2,10 @@
  "asof": "2026-12",
  "made": "python -I tools/movement/stops.py sydney write",
  "file": ".geo/sydney/movement/stops.npz",
- "rows": 25853,
+ "rows": 25859,
  "byKind": {
   "station": 200,
-  "stop": 25600,
+  "stop": 25606,
   "wharf": 53
  },
  "days": [

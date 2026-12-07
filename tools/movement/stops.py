@@ -591,6 +591,10 @@ def syd_reduce_rail():
         mode = 'lightrail' if lv['type'] == 'Light rail' else 'train'
         key = station_key(name)
         r = reg.get(key)
+        if not r and mode == 'lightrail':
+            # the city's light rail stops that the location list lacks (Central Grand Concourse, Wynyard, …): placed and
+            # numbered later from OpenStreetMap and the light rail assignment file (syd_build)
+            r = {'tsn': None, 'lat': None, 'lon': None, 'name': name}
         if not r:
             unmatched.append(name)
             continue
@@ -970,8 +974,21 @@ def syd_build():
             res[key] = got
         return res
 
+    # light rail stops the location list lacks: their place from OpenStreetMap, their TSN the smallest the light rail
+    # assignment file gives a stop of that name
+    for r in rail['stations']:
+        if r['tsn'] is None:
+            k = r['key'][3:] if r['key'].startswith('lr ') else r['key']
+            pl = [x for x in osm['places'] if norm_name(x['name']) == k and (x['station'] == 'light_rail' or x['railway'] == 'tram_stop')]
+            ts = sorted(A['loam']['stops'][i]['tsn'] for i in loam_ix.get(r['key'], []))
+            if pl and ts:
+                r.update(tsn=ts[0], lat=pl[0]['lat'], lon=pl[0]['lon'], placed='osm')
+            else:
+                checks['outside'].append(r['name'] + ' (not placed: no light rail stop of that name in OpenStreetMap or the week)')
     rows = []
     for r in rail['stations']:
+        if r['tsn'] is None:
+            continue
         if not in_box(box, r['lat'], r['lon']):
             checks['outside'].append(r['name'])
             continue
@@ -1018,7 +1035,7 @@ def syd_build():
         modes = ['lightrail'] if lr else sorted({syd_rail_kind(ln) for ln in lines}) or ['suburban']
         feeds = []
         if lr:
-            feeds.append({'adapter': 'tfnsw-lightrail', 'ids': [r['tsn']] + sorted({M['stops'][i]['tsn'] for i in ix}),
+            feeds.append({'adapter': 'tfnsw-lightrail', 'ids': [r['tsn']] + sorted({M['stops'][i]['tsn'] for i in ix} - {r['tsn']}),
                           'names': sorted({r['registerName']} | {M['stops'][i]['name'] for i in ix})})
         else:
             if {'suburban', 'intercity'} & set(modes):
