@@ -1238,6 +1238,34 @@ Sources note. What has been done toward it, in order:
   lines' feed never stepped down and with no pedestrian count ever shown. All back with Q as a narrow fourth
   round under one principle: an answer that cannot be right is a failed poll, nothing judged or shown from it.
   The same reviewer reads that round before anything is deployed.
+- **Q's fourth round** (to 8236dfc; about 8 am): the four things mended a commit each (`c3f9bea`, `c08461a`,
+  `5146aba`, `b3bc630`), the rule tests made to read the list a visitor gets (`1c063de`), and one more mend its
+  own check found (`3967ec6`: the count lines measure a look by the lines that sent a row, so a row answered
+  twice counts once).
+- **The fifth review passed it: "safe to deploy to the live Melbourne site as it stands".** The same reviewer ran
+  each adapter as the server runs it, through the repo's `Runner` and `Store` on a clock moved a minute at a time.
+  The four things are mended; the real fall is caught as before; the three mutants now fail the poll-driven file
+  and each finding fails a test on the commit before its mend; a cold start on node 22 at 640 MB adds 30 to 63 MB
+  and blocks 31 ms at most; 3,000 failed polls move the heap by under 1 MB. The nightly emptying of the pedestrian
+  table now runs: three failed polls with the counts kept, then from the fourteenth minute every counter on its
+  usual with "missing since", then counts at the first poll after the table is back. **One new cost, filed as the
+  next work and not a condition:** a later look that holds less, where the later look is the right one (the first
+  was doubled, or the portal has revised the hour down for good), fails every poll until the hour shown moves on;
+  the pedestrian counters keep the old figures for up to 40 minutes and then leave the map for 8 to 23 minutes. No
+  portal is known to do what triggers it. **To watch on the first day:** if the pedestrian counters' line in the
+  Sources panel reads "…fewer than when it was last read" more than once in a day, the table does lower an hour's
+  sum and the bound goes in then. Later work it names: bound the refusal of a lesser look to ten minutes, then
+  take it and judge it; check a lines-alive answer cut short, not only an empty one, against the lines the store
+  knows; forget the mark of when empty answers began when the server starts; the failed-poll message's time in the
+  city's clock; a file name still in one caveat; one test that runs the `Runner` and `Store`, so that expiry and
+  retries are seen.
+- **Merged** into the plan branch at b4a03f4 (8:39 am). The tree that goes out is this with `sydney`, which has
+  moved to 0d76b03 since the morning (the measured junction at Springwood and Sydney's pin ba401db6e8, the
+  skylines on the loading screens, all live already): trial-merged in the scratch checkout, typecheck clean,
+  Melbourne 568 and Sydney 401 tests pass, both cities build. Started cold as deployed under a 640 MB heap at 8:39:
+  97 pedestrian counters counted, 200 count lines on their usual and impaired, Casey's 2 counted and 5 on their
+  usual, no error in the log; a counted counter's panel, a count line's panel and the Sources panel seen in a
+  browser.
 - **Second looks, to be decided after the deploy.** The reviewer counts 362 distinct standings with second looks
   at an hour against 28 with whole hours only, and each of four rounds has found its faults there. Intended:
   whole hours only for the count lines and Casey, which are hourly feeds already more than an hour behind; for
