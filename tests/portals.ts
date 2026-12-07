@@ -37,6 +37,9 @@ export interface Moves {
   part?: number; partLag?: number;
   /** the n-th request (counting every request the adapter makes, from 0) answers an empty list */
   empty?: (n: number, url: string) => boolean;
+  /** spans in which every sum of the pedestrian table holds `share` of what the table holds (rows going from hours already
+   *  seen whole, as an answer cut short does), its newest minutes as they are */
+  cut?: { from: number; to: number; share: number }[];
 }
 
 /** The world's count for counter `id` in `hour`, from its usual. */
@@ -133,7 +136,9 @@ export interface PedWorld { ids: string[]; json: (now: number) => (url: string) 
   /** whether the table at `now` holds every minute of `hour` it ever will */
   whole: (hour: number, now: number) => boolean;
   /** each counter's count in `hour` as the table holds it once every minute it ever will has landed */
-  final: (hour: number) => Map<string, number> }
+  final: (hour: number) => Map<string, number>;
+  /** each counter's count in `hour` as the table holds it at `now` (none while it is drained) */
+  held: (hour: number, now: number) => Map<string, number> }
 
 /**
  * The City's pedestrian counters (com-pedestrian-silent-56.json's 99, at their places), counting by the minute: each hour's
@@ -194,24 +199,28 @@ export function pedWorld(moves: Moves & { drain?: { from: number; to: number }[]
         return [];
       });
     }
-    const m = /sensing_datetime >= date'([^']+)' and sensing_datetime < date'([^']+)'/.exec(u)!, a = Date.parse(m[1]), b = Date.parse(m[2]);
-    return ids.flatMap((id) => {
-      let total = 0;
-      for (let h = Math.floor(a / H) * H; h < b; h += H) {
-        const c = hour(h).get(id)!, ms = minutes(id, h, c);
-        for (const j of ms) { const t = h + j * MIN; if (t >= a && t < b && shows(id, t, now)) total += c / ms.length; }
-      }
-      const n = Math.round(total);
-      return n > 0 ? [{ location_id: id, total_of_directions: n, direction_1: 0, direction_2: 0 }] : [];
-    });
+    const m = /sensing_datetime >= date'([^']+)' and sensing_datetime < date'([^']+)'/.exec(u)!, share = (moves.cut ?? []).find((c) => now >= c.from && now < c.to)?.share ?? 1;
+    return [...sums(Date.parse(m[1]), Date.parse(m[2]), now)].map(([id, n]) => [id, Math.round(n * share)] as const).filter(([, n]) => n > 0)
+      .map(([id, n]) => ({ location_id: id, total_of_directions: n, direction_1: 0, direction_2: 0 }));
   };
+  /** each counter's people in the minutes of [a, b) the table shows at `now`, where it has any */
+  const sums = (a: number, b: number, now: number) => new Map(ids.flatMap((id) => {
+    let total = 0;
+    for (let h = Math.floor(a / H) * H; h < b; h += H) {
+      const c = hour(h).get(id)!, ms = minutes(id, h, c);
+      for (const j of ms) { const t = h + j * MIN; if (t >= a && t < b && shows(id, t, now)) total += c / ms.length; }
+    }
+    const n = Math.round(total);
+    return n > 0 ? [[id, n] as [string, number]] : [];
+  }));
   const whole = (h: number, now: number) => !draining(now) && front(now) >= h + H + (moves.part != null ? (moves.partLag ?? 15 * MIN) : 0);
   const final = (h: number) => new Map(ids.map((id) => {
     const c = hour(h).get(id)!, ms = minutes(id, h, c); let t = 0;
     for (const j of ms) if (!lost(h + j * MIN)) t += c / ms.length;
     return [id, Math.round(t)] as [string, number];
   }));
-  return { ids, json, asked: req.asked, hour, newest: front, whole, final };
+  const held = (h: number, now: number) => (draining(now) ? new Map<string, number>() : sums(h, h + H, now));
+  return { ids, json, asked: req.asked, hour, newest: front, whole, final, held };
 }
 
 // ---- Casey's street counters ----------------------------------------------------------------------------------------------
