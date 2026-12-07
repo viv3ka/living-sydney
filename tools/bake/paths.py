@@ -20,13 +20,17 @@ inferred here):
 
 Crossings join the two sides of a street: the crossings the junction step keeps (junctions.py), and at every junction an implied
 crossing of each arm just beyond the corners, unless a mapped crossing is near. At a junction the footpaths of neighbouring arms
-meet where their lines cross. A footpath, crossing or corner left with a loose end is joined to the nearest walking link within a
-few metres. Station entrances, stops and wharves are nodes of the network: an entrance where OpenStreetMap maps one, else the
+meet where their lines cross; one that meets none stops where the other street's footpaths run. A footpath, crossing or corner
+left with a loose end is joined to the nearest walking link within a few metres that it does not already meet.
+
+The State's bicycle network (Transport for NSW's, matched by place; Victoria's, which names OpenStreetMap's ways) renames a
+riding link's kind where the two disagree: its on-road names the riding links on the carriageway, its off-road names the mapped
+paths. Every disagreement is counted in the log, those followed and those kept. Station entrances, stops and wharves are nodes of the network: an entrance where OpenStreetMap maps one, else the
 platform (or the station) at its nearest point on the network.
 
 Heights are the bake's: the ground as drawn (height(), flat triangles, rounded up to 1/16 m as overlays are) with a vertex
 wherever the ground's slope changes enough to matter, and on a bridge the deck's profile (PROF). A link in a tunnel lies at the
-ground's height and says it is in a tunnel. Every node is one point in all three coordinates, on the 1/16 m grid the tiles
+ground's height and says it is in a tunnel. A link is at most 500 m long measured up and down as well as along. Every node is one point in all three coordinates, on the 1/16 m grid the tiles
 quantise to, so two link ends are one node exactly when they are the same point; its key is a hash of that point.
 
 The default week (`w` and `r`, basis 0 representative) comes from DEFAULT_WEEK: placeholders, so that the page has people to
@@ -1219,13 +1223,15 @@ SOURCES = {
 STATE_KIND = {
     # Transport for NSW's `facility`
     'Shared Use Path': 'shared', 'Separated Path': 'cycleway', 'Bicycle Path': 'cycleway', 'Bicycle Lane': 'lane',
-    'Parking Lane': 'lane',   # a kerbside lane riders share with parked cars, as Victoria's 'Shared bike/parking lane'
+    'Parking Lane': 'street',   # riding in the kerbside parking lane: marked or not, the State does not say (STATE_AGREES)
     'Mixed Traffic': 'street', 'Quietway': 'street', 'Shared Zone': 'street', 'Contra-flow Permitted': 'street',
     'Emergency Stopping Lane': 'street', 'High-speed Shoulder': 'street', 'Bus Lane': 'lane',   # not 'Vehicle (motor) Only', bus or tram only
     # Victoria's `InfraType`
     'Shared use path (off-road)': 'shared', 'Separated path (off-road)': 'cycleway', 'Protected bike lane (on-road)': 'cycleway',
     'Basic painted lane': 'lane', 'Buffered painted lane': 'lane', 'Shared bike/parking lane': 'lane',
     'Shared street (sharrows)': 'street', 'Intermittent/informal (on-road)': 'street'}
+STATE_AGREES = {'Parking Lane': ('street', 'lane'), 'Intermittent/informal (on-road)': ('street', 'lane')}   # the State's names that do
+# not say whether a lane is marked there, and so agree with either of OpenStreetMap's kinds
 OFF_ROAD = {'Shared Use Path', 'Separated Path', 'Bicycle Path', 'Shared use path (off-road)', 'Separated path (off-road)'}   # the rest are on the carriageway
 STATE_REACH = {'r': 12.0, 'w': 6.0}   # metres from a riding line to the State's line taken for the same way (a road's, a path's)
 
@@ -1381,7 +1387,7 @@ def state_kinds(net):
         if st is None: continue
         km = cum(L.c)[-1] / 1000
         ok = kind in ('lane', 'street', 'cycleway') and st in ('lane', 'street', 'cycleway') if L.src[0] == 'r' else (kind, st) == ('cycleway', 'shared')
-        if st == kind: rep['agreed km'][kind] += km
+        if st == kind or kind in STATE_AGREES.get(name, ()): rep['agreed km'][kind if st == kind else f'{kind} (the State: {name})'] += km
         elif ok:
             rep['changed km'][f'{kind} -> {st}'] += km; rep['changed km, by the State\'s own name'][f'{kind} -> {name}'] += km; L.a['kind'] = st
             if L.src[0] == 'r': L.a['mapped'] = 1 if st in ('lane', 'cycleway') else 2

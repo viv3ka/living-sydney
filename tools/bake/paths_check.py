@@ -167,13 +167,13 @@ def check(city, ST, out=None):
     tot = sum(length.values()); big = length.most_common(1)[0][1] if length else 0
     rep['walking'] = {'km': round(tot / 1000, 1), 'components': int(nc), 'share in the largest': round(big / max(tot, 1), 4),
                       'components under 100 m': sum(1 for v in length.values() if v < 100)}
-    print(json.dumps(rep['walking']))
+    print(json.dumps(rep['walking']), flush=True)
     geo = S['GEO']
     if os.path.exists(f'{geo}/paths/councils.pkl'): rep['councils'] = councils(links, f'{geo}/paths/councils.pkl')
     if os.path.exists(f'{geo}/paths/waverley.pkl') and os.path.exists(f'{geo}/paths/councils.pkl'):
-        rep['waverley'] = waverley(links, f'{geo}/paths/waverley.pkl', f'{geo}/paths/councils.pkl'); print(json.dumps(rep['waverley']))
+        rep['waverley'] = waverley(links, f'{geo}/paths/waverley.pkl', f'{geo}/paths/councils.pkl'); print(json.dumps(rep['waverley']), flush=True)
     rep['size'] = {'p tiles': len(glob.glob(f'{city}/p/*.bin.gz')), 'MB': round(sum(os.path.getsize(f) for f in glob.glob(f'{city}/p/*.bin.gz')) / 1e6, 2)}
-    print(json.dumps(rep['size']))
+    print(json.dumps(rep['size']), flush=True)
     if out: json.dump(rep, open(out, 'w'), indent=1)
     return rep
 
@@ -199,7 +199,7 @@ def councils(links, path):
     tot = collections.Counter()
     for r in rows.values(): tot.update(r)
     out['(all)'] = {k: round(v, 1) for k, v in sorted(tot.items())}
-    print(json.dumps(out['(all)']))
+    print(json.dumps(out['(all)']), flush=True)
     return out
 
 
@@ -216,7 +216,11 @@ def waverley(links, path, cpath):
         if g is None: continue
         polys.append((g if g.is_valid else g.buffer(0), f['width']))
     R = shapely.union_all([g for g, w in polys]); near = R.buffer(REACH)
-    foot = [L for L in links if L['kind'] == 'footpath' and wav.intersects(shapely.linestrings(flat(L)))]
+    x0, y0, x1, y1 = wav.bounds; shapely.prepare(wav)
+    foot = [L for L in links if L['kind'] == 'footpath']
+    mid = np.array([flat(L)[len(L['line']) // 2] for L in foot]).reshape(-1, 2)
+    foot = [L for L, (x, y) in zip(foot, mid) if x0 - 500 < x < x1 + 500 and y0 - 500 < y < y1 + 500]
+    foot = [L for L, hit in zip(foot, shapely.intersects(wav, [shapely.linestrings(flat(L)) for L in foot])) if hit]
     def km(ls, within=None):
         g = shapely.union_all([shapely.intersection(shapely.linestrings(flat(L)), wav) for L in ls]) if ls else shapely.GeometryCollection()
         return g.length / 1000 if within is None else shapely.intersection(g, within).length / 1000
@@ -225,6 +229,8 @@ def waverley(links, path, cpath):
         ls = [L for L in foot if L['mapped'] == m]; tot = km(ls)
         out[name] = {'km': round(tot, 1), 'on a registered footpath': round(km(ls, near) / tot, 3) if tot else None}
     walk = [L for L in links if L['walk'] and L['kind'] in ('footpath', 'path', 'shared', 'mall')]
+    wm = np.array([flat(L)[len(L['line']) // 2] for L in walk]).reshape(-1, 2)
+    walk = [L for L, (x, y) in zip(walk, wm) if x0 - 500 < x < x1 + 500 and y0 - 500 < y < y1 + 500]
     for name, ls in (('any footpath or path', walk), ('inferred', [L for L in foot if L['mapped'] == 0])):
         cover = shapely.union_all([shapely.buffer(shapely.linestrings(flat(L)), REACH) for L in ls]) if ls else shapely.GeometryCollection()
         hit = sum(1 for g, w in polys if g.intersection(cover).area > 0.5 * g.area)
