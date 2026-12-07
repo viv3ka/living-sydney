@@ -9,13 +9,14 @@ import { CITY } from '../shared/city.ts';
 import type { CityEvent, Entity } from '../shared/model.ts';
 import { validateReading } from '../shared/movement/validate.ts';
 import { Store } from '../server/src/core/store.ts';
+import { Db } from '../server/src/core/db.ts';
 import { ArrivalWatch, VEHICLES, type Fix } from '../server/src/movement/arrivals.ts';
 import { Stations } from '../server/src/movement/stations.ts';
 import { conditionsNow } from '../server/src/movement/conditions.ts';
 import { at, darkYear, today } from '../server/src/movement/day.ts';
 import { hourSpan, PERIOD, PresentHour, readTables } from '../server/src/movement/hour.ts';
 import type { CountsWeek } from '../server/src/movement/tables.ts';
-import { madeUpWeek } from './_week.ts';
+import { madeUpWeek, said1 } from './_week.ts';
 
 const tables = readTables()!;
 const HERE = { lat: CITY.center.lat, lon: CITY.center.lon, timeZone: CITY.timeZone };
@@ -203,7 +204,7 @@ describe(`finding 5: what cannot be read costs itself, and a reading that cannot
     let made = 0;
     ['a', 'b', 'c'].forEach((id, i) => { const tt = at0 + i * 60e3; store.setEntities('tfnsw-buses', 'all', [bus(id, tt - 30e3, true)]); made += +!!hour.tick(tt - 30e3); store.setEntities('tfnsw-buses', 'all', [bus(id, tt)]); made += +!!hour.tick(tt + 1); });
     expect(made).toBe(6);
-    expect(store.observations.get('movement:full:Route-333')?.text).toMatch(/^Route 333: in the last 20 minutes, 3 of 3 buses reported standing room only; the provider's model has /);
+    expect(said1(store, 'movement:full:Route-333:')?.text).toMatch(/^Route 333: in the last 20 minutes, 3 of 3 buses reported standing room only; the provider's model has /);
   });
   it('lies dormant on a weather multiplier of -3 in parameters.json, saying so once', () => {
     const { t, told } = spoilt((_, p) => { p.weather.find((w: any) => w.when === 'rain' && typeof w.value === 'number').value = -3; });
@@ -226,5 +227,52 @@ describe(`finding 5: what cannot be read costs itself, and a reading that cannot
       expect(env()).toMatchObject({ t: t0 + 2 * PERIOD, until: t0 + 2 * PERIOD, walk: {}, ride: {}, field: {}, pulses: [] }); expect(validateReading(env())).toEqual([]);
     } finally { console.error = err; }
     (hour as any).read = real; expect(hour.tick(t0 + 3 * PERIOD)).not.toBeNull(); expect(env().walk.why).toMatch(/^rain/);
+  });
+});
+
+describe("finding 6: a sentence about a counted hour is that hour's, about a fixture that fixture's, and about a line that block's", () => {
+  /** The sentences history holds whose ids begin so, oldest first: [id, t, text]. */
+  const rows = (db: Db, prefix: string) => db.obsBetween(0, 9e15).filter((o: { id: string }) => o.id.startsWith(prefix)).map((o: { id: string; t: number; text: string }) => [o.id, o.t, o.text] as const).sort((a, b) => a[1] - b[1]);
+  it.runIf(CITY.id === 'melbourne')('gives each hour counted its own sentence, timed when first said, with its own row in history (recorded: 11 pm on Monday 7 December, moved an hour at a time; the week made up)', () => {
+    const s = JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/hour/melbourne-2026-12-07-2300.json.gz', import.meta.url))).toString()) as { now: number; up: Entity[] };
+    const store = new Store(), db = new Db(':memory:'), hour = new PresentHour(store, db, { ...tables, drawn: null, week: madeUpWeek(0.05) }, HERE);
+    for (let i = 0; i < 6; i++) for (const m of [0, 5, 30]) {
+      const d = i * 3600e3, up = s.up.map((e) => ({ ...e, t: e.t + d }));
+      for (const source of new Set(up.map((e) => e.source))) store.setEntities(source, 'all', up.filter((e) => e.source === source));
+      hour.tick(s.now + d + m * 60e3); store.sweep(s.now + d + m * 60e3);
+    }
+    const h = rows(db, 'movement:counters:walk');
+    expect(h.map(([id]) => id)).toEqual(['2026-12-07T23:00', '2026-12-08T00:00', '2026-12-08T01:00', '2026-12-08T02:00', '2026-12-08T03:00', '2026-12-08T04:00'].map((x) => `movement:counters:walk:${x}`));
+    expect(h.map(([, t]) => t)).toEqual([0, 1, 2, 3, 4, 5].map((i) => s.now + i * 3600e3));
+    expect(h.map(([, , text]) => text.match(/ (from .+?), /)![1])).toEqual(['from 11 pm to midnight', 'from midnight to 1 am', 'from 1 to 2 am', 'from 2 to 3 am', 'from 3 to 4 am', 'from 4 to 5 am']);
+    // the feed holds the latest hour's alone, timed when it was first said
+    expect([...store.observations.values()].filter((o) => o.id.startsWith('movement:counters')).map((o) => [o.id, o.t])).toEqual([['movement:counters:walk:2026-12-08T04:00', s.now + 5 * 3600e3]]);
+  });
+
+  const ground = (tables.stations.venues ?? []).find((g) => g.capacity && tables.stations.stations.some((x) => (x as { venues?: { id: string }[] }).venues?.some((v) => v.id === g.id)));
+  it.runIf(!!ground)("gives a fixture's crowd its own sentence and row, apart from the same fixture's a week later (made up: Home v Away at 7:30 pm on two Saturdays)", () => {
+    const store = new Store(), db = new Db(':memory:'), hour = new PresentHour(store, db, { ...tables, drawn: null }, HERE);
+    for (const date of ['2026-12-12', '2026-12-19']) {
+      const start = at(date, 19.5, CITY.timeZone), now = start - 30 * 60e3;
+      store.setEvents('fixtures', 'all', [{ id: `m-${date}`, kind: 'sports', source: 'fixtures', title: 'Home v Away', place: ground!.name, lat: ground!.lat, lon: ground!.lon, t: now - 3600e3, start, severity: 1 } as CityEvent]);
+      hour.tick(now); hour.tick(now + 60e3); store.sweep(now + 60e3);
+    }
+    const h = rows(db, 'movement:ground:');
+    expect(h.map(([id]) => id.replace(/^.*:(?=\d{4}-)/, ''))).toEqual(['2026-12-12T19:30', '2026-12-19T19:30']);
+    expect(h.map(([, t]) => t)).toEqual(['2026-12-12', '2026-12-19'].map((d) => at(d, 19, CITY.timeZone)));
+  });
+
+  it.runIf(CITY.id === 'sydney')("gives each block of 20 minutes a line's own fuller sentence and row (made up: buses on route 333 at Bondi Beach, standing room only, from 8:30 and from 8:50 am)", () => {
+    const store = new Store(), db = new Db(':memory:'), hour = new PresentHour(store, db, { ...tables, drawn: null }, HERE);
+    const bondi = tables.stations.stations.find((x) => x.id === 'bus:202622')!;
+    const bus = (id: string, t: number, away = false) => ({ id: `tfnsw-buses:${id}`, kind: 'bus', source: 'tfnsw-buses', lat: bondi.lat + (away ? 0.02 : 0), lon: bondi.lon, speed: away ? 8 : 0, label: 'Route 333', t, basis: 'observed', props: { route: '2509_333', occupancy: 'STANDING_ROOM_ONLY' } }) as Entity;
+    for (const [from, ids] of [[8.5, ['a', 'b', 'c']], [8 + 50 / 60, ['d', 'e', 'f']]] as const) ids.forEach((id, i) => {
+      const t = at('2026-12-08', from, CITY.timeZone) + i * 60e3;
+      store.setEntities('tfnsw-buses', 'all', [bus(id, t - 30e3, true)]); hour.tick(t - 30e3); store.setEntities('tfnsw-buses', 'all', [bus(id, t)]); hour.tick(t + 1); store.sweep(t + 1);
+    });
+    const h = rows(db, 'movement:full:Route-333:');
+    expect(h.map(([id]) => id)).toEqual(['movement:full:Route-333:2026-12-08T08:20', 'movement:full:Route-333:2026-12-08T08:40']);
+    // each first said at the first look in its block that bears it out: the second at 8:49:30, of the three buses from 8:30
+    expect(h.map(([, t, text]) => [t, text.match(/(\d) of (\d)/)![0]])).toEqual([[at('2026-12-08', 8.5, CITY.timeZone) + 2 * 60e3 + 1, '3 of 3'], [at('2026-12-08', 8 + 50 / 60, CITY.timeZone) - 30e3, '3 of 3']]);
   });
 });

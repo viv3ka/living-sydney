@@ -23,7 +23,7 @@ import { groundPulses, vehiclePulse } from '../server/src/movement/pulses.ts';
 import { perService, servicesIn, Stations, type StationMore } from '../server/src/movement/stations.ts';
 import { at, sunHours } from '../server/src/movement/day.ts';
 import { HISTORY_EVERY, loadTables, PresentHour, readTables, type Tables } from '../server/src/movement/hour.ts';
-import { madeUpWeek } from './_week.ts';
+import { madeUpWeek, said1 } from './_week.ts';
 
 const tables = readTables()!;
 const HERE = { lat: CITY.center.lat, lon: CITY.center.lon, timeZone: CITY.timeZone };
@@ -179,13 +179,13 @@ describe.runIf(CITY.id === 'melbourne')("finding 4: on a public holiday the coun
   it('sets the same counts against the usual they carry on any other day, and names that day in the sentence', () => {
     // on an ordinary Friday, against the weekday's: 44,820 against 41,200, within 15%, so a field and no sentence
     { const { store, hour } = present(), now = at('2026-10-02', 10.25, CITY.timeZone); store.setEntities(PEDESTRIANS.id, 'all', counters('2026-10-02', now));
-      const r = hour.tick(now)!; expect(r.day).toBe('weekday'); expect(r.field.walk).toBeDefined(); expect(store.observations.get('movement:counters:walk')).toBeUndefined(); }
+      const r = hour.tick(now)!; expect(r.day).toBe('weekday'); expect(r.field.walk).toBeDefined(); expect(said1(store, 'movement:counters:walk:')).toBeUndefined(); }
     // on a Sunday, against Sunday's (made up: the week the counts table will carry, tests/_week.ts)
     const { store, hour } = present({ week: madeUpWeek(0.05) }), now = at('2026-09-27', 10.25, CITY.timeZone); store.setEntities(PEDESTRIANS.id, 'all', counters('2026-09-27', now));
     const r = hour.tick(now)!, cs = forField(store.entities.values()).counters.filter((c) => c.trust && c.count !== null && c.usual !== null && c.usual >= 20);
     const usual = cs.reduce((a, c) => a + c.usual!, 0);
     expect(r.day).toBe('sunday'); expect(r.field.walk).toBeDefined();
-    expect(store.observations.get('movement:counters:walk')!.text).toMatch(new RegExp(` than the usual ${Math.round(usual).toLocaleString('en-AU')} for that hour on a Sunday\\.$`));
+    expect(said1(store, 'movement:counters:walk:')!.text).toMatch(new RegExp(` than the usual ${Math.round(usual).toLocaleString('en-AU')} for that hour on a Sunday\\.$`));
   });
 });
 
@@ -197,7 +197,7 @@ describe.runIf(CITY.id === 'sydney')("finding 5: a line's fuller sentence counts
     const { store, hour } = present();
     calls.forEach(([id, occ], i) => { const t = t0 + i * 60e3; store.setEntities('tfnsw-buses', 'all', [bus(id, occ, t - 30e3, true)]); hour.tick(t - 30e3); store.setEntities('tfnsw-buses', 'all', [bus(id, occ, t)]); hour.tick(t + 1); });
     store.setEntities('tfnsw-buses', 'all', []); hour.tick(t0 + calls.length * 60e3);
-    return store.observations.get('movement:full:Route-333');
+    return said1(store, 'movement:full:Route-333:');
   };
   const share = tables.stations.fullness?.lines.find((l) => l.line === '2509_333')?.weekday[8]?.[3] ?? 0;
   it('says six of six where six standing-room buses called, with the share the provider gives, set side by side', () => {
@@ -356,8 +356,8 @@ describe(`finding 10: each thing said once, counted things as counts, modelled t
     const { store, hour } = present({ week: madeUpWeek(0.05) }); store.setEntities(PEDESTRIANS.id, 'all', list); store.setEnv(rain(now - 10 * 60e3));
     hour.tick(now);
     const said = [...store.observations.values()].filter((o) => o.id.startsWith('movement:'));
-    expect(said.filter((o) => /counted/.test(o.text)).map((o) => o.id)).toEqual(['movement:counters:walk']);
+    expect(said.filter((o) => /counted/.test(o.text)).map((o) => o.id)).toEqual([expect.stringMatching(/^movement:counters:walk:2026-09-27T09:00$/)]);
     expect(said.filter((o) => /rain/i.test(o.text)).map((o) => o.id)).toEqual(['movement:weather']);
-    expect(said.find((o) => o.id === 'movement:counters:walk')!.text).not.toMatch(/rain|model/i);
+    expect(said.find((o) => o.id.startsWith('movement:counters:walk:'))!.text).not.toMatch(/rain|model/i);
   });
 });

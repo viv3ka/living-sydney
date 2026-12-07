@@ -4,6 +4,7 @@
 import { readFileSync } from 'node:fs';
 import type { CountsFile, Mode } from '../shared/movement/shapes.ts';
 import type { CountsWeek } from '../server/src/movement/tables.ts';
+import type { Store } from '../server/src/core/store.ts';
 
 export function madeUpWeek(spread: number, city = 'melbourne'): CountsWeek {
   const f = JSON.parse(readFileSync(new URL(`../shared/movement/${city}/counts.json`, import.meta.url), 'utf8')) as CountsFile;
@@ -14,4 +15,12 @@ export function madeUpWeek(spread: number, city = 'melbourne'): CountsWeek {
     mean: (id, mode, weekday, hour) => { const s = site(id, mode), k = weekday === 0 ? 'sunday' : weekday === 6 ? 'saturday' : 'weekday'; return s?.[k]?.[hour] ?? undefined; },
     spread: () => spread,
   };
+}
+
+/** The one sentence in the store whose id begins so: a sentence about a counted hour, a fixture or a block of minutes carries
+ *  it in its id (server/src/movement/hour.ts). */
+export function said1(store: Store, prefix: string) {
+  const l = [...store.observations.values()].filter((o) => o.id.startsWith(prefix));
+  if (l.length > 1) throw new Error(`${l.length} sentences begin ${prefix}`);
+  return l[0];
 }

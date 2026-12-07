@@ -43,7 +43,7 @@ export interface CountedHour { start: number; day: Day; kind: DayKind; /** 0 Sun
 
 export { loadTables, readTables, type Tables } from './tables.ts';
 
-interface Held { pulse: Pulse; at: number; /** a ground's pulse: the fixture it is for */ fixture?: string }
+interface Held { pulse: Pulse; at: number; /** a ground's pulse: the fixture it is for, and its start */ fixture?: string; start?: number }
 interface VehiclePoint { x: number; z: number; ratio: number; t: number; kind: string }
 /** A vehicle's latest fullness on its line, as it reported it arriving at a stop. */
 interface Report { t: number; line: string; kind: string; category: string }
@@ -116,12 +116,13 @@ export class PresentHour {
     const fixes = ents.filter((e) => e && VEHICLES.has(e.kind)).flatMap((e) => { try { return [fixOf(e)]; } catch { this.watch.bad++; return []; } });
     const arrivals = this.watch.observe(now, fixes);
     for (const a of arrivals) try { this.arrive(a, T.kind, hour, now); } catch { this.watch.bad++; }
+    // the pulses held, past their keeping dropped first, so that a fixture held from a week before stands in for none now
+    this.pulses = this.pulses.filter((h) => now - h.at <= KEEP && h.at - now <= 60 * 60e3);
     for (const e of this.store.events.values()) {
       let gs: ReturnType<typeof groundPulses> = []; try { gs = groundPulses(this.tables.stations, [e], now, this.place.timeZone, (lat, lon) => [toX(lon), toZ(lat)]); } catch { continue; }
-      for (const g of gs) if (Number.isFinite(g.pulse.n) && Number.isFinite(g.pulse.t) && !this.pulses.some((h) => h.pulse.station === g.pulse.station && h.fixture === g.fixture)) this.pulses.push({ pulse: g.pulse, at: g.pulse.t * 1000, fixture: g.fixture });
+      for (const g of gs) if (Number.isFinite(g.pulse.n) && Number.isFinite(g.pulse.t) && !this.pulses.some((h) => h.pulse.station === g.pulse.station && h.fixture === g.fixture && h.start === e.start)) this.pulses.push({ pulse: g.pulse, at: g.pulse.t * 1000, fixture: g.fixture, start: e.start });
     }
     if (this.watch.bad && now - this.toldBad >= 3600e3) { this.toldBad = now; console.warn(`movement: ${this.watch.bad} vehicle${this.watch.bad > 1 ? 's' : ''} left out in the last hour, what the feed gave of them unreadable`); this.watch.bad = 0; }
-    this.pulses = this.pulses.filter((h) => now - h.at <= KEEP && h.at - now <= 60 * 60e3);
     this.vehicles = this.vehicles.filter((v) => now - v.t <= VEHICLE_KEEP);
     for (const [k, m] of this.reports) { for (const [id, r] of m) if (now - r.t > REPORT_KEEP) m.delete(id); if (!m.size) this.reports.delete(k); }
     // the newest few at each station, oldest first: the page draws the last pulse it reads on each of a station's streams
@@ -168,6 +169,9 @@ export class PresentHour {
     if (now - this.keptAt > 5 * 60e3) { this.keptAt = now; try { this.db?.kvSet(KV.fullness, this.book.kept()); this.db?.kvSet(KV.rain, this.rain); } catch { /* history optional */ } }
     return (this.last = reading);
   }
+
+  /** An instant as a sentence's id carries it, by the city's clock: 2026-12-07T23:00. */
+  private stamp(ms: number): string { const l = local(ms, this.place.timeZone), m = Math.round(l.hour * 60); return `${l.date}T${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; }
 
   /** The hour a counter counted, from its entity's time (COUNTED); undefined where the store holds no entity for it. */
   countedHour(c: { id: string }): CountedHour | undefined {
@@ -239,7 +243,8 @@ export class PresentHour {
       if (sds.some((v) => !Number.isFinite(v))) continue;
       const spread = Math.sqrt(sds.reduce((a, v) => a + v * v, 0)) / usual;
       if (Math.abs(ratio - 1) < 0.15 || Math.abs(ratio - 1) <= 2 * spread) continue;
-      out.push({ ...base, id: `movement:counters:${mode}`, kind: 'movement', certainty: 'observed', weight: Math.min(0.6, 0.25 + Math.abs(Math.log(ratio))),
+      // the hour's own sentence: its id carries the hour, so each hour's has its own time in the feed and its own row in history
+      out.push({ ...base, id: `movement:counters:${mode}:${this.stamp(h.start)}`, kind: 'movement', certainty: 'observed', weight: Math.min(0.6, 0.25 + Math.abs(Math.log(ratio))),
         text: `${ms.length} ${mode === 'walk' ? 'pedestrian' : 'bicycle'} counters counted ${sum.toLocaleString('en-AU')} ${mode === 'walk' ? 'people' : 'riders'} ${hourSpan(h.start, this.place.timeZone)}, ${Math.round(Math.abs(ratio - 1) * 100)}% ${ratio < 1 ? 'fewer' : 'more'} than the usual ${Math.round(usual).toLocaleString('en-AU')} for that hour on a ${WEEKDAY[h.weekday]}.`,
         evidence: ms.slice(0, 12).map((x) => x.c.id), sources: [...feeds.keys()] });
     }
@@ -258,7 +263,8 @@ export class PresentHour {
     // a line whose vehicles report a fuller category than the provider's model has for the hour: each vehicle once, by its
     // latest report in the last 20 minutes; one category, counted exactly; the model's share for it from S's table as it
     // stands, never from the running mean. Two facts set side by side, so a correlation.
-    const at = this.book.categories.indexOf('STANDING_ROOM_ONLY'), hour = Math.floor(T.hour);
+    // each block of 20 minutes its own sentence, as each counted hour (the block's id, `stamp`)
+    const at = this.book.categories.indexOf('STANDING_ROOM_ONLY'), hour = Math.floor(T.hour), block = this.stamp(Math.floor(now / REPORT_KEEP) * REPORT_KEEP);
     for (const [label, m] of this.reports) {
       const vs = [...m.values()]; if (vs.length < 3 || at < 0) continue;
       const tally = new Map<string, number>();
@@ -267,14 +273,14 @@ export class PresentHour {
       const v = vs.find((x) => x.category === category)!, seed = this.book.seeded(v.line, T.kind, hour, category);
       if (!seed || seed.arrivals < MIN_ARRIVALS || seed.share > 0.15) continue;
       const model = (this.tables.stations.sources?.[seed.src] as { name?: string } | undefined)?.name?.split(':')[0] || 'the provider', pct = seed.share < 0.005 ? 'under 1%' : `${Math.round(seed.share * 100)}%`;
-      out.push({ ...base, id: `movement:full:${label.replace(/\W+/g, '-')}`, kind: 'movement', certainty: 'correlation', weight: 0.3,
+      out.push({ ...base, id: `movement:full:${label.replace(/\W+/g, '-')}:${block}`, kind: 'movement', certainty: 'correlation', weight: 0.3,
         text: `${label}: in the last 20 minutes, ${k} of ${vs.length} ${KIND_PLURAL[v.kind] ?? 'services'} reported ${CATEGORY_WORDS[category] ?? category.toLowerCase()}; ${model}'s model has ${pct} at this hour on ${DAY_WORDS[T.kind]}.`,
         evidence: [], sources: [] });
     }
     // a ground's crowd before a fixture: inferred, a simulation from its capacity
-    const grounds = new Map<string, number>();
-    for (const h of this.pulses) if (h.fixture) grounds.set(h.fixture, (grounds.get(h.fixture) ?? 0) + 1);
-    for (const [k, n] of grounds) out.push({ ...base, id: `movement:ground:${k.replace(/\W+/g, '-').slice(0, 60)}`, kind: 'movement', certainty: 'inferred', weight: 0.3,
+    const grounds = new Map<string, { n: number; start?: number }>();
+    for (const h of this.pulses) if (h.fixture) { const g = grounds.get(h.fixture) ?? grounds.set(h.fixture, { n: 0, start: h.start }).get(h.fixture)!; g.n++; }
+    for (const [k, { n, start }] of grounds) out.push({ ...base, id: `movement:ground:${k.replace(/\W+/g, '-').slice(0, 60)}:${start === undefined ? '' : this.stamp(start)}`, kind: 'movement', certainty: 'inferred', weight: 0.3,
       text: `${k}: crowds simulated from the ground's capacity, arriving at ${n === 1 ? 'the station' : `${n} stations`} nearby.`, evidence: [], sources: [] });
     for (const o of out) { this.store.putObservation(o); if (this.written.get(o.id) !== o.text) { this.written.set(o.id, o.text); try { this.db?.writeObs(this.store.observations.get(o.id)!); } catch { /* history optional */ } } }
   }
