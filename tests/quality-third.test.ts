@@ -249,3 +249,33 @@ describe('III.3. a feed that was only late is back only when the counters it had
     expect(seen[4].observed).toBeGreaterThan(90);
   });
 });
+
+describe('III.4. an hour that holds nothing, later hours coming, is a gap in what was published', () => {
+  afterEach(() => { vi.useRealTimers(); vi.resetModules(); });
+  const t = Date.parse('2026-12-07T08:00:00Z');
+
+  it('makes a counted feed only late, so that its first hour with counts steps it up', () => {
+    const none = judgeFeed({ at: t, counted: 0, usual: 1000, n: 50 }) as Verdict;
+    expect(none).toMatchObject({ says: 'fails', state: 'missing', reason: { code: 'none' } });
+    const s = step({ state: 'counted', run: 0, at: t - H }, none);
+    expect(s).toMatchObject({ state: 'missing', late: true, since: t });
+    expect(step(s, judgeFeed({ at: t + H, counted: 700, usual: 1000, n: 50 }))).toMatchObject({ state: 'counted' });
+    // a feed down for wrong counts keeps its run of three
+    const down: Standing = { state: 'impaired', since: t - 5 * H, run: 0, at: t - H, reason: { code: 'low', at: t - H, share: 0.05 } };
+    expect(step(down, none).late).toBeUndefined();
+  });
+
+  it.runIf(MEL)('pedestrian counters: the table away eighty minutes by day, never two hours behind, its minutes between lost: counted again on the first hour after (com-pedestrian-silent-56.json, from the hourly table)', async () => {
+    const times: number[] = []; for (let x = july(11, 11, 40); x <= july(11, 16, 40); x += 5 * MIN) times.push(x);
+    for (const lost of [true, false]) {
+      const seen = await pollPedestrians(pedestrianTable({ stop: july(11, 12, 0), back: july(11, 13, 20), lost }), times);
+      for (const s of seen) {
+        // never down for its counts: at most late, on the hour that held nothing
+        if (s.feed!.state !== 'counted') expect(s.feed, new Date(s.at).toISOString()).toMatchObject({ state: 'missing', late: true });
+        // 1 to 2 pm, whole in the table from 2:36 pm, holds the minutes from 1:20: counted
+        if (s.at >= july(11, 14, 40)) expect(s.feed, new Date(s.at).toISOString()).toMatchObject({ state: 'counted' });
+      }
+      if (!lost) expect(seen.every((s) => s.feed!.state === 'counted')).toBe(true);
+    }
+  });
+});

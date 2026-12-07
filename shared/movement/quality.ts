@@ -75,7 +75,8 @@ export type Reason =
   | { code: 'low'; at: number; share: number }
   /** a feed down already whose newest hour, starting `at`, held `share` of its usual: more than `low`, less than `up` */
   | { code: 'short'; at: number; share: number }
-  /** a feed that reported nothing in the hour starting `at` (a feed of vehicles that reports no fullness) */
+  /** a feed that reported nothing in the hour starting `at` (a feed of vehicles that reports no fullness): what was published
+   *  has a gap, and a feed counted before is only late */
   | { code: 'none'; at: number }
   /** a feed with nothing newer than `since` */
   | { code: 'stale'; since?: number };
@@ -148,8 +149,10 @@ function stepOnce(prev: Standing | undefined, v: Verdict, rule: Pick<Rule, 'run'
     // a late feed's hour that holds nothing at all is the outage still: a table back after hours away whose lost minutes are
     // never filled in; it stays late, and steps up at its first hour that holds counts
     if (base?.late && v.reason.code === 'none') return { ...base, at };
-    // only late while every hour that failed since it stepped down failed for want of anything new
-    const late = v.reason.code === 'stale' && (!base || base.state === 'counted' || base.late) ? { late: true as const } : {};
+    // only late while every hour that failed since it stepped down failed for want of anything new: nothing newer than it
+    // should be (stale), or an hour that holds nothing at all though later ones come (none), a gap in what was published, as a
+    // table away under two hours whose minutes between are lost, not a fault in the counts
+    const late = (v.reason.code === 'stale' || v.reason.code === 'none') && (!base || base.state === 'counted' || base.late) ? { late: true as const } : {};
     // a failing hour steps down at once, even one judged before; down already, it keeps the time it stepped down
     if (!base || base.state === 'counted') return { state: v.state, ...(v.since != null ? { since: v.since } : {}), reason: v.reason, run: 0, at, ...late };
     const { late: _, back: __, ...rest } = base;
