@@ -19,7 +19,7 @@ Melbourne) are in its own `.geo/dl/movement/`, and the bake caches were only rea
 | bc52174 | after wave 1: the fields beside the contract typed and checked, and the arrivals behind each cell of the usual fullness (see the last section) |
 | 8bb3645, bbdf652 | the hand-over's section of 8 December |
 | 6671390 | the plan branch taken in at 378c784, with Viveka's verdict on the site's words |
-| (next) | the files' words under her rules, and the files written again (see "The words a panel may show") |
+| bfd2960 | the files' words under her rules, and the files written again (see "The words a panel may show") |
 
 Run it again with `/Users/viveka/living-sydney/.geo/venv/bin/python -I tools/movement/stops.py <sydney|melbourne> all`,
 or one step at a time with `fetch`, `reduce` and `write`. `fetch` downloads each file once and skips those already
