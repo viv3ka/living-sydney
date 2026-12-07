@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { HERE } from '../server/src/core/adapter.ts';
 import { pollLines } from '../server/src/adapters/roads/melbourne-counts.ts';
 import { sound, type Kept } from '../server/src/adapters/roads/_quality.ts';
-import { fewer, judgeFeed, RULE, step, type Standing, type Verdict } from '../shared/movement/quality.ts';
+import { fewer, judgeFeed, replay, RULE, staleFeed, standingWords, step, type Standing, type Verdict } from '../shared/movement/quality.ts';
 import type { Entity } from '../shared/model.ts';
 
 /** The mending of what the third review of 8 December found in workstream Q (docs/active-travel/handoff-quality.md, "The
@@ -101,13 +101,16 @@ const alive = (t: number) => good().map((r) => ({ countlineid: r.countlineid, la
 
 /** Casey's adapter, fresh, with a store and a portal answering `rows()` for the hours asked for, empty for the usual and the
  *  channels' last Active rows. */
-async function caseyAdapter(store: Map<string, unknown>, rows: () => unknown) {
+async function caseyAdapter(store: Map<string, unknown>, rows: () => unknown, last: () => unknown = () => []) {
   vi.resetModules();
   vi.useFakeTimers({ toFake: ['Date'] });
   const casey = ((await import('../server/src/adapters/roads/melbourne-counts.ts')).default as any[]).find((x) => x.id === 'casey-pedestrian-hourly');
-  const out = { list: [] as Entity[], note: undefined as string | undefined };
+  const out = { list: [] as Entity[], note: undefined as string | undefined, asked: [] as string[] };
   const ctx = {
-    json: async (u: string) => (decodeURIComponent(u).includes('avg(val_calibrated)') || decodeURIComponent(u).includes('max(date)') ? [] : JSON.parse(JSON.stringify(rows()))),
+    json: async (url: string) => {
+      const u = decodeURIComponent(url); out.asked.push(u);
+      return JSON.parse(JSON.stringify(u.includes('avg(val_calibrated)') ? [] : u.includes('max(date)') ? last() : rows()));
+    },
     setEntities: (l: Entity[]) => { out.list = l; }, log: () => {}, note: (x?: string) => { out.note = x; },
     cacheGet: (k: string) => store.get(k), cacheSet: (k: string, v: unknown) => store.set(k, JSON.parse(JSON.stringify(v))),
   };
@@ -277,5 +280,56 @@ describe('III.4. an hour that holds nothing, later hours coming, is a gap in wha
       }
       if (!lost) expect(seen.every((s) => s.feed!.state === 'counted')).toBe(true);
     }
+  });
+});
+
+describe('III.5. the lower findings', () => {
+  afterEach(() => { vi.useRealTimers(); vi.resetModules(); });
+  const t = Date.parse('2026-12-07T08:00:00Z');
+
+  it('a. a feed down since a time not known, or only late, that fails for its counts steps down from that hour, and recovers in those words', () => {
+    const low = judgeFeed({ at: t, counted: 50, usual: 1000, n: 50 }), ok = (h: number) => judgeFeed({ at: t + h * H, counted: 900, usual: 1000, n: 50 });
+    // a server that has never seen a count, asking a table that answers empty
+    const cold = step(undefined, staleFeed(t - H));
+    expect(cold.since).toBeUndefined();
+    const s = replay([low, ok(1)], cold)!;
+    expect(s).toMatchObject({ state: 'impaired', since: t, run: 1, back: t + H });
+    expect(standingWords(s, t + 2 * H)).toBe('Impaired from 7 pm; recovering since 8 pm.');
+    // only late since a day before: the counts went wrong at this hour, not when it went quiet
+    const late = step({ state: 'counted', run: 0, at: t - 26 * H }, staleFeed(t - 23 * H, t - 24 * H));
+    expect(step(late, low)).toMatchObject({ state: 'impaired', since: t, reason: { code: 'low', at: t } });
+  });
+
+  it.runIf(MEL)('b. count lines: a server started without its store, the API answering empty: missing since the archive\'s newest hour, and its lines dated by it (from the archive)', async () => {
+    const now = Date.parse('2026-12-07T10:12:00Z'), store = new Map<string, unknown>();
+    const c = linesApi({ rowsAt: () => [], newest: now, alive: [], store });
+    const json = c.ctx.json; c.ctx.json = async (url: string) => (decodeURIComponent(url).includes('order_by=datetime') ? { results: [] } : json(url));
+    await pollLines(c.ctx, now);
+    // the archive fixture's newest hour starts at 1 am on 7 December (+11:00)
+    const since = Date.parse('2026-12-07T02:00:00+11:00');
+    expect((store.get('quality') as Kept).feed).toMatchObject({ state: 'missing', late: true, reason: { code: 'stale', since } });
+    expect(c.seen.set[0].length).toBeGreaterThan(0);
+    expect(c.seen.set[0].every((e) => e.t <= since)).toBe(true);
+  });
+
+  it.runIf(MEL)("b, c. Casey: a server started without its store, the portal answering empty: missing since the newest row marked Active; the channels' last rows, answered empty, asked again (from the portal)", async () => {
+    const lastActive = fx('casey-pedestrian-last-active.json') as any[], newest = Math.max(...lastActive.map((r) => Date.parse(r.last)));
+    let last: unknown = [];
+    const store = new Map<string, unknown>(), a = await caseyAdapter(store, () => [], () => last);
+    const now = newest + 3 * DAY;
+    await a.poll(now);
+    expect((store.get('quality') as Kept).feed).toMatchObject({ state: 'missing', late: true, reason: { code: 'stale' } });
+    expect((store.get('quality') as Kept).feed!.reason).toEqual({ code: 'stale' });
+    // asked again at the next poll, and answered
+    last = lastActive; a.out.asked.length = 0;
+    await a.poll(now + 15 * MIN);
+    expect(a.out.asked.filter((u) => u.includes('max(date)'))).toHaveLength(1);
+    expect((store.get('quality') as Kept).feed).toMatchObject({ state: 'missing', late: true, reason: { code: 'stale', since: newest + H } });
+    expect(a.out.list.length).toBeGreaterThan(0);
+    expect(a.out.list.every((e) => e.t <= newest + H)).toBe(true);
+    // answered once, not asked again that day
+    a.out.asked.length = 0;
+    await a.poll(now + 30 * MIN);
+    expect(a.out.asked.filter((u) => u.includes('max(date)'))).toHaveLength(0);
   });
 });

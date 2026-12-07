@@ -159,7 +159,11 @@ function stepOnce(prev: Standing | undefined, v: Verdict, rule: Pick<Rule, 'run'
     // down for counts that were wrong, and now with nothing new as well: still what it was since it stepped down, the quiet its
     // newest word ("Impaired since 2 pm on 18 November: nothing since 3 am.")
     if (v.reason.code === 'stale' && !base.late) return { ...rest, reason: v.reason, run: 0, at };
-    return { ...rest, state: v.state, reason: v.reason, run: 0, at, ...late };
+    // down only for want of anything new, or since a time not known (a server that never saw a count), and now failing for
+    // its counts: it steps down from this hour, as a feed counted would
+    const fault = v.reason.code !== 'stale' && v.reason.code !== 'none';
+    const since = ((base.late && fault) || rest.since == null) && v.since != null ? { since: v.since } : {};
+    return { ...rest, ...since, state: v.state, reason: v.reason, run: 0, at, ...late };
   }
   if (!base) return { state: 'counted', run: 0, at };
   if (base.at != null && v.at <= base.at) return prev!;

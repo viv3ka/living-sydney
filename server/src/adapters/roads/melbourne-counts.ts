@@ -500,7 +500,12 @@ export async function pollLines(ctx: AdapterContext, now: number, rule: Rule = R
       // kept at once: a request that fails after it does not cost the replay again
       // this month's file unread, the past is last month's alone: a fault that began this month is dated from now
       if (a.unread) ctx.log?.(`archive: this month's file unread, ${a.unread}; ${cold ? "the past replayed from last month alone, so a fault that began this month is dated from this start" : "the lines placed from last month's"}`);
-      if (cold) { Object.assign(k, await replayLinesAsync(a.hours!, a.places, table, (Number.isFinite(newest) ? newest : due) - HOUR, pause)); keep(ctx, k); }
+      if (cold) {
+        Object.assign(k, await replayLinesAsync(a.hours!, a.places, table, (Number.isFinite(newest) ? newest : due) - HOUR, pause));
+        // the API answering empty, the archive's newest hour is when the newest count came, for the words and the entities' time
+        if (k.newest == null) { let m = -Infinity; for (const t of a.hours!.keys()) if (t > m && t < now) m = t; if (m > -Infinity) k.newest = m + HOUR; }
+        keep(ctx, k);
+      }
     }
   }
   if (!lineDay.places.size) throw new Error('count lines: the archive placed no line');
@@ -566,9 +571,13 @@ export default defineAdapter([
       }
       if (caseyLast.day !== today) {
         try {
-          caseyLast = { day: today, last: caseyLastActive(await ctx.json(q(`${CASEY}/exports/json`, { select: 'dev_netid,max(date) as last', where: `dev_label = 'Active' and ${streets}`, group_by: 'dev_netid' }), { timeoutMs: 30000 })) };
+          const last = await ctx.json(q(`${CASEY}/exports/json`, { select: 'dev_netid,max(date) as last', where: `dev_label = 'Active' and ${streets}`, group_by: 'dev_netid' }), { timeoutMs: 30000 });
+          // every channel has a row marked Active in the portal's window: an empty answer, or none, is asked again next poll
+          if (Array.isArray(last) && last.length) caseyLast = { day: today, last: caseyLastActive(last) };
         } catch { /* without it a channel silent for days says "since at least" the hours asked for */ }
       }
+      // the portal answering empty to a server that has never seen a count: when its newest Active row came, from the channels'
+      if (k.newest == null && caseyLast.last.size) k.newest = Math.max(...caseyLast.last.values()) + HOUR;
       // the hour judged before, judged again whole once a newer one has come (the portal's rows are all in hand), where it lies
       // in the hours asked for: one older, a server or the portal away two days, has no rows here to judge
       if (!stale && k.feed?.was && k.feed.at != null && k.feed.at < hour && k.feed.at >= from) {
