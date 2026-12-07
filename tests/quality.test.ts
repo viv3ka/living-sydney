@@ -23,8 +23,8 @@ const ok = (at: number): Verdict => ({ at, says: 'qualifies' });
 
 describe('stepping down and up', () => {
   it('counts a counter first seen, unless its first hour fails', () => {
-    expect(step(undefined, ok(T0))).toEqual({ state: 'counted', run: 0, at: T0 });
-    expect(step(undefined, { at: T0, says: 'holds' })).toEqual({ state: 'counted', run: 0, at: T0 });
+    expect(step(undefined, ok(T0))).toEqual({ state: 'counted', run: 0, at: T0, was: { says: 'qualifies' } });
+    expect(step(undefined, { at: T0, says: 'holds' })).toEqual({ state: 'counted', run: 0, at: T0, was: { says: 'holds' } });
     expect(step(undefined, fails(T0))).toMatchObject({ state: 'impaired', since: T0, run: 0 });
   });
   it('steps down at the first failing hour, and keeps the time it stepped down while it fails again', () => {
@@ -45,7 +45,7 @@ describe('stepping down and up', () => {
     expect(step(two, { at: T0 + 3 * H, says: 'short' })).toMatchObject({ state: 'impaired', run: 0 });
     expect(step(step(two, { at: T0 + 3 * H, says: 'holds' }), ok(T0 + 4 * H)).state).toBe('counted');
     // a counted feed's short hour is no matter
-    expect(step({ state: 'counted', run: 0, at: T0 }, { at: T0 + H, says: 'short' })).toEqual({ state: 'counted', run: 0, at: T0 + H });
+    expect(step({ state: 'counted', run: 0, at: T0 }, { at: T0 + H, says: 'short' })).toMatchObject({ state: 'counted', run: 0, at: T0 + H });
   });
   it('does not count an hour judged again twice', () => {
     const one = step(step(undefined, fails(T0)), ok(T0 + H));
@@ -212,13 +212,12 @@ describe.runIf(MEL)('the count lines after 33 hours without a row, February 2026
     const first = s.find(([, x]) => x.state !== 'counted')!;
     expect(first).toEqual([gapFrom + H, expect.objectContaining({ state: 'missing', since: gapFrom, reason: { code: 'stale', since: gapFrom } })]);
   });
-  it('counts again on the third whole hour after, and not on the first two', () => {
+  it('counts again on the first whole hour after, the feed having been only late (review of 8 December, finding 6)', () => {
     const back = (g.hours as unknown[]).findIndex((h, i) => h && from + i * H > gapFrom);
     const t = from + back * H;
-    expect(s.find(([u]) => u === t)![1]).toMatchObject({ state: 'missing', run: 1 });
-    expect(s.find(([u]) => u === t + H)![1]).toMatchObject({ state: 'missing', run: 2 });
-    expect(s.find(([u]) => u === t + 2 * H)![1]).toMatchObject({ state: 'counted' });
-    expect(t + 2 * H).toBe(Date.parse('2026-02-23T10:00:00+11:00'));
+    expect(s.find(([u]) => u === t - H)![1]).toMatchObject({ state: 'missing', late: true });
+    expect(s.find(([u]) => u === t)![1]).toMatchObject({ state: 'counted', run: 0 });
+    expect(t).toBe(Date.parse('2026-02-23T08:00:00+11:00'));
   });
 });
 
@@ -254,7 +253,7 @@ describe.runIf(MEL)('the count lines on the afternoon of the fall, through the a
     for (const e of list) {
       expect(e.basis).toBe('estimated');
       for (const r of e.props.readings as { name: string }[]) expect(r.name).toMatch(/^Usual (walking|riding), weekdays 2–3 pm$/);
-      expect(e.props.status).toMatch(/^(The usual for this hour, the past year's mean|The usual for this hour is unknown)\. The City of Melbourne's count lines have been impaired since 2 pm: the hour from 2 pm held 9% of the usual count\.$/);
+      expect(e.props.status).toMatch(/^(The usual for this hour, the mean of [\d]+( to [\d]+)? weekdays|The usual for this hour is unknown)\. The City of Melbourne's count lines have been impaired since 2 pm: the hour from 2 pm held 9% of the usual count\.$/);
     }
   });
   it('shows every line as its usual when the feed has gone quiet, the lines keeping their standings', () => {
@@ -287,7 +286,9 @@ describe.runIf(MEL)('a count line stuck at 44, 10 October 2026, through the adap
   it('steps down on the fifth hour of 44, impaired, stuck since 5 pm, and not before', () => {
     expect(states.find(([, x]) => x.state !== 'counted')![0]).toBe(fivePm + 4 * H);
     expect(k.counters['58256'].st).toMatchObject({ state: 'impaired', since: fivePm, reason: { code: 'stuck', value: 44, hours: 5 } });
-    expect(standingWords(k.counters['58256'].st, fivePm + 6 * H)).toBe('Impaired: 44 counted in each of 5 hours since 5 pm.');
+    expect(standingWords(states.find(([, x]) => x.state !== 'counted')![1], fivePm + 6 * H)).toBe('Impaired: 44 counted in each of 5 hours since 5 pm.');
+    // the line counted otherwise from 10 pm: stepping up again (the review of 8 December, finding 4)
+    expect(standingWords(k.counters['58256'].st, fivePm + 6 * H)).toBe('Impaired from 5 pm; counting again since 10 pm.');
   });
 });
 
@@ -334,7 +335,7 @@ describe.runIf(MEL)('one pedestrian counter falls silent while the others go on,
     const e = e56(t(15));
     expect(e).toMatchObject({ basis: 'estimated', label: 'Pedestrian counter, Lonsdale St - Elizabeth St (North)', t: t(16) });
     expect((e.props.readings as { name: string }[]).map((r) => r.name)).toEqual(['Usual, Saturdays 3–4 pm']);
-    expect(e.props.status).toMatch(/^The usual for this hour, the past year's mean\. Missing: no count since 11 am, a span that usually sees about [\d,]+ people\.$/);
+    expect(e.props.status).toMatch(/^The usual for this hour, the mean of \d+ Saturdays\. Missing: no count since 11 am, a span that usually sees about [\d,]+ people\.$/);
     expect((e.props.quality as CounterQuality)).toMatchObject({ state: 'missing', since: t(11), walk: [null, expect.any(Number)], feed: { id: PEDESTRIANS.id, state: 'counted' } });
     const others = shown[t(15)].filter((x) => x.id !== e.id && x.basis === 'observed');
     expect(others.length).toBeGreaterThan(70);
@@ -349,7 +350,7 @@ describe.runIf(MEL)('one pedestrian counter falls silent while the others go on,
     expect(kk.feed).toMatchObject({ state: 'missing', since: at - H, reason: { code: 'stale', since: at - H } });
     expect(list.length).toBeGreaterThan(80);
     for (const e of list) expect(e.basis).toBe('estimated');
-    expect(list[0].props.status).toMatch(/^(The usual for this hour, the past year's mean|The usual for this hour is unknown)\. The City of Melbourne's pedestrian counters are missing: nothing since 1 am\.$/);
+    expect(list[0].props.status).toMatch(/^(The usual for this hour, the mean of [\d]+( to [\d]+)? Sundays|The usual for this hour is unknown)\. The City of Melbourne's pedestrian counters are missing: nothing since 1 am\.$/);
     // the counters keep their own standings while nothing is judged
     expect(kk.counters).toEqual(k.counters);
   });

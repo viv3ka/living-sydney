@@ -40,28 +40,90 @@ export function tableUsual(site: CountSite | undefined, t: number): number | und
   return site.days[i] >= 6 && v != null ? v : undefined;
 }
 
+/** How many days of this kind lie behind the site's usual for the hour holding `t`, where it has one. */
+export function tableDays(site: CountSite | undefined, t: number): number | undefined {
+  if (tableUsual(site, t) == null) return undefined;
+  const k = clockOf(t)[0];
+  return site!.days[k === 'weekday' ? 0 : k === 'saturday' ? 1 : 2];
+}
+/** What a usual is the mean of, from the days behind it: "the mean of 41 weekdays", "the mean of 12 to 19 Saturdays". The
+ *  counts table's weekday means rest on 7 to 251 days (Casey's on 28 to 85), so the days are named, not a span of time. */
+export function meanWords(days: (number | undefined)[], t: number): string {
+  const d = days.filter((x): x is number => x != null); if (!d.length) return '';
+  const lo = Math.min(...d), hi = Math.max(...d);
+  return `the mean of ${lo === hi ? lo : `${lo} to ${hi}`} ${KIND_LABEL[kindOfDay(t)]}`;
+}
+
 let table: Map<string, CountSite> | undefined;
-/** Melbourne's counts table, read once: the usual for every counter it keeps (shared/movement/melbourne/counts.json). */
+/** Melbourne's counts table, read once: the usual for every counter it keeps (shared/movement/melbourne/counts.json). One that
+ *  cannot be read fails the poll, and says so, rather than leaving every counter without a usual (and so never judged). */
 export function countsTable(): Map<string, CountSite> {
   if (table) return table;
-  try {
-    const f = JSON.parse(readFileSync(join(ROOT, 'shared/movement/melbourne/counts.json'), 'utf8')) as CountsFile;
-    table = new Map(f.sites.map((s) => [s.id, s]));
-  } catch { table = new Map(); }
-  return table;
+  let f: CountsFile;
+  try { f = JSON.parse(readFileSync(join(ROOT, 'shared/movement/melbourne/counts.json'), 'utf8')) as CountsFile; } catch (e) { throw new Error(`counts table unreadable: ${(e as Error).message}`.slice(0, 200)); }
+  if (!Array.isArray(f?.sites) || !f.sites.length) throw new Error('counts table unreadable: no sites');
+  return (table = new Map(f.sites.map((s) => [s.id, s])));
 }
 
 /** What an adapter keeps between runs: its feed's standing and each counter's, with the counter's newest judged hours. */
 export interface Kept { feed?: Standing; counters: Record<string, { st?: Standing; hours?: CounterHour[] }> }
 
-/** The standings kept, from the adapter's own store (SQLite, so they survive a restart); empty the first time. */
-export function kept(ctx: Pick<AdapterContext, 'cacheGet'>): Kept {
-  try { const k = ctx.cacheGet?.<Kept>('quality'); if (k && typeof k === 'object' && k.counters) return k; } catch { /* a store that cannot be read keeps nothing */ }
+/**
+ * The standings each adapter holds for the life of the process, by its context (one per adapter): the store is read only when
+ * a process starts, and where history is disabled (no SQLite, `history disabled` in the log) these are all there is, so that
+ * a restart is the only thing that starts an adapter cold. Copies go in and out, so a poll that fails part way changes nothing.
+ */
+const memory = new WeakMap<object, Kept>(), told = new WeakSet<object>();
+/** The standings kept: from memory, or from the adapter's own store (SQLite, so they survive a restart); empty the first time.
+ *  What the store gives is checked (`sound`): a standing that is not one is dropped, and one judged in the future forgets when. */
+export function kept(ctx: Pick<AdapterContext, 'cacheGet'>, now = Date.now()): Kept {
+  const m = memory.get(ctx); if (m) return structuredClone(m);
+  try { return sound(ctx.cacheGet?.('quality'), now); } catch { /* a store that cannot be read keeps nothing */ }
   return { counters: {} };
 }
-/** Keep them for the next run, for a month. */
-export function keep(ctx: Pick<AdapterContext, 'cacheSet'>, k: Kept): void {
+const QUALITY = new Set(['counted', 'impaired', 'missing']), REASONS = new Set(['silent', 'nobody', 'stuck', 'low', 'short', 'none', 'stale']);
+const num = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
+/** A standing as kept, or undefined when it is not one; an `at` past `now` (a row dated in the future) is forgotten, so that the
+ *  hours that come after are judged. */
+function standing(x: any, now: number, deep = true): Standing | undefined {
+  if (!x || typeof x !== 'object' || !QUALITY.has(x.state)) return undefined;
+  const s: Standing = { state: x.state, run: num(x.run) && x.run >= 0 ? Math.floor(x.run) : 0 };
+  if (num(x.since)) s.since = x.since;
+  if (x.reason && typeof x.reason === 'object' && REASONS.has(x.reason.code)) s.reason = x.reason;
+  if (s.state !== 'counted' && !s.reason) return undefined;
+  if (num(x.at) && x.at <= now + HOUR) s.at = x.at;
+  if (x.late === true) s.late = true;
+  if (num(x.back) && s.run > 0) s.back = x.back;
+  if (deep && s.at != null && x.was && typeof x.was === 'object' && ['fails', 'short', 'holds', 'qualifies'].includes(x.was.says)) {
+    const from = x.was.from == null ? undefined : standing(x.was.from, now, false);
+    if (x.was.from == null || from) s.was = { says: x.was.says, ...(from ? { from } : {}) };
+  }
+  return s;
+}
+/** The standings kept, as far as they are sound. */
+export function sound(k: any, now = Date.now()): Kept {
+  const out: Kept = { counters: {} };
+  if (!k || typeof k !== 'object') return out;
+  const f = standing(k.feed, now); if (f) out.feed = f;
+  if (k.counters && typeof k.counters === 'object' && !Array.isArray(k.counters)) {
+    for (const [id, c] of Object.entries<any>(k.counters)) {
+      if (!c || typeof c !== 'object') continue;
+      const st = standing(c.st, now);
+      const hours = Array.isArray(c.hours) ? c.hours.filter((h: any) => h && num(h.at) && h.at <= now + HOUR && (h.n === null || num(h.n)) && (h.usual == null || num(h.usual))) : undefined;
+      out.counters[id] = { ...(st ? { st } : {}), ...(hours?.length ? { hours } : {}) };
+    }
+  }
+  return out;
+}
+/** Keep them for the next run: in memory, and in the store for a month. */
+export function keep(ctx: Pick<AdapterContext, 'cacheSet'> & Partial<Pick<AdapterContext, 'cacheGet' | 'log'>>, k: Kept): void {
+  memory.set(ctx, structuredClone(k));
   try { ctx.cacheSet?.('quality', k, 30 * DAY); } catch { /* optional */ }
+  if (!told.has(ctx)) {
+    told.add(ctx);
+    let stored = false; try { stored = ctx.cacheGet?.('quality') != null; } catch { /* none */ }
+    if (!stored) ctx.log?.('no store: the standings are kept in memory, and a restart judges the counts afresh');
+  }
 }
 /** A counter's newest judged hours with `h` added in its place, consecutive and at most `max`. */
 export function remember(hours: CounterHour[] | undefined, h: CounterHour, max = RULE.stuck + 3): CounterHour[] {
@@ -69,10 +131,12 @@ export function remember(hours: CounterHour[] | undefined, h: CounterHour, max =
   return [...(last && last.at === h.at - HOUR ? prev : []), h].slice(-max);
 }
 
-/** The feed's words for the Sources panel while it is not counted, or undefined while it is. */
-export function feedNote(feed: Standing | undefined, now: number, fallback: string): string | undefined {
+/** The feed's words for the Sources panel while it is not counted, or undefined while it is: why, and what its counters show
+ *  until when (`rest`; `late` for a feed down only because nothing new came, which steps up at its first whole hour). */
+export function feedNote(feed: Standing | undefined, now: number, words: string | { rest: string; late?: string }): string | undefined {
   if (!feed || feed.state === 'counted') return undefined;
-  return `${standingWords(feed, now)} ${fallback}`;
+  const w = typeof words === 'string' ? { rest: words } : words;
+  return `${standingWords(feed, now)} ${feed.late && w.late ? w.late : w.rest}`;
 }
 
 /** What `props.quality` says of a counter shown as `shown`, its feed being `feed`. */
@@ -86,22 +150,30 @@ export function quality(shown: Standing, feed: { id: string; name: string; st?: 
   };
 }
 
+/** What `props.quality` says of a counter that is counted but sent nothing for the hour shown: missing for this hour, its
+ *  counts null, so that nothing on it is taken as a count. */
+export function noCount(q: CounterQuality): CounterQuality {
+  const n = (v?: [number | null, number | null]) => (v ? [null, v[1]] as [number | null, number | null] : undefined);
+  return { ...q, state: 'missing', why: 'No count for this hour.', ...(q.walk ? { walk: n(q.walk) } : {}), ...(q.ride ? { ride: n(q.ride) } : {}) };
+}
+
 /**
  * The entity a counter becomes while it is not counted: the same id, place and label, its basis `estimated`, and in place of
  * its counts the usual for the hour from the counts table, named as the usual, with why and since when. Nothing on it reads
  * as a count, and its words need not say so: the readings are named "Usual" and the basis is estimated. `usual` is [name, value] pairs; a counter with no usual for the hour keeps its place with the words alone.
  */
-export function usualEntity(base: Entity, usual: [string, number | undefined][], q: CounterQuality, whose: string): Entity {
+export function usualEntity(base: Entity, usual: [string, number | undefined, number | undefined][], q: CounterQuality, feed: { name: string; st?: Standing }, now: number, at: number): Entity {
   // "The City of Melbourne's count lines have been impaired since 2 pm on 18 November: the hour from 7 pm held 9% of the usual count."
-  const fw = q.feed.why ?? '', verb = / since /.test(fw.split(':')[0]) ? 'have been' : 'are';
-  const why = q.feed.state !== 'counted' && fw ? `${whose} ${verb} ${fw[0].toLowerCase()}${fw.slice(1)}` : q.why ?? '';
-  const known = usual.filter(([, v]) => v != null);
+  const why = q.feed.state !== 'counted' ? standingWords(feed.st, now, undefined, feed.name) : q.why ?? '';
+  const known = usual.filter(([, v]) => v != null), mean = meanWords(known.map(([, , d]) => d), at);
+  // a feed that has nothing new: the entity is as of its newest count, so that the source's newest observation does not move
+  const r = feed.st?.state !== 'counted' ? feed.st?.reason : undefined, t = r?.code === 'stale' && r.since != null ? Math.min(base.t, r.since) : base.t;
   return {
-    ...base, basis: 'estimated',
+    ...base, basis: 'estimated', t,
     props: {
       readings: readings(known.map(([name, value]) => [name, value, 'people'])),
       ...(base.props.on ? { on: base.props.on } : {}),
-      status: `${known.length ? "The usual for this hour, the past year's mean" : 'The usual for this hour is unknown'}. ${why}`.trim(),
+      status: `${known.length ? `The usual for this hour${mean ? `, ${mean}` : ''}` : 'The usual for this hour is unknown'}. ${why}`.trim(),
       quality: q,
       attribution: base.props.attribution,
     },
