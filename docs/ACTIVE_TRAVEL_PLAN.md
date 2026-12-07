@@ -1214,6 +1214,38 @@ Sources note. What has been done toward it, in order:
   lesser findings known, none worse than the live site does today.
 - **The deploy waits for Viveka's word**: she said to fix and to merge, and after a deploy that would have failed,
   the next one is hers to release.
+- **Her word** (8 December, about 6 am), to the question whether to deploy Melbourne's counters once Q's third
+  round passes its review or to ask her first: "Yes, deploy once the review passes". It covers that deploy and no
+  other piece.
+- **Q's third round** (to 913a0e3) mends the third review's six findings and adds poll-driven tests of the rules
+  (59), which found four more faults of one kind, mended by one rule: a look judges what it holds and takes
+  nothing as nobody until the hour is whole. Trial-merged here onto the plan branch with `sydney`'s one newer
+  commit (documents): no conflict, typecheck clean, Melbourne 545 and Sydney 394 tests pass. Started cold as
+  deployed under a 640 MB heap, Melbourne's server brought up 82 pedestrian counters counted and 14 on their usual,
+  the 200 count lines on their usual and impaired since 18 November, Casey's 3 counted and 4 on their usual; 492 MB
+  resident at nine seconds, 225 MB after three minutes; the Sources panel, seen in a browser, lists the count
+  lines as impaired with its note.
+- **The fourth review did not pass it for a deploy** (about 6:40 am): the server is safe (35 to 79 MB added by a
+  cold start on node 22 at 640 MB, longest block 66 ms) and the real fall of 18 November is called impaired at the
+  first poll after its rows appear with no line of a failing hour shown as a count, but four things are to be
+  mended first, the first three run again here. (1) A pedestrian look set aside as the portal failing is still
+  what a visitor is shown: Melbourne Central "2–3 pm: 150 people", Observed, where it counted 1,877 (new in this
+  round's mending). (2) One empty answer to the newest-count request leaves a sound feed "missing" for up to 50
+  minutes, because a late feed cannot step up on the hour it had already judged. (3) One empty answer to the
+  count lines' request for the lines alive steps 53 sound lines down for hours (real archive, 10 November). (4)
+  Words: a since said twice with two times, "This hour's counts are still coming in." said of rows that had gone,
+  Casey's "yet", and three caveats in the registry. It also showed the poll-driven tests pass with the count
+  lines' feed never stepped down and with no pedestrian count ever shown. All back with Q as a narrow fourth
+  round under one principle: an answer that cannot be right is a failed poll, nothing judged or shown from it.
+  The same reviewer reads that round before anything is deployed.
+- **Second looks, to be decided after the deploy.** The reviewer counts 362 distinct standings with second looks
+  at an hour against 28 with whole hours only, and each of four rounds has found its faults there. Intended:
+  whole hours only for the count lines and Casey, which are hourly feeds already more than an hour behind; for
+  the pedestrian counters, where it would make counts an hour staler (1½ to 2 hours against 36 to 51 minutes) and
+  is a change a visitor would notice, a day's log of how the table fills an hour first, and then Viveka's word.
+  Left for then as well: the pedestrian quarter-hour is not judged, so a fall shows a twelfth as a count for up to
+  40 minutes; a counter running behind the rest shows a part-filled hour as a count; "whole" means a newer hour
+  has begun to arrive.
 
 ### After wave 1
 
