@@ -21,7 +21,7 @@ Melbourne) are in its own `.geo/dl/movement/`, and the bake caches were only rea
 | 6671390 | the plan branch taken in at 378c784, with Viveka's verdict on the site's words |
 | bfd2960 | the files' words under her rules, and the files written again (see "The words a panel may show") |
 | 7d2c78e | the plan branch taken in, a fast-forward |
-| (next) | the names the live feeds report, given to their stops (see "8 December 2026: the names the live feeds report") |
+| 00eed61 | the names the live feeds report, given to their stops (see "8 December 2026: the names the live feeds report") |
 
 Run it again with `/Users/viveka/living-sydney/.geo/venv/bin/python -I tools/movement/stops.py <sydney|melbourne> all`,
 or one step at a time with `fetch`, `reduce` and `write`. `fetch` downloads each file once and skips those already
