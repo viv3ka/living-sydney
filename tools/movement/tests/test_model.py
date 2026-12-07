@@ -387,9 +387,10 @@ class Correction(unittest.TestCase):
         np.testing.assert_allclose(W.relevel(W.features(H), H.sum((2, 3)), g), W.features(H * g[:, :, None, None].astype(np.float32)), atol=1e-5)
         # each site's count and model by day, over the hours it counted that day
         hours = np.full((2, 3, 24), np.nan); hours[0, 0, 7:9] = 10.0; hours[0, 1, 7:19] = 5.0
-        T = NS(sites=[1, 2], hours=hours, known=np.isfinite(hours), daily_count=np.array([np.nan, 400.0]))
+        state = NS(daily={'weekday': 400.0, 'saturday': 150.0, 'sunday': None})         # the State's counters: daily means by day
+        T = NS(sites=[NS(daily=None), state], hours=hours, known=np.isfinite(hours), daily_count=np.array([np.nan, 400.0]))
         import model as M
-        np.testing.assert_allclose(M.site_counts(T), [[20.0, 60.0, np.nan], [400.0, np.nan, np.nan]])
+        np.testing.assert_allclose(M.site_counts(T), [[20.0, 60.0, np.nan], [400.0, 150.0, np.nan]])
 
 
 class Correctors(unittest.TestCase):

@@ -339,10 +339,13 @@ def choose_form(T, lo, fitset, why, thin, S, LG, km=None):
     return best, sc
 
 
+DAILY_DAYS = ((1, 'saturday'), (2, 'sunday'))    # a site that gives daily means only: the weekend days it gives
+
+
 def site_model(T, comps, loads, infos, scales, logfit, form, profiles):
     """The model at each site, as the week will have it, by kind of day (sites, 3): the sum over its links of their hours,
-    over the hours it counted that day (nan for a day it did not count; its whole weekday for a site with only a daily
-    mean)."""
+    over the hours it counted that day (nan for a day it did not count; the whole day for a site that gives a daily mean
+    for it, as the State's counters do)."""
     out = np.full((len(T.sites), 3), np.nan)
     for k, s in enumerate(T.sites):
         idx = np.array([i for i, w in s.links], np.int64); wt = np.array([w for i, w in s.links])
@@ -350,7 +353,11 @@ def site_model(T, comps, loads, infos, scales, logfit, form, profiles):
         if form == 'log': H = W.to_log_form(H, idx, comps, loads, infos, logfit, profiles)
         h = (H.sum(3) * wt[:, None, None]).sum(0)                    # (3, 24)
         kn = T.known[k]
-        if not kn.any(): out[k, 0] = h[0].sum(); continue
+        if not kn.any():
+            dl = getattr(s, 'daily', None) or {}; out[k, 0] = h[0].sum()
+            for d, key in DAILY_DAYS:
+                if dl.get(key) is not None: out[k, d] = h[d].sum()
+            continue
         for d in range(3):
             if kn[d].any(): out[k, d] = h[d][kn[d]].sum()
     return out
@@ -358,11 +365,15 @@ def site_model(T, comps, loads, infos, scales, logfit, form, profiles):
 
 def site_counts(T):
     """Each site's count by kind of day (sites, 3), over the hours it counted that day (nan for a day it did not count; its
-    daily mean on the weekday for a site that gives only that)."""
+    daily means for a site that gives only those, the State's counters a weekday, a Saturday and a Sunday)."""
     out = np.full((len(T.sites), 3), np.nan)
     for k in range(len(T.sites)):
         kn = T.known[k]
-        if not kn.any(): out[k, 0] = T.daily_count[k]; continue
+        if not kn.any():
+            dl = getattr(T.sites[k], 'daily', None) or {}; out[k, 0] = T.daily_count[k]
+            for d, key in DAILY_DAYS:
+                if dl.get(key) is not None: out[k, d] = float(dl[key])
+            continue
         for d in range(3):
             if kn[d].any(): out[k, d] = np.nansum(T.hours[k][d][kn[d]])
     return out
@@ -452,7 +463,8 @@ def make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources
     N.log(f'{mode}: the week of {n:,} links ({form} form)')
     # the correction toward the counts
     pm3 = site_model(T, cm, loads, infos, S, LG, form, profiles); y3 = site_counts(T)   # by kind of day: each corrects its own
-    pm = np.nansum(pm3, 1); y = np.nansum(y3, 1); y[np.isnan(y3).all(1)] = np.nan
+    daily = ~T.known.any((1, 2))          # a daily mean only: its weekday stands for it where one figure is wanted (W.lay)
+    pm = np.where(daily, pm3[:, 0], np.nansum(pm3, 1)); y = np.where(daily, y3[:, 0], np.nansum(y3, 1)); y[np.isnan(y3).all(1)] = np.nan
     asof = inputs_asof(city)
     st = np.array([F.strength(s, city, xy, asof) for s, xy in zip(T.sites, T.xy)])     # only counts the fit takes, by age
     weight = np.array([(1 - F.AGE_WEIGHT) ** F.age_years(s, asof) for s in T.sites])   # the fit's weight by age: ties on a link
