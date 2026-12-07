@@ -1322,7 +1322,7 @@ Sources note. What has been done toward it, in order:
   missing), 0 failing"), with no error in the console. In Sydney the restart's first second of requests drew HTTP
   401 from Transport for NSW on two of them: the buses came back at their retry, and the light rail's timetable
   download, which a failure holds off for ten minutes (`_tfnsw.ts`, as it has since the adapter was written), was
-  due again at 9:17. That is the restart and the shared key, not this change: no file of the Transport for NSW
+  due again at 9:17, and at 9:17 the light rail was back with 40 vehicles. That is the restart and the shared key, not this change: no file of the Transport for NSW
   adapters is in the merge.
 - **Second looks, to be decided after the deploy.** The reviewer counts 362 distinct standings with second looks
   at an hour against 28 with whole hours only, and each of four rounds has found its faults there. Intended:
