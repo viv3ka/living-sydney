@@ -276,3 +276,32 @@ describe("finding 6: a sentence about a counted hour is that hour's, about a fix
     expect(h.map(([, t, text]) => [t, text.match(/(\d) of (\d)/)![0]])).toEqual([[at('2026-12-08', 8.5, CITY.timeZone) + 2 * 60e3 + 1, '3 of 3'], [at('2026-12-08', 8 + 50 / 60, CITY.timeZone) - 30e3, '3 of 3']]);
   });
 });
+
+describe("finding 7: a ground's sentence is said while, and only while, the reading sends its crowd", () => {
+  const ground = (tables.stations.venues ?? []).find((g) => g.capacity && tables.stations.stations.some((x) => (x as { venues?: { id: string }[] }).venues?.some((v) => v.id === g.id)));
+  const start = at('2026-12-12', 19.5, CITY.timeZone);
+  const fixture = { id: 'm', kind: 'sports', source: 'fixtures', title: 'Home v Away', place: ground?.name, lat: ground?.lat, lon: ground?.lon, t: start - 86400e3, start, severity: 1 } as CityEvent;
+  /** Each minute from an hour before the start to 20 minutes after: whether the reading sent the crowd's pulses, and whether
+   *  the ground's sentence was said. */
+  const minutes = (drawn: Set<string> | null) => {
+    const store = new Store(), hour = new PresentHour(store, null, { ...tables, drawn }, HERE), out: { m: number; sent: boolean; said: boolean }[] = [];
+    store.setEvents('fixtures', 'all', [fixture]);
+    const put = store.putObservation.bind(store); let said = false; store.putObservation = (o) => { said ||= o.id.startsWith('movement:ground:'); put(o); };
+    for (let m = -60; m <= 20; m++) { said = false; const r = hour.tick(start + m * 60e3)!; out.push({ m, sent: r.pulses.some((p) => /^going to /.test(p.why)), said }); }
+    return out;
+  };
+  it.runIf(!!ground)('says it from 45 minutes before the start to 19, the minutes its pulses are in the reading (made up: Home v Away at 7:30 pm)', () => {
+    const l = minutes(null), sent = l.filter((x) => x.sent).map((x) => x.m);
+    expect(l.filter((x) => x.said).map((x) => x.m)).toEqual(sent);
+    expect([sent[0], sent.at(-1), sent.length]).toEqual([-45, -19, 27]);
+  });
+  it.runIf(!!ground)('says nothing where the baked city draws none of the stations that serve the ground', () => {
+    expect(minutes(new Set(['made-up:nowhere'])).filter((x) => x.said || x.sent)).toEqual([]);
+  });
+  it.runIf(!!ground)("ends the crowd's words with what it is simulated from, which the panel's foot calls simulated", () => {
+    const r = new PresentHour(new Store(), null, { ...tables, drawn: null }, HERE); const store = (r as any).store as Store;
+    store.setEvents('fixtures', 'all', [fixture]);
+    const why = [...new Set(r.tick(start - 30 * 60e3)!.pulses.map((p) => p.why))];
+    expect(why).toEqual([`going to Home v Away at ${ground!.name}, 7:30 pm, from the ground's capacity`]);
+  });
+});

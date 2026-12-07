@@ -117,10 +117,11 @@ export class PresentHour {
     const arrivals = this.watch.observe(now, fixes);
     for (const a of arrivals) try { this.arrive(a, T.kind, hour, now); } catch { this.watch.bad++; }
     // the pulses held, past their keeping dropped first, so that a fixture held from a week before stands in for none now
-    this.pulses = this.pulses.filter((h) => now - h.at <= KEEP && h.at - now <= 60 * 60e3);
+    const kept = (at: number) => now - at <= KEEP && at - now <= 60 * 60e3;
+    this.pulses = this.pulses.filter((h) => kept(h.at));
     for (const e of this.store.events.values()) {
       let gs: ReturnType<typeof groundPulses> = []; try { gs = groundPulses(this.tables.stations, [e], now, this.place.timeZone, (lat, lon) => [toX(lon), toZ(lat)]); } catch { continue; }
-      for (const g of gs) if (Number.isFinite(g.pulse.n) && Number.isFinite(g.pulse.t) && !this.pulses.some((h) => h.pulse.station === g.pulse.station && h.fixture === g.fixture && h.start === e.start)) this.pulses.push({ pulse: g.pulse, at: g.pulse.t * 1000, fixture: g.fixture, start: e.start });
+      for (const g of gs) if (Number.isFinite(g.pulse.n) && Number.isFinite(g.pulse.t) && kept(g.pulse.t * 1000) && !this.pulses.some((h) => h.pulse.station === g.pulse.station && h.fixture === g.fixture && h.start === e.start)) this.pulses.push({ pulse: g.pulse, at: g.pulse.t * 1000, fixture: g.fixture, start: e.start });
     }
     if (this.watch.bad && now - this.toldBad >= 3600e3) { this.toldBad = now; console.warn(`movement: ${this.watch.bad} vehicle${this.watch.bad > 1 ? 's' : ''} left out in the last hour, what the feed gave of them unreadable`); this.watch.bad = 0; }
     this.vehicles = this.vehicles.filter((v) => now - v.t <= VEHICLE_KEEP);
@@ -128,7 +129,7 @@ export class PresentHour {
     // the newest few at each station, oldest first: the page draws the last pulse it reads on each of a station's streams
     const drawn = this.tables.drawn, each = new Map<string, Held[]>();
     for (const h of this.pulses) if (!drawn || drawn.has(h.pulse.station)) (each.get(h.pulse.station) ?? each.set(h.pulse.station, []).get(h.pulse.station)!).push(h);
-    const pulses = [...each.values()].flatMap((l) => l.sort((a, b) => a.at - b.at).slice(-PER_STATION)).sort((a, b) => a.at - b.at).slice(-MOST).map((h) => h.pulse);
+    const sent = [...each.values()].flatMap((l) => l.sort((a, b) => a.at - b.at).slice(-PER_STATION)).sort((a, b) => a.at - b.at).slice(-MOST), pulses = sent.map((h) => h.pulse);
 
     // the field: counters (quality.ts forField) and vehicles' fullness
     // A counter whose hour counted fell on a public holiday stays out: its usual is the working day's (the counts table keeps
@@ -163,7 +164,7 @@ export class PresentHour {
     const problems = validateReading(reading).join('; ');
     if (problems) { if (problems !== this.problems) console.error(`movement: the reading breaks the contract and is not sent: ${problems}`); this.problems = problems; return null; }
     this.store.setEnv({ key: 'movement', value: reading, t: now, source: 'movement', basis: 'estimated' }); this.served = reading;
-    this.sentences(reading, T, counters, down, now, weather && w ? { source: w.source, walk: part.walk } : undefined);
+    this.sentences(reading, T, counters, down, sent, now, weather && w ? { source: w.source, walk: part.walk } : undefined);
     // stop names the feeds gave that stations.json does not carry: said once an hour in the server's log, for S to add
     if (now - this.toldAt >= 3600e3) { this.toldAt = now; if (this.watch.unmatched.size) { console.log(`movement: stop names no station carries in the last hour: ${[...this.watch.unmatched].sort((a, b) => b[1] - a[1]).slice(0, 30).map(([k, n]) => `${k} (${n})`).join('; ')}`); this.watch.unmatched.clear(); } }
     if (now - this.keptAt > 5 * 60e3) { this.keptAt = now; try { this.db?.kvSet(KV.fullness, this.book.kept()); this.db?.kvSet(KV.rain, this.rain); } catch { /* history optional */ } }
@@ -221,7 +222,7 @@ export class PresentHour {
 
   /** The sentences the reading supports (Observations), each marked as what it is. The feed shows the mark ("Coincidence in
    *  the data", "Inferred"), so the words say what is so, once, and add no disclaimer (the site's words, docs/ACTIVE_TRAVEL_PLAN.md). */
-  private sentences(r: MovementReading, T: Today, counters: ReturnType<typeof forField>['counters'], down: FeedDown[], now: number, weather?: { source: string; walk: WeatherPart }) {
+  private sentences(r: MovementReading, T: Today, counters: ReturnType<typeof forField>['counters'], down: FeedDown[], sent: Held[], now: number, weather?: { source: string; walk: WeatherPart }) {
     const out: Observation[] = [], base = { t: now, lat: undefined, lon: undefined, expires: now + 90e3 };
     // counters against their usual: observed, and only where they are counted; the hour most of them counted, named, against
     // the mean of that hour on that day of the week (after midnight, the day before's), and only where the difference is
@@ -277,9 +278,10 @@ export class PresentHour {
         text: `${label}: in the last 20 minutes, ${k} of ${vs.length} ${KIND_PLURAL[v.kind] ?? 'services'} reported ${CATEGORY_WORDS[category] ?? category.toLowerCase()}; ${model}'s model has ${pct} at this hour on ${DAY_WORDS[T.kind]}.`,
         evidence: [], sources: [] });
     }
-    // a ground's crowd before a fixture: inferred, a simulation from its capacity
+    // a ground's crowd before a fixture: inferred, a simulation from its capacity, said while the reading sends its pulses (at
+    // the stations the map draws, among the newest at each; from BEFORE the start until KEEP after the pulses' time, pulses.ts)
     const grounds = new Map<string, { n: number; start?: number }>();
-    for (const h of this.pulses) if (h.fixture) { const g = grounds.get(h.fixture) ?? grounds.set(h.fixture, { n: 0, start: h.start }).get(h.fixture)!; g.n++; }
+    for (const h of sent) if (h.fixture) { const g = grounds.get(h.fixture) ?? grounds.set(h.fixture, { n: 0, start: h.start }).get(h.fixture)!; g.n++; }
     for (const [k, { n, start }] of grounds) out.push({ ...base, id: `movement:ground:${k.replace(/\W+/g, '-').slice(0, 60)}:${start === undefined ? '' : this.stamp(start)}`, kind: 'movement', certainty: 'inferred', weight: 0.3,
       text: `${k}: crowds simulated from the ground's capacity, arriving at ${n === 1 ? 'the station' : `${n} stations`} nearby.`, evidence: [], sources: [] });
     for (const o of out) { this.store.putObservation(o); if (this.written.get(o.id) !== o.text) { this.written.set(o.id, o.text); try { this.db?.writeObs(this.store.observations.get(o.id)!); } catch { /* history optional */ } } }

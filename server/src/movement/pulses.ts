@@ -12,7 +12,7 @@
  *  the crowd is in few words and once (Viveka's rules for the site's words, 8 December 2026, in docs/ACTIVE_TRAVEL_PLAN.md):
  *  "off the 8:42 am T1 train at Redfern Station, fuller than usual", "off the Frankston train at Flinders Street Station,
  *  about 8:14 am" (about: an arrival inferred from places a minute apart), "going to Collingwood v Carlton at the MCG,
- *  7:30 pm, simulated from its capacity". It states no number of people; `n` carries the estimate. */
+ *  7:30 pm, from the ground's capacity". It states no number of people; `n` carries the estimate. */
 import type { CityEvent } from '../../../shared/model.ts';
 import type { Pulse, Station, StationsFile } from '../../../shared/movement/shapes.ts';
 import type { Arrival } from './arrivals.ts';
@@ -69,7 +69,8 @@ export const BEFORE = 45 * 60e3;
 /** A ground's pulse, with the fixture it is for ("Collingwood v Carlton at the MCG, 7:30 pm"), for the feed's sentence. */
 export interface GroundPulse { pulse: Pulse; fixture: string }
 
-/** Pulses for fixtures at grounds that start within `BEFORE` of now: one at each station serving the ground, sharing its
+/** Pulses for fixtures at grounds that start within `BEFORE` of now, timed halfway to the start and given while the reading
+ *  keeps them (until `KEEP` after that time, about 18 minutes before the start): one at each station serving the ground, sharing its
  *  capacity. A fixture is at the ground its place names, else the nearest within `GROUND_REACH`, among all the grounds; one
  *  with no capacity has no crowd, and lends it to no neighbour (Allianz Stadium is 300 m from the Sydney Cricket Ground). */
 export function groundPulses(file: StationsFile & { venues?: Ground[] }, events: Iterable<CityEvent>, now: number, timeZone: string, toXZ: (lat: number, lon: number) => [number, number]): GroundPulse[] {
@@ -78,11 +79,11 @@ export function groundPulses(file: StationsFile & { venues?: Ground[] }, events:
   const serving = new Map<string, Station[]>();
   for (const s of file.stations) for (const v of (s as StationMore).venues ?? []) (serving.get(v.id) ?? serving.set(v.id, []).get(v.id)!).push(s);
   for (const e of events) {
-    if (!FIXTURES.has(e.kind) || e.start === undefined || now < e.start - BEFORE || now > e.start + 15 * 60e3) continue;
+    if (!FIXTURES.has(e.kind) || e.start === undefined || now < e.start - BEFORE || now - (e.start - BEFORE / 2) > KEEP) continue;
     const g = groundOf(grounds, e, toXZ);
     const st = g && typeof g.capacity === 'number' && g.capacity > 0 && serving.get(g.id); if (!g || !st || !st.length) continue;
     const n = g.capacity! / st.length, fixture = `${e.title} at ${g.name}, ${clock(e.start, timeZone)}`;
-    for (const s of st) out.push({ fixture, pulse: { station: s.id, t: Math.round((e.start - BEFORE / 2) / 1000), n: Math.round(n), why: `going to ${fixture}, simulated from its capacity` } });
+    for (const s of st) out.push({ fixture, pulse: { station: s.id, t: Math.round((e.start - BEFORE / 2) / 1000), n: Math.round(n), why: `going to ${fixture}, from the ground's capacity` } });
   }
   return out;
 }

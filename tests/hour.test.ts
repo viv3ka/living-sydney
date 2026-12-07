@@ -397,7 +397,7 @@ describe.runIf(!!tables)(`a ground's crowd in ${CITY.name} (made up: a fixture, 
     const now = Date.UTC(2026, 11, 8, 8), ps = groundPulses(tables!.stations, [event(g!, now + 30 * 60e3)], now, CITY.timeZone, (lat, lon) => [toX(lon), toZ(lat)]);
     expect(ps.length).toBeGreaterThan(0);
     expect(ps.reduce((a, p) => a + p.pulse.n, 0)).toBeCloseTo(g!.capacity!, -1);
-    for (const { pulse: p, fixture } of ps) { expect(fixture).toMatch(/^A made-up match at .+, \d+:\d\d [ap]m$/); expect(p.why).toBe(`going to ${fixture}, simulated from its capacity`); }
+    for (const { pulse: p, fixture } of ps) { expect(fixture).toMatch(/^A made-up match at .+, \d+:\d\d [ap]m$/); expect(p.why).toBe(`going to ${fixture}, from the ground's capacity`); }
     expect(groundPulses(tables!.stations, [event(g!, now + 3 * 3600e3)], now, CITY.timeZone, (lat, lon) => [toX(lon), toZ(lat)])).toEqual([]);
     // through the present hour: the pulses, and a sentence marked inferred that says what the crowd is
     const { store, hour } = present(); store.events.set('e1', event(g!, now + 30 * 60e3));
