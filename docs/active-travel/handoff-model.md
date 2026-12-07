@@ -3,44 +3,435 @@
 Branch `claude/active-travel-m-model-9ebb9c`, cut from the plan branch at 7df8bfb and brought up to it at bebe8ad. Nothing
 is pushed, merged or deployed; no key and no `.env*` file was read; no server was started. The weeks were written into
 clones in this worktree, never into N's worktree or the main checkout: of N's first bakes (`web/public/<city>/city`,
-Melbourne d869a81180, Sydney cc98eb8ec4) and of N's second, the bakes N's note of 8 December names
-(`.geo/<city>/movement/bake2-city`, Melbourne 30281ba2ee, Sydney 7eae6431e1). The results are the second bakes'; the
-first bakes' are given beside them.
+Melbourne d869a81180, Sydney cc98eb8ec4), of N's second (`.geo/<city>/movement/bake2-city`, Melbourne 30281ba2ee, Sydney
+7eae6431e1) and of N's third (`.geo/<city>/movement/bake3-city`, Melbourne 9a69060edf, Sydney c2e598723d). The results
+are the third bakes', with every mend of this round (25f4a2d); the earlier bakes' are kept below for the record.
 
 ## In short
 
-The model is built and has run on both cities, on N's first bakes and on N's second. The weeks are written into clones of
-the bakes and proved, and `validate.ts` passes both `movement.json` files and `parameters.json`. Against the plan's test,
-Sydney's walking comes near the literature: 51% of the sites the fit was not shown are within a factor of two, 71% within
-three. Melbourne's walking falls well short of it (29% and 47%), and riding in both cities is between the two. The
-busiest links are the streets and paths a resident would name. The Harbour Bridge's cycleway comes within ×1.09 and its
-walkway within ×1.48. Each council's walks held to the survey come within 20% of its total; the whole model's walks, with
-the walks the fit adds, do not. Nothing was tuned after the test: the findings below are the model's.
+The model has run on both cities on N's third bakes. The weeks are written into clones of the bakes and proved, and
+`validate.ts` passes both `movement.json` files and `parameters.json`. Against the plan's test, Sydney's walking comes
+near the literature: 60% of the sites the fit was not shown are within a factor of two, 80% within three, where a flat
+guess puts 36% within two. Melbourne's walking falls well short of it (28% and 48%), and below the flat guess; riding is
+50% within two in Sydney and 28% in Melbourne. A visitor near a counter sees the week corrected by it: with each site's
+own count withheld, 55% of Melbourne's walking sites and 76% of Sydney's come within ×2. The Harbour Bridge's cycleway
+comes within ×1.41 and its walkway within ×1.82. Each council's walks held to the survey come within 20% of its total;
+the whole model's walks, with the walks the fit adds, do not. Nothing was tuned after the test.
 
 | The plan asks | Melbourne | Sydney |
 |---|---|---|
-| Both cities have a typical week | yes: 3,528,032 walking links in 48 classes, 947,251 riding links in 24 | yes: 2,027,162 walking links, 617,487 riding |
-| The ten busiest walking and riding links are places a resident would name | yes (below) | yes (below) |
-| Each council's walking trips within 20% of its survey total | the components held to the survey: 31 of 31 (×0.95 to ×1.12). With the walks the fit adds (lunch, between shops, the places visitors go) at their origins: none (×1.48 to ×4.00) | held: 33 of 33 (×0.94 to ×1.06); with the fitted walks: none (×1.30 to ×6.74) |
-| The Harbour Bridge within ×2 | | cycleway 1,600 an average day against the State's 1,464 (×1.09); walkway 5,284 against 3,562 (×1.48) |
+| Both cities have a typical week | yes: 3,523,637 walking links in 48 classes, 1,533,141 riding links in 24 | yes: 2,020,874 walking links, 977,090 riding |
+| The ten busiest walking and riding links are places a resident would name | yes (the third bake's tables) | yes |
+| Each council's walking trips within 20% of its survey total | the components held to the survey: 31 of 31 (×0.95 to ×1.12). With the walks the fit adds (lunch, between shops, the places visitors go) at their origins: 1 (×1.18 to ×3.06) | held: 33 of 33 (×0.94 to ×1.06); with the fitted walks: none (×1.35 to ×7.34) |
+| The Harbour Bridge within ×2 | | cycleway 2,067 an average day against the State's 1,464 (×1.41); walkway 6,478 against 3,562 (×1.82) |
 | The table of the test in `movement.json` and here | `fit`, and below | the same |
-| Where the model is worst, on a map | `docs/active-travel/model-maps/`, below | the same |
+| Where the model is worst, on a map | `docs/active-travel/model-maps/` (the second bakes'), below | the same |
 | Only `w`, `r`, `meta.json`'s `v` and `movement` change | yes, by `write.prove` and again by an independent check | yes |
 
 The councils' check is met for what the survey holds and not for the whole. The walks the fit adds are short (β 2 a km,
 800 m reach, as Sevtsuk's), so the city's kilometres stay at the survey's while their trips run over it: the survey holds
-the kilometres, not the count of trips. By council the kilometres come within 20% of the survey's in 26 of Melbourne's 31
-(Bayside ×0.74 to the City of Melbourne ×2.97) and 24 of Sydney's 33 (Inner West ×0.68 to Hawkesbury ×2.29). A council's
-kilometres here are those on its links and the survey's are its residents', so a centre that people come into stands
-above. Riding by council: Melbourne 8 of 31 (Cardinia ×0.37 to Darebin ×2.67), Sydney 25 of 33 (Wollondilly ×0.58 to
-the City of Sydney ×1.47).
+the kilometres, not the count of trips. By council the kilometres, after the correction toward the counts, come within
+20% of the survey's in 22 of Melbourne's 31 (Glen Eira ×0.73 to the City of Melbourne ×3.87) and 19 of Sydney's 33
+(Wollondilly ×0.59 to the City of Sydney ×2.57). A council's kilometres here are those on its links and the survey's are
+its residents', so a centre that people come into stands above. Riding by council: Melbourne 8 of 31 (Cardinia ×0.36 to
+the City of Melbourne ×3.00), Sydney 26 of 33 (Wollondilly ×0.55 to the City of Sydney ×2.10).
+
+## N's third bake (8 December 2026)
+
+The model at 25f4a2d (every mend of this round) on N's third bakes, cloned with `cp -cR` from N's worktree
+(`web/public/<city>/city`) into `.geo/<city>/movement/bake3-city`: Melbourne 9a69060edf, Sydney c2e598723d. Melbourne
+was run first, then Sydney, each `--stage all --parameters`. The weeks are written into the clones: Melbourne's city is
+now `v` 0a9fcdb1c2 (network 3e57552e56), Sydney's 1349bbd43d (network bff7efaae5). Every figure is in
+`.geo/<city>/movement/model/report-<network>.json`.
+
+- **Riders walking their bicycles** are the bake's bit 7, link for link: 586,176 links in Melbourne and 360,118 in
+  Sydney (`pushGaps.by` is `bake`), so the model's own rule did not run. A push is priced at four times a ride.
+- **Every counter was matched again** on the new link ids. Sites matched: Melbourne walking 227, riding 186 (169 on the
+  second bake: count lines on crossings the bake opens to riders now find a riding link); Sydney walking 133, riding 182.
+- **Proved twice.** `write.prove` passed in both cities. An independent check against an untouched second clone
+  (`bake3-pristine`) found only `w` and `r` changed in the `p` tiles (every tile's head and other sections equal),
+  `meta.json` changed only in `v` and `movement`, `movement.json` and its `.gz` added, and no other file changed.
+  `validate.ts` passes both `movement.json` files and `parameters.json`.
+- **The Harbour Bridge's cycleway** is joined at both ends now (N: the north end is a ramp).
+
+| Left out with their neighbours, within ×2 (×3) | Second bake, every mend | Third bake | Flat guess, third bake |
+|---|---|---|---|
+| Melbourne walking, 187 sites | 47 (74) | 48 (82) | 63 (91) |
+| Melbourne riding | 23 of 66 (34) | 19 of 79 (33) | 26 (45) |
+| Sydney walking, 123 | 72 (99) | 75 (100) | 47 (65) |
+| Sydney riding, 110 | 63 (80) | 64 (79) | 60 (86) |
+
+Ranks on the third bake: Melbourne walking 0.70, riding 0.68; Sydney walking 0.85, riding 0.75. Medians, model over
+count: 0.32, 0.21, 0.64, 0.63.
+
+**What a visitor is shown at a counted site**, its own count withheld (the week corrected by every other count, a
+weekday over the hours the site counted; "the model alone" is the fitted model before the correction):
+
+| Within ×2 | Model alone | Corrected week |
+|---|---|---|
+| Melbourne walking, 208 sites | 66 (median 0.38) | 115 (0.69) |
+| Melbourne riding, 139 | 43 (0.40) | 57 (0.53) |
+| Sydney walking, 122 | 77 (0.66) | 93 (0.97) |
+| Sydney riding, 109 | 64 (0.63) | 70 (0.72) |
+
+By the distance to the nearest other count that corrects the week (sites: model alone → corrected):
+
+| Nearest other count | Melbourne walking | Melbourne riding | Sydney walking | Sydney riding |
+|---|---|---|---|---|
+| under 100 m | 160: 52 → 89 | 49: 12 → 22 | 32: 19 → 25 | 13: 5 → 7 |
+| 100 to 250 m | 41: 12 → 22 | 21: 5 → 5 | 51: 33 → 40 | 33: 21 → 23 |
+| 250 to 500 m | 6: 2 → 4 | 30: 5 → 8 | 35: 24 → 27 | 52: 29 → 31 |
+| 500 to 1,000 m | | 19: 9 → 10 | 4: 1 → 1 | 11: 9 → 9 |
+| 1,000 m and over | 1: 0 → 0 | 20: 12 → 12 | | |
+
+On the first round this was 61 to 102 of 209 for Melbourne's walking; it is 66 to 115 of 208 now.
+
+**The Harbour Bridge**: the walkway 6,719 a weekday, 6,478 an average day, against the State's 3,562 (×1.82); the
+cycleway 2,375 a weekday, 2,067 an average day, against the State's 1,464 (×1.41). Both within ×2. The City's survey
+at the walkway counts about 6,200 a day, which is itself 1.7 times the State's figure.
+
+**The councils.** Walking trips by residents, the components held to the survey: Melbourne 31 of 31 within 20% (×0.95
+to ×1.12), Sydney 33 of 33 (×0.94 to ×1.06). Weekday kilometres after the correction toward the counts: walking
+Melbourne ×1.17, Sydney ×1.11 the survey's; riding ×1.02 and ×1.02.
+
+**Melbourne's walking without counts is below the flat guess.** Left out with their neighbours, 48 of 187 sites come
+within ×2, against the flat guess's 63, at a median of 0.32 the count. The model as laid before the fit, every component
+at scale one, does better than the fitted model: 71 within ×2, a median of 0.48. So the fit itself pulls the level
+down. What I think the cause is (not tested, and nothing was tuned toward it):
+
+- The fit is a least squares on the counts in people, so the largest misses rule it. The walks to and from trains are
+  57% of the model at the left-out sites at scale one, and at a few sites by the stations they over-state the count many
+  times: the Flinders Lane crossing at Degraves Street counts 6,111 over its hours where the walks to trains at scale one
+  are 39,840; State Library's lift entrance on Swanston Street counts 630 against 11,491.
+- The fit answers by taking the walks to trains down to between a tenth and a quarter (0.10 to 0.28 by band), the
+  walks to trams to almost none, and making up the centre with the components that lie where the busy counters stand
+  (the visitors' walks at a thousand to two thousand times their laid level, lunch at up to twice). Every site whose
+  walkers are mostly train passengers, away from those few, is then left at a fraction.
+- Sydney's fit keeps its trains at 0.27 to 0.42 of their laid level by day and its sites at 0.64 of their counts, with
+  75 of 123 within ×2 against the flat guess's 47. Sydney's counts are surveys along streets; Melbourne's are counters at the
+  centre's busiest corners and count lines at crossings, beside the stations.
+
+A fit that weighs each site's miss by its count would not let a few stations' crossings set the trains' scale. The
+report's log form is such a fit: it puts 99 of 187 within ×2, and lays 16 times the survey's kilometres, so the model
+keeps the sum form, which holds them. How to weigh the misses is the fit's choice, for the orchestrator.
+
+**Riders on Melbourne's crossings.** The City of Melbourne counts riders on crossings: 21 count lines in the fit
+(Swanston Street's south crossing 1,047 on a weekday) and two in the Kings Domain block. On the second bake 6 of them
+were in the fit, set against the carriageway beside them (a median of 2.69 the count), and the rest found no riding
+link within reach. On the third the bake opens the crossings to riders on foot (bit 7), the lines find them, and the
+model lays almost no one there: a push costs four times a ride, and a rider going on along the street stays on the
+carriageway. All 23 are at a model of nought or one rider, and 18 carry their counts on their links in the model's
+place. They take Melbourne's riding from 23 of 66 within ×2 to 19 of 79, and its median from 0.47 to 0.21; the
+other 58 sites are at 19 within ×2 and a median of 0.43 (60 sites: 23 and 0.46 on the second bake). Whether a count of
+riders on a crossing is a rider pushing, a rider riding across where the law allows it, or one leaving a separated lane,
+the count does not say; how the push is priced is the orchestrator's, and nothing was tuned.
+
+**Sites where the model lays nothing, their links carrying their counts.** Melbourne walking 6 (among them Southern
+Cross Bridge's path, matched to a crossing 23 m off since the first round, and the Myki barriers at Flinders Street's
+underpass, now on a path the compass names); Melbourne riding 20 (the crossings above, and two more); Sydney walking 2
+(St James Road's north side, now on its footpath, where the model lays nobody, and Craigend Road); Sydney riding 2.
+
+### The third bake's tables
+
+#### Melbourne (network 3e57552e56, city 9a69060edf)
+
+Riders walk their bicycles on 586,176 links, those the bake marks.
+
+**Walking.** Kept: the sum form. Sites matched 227, in the fit 187, held out 36, thin 13.
+
+| Sites the fit was not shown | Sites | Within ×2 | Baseline within ×2 | Within ×3 | Baseline within ×3 | Rank | Median model/count |
+|---|---|---|---|---|---|---|---|
+| left out with their neighbours | 187 | 48 of 187 (26%) | 63 of 187 (34%) | 82 of 187 (44%) | 91 of 187 (49%) | 0.70 | 0.32 |
+| a block of the City of Melbourne's count lines (Kings Domain and St Kilda Road), chosen before fitting | 22 | 12 of 22 (55%) | 0 of 22 (0%) | 18 of 22 (82%) | 5 of 22 (23%) | 0.38 | 0.61 |
+| far from a centre: Casey, never shown to the fit | 5 | 0 of 5 (0%) | 1 of 5 (20%) | 2 of 5 (40%) | 1 of 5 (20%) | 0.20 | 0.18 |
+| every site the fit was not shown | 214 | 60 of 214 (28%) | 64 of 214 (30%) | 102 of 214 (48%) | 97 of 214 (45%) | 0.72 | 0.36 |
+
+| Left out, by the model's people an average weekday | Sites | Within ×2 | Within ×3 | Over-stated |
+|---|---|---|---|---|
+| under 300 | 27 | 2 | 4 | 3 |
+| 300 to 1,000 | 41 | 12 | 19 | 12 |
+| 1,000 to 3,000 | 67 | 19 | 33 | 11 |
+| 3,000 to 10,000 | 47 | 15 | 25 | 9 |
+| 10,000 to 30,000 | 1 | 0 | 1 | 0 |
+
+| Form | Left out within ×2 | Held out within ×2 | All within ×2 | Median | Weekday km against the survey |
+|---|---|---|---|---|---|
+| sum | 48 of 187 (26%) | 12 of 27 (44%) | 60 of 214 (28%) | 0.36 | ×1.00 |
+| log | 99 of 187 (53%) | 18 of 27 (67%) | 117 of 214 (55%) | 0.82 | ×16.34 |
+
+Scales (sum form), by band: `walk.rail` night 0.102, am 0.108, mid 0.245, pm 0.208, eve 0.189, saturday 0.282, sunday 0.252; `walk.tram` night 0, am 0.076, mid 0, pm 0, eve 0, saturday 0, sunday 0; `walk.bus` night 0, am 0, mid 0, pm 0, eve 0, saturday 0, sunday 0; `walk.lunch` night 0, am 1.89, mid 0.487, pm 0.0202, eve 0, saturday 0, sunday 0; `walk.amenity` night 0, am 0, mid 0, pm 0, eve 0, saturday 11.1, sunday 18.8; `walk.visitors` night 2.45e+03, am 1.74e+03, mid 1.01e+03, pm 1.62e+03, eve 1.01e+03, saturday 1.31e+03, sunday 1.1e+03
+
+Kilometres on an average weekday: survey 2,541,178, model 2,982,735 (×1.17; before the correction toward the counts ×1.00). By council, within 20%: 22 of 31; lowest Glen Eira ×0.73, highest Melbourne ×3.87.
+
+The week: 3,523,637 links, 48 classes, observed 214, tied 75,385. Sites where the model laid nothing, their links carrying their count: Flinders Underpass - Myki Barriers (24,591); Southern Cross Bridge, path (43,674); Edge, Marina, path, Left (2,837); Edge, Marina, path, Right (2,327); St Kilda Rd, crossing (420); Berwick Village, West End of Blackburne Square: West End of Blackburne Square (2,187).
+
+What a visitor is shown at a counted site, its own count withheld (a weekday over its counted hours): the model alone 66 of 208 (32%) within ×2, median 0.38; the week corrected by the other counts 115 of 208 (55%), median 0.69.
+
+| Walking: the nearest other count | Sites | Model alone within ×2 | Corrected week within ×2 |
+|---|---|---|---|
+| 0 to 100 m | 160 | 52 | 89 |
+| 100 to 250 m | 41 | 12 | 22 |
+| 250 to 500 m | 6 | 2 | 4 |
+| 1,000 m and over | 1 | 0 | 0 |
+
+| Walking: the ten busiest links | People an average weekday | Kind | Nearest named place |
+|---|---|---|---|
+| 1 | 36,178 | footpath | Town Hall (West) (11 m) |
+| 2 | 34,430 | footpath | Flinders La-Swanston St (West) (19 m) |
+| 3 | 29,678 | footpath | QV2 Apartments, 300 Swanston Street (2 m) |
+| 4 | 25,581 | footpath | Spencer St-Collins St (North) (22 m) |
+| 5 | 24,346 | path | Princes Bridge (7 m) |
+| 6 | 24,346 | footpath | Building 80 RMIT (2 m) |
+| 7 | 23,169 | footpath | 368 Elizabeth Street (7 m) |
+| 8 | 22,050 | footpath | 124 Elizabeth Street (73 m) |
+| 9 | 22,050 | path | Bourke Street Mall (North) (14 m) |
+| 10 | 19,971 | footpath | Melbourne Central-Elizabeth St (East) (14 m) |
+
+| Walking: worst sites the fit was not shown | Set | Count a weekday | Model | Model/count | Links |
+|---|---|---|---|---|---|
+| COM Pole 2837 - Boyd Park | left out | 2,112 | 0 | 0.00 | footpath |
+| Flinders Underpass - Myki Barriers | left out | 10,734 | 0 | 0.00 | path |
+| Southern Cross Bridge, path | left out | 17,033 | 0 | 0.00 | crossing |
+| Arden Station, path, steps | left out | 1,080 | 0 | 0.00 | path |
+| Edge, Marina, path, Left | left out | 1,000 | 0 | 0.00 | path |
+| Edge, Marina, path, Right | left out | 813 | 0 | 0.00 | path |
+| St Kilda Rd, crossing | a block of the City of Melbourne's count lines (Kings Domain and St Kilda Road), chosen before fitting | 93 | 0 | 0.00 | crossing |
+| Berwick Village, West End of Blackburne Square: West End of Blackburne Square | far from a centre: Casey, never shown to the fit | 627 | 0 | 0.00 | path |
+| Capital City Trail, path | left out | 394 | 1 | 0.00 | path |
+| Arden Station, entrance, south | left out | 1,105 | 4 | 0.00 | path, path |
+| Arden Station, path, split1 | left out | 1,073 | 4 | 0.00 | path, path |
+| Boathouse Dr, path | left out | 997 | 5 | 0.01 | path |
+| Royal Park, East | left out | 277 | 3 | 0.01 | path |
+| Arden Station, entrance, north | left out | 320 | 4 | 0.01 | path |
+| Narre Warren Village, Rebound Ct South Side: People moving from Rebound Ct toward Webb street | far from a centre: Casey, never shown to the fit | 769 | 11 | 0.01 | footpath |
+
+**Riding.** Kept: the sum form. Sites matched 186, in the fit 79, held out 81, thin 27.
+
+| Sites the fit was not shown | Sites | Within ×2 | Baseline within ×2 | Within ×3 | Baseline within ×3 | Rank | Median model/count |
+|---|---|---|---|---|---|---|---|
+| left out with their neighbours | 79 | 19 of 79 (24%) | 26 of 79 (33%) | 33 of 79 (42%) | 45 of 79 (57%) | 0.68 | 0.21 |
+| Super Tuesday 2017: a check, never shown to the fit | 46 | 6 of 46 (13%) | 28 of 46 (61%) | 13 of 46 (28%) | 41 of 46 (89%) | 0.62 | 0.23 |
+| a block of the City of Melbourne's count lines (Kings Domain and St Kilda Road), chosen before fitting | 5 | 0 of 5 (0%) | 1 of 5 (20%) | 1 of 5 (20%) | 2 of 5 (40%) | 0.62 | 2.39 |
+| far from a centre: the State's counters more than 4 km out, never shown to the fit | 29 | 19 of 29 (66%) | 14 of 29 (48%) | 22 of 29 (76%) | 18 of 29 (62%) | 0.64 | 1.13 |
+| every site the fit was not shown | 159 | 44 of 159 (28%) | 69 of 159 (43%) | 69 of 159 (43%) | 106 of 159 (67%) | 0.55 | 0.32 |
+
+Matched to no link: 23 sites: William St, Crossing (nearest 55 m); La Trobe St, East, Crossing (nearest 42 m); La Trobe St, West, Crossing (nearest 69 m); Southern Cross Bridge, path (nearest 90 m); Powlett Park, gym West (nearest 51 m); Powlett Park, gym North (nearest 49 m); Powlett Park, gym East (nearest 43 m); Swanston St, road, crossing (nearest 74 m); St Kilda Rd, crossing (nearest 42 m); Countline 1 (nearest 113 m); Flinders Ln, crossing (nearest 90 m); Koonung Trail 44 m Ne Of Clifton St (nearest 56 m); Powlett Park, 2 count lines (path, path) (nearest 49 m); Docklands, path (nearest 50 m); Arts Centre, path (nearest 149 m); Man With The Donkey, 4 count lines (path, path, path, path) (nearest 70 m); Garden Courtyard, 3 count lines (path, path, path) (nearest 82 m); Legacy Garden Of Aprecciation, 4 count lines (path, path, path, path) (nearest 23 m); Shrine Of Remembrance, 4 count lines (path, path, path, path) (nearest 114 m); Shrine Of Remembrance, path, southwest (nearest 120 m); Shrine Of Remembrance, 2 count lines (path, path) (nearest 116 m); Shrine Of Remembrance, 2 count lines (path, path) (nearest 144 m); St Kilda Rd, cycle (nearest 17 m).
+
+| Left out, by the model's people an average weekday | Sites | Within ×2 | Within ×3 | Over-stated |
+|---|---|---|---|---|
+| under 300 | 29 | 1 | 7 | 1 |
+| 300 to 1,000 | 20 | 9 | 15 | 4 |
+| 1,000 to 3,000 | 13 | 9 | 11 | 4 |
+
+| Form | Left out within ×2 | Held out within ×2 | All within ×2 | Median | Weekday km against the survey |
+|---|---|---|---|---|---|
+| sum | 19 of 79 (24%) | 25 of 80 (31%) | 44 of 159 (28%) | 0.32 | ×1.00 |
+| log | 39 of 79 (49%) | 34 of 80 (42%) | 73 of 159 (46%) | 0.70 | ×4.96 |
+
+Scales (sum form), by band: `ride.work` night 0.177, am 0.0221, mid 0, pm 0.033, eve 0.386, saturday 0, sunday 0; `ride.errands` night 0, am 0, mid 0, pm 0, eve 0, saturday 0, sunday 0; `ride.recreation` night 1.19, am 4.28, mid 2.24, pm 2.06, eve 1.4, saturday 2.07, sunday 2.07
+
+Kilometres on an average weekday: survey 852,301, model 870,490 (×1.02; before the correction toward the counts ×1.00). By council, within 20%: 8 of 31; lowest Cardinia ×0.36, highest Melbourne ×3.00.
+
+The week: 1,533,141 links, 24 classes, observed 108, tied 55,151. Sites where the model laid nothing, their links carrying their count: Swanston, crossing (926); Albert St, corssing, west (262); Claredon St, crossing, north (597); Albert St, corssing, west (107); Swanston St, crossing, top (433); La Trobe St, crossing (266); Exhibition St, crossing (618); Swanston St, crossing, south (2,473); Franklin St, crossing, west (583); Abbotsford St, crossing, east (221); Abbotsford St, crossing, north (154); Domain Rd, crossing (507); St Kilda Rd, crossing (38); Swanston St, crossing (148); Victoria St, crossing (591); Elizabeth St, crossing (790); Arden St, crossing (26); Leveson St, crossing (23); Moreland Street, Footscray 6 m From Napier Street (334); Edge, 2 count lines (path, path) (195).
+
+What a visitor is shown at a counted site, its own count withheld (a weekday over its counted hours): the model alone 43 of 139 (31%) within ×2, median 0.40; the week corrected by the other counts 57 of 139 (41%), median 0.53.
+
+| Riding: the nearest other count | Sites | Model alone within ×2 | Corrected week within ×2 |
+|---|---|---|---|
+| 0 to 100 m | 49 | 12 | 22 |
+| 100 to 250 m | 21 | 5 | 5 |
+| 250 to 500 m | 30 | 5 | 8 |
+| 500 to 1,000 m | 19 | 9 | 10 |
+| 1,000 m and over | 20 | 12 | 12 |
+
+| Riding: the ten busiest links | People an average weekday | Kind | Nearest named place |
+|---|---|---|---|
+| 1 | 5,512 | cycleway | La Trobe [E], Capital City Trail/Harbour Esp [S], Capital City Trail/Harbour Esp [N] (16 m) |
+| 2 | 4,992 | shared | Capital City Trail, 3 count lines (path, road, cycle lane) (130 m) |
+| 3 | 3,709 | shared | Moonee Pondscreek, 3 count lines (path, path, path) (25 m) |
+| 4 | 3,709 | shared | ICR Trail, 4 count lines (path, path, path, path) (16 m) |
+| 5 | 3,042 | crossing | near Dudley St/Footscray Rd (55 m) |
+| 6 | 2,895 | shared | near Lygon St/Brunswick Rd (145 m) |
+| 7 | 2,755 | shared | ICR Trail, 4 count lines (path, path, path, path) (174 m) |
+| 8 | 2,755 | shared | Capital City Trail Footscray Rd Se Of Exit Ramp From City Link (137 m) |
+| 9 | 2,622 | shared | near Gadd St/St Georges Rd (stop 31) (24 m) |
+| 10 | 2,622 | shared | near Park St/Rathdowne St (49 m) |
+
+| Riding: worst sites the fit was not shown | Set | Count a weekday | Model | Model/count | Links |
+|---|---|---|---|---|---|
+| Swanston, crossing | left out | 353 | 0 | 0.00 | crossing |
+| Albert St, corssing, west | left out | 126 | 0 | 0.00 | crossing |
+| Claredon St, crossing, north | left out | 309 | 0 | 0.00 | crossing |
+| Albert St, corssing, west | left out | 51 | 0 | 0.00 | crossing |
+| Swanston St, crossing, top | left out | 190 | 0 | 0.00 | crossing |
+| La Trobe St, crossing | left out | 87 | 0 | 0.00 | crossing |
+| Exhibition St, crossing | left out | 304 | 0 | 0.00 | crossing |
+| Swanston St, crossing, south | left out | 1,047 | 0 | 0.00 | crossing |
+| Franklin St, crossing, west | left out | 197 | 0 | 0.00 | crossing |
+| Abbotsford St, crossing, east | left out | 96 | 0 | 0.00 | crossing |
+| Abbotsford St, crossing, north | left out | 75 | 0 | 0.00 | crossing |
+| Domain Rd, crossing | a block of the City of Melbourne's count lines (Kings Domain and St Kilda Road), chosen before fitting | 168 | 0 | 0.00 | crossing |
+| St Kilda Rd, crossing | a block of the City of Melbourne's count lines (Kings Domain and St Kilda Road), chosen before fitting | 10 | 0 | 0.00 | crossing |
+| Swanston St, crossing | left out | 72 | 0 | 0.00 | crossing |
+| Victoria St, crossing | left out | 189 | 0 | 0.00 | crossing |
+
+Walking trips by residents, the components held to the survey against the survey's total: 31 of 31 councils within 20% (lowest 0.95, highest 1.12). With the fitted walks between shops, to lunch and between the places visitors go, at their origins: lowest ×1.18, highest ×3.06.
+
+#### Sydney (network bff7efaae5, city c2e598723d)
+
+Riders walk their bicycles on 360,118 links, those the bake marks.
+
+**Walking.** Kept: the sum form. Sites matched 133, in the fit 123, held out 10, thin 0. Bands borrowed from Melbourne: night.
+
+| Sites the fit was not shown | Sites | Within ×2 | Baseline within ×2 | Within ×3 | Baseline within ×3 | Rank | Median model/count |
+|---|---|---|---|---|---|---|---|
+| left out with their neighbours | 123 | 75 of 123 (61%) | 47 of 123 (38%) | 100 of 123 (81%) | 65 of 123 (53%) | 0.85 | 0.64 |
+| far from a centre: the State's old cycle counters, never shown to the fit | 9 | 5 of 9 (56%) | 0 of 9 (0%) | 6 of 9 (67%) | 0 of 9 (0%) | 0.41 | 1.79 |
+| one City of Sydney automatic counter, chosen before fitting | 1 | 0 of 1 (0%) | 1 of 1 (100%) | 0 of 1 (0%) | 1 of 1 (100%) |  | 0.16 |
+| every site the fit was not shown | 133 | 80 of 133 (60%) | 48 of 133 (36%) | 106 of 133 (80%) | 66 of 133 (50%) | 0.86 | 0.66 |
+
+| Left out, by the model's people an average weekday | Sites | Within ×2 | Within ×3 | Over-stated |
+|---|---|---|---|---|
+| under 300 | 1 | 0 | 0 | 0 |
+| 300 to 1,000 | 9 | 2 | 5 | 1 |
+| 1,000 to 3,000 | 38 | 23 | 30 | 10 |
+| 3,000 to 10,000 | 38 | 27 | 32 | 7 |
+| 10,000 to 30,000 | 22 | 12 | 20 | 7 |
+| over 30,000 | 13 | 11 | 13 | 4 |
+
+| Form | Left out within ×2 | Held out within ×2 | All within ×2 | Median | Weekday km against the survey |
+|---|---|---|---|---|---|
+| sum | 75 of 123 (61%) | 5 of 10 (50%) | 80 of 133 (60%) | 0.66 | ×1.00 |
+| log | 87 of 123 (71%) | 1 of 10 (10%) | 88 of 133 (66%) | 0.98 | ×15.92 |
+
+Carried over before Sydney's sites were let in (Melbourne's fit, fit-3e57552e56.json): sum form 55 of 133 (41%) within ×2, median 0.49; log form 78 of 133 (59%) within ×2, median 0.91.
+
+Scales (sum form), by band: `walk.rail` night 0.102, am 0.398, mid 0.273, pm 0.423, eve 0.155, saturday 0.0681, sunday 0; `walk.tram` night 0, am 0.789, mid 3.53, pm 3.41, eve 6.07, saturday 4.82, sunday 5.62; `walk.bus` night 0, am 0.364, mid 0, pm 0, eve 0, saturday 0, sunday 0; `walk.lunch` night 0, am 0, mid 0.425, pm 0, eve 0, saturday 0, sunday 0; `walk.amenity` night 0, am 125, mid 57.7, pm 30.4, eve 0, saturday 68.4, sunday 74.6; `walk.visitors` night 2.46e+03, am 525, mid 0, pm 0, eve 0, saturday 0, sunday 0
+
+Kilometres on an average weekday: survey 4,332,664, model 4,800,520 (×1.11; before the correction toward the counts ×1.00). By council, within 20%: 19 of 33; lowest Wollondilly ×0.59, highest Sydney ×2.57.
+
+The week: 2,020,874 links, 48 classes, observed 256, tied 74,779. Sites where the model laid nothing, their links carrying their count: St James Road, North side, between Hospital Road and Macquarie Street (14,565); Craigend Road, South side, between Nimrod Street and Surry Street (1,692).
+
+What a visitor is shown at a counted site, its own count withheld (a weekday over its counted hours): the model alone 77 of 122 (63%) within ×2, median 0.66; the week corrected by the other counts 93 of 122 (76%), median 0.97.
+
+| Walking: the nearest other count | Sites | Model alone within ×2 | Corrected week within ×2 |
+|---|---|---|---|
+| 0 to 100 m | 32 | 19 | 25 |
+| 100 to 250 m | 51 | 33 | 40 |
+| 250 to 500 m | 35 | 24 | 27 |
+| 500 to 1,000 m | 4 | 1 | 1 |
+
+| Walking: the ten busiest links | People an average weekday | Kind | Nearest named place |
+|---|---|---|---|
+| 1 | 72,357 | footpath | George Street, Intersection of George Street and Liverpool Street (15 m) |
+| 2 | 68,861 | path | Foveaux Street, Between Terry Street and Elizabeth Street (115 m) |
+| 3 | 53,760 | crossing | George Street, Between Goulburn Street and Liverpool Street (51 m) |
+| 4 | 51,164 | footpath | Park Street, Between George Street and Pitt Street (44 m) |
+| 5 | 51,164 | mall | Pitt Street Mall, Between King Street and Market Street (95 m) |
+| 6 | 48,692 | footpath | Market Street, Between York Street and George Street (52 m) |
+| 7 | 46,340 | path | near Pitt St at Barlow St, HAYMARKET (73 m) |
+| 8 | 44,101 | crossing | George Street, Between Park Street and Bathurst Street (69 m) |
+| 9 | 39,944 | path | George Street, Intersection of George Street and Wynyard Street (45 m) |
+| 10 | 39,944 | footpath | George Street, Intersection of George Street and Liverpool Street (147 m) |
+
+Harbour Bridge, walking: the model 6,719 a weekday, 6,478 an average day; the State 3,562 (walkway: "1.3 million pedestrians" a year (TfNSW page; research-sydney.md), over 365 days): ×1.82.
+
+| Walking: worst sites the fit was not shown | Set | Count a weekday | Model | Model/count | Links |
+|---|---|---|---|---|---|
+| St James Road, North side, between Hospital Road and Macquarie Street | left out | 6,045 | 0 | 0.00 | footpath |
+| Craigend Road, South side, between Nimrod Street and Surry Street | left out | 582 | 0 | 0.00 | footpath |
+| Rozelle Bay, Walking path at Jubilee Park | left out | 3,354 | 0 | 0.00 | shared |
+| Falcon St Pedestrian Bridge , Cammeray | far from a centre: the State's old cycle counters, never shown to the fit | 18 | 685 | 38.03 | path |
+| Circular Quay, By Oz Jet Boating, Circular Quay East | left out | 36,212 | 1,388 | 0.04 | mall |
+| Hyde Park, Near corner of Park Street and Elizabeth Street | left out | 3,784 | 292 | 0.08 | shared |
+| M4 Cycleway Holroyd (Western approach @Fox Street) | far from a centre: the State's old cycle counters, never shown to the fit | 13 | 143 | 11.01 | shared |
+| Harbour Bridge, South end, pedestrian path | left out | 6,236 | 750 | 0.12 | path |
+| Ridge St Bridge, North Sydney | far from a centre: the State's old cycle counters, never shown to the fit | 242 | 1,989 | 8.22 | footpath |
+| Market Street, Between York Street and George Street | left out | 30,761 | 3,957 | 0.13 | footpath |
+| Victoria Street, Between Challis Avenue and Hughes Street | left out | 5,168 | 667 | 0.13 | footpath, footpath |
+| Glebe Foreshore Walk, East side, opposite Griffith Place | left out | 3,465 | 523 | 0.15 | shared |
+| Argyle Street, Between Harrington Street and George Street | left out | 14,438 | 2,273 | 0.16 | mall |
+| Elizabeth Street, Between Market Street and Park Street | one City of Sydney automatic counter, chosen before fitting | 9,298 | 1,485 | 0.16 | footpath |
+| Victoria Street, Between Orwell Street and Earl Place | left out | 8,712 | 1,393 | 0.16 | footpath, footpath |
+
+**Riding.** Kept: the sum form. Sites matched 182, in the fit 110, held out 72, thin 0. Bands borrowed from Melbourne: night, mid, eve, saturday, sunday.
+
+| Sites the fit was not shown | Sites | Within ×2 | Baseline within ×2 | Within ×3 | Baseline within ×3 | Rank | Median model/count |
+|---|---|---|---|---|---|---|---|
+| left out with their neighbours | 110 | 64 of 110 (58%) | 60 of 110 (55%) | 79 of 110 (72%) | 86 of 110 (78%) | 0.75 | 0.63 |
+| far from a centre: the State's old cycle counters, never shown to the fit | 34 | 8 of 34 (24%) | 12 of 34 (35%) | 17 of 34 (50%) | 20 of 34 (59%) | 0.53 | 2.53 |
+| every site the fit was not shown | 144 | 72 of 144 (50%) | 72 of 144 (50%) | 96 of 144 (67%) | 106 of 144 (74%) | 0.60 | 0.68 |
+
+Matched to no link: 7 sites: Ridge St Bridge, North Sydney (nearest 90 m); Western Sydney Parklands cycleway, near Darling Street, Abbotsbury (nearest 63 m); Parramatta Valley Cycleway, Elizabeth Street Bridge, Parramatta (nearest 50 m); Bike shed, Liverpool Station (Bigge St) (nearest 50 m); Bike shed, Seven Hills Station (Terminus Rd) (nearest 73 m); Bike shed, Sydenham Station, Northern Plaza (nearest 40 m); Bike shed, West Ryde Station (West Parade) (nearest 50 m).
+
+| Left out, by the model's people an average weekday | Sites | Within ×2 | Within ×3 | Over-stated |
+|---|---|---|---|---|
+| under 300 | 45 | 10 | 20 | 4 |
+| 300 to 1,000 | 39 | 31 | 36 | 10 |
+| 1,000 to 3,000 | 19 | 17 | 17 | 12 |
+| 3,000 to 10,000 | 6 | 6 | 6 | 4 |
+
+| Form | Left out within ×2 | Held out within ×2 | All within ×2 | Median | Weekday km against the survey |
+|---|---|---|---|---|---|
+| sum | 64 of 110 (58%) | 8 of 34 (24%) | 72 of 144 (50%) | 0.68 | ×1.00 |
+| log | 84 of 110 (76%) | 9 of 34 (26%) | 93 of 144 (65%) | 1.22 | ×5.01 |
+
+Carried over before Sydney's sites were let in (Melbourne's fit, fit-3e57552e56.json): sum form 31 of 180 (17%) within ×2, median 0.24; log form 92 of 180 (51%) within ×2, median 1.05.
+
+Scales (sum form), by band: `ride.work` night 0.3, am 0.23, mid 0, pm 0.529, eve 0.659, saturday 0, sunday 0; `ride.errands` night 0, am 1.52, mid 0, pm 3.83, eve 0, saturday 0, sunday 0; `ride.recreation` night 2.01, am 3.35, mid 3.64, pm 0, eve 2.39, saturday 3.36, sunday 3.36
+
+Kilometres on an average weekday: survey 946,540, model 963,342 (×1.02; before the correction toward the counts ×1.00). By council, within 20%: 26 of 33; lowest Wollondilly ×0.55, highest Sydney ×2.10.
+
+The week: 977,090 links, 24 classes, observed 722, tied 54,040. Sites where the model laid nothing, their links carrying their count: Intersection of George Street, Margaret Street and Curtin Place (205); Falcon St Pedestrian Bridge , Cammeray (11).
+
+What a visitor is shown at a counted site, its own count withheld (a weekday over its counted hours): the model alone 64 of 109 (59%) within ×2, median 0.63; the week corrected by the other counts 70 of 109 (64%), median 0.72.
+
+| Riding: the nearest other count | Sites | Model alone within ×2 | Corrected week within ×2 |
+|---|---|---|---|
+| 0 to 100 m | 13 | 5 | 7 |
+| 100 to 250 m | 33 | 21 | 23 |
+| 250 to 500 m | 52 | 29 | 31 |
+| 500 to 1,000 m | 11 | 9 | 9 |
+
+| Riding: the ten busiest links | People an average weekday | Kind | Nearest named place |
+|---|---|---|---|
+| 1 | 9,044 | cycleway | Intersection of Murray Street, Union Street, Pyrmont Bridge and Darling Drive (38 m) |
+| 2 | 5,512 | shared | Intersection of Anzac Parade, Cleveland Street and Lang Road (108 m) |
+| 3 | 4,303 | shared | Intersection of Oxford Street, Bourke Street and Flinders Street (19 m) |
+| 4 | 3,709 | cycleway | near Harris St after Pyrmont Bridge Rd, PYRMONT (169 m) |
+| 5 | 3,709 | shared | Intersection of Oxford Street, Bourke Street and Flinders Street (184 m) |
+| 6 | 3,530 | cycleway | Intersection of Oxford Street, Bourke Street and Flinders Street (176 m) |
+| 7 | 3,530 | cycleway | Intersection of Liverpool Street, College Street, Wentworth Avenue and Oxford Street (48 m) |
+| 8 | 3,530 | mall | near Murray St opp Pyrmont Bay Light Rail, SYDNEY (250 m) |
+| 9 | 3,359 | crossing | Intersection of Oxford Street, Moore Park Road, Carrington Drive, Parkes Drive and Lang Road (39 m) |
+| 10 | 3,359 | shared | near Oxford St at Riley St, DARLINGHURST (36 m) |
+
+Harbour Bridge, riding: the model 2,375 a weekday, 2,067 an average day; the State 1,464 (cycleway, average day of 2019 (TfNSW permanent counter; research-sydney.md)): ×1.41.
+
+| Riding: worst sites the fit was not shown | Set | Count a weekday | Model | Model/count | Links |
+|---|---|---|---|---|---|
+| Intersection of George Street, Margaret Street and Curtin Place | left out | 205 | 0 | 0.00 | street, street |
+| Falcon St Pedestrian Bridge , Cammeray | far from a centre: the State's old cycle counters, never shown to the fit | 11 | 0 | 0.00 | street |
+| Intersection of Missenden Road and King Street | left out | 215 | 1 | 0.01 | street, street, street |
+| Crestwood Reserve cycleway, near Merindah Road, Baulkham Hills | far from a centre: the State's old cycle counters, never shown to the fit | 2 | 168 | 84.02 | shared |
+| Intersection of Ultimo Road and Thomas Street | left out | 155 | 2 | 0.01 | street, street, street |
+| Captain Cook Bridge cycleway, near Taren Point Road, Taren Point | far from a centre: the State's old cycle counters, never shown to the fit | 144 | 4 | 0.03 | street, cycleway, shared |
+| Intersection of Riley Street and Devonshire Street | left out | 238 | 7 | 0.03 | shared, street, street |
+| Intersection of Parramatta Road and Mallett Street | left out | 158 | 6 | 0.04 | street, street, street |
+| Sydney Olympic Park to Parramatta cycleway, near Wigram Street, Harris Park | far from a centre: the State's old cycle counters, never shown to the fit | 28 | 643 | 22.95 | shared |
+| Intersection of Macquarie Street and Bent Street | left out | 399 | 19 | 0.05 | street, street, street |
+| Intersection of Hickson Road and Towns Place | left out | 276 | 13 | 0.05 | street, street, street |
+| Iron Cove Bridge cycleway, near King George Park, Rozelle | far from a centre: the State's old cycle counters, never shown to the fit | 487 | 27 | 0.06 | shared |
+| Intersection of Anzac Parade, Alison Road and Dacey Avenue | left out | 1,041 | 73 | 0.07 | street, street, street |
+| Intersection of Pyrmont Bridge Road and Harris Street | left out | 596 | 46 | 0.08 | street, street, street |
+| Intersection of Bay Street, William Henry Street, Wentworth Park entrance and Wentworth Park Road | left out | 169 | 15 | 0.09 | street, street, street |
+
+Walking trips by residents, the components held to the survey against the survey's total: 33 of 33 councils within 20% (lowest 0.94, highest 1.06). With the fitted walks between shops, to lunch and between the places visitors go, at their origins: lowest ×1.35, highest ×7.34.
 
 ## Results
 
-These tables are the first round's code (4dd0d10) on N's second bakes. The review's mends change them (Sydney's riding,
-for one, from 48 to 63 of 110 within ×2 with the junctions' arms), and the mend that sets a count against one piece of
-each line changes them most ("The mend: one piece of each line", below). N's third bake, run with every mend, replaces
-them.
+These tables are the first round's code (4dd0d10) on N's second bakes, kept for the record. The third bake's, run with
+every mend, are in the section above, and replace them.
 
 On N's second bakes: Melbourne network df09d54cbc (city 30281ba2ee, written ba0e060720), Sydney f7047bcaf9 (city
 7eae6431e1, written 6e5a7571cb). Every figure is in `.geo/<city>/movement/model/report-<network>.json`.
