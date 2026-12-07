@@ -88,8 +88,8 @@ All of it is in `server/src/movement/`, pure where it can be.
 - **`fullness.ts`: a line's usual fullness.**
   - It is a running mean of the categories, by line, kind of day and hour, as the rules keep their baselines: a step of
     1/(n+1), never under 2%. It is kept in the history's kv every five minutes.
-  - It is seeded from S's `fullness.lines`. A seed weighs the arrivals behind its cell where S's table gives `arrivals` (on
-    S's branch, not yet here), else nothing.
+  - It is seeded from S's `fullness.lines`. A seed weighs the arrivals behind its cell (`arrivals`, merged here on
+    8 December 2026; see the section of that date below), else nothing.
   - No vehicle is called fuller or emptier than usual where fewer than 40 arrivals lie behind the cell.
   - A line with no seed has no usual until its first report is four weeks old.
   - A category becomes people only where the provider defines it (Sydney's buses, M1, L2 to L4): the middle of its range,
@@ -119,8 +119,8 @@ All of it is in `server/src/movement/`, pure where it can be.
     by the local clock, unless `--hour` names one.
   - `reading_replay.ts`: the whole reading over a recording: arrivals by kind and by how they were seen, pulses and how many
     carry a fullness, the field, the sentences, the stop names no station carries, and the reading's size.
-  - Both take `--stations <file>` to read another stations.json, such as S's branch with `arrivals` behind each fullness
-    cell (`git show <branch>:shared/movement/sydney/stations.json > <file>`).
+  - Both take `--stations <file>` to read another stations.json in place of this branch's
+    (`git show <branch>:shared/movement/sydney/stations.json > <file>`).
   - `field_day.ts`: the counters' field on a recorded day of the City of Melbourne's counts.
   - `hour_fixtures.ts`: cuts the fixtures.
   - `holidays_json.py`: the holidays files.
@@ -184,8 +184,7 @@ entities the live adapter makes and ran each hour through `PresentHour`:
 - STOPPED_AT with a known and an unknown stop name.
 - A stopping, an express and a passing train.
 - Standing-room buses at Bondi Beach on route 333. Their pulse is about ×1.9 its usual, the field is from vehicles alone
-  with trust at most 0.4, and the "fuller than usual" sentence appears. S's `arrivals` are added in the test as S's branch
-  would add them.
+  with trust at most 0.4, and the "fuller than usual" sentence appears. The usual is S's table as merged, `arrivals` and all.
 - A stepped-down feed.
 - A fixture at a ground with a capacity, and one at a ground without.
 - A made-up year of weather for the yearly divisors.
@@ -206,7 +205,7 @@ counter feeds enabled, no key read:
 - I meant the run to last two and a half minutes. `timeout` ended `npx` but not its node child, so I stopped it by hand
   after about four.
 
-`npm run typecheck`, `npm test` (373 passed) and `CITY=melbourne npm test` (424 passed) are clean.
+`npm run typecheck`, `npm test` (385 passed) and `CITY=melbourne npm test` (434 passed) are clean.
 
 ## What was not verified
 
@@ -226,10 +225,12 @@ counter feeds enabled, no key read:
 1. **Sydney, an hour with the key.** Run the server on a spare port as usual.
    - Read the reading:
      `curl -s --compressed localhost:<port>/api/snapshot | jq '.env[] | select(.key=="movement") | .value | {day, school, sun, walk, ride, pulses: (.pulses|length)}'`.
-   - Check that Metro, light rail and ferry pulses say "stopped at".
+   - Check that Metro, light rail and ferries arrive by `status`: `reading_replay.ts` on a snapshots recording of the
+     hour prints arrivals by kind and how ("metro status …").
    - After the hour, take the log's "stop names no station carries" line to S.
-   - Check that buses with occupancy give pulses with `full`, and a `field.walk` whose `walk.why` says "from the fullness of
-     … alone". This needs S's `arrivals` merged, or 40 live reports in a line's hour.
+   - Check that buses with occupancy give pulses with `full`, and a `field.walk` whose `walk.why` says "field from the
+     fullness of … (a correlation)". A line and hour under 40 arrivals in S's table gives none until live reports bring
+     it to 40.
    - `npx tsx tools/movement/hour_replay.ts` on a recording of that hour gives the arrival table again, and
      `reading_replay.ts` the reading, from history or from snapshots with props.
 2. **Melbourne, the same**, for trains, trams and buses. No fullness is expected.
@@ -307,3 +308,54 @@ beneath it, so the words do not repeat it.
 
 No sentence or `why` gives an estimate as a count: a pulse states no number of people (`n` carries it), a vehicle's
 fullness appears only as fuller or emptier than its line's usual, and the vehicles' field is marked a correlation.
+
+## 8 December 2026: the arrivals behind each cell of the usual fullness
+
+S's `arrivals` are in the plan branch at ccff2e5, and merged here at dc86355. Each line of `fullness.lines` in Sydney's
+`stations.json` carries, for each kind of day, the arrivals behind each hour's cell of shares, null exactly where the cell
+is null.
+
+**What the reading does with them.** `fullness.ts` already read `arrivals` in the shape S wrote, so the code changed only in
+its type (S's `LineFullness` now types it) and its comment:
+
+- A cell's seed weighs its arrivals as S gives them. One live report is one arrival too (one vehicle reaching one stop, the
+  same unit) and adds one.
+- "Fuller than usual" or "emptier than usual" is said of no line and hour whose cell rests on fewer than 40 arrivals,
+  seed and live reports together. Neither is a vehicle's pulse given a `full`, nor its fullness laid in the field, nor
+  counted toward the feed's sentence.
+- Each route id keeps its own cells, so the ids of one route number, which repeat S's figures, never have their arrivals
+  added together.
+- One change came of it: the feed's sentence on a line fuller than usual now gathers a bus route's ids under the route
+  a visitor knows ("Route 333"), so two ids of one route number make one sentence, not two alike. Its id is now
+  `movement:full:Route-333`.
+
+**What S's hand-over says that bears on it** (docs/active-travel/handoff-stations.md, "Each cell of the usual fullness
+carries its arrivals"):
+
+- The arrivals are summed over the days of that kind in the provider's week of 23 to 29 November 2026: five for a
+  weekday cell, one for a Saturday or Sunday. The seed weighs them as summed, as the amendment says. So a weekend cell
+  weighs about a fifth of the matching weekday's and falls under 40 three times as often, which is what the rule should
+  do with a mean taken from one day.
+- 40 arrivals on a long bus route is one or two buses.
+- Of Sydney's 23,450 filled cells, 2,717 (11.6%) rest on fewer than 40, most of them buses at weekends and from midnight
+  to 6 am.
+
+**What the seed's weight changes, and what it does not.** The running mean steps by 1/(n+1), never under 2%. A seed of 49
+or more arrivals is therefore moved by each live report as much as the floor allows, whatever its size. The weight decides
+the 40-arrival rule and the first few dozen reports on a thin cell. The median bus cell rests on 165.
+
+**Verified on S's table, as merged** (`tests/hour.test.ts`, "the usual fullness on S's table"):
+
+- Every filled cell of every line is seeded with exactly its arrivals.
+- A standing-room report is set against no cell under 40. Between 10% and 13% of filled cells are under 40, which agrees
+  with S's 11.6%, and more than 80% of all cells give a comparison.
+- Thirty reports on one route id of a route number leave its sibling's cell at its seed.
+- The 380 at Bondi Beach at 5 am on a Saturday rests on 33 arrivals, and its usual is all "many seats". Seven standing-room
+  buses there in a row give pulses with no `full` and no "fuller". The eighth finds 40 behind the usual, and its pulse
+  reads "…route 380 bus at Bondi Beach, fuller than usual". This is a made-up Saturday on the real table.
+- The Bondi Beach 333 test now runs on the real table. Its seed is the 3,184 arrivals behind the weekday 8 am cell, and it
+  gives the same ×1.7 to ×2 as before, because the 2% floor governs either way.
+
+`npm run typecheck`, `npm test` (385 passed) and `CITY=melbourne npm test` (434 passed) are clean. Melbourne has no lines
+in `fullness`, so none of this reaches it.
+

@@ -2,9 +2,13 @@
  *  part 3, "Field from vehicles"). The usual is a running mean of the categories the feed reports, kept as the rules keep their
  *  baselines (intel/engine.ts: a step of 1 / (n + 1), never under 2%), seeded from stations.json's `fullness` (workstream S).
  *
- *  - A seed weighs the arrivals behind its cell (`arrivals`, where S's table gives it), else nothing: a cell with no count
- *    behind it is a mean the live reports must confirm.
- *  - No vehicle is called fuller or emptier than usual where fewer than `MIN_ARRIVALS` arrivals lie behind the cell.
+ *  - A seed weighs the arrivals behind its cell (`arrivals`, S's: one vehicle reaching one stop, summed over the days of that
+ *    kind in the provider's week, so five weekdays or one Saturday or Sunday), else nothing: a cell with no count behind it
+ *    is a mean the live reports must confirm. Each live report is one arrival too and adds one. Route ids of one route
+ *    number repeat S's figures; each id keeps its own cells, so their arrivals are never added together.
+ *  - No vehicle is called fuller or emptier than usual where fewer than `MIN_ARRIVALS` arrivals lie behind the cell, seed
+ *    and live reports together (11.6% of Sydney's filled cells rest on fewer in the table alone, most of them buses at
+ *    weekends and in the small hours).
  *  - A line with no seed has no usual until its first live report is four weeks old.
  *  - A category becomes people only where the provider says what it means (`fullness.people`); a vehicle whose categories mean
  *    nothing in people (Sydney's trains and ferries, L1) is never given a fullness. Nothing here makes a count of people. */
@@ -16,7 +20,6 @@ export const YOUNG = 28 * 86400e3;
 const FLOOR = 0.02;
 
 interface Cell { shares: number[]; n: number; seed: number; first?: number }
-type Seeded = LineFullness & { arrivals?: Record<DayKind, (number | null)[]> };
 
 export interface Against {
   /** the vehicle's people against the line's usual people for the hour: the category's people (the middle of its range, or
@@ -30,14 +33,14 @@ export interface Against {
 
 export class FullnessBook {
   private cells = new Map<string, Cell>();
-  private lines = new Map<string, Seeded>();
+  private lines = new Map<string, LineFullness>();
   /** the categories each kind of vehicle reports, in order, and the people each means */
   readonly categories: readonly string[];
   private people: Fullness['people'];
   constructor(file: Fullness | undefined, kept?: [string, Cell][]) {
     this.categories = file?.categories ?? [];
     this.people = file?.people ?? {};
-    for (const l of file?.lines ?? []) this.lines.set(l.line, l as Seeded);
+    for (const l of file?.lines ?? []) this.lines.set(l.line, l);
     for (const [k, c] of kept ?? []) this.cells.set(k, c);
   }
   /** The line's name in the table: the bus feed's route id, or the label (M1, L2) for Metro and light rail. */
@@ -47,7 +50,7 @@ export class FullnessBook {
   private cell(line: string, day: DayKind, hour: number): Cell | undefined {
     const k = `${line}|${day}|${hour}`, c = this.cells.get(k); if (c) return c;
     const l = this.lines.get(line), s = l?.[day]?.[hour]; if (!s) return undefined;
-    const seed = Math.max(0, Number(l!.arrivals?.[day]?.[hour] ?? 0)) || 0, made = { shares: [...s], n: seed, seed };
+    const seed = Math.max(0, Number(l!.arrivals?.[day]?.[hour] ?? 0)) || 0, made: Cell = { shares: [...s], n: seed, seed };
     this.cells.set(k, made); return made;
   }
   /** Take a live report into the line's usual. */

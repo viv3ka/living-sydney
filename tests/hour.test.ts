@@ -292,16 +292,34 @@ describe.runIf(CITY.id === 'melbourne' && tables)('the reading in Melbourne: the
   });
 });
 
-describe.runIf(CITY.id === 'sydney' && tables)('the reading in Sydney: the field from vehicles alone (made up: buses at Bondi Beach in the shape tfnsw-vehicles.ts gives)', () => {
+describe.runIf(CITY.id === 'sydney' && tables)("the usual fullness on S's table: each seed weighs its cell's arrivals (the provider's week of 23 to 29 November 2026)", () => {
+  const F = tables!.stations.fullness!, now = Date.UTC(2026, 11, 8), DAYS = ['weekday', 'saturday', 'sunday'] as const;
+  it('seeds every filled cell with its arrivals, and sets a report against no line and hour under 40', () => {
+    const b = new FullnessBook(F); let filled = 0, under = 0, against = 0;
+    for (const l of F.lines) for (const day of DAYS) for (let h = 0; h < 24; h++) {
+      const n = l.arrivals![day][h]; if (n == null) continue;
+      filled++; expect(b.usual(l.line, day, h, now)!.seed).toBe(n);
+      const a = b.against(l.mode, l.line, day, h, 'STANDING_ROOM_ONLY', now);
+      if (n < MIN_ARRIVALS) { under++; expect(a, `${l.line} ${day} ${h}`).toBeUndefined(); } else if (a) against++;
+    }
+    // S's hand-over: 2,717 of 23,450 filled cells, 11.6%, rest on fewer than 40
+    expect(under / filled).toBeGreaterThan(0.1); expect(under / filled).toBeLessThan(0.13); expect(against).toBeGreaterThan(filled * 0.8);
+  });
+  it('keeps the route ids of one route number apart, adding no arrivals across them', () => {
+    const ids = new Map<string, string[]>(); for (const l of F.lines) { const k = l.line.replace(/^\d+_/, ''); ids.set(k, [...(ids.get(k) ?? []), l.line]); }
+    const [a, b2] = [...ids.values()].find((v) => v.length > 1 && F.lines.find((l) => l.line === v[0])!.arrivals!.weekday[8] != null)!;
+    const b = new FullnessBook(F), seed = F.lines.find((l) => l.line === b2)!.arrivals!.weekday[8]!;
+    for (let i = 0; i < 30; i++) b.observe(a, 'weekday', 8, 'STANDING_ROOM_ONLY', now);
+    expect(b.usual(b2, 'weekday', 8, now)!.n).toBe(seed); expect(b.usual(a, 'weekday', 8, now)!.n).toBe(F.lines.find((l) => l.line === a)!.arrivals!.weekday[8]! + 30);
+  });
+});
+
+describe.runIf(CITY.id === 'sydney' && tables)('the reading in Sydney: the field from vehicles alone (made up: buses at Bondi Beach in the shape tfnsw-vehicles.ts gives, on the usual of S\'s table)', () => {
   const bondi = tables!.stations.stations.find((s) => s.id === 'bus:202622')!;
-  const withArrivals = (): Tables['stations'] => {
-    // S's arrivals per cell (branch claude/active-travel-s-stations-200be7, not yet merged here): 120 behind 333's 8 am weekday
-    const f = structuredClone(tables!.stations.fullness!), l = f.lines.find((l) => l.line === '2509_333')! as never as { arrivals: unknown; weekday: unknown[] };
-    l.arrivals = { weekday: Array.from({ length: 24 }, () => 120), saturday: [], sunday: [] };
-    return { ...tables!.stations, fullness: f };
-  };
   it('sets a standing-room bus against its line, draws its crowd fuller, and lays its fullness round the stop', () => {
-    const { store, hour } = present({ stations: withArrivals() }), t0 = at('2026-12-08', 8.5, SYD.timeZone);
+    const { store, hour } = present(), t0 = at('2026-12-08', 8.5, SYD.timeZone);
+    // the seed weighs the 3,184 arrivals behind 333's weekday 8 am in S's table
+    expect(hour.book.usual('2509_333', 'weekday', 8, t0)!.seed).toBe(tables!.stations.fullness!.lines.find((l) => l.line === '2509_333')!.arrivals!.weekday[8]);
     const bus = (n: number, occupancy: string, t: number) => vehicle({ id: `tfnsw-buses:${n}`, kind: 'bus', source: 'tfnsw-buses', lat: bondi.lat, lon: bondi.lon, speed: 0, label: 'Route 333' }, t, { route: '2509_333', occupancy, status: undefined });
     let r: MovementReading | null = null;
     for (let i = 0; i < 6; i++) { store.setEntities('tfnsw-buses', 'all', [bus(i, 'STANDING_ROOM_ONLY', t0 + i * 60e3)]); r = hour.tick(t0 + i * 60e3 + 1); store.setEntities('tfnsw-buses', 'all', []); hour.tick(t0 + i * 60e3 + 30e3); }
@@ -315,8 +333,22 @@ describe.runIf(CITY.id === 'sydney' && tables)('the reading in Sydney: the field
     expect(new Set(Buffer.from(r.field.walk!.from, 'base64'))).toEqual(new Set([0, 2]));
     expect(trustOf(Math.max(...Buffer.from(r.field.walk!.trust, 'base64')))).toBeLessThanOrEqual(0.4);
     expect(r.walk.why).toMatch(/^field from the fullness of \d+ bus arrivals? \(a correlation\)$/);
-    expect(store.observations.get('movement:full:2509_333')?.text).toMatch(/^Route 333: \d+ of the last \d+ buses reported standing room only, where about 12% usually do at this hour on a weekday\.$/);
+    expect(store.observations.get('movement:full:Route-333')?.text).toMatch(/^Route 333: \d+ of the last \d+ buses reported standing room only, where about 12% usually do at this hour on a weekday\.$/);
     plain(r, store);
+  });
+  it('says no fuller of a line and hour under 40 arrivals (the 380 at 5 am on a Saturday, 33 in S\'s table) until live reports bring it to 40', () => {
+    const { store, hour } = present(), t0 = at('2026-12-12', 5.25, SYD.timeZone), seed = tables!.stations.fullness!.lines.find((l) => l.line === '2509_380')!.arrivals!.saturday[5]!;
+    expect(seed).toBeLessThan(MIN_ARRIVALS);
+    const fuller: boolean[] = [];
+    for (let i = 0; i <= MIN_ARRIVALS - seed; i++) {
+      const t = t0 + i * 60e3;
+      store.setEntities('tfnsw-buses', 'all', [vehicle({ id: `tfnsw-buses:${i}`, kind: 'bus', source: 'tfnsw-buses', lat: bondi.lat, lon: bondi.lon, speed: 0, label: 'Route 380' }, t, { route: '2509_380', occupancy: 'STANDING_ROOM_ONLY' })]);
+      const p = hour.tick(t + 1)!.pulses.filter((p) => p.station === 'bus:202622').at(-1)!;
+      fuller.push(p.full !== undefined && /fuller than usual$/.test(p.why)); store.setEntities('tfnsw-buses', 'all', []); hour.tick(t + 30e3);
+    }
+    // every report under 40 arrivals says nothing of fullness; the one that finds 40 behind the usual says fuller
+    expect(fuller).toEqual([...Array(MIN_ARRIVALS - seed).fill(false), true]);
+    plain(hour.last!, store);
   });
   it('gives a bus that reports no fullness its usual crowd, and no fullness', () => {
     const { store, hour } = present(), t = at('2026-12-08', 8.5, SYD.timeZone);

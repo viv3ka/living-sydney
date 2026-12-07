@@ -192,11 +192,13 @@ export class PresentHour {
     if (worst < 0.85 && weather.walk) out.push({ ...base, id: 'movement:weather', kind: 'movement', certainty: 'inferred', weight: 0.2,
       text: `Fewer people walking than usual for this hour. ${weather.walk[0].toUpperCase()}${weather.walk.slice(1)}.`, evidence: [], sources: ['weather'] });
     // lines fuller than usual: the category is observed, the usual is the provider's model and the server's running mean
-    const byLine = new Map<string, VehiclePoint[]>(); for (const v of this.vehicles) if (now - v.t <= 20 * 60e3) (byLine.get(v.line) ?? byLine.set(v.line, []).get(v.line)!).push(v);
-    for (const [line, vs] of byLine) {
+    // by the line a visitor knows: the bus route ids of one route number (S's table repeats their figures) are one route here
+    const nameOf = (v: VehiclePoint) => (v.kind === 'bus' ? `Route ${v.line.replace(/^\d+_/, '')}` : v.line);
+    const byLine = new Map<string, VehiclePoint[]>(); for (const v of this.vehicles) if (now - v.t <= 20 * 60e3) (byLine.get(nameOf(v)) ?? byLine.set(nameOf(v), []).get(nameOf(v))!).push(v);
+    for (const [label, vs] of byLine) {
       const full = vs.filter((v) => v.against.asFull <= 0.15 && v.against.ratio > 1.3); if (full.length < 3 || full.length < vs.length / 2) continue;
-      const v = full[0], label = vs[0].kind === 'bus' ? `Route ${line.replace(/^\d+_/, '')}` : line;
-      out.push({ ...base, id: `movement:full:${line}`, kind: 'movement', certainty: 'observed', weight: 0.3,
+      const v = full[0];
+      out.push({ ...base, id: `movement:full:${label.replace(/\W+/g, '-')}`, kind: 'movement', certainty: 'observed', weight: 0.3,
         text: `${label}: ${full.length} of the last ${vs.length} ${KIND_PLURAL[v.kind] ?? 'services'} reported ${CATEGORY_WORDS[v.category] ?? v.category.toLowerCase()}, where about ${Math.round(v.against.asFull * 100)}% usually do at this hour on ${DAY_WORDS[T.kind]}.`,
         evidence: [], sources: [] });
     }
