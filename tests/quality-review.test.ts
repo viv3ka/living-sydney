@@ -205,9 +205,9 @@ describe('6. a feed that was only late', () => {
   });
   it('keeps the run of three for counts that were wrong, before or after it went quiet', () => {
     const wrong = replay([ok(T0), low(T0 + H), stale(T0 + 3 * H, T0 + 2 * H)])!;
-    expect(wrong).toMatchObject({ state: 'missing', since: T0 + H });
+    expect(wrong).toMatchObject({ state: 'impaired', since: T0 + H, reason: { code: 'stale' } });
     expect(wrong.late).toBeUndefined();
-    expect(replay([ok(T0 + 4 * H), ok(T0 + 5 * H)], wrong)!.state).toBe('missing');
+    expect(replay([ok(T0 + 4 * H), ok(T0 + 5 * H)], wrong)!.state).toBe('impaired');
     expect(replay([ok(T0 + 4 * H), ok(T0 + 5 * H), ok(T0 + 6 * H)], wrong)!.state).toBe('counted');
     const thenWrong = replay([ok(T0), stale(T0 + 2 * H, T0 + H), low(T0 + 3 * H)])!;
     expect(thenWrong.late).toBeUndefined();
@@ -777,5 +777,50 @@ describe.runIf(MEL)('II.2. an empty answer is counts missing: the feed late, eve
     expect(b.seen.notes[0]).toBe(`Missing: nothing since 8 pm. ${LINES.late}`);
     expect(b.seen.set[0].length).toBeGreaterThan(5);
     expect(b.seen.set[0].every((e) => e.basis === 'estimated')).toBe(true);
+  });
+});
+
+describe('II.5. the lower findings', () => {
+  const FALL = Date.parse('2026-11-18T14:00:00+11:00'), three = Date.parse('2026-12-07T03:00:00+11:00'), ten = Date.parse('2026-12-07T10:00:00+11:00');
+  it('a. a feed impaired for weeks that then goes quiet is still impaired, since when it was, and recovers', () => {
+    const low: Verdict = { at: FALL, says: 'fails', state: 'impaired', since: FALL, reason: { code: 'low', at: FALL, share: 0.089 } };
+    let s = replay([{ at: FALL - H, says: 'qualifies' }, low, staleFeed(three + 2 * H, three)])!;
+    expect(s).toMatchObject({ state: 'impaired', since: FALL, reason: { code: 'stale', since: three } });
+    expect(standingWords(s, three + 3 * H)).toBe('Impaired since 2 pm on 18 November: nothing since 3 am.');
+    expect(standingWords(s, three + 3 * H, undefined, LINES.name)).toBe("The City of Melbourne's count lines have been impaired since 2 pm on 18 November: nothing since 3 am.");
+    s = step(s, { at: ten, says: 'qualifies' });
+    expect(standingWords(s, ten + H)).toBe('Impaired from 2 pm on 18 November; recovering since 10 am.');
+    expect(standingWords(s, ten + H, undefined, LINES.name)).toBe("The City of Melbourne's count lines were impaired from 2 pm on 18 November and have been recovering since 10 am.");
+    // what was missing counts again
+    expect(standingWords(replay([{ at: three, says: 'qualifies' }], { state: 'missing', since: FALL, run: 0, reason: { code: 'silent', since: FALL, expected: 900 } }), ten)).toBe('Missing from 2 pm on 18 November; counting again since 3 am.');
+  });
+  it.runIf(MEL)("b. Casey's channels are not judged together by their share, however many report: ten counting one person each at 3 pm hold", () => {
+    const table = new Map(countsTable()), ids = [...table.keys()].filter((x) => x.startsWith('casey-pedestrian-hourly:'));
+    // a tenth channel given a usual, as a rebuilt table might
+    table.set('casey-pedestrian-hourly:807D3A945AD4', { ...table.get(ids[0])!, id: 'casey-pedestrian-hourly:807D3A945AD4' });
+    const hour = Date.parse('2026-08-24T05:00:00Z'), rows = [...ids, 'casey-pedestrian-hourly:807D3A945AD4'].map((x, i) => ({
+      date: new Date(hour).toISOString(), dev_netid: x.split(':')[1], dev_site: 'Berwick Village', devicename: `Channel ${i}`, dev_label: 'Active', val_calibrated: 1, loc_lat: -38.03, loc_lng: 145.35,
+    }));
+    const k: Kept = { counters: {} };
+    judgeCasey({ rows, hour, from: hour, now: hour + 2 * H, k, table });
+    expect(rows).toHaveLength(10);
+    expect(k.feed).toMatchObject({ state: 'counted' });
+  });
+  it.runIf(MEL)("c. a cold start whose month's file cannot be read says so, and that the past is last month's alone", async () => {
+    vi.resetModules();
+    const m = await import('../server/src/adapters/roads/melbourne-counts.ts');
+    const a = linesCtx({ store: null });
+    const buffer = a.ctx.buffer; a.ctx.buffer = async (u: string) => { if (u.includes('2026-12.csv.gz')) throw new Error('HTTP 502'); return buffer(u); };
+    await m.pollLines(a.ctx, Date.parse('2026-12-07T10:12:00Z'), FEW);
+    expect(a.seen.logs).toContain("archive: this month's file unread, 2026-12 (HTTP 502); the past replayed from last month alone, so a fault that began this month is dated from this start");
+  });
+  it('d. a plain body cut short part way through a row throws, as a gzip cut short does; a whole one is read', async () => {
+    const whole = 'a,b\n1,2\n3,4\n';
+    const rows: string[][] = [];
+    await readCsv(Buffer.from(whole), (f) => { rows.push([...f]); });
+    expect(rows).toEqual([['1', '2'], ['3', '4']]);
+    await expect(readCsv(Buffer.from(whole.slice(0, -2)), () => {})).rejects.toThrow(/cut short/);
+    const gz = gzipSync(Buffer.from('a,b\n' + '1,2\n'.repeat(5000)));
+    await expect(readCsv(gz.subarray(0, gz.length - 20), () => {})).rejects.toThrow();
   });
 });

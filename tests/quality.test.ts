@@ -30,8 +30,10 @@ describe('stepping down and up', () => {
   it('steps down at the first failing hour, and keeps the time it stepped down while it fails again', () => {
     const s = replay([ok(T0), ok(T0 + H), fails(T0 + 2 * H), fails(T0 + 3 * H)])!;
     expect(s).toMatchObject({ state: 'impaired', since: T0 + 2 * H, reason: { at: T0 + 3 * H }, at: T0 + 3 * H });
-    // missing after impaired keeps the since too
-    expect(step(s, staleFeed(T0 + 4 * H, T0 + 4 * H))).toMatchObject({ state: 'missing', since: T0 + 2 * H, reason: { code: 'stale' } });
+    // impaired, then nothing new as well: still impaired since it stepped down, the quiet its newest word (the second review, 5a)
+    const quiet = step(s, staleFeed(T0 + 4 * H, T0 + 4 * H));
+    expect(quiet).toMatchObject({ state: 'impaired', since: T0 + 2 * H, reason: { code: 'stale' } });
+    expect(standingWords(quiet, T0 + 5 * H)).toBe(`Impaired since ${when(T0 + 2 * H, T0 + 5 * H)}: nothing since ${when(T0 + 4 * H, T0 + 5 * H)}.`);
   });
   it(`steps up only after ${RULE.run} qualifying hours running, and not before`, () => {
     const down = step(undefined, fails(T0));
@@ -289,7 +291,7 @@ describe.runIf(MEL)('a count line stuck at 44, 10 October 2026, through the adap
     expect(k.counters['58256'].st).toMatchObject({ state: 'impaired', since: fivePm, reason: { code: 'stuck', value: 44, hours: 5 } });
     expect(standingWords(states.find(([, x]) => x.state !== 'counted')![1], fivePm + 6 * H)).toBe('Impaired: 44 counted in each of 5 hours since 5 pm.');
     // the line counted otherwise from 10 pm: stepping up again (the review of 8 December, finding 4)
-    expect(standingWords(k.counters['58256'].st, fivePm + 6 * H)).toBe('Impaired from 5 pm; counting again since 10 pm.');
+    expect(standingWords(k.counters['58256'].st, fivePm + 6 * H)).toBe('Impaired from 5 pm; recovering since 10 pm.');
   });
 });
 

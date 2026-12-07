@@ -311,17 +311,21 @@ const archiveMonth = (ctx: Pick<AdapterContext, 'buffer'>, m: Date) =>
  * judged from the 1st. A month is read a row at a time (`ArchiveRows`), decompressing to at most 150 MB, and yields to the
  * event loop as it goes; one that fails part way adds nothing.
  */
-export async function archive(ctx: Pick<AdapterContext, 'buffer'>, now: number, past: boolean, pause = yielder()): Promise<{ places: Map<string, LinePlace>; hours?: ArchiveHours }> {
+export async function archive(ctx: Pick<AdapterContext, 'buffer'>, now: number, past: boolean, pause = yielder()): Promise<{ places: Map<string, LinePlace>; hours?: ArchiveHours; unread?: string }> {
   const d = local(now), months = [0, 1].map((back) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - back, 1)));
-  const all = new ArchiveRows(past); let err: unknown;
+  const all = new ArchiveRows(past); let err: unknown, unread: string | undefined;
   for (const [i, m] of months.entries()) {
     if (!past && all.places.size) break;
     const one = new ArchiveRows(past);
-    try { await readCsv(await archiveMonth(ctx, m), one.row, { pause }); } catch (e) { err = e; if (past && i === 1) throw e; continue; }
+    try { await readCsv(await archiveMonth(ctx, m), one.row, { pause }); } catch (e) {
+      err = e; if (past && i === 1) throw e;
+      unread = `${m.toISOString().slice(0, 7)} (${String((e as Error)?.message ?? e).slice(0, 120)})`;
+      continue;
+    }
     all.add(one);
   }
   if (!all.places.size) throw err instanceof Error ? err : new Error('count lines: the archive placed no line');
-  return { places: all.linePlaces(), hours: all.hours };
+  return { places: all.linePlaces(), hours: all.hours, ...(unread ? { unread } : {}) };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
@@ -410,14 +414,11 @@ export function judgeCasey({ rows, usual, usualHour, hour, from, now, k, table, 
   }
   const ids = new Set([...by.keys(), ...[...(table?.keys() ?? [])].filter((x) => x.startsWith('casey-pedestrian-hourly:')).map((x) => x.split(':')[1])]);
   const usualAt = (id: string) => (t: number) => tableUsual(table?.get(`casey-pedestrian-hourly:${id}`), t);
-  // the feed: the channels that sent a row marked Active for this hour, against their usual; too few (RULE.feedCounters) to be
-  // judged by their share, so it steps down only when the portal has nothing new
-  let counted = 0, sum = 0, n = 0;
-  for (const id of ids) {
-    const u = usualAt(id)(hour), r = by.get(id)?.get(hour); if (u == null || r?.dev_label !== 'Active') continue;
-    sum += u; counted += num(r.val_calibrated); n++;
-  }
-  k.feed = step(k.feed, stale !== undefined ? staleFeed(hour, stale ?? undefined) : judgeFeed({ at: hour, counted, usual: sum, n }));
+  // the feed steps down only when the portal has nothing new: its channels are never judged together by their share, however
+  // many report. Judged so, they stepped down 32 times in 19 weeks, 26 of them between midnight and 7 am, and in every hour
+  // that failed a channel had counted nobody: a fault of one channel, which the counter rule finds channel by channel
+  // (handoff-quality.md, finding 5 of the review of 8 December, and 5b of the second).
+  k.feed = step(k.feed, stale !== undefined ? staleFeed(hour, stale ?? undefined) : { at: hour, says: 'holds' });
   const judging = stale === undefined && !k.feed.late;
   const out: Entity[] = [];
   for (const id of ids) {
@@ -489,6 +490,8 @@ export async function pollLines(ctx: AdapterContext, now: number, rule: Rule = R
       try { ctx.cacheSet?.('places', [...lineDay.places], 30 * DAY); } catch { /* optional */ }
       // a server starting without its store reads its past from the archive, so that it knows when a fault began
       // kept at once: a request that fails after it does not cost the replay again
+      // this month's file unread, the past is last month's alone: a fault that began this month is dated from now
+      if (a.unread) ctx.log?.(`archive: this month's file unread, ${a.unread}; ${cold ? "the past replayed from last month alone, so a fault that began this month is dated from this start" : "the lines placed from last month's"}`);
       if (cold) { Object.assign(k, await replayLinesAsync(a.hours!, a.places, table, (Number.isFinite(newest) ? newest : due) - HOUR, pause)); keep(ctx, k); }
     }
   }

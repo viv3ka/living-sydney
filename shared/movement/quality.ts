@@ -46,9 +46,8 @@ export const RULE = {
   feedUsual: 100,
   /** Nor does a feed hour summing fewer counters than this: the share of a few is a counter's share, and a counter is never
    *  judged by its share. Feeds of k of the City's pedestrian counters, chosen at random, every one of them counting, fell
-   *  under `low` by chance in 0.33% of hours at k = 2, 0.066% at 3, 0.0057% at 10 and 0.0017% at 20. Casey's street
-   *  channels (2 to 9 at a time), judged by their share, stepped down 32 times in 19 weeks, 26 of them between midnight and
-   *  7 am, and every failing hour had a channel counting nobody, which the counter rule judges channel by channel. */
+   *  under `low` by chance in 0.33% of hours at k = 2, 0.066% at 3, 0.0057% at 10 and 0.0017% at 20. (Casey's street
+   *  channels, ten in all, are not judged as a feed by their share at whatever count: `judgeCasey`.) */
   feedCounters: 10,
   /** Hours that qualify, one after another, before a counter or a feed steps up. The fall's whole hours came one at a time.
    *  Of 1,034 times a pedestrian counter counted again within a day of a silence and then fell silent again, 110 counted for
@@ -146,6 +145,9 @@ function stepOnce(prev: Standing | undefined, v: Verdict, rule: Pick<Rule, 'run'
     // a failing hour steps down at once, even one judged before; down already, it keeps the time it stepped down
     if (!base || base.state === 'counted') return { state: v.state, ...(v.since != null ? { since: v.since } : {}), reason: v.reason, run: 0, at, ...late };
     const { late: _, back: __, ...rest } = base;
+    // down for counts that were wrong, and now with nothing new as well: still what it was since it stepped down, the quiet its
+    // newest word ("Impaired since 2 pm on 18 November: nothing since 3 am.")
+    if (v.reason.code === 'stale' && !base.late) return { ...rest, reason: v.reason, run: 0, at };
     return { ...rest, state: v.state, reason: v.reason, run: 0, at, ...late };
   }
   if (!base) return { state: 'counted', run: 0, at };
@@ -292,8 +294,8 @@ export function standingWords(s: Standing | undefined, now?: number, unit?: stri
   if (!s || s.state === 'counted' || !s.reason) return '';
   const word = s.state === 'missing' ? 'Missing' : 'Impaired', r = s.reason;
   if (s.run > 0 && s.back != null && s.since != null) {
-    // a feed's share recovers; a counter, or a feed that was missing, counts again
-    const again = r.code === 'low' || r.code === 'short' || r.code === 'none' ? 'recovering' : 'counting again';
+    // what was impaired recovers; what was missing counts again
+    const again = s.state === 'impaired' ? 'recovering' : 'counting again';
     return subject
       ? `${subject} were ${word.toLowerCase()} from ${when(s.since, now)} and have been ${again} since ${when(s.back, now)}.`
       : `${word} from ${when(s.since, now)}; ${again} since ${when(s.back, now)}.`;
