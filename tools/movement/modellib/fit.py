@@ -12,15 +12,16 @@ times the share of its day in the band (stops: its alightings and boardings of t
   (so that a busy site does not outweigh every quiet one) and by its age (a count a year older weighs a third less);
 - `log`, Sevtsuk, Basu and Chancey's: log(count) = a + sum b log(1 + X), the held components as one more term.
 
-Both are tested the same way: each site left out in turn with every site within 250 m of it (complete linkage, so that no
-neighbour vouches for it), and the form whose left-out predictions come within a factor of two more often is kept. Sites
-chosen before any fitting stay out of every fit and are scored apart (`HELD_OUT`); daily-only sites give level, never rhythm;
-sites counted on fewer than 60 days are out of both.
+Both are tested the same way: each site left out in turn with every site within 250 m of it (`training`), so that no
+neighbour vouches for it, and the form whose left-out predictions come within a factor of two more often is kept. Sites
+chosen before any fitting stay out of every fit and are scored apart (`held_out`); daily-only sites give level, never rhythm;
+sites counted on fewer than 60 days are out of both. Every score carries a baseline beside it (`baseline`: the other sites'
+median count, left out the same way) and the rank correlation of model and count (Spearman's).
 """
 import json, os, re
 import numpy as np
-from scipy.cluster.hierarchy import fcluster, linkage
 from scipy.optimize import nnls
+from scipy.stats import spearmanr
 
 from . import counts as Cn
 from .trips import BANDS, BAND_KEYS
@@ -115,7 +116,6 @@ class Table:
                 else: self.X[:, bi, fitted.index(c)] = v; self.Xf[:, bi, fitted.index(c)] = vf
         self.xy = np.array([grid.fwd(s.lon, s.lat) for s in self.sites]).reshape(-1, 2)
         self.age = np.array([age_years(s) for s in self.sites])
-        self.cluster = fcluster(linkage(self.xy, 'complete'), CLUSTER_M, 'distance') if n > 1 else np.ones(n, int)
 
     def day(self, Pf):
         """The model's people on an average weekday at each site, every hour of it (Pf, over every hour, by band)."""
@@ -193,16 +193,32 @@ def sparse_bands(T, rows):
     return [bi for bi in range(len(BAND_KEYS)) if int((np.isfinite(T.y[r, bi]) & (T.y[r, bi] > 0)).sum()) < MIN_SITES]
 
 
+def training(xy, rows, k, R=CLUSTER_M):
+    """The sites of `rows` a fit that predicts site k may learn from: every one more than R from it."""
+    return rows & (np.hypot(xy[:, 0] - xy[k, 0], xy[:, 1] - xy[k, 1]) > R)
+
+
 def left_out(T, rows, borrow=None):
-    """Predictions for each site of `rows` from fits that left out its whole cluster: {form: (over its hours, over every
-    hour)}, each (sites, bands)."""
+    """Predictions for each site of `rows` from a fit that left it out with every site within CLUSTER_M of it: {form: (over
+    its hours, over every hour)}, each (sites, bands)."""
     out = {f: (np.full(T.y.shape, np.nan), np.full(T.y.shape, np.nan)) for f in ('sum', 'log')}
-    idx = np.nonzero(rows)[0]
-    for k in np.unique(T.cluster[idx]):
-        o = rows & (T.cluster == k); train = rows & ~o
-        S, LG = fit_all(T, train, borrow)
+    for k in np.nonzero(rows)[0]:
+        S, LG = fit_all(T, training(T.xy, rows, k), borrow)
         for f, args in (('sum', (S,)), ('log', (None, 'log', LG))):
-            out[f][0][o] = T.predict(*args)[o]; out[f][1][o] = T.predict(*args, full=True)[o]
+            out[f][0][k] = T.predict(*args)[k]; out[f][1][k] = T.predict(*args, full=True)[k]
+    return out
+
+
+def baseline(y, xy, rows):
+    """What knowing nothing but the other counts gives: for a site of `rows`, the median (in logs) of the counts of the
+    sites of `rows` more than CLUSTER_M from it; for any other site, the median of all of `rows`."""
+    ly = np.log(np.where(np.isfinite(y) & (y > 0), y, np.nan)); out = np.full(len(y), np.nan)
+    allm = np.exp(np.nanmedian(ly[rows])) if np.isfinite(ly[rows]).any() else np.nan
+    for k in range(len(y)):
+        if rows[k]:
+            t = training(xy, rows, k)
+            out[k] = np.exp(np.nanmedian(ly[t])) if np.isfinite(ly[t]).any() else np.nan
+        else: out[k] = allm
     return out
 
 
@@ -213,8 +229,9 @@ def scores(y, p):
     r = np.maximum(p[ok], 1e-9) / y[ok]; f = np.maximum(r, 1 / r)
     ly, lp = np.log(y[ok]), np.log(np.maximum(p[ok], 1e-9))
     r2 = 1 - ((ly - lp) ** 2).sum() / max(((ly - ly.mean()) ** 2).sum(), 1e-9)
+    rank = float(spearmanr(p[ok], y[ok])[0]) if ok.sum() > 2 else float('nan')
     return {'sites': int(ok.sum()), 'withinTwo': int((f <= 2).sum()), 'withinThree': int((f <= 3).sum()), 'r2log': round(float(r2), 3),
-            'medianRatio': round(float(np.exp(np.median(np.log(r)))), 3)}
+            'medianRatio': round(float(np.exp(np.median(np.log(r)))), 3), 'rank': round(rank, 3) if np.isfinite(rank) else None}
 
 
 VOLUME_BANDS = (300, 1000, 3000, 10000, 30000, 1e12)   # people an average weekday: the bands of volume the test is given in

@@ -49,7 +49,7 @@ def choices():
         'correctionReach': assumed(int(W.FADE_MAX), 'a count\'s correction stops 1 km along the network; assumed', f'{M}/week.py (FADE_MAX)', unit='m'),
         'correctionLimit': assumed(int(W.RATIO_LIMIT), 'a count\'s ratio to the model is held between a quarter and four on the links round it, the site\'s links taking it in full, and a link round it moves toward the count and never past it; the limits are assumed', f'{M}/week.py (RATIO_LIMIT)', unit='ratio'),
         'tiedAt': assumed(W.TIED_AT, 'a link whose correction weighs at least this much is marked tied to its count rather than estimated; assumed', f'{M}/week.py (TIED_AT)', unit='weight'),
-        'leaveOutTogether': assumed(int(F.CLUSTER_M), 'the plan asks that neighbours be left out together; the model takes neighbours as sites within 250 m of every other in their group (complete linkage)',
+        'leaveOutTogether': assumed(int(F.CLUSTER_M), 'the plan asks that neighbours be left out together: each site is predicted by a fit that left out every site within this distance of it; the distance is assumed',
                                     f'{M}/fit.py (CLUSTER_M)', unit='m'),
         'borrowBelow': assumed(F.MIN_SITES, 'a band fitted on fewer counted sites than this takes the other city\'s scales for it (Sydney\'s weekday bicycle counts cover 6 to 9 am and 4 to 7 pm only)',
                                f'{M}/fit.py (MIN_SITES)', unit='sites'),

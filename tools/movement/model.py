@@ -104,16 +104,17 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
         km = form_km(T, inp, mode, comps, loads, infos, S, LG)
         form, sc = choose_form(T, lo, fitset, why, thin, S, LG, km)
         if km: print(f'{mode}: weekday km over the city: survey {km["survey"]:,.0f}, ' + ', '.join(f'{f} {km[f]:,.0f} (x{km[f] / km["survey"]:.2f})' for f in ('sum', 'log') if f in km))
-        rows, unseen, pu = test_table(T, lo, form, fitset, why, thin, S, LG)
+        rows, unseen, pu, every = test_table(T, lo, form, fitset, why, thin, S, LG)
         carried = carried_over(city, mode, T, comps)
         fits[mode] = (T, S, LG, form, fitset, why, thin, unseen, pu)
-        rep['modes'][mode] = {'form': form, 'formScores': sc, 'test': rows, 'carried': carried,
+        rep['modes'][mode] = {'form': form, 'formScores': sc, 'test': rows, 'testAll': every, 'carried': carried,
                               'scales': {c.key: dict(zip(BAND_KEYS, np.round(S[:, i], 5).tolist())) for i, c in enumerate(T.fitted)},
                               'log': [None if x is None else np.round(x, 5).tolist() for x in LG], 'logTerms': ['intercept', 'held'] + [c.key for c in T.fitted],
                               'borrowed': getattr(T, 'borrowed', []),
                               'sites': {'matched': len(T.sites), 'fit': int(fitset.sum()), 'heldOut': int(sum(w is not None for w in why)), 'thin': int(thin.sum())}}
         print(f'{mode}: kept the {form} form; test:')
-        for r in rows: print(f"   {r['set'][:70]:70s} {r.get('sites', 0):4d} sites, within 2x {r.get('withinTwo', 0)}, 3x {r.get('withinThree', 0)}")
+        for r in rows + [every]: print(f"   {r['set'][:70]:70s} {r.get('sites', 0):4d} sites, within 2x {r.get('withinTwo', 0)}, 3x {r.get('withinThree', 0)}; "
+                                       f"baseline {r.get('baseline', {}).get('withinTwo')}, {r.get('baseline', {}).get('withinThree')}; rank {r.get('rank')}")
         ratio = np.where(np.isfinite(unseen), pu / unseen, np.nan)
         # every site the fit was not shown, worst first: what the hand-over names and the map labels
         kn = np.array(N.KINDS, object); sites_out = []
@@ -192,18 +193,22 @@ def _save(wd, tag, rep):
 
 
 def fit_json(m):
-    """movement.json's `fit` for a mode: every site the fit was not shown (left out with its neighbours, or held out before
-    fitting), by band of volume."""
+    """movement.json's `fit` for a mode: every site the fit was not shown (left out with every site within 250 m of it, or
+    held out before fitting), by band of the model's volume, with the baseline beside it (the other sites' median count,
+    scored the same way) and the rank correlation of model and count over them all."""
     sites = wt = w3 = 0; bands = {}
     for r in m['test']:
         sites += r.get('sites', 0); wt += r.get('withinTwo', 0); w3 += r.get('withinThree', 0)
         for b in r.get('bands', []):
             u = b['under'] if b['under'] is not None else 300000
             x = bands.setdefault(u, [0, 0]); x[0] += b['sites']; x[1] += b['withinTwo']
+    a = m.get('testAll') or {}
     return {'sites': sites, 'withinTwo': wt, 'withinThree': w3, 'bands': [{'under': u, 'sites': v[0], 'withinTwo': v[1]} for u, v in sorted(bands.items())],
+            'baseline': {k: (a.get('baseline') or {}).get(k, 0) for k in ('withinTwo', 'withinThree')}, 'rank': a.get('rank'),
             # a visitor may read `how` (the plan's "The site's words": said once, short and plain); the hand-over says the rest
-            'how': ('Counted sites kept out of the fit, each with its neighbours within 250 m. Within two: between half and twice '
-                    'the count, over the hours counted. Under: the model\'s people on an average weekday.')}
+            'how': ('Counted sites kept out of the fit, each with every counted site within 250 m. Within two: between half and '
+                    'twice the count, over the hours counted. Under: the model\'s people on an average weekday. Baseline: the '
+                    'median of the other counts, scored the same way. Rank: Spearman\'s, of the model against the counts.')}
 
 
 def melbourne_fit(mode):
@@ -339,7 +344,9 @@ def site_model(T, comps, loads, infos, scales, logfit, form, profiles):
 
 
 def test_table(T, lo, form, fitset, why, thin, S, LG):
-    """The test: fitted sites left out by cluster, and held-out sites from the fit on every fitted site; by band of volume."""
+    """The test: fitted sites each left out with every site within 250 m, and held-out sites from the fit on every fitted
+    site; by band of the model's volume, with the baseline (the other sites' median count, left out the same way) and the
+    rank correlation. Returns (rows by set, the counts the fit was not shown, the model there, the row for them all)."""
     y_lo, p_lo = T.weekday(*lo[form]); v_lo = T.day(lo[form][1])
     P = T.predict(S) if form == 'sum' else T.predict(None, 'log', LG)
     Pf = T.predict(S, full=True) if form == 'sum' else T.predict(None, 'log', LG, full=True)
@@ -348,12 +355,16 @@ def test_table(T, lo, form, fitset, why, thin, S, LG):
     sets = [('left out with their neighbours', fitset, y_lo, p_lo, v_lo)]
     for w in sorted(set(x for x in why if x and x != F.SHED)):     # a bike shed is not a flow: never compared
         m = (why == w) & ~thin; sets.append((w, m, y_ho, p_ho, v_ho))
+    base = F.baseline(np.where(fitset | (why != None), y_lo, np.nan), T.xy, fitset)  # noqa: E711
+    keys = ('sites', 'withinTwo', 'withinThree', 'medianRatio')
     for name, m, y, p, v in sets:
-        yy = np.where(m, y, np.nan)
-        rows.append({'set': name, **F.scores(yy, p), 'bands': F.by_volume(yy, p, v)})
+        yy = np.where(m, y, np.nan); b = F.scores(yy, base)
+        rows.append({'set': name, **F.scores(yy, p), 'baseline': {k: b.get(k) for k in keys}, 'bands': F.by_volume(yy, p, v)})
     shed = why == F.SHED
     unseen = np.where(fitset, y_lo, np.where(~thin & ~shed & (why != None), y_ho, np.nan)); pu = np.where(fitset, p_lo, p_ho)  # noqa: E711
-    return rows, unseen, pu
+    b = F.scores(unseen, base)
+    every = {'set': 'every site the fit was not shown', **F.scores(unseen, pu), 'baseline': {k: b.get(k) for k in keys}}
+    return rows, unseen, pu, every
 
 
 def make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources, cls_offset):

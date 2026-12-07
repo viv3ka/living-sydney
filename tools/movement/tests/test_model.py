@@ -152,6 +152,26 @@ class Bands(unittest.TestCase):
         self.assertEqual([(x['under'], x['sites'], x['withinTwo']) for x in b], [(300, 1, 1), (3000, 2, 1)])
 
 
+class TheTest(unittest.TestCase):
+    def test_every_site_within_250_m_is_left_out(self):
+        """The review of 4dd0d10 (finding 6): complete linkage put sites 200 m apart in different groups, so a left-out site
+        could have a neighbour within 250 m in its training set (94 of Melbourne's 187). Each site is now left out with
+        every site within 250 m of it, as the words say."""
+        xy = np.array([[0.0, 0.0], [200.0, 0.0], [400.0, 0.0], [600.0, 0.0]]); rows = np.ones(4, bool)
+        self.assertEqual(F.training(xy, rows, 1).tolist(), [False, False, False, True])
+        self.assertEqual(F.training(xy, rows, 3).tolist(), [True, True, False, False])
+
+    def test_a_baseline_and_the_rank_beside_the_score(self):
+        """No baseline was given: the other sites' median count comes within two of more of Melbourne's walking sites than
+        the model does. Each score now carries the baseline, left out the same way, and the rank correlation."""
+        xy = np.array([[0.0, 0.0], [1000.0, 0.0], [2000.0, 0.0], [3000.0, 0.0]]); rows = np.array([True, True, True, False])
+        y = np.array([100.0, 400.0, 1600.0, 800.0])
+        b = F.baseline(y, xy, rows)
+        np.testing.assert_allclose(b, [800.0, 400.0, 200.0, 400.0])   # the others' median in logs; held out: the fitted sites'
+        s = F.scores(y, np.array([90.0, 500.0, 3000.0, 700.0]))
+        self.assertEqual(s['rank'], 1.0)
+
+
 class SurveyConstraint(unittest.TestCase):
     """The sum form holds the city's kilometres to the survey's, whatever the sites would rather."""
 
