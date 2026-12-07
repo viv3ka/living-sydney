@@ -598,7 +598,30 @@ These are unchanged:
   - A constructed file with every new field passes the validator.
   - The same file with each field broken gives the 20 expected messages, word for word.
 
+### Still to come: the names the light rail, metro and ferry feeds report
+
+The orchestrating session made a first check at twenty past midnight on 8 December. Three of 19 light rail vehicles
+reported stops this table does not name for `tfnsw-lightrail`: "Town Hall Station", "Wynyard Station" and "Central
+Station". The cause is in `stopName` in `_tfnsw.ts`. Where the timetable gives a stop a parent, the adapter reports the
+parent's name, so a light rail stop whose parent is a railway station is reported under the station's name. That name
+is in this table only under `tfnsw-trains`. The same may hold for metro platforms and wharves.
+
+The parents are listed only in the light rail, metro and ferry timetables. Those sit behind the Open Data Hub key, which
+nobody here reads. The server keeps them in memory only, and the bake caches the bus timetable alone. So the names will
+come from the feed itself:
+
+- **The recording.** The orchestrating session is recording every vehicle that Viveka's local server reports, every
+  twenty seconds, from 7:45 to 9:05 am on 8 December.
+- **What it sends.** For each feed: each stop name the vehicles reported that this table lacks, how often it was seen,
+  and where the vehicle was.
+- **What happens then.** Each name goes to the stop it belongs to, by place. If a name fits two stops, as Central's may,
+  it goes to both, and the present-hour workstream chooses between them by the vehicle's place. Stops no vehicle called
+  at in that time stay unchecked.
+
+Until then, this file has none of these names. The three from the first check were not added on their own, because the
+recording will include them.
+
 ### Still not mine
 
-Checking Sydney's station ids and names against a day of live stop ids is the orchestrating session's. It waits on
-Transport for NSW's quota.
+Checking Sydney's station ids and names against a day of live stop ids is the orchestrating session's. Its recording
+from the morning peak is that check.
