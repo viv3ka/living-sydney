@@ -190,7 +190,7 @@ export const ROW = 1024;
  *    stream's way; stream; stretch); from `off[1]` four texels a stretch, its vertices (east, height, south: metres from the
  *    tile's centre; along: metres).
  *  - `dyn`, rewritten as the hour goes: per stream two texels, (density at uSince 0; its change a second; kind, plus the share
- *    of children or scooters; light at night) and (a pulse's start, seconds after the densities were written; its density; 0; 0).
+ *    of children or scooters; light at night) and (a pulse's start, seconds after the densities were written; its density; how many seconds it lasts; 0).
  *
  *  Slots are laid out for each stride: every place (1), every fourth (4), every sixteenth (16). */
 export interface Plan {
@@ -352,7 +352,7 @@ export function placeAt(P: Plan, M: number, slot: number, pt: number, since: num
   const pc = tx(P.data, P.off[0] + pi), si = pc[2], ri = pc[3], sa = tx(P.data, si * 2), sx = tx(P.data, si * 2 + 1), sc = tx(P.dyn, si * 2), sd = tx(P.dyn, si * 2 + 1);
   const sp = Math.abs(sa[0]), gap = sa[1], N = Math.floor((sp * 3600) / gap + 0.5), J = sx[1], sh = (N * pt) / 3600;
   const k = M * Math.ceil((pc[0] / gap - sh - J * 0.5) / M) + M * j, km = ((k % N) + N) % N, S = Math.floor(sa[3] * 16777216);
-  const x = (k + sh + J * (hk(km, S, 0) - 0.5)) * gap, te = since - x / sp; let den = sc[0] + sc[1] * te; if (te >= sd[0] && te < sd[0] + 90) den += sd[1];
+  const x = (k + sh + J * (hk(km, S, 0) - 0.5)) * gap, te = since - x / sp; let den = sc[0] + sc[1] * te; if (te >= sd[0] && te < sd[0] + sd[2]) den += sd[1];
   const kind = Math.floor(sc[2] + 0.001), variant = hk(km, S, 3) < sc[2] - kind, L = sx[0], a = sa[0] > 0 ? x : L - x;
   const w = [0, 1, 2, 3].map((c) => tx(P.data, P.off[1] + ri * 4 + c));
   let A = w[0], B = w[1]; if (a > w[1][3] && w[2][3] > w[1][3]) { A = w[1]; B = w[2]; } if (a > w[2][3] && w[3][3] > w[2][3]) { A = w[2]; B = w[3]; }

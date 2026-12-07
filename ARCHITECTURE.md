@@ -82,6 +82,17 @@ Metal drivers and cost a factor of ten. Normals come from screen-space derivativ
   click on a tree names it and says how that is known, from the tile and `trees.json` alone: from an inventory, mapped from
   the air (its species not recorded, its height measured), or probably one species of the community a vegetation map puts
   there (with no height or crown, since those are the bake's own).
+- **people** on foot and on wheels (`people.ts`, `people-plan.ts`, `people-gl.ts`; `docs/ACTIVE_TRAVEL_PLAN.md`, part 4 of the
+  design): simulated, never observed. They are loaded only in a city whose `meta.json` lists `p` tiles (a city without them
+  loads, draws and costs what it did; the module is a chunk of its own, handed three.js by the page). Each link carries
+  streams (a direction, a kind: walker, runner or rider, a speed), and each stream a lattice of places a fixed gap apart that
+  slides along at its speed and repeats every hour, by the wall clock, so every visitor sees the same people in the same places.
+  A place holds a person when a hash of it falls under the stream's density now, from the link's week (its flow, rhythm and
+  tide) and the reading `movement`; nothing is remembered between frames. A slot is one float; streams, pieces and stretches
+  are read by number from two float textures a tile. Up close the nearest places are figures (boxes that walk, run or pedal,
+  with lamps on bicycles at night) chosen on the CPU as the trees' nearest are; beyond, cards a person tall; further, one card
+  for 4 people, then for 16 (`GROUP`, decision 3), the coarser places being every fourth and sixteenth of the finer, so nothing
+  jumps. A click finds the link, never a person, and the panel says what is known of its flow in its basis's words.
 - **ground**: one shader for all surfaces. Overlays use painter's order with no depth writes. Lane markings, a hierarchy of street
   light (arterials bright, side streets dim, park paths dark) and representative cars are procedural.
 - **buildings**: facades, windows and occupancy by hour are procedural; the form is measured. Beyond window range a facade still
@@ -129,7 +140,7 @@ Metal drivers and cost a factor of ten. Normals come from screen-space derivativ
 
 ## What is not observed
 
-Cars on streets (labeled simulated), window lights, street-lamp pools outside Boston, tree species outside council inventories
+Cars on streets (labeled simulated), people on foot and riding (labeled simulated; where a count or a model says how many pass, the panel says which), window lights, street-lamp pools outside Boston, tree species outside council inventories
 (estimated from vegetation maps where shown, and labelled so), the species of a tree mapped only from the air, and the kind,
 size and place of every tree no inventory or survey gives (each drawn from the city's default mix), the grass's season (a curve set by hand), roof pitch of small houses outside Boston, and lane
 counts where OSM has none. These are representative and never presented as data.

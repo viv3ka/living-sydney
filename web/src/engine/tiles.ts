@@ -16,7 +16,7 @@ export interface CityMeta {
   /** `p`: people on foot and on wheels (docs/ACTIVE_TRAVEL_PLAN.md), in a city whose bake wrote them */
   tiles: Record<'g' | 'f' | 'b' | 'm' | 'l' | 't', [number, number][]> & { p?: [number, number][] };
   /** movement.json beside the tiles: true for that name, or another file's name; a city baked before says nothing */
-  movement?: boolean | string; hoods: { n: string; x: number; y: number; a: number; r: [number, number][] }[]; styles: string[];
+  movement?: boolean | string; /** the stations' nodes for pulses (engine/people.ts StationNodes), proposed */ stations?: string; hoods: { n: string; x: number; y: number; a: number; r: [number, number][] }[]; styles: string[];
 }
 type Decoded = { head: any; s: Sections; bytes: number };
 interface Tile { key: string; kind: string; tx: number; ty: number; cx: number; cz: number; state: 0 | 1 | 2 | 3; objs: THREE.Object3D[]; used: number; info?: Int16Array; names?: string[]; bytes: number; wantT: number; fails: number; trees?: TileTrees }

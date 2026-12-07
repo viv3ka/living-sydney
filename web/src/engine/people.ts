@@ -4,7 +4,7 @@ import { quadGeometry, riderGeometry, walkerGeometry } from './figures.ts';
 import { FIG_F, FIG_V, FLOW_F, FLOW_V, MARK_F, MARK_V, SHADOW_F, SHADOW_V } from './people-gl.ts';
 import { GROUP, GROUPS, ROW, bell, describeLink, decodeField, defaultRhythms, density, flowNow, multiplier, fieldAt, plan, rhythmOf, sunHour, writeDensity, type DayKind, type Moment, type Piece, type Plan, type Stream } from './people-plan.ts';
 import { readPTile, type PTile } from '../../../shared/movement/ptile.ts';
-import type { MovementFile, MovementReading, StationsFile } from '../../../shared/movement/shapes.ts';
+import type { MovementFile, MovementReading } from '../../../shared/movement/shapes.ts';
 import { parameters, type Parameters } from '../../../shared/movement/parameters.ts';
 import PARAMETERS from '../../../shared/movement/parameters.json';
 
@@ -34,10 +34,12 @@ const makeUniforms = () => ({
   uShow: { value: new T.Vector2(1, 1) }, uNear: { value: new T.Vector2(0, 30) }, uNearEye: { value: new T.Vector3() },
   /** pixels: below x a mark stands for four, below y for sixteen; z the smallest a mark is drawn */
   uLv: { value: new T.Vector4(3, 1.5, 1.5, 0) }, uA2C: D.a2c,
-  /** the flow layer's colours, from fewest people an hour to most (the ramp is set where the layer is made) */
-  uRamp: { value: [0, 1, 2, 3, 4].map(() => new T.Color()) },
+  /** the flow layer's colours, from fewest people an hour to most: one blue, light to dark over the day's pale ground and dark to
+   *  light over the night's (the dataviz skill's sequential ramp, steps 150, 300, 400, 550, 700, and 650, 500, 400, 250, 100) */
+  uRamp: { value: RAMP_DAY.map((h) => new T.Color(h)) }, uRampN: { value: RAMP_NIGHT.map((h) => new T.Color(h)) },
 });
 const STRIDES = GROUP ? [1, 4, 16] : [1];
+const RAMP_DAY = [0xb6d5f8, 0x6aabf1, 0x338ced, 0x1b64be, 0x0e3d7e], RAMP_NIGHT = [0x0f4a96, 0x2370cd, 0x338ced, 0x84b9f3, 0xcce3fd];
 function makeMats() {
   const mat = (v: string, f: string, defines: Record<string, number>, o: THREE.ShaderMaterialParameters = {}) =>
     new T.ShaderMaterial({ uniforms: { ...U, ...PU }, vertexShader: D.COMMON_VERT + v, fragmentShader: D.COMMON_FRAG + f, defines, ...o });
@@ -136,7 +138,13 @@ class Near {
 
 /** `P` defaults to shared/movement/parameters.json, bundled with this module (a dynamic import of its own would split the page's
  *  bundle, as Deps explains) */
-export interface PeopleOptions { movement: MovementFile | null; P?: Parameters; stations?: StationsFile | null }
+export interface PeopleOptions { movement: MovementFile | null; P?: Parameters; stations?: StationNodes[] | null }
+/** A station's nodes on the network, which the page needs to start a pulse from and stations.json (S) holds among much else
+ *  (1.8 MB for Sydney). Proposed: the bake writes these alone, as `city/stations.json`, named in meta.json's `stations`. */
+export interface StationNodes { id: string; nodes: number[] }
+/** Seconds from a vehicle coming to rest to its first people reaching the street (the plan, "Pulses"), and over which they
+ *  leave. */
+const PULSE_DELAY = 40, PULSE_SPAN = 90;
 /** The day kind in the city's own time. */
 export function dayKind(t: number, reading?: Partial<MovementReading> | null): DayKind {
   if (reading?.day === 'holiday') return 'sunday'; if (reading?.day) return reading.day;
@@ -161,14 +169,13 @@ export class People {
   /** figures up close: on the device tiers' quality, as many as `cap` × quality */
   near: Near; cap = 6000;
   private denAt = 0; private denWall = 0; private readingSeen: unknown = null; private schoolsSeen: unknown = null; private nearDirty = false;
-  private stations: Map<number, { x: number; z: number; n: number; foot: number }[]> | null = null;
+  private stations: Map<string, Set<number>> | null = null;
   constructor(o: PeopleOptions) {
     this.movement = o.movement; this.P = o.P ?? parameters(PARAMETERS); this.D = defaultRhythms(this.P); this.group.matrixAutoUpdate = false; this.near = new Near(this.cap, this.group);
     if (o.stations) this.useStations(o.stations);
   }
-  private useStations(f: StationsFile) { /* stations' nodes, for pulses: kept by node key, with where the station is */
-    const m = new Map<number, { x: number; z: number; n: number; foot: number }[]>(); void f; this.stations = m;
-  }
+  /** Stations' nodes, for pulses. */
+  useStations(list: StationNodes[]) { this.stations = new Map(list.map((s) => [s.id, new Set(s.nodes)])); this.denWall = 0; }
 
   /** A p tile's sections, as the worker decoded them: slots laid out and meshes made. Returns the bytes it keeps on the card. */
   add(key: string, tx: number, ty: number, s: Record<string, unknown>): number {
@@ -213,9 +220,29 @@ export class People {
     const S = this.schools; if (!S) return;
     for (const st of streams) { if (st.schoolDone) continue; st.schoolDone = true; if (st.mode !== 'walk' || st.kind !== 0) continue; let best = 1e9; for (let i = 0; i < S.length; i += 2) best = Math.min(best, Math.hypot(S[i] - st.mx, S[i + 1] - st.mz)); st.school = Math.max(0, 1 - best / 400); }
   }
-  /** Pulses: people off a train or bus, along the links that leave its station's nodes (the reading's `pulses`; stations.json
-   *  gives the nodes). Without stations.json the page has no nodes to start them from, and draws none. */
-  private pulses(_t: Tile, p: Plan) { for (const st of p.streams) { p.dyn[st.i * 8 + 4] = -1e4; p.dyn[st.i * 8 + 5] = 0; } }
+  /** Pulses: people off a train, tram, bus or ferry, walking out along the links that leave its station's nodes (the reading's
+   *  `pulses`; useStations gives the nodes), shared equally between those links and, on each, between its streams. Each
+   *  stream holds one pulse, the last; its people are the places that come onto the link in the PULSE_SPAN seconds (or more,
+   *  for a crowd) from PULSE_DELAY after the vehicle came to rest. They walk that first link only, and fade at its end as everyone does.
+   *  Without the stations' nodes the page has nowhere to start them, and draws none. */
+  private pulses(t: Tile, p: Plan) {
+    for (const st of p.streams) p.dyn.set([-1e4, 0, 0], st.i * 8 + 4);
+    const R = this.reading?.pulses, S = this.stations; if (!R?.length || !S) return;
+    for (const pu of R) {
+      const nodes = S.get(pu.station), t0 = ((pu.t > 1e11 ? pu.t : pu.t * 1000) - this.denAt) / 1000 + PULSE_DELAY; if (!nodes || t0 < -900 || t0 > 600) continue;
+      // the links that leave this station's nodes, in every loaded tile: how many, to share the people between them
+      let links = 0; const mine: Stream[] = [];
+      for (const u of this.tiles.values()) { const seen = new Set<number>(); for (const st of this.leaving(u, nodes)) { if (!seen.has(st.link)) { seen.add(st.link); links++; } if (u === t) mine.push(st); } }
+      // people a place can hold: a crowd too big for PULSE_SPAN seconds takes longer to leave, at most 0.85 to a place
+      for (const st of mine) { const n = (pu.n / links) * st.share, span = Math.max(PULSE_SPAN, (n * st.gap) / (0.85 * st.speed)); p.dyn.set([t0, (n * st.gap) / (span * st.speed), span], st.i * 8 + 4); }
+    }
+  }
+  /** A tile's walking streams that start at one of these station nodes. */
+  private leaving(t: Tile, nodes: Set<number>): Stream[] {
+    const out: Stream[] = [], d = t.tile.s.d, e = t.tile.s.e;
+    for (const st of t.plan.streams) { if (st.mode !== 'walk') continue; const end = st.dir > 0 ? 0 : 1; if (((d[st.link * 8 + 6] >> (end * 2)) & 3) === 1 && nodes.has(e[st.link * 2 + end])) out.push(st); }
+    return out;
+  }
 
   /** Every frame, after City.update: the clock, the densities when due, which tiles draw at which stride, the nearest figures. */
   update(cam: THREE.PerspectiveCamera, frame: number, quality: number, pxScale: number) {
@@ -312,6 +339,8 @@ export class People {
   stats() { let slots = 0, bytes = 0; for (const t of this.tiles.values()) { bytes += t.bytes; slots += t.plan.n; } return { tiles: this.tiles.size, slots, mb: Math.round(bytes / 1e5) / 10, near: this.near.drawn, R: Math.round(PU.uNear.value.x) }; }
 }
 export { GROUPS, density };
+/** The line the layers drawer shows under "People on foot" and "People riding" (decision 3 sets it with GROUP). */
+export const LAYER_HINT = GROUP ? `Far off, a mark stands for ${GROUPS[1]} people; farther, for ${GROUPS[2]}.` : '';
 
 /** The panel's words for link `i` of tile `key` now (app.ts shows them). */
 export function linkWords(p: People, key: string, i: number, when: string): { title: string; lines: string[]; basis: string } | null {

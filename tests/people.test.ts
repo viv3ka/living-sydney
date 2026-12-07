@@ -8,7 +8,8 @@ import { decodeTile } from '../web/src/engine/codec.ts';
 import { readPTile, type PLink, type Week } from '../shared/movement/ptile.ts';
 import { parameters } from '../shared/movement/parameters.ts';
 import { CHILDREN, GROUP, GROUPS, NUMBERS_EVERYWHERE, SCOOTERS, WIDTH, defaultRhythms, density, describeLink, flowNow, forward, hk, placeAt, plan, rhythmOf, writeDensity, type Moment } from '../web/src/engine/people-plan.ts';
-import { GL } from '../web/src/engine/people.ts';
+import { GL, People, init } from '../web/src/engine/people.ts';
+import { COMMON_FRAG, COMMON_VERT, U } from '../web/src/engine/env.ts';
 import { LAYERS } from '../web/src/live/layers.ts';
 import { PEOPLE_LAYERS, hasPeople, offerPeopleLayers } from '../web/src/live/people-layers.ts';
 
@@ -116,6 +117,28 @@ describe('people on the lattice', () => {
     expect(hk(0, 0, 0)).toBeCloseTo(hk(0, 0, 0), 12); expect(hk(5, 123, 1)).not.toBe(hk(5, 123, 2));
     // hu(1) of the lowbias32 hash, as GLSL computes it in uint
     const vals = [hk(1, 0, 0), hk(17, 99, 3)]; for (const v of vals) { expect(v).toBeGreaterThanOrEqual(0); expect(v).toBeLessThan(1); }
+  });
+});
+
+describe('pulses', () => {
+  it('send a vehicle\'s people out along the links that leave its station\'s nodes, for 90 seconds (more for a crowd) from 40 after it stops', () => {
+    init({ T: THREE, U, COMMON_FRAG, COMMON_VERT, a2c: { value: 1 }, hourIn: () => 13, timeZone: 'Australia/Sydney' });
+    const T0 = Date.parse('2026-12-08T13:05:00+11:00'), p = new People({ movement: null, stations: [{ id: 'S1', nodes: [211] }] }); p.at = T0;
+    (p as any).denAt = T0; p.reading = { pulses: [{ station: 'S1', t: T0 + 5000, n: 300, why: 'test' }] };
+    p.add('p:0_0', 0, 0, dec.s as Record<string, unknown>);
+    const t = p.tileOf('p:0_0')!, Q = t.plan, link = tile.links().findIndex((l) => l.id === 17);
+    const out = Q.streams.filter((st) => st.link === link && st.mode === 'walk' && st.dir === -1), back = Q.streams.filter((st) => st.link === link && st.dir === 1), other = Q.streams.filter((st) => st.link !== link);
+    expect(out.length).toBeGreaterThan(0);
+    // link 17 is the only one leaving the station's node: all 300 people go out along it, shared by its streams
+    let people = 0; for (const st of out) { expect(Q.dyn[st.i * 8 + 4]).toBeCloseTo(45, 6); const den = Q.dyn[st.i * 8 + 5]; expect(den).toBeGreaterThan(0); const span = Q.dyn[st.i * 8 + 6]; expect(span).toBeGreaterThanOrEqual(90); expect(den).toBeLessThanOrEqual(0.85 + 1e-6); people += (den * span * st.speed) / st.gap; }
+    expect(people).toBeCloseTo(300, 3);
+    for (const st of [...back, ...other]) expect(Q.dyn[st.i * 8 + 5]).toBe(0);
+    // and on the lattice: more people on the link while the pulse walks it than before it starts
+    const full = (since: number) => { let n = 0; for (const s of Q.slots[1]) { const r = placeAt(Q, 1, s, 600, since, origin); if (r.on && out.some((st) => st.i === Q.data[(Q.off[0] + (s >> 5)) * 4 + 2])) n++; } return n; };
+    expect(full(45 + 60)).toBeGreaterThan(full(30) + 3);
+    // no stations' nodes, no pulses
+    const q = new People({ movement: null }); (q as any).denAt = T0; q.reading = p.reading; q.add('p:0_0', 0, 0, dec.s as Record<string, unknown>);
+    for (const st of q.tileOf('p:0_0')!.plan.streams) expect(q.tileOf('p:0_0')!.plan.dyn[st.i * 8 + 5]).toBe(0);
   });
 });
 

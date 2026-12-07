@@ -27,7 +27,7 @@ void lattice(float M){
   fKm=mod(k,N); fS=uint(sa.w*16777216.);
   float x=(k+sh+J*(hk(fKm,fS,0u)-.5))*gap; fX=x;
   ${'' /* the density when the place came onto the link, and a pulse of people off a train */}
-  float te=uSince-x/sp, den=sc.x+sc.y*te; if(te>=sd.x&&te<sd.x+90.) den+=sd.y;
+  float te=uSince-x/sp, den=sc.x+sc.y*te; if(te>=sd.x&&te<sd.x+sd.z) den+=sd.y;
   fKind=floor(sc.z+.001); fVar=hk(fKm,fS,3u)<fract(sc.z)?1.:0.; fLamp=sc.w;
   fOff=x<pc.x||x>=pc.y||hk(fKm,fS,1u)>=den||(fKind<1.5?uShow.x:uShow.y)<.5;
   if(fOff) return;
@@ -177,7 +177,8 @@ export const SHADOW_F = /* glsl */ `
 varying vec3 vW; varying float vK, vY;
 void main(){ float k=vK*(1.-.5*vY)*shadowAt(vW,vec3(0.,1.,0.))*cloudShadow(vW); gl_FragColor=vec4(vec3(1.-k),1.); }`;
 
-/** The flow layer: each link a ribbon, at least two pixels wide, coloured by how many people pass it an hour now. */
+/** The flow layer: each link a ribbon, at least 2.4 pixels wide, coloured by how many people pass it an hour now, on a log scale
+ *  from one an hour to ten thousand. */
 export const FLOW_V = /* glsl */ `
 uniform float uPx; attribute vec4 rib; attribute float flow; varying vec3 vW; varying float vF;
 void main(){
@@ -186,9 +187,10 @@ void main(){
   vec3 p=wp+vec3(rib.x,0.,rib.y)*hw*rib.w; p.y+=.15; vF=flow; vW=p; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
 }`;
 export const FLOW_F = /* glsl */ `
-uniform vec3 uRamp[5]; varying vec3 vW; varying float vF;
+uniform vec3 uRamp[5], uRampN[5]; varying vec3 vW; varying float vF;
+vec3 ramp(vec3 r[5], float f){ int i=int(f); return mix(r[i],r[min(i+1,4)],fract(f)); }
 void main(){
   if(vF<0.) discard;
-  float f=clamp(vF,0.,.999)*4.; int i=int(f); vec3 c=mix(uRamp[i],uRamp[min(i+1,4)],fract(f));
-  gl_FragColor=vec4(fog(c*(.55+.45*max(uSunCol.x*.4,uLamps)),vW,cameraPosition),1.);
+  float f=clamp(vF,0.,.999)*4.;
+  gl_FragColor=vec4(fog(mix(ramp(uRamp,f),ramp(uRampN,f),smoothstep(.2,.8,uNight)),vW,cameraPosition),1.);
 }`;
