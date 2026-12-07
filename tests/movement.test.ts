@@ -5,6 +5,8 @@ import { gunzipSync } from 'node:zlib';
 import { decodeTile } from '../web/src/engine/codec.ts';
 import { BASES, KEY_LIMIT, KINDS, people, readPTile, volumeCode, type PLink } from '../shared/movement/ptile.ts';
 import { checkParameters, isFallback, leaves, loadParameters, use } from '../shared/movement/parameters.ts';
+import { LAYERS } from '../web/src/live/layers.ts';
+import { CITY } from '../shared/city.ts';
 
 // The fixture tile was written by the bake's own codec (tools/bake/ptile_fixture.py) from hand-made links; expected.json is
 // what tools/bake/ptile.py reads back from it, and tools/bake/tests/test_ptile.py checks the same file against the same tile.
@@ -61,4 +63,15 @@ describe('parameters', async () => {
     const bad = structuredClone(P); bad.speed.walk.mean.standing = 'M'; (bad.speed.run.sd as { fallback?: unknown }).fallback = undefined; bad.reach.betweenness.radius.src = '';
     expect(checkParameters(bad)).toEqual(['speed.walk.mean: a value whose standing is M must be null', 'speed.run.sd: null without why and fallback', 'reach.betweenness.radius: no src']);
   });
+});
+
+describe('layers', () => {
+  const src = readFileSync(new URL('../web/src/live/layers.ts', import.meta.url), 'utf8');
+  it('define the contract\'s layers for people on foot and riding, and the estimated flow', () => {
+    for (const [id, name, group, on, note] of [['walking', 'People on foot', 'Moving', true, 'simulated'], ['riding', 'People riding', 'Moving', true, 'simulated'], ['active-flow', 'Walking and riding, estimated', 'Streets', false, 'estimated']] as const)
+      expect(src).toMatch(new RegExp(`id: '${id}', name: '${name}', group: '${group}', on: ${on},.*note: '${note}', where: \\[\\] \\}`));
+  });
+  it('offer none of them while no city has p tiles', () => { for (const id of ['walking', 'riding', 'active-flow']) expect(LAYERS.map((l) => l.id)).not.toContain(id); });
+  it.runIf(CITY.id === 'melbourne')('show Melbourne\'s pedestrian counters as walking and riding counters, delayed, as they were', () =>
+    expect(LAYERS.find((l) => l.id === 'people')).toMatchObject({ name: 'Walking and riding counters', group: 'Streets', on: true, kinds: ['sensor'], note: 'delayed', sources: /^com-pedestrian/ }));
 });

@@ -381,5 +381,5 @@ describe.runIf(MEL)('City of Melbourne parking bay sensors', () => {
 
 describe('layers', () => {
   it.runIf(CITY.id !== 'melbourne')('keeps Melbourne\'s pedestrian counters out of other cities\' layer list', () => expect(LAYERS.map((l) => l.id)).not.toContain('people'));
-  it.runIf(MEL)('lists the pedestrian counters in Melbourne', () => expect(LAYERS.find((l) => l.id === 'people')?.name).toBe('Pedestrian counters'));
+  it.runIf(MEL)('lists the pedestrian counters in Melbourne, as walking and riding counters', () => expect(LAYERS.find((l) => l.id === 'people')?.name).toBe('Walking and riding counters'));
 });
