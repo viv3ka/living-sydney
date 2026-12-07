@@ -31,6 +31,8 @@ export interface City {
   timeZone: string;
   locale: string;
   units: 'metric' | 'imperial';
+  /** Which side of the road traffic keeps to; unset, the right (Boston's). The ground's street cars keep to it. */
+  drive?: 'left' | 'right';
   /** `runways`: opposite threshold pairs [id, lat, lon, id, lat, lon] (OurAirports); empty turns runway inference off. */
   airport: LatLon & { name: string; icao: string; elevationM: number; runways: [string, number, number, string, number, number][] };
   /** GPS height minus sea-level height here (geoid undulation, metres), for aircraft that report only GPS altitude; unset, none

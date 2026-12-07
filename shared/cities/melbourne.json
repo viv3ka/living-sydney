@@ -17,6 +17,7 @@
   "timeZone": "Australia/Melbourne",
   "locale": "en-AU",
   "units": "metric",
+  "drive": "left",
   "airport": { "name": "Melbourne Airport", "icao": "YMML", "lat": -37.6733, "lon": 144.8433, "elevationM": 132, "runways": [
     ["16", -37.6532, 144.8350, "34", -37.6858, 144.8410],
     ["09", -37.6607, 144.8223, "27", -37.6623, 144.8480]

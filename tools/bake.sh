@@ -36,7 +36,8 @@ if [ "$I3S" = 1 ]; then
 fi
 [ -z "$HAG" ] || ls "$G/hag" | grep -q hag || "$PY" tools/bake/fetch_hag.py "$G/hag"
 "$PY" tools/bake/inputs.py dtm "$G/hag"
-[ -s "$G/osm/layers.pkl" ] || "$PY" tools/bake/osm_extract.py "$PBF" "$G/osm/layers.pkl"
+# extract the layers again when the extractor has changed since (it keeps more than it did)
+[ -s "$G/osm/layers.pkl" ] && [ "$G/osm/layers.pkl" -nt tools/bake/osm_extract.py ] || "$PY" tools/bake/osm_extract.py "$PBF" "$G/osm/layers.pkl"
 # rebuild the rasters when they are missing or older than the last file added to .geo/hag
 [ -s "$G/ras/dtm10f.npy" ] && [ "$G/ras/dtm10f.npy" -nt "$G/hag" ] || { "$PY" tools/bake/rasters.py "$G/hag" "$G/ras"; "$PY" tools/bake/fill_dtm.py "$G/ras"; }
 # bake beside the current city and swap it in at the end, so a failed bake leaves the last one working

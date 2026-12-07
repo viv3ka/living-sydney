@@ -6,7 +6,12 @@ from geo import *
 pbf, out = sys.argv[1], sys.argv[2]
 fab = osmium.geom.WKBFactory()
 PAD = 0.01
-L = {k: [] for k in ('road', 'rail', 'area', 'water', 'waterway', 'pier', 'tree', 'place', 'poi', 'runway', 'barrier', 'named_building', 'part')}
+L = {k: [] for k in ('road', 'rail', 'area', 'water', 'waterway', 'pier', 'tree', 'place', 'poi', 'runway', 'barrier', 'named_building', 'part', 'sign')}
+# what a junction is drawn from (junctions.py): the signals, signs and crossings mapped on the roads' nodes, and a few of a
+# road's own tags, kept with it as its last item
+SIGN = ('traffic_signals', 'stop', 'give_way', 'crossing', 'mini_roundabout')
+SIGN_TAGS = ('crossing', 'crossing:markings', 'crossing_ref', 'direction', 'traffic_signals:direction')
+ROAD_TAGS = ('junction', 'width', 'footway', 'crossing', 'crossing:markings', 'oneway')
 ROAD = {'motorway':0,'motorway_link':0,'trunk':1,'trunk_link':1,'primary':2,'primary_link':2,'secondary':3,'secondary_link':3,'tertiary':4,'tertiary_link':4,
         'residential':5,'unclassified':5,'living_street':5,'service':6,'pedestrian':7,'footway':8,'cycleway':8,'path':8,'steps':8,'busway':4,'track':9}
 AREA = {('leisure','park'):'park',('leisure','garden'):'park',('leisure','golf_course'):'golf',('leisure','pitch'):'pitch',('leisure','track'):'track',('leisure','playground'):'playground',
@@ -30,6 +35,7 @@ for o in fp:
     if o.is_node():
         if not inb(o.location.lon, o.location.lat): continue
         x, y = fwd(o.location.lon, o.location.lat); x, y = float(x), float(y)
+        if t.get('highway') in SIGN: L['sign'].append((x, y, t['highway'], {k: t[k] for k in SIGN_TAGS if k in t}))
         if t.get('natural') == 'tree': L['tree'].append((x, y, t.get('leaf_type', ''), t.get('height', '')))
         if 'place' in t and 'name' in t: L['place'].append((x, y, t['place'], t['name'], t.get('population', '')))
         if 'name' in t:
@@ -49,7 +55,7 @@ for o in fp:
         g = to_local(g)
         br = t.get('bridge') not in (None, 'no'); tn = t.get('tunnel') not in (None, 'no') ; ly = t.get('layer', '0')
         if hw in ROAD:
-            L['road'].append((g, ROAD[hw], hw.endswith('_link'), br, tn, ly, t.get('name', ''), t.get('lanes', ''), t.get('oneway', ''), t.get('service', ''), t.get('ref', ''), t.get('sidewalk', ''), hw, t.get('maxspeed', ''), t.get('turn:lanes','') ))
+            L['road'].append((g, ROAD[hw], hw.endswith('_link'), br, tn, ly, t.get('name', ''), t.get('lanes', ''), t.get('oneway', ''), t.get('service', ''), t.get('ref', ''), t.get('sidewalk', ''), hw, t.get('maxspeed', ''), t.get('turn:lanes',''), {k: t[k] for k in ROAD_TAGS if k in t}))
         elif rw in ('rail', 'subway', 'light_rail', 'tram', 'narrow_gauge'):
             L['rail'].append((g, rw, br, tn, ly, t.get('name', ''), t.get('service', ''), t.get('usage', '')))
         elif ww in ('river', 'stream', 'canal'): L['waterway'].append((g, ww, t.get('name', ''), tn))

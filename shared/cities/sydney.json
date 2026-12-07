@@ -14,6 +14,7 @@
   "timeZone": "Australia/Sydney",
   "locale": "en-AU",
   "units": "metric",
+  "drive": "left",
   "airport": { "name": "Sydney Airport", "icao": "YSSY", "lat": -33.9461, "lon": 151.1772, "elevationM": 6, "runways": [] },
   "geoidM": 22,
   "auroraKp": 7,
