@@ -120,6 +120,7 @@ city, and the `city definitions` tests check every file in `shared/cities/`.
 CITY=melbourne npm run bake               # needs tools/bake/cities/melbourne.py; writes web/public/melbourne/city/
 CITY=melbourne tools/pack-city.sh         # release/living-melbourne-city-<version>.tar, pinned in deploy/cities/melbourne.env
 CITY=melbourne tools/get-city.sh          # installs the pinned version (or a file given as the argument)
+gh release upload city release/living-melbourne-city-<version>.tar   # publishes it: get-city.sh downloads a pin from the `city` release
 CITY=melbourne npx tsx tools/sea-normals.ts   # needs `ocean` in the definition; writes shared/sea-normals/melbourne.json
 ```
 
