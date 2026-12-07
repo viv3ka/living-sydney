@@ -8,11 +8,7 @@ import json, os
 from . import network as N
 from . import fit as F, week as W, assign as A
 
-STOP_SRC = {
-    'rail': ('reach.toTrain.median', 'median', 'Daniels and Mulley 2013\'s median walk from home to a train (reach.toTrain.median)'),
-    'tram': ('reach.toBusTram.mean', 'mean', 'the report\'s mean walk to a bus or tram stop (reach.toBusTram.mean)'),
-    'bus': ('reach.toBusTram.mean', 'mean', 'the report\'s mean walk to a bus or tram stop (reach.toBusTram.mean)'),
-}
+STOPS = ('rail', 'tram', 'bus')
 
 
 def assumed(fallback, why, src, unit=None, note=None):
@@ -84,14 +80,13 @@ def record(city, calib, root=N.ROOT):
     for key, b in calib.items():
         if key.endswith('.how'): continue
         how = calib[key + '.how']; cls = key.split('.', 1)[1]
-        if cls not in STOP_SRC or not key.startswith('walk.'):
+        if cls not in STOPS or not key.startswith('walk.'):
             trips[key] = {'value': round(float(b), 3), 'unit': 'per km',
                           'src': f'computed by workstream M (tools/movement/model.py --parameters): the decay exp(-beta d) at which {key}\'s trips from {city.capitalize()}\'s homes, on the baked network, have the survey\'s mean length, {how["target"]} m ({how.get("basis")}); the mean came out at {how["tries"][-1][1]} m',
                           'standing': 'computed'}
             continue
-        ref, what, said = STOP_SRC[cls]
         dec[cls] = {'value': round(float(b), 3), 'unit': 'per km',
-                    'src': f'computed by workstream M (tools/movement/model.py --parameters): the decay exp(-beta d) at which walks between {city.capitalize()}\'s {cls} stops and the homes and jobs round them, on the baked network, have {said}, {how["target"]} m; the {what} came out at {how["tries"][-1][1]} m',
+                    'src': f'computed by workstream M (tools/movement/model.py --parameters): the decay exp(-beta d) at which the walks between {city.capitalize()}\'s {cls} stops and the homes and jobs round them, on the baked network, average {how["target"]} m, {how["basis"]}; they came out at {how["tries"][-1][1]} m',
                     'standing': 'computed'}
     m = {'stopDecay': m['stopDecay'], 'tripDecay': m['tripDecay']} | choices()
     head = text[:text.index(',\n "model": {')] if '\n "model": {' in text else text.rstrip()[:-1].rstrip()

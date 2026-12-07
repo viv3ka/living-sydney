@@ -12,7 +12,7 @@ import argparse, json, os, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import numpy as np
 
-from modellib import network as N, components as Cm, loads as Ld, counts as Cn, fit as F, week as W, assign as A
+from modellib import network as N, components as Cm, loads as Ld, counts as Cn, fit as F, week as W, assign as A, legs as Lg
 from modellib.trips import BAND_KEYS
 
 
@@ -39,25 +39,28 @@ def calibrations(inp, comps, root=N.ROOT):
     the trips of the components held to the survey (and riding's to shops and for recreation). Each is cached by the inputs
     it rests on (a riding decay by the riding graph's rule as well), so that a change to riding leaves walking's decays be."""
     P = Cm.parameters(root)
+    T = Lg.targets(inp, P, root) if any(c.kind == 'stops' for c in comps) else {}
     out = {}
     for c in comps:
-        path = os.path.join(N.work_dir(inp.city, root), f'calibration-{c.key}-' + N.digest(inp.stamp(), Ld.inputs_key(inp, c.mode), c.describe(), P.get('reach'), 'c4') + '.json')
+        held = T.get(c.cls) if c.kind == 'stops' else None
+        key = [inp.stamp(), Ld.inputs_key(inp, c.mode), c.describe(), P.get('reach')] + ([list(held), 'c5'] if held else ['c4'])     # a stops decay by its target
+        path = os.path.join(N.work_dir(inp.city, root), f'calibration-{c.key}-' + N.digest(*key) + '.json')
         if os.path.exists(path):
             with open(path) as f: out |= json.load(f)
             continue
-        one = calibrate(inp, c, P, root)
+        one = calibrate(inp, c, P, root, T)
         with open(path, 'w') as f: json.dump(one, f, indent=1)
         out |= one
     return out
 
 
-def calibrate(inp, c, P, root):
-    """One component's decay: {key: beta, key.how: what it was held to and the tries}, or {} if it is not calibrated."""
+def calibrate(inp, c, P, root, T=None):
+    """One component's decay: {key: beta, key.how: what it was held to and the tries}, or {} if it is not calibrated. A stops
+    component's walks are held to the mean walk of its kind in the city's survey (legs.targets)."""
     if c.kind == 'stops':
-        if c.cls == 'rail': target, what = P['reach']['toTrain']['median']['value'], 'median'
-        else: target, what = P['reach']['toBusTram']['mean']['value'], 'mean'
-        b, tries = Ld.calibrate_stops(inp, c, target, what)
-        return {c.key: b, c.key + '.how': {'target': target, 'what': what, 'tries': tries}}
+        target, basis = (T or Lg.targets(inp, P, root))[c.cls]
+        b, tries = Ld.calibrate_stops(inp, c, target, 'mean')
+        return {c.key: b, c.key + '.how': {'target': target, 'what': 'mean', 'tries': tries, 'basis': basis}}
     if c.kind == 'cells' and c.origin == 'survey':      # the trips the surveys measure: their mean length is the survey's
         target, basis = Cm.trip_length(inp.city, c, root)
         if target is None: return {}

@@ -497,6 +497,53 @@ class Reproducible(unittest.TestCase):
             shutil.rmtree(d)
 
 
+class StopWalks(unittest.TestCase):
+    """Decision 2 of 8 December: the walks to and from stops are held to each city's survey. Melbourne's take VISTA's
+    walking legs by the mode they lead to, from its unit records; Sydney's the Household Travel Survey's mean walking leg,
+    the walk to a train kept at 749/480 of the walk to a bus or tram. Every target is a mean."""
+
+    def held(self, city, root, vol):
+        import types
+        sys.path.insert(0, os.path.join(ROOT, 'tools', 'movement'))
+        import model as M
+        from modellib import loads as Ld, components as Cm
+        got, keep = {}, Ld.calibrate_stops
+        Ld.calibrate_stops = lambda inp, c, target, what: (got.__setitem__(c.cls, (target, what)), (1.0, []))[1]
+        cls = np.array(list(vol)); v = np.array(list(vol.values()), float)
+        inp = types.SimpleNamespace(city=city, stops=types.SimpleNamespace(cls=cls, day=lambda what, day='weekday': v / 2))
+        try:
+            for c in vol: M.calibrate(inp, types.SimpleNamespace(kind='stops', cls=c, key='walk.' + c), Cm.parameters(ROOT), root)
+        finally: Ld.calibrate_stops = keep
+        return got
+
+    def test_sydney_holds_the_survey_leg_and_the_published_proportion(self):
+        root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, root)
+        os.makedirs(os.path.join(root, 'shared', 'movement', 'sydney'))
+        with open(os.path.join(root, 'shared', 'movement', 'sydney', 'totals.json'), 'w') as f:
+            json.dump({'areas': [{'kind': 'gccsa', 'years': {'2023/24': {'trips': {'walkLeg': {'km': 0.5}}}, '2024/25': {'trips': {'walkLeg': {'km': 0.6}}}}}]}, f)
+        got = self.held('sydney', root, {'rail': 100.0, 'tram': 0.0, 'bus': 300.0})
+        self.assertEqual({c: w for c, (t, w) in got.items()}, {'rail': 'mean', 'tram': 'mean', 'bus': 'mean'})
+        self.assertAlmostEqual(got['rail'][0] / got['bus'][0], 749 / 480, places=2)
+        self.assertAlmostEqual((100 * got['rail'][0] + 300 * got['bus'][0]) / 400, 600, delta=1)
+
+    def test_melbourne_takes_vistas_legs_by_mode(self):
+        root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, root)
+        d = os.path.join(root, '.geo', 'dl', 'ends', 'vista'); os.makedirs(d)
+        head = ['tripid', 'dayType', 'trippoststratweight'] + [f'mode{i}' for i in range(1, 10)] + [f'dist{i}' for i in range(1, 10)]
+        def trip(i, day, w, *legs):
+            m = [l[0] for l in legs] + ['Not applicable'] * (9 - len(legs)); k = [str(l[1]) for l in legs] + [''] * (9 - len(legs))
+            return [str(i), day, w] + m + k
+        rows = [trip(1, 'Weekday', '1', ('Walking', 0.8), ('Train', 10), ('Walking', 0.6)),
+                trip(2, 'Weekday', '2', ('Walking', 0.3), ('Tram', 2)),
+                trip(3, 'Weekday', '1', ('Walking', 0.5), ('Public Bus', 3), ('Walking', 0.1), ('Train', 5), ('Walking', 1.0)),   # 0.1: a change
+                trip(4, 'Weekend', '1', ('Walking', 5.0), ('Train', 10)),
+                trip(5, 'Weekday', '1,500.0', ('Vehicle Driver', 4), ('Walking', 0.2))]
+        import csv
+        with open(os.path.join(d, 'trips_vista_2023_2024.csv'), 'w', newline='') as f: csv.writer(f).writerows([head] + rows)
+        got = self.held('melbourne', root, {'rail': 1.0, 'tram': 1.0, 'bus': 1.0})
+        self.assertEqual(got, {'rail': (800, 'mean'), 'tram': (300, 'mean'), 'bus': (500, 'mean')})
+
+
 class Parameters(unittest.TestCase):
     """--parameters writes the model's section and leaves every other line of parameters.json as it was."""
 
@@ -508,7 +555,7 @@ class Parameters(unittest.TestCase):
             src = os.path.join(ROOT, 'shared', 'movement', 'parameters.json'); dst = os.path.join(d, 'shared', 'movement', 'parameters.json')
             shutil.copy(src, dst)
             before = open(src, encoding='utf-8').read()
-            calib = {'walk.rail': 1.8, 'walk.rail.how': {'target': 749, 'what': 'median', 'tries': [[1.8, 750]]},
+            calib = {'walk.rail': 1.8, 'walk.rail.how': {'target': 695, 'what': 'mean', 'tries': [[1.8, 690]], 'basis': 'VISTA'},
                      'walk.errands': 2.4, 'walk.errands.how': {'target': 815, 'what': 'mean', 'tries': [[2.4, 812]], 'basis': 'VISTA'}}
             Pm.record('melbourne', calib, root=d); Pm.record('sydney', calib, root=d); Pm.record('melbourne', calib, root=d)
             after = open(dst, encoding='utf-8').read()
