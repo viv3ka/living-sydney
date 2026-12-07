@@ -17,6 +17,13 @@ So the session that wrote this plan orchestrates it from this branch, and A bega
 of merging or deploying: A's checked work waits on its branch until she does, and the other decisions at the end
 stand open, except the seventh and eighth: the large downloads are fine, and so are the Opal files.
 
+Workstream A finished the same evening on the branch `claude/active-travel-a-groundwork-7392dd` (`f915754`), and the
+orchestrating session checked it: typecheck clean; 232 tests passing for Sydney and 243 for Melbourne; its eight
+Python tests passing; the fixture tile read back with 20 links of all ten kinds; the validator refusing its bad
+samples; 273 records in Sydney's registry and 237 in Melbourne's with no id twice; and the layer list changed only as
+the plan said. Its hand-over (`docs/active-travel/handoff-groundwork.md` on that branch) raised ten points about the
+contract, answered under "Amendments" below. It is not merged here: that waits on her word.
+
 ## What the cities show of people today
 
 | | Sydney | Melbourne |
@@ -259,6 +266,30 @@ hold the typical week, four bytes a link: `w` for walking and `r` for riding, ea
 **tide**, and **basis and source**. The letters `p`, `a` and `i` are left alone: in every other tile they are a mesh's
 positions, attributes and indices, and `tools/bake/compare_city.py` reads them so.
 
+**Amendments of 7 December 2026**, from workstream A's hand-over. Each stands as part of the contract.
+
+- *Keys and ids are below 2^31.* The codec loses a uint32 delta of 2^31 or more, and mending it would touch the codec
+  every live tile passes through. So `e` and `u` hold 31-bit hashes, which collide in the hundreds across a city. Two
+  link ends are therefore one node only when their keys are equal **and** their end vertices are the same point, in all
+  three coordinates; N snaps the ends of links that meet to one point. An id need only be unique within its tile (N
+  checks, and changes one that is not): a link is known by its tile and its id together.
+- *The attribute bytes* (`d`) are as `tools/bake/ptile.py`'s docstring gives them. N records them in `ARCHITECTURE.md`
+  with the first real tile.
+- *Distance along a link* is the walk, measured in three dimensions, so that a flight of steps is as long as it is to
+  climb.
+- *Scooters are not a mode.* A riding class in `movement.json` may carry `scooter`, the share of its riders on
+  scooters from 0 to 1, and the page draws that share of them so. Nothing else in the tile or the reading knows of
+  scooters.
+- *`fit.withinTwo` and `withinThree`* are numbers of sites, so the share is the number over `sites`.
+- *The reading's bytes.* A `ratio` byte `b` means `2^((b − 128) / 32)`, from a sixteenth to nearly sixteen in steps of
+  about 2%; a `trust` byte means `b / 255`. One pair of functions in `shared/movement/` encodes and decodes them for L
+  and R alike.
+- *`stations.json`* has the shape `shared/movement/shapes.ts` gives it: each number says whether it is the provider's
+  count, the provider's model or our own spreading; fullness is a share for each of the feeds' occupancy categories,
+  with each category's meaning in people from the provider's own definition, or null.
+- *Decay for school and visitor walks* is in no source the research opened. G fits both from VISTA's trip lengths by
+  purpose and writes them into `parameters.json` with that source; until then they are null and nothing uses a guess.
+
 - Volume `v` means `2^(v/14) − 1` people passing in both directions on an average weekday of the year, in all weathers.
   Zero is none; 255 is about 300,000. One step is 5%.
 - Class is an index into `movement.json`'s classes; 0 is none.
@@ -344,7 +375,8 @@ by flow. Each is offered only in a city that has something behind it.
 
 ## What the research found
 
-Three reports and their candidate registry records are in `docs/active-travel/`. Read a report before building from
+Three reports are in `docs/active-travel/`; their candidate records are in `registry/<city>/` once workstream A's
+branch is merged, and in `docs/active-travel/*.records.json` until then. Read a report before building from
 it: each gives the exact request behind every figure, the licence in the provider's own words, and a list of what it
 could not verify. Every request was made on 7 December 2026 without a key, an account or a login.
 
