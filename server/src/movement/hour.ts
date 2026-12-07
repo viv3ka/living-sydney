@@ -107,21 +107,19 @@ export class PresentHour {
     const { counters: all, down } = forField(ents), field: Partial<Record<Mode, Field>> = {}, from: Record<Mode, string[]> = { walk: [], ride: [] }, aside: Partial<Record<Mode, string>> = {};
     const counters = T.day === 'holiday' ? [] : all;
     for (const mode of ['walk', 'ride'] as const) {
-      const pts: Point[] = [];
-      let n = 0;
+      const pts: Point[] = [], kindOf = new Map<Point, string>();
       if (T.day === 'holiday') { const out = all.filter((c) => c.mode === mode && c.trust && c.count !== null && c.usual !== null).length; if (out) aside[mode] = `${out} counter${out > 1 ? 's' : ''} left out on a public holiday, their usual a working day's`; }
       for (const c of counters) {
         if (c.mode !== mode || !c.trust || c.count === null || c.usual === null) continue;
         const e = this.store.entities.get(c.id), trust = c.trust * ageTrust(now - (e?.t ?? now)); if (trust <= 0.01) continue;
-        pts.push({ x: toX(c.lon), z: toZ(c.lat), ratio: counterRatio(c.count, c.usual), trust, reach: COUNTER_REACH[mode], from: 1 }); n++;
+        pts.push({ x: toX(c.lon), z: toZ(c.lat), ratio: counterRatio(c.count, c.usual), trust, reach: COUNTER_REACH[mode], from: 1 });
       }
-      if (n) from[mode].push(`${n} counter${n > 1 ? 's' : ''}`);
-      if (mode === 'walk' && this.vehicles.length) {
-        for (const v of this.vehicles) pts.push({ x: v.x, z: v.z, ratio: v.ratio, trust: ARRIVAL_TRUST * vehicleAgeTrust(now - v.t), reach: VEHICLE_REACH, from: 2 });
-        const kinds = [...new Set(this.vehicles.map((v) => KIND_ONE[v.kind] ?? v.kind))];
-        from.walk.push(`the fullness of ${this.vehicles.length} ${kinds.length > 1 ? kinds.slice(0, -1).join(', ') + ' and ' + kinds.at(-1) : kinds[0]} arrival${this.vehicles.length > 1 ? 's' : ''} (a correlation)`);
-      }
+      if (mode === 'walk') for (const v of this.vehicles) { const p: Point = { x: v.x, z: v.z, ratio: v.ratio, trust: ARRIVAL_TRUST * vehicleAgeTrust(now - v.t), reach: VEHICLE_REACH, from: 2 }; pts.push(p); kindOf.set(p, KIND_ONE[v.kind] ?? v.kind); }
+      // what the field is from, counted after the densest 10 km is kept
       const { kept, left } = densest(pts), f = buildField(kept); if (f) field[mode] = f;
+      const n = kept.filter((p) => p.from === 1).length, vs = kept.filter((p) => p.from === 2), kinds = [...new Set(vs.map((p) => kindOf.get(p)!))];
+      if (n) from[mode].push(`${n} counter${n > 1 ? 's' : ''}`);
+      if (vs.length) from[mode].push(`the fullness of ${vs.length} ${kinds.length > 1 ? kinds.slice(0, -1).join(', ') + ' and ' + kinds.at(-1) : kinds[0]} arrival${vs.length > 1 ? 's' : ''} (a correlation)`);
       const far = left.filter((p) => p.from === 1).length; if (far) aside[mode] = [aside[mode], `${far} counter${far > 1 ? 's' : ''} beyond 10 km left out`].filter(Boolean).join('; ');
     }
     // each mode's why: the weather's, then the field's sources, then the feeds stepped down, each said once

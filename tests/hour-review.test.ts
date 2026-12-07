@@ -240,3 +240,19 @@ describe('finding 6: a weather feed that has fallen silent is not the present', 
     expect(back.last2h(start + 2 * 3600e3)).toBeCloseTo(1, 1);
   });
 });
+
+describe.runIf(CITY.id === 'melbourne')("finding 7: the field's why counts what it is from after the 10 km cut (recorded: the City of Melbourne's counts at 9 am on 25 September 2026, set on a Sunday; made up: three counters in Casey)", () => {
+  const lines = readFileSync(new URL('./fixtures/hour/com-pedestrian-hourly-2026-09-25.csv', import.meta.url), 'utf8').trim().split(/\r?\n/).slice(1).map((l) => l.split(','));
+  it('says the counters it kept, and the far ones once', () => {
+    const sites = countsTable(), now = at('2026-09-27', 10.25, CITY.timeZone);
+    const list = lines.filter((r) => +r[2] === 9).flatMap((r) => {
+      const s = sites.get(`com-pedestrian-hourly:${r[0]}`), u = tableUsual(s, now - 75 * 60e3); if (!s || u == null) return [];
+      return [{ id: `com-pedestrian-past-hour:${r[0]}`, kind: 'sensor', source: PEDESTRIANS.id, basis: 'observed', label: s.name, lat: s.lat, lon: s.lon, t: now - 75 * 60e3,
+        props: { quality: quality({ state: 'counted', run: 0 }, { id: PEDESTRIANS.id, name: PEDESTRIANS.name }, now, { walk: [+r[5], u] }) } } as Entity];
+    });
+    const far = list.slice(0, 3).map((e, i) => ({ ...e, id: `far:${i}`, lat: -38.11, lon: 145.28 + i * 0.001 }));
+    const { store, hour } = present(); store.setEntities(PEDESTRIANS.id, 'all', [...list, ...far]);
+    const r = hour.tick(now)!, kept = forField(store.entities.values()).counters.filter((c) => c.trust && c.count !== null && c.usual !== null).length - 3;
+    expect(r.walk.why).toBe(`field from ${kept} counters; 3 counters beyond 10 km left out`);
+  });
+});
