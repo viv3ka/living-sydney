@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import * as THREE from 'three';
 import { decodeTile } from '../web/src/engine/codec.ts';
-import { readPTile, type PLink, type Week } from '../shared/movement/ptile.ts';
+import { readPTile, volumeCode, type PLink, type Week } from '../shared/movement/ptile.ts';
 import { parameters } from '../shared/movement/parameters.ts';
 import { CHILDREN, GROUP, GROUPS, NUMBERS_EVERYWHERE, SCOOTERS, WIDTH, defaultRhythms, density, describeLink, flowNow, forward, hk, placeAt, plan, rhythmOf, writeDensity, type Moment } from '../web/src/engine/people-plan.ts';
 import { GL, People, init } from '../web/src/engine/people.ts';
@@ -61,6 +61,18 @@ describe('people on the lattice', () => {
       expect(d, `link ${link.id} ${link.kind}, slot ${s}`).toBeLessThanOrEqual(half + 0.5); expect(Math.abs(r.p[1] - y)).toBeLessThan(0.01); n++;
     }
     expect(n).toBeGreaterThan(1000); expect(worst).toBeLessThanOrEqual(0.5);
+  });
+
+  it('keep people on a long, winding link: 400 vertices, 133 stretches, as N\'s links up to 500 m may have', () => {
+    const n = 400, v = new Int16Array(n * 4); let along = 0, px = 0, pz = 0;
+    for (let k = 0; k < n; k++) { const x = Math.round((-240 + k * 1.2) * 16) / 16, z = Math.round(20 * Math.sin(k / 9) * 16) / 16; if (k) along += Math.hypot(x - px, z - pz); px = x; pz = z; v.set([x * 16, 0, z * 16, Math.round(along * 4)], k * 4); }
+    const T1 = readPTile({ v, n: new Uint16Array([n]), d: new Uint8Array([1, 1, 0, 0, 8, 0, 0, 0]), e: new Uint32Array([1, 2]), u: new Uint32Array([77]), w: new Uint8Array([volumeCode(3000), 0, 128, 0]) }, 0, 0);
+    const Q = plan({ tile: T1, P, D, movement: null, strides: STRIDES }); for (const st of Q.streams) { Q.dyn[st.i * 8] = 1; Q.dyn[st.i * 8 + 1] = 0; }
+    expect(Q.data[7]).toBeGreaterThan(64);
+    const L: [number, number, number][] = []; for (let k = 0; k < n; k++) L.push([origin[0] + v[k * 4] / 16, 0, origin[1] + v[k * 4 + 2] / 16]);
+    let m = 0;
+    for (const pt of [0, 1800.25]) for (const s of Q.slots[1]) { const r = placeAt(Q, 1, s, pt, 0, origin); if (!r.on) continue; expect(across(r.p, L).d).toBeLessThanOrEqual(1 + 0.5); m++; }
+    expect(m).toBeGreaterThan(200);
   });
 
   it('cover every place on a link, once', () => {

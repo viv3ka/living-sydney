@@ -32,9 +32,11 @@ void lattice(float M){
   fOff=x<pc.x||x>=pc.y||hk(fKm,fS,1u)>=den||(fKind<1.5?uShow.x:uShow.y)<.5;
   if(fOff) return;
   float L=sx.x, a=sa.x>0.?x:L-x; fA=a;
-  int r=int(uOff.y+.5)+ri*4, ns=int(sx.w+.5);
-  ${'' /* the stretch this place is on: the link's stretches follow one another, each ending where the next begins */}
-  for(int q=1;q<64;q++){ if(q>=ns||a<=tx(uData,r+3).w) break; r+=4; }
+  int r=int(uOff.y+.5)+ri*4, lo=0, hi=int(sx.w+.5)-1;
+  ${'' /* the stretch this place is on: the link's stretches follow one another, each ending where the next begins, so the
+        first whose end is at or beyond the place, found by halving (to 4,096 stretches; people-plan.ts placeAt is the same) */}
+  for(int it=0;it<12;it++){ if(lo>=hi) break; int mid=(lo+hi)/2; if(a<=tx(uData,r+mid*4+3).w) hi=mid; else lo=mid+1; }
+  r+=lo*4;
   vec4 w0=tx(uData,r),w1=tx(uData,r+1),w2=tx(uData,r+2),w3=tx(uData,r+3),A=w0,B=w1;
   if(a>w1.w&&w2.w>w1.w){A=w1;B=w2;} if(a>w2.w&&w3.w>w2.w){A=w2;B=w3;}
   float f=clamp((a-A.w)/max(B.w-A.w,.01),0.,1.); vec3 seg=B.xyz-A.xyz;

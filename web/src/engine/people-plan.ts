@@ -354,7 +354,10 @@ export function placeAt(P: Plan, M: number, slot: number, pt: number, since: num
   const k = M * Math.ceil((pc[0] / gap - sh - J * 0.5) / M) + M * j, km = ((k % N) + N) % N, S = Math.floor(sa[3] * 16777216);
   const x = (k + sh + J * (hk(km, S, 0) - 0.5)) * gap, te = since - x / sp; let den = sc[0] + sc[1] * te; if (te >= sd[0] && te < sd[0] + sd[2]) den += sd[1];
   const kind = Math.floor(sc[2] + 0.001), variant = hk(km, S, 3) < sc[2] - kind, L = sx[0], a = sa[0] > 0 ? x : L - x;
-  let r = P.off[1] + ri * 4; for (let q = 1; q < sx[3] && a > tx(P.data, r + 3)[3]; q++) r += 4;
+  // the stretch, by halving: the first whose end is at or beyond the place (the shader's search, to 4,096 stretches)
+  const r0 = P.off[1] + ri * 4; let lo = 0, hi = Math.round(sx[3]) - 1;
+  for (let it = 0; it < 12 && lo < hi; it++) { const mid = (lo + hi) >> 1; if (a <= tx(P.data, r0 + mid * 4 + 3)[3]) hi = mid; else lo = mid + 1; }
+  const r = r0 + lo * 4;
   const w = [0, 1, 2, 3].map((c) => tx(P.data, r + c));
   let A = w[0], B = w[1]; if (a > w[1][3] && w[2][3] > w[1][3]) { A = w[1]; B = w[2]; } if (a > w[2][3] && w[3][3] > w[2][3]) { A = w[2]; B = w[3]; }
   const f = Math.min(1, Math.max(0, (a - A[3]) / Math.max(B[3] - A[3], 0.01))), ex = B[0] - A[0], ez = B[2] - A[2], l = Math.max(Math.hypot(ex, ez), 1e-4), g = Math.sign(sa[0]), dx = (ex / l) * g, dz = (ez / l) * g;

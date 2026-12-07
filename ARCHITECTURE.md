@@ -92,7 +92,8 @@ Metal drivers and cost a factor of ten. Normals come from screen-space derivativ
   are read by number from two float textures a tile. Up close the nearest places are figures (boxes that walk, run or pedal,
   with lamps on bicycles at night) chosen on the CPU as the trees' nearest are; beyond, cards a person tall; further, one card
   for 4 people, then for 16 (`GROUP`, decision 3), the coarser places being every fourth and sixteenth of the finer, so nothing
-  jumps. A click finds the link, never a person, and the panel says what is known of its flow in its basis's words.
+  jumps. The cost is the number of places the lattice is worked out for, nearly all of them empty or out of view, so a tile's
+  slots are kept in cells 250 m a side, each culled and given its stride on its own; no one under 4 pixels tall casts a shadow. A click finds the link, never a person, and the panel says what is known of its flow in its basis's words.
 - **ground**: one shader for all surfaces. Overlays use painter's order with no depth writes. Lane markings, a hierarchy of street
   light (arterials bright, side streets dim, park paths dark) and representative cars are procedural.
 - **buildings**: facades, windows and occupancy by hour are procedural; the form is measured. Beyond window range a facade still
