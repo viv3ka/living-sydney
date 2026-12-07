@@ -56,14 +56,15 @@ export function at(date: string, hour: number, timeZone: string): number {
 
 const elevation = (ms: number, p: Place) => altaz(sun(ms), ms, p.lat, p.lon).el;
 
-/** Sunrise and sunset on a local date, local hours: where the sun's elevation crosses RISE, found to the second. A day with
- *  no rise or no set (none in Australia) gives [0, 24]. */
+/** Sunrise and sunset on a local date, local hours: where the sun's elevation crosses RISE, found to the second, read on the
+ *  local clock (on the two days the clocks change, the hours since midnight are an hour off it). A day with no rise or no
+ *  set (none in Australia) gives [0, 24]. */
 export function sunHours(date: string, p: Place): [number, number] {
   const t0 = at(date, 0, p.timeZone), step = 10 * 60e3, out: number[] = [];
   let a = elevation(t0, p);
   for (let t = t0 + step; t <= t0 + 24 * 3600e3 && out.length < 2; t += step) {
     const b = elevation(t, p);
-    if ((a < RISE) !== (b < RISE)) { let x = t - step, y = t; for (let i = 0; i < 12; i++) { const m = (x + y) / 2; if ((elevation(m, p) < RISE) === (a < RISE)) x = m; else y = m; } out.push((x - t0) / 3600e3); }
+    if ((a < RISE) !== (b < RISE)) { let x = t - step, y = t; for (let i = 0; i < 12; i++) { const m = (x + y) / 2; if ((elevation(m, p) < RISE) === (a < RISE)) x = m; else y = m; } out.push(local(x, p.timeZone).hour); }
     a = b;
   }
   return out.length === 2 ? [round2(out[0]), round2(out[1])] : [0, 24];

@@ -21,7 +21,7 @@ import { RainMemory } from '../server/src/movement/conditions.ts';
 import { FullnessBook } from '../server/src/movement/fullness.ts';
 import { groundPulses, vehiclePulse } from '../server/src/movement/pulses.ts';
 import { perService, servicesIn, Stations, type StationMore } from '../server/src/movement/stations.ts';
-import { at } from '../server/src/movement/day.ts';
+import { at, sunHours } from '../server/src/movement/day.ts';
 import { HISTORY_EVERY, loadTables, PresentHour, readTables, type Tables } from '../server/src/movement/hour.ts';
 
 const tables = readTables()!;
@@ -303,5 +303,16 @@ describe(`finding 9: the lesser findings (${CITY.name})`, () => {
       table += per * share * services; drawn += (vehiclePulse(st, a, day, h, CITY.timeZone)?.n ?? 0) * services;
     }
     expect(drawn / table).toBeGreaterThan(0.99); expect(drawn / table).toBeLessThan(1.01);
+  });
+});
+
+describe('finding 9: sunrise and sunset on the days the clocks change, by the local clock', () => {
+  it('gives them within minutes of the days either side, on the day summer time starts and the day it ends', () => {
+    for (const d of ['2026-10-04', '2027-04-04']) {
+      const [y, m, dd] = d.split('-').map(Number), near = (k: number) => new Date(Date.UTC(y, m - 1, dd + k)).toISOString().slice(0, 10);
+      // the clocks change before dawn, so sunrise and sunset fall on the clock of the day after
+      const on = sunHours(d, HERE), after = sunHours(near(1), HERE);
+      for (const i of [0, 1]) expect(Math.abs(on[i] - after[i]), `${d} ${i ? 'sunset' : 'sunrise'}`).toBeLessThan(0.1);
+    }
   });
 });
