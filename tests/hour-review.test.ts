@@ -16,6 +16,7 @@ import { PEDESTRIANS } from '../server/src/adapters/roads/melbourne-sensors.ts';
 import { Db } from '../server/src/core/db.ts';
 import { Store } from '../server/src/core/store.ts';
 import { VEHICLES } from '../server/src/movement/arrivals.ts';
+import { FullnessBook } from '../server/src/movement/fullness.ts';
 import { at } from '../server/src/movement/day.ts';
 import { HISTORY_EVERY, loadTables, PresentHour, readTables, type Tables } from '../server/src/movement/hour.ts';
 
@@ -179,5 +180,37 @@ describe.runIf(CITY.id === 'melbourne')("finding 4: on a public holiday the coun
     const usual = cs.reduce((a, c) => a + c.usual!, 0);
     expect(r.day).toBe('sunday'); expect(r.field.walk).toBeDefined();
     expect(store.observations.get('movement:counters:walk')!.text).toMatch(new RegExp(` than the usual ${Math.round(usual).toLocaleString('en-AU')} for a Sunday\\.$`));
+  });
+});
+
+describe.runIf(CITY.id === 'sydney')("finding 5: a line's fuller sentence counts each vehicle once and says the number it counts (made up: buses on route 333 at Bondi Beach, in the shape tfnsw-vehicles.ts gives, on S's table as merged)", () => {
+  const bondi = tables.stations.stations.find((s) => s.id === 'bus:202622')!, t0 = at('2026-12-08', 8.5, CITY.timeZone);
+  const bus = (id: string, occupancy: string, t: number, away = false): Entity => ({ id: `tfnsw-buses:${id}`, kind: 'bus', source: 'tfnsw-buses', lat: bondi.lat + (away ? 0.02 : 0), lon: bondi.lon, speed: away ? 8 : 0, label: 'Route 333', t, basis: 'observed', props: { route: '2509_333', occupancy } }) as Entity;
+  /** Each bus seen away and moving, then at the stop: one arrival each, a minute apart. */
+  const run = (calls: [string, string][]) => {
+    const { store, hour } = present();
+    calls.forEach(([id, occ], i) => { const t = t0 + i * 60e3; store.setEntities('tfnsw-buses', 'all', [bus(id, occ, t - 30e3, true)]); hour.tick(t - 30e3); store.setEntities('tfnsw-buses', 'all', [bus(id, occ, t)]); hour.tick(t + 1); });
+    store.setEntities('tfnsw-buses', 'all', []); hour.tick(t0 + calls.length * 60e3);
+    return store.observations.get('movement:full:Route-333');
+  };
+  const share = tables.stations.fullness?.lines.find((l) => l.line === '2509_333')?.weekday[8]?.[3] ?? 0;
+  it('says six of six where six standing-room buses called, with the share the provider gives, set side by side', () => {
+    const said = run(Array.from({ length: 6 }, (_, i) => [String(i), 'STANDING_ROOM_ONLY']))!;
+    expect(said.text).toBe(`Route 333: in the last 20 minutes, 6 of 6 buses reported standing room only; Transport for NSW's model has ${Math.round(share * 100)}% at this hour on a weekday.`);
+    expect(said.certainty).toBe('correlation');
+  });
+  it('counts only the category it names, and says nothing where fewer than three or half reported it', () => {
+    expect(run([['a', 'STANDING_ROOM_ONLY'], ['b', 'FEW_SEATS_AVAILABLE'], ['c', 'FEW_SEATS_AVAILABLE'], ['d', 'FEW_SEATS_AVAILABLE']])).toBeUndefined();
+    expect(run([['a', 'STANDING_ROOM_ONLY'], ['b', 'FEW_SEATS_AVAILABLE'], ['c', 'STANDING_ROOM_ONLY'], ['d', 'FEW_SEATS_AVAILABLE'], ['e', 'STANDING_ROOM_ONLY']])!.text).toMatch(/^Route 333: in the last 20 minutes, 3 of 5 buses reported standing room only; /);
+  });
+  it('counts a bus that calls again once, by its latest report', () => {
+    expect(run([['a', 'STANDING_ROOM_ONLY'], ['a', 'STANDING_ROOM_ONLY'], ['a', 'STANDING_ROOM_ONLY'], ['b', 'STANDING_ROOM_ONLY']])).toBeUndefined();
+    expect(run([['a', 'STANDING_ROOM_ONLY'], ['b', 'STANDING_ROOM_ONLY'], ['a', 'MANY_SEATS_AVAILABLE'], ['c', 'STANDING_ROOM_ONLY']])).toBeUndefined();
+  });
+  it("keeps the seed's weight: a morning of standing-room reports barely moves a usual of 3,184 arrivals", () => {
+    const b = new FullnessBook(tables.stations.fullness), now = Date.UTC(2026, 11, 8), at0 = b.against('bus', '2509_333', 'weekday', 8, 'STANDING_ROOM_ONLY', now)!;
+    for (let i = 0; i < 60; i++) b.observe('2509_333', 'weekday', 8, 'STANDING_ROOM_ONLY', now);
+    const after = b.against('bus', '2509_333', 'weekday', 8, 'STANDING_ROOM_ONLY', now)!;
+    expect(at0.n).toBe(3184); expect(after.n).toBe(3244); expect(after.ratio / at0.ratio).toBeGreaterThan(0.97);
   });
 });

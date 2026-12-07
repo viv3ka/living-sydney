@@ -18,7 +18,7 @@ import { ArrivalWatch, VEHICLES, fixOf, type Arrival } from './arrivals.ts';
 import { conditionsNow, DRY, mm, RainMemory, type WeatherNow } from './conditions.ts';
 import { darkShares, today, type Today } from './day.ts';
 import { ageTrust, buildField, COUNTER_REACH, counterRatio, densest, VEHICLE_REACH, vehicleAgeTrust, type Point } from './field.ts';
-import { FullnessBook, type Against } from './fullness.ts';
+import { FullnessBook, MIN_ARRIVALS } from './fullness.ts';
 import { groundPulses, KEEP, MOST, PER_STATION, vehiclePulse } from './pulses.ts';
 import { Stations, type DayKind } from './stations.ts';
 import { loadTables, type Tables } from './tables.ts';
@@ -34,7 +34,11 @@ export const HISTORY_EVERY = 5 * 60e3;
 export { loadTables, readTables, type Tables } from './tables.ts';
 
 interface Held { pulse: Pulse; at: number; /** a ground's pulse: the fixture it is for */ fixture?: string }
-interface VehiclePoint { x: number; z: number; ratio: number; t: number; line: string; kind: string; against: Against; category: string; station: string }
+interface VehiclePoint { x: number; z: number; ratio: number; t: number; kind: string }
+/** A vehicle's latest fullness on its line, as it reported it arriving at a stop. */
+interface Report { t: number; line: string; kind: string; category: string }
+/** A line's reports are kept this long, ms, for its sentence. */
+const REPORT_KEEP = 20 * 60e3;
 
 export class PresentHour {
   readonly stations: Stations;
@@ -44,6 +48,8 @@ export class PresentHour {
   private shares: { year: number; v: number[] } = { year: 0, v: [] };
   private pulses: Held[] = [];
   private vehicles: VehiclePoint[] = [];
+  /** by the line a visitor knows ("Route 333", "M1"), each vehicle's latest report */
+  private reports = new Map<string, Map<string, Report>>();
   private written = new Map<string, string>();
   private keptAt = 0;
   private toldAt = Date.now();
@@ -84,6 +90,7 @@ export class PresentHour {
       if (!this.pulses.some((h) => h.pulse.station === g.pulse.station && h.fixture === g.fixture)) this.pulses.push({ pulse: g.pulse, at: g.pulse.t * 1000, fixture: g.fixture });
     this.pulses = this.pulses.filter((h) => now - h.at <= KEEP && h.at - now <= 60 * 60e3);
     this.vehicles = this.vehicles.filter((v) => now - v.t <= VEHICLE_KEEP);
+    for (const [k, m] of this.reports) { for (const [id, r] of m) if (now - r.t > REPORT_KEEP) m.delete(id); if (!m.size) this.reports.delete(k); }
     // the newest few at each station, oldest first: the page draws the last pulse it reads on each of a station's streams
     const drawn = this.tables.drawn, each = new Map<string, Held[]>();
     for (const h of this.pulses) if (!drawn || drawn.has(h.pulse.station)) (each.get(h.pulse.station) ?? each.set(h.pulse.station, []).get(h.pulse.station)!).push(h);
@@ -141,10 +148,9 @@ export class PresentHour {
       if (line) {
         const ag = this.book.against(a.fix.kind, line, day, hour, occ, now);
         this.book.observe(line, day, hour, occ, now);
-        if (ag) {
-          full = { ratio: ag.ratio };
-          this.vehicles.push({ x: p.x, z: p.z, ratio: ag.ratio, t: a.t, line, kind: a.fix.kind, against: ag, category: occ, station: p.station.id });
-        }
+        const name = lineName(a.fix.kind, line), m = this.reports.get(name) ?? this.reports.set(name, new Map()).get(name)!;
+        m.set(a.vehicle, { t: a.t, line, kind: a.fix.kind, category: occ });
+        if (ag) { full = { ratio: ag.ratio }; this.vehicles.push({ x: p.x, z: p.z, ratio: ag.ratio, t: a.t, kind: a.fix.kind }); }
       }
     }
     const pulse = vehiclePulse(p.station, a, day, hour, this.place.timeZone, full);
@@ -188,15 +194,20 @@ export class PresentHour {
     const w = r.walk, worst = Math.min(w.commute ?? 1, w.utility ?? 1, w.recreation ?? 1);
     if (worst < 0.85 && weather.walk) out.push({ ...base, id: 'movement:weather', kind: 'movement', certainty: 'inferred', weight: 0.2,
       text: `Fewer people walking than usual for this hour. ${weather.walk[0].toUpperCase()}${weather.walk.slice(1)}.`, evidence: [], sources: ['weather'] });
-    // lines fuller than usual: the category is observed, the usual is the provider's model and the server's running mean
-    // by the line a visitor knows: the bus route ids of one route number (S's table repeats their figures) are one route here
-    const nameOf = (v: VehiclePoint) => (v.kind === 'bus' ? `Route ${v.line.replace(/^\d+_/, '')}` : v.line);
-    const byLine = new Map<string, VehiclePoint[]>(); for (const v of this.vehicles) if (now - v.t <= 20 * 60e3) (byLine.get(nameOf(v)) ?? byLine.set(nameOf(v), []).get(nameOf(v))!).push(v);
-    for (const [label, vs] of byLine) {
-      const full = vs.filter((v) => v.against.asFull <= 0.15 && v.against.ratio > 1.3); if (full.length < 3 || full.length < vs.length / 2) continue;
-      const v = full[0];
-      out.push({ ...base, id: `movement:full:${label.replace(/\W+/g, '-')}`, kind: 'movement', certainty: 'observed', weight: 0.3,
-        text: `${label}: ${full.length} of the last ${vs.length} ${KIND_PLURAL[v.kind] ?? 'services'} reported ${CATEGORY_WORDS[v.category] ?? v.category.toLowerCase()}, where about ${Math.round(v.against.asFull * 100)}% usually do at this hour on ${DAY_WORDS[T.kind]}.`,
+    // a line whose vehicles report a fuller category than the provider's model has for the hour: each vehicle once, by its
+    // latest report in the last 20 minutes; one category, counted exactly; the model's share for it from S's table as it
+    // stands, never from the running mean. Two facts set side by side, so a correlation.
+    const at = this.book.categories.indexOf('STANDING_ROOM_ONLY'), hour = Math.floor(T.hour);
+    for (const [label, m] of this.reports) {
+      const vs = [...m.values()]; if (vs.length < 3 || at < 0) continue;
+      const tally = new Map<string, number>();
+      for (const v of vs) if (this.book.categories.indexOf(v.category) >= at && this.book.peopleOf(v.kind, v.category) !== undefined) tally.set(v.category, (tally.get(v.category) ?? 0) + 1);
+      const [category, k] = [...tally].sort((x, y) => y[1] - x[1])[0] ?? ['', 0]; if (k < 3 || k < vs.length / 2) continue;
+      const v = vs.find((x) => x.category === category)!, seed = this.book.seeded(v.line, T.kind, hour, category);
+      if (!seed || seed.arrivals < MIN_ARRIVALS || seed.share > 0.15) continue;
+      const model = (this.tables.stations.sources?.[seed.src] as { name?: string } | undefined)?.name?.split(':')[0] || 'the provider', pct = seed.share < 0.005 ? 'under 1%' : `${Math.round(seed.share * 100)}%`;
+      out.push({ ...base, id: `movement:full:${label.replace(/\W+/g, '-')}`, kind: 'movement', certainty: 'correlation', weight: 0.3,
+        text: `${label}: in the last 20 minutes, ${k} of ${vs.length} ${KIND_PLURAL[v.kind] ?? 'services'} reported ${CATEGORY_WORDS[category] ?? category.toLowerCase()}; ${model}'s model has ${pct} at this hour on ${DAY_WORDS[T.kind]}.`,
         evidence: [], sources: [] });
     }
     // a ground's crowd before a fixture: inferred, a simulation from its capacity
@@ -208,6 +219,8 @@ export class PresentHour {
   }
 }
 
+/** A line as a visitor knows it: the bus route ids of one route number (S's table repeats their figures) are one route. */
+const lineName = (kind: string, line: string) => (kind === 'bus' ? `Route ${line.replace(/^\d+_/, '')}` : line);
 const KIND_ONE: Record<string, string> = { bus: 'bus', metro: 'Metro', lightrail: 'light rail', suburban: 'train', intercity: 'train', tram: 'tram', ferry: 'ferry' };
 const KIND_PLURAL: Record<string, string> = { bus: 'buses', metro: 'Metro trains', lightrail: 'light rail vehicles', suburban: 'trains', intercity: 'trains', tram: 'trams', ferry: 'ferries' };
 /** The kind of day a usual is of. On a holiday the counters say nothing (above), and the lines' usual fullness is Sunday's. */

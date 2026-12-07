@@ -330,14 +330,14 @@ describe.runIf(CITY.id === 'sydney' && tables)('the reading in Sydney: the field
     r = hour.last!;
     expect(validateReading(r)).toEqual([]);
     const p = r.pulses.find((p) => p.station === 'bus:202622')!;
-    // about twice the usual: 47 against 23.6, less as each standing report moves the running mean
-    expect(p.full).toBeGreaterThan(1.7); expect(p.full).toBeLessThanOrEqual(2);
+    // about twice the usual: 47 against 23.6, each standing report one arrival against the seed's 3,184
+    expect(p.full).toBeGreaterThan(1.95); expect(p.full).toBeLessThanOrEqual(2.01);
     expect(p.n).toBe(Math.round(2.4 * p.full!));
     expect(p.why).toMatch(/^off the \d+:\d\d [ap]m route 333 bus at Bondi Beach, fuller than usual$/);
     expect(new Set(Buffer.from(r.field.walk!.from, 'base64'))).toEqual(new Set([0, 2]));
     expect(trustOf(Math.max(...Buffer.from(r.field.walk!.trust, 'base64')))).toBeLessThanOrEqual(0.4);
     expect(r.walk.why).toMatch(/^field from the fullness of \d+ bus arrivals? \(a correlation\)$/);
-    expect(store.observations.get('movement:full:Route-333')?.text).toMatch(/^Route 333: \d+ of the last \d+ buses reported standing room only, where about 12% usually do at this hour on a weekday\.$/);
+    expect(store.observations.get('movement:full:Route-333')?.text).toBe("Route 333: in the last 20 minutes, 6 of 6 buses reported standing room only; Transport for NSW's model has 12% at this hour on a weekday.");
     plain(r, store);
   });
   it('says no fuller of a line and hour under 40 arrivals (the 380 at 5 am on a Saturday, 33 in S\'s table) until live reports bring it to 40', () => {
