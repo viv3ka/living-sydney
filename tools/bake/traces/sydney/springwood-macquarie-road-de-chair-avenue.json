@@ -1,0 +1,56 @@
+{
+ "name": "Macquarie Road and De Chair Avenue, Springwood",
+ "source": "Fitted to NSW Spatial Services imagery, Blue Mountains 10 cm, flown 2016-02-24",
+ "attribution": "© State of New South Wales (Spatial Services), CC BY 4.0",
+ "licence": "CC BY 4.0",
+ "fitted": "2026-12-08",
+ "note": "The nose's radius and the islands were measured on the photograph by hand. fit_junction.py found the rest, starting from the widths the bake gives these roads (8.5 m and 9.0 m) and a bearing for De Chair Avenue read off the photograph.",
+ "node": [
+  150.573333,
+  -33.702328
+ ],
+ "highway": "primary",
+ "through": {
+  "name": "Macquarie Road",
+  "toward": 336,
+  "left": 5.54,
+  "left_ahead": 4.76,
+  "right": 5.76
+ },
+ "sides": [
+  {
+   "name": "De Chair Avenue",
+   "at": 18.38,
+   "bearing": 189.18,
+   "width": 7.36,
+   "radius": {
+    "left": 7.4,
+    "right": 59.93
+   }
+  }
+ ],
+ "islands": [
+  {
+   "from": -27.7,
+   "to": -33.0,
+   "width": 1.6,
+   "offset": -0.1
+  },
+  {
+   "from": -35.5,
+   "to": -41.6,
+   "width": 1.6,
+   "offset": -0.1
+  }
+ ],
+ "points": [
+  {
+   "barrier": "bollard",
+   "at": [
+    150.5733072,
+    -33.7025109
+   ],
+   "note": "A post on the nose, behind the footpath; not drawn yet"
+  }
+ ]
+}

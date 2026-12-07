@@ -18,18 +18,28 @@ for R in deploy/caddy/*.caddy; do [ ! -e "$R" ] || [ -f "deploy/cities/$(basenam
 git archive HEAD | ssh "$H" "mkdir -p $D && tar -xf - -C $D"
 # the archive adds and replaces but never removes: clear from the folders the code owns whatever this commit no longer has
 # (file by file, since Caddy holds deploy/ open; the baked cities in web/public, .env and release/ are not the code's)
-git ls-tree -r --name-only HEAD | ssh "$H" "cd $D && LC_ALL=C sort > .tracked && find server shared registry tests tools docs deploy web/src web/static web/media -type f 2>/dev/null | LC_ALL=C sort | LC_ALL=C comm -23 - .tracked | tr '\n' '\0' | xargs -0 -r rm -fv | sed 's/^/stale: /'; rm -f .tracked; find server shared registry tests tools docs web/src web/static web/media -type d -empty -delete 2>/dev/null || true"
+git ls-tree -r --name-only HEAD | ssh "$H" "cd $D && LC_ALL=C sort > .tracked && find server shared registry tests tools docs deploy web/src web/static web/media web/skyline -type f 2>/dev/null | LC_ALL=C sort | LC_ALL=C comm -23 - .tracked | tr '\n' '\0' | xargs -0 -r rm -fv | sed 's/^/stale: /'; rm -f .tracked; find server shared registry tests tools docs web/src web/static web/media web/skyline -type d -empty -delete 2>/dev/null || true"
 E=.env.production; [ -f "$E" ] || E=.env; [ ! -f "$E" ] || scp -q "$E" "$H:$D/.env"; [ ! -f .env.tunnel ] || scp -q .env.tunnel "$H:$D/.env.tunnel"; ssh "$H" "cd $D && chmod 600 .env .env.tunnel 2>/dev/null || true"
 # once: Sydney's baked city moves to where each city's is now (the running app keeps serving it until it restarts below)
 ssh "$H" "cd $D && if [ -d web/public/city ] && [ ! -e web/public/sydney/city ]; then mkdir -p web/public/sydney && mv web/public/city web/public/sydney/city && echo 'moved web/public/city to web/public/sydney/city'; fi"
+SENT=
 for C in $CITIES; do
   CITY_FILE=; . "./deploy/cities/$C.env"; V=$(echo "$CITY_FILE" | sed 's/.*-\(.*\)\.tar/\1/')
   if ! ssh "$H" "cd $D && grep -qs '\"v\":\"$V\"' web/public/$C/city/meta.json"; then
     echo "sending $C's city ($CITY_FILE)"; [ -s "release/$CITY_FILE" ] || { echo "release/$CITY_FILE is missing: run CITY=$C tools/pack-city.sh"; exit 1; }
     ssh "$H" "mkdir -p $D/release"; rsync -P "release/$CITY_FILE" "$H:$D/release/"; ssh "$H" "cd $D && CITY=$C sh tools/get-city.sh release/$CITY_FILE && rm -f release/$CITY_FILE"
+    SENT="$SENT $([ "$C" = sydney ] && echo app || echo "$C")"
   fi
 done
-ssh "$H" "cd $D && docker compose $PROFILE up -d --build --remove-orphans && docker image prune -f >/dev/null"
+# A running server keeps the size of every file it has served, so one whose city was just replaced must start again. Compose
+# starts a service again only when its image or its settings changed, which a new pin alone does not do: a service whose
+# city was sent, and whose container is still the one that ran before, is restarted here.
+ssh "$H" "set -e; cd $D
+  WAS=\$([ -z '$SENT' ] || docker compose $PROFILE ps -q $SENT)
+  docker compose $PROFILE up -d --build --remove-orphans; docker image prune -f >/dev/null
+  for S in $SENT; do
+    I=\$(docker compose $PROFILE ps -q \$S); case \"\$WAS\" in *\"\${I:-none}\"*) echo \"restarting \$S: its city is new and compose left it running\"; docker compose $PROFILE restart \$S;; esac
+  done"
 # Caddy reads its routes when it starts; reload it for a city's route added since (deploy/caddy is a folder, so it sees new files)
 [ "$P" != caddy ] || ssh "$H" "cd $D && docker compose $PROFILE exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile" ||
   echo "note: Caddy did not reload, and keeps the routes it had: docker compose logs caddy says why"

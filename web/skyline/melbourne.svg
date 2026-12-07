@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 150" fill="none" stroke="#e9c98c" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" style="background:#171c22">
+<!-- Melbourne from the south, looking north across the Yarra: Docklands on the left, Southbank, Swanston Street, the MCG on the right.
+     The loading screen draws #line in gold, every path at once from its first point, over #sea (web/src/skyline.ts). -->
+<g id="line">
+  <!-- The skyline is one line from the left edge to the right: each path starts where the one before it ends. -->
+  <!-- Bolte Bridge: deck, the haunched girder, the two towers -->
+  <path d="M0 128H10V117H88M12 120Q30 118 45 124M53 124Q68 118 86 120M45 128V78M53 128V78"/>
+  <!-- Docklands, then Rialto Towers -->
+  <path d="M88 117H94V100H104V90H118V63H130V38H144V104M137 38V29"/>
+  <!-- Collins Arch, standing on the roofs in front of it -->
+  <path d="M144 104H174M148 104V70H168V104M155 104V82H161V104"/>
+  <!-- Australia 108 and its starburst -->
+  <path d="M174 104V56L171 50.5H174V17Q174 14 177 14H187Q190 14 190 17V50.5H193L190 56V98H196"/>
+  <!-- Eureka Tower -->
+  <path d="M196 98V54H199V24L201 21H211L213 24V67H216V112H222"/>
+  <!-- Arts Centre spire -->
+  <path d="M222 112V119H228Q237 110 238 70Q239 110 248 119H258"/>
+  <!-- Flinders Street Station, with Aurora Melbourne Central behind -->
+  <path d="M258 119V117H262V107L265 102 268 107V117H290V112A7 7 0 0 1 304 112V117H306M297 105V100"/>
+  <path d="M272 117V31L283 30V59H286V117"/>
+  <!-- St Paul's Cathedral -->
+  <path d="M306 117V115L309 106 312 115V111L316 93 320 111V115L323 106 326 115V118H330"/>
+  <!-- 120 Collins Street -->
+  <path d="M330 118V56H333V51H336V46H346V51H349V56H352V100H356M341 46V33"/>
+  <!-- 101 Collins Street -->
+  <path d="M356 100V78H358V64H360V58H374V64H376V78H378V106H382M367 58V35"/>
+  <!-- Collins Place, then down through the Treasury Gardens -->
+  <path d="M382 106V63H392V100H396V67H406V118H416V122H430V128H448"/>
+  <!-- Melbourne Cricket Ground and its light towers -->
+  <path d="M448 128V119Q482 109 516 119V128H524"/>
+  <path d="M456 118L458 98M455 97L461 99M474 113L475 100M472.5 99.5H477.5M490 113L489 100M486.5 99.5H491.5M508 118L506 98M503 99L509 97"/>
+  <!-- AAMI Park -->
+  <path d="M524 128V122q4-6 8 0q4-6 8 0q4-6 8 0V128H560"/>
+</g>
+<path id="sea" stroke="#6fa3b866" d="M24 139q14-5 28 0t28 0M150 142q14-5 28 0t28 0 28 0M262 139q14-5 28 0t28 0M420 142q14-5 28 0t28 0 28 0"/>
+</svg>
