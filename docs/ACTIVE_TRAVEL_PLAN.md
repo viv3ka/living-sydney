@@ -1093,6 +1093,26 @@ round.
   thing the sheet itself raises looks like a fault and is with the reviewer: the counters' sentence sets a Monday
   night against a weekday mean that includes Friday nights ("28% fewer than the usual" at 11 pm on a Monday), so it
   would say so every Monday.
+- **L's second round, reviewed** (8 December, about 7 am): safe to merge and to lie dormant, **not fit to wake**.
+  The reviewer started the server five ways and saw the gate hold (no timer, reading, history row or sentence
+  unless the baked city names `movement`), and measured it under node 22 and 640 MB (231 to 255 MB peak resident
+  for the whole process, a first reading 165 ms, a reading 5 to 18 ms). It is held out of the plan branch all the
+  same until its third round, because the plan branch is about to be deployed for Melbourne's counters and
+  Viveka's word covers that alone. Findings, the first, second, fourth and sixth run again here, all back with L:
+  the mend against a burst of arrivals at restart drops real trains in Sydney for good (Sydney Trains gives a
+  train a new id at Central: 107 of the timetable's 178 arrivals found at 8 am where 176 were before, Bondi
+  Junction's trains none), with its test loosened to pass; after midnight the counters' sentence names the wrong
+  day and passes the holiday rule; darkness alone makes the weather's sentence, sometimes falsely ("dark, where
+  this hour is light on 100% of days" at 7 am in late March, with no weather read); a reading that cannot be made
+  leaves the last one served with no age; a sentence that persists keeps the time it was first said; the ground's
+  sentence is said where no pulse is sent. **Decided here:** the counters' sentence is set against that day of the
+  week's usual and said only at 15% or more and beyond two standard deviations of that hour's ordinary spread
+  (the reviewer measured it said in 38% of the year's hours for walking as coded, 5% so); C adds each live
+  counter's mean by day of the week and each feed's spread by hour of the week to the counts table, as optional
+  fields, and until a table carries them the sentence is not said. Light is part of the hour's usual and makes no
+  sentence. A sentence about a counted hour carries that hour in its id. A reading carries its end, and **R's page
+  ignores one past it** (to go with R's other asks). For Viveka on the sheet: whether sentences that describe what
+  the map draws should carry a label of their own, where they are now marked "Inferred".
 
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
