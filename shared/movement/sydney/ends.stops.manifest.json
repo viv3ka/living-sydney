@@ -122,6 +122,18 @@
    "name": "Transport for NSW: the Bus, Rail and Light Rail Opal Assignment Models' loads on arrival at each stop, 23 to 29 November 2026, in bands of twenty, each against its own vehicle's seats in the categories as defined (every number in a band taken as equally likely; a trip's first stop left out): our reading of the provider's model",
    "licence": "CC BY 4.0",
    "asof": "2026-11"
+  },
+  {
+   "id": "wikidata:venues",
+   "name": "Wikidata: each ground's maximum capacity (P1083) where the item states one (the preferred value, else the only one, else the latest dated), read 2026-12-07; null where it states none",
+   "licence": "CC0 1.0",
+   "asof": "2026-12"
+  },
+  {
+   "id": "osm:venues",
+   "name": "OpenStreetMap: each ground's mapped outline and its name, from the bake's extract",
+   "licence": "ODbL 1.0",
+   "asof": "2026-12"
   }
  ],
  "notes": {

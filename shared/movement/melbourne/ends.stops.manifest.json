@@ -73,6 +73,18 @@
    "name": "No meaning in people: Victoria's realtime feeds and their documentation define none of the occupancy categories for any mode (read 7 December 2026)",
    "licence": "CC BY 4.0",
    "asof": "2026-12"
+  },
+  {
+   "id": "wikidata:venues",
+   "name": "Wikidata: each ground's maximum capacity (P1083) where the item states one (the preferred value, else the only one, else the latest dated), read 2026-12-07; null where it states none",
+   "licence": "CC0 1.0",
+   "asof": "2026-12"
+  },
+  {
+   "id": "osm:venues",
+   "name": "OpenStreetMap: each ground's mapped outline and its name, from the bake's extract",
+   "licence": "ODbL 1.0",
+   "asof": "2026-12"
   }
  ],
  "notes": {

@@ -32,6 +32,7 @@ import re
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import zipfile
 from collections import defaultdict
@@ -323,6 +324,7 @@ def syd_fetch():
     for kind in ('FOAM', 'LOAM', 'ROAM', 'BOAM'):
         for day in opal_days(kind):
             opal_file(kind, day, sizes, 'sydney')
+    venue_fetch('sydney')
 
 
 def opal_days(kind: str) -> list[dt.date]:
@@ -1345,10 +1347,11 @@ def ends_arrays(city: str, rows: list[dict], sources: list[dict], notes: dict, m
     log(f'  {path}: {n} stops, {os.path.getsize(path) / 1e6:.1f} MB')
 
 
-def stations_file(city: str, stations: list[dict], sources: list[dict], fullness: dict | None):
+def stations_file(city: str, stations: list[dict], sources: list[dict], fullness: dict | None, venues: list[dict] | None = None):
     order = {'station': 0, 'stop': 1, 'wharf': 2}
     stations = sorted(stations, key=lambda s: (order[s['kind']], 'bus' in s['modes'], s['name'], s['id']))
-    x = {'asof': ASOF, 'sources': sources, 'stations': stations, **({'fullness': fullness} if fullness else {})}
+    x = {'asof': ASOF, 'sources': sources, 'stations': stations, **({'fullness': fullness} if fullness else {}),
+         **({'venues': venues} if venues is not None else {})}
     path = os.path.join(shared_dir(city), 'stations.json')
     dump_json(path, x)
     log(f'  {path}: {len(stations)} stations, stops and wharves, {os.path.getsize(path) / 1e6:.2f} MB')
@@ -1371,8 +1374,9 @@ def syd_write():
     checks['outside'] = b['checks']['outside']
     checks['busGroups'] = sum(1 for s in b['stations'] if 'bus' in s['modes'])
     dump_json(os.path.join(out_dir('sydney'), 'fullness-kept.json'), kept['kept'], compact=False)
+    venues = mark_venues('sydney', b['stations'], src)
     dump_json(os.path.join(work_dir('sydney'), 'checks.json'), checks, compact=False)
-    stations_file('sydney', b['stations'], src.list, fullness)
+    stations_file('sydney', b['stations'], src.list, fullness, venues)
     notes = {
         'stations': "A station's alight and board are its gates' exits and entries, not people changing trains inside them.",
         'buses': ("A bus stop's and a wharf's alight and board are read from the provider's loads in bands of twenty: the fall "
@@ -1414,6 +1418,7 @@ def mel_fetch():
     for name, (url, size) in MEL_FILES.items():
         fetch(url, os.path.join(dl_dir('melbourne'), name), size)
     mel_timetable()
+    venue_fetch('melbourne')
 
 
 # ---- Melbourne: reduce ----------------------------------------------------------------------------------------------------
@@ -1760,8 +1765,9 @@ def mel_write():
                 'lines': []}
     checks = mel_checks(b)
     checks.update(b['checks'])
+    venues = mark_venues('melbourne', b['stations'], src)
     dump_json(os.path.join(work_dir('melbourne'), 'checks.json'), checks, compact=False)
-    stations_file('melbourne', b['stations'], src.list, fullness)
+    stations_file('melbourne', b['stations'], src.list, fullness, venues)
     notes = {
         'stations': "A station's alight and board are the department's modelled alightings and boardings, people changing trains included.",
         'trams': "Tram and bus stops carry the month's mean day by mode spread by each stop's services: our spreading, not a count.",
@@ -1771,6 +1777,193 @@ def mel_write():
     }
     ends_arrays('melbourne', b['arrays'], src.list, notes, 'python -I tools/movement/stops.py melbourne write')
     log('  checks: ' + json.dumps({k: checks[k] for k in ('entries', 'noData', 'network', 'groups')}, default=str)[:3000])
+
+
+# ---- the large grounds and venues (both cities) ---------------------------------------------------------------------------
+# For the present hour's crowds: the stations and stops that serve each city's large grounds, and each ground's capacity where
+# an open source states one. The grounds are those OpenStreetMap maps as a stadium, a racecourse or an exhibition or
+# convention centre and links to a Wikidata item, and the few named below that it does not link; capacities are Wikidata's
+# (CC0) and nothing else, so a ground whose capacity Wikidata does not state carries null. A ground Wikidata states to hold
+# fewer than VENUE_MIN is left out as small.
+
+VENUE_MIN = 10000
+# metres from a ground's mapped outline (from the station's place or its nearest entrance) within which a station serves it
+VENUE_REACH = {'station': 1500, 'wharf': 1500, 'stop': 500, 'bus': 300}
+# grounds OpenStreetMap does not link to Wikidata, found by their English Wikipedia title (checked 7 December 2026)
+VENUE_TITLES = {
+    'sydney': ['Sydney Cricket Ground', 'Randwick Racecourse', 'Sydney Showground', 'Sydney Olympic Park Tennis Centre',
+               'Jubilee Stadium', 'Brookvale Oval', 'Penrith Stadium', 'Belmore Sports Ground', 'North Sydney Oval', 'Concord Oval'],
+    'melbourne': ['Melbourne Park', 'Moonee Valley Racecourse', 'Caulfield Racecourse', 'Albert Park Circuit',
+                  'Sidney Myer Music Bowl'],
+}
+WIKIDATA_API = 'https://www.wikidata.org/w/api.php'
+
+
+def venue_kind(t: dict) -> str | None:
+    """A mapped area's kind as a ground, or None when it is not one."""
+    if t.get('leisure') == 'racecourse' or (t.get('sport') == 'horse_racing' and t.get('leisure') in ('sports_centre', 'track')):
+        return 'racecourse'
+    if t.get('leisure') == 'stadium' or (t.get('building') == 'stadium' and t.get('wikidata')):
+        return 'stadium'
+    if t.get('amenity') in ('exhibition_centre', 'conference_centre'):
+        return 'exhibition centre'
+    return None
+
+
+def venue_osm(city: str) -> list[dict]:
+    """From the bake's extract: every named area that is a ground (venue_kind) or carries a Wikidata link, with its outline
+    simplified to about 5 m. Cached in the work folder."""
+    cache = os.path.join(work_dir(city), 'venues-osm.json')
+    if os.path.exists(cache):
+        return load_json(cache)
+    import osmium
+    from shapely.geometry import Polygon, MultiPolygon
+    pbf = os.path.join(ROOT, '.geo', city, 'osm', 'city.osm.pbf')
+    out = []
+
+    class Areas(osmium.SimpleHandler):
+        def area(self, a):
+            t = {k: a.tags.get(k) for k in ('name', 'wikidata', 'leisure', 'sport', 'building', 'amenity')}
+            if not t['name'] or not (t['wikidata'] or venue_kind(t)):
+                return
+            try:
+                polys = [Polygon([(n.lon, n.lat) for n in ring]) for ring in a.outer_rings()]
+            except osmium.InvalidLocationError:
+                return
+            g = MultiPolygon([p for p in polys if p.is_valid and p.area > 0]).simplify(0.00005)
+            if g.is_empty:
+                return
+            parts = list(g.geoms) if hasattr(g, 'geoms') else [g]
+            out.append({'osm': ('w' if a.from_way() else 'r') + str(a.orig_id()), **{k: v for k, v in t.items() if v},
+                        'kind': venue_kind(t), 'lat': round(g.centroid.y, 6), 'lon': round(g.centroid.x, 6),
+                        'rings': [[[round(x, 6), round(y, 6)] for x, y in p.exterior.coords] for p in parts]})
+
+    Areas().apply_file(pbf, locations=True)
+    dump_json(cache, out)
+    return out
+
+
+def venue_fetch(city: str):
+    """Wikidata's items for the grounds, once: by the ids OpenStreetMap links, and by title for VENUE_TITLES."""
+    path = os.path.join(dl_dir(city), 'wikidata-venues.json')
+    if os.path.exists(path):
+        return
+    qids = sorted({v['wikidata'] for v in venue_osm(city) if v.get('kind') and v.get('wikidata', '').startswith('Q')})
+    got: dict = {}
+    titled: list[str] = []
+    ask = [{'ids': '|'.join(qids[i:i + 50])} for i in range(0, len(qids), 50)]
+    ask.append({'sites': 'enwiki', 'titles': '|'.join(VENUE_TITLES[city]), 'redirects': 'yes'})
+    for q in ask:
+        url = WIKIDATA_API + '?' + urllib.parse.urlencode({'action': 'wbgetentities', 'props': 'labels|claims|sitelinks',
+                                                           'languages': 'en', 'sitefilter': 'enwiki', 'format': 'json', **q})
+        ents = json.loads(get_bytes(url))['entities']
+        missing = [v.get('title') for k, v in ents.items() if k.startswith('-')]
+        if missing:
+            log(f'  wikidata: no item for {missing}')
+        got.update({k: v for k, v in ents.items() if not k.startswith('-')})
+        if 'titles' in q:
+            titled = sorted(k for k in ents if not k.startswith('-'))
+        time.sleep(7)   # Wikimedia asks for no more than about ten requests a minute
+    dump_json(path, {'read': dt.date.today().isoformat(), 'titled': titled, 'entities': got})
+    log(f'  wikidata: {len(got)} items for the grounds')
+
+
+def wd_capacity(e: dict) -> int | None:
+    """Wikidata's maximum capacity (P1083): the preferred value, else the only one, else the latest dated; a value with an end
+    date is past. Several values with nothing to choose between them give None rather than a guess."""
+    vals = []
+    for cl in e.get('claims', {}).get('P1083', []):
+        dv, q = cl['mainsnak'].get('datavalue'), cl.get('qualifiers', {})
+        if not dv or cl['rank'] == 'deprecated' or 'P582' in q:
+            continue
+        when = max([x['datavalue']['value']['time'] for k in ('P585', 'P580') for x in q.get(k, []) if x.get('datavalue')] or [''])
+        vals.append((cl['rank'] == 'preferred', when, int(float(dv['value']['amount']))))
+    pool = [v for v in vals if v[0]] or vals
+    if not pool:
+        return None
+    if len({v[2] for v in pool}) == 1:
+        return pool[0][2]
+    dated = sorted((v for v in pool if v[1]), key=lambda v: v[1])
+    return dated[-1][2] if dated and (len(dated) == 1 or dated[-1][1] != dated[-2][1]) else None
+
+
+def wd_point(e: dict) -> tuple[float, float] | None:
+    c = e.get('claims', {}).get('P625', [])
+    v = c[0]['mainsnak'].get('datavalue', {}).get('value') if c else None
+    return (v['latitude'], v['longitude']) if v else None
+
+
+def mark_venues(city: str, stations: list[dict], src: 'Sources') -> list[dict]:
+    """The grounds, and on each station or stop that serves one, `venues`: [{id, m}], nearest first. Returns the grounds."""
+    from shapely.geometry import MultiPolygon, Point, Polygon
+    box, areas = bounds(city), venue_osm(city)
+    wd = load_json(os.path.join(dl_dir(city), 'wikidata-venues.json'))
+    ents = wd['entities']
+    cap_src = src('wikidata:venues', "Wikidata: each ground's maximum capacity (P1083) where the item states one (the preferred "
+                  f"value, else the only one, else the latest dated), read {wd['read']}; null where it states none", 'CC0 1.0',
+                  wd['read'][:7])
+    place_src = src('osm:venues', "OpenStreetMap: each ground's mapped outline and its name, from the bake's extract", 'ODbL 1.0', ASOF)
+    by_qid = defaultdict(list)
+    for a in areas:
+        if a.get('wikidata'):
+            by_qid[a['wikidata']].append(a)
+    grounds = {a['wikidata'] for a in areas if a.get('kind') and a.get('wikidata', '').startswith('Q')}
+    titled = set(wd['titled'])
+    venues, shapes = [], {}
+    for qid in sorted(grounds | titled):
+        e = ents.get(qid)
+        if not e:
+            continue
+        label = e.get('labels', {}).get('en', {}).get('value', qid)
+        cap = wd_capacity(e)
+        if cap is not None and cap < VENUE_MIN:
+            continue
+        mapped = by_qid.get(qid) or [a for a in areas if a.get('kind') and norm_name(a['name']) == norm_name(label)]
+        pt = wd_point(e)
+        if pt and mapped:   # a namesake far from Wikidata's point is another place
+            mapped = [a for a in mapped if haversine(pt[0], pt[1], a['lat'], a['lon']) < 2000]
+        if mapped:
+            a = max(mapped, key=lambda a: sum(Polygon(r).area for r in a['rings']))
+            geo, lat, lon, osm, name = MultiPolygon([Polygon(r) for r in a['rings']]), a['lat'], a['lon'], a['osm'], a['name']
+            kind = next((m['kind'] for m in mapped if m.get('kind')), None) or 'ground'
+        elif pt:
+            geo, (lat, lon), osm, name, kind = Point(pt[1], pt[0]), pt, None, label, 'ground'
+        else:
+            log(f'  venues: {label} ({qid}) has no place')
+            continue
+        if not in_box(box, lat, lon):
+            continue
+        venues.append({'id': qid, 'name': name, **({'wikidataName': label} if label != name else {}), 'kind': kind,
+                       'lat': round(lat, 6), 'lon': round(lon, 6), 'capacity': cap, 'capacitySrc': cap_src if cap else None,
+                       'osm': osm, 'src': place_src if osm else cap_src})
+        shapes[qid] = geo
+    for s in stations:
+        reach = VENUE_REACH['bus' if 'bus' in s['modes'] else s['kind']]
+        pts = [(s['lat'], s['lon'])] + [(x['lat'], x['lon']) for x in s.get('entrances', [])]
+        near = []
+        for v in venues:
+            g, k = shapes[v['id']], math.cos(math.radians(v['lat']))
+            m = min(_metres(g, v['lat'], v['lon'], la, lo, k) for la, lo in pts)
+            if m <= reach:
+                near.append({'id': v['id'], 'm': round(m)})
+        if near:
+            s['venues'] = sorted(near, key=lambda x: (x['m'], x['id']))
+        else:
+            s.pop('venues', None)
+    served = {x['id'] for s in stations for x in s.get('venues', [])}
+    log(f'  venues: {len(venues)} grounds, {sum(1 for v in venues if v["capacity"])} with a stated capacity; '
+        f'{sum(1 for s in stations if s.get("venues"))} stations and stops serve them; '
+        f'served by none: {[v["name"] for v in venues if v["id"] not in served]}')
+    return venues
+
+
+def _metres(g, lat0: float, lon0: float, lat: float, lon: float, k: float) -> float:
+    """Metres from a point to a shape given in degrees, in a plane about (lat0, lon0): a degree of longitude is `k`, the cosine
+    of the latitude, of a degree of latitude."""
+    from shapely.affinity import affine_transform
+    from shapely.geometry import Point
+    t = [k * 111320.0, 0, 0, 110540.0, -lon0 * k * 111320.0, -lat0 * 110540.0]
+    return affine_transform(g, t).distance(affine_transform(Point(lon, lat), t))
 
 
 # ---- entry ----------------------------------------------------------------------------------------------------------------

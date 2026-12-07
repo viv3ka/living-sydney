@@ -10,9 +10,11 @@ import { splitCsv, stopLabel } from '../server/src/adapters/transit/_ptv.ts';
 import { vehiclePositions } from '../server/src/adapters/transit/_gtfs.ts';
 
 /** what stops.py adds beside the contract's fields: entrances as places (their node keys are N's to give), the lines that call,
- *  the share of a station's people who pass its gates, and where each kind of day's hours came from */
-type S = Station & { entrances: { lat: number; lon: number; src: string; name: string }[]; lines: string[]; streetShare?: number | null; shape?: Record<string, Record<string, string>> };
-type File = Omit<StationsFile, 'stations'> & { stations: S[] };
+ *  the share of a station's people who pass its gates, where each kind of day's hours came from, and the large grounds it serves */
+type S = Station & { entrances: { lat: number; lon: number; src: string; name: string }[]; lines: string[]; streetShare?: number | null; shape?: Record<string, Record<string, string>>; venues?: { id: string; m: number }[] };
+/** a large ground: its Wikidata id, its place from OpenStreetMap (or Wikidata's point), and its capacity where Wikidata states one */
+type Venue = { id: string; name: string; kind: string; lat: number; lon: number; capacity: number | null; capacitySrc: number | null; osm: string | null; src: number };
+type File = Omit<StationsFile, 'stations'> & { stations: S[]; venues: Venue[] };
 
 const DIR = new URL(`../shared/movement/${CITY.id}/`, import.meta.url);
 const FILE = new URL('stations.json', DIR), MANIFEST = new URL('ends.stops.manifest.json', DIR);
@@ -93,6 +95,33 @@ describe.runIf(existsSync(FILE))(`stations.json of ${CITY.id}`, () => {
     for (const s of x.stations) { expect(s.nodes).toEqual([]); expect(Array.isArray(s.entrances)).toBe(true); }
     const st = x.stations.filter((s) => s.kind === 'station');
     expect(st.filter((s) => s.entrances.length).length / st.length).toBeGreaterThan(0.8);
+  });
+
+  it('marks the stations and stops that serve the large grounds, with a capacity only where Wikidata states one', () => {
+    const ids = new Set(x.venues.map((v) => v.id));
+    for (const v of x.venues) {
+      expect(v.id).toMatch(/^Q\d+$/);
+      expect(inside(v.lat, v.lon), v.name).toBe(true);
+      if (v.capacity === null) expect(v.capacitySrc).toBeNull();
+      else { expect(Number.isInteger(v.capacity)).toBe(true); expect(v.capacity).toBeGreaterThanOrEqual(10000); expect(x.sources[v.capacitySrc!].licence).toBe('CC0 1.0'); }
+    }
+    for (const s of x.stations) for (const [i, v] of (s.venues ?? []).entries()) {
+      expect(ids.has(v.id), `${s.name}: ${v.id}`).toBe(true);
+      expect(v.m).toBeGreaterThanOrEqual(0); expect(v.m).toBeLessThanOrEqual(1500);
+      if (i) expect(v.m).toBeGreaterThanOrEqual(s.venues![i - 1].m);
+    }
+    // the grounds the plan names, each served by the station its crowds use
+    const serves = (venue: string, station: string) => x.stations.find((s) => s.name === station)?.venues?.some((v) => v.id === venue);
+    if (CITY.id === 'sydney') {
+      expect(serves('Q295886', 'Olympic Park Station')).toBe(true);      // Accor Stadium
+      expect(serves('Q856393', 'Moore Park Light Rail')).toBe(true);     // the SCG
+      expect(serves('Q65091153', 'Moore Park Light Rail')).toBe(true);   // Allianz Stadium
+    }
+    if (CITY.id === 'melbourne') {
+      expect(serves('Q330136', 'Jolimont-MCG Station')).toBe(true);      // the MCG
+      expect(serves('Q917998', 'Southern Cross Station')).toBe(true);    // Marvel Stadium
+      expect(serves('Q2228393', 'Richmond Station')).toBe(true);         // Melbourne Park
+    }
   });
 
   it('gives each station the share of its people who pass the gates', () => {
