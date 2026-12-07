@@ -136,6 +136,56 @@ export interface Station {
   board?: StationProfile;
   /** what one service usually sets down there, by hour */
   perService: StationProfile;
+  // Beside the fields above, from the amendments from wave 1. tools/movement/stops.py writes each where its source gives it.
+  /** where people pass between the station and the street, as places: the provider's entrances, and OpenStreetMap's where they
+   *  lie more than 20 m from those. The bake snaps them to the network's nodes and writes those to city/stations.json (`nodes`
+   *  above stays empty); empty where nothing maps one */
+  entrances?: StationEntrance[];
+  /** the lines that call, as the timetable or the provider's model names them */
+  lines?: string[];
+  /** the share of the station's people who pass its gates to the street, 0 to 1; the rest change vehicles inside. 1 in Sydney,
+   *  whose figures are gate counts; under 1 at Melbourne's stations, whose boardings count a change of trains twice; null where
+   *  it cannot be told. M multiplies a Melbourne station's `alight` and `board` by it, and L a pulse's people before it sends
+   *  the pulse; the page does neither */
+  streetShare?: number | null;
+  /** Sydney: where each profile's hours came from on each kind of day. `model`, the provider's assignment model's week;
+   *  `sample YYYY-MM-DD`, the station's own Opal week from that Monday; `nearest <station's name>`, borrowed from the nearest
+   *  station that has hours. The panel may say which; nothing applies it */
+  shape?: Partial<Record<'alight' | 'board', StationShape>>;
+  /** the large grounds it serves, nearest first: each a Wikidata id in the file's `venues`, and the metres from the station (or
+   *  its nearest entrance) to the ground's outline. L may send an event's pulse at a station that serves the ground */
+  venues?: { id: string; m: number }[];
+}
+
+/** An entrance: where it is, the source that maps it (`tfnsw`, `ptv-gtfs`, `osm`) and its name there, which may be empty. */
+export interface StationEntrance { lat: number; lon: number; src: string; name: string }
+
+/** Where a profile's hours came from on each kind of day (Station.shape). */
+export type StationShape = Record<'weekday' | 'saturday' | 'sunday', string>;
+
+/** A large ground in the box (the file's own `venues`, from the amendments from wave 1): a stadium, racecourse or exhibition
+ *  centre that OpenStreetMap links to Wikidata, or a ground stops.py names, unless Wikidata says it holds fewer than 10,000.
+ *  A crowd built from its capacity is a simulation from capacity and says so (her answer 6). */
+export interface Venue {
+  /** its Wikidata id, `Q…` */
+  id: string;
+  /** its name in OpenStreetMap, else Wikidata's English label */
+  name: string;
+  /** Wikidata's English label, where it differs from `name` */
+  wikidataName?: string;
+  /** `stadium`, `racecourse` or `exhibition centre` as OpenStreetMap's tags say, else `ground` */
+  kind: string;
+  /** the centroid of its mapped outline, else Wikidata's point */
+  lat: number;
+  lon: number;
+  /** the people it holds, where Wikidata states it, and null where it does not: never borrowed or guessed */
+  capacity: number | null;
+  /** an index into `sources` for the capacity, null with it */
+  capacitySrc: number | null;
+  /** its outline in OpenStreetMap, `w…` or `r…`, or null where only Wikidata places it */
+  osm: string | null;
+  /** an index into `sources` for its place */
+  src: number;
 }
 
 /** For one line: in each hour of each kind of day, the share of its vehicles in each of OCCUPANCY's categories (null where
@@ -151,6 +201,11 @@ export interface LineFullness {
   /** reports behind the shares */
   reports: number;
   src: number;
+  /** how many arrivals each cell rests on, summed over the days of that kind in the provider's week: null where the cell is
+   *  null, and together they add to `reports`. An arrival is one vehicle reaching one stop, so a bus that calls at thirty stops
+   *  in an hour is thirty. L gives a seed this weight, and says "fuller than usual" of no line and hour under 40 (the amendments
+   *  from wave 1). S writes it on every line; it is optional only so that older files still read */
+  arrivals?: Record<'weekday' | 'saturday' | 'sunday', Hours<number | null>>;
 }
 
 export interface Fullness {
@@ -167,6 +222,8 @@ export interface StationsFile {
   stations: Station[];
   /** where a source gives one */
   fullness?: Fullness;
+  /** the large grounds the stations' `venues` point at (the amendments from wave 1) */
+  venues?: Venue[];
 }
 
 // ---- movement.json (M) -----------------------------------------------------------------------------------------------------

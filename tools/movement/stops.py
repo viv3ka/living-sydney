@@ -1190,8 +1190,10 @@ def syd_fullness(b: dict, src: Sources) -> tuple[dict, dict]:
             a = round(min(1.0, max(0.0, v[0])), 2)
             b_ = round(min(max(0.0, v[1]), 1 - a), 2)
             return [0, a, b_, round(max(0.0, 1 - a - b_), 2), 0, 0, 0]
+        # beside each cell, the arrivals it rests on, summed over the week's days of that kind (they add to the reports)
         return {'line': line, 'mode': mode, **{k: [None if v is None else two(v) for v in x[k]['shares']] for k in DAYS},
-                'reports': int(x['reports']), 'src': lsrc}
+                'reports': int(x['reports']), 'src': lsrc,
+                'arrivals': {k: [None if v is None else int(n) for v, n in zip(x[k]['shares'], x[k]['n'])] for k in DAYS}}
 
     lines, unmatched = [], []
     for ln, x in sorted(A['boam']['lines'].items()):
