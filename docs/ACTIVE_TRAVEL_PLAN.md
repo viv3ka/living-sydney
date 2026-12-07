@@ -22,7 +22,9 @@ orchestrating session checked it: typecheck clean; 232 tests passing for Sydney 
 Python tests passing; the fixture tile read back with 20 links of all ten kinds; the validator refusing its bad
 samples; 273 records in Sydney's registry and 237 in Melbourne's with no id twice; and the layer list changed only as
 the plan said. Its hand-over (`docs/active-travel/handoff-groundwork.md` on that branch) raised ten points about the
-contract, answered under "Amendments" below. It is not merged here: that waits on her word.
+contract, answered under "Amendments" below. A applied the answers and the registry corrections the same evening
+(`a77ee97`: 235 and 246 tests, nine Python tests, 269 and 233 records), and the orchestrating session ran those checks
+again. It is not merged here: that waits on her word.
 
 ## What the cities show of people today
 
@@ -687,8 +689,11 @@ session's job in its own worktree.
    parks, foreshore, beaches and tracks (NPWS classes in Sydney), and for the places visitors go.
 4. The control totals: the Household Travel Survey by council area and SA3; VISTA by council, with its rhythms by
    purpose and its trip lengths, pooled over years for the bicycle and the scooter.
-5. The riders' prior: RiderLog's rides summed by cell, where its licence is settled (Sydney's copy says CC BY;
-   Melbourne's is in doubt and stays out until it is not). The file repeats each rider's age and sex on every point:
+5. The riders' prior: RiderLog's rides summed by cell, in both cities. Its licence is settled as far as it can be
+   read: UNSW's catalogue gives every ride dataset, Sydney's and Melbourne's four years alike, as Creative Commons
+   Attribution, and the non-commercial record one search result spoke of could not be found (Research Data Australia
+   holds one RiderLog record, Transport for NSW's, under an open licence; both read on 7 December 2026). The 500 m
+   grid files carry no licence field of their own. The file repeats each rider's age and sex on every point:
    those columns are dropped unread, and a cell with fewer than five rides is left empty.
 - Done when `tools/movement/ends.py` rebuilds every array for both cities from open downloads; the residents in each
   box come within 1% of the Census's count for it; and the manifest gives each array's source, year and licence.
