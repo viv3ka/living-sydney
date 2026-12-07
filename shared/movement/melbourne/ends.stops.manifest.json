@@ -1,0 +1,97 @@
+{
+ "asof": "2026-12",
+ "made": "python -I tools/movement/stops.py melbourne write",
+ "file": ".geo/melbourne/movement/stops.npz",
+ "rows": 18984,
+ "byKind": {
+  "station": 216,
+  "stop": 18768
+ },
+ "days": [
+  "weekday",
+  "saturday",
+  "sunday"
+ ],
+ "hours": "hour of the day, 0 to 23, local time",
+ "arrays": {
+  "id": "the stop: a station or stop group id as in stations.json, or a stop id of the timetable",
+  "kind": "station, stop or wharf",
+  "name": "the provider's name",
+  "lat": "degrees",
+  "lon": "degrees",
+  "src": "an index into sources",
+  "basis": "count, model or spread, as stations.json uses them",
+  "alight": "[rows, 3 kinds of day, 24 hours]: people leaving vehicles there in the hour, on the mean day of that kind",
+  "board": "the same for people boarding",
+  "alightLo": "where a row is read from loads in bands (Sydney's buses and wharves): the fewest who can have got off, by the bands alone",
+  "alightHi": "and the most",
+  "boardLo": "the same for boarding",
+  "boardHi": "and the most",
+  "services": "vehicles calling in the hour on the mean day of that kind, where a source gives them",
+  "streetShare": "[rows]: the share of a station's people who pass its gates, the rest changing vehicles inside (1 where alight and board are gate counts already)"
+ },
+ "nan": "a value no source gives",
+ "sources": [
+  {
+   "id": "tv-train-service-passenger-counts",
+   "name": "Department of Transport and Planning: Train Service Passenger Counts, 2024-25, every train at every station, from the department's model (surveys, myki, barrier and conductor counts) and binned to tens: the mean day of each kind (school holidays weekdays, public holidays Sundays); a service with no data source left out and its station's quarter-hour scaled by the calls it stands for",
+   "licence": "CC BY 4.0",
+   "asof": "2025-06"
+  },
+  {
+   "id": "tv-train-service-passenger-counts:per-train",
+   "name": "The same counts: alightings in the hour over the trains that called",
+   "licence": "CC BY 4.0",
+   "asof": "2025-06"
+  },
+  {
+   "id": "tv-monthly-average-patronage-day-type+ptv-gtfs-schedule:tram",
+   "name": "Department of Transport and Planning: mean daily tram boardings by kind of day, 2025-04 to 2026-03, spread over the stops by each stop's tram services in the timetable of December 2026 (no boarding at a trip's last stop, no alighting at its first): our spreading, not a count at any stop",
+   "licence": "CC BY 4.0",
+   "asof": "2026-03"
+  },
+  {
+   "id": "tv-monthly-average-patronage-day-type+ptv-gtfs-schedule:bus",
+   "name": "Department of Transport and Planning: mean daily metropolitan bus boardings by kind of day, 2025-04 to 2026-03, spread over the stops by each stop's bus services in the timetable of December 2026 (no boarding at a trip's last stop, no alighting at its first): our spreading, not a count at any stop",
+   "licence": "CC BY 4.0",
+   "asof": "2026-03"
+  },
+  {
+   "id": "ptv-gtfs-schedule:tram",
+   "name": "The timetable of December 2026: the tram services that called in the hour, over which the spread alightings are divided: our spreading",
+   "licence": "CC BY 4.0",
+   "asof": "2026-12"
+  },
+  {
+   "id": "ptv-gtfs-schedule:bus",
+   "name": "The timetable of December 2026: the bus services that called in the hour, over which the spread alightings are divided: our spreading",
+   "licence": "CC BY 4.0",
+   "asof": "2026-12"
+  },
+  {
+   "id": "tv-gtfsr:none",
+   "name": "No meaning in people: Victoria's realtime feeds and their documentation define none of the occupancy categories for any mode (read 7 December 2026)",
+   "licence": "CC BY 4.0",
+   "asof": "2026-12"
+  },
+  {
+   "id": "wikidata:venues",
+   "name": "Wikidata: each ground's maximum capacity (P1083) where the item states one (the preferred value, else the only one, else the latest dated), read 2026-12-07; null where it states none",
+   "licence": "CC0 1.0",
+   "asof": "2026-12"
+  },
+  {
+   "id": "osm:venues",
+   "name": "OpenStreetMap: each ground's mapped outline and its name, from the bake's extract",
+   "licence": "ODbL 1.0",
+   "asof": "2026-12"
+  }
+ ],
+ "notes": {
+  "stations": "A station's alight and board are the department's modelled alightings and boardings, people changing trains included.",
+  "trams": "Tram and bus stops carry the month's mean day by mode spread by each stop's services: our spreading, not a count.",
+  "quarterHours": ".geo/melbourne/movement/stops-work/counts.npz keeps the train counts by quarter-hour (rows as counts.json).",
+  "cut": "stations.json carries every station and tram stop group, and the 150 bus stop groups with the most people off on a mean weekday by the spreading; these arrays carry every stop.",
+  "streetShare": "A station's streetShare is its year's gate entries over the counts' boardings: the share of people boarding who came in from the street, the rest changing trains."
+ }
+}

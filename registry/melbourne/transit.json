@@ -48,7 +48,8 @@
       "at": "2026-12-04",
       "result": "Downloaded whole (274,884,095 bytes, Last-Modified 3 Dec 2026 01:15 GMT) and read with server/src/adapters/transit/_ptv.ts: folders 1, 2, 3, 4, 6 and 11 hold 1,031 routes and 474,469 trips; 23,151 of their stops are in or near the box. Every trip's id carries a code that names its route (tests/vic-transit.test.ts checks all of them when the file is cached). Shapes: 18 Metro Trains lines, 5 V/Line corridors and 24 tram routes in the box (70 alignments); 527 bus routes."
     },
-    "limitations": "Two uses. The bake: `CITY=melbourne npx tsx server/src/adapters/transit/_shapes.ts .geo/melbourne/misc/gtfs.zip` (run by tools/bake.sh when TRANSIT_SHAPES is set) keeps the timetable in .geo/melbourne/misc/ptv-gtfs.zip, writes data/melbourne/transit-shapes.json (types suburban, intercity, and lightrail for trams, so tools/bake/shapes.py reads tram track) and writes misc/gtfs.zip as a flat GTFS of the bus routes that enter the box, since shapes.py cannot open a zip of zips. The server: the tv-gtfsr-* adapters keep their own copy in data/melbourne/ptv-gtfs/ for names, destinations and stations, read in about 2 s (routes, trips and stops only). Replacement buses share route_type 400 with trains: told apart by the -R route id suffix. route_type 701 (regional bus) is not in the base GTFS spec. Folders 5 (coach) and 10 (interstate) are not read: no positions are published for them."
+    "limitations": "Two uses. The bake: `CITY=melbourne npx tsx server/src/adapters/transit/_shapes.ts .geo/melbourne/misc/gtfs.zip` (run by tools/bake.sh when TRANSIT_SHAPES is set) keeps the timetable in .geo/melbourne/misc/ptv-gtfs.zip, writes data/melbourne/transit-shapes.json (types suburban, intercity, and lightrail for trams, so tools/bake/shapes.py reads tram track) and writes misc/gtfs.zip as a flat GTFS of the bus routes that enter the box, since shapes.py cannot open a zip of zips. The server: the tv-gtfsr-* adapters keep their own copy in data/melbourne/ptv-gtfs/ for names, destinations and stations, read in about 2 s (routes, trips and stops only). Replacement buses share route_type 400 with trains: told apart by the -R route id suffix. route_type 701 (regional bus) is not in the base GTFS spec. Folders 5 (coach) and 10 (interstate) are not read: no positions are published for them.",
+    "adapterWork": "Read by tools/movement/stops.py melbourne (docs/active-travel/handoff-stations.md): the stop names and ids of stations.json as the vehicle adapters name them, station entrances (location_type 2), and each stop's services on 9, 12 and 13 December 2026."
   },
   {
     "id": "ptv-timetable-api-v3",
@@ -242,7 +243,7 @@
     "observedLatency": null,
     "license": "CC BY 4.0",
     "class": "historical",
-    "status": "verified",
+    "status": "baked",
     "tested": {
       "at": "2026-12-04",
       "result": "Downloaded; FY24-25, 222 stations with coordinates. A regional equivalent is listed."
@@ -252,7 +253,7 @@
       "tfnsw-station-entries-exits"
     ],
     "match": "equivalent",
-    "adapterWork": "Bake: weight station markers by Pax_norm_weekday; join to GTFS stops by Stop_ID."
+    "adapterWork": "Bake: tools/movement/stops.py melbourne (docs/active-travel/handoff-stations.md) checks the train counts against it and gives each station in stations.json its streetShare, the year's entries over the counts' boardings."
   },
   {
     "id": "tv-monthly-patronage-by-mode",
@@ -326,15 +327,15 @@
     "observedLatency": "newest day 30 June 2025",
     "license": "CC BY 4.0 (dataset page: 'Creative Commons Attribution 4.0')",
     "class": "historical",
-    "status": "verified",
+    "status": "baked",
     "tested": {
       "at": "2026-12-07",
       "result": "HEAD HTTP 200: 2,837,419,169 bytes, Last-Modified 2026-08-31, accept-ranges bytes. Range requests (HTTP 206) for the first 60 kB and last 19 kB: first row 2024-07-01 (Alamein line), last rows 2025-06-30 (a V/Line service, 350 alighting at Tarneit at 17:22)."
     },
-    "limitations": "Rejected on 4 December 2026 from its documentation alone as 'a yearly average'; read on 7 December, it is per train, per station, per day. 2.6 to 2.8 GB a year: stream it, do not store it. A model, not a count; passenger fields 'aggregated into Bin sizes to protect passenger privacy' (tens in the sample); 'Services lacking a patronage data source are recorded as having zero counts'; weaker at the City Loop and interchanges. Yearly; newest day 17 months old.",
+    "limitations": "Rejected on 4 December 2026 from its documentation alone as 'a yearly average'; read on 7 December, it is per train, per station, per day. 2.6 to 2.8 GB a year: stream it, do not store it. A model, not a count; passenger fields 'aggregated into Bin sizes to protect passenger privacy' (tens in the sample); 'Services lacking a patronage data source are recorded as having zero counts'; weaker at the City Loop and interchanges. Yearly; newest day 17 months old. Read 7 December 2026: 36,597 of 844,267 Metro services (4.3%) and 1,259 of 114,293 V/Line services have every count zero; they are left out and each station's quarter-hour is scaled up by the calls they stand for. Boardings include people changing trains: over the year they are 1.32 times the station entries of tv-metro-station-entries, the excess mostly at Flinders Street, Southern Cross, Richmond and North Melbourne, while the median station is 0.98. Day_Type is Normal Weekday, School Holiday, Saturday, Sunday or Public Holiday.",
     "replaces": [],
     "match": "new",
-    "adapterWork": "Bake: stream one financial year once and keep station by day type by quarter-hour boardings and alightings (a few hundred kB). Then each station is a generator with a measured profile, entries and exits apart, and the live timetable says when each train's passengers reach the street."
+    "adapterWork": "Bake: tools/movement/stops.py melbourne (docs/active-travel/handoff-stations.md) streams 2024-25 once into station by kind of day by quarter-hour boardings and alightings with the trains that called (.geo/melbourne/movement/stops-work/counts.npz), hourly in shared/movement/melbourne/stations.json (basis model), and keeps each line's mean load arriving at each station (.geo/melbourne/movement/fullness-kept.json) for the day the feed reports fullness."
   },
   {
     "id": "tv-public-transport-stops",
@@ -378,15 +379,15 @@
     "observedLatency": "newest month March 2026",
     "license": "CC BY 4.0 (dataset page: 'Creative Commons Attribution 4.0')",
     "class": "historical",
-    "status": "verified",
+    "status": "baked",
     "tested": {
       "at": "2026-12-07",
       "result": "HTTP 200, 234,233 bytes; newest month March 2026 (Wednesday, normal weekday: 555,800 tram boardings)."
     },
-    "limitations": "Nine months behind. Whole-network totals: nothing by stop or route.",
+    "limitations": "Nine months behind. Whole-network totals: nothing by stop or route. Day_type is Normal Weekday, School Holiday Weekday or Weekend; on 7 December 2026 the file ran to March 2026.",
     "replaces": [],
     "match": "new",
-    "adapterWork": "Bake: the daily total of tram and bus boardings by weekday and day type, to spread over stops by service frequency; and the weekday/weekend/school-holiday ratios for the model's calendar."
+    "adapterWork": "Bake: tools/movement/stops.py melbourne (docs/active-travel/handoff-stations.md) takes the latest twelve months (April 2025 to March 2026 when read) of trams and metropolitan buses, a weekday being 199/250 a normal one and 51/250 a school holiday, and spreads each kind of day over the stops by their services in the timetable (basis spread)."
   },
   {
     "id": "ptv-stop-level-boardings",

@@ -787,7 +787,7 @@
     "observedLatency": "",
     "license": "CC BY (dataset page: 'Creative Commons Attribution', CKAN id cc-by; no version on the page, the Hub's licence is 4.0 by the existing registry); attribute Transport for NSW",
     "class": "static",
-    "status": "verified",
+    "status": "baked",
     "tested": {
       "at": "2026-12-07",
       "result": "HTTP 200 both (59 kB, 229 kB)"
@@ -795,7 +795,7 @@
     "limitations": "Entrances are from 2020, before the City and Southwest metro stations. Pathways cover selected stations only.",
     "replaces": [],
     "match": "new",
-    "adapterWork": "Bake: release station crowds at real entrances rather than at the station's centre"
+    "adapterWork": "Bake: tools/movement/stops.py sydney (docs/active-travel/handoff-stations.md) lists each station's entrances from stationentrances2020_v4.csv as places in stations.json, with OpenStreetMap's where none of these lies within 20 m; the network's node keys are left for workstream N."
   },
   {
     "id": "waverley-streets-2021",
