@@ -343,3 +343,190 @@ shoulder; OpenStreetMap maps a lane". And by council: "Of Waverley's 204 km of f
   (`cp -cR`). That is how to work on the network without a full bake.
 - `paths_check.py` on a whole city takes about 5 minutes and 14 GB (Sydney); most of it is building the two graphs.
 - The pinned cities' compare takes about 10 minutes per city.
+
+## 8 December 2026: the stations' nodes, the malls' widths, and who may ride on them
+
+The three things "After wave 1" in the plan left to this workstream, on this branch after bringing it up to the plan
+branch (b9c26e4). Nothing is pushed, merged or deployed, and none of the amendments needed changing. Both cities are baked
+whole again in this worktree's `web/public/<city>/city` (`v` Sydney `7eae6431e1`, Melbourne `30281ba2ee`), for the model
+workstream to clone (`cp -cR`).
+
+| Commit | What |
+|---|---|
+| d9c99d0 | the stations' nodes (`paths.station_nodes`, `paths.py stations`), the malls' widths (`paths.widen_malls`), their tests, the hooks in `bake.py` and `codec.py`, `ARCHITECTURE.md` |
+| (last) | this section |
+
+### The stations' nodes
+
+The bake writes `city/stations.json`, `[{ "id", "nodes": [keys] }]` and nothing else, one entry for each station, stop group
+and wharf of `shared/movement/<city>/stations.json` that it can place, and `meta.json` names it as `stations`. S's file is
+read and never written; its `nodes` stay empty. `codec.py` puts the file in `v` and writes its `.gz`, as for `trees.json`.
+
+An entry's nodes are found from its entrances in S's file; with none, from its platforms (the timetable's stops for the ids
+its feeds use, and their children); with neither, from its place. From each entrance or platform, the nearest node of the
+network marked as the entry's kind (byte 6: a station entrance for a station, a stop for a stop group, a wharf for a
+wharf), within 25 m of an entrance or 40 m of a platform; from a place, every such node within 60 m (a station or wharf)
+or 25 m (a stop). Where no marked node is in reach, the nearest end of any walking link within the same reach stands for
+it. These are the reaches the network already uses to attach stops (`STOP_REACH`).
+
+| | Sydney | Melbourne |
+|---|---|---|
+| entries placed | 364 of 364 | 1,327 of 1,328 |
+| stations by their entrances | 195 | 210 |
+| stations by their platforms, or their place | 5 by their place | 5 by their platforms |
+| stop groups | 69 by their platforms (bus stops), 58 by their place (light rail) | 1,112 by their platforms |
+| wharves | 37 by their place | none in the file |
+| left out | none | Caroline Springs Station (`vic:rail:RVH`): no entrances in S's file, and the nearest walking node is 85 m from its place and platform, beyond the 60 m reach |
+| entrances in S's file | 763: 334 at a node marked as an entrance, 428 at a walking link's node, 1 with no node within 25 m | 809: 248 marked, 561 a walking link's node, none without |
+| an entrance to its node (median, 90%, furthest) | 3.1 m, 19.0 m, 24.9 m | 1.7 m, 18.5 m, 24.9 m |
+| keys in the file | 1,166 | 2,757 |
+
+Sydney's timetable in the bake (`.geo/sydney/misc/gtfs.zip`) holds only the buses, so light rail stops and wharves are found
+from their place. Most of S's entrances are Transport for NSW's (688 of Sydney's 763) and PTV's (794 of Melbourne's 809),
+not OpenStreetMap's, so more than half (56% in Sydney, 69% in Melbourne) land on a walking link's node within 25 m rather
+than on a node the network marks as an entrance.
+
+`paths.py stations CITY_DIR GEO` places them again from a baked city's `p` tiles in under a minute, without baking the
+network: for when S's file changes. Both cities' files above were written by it, after the bake, for this reason: the first
+bake's run of `station_nodes` took a node to be its key alone, but keys are 31-bit hashes and repeat across a city (543 keys
+are shared by more than one walking node in Sydney, 1,397 in Melbourne), and it listed a place's nodes in an order that
+hung on the tiles'. Placed again, 42 Sydney entries and 3 Melbourne ones came out differently: other nodes, or the same ones
+in another order. A node is now its key and its point, and of two nodes as near as each other the smaller key goes
+first; a fresh placement from the tiles gives the files byte for byte, and `codec.py` gives the same `v`.
+
+**For R.** `leaving()` in `web/src/engine/people.ts` starts a pulse only at a link end whose byte 6 says 1, a station's
+entrance, and whose key is in the station's `nodes`. So stop groups and wharves never start a pulse, and of the stations
+only those with a node marked as an entrance do: 117 of 200 in Sydney, 121 of 215 in Melbourne. The others' nodes are
+walking links' ends near entrances with no node marked as an entrance within 25 m. And two keys in each
+city's file are also the key of another walking node elsewhere (Sydney 1711329382 and 1322429122, Melbourne 1217316165 and
+1971182236): a page matching by key alone should take only the one near the station. Either the page takes any listed node,
+or the bake marks the nodes it finds from S's entrances as entrances in the `p` tiles, which would change byte 6 in the
+tiles around 83 stations in Sydney and 94 in Melbourne. That is for the orchestrating session; neither is done.
+
+### A mall's and a square's width
+
+Where OpenStreetMap maps a pedestrian street or square (`highway=pedestrian`) as an area as well as a way, the way's link
+takes the area's width and, where it has the area to itself, runs down its middle (`paths.widen_malls`). Every 2 m along
+the way a cross-section of the area is drawn square to it; none where the area reaches farther across the way than along it,
+since there the way crosses the area rather than runs down it. Where another mapped line (a footpath, a street, the way
+itself coming back) crosses a cross-section, the way's share ends halfway to it.
+
+- A way whose cross-sections mostly reach the area's edges on both sides has the area to itself. It moves to their middles,
+  smoothed along 22 m and never more than 10 m from where it is mapped, given a point every 10 m so that it can follow
+  them, and comes back to its mapped place over 10 m where it meets a street or a pedestrian way that keeps its place. A
+  footpath that shares one of its points moves with it.
+- A way that shares its area with other mapped lines (a square crossed by several paths, a street with its footpaths
+  mapped inside it, as George Street and Bourke Street Mall are), or lies more than 10 m from the middle, keeps its place.
+- Either way the width is twice the nearer side of its share, measured from where the link now lies, the median along it,
+  at most 63.75 m (the byte's limit): the whole cross-section for a link down the middle.
+- **A way with no area** keeps its place and its width: its `width` tag if it has one, else 5 m, as in the first bake.
+  These are most of both cities' pedestrian ways.
+
+| km of pedestrian way | Sydney | Melbourne |
+|---|---|---|
+| laid down the middle of their area | 8.6 | 3.7 |
+| sharing their area with other lines, kept in place | 5.6 | 1.7 |
+| more than 10 m from the middle, kept in place | 0.1 | 0.3 |
+| mostly crossing their area, kept as they were | 0.6 | 0.5 |
+| mostly outside their area, kept as they were | 3.6 | 7.9 |
+| with no area, kept as they were | 26.4 | 31.7 |
+| `mall` links wider than 5 m, before and after | 1.6 and 12.8 | 1.0 and 6.4 |
+
+Pitt Street Mall's link (1953383123, tile −1_−1) is now 19.0 m wide where it was 5 m. Its way already ran within 1.4 m of
+the mall's middle (measured every 40 m across the mapped area, 18 to 21 m wide); the link now runs within 0.1 m of it. So
+what changes there is the width; the link was never more than 1.4 m to one side, and a crowd hugging the western edge was
+not following it there. The link is now 141 m long where it was 194 m: two paths that stop short of the mall on its west
+side ended 10.2 m and 10.3 m from the old link, just beyond the 10 m within which the network joins a loose end to the
+nearest walking link (`LOOSE`), and 9.1 m and 9.0 m from the new one, so each is now joined to it by a short link and the
+mall's link is cut at both. Bourke Street Mall (way 208555243) keeps its place, at 9.25 m where it was 5 m: its area holds
+other mapped lines. The worst moves were in squares, Circular Quay's forecourt and Barangaroo's: a way along a
+building's edge was pulled towards the open square, and three ways meeting at one point pulled it three ways. Those cases
+are why a way sharing its area stays put, and why no way moves more than 10 m.
+
+### Who may ride where
+
+Pitt Street Mall's way (3987217) is tagged, of what the bake keeps, `highway=pedestrian`, `bicycle=yes`,
+`surface=paving_stones`, `lit=yes`. The rule the bake applies (`paths.access`) follows the tags and asserts nothing of the law:
+on a `highway=pedestrian` way, as on a footway, path or steps, riding is allowed only where `bicycle` says `yes`,
+`designated`, `permissive`, `official`, `destination` or `customers`, and not where it says `no`, `private`, `use_sidepath`,
+`dismount` or `discouraged`, or says nothing. So Pitt Street Mall's link allows riding because its tag says so, and the
+default week puts riders on it; Bourke Street Mall's (`bicycle=no`) does not.
+
+| km of `mall` link | Sydney | Melbourne |
+|---|---|---|
+| in all, before and after | 46.4 and 46.5 | 47.0 and 47.1 |
+| riding allowed, before and after | 12.6 and 12.7 | 11.3 and 11.3 |
+| of the pedestrian ways, by `bicycle`: riding allowed | `yes` 8.4, `designated` 4.1, `permissive` 0.1 | `yes` 6.5, `designated` 4.6, `permissive` 0.1 |
+| riding not allowed | untagged 30.5, `no` 1.9, `dismount` 1.1, `separate` 0.1 | untagged 22.9, `no` 12.1, `dismount` 0.8 |
+
+The rule is unchanged; the 0.1 km more after is the moved ways' new length.
+
+### That nothing else changed
+
+`tools/bake/compare_city.py` against the release tars (Sydney `acfe1dcf21`, Melbourne `b83ba1c6b2`), the same compare as
+after the first bake:
+
+| | Sydney | Melbourne |
+|---|---|---|
+| g, f, b, m, t tiles; `height.bin`, `shore.bin`, `places.json`, `shapes.json`, `trees.json`, and their `.gz` | the same bytes | the same bytes |
+| l tiles | 109 the same bytes, 162 the same content in another order | 107 and 141 |
+| p tiles, `stations.json` and its `.gz` | only in the new | only in the new |
+| `meta.json` | `built`, `stations` and `v` differ | the same three |
+
+The `l` tiles' order changes on any rebake (bake.py's pool), as it did after the first bake.
+
+Against the first bake's `p` tiles (cloned before rebaking), 46 of Sydney's 4,364 tiles changed and 37 of Melbourne's
+3,769. To be sure the new code made every change, the network step was run again for each whole city from the same saved
+state (`.geo/<city>/paths-state.pkl`), once with `paths.py` as at 0415e3b and once as at d9c99d0. The first gives the first
+bake's `p` tiles byte for byte and the second gives this bake's, so the bake is deterministic and nothing below is chance.
+
+| links in the 46 and 37 changed tiles | Sydney | Melbourne |
+|---|---|---|
+| the same | 109,943 | 137,646 |
+| `mall` links changed | 518, of which 233 only in width | 221, of which 80 only in width |
+| other links changed | 332 (footpaths 130, paths 122, shared 36, crossings 28, steps 10, streets 6) | 185 (footpaths 73, paths 66, shared 21, crossings 11, streets 10, steps 4) |
+| added, removed | 34, 34 | 38, 25 |
+| link ends' keys gone, new | 261, 259 | 121, 134 |
+
+So ids and keys moved. A key is the hash of its point, so an end that moves takes a new key, and so does every link end
+that meets it there. A link's id is the hash of its line's source and its piece's number along that line: a line is cut
+at every point where something joins it, then into pieces of at most 450 m, and the pieces are numbered from its start.
+Where a moved way now meets a line at a new point, or no longer meets it at an old one, every piece after that point
+along the line takes another number, and so another id. So an id can also outlive its piece. Pitt Street Mall's way was two pieces, 194 m
+(1953383123) and 6.8 m at its south end (1598230800); cut at the two new joins (above), it is four, and 1598230800 is now
+the 27.8 m piece after the first join, while the 6.8 m piece is 152680086. A page that keeps anything by link id across a
+rebake should check the link's ends too.
+
+Of the changed, added and removed links that are not `mall` links, all but a few lie within 15 m of a `mall` link that
+changed: footpaths, paths and crossings that meet a moved way, the loose ends newly joined to it or no longer joined, and
+the pieces of their lines. Farther away lie 23 of the first bake's links and 27 of this one's in Sydney, and 46 and 46 in
+Melbourne:
+
+- **The same line under another id.** 19 links in Sydney and 20 in Melbourne: later pieces of footpaths and paths that
+  pass a moved mall and were cut once more or once less beside it, so every piece after the cut took the next or the
+  previous number. They lie 49 to 219 m from a changed mall in Sydney (tiles 4_−9, 5_−3, −1_−1, −1_−4) and 74 to 130 m in
+  Melbourne (−7_−1, 6_−2, 6_−1), except Melbourne's in 0_4 and 1_8, which are of the next kind.
+- **Ends that met another line.** The rest are links of a quarter metre to a metre, with a few longer pieces cut at them:
+  0.02 km of line on each side in Sydney and 0.07 km in Melbourne. Sydney's in 1_−1 and −84_15 lie 16 m and 20 m from a
+  changed mall and are its doing. The others lie far from any change. In Sydney's −1_9, 5.9 km away, at a street's end,
+  the ends of two footpaths, each within 0.3 m of both of the street's walking edges, now meet the other edge, and two
+  corner links there, 3 cm long before and so dropped, are 0.42 m long and kept, as four quarter-metre links. In
+  Melbourne's 1_7 and 1_8, 3.3 km away, a path's end now meets a street's other walking edge, so a 48 m piece of that edge
+  starts 0.7 m further along and the pieces after it took new ids. The bits of 0.2 to 1.2 m in Melbourne's 0_4, 0_−2, 1_0
+  to 1_3, −2_1, −1_−1, −1_4 and 0_−1 are of the same kind.
+
+The cause of these is in the first commit of this workstream, not in the malls. `attach_ends` moves the end of a walking
+line onto any walking line within 0.3 m of it, and where two lines are that near, it takes the first the search tree
+returns rather than the nearer. The tree is built over the whole city's walking lines, and the order in which it returns
+two candidates hangs on how it packs all of them (Shapely 2.2 returns a point's matches in the tree's order, not by index:
+tried on 5,000 random lines). So a change of points anywhere, here the malls', can turn the choice at a spot kilometres
+away. That is why a small box around Sydney's −1_9, baked with the old code, already gives the new outcome there. An end
+moves at most 0.3 m either way, and the routes do not notice. Taking the nearest line, and of two as near the smaller key,
+would make the step independent of the rest of the city; it would also change links wherever an end lies within 0.3 m of
+two lines, in both cities, so it is not done here and is left to the orchestrating session.
+
+The ground check finds one link per city more than 0.3 m from what it is drawn on, the same two as after the first bake
+(0.37 m, way 1510897983; 0.43 m, way 24591289). The routes are as they were: Town Hall to the Opera House 0.9994 of the
+map's length (0.9995 before), the bridge's eastern walkway 1.014, its western cycleway 1.0037, Flinders Street to the MCG
+1.0047. The network falls into as many unconnected parts as before (3,953 in Sydney, 4,540 in Melbourne), and has 0.1 km
+more link in each city.
