@@ -305,9 +305,9 @@ describe('the panel\'s words', () => {
     const fit = { walk: { sites: 40, withinTwo: 31, withinThree: 37, bands: [{ under: 1000, sites: 12, withinTwo: 7 }, { under: 100000, sites: 28, withinTwo: 24 }], how: '' }, ride: {} };
     const w = describeLink({ ...base, walk: true, ride: false, walkWeek: week('estimated') } as PLink, { walk: 420, ride: 0 }, { ...(movement as object), fit } as never, 'weekday', '1:05 pm');
     expect(w.more).toEqual([
-      'The model\'s figure on foot: between 300 and 590 people an hour on a weekday at 1:05 pm, and about 1,023 on an average weekday.',
+      'The model\'s figure on foot: between 300 and 590 people an hour on a weekday at 1:05 pm, and about 1,000 on an average weekday.',
       'It rests on the homes, jobs, shops and stations within reach, and on how the network leads people past this footpath (the City of Sydney\'s count).',
-      'At 28 counted streets carrying under 100,000 people a day, kept out of its fit, the model came within a factor of two of the count at 24.',
+      'At 28 counted streets carrying between 1,000 and 100,000 people a day, kept out of its fit, the model came within a factor of two of the count at 24.',
       'No count has checked this one.',
     ]);
     // the word stays in the panel, and the numbers only in what unfolds

@@ -1,0 +1,461 @@
+# Workstream R, the drawing: hand-over
+
+Branch `claude/active-travel-r-drawing-ece9a8`, cut from `claude/non-car-movement-modelling-dad473` at 94b3b05. Nothing is
+pushed, merged or deployed. Viveka's answers of 7 December (decisions 2 to 6 and 11, relayed by the orchestrating session
+with the contract's amendments at 614e844) are built: see "Her answers, as built". Most of the work was done on a **stand-in network** of my own, since N's tiles had not
+arrived. N's first tiles came at 21:29 on 7 December (`docs/active-travel/n-first-tiles.md` on N's branch, e11b0a5): 20
+tiles of each city's centre, with placeholder weeks. The check that no one stands off their link, the cost and four of
+the five sheets are on N's tiles. The fifth sheet, Fitzroy, lies outside N's box and is on the stand-in.
+
+| Commit | What |
+|---|---|
+| f02d1ea | people on foot and on wheels, drawn where a city has `p` tiles: the plan, the shaders, the module, the layers, the click |
+| 9af46fb | a slot is one float; streams, pieces and stretches live in two float textures a tile (102 MB for 40 Melbourne tiles became 25 MB) |
+| c70436d | pulses from stations' nodes, the flow layer's colours, the drawer's line on marks, ARCHITECTURE |
+| 4ab3138 | one piece for a stream's whole link, the shader finding the stretch; shadows only where they show |
+| 7f04152, c543ec5 | marks and shadows drawn as points, then as quads again: points cost 17 times as much (under "Cost") |
+| e209187 | each tile's slots kept in cells with their own bounds and stride; no shadow under a person under 4 px |
+| c3afb25 | a far tile whose cells all take the same coarser stride drawn as one mesh, not sixteen |
+| 7246222 | a place's stretch found by halving, so a link of any number of stretches (to 4,096) keeps its people on it |
+| 2dca7c8 | the next densities worked out a tile a frame into copies and shown together; none while nothing is drawn |
+| 61a1be0 | with the layers off, the people's group hidden whole and nothing done a frame |
+| 70a64bb | the flow layer's ribbons wound face up: until then every one was culled, and the layer drew nothing |
+| 98e5b1f | Viveka's answers of 7 December: a walking class's `children` and a riding class's `scooterBasis` in the contract's types, the validator and its samples; children by the class's share; scooters with how their share is known; the panel that unfolds; crowds said to be simulated |
+| (this note's commit) | this note, ARCHITECTURE, the sheets with a sample section; the panel's time is the drawing's moment; the day's figure to two places |
+
+`npm run typecheck`, `npm test` and `CITY=melbourne npm test` pass (numbers under "What I verified").
+
+## What a visitor sees
+
+- **In a city without `p` tiles, nothing changes.** `main.ts` imports the people module only when `meta.json` lists `p`
+  tiles, and `live/people-layers.ts` takes the three layers out of `LAYERS` otherwise. The main bundle grows by 2.5 kB
+  (781,706 to 784,200 bytes, Sydney): the loader, the link's panel and the drawer's line. The module is a chunk of its
+  own, 67 kB, fetched only where it is used. `style.css` is untouched. With the layers off, or in such a city, the frame
+  is the base's to within the noise, with the same triangles and draw calls (under "Cost").
+- **In a city with `p` tiles**, "People on foot" and "People riding" are on under Moving, and "Walking and riding,
+  estimated" is off under Streets (decision 2). Up close, people are figures. Walkers, runners and children have a gait and
+  vary in height, build and dress. Riders sit on bicycles or scooters, wear helmets, keep left, and carry a white lamp
+  ahead and a red one behind at night. Further off they are cards a person tall. Further still one card stands for 4
+  people, then for 16, and the drawer says so under both layers: "Far off, a mark stands for 4 people; farther, for 16."
+  (decision 3). People take the street lamps' light at night and cast shadows by day.
+- **A click** on a link or on anyone on it selects the link, never a person (`People.pick`). The panel says what is known
+  of its flow, in its basis's words, and that the people drawn are simulated:
+  - observed: the count;
+  - tied: a range, with how well the model fits the count;
+  - estimated: busy, steady or quiet, and no number (decision 11), with "How this is known", which unfolds (below);
+  - representative: that the link follows a default.
+
+  On a riding link whose class carries a `scooter` share, a line says it and how it is known: "About 4% of the riders
+  here are on scooters, as the city's own counters count them on links of this kind" (observed), "a share from the
+  travel survey, not counted here" (estimated), or "a guess, borrowed from another city's counts; nothing counts scooters
+  here" (representative). Where a crowd from a station is drawn on the link now: "A crowd is drawn here now: <the
+  pulse's why>. The crowd is simulated, not counted." `describeLink` in `people-plan.ts` writes these, and tests hold
+  them.
+- **The flow layer** colours every link by its people an hour now, on a log scale from 1 to 10,000, in one blue. The blue
+  runs light to dark over the day's pale ground and dark to light over the night's (the dataviz skill's sequential ramp;
+  the stops are in `people.ts`). Ribbons are at least 2.4 px wide. It is built for a tile the first time the layer is
+  turned on.
+
+## The files
+
+R's own files:
+
+- `web/src/engine/people-plan.ts`: pure, no three.js. It holds the five decision flags, the plan of a tile and the
+  densities, and `placeAt`, the TypeScript mirror of the shader's lattice, which the tests use. The plan turns links into
+  streams (a link, a way, a kind, a speed, a gap), pieces (up to 32 slots of a stream) and stretches. It also holds
+  pulses, the panel's words (`describeLink`) and the hash.
+- `web/src/engine/people-gl.ts`: the shaders. These are the lattice, marks, figures, shadows and the flow layer's ribbons.
+- `web/src/engine/people.ts`: the module, holding `People`, `Near` (the figures up close), pulses, the flow layer, the
+  click and the panel's words for app.ts. three.js is handed in (`init`), so the chunk carries no copy of it.
+- `web/src/engine/figures.ts`: the figures' boxes and wheels, and the quad marks and shadows are drawn on.
+- `web/src/live/people-layers.ts`: offers the three layers where `meta.json` lists `p` tiles.
+- `tests/people.test.ts`: 29 tests.
+
+Lines changed in others' files, each as small as it could be:
+
+- `web/src/live/layers.ts`: the `walking`, `riding` and `active-flow` lines only. `where: []` is gone (see "For A").
+- `tests/movement.test.ts` (A's): two lines. The test of those three lines no longer expects `where: []`, and "offer none
+  of them" now calls `offerPeopleLayers` with a city without `p` tiles first. **A should look at this.**
+- `tests/vic-transit.test.ts` (Victoria's transit, merged before this plan): its list of Sydney's layers gains `walking`,
+  `riding` and `active-flow`, with a comment. They are in `LAYERS` now, and the page takes them out where `meta.json`
+  lists no `p` tiles. Sydney's `npm test` failed on this until 2dca7c8.
+- `web/src/engine/tiles.ts`:
+  - `CityMeta` gains `tiles.p`, `movement` and `stations` (the last proposed: see "For N and S");
+  - `City.people` is new;
+  - a `p` tile is fetched within `PEOPLE` metres (2,200 × quality) only when `people` is set;
+  - `p` tiles are handed to `People.add`, told `see` each frame and `drop`ped on eviction;
+  - `people.update` runs after the city's own update.
+- `web/src/main.ts`: loads the module, `movement.json` and the stations' nodes in one go. It passes the Kit (three.js
+  classes the main bundle already holds; `DataTexture` added), the schools from `places.json` for the bell, and the
+  reading `movement` from `clock.env('movement')` every frame. The click finds a link if it is nearer than the building or
+  tree.
+- `web/src/ui/app.ts`: a `link` selection and its panel; `layerHints`, a small line under a layer's name in the drawer.
+- `ARCHITECTURE.md`: a paragraph on how people are drawn, under the renderer; "What is not observed" names them.
+- `shared/movement/shapes.ts` and `shared/movement/validate.ts` (A's), the movement part only, for `children` and
+  `scooterBasis` alone, as the orchestrating session allowed (C's counts part untouched):
+  - `MovementClass` gains `scooterBasis?: ScooterBasis` and `children?: Hours`; `ScooterBasis` and `SCOOTER_BASES` are new;
+  - the validator wants a basis with every riding class's `scooter` share, a share with every basis, one of the three
+    words, and `children` only on a walking class, 24 values from 0 to 1.
+- `tools/movement/make_samples.py` and `tests/fixtures/movement/samples/` (A's): the valid and invalid samples' riding
+  classes with a scooter share gain `scooterBasis: 'observed'`, so their expected errors are as before; a new pair,
+  `movement.optional.valid.json` (children on a walking class, one riding class for each basis) and
+  `movement.optional.invalid.json` (six errors), is written after them. **A should look at this.**
+
+## How a person is placed
+
+The plan's part 4, as built:
+
+- **Streams and the lattice.** Each way of a walking link carries walkers: one stream, or two at two speeds where the
+  link is busy. Runners get a stream of their own where there are enough to be seen. Each way of a riding link (one way,
+  if the link is one way) carries riders the same way. Each stream is a lattice of places a fixed gap apart, sliding
+  at the stream's speed. The lattice repeats every hour by the wall clock (N places an hour, N a multiple of 16), so every
+  visitor sees the same people in the same places, and the hour wraps with no jump. A place holds a person when a hash of
+  the place falls under the stream's density. The density is the one at the moment the place came onto the link, so a
+  person never appears or vanishes mid-link: they fade over the link's last metres (1.5 m on foot, 4 m riding, never more
+  than a quarter of the link). Nothing is remembered between frames.
+- **The density** comes from the link's week:
+  - the hour's share of its volume, on its rhythm, with the tide splitting the two ways;
+  - the reading `movement`: its multipliers, its field and its pulses, or NO_READING when there is none;
+  - the speed, by Tobler's rule on the grade;
+  - the bell near a school (decision 4) and the scooter share (decision 5).
+
+  It is worked out twice a minute, a tile a frame into copies that are shown together, so every tile follows one moment
+  and no frame works out all of them (12 to 16 ms for N's 20 first tiles on the M1 Ultra). It is worked out at once
+  when the layers are turned on, the clock jumps or the reading changes, and not at all while nothing is drawn.
+- **Slots and textures.** A slot is one float, piece × 32 + j. Per tile there are two RGBA32F textures:
+  - static, holding the streams, the pieces and the stretches (the link's shape, in metres from the tile's centre);
+  - dynamic, holding each stream's density, slope, kind and lamp, and its pulse.
+
+  `people-plan.ts`'s `Plan` doc gives the layout.
+- **Strides.** Slots are laid out three times, at every place, every fourth and every sixteenth. The coarser places are
+  the finer ones', so changing stride changes nothing on screen.
+- **Cells.** Each tile's slots are kept in 4 × 4 cells, by where each piece lies. Each cell has its own bounds and picks
+  its own stride by its nearest point: every place while someone in it may be over 3 px tall, then every fourth, then
+  every sixteenth. A cell out of view is culled. Shadows are drawn for cells within three focus distances whose nearest
+  person is at least 4 px tall (`SHADOW_PX`).
+- **Figures** are drawn for the nearest places. Their number and reach go by the tier's quality, as the trees' nearest
+  are, and they are chosen on the CPU whenever the eye moves a fiftieth of the radius. A piece is cut where its stretches
+  meet and copied into the near textures in the map's frame. The marks leave out the places the figures draw, with a
+  hashed band so the edge does not show.
+
+## What I verified, and how
+
+- **Tests** (`tests/people.test.ts`, 29):
+  - the fixture's slots at every stride;
+  - **no one more than 0.5 m off their link**: every place on the fixture at every stride, with everyone present, at five
+    moments of the hour, no further across from the link's line than half its width and 0.5 m, and at the line's height
+    to 1 cm;
+  - the same on a made-up link of 400 vertices and 133 stretches, past the 64 the shader once stopped at;
+  - every place covered once;
+  - the hour wraps without a jump;
+  - strides 4 and 16 draw exactly stride 1's places;
+  - densities add up to each link-way's flow;
+  - children only at the bell, scooters at the class's share;
+  - children at a walking class's `children` share for the hour, between the hours, and none when the reading says
+    school is out; until a model gives a share, children only near a school at the bell;
+  - the class's share and basis taken from `movement.json`;
+  - the validator passing the new optional sample and finding each of the six errors in the bad one;
+  - the hash's 24-bit seeds;
+  - a pulse's 300 people all leave along the one link from the station's node, at most 0.85 to a place, for at least
+    90 s;
+  - the figures stand where the marks they replace would, to the millimetre;
+  - the cells hold every slot once, within their bounds;
+  - no densities worked out while nothing is drawn, and the next shown only when every tile has them;
+  - every triangle of the flow layer's ribbons face up, and each link with volume on the scale;
+  - three.js's constants;
+  - the layers offered only with `p` tiles;
+  - each decision a one-line flag;
+  - the panel's words for each basis; the unfolded lines for an estimate, with the band of volume it falls in; the three
+    scooter bases' words; a crowd's words; and `crowdsOn`, which finds the crowds on a link at a moment.
+- `npm run typecheck`, `npm test` (273 passed, 48 skipped) and `CITY=melbourne npm test` (279 passed, 42 skipped) pass.
+- **The fixture tile draws** (A's 20 hand-made links): screenshots at 260 m and 900 m by day and at night, in headless
+  Chrome on the GPU (ANGLE on Metal, M1 Ultra).
+- **N's first tiles draw, with no one off their link.** I read all 40 (20 a city) with `readPTile`, planned each, set
+  every place full, and put every place at stride 1 at two moments of the hour against its link: 609,205 places. None is
+  further across than half the link's width; the worst is 2.8 cm inside the edge. Against the nearest point of the line
+  in three dimensions, 516 places (0.08%) stand more than 1 cm above or below it, at most 0.28 m. The dozen worst in each
+  city are at a bend in a short link that climbs, where a place set across from its own stretch lies nearer the next. The
+  most stretches on any link is 26. A tile's plan takes 0.1 to 32 ms (52 ms for the first, before the JIT warms), and
+  its texture 16 to 992 kB. The scratch script is not committed: the tiles are N's, in N's worktree, so the test of this
+  stays the fixture's.
+- **Both cities' central boxes draw on N's tiles**: Pitt Street Mall at 80 m, 260 m and 900 m, then the sheets.
+- **Before N's tiles, both cities' central boxes drew on a stand-in network**: 55 tiles in Sydney (53,192 links) and
+  56 in Melbourne (77,227 links). These are `p` tiles written by a scratch script (not committed) from the pinned
+  cities' own OSM layers and ground:
+  - footpaths inferred along both sides of every street;
+  - riders along each carriageway's left edge;
+  - mapped paths, cycleways, steps and malls as links of their own, cut at 120 m;
+  - bridges' decks straight between their ends, tunnels left out;
+  - volumes a crude default by kind and street class, five times as many within 1.5 km of the origin.
+
+  They are clones of the pinned cities (Sydney acfe1dcf21, Melbourne b83ba1c6b2) with `p` tiles added; the pinned cities
+  were only read. **This is not N's network and not data.** The Fitzroy sheet rests on it, and so did the cost until
+  N's tiles came (the earlier figures are not given here).
+- **The look was compared build against build** with a still wall clock and figures off. Marks and shadows from 4ab3138
+  and from e209187 are the same people, in the same places and shapes, by day, at low sun and at night.
+- **Pulses** were tested on the lattice only (the test above), with a hand-made reading and a hand-made station node. I
+  did not see them on screen, since no reading `movement` and no station nodes exist yet.
+
+## What I could not verify
+
+- **N's full bake.** The first tiles are a box, and their weeks are placeholders (every link representative, from
+  `DEFAULT_WEEK` by kind and land use). M's volumes will change how many places hold a person, but not how many slots
+  there are, and the cost goes by the slots. A larger area adds tiles, which the cells cull and stride. Rerun the cost on
+  the full bake before deploying; `npm test` will not.
+- **A real phone.** The phone figures are a phone's window (390 × 844 at 3×, the tier's own pixel ratio, mobile and touch)
+  on the M1 Ultra's GPU, not a phone's GPU. A phone's GPU is slower at both the city and the people. Which one it is
+  slower at, and so whether the share holds, only a phone can say. Checking needs the deployed page and a phone; the
+  orchestrating session can ask her.
+- **The reading `movement`** (L's) and **station nodes** (N's, see below): both absent. With no reading the page uses
+  NO_READING (every multiplier one, no field, no pulses), as the contract says.
+- **Children, scooters and the unfolded panel on real classes.** No `movement.json` exists yet, so they are shown on a
+  sample of my own (under "The sheets"). The lamps on riders at night are seen there too, on N's tiles; on N's own
+  placeholder weeks too few ride at night to see one.
+- Whether the figures read as people is **hers to judge** from the sheets.
+
+## Cost
+
+Measured in headless Chrome on the GPU (ANGLE over Metal, M1 Ultra), by a scratch harness after the trees' (`ppair.mjs`,
+not committed). The base build (94b3b05) and R's build each run in a page of their own, on the same tiles: clones of the
+pinned cities with N's first `p` tiles. The pages take turns in blocks. Frames are drawn by hand in runs, each closed by
+a `readPixels`, and the frame time is wall time over frames: the p10 of the runs is given, in ms. "On" is walking and
+riding drawn; "off" is both layers off in the same page; "share" is (on − off) over on. "Base − base" is a second page
+of the base build, which says how far two pages of one build differ.
+
+- **Views**: near, 260 m over the centre; mid, 1,100 m; open, the whole box (4.3 km in Sydney, 5.2 km in Melbourne).
+- **Windows**: a laptop's (1,440 × 900 at 2×) and a phone's (390 × 844 at 3×, mobile and touch), each tier at its own
+  pixel ratio. The phone's window runs on the M1 Ultra's GPU, not a phone's (under "What I could not verify").
+- **Tiers**: all four. Phones start at low or mini (`guessTier`).
+
+The machine was shared with other sessions, among them N's bake at full CPU: the load average ran from 6 to 39. The
+tables are the runs at the lowest load, on 2dca7c8 (61a1be0 changes only what is done with the layers off).
+
+**Sydney, a laptop's window** (load 9 to 15)
+
+| View | Tier | Base | On | Off | People (on − off) | Share | Off − base | Slots | Figures |
+|---|---|---|---|---|---|---|---|---|---|
+| near | high | 2.76 | 2.82 | 2.77 | +0.04 | +2% | +0.02 | 133,256 | 6,468 |
+| near | medium | 2.33 | 2.37 | 2.33 | +0.04 | +2% | +0.01 | 133,256 | 4,658 |
+| near | low | 1.42 | 1.46 | 1.42 | +0.04 | +3% | -0.00 | 133,256 | 3,275 |
+| near | mini | 1.05 | 1.09 | 1.06 | +0.03 | +3% | +0.01 | 131,414 | 1,548 |
+| mid | high | 3.37 | 3.41 | 3.37 | +0.04 | +1% | +0.01 | 158,325 | 0 |
+| mid | medium | 2.82 | 2.84 | 2.81 | +0.03 | +1% | -0.01 | 158,325 | 0 |
+| mid | low | 1.79 | 1.84 | 1.79 | +0.04 | +2% | +0.00 | 158,325 | 0 |
+| mid | mini | 1.27 | 1.32 | 1.28 | +0.04 | +3% | +0.01 | 140,542 | 0 |
+| open | high | 4.07 | 3.94 | 3.91 | +0.03 | +1% | -0.16 | 167,255 | 0 |
+| open | medium | 3.70 | 3.66 | 3.64 | +0.02 | +1% | -0.06 | 167,255 | 0 |
+| open | low | 2.13 | 2.47 | 2.40 | +0.07 | +3% | +0.27 | 167,255 | 0 |
+| open | mini | 1.21 | 1.32 | 1.33 | -0.01 | -1% | +0.13 | 50,377 | 0 |
+
+**Melbourne, a phone's window, low and mini** (load 12 to 20)
+
+| View | Tier | Base | On | Off | People (on − off) | Share | Off − base | Base − base | Slots | Figures |
+|---|---|---|---|---|---|---|---|---|---|---|
+| near | low | 1.16 | 1.25 | 1.22 | +0.02 | +2% | +0.06 | -0.02 | 99,748 | 2,585 |
+| near | mini | 1.02 | 1.06 | 1.01 | +0.05 | +5% | -0.01 | +0.00 | 99,748 | 991 |
+| mid | low | 1.17 | 1.23 | 1.34 | -0.10 | -8% | +0.17 | +0.04 | 116,824 | 0 |
+| mid | mini | 1.23 | 1.23 | 1.21 | +0.02 | +1% | -0.02 | -0.03 | 116,824 | 0 |
+| open | low | 1.27 | 1.34 | 1.37 | -0.03 | -2% | +0.10 | +0.05 | 116,824 | 0 |
+| open | mini | 0.95 | 0.92 | 0.93 | -0.00 | -0% | -0.02 | +0.00 | 0 | 0 |
+
+**Sydney, a phone's window, low and mini** (load 8 to 10)
+
+| View | Tier | Base | On | Off | People (on − off) | Share | Off − base | Base − base | Slots | Figures |
+|---|---|---|---|---|---|---|---|---|---|---|
+| near | low | 0.93 | 0.98 | 0.96 | +0.02 | +2% | +0.03 | +0.01 | 133,256 | 3,275 |
+| near | mini | 0.85 | 0.87 | 0.85 | +0.01 | +2% | +0.00 | +0.01 | 131,414 | 1,548 |
+| mid | low | 1.04 | 1.11 | 1.24 | -0.13 | -12% | +0.20 | +0.05 | 143,347 | 0 |
+| mid | mini | 0.89 | 0.92 | 0.97 | -0.05 | -6% | +0.09 | -0.01 | 129,893 | 0 |
+| open | low | 1.03 | 1.09 | 1.06 | +0.03 | +2% | +0.03 | -0.01 | 138,823 | 0 |
+| open | mini | 0.83 | 0.84 | 0.84 | -0.01 | -1% | +0.02 | +0.01 | 64,685 | 0 |
+
+**The phone's window at high and medium**, run by run, the people's cost (on − off):
+
+| City | Build | Load | near high | near medium | mid high | mid medium | open high | open medium | Base − base, most |
+|---|---|---|---|---|---|---|---|---|---|
+| Sydney | 7246222 | 7–17 | +0.04 (+1%) | +0.01 (+0%) | +0.15 (+4%) | +0.12 (+4%) | +0.24 (+7%) | +0.07 (+3%) | not run |
+| Sydney | 7246222 (control) | 9–12 | +0.17 (+8%) | – | −0.03 (−1%) | – | +0.05 (+2%) | – | 0.16 |
+| Sydney | 2dca7c8 | 20–33 | +0.30 (+11%) | −0.19 (−6%) | −1.26 (−25%) | +0.19 (+5%) | +0.08 (+3%) | +0.21 (+8%) | 0.36 |
+| Melbourne | 7246222 | 12–21 | +0.23 (+9%) | +0.15 (+7%) | +0.21 (+7%) | +0.04 (+1%) | −0.10 (−3%) | +0.10 (+3%) | not run |
+| Melbourne | 2dca7c8 | 30–34 | +0.09 (+4%) | +0.15 (+7%) | +0.04 (+2%) | +0.14 (+5%) | −0.45 (−14%) | +0.44 (+13%) | 0.17 |
+
+**Melbourne in the laptop's window** ran only at load 22 to 39. At 22 to 27 (7246222) the people's cost was −0.10 to
++0.14 ms in every cell, at most 8% (near, mini). At 28 to 39 (2dca7c8) the cells ran from −1.52 to +0.04 ms, noise.
+
+What this says:
+
+- **In the laptop's window the people cost 0.02 to 0.07 ms, 1 to 3% of the frame**, at every view and tier (Sydney); in
+  Melbourne at most 8%.
+- **In the phone's window at low and mini, where phones start, at most 0.05 ms, 5%**, in both cities.
+- **In the phone's window at high, the near view is at the edge**: 1, 8, 11, 9 and 4% across five runs, 0.04 to 0.30 ms.
+  It is the one view with figures up close (6,468 in Sydney, 6,771 in Melbourne); I did not measure how much of the cost
+  is theirs. If a real phone at high shows more, `cap` in `people.ts` (6,000 × the tier's quality) is the line to lower.
+  In the runs at load under 21 every other cell is within a tenth but one: Sydney's near view at low, 14.8% (0.31 ms)
+  in one run, which two reruns put at −0.7% and +2%. The other cells over a tenth (13% and over) are all in runs at
+  load 20 to 34, where two pages of the base build differ by up to 0.36 ms.
+- **With the layers off the frame is the base's, to within the noise.** In the laptop's window off − base was within
+  ±0.07 ms at the near and mid views in every run at low load, as two pages of the base build are. In the phone's it
+  reached +0.20 ms (mid, low), in cells where off was slower than on, which puts the noise in off itself. In the open
+  view it has run from −0.16 to +0.35 ms between runs, with no steady sign. Draw calls are the base's. Triangles are
+  too, or differ by under 0.25%, either way from run to run, which I take to be the city's own tiles. Since 61a1be0 nothing is worked out and the people's group is hidden whole while the
+  layers are off, so a frame's CPU time is the base's at the near view (0.9 ms against 0.9) and within 0.1 to 0.2 ms
+  at mid and open.
+- **Twice a minute** the next densities are worked out, a tile a frame (2dca7c8). Before, all 20 tiles' took one frame:
+  12 to 16 ms on the M1 Ultra.
+- **On the card**, the people take 17 MB in Sydney with 19 of N's tiles loaded (Pitt Street Mall at 900 m): textures of
+  16 to 992 kB a tile, and the slots.
+- **The flow layer**, measured alone on 70a64bb (walking and riding off, the ribbons on against off, the same harness,
+  Sydney, high and low, load 6 to 9), costs −0.05 to +0.06 ms, at most 3%, in both windows. In the phone's window at
+  the near view it adds 69,000 triangles and 5 draw calls. Before 70a64bb it drew nothing, so no earlier figure
+  covers it.
+- **The earlier stand-in network**, measured on c3afb25 in Sydney's laptop window, gave shares of up to 9% (near, mini).
+  Its numbers are left out, since N's tiles replace it.
+
+## The sheets
+
+`docs/active-travel/sheets/index.html` holds the five scenes, each beside a photograph of the place from Wikimedia
+Commons (shown from Commons, with its author, licence and page). Each scene is drawn by day, at dusk and at night, from
+260 m, 900 m and 3 km, at half size, then a third of each 260 m view at full size where its people are. The flow layer
+follows. The sheets in this folder are small (JPEG at 72), to keep them near 2 MB in all (2.1 MB with the sample's three). Full-size grids are in the
+orchestrating session's notes folder under `sheets-R/`. Every shot is the laptop's window (1,440 × 900 at 2×) at high,
+in headless Chrome on the GPU, with the clock set to the scene's moment and the labels off.
+
+| Scene | City, place | Day, dusk, night | Network |
+|---|---|---|---|
+| A mall at lunchtime | Sydney, Pitt Street Mall | weekday 12:45, 20:15, 22:30 | N's first tiles |
+| A foreshore path on a Sunday morning | Sydney, Farm Cove | Sunday 9:00, 20:15, 22:30 | N's first tiles |
+| A suburban street | Melbourne, Fitzroy | weekday 17:30, 20:54, 23:00 | my stand-in (outside N's box) |
+| A station at the evening peak | Melbourne, Flinders Street | weekday 17:45, 20:54, 23:00 | N's first tiles |
+| A bridge with riders | Melbourne, Princes Bridge | weekday 8:15, 20:54, 23:00 | N's first tiles |
+
+What the sheets show, and what they do not:
+
+- **How many people stand where is not the model's yet.** N's first weeks are placeholders, a default by kind and land
+  use. They fall away after the evening peak: in Melbourne the mean density over every stream is 0.16 at 17:45, 0.03 at
+  20:54 and 0.014 at 23:00, so dusk and night are thin in every scene. Farm Cove is sparse on a Sunday morning for the
+  same reason.
+- **Princes Bridge stands empty.** Its footpaths and cycleways carry about a hundred people a day in N's placeholder
+  weeks: one place every 272 m on the footpath, on a link of 115 m, so fewer than one person is on the bridge at a time.
+  I checked this in the page and not by eye. The bridge's six streams are planned, their pieces are chosen for figures up
+  close, and their density at 8:15 is 0.25 to 0.26. Even with every stream forced to 0.3, no one is on the bridge, as
+  the gap says. The riders the scene was chosen for are not there; with M's volumes they should be. Its strip shows
+  Southbank instead.
+- **No crowd leaves Flinders Street.** Pulses need the station's nodes, which no tile has yet ("For N").
+- **The mall's crowd keeps to a 5 m band**, the width N gives its link ("For N").
+- **The flow layer drew nothing until 70a64bb.** I found this on these sheets. Every ribbon was wound clockwise seen from
+  above, so three.js culled them all as back faces. Nothing failed: the meshes were built and coloured, and every test
+  passed. A test now holds every triangle of a tile's ribbons face up, and fails on the old winding. The sheet's flow
+  grid is from after the fix. Its cost is under "Cost".
+- **Two things in the shots are the city's, not R's.** These are the dashes under the Yarra's surface below Princes
+  Bridge, and the blue path-shaped bands across Federation Square and Fitzroy's streets at dusk and night. Both are still
+  there with the three layers off from the page's load.
+- **The sheets' tooling** (`compose.py`, `index.py`, the shot lists) is in my scratchpad, not committed, like the cost
+  harness.
+
+**The sample section** shows what her answers add, which no model can show yet. It is drawn from a `movement.json` of my
+own, invented and marked as a sample on the sheet: five classes (a walking class near schools with a `children` share at
+the bell, a plain walking class, and three riding classes with a scooter share of each basis), a fit with made-up bands,
+and one source named "a sample model invented for these sheets, not data". It sits on a clone of N's first Melbourne
+tiles in my scratchpad, with walking links within 300 m of a school raised to at least 20,000 people a day and cycleways
+and bicycle lanes to at least 8,000. Nothing of the sample is committed but the three pictures.
+
+- **Children** (`sample-children.jpg`): the footpath by South Melbourne Primary School at 8:30 on a Tuesday and a Saturday.
+  On the Tuesday about 0.38 of its walkers are drawn smaller; on the Saturday none, and fewer walk. Nothing forced.
+- **Scooters** (`sample-scooters.jpg`): a Southbank cycleway at 8:15 and 22:00. Forced for the look, and the sheet says
+  so: half of each riding stream within 250 m on scooters (the sample's share there is 4%, too few to see), and at 22:00
+  every riding stream's density held at 0.9. Riders carry their lamps at night.
+- **The panel unfolded** (`sample-panels.jpg`): a cycleway (observed scooters), a shared path (estimated), a street
+  (representative) and the school's footpath, each with "How this is known" open.
+
+## Viveka's decisions: the lines
+
+She answered on 7 December: 2 and 3 as proposed; 4, 5, 6 and 11 as under "Her answers, as built". Each is still one line,
+so a later change of mind is one edit. The test "keep each of Viveka's open decisions to one line" holds them.
+
+- **2, what a visitor sees first**: `web/src/live/layers.ts`, the `walking` and `riding` lines (`on: true`, and their
+  `name`), and `active-flow` (`on: false`).
+- **3, one mark for several**: `web/src/engine/people-plan.ts` `GROUP = true` (`false` lets people thin out and vanish with
+  distance instead) and `GROUPS = [1, 4, 16]`. The drawer's line, `LAYER_HINT` in `people.ts`, follows `GROUP`.
+- **4, children at the bell**: `people-plan.ts` `CHILDREN = true`.
+- **5, scooters**: `people-plan.ts` `SCOOTERS = true` (`false` draws every rider on a bicycle).
+- **11, words where nothing is counted**: `people-plan.ts` `NUMBERS_EVERYWHERE = false` (`true` gives the number and its
+  range everywhere).
+
+## Her answers, as built
+
+- **4, children at the bell.** A walking class may carry `children`, 24 shares of a school day. The page draws that share
+  of the class's walkers smaller, interpolated between the hours, and none on a day the reading says `school: false`
+  (or, with no reading, a day that is not a weekday). A class without the share keeps the stand-in: near a school, at the
+  bell (`childShare` in `people-plan.ts`). The panel does not mention children; a line could, if she wants one.
+- **5, scooters in both cities.** A riding class's `scooter` share comes with `scooterBasis`, and the panel says which
+  (words under "What a visitor sees"), on a tap on the link or on a rider on it, since a tap on anyone selects their link.
+- **6, crowds.** A crowd off a train is the pulse L sends; the page draws it on the links leaving the station's nodes
+  and, while it is on a link, the panel adds the pulse's `why` and "The crowd is simulated, not counted." The contract
+  has no pulse for an event, so the page can only say what a pulse's `why` says (see "For L").
+- **11, a word and no number where nothing is counted.** An estimated link says busy, steady or quiet. "How this is
+  known" unfolds four things, as she asked:
+  1. the model's figure with its range: "between 810 and 1,600 people an hour on a weekday at 8:15 am, and about 8,200
+     on an average weekday" (the hour's range a factor of √2 each side; the day to two significant places);
+  2. what it rests on: "the homes, jobs, shops and stations within reach, and how the network leads people past this
+     cycleway (<source's name>)";
+  3. the model's record at counted streets in that band of volume, from `movement.json`'s `fit`: "At 7 counted streets
+     carrying between 500 and 100,000 people a day, kept out of its fit, the model came within a factor of two of the
+     count at 5." With no `fit` for the mode: "The model has not yet been tested against counted streets for people
+     riding.";
+  4. "No count has checked this one."
+
+  The unfolding is a button in the panel (`aria-expanded`), "How this is known" and "Less", shown only where there is
+  something to unfold. A representative link has no figure to unfold, and says that it follows a default. The panel's
+  "at 8:15 am" is the drawing's moment (a still's, on the sheets), not the wall clock's.
+
+## For the other workstreams
+
+- **N (the network).**
+  - The page reads N's tiles through A's `readPTile` and nothing else of N's.
+  - Two things are needed beyond the tile. First, **station nodes for pulses**: S's `stations.json` is 1.45 to 2 MB and
+    its `nodes` are empty. I propose the bake write `city/stations.json`, `[{ id, nodes: number[] }]`, nothing else, named
+    in `meta.json` as `stations` (`StationNodes` in `people.ts`; `CityMeta.stations` in `tiles.ts`). Until then no pulse
+    draws. Second, **`movement.json` beside the tiles**, named by `meta.json`'s `movement` (`true` for that name).
+  - Links up to 500 m are fine: a piece covers a stream's whole link, cut into pieces of at most 32 slots, and the shader
+    finds the stretch by halving (up to 4,096 stretches a link; N's first tiles have at most 26).
+  - Each link's `d[4]` width decides where across it people keep, and how wide its ribbon is. With no width, the kind's
+    default in `WIDTH` (`people-plan.ts`) is used. Pitt Street Mall's link (1953383123) is 5 m wide in N's tiles, so its
+    crowd keeps to a band 5 m wide down the middle of a mall about three times that. If the bake can give a mall the
+    width between its shopfronts, the crowd will fill it.
+  - Heights at sharp bends: see "What I verified". It is the line's own height that people stand at; if a link's
+    vertices sit on the ground, so do they, to within 0.28 m at the worst bend.
+- **M (the model).** The page uses a link's week as the contract gives it: volume, class, tide, basis, source. It also
+  uses the rhythms from `movement.json`, falling back to `parameters.json`'s defaults. A riding class's `scooter` share
+  and `scooterBasis` draw scooters and word them (decision 5); a walking class's `children` draws children (decision 4).
+  The panel reads `fit` and a source's `name`. **I read a fit band's `under` as people a day on an average weekday**, the
+  same unit as a link's volume, and match a link to the first band whose `under` is above its day; if M means something
+  else, `fitWords` in `people-plan.ts` is the one place to change. Nothing else of M's is read.
+- **L (the present hour).**
+  - The page reads `clock.env('movement')` every frame and applies its multipliers, field and pulses.
+  - A pulse's `n` should be people reaching the street: for Melbourne, apply S's `streetShare` (Flinders Street 0.41)
+    before sending it, since the page does not.
+  - A pulse whose station has no nodes is ignored.
+  - The page shares a pulse's people equally between the links that leave the station's nodes, and between the streams
+    on each.
+  - It spreads a crowd over more than 90 s when 90 s cannot hold it at 0.85 a place.
+  - **The panel quotes a pulse's `why`** while its crowd is on a link: "A crowd is drawn here now: <why>. The crowd is
+    simulated, not counted." So word `why` for a visitor ("a train from Frankston, fuller than usual"). The contract has
+    no pulse for an event; if L sends one at a station for a game or a concert, its `why` should name the fixture and
+    that the size comes from the ground's capacity (decision 6).
+- **S (stations).** As for N: the page needs only each station's id and its nodes, small, in a file of its own.
+- **A (groundwork).** A's note asked the drawing workstream to fill `where` on the three layers. I took `where: []` out
+  and offer the layers from `meta.json` instead (`people-layers.ts`): a city gains people when its bake writes `p` tiles,
+  with no edit to the layers. This changed two lines of A's test. For her answers I added `children` and
+  `scooterBasis` to `shapes.ts` and the movement part of `validate.ts`, and two samples (under "The files").
+- **C (counts).** Nothing of C's part of `shapes.ts` or `validate.ts` was touched.
+
+## Choices the plan left to R
+
+- **Marks or ribbons.** The plan asked R to measure both and keep one. One piece now covers a stream's whole link, so a
+  ribbon a piece would draw as many primitives as the marks do, and could not become a figure in place as simply. I kept
+  instanced marks without building ribbons.
+- **Points.** I drew marks and shadows as one point a place instead of a quad, to work out the lattice once a place
+  instead of four times. On ANGLE over Metal it cost 2.3 ms a frame against 0.13 for the quads, whatever the points'
+  size, so I reverted it (c543ec5).
+- **Shadows under small people.** A shadow under a person under 4 px tall is no longer drawn (it faded out from 3 px to
+  1.2 px before). It barely showed, and it cost as much as one that does.

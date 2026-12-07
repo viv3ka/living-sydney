@@ -383,6 +383,8 @@ const CROSSING_WORDS = { signalised: 'Crossing at the lights', marked: 'Pedestri
 const DAY_WORDS: Record<DayKind, string> = { weekday: 'a weekday', saturday: 'a Saturday', sunday: 'a Sunday' };
 const MODE_WORDS: Record<Mode, string> = { walk: 'on foot', ride: 'riding' };
 const fmt = (n: number) => Math.round(n).toLocaleString('en-AU');
+/** A figure to two significant places: a volume code is a step of about 5%, so its fourth digit means nothing. */
+const fmt2 = (n: number) => { if (n < 100) return fmt(n); const p = 10 ** (Math.floor(Math.log10(n)) - 1); return fmt(Math.round(n / p) * p); };
 export interface LinkWords { title: string; lines: string[]; basis: Basis; more: string[] }
 /** How a riding class's share on scooters is known, in the panel's words (decision 5: "say which on tap"). */
 const SCOOTER_WORDS: Record<ScooterBasis, string> = {
@@ -415,7 +417,7 @@ export function describeLink(L: PLink, flows: Record<Mode, number>, movement: Mo
     } else if (w.basis === 'estimated') {
       const [a, b] = range(q), word = cap(wordFor(q, mode)), daily = perDay(w.volume);
       lines.push(NUMBERS_EVERYWHERE ? `${word} ${MODE_WORDS[mode]} at this hour: between ${fmt(a)} and ${fmt(b)} an hour, estimated by the model; no count has checked it.` : `${word} ${MODE_WORDS[mode]} at this hour. Estimated by the model; no count has checked it.`);
-      more.push(`The model's figure ${MODE_WORDS[mode]}: between ${fmt(a)} and ${fmt(b)} people an hour ${at}, and about ${fmt(daily)} on an average weekday.`);
+      more.push(`The model's figure ${MODE_WORDS[mode]}: between ${fmt(a)} and ${fmt(b)} people an hour ${at}, and about ${fmt2(daily)} on an average weekday.`);
       if (!unchecked) more.push(`It rests on the homes, jobs, shops and stations within reach, and on how the network leads people past this ${title.toLowerCase()}${src?.name ? ` (${src.name})` : ''}.`);
       more.push(fitWords(movement?.fit[mode], daily, mode)); unchecked = true;
     } else lines.push(`No model has run here yet: the people ${MODE_WORDS[mode]} follow a default for a ${title.toLowerCase()}, not a number for this one.`);
@@ -431,8 +433,9 @@ export function describeLink(L: PLink, flows: Record<Mode, number>, movement: Mo
 /** The model's record at counted streets in a link's band of volume (`daily`, people an average weekday), from movement.json's `fit`. */
 function fitWords(f: Fit | Record<string, never> | undefined, daily: number, mode: Mode): string {
   if (!f || !('sites' in f) || !f.sites) return `The model has not yet been tested against counted streets for people ${MODE_WORDS[mode]}.`;
-  const b = [...(f.bands ?? [])].sort((x, y) => x.under - y.under).find((x) => daily < x.under);
-  if (b && b.sites) return `At ${b.sites} counted ${b.sites === 1 ? 'street' : 'streets'} carrying under ${fmt(b.under)} people a day, kept out of its fit, the model came within a factor of two of the count at ${b.withinTwo}.`;
+  const bands = [...(f.bands ?? [])].sort((x, y) => x.under - y.under), k = bands.findIndex((x) => daily < x.under), b = bands[k];
+  const band = k > 0 ? `between ${fmt(bands[k - 1].under)} and ${fmt(b.under)}` : `under ${fmt(b?.under ?? 0)}`;
+  if (b && b.sites) return `At ${b.sites} counted ${b.sites === 1 ? 'street' : 'streets'} carrying ${band} people a day, kept out of its fit, the model came within a factor of two of the count at ${b.withinTwo}.`;
   return `At ${f.sites} counted streets kept out of its fit, the model came within a factor of two of the count at ${f.withinTwo}, none of them in this one's band of volume.`;
 }
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
