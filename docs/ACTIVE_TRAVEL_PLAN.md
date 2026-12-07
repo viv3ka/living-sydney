@@ -1093,7 +1093,7 @@ round.
   thing the sheet itself raises looks like a fault and is with the reviewer: the counters' sentence sets a Monday
   night against a weekday mean that includes Friday nights ("28% fewer than the usual" at 11 pm on a Monday), so it
   would say so every Monday.
-- **L's second round, reviewed** (8 December, about 7 am): safe to merge and to lie dormant, **not fit to wake**.
+- **L's second round, reviewed** (8 December, about 6:20 am): safe to merge and to lie dormant, **not fit to wake**.
   The reviewer started the server five ways and saw the gate hold (no timer, reading, history row or sentence
   unless the baked city names `movement`), and measured it under node 22 and 640 MB (231 to 255 MB peak resident
   for the whole process, a first reading 165 ms, a reading 5 to 18 ms). It is held out of the plan branch all the
