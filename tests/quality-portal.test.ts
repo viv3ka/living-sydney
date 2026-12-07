@@ -422,48 +422,54 @@ describe.runIf(MEL)('the count adapters through what a portal can do', () => {
 
   // the lines alive answered empty: an answer that cannot be right where the store holds counts from the days asked over
   const ALIVE = 'group_by=countlineid';
-  it('count lines, the quiet lines counting nobody from 1 to 6 am: one empty answer to the lines alive, at each poll from 2 to 7 am in turn: that poll fails, the list as it was, the feed shown counted, no line down (finding 3)', async () => {
+  /** the lines alive answered empty, or cut to its first ten lines */
+  const CUTS: [string, (r: any[]) => any[]][] = [['empty', () => []], ['cut to its first ten lines', (r) => r.slice(0, 10)]];
+  it('count lines, the quiet lines counting nobody from 1 to 6 am: the lines alive answered empty, or cut to ten lines, at each poll from 2 to 7 am in turn: that poll fails, the list as it was, the feed shown counted, no line down (findings 3 of the fourth review and 2 of the fifth)', async () => {
     // a line whose usual for the hour is under 10 people counts nobody, and sends no row, from 1 to 6 am: under the rule's
     // 100 people for a silence, and as many lines do on a real night (10 November 2026: 147 rows in the hour from 2 am)
     const table = countsTable(), usual = (id: string, h: number) => (tableUsual(table.get(`com-transport-activity-counts:${id}:walk`), h) ?? 0) + (tableUsual(table.get(`com-transport-activity-counts:${id}:ride`), h) ?? 0);
     const local = (h: number) => ((((h - T) / H + 8) % 24) + 24) % 24, quiet: Moves = { nobody: (id, h) => local(h) >= 1 && local(h) < 6 && usual(id, h) < 10 };
     const night = T + 18 * H;
-    for (let blip = night; blip < night + 5 * H; blip += EVERY.lines) {
-      const w0 = linesWorld(T - 3 * DAY, quiet);
-      const w = { ...w0, json: (now: number) => async (u: string) => (now === blip && decodeURIComponent(u).includes(ALIVE) ? [] : w0.json(now)(u)) };
-      const counters = countersDown(); let prev: Entity[] | undefined, at: Poll | undefined, kept = false;
-      await drive('lines', w, schedule(blip - 2 * H, blip + 6 * H, EVERY.lines, quiet), [], (p) => {
-        readsBack(p); counters.check(p);
-        expect(shownFeed(p.list) ?? 'counted', `the lines alive answered empty at ${iso(blip)}: at ${iso(p.at)}`).toBe('counted');
-        if (p.at === blip) { at = p; kept = p.list === prev; }
-        prev = p.list;
-      });
-      expect(counters.downs, `the lines alive answered empty at ${iso(blip)}`).toEqual([]);
-      expect(at?.threw, iso(blip)).toBeDefined();
-      expect(kept, iso(blip)).toBe(true);
+    for (const [how, cut] of CUTS) {
+      for (let blip = night; blip < night + 5 * H; blip += EVERY.lines) {
+        const w0 = linesWorld(T - 3 * DAY, quiet);
+        const w = { ...w0, json: (now: number) => async (u: string) => { const r = await w0.json(now)(u); return now === blip && decodeURIComponent(u).includes(ALIVE) ? cut(r) : r; } };
+        const counters = countersDown(); let threw: string | undefined, prev: Entity[] | undefined, kept = false;
+        await drive('lines', w, schedule(blip - 2 * H, blip + 6 * H, EVERY.lines, quiet), [], (p) => {
+          readsBack(p); counters.check(p);
+          expect(shownFeed(p.list) ?? 'counted', `the lines alive ${how} at ${iso(blip)}: at ${iso(p.at)}`).toBe('counted');
+          if (p.at === blip) { threw = p.threw; kept = p.list === prev; }
+          prev = p.list;
+        }, (at) => at === blip);
+        expect(counters.downs, `the lines alive ${how} at ${iso(blip)}`).toEqual([]);
+        expect(threw, `the lines alive ${how} at ${iso(blip)}`).toMatch(/^count lines: the lines alive (answered empty|left out \d+ lines with a row in the days asked over)$/);
+        expect(kept, `the lines alive ${how} at ${iso(blip)}`).toBe(true);
+      }
     }
   }, 600_000);
-  it('count lines, the feed falling, the lines alive answered empty at the first poll that holds the fallen hour: that poll fails, and no line is shown as counted on an hour whose whole look fails (finding 3)', async () => {
+  it('count lines, the feed falling, the lines alive answered empty, or cut to ten lines, at the first poll that holds the fallen hour: that poll fails, the list as it was, and no line is shown as counted on an hour whose whole look fails (findings 3 of the fourth review and 2 of the fifth)', async () => {
     const fall = T + 10 * H, m: Moves = { part: 0.1, partLag: 20 * MIN, health: (h) => (h >= fall ? 0.05 : 1) }, w0 = linesWorld(T - 3 * DAY, m);
     const times = schedule(T, T + DAY, EVERY.lines, m), blip = times.find((t) => w0.rows(fall, t).length)!;
-    const w = { ...w0, json: (now: number) => async (u: string) => (now === blip && decodeURIComponent(u).includes(ALIVE) ? [] : w0.json(now)(u)) };
-    let shown = 0, prev: Entity[] | undefined, threw: string | undefined, kept = false;
-    const wrong: string[] = [];
-    await drive('lines', w, times, [], (p) => {
-      readsBack(p);
-      if (p.at === blip) { threw = p.threw; kept = p.list === prev; }
-      prev = p.list;
-      for (const e of p.list) {
-        if (e.basis !== 'observed') continue;
-        const X = e.t - H;
-        if (linesWhole(w0, X).says === 'fails') wrong.push(`${e.id} at ${iso(p.at)} for ${iso(X)}`);
-        shown++;
-      }
-    });
-    expect(wrong, 'count lines shown as counted on an hour whose whole look fails').toEqual([]);
-    expect(shown).toBeGreaterThan(0);
-    expect(threw, iso(blip)).toBeDefined();
-    expect(kept, iso(blip)).toBe(true);
+    for (const [how, cut] of CUTS) {
+      const w = { ...w0, json: (now: number) => async (u: string) => { const r = await w0.json(now)(u); return now === blip && decodeURIComponent(u).includes(ALIVE) ? cut(r) : r; } };
+      let shown = 0, threw: string | undefined, prev: Entity[] | undefined, kept = false;
+      const wrong: string[] = [];
+      await drive('lines', w, times, [], (p) => {
+        readsBack(p);
+        if (p.at === blip) { threw = p.threw; kept = p.list === prev; }
+        prev = p.list;
+        for (const e of p.list) {
+          if (e.basis !== 'observed') continue;
+          const X = e.t - H;
+          if (linesWhole(w0, X).says === 'fails') wrong.push(`${e.id} at ${iso(p.at)} for ${iso(X)}`);
+          shown++;
+        }
+      }, (at) => at === blip);
+      expect(wrong, `the lines alive ${how}: count lines shown as counted on an hour whose whole look fails`).toEqual([]);
+      expect(shown).toBeGreaterThan(0);
+      expect(threw, `the lines alive ${how} at ${iso(blip)}`).toBeDefined();
+      expect(kept, `the lines alive ${how} at ${iso(blip)}`).toBe(true);
+    }
   }, 120_000);
 
   it('pedestrian counters, a fifth of them silent from 2 pm for a day: each says one since, from 2 pm, and names the people that span usually sees only while the table holds it whole (finding 4)', async () => {
