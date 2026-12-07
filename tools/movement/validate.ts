@@ -4,8 +4,8 @@
  *    npx tsx tools/movement/validate.ts --city sydney some/where/stations.json
  *  The kind comes from the file's name (counts, stations, movement, parameters) unless --kind gives it. Sites and stations are
  *  also placed inside the city's bounds when the city is known: from --city, or from a path under shared/movement/<id>/.
- *  Prints what is wrong, one line each, and exits 1 if anything is. */
-import { existsSync, readFileSync } from 'node:fs';
+ *  Prints what is wrong, one line each, and exits 1 if anything is; a counts file over 1 MB is mentioned but not failed. */
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Box } from '../../shared/city.ts';
 import { KINDS, kindOf, validate, type Kind } from '../../shared/movement/validate.ts';
@@ -35,5 +35,7 @@ for (const file of files) {
   const problems = validate(k, x, bounds(city ?? file.match(/shared\/movement\/([a-z-]+)\//)?.[1] ?? null));
   if (problems.length) { failed = true; for (const p of problems) console.log(`${file}: ${p}`); }
   else console.log(`${file}: a good ${k} file`);
+  // the plan keeps a city's counts under about 1 MB, committed as they are; past that is worth a word, not a failure
+  if (k === 'counts' && statSync(file).size > 1e6) console.log(`${file}: ${(statSync(file).size / 1e6).toFixed(1)} MB, past the plan's budget of about 1 MB a city`);
 }
 process.exit(failed ? 1 : 0);
