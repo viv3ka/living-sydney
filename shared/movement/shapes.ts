@@ -191,7 +191,16 @@ export interface MovementClass {
   /** a riding class only: the share of its riders on scooters, 0 to 1, whom the page draws so. Scooters are not a mode; nothing
    *  else in the tile or the reading knows of them (the contract's amendments of 7 December 2026). */
   scooter?: number;
+  /** with `scooter`, how the share is known (Viveka's answer 5): `observed`, the city's own counters count scooters on links of
+   *  this kind; `estimated`, from the travel survey; `representative`, borrowed from the other city as a guess. The panel says which. */
+  scooterBasis?: ScooterBasis;
+  /** a walking class only: the part of its walkers who are children at each hour of a school day, 0 to 1, from the school
+   *  component's part in the class (her answer 4). The page draws that share of figures smaller, and none on a day the reading
+   *  says school is out. */
+  children?: Hours;
 }
+export type ScooterBasis = 'observed' | 'estimated' | 'representative';
+export const SCOOTER_BASES: ScooterBasis[] = ['observed', 'estimated', 'representative'];
 
 /** The test on sites the fit was not shown, by band of volume. withinTwo and withinThree are numbers of sites, so a share is
  *  withinTwo / sites (the contract's amendments of 7 December 2026). */

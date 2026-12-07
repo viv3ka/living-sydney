@@ -2,7 +2,8 @@ import './style.css';
 import * as THREE from 'three';
 import { Engine, SoftwareOnly } from './engine/engine.ts';
 import { isPhone } from './engine/device.ts';
-import { U } from './engine/env.ts';
+import { COMMON_FRAG, COMMON_VERT, U } from './engine/env.ts';
+import { treeUniforms } from './engine/trees.ts';
 import { applySky, phenology, season as citySeason } from './engine/sky.ts';
 import { SPECIES } from './engine/species.ts';
 import { Weather } from './engine/weather.ts';
@@ -10,12 +11,14 @@ import { Live } from './live/store.ts';
 import { Fleet } from './live/fleet.ts';
 import { World } from './live/world.ts';
 import { layer, layerOfEntity } from './live/layers.ts';
+import { offerPeopleLayers } from './live/people-layers.ts';
+import type { People } from './engine/people.ts';
 import { App, VIEWS, type Poi } from './ui/app.ts';
 import { Clock } from './ui/clock.ts';
 import { Labels, type Place } from './ui/labels.ts';
 import { toX, toZ } from '../../shared/geo.ts';
 import { CITY, SOUTHERN } from '../../shared/city.ts';
-import { h, hourIn } from './ui/dom.ts';
+import { fTime, h, hourIn } from './ui/dom.ts';
 
 const boot = document.querySelector('.boot') as HTMLElement, ink = boot.querySelector('.ink') as SVGPathElement;
 const prog = (s: string, k: number) => { boot.querySelector('p')!.textContent = s; ink.style.strokeDashoffset = String(1 - Math.min(1, k)); };
@@ -38,6 +41,8 @@ const O = CITY.opening, OPENING = { x: toX(O.lon), z: toZ(O.lat), ...(isPhone() 
 const hash = /^#([-\d.]+),([-\d.]+),([\d.]+),([-\d.]+),([\d.]+)/.exec(location.hash); en.rig.snap(hash ? { x: +hash[1], z: +hash[2], dist: +hash[3], az: +hash[4], tilt: +hash[5] } : { ...OPENING, ...OPEN_FROM });
 try { await en.city.init((s) => prog(s === 'terrain' ? 'Raising the land' : s, 0.3)); } catch (e) { prog('The city files could not be loaded. Retrying shortly.', 0.06); setTimeout(() => location.reload(), 12000); throw e; }
 prog('Finding everyone', 0.5);
+// people on foot and on wheels: offered, loaded and drawn only in a city whose bake wrote p tiles (engine/people.ts)
+let people: People | null = null, schools: Float32Array | null = null; const withPeople = offerPeopleLayers(en.city.meta);
 const live = new Live(), fleet = new Fleet(en), world = new World(en, live, fleet), weather = new Weather(en), labels = new Labels(en), clock = new Clock(live, fleet, world); world.time = () => clock.now();
 document.body.insertBefore(labels.el, document.getElementById('ui')); labels.on = pref('labels', true);
 // radar drape
@@ -46,6 +51,13 @@ const radar = () => { const on = layer('radar').on, r: any = live.get('radar'), 
 const hoodLine = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xe9c98c, transparent: true, opacity: 0.9, depthTest: false })); hoodLine.renderOrder = 46; hoodLine.frustumCulled = false; hoodLine.visible = false; en.scene.add(hoodLine);
 const drawHood = (r: [number, number][] | null) => { hoodLine.visible = !!r; if (!r) return; const P: number[] = []; for (let i = 0; i + 1 < r.length; i++) { const n = Math.max(1, Math.ceil(Math.hypot(r[i + 1][0] - r[i][0], r[i + 1][1] - r[i][1]) / 40)); for (let k = 0; k < n; k++) for (const f of [k / n, (k + 1) / n]) { const x = r[i][0] + (r[i + 1][0] - r[i][0]) * f, z = -(r[i][1] + (r[i + 1][1] - r[i][1]) * f); P.push(x, en.city.height(x, z) + 3, z); } } hoodLine.geometry.dispose(); hoodLine.geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); };
 const app = new App(en, live, fleet, world, clock, { radar, drawHood, plain: (v) => (U.uPlain.value = v ? 1 : 0) }); app.hoods = en.city.meta.hoods; app.labelsOn = () => labels.on; app.setLabels = (v) => { labels.on = v; try { localStorage.setItem('lb.labels', JSON.stringify(v)); } catch { /* ignore */ } };
+if (withPeople) void (async () => {
+  const m = en.city.meta, file = m.movement === true ? 'movement.json' : typeof m.movement === 'string' ? m.movement : null, get = (f: string | null | undefined) => (f ? fetch(`city/${f}?v=${en.city.version}`).then((r) => (r.ok ? r.json() : null)).catch(() => null) : null);
+  const [{ People: P, linkWords, init, LAYER_HINT }, movement, stations] = await Promise.all([import('./engine/people.ts'), get(file), get(m.stations)]);
+  init({ T: { BufferGeometry: THREE.BufferGeometry, BufferAttribute: THREE.BufferAttribute, Float32BufferAttribute: THREE.Float32BufferAttribute, InstancedBufferGeometry: THREE.InstancedBufferGeometry, InstancedBufferAttribute: THREE.InstancedBufferAttribute, ShaderMaterial: THREE.ShaderMaterial, Mesh: THREE.Mesh, Group: THREE.Group, Vector2: THREE.Vector2, Vector3: THREE.Vector3, Vector4: THREE.Vector4, Color: THREE.Color, Sphere: THREE.Sphere, DynamicDrawUsage: THREE.DynamicDrawUsage, DataTexture: THREE.DataTexture }, U, COMMON_FRAG, COMMON_VERT, a2c: treeUniforms.uA2C, hourIn, timeZone: CITY.timeZone }); people = new P({ movement, stations: Array.isArray(stations) ? stations : null }); people.now = () => clock.now(); people.wall = () => live.now(); people.schools = schools;
+  en.scene.add(people.group); en.city.people = people; app.linkPanel = (key, i) => linkWords(people!, key, i, fTime(people!.at ?? clock.now())); if (LAYER_HINT) app.layerHints = { walking: LAYER_HINT, riding: LAYER_HINT };
+  (window as any).lb.people = people;
+})().catch((e) => console.warn('people', e));
 fetch('api/sources', { priority: 'low' }).then((r) => r.json()).then((l) => app.setNames(l)).catch(() => {});
 fetch('city/places.json?v=' + en.city.version, { priority: 'low' }).then((r) => r.json()).then((d) => {
   const L: Place[] = [], K: Record<string, string> = { museum: 'Museum', attraction: 'Attraction', theatre: 'Theater', library: 'Library', university: 'University', college: 'College', hospital: 'Hospital', stadium: 'Stadium', park: 'Park', station: 'Station', lighthouse: 'Lighthouse', peak: 'Hill', bay: 'Water', monument: 'Monument', memorial: 'Memorial', fort: 'Fort', aerodrome: 'Airport', terminal: 'Airport terminal', place_of_worship: 'Place of worship', hotel: 'Hotel', artwork: 'Public art', townhall: 'City or town hall', courthouse: 'Courthouse' };
@@ -55,6 +67,7 @@ fetch('city/places.json?v=' + en.city.version, { priority: 'low' }).then((r) => 
   for (const w of CITY.waters) L.push({ n: w.name, x: toX(w.lon), z: toZ(w.lat), rank: 12, cls: 'water', lo: 0.8, hi: w.hi });
   const top = d.poi.filter((p: any) => p.w && /museum|attraction|stadium|university|library|monument|lighthouse|theatre|park|fort|ship|castle|terminal|zoo|aquarium|college/.test(p.k)).sort((a: any, b: any) => b.a - a.a); const seen = new Set<string>(); let i = 0; for (const p of top) { if (seen.has(p.n) || p.n.length > 34) continue; seen.add(p.n); L.push({ n: p.n, x: p.x, z: -p.y, rank: 40 + i++ * 0.01, cls: 'mark', lo: 0, hi: p.a > 60000 ? 4 : p.a > 6000 ? 2.2 : 1.1, pad: 14 }); if (i > 1400) break; }
   for (const s of d.streets) if (s[0].length < 26) L.push({ n: s[0], x: s[1], z: -s[2], rank: 70, cls: 'st', lo: 0, hi: 0.75 }); labels.set(L);
+  if (en.city.meta.tiles.p?.length) { const S = d.poi.filter((p: any) => p.k === 'amenity=school'); schools = new Float32Array(S.flatMap((p: any) => [p.x, -p.y])); if (people) people.schools = schools; }
 }).catch(() => {});
 live.onEntity.push((e) => { if (clock.isLive) fleet.set(e); }); live.onDrop.push((id) => { if (clock.isLive) fleet.drop(id); }); live.onEnv.push((k) => { if (k === 'radar') radar(); });
 fleet.show = (t) => { const l = layerOfEntity(t.e); return !l || l.on || t.e.id === fleet.selected; };
@@ -71,7 +84,7 @@ let skyT = 0; function sky(dt: number) {
   cur.snow += (snow - cur.snow) * k; cur.wet += (wet - cur.wet) * (wet > cur.wet ? k : k * 0.15); cur.cloud += ((w.cloud ?? 0.3) - cur.cloud) * k; cur.vis += ((w.visibilityM ?? 16000) - cur.vis) * k; const season = SPECIES.own ? ph : clock.preview === 'spring' ? { leaf: 0.7, autumn: 0, spring: 1, grass: 0.9 } : clock.preview === 'summer' ? { leaf: 1, autumn: 0, spring: 0, grass: 1 } : clock.preview === 'autumn' ? { leaf: 0.95, autumn: 1, spring: 0, grass: 0.8 } : clock.preview === 'snow' ? { leaf: 0, autumn: 1, spring: 0, grass: 0.2 } : ph;
   const s = applySky(t, { ...w, cloud: cur.cloud, visibilityM: cur.vis }, { ...season, snow: cur.snow, wet: cur.wet }); en.night = s.night; en.soft = 1 - S(-1, 9, s.alt); en.exposure = 1.16 + 0.55 * (1 - S(2, 30, s.alt)) + 0.2 * S(0, -10, s.alt) + 0.3 * S(-6, 1, s.alt) * (1 - S(6, 18, s.alt)); U.uHour.value = hourIn(t); weather.rain = snowing ? 0 : Math.min(1, pr > 0 ? 0.25 + pr * 0.11 : w.wx === 'rain' || w.wx === 'thunder' ? 0.22 : 0); weather.snow = snowing ? Math.min(1, 0.25 + (w.snowMmH ?? 0.5) * 0.2) : 0; const lt: any = clock.env('lightning'); weather.lightning = clock.preview ? 0 : w.wx === 'thunder' || lt?.active ? 1 : 0; const tide: any = clock.env('tide'); U.uTide.value += ((tide?.levelMsl ?? 0) - U.uTide.value) * k; const sea: any = clock.env('sea'); if (sea?.waveM != null && !clock.preview) U.uWave.value = Math.min(1, U.uWave.value * 0.5 + sea.waveM * 0.2);
   // representative traffic volume: typical curve by hour, pulled toward observed road speeds when a feed provides them
-  const hr = hourIn(clock.now()), i = Math.floor(hr), base = TRAFFIC[i % 24] + (TRAFFIC[(i + 1) % 24] - TRAFFIC[i % 24]) * (hr - i), dow = new Date(clock.now()).getDay(); typical += (base * (dow === 0 || dow === 6 ? 0.78 : 1) - typical) * k; let obs = 0, n = 0; for (const e of live.entities.values()) if (e.kind === 'roadsegment' && typeof e.props.ratio === 'number') { obs += e.props.ratio as number; n++; } U.uTraffic.value = n > 5 ? typical * 0.5 + (1.15 - obs / n) * 0.6 : typical; U.uTrafficOn.value = layer('traffic').on ? 1 : 0; U.uXray.value += (fleet.xray - U.uXray.value) * (1 - Math.exp(-dt * 4)); weather.update(dt, w);
+  const hr = hourIn(clock.now()), i = Math.floor(hr), base = TRAFFIC[i % 24] + (TRAFFIC[(i + 1) % 24] - TRAFFIC[i % 24]) * (hr - i), dow = new Date(clock.now()).getDay(); typical += (base * (dow === 0 || dow === 6 ? 0.78 : 1) - typical) * k; let obs = 0, n = 0; for (const e of live.entities.values()) if (e.kind === 'roadsegment' && typeof e.props.ratio === 'number') { obs += e.props.ratio as number; n++; } U.uTraffic.value = n > 5 ? typical * 0.5 + (1.15 - obs / n) * 0.6 : typical; U.uTrafficOn.value = layer('traffic').on ? 1 : 0; if (people) { people.on.walk = !!layer('walking')?.on; people.on.ride = !!layer('riding')?.on; people.on.flow = !!layer('active-flow')?.on; people.reading = clock.env('movement') ?? null; } U.uXray.value += (fleet.xray - U.uXray.value) * (1 - Math.exp(-dt * 4)); weather.update(dt, w);
 }
 en.onFrame.push((dt, now) => { clock.tick(dt); sky(dt); fleet.update(now, dt, live.skew); world.update(dt); labels.update(); app.tick(now); if ((en.city.loadedOnce || (now > 6500 && en.city.stats().tiles >= 45)) && !boot.classList.contains('out')) { boot.classList.add('out'); setTimeout(() => boot.remove(), 1400); if (!hash) en.rig.flyTo(OPENING, 7); setTimeout(() => app.welcome(), hash ? 2500 : 5200); } else if (!boot.classList.contains('out')) prog(live.connected ? 'Building the city' : 'Finding everyone', 0.5 + 0.5 * Math.min(1, en.city.stats().tiles / 70)); if (now - skyT > 1500) { skyT = now; const p = en.rig.goal, n = `#${p.x.toFixed(0)},${p.z.toFixed(0)},${p.dist.toFixed(0)},${(((p.az % 360) + 360) % 360).toFixed(0)},${p.tilt.toFixed(0)}`; if (n !== location.hash && !app.ambient && boot.classList.contains('out')) history.replaceState(null, '', n); } });
 setTimeout(() => { if (!boot.classList.contains('out')) { boot.classList.add('out'); setTimeout(() => boot.remove(), 1400); } }, 15000);
@@ -79,7 +92,10 @@ setTimeout(() => { if (!boot.classList.contains('out')) { boot.classList.add('ou
 // -------------------------------------------------------------- pointing at things
 const at = (e: PointerEvent | MouseEvent) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] as const; }; let hov = 0;
 canvas.addEventListener('pointermove', (e) => { if (e.buttons || performance.now() - hov < 40) return; hov = performance.now(); const [x, y] = at(e), m = world.pick(x, y), t = m ? null : fleet.pick(x, y, en.rig.cam, canvas.clientWidth, canvas.clientHeight); world.hover = m?.id ?? null; fleet.hover = t?.e.id ?? null; canvas.classList.toggle('hit', !!(m || t)); canvas.title = m ? (m.ev?.title ?? m.e?.label ?? '') : t ? t.e.label : ''; });
-canvas.addEventListener('click', (e) => { if (en.rig.wasDrag) return; const [x, y] = at(e), m = world.pick(x, y); if (m) { app.select({ t: m.ev ? 'event' : 'entity', id: m.id }); return; } const t = fleet.pick(x, y, en.rig.cam, canvas.clientWidth, canvas.clientHeight); if (t) { app.select({ t: 'entity', id: t.e.id }); return; } const ray = en.rig.ray(e.clientX, e.clientY), b = en.mpp < 5 ? en.city.pick(ray) : null, tr = en.mpp < 3 ? en.city.pickTree(ray, b ? b.point.distanceTo(ray.origin) : Infinity) : null; if (tr) app.select({ t: 'tree', x: tr.x, z: tr.z, h: tr.h, taxon: tr.taxon, q: tr.q, crown: tr.crown }); else if (b) app.select({ t: 'building', id: b.id, name: b.name, x: b.x, z: b.z, top: b.top, base: b.base }); else app.select(null); });
+canvas.addEventListener('click', (e) => { if (en.rig.wasDrag) return; const [x, y] = at(e), m = world.pick(x, y); if (m) { app.select({ t: m.ev ? 'event' : 'entity', id: m.id }); return; } const t = fleet.pick(x, y, en.rig.cam, canvas.clientWidth, canvas.clientHeight); if (t) { app.select({ t: 'entity', id: t.e.id }); return; } const ray = en.rig.ray(e.clientX, e.clientY), b = en.mpp < 5 ? en.city.pick(ray) : null, tr = en.mpp < 3 ? en.city.pickTree(ray, b ? b.point.distanceTo(ray.origin) : Infinity) : null;
+  // a link of people on foot or riding, if nearer than the building or tree: a click finds the link, never a person
+  const lk = people && en.mpp < 3 ? people.pick(ray, en.mpp, Math.min(b ? b.point.distanceTo(ray.origin) : Infinity, tr ? tr.dist : Infinity)) : null;
+  if (lk) app.select({ t: 'link', key: lk.key, i: lk.i, x: lk.point.x, z: lk.point.z }); else if (tr) app.select({ t: 'tree', x: tr.x, z: tr.z, h: tr.h, taxon: tr.taxon, q: tr.q, crown: tr.crown }); else if (b) app.select({ t: 'building', id: b.id, name: b.name, x: b.x, z: b.z, top: b.top, base: b.base }); else app.select(null); });
 canvas.addEventListener('dblclick', (e) => { const p = en.city.ground(en.rig.ray(e.clientX, e.clientY)); const [x, y] = at(e), t = fleet.pick(x, y, en.rig.cam, canvas.clientWidth, canvas.clientHeight); if (t) { app.select({ t: 'entity', id: t.e.id }); app.follow(); } else if (p) en.rig.flyTo({ x: p.x, z: p.z, dist: Math.max(400, en.rig.goal.dist * 0.5) }); });
 canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); try { sessionStorage.setItem('lb.lost', String(+(sess('lost') ?? 0) + 1)); sessionStorage.removeItem('lb.force'); } catch { /* ignore */ } setTimeout(() => location.reload(), 1200); });
 en.start(); (window as any).lb = { e: en, U, live, fleet, world, app, clock, labels, weather };

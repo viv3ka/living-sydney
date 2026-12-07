@@ -3,7 +3,7 @@
  *  non-commercial or no-derivatives. Each check returns what is wrong, one line each, empty when the file keeps the contract.
  *  From the shell: npx tsx tools/movement/validate.ts <file>… */
 import { checkParameters } from './parameters.ts';
-import { OCCUPANCY } from './shapes.ts';
+import { OCCUPANCY, SCOOTER_BASES } from './shapes.ts';
 import { KEY_LIMIT } from './ptile.ts';
 import type { Box } from '../city.ts';
 
@@ -187,6 +187,10 @@ export function validateMovement(x: unknown): string[] {
     if (c.obj(at + '.level', k.level)) { c.num(at + '.level.saturday', k.level.saturday, 0); c.num(at + '.level.sunday', k.level.sunday, 0); }
     c.hours(at + '.tidal', k.tidal, -1, 1, false); c.num(at + '.daylight', k.daylight, 0, 1); c.oneOf(at + '.weather', k.weather, ROWS);
     if (k.scooter !== undefined) { if (k.mode !== 'ride') c.bad(at + '.scooter', 'a share on scooters belongs to a riding class only'); else c.num(at + '.scooter', k.scooter, 0, 1); }
+    // her answers 4 and 5: a scooter share says how it is known; children are a walking class's, a share at each hour
+    if (k.scooterBasis !== undefined) { if (k.scooter === undefined) c.bad(at + '.scooterBasis', 'a basis with no scooter share'); else c.oneOf(at + '.scooterBasis', k.scooterBasis, SCOOTER_BASES); }
+    else if (k.scooter !== undefined && k.mode === 'ride') c.bad(at + '.scooter', 'no scooterBasis: the panel must say whether the share is counted, estimated or a guess');
+    if (k.children !== undefined) { if (k.mode !== 'walk') c.bad(at + '.children', 'children belong to a walking class only'); else c.hours(at + '.children', k.children, 0, 1, false); }
   });
   c.unique('classes', cls.slice(1).map((k) => (k as { key?: string })?.key));
   if (c.obj('fit', x.fit)) for (const m of ['walk', 'ride']) {

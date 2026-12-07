@@ -354,7 +354,8 @@
    ],
    "daylight": 0.0,
    "weather": "utility",
-   "scooter": 1.5
+   "scooter": 1.5,
+   "scooterBasis": "observed"
   }
  ],
  "fit": {

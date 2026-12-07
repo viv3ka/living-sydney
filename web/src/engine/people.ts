@@ -1,0 +1,430 @@
+import type * as THREE from 'three';
+import type { U as EnvU } from './env.ts';
+import { quadGeometry, riderGeometry, walkerGeometry } from './figures.ts';
+import { FIG_F, FIG_V, FLOW_F, FLOW_V, MARK_F, MARK_V, SHADOW_F, SHADOW_PX, SHADOW_V } from './people-gl.ts';
+import { GROUP, GROUPS, ROW, bell, describeLink, decodeField, defaultRhythms, density, flowNow, multiplier, fieldAt, plan, rhythmOf, sunHour, writeDensity, type DayKind, type Moment, type Piece, type Plan, type Stream } from './people-plan.ts';
+import { TILE as TILE_M, readPTile, type PTile } from '../../../shared/movement/ptile.ts';
+import type { MovementFile, MovementReading } from '../../../shared/movement/shapes.ts';
+import { parameters, type Parameters } from '../../../shared/movement/parameters.ts';
+import PARAMETERS from '../../../shared/movement/parameters.json';
+
+/** What this module takes from the page rather than importing it: three.js, the shared uniforms and shader code, the city's
+ *  time. Imported, they would be shared between the page's own bundle and this module's, and the bundler would split the page
+ *  into more files for every city, people or none; handed over, they leave the page's bundle exactly as it was. */
+/** the parts of three.js this module uses, all of which the page already bundles */
+export type Kit = Pick<typeof import('three'), 'BufferGeometry' | 'BufferAttribute' | 'Float32BufferAttribute' | 'InstancedBufferGeometry' | 'InstancedBufferAttribute' | 'ShaderMaterial' | 'Mesh' | 'Group' | 'Vector2' | 'Vector3' | 'Vector4' | 'Color' | 'Sphere' | 'DynamicDrawUsage' | 'DataTexture'>;
+/** three.js's blending constants for a multiplying pass, as numbers, since the page bundles none of them (tests/people.test.ts
+ *  holds them equal to three's) */
+export const GL = { CustomBlending: 5, AddEquation: 100, ZeroFactor: 200, DstColorFactor: 208, RGBAFormat: 1023, FloatType: 1015 } as const;
+export interface Deps { T: Kit; U: typeof EnvU; COMMON_FRAG: string; COMMON_VERT: string; a2c: { value: number }; hourIn: (t: number) => number; timeZone: string }
+let T!: Kit, U!: typeof EnvU, D!: Deps;
+/** People on foot and on wheels (docs/ACTIVE_TRAVEL_PLAN.md, "The design", part 4). This module is loaded only in a city whose
+ *  meta.json lists `p` tiles (main.ts), and draws only the p tiles City hands it (tiles.ts): a city without them loads, draws
+ *  and costs exactly what it did. Every figure is simulated.
+ *
+ *  For each p tile People lays out slots (people-plan.ts) at three strides: every lattice place, every fourth and every
+ *  sixteenth. A tile up close draws every place, as figures near the eye and as marks beyond; once a person anywhere in the tile
+ *  would be under uLv.x pixels tall, the tile draws only every fourth place, as marks that stand for four people (decision 3),
+ *  and further still every sixteenth. A place at a coarser stride is one of the finer stride's own places, drawn the same, so a
+ *  tile changing stride changes nothing on the screen; it only costs less. Shadows are drawn for the nearest tiles only.
+ *
+ *  Each tile's slots are kept in cells (CELLS by CELLS, by where each piece lies), each cell a mesh of its own at each stride
+ *  with its own bounds: a cell out of view is not drawn, and a cell far off draws its coarser stride while a near one draws
+ *  every place. What a frame costs is the number of places it runs the lattice for (most of them empty, or out of view), so
+ *  this is the saving that counts on a phone. */
+const makeUniforms = () => ({
+  /** the tile's textures being drawn (people-plan.ts Plan), set before each draw */
+  uData: { value: null as THREE.DataTexture | null }, uDyn: { value: null as THREE.DataTexture | null }, uOff: { value: new T.Vector2() },
+  uPT: { value: 0 }, uSince: { value: 0 }, uGroup: { value: GROUP ? 1 : 0 }, uFar: { value: 6000 },
+  uShow: { value: new T.Vector2(1, 1) }, uNear: { value: new T.Vector2(0, 30) }, uNearEye: { value: new T.Vector3() },
+  /** pixels: below x a mark stands for four, below y for sixteen; z the smallest a mark is drawn */
+  uLv: { value: new T.Vector4(3, 1.5, 1.5, 0) }, uA2C: D.a2c,
+  /** the flow layer's colours, from fewest people an hour to most: one blue, light to dark over the day's pale ground and dark to
+   *  light over the night's (the dataviz skill's sequential ramp, steps 150, 300, 400, 550, 700, and 650, 500, 400, 250, 100) */
+  uRamp: { value: RAMP_DAY.map((h) => new T.Color(h)) }, uRampN: { value: RAMP_NIGHT.map((h) => new T.Color(h)) },
+});
+const STRIDES = GROUP ? [1, 4, 16] : [1];
+const RAMP_DAY = [0xb6d5f8, 0x6aabf1, 0x338ced, 0x1b64be, 0x0e3d7e], RAMP_NIGHT = [0x0f4a96, 0x2370cd, 0x338ced, 0x84b9f3, 0xcce3fd];
+function makeMats() {
+  const mat = (v: string, f: string, defines: Record<string, number>, o: THREE.ShaderMaterialParameters = {}) =>
+    new T.ShaderMaterial({ uniforms: { ...U, ...PU }, vertexShader: D.COMMON_VERT + v, fragmentShader: D.COMMON_FRAG + f, defines, ...o });
+  const multiply: THREE.ShaderMaterialParameters = { transparent: true, depthWrite: false, blending: GL.CustomBlending as THREE.Blending, blendEquation: GL.AddEquation as THREE.BlendingEquation, blendSrc: GL.DstColorFactor as THREE.BlendingSrcFactor, blendDst: GL.ZeroFactor as THREE.BlendingDstFactor, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 };
+  return {
+    mark: Object.fromEntries(STRIDES.map((m) => [m, mat(MARK_V, MARK_F, { STRIDE: m }, { alphaToCoverage: true })])) as Record<number, THREE.ShaderMaterial>,
+    shadow: mat(SHADOW_V, SHADOW_F, { STRIDE: 1 }, multiply),
+    walker: mat(FIG_V, FIG_F, { STRIDE: 1, NEAR: 1 }, { alphaToCoverage: true }),
+    rider: mat(FIG_V, FIG_F, { STRIDE: 1, NEAR: 1, RIDER: 1 }, { alphaToCoverage: true }),
+    flow: new T.ShaderMaterial({ uniforms: { ...U, ...PU }, vertexShader: D.COMMON_VERT + FLOW_V, fragmentShader: D.COMMON_FRAG + FLOW_F, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }),
+  };
+}
+export let PU!: ReturnType<typeof makeUniforms>;
+let M!: ReturnType<typeof makeMats>, QUAD!: THREE.BufferGeometry;
+/** Hands the module what it takes from the page (Deps); once, before the first People. */
+export function init(d: Deps) { if (T) return; D = d; T = d.T; U = d.U; PU = makeUniforms(); M = makeMats(); QUAD = quadGeometry(T); }
+
+
+const texture = (a: Float32Array) => { const t = new T.DataTexture(a, ROW, a.length / 4 / ROW, GL.RGBAFormat as THREE.PixelFormat, GL.FloatType as THREE.TextureDataType); t.needsUpdate = true; return t; };
+/** The data a mesh of people reads, bound to the shared uniforms just before it draws. */
+interface Bound { data: THREE.DataTexture; dyn: THREE.DataTexture; off: [number, number] }
+function bind(mesh: THREE.Mesh, b: Bound) {
+  mesh.onBeforeRender = (_r, _s, _c, _g, mat) => { PU.uData.value = b.data; PU.uDyn.value = b.dyn; PU.uOff.value.set(b.off[0], b.off[1]); (mat as THREE.ShaderMaterial).uniformsNeedUpdate = true; };
+}
+function instanced(base: THREE.BufferGeometry, slot: THREE.InstancedBufferAttribute, r = 760): THREE.InstancedBufferGeometry {
+  const g = new T.InstancedBufferGeometry();
+  for (const k of Object.keys(base.attributes)) g.setAttribute(k, base.getAttribute(k)); g.setIndex(base.getIndex());
+  g.setAttribute('slot', slot); g.instanceCount = slot.count; g.boundingSphere = new T.Sphere(new T.Vector3(0, 40, 0), r); return g;
+}
+
+interface Layer { m: number; mark: THREE.Mesh; shadow?: THREE.Mesh }
+/** A cell of a tile: its pieces' bounds, in the map's frame, and its meshes at each stride */
+interface Cell { x0: number; z0: number; x1: number; z1: number; y: number; layers: Layer[] }
+/** Cells a side in a tile */
+const CELLS = 4;
+interface Tile extends Bound {
+  key: string; tile: PTile; cx: number; cz: number; plan: Plan; cells: Cell[];
+  /** the whole tile at the coarser strides, one mesh each, drawn when every cell would draw that stride (a far tile) */
+  whole: Layer[]; bytes: number;
+  /** this frame: wanted, in view, the eye's distance to its nearest point */ seen: number; vis: boolean; near: number;
+  flow?: { mesh: THREE.Mesh; link: Int32Array; mode: Uint8Array; attr: THREE.BufferAttribute };
+}
+/** What a click on a link finds: the tile, the link, where along the ray. */
+export interface LinkHit { key: string; tx: number; ty: number; i: number; dist: number; point: THREE.Vector3 }
+
+/** The nearest places drawn as figures: a walkers' mesh and a riders' mesh, each with room for `room` slots, filled from the
+ *  pieces nearest the eye whenever it has moved a fiftieth of the radius, as the trees' NearTrees does. A tile's piece may
+ *  reach over several stretches; here it is cut where they meet, each part with as many slots as its length needs, and the
+ *  places it covers are the same. Their textures hold each part in eight texels, in the tiles' layout (people-plan.ts Plan) with the strides changed: piece k's stream is
+ *  4k (its texels 8k and 8k + 1), the piece itself is texel 8k + 2 (offset 2, piece number 8k), its stretch 2k (texels 8k + 3
+ *  to 8k + 6, offset 3), in the map's frame rather than a tile's. */
+class Near {
+  readonly parts: { g: THREE.InstancedBufferGeometry; m: THREE.Mesh; slot: Float32Array; attr: THREE.InstancedBufferAttribute }[] = [];
+  readonly b: Bound; private used = 0;
+  private last = new T.Vector3(1e9, 0, 0); private sig = ''; reach = 500; band = 60; drawn = 0;
+  constructor(readonly room: number, group: THREE.Group) {
+    const rows = Math.ceil((2 * room * 8) / ROW);
+    this.b = { data: texture(new Float32Array(rows * ROW * 4)), dyn: texture(new Float32Array(rows * ROW * 4)), off: [2, 3] };
+    for (const [geo, material] of [[walkerGeometry(T), M.walker], [riderGeometry(T), M.rider]] as const) {
+      const slot = new Float32Array(room), attr = new T.InstancedBufferAttribute(slot, 1); attr.setUsage(T.DynamicDrawUsage);
+      const g = instanced(geo, attr); g.instanceCount = 0;
+      const m = new T.Mesh(g, material); m.frustumCulled = false; m.renderOrder = 8; m.visible = false; m.matrixAutoUpdate = false; bind(m, this.b); group.add(m);
+      this.parts.push({ g, m, slot, attr });
+    }
+  }
+  /** Choose the nearest pieces again if the eye has moved or the tiles have; `force` after the densities change. */
+  update(tiles: Tile[], eye: THREE.Vector3, cap: number, force: boolean): void {
+    let sig = `${cap},${this.reach | 0}`; for (const t of tiles) sig += ',' + t.key;
+    const r = PU.uNear.value.x || this.reach;
+    if (!force && sig === this.sig && eye.distanceToSquared(this.last) < Math.max(1, (r * 0.02) ** 2)) return;
+    this.sig = sig; this.last.copy(eye);
+    const found: { d: number; t: Tile; pc: Piece }[] = [];
+    for (const t of tiles) for (const pc of t.plan.pieces) {
+      const dx = Math.max(pc.x0 - eye.x, 0, eye.x - pc.x1), dz = Math.max(pc.z0 - eye.z, 0, eye.z - pc.z1), dy = Math.max(Math.abs(pc.y - eye.y) - 25, 0), d = Math.hypot(dx, dy, dz);
+      if (d < this.reach) found.push({ d, t, pc });
+    }
+    found.sort((a, b) => a.d - b.d);
+    // each piece cut where its link's stretches meet, so that a near piece has one stretch (the layout above): the nearest
+    // pieces of either kind until `cap` slots are taken, which sets the radius
+    const room = Math.min(cap, this.room), used = [0, 0], subs: { t: Tile; pc: Piece; q: number; b0: number; b1: number; n: number }[] = []; let R0 = this.reach;
+    for (const f of found) {
+      const P = f.t.plan, pc = f.pc, si = pc.stream, gap = P.data[si * 8 + 1], dir = Math.sign(P.data[si * 8]), L = P.data[si * 8 + 4], J = P.data[si * 8 + 5], w = pc.rider ? 1 : 0, mine: typeof subs = []; let n = 0;
+      for (let q = pc.stretch; q < pc.stretch + pc.ns; q++) {
+        const o = (P.off[1] + q * 4) * 4, A0 = P.data[o + 3], A1 = P.data[o + 15], x0 = dir > 0 ? A0 : L - A1, x1 = dir > 0 ? A1 : L - A0, b0 = Math.max(x0, pc.a0), b1 = Math.min(x1, pc.a1);
+        if (b1 <= b0) continue;
+        const m = Math.floor((b1 - b0) / gap + J) + 1; mine.push({ t: f.t, pc, q, b0, b1, n: m }); n += m;
+      }
+      if (used[w] + n > room || subs.length + mine.length > 2 * this.room) { R0 = f.d; break; }
+      used[w] += n; subs.push(...mine);
+    }
+    const at = [0, 0], D_ = this.b.data.image.data as Float32Array, Y = this.b.dyn.image.data as Float32Array; let k = 0;
+    for (const u of subs) {
+      const P = u.t.plan, si = u.pc.stream, o = k * 32, w = u.pc.rider ? 1 : 0, p = this.parts[w];
+      D_.set(P.data.subarray(si * 8, si * 8 + 8), o); D_[o + 7] = 1; Y.set(P.dyn.subarray(si * 8, si * 8 + 8), o);
+      D_[o + 8] = u.b0; D_[o + 9] = u.b1; D_[o + 10] = 4 * k; D_[o + 11] = 2 * k;
+      const r0 = (P.off[1] + u.q * 4) * 4;
+      for (let c = 0; c < 4; c++) { const q = o + 12 + c * 4, r = r0 + c * 4; D_[q] = P.data[r] + u.t.cx; D_[q + 1] = P.data[r + 1]; D_[q + 2] = P.data[r + 2] + u.t.cz; D_[q + 3] = P.data[r + 3]; }
+      for (let j = 0; j < u.n; j++) p.slot[at[w]++] = 8 * k * 32 + j;
+      k++;
+    }
+    // upload the rows used, now or before
+    const rows = Math.ceil(Math.max(k, this.used) * 8 / ROW); this.used = k;
+    for (const t of [this.b.data, this.b.dyn]) { t.clearUpdateRanges(); for (let y = 0; y < rows; y++) t.addUpdateRange(y * ROW * 4, ROW * 4); if (rows) t.needsUpdate = true; }
+    this.drawn = 0;
+    this.parts.forEach((p, w) => {
+      p.g.instanceCount = at[w]; p.m.visible = at[w] > 0; this.drawn += at[w]; if (!at[w]) return;
+      p.attr.clearUpdateRanges(); p.attr.addUpdateRange(0, at[w]); p.attr.needsUpdate = true;
+    });
+    PU.uNearEye.value.copy(eye); PU.uNear.value.set(R0, Math.min(this.band, R0 * 0.3));
+  }
+  hide() { for (const p of this.parts) p.m.visible = false; this.drawn = 0; PU.uNear.value.set(0, this.band); this.sig = ''; }
+}
+
+/** `P` defaults to shared/movement/parameters.json, bundled with this module (a dynamic import of its own would split the page's
+ *  bundle, as Deps explains) */
+export interface PeopleOptions { movement: MovementFile | null; P?: Parameters; stations?: StationNodes[] | null }
+/** A station's nodes on the network, which the page needs to start a pulse from and stations.json (S) holds among much else
+ *  (1.8 MB for Sydney). Proposed: the bake writes these alone, as `city/stations.json`, named in meta.json's `stations`. */
+export interface StationNodes { id: string; nodes: number[] }
+/** Seconds from a vehicle coming to rest to its first people reaching the street (the plan, "Pulses"), and over which they
+ *  leave. */
+const PULSE_DELAY = 40, PULSE_SPAN = 90;
+/** The day kind in the city's own time. */
+export function dayKind(t: number, reading?: Partial<MovementReading> | null): DayKind {
+  if (reading?.day === 'holiday') return 'sunday'; if (reading?.day) return reading.day;
+  const w = new Date(t).toLocaleDateString('en-US', { timeZone: D.timeZone, weekday: 'short' }); return w === 'Sat' ? 'saturday' : w === 'Sun' ? 'sunday' : 'weekday';
+}
+
+export class People {
+  readonly group = new T.Group();
+  readonly tiles = new Map<string, Tile>();
+  readonly D: ReturnType<typeof defaultRhythms>;
+  movement: MovementFile | null; P: Parameters;
+  /** what is drawn: the layers walking, riding and active-flow */
+  on = { walk: true, ride: true, flow: false };
+  /** the env reading `movement` now, or null: then every multiplier is one, and there is no field and no pulse (NO_READING) */
+  reading: Partial<MovementReading> | null = null;
+  /** schools, [x, z] pairs in the map's frame, from places.json; null until it loads */
+  schools: Float32Array | null = null;
+  /** the clock's time (ms), which the number of people follows; the wall's time, which their walking follows */
+  now = () => Date.now(); wall = () => Date.now();
+  /** a still moment for the sheets: the time the numbers are worked out for, whatever the clock says */
+  at: number | null = null;
+  /** figures up close: on the device tiers' quality, as many as `cap` × quality */
+  near: Near; cap = 6000;
+  private denAt = 0; private denWall = 0;
+  /** the next densities, worked out a tile a frame into copies and shown together once every tile has them */
+  private next: { at: number; wall: number; todo: Tile[]; done: [Tile, Float32Array][] } | null = null;
+  private readingSeen: unknown = null; private schoolsSeen: unknown = null; private nearDirty = false;
+  private stations: Map<string, Set<number>> | null = null;
+  constructor(o: PeopleOptions) {
+    this.movement = o.movement; this.P = o.P ?? parameters(PARAMETERS); this.D = defaultRhythms(this.P); this.group.matrixAutoUpdate = false; this.near = new Near(this.cap, this.group);
+    if (o.stations) this.useStations(o.stations);
+  }
+  /** Stations' nodes, for pulses. */
+  useStations(list: StationNodes[]) { this.stations = new Map(list.map((s) => [s.id, new Set(s.nodes)])); this.denWall = 0; }
+
+  /** A p tile's sections, as the worker decoded them: slots laid out and meshes made. Returns the bytes it keeps on the card. */
+  add(key: string, tx: number, ty: number, s: Record<string, unknown>): number {
+    const tile = readPTile(s, tx, ty), [cx, cz] = tile.origin, p = plan({ tile, P: this.P, D: this.D, movement: this.movement, strides: STRIDES });
+    const t: Tile = { key, tile, cx, cz, plan: p, data: texture(p.data), dyn: texture(p.dyn), off: p.off, cells: [], whole: [], bytes: (p.data.length + p.dyn.length) * 4, seen: -1, vis: false, near: Infinity };
+    // each piece's cell, by the middle of its bounds; each cell's bounds, the union of its pieces'
+    const size = TILE_M / CELLS, of = new Uint8Array(p.pieces.length), box = Array.from({ length: CELLS * CELLS }, () => ({ x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity, y: 0, n: 0 }));
+    p.pieces.forEach((pc, k) => {
+      const i = Math.min(CELLS - 1, Math.max(0, Math.floor(((pc.x0 + pc.x1) / 2 - cx + TILE_M / 2) / size))), j = Math.min(CELLS - 1, Math.max(0, Math.floor(((pc.z0 + pc.z1) / 2 - cz + TILE_M / 2) / size))), b = box[(of[k] = j * CELLS + i)];
+      b.x0 = Math.min(b.x0, pc.x0); b.z0 = Math.min(b.z0, pc.z0); b.x1 = Math.max(b.x1, pc.x1); b.z1 = Math.max(b.z1, pc.z1); b.y += pc.y; b.n++;
+    });
+    const mesh = (slot: THREE.InstancedBufferAttribute, mat: THREE.ShaderMaterial, order: number, b: (typeof box)[number]) => {
+      const g = instanced(QUAD, slot), r = Math.hypot(b.x1 - b.x0, b.z1 - b.z0) / 2 + 30; g.boundingSphere = new T.Sphere(new T.Vector3((b.x0 + b.x1) / 2 - cx, b.y / b.n + 1, (b.z0 + b.z1) / 2 - cz), r);
+      const o = new T.Mesh(g, mat); o.position.set(cx, 0, cz); o.renderOrder = order; o.visible = false; o.matrixAutoUpdate = false; o.updateMatrix(); bind(o, t); this.group.add(o); o.updateMatrixWorld(true); return o;
+    };
+    if (p.n) box.forEach((b, c) => {
+      if (!b.n) return; const cell: Cell = { x0: b.x0, z0: b.z0, x1: b.x1, z1: b.z1, y: b.y / b.n, layers: [] };
+      for (const m of STRIDES) {
+        const all = p.slots[m]; if (!all?.length) continue; const slots = all.filter((v) => of[v >> 5] === c); if (!slots.length) continue;
+        const slot = new T.InstancedBufferAttribute(slots, 1), L: Layer = { m, mark: mesh(slot, M.mark[m], 8, b) };
+        if (m === 1) L.shadow = mesh(slot, M.shadow, 3, b);
+        cell.layers.push(L); t.bytes += slots.length * 4;
+      }
+      if (cell.layers.length) t.cells.push(cell);
+    });
+    // and the whole tile, at every fourth and every sixteenth place: sixteen meshes cost a far tile more than one does
+    const all = box.filter((b) => b.n).reduce((u, b) => ({ x0: Math.min(u.x0, b.x0), z0: Math.min(u.z0, b.z0), x1: Math.max(u.x1, b.x1), z1: Math.max(u.z1, b.z1), y: u.y + b.y, n: u.n + b.n }), { x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity, y: 0, n: 0 });
+    if (p.n) for (const m of STRIDES) { const slots = p.slots[m]; if (m === 1 || !slots?.length) continue; t.whole.push({ m, mark: mesh(new T.InstancedBufferAttribute(slots, 1), M.mark[m], 8, all) }); t.bytes += slots.length * 4; }
+    // its densities for the moment the others show, and for the next if that is being worked out (none while nothing is drawn)
+    this.tiles.set(key, t); if (this.denWall) this.writeTile(t, this.denAt); this.next?.todo.push(t); return t.bytes;
+  }
+  drop(key: string) {
+    const t = this.tiles.get(key); if (!t) return; this.tiles.delete(key);
+    for (const L of [...t.cells.flatMap((c) => c.layers), ...t.whole]) for (const o of [L.mark, L.shadow]) if (o) { this.group.remove(o); o.geometry.dispose(); }
+    t.data.dispose(); t.dyn.dispose();
+    if (t.flow) { this.group.remove(t.flow.mesh); t.flow.mesh.geometry.dispose(); }
+    this.nearDirty = true;
+  }
+  /** City says a p tile is wanted this frame: whether it is in view and how far its nearest point is from the eye. */
+  see(key: string, frame: number, vis: boolean, near: number) { const t = this.tiles.get(key); if (t) { t.seen = frame; t.vis = vis; t.near = near; } }
+
+  /** The moment the numbers are for: the clock's (or the still's), its kind of day and hour, the reading. */
+  moment(dt = 0): Moment { return this.momentAt(this.at ?? this.now(), dt); }
+  private momentAt(base: number, dt = 0): Moment {
+    const t = base + dt * 1000, r = this.reading, day = dayKind(t, r), hour = D.hourIn(t);
+    return { day, hour, reading: r, field: this.field, school: r?.school ?? day === 'weekday', bell: bell(hour) };
+  }
+  private field: Moment['field'] = {};
+  /** A tile's densities and pulses for the clock's time `at` (ms): into its texture, or into `into`, a copy of its `dyn`. */
+  private writeTile(t: Tile, at: number, into?: Float32Array) {
+    const p = t.plan, live = p.dyn, m0 = this.momentAt(at); if (into) p.dyn = into;
+    try { this.schoolOf(p.streams); writeDensity(p, (dt) => (dt ? this.momentAt(at, dt) : m0)); this.pulses(t, p, at); } finally { p.dyn = live; }
+    if (!into) { t.dyn.needsUpdate = true; this.flowColours(t); }
+  }
+  /** How near a school each walking stream is, once places.json has given the schools: 1 at the gate, 0 from 400 m. */
+  private schoolOf(streams: Stream[]) {
+    const S = this.schools; if (!S) return;
+    for (const st of streams) { if (st.schoolDone) continue; st.schoolDone = true; if (st.mode !== 'walk' || st.kind !== 0) continue; let best = 1e9; for (let i = 0; i < S.length; i += 2) best = Math.min(best, Math.hypot(S[i] - st.mx, S[i + 1] - st.mz)); st.school = Math.max(0, 1 - best / 400); }
+  }
+  /** Pulses: people off a train, tram, bus or ferry, walking out along the links that leave its station's nodes (the reading's
+   *  `pulses`; useStations gives the nodes), shared equally between those links and, on each, between its streams. Each
+   *  stream holds one pulse, the last; its people are the places that come onto the link in the PULSE_SPAN seconds (or more,
+   *  for a crowd) from PULSE_DELAY after the vehicle came to rest. They walk that first link only, and fade at its end as everyone does.
+   *  Without the stations' nodes the page has nowhere to start them, and draws none. */
+  private pulses(t: Tile, p: Plan, at: number) {
+    for (const st of p.streams) p.dyn.set([-1e4, 0, 0], st.i * 8 + 4);
+    const R = this.reading?.pulses, S = this.stations; if (!R?.length || !S) return;
+    for (const pu of R) {
+      const nodes = S.get(pu.station), t0 = ((pu.t > 1e11 ? pu.t : pu.t * 1000) - at) / 1000 + PULSE_DELAY; if (!nodes || t0 < -900 || t0 > 600) continue;
+      // the links that leave this station's nodes, in every loaded tile: how many, to share the people between them
+      let links = 0; const mine: Stream[] = [];
+      for (const u of this.tiles.values()) { const seen = new Set<number>(); for (const st of this.leaving(u, nodes)) { if (!seen.has(st.link)) { seen.add(st.link); links++; } if (u === t) mine.push(st); } }
+      // people a place can hold: a crowd too big for PULSE_SPAN seconds takes longer to leave, at most 0.85 to a place
+      for (const st of mine) { const n = (pu.n / links) * st.share, span = Math.max(PULSE_SPAN, (n * st.gap) / (0.85 * st.speed)); p.dyn.set([t0, (n * st.gap) / (span * st.speed), span], st.i * 8 + 4); }
+    }
+  }
+  /** The words of each crowd drawn on link i of a tile now: a pulse whose people are on the link at this moment (decision 6: the
+   *  panel says the crowd is simulated; the pulse's own `why` says from what). */
+  crowdsOn(key: string, i: number, at = this.at ?? this.now()): string[] {
+    const t = this.tiles.get(key), R = this.reading?.pulses, S = this.stations, out: string[] = []; if (!t || !R?.length || !S) return out;
+    for (const pu of R) {
+      const nodes = S.get(pu.station); if (!nodes) continue; const t0 = (pu.t > 1e11 ? pu.t : pu.t * 1000) + PULSE_DELAY * 1000;
+      for (const st of this.leaving(t, nodes)) {
+        if (st.link !== i) continue; const span = Math.max(PULSE_SPAN, t.plan.dyn[st.i * 8 + 6] || 0), len = t.plan.data[st.i * 8 + 4];
+        if (at >= t0 && at <= t0 + (span + len / st.speed) * 1000) { out.push(pu.why); break; }
+      }
+    }
+    return out;
+  }
+  /** A tile's walking streams that start at one of these station nodes. */
+  private leaving(t: Tile, nodes: Set<number>): Stream[] {
+    const out: Stream[] = [], d = t.tile.s.d, e = t.tile.s.e;
+    for (const st of t.plan.streams) { if (st.mode !== 'walk') continue; const end = st.dir > 0 ? 0 : 1; if (((d[st.link * 8 + 6] >> (end * 2)) & 3) === 1 && nodes.has(e[st.link * 2 + end])) out.push(st); }
+    return out;
+  }
+
+  /** Every frame, after City.update: the clock, the densities when due, which tiles draw at which stride, the nearest figures. */
+  update(cam: THREE.PerspectiveCamera, frame: number, quality: number, pxScale: number) {
+    const clock = this.at ?? this.now(), wall = this.wall();
+    // the lattice's clock: the wall's seconds in the hour, the same for every visitor
+    PU.uPT.value = (wall / 1000) % 3600;
+    const reading = this.reading, schools = this.schools;
+    if (reading !== this.readingSeen) { this.readingSeen = reading; this.field = { walk: decodeField(reading?.field?.walk), ride: decodeField(reading?.field?.ride) }; this.denWall = 0; }
+    if (schools !== this.schoolsSeen) { this.schoolsSeen = schools; this.denWall = 0; for (const t of this.tiles.values()) for (const st of t.plan.streams) st.schoolDone = false; }
+    // the densities, for the clock's moment. None while nothing is drawn. Every tile's at once when first drawn, when the clock
+    // jumps or the reading changes. Otherwise twice a minute, a tile a frame (more if they fit in a millisecond) into copies,
+    // shown together when all are done: every tile's people follow one moment, and no frame works out all of them (12 to 16
+    // ms for 20 of N's tiles on an M1 Ultra, more on a phone)
+    if (!(this.on.walk || this.on.ride || this.on.flow)) { this.denWall = 0; this.next = null; }
+    else if (!this.denWall || Math.abs(clock - this.denAt - (wall - this.denWall)) > 120e3) {
+      this.next = null; this.denAt = clock; this.denWall = wall; for (const t of this.tiles.values()) this.writeTile(t, clock); this.nearDirty = true;
+    } else {
+      if (!this.next && wall - this.denWall > 30e3) this.next = { at: clock, wall, todo: [...this.tiles.values()], done: [] };
+      const n = this.next, t0 = performance.now();
+      while (n?.todo.length) {
+        const t = n.todo.pop()!; if (this.tiles.get(t.key) === t) { const into = t.plan.dyn.slice(); this.writeTile(t, n.at, into); n.done.push([t, into]); }
+        if (performance.now() - t0 > 1) break;
+      }
+      if (n && !n.todo.length) {
+        for (const [t, into] of n.done) if (this.tiles.get(t.key) === t) { t.plan.dyn.set(into); t.dyn.needsUpdate = true; this.flowColours(t); }
+        this.denAt = n.at; this.denWall = n.wall; this.next = null; this.nearDirty = true;
+      }
+    }
+    PU.uSince.value = (clock - this.denAt) / 1000;
+    PU.uShow.value.set(this.on.walk ? 1 : 0, this.on.ride ? 1 : 0);
+    // nothing drawn: the group hidden whole, so that three.js does not visit its meshes, and nothing more done
+    this.group.visible = this.on.walk || this.on.ride || this.on.flow;
+    if (!this.group.visible) { if (this.near.drawn || PU.uNear.value.x) this.near.hide(); this.nearDirty = false; return; }
+    const any = this.on.walk || this.on.ride, sun = U.uSunDir.value.y > 0.03 && U.uShadowOn.value > 0.5;
+    // a cell draws every place while anyone in it may be over uLv.x pixels tall, then every fourth, then every sixteenth
+    // shadows fade out between 1.2 and 3 times the focus distance (people-gl.ts SHADOW_V), and are cast by no one under
+    // SHADOW_PX pixels tall: none drawn for a cell beyond either
+    const px = U.uPx.value, lv = PU.uLv.value, shown: Tile[] = [], shadowTo = 3 * U.uFocusDist.value, e = cam.position;
+    PU.uFar.value = (2200 * quality) / pxScale;
+    for (const t of this.tiles.values()) {
+      const want = t.seen === frame && t.vis && any; let fine = false, one = -1;
+      const pick = (Ls: Layer[], m: number) => { const L = Ls.find((x) => x.m === m) ?? Ls.find((x) => x.m < m && Ls.every((y) => y.m <= x.m || y.m > m)) ?? Ls[0]; return L && L.m > m ? Ls[0] : L; };
+      const how = t.cells.map((c) => {
+        const d = Math.hypot(Math.max(c.x0 - e.x, 0, e.x - c.x1), Math.max(Math.abs(c.y - e.y) - 25, 0), Math.max(c.z0 - e.z, 0, e.z - c.z1)), ph = 1.85 / (Math.max(1, d) * px);
+        const m = !GROUP ? 1 : ph >= lv.x ? 1 : ph >= lv.y ? 4 : 16; one = one === -1 || one === m ? m : 0; if (m === 1) fine = true; return { d, ph, m };
+      });
+      // every cell at the same coarser stride: the whole tile in one mesh
+      const whole = want && one > 1 ? pick(t.whole, one) : undefined;
+      for (const x of t.whole) x.mark.visible = !!whole && x === whole;
+      t.cells.forEach((c, k) => {
+        const { d, ph, m } = how[k], L = whole ? undefined : pick(c.layers, m);
+        for (const x of c.layers) { x.mark.visible = want && x === L; if (x.shadow) x.shadow.visible = want && sun && x === L && m === 1 && d < shadowTo && ph >= SHADOW_PX; }
+      });
+      if (t.flow) t.flow.mesh.visible = t.seen === frame && t.vis && this.on.flow;
+      else if (this.on.flow && t.seen === frame) this.makeFlow(t);
+      if (want && fine) shown.push(t);
+    }
+    // the nearest figures: reach and number by quality, as the trees'
+    this.near.reach = (170 * quality) / pxScale;
+    if (any && shown.length && quality > 0.3) this.near.update(shown, cam.position, Math.round(this.cap * Math.min(1, quality)), this.nearDirty); else if (this.near.drawn || PU.uNear.value.x) this.near.hide();
+    this.nearDirty = false;
+  }
+
+  // ------------------------------------------------------------------------------------------------------- the flow layer
+  /** Ribbons along every link of a tile, coloured by the people an hour on it now. Made when the layer is first turned on. */
+  private makeFlow(t: Tile) {
+    const Q = t.tile, s = Q.s, pos: number[] = [], rib: number[] = [], idx: number[] = [], link: number[] = [], mode: number[] = [];
+    for (let i = 0; i < Q.count; i++) {
+      const d = s.d, a = i * 8, walk = (d[a + 1] & 1) === 1, ride = (d[a + 1] & 2) === 2, w = d[a + 4] ? d[a + 4] / 4 : 2, m = walk ? 0 : ride ? 1 : 2; if (m === 2) continue;
+      for (let r = Q.first[i]; r < Q.first[i + 1] - 1; r++) {
+        const x0 = s.v[r * 4] / 16, y0 = s.v[r * 4 + 1] / 16, z0 = s.v[r * 4 + 2] / 16, x1 = s.v[r * 4 + 4] / 16, y1 = s.v[r * 4 + 5] / 16, z1 = s.v[r * 4 + 6] / 16, L = Math.hypot(x1 - x0, z1 - z0) || 1, ax = (z1 - z0) / L, az = -(x1 - x0) / L, b = pos.length / 3;
+        for (const [x, y, z] of [[x0, y0, z0], [x1, y1, z1]]) for (const side of [-1, 1]) { pos.push(x, y, z); rib.push(ax, az, Math.min(w, 6) * 0.35, side); link.push(i); mode.push(m); }
+        idx.push(b, b + 3, b + 1, b, b + 2, b + 3); // counter-clockwise seen from above, or the ribbon is culled as a back face
+      }
+    }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('rib', new T.Float32BufferAttribute(rib, 4));
+    const attr = new T.BufferAttribute(new Float32Array(pos.length / 3), 1); attr.setUsage(T.DynamicDrawUsage); g.setAttribute('flow', attr); g.setIndex(idx); g.boundingSphere = new T.Sphere(new T.Vector3(0, 40, 0), 760);
+    const mesh = new T.Mesh(g, M.flow); mesh.position.set(t.cx, 0, t.cz); mesh.renderOrder = 2; mesh.matrixAutoUpdate = false; mesh.updateMatrix(); this.group.add(mesh); mesh.updateMatrixWorld(true);
+    t.flow = { mesh, link: Int32Array.from(link), mode: Uint8Array.from(mode), attr }; this.flowColours(t);
+  }
+  /** People an hour on link i now, by mode. */
+  flowOf(t: { tile: PTile }, i: number, m = this.moment()): { walk: number; ride: number } {
+    const Q = t.tile, out = { walk: 0, ride: 0 };
+    for (const mode of ['walk', 'ride'] as const) {
+      const week = Q.week(i, mode); if (!week || !week.volume) continue; const r = rhythmOf(week, Q.kind(i), mode, this.movement, this.D), h = sunHour(m.hour, r, m.reading?.sun as [number, number] | undefined);
+      const mid = Q.first[i] + ((Q.first[i + 1] - Q.first[i]) >> 1), x = Q.origin[0] + Q.s.v[mid * 4] / 16, z = Q.origin[1] + Q.s.v[mid * 4 + 2] / 16;
+      out[mode] = flowNow(week, r, m.day, h, multiplier(m.reading, mode, r.weather), fieldAt(m.field[mode] ?? null, x, z));
+    }
+    return out;
+  }
+  private flowColours(t: Tile) {
+    if (!t.flow) return; const m = this.moment(), F = t.flow, a = F.attr.array as Float32Array, memo = new Map<number, number>();
+    for (let k = 0; k < F.link.length; k++) {
+      const i = F.link[k]; let v = memo.get(i);
+      if (v === undefined) { const f = this.flowOf(t, i, m), q = f.walk + f.ride; v = q <= 0 ? -1 : Math.min(0.999, Math.log10(1 + q) / 4); memo.set(i, v); }
+      a[k] = v;
+    }
+    F.attr.needsUpdate = true;
+  }
+
+  // ------------------------------------------------------------------------------------------------------------ choosing
+  /** The link a ray passes nearest, within a few pixels of it (no figure is ever chosen as a person: a click finds the link).
+   *  `maxDist` stops at whatever the ray met first (a building, a tree). */
+  pick(ray: THREE.Ray, mpp: number, maxDist = Infinity): LinkHit | null {
+    let best: LinkHit | null = null, bd = Infinity; const a = new T.Vector3(), b = new T.Vector3(), onRay = new T.Vector3(), onSeg = new T.Vector3(), sph = new T.Sphere();
+    for (const t of this.tiles.values()) {
+      if (!t.vis) continue; sph.center.set(t.cx, 40, t.cz); sph.radius = 760; if (!ray.intersectsSphere(sph)) continue;
+      const Q = t.tile, s = Q.s;
+      for (let i = 0; i < Q.count; i++) {
+        const walk = (s.d[i * 8 + 1] & 1) === 1, ride = (s.d[i * 8 + 1] & 2) === 2; if (!((walk && (this.on.walk || this.on.flow)) || (ride && (this.on.ride || this.on.flow)))) continue;
+        for (let r = Q.first[i]; r < Q.first[i + 1] - 1; r++) {
+          a.set(t.cx + s.v[r * 4] / 16, s.v[r * 4 + 1] / 16 + 0.8, t.cz + s.v[r * 4 + 2] / 16); b.set(t.cx + s.v[r * 4 + 4] / 16, s.v[r * 4 + 5] / 16 + 0.8, t.cz + s.v[r * 4 + 6] / 16);
+          const d2 = ray.distanceSqToSegment(a, b, onRay, onSeg), along = onRay.distanceTo(ray.origin); if (along > maxDist) continue;
+          const tol = Math.max(2, 7 * mpp * (along / Math.max(1, ray.origin.distanceTo(onSeg)))) ; if (d2 > tol * tol) continue;
+          const score = Math.sqrt(d2) / tol + along * 1e-6; if (score < bd) { bd = score; best = { key: t.key, tx: Q.tx, ty: Q.ty, i, dist: along, point: onSeg.clone() }; }
+        }
+      }
+    }
+    return best;
+  }
+  tileOf(key: string) { return this.tiles.get(key) ?? null; }
+  stats() { let slots = 0, bytes = 0; for (const t of this.tiles.values()) { bytes += t.bytes; slots += t.plan.n; } return { tiles: this.tiles.size, slots, mb: Math.round(bytes / 1e5) / 10, near: this.near.drawn, R: Math.round(PU.uNear.value.x) }; }
+}
+export { GROUPS, density };
+/** The line the layers drawer shows under "People on foot" and "People riding" (decision 3 sets it with GROUP). */
+export const LAYER_HINT = GROUP ? `Far off, a mark stands for ${GROUPS[1]} people; farther, for ${GROUPS[2]}.` : '';
+
+/** The panel's words for link `i` of tile `key` now (app.ts shows them). */
+export function linkWords(p: People, key: string, i: number, when: string): { title: string; lines: string[]; basis: string; more: string[] } | null {
+  const t = p.tileOf(key); if (!t || i >= t.tile.count) return null; const m = p.moment(), f = p.flowOf(t, i, m);
+  return describeLink(t.tile.link(i), f, p.movement, m.day, when, p.crowdsOn(key, i));
+}
