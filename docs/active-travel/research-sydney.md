@@ -4,7 +4,7 @@ Researched on 7 December 2026 for the plan to model movement that is not by car:
 
 Three rules shape the page. A source is called verified only if a request for it answered that day, and the request is given. The licence is the one the dataset's own page states, in its words. Whatever could not be checked says so.
 
-The candidate registry records are in `docs/active-travel/sydney.records.json`.
+The candidate registry records were in `docs/active-travel/sydney.records.json`; workstream A moved them into `registry/sydney/` on 7 December 2026 (`docs/active-travel/handoff-groundwork.md`).
 
 ## The short version
 

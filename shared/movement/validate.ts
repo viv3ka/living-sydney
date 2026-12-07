@@ -1,0 +1,160 @@
+/** Checks a file of people on foot and on wheels against its shape (shapes.ts) and the plan's rules: an hour nobody counted is
+ *  null, never zero; a share is between 0 and 1 and a day's shares sum to one; every index points at something; nothing
+ *  non-commercial or no-derivatives. Each check returns what is wrong, one line each, empty when the file keeps the contract.
+ *  From the shell: npx tsx tools/movement/validate.ts <file>… */
+import { checkParameters } from './parameters.ts';
+import { OCCUPANCY } from './shapes.ts';
+import { KEY_LIMIT } from './ptile.ts';
+import type { Box } from '../city.ts';
+
+export type Kind = 'counts' | 'stations' | 'movement' | 'reading' | 'parameters';
+export const KINDS: Kind[] = ['counts', 'stations', 'movement', 'reading', 'parameters'];
+/** The kind of a file from its name: counts.json, stations.json, movement.json, parameters.json, or any of them with a suffix
+ *  (counts.valid.json); a reading has no file of its own, so reading*.json. */
+export const kindOf = (path: string): Kind | null => (path.split('/').pop()!.match(/^(counts|stations|movement|reading|parameters)\b/)?.[1] as Kind) ?? null;
+
+const ROWS = ['commute', 'utility', 'recreation'];
+const CLOSED = /\b(NC|ND)\b|non-?commercial|no-?derivatives|all rights reserved/i;
+
+/** A small checker that keeps the path of what it looks at. */
+class Check {
+  out: string[] = [];
+  bad(at: string, what: string) { this.out.push(`${at}: ${what}`); return false; }
+  obj(at: string, x: unknown): x is Record<string, unknown> { return (!!x && typeof x === 'object' && !Array.isArray(x)) || this.bad(at, 'not an object'); }
+  arr(at: string, x: unknown, n?: number): x is unknown[] { return Array.isArray(x) ? (n === undefined || x.length === n || this.bad(at, `${x.length} items, not ${n}`)) : this.bad(at, 'not a list'); }
+  str(at: string, x: unknown): x is string { return (typeof x === 'string' && x.trim() !== '') || this.bad(at, 'not a word'); }
+  num(at: string, x: unknown, lo = -Infinity, hi = Infinity): x is number { return typeof x === 'number' && Number.isFinite(x) ? (x >= lo && x <= hi) || this.bad(at, `${x} is not ${hi === Infinity ? `${lo} or more` : lo === -Infinity ? `${hi} or less` : `${lo} to ${hi}`}`) : this.bad(at, 'not a number'); }
+  int(at: string, x: unknown, lo = 0, hi = Infinity): x is number { return this.num(at, x, lo, hi) && (Number.isInteger(x) || this.bad(at, `${x} is not a whole number`)); }
+  bool(at: string, x: unknown): x is boolean { return typeof x === 'boolean' || this.bad(at, 'not true or false'); }
+  oneOf(at: string, x: unknown, of: readonly unknown[]) { return of.includes(x) || this.bad(at, `${JSON.stringify(x)} is not one of ${of.join(', ')}`); }
+  licence(at: string, x: unknown) { if (this.str(at, x) && CLOSED.test(x)) this.bad(at, `"${x}" is not open enough for the geowiki: no NC, ND or all rights reserved`); }
+  /** 24 hours of numbers from lo to hi, or null where `nulls` allows */
+  hours(at: string, x: unknown, lo: number, hi: number, nulls: boolean): x is (number | null)[] {
+    if (!this.arr(at, x, 24)) return false;
+    x.forEach((v, i) => { if (v === null) { if (!nulls) this.bad(`${at}[${i}]`, 'null'); } else this.num(`${at}[${i}]`, v, lo, hi); });
+    return true;
+  }
+  sumsToOne(at: string, x: unknown, tol: number) { if (Array.isArray(x) && x.every((v) => typeof v === 'number')) { const s = (x as number[]).reduce((a, b) => a + b, 0); if (Math.abs(s - 1) > tol) this.bad(at, `sums to ${+s.toFixed(4)}, not one`); } }
+  unique(at: string, ids: unknown[]) { const seen = new Set(); for (const id of ids) { if (seen.has(id)) this.bad(at, `${id} twice`); seen.add(id); } }
+  /** an index into a list of n */
+  index(at: string, x: unknown, n: number) { return typeof x === 'number' && Number.isInteger(x) && (x < 0 || x >= n) ? this.bad(at, `${x} points at nothing: the list has ${n}`) : this.int(at, x, 0, n - 1); }
+}
+
+const DAYS = ['weekday', 'saturday', 'sunday'] as const;
+
+export function validateCounts(x: unknown, bounds?: Box): string[] {
+  const c = new Check();
+  if (!c.obj('counts', x)) return c.out;
+  const srcs = c.arr('sources', x.sources) ? (x.sources as unknown[]) : [], sites = c.arr('sites', x.sites) ? (x.sites as unknown[]) : [];
+  srcs.forEach((s, i) => { const at = `sources[${i}]`; if (c.obj(at, s)) { c.str(at + '.id', s.id); c.str(at + '.name', s.name); c.str(at + '.method', s.method); c.licence(at + '.licence', s.licence); } });
+  c.unique('sources', srcs.map((s) => (s as { id?: string })?.id));
+  sites.forEach((s, i) => {
+    const at = `sites[${i}]`; if (!c.obj(at, s)) return;
+    if (c.index(at + '.src', s.src, srcs.length) && c.str(at + '.id', s.id)) { const sid = (srcs[s.src as number] as { id?: string })?.id; if (sid && !(s.id as string).startsWith(sid + ':')) c.bad(at + '.id', `${s.id} does not begin with its source's id, ${sid}:`); }
+    c.oneOf(at + '.mode', s.mode, ['walk', 'ride']); c.str(at + '.name', s.name);
+    if (c.num(at + '.lat', s.lat, -90, 90) && c.num(at + '.lon', s.lon, -180, 180) && bounds) { const { lat, lon } = s as { lat: number; lon: number }; if (lat < bounds.south || lat > bounds.north || lon < bounds.west || lon > bounds.east) c.bad(at, `${lat}, ${lon} is outside the city's bounds`); }
+    if (c.arr(at + '.period', s.period, 2)) { const [a, b] = s.period as unknown[]; if (!/^\d{4}-\d\d$/.test(String(a)) || !/^\d{4}-\d\d$/.test(String(b)) || String(a) > String(b)) c.bad(at + '.period', `${JSON.stringify(s.period)} is not two months YYYY-MM in order`); }
+    const days = c.arr(at + '.days', s.days, 3) ? (s.days as unknown[]) : [];
+    DAYS.forEach((d, k) => {
+      if (!c.hours(`${at}.${d}`, s[d], 0, Infinity, true)) return;
+      const h = s[d] as (number | null)[], n = days[k];
+      if (c.int(`${at}.days[${k}]`, n)) { if (n === 0 && h.some((v) => v !== null)) c.bad(`${at}.${d}`, 'counts where days says no day was counted'); if ((n as number) > 0 && h.every((v) => v === null)) c.bad(`${at}.${d}`, `every hour null though days says ${n} were counted`); }
+    });
+    if (s.dirs !== null && c.arr(at + '.dirs', s.dirs, 2)) { const [a, b] = s.dirs as unknown[]; if (c.str(at + '.dirs[0]', a) && c.str(at + '.dirs[1]', b) && a === b) c.bad(at + '.dirs', 'the same direction twice'); }
+    if (c.hours(at + '.forward', s.forward, 0, 1, true) && s.dirs === null && (s.forward as unknown[]).some((v) => v !== null)) c.bad(at + '.forward', 'shares where dirs says the site does not count by direction');
+  });
+  c.unique('sites', sites.map((s) => (s as { id?: string })?.id));
+  return c.out;
+}
+
+export function validateStations(x: unknown, bounds?: Box): string[] {
+  const c = new Check();
+  if (!c.obj('stations', x)) return c.out;
+  c.str('asof', x.asof);
+  const srcs = c.arr('sources', x.sources) ? (x.sources as unknown[]) : [], st = c.arr('stations', x.stations) ? (x.stations as unknown[]) : [];
+  srcs.forEach((s, i) => { const at = `sources[${i}]`; if (c.obj(at, s)) { c.str(at + '.id', s.id); c.str(at + '.name', s.name); c.licence(at + '.licence', s.licence); c.str(at + '.asof', s.asof); } });
+  const profile = (at: string, p: unknown) => { if (!c.obj(at, p)) return; for (const d of DAYS) c.hours(`${at}.${d}`, p[d], 0, Infinity, true); c.index(at + '.src', p.src, srcs.length); c.oneOf(at + '.basis', p.basis, ['count', 'model', 'spread']); };
+  st.forEach((s, i) => {
+    const at = `stations[${i}]`; if (!c.obj(at, s)) return;
+    c.str(at + '.id', s.id); c.oneOf(at + '.kind', s.kind, ['station', 'stop', 'wharf']); c.str(at + '.name', s.name);
+    if (c.arr(at + '.modes', s.modes)) { if (!(s.modes as unknown[]).length) c.bad(at + '.modes', 'empty'); (s.modes as unknown[]).forEach((m, j) => c.str(`${at}.modes[${j}]`, m)); }
+    if (c.arr(at + '.feeds', s.feeds)) (s.feeds as unknown[]).forEach((f, j) => { const fa = `${at}.feeds[${j}]`; if (c.obj(fa, f)) { c.str(fa + '.adapter', f.adapter); if (c.arr(fa + '.ids', f.ids)) (f.ids as unknown[]).forEach((v, k) => c.str(`${fa}.ids[${k}]`, v)); if (c.arr(fa + '.names', f.names)) (f.names as unknown[]).forEach((v, k) => c.str(`${fa}.names[${k}]`, v)); } });
+    if (c.num(at + '.lat', s.lat, -90, 90) && c.num(at + '.lon', s.lon, -180, 180) && bounds) { const { lat, lon } = s as { lat: number; lon: number }; if (lat < bounds.south || lat > bounds.north || lon < bounds.west || lon > bounds.east) c.bad(at, `${lat}, ${lon} is outside the city's bounds`); }
+    if (c.arr(at + '.nodes', s.nodes)) (s.nodes as unknown[]).forEach((n, j) => c.int(`${at}.nodes[${j}]`, n, 0, KEY_LIMIT - 1));
+    profile(at + '.alight', s.alight); profile(at + '.perService', s.perService); if (s.board !== undefined) profile(at + '.board', s.board);
+  });
+  c.unique('stations', st.map((s) => (s as { id?: string })?.id));
+  if (x.fullness !== undefined && c.obj('fullness', x.fullness)) {
+    const f = x.fullness, n = OCCUPANCY.length;
+    if (JSON.stringify(f.categories) !== JSON.stringify(OCCUPANCY)) c.bad('fullness.categories', `not the feeds' ${n} categories in their order`);
+    if (c.obj('fullness.people', f.people)) for (const [kind, p] of Object.entries(f.people)) {
+      const at = `fullness.people.${kind}`; if (!c.obj(at, p)) continue; c.index(at + '.src', p.src, srcs.length);
+      if (c.arr(at + '.range', p.range, n)) (p.range as unknown[]).forEach((r, j) => { if (r !== null && c.arr(`${at}.range[${j}]`, r, 2)) { const [lo, hi] = r as unknown[]; if (lo !== null) c.int(`${at}.range[${j}][0]`, lo); if (hi !== null) c.int(`${at}.range[${j}][1]`, hi); if (typeof lo === 'number' && typeof hi === 'number' && lo > hi) c.bad(`${at}.range[${j}]`, 'fewest above most'); } });
+    }
+    if (c.arr('fullness.lines', f.lines)) (f.lines as unknown[]).forEach((l, i) => {
+      const at = `fullness.lines[${i}]`; if (!c.obj(at, l)) return; c.str(at + '.line', l.line); c.str(at + '.mode', l.mode); c.int(at + '.reports', l.reports); c.index(at + '.src', l.src, srcs.length);
+      for (const d of DAYS) if (c.arr(`${at}.${d}`, l[d], 24)) (l[d] as unknown[]).forEach((h, k) => { if (h !== null && c.arr(`${at}.${d}[${k}]`, h, n)) { (h as unknown[]).forEach((v, j) => c.num(`${at}.${d}[${k}][${j}]`, v, 0, 1)); c.sumsToOne(`${at}.${d}[${k}]`, h, 0.01); } });
+    });
+  }
+  return c.out;
+}
+
+export function validateMovement(x: unknown): string[] {
+  const c = new Check();
+  if (!c.obj('movement', x)) return c.out;
+  c.str('asof', x.asof);
+  if (c.obj('volume', x.volume) && x.volume.per !== 14) c.bad('volume.per', `${x.volume.per}, not 14: the p tile's volume byte is 2^(v/14) − 1`);
+  const srcs = c.arr('sources', x.sources) ? (x.sources as unknown[]) : [], cls = c.arr('classes', x.classes) ? (x.classes as unknown[]) : [];
+  if (srcs[0] !== null) c.bad('sources[0]', 'not null: source 0 means none');
+  if (srcs.length > 64) c.bad('sources', `${srcs.length} sources; six bits hold 64`);
+  srcs.slice(1).forEach((s, i) => { const at = `sources[${i + 1}]`; if (c.obj(at, s)) { c.str(at + '.id', s.id); c.str(at + '.kind', s.kind); c.str(at + '.name', s.name); if (s.licence !== undefined) c.licence(at + '.licence', s.licence); } });
+  if (cls[0] !== null) c.bad('classes[0]', 'not null: class 0 means none');
+  if (cls.length > 256) c.bad('classes', `${cls.length} classes; a byte holds 256`);
+  cls.slice(1).forEach((k, i) => {
+    const at = `classes[${i + 1}]`; if (!c.obj(at, k)) return;
+    c.str(at + '.key', k.key); c.oneOf(at + '.mode', k.mode, ['walk', 'ride']);
+    for (const d of DAYS) if (c.hours(`${at}.${d}`, k[d], 0, 1, false)) c.sumsToOne(`${at}.${d}`, k[d], 0.005);
+    if (c.obj(at + '.level', k.level)) { c.num(at + '.level.saturday', k.level.saturday, 0); c.num(at + '.level.sunday', k.level.sunday, 0); }
+    c.hours(at + '.tidal', k.tidal, -1, 1, false); c.num(at + '.daylight', k.daylight, 0, 1); c.oneOf(at + '.weather', k.weather, ROWS);
+    if (k.scooter !== undefined) { if (k.mode !== 'ride') c.bad(at + '.scooter', 'a share on scooters belongs to a riding class only'); else c.num(at + '.scooter', k.scooter, 0, 1); }
+  });
+  c.unique('classes', cls.slice(1).map((k) => (k as { key?: string })?.key));
+  if (c.obj('fit', x.fit)) for (const m of ['walk', 'ride']) {
+    const f = x.fit[m], at = `fit.${m}`; if (!c.obj(at, f) || !Object.keys(f).length) continue;
+    if (c.int(at + '.sites', f.sites) && c.int(at + '.withinThree', f.withinThree, 0, f.sites as number)) c.int(at + '.withinTwo', f.withinTwo, 0, f.withinThree as number);
+    if (c.arr(at + '.bands', f.bands)) (f.bands as unknown[]).forEach((b, i) => { const ba = `${at}.bands[${i}]`; if (c.obj(ba, b) && c.num(ba + '.under', b.under, 0) && c.int(ba + '.sites', b.sites)) c.int(ba + '.withinTwo', b.withinTwo, 0, b.sites as number); });
+    c.str(at + '.how', f.how);
+  }
+  return c.out;
+}
+
+const bytes = (s: string) => { try { return Uint8Array.from(atob(s), (ch) => ch.charCodeAt(0)); } catch { return null; } };
+
+export function validateReading(x: unknown): string[] {
+  const c = new Check();
+  if (!c.obj('movement', x)) return c.out;
+  c.num('t', x.t, 0); c.oneOf('day', x.day, ['weekday', 'saturday', 'sunday', 'holiday']); c.bool('school', x.school);
+  if (c.arr('sun', x.sun, 2) && c.num('sun[0]', (x.sun as unknown[])[0], 0, 24) && c.num('sun[1]', (x.sun as unknown[])[1], 0, 24) && (x.sun as number[])[0] >= (x.sun as number[])[1]) c.bad('sun', 'sunrise after sunset');
+  for (const m of ['walk', 'ride']) if (c.obj(m, x[m])) for (const [k, v] of Object.entries(x[m] as object)) { if (k === 'why') c.str(`${m}.why`, v); else if (c.oneOf(`${m}.${k}`, k, ROWS)) c.num(`${m}.${k}`, v, 0); }
+  if (c.obj('field', x.field)) for (const [m, f] of Object.entries(x.field)) {
+    const at = `field.${m}`; if (!c.oneOf(at, m, ['walk', 'ride']) || !c.obj(at, f)) continue;
+    c.num(at + '.x0', f.x0); c.num(at + '.z0', f.z0); c.num(at + '.cell', f.cell, 1);
+    if (c.int(at + '.w', f.w, 1) && c.int(at + '.h', f.h, 1)) for (const k of ['ratio', 'trust', 'from']) {
+      const b = typeof f[k] === 'string' ? bytes(f[k] as string) : null;
+      if (!b) c.bad(`${at}.${k}`, 'not base64'); else if (b.length !== (f.w as number) * (f.h as number)) c.bad(`${at}.${k}`, `${b.length} bytes for ${f.w} × ${f.h} cells`); else if (k === 'from' && b.some((v) => v > 2)) c.bad(`${at}.from`, 'a byte other than 0 nothing, 1 counters, 2 vehicles');
+    }
+  }
+  if (c.arr('pulses', x.pulses)) (x.pulses as unknown[]).forEach((p, i) => { const at = `pulses[${i}]`; if (!c.obj(at, p)) return; c.str(at + '.station', p.station); c.num(at + '.t', p.t, 0); c.num(at + '.n', p.n, 0); if (p.full !== undefined) c.num(at + '.full', p.full, 0); c.str(at + '.why', p.why); });
+  return c.out;
+}
+
+/** Every problem with a file of the given kind; `bounds` (the city's, shared/cities/<id>.json) also places sites and stations. */
+export function validate(kind: Kind, x: unknown, bounds?: Box): string[] {
+  switch (kind) {
+    case 'counts': return validateCounts(x, bounds);
+    case 'stations': return validateStations(x, bounds);
+    case 'movement': return validateMovement(x);
+    case 'reading': return validateReading(x);
+    case 'parameters': return checkParameters(x);
+  }
+}

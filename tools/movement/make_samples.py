@@ -1,0 +1,88 @@
+"""Writes the small valid and invalid samples of each file in the contract into tests/fixtures/movement/samples, which
+tests/movement.test.ts checks shared/movement/validate.ts against. Every value is invented for shape, not data.
+    python tools/movement/make_samples.py tests/fixtures/movement/samples"""
+import json, sys, base64
+out = sys.argv[1]
+def w(name, x):
+    with open(f'{out}/{name}', 'w') as f: f.write(json.dumps(x, indent=1) + '\n')
+N = [None] * 24
+peak = [None]*7 + [310, 420, 280] + [None]*6 + [260, 390, 300] + [None]*5
+hours = [3, 1, 1, 0, 1, 4, 20, 90, 210, 140, 110, 130, 160, 150, 120, 130, 190, 240, 150, 90, 60, 40, 20, 8]
+fwd = [0.5]*7 + [0.7, 0.72, 0.66] + [0.5]*6 + [0.35, 0.3, 0.38] + [0.5]*5
+w('counts.valid.json', {
+  'sources': [
+    {'id': 'com-pedestrian-hourly', 'name': 'City of Melbourne', 'method': 'automatic', 'licence': 'CC BY 4.0'},
+    {'id': 'example-survey', 'name': 'An example survey', 'method': 'manual', 'licence': 'CC BY 4.0'}],
+  'sites': [
+    {'id': 'com-pedestrian-hourly:4', 'src': 0, 'mode': 'walk', 'name': 'An example counter', 'lat': -37.81, 'lon': 144.96,
+     'period': ['2025-12', '2026-11'], 'weekday': hours, 'saturday': hours, 'sunday': hours, 'days': [250, 52, 52],
+     'dirs': None, 'forward': N},
+    {'id': 'example-survey:7', 'src': 1, 'mode': 'ride', 'name': 'An example survey site', 'lat': -37.80, 'lon': 144.97,
+     'period': ['2026-03', '2026-03'], 'weekday': peak, 'saturday': N, 'sunday': N, 'days': [1, 0, 0],
+     'dirs': ['north', 'south'], 'forward': [None if v is None else f for v, f in zip(peak, fwd)]}]})
+bad_hours = list(hours); bad_hours[3] = -1
+w('counts.invalid.json', {
+  'sources': [{'id': 'com-pedestrian-hourly', 'name': 'City of Melbourne', 'method': 'automatic', 'licence': 'CC BY-NC 4.0'}],
+  'sites': [
+    {'id': 'pedestrian:4', 'src': 0, 'mode': 'run', 'name': 'An example counter', 'lat': -33.87, 'lon': 151.21,
+     'period': ['2026-11', '2025-12'], 'weekday': bad_hours, 'saturday': hours[:23], 'sunday': hours, 'days': [250, 0, 52],
+     'dirs': None, 'forward': fwd},
+    {'id': 'pedestrian:4', 'src': 3, 'mode': 'walk', 'name': 'Its twin', 'lat': -37.81, 'lon': 144.96,
+     'period': ['2025-12', '2026-11'], 'weekday': N, 'saturday': N, 'sunday': N, 'days': [10, 0, 0], 'dirs': ['east', 'east'], 'forward': N}]})
+
+prof = lambda src, basis, h: {'weekday': h, 'saturday': h, 'sunday': N, 'src': src, 'basis': basis}
+cats = ['EMPTY', 'MANY_SEATS_AVAILABLE', 'FEW_SEATS_AVAILABLE', 'STANDING_ROOM_ONLY', 'CRUSHED_STANDING_ROOM_ONLY', 'FULL', 'NOT_ACCEPTING_PASSENGERS']
+share = [0.1, 0.5, 0.3, 0.1, 0, 0, 0]
+w('stations.valid.json', {
+  'asof': '2026-12',
+  'sources': [{'id': 'example-entries', 'name': 'An example of station counts', 'licence': 'CC BY 4.0', 'asof': '2025'}],
+  'stations': [{'id': '2000', 'kind': 'station', 'name': 'An example station', 'modes': ['suburban', 'metro'],
+                'feeds': [{'adapter': 'tfnsw-trains', 'ids': ['2000', '200060'], 'names': ['Example Station']}],
+                'lat': -33.88, 'lon': 151.21, 'nodes': [12, 2147483647],
+                'alight': prof(0, 'count', hours), 'perService': prof(0, 'spread', [v / 10 for v in hours])}],
+  'fullness': {'categories': cats,
+               'people': {'suburban': {'range': [[0, 0], [1, 400], [400, 700], [700, 900], [900, 1200], None, None], 'src': 0}},
+               'lines': [{'line': 'T1', 'mode': 'suburban', 'weekday': [share] * 24, 'saturday': [None] * 24, 'sunday': [None] * 24,
+                          'reports': 1200, 'src': 0}]}})
+w('stations.invalid.json', {
+  'asof': '2026-12',
+  'sources': [{'id': 'example-entries', 'name': 'An example of station counts', 'licence': 'CC BY 4.0', 'asof': '2025'}],
+  'stations': [{'id': '2000', 'kind': 'platform', 'name': 'An example station', 'modes': [],
+                'feeds': [{'adapter': 'tfnsw-trains', 'ids': ['2000'], 'names': ['Example Station']}],
+                'lat': -33.88, 'lon': 151.21, 'nodes': [4294967295],
+                'alight': {**prof(0, 'guess', hours)}, 'perService': prof(2, 'spread', hours)}],
+  'fullness': {'categories': cats[:6],
+               'people': {'suburban': {'range': [[400, 1], None, None, None, None, None, None], 'src': 0}},
+               'lines': [{'line': 'T1', 'mode': 'suburban', 'weekday': [[0.5, 0.6, 0, 0, 0, 0, 0]] + [share] * 23, 'saturday': [None] * 24,
+                          'sunday': [None] * 24, 'reports': 1200, 'src': 0}]}})
+
+day = [v / sum(hours) for v in hours]
+day[-1] += 1 - sum(day)
+tidal = [0]*6 + [1, 1, 1, 0.5] + [0]*6 + [-0.5, -1, -1, -0.5] + [0]*4
+cls = {'key': 'walk-centre-weekday', 'mode': 'walk', 'weekday': day, 'saturday': day, 'sunday': day,
+       'level': {'saturday': 0.8, 'sunday': 0.6}, 'tidal': tidal, 'daylight': 0.0, 'weather': 'utility'}
+w('movement.valid.json', {
+  'asof': '2026-12', 'volume': {'per': 14},
+  'sources': [None, {'id': 'model', 'kind': 'model', 'name': 'The model'},
+              {'id': 'com-pedestrian-hourly', 'kind': 'count', 'name': 'City of Melbourne', 'asof': '2026', 'licence': 'CC BY 4.0'}],
+  'classes': [None, cls, {**cls, 'key': 'ride-centre-weekday', 'mode': 'ride', 'weather': 'commute', 'scooter': 0.12}],
+  'fit': {'walk': {'sites': 40, 'withinTwo': 31, 'withinThree': 37, 'bands': [{'under': 100, 'sites': 12, 'withinTwo': 7}], 'how': 'held out one site in five'},
+          'ride': {}}})
+w('movement.invalid.json', {
+  'asof': '2026-12', 'volume': {'per': 10},
+  'sources': [{'id': 'model', 'kind': 'model', 'name': 'The model'}],
+  'classes': [None, {**cls, 'weekday': [v * 2 for v in day], 'tidal': [2] + tidal[1:], 'daylight': 1.5, 'weather': 'shopping', 'scooter': 0.3},
+              {**cls, 'mode': 'run'}, {**cls, 'key': 'ride-centre-weekday', 'mode': 'ride', 'scooter': 1.5}],
+  'fit': {'walk': {'sites': 40, 'withinTwo': 38, 'withinThree': 37, 'bands': [], 'how': 'held out one site in five'}, 'ride': {}}})
+
+b = lambda n, v=0: base64.b64encode(bytes([v] * n)).decode()
+w('reading.valid.json', {
+  't': 1796000000000, 'day': 'weekday', 'school': True, 'sun': [6.1, 19.9],
+  'walk': {'commute': 0.95, 'utility': 0.8, 'recreation': 0.55, 'why': 'rain, 3 mm an hour'}, 'ride': {},
+  'field': {'walk': {'x0': -2000, 'z0': -1500, 'cell': 250, 'w': 4, 'h': 3, 'ratio': b(12, 128), 'trust': b(12, 40), 'from': b(12, 1)}},
+  'pulses': [{'station': '2000', 't': 1796000000000, 'n': 420, 'full': 1.3, 'why': 'an example train, fuller than usual'}]})
+w('reading.invalid.json', {
+  't': 1796000000000, 'day': 'tuesday', 'school': 'yes', 'sun': [19.9, 6.1],
+  'walk': {'commute': -1, 'shopping': 0.8}, 'ride': {},
+  'field': {'walk': {'x0': -2000, 'z0': -1500, 'cell': 250, 'w': 4, 'h': 3, 'ratio': b(11, 128), 'trust': 'not base64!', 'from': b(12, 3)}},
+  'pulses': [{'station': '2000', 't': 1796000000000, 'n': 420}]})

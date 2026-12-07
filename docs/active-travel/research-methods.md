@@ -2,7 +2,7 @@
 
 Research notes for the plan to model people walking, running and riding across each city's whole map. Read on 7 December 2026.
 The Sydney and Melbourne sources are in `research-sydney.md` and `research-melbourne.md`; this file covers method, and data that
-serves both cities. Its records are in `national.records.json`.
+serves both cities. Its records were in `national.records.json`; workstream A put them in both `registry/sydney/` and `registry/melbourne/` on 7 December 2026 (`handoff-groundwork.md`).
 
 ## How to read the citations
 
