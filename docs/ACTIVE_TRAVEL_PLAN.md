@@ -992,6 +992,22 @@ Sources note. What has been done toward it, in order:
   lines. The live server has never run these adapters, so it has no old words to show.
 - Found by the page's review and older than this plan: both cities keep their layer choices under one name in the
   browser's storage, so a toggle in one city rewrites the other's saved choices. Told to Viveka; not touched.
+- **The server's review stopped the deploy.** On production's memory the count lines' cold start kills Melbourne's
+  server. The image runs node with a heap of 640 MB in a container of 1 GB (`Dockerfile`, `compose.yaml`); the
+  adapter, starting without kept standings as production would, parses two months of the archive into arrays of
+  rows, about 8 KB a row, and dies on the second: December's 22,290 rows take 188 MB and November's 119,922 run out
+  of heap. The orchestrating session ran it and saw it die (the reviewer's script on the archive's local copies,
+  `NODE_OPTIONS=--max-old-space-size=640`). Nothing was kept, so the restarted server would have been cold again:
+  a loop. Every check of Q's until then had run on this Mac with node's default heap, the orchestrating session's
+  as-deployed look among them, which is why none saw it. The review's other findings, in brief: an hour is judged
+  at first sight and a row that lands a poll later cannot better it; a table that is merely late now costs three
+  hours of real counts on the pedestrian adapter that is live today; a silent count line with no usual is published
+  as observed zeros for up to eight days; the words of a standing outlast their truth while it steps up; Casey's
+  feed of two channels can step up in only a few hours of the day; and a cold start is kept only if the whole poll
+  succeeds. What it found sound: Sydney loads the same 52 adapters and nothing new runs there; no count is ever put
+  on an estimated entity; the city's clock is right across both changes of the clock; the store does not grow. All
+  of it went back to Q's session on 8 December, to be mended a finding to a commit. **Nothing is deployed, and the
+  first deploy waits for those commits to be checked here under production's limits.**
 
 ### After wave 1
 
@@ -1147,6 +1163,11 @@ groundwork alone is not one.
   `tools/bake/compare_city.py`.
 - A second running server asks the same providers the first one does. Use a spare port (8810 and up), keep runs short,
   stop it.
+- **Production is smaller than this Mac.** The server runs on node 22 with `NODE_OPTIONS=--max-old-space-size=640`
+  in a container of 1 GB, and a watchdog kills it if it blocks for 60 s (`Dockerfile`, `compose.yaml`). Anything
+  the server will run that reads a large file, replays an archive or builds a table is run under that heap limit
+  on real inputs before it is handed over, with the peak heap and the longest stretch that blocks reported. The
+  first deploy of this plan was stopped by a cold start that no one had run so (8 December 2026).
 - The pinned cities (Sydney `acfe1dcf21`, Melbourne `b83ba1c6b2`) and the bake caches they were made from are in the
   worktree `/Users/viveka/living-sydney/.claude/worktrees/precise-intersections-87ccf1`, under `web/public/<id>/city`
   and `.geo/`; the packed cities are in `/Users/viveka/living-sydney/release/`. Read them or clone them (`cp -cR`,
