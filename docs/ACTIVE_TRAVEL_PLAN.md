@@ -484,6 +484,25 @@ part of the contract.
   `why` names the fixture and says that the size comes from the ground's capacity.
 - *The people's moment* is the clock's, not the light preview's.
 
+**Amendments from wave 2** (8 December 2026), decided by the orchestrating session on M's hand-over and its review.
+Each stands as part of the contract once N's third bake carries it.
+
+- *Riders who walk across.* Bit 7 of a link's byte 1, which the contract left as 0, says "riders walk their bicycles
+  here". The bake sets it, with the riding bit, on the walk-only links of any walk of up to 30 m between riding
+  links (M's rule, `model.pushAcross`), so the riding network no longer stops at an untagged crossing or connecting
+  footway: the Harbour Bridge's cycleway reaches Upper Fort Street. A reader that ignores the bit sees a link riders
+  may use; the model costs it at walking pace and writes riders' weeks on it; the drawing may slow them there.
+- *One footway where the ground has one.* Where a footpath the bake inferred doubles a footway mapped as its own
+  way, the bake leaves one, so a route's people are not all laid on one of two lines a few metres apart.
+- *A station's nodes are marked.* Every node `city/stations.json` lists carries its entry's kind in byte 6, and a
+  pulse may start at any marked node an entry lists, a stop's and a wharf's as well as a station's.
+- *A join takes the nearest.* `attach_ends` joins an end to the nearest line within 0.3 m, and of two as near the
+  smaller key, so a change in one place cannot turn a join in another.
+- *`fit` is banded by the model's volume*, which is what the page knows of a link, in people an average weekday
+  for both modes; and it carries, beside the model's record, the record of a flat guess (the other sites' median
+  count) and the rank correlation, so that what a visitor unfolds can be stated truthfully.
+- *A count corrects, and a link is called observed, only where the fit would have taken that count.*
+
 **The site's words** (Viveka's verdict on the sheets' panels, 8 December 2026; applied in `4c86fa5`, merged here at
 `48f92a0`). They bind every string a visitor reads: a panel's lines, a note or a status the server writes, a pulse's
 `why`, a sentence in the feed, a source's name where a panel shows it, and the registry fields the Sources panel
@@ -998,6 +1017,32 @@ as well, a subagent given the code and the rules and not this session's opinion.
   sentences reach the City activity feed, which is a change to what a visitor reads, so L makes a page of every
   sentence it can say, with real examples, for her before any deploy. L's last check still waits for the morning's
   recording.
+- **M is not merged.** The model ran on both of N's bakes in both cities; `validate.ts` passes its files; its
+  writes change only `w`, `r` and `meta.json`'s `v` and `movement` (its own proof, and the reviewer's parse of all
+  8,133 tiles). Its ten busiest links are places a resident would name, and the Harbour Bridge comes within ×1.09
+  (cycleway) and ×1.48 (walkway). **Its level is weak and it says so:** of the sites left out of the fit, within a
+  factor of two are 51% of Sydney's walking, 29% of Melbourne's, 44% and 37% of riding; both centres are
+  under-stated, Melbourne's to a third. The review added what the hand-over did not have: a flat guess (the other
+  sites' median count) does as well or better on level in three of the four (63 of 187 against the model's 55 for
+  Melbourne walking, 60 of 110 against 48 for Sydney riding, 30 of 63 against 23 for Melbourne riding; only Sydney
+  walking beats it, 63 against 48), while the model does rank the sites (Spearman 0.64 to 0.72; Melbourne riding
+  0.39). The correction toward counts lifts Melbourne walking, each site's own count withheld, from 61 to 102 of
+  209 within two. Faults the review found, each run or read again here, all back with M: `fit` is banded by the
+  count while the page looks a link up by the model's volume, so the page would quote the wrong record; the
+  correction takes counts the fit refuses (25 partial cross-sections marked observed, a Casey counter at half a
+  person a day emptying its link); where two counts meet, the order of the file decides; a junction's count is set
+  against every link within 30 m, which measures how the bake cut the junction; a site where the model lays
+  nothing keeps volume 0 whatever was counted (Southern Cross Bridge, 17,033 a day); the write is not atomic and a
+  failed proof exits 0. **M's three decisions, made here:** (a) the survey's kilometres stay held over the whole
+  city, because the reviewer ran all three and it is not the cause (Melbourne walking 55 of 187 whole, 59 on the
+  suburbs alone, 60 not held); the fit scales the walks from rail to 0.22 and from tram to 0.32 either way, so the
+  fault to look for is in the loads, and M looks before anything is tuned; (b) the gaps riders walk across go into
+  the bake, flagged (the contract's amendments from wave 2); (c) footways mapped twice are merged in the bake, N
+  measuring first. M runs again on N's third bake.
+- **N's third round** is under way: the nearest join, the stations' marks, Union Station's stray node, the gaps
+  riders walk across, and a measure of the doubled footways; it bakes on this session's word. **For R, when N's
+  round is merged:** a pulse at any marked node an entry lists; riders at walking pace on a flagged link; then the
+  sheets drawn again on the model's weeks, which is what goes to Viveka.
 - **Q's second round is not merged** (see "Toward the first deploy").
 
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
