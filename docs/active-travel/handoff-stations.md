@@ -14,7 +14,8 @@ Melbourne) are in its own `.geo/dl/movement/`, and the bake caches were only rea
 | 6aaad70 | the light rail stops the location list lacks, placed from OpenStreetMap |
 | 3a65c24 | the registry: what is now read, and what each source turned out to be |
 | 4f303ef | the Sydney reduction made the same on every run (see "What was verified") |
-| this note | |
+| f4d3e05 | this note |
+| b9627c3 | the large grounds and the stations and stops that serve them, asked for after the note was first written |
 
 Run it again with `/Users/viveka/living-sydney/.geo/venv/bin/python -I tools/movement/stops.py <sydney|melbourne> all`,
 or one step at a time with `fetch`, `reduce` and `write`. `fetch` downloads each file once and skips those already
@@ -28,15 +29,17 @@ Sydney, the bus timetable (`.geo/sydney/misc/gtfs.zip`); in this worktree both a
   User-Agent (`open-data-client/1.0`). A broken download resumes with a Range header. Requests to the Opal bucket also
   carry the Referer header its pages ask for. Every file it reads is downloaded data, so it runs
   under `python -I`. Its intermediate results are in `.geo/<city>/movement/stops-work/`, which is not committed.
-- **`shared/movement/sydney/stations.json`** (1.45 MB, about 194 KB gzipped). It holds 364 entries:
+- **`shared/movement/sydney/stations.json`** (1.46 MB, about 194 KB gzipped). It holds 364 entries:
   - 200 stations: 107 suburban, 45 intercity and suburban, 25 metro, 17 intercity, 5 on all three, 1 metro and suburban;
   - 58 light rail stops;
   - 37 wharves;
-  - 69 bus stop groups, the busiest: those where 1,500 or more people get off on a weekday.
+  - 69 bus stop groups, the busiest: those where 1,500 or more people get off on a weekday;
+  - beside them, 22 large grounds (see "The large grounds and venues").
 - **`shared/movement/melbourne/stations.json`** (2.00 MB, about 250 KB gzipped). It holds 1,328 entries:
   - 216 stations: 195 suburban, 14 intercity and suburban, 7 intercity;
   - all 962 tram stop groups;
-  - the 150 busiest of 11,722 bus stop groups. The cut falls at 112 people off on a weekday.
+  - the 150 busiest of 11,722 bus stop groups. The cut falls at 112 people off on a weekday;
+  - beside them, 16 large grounds.
 - **The trip-end arrays** for every stop, not only those in `stations.json`. They are in `.geo/<city>/movement/stops.npz`,
   which is not committed:
   - Sydney: 25,859 rows (200 stations, 25,606 stops, 53 wharves), 4.6 MB;
@@ -55,7 +58,7 @@ Sydney, the bus timetable (`.geo/sydney/misc/gtfs.zip`); in this worktree both a
   - Melbourne: each of 23 lines' mean load arriving at each station, for the day Victoria's feeds report fullness.
 - **The quarter-hours** of Melbourne's train counts, by station and kind of day, in
   `.geo/melbourne/movement/stops-work/counts.npz`. `stations.json` holds hours only.
-- **`tests/stations.test.ts`**, eight tests that run in both cities.
+- **`tests/stations.test.ts`**, nine tests that run in both cities.
 - **The registry**:
   - Nine records were moved to `baked`, each with its adapter work rewritten to say what is read and what was found:
     - Sydney: `tfnsw-station-entries-exits`, `tfnsw-opal-tap-on-off-samples`, `tfnsw-opal-tap-data`,
@@ -65,12 +68,15 @@ Sydney, the bus timetable (`.geo/sydney/misc/gtfs.zip`); in this worktree both a
   - Sydney's `tfnsw-station-typical-day` stays `verified`; it is used as a check only.
   - Sydney's `tfnsw-gtfsr-occupancy` stays `restricted`; its limitations now give the categories' meanings.
   - Melbourne's `ptv-gtfs-schedule` gains a line on what this script reads from it.
+  - A new record in each city's `culture.json`, `wikidata-venue-capacity` (`baked`), says what is read from Wikidata for
+    the grounds.
   - The generated `_status.json` reports were left alone.
 
 ## The contract, and where this work steps beside it
 
 Both files validate against `shared/movement/shapes.ts` (`npx tsx tools/movement/validate.ts <file>`). The contract was
-not changed. Four fields sit beside it; the validator ignores them, and the test file types them:
+not changed. Five fields on a station, and one list beside the stations, sit outside it; the validator ignores them, and
+the test file types them:
 
 - `entrances`: each station's entrances as places (`lat`, `lon`, `src`, `name`). There are three sources:
   - Transport for NSW's entrance list (688 entrances at 195 of Sydney's 200 stations);
@@ -87,6 +93,9 @@ not changed. Four fields sit beside it; the validator ignores them, and the test
 - `shape` (Sydney only): for each profile and kind of day, where its hours came from. The value is `model` (the
   assignment week), `sample` (the station's own Opal week) or `nearest` (borrowed from the nearest station that has
   hours).
+- `venues`, on a station or stop that serves a large ground: `[{id, m}]`, nearest first. `id` is the ground's Wikidata id
+  and `m` the metres to its mapped outline. The grounds themselves are in the file's top-level `venues` (see "The large
+  grounds and venues").
 
 The contract puts the trip ends in `tools/movement/ends.py`, but that file is G's, and wave-1 workstreams do not edit each
 other's files. The stops' arrays are therefore written by `stops.py`, to `.geo/<city>/movement/stops.npz`, with a
@@ -196,8 +205,8 @@ arrays need not change.
   - Sydney: everything is `spread`, since it is the provider's counts spread by us;
   - Melbourne stations: `model`, since it is the department's model;
   - Melbourne trams and buses: `spread`.
-- **Tests.** `npm run typecheck` passes. `npm test` passes (16 files, 247 tests, 53 skipped). `CITY=melbourne npm test`
-  passes (14 files and 2 skipped, 258 tests, 42 skipped). These were run on the last commit's files.
+- **Tests.** `npm run typecheck` passes. `npm test` passes (16 files, 248 tests, 53 skipped). `CITY=melbourne npm test`
+  passes (14 files and 2 skipped, 259 tests, 42 skipped). These were run on b9627c3's files.
 
 ## What was not verified
 
@@ -217,6 +226,8 @@ arrays need not change.
   Cross) have none, nor do Chester Hill, Erskineville and Leppington. None was checked on the ground.
 - **Melbourne's tram and bus stops** have no stop-level source to check against (see the next section).
 - **Pulses.** Nothing here has been tried on recorded vehicle arrivals; that is L's test.
+- **The grounds' capacities and reaches** were not checked against the venues' own figures or the event-day travel
+  advice. The reaches are mine.
 - **The feeds' categories over a week.** The plan's week of the keyed server's occupancy snapshots is the orchestrating
   session's to record, and was not attempted here.
 
@@ -372,8 +383,86 @@ decide.
     usual" for these can come only from the server's own running mean of the live categories, once it has four weeks.
   - **Melbourne:** there is no fullness at all, because the feeds report none. Each train's usual load at each station
     is kept in `fullness-kept.json` for the day they do.
+- *Grounds.* `venues` on a station names the large grounds it serves, with the distance (see "The large grounds and
+  venues"). A capacity is Wikidata's or null, and a crowd made from it is a simulation from capacity.
 - *Labels.* Every station's and stop's figures are estimates. None may be shown or spoken of as a count of people on a
   street.
+
+## The large grounds and venues
+
+Added after the first version of this note, at the orchestrating session's request, for the present hour's crowds at the
+grounds. Viveka's words on decision 6: "Crowd simulation from capacity is fine, just say that's what it is."
+
+**Which grounds.** No venue list for Sydney or Melbourne exists in `server/src/adapters/culture/`: `_venues.ts` is Boston's,
+and the registry's `venues-sydney` has not been built. The list is therefore made by rule:
+
+- every area OpenStreetMap maps in the box as a stadium, a racecourse or an exhibition or convention centre and links to
+  a Wikidata item;
+- plus the grounds it does not link, found by their English Wikipedia titles (`VENUE_TITLES` in `stops.py`). Sydney has
+  ten, among them the SCG, Randwick Racecourse and Sydney Showground. Melbourne has five: Melbourne Park, Moonee Valley,
+  Caulfield, Albert Park Circuit and the Sidney Myer Music Bowl;
+- less any that Wikidata states holds fewer than 10,000.
+
+| City | Grounds | With a stated capacity | Stations and stops that serve one |
+|---|---|---|---|
+| Sydney | 22 | 16 | 64 |
+| Melbourne | 16 | 7 | 113 |
+
+**Capacities.** Each capacity is Wikidata's maximum capacity (P1083), CC0, read on 7 December 2026. The rule is the
+preferred value, else the only one, else the latest dated; where several values leave nothing to choose by, it is null.
+Where Wikidata states none, the capacity is null, never a figure from anywhere else. Some examples:
+
+- the MCG, 100,024;
+- Accor Stadium, 83,500;
+- Marvel Stadium, 56,771 (its preferred value, of two);
+- the SCG, 43,649;
+- AAMI Park, 30,050;
+- CommBank Stadium, 30,000;
+- Rod Laver Arena, 14,820.
+
+**Null capacities.** Allianz Stadium, every racecourse (Randwick, Rosehill, Flemington, Caulfield and the rest), Melbourne
+Park as a whole, Albert Park Circuit, ICC Sydney, the Melbourne Convention and Exhibition Centre and Princes Park carry
+null. Coburg City Oval comes in by the rule with null, though it is small.
+
+**Places.** A ground's outline and name are OpenStreetMap's, so the names are the current ones ("Marvel Stadium").
+Wikidata's name is kept beside it as `wikidataName` where it differs ("Docklands Stadium"). Belmore Sports Ground and
+Albert Park Circuit have no linked outline and are a point from Wikidata, so their distances are to that point.
+
+**What it leaves out.**
+
+- Sydney Showground has neither a point nor a linked outline, and is left out.
+- Brookvale Oval (named "Lottoland" in OpenStreetMap) and Leichhardt Oval are served only by buses, and none of their
+  stops is among the bus groups in `stations.json`. They are listed with no stations.
+
+**Which stations serve a ground.** A station or wharf serves a ground within 1,500 m of its outline, a light rail or tram
+stop within 500 m, and a bus group within 300 m. The distance is measured from the station's place or its nearest
+entrance. These reaches are mine, not a provider's: the event-day routes Transport for NSW and PTV publish were not read.
+`m` is given so that L can take a shorter reach. Some examples:
+
+| Ground | Serving stations and stops |
+|---|---|
+| Accor Stadium | Olympic Park station, 311 m |
+| SCG | Moore Park light rail stop, 205 m |
+| Allianz Stadium | Moore Park light rail stop, 465 m |
+| MCG | Jolimont station, 202 m; Richmond station, 577 m; tram stops 7B and 7C, 104 m and 194 m |
+| Marvel Stadium | Southern Cross station, 178 m; stop D3, 47 m |
+
+Flinders Street reaches the MCG at 1,180 m. Central is beyond the SCG's reach, at about 2 km, though crowds do walk from
+it.
+
+**Top-level `venues`.** Each entry has these fields:
+
+- `id`;
+- `name`;
+- `wikidataName`, where it differs;
+- `kind`: stadium, racecourse, exhibition centre or ground;
+- `lat` and `lon`;
+- `capacity`;
+- `capacitySrc`, which indexes `sources` to the Wikidata source, or is null;
+- `osm`, the outline's OpenStreetMap id;
+- `src`, which indexes OpenStreetMap's source, or Wikidata's where the place is Wikidata's point.
+
+A crowd built from these capacities is a simulation from capacity, and must say so.
 
 ## The feed sentence the data supports
 
