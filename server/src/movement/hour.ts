@@ -18,7 +18,7 @@ import type { Db } from '../core/db.ts';
 import { BAKED, ROOT } from '../core/paths.ts';
 import type { Store } from '../core/store.ts';
 import { ArrivalWatch, VEHICLES, fixOf, type Arrival } from './arrivals.ts';
-import { conditionsNow, RainMemory, type Normal, type WeatherNow } from './conditions.ts';
+import { conditionsNow, DRY, mm, RainMemory, type Normal, type WeatherNow } from './conditions.ts';
 import { darkShares, today, type HolidaysFile, type SchoolDaysFile, type Today } from './day.ts';
 import { ageTrust, buildField, COUNTER_REACH, counterRatio, densest, VEHICLE_REACH, vehicleAgeTrust, type Point } from './field.ts';
 import { FullnessBook, type Against } from './fullness.ts';
@@ -53,7 +53,7 @@ export function loadTables(dir = join(ROOT, 'shared/movement', CITY.id), baked =
   };
 }
 
-interface Held { pulse: Pulse; at: number }
+interface Held { pulse: Pulse; at: number; /** a ground's pulse: the fixture it is for */ fixture?: string }
 interface VehiclePoint { x: number; z: number; ratio: number; t: number; line: string; kind: string; against: Against; category: string; station: string }
 
 export class PresentHour {
@@ -88,8 +88,8 @@ export class PresentHour {
     const ents = [...this.store.entities.values()];
     const arrivals = this.watch.observe(now, ents.filter((e) => VEHICLES.has(e.kind)).map(fixOf));
     for (const a of arrivals) this.arrive(a, T.kind, hour, now);
-    for (const p of groundPulses(this.tables.stations, this.store.events.values(), now, this.place.timeZone, (lat, lon) => [toX(lon), toZ(lat)]))
-      if (!this.pulses.some((h) => h.pulse.station === p.station && h.pulse.why === p.why)) this.pulses.push({ pulse: p, at: p.t * 1000 });
+    for (const g of groundPulses(this.tables.stations, this.store.events.values(), now, this.place.timeZone, (lat, lon) => [toX(lon), toZ(lat)]))
+      if (!this.pulses.some((h) => h.pulse.station === g.pulse.station && h.fixture === g.fixture)) this.pulses.push({ pulse: g.pulse, at: g.pulse.t * 1000, fixture: g.fixture });
     this.pulses = this.pulses.filter((h) => now - h.at <= KEEP && h.at - now <= 60 * 60e3);
     this.vehicles = this.vehicles.filter((v) => now - v.t <= VEHICLE_KEEP);
     // the newest few at each station, oldest first: the page draws the last pulse it reads on each of a station's streams
@@ -98,7 +98,7 @@ export class PresentHour {
     const pulses = [...each.values()].flatMap((l) => l.sort((a, b) => a.at - b.at).slice(-PER_STATION)).sort((a, b) => a.at - b.at).slice(-MOST).map((h) => h.pulse);
 
     // the field: counters (quality.ts forField) and vehicles' fullness
-    const { counters, down } = forField(ents), field: Partial<Record<Mode, Field>> = {}, from: Record<Mode, string[]> = { walk: [], ride: [] };
+    const { counters, down } = forField(ents), field: Partial<Record<Mode, Field>> = {}, from: Record<Mode, string[]> = { walk: [], ride: [] }, aside: Partial<Record<Mode, string>> = {};
     for (const mode of ['walk', 'ride'] as const) {
       const pts: Point[] = [];
       let n = 0;
@@ -107,19 +107,19 @@ export class PresentHour {
         const e = this.store.entities.get(c.id), trust = c.trust * ageTrust(now - (e?.t ?? now)); if (trust <= 0.01) continue;
         pts.push({ x: toX(c.lon), z: toZ(c.lat), ratio: counterRatio(c.count, c.usual), trust, reach: COUNTER_REACH[mode], from: 1 }); n++;
       }
-      if (n) from[mode].push(`${n} live counter${n > 1 ? 's' : ''}`);
+      if (n) from[mode].push(`${n} counter${n > 1 ? 's' : ''}`);
       if (mode === 'walk' && this.vehicles.length) {
         for (const v of this.vehicles) pts.push({ x: v.x, z: v.z, ratio: v.ratio, trust: ARRIVAL_TRUST * vehicleAgeTrust(now - v.t), reach: VEHICLE_REACH, from: 2 });
-        const kinds = [...new Set(this.vehicles.map((v) => v.kind))].map((k) => KIND_PLURAL[k] ?? k);
-        from.walk.push(`the fullness of ${this.vehicles.length} ${kinds.join(', ')} arrival${this.vehicles.length > 1 ? 's' : ''} against their lines' usual, a correlation`);
+        const kinds = [...new Set(this.vehicles.map((v) => KIND_ONE[v.kind] ?? v.kind))];
+        from.walk.push(`the fullness of ${this.vehicles.length} ${kinds.length > 1 ? kinds.slice(0, -1).join(', ') + ' and ' + kinds.at(-1) : kinds[0]} arrival${this.vehicles.length > 1 ? 's' : ''} (a correlation)`);
       }
       const { kept, left } = densest(pts), f = buildField(kept); if (f) field[mode] = f;
-      const far = left.filter((p) => p.from === 1).length; if (far) from[mode].push(`(${far} counter${far > 1 ? 's' : ''} more than 10 km from the busiest part left out of the grid)`);
+      const far = left.filter((p) => p.from === 1).length; if (far) aside[mode] = `${far} counter${far > 1 ? 's' : ''} beyond 10 km left out`;
     }
-    const downs = this.downWords(down, counters);
+    // each mode's why: the weather's, then the field's sources, then the feeds stepped down, each said once
+    const downs = this.downWords(down, counters, T, now);
     const say = (m: Mode, now: { why?: string }) => {
-      const src = from[m].filter((w) => !w.startsWith('(')), aside = from[m].filter((w) => w.startsWith('('));
-      const words = [now.why, field[m] ? `the field is from ${src.join(' and ')}${src.length === 1 ? ' alone' : ''}${aside.length ? ' ' + aside.join(' ') : ''}` : 'no field: nothing live to set against the usual', downs[m]].filter(Boolean).join('; ');
+      const words = [now.why, field[m] ? `field from ${from[m].join(' and ')}` : '', aside[m], downs[m]].filter(Boolean).join('; ');
       return words ? { ...now, why: words } : now;
     };
     const reading: MovementReading = { t: now, day: T.day, school: T.school, sun: T.sun, walk: say('walk', walk), ride: say('ride', ride), field, pulses };
@@ -127,7 +127,7 @@ export class PresentHour {
     const problems = validateReading(reading).join('; ');
     if (problems) { if (problems !== this.problems) console.error(`movement: the reading breaks the contract and is not sent: ${problems}`); this.problems = problems; return null; }
     this.store.setEnv({ key: 'movement', value: reading, t: now, source: 'movement', basis: 'estimated' });
-    this.sentences(reading, T, counters, down, now);
+    this.sentences(reading, T, counters, down, now, { rain: weather?.precipMmH ?? weather?.rainMmH, walk: walk.why });
     // stop names the feeds gave that stations.json does not carry: said once an hour in the server's log, for S to add
     if (now - this.toldAt >= 3600e3) { this.toldAt = now; if (this.watch.unmatched.size) { console.log(`movement: stop names no station carries in the last hour: ${[...this.watch.unmatched].sort((a, b) => b[1] - a[1]).slice(0, 30).map(([k, n]) => `${k} (${n})`).join('; ')}`); this.watch.unmatched.clear(); } }
     if (now - this.keptAt > 5 * 60e3) { this.keptAt = now; try { this.db?.kvSet(KV.fullness, this.book.kept()); this.db?.kvSet(KV.rain, this.rain); } catch { /* history optional */ } }
@@ -137,7 +137,7 @@ export class PresentHour {
   /** One arrival: its fullness against its line's usual (and into it), its pulse, and its point for the field. */
   private arrive(a: Arrival, day: DayKind, hour: number, now: number) {
     const p = this.stations.byId.get(a.station); if (!p) return;
-    let full: { ratio: number; words?: string } | undefined;
+    let full: { ratio: number } | undefined;
     const occ = a.fix.occupancy;
     if (occ) {
       const line = this.book.lineOf(a.fix.route, a.fix.label);
@@ -145,27 +145,29 @@ export class PresentHour {
         const ag = this.book.against(a.fix.kind, line, day, hour, occ, now);
         this.book.observe(line, day, hour, occ, now);
         if (ag) {
-          full = { ratio: ag.ratio, words: fullWords(a.fix.kind, occ, ag) };
+          full = { ratio: ag.ratio };
           this.vehicles.push({ x: p.x, z: p.z, ratio: ag.ratio, t: a.t, line, kind: a.fix.kind, against: ag, category: occ, station: p.station.id });
         }
       }
     }
-    const pulse = vehiclePulse(this.tables.stations, p.station, a, day, hour, this.place.timeZone, full);
+    const pulse = vehiclePulse(p.station, a, day, hour, this.place.timeZone, full);
     if (pulse) this.pulses.push({ pulse, at: a.t });
   }
 
-  /** The feeds of counters that have stepped down, by the mode their counters count: named with since when. */
-  private downWords(down: FeedDown[], counters: { source: string; mode: Mode }[]): Partial<Record<Mode, string>> {
+  /** The feeds of counters that have stepped down, by the mode their counters count: named with since when, and what the map
+   *  shows instead ("the City of Melbourne's pedestrian counters impaired since 2 pm on 18 November, shown as a usual weekday"). */
+  private downWords(down: FeedDown[], counters: { source: string; mode: Mode }[], T: Today, now: number): Partial<Record<Mode, string>> {
     const out: Partial<Record<Mode, string[]>> = {};
     for (const d of down) {
       const modes = [...new Set(counters.filter((c) => c.source === d.id).map((c) => c.mode))];
-      for (const m of modes.length ? modes : (['walk', 'ride'] as Mode[])) (out[m] ??= []).push(`${d.name} left out: ${d.why || `${d.state}${d.since ? ' since ' + when(d.since) : ''}`}`);
+      for (const m of modes.length ? modes : (['walk', 'ride'] as Mode[])) (out[m] ??= []).push(`${d.name.replace(/^The /, 'the ')} ${downState(d, now)}, shown as ${usualDay(T)}`);
     }
     return Object.fromEntries(Object.entries(out).map(([m, l]) => [m, l!.join('; ')]));
   }
 
-  /** The sentences the reading supports (Observations), each marked as what it is. */
-  private sentences(r: MovementReading, T: Today, counters: ReturnType<typeof forField>['counters'], down: FeedDown[], now: number) {
+  /** The sentences the reading supports (Observations), each marked as what it is. The feed shows the mark ("Coincidence in
+   *  the data", "Inferred"), so the words say what is so, once, and add no disclaimer (the site's words, docs/ACTIVE_TRAVEL_PLAN.md). */
+  private sentences(r: MovementReading, T: Today, counters: ReturnType<typeof forField>['counters'], down: FeedDown[], now: number, weather: { rain?: number; walk?: string }) {
     const out: Observation[] = [], base = { t: now, lat: undefined, lon: undefined, expires: now + 90e3 };
     // counters against their usual: observed, and only where they are counted
     for (const mode of ['walk', 'ride'] as const) {
@@ -173,49 +175,49 @@ export class PresentHour {
       if (cs.length < 3) continue;
       const sum = cs.reduce((a, c) => a + c.count!, 0), usual = cs.reduce((a, c) => a + c.usual!, 0), ratio = sum / usual;
       // in rain: the counters set beside what the multiplier predicts, two facts that coincide
-      const rain = (mode === 'walk' ? r.walk : r.ride).why?.match(/(?:light |heavy )?rain at ([\d.]+) mm an hour/), m = mode === 'walk' ? r.walk : r.ride;
-      if (rain && m.commute !== undefined) out.push({ ...base, id: `movement:counters-rain:${mode}`, kind: 'movement', certainty: 'correlation', weight: 0.35,
-        text: `In rain at ${rain[1]} mm an hour, ${cs.length} ${mode === 'walk' ? 'pedestrian' : 'bicycle'} counters counted ${Math.round(Math.abs(ratio - 1) * 100)}% ${ratio < 1 ? 'fewer' : 'more'} people than their usual for the hour; the map's multiplier for this hour predicts ${Math.round(Math.abs(1 - m.commute) * 100)}% ${m.commute < 1 ? 'fewer' : 'more'} for commuting and errands.`,
+      const m = mode === 'walk' ? r.walk : r.ride, rain = weather.rain;
+      if (rain !== undefined && rain >= DRY && m.commute !== undefined) out.push({ ...base, id: `movement:counters-rain:${mode}`, kind: 'movement', certainty: 'correlation', weight: 0.35,
+        text: `Rain, ${mm(rain)} mm an hour: ${cs.length} ${mode === 'walk' ? 'pedestrian' : 'bicycle'} counters counted ${Math.round(Math.abs(ratio - 1) * 100)}% ${ratio < 1 ? 'fewer' : 'more'} people than usual; the model expects ${Math.round(Math.abs(1 - m.commute) * 100)}% ${m.commute < 1 ? 'fewer' : 'more'} for commuting and errands.`,
         evidence: cs.slice(0, 12).map((c) => c.id), sources: [...new Set([...cs.map((c) => c.source), 'weather'])] });
       if (Math.abs(ratio - 1) < 0.15) continue;
       out.push({ ...base, id: `movement:counters:${mode}`, kind: 'movement', certainty: 'observed', weight: Math.min(0.6, 0.25 + Math.abs(Math.log(ratio))),
-        text: `${cs.length} ${mode === 'walk' ? 'pedestrian' : 'bicycle'} counters counted ${sum.toLocaleString('en-AU')} ${mode === 'walk' ? 'people on foot' : 'riders'} in their last hour, ${Math.round(Math.abs(ratio - 1) * 100)}% ${ratio < 1 ? 'fewer' : 'more'} than their usual ${Math.round(usual).toLocaleString('en-AU')} for the hour on ${DAY_WORDS[T.kind]}.`,
+        text: `${cs.length} ${mode === 'walk' ? 'pedestrian' : 'bicycle'} counters counted ${sum.toLocaleString('en-AU')} ${mode === 'walk' ? 'people' : 'riders'} in the last hour, ${Math.round(Math.abs(ratio - 1) * 100)}% ${ratio < 1 ? 'fewer' : 'more'} than the usual ${Math.round(usual).toLocaleString('en-AU')} for ${DAY_WORDS[T.kind]}.`,
         evidence: cs.slice(0, 12).map((c) => c.id), sources: [...new Set(cs.map((c) => c.source))] });
     }
     // a feed of counters stepped down: observed
     for (const d of down) out.push({ ...base, id: `movement:down:${d.id}`, kind: 'movement', certainty: 'observed', weight: 0.15,
-      text: `${d.name}: ${d.state === 'missing' ? 'nothing received' : 'not counting as they should'}${d.since ? ' since ' + when(d.since, now) : ''}, so the map's people leave them out.`, evidence: [], sources: [d.id] });
+      text: `${d.name} ${downState(d, now)}; shown as ${usualDay(T)}.`, evidence: [], sources: [d.id] });
     // the weather's multipliers: inferred, from the research the parameters rest on
     const w = r.walk, worst = Math.min(w.commute ?? 1, w.utility ?? 1, w.recreation ?? 1);
-    if (worst < 0.85 && w.why) out.push({ ...base, id: 'movement:weather', kind: 'movement', certainty: 'inferred', weight: 0.2,
-      text: `Fewer people are drawn walking than usual for this hour (${w.why.split('; the field')[0]}): a model's estimate from studies of weather and walking, not a count.`, evidence: [], sources: ['weather'] });
+    if (worst < 0.85 && weather.walk) out.push({ ...base, id: 'movement:weather', kind: 'movement', certainty: 'inferred', weight: 0.2,
+      text: `Fewer people walking than usual for this hour. ${weather.walk[0].toUpperCase()}${weather.walk.slice(1)}.`, evidence: [], sources: ['weather'] });
     // lines fuller than usual: the category is observed, the usual is the provider's model and the server's running mean
     const byLine = new Map<string, VehiclePoint[]>(); for (const v of this.vehicles) if (now - v.t <= 20 * 60e3) (byLine.get(v.line) ?? byLine.set(v.line, []).get(v.line)!).push(v);
     for (const [line, vs] of byLine) {
       const full = vs.filter((v) => v.against.asFull <= 0.15 && v.against.ratio > 1.3); if (full.length < 3 || full.length < vs.length / 2) continue;
       const v = full[0], label = vs[0].kind === 'bus' ? `Route ${line.replace(/^\d+_/, '')}` : line;
       out.push({ ...base, id: `movement:full:${line}`, kind: 'movement', certainty: 'observed', weight: 0.3,
-        text: `${full.length} of the last ${vs.length} ${label} ${KIND_PLURAL[v.kind] ?? 'services'} to arrive reported ${CATEGORY_WORDS[v.category] ?? v.category.toLowerCase()}; at this hour on ${DAY_WORDS[T.kind]} about ${Math.round(v.against.asFull * 100)}% of its ${KIND_PLURAL[v.kind] ?? 'services'} usually are.`,
+        text: `${label}: ${full.length} of the last ${vs.length} ${KIND_PLURAL[v.kind] ?? 'services'} reported ${CATEGORY_WORDS[v.category] ?? v.category.toLowerCase()}, where about ${Math.round(v.against.asFull * 100)}% usually do at this hour on ${DAY_WORDS[T.kind]}.`,
         evidence: [], sources: [] });
     }
     // a ground's crowd before a fixture: inferred, a simulation from its capacity
-    const grounds = new Map<string, { why: string; n: number; stations: number }>();
-    for (const h of this.pulses) if (/the crowd is the ground's capacity/.test(h.pulse.why)) { const k = h.pulse.why.split(';')[0], g = grounds.get(k) ?? { why: h.pulse.why, n: 0, stations: 0 }; g.n += h.pulse.n; g.stations++; grounds.set(k, g); }
-    for (const [k, g] of grounds) out.push({ ...base, id: `movement:ground:${k.replace(/\W+/g, '-').slice(0, 60)}`, kind: 'movement', certainty: 'inferred', weight: 0.3,
-      text: `${k}: the map draws its crowd arriving at ${g.stations === 1 ? 'the station' : `${g.stations} stations`} near the ground, sized from the ground's capacity, a simulation rather than tickets sold or people counted.`, evidence: [], sources: [] });
+    const grounds = new Map<string, number>();
+    for (const h of this.pulses) if (h.fixture) grounds.set(h.fixture, (grounds.get(h.fixture) ?? 0) + 1);
+    for (const [k, n] of grounds) out.push({ ...base, id: `movement:ground:${k.replace(/\W+/g, '-').slice(0, 60)}`, kind: 'movement', certainty: 'inferred', weight: 0.3,
+      text: `${k}: crowds simulated from the ground's capacity, arriving at ${n === 1 ? 'the station' : `${n} stations`} nearby.`, evidence: [], sources: [] });
     for (const o of out) { this.store.putObservation(o); if (this.written.get(o.id) !== o.text) { this.written.set(o.id, o.text); try { this.db?.writeObs(this.store.observations.get(o.id)!); } catch { /* history optional */ } } }
   }
 }
 
+const KIND_ONE: Record<string, string> = { bus: 'bus', metro: 'Metro', lightrail: 'light rail', suburban: 'train', intercity: 'train', tram: 'tram', ferry: 'ferry' };
 const KIND_PLURAL: Record<string, string> = { bus: 'buses', metro: 'Metro trains', lightrail: 'light rail vehicles', suburban: 'trains', intercity: 'trains', tram: 'trams', ferry: 'ferries' };
 const DAY_WORDS: Record<DayKind, string> = { weekday: 'a weekday', saturday: 'a Saturday', sunday: 'a Sunday or holiday' };
 const CATEGORY_WORDS: Record<string, string> = { MANY_SEATS_AVAILABLE: 'many seats free', FEW_SEATS_AVAILABLE: 'few seats free', STANDING_ROOM_ONLY: 'standing room only' };
 
-/** A pulse's words for a vehicle's fullness: the category it reported, and how often its line's vehicles are as full. */
-function fullWords(kind: string, category: string, a: Against): string {
-  const one = KIND_PLURAL[kind] ?? 'vehicles';
-  return `it reported ${CATEGORY_WORDS[category] ?? category.toLowerCase()}, as ${Math.round(a.asFull * 100)}% of its line's ${one} at this hour usually are or fuller, so its crowd is drawn at ${Math.round(a.ratio * 100)}% of the usual`;
-}
+/** A feed of counters stepped down, and since when: "impaired since 2 pm on 18 November", "silent since 9 am". */
+const downState = (d: FeedDown, now: number) => `${d.state === 'missing' ? 'silent' : 'impaired'}${d.since ? ' since ' + when(d.since, now) : ''}`;
+/** What the map shows where a feed has stepped down: the usual for the kind of day. */
+const usualDay = (T: Today) => (T.day === 'holiday' ? 'a usual holiday' : `a usual ${T.kind === 'weekday' ? 'weekday' : T.kind === 'saturday' ? 'Saturday' : 'Sunday'}`);
 
 const kv = (db: Db | null, k: string) => { try { return db?.kvGet(k); } catch { return undefined; } };
 

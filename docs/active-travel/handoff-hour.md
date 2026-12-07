@@ -62,17 +62,29 @@ All of it is in `server/src/movement/`, pure where it can be.
   - A pulse is kept four minutes; the reading carries the two newest at each station, **oldest first**, since the page draws
     the last pulse it reads on each stream. At most 400 go out.
   - Where the bake has written `city/stations.json`, only stations with nodes are sent; until then, all of them.
-  - Every `why` says from what the size comes: "the 8:59am M1 Metro train at rest at Sydenham Station; about 46 people
-    usually leave each one here at this hour on a weekday, from Transport for NSW's figures". Melbourne's tram and bus stops
-    say instead "its crowd is the network's riders shared among the stops by the timetable, not counted here". That follows
-    S's warning that a number per stop there states the method as if it were a finding.
+  - The `why` is what the link's panel quotes after "A crowd here now:", above a foot that says "Simulated". Under
+    Viveka's rules for the site's words (8 December 2026) it says what the crowd is, once, in few words, and states no
+    number of people:
+    - "off the 8:59 am M1 Metro at Sydenham Station", "off the 8:42 am T1 train at Redfern Station, fuller than usual",
+      "off the 8:59 am route 333 bus at Bondi Beach", "off the 8:59 am F4 ferry at Milsons Point Wharf";
+    - "off the route 96 tram at South Melbourne Station/Light Rail (stop 127), about 5:59 pm": "about" before the time
+      marks an arrival inferred from places a minute apart (`pass`), the one word that carries it;
+    - "fuller than usual" or "emptier than usual" where the vehicle's fullness is 1.2 times its line's usual or more, or
+      1/1.2 or less (`FULLER`); between, nothing is said of fullness, and `full` carries the ratio either way.
+    - Sydney's intercity codes are named (BMT is "Blue Mountains train"); buses and trams numbered are "route 333 bus",
+      "route 86 tram".
+    - Where the size comes from (S's `perService`, the provider, `streetShare`) is no longer in the `why`; the first
+      version said it at length ("about 46 people usually leave each one here at this hour on a weekday, from Transport
+      for NSW's figures"), which her rules rule out. Melbourne's tram and bus stops, whose figures are the network's riders
+      shared by the timetable, now state no figure at all, which keeps S's warning.
 - **Grounds.**
   - A fixture of kind sports, concert, festival or theatre, among the store's events, at one of S's grounds with a capacity
     (by place within 400 m, or by name).
   - Starting within 45 minutes, it releases the capacity, shared among the stations that serve the ground, about 22
     minutes before the start.
-  - Its `why` names the fixture and says "the crowd is the ground's capacity (21,000, Wikidata) shared among the 2
-    stations serving it, a simulation, not tickets sold or people counted". A ground with no capacity releases nothing.
+  - Its `why` names the fixture and says once that the crowd is simulated from the ground's capacity: "going to
+    Collingwood v Carlton at the MCG, 7:30 pm, simulated from its capacity". A ground with no capacity releases nothing.
+    `groundPulses` returns each pulse with its fixture, which the feed's sentence groups by.
 - **`fullness.ts`: a line's usual fullness.**
   - It is a running mean of the categories, by line, kind of day and hour, as the rules keep their baselines: a step of
     1/(n+1), never under 2%. It is kept in the history's kv every five minutes.
@@ -143,7 +155,8 @@ All of it is in `server/src/movement/`, pure where it can be.
 
 - Every reading kept the contract.
 - 7,300 to 15,500 pulses were made in an hour.
-- The reading was 72 to 99 KB.
+- The reading was 72 to 99 KB with the first, long `why`s. With the words of 8 December it is 25 to 26 KB on average in
+  Sydney (31 to 32 KB at most) and 47 to 48 KB in Melbourne (49 KB at most, where the 400-pulse cap holds).
 - There was no field, since a recording keeps no fullness.
 
 **On real recordings: the fixtures.** `tests/hour.test.ts` checks, against the timetable, the arrivals in two 15-minute cuts
@@ -180,10 +193,12 @@ entities the live adapter makes and ran each hour through `PresentHour`:
 **Live, Melbourne, for about four minutes.** Port 8811, history in a scratch folder, only `weather-now` and the three
 counter feeds enabled, no key read:
 
-- The reading came out with `walk.why` "the field is from 100 live counters alone".
+- The reading came out with `walk.why` "the field is from 100 live counters alone" (the words then; now "field from 100
+  counters").
 - The City of Melbourne's count lines were named as impaired since 2 pm on 18 November.
 - Riding was at ×0.94 for 13 °C apparent.
-- The sentence: "76 pedestrian counters counted 10,242 people on foot in their last hour, 28% fewer than their usual …".
+- The sentence: "76 pedestrian counters counted 10,242 people on foot in their last hour, 28% fewer than their usual …"
+  (the words then; see "The sentences the reading supports" for now).
 - The run showed three faults, all fixed since:
   - a usual printed with a decimal;
   - a plural name with a singular verb;
@@ -191,7 +206,7 @@ counter feeds enabled, no key read:
 - I meant the run to last two and a half minutes. `timeout` ended `npx` but not its node child, so I stopped it by hand
   after about four.
 
-`npm run typecheck`, `npm test` (367 passed) and `CITY=melbourne npm test` (418 passed) are clean.
+`npm run typecheck`, `npm test` (373 passed) and `CITY=melbourne npm test` (424 passed) are clean.
 
 ## What was not verified
 
@@ -224,9 +239,25 @@ counter feeds enabled, no key read:
 
 ## Decisions taken here, for the orchestrating session or Viveka
 
-- **The reading's size.** With pulses it is 72 to 99 KB every 15 s, to every page, and the stream is not compressed. Most
-  pulses are one to six people at bus and tram stops. Three ways to cut it: send only pulses of three or more people, move
-  the provider's words out of each `why`, or send every 30 s. None is done.
+- **The reading's size.** With the short `why`s it is about 25 KB every 15 s in Sydney and 48 KB in Melbourne, to every
+  page, and the stream is not compressed (it was 72 to 99 KB with the first words). Most pulses are one to six people at
+  bus and tram stops. Two ways to cut it further: send only pulses of three or more people, or send every 30 s. Neither is
+  done.
+- **The site's words** (Viveka, 8 December 2026), as I applied them to what the reading writes:
+  - A pulse says what the crowd is and nothing about the method; the panel's "Simulated" carries the label.
+  - "about" before the time is the one word for an arrival inferred from places (`pass`). Status, speed and hold arrivals
+    give the time bare.
+  - Each mode's `why` says each weather condition once with what it does to each row ("rain, 3 mm an hour: 35% fewer for
+    commuting and errands, 59% fewer for leisure"); then "field from 100 counters" or "field from the fullness of 25 bus
+    arrivals (a correlation)", the one word that marks the vehicles' field; then a feed stepped down. Where there is no
+    field the `why` says nothing of it (it used to say "no field: nothing live to set against the usual").
+  - A feed stepped down is said in my own words, not Q's (`standingWords`, which the plan says have not been passed
+    over): "the City of Melbourne's pedestrian counters impaired since 2 pm on 18 November, shown as a usual weekday";
+    "silent" where nothing arrives. The name is Q's `PEDESTRIANS.name`.
+  - The feed's sentences drop "a model's estimate … not a count" and "a simulation rather than …": the feed shows the
+    mark beneath each ("Coincidence in the data", "Inferred"), so the words say what is so.
+  - `tests/hour.test.ts` (`plain`) holds every pulse, `why` and sentence the tests make to the rules: no "not counted",
+    "no count", "nothing", "no X has Y", "own", "a simulation", "rather than"; and no pulse states a number of people.
 - **Where the reading names stepped-down feeds and the field's source.** The contract has no field for them, so they go in
   `walk.why` and `ride.why`, without changing the contract.
 - **Riding on a holiday is not applied.** The page takes a holiday's usual from Sunday's, and the parameters' 0.25 and 1.37
@@ -250,7 +281,8 @@ counter feeds enabled, no key read:
 ## What a visitor would notice
 
 - Once the bake writes `city/stations.json`, crowds leave stations and stops as trains, trams, buses and ferries come in. A
-  link's panel says which vehicle, at what time, and that the crowd's size is the provider's usual for the hour, not a count.
+  link's panel says "A crowd here now: off the 8:42 am T1 train at Redfern Station, fuller than usual.", above its
+  "Simulated".
 - In rain, dark or heat, fewer people walk and ride than on a dry, mild day at that hour.
 - In central Melbourne, while the City's counters are counting, the streets near counters that are busier than usual carry
   more people, and quieter ones fewer.
@@ -261,13 +293,17 @@ counter feeds enabled, no key read:
 
 | Sentence | Marked | Example |
 |---|---|---|
-| Counters against their usual, when three or more fresh counters with a usual of 20 or more are 15% or more off | observed | "76 pedestrian counters counted 10,242 people on foot in their last hour, 28% fewer than their usual 14,303 for the hour on a weekday." (live) |
-| A feed of counters stepped down | observed | "The City of Melbourne's count lines: not counting as they should since 2 pm on 18 Nov, so the map's people leave them out." (live) |
-| Counters in rain against the multiplier | correlation | "In rain at 3.0 mm an hour, 98 pedestrian counters counted 30% fewer people than their usual for the hour; the map's multiplier for this hour predicts 35% fewer for commuting and errands." (the form; not yet seen) |
-| A line fuller than usual: half or more of the last 20 minutes' arrivals, and three or more, in a category 15% or fewer of its vehicles usually reach, and over 1.3 times the usual | observed (the category is the feed's; the usual is the provider's model and the server's mean) | "4 of the last 6 Route 333 buses to arrive reported standing room only; at this hour on a weekday about 12% of its buses usually are." (made up) |
-| Fewer people drawn for the weather | inferred | "Fewer people are drawn walking than usual for this hour (rain at 3.0 mm an hour: …): a model's estimate from studies of weather and walking, not a count." (the form; not yet seen) |
-| A ground's crowd | inferred | "A made-up match at … starts at …: the map draws its crowd arriving at 2 stations near the ground, sized from the ground's capacity, a simulation rather than tickets sold or people counted." (made up) |
+The words are those of 8 December 2026, under Viveka's rules for the site's words. The feed shows each sentence's mark
+beneath it, so the words do not repeat it.
 
-No sentence or `why` gives an estimate as a count. Every pulse's `why` says "usually", "not counted here" or "capacity …
-a simulation", and a test holds to it. A vehicle's fullness appears only as a ratio against its line's usual. The field's
-`why` calls it a correlation.
+| Sentence | Marked | Example |
+|---|---|---|
+| Counters against their usual, when three or more fresh counters with a usual of 20 or more are 15% or more off | observed | "76 pedestrian counters counted 10,242 people in the last hour, 28% fewer than the usual 14,303 for a weekday." (the live figures, in today's words) |
+| A feed of counters stepped down | observed | "The City of Melbourne's pedestrian counters impaired since 2 pm on 18 November; shown as a usual weekday." (the tests' recorded case) |
+| Counters in rain against the multiplier | correlation | "Rain, 3.2 mm an hour: 95 pedestrian counters counted 4% fewer people than usual; the model expects 35% fewer for commuting and errands." (made-up rain over Grand Final Friday's counts) |
+| A line fuller than usual: half or more of the last 20 minutes' arrivals, and three or more, in a category 15% or fewer of its vehicles usually reach, and over 1.3 times the usual | observed (the category is the feed's; the usual is the provider's model and the server's mean) | "Route 333: 4 of the last 6 buses reported standing room only, where about 12% usually do at this hour on a weekday." (made up) |
+| Fewer people drawn for the weather | inferred | "Fewer people walking than usual for this hour. Rain, 3.2 mm an hour: 35% fewer for commuting and errands, 59% fewer for leisure." (made-up rain) |
+| A ground's crowd | inferred | "A made-up match at AAMI Park, 7:30 pm: crowds simulated from the ground's capacity, arriving at 2 stations nearby." (made up) |
+
+No sentence or `why` gives an estimate as a count: a pulse states no number of people (`n` carries it), a vehicle's
+fullness appears only as fuller or emptier than its line's usual, and the vehicles' field is marked a correlation.

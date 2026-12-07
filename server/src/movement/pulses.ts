@@ -3,12 +3,16 @@
  *
  *  A vehicle's pulse is S's `perService` for the station at this hour of this kind of day (what one vehicle usually sets down),
  *  times the vehicle's fullness against its line's usual where the feed gives one (fullness.ts), times `streetShare` (the share
- *  of the station's people who reach the street: below one at Melbourne's stations, where people change trains inside). Every
- *  pulse's size is an estimate, and its `why` says from what; none is a count.
+ *  of the station's people who reach the street: below one at Melbourne's stations, where people change trains inside).
  *
  *  A ground's pulse is a simulation from the ground's capacity (Wikidata's, in stations.json `venues`), shared among the
- *  stations that serve it, released before the fixture starts; a ground with no capacity has none. Its `why` names the
- *  fixture and says the size is the ground's capacity. */
+ *  stations that serve it, released before the fixture starts; a ground with no capacity has none.
+ *
+ *  A pulse's `why` is what the panel quotes after "A crowd here now:", under a foot that says "Simulated", so it says what
+ *  the crowd is in few words and once (Viveka's rules for the site's words, 8 December 2026, in docs/ACTIVE_TRAVEL_PLAN.md):
+ *  "off the 8:42 am T1 train at Redfern Station, fuller than usual", "off the Frankston train at Flinders Street Station,
+ *  about 8:14 am" (about: an arrival inferred from places a minute apart), "going to Collingwood v Carlton at the MCG,
+ *  7:30 pm, simulated from its capacity". It states no number of people; `n` carries the estimate. */
 import type { CityEvent } from '../../../shared/model.ts';
 import type { Pulse, Station, StationsFile } from '../../../shared/movement/shapes.ts';
 import type { Arrival } from './arrivals.ts';
@@ -24,35 +28,28 @@ export const PER_STATION = 2;
 /** The most pulses one reading carries, the newest: the reading goes to every page on every change. */
 export const MOST = 400;
 
-const KIND_WORDS: Record<string, string> = { suburban: 'train', intercity: 'train', metro: 'Metro train', lightrail: 'light rail vehicle', tram: 'tram', bus: 'bus', ferry: 'ferry' };
-/** How it came to rest, put before the station's name. */
-const HOW_WORDS: Record<Arrival['how'], string> = { status: 'stopped at', speed: 'at rest at', hold: 'held still at', pass: 'past' };
-const DAY_WORDS: Record<DayKind, string> = { weekday: 'a weekday', saturday: 'a Saturday', sunday: 'a Sunday' };
+const KIND_WORDS: Record<string, string> = { suburban: 'train', intercity: 'train', metro: 'Metro', lightrail: 'light rail', tram: 'tram', bus: 'bus', ferry: 'ferry' };
+/** Sydney's intercity lines, which the feed labels by code. */
+const INTERCITY: Record<string, string> = { BMT: 'Blue Mountains', CCN: 'Central Coast and Newcastle', SCO: 'South Coast', SHL: 'Southern Highlands', HUN: 'Hunter' };
+/** Fuller or emptier than usual from this far either side of one; between, the pulse says nothing of fullness. */
+export const FULLER = 1.2;
 
-export const clock = (ms: number, timeZone: string) => new Intl.DateTimeFormat('en-AU', { timeZone, hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(ms)).replace(' ', '').toLowerCase();
-const about = (n: number) => (n >= 100 ? Math.round(n / 10) * 10 : n >= 10 ? Math.round(n) : Math.round(n * 10) / 10);
+export const clock = (ms: number, timeZone: string) => new Intl.DateTimeFormat('en-AU', { timeZone, hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(ms)).replace(/\s+/g, ' ').toLowerCase();
 
-/** Where the station's figures come from: the provider named in its alightings' source in stations.json. Where those are a
- *  network's riders shared among its stops by the timetable (Melbourne's trams and buses), the figure says nothing about the stop
- *  itself and is not spoken of as if it did (handoff-stations.md, "The feed sentence the data supports"). */
-const sourceOf = (file: StationsFile, s: Station) => {
-  const name = file.sources[s.alight.src]?.name ?? '';
-  return { who: name.split(':')[0] || 'the provider', spread: /spread over the stops/.test(name) };
-};
+/** The vehicle as a visitor names it: "T1 train", "Frankston train", "route 333 bus", "route 86 tram", "L2 light rail". */
+export function vehicleWords(kind: string, label: string): string {
+  const one = KIND_WORDS[kind] ?? 'vehicle', l = label.replace(/^route /i, '').trim(), line = INTERCITY[l] ?? l;
+  if (!line) return one;
+  return (kind === 'bus' || kind === 'tram') && /^\d/.test(line) ? `route ${line} ${one}` : `${line} ${one}`;
+}
 
 /** A vehicle's pulse, or null where the station has no `perService` for the hour. */
-export function vehiclePulse(file: StationsFile, s: Station, a: Arrival, day: DayKind, hour: number, timeZone: string, full?: { ratio: number; words?: string }): Pulse | null {
+export function vehiclePulse(s: Station, a: Arrival, day: DayKind, hour: number, timeZone: string, full?: { ratio: number }): Pulse | null {
   const per = perService(s, day, Math.floor(hour)); if (per === null) return null;
   const ss = (s as StationMore).streetShare, share = typeof ss === 'number' && ss > 0 ? ss : 1;
-  const n = per * (full?.ratio ?? 1) * share, one = KIND_WORDS[a.fix.kind] ?? 'vehicle', src = sourceOf(file, s), line = a.fix.label.replace(/^route /i, '');
-  const why = [
-    `the ${clock(a.t, timeZone)} ${line ? line + ' ' : ''}${one} ${HOW_WORDS[a.how]} ${s.name}${a.how === 'pass' ? ', inferred from its places a minute apart' : ''}`,
-    src.spread
-      ? `its crowd is the network's riders shared among the stops by the timetable, not counted here`
-      : `${per < 1 ? 'fewer than one person usually leaves' : `about ${about(per)} people usually leave`} each one here at this hour on ${DAY_WORDS[day]}, from ${src.who}'s figures`,
-    share < 1 ? `${Math.round(share * 100)}% of them reach the street` : '',
-    full?.words ?? '',
-  ].filter(Boolean).join('; ');
+  const n = per * (full?.ratio ?? 1) * share, what = vehicleWords(a.fix.kind, a.fix.label), time = clock(a.t, timeZone);
+  const fuller = !full ? '' : full.ratio >= FULLER ? ', fuller than usual' : full.ratio <= 1 / FULLER ? ', emptier than usual' : '';
+  const why = a.how === 'pass' ? `off the ${what} at ${s.name}, about ${time}${fuller}` : `off the ${time} ${what} at ${s.name}${fuller}`;
   return { station: s.id, t: Math.round(a.t / 1000), n: Math.max(1, Math.round(n)), ...(full ? { full: Math.round(full.ratio * 100) / 100 } : {}), why };
 }
 
@@ -65,10 +62,13 @@ export const GROUND_REACH = 400;
 /** The crowd comes this long before the start, ms. */
 export const BEFORE = 45 * 60e3;
 
+/** A ground's pulse, with the fixture it is for ("Collingwood v Carlton at the MCG, 7:30 pm"), for the feed's sentence. */
+export interface GroundPulse { pulse: Pulse; fixture: string }
+
 /** Pulses for fixtures at grounds that start within `BEFORE` of now: one at each station serving the ground, sharing its
  *  capacity. */
-export function groundPulses(file: StationsFile & { venues?: Ground[] }, events: Iterable<CityEvent>, now: number, timeZone: string, toXZ: (lat: number, lon: number) => [number, number]): Pulse[] {
-  const grounds = (file.venues ?? []).filter((g) => typeof g.capacity === 'number' && g.capacity > 0), out: Pulse[] = [];
+export function groundPulses(file: StationsFile & { venues?: Ground[] }, events: Iterable<CityEvent>, now: number, timeZone: string, toXZ: (lat: number, lon: number) => [number, number]): GroundPulse[] {
+  const grounds = (file.venues ?? []).filter((g) => typeof g.capacity === 'number' && g.capacity > 0), out: GroundPulse[] = [];
   if (!grounds.length) return out;
   const serving = new Map<string, Station[]>();
   for (const s of file.stations) for (const v of (s as StationMore).venues ?? []) (serving.get(v.id) ?? serving.set(v.id, []).get(v.id)!).push(s);
@@ -76,11 +76,8 @@ export function groundPulses(file: StationsFile & { venues?: Ground[] }, events:
     if (!FIXTURES.has(e.kind) || e.start === undefined || now < e.start - BEFORE || now > e.start + 15 * 60e3) continue;
     const g = grounds.find((g) => (e.place && g.name.toLowerCase() === e.place.toLowerCase()) || (e.lat !== undefined && e.lon !== undefined && dist(toXZ(e.lat, e.lon), toXZ(g.lat, g.lon)) <= GROUND_REACH));
     const st = g && serving.get(g.id); if (!g || !st?.length) continue;
-    const n = g.capacity! / st.length;
-    for (const s of st) out.push({
-      station: s.id, t: Math.round((e.start - BEFORE / 2) / 1000), n: Math.round(n),
-      why: `${e.title} at ${g.name} starts at ${clock(e.start, timeZone)}; the crowd is the ground's capacity (${g.capacity!.toLocaleString('en-AU')}, Wikidata) shared among the ${st.length} station${st.length > 1 ? 's' : ''} serving it, a simulation, not tickets sold or people counted`,
-    });
+    const n = g.capacity! / st.length, fixture = `${e.title} at ${g.name}, ${clock(e.start, timeZone)}`;
+    for (const s of st) out.push({ fixture, pulse: { station: s.id, t: Math.round((e.start - BEFORE / 2) / 1000), n: Math.round(n), why: `going to ${fixture}, simulated from its capacity` } });
   }
   return out;
 }
