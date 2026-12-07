@@ -95,6 +95,16 @@ run from midnight. That is an inference from the refusal's wording and the arith
 said. It matters here twice: the week's tally (decision 12) has nothing to count in those hours, and S's ids cannot be
 checked while the feeds are refused. It is told to Viveka; her server and her keys are hers.
 
+The feeds answered again between 12:11 and 12:13 am on 8 December, on both servers, with no one having touched
+either: so the quota is a day's and resets at midnight in Sydney. A first look at the live names then, thin at that
+hour (237 buses, 65 trains, 20 light rail, no metro, no ferries): 16 of 19 light rail vehicles were at a stop S's
+table names for that feed, and three reported "Town Hall Station", "Wynyard Station" and "Central Station", the
+timetable's parent of a light rail stop, which the table holds only under the trains; S is adding them. A bus's
+entity carries no stop at all, nor a train's, so L finds their arrivals by position. A recording of both cities'
+vehicles through the morning peak of 8 December, whole entities every twenty seconds from 7:45 to 9:05 am, is being
+made for L (`.geo/recorded/<city>-snapshots-2026-12-08-0745.jsonl.gz` in the orchestrating session's worktree), and
+the names are checked again on it.
+
 ## What the cities show of people today
 
 | | Sydney | Melbourne |
