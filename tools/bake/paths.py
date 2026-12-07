@@ -69,6 +69,7 @@ STOP_REACH = {'entrance': 25.0, 'station': 60.0, 'platform': 40.0, 'stop': 25.0,
 ENTRANCE_NEAR = 300.0          # a station with an entrance mapped this near has its entrances as its nodes, not its platforms
 TOL = 0.10                     # metres a link may stray from the ground or deck between its vertices before one is kept
 CHECK_STEP = 1.0               # metres between the points at which the ground check compares a link with what it is drawn on
+DECK_STEP = 0.25   # a deck's height bends where a line beside its road curves: lines on decks are laid and checked this finely
 
 YES = ('yes', 'designated', 'permissive', 'official', 'destination', 'customers')
 NO = ('no', 'private', 'use_sidepath', 'dismount', 'discouraged')
@@ -983,15 +984,32 @@ def dp_keep(s, h, fixed, tol):
 
 
 def deck_height(k, off, c):
+    """The deck's height at points c, in order along a line: each found where it lies along the deck's road, followed
+    along it, so that a line on a ramp that turns back over itself (a spiral) is not taken to the loop above or below."""
     s_, p_, z_ = S['PROF'][('r', k)]; g = S['ROADS'][k][0]
-    return np.interp(shapely.line_locate_point(g, shapely.points(c)), s_, z_) + off
+    d = shapely.line_locate_point(g, shapely.points(c))
+    if len(c) > 1:
+        st = np.hypot(*np.diff(np.asarray(c)[:, :2], axis=0).T); R = 2 * st + 0.5; ok = np.abs(np.diff(d)) <= R
+        if not ok.all():   # from the longest run of points that agree (a loop's first point may be at its start or its end)
+            from shapely.ops import substring
+            best, a, run = (0, 0), 0, 0
+            for i, v in enumerate(ok):
+                run = run + 1 if v else 0
+                if run > best[0]: best = (run, i + 1 - run)
+            a = best[1]
+            for i, j in [(i, i - 1) for i in range(a + 1, len(d))] + [(i, i + 1) for i in range(a - 1, -1, -1)]:
+                r = R[min(i, j)]
+                if abs(d[i] - d[j]) > r:
+                    lo, hi = max(0.0, d[j] - r), min(g.length, d[j] + r)
+                    d[i] = lo + substring(g, lo, hi).project(shapely.Point(c[i][:2]))
+    return np.interp(d, s_, z_) + off
 
 
 def lift(c, z):
     """(east, north) points -> (east, north, height): on the drawn ground (or a deck), with a vertex wherever the line would
     otherwise stray from it by more than TOL."""
     if z[0] == 'd':
-        d, fixed = densify(c, 4.0); h = deck_height(z[1], z[2], d)
+        d, fixed = densify(c, DECK_STEP); h = deck_height(z[1], z[2], d)
     else:
         d, fixed = ground_split(c); h = up16(height(d[:, 0], d[:, 1]))
     keep = dp_keep(cum(d), h, fixed, TOL)
@@ -1017,11 +1035,17 @@ def pieces_of(i):
     out = []
     for (a, pa), (b, pb) in zip(keep, keep[1:]):
         n = max(1, int(math.ceil((b - a) / PIECE)))
-        for j in range(n):
-            a_, b_ = a + (b - a) * j / n, a + (b - a) * (j + 1) / n
-            sub = cut(c, s, a_, b_, pa if j == 0 else None, pb if j == n - 1 else None)
-            if cum(sub)[-1] < 0.05: continue
-            out.append((i, len(out), lift(sub, L.z)))
+        while True:   # on steep drawn ground (a cliff's edge) a piece's length up and down can pass the contract's 500 m
+            ps = []
+            for j in range(n):
+                a_, b_ = a + (b - a) * j / n, a + (b - a) * (j + 1) / n
+                sub = cut(c, s, a_, b_, pa if j == 0 else None, pb if j == n - 1 else None)
+                if cum(sub)[-1] < 0.05: continue
+                ps.append(lift(sub, L.z))
+            longest = max((float(np.hypot.reduce(np.diff(q, axis=0), axis=1).sum()) for q in ps), default=0.0)
+            if longest <= PIECE: break
+            n = int(math.ceil(n * longest / PIECE))
+        out += [(i, len(out) + k, q) for k, q in enumerate(ps)]
     return out
 
 
@@ -1076,18 +1100,20 @@ def finish(net, inside=None):
     o = np.lexsort((Z, pri, lab)); last = np.ones(len(o), bool); last[:-1] = lab[o][1:] != lab[o][:-1]
     top = np.empty(lab.max() + 1); top[lab[o][last]] = Z[o][last]
     NZ = top[lab]   # each end's node height: the highest of the ends of the highest kind (deck, ground, tunnel) there
+    tp = np.empty(lab.max() + 1, int); tp[lab[o][last]] = pri[o][last]; NP = tp[lab]   # and that kind
     NK = {}   # what each node is (a station, stop or wharf), from any of its ends
     if net.kind_at:
         ek = np.round(E * 16).astype(np.int64); ek = ek[:, 0] * (1 << 32) + ek[:, 1]
         kk = {kx * (1 << 32) + ky: v for (kx, ky), v in net.kind_at.items()}
         for a in np.flatnonzero(np.isin(ek, np.fromiter(kk.keys(), np.int64))): NK[root[a]] = kk[int(ek[a])]
     mids = np.array([p[2][len(p[2]) // 2, :2] for p in P]); land = land_of(mids)
-    FIN = (P, E, root, NZ, land, inside, NK)
+    FIN = (P, E, root, NZ, NP, land, inside, NK)
     parts = pool_map(_links, list(range(len(P))), 2000) if len(P) > 20000 else _links(list(range(len(P))))
     tiles = collections.defaultdict(list); chk = collections.Counter(); worst = []
     for t, a, dev in parts:
         tiles[t].append(a)
-        if a.pop('ramp'): chk['links raised to meet a deck'] += 1; continue
+        r = a.pop('ramp')
+        if r: chk['links that rise to meet a deck' if r == 'deck' else 'links that rise or fall to meet a line at another height'] += 1; continue
         if dev > 0.3: chk['links more than 0.3 m from what they are drawn on'] += 1; worst.append((round(dev, 2), a['src']))
         chk['largest distance from what a link is drawn on, cm'] = max(chk['largest distance from what a link is drawn on, cm'], int(round(dev * 100)))
     # an id is unique within its tile
@@ -1106,27 +1132,41 @@ def finish(net, inside=None):
 
 def _links(idx):
     """Links for pieces idx: [((tx, ty), link, its largest distance from what it is drawn on)]."""
-    P, E, root, NZ, land, inside, NK = FIN; out = []
-    for j in idx:
-        i, pi, c3 = P[j]; L = NET.lines[i]; c3 = c3.copy(); ramp = False
+    P, E, root, NZ, NP, land, inside, NK = FIN; out = []
+
+    def snapped(c3, relift=False):
+        c3 = c3.copy(); ramp = False
+        for e, a in ((0, 2 * j), (-1, 2 * j + 1)): c3[e, :2] = E[root[a]]
+        if relift: c3 = lift(c3[:, :2], L.z)
         for e, a in ((0, 2 * j), (-1, 2 * j + 1)):
-            c3[e, :2] = E[root[a]]; dz = NZ[a] - c3[e, 2]
+            dz = NZ[a] - c3[e, 2]
             if abs(dz) > 1e-6:
-                if abs(dz) > 0.05:   # a line that meets a deck (or a higher one) rises to it over its last 30 m
+                if abs(dz) > 0.05:   # a line that meets a deck (or a line higher or lower) rises or falls to it over its last 30 m
                     s = cum(c3[:, :2]); t = s if e == 0 else s[-1] - s
-                    c3[:, 2] += dz * np.clip(1 - t / min(30.0, max(s[-1], 1e-6)), 0, 1); ramp = True
+                    c3[:, 2] += dz * np.clip(1 - t / min(30.0, max(s[-1], 1e-6)), 0, 1)
+                    ramp = 'deck' if NP[a] == 2 and level(L) == 'g' else 'other'
                 c3[e, 2] = NZ[a]
         q = np.round(c3 * 16) / 16
         line = np.column_stack([q[:, 0], q[:, 2], -q[:, 1]])
-        line = line[np.concatenate([[True], np.abs(np.diff(line, axis=0)).sum(1) > 0])]
+        return line[np.concatenate([[True], np.abs(np.diff(line, axis=0)).sum(1) > 0])], ramp
+
+    def strays(line):   # how far it strays from what it is drawn on (the ground, or the deck), every CHECK_STEP metres
+        pl = line[:, [0, 2]] * [1, -1]; s = cum(pl)
+        ss = np.unique(np.concatenate([np.arange(0, s[-1], DECK_STEP if L.z[0] == 'd' else CHECK_STEP), [s[-1]]]))
+        pts = at(pl, s, ss); zl = np.interp(ss, s, line[:, 1])
+        return float(np.abs(zl - drawn_height(L.z, pts)).max())
+    for j in idx:
+        i, pi, c3 = P[j]; L = NET.lines[i]
+        line, ramp = snapped(c3)
         if len(line) < 2: continue
         tx, ty = ptile.tile_of(line)
         if inside is not None and not inside(tx, ty): continue
-        # how far it strays from what it is drawn on (the ground, or the deck), every CHECK_STEP metres
-        pl = line[:, [0, 2]] * [1, -1]; s = cum(pl)
-        ss = np.unique(np.concatenate([np.arange(0, s[-1], CHECK_STEP), [s[-1]]]))
-        pts = at(pl, s, ss); zl = np.interp(ss, s, line[:, 1])
-        dev = float(np.abs(zl - drawn_height(L.z, pts)).max())
+        dev = strays(line)
+        if dev > 0.25 and not ramp:   # an end moved onto its node, on steep ground: lay the line on the ground again
+            l2, r2 = snapped(c3, True)
+            if len(l2) >= 2 and not r2:
+                d2 = strays(l2)
+                if d2 < dev and ptile.tile_of(l2) == (tx, ty): line, dev = l2, d2
         k0 = h31(*(int(v) for v in np.round(line[0] * 16))); k1 = h31(*(int(v) for v in np.round(line[-1] * 16)))
         a = dict(L.a); kd = a['kind']
         a.update(id=h31(*L.src, pi), ends=[k0, k1], line=line, src=L.src, ramp=ramp,
@@ -1179,12 +1219,14 @@ SOURCES = {
 STATE_KIND = {
     # Transport for NSW's `facility`
     'Shared Use Path': 'shared', 'Separated Path': 'cycleway', 'Bicycle Path': 'cycleway', 'Bicycle Lane': 'lane',
-    'Mixed Traffic': 'street', 'Quietway': 'street', 'Shared Zone': 'street', 'Parking Lane': 'street', 'Contra-flow Permitted': 'street',
+    'Parking Lane': 'lane',   # a kerbside lane riders share with parked cars, as Victoria's 'Shared bike/parking lane'
+    'Mixed Traffic': 'street', 'Quietway': 'street', 'Shared Zone': 'street', 'Contra-flow Permitted': 'street',
     'Emergency Stopping Lane': 'street', 'High-speed Shoulder': 'street', 'Bus Lane': 'lane',   # not 'Vehicle (motor) Only', bus or tram only
     # Victoria's `InfraType`
     'Shared use path (off-road)': 'shared', 'Separated path (off-road)': 'cycleway', 'Protected bike lane (on-road)': 'cycleway',
     'Basic painted lane': 'lane', 'Buffered painted lane': 'lane', 'Shared bike/parking lane': 'lane',
     'Shared street (sharrows)': 'street', 'Intermittent/informal (on-road)': 'street'}
+OFF_ROAD = {'Shared Use Path', 'Separated Path', 'Bicycle Path', 'Shared use path (off-road)', 'Separated path (off-road)'}   # the rest are on the carriageway
 STATE_REACH = {'r': 12.0, 'w': 6.0}   # metres from a riding line to the State's line taken for the same way (a road's, a path's)
 
 
@@ -1298,12 +1340,15 @@ def inputs(GEO):
 
 def state_kinds(net):
     """Each riding line's kind as the State's bicycle network names it, where that differs from what OpenStreetMap's tags
-    give; every difference is counted (net.report['state']), and the State's lines that no riding line runs along."""
+    give; every difference is counted (net.report['state']), and the State's lines that no riding line runs along. What the
+    State has on the carriageway names the riding links there (lane, street or a protected lane); what it has off the road
+    names the mapped paths, where it calls a cycleway shared (a path the State says is shared is open to walkers). A path
+    OpenStreetMap shares that the State calls a separated or bicycle path keeps its walkers and is counted as kept."""
     path = f"{S['GEO']}/paths/bike.pkl"
     if not os.path.exists(path): log('no State bicycle network: riding kinds from OpenStreetMap alone'); return
     B = pickle.load(open(path, 'rb')); feats = [f for f in B['feats'] if f['what'] in STATE_KIND]
-    rep = {'source': B['source'], 'changed km': collections.Counter(), 'agreed km': collections.Counter(), 'kept km': collections.Counter(),
-           'State lines no riding link runs along, km': collections.Counter()}
+    rep = {'source': B['source'], 'changed km': collections.Counter(), 'changed km, by the State\'s own name': collections.Counter(),
+           'agreed km': collections.Counter(), 'kept km': collections.Counter(), 'State lines no riding link runs along, km': collections.Counter()}
     ride = [i for i, L in enumerate(net.lines) if L.a['ride'] and L.src[0] in ('r', 'w')]
     byoid = collections.defaultdict(list)
     for j, f in enumerate(feats):
@@ -1320,23 +1365,27 @@ def state_kinds(net):
         L = net.lines[i]; kind = L.a['kind']; st = None
         if byoid and L.src[0] in ('r', 'w') and L.src[1] in byoid:   # Victoria's names the way: its direction too
             want = {3: 'Forward', 4: 'Reverse'}.get(L.src[2])
-            got = [f for f in byoid[L.src[1]] if want is None or f['dir'] in (want, 'Both')]
-            if got: st = STATE_KIND[got[0]['what']]; used[got[0]['j']] = True
-        elif tree is not None:   # Transport for NSW's does not: by place, along the line
+            got = [f for f in byoid[L.src[1]] if (want is None or f['dir'] in (want, 'Both')) and (f['what'] in OFF_ROAD) == (L.src[0] == 'w')]
+            if got: st = STATE_KIND[got[0]['what']]; name = got[0]['what']; used[got[0]['j']] = True
+        elif tree is not None and not byoid:   # Transport for NSW's does not: by place, along the line
             c = L.c; s = cum(c); ss = s[-1] * np.array([0.25, 0.5, 0.75]); P = at(c, s, ss)
             q = np.clip(np.searchsorted(s, ss, 'right') - 1, 0, len(c) - 2); u = c[q + 1] - c[q]; u = u / np.maximum(np.hypot(*u.T), 1e-9)[:, None]
             pi, gi = tree.query(shapely.points(P), predicate='dwithin', distance=STATE_REACH[L.src[0]])
-            votes = collections.Counter(); hit = set()
+            votes = collections.Counter(); names = collections.Counter(); hit = set()
             for a, b in zip(pi, gi):
-                if abs(float((u[a] * sdir[b]).sum())) > 0.85 and a not in hit:
-                    hit.add(a); votes[STATE_KIND[feats[own[b]]['what']]] += 1; used[own[b]] = True
-            if sum(votes.values()) >= 2: st = votes.most_common(1)[0][0]
+                w_ = feats[own[b]]['what']
+                if (w_ in OFF_ROAD) == (L.src[0] == 'w') and abs(float((u[a] * sdir[b]).sum())) > 0.85 and a not in hit:
+                    hit.add(a); votes[STATE_KIND[w_]] += 1; names[w_] += 1; used[own[b]] = True
+            if sum(votes.values()) >= 2:
+                st = votes.most_common(1)[0][0]; name = next(n_ for n_, _ in names.most_common() if STATE_KIND[n_] == st)
         if st is None: continue
         km = cum(L.c)[-1] / 1000
-        ok = st in (('lane', 'street', 'cycleway') if L.src[0] == 'r' else ('shared', 'cycleway'))
+        ok = kind in ('lane', 'street', 'cycleway') and st in ('lane', 'street', 'cycleway') if L.src[0] == 'r' else (kind, st) == ('cycleway', 'shared')
         if st == kind: rep['agreed km'][kind] += km
         elif ok:
-            rep['changed km'][f'{kind} -> {st}'] += km; L.a['kind'] = st
+            rep['changed km'][f'{kind} -> {st}'] += km; rep['changed km, by the State\'s own name'][f'{kind} -> {name}'] += km; L.a['kind'] = st
+            if L.src[0] == 'r': L.a['mapped'] = 1 if st in ('lane', 'cycleway') else 2
+            else: L.a['walk'] = True
             if st == 'cycleway': L.a['beside'] = None
             elif L.src[0] == 'r' and L.a.get('_beside'): L.a['beside'] = L.a['_beside']
         else: rep['kept km'][f'{kind} (the State: {st})'] += km
