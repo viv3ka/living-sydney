@@ -470,7 +470,7 @@
       "at": "2026-12-03",
       "result": "HTTP 200, 2 warnings statewide at 23:17 AEDT (Paroo River flood, Bourke storm), none touching the map. The parser is exercised on fixtures in the feed’s shape in tests/nsw.test.ts."
     },
-    "limitations": "Current warnings only; the listing warns of lag behind hazardwatch.gov.au. A warning is kept when its area touches the map. The Service asks that warnings be republished unaltered: the description is its own words, cut at 900 characters, with a link to the full warning. A direct CAP feed is available from the Service on request.",
+    "limitations": "Current warnings only; the listing warns of lag behind hazardwatch.gov.au. A warning is kept when its area touches the map. The Service asks that warnings be republished unaltered: the description is the Service's words, cut at 900 characters, with a link to the full warning. A direct CAP feed is available from the Service on request.",
     "adapter": "server/src/adapters/env/nsw-warnings.ts"
   },
   {
@@ -734,7 +734,7 @@
       "at": "2026-12-07",
       "result": "HTTP 200 for both (35,493 and 38,090 bytes). 2026 Term 1: students from Monday 2 February to Thursday 2 April, 44 days; four terms a year for 2026 and 2027."
     },
-    "limitations": "Government schools only: Catholic and independent schools set their own terms. A school's own pupil-free days are not in it. Two years ahead at most.",
+    "limitations": "Government schools only: Catholic and independent schools set their own terms. A school's pupil-free days are not in it. Two years ahead at most.",
     "replaces": [],
     "match": "new",
     "adapterWork": "Built by workstream G (tools/movement/ends.py, arrays in .geo/<id>/movement/, described in shared/movement/<id>/ends.manifest.json): student days of each term, less development days and holidays (shared/movement/sydney/school-days.json)."
@@ -763,6 +763,6 @@
     "limitations": "Geography is the council (origlga, destlga) and the home region: no SA1, SA2 or coordinates. Small samples for bikes, runners and scooters: pool years. Unit records about people: use weighted aggregates only.",
     "replaces": [],
     "match": "new",
-    "adapterWork": "Built by workstream G (tools/movement/ends.py): when students reach school and leave it, Victoria's, borrowed for Sydney as a guess and labelled representative (shared/movement/sydney/school-days.json, bells), since NSW publishes no school hours and its Household Travel Survey gives no open trips by the hour. Sydney has no e-scooter share of its own: totals.json says so, and the model borrows Melbourne's and calls it a guess."
+    "adapterWork": "Built by workstream G (tools/movement/ends.py): when students reach school and leave it, Victoria's, borrowed for Sydney as a guess and labelled representative (shared/movement/sydney/school-days.json, bells), since NSW publishes no school hours and its Household Travel Survey gives no open trips by the hour. Sydney lacks a measured e-scooter share: totals.json says so, and the model borrows Melbourne's and calls it a guess."
   }
 ]

@@ -233,7 +233,8 @@ export function plan({ tile, P, D, movement, strides = [1] }: PlanInput): Plan {
   const peaks = new Map<Rhythm, number>(); const peakOf = (r: Rhythm) => { let p = peaks.get(r); if (p === undefined) peaks.set(r, (p = peakRate(r))); return p; };
   for (let i = 0; i < tile.count; i++) {
     const kind = tile.kind(i), a = i * 8, d = s.d, first = tile.first[i], last = tile.first[i + 1] - 1, L = s.v[last * 4 + 3] / 4;
-    if (!(L > 0.5)) continue;
+    // a link in a tunnel lies at the height of the ground above it, and no one is drawn on it (the contract's amendments from wave 1)
+    if (!(L > 0.5) || ((d[a + 1] >> 6) & 1) === 1) continue;
     const walk = ((d[a + 1] >> 0) & 1) === 1, ride = ((d[a + 1] >> 1) & 1) === 1, oneway = ((d[a + 1] >> 2) & 1) === 1, grade = (d[a + 5] << 24) >> 24;
     const width = d[a + 4] ? d[a + 4] / 4 : WIDTH[kind], station = (d[a + 6] & 15) !== 0, id = s.u[i];
     // the link's stretches: at most four vertices each, sharing their ends
@@ -388,18 +389,20 @@ const fmt2 = (n: number) => { if (n < 100) return fmt(n); const p = 10 ** (Math.
 export interface LinkWords { title: string; lines: string[]; basis: Basis; more: string[] }
 /** How a riding class's share on scooters is known, in the panel's words (decision 5: "say which on tap"). */
 const SCOOTER_WORDS: Record<ScooterBasis, string> = {
-  observed: 'as the city\'s own counters count them on links of this kind',
-  estimated: 'a share from the travel survey, not counted here',
-  representative: 'a guess, borrowed from another city\'s counts; nothing counts scooters here',
+  observed: 'counted by the city on links of this kind',
+  estimated: 'from the travel survey',
+  representative: 'a guess from another city\'s counts',
 };
 const pct = (x: number) => (x < 0.01 ? 'under 1%' : `about ${Math.round(x * 100)}%`);
 /** What a click on a link says (docs/ACTIVE_TRAVEL_PLAN.md, "The design", part 2: each basis in its own words): what the link
  *  is and how it is known to be there, then for each mode on it how many people pass now, as its basis allows. `flows` are
  *  people an hour now; `when` the clock's time in words ("1:05 pm"); `crowds` the words of each crowd drawn on it now.
  *  `more` is what a tap for how this is known unfolds (decision 11): where nothing is counted, the model's figure with its
- *  range, what it rests on, its record at counted streets of this volume, and that no count has checked this one. */
+ *  range, what it rests on, and its record at counted streets of this volume. The public site's words are concise: a
+ *  statement ("Estimated by the model") carries no disclaimer after it, and "Simulated" says what is drawn. */
 export function describeLink(L: PLink, flows: Record<Mode, number>, movement: MovementFile | null, day: DayKind, when: string, crowds: string[] = []): LinkWords {
   const title = L.kind === 'crossing' && L.crossing ? CROSSING_WORDS[L.crossing] : KIND_WORDS[L.kind];
+  const noun = title.toLowerCase().replace(/,.*$/, ''); // "Street, ridden in traffic" is "this street" in a sentence
   const lines: string[] = [], about: string[] = [], more: string[] = [];
   about.push(L.mapped === 2 ? 'Mapped in OpenStreetMap' : L.mapped === 1 ? 'From a tag on the street in OpenStreetMap' : 'Not mapped: drawn along the street by this map');
   if (L.width) about.push(`${L.width.toFixed(1)} m wide`); if (L.lit) about.push('lit'); if (L.bridge) about.push('on a bridge'); if (L.tunnel) about.push('in a tunnel');
@@ -412,31 +415,30 @@ export function describeLink(L: PLink, flows: Record<Mode, number>, movement: Mo
     if (BASES.indexOf(w.basis) > BASES.indexOf(basis)) basis = w.basis;
     if (w.basis === 'observed') lines.push(`About ${fmt(q)} people an hour ${MODE_WORDS[mode]} ${at}, as ${src?.name ?? 'a count'} counted here${src?.asof ? ` (${src.asof})` : ''}.`);
     else if (w.basis === 'tied') {
-      const [a, b] = range(q), fit = movement?.fit[mode] as Fit | undefined, share = fit && 'sites' in fit && fit.sites ? ` At counted streets the model comes within a factor of two at ${fit.withinTwo} of ${fit.sites}.` : '';
+      const [a, b] = range(q), fit = movement?.fit[mode] as Fit | undefined, share = fit && 'sites' in fit && fit.sites ? ` At ${fit.withinTwo} of ${fit.sites} counted streets the model comes within a factor of two.` : '';
       lines.push(`Between ${fmt(a)} and ${fmt(b)} people an hour ${MODE_WORDS[mode]} ${at}: the model, corrected to ${src?.name ?? 'a count'} nearby.${share}`);
     } else if (w.basis === 'estimated') {
       const [a, b] = range(q), word = cap(wordFor(q, mode)), daily = perDay(w.volume);
-      lines.push(NUMBERS_EVERYWHERE ? `${word} ${MODE_WORDS[mode]} at this hour: between ${fmt(a)} and ${fmt(b)} an hour, estimated by the model; no count has checked it.` : `${word} ${MODE_WORDS[mode]} at this hour. Estimated by the model; no count has checked it.`);
-      more.push(`The model's figure ${MODE_WORDS[mode]}: between ${fmt(a)} and ${fmt(b)} people an hour ${at}, and about ${fmt2(daily)} on an average weekday.`);
-      if (!unchecked) more.push(`It rests on the homes, jobs, shops and stations within reach, and on how the network leads people past this ${title.toLowerCase()}${src?.name ? ` (${src.name})` : ''}.`);
+      lines.push(NUMBERS_EVERYWHERE ? `${word} ${MODE_WORDS[mode]} at this hour: between ${fmt(a)} and ${fmt(b)} an hour, estimated by the model.` : `${word} ${MODE_WORDS[mode]} at this hour. Estimated by the model.`);
+      more.push(`The model gives ${fmt(a)} to ${fmt(b)} people an hour ${MODE_WORDS[mode]} ${at}, and about ${fmt2(daily)} across an average weekday.`);
+      if (!unchecked) more.push(`It rests on the homes, jobs, shops and stations within reach, and on how the network leads people past this ${noun}${src?.name ? ` (${src.name})` : ''}.`);
       more.push(fitWords(movement?.fit[mode], daily, mode)); unchecked = true;
-    } else lines.push(`No model has run here yet: the people ${MODE_WORDS[mode]} follow a default for a ${title.toLowerCase()}, not a number for this one.`);
+    } else lines.push(`Not yet modelled: the people ${MODE_WORDS[mode]} follow a default for a ${noun}.`);
     // decision 5: a riding class's share on scooters, and how it is known
     const k = movement?.classes?.[w.class] ?? null;
     if (mode === 'ride' && SCOOTERS && k?.mode === 'ride' && k.scooter) lines.push(`${cap(pct(k.scooter))} of the riders here are on scooters${k.scooterBasis ? `, ${SCOOTER_WORDS[k.scooterBasis]}` : ''}.`);
   }
-  if (unchecked) more.push('No count has checked this one.');
-  for (const c of crowds) lines.push(`A crowd is drawn here now: ${c}. The crowd is simulated, not counted.`);
+  for (const c of crowds) lines.push(`A crowd here now: ${c}.`);
   if (lines.length === 1) lines.push('Nobody is drawn here.');
   return { title, lines, basis, more };
 }
 /** The model's record at counted streets in a link's band of volume (`daily`, people an average weekday), from movement.json's `fit`. */
 function fitWords(f: Fit | Record<string, never> | undefined, daily: number, mode: Mode): string {
-  if (!f || !('sites' in f) || !f.sites) return `The model has not yet been tested against counted streets for people ${MODE_WORDS[mode]}.`;
+  if (!f || !('sites' in f) || !f.sites) return `The model is not yet tested against counts of people ${MODE_WORDS[mode]}.`;
   const bands = [...(f.bands ?? [])].sort((x, y) => x.under - y.under), k = bands.findIndex((x) => daily < x.under), b = bands[k];
-  const band = k > 0 ? `between ${fmt(bands[k - 1].under)} and ${fmt(b.under)}` : `under ${fmt(b?.under ?? 0)}`;
-  if (b && b.sites) return `At ${b.sites} counted ${b.sites === 1 ? 'street' : 'streets'} carrying ${band} people a day, kept out of its fit, the model came within a factor of two of the count at ${b.withinTwo}.`;
-  return `At ${f.sites} counted streets kept out of its fit, the model came within a factor of two of the count at ${f.withinTwo}, none of them in this one's band of volume.`;
+  const band = k > 0 ? `${fmt(bands[k - 1].under)} to ${fmt(b.under)}` : `under ${fmt(b?.under ?? 0)}`;
+  if (b && b.sites) return `At ${b.withinTwo} of ${b.sites} counted ${b.sites === 1 ? 'street' : 'streets'} carrying ${band} people a day, kept out of its fit, the model came within a factor of two.`;
+  return `At ${f.withinTwo} of ${f.sites} counted streets kept out of its fit, none of this one's volume, the model came within a factor of two.`;
 }
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 const wordFor = (q: number, mode: Mode) => word(q, mode);

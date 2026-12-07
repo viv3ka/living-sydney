@@ -95,6 +95,16 @@ run from midnight. That is an inference from the refusal's wording and the arith
 said. It matters here twice: the week's tally (decision 12) has nothing to count in those hours, and S's ids cannot be
 checked while the feeds are refused. It is told to Viveka; her server and her keys are hers.
 
+The feeds answered again between 12:11 and 12:13 am on 8 December, on both servers, with no one having touched
+either: so the quota is a day's and resets at midnight in Sydney. A first look at the live names then, thin at that
+hour (237 buses, 65 trains, 20 light rail, no metro, no ferries): 16 of 19 light rail vehicles were at a stop S's
+table names for that feed, and three reported "Town Hall Station", "Wynyard Station" and "Central Station", the
+timetable's parent of a light rail stop, which the table holds only under the trains; S is adding them. A bus's
+entity carries no stop at all, nor a train's, so L finds their arrivals by position. A recording of both cities'
+vehicles through the morning peak of 8 December, whole entities every twenty seconds from 7:45 to 9:05 am, is being
+made for L (`.geo/recorded/<city>-snapshots-2026-12-08-0745.jsonl.gz` in the orchestrating session's worktree), and
+the names are checked again on it.
+
 ## What the cities show of people today
 
 | | Sydney | Melbourne |
@@ -213,8 +223,8 @@ fading with distance along the network. So a link carries one of four bases, and
 |---|---|---|
 | observed | a counter or a survey stands on this link; its typical week is the count's own | the count, its date, and the usual for the hour |
 | estimated, tied to a count | the model, corrected to a count within reach | a range, and how often the model comes within a factor of two at the counted streets nearby |
-| estimated | the model alone, with no count in reach | a word (busy, steady, quiet) and that no count has checked it |
-| representative | no model has run here: a default for a link of this kind in land of this use | that it is a default |
+| estimated | the model alone, with no count in reach | a word (busy, steady, quiet), and "Estimated by the model" |
+| representative | not yet modelled: a default for a link of this kind in land of this use | that it is a default |
 
 The literature's own results set these limits: a model of this kind is typically wrong by a factor of two at a street
 it was not fitted to, and worse in a city or a suburb it has never been checked in. A number there would claim more
@@ -282,8 +292,8 @@ every 230 m.
 - **A click** on a link or a figure selects the link, never a person, and the panel says what is known and how. The
   wording, with invented numbers: "Swanston Street, east footpath. Between 1,500 and 3,000 people an hour on a Monday
   at 1 pm: the model, corrected to the City of Melbourne's counter 140 m north, which counted 1,930 in the last hour it
-  published. The figures are simulated." And in a suburb: "Quiet at this hour. Estimated from the homes, shops and
-  station nearby; no count has checked it."
+  published." And in a suburb: "Quiet at this hour. Estimated by the model." The panel's foot says "Simulated" and
+  the link's basis, once. (Viveka's rules for the site's words, of 8 December 2026, are under "Amendments".)
 
 ### What stays out
 
@@ -370,7 +380,7 @@ positions, attributes and indices, and `tools/bake/compare_city.py` reads them s
   which. A source also says how its hours were made where they are samples: the City counts ten minutes of each hour
   and multiplies by six, which the model must know when it weighs the error.
 - *Scooters wherever there is data or a fair guess* (Viveka's answer 5). A riding class's `scooter` share comes with
-  `scooterBasis`: `observed` where the city's own counters count scooters on links of that kind, `estimated` where
+  `scooterBasis`: `observed` where the city's counters count scooters on links of that kind, `estimated` where
   the share comes from the travel survey, `representative` where it is borrowed from the other city as a guess. The
   panel says which when a rider on a scooter, or the link under one, is tapped.
 - *Children at the bell* (her answer 4). A walking class may carry `children`: 24 shares, the part of its walkers
@@ -378,8 +388,9 @@ positions, attributes and indices, and `tools/bake/compare_city.py` reads them s
   share of figures smaller, and none of them on a day the reading says school is out.
 - *The panel unfolds* (her answer 11). Where nothing is counted the panel gives its word and no number. A tap for
   how this is known unfolds the rest: the model's figure with its range, what it rests on (the homes, jobs, shops and
-  station in reach), the model's record at counted streets in that band of volume, and that no count has checked
-  this one. `movement.json`'s `fit` holds what that needs.
+  station in reach), and the model's record at counted streets in that band of volume. `movement.json`'s `fit`
+  holds what that needs. (It first ended with a sentence that no count had checked the link; her rules of 8 December
+  took it out, since "Estimated by the model" has said so.)
 
 **Amendments from wave 1** (the night of 7 December 2026), from the hand-overs of N, R, S, G and Q. Each stands as
 part of the contract.
@@ -472,6 +483,39 @@ part of the contract.
   "a train from Frankston, fuller than usual". A pulse may be an event's, at a station that serves the ground: its
   `why` names the fixture and says that the size comes from the ground's capacity.
 - *The people's moment* is the clock's, not the light preview's.
+
+**The site's words** (Viveka's verdict on the sheets' panels, 8 December 2026; applied in `4c86fa5`, merged here at
+`48f92a0`). They bind every string a visitor reads: a panel's lines, a note or a status the server writes, a pulse's
+`why`, a sentence in the feed, a source's name where a panel shows it, and the registry fields the Sources panel
+shows. The plan's own prose, the hand-overs and the sessions may run as long as they need.
+
+- *A statement says it once.* "Estimated by the model." takes no semicolon and no apology after it: not "; no count
+  has checked it", not "not counted here", not "nothing counts scooters here". Her words: "You can omit the redundant
+  disclaimer entirely." No sentence stands alone to disclaim either ("No count has checked this one.").
+- *Not "no X has Y".* She finds the construction, and "nothing does X", machine-flavoured, and would have it gone
+  "all throughout the public site". Say what is so: "Not yet modelled", "The model is not yet tested against counts
+  of people riding".
+- *No needless "own".* "The city's counters", not "the city's own counters": "redundant and mawkish. Omit needless
+  words." It stays where it does work (schools that set their own terms).
+- *One word where one word carries it.* The panel's foot is "Simulated" and the link's basis, not "Simulated · the
+  people drawn are simulated".
+- *Concise and scannable.* "The geowiki prose should be concise and scannable."
+
+What this changes in what was agreed before, and what it does not. The truth labels stand: observed, estimated and
+simulated are still never blurred. They are carried by the label, said once. A crowd's line is now "A crowd here
+now: <why>", so the pulse's `why` must itself say what the crowd is: an event's crowd names the fixture and says it
+is simulated from the ground's capacity (her answer 6), in those few words and no more. The panel as it now reads:
+"Busy riding at this hour. Estimated by the model."; unfolded, "The model gives 780 to 1,600 people an hour riding
+on a weekday at 8:15 am, and about 8,200 across an average weekday.", what it rests on, and "At 5 of 7 counted
+streets carrying 500 to 100,000 people a day, kept out of its fit, the model came within a factor of two."; of
+scooters, "counted by the city on links of this kind", "from the travel survey" or "a guess from another city's
+counts"; of a default, "Not yet modelled: the people on foot follow a default for a footpath."
+
+Not yet passed over with these rules: the words workstream Q wrote for a counter that is not counted and for its
+feed (`whyWords` and `standingWords` in `shared/movement/quality.ts`, `feedNote` and `usualEntity` in
+`server/src/adapters/roads/_quality.ts`), which run long ("…too little to be true. Each line shows its usual for the
+hour, not a count, until three hours running hold at least 40% of the usual."). They reach a visitor when
+Melbourne's counters are deployed, so that deploy waits for them.
 
 - Volume `v` means `2^(v/14) − 1` people passing in both directions on an average weekday of the year, in all weathers.
   Zero is none; 255 is about 300,000. One step is 5%.
@@ -693,8 +737,8 @@ quiet links: a tenth of its walking links come out at more than eight times the 
 
 So the panel speaks in three ways, and none of them is a bare number from the model. Where a count was made: the count, its date and the usual
 for the hour. Where the model stands near counts: a range, with the share of nearby counted streets it gets within a
-factor of two. Where no count lies within reach: a word (busy, steady, quiet) and the plain statement that no count
-has checked it.
+factor of two. Where no count lies within reach: a word (busy, steady, quiet) and "Estimated by the model", which
+says the rest.
 
 **Parameters the plan takes**, each with its source and standing in the report's table of defaults:
 
@@ -904,6 +948,25 @@ which is the simulation, and the count returns by itself once it has earned it.
   stuck or silent pedestrian counter steps down alone; both cities' tests pass; and the hand-over gives the words the
   contract should gain.
 
+**Wave 2 began on 8 December 2026**, on Viveka's word ("Start wave 2"), just after midnight: M and L, each an Opus
+session in its own worktree cut from this branch at the commit that records this. What they are given beyond the plan:
+
+- *For both.* The hand-overs' own sections for them: `handoff-network.md` ("What M must know"), `handoff-stations.md`
+  ("What M and L must know", "What the occupancy categories mean", "The large grounds and venues"), `handoff-ends.md`
+  ("What the model (M) must know to read the arrays"), `handoff-counts.md` and `scooter-shares.md`,
+  `handoff-quality.md` ("What L must do"), `handoff-drawing.md` ("For the other workstreams").
+- *For M.* N's first full bakes, cloned from the orchestrating session's worktree
+  (`non-car-movement-modelling-dad473/web/public/<id>/city`, Sydney `cc98eb8ec4`, Melbourne `d869a81180`); S's and
+  G's arrays cloned from their worktrees. N is rebaking for the malls and the stations' nodes: M works to a link's
+  tile and id, and runs once more on N's second bake before it finishes. M writes the weeks in a step of its own
+  after the bake, not in `paths.py`, which is N's.
+- *For L.* Neither city's vehicle feed answers without a key, so L cannot see a live vehicle. The orchestrating
+  session copied two hours of each city's history out for it, Monday 7 December from 8 am and from 5 pm, 240 frames
+  of fifteen seconds each (`non-car-movement-modelling-dad473/.geo/recorded/<city>-history-2026-12-07-<hour>.json.gz`;
+  a frame is `{t, rows}`, a row an entity's id, kind, place, bearing, speed and label). History keeps no `props`,
+  so no stop status and no fullness is in them: an hour of whole snapshots, with both, is recorded for L once
+  Transport for NSW answers again, and anything that needs the keyed feed itself is run here.
+
 ### After wave 1
 
 What the hand-overs left, each a short return to the session that has the context, on its own branch brought up to
@@ -1044,6 +1107,9 @@ groundwork alone is not one.
   a range with the model's measured record there, and with no count in reach it is given as a word, never a number. A
   figure is simulated. An inferred footpath says it is inferred. A vehicle's fullness is the vehicle's, not the
   street's. Nothing derived is shown as counted.
+- **The site's words** (Viveka, 8 December 2026; set out under "Amendments"). A label says a thing once. No
+  disclaimer after a statement, no sentence of the form "no X has Y" or "nothing does X", no needless "own". The
+  truth labels above are kept by the one word that carries them, not by an apology added to it.
 - **What stays out** (above) binds every adapter, table and bake step: no individuals, no cameras, nothing about who
   people are.
 - **The look is Viveka's to judge.** Check a drawing against photographs of the real thing before showing it. Put

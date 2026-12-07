@@ -37,14 +37,14 @@
     "rateLimit": "not published; polled gently",
     "updateFrequency": "2 min",
     "observedLatency": "n/a",
-    "license": "own computation",
+    "license": "computed here",
     "class": "scheduled",
     "status": "integrated",
     "tested": {
       "at": "2026-12-03",
       "result": "No endpoint. Shower visibility from 33.9 S by radiant: Perseids (dec +58) never rise; Quadrantids peak at 7 deg; Geminids 24 deg; Eta Aquariids 57 deg; S. Delta Aquariids and Alpha Centaurids high"
     },
-    "limitations": "Moon 0.02 degree, planets a few arcminutes; planet magnitudes rough. Adapter must rank showers by radiant altitude at -33.9; the 22 Jul 2028 total solar eclipse path crosses Sydney (verify with own eclipse code). Moon phase names flip (waxing lit on the left).",
+    "limitations": "Moon 0.02 degree, planets a few arcminutes; planet magnitudes rough. Adapter must rank showers by radiant altitude at -33.9; the 22 Jul 2028 total solar eclipse path crosses Sydney (verify with the app's eclipse code). Moon phase names flip (waxing lit on the left).",
     "adapter": "server/src/adapters/science/sky.ts"
   },
   {
@@ -728,7 +728,7 @@
       "at": "2026-12-03",
       "result": "HTTP 200: 52 upcoming at those sites; next Electron (Mahia) NET 2026-12-31 (TBD), Eris-1 Flight Two (Bowen) NET 2027-03-31"
     },
-    "limitations": "Nothing launches within ~1,400 km; Mahia (~2,300 km ESE) is at best a low twilight plume. Keep it as 'launches in our region', not 'visible from Sydney'.",
+    "limitations": "Every launch site is ~1,400 km or more away; Mahia (~2,300 km ESE) is at best a low twilight plume. Keep it as 'launches in our region', not 'visible from Sydney'.",
     "replaces": [
       "launch-library"
     ],
@@ -1211,7 +1211,7 @@
     "rateLimit": "none stated",
     "updateFrequency": "",
     "observedLatency": "",
-    "license": "Not reusable: AllTrails forbids scraping and commercial use without written consent; Komoot allows export of tours only through its own function",
+    "license": "Not reusable: AllTrails forbids scraping and commercial use without written consent; Komoot allows export of tours only through Komoot itself",
     "class": "static",
     "status": "rejected",
     "tested": {
@@ -1322,7 +1322,7 @@
       "at": "2026-12-07",
       "result": "Without a token the API answers HTTP 500 with 'Invalid OAuth 2.0 Access Token'; the documentation and terms pages HTTP 200 and read"
     },
-    "limitations": "A token needs an account. Its use here would be counting people in images to estimate volume (as Chen et al. 2020 did with other imagery), which is a project of its own, biased to the hours and streets someone photographed, and raises privacy questions.",
+    "limitations": "A token needs an account. Its use here would be counting people in images to estimate volume (as Chen et al. 2020 did with other imagery), which is a separate project, biased to the hours and streets someone photographed, and raises privacy questions.",
     "replaces": [],
     "match": "new",
     "adapterWork": "none planned"

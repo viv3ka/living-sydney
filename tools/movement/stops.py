@@ -911,14 +911,14 @@ def syd_build():
     S = {
         'sample': ('tfnsw-station-entries-exits+tfnsw-opal-tap-on-off-samples+tfnsw-opal-tap-data',
                    f"Transport for NSW: entries and exits by month, {yr}, spread over the hours of each kind of day by the "
-                   f"station's own Opal taps in a sample week (24 February to 1 March 2020, or a 2016 week where 2020 has none), "
+                   f"station's Opal taps in a sample week (24 February to 1 March 2020, or a 2016 week where 2020 has none), "
                    f"corrected to the year by Opal Tap Data in the provider's regions: our spreading of the provider's count", 'CC BY'),
         'roam': ('tfnsw-station-entries-exits+tfnsw-opal-assignment-models+tfnsw-opal-tap-data',
                  f"Transport for NSW: entries and exits by month, {yr}, spread over the hours by the Rail Opal Assignment Model's "
-                 f"loads at the station, {wk}, read as people off and on (no sample week has the station): our spreading", lic),
+                 f"loads at the station, {wk}, read as people off and on (for a station missing from the sample weeks): our spreading", lic),
         'loam': ('tfnsw-station-entries-exits+tfnsw-opal-assignment-models+tfnsw-opal-tap-data:lr',
                  f"Transport for NSW: taps on and off by month at the stop, {yr}, spread over the hours by the Light Rail Opal "
-                 f"Assignment Model's loads, {wk}, read as people off and on (no sample week has the stop): our spreading", lic),
+                 f"Assignment Model's loads, {wk}, read as people off and on (for a stop missing from the sample weeks): our spreading", lic),
         'foam': ('tfnsw-opal-assignment-models+tfnsw-opal-tap-data:ferry',
                  f"Transport for NSW: the Ferry Opal Assignment Model's loads on arrival at each wharf, {wk}, in bands of twenty, "
                  f"read as people off and on (the fall in the load, and an exchange held each hour to Opal Tap Data's tap-ons), "
@@ -930,7 +930,7 @@ def syd_build():
     }
     S['mixed'] = ('tfnsw-station-entries-exits+tfnsw-opal-tap-on-off-samples+tfnsw-opal-assignment-models+tfnsw-opal-tap-data',
                   f"Transport for NSW: entries and exits (or a light rail stop's taps) by month, {yr}, spread over the hours of each "
-                  f"kind of day by the station's own Opal taps in a sample week where it has that day, else by the Rail or Light "
+                  f"kind of day by the station's Opal taps in a sample week where it has that day, else by the Rail or Light "
                   f"Rail Opal Assignment Model's loads there, {wk}, else by the nearest station's: our spreading (the station's "
                   f"'shape' says which)", 'CC BY')
     six = {k: src(v[0], v[1], v[2], rail['year'][1][:7] if k in ('sample', 'roam', 'loam', 'mixed') else f'{SYD_WEEK[-1]:%Y-%m}') for k, v in S.items()}

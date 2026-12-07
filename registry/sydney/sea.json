@@ -63,7 +63,7 @@
     "rateLimit": "10 requests a minute per address, across all Wikimedia sites, for clients whose User-Agent gives no contact details; 200 with a URL or email address in USER_AGENT. Without one this adapter asks once every 20 s (both cities on one server, with wikipedia-edits, stay at 8 a minute); with one, once a second. About 6 requests per 40 new ships, plus one or two per photo found by browsing Commons; none when no new ship arrives",
     "updateFrequency": "on arrival of a ship not looked up before; records kept 21 days, misses 4 days",
     "observedLatency": null,
-    "license": "Wikidata CC0; Wikipedia text CC BY-SA 4.0 (credited and linked in the panel); Commons photos under each file's own free licence, author and licence shown in the caption",
+    "license": "Wikidata CC0; Wikipedia text CC BY-SA 4.0 (credited and linked in the panel); Commons photos under each file's free licence, author and licence shown in the caption",
     "class": "static",
     "status": "integrated",
     "tested": {
