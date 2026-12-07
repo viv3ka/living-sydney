@@ -45,6 +45,11 @@ the lines, it shows nothing and says why in the Sources panel, and it returns by
 year before the fall that rule would have held back 7 of 8,810 ordinary hours. C is merged here (`1985b34`; on the
 merged branch 267 tests pass for Sydney and 291 for Melbourne, and both tables validate).
 
+She then asked for two things. A fault report to the City of Melbourne, which is drafted for her to send
+(`docs/active-travel/letters/city-of-melbourne-count-lines.md`; its figures were read again from the City's data that
+night: the step at 2 pm on 18 November, the null geometry, and the pedestrian counters' totals). And a new workstream,
+Q, set out under "Workstreams", which began that night.
+
 ## What the cities show of people today
 
 | | Sydney | Melbourne |
@@ -736,6 +741,31 @@ session's job in its own worktree.
    those columns are dropped unread, and a cell with fewer than five rides is left empty.
 - Done when `tools/movement/ends.py` rebuilds every array for both cities from open downloads; the residents in each
   box come within 1% of the Census's count for it; and the manifest gives each array's source, year and licence.
+
+### Added on 7 December 2026
+
+**Q. Falling back and stepping up.** Viveka's words, after C found the count lines at a twelfth: "adding the capability
+to fall back to simulation while real counts are missing or impaired, and to step back up to visualising counts when
+they qualify again." C's adapter shows nothing while its feed is faulty. Q makes that general and gentler: a count that
+is missing or impaired is never shown as a count, the place it stood for goes on being drawn from the typical week,
+which is the simulation, and the count returns by itself once it has earned it.
+
+1. One judgement in one place (`shared/movement/quality.ts`, pure and tested): for one counter and for a whole feed,
+   whether it is *counted*, *impaired* or *missing*, since when and why. It steps down at the first hour that fails
+   and steps up only after a run of hours that qualify, so that one good hour in a faulty week changes nothing. The
+   thresholds and the length of the run are measured, not chosen: on the archive of the count lines' year and their
+   fall, and on the pedestrian counters' own gaps and stuck sensors.
+2. The three count adapters use it. A counter that is not counted keeps its place on the map and shows the usual for
+   the hour, labelled as the usual and not a count, with why and since when; a feed that is impaired says so in the
+   Sources panel without failing. The state survives a restart.
+3. For the present hour (L): only counted counters bend the field; an impaired one has no trust; the reading names
+   each feed that has stepped down and since when.
+4. For the drawing (R): nothing new to draw. Where the field has no trust the figures follow the typical week, and the
+   panel says that the counts nearby are impaired, since when, and that what is shown is the usual.
+- Done when a replay of the count lines from October to December 2026 steps down within one poll of 2 pm on 18
+  November and has not stepped up since; a replay of a recovery steps up after the run and not before; a single
+  stuck or silent pedestrian counter steps down alone; both cities' tests pass; and the hand-over gives the words the
+  contract should gain.
 
 ### Wave 2
 
