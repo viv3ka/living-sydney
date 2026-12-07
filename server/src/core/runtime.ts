@@ -12,7 +12,7 @@ export class Runner {
   health: SourceHealth;
   ctx: AdapterContext;
   /** last good output of slow sources, so a restart neither blanks the city nor re-polls everyone */
-  private keep: { at: number; newest?: number; ent: Record<string, any[]>; ev: Record<string, any[]>; env: Record<string, any> } = { at: 0, ent: {}, ev: {}, env: {} };
+  private keep: { at: number; newest?: number; note?: string; ent: Record<string, any[]>; ev: Record<string, any[]>; env: Record<string, any> } = { at: 0, ent: {}, ev: {}, env: {} };
   private get slow() { return !!this.adapter.poll && this.adapter.intervalMs >= 5 * 60e3; }
 
   constructor(public adapter: Adapter, private store: Store, private db: Db | null, private env = process.env) {
@@ -31,6 +31,7 @@ export class Runner {
       getEnv: (k) => store.envs.get(k),
       cacheGet: (k) => db?.kvGet(id + ':' + k), cacheSet: (k, v, ttl) => db?.kvSet(id + ':' + k, v, ttl),
       secret: (n) => (allowed.has(n) ? env[n] || undefined : undefined),
+      note: (t) => { this.health.note = t || undefined; if (this.slow) this.keep.note = this.health.note; },
       alive: () => this.ok(),
       log: (m) => console.log(`[${id}] ${m}`),
       signal: this.abort.signal,
@@ -49,7 +50,7 @@ export class Runner {
     try {
       const k = this.db.kvGet('state:' + this.adapter.id); if (!k?.at) return 0; const now = Date.now(), live = (x: any) => !x.expires || x.expires > now; this.keep = k;
       for (const [s, l] of Object.entries<any[]>(k.ent)) this.store.setEntities(this.adapter.id, s, l.filter(live)); for (const [s, l] of Object.entries<any[]>(k.ev)) this.store.setEvents(this.adapter.id, s, l.filter(live)); for (const r of Object.values<any>(k.env)) this.store.setEnv(r);
-      Object.assign(this.health, this.store.countBy(this.adapter.id), { lastSuccess: k.at, newestObservation: k.newest, state: now - k.at < this.staleAfter ? 'ok' : 'stale' }); return Math.max(0, k.at + this.adapter.intervalMs - now);
+      Object.assign(this.health, this.store.countBy(this.adapter.id), { lastSuccess: k.at, newestObservation: k.newest, note: k.note, state: now - k.at < this.staleAfter ? 'ok' : 'stale' }); return Math.max(0, k.at + this.adapter.intervalMs - now);
     } catch { return 0; }
   }
   stop() { clearTimeout(this.timer); this.abort.abort(); }

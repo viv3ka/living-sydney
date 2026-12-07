@@ -38,6 +38,9 @@ export interface AdapterContext {
 
   /** Server-side secret from the environment. Only names listed in `requires`/`optional`. */
   secret(name: string): string | undefined;
+  /** Say in the Sources panel what is wrong with the data while the poll still succeeds (a feed impaired or missing, since
+   *  when and why); undefined clears it. Kept until changed, and across a restart. Optional: a test's context may leave it out. */
+  note?(text?: string): void;
   /** Call when a stream receives data so health stays fresh. */
   alive(): void;
   log(msg: string): void;

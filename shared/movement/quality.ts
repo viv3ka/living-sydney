@@ -1,0 +1,261 @@
+/**
+ * Whether a count may be shown as a count: one judgement for every live counter and every feed of counters
+ * (docs/ACTIVE_TRAVEL_PLAN.md, workstream Q; the measurements behind each number are in docs/active-travel/handoff-quality.md
+ * and are printed again by `python3 -I tools/movement/quality_measure.py`).
+ *
+ * A counter or a feed is *counted* (its numbers may be shown as counts), *impaired* (it reports numbers that cannot be true:
+ * a feed at a twelfth of its usual, a counter that counts nobody through a busy day or the same number hour after hour) or
+ * *missing* (it reports nothing: a counter gone silent, a feed gone stale). It steps down at the first hour that fails and
+ * steps up only after a run of hours that qualify, so that one good hour in a faulty week changes nothing.
+ *
+ * Pure: no clock, no network, no store. The adapters pass the hours, the usual and the time; they keep the standing between
+ * runs (ctx.cacheSet) and put it on each entity as `props.quality`, where the present hour (workstream L) reads it through
+ * `forField`. Nothing here knows which city it is in, nor what is counted: the same rule takes a feed of vehicles that report
+ * how full they are (Sydney, later) as `counted` vehicles reporting against the `usual` number that report.
+ */
+import { CITY } from '../city.ts';
+import type { Entity } from '../model.ts';
+import type { Mode } from './shapes.ts';
+
+const HOUR = 3600e3;
+
+export type Quality = 'counted' | 'impaired' | 'missing';
+
+/** The numbers of the rule, each measured on the City of Melbourne's own archives (handoff-quality.md, "The rule"). */
+export const RULE = {
+  /** A counter that has counted nobody, or sent nothing, through hours whose usual adds to this many people has stopped, not
+   *  the street. In two years of the City's 102 pedestrian counters, silences this deep came 7.8 times a counter-year, almost
+   *  all on a few counters with daily blind hours or outages; a street that truly empties stays far below it. */
+  silent: 100,
+  /** The same number counted in this many hours running, each usually seeing at least `stuckUsual` people, is a stuck sensor.
+   *  The pedestrian counters' longest such run in two years was 4 (nine times, values a Poisson count repeats by chance);
+   *  the count lines' runs of 5 and 6 were three, each a value that cannot be true (1 person an hour for six hours). */
+  stuck: 5,
+  stuckUsual: 10,
+  /** A feed whose hour holds less than this share of its usual, summed over its counters, cannot be true. The count lines'
+   *  ordinary hours never fell below 0.236 in the year before their fall, their holiday hours below 0.14, the pedestrian
+   *  counters' hours below 0.152 in two years; since the fall the lines' hours sit at a median of 0.077, the first at 0.089. */
+  low: 0.125,
+  /** An hour of a feed holding at least this share of its usual qualifies it to step up. Since the fall no hour of the count
+   *  lines reached it but two whole hours (1.05, 1.04); the highest of the rest was 0.326. Before it, 99.2% of hours did. */
+  up: 0.4,
+  /** A feed hour whose usual adds to fewer people than this says nothing either way. */
+  feedUsual: 100,
+  /** Hours that qualify, one after another, before a counter or a feed steps up. The fall's good hours came one at a time;
+   *  a pedestrian counter that resumed between two silences counted for one or two hours in 18 of 26 short respites. */
+  run: 3,
+} as const;
+export type Rule = typeof RULE;
+
+/** What was seen, in numbers; `whyWords` says it in words. */
+export type Reason =
+  /** a counter that sent nothing since `since`, while about `expected` people usually pass; `atLeast` when the silence may have
+   *  begun before the hours that were seen */
+  | { code: 'silent'; since: number; expected: number; atLeast?: boolean }
+  /** a counter that sent zeros since `since`, while about `expected` people usually pass */
+  | { code: 'nobody'; since: number; expected: number; atLeast?: boolean }
+  /** a counter that counted `value` in each of `hours` hours from `since` */
+  | { code: 'stuck'; since: number; value: number; hours: number }
+  /** a feed whose hour starting `at` held `share` of its usual */
+  | { code: 'low'; at: number; share: number }
+  /** a feed that reported nothing in the hour starting `at` (a feed of vehicles that reports no fullness) */
+  | { code: 'none'; at: number }
+  /** a feed with nothing newer than `since` */
+  | { code: 'stale'; since?: number };
+
+/** What one hour says. `fails` steps a counted counter down; `qualifies` counts toward the run that steps it up; `holds` does
+ *  neither (an hour too quiet to tell, or between the two thresholds). */
+export type Verdict =
+  | { at: number; says: 'fails'; state: 'impaired' | 'missing'; since: number; reason: Reason }
+  | { at: number; says: 'qualifies' | 'holds' };
+
+/** A counter's or a feed's standing between hours: what is kept between runs, and survives a restart. */
+export interface Standing {
+  state: Quality;
+  /** when it stepped down: the start of the first hour that failed, or the counter's last count before a silence */
+  since?: number;
+  /** the newest reason it is not counted */
+  reason?: Reason;
+  /** hours that have qualified one after another since the last that failed */
+  run: number;
+  /** the start of the newest hour judged, so that an hour judged again is not counted twice */
+  at?: number;
+}
+
+/** One step: the standing after the hour `v`. A counter or feed first seen is counted unless its first hour fails. */
+export function step(prev: Standing | undefined, v: Verdict, rule: Pick<Rule, 'run'> = RULE): Standing {
+  const at = Math.max(prev?.at ?? -Infinity, v.at);
+  if (v.says === 'fails') {
+    // a failing hour steps down at once, even one judged before; down already, it keeps the time it stepped down
+    if (!prev || prev.state === 'counted') return { state: v.state, since: v.since, reason: v.reason, run: 0, at };
+    return { ...prev, state: v.state, reason: v.reason, run: 0, at };
+  }
+  if (!prev) return { state: 'counted', run: 0, at };
+  if (prev.at != null && v.at <= prev.at) return prev;
+  if (prev.state === 'counted' || v.says === 'holds') return { ...prev, at };
+  const run = prev.run + 1;
+  return run >= rule.run ? { state: 'counted', run: 0, at } : { ...prev, run, at };
+}
+
+/** Every verdict in turn, oldest first. */
+export const replay = (verdicts: Iterable<Verdict>, from?: Standing, rule: Pick<Rule, 'run'> = RULE) => {
+  let s = from;
+  for (const v of verdicts) s = step(s, v, rule);
+  return s;
+};
+
+// ---- a counter ----------------------------------------------------------------------------------------------------------
+
+/** One hour of a counter: its start, the people counted in it (null where the source sent nothing for this counter, 0 where
+ *  it sent zero), and its usual where one is known. `open` on the first hour seen: the counter may have counted nothing
+ *  before it too, for all anyone here knows. */
+export interface CounterHour { at: number; n: number | null; usual?: number; open?: boolean }
+
+/**
+ * The newest of `hours` (consecutive, oldest first, as far back as is known) judged against the usual. Fails when the counter
+ * has counted nobody since some hour while the usual since adds to `rule.silent` people (missing if it sent nothing, impaired
+ * if it sent zeros), or has counted the same number `rule.stuck` hours running at hours that usually see `rule.stuckUsual`.
+ * Qualifies when it counted someone; holds otherwise. A single counter is never judged by how far below its usual it is: the
+ * busiest hours of event places (Birrarung Marr, the river's bridges) swing too far to tell a fault from a quiet day.
+ */
+export function judgeCounter(hours: CounterHour[], rule: Pick<Rule, 'silent' | 'stuck' | 'stuckUsual'> = RULE): Verdict {
+  const last = hours[hours.length - 1];
+  if (!last) throw new Error('judgeCounter: no hour');
+  let i = hours.length, expected = 0;
+  while (i > 0 && !hours[i - 1].n) { i--; expected += hours[i].usual ?? 0; }
+  // zeros are a counter counting nobody, nothing is a counter gone silent: the newest hour says which it is now
+  const wrote = last.n === 0;
+  if (i < hours.length && expected >= rule.silent) {
+    const since = hours[i].at, more = i === 0 && hours[0].open ? { atLeast: true } : {};
+    return wrote
+      ? { at: last.at, says: 'fails', state: 'impaired', since, reason: { code: 'nobody', since, expected: Math.round(expected), ...more } }
+      : { at: last.at, says: 'fails', state: 'missing', since, reason: { code: 'silent', since, expected: Math.round(expected), ...more } };
+  }
+  let j = hours.length;
+  while (j > 0 && hours[j - 1].n != null && hours[j - 1].n! > 0 && hours[j - 1].n === last.n && (hours[j - 1].usual ?? 0) >= rule.stuckUsual) j--;
+  if (hours.length - j >= rule.stuck) {
+    const since = hours[j].at;
+    return { at: last.at, says: 'fails', state: 'impaired', since, reason: { code: 'stuck', since, value: last.n!, hours: hours.length - j } };
+  }
+  return { at: last.at, says: last.n ? 'qualifies' : 'holds' };
+}
+
+/**
+ * The hours a counter has sent nothing in, from the hour after its last count (or, where no count is known, from `seenFrom`,
+ * the first hour the source's window shows) to the hour starting `at`, each with its usual: what `judgeCounter` needs to see a
+ * silence that began before the hours it remembers. At most `max` hours, the newest kept.
+ */
+export function quietHours(lastCount: number | undefined, at: number, usual: (t: number) => number | undefined, seenFrom = at, max = 24 * 8): CounterHour[] {
+  // a count newer than `at` (a store or a window a little ahead of the hour judged) leaves the one hour `at` quiet
+  const from = Math.min(at, lastCount == null ? Math.ceil(seenFrom / HOUR) * HOUR : Math.floor(lastCount / HOUR) * HOUR + HOUR), out: CounterHour[] = [];
+  const start = Math.max(from, at - (max - 1) * HOUR);
+  for (let t = start; t <= at; t += HOUR) out.push({ at: t, n: null, usual: usual(t), ...(t === start && (lastCount == null || start > from) ? { open: true } : {}) });
+  return out;
+}
+
+// ---- a feed -------------------------------------------------------------------------------------------------------------
+
+/** One hour of a feed: what all its counters counted that have a usual, and their usual summed. For a feed of vehicles that
+ *  report fullness, `counted` is the vehicles reporting and `usual` the number that usually do. */
+export interface FeedHour { at: number; counted: number; usual: number }
+
+/** Fails when the hour holds less than `rule.low` of the usual (missing when it holds nothing), qualifies at `rule.up` or
+ *  more, and holds between or when the usual is too small to tell. */
+export function judgeFeed(h: FeedHour, rule: Pick<Rule, 'low' | 'up' | 'feedUsual'> = RULE): Verdict {
+  if (!(h.usual >= rule.feedUsual)) return { at: h.at, says: 'holds' };
+  const share = h.counted / h.usual;
+  if (share <= 0) return { at: h.at, says: 'fails', state: 'missing', since: h.at, reason: { code: 'none', at: h.at } };
+  if (share < rule.low) return { at: h.at, says: 'fails', state: 'impaired', since: h.at, reason: { code: 'low', at: h.at, share } };
+  return { at: h.at, says: share >= rule.up ? 'qualifies' : 'holds' };
+}
+
+/** A feed with nothing newer than `since` when the hour starting `at` should have come: missing from `since`. */
+export const staleFeed = (at: number, since?: number): Verdict =>
+  ({ at, says: 'fails', state: 'missing', since: since ?? at, reason: { code: 'stale', since } });
+
+// ---- words --------------------------------------------------------------------------------------------------------------
+
+const parts = (t: number) => {
+  const p: Record<string, string> = {};
+  for (const x of new Intl.DateTimeFormat('en-AU', { timeZone: CITY.timeZone, hourCycle: 'h23', year: 'numeric', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }).formatToParts(new Date(t))) p[x.type] = x.value;
+  return p;
+};
+/** "2 pm on 18 November 2026", "2:14 pm" on the day of `now`, "2 pm on 18 November" in the year of `now`. */
+export function when(t: number, now?: number): string {
+  const p = parts(t), h = +p.hour, clock = `${h % 12 || 12}${p.minute !== '00' ? ':' + p.minute : ''} ${h < 12 ? 'am' : 'pm'}`;
+  if (now != null) { const q = parts(now); if (q.year === p.year && q.month === p.month && q.day === p.day) return clock; if (q.year === p.year) return `${clock} on ${p.day} ${p.month}`; }
+  return `${clock} on ${p.day} ${p.month} ${p.year}`;
+}
+
+const pct = (x: number) => (x < 0.01 ? 'less than 1%' : `${Math.round(x * 100)}%`);
+/** What was seen, as the clause after a colon: "no count since 2:14 pm, when about 640 people usually pass". `unit` names
+ *  what a feed's numbers are of (people; vehicles reporting how full they are). */
+export function whyWords(r: Reason, now?: number, unit = 'count'): string {
+  switch (r.code) {
+    case 'silent': return `no count since ${r.atLeast ? 'at least ' : ''}${when(r.since, now)}, when about ${r.expected.toLocaleString('en-AU')} people would usually have passed`;
+    case 'nobody': return `it has counted nobody since ${r.atLeast ? 'at least ' : ''}${when(r.since, now)}, when about ${r.expected.toLocaleString('en-AU')} people would usually have passed`;
+    case 'stuck': return `it counted ${r.value.toLocaleString('en-AU')} in each of ${r.hours} hours running since ${when(r.since, now)}`;
+    case 'low': return `the hour from ${when(r.at, now)} held ${pct(r.share)} of the usual ${unit}, too little to be true`;
+    case 'none': return `the hour from ${when(r.at, now)} held nothing`;
+    case 'stale': return r.since != null ? `nothing newer than ${when(r.since, now)}` : 'nothing new';
+  }
+}
+
+/** The standing as one sentence: "Impaired since 2 pm on 18 November 2026: the hour from 7 pm held 8% of the usual count, too
+ *  little to be true." Empty for a counted standing. */
+export function standingWords(s: Standing | undefined, now?: number, unit?: string): string {
+  if (!s || s.state === 'counted' || !s.reason) return '';
+  const word = s.state === 'missing' ? 'Missing' : 'Impaired', r = s.reason;
+  // a silence or a stuck count says since when itself
+  const told = (r.code === 'silent' || r.code === 'nobody' || r.code === 'stuck') && r.since === s.since;
+  return `${word}${!told && s.since != null ? ` since ${when(s.since, now)}` : ''}: ${whyWords(r, now, unit)}.`;
+}
+
+// ---- on an entity, and for the present hour (L) -------------------------------------------------------------------------
+
+/** What a counter's entity carries as `props.quality` (an object, so the panel does not print it). */
+export interface CounterQuality {
+  /** what this counter is shown as: its own standing, or its feed's where the feed is not counted */
+  state: Quality;
+  since?: number;
+  /** why in words, for the panel and the reading; absent when counted */
+  why?: string;
+  /** the people counted in the hour and the usual for it from counts.json, by mode: what the field compares. The count is
+   *  null when the counter is not counted (nothing it reports may be taken as a count) */
+  walk?: [number | null, number | null];
+  ride?: [number | null, number | null];
+  /** the feed the counter belongs to, and its own standing */
+  feed: { id: string; name: string; state: Quality; since?: number; why?: string };
+}
+
+/** What a counter is shown as: its feed's standing where the feed has stepped down, its own otherwise. */
+export function shownAs(counter: Standing | undefined, feed: Standing | undefined): Standing {
+  if (feed && feed.state !== 'counted') return feed;
+  return counter ?? { state: 'counted', run: 0 };
+}
+
+/** A counter that may bend the field: its place, the mode it counts, what it counted against its usual, and the trust the
+ *  field may put in it before distance and age (1 counted, 0 not). */
+export interface FieldCounter { id: string; source: string; lat: number; lon: number; mode: Mode; count: number | null; usual: number | null; trust: number }
+/** A feed that has stepped down, for the reading to name. */
+export interface FeedDown { id: string; name: string; state: 'impaired' | 'missing'; since?: number; why: string }
+
+/**
+ * For the present hour (workstream L): from the counters' entities in the store, which may bend the field now and with what
+ * trust, and which feeds have stepped down. Only a counted counter with a count and a usual bends the field (trust 1); one that
+ * is impaired or missing is listed with trust 0 and no count, so that a cell near it can say the counts nearby are impaired.
+ * Entities without `props.quality` are not counters and are left out.
+ */
+export function forField(entities: Iterable<Entity>): { counters: FieldCounter[]; down: FeedDown[] } {
+  const counters: FieldCounter[] = [], down = new Map<string, FeedDown>();
+  for (const e of entities) {
+    const q = e.props?.quality as CounterQuality | undefined; if (!q?.feed) continue;
+    const ok = q.state === 'counted';
+    for (const mode of ['walk', 'ride'] as const) {
+      const v = q[mode]; if (!v) continue;
+      counters.push({ id: e.id, source: e.source, lat: e.lat, lon: e.lon, mode, count: ok ? v[0] : null, usual: v[1], trust: ok && v[0] != null && v[1] != null && v[1] > 0 ? 1 : 0 });
+    }
+    if (q.feed.state !== 'counted' && !down.has(q.feed.id)) down.set(q.feed.id, { id: q.feed.id, name: q.feed.name, state: q.feed.state, since: q.feed.since, why: q.feed.why ?? '' });
+  }
+  return { counters, down: [...down.values()] };
+}

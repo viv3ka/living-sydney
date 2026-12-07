@@ -152,6 +152,9 @@ export interface SourceHealth {
   latencyMs?: number;
   failures: number;
   error?: string;
+  /** what the adapter says is wrong with its data while it still answers (a feed of counts impaired or missing, since when and
+   *  why: shared/movement/quality.ts); kept while it succeeds */
+  note?: string;
   entities: number;
   events: number;
   intervalMs: number;
