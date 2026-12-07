@@ -151,5 +151,61 @@ class Network(unittest.TestCase):
         s.assertEqual(sorted((L['id'], *L['ends']) for L in s.L), sorted((L['id'], *L['ends']) for L in again))
 
 
+@unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
+class Malls(unittest.TestCase):
+    """widen_malls on a made-up mall: 20 m wide and 200 m long between two streets, its way mapped 5 m west of its middle."""
+    def run_malls(s, peds, extra=()):
+        paths.S = {'AREAS': [(box(-10, 0, 10, 200), 'plaza'), (box(-300, -300, 300, 300), 'residential')]}
+        ways = [np.array([[-50.0, 0], [-5, 0], [0, 0], [50, 0]]), np.array([[-50.0, 200], [-5, 200], [0, 200], [50, 200]])]
+        MP = [dict(hw='pedestrian', co=np.array(c, float), width=5.0) for c in peds] + [dict(hw='footway', co=np.array(c, float), width=1.8) for c in extra]
+        paths.widen_malls(ways, MP); return MP
+
+    def test_a_mall_way_runs_down_the_middle_with_the_mall_s_width(s):
+        m, arcade = s.run_malls([[[-5, 0], [-5, 100], [-5, 200]]], [[[-5, 100], [-40, 100]]])
+        s.assertAlmostEqual(m['width'], 20, delta=0.5)
+        mid = m['co'][np.abs(m['co'][:, 1] - 100) < 1e-6]
+        s.assertEqual(len(mid), 1); s.assertAlmostEqual(mid[0][0], 0, delta=0.5)
+        s.assertEqual(m['co'][0].tolist(), [-5, 0]); s.assertEqual(m['co'][-1].tolist(), [-5, 200])   # where it meets the streets
+        s.assertTrue(np.all(np.abs(m['co'][(m['co'][:, 1] > 15) & (m['co'][:, 1] < 185), 0]) < 0.5))
+        s.assertEqual(arcade['co'][0].tolist(), mid[0].tolist())   # the arcade that meets it moves with it
+        s.assertEqual(arcade['co'][-1].tolist(), [-40, 100])
+
+    def test_two_ways_down_one_mall_keep_their_places_and_share_it(s):
+        a, b = s.run_malls([[[-5, 0], [-5, 200]], [[5, 0], [5, 200]]])
+        s.assertEqual(a['co'].tolist(), [[-5, 0], [-5, 200]]); s.assertEqual(b['co'].tolist(), [[5, 0], [5, 200]])
+        s.assertAlmostEqual(a['width'], 10, delta=0.5); s.assertAlmostEqual(b['width'], 10, delta=0.5)
+
+    def test_a_way_across_a_mall_and_one_with_no_area_keep_their_places_and_widths(s):
+        a, b = s.run_malls([[[-10, 50], [10, 50]], [[100, 0], [100, 200]]])
+        s.assertEqual(a['co'].tolist(), [[-10, 50], [10, 50]]); s.assertEqual(a['width'], 5.0)
+        s.assertEqual(b['co'].tolist(), [[100, 0], [100, 200]]); s.assertEqual(b['width'], 5.0)
+
+
+@unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
+class Stations(unittest.TestCase):
+    """place_stations on two links whose start nodes share a key 500 m apart, and two stops as near as each other to a place."""
+    def entry(s, kind, x, n, entrances=()):
+        import geo
+        ll = lambda x, n: dict(zip(('lon', 'lat'), (float(v) for v in geo.inv(x, n))))
+        return dict(id=f'{kind}{x}', kind=kind, feeds=[], entrances=[ll(*e) for e in entrances], **ll(x, n))
+
+    def place(s, links, entries):
+        return paths.place_stations(entries, *paths.walk_nodes({(0, 0): links}), {})[0]
+
+    def test_a_node_is_its_key_and_its_point(s):
+        links = [dict(walk=True, ends=[7, 8], line=[[0, 0, 0, 0], [10, 0, 0, 10]], nodes=['station', None]),
+                 dict(walk=True, ends=[7, 9], line=[[500, 0, -500, 0], [510, 0, -500, 10]], nodes=[None, None])]
+        rows = s.place(links, [s.entry('station', 500, 600, [(502, 500)]), s.entry('station', 0, 100, [(3, 0)])])
+        s.assertEqual(rows, [{'id': 'station500', 'nodes': [7]}, {'id': 'station0', 'nodes': [7]}])
+
+    def test_the_nodes_found_do_not_hang_on_the_order_they_came_in(s):
+        links = [dict(walk=True, ends=[30, 31], line=[[10, 0, 0, 0], [20, 0, 0, 10]], nodes=['stop', None]),
+                 dict(walk=True, ends=[20, 21], line=[[-10, 0, 0, 0], [-20, 0, 0, 10]], nodes=['stop', None])]
+        es = [s.entry('stop', 0, 0), s.entry('station', 0, 5, [(0, 0)])]
+        a, b = s.place(links, es), s.place(links[::-1], es)
+        s.assertEqual(a, b); s.assertEqual(a[0]['nodes'], [20, 30])   # both stops within reach of the place, nearer first
+        s.assertEqual(a[1]['nodes'], [20])   # no station marked: the nearest walking node, the smaller key of two as near
+
+
 if __name__ == '__main__':
     unittest.main()
