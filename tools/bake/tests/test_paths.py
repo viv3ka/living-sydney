@@ -241,5 +241,45 @@ class AttachEnds(unittest.TestCase):
         s.assertEqual(a, b); s.assertEqual(a[0], [(-0.2, -10.0), (-0.2, 0.0)])
 
 
+@unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
+class PushGaps(unittest.TestCase):
+    """push_gaps on made-up links: a cycleway and a street joined by 18 m of footway, crossing and footpath; two riding links
+    40 m apart; a flight of steps 10 m long off the street's far end; and a node whose key repeats at another point."""
+    def run_on(s, steps=True):
+        from unittest import mock
+        def L(i, kind, ride, pts, ends):
+            return dict(id=i, kind=kind, walk=kind != 'cycleway', ride=ride, mapped=2, ends=list(ends), nodes=[None, None],
+                        line=np.array([(x, 0.0, -y) for x, y in pts]), rideWeek=paths.week('ride', kind, 0, ride))
+        links = [L(1, 'cycleway', True, [(-100, 0), (0, 0)], (1, 2)), L(2, 'path', False, [(0, 0), (6, 0)], (2, 3)),
+                 L(3, 'crossing', False, [(6, 0), (12, 0)], (3, 4)), L(4, 'footpath', False, [(12, 0), (18, 0)], (4, 5)),
+                 L(5, 'street', True, [(18, 0), (100, 0)], (5, 6)), L(6, 'steps', False, [(100, 0), (100, 10)], (6, 20)),
+                 L(7, 'street', True, [(-100, 50), (0, 50)], (10, 11)), L(8, 'path', False, [(0, 50), (20, 50)], (11, 12)),
+                 L(9, 'path', False, [(20, 50), (40, 50)], (12, 13)), L(10, 'street', True, [(40, 50), (140, 50)], (13, 14)),
+                 # key 2 again, far from the cycleway's end: not the same node, so not a riding node
+                 L(11, 'path', False, [(0, -200), (10, -200)], (2, 30))]
+        tiles = {(0, 0): links[:6], (0, 1): links[6:]}
+        with mock.patch.object(paths, 'log', lambda *a: None), mock.patch.object(paths, 'PUSH_STEPS', steps):
+            rep = paths.push_gaps(tiles)
+        return {k['id'] for k in links if k.get('push')}, links, rep
+
+    def test_opens_a_walk_of_thirty_metres_between_riding_links_and_no_longer_one(s):
+        opened, links, rep = s.run_on()
+        s.assertEqual(opened, {2, 3, 4, 6})   # the 18 m between the cycleway and the street, and the steps off the street's end
+        for k in links:
+            if k['id'] in opened: s.assertTrue(k['walk'] and k['ride'] and k['push'], k['id']); s.assertEqual(k['rideWeek']['volume'], 0)
+        s.assertEqual(rep['links opened'], 4); s.assertEqual(rep['by kind (links, km)']['crossing'], (1, 0.01))
+        s.assertEqual(rep['riding dead ends where walking goes on, before and after'], (5, 2))   # the 40 m gap's two ends remain
+
+    def test_leaves_steps_shut_when_told_to(s):
+        s.assertEqual(s.run_on(steps=False)[0], {2, 3, 4})
+
+    def test_packs_into_a_tile_that_reads_back_the_bit(s):
+        _, links, _ = s.run_on()
+        k = dict(links[2], crossing='marked', walkWeek=paths.week('walk', 'crossing', 0, True))
+        with tempfile.TemporaryDirectory() as d:
+            ptile.pack(os.path.join(d, '0_0.bin'), 0, 0, [k]); got = ptile.unpack(os.path.join(d, '0_0.bin.gz'))[0]
+        s.assertEqual((got['walk'], got['ride'], got['push']), (True, True, True))
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -1313,6 +1313,59 @@ def _links(idx):
     return out
 
 
+# ------------------------------------------------------------------ the gaps riders walk across
+PUSH_M = 30.0         # metres: the longest walk a rider walks a bicycle along between two riding links (the model's PUSH_M)
+PUSH_EPS = 0.01       # metres added to each link in the search, as the model adds them (its EPS)
+PUSH_STEPS = True     # whether a flight of steps may be one of them, as the model's rule allows
+
+
+def push_gaps(tiles):
+    """Opens to riding, in {tile: [link]}, the walk-only links riders walk their bicycles along: those on a walk of at most
+    PUSH_M between two riding links. A link u-v of length l whose ends lie d(u) and d(v) from the nearest end of a riding
+    link, along walk-only links of at most PUSH_M each, opens when d(u) + l + d(v) is at most PUSH_M. They are given the
+    riding bit and byte 1's bit 7 (`push`, riders walk their bicycles here), so a reader that ignores bit 7 sees a link riders
+    may use. The rule is the model's (tools/movement/modellib/assign.py, push_gaps, the fault of 8 December 2026): a node is
+    a key and a point in sixteenths of a metre, a length the tile's own (along in three dimensions, in quarter metres), and
+    the search the same. Run once on a network: the links it opens are riding links after it, and a second run would open
+    the walks beyond them. Their default week for riding is none. -> a report, by kind."""
+    from scipy.sparse import csr_matrix
+    from scipy.sparse.csgraph import dijkstra
+    links = [L for _, ls in sorted(tiles.items()) for L in ls]
+    ids, a, b = {}, [], []
+    for L in links:
+        for e, out in ((0, a), (1, b)):
+            p = L['line'][-e]; out.append(ids.setdefault((L['ends'][e], *(int(round(v * 16)) for v in p[:3])), len(ids)))
+    a, b = np.array(a), np.array(b); n = len(ids)
+    length = np.array([np.round(ptile.along(L['line'])[-1] * ptile.QA) / ptile.QA for L in links])
+    walk = np.array([bool(L['walk']) for L in links]); ride = np.array([bool(L['ride']) for L in links])
+    steps = np.array([L['kind'] == 'steps' for L in links])
+
+    def dead_ends(ride):   # nodes where one riding link ends and a walking link not open to riding goes on
+        rd = np.bincount(a[ride], minlength=n) + np.bincount(b[ride], minlength=n)
+        wk = walk & ~ride; wd = np.bincount(a[wk], minlength=n) + np.bincount(b[wk], minlength=n)
+        return int(((rd == 1) & (wd > 0)).sum())
+    before = dead_ends(ride)
+    riding = np.zeros(n, bool); riding[a[ride]] = True; riding[b[ride]] = True
+    w = np.flatnonzero(walk & ~ride & (length <= PUSH_M) & (PUSH_STEPS | ~steps))
+    opened = np.zeros(len(links), bool)
+    if len(w) and riding.any():
+        Lw = length[w] + PUSH_EPS
+        M = csr_matrix((np.r_[Lw, Lw], (np.r_[a[w], b[w]], np.r_[b[w], a[w]])), shape=(n, n))
+        d = dijkstra(M, indices=np.flatnonzero(riding), min_only=True, limit=PUSH_M + 1)
+        opened[w] = d[a[w]] + length[w] + d[b[w]] <= PUSH_M + 3 * PUSH_EPS
+    o = np.flatnonzero(opened)
+    rep = collections.defaultdict(lambda: [0, 0.0])
+    for i in o:   # the default week for riding is none: how many walk a bicycle across is the model's to say
+        L = links[i]; L.update(ride=True, push=True, rideWeek=week('ride', L['kind'], 0, False))
+        rep[L['kind']][0] += 1; rep[L['kind']][1] += float(length[i])
+    after = dead_ends(ride | opened)
+    out = {'links opened': len(o), 'km': round(float(length[o].sum()) / 1000, 2),
+           'by kind (links, km)': {k: (v[0], round(v[1] / 1000, 2)) for k, v in sorted(rep.items())},
+           'riding dead ends where walking goes on, before and after': (before, after)}
+    log('gaps riders walk across:', out)
+    return out
+
+
 # ------------------------------------------------------------------ the stations' nodes (city/stations.json)
 STATIONS_IN = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'shared', 'movement', '{city}', 'stations.json')
 STATION_NODE = {'station': 'station', 'stop': 'stop', 'wharf': 'wharf'}   # the kind of node that marks each kind of S's entries
@@ -1512,6 +1565,7 @@ def bake(B, OUT):
     try: inputs(S['GEO'])   # the State's bicycle network and the council areas, fetched once into GEO/paths
     except Exception as e: log('the State\'s inputs could not be fetched; riding kinds from OpenStreetMap alone:', repr(e)[:200])
     tiles = finish(build())
+    push_gaps(tiles)
     station_nodes(tiles, OUT, S['GEO'])   # before the tiles are written: it marks the nodes it lists
     done = write_tiles(OUT, tiles)
     log('p tiles', len(done), round(time.time() - t), 's')
@@ -1743,7 +1797,7 @@ if __name__ == '__main__':
             inside = lambda tx, ty: tb[0] <= tx <= tb[2] and tb[1] <= ty <= tb[3]
             box = shapely.box(tb[0] * 1000 - 500, tb[1] * 1000 - 500, (tb[2] + 1) * 1000 + 500, (tb[3] + 1) * 1000 + 500)
             log('tiles', tb)
-        net = build(box); tiles = finish(net, inside)
+        net = build(box); tiles = finish(net, inside); net.stats['gaps riders walk across'] = push_gaps(tiles)['links opened']
         if os.path.isdir(OUT + '/p'):
             for f in os.listdir(OUT + '/p'): os.remove(f'{OUT}/p/{f}')
         os.makedirs(OUT, exist_ok=True); station_nodes(tiles, OUT, S['GEO'])
