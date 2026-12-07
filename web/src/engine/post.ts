@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { EdgeLook } from './modes.ts';
+import { SU } from './select.ts';
 
 const VS = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }';
 
@@ -7,7 +8,13 @@ const VS = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,
  * HDR pipeline. The scene renders at an internal resolution; grading happens there; a final pass resamples to the
  * display's full resolution with contrast-adaptive sharpening, so a large window costs sharpness gracefully instead of detail.
  *
- *   scene (HDR, MSAA) → AO → bloom pyramid → grade (AO, focus, bloom, AgX) → [edges] → sharpen + upscale → canvas
+ *   scene (HDR, MSAA) → AO → [selection mask → its blurs] → bloom pyramid → grade (AO, focus, bloom, glow, AgX, ink) → [edges] → sharpen + upscale → canvas
+ *
+ * The selection stage runs only while something is selected (select.ts). The selected thing's whole shape is drawn alone into
+ * a mask with how near it is, and blurred twice at lower resolution: narrowly, for a band about its outline, and widely, for a
+ * halo; each blur carries the nearest depth of the thing about it. By day the band is inked black over the finished picture,
+ * as a graphic novel outlines what it means you to look at; by night the halo and the band are added as light before the tone
+ * curve, so the thing glows. Either stands at the thing's depth and is hidden where the scene is nearer.
  *
  * The edge stage belongs to a display mode. Its shader and target are made the first time a mode asks for it.
  */
@@ -17,6 +24,8 @@ export class Post {
   private mips: THREE.WebGLRenderTarget[] = []; private ups: THREE.WebGLRenderTarget[] = [];
   /** edge stage: the look to draw, how far it is faded in (0..1), and whether it had to be abandoned */
   edges: EdgeLook | null = null; edgeK = 0; edgeFailed = false; private mEdge: THREE.ShaderMaterial | null = null; private ldr2: THREE.WebGLRenderTarget | null = null;
+  /** selection stage: how far it is faded in (0 while nothing is selected), and CSS pixels to internal ones */
+  sel = 0; css = 1; private sm: THREE.WebGLRenderTarget | null = null; private sh: THREE.WebGLRenderTarget[] = []; private sq: THREE.WebGLRenderTarget[] = []; private selOn = false;
   aoOn = true; bloomOn = true; reflOn = true; dof = 1; dofMax = 1; samples = 4; sharp = 0.5; w = 1; h = 1; ow = 1; oh = 1;
 
   private mDown = this.mat(/* glsl */ `uniform sampler2D t; uniform vec2 px; uniform float first; varying vec2 vUv;
@@ -41,7 +50,7 @@ export class Post {
     void main(){ float c=0.,w=0.,z0=lz(texture2D(d,vUv+px*.12).r);
       for(int x=-2;x<=1;x++) for(int y=-2;y<=1;y++){ vec2 u=vUv+(vec2(x,y)+.5)*px; float k=exp(-abs(lz(texture2D(d,u+px*.12).r)-z0)/(z0*.006)); c+=texture2D(t,u).r*k; w+=k; }
       gl_FragColor=vec4(vec3(c/max(w,1e-4)),1.); }`, { t: null, d: null, px: new THREE.Vector2(), near: 1, far: 2 });
-  private mGrade = this.mat(/* glsl */ `precision highp float; uniform sampler2D t,a,b,m1,m2; uniform highp sampler2D d; uniform float bloom,aoK,night,soft,dof,time,expo,near,far,foc,flash; varying vec2 vUv;
+  private mGrade = this.mat(/* glsl */ `precision highp float; uniform sampler2D t,a,b,m1,m2,sn,sw; uniform highp sampler2D d; uniform vec2 px; uniform float bloom,aoK,night,soft,dof,time,expo,near,far,foc,flash,sel,bandPx,haloPx; varying vec2 vUv;
     float lz(float z){ return near*far/(far-z*(far-near)); }
     vec3 agx(vec3 v){
       const mat3 M=mat3(.842479062253094,.0423282422610123,.0423756549057051,.0784335999999992,.878468636469772,.0784336,.0792237451477643,.0791661274605434,.879142973793104);
@@ -54,9 +63,30 @@ export class Post {
       float df=dof*.8*smoothstep(.22,.74,abs(z-foc)/foc*1.6+abs(p.y)*.3-.10);
       if(df>.01){ vec3 bl=mix(c,texture2D(m1,vUv).rgb,smoothstep(0.,.55,df)); c=mix(bl,texture2D(m2,vUv).rgb,smoothstep(.55,1.2,df)); }
       c+=texture2D(b,vUv).rgb*bloom; c*=expo; c+=flash*vec3(.05,.055,.07);
-      c*=1.-dot(p*vec2(.9,1.),p*vec2(.9,1.))*.36; c=agx(c); c=mix(c,c*vec3(1.025,1.,.965)+vec3(0.,.002,.005),1.-night*.6);
+      ${'' /* the selected thing: a band about its outline, from where the narrow blur of its mask is .62 (just inside the edge)
+            out to where it is .07, so its width is set by the blur and a twig narrower than that is drawn as a stroke of it */}
+      float band=0., ink=0.; if(sel>0.){ vec2 sN=texture2D(sn,vUv).rg, sW=texture2D(sw,vUv).rg; float bn=sN.r, bw=sW.r, fw=max(fwidth(bn),.004), in_=smoothstep(.45,.75,bn);
+        band=smoothstep(.07-fw,.07+fw,bn)*(1.-smoothstep(.62-fw,.62+fw,bn))*sel; float halo=bw*(1.-in_)*sel;
+        if(band+halo>0.){
+          ${'' /* hidden where the scene is nearer than the thing. The ground before a thing's foot is nearer than its foot by as
+                much as the ground falls away per pixel times the pixels the band reaches from the edge, so that much is let pass;
+                the slope is taken on the gentler side, so that an edge in the depth does not count as one */}
+          float zr=lz(texture2D(d,vUv+vec2(px.x,0.)).r), zl=lz(texture2D(d,vUv-vec2(px.x,0.)).r), zu=lz(texture2D(d,vUv+vec2(0.,px.y)).r), zd=lz(texture2D(d,vUv-vec2(0.,px.y)).r);
+          float sl=max(min(abs(zr-z),abs(z-zl)),min(abs(zu-z),abs(z-zd))), oN=64./max(sN.g,1e-4), oW=64./max(sW.g,1e-4);
+          float shN=step(oN-.35-oN*.004-sl*bandPx,z), shW=step(oW-.35-oW*.004-sl*haloPx,z); band*=shN; in_*=shN; halo*=shW; }
+        float g=smoothstep(.15,.45,night); ink=band*(1.-g);
+        c+=vec3(1.,.80,.52)*(halo*.3+band*.55+in_*.012*sel)*g; }
+      c*=1.-dot(p*vec2(.9,1.),p*vec2(.9,1.))*.36; c=agx(c); c=mix(c,c*vec3(1.025,1.,.965)+vec3(0.,.002,.005),1.-night*.6); c=mix(c,vec3(.014,.015,.018),ink);
       float n=fract(sin(dot(gl_FragCoord.xy+fract(time)*61.,vec2(12.9898,78.233)))*43758.5453); gl_FragColor=vec4(clamp(c,0.,1.)+(n-.5)*.009,1.); }`,
-    { t: null, a: null, b: null, m1: null, m2: null, d: null, bloom: 0.05, aoK: 1, night: 0, soft: 0, dof: 1, time: 0, expo: 1, near: 1, far: 2, foc: 1, flash: 0 });
+    { t: null, a: null, b: null, m1: null, m2: null, sn: null, sw: null, d: null, px: new THREE.Vector2(), bandPx: 4, haloPx: 30, bloom: 0.05, aoK: 1, night: 0, soft: 0, dof: 1, time: 0, expo: 1, near: 1, far: 2, foc: 1, flash: 0, sel: 0 });
+  /** the selection mask's blur: one direction of a Gaussian over its shape (r), its taps spread to reach three sigmas, and
+   *  the greatest nearness (g) under them, so the thing's depth reaches as far as its blur does */
+  private mSelBlur = this.mat(/* glsl */ `uniform sampler2D t; uniform vec2 dir; uniform float sig; varying vec2 vUv;
+    void main(){ float st=max(1.,sig*.25), s=0., w=0., m=0.; for(int i=-12;i<=12;i++){ float x=float(i)*st, k=exp(-x*x/(2.*sig*sig)); vec2 v=texture2D(t,vUv+dir*x).rg; s+=v.r*k; w+=k; m=max(m,v.g); } gl_FragColor=vec4(s/w,m,0.,1.); }`, { t: null, dir: new THREE.Vector2(), sig: 1 });
+  /** the selection mask halved: the mean of each four texels' shape, and the greatest of their nearness */
+  private mHalf = this.mat(/* glsl */ `uniform sampler2D t; uniform vec2 px; varying vec2 vUv;
+    void main(){ vec2 a=texture2D(t,vUv-px*.5).rg, b=texture2D(t,vUv+vec2(px.x,-px.y)*.5).rg, c=texture2D(t,vUv+vec2(-px.x,px.y)*.5).rg, d=texture2D(t,vUv+px*.5).rg;
+      gl_FragColor=vec4((a.r+b.r+c.r+d.r)*.25,max(max(a.g,b.g),max(c.g,d.g)),0.,1.); }`, { t: null, px: new THREE.Vector2() });
   /** Contrast-adaptive sharpening while resampling to the display. */
   private mFinal = this.mat(/* glsl */ `precision highp float; uniform sampler2D t; uniform vec2 px; uniform float sharp; varying vec2 vUv;
     void main(){ vec3 c=texture2D(t,vUv).rgb, n=texture2D(t,vUv+vec2(0.,px.y)).rgb, s=texture2D(t,vUv-vec2(0.,px.y)).rgb, e=texture2D(t,vUv+vec2(px.x,0.)).rgb, w=texture2D(t,vUv-vec2(px.x,0.)).rgb;
@@ -69,12 +99,30 @@ export class Post {
 
   /** w,h: internal render size · ow,oh: canvas size */
   size(w: number, h: number, ow: number, oh: number) {
-    this.w = w; this.h = h; this.ow = ow; this.oh = oh; for (const x of [this.rt, this.refl, this.ao, this.ao2, this.ldr, this.ldr2, ...this.mips, ...this.ups]) x?.dispose(); this.ldr2 = null;
+    this.w = w; this.h = h; this.ow = ow; this.oh = oh; for (const x of [this.rt, this.refl, this.ao, this.ao2, this.ldr, this.ldr2, ...this.mips, ...this.ups]) x?.dispose(); this.ldr2 = null; this.dropSel();
     const mk = (a: number, b: number, extra: any = {}) => new THREE.WebGLRenderTarget(Math.max(1, a | 0), Math.max(1, b | 0), { type: THREE.HalfFloatType, depthBuffer: false, ...extra });
     this.rt = mk(w, h, { depthBuffer: true, samples: this.samples }); this.rt.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
     this.refl = mk(w / 2, h / 2, { depthBuffer: true }); this.refl.texture.minFilter = this.refl.texture.magFilter = THREE.LinearFilter;
     this.ao = mk(w / 2, h / 2, { type: THREE.UnsignedByteType }); this.ao2 = mk(w / 2, h / 2, { type: THREE.UnsignedByteType }); this.ldr = mk(w, h, { type: THREE.UnsignedByteType });
     this.mips = []; this.ups = []; let a = w / 2, b = h / 2; for (let i = 0; i < 6 && a > 8 && b > 8; i++, a /= 2, b /= 2) { this.mips.push(mk(a, b)); this.ups.push(mk(a, b)); }
+  }
+  /** Give the selection stage's targets back. */
+  dropSel() { for (const x of [this.sm, ...this.sh, ...this.sq]) x?.dispose(); this.sm = null; this.sh = []; this.sq = []; }
+  /**
+   * Draw the selected thing's mask (`mask` draws it into the target it is given) and blur it: narrowly at half resolution, for
+   * an ink line about 2.6 CSS pixels wide, and widely at a quarter, for a halo about 11.
+   */
+  private drawSel(cam: THREE.PerspectiveCamera, mask: (to: THREE.WebGLRenderTarget) => void) {
+    const mk = (d: number) => new THREE.WebGLRenderTarget(Math.max(1, Math.round(this.w / d)), Math.max(1, Math.round(this.h / d)), { type: THREE.HalfFloatType, depthBuffer: false });
+    if (!this.sm) { this.sm = mk(1); this.sh = [mk(2), mk(2), mk(2)]; this.sq = [mk(4), mk(4)]; }
+    SU.uSelClip.value.set(cam.near, cam.far);
+    const r = this.r, col = r.getClearColor(new THREE.Color()), al = r.getClearAlpha(); r.setClearColor(0x000000, 0); r.setRenderTarget(this.sm); r.clear(); r.setClearColor(col, al); mask(this.sm);
+    const h = this.mHalf.uniforms, b = this.mSelBlur.uniforms, [h0, h1, h2] = this.sh, [q0, q1] = this.sq;
+    const blur = (from: THREE.WebGLRenderTarget, via: THREE.WebGLRenderTarget, to: THREE.WebGLRenderTarget, sig: number) => {
+      b.sig.value = sig; b.t.value = from.texture; b.dir.value.set(1 / from.width, 0); this.pass(this.mSelBlur, via); b.t.value = via.texture; b.dir.value.set(0, 1 / from.height); this.pass(this.mSelBlur, to);
+    };
+    h.t.value = this.sm.texture; h.px.value.set(1 / this.sm.width, 1 / this.sm.height); this.pass(this.mHalf, h0); blur(h0, h1, h2, Math.max(0.7, (2.6 * this.css) / 1.53 / 2));
+    h.t.value = h0.texture; h.px.value.set(1 / h0.width, 1 / h0.height); this.pass(this.mHalf, q0); blur(q0, q1, q0, Math.max(1, (11 * this.css) / 4));
   }
   /** Give the edge stage's target back once its mode has faded out. */
   dropEdges() { this.ldr2?.dispose(); this.ldr2 = null; }
@@ -104,8 +152,9 @@ export class Post {
     return this.ldr2;
   }
   private pass(m: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget | null) { this.quad.material = m; this.r.setRenderTarget(to); this.r.render(this.scene, this.cam); }
-  render(scene: THREE.Scene, cam: THREE.PerspectiveCamera, o: { night: number; soft: number; dist: number; time: number; expo: number; flash: number }) {
+  render(scene: THREE.Scene, cam: THREE.PerspectiveCamera, o: { night: number; soft: number; dist: number; time: number; expo: number; flash: number; mask?: ((to: THREE.WebGLRenderTarget) => void) | null }) {
     const r = this.r; r.setRenderTarget(this.rt); r.clear(); r.render(scene, cam); const D = this.rt.depthTexture;
+    const selOn = this.sel > 0 && !!o.mask; if (selOn) this.drawSel(cam, o.mask!); else if (this.selOn) this.dropSel(); this.selOn = selOn;
     if (this.aoOn) {
       let u = this.mAo.uniforms; u.d.value = D; u.px.value.set(1 / this.w, 1 / this.h); u.ip.value.copy(cam.projectionMatrixInverse); u.rad.value = Math.min(90, 10 + o.dist * 0.0035); this.pass(this.mAo, this.ao);
       u = this.mBlur.uniforms; u.t.value = this.ao.texture; u.d.value = D; u.px.value.set(2 / this.w, 2 / this.h); u.near.value = cam.near; u.far.value = cam.far; this.pass(this.mBlur, this.ao2);
@@ -116,6 +165,7 @@ export class Post {
     for (let i = this.mips.length - 2; i >= 0; i--) { const u = this.mUp.uniforms; u.t.value = up.texture; u.b.value = this.mips[i].texture; u.px.value.set(1 / up.width, 1 / up.height); this.pass(this.mUp, this.ups[i]); up = this.ups[i]; }
     const u = this.mGrade.uniforms; u.t.value = this.rt.texture; u.d.value = D; u.a.value = this.ao2.texture; u.b.value = up.texture; u.m1.value = this.mips[0].texture; u.m2.value = (this.mips[1] ?? this.mips[0]).texture;
     u.bloom.value = this.bloomOn ? 0.012 + 0.03 * o.night : 0; u.aoK.value = this.aoOn ? 1 - 0.4 * o.night : 0; u.night.value = o.night; u.soft.value = Math.max(o.night, o.soft); u.dof.value = this.dof * this.dofMax; u.time.value = o.time; u.expo.value = o.expo; u.near.value = cam.near; u.far.value = cam.far; u.foc.value = o.dist; u.flash.value = o.flash;
+    u.sel.value = selOn ? this.sel : 0; u.px.value.set(1 / this.w, 1 / this.h); u.bandPx.value = 2.6 * this.css + 2; u.haloPx.value = 33 * this.css; u.sn.value = selOn ? this.sh[2].texture : null; u.sw.value = selOn ? this.sq[0].texture : null;
     this.pass(this.mGrade, this.ldr);
     let out = this.ldr; if (this.edgeK > 0 && this.edges) { try { out = this.drawEdges(cam, this.edges, o.time, o.dist); } catch (e) { console.warn('edge stage off:', e); this.edges = null; this.edgeK = 0; this.edgeFailed = true; } }
     const f = this.mFinal.uniforms; f.t.value = out.texture; f.px.value.set(1 / this.w, 1 / this.h); f.sharp.value = this.sharp; this.pass(this.mFinal, null);

@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { U } from './env.ts';
 import { groundMaterial } from './ground.ts';
-import { buildingMaterial, depthMaterial } from './buildings.ts';
+import { buildingMaterial, buildingProbe, buildingSel, depthMaterial } from './buildings.ts';
 import { waterMaterial, shore } from './water.ts';
 import { decodeHeight, type Sections } from './codec.ts';
 import { SPAN } from './camera.ts';
-import { NearTrees, lampMaterial, treeDepth, treeGeometry, treeMaterial, treeUniforms, type TreeSource } from './trees.ts';
+import { NearTrees, arborSel, lampMaterial, treeDepth, treeGeometry, treeMaterial, treeSel, treeUniforms, type TreeSource } from './trees.ts';
+import type { MaskList } from './select.ts';
 import { SPECIES, loadSpecies } from './species.ts';
 
 export interface CityMeta {
@@ -217,6 +218,25 @@ export class City {
     }
     return best;
   }
+  /** The selected tree, for the selection mask (select.ts): the clumps of its tile and its neighbours', and the mesh drawing it whole, if one does. */
+  treeMask(x: number, z: number): MaskList {
+    const out: MaskList = [], tx = Math.floor(x / 1000), ty = Math.floor(-z / 1000);
+    for (let j = ty - 1; j <= ty + 1; j++) for (let i = tx - 1; i <= tx + 1; i++) { const m = this.tiles.get(`t${i}_${j}`)?.trees?.mesh; if (m?.visible) out.push([m, treeSel]); }
+    for (const m of this.near.holding(x, z)) out.push([m, arborSel]);
+    return out;
+  }
+  /** The drawn building meshes that may hold a building in box (x0, z0, x1, z1), near and far. */
+  private buildingsIn(box: readonly number[], far: boolean): THREE.Mesh[] {
+    const out: THREE.Mesh[] = [], S = far ? 4000 : 1000;
+    for (let ty = Math.floor(-box[3] / S); ty <= Math.floor(-box[1] / S); ty++) for (let tx = Math.floor(box[0] / S); tx <= Math.floor(box[2] / S); tx++)
+      for (const k of far ? ['l'] : ['b', 'm']) { const t = this.tiles.get(`${k}${tx}_${ty}`); if (t?.state === 2) for (const o of t.objs) if (o.visible) out.push(o as THREE.Mesh); }
+    return out;
+  }
+  private bldSel = buildingSel(false); private bldFarSel = buildingSel(true);
+  /** The selected building, for the selection mask (select.ts); its materials keep only what lies in its box and is like it. */
+  buildingMask(box: readonly number[]): MaskList { return [...this.buildingsIn(box, false).map((o) => [o, this.bldSel] as MaskList[number]), ...this.buildingsIn(box, true).map((o) => [o, this.bldFarSel] as MaskList[number])]; }
+  /** The near building meshes about a box, each to be drawn with what tells one building from another (Engine.probe). */
+  buildingProbe(box: readonly number[]): MaskList { return this.buildingsIn(box, false).map((o) => [o, buildingProbe]); }
   /** Where a ray meets the ground (or water). */
   ground(ray: THREE.Ray, out = new THREE.Vector3()): THREE.Vector3 | null {
     if (ray.direction.y > -0.01) return null; let y = 10;
