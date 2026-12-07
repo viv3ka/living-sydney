@@ -1,0 +1,257 @@
+# L. The present hour: hand-over
+
+Workstream L of `docs/ACTIVE_TRAVEL_PLAN.md`, on branch `claude/active-travel-l-hour-652391` (from `7df8bfb`). Nothing is
+pushed, merged or deployed.
+
+| Commit | What |
+|---|---|
+| 4b77988 | `server/src/movement/`, the three lines in `main.ts`, holidays, the tools, the fixtures and `tests/hour.test.ts` |
+| (this) | this hand-over |
+
+Every 15 s the server now sets the env reading `movement` in both cities, to the contract (`MovementReading` in
+`shared/movement/shapes.ts`, checked by `validateReading` before it is sent; a reading that breaks the contract is not sent and
+the log says why). It reads the store and the tables and nothing else. It adds no adapter and no request to any provider, so
+`SYDNEY_SOURCES` is unchanged.
+
+## What was built
+
+All of it is in `server/src/movement/`, pure where it can be.
+
+- **`day.ts`: the day.**
+  - The kind of day: a public holiday where `shared/movement/<id>/holidays.json` names the date, else weekday, Saturday or
+    Sunday. The tables take a holiday as a Sunday, as the page does.
+  - School: a weekday within a term of C's `school-days.json`, and not a holiday or a day the term closes.
+  - Sunrise and sunset, from `_astro.ts`, to the minute.
+  - Whether it is dark now (the sun more than 6° down, civil twilight over), and **how often this clock hour is dark across
+    the year** (`darkShares`). The usual of an hour is a mean over dark days and light ones, so darkness is set against that
+    share (see "Weather").
+- **`holidays.json`, both cities, 2026 and 2027**, made by `tools/movement/holidays_json.py` from the downloads C's
+  `holidays.py` reads (cloned into this worktree's `.geo/holidays/`, nothing fetched). NSW's Bank Holiday is left out, as C
+  leaves it. Victoria's source has not yet got the Friday before the 2027 Grand Final; the file says so under `missing`.
+- **`conditions.ts`: the weather's multipliers**, each row of `parameters.json`'s `weather` whose condition holds, multiplied
+  together by row, from the env reading `weather`:
+  - walking: rain by band, the hour after rain (dry now, 0.5 mm or more in the last two hours, kept by `RainMemory` in the
+    history's kv), heat in dry hours from 10 am to 7 pm, darkness;
+  - riding: light and heavy rain (the bands' fallbacks, 0.1 and 2 mm), wind from 40 to 62 km/h (the middle of each range the
+    parameters give), darkness, and apparent temperature (`rideTemperature`, recreation at 1.65 times the commuter's k, the
+    middle of 1.3 to 2).
+  - Each mode's `why` names what applied ("rain at 3.0 mm an hour: 35% fewer for commuting and errands").
+- **`arrivals.ts` and `stations.ts`: arrivals.** A vehicle comes to rest at a station, stop or wharf in one of four ways,
+  depending on what its feed reports:
+  - `status`: STOPPED_AT with the stop's name, matched against S's `feeds[].names` (Sydney Metro, light rail and ferries).
+    A name S does not carry is counted, and the server's log lists them once an hour.
+  - `speed`: under 0.5 m/s within reach of a stop (Sydney's buses, Metro, light rail, ferries).
+  - `hold`: no speed (Sydney's and Victoria's trains). The reported place stays put within reach of a station for two reports
+    running: at least 45 s, and at least the feed's interval and one look more.
+  - `pass`: Victoria's trams and buses report a place once a minute and trains every 30 s, too seldom to see one stand. The
+    stretch between two places passes a stop on the vehicle's line, slowly enough (10 m/s or less) that it could have stopped.
+    This one is inferred, and the pulse says so.
+  - Lines are matched where the label is the line as S names it: buses, trams, light rail, ferries and Metro Trains
+    Melbourne's lines. Sydney's trains and Metro and V/Line's trains are not, because their labels and S's names differ.
+- **`pulses.ts`: pulses.**
+  - `n` is S's `perService` for the station at this hour of this kind of day, times the vehicle's fullness against its usual
+    where there is one, times `streetShare` (applied here, not by the page).
+  - `t` is in seconds.
+  - A pulse is kept four minutes; the reading carries the two newest at each station, **oldest first**, since the page draws
+    the last pulse it reads on each stream. At most 400 go out.
+  - Where the bake has written `city/stations.json`, only stations with nodes are sent; until then, all of them.
+  - Every `why` says from what the size comes: "the 8:59am M1 Metro train at rest at Sydenham Station; about 46 people
+    usually leave each one here at this hour on a weekday, from Transport for NSW's figures". Melbourne's tram and bus stops
+    say instead "its crowd is the network's riders shared among the stops by the timetable, not counted here". That follows
+    S's warning that a number per stop there states the method as if it were a finding.
+- **Grounds.**
+  - A fixture of kind sports, concert, festival or theatre, among the store's events, at one of S's grounds with a capacity
+    (by place within 400 m, or by name).
+  - Starting within 45 minutes, it releases the capacity, shared among the stations that serve the ground, about 22
+    minutes before the start.
+  - Its `why` names the fixture and says "the crowd is the ground's capacity (21,000, Wikidata) shared among the 2
+    stations serving it, a simulation, not tickets sold or people counted". A ground with no capacity releases nothing.
+- **`fullness.ts`: a line's usual fullness.**
+  - It is a running mean of the categories, by line, kind of day and hour, as the rules keep their baselines: a step of
+    1/(n+1), never under 2%. It is kept in the history's kv every five minutes.
+  - It is seeded from S's `fullness.lines`. A seed weighs the arrivals behind its cell where S's table gives `arrivals` (on
+    S's branch, not yet here), else nothing.
+  - No vehicle is called fuller or emptier than usual where fewer than 40 arrivals lie behind the cell.
+  - A line with no seed has no usual until its first report is four weeks old.
+  - A category becomes people only where the provider defines it (Sydney's buses, M1, L2 to L4): the middle of its range,
+    or its least where it has no top (standing room: 47 or more on a bus).
+  - Trains, ferries and L1 get no fullness, and Melbourne's feeds report none.
+- **`field.ts`: the field.**
+  - Each source is a point with a ratio, a trust and a reach, laid on 250 m cells. A cell's trust is 1 − Π(1 − wᵢ), with
+    wᵢ = trustᵢ · exp(−(d/reach)²) cut at twice the reach. Its ratio is the trust-weighted mean in logs.
+  - Counters win a cell where their trust there is at least the vehicles'.
+  - Counters:
+    - Only counted counters with a count and a usual count, through Q's `forField`.
+    - The ratio is (count + 10) / (usual + 10), so a quiet counter's few cannot bend the field.
+    - The reach is 300 m walking and 700 m riding.
+    - A counter keeps full trust for two hours from the start of its hour, and loses half each hour after.
+  - Vehicles:
+    - The fullness ratio is laid on the stop each vehicle came to rest at, walking only. Each arrival gives a trust of 0.2,
+      a vehicle cell at most 0.4, reach 300 m, kept 45 minutes.
+  - The grid covers the evidence within 10 km of its densest place. How many counters it leaves out is said in `why`.
+- **`hour.ts`: `PresentHour`**, which ties these together, sets the env reading, and puts the sentences (below) in the store
+  as observations. `loadTables()` reads the tables; a city without `stations.json` gets no reading.
+- **`main.ts`, three lines of mine**: line 20 `import { presentHour } from './movement/hour.ts';`, line 47
+  `const present = presentHour(store, db);` and line 57, the 15 s timer. Nothing in `server/src/core/` changed.
+- **Tools** (`tools/movement/`), none of which asks a provider:
+  - `hour_replay.ts`: arrivals found against the timetable over a recording.
+  - `reading_replay.ts`: the whole reading over a recording, with its size.
+  - `field_day.ts`: the counters' field on a recorded day of the City of Melbourne's counts.
+  - `hour_fixtures.ts`: cuts the fixtures.
+  - `holidays_json.py`: the holidays files.
+  - `weather_normal.ts`: the weather's yearly divisors from a download (see "Still owed").
+
+## How it was verified
+
+**On real recordings: arrivals.** I ran `hour_replay.ts` on the four recorded hours (8 am and 5 pm, Monday 7 December
+2026). For each kind of station it sets arrivals found against S's usual services (alightings over `perService`):
+
+| Stations served by | Sydney 8 am | Sydney 5 pm | | Stations served by | Melbourne 8 am | Melbourne 5 pm |
+|---|---|---|---|---|---|---|
+| suburban trains | 0.96 | 0.93 | | suburban trains | 0.96 | 0.93 |
+| suburban and intercity | 0.91 | 0.92 | | suburban and V/Line | 0.74 | 0.78 |
+| Metro | 0.96 | 1.03 | | V/Line only | 0.62 | 0.64 |
+| buses | 0.76 | 0.82 | | buses | 0.90 | 0.93 |
+| light rail | 0.71 | 0.72 | | trams | 0.56 | 0.51 |
+| ferries | 0.73 | 0.68 | | | | |
+
+- Sydney's suburban stations: median 1.00, with the middle half from 0.88 to 1.07.
+- Melbourne's trams are found at about the share of the fleet the feed carries. At 8 am it showed about 218 trams at a time,
+  where the timetable's calls imply about 400 in service.
+- Sydney's light rail and ferries are under, probably because a recording keeps no stop status and they are found by
+  speed alone. Live, STOPPED_AT should add to them.
+- Buses pass stops where no one waits, so fewer arrivals than timetabled calls are expected.
+- Two numbers were tuned, each on these recordings:
+  - A hold of 30 s found too many trains and 60 s too few.
+  - Without the 10 m/s limit, Melbourne's express trains were counted at every station they ran through (suburban 1.27).
+
+**On real recordings: the whole reading.** `reading_replay.ts` ran every frame of all four hours through `PresentHour`:
+
+- Every reading kept the contract.
+- 7,300 to 15,500 pulses were made in an hour.
+- The reading was 72 to 99 KB.
+- There was no field, since a recording keeps no fullness.
+
+**On real recordings: the fixtures.** `tests/hour.test.ts` checks, against the timetable, the arrivals in two 15-minute cuts
+(`tests/fixtures/hour/README.md`):
+
+- Sydney, held trains: Town Hall 21 against 24.7, Central 43 against 44.6. Metro by speed at Barangaroo.
+- Melbourne: trams passing the Collins Street stops at 0.9 to 1.0 of the timetable, and Flinders Street by held and passed
+  trains.
+
+**On a real recorded day: the counters' field.** `field_day.ts` made the City of Melbourne's counts for a day into the
+entities the live adapter makes and ran each hour through `PresentHour`:
+
+- **25 September 2026**, the Friday before the Grand Final, a holiday, against Sunday's usual. The 98 counters ran ×1.61 at
+  9 am, the parade, and ×1.4 to ×1.9 in the evening.
+- **3 November**, Melbourne Cup. ×0.71 to ×0.82 through the day; the crowd was at Flemington, not in the city.
+- **10 November**, an ordinary Tuesday. ×0.88 to ×1.26.
+- At each counter the field lay on the same side of one as the counter in 81 to 98% of hours. Its median distance from the
+  counter's own ratio was ×1.06 to ×1.16.
+- The grid was 22 by 19 cells; the reading without pulses was 2 KB.
+- The 25 September cut is a fixture, and the test checks that the field is from counters alone and over one at Bourke
+  Street Mall.
+
+**Made-up entities**, in the adapters' shapes, because no recording keeps props and no event source runs in either city:
+
+- STOPPED_AT with a known and an unknown stop name.
+- A stopping, an express and a passing train.
+- Standing-room buses at Bondi Beach on route 333. Their pulse is about ×1.9 its usual, the field is from vehicles alone
+  with trust at most 0.4, and the "fuller than usual" sentence appears. S's `arrivals` are added in the test as S's branch
+  would add them.
+- A stepped-down feed.
+- A fixture at a ground with a capacity, and one at a ground without.
+- A made-up year of weather for the yearly divisors.
+
+**Live, Melbourne, for about four minutes.** Port 8811, history in a scratch folder, only `weather-now` and the three
+counter feeds enabled, no key read:
+
+- The reading came out with `walk.why` "the field is from 100 live counters alone".
+- The City of Melbourne's count lines were named as impaired since 2 pm on 18 November.
+- Riding was at ×0.94 for 13 °C apparent.
+- The sentence: "76 pedestrian counters counted 10,242 people on foot in their last hour, 28% fewer than their usual …".
+- The run showed three faults, all fixed since:
+  - a usual printed with a decimal;
+  - a plural name with a singular verb;
+  - a grid 153 by 111 cells (68 KB), because two of the City of Casey's counters lie 40 km out.
+- I meant the run to last two and a half minutes. `timeout` ended `npx` but not its node child, so I stopped it by hand
+  after about four.
+
+`npm run typecheck`, `npm test` (366 passed) and `CITY=melbourne npm test` (418 passed) are clean.
+
+## What was not verified
+
+- **Sydney's live vehicles, and Melbourne's.** Neither feed answers without a key, so these never reached the reading here:
+  - stop status and stop names;
+  - fullness;
+  - each vehicle's own report time, which the live `hold` and `pass` rules use where a recording has only frame times.
+- **Unmatched Sydney stop names.** The recordings keep no props, so I could list none. The server logs them once an hour
+  ("movement: stop names no station carries…").
+- **The field from vehicles on real reports.** Tested only on made-up buses.
+- **Grounds on a real fixture.** Neither city has an event source that names fixtures.
+- **The page.** `city/stations.json` is not baked yet, so no pulse is drawn, and I have not looked at the page.
+
+## What the orchestrating session must run against the keyed feeds, and how
+
+1. **Sydney, an hour with the key.** Run the server on a spare port as usual.
+   - Read the reading:
+     `curl -s --compressed localhost:<port>/api/snapshot | jq '.env[] | select(.key=="movement") | .value | {day, school, sun, walk, ride, pulses: (.pulses|length)}'`.
+   - Check that Metro, light rail and ferry pulses say "stopped at".
+   - After the hour, take the log's "stop names no station carries" line to S.
+   - Check that buses with occupancy give pulses with `full`, and a `field.walk` whose `walk.why` says "from the fullness of
+     … alone". This needs S's `arrivals` merged, or 40 live reports in a line's hour.
+   - `npx tsx tools/movement/hour_replay.ts` on a recording of that hour gives the arrival table again.
+2. **Melbourne, the same**, for trains, trams and buses. No fullness is expected.
+3. **The weather's yearly divisors**, one request per city (Open-Meteo's archive, CC BY 4.0). The exact request is at the top
+   of `tools/movement/weather_normal.ts`. Then run `CITY=<id> npx tsx tools/movement/weather_normal.ts <download>` and commit
+   `shared/movement/<id>/weather-normal.json`. The reading uses it as soon as it exists.
+
+## Decisions taken here, for the orchestrating session or Viveka
+
+- **The reading's size.** With pulses it is 72 to 99 KB every 15 s, to every page, and the stream is not compressed. Most
+  pulses are one to six people at bus and tram stops. Three ways to cut it: send only pulses of three or more people, move
+  the provider's words out of each `why`, or send every 30 s. None is done.
+- **Where the reading names stepped-down feeds and the field's source.** The contract has no field for them, so they go in
+  `walk.why` and `ride.why`, without changing the contract.
+- **Riding on a holiday is not applied.** The page takes a holiday's usual from Sunday's, and the parameters' 0.25 and 1.37
+  are against a working weekday.
+- **Darkness is set against how often the clock hour is dark** (in Melbourne a dark 6 pm is ×0.74 and a light one ×1.19,
+  against a usual that is dark on 42% of the year's days). The parameters' 0.62 and 0.72 are applied to the rows they name, all three.
+- **Events.** A ground's crowd arriving before the start is drawn. Its emptying after the end is not: a pulse carries people
+  out of a station, and the contract has nothing for people walking to one. Street closures carrying people are not
+  done either.
+- **Fullness in people.** A standing-room report is taken as its least, 47 on a bus, so a fuller bus is if anything
+  understated. With the 2% floor, the running mean forgets its seed after about 50 reports; the seed's weight still
+  decides the 40-arrival rule.
+- **Measured numbers.**
+  - The arrival rule: still 0.5 m/s, hold 45 s and two reports, a pass reach of 30 m for trams and buses and 80 m for
+    trains, at 10 m/s at most.
+  - The field: reaches 300 and 700 m, the shrink of 10, the trust 0.4 for vehicles. The field day backs these, but they
+    are mine.
+- **Contract gaps, read without changing it.** `Station` has no `lines`, `streetShare` or `venues`, and `StationsFile` has
+  no `venues`; S's file has them, and `stations.ts` (`StationMore`) and `pulses.ts` (`Ground`) read them where present.
+
+## What a visitor would notice
+
+- Once the bake writes `city/stations.json`, crowds leave stations and stops as trains, trams, buses and ferries come in. A
+  link's panel says which vehicle, at what time, and that the crowd's size is the provider's usual for the hour, not a count.
+- In rain, dark or heat, fewer people walk and ride than on a dry, mild day at that hour.
+- In central Melbourne, while the City's counters are counting, the streets near counters that are busier than usual carry
+  more people, and quieter ones fewer.
+- In Sydney the same happens round stops where buses, Metro and light rail come in fuller or emptier than their line's
+  usual.
+
+## The sentences the reading supports
+
+| Sentence | Marked | Example |
+|---|---|---|
+| Counters against their usual, when three or more fresh counters with a usual of 20 or more are 15% or more off | observed | "76 pedestrian counters counted 10,242 people on foot in their last hour, 28% fewer than their usual 14,303 for the hour on a weekday." (live) |
+| A feed of counters stepped down | observed | "The City of Melbourne's count lines: not counting as they should since 2 pm on 18 Nov, so the map's people leave them out." (live) |
+| Counters in rain against the multiplier | correlation | "In rain at 3.0 mm an hour, 98 pedestrian counters counted 30% fewer people than their usual for the hour; the map's multiplier for this hour predicts 35% fewer for commuting and errands." (the form; not yet seen) |
+| A line fuller than usual: half or more of the last 20 minutes' arrivals, and three or more, in a category 15% or fewer of its vehicles usually reach, and over 1.3 times the usual | observed (the category is the feed's; the usual is the provider's model and the server's mean) | "4 of the last 6 Route 333 buses to arrive reported standing room only; at this hour on a weekday about 12% of its buses usually are." (made up) |
+| Fewer people drawn for the weather | inferred | "Fewer people are drawn walking than usual for this hour (rain at 3.0 mm an hour: …): a model's estimate from studies of weather and walking, not a count." (the form; not yet seen) |
+| A ground's crowd | inferred | "A made-up match at … starts at …: the map draws its crowd arriving at 2 stations near the ground, sized from the ground's capacity, a simulation rather than tickets sold or people counted." (made up) |
+
+No sentence or `why` gives an estimate as a count. Every pulse's `why` says "usually", "not counted here" or "capacity …
+a simulation", and a test holds to it. A vehicle's fullness appears only as a ratio against its line's usual. The field's
+`why` calls it a correlation.
