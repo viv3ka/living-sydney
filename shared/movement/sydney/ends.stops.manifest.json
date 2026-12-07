@@ -1,0 +1,132 @@
+{
+ "asof": "2026-12",
+ "made": "python -I tools/movement/stops.py sydney write",
+ "file": ".geo/sydney/movement/stops.npz",
+ "rows": 25853,
+ "byKind": {
+  "station": 200,
+  "stop": 25600,
+  "wharf": 53
+ },
+ "days": [
+  "weekday",
+  "saturday",
+  "sunday"
+ ],
+ "hours": "hour of the day, 0 to 23, local time",
+ "arrays": {
+  "id": "the stop: a station or stop group id as in stations.json, or a stop id of the timetable",
+  "kind": "station, stop or wharf",
+  "name": "the provider's name",
+  "lat": "degrees",
+  "lon": "degrees",
+  "src": "an index into sources",
+  "basis": "count, model or spread, as stations.json uses them",
+  "alight": "[rows, 3 kinds of day, 24 hours]: people leaving vehicles there in the hour, on the mean day of that kind",
+  "board": "the same for people boarding",
+  "alightLo": "where a row is read from loads in bands (Sydney's buses and wharves): the fewest who can have got off, by the bands alone",
+  "alightHi": "and the most",
+  "boardLo": "the same for boarding",
+  "boardHi": "and the most",
+  "services": "vehicles calling in the hour on the mean day of that kind, where a source gives them"
+ },
+ "nan": "a value no source gives",
+ "sources": [
+  {
+   "id": "tfnsw-station-entries-exits+tfnsw-opal-tap-on-off-samples+tfnsw-opal-tap-data",
+   "name": "Transport for NSW: entries and exits by month, 2025-11 to 2026-10, spread over the hours of each kind of day by the station's own Opal taps in a sample week (24 February to 1 March 2020, or a 2016 week where 2020 has none), corrected to the year by Opal Tap Data in the provider's regions: our spreading of the provider's count",
+   "licence": "CC BY",
+   "asof": "2026-10"
+  },
+  {
+   "id": "tfnsw-station-entries-exits+tfnsw-opal-assignment-models+tfnsw-opal-tap-data",
+   "name": "Transport for NSW: entries and exits by month, 2025-11 to 2026-10, spread over the hours by the Rail Opal Assignment Model's loads at the station, 23 to 29 November 2026, read as people off and on (no sample week has the station): our spreading",
+   "licence": "CC BY 4.0",
+   "asof": "2026-10"
+  },
+  {
+   "id": "tfnsw-station-entries-exits+tfnsw-opal-assignment-models+tfnsw-opal-tap-data:lr",
+   "name": "Transport for NSW: taps on and off by month at the stop, 2025-11 to 2026-10, spread over the hours by the Light Rail Opal Assignment Model's loads, 23 to 29 November 2026, read as people off and on (no sample week has the stop): our spreading",
+   "licence": "CC BY 4.0",
+   "asof": "2026-10"
+  },
+  {
+   "id": "tfnsw-opal-assignment-models+tfnsw-opal-tap-data:ferry",
+   "name": "Transport for NSW: the Ferry Opal Assignment Model's loads on arrival at each wharf, 23 to 29 November 2026, in bands of twenty, read as people off and on (the fall in the load, and an exchange held each hour to Opal Tap Data's tap-ons), scaled to the year 2025-11 to 2026-10 by Opal Tap Data: our spreading",
+   "licence": "CC BY 4.0",
+   "asof": "2026-11"
+  },
+  {
+   "id": "tfnsw-opal-assignment-models+tfnsw-opal-tap-data:bus",
+   "name": "Transport for NSW: the Bus Opal Assignment Model's loads on arrival at each stop, 23 to 29 November 2026, in bands of twenty, read as people off and on (the fall in the load, and an exchange held each hour to Opal Tap Data's tap-ons), scaled to the year 2025-11 to 2026-10 by Opal Tap Data: our spreading",
+   "licence": "CC BY 4.0",
+   "asof": "2026-11"
+  },
+  {
+   "id": "tfnsw-station-entries-exits+tfnsw-opal-tap-on-off-samples+tfnsw-opal-assignment-models+tfnsw-opal-tap-data",
+   "name": "Transport for NSW: entries and exits (or a light rail stop's taps) by month, 2025-11 to 2026-10, spread over the hours of each kind of day by the station's own Opal taps in a sample week where it has that day, else by the Rail or Light Rail Opal Assignment Model's loads there, 23 to 29 November 2026, else by the nearest station's: our spreading (the station's 'shape' says which)",
+   "licence": "CC BY",
+   "asof": "2026-10"
+  },
+  {
+   "id": "tfnsw-station-entries-exits+tfnsw-opal-tap-on-off-samples+tfnsw-opal-tap-data+services",
+   "name": "Transport for NSW: entries and exits by month, 2025-11 to 2026-10, spread over the hours of each kind of day by the station's own Opal taps in a sample week (24 February to 1 March 2020, or a 2016 week where 2020 has none), corrected to the year by Opal Tap Data in the provider's regions of the provider's count; over the services that called in the Rail Opal Assignment Model's week, 23 to 29 November 2026: our spreading",
+   "licence": "CC BY",
+   "asof": "2026-11"
+  },
+  {
+   "id": "tfnsw-station-entries-exits+tfnsw-opal-assignment-models+tfnsw-opal-tap-data+services",
+   "name": "Transport for NSW: entries and exits by month, 2025-11 to 2026-10, spread over the hours by the Rail Opal Assignment Model's loads at the station, 23 to 29 November 2026, read as people off and on (no sample week has the station); over the services that called in the Rail Opal Assignment Model's week, 23 to 29 November 2026: our spreading",
+   "licence": "CC BY 4.0",
+   "asof": "2026-11"
+  },
+  {
+   "id": "tfnsw-station-entries-exits+tfnsw-opal-assignment-models+tfnsw-opal-tap-data:lr+services",
+   "name": "Transport for NSW: taps on and off by month at the stop, 2025-11 to 2026-10, spread over the hours by the Light Rail Opal Assignment Model's loads, 23 to 29 November 2026, read as people off and on (no sample week has the stop); over the services that called in the Light Rail Opal Assignment Model's week, 23 to 29 November 2026: our spreading",
+   "licence": "CC BY 4.0",
+   "asof": "2026-11"
+  },
+  {
+   "id": "tfnsw-opal-assignment-models+tfnsw-opal-tap-data:ferry+services",
+   "name": "Transport for NSW: the Ferry Opal Assignment Model's loads on arrival at each wharf, 23 to 29 November 2026, in bands of twenty, read as people off and on (the fall in the load, and an exchange held each hour to Opal Tap Data's tap-ons), scaled to the year 2025-11 to 2026-10 by Opal Tap Data; over the services that called in the Ferry Opal Assignment Model's week, 23 to 29 November 2026: our spreading",
+   "licence": "CC BY 4.0",
+   "asof": "2026-11"
+  },
+  {
+   "id": "tfnsw-opal-assignment-models+tfnsw-opal-tap-data:bus+services",
+   "name": "Transport for NSW: the Bus Opal Assignment Model's loads on arrival at each stop, 23 to 29 November 2026, in bands of twenty, read as people off and on (the fall in the load, and an exchange held each hour to Opal Tap Data's tap-ons), scaled to the year 2025-11 to 2026-10 by Opal Tap Data; over the services that called in the Bus Opal Assignment Model's week, 23 to 29 November 2026: our spreading",
+   "licence": "CC BY 4.0",
+   "asof": "2026-11"
+  },
+  {
+   "id": "tfnsw-station-entries-exits+tfnsw-opal-tap-on-off-samples+tfnsw-opal-assignment-models+tfnsw-opal-tap-data+services",
+   "name": "Transport for NSW: entries and exits (or a light rail stop's taps) by month, 2025-11 to 2026-10, spread over the hours of each kind of day by the station's own Opal taps in a sample week where it has that day, else by the Rail or Light Rail Opal Assignment Model's loads there, 23 to 29 November 2026, else by the nearest station's (the station's 'shape' says which); over the services that called in the Rail or Light Rail Opal Assignment Model's week, 23 to 29 November 2026: our spreading",
+   "licence": "CC BY",
+   "asof": "2026-11"
+  },
+  {
+   "id": "tfnsw-gtfsr-occupancy:definitions+tfnsw-opal-assignment-models",
+   "name": "Transport for NSW's realtime documents for buses (Bus Technical Document v4.4, 1.25.1.6), Sydney Metro (M1 guide v1.1, 1.24) and the CBD and South East and Parramatta light rail (L2, L3, L4): MANY_SEATS_AVAILABLE is 50% of the seats or fewer aboard, FEW_SEATS_AVAILABLE the seats or fewer, STANDING_ROOM_ONLY more than the seats; the other four are not to be used. Seats: the median vehicle's in the Opal assignment files of 23 to 29 November 2026",
+   "licence": "CC BY 4.0",
+   "asof": "2026-11"
+  },
+  {
+   "id": "tfnsw-gtfsr-occupancy:none",
+   "name": "No meaning in people: Sydney Trains' realtime document (v3.7) uses the categories without adopting their exact meaning, and Sydney Ferries', the Manly Fast Ferry's and the Inner West light rail's (L1) give none",
+   "licence": "CC BY 4.0",
+   "asof": "2026-11"
+  },
+  {
+   "id": "tfnsw-opal-assignment-models:fullness",
+   "name": "Transport for NSW: the Bus, Rail and Light Rail Opal Assignment Models' loads on arrival at each stop, 23 to 29 November 2026, in bands of twenty, each against its own vehicle's seats in the categories as defined (every number in a band taken as equally likely; a trip's first stop left out): our reading of the provider's model",
+   "licence": "CC BY 4.0",
+   "asof": "2026-11"
+  }
+ ],
+ "notes": {
+  "stations": "A station's alight and board are its gates' exits and entries, not people changing trains inside them.",
+  "buses": "A bus stop's and a wharf's alight and board are read from the provider's loads in bands of twenty: the fall across a stop, and an exchange fitted each hour so that the week's boardings meet Opal Tap Data's tap-ons. alightLo and alightHi bound who can have got off by the bands alone.",
+  "week": "The assignment files are of 2026-11-23 to 2026-11-29, scaled to the year by Opal Tap Data for each kind of day.",
+  "cut": "stations.json carries every station, light rail stop and wharf, and bus stop groups with 1500 or more people off on a mean weekday; these arrays carry every stop."
+ }
+}

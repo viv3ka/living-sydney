@@ -505,7 +505,8 @@ def station_key(name: str) -> str:
     Station Platform 3' are all 'central'; light rail stops keep 'lr' so that Central's light rail is not its station."""
     lr = bool(re.search(r'light rail|\bLR\b', name, re.I))
     k = norm_name(re.sub(r'\bPlatform\b.*$', '', name, flags=re.I))
-    k = {'convention centre': 'convention', 'central station': 'central grand concourse', 'childrens hospital': 'children s hospital'}.get(k, k) if lr else k
+    k = {'convention centre': 'convention', 'central station': 'central grand concourse', 'childrens hospital': 'children s hospital'}.get(k, k) if lr \
+        else {'domestic': 'domestic airport', 'international': 'international airport'}.get(k, k)
     return ('lr ' + k) if lr else k
 
 
@@ -770,12 +771,15 @@ def assign_reduce(kind: str, mode: str) -> dict:
         out[name] /= ndays[None, :, None]
     np.savez_compressed(os.path.join(work_dir('sydney'), f'{kind.lower()}.npz'), **out)
     lines = assign_fullness(c, t)
+    stop_lines: dict = defaultdict(dict)
+    for stop, line, visits in c.sql(f"select stop, line, count(*) from {t} where line is not null group by all").fetchall():
+        stop_lines[stop][line] = visits
     fit = {'days': days, 'beta': beta.round(3).tolist(), 'tapOn': on.tolist(), 'tapOff': off.tolist(),
            'board': (rise + beta * exch).round(0).tolist(), 'alight': (fall + beta * exch).round(0).tolist(),
            'fallOnly': fall.round(0).tolist(), 'riseOnly': rise.round(0).tolist()}
     dump_json(os.path.join(work_dir('sydney'), f'{kind.lower()}.json'),
               {'stops': [{'tsn': s[0], 'name': s[1], 'lat': s[2], 'lon': s[3], 'visits': s[4]} for s in stops], 'fit': fit,
-               'lines': lines})
+               'lines': lines, 'stopLines': stop_lines})
     fit['over'] = int(((rise > on) & (on > 0)).sum())    # day-hours where the rises alone pass the tap-ons
     fit['short'] = int(((beta >= 1) & (rise + exch < on)).sum())   # day-hours where every exchange still falls short
     tot = lambda a: float(np.nansum(a))
@@ -783,6 +787,577 @@ def assign_reduce(kind: str, mode: str) -> dict:
         f'alightings {tot(fit["alight"]):.0f} against tap-offs {tot(off):.0f}; falls alone {tot(fall):.0f}; '
         f'{fit["over"]} day-hours over, {fit["short"]} short')
     return {'stops': stops, 'arrays': out, 'fit': fit}
+
+
+# ---- shared by both cities' tables ------------------------------------------------------------------------------------------
+
+ASOF = '2026-12'
+
+
+class Sources:
+    """A file's sources, each once, in the order first used; calling it gives the index."""
+    def __init__(self):
+        self.list, self.ix = [], {}
+
+    def __call__(self, id_: str, name: str, licence: str, asof: str) -> int:
+        if id_ not in self.ix:
+            self.ix[id_] = len(self.list)
+            self.list.append({'id': id_, 'name': name, 'licence': licence, 'asof': asof})
+        return self.ix[id_]
+
+
+def spread_year(total: float, hours: dict, level: dict, days: dict) -> dict | None:
+    """A year's total spread over the mean day of each kind. `hours` gives each kind's day by hour on any scale, `level` how a
+    day of that kind stands against the days the hours came from; the result's days, times the days of each kind in the
+    year, add up to the total."""
+    raw = {k: [h * level[k] for h in hours[k]] for k in DAYS}
+    year = sum(days[k] * sum(raw[k]) for k in DAYS)
+    if year <= 0:
+        return None
+    f = total / year
+    return {k: [h * f for h in raw[k]] for k in DAYS}
+
+
+def tap_correction(tp: dict, mode: str, region: str, col: str, frm: str = 'feb2020') -> dict:
+    """How the year's days stand against those of `frm` (the February 2020 sample week, or 'week', the assignment files'
+    week) in Opal Tap Data for one mode and region: each kind of day's level, and each hour's share of the day. The hour's
+    ratio is held between a quarter and four, so that an hour of a few rounded taps cannot swing it."""
+    out = {}
+    for k in DAYS:
+        y, f = tp[mode][region]['year'][k], tp[mode][region][frm][k]
+        if not y['days'] or not f['days'] or not sum(f[col]) or not sum(y[col]):
+            y, f = tp[mode]['All - NSW']['year'][k], tp[mode]['All - NSW'][frm][k]
+        ys, fs = sum(y[col]), sum(f[col])
+        out[k] = {'level': ys / fs,
+                  'hour': [min(4.0, max(0.25, (y[col][h] / ys) / (f[col][h] / fs))) if f[col][h] > 0 and y[col][h] > 0 else 1.0
+                           for h in range(24)]}
+    return out
+
+
+def r1(x):
+    """A number for the file: whole people from a hundred up, a tenth below."""
+    if x is None or (isinstance(x, float) and math.isnan(x)):
+        return None
+    return int(round(x)) if x >= 100 else round(float(x), 1)
+
+
+def profile(days: dict, src: int, basis: str) -> dict:
+    return {**{k: [r1(v) for v in days[k]] for k in DAYS}, 'src': src, 'basis': basis}
+
+
+def per_service(alight: dict, services) -> dict:
+    """What one service sets down in each hour: the hour's people over the services that called, null where none did."""
+    return {k: [(alight[k][h] / services[i][h]) if services[i][h] > 0 else None for h in range(24)] for i, k in enumerate(DAYS)}
+
+
+def entrance_list(osm: dict, lat: float, lon: float, name: str, listed: list[dict], reach: float = 250.0) -> list[dict]:
+    """A station's entrances as places: the provider's list first, then OpenStreetMap's that are not within 20 m of one of
+    those. Their node keys on the network are N's to give; `nodes` is left empty until then."""
+    out = list(listed)
+    for e in nearest_entrances(osm, lat, lon, reach, name):
+        if all(haversine(e['lat'], e['lon'], x['lat'], x['lon']) > 20 for x in listed):
+            out.append({'lat': e['lat'], 'lon': e['lon'], 'src': 'osm', 'name': e['ref']})
+    return out
+
+
+# ---- Sydney: one table of stations, stops and wharves -----------------------------------------------------------------------
+
+SYD_INTERCITY = {'Blue Mountains Line', 'Central Coast & Newcastle Line', 'Hunter Line', 'South Coast Line', 'Southern Highlands Line'}
+SYD_LR_LINES = ('L2', 'L3', 'L4')   # the light rail lines whose operators define the occupancy categories (not L1, not Newcastle)
+SYD_BUS_CUT = 1500                   # bus stop groups with at least this many people off on a mean weekday go in stations.json
+
+
+def syd_rail_kind(line: str) -> str:
+    return 'metro' if 'Metro' in line else 'intercity' if line in SYD_INTERCITY else 'suburban'
+
+
+def syd_bus_group(name: str) -> str | None:
+    """Stands of one interchange share a group: 'Epping Station, Beecroft Rd, Stand F' → 'Epping Station'. Other stops stand
+    alone (None)."""
+    if re.search(r',\s*Stand\b', name):
+        return name.split(',')[0].strip()
+    return None
+
+
+def syd_build():
+    """stations.json for Sydney, and the trip-end arrays of every stop, from the reduced files in the work folder."""
+    import numpy as np
+    w = work_dir('sydney')
+    box = bounds('sydney')
+    rail = load_json(os.path.join(w, 'rail.json'))
+    tp = load_json(os.path.join(w, 'tap-profiles.json'))
+    A = {}
+    for k in ('roam', 'loam', 'foam', 'boam'):
+        j, z = load_json(os.path.join(w, f'{k}.json')), np.load(os.path.join(w, f'{k}.npz'))
+        A[k] = {**j, **{n: z[n] for n in z.files}}
+    days = rail['days']
+    osm = osm_stations('sydney')
+    src = Sources()
+    lic = 'CC BY 4.0'
+    yr = f'{rail["year"][0][:7]} to {rail["year"][1][:7]}'
+    wk = f'{SYD_WEEK[0]:%-d} to {SYD_WEEK[-1]:%-d %B %Y}'
+    S = {
+        'sample': ('tfnsw-station-entries-exits+tfnsw-opal-tap-on-off-samples+tfnsw-opal-tap-data',
+                   f"Transport for NSW: entries and exits by month, {yr}, spread over the hours of each kind of day by the "
+                   f"station's own Opal taps in a sample week (24 February to 1 March 2020, or a 2016 week where 2020 has none), "
+                   f"corrected to the year by Opal Tap Data in the provider's regions: our spreading of the provider's count", 'CC BY'),
+        'roam': ('tfnsw-station-entries-exits+tfnsw-opal-assignment-models+tfnsw-opal-tap-data',
+                 f"Transport for NSW: entries and exits by month, {yr}, spread over the hours by the Rail Opal Assignment Model's "
+                 f"loads at the station, {wk}, read as people off and on (no sample week has the station): our spreading", lic),
+        'loam': ('tfnsw-station-entries-exits+tfnsw-opal-assignment-models+tfnsw-opal-tap-data:lr',
+                 f"Transport for NSW: taps on and off by month at the stop, {yr}, spread over the hours by the Light Rail Opal "
+                 f"Assignment Model's loads, {wk}, read as people off and on (no sample week has the stop): our spreading", lic),
+        'foam': ('tfnsw-opal-assignment-models+tfnsw-opal-tap-data:ferry',
+                 f"Transport for NSW: the Ferry Opal Assignment Model's loads on arrival at each wharf, {wk}, in bands of twenty, "
+                 f"read as people off and on (the fall in the load, and an exchange held each hour to Opal Tap Data's tap-ons), "
+                 f"scaled to the year {yr} by Opal Tap Data: our spreading", lic),
+        'boam': ('tfnsw-opal-assignment-models+tfnsw-opal-tap-data:bus',
+                 f"Transport for NSW: the Bus Opal Assignment Model's loads on arrival at each stop, {wk}, in bands of twenty, "
+                 f"read as people off and on (the fall in the load, and an exchange held each hour to Opal Tap Data's tap-ons), "
+                 f"scaled to the year {yr} by Opal Tap Data: our spreading", lic),
+    }
+    S['mixed'] = ('tfnsw-station-entries-exits+tfnsw-opal-tap-on-off-samples+tfnsw-opal-assignment-models+tfnsw-opal-tap-data',
+                  f"Transport for NSW: entries and exits (or a light rail stop's taps) by month, {yr}, spread over the hours of each "
+                  f"kind of day by the station's own Opal taps in a sample week where it has that day, else by the Rail or Light "
+                  f"Rail Opal Assignment Model's loads there, {wk}, else by the nearest station's: our spreading (the station's "
+                  f"'shape' says which)", 'CC BY')
+    six = {k: src(v[0], v[1], v[2], rail['year'][1][:7] if k in ('sample', 'roam', 'loam', 'mixed') else f'{SYD_WEEK[-1]:%Y-%m}') for k, v in S.items()}
+    svc = {k: src(S[k][0] + '+services', S[k][1].replace(': our spreading', '') + f"; over the services that called in the "
+                  f"{'Rail' if k in ('sample', 'roam') else {'mixed': 'Rail or Light Rail', 'loam': 'Light Rail', 'foam': 'Ferry', 'boam': 'Bus'}[k]} Opal "
+                  f"Assignment Model's week, {wk}: our spreading", S[k][2], f'{SYD_WEEK[-1]:%Y-%m}') for k in S}
+
+    # TfNSW's list of station entrances (tfnsw-station-entrances-pathways, 2020)
+    listed = defaultdict(list)
+    for r in read_csv(os.path.join(dl_dir('sydney'), 'stationentrances2020_v4.csv')):
+        try:
+            listed[station_key(r['Train_Station'])].append({'lat': round(float(r['LAT']), 6), 'lon': round(float(r['LONG']), 6), 'src': 'tfnsw',
+                'name': ' '.join(x for x in (r['Street_Name'], r['Street_Type'], r['Entrance_Type'].lower(), ('exit ' + r['Exit_Number']) if r['Exit_Number'] else '') if x)})
+        except ValueError:
+            pass
+
+    roam_ix = {station_key(s['tsn']): i for i, s in enumerate(A['roam']['stops'])}
+    loam_ix = defaultdict(list)
+    for i, s in enumerate(A['loam']['stops']):
+        loam_ix[station_key(s['name'])].append(i)
+
+    stations, arrays, checks = [], [], {'stations': [], 'outside': [], 'shape': defaultdict(int)}
+
+    # stations and light rail stops: the year's gate counts (or the stop's taps), spread. Each kind of day takes its hours
+    # from the assignment model's week at the station where trains called there in every hour from 6 am to 9 pm that day
+    # (trackwork empties some days of the week), else from the station's own sample week where
+    # that is whole, else from the nearest station that has one of those; the day's size against a weekday comes from the
+    # same source as its hours. The sample weeks leave out every quarter-hour of fewer than 18 taps, so a sample is whole
+    # only where every hour from 6 am to 9 pm has taps in it; that holds at the busiest stations alone.
+    def shapes(r, ix, M):
+        mal, mbo, msv = ((M['alight'][ix].sum(0), M['board'][ix].sum(0), M['services'][ix].sum(0)) if ix else (None, None, None))
+        smp = r['sample']['profile'] if r['sample'] else None
+        res = {}
+        for col, mcol, key in (('off', mal, 'alight'), ('on', mbo, 'board')):
+            got = {}
+            if mcol is not None:
+                corr = tap_correction(tp, r['mode'], 'All - NSW', col, 'week')
+                for i, k in enumerate(DAYS):
+                    if mcol[i].sum() > 0 and all(msv[i][h] > 0 for h in range(6, 21)):
+                        got[k] = ('model', list(mcol[i] / mcol[i].sum()), float(mcol[i].sum()) * corr[k]['level'])
+            if smp:
+                corr = tap_correction(tp, r['mode'], r['region'], col)
+                for k in DAYS:
+                    if all(smp[k][col][h] > 0 for h in range(6, 21)):
+                        hrs = [smp[k][col][h] * corr[k]['hour'][h] for h in range(24)]
+                        x = ('sample ' + r['sample']['week'], [v / sum(hrs) for v in hrs], sum(smp[k][col]) * corr[k]['level'])
+                        got.setdefault(k, x)
+                        got['sample ' + k] = x
+            res[key] = got
+        return res
+
+    rows = []
+    for r in rail['stations']:
+        if not in_box(box, r['lat'], r['lon']):
+            checks['outside'].append(r['name'])
+            continue
+        lr = r['mode'] == 'lightrail'
+        M = A['loam' if lr else 'roam']
+        ix = loam_ix.get(r['key'], []) if lr else ([roam_ix[r['key']]] if r['key'] in roam_ix else [])
+        rows.append((r, lr, M, ix, shapes(r, ix, M)))
+    # the size of a day of each kind against a weekday, where a station's own sources cannot give it: Opal Tap Data's for the mode
+    allnsw = {m: {col: {k: sum(tp[m]['All - NSW']['year'][k][col]) / sum(tp[m]['All - NSW']['year']['weekday'][col]) for k in DAYS}
+                  for col in ('on', 'off')} for m in ('train', 'lightrail')}
+    agree = defaultdict(list)
+    for r, lr, M, ix, sh in rows:
+        # where a whole sample week and the model's week both have a day: how far apart their hours are (half the sum of
+        # the differences in each hour's share of the day: 0 the same, 1 nothing in common)
+        for key, got in sh.items():
+            for k in DAYS:
+                if k in got and got[k][0] == 'model' and 'sample ' + k in got:
+                    agree[f'{key} {k}'].append((round(0.5 * sum(abs(a - c) for a, c in zip(got[k][1], got['sample ' + k][1])), 3), r['name']))
+        out, prov = {}, {}
+        for col, key in (('off', 'alight'), ('on', 'board')):
+            got = sh[key]
+            hours, how = {}, {}
+            for k in DAYS:
+                if k in got:
+                    how[k], shape = got[k][0], got[k][1]
+                else:   # the nearest station of the same kind that has this day in a source of its own
+                    near = min((x for x in rows if x[1] == lr and k in x[4][key] and x[0] is not r),
+                               key=lambda x: haversine(r['lat'], r['lon'], x[0]['lat'], x[0]['lon']))
+                    how[k], shape = 'nearest ' + near[0]['registerName'], near[4][key][k][1]
+                # the day's size against a weekday, from one source where it has both days, else from Opal Tap Data
+                same = [s for s in ('sample', 'model') if k in got and 'weekday' in got and got[k][0].startswith(s) and got['weekday'][0].startswith(s)]
+                ratio = (got[k][2] / got['weekday'][2]) if same else allnsw[r['mode']][col][k]
+                hours[k] = [x * ratio for x in shape]
+            out[key] = spread_year(r['exits'] if key == 'alight' else r['entries'], hours, {k: 1.0 for k in DAYS}, days)
+            prov[key] = how
+        hw = set(prov['alight'].values()) | set(prov['board'].values())
+        how = 'sample' if all(h.startswith('sample') for h in hw) else ('loam' if lr else 'roam') if hw == {'model'} else 'mixed'
+        checks['shape'][how] += 1
+        msv = M['services'][ix].sum(0) if ix else None
+        lines = {}
+        for i in ix:
+            for ln, n in M['stopLines'].get(M['stops'][i]['tsn'], {}).items():
+                lines[ln] = lines.get(ln, 0) + n
+        modes = ['lightrail'] if lr else sorted({syd_rail_kind(ln) for ln in lines}) or ['suburban']
+        feeds = []
+        if lr:
+            feeds.append({'adapter': 'tfnsw-lightrail', 'ids': [r['tsn']] + sorted({M['stops'][i]['tsn'] for i in ix}),
+                          'names': sorted({r['registerName']} | {M['stops'][i]['name'] for i in ix})})
+        else:
+            if {'suburban', 'intercity'} & set(modes):
+                feeds.append({'adapter': 'tfnsw-trains', 'ids': [r['tsn']], 'names': [r['registerName']]})
+            if 'metro' in modes:
+                feeds.append({'adapter': 'tfnsw-metro', 'ids': [r['tsn']], 'names': [r['registerName']]})
+        s, sv = six[how], svc[how]
+        st = {'id': r['tsn'], 'kind': 'stop' if lr else 'station', 'name': r['registerName'], 'modes': modes, 'feeds': feeds,
+              'lat': round(r['lat'], 6), 'lon': round(r['lon'], 6), 'nodes': [],
+              'alight': profile(out['alight'], s, 'spread'), 'board': profile(out['board'], s, 'spread'),
+              'perService': profile(per_service(out['alight'], msv) if msv is not None else {k: [None] * 24 for k in DAYS}, sv, 'spread'),
+              'shape': {'alight': prov['alight'], 'board': prov['board']},
+              'entrances': [] if lr else entrance_list(osm, r['lat'], r['lon'], r['registerName'], listed.get(r['key'], [])),
+              'lines': sorted(lines)}
+        stations.append(st)
+        checks['stations'].append({'name': r['name'], 'exits': r['exits'], 'entries': r['entries'], 'under50': r['under50'],
+                                   'how': how, 'sumExits': sum(days[k] * sum(v or 0 for v in st['alight'][k]) for k in DAYS),
+                                   'sumEntries': sum(days[k] * sum(v or 0 for v in st['board'][k]) for k in DAYS)})
+        arrays.append({'id': r['tsn'], 'kind': st['kind'], 'name': st['name'], 'lat': r['lat'], 'lon': r['lon'], 'src': s,
+                       'alight': out['alight'], 'board': out['board'], 'bounds': None, 'services': msv})
+
+    # wharves and bus stops: the assignment files, read as people off and on, scaled from the week to the year
+    reg = syd_register()
+    for kind, mode in (('foam', 'ferry'), ('boam', 'bus')):
+        M = A[kind]
+        lv = {col: tap_correction(tp, mode, 'All - NSW', col, 'week') for col in ('on', 'off')}
+        scale_on = np.array([lv['on'][k]['level'] for k in DAYS])[:, None]
+        groups: dict = defaultdict(list)
+        for i, s in enumerate(M['stops']):
+            if s['lat'] is None or not in_box(box, s['lat'], s['lon']):
+                continue
+            g = (re.sub(r'\s+Wharf\s+\d+$', ' Wharf', s['name']) if kind == 'foam' else (syd_bus_group(s['name']) or s['tsn']))
+            groups[g].append(i)
+            # every stop, for the arrays
+            arrays.append({'id': s['tsn'], 'kind': 'wharf' if kind == 'foam' else 'stop', 'name': s['name'], 'lat': s['lat'], 'lon': s['lon'],
+                           'src': six[kind], 'alight': {k: list(M['alight'][i][j] * scale_on[j, 0]) for j, k in enumerate(DAYS)},
+                           'board': {k: list(M['board'][i][j] * scale_on[j, 0]) for j, k in enumerate(DAYS)},
+                           'bounds': {n: M[n][i] * scale_on for n in ('alo', 'ahi', 'blo', 'bhi')}, 'services': M['services'][i]})
+        # a bus group's stands must lie together: one far from the rest is its own stop
+        for g, ix in list(groups.items()):
+            if kind == 'boam' and len(ix) > 1:
+                la = float(np.median([M['stops'][i]['lat'] for i in ix])); lo = float(np.median([M['stops'][i]['lon'] for i in ix]))
+                far = [i for i in ix if haversine(la, lo, M['stops'][i]['lat'], M['stops'][i]['lon']) > 400]
+                for i in far:
+                    groups[g].remove(i)
+                    groups[M['stops'][i]['tsn']] = [i]
+        for g, ix in groups.items():
+            al = M['alight'][ix].sum(0) * scale_on
+            if kind == 'boam' and al[0].sum() < SYD_BUS_CUT:
+                continue
+            bo = M['board'][ix].sum(0) * scale_on
+            sv = M['services'][ix].sum(0)
+            la = float(np.mean([M['stops'][i]['lat'] for i in ix])); lo = float(np.mean([M['stops'][i]['lon'] for i in ix]))
+            tsns = sorted(M['stops'][i]['tsn'] for i in ix)
+            names = sorted({M['stops'][i]['name'] for i in ix})
+            if kind == 'foam':
+                rr = reg.get('wharf ' + norm_name(g))
+                name = g
+                sid = rr['tsn'] if rr else 'wharf:' + tsns[0]
+                feed = {'adapter': 'tfnsw-ferries', 'ids': ([rr['tsn']] if rr else []) + tsns,
+                        'names': sorted({g, re.sub(r'\s+Wharf$', '', g)} | set(names))}
+                lines = sorted({ln for i in ix for ln in M['stopLines'].get(M['stops'][i]['tsn'], {})})
+            else:
+                name = g if not g.isdigit() else re.sub(r',\s*[A-Z][A-Z \-\']+$', '', names[0])
+                sid = 'bus:' + tsns[0]
+                feed = {'adapter': 'tfnsw-buses', 'ids': tsns, 'names': sorted({re.sub(r',\s*[A-Z][A-Z \-\']+$', '', n) for n in names})}
+                lines = sorted({ln for i in ix for ln in M['stopLines'].get(M['stops'][i]['tsn'], {})})
+            ad = {k: list(al[j]) for j, k in enumerate(DAYS)}
+            stations.append({'id': sid, 'kind': 'wharf' if kind == 'foam' else 'stop', 'name': name,
+                             'modes': ['ferry' if kind == 'foam' else 'bus'], 'feeds': [feed], 'lat': round(la, 6), 'lon': round(lo, 6),
+                             'nodes': [], 'alight': profile(ad, six[kind], 'spread'),
+                             'board': profile({k: list(bo[j]) for j, k in enumerate(DAYS)}, six[kind], 'spread'),
+                             'perService': profile(per_service(ad, sv), svc[kind], 'spread'), 'entrances': [], 'lines': lines})
+    checks['shape'] = dict(checks['shape'])
+    checks['sampleAgainstModel'] = {k: {'stations': len(v), 'median': sorted(v)[len(v) // 2][0], 'worst': sorted(v)[-3:]}
+                                    for k, v in agree.items()}
+    return {'stations': stations, 'arrays': arrays, 'checks': checks, 'src': src, 'A': A, 'tp': tp, 'days': days}
+
+
+# the bus networks inside the box. School routes share numbers with regular ones ('2514_161' and '2508_161'), and the bus file
+# names a route by its number alone, so a number takes its school routes' ids only where it has no regular route
+SYD_BUS_NETWORKS = {'Sydney Buses Network', 'Blue Mountains Buses Network', 'Temporary Buses', 'Unknown Description'}
+SYD_LINE_MIN = 500   # a line's fullness is kept where the week has at least this many arrivals at stops behind it
+
+
+def syd_fullness(b: dict, src: Sources) -> tuple[dict, dict]:
+    """The usual fullness for stations.json, and the loads of lines whose categories mean nothing in people (kept in .geo)."""
+    import numpy as np
+    A = b['A']
+    wk = f'{SYD_WEEK[0]:%-d} to {SYD_WEEK[-1]:%-d %B %Y}'
+    defined = src('tfnsw-gtfsr-occupancy:definitions+tfnsw-opal-assignment-models',
+                  "Transport for NSW's realtime documents for buses (Bus Technical Document v4.4, 1.25.1.6), Sydney Metro (M1 guide "
+                  "v1.1, 1.24) and the CBD and South East and Parramatta light rail (L2, L3, L4): MANY_SEATS_AVAILABLE is 50% of the "
+                  "seats or fewer aboard, FEW_SEATS_AVAILABLE the seats or fewer, STANDING_ROOM_ONLY more than the seats; the other "
+                  f"four are not to be used. Seats: the median vehicle's in the Opal assignment files of {wk}", 'CC BY 4.0', '2026-11')
+    none = src('tfnsw-gtfsr-occupancy:none',
+               "No meaning in people: Sydney Trains' realtime document (v3.7) uses the categories without adopting their exact "
+               "meaning, and Sydney Ferries', the Manly Fast Ferry's and the Inner West light rail's (L1) give none", 'CC BY 4.0', '2026-11')
+    lsrc = src('tfnsw-opal-assignment-models:fullness',
+               f"Transport for NSW: the Bus, Rail and Light Rail Opal Assignment Models' loads on arrival at each stop, {wk}, in bands "
+               "of twenty, each against its own vehicle's seats in the categories as defined (every number in a band taken as "
+               "equally likely; a trip's first stop left out): our reading of the provider's model", 'CC BY 4.0', '2026-11')
+
+    def seats_of(lines: dict, keep) -> float:
+        pairs = sorted((x['seats'], x['reports']) for ln, x in lines.items() if keep(ln))
+        half, acc = sum(n for _, n in pairs) / 2, 0
+        for v, n in pairs:
+            acc += n
+            if acc >= half:
+                return v
+        return float('nan')
+
+    box = bounds('sydney')
+    in_box_lines = set()
+    for i, s in enumerate(A['boam']['stops']):
+        if s['lat'] is not None and in_box(box, s['lat'], s['lon']):
+            in_box_lines.update(A['boam']['stopLines'].get(s['tsn'], {}))
+    seats = {'bus': seats_of(A['boam']['lines'], lambda ln: ln in in_box_lines),
+             'metro': seats_of(A['roam']['lines'], lambda ln: 'Metro' in ln),
+             'lightrail': seats_of(A['loam']['lines'], lambda ln: ln in SYD_LR_LINES)}
+
+    def rng(s: float):
+        h = int(s // 2)
+        return [None, [0, h], [h + 1, int(s)], [int(s) + 1, None], None, None, None]
+
+    people = {k: {'range': rng(v), 'src': defined} for k, v in seats.items()}
+    for k in ('suburban', 'intercity', 'ferry'):
+        people[k] = {'range': [None] * 7, 'src': none}
+
+    # the timetable's route ids for each route number (the bus feed names a line by route id, '2508_161')
+    ids, school = defaultdict(list), defaultdict(list)
+    with zipfile.ZipFile(os.path.join(ROOT, '.geo', 'sydney', 'misc', 'gtfs.zip')) as z:
+        for r in csv.DictReader(io.TextIOWrapper(z.open('routes.txt'), encoding='utf-8-sig')):
+            if r['route_desc'] in SYD_BUS_NETWORKS:
+                ids[r['route_short_name']].append(r['route_id'])
+            elif r['route_desc'] == 'School Buses':
+                school[r['route_short_name']].append(r['route_id'])
+    for k, v in school.items():
+        if k not in ids:
+            ids[k] = v
+
+    def entry(line: str, mode: str, x: dict) -> dict:
+        def two(v):   # shares to two places that still sum to one
+            a = round(min(1.0, max(0.0, v[0])), 2)
+            b_ = round(min(max(0.0, v[1]), 1 - a), 2)
+            return [0, a, b_, round(max(0.0, 1 - a - b_), 2), 0, 0, 0]
+        return {'line': line, 'mode': mode, **{k: [None if v is None else two(v) for v in x[k]['shares']] for k in DAYS},
+                'reports': int(x['reports']), 'src': lsrc}
+
+    lines, unmatched = [], []
+    for ln, x in sorted(A['boam']['lines'].items()):
+        if ln not in in_box_lines or x['reports'] < SYD_LINE_MIN:
+            continue
+        if not ids.get(ln):
+            unmatched.append(ln)
+            continue
+        for rid in sorted(ids.get(ln, [])):
+            lines.append(entry(rid, 'bus', x))
+    for ln, x in A['roam']['lines'].items():
+        if 'Metro' in ln:
+            lines.append(entry('M1', 'metro', x))
+    for ln in SYD_LR_LINES:
+        if ln in A['loam']['lines']:
+            lines.append(entry(ln, 'lightrail', A['loam']['lines'][ln]))
+    # lines whose categories mean nothing in people: their mean load against seats, kept for the record
+    kept = {'asof': ASOF, 'week': [SYD_WEEK[0].isoformat(), SYD_WEEK[-1].isoformat()],
+            'what': 'mean load on arrival against seats, by kind of day and hour, from the Opal assignment files',
+            'lines': {f'{kind}:{ln}': {'seats': x['seats'], 'reports': x['reports'], **{k: x[k]['perSeat'] for k in DAYS}}
+                      for kind in ('roam', 'foam', 'loam') for ln, x in A[kind]['lines'].items()
+                      if not (kind == 'roam' and 'Metro' in ln) and not (kind == 'loam' and ln in SYD_LR_LINES)}}
+    return ({'categories': list(OCCUPANCY), 'people': people, 'lines': lines},
+            {'kept': kept, 'seats': seats, 'unmatchedRoutes': unmatched})
+
+
+OCCUPANCY = ('EMPTY', 'MANY_SEATS_AVAILABLE', 'FEW_SEATS_AVAILABLE', 'STANDING_ROOM_ONLY', 'CRUSHED_STANDING_ROOM_ONLY', 'FULL',
+             'NOT_ACCEPTING_PASSENGERS')
+
+
+def syd_checks(b: dict) -> dict:
+    """The checks the hand-over reports: totals, the samples against the model, the 2023 typical day, the six centres."""
+    import numpy as np
+    A, out = b['A'], {}
+    st = b['checks']['stations']
+    out['totals'] = {'stations': len(st), 'exits': sum(x['exits'] for x in st), 'rebuiltExits': round(sum(x['sumExits'] for x in st)),
+                     'entries': sum(x['entries'] for x in st), 'rebuiltEntries': round(sum(x['sumEntries'] for x in st)),
+                     'offByOverTwoPercent': [x['name'] for x in st if x['exits'] and abs(x['sumExits'] / x['exits'] - 1) > 0.02],
+                     'lessThan50Months': sum(x['under50'] for x in st)}
+    # the 2023 typical day, in its four bands, against our weekday
+    rows = xlsx_rows(os.path.join(dl_dir('sydney'), 'train-station-entries-and-exits-version-2.2.xlsx'), 2)
+    head, latest = rows[0], {}
+    for r in rows[1:]:
+        if len(r) >= 12 and r[0] and r[0].isdigit():
+            if r[0] >= latest.get(station_key(r[1]), ('0',))[0]:
+                latest[station_key(r[1])] = (r[0], r)
+    bands = [(6, 10), (10, 15), (15, 19), (19, 30)]
+    diffs, level = {'entries': [], 'exits': []}, []
+    for s in b['stations']:
+        if s['kind'] != 'station':
+            continue
+        x = latest.get(station_key(s['name']))
+        if not x:
+            continue
+        r = x[1]
+        for j, key, prof in ((0, 'entries', s['board']), (1, 'exits', s['alight'])):
+            try:
+                theirs = [float(r[2 + 2 * i + j]) for i in range(4)]
+            except ValueError:
+                continue
+            day = [v or 0 for v in prof['weekday']]
+            ours = [sum(day[h % 24] for h in range(a, z)) for a, z in bands]
+            if sum(theirs) > 0 and sum(ours) > 0:
+                diffs[key].append(max(abs(o / sum(ours) - t / sum(theirs)) for o, t in zip(ours, theirs)))
+                if key == 'exits':
+                    level.append(sum(ours) / float(r[11]) if r[11].replace('.', '').isdigit() and float(r[11]) > 0 else None)
+    out['typicalDay2023'] = {'year': max(v[0] for v in latest.values()), 'stations': len(diffs['exits']),
+                             'medianLargestBandShareDiff': {k: round(float(np.median(v)), 3) for k, v in diffs.items() if v},
+                             'over10PointsShareDiff': {k: int(sum(1 for d in v if d > 0.10)) for k, v in diffs.items()},
+                             'medianWeekdayExitsAgainst2023': round(float(np.median([v for v in level if v])), 3)}
+    # the sample weeks against the model, where a sample is whole
+    out['sampleAgainstModel'] = b['checks'].get('sampleAgainstModel')
+    # the bus estimate in the six centres of Opal Tap Data, by the postcode that begins each stop's TSN
+    taps = load_json(os.path.join(work_dir('sydney'), 'tap-days.json'))
+    days = [x.isoformat() for x in SYD_WEEK]
+    centres = {}
+    for kind, mode in (('boam', 'bus'), ('foam', 'ferry'), ('loam', 'lightrail')):
+        M = A[kind]
+        res = {}
+        for reg, x in TAP_REGIONS.items():
+            if kind == 'boam':
+                ix = [i for i, s in enumerate(M['stops']) if s['tsn'][:4] in x['postcodes']]
+            elif kind == 'foam':
+                names = {norm_name(w) for w in x['wharves']}
+                ix = [i for i, s in enumerate(M['stops']) if norm_name(re.sub(r'\s+Wharf\s+\d+$', '', s['name'])) in names]
+            else:
+                ix = [i for i, s in enumerate(M['stops']) if reg == 'Sydney CBD' and s['tsn'][:4] == '2000']
+            if not ix:
+                continue
+            on = sum(sum(h[0] for h in taps[mode][reg][dd]) for dd in days if dd in taps[mode].get(reg, {}))
+            off = sum(sum(h[1] for h in taps[mode][reg][dd]) for dd in days if dd in taps[mode].get(reg, {}))
+            nd = np.bincount([DAYS.index(day_kind(x_, SYD_HOLIDAYS)) for x_ in SYD_WEEK], minlength=3)[:, None]
+            bo = float((M['board'][ix].sum(0) * nd).sum()); al = float((M['alight'][ix].sum(0) * nd).sum())
+            res[reg] = {'stops': len(ix), 'board': round(bo), 'tapOn': on, 'alight': round(al), 'tapOff': off,
+                        'boardRatio': round(bo / on, 3) if on else None, 'alightRatio': round(al / off, 3) if off else None}
+        centres[mode] = res
+    out['centres'] = centres
+    # how wide the bus bounds are: a stop's weekday total and its bounds
+    M = A['boam']
+    est, lo, hi = M['alight'][:, 0].sum(1), M['alo'][:, 0].sum(1), M['ahi'][:, 0].sum(1)
+    ok = est >= 50
+    out['busBounds'] = {'stopsWithFiftyOrMore': int(ok.sum()),
+                        'medianLowAgainstEstimate': round(float(np.median(lo[ok] / est[ok])), 3),
+                        'medianHighAgainstEstimate': round(float(np.median(hi[ok] / est[ok])), 3),
+                        'weekdayAlightAllStops': round(float((M['alight'][:, 0].sum()))),
+                        'weekdayLowAllStops': round(float(lo.sum())), 'weekdayHighAllStops': round(float(hi.sum()))}
+    out['fits'] = {k: {'beta': A[k]['fit']['beta'], 'over': A[k]['fit'].get('over'), 'short': A[k]['fit'].get('short')} for k in A}
+    return out
+
+
+def ends_arrays(city: str, rows: list[dict], sources: list[dict], notes: dict, made: str):
+    """The trip-end arrays of every stop (.geo/<city>/movement/stops.npz, not committed) and their manifest
+    (shared/movement/<city>/ends.stops.manifest.json, committed)."""
+    import numpy as np
+    n = len(rows)
+    arr = {k: np.full((n, 3, 24), np.nan, dtype=np.float32) for k in ('alight', 'board', 'alightLo', 'alightHi', 'boardLo', 'boardHi', 'services')}
+    for i, r in enumerate(rows):
+        for j, k in enumerate(DAYS):
+            if r['alight']:
+                arr['alight'][i, j] = r['alight'][k]
+            if r.get('board'):
+                arr['board'][i, j] = r['board'][k]
+        if r.get('bounds'):
+            for a, bkey in (('alightLo', 'alo'), ('alightHi', 'ahi'), ('boardLo', 'blo'), ('boardHi', 'bhi')):
+                arr[a][i] = r['bounds'][bkey]
+        if r.get('services') is not None:
+            arr['services'][i] = r['services']
+    path = os.path.join(out_dir(city), 'stops.npz')
+    np.savez_compressed(path, id=np.array([r['id'] for r in rows]), kind=np.array([r['kind'] for r in rows]),
+                        name=np.array([r['name'] for r in rows]), lat=np.array([r['lat'] for r in rows]),
+                        lon=np.array([r['lon'] for r in rows]), src=np.array([r['src'] for r in rows], dtype=np.int16),
+                        basis=np.array([r.get('basis', 'spread') for r in rows]), **arr)
+    kinds = defaultdict(int)
+    for r in rows:
+        kinds[r['kind']] += 1
+    manifest = {
+        'asof': ASOF, 'made': made, 'file': f'.geo/{city}/movement/stops.npz', 'rows': n, 'byKind': dict(kinds),
+        'days': list(DAYS), 'hours': 'hour of the day, 0 to 23, local time',
+        'arrays': {
+            'id': 'the stop: a station or stop group id as in stations.json, or a stop id of the timetable',
+            'kind': 'station, stop or wharf', 'name': 'the provider\'s name', 'lat': 'degrees', 'lon': 'degrees',
+            'src': 'an index into sources', 'basis': 'count, model or spread, as stations.json uses them',
+            'alight': '[rows, 3 kinds of day, 24 hours]: people leaving vehicles there in the hour, on the mean day of that kind',
+            'board': 'the same for people boarding',
+            'alightLo': 'where a row is read from loads in bands (Sydney\'s buses and wharves): the fewest who can have got off, by the bands alone',
+            'alightHi': 'and the most', 'boardLo': 'the same for boarding', 'boardHi': 'and the most',
+            'services': 'vehicles calling in the hour on the mean day of that kind, where a source gives them',
+        },
+        'nan': 'a value no source gives', 'sources': sources, 'notes': notes}
+    dump_json(os.path.join(shared_dir(city), 'ends.stops.manifest.json'), manifest, compact=False)
+    log(f'  {path}: {n} stops, {os.path.getsize(path) / 1e6:.1f} MB')
+
+
+def stations_file(city: str, stations: list[dict], sources: list[dict], fullness: dict | None):
+    order = {'station': 0, 'stop': 1, 'wharf': 2}
+    stations = sorted(stations, key=lambda s: (order[s['kind']], 'bus' in s['modes'], s['name'], s['id']))
+    x = {'asof': ASOF, 'sources': sources, 'stations': stations, **({'fullness': fullness} if fullness else {})}
+    path = os.path.join(shared_dir(city), 'stations.json')
+    dump_json(path, x)
+    log(f'  {path}: {len(stations)} stations, stops and wharves, {os.path.getsize(path) / 1e6:.2f} MB')
+
+
+def syd_reduce():
+    syd_reduce_rail()
+    for kind, mode in (('LOAM', 'lightrail'), ('FOAM', 'ferry'), ('ROAM', 'train'), ('BOAM', 'bus')):
+        assign_reduce(kind, mode)
+
+
+def syd_write():
+    b = syd_build()
+    src = b['src']
+    fullness, kept = syd_fullness(b, src)
+    checks = syd_checks(b)
+    checks['fullness'] = {'seats': kept['seats'], 'unmatchedRoutes': kept['unmatchedRoutes'], 'lines': len(fullness['lines']),
+                          'lineSeats': {f'{k}:{ln}': x['seats'] for k in ('roam', 'loam', 'foam') for ln, x in b['A'][k]['lines'].items()}}
+    checks['shape'] = b['checks']['shape']
+    checks['outside'] = b['checks']['outside']
+    checks['busGroups'] = sum(1 for s in b['stations'] if 'bus' in s['modes'])
+    dump_json(os.path.join(out_dir('sydney'), 'fullness-kept.json'), kept['kept'], compact=False)
+    dump_json(os.path.join(work_dir('sydney'), 'checks.json'), checks, compact=False)
+    stations_file('sydney', b['stations'], src.list, fullness)
+    notes = {
+        'stations': "A station's alight and board are its gates' exits and entries, not people changing trains inside them.",
+        'buses': ("A bus stop's and a wharf's alight and board are read from the provider's loads in bands of twenty: the fall "
+                  "across a stop, and an exchange fitted each hour so that the week's boardings meet Opal Tap Data's tap-ons. "
+                  "alightLo and alightHi bound who can have got off by the bands alone."),
+        'week': f'The assignment files are of {SYD_WEEK[0]} to {SYD_WEEK[-1]}, scaled to the year by Opal Tap Data for each kind of day.',
+        'cut': f'stations.json carries every station, light rail stop and wharf, and bus stop groups with {SYD_BUS_CUT} or more people off on a mean weekday; these arrays carry every stop.',
+    }
+    ends_arrays('sydney', b['arrays'], src.list, notes, 'python -I tools/movement/stops.py sydney write')
+    log('  checks: ' + json.dumps({k: checks[k] for k in ('totals', 'typicalDay2023', 'busBounds', 'shape')}, default=str)[:3000])
 
 
 # =========================================================================================================================
@@ -817,7 +1392,7 @@ def mel_fetch():
 
 
 # ---- entry ----------------------------------------------------------------------------------------------------------------
-SYDNEY = {'fetch': syd_fetch}
+SYDNEY = {'fetch': syd_fetch, 'reduce': syd_reduce, 'write': syd_write}
 MELBOURNE = {'fetch': mel_fetch}
 
 if __name__ == '__main__':
