@@ -34,7 +34,7 @@
  "sources": [
   {
    "id": "tv-train-service-passenger-counts",
-   "name": "Department of Transport and Planning: Train Service Passenger Counts, 2024-25, every train at every station, from the department's model (surveys, myki, barrier and conductor counts) and binned to tens: the mean day of each kind (school holidays weekdays, public holidays Sundays); a service with no data source left out and its station's quarter-hour scaled by the calls it stands for",
+   "name": "Department of Transport and Planning: Train Service Passenger Counts, 2024-25, every train at every station, from the department's model (surveys, myki, barrier and conductor counts) and binned to tens: the mean day of each kind (school holidays weekdays, public holidays Sundays); services listed without a data source left out, their station's quarter-hour scaled up by the calls they stand for",
    "licence": "CC BY 4.0",
    "asof": "2025-06"
   },
@@ -46,13 +46,13 @@
   },
   {
    "id": "tv-monthly-average-patronage-day-type+ptv-gtfs-schedule:tram",
-   "name": "Department of Transport and Planning: mean daily tram boardings by kind of day, 2025-04 to 2026-03, spread over the stops by each stop's tram services in the timetable of December 2026 (no boarding at a trip's last stop, no alighting at its first): our spreading, not a count at any stop",
+   "name": "Department of Transport and Planning: mean daily tram boardings by kind of day, 2025-04 to 2026-03, spread over the stops by each stop's tram services in the timetable of December 2026 (boardings at every stop but a trip's last, alightings at every stop but its first): our spreading",
    "licence": "CC BY 4.0",
    "asof": "2026-03"
   },
   {
    "id": "tv-monthly-average-patronage-day-type+ptv-gtfs-schedule:bus",
-   "name": "Department of Transport and Planning: mean daily metropolitan bus boardings by kind of day, 2025-04 to 2026-03, spread over the stops by each stop's bus services in the timetable of December 2026 (no boarding at a trip's last stop, no alighting at its first): our spreading, not a count at any stop",
+   "name": "Department of Transport and Planning: mean daily metropolitan bus boardings by kind of day, 2025-04 to 2026-03, spread over the stops by each stop's bus services in the timetable of December 2026 (boardings at every stop but a trip's last, alightings at every stop but its first): our spreading",
    "licence": "CC BY 4.0",
    "asof": "2026-03"
   },
@@ -70,13 +70,13 @@
   },
   {
    "id": "tv-gtfsr:none",
-   "name": "No meaning in people: Victoria's realtime feeds and their documentation define none of the occupancy categories for any mode (read 7 December 2026)",
+   "name": "Victoria's realtime feeds and their documentation (read 7 December 2026), which leave the occupancy categories undefined in people for every mode",
    "licence": "CC BY 4.0",
    "asof": "2026-12"
   },
   {
    "id": "wikidata:venues",
-   "name": "Wikidata: each ground's maximum capacity (P1083) where the item states one (the preferred value, else the only one, else the latest dated), read 2026-12-07; null where it states none",
+   "name": "Wikidata: each ground's maximum capacity (P1083) as the item states it (the preferred value, else the only one, else the latest dated), read 2026-12-07",
    "licence": "CC0 1.0",
    "asof": "2026-12"
   },
@@ -89,7 +89,7 @@
  ],
  "notes": {
   "stations": "A station's alight and board are the department's modelled alightings and boardings, people changing trains included.",
-  "trams": "Tram and bus stops carry the month's mean day by mode spread by each stop's services: our spreading, not a count.",
+  "trams": "Tram and bus stops carry the month's mean day by mode spread by each stop's services: our spreading.",
   "quarterHours": ".geo/melbourne/movement/stops-work/counts.npz keeps the train counts by quarter-hour (rows as counts.json).",
   "cut": "stations.json carries every station and tram stop group, and the 150 bus stop groups with the most people off on a mean weekday by the spreading; these arrays carry every stop.",
   "streetShare": "A station's streetShare is its year's gate entries over the counts' boardings: the share of people boarding who came in from the street, the rest changing trains."

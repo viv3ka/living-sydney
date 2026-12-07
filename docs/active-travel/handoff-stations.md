@@ -17,6 +17,9 @@ Melbourne) are in its own `.geo/dl/movement/`, and the bake caches were only rea
 | f4d3e05 | this note |
 | b9627c3 | the large grounds and the stations and stops that serve them, asked for after the note was first written |
 | bc52174 | after wave 1: the fields beside the contract typed and checked, and the arrivals behind each cell of the usual fullness (see the last section) |
+| 8bb3645, bbdf652 | the hand-over's section of 8 December |
+| 6671390 | the plan branch taken in at 378c784, with Viveka's verdict on the site's words |
+| (next) | the files' words under her rules, and the files written again (see "The words a panel may show") |
 
 Run it again with `/Users/viveka/living-sydney/.geo/venv/bin/python -I tools/movement/stops.py <sydney|melbourne> all`,
 or one step at a time with `fetch`, `reduce` and `write`. `fetch` downloads each file once and skips those already
@@ -597,6 +600,63 @@ These are unchanged:
     40.
   - A constructed file with every new field passes the validator.
   - The same file with each field broken gives the 20 expected messages, word for word.
+
+### The words a panel may show, under Viveka's rules
+
+Viveka gave her verdict on the site's words on 8 December, and the plan sets it out under "The site's words". A
+statement says it once, with no disclaimer after it. There is no sentence of the form "no X has Y" or "nothing does
+X", no needless "own", and the words are concise. The rules bind every string a visitor may read: a source's name in
+these files, and a record's caveats in the registry, which the Sources panel shows. They do not bind the hand-over.
+
+Another session applied the verdict in 4c86fa5, which this branch took in from the plan branch at 378c784. Among other
+things it changed four source names in `stops.py`:
+
+- "(no sample week has the station)" became "(for a station missing from the sample weeks)";
+- the same change was made for a stop;
+- "the station's own Opal taps" became "the station's Opal taps", in two places.
+
+It did not run the script, so `stations.json` and the manifests kept the old words until this commit.
+
+I then went over the rest of the script's own words under the same rules:
+
+- **Sydney.**
+  - "a 2016 week where 2020 has none" became "a 2016 week for a station missing from 2020's".
+  - "each against its own vehicle's seats" became "each against that vehicle's seats".
+  - "the other four are not to be used" became "the other four unused".
+  - The trains', ferries' and L1's fullness source said "No meaning in people: … give none". It now reads "Transport
+    for NSW's realtime documents: Sydney Trains' (v3.7) uses the categories without adopting their exact meaning, and
+    Sydney Ferries', the Manly Fast Ferry's and the Inner West light rail's (L1) leave them undefined in people".
+  - The mixed source no longer ends "(the station's 'shape' says which)". The field says it, and `shapes.ts` documents
+    it.
+- **A fault fixed on the way.** The names for one service (`…+services`) were made by cutting ": our spreading" off
+  the station's name. That left " of the provider's count" stranded mid-sentence in two Sydney names: "in the
+  provider's regions of the provider's count; over the services…". The whole label is now cut.
+- **Melbourne.**
+  - The tram and bus stops' sources no longer end ", not a count at any stop". "our spreading" says it.
+  - "(no boarding at a trip's last stop, no alighting at its first)" became "(boardings at every stop but a trip's
+    last, alightings at every stop but its first)".
+  - "a service with no data source left out" became "services listed without a data source left out".
+  - The fullness source now reads "Victoria's realtime feeds and their documentation (read 7 December 2026), which
+    leave the occupancy categories undefined in people for every mode".
+  - The manifest's note on trams drops its closing "not a count".
+- **Both cities.** The Wikidata source drops "; null where it states none". A null says it.
+
+**The registry.** I recast only the caveats I wrote myself; the wording pass had already been over the rest.
+
+- Sydney's `tfnsw-opal-tap-data` drops "There is no metro mode".
+- Sydney's `tfnsw-station-entries-exits` says Fish Market light rail is missing from the November 2026 files.
+- Sydney's `tfnsw-gtfsr-occupancy` says the other documents leave the categories undefined.
+- The `wikidata-venue-capacity` records in both `culture.json` files say how a capacity is chosen and which grounds
+  carry null. Melbourne's record had carried Sydney's caveat word for word, Allianz Stadium included, a slip of b9627c3.
+  It now names Melbourne's own nulls.
+
+`registry/sydney/DATA_SOURCES.md` is not regenerated here; that happens when a city's server next runs.
+
+**What the diff of the JSON is.** Of the data, only words changed. Sydney's `stations.json` changes 12 of its 17 source
+names and nothing else. Melbourne's changes 5 of its 9. Each manifest changes the same names, and Melbourne's also its
+note on trams. I checked this by loading each file before and after and comparing everything but the names. A second
+`write` gave the same bytes. Typecheck passes and both files validate. The whole suite passes for Sydney (353 passed, 73
+skipped) and Melbourne (405 passed, 42 skipped).
 
 ### Still to come: the names the light rail, metro and ferry feeds report
 
