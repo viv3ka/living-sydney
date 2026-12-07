@@ -33,9 +33,9 @@ export const LAYERS: Layer[] = ([
   { id: 'bikes', name: 'Bike share docks', group: 'Streets', on: true, kinds: ['bikeshare'], icon: 'bike', color: '#2f7fc1', far: 1.4 },
   { id: 'ev', name: 'EV charging & parking', group: 'Streets', on: false, kinds: ['ev', 'parking'], events: ['parking', 'street-cleaning'], icon: 'bolt', color: '#4a9a6a', far: 3.5 },
   { id: 'crashes', name: 'Past crashes', group: 'Streets', on: false, events: ['crash'], icon: 'dot', color: '#a35b4d', far: 5, note: 'historical' },
-  { id: 'counters', name: 'Bike & traffic counters', group: 'Streets', on: false, kinds: ['sensor'], icon: 'dot', color: '#7f8a5d', far: 5, sources: /count/ },
-  // the City of Melbourne's pedestrian counters today; the walking and riding counters join it where adapters feed them
-  { id: 'people', name: 'Walking and riding counters', group: 'Streets', on: true, kinds: ['sensor'], icon: 'walk', color: '#6f8a4d', far: 2.5, note: 'delayed', sources: /^com-pedestrian/, where: ['melbourne'] },
+  { id: 'counters', name: 'Bike & traffic counters', group: 'Streets', on: false, kinds: ['sensor'], icon: 'dot', color: '#7f8a5d', far: 5, sources: /count/, notSources: /^com-transport-activity/ },
+  // Melbourne's walking and riding counters: the City's pedestrian counters and count lines, and Casey's street counters
+  { id: 'people', name: 'Walking and riding counters', group: 'Streets', on: true, kinds: ['sensor'], icon: 'walk', color: '#6f8a4d', far: 2.5, note: 'delayed', sources: /^(com-pedestrian|com-transport-activity|casey-pedestrian)/, where: ['melbourne'] },
   // every link coloured by its flow now, for a reader who wants the estimate without the figures: offered nowhere until a city has p tiles
   { id: 'active-flow', name: 'Walking and riding, estimated', group: 'Streets', on: false, icon: 'walk', color: '#8a6f4d', far: 99, note: 'estimated', where: [] },
   { id: 'sports', name: 'Games & matches', group: 'City life', on: true, events: ['sports'], icon: 'ball', color: '#c9574d', far: 16 },

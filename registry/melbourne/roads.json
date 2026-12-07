@@ -77,8 +77,8 @@
     "provider": "City of Melbourne",
     "category": "counts",
     "docs": "https://data.melbourne.vic.gov.au/explore/dataset/transport-activity-counts/information/",
-    "endpoint": "https://data.melbourne.vic.gov.au/api/explore/v2.1/catalog/datasets/transport-activity-counts/records?order_by=datetime%20desc for the hours; positions from the monthly archive the dataset description links, https://archive-au2.peclet.com.au/ods-melbourne/data/transport-activity-counts/downloads/YYYY/YYYY-MM.csv.gz (the current month), or from https://data.melbourne.vic.gov.au/api/explore/v2.1/catalog/datasets/transport-activity-counts/exports/json?select=countlineid,countlinename,countlinedirection,sensorid,geometry&where=datetime = date'2026-10-29T05:00:00Z' and geometry is not null",
-    "dataType": "API: as recorded (countlineid, countlinename, countlinedirection, sensorid, datetime, classcounts_pedestrian, _cyclist, _escooter and vehicle classes; geometry null since 1 November 2026). Archive CSV: CountLineId, datetime (local, with offset), SensorId, CountLineName, CountLineDirection, geometry (GeometryCollection of the line and a point, written with doubled braces), pedestrian, car, motorbike, van, cyclist, bus, rigid, emergency_van, truck, minibus, escooter, taxi, emergency_car, fire_engine",
+    "endpoint": "https://data.melbourne.vic.gov.au/api/explore/v2.1/catalog/datasets/transport-activity-counts: every 15 min, records?select=datetime&order_by=datetime desc&limit=1 for the newest hour, then exports/json?select=countlineid,countlinename,datetime,classcounts_pedestrian,classcounts_cyclist,classcounts_escooter&where=datetime = date'<that hour>' and exports/json?select=countlineid,max(datetime) as last&where=datetime >= date'<a day before>'&group_by=countlineid; positions once a day from the monthly archive the dataset description links, https://archive-au2.peclet.com.au/ods-melbourne/data/transport-activity-counts/downloads/YYYY/YYYY-MM.csv.gz (this month's, or last month's before this one is written)",
+    "dataType": "API: as recorded (countlineid, countlinename, countlinedirection, sensorid, datetime, classcounts_pedestrian, _cyclist, _escooter and vehicle classes; geometry null since 1 November 2026). Archive CSV: CountLineId, datetime (local, with offset), SensorId, CountLineName, CountLineDirection, geometry (GeometryCollection of the line and a point, written with doubled braces), pedestrian, car, motorbike, van, cyclist, bus, rigid, emergency_van, truck, minibus, escooter, taxi, emergency_car, fire_engine. The API answers max() without group_by once per row (1,185,477 rows of the same value), so the newest hour is asked for by order. The API's datetime is UTC and the archive's local with its offset: the same hour (Swanston St path LHS, 155 people and 1 cyclist at 8 am on 2 December).",
     "coverage": "City of Melbourne only (latitude -37.845 to -37.780, longitude 144.935 to 144.987): 224 count lines in twelve months, 200 reporting since 5 December 2026 (by name: 81 paths, 57 roads, 30 cycle lanes, 24 crossings, 8 other); 1,185,108 rows",
     "auth": "none",
     "pricing": "free",
@@ -87,17 +87,13 @@
     "observedLatency": "newest hour 06:00 UTC when read at 07:35 UTC",
     "license": "CC BY 4.0 (dataset metadata: license 'CC BY', license_url https://creativecommons.org/licenses/by/4.0/legalcode); attribute City of Melbourne",
     "class": "near-real-time",
-    "status": "verified",
+    "status": "integrated",
     "tested": {
       "at": "2026-12-07",
-      "result": "HTTP 200; newest hour 2026-12-07T06:00Z read at 07:35 UTC; newest row with a geometry 2026-10-31T12:00Z. Archive 2026-12.csv.gz: HTTP 200, 668,063 bytes, Last-Modified 2026-12-06 15:41 UTC, 22,290 rows from 1 December to 01:00 on 7 December, a geometry on every row, 200 lines, all parsed after replacing '{{' with '{' and '}}' with '}'. The one-hour October export: HTTP 200, 200 rows, every line now reporting. 1-7 December totals: 273,617 pedestrians, 32,091 cyclists, 1,751 e-scooters."
+      "result": "Probe at 10:17 UTC: ok, 200 count lines placed from the December archive, newest hour 08:00-09:00 UTC (7-8 pm), 1 h 18 min after it ended. The adapter logged that the hour held 8% of the usual across the lines that have one. The archive and the API agree row for row for November (119,922 rows). From 14:00 local on 18 November 2026 every line holds about a twelfth of what it held before: on weekdays from 23 November to 4 December against 20 October to 17 November, by line and hour, pedestrians 0.086, cyclists 0.084, e-scooters 0.098, cars 0.087, buses 0.081; the network's rows per hour did not change, and the City's pedestrian counters on the same streets did not change either (all of them together: 935,741 people on 18 November, 959,203 on the 19th, 1,068,608 on the 21st)."
     },
-    "limitations": "The API's rows since about 1 November 2026 have geometry and geo_point_2d null; the dataset's monthly archive (one gzip CSV a month since January 2023, linked from its description) carries the geometry on every row, written with doubled braces that are not valid JSON until '{{' and '}}' are replaced. The archive file for the current month was a day old. count(distinct) on the portal is approximate (220 against 224). The October export will miss any line added later. Counts by computer vision; the description says no images or personal data are kept. Emergency vehicle classes exist: show them only as hourly totals.",
-    "replaces": [
-      "tfnsw-traffic-volume-counts"
-    ],
-    "match": "partial",
-    "adapterWork": "New adapter: hourly, the newest hour per count line; positions from the current month's archive file read once a day, braces fixed, keyed by CountLineId. Show people walking, cyclists, scooters and cars per line; a bike-count layer Sydney never had live. For the walking and riding model: classify each line as path, crossing, cycle lane or road from its name, and use the pedestrian, cyclist and e-scooter counts as calibration and as the near-live signal."
+    "limitations": "The API's rows since about 1 November 2026 have geometry and geo_point_2d null; the dataset's monthly archive (one gzip CSV a month since January 2023, linked from its description) carries the geometry on every row, written with doubled braces that are not valid JSON until '{{' and '}}' are replaced. The archive file for the current month was a day old. count(distinct) on the portal is approximate (220 against 224). The October export will miss any line added later. Counts by computer vision; the description says no images or personal data are kept. Emergency vehicle classes exist: show them only as hourly totals. Since 2 pm on 18 November 2026 the hourly counts are about a twelfth of the weeks before on every line and for every class, which fits one five-minute interval of each hour being kept (not verified): the live counts are shown as the feed gives them, and the counts table (shared/movement/melbourne/counts.json) ends on 17 November. The usual beside each hour is that table's mean for the kind of day (weekday, Saturday, Sunday), not the feed's last eight weeks, which straddle the fall; public holidays are not known to the adapter, so a holiday is compared with a weekday. Only pedestrians, cyclists and e-scooters are read.",
+    "adapter": "server/src/adapters/roads/melbourne-counts.ts"
   },
   {
     "id": "here-flow",
@@ -460,7 +456,7 @@
     "provider": "City of Casey",
     "category": "counts",
     "docs": "https://data.casey.vic.gov.au/explore/dataset/pedestrian/information/",
-    "endpoint": "https://data.casey.vic.gov.au/api/explore/v2.1/catalog/datasets/pedestrian/records?order_by=date%20desc ; exports/json with group_by=dev_site,location_desc,sub_location,val_description,loc_lat,loc_lng for the channel list",
+    "endpoint": "https://data.casey.vic.gov.au/api/explore/v2.1/catalog/datasets/pedestrian/exports/json: every 15 min, select=date,dev_site,devicename,location_desc,dev_netid,dev_label,val_calibrated,loc_lat,loc_lng where dev_site in ('Berwick Village','Narre Warren Village','Cranbourne High Street') and date in the last four hours; once an hour, the usual: select=dev_netid,avg(val_calibrated) as n,count(*) as days where dev_label = 'Active', the same streets, and date at the same hour 1 to 8 weeks before, group_by dev_netid",
     "dataType": "JSON records: location_suburb, dev_site, location_desc, sub_location, date (ISO UTC, hour), val_raw, val_description (what the channel counts), val_calibrated, loc_lat, loc_lng, location, devicename, dayofweek",
     "coverage": "7 sites, 41 channels, all inside the box: Berwick Village (4 street channels), Narre Warren Village (3), Cranbourne High Street (3), Bunjil Place (21, mostly doors), Cranbourne West Community Hub (4), Eliston centre (2), Orana Community Place (4); 108,071 rows",
     "auth": "none",
@@ -470,15 +466,13 @@
     "observedLatency": "newest hour 06:00 UTC when read at about 07:40 UTC (one to two hours behind)",
     "license": "CC BY 3 (dataset metadata: license 'CC BY 3'; the state directory's copy: custom_licence_text 'CC BY 3'); attribute City of Casey",
     "class": "near-real-time",
-    "status": "verified",
+    "status": "integrated",
     "tested": {
       "at": "2026-12-07",
-      "result": "HTTP 200; 108,071 rows from 2026-07-27T03:00Z to 2026-12-07T06:00Z, read about 07:40 UTC. 41 channels in a grouped export. Attachments 'pedestrian 2023.csv' and 'pedestrian 2024.csv' listed, not downloaded."
+      "result": "HTTP 200; probe at 10:17 UTC: ok, 2 counters (Berwick Village: West End of Blackburne Square, 6 people from 8 to 9 pm against a usual of 7.9 for Mondays; Adams Lane South Side, 0 against 0.8), newest hour 09:00 UTC. Of the ten street channels, those two are the only ones marked Active and current: Middle of High Street North (Comm Bank) and Rebound Ct stopped on 6 December, the others in September to November; High Street, North End, West Side (Cranbourne) has been marked Deactivated since 29 October and writes zeros; High Street, Middle, East Side (807D3A947FB0) is marked Deactivated and still writes counts (28 to 55 an hour on the evening of 7 December), which are not shown."
     },
-    "limitations": "A rolling window of about four months; older years are attachments. Three channels carry wrong coordinates (one Bunjil Place row at latitude -38.452; two Cranbourne West rows at longitude 145.4878, outside the box). 'Dwell Times' and 'Occupancy' channels are not counts of people passing. Building-door channels count visitors to a council building, not a street.",
-    "replaces": [],
-    "match": "new",
-    "adapterWork": "New adapter on the pattern of melbourne-sensors.ts: hourly, the newest hour per street channel (Berwick, Narre Warren, Cranbourne), with a usual from the same weekday in the window. The only live pedestrian counts outside the City of Melbourne: calibration for suburban main streets."
+    "limitations": "A rolling window of about four months; older years are attachments. Three channels carry wrong coordinates (one Bunjil Place row at latitude -38.452; two Cranbourne West rows at longitude 145.4878, outside the box). 'Dwell Times' and 'Occupancy' channels are not counts of people passing. Building-door channels count visitors to a council building, not a street. The adapter shows street channels only, each from its newest row if that row is marked Active and is less than three hours old. Each row's date is taken as the start of its hour: the newest hour 09:00 UTC was there at 10:14 UTC, which fits either reading, and the dataset does not say (not verified). Webb Street Carpark West Side has no whole day in the window.",
+    "adapter": "server/src/adapters/roads/melbourne-counts.ts"
   },
   {
     "id": "port-phillip-transport-surveys",
