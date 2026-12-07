@@ -234,7 +234,8 @@ export function stepLines(input: Omit<CountLinesInput, 'now'> & { k: Kept; stale
   for (const l of lines) {
     const c = (k.counters[l.id] ??= {}), hours = lineCount(l, at, usualOf(table, l.id), c.hours);
     c.st = step(c.st, judgeCounter(hours));
-    c.hours = l.row ? hours : undefined;
+    // a line with no row yet keeps the hours it had, so that its row landing late finds them
+    if (l.row) c.hours = hours;
   }
   return lines;
 }

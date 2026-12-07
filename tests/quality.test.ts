@@ -23,8 +23,8 @@ const ok = (at: number): Verdict => ({ at, says: 'qualifies' });
 
 describe('stepping down and up', () => {
   it('counts a counter first seen, unless its first hour fails', () => {
-    expect(step(undefined, ok(T0))).toEqual({ state: 'counted', run: 0, at: T0 });
-    expect(step(undefined, { at: T0, says: 'holds' })).toEqual({ state: 'counted', run: 0, at: T0 });
+    expect(step(undefined, ok(T0))).toEqual({ state: 'counted', run: 0, at: T0, was: { says: 'qualifies' } });
+    expect(step(undefined, { at: T0, says: 'holds' })).toEqual({ state: 'counted', run: 0, at: T0, was: { says: 'holds' } });
     expect(step(undefined, fails(T0))).toMatchObject({ state: 'impaired', since: T0, run: 0 });
   });
   it('steps down at the first failing hour, and keeps the time it stepped down while it fails again', () => {
@@ -45,7 +45,7 @@ describe('stepping down and up', () => {
     expect(step(two, { at: T0 + 3 * H, says: 'short' })).toMatchObject({ state: 'impaired', run: 0 });
     expect(step(step(two, { at: T0 + 3 * H, says: 'holds' }), ok(T0 + 4 * H)).state).toBe('counted');
     // a counted feed's short hour is no matter
-    expect(step({ state: 'counted', run: 0, at: T0 }, { at: T0 + H, says: 'short' })).toEqual({ state: 'counted', run: 0, at: T0 + H });
+    expect(step({ state: 'counted', run: 0, at: T0 }, { at: T0 + H, says: 'short' })).toMatchObject({ state: 'counted', run: 0, at: T0 + H });
   });
   it('does not count an hour judged again twice', () => {
     const one = step(step(undefined, fails(T0)), ok(T0 + H));

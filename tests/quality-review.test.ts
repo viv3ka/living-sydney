@@ -3,7 +3,10 @@ import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { csv, HERE } from '../server/src/core/adapter.ts';
 import { CsvRows, readCsv } from '../server/src/adapters/roads/_csvrows.ts';
-import { archiveHours, ArchiveRows, linePlaces, pollLines } from '../server/src/adapters/roads/melbourne-counts.ts';
+import { archiveHours, ArchiveRows, judgeCasey, linePlaces, pollLines } from '../server/src/adapters/roads/melbourne-counts.ts';
+import { judgePedestrians } from '../server/src/adapters/roads/melbourne-sensors.ts';
+import { countsTable, type Kept } from '../server/src/adapters/roads/_quality.ts';
+import { replay, step, type Standing, type Verdict } from '../shared/movement/quality.ts';
 import type { Entity } from '../shared/model.ts';
 
 /** The mending of what the review of 8 December found in workstream Q (docs/active-travel/handoff-quality.md, "The review of
@@ -95,5 +98,89 @@ describe.runIf(MEL)('3. the cold start kept at once, and the standings kept in m
     // not cold again: a cold start reads both months whatever the lines' places in memory
     expect(a.seen.downloads).toBe(2);
     expect(a.seen.logs.filter((m) => /no store/.test(m))).toHaveLength(1);
+  });
+});
+
+describe('2. an hour judged again while its rows still come in', () => {
+  const T0 = Date.parse('2026-12-07T00:00:00Z');
+  const low = (at: number, share = 0.05): Verdict => ({ at, says: 'fails', state: 'impaired', since: at, reason: { code: 'low', at, share } });
+  const ok = (at: number): Verdict => ({ at, says: 'qualifies' });
+  it('judges it afresh from the standing before it when the verdict is better', () => {
+    const counted = replay([ok(T0), ok(T0 + H)])!;
+    // a partial hour steps the feed down; the whole hour, a poll later, puts it back as it was
+    const partial = step(counted, low(T0 + 2 * H));
+    expect(partial).toMatchObject({ state: 'impaired', since: T0 + 2 * H });
+    expect(step(partial, ok(T0 + 2 * H))).toMatchObject({ state: 'counted', run: 0, at: T0 + 2 * H });
+    // a standing stepping up: the hour held at first sight, then qualified, counts toward the run
+    const down = replay([low(T0), ok(T0 + H)])!;
+    expect(down).toMatchObject({ state: 'impaired', run: 1 });
+    const held = step(down, { at: T0 + 2 * H, says: 'holds' });
+    expect(held.run).toBe(1);
+    expect(step(held, ok(T0 + 2 * H))).toMatchObject({ state: 'impaired', run: 2 });
+    expect(step(step(held, ok(T0 + 2 * H)), ok(T0 + 3 * H)).state).toBe('counted');
+  });
+  it('leaves it as it was when the verdict is worse, and says the newer reason when it fails again', () => {
+    const counted = replay([ok(T0), ok(T0 + H)])!;
+    expect(step(counted, low(T0 + H))).toBe(counted);
+    const none: Verdict = { at: T0 + 2 * H, says: 'fails', state: 'missing', since: T0 + 2 * H, reason: { code: 'none', at: T0 + 2 * H } };
+    expect(step(step(counted, none), low(T0 + 2 * H, 0.08))).toMatchObject({ state: 'impaired', since: T0 + 2 * H, reason: { code: 'low', share: 0.08 } });
+  });
+  it('counts a qualifying hour once however often it is judged, and keeps one standing behind it, no deeper', () => {
+    let s: Standing | undefined = replay([low(T0)]);
+    for (let i = 0; i < 5; i++) s = step(s, ok(T0 + H));
+    expect(s).toMatchObject({ run: 1, was: { says: 'qualifies', from: { state: 'impaired', run: 0 } } });
+    expect((s!.was!.from as Standing).was).toBeUndefined();
+  });
+});
+
+describe.runIf(MEL)('2. late rows, in each adapter', () => {
+  if (!MEL) return;   // a skipped suite's body still runs; Melbourne's lines and counters are off Sydney's map
+  it('count lines: a poll that falls while the hour is loading steps the feed down; the whole hour a poll later puts it back (from the API)', async () => {
+    const hour = '2026-11-16T08:00:00+00:00', at = Date.parse(hour), now = at + H + 72 * 60e3, whole = fx('com-transport-activity-counts-before.json');
+    const store = new Map<string, unknown>([['quality', { feed: { state: 'counted', run: 0, at: at - H }, counters: {} }]]);
+    // the first two lines to land are the quietest: 4 people walking, 3 riding
+    const a = linesCtx({ rows: whole.filter((r: any) => r.countlineid === '44864' || r.countlineid === '45038'), newest: hour, store });
+    await pollLines(a.ctx, now);
+    expect((store.get('quality') as Kept).feed).toMatchObject({ state: expect.stringMatching(/impaired|missing/), since: at });
+    expect(a.seen.set[0].every((e) => e.basis === 'estimated')).toBe(true);
+    const b = linesCtx({ rows: whole, newest: hour, store });
+    await pollLines(b.ctx, now + 15 * 60e3);
+    expect((store.get('quality') as Kept).feed).toMatchObject({ state: 'counted', at });
+    expect(b.seen.set[0].filter((e) => e.basis === 'observed').length).toBe(whole.length);
+    expect(b.seen.notes).toEqual([undefined]);
+  });
+  it("Casey: a channel stepping up whose row lands fifteen minutes after another's steps up on its third hour (from the API)", () => {
+    const rows = fx('casey-pedestrian-streets.json'), from = Date.parse('2026-12-07T05:00:00Z'), late = '807D3A9480C4', table = countsTable();
+    const k: Kept = { counters: { [late]: { st: { state: 'missing', since: from - 12 * H, reason: { code: 'silent', since: from - 12 * H, expected: 300 }, run: 0, at: from } } } };
+    const runs: number[] = [];
+    for (const h of [6, 7, 8]) {
+      const hour = from + (h - 5) * H, upTo = rows.filter((r: any) => Date.parse(r.date) <= hour);
+      // first the other channel's row for the hour, then, a poll later, this one's
+      judgeCasey({ rows: upTo.filter((r: any) => !(r.dev_netid === late && Date.parse(r.date) === hour)), hour, from, now: hour + H + 13 * 60e3, k, table });
+      judgeCasey({ rows: upTo, hour, from, now: hour + H + 28 * 60e3, k, table });
+      runs.push(k.counters[late].st!.run);
+    }
+    expect(runs).toEqual([1, 2, 0]);
+    expect(k.counters[late].st!.state).toBe('counted');
+  });
+  it('pedestrian counters: a counter whose minutes land after the others\' is judged on them (from the hourly table)', () => {
+    const cut = fx('com-pedestrian-silent-56.json') as { from: string; sensors: Record<string, (number | null)[]>; locations: any[] };
+    const from = Date.parse(cut.from), table = countsTable(), id = '56', k: Kept = { counters: {} };
+    // 56 counts again from 9 pm on 11 July (index of that hour in the cut), stepping up
+    const nine = Date.parse('2026-07-11T21:00:00+10:00'), i9 = (nine - from) / H;
+    k.counters[id] = { st: { state: 'missing', since: nine - 10 * H, reason: { code: 'silent', since: nine - 10 * H, expected: 3000 }, run: 0, at: nine - H } };
+    const input = (i: number, with56: boolean) => {
+      const at = from + i * H, hour = new Map<number, { total: number; one: number; two: number }>(), alive: { location_id: string; last: string }[] = [];
+      for (const [sid, v] of Object.entries(cut.sensors)) {
+        if (sid === id && !with56) { alive.push({ location_id: sid, last: new Date(nine - 10 * H).toISOString() }); continue; }
+        if (v[i] != null) { hour.set(+sid, { total: v[i]!, one: 0, two: 0 }); alive.push({ location_id: sid, last: new Date(at + 59 * 60e3).toISOString() }); }
+      }
+      return { locations: cut.locations, alive, quarter: new Map(), hour, q: [at + 45 * 60e3, at + H] as [number, number], h: [at, at + H] as [number, number], now: at + H + 35 * 60e3, k, table, seenFrom: at - 14 * H };
+    };
+    const runs: number[] = [];
+    for (const i of [i9, i9 + 1, i9 + 2]) { judgePedestrians(input(i, false)); judgePedestrians(input(i, true)); runs.push(k.counters[id].st!.run); }
+    expect(cut.sensors[id].slice(i9, i9 + 3).every((v) => v != null && v > 0)).toBe(true);
+    expect(runs).toEqual([1, 2, 0]);
+    expect(k.counters[id].st!.state).toBe('counted');
   });
 });

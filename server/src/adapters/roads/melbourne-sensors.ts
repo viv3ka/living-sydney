@@ -112,7 +112,8 @@ export function judgePedestrians(input: PedestrianInput & { k: Kept; table?: Map
     if (input.stale == null) {
       const n = hour.get(id)?.total, hours = seen != null && seen >= at ? remember(c.hours, { at, n: n ?? 0, usual: usualAt(id)(at) }) : quietHours(seen, at, usualAt(id), input.seenFrom);
       c.st = step(c.st, judgeCounter(hours));
-      c.hours = seen != null && seen >= at ? hours : undefined;
+      // a counter with no minutes yet keeps the hours it had, so that its minutes landing late find them
+      if (seen != null && seen >= at) c.hours = hours;
     }
     const shown = shownAs(c.st, k.feed), tu = usualAt(id)(at);
     const qy = quality(shown, feed, now, { walk: [hour.get(id)?.total ?? 0, tu ?? null] });

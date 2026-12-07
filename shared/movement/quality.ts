@@ -85,22 +85,46 @@ export interface Standing {
   run: number;
   /** the start of the newest hour judged, so that an hour judged again is not counted twice */
   at?: number;
+  /** what the newest hour was judged, and the standing before it: the hour judged again while its rows still come in is
+   *  judged afresh from that standing when it is judged better, so that a row landing late is not lost */
+  was?: { says: Verdict['says']; from?: Omit<Standing, 'was'> };
 }
 
-/** One step: the standing after the hour `v`. A counter or feed first seen is counted unless its first hour fails. */
+/** How good a verdict is, for an hour judged again: more rows can only better it. */
+const RANK: Record<Verdict['says'], number> = { fails: 0, short: 1, holds: 2, qualifies: 3 };
+
+/**
+ * One step: the standing after the hour `v`. A counter or feed first seen is counted unless its first hour fails. The newest
+ * hour judged again (a poll that comes back before the next hour, its late rows landed) is judged afresh from the standing
+ * before it when the new verdict is as good or better, and left as it was when worse: rows only come in, so the later look
+ * is the fuller one, and a portal's partial hour never stands against its whole one.
+ */
 export function step(prev: Standing | undefined, v: Verdict, rule: Pick<Rule, 'run'> = RULE): Standing {
+  if (prev?.was && prev.at === v.at) return RANK[v.says] < RANK[prev.was.says] ? prev : once(prev.was.from, v, rule);
+  return once(prev, v, rule);
+}
+function once(prev: Standing | undefined, v: Verdict, rule: Pick<Rule, 'run'>): Standing {
+  const s = stepOnce(prev, v, rule);
+  if (s === prev) return prev;
+  // an older hour that fails steps down, and the newest can no longer be judged again
+  if (prev?.at != null && v.at < prev.at) { const { was: _, ...rest } = s; return rest; }
+  const from = prev && (({ was: _, ...rest }) => rest)(prev);
+  return { ...s, was: { says: v.says, ...(from ? { from } : {}) } };
+}
+function stepOnce(prev: Standing | undefined, v: Verdict, rule: Pick<Rule, 'run'>): Standing {
   const at = Math.max(prev?.at ?? -Infinity, v.at);
+  const base = prev && (({ was: _, ...rest }) => rest)(prev);
   if (v.says === 'fails') {
     // a failing hour steps down at once, even one judged before; down already, it keeps the time it stepped down
-    if (!prev || prev.state === 'counted') return { state: v.state, since: v.since, reason: v.reason, run: 0, at };
-    return { ...prev, state: v.state, reason: v.reason, run: 0, at };
+    if (!base || base.state === 'counted') return { state: v.state, since: v.since, reason: v.reason, run: 0, at };
+    return { ...base, state: v.state, reason: v.reason, run: 0, at };
   }
-  if (!prev) return { state: 'counted', run: 0, at };
-  if (prev.at != null && v.at <= prev.at) return prev;
-  if (prev.state === 'counted' || v.says === 'holds') return { ...prev, at };
-  if (v.says === 'short') return { ...prev, run: 0, at };
-  const run = prev.run + 1;
-  return run >= rule.run ? { state: 'counted', run: 0, at } : { ...prev, run, at };
+  if (!base) return { state: 'counted', run: 0, at };
+  if (base.at != null && v.at <= base.at) return prev!;
+  if (base.state === 'counted' || v.says === 'holds') return { ...base, at };
+  if (v.says === 'short') return { ...base, run: 0, at };
+  const run = base.run + 1;
+  return run >= rule.run ? { state: 'counted', run: 0, at } : { ...base, run, at };
 }
 
 /** Every verdict in turn, oldest first. */
