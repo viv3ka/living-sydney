@@ -29,7 +29,8 @@ again.
 Later that evening she said: "You have permission to merge and deploy, and begin the five wave-1 work streams. I'll
 answer the 12 questions here next." So A is merged here (`e21af54`; on the merged branch, with the pinned cities
 present so that the baked-city tests run, 244 tests pass for Sydney and 250 for Melbourne), and N, R, C, S and G began
-that evening, each in its own worktree cut from this branch.
+that evening, each in its own worktree cut from this branch. Later still she answered all twelve decisions; her
+answers are at the end, and what they change in the contract is under "Amendments".
 
 ## What the cities show of people today
 
@@ -305,6 +306,17 @@ positions, attributes and indices, and `tools/bake/compare_city.py` reads them s
   `sunday` then stay null, and the count is given to neither. The model reads it as a Saturday or a Sunday, unknown
   which. A source also says how its hours were made where they are samples: the City counts ten minutes of each hour
   and multiplies by six, which the model must know when it weighs the error.
+- *Scooters wherever there is data or a fair guess* (Viveka's answer 5). A riding class's `scooter` share comes with
+  `scooterBasis`: `observed` where the city's own counters count scooters on links of that kind, `estimated` where
+  the share comes from the travel survey, `representative` where it is borrowed from the other city as a guess. The
+  panel says which when a rider on a scooter, or the link under one, is tapped.
+- *Children at the bell* (her answer 4). A walking class may carry `children`: 24 shares, the part of its walkers
+  who are children at each hour of a school day, from the school component's part in the class. The page draws that
+  share of figures smaller, and none of them on a day the reading says school is out.
+- *The panel unfolds* (her answer 11). Where nothing is counted the panel gives its word and no number. A tap for
+  how this is known unfolds the rest: the model's figure with its range, what it rests on (the homes, jobs, shops and
+  station in reach), the model's record at counted streets in that band of volume, and that no count has checked
+  this one. `movement.json`'s `fit` holds what that needs.
 
 - Volume `v` means `2^(v/14) − 1` people passing in both directions on an average weekday of the year, in all weathers.
   Zero is none; 255 is about 300,000. One step is 5%.
@@ -564,7 +576,7 @@ and OpenStreetMap read directly, which holds more footpaths than Overture's copy
 | Riding, observed | 110 junctions in the City of Sydney at peak hours | 30 cycle-lane and 57 road lines in the City of Melbourne, live |
 | Riding, tied to a count | the City; the middle ring from counters five years old, marked as that | the City; 54 sites across the box from counters that stopped in 2024, marked as that |
 | Riding, estimated | everywhere else, with no survey total to hold it (the survey hides the bicycle) | everywhere else, held to VISTA and the Census |
-| Scooters | not drawn: nothing counts them | drawn where the City's lines count them; nowhere else |
+| Scooters | a share of riders borrowed from Melbourne's as a guess, and said to be one | a counted share on the kinds of link the City's lines count them on; the survey's share elsewhere |
 | The present | calendar, weather, arrivals, events, and a field from how full the buses, metro and trains are along their routes | calendar, weather, arrivals, events, and a field from the counters over the centre; nothing from fullness until the feeds carry it again |
 | Shape of the day | the City's surveys and its four counters to 2025; elsewhere borrowed from the nearest kind of place | the counters; VISTA by purpose; the train counts by station |
 
@@ -761,7 +773,7 @@ session's job in its own worktree.
   finds real arrivals in recorded vehicle positions (the fixtures in `tests/fixtures`, and an hour of frames from each
   city's history that the orchestrating session copies out for it); and no sentence states an estimate as a count.
 
-### Wave 3, each when wanted
+### Wave 3: crossing and waiting first, then counts contributed to the wiki
 
 **X. Crossing and waiting.** With the cars' stop lines: when each arm of a junction runs, figures that wait and cross,
 cars that queue. **W. People at rest and on the shore.** Parks, pitches, beaches and small craft, as areas.
@@ -852,8 +864,22 @@ groundwork alone is not one.
 
 ## What Viveka will need to decide or supply
 
-Decisions 1, 7 and 8 are answered, and wave 1 is running. The others change how things are drawn or said, not
-whether they can be built: each workstream builds the plan's proposal so that her answer is a small change.
+All twelve were answered on 7 December 2026. The answers come first, and the decisions as they were put follow.
+
+| | Her answer | What follows |
+|---|---|---|
+| 1 | "Answered." | this session orchestrates, and may merge and deploy |
+| 2 | "The plan is good, go with the proposed names." | people on foot and people riding on at first; the estimated layer off; the names as proposed |
+| 3 | "One mark for several people is good." | as proposed |
+| 4 | "Children at the bell is good." | as proposed; the contract gains `children` |
+| 5 | "Scooters wherever we have the data or can guess; say which on tap." | scooters in both cities, each share marked counted, estimated or a guess, and the panel says which |
+| 6 | "Crowd simulation from capacity is fine, just say that's what it is." | L and R build it, and the panel says a crowd is simulated from the fixture and the ground's capacity |
+| 7 | "Yes, fetch the Opal files as well." | S fetches them |
+| 8 | "Is there a question for me here? I'm happy with your plan." | none was left: the header is the Hub's own instruction |
+| 9 | "I'll get a TableBuilder account and report back here with it." | G builds the gravity model now, made so that a table of journeys from home zone to work zone can take its place |
+| 10 | "Begin with the visualisation, then add counts to the geowiki." | read as: crossing and waiting (X) first, then counts contributed to the wiki (K); people at rest and on the shore (W) after |
+| 11 | "Words where nothing is counted. Unfold a longer explanation with the estimated figures if the user taps for source info." | the panel unfolds, as the contract now says |
+| 12 | "Send the task to keep a week's tally to an Opus background session, effort set as low as practicable." | started that evening |
 
 Decisions:
 
