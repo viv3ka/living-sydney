@@ -9,9 +9,12 @@ share of the band's alightings in the hour, away from the stop; and the same for
 
 The log form, where it is kept, gives each band's total on a link; the sum form's hours inside the band are scaled to it.
 
-Correction. At every site of a count of flow the ratio of the count to the model (over the hours it counted) is applied to
-its own links in full (their basis is then observed: the count's week) and to links round it, fading as exp(-d / 250 m)
-along the network to nothing at 1 km, held between a quarter and four (basis tied where the fade is at least 0.1). Where two
+Correction. At every site whose count the fit would take (fit.strength: not counted in part or on too few days, not a
+counter that was not counting, not a bike shed or the check) the ratio of the count to the model (over the hours it
+counted) is applied, in logs, times the count's strength (its weight in the fit by its age, one within a year of the newest
+count): to its own links (their basis observed, the count's week, where the strength is one; tied otherwise) and to links
+round it, fading as exp(-d / 250 m) along the network to nothing at 1 km, held between a quarter and four (basis tied where
+the weight is at least 0.1). Where two
 sites reach a link, the nearer decides. A link round a site is moved toward the site's count and never past it (`toward`):
 a count says how many pass it, not that every way near it is as far off (the fault of 8 December: a counter on the Captain
 Cook Bridge's cycleway, where the routes keep to the shared path beside it, counted 24 times the model, and the shared path
@@ -124,10 +127,12 @@ def site_ratios(T, P):
     return r
 
 
-def fade(net, graph, sites, ratios):
+def fade(net, graph, sites, ratios, strength=None):
     """For every link: the log-ratio applied (n,), the weight of the fade (n,), and the site that decides (n, -1 none).
-    The distance is along the mode's network from the nearest end of any of a site's links."""
-    use = [k for k, r in enumerate(ratios) if np.isfinite(r)]
+    The distance is along the mode's network from the nearest end of any of a site's links; the weight is the site's
+    strength (fit.strength: its weight in the fit by its age; one if not given) times the fade, its own links the strength."""
+    strength = np.ones(len(ratios)) if strength is None else np.asarray(strength, float)
+    use = [k for k, r in enumerate(ratios) if np.isfinite(r) and strength[k] > 0]
     nl = len(net.id); lr = np.zeros(nl); wt = np.zeros(nl); who = np.full(nl, -1)
     if not use: return lr, wt, who
     src = []; owner = []
@@ -146,10 +151,10 @@ def fade(net, graph, sites, ratios):
     lim = np.log(RATIO_LIMIT)
     logr = np.log(np.array([ratios[k] if k >= 0 and np.isfinite(ratios[k]) else 1.0 for k in range(len(ratios))]))
     has = who >= 0
-    wt[has] = np.exp(-d[has] / FADE_M); lr[has] = np.clip(logr[who[has]], -lim, lim)
-    # a site's own links: the count in full
+    wt[has] = strength[who[has]] * np.exp(-d[has] / FADE_M); lr[has] = np.clip(logr[who[has]], -lim, lim)
+    # a site's own links: the count, in full where its strength is one
     for k in use:
-        for i, w in sites[k].links: lr[i] = logr[k]; wt[i] = 1.0; who[i] = k
+        for i, w in sites[k].links: lr[i] = logr[k]; wt[i] = strength[k]; who[i] = k
     return lr, wt, who
 
 

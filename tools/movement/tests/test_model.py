@@ -304,6 +304,41 @@ class Correction(unittest.TestCase):
                                             np.array([6.0, 100.0, 5.0]), sites[:1], ratios[:1]), [24.0, 1.44, 1.0])
 
 
+class Correctors(unittest.TestCase):
+    def site(self, **k):
+        from types import SimpleNamespace as NS
+        s = dict(src='com-pedestrian-hourly', id='x', mode='walk', part=False, days=[250, 50, 50], period=['2025-12', '2026-11'], asof='2026-11', people=1000.0)
+        s.update(k); p = s.pop('people')
+        return NS(weekday=lambda: p, **s)
+
+    def test_a_count_corrects_only_as_the_fit_takes_it(self):
+        """The review of 8 December: the correction took counts the fit refuses (counted in part, or on too few days), gave
+        age no weight, and asked no count whether it was plausible: Casey's Cranbourne High Street counter, 0.46 people a
+        weekday, emptied its link and cut those round it by up to four. A count now corrects only where the fit would take
+        it, as strongly as the fit weighs it by its age (in full within a year of the newest count); a pedestrian counter
+        recording fewer than ten people a weekday was not counting, and is out of the fit, the test and the correction."""
+        xy, asof = (0.0, 0.0), '2026-11'
+        st = lambda s: F.strength(s, 'melbourne', xy, asof)
+        self.assertEqual(st(self.site()), 1.0)
+        cranbourne = self.site(src='casey-pedestrian-hourly', people=0.46, days=[62, 13, 11])
+        self.assertTrue(F.thin(cranbourne)); self.assertEqual(st(cranbourne), 0.0)
+        self.assertEqual(st(self.site(src='casey-pedestrian-hourly', people=627.0)), 1.0)   # held out of the fit for the test, a count all the same
+        self.assertFalse(F.thin(self.site(mode='ride', src='com-transport-activity-counts', people=0.99, days=[107, 22, 22])))  # few riders on a garden path
+        self.assertEqual(st(self.site(part=True)), 0.0)
+        self.assertEqual(st(self.site(src='com-transport-activity-counts', days=[5, 1, 1])), 0.0)
+        self.assertEqual(st(self.site(mode='ride', src='tfnsw-bike-shed-usage')), 0.0)
+        self.assertEqual(st(self.site(mode='ride', src='com-super-tuesday-bike-counts', days=[1, 0, 0])), 0.0)
+        self.assertAlmostEqual(st(self.site(period=['2024-01', '2024-11'])), 2 / 3)       # two years before the newest: a third less
+        # the strength carries into the correction: the site's link moves by its weight in logs, the links round it by the
+        # weight times the fade
+        from types import SimpleNamespace as NS
+        net = grid_net(n=11); G = A.Graph(net, 'walk', 'metric')
+        lr, wt, who = W.fade(net, G, [NS(links=[(0, 1.0)])], np.array([2.0]), np.array([0.5]))
+        self.assertAlmostEqual(lr[0], np.log(2.0)); self.assertAlmostEqual(wt[0], 0.5)
+        far = int(np.nonzero(who == 0)[0][np.argmin(wt[who == 0])])
+        self.assertLess(wt[far], 0.5 * np.exp(-50 / W.FADE_M) + 1e-9)
+
+
 class Parameters(unittest.TestCase):
     """--parameters writes the model's section and leaves every other line of parameters.json as it was."""
 

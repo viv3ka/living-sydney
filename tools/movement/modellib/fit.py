@@ -29,6 +29,8 @@ from .trips import BANDS, BAND_KEYS
 THIN_DAYS = 60
 CLUSTER_M = 250.0
 AGE_WEIGHT = 1 / 3          # a count a year older weighs this much less
+DEAD_WALK = 10.0            # people an average weekday: a pedestrian counter recording fewer was not counting
+FULL_YEARS = 1.0            # a count made within this many years of the newest corrects the week in full
 SHED = 'a bike shed counts bicycles parked, not a flow'     # never fitted, never compared (the plan's held-out list)
 CHECK = 'Super Tuesday 2017: a check, never shown to the fit'
 
@@ -46,9 +48,17 @@ def held_out(site, city, xy):
     return None
 
 
+def dead(site):
+    """A pedestrian counter recording fewer than DEAD_WALK people on an average weekday, which was not counting (Casey's
+    Cranbourne High Street, 0.46; the next fewest of either city's 360 walking sites is 27). Few riders on a path are
+    plausible, and are kept."""
+    return site.mode == 'walk' and bool(site.weekday() < DEAD_WALK)
+
+
 def thin(site):
-    """Out of the fit and the test alike: a count line of fewer than THIN_DAYS days, or a cross-section counted only in part."""
-    if getattr(site, 'part', False): return True
+    """Out of the fit, the test and the correction alike: a count line of fewer than THIN_DAYS days, a cross-section counted
+    only in part, or a counter that was not counting (`dead`)."""
+    if getattr(site, 'part', False) or dead(site): return True
     return sum(site.days or [0, 0, 0]) < THIN_DAYS and site.src not in ('cos-walking-count-surveys', 'city-of-sydney-bicycle-counts', 'com-super-tuesday-bike-counts', 'tfnsw-historic-cycle-counters')
 
 
@@ -57,6 +67,15 @@ def age_years(site, asof='2026-12'):
     if not p: return 0.0
     y, m = (int(x) for x in p[:7].split('-')); Y, M = (int(x) for x in asof.split('-'))
     return max(0.0, (Y - y) + (M - m) / 12)
+
+
+def strength(site, city, xy, asof):
+    """How strongly a count corrects the week (model.py, make_week): nothing where the fit would refuse it (`thin`, a bike
+    shed, the check); otherwise its weight in the fit by its age, a third less a year, counted from FULL_YEARS before the
+    newest count (`asof`, the inputs' month), and at most one. A site held out of the fit for the test is a count all the
+    same, and corrects as any other."""
+    if thin(site) or held_out(site, city, xy) in (SHED, CHECK): return 0.0
+    return float(min(1.0, (1 - AGE_WEIGHT) ** (age_years(site, asof) - FULL_YEARS)))
 
 
 def band_hours(b):

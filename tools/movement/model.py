@@ -377,14 +377,15 @@ def make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources
     # the correction toward the counts
     pm = site_model(T, cm, loads, infos, S, LG, form, profiles)
     y = np.array([np.nansum(T.hours[k][T.known[k]]) if T.known[k].any() else T.daily_count[k] for k in range(len(T.sites))])
-    ok_site = np.array([F.held_out(s, city, xy) not in (F.SHED, F.CHECK) for s, xy in zip(T.sites, T.xy)])
-    ratios = np.where(ok_site & np.isfinite(y) & (y > 0) & (pm > 0), y / np.maximum(pm, 1e-9), np.nan)
+    asof = inputs_asof(city)
+    st = np.array([F.strength(s, city, xy, asof) for s, xy in zip(T.sites, T.xy)])     # only counts the fit takes, by age
+    ratios = np.where((st > 0) & np.isfinite(y) & (y > 0) & (pm > 0), y / np.maximum(pm, 1e-9), np.nan)
     G = inp.graph(mode)
-    lr, wt, who = W.fade(net, G, T.sites, ratios)
-    own = np.zeros(len(net.id), bool)
+    lr, wt, who = W.fade(net, G, T.sites, ratios, st)
+    own = np.zeros(len(net.id), bool); counted = np.zeros(len(net.id), bool)     # a site's links; those that carry its count
     for k, s in enumerate(T.sites):
         if np.isfinite(ratios[k]):
-            for i, w in s.links: own[i] = True
+            for i, w in s.links: own[i] = True; counted[i] |= st[k] >= 1.0
     factor = np.exp(lr * wt)
     site_src = np.array([sources.index_of(s.src) for s in T.sites] + [1])
     # pass 1: features for the classes
@@ -417,7 +418,7 @@ def make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources
         v = H[:, 0].sum((1, 2))
         tb, am = W.tide_byte(H)
         out[a:a + CHUNK, 0] = W.volume_byte(v); out[a:a + CHUNK, 1] = (lb + 1 + cls_offset).astype(np.uint8); out[a:a + CHUNK, 2] = tb
-        basis = np.where(own[idx], 3, np.where(wt[idx] >= W.TIED_AT, 2, 1))
+        basis = np.where(counted[idx], 3, np.where(wt[idx] >= W.TIED_AT, 2, 1))
         wi = who[idx]; src = np.where((basis >= 2) & (wi >= 0), site_src[np.maximum(wi, 0)], 1)
         out[a:a + CHUNK, 3] = (basis | (src << 2)).astype(np.uint8)
         Td = H.sum(3).astype(np.float64)
