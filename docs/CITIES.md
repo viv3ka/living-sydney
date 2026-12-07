@@ -135,7 +135,8 @@ only with the compose profile `melbourne`.
 
 `deploy/push.sh` deploys every city pinned in `deploy/cities/`. For each one other than Sydney it adds that city's profile, and
 with Caddy it requires the city's route, `deploy/caddy/<id>.caddy`, which `deploy/Caddyfile.path` imports. It sends each city's
-packed file when the server lacks that version, and reloads Caddy after starting the services. Committing a city's pin and route
+packed file when the server lacks that version, restarts a service whose city it sent if compose left it running (a running
+server keeps the sizes of the files it has served), and reloads Caddy after starting the services. Committing a city's pin and route
 is therefore what puts it on the server. To put Melbourne live once its city is baked:
 
 ```sh
