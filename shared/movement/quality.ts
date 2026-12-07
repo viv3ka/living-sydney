@@ -83,11 +83,12 @@ export type Reason =
 
 /** What one hour says. `fails` steps a counted counter down; `qualifies` counts toward the run that steps it up; `short` (an
  *  hour of a feed between the two thresholds, holding `share` of its usual) does neither but breaks the run; `holds` (an hour
- *  too quiet to tell) leaves everything as it was. */
+ *  too quiet to tell) leaves everything as it was. `open` marks a look at an hour whose rows still come in, which more rows
+ *  could worsen: it steps nothing up. */
 export type Verdict =
   | { at: number; says: 'fails'; state: 'impaired' | 'missing'; since: number; reason: Reason }
   | { at: number; says: 'short'; share?: number }
-  | { at: number; says: 'qualifies' | 'holds' };
+  | { at: number; says: 'qualifies' | 'holds'; open?: true };
 
 /** A counter's or a feed's standing between hours: what is kept between runs, and survives a restart. */
 export interface Standing {
@@ -109,14 +110,11 @@ export interface Standing {
   was?: { says: Verdict['says']; from?: Omit<Standing, 'was'> };
 }
 
-/** How good a verdict is, for an hour judged again: more rows can only better it. */
-const RANK: Record<Verdict['says'], number> = { fails: 0, short: 1, holds: 2, qualifies: 3 };
-
 /**
  * One step: the standing after the hour `v`. A counter or feed first seen is counted unless its first hour fails. The newest
- * hour judged again (a poll that comes back before the next hour, its late rows landed) is judged afresh from the standing
- * before it when the new verdict is as good or better, and left as it was when worse: rows only come in, so the later look
- * is the fuller one, and a portal's partial hour never stands against its whole one.
+ * hour judged again (a poll that comes back before the next hour, its late rows landed, or the adapter's look at it whole once
+ * a newer hour has come) is judged afresh from the standing before it, whatever the later look says: rows only come in, so
+ * the later look is the fuller one, and more rows can turn an hour too quiet to tell into one that fails.
  */
 export function step(prev: Standing | undefined, v: Verdict, rule: Pick<Rule, 'run' | 'afterLate'> = RULE): Standing {
   // a feed with nothing new: the newest hour it has sent stays the newest judged, so that the hours it sends on coming back,
@@ -125,7 +123,7 @@ export function step(prev: Standing | undefined, v: Verdict, rule: Pick<Rule, 'r
     const { was: _, at: __, ...s } = stepOnce(prev, v, rule);
     return prev?.at != null ? { ...s, at: prev.at } : s;
   }
-  if (prev?.was && prev.at === v.at) return RANK[v.says] < RANK[prev.was.says] ? prev : once(prev.was.from, v, rule);
+  if (prev?.was && prev.at === v.at) return once(prev.was.from, v, rule);
   return once(prev, v, rule);
 }
 function once(prev: Standing | undefined, v: Verdict, rule: Pick<Rule, 'run' | 'afterLate'>): Standing {
@@ -153,6 +151,8 @@ function stepOnce(prev: Standing | undefined, v: Verdict, rule: Pick<Rule, 'run'
   if (!base) return { state: 'counted', run: 0, at };
   if (base.at != null && v.at <= base.at) return prev!;
   if (base.state === 'counted') return { ...base, at };
+  // a look that more rows could still worsen steps nothing up: the hour is judged again as its rows come in, and whole
+  if ((v.says === 'holds' || v.says === 'qualifies') && v.open) return { ...base, at };
   // a feed down only for want of anything new, whose hours come again too quiet to tell: nothing says its counts are wrong
   if (v.says === 'holds') return base.late ? { state: 'counted', run: 0, at } : { ...base, at };
   const { back, ...rest } = base;
@@ -221,17 +221,23 @@ export function quietHours(lastCount: number | undefined, at: number, usual: (t:
 // ---- a feed -------------------------------------------------------------------------------------------------------------
 
 /** One hour of a feed: what all its counters counted that have a usual, their usual summed, and how many they are (`n`). For a
- *  feed of vehicles that report fullness, `counted` is the vehicles reporting and `usual` the number that usually do. */
-export interface FeedHour { at: number; counted: number; usual: number; n?: number }
+ *  feed of vehicles that report fullness, `counted` is the vehicles reporting and `usual` the number that usually do. `more`
+ *  and `moreN`, where counters not in the sum may still join it with a row for the hour: their usual summed, and how many. */
+export interface FeedHour { at: number; counted: number; usual: number; n?: number; more?: number; moreN?: number }
 
 /** Fails when the hour holds less than `rule.low` of the usual (missing when it holds nothing), qualifies at `rule.up` or
- *  more, falls short between, and holds when the usual is too small to tell, or the counters too few. */
+ *  more, falls short between, and holds when the usual is too small to tell, or the counters too few. A verdict that the
+ *  counters still to come could worsen, were each to count nobody, is `open`: an hour too few to tell that they would make
+ *  one to judge, or one that qualifies only while they are left out. */
 export function judgeFeed(h: FeedHour, rule: Pick<Rule, 'low' | 'up' | 'feedUsual' | 'feedCounters'> = RULE): Verdict {
-  if (!(h.usual >= rule.feedUsual) || (h.n != null && h.n < rule.feedCounters)) return { at: h.at, says: 'holds' };
+  const more = h.more ?? 0, moreN = h.moreN ?? 0, open = more > 0 ? { open: true as const } : {};
+  const judged = (usual: number, n?: number) => usual >= rule.feedUsual && !(n != null && n < rule.feedCounters);
+  if (!judged(h.usual, h.n)) return { at: h.at, says: 'holds', ...(judged(h.usual + more, h.n != null ? h.n + moreN : undefined) ? open : {}) };
   const share = h.counted / h.usual;
   if (share <= 0) return { at: h.at, says: 'fails', state: 'missing', since: h.at, reason: { code: 'none', at: h.at } };
   if (share < rule.low) return { at: h.at, says: 'fails', state: 'impaired', since: h.at, reason: { code: 'low', at: h.at, share } };
-  return share >= rule.up ? { at: h.at, says: 'qualifies' } : { at: h.at, says: 'short', share };
+  if (share < rule.up) return { at: h.at, says: 'short', share };
+  return { at: h.at, says: 'qualifies', ...(h.counted / (h.usual + more) < rule.up ? open : {}) };
 }
 
 /** A feed with nothing newer than `since` when the hour starting `at` should have come: missing from `since`. */

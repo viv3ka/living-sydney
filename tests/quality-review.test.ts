@@ -122,9 +122,11 @@ describe('2. an hour judged again while its rows still come in', () => {
     expect(step(held, ok(T0 + 2 * H))).toMatchObject({ state: 'impaired', run: 2 });
     expect(step(step(held, ok(T0 + 2 * H)), ok(T0 + 3 * H)).state).toBe('counted');
   });
-  it('leaves it as it was when the verdict is worse, and says the newer reason when it fails again', () => {
+  // the second review, finding 3: more rows can turn an hour too quiet to tell into one that fails, so the later look, the
+  // fuller, replaces the earlier whatever it says (the first round left a worse look aside)
+  it('takes the later look whatever it says, and says the newer reason when it fails again', () => {
     const counted = replay([ok(T0), ok(T0 + H)])!;
-    expect(step(counted, low(T0 + H))).toBe(counted);
+    expect(step(counted, low(T0 + H))).toMatchObject({ state: 'impaired', since: T0 + H, at: T0 + H });
     const none: Verdict = { at: T0 + 2 * H, says: 'fails', state: 'missing', since: T0 + 2 * H, reason: { code: 'none', at: T0 + 2 * H } };
     expect(step(step(counted, none), low(T0 + 2 * H, 0.08))).toMatchObject({ state: 'impaired', since: T0 + 2 * H, reason: { code: 'low', share: 0.08 } });
   });
@@ -671,5 +673,39 @@ describe.runIf(MEL)('II.1. a feed that was only late steps up at its first whole
     s = step(s, staleFeed(t + 6 * H, t + 2 * H));
     expect(s).toEqual({ state: 'missing', since: t + 2 * H, reason: { code: 'stale', since: t + 2 * H }, run: 0, at: t + H, late: true });
     expect(step(s, { at: t + 2 * H, says: 'qualifies' })).toMatchObject({ state: 'counted', at: t + 2 * H });
+  });
+});
+
+describe('II.3. a look that more rows could worsen does not close the hour, nor step a feed up', () => {
+  const t = Date.parse('2026-12-07T08:00:00Z');
+  const late: Standing = { state: 'missing', since: t - 30 * H, run: 0, at: t - 31 * H, late: true, reason: { code: 'stale', since: t - 30 * H } };
+  it('marks open an hour too few to tell that the counters still to come would make one to judge, and one that qualifies only without them', () => {
+    expect(judgeFeed({ at: t, counted: 60, usual: 80, n: 5, more: 2000, moreN: 190 })).toEqual({ at: t, says: 'holds', open: true });
+    expect(judgeFeed({ at: t, counted: 60, usual: 80, n: 5 })).toEqual({ at: t, says: 'holds' });
+    expect(judgeFeed({ at: t, counted: 600, usual: 800, n: 20, more: 2000, moreN: 190 })).toEqual({ at: t, says: 'qualifies', open: true });
+    expect(judgeFeed({ at: t, counted: 600, usual: 800, n: 20, more: 100, moreN: 5 })).toEqual({ at: t, says: 'qualifies' });
+  });
+  it('a late feed: an open look leaves it late; the whole hour at a twelfth steps it down', () => {
+    let s = step(late, judgeFeed({ at: t, counted: 60, usual: 80, n: 5, more: 2000, moreN: 190 }));
+    expect(s).toMatchObject({ state: 'missing', late: true, at: t });
+    s = step(s, judgeFeed({ at: t, counted: 170, usual: 2080, n: 195 }));
+    expect(s).toMatchObject({ state: 'impaired', reason: { code: 'low', at: t } });
+    expect(s.late).toBeUndefined();
+  });
+  it.runIf(MEL)('count lines: a feed thirty hours unpublished, back at a twelfth, whose first look holds two lines, is never counted (from the API)', async () => {
+    // lines last heard thirty-one hours before: none in the day before the hour, every one able to join it
+    const store = new Map<string, unknown>([['quality', { feed: late, counters: {} }]]), rule = { ...RULE, feedCounters: 3 };
+    const whole = fx('com-transport-activity-counts-hour.json'), alive = fx('com-transport-activity-counts-alive.json').map((a: any) => ({ ...a, last: new Date(t - 31 * H).toISOString() }));
+    const a = linesCtx({ rows: whole.filter((r: any) => r.countlineid === '44864' || r.countlineid === '45038'), newest: new Date(t).toISOString(), store });
+    const json = a.ctx.json; a.ctx.json = async (u: string) => (decodeURIComponent(u).includes('group_by=countlineid') ? alive : json(u));
+    await pollLines(a.ctx, t + H + 12 * 60e3, rule);
+    expect((store.get('quality') as Kept).feed).toMatchObject({ state: 'missing', late: true });
+    expect(a.seen.set[0].filter((e) => e.basis === 'observed')).toHaveLength(0);
+    // five minutes on, every line's row: the hour at 9% of its usual
+    const b = linesCtx({ rows: whole, newest: new Date(t).toISOString(), store });
+    const jb = b.ctx.json; b.ctx.json = async (u: string) => (decodeURIComponent(u).includes('group_by=countlineid') ? alive : jb(u));
+    await pollLines(b.ctx, t + H + 17 * 60e3, rule);
+    expect((store.get('quality') as Kept).feed).toMatchObject({ state: 'impaired', reason: { code: 'low', at: t } });
+    expect(b.seen.set[0].filter((e) => e.basis === 'observed')).toHaveLength(0);
   });
 });

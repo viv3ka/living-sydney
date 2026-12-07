@@ -148,16 +148,19 @@ export function lineHours({ rows, alive, places, table, hour }: Omit<CountLinesI
 
 /** What the lines that have a usual counted this hour, and their usual, summed: walking where a line has a usual for walking,
  *  riding (cyclists and e-scooters) where it has one for riding. Only lines that sent a row in the day up to this hour are
- *  summed: a line silent longer is judged on its own, and does not weigh on the feed. */
-export function feedHour(lines: LineHour[], at: number): FeedHour {
-  let counted = 0, usual = 0, n = 0;
+ *  summed: a line silent longer is judged on its own, and does not weigh on the feed. `whole` where every row of the hour is
+ *  in; otherwise a line silent longer that sent a row in the week before may still send one for this hour and join the sum
+ *  (`more`, `moreN`). */
+export function feedHour(lines: LineHour[], at: number, whole = false): FeedHour {
+  let counted = 0, usual = 0, n = 0, more = 0, moreN = 0;
   for (const l of lines) {
-    if (!l.row && !(l.last != null && at - l.last < DAY)) continue;
+    const u = (l.uw ?? 0) + (l.ur ?? 0); if (l.uw == null && l.ur == null) continue;
+    if (!l.row && !(l.last != null && at - l.last < DAY)) { if (!whole && l.last != null) { more += u; moreN++; } continue; }
     if (l.uw != null) { counted += l.walk; usual += l.uw; }
     if (l.ur != null) { counted += l.cycle + l.scoot; usual += l.ur; }
-    if (l.uw != null || l.ur != null) n++;
+    n++;
   }
-  return { at, counted, usual, n };
+  return { at, counted, usual, n, ...(moreN ? { more, moreN } : {}) };
 }
 
 const lineLabel = (l: LineHour) => `Count line, ${lineName(l.name)}`;
@@ -236,9 +239,9 @@ export function judgeLines(input: CountLinesInput & { k: Kept; stale?: number; r
 
 /** Judge one hour of the count lines and step every standing in `k`, without making entities: what a replay needs. `rule` is
  *  the rule's (a test of a fixture that keeps a few of an hour's lines judges them as the feed they stand for). */
-export function stepLines(input: Omit<CountLinesInput, 'now'> & { k: Kept; stale?: number; rule?: Rule }): LineHour[] {
+export function stepLines(input: Omit<CountLinesInput, 'now'> & { k: Kept; stale?: number; rule?: Rule; whole?: boolean }): LineHour[] {
   const { hour, k, table, rule = RULE } = input, at = hour[0], lines = lineHours(input);
-  k.feed = step(k.feed, input.stale != null ? staleFeed(at, input.stale) : judgeFeed(feedHour(lines, at), rule), rule);
+  k.feed = step(k.feed, input.stale != null ? staleFeed(at, input.stale) : judgeFeed(feedHour(lines, at, input.whole), rule), rule);
   // the lines are judged only on an hour the feed has counts for: not while it is stale, nor while it is late still
   if (input.stale != null || k.feed.late) return lines;
   for (const l of lines) {
@@ -285,7 +288,7 @@ function* replaySteps(hours: ArchiveHours, places: Map<string, LinePlace>, table
     for (const id of m.keys()) last.set(id, at);
     const alive = [...last].filter(([, t]) => at - t < DAY).map(([id, t]) => ({ countlineid: id, last: new Date(t).toISOString() }));
     const input = { rows, alive, places, table, hour: [at, at + HOUR] as [number, number] };
-    stepLines({ ...input, k });
+    stepLines({ ...input, k, whole: true });
     each?.(at, k, input);
     yield at;
   }
@@ -499,7 +502,7 @@ export async function pollLines(ctx: AdapterContext, now: number, rule: Rule = R
     ctx.json(q(`${TAC}/exports/json`, { select: 'countlineid,max(datetime) as last', where: `datetime >= date'${iso(at - 8 * DAY)}' and datetime < date'${iso(at)}'`, group_by: 'countlineid' }), { timeoutMs: 60000 }),
     again != null ? hourRows(again) : undefined,
   ]);
-  if (again != null) stepLines({ rows: before, alive, places: lineDay.places, table, hour: [again, again + HOUR], k, rule });
+  if (again != null) stepLines({ rows: before, alive, places: lineDay.places, table, hour: [again, again + HOUR], k, rule, whole: true });
   const list = judgeLines({ rows, alive, places: lineDay.places, table, hour: [at, at + HOUR], now, k, rule, stale: stale ? (Number.isFinite(newest) ? newest + HOUR : due) : undefined });
   ctx.note?.(feedNote(k.feed, now, LINES));
   keep(ctx, k);
