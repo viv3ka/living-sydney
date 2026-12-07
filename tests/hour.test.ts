@@ -90,7 +90,7 @@ describe('the weather', () => {
     // 6 pm in Melbourne is dark on about 42% of days: a dark one is under its usual, a light one over
     const dark = conditionsNow(P, { hour: 18, dark: true, darkShare: 0.42, weather: { tempC: 15, precipMmH: 0 } }), light = conditionsNow(P, { hour: 18, dark: false, darkShare: 0.42, weather: { tempC: 15, precipMmH: 0 } });
     expect(dark.walk.commute).toBeCloseTo(0.62 / (0.42 * 0.62 + 0.58), 2); expect(light.walk.commute).toBeCloseTo(1 / (0.42 * 0.62 + 0.58), 2);
-    expect(dark.walk.why).toMatch(/^dark, as this hour is on 42% of days: \d+% fewer/); expect(light.walk.why).toMatch(/^light, as this hour is on 58% of days: \d+% more/);
+    expect(dark.walk.why).toMatch(/^dark, where this hour is light on 58% of days: \d+% fewer/); expect(light.walk.why).toMatch(/^light, where this hour is dark on 42% of days: \d+% more/);
     // midnight is always dark: nothing to set against
     expect(conditionsNow(P, { hour: 0, dark: true, darkShare: 1, weather: { tempC: 15, precipMmH: 0 } }).walk).toEqual({});
   });
@@ -259,7 +259,7 @@ function present(t: Partial<Tables> = {}) {
 /** Viveka's rules for the site's words (docs/ACTIVE_TRAVEL_PLAN.md, 8 December 2026), over every string the reading writes:
  *  no disclaimer after a statement, no "no X has Y" or "nothing does X", no needless "own"; and a pulse, an estimate, states no
  *  number of people. */
-const UNSAID = /not counted|not a count|no count|nothing|\bno \w+ (?:has|have|is|are|does|do)\b|\bown\b|a simulation|rather than|not tickets/i;
+const UNSAID = /not counted|not a count|no count|nothing|\bno \w+ (?:has|have|is|are|does|do)\b|\bown\b|a simulation|rather than|not tickets|\(a correlation\)|shown as/i;
 const plain = (r: MovementReading, store?: Store) => {
   for (const p of r.pulses) { expect(p.why, p.why).not.toMatch(UNSAID); expect(p.why, p.why).not.toMatch(/\d[\d,.]* (?:people|person)\b/); }
   for (const w of [r.walk.why, r.ride.why]) if (w) expect(w, w).not.toMatch(UNSAID);
@@ -297,8 +297,8 @@ describe.runIf(CITY.id === 'melbourne' && tables)('the reading in Melbourne: the
     store.setEntities(PEDESTRIANS.id, 'all', counters(9, now, { st: { state: 'impaired', run: 3, since } }));
     const r = hour.tick(now)!, trusted = forField(store.entities.values()).counters.filter((c) => c.trust && c.count !== null && c.usual !== null);
     expect(!!r.field.walk).toBe(trusted.length > 0);
-    expect(r.walk.why).toMatch(/(?:^|; )the City of Melbourne's pedestrian counters impaired since 2 pm on 18 November, shown as a usual weekday$/);
-    expect(store.observations.get(`movement:down:${PEDESTRIANS.id}`)!.text).toBe("The City of Melbourne's pedestrian counters impaired since 2 pm on 18 November; shown as a usual weekday.");
+    expect(r.walk.why).toMatch(/(?:^|; )the City of Melbourne's pedestrian counters impaired since 2 pm on 18 November$/);
+    expect(store.observations.get(`movement:down:${PEDESTRIANS.id}`)!.text).toBe("The City of Melbourne's pedestrian counters impaired since 2 pm on 18 November.");
     plain(r, store);
   });
 });
@@ -348,7 +348,7 @@ describe.runIf(CITY.id === 'sydney' && tables)('the reading in Sydney: the field
     expect(p.why).toMatch(/^off the \d+:\d\d [ap]m route 333 bus at Bondi Beach, fuller than usual$/);
     expect(new Set(Buffer.from(r.field.walk!.from, 'base64'))).toEqual(new Set([0, 2]));
     expect(trustOf(Math.max(...Buffer.from(r.field.walk!.trust, 'base64')))).toBeLessThanOrEqual(0.4);
-    expect(r.walk.why).toMatch(/^field from the fullness of \d+ bus arrivals? \(a correlation\)$/);
+    expect(r.walk.why).toMatch(/^field from the fullness of \d+ bus arrivals?$/);
     expect(store.observations.get('movement:full:Route-333')?.text).toBe("Route 333: in the last 20 minutes, 6 of 6 buses reported standing room only; Transport for NSW's model has 12% at this hour on a weekday.");
     plain(r, store);
   });

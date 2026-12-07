@@ -73,7 +73,8 @@ function modeNow(P: Parameters, mode: 'walk' | 'ride', c: Conditions): ModeNow {
       case 'dark': {
         // against this clock hour's own mix of dark and light days
         const mean = c.darkShare * v + (1 - c.darkShare), rel = (c.dark ? v : 1) / mean;
-        if (Math.abs(rel - 1) > 0.005) apply(p.rows, rel, c.dark ? `dark, as this hour is on ${Math.round(c.darkShare * 100)}% of days` : `light, as this hour is on ${Math.round((1 - c.darkShare) * 100)}% of days`);
+        // what it is now, and what this hour is on the other days its usual is the mean of
+        if (Math.abs(rel - 1) > 0.005) apply(p.rows, rel, c.dark ? `dark, where this hour is light on ${Math.round((1 - c.darkShare) * 100)}% of days` : `light, where this hour is dark on ${Math.round(c.darkShare * 100)}% of days`);
         break;
       }
       case 'rain-light': case 'rain-heavy': {

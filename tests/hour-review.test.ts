@@ -332,3 +332,30 @@ describe('finding 9: a year past the tables is said, not passed over', () => {
     ]);
   });
 });
+
+describe(`finding 10: each thing said once, counted things as counts, modelled things labelled once (${CITY.name}; made up: rain at 6 pm on a June weekday)`, () => {
+  const rain = (t: number) => ({ key: 'weather', value: { tempC: 12, feelsC: 10, precipMmH: 3.2, gustMps: 6, windMps: 4 }, t, source: 'weather-now', basis: 'observed' as const });
+  it('says the weather once, as what the map draws, under its label, with darkness set against the days this hour is light', () => {
+    const { store, hour } = present(), now = at('2027-06-15', 18.2, CITY.timeZone); store.setEnv(rain(now - 10 * 60e3));
+    const r = hour.tick(now)!, said = [...store.observations.values()].filter((o) => o.id.startsWith('movement:'));
+    const weather = said.filter((o) => /rain/i.test(o.text));
+    expect(weather.map((o) => [o.id, o.certainty])).toEqual([['movement:weather', 'inferred']]);
+    expect(weather[0].text).toMatch(/^The map draws fewer people walking\. Rain, 3\.2 mm an hour: \d+% fewer for commuting and errands, \d+% fewer for leisure; dark, where this hour is light on \d+% of days: \d+% fewer for every purpose\.$/);
+    for (const w of [r.walk.why, r.ride.why]) expect(w ?? '').not.toMatch(/\(a correlation\)|shown as|as this hour is on/);
+  });
+  it.runIf(CITY.id === 'melbourne')("gives the counters' count in one sentence, and the rain in another, never both in one (recorded: the City of Melbourne's counts at 9 am on 25 September 2026, set on a Sunday)", () => {
+    const lines = readFileSync(new URL('./fixtures/hour/com-pedestrian-hourly-2026-09-25.csv', import.meta.url), 'utf8').trim().split(/\r?\n/).slice(1).map((l) => l.split(','));
+    const sites = countsTable(), now = at('2026-09-27', 10.25, CITY.timeZone);
+    const list = lines.filter((r) => +r[2] === 9).flatMap((r) => {
+      const s = sites.get(`com-pedestrian-hourly:${r[0]}`), u = tableUsual(s, now - 75 * 60e3); if (!s || u == null) return [];
+      return [{ id: `com-pedestrian-past-hour:${r[0]}`, kind: 'sensor', source: PEDESTRIANS.id, basis: 'observed', label: s.name, lat: s.lat, lon: s.lon, t: now - 75 * 60e3,
+        props: { quality: quality({ state: 'counted', run: 0 }, { id: PEDESTRIANS.id, name: PEDESTRIANS.name }, now, { walk: [+r[5], u] }) } } as Entity];
+    });
+    const { store, hour } = present(); store.setEntities(PEDESTRIANS.id, 'all', list); store.setEnv(rain(now - 10 * 60e3));
+    hour.tick(now);
+    const said = [...store.observations.values()].filter((o) => o.id.startsWith('movement:'));
+    expect(said.filter((o) => /counted/.test(o.text)).map((o) => o.id)).toEqual(['movement:counters:walk']);
+    expect(said.filter((o) => /rain/i.test(o.text)).map((o) => o.id)).toEqual(['movement:weather']);
+    expect(said.find((o) => o.id === 'movement:counters:walk')!.text).not.toMatch(/rain|model/i);
+  });
+});

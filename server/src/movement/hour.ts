@@ -15,7 +15,7 @@ import { validateReading } from '../../../shared/movement/validate.ts';
 import type { Db } from '../core/db.ts';
 import type { Store } from '../core/store.ts';
 import { ArrivalWatch, VEHICLES, fixOf, type Arrival } from './arrivals.ts';
-import { conditionsNow, DRY, mm, RainMemory, type WeatherNow } from './conditions.ts';
+import { conditionsNow, RainMemory, type WeatherNow } from './conditions.ts';
 import { darkShares, today, type Today } from './day.ts';
 import { ageTrust, buildField, COUNTER_REACH, counterRatio, densest, VEHICLE_REACH, vehicleAgeTrust, type Point } from './field.ts';
 import { FullnessBook, MIN_ARRIVALS } from './fullness.ts';
@@ -121,11 +121,11 @@ export class PresentHour {
       const { kept, left } = densest(pts), f = buildField(kept); if (f) field[mode] = f;
       const n = kept.filter((p) => p.from === 1).length, vs = kept.filter((p) => p.from === 2), kinds = [...new Set(vs.map((p) => kindOf.get(p)!))];
       if (n) from[mode].push(`${n} counter${n > 1 ? 's' : ''}`);
-      if (vs.length) from[mode].push(`the fullness of ${vs.length} ${kinds.length > 1 ? kinds.slice(0, -1).join(', ') + ' and ' + kinds.at(-1) : kinds[0]} arrival${vs.length > 1 ? 's' : ''} (a correlation)`);
+      if (vs.length) from[mode].push(`the fullness of ${vs.length} ${kinds.length > 1 ? kinds.slice(0, -1).join(', ') + ' and ' + kinds.at(-1) : kinds[0]} arrival${vs.length > 1 ? 's' : ''}`);
       const far = left.filter((p) => p.from === 1).length; if (far) aside[mode] = [aside[mode], `${far} counter${far > 1 ? 's' : ''} beyond 10 km left out`].filter(Boolean).join('; ');
     }
     // each mode's why: the weather's, then the field's sources, then the feeds stepped down, each said once
-    const downs = this.downWords(down, all, T, now);
+    const downs = this.downWords(down, all, now);
     const say = (m: Mode, now: { why?: string }) => {
       const words = [now.why, field[m] ? `field from ${from[m].join(' and ')}` : '', aside[m], downs[m]].filter(Boolean).join('; ');
       return words ? { ...now, why: words } : now;
@@ -135,7 +135,7 @@ export class PresentHour {
     const problems = validateReading(reading).join('; ');
     if (problems) { if (problems !== this.problems) console.error(`movement: the reading breaks the contract and is not sent: ${problems}`); this.problems = problems; return null; }
     this.store.setEnv({ key: 'movement', value: reading, t: now, source: 'movement', basis: 'estimated' });
-    this.sentences(reading, T, counters, down, now, { rain: weather?.precipMmH ?? weather?.rainMmH, walk: walk.why });
+    this.sentences(reading, T, counters, down, now, { walk: walk.why });
     // stop names the feeds gave that stations.json does not carry: said once an hour in the server's log, for S to add
     if (now - this.toldAt >= 3600e3) { this.toldAt = now; if (this.watch.unmatched.size) { console.log(`movement: stop names no station carries in the last hour: ${[...this.watch.unmatched].sort((a, b) => b[1] - a[1]).slice(0, 30).map(([k, n]) => `${k} (${n})`).join('; ')}`); this.watch.unmatched.clear(); } }
     if (now - this.keptAt > 5 * 60e3) { this.keptAt = now; try { this.db?.kvSet(KV.fullness, this.book.kept()); this.db?.kvSet(KV.rain, this.rain); } catch { /* history optional */ } }
@@ -170,31 +170,26 @@ export class PresentHour {
     if (pulse) this.pulses.push({ pulse, at: a.t });
   }
 
-  /** The feeds of counters that have stepped down, by the mode their counters count: named with since when, and what the map
-   *  shows instead ("the City of Melbourne's pedestrian counters impaired since 2 pm on 18 November, shown as a usual weekday"). */
-  private downWords(down: FeedDown[], counters: { source: string; mode: Mode }[], T: Today, now: number): Partial<Record<Mode, string>> {
+  /** The feeds of counters that have stepped down, by the mode their counters count, named with since when ("the City of
+   *  Melbourne's pedestrian counters impaired since 2 pm on 18 November"). */
+  private downWords(down: FeedDown[], counters: { source: string; mode: Mode }[], now: number): Partial<Record<Mode, string>> {
     const out: Partial<Record<Mode, string[]>> = {};
     for (const d of down) {
       const modes = [...new Set(counters.filter((c) => c.source === d.id).map((c) => c.mode))];
-      for (const m of modes.length ? modes : (['walk', 'ride'] as Mode[])) (out[m] ??= []).push(`${d.name.replace(/^The /, 'the ')} ${downState(d, now)}, shown as ${usualDay(T)}`);
+      for (const m of modes.length ? modes : (['walk', 'ride'] as Mode[])) (out[m] ??= []).push(`${d.name.replace(/^The /, 'the ')} ${downState(d, now)}`);
     }
     return Object.fromEntries(Object.entries(out).map(([m, l]) => [m, l!.join('; ')]));
   }
 
   /** The sentences the reading supports (Observations), each marked as what it is. The feed shows the mark ("Coincidence in
    *  the data", "Inferred"), so the words say what is so, once, and add no disclaimer (the site's words, docs/ACTIVE_TRAVEL_PLAN.md). */
-  private sentences(r: MovementReading, T: Today, counters: ReturnType<typeof forField>['counters'], down: FeedDown[], now: number, weather: { rain?: number; walk?: string }) {
+  private sentences(r: MovementReading, T: Today, counters: ReturnType<typeof forField>['counters'], down: FeedDown[], now: number, weather: { walk?: string }) {
     const out: Observation[] = [], base = { t: now, lat: undefined, lon: undefined, expires: now + 90e3 };
     // counters against their usual: observed, and only where they are counted
     for (const mode of ['walk', 'ride'] as const) {
       const cs = counters.filter((c) => c.mode === mode && c.trust && c.count !== null && c.usual !== null && c.usual >= 20 && ageTrust(now - (this.store.entities.get(c.id)?.t ?? now)) >= 1);
       if (cs.length < 3) continue;
       const sum = cs.reduce((a, c) => a + c.count!, 0), usual = cs.reduce((a, c) => a + c.usual!, 0), ratio = sum / usual;
-      // in rain: the counters set beside what the multiplier predicts, two facts that coincide
-      const m = mode === 'walk' ? r.walk : r.ride, rain = weather.rain;
-      if (rain !== undefined && rain >= DRY && m.commute !== undefined) out.push({ ...base, id: `movement:counters-rain:${mode}`, kind: 'movement', certainty: 'correlation', weight: 0.35,
-        text: `Rain, ${mm(rain)} mm an hour: ${cs.length} ${mode === 'walk' ? 'pedestrian' : 'bicycle'} counters counted ${Math.round(Math.abs(ratio - 1) * 100)}% ${ratio < 1 ? 'fewer' : 'more'} people than usual; the model expects ${Math.round(Math.abs(1 - m.commute) * 100)}% ${m.commute < 1 ? 'fewer' : 'more'} for commuting and errands.`,
-        evidence: cs.slice(0, 12).map((c) => c.id), sources: [...new Set([...cs.map((c) => c.source), 'weather'])] });
       if (Math.abs(ratio - 1) < 0.15) continue;
       out.push({ ...base, id: `movement:counters:${mode}`, kind: 'movement', certainty: 'observed', weight: Math.min(0.6, 0.25 + Math.abs(Math.log(ratio))),
         text: `${cs.length} ${mode === 'walk' ? 'pedestrian' : 'bicycle'} counters counted ${sum.toLocaleString('en-AU')} ${mode === 'walk' ? 'people' : 'riders'} in the last hour, ${Math.round(Math.abs(ratio - 1) * 100)}% ${ratio < 1 ? 'fewer' : 'more'} than the usual ${Math.round(usual).toLocaleString('en-AU')} for ${DAY_WORDS[T.kind]}.`,
@@ -202,11 +197,12 @@ export class PresentHour {
     }
     // a feed of counters stepped down: observed
     for (const d of down) out.push({ ...base, id: `movement:down:${d.id}`, kind: 'movement', certainty: 'observed', weight: 0.15,
-      text: `${d.name} ${downState(d, now)}; shown as ${usualDay(T)}.`, evidence: [], sources: [d.id] });
-    // the weather's multipliers: inferred, from the research the parameters rest on
+      text: `${d.name} ${downState(d, now)}.`, evidence: [], sources: [d.id] });
+    // the weather's multipliers: what the map draws, inferred from the research the parameters rest on, and the one place the
+    // weather is said (the counters' sentence says what they counted, and nothing of the weather)
     const w = r.walk, worst = Math.min(w.commute ?? 1, w.utility ?? 1, w.recreation ?? 1);
     if (worst < 0.85 && weather.walk) out.push({ ...base, id: 'movement:weather', kind: 'movement', certainty: 'inferred', weight: 0.2,
-      text: `Fewer people walking than usual for this hour. ${weather.walk[0].toUpperCase()}${weather.walk.slice(1)}.`, evidence: [], sources: ['weather'] });
+      text: `The map draws fewer people walking. ${weather.walk[0].toUpperCase()}${weather.walk.slice(1)}.`, evidence: [], sources: ['weather'] });
     // a line whose vehicles report a fuller category than the provider's model has for the hour: each vehicle once, by its
     // latest report in the last 20 minutes; one category, counted exactly; the model's share for it from S's table as it
     // stands, never from the running mean. Two facts set side by side, so a correlation.
@@ -242,8 +238,6 @@ const CATEGORY_WORDS: Record<string, string> = { MANY_SEATS_AVAILABLE: 'many sea
 
 /** A feed of counters stepped down, and since when: "impaired since 2 pm on 18 November", "silent since 9 am". */
 const downState = (d: FeedDown, now: number) => `${d.state === 'missing' ? 'silent' : 'impaired'}${d.since ? ' since ' + when(d.since, now) : ''}`;
-/** What the map shows where a feed has stepped down: the usual for the kind of day. */
-const usualDay = (T: Today) => (T.day === 'holiday' ? 'a usual holiday' : `a usual ${T.kind === 'weekday' ? 'weekday' : T.kind === 'saturday' ? 'Saturday' : 'Sunday'}`);
 
 const kv = (db: Db | null, k: string): unknown => { try { return db?.kvGet(k); } catch { return undefined; } };
 
