@@ -203,12 +203,16 @@ export type ScooterBasis = 'observed' | 'estimated' | 'representative';
 export const SCOOTER_BASES: ScooterBasis[] = ['observed', 'estimated', 'representative'];
 
 /** The test on sites the fit was not shown, by band of volume. withinTwo and withinThree are numbers of sites, so a share is
- *  withinTwo / sites (the contract's amendments of 7 December 2026). */
+ *  withinTwo / sites (the contract's amendments of 7 December 2026). Beside the model's record, the record of a flat guess
+ *  over the same sites (each site's guess the median of the other counts), and Spearman's rank correlation of the model
+ *  against the counts, null where it cannot be taken (the amendments from wave 2). */
 export interface Fit {
   sites: number;
   withinTwo: number;
   withinThree: number;
   bands: { under: number; sites: number; withinTwo: number }[];
+  baseline: { withinTwo: number; withinThree: number };
+  rank: number | null;
   how: string;
 }
 
