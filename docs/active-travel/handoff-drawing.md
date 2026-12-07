@@ -5,7 +5,8 @@ pushed, merged or deployed. Viveka's answers of 7 December (decisions 2 to 6 and
 with the contract's amendments at 614e844) are built: see "Her answers, as built". Most of the work was done on a **stand-in network** of my own, since N's tiles had not
 arrived. N's first tiles came at 21:29 on 7 December (`docs/active-travel/n-first-tiles.md` on N's branch, e11b0a5): 20
 tiles of each city's centre, with placeholder weeks. The check that no one stands off their link, the cost and four of
-the five sheets are on N's tiles. The fifth sheet, Fitzroy, lies outside N's box and is on the stand-in.
+the five sheets are on N's tiles. The fifth sheet, Fitzroy, lay outside N's box and was on the stand-in; since 8 December it
+is on N's full bake, and so is the cost ("After wave 1", at the end).
 
 | Commit | What |
 |---|---|
@@ -201,7 +202,7 @@ The plan's part 4, as built:
 - **N's full bake.** The first tiles are a box, and their weeks are placeholders (every link representative, from
   `DEFAULT_WEEK` by kind and land use). M's volumes will change how many places hold a person, but not how many slots
   there are, and the cost goes by the slots. A larger area adds tiles, which the cells cull and stride. Rerun the cost on
-  the full bake before deploying; `npm test` will not.
+  the full bake before deploying; `npm test` will not. (Done on 8 December: "After wave 1", at the end.)
 - **A real phone.** The phone figures are a phone's window (390 × 844 at 3×, the tier's own pixel ratio, mobile and touch)
   on the M1 Ultra's GPU, not a phone's GPU. A phone's GPU is slower at both the city and the people. Which one it is
   slower at, and so whether the share holds, only a phone can say. Checking needs the deployed page and a phone; the
@@ -324,7 +325,7 @@ in headless Chrome on the GPU, with the clock set to the scene's moment and the 
 |---|---|---|---|
 | A mall at lunchtime | Sydney, Pitt Street Mall | weekday 12:45, 20:15, 22:30 | N's first tiles |
 | A foreshore path on a Sunday morning | Sydney, Farm Cove | Sunday 9:00, 20:15, 22:30 | N's first tiles |
-| A suburban street | Melbourne, Fitzroy | weekday 17:30, 20:54, 23:00 | my stand-in (outside N's box) |
+| A suburban street | Melbourne, Fitzroy | weekday 17:30, 20:54, 23:00 | N's full bake (since 8 December; my stand-in before) |
 | A station at the evening peak | Melbourne, Flinders Street | weekday 17:45, 20:54, 23:00 | N's first tiles |
 | A bridge with riders | Melbourne, Princes Bridge | weekday 8:15, 20:54, 23:00 | N's first tiles |
 
@@ -459,3 +460,206 @@ so a later change of mind is one edit. The test "keep each of Viveka's open deci
   size, so I reverted it (c543ec5).
 - **Shadows under small people.** A shadow under a person under 4 px tall is no longer drawn (it faded out from 3 px to
   1.2 px before). It barely showed, and it cost as much as one that does.
+
+## After wave 1 (8 December 2026)
+
+The orchestrating session merged R into the plan branch (0497710) and set three short things under "After wave 1" in the
+plan, with a question. I brought this branch up to the plan branch first (b9c26e4, a fast-forward) and read "Amendments
+from wave 1". Nothing is pushed, merged or deployed.
+
+| Commit | What |
+|---|---|
+| 0930035 | the Sources panel reads a source's `note`, folded and unfolded; the server's stand-in for it gone |
+| c867ac5 | Fitzroy's sheet on N's full bake of Melbourne; no one drawn on a link in a tunnel |
+| (this section's commit) | the cost on the full bake, and this section |
+
+`npm test` gives 355 passed and 68 skipped (`people.test.ts` now 30, `sources-note.test.ts` 5); with `CITY=melbourne`,
+402 passed and 42 skipped. The typecheck is clean.
+
+### The Sources panel and a source's note
+
+- **Folded**, a source whose data is impaired or missing while it answers carries the word "impaired" (or "missing",
+  when the note begins so) beside its age, and its dot becomes an amber ring. An error is a red dot, ok a green one, a
+  stale source an amber dot, so a visitor can tell the three apart by shape and word as well as colour. Such a row sorts
+  after the failing ones and before ok, and the panel's first line counts it: "37 live (1 with data impaired or
+  missing), 0 failing, …".
+- **Unfolded**, Status gives the state, any error, then the note: "ok. Impaired since 2 pm on 18 November: the hour from
+  10 pm held 9% of the usual count, too little to be true. Each line shows …". A source that fails while a note stands
+  reads "stale: fetch failed. Impaired since …", since the runtime keeps the last note.
+- `healthWords` in `web/src/ui/sources.ts` (new) writes both; `app.ts` and `style.css` gain a few words each.
+- **Q's stand-in is gone.** `sourceHealth` in `server/src/main.ts`, which put the note in `error` for a page that did not
+  know it, is removed with its import, and `/api/sources` gives the health as it is (`health: h ?? null`). `error`
+  means an error again.
+- **Tests**: `tests/sources-note.test.ts`, five: a health with a note, folded and unfolded; "missing"; no note and an
+  error as before; an error with a note; and the server no longer putting the note in `error`.
+- **Against the real thing**: `CITY=melbourne PORT=8813 npm start` in this worktree, at 23:58 on 7 December, run for a
+  few minutes and stopped. `/api/sources` gave the City of Melbourne's count lines (`com-transport-activity-counts`) as
+  state ok, no error, and the note above. The page, in headless Chrome against that server, showed the row folded as
+  "impaired · 48s" with the ring, first in the list after nothing failing, and unfolded as above.
+- **Not mine to change**: Q's hand-over (`handoff-quality.md`, its lines on `sourceHealth` and "ok: Impaired since …")
+  and the plan's line under the quality work still describe the stand-in and its wording. The panel now reads
+  "ok. Impaired since …", with a full stop where the stand-in had a colon.
+
+### Fitzroy on N's full bake
+
+- **The clones**: N's full bakes, copied with `cp -cR` at 00:00 on 8 December, before any rebake for the malls:
+  Melbourne `v` d869a81180 (3,769 `p` tiles), Sydney `v` cc98eb8ec4 (4,364). Neither yet names `stations` or
+  `movement` in `meta.json`.
+- **The sheet** (`suburb-grid.jpg`, `suburb-near.jpg`; full size in the notes folder) replaces the stand-in's, with its
+  note in `sheets/index.html`. Its strip is now the right of the middle row, a park, where the one person by day is.
+- **Fitzroy is nearly empty, and that is the placeholder weeks, not the drawing.** I checked in the page, as for
+  Princes Bridge. Within 300 m of the view's centre lie 4,588 walking streams and 552 riding. Their median link carries
+  99 people a day (from 10 to 3,042), so the lattice puts one place every 295 m at the busiest hour. With every place
+  in the 300 m forced full, 624 people would stand there, most of them on the few busy streets; a footpath of 87 m holds
+  less than one person even then. The footpaths lie within 6 cm of the ground. A shot along one mapped footpath, forced
+  full, with and without the figures up close, shows it as empty as the gap says. With M's volumes it should fill.
+
+### No one on a link in a tunnel
+
+The amendments from wave 1 put a link in a tunnel at the height of the ground above it, carrying the tunnel bit, and
+say the page draws no one on it. The plan made streams of such links, so people would have walked on the ground over a
+tunnel. Now the plan makes no stream of a link with the tunnel bit, and the flow layer and the click pass it by
+(`people-plan.ts`, `people.ts`). A test sets the bit on a third of the fixture's links and finds none of them planned.
+
+### The cost on the full bake
+
+Measured as under "Cost": the same harness, windows, views and tiers, now on clones of N's full bakes (the `v`s above),
+three blocks a run. The base build is 3e26add, the plan branch just before R's merge; the people's build is c867ac5. Two
+columns are new: the load average when the row ran, and the draw calls the people add (on − off). The machine was
+shared again: N's bake, Spotlight indexing the 1.2 GB clones, another session's jobs. I waited for the load to fall
+under 10 before each window and reran the ones that ran high. Each table is the run at the lowest load.
+
+**Sydney, a laptop's window** (load 4 to 5)
+
+| View | Tier | Load | Base | On | Off | People (on − off) | Share | Off − base | Base − base | Draw calls added | Slots | Figures |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| near | high | 5 | 2.81 | 2.85 | 2.82 | +0.04 | +1% | +0.00 | -0.01 | 27 | 130,434 | 6,538 |
+| near | medium | 5 | 2.36 | 2.40 | 2.35 | +0.05 | +2% | -0.00 | -0.02 | 27 | 130,434 | 4,718 |
+| near | low | 5 | 1.46 | 1.52 | 1.46 | +0.06 | +4% | +0.00 | +0.01 | 28 | 130,434 | 3,215 |
+| near | mini | 5 | 1.05 | 1.11 | 1.06 | +0.06 | +5% | +0.00 | +0.00 | 28 | 128,542 | 1,336 |
+| mid | high | 4 | 3.44 | 3.47 | 3.43 | +0.04 | +1% | -0.01 | -0.02 | 70 | 216,902 | 0 |
+| mid | medium | 5 | 2.85 | 2.87 | 2.86 | +0.02 | +1% | +0.01 | -0.02 | 67 | 216,902 | 0 |
+| mid | low | 5 | 1.81 | 1.86 | 1.82 | +0.05 | +3% | +0.00 | +0.00 | 59 | 216,902 | 0 |
+| mid | mini | 4 | 1.29 | 1.33 | 1.29 | +0.04 | +3% | +0.00 | +0.01 | 46 | 149,122 | 0 |
+| open | high | 4 | 3.98 | 4.01 | 3.98 | +0.03 | +1% | -0.01 | -0.00 | 70 | 218,604 | 0 |
+| open | medium | 4 | 3.42 | 3.45 | 3.40 | +0.04 | +1% | -0.01 | -0.00 | 27 | 218,604 | 0 |
+| open | low | 4 | 1.95 | 2.00 | 1.97 | +0.03 | +2% | +0.02 | +0.02 | 6 | 218,604 | 0 |
+| open | mini | 4 | 1.22 | 1.23 | 1.22 | +0.01 | +1% | -0.00 | -0.01 | 3 | 80,840 | 0 |
+
+**Sydney, a phone's window** (load 13 to 21)
+
+| View | Tier | Load | Base | On | Off | People (on − off) | Share | Off − base | Base − base | Draw calls added | Slots | Figures |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| near | high | 20 | 1.67 | 1.91 | 1.79 | +0.12 | +6% | +0.12 | +0.04 | 21 | 130,434 | 6,538 |
+| near | medium | 20 | 2.03 | 2.21 | 1.96 | +0.25 | +11% | -0.06 | -0.03 | 21 | 130,434 | 4,718 |
+| near | low | 19 | 1.13 | 1.12 | 1.05 | +0.07 | +6% | -0.08 | -0.01 | 21 | 130,434 | 3,215 |
+| near | mini | 18 | 1.01 | 1.00 | 0.98 | +0.02 | +2% | -0.04 | -0.04 | 21 | 128,542 | 1,336 |
+| mid | high | 19 | 2.51 | 2.22 | 2.16 | +0.06 | +3% | -0.35 | -0.11 | 40 | 199,125 | 0 |
+| mid | medium | 19 | 2.27 | 2.84 | 2.36 | +0.48 | +17% | +0.10 | -0.01 | 40 | 199,125 | 0 |
+| mid | low | 18 | 1.13 | 1.27 | 1.23 | +0.04 | +3% | +0.10 | +0.00 | 37 | 199,125 | 0 |
+| mid | mini | 16 | 1.05 | 1.06 | 1.09 | -0.03 | -3% | +0.05 | -0.01 | 36 | 146,307 | 0 |
+| open | high | 13 | 2.82 | 2.39 | 2.67 | -0.29 | -12% | -0.15 | +0.07 | 42 | 201,784 | 0 |
+| open | medium | 16 | 2.74 | 2.94 | 2.69 | +0.25 | +9% | -0.05 | -0.03 | 22 | 201,784 | 0 |
+| open | low | 20 | 1.38 | 1.81 | 1.64 | +0.16 | +9% | +0.26 | +0.11 | 4 | 201,784 | 0 |
+| open | mini | 21 | 1.02 | 1.14 | 1.11 | +0.02 | +2% | +0.09 | -0.04 | 2 | 80,840 | 0 |
+
+**Melbourne, a laptop's window** (load 13 to 58)
+
+| View | Tier | Load | Base | On | Off | People (on − off) | Share | Off − base | Base − base | Draw calls added | Slots | Figures |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| near | high | 13 | 2.92 | 2.95 | 2.92 | +0.03 | +1% | +0.00 | +0.00 | 30 | 221,384 | 6,790 |
+| near | medium | 14 | 2.44 | 2.47 | 2.44 | +0.03 | +1% | +0.00 | +0.01 | 30 | 221,384 | 4,896 |
+| near | low | 14 | 1.53 | 1.58 | 1.57 | +0.01 | +1% | +0.04 | -0.01 | 31 | 221,384 | 2,563 |
+| near | mini | 15 | 1.12 | 1.11 | 1.11 | +0.01 | +1% | -0.01 | -0.01 | 30 | 144,342 | 997 |
+| mid | high | 15 | 4.72 | 3.68 | 5.15 | -1.47 | -40% | +0.43 | +0.03 | 80 | 365,013 | 0 |
+| mid | medium | 21 | 5.67 | 5.95 | 6.23 | -0.28 | -5% | +0.56 | +0.34 | 72 | 365,013 | 0 |
+| mid | low | 41 | 8.38 | 8.64 | 9.62 | -0.99 | -11% | +1.25 | +0.66 | 66 | 235,775 | 0 |
+| mid | mini | 58 | 5.00 | 4.53 | 4.18 | +0.35 | +8% | -0.82 | -0.25 | 56 | 153,905 | 0 |
+| open | high | 45 | 9.38 | 8.10 | 8.78 | -0.68 | -8% | -0.60 | -0.06 | 83 | 242,488 | 0 |
+| open | medium | 36 | 6.75 | 6.56 | 6.42 | +0.14 | +2% | -0.33 | -0.11 | 33 | 242,488 | 0 |
+| open | low | 33 | 3.43 | 3.34 | 3.39 | -0.05 | -2% | -0.04 | -0.05 | 0 | 124,202 | 0 |
+| open | mini | 29 | 1.98 | 2.12 | 2.11 | +0.01 | +0% | +0.14 | +0.13 | 0 | 0 | 0 |
+
+**Melbourne, a phone's window** (load 7 to 19)
+
+| View | Tier | Load | Base | On | Off | People (on − off) | Share | Off − base | Base − base | Draw calls added | Slots | Figures |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| near | high | 7 | 1.50 | 1.60 | 1.50 | +0.10 | +6% | +0.00 | +0.01 | 24 | 209,675 | 6,790 |
+| near | medium | 7 | 1.35 | 1.46 | 1.36 | +0.10 | +7% | +0.02 | +0.02 | 24 | 209,675 | 4,896 |
+| near | low | 7 | 1.09 | 1.08 | 1.09 | -0.01 | -1% | +0.00 | -0.00 | 24 | 209,675 | 2,563 |
+| near | mini | 10 | 0.96 | 0.99 | 0.99 | +0.01 | +1% | +0.03 | +0.01 | 24 | 144,342 | 997 |
+| mid | high | 11 | 1.66 | 1.89 | 1.67 | +0.22 | +12% | +0.02 | +0.00 | 44 | 292,503 | 0 |
+| mid | medium | 10 | 1.57 | 1.62 | 1.58 | +0.04 | +2% | +0.01 | +0.01 | 44 | 292,503 | 0 |
+| mid | low | 11 | 1.10 | 1.10 | 1.10 | +0.00 | +0% | +0.00 | -0.02 | 40 | 281,511 | 0 |
+| mid | mini | 14 | 0.98 | 1.02 | 0.99 | +0.04 | +4% | +0.01 | +0.03 | 38 | 146,353 | 0 |
+| open | high | 15 | 2.22 | 2.29 | 2.24 | +0.05 | +2% | +0.02 | +0.01 | 27 | 186,452 | 0 |
+| open | medium | 14 | 2.12 | 2.15 | 2.20 | -0.06 | -3% | +0.09 | +0.04 | 4 | 186,452 | 0 |
+| open | low | 16 | 1.27 | 1.25 | 1.25 | +0.00 | +0% | -0.02 | -0.02 | 0 | 186,452 | 0 |
+| open | mini | 19 | 1.05 | 1.00 | 1.00 | +0.01 | +1% | -0.05 | -0.06 | 0 | 0 | 0 |
+
+**The phone's window at high and medium**, run by run, the people's cost (on − off):
+
+| City | Run | Load | near high | near medium | mid high | mid medium | open high | open medium | Base − base, most |
+|---|---|---|---|---|---|---|---|---|---|
+| Sydney | 1 | 5–195 | +0.20 (+13%) | +0.03 (+2%) | −1.66 (−63%) | +0.06 (+2%) | +0.03 (+2%) | −0.01 (−1%) | 0.40 |
+| Sydney | 2 (above) | 13–21 | +0.12 (+6%) | +0.25 (+11%) | +0.06 (+3%) | +0.48 (+17%) | −0.29 (−12%) | +0.25 (+9%) | 0.11 |
+| Sydney | 3 | 24–28 | +0.18 (+8%) | +0.21 (+8%) | −0.03 (−1%) | +0.38 (+13%) | −0.04 (−1%) | +0.26 (+8%) | 0.16 |
+| Melbourne | 1 | 25–39 | +0.25 (+10%) | +0.15 (+6%) | −0.02 (−1%) | +0.36 (+12%) | −0.69 (−24%) | −0.03 (−1%) | 0.24 |
+| Melbourne | 2 (above) | 7–19 | +0.10 (+6%) | +0.10 (+7%) | +0.22 (+12%) | +0.04 (+2%) | +0.05 (+2%) | −0.06 (−3%) | 0.06 |
+
+What this says:
+
+- **In the laptop's window the people cost 0.01 to 0.06 ms, 1 to 5% of the frame**, at every view and tier in Sydney,
+  at load 4 to 5, the quietest runs yet. That is what they cost on N's first tiles. In Melbourne the near view is 1% at
+  every tier. Melbourne's mid and open views never ran clean, in three runs at load 11 to 58. At mid and high, on was
+  faster than off and faster than the base in all three, by 1.3 to 4.5 ms. Something else moved those frames; I did
+  not find what.
+- **In the phone's window, the near view at high and medium costs 0.10 to 0.25 ms, 6 to 13%, in every run.** On N's
+  first tiles it was 1 to 11%. It is still the one view with figures up close (6,538 in Sydney, 6,790 in Melbourne).
+- **The mid view at medium cost 0.36 to 0.48 ms, 12 to 17%, in three runs of five**, and 0.04 to 0.06 in the other
+  two. The open view at medium cost 0.25 ms (8 and 9%) in two of Sydney's three runs.
+- **At low and mini, where phones start, the runs at load 7 to 21 give at most 0.07 ms, 6%**, but for Sydney's open
+  view at low, 0.16 ms (9%), where off − base was +0.26. The runs at load 24 to 39 give 11 to 22% at the mid view
+  (0.25 to 0.48 ms), more than two pages of the base build differ there (0.16 and 0.24). So the cost under load is
+  not all noise.
+- **Where it comes from**, as far as I can tell: the far tiles' cells. A cell is a mesh of its own, for each layer,
+  marks and shadows; a tile is drawn whole only when all its cells draw the same stride. At the mid view the people add
+  36 to 44 draw calls in the phone's window and 46 to 80 in the laptop's, against 21 to 31 at the near view. The
+  time `frame()` takes on the main thread rises with them: 0.1 to 0.5 ms at mid, 0.0 to 0.2 at near (on − off, the
+  mean). In the laptop's window the GPU's larger work hides that time; in the phone's, with a third to a half of the
+  pixels, the frame waits on it. A busy CPU makes it longer, which is what the runs under load show. I did not separate the draw
+  calls from the rest of `People.update`. The full bake has more slots in view at mid: 199,000 to 217,000 in Sydney
+  against 143,000 to 158,000 on N's first tiles, and 281,000 to 365,000 in Melbourne against 117,000.
+- **What a phone may need**: draw a far tile's cells as a few meshes rather than one each; or let a far tile draw
+  whole at a coarser stride sooner; or lower `cap`. I have done none of these. The phone's window runs on the M1
+  Ultra, whose CPU is faster than a phone's, so these figures may flatter a phone at the mid view. A real phone should
+  say whether the change is needed before a deploy.
+- **With the layers off the frame is the base's**, where the run was quiet: off − base within ±0.02 ms in Sydney's
+  laptop window, ±0.09 in Melbourne's phone window.
+
+### Playback and the light preview
+
+The orchestrating session's question: the time panel's light preview moves the sun and not the people; does playback
+move `clock.now()`, and the people with it?
+
+- **The light preview moves only the light, the people's included.** It sets `clock.lightOffset`; the sun, the sky and
+  `uHour` follow `clock.lightTime()`. The people's numbers follow `clock.now()`, which the preview does not touch, so a
+  lunchtime crowd stays a lunchtime crowd under a preview of midnight. Their light does follow the preview: shadows,
+  night shading, the street lamps' light and the riders' own lamps read the scene's (`uSunDir`, `uNight`, `uLamps`). The season and weather preview
+  changes nothing of them either: rain previewed does not thin the crowd, since the people's weather comes from L's
+  reading, not the preview. That matches the panel's own words, "Preview: lighting only. Vehicles and events stay live."
+- **Playback moves `clock.now()`, and the people's numbers with it.** `clock.seek` leaves live, and `now()` returns the
+  playback time, which runs at 1×, 10× (the default) or 60×. The page hands the people `clock.now()` (`people.now` in
+  `main.ts`), so their hour, kind of day and school day are the playback's, and their reading is `clock.env('movement')`,
+  which in playback is the server's past env at that time (`api/history/context`), if the server keeps L's reading
+  there; else none, and every multiplier one.
+- **Their pace does not follow it.** The lattice slides by the wall clock (`uPT` from `live.now()`), so people walk at
+  their own speed while the vehicles run at 10× or 60×. I take this to be right: people at 60× would scurry, and they
+  are not observed, so there is nothing to replay; their numbers are what playback has to show.
+- **A cost in playback, not yet mended.** The page rewrites every tile's densities at once when the clock "jumps": when
+  the clock has moved more than 120 s further than the wall since the last write. Playback at 10× crosses that every
+  13 s of wall time, at 60× every 2 s, so the work meant to be spread a tile a frame lands in one frame each time (12 to
+  16 ms for 20 tiles on the M1 Ultra, more for the full bake, where 15 to 36 tiles were near in the Fitzroy shots, and more on a phone): a stutter
+  every 2 s at 60×. The fix is small and mine: call it a jump only when one frame's clock step is out of line with the
+  wall's (a seek), and start the next copies when the clock, not only the wall, has moved 30 s. I have not made it,
+  since it was not asked; it waits on a word.
