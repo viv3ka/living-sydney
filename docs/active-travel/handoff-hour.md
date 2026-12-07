@@ -40,6 +40,13 @@ All of it is in `server/src/movement/`, pure where it can be.
   depending on what its feed reports:
   - `status`: STOPPED_AT with the stop's name, matched against S's `feeds[].names` (Sydney Metro, light rail and ferries).
     A name S does not carry is counted, and the server's log lists them once an hour.
+    - Sydney's buses report no stop and no status (their props are route, occupancy, vehicle, fleet and colours), so they,
+      like the trains, are found by place and speed.
+    - A light rail vehicle at a stop whose timetable parent is a railway station reports the station's name ("Town Hall
+      Station", "Central Station"), which S holds only under `tfnsw-trains`. A name this feed does not carry but another
+      does is matched to this feed's nearest stop on the vehicle's line. It is counted as unmatched only when no such stop is
+      near, and then marked "(another feed's name, no stop of this feed near)", so that S's missing names and the feed's
+      odd ones are told apart. Once S's light rail stops carry those names, they match directly.
   - `speed`: under 0.5 m/s within reach of a stop (Sydney's buses, Metro, light rail, ferries).
   - `hold`: no speed (Sydney's and Victoria's trains). The reported place stays put within reach of a station for two reports
     running: at least 45 s, and at least the feed's interval and one look more.
@@ -94,8 +101,14 @@ All of it is in `server/src/movement/`, pure where it can be.
 - **`main.ts`, three lines of mine**: line 20 `import { presentHour } from './movement/hour.ts';`, line 47
   `const present = presentHour(store, db);` and line 57, the 15 s timer. Nothing in `server/src/core/` changed.
 - **Tools** (`tools/movement/`), none of which asks a provider:
-  - `hour_replay.ts`: arrivals found against the timetable over a recording.
-  - `reading_replay.ts`: the whole reading over a recording, with its size.
+  - `_recorded.ts`: reads either kind of recording: history (`[{t, rows}]`, no props) or snapshots (`{"t", "up"}` a line,
+    the vehicles whole with their props).
+  - `hour_replay.ts`: arrivals found against the timetable over a recording. The usual weighs each hour the frames fall in
+    by the local clock, unless `--hour` names one.
+  - `reading_replay.ts`: the whole reading over a recording: arrivals by kind and by how they were seen, pulses and how many
+    carry a fullness, the field, the sentences, the stop names no station carries, and the reading's size.
+  - Both take `--stations <file>` to read another stations.json, such as S's branch with `arrivals` behind each fullness
+    cell (`git show <branch>:shared/movement/sydney/stations.json > <file>`).
   - `field_day.ts`: the counters' field on a recorded day of the City of Melbourne's counts.
   - `hour_fixtures.ts`: cuts the fixtures.
   - `holidays_json.py`: the holidays files.
@@ -104,7 +117,8 @@ All of it is in `server/src/movement/`, pure where it can be.
 ## How it was verified
 
 **On real recordings: arrivals.** I ran `hour_replay.ts` on the four recorded hours (8 am and 5 pm, Monday 7 December
-2026). For each kind of station it sets arrivals found against S's usual services (alightings over `perService`):
+2026), with `--hour` naming the hour. Without it, the usual weighs the hour each frame falls in, and Melbourne's buses at
+8 am come out at 0.88. For each kind of station it sets arrivals found against S's usual services (alightings over `perService`):
 
 | Stations served by | Sydney 8 am | Sydney 5 pm | | Stations served by | Melbourne 8 am | Melbourne 5 pm |
 |---|---|---|---|---|---|---|
@@ -177,7 +191,7 @@ counter feeds enabled, no key read:
 - I meant the run to last two and a half minutes. `timeout` ended `npx` but not its node child, so I stopped it by hand
   after about four.
 
-`npm run typecheck`, `npm test` (366 passed) and `CITY=melbourne npm test` (418 passed) are clean.
+`npm run typecheck`, `npm test` (367 passed) and `CITY=melbourne npm test` (418 passed) are clean.
 
 ## What was not verified
 
@@ -185,8 +199,9 @@ counter feeds enabled, no key read:
   - stop status and stop names;
   - fullness;
   - each vehicle's own report time, which the live `hold` and `pass` rules use where a recording has only frame times.
-- **Unmatched Sydney stop names.** The recordings keep no props, so I could list none. The server logs them once an hour
-  ("movement: stop names no station carries…").
+- **Unmatched Sydney stop names.** The recordings of 7 December keep no props, so I could list none. The server logs them
+  once an hour ("movement: stop names no station carries…"). The orchestrating session is recording both cities' vehicles
+  with their props from 7:45 to 9:05 am on 8 December; `reading_replay.ts` lists the names from it.
 - **The field from vehicles on real reports.** Tested only on made-up buses.
 - **Grounds on a real fixture.** Neither city has an event source that names fixtures.
 - **The page.** `city/stations.json` is not baked yet, so no pulse is drawn, and I have not looked at the page.
@@ -200,7 +215,8 @@ counter feeds enabled, no key read:
    - After the hour, take the log's "stop names no station carries" line to S.
    - Check that buses with occupancy give pulses with `full`, and a `field.walk` whose `walk.why` says "from the fullness of
      … alone". This needs S's `arrivals` merged, or 40 live reports in a line's hour.
-   - `npx tsx tools/movement/hour_replay.ts` on a recording of that hour gives the arrival table again.
+   - `npx tsx tools/movement/hour_replay.ts` on a recording of that hour gives the arrival table again, and
+     `reading_replay.ts` the reading, from history or from snapshots with props.
 2. **Melbourne, the same**, for trains, trams and buses. No fullness is expected.
 3. **The weather's yearly divisors**, one request per city (Open-Meteo's archive, CC BY 4.0). The exact request is at the top
    of `tools/movement/weather_normal.ts`. Then run `CITY=<id> npx tsx tools/movement/weather_normal.ts <download>` and commit

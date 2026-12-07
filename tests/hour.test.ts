@@ -222,6 +222,11 @@ describe('arrivals from made-up vehicles', () => {
     w.observe(15e3, [{ ...fix(500, 0), id: 'tfnsw-metro:2', kind: 'metro', source: 'tfnsw-metro', status: 'STOPPED_AT', stop: 'Nowhere Station', speed: 0, label: 'M1' }]);
     expect([...w.unmatched]).toEqual([['tfnsw-metro|Nowhere Station', 1]]);
   });
+  it.runIf(CITY.id === 'sydney' && !!tables)("takes a light rail stop that gives its railway station's name as the nearest light rail stop (made up, as the live feed was seen on 8 December 2026)", () => {
+    const S = new Stations(tables!.stations), th = tables!.stations.stations.find((s) => s.name === 'Town Hall Light Rail')!, w = new ArrivalWatch(S);
+    const a = w.observe(0, [{ id: 'tfnsw-lightrail:1', kind: 'lightrail', source: 'tfnsw-lightrail', lat: th.lat, lon: th.lon, speed: 3, label: 'L2', status: 'STOPPED_AT', stop: 'Town Hall Station' }]);
+    expect(a).toMatchObject([{ station: th.id, how: 'status' }]); expect(w.unmatched.size).toBe(0);
+  });
   it('takes a train holding its place for two reports, and not one running through between them', () => {
     const w = new ArrivalWatch(S), got: Arrival[] = [];
     // a stopping train: reports every 30 s, two of them at the platform

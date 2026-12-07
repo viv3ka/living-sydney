@@ -40,12 +40,14 @@ export class Stations {
   readonly byId = new Map<string, Place>();
   private grid = new Map<string, Place[]>();
   private byName = new Map<string, Place[]>();
+  /** every feed's names together, for a name one feed gives that S wrote under another */
+  private anyName = new Set<string>();
   constructor(readonly file: StationsFile) {
     for (const s of file.stations) {
       const p: Place = { station: s, x: toX(s.lon), z: toZ(s.lat), names: new Map(), adapters: new Set(), modes: new Set(s.modes), lines: new Set((s as StationMore).lines ?? []), stops: Math.max(0, ...s.feeds.map((f) => f.ids.length)) };
       for (const f of s.feeds) {
         p.adapters.add(f.adapter); const set = p.names.get(f.adapter) ?? new Set<string>(); p.names.set(f.adapter, set);
-        for (const n of f.names) { const k = nameKey(n); set.add(k); const key = f.adapter + '|' + k, l = this.byName.get(key) ?? []; if (!l.includes(p)) l.push(p); this.byName.set(key, l); }
+        for (const n of f.names) { const k = nameKey(n); set.add(k); this.anyName.add(k); const key = f.adapter + '|' + k, l = this.byName.get(key) ?? []; if (!l.includes(p)) l.push(p); this.byName.set(key, l); }
       }
       this.byId.set(s.id, p);
       const k = cellKey(p.x, p.z); (this.grid.get(k) ?? this.grid.set(k, []).get(k)!).push(p);
@@ -56,6 +58,9 @@ export class Stations {
     if (!name) return undefined; const l = this.byName.get(adapter + '|' + nameKey(name)); if (!l?.length) return undefined;
     return l.length === 1 ? l[0] : l.reduce((a, b) => (Math.hypot(a.x - x, a.z - z) <= Math.hypot(b.x - x, b.z - z) ? a : b));
   }
+  /** Whether any feed's names in stations.json carry this one. A light rail vehicle at a stop whose timetable parent is a
+   *  railway station gives the station's name ("Town Hall Station"), which S wrote under the trains' feed. */
+  namedAnywhere(name: string | undefined): boolean { return !!name && this.anyName.has(nameKey(name)); }
   /** The nearest station that this feed's vehicles of this kind serve, within its reach of (x, z); where the station names its
    *  lines and the vehicle's is given, only a station on that line. */
   near(adapter: string, kind: string, x: number, z: number, line?: string): { p: Place; d: number } | undefined {

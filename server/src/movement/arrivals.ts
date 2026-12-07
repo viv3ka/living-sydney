@@ -5,9 +5,11 @@
  *
  *  How an arrival is seen depends on what the feed reports (measured on the recorded hours of 7 December 2026, in
  *  docs/active-travel/handoff-hour.md):
- *  - `status`: the feed says STOPPED_AT and names the stop (Sydney Metro, light rail and ferries). Observed.
- *  - `speed`: the feed gives a speed, and it is under half a metre a second within reach of a stop (Sydney's buses, and the
- *    modes above when the status is missed). Observed.
+ *  - `status`: the feed says STOPPED_AT and names the stop (Sydney's light rail, and Metro and ferries as far as is known).
+ *    Observed. A name S wrote only under another feed (a light rail stop whose timetable parent is a railway station gives
+ *    the station's name) takes the nearest stop of the vehicle's own feed.
+ *  - `speed`: the feed gives a speed, and it is under half a metre a second within reach of a stop (Sydney's buses, which
+ *    name no stop, and the modes above when the status is missed). Observed.
  *  - `hold`: the feed gives neither (Sydney's trains, Victoria's trains), and the vehicle's reported place stays put within
  *    reach of a station for `HOLD` or more. Observed, from its place alone.
  *  - `pass`: the feed gives its place only once a minute (Victoria's trams and buses), too seldom to see a tram stand at a
@@ -107,9 +109,12 @@ export class ArrivalWatch {
       if (f.status !== undefined) {
         // the feed names its stop: STOPPED_AT there is an arrival, wherever the stop's place is written
         if (f.status === 'STOPPED_AT') {
-          const p = this.stations.named(f.source, f.stop, x, z);
+          // a name S wrote under another feed (a light rail stop reporting its railway station's name): the vehicle's own
+          // stop is the nearest of its kind
+          const elsewhere = !this.stations.named(f.source, f.stop, x, z) && this.stations.namedAnywhere(f.stop);
+          const p = elsewhere ? this.stations.near(f.source, f.kind, x, z, lineOf(f))?.p : this.stations.named(f.source, f.stop, x, z);
           if (p) arrive(p, f.t ?? now, 'status');
-          else if (f.stop) this.unmatched.set(`${f.source}|${f.stop}`, (this.unmatched.get(`${f.source}|${f.stop}`) ?? 0) + 1);
+          else if (f.stop) { const k = `${f.source}|${f.stop}${elsewhere ? ' (another feed\'s name, no stop of this feed near)' : ''}`; this.unmatched.set(k, (this.unmatched.get(k) ?? 0) + 1); }
         }
       }
       if (f.speed !== undefined) {
