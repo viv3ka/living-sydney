@@ -16,6 +16,7 @@ Melbourne) are in its own `.geo/dl/movement/`, and the bake caches were only rea
 | 4f303ef | the Sydney reduction made the same on every run (see "What was verified") |
 | f4d3e05 | this note |
 | b9627c3 | the large grounds and the stations and stops that serve them, asked for after the note was first written |
+| bc52174 | after wave 1: the fields beside the contract typed and checked, and the arrivals behind each cell of the usual fullness (see the last section) |
 
 Run it again with `/Users/viveka/living-sydney/.geo/venv/bin/python -I tools/movement/stops.py <sydney|melbourne> all`,
 or one step at a time with `fetch`, `reduce` and `write`. `fetch` downloads each file once and skips those already
@@ -76,7 +77,8 @@ Sydney, the bus timetable (`.geo/sydney/misc/gtfs.zip`); in this worktree both a
 
 Both files validate against `shared/movement/shapes.ts` (`npx tsx tools/movement/validate.ts <file>`). The contract was
 not changed. Five fields on a station, and one list beside the stations, sit outside it; the validator ignores them, and
-the test file types them:
+the test file types them. (On 8 December all six became part of the contract, typed in `shapes.ts` and checked by the
+validator: see the last section.)
 
 - `entrances`: each station's entrances as places (`lat`, `lon`, `src`, `name`). There are three sources:
   - Transport for NSW's entrance list (688 entrances at 195 of Sydney's 200 stations);
@@ -340,7 +342,8 @@ Each line has 500 or more arrivals at stops in the week. **A cell may rest on ve
 bus lines' filled hours rest on fewer than 40 arrivals, which is one or two buses. The file gives a count for the line,
 not for the hour. If L seeds its running means from this table, it should give a seed little weight. Adding a count per
 cell would be a small change to `stops.py` and an addition to the contract; I left it for the orchestrating session to
-decide.
+decide. (It said yes. Every cell now carries its arrivals, and over the lines in the file 11.6% of cells fall under 40,
+not 18%: see the last section.)
 
 ## What M and L must know
 
@@ -363,7 +366,8 @@ decide.
 - *Quarter-hours.* Melbourne's train counts by quarter-hour are in `counts.npz`, if the model wants finer than hours.
 - *Weight.* Give little weight to Melbourne's tram and bus stops and to quiet Sydney bus stops (see above). Give most to
   stations.
-- *Entrances.* They are places, not nodes; N's nodes still have to be found for them.
+- *Entrances.* They are places, not nodes; N's nodes still have to be found for them. (Since wave 1 the bake does this
+  and writes them to `city/stations.json`; M reads that file.)
 
 **For L**
 
@@ -378,7 +382,9 @@ decide.
   - Circular Quay Wharf: 61 per ferry.
 - *Fullness, by city and mode.*
   - **Sydney buses, M1, L2, L3 and L4:** a report can be set against the line's usual for the hour. Route 333 at 8 am
-    on a weekday is usually 55% many seats, 33% few and 12% standing; M1 is 54%, 17% and 29%.
+    on a weekday is usually 55% many seats, 33% few and 12% standing; M1 is 54%, 17% and 29%. Since 8 December each cell
+    carries the arrivals it rests on (`arrivals`), so a seed can be given that weight, and no line and hour under 40
+    called "fuller than usual" (see the last section).
   - **Sydney trains, ferries, L1 and Newcastle:** there is no usual in the table and no meaning in people. A "fuller than
     usual" for these can come only from the server's own running mean of the live categories, once it has four weeks.
   - **Melbourne:** there is no fullness at all, because the feeds report none. Each train's usual load at each station
@@ -476,3 +482,123 @@ A crowd built from these capacities is a simulation from capacity, and must say 
   Department of Transport and Planning's model of 2024-25." The data supports no sentence about fullness.
 - **Melbourne, tram or bus stop:** no sentence about the stop itself. The number is the network's riders shared out by
   the timetable, and saying "about 2 people leave each tram here" would state the method as if it were a finding.
+
+## 8 December 2026: after wave 1
+
+The orchestrating session merged S into the plan branch (5847456) and asked for the two things under "After wave 1" in
+the plan. This branch first took in the plan branch at b9c26e4, so it has R's `children` and `scooterBasis` and the
+"Amendments from wave 1". Both changes are in bc52174. Nothing is pushed, merged or deployed.
+
+### The fields beside the contract are typed and checked
+
+`shared/movement/shapes.ts` now types every field that `stops.py` writes beside the contract's first fields. Each is
+optional, and each has a comment saying what it is and who applies it:
+
+- On `Station`:
+  - `entrances`, a list of `StationEntrance` (`lat`, `lon`, `src` and `name`);
+  - `lines`;
+  - `streetShare`, a number or null. M multiplies a Melbourne station's `alight` and `board` by it, and L multiplies a
+    pulse's people by it before sending the pulse. The page does neither.
+  - `shape`, which gives `alight` and `board` a `StationShape` each: for each kind of day, `model`,
+    `sample YYYY-MM-DD` or `nearest <station's name>`;
+  - `venues`, a list of `{id, m}`.
+- On `StationsFile`: `venues`, a list of `Venue`.
+
+`shared/movement/validate.ts` checks each field where it is given:
+
+- **Entrances.** Each lies inside the city's bounds and names its source. An entrance's `name` must be text, but it may be
+  empty: 56 in Sydney and 15 in Melbourne have none.
+- **Lines.** Every line is a word.
+- **`streetShare`.** It is null or a number from 0 to 1.
+- **`shape`.**
+  - It may only name `alight` and `board`.
+  - It names `board` only where the station has a `board`.
+  - Every day is one of the three forms above.
+- **A station's `venues`.**
+  - Each id is among the file's grounds, and none appears twice.
+  - Each `m` is 0 or more.
+  - They go nearest first.
+- **The file's `venues`.**
+  - Each id is a Wikidata id, and none appears twice.
+  - The place is inside the bounds.
+  - The capacity is null or a whole number. A null capacity has a null `capacitySrc`, and a stated one has a source that
+    exists.
+  - `osm` is null or a node, way or relation id.
+  - `src` points at a source.
+
+The validator does not check my own rules, which are the script's choices and not the contract's:
+
+- the 10,000 threshold, so any whole capacity passes;
+- the 20 m and 250 m rules for OpenStreetMap's entrances;
+- the reaches of 1,500, 500 and 300 m.
+
+The test file now reads these fields through the contract's types, not its own.
+
+### Each cell of the usual fullness carries its arrivals
+
+Every line in `fullness.lines` now has `arrivals`, with `weekday`, `saturday` and `sunday` each 24 values long. Each value
+is the number of arrivals behind that cell of shares. An arrival is one vehicle reaching one stop, leaving out the first
+stop of a trip, as the shares already did. The value is null exactly where the cell is null, and a line's arrivals add to
+its `reports`. The validator checks all three things. The figures were already in the reduced week, so `stops.py` only
+writes them out.
+
+Two things matter when L gives a seed this weight:
+
+- **The arrivals are summed over the days of that kind in the provider's week**, 23 to 29 November 2026, which had no
+  holiday. A weekday cell holds five days, and a Saturday or Sunday cell holds one. This is why weekends fall short of 40
+  three times as often.
+- **They count stops as well as vehicles.** On a route of twenty to forty stops, 40 arrivals is one or two buses; on a
+  short line it is more vehicles. The 818 bus route ids carry 675 distinct sets of figures: ids of one route number (up
+  to four) repeat its shares and its arrivals, so do not add arrivals across them.
+
+**How many cells rest on fewer than 40 arrivals.** Of Sydney's 23,450 filled cells, 2,717 do: 11.6%. Those cells hold
+0.7% of all arrivals. Melbourne has no lines, so it has no cells.
+
+| | Filled cells | Under 40 | Weekday | Saturday | Sunday |
+|---|---|---|---|---|---|
+| Buses (818 route ids) | 23,185 | 2,707 (11.7%) | 489 of 9,948 (5%) | 1,152 of 7,123 (16%) | 1,066 of 6,114 (17%) |
+| Metro (M1) | 68 | 3 (4.4%) | 2 am | 2 am | 1 am |
+| Light rail (L2, L3, L4) | 197 | 7 (3.6%) | L3 at 4 am | L2, L3, L4 at 4 am | L2, L3, L4 at 4 am |
+
+- **By hour,** 26% of the buses' cells from midnight to 6 am are under 40, against 9% to 12% in every other band of the
+  day.
+- **The median bus cell** rests on 165 arrivals.
+- **Metro and light rail** fall under 40 only in the small hours.
+- **The earlier figure.** The note above said about 18% under 40. That was taken over every bus line in the assignment
+  files, including lines outside the box and lines with fewer than 500 arrivals in the week, neither of which is in
+  the file. Over the lines in the file, it is 11.6%.
+
+**`arrivals` is optional in the type.** This is only so that the shared samples still pass:
+`tests/fixtures/movement/samples/stations.*.json`, made by `tools/movement/make_samples.py`. They are not this
+workstream's files, and their lines have no `arrivals`. This file writes `arrivals` on every line, and its test fails if
+a line lacks it. Making it required would mean adding it to those samples. That is the orchestrating session's call.
+
+### What changed in the data
+
+Sydney's `stations.json` changed by the `arrivals` and nothing else, and grew from 1.46 MB to 1.76 MB (the test's limit is
+2.5 MB). I checked this by loading the file before and after and comparing everything but `arrivals`. A second `write`
+gave the same bytes. Melbourne's file came out byte for byte the same.
+
+These are unchanged:
+
+- the entrances' shape, since N is reading them now;
+- `nodes`, which stays empty, since the bake writes the nodes to `city/stations.json`;
+- both manifests;
+- `.geo/<city>/movement/` (`stops.npz`, `fullness-kept.json`, Melbourne's quarter-hours) and the downloads, which stay
+  in this worktree for the model workstream to clone.
+
+### How it was checked
+
+- **Typecheck:** passes.
+- **The validator:** both files are good stations files.
+- **Tests:** whole suite, Sydney: 347 passed, 73 skipped. Melbourne: 399 passed, 42 skipped.
+- **New tests in `tests/stations.test.ts`:**
+  - Every line carries arrivals that match its cells and add to its reports, and fewer than a fifth of cells are under
+    40.
+  - A constructed file with every new field passes the validator.
+  - The same file with each field broken gives the 20 expected messages, word for word.
+
+### Still not mine
+
+Checking Sydney's station ids and names against a day of live stop ids is the orchestrating session's. It waits on
+Transport for NSW's quota.
