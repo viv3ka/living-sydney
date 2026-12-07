@@ -54,14 +54,27 @@ export function countsTable(): Map<string, CountSite> {
 /** What an adapter keeps between runs: its feed's standing and each counter's, with the counter's newest judged hours. */
 export interface Kept { feed?: Standing; counters: Record<string, { st?: Standing; hours?: CounterHour[] }> }
 
-/** The standings kept, from the adapter's own store (SQLite, so they survive a restart); empty the first time. */
+/**
+ * The standings each adapter holds for the life of the process, by its context (one per adapter): the store is read only when
+ * a process starts, and where history is disabled (no SQLite, `history disabled` in the log) these are all there is, so that
+ * a restart is the only thing that starts an adapter cold. Copies go in and out, so a poll that fails part way changes nothing.
+ */
+const memory = new WeakMap<object, Kept>(), told = new WeakSet<object>();
+/** The standings kept: from memory, or from the adapter's own store (SQLite, so they survive a restart); empty the first time. */
 export function kept(ctx: Pick<AdapterContext, 'cacheGet'>): Kept {
+  const m = memory.get(ctx); if (m) return structuredClone(m);
   try { const k = ctx.cacheGet?.<Kept>('quality'); if (k && typeof k === 'object' && k.counters) return k; } catch { /* a store that cannot be read keeps nothing */ }
   return { counters: {} };
 }
-/** Keep them for the next run, for a month. */
-export function keep(ctx: Pick<AdapterContext, 'cacheSet'>, k: Kept): void {
+/** Keep them for the next run: in memory, and in the store for a month. */
+export function keep(ctx: Pick<AdapterContext, 'cacheSet'> & Partial<Pick<AdapterContext, 'cacheGet' | 'log'>>, k: Kept): void {
+  memory.set(ctx, structuredClone(k));
   try { ctx.cacheSet?.('quality', k, 30 * DAY); } catch { /* optional */ }
+  if (!told.has(ctx)) {
+    told.add(ctx);
+    let stored = false; try { stored = ctx.cacheGet?.('quality') != null; } catch { /* none */ }
+    if (!stored) ctx.log?.('no store: the standings are kept in memory, and a restart judges the counts afresh');
+  }
 }
 /** A counter's newest judged hours with `h` added in its place, consecutive and at most `max`. */
 export function remember(hours: CounterHour[] | undefined, h: CounterHour, max = RULE.stuck + 3): CounterHour[] {

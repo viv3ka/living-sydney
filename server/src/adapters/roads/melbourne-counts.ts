@@ -442,7 +442,8 @@ export async function pollLines(ctx: AdapterContext, now: number): Promise<void>
     const pause = yielder(), a = await archive(ctx, now, cold, pause);
     lineDay = { day: today, places: a.places };
     // a server starting without its store reads its past from the archive, so that it knows when a fault began
-    if (cold) Object.assign(k, await replayLinesAsync(a.hours!, a.places, table, (Number.isFinite(newest) ? newest : due) - HOUR, pause));
+    // kept at once: a request that fails after it does not cost the replay again
+    if (cold) { Object.assign(k, await replayLinesAsync(a.hours!, a.places, table, (Number.isFinite(newest) ? newest : due) - HOUR, pause)); keep(ctx, k); }
   }
   if (!lineDay.places.size) throw new Error('count lines: the archive placed no line');
   const at = stale ? due : newest;
