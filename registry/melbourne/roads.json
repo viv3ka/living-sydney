@@ -68,7 +68,7 @@
       "at": "2026-12-04",
       "result": "HTTP 200; newest sensing_datetime 2026-12-04T04:25Z, 99 distinct sensors; minute rows exist only when someone passed. Adapter run on port 8822, 06:38-06:44 UTC: ok, 99 counters, newest complete quarter 4:45-5 pm (ending 06:00 UTC); Melbourne Central 561 people in it, 2,176 from 4 to 5 pm against a usual of 2,176 for Fridays."
     },
-    "limitations": "Not real time: about three quarters of an hour behind, loaded in batches cut at any minute, so the adapter shows the newest quarter-hour and clock hour the table holds every minute of. Rows exist only for minutes with a count, so a missing minute is zero, not a gap; a sensor with no rows in the whole table (about sixteen hours) is left off the map. The description warns that sensors 67, 68 and 69 duplicate rows (a 2020 note still shown); 2 of 2,868 sensor-minutes were doubled on 4 December, and sums include them. Sensor names are the City's own and some are building addresses where a counter is mounted (e.g. '368 Elizabeth Street'). Pedestrian.melbourne.vic.gov.au draws the same counts. Each counter and the counters as a feed are judged every hour (shared/movement/quality.ts, workstream Q): a counter that sends nothing or zeros through hours that usually see 100 people, or the same count five hours running, keeps its place and shows only its usual for the hour from the counts table, labelled as the usual and not a count, until it has counted three hours running; a table two hours behind is the feed gone quiet, shown the same way rather than failing. A counter silent longer than the table's sixteen hours is said to be silent since at least the table's oldest hour.",
+    "limitations": "Not real time: about three quarters of an hour behind, loaded in batches cut at any minute, so the adapter shows the newest quarter-hour and clock hour the table holds every minute of. Rows exist only for minutes with a count, so a missing minute is zero, not a gap; a sensor with no rows in the whole table (about sixteen hours) is left off the map. The description warns that sensors 67, 68 and 69 duplicate rows (a 2020 note still shown); 2 of 2,868 sensor-minutes were doubled on 4 December, and sums include them. Sensor names are the City's, and some are building addresses where a counter is mounted (e.g. '368 Elizabeth Street'). Pedestrian.melbourne.vic.gov.au draws the same counts. Each counter and the counters as a feed are judged every hour (shared/movement/quality.ts, workstream Q): a counter that sends nothing or zeros through hours that usually see 100 people, or the same count five hours running, keeps its place and shows only its usual for the hour from the counts table, labelled as the usual and not a count, until it has counted three hours running; a table two hours behind is the feed gone quiet, shown the same way rather than failing. A counter silent longer than the table's sixteen hours is said to be silent since at least the table's oldest hour.",
     "adapter": "server/src/adapters/roads/melbourne-sensors.ts"
   },
   {
@@ -386,7 +386,7 @@
       "at": "2026-12-07",
       "result": "HEAD HTTP 200: 70,944,907 bytes, Last-Modified 2026-11-09. Range requests (HTTP 206): first 3 MB (8,539 crashes, 852 with a bicyclist, 753 with a pedestrian) and last 0.5 MB. person.csv first 200 kB: ROAD_USER_TYPE_DESC includes 'Pedestrians', 'Bicyclists' and 'E-scooter Rider'. A count inside the box was not made."
     },
-    "limitations": "No code reads the crash tables for Melbourne today (the fixture is unused). Seven months behind by the page's account. Injury crashes only: danger varies as well as exposure. The person and vehicle tables hold ages and sexes: use the flat file. The flat file also counts pedestrians and cyclists by age band (PED_CYCLIST_5_12, PED_CYCLIST_13_18, OLD_PED_65_AND_OVER): under the walking and riding plan's rule that nothing says who people are, read only the totals.",
+    "limitations": "No code reads the crash tables for Melbourne today (the fixture is unused). Seven months behind by the page's account. Injury crashes only: danger varies as well as exposure. The person and vehicle tables hold ages and sexes: use the flat file. The flat file also counts pedestrians and cyclists by age band (PED_CYCLIST_5_12, PED_CYCLIST_13_18, OLD_PED_65_AND_OVER): under the walking and riding plan's rule against saying who people are, read only the totals.",
     "replaces": [
       "nsw-crash-data"
     ],
@@ -440,9 +440,9 @@
     "status": "verified",
     "tested": {
       "at": "2026-12-04",
-      "result": "HTTP 200, 428,557 bytes gzip, 2,000 items in the first page of 18,398 (meta.total) at 05:30 UTC from the main session; the survey counted 988 of 2,000 page-one items and 108 of 213 changes inside the box. Found in the VicTraffic page’s own script and its Content-Security-Policy connect-src, not by getting round any wall."
+      "result": "HTTP 200, 428,557 bytes gzip, 2,000 items in the first page of 18,398 (meta.total) at 05:30 UTC from the main session; the survey counted 988 of 2,000 page-one items and 108 of 213 changes inside the box. Found in the VicTraffic page’s script and its Content-Security-Policy connect-src, not by getting round any wall."
     },
-    "limitations": "Undocumented, the site’s own back end: it may change without notice, and its terms are unknown, so prefer the keyed portal API once a key is held and ask DTP about this one. About 10 pages of 2,000 for a full snapshot, ordered oldest first; then deltas are small. 39 items have location [0, 0]: drop them. orgContact holds phone numbers: never keep. Long-running items (a fire track closed since 2024) dominate: filter by kind and recency.",
+    "limitations": "Undocumented, the site’s back end: it may change without notice, and its terms are unknown, so prefer the keyed portal API once a key is held and ask DTP about this one. About 10 pages of 2,000 for a full snapshot, ordered oldest first; then deltas are small. 39 items have location [0, 0]: drop them. orgContact holds phone numbers: never keep. Long-running items (a fire track closed since 2024) dominate: filter by kind and recency.",
     "replaces": [
       "livetraffic-hazards",
       "livetraffic-all-features-public"
@@ -461,7 +461,7 @@
     "coverage": "7 sites, 41 channels, all inside the box: Berwick Village (4 street channels), Narre Warren Village (3), Cranbourne High Street (3), Bunjil Place (21, mostly doors), Cranbourne West Community Hub (4), Eliston centre (2), Orana Community Place (4); 108,071 rows",
     "auth": "none",
     "pricing": "free",
-    "rateLimit": "not read (the council's own Opendatasoft portal)",
+    "rateLimit": "not read (the council's Opendatasoft portal)",
     "updateFrequency": "'continual' (state directory); hourly rows",
     "observedLatency": "newest hour 06:00 UTC when read at about 07:40 UTC (one to two hours behind)",
     "license": "CC BY 3 (dataset metadata: license 'CC BY 3'; the state directory's copy: custom_licence_text 'CC BY 3'); attribute City of Casey",
@@ -511,7 +511,7 @@
     "coverage": "25 zones in central Geelong, all near 144.36 E: none inside the box (west edge 144.60)",
     "auth": "none",
     "pricing": "free",
-    "rateLimit": "not read (the council's own Opendatasoft portal)",
+    "rateLimit": "not read (the council's Opendatasoft portal)",
     "updateFrequency": "hourly",
     "observedLatency": "about an hour",
     "license": "CC BY 3 (dataset metadata: license 'CC BY 3')",
@@ -573,7 +573,7 @@
       "at": "2026-12-07",
       "result": "Site list: HTTP 200, 17,641 bytes. 2024 zip (72,521,483 bytes, Last-Modified 2024-11-15) read by range requests: 41 weekly zips from 2024-01-01 to 2024-06-25. The week of 11-18 March 2024: 239,271 rows, 42 sites, 41 in the box. The last weekly file: one site, to 24 June 2024."
     },
-    "limitations": "'This dataset is currently not being updated' (dataset page); update_frequency 'No Longer Updated'. Yearly zips are 72 to 150 MB; nested zips; file naming varies between years. Individual records with speeds: aggregate before showing. Some legs are councils' own (Bayside, Darebin) or pop-up sites with short lives.",
+    "limitations": "'This dataset is currently not being updated' (dataset page); update_frequency 'No Longer Updated'. Yearly zips are 72 to 150 MB; nested zips; file naming varies between years. Individual records with speeds: aggregate before showing. Some legs are councils' (Bayside, Darebin) or pop-up sites with short lives.",
     "replaces": [],
     "match": "new",
     "adapterWork": "Bake: for each site, the typical count per hour by weekday and month, and its response to rain and temperature (join to the weather record), from 2019-2024. The cycling temporal profile for the whole box, and calibration at 54 points outside the City's cameras. Label as historical (to mid-2024)."
@@ -649,7 +649,7 @@
     "status": "restricted",
     "tested": {
       "at": "2026-12-07",
-      "result": "data.gov.au package_show HTTP 200 for both; the download link answered 301 to AURIN's data portal; AURIN's own server did not answer the plain client. Not downloaded."
+      "result": "data.gov.au package_show HTTP 200 for both; the download link answered 301 to AURIN's data portal; AURIN's server did not answer the plain client. Not downloaded."
     },
     "limitations": "Non-commercial licence. Later years are a paid service to councils with a client dashboard (Bicycle Network's Super Counts page, HTTP 200).",
     "replaces": [],
@@ -677,7 +677,7 @@
       "at": "2026-12-07",
       "result": "HTTP 200, 791 kB; 584 sites worldwide, three in the box, each with lastData on 7 December 2026 (01:30 to 03:30 +01:00). No documented data endpoint was found in the page's 28 script files; the page offers daily, weekly and monthly charts and PNG or PDF downloads only."
     },
-    "limitations": "No licence, no data address: the counts are drawn by the page's own server calls. 'It is presenting raw data, meaning abnormal or missing data can occur.' The legal page could not be located.",
+    "limitations": "No licence, no data address: the counts are drawn by the page's server calls. 'It is presenting raw data, meaning abnormal or missing data can occur.' The legal page could not be located.",
     "replaces": [],
     "match": "new",
     "adapterWork": "none until a council gives an export or an API link and a licence. Worth asking: 15-minute bike counts on three of the busiest paths, one with pedestrians."
@@ -703,7 +703,7 @@
       "at": "2026-12-07",
       "result": "API HTTP 401, 'Missing Credentials', 'Required OAuth credentials not provided'; developers.eco-counter.com HTTP 200 but 'Password Protected'; a public page shell HTTP 200. No counter data requested"
     },
-    "limitations": "There is no open national feed. Credentials go to the council or agency that owns a counter. Use a council's own open-data copy where one exists; otherwise ask the owner.",
+    "limitations": "There is no open national feed. Credentials go to the council or agency that owns a counter. Use a council's open-data copy where one exists; otherwise ask the owner.",
     "replaces": [],
     "match": "new",
     "adapterWork": "none; per-owner arrangements only"

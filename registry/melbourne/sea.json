@@ -89,7 +89,7 @@
     "rateLimit": "10 requests a minute per address, across all Wikimedia sites, for clients whose User-Agent gives no contact details; 200 with a URL or email address in USER_AGENT. Without one this adapter asks once every 20 s (both cities on one server, with wikipedia-edits, stay at 8 a minute); with one, once a second. About 6 requests per 40 new ships, plus one or two per photo found by browsing Commons; none when no new ship arrives",
     "updateFrequency": "on arrival of a ship not looked up before; records kept 21 days, misses 4 days",
     "observedLatency": null,
-    "license": "Wikidata CC0; Wikipedia text CC BY-SA 4.0 (credited and linked in the panel); Commons photos under each file's own free licence, author and licence shown in the caption",
+    "license": "Wikidata CC0; Wikipedia text CC BY-SA 4.0 (credited and linked in the panel); Commons photos under each file's free licence, author and licence shown in the caption",
     "class": "static",
     "status": "integrated",
     "tested": {
@@ -145,7 +145,7 @@
       "at": "2026-12-07",
       "result": "Both HTTP 200. St Kilda: patrolled today 11:00-19:00; attendances empty in a reply rendered at 15:53 local; attendance empty for all 67 beaches."
     },
-    "limitations": "Undocumented API of the site's own app. Whether the attendance field is ever filled is unknown. No licence.",
+    "limitations": "Undocumented API of the site's app. Whether the attendance field is ever filled is unknown. No licence.",
     "replaces": [],
     "match": "new",
     "adapterWork": "none until SLSA or Life Saving Victoria agrees. Would give which beaches are patrolled now, and perhaps head counts."
@@ -197,7 +197,7 @@
       "at": "2026-12-07",
       "result": "HTTP 200, 202,478 bytes; isBusy false at all ten at about 7 pm on a Monday (statewide 60 false, 1 true, 356 null). facilityDetails HTTP 200 (St Kilda Marina car park 80, Altona 105). /api/v1/statistic/{id} HTTP 200 with an empty list."
     },
-    "limitations": "Undocumented API of the site's own app; no terms found. The details name facility managers' contact addresses: keep none.",
+    "limitations": "Undocumented API of the site's app; no terms found. The details name facility managers' contact addresses: keep none.",
     "replaces": [],
     "match": "new",
     "adapterWork": "none until Safe Transport Victoria gives a licence. Would be the live signal for small boats launching on the bay."

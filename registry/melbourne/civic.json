@@ -234,7 +234,7 @@
     "rateLimit": "none stated",
     "updateFrequency": "as CFA updates incidents; read with the VicEmergency feed if at all",
     "observedLatency": "0.1 s; newest update 3 min before the fetch",
-    "license": "data.gov.au lists the CFA data feeds (this file, the incident RSS and the fire danger RSS) as CC BY 3.0 AU (dataset 'CFA data feeds for Incidents, Total Fire Bans & Fire Danger Ratings and latest news', metadata modified 2025-06-25). CFA's own page says access by third-party developers 'is managed by Emergency Management Victoria'.",
+    "license": "data.gov.au lists the CFA data feeds (this file, the incident RSS and the fire danger RSS) as CC BY 3.0 AU (dataset 'CFA data feeds for Incidents, Total Fire Bans & Fire Danger Ratings and latest news', metadata modified 2025-06-25). CFA's page says access by third-party developers 'is managed by Emergency Management Victoria'.",
     "class": "live",
     "status": "verified",
     "tested": {
