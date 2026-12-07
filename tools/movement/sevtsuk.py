@@ -7,8 +7,8 @@ Their model (PLOS ONE 16(9):e0257534, 2021; research-methods.md §1): trips with
 stations to jobs), routes up to 15% longer than the shortest; homes to jobs, amenities to amenities, jobs to food, homes and
 jobs to parks, stations to jobs, tram stops to jobs and homes; a regression of each sensor's counts on the components'
 loads at it. Here: the same components on the baked network round the counters, laid by tools/movement/modellib/assign.py,
-and both of the paper's forms (in logs, and linear), in-sample and with every site left out in turn with all within 250 m
-of it. The paper's R² was about 0.53 (morning), 0.57 (midday) and 0.55 (evening).
+and both of the paper's forms (in logs, and linear), in-sample and with each group left out in turn: groups of counters
+within 250 m of one another (complete linkage). The paper's R² was about 0.53 (morning), 0.57 (midday) and 0.55 (evening).
 
 Writes .geo/melbourne/movement/model/sevtsuk.json, the table the hand-over quotes, and prints it.
 """
