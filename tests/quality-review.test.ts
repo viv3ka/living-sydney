@@ -3,10 +3,10 @@ import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { csv, HERE } from '../server/src/core/adapter.ts';
 import { CsvRows, readCsv } from '../server/src/adapters/roads/_csvrows.ts';
-import { archiveHours, ArchiveRows, judgeCasey, linePlaces, pollLines } from '../server/src/adapters/roads/melbourne-counts.ts';
+import { archiveHours, ArchiveRows, judgeCasey, judgeLines, linePlaces, pollLines, replayLines, type CountLinesInput, type LinePlace } from '../server/src/adapters/roads/melbourne-counts.ts';
 import { judgePedestrians } from '../server/src/adapters/roads/melbourne-sensors.ts';
 import { countsTable, type Kept } from '../server/src/adapters/roads/_quality.ts';
-import { replay, step, type Standing, type Verdict } from '../shared/movement/quality.ts';
+import { replay, step, type CounterQuality, type Standing, type Verdict } from '../shared/movement/quality.ts';
 import type { Entity } from '../shared/model.ts';
 
 /** The mending of what the review of 8 December found in workstream Q (docs/active-travel/handoff-quality.md, "The review of
@@ -230,5 +230,62 @@ describe.runIf(MEL)('6. a late feed, through the adapters', () => {
     a.ctx.json = async () => ({ results: [] });
     await expect(pollLines(a.ctx, Date.parse('2026-12-07T10:12:00Z'))).rejects.toThrow(/no row/);
     expect(store.get('quality')).toEqual({ feed: { state: 'counted', run: 0, at: 0 }, counters: {} });
+  });
+});
+
+describe.runIf(MEL)('7. nothing observed without a row for the hour it speaks of', () => {
+  if (!MEL) return;   // a skipped suite's body still runs; Melbourne's lines and counters are off Sydney's map
+  const table = countsTable(), at = Date.parse('2026-11-16T08:00:00Z'), places = linePlaces(text('com-transport-activity-counts-archive.csv'));
+  const whole = fx('com-transport-activity-counts-before.json'), alive = fx('com-transport-activity-counts-alive.json');
+  const input = (rows: any[], t = table): CountLinesInput => ({ rows, alive, places, table: t, hour: [at, at + H], now: at + H + 72 * 60e3 });
+  it('shows a counted line with no row this hour as its usual, its counts null, and says so (from the API)', () => {
+    const k: Kept = { counters: {} }, list = judgeLines({ ...input(whole.filter((r: any) => r.countlineid !== '56066')), k });
+    expect(k.feed!.state).toBe('counted');
+    const e = list.find((x) => x.id.endsWith(':56066'))!;
+    expect(e.basis).toBe('estimated');
+    expect(e.props.status).toMatch(/^The usual for this hour, the past year's mean\. No count for this hour\.$/);
+    expect(e.props.quality).toMatchObject({ state: 'missing', feed: { state: 'counted' } });
+    for (const m of [(e.props.quality as CounterQuality).walk, (e.props.quality as CounterQuality).ride]) if (m) expect(m[0]).toBeNull();
+    expect((e.props.readings as { name: string }[]).every((r) => r.name.startsWith('Usual'))).toBe(true);
+  });
+  it('leaves such a line off the map where it has no usual for the hour', () => {
+    const t = new Map([...table].filter(([id]) => !id.includes(':56066:')));
+    const list = judgeLines({ ...input(whole.filter((r: any) => r.countlineid !== '56066'), t), k: { counters: {} } });
+    expect(list.find((x) => x.id.endsWith(':56066'))).toBeUndefined();
+  });
+  it('holds through every hour of the afternoon of the fall, line by line (from the archive)', () => {
+    const fall = archiveHours(text('count-lines-fall.csv')), pl = new Map<string, LinePlace>(Object.entries(fx('count-lines-places.json') as Record<string, [number, number, string]>).map(([id, [lat, lon, name]]) => [id, { lat, lon, name }]));
+    let observed = 0, hours = 0;
+    replayLines(fall, pl, table, undefined, Infinity, (t, k, i) => {
+      if (!i) return;
+      hours++;
+      const rows = new Set(i.rows.map((r: any) => String(r.countlineid)));
+      for (const e of judgeLines({ ...i, now: t + H + 72 * 60e3, k: structuredClone(k) })) if (e.basis === 'observed') { observed++; expect(rows.has(e.id.split(':')[1])).toBe(true); }
+    });
+    expect(hours).toBe(5);
+    expect(observed).toBeGreaterThan(300);
+  });
+  it('holds for the pedestrian counters through a day and a night, and leaves out a quarter with no minute in it (from the hourly table)', () => {
+    const cut = fx('com-pedestrian-silent-56.json') as { from: string; sensors: Record<string, (number | null)[]>; locations: any[] };
+    const from = Date.parse(cut.from), n = cut.sensors['56'].length, k: Kept = { counters: {} };
+    let observed = 0, noCount = 0;
+    for (let i = 10; i < n; i++) {
+      const t = from + i * H, hour = new Map<number, { total: number; one: number; two: number }>(), alive: { location_id: string; last: string }[] = [];
+      for (const [id, v] of Object.entries(cut.sensors)) {
+        if (v[i] != null) hour.set(+id, { total: v[i]!, one: 0, two: 0 });
+        let j = i; while (j >= 0 && j > i - 16 && v[j] == null) j--;
+        if (j >= 0 && j > i - 16) alive.push({ location_id: id, last: new Date(from + j * H + 59 * 60e3).toISOString() });
+      }
+      for (const e of judgePedestrians({ locations: cut.locations, alive, quarter: new Map(), hour, q: [t + H, t + H + 15 * 60e3], h: [t, t + H], now: t + H + 35 * 60e3, k, table, seenFrom: Math.max(from, t - 14 * H) })) {
+        const id = +e.id.split(':')[1];
+        if (e.basis === 'observed') {
+          observed++; expect(hour.has(id)).toBe(true);
+          // no minute in the quarter: the quarter's readings are left out, not shown as 0
+          expect((e.props.readings as { name: string }[]).map((r) => r.name).every((x) => !/^Heading|^One way|^Other way/.test(x))).toBe(true);
+        } else if ((e.props.quality as CounterQuality).why === 'No count for this hour.') noCount++;
+      }
+    }
+    expect(observed).toBeGreaterThan(1000);
+    expect(noCount).toBeGreaterThan(0);
   });
 });

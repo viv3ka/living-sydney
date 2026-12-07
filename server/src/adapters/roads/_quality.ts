@@ -99,6 +99,13 @@ export function quality(shown: Standing, feed: { id: string; name: string; st?: 
   };
 }
 
+/** What `props.quality` says of a counter that is counted but sent nothing for the hour shown: missing for this hour, its
+ *  counts null, so that nothing on it is taken as a count. */
+export function noCount(q: CounterQuality): CounterQuality {
+  const n = (v?: [number | null, number | null]) => (v ? [null, v[1]] as [number | null, number | null] : undefined);
+  return { ...q, state: 'missing', why: 'No count for this hour.', ...(q.walk ? { walk: n(q.walk) } : {}), ...(q.ride ? { ride: n(q.ride) } : {}) };
+}
+
 /**
  * The entity a counter becomes while it is not counted: the same id, place and label, its basis `estimated`, and in place of
  * its counts the usual for the hour from the counts table, named as the usual, with why and since when. Nothing on it reads

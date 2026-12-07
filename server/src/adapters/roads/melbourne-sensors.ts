@@ -3,7 +3,7 @@ import { inBounds, type Entity } from '../../../../shared/model.ts';
 import type { CountSite } from '../../../../shared/movement/shapes.ts';
 import { judgeCounter, judgeFeed, quietHours, shownAs, staleFeed, step } from '../../../../shared/movement/quality.ts';
 import { readings } from '../env/_readings.ts';
-import { countsTable, feedNote, keep, kept, KIND_LABEL, kindOfDay, quality, remember, tableUsual, usualEntity, type Kept } from './_quality.ts';
+import { countsTable, feedNote, keep, kept, KIND_LABEL, kindOfDay, noCount, quality, remember, tableUsual, usualEntity, type Kept } from './_quality.ts';
 
 /**
  * The City of Melbourne's street sensors, from its open data portal (Opendatasoft, CC BY 4.0): the pedestrian counting system
@@ -65,17 +65,18 @@ export function pedestrians({ locations, alive, quarter, hour, usual: base, q, h
 function pedestrian(l: any, quarter: Map<number, Tally>, hour: Map<number, Tally>, base: Map<number, { mean: number; days: number }> | undefined, q: [number, number], h: [number, number], now: number): Entity | undefined {
   const id = +l.location_id, lat = +(l.latitude ?? l.location?.lat), lon = +(l.longitude ?? l.location?.lon);
   if (String(l.status ?? 'A') !== 'A' || !inBounds(lat, lon)) return undefined;
-  const c = quarter.get(id) ?? { total: 0, one: 0, two: 0 }, hr = hour.get(id), u = base?.get(id), d1 = String(l.direction_1 ?? '').trim(), d2 = String(l.direction_2 ?? '').trim();
+  // a sensor with no minute in the quarter or the hour has no count for it: those readings are left out, not shown as 0
+  const c = quarter.get(id), hr = hour.get(id), u = base?.get(id), d1 = String(l.direction_1 ?? '').trim(), d2 = String(l.direction_2 ?? '').trim();
   const hours = span(h[0], h[1]);
   return {
     id: `com-pedestrian-past-hour:${id}`, kind: 'sensor', source: 'com-pedestrian-past-hour', basis: 'observed', label: `Pedestrian counter, ${String(l.sensor_description ?? l.sensor_name ?? id).trim()}`,
     lat: +lat.toFixed(5), lon: +lon.toFixed(5), t: q[1], expires: now + 40 * MIN,
     props: {
       readings: readings([
-        [span(q[0], q[1]), c.total, 'people'],
-        [d1 ? `Heading ${d1.toLowerCase()}` : 'One way', d1 || d2 ? c.one : undefined, 'people'],
-        [d2 ? `Heading ${d2.toLowerCase()}` : 'Other way', d1 || d2 ? c.two : undefined, 'people'],
-        [hours, hr ? hr.total : 0, 'people'],
+        [span(q[0], q[1]), c?.total, 'people'],
+        [d1 ? `Heading ${d1.toLowerCase()}` : 'One way', d1 || d2 ? c?.one : undefined, 'people'],
+        [d2 ? `Heading ${d2.toLowerCase()}` : 'Other way', d1 || d2 ? c?.two : undefined, 'people'],
+        [hours, hr?.total, 'people'],
         // a mean over fewer than six of the eight weeks is not much of a usual
         [`Usual, ${weekday(h[0])}s ${hours}`, u && u.days >= 6 ? Math.round(u.mean) : undefined, 'people'],
       ]),
@@ -115,11 +116,12 @@ export function judgePedestrians(input: PedestrianInput & { k: Kept; table?: Map
       // a counter with no minutes yet keeps the hours it had, so that its minutes landing late find them
       if (seen != null && seen >= at) c.hours = hours;
     }
-    const shown = shownAs(c.st, k.feed), tu = usualAt(id)(at);
-    const qy = quality(shown, feed, now, { walk: [hour.get(id)?.total ?? 0, tu ?? null] });
-    if (shown.state === 'counted' && seen != null) { out.push({ ...e, props: { ...e.props, quality: qy } }); continue; }
-    if (shown.state === 'counted') continue;
-    out.push(usualEntity({ ...e, t: h[1] }, [[`Usual, ${KIND_LABEL[kindOfDay(at)]} ${span(h[0], h[1])}`, tu]], qy, PEDESTRIANS.name));
+    const shown = shownAs(c.st, k.feed), tu = usualAt(id)(at), counted = shown.state === 'counted', has = hour.has(id);
+    const qy = quality(shown, feed, now, { walk: [hour.get(id)?.total ?? null, tu ?? null] });
+    if (counted && has) { out.push({ ...e, props: { ...e.props, quality: qy } }); continue; }
+    // counted, with no minute in the hour judged: no count for it, so its usual where it has one; off the map otherwise
+    if (counted && (seen == null || tu == null)) continue;
+    out.push(usualEntity({ ...e, t: h[1] }, [[`Usual, ${KIND_LABEL[kindOfDay(at)]} ${span(h[0], h[1])}`, tu]], counted ? noCount(qy) : qy, PEDESTRIANS.name));
   }
   return out;
 }

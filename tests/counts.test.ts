@@ -153,8 +153,8 @@ describe.runIf(MEL)('count lines, live', () => {
   const list = countLines(input), f = feedHour(lineHours(input), hour[0]);
   const get = (id: string) => list.find((e) => e.id === `com-transport-activity-counts:${id}`);
 
-  it('makes one observed counter per line, its id the source and the line', () => {
-    expect(list.map((e) => e.id.split(':')[1]).sort()).toEqual(['43772', '44864', '45038', '45039', '45040', '56066', '57885', '58147']);
+  it('makes one observed counter per line with a row this hour, its id the source and the line', () => {
+    expect(list.map((e) => e.id.split(':')[1]).sort()).toEqual(['43772', '45038', '45039', '45040', '56066', '57885', '58147']);
     for (const e of list) expect(e).toMatchObject({ kind: 'sensor', source: 'com-transport-activity-counts', basis: 'observed', t: hour[1] });
   });
   it('gives the hour walking, cycling and on e-scooters, and the usual for a weekday at that hour from the table', () => {
@@ -167,10 +167,13 @@ describe.runIf(MEL)('count lines, live', () => {
       { name: 'Usual riding, weekdays 7–8 pm', value: t.get('com-transport-activity-counts:57885:ride')!.weekday[19], unit: 'people' },
     ]);
   });
-  it('reads a class the row leaves empty as nobody, and a line alive today with no row this hour as nobody at all', () => {
+  // workstream Q's review of 8 December, finding 7: a line sends no row for an hour it counted nobody in, and none when it has
+  // stopped, so a line with no row is no count, and is not shown as one
+  it('reads a class the row leaves empty as nobody, and shows no count for a line alive today with no row this hour', () => {
     expect(reading(get('45039'), 'Walking, 7–8 pm')).toBe(0);
     expect(reading(get('45039'), 'Cycling, 7–8 pm')).toBe(6);
-    for (const k of ['Walking', 'Cycling', 'E-scooters']) expect(reading(get('44864'), `${k}, 7–8 pm`)).toBe(0);
+    expect(input.rows.some((r: any) => String(r.countlineid) === '44864')).toBe(false);
+    expect(get('44864')).toBeUndefined();
   });
   it('gives no usual walking on a road, where the table keeps none', () => {
     expect(get('45038')!.props.on).toBe('road');
@@ -185,7 +188,7 @@ describe.runIf(MEL)('count lines, live', () => {
   it('steps the feed down on this hour, and shows every line as its usual, labelled, never as a count', () => {
     const k: Kept = { counters: {} }, judged = judgeLines({ ...input, k });
     expect(k.feed).toMatchObject({ state: 'impaired', since: hour[0], reason: { code: 'low', at: hour[0] } });
-    expect(judged.map((e) => e.id).sort()).toEqual(list.map((e) => e.id).sort());
+    expect(judged.map((e) => e.id.split(':')[1]).sort()).toEqual(['43772', '44864', '45038', '45039', '45040', '56066', '57885', '58147']);
     for (const e of judged) {
       expect(e).toMatchObject({ basis: 'estimated', t: hour[1] });
       for (const r of e.props.readings as { name: string }[]) expect(r.name).toMatch(/^Usual (walking|riding), weekdays 7–8 pm$/);

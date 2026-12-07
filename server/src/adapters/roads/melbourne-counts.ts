@@ -5,7 +5,7 @@ import { judgeCounter, judgeFeed, quietHours, shownAs, staleFeed, step, type Cou
 import { readings } from '../env/_readings.ts';
 import { span } from './melbourne-sensors.ts';
 import { CsvRows, flat, readCsv, yielder } from './_csvrows.ts';
-import { countsTable, feedNote, keep, kept, KIND_LABEL, kindOfDay, quality, remember, tableUsual, usualEntity, type Kept } from './_quality.ts';
+import { countsTable, feedNote, keep, kept, KIND_LABEL, kindOfDay, noCount, quality, remember, tableUsual, usualEntity, type Kept } from './_quality.ts';
 
 export { kindOfDay, tableUsual } from './_quality.ts';
 
@@ -185,7 +185,8 @@ function lineEntity(l: LineHour, hour: [number, number], now: number): Entity {
  * counted here; `judgeLines` decides which may be.
  */
 export function countLines(input: CountLinesInput): Entity[] {
-  return lineHours(input).filter((l) => l.row || l.last != null).map((l) => lineEntity(l, input.hour, input.now));
+  // a line sends no row for an hour in which it counted nobody, and none when it has stopped: no row is no count
+  return lineHours(input).filter((l) => l.row).map((l) => lineEntity(l, input.hour, input.now));
 }
 
 /** The count lines as a feed, for the Sources panel and the reading. */
@@ -219,9 +220,12 @@ export function judgeLines(input: CountLinesInput & { k: Kept; stale?: number })
       ...(l.uw != null ? { walk: [l.walk, l.uw] as [number, number] } : {}), ...(l.ur != null ? { ride: [l.cycle + l.scoot, l.ur] as [number, number] } : {}),
     });
     const e = lineEntity(l, hour, now);
-    if (counted) { out.push({ ...e, props: { ...e.props, quality: q } }); continue; }
+    if (counted && l.row) { out.push({ ...e, props: { ...e.props, quality: q } }); continue; }
+    // counted, with no row for this hour: a line sends none when it counts nobody, and none when it has stopped, so nothing
+    // on it is a count; shown as its usual where it has one, and left off the map where it has none
+    if (counted && l.uw == null && l.ur == null) continue;
     const name = `${KIND_LABEL[kindOfDay(at)]} ${span(hour[0], hour[1])}`;
-    out.push(usualEntity(e, [[`Usual walking, ${name}`, l.uw], [`Usual riding, ${name}`, l.ur]], q, LINES.name));
+    out.push(usualEntity(e, [[`Usual walking, ${name}`, l.uw], [`Usual riding, ${name}`, l.ur]], counted ? noCount(q) : q, LINES.name));
   }
   return out;
 }
