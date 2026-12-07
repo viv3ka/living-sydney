@@ -116,14 +116,20 @@ def r1(x):
 
 class Series:
     """Hourly counts of one site, by day: `add(day, hour, n, one, two)`, where one and two are the counts each way (or None).
-    A day enters the typical week only if `complete(day)` says so; an hour of such a day with no count is a gap in that day,
-    so the day is dropped rather than read as zero, unless `zero_fill` says absent hours were nobody passing."""
 
-    def __init__(self, zero_fill=False):
+    Which days enter the typical week depends on how the source writes an hour nobody passed:
+      - by default it writes a row with zero, so a day counts only if all 24 hours have a row;
+      - `blocks` (lists of hours): it writes no row, so a day counts if each block has at least one row (the counter was
+        working through the day), and its other hours without a row are nobody passing;
+      - `zero_fill`: every day of `span` counts, and an hour without a row is nobody passing (door events).
+    A day that does not count is left out, never read as zero."""
+
+    def __init__(self, zero_fill=False, blocks=None):
         self.n = defaultdict(lambda: [None] * 24)
         self.one = defaultdict(lambda: [None] * 24)
         self.two = defaultdict(lambda: [None] * 24)
         self.zero_fill = zero_fill
+        self.blocks = blocks
         self.span = None  # (first, last) day the source covers for this site, for zero_fill
 
     def add(self, d, h, n, one=None, two=None):
@@ -147,6 +153,9 @@ class Series:
             hrs = self.n.get(d)
             if hrs is None:
                 if not self.zero_fill:
+                    continue
+            elif self.blocks:
+                if not all(any(hrs[h] is not None for h in b) for b in self.blocks):
                     continue
             elif not self.zero_fill and any(v is None for v in hrs):
                 continue
