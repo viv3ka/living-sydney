@@ -662,7 +662,7 @@
     "auth": "none",
     "pricing": "free",
     "rateLimit": "none stated",
-    "updateFrequency": "daily, by the dashboard's own note",
+    "updateFrequency": "daily, by the dashboard's note",
     "observedLatency": "not measurable",
     "license": "Not open. Page: 'TfNSW will retain copyright over the above material and information provided.' The Hub's cycling-count dataset links here under a CC BY label, which does not cover the dashboard",
     "class": "near-real-time",
@@ -688,7 +688,7 @@
     "auth": "none",
     "pricing": "free",
     "rateLimit": "none stated",
-    "updateFrequency": "daily, by the dashboard's own note",
+    "updateFrequency": "daily, by the dashboard's note",
     "observedLatency": "not measurable",
     "license": "Not open. Page: 'TfNSW will retain copyright over the above material and information provided.'",
     "class": "near-real-time",
@@ -775,7 +775,7 @@
       "at": "2026-12-07",
       "result": "DNS: pavo.its.uow.edu.au does not resolve (NXDOMAIN)"
     },
-    "limitations": "Dead host. What survives is on Liverpool's own portal (liverpool-people-vehicle-counting).",
+    "limitations": "Dead host. What survives is on Liverpool's portal (liverpool-people-vehicle-counting).",
     "replaces": [],
     "match": "new",
     "adapterWork": "none"
@@ -905,7 +905,7 @@
       "at": "2026-12-07",
       "result": "API HTTP 401, 'Missing Credentials', 'Required OAuth credentials not provided'; developers.eco-counter.com HTTP 200 but 'Password Protected'; a public page shell HTTP 200. No counter data requested"
     },
-    "limitations": "There is no open national feed. Credentials go to the council or agency that owns a counter. Use a council's own open-data copy where one exists; otherwise ask the owner.",
+    "limitations": "There is no open national feed. Credentials go to the council or agency that owns a counter. Use a council's open-data copy where one exists; otherwise ask the owner.",
     "replaces": [],
     "match": "new",
     "adapterWork": "none; per-owner arrangements only"

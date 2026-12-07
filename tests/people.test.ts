@@ -305,43 +305,42 @@ describe('the panel\'s words', () => {
     const w = say('observed'); expect(w.basis).toBe('observed'); expect(w.lines[1]).toMatch(/^About 420 people an hour on foot on a weekday at 1:05 pm, as the City of Sydney's count counted here \(March 2025\)\.$/);
   });
   it('give a model corrected to a count as a range, with how well it fits', () => {
-    const w = say('tied'); expect(w.lines[1]).toMatch(/^Between 300 and 590 people an hour on foot .*corrected to the City of Sydney's count nearby\. At counted streets the model comes within a factor of two at 31 of 40\.$/);
+    const w = say('tied'); expect(w.lines[1]).toMatch(/^Between 300 and 590 people an hour on foot .*corrected to the City of Sydney's count nearby\. At 31 of 40 counted streets the model comes within a factor of two\.$/);
   });
   it('give an estimate as a word, never a number (unless decision 11 says otherwise)', () => {
-    const w = say('estimated'); expect(w.lines[1]).toMatch(/Estimated by the model; no count has checked it\.$/); if (!NUMBERS_EVERYWHERE) expect(w.lines[1]).not.toMatch(/\d/);
+    const w = say('estimated'); expect(w.lines[1]).toMatch(/\. Estimated by the model\.$/); if (!NUMBERS_EVERYWHERE) expect(w.lines[1]).not.toMatch(/\d/);
   });
-  it('unfold, for an estimate, the model\'s figure and range, what it rests on, its record in this band of volume, and that no count checked it (decision 11)', () => {
+  it('unfold, for an estimate, the model\'s figure and range, what it rests on, and its record in this band of volume (decision 11)', () => {
     const fit = { walk: { sites: 40, withinTwo: 31, withinThree: 37, bands: [{ under: 1000, sites: 12, withinTwo: 7 }, { under: 100000, sites: 28, withinTwo: 24 }], how: '' }, ride: {} };
     const w = describeLink({ ...base, walk: true, ride: false, walkWeek: week('estimated') } as PLink, { walk: 420, ride: 0 }, { ...(movement as object), fit } as never, 'weekday', '1:05 pm');
     expect(w.more).toEqual([
-      'The model\'s figure on foot: between 300 and 590 people an hour on a weekday at 1:05 pm, and about 1,000 on an average weekday.',
+      'The model gives 300 to 590 people an hour on foot on a weekday at 1:05 pm, and about 1,000 across an average weekday.',
       'It rests on the homes, jobs, shops and stations within reach, and on how the network leads people past this footpath (the City of Sydney\'s count).',
-      'At 28 counted streets carrying between 1,000 and 100,000 people a day, kept out of its fit, the model came within a factor of two of the count at 24.',
-      'No count has checked this one.',
+      'At 24 of 28 counted streets carrying 1,000 to 100,000 people a day, kept out of its fit, the model came within a factor of two.',
     ]);
     // the word stays in the panel, and the numbers only in what unfolds
     if (!NUMBERS_EVERYWHERE) expect(w.lines[1]).not.toMatch(/\d/);
     // a count or a default has nothing to unfold; a model not yet tested says so
     expect(say('observed').more).toEqual([]); expect(say('representative').more).toEqual([]);
-    expect(describeLink({ ...base, walk: true, ride: false, walkWeek: week('estimated') } as PLink, { walk: 420, ride: 0 }, null, 'weekday', '1:05 pm').more[2]).toBe('The model has not yet been tested against counted streets for people on foot.');
+    expect(describeLink({ ...base, walk: true, ride: false, walkWeek: week('estimated') } as PLink, { walk: 420, ride: 0 }, null, 'weekday', '1:05 pm').more[2]).toBe('The model is not yet tested against counts of people on foot.');
   });
   it('say how a share of riders on scooters is known: counted, from the survey, or a guess (decision 5)', () => {
     const cls = (scooter: number, scooterBasis?: string) => ({ key: 'r', mode: 'ride', scooter, scooterBasis });
     const m = { sources: [null], classes: [null, cls(0.038, 'observed'), cls(0.07, 'estimated'), cls(0.038, 'representative'), cls(0.005)], fit: { walk: {}, ride: {} } } as never;
     const ride = (c: number) => describeLink({ ...base, walk: false, ride: true, rideWeek: { ...week('estimated'), class: c } } as PLink, { walk: 0, ride: 60 }, m, 'weekday', '8:15 am').lines.at(-1);
     expect([1, 2, 3, 4].map(ride)).toEqual([
-      'About 4% of the riders here are on scooters, as the city\'s own counters count them on links of this kind.',
-      'About 7% of the riders here are on scooters, a share from the travel survey, not counted here.',
-      'About 4% of the riders here are on scooters, a guess, borrowed from another city\'s counts; nothing counts scooters here.',
+      'About 4% of the riders here are on scooters, counted by the city on links of this kind.',
+      'About 7% of the riders here are on scooters, from the travel survey.',
+      'About 4% of the riders here are on scooters, a guess from another city\'s counts.',
       'Under 1% of the riders here are on scooters.',
     ]);
   });
-  it('say a crowd is simulated, in the words its pulse gives (decision 6)', () => {
+  it('name a crowd in the words its pulse gives; the panel\'s Simulated covers it (decision 6)', () => {
     const w = describeLink({ ...base, walk: true, ride: false, walkWeek: week('estimated') } as PLink, { walk: 420, ride: 0 }, movement, 'saturday', '7:10 pm', ['Swans v Giants at the SCG, from the fixture and the ground\'s capacity']);
-    expect(w.lines.at(-1)).toBe('A crowd is drawn here now: Swans v Giants at the SCG, from the fixture and the ground\'s capacity. The crowd is simulated, not counted.');
+    expect(w.lines.at(-1)).toBe('A crowd here now: Swans v Giants at the SCG, from the fixture and the ground\'s capacity.');
   });
   it('say a representative link follows a default', () => {
-    const w = say('representative'); expect(w.basis).toBe('representative'); expect(w.lines[1]).toMatch(/^No model has run here yet: .*a default for a footpath, not a number for this one\.$/); expect(w.lines[1]).not.toMatch(/\d/);
+    const w = say('representative'); expect(w.basis).toBe('representative'); expect(w.lines[1]).toMatch(/^Not yet modelled: the people on foot follow a default for a footpath\.$/); expect(w.lines[1]).not.toMatch(/\d/);
   });
 });
 void rhythmOf;
