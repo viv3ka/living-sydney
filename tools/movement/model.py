@@ -12,7 +12,7 @@ import argparse, json, os, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import numpy as np
 
-from modellib import network as N, components as Cm, loads as Ld, counts as Cn, fit as F, week as W, assign as A, legs as Lg
+from modellib import network as N, components as Cm, loads as Ld, counts as Cn, fit as F, week as W, assign as A, legs as Lg, ways as Wy
 from modellib.trips import BAND_KEYS
 
 
@@ -96,7 +96,8 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
         N.log(f'{city}: wrote into parameters.json the decays {Pm.record(city, calib)}')
     loads, infos = run_loads(inp, comps, calib)
     if stage == 'loads': return
-    sites, _ = Cn.load(city); sites = Cn.match(inp.net, sites, E.grid, graphs={m: inp.graph(m) for m in modes})
+    sites, _ = Cn.load(city)
+    sites = Cn.match(inp.net, sites, E.grid, graphs={m: inp.graph(m) for m in modes}, streets=Wy.load(city, sites, E.grid, inp.root))
     tag = ('box-' if box_only else '') + inp.net.version
     wd = N.work_dir(city)
     marked = bool(inp.net.pushed.any())          # where riders walk their bicycles: the bake's marks, else the model's rule
@@ -352,6 +353,56 @@ def site_model(T, comps, loads, infos, scales, logfit, form, profiles):
     return out
 
 
+def site_links_weekday(T, comps, loads, infos, scales, logfit, form, profiles):
+    """Each site's model link by link over the weekday hours it counted (its whole weekday where it counted none), both
+    ways, weighed as the site weighs its links: [(links,), ...]."""
+    out = []
+    for k, s in enumerate(T.sites):
+        idx = np.array([i for i, w in s.links], np.int64); wt = np.array([w for i, w in s.links])
+        if not len(idx): out.append(np.zeros(0)); continue
+        H = W.hourly(idx, comps, loads, infos, scales, profiles)
+        if form == 'log': H = W.to_log_form(H, idx, comps, loads, infos, logfit, profiles)
+        h = H[:, 0].sum(2) * wt[:, None]                               # (links, 24): the weekday
+        kn = T.known[k][0]
+        out.append(h[:, kn].sum(1) if kn.any() else h.sum(1))
+    return out
+
+
+WITHHELD_BANDS = (100, 250, 500, 1000, 1e12)      # metres to the nearest other count that corrects the week
+
+
+def withheld(T, city, pairs, nl, ratios, st, weight, pre, per_link, asof):
+    """What a visitor is shown at a counted site if its own count is withheld: the week corrected by every other count, on
+    a weekday over the hours the site counted, against its count; beside the model alone, by distance to the nearest other
+    count that corrects the week. Sites the model laid nothing on, bike sheds and thin sites are left aside."""
+    k_, i_, d_, o_ = pairs
+    xy = np.asarray(T.xy, float); corrects = np.isfinite(ratios) & (st > 0)
+    rows = []
+    for k, s in enumerate(T.sites):
+        kn = T.known[k][0]
+        if not kn.any() or F.thin(s) or F.held_out(s, city, xy[k]) == F.SHED: continue
+        y = float(np.nansum(T.hours[k][0][kn])); v = per_link[k]
+        if not (y > 0) or not len(v) or v.sum() <= 0: continue
+        links = np.array([i for i, _ in s.links], np.int64)
+        m = np.isin(i_, links) & (k_ != k)
+        f = W.correct((k_[m], i_[m], d_[m], o_[m]), nl, T.sites, ratios, st, weight, pre)[0][links]
+        others = np.nonzero(corrects & (np.arange(len(T.sites)) != k))[0]
+        dist = float(np.hypot(*(xy[others] - xy[k]).T).min()) if len(others) else float('inf')
+        rows.append((y, float(v.sum()), float((v * f).sum()), dist))
+    if not rows: return None
+    y, p, c, dist = (np.array(x) for x in zip(*rows))
+    out = {'what': 'the week corrected by every count but the site\'s own, a weekday over its counted hours, against its count',
+           'model': F.scores(y, p), 'corrected': F.scores(y, c), 'byDistance': []}
+    lo = 0
+    for hi in WITHHELD_BANDS:
+        m = (dist >= lo) & (dist < hi)
+        if m.any():
+            out['byDistance'].append({'from': lo, 'under': None if hi >= 1e12 else hi, 'sites': int(m.sum()),
+                                      'model': F.scores(y[m], p[m]).get('withinTwo'), 'corrected': F.scores(y[m], c[m]).get('withinTwo')})
+        lo = hi
+    return out
+
+
 def test_table(T, lo, form, fitset, why, thin, S, LG):
     """The test: fitted sites each left out with every site within 250 m, and held-out sites from the fit on every fitted
     site; by band of the model's volume, with the baseline (the other sites' median count, left out the same way) and the
@@ -406,6 +457,8 @@ def make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources
         del Hs, Hl
     pre = np.zeros(len(net.id)); pre[idx_all] = vol
     factor, wt, who, counted = W.correct(pairs, len(net.id), T.sites, ratios, st, weight, pre)   # blended; never past a count
+    held_back = withheld(T, city, pairs, len(net.id), ratios, st, weight, pre,
+                         site_links_weekday(T, cm, loads, infos, S, LG, form, profiles), asof)
     vol = vol * factor[idx_all]
     # a counted site whose links the model laid nothing on carries its count all the same, in the mode's shape (W.lay)
     zero = [k for k in range(len(T.sites)) if st[k] > 0 and np.isfinite(y[k]) and y[k] > 0 and not pm[k] > 0]
@@ -465,7 +518,8 @@ def make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources
         classes.append((c, kinds[k]))
     summary = {'links': int(n), 'classes': K, 'observed': int((out[:, 3] & 3 == 3).sum()), 'tied': int((out[:, 3] & 3 == 2).sum()),
                'peopleWeekday': float((2 ** (out[:, 0] / 14) - 1).sum()),
-               'countOnly': [{'name': T.sites[k].name, 'src': T.sites[k].src, 'count': round(float(y[k]), 1)} for k in zero]}
+               'countOnly': [{'name': T.sites[k].name, 'src': T.sites[k].src, 'count': round(float(y[k]), 1)} for k in zero],
+               'withheld': held_back}
     return out, idx_all, classes, summary, vol, lab, before
 
 

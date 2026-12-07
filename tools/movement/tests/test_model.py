@@ -492,6 +492,47 @@ class Junctions(unittest.TestCase):
         out = Cn.match(net, [s], type('G', (), {'fwd': staticmethod(lambda lon, lat: (lon, lat))})(), graphs=None)
         self.assertEqual([int(net.id[i]) for i, w in out[0].links], [31])
 
+    def test_a_survey_runs_along_the_street_it_names(self):
+        """The fault the mend laid bare (William Street between College and Yurong Streets): a site ran along its nearest
+        link, and a survey point on a main street beside a side street's corner ran along the side street. It runs along
+        the street its source names: here both footpaths of Main Street (the north one broken at the point by the side
+        street's crossing, so its nearest piece), and the north one alone where the survey names that side."""
+        P = {0: (-30, 8), 1: (-5, 8), 2: (0, 8), 3: (5, 8), 4: (30, 8), 5: (-30, -8), 6: (30, -8), 7: (-5, 60), 8: (0, 60), 9: (5, 60)}
+        E = [(41, 0, 1, 'footpath'), (42, 1, 2, 'crossing'), (43, 2, 3, 'crossing'), (44, 3, 4, 'footpath'), (45, 5, 6, 'footpath'),
+             (46, 0, 5, 'footpath'), (47, 4, 6, 'footpath'), (48, 1, 7, 'footpath'), (49, 2, 8, 'street'), (50, 3, 9, 'footpath'),
+             (51, 7, 8, 'footpath'), (52, 8, 9, 'footpath')]
+        nx = np.array([P[k][0] for k in range(10)], float); ny = np.array([P[k][1] for k in range(10)], float)
+        ids = np.array([e[0] for e in E]); a = np.array([e[1] for e in E]); b = np.array([e[2] for e in E]); L = len(E)
+        d = np.zeros((L, 8), np.uint8); d[:, 0] = [N.K[e[3]] for e in E]; d[:, 1] = N.WALK | N.SEALED
+        net = N.Net(dict(a=a, b=b, length=np.hypot(nx[b] - nx[a], ny[b] - ny[a]).astype(np.float32), d=d, nkey=np.arange(10), nx=nx, ny=ny, id=ids,
+                         tx=np.zeros(L, int), ty=np.zeros(L, int), idx=np.arange(L), mid=np.column_stack([(nx[a] + nx[b]) / 2, (ny[a] + ny[b]) / 2]),
+                         vs=np.arange(0, 2 * L + 1, 2), vx=np.column_stack([nx[a], nx[b]]).ravel(), vy=np.column_stack([ny[a], ny[b]]).ravel(),
+                         ntype=np.zeros(10, np.uint8), version='t', box=None))
+        from modellib import counts as Cn, ways as Wy
+        streets = Wy.Streets(['Main Street', 'Side Street', 'West Street', 'East Street'],
+                             [[(-200, 0), (200, 0)], [(0, 8), (0, 60)], [(-150, -50), (-150, 50)], [(150, -50), (150, 50)]])
+        grid = type('G', (), {'fwd': staticmethod(lambda lon, lat: (lon, lat))})()
+        def matched(name):
+            s = Cn.Site.__new__(Cn.Site)
+            s.__dict__.update(id='t:3', src='cos-walking-count-surveys', mode='walk', name=name, lon=1.0, lat=9.5, on=None, period=None,
+                              days=[1, 0, 0], links=[], dist=np.inf, way=None, dirs=None)
+            Cn.match(net, [s], grid, graphs=None, streets=streets)
+            return sorted(int(net.id[i]) for i, w in s.links), s.way
+        links, way = matched('Main Street, Between West Street and East Street')
+        self.assertEqual(links, [44, 45]); self.assertEqual(way, 'the street it names (Main Street)')
+        self.assertEqual(matched('Main Street, North side, between West Street and East Street')[0], [44])
+        # a counter's compass directions are nominal (Sandridge Bridge, 43 degrees off north, counts "north and south"): they
+        # choose between the ways at its point, a street's footpath and its cross street's, and reach no further
+        def counter(x, y):
+            s = Cn.Site.__new__(Cn.Site)
+            s.__dict__.update(id='t:4', src='com-pedestrian-hourly', mode='walk', name='a counter', lon=x, lat=y, on=None, period=None,
+                              days=[1, 0, 0], links=[], dist=np.inf, way=None, dirs=['North', 'South'])
+            Cn.match(net, [s], grid, graphs=None, streets=streets)
+            return sorted(int(net.id[i]) for i, w in s.links), s.way
+        self.assertEqual(counter(8.0, 11.0), ([50], 'the directions it counts (North and South)'))    # at the corner: the cross street
+        links, way = counter(17.0, 9.0)                                                                # mid-block: 12 m to the cross street
+        self.assertEqual(links, [44]); self.assertTrue(way.endswith('so its nearest link'))
+
     def test_a_junction_counts_each_rider_once(self):
         """The review of 8 December: a junction's count was set against every riding link within 30 m of it, halved where
         one ended there, so a junction whose ways the network cut short of it counted each rider four times, the short links

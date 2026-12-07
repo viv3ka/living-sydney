@@ -46,7 +46,7 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 
-from . import network as N
+from . import network as N, ways as Wy
 from .trips import BANDS, DAYS
 
 WALK_ON = {'path': ('path', 'shared', 'footpath', 'mall', 'steps', 'track', 'street'), 'crossing': ('crossing',),
@@ -70,7 +70,7 @@ class Site:
         self.wd, self.sa, self.su = (_hours(s.get(k)) for k in DAYS)
         self.we = _hours(s.get('weekend')) if s.get('weekend') is not None else None
         self.daily = s.get('daily'); self.dirs = s.get('dirs'); self.forward = _hours(s.get('forward')) if s.get('forward') is not None else None
-        self.links = []; self.dist = np.inf
+        self.links = []; self.dist = np.inf; self.way = None
 
     def band(self, b):
         """People in a band of a weekday (its hours summed), or a Saturday's or Sunday's whole day; NaN where any hour of it
@@ -196,9 +196,19 @@ def on_routes(net, graphs=None):
     return out
 
 
-def match(net, sites, grid, reach=40.0, graphs=None):
+def _along(bear, d, ids, u0, cos0, reach=np.inf):
+    """Of the candidates within reach, those running along the way u0 (all of them where the source gives no way), and the
+    nearest of them (the smaller id of two as near); (mask, None) where none does."""
+    ok = d <= reach if u0 is None else (np.abs(bear @ u0) >= cos0) & (d <= reach)
+    if not ok.any(): return ok, None
+    k = np.nonzero(ok)[0]
+    return ok, int(k[np.lexsort((ids[k], d[k]))[0]])
+
+
+def match(net, sites, grid, reach=40.0, graphs=None, streets=None):
     """Give each site its links (indices into net) and how far its point lies from them. Sites with no link within reach keep
-    none."""
+    none. Each runs along the way its source gives (`ways.way`: the street it names, the directions it counts, the streets
+    it lies between), the nearest link's only where the source says nothing; `s.way` says which."""
     kd = cKDTree(net.mid.astype(np.float64)); kname = np.array(N.KINDS, object)
     on_route = on_routes(net, graphs)
     for s in sites:
@@ -217,10 +227,17 @@ def match(net, sites, grid, reach=40.0, graphs=None):
         cand = cand[np.isin(names, kinds) & ~net.tunnel[cand]]
         if not len(cand): continue
         d, bear = _seg_dist(net, cand, p)
-        j = int(np.lexsort((net.id[cand], d))[0])        # the nearest, and of two as near the smaller id, whatever the file's order
+        u0, cos0, s.way, q, side = Wy.way(s, p, streets)
+        nominal = u0 is not None and s.way.startswith(Wy.NOMINAL)          # a compass direction: among the ways at the point
+        within = min(reach, float(d.min()) + Wy.NOMINAL_M) if nominal else reach
+        along, j = _along(bear, d, net.id[cand], u0, cos0, within)
+        if j is None:                                    # nothing of its kind runs that way here: its nearest link after all
+            if nominal: s.way += f'; none of the ways at its point runs so, so its nearest link'
+            elif u0 is not None: s.way += f'; no link of its kind runs that way within {reach:.0f} m, so its nearest link'
+            along, j = _along(bear, d, net.id[cand], None, None)
         if s.mode == 'walk' and s.on is None and s.src != 'cos-walking-count-surveys':
             # a counter stands on a footpath: a minor path or a street's edge nearer by a few metres is passed over
-            pref = np.isin(net.kind[cand], [N.K['footpath'], N.K['mall'], N.K['shared']]) & (d <= d[j] + PREFER)
+            pref = along & np.isin(net.kind[cand], [N.K['footpath'], N.K['mall'], N.K['shared']]) & (d <= d[j] + PREFER)
             if pref.any(): k = np.nonzero(pref)[0]; j = int(k[np.lexsort((net.id[cand[k]], d[k]))[0]])
         s.dist = float(d[j])
         if s.dist > reach: continue
@@ -233,6 +250,7 @@ def match(net, sites, grid, reach=40.0, graphs=None):
             width = 25.0 if s.mode == 'walk' else 15.0
             pick = cand[(d <= width) & par]
             if s.mode == 'walk': pick = pick[net.kind[pick] != N.K['crossing']]
+            if side is not None: pick = pick[(net.mid[pick] - q) @ side > 0]          # the side of the street it names
             s.links = [(i, 1.0) for i in one_piece(net, pick, p, bear[j])] or [(int(cand[j]), 1.0)]
         elif s.mode == 'walk':
             # one side of the street: one piece of each walking line parallel to the nearest and within SIDE_M of the point,
@@ -245,7 +263,7 @@ def match(net, sites, grid, reach=40.0, graphs=None):
             s.links = [(i, 1.0) for i in one_piece(net, pick, p, bear[j])] or [(int(cand[j]), 1.0)]
         else:
             s.links = [(int(cand[j]), 1.0)]
-    return sections(net, sites, grid, on_route['ride'])
+    return sections(net, sites, grid, on_route['ride'], streets)
 
 
 RING_M = 30.0       # metres: a junction's arms are the riding links that cross a ring of this radius round its point
@@ -280,7 +298,7 @@ ON_PART = {'road': 'road', 'cycle lane': 'lane', 'bike lane': 'lane', 'path': 'p
 def _street(name): return name.split(',')[0].strip().lower()
 
 
-def sections(net, sites, grid, ride_ok=None):
+def sections(net, sites, grid, ride_ok=None, streets=None):
     """The City of Melbourne's riding count lines as cross-sections of a street (the fault found on 8 December: a line counts
     one part of a street, the road or its bicycle lane or its path, while the network carries a street's riders on whichever
     of its parallel links they route by, so a line alone set against one link compared unlike things). Lines on the same
@@ -309,7 +327,12 @@ def sections(net, sites, grid, ride_ok=None):
             ok = net.ride if ride_ok is None else ride_ok
             cand = cand[ok[cand] & ~net.tunnel[cand]] if len(cand) else cand
             if not len(cand): continue
-            d, bear = _seg_dist(net, cand, xy[a]); j = int(np.lexsort((net.id[cand], d))[0])
+            d, bear = _seg_dist(net, cand, xy[a])
+            u0, cos0, s.way, _, _ = Wy.way(s, xy[a], streets)
+            _, j = _along(bear, d, net.id[cand], u0, cos0, 40.0)
+            if j is None:
+                if u0 is not None: s.way += '; no link of its kind runs that way within 40 m, so its nearest link'
+                _, j = _along(bear, d, net.id[cand], None, None)
             if d[j] > 40.0: continue
             par = np.abs((bear * bear[j]).sum(1)) > 0.9
             ok = (d <= ACROSS_M) & par & (net.kind[cand] != N.K['crossing'])
