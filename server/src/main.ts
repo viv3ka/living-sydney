@@ -10,6 +10,7 @@ import { installLog } from './core/log.ts';
 import { startWatchdog } from './core/watchdog.ts';
 import { Streams } from './core/stream.ts';
 import { Db } from './core/db.ts';
+import { Corrections } from './core/corrections.ts';
 import { loadEnv } from './core/env.ts';
 import { loadAdapters, loadRegistry } from './core/load.ts';
 import { DIST, PUBLIC, dataDir } from './core/paths.ts';
@@ -29,6 +30,9 @@ const FRAME_HOURS = +(process.env.FRAME_HOURS ?? 48), EVENT_DAYS = +(process.env
 const store = new Store();
 let db: Db | null = null;
 try { const d = new Db(join(DATA, 'living.db')); try { d.claim(CITY.id, DEFAULT_CITY); } catch (e) { d.close(); throw e; } db = d; } catch (e) { console.error('history disabled:', e); }
+// corrections (docs/CORRECTIONS.md): the one thing visitors may write, and only when asked for
+let corrections: Corrections | null = null;
+if (process.env.CORRECTIONS === 'on') try { corrections = new Corrections(join(DATA, 'corrections.db'), CITY.bounds); console.log('corrections are open: /api/corrections'); } catch (e) { console.error('corrections disabled:', e); }
 const registry = loadRegistry();
 const skip = (process.env.DISABLE_ADAPTERS ?? '').split(',').filter(Boolean).map((s) => new RegExp(s.trim()));
 const adapters = (await loadAdapters()).filter((a) => !skip.some((r) => r.test(a.id)));
@@ -58,7 +62,7 @@ setInterval(() => limiter.prune(), 60000);
 const streams = new Streams(store, +(process.env.MAX_CLIENTS ?? 400), +(process.env.MAX_STREAMS_PER_IP ?? 8));
 const tally = { req: 0, limited: 0, err: 0 };
 /** [tokens per second, burst] per visitor. Sized so an enthusiastic person never notices. */
-const LIMITS = { tiles: [60, 2500], page: [5, 60], api: [3, 40], history: [2, 30], lookup: [0.5, 12], stream: [0.2, 12] } as const;
+const LIMITS = { tiles: [60, 2500], page: [5, 60], api: [3, 40], history: [2, 30], lookup: [0.5, 12], stream: [0.2, 12], corrections: [0.5, 20] } as const;
 const allow = (k: string, c: keyof typeof LIMITS) => limiter.take(c + k, LIMITS[c][0], LIMITS[c][1]);
 const tooMany = (res: ServerResponse, s = 10) => { tally.limited++; res.writeHead(429, { 'retry-after': String(s), 'cache-control': 'no-store', 'content-type': 'application/json' }).end('{"error":"slow down"}'); };
 setInterval(() => { const ok = runners.filter((r) => r.health.state === 'ok').length; console.log(`status viewers=${streams.size} peak=${streams.peak} sources=${ok}/${runners.filter((r) => r.health.state !== 'dormant').length} entities=${store.entities.size} events=${store.events.size} req=${tally.req} limited=${tally.limited} err=${tally.err} streamMB=${(streams.sent / 1e6).toFixed(1)} rss=${Math.round(process.memoryUsage().rss / 1e6)}MB`); tally.req = tally.limited = tally.err = 0; streams.sent = 0; streams.peak = streams.size; }, 10 * 60e3);
@@ -123,6 +127,11 @@ async function api(req: IncomingMessage, res: ServerResponse, u: URL) {
   const q = u.searchParams;
   const key = clientKey(req, TRUST), P = u.pathname, cls = P === '/api/stream' ? 'stream' : P.startsWith('/api/history/') || P === '/api/snapshot' ? 'history' : P === '/api/predictions' || P === '/api/img' ? 'lookup' : 'api';
   if (P !== '/api/health' && !allow(key, cls)) return tooMany(res);
+  if (P === '/api/corrections') {
+    if (!corrections) return send(req, res, { error: 'not found' }, 404);
+    if (req.method === 'POST' && !allow(key, 'corrections')) return tooMany(res);
+    return corrections.handle(req, res, u);
+  }
   switch (u.pathname) {
     case '/api/stream': if (streams.open(req, res, key) === 'full') tooMany(res, 30); return;
     case '/api/snapshot': { const raw = streams.snapshot().raw; return body(res, await cachedBody('snap', 2000, () => gz(raw, { level: 4 })), 'no-store'); }
@@ -204,7 +213,9 @@ function allowedImage(url: string) {
 
 const server = createServer({ keepAliveTimeout: 65000, headersTimeout: 15000, requestTimeout: 20000, maxHeaderSize: 16384 }, (req, res) => {
   tally.req++; let u: URL; try { u = new URL(req.url ?? '/', 'http://x'); } catch { res.writeHead(400).end(); return; }
-  if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405).end(); return; }
+  // everything is read-only but corrections, when they are open
+  const writes = corrections !== null && req.method === 'POST' && u.pathname === '/api/corrections';
+  if (req.method !== 'GET' && req.method !== 'HEAD' && !writes) { res.writeHead(405).end(); return; }
   const fail = (e: unknown) => { if (e instanceof Busy) return res.headersSent ? void res.destroy() : tooMany(res, 5); tally.err++; console.error(u.pathname, e); if (!res.headersSent) send(req, res, { error: 'internal' }, 500); else res.destroy(); };
   if (u.pathname.startsWith('/api/')) api(req, res, u).catch(fail); else try { file(req, res, u); } catch (e) { fail(e); }
 });
@@ -220,6 +231,6 @@ let closing = false;
 for (const s of ['SIGINT', 'SIGTERM'] as const) process.on(s, () => {
   if (closing) process.exit(0); closing = true;
   runners.forEach((r) => r.stop()); timers.forEach(clearInterval);
-  safe('final', () => { db?.writeEvents(store, seen); db?.close(); })();
+  safe('final', () => { db?.writeEvents(store, seen); db?.close(); corrections?.close(); })();
   streams.closeAll(); server.closeIdleConnections(); server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 1500);
 });
