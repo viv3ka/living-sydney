@@ -22,7 +22,7 @@ from multiprocessing import get_context
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from geo import *
 from rules import C
-import geo as _geo, tree_hook, junctions
+import geo as _geo, tree_hook, junctions, traced
 
 GEO, OUT = sys.argv[1], sys.argv[2]
 ONLY = sys.argv[3] if len(sys.argv) > 3 else ''
@@ -300,6 +300,10 @@ log('bridges', len(BR), len(BRR), 'ramps that join a deck between its ends', len
 
 # junctions (junctions.py), worked out once for the city: their surfaces, how far back each road is cut, and the painted lines
 JN = junctions.build(JROADS, L.get('sign', []), CROSS_DIR)
+# junctions someone has traced from a photograph (traced.py) take the place of the bake's own there
+TRACES = traced.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'traces', _geo.CITY_ID), fwd)
+traced.apply(JN, JROADS, TRACES, skip={k for k, r in enumerate(ROADS) if r[4]})
+TRACED = shapely.union_all(JN.traced) if JN.traced else None
 jn_tree = STRtree([g for g, _ in JN.polys])
 jp_tree = STRtree([shapely.points((p[0] + p[-1]) / 2) for p, _, _, _ in JN.paint])
 JMAT = {0: 'highway', 1: 'highway', 2: 'avenue', 3: 'avenue', 4: 'street', 5: 'street', 6: 'service'}
@@ -503,7 +507,12 @@ def ground_tile(tx, ty):
     for k in surf:   # sidewalk casings under everything, whole through the junctions, whose corners they make
         _, cl, mat, w, _, _, one, nl, _, link = ROADS[k]
         if cl in (2, 3, 4, 5) and not link:
-            for c, s0, *_ in pieces(k, True): ribbon(ov_, c, w + (4.4 if cl < 5 else 3.4), MAT['sidewalk'], height(c[:, 0], c[:, 1]))
+            for c, s0, *_ in pieces(k, True):
+                # no casing where a junction is traced: its kerbs are drawn, and the footpaths there are the mapped ones
+                if TRACED is not None and TRACED.intersects(LineString(c)): parts = [(shapely.get_coordinates(q)[:, :2], False) for q in clip_lines(LineString(c).difference(TRACED), bx.buffer(0.01))]
+                else: parts = [(c, True)]
+                for c, cap in parts:
+                    if len(c) > 1: ribbon(ov_, c, w + (4.4 if cl < 5 else 3.4), MAT['sidewalk'], height(c[:, 0], c[:, 1]), cap=cap)
     for k in surf:   # paths, then the junctions' surfaces, then the carriageways over them
         if ROADS[k][1] >= 7:
             info = min(ROADS[k][7], 15) | (16 if ROADS[k][6] else 0) | (32 if ROADS[k][9] else 0)
@@ -514,6 +523,8 @@ def ground_tile(tx, ty):
         _, cl, mat, w, _, _, one, nl, _, link = ROADS[k]; info = min(nl, 15) | (16 if one else 0) | (32 if link else 0)
         if cl >= 7: continue
         for c, s0, caps, plain, flags in pieces(k): ribbon(ov_, c, w, mat, height(c[:, 0], c[:, 1]), info | flags, along0=s0, cap=caps, plain=plain)
+    for g in JN.islands:   # a traced junction's raised islands, over the roads
+        if g.intersects(bx): drape(ov_, shapely.intersection(g, bx), cells, ct, MAT['sidewalk'], height)
     for n in jp_tree.query(bx, predicate='intersects'):   # painted lines, each in the tile its middle is in
         p, w, pat, cl = JN.paint[n]; m = (p[0] + p[-1]) / 2
         if not (x0 <= m[0] < x0 + TILE and n0 <= m[1] < n0 + TILE): continue
