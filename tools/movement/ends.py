@@ -70,6 +70,20 @@ def write_json(path, obj):
         f.write('\n')
 
 
+def write_lines(path, obj):
+    """JSON with each top-level key on its own line, and each item of a top-level list on its own: small enough to commit,
+    and a diff shows which area changed."""
+    parts = []
+    for k, v in obj.items():
+        if isinstance(v, list) and v and isinstance(v[0], dict):
+            parts.append(f' {json.dumps(k)}: [\n' + ',\n'.join('  ' + json.dumps(x, ensure_ascii=False, separators=(',', ':')) for x in v) + '\n ]')
+        else:
+            parts.append(f' {json.dumps(k)}: ' + json.dumps(v, ensure_ascii=False, separators=(',', ':')))
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'w', encoding='utf-8') as f:
+        f.write('{\n' + ',\n'.join(parts) + '\n}\n')
+
+
 def need(path, how):
     if not os.path.exists(path): raise SystemExit(f'{path} is missing: {how}')
     return path
@@ -321,21 +335,22 @@ def totals_part(city, dl, out, c):
             a = {'kind': kind, 'code': code, 'name': reg['name'], 'residents2021': round(pop[0]) if pop else None, 'inBox': round(pop[1], 4) if pop else None, 'years': {}}
             for y, v in sorted(reg['years'].items()):
                 e = {'day': 'weekday', 'trips': {}, 'journeys': {}}
-                if v.get('caution'): e['caution'] = 'the survey marks this area\'s totals: relative standard error 25% or more'
+                if v.get('caution'): e['caution'] = True
                 for m, t in v['trips'].items():
                     e['trips'][m] = {**{k: t[k] for k in ('perDay', 'km', 'min')}, 'perPerson': round(t['perDay'] / pop[0], 4) if pop else None,
-                                     **({'reliability': t['reliability']} if t['reliability'] else {})}
+                                     **({'stars': t['reliability']} if t['reliability'] else {})}
                 for p, t in v['journeys'].items():
                     e['journeys'][p] = {**{k: t[k] for k in ('perDay', 'km', 'min')}, 'perPerson': round(t['perDay'] / pop[0], 4) if pop else None,
-                                        **({'reliability': t['reliability']} if t['reliability'] else {})}
+                                        **({'stars': t['reliability']} if t['reliability'] else {})}
                 a['years'][y] = e
             T['areas'].append(a)
         T['about'] = ('Trips and journeys on an average weekday by the residents of each area, from the Household Travel Survey\'s published tables (Transport '
                       'for NSW): the model is held to these. perPerson is the survey\'s trips over the area\'s residents at the 2021 Census, since the survey no '
                       'longer reports population and tells its users to take the Census\'s.')
         T['shape'] = {'areas[]': 'kind (gccsa, lga, sa3), code (the ABS 2021 code), name, residents2021, inBox (the share of its residents living in the box), years',
-                      'years[financial year]': 'day (weekday: the survey has no weekend), trips by mode, journeys by purpose, caution where the survey marks the area',
-                      'trips[mode]': 'perDay (trips on an average weekday), perPerson, km and min (mean trip length and time), reliability where starred',
+                      'years[financial year]': 'day (weekday: the survey has no weekend), trips by mode, journeys by purpose, caution: true where the survey marks the area (^): its total trips have a relative standard error of 25% or more',
+                      'trips[mode]': 'perDay (trips on an average weekday), perPerson, km and min (mean trip length and time), and the survey\'s stars where it gives them',
+                      'stars': survey.RELIABILITY,
                       'journeys[purpose]': 'the same, for linked journeys by every mode',
                       'modes': {m: d for m, d in MODES.items() if m in ('walk', 'walkLeg', 'pt', 'carDriver', 'carPassenger', 'other')},
                       'purposes': list(survey.HTS_PURPOSE.values())}
@@ -380,7 +395,7 @@ def totals_part(city, dl, out, c):
         T['sources'] = {k: {'url': sources.url(k), 'licence': sources.licence(k), 'registry': sources.registry(k)} for k in sources.VISTA_KEYS + ['mb_counts', 'lga_shp']}
         out.used.update(sources.VISTA_KEYS)
     out.used.update(['lga_shp'])
-    write_json(os.path.join(ROOT, 'shared', 'movement', city, 'totals.json'), T)
+    write_lines(os.path.join(ROOT, 'shared', 'movement', city, 'totals.json'), T)
     return T
 
 

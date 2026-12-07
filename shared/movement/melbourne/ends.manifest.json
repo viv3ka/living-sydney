@@ -701,7 +701,7 @@
    },
    "check": {
     "published": 77921,
-    "what": "distinct rides in the files (the record names 14,313 for Sydney)",
+    "what": "distinct rides in the files",
     "note": "77013 of them touch the box"
    }
   },

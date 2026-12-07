@@ -4,7 +4,12 @@
   "nsw_terms_2026",
   "nsw_terms_2027"
  ],
- "licence": "CC BY 4.0 (education.nsw.gov.au/about-us/copyright); attribute NSW Department of Education; CC BY 4.0 (education.nsw.gov.au/about-us/copyright); attribute NSW Department of Education",
+ "urls": [
+  "https://education.nsw.gov.au/content/dam/main-education/schooling/calendars/2026/2026Calendar_v2.ics",
+  "https://education.nsw.gov.au/content/dam/main-education/schooling/calendars/2027/2027_Calendar.ics"
+ ],
+ "licence": "CC BY 4.0 (education.nsw.gov.au/about-us/copyright); attribute NSW Department of Education",
+ "shape": "terms[]: year, term, first and last student day, days (student days in the term), closed (public holidays inside it)",
  "terms": [
   {
    "year": 2026,

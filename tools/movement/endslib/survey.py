@@ -24,9 +24,13 @@ VISTA_PURPOSE = {'Work Related': 'work', 'Education': 'education', 'Buy Somethin
 WAVES_NEW = ('2022_2023', '2023_2024', '2024_2025')
 
 
+RELIABILITY = {'*': 'relative standard error 25 to 50%: use with caution', '**': 'relative standard error over 50%: too unreliable for general use'}
+
+
 def reliability(label):
-    if label.endswith('**'): return 'rse over 50%: too unreliable for general use'
-    if label.endswith('*'): return 'rse 25 to 50%: use with caution'
+    """The survey's stars on a label: '**', '*' or None."""
+    if label.endswith('**'): return '**'
+    if label.endswith('*'): return '*'
     return None
 
 

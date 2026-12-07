@@ -3,7 +3,11 @@
  "sources": [
   "vic_dates"
  ],
+ "urls": [
+  "https://discover.data.vic.gov.au/dataset/a8bc540d-181b-4fb5-8110-5fe52a04f6a7/resource/caaa47de-8626-46a6-aa28-3d948c15c5d9/download/important-dates-october-2026.csv"
+ ],
  "licence": "CC BY 4.0; attribute State of Victoria",
+ "shape": "terms[]: year, term, first and last student day, days (student days in the term), closed (public holidays inside it)",
  "terms": [
   {
    "year": 2026,

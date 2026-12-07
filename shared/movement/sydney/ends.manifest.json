@@ -3,7 +3,7 @@
  "city": "sydney",
  "built": "2026-12-07",
  "command": "CITY=sydney .geo/venv/bin/python tools/movement/ends.py",
- "seconds": 37,
+ "seconds": 38,
  "grid": {
   "cell": 100,
   "x0": -87000,
@@ -76,8 +76,7 @@
    "check": {
     "published": 3684205.0,
     "what": "employed people in the State, 2021 (G62)",
-    "difference": "+0.00%",
-    "note": "the State's total against the State's, before the box"
+    "shareInBox": "60.6%"
    }
   },
   "jobs": {
@@ -334,8 +333,8 @@
    "check": {
     "published": 772481.7,
     "what": "enrolment (FTE) of every NSW government school in the master dataset",
-    "difference": "-41.30%",
-    "note": "the box's government schools against the State's: the box holds a share"
+    "shareInBox": "58.7%",
+    "note": "the box's government schools against the State's"
    },
    "schools": 1427,
    "estimated": 528,
@@ -735,8 +734,8 @@
    "check": {
     "published": 7604490.0,
     "what": "every institution in the table, 2024-25",
-    "difference": "-14.32%",
-    "note": "the placed ones against all six"
+    "shareInBox": "85.7%",
+    "note": "the four placed against all six"
    }
   },
   "riderlog_total": {
@@ -805,7 +804,7 @@
    },
    "check": {
     "published": 14313,
-    "what": "distinct rides in the files (the record names 14,313 for Sydney)",
+    "what": "distinct rides in the files (the registry record and the plan give 14,313)",
     "note": "13585 of them touch the box"
    }
   },
