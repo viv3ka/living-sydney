@@ -161,8 +161,8 @@ class Near {
 /** `P` defaults to shared/movement/parameters.json, bundled with this module (a dynamic import of its own would split the page's
  *  bundle, as Deps explains) */
 export interface PeopleOptions { movement: MovementFile | null; P?: Parameters; stations?: StationNodes[] | null }
-/** A station's nodes on the network, which the page needs to start a pulse from and stations.json (S) holds among much else
- *  (1.8 MB for Sydney). Proposed: the bake writes these alone, as `city/stations.json`, named in meta.json's `stations`. */
+/** A station's, stop's or wharf's nodes on the network, which the page starts a pulse from: the bake writes these alone, as
+ *  `city/stations.json`, named in meta.json's `stations`, and marks each in byte 6 with its entry's kind. */
 export interface StationNodes { id: string; nodes: number[] }
 /** Seconds from a vehicle coming to rest to its first people reaching the street (the plan, "Pulses"), and over which they
  *  leave. */
@@ -290,10 +290,11 @@ export class People {
     }
     return out;
   }
-  /** A tile's walking streams that start at one of these station nodes. */
+  /** A tile's walking streams that start at one of these nodes: any the bake marks in byte 6 (a station's, a stop's or a
+   *  wharf's; the contract's amendments from wave 2) that the entry lists. */
   private leaving(t: Tile, nodes: Set<number>): Stream[] {
     const out: Stream[] = [], d = t.tile.s.d, e = t.tile.s.e;
-    for (const st of t.plan.streams) { if (st.mode !== 'walk') continue; const end = st.dir > 0 ? 0 : 1; if (((d[st.link * 8 + 6] >> (end * 2)) & 3) === 1 && nodes.has(e[st.link * 2 + end])) out.push(st); }
+    for (const st of t.plan.streams) { if (st.mode !== 'walk') continue; const end = st.dir > 0 ? 0 : 1; if (((d[st.link * 8 + 6] >> (end * 2)) & 3) !== 0 && nodes.has(e[st.link * 2 + end])) out.push(st); }
     return out;
   }
 
