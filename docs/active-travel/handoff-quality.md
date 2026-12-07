@@ -1076,3 +1076,197 @@ by line, with 1,716 step-ups.
   minutes is the only real one measured.
 - **Not this round, as asked:** the quarter-hour (finding 7), a counter running behind the rest (4), what "whole" means
   for the count lines (5), a first look in part (6), Casey's three-hour window, and the clock changes.
+
+## The fifth review of 8 December
+
+The fifth review passed round 4 as safe to deploy, and Melbourne's counters went live at 9:06 am on 8 December. It filed
+five things as later work, and asked for a day's log of the three portals to settle what it could not settle blind. This
+round takes them in turn. Each mend is its own commit, with a test that fails on the code before it. The test through the
+runtime came first (`1b89711`), red where finding 1 said it would be.
+
+At the end (`83a5a1a`): `npm run typecheck` is clean; `npm test` passes 391 with 104 skipped; `CITY=melbourne npm test`
+passes 569 with 46 skipped. The reviewer's r4 scripts, run against this worktree, give what they should
+(below).
+
+### 5. A test through the runtime's Runner and Store (`1b89711`)
+
+The poll-driven tests keep a failed poll's list for ever. The runtime keeps it until it expires, forty minutes for a
+pedestrian counter, and asks again 2, 4, 8 and 15 minutes after a failure. That is why finding 1's gap passed them.
+
+`tests/quality-service.test.ts` runs the pedestrian adapter with the runtime's `Runner` (its schedule, its retries, its
+health) and `Store` (its sweep of what has expired), on a clock moved a minute at a time, and reads what a visitor's map
+holds every minute. The database is a map with core/db.ts's expiry; the portal is tests/portals.ts's simulated one. A
+process can be stopped and started again on the same database.
+
+At `1b89711` both of its first two tests fail, as finding 1 says:
+
+- **The sums doubled from 2 to 3 pm, then right.** The map is empty from 3:36 to 3:43, and the doubled counts are on it
+  from 3:16 to 3:35.
+- **One counter's hour revised down by one person**, twenty minutes after each hour is first shown. The map is empty for
+  eight minutes of every hour, 80 minutes in all, and the feed fails 44 minutes running, 441 minutes in eleven hours.
+
+The three test drivers that gave each poll a fresh context now give an adapter one context per process, as the runtime
+and the reviewer's driver do (`208609c`, below).
+
+### 1. A lesser look that is the right one was refused until the hour moved on (`6e6829d`)
+
+**Changed.** A look at the hour shown that holds less than the look before it still fails the poll, but only until such
+looks have stood ten minutes (`EMPTY_FOR`, the number used for empty answers). Then it is the portal's answer, an hour
+revised down. It is judged afresh from the standing before the hour was first judged, and what it holds is the measure of
+the next look (`lesser` in `_quality.ts`). The adapter keeps when lesser looks began (`Kept.lesser`, kept by
+`lesserFailed` as the poll fails) and forgets it at the first look that holds no less. The look again at the hour before
+is set aside as before, unless lesser looks at that hour have already stood ten minutes.
+
+**What a visitor sees**, under the reviewer's driver (`r4/failed-polls.mts`):
+
+| The review's case | Round 4 | Now |
+|---|---|---|
+| 1a. Sums doubled from 2 to 3 pm, then right | 5 failed polls; doubled counts to 3:35, nothing on the map 3:36 to 3:43; "stale" 44 minutes | 3 failed polls (3:00, 3:02, 3:06); the right counts from 3:14; never nothing; "stale" 14 minutes |
+| 1b. One answer doubled at 2:40 | 6 failed polls; nothing on the map 23 minutes; "stale" 59 minutes | 3 failed polls; the right counts from 2:59; never nothing; "stale" 14 minutes |
+| 1c. One counter revised down by one person each hour | 42 failed polls; nothing on the map 48 minutes; "stale" 236 of 331 minutes | 26 failed polls; never nothing; "stale" 74 of 331 minutes |
+| 1d. Every hour revised down 3%, half an hour after it is first shown | 4 failed polls; "stale" 29 minutes | 3 failed polls; "stale" 14 minutes |
+| 1e, 1f. The count lines' newest hour loses three lines' rows for good (1f: and no newer hour comes) | 5 and 8 failed polls; "stale" 44 and 89 minutes | 3 failed polls each; "stale" 14 minutes; the three lines shown on their usual from 3:59 |
+| 1g. A Casey channel's row turns from Active to Offline | 2 failed polls, then the hour moved on | the same |
+
+In service each lesser run costs about fourteen minutes of "stale" in the Sources panel: the fourth poll, 2, 6 and 14
+minutes after the first, is the first at ten minutes or more.
+
+**The cost.** A portal that answers short for ten minutes or more is now believed. In round 4 each of these failed its
+polls until the sums came back or the hour moved on, and showed nothing wrong:
+
+| The review's case (`odd-rows`, `rounds` B) | Round 4 | Now |
+|---|---|---|
+| G2c. Every pedestrian sum at 30% for half an hour from 4 pm | 6 failed polls | 2 failed polls, then the low sums shown as counts in 4 polls, 4:12 to 4:27 (Melbourne Central 563 for the hour from 2 pm; it counted 1,877) |
+| G2c. The same at 8% | 6 failed polls | 2 failed polls, then the feed shown impaired in 4 polls, 4:12 to 4:27; counted again at 4:32 |
+| G2b. The count lines' 2 pm hour seen whole, then all but 8% of its rows gone for good | 2 failed polls | 1 failed poll; at 5:07 every line still coming in, then from 5:22 to 7:22 the feed impaired from 2 pm, as G2 (the hour rewritten to 8%) always was |
+
+**Tested.** The two tests through the runtime pass. The portal tests of round 4's finding 1 now say the bounded rule: a cut
+of nine minutes fails its polls and keeps the list; a cut of half an hour is taken at the poll ten minutes in, and the
+hour is judged afresh when the rows come back (the count lines and Casey at their second poll, fifteen minutes in). Five tests fail
+on the code before.
+
+### 2. A lines-alive answer cut short stepped sound lines down (`b298ebf`)
+
+**Changed.** The lines-alive answer is checked against the lines the store knows. One that leaves out a line whose row the
+store holds from the days asked over is the API answering short. That is a failed poll, as an empty answer is (round 4's
+finding 3, which is now the case of every line left out), until it has gone on for ten minutes. The poll says so: "count
+lines: the lines alive left out 50 lines with a row in the days asked over".
+
+**Tried and turned back.** I tried merging the store's lines into the answer, so that no poll fails. On a cold start the
+store has not seen the hours between the archive's newest and the first hour judged. In the simulated world three lines
+whose rows fell in that gap stepped down when the answer was empty.
+
+**Tested.** Round 4's two tests of an empty lines-alive answer now cut the answer to its first ten lines as well. That poll
+fails, the list is as it was, the feed is shown counted, no line steps down, and no line is shown as counted on an hour
+whose whole look fails. On the code before, the ten-line cut steps ten lines down.
+
+**Caught on the way.** My own cold measure (`quality_cold.ts`) cut the lines-alive answer from the archive wrongly: it
+left out every line with a row in the newest hour, where the API's `datetime <` the newest hour answers each such line
+with its hour before. The check failed that poll, as it should; the tool now answers as the API does (`83a5a1a`). Would
+the real archive ever hold a line the real answer leaves out, failing every poll? The archive's copy and the day's log
+name the same 200 lines over the eight days before 8 am on 8 December, none missing either way.
+
+The reviewer's `r4/alive-part.mts`, the real archive of 10 November with the answer cut at 5:22 am: one failed poll and no
+line down, cut to 10, 100 or 180 lines (before: 852, 796 and 328 line-polls down). `alive-empty` A: no line down. B: that
+poll fails, and no line is shown as a count on the fallen hour. `alive-empty2`: 72 line-polls down, as with no empty answer.
+All three are as in round 4.
+
+### 3. When empty answers began outlived a stop of the server (`208609c`)
+
+**Changed.** The two marks of a run of failed polls, when empty answers began (`empty`) and when lesser looks began
+(`lesser`), are kept in memory only. `keep` stores the standings without them, and `sound` no longer reads them. A run begun
+before a stop is not the new process's, and its ten minutes start again.
+
+**What a visitor sees.** The review's R5 (`r4/lines-rows.mts`) has one empty answer at 2 pm, the server down until 5 pm,
+then one more empty answer. Before, the feed was "missing since 1:18 pm" at once. Now the two polls at 5:00 and 5:02 fail
+and counts are shown from 5:06. The list kept from before the stop has expired, so the map is empty from 5:00 to 5:05.
+
+In the review's `ten-minutes` N2 and T4, a restart (its store kept) just after the first empty answer, the polls that
+fail and the minute the usual is shown are as in round 4; only the words "again, 2 minutes after the first time" now
+count from the restart.
+
+**Tested.** `tests/quality-service.test.ts` drives the same case through the runtime: the feed is never shown gone quiet.
+The three tests of a 45-minute drain with a restart at its second poll (round 4's finding 2) count their ten minutes from
+the restart. All four fail on the code before.
+
+### 4. Words (`cd6c140`)
+
+| The review found | Now |
+|---|---|
+| "pedestrian counts: the hour from 2026-11-16T02:00:00.000Z holds 75638 people, fewer than when it was last read" | "pedestrian counts: the hour from 1 pm holds 75,638 people, fewer than when it was last read". The hour is said as every other sentence says it (`when`). The count lines' and Casey's messages follow the same form. |
+| "… again, 1 minutes after the first time" | "… again, 1 minute after the first time" |
+| The count lines' caveat names shared/movement/melbourne/counts.json | "The counts table ends on 17 November." |
+| The pedestrian caveat: a failed poll means "the map keeps what it had" | "… the map keeps what it had for forty minutes." It also says that an hour holding fewer people for ten minutes is the City revising it, and is judged again. |
+
+**Tested.** `tests/quality-service.test.ts` reads the failed poll's words through the runtime's health, calls `emptyAnswer`
+seventy seconds apart, and reads the three caveats. It is red on the code before. The reviewer's `strings` gives exactly
+what it gave in round 4, and `r4/words2` runs clean.
+
+### The day's log (`5137c02`, `6dca038`, `6c2494b`)
+
+`tools/movement/quality_log.ts` asks the three portals what the adapters ask, at their pace: the pedestrian table every
+five minutes, the count lines and Casey every fifteen. It uses no key, sends the runtime's generic user agent and does not
+retry. Each poll is one line of JSON in `.geo/quality-log/log.jsonl`. It records:
+
+- **Pedestrian table.** Each counter's newest and oldest minute and its rows. For the hour shown, the hour before it and
+  the newest hour: each counter's sum both ways and each way, its rows, and its first and last minute.
+- **Count lines.** The newest hour the API names, its rows and the hour before's by line, and the lines alive.
+- **Casey.** Every row of the two days asked for.
+- **Every request.** Answered, answered empty or failed, with its status and time.
+
+It started at 9:15 am on 8 December and runs to 9:15 am on 9 December, so it covers the night's emptying. It is held awake
+by `caffeinate` while it runs. `tools/movement/quality_log_summary.ts` answers the review's questions from it; the summary
+follows once the log is whole.
+
+### The reviewer's scripts at the head
+
+Every script of the review's round 4, run against this worktree and set beside the reviewer's own logs:
+
+- **The same as round 4:** `dups`, `late-step`, `ped-away`, `ped-short4`, `empty-37`, `empty-once`, `alive-empty2`,
+  `late-dead`, `dead`, `clocks`, `ped-partial`, `real-october`, `fall-real`, `strings`, `words2`. `alive-empty` B now names
+  the answer that was empty ("the lines alive answered empty").
+- **Changed as the mends mean:** `failed-polls` and `odd-rows` G1c (finding 1, above); `alive-part` (finding 2);
+  `lines-rows` R5 (finding 3); the costs of finding 1 in `odd-rows` G2b and G2c and `rounds` B (above). In
+  `impaired-parts` P2, where a tenth of the counters run 70 minutes behind and the simulated table drops their rows from
+  an hour already read, 10 polls fail (was 22): two at each such hour, then the third is taken. The feed is impaired from
+  3:37 pm, as before.
+- **`ten-minutes`:** the same polls fail and the same minutes are shown; after a restart the words count again from it.
+- **`restart`:** a process restarted on its store at every poll now differs from one running throughout in three
+  pedestrian cases, 13, 6 and 8 polls of 239 (round 4: none). That is finding 3: a new process starts its ten minutes again,
+  so one restarted every five minutes never reaches them, and goes on failing its polls where the one running throughout
+  takes the lesser look or shows the usual. The count lines and Casey do not differ. A real server is not restarted every
+  five minutes.
+- **`states`:** this round changes nothing in `shared/`. Its numbers differ from the reviewer's log, which was written at
+  6:36 am, before round 4's last three commits to `shared/movement/quality.ts`.
+- **`fail-memory`, node 22.23.1 at 640 MB, run alone**, 3,000 failing polls each: heap after collection within 0.6 MB of
+  where it began, peak 36 MB, the store's standings 72 KB at most, as in round 4. A pedestrian hour holding fewer people
+  takes 1.9 ms a poll (round 4: 0.85), because each such failed poll now keeps when lesser looks began, writing the
+  standings (36 KB) once more.
+
+### Measured under production's limits
+
+`tools/movement/quality_cold.ts` was run three times per scenario on node 22.23.1 at `83a5a1a`, with
+`NODE_OPTIONS='--max-old-space-size=640 --expose-gc'`. V8 reports a limit of 721 MB.
+
+| Scenario | Heap added at peak | Longest block | Time | Kept |
+|---|---|---|---|---|
+| Cold in December | 16 to 17 MB | 26 to 28 ms | 1.2 to 1.3 s | 80 KB |
+| Cold in October | 16 to 20 MB | 28 to 33 ms | 2.1 to 2.2 s | 97 KB |
+| Daily read of places | 8 to 9 MB | 5 to 6 ms | 0.4 s | 27 KB |
+
+These are within a megabyte and three milliseconds of round 4. `quality_replay.ts` gives what it gave then: the same
+steps of the feed, and before the fall 1,646 silent, 3 stuck and 88 nobody step-downs by line, with 1,716 step-ups.
+
+### Where I differ, or answer
+
+- **Finding 2 is a check, not a merge.** The reasons are above. A line the store has not seen in the days asked over (the
+  cold start's gap) is still taken on the answer's word, but an answer that leaves it out almost always leaves out lines
+  the store has seen as well, and so fails.
+- **Finding 3 empties the map after a long stop.** A server stopped longer than its lists last comes back to an empty map
+  until its first sound poll. Before, a second empty answer showed every counter's usual at once, under a since that was
+  wrong.
+- **An outage of errors empties the map too.** The review's case 2, the portal answering HTTP 503 for five hours, leaves
+  nothing on the pedestrian map from forty minutes in until the portal answers (278 minutes), and nothing on the count
+  lines' or Casey's from 2:46 pm. That is the runtime's expiry, as before this round, and nothing here changes it.
+- **Not this round, as asked:** whole hours only, the quarter-hour, and Casey's window, which wait for the log and for
+  Viveka.
