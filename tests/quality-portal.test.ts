@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { HERE } from '../server/src/core/adapter.ts';
 import { feedHour, lineHours, type LinePlace } from '../server/src/adapters/roads/melbourne-counts.ts';
-import { countsTable, sound, tableUsual, type Kept } from '../server/src/adapters/roads/_quality.ts';
+import { COMING, countsTable, sound, tableUsual, type Kept } from '../server/src/adapters/roads/_quality.ts';
 import { judgeFeed, RULE, type Standing, type Verdict } from '../shared/movement/quality.ts';
 import type { Entity } from '../shared/model.ts';
 import { caseyWorld, DAY, H, linesWorld, MIN, pedWorld, type Moves } from './portals.ts';
@@ -17,7 +17,8 @@ import { caseyWorld, DAY, H, linesWorld, MIN, pedWorld, type Moves } from './por
  * 4. a feed that was only late steps up by its first whole sound hour;
  * 5. whatever any step stores, `sound()` reads;
  * 6. what a portal does in passing (a first look in part, an empty answer, an outage whose hours are filled in after, a
- *    server restarted on its store) steps no counter down: every counter here counts its usual, give or take 15%.
+ *    server restarted on its store, counters behind the rest) steps no counter down: every counter here counts its usual,
+ *    give or take 15%.
  */
 const MEL = HERE.has('melbourne');
 const fx = (f: string) => JSON.parse(readFileSync(new URL(`./fixtures/melbourne/${f}`, import.meta.url), 'utf8'));
@@ -141,7 +142,10 @@ const MOVES: [string, Moves][] = [
   ['every 37th request answered empty', { empty: (n: number) => n % 37 === 5 }],
 ];
 /** The pedestrian table loads each counter's minutes in order, some counters behind the rest: past the hour judged. */
-const PED_MOVES: [string, Moves][] = [['with a tenth of its counters 70 minutes behind the rest', { part: 0.9, partLag: 70 * MIN }]];
+const PED_MOVES: [string, Moves][] = [
+  ['with a tenth of its counters 70 minutes behind the rest', { part: 0.9, partLag: 70 * MIN }],
+  ['with nine tenths of its counters 70 minutes behind the rest', { part: 0.1, partLag: 70 * MIN }],
+];
 
 describe.runIf(MEL)('the count adapters through what a portal can do', () => {
   if (!MEL) return;   // a skipped suite's body still runs; Melbourne's counters are off Sydney's map
@@ -208,6 +212,20 @@ describe.runIf(MEL)('the count adapters through what a portal can do', () => {
         const X = p.feed?.at; if (X == null) return;
         if (p.list.some((e) => e.basis === 'observed')) expect(pedWhole(pw, X).says === 'fails', `pedestrian counters shown as counted at ${iso(p.at)} for ${iso(X)}, whose whole look fails`).toBe(false);
       });
+    }, 120_000);
+  }
+
+  for (const [label, moves] of PED_MOVES) {
+    it(`pedestrian counters, the portal ${label}, the feed falling: never shown as counted on an hour whose whole look fails; an hour still coming in says so`, async () => {
+      const m: Moves = { ...moves, health: (h) => (h >= T + 10 * H ? 0.05 : 1) }, pw = pedWorld(m), coming: string[] = [];
+      await drive('ped', pw, schedule(from, T + DAY, EVERY.ped, m), [], (p) => {
+        readsBack(p);
+        const X = p.feed?.at; if (X == null) return;
+        if (p.list.some((e) => e.basis === 'observed')) expect(pedWhole(pw, X).says === 'fails', `pedestrian counters shown as counted at ${iso(p.at)} for ${iso(X)}, whose whole look fails`).toBe(false);
+        if (p.list.some((e) => String(e.props.status).endsWith(COMING))) coming.push(iso(p.at));
+      });
+      // most counters an hour behind: the first looks at a sound hour hold too little to show, and say why
+      if (moves.part! < 0.5) expect(coming.length).toBeGreaterThan(0);
     }, 120_000);
   }
 });

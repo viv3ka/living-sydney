@@ -137,7 +137,7 @@ export interface PedWorld { ids: string[]; json: (now: number) => (url: string) 
 
 /**
  * The City's pedestrian counters (com-pedestrian-silent-56.json's 99, at their places), counting by the minute: each hour's
- * count spread evenly over its first minutes. The per-minute table holds sixteen hours, its newest minute 36 minutes behind;
+ * count spread over minutes of the hour chosen by lot. The per-minute table holds sixteen hours, its newest minute 36 minutes behind;
  * while the portal is away its newest minute stands still, and the minutes it should have loaded then come at the end, or
  * never. `drain`, spans in which the table answers every request with an empty list.
  */
@@ -151,8 +151,15 @@ export function pedWorld(moves: Moves & { drain?: { from: number; to: number }[]
     c = new Map(ids.map((id) => [id, counted(tableUsual(table.get(`com-pedestrian-hourly:${id}`), h), id, h, moves)]));
     cache.set(h, c); return c;
   };
-  /** the minutes of an hour holding counter `id`'s count `n`: the first n, one person each, then the count over the hour */
-  const minutes = (n: number) => Math.min(n, 60);
+  /** the minutes of hour `h` holding counter `id`'s count `n`, as offsets from the hour, in order: n minutes of the hour's
+   *  sixty, chosen by lot, one person each, or every minute, the count shared among them; a minute with nobody is no row */
+  const spread = new Map<string, number[]>();
+  const minutes = (id: string, h: number, n: number) => {
+    const key = `${id}:${h}`; let m = spread.get(key); if (m) return m;
+    const k = Math.min(n, 60);
+    m = Array.from({ length: 60 }, (_, j) => j).sort((a, b) => rand(hash(id), h / H, a, 11) - rand(hash(id), h / H, b, 11)).slice(0, k).sort((a, b) => a - b);
+    spread.set(key, m); return m;
+  };
   const front = (now: number) => {
     const t = Math.floor((now - lag) / MIN) * MIN;
     for (const a of moves.away ?? []) if (now >= a.from && now < a.to) return Math.floor((a.from - lag) / MIN) * MIN;
@@ -181,8 +188,8 @@ export function pedWorld(moves: Moves & { drain?: { from: number; to: number }[]
     if (u.includes('max(sensing_datetime)')) {
       return ids.flatMap((id) => {
         for (let h = Math.floor((f - MIN) / H) * H; h >= f - 17 * H; h -= H) {
-          const n = minutes(hour(h).get(id)!);
-          for (let m = h + (n - 1) * MIN; m >= h; m -= MIN) if (shows(id, m, now)) return [{ location_id: id, last: iso(m) }];
+          const ms = minutes(id, h, hour(h).get(id)!);
+          for (let i = ms.length - 1; i >= 0; i--) { const m = h + ms[i] * MIN; if (shows(id, m, now)) return [{ location_id: id, last: iso(m) }]; }
         }
         return [];
       });
@@ -191,8 +198,8 @@ export function pedWorld(moves: Moves & { drain?: { from: number; to: number }[]
     return ids.flatMap((id) => {
       let total = 0;
       for (let h = Math.floor(a / H) * H; h < b; h += H) {
-        const c = hour(h).get(id)!, k = minutes(c);
-        for (let j = 0; j < k; j++) { const t = h + j * MIN; if (t >= a && t < b && shows(id, t, now)) total += c / k; }
+        const c = hour(h).get(id)!, ms = minutes(id, h, c);
+        for (const j of ms) { const t = h + j * MIN; if (t >= a && t < b && shows(id, t, now)) total += c / ms.length; }
       }
       const n = Math.round(total);
       return n > 0 ? [{ location_id: id, total_of_directions: n, direction_1: 0, direction_2: 0 }] : [];
@@ -200,8 +207,8 @@ export function pedWorld(moves: Moves & { drain?: { from: number; to: number }[]
   };
   const whole = (h: number, now: number) => !draining(now) && front(now) >= h + H + (moves.part != null ? (moves.partLag ?? 15 * MIN) : 0);
   const final = (h: number) => new Map(ids.map((id) => {
-    const c = hour(h).get(id)!, k = minutes(c); let t = 0;
-    for (let j = 0; j < k; j++) if (!lost(h + j * MIN)) t += c / k;
+    const c = hour(h).get(id)!, ms = minutes(id, h, c); let t = 0;
+    for (const j of ms) if (!lost(h + j * MIN)) t += c / ms.length;
     return [id, Math.round(t)] as [string, number];
   }));
   return { ids, json, asked: req.asked, hour, newest: front, whole, final };
