@@ -9,8 +9,10 @@ pushed, merged or deployed.
 | c3f2ce3 | this hand-over |
 | 1ff0fca to f1fc65b | the review of 8 December, a finding to a commit (the last section) |
 | 9ea414a | every sentence the reading says, on one page for Viveka (`docs/active-travel/sentences.html`) |
+| d9dbd2c to be37882 | the review of b459dba, a finding to a commit (the last section), and this hand-over brought up to it |
 
-Every 15 s the server now sets the env reading `movement` in both cities, to the contract (`MovementReading` in
+Where the baked city's `meta.json` names its typical week (M's `movement.json`, which neither pinned city names yet), the
+server sets the env reading `movement` every 15 s (`PERIOD`); elsewhere the present hour lies dormant. The reading is to the contract (`MovementReading` in
 `shared/movement/shapes.ts`, checked by `validateReading` before it is sent; a reading that breaks the contract is not sent and
 the log says why). It reads the store and the tables and nothing else. It adds no adapter and no request to any provider, so
 `SYDNEY_SOURCES` is unchanged.
@@ -84,8 +86,8 @@ All of it is in `server/src/movement/`, pure where it can be.
     (by place within 400 m, or by name).
   - Starting within 45 minutes, it releases the capacity, shared among the stations that serve the ground, about 22
     minutes before the start.
-  - Its `why` names the fixture and says once that the crowd is simulated from the ground's capacity: "going to
-    Collingwood v Carlton at the MCG, 7:30 pm, simulated from its capacity". A ground with no capacity releases nothing.
+  - Its `why` names the fixture and what the crowd is simulated from: "going to Collingwood v Carlton at the MCG, 7:30 pm,
+    from the ground's capacity" (the panel's foot says "Simulated"; 976e176). A ground with no capacity releases nothing.
     `groundPulses` returns each pulse with its fixture, which the feed's sentence groups by.
 - **`fullness.ts`: a line's usual fullness.**
   - It is a running mean of the categories, by line, kind of day and hour, as the rules keep their baselines: a step of
@@ -112,8 +114,9 @@ All of it is in `server/src/movement/`, pure where it can be.
   - The grid covers the evidence within 10 km of its densest place. How many counters it leaves out is said in `why`.
 - **`hour.ts`: `PresentHour`**, which ties these together, sets the env reading, and puts the sentences (below) in the store
   as observations. `loadTables()` reads the tables; a city without `stations.json` gets no reading.
-- **`main.ts`, three lines of mine**: line 20 `import { presentHour } from './movement/hour.ts';`, line 47
-  `const present = presentHour(store, db);` and line 57, the 15 s timer. Nothing in `server/src/core/` changed.
+- **`main.ts`, three lines of mine**: line 20 `import { PERIOD, presentHour } from './movement/hour.ts';`, line 43
+  `const present = presentHour(store, db);` and line 53, the timer every `PERIOD` (15 s), set only where there is a present
+  hour. In `server/src/core/`, `db.ts` gained `historyOf` (ebb94e3, the history section below); nothing else there changed.
 - **Tools** (`tools/movement/`), none of which asks a provider:
   - `_recorded.ts`: reads either kind of recording: history (`[{t, rows}]`, no props) or snapshots (`{"t", "up"}` a line,
     the vehicles whole with their props).
@@ -332,7 +335,7 @@ its type (S's `LineFullness` now types it) and its comment:
   added together.
 - One change came of it: the feed's sentence on a line fuller than usual now gathers a bus route's ids under the route
   a visitor knows ("Route 333"), so two ids of one route number make one sentence, not two alike. Its id is now
-  `movement:full:Route-333`.
+  `movement:full:Route-333` and, since bee34bb, the block of 20 minutes it is of (`movement:full:Route-333:2026-12-08T08:20`).
 
 **What S's hand-over says that bears on it** (docs/active-travel/handoff-stations.md, "Each cell of the usual fullness
 carries its arrivals"):
@@ -498,7 +501,8 @@ give, and I did not run it against the old code. `npm run typecheck` is clean; `
    recording), Melbourne about 40 MB (4.6 KB a row, its counters' field). Before, it was 1.5 to 2.6 GB. `hour_cost.ts`
    gives 21.8 KB a row and 184 MB over 30 days for Sydney's 8 am hour with occupancy. Under node 22 with a 640 MB heap the
    ticks after the first took 10.9 ms at the median, 19.7 ms at the 95th percentile and 35 ms at most; the heap peaked at
-   149 MB, and the reading kept about 20 MB.
+   149 MB, and the reading kept about 20 MB. *Measured again in the third round (below): the month is the field's, and
+   depends on the occupancy made up; 167 MB and 19 MB, the review's figures, are right for its inputs.*
 4. **Public holidays in Melbourne** (6a941c2). The counts table's usual is a working day's, while the reading and the page
    take a holiday as a Sunday. On a holiday the counters now stay out of the field and the sentence, and the `why` says so
    ("{N} counters left out on a public holiday, their usual a working day's"). Every sentence names the kind of day its usual
@@ -534,7 +538,8 @@ give, and I did not run it against the old code. `npm run typecheck` is clean; `
 10. **Words** (f1fc65b), to Viveka's rules. The weather is said once, as what the map draws ("The map draws fewer people
     walking. Rain, 3 mm an hour: …", inferred); the counters say what they counted and nothing of the weather, so the
     sentence that set the two side by side is gone; "(a correlation)", "shown as a usual weekday" and "Fewer people walking
-    than usual" are gone; darkness reads "light, where this hour is dark on 16% of days" (Sydney, 5 pm on 7 December). The test's list of words never said
+    than usual" are gone; darkness reads "light, where this hour is dark on 16% of days" (Sydney, 5 pm on 7 December; *since
+    b6b8867, "lighter than usual at this time of day", and never in the sentence*). The test's list of words never said
     grows to match.
 11. **For Viveka** (9ea414a): `docs/active-travel/sentences.html`, every sentence the reading says, Melbourne and Sydney
     apart, each with its label and an example from 7 December. The real ones are the pulses' words from the recordings of 8
@@ -546,3 +551,96 @@ give, and I did not run it against the old code. `npm run typecheck` is clean; `
 Still to do, when told: the replays on the 7:45 snapshots (which keep occupancy, and so can give the fuller sentence a real
 example), with the stop names no station carries; and `field_day.ts` on Grand Final Friday, Cup day and the Tuesday once
 Q's mended judgement merges.
+
+## 8 December 2026: the review of b459dba
+
+A third review found b459dba safe to merge and to lie dormant, and not fit to wake, with eight findings. Each is mended in a
+commit of its own with tests in `tests/hour-round3.test.ts`, and I ran each finding's tests against the commit before it
+and saw them fail (finding 8's test of the kept cells, against the code with the check taken out). `npm run typecheck` is
+clean; `npm test` passes 485 with 107 skipped, and `CITY=melbourne npm test` 557 with 67 skipped.
+
+1. **A new train id at rest is a train arriving** (d9dbd2c). The restart mend held back every vehicle first seen at rest;
+   Sydney Trains gives a train a new id at Central and at a line's end, mostly as it comes in. Now only what is at rest on a
+   feed's first look (a start, a restart, a feed back after a long silence) is held back. A new id at rest later is counted,
+   unless another id's arrival there was counted in the 15 minutes before and that id ended as the new one began (last seen
+   from two minutes before to a minute after): one train under two ids, counted once. Over the recorded hours of 7
+   December, Central 159 of 178 at 8 am (0.89) and 156 of 177 at 5 pm (0.88), against 176 and 172 before the restart mend,
+   which counted 14 trains twice; Bondi Junction 14 and 18, Cronulla 5 and 4; the five interchange stations together 0.79
+   to 0.92, buses 0.70 to 0.72; Melbourne within 1.5%. `tests/hour.test.ts` holds Central within 0.85 to 1.0 on both hours
+   and the two ends above none, on two new fixtures of the trains near them; the burst test is kept.
+2. **The counted hour's day** (0939513). A counter's entity is timed at the end of the hour it counted; its day and
+   holiday are now that hour's, not now's, and the sentence names the hour ("from 11 pm to midnight").
+3. **The counters' sentence against that hour of the week** (3ac38eb), as the orchestrating session decided. The usual is
+   the mean of that hour on that day of the week, and the sentence is said only 15% or more from it and beyond twice that
+   hour of the week's spread. `Tables.week` (`tables.ts` `CountsWeek`: `mean(id, mode, weekday, hour)` and
+   `spread(feed, mode, weekday, hour)`) is what it reads; it is null until C's counts table carries the two fields, and
+   while it is null nothing is said. Filling it is left until C's hand-over names the fields.
+4. **The weather's sentence is the weather's** (b6b8867). Light is part of the hour's usual: the share of the hour around
+   now that is dark, today from its civil dawn and dusk and across the year as the mean of every day's, both taken the same
+   way. "Light, where this hour is dark on 100% of days" came from the year's share taken at the clock hour's middle (7:30,
+   light on every day) and today's at the instant (7:00, dark on 25 March). The largest change in five minutes from light
+   alone, over both solstices and both clock changes in both cities, is now ×1.048 (it was ×1.61 at every dawn and dusk).
+   The sentence is said only on a weather reading no older than 100 minutes, sourced to it, from the weather's clauses
+   alone, and "fewer" only of the purposes the map draws fewer for. The `why` says "darker|lighter than usual at this time
+   of day".
+5. **What cannot be read costs itself** (aef61d0). Each vehicle, arrival, event and counter is read on its own; the tables
+   are checked for values against bounds stated in `tables.ts` (`BOUNDS`), each well beyond today's; what fails is left out
+   or gone without, said once naming the file. The reading carries `until`, two periods on; where none can be made, the
+   last is withdrawn at its end, so the page draws its usual. **R is to ignore a reading past its `until`.**
+6. **Each hour's sentence its own** (bee34bb). The counters' sentence's id carries the hour it counted
+   (`movement:counters:walk:2026-12-07T23:00`), a ground's the start of its fixture, a line's fuller sentence its block of 20
+   minutes: each is timed when first said, leaves the feed 90 s after it stops being said, and has its own row in history.
+7. **A ground's sentence while its crowd is sent** (976e176). It counted the pulses held, not those sent. It now counts the
+   pulses the reading carries (the stations the map draws, the newest at each), and is said from 45 minutes before the
+   start to 19, as they are; the sheet says so. The crowd's words end "from the ground's capacity".
+8. **Lesser** (ae0402f, be37882, and this hand-over).
+   - `stations.json` missing is said once. `movement.json` must be there, read and pass `validateMovement` to wake the
+     reading; a named file that is missing is said to be missing, by name. `holidays.json` with no `years` covers the years
+     its dates fall in.
+   - A line's fuller sentence is not said on a public holiday (it said "on a Sunday" on Christmas Day).
+   - **Whether tallying every category from standing room up was meant:** for a table that gives people for the fuller
+     categories, and today's gives none; where one did, the feed's code was printed ("crushed_standing_room_only"). It now
+     counts standing room only, the category it has words for.
+   - The history's kept cells (`fullness.ts`) are tested one malformed field at a time.
+   - This hand-over said the reading runs in both cities and that nothing in `server/src/core/` changed; both are corrected
+     above.
+   - The sheet (`docs/active-travel/sentences.html`) has the new words: the hour counted named, "for that hour on a
+     Monday" (made on a made-up week, since the table has no Monday), the feed stepped down without "since", "under 1%"
+     (route 199), "services", the light's words in `why`, the ground's minutes. Its questions: three kept, the Monday night
+     one dropped (finding 3 answers it), and two added: whether "Inferred" is the right mark for the weather's and the
+     ground's sentences, which say what the map draws, and whether the feed should have a mark "Simulated" for them.
+
+**Under production's limits, again** (node 22.23.1, `--max-old-space-size=640`, the review's own `cost.mts` on the 8 am
+recordings: Sydney with made-up fullness, Melbourne with the counters of the hour from 11 pm; a baked city of M's
+`movement.json` and N's `stations.json`, 364 and 1,327 stations drawn; four runs of each):
+
+| | Sydney now | Sydney b459dba | Melbourne now | Melbourne b459dba |
+|---|---|---|---|---|
+| `loadTables` | 24 to 27 ms | 18 to 20 ms | 26 to 28 ms | 20 to 21 ms |
+| The first reading | 64 to 67 ms | 156 to 165 ms | 59 to 66 ms | 154 to 176 ms |
+| A reading, median | 8.5 to 9.1 ms | 7.8 to 8.3 ms | 6.3 to 7.0 ms | 6.1 to 7.2 ms |
+| A reading, longest after the first | 12.5 to 15.2 ms | 12.5 to 13.3 ms | 17.7 to 20.8 ms | 15.9 to 19.2 ms |
+| Peak RSS, whole process | 251 to 258 MB | 236 to 251 MB | 228 to 236 MB | 218 to 230 MB |
+
+What the checks added: 6 to 7 ms to `loadTables`, and about 4 MB of RSS there that is not kept (the heap after a full
+collection is 12 to 13 MB either way); about 12 MB of peak RSS over the hour in Sydney and 7 MB in Melbourne, between the
+middles of the runs, against a spread of 24 MB between runs of the same code (b459dba's Melbourne, 215 to 239 MB, over six
+runs). The review measured 231 to 255 MB at b459dba. Reading one entity at a time had cost 2 to 3 ms a reading at
+the median (Melbourne 9.3 to 10.4 ms), mostly the city's clock read for each counter's hour three times a reading; be37882
+takes it back. The first reading is 100 ms shorter (`darkYear`).
+
+**History, a month.** The review's 167 MB (Sydney) and 19 MB (Melbourne) are right for its inputs, and so were mine for
+mine: the row is the field, and the field is what the made-up input makes it. On the current code, 12 rows an hour: Sydney
+167 to 175 MB with the review's occupancy (a tenth standing room only), 184 to 190 MB with `hour_cost.ts`'s (a quarter);
+with none, 2 to 4 MB. Melbourne 19 to 20 MB with the counters of the hour from 11 pm; my 40 MB was the counters of 9 am on
+25 September, more of them counted. No recording keeps a real feed's occupancy, so the real month waits on the 7:45
+snapshots.
+
+**Seen, not mended: a ground's crowd is drawn for about three minutes.** The page starts a pulse's people 40 s after its
+time and takes them away when the reading drops it (`web/src/engine/people.ts`), and the reading keeps a pulse four minutes
+after its time (`KEEP`), so a ground's crowd, timed 22 minutes before the start, is drawn from 22 to 18½ minutes before:
+Accor Stadium's 83,500 leave Olympic Park in three minutes and a third. A ground's pulse could be kept as long as its
+crowd takes to leave; that is R's and mine together, and not done.
+
+Still to do, when told: the replays on the 7:45 snapshots (unmatched stop names, a real fuller example, and the real
+month's history), and `field_day.ts` on Grand Final Friday, Cup day and the Tuesday once Q's mended judgement merges.

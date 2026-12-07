@@ -8,7 +8,9 @@
  *  The histories are the orchestrating session's recordings of each city's server on Monday 7 December 2026 (in
  *  `.geo/recorded/` of the plan's worktree). They keep vehicles' places and nothing else: no occupancy, no counter, no weather,
  *  no event. The third file is the store's counters and weather at 12:42 am on 8 December (tests/fixtures/hour/README.md).
- *  Prints JSON. Nothing here asks any provider. */
+ *  The counters' sentence is said only where the counts table carries each counter's mean by day of the week and each feed's
+ *  spread by hour of the week, which it does not yet: its example is made on the week tests/_week.ts makes up (each weekday's
+ *  mean the table's for its kind of day, every spread 5%). Prints JSON. Nothing here asks any provider. */
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { CITY } from '../../shared/city.ts';
@@ -17,6 +19,8 @@ import { Store } from '../../server/src/core/store.ts';
 import { at } from '../../server/src/movement/day.ts';
 import { PresentHour, readTables } from '../../server/src/movement/hour.ts';
 import { loadRecorded } from './_recorded.ts';
+import { madeUpWeek } from '../../tests/_week.ts';
+import type { Tables } from '../../server/src/movement/tables.ts';
 
 const [am, pm, snapshot] = process.argv.slice(2), TZ = CITY.timeZone, tables = readTables()!;
 type Said = { at: string; certainty: string; text: string };
@@ -45,8 +49,8 @@ function replay(file: string, edit = (es: Entity[]) => es) {
 }
 
 /** One tick on a store holding only `entities`, `env` and `events`. */
-function once(now: number, entities: Entity[] = [], env: { key: string; value: unknown; t: number }[] = [], events: CityEvent[] = []) {
-  const store = new Store(), hour = new PresentHour(store, null, tables);
+function once(now: number, entities: Entity[] = [], env: { key: string; value: unknown; t: number }[] = [], events: CityEvent[] = [], t: Tables = tables) {
+  const store = new Store(), hour = new PresentHour(store, null, t);
   for (const source of new Set(entities.map((e) => e.source))) store.setEntities(source, 'all', entities.filter((e) => e.source === source));
   for (const e of env) store.setEnv({ ...e, source: 'weather-now', basis: 'observed' });
   if (events.length) store.setEvents('fixtures', 'all', events);
@@ -65,6 +69,13 @@ const lines = tables.stations.fullness?.lines ?? [];
 if (lines.length) {
   const route = lines.find((l) => l.line === '2509_333')!.line, label = `Route ${route.split('_')[1]}`;
   out.fuller = { route, ...replay(am, (es) => es.map((e) => (e.kind === 'bus' && e.label === label ? { ...e, props: { ...e.props, route, occupancy: 'STANDING_ROOM_ONLY' } } : e))) };
+  // and a line whose model has under 1% standing at 8 am on a weekday: of those with 40 arrivals or more behind the hour, the
+  // one with the most buses in the recording's first 20 minutes
+  const i = tables.stations.fullness!.categories.indexOf('STANDING_ROOM_ONLY'), rec = loadRecorded(am), buses = new Map<string, Set<string>>();
+  for (const f of rec.frames) if (f.t <= rec.frames[0].t + 20 * 60e3) for (const e of f.entities) if (e.kind === 'bus') (buses.get(e.label) ?? buses.set(e.label, new Set()).get(e.label)!).add(e.id);
+  const low = lines.filter((l) => l.mode === 'bus' && (l.weekday?.[8]?.[i] ?? 1) < 0.005 && (l.arrivals?.weekday?.[8] ?? 0) >= 40).sort((a, b) => (buses.get(`Route ${b.line.split('_')[1]}`)?.size ?? 0) - (buses.get(`Route ${a.line.split('_')[1]}`)?.size ?? 0))[0];
+  const lowLabel = `Route ${low.line.split('_')[1]}`;
+  out.underOne = { route: low.line, ...replay(am, (es) => es.map((e) => (e.kind === 'bus' && e.label === lowLabel ? { ...e, props: { ...e.props, route: low.line, occupancy: 'STANDING_ROOM_ONLY' } } : e))) };
 }
 
 // 3. weather that no record of 7 December gives: rain at 3 mm an hour at 8:30 am
@@ -81,5 +92,9 @@ out.ground = { ground, ...once(start - 30 * 60e3, [], [], [{ id: 'sample', kind:
 if (snapshot) {
   const s = JSON.parse(gunzipSync(readFileSync(snapshot)).toString()) as { now: number; up: Entity[]; env: { key: string; value: unknown; t: number }[] };
   out.night = { now: clock(s.now), weather: s.env[0].value, ...once(s.now, s.up, s.env) };
+  // the same on the made-up week, and with the stepped-down feed's since unknown
+  out.nightWeek = once(s.now, s.up, s.env, [], { ...tables, week: madeUpWeek(0.05) });
+  const unknown = s.up.map((e) => { const q = e.props?.quality as { feed?: { state: string; since?: number } } | undefined; return q?.feed && q.feed.state !== 'counted' ? { ...e, props: { ...e.props, quality: { ...q, feed: { ...q.feed, since: undefined } } } } : e; });
+  out.nightNoSince = once(s.now, unknown, s.env).sentences.filter((x) => !/counted/.test(x.text));
 }
 console.log(JSON.stringify(out, null, 1));
