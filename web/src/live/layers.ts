@@ -2,7 +2,8 @@ import type { CityEvent, Entity, EntityKind, EventKind } from '../../../shared/m
 import { CITY } from '../../../shared/city.ts';
 
 /** What can be switched on and off. Anything not listed here still exists in search and the feed. */
-export interface Layer { id: string; name: string; group: 'Moving' | 'Harbor & sky' | 'Streets' | 'City life' | 'Nature' | 'World'; on: boolean; kinds?: EntityKind[]; events?: EventKind[]; icon: string; color: string; /** hide glyphs beyond this metres/pixel */ far: number; note?: string; sources?: RegExp; notSources?: RegExp;
+export interface Layer { id: string; name: string; group: 'Moving' | 'Harbor & sky' | 'Streets' | 'City life' | 'Nature' | 'World'; on: boolean; kinds?: EntityKind[]; events?: EventKind[]; icon: string; color: string; /** hide glyphs beyond this metres/pixel */ far: number;
+  /** beyond this many metres per pixel, a small dot on the ground that buildings and trees hide, in place of a medallion */ dot?: number; note?: string; sources?: RegExp; notSources?: RegExp;
   /** Cities, states or countries the layer is offered in (as an adapter's `where`); unset, everywhere. */
   where?: string[] }
 const HERE = new Set([CITY.id, CITY.stateCode, CITY.country]);
@@ -30,7 +31,7 @@ export const LAYERS: Layer[] = ([
   { id: 'ev', name: 'EV charging & parking', group: 'Streets', on: false, kinds: ['ev', 'parking'], events: ['parking', 'street-cleaning'], icon: 'bolt', color: '#4a9a6a', far: 3.5 },
   { id: 'crashes', name: 'Past crashes', group: 'Streets', on: false, events: ['crash'], icon: 'dot', color: '#a35b4d', far: 5, note: 'historical' },
   { id: 'counters', name: 'Bike & traffic counters', group: 'Streets', on: false, kinds: ['sensor'], icon: 'dot', color: '#7f8a5d', far: 5, sources: /count/ },
-  { id: 'people', name: 'Pedestrian counters', group: 'Streets', on: true, kinds: ['sensor'], icon: 'walk', color: '#6f8a4d', far: 2.5, note: 'delayed', sources: /^com-pedestrian/, where: ['melbourne'] },
+  { id: 'people', name: 'Pedestrian counters', group: 'Streets', on: true, kinds: ['sensor'], icon: 'walk', color: '#6f8a4d', far: 2.5, dot: 0.7, note: 'delayed', sources: /^com-pedestrian/, where: ['melbourne'] },
   { id: 'sports', name: 'Games & matches', group: 'City life', on: true, events: ['sports'], icon: 'ball', color: '#c9574d', far: 16 },
   { id: 'stage', name: 'Concerts, theater & film', group: 'City life', on: true, events: ['concert', 'theater', 'film', 'fireworks', 'parade', 'festival'], icon: 'note', color: '#b0568f', far: 6 },
   { id: 'culture', name: 'Museums, talks & campus', group: 'City life', on: false, events: ['museum', 'lecture', 'university'], icon: 'book', color: '#6f7fb8', far: 4 },

@@ -106,6 +106,14 @@ export class Post {
     this.ao = mk(w / 2, h / 2, { type: THREE.UnsignedByteType }); this.ao2 = mk(w / 2, h / 2, { type: THREE.UnsignedByteType }); this.ldr = mk(w, h, { type: THREE.UnsignedByteType });
     this.mips = []; this.ups = []; let a = w / 2, b = h / 2; for (let i = 0; i < 6 && a > 8 && b > 8; i++, a /= 2, b /= 2) { this.mips.push(mk(a, b)); this.ups.push(mk(a, b)); }
   }
+  private dRT: THREE.WebGLRenderTarget | null = null; private dBuf = new Float32Array(4);
+  private mDepthAt = this.mat('uniform sampler2D d; uniform vec2 at; void main(){ gl_FragColor=vec4(texture2D(d,at).r); }', { d: null, at: new THREE.Vector2() });
+  /** The depth (0 at the near plane, 1 at the far) the last picture has at (u, v), each 0 to 1 from the bottom left; 1 if it
+   *  cannot be read. Read back from the GPU: a stall, for a pointer and not for a frame. */
+  depthAt(u: number, v: number): number {
+    if (!this.rt?.depthTexture) return 1; const m = this.mDepthAt.uniforms; m.d.value = this.rt.depthTexture; m.at.value.set(u, v);
+    try { this.dRT ??= new THREE.WebGLRenderTarget(1, 1, { type: THREE.FloatType, depthBuffer: false }); this.pass(this.mDepthAt, this.dRT); this.r.readRenderTargetPixels(this.dRT, 0, 0, 1, 1, this.dBuf); return this.dBuf[0]; } catch { return 1; } finally { this.r.setRenderTarget(null); }
+  }
   /** Give the selection stage's targets back. */
   dropSel() { for (const x of [this.sm, ...this.sh, ...this.sq]) x?.dispose(); this.sm = null; this.sh = []; this.sq = []; }
   /**

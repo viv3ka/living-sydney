@@ -82,6 +82,10 @@ export class Engine {
     this.drawMask(list, cam, this.pRT); this.r.readRenderTargetPixels(this.pRT, 0, 0, 1, 1, this.pBuf); this.r.setRenderTarget(null);
     return this.pBuf[3] ? this.pBuf.slice() : null;
   }
+  /** How far from the eye (metres along its axis) the last picture is at a point given in CSS pixels from the canvas's top left. */
+  depthAt(x: number, y: number): number {
+    const c = this.rig.cam, z = this.post.depthAt(x / this.canvas.clientWidth, 1 - y / this.canvas.clientHeight); return z >= 1 ? Infinity : (c.near * c.far) / (c.far - z * (c.far - c.near));
+  }
   /** Render a hand-picked list of objects, whatever their current visibility. */
   private drawList(list: THREE.Object3D[], cam: THREE.Camera, rt: THREE.WebGLRenderTarget, depthOnly: boolean) {
     const saved: [any, any, boolean][] = []; for (const o of list as any[]) { saved.push([o, o.material, o.visible]); if (depthOnly) o.material = o.userData.depth ?? depthMaterial; o.visible = true; }
