@@ -196,12 +196,17 @@ export function when(t: number, now?: number): string {
 }
 
 const pct = (x: number) => (x < 0.01 ? 'less than 1%' : `${Math.round(x * 100)}%`);
+/** How many would usually have passed in a silence, while that says something: within a day of its start. A silence of weeks
+ *  is said by its since alone. */
+const passed = (r: { since: number; expected: number }, now?: number) =>
+  now != null && now - r.since > 24 * HOUR ? '' : `, when about ${r.expected.toLocaleString('en-AU')} people would usually have passed`;
+
 /** What was seen, as the clause after a colon: "no count since 2:14 pm, when about 640 people usually pass". `unit` names
  *  what a feed's numbers are of (people; vehicles reporting how full they are). */
 export function whyWords(r: Reason, now?: number, unit = 'count'): string {
   switch (r.code) {
-    case 'silent': return `no count since ${r.atLeast ? 'at least ' : ''}${when(r.since, now)}, when about ${r.expected.toLocaleString('en-AU')} people would usually have passed`;
-    case 'nobody': return `it has counted nobody since ${r.atLeast ? 'at least ' : ''}${when(r.since, now)}, when about ${r.expected.toLocaleString('en-AU')} people would usually have passed`;
+    case 'silent': return `no count since ${r.atLeast ? 'at least ' : ''}${when(r.since, now)}${passed(r, now)}`;
+    case 'nobody': return `it has counted nobody since ${r.atLeast ? 'at least ' : ''}${when(r.since, now)}${passed(r, now)}`;
     case 'stuck': return `it counted ${r.value.toLocaleString('en-AU')} in each of ${r.hours} hours running since ${when(r.since, now)}`;
     case 'low': return `the hour from ${when(r.at, now)} held ${pct(r.share)} of the usual ${unit}, too little to be true`;
     case 'none': return `the hour from ${when(r.at, now)} held nothing`;

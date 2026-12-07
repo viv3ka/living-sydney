@@ -324,10 +324,12 @@ export const CASEY_FEED = { id: 'casey-pedestrian-hourly', name: "The City of Ca
  * label, oldest to newest in any order) and the counts table, step every standing in `k`, and give each channel's entity. A
  * channel marked Active counts; one marked Offline, or sending no row, sends nothing; zeros through hours that usually see
  * people are a counter counting nobody. A channel marked Deactivated is the council's to retire and leaves the map. A channel
- * with no row in the hours asked for keeps its place where the counts table knows it, missing. `stale`, when no channel has sent
- * anything newer than it should, is the end of the newest hour sent: the feed is missing, and the channels keep their standings.
+ * with no row in the hours asked for keeps its place where the counts table knows it, missing. `lastActive`, each channel's
+ * newest row marked Active in the portal's whole window, tells since when a channel silent through all the hours asked for has
+ * been silent. `stale`, when no channel has sent anything newer than it should, is the end of the newest hour sent: the feed is
+ * missing, and the channels keep their standings.
  */
-export function judgeCasey({ rows, usual, usualHour, hour, from, now, k, table, stale }: { rows: any[]; usual?: Map<string, { mean: number; days: number }>; usualHour?: number; hour: number; from: number; now: number; k: Kept; table?: Map<string, CountSite>; stale?: number | null }): Entity[] {
+export function judgeCasey({ rows, usual, usualHour, hour, from, now, k, table, stale, lastActive }: { rows: any[]; usual?: Map<string, { mean: number; days: number }>; usualHour?: number; hour: number; from: number; now: number; k: Kept; table?: Map<string, CountSite>; stale?: number | null; lastActive?: Map<string, number> }): Entity[] {
   const by = new Map<string, Map<number, any>>(), newest = new Map<string, any>();
   for (const r of rows ?? []) {
     const t = Date.parse(r.date), id = String(r.dev_netid ?? ''); if (!id || !Number.isFinite(t) || !STREETS.includes(r.dev_site)) continue;
@@ -346,10 +348,11 @@ export function judgeCasey({ rows, usual, usualHour, hour, from, now, k, table, 
   const out: Entity[] = [];
   for (const id of ids) {
     const last = newest.get(id); if (last?.dev_label === 'Deactivated') continue;
-    const hours: CounterHour[] = [];
+    // the hours since its last Active row, where that was before the hours asked for (about three months at most)
+    const before = lastActive?.get(id), hours: CounterHour[] = before != null && before < from ? quietHours(before, from - HOUR, usualAt(id), from, 24 * 92) : [];
     for (let t = from; t <= hour; t += HOUR) {
       const r = by.get(id)?.get(t);
-      hours.push({ at: t, n: r?.dev_label === 'Active' && r.val_calibrated != null ? num(r.val_calibrated) : null, usual: usualAt(id)(t), ...(t === from ? { open: true } : {}) });
+      hours.push({ at: t, n: r?.dev_label === 'Active' && r.val_calibrated != null ? num(r.val_calibrated) : null, usual: usualAt(id)(t), ...(t === from && !hours.length ? { open: true } : {}) });
     }
     const c = (k.counters[id] ??= {});
     if (stale === undefined) c.st = step(c.st, judgeCounter(hours));
@@ -375,6 +378,9 @@ export function judgeCasey({ rows, usual, usualHour, hour, from, now, k, table, 
 }
 
 let caseyBase = { hour: 0, usual: new Map<string, { mean: number; days: number }>() };
+let caseyLast = { day: '', last: new Map<string, number>() };
+/** Each street channel's newest row marked Active, from the portal's whole window: since when a silent channel has been. */
+export const caseyLastActive = (rows: any[]) => new Map((rows ?? []).map((r) => [String(r.dev_netid), Date.parse(r.last)] as [string, number]).filter(([, t]) => Number.isFinite(t)));
 
 export default defineAdapter([
   {
@@ -418,7 +424,7 @@ export default defineAdapter([
      */
     id: 'casey-pedestrian-hourly', intervalMs: 15 * MIN, staleAfterMs: 4 * HOUR,
     async poll(ctx) {
-      const now = Date.now(), k = kept(ctx), from = Math.floor((now - 2 * DAY) / HOUR) * HOUR;
+      const now = Date.now(), k = kept(ctx), from = Math.floor((now - 2 * DAY) / HOUR) * HOUR, today = cityDate(now);
       const rows: any[] = await ctx.json(q(`${CASEY}/exports/json`, {
         select: 'date,dev_site,devicename,location_desc,dev_netid,dev_label,val_calibrated,loc_lat,loc_lng', where: `${streets} and date >= date'${iso(from)}'`,
       }), { timeoutMs: 30000 });
@@ -432,8 +438,13 @@ export default defineAdapter([
         }), { timeoutMs: 30000 });
         caseyBase = { hour, usual: caseyUsual(base) };
       }
+      if (caseyLast.day !== today) {
+        try {
+          caseyLast = { day: today, last: caseyLastActive(await ctx.json(q(`${CASEY}/exports/json`, { select: 'dev_netid,max(date) as last', where: `dev_label = 'Active' and ${streets}`, group_by: 'dev_netid' }), { timeoutMs: 30000 })) };
+        } catch { /* without it a channel silent for days says "since at least" the hours asked for */ }
+      }
       const list = judgeCasey({
-        rows: stale ? rows.filter((r) => Date.parse(r.date) <= hour) : rows, usual: caseyBase.usual, usualHour: caseyBase.hour, hour, from, now, k, table: countsTable(),
+        rows: stale ? rows.filter((r) => Date.parse(r.date) <= hour) : rows, usual: caseyBase.usual, usualHour: caseyBase.hour, hour, from, now, k, table: countsTable(), lastActive: caseyLast.last,
         ...(stale ? { stale: Number.isFinite(newest) ? newest + HOUR : null } : {}),
       });
       ctx.note?.(feedNote(k.feed, now, CASEY_FEED.rest));
