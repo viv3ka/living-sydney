@@ -376,6 +376,47 @@ describe.runIf(MEL)('the count adapters through what a portal can do', () => {
     expect(dated.slice(0, 3), `${dated.length} polls with the feed down, not dated from 3 pm`).toEqual([]);
   }, 120_000);
 
+  it('pedestrian counters, every sum of the table at 30% from 4 pm for eight minutes, then again from 5:49 to 5:54 pm: each run of failed polls has its ten minutes, the first forgotten at the first look without it, and no look is taken (the eighth review, 4)', async () => {
+    const A = T + 8 * H, cuts = [{ from: A, to: A + 8 * MIN, share: 0.3 }, { from: A + 109 * MIN, to: A + 114 * MIN, share: 0.3 }], w = pedWorld({ cut: cuts });
+    const threw: string[] = [], usualOnly: string[] = [];
+    await drive('ped', w, schedule(T, T + 11 * H, EVERY.ped, {}), [], (p) => {
+      readsBack(p); if (p.threw) threw.push(iso(p.at));
+      if (p.list.length && !p.list.some((e) => e.basis === 'observed')) usualOnly.push(iso(p.at));
+    }, (at) => cuts.some((c) => at >= c.from && at < c.to));
+    expect(threw, 'failed polls').toEqual([A, A + 5 * MIN, A + 110 * MIN].map(iso));
+    expect(usualOnly, 'polls with every counter on its usual').toEqual([]);
+  }, 120_000);
+
+  it('pedestrian counters, the hour from 2 pm, shown from 3:36 pm, losing 4% of what it first held every 12 minutes from 3:50 pm: each look within nine tenths of the one before, the hour is held back once it holds under nine tenths of the most it held, never shown as counts so (the eighth review, 4)', async () => {
+    const S = T + 7 * H + 50 * MIN, turn = T + 8 * H + 36 * MIN;
+    const cut = Array.from({ length: 4 }, (_, i) => ({ from: S + i * 12 * MIN, to: Math.min(turn, S + (i + 1) * 12 * MIN), share: 1 - 0.04 * (i + 1) }));
+    const w = pedWorld({ cut }), share = (at: number) => cut.find((c) => at >= c.from && at < c.to)?.share ?? 1, shown: string[] = [], said = new Set<string>();
+    await drive('ped', w, schedule(T, T + 11 * H, EVERY.ped, {}), [], (p) => {
+      readsBack(p);
+      if (p.at < S || p.at >= turn || p.threw) return;
+      if (p.list.some((e) => e.basis === 'observed')) { if (share(p.at) < 0.9) shown.push(`${iso(p.at)} at ${share(p.at)}`); }
+      else for (const e of p.list) said.add(String((e.props.quality as any)?.why));
+    }, (at) => at >= S && at < turn);
+    expect(shown, 'polls showing the hour as counts while it holds under nine tenths of what it first held').toEqual([]);
+    expect([...said], 'the words of every counter on its usual').toEqual([FELL]);
+  }, 120_000);
+
+  it('count lines, the hour from 1 pm, shown from 3:15 pm, answered from 3:20 pm with the rows of 21 lines of its 40, for good: the look taken at the poll ten minutes on holds the lines it holds and is shown as counts, for a line\'s row is whole or none and the lines are not held to nine tenths (the eighth review, 4)', async () => {
+    const C = T + 7 * H + 20 * MIN, w0 = linesWorld(T - 3 * DAY, {}), keep = new Set(w0.ids.slice(0, 21));
+    const w = cutting(w0, "datetime = date'", (r) => keep.has(String(r.countlineid)), { from: C, to: T + 2 * DAY });
+    const threw: string[] = [], usualOnly: string[] = [];
+    let counted = 0;
+    await drive('lines', w, schedule(T, T + 11 * H, EVERY.lines, {}), [], (p) => {
+      readsBack(p); if (p.threw) threw.push(iso(p.at));
+      if (p.at < C) return;
+      if (p.list.length && !p.list.some((e) => e.basis === 'observed')) usualOnly.push(iso(p.at));
+      counted = Math.max(counted, p.list.filter((e) => e.basis === 'observed').length);
+    }, (at) => at >= C && at < C + 15 * MIN);
+    expect(threw, 'failed polls').toEqual([iso(T + 7 * H + 30 * MIN)]);
+    expect(usualOnly, 'polls with every line on its usual').toEqual([]);
+    expect(counted, 'lines shown as counts').toBeGreaterThan(0);
+  }, 120_000);
+
   // one person taken off the hour shown, a revision: its look taken and shown as counts (at 4:10), or, taken off in the ten
   // minutes before the hour shown turns at 4:36, found by the look again at the hour once the next has come; then a real
   // failure, or a true quiet hour
