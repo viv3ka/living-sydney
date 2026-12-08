@@ -505,6 +505,26 @@ describe.runIf(MEL)('the count adapters through what a portal can do', () => {
     expect(failing, 'the hour from 2 pm held, failing').toBe(true);
   }, 120_000);
 
+  it('count lines, the hour from 1 pm answered with the rows of its 4 smallest lines of 40, so that it is shown from 3:15 pm with every line on its usual, its counts so far too few, then with the rows of 3 from 3:35 pm for good: the hour falls at 4 pm, never shown as counts, and says its counts are too few to show, not that they fell after they were first shown (the ninth review, 3)', async () => {
+    const C = T + 7 * H + 35 * MIN, X = T + 5 * H, w0 = linesWorld(T - 3 * DAY, {});
+    const small = w0.rows(X).sort((a, b) => a.classcounts_pedestrian + a.classcounts_cyclist - b.classcounts_pedestrian - b.classcounts_cyclist).map((r) => String(r.countlineid));
+    const four = new Set(small.slice(0, 4)), three = new Set(small.slice(0, 3));
+    const only = (ids: Set<string>) => (r: any) => Date.parse(r.datetime) !== X || ids.has(String(r.countlineid));
+    const w = cutting(cutting(w0, "datetime = date'", only(four), { from: T, to: T + 2 * DAY }), "datetime = date'", only(three), { from: C, to: T + 2 * DAY });
+    const said: string[] = [], counts: string[] = [];
+    let fallen = false;
+    await drive('lines', w, schedule(T, T + 9 * H, EVERY.lines, {}), [], (p) => {
+      readsBack(p);
+      if ((p.stored as Kept).fell === X) fallen = true;
+      if (p.threw || p.feed?.at !== X) return;
+      if (p.list.some((e) => e.basis === 'observed')) counts.push(iso(p.at));
+      for (const e of p.list) if (e.basis !== 'observed') said.push(`${iso(p.at)} ${(e.props.quality as any)?.why}`);
+    }, (at) => at >= C && at < C + 15 * MIN);
+    expect(counts, 'polls showing the hour from 1 pm as counts').toEqual([]);
+    expect(new Set(said.map((x) => x.slice(17))), 'the words of every line on its usual while the hour from 1 pm is shown').toEqual(new Set([COMING]));
+    expect(fallen, 'the hour from 1 pm fallen').toBe(true);
+  }, 120_000);
+
   it('pedestrian counters, 88 of the 99 sending nothing from 2 pm for good (their minutes, for all the server knows, still to land), the 11 still counting 2% of the usual of the hour from 2 pm, so that it is shown from 3:40 pm with every counter on its usual, its counts so far too few, then every sum at 30% from 4:00 to 4:20 pm: the hour falls, never shown as counts, and says its counts are too few to show, not that they fell after they were first shown (the ninth review, 3)', async () => {
     const A = T + 8 * H, F2 = T + 6 * H, cut = { from: A, to: A + 20 * MIN, share: 0.3 }, base = pedWorld({}).hour(F2);
     // the 11 smallest counters with a minute in each minute of the hour, so that each has the hour's last minute

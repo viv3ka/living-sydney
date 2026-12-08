@@ -273,13 +273,13 @@ describe.runIf(MEL)('the count lines on the afternoon of the fall, through the a
       expect(e.props.status).toMatch(/^(The usual for this hour, the mean of [\d]+( to [\d]+)? weekdays\. )?The City of Melbourne's count lines are impaired: the hour from 2 pm held 9% of the usual count\.$/);
     }
   });
-  it('says of a fallen hour, held back, that its counts fell, and of an hour held after it that its counts are too few to show after it; the feed counted (the eighth review, 5)', () => {
+  it('says of a fallen hour, held back, that its counts fell where a look at it was shown as counts, else that its counts are too few to show, and of an hour held after it that its counts are too few to show after it; the feed counted (the eighth review, 5; the ninth review, 3)', () => {
     let before: Omit<CountLinesInput, 'now'> | undefined, input: Omit<CountLinesInput, 'now'> | undefined;
     const k = replayLines(hours, places, table, undefined, FALL - H, (t, _, i) => { if (t === FALL - H) before = i; });
     replayLines(hours, places, table, undefined, FALL, (t, _, i) => { if (t === FALL) input = i; });
     expect(before && input).toBeTruthy();
-    for (const [fell, says] of [[FALL, FELL], [FALL - H, AFTER]] as const) {
-      const kk: Kept = { ...structuredClone(k), fell };
+    for (const [fell, shown, says] of [[FALL, FALL, FELL], [FALL, FALL - H, COMING], [FALL - H, FALL - H, AFTER]] as const) {
+      const kk: Kept = { ...structuredClone(k), fell, shown };
       const list = judgeLines({ ...input!, now: FALL + H + 78 * 60e3, k: kk });
       expect(kk.feed!.state).toBe('counted');
       expect(list.length).toBeGreaterThan(150);
