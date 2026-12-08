@@ -114,7 +114,7 @@ export function judgePedestrians(input: PedestrianInput & { k: Kept; table?: Map
   }
   // what the look held: the people counted in the hour by every counter, which only grows as minutes land; a later look at
   // the hour holding fewer (the hour leaving the table, a reply cut short) is the table failing, and fails the poll, until
-  // such looks have stood ten minutes: then the table has revised the hour (`lesser`)
+  // such looks have stood ten minutes: then the look is taken (`lesser`)
   let held = 0; for (const [, t] of hour) held += t.total;
   // a feed that was only late, its table filling again: the counters that were counting when it went quiet and are not back
   // may still come, and an hour without them is not yet the feed's (judgeFeed, `more`). Not on the hour looked at again whole
@@ -152,8 +152,8 @@ export function judgePedestrians(input: PedestrianInput & { k: Kept; table?: Map
     if (!stale && reach != null && c.st && c.st.state !== 'counted' && (r?.code === 'silent' || r?.code === 'nobody') && r.atLeast && r.since < Math.ceil(reach / HOUR) * HOUR) {
       const known = c.st.since != null && c.st.since > r.since ? c.st.since : undefined, from = known ?? Math.ceil(reach / HOUR) * HOUR;
       const f = firsts.get(id), until = f != null ? Math.floor(f / HOUR) * HOUR - HOUR : Math.max(at, c.st.at ?? at);
-      const v = until >= from ? judgeCounter(quietHours(known != null ? known - MIN : f != null ? undefined : c.seen, until, usualAt(id), reach)) : undefined;
-      if (v?.says === 'fails') c.st = { ...c.st, state: v.state, since: v.since, reason: v.reason };
+      const w = until >= from ? judgeCounter(quietHours(known != null ? known - MIN : f != null ? undefined : c.seen, until, usualAt(id), reach)) : undefined;
+      if (w?.says === 'fails') c.st = { ...c.st, state: w.state, since: w.since, reason: w.reason };
       else c.st = { state: 'counted', run: 0, ...(c.st.at != null ? { at: c.st.at } : {}) };
     }
     // judged only on an hour the feed has counts for: not while it is stale, nor while it is late still; and a counter with no

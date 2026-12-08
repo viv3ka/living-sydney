@@ -251,7 +251,7 @@ export function stepLines(input: Omit<CountLinesInput, 'now'> & { k: Kept; stale
   const held = new Set((input.rows ?? []).map((r) => String(r.countlineid))).size;
   const v = stale ? staleFeed(at, input.stale ?? undefined) : judgeFeed({ ...feedHour(lines, at, input.whole), held }, rule);
   // a later look at the hour that holds fewer lines than the one before it is the portal failing: it fails the poll, until
-  // such looks have stood ten minutes, when the portal has revised the hour (`lesser`)
+  // such looks have stood ten minutes, when the look is taken (`lesser`)
   lesser(k, v, input.now, () => `count lines: the hour from ${when(at, input.now)} holds rows from ${held} lines, fewer than when it was last read`);
   // an hour whose look was taken after it fell is shown as counts only if, as it stands, it qualifies against the usual; else
   // every line shows its usual for the hour, and no standing moves
