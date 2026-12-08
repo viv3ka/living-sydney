@@ -18,8 +18,9 @@ inferred here):
   otherwise, one way. A riding link tapers into the centreline over the last TAPER metres at each end of its street, so that
   the links of every street that meets there share one node. On a street with no footpath on that side (a service lane, or
   `sidewalk=no`), people walk on that edge too, though not in a tunnel or under cover (BURIED) unless its tags say people
-  walk there (`buried`), nor along a service way with a mapped path beside it (`footway_beside`) where the network's walks
-  keep without its edge (`unwalk_beside`). A motorway or its ramp carries riders only where its tags say bicycles may go, and not where the
+  walk there (`buried`), nor along a multi-storey car park's drives and covered levels (`car_park_ways`), nor along a
+  service way with a mapped path beside it (`footway_beside`) where the network's walks keep without its edge
+  (`unwalk_beside`). A motorway or its ramp carries riders only where its tags say bicycles may go, and not where the
   State's bicycle network calls it Vehicle (motor) Only (MOTOR_ONLY), nor a ramp that leads only onto or off one
   (`motor_only`).
 
@@ -209,6 +210,62 @@ def footway_beside(CW, ways, mapped_segs):
     return out
 
 
+def carpark_outlines(GEO):
+    """The outlines of multi-storey car parks (parking=multi-storey, or building=parking) in the city's OpenStreetMap extract
+    (GEO/osm/city.osm.pbf, as bake.sh cuts it), in the bake's metres: a car park for `car_park_ways` where the map does not
+    draw its levels."""
+    pbf = os.path.join(GEO, 'osm', 'city.osm.pbf')
+    if not os.path.exists(pbf): log('no OpenStreetMap extract at', pbf, '- car parks from their levels alone'); return []
+    import osmium
+    from shapely import wkb
+    import geo as G_
+    fab = osmium.geom.WKBFactory(); out = []
+    for o in osmium.FileProcessor(pbf).with_locations().with_areas():
+        if not o.is_area() or (o.tags.get('parking') != 'multi-storey' and o.tags.get('building') != 'parking'): continue
+        try: g = G_.to_local(wkb.loads(fab.create_multipolygon(o), hex=True))
+        except Exception: continue
+        if not g.is_valid: g = g.buffer(0)
+        if not g.is_empty: out.append(g)
+    log("multi-storey car parks' outlines", len(out)); return out
+
+
+def car_park_ways(road, outlines):
+    """A multi-storey car park's drives and levels, which are not walked on their edge (`facts`): the service ways under cover
+    (a tunnel tag of any value but no, or covered=yes) in a car park, with no foot tag that people may walk there and no
+    sidewalk tag. A car park is a cluster of service ways sharing nodes, each under cover or off the ground (a layer or level
+    other than 0, not a bridge), that holds a parking aisle (its levels, as the map draws them) or a way half or more inside
+    a multi-storey car park's outline (`carpark_outlines`). So the drive into one is not walked, whether a ramp in a tunnel,
+    a passage under the building above or a covered way, and nor are the covered ways of its levels; a laneway through a
+    building that leads to no car park keeps its walkers. road: the bake's roads (S['road']). -> their way ids"""
+    cp = []
+    for r in road:
+        g, c, br, ly, svc, (oid, t) = r[0], r[1], r[3], r[5], r[9], r[-1]
+        if c != 6: continue
+        under = t.get('tunnel') not in (None, 'no') or t.get('covered') not in (None, 'no')
+        off = (str(ly or '0') not in ('0', '') or t.get('level', '0') not in ('0', '')) and not br
+        if under or off: cp.append((g, svc == 'parking_aisle', under, oid, t))
+    if not cp: return set()
+    par = list(range(len(cp)))
+    def find(i):
+        while par[i] != i: par[i] = par[par[i]]; i = par[i]
+        return i
+    first = {}
+    for i, w in enumerate(cp):
+        for p in shapely.get_coordinates(w[0]):
+            j = first.setdefault(vk(*p), i)
+            if j != i:
+                a, b = find(i), find(j)
+                if a != b: par[a] = b
+    car = {find(i) for i, w in enumerate(cp) if w[1]}
+    if outlines:
+        G = np.array([w[0] for w in cp], dtype=object); ln = shapely.length(G)
+        wi, oi = STRtree(outlines).query(G, predicate='intersects')
+        if len(wi):
+            f = shapely.length(shapely.intersection(G[wi], np.array(outlines, dtype=object)[oi])) / np.maximum(ln[wi], 1e-9)
+            car |= {find(int(i)) for i in wi[f >= 0.5]}
+    return {w[3] for i, w in enumerate(cp) if w[2] and find(i) in car and not yes(w[4].get('foot')) and not any(k in w[4] for k in SIDEWALK_KEYS)}
+
+
 def sealed(t, default):
     s = t.get('surface', '').split(';')[0]
     return True if s in SEALED else False if s in UNSEALED else default
@@ -268,7 +325,7 @@ def state(B):
     return dict(road=B.L['road'], sign=B.L.get('sign', []), stop=B.L.get('stop'), ROADS=B.ROADS, PROF={k: v for k, v in B.PROF.items() if k[0] == 'r'},
                 HG=B.HG, CELL=B.CELL, GX0=B.GX0, GN0=B.GN0, crossings=getattr(B.JN, 'crossings', None), CROSS_DIR=B.CROSS_DIR,
                 AREAS=B.AREAS, area_order=B.area_order, LIMIT=B.LIMIT, GEO=B.GEO, WIDTH=B.WIDTH, DEFL=B.DEFL,
-                PLAZA_BLD=plaza_buildings(B))
+                PLAZA_BLD=plaza_buildings(B), CARPARKS=carpark_outlines(B.GEO))
 
 
 def plaza_buildings(B):
@@ -696,6 +753,8 @@ def facts(box=None):
     """Each road's facts: the carriageways (CW, with their points in ways) and the mapped paths (MP)."""
     RO = S['ROADS']; rid = {id(r[0]): k for k, r in enumerate(RO)}
     CW, ways, MP = [], [], []
+    CP = car_park_ways(S['road'], S.get('CARPARKS') or [])
+    log("multi-storey car parks' drives and covered levels, not walked on their edge:", len(CP), 'ways')
     for r in S['road']:
         g, c, link, br, tn, ly, name, ln, ow, svc, ref, sw_, hw, ms, tl, x, pt = r[:17]
         if box is not None and not box.intersects(g): continue
@@ -714,7 +773,7 @@ def facts(box=None):
                 dirs = {1, -1} if dr == 0 or t.get('oneway:bicycle') == 'no' or any(v.startswith('opposite') for v in cyc) else {dr}
             casing = c in (2, 3, 4, 5) and not link
             fs = {s: side_tags(t, s) for s in ('left', 'right')}
-            walkable = c >= 2 and foot not in NO and not (closed and not yes(foot)) and not buried(t)
+            walkable = c >= 2 and foot not in NO and not (closed and not yes(foot)) and not buried(t) and oid not in CP
             we = {s: walkable and (fs[s] == 'no' or (fs[s] is None and (c == 6 or (yes(foot) and not casing)))) for s in ('left', 'right')}
             w = RO[k][3] if k is not None else width_of(c, link, hw, ln, ow, svc, x)
             CW.append(dict(oid=oid, c=c, link=link, deck=deck, k=k, tn=tn, br=br, w=w, drive=dr, dirs=dirs, hw=hw, t=t, foot=fs,

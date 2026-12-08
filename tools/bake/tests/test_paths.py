@@ -479,6 +479,63 @@ class FootwayBeside(unittest.TestCase):
 
 
 @unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
+class CarParkDrive(unittest.TestCase):
+    """Service ways into and through multi-storey car parks (`car_park_ways`), off a made-up street at x 150: a passage under a
+    building that leads up an open ramp onto a level of covered ways and parking aisles (Strathfield Plaza's, at y -160);
+    a passage from street to street that leads to no car park (-190); a passage tagged foot=yes into a car park (-220); a
+    covered way inside a multi-storey car park's outline with no levels drawn (-250); and a passage into a car park on the
+    ground in the open (-280). The drives and covered ways of the car parks are ridden and not walked; the rest keep their
+    walkers."""
+    @classmethod
+    def setUpClass(c):
+        S = made_up()
+        def road(oid, pts, t, svc='', ly='0'):
+            g = LineString(pts); t = dict(t)
+            if ly != '0': t['layer'] = ly
+            S['road'].append((g, 6, False, False, 'tunnel' in t, ly, '', '', '', svc, '', '', 'service', '', '', {}, (oid, t)))
+            S['ROADS'].append((g, 6, 0, 5.0, False, 0, False, 2, '', False))
+        road(99, [(150, y) for y in (-140, -160, -190, -220, -250, -280, -300)], {})                 # the street, a service road in the open
+        road(100, [(150, -160), (190, -160)], {'tunnel': 'building_passage'})
+        road(101, [(190, -160), (220, -160)], {}, ly='2')                                           # the ramp up, in the open
+        road(102, [(220, -160), (270, -160)], {'covered': 'yes'}, ly='2')
+        road(103, [(220, -160), (220, -140)], {'covered': 'yes'}, svc='parking_aisle', ly='2')
+        road(110, [(150, -190), (270, -190)], {'tunnel': 'building_passage'})
+        road(120, [(150, -220), (190, -220)], {'tunnel': 'building_passage', 'foot': 'yes'})
+        road(121, [(190, -220), (240, -220)], {'covered': 'yes'}, ly='1')
+        road(122, [(190, -220), (190, -205)], {'covered': 'yes'}, svc='parking_aisle', ly='1')
+        road(130, [(150, -250), (230, -250)], {'covered': 'yes'})
+        road(140, [(150, -280), (190, -280)], {'tunnel': 'building_passage'})
+        road(141, [(190, -280), (250, -280)], {}, svc='parking_aisle')
+        S['CARPARKS'] = [box(160, -260, 240, -240)]
+        paths.S = S; c.L = [L for ls in paths.finish(paths.build()).values() for L in ls]
+
+    def along(s, y, x0, x1):   # the riding links on the service way at y between x0 and x1
+        return [L for L in s.L if (L['beside'] or {}).get('class') == 6 and np.all(np.abs(flat(L)[:, 1] - y) < 3)
+                and flat(L)[:, 0].min() > x0 - 1 and flat(L)[:, 0].max() < x1 + 1 and flat(L)[:, 0].max() - flat(L)[:, 0].min() > 5]
+
+    def test_the_drive_into_a_car_parks_levels_is_ridden_not_walked(s):
+        for x0, x1 in ((150, 190), (220, 270)):
+            ls = s.along(-160, x0, x1); s.assertTrue(ls, x0)
+            s.assertTrue(all(L['ride'] and not L['walk'] for L in ls), x0)
+
+    def test_the_open_ramp_up_keeps_its_walkers(s):
+        s.assertTrue(s.along(-160, 190, 220)); s.assertTrue(all(L['walk'] for L in s.along(-160, 190, 220)))
+
+    def test_a_laneway_to_no_car_park_keeps_its_walkers(s):
+        s.assertTrue(s.along(-190, 150, 270)); s.assertTrue(all(L['walk'] for L in s.along(-190, 150, 270)))
+
+    def test_a_drive_tagged_for_walkers_keeps_them(s):
+        s.assertTrue(all(L['walk'] for L in s.along(-220, 150, 190)))
+        s.assertTrue(s.along(-220, 190, 240)); s.assertFalse(any(L['walk'] for L in s.along(-220, 190, 240)))
+
+    def test_a_covered_way_in_a_car_parks_outline_is_not_walked(s):
+        s.assertTrue(s.along(-250, 150, 230)); s.assertFalse(any(L['walk'] for L in s.along(-250, 150, 230)))
+
+    def test_a_passage_into_a_car_park_in_the_open_keeps_its_walkers(s):
+        s.assertTrue(s.along(-280, 150, 190)); s.assertTrue(all(L['walk'] for L in s.along(-280, 150, 190)))
+
+
+@unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
 class PlazaRoom(unittest.TestCase):
     """Footways across squares (plaza areas, 100 m from south to north, north of A Street): one down a square 16 m wide,
     going on 80 m to the north beyond it, where a path leaves it at the square's edge; two side by side, 10 m apart, down a
