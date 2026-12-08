@@ -21,10 +21,10 @@ const HERE = { lat: CITY.center.lat, lon: CITY.center.lon, timeZone: CITY.timeZo
  *  it (tests/fixtures/hour/README.md): each report kept once with the frames it stood in, read back here frame by frame. */
 function trainFrames(): { t: number; entities: Entity[] }[] {
   const x = JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/hour/sydney-trains-snapshots-0745.json.gz', import.meta.url))).toString()) as {
-    t: number[]; ids: string[]; kinds: string[]; labels: string[]; lines: string[]; rows: [number, number, number, number, number, number, number, number, number][] };
+    t: number[]; ids: string[]; kinds: string[]; labels: string[]; lines: string[]; rows: [number, number, number, number, number, number, number, number, number, number][] };
   const frames = x.t.map((t) => ({ t, entities: [] as Entity[] }));
-  for (const [id, kind, label, line, lat, lon, t, a, b] of x.rows) for (let i = a; i <= b; i++)
-    frames[i].entities.push({ id: x.ids[id], kind: x.kinds[kind], source: 'tfnsw-trains', lat, lon, t, label: x.labels[label], basis: 'observed', props: { line: x.lines[line] || undefined } } as Entity);
+  for (const [id, kind, label, line, cars, lat, lon, t, a, b] of x.rows) for (let i = a; i <= b; i++)
+    frames[i].entities.push({ id: x.ids[id], kind: x.kinds[kind], source: 'tfnsw-trains', lat, lon, t, label: x.labels[label], basis: 'observed', props: { line: x.lines[line] || undefined, cars: cars || undefined } } as Entity);
   return frames;
 }
 
@@ -225,5 +225,32 @@ describe("the words: an hour on the nights the clocks change", () => {
   });
   it('says an ordinary hour as before', () => {
     expect([span('2026-12-07', 23), span('2026-12-08', 11), span('2026-12-08', 12), span('2026-12-08', 7)]).toEqual(['from 11 pm to midnight', 'from 11 am to noon', 'from noon to 1 pm', 'from 7 to 8 am']);
+  });
+});
+
+describe("the lesser findings: a new train id is the train an ended one ran in as only where the two are as long", () => {
+  const S = new Stations(tables.stations);
+  it.runIf(CITY.id === 'sydney')('counts a new id at rest at Central where the id that ended there had another number of cars, and takes it for that id where they had the same', () => {
+    const central = [...S.byId.values()].find((p) => p.station.name === 'Central Station' && p.adapters.has('tfnsw-trains'))!, t0 = Date.UTC(2026, 11, 7, 21);
+    /** Made up: a T1 train of `cars` cars, on its way 3 km off or at Central's place. */
+    const train = (id: string, cars: number, here: boolean, t: number): Fix => fixOf({ id: `tfnsw-trains:${id}`, kind: 'suburban', source: 'tfnsw-trains', lat: central.station.lat + (here ? 0 : 0.03), lon: central.station.lon, t, label: 'T1', basis: 'observed', props: { line: 'T1 Western Line', cars } } as Entity);
+    const run = (cars: number) => {
+      const w = new ArrivalWatch(S), out: string[] = []; let t = t0;
+      const look = (fs: Fix[]) => { out.push(...w.observe(t, fs).filter((a) => a.station === central.station.id).map((a) => a.vehicle.split(':')[1])); t += 15e3; };
+      look([train('a', 8, false, t)]);
+      for (let i = 0; i < 4; i++) look([train('a', 8, true, t0 + 15e3)]);
+      // a's trip ends; b, a new id, is first seen at rest there a look later
+      for (let i = 0; i < 8; i++) look([train('b', cars, true, t0 + 90e3)]);
+      return out;
+    };
+    expect(run(8)).toEqual(['a']);
+    expect(run(6)).toEqual(['a', 'b']);
+  });
+  it.runIf(CITY.id === 'sydney')("brings Central near its timetable on the morning of 8 December (recorded: 233 against 229 timetabled, 223 before)", () => {
+    const frames = trainFrames(), w = new ArrivalWatch(S), central = [...S.byId.values()].find((p) => p.station.name === 'Central Station' && p.adapters.has('tfnsw-trains'))!;
+    const n = frames.flatMap((f) => w.observe(f.t, f.entities.map(fixOf))).filter((a) => a.station === central.station.id).length;
+    // the trains alone (the fixture keeps no Metro, 40 more): 193 with the cars, 183 without; with the Metro 233 and 223
+    expect(n).toBeGreaterThanOrEqual(190);
+    console.log(`Central, the trains alone: ${n}`);
   });
 });

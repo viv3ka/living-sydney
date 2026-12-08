@@ -37,6 +37,8 @@ export interface Fix {
   occupancy?: string;
   /** a bus's body, where the feed's model says (articulated, double-decker) */
   body?: string;
+  /** how many cars a train has, where the feed gives it */
+  cars?: number;
 }
 
 export type How = 'status' | 'speed' | 'hold' | 'pass';
@@ -49,7 +51,7 @@ const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
 export function fixOf(e: Entity): Fix {
   const p = e.props ?? {};
   return { id: e.id, kind: e.kind, source: e.source, lat: e.lat, lon: e.lon, speed: typeof e.speed === 'number' && Number.isFinite(e.speed) ? e.speed : undefined, t: Number.isFinite(e.t) ? e.t : undefined, label: str(e.label) ?? '',
-    route: str(p.route), line: str(p.line), to: str(p.to), stop: str(p.stop), status: str(p.status), occupancy: str(p.occupancy), body: str(p.body) };
+    route: str(p.route), line: str(p.line), to: str(p.to), stop: str(p.stop), status: str(p.status), occupancy: str(p.occupancy), body: str(p.body), cars: typeof p.cars === 'number' && p.cars > 0 ? p.cars : undefined };
 }
 /** A row of recorded history (core/db.ts FrameRow). History keeps no props and no report time, and writes a missing speed as 0,
  *  so `speeds` says which sources give a speed at all (`speedSources`); a row from any other has none. */
@@ -85,7 +87,9 @@ export const RULE = {
    *  one train: the new id is not counted again. While such an id still reports there, the new one's arrival waits, up to
    *  `twinAfter`. Measured on the recorded hours of 7 December (handoff-hour.md, "Arrivals"):
    *  the old id is last seen from 45 s after to four minutes before the new one appears, and a train may stand ten minutes at
-   *  a platform before its trip ends. */
+   *  a platform before its trip ends. A train's reports at a station are signalling places along its platform, not the
+   *  platform, so the new id is seldom where the old one last stood (3 of 118 within a metre, most 50 to 230 m off, on the
+   *  morning of 8 December): where the feed gives both their cars, two of another length are two trains. */
   twinBefore: 15 * 60e3, twinEnded: 120e3, twinAfter: 60e3,
 };
 /** The feeds whose places come too seldom to see a vehicle stand at a stop (Victoria's: a tram's place once a minute, a train's
@@ -221,6 +225,8 @@ export class ArrivalWatch {
     for (const [o, s] of this.seen) {
       if (o === id || here.has(o) || s.last !== p || s.away || !s.counted || s.counted.twin || s.counted.t < v.first - this.rule.twinBefore) continue;
       if (s.at < v.first - this.rule.twinEnded || s.at > v.first + this.rule.twinAfter) continue;
+      // a train of another length is another train
+      if (s.fix.cars !== undefined && v.fix.cars !== undefined && s.fix.cars !== v.fix.cars) continue;
       if (Math.abs(s.at - v.first) < gap) { gap = Math.abs(s.at - v.first); best = s; }
     }
     if (best) best.counted!.twin = true;
