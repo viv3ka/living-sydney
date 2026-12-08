@@ -1828,6 +1828,36 @@ riding only where a junction count ties it; Melbourne's riding not. Safe to merg
   `r10/log-timeline.mts` on the merged tree and on the live code (`r7/src40`), and their difference; both
   suites on the merged tree; then E, each city started as deployed and compared with the live site, Viveka
   told the new sentences, and the deploy.
+- **`bake13`, reviewed** (11:15 pm; the same reviewer, on 5bce7be; scripts in `review-m3/r6/`). **The sheets
+  drawn from it may go to Viveka; merge, yes** (merged here as 7cfbcbd: the typecheck clean, Sydney's 605 and
+  the model's 138 python tests pass). A rerun on fresh clones is `bake13` to the byte in both cities. The
+  on-the-way set is M's to the link by the reviewer's own sums; no count enters it; the knots read twice
+  neither leak nor loop; keeping the strolls on all the rules' paths is right (under 1% of strolling lies on
+  the links on the way). Reproduced: Melbourne 82 of 128 left-out sites within a factor of two at a scale of
+  2.82, Sydney 80 of 114 at 1.03; kilometres 2.045 and 1.594 times the surveys'; the sentences' figures (1.615
+  written "1.6"; 0.702 written "seven for every ten"). Melbourne's lower knot sits in a gap of the sites and
+  moved a long way, harmlessly: the centre's walks fall 5 to 6% in Yarra, Stonnington and Port Phillip, and
+  Casey's counts stand as they were. What it found, none of it holding the sheets:
+  - *The way rule brought Orrs Walk back* onto the paths at 12,790 a weekday, nearly all the walks about a
+    centre, saying "People come here to walk. The model draws too few."; and busy pocket-park paths, Yarra
+    Park's avenues and station-side park paths say it too (44 estimated links in Sydney and 25 in Melbourne at
+    3,000 or more). **Put to Viveka on the sheet as a question of the page's words:** whether a path says so
+    only where the model's own word would be Quiet or Steady.
+  - *Most of what leaves as "on the way" is quiet track* (243 and 235 km under ten people a weekday), there by
+    a few visitors' walks. **Decided:** on the way needs at least 100 people a weekday on their way as well as
+    half the walking.
+  - *Deciding a way whole put out stretches that pass and dragged in stretches far from the water.*
+    **Decided:** the way may bring in a link within 100 m of the shore that fails only the clear line; it puts
+    nothing out, and reaches nothing beyond 100 m.
+  - The paths' sentence is to say "The counts on these paths…", now that nine counts on park and shore paths
+    are in the fit. The tests guard the pieces but not their use in the bake (28 of 44 mutations caught).
+  - *For Viveka with the sheets:* Fitzroy, Box Hill, Parramatta and Manly are estimates no count has checked
+    (all 128 of Melbourne's fit sites lie in the City of Melbourne, 109 of Sydney's 114 in the City of
+    Sydney); the Corso is drawn at 3,359 against 18,088 at the wharf; St Kilda's and Brighton's foreshores at
+    20 to 540 and 4 to 220 a weekday; one footpath can change its words from link to link where the walking
+    to a station crosses a half.
+  All of the follow-ups are with M as one round on the third bakes (`bake14`); the run after it is on N's
+  fourth bakes.
 
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
