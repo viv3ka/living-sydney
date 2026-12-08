@@ -1628,6 +1628,43 @@ riding only where a junction count ties it; Melbourne's riding not. Safe to merg
   Its tests pass here (typecheck clean; Sydney 412 and Melbourne 628). Also asked: that c860d46 starts cleanly
   on a store written by tonight's live code, and an early run of `r8/log-against.mts` on the log so far.
   Nothing of rounds six to eight goes live before the log is whole at 9:15 am on 9 December.
+- **Walking, reviewed a fourth time** (8:05 pm; the same reviewer, on e749ea1; scripts in `review-m3/r4/`).
+  Decision 10 is built as decided: the knots come from the fit's sites alone, no count's value enters them,
+  and reading them again without each left-out site and its neighbours moves no site's score; with both parts
+  at one fitted scale the record is 81 where the split gives 82, so the split does not buy it. Every headline
+  reproduces by the reviewer's fit and from the tiles, and a rerun on fresh clones differs in no file. Casey's
+  four counts the model reaches stand at 0.63 to 1.33 times the count (1.56 to 3.25 the round before).
+  **Verdicts:** merge, as code run by hand; **the sheets not yet**, for one mend. Rerun here: the first three
+  findings print the reviewer's figures.
+  - *A counted place's visitors are laid twice*, as the visitors' walks in and out and again in the centre's
+    draw. The Opera House's forecourt is written at 88,204 a weekday (58,228 visitors' walks and 30,945 walks
+    about a centre), with more on Macquarie Street's footpath behind the buildings than on the counted
+    promenade; the National Gallery of Victoria's footpath takes 4.9 centre walks a visit. **Decided:** what
+    `walk.visitors` lays as a visit to a place is not also in the centre's draw there; fit again.
+  - *The forecourt is `tied`* on a counts' share of a tenth from a count 650 m away, and the page gives it
+    hourly numbers "corrected to counts nearby". **Decided:** `tiedAt` is a half. A number is shown only where
+    the counts carry at least half of a link's correction; under that the link is `estimated` and gets words.
+  - *The paths after the promenade and park rules.* Out: 16.4 km of the Bay Trail beside Beach Road, now a
+    median 44 people a weekday and "quiet". In: 489 km of street footpaths in Melbourne and 177 km in Sydney
+    made a park's, 98 km of them in parks under a hectare, so that Smith Street at a pocket park and Lincoln
+    Lane at Milsons Point station say "People come here to walk. The model draws too few." To M: the shore
+    rule widened for paths by kind, and the park rule held to a street whose carriageway lies in the park.
+  - *Three claims in the sentences are untrue of their bakes*: "2.6 walks a day for each person present" is
+    the scale on what the balance sends (about 1.7 are laid at the full scale), Sydney's "one walk" is 0.78,
+    and "fewer than on any counted street" forgets Casey's. To M: every figure in a sentence is one a script
+    reads back from the bake as the thing the words name, with a test.
+  - *Four of the round's pieces have no test* (27 of 31 mutations caught); the shops-under-one-roof rule takes
+    walks made outdoors off an open-air centre (Rouse Hill's Main Street 3,727 to 1,920).
+  - *For Viveka with the sheets, not held for:* parks and foreshores are drawn thin and say so; the outer
+    stations' streets (Hornsby, Campbelltown, Rouse Hill) are likely high and no count stands there.
+  - One plan-branch test, `tests/bake-python.test.ts`, timed out in the reviewer's full runs while the
+    machine's load was 26 to 74; alone it passes in 5 to 12 seconds against a limit of 15. Not M's.
+  All of it is back with M as one round, then both cities again (`bake12`) and the reviewer on that round's
+  changes only. M's words round came in meanwhile (793bf46, d584c3b; `bake11-city`, the tiles the same to the
+  byte): `how` is the visitor's sentence, `terms` apart, riding's `how` absent. N has built its rule for
+  service ways in a tunnel or under cover (f82ac34) and is given the reviewer's list of tunnels to check it
+  against. R holds the final render for `bake12` and adds a street tied to a count beside the estimated and
+  the counted.
 
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
@@ -1865,6 +1902,11 @@ rebake of both cities with `p` tiles (75 MB more for Sydney, 107 MB for Melbourn
   if it beats the model as laid at sites it was not shown, with a line on distance from the centre reported beside
   the flat guess; a link is `observed` only where it carries its own count and the page's hours come within 25% of
   the counted hours in nine of ten; a junction's arms are `tied` at most.
+- Amended again that evening after the fourth review of walking: a visit is laid once, so what the visitors' walks
+  lay as a visit to a place is not also in the draw of the walks about a centre there; a link is `tied` only where
+  the counts carry at least half of its correction (`tiedAt` 0.5, where a tenth was assumed), and under that it is
+  `estimated`; the scale of the walks about a centre is the fitted one only as far as the counts reach (decision 10
+  in the record); and every figure in a sentence a visitor reads is read back from the bake by a test.
 
 **L. The present hour.** Part 3 of the design, on the server. Needs C and S; R reads what it writes.
 
