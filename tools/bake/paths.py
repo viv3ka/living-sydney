@@ -6,7 +6,8 @@ A link comes from one of three places, and says which (`mapped`: 2 its own way i
 inferred here):
 
 - Mapped paths: OpenStreetMap's footways, paths, cycleways, steps, pedestrian streets, tracks and crossings, with who may use
-  them and what they are like from their tags.
+  them and what they are like from their tags. A pedestrian street mapped with its area takes the area's width
+  (`widen_malls`); a footway or path across a plaza takes the plaza's room across it (`plaza_room`).
 - Footpaths beside streets: where the street's `sidewalk` tags say so (1), and else beside every street the city draws a
   footpath casing for (classes 2 to 5, not links; docs/INTERSECTIONS.md), in the middle of the casing: 1.1 m beyond the kerb
   (0.85 m on residential streets), 2.2 m wide (1.7 m). Inferred (0) unless tagged. No footpath is inferred along a stretch where
@@ -16,7 +17,10 @@ inferred here):
   RIDE_IN in from the kerb on the left of that direction, kind `lane` where a lane is mapped on that side and `street`
   otherwise, one way. A riding link tapers into the centreline over the last TAPER metres at each end of its street, so that
   the links of every street that meets there share one node. On a street with no footpath on that side (a service lane, or
-  `sidewalk=no`), people walk on that edge too.
+  `sidewalk=no`), people walk on that edge too, though not in a tunnel or under cover (BURIED) unless its tags say people
+  walk there (`buried`). A motorway or its ramp carries riders only where its tags say bicycles may go, and not where the
+  State's bicycle network calls it Vehicle (motor) Only (MOTOR_ONLY), nor a ramp that leads only onto or off one
+  (`motor_only`).
 
 Crossings join the two sides of a street: the crossings the junction step keeps (junctions.py), and at every junction an implied
 crossing of each arm just beyond the corners, unless a mapped crossing is near. At a junction the footpaths of neighbouring arms
@@ -159,6 +163,15 @@ def access(hw, t):
     return bool(walk), bool(ride)
 
 
+def buried(t):
+    """A carriageway in a tunnel (BURIED: a car park's ramp, tunnel=yes or covered) that nothing says people walk: no foot
+    tag saying they may, and no sidewalk tag. People walk on the edge of a lane in the open with no footpath, not on a ramp
+    underground; a laneway through a building (tunnel=building_passage), or a tunnel tag of any other value, is walked. Only
+    a service way is walked on its edge with no tags saying so, so only service ways lose their walkers to this."""
+    return (t.get('tunnel') in BURIED and not yes(t.get('foot'))
+            and not any(k in t for k in ('sidewalk', 'sidewalk:left', 'sidewalk:right', 'sidewalk:both')))
+
+
 def sealed(t, default):
     s = t.get('surface', '').split(';')[0]
     return True if s in SEALED else False if s in UNSEALED else default
@@ -217,7 +230,16 @@ def state(B):
     """What the network needs of bake.py's module, B, as a plain dict (picklable, for development)."""
     return dict(road=B.L['road'], sign=B.L.get('sign', []), stop=B.L.get('stop'), ROADS=B.ROADS, PROF={k: v for k, v in B.PROF.items() if k[0] == 'r'},
                 HG=B.HG, CELL=B.CELL, GX0=B.GX0, GN0=B.GN0, crossings=getattr(B.JN, 'crossings', None), CROSS_DIR=B.CROSS_DIR,
-                AREAS=B.AREAS, area_order=B.area_order, LIMIT=B.LIMIT, GEO=B.GEO, WIDTH=B.WIDTH, DEFL=B.DEFL)
+                AREAS=B.AREAS, area_order=B.area_order, LIMIT=B.LIMIT, GEO=B.GEO, WIDTH=B.WIDTH, DEFL=B.DEFL,
+                PLAZA_BLD=plaza_buildings(B))
+
+
+def plaza_buildings(B):
+    """The buildings (the bake's footprints, B.bg) that stand in a plaza area: what `plaza_room` takes from a plaza's room."""
+    pl = [g for g, c in B.AREAS if c == 'plaza']; bg = getattr(B, 'bg', None)
+    if not pl or bg is None or not len(bg): return []
+    _, bi = STRtree(bg).query(pl, predicate='intersects')
+    return [bg[k] for k in np.unique(bi)]
 
 
 S = None   # the state, global so that forked workers share it
@@ -655,7 +677,7 @@ def facts(box=None):
                 dirs = {1, -1} if dr == 0 or t.get('oneway:bicycle') == 'no' or any(v.startswith('opposite') for v in cyc) else {dr}
             casing = c in (2, 3, 4, 5) and not link
             fs = {s: side_tags(t, s) for s in ('left', 'right')}
-            walkable = c >= 2 and foot not in NO and not (closed and not yes(foot))
+            walkable = c >= 2 and foot not in NO and not (closed and not yes(foot)) and not buried(t)
             we = {s: walkable and (fs[s] == 'no' or (fs[s] is None and (c == 6 or (yes(foot) and not casing)))) for s in ('left', 'right')}
             w = RO[k][3] if k is not None else width_of(c, link, hw, ln, ow, svc, x)
             CW.append(dict(oid=oid, c=c, link=link, deck=deck, k=k, tn=tn, br=br, w=w, drive=dr, dirs=dirs, hw=hw, t=t, foot=fs,
@@ -673,6 +695,7 @@ def facts(box=None):
             MP.append(dict(oid=oid, c=c, hw=hw, t=t, kind=kind, walk=walk, ride=ride, oneway=one != 0, width=wd, lit=lit,
                            sealed=sealed(t, kind != 'track'), br=br, tn=tn, deck=deck, k=k, co=co[::-1] if one == -1 else co))
     widen_malls(ways, MP)
+    plaza_room(ways, MP)
     return CW, ways, MP
 
 
@@ -722,24 +745,15 @@ def widen_malls(ways, MP):
         u = u / np.maximum(np.hypot(*u.T), 1e-9)[:, None]; n = np.column_stack([-u[:, 1], u[:, 0]])
         inside = shapely.contains_xy(A, P[:, 0], P[:, 1])
         if not len(ss) or inside.mean() < 0.5: rep['ways mostly outside their area, km'] += km; continue
-        def chord(j, v):   # the piece of the area through sample j along direction v
-            ch = shapely.intersection(A, shapely.linestrings([P[j] - MALL_REACH * v, P[j] + MALL_REACH * v]))
-            parts = [g for g in shapely.get_parts(ch) if g.geom_type == 'LineString' and shapely.distance(g, shapely.Point(P[j])) < 1e-6]
-            return parts[0] if parts else None
         d, LO, HI, along, alone = np.zeros(len(ss)), np.full(len(ss), np.nan), np.full(len(ss), np.nan), 0, 0
         for j in np.flatnonzero(inside):
-            across = chord(j, n[j])
+            across = chord(A, P[j], n[j])
             if across is None: continue
             e = shapely.get_coordinates(across); lo, hi = sorted(float((x - P[j]) @ n[j]) for x in (e[0], e[-1]))
-            ahead = chord(j, u[j])   # where the area reaches farther across the way than along it, the way crosses it here
+            ahead = chord(A, P[j], u[j])   # where the area reaches farther across the way than along it, the way crosses it here
             if ahead is None or hi - lo > ahead.length: continue
-            along += 1; edge = [True, True]
-            for k in others.query(across, predicate='intersects'):   # the lines that cross it: halfway to each is the way's share
-                for g in shapely.get_parts(shapely.intersection(lines[k], across)):
-                    if g.geom_type != 'Point': continue   # a line along the cross-section itself
-                    tk = float((shapely.get_coordinates(g)[0] - P[j]) @ n[j])
-                    if tk < -0.5 and tk / 2 > lo: lo = tk / 2; edge[0] = False
-                    elif tk > 0.5 and tk / 2 < hi: hi = tk / 2; edge[1] = False
+            along += 1
+            lo, hi, edge = halfway(across, P[j], n[j], lo, hi, others, lines)   # halfway to each line that crosses it
             LO[j], HI[j], d[j] = lo, hi, (lo + hi) / 2; alone += edge[0] and edge[1]
         if along < 0.5 * inside.sum(): rep['ways that mostly cross their area, km'] += km; continue
         k = ~np.isnan(LO)
@@ -793,6 +807,97 @@ def widen_malls(ways, MP):
     log('pedestrian streets and squares', {k: round(float(v), 1) for k, v in rep.items()})
 
 
+def chord(A, p, v):
+    """The piece of area A through point p along direction v (at most MALL_REACH metres each way), or None."""
+    ch = shapely.intersection(A, shapely.linestrings([p - MALL_REACH * v, p + MALL_REACH * v]))
+    parts = [g for g in shapely.get_parts(ch) if g.geom_type == 'LineString' and shapely.distance(g, shapely.Point(p)) < 1e-6]
+    return parts[0] if parts else None
+
+
+def halfway(across, p, n, lo, hi, others, lines):
+    """A way's share of a cross-section `across` of its area, through its point p square to it (n): from lo to hi along n,
+    ending halfway to each line (lines, in the tree others) that crosses it. -> (lo, hi, [whether each side reached the
+    area's edge])."""
+    edge = [True, True]
+    for k in others.query(across, predicate='intersects'):
+        for g in shapely.get_parts(shapely.intersection(lines[k], across)):
+            if g.geom_type != 'Point': continue   # a line along the cross-section itself
+            tk = float((shapely.get_coordinates(g)[0] - p) @ n)
+            if tk < -0.5 and tk / 2 > lo: lo = tk / 2; edge[0] = False
+            elif tk > 0.5 and tk / 2 < hi: hi = tk / 2; edge[1] = False
+    return lo, hi, edge
+
+
+PLAZA_MAX = 20.0     # metres: the most room a footway or path across a plaza is given (the drawing spreads its walkers over 0.7 of it)
+PLAZA_KINDS = ('path', 'footpath', 'shared', 'track')   # the mapped links people walk that take a plaza's room (not steps, crossings or malls)
+PLAZA_NEAR = 3.0     # metres: a link takes the room measured at the cross-section nearest its middle, if one lies this near
+PLAZA_ROOF = 0.5     # a building covering more of a plaza than this stands under it or over it (a terrace on a podium, a mall
+                     # indoors): the plaza keeps its room
+PLAZA_REPORT = collections.Counter()
+
+
+def plaza_room(ways, MP):
+    """A footway or path across a plaza (place=square, a pedestrian or footway area: S['AREAS'] class 'plaza') has the plaza's
+    room, not the width it is mapped with: people cross a square spread out, not in file along its line. Every MALL_STEP
+    metres along such a way (of PLAZA_KINDS, walked, on the ground: not on a bridge or in a tunnel) where it lies in a plaza, a
+    cross-section square to it measures the plaza's clear width there: the plaza less the buildings standing in it
+    (S['PLAZA_BLD'], though a building covering more than PLAZA_ROOF of the plaza leaves it whole), shared with each line
+    that crosses the cross-section as a pedestrian street's is (`halfway`), so that ways side by side do not count the same
+    room twice; and, as for a pedestrian street that keeps its place, twice the nearer side, the width of a band on the way's
+    line. The way keeps these as '_room' (points, widths); each of its links takes the one nearest its middle, within
+    PLAZA_NEAR, at most PLAZA_MAX and never less than the way's own width (`room_at`). The width keeps its meaning in the
+    tiles (metres; the d byte's quarter metres). Counted in PLAZA_REPORT."""
+    rep = PLAZA_REPORT; rep.clear()
+    plazas = [g for g, c in S['AREAS'] if c == 'plaza']
+    cand = [m for m in MP if m['walk'] and m['kind'] in PLAZA_KINDS and not (m['br'] or m['tn'] or m['deck'])]
+    if not plazas or not cand: return
+    bld = list(S.get('PLAZA_BLD') or [])
+    if bld:
+        bt, clear = STRtree(bld), []
+        for p in plazas:
+            on = [bld[k] for k in bt.query(p, predicate='intersects')]
+            on = [b for b in on if shapely.intersection(b, p).area <= PLAZA_ROOF * p.area]
+            q = shapely.difference(p, shapely.union_all(on)) if on else p
+            rep['plaza taken by buildings, ha'] += (p.area - q.area) / 1e4
+            if not q.is_empty: clear.append(q)
+        plazas = clear
+    tree = STRtree(plazas)
+    lines = [shapely.linestrings(co) for co in ways if len(co) >= 2] + [shapely.linestrings(m['co']) for m in MP if len(m['co']) >= 2]
+    others = STRtree(lines)
+    for m in cand:
+        c = m['co']; s = cum(c)
+        if s[-1] < 1: continue
+        hit = tree.query(shapely.linestrings(c), predicate='intersects')
+        if not len(hit): continue
+        A = shapely.union_all([plazas[i] for i in hit])
+        ss = np.arange(MALL_STEP / 2, s[-1], MALL_STEP); P = at(c, s, ss)
+        q = np.clip(np.searchsorted(s, ss, 'right') - 1, 0, len(c) - 2); u = c[q + 1] - c[q]
+        u = u / np.maximum(np.hypot(*u.T), 1e-9)[:, None]; n = np.column_stack([-u[:, 1], u[:, 0]])
+        inside = shapely.contains_xy(A, P[:, 0], P[:, 1])
+        if not inside.any(): continue
+        pts, room = [], []
+        for j in np.flatnonzero(inside):
+            across = chord(A, P[j], n[j])
+            if across is None: continue
+            e = shapely.get_coordinates(across); lo, hi = sorted(float((x - P[j]) @ n[j]) for x in (e[0], e[-1]))
+            lo, hi, _ = halfway(across, P[j], n[j], lo, hi, others, lines)
+            pts.append(P[j]); room.append(max(2 * min(hi, -lo), 0.0))
+        if not room: continue
+        m['_room'] = (np.array(pts), np.array(room))
+        rep['ways'] += 1; rep['km in plazas'] += MALL_STEP * len(room) / 1000
+    log('footways and paths across plazas', {k: round(float(v), 1) for k, v in rep.items()})
+
+
+def room_at(a, line):
+    """A link's width where its way crosses a plaza (`plaza_room`): the room at the cross-section nearest the link's middle,
+    within PLAZA_NEAR, at most PLAZA_MAX and never less than its own. Takes '_room' out of the link's attributes a."""
+    room = a.pop('_room', None)
+    if room is None: return
+    pl = line[:, [0, 2]] * [1, -1]; s = cum(pl); mid = at(pl, s, np.array([s[-1] / 2]))[0]
+    d = np.hypot(*(room[0] - mid).T); j = int(np.argmin(d))
+    if d[j] <= PLAZA_NEAR: a['width'] = round(max(a['width'] or 0.0, min(float(room[1][j]), PLAZA_MAX)), 2)
+
+
 def taper(c, p, start=True):
     """Line c with its first TAPER metres (a third of it, if shorter) replaced by a straight run from point p."""
     if not start: return taper(c[::-1], p)[::-1]
@@ -816,6 +921,8 @@ def build(box=None):
     net = Net()
     CW, ways, MP = facts(box)
     log('carriageways', len(CW), 'mapped paths', len(MP))
+    net.report['motor only'] = {k: {kk: round(vv, 2) for kk, vv in v.most_common()} for k, v in motor_only(CW, ways, MP).items()}
+    log('motorways the State calls motor only, closed to riders', json.dumps(net.report['motor only']))
     segs, sdir = [], []
     for m in MP:   # what a mapped path beside a street is, to the street's probes
         if not m['walk'] or m['kind'] in ('crossing', 'steps'): continue
@@ -889,7 +996,7 @@ def build(box=None):
         if m['kind'] == 'crossing':
             cr = crossing_kind(m['t'], next((sign[vk(*p)] for p in m['co'] if vk(*p) in sign), None))
         MLI[mi] = net.add(m['co'], attrs(m['kind'], m['walk'], m['ride'], 2, oneway=m['oneway'], width=m['width'], lit=m['lit'],
-                                         sealed=m['sealed'], bridge=m['br'], tunnel=m['tn'], crossing=cr),
+                                         sealed=m['sealed'], bridge=m['br'], tunnel=m['tn'], crossing=cr, _room=m.get('_room')),
                           zmode(m, 0.05), ('w', m['oid'], 0, 0), way=mi)
     # mapped paths meet where OpenStreetMap joins them: each is cut at every vertex it shares with another, or with the end of
     # a street's chain (where that street's riding links meet)
@@ -1308,7 +1415,7 @@ def _links(idx):
                 d2 = strays(l2)
                 if d2 < dev and ptile.tile_of(l2) == (tx, ty): line, dev = l2, d2
         k0 = h31(*(int(v) for v in np.round(line[0] * 16))); k1 = h31(*(int(v) for v in np.round(line[-1] * 16)))
-        a = dict(L.a); kd = a['kind']
+        a = dict(L.a); kd = a['kind']; room_at(a, line)
         a.update(id=h31(*L.src, pi), ends=[k0, k1], line=line, src=L.src, ramp=ramp,
                  nodes=[NK.get(root[2 * j]), NK.get(root[2 * j + 1])],
                  walkWeek=week('walk', kd, land[j], a['walk']), rideWeek=week('ride', kd, land[j], a['ride']))
@@ -1603,6 +1710,14 @@ STATE_AGREES = {'Parking Lane': ('street', 'lane'), 'Intermittent/informal (on-r
 # not say whether a lane is marked there, and so agree with either of OpenStreetMap's kinds
 OFF_ROAD = {'Shared Use Path', 'Separated Path', 'Bicycle Path', 'Shared use path (off-road)', 'Separated path (off-road)'}   # the rest are on the carriageway
 STATE_REACH = {'r': 12.0, 'w': 6.0}   # metres from a riding line to the State's line taken for the same way (a road's, a path's)
+MOTOR_ONLY = 'Vehicle (motor) Only'   # Transport for NSW's name for a carriageway with no riding on it. Along a motorway it is
+                                      # where riders may not go (the Cahill Expressway, the Warringah Freeway), as its shoulders
+                                      # riders use are 'Emergency Stopping Lane' or 'High-speed Shoulder'; along other roads it also
+                                      # names streets riders may use (King Street, Newtown; a living street), so it closes motorways alone
+MOTOR_SHARE = 0.5                     # a motorway or its ramp is the State's motor only (or has its shoulder) where that line is along this share or more
+MOTOR_GAP = 150.0                     # metres: a run of motor only this short with the State's shoulder before and after is a break in
+                                      # its line where a ramp merges or leaves (18 to 92 m on the M4 at Homebush and Concord), not a closure
+BURIED = ('yes', 'covered')           # the tunnel tags under which a carriageway is not walked on its edge unless its tags say so (`buried`)
 
 
 def fetch(url, path):
@@ -1711,6 +1826,88 @@ def inputs(GEO):
             for p in g:   # each a footpath's outline
                 fp.append(dict(c=loc[k], width=width_tag(r.get('PathWidth', '')), length=width_tag(r.get('PathLength', '')), side=r.get('Side', ''), street=r.get('Street', ''))); k += 1
         pickle.dump(dict(source=rid, footpaths=fp), open(f'{out}/waverley.pkl', 'wb'), protocol=5); log("Waverley's footpaths", len(fp))
+
+
+def motor_only(CW, ways, MP):
+    """Takes the riders off the motorways and motorway ramps OpenStreetMap's tags open to them (bicycle=yes on class 0) where
+    the State's bicycle network calls the carriageway along them Vehicle (motor) Only, and then off those that lead only onto
+    or only off such a one, until none changes: the Cahill Expressway's ramps at Macquarie Street are tagged bicycle=yes, and
+    riding there is not allowed. A run of such ways no longer than MOTOR_GAP between ways the State gives riders a shoulder
+    along, at both ends, is a break in the State's line where a ramp merges or leaves, and stays; a way the State gives riders
+    a shoulder along is not closed for leading onto a closed one. -> the riding km closed, by why and class, and the gaps kept."""
+    path = f"{S['GEO']}/paths/bike.pkl"
+    rep = {'closed km, the State\'s motor only': collections.Counter(), 'closed km, leading only onto or off those': collections.Counter(),
+           'kept km, a break in the State\'s shoulder': collections.Counter()}
+    open_ = [i for i, f in enumerate(CW) if f['dirs'] and f['c'] == 0]
+    if not open_ or not os.path.exists(path): return rep
+    with open(path, 'rb') as fh: B = pickle.load(fh)
+    feats = [f for f in B['feats'] if f['what'] not in OFF_ROAD]
+    if not any(f['what'] == MOTOR_ONLY for f in feats): return rep
+    segs = np.concatenate([shapely.linestrings(np.stack([f['c'][:-1], f['c'][1:]], 1)) for f in feats])
+    motor = np.concatenate([np.full(len(f['c']) - 1, f['what'] == MOTOR_ONLY) for f in feats])
+    rides = np.concatenate([np.full(len(f['c']) - 1, f['what'] in STATE_KIND) for f in feats])
+    sd = np.concatenate([np.diff(f['c'], axis=0) for f in feats]); sd /= np.maximum(np.hypot(*sd.T), 1e-9)[:, None]
+    tree = STRtree(segs); km = lambda i: cum(ways[i])[-1] / 1000 * len(CW[i]['dirs']); share = {}
+    for i in open_:   # every 5 m along the way, the nearest of the State's lines running with it: motor only, or a riders' line
+        c = ways[i]; s = cum(c); n = max(int(s[-1] // 5), 2); d = (np.arange(n) + 0.5) * s[-1] / n; P = at(c, s, d)
+        q = np.clip(np.searchsorted(s, d, 'right') - 1, 0, len(c) - 2); u = c[q + 1] - c[q]; u = u / np.maximum(np.hypot(*u.T), 1e-9)[:, None]
+        pi, gi = tree.query(shapely.points(P), predicate='dwithin', distance=STATE_REACH['r'])
+        ok = np.abs((u[pi] * sd[gi]).sum(1)) > 0.85; pi, gi = pi[ok], gi[ok]
+        dist = shapely.distance(segs[gi], shapely.points(P[pi])); best = {}
+        for a, g, dd in zip(pi, gi, dist):
+            if a not in best or dd < best[a][0]: best[a] = (dd, g)
+        share[i] = (sum(1 for v in best.values() if motor[v[1]]) / n, sum(1 for v in best.values() if rides[v[1]]) / n)
+    vk_ = lambda p: (round(float(p[0]), 2), round(float(p[1]), 2))
+    ends = {vk_(ways[i][e]) for i in open_ for e in (0, -1)}
+    at_pt = collections.defaultdict(list)   # at each such end, the riding ways there: (carriageway or path, index, where on it)
+    def note(w, i, c):
+        for k, p in enumerate(c):
+            p = vk_(p)
+            if p in ends: at_pt[p].append((w, i, 'start' if k == 0 else 'end' if k == len(c) - 1 else 'mid'))
+    for i, f in enumerate(CW):
+        if f['dirs']: note('c', i, ways[i])
+    for j, m in enumerate(MP):
+        if m['ride']: note('m', j, m['co'])
+    def dirs(w, i): return CW[i]['dirs'] if w == 'c' else ({1} if MP[i]['oneway'] else {1, -1})
+    def leaves(w, i, pos): d = dirs(w, i); return bool(d) and (pos == 'mid' or (pos == 'start' and 1 in d) or (pos == 'end' and -1 in d))
+    def arrives(w, i, pos): d = dirs(w, i); return bool(d) and (pos == 'mid' or (pos == 'end' and 1 in d) or (pos == 'start' and -1 in d))
+    def ends_of(i, d): return (ways[i][-1], ways[i][0]) if d == 1 else (ways[i][0], ways[i][-1])   # head, tail
+    # the ways the State calls motor only, in runs joined end to end; a short run with a riders' shoulder before and after stays
+    closed = {i for i in open_ if share[i][0] >= MOTOR_SHARE}; seen = set()
+    for i in sorted(closed):
+        if i in seen: continue
+        run, todo = {i}, [i]
+        while todo:
+            k = todo.pop()
+            for p in (ways[k][0], ways[k][-1]):
+                for w, j, _ in at_pt[vk_(p)]:
+                    if w == 'c' and j in closed and j not in run: run.add(j); todo.append(j)
+        seen |= run; up = down = False
+        for k in run:
+            for d in CW[k]['dirs']:
+                head, tail = ends_of(k, d)
+                down |= any(w == 'c' and j not in run and CW[j]['c'] == 0 and share.get(j, (0, 0))[1] >= MOTOR_SHARE and leaves(w, j, pos) for w, j, pos in at_pt[vk_(head)])
+                up |= any(w == 'c' and j not in run and CW[j]['c'] == 0 and share.get(j, (0, 0))[1] >= MOTOR_SHARE and arrives(w, j, pos) for w, j, pos in at_pt[vk_(tail)])
+        if up and down and sum(cum(ways[k])[-1] for k in run) <= MOTOR_GAP:
+            closed -= run
+            for k in run: rep['kept km, a break in the State\'s shoulder'][CW[k]['hw']] += km(k)
+    for i in closed: rep['closed km, the State\'s motor only'][CW[i]['hw']] += km(i); CW[i]['dirs'] = set()
+    # then, in the directions riders may ride them, the motorways and ramps that arrive where every way on is one closed here
+    # (or that leave where every way in is): ways meet where they share a point; an end no other riding way meets is the map's
+    # edge, and one where the ways on were closed to riders before (a motorway with no bicycle tag) is left as it was
+    shut = lambda xs: any(x[0] == 'c' and x[1] in closed for x in xs)
+    changed = True
+    while changed:
+        changed = False
+        for i in open_:
+            if share[i][1] >= MOTOR_SHARE: continue
+            for d in sorted(CW[i]['dirs']):
+                head, tail = ends_of(i, d)
+                on = [x for x in at_pt[vk_(head)] if x[:2] != ('c', i)]; back = [x for x in at_pt[vk_(tail)] if x[:2] != ('c', i)]
+                if (shut(on) and not any(leaves(*x) for x in on)) or (shut(back) and not any(arrives(*x) for x in back)):
+                    L0 = km(i); CW[i]['dirs'] = CW[i]['dirs'] - {d}; closed.add(i); changed = True
+                    rep['closed km, leading only onto or off those'][CW[i]['hw']] += L0 - km(i)
+    return rep
 
 
 def state_kinds(net):

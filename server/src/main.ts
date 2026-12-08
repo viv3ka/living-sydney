@@ -17,6 +17,7 @@ import { Runner } from './core/runtime.ts';
 import { Store } from './core/store.ts';
 import { userAgent } from './core/http.ts';
 import { Intelligence } from './intel/engine.ts';
+import { PERIOD, presentHour } from './movement/hour.ts';
 import { ships } from './adapters/sea/_ships.ts';
 import { CITY, DEFAULT_CITY } from '../../shared/city.ts';
 
@@ -39,6 +40,7 @@ const startPolling = () => runners.sort((a, b) => a.adapter.intervalMs - b.adapt
 for (const a of adapters) if (!registry.some((r) => r.id === a.id)) console.warn(`adapter ${a.id} has no registry record`);
 
 const intel = new Intelligence(store, db);
+const present = presentHour(store, db); // the env reading `movement` (server/src/movement/hour.ts, workstream L)
 const seen = new Map<string, string>();
 const safe = (name: string, fn: () => void) => () => { try { fn(); } catch (e) { console.error(`${name}:`, e); } };
 const timers = [
@@ -48,6 +50,7 @@ const timers = [
   setInterval(safe('events', () => db?.writeEvents(store, seen)), 60000),
   setInterval(safe('prune', () => db?.prune(FRAME_HOURS, EVENT_DAYS)), 15 * 60e3),
   setInterval(safe('intel', () => intel.tick()), 20000),
+  ...(present ? [setInterval(safe('movement', () => present.tick()), PERIOD)] : []),
 ];
 setTimeout(safe('intel', () => intel.tick()), 15000);
 

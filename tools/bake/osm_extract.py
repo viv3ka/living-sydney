@@ -18,7 +18,8 @@ ROAD_TAGS = ('junction', 'width', 'footway', 'crossing', 'crossing:markings', 'o
 PATH_TAGS = ('foot', 'bicycle', 'access', 'vehicle', 'motor_vehicle', 'segregated', 'surface', 'tracktype', 'smoothness', 'lit',
              'incline', 'width', 'est_width', 'oneway', 'oneway:bicycle', 'junction', 'sidewalk', 'sidewalk:left', 'sidewalk:right',
              'sidewalk:both', 'cycleway', 'cycleway:left', 'cycleway:right', 'cycleway:both', 'footway', 'cycleway:width',
-             'crossing', 'crossing:markings', 'crossing:signals', 'informal', 'indoor', 'level', 'conveying', 'sac_scale', 'covered', 'area')
+             'crossing', 'crossing:markings', 'crossing:signals', 'informal', 'indoor', 'level', 'conveying', 'sac_scale', 'covered', 'area',
+             'tunnel')
 STOP_TAGS = ('name', 'ref', 'railway', 'public_transport', 'highway', 'amenity', 'train', 'subway', 'light_rail', 'tram', 'bus', 'ferry',
              'station', 'entrance', 'level', 'network')
 def stop_kind(t):

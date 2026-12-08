@@ -305,3 +305,77 @@ def decays(con):
         f = fit_beta(*get(where)); f['iacono'] = iacono; res['check_' + k] = f
     res['waves'] = [w[0] for w in con.execute("select distinct wave from trips order by 1").fetchall()]
     return res
+
+
+# -- walks from work and back to it (the orchestrator's decision 7 of 8 December 2026: lunch held to the survey)
+SHOPPING = 'Buy Something'     # VISTA's destination purpose for a trip to a shop (VISTA_PURPOSE: shopping)
+FROM_WORK = {'out': "origpurp2 = 'Own Workplace' and destpurp1 not in ('At Home', 'Work Related')",
+             'back': "destpurp2 = 'Own Workplace' and origpurp1 not in ('At Home', 'Work Related')"}
+
+
+def from_work(d):
+    """Walks from the walker's own workplace to somewhere other than home or other work, and back to it from such a place
+    (lunch, a coffee, an errand in the working day), in the three latest waves: a worker a day (VISTA's weighted trips over
+    its weighted people with any work, as the rates by council are made), their length (cumdist), the hours they start,
+    and the purposes VISTA gives them, unweighted as `purpose_share` counts them, so that the purposes laid from homes can
+    leave them out. A walk from work to another place and on (work, a cafe, a shop) counts only its first and last legs."""
+    import duckdb
+    con = duckdb.connect()
+    M, P = _mode_case(), _purpose_case()
+    tr = ' union all '.join(f"""select '{w}' wave, persid, dayType daytype, try_cast(replace(starthour, ',', '') as int) hr, linkmode, trippurp, origpurp1,
+        origpurp2, destpurp1, destpurp2, try_cast(replace(cumdist, ',', '') as double) km, try_cast(replace(trippoststratweight, ',', '') as double) w
+        from read_csv_auto('{d}/trips_vista_{w}.csv', all_varchar=true)""" for w in WAVES_NEW)
+    pp = ' union all '.join(f"""select persid, dayType daytype, anywork, try_cast(replace(perspoststratweight, ',', '') as double) w
+        from read_csv_auto('{d}/person_vista_{w}.csv', all_varchar=true)""" for w in WAVES_NEW)
+    con.execute(f"create table pp as select * from ({pp}) where w is not null and not isnan(w)")
+    con.execute(f"""create table t as select *, w / avg(w) over (partition by wave) wn,
+        case when {FROM_WORK['out']} then 'out' when {FROM_WORK['back']} then 'back' end leg from ({tr}) where w > 0""")
+    out = {}
+    for dt in ('Weekday', 'Weekend'):
+        workers, persons = con.execute(f"select sum(w) filter (where anywork = 'Yes'), sum(w) from pp where daytype = '{dt}'").fetchone()
+        e = {}
+        for leg in ('out', 'back', None):
+            cond = f"leg = '{leg}'" if leg else 'leg is not null'
+            s, n = con.execute(f"""select sum(t.w), count(*) from t join pp using (persid) where t.daytype = '{dt}' and {M} = 'walk' and {cond}""").fetchone()
+            x = con.execute(f"select km, wn from t where daytype = '{dt}' and {M} = 'walk' and {cond} and km > 0").fetchall()
+            km = np.array([r[0] for r in x]); wn = np.array([r[1] for r in x])
+            one = {'perWorker': round(s / workers, 4), 'perPerson': round(s / persons, 4), 'n': n} if n >= MIN_N else {'perWorker': None, 'n': n,
+                   'why': f'fewer than {MIN_N} trips in the sample'}
+            if len(km) >= MIN_N: one |= {'meanKm': round(float((km * wn).sum() / wn.sum()), 3), 'median': round(_wq(km, wn, [0.5])[0], 3)}
+            if leg: e[leg] = one
+            else: e |= one
+        if e['n'] >= MIN_N:
+            rs = con.execute(f"select hr, sum(wn) from t where daytype = '{dt}' and {M} = 'walk' and leg is not null and hr between 0 and 23 group by 1").fetchall()
+            a = np.zeros(24)
+            for hr, s in rs: a[hr] = s
+            e['shares'] = [round(float(v), 4) for v in a / a.sum()]
+        # the purposes VISTA gives them, counted as the rhythms count trips (unweighted, starting in a known hour)
+        rs = con.execute(f"""select {P} p, count(*), sum(wn) from t where daytype = '{dt}' and {M} = 'walk' and leg is not null and hr between 0 and 23
+            group by 1 order by 2 desc""").fetchall()
+        e['byPurpose'] = {p: {'n': n, 'weighted': round(float(s), 1)} for p, n, s in rs}
+        e['workers'] = round(workers); e['persons'] = round(persons)
+        out[dt.lower()] = e
+    out['where'] = FROM_WORK
+    return out
+
+
+def shopping(d):
+    """Trips to buy something, by every mode, a person a day, in the three latest waves (VISTA's weighted trips whose
+    destination purpose is Buy Something over its weighted people, as the rates by council are made): how many visits the
+    shops and places to eat take a day, for the walks about a centre (the model's walk.centre, which counts a shop or a
+    place to eat as the visits a day the survey's shopping trips give it)."""
+    import duckdb
+    con = duckdb.connect()
+    tr = ' union all '.join(f"""select persid, dayType daytype, destpurp1, try_cast(replace(trippoststratweight, ',', '') as double) w
+        from read_csv_auto('{d}/trips_vista_{w}.csv', all_varchar=true)""" for w in WAVES_NEW)
+    pp = ' union all '.join(f"""select persid, dayType daytype, try_cast(replace(perspoststratweight, ',', '') as double) w
+        from read_csv_auto('{d}/person_vista_{w}.csv', all_varchar=true)""" for w in WAVES_NEW)
+    con.execute(f"create table pp as select * from ({pp}) where w is not null and not isnan(w)")
+    con.execute(f"create table t as select * from ({tr}) where w > 0")
+    out = {}
+    for dt in ('Weekday', 'Weekend'):
+        persons, = con.execute(f"select sum(w) from pp where daytype = '{dt}'").fetchone()
+        s, n = con.execute(f"""select sum(t.w), count(*) from t join pp using (persid) where t.daytype = '{dt}' and t.destpurp1 = '{SHOPPING}'""").fetchone()
+        out[dt.lower()] = {'perPerson': round(s / persons, 4), 'n': n, 'persons': round(persons)} if n >= MIN_N else {'perPerson': None, 'n': n}
+    out['where'] = f"destpurp1 = '{SHOPPING}', every mode"
+    return out
