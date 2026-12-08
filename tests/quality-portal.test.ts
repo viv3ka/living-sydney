@@ -308,6 +308,21 @@ describe.runIf(MEL)('the count adapters through what a portal can do', () => {
     }, 120_000);
   }
 
+  it('pedestrian counters, every sum of the table at 8% for 100 minutes from 4 pm, past the turn of the hour shown at 4:36: the hour from 2 pm, shown whole before it fell, is never judged on its look again, whole, at 8% (the seventh review, 2)', async () => {
+    const F2 = T + 6 * H, cut = { from: T + 8 * H, to: T + 8 * H + 100 * MIN, share: 0.08 }, w = pedWorld({ cut: [cut] }), named: string[] = [];
+    let failed = 0, after = 0;
+    await drive('ped', w, schedule(T, T + 14 * H, EVERY.ped, {}), [], (p) => {
+      readsBack(p); if (p.threw) failed++;
+      // the feed's standing, as stored: none down for the hour that fell, or since it
+      const f = (p.stored as Kept).feed, r = f?.reason as any;
+      if (f && f.state !== 'counted' && ((f.since ?? Infinity) <= F2 || r?.at === F2)) named.push(`${iso(p.at)} ${f.state} since ${iso(f.since!)}`);
+      if (p.at >= cut.to + H && p.list.some((e) => e.basis === 'observed')) after++;
+    }, (at) => at >= cut.from && at < cut.from + 10 * MIN);
+    expect(failed, 'failed polls').toBe(2);
+    expect(named.slice(0, 3), `${named.length} polls with the feed down for the hour that fell`).toEqual([]);
+    expect(after, 'polls with counts an hour after the sums come back').toBeGreaterThan(0);
+  }, 120_000);
+
   /** `world`, its answers to requests matching `match` cut to the rows of `keep`, while `cut` lasts. */
   const cutting = (world: any, match: string, keep: (r: any) => boolean, cut: { from: number; to: number }) => ({
     ...world, json: (now: number) => async (u: string) => {
