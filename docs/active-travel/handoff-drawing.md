@@ -1084,3 +1084,203 @@ What the runs say:
   further behind; that waits on a word.
 - **Between readings** the frame costs the same before and after: `frame()`'s median moved by −0.5 to +0.5 ms on the
   laptop and −2.2 to +1.5 ms slowed.
+
+
+## Room on the ways out, a ground's crowd, and pulses found by node (8 December 2026)
+
+Before building the page's half of L's ground's crowd (`claude/active-travel-l-hour-652391`, 33ba407: `Pulse.span`) I
+checked what of it the page could draw. On the model's written third bakes, the links leaving a ground's stations could
+show 0.2 to 69% of a Sydney ground's crowd in its 35 minutes and 3.6 to 38% of a Melbourne one's: each link's places are
+spaced for its ordinary week (`STATION_HEADROOM` 3.5 beside a station), and a ground's day is not ordinary. Ordinary
+pulses met the same limit: a train's 300 people fitted at the median station 13% in Sydney and 2% in Melbourne in the
+page's 90 s, the rest stretched into a trickle and cut at 15 minutes. The orchestrating session's word: the page's own
+mend, for every pulse; a ground's crowd the simple way; a route on to the ground and a rebuild of tiles when a pulse comes
+both put off until people are first on the live site. Timing the crowd then found that pulses as a whole cost a tile's
+pass seconds with a reading like L's; that is mended too. Nothing is pushed, merged or deployed.
+
+| Commit | What |
+|---|---|
+| 899a9c0 | the way out of a marked node has room for the people who leave by it |
+| 97ed9ac | a ground's crowd over its span, in the streams' density |
+| 1c9da5a | a pulse's ways out found by node, not by walking every tile's streams |
+| (this commit) | this section |
+
+`npm test` gives 434 passed and 91 skipped; with `CITY=melbourne`, 600 passed and 43 skipped. The typecheck is clean.
+
+### Room on the way out of a marked node (899a9c0)
+
+- A walking stream whose way starts at a node the bake marks in byte 6 (a station's, a stop's or a wharf's) has places at
+  most the smallest gap apart (1.6 m for walkers, 3 m for runners), along its way and across the band its people keep in,
+  shared between the streams of one kind, whatever its week. Across: as many lanes as fit 1.6 m apart in the band
+  (`band()`, now one function for the plan and the data texture), so one on a footpath of 1.8 m and five on a 10 m mall.
+- It is built when a tile's plan is made, for every marked node, listed in `stations.json` or not. The way in, and every
+  other link, keep the gap their week gives them. The people an hour are what they were; each place holds fewer of them.
+- Tests: `tests/people-room.test.ts`, three, two failing before (the gaps, and a tram's 60 people held in 90 s where the
+  week alone stretched them over 26 minutes; the third, that the way in keeps its gap, guards).
+
+**What it adds.** The bake marks every bus and tram stop: 53,000 to 56,000 walking streams start at a marked node in
+Sydney, 36,000 to 53,000 in Melbourne (the model's bakes and N's). Over every tile of
+N's third bakes (no weeks), the slots go from 5,847,036 to 7,517,887 in Sydney (+28.6%) and from 9,951,291 to 10,911,070
+in Melbourne (+9.6%); on the model's written third bakes, +37.1% and +13.5%. In the views measured, +8 to +14%. Making a
+tile's plan takes what it took: median 0.25 ms in Sydney and 0.9 ms in Melbourne, 2.2 and 3.9 ms at the 90th percentile,
+before and after.
+
+**The cost**, measured as under "The cost on the third bakes" (the same harness, windows, views and tiers, on N's third
+bakes), the people's build before (5457e9b) and after (899a9c0) each in a page of its own beside two base pages (3e26add):
+one pass of every view, a second of the near view, and the people on − off, p10 of the frame time in ms. Other sessions
+kept the load at 7 to 28 for the first passes. The figures up close are as many as their slot cap allows, so where the
+room puts more slots near the eye, the figures reach less far.
+
+**Sydney, a laptop's window** (load 7 to 28; up close, a second pass after the slash)
+
+| View | Tier | Base | Base − base | People | Room | Share, people | Share, room | `frame()` added, people → room | Slots | Figures up close | Their reach (m) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| near | high | 2.83 | -0.01 | +0.05 / +0.05 | +0.04 / +0.26 | +2% / +1% | +1% / +5% | 0.3 → 0.2 | 130,012 → 144,326 | 6,573 → 6,446 | 346 → 307 |
+| near | medium | 2.35 | -0.00 | +0.04 / +0.15 | +0.05 / -0.04 | +2% / +3% | +2% / -1% | 0.2 → 0.2 | 130,012 → 144,326 | 4,724 → 4,686 | 293 → 273 |
+| near | low | 1.51 | +0.14 | +0.00 / +0.05 | +0.03 / +0.08 | +0% / +2% | +2% / +3% | 0.2 → 0.2 | 130,012 → 144,326 | 3,238 → 3,272 | 241 → 234 |
+| near | mini | 1.58 | +0.16 | -0.03 / +0.12 | +0.04 / -0.01 | -2% / +7% | +2% / -0% | 0.2 → 0.1 | 128,167 → 142,072 | 1,387 → 1,418 | 174 → 174 |
+| mid | high | 8.10 | -0.53 | +0.61 | +0.53 | +8% | +7% | 0.5 → 0.7 | 216,095 → 246,540 | 0 | – |
+| mid | medium | 4.30 | -0.01 | -0.16 | +0.06 | -4% | +1% | 0.5 → 0.3 | 216,095 → 246,540 | 0 | – |
+| mid | low | 2.63 | +0.05 | +0.04 | +0.10 | +1% | +4% | 0.2 → 0.3 | 216,095 → 246,540 | 0 | – |
+| mid | mini | 1.53 | +0.17 | +0.06 | +0.04 | +3% | +2% | 0.1 → 0.2 | 149,239 → 166,078 | 0 | – |
+| open | high | 6.69 | +0.29 | -0.80 | +0.37 | -12% | +5% | 0.8 → 0.5 | 218,004 → 240,844 | 0 | – |
+| open | medium | 7.61 | +0.06 | -0.20 | +0.38 | -3% | +5% | 0.4 → 0.5 | 218,004 → 240,844 | 0 | – |
+| open | low | 3.65 | +0.02 | +0.05 | +0.11 | +1% | +3% | 0.1 → -0.1 | 218,004 → 240,844 | 0 | – |
+| open | mini | 1.75 | +0.09 | +0.00 | -0.01 | +0% | -1% | 0.0 → 0.0 | 80,623 → 89,280 | 0 | – |
+
+**Sydney, a phone's window** (load 7 to 14; up close, a second pass after the slash)
+
+| View | Tier | Base | Base − base | People | Room | Share, people | Share, room | `frame()` added, people → room | Slots | Figures up close | Their reach (m) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| near | high | 2.17 | -0.04 | +0.18 / +0.17 | +0.15 / +0.16 | +8% / +8% | +7% / +8% | 0.1 → 0.2 | 130,012 → 144,326 | 6,573 → 6,446 | 346 → 307 |
+| near | medium | 2.20 | +0.02 | +0.06 / -0.02 | -0.03 / -0.02 | +3% / -1% | -1% / -1% | 0.1 → 0.1 | 130,012 → 144,326 | 4,724 → 4,686 | 293 → 273 |
+| near | low | 0.94 | +0.00 | -0.00 / +0.02 | +0.03 / +0.01 | -0% / +2% | +3% / +1% | 0.1 → 0.1 | 130,012 → 144,326 | 3,238 → 3,272 | 241 → 234 |
+| near | mini | 0.88 | -0.01 | +0.01 / +0.01 | +0.03 / +0.02 | +1% / +1% | +3% / +2% | 0.1 → 0.1 | 128,167 → 142,072 | 1,387 → 1,418 | 174 → 174 |
+| mid | high | 2.27 | +0.08 | -0.21 | -0.30 | -11% | -16% | 0.3 → 0.3 | 198,266 → 223,186 | 0 | – |
+| mid | medium | 2.25 | -0.06 | +0.06 | +0.01 | +2% | +1% | 0.5 → 0.3 | 198,266 → 223,186 | 0 | – |
+| mid | low | 1.07 | +0.09 | -0.13 | +0.05 | -11% | +4% | 0.2 → 0.2 | 198,266 → 223,186 | 0 | – |
+| mid | mini | 0.87 | +0.01 | -0.05 | -0.08 | -6% | -8% | 0.1 → 0.1 | 146,271 → 162,350 | 0 | – |
+| open | high | 2.89 | +0.09 | -0.28 | -0.32 | -11% | -13% | 0.3 → 0.4 | 201,219 → 222,357 | 0 | – |
+| open | medium | 2.89 | -0.02 | +0.09 | +0.06 | +3% | +2% | 0.2 → 0.3 | 201,219 → 222,357 | 0 | – |
+| open | low | 1.42 | +0.01 | +0.01 | +0.04 | +0% | +3% | 0.1 → 0.1 | 201,219 → 222,357 | 0 | – |
+| open | mini | 0.85 | +0.00 | -0.01 | -0.01 | -1% | -1% | 0.0 → 0.0 | 80,623 → 89,280 | 0 | – |
+
+**Melbourne, a laptop's window** (load 7 to 11; up close, a second pass after the slash)
+
+| View | Tier | Base | Base − base | People | Room | Share, people | Share, room | `frame()` added, people → room | Slots | Figures up close | Their reach (m) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| near | high | 5.19 | -0.15 | -0.21 / +0.05 | +0.53 / +0.02 | -4% / +1% | +10% / +0% | 0.3 → 0.3 | 221,638 → 241,132 | 6,790 → 6,566 | 383 → 329 |
+| near | medium | 4.08 | -0.07 | +0.03 / +0.12 | -0.11 / -0.02 | +1% / +3% | -3% / -0% | 0.3 → 0.2 | 221,638 → 241,132 | 4,896 → 4,671 | 332 → 272 |
+| near | low | 2.35 | +0.08 | +0.06 / +0.05 | +0.03 / +0.04 | +2% / +2% | +1% / +2% | 0.2 → 0.1 | 221,638 → 241,132 | 2,563 → 3,163 | 241 → 211 |
+| near | mini | 1.57 | +0.05 | -0.02 / -0.01 | -0.07 / -0.08 | -1% / -1% | -5% / -5% | 0.1 → 0.2 | 144,870 → 160,388 | 1,037 → 1,199 | 174 → 174 |
+| mid | high | 5.70 | +0.04 | -1.27 | -1.17 | -24% | -25% | 0.4 → 0.4 | 364,742 → 395,727 | 0 | – |
+| mid | medium | 5.13 | -0.20 | -0.04 | -0.21 | -1% | -4% | 0.2 → 0.5 | 364,742 → 395,727 | 0 | – |
+| mid | low | 3.11 | -0.08 | +0.08 | -0.29 | +3% | -9% | 0.3 → 0.4 | 235,963 → 256,511 | 0 | – |
+| mid | mini | 2.06 | +0.10 | +0.05 | +0.02 | +2% | +1% | 0.3 → 0.3 | 154,642 → 171,321 | 0 | – |
+| open | high | 8.68 | +0.49 | -0.07 | +0.04 | -1% | +0% | 0.6 → 0.4 | 242,563 → 264,054 | 0 | – |
+| open | medium | 7.63 | +0.35 | +0.12 | -0.23 | +2% | -3% | 0.3 → 0.2 | 242,563 → 264,054 | 0 | – |
+| open | low | 3.81 | -0.18 | -0.12 | +0.04 | -3% | +1% | 0.1 → 0.2 | 124,126 → 134,699 | 0 | – |
+| open | mini | 2.22 | -0.01 | -0.01 | +0.00 | -0% | +0% | 0.0 → 0.0 | 0 → 0 | 0 | – |
+
+**Melbourne, a phone's window** (load 6 to 9; up close, a second pass after the slash)
+
+| View | Tier | Base | Base − base | People | Room | Share, people | Share, room | `frame()` added, people → room | Slots | Figures up close | Their reach (m) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| near | high | 2.49 | -0.09 | +0.18 / +0.15 | +0.08 / +0.08 | +7% / +6% | +3% / +3% | 0.2 → 0.2 | 210,073 → 228,169 | 6,790 → 6,566 | 383 → 329 |
+| near | medium | 2.09 | +0.11 | +0.08 / +0.18 | +0.17 / +0.18 | +4% / +7% | +7% / +7% | 0.1 → 0.2 | 210,073 → 228,169 | 4,896 → 4,671 | 332 → 272 |
+| near | low | 1.00 | +0.02 | +0.05 / +0.02 | +0.13 / +0.14 | +4% / +2% | +9% / +11% | 0.2 → 0.1 | 210,073 → 228,169 | 2,563 → 3,163 | 241 → 211 |
+| near | mini | 0.89 | +0.03 | +0.07 / -0.01 | +0.10 / +0.00 | +7% / -1% | +9% / +0% | 0.2 → 0.2 | 144,870 → 160,388 | 1,037 → 1,199 | 174 → 174 |
+| mid | high | 2.64 | +0.12 | +0.00 | -0.19 | +0% | -9% | 0.2 → 0.2 | 292,874 → 315,447 | 0 | – |
+| mid | medium | 2.40 | +0.05 | +0.01 | -0.07 | +1% | -3% | 0.4 → 0.3 | 292,874 → 315,447 | 0 | – |
+| mid | low | 1.28 | +0.10 | +0.03 | +0.11 | +2% | +7% | 0.2 → 0.3 | 281,924 → 303,516 | 0 | – |
+| mid | mini | 0.92 | +0.10 | -0.05 | +0.02 | -5% | +1% | 0.2 → 0.2 | 147,084 → 162,685 | 0 | – |
+| open | high | 3.33 | -0.07 | -0.04 | -0.33 | -1% | -11% | 0.2 → 0.2 | 187,114 → 206,640 | 0 | – |
+| open | medium | 3.11 | -0.05 | -0.01 | -0.11 | -0% | -4% | 0.1 → 0.1 | 187,114 → 206,640 | 0 | – |
+| open | low | 1.54 | +0.08 | -0.01 | -0.02 | -1% | -1% | 0.1 → 0.1 | 187,114 → 206,640 | 0 | – |
+| open | mini | 1.03 | +0.07 | -0.09 | +0.02 | -8% | +2% | 0.0 → 0.0 | 0 → 0 | 0 | – |
+
+**Melbourne, a phone's window, up close, at load 4 to 5: two more passes, with the two cuts**
+
+| Tier | Base | People | Room | Stations and wharves only | Stops at 3.2 m | Slots: people, room, stations and wharves, stops at 3.2 m | Reach (m): the same |
+|---|---|---|---|---|---|---|---|
+| high | 1.50 | +0.09 / +0.11 (+6%) | +0.10 / +0.09 (+6%) | +0.10 / +0.10 (+6%) | +0.09 / +0.10 (+6%) | 210,073, 228,169, 212,992, 219,362 | 383, 329, 380, 360 |
+| medium | 1.26 | +0.15 / +0.13 (+11%) | +0.15 / +0.15 (+11%) | +0.15 / +0.14 (+10%) | +0.14 / +0.13 (+10%) | 210,073, 228,169, 212,992, 219,362 | 332, 272, 332, 317 |
+| low | 0.95 | +0.02 / +0.02 (+2%) | +0.02 / +0.03 (+2%) | +0.02 / +0.01 (+2%) | +0.03 / +0.02 (+3%) | 210,073, 228,169, 212,992, 219,362 | 241, 211, 241, 241 |
+| mini | 0.89 | -0.00 / +0.02 (-0%) | +0.02 / +0.02 (+2%) | +0.01 / +0.03 (+1%) | +0.03 / +0.02 (+3%) | 144,870, 160,388, 147,526, 152,839 | 174, 174, 174, 174 |
+
+What the runs say:
+
+- **Up close, over two passes in each window, the room cost −0.11 to +0.53 ms and the people without it −0.21 to +0.18
+  ms.** Two rows reached a tenth of the frame: Melbourne's laptop window at high (+0.53 ms, 10%), which was +0.02 ms in
+  the second pass, and its phone window at low (+0.13 and +0.14 ms on a 1 ms frame, 9 and 11%), which was +0.02 and
+  +0.03 ms, as the people without the room, in two more passes at a quieter load (4 to 5). At the mid and open views every
+  row is 7% or less. Against the plan's budget, a tenth of the frame, no cut is needed for the cost.
+- **Melbourne's phone window up close at medium is just over the budget's line with or without the room**: in the quiet
+  passes +0.13 to +0.15 ms of 1.26, 10 to 12%, the people before and after alike (in the first pass, at a heavier load,
+  +0.08 to +0.18 ms of 2.09, 4 to 7% in the table), as on the third bake (+0.22 and +0.15). It is the people's own, not
+  the room's, and was so before today.
+- **The price is the figures' reach up close.** Their slot cap fills nearer the eye: in Melbourne's centre their reach
+  falls from 383 to 329 m at high, 332 to 272 m at medium and 241 to 211 m at low (12 to 18%); in Sydney's, 346 to 307 m,
+  293 to 273 m and 241 to 234 m. Beyond it the people are marks, as before.
+- **The two cuts the orchestrating session named**, measured on Melbourne's phone window up close: stations and wharves
+  only adds 0.3 to 0.4% of the slots over each city and keeps the reach (380, 332, 241 m), but leaves every bus and tram
+  stop as it was, including the tram stops that are Lakeside Stadium's only stations and half of the MCG's and AAMI
+  Park's; stops at one lane 3.2 m apart add 14.1% in Sydney and 4.8% in Melbourne over the city and keep more of the reach
+  (360, 317, 241 m). Neither changes the frame time measurably. I would keep the room whole; if the shorter reach matters
+  on the sheets, the second cut halves it.
+
+**What is drawn now**, on the model's written third bakes (their weeks failed review, so the figures are rough), at 0.85
+to a place at most, the stream's own people left out (a few hundredths of a place beside a station):
+
+| | Sydney, before | after | Melbourne, before | after |
+|---|---|---|---|---|
+| A tram's or bus's 100 in 90 s, median station | 38% | all | 5% | all |
+| A train's 300 in 90 s, median station (quartiles) | 13% (5 to 31%) | 82% (42% to all) | 2% (1 to 4%) | 63% (42 to 88%) |
+| A train's 300 in 10 minutes, median station | 64% | all | 12% | all |
+| Stations where a train's 300 fit in 90 s | 7 of 360 | 101 of 360 | 1 of 1,277 | 127 of 1,277 |
+
+| A ground's crowd in its 35 minutes | before | after | | before | after |
+|---|---|---|---|---|---|
+| Accor Stadium (83,500; one station) | 1.2% | 15% | Melbourne Cricket Ground (100,024) | 9.4% | 62% |
+| Sydney Cricket Ground (43,649) | 16% | 37% | Marvel Stadium (56,771) | 23% | 94% |
+| CommBank Stadium (30,000) | 31% | 74% | AAMI Park (30,050) | 7.1% | 78% |
+| Belmore Sports Ground (25,000) | 0.2% | 18% | Lakeside Stadium (15,000) | 3.6% | 90% |
+| ENGIE Stadium (25,000) | 3.9% | 48% | Rod Laver Arena (14,820) | 28% | 97% |
+| Jubilee Oval (24,000) | 15% | 83% | John Cain Arena (10,300) | 32% | all |
+| Ocean Protect Stadium (22,000) | 1.7% | 12% | Sidney Myer Music Bowl (10,000) | 38% | all |
+| the 14 Sydney grounds with a station | 0.2 to 69% | 12% to all | the 7 Melbourne ones | 3.6 to 38% | 62% to all |
+
+Accor Stadium and Ocean Protect Stadium stay low: each has one station for its whole crowd (19 and 6 ways out). Two
+counts went past the whole (Tennis Centre 109%, Wentworth Park 102%): a link both of whose ends are one station's nodes
+takes its share of a pulse each way. That is older than today, small, and left as it is.
+
+### A ground's crowd (97ed9ac)
+
+- A pulse with a `span` (read as `until` was, until the contract's type has it) is people leaving the station from its
+  time for that many seconds: no `PULSE_DELAY`, since L's time is when they leave. They are added to the density of each
+  stream leaving the station's nodes while the span lasts, at the moment the densities are worked out for and at the
+  minute their slope looks ahead to, so the crowd comes onto a link over a minute at the pass that begins it and leaves the
+  same way at its end.
+- As many as the stream holds at 0.85 to a place with its own people, and no more: the span is not stretched to fit.
+- Not skipped at 900 s past its time while the span lasts. No pulse of its own on the stream: a train's pulse keeps the
+  slot, and its people come out among the crowd.
+- The panel names the crowd (its `why`) on a link it leaves by while the span lasts and its people walk the link.
+- Tests: `tests/people-crowd.test.ts`, five, four failing before (the fifth, that a train keeps the slot, guards).
+- Cost: nothing in a frame; in the densities' pass, a pass over the 7 tiles around the MCG's 16 stations with a train at
+  each takes 12.1 ms, and 10.6 ms with the ground's crowd at each as well (11.3 ms with no pulse), after 1c9da5a.
+
+### Pulses found by node (1c9da5a)
+
+Every pulse walked every stream of every loaded tile to find the links leaving its station's nodes, and did so again for
+every tile written. My earlier measurements used readings with no pulses, and missed it. With a reading like L's (400
+pulses at stations across the city, the last ten minutes' vehicles), a pass over the tiles around each centre took:
+
+| | Tiles | No pulse | 400 pulses, before | 400 pulses, after |
+|---|---|---|---|---|
+| Sydney | 24 | 21 to 23 ms | 15.1 s (0.63 s a tile) | 23 ms (0.95 ms a tile) |
+| Melbourne | 25 | 47 to 53 ms | 53.5 s (2.1 s a tile) | 47 ms (1.7 ms a tile) |
+
+Each tile now keeps its ways out of a marked node by node when it loads, and a pulse none of whose nodes is in the tile
+being written is passed over at once. No page has drawn pulses from a live reading yet, so no visitor has met it; the
+staged passes measured earlier today stand, since a reading's pulses now add nothing to a tile's work. Test:
+`tests/people-pulse-index.test.ts`, two (the first fails before: 15,862 visits to streams where at most 462 are allowed).
