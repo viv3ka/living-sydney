@@ -2064,6 +2064,41 @@ cities and 0.6% and 0.5% beyond ×1.5, where one draw gave ×1.64 and 12%.
 - **Next:** M writes `bake17-city4` with the decisions in place; R draws the walking scenes again from it and the
   fresh sheets go to Viveka. The joins and the fifth network follow.
 
+**The morning's order, run** (9 December 2026, 9:16 to 9:25 am). The day's log ended whole at 9:16 (483 records, 8
+December 9:14 am to 9 December 9:14 am) and was copied to `review-q4/r6/log-whole.jsonl`.
+
+- **The replay.** `r10/log-timeline.mts` on the merged tree (the plan branch at bdd8705) and on the live code
+  (`r7/src40`) print the same but for the line naming the code: counts on the map for 1,406 minutes, every
+  counter on its usual for 35 as the feed missing (2:18 to 2:53 am), none of the three new sentences at any
+  minute, nothing off the map. The live site watched through the night did as the replay says.
+- **The reader.** `r10/log-against.mts` listed thirteen things to weigh: twelve looks, after the table came back
+  at 2:34 am beginning at 1:10, at the hour from midnight holding nothing where it had held 4,087, and one of the
+  count lines. The Q reviewer weighed them (its round eleven, `review-q4/r11`): they are looks the log's tool
+  made and the adapter never did, since a feed that goes missing keeps no look of the hour it judged last, a
+  rule older than round six. Its reader brought up to the merged code ends "nothing in this log against rounds
+  six to ten". On a like night where the table came back short, the merged code puts every counter on its usual
+  with "The counts for this hour are too few to show, after an hour whose counts fell." where the live code
+  would show 71 counts at 30% of the truth for ninety minutes. **Its verdict: nothing stands against deploying.**
+- **Found in the log, not of these rounds, and live last night:** at 3:14 am the count lines' API named 21 July
+  as its newest hour while the dataset was rebuilt, and for fifteen minutes the Sources panel and every count
+  line read "impaired since 2 pm on 18 November, and silent since 6 pm on 21 July." To Q for a later round: a
+  newest hour older than one already read is the API failing, a failed poll.
+- **Both suites** pass on the merged tree (Sydney 620, Melbourne 826, the model's 164, typecheck clean).
+- **Each city started as deployed** from the tree that would go out (`sydney` at d405cc4 with the plan branch
+  merged is the plan branch's tree, file for file), built, cold, on spare ports. Melbourne against the live site:
+  the same adapters; 98 pedestrian counters counted and 2 on their usual on both, 98 of the 100 the same in every
+  field (the two that differ, and four of Casey's, say "No count for this hour." on a store with no history where
+  the live one dates the silence); the 200 count lines the same; no `movement` reading, so L is dormant; a
+  counter's panel reads the same on both pages; nothing in the console; 270 MB resident after half a minute under
+  a 640 MB heap. Sydney: the same adapters and readings, nothing in the console, 292 MB after three minutes. The
+  feeds that need a key were dormant here, as they must be.
+- **What a visitor would notice of the deploy:** the three sentences a counter can show on a bad hour ("The
+  counts for this hour so far are too few to show."; "The counts for this hour fell after they were first
+  shown."; "The counts for this hour are too few to show, after an hour whose counts fell."), and one more row
+  in the Sources list of each city, "Wikidata: visitors a year to the places visitors go". L's and R's later
+  code goes with it and does nothing until a city has walking tiles. Told to Viveka at 9:30 am, to go at 11:00 am
+  unless she says hold.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
