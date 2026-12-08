@@ -381,7 +381,7 @@ class Correction(unittest.TestCase):
         np.testing.assert_allclose(f[36] * pm3[0], y3[0])          # the walkway at its counts on every day
         np.testing.assert_allclose(f[3], 2.0)                       # a weekday count: the weekend takes the weekday's factor
         self.assertTrue(counted[36] and counted[3]); self.assertEqual((who[36], who[3]), (0, 1))
-        np.testing.assert_allclose(f[4:16, 1:], f[4:16, :1].repeat(2, 1))   # round it, beyond the walkway's reach, the same
+        np.testing.assert_allclose(f[4:15, 1:], f[4:15, :1].repeat(2, 1))   # round it, beyond the walkway's reach (1 km), the same
         # a link's weekend reaches a visitor through its class: the class is chosen on the corrected week
         H = np.random.default_rng(1).random((5, 3, 24, 2)).astype(np.float32); g = np.array([[1, 2, 3], [4, 1, 1], [1, 1, 1], [2, .5, 8], [62, 62, 62]], float)
         np.testing.assert_allclose(W.relevel(W.features(H), H.sum((2, 3)), g), W.features(H * g[:, :, None, None].astype(np.float32)), atol=1e-5)
@@ -391,6 +391,80 @@ class Correction(unittest.TestCase):
         T = NS(sites=[NS(daily=None), state], hours=hours, known=np.isfinite(hours), daily_count=np.array([np.nan, 400.0]))
         import model as M
         np.testing.assert_allclose(M.site_counts(T), [[20.0, 60.0, np.nan], [400.0, 150.0, np.nan]])
+
+
+class OwnCount(unittest.TestCase):
+    """The review of c82caf4 (findings 2 and 3): what a count does to its own links and to those round it."""
+
+    def setUp(self):
+        from types import SimpleNamespace as NS
+        self.NS = NS; self.net = line_net(41); self.G = A.Graph(self.net, 'walk', 'metric')
+
+    def test_a_link_with_a_count_on_it_carries_that_count(self):
+        """A link touching another counted link was taken as carried in full by that count too, and the two counts' logs
+        were averaged: RMIT Building 14 counts 12,993 a weekday and was written 2,895, Arden Station's steps count 1,080 and
+        were written 5. A link with a count on it is decided by that count alone, whatever is near."""
+        NS = self.NS
+        f, share, who, counted = W.correction(self.net, self.G, [NS(links=[(10, 1.0)]), NS(links=[(11, 1.0)])], np.array([4.0, 0.25]),
+                                              np.ones(2), np.ones(2), np.full(40, 100.0))
+        self.assertAlmostEqual(f[10], 4.0); self.assertAlmostEqual(f[11], 0.25)
+        self.assertEqual((int(who[10]), int(who[11])), (0, 1)); self.assertTrue(counted[10] and counted[11])
+
+    def test_the_fade_is_in_metres(self):
+        """The hand-over says a count's pull fades with the metres along the network from it; it faded with the route's
+        cost, which is metres only for a walker on the flat (here a route three times dearer than its metres)."""
+        G = A.Graph(self.net, 'walk', 'metric'); G.cost = G.cost * 3.0
+        f, *_ = W.correction(self.net, G, [self.NS(links=[(0, 1.0)])], np.array([2.0]), np.ones(1), np.ones(1), np.full(40, 100.0))
+        self.assertAlmostEqual(np.log2(f[4]), np.exp(-150 / W.FADE_M), places=4)        # link 4 begins 150 m from link 0
+
+    def test_a_count_of_every_day_pulls_as_hard_as_one_of_one(self):
+        """A count speaking of more than one kind of day pulled the links round it harder than the hand-over says (0.70 of
+        its ratio in logs at 200 m, not 0.45): each day's correction was blended against another day's, which the same count
+        had made. A day borrows only from counts that do not speak of it."""
+        sites = [self.NS(links=[(0, 1.0)])]; pairs = W.reach(self.net, self.G, sites, [0])
+        for y3 in ([200.0, np.nan, np.nan], [200.0, 200.0, 200.0]):
+            f, *_ = W.correct_days(pairs, 40, sites, np.array([y3]), np.full((1, 3), 100.0), np.ones(1), np.ones(1), np.full((40, 3), 100.0))
+            self.assertAlmostEqual(np.log2(f[5, 0]), np.exp(-200 / W.FADE_M), places=4, msg=str(y3))
+            if np.isfinite(y3[1]): np.testing.assert_allclose(f[5], f[5, 0])
+
+
+class Observed(unittest.TestCase):
+    """The review of c82caf4 (finding 2): the page's hour, a link's volume times its class's share, came within 25% of the
+    counted hour in a third of hours at the counted sites, and the page says of them "as ... counted here". A link is
+    observed only if the page's weekday hours hold its count within 25% in nine of ten hours of twenty people or more: in
+    the classes the clustering gave, in another of the mode's, or in a class of its own; else it is tied."""
+
+    @staticmethod
+    def C(s, sat=0.5):
+        s = np.asarray(s, float)
+        return {'mode': 'walk', 'weekday': s.tolist(), 'saturday': s.tolist(), 'sunday': s.tolist(), 'level': {'saturday': sat, 'sunday': sat},
+                'tidal': [0.0] * 24, 'daylight': 0.0, 'weather': 'utility'}
+
+    def test_the_page_holds_the_count_or_the_link_is_tied(self):
+        from types import SimpleNamespace as NS
+        from modellib import observed as O
+        import model as M
+        peak = np.zeros(24); peak[[8, 17]] = 0.5; flat = np.zeros(24); flat[8:20] = 1 / 12
+        y = np.full((3, 24), np.nan); y[0, 8:20] = 100.0                      # counted from 8 am to 8 pm, a hundred an hour
+        how, gi, Vs, wd, we = O.try_classes(y, [self.C(peak), self.C(peak)], np.array([1.0, 3.0]), [(0, self.C(peak)), (1, self.C(flat))])
+        self.assertEqual((how, gi, wd), ('reclassed', 1, (12, 12))); np.testing.assert_allclose(Vs, [300.0, 900.0])
+        # a count like none of the classes waits for a class of its own, made from it, which holds it on the days it counted
+        y2 = np.full((3, 24), np.nan); y2[0, 6:22] = np.linspace(50, 200, 16); y2[1, 10:16] = 400.0
+        self.assertIsNone(O.try_classes(y2, [self.C(peak)], np.ones(1), [(0, self.C(peak)), (1, self.C(flat))]))
+        one = {'y': y2, 'H': np.ones((3, 24)), 'vol': np.ones(1), 'base': self.C(peak), 'mode': 'walk'}
+        new, res = O.own_classes([one], room=5)
+        g, Vs, (n, w) = res[0]
+        self.assertEqual((g, n, w), (0, 16, 16))
+        np.testing.assert_allclose(O.page_day(Vs[0], new[0], 0)[6:22], y2[0, 6:22], rtol=1e-3)
+        np.testing.assert_allclose(O.page_day(Vs[0], new[0], 1)[10:16], 400.0, rtol=1e-3)
+        self.assertIsNone(O.own_classes([one], room=0)[1][0][0])               # no room: it will be written tied
+        # in the week's bytes: kept, put in another class, or tied where a site gives only daily means (no hours to hold)
+        T = NS(hours=np.stack([y, np.full((3, 24), np.nan)]))
+        out = np.zeros((3, 4), np.uint8); out[:, 0] = W.volume_byte(np.array([100.0, 100.0, 50.0])); out[:, 3] = 3
+        Hc = {0: np.ones((3, 24)), 1: 3 * np.ones((3, 24)), 2: np.ones((3, 24))}
+        waiting, ck = M.observe(T, 'walk', {0: np.array([0, 1]), 1: np.array([2])}, Hc, np.zeros(3, int), out, [self.C(peak), self.C(flat)], 0)
+        self.assertEqual(out[:, 3].tolist(), [3, 3, 2]); self.assertEqual(out[:2, 1].tolist(), [2, 2])
+        self.assertEqual((ck['reclassed'], ck['dailyOnly'], waiting), (1, 1, []))
 
 
 class Correctors(unittest.TestCase):

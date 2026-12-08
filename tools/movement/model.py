@@ -149,18 +149,22 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
         json.dump({m: {'form': rep['modes'][m]['form'], 'scales': rep['modes'][m]['scales'], 'log': rep['modes'][m]['log'], 'logTerms': rep['modes'][m]['logTerms']} for m in modes}, f, indent=1)
     if stage == 'fit':
         _save(wd, tag, rep); return rep
-    sources = Sources(city); classes = [None]; weeks = {}
+    sources = Sources(city); classes = [None]; weeks = {}; waiting = {}; befores = {}
     shares = scooter_shares()
     for mode in modes:
         T, S, LG, form, fitset, why, thin, unseen, pu = fits[mode]
-        out, idx_all, cls, summary, vol, lab, before = make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources, len(classes) - 1)
+        out, idx_all, cls, summary, vol, lab, before, waiting[mode] = make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources, len(classes) - 1)
         for c, kinds in cls:
             if mode == 'ride': c['scooter'], c['scooterBasis'] = class_scooter(kinds, city, shares)
             classes.append(c)
         weeks[mode] = (idx_all, out)
+        rep['modes'][mode]['week'] = summary; befores[mode] = before
+    added = place_own(weeks, classes, waiting, {m: rep['modes'][m]['week'] for m in weeks})
+    N.log(f'{city}: {added} classes of their own for counted sites; {len(classes) - 1} classes in all')
+    for mode in modes:
+        T = fits[mode][0]; idx_all, out = weeks[mode]; before = befores.pop(mode)
         people = 2 ** (out[:, 0] / 14) - 1
-        rep['modes'][mode]['week'] = summary
-        for c_ in summary['countOnly']: print(f"{mode}: the model laid nothing at {c_['name'][:60]}; its links carry its count, {c_['count']}")
+        for c_ in rep['modes'][mode]['week']['countOnly']: print(f"{mode}: the model laid nothing at {c_['name'][:60]}; its links carry its count, {c_['count']}")
         rep['modes'][mode]['km'] = R.person_km(inp, inp.net, idx_all, people, mode, before)
         del before
         rep['modes'][mode]['busiest'] = R.busiest(inp.net, idx_all, people, [s for s in T.sites], inp.stops, E.grid)
@@ -494,8 +498,16 @@ def make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources
     for i, week in W.lay(T.sites, T.known, y, st, shape, zero).items():
         r = int(np.searchsorted(idx_all, i))
         if r < n and idx_all[r] == i: laid[r] = week.astype(np.float32)
+    junction = np.array([bool(getattr(s, 'junction', False)) for s in T.sites])
     for k in zero:
-        for i, _ in T.sites[k].links: who[i] = k; wt[i] = max(wt[i], st[k]); counted[i] |= st[k] >= 1.0
+        for i, _ in T.sites[k].links: who[i] = k; wt[i] = max(wt[i], st[k]); counted[i] |= st[k] >= 1.0 and not junction[k]
+    # the counted sites whose links may be written observed (observed.py): their rows, judged once the classes are made
+    seen = {}
+    for k in range(len(T.sites)):
+        if junction[k] or not (st[k] >= 1.0) or not any(counted[i] for i, _ in T.sites[k].links): continue
+        rr = np.searchsorted(idx_all, [i for i, _ in T.sites[k].links])
+        if (rr < n).all() and (idx_all[np.minimum(rr, n - 1)] == [i for i, _ in T.sites[k].links]).all(): seen[k] = rr
+    keep_h = {int(r) for rr in seen.values() for r in rr}; Hc = {}
     if laid:
         rr = np.array(sorted(laid)); X = np.stack([laid[r] for r in rr]); vol[rr] = X[:, 0].sum((1, 2)); feats[rr] = W.features(X)
     K = 48 if mode == 'walk' else 24
@@ -514,9 +526,10 @@ def make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources
         here = [r for r in laid if a <= r < a + CHUNK]
         if here: H[np.array(here) - a] += np.stack([laid[r] for r in here])
         v = H[:, 0].sum((1, 2))
+        for r in [r for r in keep_h if a <= r < a + CHUNK]: Hc[r] = H[r - a].sum(-1).astype(np.float64)
         tb, am = W.tide_byte(H)
         out[a:a + CHUNK, 0] = W.volume_byte(v); out[a:a + CHUNK, 1] = (lb + 1 + cls_offset).astype(np.uint8); out[a:a + CHUNK, 2] = tb
-        basis = np.where(counted[idx], 3, np.where(wt[idx] >= W.TIED_AT, 2, 1))
+        basis = W.basis(counted[idx], wt[idx])
         wi = who[idx]; src = np.where((basis >= 2) & (wi >= 0), site_src[np.maximum(wi, 0)], 1)
         out[a:a + CHUNK, 3] = (basis | (src << 2)).astype(np.uint8)
         Td = H.sum(3).astype(np.float64)
@@ -544,11 +557,73 @@ def make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources
         if mode == 'walk':
             c['children'] = np.round(np.clip(school[k] / np.maximum(wd[k], 1e-9), 0, 1), 4).tolist()
         classes.append((c, kinds[k]))
+    waiting, check = observe(T, mode, seen, Hc, lab, out, [c for c, _ in classes], cls_offset)
     summary = {'links': int(n), 'classes': K, 'observed': int((out[:, 3] & 3 == 3).sum()), 'tied': int((out[:, 3] & 3 == 2).sum()),
                'peopleWeekday': float((2 ** (out[:, 0] / 14) - 1).sum()),
                'countOnly': [{'name': T.sites[k].name, 'src': T.sites[k].src, 'count': round(float(y[k]), 1)} for k in zero],
-               'withheld': held_back}
-    return out, idx_all, classes, summary, vol, lab, before
+               'withheld': held_back, 'observedCheck': check}
+    return out, idx_all, classes, summary, vol, lab, before, waiting
+
+
+def observe(T, mode, seen, Hc, lab, out, cls, cls_offset):
+    """Steps 1 and 2 of observed.py for each counted site whose links carry its count (`seen`: site -> rows): kept in the
+    classes the clustering gave, or put in another of the mode's, its volumes scaled to its count over the hours it counted;
+    a site that gives only daily means is written tied. Changes `out` in place. Returns the sites that wait for a class of
+    their own (observed.own_classes) and the counts of each outcome, with the page's weekday hours against the counted
+    hours before and after."""
+    from modellib import observed as O
+    waiting = []; check = {'sites': len(seen), 'kept': 0, 'reclassed': 0, 'dailyOnly': 0, 'waiting': 0,
+                           'hoursBefore': [0, 0, 0], 'hoursAfter': [0, 0, 0]}      # hours tested, within 25%, within two
+    mine = [(g, c) for g, c in enumerate(cls)]
+    for k, rows in seen.items():
+        y = np.array(T.hours[k], float); rows = np.asarray(rows)
+        vol = np.array([Hc[int(r)][0].sum() for r in rows])
+        V0 = 2 ** (out[rows, 0] / 14.0) - 1
+        p0 = sum(O.page_day(v, cls[int(lab[r])]) for v, r in zip(V0, rows))
+        _tally(check['hoursBefore'], y[0], p0)
+        if not np.isfinite(y).any():
+            out[rows, 3] = (out[rows, 3] & ~np.uint8(3)) | np.uint8(2); check['dailyOnly'] += 1; continue
+        res = O.try_classes(y, [cls[int(lab[r])] for r in rows], vol, mine)
+        if res is None:
+            waiting.append({'k': k, 'rows': rows, 'mode': mode, 'y': y, 'H': sum(Hc[int(r)] for r in rows), 'vol': vol, 'base': cls[int(lab[rows[0]])]})
+            check['waiting'] += 1; continue
+        how, gi, Vs, _, _ = res
+        out[rows, 0] = W.volume_byte(Vs)
+        if how == 'reclassed': out[rows, 1] = np.uint8(gi + 1 + cls_offset)
+        check[how] += 1
+        V1 = 2 ** (out[rows, 0] / 14.0) - 1
+        _tally(check['hoursAfter'], y[0], sum(O.page_day(v, cls[int(out[r, 1]) - 1 - cls_offset]) for v, r in zip(V1, rows)))
+    return waiting, check
+
+
+def _tally(acc, y, p):
+    m = np.isfinite(y) & (y >= 20.0)
+    acc[0] += int(m.sum()); acc[1] += int((np.abs(p[m] - y[m]) <= 0.25 * y[m]).sum())
+    acc[2] += int((np.maximum(p[m] / y[m], y[m] / np.maximum(p[m], 1e-9)) <= 2.0).sum())
+
+
+def place_own(weeks, classes, waiting, summaries):
+    """Step 3 of observed.py over both modes: the waiting sites' classes of their own, in the room left under 256; a site
+    its class still fails is written tied. Changes the weeks' bytes and the classes in place."""
+    from modellib import observed as O
+    room = 255 - (len(classes) - 1)
+    allw = [w for m in waiting for w in waiting[m]]
+    for w in allw:
+        w['base'] = classes[int(weeks[w['mode']][1][w['rows'][0], 1])]
+    new, res = O.own_classes(allw, room)
+    first = len(classes)
+    for c in new: classes.append(c | {'key': f"{c['mode']}.counted.{len(classes) - first + 1:02d}"})
+    for w, (g, Vs, _) in zip(allw, res):
+        out = weeks[w['mode']][1]; rows = w['rows']; ck = summaries[w['mode']]['observedCheck']
+        if g is None:
+            out[rows, 3] = (out[rows, 3] & ~np.uint8(3)) | np.uint8(2); ck['tied'] = ck.get('tied', 0) + 1; continue
+        out[rows, 0] = W.volume_byte(Vs); out[rows, 1] = np.uint8(first + g); ck['ownClass'] = ck.get('ownClass', 0) + 1
+        V1 = 2 ** (out[rows, 0] / 14.0) - 1
+        _tally(ck['hoursAfter'], w['y'][0], sum(O.page_day(v, classes[first + g]) for v in V1))
+    for m in weeks:
+        out = weeks[m][1]; summaries[m]['observed'] = int((out[:, 3] & 3 == 3).sum()); summaries[m]['tied'] = int((out[:, 3] & 3 == 2).sum())
+        summaries[m]['peopleWeekday'] = float((2 ** (out[:, 0] / 14) - 1).sum())
+    return len(new)
 
 
 def inputs_asof(city, root=N.ROOT):

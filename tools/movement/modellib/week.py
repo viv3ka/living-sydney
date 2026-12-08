@@ -130,16 +130,20 @@ def site_ratios(T, P):
 
 
 def reach(net, graph, sites, use):
-    """For each site k in `use`, every link within FADE_MAX of it along the mode's network (from the nearer end of any of its
-    links) and how far, as arrays (site, link, metres, own): a site's own links at nought."""
-    g = csr_matrix((graph.cost, (graph.src, graph.dst)), shape=(graph.n, graph.n)); g = g.maximum(g.T).tocsr()
+    """For each site k in `use`, every link within FADE_MAX metres of it along the mode's network (from the nearer end of any
+    of its links) and how far, as arrays (site, link, metres, own): a site's links at nought. The metres are the links'
+    lengths along the routes' graph, not the routes' cost (the review of c82caf4: the fade ran on cost, which is metres
+    only for a walker on the flat)."""
+    L = net.length[graph.link].astype(np.float64)
+    g = csr_matrix((L, (graph.src, graph.dst)), shape=(graph.n, graph.n)); g = g.maximum(g.T).tocsr()
     K, I, D, O = [], [], [], []
     for k in use:
-        own = np.array(sorted({i for i, _ in sites[k].links}), int)
-        dist = dijkstra(g, directed=False, indices=np.unique(np.r_[net.a[own], net.b[own]]), min_only=True, limit=FADE_MAX)
-        d = np.minimum(dist[net.a], dist[net.b]); d[own] = 0.0
+        mine = np.array(sorted({i for i, _ in sites[k].links}), int)
+        dist = dijkstra(g, directed=False, indices=np.unique(np.r_[net.a[mine], net.b[mine]]), min_only=True, limit=FADE_MAX)
+        d = np.minimum(dist[net.a], dist[net.b]); d[mine] = 0.0
         i = np.nonzero(np.isfinite(d))[0]
-        K.append(np.full(len(i), k)); I.append(i); D.append(d[i]); O.append(np.isin(i, own))
+        own = np.isin(i, mine)
+        K.append(np.full(len(i), k)); I.append(i); D.append(d[i]); O.append(own)
     if not K: return np.zeros(0, int), np.zeros(0, int), np.zeros(0), np.zeros(0, bool)
     return np.concatenate(K), np.concatenate(I), np.concatenate(D), np.concatenate(O)
 
@@ -155,9 +159,11 @@ def correct(pairs, nl, sites, ratios, strength, weight, pre, prior=None):
     link's people before, `pre`, times the factor stay on the near side of the count, the site's ratio times the model on
     its links). The pulls blend as odds against the model's one: lr = sum(a/(1-a) t) / (1 + sum(a/(1-a))), so that a lone
     count moves a link by a x its ratio in logs, as one count always did, the newer and nearer weigh more, and the
-    correction runs on without a jump from one counter to the next. Where counts carry a link in full (a = 1: their own
-    links, or links touching them, within a year of the newest count) they alone decide it, each weighing its weight in the
-    fit (`weight`, by age, newer more).
+    correction runs on without a jump from one counter to the next. A count made within a year of the newest carries its
+    own links in full (a = 1): they take its ratio, whatever is near (the review of c82caf4: a link touching another counted
+    link was carried by both and their logs averaged, so RMIT Building 14, counting 12,993 a weekday, was written 2,895).
+    Two counts on one link would each weigh their weight in the fit (`weight`, by age, newer more). A link touching a
+    count is round it: pulled, never carried.
 
     `prior` (nl,; logs), where given, takes the place of the model's one that the pulls blend against: a day no count of
     its own reaches keeps what the counts of another day make of the link (`correct_days`).
@@ -174,8 +180,10 @@ def correct(pairs, nl, sites, ratios, strength, weight, pre, prior=None):
         g = np.where(pre[i] > 0, np.log(count[k] / pre[i]), np.inf * np.sign(l))
     up = ~own & (t > 0); t[up] = np.minimum(t[up], np.maximum(0.0, g[up]))
     dn = ~own & (t < 0); t[dn] = np.maximum(t[dn], np.minimum(0.0, g[dn]))
-    a = strength[k] * np.exp(-d / FADE_M); full = a >= FULL
-    w = np.where(full, 0.0, a / np.maximum(1 - a, 1e-12))
+    a = strength[k] * np.exp(-d / FADE_M)
+    full = own & (a >= FULL)               # only a count's own links: a link touching it is round it, however near
+    a = np.minimum(a, FULL)
+    w = np.where(full, 0.0, a / (1 - a))
     Ws = np.bincount(i, w, nl); share = Ws / (1 + Ws)
     lr = (np.bincount(i, w * t, nl) + (0.0 if prior is None else prior)) / (1 + Ws)
     if full.any():
@@ -196,28 +204,31 @@ def correct_days(pairs, nl, sites, y3, pm3, strength, weight, pre3):
     """The correction for each kind of day (weekday, Saturday, Sunday; the decision of 8 December 2026). A count corrects
     the days it counted, each by its own ratio over that day's counted hours (y3, pm3: (sites, 3)): a weekday count the
     weekdays, a survey's weekend day the weekend. A day no count speaks of at a link keeps the model's shape, scaled by the
-    nearest evidence: the link's correction on the other day whose counts weigh most on it there (the weekday before the
-    weekend where they weigh alike), which takes the place of the model's one that the day's own pulls, if any, blend
-    against. Until then one factor, the count over the model over every hour counted, scaled the whole week, and the
-    Harbour Bridge walkway, whose survey counts the weekend as busy as the weekday where the model lays an eighth, came
-    out at 2.5 times its weekday count.
+    nearest evidence: the link's correction on another day by the counts that do not speak of this one, the day whose such
+    counts weigh most on it there (the weekday before the weekend where they weigh alike), which takes the place of the
+    model's one that the day's own pulls, if any, blend against. Until 8 December one factor, the count over the model over
+    every hour counted, scaled the whole week, and the Harbour Bridge walkway, whose survey counts the weekend as busy as
+    the weekday where the model lays an eighth, came out at 2.5 times its weekday count. Until the review of c82caf4 a day
+    borrowed from every count of another day, so a count of every day was blended against itself and pulled the links round
+    it harder than one of one day (0.70 of its ratio in logs at 200 m, not 0.45).
 
     Returns the factor (nl, 3), the counts' share of the link's figure (nl,; the most of the three days), the count that
     weighs most on it (nl,; the weekday's, else Saturday's, else Sunday's; -1 none) and the links that carry a count in
     full on any day (nl,)."""
     k, i, d, own = pairs
     ratios = np.where(np.isfinite(y3) & (y3 > 0) & (pm3 > 0) & (strength[:, None] > 0), y3 / np.maximum(pm3, 1e-9), np.nan)
-    first = []
-    for dd in DAY_ORDER:
-        use = np.isfinite(ratios[k, dd]) if len(k) else np.zeros(0, bool)
-        first.append(((k[use], i[use], d[use], own[use]), correct((k[use], i[use], d[use], own[use]), nl, sites, ratios[:, dd], strength, weight, pre3[:, dd])))
-    lr0 = np.log(np.stack([f[1][0] for f in first], 1)); sh0 = np.stack([f[1][1] for f in first], 1)
+    sub = lambda m: (k[m], i[m], d[m], own[m])
+    has = np.isfinite(ratios[k]) if len(k) else np.zeros((0, 3), bool)
     factor = np.ones((nl, 3)); share = np.zeros(nl); who = np.full(nl, -1); counted = np.zeros(nl, bool)
     for dd in DAY_ORDER:
-        others = [o for o in DAY_ORDER if o != dd]
-        best = np.array(others)[np.argmax(np.stack([sh0[:, o] for o in others], 1), axis=1)]
-        prior = np.where(sh0[np.arange(nl), best] > 0, lr0[np.arange(nl), best], 0.0)
-        f, sh, w_, c_ = correct(first[dd][0], nl, sites, ratios[:, dd], strength, weight, pre3[:, dd], prior=prior)
+        lent, weigh = [], []
+        for o in (o for o in DAY_ORDER if o != dd):      # the other days' corrections by the counts that are silent on this one
+            f_, s_, _, _ = correct(sub(has[:, o] & ~has[:, dd]), nl, sites, ratios[:, o], strength, weight, pre3[:, o])
+            lent.append(np.log(f_)); weigh.append(s_)
+        best = np.argmax(np.stack(weigh, 1), axis=1); at = np.arange(nl)
+        lr = np.stack(lent, 1)[at, best]; sh = np.stack(weigh, 1)[at, best]
+        prior = np.where(sh > 0, lr, 0.0)
+        f, sh, w_, c_ = correct(sub(has[:, dd]), nl, sites, ratios[:, dd], strength, weight, pre3[:, dd], prior=prior)
         factor[:, dd] = f; share = np.maximum(share, sh); counted |= c_
         who = np.where(who >= 0, who, w_)
     return factor, share, who, counted
@@ -227,6 +238,12 @@ def correction(net, graph, sites, ratios, strength, weight, pre):
     """The correction from the sites with a ratio and some strength: `reach`, then `correct`."""
     use = [q for q in range(len(sites)) if np.isfinite(ratios[q]) and strength[q] > 0]
     return correct(reach(net, graph, sites, use), len(net.id), sites, ratios, strength, weight, pre)
+
+
+def basis(counted, share):
+    """The basis bits of links: observed (3) where a count is carried in full, tied (2) where the counts' share of the
+    figure is TIED_AT or more, estimated (1) else."""
+    return np.where(counted, 3, np.where(share >= TIED_AT, 2, 1))
 
 
 def lay(sites, known, y, strength, shape, ks):
