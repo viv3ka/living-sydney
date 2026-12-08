@@ -1284,3 +1284,106 @@ Each tile now keeps its ways out of a marked node by node when it loads, and a p
 being written is passed over at once. No page has drawn pulses from a live reading yet, so no visitor has met it; the
 staged passes measured earlier today stand, since a reading's pulses now add nothing to a tile's work. Test:
 `tests/people-pulse-index.test.ts`, two (the first fails before: 15,862 visits to streams where at most 462 are allowed).
+
+## Stops at one lane, a link left both ways counted once, and paths walked for their own sake (8 December 2026)
+
+The orchestrating session took the cut for stops (the reach up close is the look Viveka has seen and liked, and a tram's
+or a bus's people fit a lane), asked that a link left both ways at one station take its share once, and asked for the
+panel's words on paths walked for their own sake, which carry a source of their own in movement.json with a record of
+its own. Nothing is pushed, merged or deployed.
+
+| Commit | What |
+|---|---|
+| e7e9b93 | a stop's way out has one lane at 3.2 m; a station's and a wharf's keep the full room |
+| 42c5f27 | a link both of whose ends are one station's nodes takes its share of a pulse once, split between its ways |
+| 7735da8 | on a path walked for its own sake, no word of how busy: people come here to walk, and the model draws too few |
+| (this commit) | this section |
+
+`npm test` gives 443 passed and 91 skipped; with `CITY=melbourne`, 609 passed and 43 skipped. The typecheck is clean.
+
+### Stops at one lane (e7e9b93)
+
+- Out of a node the bake marks as a stop (byte 6, mark 2) the places are twice the smallest gap apart (3.2 m for walkers,
+  6 m for runners) in one lane, whatever the way's width; out of a station or a wharf they stay as close as the smallest
+  gap, along and across (899a9c0). A busy way's week may space its places closer still, as before.
+- Tests: `tests/people-room.test.ts` has a new test, failing before (the stop's gap was 0.50 of this). Its tram test now
+  says what holds at the fixture's stop, which has one way out: a bus's 30 come out in the page's 90 s and a tram's 60 in
+  160 s, where the week alone took 26 minutes.
+
+**The reach up close**, Melbourne's and Sydney's phone windows at their centres (the views of "The cost" above), the
+people's build without the room (5457e9b), the room whole (899a9c0) and the cut (e7e9b93), one pass at load 6 to 7:
+
+| Tier | Melbourne: without, whole, cut (m) | Slots | Sydney: without, whole, cut (m) | Slots |
+|---|---|---|---|---|
+| high | 383, 329, 360 | 210,073, 228,169, 219,362 | 346, 307, 323 | 130,012, 144,326, 137,389 |
+| medium | 332, 272, 317 | the same | 293, 273, 280 | the same |
+| low | 241, 211, 241 | the same | 241, 234, 237 | the same |
+| mini | 174, 174, 174 | 144,870, 160,388, 152,839 | 174, 174, 174 | 128,167, 142,072, 135,307 |
+
+In Melbourne the cut gives back 57 to 75% of the reach the room took at high and medium, and all of it at low; in
+Sydney 35 to 43% at each tier. What is left is the stations' and wharves' room. In the same pass the people cost the
+same with or without the room or the cut, tier by tier (p10, people on − off: Melbourne +0.08 to +0.12 ms at high,
++0.15 to +0.16 at medium, +0.02 to +0.04 lower; Sydney +0.21 to +0.23 at high, −0.04 to −0.02 at medium, −0.00 to
++0.03 lower). Sydney's high tier
+was 13 to 15% of a 1.34 ms frame in this pass for all three builds: the people's own cost at that load, not the room's
+(+0.15 to +0.18 ms, 7 to 8%, in the passes above).
+
+**What is drawn at the stops** (entries of stations.json whose every way out is a stop's: Sydney 125 of 364, Melbourne
+1,062 of 1,327), on the model's written third bakes, at 0.85 to a place at most, each link counted once (42c5f27):
+
+| In the page's 90 s | Sydney: without the room, whole, cut | Melbourne: without the room, whole, cut |
+|---|---|---|
+| A bus's 30, median stop | 97%, all, all | 14%, all, all |
+| A tram's or bus's 100, median stop (quartiles with the cut) | 61%, all, all (78% to all) | 4%, all, 78% (62% to all) |
+| 300, median stop | 25%, 95%, 72% | 1%, 56%, 31% |
+| Stops where 30 come out wholly | 57, 125, 124 of 125 | 31, 1,061, 997 of 1,062 |
+| Stops where 100 come out wholly | 20, 110, 82 of 125 | 7, 852, 294 of 1,062 |
+| Ways out of a stop, median (quartiles) | 4 (2 to 8) | 2 (2 to 4) |
+
+A stop's one lane holds about 33 people a way out in 90 s (3.2 m apart at 1.4 m/s, 0.85 to a place), so a Melbourne tram
+stop's two ways hold about 65. The stations are as with the room whole: a train's 300 at the median station, 83% in
+Sydney and 93% in Melbourne (Sydney's 198 stations and Melbourne's 215, stops left out).
+
+**The grounds**, in their 35 minutes, the room whole and with the cut, each link counted once:
+
+| Sydney | whole | cut | Melbourne | whole | cut |
+|---|---|---|---|---|---|
+| Accor Stadium (83,500) | 15% | 15% | Melbourne Cricket Ground (100,024) | 62% | 51% |
+| Sydney Cricket Ground (43,649) | 37% | 37% | Marvel Stadium (56,771) | 93% | 72% |
+| CommBank Stadium (30,000) | 74% | 57% | AAMI Park (30,050) | 73% | 65% |
+| Belmore Sports Ground (25,000) | 18% | 18% | Lakeside Stadium (15,000) | 90% | 66% |
+| ENGIE Stadium (25,000) | 48% | 48% | Rod Laver Arena (14,820) | 97% | 87% |
+| Jubilee Oval (24,000) | 83% | 78% | John Cain Arena (10,300) | all | 93% |
+| Ocean Protect Stadium (22,000) | 12% | 12% | Sidney Myer Music Bowl (10,000) | all | all |
+| Tennis Centre (10,000), Wentworth Park (10,000) | all | all | | | |
+
+Counted once, the room whole gives a little less than the table under "What is drawn now" above (AAMI Park 73% for 78%,
+Marvel Stadium 93% for 94%), and Tennis Centre and Wentworth Park are all of their crowd, not 109% and 102%. With the cut
+the grounds served by tram stops lose a tenth to a quarter of their crowd's share; Sydney's grounds are served by
+stations, but for CommBank Stadium's and Jubilee Oval's stops.
+
+### A link left both ways counted once (42c5f27)
+
+A link both of whose ends are one station's nodes (a platform's two ends, a stop's two sides) is a way out each way.
+Each way took the link's whole share of a pulse, so the link drew twice its people. Its share is now split between its
+ways, for a vehicle's people and a ground's crowd alike. Test: `tests/people-pulse-both-ends.test.ts`, three, two
+failing before (200 people drawn for a train's 100, 600 for a crowd's 300; the third, that both ways are ways out,
+guards). In Sydney 34 of the 125 listed stops and 15 of the 198 stations have such a link; in Melbourne 33 of 1,062 stops and 23 of 215 stations.
+
+### Paths walked for their own sake (7735da8)
+
+On a link whose walking week is estimated and whose source in movement.json carries a record of its own (M's round:
+`fit` with `sites`, `withinTwo` and `median`, model over count; read in the page by `sourceFit` until the contract's
+type has it, as `span` and `until` were), the panel gives no word of busy, steady or quiet. A draft for Viveka, under her
+rules (also in the notes folder, `own-sake-words-R.md`, with two other ways to say the line):
+
+- The line: "People come here to walk. The model draws too few."
+- "How this is known" unfolds, as a street's: the model's figure and range; "It rests on the travel survey's walks for
+  recreation, from homes to the nearest park, foreshore or promenade path (*the source's name*)."; and the record: "At 1
+  of 6 counted paths like this one the model came within a factor of two; typically it gave about an eighth of the
+  count." (Sydney, M's median 0.13; Melbourne's 6 of 16 and 0.41 read "about two fifths".) The share is a fraction of
+  three tenths or fewer where one comes within 6%, else a percentage, or "about 1.6 times" over the count.
+- Riders on such a path, a counted or corrected walk, and a source with no record keep the words they had.
+- Test: `tests/people-own-sake.test.ts`, five, three failing before (the line, what unfolds, the share in words; the two
+  others guard what keeps its words). Built against a fixture; the weeks follow M's review. Whether the figures drawn on
+  these paths should be marked too (nothing, by default) is for the sheet.
