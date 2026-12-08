@@ -346,7 +346,8 @@ describe(`finding 10: each thing said once, counted things as counts, modelled t
     const r = hour.tick(now)!, said = [...store.observations.values()].filter((o) => o.id.startsWith('movement:'));
     const weather = said.filter((o) => /rain/i.test(o.text));
     expect(weather.map((o) => [o.id, o.certainty])).toEqual([['movement:weather', 'inferred']]);
-    expect(weather[0].text).toMatch(/^The map draws fewer people walking\. Rain, 3\.2 mm an hour: \d+% fewer for commuting and errands, \d+% fewer for leisure\.$/);
+    const pc = (v?: number) => Math.round((1 - (v ?? 1)) * 100);
+    expect(weather[0].text).toBe(`The map draws ${pc(r.walk.commute)}% fewer people walking for commuting and errands, and ${pc(r.walk.recreation)}% fewer for leisure. Rain, 3.2 mm an hour; darker than usual at this time of day.`);
     for (const w of [r.walk.why, r.ride.why]) expect(w ?? '').not.toMatch(/\(a correlation\)|shown as|as this hour is on/);
   });
   it.runIf(CITY.id === 'melbourne')("gives the counters' count in one sentence, and the rain in another, never both in one (recorded: the City of Melbourne's counts at 9 am on 25 September 2026, set on a Sunday)", () => {

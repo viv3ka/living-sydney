@@ -167,3 +167,28 @@ describe("the words: a pulse gives the vehicle's own report of its fullness, and
     for (const w of Object.values(REPORTED)) expect(w).not.toMatch(/usual/);
   });
 });
+
+describe("the words: the weather's sentence gives the figures the map draws, or is not said", () => {
+  /** Made up: rain of `mm` an hour at `h` on 8 December 2026 in this city, 18 °C and still. */
+  const said = (h: number, mm: number) => {
+    const store = new Store(), hour = new PresentHour(store, null, { ...tables, drawn: null }, HERE), now = at('2026-12-08', h, CITY.timeZone);
+    store.setEnv({ key: 'weather', value: { tempC: 18, feelsC: 18, precipMmH: mm, gustMps: 3, windMps: 2 }, t: now - 5 * 60e3, source: 'weather-now', basis: 'observed' });
+    const r = hour.tick(now)!; return { r, text: store.observations.get('movement:weather')?.text };
+  };
+  const drawn = (r: MovementReading) => new Set((['commute', 'utility', 'recreation'] as const).map((k) => Math.round((1 - (r.walk[k] ?? 1)) * 100)));
+  it('says at 5:55 am in 1 mm an hour the share fewer the map draws, the light named in it, where before it gave the rain\'s alone (23% fewer where the map drew 4%)', () => {
+    const { r, text } = said(5 + 55 / 60, 1);
+    const figures = [...(text ?? '').matchAll(/(\d+)% fewer/g)].map((m) => +m[1]);
+    expect(figures.length).toBeGreaterThan(0);
+    for (const f of figures) expect(drawn(r).has(f), `${f}% in "${text}" against ${JSON.stringify(r.walk)}`).toBe(true);
+    expect(text).toMatch(/\. Rain, 1 mm an hour; lighter than usual at this time of day\.$/);
+  });
+  it('says nothing where the map draws under 15% fewer for every purpose, whatever the rain alone would do', () => {
+    for (const [h, mm] of [[5 + 55 / 60, 0.2], [8.5, 0.2], [13, 0.15]] as const) {
+      const { r, text } = said(h, mm);
+      if (Math.min(r.walk.commute ?? 1, r.walk.utility ?? 1, r.walk.recreation ?? 1) >= 0.85) expect(text, `${h} ${mm}`).toBeUndefined();
+    }
+    const { r, text } = said(8.5, 3);
+    expect(text).toBe(`The map draws ${Math.round((1 - r.walk.commute!) * 100)}% fewer people walking for commuting and errands, and ${Math.round((1 - r.walk.recreation!) * 100)}% fewer for leisure. Rain, 3 mm an hour.`);
+  });
+});

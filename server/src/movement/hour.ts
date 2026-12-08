@@ -16,6 +16,7 @@ import type { Db } from '../core/db.ts';
 import type { Store } from '../core/store.ts';
 import { ArrivalWatch, VEHICLES, fixOf, type Arrival, type Fix } from './arrivals.ts';
 import { conditionsNow, RainMemory, type WeatherNow, type WeatherPart } from './conditions.ts';
+import type { WeatherRow } from '../../../shared/movement/parameters.ts';
 import { darkYear, dayOf, kindOf, local, today, type Day, type Today } from './day.ts';
 import { ageTrust, buildField, COUNTER_REACH, counterRatio, densest, VEHICLE_REACH, vehicleAgeTrust, type Point } from './field.ts';
 import { FullnessBook, MIN_ARRIVALS } from './fullness.ts';
@@ -272,12 +273,17 @@ export class PresentHour {
       text: `${d.name} ${downState(d, now)}.`, evidence: [], sources: [d.id] });
     // the weather's multipliers: what the map draws, inferred from the research the parameters rest on, and the one place the
     // weather is said (the counters' sentence says what they counted, and nothing of the weather). Only on a weather reading
-    // that is the present, only of what the weather does (light is the hour's usual, and says nothing), and "fewer" only of
-    // the purposes the map draws fewer for and the weather is a cause of.
+    // that is the present; "fewer" only of the purposes the map draws fewer for and the weather is a cause of, and only where
+    // it draws 15% fewer or more for one of them. Its figures are what the map draws (the reading's multipliers, the light
+    // in them); what holds follows without figures, the light named where it is not the hour's usual, since it is in them.
     if (weather?.walk.why) {
       const rows = (['commute', 'utility', 'recreation'] as const).filter((k) => weather.walk.rows[k] < 0.995 && (r.walk[k] ?? 1) < 0.995);
-      if (rows.length && Math.min(...rows.map((k) => weather.walk.rows[k])) < 0.85) out.push({ ...base, id: 'movement:weather', kind: 'movement', certainty: 'inferred', weight: 0.2,
-        text: `The map draws fewer people walking${rows.length === 3 ? '' : ' for ' + purposes(rows)}. ${weather.walk.why[0].toUpperCase()}${weather.walk.why.slice(1)}.`, evidence: [], sources: [weather.source] });
+      if (rows.length && Math.min(...rows.map((k) => r.walk[k] ?? 1)) < 0.85) {
+        const by = new Map<number, WeatherRow[]>(); for (const k of rows) { const p = Math.round((1 - r.walk[k]!) * 100); (by.get(p) ?? by.set(p, []).get(p)!).push(k); }
+        const drawn = [...by].map(([p, ks], i) => `${p}% fewer${i ? '' : ' people walking'}${ks.length === 3 ? '' : ' for ' + purposes(ks)}`), holds = [...weather.walk.causes, weather.walk.light].filter(Boolean).join('; ');
+        out.push({ ...base, id: 'movement:weather', kind: 'movement', certainty: 'inferred', weight: 0.2,
+          text: `The map draws ${drawn.join(', and ')}. ${holds[0].toUpperCase()}${holds.slice(1)}.`, evidence: [], sources: [weather.source] });
+      }
     }
     // a line whose vehicles report standing room only more than the provider's model has for the hour: every vehicle the feed
     // showed on the line in the last 20 minutes, each once by its latest word, counted exactly; the model's share from S's

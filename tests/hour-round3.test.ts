@@ -143,12 +143,14 @@ describe("finding 4: the weather's sentence is the weather's, and light steps no
     // 5:55 am, 1 mm an hour: fewer for every purpose (before, commuting and errands were drawn x1.074, more, and it said fewer)
     const a = said(5 + 55 / 60, 1);
     expect([a.r.walk.commute! < 1, a.r.walk.recreation! < 1]).toEqual([true, true]);
-    expect(a.text).toBe('The map draws fewer people walking. Rain, 1 mm an hour: 23% fewer for commuting and errands, 42% fewer for leisure.');
+    // its figures are what the map draws, the light in them (tests/hour-round4.test.ts, the words)
+    const pc = (v?: number) => Math.round((1 - (v ?? 1)) * 100);
+    expect(a.text).toBe(`The map draws ${pc(a.r.walk.commute)}% fewer people walking for commuting and errands, and ${pc(a.r.walk.recreation)}% fewer for leisure. Rain, 1 mm an hour; lighter than usual at this time of day.`);
     expect(a.sources).toEqual(['weather-now']);
     // 5:30 am, 0.5 mm an hour: the light outweighs the rain for commuting and errands
     const b = said(5.5, 0.5);
     expect([b.r.walk.commute! > 1, b.r.walk.recreation! < 1]).toEqual([true, true]);
-    expect(b.text).toBe('The map draws fewer people walking for leisure. Rain, 0.5 mm an hour: 23% fewer for commuting and errands, 42% fewer for leisure.');
+    expect(b.text).toBe(`The map draws ${pc(b.r.walk.recreation)}% fewer people walking for leisure. Rain, 0.5 mm an hour; lighter than usual at this time of day.`);
   });
 });
 

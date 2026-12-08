@@ -51,8 +51,9 @@ const fmt = (v: number) => (v < 1 ? `${Math.round((1 - v) * 100)}% fewer` : `${M
 export const mm = (v: number) => String(v >= 10 ? Math.round(v) : Math.round(v * 10) / 10);
 
 /** What the weather alone does to a mode, light left out: each row's multiplier against the year's mean at this hour, and its
- *  words. What the weather's sentence says (hour.ts). */
-export interface WeatherPart { rows: Record<WeatherRow, number>; why?: string }
+ *  words; and what holds, without figures: the weather's conditions ("rain, 3 mm an hour") and the light's, where the light
+ *  is not the hour's usual. What the weather's sentence names (hour.ts). */
+export interface WeatherPart { rows: Record<WeatherRow, number>; why?: string; causes: string[]; light?: string }
 
 /** One mode's multipliers and the words for them: what holds, then what it does ("rain, 3 mm an hour: 35% fewer for
  *  commuting and errands"), each said once (the site's words, docs/ACTIVE_TRAVEL_PLAN.md); and the weather's part alone. */
@@ -100,7 +101,7 @@ function modeNow(P: Parameters, mode: 'walk' | 'ride', c: Conditions): { now: Mo
       if (commute < 0.995) { m.commute *= commute; m.utility *= commute; m.recreation *= rec; said.set(`feels like ${Math.round(w.feelsC)} °C`, [`${fmt(commute)} for commuting and errands`, `${fmt(rec)} for leisure`]); }
     }
   }
-  const out: ModeNow = {}, weather: WeatherPart = { rows: { commute: 1, utility: 1, recreation: 1 } };
+  const out: ModeNow = {}, weather: WeatherPart = { rows: { commute: 1, utility: 1, recreation: 1 }, causes: [...said.keys()].filter((k) => k !== lightWords), ...(lightWords ? { light: lightWords } : {}) };
   const h = Math.min(23, Math.max(0, Math.floor(c.hour)));
   for (const r of ROWS) {
     const n = c.normal?.[mode]?.[r]?.[h] || 1, v = m[r] / n; if (Math.abs(v - 1) >= 0.005) out[r] = Math.round(v * 1000) / 1000;
