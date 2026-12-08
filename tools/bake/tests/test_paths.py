@@ -605,6 +605,20 @@ class RuleGraph(unittest.TestCase):
         s.assertEqual(live, g.of_line[4]); s.assertEqual(len(live), 1); s.assertAlmostEqual(sum(g.LEN[k] for k in live), 80.0)
         s.assertTrue(all(L.a['walk'] for L in net.lines)); s.assertFalse([L for L in net.lines if L.src[0] == 'b'])
 
+    def test_a_turning_circle_drawn_as_one_way_is_a_link_and_is_not_cut_off(s):
+        # a drive's edge from x 0 to 100 ends at a turning circle, one way of 40 m from its end back to its end, so one link
+        # whose two ends are one node: in Sydney's and Melbourne's runs three such were cut off, the graph having no loops.
+        # The circle is a link of the node (two ends), and the side keeps its walkers, the circle having no other way out
+        net = s.net((('r', 1, 3, 0), [(0, 0), (100, 0)], []), (('x', 2, 0, 0), [(0, 0), (0, -20)], []),
+                    (('w', 3, 0, 0), [(-10, 6), (100, 6)], []),
+                    (('r', 2, 3, 0), [(100, 0), (106.4, 6.4), (112.8, 0), (106.4, -6.4), (100, 0)], []))
+        g = paths.WalkGraph(net); u = s.node(g, (100, 0))
+        s.assertEqual(g.deg0[u], 3); s.assertEqual(len(g.at(u)), 3)
+        CW = [dict(oid=1, w=5.0, c=6, deck=False, tn=False)]
+        rep = paths.unwalk_beside(net, g, {1: False}, CW, [np.array([(0.0, 0.0), (100.0, 0.0)])])
+        s.assertEqual([k[:3] for k in rep['kept']], [(1, 3, 'a longer walk without it')])
+        s.assertTrue(all(L.a['walk'] for L in net.lines))
+
 
 @unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
 class CarParkDrive(unittest.TestCase):

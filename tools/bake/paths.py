@@ -1612,8 +1612,13 @@ class WalkGraph:
         g.LEN = (np.array(HI) - np.array(LO)).tolist(); g.LINE, g.LO, g.HI = LINE, LO, HI
         g.XY = np.zeros((nn, 2)); g.XY[lab] = E; g.XYx = {}
         g.nb = len(LINE)
-        # a piece whose two ends are one node (shorter than SNAP, or nearly so) is no link: `finish` draws nothing of it
-        loop = np.flatnonzero(lab[0::2] == lab[1::2]); nl = np.flatnonzero(lab[0::2] != lab[1::2])
+        # a piece whose two ends are one node is a loop link (a turning circle drawn as one way) if a point of it stands off the
+        # node; if none does (a piece shorter than SNAP, or nearly so), it is no link: `finish` draws nothing of it
+        loop = []
+        for k in np.flatnonzero(lab[0::2] == lab[1::2]).tolist():
+            c = net.lines[LINE[k]].c; s = cum(c); inner = c[(s > LO[k] + 1e-6) & (s < HI[k] - 1e-6)]
+            if not len(inner) or float(np.hypot(*(inner - E[2 * k]).T).max()) <= 0.1: loop.append(k)
+        loop = np.array(loop, int); nl = np.setdiff1d(np.arange(len(LINE)), loop)
         ends = np.concatenate([lab[0::2][nl], lab[1::2][nl]]); lk = np.concatenate([nl, nl])
         o = np.argsort(ends, kind='stable'); g.lk = lk[o]; g.ptr = np.searchsorted(ends[o], np.arange(nn + 1))
         g.deg0 = np.diff(g.ptr)
