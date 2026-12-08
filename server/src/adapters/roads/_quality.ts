@@ -244,9 +244,10 @@ export const KEEPS = 0.9;
  * after it, first read while every hour since it that was read has been held back, are held back unless they qualify (`hold`,
  * the newest so held): 'after'; for at most two hours after it, the span after which a table with nothing newer has gone
  * quiet. A gap, the server away, does not end them: an hour never read was never seen to qualify (the eighth review, 4). An hour
- * after it that is not held back ends them, and is judged as it stands: where it fails, from the first
- * hour held that failed (`holdFailed`, `since`; `dated`), which the server read failing and held back (the eighth review, 3),
- * at each look at it while it is the newest judged (`ended`).
+ * after it that is not held back ends them, and is judged as it stands: where it fails, from the first hour held that failed
+ * (`holdFailed`, `since`; `dated`), which the server read failing and held back (the eighth review, 3), at each look at it
+ * while it is the newest judged (`ended`); only where it is the hour next after the last held, for across an hour never read
+ * the server cannot say the failure ran on (the ninth review, 1).
  * The hours held back after it are never looked at whole, the feed's last hour judged staying the one that fell. The marks
  * are kept in the store, so that a server started again does not show the hours as counts.
  */
@@ -267,7 +268,7 @@ export function fell(k: Kept, at: number, o: { whole?: boolean; stale?: boolean;
     if (k.holdFailed == null && o.fails?.()) k.holdFailed = at;
     return { held: 'after' };
   }
-  const since = k.holdFailed;
+  const since = at <= last + HOUR ? k.holdFailed : undefined;
   delete k.fell; delete k.fellFrom; delete k.fellPassed; delete k.hold; delete k.holdFailed;
   if (since == null) return {};
   k.ended = { at, since };
