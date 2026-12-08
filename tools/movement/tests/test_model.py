@@ -6,6 +6,10 @@ bytes, and the write step's promise that only `w` and `r` change.
 """
 import gzip, json, os, shutil, sys, tempfile, unittest
 import numpy as np
+try:
+    import scipy  # noqa: F401
+except ImportError:      # npm test runs every test_*.py with the first python3 that has numpy; the model needs scipy too
+    raise unittest.SkipTest('the model needs scipy: run these with .geo/venv/bin/python')
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
@@ -268,12 +272,12 @@ class BoundedFit(unittest.TestCase):
     level, fitted to the counts with each miss measured in logs; and the fit is written only if it beats, at the sites left
     out with their neighbours, every simpler form."""
 
-    def table(self, true, n=60, seed=3, big=None):
+    def table(self, true, n=60, seed=3, big=None, stops=1.0):
         from types import SimpleNamespace as NS
         rng = np.random.default_rng(seed); B = len(F.BAND_KEYS)
         comps = [NS(key='walk.rail', kind='stops'), NS(key='walk.lunch', kind='lunch'), NS(key='walk.visitors', kind='visitors')]
         X = rng.lognormal(4, 1.5, (n, B, 3)); H = rng.lognormal(4, 1, (n, B))
-        y = H + X[:, :, 0] + X[:, :, 1:] @ np.asarray(true, float)
+        y = H + stops * X[:, :, 0] + X[:, :, 1:] @ np.asarray(true, float)
         if big is not None: y[0] *= big                                  # one station's crossing, counted at many times the model
         xy = np.column_stack([np.arange(n) * 1000.0, np.zeros(n)])
         return NS(y=y, H=H, X=X, Hf=H, Xf=X, age=np.zeros(n), fitted=comps, xy=xy, sites=[NS(src='s')] * n)
@@ -283,6 +287,13 @@ class BoundedFit(unittest.TestCase):
         S = F.fit_form(T, np.arange(60), 'fit')
         np.testing.assert_allclose(S[:, 0], 1.0)                         # the walks to stops, at their laid level
         np.testing.assert_allclose(S[:, 1:], np.tile([2.0, 0.5], (len(F.BAND_KEYS), 1)), rtol=1e-3)
+
+    def test_the_walks_to_stops_stay_as_laid_whatever_the_counts_say(self):
+        """The second review: with counts three times the walks to stops, a fit free to scale them would take them there.
+        They come from counted boardings and the survey's walk to a stop, and stand at their laid level."""
+        T = self.table([2.0, 0.5], stops=3.0)
+        self.assertEqual(F.free(T).tolist(), [False, True, True])
+        for form in ('level', 'fit'): np.testing.assert_allclose(F.fit_form(T, np.arange(60), form)[:, 0], 1.0)
 
     def test_misses_are_measured_in_logs(self):
         T = self.table([2.0, 0.5], big=40.0)                             # in people, one site of forty times would rule the fit
@@ -317,6 +328,20 @@ class BoundedFit(unittest.TestCase):
         np.testing.assert_allclose(g['sourceDistance'], y, rtol=1e-6)
         self.assertGreater(np.abs(np.log(g['distance'] / y)).max(), 0.5)  # one line for both sources misses each by its level
         self.assertEqual(set(g), {'flat', 'distance', 'sourceDistance'})
+
+    def test_no_yardstick_sees_a_site_or_its_neighbours(self):
+        """The second review: a yardstick shown the site it predicts, or a neighbour within 250 m, would pass the test above.
+        Each guess at a site must not move when that site's count and its neighbour's move."""
+        from types import SimpleNamespace as NS
+        n = 30; xy = np.column_stack([np.arange(n) * 1000.0, np.zeros(n)]); xy[1] = xy[0] + [100.0, 0.0]
+        src = ['a' if k % 2 else 'b' for k in range(n)]
+        y = np.exp(8 - np.arange(n) / 10)
+        T = NS(xy=xy, sites=[NS(src=s) for s in src])
+        g0 = F.guesses(T, y, np.ones(n, bool))
+        y2 = y.copy(); y2[[0, 1]] *= [50.0, 0.02]
+        g1 = F.guesses(T, y2, np.ones(n, bool))
+        for k in g0: np.testing.assert_allclose(g1[k][[0, 1]], g0[k][[0, 1]], rtol=1e-9, err_msg=k)
+        self.assertFalse(all(np.allclose(g1[k][2:], g0[k][2:]) for k in g0))    # the others see them
 
 
 class WeekBytes(unittest.TestCase):
