@@ -1900,6 +1900,37 @@ riding only where a junction count ties it; Melbourne's riding not. Safe to merg
   **M has the word to run `bake14`'s code on them**, with the counters matched again and what moved set beside
   `bake14`; the reviewer then takes `bake14`'s delta and that run together.
 
+**Small hours** (9 December 2026, 1:25 am).
+
+- **The plan branch whole** (a41416a with the records after it): Melbourne's 826 tests pass and both cities
+  build, with Sydney's 620 and the typecheck clean before midnight. This is the tree the morning's order runs on.
+- **M's run on the fourth bakes (b24c1c4; `bake15-city4`, Melbourne v 33ee9e34fb, Sydney v a4f237c8c3), checked
+  here and with the reviewer.** No code changed from a797fd7. Run here: the reviewer's `check_write.py` on both
+  against N's own `city4`, not M's clone, with M's reports ("ALL CHECKS PASS" twice;
+  `scratchpad/checks/m5-check_write-<city>.out`), and the 148 tests. What M reports: every count on the links
+  it had in `bake14` but Sydney's riding count at Macquarie and Bent Streets, which loses the Cahill's on-ramp
+  to the motorway rule; left out with their neighbours, 80 of 128 walking sites within ×2 in Melbourne (82) and
+  77 of 114 in Sydney (80); the estimated carriageways in tunnels walked by 300 or more a weekday down from 52
+  to six in Melbourne and from 35 to 20 in Sydney; Aird Street, the forecourt and the Harbour Bridge's cycleway
+  as they were.
+- **Most of what moved link by link is the draw.** `assign._block` draws a block's route noise in one stream,
+  so a change anywhere in a block's box draws its routes afresh: two in three walking links within 1 km of a
+  change move by more than 10%, and M's three layings of Sydney's errands show a second seed alone moving as
+  many. The fitted scale moved with it (Melbourne 2.826 to 2.944, Sydney 1.039 to 1.059), and with the scale
+  **two of the sentences a visitor reads, which differ now from the sheets'**: Melbourne's "1.6 short walks a
+  day" is "1.7" and "twice the kilometres" is "2.1 times"; Sydney's gains "it lays fewer where fewer are
+  about, and", which `centre_words` says where the scale is more than 0.05 from one. To tell Viveka with her
+  verdict. M proposes drawing each edge's noise from the edge's identity, not built; the reviewer is asked
+  whether that is sound and how much of an estimated link's figure is the draw, by volume.
+- **The reviewer has `bake14`'s delta and this run together** (round seven, `review-m3/r7`): a797fd7 against
+  the four decisions it builds, the claim about the draw, the proposal, and whether anything should stop these
+  weeks being the candidates to pin.
+- **N has M's four items, to read and not to bake**: Melbourne Airport's terminal joined only to its
+  forecourt since the car park rule closed the drop-off road in its tunnel; Note Printing, Ravenhall and Rooty
+  Hill's depot on cut-off pieces; the covered roads still walked by Strathfield station (6,086 a weekday) and
+  at Seven Hills station (2,260). A fifth bake, if one is wanted, goes with the model's next round, since
+  every network bake draws the routes about each change afresh.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
