@@ -55,7 +55,7 @@ const REPORT_KEEP = 20 * 60e3;
  *  at standing room only `margin` or more above the provider's model's share, and `chance` or less the chance that so many of
  *  them would report it were each a draw at the model's share (its share taken as 0.5% at least). On the morning of 8
  *  December (80 minutes of Sydney's feeds) these say 8 sentences, of a line in a 20-minute block, on 5 lines: route 616X in
- *  each of the four blocks, 180X, 165X, 379 and 747 (handoff-hour.md, "The fuller sentence's buses"). */
+ *  each of the four blocks, 180X, 165X, 379 and 747 (handoff-hour.md, round 4, B: the rule beside its neighbours). */
 export const FULLER = { least: 8, margin: 0.3, chance: 0.01 };
 
 export class PresentHour {

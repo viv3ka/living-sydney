@@ -11,7 +11,8 @@ pushed, merged or deployed.
 | 9ea414a | every sentence the reading says, on one page for Viveka (`docs/active-travel/sentences.html`) |
 | d9dbd2c to be37882 | the review of b459dba, a finding to a commit, and this hand-over brought up to it |
 | 8c483b0 to 1a97fea | the recording from 7:45 am on 8 December: two faults it showed, a real fuller example on the sheet (the section of that name) |
-| f7981e3, 9f3cccb | the plan branch merged in (C's counts follow-up, Q's third and fourth rounds); the counters' sentence read from C's fields (the last section) |
+| f7981e3, 9f3cccb | the plan branch merged in (C's counts follow-up, Q's third and fourth rounds); the counters' sentence read from C's fields |
+| cd64575 to b342cc5, and this hand-over | round 4: the plan branch at b1467a2 merged in, a finding to a commit, the ground's span, the sheet (the last section) |
 
 Where the baked city's `meta.json` names its typical week (M's `movement.json`, which neither pinned city names yet), the
 server sets the env reading `movement` every 15 s (`PERIOD`); elsewhere the present hour lies dormant. The reading is to the contract (`MovementReading` in
@@ -54,29 +55,32 @@ All of it is in `server/src/movement/`, pure where it can be.
       near, and then marked "(another feed's name, no stop of this feed near)", so that S's missing names and the feed's
       odd ones are told apart. Once S's light rail stops carry those names, they match directly.
   - `speed`: under 0.5 m/s within reach of a stop (Sydney's buses, Metro, light rail, ferries).
-  - `hold`: no speed (Sydney's and Victoria's trains). The reported place stays put within reach of a station for two reports
-    running: at least 45 s, and at least the feed's interval and one look more.
+  - `hold`: no speed (Sydney's and Victoria's trains). Sydney's trains: the place has stood in the feed 30 s from the look
+    that first showed it (`SEEN_HOLD`), the arrival at the report's time. Victoria's: the reported place stays put within
+    reach of a station for two reports running, at least 45 s, and at least the feed's interval and one look more.
   - `pass`: Victoria's trams and buses report a place once a minute and trains every 30 s, too seldom to see one stand. The
     stretch between two places passes a stop on the vehicle's line, slowly enough (10 m/s or less) that it could have stopped.
     This one is inferred, and the pulse says so.
   - Lines are matched where the label is the line as S names it: buses, trams, light rail, ferries and Metro Trains
-    Melbourne's lines. Sydney's trains and Metro and V/Line's trains are not, because their labels and S's names differ.
+    Melbourne's lines; Sydney's trains and Metro by the feed's line name (`Stations.linesOf`). V/Line's trains are not:
+    their label is the run, where S names the corridor.
 - **`pulses.ts`: pulses.**
   - `n` is S's `perService` for the station at this hour of this kind of day, times the vehicle's fullness against its usual
     where there is one, times `streetShare` (applied here, not by the page).
   - `t` is in seconds.
   - A pulse is kept four minutes; the reading carries the two newest at each station, **oldest first**, since the page draws
-    the last pulse it reads on each stream. At most 400 go out.
+    the last pulse it reads on each stream. At most 400 go out. A ground's crowd is outside both counts.
   - Where the bake has written `city/stations.json`, only stations with nodes are sent; until then, all of them.
   - The `why` is what the link's panel quotes after "A crowd here now:", above a foot that says "Simulated". Under
     Viveka's rules for the site's words (8 December 2026) it says what the crowd is, once, in few words, and states no
     number of people:
-    - "off the 8:59 am M1 Metro at Sydenham Station", "off the 8:42 am T1 train at Redfern Station, fuller than usual",
+    - "off the 8:59 am M1 Metro at Sydenham Station", "off the 7:45 am route 392X bus at Chifley Tower, Bent St, which
+      reported standing room only",
       "off the 8:59 am route 333 bus at Bondi Beach", "off the 8:59 am F4 ferry at Milsons Point Wharf";
     - "off the route 96 tram at South Melbourne Station/Light Rail (stop 127), about 5:59 pm": "about" before the time
       marks an arrival inferred from places a minute apart (`pass`), the one word that carries it;
-    - "fuller than usual" or "emptier than usual" where the vehicle's fullness is 1.2 times its line's usual or more, or
-      1/1.2 or less (`FULLER`); between, nothing is said of fullness, and `full` carries the ratio either way.
+    - "which reported …" where the vehicle reported its fullness, in a visitor's words (`REPORTED`: "many seats free",
+      "standing room only"), set against nothing; `full` carries the ratio to the line's usual, and `n` with it.
     - Sydney's intercity codes are named (BMT is "Blue Mountains train"); buses and trams numbered are "route 333 bus",
       "route 86 tram".
     - Where the size comes from (S's `perService`, the provider, `streetShare`) is no longer in the `why`; the first
@@ -86,8 +90,9 @@ All of it is in `server/src/movement/`, pure where it can be.
 - **Grounds.**
   - A fixture of kind sports, concert, festival or theatre, among the store's events, at one of S's grounds with a capacity
     (by place within 400 m, or by name).
-  - Starting within 45 minutes, it releases the capacity, shared among the stations that serve the ground, about 22
-    minutes before the start.
+  - Starting within 45 minutes, it releases the capacity, shared among the stations that serve the ground: a pulse timed
+    45 minutes before the start with a `span` of 35 minutes, the time its people take to leave the station, sent until its
+    span ends and five minutes more.
   - Its `why` names the fixture and what the crowd is simulated from: "going to Collingwood v Carlton at the MCG, 7:30 pm,
     from the ground's capacity" (the panel's foot says "Simulated"; 976e176). A ground with no capacity releases nothing.
     `groundPulses` returns each pulse with its fixture, which the feed's sentence groups by.
@@ -292,8 +297,9 @@ counter feeds enabled, no key read:
 
 - Once the baked city names its typical week (`movement` in its `meta.json`) and its stations' nodes (`stations`), crowds
   leave stations and stops as trains, trams, buses and ferries come in. A link's panel says "A crowd here now: off the
-  8:00 am T3 train at Central Station", above its "Simulated"; a Sydney bus, Metro or light rail fuller than its line's
-  usual adds ", fuller than usual". Until the baked city names both, the reading lies dormant.
+  8:00 am T3 train at Central Station", above its "Simulated"; a Sydney bus, Metro, light rail or train that reported its
+  fullness adds it (", which reported standing room only"). Until the
+  baked city names both, the reading lies dormant.
 - In rain, dark or heat, fewer people walk and ride than on a dry, mild day at that hour.
 - In central Melbourne, while the City's counters are counting, the streets near counters that are busier than usual carry
   more people, and quieter ones fewer.
@@ -302,20 +308,21 @@ counter feeds enabled, no key read:
 
 ## The sentences the reading supports
 
-Every sentence the reading says, with when it is said, its label and an example from 7 December, Melbourne and Sydney
-apart, is on one page for Viveka: `docs/active-travel/sentences.html` (made by `tools/movement/sentence_examples.ts`). The
+Every sentence the reading says, with when it is said, its label today and the one proposed, and an example from 7 or 8
+December, Melbourne and Sydney apart, is on one page for Viveka: `docs/active-travel/sentences.html` (made by `tools/movement/sentence_examples.ts`). The
 words are those of the review of 8 December, under her rules for the site's words:
 
-| Sentence | Label | Example |
+| Sentence | Label today (proposed) | Example |
 |---|---|---|
-| Counters against their usual | observed | "76 pedestrian counters counted 10,242 people in the last hour, 28% fewer than the usual 14,303 for a weekday." (Melbourne, the hour from 11 pm on 7 December) |
-| A feed of counters stepped down | observed | "The City of Melbourne's count lines impaired since 2 pm on 18 November." (the same hour) |
-| The weather's effect on what the map draws | inferred | "The map draws fewer people walking. Rain, 3 mm an hour: 35% fewer for commuting and errands, 59% fewer for leisure." (made-up rain) |
-| A line's vehicles reporting standing room only, beside the provider's model | correlation | "Route 333: in the last 20 minutes, 29 of 29 buses reported standing room only; Transport for NSW's model has 12% at this hour on a weekday." (route 333's buses of 8 am on 7 December, their reports made up) |
-| A ground's crowd | inferred | "Home v Away at Accor Stadium, 7:30 pm: crowds simulated from the ground's capacity, arriving at the station nearby." (a made-up fixture) |
+| Counters against their usual | observed (observed) | "76 pedestrian counters counted 10,242 people from 11 pm to midnight, 62% fewer than the usual 27,073 for that hour on a Friday." (Melbourne's counts of 11 pm on 7 December moved to the Friday) |
+| A feed of counters stepped down | observed (inferred where impaired, observed where silent) | "The City of Melbourne's count lines impaired since 2 pm on 18 November." (the same hour) |
+| The weather's effect on what the map draws | inferred (simulated) | "The map draws 35% fewer people walking for commuting and errands, and 59% fewer for leisure. Rain, 3 mm an hour." (made-up rain) |
+| A line's vehicles reporting standing room only, beside the provider's model | correlation (observed) | "Route 616X: in the last 20 minutes, 6 of 13 buses reported standing room only; Transport for NSW's model has 6% at this hour on a weekday." (8:40 am on 8 December) |
+| A ground's crowd | inferred (simulated) | "Home v Away at Accor Stadium, 7:30 pm: crowds simulated from the ground's capacity, arriving at the station nearby." (a made-up fixture) |
 
-No sentence or `why` gives an estimate as a count: a pulse states no number of people (`n` carries it), and a vehicle's
-fullness appears only as fuller or emptier than its line's usual.
+"Simulated" is not a label the feed has (`Observation.certainty` is observed, correlation or inferred); the sheet asks
+Viveka whether it should be. No sentence or `why` gives an estimate as a count: a pulse states no number of people (`n`
+carries it), and a vehicle's fullness appears only as the vehicle reported it.
 
 ## 8 December 2026: the arrivals behind each cell of the usual fullness
 
@@ -814,5 +821,180 @@ median is 6.7 to 7.1 ms (6.5 to 6.8); peak RSS 230 to 257 MB (233 to 247), withi
 `sentence_examples.ts` gives the counters' example on the real table (the same counts moved to the Friday); its
 argument parsing, which dropped the first file when `--live` was not given, is mended in the same commit.
 
-Still owed, not started: a ground's crowd for as long as it takes to leave (the halves above, with R and the contract's
-`span`).
+My half of a ground's crowd for as long as it takes to leave is done in round 4 (the next section); the page's is R's.
+
+## 8 December 2026: round 4
+
+The plan branch at b1467a2 is merged in (cd64575): `sydney` at a72977d, S's names from the live feeds (6685a22), the
+drawing's three changes (6cbb72e) and the fallback's sixth review. Each finding is a commit with a test that fails before it
+(checked by putting back the files the commit changes). At b342cc5 both cities' suites pass (Sydney 549, Melbourne 711)
+and the typecheck is clean. Nothing is pushed or merged; no key or `.env*` file was read; nothing asked a provider.
+
+| Commit | What |
+|---|---|
+| 5b976b3 | A. A train counted only at a station on its line; its hold timed from the look that first showed its place |
+| 74a9c76 | B. The fuller sentence counts every vehicle the feed showed on the line, and is said only past chance |
+| 492081c | C. The counters' sentence id carries the counted hour's start |
+| ecf1d79 | D. A history row ends at its block's end and one period more |
+| f86d84d | A pulse gives the vehicle's report of its fullness, set against nothing |
+| fc629f7 | The weather's figures are what the map draws |
+| 3128ae3 | The fuller and the ground's sentences name their sources |
+| 6bf6882 | The hour on the nights the clocks change |
+| d841db4 | A new train id is taken for an ended one only where the two have as many cars |
+| 3ed23a4 | A restart writes no second history row for its block; no reading runs past midnight |
+| 33ba407 | The ground's crowd: `Pulse.span`, and outside `PER_STATION` and `MOST` |
+| b342cc5 | The sheet (`sentences.html`) and `sentence_examples.ts` |
+
+**A. Trains counted at stations they pass.** A train is counted at a station only where the station's entry lists its
+line, or lists none (`Stations.linesOf`: a T1 by the lines beginning "T1 ", a Blue Mountains train by the feed's line,
+"Blue Mountains Line", the Metro by its line less its label). Its hold is met once its place has stood in the feed 30 s
+from the look that first showed it (`SEEN_HOLD`); the arrival keeps the report's time. When the watch first sees a train's
+report it is 24, 50 and 144 s old (tenth, half, ninetieth), so a hold timed from the report met 45 s on the second look at
+the same report. A report stands in the feed 20, 20, 40, 60 and 100 s (tenth to ninetieth); 30 s from the first look asks
+that the place stand through two looks after it, which one stale report seldom does.
+
+On the recording, 7:45 to 9:05 am on 8 December, against the timetable over the same minutes:
+
+| | Arrivals, of timetabled | By station: 10th / 25th / 50th / 75th / 90th | At 1.5 times or more |
+|---|---|---|---|
+| The 166 stations trains alone serve, before (ced776d) | 3,748 of 3,447 | 0.87 / 0.97 / 1.05 / 1.20 / 1.44 | 15 (Macdonaldtown 54 against 14.6) |
+| The same, now | 3,452 of 3,447 | 0.85 / 0.95 / 1.01 / 1.08 / 1.21 | 2: Homebush 38 against 20.8, Mortdale 21 against 13.7 |
+| All 172 stations trains serve, now | 3,796 of 4,030 | 0.81 / 0.94 / 1.01 / 1.08 / 1.20 | the same two |
+
+These are a test (finding A in `tests/hour-round4.test.ts`), on the recording's trains cut to a fixture
+(`tests/fixtures/hour/sydney-trains-snapshots-0745.json.gz`, 345 KB, each report once with the frames it stood in).
+
+- **Two reports at the place** are not asked. A train's next report lay within 10 m of its last in 798 of 17,454, so a
+  train at a platform seldom gives two there: asking two leaves 111 arrivals of the 3,447 timetabled. At stations with
+  short dwells it costs nearly every arrival.
+- **What the transit adapters would need to give to settle it.** The trains' feed as `tfnsw-vehicles.ts` passes it on has
+  no stop status, no trip and no vehicle id. Any one of these would do:
+  - STOPPED_AT with the platform's stop id, as the Metro and light rail give: the arrival becomes a fact, and the hold is
+    needed no longer;
+  - the trip id, with the timetable's stop pattern: the stations it calls at, so none it runs through;
+  - the vehicle or consist id (`vehicle.label`, which the adapter withholds for trains): the twin rule would go.
+- **Melbourne** is left timed from the report, for you to decide. On its snapshots of 8 December (Metro Trains and V/Line,
+  208 stations):
+
+  | Rule | Arrivals, of timetabled | 10th / 25th / 50th / 75th / 90th | At 1.5 or more |
+  |---|---|---|---|
+  | As it stands | 5,046 of 4,929 | 0.69 / 0.90 / 1.05 / 1.20 / 1.45 | 19 |
+  | 30 s from the look, as Sydney's | 4,378 of 4,929 | 0.58 / 0.72 / 0.92 / 1.04 / 1.30 | 9 |
+
+  At the 19, 471 of 593 arrivals are Metro trains' holds, 111 passes, 11 V/Line's. They lie where trains run express past
+  stations: Hawksburn, Toorak, Malvern; East Richmond, Hawthorn, Auburn, Canterbury; Middle and West Footscray, Seddon,
+  Albion, Ginifer, St Albans, Ardeer. I take the tail to be trains held at signals by stations they run through, but I
+  have not established it. Timing from the look halves the tail and loses a tenth of the arrivals: Victoria's trains
+  report every 30 s, so a stop of less than that is then found only by passing. A stop status or the trip's stop pattern
+  would settle it here too. (`meltrains.mts` in my scratchpad; not committed.)
+
+**B. The fuller sentence's k of n.** `n` is every vehicle the feed showed on the line with a fullness in the last 20
+minutes, at a stop or between stops, each once by its latest report; `k` is those at standing room only. Before, `n` held
+only those that came to rest at one of the 69 bus stops in stations.json: route 616X at 8:40 am read "4 of 4" where the
+feed showed 13 buses, 6 at standing room. It is said (`FULLER`) of 8 vehicles or more, where `k/n` is 30 percentage
+points or more above the model's share, and where the chance that so many of `n` draws at the model's share (0.5% at
+least) report standing room is 1% or less (`atLeast`). The comparison stays share against share.
+
+Over the recording, a sentence for each line and block of 20 minutes:
+
+| Rule | Said | Lines |
+|---|---|---|
+| Any count and margin (the model's share 15% or less over 40 arrivals, one vehicle or more at standing room) | 452 | 148 |
+| 8 vehicles or more, any margin | 267 | 86 |
+| 8, chance 1%, no margin | 25 | 12 |
+| 8, 20 points, chance 1% | 16 | 8 |
+| **8, 30 points, chance 1% (the rule)** | **8** | **5** |
+| 8, 30 points, chance 0.1% | 6 | 3 |
+| 8, 40 points, chance 1% | 4 | 2 |
+| 10 or 12, 30 points, chance 1% | 5 | 2 |
+| 5, 30 points, chance 1% | 26 | 15 |
+| 3, 30 points, chance 1% | 29 | 17 |
+
+The rule says it 8 times on 5 lines: 616X in each of the four blocks (first said at 8:16, 8:20, 8:40 and 9:00 am), 165X
+at 7:56, 180X at 8:03, 379 at 8:24, 747 at 8:43. At 5 to 7 vehicles one vehicle moves the share by 14 to 20 points, half
+the margin, so 8 is the least. On this recording the chance binds nowhere the margin does not (8 vehicles and 30 points
+alone give the same 8); it binds where the model's share is near 15% and `n` is small: 4 of 8 at 15%, 35 points above,
+comes 2.1% of the time by chance, and is not said.
+
+**C. The counters' sentence id** is `movement:counters:<mode>:<the counted hour's start>`. The hour counted ends at the
+last whole hour of the city's clock at or before the entity's time. A pedestrian counter is timed at its newest
+quarter's end, so the old id, the entity's time less an hour, said the same words under T14:00, T14:15, T14:30 and
+T14:45. The test times the recorded counters of 11 pm at each quarter and reads one id, T23:00.
+
+**D. History rows.** A row written to history ends at its block's end and one period more, where it ended 30 s after
+it was made; the store's reading still ends two periods after it is made. A reading, and its row, end at the city's
+midnight at the latest, so the reading of 23:59:50 no longer says Friday until 00:00:20; and a server started again
+within a block writes no second row for it (`historyOf` starts from the newest row's block).
+
+What is left: `writeEvents` writes every 60 s at the phase the server started at, and a block's row is the reading of
+the first write in it, made up to 45 s into the block, where the row before ends 15 s in. Where the server's minute falls
+40 or 55 s into a block, playback finds no reading for 14 or 29 s once in each block; at 0, 5 or 20 s, none. An `until`
+of the block's end, the write's minute and a period would close it. I kept to the rule as you gave it.
+
+**The words.**
+
+- A pulse gives the vehicle's report in a visitor's words, after "which reported" (`REPORTED`): almost no one aboard,
+  many seats free, few seats free, standing room only, little standing room left, being full, taking no passengers.
+  "Reported" marks it as the vehicle's, observed; nothing sets it against the usual. "Fuller than usual" or "emptier than
+  usual" had been on 4,185 of the 5,805 pulses with a fullness on the morning of 8 December, 72%. Only three categories
+  appeared that morning: many seats free, few seats free, standing room only.
+- The weather's sentence gives the figures the map draws, the reading's multipliers, for the purposes the weather lowers,
+  and is said only where one of them is 15% fewer or more; what holds follows without figures, the light named where it
+  is not the hour's usual. At 5:55 am in 1 mm an hour it had said 23% fewer for commuting and errands where the map drew 4%.
+- The fuller sentence's sources are its vehicles' feeds (`tfnsw-buses`); the ground's, the feed that gave the fixture,
+  with the fixture as what it is based on. The model's share and the ground's capacity are named in the words.
+- The hour as the clocks go forward reads "in the hour from 1 am" (it read "from 1 to 3 am"); as they go back, "in the
+  hour from 2 am daylight saving time", then "in the hour from 2 am standard time" (the first read "from 2 to 2 am").
+- Marks: the sheet gives each sentence its mark today and the one I propose. The fuller sentence: Observed (today
+  Coincidence in the data). A feed impaired: Inferred (today Observed); silent, Observed. The weather's and the ground's:
+  Simulated (today Inferred), which the feed has no mark for (`Observation.certainty`): the question is on the sheet for
+  Viveka.
+
+**The lesser findings.**
+
+- The twin rule paired a new train id with one that ended anywhere in the station: 23 new ids stood a minute or more at
+  Central uncounted, each taken for a train that ended on another platform. Pairing by platform cannot be asked: a train's
+  reports at a station are signalling places along its platform, and a new id first stood within a metre of where an ended
+  one last stood for 3 of 118 (most 50 to 230 m off). The feed gives each train's cars, and two trains of another length
+  are two trains (d841db4): 9 new ids now stand uncounted at Central, which reads 233 arrivals against 229 timetabled (223
+  before). A recording of history keeps no cars, and pairs by station as before.
+- A restart and the reading at midnight: under D.
+
+**The ground's crowd** (33ba407, my half). The contract's `Pulse` gains an optional `span`, in seconds, the time its
+people take to leave the station from `t`; `validate.ts` bounds it at 1 to 7,200 s. A ground's pulse is timed 45 minutes
+before the start with a span of 35 minutes (its people leave from 45 to 10 minutes before), and the reading sends it
+until its span ends and five minutes more, to 5 minutes before the start, where it stopped at 19. It is outside
+`PER_STATION` and `MOST`: two trains arriving at a ground's station after the crowd's time had pushed it out of the
+reading. The page does not yet read `span`; that half is R's.
+
+**Stations.** Rose Bay Wharf still has no entry in stations.json: its ferries were at STOPPED_AT there 31 times in the
+recording, each an arrival lost. That is S's table.
+
+**The sheet.** `sentences.html` is brought up to all of the above, each example rerun at b342cc5 and real where the
+recording gives one: three real fuller sentences (616X, 379, and 747 at under 1%, so the made route 199 is gone), five
+real pulses with a report, the weather's figures with a made dawn where the light lifts what the rain lowers, the ground's
+crowd timed 6:45 pm with its span, the clock-change hours, each sentence's sources, and the marks.
+
+**Under production's limits** (node 22.23.1, `--max-old-space-size=640`, the review's `cost.mts` on the snapshots of 8
+December, real fullness in Sydney, the counters of 11 pm in Melbourne's store; the baked cities of the earlier rounds, M's
+`movement.json` and N's `stations.json`, 364 and 1,327 stations drawn; three runs each, against cd64575, the round's start):
+
+| | Sydney now | Sydney before | Melbourne now | Melbourne before |
+|---|---|---|---|---|
+| `loadTables` | 25 to 27 ms | 27 to 28 ms | 33 to 36 ms | 33 to 35 ms |
+| The first reading | 68 to 73 ms | 66 to 69 ms | 61 to 67 ms | 64 to 69 ms |
+| A reading, median | 12.6 to 13.5 ms | 11.7 to 12.4 ms | 9.2 to 9.8 ms | 8.9 to 9.5 ms |
+| A reading, 95th percentile | 15.3 to 15.6 ms | 13.8 to 14.3 ms | 16.0 to 17.4 ms | 16.2 to 17.1 ms |
+| A reading, longest after the first | 17.2 to 20.4 ms | 15.2 to 15.6 ms | 20.7 to 23.1 ms | 19.4 to 20.1 ms |
+| Peak RSS | 153 to 167 MB | 152 to 161 MB | 168 to 179 MB | 168 to 172 MB |
+| Peak heap used | 50 to 59 MB | 52 to 53 MB | 53 to 54 MB | 48 to 51 MB |
+| The reading, mean | 63.9 KB | 60.6 KB | 49.9 KB | 49.9 KB |
+| Pulses, most | 361 | 376 | 400 | 400 |
+
+Sydney's reading takes about a millisecond more at the median: every fix with a fullness now feeds the fuller sentence's
+reports, not only arrivals. It is 3 KB larger for the reports' words on more pulses, and carries fewer pulses for the
+trains not counted off their lines. Melbourne's moves within the spread between runs.
+
+**For the orchestrating session.** Whether Melbourne's trains' hold is timed from the look (A); whether D's `until`
+should take in the write's minute; R's half of the span; Rose Bay Wharf for S; and the sheet to Viveka once this round is
+reviewed.
