@@ -561,9 +561,9 @@ export async function pollLines(ctx: AdapterContext, now: number, rule: Rule = R
     // alive in the days asked over, where the store holds a line's row from them
     if (rows.length && (alive.length > 0 || !held.size)) {
       // a line left out of the lines alive whose row the store holds from those days is the API answering short: a failed
-      // poll, the list as it was, until it has left that line out for ten minutes (when it first did is kept in memory only,
-      // as `empty` is). Then it is that line's absence, the answer is taken, and the line is taken as last counting in its
-      // newest row the store holds: the others keep their counts
+      // poll, the list as it was, until it has left that line out for ten minutes (when it first did is kept in the store, so
+      // that a restart does not begin them again). Then it is that line's absence, the answer is taken, and the line is taken
+      // as last counting in its newest row the store holds: the others keep their counts
       const named = new Set(alive.map((a) => String(a.countlineid))), left = alive.length ? [...held.keys()].filter((id) => !named.has(id)) : [];
       const marks = Object.fromEntries(left.map((id) => [id, k.left?.[id] ?? now]));
       if (left.length) k.left = marks; else delete k.left;

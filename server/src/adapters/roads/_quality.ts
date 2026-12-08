@@ -69,10 +69,11 @@ export function countsTable(): Map<string, CountSite> {
  *  where the adapter follows it, the counter's newest minute as the table last showed it (`seen`); when the feed's newest
  *  count came (`newest`), for the words of a table that answers empty; how far back the server has followed the table
  *  without a gap, where the table says where it begins (`reach`); and the hour whose look was taken after it fell
- *  (`fell`), which is shown as counts only if it qualifies. The marks of a run of failed polls are kept in memory only, for a
- *  run begun before a stop is not this process's: while the portal answers empty where it holds counts, when it began to
- *  (`empty`); while its looks at the hour shown hold less than the look before, when they began to (`lesser`); while the count
- *  lines' list of lines alive leaves out a line whose row is held, when it began to, by line (`left`). */
+ *  (`fell`), which is shown as counts only if it qualifies. While the looks at the hour shown hold less than the look before,
+ *  when they began to (`lesser`), and while the count lines' list of lines alive leaves out a line whose row is held, when it
+ *  began to, by line (`left`): kept in the store, so that a restart does not begin their ten minutes again (each is forgotten
+ *  at the first answer without it). While the portal answers empty where it holds counts, when it began to (`empty`): kept in
+ *  memory only, for a run of empty answers begun before a stop is not this process's. */
 export interface Kept { feed?: Standing; counters: Record<string, { st?: Standing; hours?: CounterHour[]; seen?: number }>; newest?: number; reach?: number; empty?: number; lesser?: number; fell?: number; left?: Record<string, number> }
 
 /**
@@ -127,6 +128,12 @@ export function sound(k: any, now = Date.now()): Kept {
   const f = standing(k.feed, now); if (f) out.feed = f;
   if (num(k.newest) && k.newest <= now + HOUR) out.newest = k.newest;
   if (num(k.fell) && k.fell <= now + HOUR) out.fell = k.fell;
+  // when a run of failed polls began is never after now
+  if (num(k.lesser) && k.lesser <= now) out.lesser = k.lesser;
+  if (k.left && typeof k.left === 'object' && !Array.isArray(k.left)) {
+    const left = Object.entries<unknown>(k.left).filter((x): x is [string, number] => num(x[1]) && x[1] <= now);
+    if (left.length) out.left = Object.fromEntries(left);
+  }
   if (num(k.reach) && k.reach <= now + HOUR) out.reach = k.reach;
   if (k.counters && typeof k.counters === 'object' && !Array.isArray(k.counters)) {
     for (const [id, c] of Object.entries<any>(k.counters)) {
@@ -138,10 +145,10 @@ export function sound(k: any, now = Date.now()): Kept {
   }
   return out;
 }
-/** Keep them for the next run: in memory, and in the store for a month, without the marks of a run of failed polls. */
+/** Keep them for the next run: in memory, and in the store for a month, without when a run of empty answers began. */
 export function keep(ctx: Pick<AdapterContext, 'cacheSet'> & Partial<Pick<AdapterContext, 'cacheGet' | 'log'>>, k: Kept): void {
   memory.set(ctx, structuredClone(k));
-  const { empty: _, lesser: __, left: ___, ...stored } = k;
+  const { empty: _, ...stored } = k;
   try { ctx.cacheSet?.('quality', stored, 30 * DAY); } catch { /* optional */ }
   if (!told.has(ctx)) {
     told.add(ctx);
@@ -226,9 +233,10 @@ export function fell(k: Kept, at: number, o: { whole?: boolean; stale?: boolean 
   return k.fell === at;
 }
 /** A poll that fails on a look at the hour shown that holds less than the one before (`lesser`): when such looks began is
- *  kept, and nothing else the poll did. */
+ *  kept, and nothing else the poll did; written only at the first. */
 export function lesserFailed(ctx: Pick<AdapterContext, 'cacheGet' | 'cacheSet'> & Partial<Pick<AdapterContext, 'log'>>, now: number): void {
-  const k = kept(ctx, now); k.lesser ??= now; keep(ctx, k);
+  const k = kept(ctx, now); if (k.lesser != null) return;
+  k.lesser = now; keep(ctx, k);
 }
 
 /** What a counter shows while its feed's hour, as it stands, would fail were it whole: what the look holds. */
