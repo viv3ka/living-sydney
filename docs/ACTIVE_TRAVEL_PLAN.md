@@ -1930,6 +1930,24 @@ riding only where a junction count ties it; Melbourne's riding not. Safe to merg
   Hill's depot on cut-off pieces; the covered roads still walked by Strathfield station (6,086 a weekday) and
   at Seven Hills station (2,260). A fifth bake, if one is wanted, goes with the model's next round, since
   every network bake draws the routes about each change afresh.
+- **N's reading of them (a11a7a7, merged 742b2ba; 1:45 am).** The car park rule cut fifteen pieces from the
+  main one, 9.66 km in Melbourne and 1.20 km in Sydney, each of which hung on it by a single buried way
+  (`cut/pieces.py` run again here: the same). Most are rightly cut: Ravenhall is a prison, Note Printing a
+  secure works, and the rest car parks' decks whose ramps the rule was made to close. No length separates the
+  pieces people walk out of from those they do not, so no rule keeps a piece joined by its length. Decided:
+  those are left; the cells at the airport's terminal and Rooty Hill's depot go to M (a cell whose nearest
+  nodes all lie off the main piece also takes the main piece's nearest within its reach); the inferred
+  footpath along the airport's drop-off stays closed, the one footpath along a public street the rule took,
+  and `paths.buried`'s docstring is to say so. The covered roads still walked are open by their tags: by
+  Strathfield station a `building_passage` into Strathfield Plaza's car park, which the model's walkers cut
+  through between two streets; at Seven Hills two of the Park&Ride's three lanes, tagged `building_passage`
+  where the third is `tunnel=yes`, each with a mapped footway beside it.
+- **N's next round, given at 1:45 am, to build and measure and not to bake**: no walking on a service way's
+  edge where a mapped footway runs beside it (guarded: the edge stays where dropping it would cut a piece off
+  or lengthen the walk past a bound), which mends Seven Hills and Harkeith Street; and a car park's drive, a
+  service way that leads only into a multi-storey car park's levels, not walked whatever its tunnel tag, which
+  mends Strathfield. Each with its reach in both cities, the pieces it cuts, the model's walkers on what it
+  closes and ten closures at random to look at on the aerial tiles.
 
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
