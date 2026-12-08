@@ -318,6 +318,24 @@ describe.runIf(MEL)('the pedestrian adapter as the server runs it', () => {
     }, 300_000);
   }
 
+  it('the table draining by degrees before it empties (70% from 1:18 am, 40% from 1:28, 15% from 1:38, 5% from 1:48; empty from 1:58 to 2:43, back holding the minutes from 1:10 am): no count shown under half its hour\'s (the seventh review, 4)', async () => {
+    const D = NIGHT, N = D + 78 * MIN, step10 = (i: number) => ({ from: N + i * 10 * MIN, to: N + (i + 1) * 10 * MIN });
+    const w = pedWorld({ cut: [{ ...step10(0), share: 0.7 }, { ...step10(1), share: 0.4 }, { ...step10(2), share: 0.15 }, { ...step10(3), share: 0.05 }], drain: [{ from: D + 118 * MIN, to: D + 163 * MIN }], oldest: (now) => (now >= D + 163 * MIN ? D + 70 * MIN : -Infinity) });
+    const short: string[] = [];
+    let after = 0;
+    await serve(w, D - 4 * H, D + 9 * H, (m) => {
+      for (const e of m.list) {
+        // a count's hour is the hour its quarter ends; the table back holds the minutes from 1:10, so the hour from 1 am, whole,
+        // holds five sixths of its people
+        const n = (e.props.quality as any)?.walk?.[0], all = w.final(e.t - H).get(e.id.split(':')[1]);
+        if (e.basis === 'observed' && n != null && all != null && all >= 20 && n < all / 2) { short.push(`${iso(m.at)} ${e.label}: ${n} of ${all}`); break; }
+      }
+      if (m.at >= D + 5 * H && m.list.some((e) => e.basis === 'observed')) after++;
+    });
+    expect(short.slice(0, 3), `${short.length} minutes showing counts under half the hour's`).toEqual([]);
+    expect(after, 'minutes with counts on the map from 5 am').toBeGreaterThan(0);
+  }, 300_000);
+
   it('one empty answer at 2 pm, the server down from 2:01 to 5 pm and started on its store into one more: the feed never taken as gone quiet (finding 3)', async () => {
     const w = pedWorld({}), empty = (now: number) => (now >= F && now < F + 3 * MIN) || (now >= F + 3 * H && now < F + 3 * H + 3 * MIN);
     const world: World = { json: (now) => async (u) => (empty(now) && !/sensor-locations|monthly-counts/.test(decodeURIComponent(u)) ? [] : w.json(now)(u)) };

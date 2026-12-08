@@ -279,8 +279,8 @@ describe.runIf(MEL)('the count adapters through what a portal can do', () => {
 
   // ---- an answer that cannot be right (the fourth review of 8 December) ------------------------------------------------
 
-  for (const [share, mins] of [[0.3, 9], [0.08, 9], [0.3, 30], [0.08, 30], [0.125, 30], [0.2, 30], [0.35, 30], [0.6, 30]]) {
-    it(`pedestrian counters, every sum of the table at ${share * 100}% for ${mins} minutes, the hour shown read whole before: the polls fail for ten minutes, the list as it was; a cut that stands ten minutes is taken, and shown as counts only if it qualifies against the usual, else every counter on its usual and no standing moved (finding 1, in the sixth review's both-ways form)`, async () => {
+  for (const [share, mins] of [[0.3, 9], [0.08, 9], [0.3, 30], [0.08, 30], [0.125, 30], [0.2, 30], [0.35, 30], [0.42, 30], [0.6, 30], [0.95, 30]]) {
+    it(`pedestrian counters, every sum of the table at ${share * 100}% for ${mins} minutes, the hour shown read whole before: the polls fail for ten minutes, the list as it was; a cut that stands ten minutes is taken, and shown as counts only if it qualifies against the usual and holds nine tenths of what the hour held, else every counter on its usual and no standing moved (finding 1, in the sixth review's both-ways form; the nine tenths, the seventh review, 4)`, async () => {
       // 4 pm: the hour from 2 pm has been shown whole since about 3:40, and is shown until about 4:36
       const cut = { from: T + 8 * H, to: T + 8 * H + mins * MIN, share }, w = pedWorld({ cut: [cut] }), short: string[] = [], impaired: string[] = [], usualOnly: string[] = [], counted: string[] = [];
       let failed = 0;
@@ -296,32 +296,42 @@ describe.runIf(MEL)('the count adapters through what a portal can do', () => {
           if (e.basis === 'observed' && n != null && all != null && n < all / 2) short.push(iso(p.at));
         }
       }, (at) => at >= cut.from && at < cut.to);
-      // the polls at 4 and 4:05 fail; the cut taken at 4:10 while it lasts: under 40% of the usual every counter shows its
-      // usual for the hour and the feed keeps its standing, at 60% the counts are shown; the sums whole again at the poll
-      // after it, the hour judged afresh and its counts shown
+      // the polls at 4 and 4:05 fail; the cut taken at 4:10 while it lasts: under nine tenths of what the hour held (and so
+      // under 40% of the usual, or at 42% and 60% of it) every counter shows its usual for the hour and the feed keeps its
+      // standing, at 95% the counts are shown; the sums whole again at the poll after it, the hour judged afresh and its counts
+      // shown
       const taken = mins >= 10 ? schedule(cut.from + 10 * MIN, cut.to - MIN, EVERY.ped, {}).map(iso) : [];
       expect(failed).toBe(2);
       expect([...new Set(short)], 'polls showing counts under half the hour\'s').toEqual([]);
       expect(impaired, 'polls showing the feed impaired').toEqual([]);
-      expect(usualOnly, 'polls showing every counter on its usual').toEqual(share < RULE.up ? taken : []);
+      expect(usualOnly, 'polls showing every counter on its usual').toEqual(share < 0.9 ? taken : []);
       expect(counted.length, 'polls showing counts after the sums come back').toBeGreaterThan(0);
     }, 120_000);
   }
 
-  it('pedestrian counters, every sum of the table at 8% for 100 minutes from 4 pm, past the turn of the hour shown at 4:36: the hour from 2 pm, shown whole before it fell, is never judged on its look again, whole, at 8% (the seventh review, 2)', async () => {
-    const F2 = T + 6 * H, cut = { from: T + 8 * H, to: T + 8 * H + 100 * MIN, share: 0.08 }, w = pedWorld({ cut: [cut] }), named: string[] = [];
-    let failed = 0, after = 0;
-    await drive('ped', w, schedule(T, T + 14 * H, EVERY.ped, {}), [], (p) => {
-      readsBack(p); if (p.threw) failed++;
-      // the feed's standing, as stored: none down for the hour that fell, or since it
-      const f = (p.stored as Kept).feed, r = f?.reason as any;
-      if (f && f.state !== 'counted' && ((f.since ?? Infinity) <= F2 || r?.at === F2)) named.push(`${iso(p.at)} ${f.state} since ${iso(f.since!)}`);
-      if (p.at >= cut.to + H && p.list.some((e) => e.basis === 'observed')) after++;
-    }, (at) => at >= cut.from && at < cut.from + 10 * MIN);
-    expect(failed, 'failed polls').toBe(2);
-    expect(named.slice(0, 3), `${named.length} polls with the feed down for the hour that fell`).toEqual([]);
-    expect(after, 'polls with counts an hour after the sums come back').toBeGreaterThan(0);
-  }, 120_000);
+  for (const share of [0.08, 0.3]) {
+    it(`pedestrian counters, every sum of the table at ${share * 100}% for 100 minutes from 4 pm, past the turn of the hour shown at 4:36: the hour from 2 pm, shown whole before it fell, is never judged on its look again, whole (the seventh review, 2); the hours after it, first read while the cut lasts, are held to its test, and none is shown as counts or judged (the seventh review, 4)`, async () => {
+      const F2 = T + 6 * H, cut = { from: T + 8 * H, to: T + 8 * H + 100 * MIN, share }, w = pedWorld({ cut: [cut] }), named: string[] = [], down: string[] = [], short: string[] = [];
+      let failed = 0, after = 0;
+      await drive('ped', w, schedule(T, T + 14 * H, EVERY.ped, {}), [], (p) => {
+        readsBack(p); if (p.threw) failed++;
+        // the feed's standing, as stored: none down for the hour that fell, or since it
+        const f = (p.stored as Kept).feed, r = f?.reason as any;
+        if (f && f.state !== 'counted' && ((f.since ?? Infinity) <= F2 || r?.at === F2)) named.push(`${iso(p.at)} ${f.state} since ${iso(f.since!)}`);
+        if (shownFeed(p.list) !== 'counted' && p.list.length) down.push(`${iso(p.at)} ${shownFeed(p.list)}`);
+        for (const e of p.list) {
+          const n = (e.props.quality as any)?.walk?.[0], all = w.final(e.t - H).get(e.id.split(':')[1]);
+          if (e.basis === 'observed' && n != null && all != null && all >= 20 && n < all / 2) { short.push(iso(p.at)); break; }
+        }
+        if (p.at >= cut.to + H && p.list.some((e) => e.basis === 'observed')) after++;
+      }, (at) => at >= cut.from && at < cut.from + 10 * MIN);
+      expect(failed, 'failed polls').toBe(2);
+      expect(named.slice(0, 3), `${named.length} polls with the feed down for the hour that fell`).toEqual([]);
+      expect(down.slice(0, 3), `${down.length} polls with the feed shown down`).toEqual([]);
+      expect(short.slice(0, 3), `${short.length} polls showing counts under half the hour's`).toEqual([]);
+      expect(after, 'polls with counts an hour after the sums come back').toBeGreaterThan(0);
+    }, 120_000);
+  }
 
   /** `world`, its answers to requests matching `match` cut to the rows of `keep`, while `cut` lasts. */
   const cutting = (world: any, match: string, keep: (r: any) => boolean, cut: { from: number; to: number }) => ({
