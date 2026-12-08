@@ -1,6 +1,8 @@
 /** The review of the present hour's fourth round (8 December 2026): a finding to a describe, each test failing before its mend.
  *  Runs in either city (CITY=sydney or CITY=melbourne); what one city alone can show is skipped in the other. */
-import { readFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { CITY } from '../shared/city.ts';
@@ -12,6 +14,7 @@ import { at, local } from '../server/src/movement/day.ts';
 import { ArrivalWatch, fixOf, SEEN_HOLD } from '../server/src/movement/arrivals.ts';
 import { servicesIn, Stations } from '../server/src/movement/stations.ts';
 import { HISTORY_EVERY, PERIOD, PresentHour, readTables } from '../server/src/movement/hour.ts';
+import { soundFeedFullness } from '../server/src/movement/tables.ts';
 import type { MovementReading } from '../shared/movement/shapes.ts';
 
 const tables = readTables()!;
@@ -127,5 +130,62 @@ describe('history: playback draws a reading at every moment, through the context
     const midnight = at('2026-12-12', 0, CITY.timeZone), last = rows.filter((r) => r.t < midnight).at(-1)!;
     expect(last.until).toBe(midnight);
     expect(rows.filter((r) => r.t >= midnight).every((r) => r.until! > midnight)).toBe(true);
+  });
+});
+
+describe("the fuller sentence: said against what the feed itself ordinarily reports for the line at that hour and kind of day, and not said without it", () => {
+  const S = 'STANDING_ROOM_ONLY', F = 'FEW_SEATS_AVAILABLE';
+  /** Made up: the feed's usual for route 616X's buses at 8 am on a weekday, `standing` of `seen` over `days`. */
+  const usual = (standing: number, seen = 160, days = 5, row: Record<string, unknown> = {}) => soundFeedFullness({ rows: [{ kind: 'bus', line: '616X', day: 'weekday', hour: 8, seen, standing, days, ...row }] }, 'made up', () => {})!;
+  /** Made up, as route 616X at 8:40 am on 8 December: its buses on their way, each reporting its word. */
+  const said = (words: string[], feedFullness?: ReturnType<typeof usual>) => {
+    const w = tables.stations.stations.find((s) => s.id === 'bus:2000142')!, t0 = at('2026-12-08', 8 + 40 / 60, CITY.timeZone);
+    const store = new Store(), hour = new PresentHour(store, null, { ...tables, drawn: null, feedFullness }, HERE);
+    store.setEntities('tfnsw-buses', 'all', words.map((o, i) => ({ id: `tfnsw-buses:616-${i}`, kind: 'bus', source: 'tfnsw-buses', lat: w.lat + 0.02 + i * 0.001, lon: w.lon, speed: 8, label: 'Route 616X', t: t0, basis: 'observed', props: { route: '2504_616X', occupancy: o } }) as Entity));
+    hour.tick(t0);
+    return [...store.observations.values()].filter((o) => o.id.startsWith('movement:full:'));
+  };
+  const six = [S, S, S, S, F, F, F, F, S, S, F, F, F];
+  it.runIf(CITY.id === 'sydney')("says nothing without the feed's usual: 6 of 13, said before against the model's 6%", () => {
+    expect(said(six)).toEqual([]);
+    expect(said(Array(13).fill(S))).toEqual([]);
+  });
+  it.runIf(CITY.id === 'sydney')("says 6 of 13 against a usual of 10 in 160 (6%), observed, with the feed as its source", () => {
+    const [o, ...more] = said(six, usual(10));
+    expect(more).toEqual([]);
+    expect(o.text).toBe('Route 616X: in the last 20 minutes, 6 of 13 buses reported standing room only; usually 6% do at this hour on a weekday.');
+    expect(o.certainty).toBe('observed'); expect(o.sources).toEqual(['tfnsw-buses']);
+  });
+  it.runIf(CITY.id === 'sydney')("says it of a line whose usual is high, where enough more report it: usually 30%, 6 of 13 (46%) unsaid, 11 of 13 said", () => {
+    expect(said(six, usual(48))).toEqual([]);
+    expect(said([...Array(11).fill(S), F, F], usual(48)).map((o) => o.text)).toEqual(['Route 616X: in the last 20 minutes, 11 of 13 buses reported standing room only; usually 30% do at this hour on a weekday.']);
+  });
+  it.runIf(CITY.id === 'sydney')('says none and under 1% as they are', () => {
+    expect(said(Array(8).fill(S), usual(0, 200)).map((o) => o.text)).toEqual(['Route 616X: in the last 20 minutes, 8 of 8 buses reported standing room only; usually none do at this hour on a weekday.']);
+    expect(said(Array(8).fill(S), usual(1, 400)).map((o) => o.text)).toEqual(['Route 616X: in the last 20 minutes, 8 of 8 buses reported standing room only; usually under 1% do at this hour on a weekday.']);
+  });
+  it.runIf(CITY.id === 'sydney')('says nothing on a usual of fewer than 3 days or 40 buses seen, or of another hour, kind of day, line or kind of vehicle', () => {
+    expect(said(six, usual(1, 160, 3))).toHaveLength(1);
+    expect(said(six, usual(1, 160, 2))).toEqual([]);
+    expect(said(six, usual(1, 39))).toEqual([]);
+    for (const row of [{ hour: 9 }, { day: 'saturday' }, { line: '2504_616X' }, { kind: 'metro' }]) expect(said(six, usual(10, 160, 5, row)), JSON.stringify(row)).toEqual([]);
+  });
+  it("reads feed-fullness.json beside the city's tables where it is, leaving out a row it cannot read, said once; without it, says nothing of it", () => {
+    const real = new URL(`../shared/movement/${CITY.id}/`, import.meta.url).pathname, root = mkdtempSync(join(tmpdir(), 'hour-feed-')), d = join(root, 'shared', CITY.id);
+    try {
+      mkdirSync(d, { recursive: true });
+      for (const f of ['stations.json', 'holidays.json', 'school-days.json']) cpSync(join(real, f), join(d, f));
+      cpSync(new URL('../shared/movement/parameters.json', import.meta.url).pathname, join(root, 'shared', 'parameters.json'));
+      const told: string[] = [], read = () => readTables(d, (m) => told.push(m))!;
+      expect(read().feedFullness).toBeNull(); expect(told.filter((m) => /feed-fullness/.test(m))).toEqual([]);
+      const good = { kind: 'bus', line: '616X', day: 'weekday', hour: 8, seen: 160, standing: 10, days: 5 };
+      writeFileSync(join(d, 'feed-fullness.json'), JSON.stringify({ from: '2026-12-08', to: '2026-12-14', rows: [good, { ...good, hour: 9, standing: 161 }, { ...good, hour: 24 }, { ...good, day: 'holiday' }, { ...good, hour: 10, seen: -1 }] }));
+      const t = read();
+      expect(t.feedFullness!.of('bus', '616X', 'weekday', 8)).toEqual({ seen: 160, standing: 10, days: 5 });
+      expect(t.feedFullness!.of('bus', '616X', 'weekday', 9)).toBeUndefined();
+      expect(told).toEqual([`${join(d, 'feed-fullness.json')}: 4 rows the present hour cannot read, left out`]);
+      writeFileSync(join(d, 'feed-fullness.json'), '{"rows": 7}'); told.length = 0;
+      expect(read().feedFullness).toBeNull(); expect(told).toEqual([`${join(d, 'feed-fullness.json')} is not in the shape the present hour reads: the fuller sentence is not said`]);
+    } finally { rmSync(root, { recursive: true, force: true }); }
   });
 });

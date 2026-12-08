@@ -74,12 +74,6 @@ export class FullnessBook {
     if (!c.seed && !this.lines.get(line)?.[day]?.[hour] && (c.first === undefined || now - c.first < YOUNG)) return undefined;
     return c;
   }
-  /** What S's table itself has for a line's cell, before any live report: the share of its arrivals in `category`, the
-   *  arrivals behind it, and the source it is from. */
-  seeded(line: string, day: DayKind, hour: number, category: string): { share: number; arrivals: number; src: number } | undefined {
-    const l = this.lines.get(line), s = l?.[day]?.[hour], i = this.categories.indexOf(category); if (!l || !s || i < 0) return undefined;
-    return { share: s[i] ?? 0, arrivals: Math.max(0, Number(l.arrivals?.[day]?.[hour] ?? 0)) || 0, src: l.src };
-  }
   /** What a category means in people for this kind of vehicle, as one number: the middle of its range, or its least where it
    *  has no top. Undefined where the provider gives it no meaning. */
   peopleOf(kind: string, category: string): number | undefined {

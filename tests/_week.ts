@@ -3,7 +3,7 @@
  *  its kind of day (Monday's the weekday's), and every feed's spread at every hour is `spread`. For tests alone. */
 import { readFileSync } from 'node:fs';
 import type { CountsFile, Mode } from '../shared/movement/shapes.ts';
-import type { CountsWeek } from '../server/src/movement/tables.ts';
+import { soundFeedFullness, type CountsWeek, type FeedFullness } from '../server/src/movement/tables.ts';
 import type { Store } from '../server/src/core/store.ts';
 
 export function madeUpWeek(spread: number, city = 'melbourne'): CountsWeek {
@@ -27,3 +27,12 @@ export function said1(store: Store, prefix: string) {
 
 /** A made-up typical week (M's movement.json) as small as the contract allows: what loadTables needs to wake. For tests alone. */
 export const madeUpMovement = JSON.stringify({ asof: '2026-12-08', volume: { per: 14 }, sources: [null], classes: [null], fit: { walk: {}, ride: {} } });
+
+/** A made-up usual for the fuller sentence, as the tally of the feed's own words would give it (feed-fullness.json): at 8 am,
+ *  route 333's buses at standing room 12 of 100 on a weekday over 5 days and 3 of 100 on a Sunday over 3, route 616X's 9 of
+ *  150 on a weekday over 5 (S's model's 12%, 3% and 6%, which the sentence was set against before). For tests alone. */
+export const madeUpFullness: FeedFullness = soundFeedFullness({ rows: [
+  { kind: 'bus', line: '333', day: 'weekday', hour: 8, seen: 100, standing: 12, days: 5 },
+  { kind: 'bus', line: '333', day: 'sunday', hour: 8, seen: 100, standing: 3, days: 3 },
+  { kind: 'bus', line: '616X', day: 'weekday', hour: 8, seen: 150, standing: 9, days: 5 },
+] }, 'made up', () => {})!;

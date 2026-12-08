@@ -16,6 +16,7 @@ import { atLeast, FULLER, HISTORY_EVERY, hourSpan, PERIOD, PresentHour, readTabl
 import { Store } from '../server/src/core/store.ts';
 import { Db } from '../server/src/core/db.ts';
 import type { MovementReading } from '../shared/movement/shapes.ts';
+import { madeUpFullness } from './_week.ts';
 
 const tables = readTables()!;
 const HERE = { lat: CITY.center.lat, lon: CITY.center.lon, timeZone: CITY.timeZone };
@@ -97,7 +98,7 @@ describe.runIf(CITY.id === 'sydney')("finding B: a line's fuller sentence counts
   const bus = (i: number, occupancy: string, t: number, stop: boolean): Entity => ({ id: `tfnsw-buses:616-${i}`, kind: 'bus', source: 'tfnsw-buses', lat: wynyard.lat + (stop ? 0 : 0.02 + i * 0.001), lon: wynyard.lon, speed: stop ? 0 : 8, label: 'Route 616X', t, basis: 'observed', props: { route: '2504_616X', occupancy } }) as Entity;
   /** The buses: the first `called` seen on their way and then at the stop, the rest only on their way, at 8:40 am. */
   const said = (words: string[], called: number) => {
-    const store = new Store(), hour = new PresentHour(store, null, { ...tables, drawn: null }, HERE);
+    const store = new Store(), hour = new PresentHour(store, null, { ...tables, drawn: null, feedFullness: madeUpFullness }, HERE);
     store.setEntities('tfnsw-buses', 'all', words.map((w, i) => bus(i, w, t0 - 30e3, false))); hour.tick(t0 - 30e3);
     store.setEntities('tfnsw-buses', 'all', words.map((w, i) => bus(i, w, t0, i < called))); hour.tick(t0 + 1);
     return [...store.observations.values()].filter((o) => o.id.startsWith('movement:full:Route-616X:')).map((o) => o.text);
@@ -105,17 +106,17 @@ describe.runIf(CITY.id === 'sydney')("finding B: a line's fuller sentence counts
   const S = 'STANDING_ROOM_ONLY', F = 'FEW_SEATS_AVAILABLE';
   it('says 6 of 13 where 13 buses were on the line and 6 at standing room, 4 of them at a stop the table has (route 616X at 8:40 am on 8 December: "4 of 4" before)', () => {
     const words = [S, S, S, S, F, F, F, F, S, S, F, F, F];
-    expect(said(words, 4)).toEqual(["Route 616X: in the last 20 minutes, 6 of 13 buses reported standing room only; Transport for NSW's model has 6% at this hour on a weekday."]);
+    expect(said(words, 4)).toEqual(['Route 616X: in the last 20 minutes, 6 of 13 buses reported standing room only; usually 6% do at this hour on a weekday.']);
   });
   it('says nothing of fewer than 8 buses, however many report standing room', () => {
     expect(said([S, S, S, S, S, S, S], 7)).toEqual([]);
     expect(said([S, S, S, S, S, S, S, S], 0)).toHaveLength(1);
   });
-  it("says nothing where the share is under 30 points above the model's, or chance at the model's share would give it", () => {
-    // 3 of 9 is 33%, 27 points above 616X's 6%
+  it("says nothing where the share is under 30 points above the usual, or chance at the usual share would give it", () => {
+    // 3 of 9 is 33%, 27 points above 616X's usual 6%
     expect(said([S, S, S, F, F, F, F, F, F], 0)).toEqual([]);
     expect(said([S, S, S, F, F, F, F, F], 0)).toHaveLength(1);
-    // at a model's 15%, 4 of 8 (50%) is 35 points above it, and comes by chance 2.1% of the time
+    // at a usual 15%, 4 of 8 (50%) is 35 points above it, and comes by chance 2.1% of the time
     expect(atLeast(8, 4, 0.15)).toBeGreaterThan(FULLER.chance); expect(atLeast(8, 5, 0.15)).toBeLessThan(FULLER.chance);
     expect(atLeast(13, 6, 0.06)).toBeLessThan(1e-3); expect(atLeast(10, 0, 0.3)).toBeCloseTo(1, 12);
   });
@@ -198,7 +199,7 @@ describe("the words: the weather's sentence gives the figures the map draws, or 
 
 describe("the words: the fuller and the ground's sentences name their sources", () => {
   it.runIf(CITY.id === 'sydney')("gives a line's fuller sentence the feed its buses are from (made up: eight buses on route 616X at 8:40 am, all at standing room)", () => {
-    const store = new Store(), hour = new PresentHour(store, null, { ...tables, drawn: null }, HERE), t0 = at('2026-12-08', 8 + 40 / 60, CITY.timeZone), w = tables.stations.stations.find((s) => s.id === 'bus:2000142')!;
+    const store = new Store(), hour = new PresentHour(store, null, { ...tables, drawn: null, feedFullness: madeUpFullness }, HERE), t0 = at('2026-12-08', 8 + 40 / 60, CITY.timeZone), w = tables.stations.stations.find((s) => s.id === 'bus:2000142')!;
     const buses = Array.from({ length: 8 }, (_, i) => ({ id: `tfnsw-buses:616-${i}`, kind: 'bus', source: 'tfnsw-buses', lat: w.lat + 0.02 + i * 0.001, lon: w.lon, speed: 8, label: 'Route 616X', t: t0, basis: 'observed', props: { route: '2504_616X', occupancy: 'STANDING_ROOM_ONLY' } }) as Entity);
     store.setEntities('tfnsw-buses', 'all', buses); hour.tick(t0);
     expect([...store.observations.values()].filter((o) => o.id.startsWith('movement:full:')).map((o) => o.sources)).toEqual([['tfnsw-buses']]);

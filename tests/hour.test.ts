@@ -22,7 +22,7 @@ import { at, darkShareAt, darkYear, dayOf, local, schoolDay, sunHours, today, ty
 import { buildField, counterRatio, densest } from '../server/src/movement/field.ts';
 import { FullnessBook, MIN_ARRIVALS, YOUNG } from '../server/src/movement/fullness.ts';
 import { PresentHour, readTables, type Tables } from '../server/src/movement/hour.ts';
-import { madeUpWeek, said1 } from './_week.ts';
+import { madeUpFullness, madeUpWeek, said1 } from './_week.ts';
 import { groundPulses } from '../server/src/movement/pulses.ts';
 import { perService, servicesIn, Stations } from '../server/src/movement/stations.ts';
 
@@ -350,7 +350,7 @@ describe.runIf(CITY.id === 'sydney' && tables)('the reading in Sydney: the field
     store.setEntities('tfnsw-buses', 'all', [e]); return hour.tick(t + 1)!;
   };
   it('sets a standing-room bus against its line, draws its crowd fuller, and lays its fullness round the stop', () => {
-    const { store, hour } = present(), t0 = at('2026-12-08', 8.5, SYD.timeZone);
+    const { store, hour } = present({ feedFullness: madeUpFullness }), t0 = at('2026-12-08', 8.5, SYD.timeZone);
     // the seed weighs the 3,184 arrivals behind 333's weekday 8 am in S's table
     expect(hour.book.usual('2509_333', 'weekday', 8, t0)!.seed).toBe(tables!.stations.fullness!.lines.find((l) => l.line === '2509_333')!.arrivals!.weekday[8]);
     const bus = (n: number, occupancy: string, t: number) => vehicle({ id: `tfnsw-buses:${n}`, kind: 'bus', source: 'tfnsw-buses', lat: bondi.lat, lon: bondi.lon, speed: 0, label: 'Route 333' }, t, { route: '2509_333', occupancy, status: undefined });
@@ -366,7 +366,7 @@ describe.runIf(CITY.id === 'sydney' && tables)('the reading in Sydney: the field
     expect(new Set(Buffer.from(r.field.walk!.from, 'base64'))).toEqual(new Set([0, 2]));
     expect(trustOf(Math.max(...Buffer.from(r.field.walk!.trust, 'base64')))).toBeLessThanOrEqual(0.4);
     expect(r.walk.why).toMatch(/^field from the fullness of \d+ bus arrivals?$/);
-    expect(said1(store, 'movement:full:Route-333:')?.text).toBe("Route 333: in the last 20 minutes, 8 of 8 buses reported standing room only; Transport for NSW's model has 12% at this hour on a weekday.");
+    expect(said1(store, 'movement:full:Route-333:')?.text).toBe('Route 333: in the last 20 minutes, 8 of 8 buses reported standing room only; usually 12% do at this hour on a weekday.');
     plain(r, store);
   });
   it('sets no report against a line and hour under 40 arrivals (the 380 at 5 am on a Saturday, 33 in S\'s table) until live reports bring it to 40', () => {

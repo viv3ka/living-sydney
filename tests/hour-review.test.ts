@@ -23,7 +23,7 @@ import { groundPulses, vehiclePulse } from '../server/src/movement/pulses.ts';
 import { perService, servicesIn, Stations, type StationMore } from '../server/src/movement/stations.ts';
 import { at, sunHours } from '../server/src/movement/day.ts';
 import { HISTORY_EVERY, loadTables, PresentHour, readTables, type Tables } from '../server/src/movement/hour.ts';
-import { madeUpMovement, madeUpWeek, said1 } from './_week.ts';
+import { madeUpFullness, madeUpMovement, madeUpWeek, said1 } from './_week.ts';
 
 const tables = readTables()!;
 const HERE = { lat: CITY.center.lat, lon: CITY.center.lon, timeZone: CITY.timeZone };
@@ -194,22 +194,22 @@ describe.runIf(CITY.id === 'sydney')("finding 5: a line's fuller sentence counts
   const bus = (id: string, occupancy: string, t: number, away = false): Entity => ({ id: `tfnsw-buses:${id}`, kind: 'bus', source: 'tfnsw-buses', lat: bondi.lat + (away ? 0.02 : 0), lon: bondi.lon, speed: away ? 8 : 0, label: 'Route 333', t, basis: 'observed', props: { route: '2509_333', occupancy } }) as Entity;
   /** Each bus seen away and moving, then at the stop: one arrival each, a minute apart. */
   const run = (calls: [string, string][]) => {
-    const { store, hour } = present();
+    const { store, hour } = present({ feedFullness: madeUpFullness });
     calls.forEach(([id, occ], i) => { const t = t0 + i * 60e3; store.setEntities('tfnsw-buses', 'all', [bus(id, occ, t - 30e3, true)]); hour.tick(t - 30e3); store.setEntities('tfnsw-buses', 'all', [bus(id, occ, t)]); hour.tick(t + 1); });
     store.setEntities('tfnsw-buses', 'all', []); hour.tick(t0 + calls.length * 60e3);
     return said1(store, 'movement:full:Route-333:');
   };
-  const share = tables.stations.fullness?.lines.find((l) => l.line === '2509_333')?.weekday[8]?.[3] ?? 0;
-  it('says eight of eight where eight standing-room buses called, with the share the provider gives, set side by side', () => {
+  const share = madeUpFullness.of('bus', '333', 'weekday', 8)!;
+  it("says eight of eight where eight standing-room buses called, against the feed's usual share", () => {
     const said = run(Array.from({ length: 8 }, (_, i) => [String(i), 'STANDING_ROOM_ONLY']))!;
-    expect(said.text).toBe(`Route 333: in the last 20 minutes, 8 of 8 buses reported standing room only; Transport for NSW's model has ${Math.round(share * 100)}% at this hour on a weekday.`);
-    expect(said.certainty).toBe('correlation');
+    expect(said.text).toBe('Route 333: in the last 20 minutes, 8 of 8 buses reported standing room only; usually 12% do at this hour on a weekday.');
+    expect(said.certainty).toBe('observed');
   });
-  it('counts only the category it names, and says nothing of fewer than eight buses, or of a share less than 30 points above the model\'s', () => {
+  it("counts only the category it names, and says nothing of fewer than eight buses, or of a share less than 30 points above the feed's usual", () => {
     const of = (standing: number, n: number) => run(Array.from({ length: n }, (_, i) => [String(i), i < standing ? 'STANDING_ROOM_ONLY' : 'FEW_SEATS_AVAILABLE']));
     expect(of(5, 7)).toBeUndefined();
-    expect(share).toBeCloseTo(0.12, 2);
-    // 3 of 8 is 38%, 26 points above the model's 12%; 4 of 8 is 50%, 38 above
+    expect(share.standing / share.seen).toBeCloseTo(0.12, 2);
+    // 3 of 8 is 38%, 26 points above the usual 12%; 4 of 8 is 50%, 38 above
     expect(of(3, 8)).toBeUndefined();
     expect(of(4, 8)!.text).toMatch(/^Route 333: in the last 20 minutes, 4 of 8 buses reported standing room only; /);
   });

@@ -19,7 +19,7 @@ import { conditionsNow, RainMemory, type WeatherNow, type WeatherPart } from './
 import type { WeatherRow } from '../../../shared/movement/parameters.ts';
 import { at, darkYear, dayOf, kindOf, local, today, type Day, type Today } from './day.ts';
 import { ageTrust, buildField, COUNTER_REACH, counterRatio, densest, VEHICLE_REACH, vehicleAgeTrust, type Point } from './field.ts';
-import { FullnessBook, MIN_ARRIVALS } from './fullness.ts';
+import { FullnessBook } from './fullness.ts';
 import { AFTER, groundPulses, KEEP, MOST, PER_STATION, vehiclePulse } from './pulses.ts';
 import { Stations, type DayKind } from './stations.ts';
 import { loadTables, type Tables } from './tables.ts';
@@ -52,11 +52,13 @@ interface Report { t: number; line: string; kind: string; category: string; sour
 /** A line's reports are kept this long, ms, for its sentence. */
 const REPORT_KEEP = 20 * 60e3;
 /** When a line's fuller sentence is said: `least` of its vehicles in the feed in the last 20 minutes or more, the share of them
- *  at standing room only `margin` or more above the provider's model's share, and `chance` or less the chance that so many of
- *  them would report it were each a draw at the model's share (its share taken as 0.5% at least). On the morning of 8
- *  December (80 minutes of Sydney's feeds) these say 8 sentences, of a line in a 20-minute block, on 5 lines: route 616X in
- *  each of the four blocks, 180X, 165X, 379 and 747 (handoff-hour.md, round 4, B: the rule beside its neighbours). */
-export const FULLER = { least: 8, margin: 0.3, chance: 0.01 };
+ *  at standing room only `margin` or more above the share the feed itself usually reports for the line at that hour and kind
+ *  of day (feed-fullness.json), and `chance` or less the chance that so many of them would report it were each a draw at the
+ *  usual share (taken as 0.5% at least); the usual counted over `days` days or more and `seen` vehicles or more. Against the
+ *  provider's model's share, on the morning of 8 December (80 minutes of Sydney's feeds), the same `least`, `margin` and
+ *  `chance` said 8 sentences on 5 lines (handoff-hour.md, round 4, B: the rule beside its neighbours); against the feed's own
+ *  usual they wait for its tally (round 5). */
+export const FULLER = { least: 8, margin: 0.3, chance: 0.01, days: 3, seen: 40 };
 
 export class PresentHour {
   readonly stations: Stations;
@@ -301,23 +303,25 @@ export class PresentHour {
           text: `The map draws ${drawn.join(', and ')}. ${holds[0].toUpperCase()}${holds.slice(1)}.`, evidence: [], sources: [weather.source] });
       }
     }
-    // a line whose vehicles report standing room only more than the provider's model has for the hour: every vehicle the feed
-    // showed on the line in the last 20 minutes, each once by its latest word, counted exactly; the model's share from S's
-    // table as it stands, never from the running mean; said only where enough of them report it, and far enough above the
-    // model's share, that chance does not make it (FULLER). Two facts set side by side, so a correlation. Each block of 20
-    // minutes its own sentence, as each counted hour (the block's id, `stamp`). Not on a public holiday: the table's usual for
-    // one is Sunday's, and the sentence would name a Sunday on a Friday.
-    const category = 'STANDING_ROOM_ONLY', hour = Math.floor(T.hour), block = this.stamp(Math.floor(now / REPORT_KEEP) * REPORT_KEEP);
-    for (const [label, m] of T.day === 'holiday' || !this.book.categories.includes(category) ? [] : this.reports) {
+    // a line whose vehicles report standing room only more than the feed itself usually reports for it at this hour on this
+    // kind of day: every vehicle the feed showed on the line in the last 20 minutes, each once by its latest word, counted
+    // exactly, against the tally of the same feed's words over a week or more, counted the same way (feed-fullness.json);
+    // said only where enough of them report it, and far enough above the usual share, that chance does not make it (FULLER).
+    // Both are the feed's own words, so observed, as the counters against theirs. Without the tally nothing is said. Each
+    // block of 20 minutes its own sentence, as each counted hour (the block's id, `stamp`). Not on a public holiday, which the
+    // tally leaves out.
+    const category = 'STANDING_ROOM_ONLY', hour = Math.floor(T.hour), block = this.stamp(Math.floor(now / REPORT_KEEP) * REPORT_KEEP), usual = this.tables.feedFullness;
+    if (usual && T.day !== 'holiday') for (const [label, m] of this.reports) {
       const vs = [...m.values()]; if (vs.length < FULLER.least) continue;
-      const standing = vs.filter((v) => v.category === category && this.book.peopleOf(v.kind, category) !== undefined), k = standing.length;
+      const standing = vs.filter((v) => v.category === category), k = standing.length;
       if (!k) continue;
-      const v = standing[0], seed = this.book.seeded(v.line, T.kind, hour, category);
-      if (!seed || seed.arrivals < MIN_ARRIVALS || seed.share > 0.15) continue;
-      if (k / vs.length - seed.share < FULLER.margin || atLeast(vs.length, k, Math.max(seed.share, 0.005)) > FULLER.chance) continue;
-      const model = (this.tables.stations.sources?.[seed.src] as { name?: string } | undefined)?.name?.split(':')[0] || 'the provider', pct = seed.share < 0.005 ? 'under 1%' : `${Math.round(seed.share * 100)}%`;
-      out.push({ ...base, id: `movement:full:${label.replace(/\W+/g, '-')}:${block}`, kind: 'movement', certainty: 'correlation', weight: 0.3,
-        text: `${label}: in the last 20 minutes, ${k} of ${vs.length} ${KIND_PLURAL[v.kind] ?? 'services'} reported standing room only; ${model}'s model has ${pct} at this hour on ${DAY_WORDS[T.kind]}.`,
+      const v = standing[0], u = usual.of(v.kind, lineKey(v.kind, v.line), T.kind, hour);
+      if (!u || u.days < FULLER.days || u.seen < FULLER.seen) continue;
+      const share = u.standing / u.seen;
+      if (k / vs.length - share < FULLER.margin || atLeast(vs.length, k, Math.max(share, 0.005)) > FULLER.chance) continue;
+      const pct = !u.standing ? 'none' : share < 0.005 ? 'under 1%' : `${Math.round(share * 100)}%`;
+      out.push({ ...base, id: `movement:full:${label.replace(/\W+/g, '-')}:${block}`, kind: 'movement', certainty: 'observed', weight: 0.3,
+        text: `${label}: in the last 20 minutes, ${k} of ${vs.length} ${KIND_PLURAL[v.kind] ?? 'services'} reported standing room only; usually ${pct} do at this hour on ${DAY_WORDS[T.kind]}.`,
         evidence: [], sources: [...new Set(vs.map((x) => x.source))].sort() });
     }
     // a ground's crowd before a fixture: inferred, a simulation from its capacity, said while the reading sends its pulses (at
@@ -346,7 +350,9 @@ export function atLeast(n: number, k: number, p: number): number {
 }
 
 /** A line as a visitor knows it: the bus route ids of one route number (S's table repeats their figures) are one route. */
-const lineName = (kind: string, line: string) => (kind === 'bus' ? `Route ${line.replace(/^\d+_/, '')}` : line);
+const lineName = (kind: string, line: string) => (kind === 'bus' ? `Route ${lineKey(kind, line)}` : line);
+/** A line as the feed's tally keys it (feed-fullness.json): a bus's route number, its route id after the operator's prefix. */
+const lineKey = (kind: string, line: string) => (kind === 'bus' ? line.replace(/^\d+_/, '') : line);
 const KIND_ONE: Record<string, string> = { bus: 'bus', metro: 'Metro', lightrail: 'light rail', suburban: 'train', intercity: 'train', tram: 'tram', ferry: 'ferry' };
 const KIND_PLURAL: Record<string, string> = { bus: 'buses', metro: 'Metro trains', lightrail: 'light rail vehicles', suburban: 'trains', intercity: 'trains', tram: 'trams', ferry: 'ferries' };
 /** The kind of day a line's usual fullness is of. On a public holiday its sentence is not said. */

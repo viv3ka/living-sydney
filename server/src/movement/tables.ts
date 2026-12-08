@@ -9,6 +9,8 @@
  *    lines' usual fullness. A station, ground or line the present hour cannot read is dropped and counted.
  *  - shared/movement/parameters.json: the weather's multipliers among the rest (parameters.ts checks it whole).
  *  - shared/movement/<id>/holidays.json, school-days.json (C), weather-normal.json (tools/movement/weather_normal.ts).
+ *  - shared/movement/<id>/counts.json (C): the counters' week. feed-fullness.json: the feed's own usual fullness by line,
+ *    the tally of its reports over a week or more (`FeedFullness`). Without either, its sentence is not said.
  *  - the baked city's meta.json, and the stations.json it names (N): which stations have nodes to send people along. */
 import { existsSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -35,6 +37,37 @@ export interface Tables {
    *  `byWeekday` and `spread`, C's amendment of 8 December 2026). Null where the table carries none (Sydney's, which has no
    *  live counter), and while it is null the counters' sentence is not said */
   week?: CountsWeek | null;
+  /** what the feed itself ordinarily reports of each line's fullness (feed-fullness.json): what the fuller sentence sets a
+   *  count against. Null where there is none, and while it is null the fuller sentence is not said */
+  feedFullness?: FeedFullness | null;
+}
+
+/** feed-fullness.json, the tally of the feed's own reports of fullness over a week or more (handoff-hour.md, round 5), as the
+ *  fuller sentence reads it. Each row is one line at one hour of one kind of day, counted as the sentence counts:
+ *  - `kind`: the vehicle's kind in the store (bus, suburban, intercity, metro, lightrail, tram, ferry);
+ *  - `line`: a bus's route number, its route id after the operator's prefix (2504_616X is 616X), any other's route id (T2);
+ *  - `day`: weekday, saturday or sunday, by the city's clock, a public holiday left out; `hour`: 0 to 23, by the city's clock;
+ *  - `seen`: in each block of 20 minutes from the hour (:00, :20, :40), every vehicle the feed showed on the line with a word
+ *    of its fullness, once; summed over the hour's three blocks on every day of that kind in the tally;
+ *  - `standing`: those of `seen` whose latest word in the block was STANDING_ROOM_ONLY;
+ *  - `days`: the days of that kind on which the line was seen at that hour. */
+export interface FeedFullness {
+  of(kind: string, line: string, day: (typeof DAYS)[number], hour: number): FeedUsual | undefined;
+}
+export interface FeedUsual { seen: number; standing: number; days: number }
+
+/** feed-fullness.json as the fuller sentence reads it: a row that is not as `FeedFullness` has it is left out, said. */
+export function soundFeedFullness(x: unknown, name: string, say: Say): FeedFullness | null {
+  if (!isObj(x) || !Array.isArray(x.rows)) return null;
+  const rows = new Map<string, FeedUsual>(), count = (v: unknown): v is number => Number.isInteger(v) && within(v, BOUNDS.arrivals);
+  let bad = 0;
+  for (const r of x.rows) {
+    if (!isObj(r) || !isStr(r.kind) || !isStr(r.line) || !DAYS.includes(r.day as never) || !Number.isInteger(r.hour) || !within(r.hour, [0, 23])
+      || !count(r.seen) || !count(r.standing) || !count(r.days) || r.standing > r.seen) { bad++; continue; }
+    rows.set(`${r.kind}|${r.line}|${r.day}|${r.hour}`, { seen: r.seen, standing: r.standing, days: r.days });
+  }
+  if (bad) say(`${name}: ${bad} row${bad > 1 ? 's' : ''} the present hour cannot read, left out`);
+  return { of: (kind, line, day, hour) => rows.get(`${kind}|${line}|${day}|${hour}`) };
 }
 
 /** The counts table's week, as the counters' sentence reads it (hour.ts). */
@@ -219,6 +252,7 @@ export function readTables(dir = join(ROOT, 'shared/movement', CITY.id), say: Sa
     school: table(join(dir, 'school-days.json'), soundSchool, 'no day is taken for a school day', say, true),
     normal: table(join(dir, 'weather-normal.json'), soundNormal, 'the weather is set against a dry, mild hour', say),
     week: table(join(dir, 'counts.json'), (x) => soundWeek(x, nameOf(join(dir, 'counts.json')), say), "the counters' sentence is not said", say)?.week ?? null,
+    feedFullness: table(join(dir, 'feed-fullness.json'), (x) => soundFeedFullness(x, nameOf(join(dir, 'feed-fullness.json')), say), 'the fuller sentence is not said', say),
     drawn: null,
   };
 }
