@@ -109,7 +109,7 @@ class Inputs:
     def origin_mass(self, comp):
         if comp.origin == 'survey':
             V = Cm.vista(self.root)
-            share = Cm.purpose_share(V, comp.mode, (Cm.WALK_PURPOSES if comp.mode == 'walk' else Cm.RIDE_PURPOSES)[comp.key])
+            share = Cm.purpose_share(V, comp.mode, (Cm.WALK_PURPOSES if comp.mode == 'walk' else Cm.RIDE_PURPOSES)[comp.key], less_work=True)
             per, _, _ = self.rate_grid(comp.mode)
             m = self.ends.a('residents') * per * share
         elif comp.origin == 'from_work': m = self.ends.a('jobs') * Cm.from_work_rate(self.city, self.root)[0]

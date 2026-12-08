@@ -1139,8 +1139,13 @@ class HeldAndLaid(unittest.TestCase):
         V = Cm.vista(ROOT); fw = V.pop('fromWork')
         for key in ('walk.school', 'walk.errands', 'walk.recreation'):
             ps = Cm.WALK_PURPOSES[key]; n = sum((fw['weekday']['byPurpose'].get(p) or {}).get('n', 0) for p in ps)
-            without = Cm.purpose_share(V, 'walk', ps); V['fromWork'] = fw; held = Cm.purpose_share(V, 'walk', ps); V.pop('fromWork')
+            without = Cm.purpose_share(V, 'walk', ps, less_work=True); V['fromWork'] = fw; held = Cm.purpose_share(V, 'walk', ps, less_work=True); V.pop('fromWork')
             self.assertAlmostEqual(without - held, n / V['rhythms']['walk']['weekday.all']['n'], msg=key)
+        # walking for work is the Census's, laid by no share: its weekend level, and lunch's, are VISTA's as they stand (or
+        # the stated tenth where VISTA's weekend has too few such walks)
+        V['fromWork'] = fw; comps = {c.key: c for c in Cm.components('melbourne', ROOT)}
+        lv = Cm.weekend_level(V, 'walk', ('work',)) or 0.1; self.assertGreater(lv, 0)
+        self.assertEqual(comps['walk.work'].level, {'saturday': lv, 'sunday': lv}); self.assertEqual(comps['walk.lunch'].level, comps['walk.work'].level)
         self.assertGreater(sum(v['n'] for p, v in fw['weekday']['byPurpose'].items() if p in Cm.WALK_PURPOSES['walk.errands']), 0)
 
     def test_visitors_walk_from_each_place_by_its_count(self):

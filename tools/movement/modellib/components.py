@@ -118,13 +118,14 @@ def survey_rhythm(V, mode, purposes):
     return out
 
 
-def purpose_share(V, mode, purposes, day='weekday'):
-    """The share of a mode's trips (VISTA, unweighted trips in the sample) made for the purposes given; for walking, less
-    the walks from work and back to it (VISTA's fromWork, counted the same way), which walk.lunch lays from jobs."""
+def purpose_share(V, mode, purposes, day='weekday', less_work=False):
+    """The share of a mode's trips (VISTA, unweighted trips in the sample) made for the purposes given; with `less_work`
+    (the walks laid from homes), less the walks from work and back to it (VISTA's fromWork, counted the same way), which
+    walk.lunch lays from jobs. The purpose `work` is never laid from homes by its share: walk.work is the Census's."""
     R = V['rhythms']['walk' if mode == 'walk' else 'bicycle']
     tot = R.get(f'{day}.all', {}).get('n') or 0
     n = sum((R.get(f'{day}.{p}') or {}).get('n') or 0 for p in purposes)
-    if mode == 'walk':
+    if mode == 'walk' and less_work:
         fw = ((V.get('fromWork') or {}).get(day) or {}).get('byPurpose') or {}
         n -= sum((fw.get(p) or {}).get('n') or 0 for p in purposes)
     return n / tot if tot else 0.0
@@ -143,13 +144,13 @@ def from_work_rate(city, root=N.ROOT):
     return r, basis
 
 
-def weekend_level(V, mode, purposes):
+def weekend_level(V, mode, purposes, less_work=False):
     """A weekend day's trips for the purposes against a weekday's: VISTA's weekend trips a person by the mode times the
     purposes' share of them, over the same on a weekday."""
     m = 'walk' if mode == 'walk' else 'bicycle'
     pp = V['all']
-    wd = pp['weekday'][m]['perPerson'] * purpose_share(V, mode, purposes, 'weekday')
-    we = pp['weekend'][m]['perPerson'] * purpose_share(V, mode, purposes, 'weekend')
+    wd = pp['weekday'][m]['perPerson'] * purpose_share(V, mode, purposes, 'weekday', less_work)
+    we = pp['weekend'][m]['perPerson'] * purpose_share(V, mode, purposes, 'weekend', less_work)
     return we / wd if wd > 0 else 0.0
 
 
@@ -164,7 +165,7 @@ def components(city, root=N.ROOT):
     for key, purposes in WALK_PURPOSES.items():
         sr = survey_rhythm(V, 'walk', purposes)
         we = sr['weekend'] if sr['weekend'] is not None else sr['weekday']
-        lvl = weekend_level(V, 'walk', purposes)
+        lvl = weekend_level(V, 'walk', purposes, less_work=True)
         rh = {'weekday': sr['weekday'], 'saturday': we, 'sunday': we}
         if key == 'walk.school':
             dest = [('school_enrolment', 1.0)]; beta = _param(P, 'reach.walkDecay.school.value'); reach = 3000; lvl = 0.0
@@ -199,7 +200,7 @@ def components(city, root=N.ROOT):
                     origin='from_work',
                     why="workers from their workplace to food and shops and back: VISTA's walks from work to anywhere but home or other work, and back, a "
                         "worker a weekday (from_work_rate), laid from the Census's jobs, their decay found for the survey's mean length; their hours "
-                        "VISTA's, a weekend day's level that of VISTA's walks for work (too few walks from work on weekends to stand alone)"))
+                        "VISTA's, a weekend day's level walk.work's (too few walks from work on weekends to stand alone)"))
     out.append(Comp('walk.amenity', 'walk', 'cells', False, [('shops', 1.0), ('food', 1.0)], 2.0, 800, retail, weather='utility', res=100, origin='amenity',
                     why='shops and food to shops and food within 800 m (Sevtsuk et al. 2021: amenities to amenities)'))
     out.append(Comp('walk.visitors', 'walk', 'cells', True, [('visitor_places', 1.0), ('food', 0.1), ('paths', VISITOR_PATH_WEIGHT)], V['decays']['visitors']['beta'], 2000, retail,
