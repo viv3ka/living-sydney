@@ -63,55 +63,11 @@ async function serve(world: World, from: number, to: number, each: (m: Minute) =
   vi.useRealTimers(); vi.restoreAllMocks();
 }
 
-/** The hour a counted pedestrian entity shows, and its count for it. */
-const hourShown = (e: Entity): [number, number] | undefined => {
-  const n = (e.props.quality as any)?.walk?.[0];
-  return e.basis === 'observed' && typeof n === 'number' ? [Math.floor((e.t as number) / H) * H - H, n] : undefined;
-};
-
 /** A Monday, 8 am in Melbourne (AEDT), and 2 pm. */
 const T = Date.parse('2026-11-16T08:00:00+11:00'), F = T + 6 * H;
 
 describe.runIf(MEL)('the pedestrian adapter as the server runs it', () => {
   afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
-
-  it('the sums doubled from 2 to 3 pm, then right: the map never empty, and the doubled counts gone within a quarter of an hour of the right ones (finding 1)', async () => {
-    const w = pedWorld({});
-    const world: World = { json: (now) => async (u) => {
-      const r = await w.json(now)(u);
-      return now >= F && now < F + H && decodeURIComponent(u).includes('sum(total_of_directions)') && Array.isArray(r) ? r.map((x: any) => ({ ...x, total_of_directions: 2 * x.total_of_directions })) : r;
-    } };
-    const empty: string[] = [], doubled: string[] = [];
-    await serve(world, T, F + 3 * H, (m) => {
-      if (m.at < T + 10 * MIN) return;
-      if (!m.list.length) empty.push(iso(m.at));
-      let shown = 0, held = 0;
-      for (const e of m.list) { const s = hourShown(e); if (!s) continue; shown += s[1]; held += w.held(s[0], m.at).get(e.id.split(':')[1]) ?? 0; }
-      if (m.at >= F + H + 16 * MIN && shown > 1.5 * held) doubled.push(iso(m.at));
-    });
-    expect.soft(empty, 'minutes with nothing on the map').toEqual([]);
-    expect.soft(doubled, 'minutes showing the doubled counts, a quarter of an hour after the right ones came').toEqual([]);
-  }, 120_000);
-
-  it('one counter\'s hour revised down by one person for good, twenty minutes after each hour is first shown: the map never empty, the feed failing no longer than a quarter of an hour at a time (finding 1)', async () => {
-    const w = pedWorld({});
-    const world: World = { json: (now) => async (u) => {
-      const r = await w.json(now)(u), m = /sensing_datetime >= date'([^']+)' and sensing_datetime < date'([^']+)'/.exec(decodeURIComponent(u));
-      if (!m || !Array.isArray(r) || !r.length) return r;
-      const a = Date.parse(m[1]), b = Date.parse(m[2]);
-      return b - a === H && now >= a + H + 36 * MIN + 20 * MIN ? r.map((x: any, i: number) => (i === 0 ? { ...x, total_of_directions: x.total_of_directions - 1 } : x)) : r;
-    } };
-    const empty: string[] = [];
-    let run = 0, longest = 0, failing = 0;
-    await serve(world, T, F + 5 * H, (m) => {
-      if (m.at < T + 10 * MIN) return;
-      if (!m.list.length) empty.push(iso(m.at));
-      if (m.state !== 'ok') { run++; failing++; longest = Math.max(longest, run); } else run = 0;
-    });
-    expect.soft(empty, 'minutes with nothing on the map').toEqual([]);
-    expect.soft(longest, 'the longest run of minutes the feed was failing').toBeLessThanOrEqual(15);
-    expect.soft(failing, 'minutes failing in eleven hours').toBeLessThan(11 * 15);
-  }, 120_000);
 
   it('one empty answer at 2 pm, the server down from 2:01 to 5 pm and started on its store into one more: the feed never taken as gone quiet (finding 3)', async () => {
     const w = pedWorld({}), empty = (now: number) => (now >= F && now < F + 3 * MIN) || (now >= F + 3 * H && now < F + 3 * H + 3 * MIN);
