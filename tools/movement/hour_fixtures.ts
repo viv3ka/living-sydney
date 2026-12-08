@@ -21,6 +21,22 @@ cut('melbourne-history-2026-12-07-0800.json.gz', 'melbourne-rail-tram-0800.json.
 // Central, Bondi Junction and Cronulla (stations.json's places), where Sydney Trains gives a train a new id
 const ends: [number, number][] = [[-33.883882, 151.205829], [-33.891202, 151.248384], [-34.056252, 151.151542]];
 for (const h of ['0800', '1700']) cut(`sydney-history-2026-12-07-${h}.json.gz`, `sydney-trains-ends-${h}.json.gz`, ['tfnsw-trains', 'tfnsw-metro'], ends, 4000);
+// Sydney's trains on the morning of 8 December, with their report times and lines: every frame, every train, and of each only
+// what the arrivals read of a train (no stop, status or occupancy: Sydney Trains gives none). A report stands in the feed for
+// several frames, so each is kept once, with the frames it stood in (`trainFrames` in tests/hour-round4.test.ts reads it back).
+{
+  const file = 'sydney-snapshots-2026-12-08-0745.jsonl.gz', to = 'sydney-trains-snapshots-0745.json.gz';
+  const frames = gunzipSync(readFileSync(join(rec, file))).toString().split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l) as { t: number; up: Record<string, any>[] });
+  const ids: string[] = [], kinds: string[] = [], labels: string[] = [], lines: string[] = [], index = (l: string[], v: string) => { const i = l.indexOf(v); return i >= 0 ? i : l.push(v) - 1; };
+  // [id, kind, label, line, lat, lon, report time, first frame, last frame]: a report seen again in the next frame lengthens its row
+  const rows: (string | number)[][] = [], open = new Map<string, (string | number)[]>();
+  frames.forEach((f, i) => { for (const e of f.up) { if (e.source !== 'tfnsw-trains') continue;
+    const key = `${e.id}|${e.kind}|${e.lat}|${e.lon}|${e.t}|${e.label}|${e.props?.line}`, o = open.get(key);
+    if (o && o[8] === i - 1) { o[8] = i; continue; }
+    const r = [index(ids, e.id), index(kinds, e.kind), index(labels, e.label), index(lines, e.props?.line ?? ''), e.lat, e.lon, e.t, i, i]; rows.push(r); open.set(key, r); } });
+  writeFileSync(join(out, to), gzipSync(JSON.stringify({ t: frames.map((f) => f.t), ids, kinds, labels, lines, rows }), { level: 9 }));
+  console.log(to, frames.length, 'frames', rows.length, 'reports');
+}
 if (!csv) process.exit(0);
 const lines = readFileSync(csv, 'utf8').replace(/^﻿/, '').split(/\r?\n/), day = '2026-09-25';
 writeFileSync(join(out, `com-pedestrian-hourly-${day}.csv`), [lines[0], ...lines.filter((l) => l.split(',')[1] === day)].join('\n') + '\n');

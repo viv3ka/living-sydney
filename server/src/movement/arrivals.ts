@@ -11,7 +11,8 @@
  *  - `speed`: the feed gives a speed, and it is under half a metre a second within reach of a stop (Sydney's buses, which
  *    name no stop, and the modes above when the status is missed). Observed.
  *  - `hold`: the feed gives neither (Sydney's trains, Victoria's trains), and the vehicle's reported place stays put within
- *    reach of a station for `HOLD` or more. Observed, from its place alone.
+ *    reach of a station on its line for `hold` or more (Sydney's trains: its place stands in the feed `SEEN_HOLD` from the look
+ *    that first showed it). Observed, from its place alone.
  *  - `pass`: the feed gives its place only once a minute (Victoria's trams and buses), too seldom to see a tram stand at a
  *    stop; the stretch between two places passes a stop on the vehicle's line. Inferred, and the pulse says so. */
 import { toX, toZ } from '../../../shared/geo.ts';
@@ -29,6 +30,8 @@ export interface Fix {
   t?: number;
   label: string;
   route?: string; to?: string;
+  /** its line's full name, where the feed gives one ("T1 Western Line", "Blue Mountains Line") */
+  line?: string;
   /** the stop the feed names, and its status (INCOMING_AT, STOPPED_AT, IN_TRANSIT_TO), where it gives them */
   stop?: string; status?: string;
   occupancy?: string;
@@ -46,7 +49,7 @@ const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
 export function fixOf(e: Entity): Fix {
   const p = e.props ?? {};
   return { id: e.id, kind: e.kind, source: e.source, lat: e.lat, lon: e.lon, speed: typeof e.speed === 'number' && Number.isFinite(e.speed) ? e.speed : undefined, t: Number.isFinite(e.t) ? e.t : undefined, label: str(e.label) ?? '',
-    route: str(p.route), to: str(p.to), stop: str(p.stop), status: str(p.status), occupancy: str(p.occupancy), body: str(p.body) };
+    route: str(p.route), line: str(p.line), to: str(p.to), stop: str(p.stop), status: str(p.status), occupancy: str(p.occupancy), body: str(p.body) };
 }
 /** A row of recorded history (core/db.ts FrameRow). History keeps no props and no report time, and writes a missing speed as 0,
  *  so `speeds` says which sources give a speed at all (`speedSources`); a row from any other has none. */
@@ -93,9 +96,19 @@ export const PASS: Record<string, number> = { 'tv-gtfsr-tram': 30, 'tv-gtfsr-bus
  *  held its place only when a later report finds it still there, so `hold` is at least this and one look (15 s) more. */
 export const CADENCE: Record<string, number> = { 'tv-gtfsr-tram': 60, 'tv-gtfsr-vline': 60, 'tv-gtfsr-metro-train': 30, 'tv-gtfsr-bus': 30, 'tfnsw-trains': 30 };
 const LOOK = 15e3;
+/** The feeds whose hold is timed from the look that first showed the vehicle's place, not from its report's own time, with
+ *  how long, ms. Sydney's trains: a train's report is 50 s old at the median when the watch first sees it (24 s at the tenth,
+ *  144 s at the ninetieth), so a hold timed from the report met 45 s on the second look at one report, and a train passing a
+ *  station was counted there. A train at a platform seldom gives two reports there (its next report lay within 10 m of the last
+ *  in 798 of 17,454), so two reports cannot be asked of it; a place standing in the feed 30 s from the look that first showed
+ *  it, three looks, brings the count at the stations trains alone serve to the timetable's (the morning of 8 December,
+ *  handoff-hour.md, "The trains' hold"). */
+export const SEEN_HOLD: Record<string, number> = { 'tfnsw-trains': 30e3 };
 
 interface Seen {
   x: number; z: number; since: number; at: number; last?: Place; away: boolean; fix: Fix;
+  /** the look that first showed its place */
+  look: number;
   /** first seen, ms */
   first: number;
   /** at rest where first seen on its feed's first look (a start or restart): it came there unseen, and its station there is
@@ -118,7 +131,7 @@ export class ArrivalWatch {
   /** vehicles left out because what the feed gave of them could not be read (no place, an id that is not words): each costs
    *  itself, not the look; counted since the last time it was said */
   bad = 0;
-  constructor(private stations: Stations, private rule = RULE, private pass: Record<string, number> = PASS) {}
+  constructor(private stations: Stations, private rule = RULE, private pass: Record<string, number> = PASS, private seenHold: Record<string, number> = SEEN_HOLD) {}
 
   /** The vehicles as they stand at `now`; returns the arrivals this moment completes. */
   observe(now: number, fixes: Iterable<Fix>): Arrival[] {
@@ -134,7 +147,7 @@ export class ArrivalWatch {
       const x = toX(f.lon), z = toZ(f.lat), s = this.seen.get(f.id);
       const moved = !s || Math.hypot(s.x - x, s.z - z) > this.rule.same;
       const first = !known.has(f.source);
-      const v: Seen = s ?? { x, z, since: f.t ?? now, at: now, away: true, fix: f, first: now, held: first, fresh: !first };
+      const v: Seen = s ?? { x, z, since: f.t ?? now, look: now, at: now, away: true, fix: f, first: now, held: first, fresh: !first };
       if (s && moved) { v.held = false; v.fresh = false; if (v.pending) this.settle(f.id, v, here, out); }
       // a vehicle that has gone well beyond its last station may arrive there again
       if (v.last && Math.hypot(v.last.x - x, v.last.z - z) > 1.5 * reachOf(f.kind, v.last)) { v.away = true; v.counted = undefined; }
@@ -155,23 +168,24 @@ export class ArrivalWatch {
           // a name S wrote under another feed (a light rail stop reporting its railway station's name): the vehicle's own
           // stop is the nearest of its kind
           const elsewhere = !this.stations.named(f.source, f.stop, x, z) && this.stations.namedAnywhere(f.stop);
-          const p = elsewhere ? this.stations.near(f.source, f.kind, x, z, lineOf(f))?.p : this.stations.named(f.source, f.stop, x, z);
+          const p = elsewhere ? this.stations.near(f.source, f.kind, x, z, this.stations.linesOf(f))?.p : this.stations.named(f.source, f.stop, x, z);
           if (p) arrive(p, f.t ?? now, 'status');
           else if (f.stop) { const k = `${f.source}|${f.stop}${elsewhere ? ' (another feed\'s name, no stop of this feed near)' : ''}`; this.unmatched.set(k, (this.unmatched.get(k) ?? 0) + 1); }
         }
       }
       if (f.speed !== undefined) {
-        if (f.speed < this.rule.still) { const n = this.stations.near(f.source, f.kind, x, z, lineOf(f)); if (n) arrive(n.p, f.t ?? now, 'speed'); }
+        if (f.speed < this.rule.still) { const n = this.stations.near(f.source, f.kind, x, z, this.stations.linesOf(f)); if (n) arrive(n.p, f.t ?? now, 'speed'); }
       } else if (f.status === undefined) {
         if (!moved && s) {
-          if (now - s.since >= Math.max(this.rule.hold, (CADENCE[f.source] ?? 0) * 1e3 + LOOK)) { const n = this.stations.near(f.source, f.kind, x, z, lineOf(f)); if (n) arrive(n.p, s.since, 'hold'); }
+          const seen = this.seenHold[f.source];
+          if (seen !== undefined ? now - s.look >= seen : now - s.since >= Math.max(this.rule.hold, (CADENCE[f.source] ?? 0) * 1e3 + LOOK)) { const n = this.stations.near(f.source, f.kind, x, z, this.stations.linesOf(f)); if (n) arrive(n.p, s.since, 'hold'); }
         } else if (s && this.pass[f.source] && now - s.at <= this.rule.passGap && Math.hypot(s.x - x, s.z - z) <= this.rule.passMax
           && Math.hypot(s.x - x, s.z - z) / Math.max(1, gapOf(s, f, now) / 1000) <= this.rule.passSpeed) {
           // the stops on its line between its last place and this one, each reached at the time its share of the stretch gives
-          for (const { p, f: share } of this.stations.along(f.source, f.kind, s.x, s.z, x, z, this.pass[f.source], lineOf(f))) arrive(p, s.since + (now - s.since) * share, 'pass');
+          for (const { p, f: share } of this.stations.along(f.source, f.kind, s.x, s.z, x, z, this.pass[f.source], this.stations.linesOf(f))) arrive(p, s.since + (now - s.since) * share, 'pass');
         }
       }
-      if (moved) { v.x = x; v.z = z; v.since = f.t ?? now; }
+      if (moved) { v.x = x; v.z = z; v.since = f.t ?? now; v.look = now; }
       v.at = now; v.fix = f; this.seen.set(f.id, v);
     } catch { this.bad++; }
     // the new ids waiting: settled once no id they may follow still reports at their station, or they have waited

@@ -1,0 +1,84 @@
+/** The present hour (server/src/movement/, workstream L) against the fourth round of review, of ced776d on 8 December 2026: a
+ *  finding to a describe, each test failing before its mend. "Made up" and "recorded" as in tests/hour-review.test.ts. */
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { describe, expect, it } from 'vitest';
+import { CITY } from '../shared/city.ts';
+import type { Entity } from '../shared/model.ts';
+import { ArrivalWatch, fixOf, type Arrival, type Fix } from '../server/src/movement/arrivals.ts';
+import { servicesIn, Stations } from '../server/src/movement/stations.ts';
+import { local } from '../server/src/movement/day.ts';
+import { readTables } from '../server/src/movement/hour.ts';
+
+const tables = readTables()!;
+
+/** Recorded: Sydney's trains from 7:45 to 9:05 am on Tuesday 8 December 2026, a frame every 20 s, each train as the store held
+ *  it (tests/fixtures/hour/README.md): each report kept once with the frames it stood in, read back here frame by frame. */
+function trainFrames(): { t: number; entities: Entity[] }[] {
+  const x = JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/hour/sydney-trains-snapshots-0745.json.gz', import.meta.url))).toString()) as {
+    t: number[]; ids: string[]; kinds: string[]; labels: string[]; lines: string[]; rows: [number, number, number, number, number, number, number, number, number][] };
+  const frames = x.t.map((t) => ({ t, entities: [] as Entity[] }));
+  for (const [id, kind, label, line, lat, lon, t, a, b] of x.rows) for (let i = a; i <= b; i++)
+    frames[i].entities.push({ id: x.ids[id], kind: x.kinds[kind], source: 'tfnsw-trains', lat, lon, t, label: x.labels[label], basis: 'observed', props: { line: x.lines[line] || undefined } } as Entity);
+  return frames;
+}
+
+/** The trains' arrivals at each station against the timetable's services over the same minutes: each station's ratio, at the
+ *  stations trains alone serve (`only`) or at every station trains serve, where the timetable has 4 services or more. */
+function againstTimetable(S: Stations, arrivals: Arrival[], frames: { t: number }[], only: boolean) {
+  const spans = new Map<number, number>();
+  for (let i = 1; i < frames.length; i++) { const h = Math.floor(local(frames[i].t, CITY.timeZone).hour); spans.set(h, (spans.get(h) ?? 0) + (frames[i].t - frames[i - 1].t) / 3600e3); }
+  const by = new Map<string, number>(); for (const a of arrivals) by.set(a.station, (by.get(a.station) ?? 0) + 1);
+  const ratios: { name: string; n: number; u: number; r: number }[] = [];
+  for (const p of S.byId.values()) {
+    if (!p.adapters.has('tfnsw-trains') || (only && ![...p.modes].every((m) => m === 'suburban' || m === 'intercity'))) continue;
+    let u = 0; for (const [h, w] of spans) u += (servicesIn(p.station, 'weekday', h) ?? 0) * w; if (u < 4) continue;
+    const n = by.get(p.station.id) ?? 0; ratios.push({ name: p.station.name, n, u, r: n / u });
+  }
+  const r = ratios.map((x) => x.r).sort((a, b) => a - b), q = (p: number) => r[Math.floor(p * (r.length - 1))];
+  return { ratios, n: ratios.reduce((a, x) => a + x.n, 0), u: ratios.reduce((a, x) => a + x.u, 0), q: [0.1, 0.25, 0.5, 0.75, 0.9].map(q), high: ratios.filter((x) => x.r >= 1.5) };
+}
+
+describe.runIf(CITY.id === 'sydney')("finding A: a train is counted only at a station on its line, and its hold is timed from the look that first showed its place", () => {
+  const S = new Stations(tables.stations), place = (name: string) => [...S.byId.values()].find((p) => p.station.name === name && p.adapters.has('tfnsw-trains'))!;
+  const mac = place('Macdonaldtown Station'), t0 = Date.UTC(2026, 11, 7, 21);
+  /** Made up: a train at Macdonaldtown's place, its report `age` ms old at the first look, as the trains' feed gives it. */
+  const train = (id: string, label: string, line: string, age: number): Fix => fixOf({ id: `tfnsw-trains:${id}`, kind: 'suburban', source: 'tfnsw-trains', lat: mac.station.lat, lon: mac.station.lon, t: t0 - age, label, basis: 'observed', props: { line } } as Entity);
+  /** The watch's looks, 15 s apart, a train elsewhere first so that its feed is known; the arrivals at Macdonaldtown. */
+  const looks = (f: Fix, n: number) => { const w = new ArrivalWatch(S), away = { ...f, lat: f.lat + 0.05 }; w.observe(t0 - 15e3, [away]); return Array.from({ length: n }, (_, i) => w.observe(t0 + i * 15e3, [f])).flat().filter((a) => a.station === mac.station.id); };
+
+  it("names a train's lines as the stations list them: T1 by its label, the Blue Mountains by its line, Metro by its line less its label", () => {
+    expect([...S.linesOf({ source: 'tfnsw-trains', kind: 'suburban', label: 'T1', line: 'T1 Western Line' })!].sort()).toEqual(['T1 North Shore Line', 'T1 Western Line']);
+    expect([...S.linesOf({ source: 'tfnsw-trains', kind: 'intercity', label: 'BMT', line: 'Blue Mountains Line' })!]).toEqual(['Blue Mountains Line']);
+    expect([...S.linesOf({ source: 'tfnsw-metro', kind: 'metro', label: 'M1', line: 'M1 Metro North West & Bankstown Line' })!]).toEqual(['Metro North West & Bankstown Line']);
+    // a recording keeps no line, and BMT begins none: not matched by line
+    expect(S.linesOf({ source: 'tfnsw-trains', kind: 'intercity', label: 'BMT' })).toBeUndefined();
+  });
+  it('does not count a T4 train held at Macdonaldtown, whose entry lists T1, T2 and T3; counts a T2', () => {
+    expect(mac.lines.has('T4 Eastern Suburbs & Illawarra Line')).toBe(false);
+    expect(looks(train('t4', 'T4', 'T4 Eastern Suburbs & Illawarra Line', 0), 4)).toEqual([]);
+    expect(looks(train('t2', 'T2', 'T2 Leppington & Inner West Line', 0), 4).map((a) => a.vehicle)).toEqual(['tfnsw-trains:t2']);
+  });
+  it('does not count one report 60 s old on its second look, 15 s on; counts it once it has stood in the feed 30 s, at its report time', () => {
+    const t2 = train('t2', 'T2', 'T2 Leppington & Inner West Line', 60e3);
+    expect(looks(t2, 2)).toEqual([]);
+    expect(looks(t2, 3).map((a) => [a.vehicle, a.t])).toEqual([['tfnsw-trains:t2', t0 - 60e3]]);
+  });
+
+  it('brings the count at each station near the timetable, with no tail (recorded: Sydney\'s trains from 7:45 to 9:05 am on 8 December)', () => {
+    const frames = trainFrames(), w = new ArrivalWatch(S), arrivals = frames.flatMap((f) => w.observe(f.t, f.entities.map(fixOf)));
+    const only = againstTimetable(S, arrivals, frames, true), all = againstTimetable(S, arrivals, frames, false);
+    // with the report's own time and no lines (ced776d): 3,748 of 3,447 timetabled at the 166 stations trains alone serve,
+    // 0.87 / 0.97 / 1.05 / 1.20 / 1.44 by station, 15 stations at 1.5 times or more (Macdonaldtown 54 against 14.6)
+    expect(only.ratios.length).toBe(166);
+    expect(only.n / only.u).toBeGreaterThan(0.95); expect(only.n / only.u).toBeLessThan(1.05);
+    expect(only.q[0]).toBeGreaterThanOrEqual(0.8); expect(only.q[2]).toBeGreaterThan(0.95); expect(only.q[2]).toBeLessThan(1.05); expect(only.q[4]).toBeLessThanOrEqual(1.25);
+    expect(only.high.length).toBeLessThanOrEqual(2);
+    expect(all.q[0]).toBeGreaterThanOrEqual(0.75); expect(all.q[4]).toBeLessThanOrEqual(1.25); expect(all.high.length).toBeLessThanOrEqual(2);
+    // Macdonaldtown: no train of a line it does not list
+    const lines = new Set(arrivals.filter((a) => a.station === mac.station.id).map((a) => a.fix.label));
+    expect([...lines].every((l) => ['T1', 'T2', 'T3'].includes(l))).toBe(true);
+    console.log(`trains alone (${only.ratios.length}): ${only.n} of ${only.u.toFixed(0)} (x${(only.n / only.u).toFixed(2)}); ${only.q.map((v) => v.toFixed(2)).join(' / ')}; at 1.5 or more ${only.high.map((x) => `${x.name} ${x.n}/${x.u.toFixed(1)}`).join(', ') || 'none'}`);
+    console.log(`every station trains serve (${all.ratios.length}): ${all.n} of ${all.u.toFixed(0)} (x${(all.n / all.u).toFixed(2)}); ${all.q.map((v) => v.toFixed(2)).join(' / ')}; at 1.5 or more ${all.high.map((x) => `${x.name} ${x.n}/${x.u.toFixed(1)}`).join(', ') || 'none'}`);
+  });
+});
