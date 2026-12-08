@@ -230,7 +230,10 @@ export function lesser(k: Kept, v: Verdict, now: number | undefined, what: () =>
   const was = k.feed!.was!;
   k.fellFrom = Math.max(k.fell === v.at ? k.fellFrom ?? 0 : 0, was.held ?? 0);
   k.feed = { ...k.feed!, was: { ...was, held: v.held } };
-  k.fell = v.at; delete k.hold; delete k.holdFailed; delete k.fellPassed; delete k.ended;
+  // a second take of the hour already fallen (its look again, whole, holding fewer while the hours after it are held) keeps
+  // those hours and the first of them that failed, so that the hold's end is dated as before (the tenth review)
+  if (k.fell !== v.at) { delete k.hold; delete k.holdFailed; }
+  k.fell = v.at; delete k.fellPassed; delete k.ended;
 }
 /** How much of what it held before it fell a fallen hour's look must hold to be shown as counts: nine tenths. A revision by a
  *  few people is the portal's; an hour shown at 40% of what it held is not (the seventh review, 4). */
