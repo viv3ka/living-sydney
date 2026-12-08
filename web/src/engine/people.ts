@@ -287,7 +287,8 @@ export class People {
     for (const st of streams) { if (st.schoolDone) continue; st.schoolDone = true; if (st.mode !== 'walk' || st.kind !== 0) continue; let best = 1e9; for (let i = 0; i < S.length; i += 2) best = Math.min(best, Math.hypot(S[i] - st.mx, S[i + 1] - st.mz)); st.school = Math.max(0, 1 - best / 400); }
   }
   /** Pulses: people off a train, tram, bus or ferry, walking out along the links that leave its station's nodes (the reading's
-   *  `pulses`; useStations gives the nodes), shared equally between those links and, on each, between its streams. Each
+   *  `pulses`; useStations gives the nodes), shared equally between those links and, on each, between its ways out and its
+   *  streams. Each
    *  stream holds one pulse, the last; its people are the places that come onto the link in the PULSE_SPAN seconds (or more,
    *  for a crowd) from PULSE_DELAY after the vehicle came to rest. They walk that first link only, and fade at its end as everyone does.
    *  A pulse with a span (a ground's crowd) is people leaving from its time for that many seconds: added to each stream's
@@ -306,16 +307,20 @@ export class People {
       // the links that leave this station's nodes, in every loaded tile: how many, to share the people between them
       let links = 0;
       for (const u of this.tiles.values()) { const seen = new Set<number>(); for (const st of u === t ? mine : this.leaving(u, nodes)) if (!seen.has(st.link)) { seen.add(st.link); links++; } }
+      // a link both of whose ends are this station's nodes is left by both ways: its share is split between them, not taken by
+      // each; a stream's people are then its way's share of its link's, by its kind
+      const ways = new Map<number, number>(); for (const st of mine) ways.set(st.link, (ways.get(st.link) ?? 0) | (st.dir > 0 ? 1 : 2));
+      const each = (st: Stream) => ((pu.n / links) * st.share) / (ways.get(st.link) === 3 ? 2 : 1);
       if (span) {
         for (const st of mine) {
-          const o = st.i * 8, n = (pu.n / links) * st.share, c = Math.min((n * st.gap) / (span * st.speed), Math.max(0, 0.85 - p.dyn[o]));
+          const o = st.i * 8, n = each(st), c = Math.min((n * st.gap) / (span * st.speed), Math.max(0, 0.85 - p.dyn[o]));
           const on = (s: number) => (s >= t0 && s < t0 + span ? c : 0), c0 = on(0), c1 = on(DENSITY_AHEAD);
           p.dyn[o] += c0; p.dyn[o + 1] += (c1 - c0) / DENSITY_AHEAD;
         }
         continue;
       }
       // people a place can hold: a crowd too big for PULSE_SPAN seconds takes longer to leave, at most 0.85 to a place
-      for (const st of mine) { const n = (pu.n / links) * st.share, span = Math.max(PULSE_SPAN, (n * st.gap) / (0.85 * st.speed)); p.dyn.set([t0, (n * st.gap) / (span * st.speed), span], st.i * 8 + 4); }
+      for (const st of mine) { const n = each(st), span = Math.max(PULSE_SPAN, (n * st.gap) / (0.85 * st.speed)); p.dyn.set([t0, (n * st.gap) / (span * st.speed), span], st.i * 8 + 4); }
     }
   }
   /** The words of each crowd drawn on link i of a tile now: a pulse whose people are on the link at this moment (decision 6: the
