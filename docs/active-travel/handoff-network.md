@@ -1326,3 +1326,110 @@ metres; the mean is weighted by length.
 - **The fourth bake.** Its `state` takes `PLAZA_BLD` from the bake's own footprints; nothing else is needed. The kept
   states have no `PLAZA_BLD`, so the runs here used copies of them with it added the same way (Overture's footprints
   placed as bake.py places them).
+
+## 8 December 2026: the fourth bakes
+
+Baked on the orchestrating session's word, Melbourne and then Sydney, from this branch at a800476: the plan branch, with the
+motorway rule, the fixed order, the car park rule and the plaza's room. Asked: each bake to differ from the city that is live
+only as meant, every tile but `p` byte for byte against the pinned city, and the `p` tiles against the third bake's only as
+the hand-overs counted; the third bakes kept, the fourth written beside them; each city's `v`, where it is, how long it took
+and its peak memory. Nothing is packed, pinned, pushed or deployed.
+
+### How they were baked
+
+The machine was shared: the model's reviewer was rerunning weeks and the drawing was rendering. Each city was baked alone,
+under `nice -n 15`, in the background. The script was `tools/bake.sh` copied to the scratchpad, with three changes:
+- it writes to `web/public/<city>/city4` (through `city4.new`), so the third bake in `city/` is kept;
+- where the bounds have changed it stops, rather than drop the caches;
+- it fetches no transit shapes and reads no key: it uses the cached `transit-shapes.json` and `gtfs.zip`, and stops if
+  they would have to be fetched.
+
+The map's layers were extracted again in both cities, since `osm_extract.py` (which now keeps `tunnel`) is newer than the
+cached layers. Memory was sampled every 5 s as the resident memory of the bake's processes summed. That counts pages the
+forked workers share more than once, so it is an upper bound; the largest single process is `/usr/bin/time`'s maximum
+resident set size.
+
+| | Melbourne | Sydney |
+|---|---|---|
+| `v` | `49911fc6f6` | `234698183a` |
+| where | `web/public/melbourne/city4` | `web/public/sydney/city4` |
+| baked | 8 December, 22:49:22 to 23:33:34 | 8 December 23:34:47 to 9 December 00:00:18 |
+| took | 44 min 12 s | 25 min 31 s |
+| peak memory, all its processes summed | 39.9 GB, 21 processes, at 23:11:33 | 29.2 GB, 21 processes, at 23:47:38 |
+| peak memory, the largest process | 23.8 GB | 15.7 GB |
+| size on disk | 607 MB | 630 MB |
+| the third bake, kept beside it | `web/public/melbourne/city`, `9a69060edf` | `web/public/sydney/city`, `c2e598723d` |
+
+The shapely warnings in the logs (`oriented_envelope`) are the third bakes', as many in Melbourne's log as before.
+
+### Against the pinned cities
+
+`compare_city.py` against the release tars (Melbourne `b83ba1c6b2`, Sydney `ba401db6e8`, as `deploy/cities` pins them):
+
+| | Melbourne | Sydney |
+|---|---|---|
+| g, f, b, m, t tiles; `height.bin`, `shore.bin`, `places.json`, `trees.json`, and their `.gz` | the same bytes | the same bytes |
+| l tiles | 124 the same bytes, 124 the same content in another order | 127 and 144 |
+| `shapes.json` and its `.gz` | the same content; `bus` (510 routes) in id order | the same content; `bus` (642) in id order |
+| p tiles, `stations.json` and its `.gz` | only in the new | only in the new |
+| `meta.json` | `built`, `stations`, `v`, and `tiles.p` | `stations`, `v`, and `tiles.p` |
+
+- **The l tiles** are assembled as the pool finishes them, so their parts come in another order from bake to bake
+  ("The tile lists and the bus routes in one order", above); the compare finds the same triangles.
+- **`shapes.json`.** The fixed order writes the bus routes by id. The pins hold them in the order of a Python set. `rail`
+  (47 and 29 routes) is in the pins' order, as before.
+- **Sydney's ground.** Sydney's third bake was made at 06:20 on 8 December, before the measured junction at Springwood was
+  merged into the plan branch (6006c80), so it does not hold it. The fourth does: every g tile is the pin's, the junction's
+  `-59_18` among them. The network reads nothing the junction's fit changes (`traced.apply` leaves `J.crossings`, the one
+  thing `paths` takes from the junction step), and no `p` tile differs from the runs below on that account.
+- The tree tiles the compare lists "at the cap" (191 and 2,769) are a note, not a difference: every `t` tile is the same
+  bytes.
+
+### Against the third bakes' `p` tiles
+
+The scratch runs of the network step on the kept states, each rule added in turn, give what each rule changed: the third
+bake, then the motorway rule (Sydney only), then the car park rule, then the plaza rule. Sydney's run without the motorway
+rule is its third bake's `p` tiles, byte for byte. Each fourth bake's `p` tiles are the last run's, byte for byte, in every
+tile (3,769 and 4,364), so the fourth bake differs from the third exactly by these steps. Every tile that changed is in a
+rule's set, and every tile in a rule's set changed.
+
+| | Sydney | Melbourne |
+|---|---|---|
+| **the motorway rule**: tiles changed | 19 | 0 |
+| links gone | 102 riding links (93 `street`, 9 `lane`), 10.07 km | — |
+| same id, other ends | 1 | — |
+| **the car park rule**: tiles changed | 81 | 102 |
+| ids gone / new / the same id with other ends | 47 / 99 / 119 | 113 / 268 / 219 |
+| km gone / new | 1.25 / 1.83 | 1.63 / 2.40 |
+| the same id and ends, walking closed (its walking week now nought) | 90 | 261 |
+| the same id and ends, riding and bit 7 put on or taken off | 15 | 29 |
+| **the plaza rule**: tiles changed | 178 | 149 |
+| links wider, nothing else changed | 2,963 | 2,286 |
+| **all three**: tiles changed (of them, changed by more than one rule) | 254 (23) | 229 (22) |
+
+What differs and why:
+- **The motorway rule** closes to riders the ways the State calls motor only, and the ramps onto and off them ("Motorways
+  closed to riders", above). The 102 riding links on the Pacific Motorway, the Gore Hill and Warringah Freeways, the
+  Cahill ramps and the rest are gone. One link beside them keeps its id and line: street 1054785437 (−33.8802, 151.0736,
+  tile −13_1), whose first node is now another node, 1/16 m higher, where the motorway link it met is gone.
+- **The car park rule** closes to walkers the service ways in tunnels that no tag opens to them ("Car park ramps closed to
+  walkers", above). Where walking nodes no longer cut a ramp, its riding links are fewer and longer, and paths that ended
+  on a ramp's edge are joined to the next walking line by new links: hence the ids gone, the new ids and the ids with other
+  ends. A link that is no longer walked keeps a walking week of nought, where it had the bake's representative week
+  (volume 48 to 115).
+- **The plaza rule** gives a footway or path across a plaza the plaza's room ("A plaza's room for the paths across it",
+  above). Only widths change. All 2,963 of Sydney's widened links keep their id and ends. In the tiles the car park rule
+  also changed, 12 of Melbourne's have other ends or new ids from that rule; the other 2,274 keep them.
+- **The fixed order.** `meta.json` lists the tiles of every layer west to east and, within a column, south to north. Against
+  the third bake, `meta.json` differs only in that order and in `v`; `tiles.p` was already in that order. `stations.json`
+  is the third bake's, byte for byte, in both cities.
+
+### What M and R must do
+
+- **M** must match again, in the car park rule's tiles, Sydney's 47 ids gone, 99 new and 119 kept with other ends, and
+  Melbourne's 113, 268 and 219, with Sydney's 102 motorway riding links gone (and street 1054785437 with a new first node).
+  Every other link keeps its id, ends and line; 90 and 261 links keep them but are no longer walked. The plaza rule changed
+  only widths, which M does not read.
+- **R** should cap riders' offset on a wide shared link: `band` sets them 0.25 of its width left of its line. The plaza rule
+  widened 376 shared links in Sydney and 412 in Melbourne. Riders would ride 2 m or more off the line on 149 and 171 of them
+  (8 m wide or more), and 5 m off it on the 21 and 20 at 20 m. A cap at what a 6 m link gives (1.5 m) would keep them near it.
