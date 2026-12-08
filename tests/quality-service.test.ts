@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { HERE } from '../server/src/core/adapter.ts';
-import { emptyAnswer } from '../server/src/adapters/roads/_quality.ts';
+import { COMING, emptyAnswer } from '../server/src/adapters/roads/_quality.ts';
 import type { Entity } from '../shared/model.ts';
 import { H, MIN, pedWorld } from './portals.ts';
 
@@ -68,6 +68,46 @@ const T = Date.parse('2026-11-16T08:00:00+11:00'), F = T + 6 * H;
 
 describe.runIf(MEL)('the pedestrian adapter as the server runs it', () => {
   afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+
+  // The night of 8 December, as the day's log saw the table (.geo/quality-log): it emptied from 1:58 to 2:43 am and came back
+  // holding only the minutes since 1:10 am, and thirteen sound counters had nothing in it until their first minute of the day.
+  // Played on Tuesday 17 November: those thirteen count nobody from 1 am until the hour of that minute (minutes after
+  // midnight), and one more counter has counted nobody since 8 pm on the 16th.
+  const NIGHT = Date.parse('2026-11-17T00:00:00+11:00');
+  const FIRST: Record<string, number> = { 12: 334, 85: 215, 123: 325, 136: 210, 140: 335, 188: 345, 87: 210, 124: 530, 137: 285, 138: 380, 180: 290, 76: 270, 130: 350 };
+  const night = (down?: [number, number][]) => async () => {
+    const D = NIGHT, base = pedWorld({});
+    // the silent counter: the one with most people at 8 pm, so that it is down on its own before the table empties
+    const dead = base.ids.filter((id) => !(id in FIRST)).sort((a, b) => (base.hour(D - 4 * H).get(b) ?? 0) - (base.hour(D - 4 * H).get(a) ?? 0))[0];
+    const w = pedWorld({
+      nobody: (id, h) => (id in FIRST && h >= D + H && h < Math.floor((D + FIRST[id] * MIN) / H) * H) || (id === dead && h >= D - 4 * H),
+      drain: [{ from: D + 118 * MIN, to: D + 163 * MIN }],
+      oldest: (now) => (now >= D + 163 * MIN ? D + 70 * MIN : -Infinity),
+    });
+    const early: string[] = [], deadWords = new Set<string>(), downIds = new Set<string>();
+    let deadBefore = false;
+    await serve(w, D - 7 * H, D + 10 * H, (m) => {
+      for (const e of m.list) {
+        const id = e.id.split(':')[1], q = e.props.quality as any;
+        // down on its own: not counted, its feed counted, and not only without a count for the hour shown
+        if (!q || q.feed?.state !== 'counted' || q.state === 'counted' || q.why === 'No count for this hour.' || q.why === COMING) continue;
+        if (m.at < D + 118 * MIN) { if (id === dead) deadBefore = true; continue; }
+        if (id === dead) { deadWords.add(q.why); continue; }
+        downIds.add(id);
+        // down on its own after the table came back: its silence dated from 1 am at the earliest (the table's oldest minute is
+        // 1:10 am, and the server saw each of them count after midnight)
+        if (!(q.since >= D + H)) early.push(`${iso(m.at)} ${id}: ${q.why}`);
+      }
+    }, { down });
+    expect.soft(deadBefore, 'the counter silent since 8 pm down on its own before the table emptied').toBe(true);
+    expect.soft(early.slice(0, 5), 'counters down on their own since an hour the table no longer holds').toEqual([]);
+    expect.soft([...deadWords], 'the counter silent since 8 pm, after the table came back').toEqual([expect.stringMatching(/no count since 8 pm on 16 November, a span that usually sees about [\d,]+ people/)]);
+    for (const x of deadWords) expect.soft(x).not.toMatch(/at least/);
+  };
+
+  it('the table empties from 1:58 to 2:43 am and comes back holding only the minutes since 1:10 am: a silence is dated from what the table holds or the server saw, not from hours the table no longer holds (the sixth review, A)', night(), 300_000);
+
+  it('the same night, the server stopped from 2:30 to 3 am and started on its store (the sixth review, A)', night([[NIGHT + 150 * MIN, NIGHT + 3 * H]]), 300_000);
 
   it('one empty answer at 2 pm, the server down from 2:01 to 5 pm and started on its store into one more: the feed never taken as gone quiet (finding 3)', async () => {
     const w = pedWorld({}), empty = (now: number) => (now >= F && now < F + 3 * MIN) || (now >= F + 3 * H && now < F + 3 * H + 3 * MIN);
