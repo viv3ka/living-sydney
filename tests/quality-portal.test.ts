@@ -417,6 +417,24 @@ describe.runIf(MEL)('the count adapters through what a portal can do', () => {
     expect(counted, 'lines shown as counts').toBeGreaterThan(0);
   }, 120_000);
 
+  it('pedestrian counters, every sum of the table at 30% from 4 pm to 7 pm, the server stopped from 4:30 to 5:40 pm and started on its store, so that the hour from 3 pm is never read: the hour from 4 pm, first read at 5:40, is held to the test of the hour from 2 pm that fell, as with no gap before it, and no count under half the hour\'s is shown before the two hours end at 6:36 (the eighth review, 4)', async () => {
+    const A = T + 8 * H, F2 = T + 6 * H, cut = { from: A, to: A + 3 * H, share: 0.3 }, w = pedWorld({ cut: [cut] }), stop = { from: A + 30 * MIN, to: A + 100 * MIN };
+    const short: string[] = [], counted: string[] = [];
+    let failed = 0;
+    await drive('ped', w, schedule(T, T + 12 * H, EVERY.ped, {}, [stop]), [stop.to], (p) => {
+      readsBack(p); if (p.threw) failed++;
+      if (p.at < stop.to || p.at >= F2 + 4 * H + 36 * MIN) return;
+      if (p.list.some((e) => e.basis === 'observed')) counted.push(iso(p.at));
+      for (const e of p.list) {
+        const n = (e.props.quality as any)?.walk?.[0], all = w.final(e.t - H).get(e.id.split(':')[1]);
+        if (e.basis === 'observed' && n != null && all != null && all >= 20 && n < all / 2) { short.push(iso(p.at)); break; }
+      }
+    }, (at) => at >= cut.from && at < cut.from + 10 * MIN);
+    expect(failed, 'failed polls').toBe(2);
+    expect(short.slice(0, 3), `${short.length} polls from 5:40 to 6:35 pm showing counts under half the hour's`).toEqual([]);
+    expect(counted.slice(0, 3), `${counted.length} polls from 5:40 to 6:35 pm showing counts`).toEqual([]);
+  }, 120_000);
+
   // one person taken off the hour shown, a revision: its look taken and shown as counts (at 4:10), or, taken off in the ten
   // minutes before the hour shown turns at 4:36, found by the look again at the hour once the next has come; then a real
   // failure, or a true quiet hour
