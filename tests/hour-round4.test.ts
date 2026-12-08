@@ -8,8 +8,10 @@ import type { Entity } from '../shared/model.ts';
 import { ArrivalWatch, fixOf, type Arrival, type Fix } from '../server/src/movement/arrivals.ts';
 import { servicesIn, Stations } from '../server/src/movement/stations.ts';
 import { at, local } from '../server/src/movement/day.ts';
-import { atLeast, FULLER, PresentHour, readTables } from '../server/src/movement/hour.ts';
+import { atLeast, FULLER, HISTORY_EVERY, PERIOD, PresentHour, readTables } from '../server/src/movement/hour.ts';
 import { Store } from '../server/src/core/store.ts';
+import { Db } from '../server/src/core/db.ts';
+import type { MovementReading } from '../shared/movement/shapes.ts';
 
 const tables = readTables()!;
 const HERE = { lat: CITY.center.lat, lon: CITY.center.lon, timeZone: CITY.timeZone };
@@ -128,5 +130,18 @@ describe.runIf(CITY.id === 'melbourne')("finding C: the counters' sentence keeps
     }
     expect(ids).toEqual(Array.from({ length: 4 }, () => ['movement:counters:walk:2026-12-11T23:00']));
     expect(hour.countedHour({ id: s.up.find((e) => e.source === 'com-pedestrian-past-hour')!.id })).toMatchObject({ weekday: 5, hour: 23 });
+  });
+});
+
+describe("finding D: the reading history keeps stands for its block, and ends with it and one period more", () => {
+  it('gives playback a reading at every moment of two blocks, each row ending a period after its block (made up: a quiet morning from 8:30, read every 15 s, written to history every minute as main.ts writes it)', () => {
+    const store = new Store(), db = new Db(':memory:'), hour = new PresentHour(store, db, { ...tables, drawn: null }, HERE), seen = new Map<string, string>(), t0 = at('2026-12-08', 8.5, CITY.timeZone);
+    for (let t = t0; t < t0 + 10 * 60e3; t += 15e3) { hour.tick(t); if ((t - t0) % 60e3 === 0) { db.writeEvents(store, seen); } }
+    const rows = (db.db.prepare("select t, body from env where key = 'movement' order by t").all() as { t: number; body: string }[]).map((r) => JSON.parse(r.body).value as MovementReading);
+    expect(rows.map((r) => [r.t - t0, r.until! - t0])).toEqual([[0, HISTORY_EVERY + PERIOD], [HISTORY_EVERY, 2 * HISTORY_EVERY + PERIOD]]);
+    // what playback finds at each moment of the two blocks is a reading still good then
+    for (let t = t0; t < t0 + 2 * HISTORY_EVERY; t += 5e3) { const r = db.envAt(t).find((e: { key: string }) => e.key === 'movement')?.value as MovementReading; expect(r && t <= r.until!, `at ${(t - t0) / 1000} s`).toBe(true); }
+    // the store's own reading still ends two periods after it is made
+    expect((store.envs.get('movement')!.value as MovementReading).until! - (store.envs.get('movement')!.value as MovementReading).t).toBe(2 * PERIOD);
   });
 });

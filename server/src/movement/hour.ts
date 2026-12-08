@@ -84,8 +84,9 @@ export class PresentHour {
     this.book = new FullnessBook(tables.stations.fullness, kv(db, KV.fullness));
     this.rain = RainMemory.from(kv(db, KV.rain));
     // to history once a five-minute block, without its pulses: /api/history/context reads a block at a time, and a pulse
-    // lives four minutes (pulses.ts KEEP), so a pulse in history would never be drawn
-    db?.historyOf?.('movement', { every: HISTORY_EVERY, form: (r) => ({ ...r, value: { ...(r.value as MovementReading), pulses: [] } }) });
+    // lives four minutes (pulses.ts KEEP), so a pulse in history would never be drawn. The row stands for its block, so it
+    // ends with the block and one period more (the page draws no reading past its `until`, people.ts `readingAt`)
+    db?.historyOf?.('movement', { every: HISTORY_EVERY, form: (r) => ({ ...r, value: { ...(r.value as MovementReading), pulses: [], until: (Math.floor(r.t / HISTORY_EVERY) + 1) * HISTORY_EVERY + PERIOD } }) });
   }
 
   /** The reading for `now`, or null where it breaks the contract or fails: said once in the server's log, and the next tick
