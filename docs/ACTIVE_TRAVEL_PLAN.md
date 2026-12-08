@@ -1442,6 +1442,25 @@ riding only where a junction count ties it; Melbourne's riding not. Safe to merg
   conflict; the typecheck is clean, Sydney's 601 and Melbourne's 757 tests and the bake's 195 pass, and both
   cities build. Before any deploy that carries L, each city is started as deployed and its answers compared
   with the live site's, since L's reviewer checked it dormant on its own branch and not in this company.
+- **Q's quiet counters, reviewed and merged (132386f), about 2:45 pm.** One condition in
+  `melbourne-sensors.ts` (40209e9): a counter with nothing in the table, not yet due to be called missing,
+  shows its usual with "No count for this hour." while the counts table knows it. The reviewer's first report
+  of its eighth review: safe to deploy that night with the night mend. The thirteen quiet counters are off
+  the map for no minute (1,933 counter-minutes on the night mend) and on their usual for 1,947; the minutes
+  shown as counts are the night mend's in every script; a counter the counts table does not know stays off the
+  map; on the City's real answers of the day's log, no poll fails. This tree, unlike the one measured in the
+  morning, holds the counts table's newer fields (825 KB where the live server's is 497 KB): under node 22 at
+  640 MB that costs 0.6 MB of heap and 2 ms once, and a cold start adds 35 to 36 MB resident in December and 59
+  to 61 MB in October, within the morning's figures. `night-map.mts` and `night-real.mts` were run again here
+  on the plan branch with it; the typecheck was clean, Sydney's 420 and Melbourne's 592 tests passed and both
+  cities built. So the evening's deploy carries both mends: in the small hours the quiet counters show their
+  usual with those words, which Viveka was told at 2:35 pm. Against what is live it changes Q's three adapter
+  files and one caveat, Melbourne's counts table, the names in Sydney's stations table, and the people's page
+  code and the movement types, which nothing live reads.
+- **Q's round six (cd66d79)** is with the same reviewer and is not for the live site before the day's log
+  is whole: the both-ways bound with the fall's mark stored, the lines-alive check bounded at ten minutes, a
+  since from before the table's reach dated again, the table's oldest minute taken from the third-oldest
+  counter, the caveat's words.
 
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
