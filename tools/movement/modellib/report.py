@@ -37,7 +37,11 @@ def councils(inp, comps, scales=None, form=None):
     residents counted in the cells it holds). `model` is the components held to the survey, at their origins; `withFitted`
     adds, where the sum form was kept, the fitted components that are walking trips (from work to lunch, between shops, between
     the places visitors go: not the walks to and from stops, which the surveys count as legs of a trip by train, tram or bus),
-    each at its scales over a weekday. The log form's fitted terms are not trips, so there it is left out."""
+    each at its scales over a weekday. The log form's fitted terms are not trips, so there it is left out.
+
+    For the held components `model` against `survey` is an identity, not a test: they are laid from each cell's residents at
+    the survey's trips a resident (`components.py`), so each council's ratio is one but for the cells the run's box cuts and
+    the survey's rates by council against the rate the cells were given. Only `withFitted` can tell the fit from the survey."""
     from .trips import BAND_KEYS, BANDS
     rates, default = Cm.survey_rates(inp.city, 'walk', inp.root)
     res = inp.ends.a('residents'); cidx = inp.cidx; nc = len(inp.codes) + 1

@@ -172,16 +172,23 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
         people = 2 ** (out[:, 0] / 14) - 1
         for c_ in rep['modes'][mode]['week']['countOnly']: print(f"{mode}: the model laid nothing at {c_['name'][:60]}; its links carry its count, {c_['count']}")
         rep['modes'][mode]['km'] = R.person_km(inp, inp.net, idx_all, people, mode, before)
-        del before
+        alone = before[fits[mode][3]]; del before          # the kept form's people a weekday before any count corrects them
         rep['modes'][mode]['busiest'] = R.busiest(inp.net, idx_all, people, [s for s in T.sites], inp.stops, E.grid)
         if city == 'sydney':
             hb = R.harbour_bridge(inp.net, E.grid, dict(zip(idx_all.tolist(), people.tolist())), mode)
             if hb:      # the year's average day as well, the State's figures being a year's over 365
                 row = int(np.searchsorted(idx_all, hb.pop('_i')))
                 lv = (classes[int(out[row, 1])] or {}).get('level') or {'saturday': 1.0, 'sunday': 1.0}
-                hb['averageDay'] = round(hb['people'] * (5 + lv['saturday'] + lv['sunday']) / 7)
+                week = (5 + lv['saturday'] + lv['sunday']) / 7
+                hb['averageDay'] = round(hb['people'] * week)
                 hb['state'] = ({'figure': 1464, 'what': 'cycleway, average day of 2019 (TfNSW permanent counter; research-sydney.md)'} if mode == 'ride' else
                                {'figure': round(1.3e6 / 365), 'what': 'walkway: "1.3 million pedestrians" a year (TfNSW page; research-sydney.md), over 365 days'})
+                # the model alone beside what the page shows, each against the State's (the review of c82caf4, finding 8)
+                hb['modelAlone'] = {'weekday': round(float(alone[row])), 'averageDay': round(float(alone[row]) * week)}
+                hb['ofState'] = {'shown': round(hb['averageDay'] / hb['state']['figure'], 2), 'modelAlone': round(hb['modelAlone']['averageDay'] / hb['state']['figure'], 2)}
+                hb['what'] = ('people and averageDay: the week as written, which the page shows, corrected by the counts near the bridge; modelAlone: the '
+                              'model before any count corrects it; both average days by the written class\'s weekend levels')
+            del alone
             rep['modes'][mode]['harbourBridge'] = hb
     if 'walk' in fits: rep['councils'] = R.councils(inp, comps, fits['walk'][1], fits['walk'][3])
     movement = {'asof': inputs_asof(city), 'volume': {'per': 14}, 'sources': sources.list, 'classes': classes,

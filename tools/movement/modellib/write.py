@@ -100,10 +100,10 @@ def city_files(C):
 
 
 def version(C, movement=True):
-    """The city's version as codec.py computes it (tiles g f b m l t p, height, shore, shapes, places, trees), with
-    movement.json after them."""
+    """The city's version as codec.py computes it (tiles g f b m l t p, height, shore, shapes, places, trees, stations),
+    with movement.json after them."""
     fs = [f for k in 'gfbmltp' for f in glob.glob(f'{C}/{k}/*.gz')]
-    extra = [f for f in ('trees.json',) if os.path.exists(f'{C}/{f}')]
+    extra = [f for f in ('trees.json', 'stations.json') if os.path.exists(f'{C}/{f}')]     # as tools/bake/codec.py and paths.py
     H = hashlib.sha256()
     for f in sorted(fs) + [C + '/height.bin.gz', C + '/shore.bin.gz', C + '/shapes.json', C + '/places.json'] + [f'{C}/{f}' for f in extra]:
         with open(f, 'rb') as fh: H.update(fh.read())

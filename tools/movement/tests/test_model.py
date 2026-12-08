@@ -133,6 +133,17 @@ class Assignment(unittest.TestCase):
         ok = Cn.through(net2, np.ones(len(a), bool))
         self.assertTrue(ok[:len(net.a)].all()); self.assertFalse(ok[len(net.a):].any())
 
+    def test_a_count_meets_only_the_graphs_through_routes(self):
+        """The review of c82caf4 (finding 8): with a mode's graph given, `on_routes` took every link of the graph, spurs and
+        islands too, and no test saw it."""
+        from modellib import counts as Cn
+        net = grid_net(n=5); n0 = len(net.nkey); L0 = len(net.a)
+        net.a = np.r_[net.a, 0, n0, n0 + 2, n0 + 3, n0 + 4]; net.b = np.r_[net.b, n0, n0 + 1, n0 + 3, n0 + 4, n0 + 2]
+        net.nkey = np.arange(n0 + 5); net.d = np.vstack([net.d] + [net.d[:1]] * 5); net.id = np.arange(len(net.a))
+        G = type('G', (), {'link': np.arange(len(net.a))})()
+        ok = Cn.on_routes(net, {'walk': G})['walk']
+        self.assertTrue(ok[:L0].all()); self.assertFalse(ok[L0:].any())
+
     def test_a_cycleway_closed_by_a_gap_is_no_spur(self):
         """The fault of 8 December, after riders could push across a gap: the Harbour Bridge's cycleway, closed to riding at
         its south end by 18 m of crossing, was pruned from riding's through-routes as a spur, and its counters were set
@@ -301,6 +312,20 @@ class WriteStep(unittest.TestCase):
             self.assertEqual(m['movement'], 'movement.json'); self.assertNotEqual(m['v'], 'old')
             self.assertEqual(m['v'], Wr.version(d))
             self.assertEqual(proof['otherFilesChanged'], [])
+        finally:
+            shutil.rmtree(d)
+
+    def test_the_version_rests_on_the_stations(self):
+        """The review of c82caf4 (finding 8): codec.py hashes stations.json into the city's version (paths.py's stations'
+        nodes) and `write.version` did not, so a write after a change of stations alone would have named the city as before."""
+        from modellib import write as Wr
+        d = tempfile.mkdtemp()
+        try:
+            self.make_city(d)
+            with open(os.path.join(d, 'stations.json'), 'w') as fh: fh.write('{"a": 1}')
+            v1 = Wr.version(d, movement=False)
+            with open(os.path.join(d, 'stations.json'), 'w') as fh: fh.write('{"a": 2}')
+            self.assertNotEqual(Wr.version(d, movement=False), v1)
         finally:
             shutil.rmtree(d)
 
@@ -755,6 +780,27 @@ class Junctions(unittest.TestCase):
         out = Cn.match(net, [line('p', 15.0), line('q', 25.0)], type('G', (), {'fwd': staticmethod(lambda lon, lat: (lon, lat))})(), graphs=None)
         self.assertEqual(len(out), 1); self.assertEqual([int(net.id[i]) for i, _ in out[0].links], [62])
 
+    def test_a_junctions_count_is_set_against_its_arms(self):
+        """The review of c82caf4 (finding 8): `match` could set a junction's count against every link within 30 m of it, the
+        short links inside the ring with the arms, and every test passed: `arms` was tested alone. Here the way east of a
+        junction in a riding grid is cut 10 m from it; matched, its count stands on the four arms, a half each."""
+        from modellib import counts as Cn
+        g = grid_net(n=5, step=50.0)
+        n0 = len(g.nkey); c = 2 * 5 + 2                         # the junction at (100, 100); the link east of it cut at (110, 100)
+        e = int(np.nonzero((g.a == c) & (g.b == c + 1))[0][0])
+        nx = np.r_[g.nx, 110.0]; ny = np.r_[g.ny, 100.0]; a = np.r_[g.a, n0]; b = g.b.copy(); b[e] = n0; b = np.r_[b, c + 1]; L = len(a)
+        d = np.zeros((L, 8), np.uint8); d[:, 0] = N.K['cycleway']; d[:, 1] = N.RIDE
+        net = N.Net(dict(a=a, b=b, length=np.hypot(nx[a] - nx[b], ny[a] - ny[b]).astype(np.float32), d=d, nkey=np.arange(n0 + 1), nx=nx, ny=ny, id=np.arange(L),
+                         tx=np.zeros(L, int), ty=np.zeros(L, int), idx=np.arange(L), mid=np.column_stack([(nx[a] + nx[b]) / 2, (ny[a] + ny[b]) / 2]),
+                         vs=np.arange(0, 2 * L + 1, 2), vx=np.column_stack([nx[a], nx[b]]).ravel(), vy=np.column_stack([ny[a], ny[b]]).ravel(),
+                         ntype=np.zeros(n0 + 1, np.uint8), version='t', box=None))
+        s = Cn.Site.__new__(Cn.Site)
+        s.__dict__.update(id='t:7', src='city-of-sydney-bicycle-counts', mode='ride', name='Intersection of a and b', lon=100.5, lat=100.5, on=None,
+                          period=None, days=[1, 0, 0], links=[], dist=np.inf, way=None, dirs=None)
+        Cn.match(net, [s], type('G', (), {'fwd': staticmethod(lambda lon, lat: (lon, lat))})(), graphs=None)
+        self.assertTrue(s.junction)
+        self.assertEqual(sorted((int(i), w) for i, w in s.links), sorted([(len(net.a) - 1, 0.5)] + [(int(i), 0.5) for i in np.nonzero(((net.a == c) | (net.b == c)) & (np.arange(len(net.a)) != e))[0]]))
+
     def test_a_junction_counts_each_rider_once(self):
         """The review of 8 December: a junction's count was set against every riding link within 30 m of it, halved where
         one ended there, so a junction whose ways the network cut short of it counted each rider four times, the short links
@@ -805,6 +851,18 @@ class Reproducible(unittest.TestCase):
         for _ in range(4):
             L4, _ = A.run(G, O_xy, oa, O, D_xy, da, D, cols, block=100.0, procs=6)
             self.assertEqual(int((L4 != L1).sum()), 0)
+
+    def test_a_large_block_lays_every_trip_along_its_route(self):
+        """The review of c82caf4 (finding 8): scipy gives the predecessors as int32, and a block's edge key, parent times the
+        nodes in the block, passes 2**31 once a block holds more than 46,341 nodes; the predecessors are widened before it is
+        made, and no test held them to it. A grid of 48,400 nodes 10 m apart, one origin at a corner and one destination at
+        the other: every trip is laid along the 438 links between them."""
+        net = grid_net(n=220, step=10.0); G = A.Graph(net, 'walk', 'metric')
+        O_xy = np.array([[0.0, 0.0]]); D_xy = np.array([[2190.0, 2190.0]]); O = np.array([[10.0]]); D = np.array([[1.0]])
+        oa, da = G.attach(O_xy, k=1), G.attach(D_xy, k=1)
+        L, _ = A.run(G, O_xy, oa, O, D_xy, da, D, [dict(o=0, d=0, beta=0.0, reach=6000)], block=5000.0, procs=1)
+        self.assertGreater(len(G.x), 46341)
+        self.assertAlmostEqual(float(L.sum()) / 10.0, 438.0, delta=0.5)
 
     def test_the_caches_know_what_they_rest_on(self):
         """The review of 8 December: a cached load or decay was named by the network, the trip ends and the component, but
