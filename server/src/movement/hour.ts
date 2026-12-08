@@ -17,7 +17,7 @@ import type { Store } from '../core/store.ts';
 import { ArrivalWatch, VEHICLES, fixOf, type Arrival, type Fix } from './arrivals.ts';
 import { conditionsNow, RainMemory, type WeatherNow, type WeatherPart } from './conditions.ts';
 import type { WeatherRow } from '../../../shared/movement/parameters.ts';
-import { darkYear, dayOf, kindOf, local, today, type Day, type Today } from './day.ts';
+import { at, darkYear, dayOf, kindOf, local, today, type Day, type Today } from './day.ts';
 import { ageTrust, buildField, COUNTER_REACH, counterRatio, densest, VEHICLE_REACH, vehicleAgeTrust, type Point } from './field.ts';
 import { FullnessBook, MIN_ARRIVALS } from './fullness.ts';
 import { groundPulses, KEEP, MOST, PER_STATION, vehiclePulse } from './pulses.ts';
@@ -87,7 +87,7 @@ export class PresentHour {
     // to history once a five-minute block, without its pulses: /api/history/context reads a block at a time, and a pulse
     // lives four minutes (pulses.ts KEEP), so a pulse in history would never be drawn. The row stands for its block, so it
     // ends with the block and one period more (the page draws no reading past its `until`, people.ts `readingAt`)
-    db?.historyOf?.('movement', { every: HISTORY_EVERY, form: (r) => ({ ...r, value: { ...(r.value as MovementReading), pulses: [], until: (Math.floor(r.t / HISTORY_EVERY) + 1) * HISTORY_EVERY + PERIOD } }) });
+    db?.historyOf?.('movement', { every: HISTORY_EVERY, form: (r) => ({ ...r, value: { ...(r.value as MovementReading), pulses: [], until: Math.min((Math.floor(r.t / HISTORY_EVERY) + 1) * HISTORY_EVERY + PERIOD, this.midnightAfter(r.t)) } }) });
   }
 
   /** The reading for `now`, or null where it breaks the contract or fails: said once in the server's log, and the next tick
@@ -173,7 +173,8 @@ export class PresentHour {
       const words = [now.why, field[m] ? `field from ${from[m].join(' and ')}` : '', aside[m], downs[m]].filter(Boolean).join('; ');
       return words ? { ...now, why: words } : now;
     };
-    const reading: MovementReading = { t: now, until: now + 2 * PERIOD, day: T.day, school: T.school, sun: T.sun, walk: say('walk', walk), ride: say('ride', ride), field, pulses };
+    // true for two periods, and never past midnight: the next day's reading says its own day and school
+    const reading: MovementReading = { t: now, until: Math.min(now + 2 * PERIOD, this.midnightAfter(now)), day: T.day, school: T.school, sun: T.sun, walk: say('walk', walk), ride: say('ride', ride), field, pulses };
 
     const problems = validateReading(reading).join('; ');
     if (problems) { if (problems !== this.problems) console.error(`movement: the reading breaks the contract and is not sent: ${problems}`); this.problems = problems; return null; }
@@ -184,6 +185,14 @@ export class PresentHour {
     if (now - this.keptAt > 5 * 60e3) { this.keptAt = now; try { this.db?.kvSet(KV.fullness, this.book.kept()); this.db?.kvSet(KV.rain, this.rain); } catch { /* history optional */ } }
     return (this.last = reading);
   }
+
+  /** The next midnight of the city's clock after `ms`, ms: where the day, and with it the reading's day and school, changes. */
+  private midnightAfter(ms: number): number {
+    const d = local(ms, this.place.timeZone).date; if (this.midnight.date === d) return this.midnight.at;
+    const [y, m, day] = d.split('-').map(Number), next = new Date(Date.UTC(y, m - 1, day + 1)).toISOString().slice(0, 10);
+    this.midnight = { date: d, at: at(next, 0, this.place.timeZone) }; return this.midnight.at;
+  }
+  private midnight = { date: '', at: 0 };
 
   /** An instant as a sentence's id carries it, by the city's clock: 2026-12-07T23:00. */
   private stamp(ms: number): string { const l = local(ms, this.place.timeZone), m = Math.round(l.hour * 60); return `${l.date}T${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; }

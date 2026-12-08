@@ -53,7 +53,11 @@ export class Db {
   }
   /** Give the env reading `key` its own form and cadence in history (EnvHistory). The present hour's `movement` changes every
    *  15 s and is read back only by /api/history/context, a five-minute block at a time. */
-  historyOf(key: string, h: EnvHistory) { this.envHistory.set(key, { ...h }); }
+  historyOf(key: string, h: EnvHistory) {
+    // the block of the newest row already written, so that a server started again within a block writes no second row for it
+    const last = h.every ? (this.db.prepare('select max(t) t from env where key = ?').get(key) as { t: number | null } | undefined)?.t : null;
+    this.envHistory.set(key, { ...h, ...(typeof last === 'number' && h.every ? { block: Math.floor(last / h.every) } : {}) });
+  }
   writeEvents(store: Store, seen: Map<string, string>) {
     const now = Date.now(), up = this.db.prepare(`insert into events values(@id,@kind,@source,@t,@start,@stop,@lat,@lon,@now,@now,@body)
       on conflict(id) do update set last_seen=@now, body=@body, start=@start, stop=@stop`);

@@ -1,6 +1,8 @@
 /** The present hour (server/src/movement/, workstream L) against the fourth round of review, of ced776d on 8 December 2026: a
  *  finding to a describe, each test failing before its mend. "Made up" and "recorded" as in tests/hour-review.test.ts. */
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { CITY } from '../shared/city.ts';
@@ -252,5 +254,32 @@ describe("the lesser findings: a new train id is the train an ended one ran in a
     // the trains alone (the fixture keeps no Metro, 40 more): 193 with the cars, 183 without; with the Metro 233 and 223
     expect(n).toBeGreaterThanOrEqual(190);
     console.log(`Central, the trains alone: ${n}`);
+  });
+});
+
+describe("the lesser findings: a restart writes no second history row for its block, and no reading runs past midnight", () => {
+  it('writes one row for the block from 8:30 across a restart at 8:31 (made up: a quiet morning)', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'hour-restart-')), path = join(dir, 'h.db'), t0 = at('2026-12-08', 8.5, CITY.timeZone);
+    try {
+      const run = (from: number, to: number) => {
+        const db = new Db(path), store = new Store(), hour = new PresentHour(store, db, { ...tables, drawn: null }, HERE), seen = new Map<string, string>();
+        for (let t = from; t <= to; t += 15e3) { hour.tick(t); if ((t - t0) % 60e3 === 0) db.writeEvents(store, seen); }
+        db.close();
+      };
+      run(t0, t0 + 45e3); run(t0 + 60e3, t0 + 6 * 60e3);
+      const db = new Db(path), rows = (db.db.prepare("select t from env where key = 'movement' order by t").all() as { t: number }[]).map((r) => (r.t - t0) / 1000); db.close();
+      expect(rows).toEqual([0, 300]);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+  it('ends the reading made at 23:59:50 at midnight, where it said Friday until 00:00:20 (made up: Friday 11 December 2026)', () => {
+    const store = new Store(), db = new Db(':memory:'), hour = new PresentHour(store, db, { ...tables, drawn: null }, HERE), seen = new Map<string, string>(), midnight = at('2026-12-12', 0, CITY.timeZone);
+    const r = hour.tick(midnight - 10e3)!;
+    expect([r.day, r.until! - midnight]).toEqual(['weekday', 0]);
+    expect(hour.tick(midnight - 40e3)!.until! - (midnight - 40e3)).toBe(2 * PERIOD);
+    // the row history keeps for the block from 11:55 pm ends at midnight too
+    hour.tick(midnight - 4 * 60e3); db.writeEvents(store, seen);
+    const kept = JSON.parse((db.db.prepare("select body from env where key = 'movement'").get() as { body: string }).body).value as MovementReading;
+    expect(kept.until).toBe(midnight);
+    const next = hour.tick(midnight + 5e3)!; expect([next.day, next.until! - next.t]).toEqual(['saturday', 2 * PERIOD]);
   });
 });
