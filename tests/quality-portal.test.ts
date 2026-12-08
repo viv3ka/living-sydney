@@ -339,6 +339,29 @@ describe.runIf(MEL)('the count adapters through what a portal can do', () => {
     }, 120_000);
   }
 
+  it('pedestrian counters, every sum of the table at 8% from 4 pm for good, most counters failing just after the hour shown fell: the hours after it are held to its test for two hours only, and the feed is impaired from the first hour after them (the seventh review, 4: the bound)', async () => {
+    const F2 = T + 6 * H, cut = { from: T + 8 * H, to: T + 2 * DAY, share: 0.08 }, w = pedWorld({ cut: [cut] }), named: string[] = [], notImpaired: string[] = [], short: string[] = [];
+    let failed = 0, first: number | undefined;
+    await drive('ped', w, schedule(T, T + 14 * H, EVERY.ped, {}), [], (p) => {
+      readsBack(p); if (p.threw) failed++;
+      const f = (p.stored as Kept).feed, r = f?.reason as any;
+      // never down for the hour that fell, nor for the two hours held after it
+      if (f && f.state !== 'counted' && ((f.since ?? Infinity) < F2 + 3 * H || (r?.at != null && r.at < F2 + 3 * H))) named.push(`${iso(p.at)} ${f.state} since ${iso(f.since!)}`);
+      if (shownFeed(p.list) === 'impaired') first ??= p.at;
+      // the hour from 5 pm is first read about 6:36, and judged then
+      else if (p.at >= T + 11 * H) notImpaired.push(`${iso(p.at)} ${shownFeed(p.list)}`);
+      for (const e of p.list) {
+        const n = (e.props.quality as any)?.walk?.[0], all = w.final(e.t - H).get(e.id.split(':')[1]);
+        if (e.basis === 'observed' && n != null && all != null && all >= 20 && n < all / 2) { short.push(iso(p.at)); break; }
+      }
+    }, (at) => at >= cut.from && at < cut.from + 10 * MIN);
+    expect(failed, 'failed polls').toBe(2);
+    expect(named.slice(0, 3), `${named.length} polls with the feed down for the hour that fell or the two after it`).toEqual([]);
+    expect(first != null && first >= F2 + 4 * H, `the feed first shown impaired at ${first == null ? 'no poll' : iso(first)}`).toBe(true);
+    expect(notImpaired.slice(0, 3), `${notImpaired.length} polls from 7 pm with the feed not shown impaired`).toEqual([]);
+    expect(short.slice(0, 3), `${short.length} polls showing counts under half the hour's`).toEqual([]);
+  }, 120_000);
+
   /** `world`, its answers to requests matching `match` cut to the rows of `keep`, while `cut` lasts. */
   const cutting = (world: any, match: string, keep: (r: any) => boolean, cut: { from: number; to: number }) => ({
     ...world, json: (now: number) => async (u: string) => {
