@@ -450,11 +450,12 @@ export function describeLink(L: PLink, flows: Record<Mode, number>, movement: Mo
       lines.push(`Between ${say(a)} and ${say(b)} people an hour ${how} ${at}: the model, corrected to ${src?.name ?? 'a count'} nearby.${share}`);
     } else if (own) {
       // a path walked for its own sake (a park's, a foreshore's, a promenade's): the model draws too few there to say how busy
-      // "too few" only where the record says so; the source's name would say the walks again, so it is left out
+      // "too few" only where the record says so; what the walks rest on is said once: the source's own sentence where it has
+      // one (M writes there what the model lays these walkers from), else this page's, without the source's name
       const [a, b] = range(q);
       lines.push(own.median !== null && own.median < 0.9 ? OWN_SAKE : OWN_SAKE_ONLY);
       more.push(`The model gives ${say(a)} to ${say(b)} people an hour ${how} ${at}, and about ${fmt2(perDay(w.volume))} across an average weekday.`);
-      more.push('It rests on the travel survey\'s walks for recreation, from homes to the nearest park, foreshore or promenade path.');
+      if (!own.how?.trim()) more.push('It rests on the travel survey\'s walks for recreation, from homes to the nearest park, foreshore or promenade path.');
       told(more, own.how);
       const rec = ownRecord(own); if (rec) more.push(rec);
     } else if (w.basis === 'estimated') {

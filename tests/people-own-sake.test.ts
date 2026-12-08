@@ -121,9 +121,15 @@ describe('how it is known, unfolded', () => {
   });
 
   it('gives the source\'s own how on a path walked for its own sake, not the mode\'s', () => {
-    const own = walk('estimated', 2, told({ ...SYDNEY, how: 'the model at the counts named for a park, a foreshore or a promenade, never in the fit' }));
-    expect(own.more[2]).toBe('The model at the counts named for a park, a foreshore or a promenade, never in the fit.');
-    expect(own.more[3]).toMatch(/^At one of six counted paths like this one/);
+    // M's sentence of bake11 says what the model lays these walkers from, so the page's own line on it is not given as well
+    const HOW = 'The model lays the walkers on these paths from the walks for recreation that Victoria\'s household travel survey records, and keeps the counts on them apart from its fit, as a test.';
+    const own = walk('estimated', 2, told({ ...SYDNEY, how: HOW }));
+    expect(own.more).toHaveLength(3);
+    expect(own.more[1]).toBe(HOW);
+    expect(own.more[2]).toMatch(/^At one of six counted paths like this one/);
+    expect(own.more.join(' ').match(/walks for recreation/g)).toHaveLength(1);
+    // a sentence without a full stop gets one, and a capital
+    expect(walk('estimated', 2, told({ ...SYDNEY, how: 'the model at the counts named for a park' })).more[1]).toBe('The model at the counts named for a park.');
     expect(own.more).not.toContain(WALK_HOW);
     // the source's record without a how: nothing in its place
     expect(walk('estimated', 2, told(SYDNEY)).more).toHaveLength(3);
