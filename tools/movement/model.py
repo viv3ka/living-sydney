@@ -247,13 +247,14 @@ SURVEY_NAME = {'melbourne': "Victoria's household travel survey", 'sydney': 'the
 def centre_words(m, city):
     """What a visitor reads under "How this is known" for walking when the walks about a centre are written (the
     orchestrator's answer of 8 December 2026: in `fit.walk.how`, a sentence, plain): that the model lays more walking in
-    centres than the household survey records, by how much across the city, and that the street counts are why. None where
+    centres than the household survey records, by how much they add to the city's walking as the survey measures it (the
+    walks about a centre's kilometres at their written scale over the survey's), and that the street counts are why. None where
     the written form leaves them out."""
     km = (m.get('forms') or {}).get('km') or {}; add = (km.get('byComponent') or {}).get('walk.centre') or 0; sv = km.get('survey') or 0
     if add <= 0 or sv <= 0: return None
     return (f"In {city.capitalize()}'s centres the model lays more walking than {SURVEY_NAME.get(city, 'the household travel survey')} "
-            f"records, {round(100 * add / sv)}% more across the city, because the street counts find more people on foot there than "
-            f"the survey's walks account for.")
+            f"records, adding {round(100 * add / sv)}% to the city's walking by the survey's measure, because the street counts find "
+            f"more people on foot there.")
 
 
 def fit_json(m, city=None):

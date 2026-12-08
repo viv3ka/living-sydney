@@ -1207,8 +1207,10 @@ class Parameters(unittest.TestCase):
             self.assertEqual(sorted(P['model']['stopDecay']), ['melbourne', 'sydney'])
             self.assertEqual(P['model']['stopDecay']['melbourne']['rail']['value'], 1.8)
             self.assertEqual(P['model']['tripDecay']['sydney']['walk.errands']['standing'], 'computed')
+            for city, v in P['model'].get('shopVisits', {}).items():      # computed by city, as the decays are
+                self.assertEqual(v['standing'], 'computed'); self.assertGreater(v['value'], 0)
             for k, v in P['model'].items():
-                if k not in ('stopDecay', 'tripDecay'): self.assertEqual(v['standing'], 'assumed'); self.assertIsNone(v['value']); self.assertIn('fallback', v)
+                if k not in ('stopDecay', 'tripDecay', 'shopVisits'): self.assertEqual(v['standing'], 'assumed'); self.assertIsNone(v['value']); self.assertIn('fallback', v)
         finally:
             shutil.rmtree(d)
 
@@ -1330,7 +1332,7 @@ class WalksAboutACentre(unittest.TestCase):
         model = importlib.import_module('model')
         m = {'forms': {'km': {'byComponent': {'walk.centre': 900000, 'walk.amenity': 0}, 'survey': 4500000}}}
         s = model.centre_words(m, 'sydney')
-        self.assertIn('20% more', s); self.assertIn('street counts', s); self.assertIn('Household Travel Survey', s)
+        self.assertIn('adding 20% to the city', s); self.assertIn('street counts', s); self.assertIn('Household Travel Survey', s)
         self.assertIsNone(re.search(r"\b(no|nobody|nothing|none|own)\b", s, re.I))
         self.assertEqual(s.count('.'), 1)
         self.assertIsNone(model.centre_words({'forms': {'km': {'byComponent': {'walk.centre': 0}, 'survey': 1}}}, 'sydney'))

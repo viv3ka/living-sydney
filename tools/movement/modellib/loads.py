@@ -361,8 +361,9 @@ def balance(G, O_xy, O_att, O, D_xy, D_att, D, cols, block, procs, label=''):
     hospital's staff and the one cafe beside it), the draws are kept to their share and the walks beyond them are not made.
     Equality at both ends (Furness's method) was tried first and set aside: where a place's neighbours within reach send
     less than its share, its factor rose without end (on Sydney's centre a third of the factors reached a million and a
-    tenth the floor, after 60 rounds), while the draws held to at most their share settle and send the same walks within
-    0.1%. Returns the origins' masses and the destinations' weights that a production-held run (assign.run, on the same
+    tenth the floor, after 60 rounds), while the draws held to at most their share come down to it from above and send the
+    same walks within 0.1% (on Sydney's centre all 500 rounds run, the draws still above their share being those whose
+    walkers reach nothing else, and the walks sent change by 0.03% between the 200th round and the 500th). Returns the origins' masses and the destinations' weights that a production-held run (assign.run, on the same
     perturbed costs) lays as balanced, and what was found."""
     from scipy.sparse import csr_matrix as _csr
     _, st = A.run(G, O_xy, O_att, O, D_xy, D_att, D, cols, block=block, batch=16, procs=procs, label=label + ' (decays)', matrix=True)
