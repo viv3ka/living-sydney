@@ -45,10 +45,10 @@ export interface CountedHour { start: number; day: Day; kind: DayKind; /** 0 Sun
 
 export { loadTables, readTables, type Tables } from './tables.ts';
 
-interface Held { pulse: Pulse; at: number; /** a ground's pulse: the fixture it is for, and its start */ fixture?: string; start?: number }
+interface Held { pulse: Pulse; at: number; /** a ground's pulse: the fixture it is for, its start, and the event and the feed that gave it */ fixture?: string; start?: number; event?: string; source?: string }
 interface VehiclePoint { x: number; z: number; ratio: number; t: number; kind: string }
-/** A vehicle's latest fullness on its line, as the feed last showed it. */
-interface Report { t: number; line: string; kind: string; category: string }
+/** A vehicle's latest fullness on its line, as the feed (`source`) last showed it. */
+interface Report { t: number; line: string; kind: string; category: string; source: string }
 /** A line's reports are kept this long, ms, for its sentence. */
 const REPORT_KEEP = 20 * 60e3;
 /** When a line's fuller sentence is said: `least` of its vehicles in the feed in the last 20 minutes or more, the share of them
@@ -125,14 +125,14 @@ export class PresentHour {
     const fixes: Fix[] = []; for (const e of ents) if (e && VEHICLES.has(e.kind)) try { fixes.push(fixOf(e)); } catch { this.watch.bad++; }
     const arrivals = this.watch.observe(now, fixes);
     // every vehicle on a line the feed shows with its fullness, wherever it is, by its latest word: the fuller sentence's
-    for (const f of fixes) try { if (f.occupancy) { const line = this.book.lineOf(f.route, f.label); if (line) { const name = lineName(f.kind, line); (this.reports.get(name) ?? this.reports.set(name, new Map()).get(name)!).set(f.id, { t: f.t ?? now, line, kind: f.kind, category: f.occupancy }); } } } catch { this.watch.bad++; }
+    for (const f of fixes) try { if (f.occupancy) { const line = this.book.lineOf(f.route, f.label); if (line) { const name = lineName(f.kind, line); (this.reports.get(name) ?? this.reports.set(name, new Map()).get(name)!).set(f.id, { t: f.t ?? now, line, kind: f.kind, category: f.occupancy, source: f.source }); } } } catch { this.watch.bad++; }
     for (const a of arrivals) try { this.arrive(a, T.kind, hour, now); } catch { this.watch.bad++; }
     // the pulses held, past their keeping dropped first, so that a fixture held from a week before stands in for none now
     const kept = (at: number) => now - at <= KEEP && at - now <= 60 * 60e3;
     this.pulses = this.pulses.filter((h) => kept(h.at));
     for (const e of this.store.events.values()) {
       let gs: ReturnType<typeof groundPulses> = []; try { gs = groundPulses(this.tables.stations, [e], now, this.place.timeZone, (lat, lon) => [toX(lon), toZ(lat)]); } catch { continue; }
-      for (const g of gs) if (Number.isFinite(g.pulse.n) && Number.isFinite(g.pulse.t) && kept(g.pulse.t * 1000) && !this.pulses.some((h) => h.pulse.station === g.pulse.station && h.fixture === g.fixture && h.start === e.start)) this.pulses.push({ pulse: g.pulse, at: g.pulse.t * 1000, fixture: g.fixture, start: e.start });
+      for (const g of gs) if (Number.isFinite(g.pulse.n) && Number.isFinite(g.pulse.t) && kept(g.pulse.t * 1000) && !this.pulses.some((h) => h.pulse.station === g.pulse.station && h.fixture === g.fixture && h.start === e.start)) this.pulses.push({ pulse: g.pulse, at: g.pulse.t * 1000, fixture: g.fixture, start: e.start, event: e.id, source: e.source });
     }
     if (this.watch.bad && now - this.toldBad >= 3600e3) { this.toldBad = now; console.warn(`movement: ${this.watch.bad} vehicle${this.watch.bad > 1 ? 's' : ''} left out in the last hour, what the feed gave of them unreadable`); this.watch.bad = 0; }
     this.vehicles = this.vehicles.filter((v) => now - v.t <= VEHICLE_KEEP);
@@ -302,14 +302,18 @@ export class PresentHour {
       const model = (this.tables.stations.sources?.[seed.src] as { name?: string } | undefined)?.name?.split(':')[0] || 'the provider', pct = seed.share < 0.005 ? 'under 1%' : `${Math.round(seed.share * 100)}%`;
       out.push({ ...base, id: `movement:full:${label.replace(/\W+/g, '-')}:${block}`, kind: 'movement', certainty: 'correlation', weight: 0.3,
         text: `${label}: in the last 20 minutes, ${k} of ${vs.length} ${KIND_PLURAL[v.kind] ?? 'services'} reported standing room only; ${model}'s model has ${pct} at this hour on ${DAY_WORDS[T.kind]}.`,
-        evidence: [], sources: [] });
+        evidence: [], sources: [...new Set(vs.map((x) => x.source))].sort() });
     }
     // a ground's crowd before a fixture: inferred, a simulation from its capacity, said while the reading sends its pulses (at
     // the stations the map draws, among the newest at each; from BEFORE the start until KEEP after the pulses' time, pulses.ts)
-    const grounds = new Map<string, { n: number; start?: number }>();
-    for (const h of sent) if (h.fixture) { const g = grounds.get(h.fixture) ?? grounds.set(h.fixture, { n: 0, start: h.start }).get(h.fixture)!; g.n++; }
-    for (const [k, { n, start }] of grounds) out.push({ ...base, id: `movement:ground:${k.replace(/\W+/g, '-').slice(0, 60)}:${start === undefined ? '' : this.stamp(start)}`, kind: 'movement', certainty: 'inferred', weight: 0.3,
-      text: `${k}: crowds simulated from the ground's capacity, arriving at ${n === 1 ? 'the station' : `${n} stations`} nearby.`, evidence: [], sources: [] });
+    const grounds = new Map<string, { n: number; start?: number; events: Set<string>; sources: Set<string> }>();
+    for (const h of sent) if (h.fixture) {
+      const g = grounds.get(h.fixture) ?? grounds.set(h.fixture, { n: 0, start: h.start, events: new Set(), sources: new Set() }).get(h.fixture)!; g.n++;
+      if (h.event) g.events.add(h.event); if (h.source) g.sources.add(h.source);
+    }
+    // its sources: the feed that gave the fixture (the ground's capacity is Wikidata's, in stations.json, and named in the words)
+    for (const [k, { n, start, events, sources }] of grounds) out.push({ ...base, id: `movement:ground:${k.replace(/\W+/g, '-').slice(0, 60)}:${start === undefined ? '' : this.stamp(start)}`, kind: 'movement', certainty: 'inferred', weight: 0.3,
+      text: `${k}: crowds simulated from the ground's capacity, arriving at ${n === 1 ? 'the station' : `${n} stations`} nearby.`, evidence: [...events], sources: [...sources].sort() });
     // a counted hour's or a block's sentence ends as the next hour's or block's of the same mode or line is first said: the
     // two would otherwise stand together in the feed for the 90 s the earlier is kept (history keeps the row of each)
     const follows = (id: string) => /^movement:(?:counters|full):/.test(id) ? id.replace(/:\d{4}-\d\d-\d\dT\d\d:\d\d$/, '') : undefined;

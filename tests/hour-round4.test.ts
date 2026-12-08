@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { CITY } from '../shared/city.ts';
-import type { Entity } from '../shared/model.ts';
+import type { CityEvent, Entity } from '../shared/model.ts';
 import { ArrivalWatch, fixOf, type Arrival, type Fix } from '../server/src/movement/arrivals.ts';
 import { REPORTED, vehiclePulse } from '../server/src/movement/pulses.ts';
 import { servicesIn, Stations } from '../server/src/movement/stations.ts';
@@ -190,5 +190,21 @@ describe("the words: the weather's sentence gives the figures the map draws, or 
     }
     const { r, text } = said(8.5, 3);
     expect(text).toBe(`The map draws ${Math.round((1 - r.walk.commute!) * 100)}% fewer people walking for commuting and errands, and ${Math.round((1 - r.walk.recreation!) * 100)}% fewer for leisure. Rain, 3 mm an hour.`);
+  });
+});
+
+describe("the words: the fuller and the ground's sentences name their sources", () => {
+  it.runIf(CITY.id === 'sydney')("gives a line's fuller sentence the feed its buses are from (made up: eight buses on route 616X at 8:40 am, all at standing room)", () => {
+    const store = new Store(), hour = new PresentHour(store, null, { ...tables, drawn: null }, HERE), t0 = at('2026-12-08', 8 + 40 / 60, CITY.timeZone), w = tables.stations.stations.find((s) => s.id === 'bus:2000142')!;
+    const buses = Array.from({ length: 8 }, (_, i) => ({ id: `tfnsw-buses:616-${i}`, kind: 'bus', source: 'tfnsw-buses', lat: w.lat + 0.02 + i * 0.001, lon: w.lon, speed: 8, label: 'Route 616X', t: t0, basis: 'observed', props: { route: '2504_616X', occupancy: 'STANDING_ROOM_ONLY' } }) as Entity);
+    store.setEntities('tfnsw-buses', 'all', buses); hour.tick(t0);
+    expect([...store.observations.values()].filter((o) => o.id.startsWith('movement:full:')).map((o) => o.sources)).toEqual([['tfnsw-buses']]);
+  });
+  const ground = (tables.stations.venues ?? []).find((g) => g.capacity && tables.stations.stations.some((x) => (x as { venues?: { id: string }[] }).venues?.some((v) => v.id === g.id)));
+  it.runIf(!!ground)("gives a ground's sentence the feed that gave the fixture, and the fixture as what it is based on (made up: Home v Away at 7:30 pm)", () => {
+    const start = at('2026-12-12', 19.5, CITY.timeZone), store = new Store(), hour = new PresentHour(store, null, { ...tables, drawn: null }, HERE);
+    store.setEvents('fixtures', 'all', [{ id: 'fixtures:m', kind: 'sports', source: 'fixtures', title: 'Home v Away', place: ground!.name, lat: ground!.lat, lon: ground!.lon, t: start - 86400e3, start, severity: 1 } as CityEvent]);
+    hour.tick(start - 30 * 60e3);
+    expect([...store.observations.values()].filter((o) => o.id.startsWith('movement:ground:')).map((o) => [o.sources, o.evidence])).toEqual([[['fixtures'], ['fixtures:m']]]);
   });
 });
