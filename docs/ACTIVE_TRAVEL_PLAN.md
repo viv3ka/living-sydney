@@ -1998,6 +1998,37 @@ The count lines and Casey's counters did not move. This is what Viveka was told 
 recorder kept no figures, so the counts shown in the first hour after the table came back, which rounds six to
 nine are about and which are not deployed, are read from the day's log in the morning's order.
 
+**The network's two service-way rules, checked** (9 December 2026, 5:20 am; N's 4a54ace, 2b41c4d and write-up
+ed1a141, measured in scratch, nothing baked; my reader and drawings in `scratchpad/n6`). The bake's 221 tests pass.
+My own reader of N's scratch outputs agrees with its counts: rule 1 (no walking on a service way's edge with a
+mapped path beside it) closes 4,215 links and 91.5 km in Sydney and 8,838 and 169.9 km in Melbourne, cuts no piece
+off and leaves no marked node without a walked link; rule 2 (a multi-storey car park's drives and covered levels)
+cuts 4 pieces (0.24 km) and 5 (0.195 km) at the places N names. On the States' aerial imagery the busiest closures
+of each rule in both cities, and eighteen of rule 1's and twelve of rule 2's besides, are what the rules mean to
+close.
+
+- **Rule 2 is accepted as built.** Haig Street's footpaths in Southbank, which it cuts off 11 m short of Clarendon
+  Street's, are to be joined by rule: a cut piece that is no car park's own way has its loose ends joined to the
+  main piece within the reach the bake's loose joins use.
+- **Rule 1 goes back for one round.** Its bound of 30 m holds between the places it tests and not end to end.
+  Where a dropped side's end meets only the next drive's edge the rule tests from that drive's far end, so the
+  piece between stays walked and leads nowhere: 962 new dead ends in Sydney and 1,685 in Melbourne, 16.7 and
+  28.1 km of them, 30 and 39 over 100 m. From 3,000 places a closed link met the rest, some walk within 250 m
+  is more than 30.5 m longer at 574 and 539, more than 100 m at 194 and 166, the most 315 and 351 m (a 28 m
+  bridge piece closed in the middle of a drive at -33.82981, 151.02077; an access road's last 26 m to the Spit
+  Bridge's footpath). Leaving the dead ends out, it is over 30.5 m at 11 of 2,098 places and 29 of 2,190, the
+  most 57 m, from sides dropped one after another. Asked of N: no new dead end; end to end no walk more than
+  60 m longer and more than 30.5 m from no more than one place in a hundred; Harkeith Street's passage still
+  closed. The means are N's; a join from the dropped side's end to the path beside it is what I expect.
+- **Also asked:** a path does not count as beside where a building stands between it and a way in the open air
+  (a lane in Richmond closed for a path beyond a building), unless that loses Harkeith Street or Seven Hills; a
+  path at another `level` or `layer` does not count where both carry one; cycleways the bake walks count; a bus
+  way may lose the edge beside its platform.
+- **N's correction** is taken: the fourth bake never closed the footpaths along the airport's drop-off
+  (993205009), so the decision of 1:45 am on them had nothing to apply to. The forecourt's cell stays with M.
+- Not merged: N's branch holds both rules and the plan branch takes them together when rule 1 is right. A fifth
+  bake still waits, to go with M's mean of keyed draws.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
