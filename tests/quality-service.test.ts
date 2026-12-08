@@ -15,6 +15,24 @@ const MEL = HERE.has('melbourne');
 const ID = 'com-pedestrian-past-hour';
 const iso = (t: number) => new Date(t).toISOString().slice(0, 16);
 
+/**
+ * Where each of `ids` is on a map that holds anything: nowhere (`off`), or on its usual with words other than "No count for
+ * this hour.", what the table is still loading, or missing (`words`). A counter with nothing in the table is on its usual,
+ * named as the usual, with the plain fact for its words, until the rule for missing is met (the seventh review).
+ */
+function placed(list: Entity[], ids: Iterable<string>, at: number, off: string[], words: string[]) {
+  if (!list.length) return;
+  const byId = new Map(list.map((e) => [e.id.split(':')[1], e]));
+  for (const id of ids) {
+    const e = byId.get(id);
+    if (!e) { off.push(`${iso(at)} ${id}`); continue; }
+    if (e.basis === 'observed') continue;
+    const q = e.props.quality as any, status = String(e.props.status);
+    if (!status.startsWith('The usual for this hour') || !/^Usual, /.test(String((e.props.readings as any)?.[0]?.name ?? ''))) words.push(`${iso(at)} ${id}: not named as the usual: ${status}`);
+    if (q?.feed?.state === 'counted' && !(q.why === 'No count for this hour.' || q.why === COMING || /^Missing: no count since/.test(q.why))) words.push(`${iso(at)} ${id}: ${q.why}`);
+  }
+}
+
 /** The database as the runtime uses it (core/db.ts): a key's value until its time to live runs out. */
 class Db {
   kv = new Map<string, { v: string; exp: number | null }>();
@@ -84,9 +102,11 @@ describe.runIf(MEL)('the pedestrian adapter as the server runs it', () => {
       drain: [{ from: D + 118 * MIN, to: D + 163 * MIN }],
       oldest: (now) => (now >= D + 163 * MIN ? D + 70 * MIN : -Infinity),
     });
-    const early: string[] = [], deadWords = new Set<string>(), downIds = new Set<string>();
+    const early: string[] = [], deadWords = new Set<string>(), downIds = new Set<string>(), off: string[] = [], words: string[] = [];
     let deadBefore = false;
     await serve(w, D - 7 * H, D + 10 * H, (m) => {
+      // from the table's return, the thirteen and the silent counter are on the map whenever it holds anything
+      if (m.at >= D + 163 * MIN) placed(m.list, [...Object.keys(FIRST), dead], m.at, off, words);
       for (const e of m.list) {
         const id = e.id.split(':')[1], q = e.props.quality as any;
         // down on its own: not counted, its feed counted, and not only without a count for the hour shown
@@ -104,11 +124,51 @@ describe.runIf(MEL)('the pedestrian adapter as the server runs it', () => {
     // the span grows by each hour judged, from 8 pm
     expect.soft(deadWords.size, 'the counter silent since 8 pm shown down on its own after the table came back').toBeGreaterThan(0);
     for (const x of deadWords) expect.soft(x).toMatch(/^Missing: no count since 8 pm on 16 November, a span that usually sees about [\d,]+ people\.$/);
+    expect.soft(off.length, `counter-minutes off the map from the table's return, as ${off.slice(0, 3).join(', ')}`).toBe(0);
+    expect.soft(words.slice(0, 5), 'counters on their usual not named as the usual, or with other words').toEqual([]);
   };
 
   it('the table empties from 1:58 to 2:43 am and comes back holding only the minutes since 1:10 am: a silence is dated from what the table holds or the server saw, not from hours the table no longer holds (the sixth review, A)', night(), 300_000);
 
   it('the same night, the server stopped from 2:30 to 3 am and started on its store (the sixth review, A)', night([[NIGHT + 150 * MIN, NIGHT + 3 * H]]), 300_000);
+
+  it('the same night, the server started with no store at 3 am: the thirteen and a counter silent since 8 pm on their usual from the first look, and the silent one missing only by the rule, since at least the first whole hour the table holds (the seventh review)', async () => {
+    const D = NIGHT, base = pedWorld({});
+    const dead = base.ids.filter((id) => !(id in FIRST)).sort((a, b) => (base.hour(D - 4 * H).get(b) ?? 0) - (base.hour(D - 4 * H).get(a) ?? 0))[0];
+    const w = pedWorld({
+      nobody: (id, h) => (id in FIRST && h >= D + H && h < Math.floor((D + FIRST[id] * MIN) / H) * H) || (id === dead && h >= D - 4 * H),
+      drain: [{ from: D + 118 * MIN, to: D + 163 * MIN }],
+      oldest: (now) => (now >= D + 163 * MIN ? D + 70 * MIN : -Infinity),
+    });
+    const off: string[] = [], words: string[] = [], deadSays = new Set<string>();
+    let shown = 0;
+    await serve(w, D + 3 * H, D + 10 * H, (m) => {
+      placed(m.list, [...Object.keys(FIRST), dead], m.at, off, words);
+      const e = m.list.find((x) => x.id.endsWith(`:${dead}`)), q = e?.props.quality as any;
+      if (e) shown++;
+      if (q?.feed?.state === 'counted' && q.state !== 'counted') deadSays.add(q.why);
+    });
+    expect.soft(shown, 'minutes with the silent counter on the map').toBeGreaterThan(0);
+    expect.soft(off.length, `counter-minutes off the map, as ${off.slice(0, 3).join(', ')}`).toBe(0);
+    expect.soft(words.slice(0, 5), 'counters on their usual not named as the usual, or with other words').toEqual([]);
+    expect.soft(deadSays.has('No count for this hour.'), 'the silent counter on its usual with the plain fact before the rule is met').toBe(true);
+    for (const x of deadSays) expect.soft(x).toMatch(/^(No count for this hour\.|Missing: no count since at least 2 am, a span that usually sees about [\d,]+ people\.)$/);
+  }, 300_000);
+
+  it('the table stopped for 30 hours and its minutes lost, a third of the counters dead from an hour before: each dead counter on the map throughout, on its usual until the rule for missing is met (the seventh review)', async () => {
+    const S = F, B = S + 30 * H, base = pedWorld({}), dead = new Set(base.ids.filter((_, i) => i % 3 === 0));
+    const w = pedWorld({ nobody: (id, h) => dead.has(id) && h >= S - H, away: [{ from: S, to: B, lost: true }] });
+    const off: string[] = [], words: string[] = [];
+    let missing = 0;
+    await serve(w, S - 3 * H, B + 8 * H, (m) => {
+      if (m.at < S) return;
+      placed(m.list, dead, m.at, off, words);
+      if (m.at === B + 8 * H) missing = m.list.filter((e) => dead.has(e.id.split(':')[1]) && /^Missing: no count since/.test((e.props.quality as any)?.why ?? '')).length;
+    });
+    expect.soft(off.length, `counter-minutes off the map, as ${off.slice(0, 3).join(', ')}`).toBe(0);
+    expect.soft(words.slice(0, 5), 'counters on their usual not named as the usual, or with other words').toEqual([]);
+    expect.soft(missing, 'dead counters called missing eight hours after the table is back').toBeGreaterThan(dead.size / 2);
+  }, 300_000);
 
   it('one empty answer at 2 pm, the server down from 2:01 to 5 pm and started on its store into one more: the feed never taken as gone quiet (finding 3)', async () => {
     const w = pedWorld({}), empty = (now: number) => (now >= F && now < F + 3 * MIN) || (now >= F + 3 * H && now < F + 3 * H + 3 * MIN);

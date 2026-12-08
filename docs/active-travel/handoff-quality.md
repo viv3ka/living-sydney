@@ -1433,3 +1433,92 @@ them. Which to prefer is yours.
 - **A counted counter with nothing in the table** is off the map until its minutes come (round 4's rule). In the review's
   night-real, 14 were off the map at 2:44 am and none at 8:49 am.
 - B, C and D of the sixth review are round six, after this; E waits for the log.
+
+## The quiet counters at night (the seventh review, 1)
+
+The seventh review passed the night mend for tonight and found its cost wider than my account. A counted counter with
+nothing in the table was left off the map (`melbourne-sensors.ts:154`, round 4's rule). The review's `night-map.mts` put
+the thirteen quiet counters off the map for 1,933 counter-minutes every night, from the table's return until each counts
+again (round 4: 1,164 off the map and 795 with false words). The same held after a long stop that loses the table's
+minutes, and after a start with no store: a counter dead from 8 pm was off the map from 3 am to 9:39 am. Decided: while
+the counts table knows such a counter, it is shown on its usual, named as the usual, with the plain fact for its words
+("No count for this hour."), and its standing does not move until the rule for missing is met.
+
+### The mend (`9455aef`)
+
+One condition. A counted counter with no count for the hour judged is off the map now only where the counts table has no
+usual for the hour; with nothing in the table it is shown as one with no minute in the hour always was: on its usual,
+"No count for this hour.", or "The counts for this hour so far are too few to show." while the hour's minutes are still
+landing and it would fail as it stands. Its
+standing was already moved only by the rule: a counter with nothing in the table is judged only on a whole look, over the
+hours since its kept minute or since the first whole hour the table holds, and called missing when they usually see 100
+people. Nothing else changes: the feed's judgement, what is stored, and the words of a counter called missing.
+
+### Tested
+
+`tests/quality-service.test.ts`, through the runtime's `Runner` and `Store`, red at `79a2dc2` and green at `9455aef`:
+
+- **The night** (and the night with the server stopped from 2:30 to 3 am) now also asks that, from the table's return, the
+  thirteen and the counter silent since 8 pm are on the map at every minute it holds anything, each either a count or on
+  its usual named as the usual with "No count for this hour.", the hour still loading, or "Missing: no count since …".
+  Red: 2,420 and 2,220 counter-minutes off the map.
+- **A start with no store at 3 am**, after the table is back: the same of the fourteen from the first look; the silent
+  counter reads "No count for this hour." until the rule is met and then "Missing: no count since at least 2 am, a span
+  that usually sees about … people" (2 am is the first whole hour the table holds). Red: 2,500 counter-minutes off the map,
+  and the plain fact never shown.
+- **The table stopped for 30 hours and its minutes lost**, a third of the counters dead from an hour before: each dead
+  counter on the map throughout, and more than half of them called missing eight hours after the table is back. Red: 3,966
+  counter-minutes off the map.
+
+`npm run typecheck` is clean; `npm test` passes 411 with 106 skipped; `CITY=melbourne npm test` passes 588 with 47 skipped
+(the plan branch's tests included).
+
+**The reviewer's scripts.**
+
+- **`r6/night-map.mts`**: the thirteen quiet counters off the map 0 counter-minutes (was 1,933), on their usual with "No
+  count for this hour." 1,947, called missing 13 (as before). Counter 134, dead before any look, reads "No count for this
+  hour." until it is called missing (was off the map). With one row's oldest minute dated 1970 or three days back, the same
+  for the thirteen.
+- **`r6/store.mts`**: started with no store at 3 am, counter 56 (dead from 8 pm) reads "No count for this hour." until
+  9:39 am and 134 until 7:39 am (both were off the map). In four of the other five starts, 134 reads "No count for this
+  hour." until 4:39 pm, where it was off the map; the rest is as it was.
+- **The `late-dead` probe**: no dead counter off the map at any hour, with the oldest minute answered or not (was up to 10
+  of 67).
+
+**The whole suite**, from a copy of the reviewer's folder (`/private/tmp/claude-501/s/439898888363/scratchpad/r7/rq/`, so
+that nothing is written into theirs), at `9455aef`: every script of rounds 4 to 6, once with the table answering no oldest
+minute (`NOFIRST=1`) and once answering it, 82 runs, all exit 0. Set beside the runs at `a9c627c` (theirs where they ran
+it, mine otherwise), every difference is a counter now on its usual where it was off the map; no poll fails that did not,
+no count changes, and no counter is called missing that was not:
+
+- `night-real`, `first-field`: most off the map after 1 am 14, now 0, in every form of `first`; with it answered, still no
+  sound counter called missing; without it, the fallback's 11 as before.
+- `cost` C4 and C5: 7 counters on their usual at 2:44 am, where they were off the map.
+- `ten-minutes` N4 and N5: 12 and 62 on their usual at 3:39 and 2:49 am, where they were off the map.
+- `late-dead`: the dead counters at the first looks after the table's return, up to 31 at once, with "No count for this
+  hour." where they were off the map.
+- `real-morning`, `real-restart`, `log-replay`: counters 124 and 134 on their usual with "No count for this hour." from
+  9:14 to 9:38 am on the log's real answers, where they were off the map. (The reviewer's `real-morning` passes no oldest
+  minute; my copy that passes the log's gives the same with it, and 134 then "since at least 2 am" at 9:39.)
+- `takeover-log`: the same as the review's, 0 polls failed.
+
+The lines, Casey and every other script: the same.
+
+### Measured under production's limits
+
+On node 22.23.1 with `NODE_OPTIONS='--max-old-space-size=640 --expose-gc'`, at `9455aef`. The pedestrian poll on the log's
+real answers (the review's `ped-poll.mts`, three runs): 6.3 to 6.4 ms a poll, slowest 7.1 to 8.4 ms, heap 12.6 MB before
+and 13.1 MB after 2,000 polls, peak 29 to 30 MB; the review gave 6.3 to 6.5 ms, heap 12.0 to 12.5 MB and peak 29 MB
+at `a9c627c`.
+`fail-memory`: the pedestrian cases' heap after collection within 0.6 MB of where it began, the standings 38 KB.
+`quality_cold.ts` and `measure5.mts` read the count lines' adapter, which this does not touch: cold in December 16 to 17
+MB and 30 to 32 ms, cold in October 18 to 22 MB and 32 to 35 ms, the daily read 16 to 20 MB and 6 to 7 ms (9 MB at
+`a9c627c`; the same code, so the run's own variation); `measure5` resident 44 MB, 54 MB, 5 MB and nothing. `quality_replay.ts`
+as before.
+
+### Left for round six
+
+The caveat says nothing of a counter on its usual with "No count for this hour."; its words come with D. Counter 134 after
+the take-over still reads round 4's "since at least 8 pm on 7 December", and a stray old `first` still widens a never-seen
+counter's "at least" (to "since at least 3 pm on 8 November" in `night-map` with one row dated 1970): both are the
+review's point 3, with B, C and D.
