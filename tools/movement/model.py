@@ -130,13 +130,16 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
         one = {}
         for j, c in enumerate(T.fitted):
             E1 = Z.copy(); E1[:, j] = 1.0; one[c.key] = T.weekday(T.predict(E1), T.predict(E1, full=True))[1] - held
+        heldby = {key: T.weekday(*hk)[1] for key, hk in T.Hk.items()}
+        ground = W.recreation_ground(E, T.xy)
         for k in np.argsort(-np.abs(np.log(np.clip(np.where(np.isfinite(ratio), ratio, 1.0), 1e-3, None))), kind='stable'):
             if not np.isfinite(ratio[k]): continue
             s = T.sites[k]
             sites_out.append({'name': s.name, 'src': s.src, 'on': s.on, 'set': 'left out' if fitset[k] else why[k], 'count': round(float(unseen[k])),
                               'model': round(float(pu[k])), 'ratio': round(float(ratio[k]), 3), 'east': round(float(T.xy[k, 0])), 'north': round(float(T.xy[k, 1])),
                               'links': [str(kn[inp.net.kind[i]]) for i, w in s.links][:6], 'dist': round(float(getattr(s, 'dist', -1)), 1),
-                              'held': round(float(held[k])), 'atScaleOne': {c: round(float(v[k])) for c, v in one.items()}})
+                              'held': round(float(held[k])), 'heldBy': {c: round(float(v[k])) for c, v in heldby.items()},
+                              'atScaleOne': {c: round(float(v[k])) for c, v in one.items()}, 'ground': round(float(ground[k]))})
         rep['modes'][mode]['unseen'] = sites_out
         R.svg_map(os.path.join(wd, f'worst-{mode}-{tag}.svg'), inp.net, T.sites, T.xy, ratio,
                   f'{city}, {mode}: the model over the count at each site it was not shown (left out with its neighbours, or held out)')
@@ -148,7 +151,7 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
         json.dump({m: {'form': rep['modes'][m]['form'], 'scales': rep['modes'][m]['scales']} for m in modes}, f, indent=1)
     if stage == 'fit':
         _save(wd, tag, rep); return rep
-    sources = Sources(city); classes = [None]; weeks = {}; waiting = {}; befores = {}
+    sources = Sources(city); classes = [None]; weeks = {}; waiting = {}; befores = {}; baked = {}
     shares = scooter_shares()
     for mode in modes:
         T, S, LG, form, fitset, why, thin, unseen, pu, lo, um = fits[mode]
@@ -157,7 +160,7 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
             if mode == 'ride': c['scooter'], c['scooterBasis'] = class_scooter(kinds, city, shares)
             classes.append(c)
         weeks[mode] = (idx_all, out)
-        rep['modes'][mode]['week'] = summary; befores[mode] = before
+        rep['modes'][mode]['week'] = summary; befores[mode] = before; baked[mode] = summary.pop('_baked')
         # the test again, each site in the band of what the page will show on its busiest link with its count withheld
         rows, _, _, every = test_table(T, lo, form, fitset, why, thin, S, LG, um, v_page=summary.pop('_vPage'))
         rep['modes'][mode]['test'], rep['modes'][mode]['testAll'] = rows, every; rep['modes'][mode]['bandsBy'] = 'page'
@@ -190,7 +193,8 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
     movement = {'asof': inputs_asof(city), 'volume': {'per': 14}, 'sources': sources.list, 'classes': classes,
                 'fit': {m: fit_json(rep['modes'][m]) if m in rep['modes'] else {} for m in ('walk', 'ride')}}
     with open(os.path.join(wd, f'movement-{tag}.json'), 'w') as f: json.dump(movement, f, separators=(',', ':'))
-    np.savez_compressed(os.path.join(wd, f'weeks-{tag}.npz'), **{f'{m}_idx': weeks[m][0] for m in weeks}, **{f'{m}_bytes': weeks[m][1] for m in weeks})
+    np.savez_compressed(os.path.join(wd, f'weeks-{tag}.npz'), **{f'{m}_idx': weeks[m][0] for m in weeks}, **{f'{m}_bytes': weeks[m][1] for m in weeks},
+                        **{f'{m}_baked': baked[m] for m in weeks})
     _save(wd, tag, rep)
     if stage in ('write', 'all') and not box_only:
         from modellib import write as Wr
@@ -200,8 +204,8 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
             key = net.tx[idx_all].astype(np.int64) * 100000 + net.ty[idx_all].astype(np.int64)
             o = np.argsort(key, kind='stable'); key = key[o]; cuts = np.nonzero(np.diff(key))[0] + 1
             for st, en in zip(np.r_[0, cuts], np.r_[cuts, len(o)]):
-                rows = o[st:en]; i0 = idx_all[rows[0]]
-                tiles.setdefault((int(net.tx[i0]), int(net.ty[i0])), {})[sec] = (net.idx[idx_all[rows]], out[rows])
+                rows = o[st:en]; i0 = idx_all[rows[0]]; rows = rows[~baked[mode][rows]]      # a path left as baked keeps the bake's week
+                if len(rows): tiles.setdefault((int(net.tx[i0]), int(net.ty[i0])), {})[sec] = (net.idx[idx_all[rows]], out[rows])
         proof = Wr.write(inp.net_path, tiles, movement, procs=procs)
         rep['written'] = proof
         print('written:', json.dumps(proof)[:600])
@@ -569,10 +573,13 @@ def make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources
             c['children'] = np.round(np.clip(school[k] / np.maximum(wd[k], 1e-9), 0, 1), 4).tolist()
         classes.append((c, kinds[k]))
     waiting, check = observe(T, mode, seen, Hc, lab, out, [c for c, _ in classes], cls_offset)
+    baked = W.left_as_baked(net.kind[idx_all], out[:, 3] & 3, W.recreation_ground(inp.ends, net.mid[idx_all])) if mode == 'walk' else np.zeros(n, bool)
     summary = {'links': int(n), 'classes': K, 'observed': int((out[:, 3] & 3 == 3).sum()), 'tied': int((out[:, 3] & 3 == 2).sum()),
+               'leftAsBaked': {'links': int(baked.sum()), 'km': round(float(net.length[idx_all[baked]].sum()) / 1000, 1),
+                               'what': 'paths in parks and on the shore, estimated, left with the bake\'s week (week.left_as_baked)'},
                'peopleWeekday': float((2 ** (out[:, 0] / 14) - 1).sum()),
                'countOnly': [{'name': T.sites[k].name, 'src': T.sites[k].src, 'count': round(float(y[k]), 1)} for k in zero],
-               'withheld': held_back, 'observedCheck': check, '_vPage': v_page}
+               'withheld': held_back, 'observedCheck': check, '_vPage': v_page, '_baked': baked}
     return out, idx_all, classes, summary, vol, lab, before, waiting
 
 

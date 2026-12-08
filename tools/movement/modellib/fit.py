@@ -151,6 +151,7 @@ class Table:
         self.daily_count = np.array([float(s.daily['weekday']) if s.daily and s.daily.get('weekday') is not None else np.nan for s in self.sites])
         self.H = np.zeros((n, B)); self.X = np.zeros((n, B, len(fitted)))
         self.Hf = np.zeros((n, B)); self.Xf = np.zeros((n, B, len(fitted)))
+        self.Hk = {c.key: (np.zeros((n, B)), np.zeros((n, B))) for c in fixed}      # each held component's part of H and Hf
         idx = [np.array([i for i, w in s.links], np.int64) for s in self.sites]; wt = [np.array([w for i, w in s.links]) for s in self.sites]
         val = lambda L, col: np.array([float((wt[k] * (np.asarray(L[idx[k], 0, col], np.float64) + np.asarray(L[idx[k], 1, col], np.float64))).sum()) for k in range(n)])
         for c in comps:
@@ -166,7 +167,7 @@ class Table:
                 else:
                     w = c.hour_weights()[d][hs]; lv = val(L, 0)
                     v = lv * (kn * w[None]).sum(1); vf = lv * w.sum()
-                if c.fixed: self.H[:, bi] += v; self.Hf[:, bi] += vf
+                if c.fixed: self.H[:, bi] += v; self.Hf[:, bi] += vf; self.Hk[c.key][0][:, bi] = v; self.Hk[c.key][1][:, bi] = vf
                 else: self.X[:, bi, fitted.index(c)] = v; self.Xf[:, bi, fitted.index(c)] = vf
         self.xy = np.array([grid.fwd(s.lon, s.lat) for s in self.sites]).reshape(-1, 2)
         self.age = np.array([age_years(s) for s in self.sites])

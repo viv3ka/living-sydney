@@ -56,6 +56,8 @@ def choices():
                                   f'{M}/fit.py (RATIO_LIMIT)', unit='ratio'),
         'fitEarnsItsPlace': assumed('more sites within two, smaller misses in logs', 'a form of the model is written only if, at the sites left out with their neighbours, it beats every simpler form on both counts, and the model as laid otherwise; the rule is assumed',
                                     f'{M}/fit.py (choose)'),
+        'recreationGround': assumed(int(W.GROUND_M2), 'a path in a park or on the shore keeps the bake\'s placeholder week, which the page says is not yet modelled, where walk.recreation\'s ground covers this much of its 100 m cell: the model lays walks to such ground and stops at its edge; the threshold, half a cell, is assumed',
+                                    f'{M}/week.py (GROUND_M2, left_as_baked)', unit='m2'),
         'classes': assumed({'walk': 48, 'ride': 24}, 'how finely the page\'s week tells links apart is a choice, under the contract\'s 256', 'workstream M, tools/movement/model.py (make_week)', unit='classes'),
     }
 

@@ -226,6 +226,21 @@ class Record(unittest.TestCase):
         self.assertEqual([(x['under'], x['sites']) for x in rows[0]['bands']], [(300, 1), (10000, 1), (30000, 1)])
 
 
+class ParkPaths(unittest.TestCase):
+    def test_a_park_path_not_modelled_keeps_the_bakes_week(self):
+        """The review of c82caf4 (decision 6): walk.recreation ends each walk at the edge of the ground it walks to, and at
+        Melbourne's park and shore counts the model came to a quarter of the count. An estimated path, shared path, track or
+        flight of steps in a cell where that ground covers half the cell keeps the bake's week, which the page says is not
+        yet modelled, rather than a word for how busy it is; a footpath beside a street, or a counted link, does not."""
+        from types import SimpleNamespace as NS
+        E = NS(n0=0.0, x0=0.0, cell=100.0, h=2, w=2, a=lambda k: {'parks_m2': np.array([[6000.0, 0], [1000, 0]]), 'shore_m': np.array([[0, 0], [0, 300.0]])}.get(k, np.zeros((2, 2))))
+        g = W.recreation_ground(E, np.array([[50.0, 50], [150, 50], [50, 150], [150, 150]]))
+        np.testing.assert_allclose(g, [6000, 0, 1000, 6000])         # a metre of shore as 20 m2 of park
+        kind = np.array([N.K['path'], N.K['footpath'], N.K['shared'], N.K['track'], N.K['path']]); basis = np.array([1, 1, 1, 2, 1])
+        ground = np.array([6000.0, 6000, 6000, 6000, 1000])
+        self.assertEqual(W.left_as_baked(kind, basis, ground).tolist(), [True, False, True, False, False])
+
+
 class TheTest(unittest.TestCase):
     def test_every_site_within_250_m_is_left_out(self):
         """The review of 4dd0d10 (finding 6): complete linkage put sites 200 m apart in different groups, so a left-out site
