@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { HERE } from '../server/src/core/adapter.ts';
 import { COMING, emptyAnswer } from '../server/src/adapters/roads/_quality.ts';
 import type { Entity } from '../shared/model.ts';
-import { H, MIN, pedWorld } from './portals.ts';
+import { DAY, H, MIN, pedWorld } from './portals.ts';
 
 /**
  * The pedestrian adapter as the server runs it (the fifth review of 8 December, docs/active-travel/handoff-quality.md): the
@@ -154,6 +154,61 @@ describe.runIf(MEL)('the pedestrian adapter as the server runs it', () => {
     expect.soft(deadSays.has('No count for this hour.'), 'the silent counter on its usual with the plain fact before the rule is met').toBe(true);
     for (const x of deadSays) expect.soft(x).toMatch(/^(No count for this hour\.|Missing: no count since at least 2 am, a span that usually sees about [\d,]+ people\.)$/);
   }, 300_000);
+
+  it('the take-over of the morning after: until 9:40 am the table answers no oldest minute, as round 4 asked it, and a counter dead for three days and one silent since 8 pm are called missing since at least fourteen hours before the newest minute; from the restart at 9:40, the table saying it holds from 1:10 am, each since the table cannot show is dated again, from 8 pm where the server saw the counter stop, else from 2 am, and the counters that have counted since are counted (the seventh review, 3)', async () => {
+    const D = NIGHT, base = pedWorld({}), over = D + 9 * H + 40 * MIN;
+    const dead = base.ids.filter((id) => !(id in FIRST)).sort((a, b) => (base.hour(D - 4 * H).get(b) ?? 0) - (base.hour(D - 4 * H).get(a) ?? 0))[0];
+    const gone = base.ids.filter((id) => !(id in FIRST) && id !== dead)[0];
+    const w0 = pedWorld({
+      nobody: (id, h) => (id in FIRST && h >= D + H && h < Math.floor((D + FIRST[id] * MIN) / H) * H) || (id === dead && h >= D - 4 * H) || (id === gone && h >= D - 3 * DAY),
+      drain: [{ from: D + 118 * MIN, to: D + 163 * MIN }],
+      oldest: (now) => (now >= D + 163 * MIN ? D + 70 * MIN : -Infinity),
+    });
+    // round 4 asked the table for each counter's newest minute only
+    const w = { json: (now: number) => async (u: string) => { const r = await w0.json(now)(u); return now < over && Array.isArray(r) ? r.map(({ first: _, ...x }: any) => x) : r; } };
+    const before = new Set<string>(), after: string[] = [], goneSays = new Set<string>(), deadSays = new Set<string>(), back: string[] = [];
+    await serve(w, D - 7 * H, D + 12 * H, (m) => {
+      for (const e of m.list) {
+        const id = e.id.split(':')[1], q = e.props.quality as any;
+        if (!q || q.feed?.state !== 'counted' || q.state === 'counted') continue;
+        // a since the table, holding from 1:10 am, cannot show: an "at least" before 2 am
+        const early = /at least/.test(q.why) && (q.since < D + 2 * H || /November/.test(q.why) && !/since 8 pm on 16 November/.test(q.why) || /at least [^,]* 16 November/.test(q.why));
+        if (m.at < over) { if (early) before.add(id); continue; }
+        if (early) after.push(`${iso(m.at)} ${id}: ${q.why}`);
+        if (id === gone) goneSays.add(q.why);
+        if (id === dead) deadSays.add(q.why);
+        if (id in FIRST && m.at >= D + FIRST[id] * MIN + 2 * H) back.push(`${iso(m.at)} ${id}: ${q.why}`);
+      }
+    }, { down: [[over - MIN, over]] });
+    expect.soft([...before].sort(), 'counters with an "at least" since before the table reaches, before the take-over').toEqual(expect.arrayContaining([gone]));
+    expect.soft(after.slice(0, 5), `${after.length} counter-minutes with such a since after it`).toEqual([]);
+    expect.soft(goneSays.size, 'the counter dead three days shown down after the take-over').toBeGreaterThan(0);
+    for (const x of goneSays) expect.soft(x).toMatch(/^Missing: no count since at least 2 am(, a span that usually sees about [\d,]+ people)?\.$/);
+    // the since the server saw before the table emptied stands
+    expect.soft(deadSays.size, 'the counter silent since 8 pm shown down after the take-over').toBeGreaterThan(0);
+    for (const x of deadSays) expect.soft(x).toMatch(/^Missing: no count since 8 pm on 16 November(, a span that usually sees about [\d,]+ people)?\.$/);
+    expect.soft(back.slice(0, 5), 'the thirteen shown down two hours after their first minute').toEqual([]);
+  }, 300_000);
+
+  for (const [stray, first] of [['1 January 1970', () => '1970-01-01T00:00:00+00:00'], ['a year back', (now: number) => new Date(now - 365 * DAY).toISOString()], ['three days back', (now: number) => new Date(now - 3 * DAY).toISOString()]] as [string, (now: number) => string][]) {
+    it(`the server started with no store at 3 am, one counter's oldest minute answered as ${stray}: a counter dead for three days is silent since at least 2 am, where the table begins, not eight days back (the seventh review, 3)`, async () => {
+      const D = NIGHT, base = pedWorld({}), gone = base.ids.filter((id) => !(id in FIRST))[0], odd = base.ids.filter((id) => !(id in FIRST))[3];
+      const w0 = pedWorld({
+        nobody: (id, h) => (id in FIRST && h >= D + H && h < Math.floor((D + FIRST[id] * MIN) / H) * H) || (id === gone && h >= D - 3 * DAY),
+        drain: [{ from: D + 118 * MIN, to: D + 163 * MIN }],
+        oldest: (now) => (now >= D + 163 * MIN ? D + 70 * MIN : -Infinity),
+      });
+      const w = { json: (now: number) => async (u: string) => { const r = await w0.json(now)(u); return Array.isArray(r) ? r.map((x: any) => (String(x.location_id) === odd && x.first ? { ...x, first: first(now) } : x)) : r; } };
+      const says = new Set<string>();
+      await serve(w, D + 3 * H, D + 10 * H, (m) => {
+        const q = m.list.find((x) => x.id.endsWith(`:${gone}`))?.props.quality as any;
+        if (q?.feed?.state === 'counted' && q.state !== 'counted') says.add(q.why);
+      });
+      expect.soft(says.size, 'the dead counter shown down').toBeGreaterThan(0);
+      expect.soft([...says].some((x) => x.startsWith('Missing')), 'the dead counter called missing').toBe(true);
+      for (const x of says) expect.soft(x).toMatch(/^(No count for this hour\.|Missing: no count since at least 2 am(, a span that usually sees about [\d,]+ people)?\.)$/);
+    }, 300_000);
+  }
 
   it('the table stopped for 30 hours and its minutes lost, a third of the counters dead from an hour before: each dead counter on the map throughout, on its usual until the rule for missing is met (the seventh review)', async () => {
     const S = F, B = S + 30 * H, base = pedWorld({}), dead = new Set(base.ids.filter((_, i) => i % 3 === 0));
