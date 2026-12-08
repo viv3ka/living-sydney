@@ -86,6 +86,8 @@ interface Tile extends Bound {
   whole: Layer[]; bytes: number;
   /** this frame: wanted, in view, the eye's distance to its nearest point */ seen: number; vis: boolean; near: number;
   flow?: { mesh: THREE.Mesh; link: Int32Array; mode: Uint8Array; attr: THREE.BufferAttribute };
+  /** its walking streams that start at a node the bake marks (byte 6), by the node: where a pulse's people leave */
+  outs: Map<number, Stream[]>;
 }
 /** What a click on a link finds: the tile, the link, where along the ray. */
 export interface LinkHit { key: string; tx: number; ty: number; i: number; dist: number; point: THREE.Vector3 }
@@ -167,6 +169,14 @@ export interface StationNodes { id: string; nodes: number[] }
 /** Seconds from a vehicle coming to rest to its first people reaching the street (the plan, "Pulses"), and over which they
  *  leave. */
 const PULSE_DELAY = 40, PULSE_SPAN = 90;
+/** Seconds: the densities' slope looks this far ahead (writeDensity's dt), and a ground's crowd is added at both ends of it. */
+const DENSITY_AHEAD = 60;
+/** The seconds over which a pulse's people leave, where the reading gives them (`span`, workstream L: a ground's crowd before
+ *  a fixture, 35 minutes from 45 before the start), else 0. Read as `until` was, before the contract's type has it. */
+const spanOf = (pu: unknown) => { const s = (pu as { span?: unknown }).span; return typeof s === 'number' && s > 0 ? Math.min(7200, s) : 0; };
+/** ms: a frame whose clock moves this much more (or less) than its wall is a jump, and every tile is worked out at once.
+ *  Playback at 60× moves a minute in a second's frame. */
+const JUMP = 60e3;
 /** The day kind in the city's own time. */
 export function dayKind(t: number, reading?: Partial<MovementReading> | null): DayKind {
   if (reading?.day === 'holiday') return 'sunday'; if (reading?.day) return reading.day;
@@ -194,6 +204,10 @@ export class People {
   private denAt = 0; private denWall = 0;
   /** the next densities, worked out a tile a frame into copies and shown together once every tile has them */
   private next: { at: number; wall: number; todo: Tile[]; done: [Tile, Float32Array][] } | null = null;
+  /** a new reading, or a reading's end, not yet worked out: the next frame starts a pass for it */
+  private stale = false;
+  /** the clock, the wall and the still's time at the last frame, to tell a jump from the clock's steady advance */
+  private seen: { clock: number; wall: number; at: number | null } = { clock: 0, wall: 0, at: null };
   private readingSeen: unknown = null; private fieldOf: unknown = null; private schoolsSeen: unknown = null; private nearDirty = false;
   private stations: Map<string, Set<number>> | null = null;
   constructor(o: PeopleOptions) {
@@ -206,7 +220,11 @@ export class People {
   /** A p tile's sections, as the worker decoded them: slots laid out and meshes made. Returns the bytes it keeps on the card. */
   add(key: string, tx: number, ty: number, s: Record<string, unknown>): number {
     const tile = readPTile(s, tx, ty), [cx, cz] = tile.origin, p = plan({ tile, P: this.P, D: this.D, movement: this.movement, strides: STRIDES });
-    const t: Tile = { key, tile, cx, cz, plan: p, data: texture(p.data), dyn: texture(p.dyn), off: p.off, cells: [], whole: [], bytes: (p.data.length + p.dyn.length) * 4, seen: -1, vis: false, near: Infinity };
+    const t: Tile = { key, tile, cx, cz, plan: p, data: texture(p.data), dyn: texture(p.dyn), off: p.off, cells: [], whole: [], bytes: (p.data.length + p.dyn.length) * 4, seen: -1, vis: false, near: Infinity, outs: new Map() };
+    for (const st of p.streams) {
+      if (st.mode !== 'walk') continue; const end = st.dir > 0 ? 0 : 1; if (((tile.s.d[st.link * 8 + 6] >> (end * 2)) & 3) === 0) continue;
+      const node = tile.s.e[st.link * 2 + end]; (t.outs.get(node) ?? t.outs.set(node, []).get(node)!).push(st);
+    }
     // each piece's cell, by the middle of its bounds; each cell's bounds, the union of its pieces'
     const size = TILE_M / CELLS, of = new Uint8Array(p.pieces.length), box = Array.from({ length: CELLS * CELLS }, () => ({ x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity, y: 0, n: 0 }));
     p.pieces.forEach((pc, k) => {
@@ -260,7 +278,7 @@ export class People {
   /** A tile's densities and pulses for the clock's time `at` (ms): into its texture, or into `into`, a copy of its `dyn`. */
   private writeTile(t: Tile, at: number, into?: Float32Array) {
     const p = t.plan, live = p.dyn, m0 = this.momentAt(at); if (into) p.dyn = into;
-    try { this.schoolOf(p.streams); writeDensity(p, (dt) => (dt ? this.momentAt(at, dt) : m0)); this.pulses(t, p, at); } finally { p.dyn = live; }
+    try { this.schoolOf(p.streams); writeDensity(p, (dt) => (dt ? this.momentAt(at, dt) : m0), DENSITY_AHEAD); this.pulses(t, p, at); } finally { p.dyn = live; }
     if (!into) { t.dyn.needsUpdate = true; this.flowColours(t); }
   }
   /** How near a school each walking stream is, once places.json has given the schools: 1 at the gate, 0 from 400 m. */
@@ -269,20 +287,40 @@ export class People {
     for (const st of streams) { if (st.schoolDone) continue; st.schoolDone = true; if (st.mode !== 'walk' || st.kind !== 0) continue; let best = 1e9; for (let i = 0; i < S.length; i += 2) best = Math.min(best, Math.hypot(S[i] - st.mx, S[i + 1] - st.mz)); st.school = Math.max(0, 1 - best / 400); }
   }
   /** Pulses: people off a train, tram, bus or ferry, walking out along the links that leave its station's nodes (the reading's
-   *  `pulses`; useStations gives the nodes), shared equally between those links and, on each, between its streams. Each
+   *  `pulses`; useStations gives the nodes), shared equally between those links and, on each, between its ways out and its
+   *  streams. Each
    *  stream holds one pulse, the last; its people are the places that come onto the link in the PULSE_SPAN seconds (or more,
    *  for a crowd) from PULSE_DELAY after the vehicle came to rest. They walk that first link only, and fade at its end as everyone does.
+   *  A pulse with a span (a ground's crowd) is people leaving from its time for that many seconds: added to each stream's
+   *  density while it lasts, from the moment the densities are worked out for and the minute their slope looks ahead to, as
+   *  many as the stream holds at 0.85 to a place with its own people and no more. It has no pulse of its own on the stream,
+   *  so a train's people may come out among it.
    *  Without the stations' nodes the page has nowhere to start them, and draws none. */
   private pulses(t: Tile, p: Plan, at: number) {
     for (const st of p.streams) p.dyn.set([-1e4, 0, 0], st.i * 8 + 4);
     const R = this.readingAt(at)?.pulses, S = this.stations; if (!R?.length || !S) return;
     for (const pu of R) {
-      const nodes = S.get(pu.station), t0 = ((pu.t > 1e11 ? pu.t : pu.t * 1000) - at) / 1000 + PULSE_DELAY; if (!nodes || t0 < -900 || t0 > 600) continue;
+      const nodes = S.get(pu.station), span = spanOf(pu), t0 = ((pu.t > 1e11 ? pu.t : pu.t * 1000) - at) / 1000 + (span ? 0 : PULSE_DELAY);
+      if (!nodes || (span ? t0 > DENSITY_AHEAD || t0 + span <= 0 : t0 < -900 || t0 > 600)) continue;
+      // none of this station's ways out in this tile: nothing to draw here
+      const mine = this.leaving(t, nodes); if (!mine.length) continue;
       // the links that leave this station's nodes, in every loaded tile: how many, to share the people between them
-      let links = 0; const mine: Stream[] = [];
-      for (const u of this.tiles.values()) { const seen = new Set<number>(); for (const st of this.leaving(u, nodes)) { if (!seen.has(st.link)) { seen.add(st.link); links++; } if (u === t) mine.push(st); } }
+      let links = 0;
+      for (const u of this.tiles.values()) { const seen = new Set<number>(); for (const st of u === t ? mine : this.leaving(u, nodes)) if (!seen.has(st.link)) { seen.add(st.link); links++; } }
+      // a link both of whose ends are this station's nodes is left by both ways: its share is split between them, not taken by
+      // each; a stream's people are then its way's share of its link's, by its kind
+      const ways = new Map<number, number>(); for (const st of mine) ways.set(st.link, (ways.get(st.link) ?? 0) | (st.dir > 0 ? 1 : 2));
+      const each = (st: Stream) => ((pu.n / links) * st.share) / (ways.get(st.link) === 3 ? 2 : 1);
+      if (span) {
+        for (const st of mine) {
+          const o = st.i * 8, n = each(st), c = Math.min((n * st.gap) / (span * st.speed), Math.max(0, 0.85 - p.dyn[o]));
+          const on = (s: number) => (s >= t0 && s < t0 + span ? c : 0), c0 = on(0), c1 = on(DENSITY_AHEAD);
+          p.dyn[o] += c0; p.dyn[o + 1] += (c1 - c0) / DENSITY_AHEAD;
+        }
+        continue;
+      }
       // people a place can hold: a crowd too big for PULSE_SPAN seconds takes longer to leave, at most 0.85 to a place
-      for (const st of mine) { const n = (pu.n / links) * st.share, span = Math.max(PULSE_SPAN, (n * st.gap) / (0.85 * st.speed)); p.dyn.set([t0, (n * st.gap) / (span * st.speed), span], st.i * 8 + 4); }
+      for (const st of mine) { const n = each(st), span = Math.max(PULSE_SPAN, (n * st.gap) / (0.85 * st.speed)); p.dyn.set([t0, (n * st.gap) / (span * st.speed), span], st.i * 8 + 4); }
     }
   }
   /** The words of each crowd drawn on link i of a tile now: a pulse whose people are on the link at this moment (decision 6: the
@@ -290,9 +328,9 @@ export class People {
   crowdsOn(key: string, i: number, at = this.at ?? this.now()): string[] {
     const t = this.tiles.get(key), R = this.readingAt(at)?.pulses, S = this.stations, out: string[] = []; if (!t || !R?.length || !S) return out;
     for (const pu of R) {
-      const nodes = S.get(pu.station); if (!nodes) continue; const t0 = (pu.t > 1e11 ? pu.t : pu.t * 1000) + PULSE_DELAY * 1000;
+      const nodes = S.get(pu.station); if (!nodes) continue; const sp = spanOf(pu), t0 = (pu.t > 1e11 ? pu.t : pu.t * 1000) + (sp ? 0 : PULSE_DELAY * 1000);
       for (const st of this.leaving(t, nodes)) {
-        if (st.link !== i) continue; const span = Math.max(PULSE_SPAN, t.plan.dyn[st.i * 8 + 6] || 0), len = t.plan.data[st.i * 8 + 4];
+        if (st.link !== i) continue; const span = sp || Math.max(PULSE_SPAN, t.plan.dyn[st.i * 8 + 6] || 0), len = t.plan.data[st.i * 8 + 4];
         if (at >= t0 && at <= t0 + (span + len / st.speed) * 1000) { out.push(pu.why); break; }
       }
     }
@@ -301,8 +339,7 @@ export class People {
   /** A tile's walking streams that start at one of these nodes: any the bake marks in byte 6 (a station's, a stop's or a
    *  wharf's; the contract's amendments from wave 2) that the entry lists. */
   private leaving(t: Tile, nodes: Set<number>): Stream[] {
-    const out: Stream[] = [], d = t.tile.s.d, e = t.tile.s.e;
-    for (const st of t.plan.streams) { if (st.mode !== 'walk') continue; const end = st.dir > 0 ? 0 : 1; if (((d[st.link * 8 + 6] >> (end * 2)) & 3) !== 0 && nodes.has(e[st.link * 2 + end])) out.push(st); }
+    const out: Stream[] = []; for (const n of nodes) { const s = t.outs.get(n); if (s) for (const st of s) out.push(st); }
     return out;
   }
 
@@ -313,18 +350,22 @@ export class People {
     PU.uPT.value = (wall / 1000) % 3600;
     const reading = this.reading, live = this.readingAt(clock), schools = this.schools;
     if (reading !== this.fieldOf) { this.fieldOf = reading; this.field = { walk: decodeField(reading?.field?.walk), ride: decodeField(reading?.field?.ride) }; }
-    // a new reading, or this one's end: every tile's densities at once
-    if (live !== this.readingSeen) { this.readingSeen = live; this.denWall = 0; }
+    // a new reading, or this one's end: a pass for it, a tile a frame
+    if (live !== this.readingSeen) { this.readingSeen = live; this.stale = true; }
     if (schools !== this.schoolsSeen) { this.schoolsSeen = schools; this.denWall = 0; for (const t of this.tiles.values()) for (const st of t.plan.streams) st.schoolDone = false; }
-    // the densities, for the clock's moment. None while nothing is drawn. Every tile's at once when first drawn, when the clock
-    // jumps or the reading changes. Otherwise twice a minute, a tile a frame (more if they fit in a millisecond) into copies,
-    // shown together when all are done: every tile's people follow one moment, and no frame works out all of them (12 to 16
-    // ms for 20 of N's tiles on an M1 Ultra, more on a phone)
+    // the densities, for the clock's moment. None while nothing is drawn. Every tile's at once when first drawn and when the
+    // clock jumps: a seek, going live, the still's time changing (a frame whose clock moves JUMP more than its wall). Otherwise
+    // in passes, a tile a frame (more if they fit in a millisecond) into copies, shown together when all are done, so that
+    // every tile's people follow one moment and no frame works out all of them (12 to 16 ms for 20 of N's tiles on an M1
+    // Ultra, more on a phone): one for a new reading or a reading's end, which restarts a pass under way, and one whenever the
+    // clock is half a minute past the moment shown, live or in playback at up to 60×
+    const jumped = this.at !== this.seen.at || Math.abs(clock - this.seen.clock - (wall - this.seen.wall)) > JUMP;
+    this.seen = { clock, wall, at: this.at };
     if (!(this.on.walk || this.on.ride || this.on.flow)) { this.denWall = 0; this.next = null; }
-    else if (!this.denWall || Math.abs(clock - this.denAt - (wall - this.denWall)) > 120e3) {
-      this.next = null; this.denAt = clock; this.denWall = wall; for (const t of this.tiles.values()) this.writeTile(t, clock); this.nearDirty = true;
+    else if (!this.denWall || jumped) {
+      this.next = null; this.stale = false; this.denAt = clock; this.denWall = wall; for (const t of this.tiles.values()) this.writeTile(t, clock); this.nearDirty = true;
     } else {
-      if (!this.next && wall - this.denWall > 30e3) this.next = { at: clock, wall, todo: [...this.tiles.values()], done: [] };
+      if (this.stale || (!this.next && Math.abs(clock - this.denAt) > 30e3)) { this.stale = false; this.next = { at: clock, wall, todo: [...this.tiles.values()], done: [] }; }
       const n = this.next, t0 = performance.now();
       while (n?.todo.length) {
         const t = n.todo.pop()!; if (this.tiles.get(t.key) === t) { const into = t.plan.dyn.slice(); this.writeTile(t, n.at, into); n.done.push([t, into]); }

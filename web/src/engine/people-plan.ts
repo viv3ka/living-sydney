@@ -12,7 +12,7 @@
  *  Nothing here is observed. The figures are simulated; their number follows the link's week (the p tile's w and r), its class
  *  (movement.json, or a default by kind until the model writes one), and the reading `movement` where there is one. */
 import { BASES, people as perDay, type Basis, type PLink, type PTile, type PathKind, type Week } from '../../../shared/movement/ptile.ts';
-import type { Field, Fit, MovementClass, MovementFile, MovementReading, Mode, ScooterBasis, WeatherRow } from '../../../shared/movement/shapes.ts';
+import type { Field, Fit, MovementClass, MovementFile, MovementReading, MovementSource, Mode, ScooterBasis, WeatherRow } from '../../../shared/movement/shapes.ts';
 import { ratioOf, trustOf } from '../../../shared/movement/shapes.ts';
 import type { Parameters } from '../../../shared/movement/parameters.ts';
 
@@ -157,7 +157,17 @@ export const NO_WEEK: Record<Mode, Partial<Record<PathKind, number>>> = {
  *  field and pulses, the more beside a station. */
 const HEADROOM = 1.6, STATION_HEADROOM = 3.5;
 /** The smallest gap between lattice places, metres, by kind of figure. */
-const MIN_GAP = [1.6, 3, 6, 3];
+export const MIN_GAP = [1.6, 3, 6, 3];
+/** byte 6's mark for a stop (a tram's or a bus's), and how many smallest gaps apart the places on its way out are */
+const STOP = 2, STOP_SPACING = 2;
+/** Where across a link a stream's people keep: `lat` metres to their left of its middle, spread evenly over `spread` metres
+ *  about that. Walkers keep to the left of the middle by a quarter of the width (on a mall, a crossing or anything 6 m wide
+ *  or more, nearer the middle and over more of it); riders in traffic on the line itself (the bake lays a riding link along
+ *  the carriageway's left edge), or a little left of it where the link is two-way. */
+export function band(kind: PathKind, width: number, mode: Mode, oneway: boolean): { lat: number; spread: number } {
+  if (mode === 'ride') return kind === 'street' || kind === 'lane' ? { lat: oneway ? 0 : 1, spread: 0.5 } : { lat: width * 0.25, spread: Math.min(0.5, width * 0.2) };
+  return kind === 'mall' || kind === 'crossing' || width >= 6 ? { lat: width * 0.12, spread: width * 0.7 } : { lat: width * 0.25, spread: width * 0.4 };
+}
 /** A link-direction expected to hold this many people at its busiest gets two walking (or riding) speeds, so that people pass. */
 const BUSY = 2.5;
 
@@ -275,11 +285,19 @@ export function plan({ tile, P, D, movement, strides = [1] }: PlanInput): Plan {
           else kinds.push({ kind: KIND.rider, share: 1, speed: (kmh * (0.85 + 0.3 * hash01(id, dir, 13))) / 3.6 });
         }
         if (kinds.length && mode === 'walk' && kinds.reduce((t, x) => t + x.share, 0) < 0.999) { const t = kinds.reduce((u, x) => u + x.share, 0); for (const x of kinds) x.share /= t; }
+        // the way out of a node the bake marks (a station's, a stop's, a wharf's): people off a vehicle, or a ground's crowd,
+        // walk out along it whatever its week, so it has room for them. Out of a station or a wharf: places as close as the
+        // smallest gap, along the way and across the band its people keep in (the walkers' 1.6 m), shared between the streams
+        // of one kind. Out of a stop, whose tram or bus brings tens: one lane at twice the smallest gap, which keeps the slots
+        // near the eye few enough for the figures up close to reach as far as they did
+        const mark = mode === 'walk' ? (d[a + 6] >> ((dir > 0 ? 0 : 1) * 2)) & 3 : 0;
+        const across = mark === STOP ? 1 / STOP_SPACING : Math.floor(band(kind, width, mode, oneway).spread / MIN_GAP[KIND.walker]) + 1;
         kinds.forEach((K) => {
           const speed = Math.max(0.3, K.speed), rho = (qPeak * K.share) / (3600 * speed);
           // a gap that puts half a person on each lattice place at the busiest hour, held to a whole number of places an hour,
           // and that a multiple of sixteen, so that every fourth and every sixteenth place are the same places all the hour round
           let gap = Math.max(MIN_GAP[K.kind], 1 / (2 * Math.max(rho, 1e-9)));
+          if (mark) gap = Math.min(gap, (MIN_GAP[K.kind] * kinds.filter((x) => x.kind === K.kind).length) / across);
           const N = Math.max(16, 16 * Math.round((speed * 3600) / gap / 16)); gap = (speed * 3600) / N;
           const J = gap < L / 2 ? 0.6 : 0;
           const st: Stream = { i: 0, link: i, mode, dir, kind: K.kind, ways: dirs.length as 1 | 2, share: K.share, speed, gap, J, rhythm: r, week, station, school: 0, mx, mz };
@@ -298,12 +316,7 @@ export function plan({ tile, P, D, movement, strides = [1] }: PlanInput): Plan {
     st.i = si; const i = st.link, L = s.v[(tile.first[i + 1] - 1) * 4 + 3] / 4, kind = tile.kind(i), a = i * 8, width = s.d[a + 4] ? s.d[a + 4] / 4 : WIDTH[kind];
     // a seed of 24 bits, which a float carries exactly to the shader
     const seed = Math.floor(hash01(tile.tx, tile.ty, s.u[i], st.mode === 'walk' ? 1 : 2, st.dir + 1, st.kind, Math.round(st.speed * 100)) * 16777216) / 16777216, lamp = lampOf(s.d, i), oneway = ((s.d[a + 1] >> 2) & 1) === 1;
-    // where across the link people keep: to their left of its middle, by a quarter of its width, spread about that; riders in
-    // traffic on the line itself (the bake lays a riding link along the carriageway's left edge), or a little left of it
-    // where the link is two-way
-    let lat = width * 0.25, spread = width * 0.4;
-    if (kind === 'mall' || kind === 'crossing' || width >= 6) { lat = width * 0.12; spread = width * 0.7; }
-    if (st.mode === 'ride') { if (kind === 'street' || kind === 'lane') { lat = oneway ? 0 : 1; spread = 0.5; } else { lat = width * 0.25; spread = Math.min(0.5, width * 0.2); } }
+    const { lat, spread } = band(kind, width, st.mode, oneway);
     data.set([st.speed * st.dir, st.gap, lat, seed, L, st.J, spread, ns], si * 8); dyn.set([0, 0, st.kind, lamp, -1e4, 0, 0, 0], si * 8);
     for (const p of parts) {
       // its box: the stretches its stretch of the way touches
@@ -425,17 +438,28 @@ export function describeLink(L: PLink, flows: Record<Mode, number>, movement: Mo
     const q = flows[mode], src = movement?.sources[w.source] ?? null, at = `on ${DAY_WORDS[day]} at ${when}`;
     // on a link the bake marks with bit 7 the riders are on foot: it is never called a way to ride
     const pushed = mode === 'ride' && L.push, how = pushed ? 'walking their bicycles' : MODE_WORDS[mode];
+    // a walk estimated on a source with a record of its own (paths walked for their own sake)
+    const own = w.basis === 'estimated' && mode === 'walk' ? sourceFit(src) : null;
     if (BASES.indexOf(w.basis) > BASES.indexOf(basis)) basis = w.basis;
     if (w.basis === 'observed') lines.push(`About ${fmt(q)} people an hour ${how} ${at}, as ${src?.name ?? 'a count'} counted here${src?.asof ? ` (${src.asof})` : ''}.`);
     else if (w.basis === 'tied') {
       const [a, b] = range(q), fit = movement?.fit[mode] as Fit | undefined, share = fit && 'sites' in fit && fit.sites ? ` At ${fit.withinTwo} of ${fit.sites} counted streets the model comes within a factor of two.` : '';
       lines.push(`Between ${fmt(a)} and ${fmt(b)} people an hour ${how} ${at}: the model, corrected to ${src?.name ?? 'a count'} nearby.${share}`);
+    } else if (own) {
+      // a path walked for its own sake (a park's, a foreshore's, a promenade's): the model draws too few there to say how busy
+      const [a, b] = range(q);
+      lines.push(OWN_SAKE);
+      more.push(`The model gives ${fmt(a)} to ${fmt(b)} people an hour ${how} ${at}, and about ${fmt2(perDay(w.volume))} across an average weekday.`);
+      more.push(`It rests on the travel survey's walks for recreation, from homes to the nearest park, foreshore or promenade path${src?.name ? ` (${src.name})` : ''}.`);
+      const rec = ownRecord(own); if (rec) more.push(rec);
+      told(more, own.how);
     } else if (w.basis === 'estimated') {
       const [a, b] = range(q), word = cap(wordFor(q, mode)), daily = perDay(w.volume), said = pushed ? `${cap(PUSH_WORDS[wordFor(q, mode)])} riders walk their bicycles here at this hour` : `${word} ${how} at this hour`;
       lines.push(NUMBERS_EVERYWHERE ? `${said}: between ${fmt(a)} and ${fmt(b)} an hour, estimated by the model.` : `${said}. Estimated by the model.`);
       more.push(`The model gives ${fmt(a)} to ${fmt(b)} people an hour ${how} ${at}, and about ${fmt2(daily)} across an average weekday.`);
       if (!unchecked) more.push(`It rests on the homes, jobs, shops and stations within reach, and on how the network leads people past this ${noun}${src?.name ? ` (${src.name})` : ''}.`);
       more.push(fitWords(movement?.fit[mode], daily, pushed ? 'riders' : `people ${how}`)); unchecked = true;
+      const f = movement?.fit[mode]; told(more, f && 'how' in f ? f.how : undefined);
     } else lines.push(`Not yet modelled: the people ${how} follow a default for a ${noun}.`);
     // decision 5: a riding class's share on scooters, and how it is known
     const k = movement?.classes?.[w.class] ?? null;
@@ -444,6 +468,46 @@ export function describeLink(L: PLink, flows: Record<Mode, number>, movement: Mo
   for (const c of crowds) lines.push(`A crowd here now: ${c}.`);
   if (lines.length === 1) lines.push('Nobody is drawn here.');
   return { title, lines, basis, more };
+}
+/** A source's own record (M's round of 8 December 2026: the paths walked for their own sake are a source of their own in
+ *  movement.json, with a `fit` of its own): the counted sites of its paths, how many of them the model came within a factor
+ *  of two of, the median of the model over the count (null where it cannot be taken), and a sentence on how it is known.
+ *  Read here as M's `shapes.ts` writes it until the contract's type is merged; a source with any record is one of these. */
+export interface SourceFit { sites: number; withinTwo: number; withinThree?: number; median: number | null; how?: string }
+export const sourceFit = (src: MovementSource | null | undefined): SourceFit | null => {
+  const f = (src as { fit?: Partial<SourceFit> } | null | undefined)?.fit;
+  return f && typeof f === 'object' && typeof f.sites === 'number' && typeof f.withinTwo === 'number' ? { ...f, median: typeof f.median === 'number' && f.median > 0 ? f.median : null } as SourceFit : null;
+};
+/** The record of such a source in a sentence: how many of its counted paths the model came within a factor of two of, and
+ *  its share of the count where the median can be taken. None where nothing was counted. */
+function ownRecord(f: SourceFit): string | null {
+  if (!f.sites) return null;
+  if (f.sites === 1) return f.median ? `At the only counted path like this one, the model gave ${ofCount(f.median)} the count.`
+    : `At the only counted path like this one, the model ${f.withinTwo ? 'came' : 'did not come'} within a factor of two.`;
+  return `At ${f.withinTwo} of ${f.sites} counted paths like this one the model came within a factor of two${f.median ? `; typically it gave ${ofCount(f.median)} the count` : ''}.`;
+}
+/** A `how` from movement.json (a mode's fit's, or a source's own) unfolded as a line of its own, once, where it says anything. */
+function told(more: string[], how: string | undefined) {
+  const t = how?.trim(); if (!t) return;
+  const line = cap(t) + (/[.!?]$/.test(t) ? '' : '.');
+  if (!more.includes(line)) more.push(line);
+}
+/** What the panel says on a walk resting on such a source, estimated: no word of how busy, since the model draws too few. A
+ *  draft for Viveka (docs/active-travel/handoff-drawing.md). */
+const OWN_SAKE = 'People come here to walk. The model draws too few.';
+const ONES = ['', 'one', 'two', 'three'], PARTS = ['', '', 'half', 'a third', 'a quarter', 'a fifth', 'a sixth', 'a seventh', 'an eighth', 'a ninth', 'a tenth'];
+const PARTS_N = ['', '', 'halves', 'thirds', 'quarters', 'fifths', 'sixths', 'sevenths', 'eighths', 'ninths', 'tenths'];
+/** The model's figure against the count, in a few words before "the count": "about an eighth of", "about two fifths of",
+ *  "about half", "about", "about 1.6 times", or a percentage where no plain fraction comes within 6% (a half down to a
+ *  tenth, or two or three thirds, quarters, fifths or tenths: never "two sevenths"). */
+export function ofCount(r: number): string {
+  if (r >= 0.9 && r <= 1.1) return 'about';
+  if (r > 1) return `about ${r < 2 ? r.toFixed(1) : Math.round(r)} times`;
+  let best: [number, number] | null = null, err = 0.06;
+  for (let n = 2; n <= 10; n++) for (let k = 1; k <= 3 && k < n; k++) { if (k > 1 && ![3, 4, 5, 10].includes(n)) continue; const e = Math.abs(k / n - r) / r; if (e < err - 1e-9) { err = e; best = [k, n]; } }
+  if (!best) return `about ${Math.round(r * 100)}% of`;
+  const [k, n] = best;
+  return n === 2 ? 'about half' : `about ${k === 1 ? PARTS[n] : `${ONES[k]} ${PARTS_N[n]}`} of`;
 }
 /** The model's record at counted streets in a link's band of volume (`daily`, people an average weekday), from movement.json's `fit`. */
 function fitWords(f: Fit | Record<string, never> | undefined, daily: number, who: string): string {
