@@ -2230,7 +2230,7 @@ at the median (0.9 to 24.3); its oldest minute was 1:10 am on 8 December until i
   (49,787 of 49,794 people at 12:34 pm, one counter short; whole at 12:49). The only hour shown that fell is the hour from
   midnight: 4,087 people at 1:59 am, none from 2:34. Hours shown held 55.9% to 121.0% of the usual; none in the band.
 - **The count lines**: 200 lines alive at every poll but one; no poll left out a line an earlier poll's rows held. At
-  3:14 am the API named the hour from 6 pm on 21 July its newest (one poll, 187 lines alive over the week before it); at
+  3:14 am the API named the hour from 5 pm on 21 July its newest (one poll, 187 lines alive over the week before it); at
   3:29 the hour from 1 am answered with rows from no line where it had held 101; at 3:44, 101 again. All day the lines
   held 5% to 13% of their usual, impaired as since their fall.
 - **Casey**: nothing.
@@ -2250,8 +2250,9 @@ each would be taken as a fall. On the log as it ran, none is:
   for minute, at `d405cc4`.
 - **Count lines** (`lines-night.mts`: the log's answers poll by poll, the simulated archive for the lines' places): the
   July answer takes the feed as silent and forgets its last look, so at 3:29 the hour from 1 am is not looked at again.
-  The same at `d405cc4`. For those 15 minutes every line and the Sources panel said "Impaired since 7 am on 8 December, and
-  silent since 6 pm on 21 July." That is live already; it is not of rounds six to ten.
+  The same at `d405cc4`. For those 15 minutes every line and the Sources panel said the lines had been "silent since 6 pm on
+  21 July" (impaired since 7 am on 8 December in this replay, which starts cold at 9:14 am; since 2 pm on 18 November on the
+  server). That is live already; it is not of rounds six to ten, and is mended below (round eleven).
 
 A shorter emptying would be taken, by rounds six to ten and not by the live code:
 
@@ -2278,3 +2279,102 @@ oldest minute; for them a look again answered with no rows at all could be the A
   `rq/r10/log-timeline.mts` (the reviewer's, its `r6/log-replay.mts` as the reviewer has it now), `rq/e/night.mts` (the
   feed as kept, poll by poll), `rq/e/lines-night.mts`; the constructs `rq/r6/log-short.jsonl`, `log-short-low.jsonl`
   and `log-nojuly.jsonl`; `e-*.txt`.
+
+## Round eleven: a newest reading older than one already read
+
+On the plan branch at `f3644c0`, merged in (`3080d29`); one commit on it: the mend, its tests, the log's three answers as
+a fixture, and this section.
+
+At 3:14 am on 9 December the count lines' API named the hour from 5 pm on 21 July its newest (six rows for it, 184 for the
+hour before, 187 lines alive), and the feed was taken as silent since then. Rows only come in, so a newest reading older
+than one already read is the portal failing (`wentBack` in `_quality.ts`). Nothing is taken from such an answer: the newest
+reading kept (`k.newest`) does not go back, the poll fails in words that say what the portal gave, and the list a visitor
+has stands. Once the newest reading read is too old to show, the feed has nothing newer than it and is dated from it, as
+with a portal naming nothing newer.
+
+- **The count lines** fail until the end of the newest hour read is three hours past, their bound for going quiet. The
+  lines a visitor has last three hours from the poll that made them, an hour and more after that hour ended.
+- **Casey's counters**, the same to four hours, their bound. Before, an older newest hour was taken as the feed silent
+  since then past four hours, and nearer was judged as the newest hour, the newest kept going back.
+- **The pedestrian counters**, where the newest minute is also two hours old, the table's bound for going quiet: the poll
+  fails for ten minutes, as on an empty answer (`emptyAnswer`), then the feed is missing since the newest minute read.
+  Their counters last forty minutes, so the table cannot be waited out as the lines are. The table empties each night and
+  comes back (E); one coming back with minutes hours old would, before, have been taken as silent since then. Nearer, the
+  answer is read as before: an ordinary answer's newest minute can step back a few minutes where counters are published in
+  part, which lag changing from hour to hour. Two tests of the suite have it so (3:56 am, then 3:53 am), and failed with the
+  rule unbounded. On the day's log the newest minute never stepped back (283 answers), nor Casey's newest hour (97).
+
+**The takeover.** No mark is added to the store: each adapter kept `newest` already, the live code as the new, with the same
+meaning (the end of the newest hour for the count lines and Casey's, the table's newest minute for the pedestrians). A store
+with no `newest`, the first poll's, has nothing to compare.
+
+### Sentences a visitor can read
+
+New: the words of the failed poll, in the Sources panel, where the runtime puts "stale:" before them and the feed's note
+as it was after them. The first as the log's 3:14 answer gives it; the others as the test worlds do:
+
+- "stale: count lines: the API's newest hour is the hour from 5 pm on 21 July, older than the hour from 1 am it gave
+  before. Impaired since 2 pm on 18 November: the hour from 1 am held 9% of the usual count. Each line shows its usual for
+  the hour until the lines together count 40% of their usual three hours running."
+- "stale: Casey's counters: the portal's newest hour is the hour from 5 am, older than the hour from 11 am it gave before."
+- "stale: pedestrian counts: the table's newest minute is 8:23 am, older than the minute it gave before, 1:18 pm."
+
+Past the bound, the feed's note is the one already said of a portal with nothing newer ("Missing since 12 pm. Each line
+shows its usual for the hour until the counts come again.").
+
+### Tested
+
+`tests/quality-portal.test.ts`, "a newest reading older than one already read", eight tests, with `CITY=melbourne`:
+
+- **Once**, for the count lines (July), the pedestrian table (as it stood three hours before) and Casey's portal (six hours
+  before): the poll fails in its words, the list a visitor has is the one before it, no words name July, the newest kept
+  never goes back, the feed counted throughout. The pedestrian table as it stood forty minutes before: read as before, no
+  poll failing.
+- **Four hours** of such answers, each feed: the polls fail until the bound, then the feed is missing since the newest
+  reading kept, which does not move; with the portal back, counted again.
+- **The log's own answers** at 2:59, 3:14 and 3:29 (`tests/fixtures/melbourne/count-lines-log-0314.json`, the three
+  records as the logger wrote them): the poll at 3:14 fails in the words above, the newest hour kept stays the hour from
+  1 am, and the answer at 3:29 is taken (the hour from 2 am).
+
+Seven fail on `3080d29`; the forty-minute one passes there, as it should. All eight pass with the mend. Typecheck clean; `npm test`
+611 passed, `CITY=melbourne npm test` 830 passed.
+
+### Checked
+
+- **The log through the count lines** (the reviewer's `lines-replay.mts`): 99 polls, four failed (3:14, and the runner's
+  retries at 3:16, 3:20 and 3:28, each still given the 3:14 answer), the first sentence above in the Sources panel for
+  those fifteen minutes; every line on its usual for 1,441 minutes, none as a count, nothing on the map never. At `3080d29`:
+  97 polls, none failed, the same minutes, and "silent since 6 pm on 21 July" at 3:14.
+- **The takeover** (`lines-takeover.mts`): the live code (`d405cc4`) ran the log to 2:59 and kept its store; the mend read
+  that store from 3:00. The poll at 3:00 was taken (the newest hour kept, the hour from 1 am), the polls from 3:15 to 3:29
+  failed in the words above, and the one at 3:44 was taken (the hour from 2 am).
+- **Four hours of older answers through the Runner and the Store** (`spell.mts`, the test worlds, from 2 pm): something
+  on the map at every minute. The count lines: seven polls failed, to 2:59 pm, then "Missing since 12 pm" from 3:14 pm,
+  counts again at 6:14 pm. Casey's: eleven failed, to 3:59 pm, then missing from 4:14 pm, counts at 6:14 pm. The
+  pedestrians: three failed, to 2:06 pm, then "Missing since 1:18 pm" from 2:14 pm, counts at 6:04 pm.
+- **The pedestrian log, whole** (`log-timeline.mts`, 289 polls): line for line as at `6392487` (E); the table's newest
+  minute never went back.
+
+### What the mend lets through: the hour from 1 am at 3:29
+
+The July answer, taken as silence, kept the count lines from the API's next answer. At 3:29 the API named the hour from
+2 am its newest and answered the hour from 1 am, looked at again, with rows from no line (101 at 2:59, 101 again at 3:44).
+With the July answer failed instead, the feed keeps its last look at the hour from 1 am, and the look again is taken as the
+hour falling. Replayed, the Sources panel and every line say "the hour from 1 am held 9% of the usual count" from 3:43 to
+5:43, where `3080d29` said the hours from 2, 3 and 4 am; it is what `VARIANT=no-july` shows of `3080d29` (3:29 to 5:29),
+fourteen minutes later for the retries. From 4:43 the adapter asks again for the hour from 1 am, which the log holds only as
+of 3:29, so what follows is not known from the log. Every line is on its usual either way, the feed impaired since
+18 November.
+
+The mend E names for the count lines (a look again answered with no rows at all taken as the API answering empty, nothing
+judged from it) would be one condition in `pollLines`. Not made: it changes what rounds six to ten decided of a whole look.
+Yours.
+
+### Run here
+
+- `npx tsc --noEmit -p .`, `npm test`, `CITY=melbourne npm test`.
+- `CITY=melbourne npx vitest run tests/quality-portal.test.ts -t "a newest reading older"`, here and on `3080d29`.
+- Under `/private/tmp/claude-501/s/439898888363/scratchpad/r7/`: `rq/r11/lines-replay.mts` (the reviewer's, copied;
+  `r11-lines-mend2.txt`, `r11-lines-merged.txt`), `rq/r11/lines-takeover.mts` (`write 03:00` at `d405cc4`, `read 03:00 04:30
+  t-d405cc4` here; `r11-takeover-*.txt`), `rq/r11/spell.mts` (`r11-spell.txt`), `rq/r10/log-timeline.mts`
+  (`r11-timeline-mend.txt`).
