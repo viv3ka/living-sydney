@@ -8,11 +8,22 @@ Melbourne 30281ba2ee, Sydney 7eae6431e1) and of N's third (`.geo/<city>/movement
 Sydney c2e598723d; again with the review of c82caf4's mends, `bake5-city`, with the second review's walking round,
 `bake7-city`, with walking's last round, `bake8-city`, with the walks about a centre, `bake9-city`, with decision 10
 and walking's last mends, `bake10-city`, with the round on the words, `bake11-city`, with the review of e749ea1,
-`bake12-city`, with the five decisions on aee8348, `bake13a-city` (first written as `bake13-city`), and with the review
-of aee8348, `bake13-city`). The results are the third bakes' with the review of aee8348 (425c4ed); the earlier runs'
-are kept below for the record.
+`bake12-city`, with the five decisions on aee8348, `bake13a-city` (first written as `bake13-city`), with the review
+of aee8348, `bake13-city`, and with the review of 5bce7be, `bake14-city`). The results are the third bakes' with the
+review of 5bce7be (a797fd7); the earlier runs' are kept below for the record.
 
 ## In short
+
+The review of 5bce7be's four follow-ups are built (a797fd7). A link is on the way somewhere only where half or more of
+its walking, and a hundred people a weekday or more, are on their way to a stop or a place visitors go; a trail's way
+may bring it onto the shore within 100 m and never puts out a link that passes by itself; the paths' sentence reads
+"The counts on these paths are kept apart from the model's fit, as a test."; the bake's use of the walked set is tested
+piece by piece. Both cities are written again in `bake14-city` (Melbourne `v` 6550772083, Sydney a0877410ca), proved by
+`write.prove`, the review's check and `validate.ts`. On the way somewhere falls to 47.7 km in Melbourne and 78.2 km in
+Sydney, the forecourts still on it; the Bay Trail at Brighton is walked whole, the Hobsons Bay Coastal Trail gets its
+981 m back, and the Bay Trail at Sandringham loses 264 m that lie beyond 100 m of the shore. The fit and the counts apart
+are as in bake13. Two things are the orchestrator's (the section's last list). The rest of this section is the earlier
+rounds', whose figures stand where this round does not replace them.
 
 The review of aee8348's six additions are built (425c4ed). Sand is the shore only where it touches the water; a
 trail's way is on the foreshore whole or not at all; a path on which half or more of the walking is on its way to a
@@ -91,6 +102,114 @@ reviewer's statement, below).
 | The table of the test in `movement.json` and here | `fit`, each site in the band the page looks its link up in, and below; walking's `how` the sentence a visitor reads, the record's terms in `terms`; the test apart in the paths' own source (`sources[].fit`) and the report (`modes.walk.apart`) | the same |
 | Where the model is worst, on a map | each run draws them (`.geo/<city>/movement/model/worst-*.svg`) | the same |
 | Only `w`, `r`, `meta.json`'s `v` and `movement` change | yes, by `write.prove` and again by the review's check | yes |
+
+## The review of 5bce7be
+
+The orchestrator's four follow-ups on the review of 5bce7be, and bake14 written with them. All are built (a797fd7), each
+test red first: ten new tests (`TheFollowUpsOn5bce7be`) and five brought to the new rules (the floor, `paths_walked`'s
+figures, the paths' sentence, the shore by the way, sand and ways at a distance). This round's 27 mutations each turn a
+test red (`mutate14.py`, on clones), and so do 32 of the 33 in the review's list whose text still stands
+(`mutate14r.py`; S3, a bridge counted in its way's share, after a test that puts a bridge on a way). The last, Q7 (the
+rate handed the walks sent rather than laid), shows only in a whole bake and has no test; the eleven whose text moved
+have their like among this round's. Both cities are written again from fresh clones of the untouched `bake3-pristine`
+into `bake14-city` (Melbourne `v` 6550772083, Sydney a0877410ca), each proved by `write.prove`, by the review's
+`check_write.py` and by `validate.ts`. Nothing was tuned after the test; nothing was pushed.
+
+### A floor under on the way
+
+A link leaves the paths walked for their own sake only where the walking on its way to a stop or a place visitors go is
+half or more of the walking laid on it and at least `ON_THE_WAY_FLOOR`, 100 people a weekday, every component at scale
+one (`leisure.walked`). The figures (`t15.py`; bake13's sets the reviewer's `links-CITY.npz`, bake14's the bake's own
+rules run again on its loads and checked against its record):
+
+| | Melbourne | Sydney |
+|---|---|---|
+| On the way somewhere, bake13 | 407.4 km (9,491 links) | 424.0 km (8,250) |
+| On the way somewhere, bake14 | 47.7 km (1,353) | 78.2 km (2,518) |
+| … by kind | shared path 25.7, path 16.8, mall 2.3, street footpath 1.8, track 1.1, steps 0.1 | path 38.5, shared path 29.7, street footpath 5.4, track 2.0, mall 1.4, steps 1.3 |
+| Walked again | 359.5 km | 346.1 km |
+| … under a hundred on their way; under ten | 358.8; 254.6 km | 345.5; 259.2 km |
+| … a thousand a weekday or more as written | four links, the busiest 4,521 a weekday, 49% on its way | one, 1,764 a weekday, 49.7% on its way |
+| On the rules' paths, another source named and under ten a weekday | 244.5 to 10.9 km | 253.9 to 11.4 km |
+| The paths walked for their own sake | 4,718.2 to 5,092.6 km | 3,300.7 to 3,653.6 km |
+| People a weekday on them as written | 6,620,201 to 6,869,600 | 6,520,542 to 6,721,543 |
+
+The third row from the end counts the quiet links the review found saying "Quiet on foot"; they now name the paths' source. What
+stays on the way are the forecourts and the ways to stations: in Melbourne the paths of Flinders Walk and Swanston Street
+at Flinders Street station (24,346 a weekday, 82% on their way), Spring Street's at Parliament (all of it), La Trobe
+Street's (89%), Southbank Promenade by Queens Bridge (53%); in Sydney the Opera House's Lower Concourse (98%) and Cahill
+Walk (93%, 91%), the path from Circular Quay station (89%), Hickson Road's (99%), Bradfield Park's ramp (71%),
+Commissioners Steps (61%) and Manly wharf's forecourt (57%).
+
+### The way brings a trail in, never puts one out
+
+`choose` decides each link by itself first; then a trail within 100 m of the shore that the clear line keeps off is the
+shore's where at least half of its way's length passes (`WAY_SHARE`). A link that passes by itself stays the shore's
+whatever its way, and a link beyond 100 m is never brought in. In both bakes every link that passes by itself is the
+shore's, and what the way brings in lies within 100 m: Melbourne 1,005 links, 11.9 km, the farthest 100.0 m from the
+shore; Sydney 552 links, 8.7 km, the farthest 99.8 m.
+
+| bake13 to bake14 | Melbourne | Sydney |
+|---|---|---|
+| The shore | 824.1 to 843.6 km: 66.6 in, 47.1 out | 857.0 to 865.7 km: 46.3 in, 37.5 out |
+| The rules' paths | 5,125.6 to 5,140.3 km: 29.8 in, 15.1 out | 3,724.7 to 3,731.8 km: 24.7 in, 17.6 out |
+
+Onto the shore come the stretches their way put out: in Melbourne 2,964 m of the 5,968 m cycleway (its way 49.7%
+passing), Jones Creek Trail's 1,178 m, the Hobsons Bay Coastal Trail's 1,016 m (44%) and Moonee Ponds Creek Trail's
+910 m; in Sydney Jerusalem Bay Track's 854 m, Lady Carrington Drive's 818 m (10%) and Prospect Creek Shared Path's 723 m.
+Off it go the stretches beyond 100 m their way brought in: in Melbourne Skeleton Creek Trail's 1,311 m (and 576 m of
+another of its ways), Blue Tongue Bend Track's 786 m and Kororoit Creek Trail's 751 m; in Sydney the Nepean River
+Trail's 2,110 m, Harold Reid Foreshore Track's 888 m and the Nepean River Cycleway's 832 m. What lies beyond 100 m
+outside a park leaves the rules' paths: 15.1 km in Melbourne, the Main Yarra Trail's 666 m and the Bay Trail's 648 m at
+Sandringham the most; 17.6 km in Sydney, Miss Llewella Davies Walkway's 636 m the most.
+
+**The named places, by link** (walking links within the radius; the Bay Trail and the Hobsons Bay trail by their way's
+name, as in the review's `bay_trail.py`; metres):
+
+| Place | The rules' paths | Walked | On the way | What moved |
+|---|---|---|---|---|
+| Orrs Walk, Melbourne (40 m) | 88 to 88 | 88 to 88 | 0 to 0 | nothing: its 10 m path (12,790 a weekday) is the shore's by its way (88% passing, 67 m from the shore), the 70 m beside it by itself |
+| The Bay Trail at Brighton (700 m of -37.9255, 144.9860) | 1,174 to 1,241 of 1,326 | 1,171 to 1,241 | 4 to 0 | a 67 m shared path 83 m from the shore comes in, passing by itself (its way 44%); a 4 m path is walked again |
+| The Bay Trail at Sandringham (700 m of -37.9520, 145.0030) | 1,408 to 1,145 | 1,407 to 1,145 | 1 to 0 | 264 m of the trail between -37.946 and -37.948, 102 to 281 m from the shore, leave: its way (72%) had brought them in |
+| St Kilda at the Sea Baths (300 m) | 3,306 to 3,307 | 2,891 to 3,031 | 415 to 276 | 138 m of the Bay Trail walked again (under ten on their way); 7 m more the shore's by itself |
+| The Hobsons Bay Coastal Trail (1,500 m of -37.86017, 144.90234) | 4,023 to 5,004 | 3,773 to 5,004 | 250 to 0 | 981 m come back, each link passing by itself, 6 to 97 m from the shore; 251 m walked again |
+| Circular Quay's forecourt and wharves, Sydney (200 m) | 2,038 to 2,046 | 941 to 1,172 | 1,098 to 875 | 13 links by the wharves walked again (under 60 a weekday); a mall (5,246 a weekday) and a path come in by themselves; a 13 m mall 34 m from the shore (28,244 a weekday, 79% on its way) leaves |
+| The Opera House forecourt and concourse (200 m) | 2,677 to 2,712 | 814 to 1,212 | 1,864 to 1,500 | the paths and steps about the forecourt walked again, none above 121 a weekday; three paths by the Lower Concourse (17,215, 3,530 and 2,622 a weekday) are the shore's by themselves and stay on the way |
+
+### The paths' sentence
+
+The paths' source's `how` reads, in both cities: "The counts on these paths are kept apart from the model's fit, as a
+test." Only links of the walked set name that source.
+
+### The pieces' use in the bake
+
+The bake's use of the walked set is in named pieces, each with a test: `walked_paths` (the walked set, or the rules'
+paths before it is read), `sites_on_paths` (each unseen site's `onPaths`), `week_sources` and `paths_record` (the week
+names and records the walked set), `walked_and_knots` (the second knots read from the walked set, the walks about a
+centre laid again where they differ) and `figures_or_stop` (a fault in the rate stops the bake). `leisure.rules` hands
+the sands, the ways and the buildings to `choose`; `fit_mode` hands the bounds to `fit.choose` and sets counts apart by
+the walked set. A sand 30 m from the water is not the shore, a path 20 m from a way is matched to none, and a railway in
+a tunnel stands nowhere between a trail and the water.
+
+### The rest, as bake13
+
+No count moves between the fit and the paths' test: 22 apart in Melbourne and four in Sydney. The paths' record: the
+written form within ×2 (×3) at 6 (10) of 22 in Melbourne, median ×0.27, misses 2.81 in logs (bake13 2.84); 0 (1) of
+four in Sydney, ×0.15, 3.32 (3.57); none sound. The fit holds 82 of 128 sites within ×2 in Melbourne and 80 of 114 in
+Sydney, written as the walks about a centre at the same knots as bake13 (Melbourne's second knots again 124,797 at 128
+sites, Sydney's 53,973 at 114; the second laying moved no link). George Street between Argyle and Alfred has its path
+on the walked set now, passing by itself, and half the count's links; it stays in the fit, apart taking more than half.
+The line across Bennelong Point reads 56,227 by the links' ends, as before. The centre's sentence is bake13's in both
+cities.
+
+### For the orchestrator
+
+1. **A mall is not brought in by its way.** The decision brings in a link that "fails only the clear line"; a mall is
+   the shore's within 25 m and is never a clear-line trail, so a mall 25 to 100 m from the shore stays off whatever its
+   way. At Circular Quay one 13 m mall of 28,244 a weekday, on its way to the station, leaves the rules' paths; it named
+   the model before and names it still. Bringing malls in by their way would be a line.
+2. **The Bay Trail at Sandringham loses 264 m** where it runs 102 to 281 m from the shore's line (about -37.947,
+   145.001), by the rule as decided; it carries 0 to 133 people a weekday there as written.
 
 ## The review of aee8348
 
