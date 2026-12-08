@@ -144,6 +144,9 @@ describe('the validator', () => {
     expect(validate('movement', read('movement.invalid.json'))).toEqual([
       "volume.per: 10, not 14: the p tile's volume byte is 2^(v/14) − 1",
       'sources[0]: not null: source 0 means none',
+      'sources[1].fit.withinTwo: 3 is not 0 to 2',
+      'sources[1].fit.median: -0.5 is not 0 or more',
+      'sources[1].fit.how: not a word',
       'classes[1].weekday: sums to 2, not one',
       'classes[1].tidal[0]: 2 is not -1 to 1',
       'classes[1].daylight: 1.5 is not 0 to 1',

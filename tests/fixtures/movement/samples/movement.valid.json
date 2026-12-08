@@ -16,6 +16,18 @@
    "name": "City of Melbourne",
    "asof": "2026",
    "licence": "CC BY 4.0"
+  },
+  {
+   "id": "model:walks-for-their-own-sake",
+   "kind": "model",
+   "name": "walks for their own sake",
+   "fit": {
+    "sites": 6,
+    "withinTwo": 1,
+    "withinThree": 2,
+    "median": 0.13,
+    "how": "the counts named for a park, tested apart"
+   }
   }
  ],
  "classes": [

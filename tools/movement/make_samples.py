@@ -64,13 +64,17 @@ cls = {'key': 'walk-centre-weekday', 'mode': 'walk', 'weekday': day, 'saturday':
 w('movement.valid.json', {
   'asof': '2026-12', 'volume': {'per': 14},
   'sources': [None, {'id': 'model', 'kind': 'model', 'name': 'The model'},
-              {'id': 'com-pedestrian-hourly', 'kind': 'count', 'name': 'City of Melbourne', 'asof': '2026', 'licence': 'CC BY 4.0'}],
+              {'id': 'com-pedestrian-hourly', 'kind': 'count', 'name': 'City of Melbourne', 'asof': '2026', 'licence': 'CC BY 4.0'},
+              # a source judged apart from the fit, with its own test (the orchestrator's decision 5 of 8 December 2026)
+              {'id': 'model:walks-for-their-own-sake', 'kind': 'model', 'name': 'walks for their own sake',
+               'fit': {'sites': 6, 'withinTwo': 1, 'withinThree': 2, 'median': 0.13, 'how': 'the counts named for a park, tested apart'}}],
   'classes': [None, cls, {**cls, 'key': 'ride-centre-weekday', 'mode': 'ride', 'weather': 'commute', 'scooter': 0.12, 'scooterBasis': 'observed'}],
   'fit': {'walk': {'sites': 40, 'withinTwo': 31, 'withinThree': 37, 'bands': [{'under': 100, 'sites': 12, 'withinTwo': 7}], 'how': 'held out one site in five'},
           'ride': {}}})
 w('movement.invalid.json', {
   'asof': '2026-12', 'volume': {'per': 10},
-  'sources': [{'id': 'model', 'kind': 'model', 'name': 'The model'}],
+  'sources': [{'id': 'model', 'kind': 'model', 'name': 'The model'},
+              {'id': 'model:apart', 'kind': 'model', 'name': 'walks apart', 'fit': {'sites': 6, 'withinTwo': 3, 'withinThree': 2, 'median': -0.5, 'how': ''}}],
   'classes': [None, {**cls, 'weekday': [v * 2 for v in day], 'tidal': [2] + tidal[1:], 'daylight': 1.5, 'weather': 'shopping', 'scooter': 0.3},
               {**cls, 'mode': 'run'}, {**cls, 'key': 'ride-centre-weekday', 'mode': 'ride', 'scooter': 1.5, 'scooterBasis': 'observed'}],
   'fit': {'walk': {'sites': 40, 'withinTwo': 38, 'withinThree': 37, 'bands': [], 'how': 'held out one site in five'}, 'ride': {}}})

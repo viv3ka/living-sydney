@@ -262,7 +262,22 @@ export interface StationsFile {
 
 // ---- movement.json (M) -----------------------------------------------------------------------------------------------------
 
-export interface MovementSource { id: string; kind: string; name: string; asof?: string; licence?: string }
+export interface MovementSource {
+  id: string;
+  kind: string;
+  name: string;
+  asof?: string;
+  licence?: string;
+  /** a source judged apart from the mode's fit (the orchestrator's decision 5 of 8 December 2026): the walks for their own
+   *  sake, on the paths of parks, foreshores and promenades, carry the model's figure under a source of their own whose record
+   *  is its test at the counts named for such places, never in the fit. The panel gives no word of busy or quiet on a link
+   *  naming such a source, and says what the record says. */
+  fit?: SourceFit;
+}
+
+/** A source's test apart: the counts it was tested at, how many came within two and three times their count, the median of
+ *  model over count (null where it cannot be taken), and how the test was made. */
+export interface SourceFit { sites: number; withinTwo: number; withinThree: number; median: number | null; how: string }
 
 export interface MovementClass {
   key: string;
