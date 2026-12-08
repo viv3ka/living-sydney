@@ -685,7 +685,7 @@ class CutOff(unittest.TestCase):
     (`join_cut_off`): with CUT_OFF_REACH at LOOSE it stays apart, and its ends are reported; with a reach of 15 m its far end
     is joined."""
     @staticmethod
-    def bake(reach):
+    def bake(reach, drive=False):
         S = made_up()
         def road(oid, pts, c, hw, t, svc=''):
             g = LineString(pts)
@@ -694,6 +694,8 @@ class CutOff(unittest.TestCase):
         road(401, [(200, 100), (250, 100)], 6, 'service', {'covered': 'yes'})
         road(402, [(250, 100), (250, 130)], 8, 'footway', {})
         road(403, [(190, 142), (262, 142)], 8, 'footway', {}); road(404, [(190, 10), (190, 142)], 8, 'footway', {})   # to A Street's footpath
+        if drive:   # the car park's open drive south from the covered way, ending 12 m from a footway off 404
+            road(405, [(225, 100), (225, 60)], 6, 'service', {}); road(406, [(190, 48), (240, 48)], 8, 'footway', {})
         S['CARPARKS'] = [box(205, 90, 260, 110)]
         old = paths.CUT_OFF_REACH; paths.CUT_OFF_REACH = reach
         try: paths.S = S; net = paths.build(); tiles = paths.finish(net)
@@ -711,6 +713,13 @@ class CutOff(unittest.TestCase):
         s.assertEqual(sorted(((e[1], e[2]) for e in rep[0]['loose']), key=lambda e: (e[0] is None, e[0] or 0)), [(12.0, True), (None, False)])
         js = [l for l in L if l['src'][0] == 'm']; s.assertEqual(len(js), 1)
         s.assertTrue(js[0]['walk'] and not js[0]['ride'])
+
+    def test_a_car_parks_open_drive_cut_off_with_it_is_its_own_and_is_not_joined(s):
+        # the drive's edges are cut off too, and end 12 m from a footway of the main piece: a car park's own way, left apart
+        # (as Macquarie University's drive between covered aisles), while the footway is joined as before
+        L, rep = s.bake(15.0, drive=True)
+        s.assertEqual([r['m'] for r in rep], [30.0])
+        s.assertEqual(len([l for l in L if l['src'][0] == 'm']), 1)
 
 
 @unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')

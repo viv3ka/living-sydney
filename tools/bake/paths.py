@@ -1873,9 +1873,9 @@ def unwalk_beside(net, g, beside, CW, ways, bld=None):
 
 
 def join_cut_off(net, g, cps, CW, ways, bld=None, reach=None):
-    """A piece of the walking network off the main one that holds no edge of a car park's way (cps[1]) and lies within LOOSE
-    of the edge of a way the car park rule closed (cps[0]): footpaths beside a street that goes on into a car park, say, cut
-    off with it. Its loose ends are joined to the nearest walking line of the main piece within reach (CUT_OFF_REACH), as
+    """A piece of the walking network off the main one that holds no edge of a service way (a car park's own drives, open or
+    closed, cps[1] among them) and lies within LOOSE of the edge of a way the car park rule closed (cps[0]): footpaths beside
+    a street that goes on into a car park, say, cut off with it. Its loose ends are joined to the nearest walking line of the main piece within reach (CUT_OFF_REACH), as
     `join_loose` joins one (`joiner`). -> a report: each such piece (a point of it, metres, and each loose end with how far
     the main piece is from it, out to 25 m, and whether it was joined)"""
     from scipy.sparse import coo_matrix
@@ -1883,6 +1883,7 @@ def join_cut_off(net, g, cps, CW, ways, bld=None, reach=None):
     reach = CUT_OFF_REACH if reach is None else reach
     closed, members = cps; rep = []
     if not closed: return rep
+    svc = set(members) | {f['oid'] for f in CW if f['c'] == 6}
     live = [k for k in range(len(g.A)) if k not in g.gone]
     a = np.array([g.A[k] for k in live]); b = np.array([g.B[k] for k in live]); nn = g.nn + len(g.XYx)
     _, lab = connected_components(coo_matrix((np.ones(len(live)), (a, b)), shape=(nn, nn)), directed=False)
@@ -1901,7 +1902,7 @@ def join_cut_off(net, g, cps, CW, ways, bld=None, reach=None):
     join, lv = joiner(net, g, CW, ways, bld)
     def on_main(i): return any(k not in g.gone and lab[g.A[k] if g.A[k] < len(lab) else g.B[k]] == main for k in g.of_line.get(i, ()))
     for x in sorted(near):
-        if any(g.LINE[k] >= 0 and net.lines[g.LINE[k]].src[0] == 'r' and net.lines[g.LINE[k]].src[1] in members for k in off[x]): continue
+        if any(g.LINE[k] >= 0 and net.lines[g.LINE[k]].src[0] == 'r' and net.lines[g.LINE[k]].src[1] in svc for k in off[x]): continue
         loose = []
         for u in nodes[x]:
             left = g.at(u)
