@@ -404,8 +404,12 @@ def drives(share=None):
     drive at both ends; at -200 it meets the west end and stops 10 m short of the east one; at -240 the drive is tagged
     foot=yes and at -220 sidewalk=no; at -280 the footway runs beside the western 40% of it. East of B Street, at y -250, a
     passage under a building (way 301, x 100 to 160) joins two drives tagged sidewalk=no (300 and 302, 40 m each), as Harkeith
-    Street's does: a footway runs 6 m north of the three and meets the chain only at its far ends, where footways go on.
-    -> (links, unwalk_beside's report), with BESIDE_SHARE set to share for the run if given."""
+    Street's does: a footway runs 6 m north of the three and meets the chain only at its far ends, where footways go on. At
+    y -120 a drive goes on past a piece of it with a footway beside (311, x 100 to 130, between 310 and 312, 40 m each): the
+    footway runs 6 m north from x 80 to 150, its ends joined to the drive's edges as loose ends are, and the drive ends at
+    x 170. At y -60 a drive has its footway 10 m north beyond a building, and at y -30 one tagged level=1 has a footway
+    tagged level=0 6 m north of it. -> (links, unwalk_beside's report with the two tests' in 'tests'), with BESIDE_SHARE
+    set to share for the run if given."""
     S = made_up()
     def road(oid, pts, c, hw, t):
         g = LineString(pts)
@@ -424,10 +428,16 @@ def drives(share=None):
     road(302, [(160, -250), (200, -250)], 6, 'service', {'sidewalk': 'no'})
     road(303, [(60, -250), (60, -244), (100, -244), (160, -244), (200, -244), (200, -250)], 8, 'footway', {})
     road(304, [(40, -250), (60, -250)], 8, 'footway', {}); road(305, [(200, -250), (220, -250)], 8, 'footway', {})
+    road(310, [(60, -120), (100, -120)], 6, 'service', {}); road(311, [(100, -120), (130, -120)], 6, 'service', {})
+    road(312, [(130, -120), (170, -120)], 6, 'service', {}); road(318, [(40, -120), (60, -120)], 8, 'footway', {})
+    road(316, [(80, -114), (100, -114), (130, -114), (150, -114)], 8, 'footway', {})
+    road(320, [(60, -60), (120, -60)], 6, 'service', {}); road(321, [(60, -50), (120, -50)], 8, 'footway', {})
+    road(330, [(150, -30), (200, -30)], 6, 'service', {'level': '1'}); road(331, [(150, -24), (200, -24)], 8, 'footway', {'level': '0'})
+    S['BLD'] = [box(60, -56, 120, -53)]
     old = paths.BESIDE_SHARE
     if share is not None: paths.BESIDE_SHARE = share
     try:
-        paths.S = S; net = paths.build(); tiles = paths.finish(net); rep = paths.unwalk_beside(tiles, net.beside)
+        paths.S = S; net = paths.build(); tiles = paths.finish(net); rep = dict(net.report['beside'], tests=net.report['beside tests'])
     finally: paths.BESIDE_SHARE = old
     return [L for ls in tiles.values() for L in ls], rep
 
@@ -453,29 +463,147 @@ class FootwayBeside(unittest.TestCase):
         s.assertEqual(sorted(d[1] for d in s.rep['dropped'] if d[0] == 50), [3, 4])
 
     def test_a_footway_that_never_meets_the_far_end_is_no_substitute(s):
+        # one edge goes, the other is all that reaches the footway going on east: without it that would be a dead end
         s.assertTrue(any(L['walk'] for L in s.along(-200)))
-        s.assertIn('a longer walk without it', [k[2] for k in s.rep['kept'] if k[0] == 60])
+        s.assertEqual([k[2] for k in s.rep['kept'] if k[0] == 60], ['a dead end without it'])
 
     def test_a_drive_tagged_for_walkers_keeps_them(s):
         for y in (-240, -220): s.assertTrue(s.along(y)); s.assertTrue(all(L['walk'] for L in s.along(y)), y)
 
-    def test_a_passage_between_two_drives_is_judged_from_where_the_chain_meets_other_ways(s):
-        # its ends meet only the drives' edges, from which the footway is a long way round; from the chain's ends it is 12 m
+    def test_a_passage_between_two_drives_is_walked_on_the_footway_joined_at_its_mouths(s):
+        # its ends would leave the drives' edges dead ends: each is joined to the footway, 4.5 and 7.5 m off
         s.assertEqual(sorted((d[1], d[2]) for d in s.rep['dropped'] if d[0] == 301), [(3, True), (4, True)])
         ls = [L for L in s.L if L['src'][0] == 'r' and L['src'][1] == 301]
         s.assertTrue(ls); s.assertTrue(all(L['ride'] and not L['walk'] for L in ls))
         s.assertTrue(all(L['walk'] for L in s.L if L['src'][0] == 'r' and L['src'][1] in (300, 302)))
+        js = sorted(round(j[4], 1) for j in s.rep['joins'] if j[0] == 301)
+        s.assertEqual(js, [4.5, 4.5, 7.5, 7.5])
+        s.assertTrue(all(L['walk'] and not L['ride'] and L['kind'] == 'path' for L in s.L if L['src'][0] == 'b' and L['src'][1] == 301))
+
+    def test_no_dead_end_is_left_and_no_walk_is_much_longer(s):
+        # end to end, against the network with the rule off: no node with two or more walking links keeps one, and from
+        # every end of a link no longer walked, the walk to every node that was within BESIDE_REACH is at most BESIDE_DETOUR longer
+        import heapq
+        def graph(ls):
+            adj = collections.defaultdict(list)
+            for L in ls:
+                if L['walk']: m = float(ptile.along(L['line'])[-1]); adj[L['ends'][0]].append((L['ends'][1], m)); adj[L['ends'][1]].append((L['ends'][0], m))
+            return adj
+        def reach(adj, u0, cut):
+            dist = {u0: 0.0}; h = [(0.0, u0)]
+            while h:
+                d, u = heapq.heappop(h)
+                if d > dist[u]: continue
+                for v, m in adj[u]:
+                    if d + m <= cut and d + m < dist.get(v, 1e18): dist[v] = d + m; heapq.heappush(h, (d + m, v))
+            return dist
+        B, A = graph(s.off), graph(s.L)
+        pairs = {(min(L['ends']), max(L['ends'])) for L in s.L if L['walk']}
+        closed = [L for L in s.off if L['walk'] and (min(L['ends']), max(L['ends'])) not in pairs]
+        s.assertTrue(closed)
+        s.assertEqual([u for u in B if len(B[u]) >= 2 and len(A.get(u, ())) == 1], [])
+        worst = 0.0
+        for u in {e for L in closed for e in L['ends'] if A.get(e)}:
+            d0, d1 = reach(B, u, paths.BESIDE_REACH), reach(A, u, paths.BESIDE_REACH + 100)
+            worst = max([worst] + [d1.get(x, 1e9) - a for x, a in d0.items() if A.get(x)])
+        s.assertLessEqual(worst, paths.BESIDE_DETOUR + 0.5)
+
+    def test_a_drive_that_goes_on_past_the_piece_dropped_is_joined_to_the_footway_there(s):
+        s.assertEqual(sorted(d[1] for d in s.rep['dropped'] if d[0] == 311), [3, 4])
+        s.assertFalse([d for d in s.rep['dropped'] if d[0] in (310, 312)])
+        s.assertEqual(len([j for j in s.rep['joins'] if j[0] == 311]), 4)
+        s.assertTrue(all(L['walk'] for L in s.L if L['src'][0] == 'r' and L['src'][1] in (310, 312)))
+
+    def test_a_footway_beyond_a_building_is_not_beside(s):
+        s.assertEqual(s.rep['tests']['a building between'], [320])
+        ls = [L for L in s.L if L['src'][0] == 'r' and L['src'][1] == 320]; s.assertTrue(ls); s.assertTrue(all(L['walk'] for L in ls))
+
+    def test_a_footway_at_another_level_is_not_beside(s):
+        s.assertEqual(s.rep['tests']['a level or layer apart'], [330])
+        ls = [L for L in s.L if L['src'][0] == 'r' and L['src'][1] == 330]; s.assertTrue(ls); s.assertTrue(all(L['walk'] for L in ls))
 
     def test_a_footway_beside_too_little_of_it_leaves_its_walkers(s):
         s.assertTrue(s.along(-280)); s.assertTrue(all(L['walk'] for L in s.along(-280)))
 
-    def test_only_the_walking_changes(s):
+    def test_only_the_walking_changes_but_for_the_joins(s):
         on = {(L['id'], tuple(L['ends'])): L for L in s.L}; off = {(L['id'], tuple(L['ends'])): L for L in s.off}
-        s.assertEqual(set(on), set(off))
-        changed = {k for k in on if (on[k]['walk'], on[k]['ride']) != (off[k]['walk'], off[k]['ride'])}
+        met = {L['src'] for L in s.off if (L['id'], tuple(L['ends'])) not in on}   # the lines a join cuts
+        s.assertTrue(met); s.assertTrue(all(src[0] in paths.JOIN_TO for src in met))
+        s.assertTrue(all(on[k]['src'][0] == 'b' or on[k]['src'] in met for k in set(on) - set(off)))
+        both = set(on) & set(off)
+        changed = {k for k in both if (on[k]['walk'], on[k]['ride']) != (off[k]['walk'], off[k]['ride'])}
         s.assertTrue(changed)
         s.assertTrue(all(off[k]['walk'] and not on[k]['walk'] and on[k]['ride'] == off[k]['ride'] for k in changed))
         s.assertTrue(all(L['walk'] or L['ride'] for L in s.L))
+
+
+@unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
+class RuleGraph(unittest.TestCase):
+    """The walking network as `unwalk_beside` judges it (WalkGraph) has the links `finish` will draw, so that a node it leaves
+    with one walking link is a dead end it sees: found in Sydney's bake, where six were not."""
+    @staticmethod
+    def net(*lines):   # lines: (src, points, split points)
+        net = paths.Net()
+        for src, c, splits in lines:
+            i = net.add(c, paths.attrs('footpath', True, src[0] == 'r', 0), ('g',), src)
+            for p in splits: net.split(i, p)
+        return net
+
+    @staticmethod
+    def node(g, p): return int(np.argmin(np.hypot(*(g.XY[:g.nn] - p).T)))
+
+    def test_a_piece_shorter_than_snap_is_no_link(s):
+        # a line cut 7 cm from its end: finish draws nothing of the 7 cm, its two ends being one node
+        net = s.net((('w', 1, 0, 0), [(0, 0), (10, 0)], [(9.93, 0)]), (('w', 2, 0, 0), [(10, 0), (10, 10)], []))
+        g = paths.WalkGraph(net); u = s.node(g, (10, 0))
+        s.assertEqual(g.deg0[u], 2); s.assertEqual(len(g.at(u)), 2)
+        s.assertEqual(sorted(round(g.LEN[k], 2) for k in g.at(u)), [9.93, 10.0])
+
+    def test_a_join_never_meets_a_line_the_node_is_on(s):
+        # two footways meet 3 cm apart, one node: a join from it goes to the third, 5 m off, not 3 cm to the other
+        net = s.net((('w', 1, 0, 0), [(0, 0), (10, 0)], []), (('w', 2, 0, 0), [(10.03, 0), (20, 0)], []),
+                    (('w', 3, 0, 0), [(10, 5), (20, 5)], []))
+        g = paths.WalkGraph(net); u = s.node(g, (10, 0)); s.assertEqual(len(g.at(u)), 2)
+        join, _ = paths.joiner(net, g, [], [], None)
+        j = join(u, g.at(u)[0], paths.LOOSE)
+        s.assertEqual(net.lines[j[0]].src[1], 3); s.assertAlmostEqual(j[3], 5.0, 2)
+
+    def test_a_join_never_goes_where_the_link_left_goes(s):
+        # the node is left with a footway 1 m long to a path that crosses it there: a join to that crossing point would be
+        # the same dead end, so it goes to the path 4 m off
+        net = s.net((('w', 1, 0, 0), [(0, 0), (1, 0)], []), (('w', 2, 0, 0), [(1, -5), (1, 5)], [(1, 0)]),
+                    (('w', 3, 0, 0), [(0, 4), (-10, 4)], []))
+        g = paths.WalkGraph(net); u = s.node(g, (0, 0))
+        join, _ = paths.joiner(net, g, [], [], None)
+        j = join(u, g.at(u)[0], paths.LOOSE)
+        s.assertEqual(net.lines[j[0]].src[1], 3); s.assertAlmostEqual(j[3], 4.0, 2)
+
+    def test_a_join_may_leave_the_building_over_a_passages_mouth_but_never_cross_one(s):
+        # the node stands 1.3 m inside the outline of the building its way runs under, as Harkeith Street's passage's mouth
+        # does: the join out east to the path 8 m off is laid; with a building 3 m deep between, it goes north instead
+        def joined(bld):
+            net = s.net((('w', 1, 0, 0), [(-10, 0), (0, 0)], []), (('w', 2, 0, 0), [(8, -10), (8, 10)], []),
+                        (('w', 3, 0, 0), [(-5, 9), (5, 9)], []))
+            g = paths.WalkGraph(net); u = s.node(g, (0, 0))
+            j = paths.joiner(net, g, [], [], bld)[0](u, g.at(u)[0], paths.LOOSE)
+            return net.lines[j[0]].src[1], round(j[3], 2)
+        s.assertEqual(joined([box(-12, -3, 1.3, 1)]), (2, 8.0))
+        s.assertEqual(joined([box(-12, -3, 1.3, 1), box(3, -3, 6, 3)]), (3, 9.0))
+
+    def test_a_side_kept_after_two_joins_cut_one_footway_leaves_the_footway_whole(s):
+        # a drive's edge from x 0 to 100, crossings at 30 and 60 and another drive at 100: the crossings are joined to the
+        # footway 6 m off, the second join cutting a piece the first made, and the end at 100 finds no path, so the side
+        # keeps its walkers and the footway must be as it was, one piece
+        net = s.net((('r', 1, 3, 0), [(0, 0), (100, 0)], [(30, 0), (60, 0)]), (('x', 2, 0, 0), [(30, 0), (30, -20)], []),
+                    (('x', 3, 0, 0), [(60, 0), (60, -20)], []), (('r', 4, 3, 0), [(100, 0), (150, 0)], []),
+                    (('w', 5, 0, 0), [(0, 6), (80, 6)], []))
+        g = paths.WalkGraph(net)
+        CW = [dict(oid=1, w=5.0, c=6, deck=False, tn=False)]
+        rep = paths.unwalk_beside(net, g, {1: False}, CW, [np.array([(0.0, 0.0), (100.0, 0.0)])])
+        s.assertEqual([k[:3] for k in rep['kept']], [(1, 3, 'a dead end without it')])
+        live = [k for k in range(len(g.A)) if g.LINE[k] == 4 and k not in g.gone]
+        s.assertEqual(live, g.of_line[4]); s.assertEqual(len(live), 1); s.assertAlmostEqual(sum(g.LEN[k] for k in live), 80.0)
+        s.assertTrue(all(L.a['walk'] for L in net.lines)); s.assertFalse([L for L in net.lines if L.src[0] == 'b'])
 
 
 @unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
