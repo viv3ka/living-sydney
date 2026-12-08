@@ -1181,6 +1181,38 @@ deploy").
 - **Q's fifth round (e72416b), L's third (ced776d) and M's (c82caf4)** are each with an independent reviewer;
   none is merged.
 
+**The sixth review of Q** (8 December 2026, about 11:15 am; the same reviewer, on round 5, `8236dfc..e72416b`).
+Verdict: round 5 does not replace round 4 on the live site. Its scripts are in the scratchpad's `review-q4/r5/`;
+`night-real.mts`, `purge.mts` and `cost.mts` were run again here and gave its figures.
+
+1. **A fault in both rounds, live now, found from the day's log.** After the night's emptying the City's
+   pedestrian table comes back holding only the minutes since about 1:10 am, not sixteen hours. The adapter takes
+   a counter with nothing in the table as silent from fourteen hours before the newest minute, so a counter that
+   has only counted nobody since 1:10 am is called missing over a span that usually sees thousands. Played back
+   on the real table's shape: eleven sound counters read "Missing: no count since at least 2 pm …" at 3:39 am,
+   nine at 6:39, six at 7:39, none at 8:39 (2,880 counter-minutes). On the live site at 10:37 am two counters
+   read "Missing: no count since at least 8 pm on 7 December", a since the table cannot show. **Q mends this
+   first and alone**, on round 4 with the pieces of round 5 the reviewer found sound (the failed polls' marks
+   kept in memory only, the words, the log tools) and without the two below; it is deployed that evening on the
+   reviewer's pass, before the table next empties.
+2. **The lines-alive check (b298ebf) has no bound.** One line gone from that answer for good puts the whole feed
+   on "Missing since …" for forty days while the other lines answer every hour. Decided: a line left out for
+   longer than ten minutes is that line's absence; the answer is taken and the others keep their counts.
+3. **The ten-minute bound (6e6829d) shows short figures as counts**: Melbourne Central 563 for an hour it
+   counted 1,877, twenty minutes over 97 counters; at 8% the feed impaired for 145 minutes. Round 4's cost there
+   is a gap and a list up to forty minutes old, and under the site's rule a gap breaks nothing where a wrong
+   count does. Decided: the bound returns in the reviewer's both-ways form (after ten minutes the lesser look is
+   taken so that the polls stop failing, and is shown as counts only if it qualifies against the usual; else
+   every counter shows its usual for that hour and no standing moves), and not before the day's log is whole,
+   since a table that drains slowly would still show 44 minutes of wrong counts in simulation and how the real
+   one drains is not yet known.
+4. A caveat that calls a lesser hour "the City revising it" states a guess; two Sources lines speak the code's
+   words ("the lines alive", "the days asked over"). Back to Q.
+
+The log so far (9:14 to 10:59 am): every request answered; new minutes in batches fifteen minutes apart, 25 to
+31 minutes old when first seen; each hour whole when first shown, 49 minutes after it ended; no sum, count or
+newest minute ever fell. Under production's limits round 5 costs what round 4 does.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
