@@ -1401,6 +1401,36 @@ riding only where a junction count ties it; Melbourne's riding not. Safe to merg
   week's shape are M's next round, after walking.
 - **Walking goes first**: to the reviewer, to R for the sheets, to Viveka, and to the live site, before riding.
 
+**Early afternoon** (8 December 2026, about 2 pm).
+
+- **L's fifth round (ae3400b), checked here with the reviewer's scripts.** With 45 s from the first look the
+  recordings of 7 December give Sydney 2,333 of 2,564 arrivals at 8 am with 2 stations at 1.5 times the
+  timetable or more, and 2,326 of 2,586 at 5 pm with 6; Melbourne 3,523 of 3,833 with 8; none at a station off
+  the train's line. The history call now gives each block a reading that covers it. The fuller sentence reads
+  an optional `shared/movement/<id>/feed-fullness.json` (line, kind of day, hour, vehicles seen, vehicles at
+  standing room, days) and says nothing without it; its words would be "…6 of 13 buses reported standing room
+  only; usually 6% do at this hour on a weekday." It merges after the evening's deploy. The sheet as of this
+  round went to Viveka in place of the first, with six questions.
+- **M's walking (0fb711a).** The streets alone: Sydney 84 of 112 left-out sites within a factor of two at a
+  median of 1.12 (flat guess 44, distance 53); Melbourne 69 of 135 at 0.76 (51, 72). The walk for its own
+  sake, built and tested apart, is not sound: 1 of 6 in Sydney at a median of 0.13, 6 of 16 in Melbourne at
+  0.41. Held to the survey, it comes to about 30 people a weekday on a metre of Sydney's paths where the
+  counted ones carry thousands: the survey holds how much people walk for its own sake, not where. Visitors
+  were one trip a place, 1,425 a weekday in all of Sydney. **Decided:** the model's figures stay on those
+  paths, each naming a source of its own that carries the record of the test apart (a source in
+  `movement.json` may carry a `fit`: the contract's one addition), and the panel gives no word of busy or
+  quiet there; visitors get a mass from open counts of visitors (Wikidata's visitors a year, the grounds S
+  holds; a stated default by kind) and stand at their laid level; the walks from work at midday are held to
+  the surveys' rate and length, not one a job times a fitted level, which had put 19,007 a weekday on the
+  Austin Hospital's footpath. Then the reviewer, then R's sheets. Where people walk for its own sake is later
+  work that wants counts the cities do not have.
+- **R (c83bf68).** A walking link that leaves a marked node has places 1.6 m apart whatever its week: a
+  train's 300 drawn in 90 s goes from 13% to 82% at Sydney's median station and 2% to 63% at Melbourne's; the
+  MCG's crowd in its span from 9.4% to 62%. A ground's crowd reads `span`. Found and mended: every pulse walked
+  every stream of every loaded tile, 15 s a pass in Sydney and 54 s in Melbourne with 400 pulses, now 23 and
+  47 ms. The room costs 8 to 14% more slots and 12 to 18% of how far figures reach up close. **Decided:**
+  stops take one lane at 3.2 m, stations and wharves stay whole, which keeps most of the reach.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
