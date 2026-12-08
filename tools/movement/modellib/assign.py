@@ -235,14 +235,15 @@ class Graph:
 _W = {}   # what the workers read, set before the pool forks
 
 
-def run(graph, O_xy, O_att, O, D_xy, D_att, D, cols, block=1500.0, batch=16, procs=8, seed=1, label='', pairs=None):
+def run(graph, O_xy, O_att, O, D_xy, D_att, D, cols, block=1500.0, batch=16, procs=8, seed=1, label='', pairs=None, arrivals=False):
     """Loads for every column. O (n_origins, ko) origin masses; D (n_dest, kd) destination weights; *_att the (nodes,
     costs) of attach(). cols: list of dicts {o: column of O, d: column of D, beta: per km, reach: metres, pair: optional
     index into pairs}. A column with a pair spreads each origin's trips not by decay but by the journeys between units:
     pairs[i] = (P, ou, du), P a sparse matrix of flows from unit to unit, ou and du each origin's and destination's unit;
     an origin in unit u sends to a destination d in proportion to P[u, unit of d] times d's weight over the weight of its
     unit's destinations (so each pair of units carries what P gives it, as the pair's share of its origin unit's trips).
-    Returns (loads (nlinks, 2, ncols) float32: along each link's direction and against it; stats per column)."""
+    Returns (loads (nlinks, 2, ncols) float32: along each link's direction and against it; stats per column, with, if
+    `arrivals`, the trips ending at each destination, (ncols, n_dest))."""
     t0 = time.time()
     oc = np.array([c['o'] for c in cols]); dc = np.array([c['d'] for c in cols])
     beta = np.array([c['beta'] for c in cols], float) / 1000.0; reach = np.array([c['reach'] for c in cols], float)
@@ -267,12 +268,13 @@ def run(graph, O_xy, O_att, O, D_xy, D_att, D, cols, block=1500.0, batch=16, pro
         part = np.where(du >= 0, D[:, dcol] / np.where(wu[np.maximum(du, 0)] > 0, wu[np.maximum(du, 0)], 1), 0)
         pz.append((P.tocsr(), ou, du, part.astype(np.float32)))
     _W.update(G=graph, O_xy=O_xy, O_att=O_att, O=O.astype(np.float32), D_xy=D_xy, D_att=D_att, D=D.astype(np.float32), oc=oc, dc=dc,
-              beta=beta, reach=reach, lim=lim, margin=margin, batch=batch, seed=seed, pc=pc, pairs=pz)
+              beta=beta, reach=reach, lim=lim, margin=margin, batch=batch, seed=seed, pc=pc, pairs=pz, arrive=arrivals)
     # edges by their source, for cutting a block's part out
     if 'esort' not in graph.__dict__:
         graph.esort = np.argsort(graph.src, kind='stable')
     loads = np.zeros((graph.nlinks, 2, len(cols)), np.float32)
     stats = dict(trips=np.zeros(len(cols)), lost=np.zeros(len(cols)), dsum=np.zeros(len(cols)), hist=np.zeros((len(cols), len(BINS) - 1)))
+    if arrivals: stats['arrive'] = np.zeros((len(cols), len(D_xy)))
     _lib()
     if procs > 1 and len(jobs) > 1:
         from multiprocessing import get_context
@@ -292,7 +294,9 @@ def run(graph, O_xy, O_att, O, D_xy, D_att, D, cols, block=1500.0, batch=16, pro
 def _merge(loads, stats, res):
     link, d, val, st = res
     if len(link): loads[link, d] += val        # each (link, direction) once in a block's result
-    for k in stats: stats[k] += st[k]
+    for k in stats:
+        if k == 'arrive': dj, a = st[k]; stats[k][:, dj] += a       # each destination once in a block's result
+        else: stats[k] += st[k]
 
 
 def _block(job):
@@ -327,6 +331,7 @@ def _block(job):
     C = len(W['oc']); beta, reach = W['beta'], W['reach']
     Lb = np.zeros((len(src), C), np.float64)          # per CSR entry
     st = dict(trips=np.zeros(C), lost=np.zeros(C), dsum=np.zeros(C), hist=np.zeros((C, len(BINS) - 1)))
+    arr = np.zeros((C, len(dj))) if W.get('arrive') else None
     B = W['batch']
     for s0 in range(0, len(oidx), B):
         bo = np.arange(s0, min(len(oidx), s0 + B)); b = len(bo)
@@ -366,6 +371,7 @@ def _block(job):
             T = np.where(has[:, None], w / np.where(has, tot, 1)[:, None], 0) * Om[:, c][:, None]
             st['lost'][c] += float(Om[~has, c].sum()); st['trips'][c] += float(T.sum()); st['dsum'][c] += float((T * np.where(fin, dk, 0)).sum())
             st['hist'][c] += np.bincount(h.ravel(), weights=T.ravel(), minlength=len(BINS) - 1)
+            if arr is not None: arr[c] += T.sum(0)
             k = T > 0
             np.add.at(S[:, c], rows[k], T[k].astype(np.float32))
         order = np.argsort(-dist[bi_, vi_], kind='stable')
@@ -378,4 +384,5 @@ def _block(job):
         scatter(edge, S, Lb)
     nz = np.nonzero(real & (Lb.any(1)))[0]
     ge = eid[nz]
+    if arr is not None: st['arrive'] = (dj, arr)
     return G.link[ge], G.dir[ge].astype(np.int64), Lb[nz].astype(np.float32), st

@@ -311,27 +311,3 @@ def tide_byte(H):
     a = H[:, 0, AM[0]:AM[1], 0].sum(1); t = H[:, 0, AM[0]:AM[1], :].sum((1, 2))
     share = np.where(t > 0, a / np.maximum(t, 1e-9), 0.5)
     return np.clip(np.round(share * 255), 0, 255).astype(np.uint8), share
-
-
-RECREATION_LAYERS = (('parks_m2', 1.0), ('beaches_m2', 1.0), ('shore_m', 20.0), ('tracks_m', 20.0))     # walk.recreation's ends (components.py)
-
-
-GROUND_M2 = 5000.0                              # m2 of walk.recreation's ground in a 100 m cell: half the cell
-PARK_KINDS = ('path', 'shared', 'track', 'steps')   # the kinds a park's or a shore's ways take (a footpath runs beside a street)
-
-
-def left_as_baked(kind, basis, ground):
-    """The walking links whose week is left as the bake wrote it (representative: "not yet modelled", its default for the
-    kind): estimated links of a park's or a shore's kinds in a cell where walk.recreation's ground covers GROUND_M2 or more.
-    The review of c82caf4 (decision 6): walk.recreation lays each walk from home to the nearest ground, so it ends at the
-    park's edge; a walk taken for its own sake round the park or along the shore is not laid, and in Melbourne the model
-    came to a quarter of the count at such sites. Until it is, such paths carry no word for how busy they are."""
-    return (basis == 1) & np.isin(kind, [N.K[k] for k in PARK_KINDS]) & (ground >= GROUND_M2)
-
-
-def recreation_ground(E, xy):
-    """The ground walk.recreation ends on in each point's 100 m cell, by its own weights (a metre of shore or track as 20 m2
-    of park): m2."""
-    g = sum(w * np.asarray(E.a(k), float) for k, w in RECREATION_LAYERS)
-    r = np.clip(((np.asarray(xy)[:, 1] - E.n0) // E.cell).astype(int), 0, E.h - 1); c = np.clip(((np.asarray(xy)[:, 0] - E.x0) // E.cell).astype(int), 0, E.w - 1)
-    return g[r, c]

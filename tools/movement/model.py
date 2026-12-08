@@ -61,7 +61,8 @@ def calibrate(inp, c, P, root, T=None):
         target, basis = (T or Lg.targets(inp, P, root))[c.cls]
         b, tries = Ld.calibrate_stops(inp, c, target, 'mean')
         return {c.key: b, c.key + '.how': {'target': target, 'what': 'mean', 'tries': tries, 'basis': basis}}
-    if c.kind == 'cells' and c.origin == 'survey':      # the trips the surveys measure: their mean length is the survey's
+    if c.kind == 'cells' and c.origin == 'survey' and not c.stroll:      # the trips the surveys measure: their mean length is the survey's
+        # (walking for its own sake goes to the nearest paths and takes the rest of the length on from them: loads.stroll)
         target, basis = Cm.trip_length(inp.city, c, root)
         if target is None: return {}
         b, tries = Ld.calibrate_cells(inp, c, target)
@@ -91,10 +92,10 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
     N.log(f'{city}: {len(inp.net.id):,} links, network {inp.net.version} (city {inp.net.bake})' + (f', box {box}' if box else ''))
     comps = [c for c in Cm.components(city) if c.mode in modes]
     calib = calibrations(inp, comps)
+    loads, infos = run_loads(inp, comps, calib)
     if parameters and not box_only:
         from modellib import params as Pm
-        N.log(f'{city}: wrote into parameters.json the decays {Pm.record(city, calib)}')
-    loads, infos = run_loads(inp, comps, calib)
+        N.log(f'{city}: wrote into parameters.json the decays {Pm.record(city, calib, strolls={c.key: infos[c.key].get("legs") or {} for c in comps if c.stroll})}')
     if stage == 'loads': return
     sites, _ = Cn.load(city)
     sites = Cn.match(inp.net, sites, E.grid, graphs={m: inp.graph(m) for m in modes}, streets=Wy.load(city, sites, E.grid, inp.root))
@@ -104,7 +105,7 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
     marked = bool(inp.net.pushed.any())          # where riders walk their bicycles: the bake's marks, else the model's rule
     gaps = {'by': 'bake' if marked else 'model', 'links': int(A.gaps(inp.net).sum())}
     N.log(f'{city}: riders walk their bicycles on {gaps["links"]:,} links, ' + ('those the bake marks' if marked else 'found by the model\'s rule (the bake marks none)'))
-    rep = {'city': city, 'version': inp.net.version, 'bake': inp.net.bake, 'box': box, 'pushGaps': gaps, 'components': [c.describe() | {'load': {k: infos[c.key].get(k) for k in ('origins', 'trips', 'lost', 'meanKm', 'medianM', 'pairs')}} for c in comps],
+    rep = {'city': city, 'version': inp.net.version, 'bake': inp.net.bake, 'box': box, 'pushGaps': gaps, 'components': [c.describe() | {'load': {k: infos[c.key].get(k) for k in ('origins', 'trips', 'lost', 'meanKm', 'medianM', 'pairs', 'legs')}} for c in comps],
            'calibration': calib, 'modes': {}}
     fits = {}
     for mode in modes:
@@ -114,9 +115,12 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
         rows, unseen, pu, every = test_table(T, lo, form, fitset, why, thin, S, LG, um)
         carried = carried_over(city, mode, T, comps)
         fits[mode] = (T, S, LG, form, fitset, why, thin, unseen, pu, lo, um)
+        if T.apart.any():
+            ya, pa = T.weekday(*T.lo_apart); unseen = np.where(T.apart, ya, unseen); pu = np.where(T.apart, pa, pu)
         rep['modes'][mode] = {'form': chosen, 'formWords': F.FORM_WORDS[chosen], 'forms': forms, 'test': rows, 'testAll': every, 'carried': carried,
+                              'apart': forms.get('apart'),
                               'scales': {c.key: dict(zip(BAND_KEYS, np.round(S[:, i], 5).tolist())) for i, c in enumerate(T.fitted)},
-                              'sites': {'matched': len(T.sites), 'fit': int(fitset.sum()), 'heldOut': int(sum(w is not None for w in why)), 'thin': int(thin.sum()),
+                              'sites': {'matched': len(T.sites), 'fit': int(fitset.sum()), 'apart': int(T.apart.sum()), 'heldOut': int(sum(w is not None for w in why)), 'thin': int(thin.sum()),
                                         'keptOut': kept_out_list(T.sites)}, 'bandsBy': 'model',
                               'unmatched': Cn.unmatched([s for s in sites if s.mode == mode])}
         for u in rep['modes'][mode]['unmatched']: print(f"{mode}: matched to no link: {u['name'][:60]} ({u['src']}; nearest {u['metres']} m)")
@@ -131,15 +135,16 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
         for j, c in enumerate(T.fitted):
             E1 = Z.copy(); E1[:, j] = 1.0; one[c.key] = T.weekday(T.predict(E1), T.predict(E1, full=True))[1] - held
         heldby = {key: T.weekday(*hk)[1] for key, hk in T.Hk.items()}
-        ground = W.recreation_ground(E, T.xy)
+        onp = inp.leisure()[0] if mode == 'walk' else np.zeros(len(inp.net.id), bool)
+        on_paths = np.array([np.mean([onp[i] for i, _ in s.links]) if s.links else 0.0 for s in T.sites])
         for k in np.argsort(-np.abs(np.log(np.clip(np.where(np.isfinite(ratio), ratio, 1.0), 1e-3, None))), kind='stable'):
             if not np.isfinite(ratio[k]): continue
             s = T.sites[k]
-            sites_out.append({'name': s.name, 'src': s.src, 'on': s.on, 'set': 'left out' if fitset[k] else why[k], 'count': round(float(unseen[k])),
+            sites_out.append({'name': s.name, 'src': s.src, 'on': s.on, 'set': 'left out' if fitset[k] else ('apart' if T.apart[k] else why[k]), 'count': round(float(unseen[k])),
                               'model': round(float(pu[k])), 'ratio': round(float(ratio[k]), 3), 'east': round(float(T.xy[k, 0])), 'north': round(float(T.xy[k, 1])),
                               'links': [str(kn[inp.net.kind[i]]) for i, w in s.links][:6], 'dist': round(float(getattr(s, 'dist', -1)), 1),
                               'held': round(float(held[k])), 'heldBy': {c: round(float(v[k])) for c, v in heldby.items()},
-                              'atScaleOne': {c: round(float(v[k])) for c, v in one.items()}, 'ground': round(float(ground[k]))})
+                              'atScaleOne': {c: round(float(v[k])) for c, v in one.items()}, 'onPaths': round(float(on_paths[k]), 2)})
         rep['modes'][mode]['unseen'] = sites_out
         R.svg_map(os.path.join(wd, f'worst-{mode}-{tag}.svg'), inp.net, T.sites, T.xy, ratio,
                   f'{city}, {mode}: the model over the count at each site it was not shown (left out with its neighbours, or held out)')
@@ -169,10 +174,10 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
     for mode in modes:
         T = fits[mode][0]; idx_all, out = weeks[mode]; before = befores.pop(mode)
         people = 2 ** (out[:, 0] / 14) - 1
-        # the summary as written: a path left as baked keeps the bake's week, class 0, and its people are added once written
+        # the summary as written
         wk, kept = rep['modes'][mode]['week'], ~baked[mode]
         wk['clustered'] = wk['classes']; wk['classes'] = int(len(np.unique(np.r_[out[kept, 1], [0] * bool((~kept).any())])))
-        wk['peopleWeekday'] = float(people[kept].sum()); wk['leftAsBaked']['peopleWeekdayModel'] = float(people[~kept].sum())
+        wk['peopleWeekday'] = float(people[kept].sum())
         for c_ in rep['modes'][mode]['week']['countOnly']: print(f"{mode}: the model laid nothing at {c_['name'][:60]}; its links carry its count, {c_['count']}")
         rep['modes'][mode]['km'] = R.person_km(inp, inp.net, idx_all, people, mode, before)
         alone = before[fits[mode][3]]; del before          # the kept form's people a weekday before any count corrects them
@@ -214,9 +219,6 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
                 if (~keep).any(): t[sec] = (net.idx[idx_all[rows[~keep]]], out[rows[~keep]])
         proof = Wr.write(inp.net_path, tiles, movement, procs=procs)
         rep['written'] = proof
-        for mode, sec in (('walk', 'w'), ('ride', 'r')):       # the week as written: the bake's on the paths left as baked
-            if mode in weeks and sec in proof.get('kept', {}):
-                wk = rep['modes'][mode]['week']; wk['leftAsBaked']['peopleWeekdayBake'] = proof['kept'][sec]; wk['peopleWeekday'] += proof['kept'][sec]
         print('written:', json.dumps(proof)[:600])
         _save(wd, tag, rep)
         Wr.require(proof)
@@ -274,6 +276,11 @@ def carried_over(city, mode, T, comps):
     return {'from': fs[-1], 'form': mf.get('form'), **F.scores(y, p), 'bands': F.by_volume(y, p, T.day(Pf))}
 
 
+SOUND_IF = ('the written form, at the counts named for a park, a foreshore or a promenade, each predicted by the fit on the streets\' '
+            'counts without it and its neighbours, beats the flat guess and the line on distance (more within two and a smaller root '
+            'mean square of the misses in logs), and its median ratio lies between a half and two; set before the test')
+
+
 def fit_mode(city, mode, comps, loads, infos, inp, sites, E, verbose=True):
     """The counts against the model (fit.py): each form, simplest first, fitted on the sites in the fit and tested at each
     left out with its neighbours and at the sites held out before fitting, with the yardsticks beside them and each form's
@@ -283,18 +290,22 @@ def fit_mode(city, mode, comps, loads, infos, inp, sites, E, verbose=True):
     T = F.Table([s for s in sites if s.mode == mode], cm, loads, infos, E.grid, inp.profiles())
     why = np.array([F.held_out(s, city, xy) for s, xy in zip(T.sites, T.xy)], object)
     thin = np.array([F.thin(s) for s in T.sites], bool)
-    fitset = np.array([w is None for w in why], bool) & ~thin
+    # the counts named for a park, a foreshore or a promenade are the walk for its own sake's test, apart from the streets'
+    apart = np.array([w is None for w in why], bool) & ~thin & np.array([F.named_apart(s) for s in T.sites], bool)
+    fitset = np.array([w is None for w in why], bool) & ~thin & ~apart
     ho = np.array([w is not None and w != F.SHED for w in why]) & ~thin
     wd = [bi for bi, b in enumerate(BAND_KEYS) if b in BANDS]
     if inp.box is None:          # the survey's kilometres, beside each form (a box has no survey of its own)
         from modellib import report as R
         T.K, T.Kh = Ld.band_km(inp, cm, loads, infos); T.Ksurvey = R.survey_km_bands(inp, mode)
-    forms, fitted = {}, {}
+    forms, fitted, aparts, table = {}, {}, {}, {}
     for f in F.FORMS:
         S = F.fit_form(T, np.nonzero(fitset)[0], f); lo = F.left_out(T, fitset, f)
         y1, p1 = T.weekday(*lo); y2, p2 = T.weekday(T.predict(S), T.predict(S, full=True))
+        aparts[f] = F.left_out(T, fitset, f, at=apart); ya, pa = T.weekday(*aparts[f])
         fr = F.free(T)
         forms[f] = {'words': F.FORM_WORDS[f], 'leftOut': F.scores(np.where(fitset, y1, np.nan), p1), 'heldOut': F.scores(np.where(ho, y2, np.nan), p2),
+                    'apart': F.scores(np.where(apart, ya, np.nan), pa),
                     'scales': {c.key: round(float(S[0, j]), 4) for j, c in enumerate(T.fitted) if fr[j]}}
         if getattr(T, 'K', None) is not None:
             forms[f]['kmRatio'] = round(float(sum(S[bi] @ T.K[bi] + T.Kh[bi] for bi in wd) / max(T.Ksurvey[wd].sum(), 1.0)), 3)
@@ -302,17 +313,23 @@ def fit_mode(city, mode, comps, loads, infos, inp, sites, E, verbose=True):
     chosen = F.choose({f: forms[f]['leftOut'] for f in F.FORMS})
     # the yardsticks, left out the same way: the counts' own levels, and the whole model as laid times one level fitted in
     # logs (which moves the held components off the survey, so is never written)
-    y, p_laid = T.weekday(*fitted['laid'][1]); g = F.guesses(T, y, fitset)
+    L1 = F.scales(T, 'laid'); y, p_laid = T.weekday(T.predict(L1), T.predict(L1, full=True)); g = F.guesses(T, y, fitset, apart)
     lr = np.log(np.where(np.isfinite(y) & (y > 0) & (p_laid > 0), y / np.maximum(p_laid, 1e-9), np.nan)); whole = np.full(len(y), np.nan)
     for k in range(len(y)):
-        t = (F.training(T.xy, fitset, k) if fitset[k] else fitset) & np.isfinite(lr)
+        t = (F.training(T.xy, fitset, k) if (fitset[k] or apart[k]) else fitset) & np.isfinite(lr)
         if t.any(): whole[k] = p_laid[k] * np.exp(np.mean(lr[t]))
     g['wholeLevel'] = whole
-    yards = {n: {'leftOut': F.scores(np.where(fitset, y, np.nan), p), 'heldOut': F.scores(np.where(ho, y, np.nan), p)} for n, p in g.items()}
+    yards = {n: {'leftOut': F.scores(np.where(fitset, y, np.nan), p), 'heldOut': F.scores(np.where(ho, y, np.nan), p),
+                 'apart': F.scores(np.where(apart, y, np.nan), p)} for n, p in g.items()}
     S, lo = fitted[chosen][0], fitted[chosen][1]
-    table = {'forms': forms, 'yardsticks': yards, 'chosen': chosen,
+    T.apart, T.lo_apart = apart, aparts[chosen]
+    ap = forms[chosen]['apart']; fl, di = yards['flat']['apart'], yards['distance']['apart']
+    sound = bool(ap.get('sites', 0) and F.beats(ap, fl) and F.beats(ap, di) and 0.5 <= ap.get('medianRatio', 0) <= 2.0)
+    table['apart'] = {'rule': F.APART, 'sites': int(apart.sum()), 'written': ap, 'flat': fl, 'distance': di, 'sound': sound,
+                      'soundIf': SOUND_IF, 'names': [T.sites[k].name for k in np.nonzero(apart)[0]]} if apart.any() else None
+    table.update({'forms': forms, 'yardsticks': yards, 'chosen': chosen,
              'how': 'a form is written if, at the sites left out with their neighbours, it beats every simpler form: more within two and '
-                    'a smaller root mean square of the misses in logs; the model as laid if none does'}
+                    'a smaller root mean square of the misses in logs; the model as laid if none does'})
     if verbose:
         print(f'{mode}: {len(T.sites)} sites matched, {fitset.sum()} in the fit, {sum(w is not None for w in why)} held out, {thin.sum()} kept out')
         for f in F.FORMS:
@@ -322,6 +339,11 @@ def fit_mode(city, mode, comps, loads, infos, inp, sites, E, verbose=True):
         for n, v in yards.items():
             a = v['leftOut']; print(f"  {n:14s} left out {a.get('withinTwo')} ({a.get('withinThree')}) of {a.get('sites')}, rms log {a.get('rmsLog')}, median {a.get('medianRatio')}")
         print(f'  chosen: {chosen}')
+        if table['apart']:
+            a = table['apart']
+            print(f"  apart ({a['sites']} counts named for a park, a foreshore or a promenade): written {ap.get('withinTwo')} ({ap.get('withinThree')}) of {ap.get('sites')}, "
+                  f"rms log {ap.get('rmsLog')}, median {ap.get('medianRatio')} | flat {fl.get('withinTwo')}, rms {fl.get('rmsLog')} | distance {di.get('withinTwo')}, "
+                  f"rms {di.get('rmsLog')} | sound: {sound}")
     return T, S, {'sum': lo}, fitset, why, thin, chosen, table
 
 
@@ -582,15 +604,18 @@ def make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources
             c['children'] = np.round(np.clip(school[k] / np.maximum(wd[k], 1e-9), 0, 1), 4).tolist()
         classes.append((c, kinds[k]))
     waiting, check = observe(T, mode, seen, Hc, lab, out, [c for c, _ in classes], cls_offset)
-    baked = W.left_as_baked(net.kind[idx_all], out[:, 3] & 3, W.recreation_ground(inp.ends, net.mid[idx_all])) if mode == 'walk' else np.zeros(n, bool)
+    baked = np.zeros(n, bool)          # no path keeps the bake's week (the orchestrator's decision of 8 December 2026)
+    people = 2 ** (out[:, 0] / 14) - 1
     summary = {'links': int(n), 'classes': K, 'observed': int((out[:, 3] & 3 == 3).sum()), 'tied': int((out[:, 3] & 3 == 2).sum()),
-               'leftAsBaked': {'links': int(baked.sum()), 'km': round(float(net.length[idx_all[baked]].sum()) / 1000, 1),
-                               'what': 'paths in parks and on the shore, estimated, left with the bake\'s week, class 0 (week.left_as_baked); '
-                                       'peopleWeekdayModel: what the model laid on them, not written; peopleWeekdayBake: the bake\'s week on them, '
-                                       'in peopleWeekday once written'},
-               'peopleWeekday': float((2 ** (out[:, 0] / 14) - 1).sum()),
+               'peopleWeekday': float(people.sum()),
                'countOnly': [{'name': T.sites[k].name, 'src': T.sites[k].src, 'count': round(float(y[k]), 1)} for k in zero],
                'withheld': held_back, 'observedCheck': check, '_vPage': v_page, '_baked': baked}
+    if mode == 'walk':
+        P, parts = inp.leisure()[:2]; on = P[idx_all]
+        summary['paths'] = {'links': int(on.sum()), 'km': round(float(net.length[idx_all[on]].sum()) / 1000, 1), 'peopleWeekday': float(people[on].sum()),
+                            'byRule': {k: {'links': int(m[idx_all].sum()), 'km': round(float(net.length[idx_all[m[idx_all]]].sum()) / 1000, 1)} for k, m in parts.items()},
+                            'basis': {b: int(((out[on, 3] & 3) == i).sum()) for i, b in enumerate(('representative', 'estimated', 'tied', 'observed'))},
+                            'what': 'the paths walked for their own sake (leisure.py), written like any other link'}
     return out, idx_all, classes, summary, vol, lab, before, waiting
 
 

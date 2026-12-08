@@ -34,6 +34,10 @@ RIDE_PURPOSES = {
 }
 
 
+VISITOR_PATH_WEIGHT = 0.001     # a metre of the paths walked for their own sake, as a share of one place visitors go (an assumption)
+NEAREST_PATHS = 100.0           # per km: a walk for its own sake goes to the nearest of those paths (one 10 m further weighs e times less)
+
+
 def _param(P, path):
     v = P
     for k in path.split('.'): v = v[k]
@@ -55,15 +59,17 @@ def vista(root=N.ROOT):
 
 class Comp:
     """One component. kind: 'cells' (origins on the 100 m grid, aggregated to `res` metres), 'stops' (S's stops of `cls`),
-    'pairs' (G's journeys to work by pair of units). dest: [(array name, weight)] summed into one destination weight.
+    'pairs' (G's journeys to work by pair of units). dest: [(array name, weight)] summed into one destination weight; the
+    name 'paths' is the paths walked for their own sake (leisure.py), weighed by their metres. stroll: each trip carries on
+    from where it reaches those paths to other points of them, for the rest of the survey's length (loads.stroll).
     rhythm: {day: 24 shares}; level: {saturday, sunday} against a weekday (fixed components). tidal: 'outback' (out before
     noon, back after: work, school), 'stops' (alighting away from the stop, boarding toward it) or None (both ways alike).
     weather: the row of multipliers it takes. daylight: how far its rhythm follows the sun. school: its walkers are
     children (the school component)."""
 
     def __init__(self, key, mode, kind, fixed, dest, beta, reach, rhythm, level=None, tidal=None, weather='utility', daylight=0.0,
-                 school=False, res=100, origin=None, cls=None, pair=None, why=''):
-        self.key, self.mode, self.kind, self.fixed, self.dest = key, mode, kind, fixed, dest
+                 school=False, res=100, origin=None, cls=None, pair=None, why='', stroll=False):
+        self.key, self.mode, self.kind, self.fixed, self.dest, self.stroll = key, mode, kind, fixed, dest, stroll
         self.beta, self.reach, self.rhythm, self.level, self.tidal = beta, reach, rhythm, level or {'saturday': 1.0, 'sunday': 1.0}, tidal
         self.weather, self.daylight, self.school, self.res, self.origin, self.cls, self.pair, self.why = weather, daylight, school, res, origin, cls, pair, why
 
@@ -82,7 +88,7 @@ class Comp:
 
     def describe(self):
         return {k: getattr(self, k) for k in ('key', 'mode', 'kind', 'fixed', 'beta', 'reach', 'tidal', 'weather', 'daylight', 'school', 'res', 'cls', 'why')} | {
-            'dest': self.dest, 'level': self.level}
+            'dest': self.dest, 'level': self.level} | ({'stroll': True} if self.stroll else {})
 
 
 def _norm(v):
@@ -143,9 +149,13 @@ def components(city, root=N.ROOT):
             out.append(Comp(key, 'walk', 'cells', True, dest, beta, 2500, rh, {'saturday': lvl, 'sunday': lvl}, weather='utility', res=100, origin='survey',
                             why="residents to shops and food; VISTA purposes shopping, personal business, social, delivery, other; decay fitted by G to VISTA's walks to shops"))
         else:
-            dest = [('parks_m2', 1.0), ('beaches_m2', 1.0), ('shore_m', 20.0), ('tracks_m', 20.0)]; beta = _param(P, 'reach.walkDecay.recreation.value')
+            # walking for its own sake (the orchestrator's decision of 8 December 2026): from home to the paths of a park, a
+            # foreshore, a promenade or a beach, chosen by the path (leisure.py), then along them; the survey's trips and length
+            dest = [('paths', 1.0)]; beta = NEAREST_PATHS
             out.append(Comp(key, 'walk', 'cells', True, dest, beta, 4000, rh, {'saturday': lvl, 'sunday': lvl}, weather='recreation', daylight=1.0, res=200, origin='survey',
-                            why='residents to parks, beaches, shore and tracks (a metre of shore or track counted as 20 m2 of park, an assumption); VISTA purpose recreation; decay Iacono et al. 2008'))
+                            stroll=True,
+                            why="residents to the nearest paths of parks, foreshores, promenades and beaches (leisure.py: OpenStreetMap's tags and "
+                                "names), then on to other points of them by the shortest way for the rest of the survey's mean length; VISTA purpose recreation"))
     sr = survey_rhythm(V, 'walk', ('work',))
     out.append(Comp('walk.work', 'walk', 'pairs', True, [('walk_work', 1.0)], V['decays']['check_work']['beta'], 4000,
                     {'weekday': sr['weekday'], 'saturday': commuter['saturday'], 'sunday': commuter['sunday']},
@@ -161,9 +171,10 @@ def components(city, root=N.ROOT):
                     why='workers to food and shops within 800 m (Sevtsuk, Basu and Chancey 2021: jobs to food, beta 2/km)'))
     out.append(Comp('walk.amenity', 'walk', 'cells', False, [('shops', 1.0), ('food', 1.0)], 2.0, 800, retail, weather='utility', res=100, origin='amenity',
                     why='shops and food to shops and food within 800 m (Sevtsuk et al. 2021: amenities to amenities)'))
-    out.append(Comp('walk.visitors', 'walk', 'cells', False, [('visitor_places', 1.0), ('food', 0.1)], V['decays']['visitors']['beta'], 2000, retail, weather='recreation',
-                    daylight=0.5, res=100, origin='visitor_places',
-                    why="places visitors go to one another and to food nearby (a tenth of a place's weight for each place to eat, an assumption); decay VISTA (reach.walkDecay.visitors)"))
+    out.append(Comp('walk.visitors', 'walk', 'cells', False, [('visitor_places', 1.0), ('food', 0.1), ('paths', VISITOR_PATH_WEIGHT)], V['decays']['visitors']['beta'], 2000, retail,
+                    weather='recreation', daylight=0.5, res=100, origin='visitor_places',
+                    why="places visitors go to one another, to food nearby and to the paths walked for their own sake (a tenth of a place's weight "
+                        "for each place to eat, a place's weight for each kilometre of path: assumptions); decay VISTA (reach.walkDecay.visitors)"))
     # ---- riding: all fitted, their masses from the survey and the Census
     sr = survey_rhythm(V, 'ride', ('work',))
     out.append(Comp('ride.work', 'ride', 'pairs', False, [('ride_work', 1.0)], _param(P, 'reach.rideDecay.work.value'), 15000,

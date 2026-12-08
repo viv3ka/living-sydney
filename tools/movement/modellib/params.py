@@ -6,7 +6,7 @@ rerun it after a rebake.
 import json, os
 
 from . import network as N
-from . import fit as F, week as W, assign as A
+from . import fit as F, week as W, assign as A, leisure as Le, components as Cm
 
 STOPS = ('rail', 'tram', 'bus')
 
@@ -30,8 +30,8 @@ def choices():
                                   f'{M}/assign.py (RIDE_PREF, RIDE_STREET)', unit='a factor on a ride\'s time'),
         'pushAcross': assumed({'pace': A.PUSH, 'withinM': A.PUSH_M}, 'a rider walks a bicycle along any walk of up to 30 m between riding links, at walking pace (four times a level ride\'s cost a metre), so that an untagged crossing or connector does not close the way; how far riders will walk a bicycle is assumed',
                               f'{M}/assign.py (PUSH, PUSH_M, push_gaps)', unit='a factor on a metre ridden; metres'),
-        'shoreAsPark': assumed(20, 'a metre of shore or of walking track draws people out for recreation as 20 m2 of park does; assumed',
-                               f'{M}/components.py (walk.recreation, ride.recreation)', unit='m2 of park a metre'),
+        'shoreAsPark': assumed(20, 'a metre of shore or of track draws riders out for recreation as 20 m2 of park does; assumed',
+                               f'{M}/components.py (ride.recreation)', unit='m2 of park a metre'),
         'visitorsToFood': assumed(0.1, 'visitors walk between the places they go and, at a tenth of a place\'s weight, to each place to eat nearby; the tenth is assumed',
                                   f'{M}/components.py (walk.visitors)', unit='a place to eat against a place visitors go'),
         'visitorsInDaylight': assumed(0.5, 'half of the walks between the places visitors go keep to daylight (the class\'s daylight share); the half is assumed',
@@ -56,8 +56,13 @@ def choices():
                                   f'{M}/fit.py (RATIO_LIMIT)', unit='ratio'),
         'fitEarnsItsPlace': assumed('more sites within two, smaller misses in logs', 'a form of the model is written only if, at the sites left out with their neighbours, it beats every simpler form on both counts, and the model as laid otherwise; the rule is assumed',
                                     f'{M}/fit.py (choose)'),
-        'recreationGround': assumed(int(W.GROUND_M2), 'a path in a park or on the shore keeps the bake\'s placeholder week, which the page says is not yet modelled, where walk.recreation\'s ground covers this much of its 100 m cell: the model lays walks to such ground and stops at its edge; the threshold, half a cell, is assumed',
-                                    f'{M}/week.py (GROUND_M2, left_as_baked)', unit='m2'),
+        'leisurePaths': assumed({'shoreM': Le.SHORE_M, 'nameM': Le.NAME_M, 'waterM2': Le.WATER_M2, 'areas': list(Le.AREAS), 'promenade': Le.PROMENADE.pattern},
+                                'the paths people walk for pleasure are chosen by the path from OpenStreetMap: paths and tracks in a park, garden, recreation ground or nature reserve or on a beach (a street\'s footpath there is not one); paths and footpaths within 25 m of the coastline, of a river, lake, bay or harbour of a hectare or more, or of a beach; and those along a way named a promenade, esplanade, foreshore, boardwalk, beach, coastal walk or bay run. The distances and the hectare are assumed',
+                                f'{M}/leisure.py (SHORE_M, NAME_M, WATER_M2, PROMENADE)', unit='m; m2'),
+        'strollAlongPaths': assumed({'nearestPerKm': Cm.NEAREST_PATHS}, 'a walk for pleasure goes from home to the nearest of those paths and carries on to other points of them by the shortest way for the rest of the survey\'s mean length of a walk for recreation; that it goes to the nearest and walks the rest so is assumed',
+                                    f'{M}/loads.py (stroll)'),
+        'visitorsToPaths': assumed(Cm.VISITOR_PATH_WEIGHT, 'visitors walk to those paths as well, a kilometre of them weighing as one of the places visitors go; the weight is assumed',
+                                   f'{M}/components.py (walk.visitors)', unit='a metre of path against a place visitors go'),
         'classes': assumed({'walk': 48, 'ride': 24}, 'how finely the page\'s week tells links apart is a choice, under the contract\'s 256', 'workstream M, tools/movement/model.py (make_week)', unit='classes'),
     }
 
@@ -69,14 +74,22 @@ def _text(o, ind):
     return '{\n' + ',\n'.join(f'{pad}{json.dumps(k)}: {_text(v, ind + 1)}' for k, v in o.items()) + '\n' + ' ' * ind + '}'
 
 
-def record(city, calib, root=N.ROOT):
-    """Write the city's stops' decays and the shared choices into parameters.json's `model` section, the file's last, leaving
-    every other line as it was. Returns the city's decays."""
+def record(city, calib, root=N.ROOT, strolls=None):
+    """Write the city's stops' decays, the decays of the trips held to the survey's lengths, the walk for its own sake's
+    along the paths (`strolls`: {key: the load's legs}) and the shared choices into parameters.json's `model` section, the
+    file's last, leaving every other line as it was. Returns the city's decays."""
     path = os.path.join(root, 'shared', 'movement', 'parameters.json')
     with open(path, encoding='utf-8') as f: text = f.read()
     P = json.loads(text); m = P.get('model', {})
     dec = m.setdefault('stopDecay', {}).setdefault(city, {})
     trips = m.setdefault('tripDecay', {}).setdefault(city, {})
+    for key, how in (strolls or {}).items():
+        trips.pop(key, None)                 # no longer held to the survey's length by one decay
+        st = how.get('stroll') or {}
+        if st.get('beta') is None: continue
+        trips[key + '.along'] = {'value': st['beta'], 'unit': 'per km',
+                                 'src': f'computed by workstream M (tools/movement/model.py --parameters): the decay exp(-beta d) at which {key}\'s walks on from the paths walked for their own sake in {city.capitalize()} come to {st["wantM"]:.0f} m, the survey\'s mean of {how["survey"]["meanM"]:.0f} m ({how["survey"]["basis"]}) less the walk to the nearest of the paths, {how["approach"]["meanM"]:.0f} m; they came out at {st["meanM"]:.0f} m',
+                                 'standing': 'computed'}
     for key, b in calib.items():
         if key.endswith('.how'): continue
         how = calib[key + '.how']; cls = key.split('.', 1)[1]

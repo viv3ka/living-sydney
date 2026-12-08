@@ -87,9 +87,24 @@ class Inputs:
         return per[np.where(self.cidx >= 0, self.cidx, len(self.codes))], rates, default
 
     def dest(self, comp):
+        """A component's destination weight in each cell, from G's arrays (the paths walked for their own sake are points of
+        their own: `leisure`)."""
         D = np.zeros_like(self.X)
-        for name, w in comp.dest: D += w * self.ends.a(name)
+        for name, w in comp.dest:
+            if name != 'paths': D += w * self.ends.a(name)
         return np.where(self.outer, D, 0)
+
+    def leisure(self):
+        """The paths walked for their own sake (leisure.py): (mask over links, each rule's mask, the points' xy, their metres
+        of path, the paths' nodes)."""
+        if not hasattr(self, '_leisure'):
+            from . import leisure as Le
+            P, parts = Le.paths(self.net, self.city, self.root); xy, m, nodes = Le.points(self.net, P)
+            if self.box is not None:
+                ins = (xy[:, 0] >= self.box[0] * 1000) & (xy[:, 0] <= self.box[2] * 1000 + 1000) & (xy[:, 1] >= self.box[1] * 1000) & (xy[:, 1] <= self.box[3] * 1000 + 1000)
+                xy, m = xy[ins], m[ins]
+            self._leisure = (P, parts, xy, m, nodes)
+        return self._leisure
 
     def origin_mass(self, comp):
         if comp.origin == 'survey':
@@ -207,16 +222,15 @@ def inputs_key(inp, mode):
 def load(inp, comp, beta=None, force=False):
     """A component's loads (links, 2, columns) and what describes them, from the cache where it can."""
     beta = comp.beta if beta is None else beta
-    key = N.digest(inp.stamp(), inputs_key(inp, comp.mode), comp.describe(), beta, A.NOISE, MARGIN_SPEED, ATTACH, 'v5')
+    key = N.digest(inp.stamp(), inputs_key(inp, comp.mode), comp.describe(), beta, A.NOISE, MARGIN_SPEED, ATTACH, 'v5',
+                   *([N.digest(inp.leisure()[0]), PATH_ATTACH_M, STROLL] if uses_paths(comp) else []))
     d = os.path.join(N.work_dir(inp.city, inp.root), 'loads'); os.makedirs(d, exist_ok=True)
     path = os.path.join(d, f'{comp.key}-{key}.npy'); mpath = path[:-4] + '.json'
     if os.path.exists(path) and os.path.exists(mpath) and not force:
         with open(mpath) as f: info = json.load(f)
         return np.load(path, mmap_mode='r'), info
     t0 = time.time(); G = inp.graph(comp.mode)
-    Dg = inp.dest(comp); nz = Dg > 0
-    D_xy = np.column_stack([inp.X[nz], inp.Y[nz]]); D = Dg[nz][:, None]
-    D_att = G.attach(D_xy, **ATTACH[100])
+    D_xy, D, D_att = destinations(inp, comp, G)
     info = {'component': comp.key, 'beta': beta, 'reach': comp.reach, 'version': inp.net.version}
     pairs = None
     if comp.kind == 'stops':
@@ -245,9 +259,15 @@ def load(inp, comp, beta=None, force=False):
     lim = comp.reach * (1 + A.NOISE / 2) + 600
     old = G.fastest; G.fastest = max(G.fastest, MARGIN_SPEED[comp.mode])
     try:
-        L, st = A.run(G, O_xy, O_att, O, D_xy, D_att, D, cols, block=block, batch=16, procs=inp.procs, label=comp.key, pairs=pairs)
+        L, st = A.run(G, O_xy, O_att, O, D_xy, D_att, D, cols, block=block, batch=16, procs=inp.procs, label=comp.key, pairs=pairs,
+                      arrivals=bool(getattr(comp, 'stroll', False)))
     finally:
         G.fastest = old
+    if getattr(comp, 'stroll', False):        # the walk along the paths, from where each walk to them ends
+        L2, st2, how = stroll(inp, comp, st['arrive'][0][-len(inp.leisure()[2]):], st)     # the paths' points come last
+        info['legs'] = how
+        if L2 is not None:
+            L = L + L2; st['dsum'] = st['dsum'] + st2['dsum']
     info['trips'] = st['trips'].round(1).tolist(); info['lost'] = st['lost'].round(1).tolist()
     info['meanKm'] = (st['dsum'] / np.maximum(st['trips'], 1e-9) / 1000).round(3).tolist()
     h = st['hist'].sum(0); c = np.cumsum(h) / max(h.sum(), 1e-9)
@@ -257,6 +277,81 @@ def load(inp, comp, beta=None, force=False):
     with open(mpath, 'w') as f: json.dump(info, f, indent=1)
     N.log(f"{comp.key}: {info['origins']:,} origins, trips {sum(info['trips']):,.0f}, lost {sum(info['lost']):,.0f}, {info['seconds']} s")
     return np.load(path, mmap_mode='r'), info
+
+
+PATH_ATTACH_M = 150.0    # metres: a path's node joins the nearest of the points within this (leisure.points)
+STROLL = {'lo': 0.01, 'hi': 12.0, 'sample': 500, 'seed': 7, 'tries': 12, 'tol': 0.02}    # the walk along the paths' decay, found by halving
+
+
+def uses_paths(comp):
+    return any(name == 'paths' for name, _ in comp.dest)
+
+
+def destinations(inp, comp, G):
+    """A component's destinations: (xy, weights (n, 1), attachments). Cells of G's arrays join the network at their nearest
+    nodes; the points on the paths walked for their own sake join it at the paths' own nodes (leisure.py), weighted by their
+    metres of path times the component's weight for them."""
+    Dg = inp.dest(comp); nz = Dg > 0
+    D_xy = np.column_stack([inp.X[nz], inp.Y[nz]]); D = Dg[nz][:, None]
+    D_att = G.attach(D_xy, **ATTACH[100])
+    pw = sum(w for name, w in comp.dest if name == 'paths')
+    if pw:
+        _, _, pxy, pm, pnodes = inp.leisure()
+        pa = G.attach_marked(pxy, pnodes, PATH_ATTACH_M, k=ATTACH[100]['k'], fallback=ATTACH[100])
+        D_xy = np.concatenate([D_xy, pxy]); D = np.concatenate([D, (pw * pm)[:, None]])
+        D_att = (np.concatenate([D_att[0], pa[0]]), np.concatenate([D_att[1], pa[1]]))
+    return D_xy, D, D_att
+
+
+def stroll(inp, comp, arrive, st1):
+    """The walk along the paths walked for their own sake (the orchestrator's decision of 8 December 2026): each walk the
+    component lays from a home to a point on the paths carries on from that point to another point of them by the shortest
+    way, spread by each point's metres of path and a decay found so that the walk to the paths and the walk on from them
+    come to the survey's mean length for the component's purposes (components.trip_length). Where the paths run on, the
+    shortest way keeps to them; from a pocket park it takes the streets to the next. Kept to the paths alone (the walking
+    graph cut to them), Sydney's walk on from the nearest reached 143 m at most against the 640 m wanted: the paths nearest
+    most homes are a small park's.
+    The walk to the paths goes to the nearest of them (components.NEAREST_PATHS): at the published decay for a walk for
+    recreation (Iacono et al. 2008, 0.7 a km) it came to 2,047 m in Sydney, twice the survey's 971 m, and left nothing to
+    walk along them. Returns (load or None, its stats, what was found)."""
+    target, basis = Cm.trip_length(inp.city, comp, inp.root)
+    trips = float(st1['trips'][0]); approach = float(st1['dsum'][0]) / max(trips, 1e-9)
+    how = {'survey': {'meanM': round(float(target), 1), 'basis': basis}, 'approach': {'beta': comp.beta, 'meanM': round(approach, 1), 'trips': round(trips, 1)}}
+    want = target - approach
+    if want <= 0 or trips <= 0:
+        how['stroll'] = {'meanM': 0.0, 'why': 'the walk to the paths alone is as long as the survey\'s'}; return None, None, how
+    P, _, pxy, pm, pnodes = inp.leisure()
+    G = inp.graph(comp.mode)
+    att = G.attach_marked(pxy, pnodes, PATH_ATTACH_M, k=ATTACH[100]['k'], fallback=ATTACH[100])
+    D = pm[:, None]; go = arrive > 0
+    rng = np.random.default_rng(STROLL['seed']); idx = np.nonzero(go)[0]
+    pick = rng.choice(idx, min(STROLL['sample'], len(idx)), replace=False, p=arrive[idx] / arrive[idx].sum()) if len(idx) else idx
+
+    def length(b):
+        _, s = A.run(G, pxy[pick], (att[0][pick], att[1][pick]), np.ones((len(pick), 1)), pxy, att, D, [dict(o=0, d=0, beta=b, reach=comp.reach)],
+                     block=1500, batch=16, procs=inp.procs)
+        return float(s['dsum'][0] / max(s['trips'][0], 1e-9))
+    lo, hi = STROLL['lo'], STROLL['hi']; b = 1.0; tries = []
+    for _ in range(STROLL['tries']):
+        Lm = length(b); tries.append((round(b, 4), round(Lm)))
+        if abs(Lm - want) < STROLL['tol'] * want: break
+        if Lm > want: lo = b
+        else: hi = b
+        b = (lo * hi) ** 0.5
+    if Lm < want and b <= STROLL['lo'] * 1.01: N.log(f'{comp.key}: the walk along the paths reaches {Lm:.0f} m at most, against {want:.0f} m')
+    old = G.fastest; G.fastest = max(G.fastest, MARGIN_SPEED[comp.mode])
+    try:
+        L2, s2 = A.run(G, pxy[go], (att[0][go], att[1][go]), arrive[go][:, None], pxy, att, D, [dict(o=0, d=0, beta=b, reach=comp.reach)],
+                       block=1500, batch=16, procs=inp.procs, label=comp.key + ' on from the paths')
+    finally:
+        G.fastest = old
+    how['stroll'] = {'beta': round(b, 4), 'wantM': round(want, 1), 'meanM': round(float(s2['dsum'][0] / max(s2['trips'][0], 1e-9)), 1),
+                     'trips': round(float(s2['trips'][0]), 1), 'lost': round(float(s2['lost'][0]), 1), 'tries': tries,
+                     'paths': {'links': int(P.sum()), 'km': round(float(inp.net.length[P].sum()) / 1000, 1), 'points': int(len(pxy))}}
+    on = float((np.asarray(L2[P], np.float64).sum((1, 2)) * inp.net.length[P]).sum()) / max(float(s2['dsum'][0]), 1e-9)
+    how['stroll']['onPaths'] = round(on, 3)
+    N.log(f"{comp.key}: walk to the paths {approach:.0f} m, on from them {how['stroll']['meanM']:.0f} m (decay {b:.3f}/km, {on:.0%} of it on the paths), against the survey's {target:.0f} m")
+    return L2, s2, how
 
 
 def band_km(inp, comps, loads, infos):

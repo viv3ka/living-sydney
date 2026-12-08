@@ -230,19 +230,68 @@ class Record(unittest.TestCase):
         self.assertEqual([(x['under'], x['sites']) for x in rows[0]['bands']], [(300, 1), (10000, 1), (30000, 1)])
 
 
-class ParkPaths(unittest.TestCase):
-    def test_a_park_path_not_modelled_keeps_the_bakes_week(self):
-        """The review of c82caf4 (decision 6): walk.recreation ends each walk at the edge of the ground it walks to, and at
-        Melbourne's park and shore counts the model came to a quarter of the count. An estimated path, shared path, track or
-        flight of steps in a cell where that ground covers half the cell keeps the bake's week, which the page says is not
-        yet modelled, rather than a word for how busy it is; a footpath beside a street, or a counted link, does not."""
+class WalkingForItsOwnSake(unittest.TestCase):
+    """The orchestrator's decision of 8 December 2026: the paths walked for their own sake chosen by the path, the walk
+    carried along them, and the counts named for a park, a foreshore or a promenade tested apart."""
+
+    def net(self):
+        net = grid_net(n=5, step=100.0)          # links 0.. along x and y; footpaths by default
+        own = np.isin(np.arange(len(net.id)), [0, 1, 2]); net.d[own, 0] = N.K['path']
+        return net
+
+    def test_the_paths_are_chosen_by_the_path(self):
+        """A way of its own in a park is a park's path, a footpath beside a street there is not; a footpath near the shore
+        is the foreshore's unless it is on a bridge; a link along a way named a promenade is the promenade's, one across it
+        is not; a crossing is never any of them."""
+        import shapely
+        from modellib import leisure as Le
+        net = self.net(); m = net.mid
+        i_foot = int(np.nonzero((m[:, 0] == 100) & (m[:, 1] == 50))[0][0])
+        park = shapely.box(-10, -10, 210, 60)                       # the three paths, and a footpath, in a park
+        coast = shapely.linestrings([[0, 410], [400, 410]])           # 10 m above the top row
+        net.d[int(np.nonzero((m[:, 1] == 400) & (m[:, 0] == 150))[0][0]), 1] |= N.BRIDGE
+        prom = shapely.linestrings([[300, 205], [300, 295]])         # along the link x 300, y 200 to 300
+        P, S, R = Le.choose(net, [park], [coast], [prom])
+        self.assertEqual(P[[0, 1, 2]].tolist(), [True] * 3); self.assertFalse(P[i_foot]); self.assertEqual(int(P.sum()), 3)
+        top = np.nonzero(m[:, 1] == 400)[0]
+        self.assertEqual(S[top].tolist(), [not (net.flags[i] & N.BRIDGE) for i in top])
+        along = int(np.nonzero((m[:, 0] == 300) & (m[:, 1] == 250))[0][0]); across = int(np.nonzero((m[:, 0] == 350) & (m[:, 1] == 300))[0][0])
+        self.assertTrue(R[along]); self.assertFalse(R[across])
+        net.d[along, 0] = N.K['crossing']; self.assertFalse(Le.choose(net, [park], [coast], [prom])[2][along])
+
+    def test_the_trips_reaching_each_destination_are_told(self):
+        """The walk for its own sake carries on from where its walks to the paths end: the run tells how many end at each."""
+        net = grid_net(n=6, step=100.0); G = A.Graph(net, 'walk', 'metric')
+        O_xy = np.array([[0.0, 0.0]]); D_xy = np.array([[500.0, 0.0], [200.0, 0.0]]); D = np.ones((2, 1))
+        _, st = A.run(G, O_xy, G.attach(O_xy, k=1), np.array([[10.0]]), D_xy, G.attach(D_xy, k=1), D, [dict(o=0, d=0, beta=0.0, reach=3000)], procs=1, arrivals=True)
+        np.testing.assert_allclose(st['arrive'][0], [5.0, 5.0], rtol=1e-6)
+        _, st = A.run(G, O_xy, G.attach(O_xy, k=1), np.array([[10.0]]), D_xy, G.attach(D_xy, k=1), D, [dict(o=0, d=0, beta=5.0, reach=3000)], procs=1, arrivals=True)
+        self.assertGreater(st['arrive'][0, 1], st['arrive'][0, 0]); self.assertAlmostEqual(float(st['arrive'].sum()), float(st['trips'][0]), places=4)
+
+    def test_the_counts_named_apart(self):
         from types import SimpleNamespace as NS
-        E = NS(n0=0.0, x0=0.0, cell=100.0, h=2, w=2, a=lambda k: {'parks_m2': np.array([[6000.0, 0], [1000, 0]]), 'shore_m': np.array([[0, 0], [0, 300.0]])}.get(k, np.zeros((2, 2))))
-        g = W.recreation_ground(E, np.array([[50.0, 50], [150, 50], [50, 150], [150, 150]]))
-        np.testing.assert_allclose(g, [6000, 0, 1000, 6000])         # a metre of shore as 20 m2 of park
-        kind = np.array([N.K['path'], N.K['footpath'], N.K['shared'], N.K['track'], N.K['path']]); basis = np.array([1, 1, 1, 2, 1])
-        ground = np.array([6000.0, 6000, 6000, 6000, 1000])
-        self.assertEqual(W.left_as_baked(kind, basis, ground).tolist(), [True, False, True, False, False])
+        named = lambda name, mode='walk': F.named_apart(NS(name=name, mode=mode))
+        for n in ('Hyde Park, Near corner of Park Street and Elizabeth Street', 'Glebe Foreshore Walk, East side, opposite Griffith Place',
+                  'Circular Quay, By Oz Jet Boating, Circular Quay East', 'Southbank Promenade', 'St Kilda Rd-Alexandra Gardens',
+                  'Birrarung Marr - COM - Pole 1109', 'Rozelle Bay, Walking path at Jubilee Park', 'Harbour Esplanade (West) - Pedestrian path'):
+            self.assertTrue(named(n), n)
+        for n in ('Park Street, Between George Street and Pitt Street', 'Moore Park Road, Between Cook Road and Lang Road',
+                  '114 Flinders Street Car Park Footpath', 'Domain Rd, path', 'Iron Cove Bridge cycleway, near King George Park, Rozelle',
+                  'George Street, Between Market Street and Park Street', 'Hay Street, Between Parker Lane and Parker Street'):
+            self.assertFalse(named(n), n)
+        self.assertFalse(named('Southbank Promenade', 'ride'))
+
+    def test_a_count_tested_apart_learns_from_no_neighbour(self):
+        """A count tested apart is predicted, by the fit and by the yardsticks, from the streets' counts more than CLUSTER_M
+        from it: moving it or its neighbour leaves its predictions be, and it is never in the fit."""
+        from types import SimpleNamespace as NS
+        n = 6; xy = np.array([[0.0, 0], [100, 0], [1000, 0], [2000, 0], [3000, 0], [4000, 0]])
+        y = np.array([500.0, 800, 300, 400, 200, 600]); rows = np.array([False, True, True, True, True, True]); apart = ~rows
+        T = NS(xy=xy, sites=[NS(src='a')] * n)
+        g = F.guesses(T, y, rows, apart); y2 = y.copy(); y2[[0, 1]] = [9000.0, 7000.0]
+        g2 = F.guesses(T, y2, rows, apart)
+        for k in g: self.assertAlmostEqual(g[k][0], g2[k][0])
+        self.assertAlmostEqual(g['flat'][0], float(np.exp(np.median(np.log(y[2:])))))
 
 
 class TheTest(unittest.TestCase):

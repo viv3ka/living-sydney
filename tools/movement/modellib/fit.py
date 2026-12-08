@@ -92,6 +92,25 @@ def kept_out(site):
     return None
 
 
+APART_WORDS = re.compile(r'\b(parks?|gardens?|reserve|domain|marr|foreshore|promenade|esplanade|beach|boardwalk|bay run|quay)\b', re.I)
+APART_NOT = re.compile(r'\s*(street|st|road|rd|lane|ln|parade|pde|avenue|ave|drive|dr|bridge|cycleway)\b', re.I)
+APART = 'named for a park, a foreshore or a promenade: tested apart, never in the fit'
+
+
+def named_apart(site):
+    """A walking count named for a park, a garden, a reserve, a foreshore, a promenade, an esplanade, a beach, a boardwalk, the
+    Bay Run or a quay (the orchestrator's decision of 8 December 2026: the walk for its own sake is tested against these
+    counts and no others, apart from the streets' record). The word names a street when a street's kind follows it (Park
+    Street, Domain Rd, Moore Park Road), a car park when "car" comes before it, and a place beside the count when "near"
+    is among the three words before it (the Iron Cove Bridge cycleway, near King George Park)."""
+    if site.mode != 'walk': return False
+    for m in APART_WORDS.finditer(site.name or ''):
+        before = site.name[:m.start()].lower().split()[-3:]
+        if APART_NOT.match(site.name[m.end():]) or before[-1:] == ['car'] or 'near' in before: continue
+        return True
+    return False
+
+
 def thin(site):
     """Out of the fit, the test and the correction alike (`kept_out`)."""
     return kept_out(site) is not None
@@ -245,11 +264,11 @@ def _at(T, S, k, full=False):
     return H[k] + np.einsum('bc,bc->b', X[k], S)
 
 
-def left_out(T, rows, form):
-    """Each site of `rows` predicted by the form fitted without it and every site within CLUSTER_M of it: (over its hours,
-    over every hour), each (sites, bands)."""
+def left_out(T, rows, form, at=None):
+    """Each site of `rows` (or of `at`, sites never in the fit) predicted by the form fitted on the sites of `rows` but it
+    and every site within CLUSTER_M of it: (over its hours, over every hour), each (sites, bands)."""
     P, Pf = np.full(T.y.shape, np.nan), np.full(T.y.shape, np.nan)
-    for k in np.nonzero(rows)[0]:
+    for k in np.nonzero(rows if at is None else at)[0]:
         S = fit_form(T, np.nonzero(training(T.xy, rows, k))[0], form)
         P[k], Pf[k] = _at(T, S, k), _at(T, S, k, True)
     return P, Pf
@@ -269,15 +288,17 @@ def choose(sc):
     return best
 
 
-def guesses(T, y, rows):
+def guesses(T, y, rows, apart=None):
     """Three yardsticks beside the model, each predicting a site from the sites of `rows` more than CLUSTER_M from it (a
-    site not of `rows`, from all of them): the flat guess (`baseline`); a line in logs on distance from the centre; and each
-    source's level with that line's slope (a source with no site to learn from takes the line). {name: (sites,)}."""
+    site not of `rows`, from all of them, but a site tested `apart`, which leaves its neighbours out as the fit's do): the
+    flat guess (`baseline`); a line in logs on distance from the centre; and each source's level with that line's slope (a
+    source with no site to learn from takes the line). {name: (sites,)}."""
     xy = np.asarray(T.xy, float); km = np.hypot(xy[:, 0], xy[:, 1]) / 1000.0
+    near = rows if apart is None else (rows | apart)
     src = np.array([s.src for s in T.sites], object); ly = np.log(np.where(np.isfinite(y) & (y > 0), y, np.nan))
-    out = {'flat': baseline(y, xy, rows), 'distance': np.full(len(y), np.nan), 'sourceDistance': np.full(len(y), np.nan)}
+    out = {'flat': baseline(y, xy, rows, apart), 'distance': np.full(len(y), np.nan), 'sourceDistance': np.full(len(y), np.nan)}
     for k in range(len(y)):
-        t = (training(xy, rows, k) if rows[k] else rows) & np.isfinite(ly)
+        t = (training(xy, rows, k) if near[k] else rows) & np.isfinite(ly)
         if t.sum() < 3: continue
         A = np.column_stack([np.ones(int(t.sum())), km[t]]); co = np.linalg.lstsq(A, ly[t], rcond=None)[0]
         out['distance'][k] = np.exp(co[0] + co[1] * km[k])
@@ -292,13 +313,14 @@ def training(xy, rows, k, R=CLUSTER_M):
     return rows & (np.hypot(xy[:, 0] - xy[k, 0], xy[:, 1] - xy[k, 1]) > R)
 
 
-def baseline(y, xy, rows):
-    """What knowing nothing but the other counts gives: for a site of `rows`, the median (in logs) of the counts of the
-    sites of `rows` more than CLUSTER_M from it; for any other site, the median of all of `rows`."""
+def baseline(y, xy, rows, apart=None):
+    """What knowing nothing but the other counts gives: for a site of `rows` (or tested `apart`), the median (in logs) of
+    the counts of the sites of `rows` more than CLUSTER_M from it; for any other site, the median of all of `rows`."""
     ly = np.log(np.where(np.isfinite(y) & (y > 0), y, np.nan)); out = np.full(len(y), np.nan)
     allm = np.exp(np.nanmedian(ly[rows])) if np.isfinite(ly[rows]).any() else np.nan
+    near = rows if apart is None else (rows | apart)
     for k in range(len(y)):
-        if rows[k]:
+        if near[k]:
             t = training(xy, rows, k)
             out[k] = np.exp(np.nanmedian(ly[t])) if np.isfinite(ly[t]).any() else np.nan
         else: out[k] = allm
