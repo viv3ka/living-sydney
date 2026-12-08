@@ -74,7 +74,7 @@ export function countsTable(): Map<string, CountSite> {
  *  began to, by line (`left`): kept in the store, so that a restart does not begin their ten minutes again (each is forgotten
  *  at the first answer without it). While the portal answers empty where it holds counts, when it began to (`empty`): kept in
  *  memory only, for a run of empty answers begun before a stop is not this process's. */
-export interface Kept { feed?: Standing; counters: Record<string, { st?: Standing; hours?: CounterHour[]; seen?: number }>; newest?: number; reach?: number; empty?: number; lesser?: number; fell?: number; fellFrom?: number; hold?: number; left?: Record<string, number> }
+export interface Kept { feed?: Standing; counters: Record<string, { st?: Standing; hours?: CounterHour[]; seen?: number }>; newest?: number; reach?: number; empty?: number; lesser?: number; fell?: number; fellFrom?: number; fellPassed?: boolean; hold?: number; left?: Record<string, number> }
 
 /**
  * The standings each adapter holds for the life of the process, by its context (one per adapter): the store is read only when
@@ -130,6 +130,7 @@ export function sound(k: any, now = Date.now()): Kept {
   if (num(k.fell) && k.fell <= now + HOUR) {
     out.fell = k.fell;
     if (num(k.fellFrom) && k.fellFrom >= 0) out.fellFrom = k.fellFrom;
+    if (k.fellPassed === true) out.fellPassed = true;
     if (num(k.hold) && k.hold > k.fell && k.hold <= now + HOUR) out.hold = k.hold;
   }
   // when a run of failed polls began is never after now
@@ -226,7 +227,7 @@ export function lesser(k: Kept, v: Verdict, now: number | undefined, what: () =>
   const was = k.feed!.was!;
   k.fellFrom = Math.max(k.fell === v.at ? k.fellFrom ?? 0 : 0, was.held ?? 0);
   k.feed = { ...k.feed!, was: { ...was, held: v.held } };
-  k.fell = v.at; delete k.hold;
+  k.fell = v.at; delete k.hold; delete k.fellPassed;
 }
 /** How much of what it held before it fell a fallen hour's look must hold to be shown as counts: nine tenths. A revision by a
  *  few people is the portal's; an hour shown at 40% of what it held is not (the seventh review, 4). */
@@ -235,21 +236,27 @@ export const KEEPS = 0.9;
  * Whether a first look at the hour from `at` is held back: every counter shows its usual for the hour, and no standing moves.
  * The hour whose look was taken after it fell (`lesser`) is held back unless, as it stands, it qualifies against the usual and,
  * where the adapter says what a look holds (`held`, people), holds nine tenths of the most it held before it fell (`fellFrom`):
- * 'fell'. The hours after it, first read while every hour since it has been held back, are held back unless they qualify
- * (`hold`, the newest so held): 'after'; for at most two hours after it, the span after which a table with nothing newer has
- * gone quiet. An hour after it that is not held back, or a gap of an hour, ends it. The look again, whole, at the hour that
- * fell is set aside (`Unsound`), for what it lost would be judged as counted nobody; the hours held back after it are never
- * looked at whole, the feed's last hour judged staying the one that fell. The marks are kept in the store, so that a server
- * started again does not show the hours as counts.
+ * 'fell'. Its look again, whole, once a newer hour has come, is held to the same test, and then set aside (`Unsound`), for what
+ * it lost would be judged as counted nobody. Whether its last look, first or whole, passed is kept (`fellPassed`): one that
+ * passed is a revision, and the hours after it are judged as with no fall before them (the eighth review, 2). Else the hours
+ * after it, first read while every hour since it has been held back, are held back unless they qualify (`hold`, the newest so
+ * held): 'after'; for at most two hours after it, the span after which a table with nothing newer has gone quiet. An hour
+ * after it that is not held back, or a gap of an hour, ends it. The hours held back after it are never looked at whole, the
+ * feed's last hour judged staying the one that fell. The marks are kept in the store, so that a server started again does not
+ * show the hours as counts.
  */
 export function fell(k: Kept, at: number, o: { whole?: boolean; stale?: boolean; qualifies: () => boolean; held?: number }, what: () => string): 'fell' | 'after' | undefined {
   if (o.stale || k.fell == null) return undefined;
-  if (o.whole) { if (k.fell === at) throw new Unsound(what()); return undefined; }
-  if (at < k.fell) return undefined;
-  if (at === k.fell) return o.qualifies() && (o.held == null || k.fellFrom == null || o.held >= KEEPS * k.fellFrom) ? undefined : 'fell';
+  if (at === k.fell) {
+    const passes = o.qualifies() && (o.held == null || k.fellFrom == null || o.held >= KEEPS * k.fellFrom);
+    if (passes) k.fellPassed = true; else delete k.fellPassed;
+    if (o.whole) throw new Unsound(what());
+    return passes ? undefined : 'fell';
+  }
+  if (o.whole || at < k.fell) return undefined;
   const last = k.hold ?? k.fell;
-  if (at <= last + HOUR && at <= k.fell + 2 * HOUR && !o.qualifies()) { k.hold = Math.max(at, last); return 'after'; }
-  delete k.fell; delete k.fellFrom; delete k.hold;
+  if (!k.fellPassed && at <= last + HOUR && at <= k.fell + 2 * HOUR && !o.qualifies()) { k.hold = Math.max(at, last); return 'after'; }
+  delete k.fell; delete k.fellFrom; delete k.fellPassed; delete k.hold;
   return undefined;
 }
 /** A poll that fails on a look at the hour shown that holds less than the one before (`lesser`): when such looks began is
