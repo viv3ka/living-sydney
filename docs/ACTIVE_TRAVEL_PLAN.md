@@ -1364,6 +1364,43 @@ weeks it writes.
 - N's and R's commits merge after the evening's deploy, which carries the night mend and nothing else that
   runs.
 
+**M's second review** (8 December 2026, about 12:55 pm; the same reviewer, on 9d4c2a2; scripts in
+`review-m3/r2/`; `week_default.py` run again here for Sydney). A rerun on fresh clones gives both written
+cities byte for byte and both reports value for value; `v` hashes `stations.json`; every test site removed
+has a rule, and the removals did not lift the score (the old fit on the new sites is 47 of 149). Observed links
+carry their own weekday count (99.3 to 100% of hours within 25%), no junction arm is observed, 25 of 28
+mutations are caught. Left out with their neighbours, within a factor of two, by the reviewer's own scoring:
+
+| | Written | Flat guess | Line on distance |
+|---|---|---|---|
+| Melbourne walking, 149 | 76 (one level, at the bound of 4; free it is 4.16) | 59 | 80 |
+| Melbourne riding, 49 | 23 (the fit) | 32 | 27 |
+| Sydney walking, 120 | 85 (one level, 3.62) | 48 | 58 |
+| Sydney riding, 110 | 69 (the fit) | 60 | 61 |
+
+In all four the yardsticks miss by less in logs: the model's misses are fewer and larger. **Verdicts:** Sydney's
+walking is fit to draw as estimated on streets, malls and crossings; Melbourne's walking as words, no better at
+its counted streets than a line on distance from the centre, which is how it is to be put to Viveka; Sydney's
+riding only where a junction count ties it; Melbourne's riding not. Safe to merge as code run by hand once
+`npm test` is mended (`test_model.py` needs scipy, which the Mac's own python lacks: 1 of 411 fails).
+
+- **The park and shore paths left with the bake's week are drawn several times busier than what they join**
+  (a median 14.4 times in Melbourne and 8.6 in Sydney; school grounds at 798 a weekday beside empty streets),
+  and the rule that chose them, by cell, misses the promenades, which stay at a tenth to a fifth of their
+  counts (Southbank 28,566 counted against 5,043; Circular Quay East 36,212 against 2,851). **Decided:** no
+  path keeps the bake's constant. M builds the walk for its own sake: its paths chosen by the path, its
+  kilometres held to what each survey records as walking for recreation, visitors reaching the same paths,
+  tested apart against the counts named for parks, foreshores and promenades (1 of 7 within two in Sydney now,
+  5 of 32 in Melbourne).
+- **Riding's fault is in the routes, not the scales.** They pile riders onto a few trails and leave the
+  bicycle streets empty (Canning Street 3 riders a weekday at Pigdon Street; Royal Parade 41 as laid where the
+  State counts 1,984; the Harbour Bridge's cycleway 2.78 times its count; Sydney's suburban trails a median
+  4.15 times the State's old counters), and every class has the weekend at a weekday's level where the
+  counters have it at 0.39 to 0.47. The riding fit beats the model as laid by one site of 110 in Sydney and is
+  worse at the sites never shown in both cities. **Decided:** riding is written as laid; the routes and the
+  week's shape are M's next round, after walking.
+- **Walking goes first**: to the reviewer, to R for the sheets, to Viveka, and to the live site, before riding.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
