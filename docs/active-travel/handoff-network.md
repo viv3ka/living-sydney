@@ -21,7 +21,7 @@ what it is drawn on, each on a deck a few metres long whose own drawn profile is
 **What the extract keeps** (`tools/bake/osm_extract.py`, f22338f). Every road and path keeps its OpenStreetMap way id and the
 tags that say who may use it and what it is like (`PATH_TAGS`: `foot`, `bicycle`, `access`, `segregated`, `surface`, `lit`,
 `incline`, `width`, `oneway:bicycle`, `cycleway` and `sidewalk` with their sides, `footway`, `crossing` and its markings and
-signals, and a few more). A new layer keeps station entrances, platforms, stations, stops and wharves (`STOP_TAGS`).
+signals, `tunnel`, and a few more). A new layer keeps station entrances, platforms, stations, stops and wharves (`STOP_TAGS`).
 `junctions.py` hands on the crossings it already keeps (`J.crossings`); what it draws is unchanged.
 
 **The network** (`tools/bake/paths.py`). `bake.py` calls `paths.bake(itself, OUT)` once every other tile is written, and lists
@@ -42,7 +42,12 @@ in brief:
   1 m in from the kerb on the left of that direction, one way. Its kind is `lane` where OpenStreetMap maps a lane on that side
   (`cycleway`, `cycleway:left` and so on), `cycleway` for a track, `street` otherwise. Each tapers over its last 8 m into its
   street's centre at the junction, so every street meeting there shares one node. Where a street has no footpath on a side (a
-  service lane, or `sidewalk=no`), people walk on that edge too: the riding link there is also a walking one.
+  service lane, or `sidewalk=no`), people walk on that edge too: the riding link there is also a walking one. Not on a
+  service way in a tunnel or under cover (`tunnel=yes` or `covered`) unless its tags say people walk there (`buried`; see
+  "8 December 2026: car park ramps closed to walkers" below). A motorway or
+  motorway ramp is ridden only where its `bicycle` tag says yes, and not where Transport for NSW's network calls it *Vehicle
+  (motor) Only*, nor a ramp that leads only onto or off one (`motor_only`; see "8 December 2026: motorways closed to
+  riders" below).
 - *Crossings*: the junction step's (signalised, marked or unmarked), each mapped crossing way, and at every junction an
   implied crossing of each arm just beyond its corners (`unmarked`, `mapped` 0), unless a mapped crossing stands within 25 m
   on that arm, the arm is a motorway, a deck or a tunnel, or a side has no footpath to reach. A divided road's two
@@ -727,3 +732,438 @@ about 200 m short of its north end and leads nowhere, as mapped.
   node `stations.json` lists, a stop's and a wharf's as well as a station's; five listed station nodes keep a stop's mark.
   Union's nodes moved from the replacement bus stop to its platforms.
 - **L.** Nothing new beyond the riding weeks the model writes on the links marked with bit 7.
+
+## 8 December 2026: motorways closed to riders
+
+The model's review found riders on the Cahill Expressway (−33.86574, 151.21358, 140 a weekday) and on its on-ramp at
+Macquarie Street (−33.86567, 151.21295). Commit 7097ac0 takes them off. Nothing is baked: the mend goes into the next
+Sydney bake, on the orchestrating session's word.
+
+### What gave them the riding bit
+
+They are not on the Cahill Expressway itself. Its northbound way through the tunnel (4354635) is tagged `bicycle=no` and
+its southbound way (4989960) carries no tag; the bake leaves both without riders. The riders were on the ramps beside it,
+which OpenStreetMap tags as a ride along the shoulder from Macquarie Street to Woolloomooloo:
+
+| way | what | tags |
+|---|---|---|
+| 4990149, 4990150 | the on-ramp from Macquarie Street and Shakespeare Place (99 m, 81 m) | `motorway_link`, `bicycle=yes`, `cycleway=shared_lane` |
+| 207664259, 785917938 | the on-ramp on down to the tunnel (35 m, 243 m) | `motorway_link`, `bicycle=yes`, `cycleway=shoulder` |
+| 304056519 | the Cahill Expressway where the ramp joins it (4 m) | `motorway`, `bicycle=designated`, `cycleway=shared_lane` |
+| 52106169, 173918035, 1326375150, 207664251 | the Cowper Wharf Road exit (140, 142, 12 and 18 m) | `motorway_link`, `bicycle=yes`, `cycleway=shoulder` or `shared_lane` |
+
+The bake's rule is that a motorway or its ramp (class 0) carries riders only where its `bicycle` tag says yes (`yes`,
+`designated`, `permissive` and the like); a trunk road carries them unless the tag says no. The rule followed the tags.
+The tags are wrong. Transport for NSW's bicycle network (CC BY, already an input of the bake) calls the Cahill Expressway's
+carriageway there *Vehicle (motor) Only*, and has no riders' line along the Macquarie Street ramps. Spring Cycle's rules
+say that riding the lanes of the Harbour Bridge, the Cahill Expressway and the Western Distributor is illegal in normal
+traffic. Bicycles may not ride there.
+
+### How far the rule reaches
+
+Riding km on carriageways where OpenStreetMap or the road's class says bicycles may not go (a way's length times the
+directions it is ridden in, from the kept states):
+
+| | Sydney | Melbourne |
+|---|---|---|
+| motorways, opened by `bicycle=yes` or `designated` | 150.5 | 88.8 |
+| motorway ramps, the same | 58.6 | 36.5 |
+| trunk roads and their ramps tagged against bicycles | 0 | 0 |
+| tunnels tagged against bicycles | 0 | 0 |
+| of the motorways and ramps, along the State's *Emergency Stopping Lane* or *High-speed Shoulder* | 190.6 | (no such source) |
+| of them, along the State's *Vehicle (motor) Only* | 9.7 | |
+| of them, where the State has nothing | 8.3 | |
+
+So the rule's reach is the motorways OpenStreetMap opens to riders. Sydney's are mostly shoulders the State itself gives
+riders: the Hume Motorway, the M2, the M5, the M7 and the M4. Melbourne's are the outer freeways' shoulders (the Calder,
+the Western, and the Princes west of Werribee), plus a few hundred metres of ramp ends. Victoria's network names no
+motor-only roads, so nothing there can be checked against a second source. In tunnels, riders are on the State's shoulder
+through the M2's 460 m tunnel (−33.764, 151.088) and short underpasses of the M5 and M7, and on short trunk underpasses
+with no tag (1.2 km in Sydney).
+
+The State's *Vehicle (motor) Only* cannot close riding everywhere. Along roads other than motorways it is also given to
+streets riders may use: King Street in Newtown (trunk), William, Bathurst and Park Streets, Foucart Street (a living
+street). Along a motorway it stands where the State gives riders no shoulder.
+
+### The mend (`motor_only`, called in `build()` after `facts()`)
+
+- A motorway or motorway ramp the tags open to riders is closed where the State's line running with it (within 12 m,
+  `STATE_REACH['r']`, the nearest every 5 m) is *Vehicle (motor) Only* along half its length or more (`MOTOR_SHARE`).
+- A run of such ways no longer than 150 m (`MOTOR_GAP`) with the State's shoulder on the ways before it and after it stays
+  open. It is a break in the State's line where a ramp merges or leaves: four on the M4 at Homebush and Concord, 18 to 92
+  m, 0.25 km in all. Without this the closure ran 1.9 km along the M4's shoulder there.
+- Then, in the directions riders ride them, a motorway or ramp that arrives where every way on is one closed here, or
+  leaves where every way in is, is closed too, until none changes, unless the State gives riders a shoulder along it.
+- Trunk roads, tunnels and every other class are left as they were.
+
+Tests (`MotorOnly` in `tools/bake/tests/test_paths.py`, five):
+- A motorway the State calls motor only carries no riders, and nor does a ramp that leads only onto it. These two fail
+  on the code before the mend.
+- A motorway with the State's shoulder keeps its riders, and so does a 60 m break in that shoulder.
+- A trunk road the State calls motor only keeps its riders.
+
+192 Python tests pass.
+
+### What it removes
+
+| | Sydney | Melbourne |
+|---|---|---|
+| riding links removed (the network step on the kept state) | 102 (90 `street`, 9 `lane` beside a motorway; 3 short `street` pieces) | 0 |
+| riding km removed | 10.07 | 0 |
+| `p` tiles changed | 19 of 4,364 | 0 |
+| ways closed: the State's motor only / leading only onto or off those / kept as a break | 9.48 / 0.82 / 0.25 km | — |
+
+Nothing else changes in those tiles: no link is added or renumbered, and walking, bit 7 (360,118 links) and riding beside
+every other class are the same. The run without the mend is the third bake's `p` tiles byte for byte. All nine Cahill ways
+above are closed.
+
+The largest closures:
+- the Pacific Motorway's southbound carriageway for 3.2 km into Wahroonga, and its ramps there;
+- the Gore Hill Freeway, 2.2 km;
+- the Warringah Freeway and its on-ramps, 1.4 km;
+- a Western Motorway on-ramp at −33.798, 150.857, 0.6 km;
+- the Centenary Drive exit, 0.3 km;
+- the Cahill ramps, 0.8 km.
+
+### The cemetery path at Gore Hill (−33.82426, 151.18962)
+
+The links there are OpenStreetMap paths inside Gore Hill Memorial Cemetery (way 159578188, `landuse=cemetery`, operator
+Metropolitan Memorial Parks):
+- 2104909705, 44 m: way 726826330, `highway=path`, `bicycle=no`, paving stones;
+- the short pieces around it from ways 978107140 and 978107141. A 13 m piece of 978107141 carries bit 7: it is a walk of
+  30 m or less between the cemetery's service road (`The Carriageway`, `bicycle=yes`) and another riding link.
+
+None of these ways has an `access` tag, and the cemetery's gate is tagged `foot=yes`. The bake has 10 km of walking links
+in the cemetery. The Carriageway runs through it from its north-west corner, towards the Pacific Highway, to its
+south-east corner at Gore Hill Park; paths leave it east into the park and a track north into Royal North Shore
+Hospital's grounds. So it is a through way, which is why the model routes people through it.
+
+The public may walk it by day. The operator gives visiting hours of 6 am to 6 pm, and 6 am to 7 pm in daylight saving.
+OpenStreetMap tags no hours, and a link's `d` bytes have no way to say "closed at night". Keeping walkers out after
+closing is the model's to do (by hour, for this link set) or a later contract change. 1,311 a day is the model's figure;
+the bake's placeholder week there is 115.
+
+### The tile lists and the bus routes in one order
+
+Two bakes of the same inputs wrote `meta.json`'s tile lists and `shapes.json`'s bus routes in different orders, so the
+release and the worktree's bakes differed in those files with nothing changed. Both orders are now fixed:
+- **`meta.json`'s tile lists.** The bake's pool lists tiles as they finish. `codec.tile_lists` puts each layer's tiles west
+  to east and, within a column, south to north. `bake.py` writes them so, and `codec.py`, the bake's last step, writes them
+  so again when it sets `v`. `v` does not change: it hashes the files, not the lists.
+- **`shapes.json`'s bus routes.** A shape that several routes share gave them in a set's order, which Python's string
+  hashing changes from run to run. `shapes.py` now writes the routes by id. On Sydney's inputs the new `shapes.json` holds
+  the third bake's content exactly (642 routes, the rail lines unchanged), in id order.
+
+The page reads the tile lists as sets and the bus routes by id, so neither order changes what it draws. One difference
+remains between two bakes of the same inputs: the order of the parts within some far building tiles (`l/`), which are
+assembled as the pool finishes them. `compare_city.py` already compares those as content.
+
+`tools/bake/tests/test_fixed_order.py` runs `codec.py` on shuffled tile lists and `shapes.py` under eight hash seeds on a
+made-up feed where six routes share a shape. All three tests fail on the code before; 195 Python tests pass.
+
+### What R, M and L must know
+
+- **M.** On the next Sydney bake, 102 riding links on motorways and ramps are gone, the Cahill ramps among them. Their ids
+  do not appear again, and no other link's id changes. Riders the model sends along the Cahill shoulder or the Warringah or
+  Gore Hill Freeways must find another way.
+- **R, L.** Nothing new.
+
+## 8 December 2026: car park ramps closed to walkers
+
+The model's walking week had people on service ways in tunnels. Eastland's ramp (46634104, −37.81282, 145.22998) carried
+7,795 a weekday, and Westfield Doncaster's (1338145996, −37.78541, 145.12501) 2,895. Melbourne had five such links
+estimated at 3,000 a day or more, and Sydney three. Commit f82ac34 takes the walkers off them. Nothing is baked: the
+rule goes into the next bake of both cities, with the motorway rule and the fixed order.
+
+### What these ways are
+
+A service way is walked on its edge when no tag says otherwise. A lane in the open with no footpath is walked down its edge,
+so the riding link there is also a walking one. The same rule walked ramps underground, because the extract kept no `tunnel`
+tag for the network. On streets of classes 2 to 5, an edge is walked only where a `sidewalk` tag says no or a `foot` tag
+says yes. So service ways are the only ones walked on their edge with no tag saying so, and the rule below touches nothing
+else.
+
+The ways it closes are car park ramps and the roads under shopping centres, hospitals, apartment towers and Melbourne
+Airport's car parks. The table counts them by what OpenStreetMap maps around each way's middle (the smallest area holding
+it, or the nearest within 60 m). Lengths are of the way. Melbourne's 171 include one tagged `bicycle=no`, which carries no
+link and so no walking; 170 lose their walkers.
+
+| | Sydney | Melbourne |
+|---|---|---|
+| in or beside a car park (`amenity=parking`) | 21 ways, 0.96 km | 49, 2.35 km |
+| at an airport (in Melbourne, the pick-up and drop-off roads and car parks) | 2, 0.03 km | 24, 2.34 km |
+| under a shopping centre or shops | 13, 0.53 km | 65, 1.87 km |
+| a hospital | 7, 0.39 km | 3, 0.12 km |
+| a racecourse, stadium or sports ground | 2, 0.17 km | 7, 0.46 km |
+| a university or school | 2, 0.01 km | 7, 0.20 km |
+| another building (apartments, an office, a theatre) | 11, 0.57 km | 12, 0.62 km |
+| nothing mapped within 60 m | 5, 0.13 km | 4, 0.11 km |
+| **all** | **63, 2.80 km** | **171, 8.07 km** |
+
+Among them are Sydney's Domain car park and the Opera House car park's tunnel, South Village, Westmead and Nepean
+Hospitals, Castle Towers and Seven Hills' Park&Ride. In Melbourne they include Westfield Knox, Eastland, Watergardens,
+Pacific Werribee, Westfield Doncaster and Southgate Avenue under the Langham. 51 of Sydney's ways and 142 of Melbourne's go
+below ground (`layer` below nought). The rest are at ground level or above, under a building or a car park
+deck. Melbourne Airport's pick-up and drop-off roads run through the ground floors of its multi-level car parks (`layer=1`,
+`level=2` and 3).
+
+**The other tags the question named.** Each candidate rule closes this much walking on carriageways (km of walking links,
+from the kept states, out of 4,468 km walked on service ways' edges in Sydney and 5,756 km in Melbourne):
+
+| rule | Sydney | Melbourne |
+|---|---|---|
+| a service way with `tunnel=yes` or `covered` (the rule built) | 63 ways, 4.29 km | 170 ways, 12.10 km |
+| the same for any class | the same | the same |
+| a service way below ground: a tunnel, or `layer` below nought alone | 146, 11.72 km | 273, 23.08 km |
+| a service way under `covered=yes` | 242, 11.79 km | 210, 8.45 km |
+| a service way `indoor=yes` or on a level below nought | 14, 1.29 km | 13, 1.30 km |
+| a service way through a building (`tunnel=building_passage`), kept by every rule | 64, 3.60 km | 38, 1.40 km |
+
+- *Car park aisles* (`service=parking_aisle`) are not in the network at all, under a roof or not. Nor are driveways,
+  drive-throughs and emergency access ways.
+- *`layer` below nought with no tunnel tag* adds 89 walked ways (7.74 km of walking) in Sydney and 105 (11.27 km) in
+  Melbourne. Many lie under shopping centres, hospitals and car parks, and are likely ramps mapped without a tunnel tag.
+  But the longest also include lanes behind shops in the open: Clarenden Place, Burwood, and Sheffields Lane, Heidelberg
+  (both `service=alley`), and Rialto Lane, Manly. Swansea Road at Lilydale is `layer=-3`. Others have nothing mapped
+  within 60 m. Only 10 of Sydney's such ways and 12 of Melbourne's pass under a bridge. The tag alone cannot tell the
+  ramps from the lanes, so the rule leaves them.
+- *`covered=yes` with no tunnel tag* is most of `covered=yes` (614 of 631 service ways in Sydney, 807 of 826 in Melbourne).
+  It is at ground level under a roof. Among the longest are the avenues at Flemington Markets (Second and Fourth
+  Avenues), the drive at Eastern Suburbs Memorial Park's crematorium, and Hannah Street's lane in Southbank. People walk
+  there. The ramps under `covered=yes` also carry `tunnel` and are closed by the rule.
+- *`indoor` and a level below nought* mostly name car park decks with no tunnel tag (66 of 81 service ways in Sydney, 36 of
+  38 in Melbourne), Melbourne Airport's among them. People walk a deck to their cars; the aisles are not in the network, and
+  these few are a deck's through roads.
+
+### The rule (`buried`, in `facts()`)
+
+A carriageway is not walked on its edge where its `tunnel` tag is `yes` or `covered` (`BURIED`), unless:
+- its `foot` tag says people may (`yes`, `designated`, `permissive` and the like), or
+- it has any `sidewalk` tag (`sidewalk`, `sidewalk:left`, `:right` or `:both`).
+
+A laneway through a building (`tunnel=building_passage`) stays walked, as does a tunnel tag of any other value. Sydney
+has three ways tagged `tunnel=building=passage`, a misspelling; they are driveways, which the network leaves out in any
+case. `tunnel` is now among the extract's `PATH_TAGS`, so `bake.sh` extracts `layers.pkl` again on the next bake.
+
+Tests (`TunnelWalk` in `tools/bake/tests/test_paths.py`, five):
+- A service way tagged `tunnel=yes` and one tagged `tunnel=covered` carry riders and no walkers. This one fails on the code
+  before the rule.
+- A service way tagged `tunnel=building_passage` keeps its walkers.
+- A tunnel tagged `foot=yes`, and one with a `sidewalk` tag, keep their walkers.
+- A lane in the open keeps its walkers.
+- A tunnel tag of a value the rule does not know (`building=passage`) keeps its walkers. This one fails on a rule that
+  closes every tunnel tag but `building_passage`.
+
+200 Python tests pass.
+
+### What it removes
+
+The network step on the kept states, with the `tunnel` tag put back on each road from the extracts (the states were kept
+before the extract kept it):
+
+| | Sydney | Melbourne |
+|---|---|---|
+| walking links on service ways in tunnels (before → after) | 248 → 135 | 441 → 78 |
+| their walking km | 7.79 → 3.66 | 13.57 → 1.55 |
+| walking km in the whole network | −3.87 (51,580.2 → 51,576.4) | −11.03 (64,585.9 → 64,574.9) |
+| riding links and km on service ways in tunnels | 252 → 238, 8.05 km both | 444 → 381, 13.77 km both |
+| riding km elsewhere, bit 7 aside | unchanged | +0.001 |
+| links with bit 7 (riders walking across) | +38 (+0.19 km) | +184 (+1.09 km) |
+| `p` tiles changed | 81 of 4,364 | 102 of 3,769 |
+
+What stays walked in tunnels is the building passages and the ways tagged for walkers. A ramp's riding links are fewer
+because walking nodes no longer cut them; their length is the same. Paths that ended on a ramp's edge are now joined to
+the next walking line (60 more loose ends joined in Sydney, 181 in Melbourne). That is why the whole network loses less
+walking than the tunnels do. Bit 7 grows where a rider now walks across a ramp's end. Melbourne's run without the rule is
+the third bake's `p` tiles byte for byte, as Sydney's was for the motorway rule.
+
+In the changed tiles most link ids stay. 47 ids go and 99 are new in Sydney, and 113 go and 268 are new in Melbourne;
+119 and 219 keep their id with other ends. No tile outside those changes.
+
+### Nothing is stranded
+
+The check (the walking graph of each run's tiles, its pieces and their lengths) looks at stops, stations and counted
+sites:
+- every node a link marks as a station, stop or wharf, and every node `stations.json` lists (25,108 such nodes in Sydney,
+  22,675 in Melbourne);
+- each counted walking site in `shared/movement/<city>/counts.json`, at its nearest walking node within 40 m (133 sites in
+  Sydney, 227 in Melbourne).
+
+None leaves the main walking network. Of those outside it (81 in Sydney, 122 in Melbourne: islands and the like), one
+place's piece shrank: Cockatoo Island's wharf, whose island network goes from 8.28 to 8.25 km. That is a 13 m service way
+in a tunnel beside the old gaol (1227046114) and 9 m of path beyond it, not the Dog Leg Tunnel visitors walk through. The
+main network loses 4.1 km
+in Sydney (50,412.1 → 50,408.0) and 19.2 km in Melbourne (63,403.5 → 63,384.3). That is the ramps themselves and the
+pieces cut off below.
+
+Pieces of the main network cut off (walking that hung on it only through a ramp's edge):
+
+| | Sydney | Melbourne |
+|---|---|---|
+| pieces, km | 5, 1.21 km | 12, 9.72 km |
+| nodes no longer walked at all (on the ramps alone) | 65 | 164 |
+
+The largest:
+- **Melbourne, 4.12 km**: the grounds of Ravenhall Correctional Centre (−37.786, 144.745), joined to the rest only by a
+  26 m service way in a tunnel (997702288). It is a prison, not a public place.
+- **Melbourne, 2.26 km**: Note Printing Australia's site at Craigieburn (−37.612, 144.944), the banknote printer, joined
+  only by two 29 m ways under `tunnel=covered` (1148793926, 1148793928).
+- **Melbourne, 1.68 km**: the footpaths the bake lays beside Melbourne Airport's terminal roads (Departure Drive, Melbourne
+  Drive, Naarm Way and Arrival Drive, partly on bridges; 45 links). They met the rest of the network only through the
+  edges of the pick-up and drop-off lanes under the car parks. The terminals' doors and the car parks' lifts are not in the
+  network, so nothing else joins them. No stop at the airport is among them: every marked stop there stays in the main
+  network.
+- **Sydney, 0.97 km**: the yard of Blacktown City Council's Works Depot at Rooty Hill (−33.769, 150.846), reached only
+  through three short `tunnel=yes` ways; some of its roads are `access=private`.
+- **Melbourne, 0.82 km**: inside Eastland's multi-storey car park.
+- The rest are 0.25 km or less: Box Hill Hospital (0.25), Melbourne Airport's short-term car park (0.13), Castle Towers
+  (0.10), Westfield Knox (three, 0.27 in all), Guests Lane (0.09), an apartment block in Hornsby (0.07), the depot again
+  (0.06), Epworth Hawthorn and Docklands (0.05 each), and Cockatoo Island (9 m).
+
+None holds a marked stop or station node.
+
+### Laneways whose tags may hide a walk
+
+The tags cannot tell a ramp from a laneway under a building mapped as a tunnel. The rule closes a few ways that people may
+walk:
+- Sydney: The Breezeway under the Roslyn Packer Theatre at Walsh Bay (151996604, 43 m).
+- Melbourne: McIlwraith Place (23554614, 71 m, at ground level). Four more go below ground and are likely car park
+  entries: Lees Place under the Paramount Centre, Church Lane, Guests Lane between the Owen Dixon Chambers, and
+  Corporation Lane #551. Also Holland Avenue under Deakin University's Central Precinct (two ways, 39 m).
+
+Closing them strands nothing but one short piece: the open middle of Guests Lane, between its two stretches under
+the Owen Dixon Chambers, 88 m of lane and paths (−37.8144, 144.9569). Walkers elsewhere go round by the streets. The
+cure for any of them is in OpenStreetMap: `tunnel=building_passage`, `foot=yes` or a `sidewalk` tag. The rule then keeps
+them walked with no change to the code.
+
+### Riding stays open on the same ways
+
+The same ways keep their riders: 4.29 km of riding links in Sydney and 12.10 km in Melbourne. Every way the rule closes to
+walkers is ridden except one in Melbourne, which is tagged `bicycle=no`. They should stay open:
+- The rule rests on the walking there being *inferred*. People walk a lane's edge in the open where it has no footpath.
+  Underground they take the lifts and stairs, which the map draws apart from the ramp. A rider rides on the carriageway,
+  in a tunnel as in the open, so the tunnel tag is no reason to doubt the riding link.
+- A bicycle is a vehicle under the road rules, which apply in car parks as on roads, and may go where a car may unless signs
+  say otherwise. Where a ramp is signed against bicycles, mappers tag `bicycle=no` or `access`, and the bake already follows
+  those tags, as it does for the one way above.
+
+Who may ride a motorway's tunnel is a separate matter, settled by its own tags and by `motor_only`.
+
+### What R, M and L must know
+
+- **M.** On the next bake of both cities, walking leaves the service ways in tunnels: 113 walking links fewer there in
+  Sydney and 363 in Melbourne (4.1 and 12.0 km). They keep their riding bit. 81 Sydney tiles and 102 Melbourne tiles
+  change, and some link ids in them (above): match the counters again there. Walkers the model sent along Eastland's and
+  Doncaster's ramps must find another way: the mapped footways into the centres, or none. The cut-off pieces above (a
+  prison, a banknote printer, a depot yard, the airport's forecourt footpaths) receive no walkers.
+- **R.** A riding link in a car park tunnel no longer carries the walking bit. Draw no walkers there.
+- **L.** Nothing new.
+
+### The reviewer's tunnel links, one by one
+
+The model's reviewer listed the estimated carriageway links in tunnels carrying 300 or more a weekday: 45 in Melbourne
+(1.65 km) and 28 in Sydney (0.70 km), shown 100 m apart as 20 and 12 places. Each place was looked up in the tiles of the
+network step without the rule and with it, and in the OpenStreetMap way under it. The rule closes 16 of Melbourne's 20 and
+6 of Sydney's 12. Of the places carrying 3,000 or more, it closes Eastland's ramp and Watergardens and leaves the walkway
+by Tanner Street; it leaves both of Sydney's open. The ten places it leaves open are all tagged `tunnel=building_passage`.
+
+**Melbourne**
+
+| a weekday | where | way | closed? |
+|---|---|---|---|
+| 7,795 | Eastland's ramp, Ringwood | 46634104, `tunnel=yes`, `layer=-1` | closed |
+| 4,521 | Watergardens Town Centre | 47532038, `tunnel=yes`, `layer=-1` | closed |
+| 3,897 | by Tanner Street, Richmond | 1362381022, `building_passage`, `foot=yes` | open: a walkway |
+| 2,895 | Westfield Doncaster, two links | 1338164936 `tunnel=yes`; 1338145996 `tunnel=covered` | closed, both |
+| 1,247 | Melbourne Airport, by the Terminal 1, 2, 3 drop-off | 1070942185, `tunnel=yes`, `layer=-1` | closed |
+| 1,075 | an alley by Johnston Street | 241204141, `tunnel=yes`, `service=alley` | closed |
+| 926 | Stiebel Place, Frankston | 689027346, `building_passage` | open: an arcade's lane |
+| 839 | Melbourne Airport, the long-term car park | 712286714, `tunnel=yes`, `covered=yes` | closed |
+| 723 | the Nepean Highway's frontage road under Westfield Southland | 405464227, `building_passage`, `sidewalk=no` | open: see below |
+| 593 | an alley by Saxon Street | 27617299, `tunnel=yes`, `service=alley` | closed |
+| 537, 511 | Eastland, by Ringwood Street | 387045940, 973001985, `tunnel=yes` | closed |
+| 463 | Springvale Homemaker Centre's loading dock entry | 134544251, `tunnel=yes` | closed |
+| 440 | a ramp at −37.82309, 144.98289 | 320312268, `tunnel=yes`, `layer=-1` | closed |
+| 440, 344 | Pacific Werribee | 967464261, 200505956, `tunnel=yes` | closed |
+| 344 | by Cecil Street | 1282803470, `building_passage` | open: see below |
+| 327 | a petrol station by the Stud Road Trail | 1166017426, `tunnel=yes` | closed |
+| 327 | Westfield Doncaster | 39017292, `tunnel=yes` | closed |
+
+**Sydney**
+
+| a weekday | where | way | closed? |
+|---|---|---|---|
+| 5,792 | Harkeith Street, Mona Vale | 674387756, `building_passage` | open: a footway beside it |
+| 5,792 | by Churchill Avenue, Strathfield | 1100968098, `building_passage` | open: a sidewalk beside it |
+| 1,598 | Terminus Road, Seven Hills' Park&Ride | 246336198, `building_passage` | open: a footway beside it |
+| 1,187 | Westfield Bondi Junction | 1531161054, `building_passage` | open: see below |
+| 1,187 | Westmead Hospital | 1029949844, `tunnel=yes`, `layer=-1` | closed |
+| 974 | Wanderers Way, Hornsby | 444750674, `tunnel=yes` | closed |
+| 839 | Macarthur Square | 56413212, `tunnel=yes`, `layer=-1` | closed |
+| 593 | Flemington Markets | 1308759364, `building_passage`, `layer=-1` | open: a market |
+| 537 | St Patrick's Seminary, Manly | 44074806, `tunnel=yes`, `layer=-1` | closed |
+| 379 | South Village | 1084032891, `tunnel=yes`, `indoor=yes` | closed |
+| 361 | Nepean Hospital | 240351486, `tunnel=yes`, `covered=yes` | closed |
+| 311 | by the Pacific Highway, Ku-ring-gai | 559755124, `building_passage` | open: a sidewalk beside it |
+
+**Why people walk where the rule leaves them**, from what the map has there:
+- *A walkway.* By Tanner Street, Richmond (8 m), the way passes through the AKM Building tagged `foot=yes`, `bicycle=yes`,
+  `motor_vehicle=private`, 10 km/h. The ways at both ends are `foot=yes` too. It is open to walkers by its tags, and 3,842
+  of its 3,897 are on their way to or from a train.
+- *A footpath beside the passage.* Harkeith Street runs 47 m through Pittwater Place, with a mapped footway (674387753)
+  beside 81% of it. The way by Churchill Avenue runs 21 m under Plaza Tower with a sidewalk (1281876854) beside all of it.
+  Terminus Road runs 82 m through Seven Hills' Park&Ride, with a footway (997068150) beside it. The Ku-ring-gai way runs
+  10 m under an apartment block with a sidewalk beside it. People walk through these passages on the footways. The
+  network walks both the footway and the carriageway's edge: the bake drops a footpath it infers along a street where a
+  mapped one runs beside it, but never drops walking on a service way's edge for that reason. So the model's walkers may
+  take the edge instead of the footway, and these four links carry them. A rule to drop the edge there is possible; it is
+  not built.
+- *An arcade's lane and a market.* Stiebel Place runs 20 m through a shop building, and The Heart Arcade (a corridor)
+  opens onto it. The way at Flemington runs 77 m through the Sydney Growers Market's building. The map does not say who
+  walks it; in a wholesale market the buyers walk among the stands, so it is likely walked.
+- *Doubtful.* Nothing on the map says people walk the other three:
+  - Westfield Bondi Junction's way runs 68 m through the centre's building with no footway beside it.
+  - The way by Cecil Street is a 7 m drive through Fry's Storage.
+  - The Nepean Highway's frontage road runs 64 m under Westfield Southland. Its edge is walked because it is tagged
+    `sidewalk=no`, which the bake reads as walking on the edge, and any `sidewalk` tag keeps a tunnel walked.
+
+  They carry 1,187, 344 and 723. Only their tags keep them open, as the rule was asked to do.
+
+### Aird Street, Parramatta (−33.81802, 151.00354, 36,178 a weekday)
+
+**What OpenStreetMap has.**
+- *Aird Street* (562378584) is `highway=service`, `surface=asphalt`, 42 m long. It has no `sidewalk` tag, no `foot` tag
+  and nothing that makes it a shared zone (it is not `living_street` and has no speed limit).
+- It leaves Church Street westward and ends on the outline of Westfield Parramatta's building. No entrance is mapped
+  there. The centre's nearest mapped entrances are 73 to 90 m to the north, and the station's exits (Argyle Street, Darcy
+  Street) are 140 to 190 m north-east.
+- An alley (562378585, `service=alley`, 54 m) leaves it 16 m short of its end and runs south beside Westfield's wall,
+  ending at nothing.
+- No footpath is mapped along Aird Street. Church Street's western sidewalk (914294138, `footway=sidewalk`) crosses its
+  mouth at the kerb.
+
+**What the network makes of it.** Service ways with no tags saying otherwise, Aird Street and the alley are walked on both
+edges. They make a dead-end spur off Church Street's sidewalk: 18 m to the alley, then 16 m west to the wall or 54 m south
+down the alley. Nothing goes through it. Church Street's carriageway is not walked; its footpaths are.
+
+**Why 36,178 walk there.** The spur leads nowhere, so every one of them starts or ends on it. The model joins each 100 m
+cell's trip ends to its six nearest walking nodes within 150 m (`assign.attach`):
+- The cell that holds Aird Street has its middle just north of the street (−33.81786, 151.00341), and three of its six
+  nodes are on the spur. It holds 57 shops, 73 jobs and 98 residents.
+- The cell to its west, inside Westfield's outline (10,106 jobs, 57 shops), has one of its six there, the spur's western
+  end.
+
+Indoor corridors are not in the network, and walks between a centre's own shops stay indoors (`malls`). So people walking
+from the station and the buses to these cells are walked down Aird Street to the nodes their ends are joined at.
+
+**Does the network put walkers where they walk? No.** People going to Westfield and the shops on Church Street walk
+Church Street's footpaths to the centre's doors. Aird Street is a lane ending at a wall. The walking edges there are right
+for a lane with no footpath, but the network joins no door to any walking line, so the model's nearest nodes to a cell's
+middle can fall on a lane behind the shops. Two remedies, not built, for the orchestrating session to choose between:
+- *in the model*: join a cell's ends at the doors mapped on the buildings it holds (Westfield Parramatta's outlines carry
+  six entrance nodes), not at the nodes nearest the cell's middle;
+- *in the network*: join each mapped entrance (`entrance=*` on a building's outline) to the nearest walking line by a
+  short link, so that doors are nodes the model can find.
+
+Either changes where many ends attach beyond Aird Street, so it wants its own round and review.
+

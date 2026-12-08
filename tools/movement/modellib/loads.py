@@ -1,0 +1,549 @@
+"""Each component's load on every link (docs/ACTIVE_TRAVEL_PLAN.md, "The design", part 2): its origins and destinations
+from G's arrays and S's stops, laid on the network by assign.run, cached in .geo/<city>/movement/model/loads/ under a hash of
+everything the load depends on (the network's version, the component, the trip ends' files), so that changing a scale costs
+nothing and a rerun after a rebake or a new TableBuilder table recomputes only what changed.
+
+A load is float32 (links, 2, columns): people a day along each link's own direction and against it, for the component's
+own mass (people for stops, the survey's or the Census's trips for components held to the survey, jobs or places for the
+others, whose scale the fit finds). A cells or pairs component has one column. A stops component has two for each band of
+the day: alightings, laid from the stop to the homes and jobs round it, and boardings, laid the same way, whose direction
+the week turns round.
+"""
+import hashlib, json, os, time
+import numpy as np
+from scipy.sparse import coo_matrix
+from scipy.spatial import cKDTree
+
+from . import network as N, assign as A, components as Cm, malls as Ml
+from .trips import BAND_KEYS, Ends, Stops
+
+ATTACH = {100: dict(k=6, reach=150.0, far=600.0), 200: dict(k=8, reach=200.0, far=800.0), 500: dict(k=8, reach=350.0, far=1500.0)}
+MARGIN_SPEED = {'walk': 0.8, 'ride': 0.6}   # the least cost a metre assumed when cutting a block's part of the network
+
+
+def councils(city, ends, root=N.ROOT):
+    """The council area (ABS 2021 LGA code, as a string; '' outside every one) of each 100 m cell's centre, cached."""
+    path = os.path.join(N.work_dir(city, root), 'councils.npz')
+    if os.path.exists(path):
+        z = np.load(path, allow_pickle=True); return z['codes'], z['idx'], z['names']
+    import shapely, sys
+    sys.path.insert(0, os.path.join(root, 'tools', 'movement'))
+    from endslib.census import read_shapes, to_local
+    ste = '2' if city == 'melbourne' else '1'
+    zp = os.path.join(root, '.geo', 'dl', 'ends', 'LGA_2021_AUST_GDA2020_SHP.zip')
+    a, geoms = read_shapes(zp, 'LGA_2021_AUST_GDA2020.shp', f"STE_CODE21 = '{ste}'", ['LGA_CODE21', 'LGA_NAME21'])
+    geoms = to_local(ends.grid, geoms)
+    X, Y = ends.centres()
+    ok = ~shapely.is_missing(geoms)
+    tree = shapely.STRtree(np.where(ok, geoms, shapely.Point(1e9, 1e9)))
+    pi, gi = tree.query(shapely.points(X.ravel(), Y.ravel()), predicate='within')
+    idx = np.full(X.size, -1); idx[pi] = gi; idx = idx.reshape(X.shape)
+    codes = np.array([str(c) for c in a['LGA_CODE21']]); names = np.array([str(c) for c in a['LGA_NAME21']])
+    np.savez(path, codes=codes, idx=idx, names=names)
+    return codes, idx, names
+
+
+def _aggregate(mass, X, Y, res):
+    """Masses (h, w) summed into blocks of res metres, each placed at its mass's centre. Returns (xy, mass) of the blocks with
+    any mass, and each block's cells (for the council rates)."""
+    k = res // 100
+    if k == 1:
+        nz = mass > 0; return np.column_stack([X[nz], Y[nz]]), mass[nz]
+    h, w = mass.shape; H, Wd = -(-h // k), -(-w // k)
+    pad = lambda a: np.pad(a, ((0, H * k - h), (0, Wd * k - w)))
+    m = pad(mass).reshape(H, k, Wd, k).sum((1, 3))
+    mx = pad(mass * X).reshape(H, k, Wd, k).sum((1, 3)); my = pad(mass * Y).reshape(H, k, Wd, k).sum((1, 3))
+    nz = m > 0
+    return np.column_stack([mx[nz] / m[nz], my[nz] / m[nz]]), m[nz]
+
+
+class Inputs:
+    """What every component of a city draws on: the network and its graphs, G's arrays, S's stops, the councils' rates."""
+
+    def __init__(self, city, box=None, inner=None, root=N.ROOT, city_path=None, procs=8):
+        self.city, self.box, self.root, self.procs = city, box, root, procs
+        self.net = N.load(city, box=box, root=root, city_path=city_path, procs=procs)
+        self.net_path = city_path or N.city_dir(city, root)
+        self.ends = Ends(city, root); self.stops = Stops(self.ends)
+        X, Y = self.ends.centres(); self.X, self.Y = X, Y
+        # origins only inside `inner` (east0, north0, east1, north1 in metres; a box run), destinations inside the network's box
+        if inner is not None: self.inner = (X >= inner[0]) & (X <= inner[2]) & (Y >= inner[1]) & (Y <= inner[3])
+        else: self.inner = np.ones_like(X, bool)
+        if box is not None:
+            self.outer = (X >= box[0] * 1000) & (X <= box[2] * 1000 + 1000) & (Y >= box[1] * 1000) & (Y <= box[3] * 1000 + 1000)
+        else: self.outer = np.ones_like(X, bool)
+        self.inner_xy = inner
+        self.codes, self.cidx, self.cnames = councils(city, self.ends, root)
+        self.graphs = {}
+
+    def graph(self, mode):
+        if mode not in self.graphs: self.graphs[mode] = A.Graph(self.net, mode, 'tobler')
+        return self.graphs[mode]
+
+    def rate_grid(self, mode):
+        """Trips a person a weekday by the mode in each cell's council (the survey's), and the basis of each council's."""
+        rates, default = Cm.survey_rates(self.city, mode, self.root)
+        per = np.array([rates.get(c, (default[0],))[0] for c in self.codes] + [default[0]])
+        return per[np.where(self.cidx >= 0, self.cidx, len(self.codes))], rates, default
+
+    def dest(self, comp):
+        """A component's destination weight in each cell, from G's arrays (the paths walked for their own sake are points of
+        their own: `leisure`)."""
+        D = np.zeros_like(self.X)
+        for name, w in comp.dest:
+            if name == 'centre_draw': D += w * self.centre_draw()
+            elif name != 'paths': D += w * self.ends.a(name)
+        return np.where(self.outer, D, 0)
+
+    def leisure(self):
+        """The paths walked for their own sake (leisure.py): (mask over links, each rule's mask, the points' xy, their metres
+        of path, the paths' nodes)."""
+        if not hasattr(self, '_leisure'):
+            from . import leisure as Le
+            P, parts = Le.paths(self.net, self.city, self.root); xy, m, nodes = Le.points(self.net, P)
+            if self.box is not None:
+                ins = (xy[:, 0] >= self.box[0] * 1000) & (xy[:, 0] <= self.box[2] * 1000 + 1000) & (xy[:, 1] >= self.box[1] * 1000) & (xy[:, 1] <= self.box[3] * 1000 + 1000)
+                xy, m = xy[ins], m[ins]
+            self._leisure = (P, parts, xy, m, nodes)
+        return self._leisure
+
+    def origin_mass(self, comp):
+        if comp.origin == 'survey':
+            V = Cm.vista(self.root)
+            share = Cm.purpose_share(V, comp.mode, (Cm.WALK_PURPOSES if comp.mode == 'walk' else Cm.RIDE_PURPOSES)[comp.key], less_work=True)
+            per, _, _ = self.rate_grid(comp.mode)
+            m = self.ends.a('residents') * per * share
+        elif comp.origin == 'from_work': m = self.ends.a('jobs') * Cm.from_work_rate(self.city, self.root)[0]
+        elif comp.origin == 'visitors': m = self.visitor_mass()
+        elif comp.origin == 'centre': m = self.centre_mass()
+        elif comp.origin == 'amenity': m = self.ends.a('shops') + self.ends.a('food')
+        elif comp.origin in ('walk_home', 'ride_home'): m = 2.0 * self.ends.a(comp.origin)     # there and back
+        else: m = self.ends.a(comp.origin)
+        return np.where(self.inner, m, 0)
+
+    def shop_visits(self):
+        """Visits a weekday a shop or a place to eat takes (the walks about a centre): the survey's trips to shop a person a
+        weekday times the box's residents, over the box's shops and places to eat. Returns (visits a place, what it rests on)."""
+        if not hasattr(self, '_shop_visits'):
+            r, basis = Cm.shop_visits(self.city, self.root)
+            res = float(self.ends.a('residents').sum()); places = float((self.ends.a('shops') + self.ends.a('food')).sum())
+            v = r * res / max(places, 1.0)
+            self._shop_visits = (v, f"{basis}, times the box's {res:,.0f} residents, over its {places:,.0f} shops and places to eat "
+                                    f"(Overture): {v:.1f} visits a place a weekday")
+        return self._shop_visits
+
+    def eat_places(self):
+        """Places to eat counted by their size where the registry holds it: in the City of Melbourne its cafes' and restaurants'
+        seats and its bars' patrons (CLUE), over the seats a place to eat has there on average (the seats and patrons of the
+        cells that have any, over Overture's places to eat in the same cells); elsewhere one each. Returns (places, what)."""
+        if not hasattr(self, '_eat'):
+            food = self.ends.a('food')
+            if self.ends.has('food_seats'):
+                sp = self.ends.a('food_seats') + self.ends.a('bar_patrons'); k = sp > 0
+                per = float(sp[k].sum()) / max(float(food[k].sum()), 1.0)
+                self._eat = (np.where(k, sp / per, food), f"in the City of Melbourne by their seats and bar patrons (CLUE), {per:.1f} a place; elsewhere one each")
+            else: self._eat = (food, 'one each')
+        return self._eat
+
+    def centre_mass(self):
+        """People present a weekday in each cell, each the origin of one walk about a centre at scale one: its jobs (Census),
+        the people its stops set down (S's alightings, every kind of stop), and the visits its shops and places to eat take."""
+        S = self.stops; m = self.ends.a('jobs').copy()
+        r = np.floor((S.xy[:, 1] - self.ends.n0) / self.ends.cell).astype(int); c = np.floor((S.xy[:, 0] - self.ends.x0) / self.ends.cell).astype(int)
+        ok = (r >= 0) & (r < self.ends.h) & (c >= 0) & (c < self.ends.w)
+        np.add.at(m, (r[ok], c[ok]), S.day('alight')[ok])
+        return m + self.shop_visits()[0] * (self.ends.a('shops') + self.ends.a('food'))
+
+    def centre_draw(self):
+        """Each cell's size as a place to go, in visits a weekday: its shops and places to eat at the visits a place takes (a
+        place to eat by its seats where the registry counts them: eat_places). A place visitors go is not in it: walk.visitors
+        lays each visit, and a visit is laid once (the orchestrator's decision on the review of e749ea1, 8 December 2026)."""
+        v = self.shop_visits()[0]
+        return v * (self.ends.a('shops') + self.eat_places()[0])
+
+    def visitor_mass(self):
+        """Walks a weekday from the places visitors go in each cell: each place's visitors a year over 365, times the walks a
+        visit (components.VISITOR_WALKS: to it and away from it)."""
+        P = Cm.visitor_places(self.city, self.root)
+        m = np.zeros((self.ends.h, self.ends.w))
+        if not P: return m
+        x, n = self.ends.grid.fwd(np.array([p[0] for p in P]), np.array([p[1] for p in P]))
+        c = np.floor((x - self.ends.x0) / self.ends.cell).astype(int); r = np.floor((n - self.ends.n0) / self.ends.cell).astype(int)
+        ok = (c >= 0) & (c < self.ends.w) & (r >= 0) & (r < self.ends.h)
+        np.add.at(m, (r[ok], c[ok]), np.array([p[2] for p in P])[ok] / 365.0 * Cm.VISITOR_WALKS)
+        return m
+
+    def profiles(self):
+        """Each class of stop's alightings and boardings by day and hour, summed over its stops inside the run: the shape
+        of a stops component's hours within a band."""
+        S = self.stops
+        r = np.clip(((S.xy[:, 1] - self.ends.n0) // 100).astype(int), 0, self.ends.h - 1); c = np.clip(((S.xy[:, 0] - self.ends.x0) // 100).astype(int), 0, self.ends.w - 1)
+        ins = self.inner[r, c]
+        return {cls: {'alight': S.alight[ins & (S.cls == cls)].sum(0), 'board': S.board[ins & (S.cls == cls)].sum(0)} for cls in ('rail', 'tram', 'bus')}
+
+    def present_within(self):
+        """The people present a weekday within CENTRE_REACH_M of each cell (centre_mass summed over the disc of cells whose
+        middles lie within it): how far the counts' scale for the walks about a centre reaches (decision 10)."""
+        if not hasattr(self, '_present'):
+            from scipy import ndimage
+            r = int(round(CENTRE_REACH_M / self.ends.cell)); yy, xx = np.mgrid[-r:r + 1, -r:r + 1]
+            self._present = ndimage.convolve(np.asarray(self.centre_mass(), np.float64), (yy ** 2 + xx ** 2 <= r * r).astype(np.float64), mode='constant')
+        return self._present
+
+    def centre_share(self, xy, part):
+        """The share of each point's walks about a centre laid at the fitted scale (part 'fit') or at one ('one'), by the
+        orchestrator's decision 10 of 8 December 2026: all at the fitted scale where the people present within 800 m are at
+        or above the lower quartile of the fit's sites' (`centre_knots`, set by model.run from the sites before any load), all
+        at one where they are at or below the least of them, and between the two in a straight line against the logarithm of
+        the people present."""
+        K = getattr(self, 'centre_knots', None)
+        if not K: raise SystemExit('the walks about a centre are laid in two parts by the knots read from the fit\'s sites: model.run sets them')
+        lo, hi = float(K['least']), float(K['quartile'])
+        rho = np.maximum(at_cells(self.present_within(), xy, self.ends, 0.0), 1e-9)
+        f = (np.clip((np.log(rho) - np.log(lo)) / (np.log(hi) - np.log(lo)), 0.0, 1.0) if hi > lo else (rho >= hi).astype(np.float64))
+        return f if part == 'fit' else 1.0 - f
+
+    def mall_cells(self):
+        """The shopping centre each cell lies in (-1 where none) and the centres' names (malls.cells): the walks between two
+        places of one centre are made inside it."""
+        if not hasattr(self, '_malls'): self._malls = Ml.cells(self.city, self.ends, self.root)
+        return self._malls
+
+    def stamp(self):
+        return [self.net.version, self.box, self.inner_xy, self.ends.stamp()]
+
+
+CENTRE_REACH_M = 800       # the people present within this distance of a cell: the walks about a centre's reach
+
+
+def at_cells(grid, xy, ends, fill):
+    """A grid's value at each point by the cell it lies in, `fill` outside the grid."""
+    r = np.floor((xy[:, 1] - ends.n0) / ends.cell).astype(int); c = np.floor((xy[:, 0] - ends.x0) / ends.cell).astype(int)
+    inside = (r >= 0) & (r < ends.h) & (c >= 0) & (c < ends.w)
+    return np.where(inside, grid[np.clip(r, 0, ends.h - 1), np.clip(c, 0, ends.w - 1)], fill)
+
+
+def _pairs(inp, comp, O_xy, D_xy):
+    o, d, flow, unit, standing, info = inp.ends.journeys(comp.mode)
+    uw = inp.ends.w * inp.ends.cell // unit; uh = inp.ends.h * inp.ends.cell // unit
+    P = coo_matrix((flow, (o, d)), shape=(uw * uh, uw * uh)).tocsr()
+
+    def unit_of(xy):
+        c = np.floor((xy[:, 0] - inp.ends.x0) / unit).astype(np.int64); r = np.floor((xy[:, 1] - inp.ends.n0) / unit).astype(np.int64)
+        ok = (c >= 0) & (c < uw) & (r >= 0) & (r < uh); return np.where(ok, r * uw + c, -1)
+    return (P, unit_of(O_xy), unit_of(D_xy)), {'standing': standing, 'source': info.get('source'), 'unit': unit}
+
+
+def calibrate_stops(inp, comp, target, what, sample=400, seed=3):
+    """The decay (per km) that gives a stops component's walks the target length: the median (what='median') or the mean,
+    in metres, of the walks from a sample of its stops, found by a few runs."""
+    G = inp.graph('walk'); S = inp.stops
+    sel = np.nonzero((S.cls == comp.cls) & (S.day('alight') + S.day('board') > 0))[0]
+    inb = inp.inner[np.clip(((S.xy[sel, 1] - inp.ends.n0) // 100).astype(int), 0, inp.ends.h - 1), np.clip(((S.xy[sel, 0] - inp.ends.x0) // 100).astype(int), 0, inp.ends.w - 1)]
+    sel = sel[inb]
+    if len(sel) > sample: sel = np.random.default_rng(seed).choice(sel, sample, replace=False)
+    O_xy = S.xy[sel]; O = (S.day('alight') + S.day('board'))[sel][:, None]
+    O_att = _stop_attach(inp, comp, O_xy)
+    Dg = inp.dest(comp); nz = Dg > 0; D_xy = np.column_stack([inp.X[nz], inp.Y[nz]]); D = Dg[nz][:, None]
+    D_att = G.attach(D_xy, **ATTACH[100])
+    mids = (A.BINS[:-1] + A.BINS[1:]) / 2
+
+    def length(beta):
+        _, st = A.run(G, O_xy, O_att, O, D_xy, D_att, D, [dict(o=0, d=0, beta=beta, reach=comp.reach)], block=1500, batch=16, procs=inp.procs)
+        h = st['hist'][0]
+        if what == 'median': c = np.cumsum(h) / h.sum(); return float(np.interp(0.5, c, A.BINS[1:]))
+        return float((h * mids).sum() / h.sum())
+    lo, hi = 0.2, 8.0; b = 2.0; tries = []
+    for _ in range(9):
+        L = length(b); tries.append((round(b, 3), round(L)))
+        if abs(L - target) < 0.02 * target: break
+        if L > target: lo = b
+        else: hi = b
+        b = (lo * hi) ** 0.5
+    N.log(f'{comp.key}: decay {b:.3f}/km gives a {what} walk of {L:.0f} m against {target} m (tries {tries})')
+    return b, tries
+
+
+def calibrate_cells(inp, comp, target, sample=500, seed=5):
+    """The decay (per km) that gives a cells component's trips the survey's mean length (metres, along the network), from a
+    sample of its origins weighted by their trips, found by a few runs as for the stops. The fault of 8 December 2026: a
+    decay taken as one over the survey's mean trip length gives that mean only where destinations lie evenly round every
+    origin; where shops cluster in strips and parks lie far apart, the gravity model's trips came out 75% longer than the
+    survey's, and the held components laid 3.0 million km on Melbourne's streets a weekday where VISTA's walkers walk 1.7."""
+    G = inp.graph(comp.mode)
+    m = inp.origin_mass(comp)
+    O_xy, O = _aggregate(m, inp.X, inp.Y, comp.res)
+    rng = np.random.default_rng(seed)
+    if len(O) > sample:
+        pick = rng.choice(len(O), sample, replace=False, p=O / O.sum()); O_xy, O = O_xy[pick], np.ones(sample)
+    O = O[:, None]; O_att = G.attach(O_xy, **ATTACH[comp.res])
+    Dg = inp.dest(comp); nz = Dg > 0; D_xy = np.column_stack([inp.X[nz], inp.Y[nz]]); D = Dg[nz][:, None]
+    D_att = G.attach(D_xy, **ATTACH[100])
+
+    def length(beta):
+        _, st = A.run(G, O_xy, O_att, O, D_xy, D_att, D, [dict(o=0, d=0, beta=beta, reach=comp.reach)], block=1500, batch=16, procs=inp.procs)
+        return float(st['dsum'][0] / max(st['trips'][0], 1e-9))
+    lo, hi = 0.05, 12.0; b = max(comp.beta, 0.1); tries = []
+    for _ in range(10):
+        L = length(b); tries.append((round(b, 3), round(L)))
+        if abs(L - target) < 0.02 * target: break
+        if L > target: lo = b
+        else: hi = b
+        b = (lo * hi) ** 0.5
+    N.log(f'{comp.key}: decay {b:.3f}/km gives a mean trip of {L:.0f} m against {target:.0f} m (tries {tries})')
+    return b, tries
+
+
+def _stop_attach(inp, comp, xy):
+    G = inp.graph('walk'); net = inp.net
+    if comp.cls == 'rail':
+        marked = np.nonzero(np.isin(net.ntype, (1, 3)))[0]; return G.attach_marked(xy, marked, 400.0, k=12, fallback=dict(k=4, reach=60.0))
+    marked = np.nonzero(net.ntype == 2)[0]; return G.attach_marked(xy, marked, 40.0, k=4, fallback=dict(k=4, reach=60.0))
+
+
+def inputs_key(inp, mode):
+    """What every cached load and decay of a mode rests on beyond the network and the trip ends (`Inputs.stamp`): what its
+    routes cost, as its graph has them (every constant of walk_costs, ride_costs and push_gaps), and the survey totals the
+    origins' trips and the decays' targets are drawn from (the city's totals.json, and Melbourne's, whose VISTA Sydney
+    borrows). The review of 8 December: a change to either had left the old loads in use."""
+    G = inp.graph(mode)
+    files = []
+    for c in sorted({inp.city, 'melbourne'}):
+        with open(os.path.join(inp.root, 'shared', 'movement', c, 'totals.json'), 'rb') as f: files.append(hashlib.sha256(f.read()).hexdigest())
+    return [N.digest(G.src, G.dst, G.link, G.cost)] + files
+
+
+def mass_key(inp, comp):
+    """What a cells component's origins weigh, for the caches: a change to the visitors' counts, a default or a survey's rate
+    lays the loads and finds the decays afresh."""
+    if comp.kind != 'cells': return None
+    return N.digest(np.round(inp.origin_mass(comp), 6), *([np.round(inp.dest(comp), 6), BALANCE] if comp.balanced else []))
+
+
+def load(inp, comp, beta=None, force=False):
+    """A component's loads (links, 2, columns) and what describes them, from the cache where it can."""
+    beta = comp.beta if beta is None else beta
+    key = N.digest(inp.stamp(), inputs_key(inp, comp.mode), comp.describe(), beta, A.NOISE, MARGIN_SPEED, ATTACH, 'v5', mass_key(inp, comp),
+                   *([N.digest(inp.leisure()[0]), PATH_ATTACH_M, STROLL] if uses_paths(comp) else []),
+                   *([N.digest(inp.mall_cells()[0], Ml.RULE)] if comp.indoor else []),
+                   *([inp.centre_knots, CENTRE_REACH_M, 'rate1'] if comp.part else []))
+    d = os.path.join(N.work_dir(inp.city, inp.root), 'loads'); os.makedirs(d, exist_ok=True)
+    path = os.path.join(d, f'{comp.key}-{key}.npy'); mpath = path[:-4] + '.json'
+    if os.path.exists(path) and os.path.exists(mpath) and not force:
+        with open(mpath) as f: info = json.load(f)
+        return np.load(path, mmap_mode='r'), info
+    t0 = time.time(); G = inp.graph(comp.mode)
+    D_xy, D, D_att = destinations(inp, comp, G)
+    info = {'component': comp.key, 'beta': beta, 'reach': comp.reach, 'version': inp.net.version}
+    pairs = None
+    if comp.kind == 'stops':
+        S = inp.stops; sel = (S.cls == comp.cls)
+        cols, O = [], []
+        for b in BAND_KEYS:
+            for what in ('alight', 'board'):
+                O.append(S.band(what, b)); cols.append(dict(o=len(cols), d=0, beta=beta, reach=comp.reach))
+        O = np.column_stack(O)
+        r = np.clip(((S.xy[:, 1] - inp.ends.n0) // 100).astype(int), 0, inp.ends.h - 1); c = np.clip(((S.xy[:, 0] - inp.ends.x0) // 100).astype(int), 0, inp.ends.w - 1)
+        sel &= inp.inner[r, c] & (O.sum(1) > 0)
+        O_xy, O = S.xy[sel], O[sel]
+        O_att = _stop_attach(inp, comp, O_xy)
+        info['columns'] = [f'{b}.{w}' for b in BAND_KEYS for w in ('alight', 'board')]
+        info['origins'] = int(sel.sum()); info['mass'] = O.sum(0).round(1).tolist()
+        block = 1500
+    else:
+        m = inp.origin_mass(comp)
+        O_xy, O = _aggregate(m, inp.X, inp.Y, comp.res); O = O[:, None]
+        O_att = G.attach(O_xy, **ATTACH[comp.res])
+        cols = [dict(o=0, d=0, beta=beta, reach=comp.reach)]
+        if comp.kind == 'pairs':
+            pz, pinfo = _pairs(inp, comp, O_xy, D_xy); pairs = [pz]; cols[0]['pair'] = 0; info['pairs'] = pinfo
+        info['columns'] = ['day']; info['origins'] = int(len(O)); info['mass'] = [round(float(O.sum()), 1)]
+        block = 1500 if comp.reach <= 2500 else 3000
+    lim = comp.reach * (1 + A.NOISE / 2) + 600
+    old = G.fastest; G.fastest = max(G.fastest, MARGIN_SPEED[comp.mode])
+    present, w = O[:, 0].copy(), None          # the people present at each origin, before the balance
+    try:
+        if comp.balanced:           # held at both ends: the trips balanced on the decays, then laid as balanced
+            O, D, info['balance'] = balance(G, O_xy, O_att, O, D_xy, D_att, D, cols, block, inp.procs, comp.key)
+            if comp.part:            # one balance, its walks laid in two parts: at the fitted scale and at one (decision 10)
+                w = inp.centre_share(O_xy, comp.part); whole = float(O[:, 0].sum())
+                O = np.maximum(O * w[:, None], O * 1e-9)       # every origin keeps a little: the same blocks, the same costs
+                info['balance']['part'] = {'of': comp.part, 'knots': inp.centre_knots, 'sent': round(float(O[:, 0].sum()), 1),
+                                           'share': round(float(O[:, 0].sum()) / max(whole, 1e-9), 4)}
+            r = np.clip(((O_xy[:, 1] - inp.ends.n0) // inp.ends.cell).astype(int), 0, inp.ends.h - 1)
+            c = np.clip(((O_xy[:, 0] - inp.ends.x0) // inp.ends.cell).astype(int), 0, inp.ends.w - 1)
+            k = inp.cidx[r, c]; s = np.bincount(np.where(k >= 0, k, len(inp.codes)), weights=O[:, 0], minlength=len(inp.codes) + 1)
+            info['balance']['sentByCouncil'] = {str(inp.codes[i]): round(float(s[i]), 1) for i in range(len(inp.codes)) if s[i] > 0}
+        indoor = None
+        if comp.indoor:             # shops under one roof are one place: the walks between two places of one centre made inside it
+            unit = inp.mall_cells()[0]; uo, co = Ml.of(O_xy, unit, inp.ends, cells=True); ud, cd = Ml.of(D_xy, unit, inp.ends, cells=True)
+            indoor = (uo, ud, co, cd)          # with the cells, a cell's walk to itself told apart
+        L, st = A.run(G, O_xy, O_att, O, D_xy, D_att, D, cols, block=block, batch=16, procs=inp.procs, label=comp.key, pairs=pairs,
+                      arrivals=bool(getattr(comp, 'stroll', False)), indoor=indoor, per_origin=comp.part == 'fit')
+    finally:
+        G.fastest = old
+    if getattr(comp, 'stroll', False):        # the walk along the paths, from where each walk to them ends
+        L2, st2, how = stroll(inp, comp, st['arrive'][0][-len(inp.leisure()[2]):], st)     # the paths' points come last
+        info['legs'] = how
+        if L2 is not None:
+            L = L + L2; st['dsum'] = st['dsum'] + st2['dsum']
+    info['trips'] = st['trips'].round(1).tolist(); info['lost'] = st['lost'].round(1).tolist()
+    if comp.indoor: info['indoor'] = st['indoor'].round(1).tolist(); info['indoorCell'] = st['indoorCell'].round(1).tolist()
+    if comp.part == 'fit':          # where the fitted scale holds in full: the people present, the walks sent and laid from them
+        full = w >= 1.0
+        info['rate'] = {'cells': int(full.sum()), 'present': round(float(present[full].sum()), 1), 'sent': round(float(O[full, 0].sum()), 1),
+                        'laid': round(float(st['laidO'][full, 0].sum()), 1),
+                        'what': 'the cells whose people present within 800 m are at or above the lower quartile of the fit sites\' (the fitted scale in full): '
+                                'the people present there, the walks the balance sends from them and the walks laid from them on the network, at scale one'}
+    info['meanKm'] = (st['dsum'] / np.maximum(st['trips'], 1e-9) / 1000).round(3).tolist()
+    h = st['hist'].sum(0); c = np.cumsum(h) / max(h.sum(), 1e-9)
+    info['medianM'] = float(np.interp(0.5, c, A.BINS[1:])) if h.sum() > 0 else None
+    info['seconds'] = round(time.time() - t0, 1)
+    np.save(path, L)
+    with open(mpath, 'w') as f: json.dump(info, f, indent=1)
+    N.log(f"{comp.key}: {info['origins']:,} origins, trips {sum(info['trips']):,.0f}, lost {sum(info['lost']):,.0f}, {info['seconds']} s")
+    return np.load(path, mmap_mode='r'), info
+
+
+BALANCE = {'tries': 500, 'tol': 0.01, 'floor': 1e-6}   # the draws held to at most their share: at most this many rounds, within 1%, factors held above the floor
+
+
+def balance(G, O_xy, O_att, O, D_xy, D_att, D, cols, block, procs, label=''):
+    """A component held at both ends (the orchestrator's decision 9 of 8 December 2026): each origin sends at most its mass,
+    each destination draws at most its share of all that is sent (its weight over the weight of every destination any origin
+    reaches), and the trips between them follow each origin's mass times each destination's weight times the decay. A factor
+    on each destination, at first one, is lowered in turn wherever the destination draws more than its share, until none
+    does by more than 1% (or its factor reaches the floor); a factor is never raised, so a place that draws less than its
+    share keeps what its neighbours send it. Where an origin's mass is more than the destinations in its reach can draw (a
+    hospital's staff and the one cafe beside it), the draws are kept to their share and the walks beyond them are not made.
+    Equality at both ends (Furness's method) was tried first and set aside: where a place's neighbours within reach send
+    less than its share, its factor rose without end (on Sydney's centre a third of the factors reached a million and a
+    tenth the floor, after 60 rounds), while the draws held to at most their share come down to it from above and send the
+    same walks within 0.1% (on Sydney's centre all 500 rounds run, the draws still above their share being those whose
+    walkers reach nothing else, and the walks sent change by 0.03% between the 200th round and the 500th). Returns the origins' masses and the destinations' weights that a production-held run (assign.run, on the same
+    perturbed costs) lays as balanced, and what was found."""
+    from scipy.sparse import csr_matrix as _csr
+    _, st = A.run(G, O_xy, O_att, O, D_xy, D_att, D, cols, block=block, batch=16, procs=procs, label=label + ' (decays)', matrix=True)
+    oi, dj, f = st['matrix']
+    F = _csr((f, (oi, dj)), shape=(len(O), len(D)))
+    o, d = O[:, 0].astype(np.float64), D[:, 0].astype(np.float64)
+    ro = np.asarray(F.sum(1)).ravel() > 0; rd = np.asarray(F.sum(0)).ravel() > 0
+    share = float(o[ro].sum()) / max(float(d[rd].sum()), 1e-12); C = share * d * rd       # each destination's share of all sent
+    b = np.ones(len(d)); rounds = 0
+    for rounds in range(1, BALANCE['tries'] + 1):
+        R = F @ (d * b); q = np.where(R > 0, o / np.where(R > 0, R, 1), 0)
+        inn = d * b * (F.T @ q)
+        over = (inn > C * (1 + BALANCE['tol'])) & (b > BALANCE['floor'])
+        if not over.any(): break
+        b = np.where(over, np.maximum(b * C / np.where(inn > 0, inn, 1), BALANCE['floor']), b)
+    R = F @ (d * b); q = np.where(R > 0, o / np.where(R > 0, R, 1), 0); inn = d * b * (F.T @ q)
+    above = inn > C * (1 + BALANCE['tol'])
+    cap = np.where(above, C / np.where(inn > 0, inn, 1), 1.0)          # a draw still above its share kept to it
+    w = d * b * cap
+    sent = o * np.where(R > 0, (F @ w) / np.where(R > 0, R, 1), 0)
+    drawn = inn * cap
+    over = float((inn - C)[above].sum())
+    how = {'rounds': rounds, 'share': round(share, 4), 'mass': round(float(o.sum()), 1),
+           'sent': round(float(sent.sum()), 1), 'unmade': round(over, 1), 'unreached': round(float(o[~ro].sum()), 1),
+           'drawsAtShare': round(float((np.abs(drawn[rd] / C[rd] - 1) < 0.05).mean()), 4),
+           'drawsBelowHalf': round(float((drawn[rd] < 0.5 * C[rd]).mean()), 4),
+           'factorsAtFloor': round(float((b[rd] <= BALANCE['floor'] * 1.0001).mean()), 4), 'pairs': int(F.nnz)}
+    N.log(f"{label}: balanced in {how['rounds']} rounds, {how['sent']:,.0f} of {how['mass']:,.0f} sent, {how['unmade']:,.0f} beyond the draws' share, "
+          f"{how['unreached']:,.0f} with nothing in reach; {how['drawsAtShare']:.0%} of draws within 5% of their share, {how['drawsBelowHalf']:.0%} below half of it, "
+          f"{how['factorsAtFloor']:.0%} of factors at the floor")
+    # every origin that had mass keeps a little, so that the run's blocks, and so its perturbed costs, are the same
+    O2 = np.where(o > 0, np.maximum(sent, o * 1e-9), 0)[:, None]
+    return O2, w[:, None], how
+
+
+PATH_ATTACH_M = 150.0    # metres: a path's node joins the nearest of the points within this (leisure.points)
+STROLL = {'lo': 0.01, 'hi': 12.0, 'sample': 500, 'seed': 7, 'tries': 12, 'tol': 0.02}    # the walk along the paths' decay, found by halving
+
+
+def uses_paths(comp):
+    return any(name == 'paths' for name, _ in comp.dest)
+
+
+def destinations(inp, comp, G):
+    """A component's destinations: (xy, weights (n, 1), attachments). Cells of G's arrays join the network at their nearest
+    nodes; the points on the paths walked for their own sake join it at the paths' own nodes (leisure.py), weighted by their
+    metres of path times the component's weight for them."""
+    Dg = inp.dest(comp); nz = Dg > 0
+    D_xy = np.column_stack([inp.X[nz], inp.Y[nz]]); D = Dg[nz][:, None]
+    D_att = G.attach(D_xy, **ATTACH[100])
+    pw = sum(w for name, w in comp.dest if name == 'paths')
+    if pw:
+        _, _, pxy, pm, pnodes = inp.leisure()
+        pa = G.attach_marked(pxy, pnodes, PATH_ATTACH_M, k=ATTACH[100]['k'], fallback=ATTACH[100])
+        D_xy = np.concatenate([D_xy, pxy]); D = np.concatenate([D, (pw * pm)[:, None]])
+        D_att = (np.concatenate([D_att[0], pa[0]]), np.concatenate([D_att[1], pa[1]]))
+    return D_xy, D, D_att
+
+
+def stroll(inp, comp, arrive, st1):
+    """The walk along the paths walked for their own sake (the orchestrator's decision of 8 December 2026): each walk the
+    component lays from a home to a point on the paths carries on from that point to another point of them by the shortest
+    way, spread by each point's metres of path and a decay found so that the walk to the paths and the walk on from them
+    come to the survey's mean length for the component's purposes (components.trip_length). Where the paths run on, the
+    shortest way keeps to them; from a pocket park it takes the streets to the next. Kept to the paths alone (the walking
+    graph cut to them), Sydney's walk on from the nearest reached 143 m at most against the 640 m wanted: the paths nearest
+    most homes are a small park's.
+    The walk to the paths goes to the nearest of them (components.NEAREST_PATHS): at the published decay for a walk for
+    recreation (Iacono et al. 2008, 0.7 a km) it came to 2,047 m in Sydney, twice the survey's 971 m, and left nothing to
+    walk along them. Returns (load or None, its stats, what was found)."""
+    target, basis = Cm.trip_length(inp.city, comp, inp.root)
+    trips = float(st1['trips'][0]); approach = float(st1['dsum'][0]) / max(trips, 1e-9)
+    how = {'survey': {'meanM': round(float(target), 1), 'basis': basis}, 'approach': {'beta': comp.beta, 'meanM': round(approach, 1), 'trips': round(trips, 1)}}
+    want = target - approach
+    if want <= 0 or trips <= 0:
+        how['stroll'] = {'meanM': 0.0, 'why': 'the walk to the paths alone is as long as the survey\'s'}; return None, None, how
+    P, _, pxy, pm, pnodes = inp.leisure()
+    G = inp.graph(comp.mode)
+    att = G.attach_marked(pxy, pnodes, PATH_ATTACH_M, k=ATTACH[100]['k'], fallback=ATTACH[100])
+    D = pm[:, None]; go = arrive > 0
+    rng = np.random.default_rng(STROLL['seed']); idx = np.nonzero(go)[0]
+    pick = rng.choice(idx, min(STROLL['sample'], len(idx)), replace=False, p=arrive[idx] / arrive[idx].sum()) if len(idx) else idx
+
+    def length(b):
+        _, s = A.run(G, pxy[pick], (att[0][pick], att[1][pick]), np.ones((len(pick), 1)), pxy, att, D, [dict(o=0, d=0, beta=b, reach=comp.reach)],
+                     block=1500, batch=16, procs=inp.procs)
+        return float(s['dsum'][0] / max(s['trips'][0], 1e-9))
+    lo, hi = STROLL['lo'], STROLL['hi']; b = 1.0; tries = []
+    for _ in range(STROLL['tries']):
+        Lm = length(b); tries.append((round(b, 4), round(Lm)))
+        if abs(Lm - want) < STROLL['tol'] * want: break
+        if Lm > want: lo = b
+        else: hi = b
+        b = (lo * hi) ** 0.5
+    if Lm < want and b <= STROLL['lo'] * 1.01: N.log(f'{comp.key}: the walk along the paths reaches {Lm:.0f} m at most, against {want:.0f} m')
+    old = G.fastest; G.fastest = max(G.fastest, MARGIN_SPEED[comp.mode])
+    try:
+        L2, s2 = A.run(G, pxy[go], (att[0][go], att[1][go]), arrive[go][:, None], pxy, att, D, [dict(o=0, d=0, beta=b, reach=comp.reach)],
+                       block=1500, batch=16, procs=inp.procs, label=comp.key + ' on from the paths')
+    finally:
+        G.fastest = old
+    how['stroll'] = {'beta': round(b, 4), 'wantM': round(want, 1), 'meanM': round(float(s2['dsum'][0] / max(s2['trips'][0], 1e-9)), 1),
+                     'trips': round(float(s2['trips'][0]), 1), 'lost': round(float(s2['lost'][0]), 1), 'tries': tries,
+                     'paths': {'links': int(P.sum()), 'km': round(float(inp.net.length[P].sum()) / 1000, 1), 'points': int(len(pxy))}}
+    on = float((np.asarray(L2[P], np.float64).sum((1, 2)) * inp.net.length[P]).sum()) / max(float(s2['dsum'][0]), 1e-9)
+    how['stroll']['onPaths'] = round(on, 3)
+    N.log(f"{comp.key}: walk to the paths {approach:.0f} m, on from them {how['stroll']['meanM']:.0f} m (decay {b:.3f}/km, {on:.0%} of it on the paths), against the survey's {target:.0f} m")
+    return L2, s2, how
+
+
+def band_km(inp, comps, loads, infos):
+    """Kilometres each component lays on the network in each band (people times the length of each link, both ways), at
+    scale one: (bands, fitted components) and (bands,) for the held ones together."""
+    Lk = inp.net.length.astype(np.float64) / 1000
+    fitted = [c for c in comps if not c.fixed]
+    K = np.zeros((len(BAND_KEYS), len(fitted))); Kh = np.zeros(len(BAND_KEYS))
+    for c in comps:
+        L = loads[c.key]; info = infos[c.key]
+        if c.kind == 'stops':
+            k = np.array([sum(float((np.asarray(L[:, :, info['columns'].index(f'{b}.{w}')], np.float64).sum(1) * Lk).sum()) for w in ('alight', 'board')) for b in BAND_KEYS])
+        else:
+            base = float((np.asarray(L[:, :, 0], np.float64).sum(1) * Lk).sum())
+            k = np.array([base * c.band_share(b) for b in BAND_KEYS])
+        if c.fixed: Kh += k
+        else: K[:, fitted.index(c)] = k
+    return K, Kh

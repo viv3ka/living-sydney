@@ -80,4 +80,6 @@ for sid, v in pts.items():
         for sd, c, y in vs:
             j = int(round(sd / g.length * (m - 1))); y = y if y >= 0 else (yy[j] if on[j] else -1); L_ += [int(round(c[0])), int(round(-c[1])), round(float(y), 1) if y >= 0 else -1]
         bus.setdefault(rid, []).append([int(d)] + L_)
+# the bus routes by id: a shape several routes share gives them in a set's order, which changes from run to run
+bus = dict(sorted(bus.items()))
 json.dump(dict(rail=out, bus=bus), open(OUT + '/shapes.json', 'w'), separators=(',', ':')); print(len(out), len(bus), sum(len(b) for v in bus.values() for b in v))

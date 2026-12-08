@@ -1,0 +1,135 @@
+"""The model's lines in shared/movement/parameters.json (section `model`): the decays it finds for the walks to stops, by city,
+and the choices it makes that no source supports (null, with why and the fallback it uses), so that the file says what the
+model rests on. Written by `python tools/movement/model.py CITY --parameters`; the stops' decays change with the network, so
+rerun it after a rebake.
+"""
+import json, os
+
+from . import network as N
+from . import fit as F, week as W, assign as A, leisure as Le, components as Cm, loads as Ld
+
+STOPS = ('rail', 'tram', 'bus')
+
+
+def assumed(fallback, why, src, unit=None, note=None):
+    p = {'value': None}
+    if unit: p['unit'] = unit
+    p |= {'src': src, 'standing': 'assumed', 'why': why, 'fallback': fallback}
+    if note: p['note'] = note
+    return p
+
+
+def choices():
+    """The choices the model makes without a source: the same in both cities."""
+    M = 'workstream M, tools/movement/modellib'
+    return {
+        'routeNoise': assumed([1.0, 1.0 + A.NOISE], 'each batch of origins draws every link\'s cost times a factor uniform between one and the detour ratio and takes the shortest, so that routes spread over the near-shortest ones, as Sevtsuk, Basu and Chancey\'s enumeration of routes within the detour ratio does; how people choose among them is assumed',
+                              f'{M}/assign.py (NOISE), bounded by reach.betweenness.detour', note='a factor of the link\'s cost'),
+        'ridePreference': assumed({'kind': dict(A.RIDE_PREF), 'streetByClassBeside': {str(k): v for k, v in A.RIDE_STREET.items()}},
+                                  'Broach, Dill and Gliebe 2012 value an off-street path at about a quarter less distance and a bicycle boulevard at a sixth less, read in an abstract and at second hand; the factors for busy streets are assumed',
+                                  f'{M}/assign.py (RIDE_PREF, RIDE_STREET)', unit='a factor on a ride\'s time'),
+        'pushAcross': assumed({'pace': A.PUSH, 'withinM': A.PUSH_M}, 'a rider walks a bicycle along any walk of up to 30 m between riding links, at walking pace (four times a level ride\'s cost a metre), so that an untagged crossing or connector does not close the way; how far riders will walk a bicycle is assumed',
+                              f'{M}/assign.py (PUSH, PUSH_M, push_gaps)', unit='a factor on a metre ridden; metres'),
+        'shoreAsPark': assumed(20, 'a metre of shore or of track draws riders out for recreation as 20 m2 of park does; assumed',
+                               f'{M}/components.py (ride.recreation)', unit='m2 of park a metre'),
+        'visitorsToFood': assumed(0.1, 'visitors walk between the places they go and, at a tenth of a place\'s weight, to each place to eat nearby; the tenth is assumed',
+                                  f'{M}/components.py (walk.visitors)', unit='a place to eat against a place visitors go'),
+        'visitorsInDaylight': assumed(0.5, 'half of the walks between the places visitors go keep to daylight (the class\'s daylight share); the half is assumed',
+                                      f'{M}/components.py (walk.visitors)', unit='share'),
+        'workReturn': assumed(2, 'the Census counts journeys to work on one day, one way; each is laid as a walk or ride out before noon and one back after, the same way, which is assumed',
+                              f'{M}/components.py (walk.work, ride.work)', unit='trips a journey'),
+        'escortAsSchool': assumed('education and escort', 'VISTA\'s walks to accompany someone are laid with the walks to school, to the schools, since most escort walks on a weekday morning are to school; assumed',
+                                  f'{M}/components.py (walk.school)'),
+        'correctionFade': assumed(int(W.FADE_M), 'a count\'s correction fades along the network as exp(-d / 250 m); the distance is assumed',
+                                  f'{M}/week.py (FADE_M)', unit='m'),
+        'correctionReach': assumed(int(W.FADE_MAX), 'a count\'s correction stops 1 km along the network; assumed', f'{M}/week.py (FADE_MAX)', unit='m'),
+        'correctionLimit': assumed(int(W.RATIO_LIMIT), 'a count\'s ratio to the model is held between a quarter and four on the links round it, the site\'s links taking it in full, and a link round it moves toward the count and never past it; the limits are assumed', f'{M}/week.py (RATIO_LIMIT)', unit='ratio'),
+        'countAge': assumed({'lessAYear': round(F.AGE_WEIGHT, 4), 'fullWithinYears': F.FULL_YEARS},
+                            'a count a year older weighs a third less in the fit; it corrects the week as strongly, in full within a year of the newest count, and its links are marked observed only where it corrects in full; the rates are assumed',
+                            f'{M}/fit.py (AGE_WEIGHT, FULL_YEARS, strength)', unit='weight a year; years'),
+        'notCounting': assumed(F.DEAD_WALK, 'a pedestrian counter recording fewer people than this on an average weekday is taken for one that was not counting, and is out of the fit, the test and the correction; the threshold is assumed',
+                               f'{M}/fit.py (DEAD_WALK)', unit='people a weekday'),
+        'tiedAt': assumed(W.TIED_AT, 'decided by the orchestrator on the review of e749ea1 (8 December 2026), for the plan\'s rule that a figure is shown as tied to a count only near one: a link is tied where the counts\' share of its correction is at least a half, and estimated under it, its figure keeping whatever light correction it has; a decision, not a measurement', f'{M}/week.py (TIED_AT, basis)', unit='share of the correction'),
+        'leaveOutTogether': assumed(int(F.CLUSTER_M), 'the plan asks that neighbours be left out together: each site is predicted by a fit that left out every site within this distance of it; the distance is assumed',
+                                    f'{M}/fit.py (CLUSTER_M)', unit='m'),
+        'fitScaleWithin': assumed(int(F.RATIO_LIMIT), 'each component the counts may scale takes one scale over the whole week, between a quarter and four times its laid level, its hours its rhythm\'s; the walks to stops stand at their laid level; the limits are assumed',
+                                  f'{M}/fit.py (RATIO_LIMIT)', unit='ratio'),
+        'fitEarnsItsPlace': assumed('more sites within two, smaller misses in logs', 'a form of the model is written only if, at the sites left out with their neighbours, it beats every simpler form on both counts, and the model as laid otherwise; the rule is assumed',
+                                    f'{M}/fit.py (choose)'),
+        'leisurePaths': assumed({'shoreM': Le.SHORE_M, 'shorePathM': Le.SHORE_PATH_M, 'nameM': Le.NAME_M, 'waterM2': Le.WATER_M2, 'driveM': Le.DRIVE_M,
+                                 'driveParkM2': Le.DRIVE_PARK_M2, 'closeM': Le.CLOSE_M, 'areas': list(Le.AREAS), 'promenade': Le.PROMENADE.pattern, 'promenadeKinds': list(Le.NAMED_KINDS)},
+                                'the paths people walk for pleasure are chosen by the path from OpenStreetMap: paths and tracks in a park, garden, recreation ground or nature reserve or on a beach; a street\'s footpath where it is a drive\'s through parkland of ten hectares or more, the footpath and the street\'s carriageway both in it (parks less than 20 m apart taken as one parkland), not along a park\'s edge or through a small park; paths, shared paths, cycleways, tracks and steps within 100 m of the shore (a foreshore trail beside the beach road), and a street\'s footpath or a mall within 25 m of it, the shore being the coastline, a river, lake, bay or harbour of a hectare or more, or a beach; and those along a path named a promenade, esplanade, foreshore, boardwalk, beach, coastal walk or bay run, a street of such a name being a street. The distances and areas are assumed',
+                                f'{M}/leisure.py (SHORE_M, SHORE_PATH_M, NAME_M, WATER_M2, DRIVE_M, DRIVE_PARK_M2, CLOSE_M, PROMENADE)', unit='m; m2'),
+        'strollAlongPaths': assumed({'nearestPerKm': Cm.NEAREST_PATHS}, 'a walk for pleasure goes from home to the nearest of those paths and carries on to other points of them by the shortest way for the rest of the survey\'s mean length of a walk for recreation; that it goes to the nearest and walks the rest so is assumed',
+                                    f'{M}/loads.py (stroll)'),
+        'visitorsByKind': assumed(dict(Cm.VISITORS_BY_KIND), 'a place visitors go without an open count of its visitors (the State\'s published visits, Wikidata\'s visitors per year) takes a default by OpenStreetMap\'s kind of place; most of each kind are small, a lookout or a gallery that sells pictures, and the figures are a guess',
+                                  f'{M}/components.py (VISITORS_BY_KIND); the counts in shared/movement/<city>/visitors.json (tools/movement/visitors.py)', unit='visitors a year'),
+        'visitorWalks': assumed(Cm.VISITOR_WALKS, 'each visit is two walks, to the place and away from it, laid between the place and the other places visitors go, food nearby and the paths of parks, foreshores and promenades; a weekday takes a year\'s 365th; both are assumed',
+                                f'{M}/components.py (VISITOR_WALKS), loads.py (visitor_mass)', unit='walks a visit'),
+        'visitorsToPaths': assumed(Cm.VISITOR_PATH_WEIGHT, 'visitors walk to those paths as well, a kilometre of them weighing as one of the places visitors go; the weight is assumed',
+                                   f'{M}/components.py (walk.visitors)', unit='a metre of path against a place visitors go'),
+        'centreWalks': assumed(1.0, 'the walks about a centre are laid at one walk a day for each person present a weekday (a cell\'s jobs, the people its stops set down, the visits its shops and places to eat take) and the counts set their scale, between a quarter and four times that, where the counts reach (centreReach); one walk each before the counts speak is assumed',
+                               f'{M}/components.py (walk.centre), loads.py (centre_mass)', unit='walks a person present a weekday'),
+        'centreDraw': assumed(None, 'a cell draws the walks about a centre by its size as a place to go, in visits a weekday: each shop and place to eat takes the visits a place takes by the survey\'s trips to shop (shopVisits), a place to eat in the City of Melbourne by its seats and bar patrons over the seats a place to eat has there; a place visitors go draws its visits by walk.visitors alone, so that a visit is laid once (the orchestrator\'s decision on the review of e749ea1, 8 December 2026); that a place draws by those visits is assumed',
+                              f'{M}/loads.py (centre_draw, eat_places, shop_visits)'),
+        'centreReach': assumed(None, 'the counts\' scale for the walks about a centre holds where the people present within 800 m are at or above the lower quartile of the walking fit\'s sites\' (centreKnots), the scale is one walk a person present where they are at or below the least of them, and between the two it runs in a straight line against the logarithm of the people present; the knots are read from the fit\'s sites alone, and the rule is assumed',
+                               f'{M}/loads.py (Inputs.centre_share, present_within), fit.py (centre_knots)'),
+        'centreBalance': assumed(dict(Ld.BALANCE), 'the walks about a centre are held at both ends: each cell sends at most what it holds and draws at most its share of all the walks sent, a factor on each draw lowered in turn until it does, and the walks that the places in a cell\'s reach cannot take are left unmade; the walks between shops\' decay and reach (2 a km, 800 m) are borrowed for them; the rule is assumed',
+                                 f'{M}/loads.py (balance)'),
+        'classes': assumed({'walk': 48, 'ride': 24}, 'how finely the page\'s week tells links apart is a choice, under the contract\'s 256', 'workstream M, tools/movement/model.py (make_week)', unit='classes'),
+    }
+
+
+def _text(o, ind):
+    """The file's own layout: a parameter on one line, the objects round it one key a line, indented by one space a level."""
+    if 'standing' in o: return json.dumps(o, ensure_ascii=False)
+    pad = ' ' * (ind + 1)
+    return '{\n' + ',\n'.join(f'{pad}{json.dumps(k)}: {_text(v, ind + 1)}' for k, v in o.items()) + '\n' + ' ' * ind + '}'
+
+
+def record(city, calib, root=N.ROOT, strolls=None, centre=None):
+    """Write the city's stops' decays, the decays of the trips held to the survey's lengths, the walk for its own sake's
+    along the paths (`strolls`: {key: the load's legs}) and the shared choices into parameters.json's `model` section, the
+    file's last, leaving every other line as it was. Returns the city's decays."""
+    path = os.path.join(root, 'shared', 'movement', 'parameters.json')
+    with open(path, encoding='utf-8') as f: text = f.read()
+    P = json.loads(text); m = P.get('model', {})
+    dec = m.setdefault('stopDecay', {}).setdefault(city, {})
+    trips = m.setdefault('tripDecay', {}).setdefault(city, {})
+    for key, how in (strolls or {}).items():
+        trips.pop(key, None)                 # no longer held to the survey's length by one decay
+        st = how.get('stroll') or {}
+        if st.get('beta') is None: continue
+        trips[key + '.along'] = {'value': st['beta'], 'unit': 'per km',
+                                 'src': f'computed by workstream M (tools/movement/model.py --parameters): the decay exp(-beta d) at which {key}\'s walks on from the paths walked for their own sake in {city.capitalize()} come to {st["wantM"]:.0f} m, the survey\'s mean of {how["survey"]["meanM"]:.0f} m ({how["survey"]["basis"]}) less the walk to the nearest of the paths, {how["approach"]["meanM"]:.0f} m; they came out at {st["meanM"]:.0f} m',
+                                 'standing': 'computed'}
+    for key, b in calib.items():
+        if key.endswith('.how'): continue
+        how = calib[key + '.how']; cls = key.split('.', 1)[1]
+        if cls not in STOPS or not key.startswith('walk.'):
+            whence = 'workplaces' if key == 'walk.lunch' else 'homes'
+            trips[key] = {'value': round(float(b), 3), 'unit': 'per km',
+                          'src': f'computed by workstream M (tools/movement/model.py --parameters): the decay exp(-beta d) at which {key}\'s trips from {city.capitalize()}\'s {whence}, on the baked network, have the survey\'s mean length, {how["target"]} m ({how.get("basis")}); the mean came out at {how["tries"][-1][1]} m',
+                          'standing': 'computed'}
+            continue
+        dec[cls] = {'value': round(float(b), 3), 'unit': 'per km',
+                    'src': f'computed by workstream M (tools/movement/model.py --parameters): the decay exp(-beta d) at which the walks between {city.capitalize()}\'s {cls} stops and the homes and jobs round them, on the baked network, average {how["target"]} m, {how["basis"]}; they came out at {how["tries"][-1][1]} m',
+                    'standing': 'computed'}
+    if centre:              # the visits a shop or a place to eat takes a weekday (the walks about a centre)
+        v, basis = centre['shopVisits']
+        m.setdefault('shopVisits', {})[city] = {'value': round(float(v), 1), 'unit': 'visits a place a weekday',
+                                                'src': f'computed by workstream M (tools/movement/model.py --parameters): {basis}; places to eat {centre["eatPlaces"]}',
+                                                'standing': 'computed'}
+        K = centre.get('knots')
+        if K:               # where the counts' scale for the walks about a centre reaches (decision 10)
+            m.setdefault('centreKnots', {})[city] = {'value': {'least': K['least'], 'quartile': K['quartile']}, 'unit': 'people present within 800 m a weekday',
+                                                     'src': f'computed by workstream M (tools/movement/model.py --parameters): the people present within 800 m of the {K["sites"]} walking sites in {city.capitalize()}\'s fit, at the least of them and at their lower quartile (their median {K["median"]:,.0f}, the most {K["most"]:,.0f})',
+                                                     'standing': 'computed'}
+    m = ({'stopDecay': m['stopDecay'], 'tripDecay': m['tripDecay']} | ({'shopVisits': m['shopVisits']} if 'shopVisits' in m else {})
+         | ({'centreKnots': m['centreKnots']} if 'centreKnots' in m else {}) | choices())
+    head = text[:text.index(',\n "model": {')] if '\n "model": {' in text else text.rstrip()[:-1].rstrip()
+    out = head + ',\n "model": ' + _text(m, 1) + '\n}\n'
+    P2 = json.loads(out); P.pop('model', None); P2m = P2.pop('model')
+    if P2 != P or P2m != m: raise ValueError('parameters.json would change outside its model section')
+    with open(path, 'w', encoding='utf-8') as f: f.write(out)
+    return dec

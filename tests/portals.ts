@@ -42,6 +42,9 @@ export interface Moves {
   /** spans in which every sum of the pedestrian table holds `share` of what the table holds (rows going from hours already
    *  seen whole, as an answer cut short does), its newest minutes as they are */
   cut?: { from: number; to: number; share: number }[];
+  /** the pedestrian table's oldest minute at `now`, where it holds less than sixteen hours: the minutes before it are gone
+   *  from it, as after the table empties each night and comes back holding only the minutes since about 1:10 am */
+  oldest?: (now: number) => number;
 }
 
 /** The world's count for counter `id` in `hour`, from its usual. */
@@ -147,7 +150,8 @@ export interface PedWorld { ids: string[]; json: (now: number) => (url: string) 
  * The City's pedestrian counters (com-pedestrian-silent-56.json's 99, at their places), counting by the minute: each hour's
  * count spread over minutes of the hour chosen by lot. The per-minute table holds sixteen hours, its newest minute 36 minutes behind;
  * while the portal is away its newest minute stands still, and the minutes it should have loaded then come at the end, or
- * never. `drain`, spans in which the table answers every request with an empty list.
+ * never. `drain`, spans in which the table answers every request with an empty list. Asked for each counter's newest minute,
+ * it gives its oldest as well where the request asks for it (`min(sensing_datetime)`).
  */
 export function pedWorld(moves: Moves & { drain?: { from: number; to: number }[] }): PedWorld {
   const cut = fx('com-pedestrian-silent-56.json') as { locations: any[] }, table = countsTable();
@@ -179,6 +183,7 @@ export function pedWorld(moves: Moves & { drain?: { from: number; to: number }[]
   const shows = (id: string, m: number, now: number) => {
     const f = front(now);
     if (m >= f || m < f - 16 * H) return false;
+    if (moves.oldest && m < moves.oldest(now)) return false;
     if (lost(m)) return false;
     // a first look in part: some counters' minutes come `partLag` after the others', each counter's in order (which counters
     // lag changes from hour to hour)
@@ -194,12 +199,15 @@ export function pedWorld(moves: Moves & { drain?: { from: number; to: number }[]
     if (req.empty(u) || draining(now)) return [];
     const f = front(now);
     if (u.includes('max(sensing_datetime)')) {
+      // each counter's newest minute, and its oldest where the request asks for it
+      const firstToo = u.includes('min(sensing_datetime)');
       return ids.flatMap((id) => {
-        for (let h = Math.floor((f - MIN) / H) * H; h >= f - 17 * H; h -= H) {
+        let last: number | undefined, first: number | undefined;
+        for (let h = Math.floor((f - MIN) / H) * H; h >= f - 17 * H && (firstToo || last == null); h -= H) {
           const ms = minutes(id, h, hour(h).get(id)!);
-          for (let i = ms.length - 1; i >= 0; i--) { const m = h + ms[i] * MIN; if (shows(id, m, now)) return [{ location_id: id, last: iso(m) }]; }
+          for (let i = ms.length - 1; i >= 0; i--) { const m = h + ms[i] * MIN; if (shows(id, m, now)) { last ??= m; first = m; } }
         }
-        return [];
+        return last == null ? [] : [{ location_id: id, last: iso(last), ...(firstToo ? { first: iso(first!) } : {}) }];
       });
     }
     const m = /sensing_datetime >= date'([^']+)' and sensing_datetime < date'([^']+)'/.exec(u)!, share = (moves.cut ?? []).find((c) => now >= c.from && now < c.to)?.share ?? 1;
