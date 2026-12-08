@@ -1495,19 +1495,21 @@ no count changes, and no counter is called missing that was not:
   sound counter called missing; without it, the fallback's 11 as before.
 - `cost` C4 and C5: 7 counters on their usual at 2:44 am, where they were off the map.
 - `ten-minutes` N4 and N5: 12 and 62 on their usual at 3:39 and 2:49 am, where they were off the map.
-- `late-dead`: 31, 10 and 3 counters with "No count for this hour." where they were off the map.
+- `late-dead`: the dead counters at the first looks after the table's return, up to 31 at once, with "No count for this
+  hour." where they were off the map.
 - `real-morning`, `real-restart`, `log-replay`: counters 124 and 134 on their usual with "No count for this hour." from
   9:14 to 9:38 am on the log's real answers, where they were off the map. (The reviewer's `real-morning` passes no oldest
   minute; my copy that passes the log's gives the same with it, and 134 then "since at least 2 am" at 9:39.)
 - `takeover-log`: the same as the review's, 0 polls failed.
 
-The ten-minute marks, the lines, Casey and every other script: the same.
+The lines, Casey and every other script: the same.
 
 ### Measured under production's limits
 
 On node 22.23.1 with `NODE_OPTIONS='--max-old-space-size=640 --expose-gc'`, at `9455aef`. The pedestrian poll on the log's
 real answers (the review's `ped-poll.mts`, three runs): 6.3 to 6.4 ms a poll, slowest 7.1 to 8.4 ms, heap 12.6 MB before
-and 13.1 MB after 2,000 polls, peak 29 to 30 MB; the review gave 6.3 to 6.5 ms and the same heaps at `a9c627c`.
+and 13.1 MB after 2,000 polls, peak 29 to 30 MB; the review gave 6.3 to 6.5 ms, heap 12.0 to 12.5 MB and peak 29 MB
+at `a9c627c`.
 `fail-memory`: the pedestrian cases' heap after collection within 0.6 MB of where it began, the standings 38 KB.
 `quality_cold.ts` and `measure5.mts` read the count lines' adapter, which this does not touch: cold in December 16 to 17
 MB and 30 to 32 ms, cold in October 18 to 22 MB and 32 to 35 ms, the daily read 16 to 20 MB and 6 to 7 ms (9 MB at
