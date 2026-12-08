@@ -6,10 +6,12 @@ import { describe, expect, it } from 'vitest';
 import { CITY } from '../shared/city.ts';
 import type { Entity } from '../shared/model.ts';
 import { Store } from '../server/src/core/store.ts';
+import { Db } from '../server/src/core/db.ts';
+import { People } from '../web/src/engine/people.ts';
 import { at, local } from '../server/src/movement/day.ts';
 import { ArrivalWatch, fixOf, SEEN_HOLD } from '../server/src/movement/arrivals.ts';
 import { servicesIn, Stations } from '../server/src/movement/stations.ts';
-import { PresentHour, readTables } from '../server/src/movement/hour.ts';
+import { HISTORY_EVERY, PERIOD, PresentHour, readTables } from '../server/src/movement/hour.ts';
 import type { MovementReading } from '../shared/movement/shapes.ts';
 
 const tables = readTables()!;
@@ -79,5 +81,51 @@ describe("the trains' hold: 45 s from the look that first showed a train's place
     // a tenth or so missed where the server looks every 15 s, and none invented
     expect(got.n).toBeLessThanOrEqual(got.u);
     if (look === 15) expect(got.n / got.u).toBeGreaterThan(0.88);
+  });
+});
+
+describe('history: playback draws a reading at every moment, through the context call as the page makes it', () => {
+  const B = HISTORY_EVERY;
+  /** An hour of the server from `from`: a reading every 15 s, written to history each minute `phase` s into the five-minute
+   *  block (main.ts writes once a minute from whenever the server started). */
+  const serve = (phase: number, from = at('2026-12-08', 10, CITY.timeZone), minutes = 60) => {
+    const db = new Db(':memory:'), store = new Store(), hour = new PresentHour(store, db, { ...tables, drawn: null }, HERE), seen = new Map<string, string>();
+    for (let s = 0; s <= minutes * 60; s += 5) { const t = from + s * 1000; if (s % 15 === 0) hour.tick(t); if (s % 60 === phase % 60) db.writeEvents(store, seen); }
+    return db;
+  };
+  /** What /api/history/context gives for playback at `t` (main.ts): the newest row at or before the block's start. */
+  const context = (db: Db, t: number) => (db.envAt(Math.floor(t / 300e3) * 300e3) as { key: string; value: unknown }[]).find((e) => e.key === 'movement')?.value as MovementReading | undefined;
+  /** Playback from `start` for `seconds`, a second at a time: the page asks for the context again once playback has moved more
+   *  than five minutes from where it last asked (web/src/ui/clock.ts), and draws the reading only before its end (the page's
+   *  own People.readingAt). The share of seconds with a reading drawn, and the oldest drawn, s. */
+  const play = (db: Db, start: number, seconds: number) => {
+    let ctxT = -Infinity, held: MovementReading | undefined, drawn = 0, oldest = 0;
+    for (let pt = start; pt < start + seconds * 1000; pt += 1000) {
+      if (Math.abs(pt - ctxT) > 5 * 60e3) { ctxT = pt; held = context(db, pt); }
+      const r = People.prototype.readingAt.call({ reading: held ?? null } as unknown as People, pt) as MovementReading | null;
+      if (r) { drawn++; oldest = Math.max(oldest, (pt - r.t) / 1000); }
+    }
+    return { share: drawn / seconds, oldest };
+  };
+  for (const phase of [0, 5, 20, 40, 55]) it(`draws a reading at every second of half an hour, at most a quarter of an hour old, wherever playback begins (made up: a quiet morning from 10 am, the server's minute ${phase} s into each block)`, () => {
+    const db = serve(phase), t0 = at('2026-12-08', 10, CITY.timeZone);
+    for (const start of [0, 10, 20, 60, 150, 290]) {
+      const got = play(db, t0 + 15 * 60e3 + start * 1000, 30 * 60);
+      expect(got.share, `beginning ${start} s into a block`).toBe(1);
+      expect(got.oldest).toBeLessThanOrEqual(15 * 60);
+    }
+  });
+  it("keeps in history a row that ends two blocks and a period after its own block, with no pulses", () => {
+    const db = serve(40, at('2026-12-08', 10, CITY.timeZone), 15);
+    const rows = (db.db.prepare("select body from env where key = 'movement' order by t").all() as { body: string }[]).map((r) => JSON.parse(r.body).value as MovementReading);
+    expect(rows.length).toBeGreaterThan(2);
+    for (const r of rows) { expect(r.until).toBe((Math.floor(r.t / B) + 3) * B + PERIOD); expect(r.pulses).toEqual([]); }
+  });
+  it('ends the row of the block from 11:55 pm at midnight, as the reading does (made up: Friday 11 December)', () => {
+    const db = serve(40, at('2026-12-11', 23.75, CITY.timeZone), 14);
+    const rows = (db.db.prepare("select body from env where key = 'movement' order by t").all() as { body: string }[]).map((r) => JSON.parse(r.body).value as MovementReading);
+    const midnight = at('2026-12-12', 0, CITY.timeZone), last = rows.filter((r) => r.t < midnight).at(-1)!;
+    expect(last.until).toBe(midnight);
+    expect(rows.filter((r) => r.t >= midnight).every((r) => r.until! > midnight)).toBe(true);
   });
 });

@@ -138,11 +138,11 @@ describe.runIf(CITY.id === 'melbourne')("finding C: the counters' sentence keeps
 });
 
 describe("finding D: the reading history keeps stands for its block, and ends with it and one period more", () => {
-  it('gives playback a reading at every moment of two blocks, each row ending a period after its block (made up: a quiet morning from 8:30, read every 15 s, written to history every minute as main.ts writes it)', () => {
+  it('gives playback a reading at every moment of two blocks, each row ending two blocks and a period after its own (one period until round 5, whose test goes through the context call; made up: a quiet morning from 8:30, read every 15 s, written to history every minute as main.ts writes it)', () => {
     const store = new Store(), db = new Db(':memory:'), hour = new PresentHour(store, db, { ...tables, drawn: null }, HERE), seen = new Map<string, string>(), t0 = at('2026-12-08', 8.5, CITY.timeZone);
     for (let t = t0; t < t0 + 10 * 60e3; t += 15e3) { hour.tick(t); if ((t - t0) % 60e3 === 0) { db.writeEvents(store, seen); } }
     const rows = (db.db.prepare("select t, body from env where key = 'movement' order by t").all() as { t: number; body: string }[]).map((r) => JSON.parse(r.body).value as MovementReading);
-    expect(rows.map((r) => [r.t - t0, r.until! - t0])).toEqual([[0, HISTORY_EVERY + PERIOD], [HISTORY_EVERY, 2 * HISTORY_EVERY + PERIOD]]);
+    expect(rows.map((r) => [r.t - t0, r.until! - t0])).toEqual([[0, 3 * HISTORY_EVERY + PERIOD], [HISTORY_EVERY, 4 * HISTORY_EVERY + PERIOD]]);
     // what playback finds at each moment of the two blocks is a reading still good then
     for (let t = t0; t < t0 + 2 * HISTORY_EVERY; t += 5e3) { const r = db.envAt(t).find((e: { key: string }) => e.key === 'movement')?.value as MovementReading; expect(r && t <= r.until!, `at ${(t - t0) / 1000} s`).toBe(true); }
     // the store's own reading still ends two periods after it is made

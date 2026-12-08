@@ -84,10 +84,13 @@ export class PresentHour {
     this.watch = new ArrivalWatch(this.stations);
     this.book = new FullnessBook(tables.stations.fullness, kv(db, KV.fullness));
     this.rain = RainMemory.from(kv(db, KV.rain));
-    // to history once a five-minute block, without its pulses: /api/history/context reads a block at a time, and a pulse
-    // lives four minutes (pulses.ts KEEP), so a pulse in history would never be drawn. The row stands for its block, so it
-    // ends with the block and one period more (the page draws no reading past its `until`, people.ts `readingAt`)
-    db?.historyOf?.('movement', { every: HISTORY_EVERY, form: (r) => ({ ...r, value: { ...(r.value as MovementReading), pulses: [], until: Math.min((Math.floor(r.t / HISTORY_EVERY) + 1) * HISTORY_EVERY + PERIOD, this.midnightAfter(r.t)) } }) });
+    // to history once a five-minute block, without its pulses: a pulse lives four minutes (pulses.ts KEEP), and the row is
+    // drawn for longer. /api/history/context gives the newest row at or before the block's start, which is the block before's
+    // (the row is made with the server's first minute in its block, up to 45 s in), and the page asks again only once playback
+    // has moved five minutes (clock.ts); so the row ends two blocks and a period after its own, and playback always has a
+    // reading, at most about a quarter of an hour old (the page draws none past its `until`, people.ts `readingAt`). Never
+    // past the city's midnight: the next day's first rows say their own day.
+    db?.historyOf?.('movement', { every: HISTORY_EVERY, form: (r) => ({ ...r, value: { ...(r.value as MovementReading), pulses: [], until: Math.min((Math.floor(r.t / HISTORY_EVERY) + 3) * HISTORY_EVERY + PERIOD, this.midnightAfter(r.t)) } }) });
   }
 
   /** The reading for `now`, or null where it breaks the contract or fails: said once in the server's log, and the next tick
