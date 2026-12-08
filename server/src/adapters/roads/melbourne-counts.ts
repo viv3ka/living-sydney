@@ -5,7 +5,7 @@ import { judgeCounter, judgeFeed, quietHours, RULE, shownAs, staleFeed, step, wh
 import { readings } from '../env/_readings.ts';
 import { span } from './melbourne-sensors.ts';
 import { CsvRows, flat, readCsv, yielder } from './_csvrows.ts';
-import { COMING, emptyAnswer, fell, lesser, lesserFailed, Unsound, countsTable, feedNote, keep, kept, KIND_LABEL, kindOfDay, meanWords, noCount, quality, remember, tableDays, tableUsual, usualEntity, type Kept } from './_quality.ts';
+import { COMING, EMPTY_FOR, emptyAnswer, fell, lesser, lesserFailed, Unsound, countsTable, feedNote, keep, kept, KIND_LABEL, kindOfDay, meanWords, noCount, quality, remember, tableDays, tableUsual, usualEntity, type Kept } from './_quality.ts';
 
 export { kindOfDay, tableUsual } from './_quality.ts';
 
@@ -534,7 +534,7 @@ export async function pollLines(ctx: AdapterContext, now: number, rule: Rule = R
     }
   }
   if (!lineDay.places.size) throw new Error('count lines: the archive placed no line');
-  let list: Entity[] | undefined;
+  let list: Entity[] | undefined, what = 'count lines: the newest hour';
   if (Number.isFinite(newest) && !behind) {
     const at = newest;
     // the hour judged before, while it was the newest, is judged again, whole, once a newer hour has come: its rows may have
@@ -552,22 +552,40 @@ export async function pollLines(ctx: AdapterContext, now: number, rule: Rule = R
       again != null ? hourRows(again) : undefined,
     ]);
     if (!Array.isArray(rows) || !Array.isArray(alive)) throw new Error('count lines: the API answered with no list');
+    const asked = `the list of lines that counted since ${when(aliveFrom, now)}`;
+    what = rows.length ? `count lines: ${asked}` : `count lines: the hour from ${when(at, now)}`;
+    // each line's newest row the store holds from the days asked over
+    const held = new Map<string, number>();
+    for (const [id, c] of Object.entries(k.counters)) for (const h of c.hours ?? []) if (h.n != null && h.at >= aliveFrom && h.at < at && h.at > (held.get(id) ?? -Infinity)) held.set(id, h.at);
     // the hour the API has just named its newest, answered with no rows, is taken as the API answering empty; so is no line
-    // alive in the days asked over, where the store holds a line's count from them
-    const aliveSound = alive.length > 0 || !Object.values(k.counters).some((c) => c.hours?.some((h) => !!h.n && h.at >= aliveFrom && h.at < at));
-    if (rows.length && aliveSound) {
+    // alive in the days asked over, where the store holds a line's row from them
+    if (rows.length && (alive.length > 0 || !held.size)) {
+      // a line left out of the lines alive whose row the store holds from those days is the API answering short: a failed
+      // poll, the list as it was, until it has left that line out for ten minutes (when it first did is kept in memory only,
+      // as `empty` is). Then it is that line's absence, the answer is taken, and the line is taken as last counting in its
+      // newest row the store holds: the others keep their counts
+      const named = new Set(alive.map((a) => String(a.countlineid))), left = alive.length ? [...held.keys()].filter((id) => !named.has(id)) : [];
+      const marks = Object.fromEntries(left.map((id) => [id, k.left?.[id] ?? now]));
+      if (left.length) k.left = marks; else delete k.left;
+      const early = left.filter((id) => now - marks[id] < EMPTY_FOR);
+      if (early.length) {
+        keep(ctx, k);
+        const mins = Math.round((now - Math.min(...early.map((id) => marks[id]))) / MIN);
+        throw new Error(`count lines: ${asked} leaves out ${early.length} line${early.length === 1 ? '' : 's'} that did${mins ? `, as it has for ${mins} minute${mins === 1 ? '' : 's'}` : ''}`);
+      }
+      const all = left.length ? [...alive, ...left.map((id) => ({ countlineid: id, last: new Date(held.get(id)!).toISOString() }))] : alive;
       // a look again that holds fewer lines than the one before is set aside (unless such looks at the hour, as the hour
       // shown, have stood ten minutes): nothing is judged from it, and it shows nothing
       if (again != null) {
-        try { stepLines({ rows: before, alive, places: lineDay.places, table, hour: [again, again + HOUR], k, rule, whole: true, now }); } catch (e) { if (!(e instanceof Unsound)) throw e; }
+        try { stepLines({ rows: before, alive: all, places: lineDay.places, table, hour: [again, again + HOUR], k, rule, whole: true, now }); } catch (e) { if (!(e instanceof Unsound)) throw e; }
       }
-      try { list = judgeLines({ rows, alive, places: lineDay.places, table, hour: [at, at + HOUR], now, k, rule }); } catch (e) { if (e instanceof Unsound) lesserFailed(ctx, now); throw e; }
+      try { list = judgeLines({ rows, alive: all, places: lineDay.places, table, hour: [at, at + HOUR], now, k, rule }); } catch (e) { if (e instanceof Unsound) lesserFailed(ctx, now); throw e; }
       delete k.empty;
     }
   }
   if (!list) {
     // nothing new: the newest hour three hours old, or the API answering empty for ten minutes (until then the poll fails here)
-    if (behind) delete k.empty; else k = emptyAnswer(ctx, now, Number.isFinite(newest) ? "count lines: the newest hour's rows, or the lines alive," : 'count lines: the newest hour');
+    if (behind) delete k.empty; else k = emptyAnswer(ctx, now, what);
     list = judgeLines({ rows: [], alive: [], places: lineDay.places, table, hour: [due, due + HOUR], now, k, rule, stale: (behind ? newest + HOUR : k.newest) ?? null });
   }
   ctx.note?.(feedNote(k.feed, now, LINES));

@@ -68,10 +68,11 @@ export function countsTable(): Map<string, CountSite> {
 /** What an adapter keeps between runs: its feed's standing and each counter's, with the counter's newest judged hours and,
  *  where the adapter follows it, the counter's newest minute as the table last showed it (`seen`); when the feed's newest
  *  count came (`newest`), for the words of a table that answers empty; and the hour whose look was taken after it fell
- *  (`fell`), which is shown as counts only if it qualifies. Two marks of a run of failed polls are kept in memory only, for a
+ *  (`fell`), which is shown as counts only if it qualifies. The marks of a run of failed polls are kept in memory only, for a
  *  run begun before a stop is not this process's: while the portal answers empty where it holds counts, when it began to
- *  (`empty`); while its looks at the hour shown hold less than the look before, when they began to (`lesser`). */
-export interface Kept { feed?: Standing; counters: Record<string, { st?: Standing; hours?: CounterHour[]; seen?: number }>; newest?: number; empty?: number; lesser?: number; fell?: number }
+ *  (`empty`); while its looks at the hour shown hold less than the look before, when they began to (`lesser`); while the count
+ *  lines' list of lines alive leaves out a line whose row is held, when it began to, by line (`left`). */
+export interface Kept { feed?: Standing; counters: Record<string, { st?: Standing; hours?: CounterHour[]; seen?: number }>; newest?: number; empty?: number; lesser?: number; fell?: number; left?: Record<string, number> }
 
 /**
  * The standings each adapter holds for the life of the process, by its context (one per adapter): the store is read only when
@@ -138,7 +139,7 @@ export function sound(k: any, now = Date.now()): Kept {
 /** Keep them for the next run: in memory, and in the store for a month, without the marks of a run of failed polls. */
 export function keep(ctx: Pick<AdapterContext, 'cacheSet'> & Partial<Pick<AdapterContext, 'cacheGet' | 'log'>>, k: Kept): void {
   memory.set(ctx, structuredClone(k));
-  const { empty: _, lesser: __, ...stored } = k;
+  const { empty: _, lesser: __, left: ___, ...stored } = k;
   try { ctx.cacheSet?.('quality', stored, 30 * DAY); } catch { /* optional */ }
   if (!told.has(ctx)) {
     told.add(ctx);
