@@ -7,11 +7,23 @@ The weeks were written into clones in this worktree, never into N's worktree or 
 Melbourne 30281ba2ee, Sydney 7eae6431e1) and of N's third (`.geo/<city>/movement/bake3-city`, Melbourne 9a69060edf,
 Sydney c2e598723d; again with the review of c82caf4's mends, `bake5-city`, with the second review's walking round,
 `bake7-city`, with walking's last round, `bake8-city`, with the walks about a centre, `bake9-city`, with decision 10
-and walking's last mends, `bake10-city`, with the round on the words, `bake11-city`, and with the review of e749ea1,
-`bake12-city`). The results are the third bakes' with the review of e749ea1's mends (e7717ad, 38696a9); the earlier
-runs' are kept below for the record.
+and walking's last mends, `bake10-city`, with the round on the words, `bake11-city`, with the review of e749ea1,
+`bake12-city`, and with the five decisions on aee8348, `bake13-city`). The results are the third bakes' with the five
+decisions (2199fb1); the earlier runs' are kept below for the record.
 
 ## In short
+
+The five decisions on aee8348 are built (2199fb1). A trail beyond 25 m of the shore is the foreshore's only where
+nothing built stands between it and the water; a count is apart only where more than half its links are paths; a form
+with a scale at its bound is not written; within a shopping centre each building is a roof. Both cities are written
+again in `bake13-city` (Melbourne `v` 8cd5c584cf, Sydney 8af0ea7997), proved by `write.prove`, the review's check and
+`validate.ts`. Circular Quay's three street counts and Elizabeth Street are back in Sydney's fit, which writes the walks
+about a centre alone at 1.03, 78 of 112 sites within ×2 left out with their neighbours; Melbourne writes the centre at
+2.72, 77 of 121. Riding is written as laid in both cities, its fits having stood at their bound. The paths lose 153 km
+in Melbourne and 109 km in Sydney, and the four named foreshores keep most of theirs but not all, the cause measured
+link by link. Highpoint is indoors again under its roofs, Chadstone and Eastland stay indoors, and Rouse Hill's Main Street and
+QV's laneways are walked outdoors. Four things are the orchestrator's (the section's last list). The rest of this section is the earlier
+rounds', whose figures stand where this round does not replace them.
 
 The review of e749ea1 is done (e7717ad, 38696a9). A visit is laid once; a link is tied where the counts' share of its
 correction is half or more; the paths take trails within 100 m of the shore and a street's footpath only on a drive
@@ -66,6 +78,310 @@ reviewer's statement, below).
 | The table of the test in `movement.json` and here | `fit`, each site in the band the page looks its link up in, and below; walking's `how` the sentence a visitor reads, the record's terms in `terms`; the test apart in the paths' own source (`sources[].fit`) and the report (`modes.walk.apart`) | the same |
 | Where the model is worst, on a map | each run draws them (`.geo/<city>/movement/model/worst-*.svg`) | the same |
 | Only `w`, `r`, `meta.json`'s `v` and `movement` change | yes, by `write.prove` and again by the review's check | yes |
+
+## The five decisions on aee8348
+
+The orchestrator's five decisions on the round at aee8348, and bake13. All are built (2199fb1), each test red first:
+five new tests (`TheFiveDecisions`), and the paths' record test brought to the new tie. Both cities are written again
+from fresh clones of the untouched `bake3-pristine` (`bake13-city`: Melbourne `v` 8cd5c584cf, Sydney 8af0ea7997),
+each proved by `write.prove`, by the review's `check_write.py` and by `validate.ts`. Nothing was tuned after the test;
+nothing was pushed. `tiedAt`'s standing stays `assumed`, the decision named in `why`.
+
+### The shore: nothing built between a trail and the water
+
+A trail (a path, shared path, cycleway, track or steps, not on a bridge) between SHORE_M (25 m) and SHORE_PATH_M (100 m)
+of the shore is the foreshore's only where the straight line from its middle to the nearest point of the shore crosses
+no building, no carriageway and no railway (`leisure.choose`, rule `leisure-5`). The buildings are read from the extract
+near the trails the wider reach may take (`built.buildings`, a new module the roofs read too: Melbourne 23,565 of
+677,400 buildings, Sydney 22,839 of 419,254, in 47 and 31 s, cached); a carriageway is the bake's classes motorway to
+service not in a tunnel, as for the drives; a railway is the bake's rail layer not in a tunnel (railways, tramways,
+light rail). Within 25 m the rule is as it was. A crossing is never a trail: it already was not (the network's kind
+`crossing` is not a way of its own), and the test now says so.
+
+What leaves the paths (`paths13.py`), and nothing comes in:
+
+| | Melbourne | Sydney |
+|---|---|---|
+| The paths, bake12 | 5,291.6 km (126,765 links) | 3,860.0 km (84,925) |
+| This round | 5,138.9 km (114,621) | 3,751.1 km (76,194) |
+| The shore's rule alone | 1,036.3 km to 841.5 | 1,044.4 km to 893.0 |
+| Left, by what stands between (each link by the first of a street, a railway, a building, a service road) | 152.7 km: a street 116.6, a building 19.1, a service road 14.8, a railway 2.2 | 108.9 km: a street 65.4, a building 24.4, a service road 17.4, a railway 1.7 |
+| Its named ways, the longest | none within 25 m 17.4 km, the Bay Trail 3.6, Beach Road 3.6, Beaconsfield Parade 2.4, Sanctuary Lakes South Boulevard 2.0, Palm Beach Drive 2.0, Beach Street 1.5, the Nepean Highway 1.5, Lorimer Street 1.4, the Peninsula Link Trail 1.4 | none within 25 m 24.9 km, Pittwater Road 2.8, Badgerys Creek Road 0.8, Burns Bay Road 0.8, St Albans Street 0.8, Hickson Road 0.7, the Wakehurst Parkway 0.7, Bennelong Parkway 0.7, the Cahill Expressway 0.6 |
+
+**The four named places do not keep all they had in bake12.** By the link (`paths13.py`, the same links as `check12.py`'s; what stands between from `block13.py`, over the links taken
+off within the place):
+
+| Place | bake12 | bake13 | What stands between the links taken off and the water |
+|---|---|---|---|
+| The Bay Trail at Brighton | 2.03 km of 3.30 | 1.60 km | a car park's service roads and aisles (394 m of links), buildings (127 m), the Esplanade (58 m) |
+| The Bay Trail at Sandringham | 2.14 km of 4.56 | 1.73 km | car parks' aisles (470 m), Beach Road (314 m), service roads (63 m), a building (55 m), Jetty Road (18 m) |
+| The St Kilda foreshore at the Sea Baths | 1.87 km of 3.88 | 1.65 km | Jacka Boulevard (423 m: the paths on its landward side), a building (108 m), a driveway (93 m) |
+| The Bondi to Bronte walk at Tamarama | 1.72 km of 5.07 | 1.49 km | buildings (161 m), Pacific Avenue (83 m), Tamarama Marine Drive (39 m) |
+
+Some of the Bay Trail itself leaves (`block13c.py`): 0.33 km at Brighton and 0.24 km at Sandringham, where a beach car
+park lies between it and the sand. At St Kilda and Tamarama none of what leaves is on a named path: it is the paths
+behind Jacka Boulevard and behind the buildings on the foreshore. Measured and not built, should the orchestrator want
+the named places whole: if a service road (a car park's aisle, a driveway) did not count as built, Brighton would get
+back 0.35 km of the 0.43 it loses and Sandringham 0.22 of 0.42, St Kilda and Tamarama nothing, and over the cities
+Melbourne would keep 14.8 km more and Sydney 17.4; if a building under 100 m² did not, 1.3 and 1.6 km; a clear line to
+any shore within 100 m rather than the nearest, 1.7 and 1.8 km. One more thing the measuring
+turned up: for 8.3 km of Melbourne's links taken off and 13.7 km of Sydney's the nearest "shore" is a patch of sand
+under a tenth of a hectare (natural=sand outside a golf course, which the shore takes for a beach: a sandpit or a
+volleyball court, likely); the beach rule takes any such patch, and the orchestrator may want a least size for it.
+
+At the Quay, two of the three street counts go back to the fit by this rule: Alfred Street's (two of its three links
+on the paths in bake12) and Young Street's (one of two) now have none of their links on the paths. George Street's keeps one of its two, a tie, and goes back by the next rule. Their written figures are as
+before (Alfred Street's link 9,985 a weekday, observed; George Street's 12,790 and Young Street's 17,215, tied): a count
+corrects the week whether it is in the fit or apart. Left out with their neighbours, the fit puts Alfred Street at ×2.09
+its count of 18,994, Young Street at ×1.88 of 16,846 and George Street at ×0.42 of 17,832.
+
+A railway or a carriageway on a bridge stands between as the rule reads, since only a tunnel is excepted: the path at
+Enterprize Park, 27 m from the Yarra, runs under the Flinders Street Viaduct and leaves (below). Were a road or railway
+on a bridge not counted as between, 3.9 km of Melbourne's trails would come back and 3.1 km of Sydney's
+(`bridges13.py`); I kept the rule as written.
+
+### A count is apart only where more than half its links are paths
+
+`fit.sets` takes a count apart where its share of links on the paths is more than `ON_PATHS` (0.5): half is a tie, and
+the tie is the street's. I read "a count named for a street is a street's" as the reason the tie goes to the street,
+not as a rule by name: the rule by name went in the review of 8 December 2026 (mend 3), and a count named for a street
+standing wholly on a park's path (St Kilda Road at Alexandra Gardens) stays apart. If the orchestrator meant a rule by
+name as well, it is one line in `fit.sets`. `test_the_paths_record_is_by_the_link` asserted the old tie and now asserts
+the new.
+
+What moves, from each report's `modes.walk.apart.names`:
+
+| | Melbourne | Sydney |
+|---|---|---|
+| Apart, bake12 to bake13 | 31 to 29 | 10 to 6 |
+| Back to the fit by the tie | none: none of Melbourne's counts stood at exactly half | Elizabeth Street, west side, Redfern to Phillip Streets (one link of two); George Street, Argyle to Alfred Streets (one of two) |
+| Back to the fit by the shore | Capital City Trail, path, at Harbour Esplanade (its links 33 to 42 m from Victoria Harbour, the Esplanade's carriageway and tramway between); COM Pole 1671, Enterprize Park at Queens Bridge (the viaduct above) | Alfred Street, George to Pitt Streets (two links of three, now none); Young Street, Alfred to Bridge Streets (one of two, now none) |
+| Came apart | none | none |
+
+St Kilda Rd–Alexandra Gardens stays apart: its one link is a shared path in the gardens.
+
+The paths' record, as each report has it (`modes.walk.apart`; within ×2 (×3), the median ratio, the root mean square of
+the misses in logs):
+
+| | Melbourne, 29 counts (bake12: 31) | Sydney, 6 counts (bake12: 10) |
+|---|---|---|
+| The written form | 9 (13), ×0.31, 2.51 (10 (13), ×0.30, 2.46) | 2 (3), ×0.29, 2.97 (4 (7), ×0.56, 2.35) |
+| The flat guess | 9 (13), ×1.92, 1.70 | 3 (4), ×1.81, 1.08 |
+| The line on distance | 11 (13), ×0.77, 1.43 | 4 (4), ×1.15, 0.80 |
+| Sound | no | no |
+
+Sydney's six are Circular Quay East at the Oz Jet (×0.72 of 36,212), Prince Alfred Park (×1.02), Hyde Park at Park
+and Elizabeth Streets (×0.17), the Glebe Foreshore Walk (×0.21), Rozelle Bay at Jubilee Park (×0.001) and Sydney Park
+(×0.40). The paths themselves: Melbourne 114,621 links, 5,138.9 km (the park rule 4,795.9, the shore 841.5, a promenade
+28.6), 42 observed and 2,718 tied; Sydney 76,194 links, 3,751.1 km (3,320.2, 893.0, 28.7), 9 observed and 2,674 tied.
+
+### No form written with a scale at its bound
+
+A form any of whose fitted scales stands at its bound, a quarter or four times its laid level, is not written, and the
+other forms are compared without it (`fit.at_bound`, `fit.choose`'s `bound`), in both modes and both cities. A component
+left out or folded into another by the form, or held at its laid level, is not fitted, so is not at a bound. Each form's
+record names its scales at the bound (`atBound`), the log too. `parameters.json`'s `fitEarnsItsPlace` records the rule
+("more sites within two, smaller misses in logs; no scale at its bound").
+
+Within ×2 (×3) of the sites left out with their neighbours, the median ratio and the root mean square of the misses in
+logs; the forms' comparison is over the sites matched to a link:
+
+| | Written in bake12 | Written now | Its record | At the bound, so not written |
+|---|---|---|---|---|
+| Melbourne walking | centre, 2.76 | **centre, 2.72** | 77 (99) of 121, ×0.92, 1.452 | level and beside: the walks between shops at four |
+| Sydney walking | beside: the walks between shops at four, the centre 0.98 | **centre, 1.03** | 78 (100) of 112, ×1.17, 1.206 | level and beside, the same |
+| Melbourne riding | fit: work 0.25, errands 1.34, recreation 4 | **laid** | 22 (31) of 50, ×0.88, 1.521 | fit: work at a quarter, recreation at four |
+| Sydney riding | fit: work 0.57, errands 2.55, recreation 4 | **laid** | 68 (85) of 110, ×0.79, 1.322 | fit: recreation at four |
+
+Sydney writes the centre alone. Beside would beat it again, by one site within ×2 and 0.001 in logs (79 (100), 1.2047),
+but stands at its bound and is not compared. Melbourne's written form is as it was: beside only ties the centre within
+×2 and ×3.
+
+**Riding is now written as laid in both cities.** Each city's riding fit had recreation at four times its laid level.
+The one form between, all three components at one level (Melbourne 0.93, Sydney 1.29), does not beat the model as laid:
+Melbourne 21 within ×2 against 22; Sydney 64 against 68, though it misses by less in logs (1.265 against 1.322). Riding's
+kilometres fall with it, Melbourne's from ×2.40 VISTA's to ×1.38 and Sydney's from ×1.89 to ×0.78 (VISTA's riding
+borrowed). The far counters, never shown to the fit, do better as laid: Melbourne's 16 (18) of 28 within ×2, median
+×1.15 (bake12 10 (16), ×2.17); Sydney's 7 (14) of 35, ×2.16 (5 (8), ×4.63). Melbourne's check, Super Tuesday 2017,
+gives 32 (41) of 46, median ×1.05 (34 (36), ×0.69). Riding's own round has not begun: this is the bound rule applied
+to it, as decided for both modes.
+
+### A roof is a building
+
+Within a shop=mall outline, each building half or more of whose footprint lies in the outline, touching buildings (within
+`TOUCH_M`, half a metre) taken as one, is a roof, and an outline that is itself a building is one (`malls.roofs_of`,
+rule `malls-3`); a walk between two cells under one roof is made indoors (`malls.unit_of`, a cell under a roof by its
+middle). The covered rule of last round (`COVER`) is gone, and its test with it; the new test has an open-air centre's
+street between two roofs, two touching buildings as one, a building mostly outside the outline as none, and an outline
+that is a building as a roof.
+
+| | Melbourne | Sydney |
+|---|---|---|
+| Outlines (shop=mall); of them buildings | 271; 157 | 291; 216 |
+| Centres (outlines that touch or overlap merged) | 243 | 268 |
+| Roofs | 628 | 404 |
+| Roofs holding no cell's middle; one; two or more | 426; 114; 88 | 209; 113; 82 |
+
+By name (`roofs13.py`; a cell is 100 m, so a hectare):
+
+| Centre | Its outline | Roofs in it | The largest roof | Cells under its roofs (under the outline, last round's rule) |
+|---|---|---|---|---|
+| Highpoint | 27.6 ha | 8, covering 54% | 10.69 ha, 11 cells | 13 (27): indoors |
+| QV | 2.2 ha | 5, covering 67% | 0.68 ha, no cell | none (3): its laneways walked outdoors |
+| Chadstone | 27.4 ha site, its building 11.1 ha | 7, covering 61% | 12.39 ha, 13 cells | 17 (26) |
+| Eastland | 10.2 ha, a building | 1 | 10.21 ha, 10 cells | 10 (10) |
+| Rouse Hill Town Centre | 13.0 ha | 9, covering 62% | 2.26 ha, 2 cells | 7 (12): Main Street between roofs, walked outdoors |
+| Westfield Parramatta | its relation 5.9 ha | 2, covering it whole | 4.38 ha, 4 cells; the other 1.56 ha, 2 cells | 6 (6): its two buildings do not touch, so two roofs |
+
+What is made indoors (`indoor13.py`, the loads at scale one; written, Melbourne's centre is at 2.72 and Sydney's at
+1.03, the walks between shops folded into it), made indoors and a cell's walk to itself, bake12 to bake13:
+
+| | Melbourne | Sydney |
+|---|---|---|
+| The walks about a centre | 7,890 to 9,814; 7,588 to 8,949 | 43,022 to 49,897; 51,356 to 54,060 |
+| One walk a person present | 46,966 to 66,478; 34,117 to 53,843 | 49,742 to 46,308; 60,570 to 66,751 |
+| Lunch | 1,534 to 2,217; 1,667 to 2,422 | 1,725 to 1,842; 4,390 to 4,641 |
+| The walks between shops | 1,054 to 1,444; 787 to 1,189 | 1,394 to 1,430; 1,528 to 1,666 |
+
+A walk is made indoors only under a roof holding two cells' middles or more: Melbourne has 88 such roofs, where last
+round's rule kept 45 centres of two cells or more; Sydney 82, against 73.
+
+### Sydney's paths' sentence names both surveys, rightly
+
+Sydney's walks for recreation rest on both: their number is the Household Travel Survey's walks a person in each council
+times VISTA's share of walks for recreation (`components.purpose_share`), and their length VISTA's mean walk for
+recreation times the HTS's mean walk over VISTA's (`components.trip_length`: 1.064 km times 0.912). The sentence keeps
+"the household travel surveys of New South Wales and Victoria".
+
+### Joining a cell's ends at doors (for a later round, no code)
+
+Today a cell's ends join the network at the six nodes nearest the cell's middle within 150 m (`loads.ATTACH[100]`,
+`assign.Graph.attach`), at the straight line's cost, whatever links those nodes are on; at Aird Street three of the six
+are on the lane ending at Westfield's wall, and the cell's walks leave by it. The remedy has three parts. **The doors**:
+OpenStreetMap's entrance=* nodes (main, yes, shop, secondary and the like; not emergency, garage, service or home),
+read from the extract as `built.py` reads buildings. They are few: Melbourne maps 5,653 entrances against 677,400
+buildings, Sydney 7,202 against 419,254, with 35 and 194 door=* nodes besides, so most cells have none and the fallback
+carries most of the change. **Where a cell's ends go**: a cell's mass is its places', not its buildings', so it would be
+shared among the cell's doors by what lies behind each (the shops and places to eat within the building; for jobs, the
+building's footprint, a guess the hand-over would name), each door joined at its nearest node of a footpath, path,
+mall or crossing, at the cost of the cell's middle to the door plus the door to the node. **The fallback**: with no door,
+the six nearest nodes of footpaths, paths, malls and crossings only, a lane's or a service road's taken only where none
+lies within reach; a lane is still walked where it is the way through, but no longer as the cell's front door. Done in M
+(`Graph.attach` takes a mask of the nodes a cell may join at, and a door list), it changes nothing in N's network but
+touches every component laid from cells, so every load is laid again, about a full bake's time; the test is the
+left-out record against bake13's, with Aird Street, the Austin Hospital's footpath and Eastland's ramp by name, nothing
+tuned after it. Were the doors to become nodes of the network, as N's `paths.py` already makes station entrances, every
+mode and every reader of the network would have them; that is N's to weigh.
+
+### Bake13
+
+Both cities written again from fresh clones of `bake3-pristine` (`chain22.sh`), each proved by `write.prove`, by the
+review's `check_write.py` (all checks pass) and by `validate.ts` (a good movement file, a good parameters file). After
+the bake, `params.py`'s record of the paths (`leisurePaths`) was brought to the shore rule and `parameters.json`'s model
+section written again from it, its text alone changing; it validates, and the words test passes on it.
+
+**The named places** (`b13_places.py`, the written tiles read with the reviewer's reader), a weekday:
+
+| Place | bake12 | bake13, basis |
+|---|---|---|
+| The Opera House forecourt | 56,489 | 56,489, estimated |
+| Lower Concourse | 39,944 | 39,944, estimated |
+| Cahill Walk at Circular Quay East (counted 36,212) | 24,346 | 24,346, estimated |
+| Macquarie Street's footpath beside it | 12,790 | 12,790, estimated |
+| The line across Bennelong Point at that count (six links, those carrying 50 or more) | 40,513 | 40,640, against 36,212 counted |
+| Alfred Street at the Quay (counted 18,994) | 9,985, observed | 9,985, observed |
+| George Street, Argyle to Alfred (17,832) | 12,790, tied | 12,790, tied |
+| Young Street, Alfred to Bridge (16,846) | 17,215, tied | 17,215, tied |
+| Elizabeth Street beside Redfern Park (678) | 2,622, tied | 2,496, tied |
+| Aird Street, Parramatta (the author: 38,014) | 36,178 | 36,178, estimated |
+| Bondi to Bronte at Tamarama | 268 | 180, estimated: fewer of the paths about it (above) |
+| The Harbour Bridge walkway | 6,395, observed | 6,395, observed |
+| The NGV, the footpath carrying most | 6,719, tied | 6,719, tied |
+| The Kavanagh Street crossing | 8,607, tied | 8,607, tied |
+| St Kilda Road's path by the NGV | 0, tied | 0, tied |
+| Eastland, the service road in a tunnel | 7,795 | 8,191, estimated |
+| Westfield Doncaster, the service road in a tunnel | 2,895 | 3,197, estimated |
+| The Austin Hospital's footpath (the author: 9,044) | 6,086 | 6,086, estimated |
+| Smith Street at the Otter Street pocket park | 9,503 | 9,985, estimated |
+| The Bay Trail beside Beach Road, Hampton | 28 | 38, estimated |
+
+The ten busiest walking links are bake12's in both cities, each within a class's step of its figure there: in Sydney the
+Pitt Street–Eddy Avenue crossing and Railway Colonnade Drive at Central (79,888, tied), Town Hall Square and Market
+Street (62,369), the forecourt (56,489, estimated); in Melbourne Collins, Swanston, Flinders Lane and La Trobe Streets
+(46,340, tied). Sydney's walking links are 247 observed and 48,608 tied, as in bake12. Melbourne's are 182 observed
+(177) and 38,004 tied (38,009): eleven links in the centre change between observed and tied, eight one way and three
+the other, each keeping its count as its source. `observed.py` judges each counted site's hours against the classes the
+clustering makes, and these move with the model's weeks. Riding's observed and tied links are as in bake12.
+
+**Walking's sentence**, read back from the report by the bake: Melbourne 1.6 short walks a day about a centre for each
+person who comes to it, 2.1 times the survey's kilometres; Sydney seven for every ten, 1.6 times. The paths' sentence
+names Victoria's survey in Melbourne and both in Sydney.
+
+**The centre after the refit** (`t13-centre.md`), within ×2 (×3) left out with their neighbours, the median ratio, the
+root mean square of the misses in logs, and the scales; the written form in bold:
+
+| Form or yardstick | Melbourne, 121 sites | Sydney, 112 sites |
+|---|---|---|
+| laid | 44 (66), 0.44, 1.70 | 71 (91), 0.69, 1.26 |
+| level | 44 (66), 0.45, 1.68; ×4, at its bound | 73 (92), 0.70, 1.26; ×4, at its bound |
+| centre | **77 (99), 0.92, 1.4522; 2.72** | **78 (100), 1.17, 1.2057; 1.03** |
+| beside | 77 (99), 0.92, 1.4514; ×4, at its bound, and 2.66 | 79 (100), 1.16, 1.2047; ×4, at its bound, and 1.00 |
+| the flat guess | 51 (79), 1.00, 1.15 | 44 (60), 0.94, 1.34 |
+| the line on distance | 68 (95), 0.91, 0.98 | 53 (71), 1.02, 1.12 |
+| the line on distance, by source | 68 (95), 1.00, 0.96 | 52 (71), 1.02, 1.13 |
+| the whole model as laid at one level (never written) | 66 (92), 1.03, 1.51 | 74 (99), 0.93, 1.23 |
+| held out before fitting, the written form | 9 of 19 | 2 of 8 |
+| bake12's written form, on bake12's sites | 77 (99) of 119, 2.76 | 77 (96) of 108, beside |
+
+| | Melbourne | Sydney |
+|---|---|---|
+| Every site the fit was not shown, but those apart | 86 (110) of 140, the baseline 51 (80), rank 0.789 | 80 (105) of 120, the baseline 45 (61), rank 0.890 |
+| The knots: least; lower quartile (people present within 800 m) | 14,069; 85,698 (105,247 on bake12's 119 sites) | 17,084; 53,444 (unchanged) |
+| The walks about a centre's kilometres a weekday, written | 2,080,598, 82% of the survey's walking (81%) | 1,860,344, 43% (42%, and the walks between shops 54,543 besides) |
+| Walking's kilometres over the survey's, after the correction | ×2.05 (×2.05) | ×1.59 (×1.59) |
+| By council, within 20% after the correction | 4 of 31, ×0.95 to ×5.58, median ×1.54 (4, ×0.95 to ×5.58, ×1.55) | 14 of 33, ×0.70 to ×3.35, median ×1.25 (14, ×0.70 to ×3.41, ×1.26) |
+| Councils, from homes; with every walk but the centre; with the centre | 31; 30 (×0.94 to ×1.42); none (×1.90 to ×10.4) | 33; 31 (×0.95 to ×1.53); none (×1.70 to ×10.5) |
+| Estimated links busy at their peak (600 an hour), outside the City of Melbourne or of Sydney; inside | 952 (914); 78 (82) | 2,236 (2,133); 68 (67) |
+| The reviewer's 30 busiest suburban links, median a weekday | 9,055 (8,847) | 17,651 (17,215) |
+| Estimated carriageway links carrying 3,000 or more a weekday | 111, 1.6 km, 7 in a tunnel (106, 1.5 km, 6) | 262, 6.7 km, 3 in a tunnel (265, 6.7 km, 3) |
+| Melbourne's fit carried to Sydney | | 65 of 133 within ×2, median ×1.59 (66, ×1.61) |
+| The Harbour Bridge walkway, an average day | | 6,329 against the State's 3,562 (×1.78), the model alone 780 (×0.22) |
+
+The whole record, as `movement.json` and the page carry it (`tables_md.py`):
+
+| Within ×2 (×3) | Sites | Model | Flat guess | Median model/count | Rank |
+|---|---|---|---|---|---|
+| **Melbourne walking**, left out with their neighbours | 121 | 77 (99) | 51 (79) | 0.92 | 0.72 |
+| a block of the City of Melbourne's count lines (Kings Domain and St Kilda Road), chosen before fitting | 14 | 7 (9) | 0 (0) | 0.595 | 0.629 |
+| far from a centre: Casey, never shown to the fit | 5 | 2 (2) | 0 (1) | 0.686 | 0.2 |
+| on the paths (more than half of its links), tested apart | 29 | 9 (13) | 9 (13) | 0.308 | 0.786 |
+| every site not shown, but those tested apart | 140 | 86 (110) | 51 (80) | | 0.789 |
+| **Melbourne riding**, left out with their neighbours (6 matched to no link) | 56 | 22 (31) | 33 (41) | 0.686 | 0.568 |
+| Super Tuesday 2017: a check, never shown to the fit | 46 | 32 (41) | 29 (34) | 1.051 | 0.683 |
+| a block of the City of Melbourne's count lines (Kings Domain and St Kilda Road), chosen before fitting (6 matched to no link) | 9 | 0 (1) | 1 (1) | 0.0 | 0.733 |
+| far from a centre: the State's counters more than 4 km out, never shown to the fit (1 matched to no link) | 28 | 16 (18) | 10 (15) | 1.145 | 0.568 |
+| every site not shown, but those tested apart | 139 | 70 (91) | 73 (91) | | 0.638 |
+| **Sydney walking**, left out with their neighbours | 112 | 78 (100) | 44 (60) | 1.173 | 0.879 |
+| far from a centre: the State's old cycle counters, never shown to the fit | 7 | 2 (4) | 0 (0) | 2.56 | 0.5 |
+| one City of Sydney automatic counter, chosen before fitting | 1 | 0 (1) | 1 (1) | 0.415 | |
+| on the paths (more than half of its links), tested apart | 6 | 2 (3) | 3 (4) | 0.287 | 0.886 |
+| every site not shown, but those tested apart | 120 | 80 (105) | 45 (61) | | 0.89 |
+| **Sydney riding**, left out with their neighbours | 110 | 68 (85) | 60 (86) | 0.79 | 0.775 |
+| far from a centre: the State's old cycle counters, never shown to the fit (3 matched to no link) | 35 | 7 (14) | 11 (19) | 2.163 | 0.664 |
+| every site not shown, but those tested apart | 145 | 75 (99) | 71 (105) | | 0.683 |
+
+### For the orchestrator
+
+1. **The four named foreshores lose part of what bake12 gave them** (Brighton 0.43 km, Sandringham 0.42, St Kilda 0.22,
+   Tamarama 0.23), by the rule as decided. Measured and not built: a service road not counted as built (Melbourne
+   14.8 km back, Sydney 17.4; most of Brighton's and half of Sandringham's); a road or railway on a bridge not counted
+   (3.9 and 3.1 km; Enterprize Park's path under the viaduct); a least size for a beach (8.3 and 13.7 km of what left
+   have a patch of sand under a tenth of a hectare for their nearest shore).
+2. **A count named for a street is a street's**: read as the reason the tie goes to the street. A rule by name is one
+   line in `fit.sets`.
+3. **Riding is written as laid in both cities** by the bound rule, before riding's own round; its kilometres fall to
+   ×1.38 and ×0.78 the survey's.
+4. **Doors** (above): a later round, M's or N's to build.
 
 ## The review of e749ea1
 
