@@ -484,7 +484,7 @@ describe.runIf(MEL)('the count adapters through what a portal can do', () => {
     }
   }, 120_000);
   for (const n of [1, 3]) {
-    it(`count lines, ${n} of 40 taken out of the API for good at 2 pm (a line retired and its rows purged), the server restarted on its store the next morning: the polls fail for ten minutes, and again after the restart; then each such line is taken as having stopped at its newest row the server holds, and the others keep their counts; the feed counted throughout (the sixth review, C)`, async () => {
+    it(`count lines, ${n} of 40 taken out of the API for good at 2 pm (a line retired and its rows purged), the server restarted on its store the next morning: the polls fail for ten minutes, and not again at the restart (when each line was first left out is kept in the store: the seventh review, 1); then each such line is taken as having stopped at its newest row the server holds, and the others keep their counts; the feed counted throughout (the sixth review, C)`, async () => {
       const P = T + 6 * H, w0 = linesWorld(T - 3 * DAY, {}), gone = new Set(w0.ids.slice(5, 5 + n)), last = new Map<string, number>();
       for (const id of gone) for (let h = P - DAY; h < P; h += H) if (w0.rows(h, P).some((r) => r.countlineid === id)) last.set(id, h);
       const out = (r: any[]) => r.filter((x: any) => !gone.has(String(x.countlineid)));
@@ -503,10 +503,10 @@ describe.runIf(MEL)('the count adapters through what a portal can do', () => {
           if (/at least/.test(why) || !why.includes(`since ${when(last.get(id)! + H, p.at)}`)) wrong.push(`${iso(p.at)} ${e.label}: ${why}`);
           said.push(id);
         }
-      }, (at) => (at >= P && at < P + 10 * MIN) || (at >= restart && at < restart + 10 * MIN));
+      }, (at) => at >= P && at < P + 10 * MIN);
       expect(wrong.length ? [wrong[0], wrong[Math.floor(wrong.length / 2)], wrong[wrong.length - 1]] : [], `${wrong.length} wrong`).toEqual([]);
-      // the first poll after 2 pm, and the first after the restart: the lines left out for under ten minutes
-      expect(failed.map((f) => f.slice(0, 16)), failed.join('\n')).toEqual([iso(P), iso(restart)]);
+      // the first poll after 2 pm: the lines left out for under ten minutes
+      expect(failed.map((f) => f.slice(0, 16)), failed.join('\n')).toEqual([iso(P)]);
       expect(failed.every((f) => / count lines: the list of lines that counted since .* leaves out \d lines? that did/.test(f)), failed.join('\n')).toBe(true);
       expect(counts.wrong, 'counts held but not shown').toEqual([]);
       expect(counters.downs.filter((d) => !gone.has(d.replace(/^shown com-transport-activity-counts:/, '').split(' ')[0])), 'lines down that were not taken out').toEqual([]);
