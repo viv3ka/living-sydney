@@ -71,7 +71,7 @@ def choices():
                                f'{M}/components.py (walk.centre), loads.py (centre_mass)', unit='walks a person present a weekday'),
         'centreDraw': assumed(None, 'a cell draws the walks about a centre by its size as a place to go, in visits a weekday: each shop and place to eat takes the visits a place takes by the survey\'s trips to shop (shopVisits), a place to eat in the City of Melbourne by its seats and bar patrons over the seats a place to eat has there, a place visitors go by its visitors a year over 365; that a place draws by those visits is assumed',
                               f'{M}/loads.py (centre_draw, eat_places, shop_visits)'),
-        'centreBalance': assumed(dict(Ld.BALANCE), 'the walks about a centre are held at both ends by Furness\'s method: each cell sends what it holds, each draws its share of all the walks sent, and the walks that the places in a cell\'s reach cannot take are left unmade; the walks between shops\' decay and reach (2 a km, 800 m) are borrowed for them; the rule is assumed',
+        'centreBalance': assumed(dict(Ld.BALANCE), 'the walks about a centre are held at both ends: each cell sends at most what it holds and draws at most its share of all the walks sent, a factor on each draw lowered in turn until it does, and the walks that the places in a cell\'s reach cannot take are left unmade; the walks between shops\' decay and reach (2 a km, 800 m) are borrowed for them; the rule is assumed',
                                  f'{M}/loads.py (balance)'),
         'classes': assumed({'walk': 48, 'ride': 24}, 'how finely the page\'s week tells links apart is a choice, under the contract\'s 256', 'workstream M, tools/movement/model.py (make_week)', unit='classes'),
     }

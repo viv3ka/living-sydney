@@ -348,17 +348,22 @@ def load(inp, comp, beta=None, force=False):
     return np.load(path, mmap_mode='r'), info
 
 
-BALANCE = {'tries': 60, 'tol': 0.01, 'floor': 1e-6}   # Furness's balancing: at most this many rounds, done within 1%, factors held above the floor
+BALANCE = {'tries': 500, 'tol': 0.01, 'floor': 1e-6}   # the draws held to at most their share: at most this many rounds, within 1%, factors held above the floor
 
 
 def balance(G, O_xy, O_att, O, D_xy, D_att, D, cols, block, procs, label=''):
-    """A component held at both ends (the orchestrator's decision 9 of 8 December 2026): each origin sends its mass, each
-    destination draws its share of all that is sent (its weight over the weight of every destination any origin reaches),
-    and the trips between them follow each origin's mass times each destination's weight times the decay, balanced by
-    Furness's method: a factor on each destination, found in turn until every destination draws its share within 1%. Where
-    an origin's mass is more than the destinations in its reach can draw (a hospital's staff and the one cafe beside it), the
-    draws stay at their share and the walks beyond them are not made. Returns the origins' masses and the destinations'
-    weights that a production-held run (assign.run, on the same perturbed costs) lays as balanced, and what was found."""
+    """A component held at both ends (the orchestrator's decision 9 of 8 December 2026): each origin sends at most its mass,
+    each destination draws at most its share of all that is sent (its weight over the weight of every destination any origin
+    reaches), and the trips between them follow each origin's mass times each destination's weight times the decay. A factor
+    on each destination, at first one, is lowered in turn wherever the destination draws more than its share, until none
+    does by more than 1% (or its factor reaches the floor); a factor is never raised, so a place that draws less than its
+    share keeps what its neighbours send it. Where an origin's mass is more than the destinations in its reach can draw (a
+    hospital's staff and the one cafe beside it), the draws are kept to their share and the walks beyond them are not made.
+    Equality at both ends (Furness's method) was tried first and set aside: where a place's neighbours within reach send
+    less than its share, its factor rose without end (on Sydney's centre a third of the factors reached a million and a
+    tenth the floor, after 60 rounds), while the draws held to at most their share settle and send the same walks within
+    0.1%. Returns the origins' masses and the destinations' weights that a production-held run (assign.run, on the same
+    perturbed costs) lays as balanced, and what was found."""
     from scipy.sparse import csr_matrix as _csr
     _, st = A.run(G, O_xy, O_att, O, D_xy, D_att, D, cols, block=block, batch=16, procs=procs, label=label + ' (decays)', matrix=True)
     oi, dj, f = st['matrix']
@@ -366,24 +371,28 @@ def balance(G, O_xy, O_att, O, D_xy, D_att, D, cols, block, procs, label=''):
     o, d = O[:, 0].astype(np.float64), D[:, 0].astype(np.float64)
     ro = np.asarray(F.sum(1)).ravel() > 0; rd = np.asarray(F.sum(0)).ravel() > 0
     share = float(o[ro].sum()) / max(float(d[rd].sum()), 1e-12); C = share * d * rd       # each destination's share of all sent
-    b = np.ones(len(d)); tries = []
-    for k in range(BALANCE['tries']):
+    b = np.ones(len(d)); rounds = 0
+    for rounds in range(1, BALANCE['tries'] + 1):
         R = F @ (d * b); q = np.where(R > 0, o / np.where(R > 0, R, 1), 0)
         inn = d * b * (F.T @ q)
-        err = np.abs(inn[rd] / C[rd] - 1); tries.append(round(float(np.median(err)), 4))
-        if float(np.quantile(err, 0.99)) < BALANCE['tol']: break
-        b = np.clip(b * np.where(inn > 0, C / np.where(inn > 0, inn, 1), 1), BALANCE['floor'], 1 / BALANCE['floor'])
+        over = (inn > C * (1 + BALANCE['tol'])) & (b > BALANCE['floor'])
+        if not over.any(): break
+        b = np.where(over, np.maximum(b * C / np.where(inn > 0, inn, 1), BALANCE['floor']), b)
     R = F @ (d * b); q = np.where(R > 0, o / np.where(R > 0, R, 1), 0); inn = d * b * (F.T @ q)
     above = inn > C * (1 + BALANCE['tol'])
-    cap = np.where(above, C / np.where(inn > 0, inn, 1), 1.0)          # a draw above its share kept to it
+    cap = np.where(above, C / np.where(inn > 0, inn, 1), 1.0)          # a draw still above its share kept to it
     w = d * b * cap
     sent = o * np.where(R > 0, (F @ w) / np.where(R > 0, R, 1), 0)
+    drawn = inn * cap
     over = float((inn - C)[above].sum())
-    how = {'rounds': len(tries), 'medianMiss': tries[-1] if tries else None, 'share': round(share, 4), 'mass': round(float(o.sum()), 1),
+    how = {'rounds': rounds, 'share': round(share, 4), 'mass': round(float(o.sum()), 1),
            'sent': round(float(sent.sum()), 1), 'unmade': round(over, 1), 'unreached': round(float(o[~ro].sum()), 1),
-           'drawsAtShare': round(float((np.abs(inn[rd] / C[rd] - 1) < 0.05).mean()), 4), 'pairs': int(F.nnz)}
+           'drawsAtShare': round(float((np.abs(drawn[rd] / C[rd] - 1) < 0.05).mean()), 4),
+           'drawsBelowHalf': round(float((drawn[rd] < 0.5 * C[rd]).mean()), 4),
+           'factorsAtFloor': round(float((b[rd] <= BALANCE['floor'] * 1.0001).mean()), 4), 'pairs': int(F.nnz)}
     N.log(f"{label}: balanced in {how['rounds']} rounds, {how['sent']:,.0f} of {how['mass']:,.0f} sent, {how['unmade']:,.0f} beyond the draws' share, "
-          f"{how['unreached']:,.0f} with nothing in reach, {how['drawsAtShare']:.0%} of draws within 5% of their share")
+          f"{how['unreached']:,.0f} with nothing in reach; {how['drawsAtShare']:.0%} of draws within 5% of their share, {how['drawsBelowHalf']:.0%} below half of it, "
+          f"{how['factorsAtFloor']:.0%} of factors at the floor")
     # every origin that had mass keeps a little, so that the run's blocks, and so its perturbed costs, are the same
     O2 = np.where(o > 0, np.maximum(sent, o * 1e-9), 0)[:, None]
     return O2, w[:, None], how

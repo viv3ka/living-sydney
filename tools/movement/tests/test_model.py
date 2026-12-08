@@ -1265,6 +1265,23 @@ class WalksAboutACentre(unittest.TestCase):
         self.assertGreater(how['unmade'], 800.0)
         self.assertTrue(np.all(st['arrive'][0][1:] <= share * 1.01))
 
+    def test_a_place_with_few_walkers_near_it_keeps_what_they_send(self):
+        """The draws are held to at most their share, a factor only ever lowered: a place whose neighbours send less than its
+        share draws what they send (where equality at both ends would raise its factor without end), and two places beside
+        a crowd draw their share each, the rest of the crowd's walks unmade."""
+        G = self.G
+        O_xy = np.array([[0.0, 0.0], [800.0, 800.0]]); O = np.array([[300.0], [10.0]])
+        D_xy = np.array([[50.0, 0.0], [0.0, 50.0], [800.0, 850.0]]); D = np.array([[1.0], [1.0], [2.0]])
+        oa, da = G.attach(O_xy, k=1), G.attach(D_xy, k=1); cols = [dict(o=0, d=0, beta=2.0, reach=300)]
+        O2, D2, how = self.Ld.balance(G, O_xy, oa, O, D_xy, da, D, cols, 1500, 1)
+        self.assertTrue(np.all(D2[:, 0] <= D[:, 0] * (1 + 1e-9)))                    # never raised
+        _, st = A.run(G, O_xy, oa, O2, D_xy, da, D2, cols, block=1500, batch=16, procs=1, arrivals=True)
+        share = 310.0 / 4
+        np.testing.assert_allclose(st['arrive'][0], [share, share, 10.0], rtol=0.02)
+        np.testing.assert_allclose(O2[:, 0], [2 * share, 10.0], rtol=0.02)
+        self.assertAlmostEqual(how['unmade'], 300.0 - 2 * share, delta=3.0)
+        self.assertLess(how['rounds'], self.Ld.BALANCE['tries'])
+
     def test_the_weights_of_a_centre(self):
         """People present (jobs, the people a stop sets down, a shop's visits) send; places to go draw, a place to eat by its
         seats where the registry counts them, a place visitors go by its visitors a day."""
