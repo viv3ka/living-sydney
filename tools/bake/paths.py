@@ -6,7 +6,8 @@ A link comes from one of three places, and says which (`mapped`: 2 its own way i
 inferred here):
 
 - Mapped paths: OpenStreetMap's footways, paths, cycleways, steps, pedestrian streets, tracks and crossings, with who may use
-  them and what they are like from their tags.
+  them and what they are like from their tags. A pedestrian street mapped with its area takes the area's width
+  (`widen_malls`); a footway or path across a plaza takes the plaza's room across it (`plaza_room`).
 - Footpaths beside streets: where the street's `sidewalk` tags say so (1), and else beside every street the city draws a
   footpath casing for (classes 2 to 5, not links; docs/INTERSECTIONS.md), in the middle of the casing: 1.1 m beyond the kerb
   (0.85 m on residential streets), 2.2 m wide (1.7 m). Inferred (0) unless tagged. No footpath is inferred along a stretch where
@@ -229,7 +230,16 @@ def state(B):
     """What the network needs of bake.py's module, B, as a plain dict (picklable, for development)."""
     return dict(road=B.L['road'], sign=B.L.get('sign', []), stop=B.L.get('stop'), ROADS=B.ROADS, PROF={k: v for k, v in B.PROF.items() if k[0] == 'r'},
                 HG=B.HG, CELL=B.CELL, GX0=B.GX0, GN0=B.GN0, crossings=getattr(B.JN, 'crossings', None), CROSS_DIR=B.CROSS_DIR,
-                AREAS=B.AREAS, area_order=B.area_order, LIMIT=B.LIMIT, GEO=B.GEO, WIDTH=B.WIDTH, DEFL=B.DEFL)
+                AREAS=B.AREAS, area_order=B.area_order, LIMIT=B.LIMIT, GEO=B.GEO, WIDTH=B.WIDTH, DEFL=B.DEFL,
+                PLAZA_BLD=plaza_buildings(B))
+
+
+def plaza_buildings(B):
+    """The buildings (the bake's footprints, B.bg) that stand in a plaza area: what `plaza_room` takes from a plaza's room."""
+    pl = [g for g, c in B.AREAS if c == 'plaza']; bg = getattr(B, 'bg', None)
+    if not pl or bg is None or not len(bg): return []
+    _, bi = STRtree(bg).query(pl, predicate='intersects')
+    return [bg[k] for k in np.unique(bi)]
 
 
 S = None   # the state, global so that forked workers share it
@@ -685,6 +695,7 @@ def facts(box=None):
             MP.append(dict(oid=oid, c=c, hw=hw, t=t, kind=kind, walk=walk, ride=ride, oneway=one != 0, width=wd, lit=lit,
                            sealed=sealed(t, kind != 'track'), br=br, tn=tn, deck=deck, k=k, co=co[::-1] if one == -1 else co))
     widen_malls(ways, MP)
+    plaza_room(ways, MP)
     return CW, ways, MP
 
 
@@ -734,24 +745,15 @@ def widen_malls(ways, MP):
         u = u / np.maximum(np.hypot(*u.T), 1e-9)[:, None]; n = np.column_stack([-u[:, 1], u[:, 0]])
         inside = shapely.contains_xy(A, P[:, 0], P[:, 1])
         if not len(ss) or inside.mean() < 0.5: rep['ways mostly outside their area, km'] += km; continue
-        def chord(j, v):   # the piece of the area through sample j along direction v
-            ch = shapely.intersection(A, shapely.linestrings([P[j] - MALL_REACH * v, P[j] + MALL_REACH * v]))
-            parts = [g for g in shapely.get_parts(ch) if g.geom_type == 'LineString' and shapely.distance(g, shapely.Point(P[j])) < 1e-6]
-            return parts[0] if parts else None
         d, LO, HI, along, alone = np.zeros(len(ss)), np.full(len(ss), np.nan), np.full(len(ss), np.nan), 0, 0
         for j in np.flatnonzero(inside):
-            across = chord(j, n[j])
+            across = chord(A, P[j], n[j])
             if across is None: continue
             e = shapely.get_coordinates(across); lo, hi = sorted(float((x - P[j]) @ n[j]) for x in (e[0], e[-1]))
-            ahead = chord(j, u[j])   # where the area reaches farther across the way than along it, the way crosses it here
+            ahead = chord(A, P[j], u[j])   # where the area reaches farther across the way than along it, the way crosses it here
             if ahead is None or hi - lo > ahead.length: continue
-            along += 1; edge = [True, True]
-            for k in others.query(across, predicate='intersects'):   # the lines that cross it: halfway to each is the way's share
-                for g in shapely.get_parts(shapely.intersection(lines[k], across)):
-                    if g.geom_type != 'Point': continue   # a line along the cross-section itself
-                    tk = float((shapely.get_coordinates(g)[0] - P[j]) @ n[j])
-                    if tk < -0.5 and tk / 2 > lo: lo = tk / 2; edge[0] = False
-                    elif tk > 0.5 and tk / 2 < hi: hi = tk / 2; edge[1] = False
+            along += 1
+            lo, hi, edge = halfway(across, P[j], n[j], lo, hi, others, lines)   # halfway to each line that crosses it
             LO[j], HI[j], d[j] = lo, hi, (lo + hi) / 2; alone += edge[0] and edge[1]
         if along < 0.5 * inside.sum(): rep['ways that mostly cross their area, km'] += km; continue
         k = ~np.isnan(LO)
@@ -803,6 +805,97 @@ def widen_malls(ways, MP):
             m['co'] = np.array([moved.get(vk(*p), p) for p in m['co']], float)
     rep['points moved'] = len(moved)
     log('pedestrian streets and squares', {k: round(float(v), 1) for k, v in rep.items()})
+
+
+def chord(A, p, v):
+    """The piece of area A through point p along direction v (at most MALL_REACH metres each way), or None."""
+    ch = shapely.intersection(A, shapely.linestrings([p - MALL_REACH * v, p + MALL_REACH * v]))
+    parts = [g for g in shapely.get_parts(ch) if g.geom_type == 'LineString' and shapely.distance(g, shapely.Point(p)) < 1e-6]
+    return parts[0] if parts else None
+
+
+def halfway(across, p, n, lo, hi, others, lines):
+    """A way's share of a cross-section `across` of its area, through its point p square to it (n): from lo to hi along n,
+    ending halfway to each line (lines, in the tree others) that crosses it. -> (lo, hi, [whether each side reached the
+    area's edge])."""
+    edge = [True, True]
+    for k in others.query(across, predicate='intersects'):
+        for g in shapely.get_parts(shapely.intersection(lines[k], across)):
+            if g.geom_type != 'Point': continue   # a line along the cross-section itself
+            tk = float((shapely.get_coordinates(g)[0] - p) @ n)
+            if tk < -0.5 and tk / 2 > lo: lo = tk / 2; edge[0] = False
+            elif tk > 0.5 and tk / 2 < hi: hi = tk / 2; edge[1] = False
+    return lo, hi, edge
+
+
+PLAZA_MAX = 20.0     # metres: the most room a footway or path across a plaza is given (the drawing spreads its walkers over 0.7 of it)
+PLAZA_KINDS = ('path', 'footpath', 'shared', 'track')   # the mapped links people walk that take a plaza's room (not steps, crossings or malls)
+PLAZA_NEAR = 3.0     # metres: a link takes the room measured at the cross-section nearest its middle, if one lies this near
+PLAZA_ROOF = 0.5     # a building covering more of a plaza than this stands under it or over it (a terrace on a podium, a mall
+                     # indoors): the plaza keeps its room
+PLAZA_REPORT = collections.Counter()
+
+
+def plaza_room(ways, MP):
+    """A footway or path across a plaza (place=square, a pedestrian or footway area: S['AREAS'] class 'plaza') has the plaza's
+    room, not the width it is mapped with: people cross a square spread out, not in file along its line. Every MALL_STEP
+    metres along such a way (of PLAZA_KINDS, walked, on the ground: not on a bridge or in a tunnel) where it lies in a plaza, a
+    cross-section square to it measures the plaza's clear width there: the plaza less the buildings standing in it
+    (S['PLAZA_BLD'], though a building covering more than PLAZA_ROOF of the plaza leaves it whole), shared with each line
+    that crosses the cross-section as a pedestrian street's is (`halfway`), so that ways side by side do not count the same
+    room twice; and, as for a pedestrian street that keeps its place, twice the nearer side, the width of a band on the way's
+    line. The way keeps these as '_room' (points, widths); each of its links takes the one nearest its middle, within
+    PLAZA_NEAR, at most PLAZA_MAX and never less than the way's own width (`room_at`). The width keeps its meaning in the
+    tiles (metres; the d byte's quarter metres). Counted in PLAZA_REPORT."""
+    rep = PLAZA_REPORT; rep.clear()
+    plazas = [g for g, c in S['AREAS'] if c == 'plaza']
+    cand = [m for m in MP if m['walk'] and m['kind'] in PLAZA_KINDS and not (m['br'] or m['tn'] or m['deck'])]
+    if not plazas or not cand: return
+    bld = list(S.get('PLAZA_BLD') or [])
+    if bld:
+        bt, clear = STRtree(bld), []
+        for p in plazas:
+            on = [bld[k] for k in bt.query(p, predicate='intersects')]
+            on = [b for b in on if shapely.intersection(b, p).area <= PLAZA_ROOF * p.area]
+            q = shapely.difference(p, shapely.union_all(on)) if on else p
+            rep['plaza taken by buildings, ha'] += (p.area - q.area) / 1e4
+            if not q.is_empty: clear.append(q)
+        plazas = clear
+    tree = STRtree(plazas)
+    lines = [shapely.linestrings(co) for co in ways if len(co) >= 2] + [shapely.linestrings(m['co']) for m in MP if len(m['co']) >= 2]
+    others = STRtree(lines)
+    for m in cand:
+        c = m['co']; s = cum(c)
+        if s[-1] < 1: continue
+        hit = tree.query(shapely.linestrings(c), predicate='intersects')
+        if not len(hit): continue
+        A = shapely.union_all([plazas[i] for i in hit])
+        ss = np.arange(MALL_STEP / 2, s[-1], MALL_STEP); P = at(c, s, ss)
+        q = np.clip(np.searchsorted(s, ss, 'right') - 1, 0, len(c) - 2); u = c[q + 1] - c[q]
+        u = u / np.maximum(np.hypot(*u.T), 1e-9)[:, None]; n = np.column_stack([-u[:, 1], u[:, 0]])
+        inside = shapely.contains_xy(A, P[:, 0], P[:, 1])
+        if not inside.any(): continue
+        pts, room = [], []
+        for j in np.flatnonzero(inside):
+            across = chord(A, P[j], n[j])
+            if across is None: continue
+            e = shapely.get_coordinates(across); lo, hi = sorted(float((x - P[j]) @ n[j]) for x in (e[0], e[-1]))
+            lo, hi, _ = halfway(across, P[j], n[j], lo, hi, others, lines)
+            pts.append(P[j]); room.append(max(2 * min(hi, -lo), 0.0))
+        if not room: continue
+        m['_room'] = (np.array(pts), np.array(room))
+        rep['ways'] += 1; rep['km in plazas'] += MALL_STEP * len(room) / 1000
+    log('footways and paths across plazas', {k: round(float(v), 1) for k, v in rep.items()})
+
+
+def room_at(a, line):
+    """A link's width where its way crosses a plaza (`plaza_room`): the room at the cross-section nearest the link's middle,
+    within PLAZA_NEAR, at most PLAZA_MAX and never less than its own. Takes '_room' out of the link's attributes a."""
+    room = a.pop('_room', None)
+    if room is None: return
+    pl = line[:, [0, 2]] * [1, -1]; s = cum(pl); mid = at(pl, s, np.array([s[-1] / 2]))[0]
+    d = np.hypot(*(room[0] - mid).T); j = int(np.argmin(d))
+    if d[j] <= PLAZA_NEAR: a['width'] = round(max(a['width'] or 0.0, min(float(room[1][j]), PLAZA_MAX)), 2)
 
 
 def taper(c, p, start=True):
@@ -903,7 +996,7 @@ def build(box=None):
         if m['kind'] == 'crossing':
             cr = crossing_kind(m['t'], next((sign[vk(*p)] for p in m['co'] if vk(*p) in sign), None))
         MLI[mi] = net.add(m['co'], attrs(m['kind'], m['walk'], m['ride'], 2, oneway=m['oneway'], width=m['width'], lit=m['lit'],
-                                         sealed=m['sealed'], bridge=m['br'], tunnel=m['tn'], crossing=cr),
+                                         sealed=m['sealed'], bridge=m['br'], tunnel=m['tn'], crossing=cr, _room=m.get('_room')),
                           zmode(m, 0.05), ('w', m['oid'], 0, 0), way=mi)
     # mapped paths meet where OpenStreetMap joins them: each is cut at every vertex it shares with another, or with the end of
     # a street's chain (where that street's riding links meet)
@@ -1322,7 +1415,7 @@ def _links(idx):
                 d2 = strays(l2)
                 if d2 < dev and ptile.tile_of(l2) == (tx, ty): line, dev = l2, d2
         k0 = h31(*(int(v) for v in np.round(line[0] * 16))); k1 = h31(*(int(v) for v in np.round(line[-1] * 16)))
-        a = dict(L.a); kd = a['kind']
+        a = dict(L.a); kd = a['kind']; room_at(a, line)
         a.update(id=h31(*L.src, pi), ends=[k0, k1], line=line, src=L.src, ramp=ramp,
                  nodes=[NK.get(root[2 * j]), NK.get(root[2 * j + 1])],
                  walkWeek=week('walk', kd, land[j], a['walk']), rideWeek=week('ride', kd, land[j], a['ride']))

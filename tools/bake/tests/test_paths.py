@@ -398,5 +398,78 @@ class TunnelWalk(unittest.TestCase):
         s.assertTrue(s.along(-270)); s.assertTrue(all(L['walk'] for L in s.along(-270)))
 
 
+@unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
+class PlazaRoom(unittest.TestCase):
+    """Footways across squares (plaza areas, 100 m from south to north, north of A Street): one down a square 16 m wide,
+    going on 80 m to the north beyond it, where a path leaves it at the square's edge; two side by side, 10 m apart, down a
+    square 20 m wide; one down a square 60 m wide; one tagged 3 m wide along a square's west edge, half a metre in; one on a
+    bridge over a square; one 4 m from the east wall of a building that takes the west 6 m of a square 16 m wide; and one
+    down a square 14 m wide that lies on a building's roof. The plaza gives a footway its clear room across it (less the
+    buildings standing in it), shared with the lines beside it and never more than PLAZA_MAX; a footway keeps its own width
+    where that is more, off the square, and on a bridge."""
+    @classmethod
+    def setUpClass(c):
+        S = made_up()
+        def way(oid, pts, t=None, br=False):
+            g = LineString(pts)
+            S['road'].append((g, 8, False, br, False, '1' if br else '0', '', '', '', '', '', '', 'footway', '', '', {}, (oid, dict(t or {}))))
+            S['ROADS'].append((g, 8, 0, 1.8, br, 0, False, 2, '', False))
+        way(50, [(-282, 20), (-282, 120), (-282, 200)]); way(51, [(-282, 120), (-296, 135)])
+        way(52, [(-255, 20), (-255, 120)]); way(53, [(-245, 20), (-245, 120)])
+        way(54, [(-200, 20), (-200, 120)])
+        way(55, [(-139.5, 20), (-139.5, 120)], {'width': '3'})
+        way(56, [(-60, 20), (-60, 120)], br=True)
+        way(57, [(-226, 140), (-226, 240)]); way(58, [(-180, 140), (-180, 240)])
+        S['AREAS'] = [(box(-290, 20, -274, 120), 'plaza'), (box(-260, 20, -240, 120), 'plaza'), (box(-230, 20, -170, 120), 'plaza'),
+                      (box(-140, 20, -100, 120), 'plaza'), (box(-80, 20, -40, 120), 'plaza'),
+                      (box(-236, 140, -220, 240), 'plaza'), (box(-187, 140, -173, 240), 'plaza')] + S['AREAS']
+        S['PLAZA_BLD'] = [box(-236, 140, -230, 240), box(-195, 135, -165, 245)]
+        paths.S = S; c.L = [L for ls in paths.finish(paths.build()).values() for L in ls]
+
+    def on(s, x, y0, y1):   # the mapped links along x between y0 and y1
+        return [L for L in s.L if L['mapped'] == 2 and np.all(np.abs(flat(L)[:, 0] - x) < 0.01)
+                and y0 <= flat(L)[:, 1].min() and flat(L)[:, 1].max() <= y1]
+
+    def test_a_footway_down_a_square_has_the_square_s_width(s):
+        ls = s.on(-282, 20, 120); s.assertTrue(ls)
+        for L in ls: s.assertAlmostEqual(L['width'], 16, delta=0.3)
+
+    def test_beyond_the_square_it_keeps_its_own_width(s):
+        ls = s.on(-282, 120, 200); s.assertTrue(ls)
+        for L in ls: s.assertEqual(L['width'], 1.8)
+
+    def test_two_footways_side_by_side_share_the_square(s):
+        for x in (-255, -245):
+            ls = s.on(x, 20, 120); s.assertTrue(ls, x)
+            for L in ls: s.assertAlmostEqual(L['width'], 10, delta=0.3)
+
+    def test_a_wide_square_gives_no_more_than_plaza_max(s):
+        ls = s.on(-200, 20, 120); s.assertTrue(ls)
+        for L in ls: s.assertAlmostEqual(L['width'], 20, delta=0.01)
+        s.assertEqual(paths.PLAZA_MAX, 20.0)
+
+    def test_a_footway_at_a_square_s_edge_keeps_its_own_width_where_that_is_more(s):
+        ls = s.on(-139.5, 20, 120); s.assertTrue(ls)
+        for L in ls: s.assertEqual(L['width'], 3.0)
+
+    def test_a_footway_on_a_bridge_over_a_square_keeps_its_own_width(s):
+        ls = s.on(-60, 20, 120); s.assertTrue(ls)
+        for L in ls: s.assertEqual(L['width'], 1.8)
+
+    def test_a_building_in_a_square_takes_its_ground_from_the_room(s):
+        ls = s.on(-226, 140, 240); s.assertTrue(ls)
+        for L in ls: s.assertAlmostEqual(L['width'], 8, delta=0.3)
+
+    def test_a_square_on_a_building_s_roof_keeps_its_room(s):
+        ls = s.on(-180, 140, 240); s.assertTrue(ls)
+        for L in ls: s.assertAlmostEqual(L['width'], 14, delta=0.3)
+
+    def test_the_width_byte_keeps_its_meaning(s):
+        out = tempfile.mkdtemp(); L = s.on(-200, 20, 120)[0]
+        tx, ty = ptile.tile_of(L['line']); f = f'{out}/{tx}_{ty}.bin'
+        ptile.pack(f, tx, ty, [L]); s.assertEqual(ptile.unpack(f + '.gz')[0]['width'], 20.0)
+        s.assertNotIn('_room', L)
+
+
 if __name__ == '__main__':
     unittest.main()
