@@ -1949,6 +1949,43 @@ riding only where a junction count ties it; Melbourne's riding not. Safe to merg
   mends Strathfield. Each with its reach in both cities, the pieces it cuts, the model's walkers on what it
   closes and ten closures at random to look at on the aerial tiles.
 
+**The run on the fourth bakes, reviewed** (9 December 2026, 2:50 am; round seven, `review-m3/r7`; the top
+findings run again here, and the two seeds' written weeks read with a reader of this session's own,
+`scratchpad/checks/seedpair.py`, which gives the reviewer's shares).
+
+- **a797fd7 is built as decided and is merged (7aaffb1), with `bake15-city4`'s record.** The floor under on
+  the way, the way that brings in, the paths' sentence and the pieces' use each do what was decided, in
+  `bake14` and `bake15-city4`. Small breaks, to M: a way of zero length brings a path in (0 is at least half
+  of 0); the report's `pathsWalked.what` and a docstring state the rule without its hundred; five calls from
+  `run` and `make_week` to the tested pieces that no test would miss if they went. Left as it is: in Sydney
+  four street counts in the fit have a link on the paths walked for their own sake, by the more-than-half
+  rule, and the paths' sentence stands. `bake15-city4` reproduces from nothing in Sydney (0 files differing).
+- **A link's figure is one draw.** Two whole bakes of the same code on the fourth network that differ only
+  in the seed of the route noise: of the estimated walking links with 1,000 or more a weekday, 49.9% in
+  Sydney and 55.0% in Melbourne differ by more than 10%, 11.7% and 12.7% by ×1.5, about 6% by ×2, and nine in
+  ten lie within ×1.64. It does not fall with volume below 10,000, and tied links are no steadier. The page's
+  word at the peak differs on 23.7% and 28.1% of the estimated links steady or busy in either. The cause is
+  mostly the walks to and from rail: a station is one origin, and all its walkers follow one draw.
+  **Parliament station's steps at Lonsdale and Spring Streets read 10,492 on the sheets (`bake13`) and 0 in
+  `bake15-city4`**; of five seeds on the fourth network one puts 15,603 there and four none.
+- **The fitted scale, two sentences and the on-the-way set turn on the seed.** Over eight seeds Sydney's
+  scale runs 1.037 to 1.086 and Melbourne's 2.688 to 3.037, so the network's moves were one standard deviation
+  of the seed. Sydney's "it lays fewer where fewer are about, and" is there with seed 1 and gone with seed 2;
+  Melbourne's "1.7" is "1.6" with seed 2. A quarter to a third of the links on the way somewhere are so in
+  one seed only.
+- **Decided: the figure is the mean over keyed draws** (the contract's test for M, amended). M's proposal, the
+  draw keyed to the edge, is sound by the reviewer's prototype: from the third network to the fourth it moves
+  6.4% of errands' links within 200 m of a change and none beyond 1 km, with the same trips, lengths and
+  people-km; it holds the noise still and does not shrink it. Means shrink it: rail laid as the mean of 32
+  draws, tram 16, bus 8, the visitors 16 and the centre 4 brings nine in ten within ×1.18 for 320 seconds
+  more in Sydney, and one origin a draw halves the noise of what is laid from homes for a tenth more time.
+  **M has the round** (given 2:55 am): the key, the means, the caches' keys, riding measured, the small mends,
+  and `bake16-city4` with a second seed's bake in each city to show the target met. The joins (Aird Street,
+  the cells off the main piece) are its round after.
+- **`bake15-city4` is not a candidate to pin**, and the sheets' figures at single links are one draw, the
+  look and the words apart. Told to Viveka. The scenes are to be drawn again from the weeks that meet the
+  target.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
@@ -2190,6 +2227,14 @@ rebake of both cities with `p` tiles (75 MB more for Sydney, 107 MB for Melbourn
   the counts carry at least half of its correction (`tiedAt` 0.5, where a tenth was assumed), and under that it is
   `estimated`; the scale of the walks about a centre is the fitted one only as far as the counts reach (decision 10
   in the record); and every figure in a sentence a visitor reads is read back from the bake by a test.
+- Amended on 9 December 2026 after the review of the run on the fourth bakes: **a link's figure is the mean over
+  draws of the route noise, and the draws are keyed.** One draw gave a figure the next seed moved by more than
+  half again on one estimated link in eight. Each edge's factor comes from the seed, the draw's number, a draw
+  group, the origin's own place and the edge's tile, id and direction, one origin a draw, so that a change to the
+  network moves only the routes near it; each component is laid as the mean of several such draws. The test: of
+  two whole bakes on one network that differ only in seed, among estimated walking links with 1,000 or more a
+  weekday, nine in ten lie within ×1.2 of the other seed and no more than 2% differ by ×1.5; and walking's loads
+  take no more than about twice what one draw took.
 
 **L. The present hour.** Part 3 of the design, on the server. Needs C and S; R reads what it writes.
 
