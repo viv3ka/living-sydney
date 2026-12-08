@@ -489,16 +489,22 @@ describe.runIf(MEL)('the count adapters through what a portal can do', () => {
     expect([...said], 'the words of every line on its usual').toEqual([AFTER]);
   }, 120_000);
 
-  it('count lines, the hour from 1 pm answered with the rows of 3 lines of its 40 from 3:35 pm for good, and the lines truly at 8% of their usual from the hour of 2 pm: the hours from 2 and 3 pm held, the first failing; impaired at 6:15 pm on the hour from 4 pm, since 2 pm (the ninth review, 2)', async () => {
+  it('count lines, the hour from 1 pm answered with the rows of 3 lines of its 40 from 3:35 pm for good, and the lines truly at 8% of their usual from the hour of 2 pm: the hours from 2 and 3 pm held, the first failing; impaired at 6:15 pm on the hour from 4 pm, since 2 pm (the ninth review, 2); the hour from 1 pm, shown as counts from 3:15 pm, says once fallen that its counts fell after they were first shown (the ninth review, 3)', async () => {
     const C = T + 7 * H + 35 * MIN, X = T + 5 * H, keep = new Set<string>(), w0 = linesWorld(T - 3 * DAY, { health: (h) => (h >= T + 6 * H ? 0.08 : 1) });
     for (const id of w0.ids.slice(0, 3)) keep.add(String(id));
     const w = cutting(w0, "datetime = date'", (r) => Date.parse(r.datetime) !== X || keep.has(String(r.countlineid)), { from: C, to: T + 2 * DAY });
     let first: Poll | undefined, failing = false;
+    const counts: string[] = [], said = new Set<string>();
     await drive('lines', w, schedule(T, T + 11 * H, EVERY.lines, {}), [], (p) => {
       readsBack(p);
       if ((p.stored as Kept).holdFailed === T + 6 * H) failing = true;
       if (p.feed?.state === 'impaired') first ??= p;
+      if (p.threw) return;
+      if (p.feed?.at === X && p.list.some((e) => e.basis === 'observed')) counts.push(iso(p.at));
+      if (p.at === T + 8 * H) for (const e of p.list) said.add(`${e.basis}: ${(e.props.quality as any)?.why}`);
     }, (at) => at >= C && at < C + 15 * MIN);
+    expect(counts, 'polls showing the hour from 1 pm as counts').toEqual([T + 7 * H + 15 * MIN, T + 7 * H + 30 * MIN].map(iso));
+    expect([...said], 'the words of every line at 4 pm, the hour from 1 pm fallen').toEqual([`estimated: ${FELL}`]);
     expect(first && iso(first.at), 'the feed first down').toBe(iso(T + 10 * H + 15 * MIN));
     expect(first?.note, 'the Sources panel').toMatch(/^Impaired since 2 pm: the hour from 4 pm held \d+% of the usual count\./);
     expect(first?.feed?.since, 'since').toBe(T + 6 * H);
