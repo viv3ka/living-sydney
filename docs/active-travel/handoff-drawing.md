@@ -1745,3 +1745,20 @@ The forecourt's scene now says, in its own words, that nearly all its walkers ar
 under 3 px tall; at 300 m one is about 14 px. At 1,700 to 3,400 people an hour, walking at 1.34 m a second, the 27 m
 link holds 10 to 20 at a time, one person every 1.5 to 3 m. In the near view about fifteen walkers lie along some 36 m
 of the line, where the flow gives about 18. The scene now says so.
+
+### The reviewer's findings on the page (8 December 2026, night)
+
+bake13 passed its review. The page's list of what is known to be wrong now carries what the reviewer found, in words
+only; no picture changed. The additions: busy paths that still say "People come here to walk. The model draws too few."
+where the model fills them with a centre's walkers (Orrs Walk at South Wharf, 12,790 a day; the pocket parks at Smith
+and Arthur Streets; Yarra Park's avenues; about 2 km of such paths carry 3,000 or more a day); a footpath whose words
+change from one stretch to the next where the walking to a station crosses half of what it carries (Olympic Drive at
+Bradfield Park); Fitzroy, Box Hill, Parramatta and Manly as estimates the counts do not reach (all 128 of Melbourne's
+counts in the City of Melbourne, 109 of Sydney's 114 in the City of Sydney). Manly's Corso now has its figures (3,359 a
+day mid-mall against 18,088 at the wharf), and St Kilda's foreshore and the Bay Trail theirs (20 to 540 and four to 220
+a day, with a few stretches saying "Quiet" in place of the path's words). The forecourt's busiest link is given as
+56,489 a weekday. Manly's sheet asks her whether a path should say "People come here to walk. The model draws too few."
+only where the model's word would be Quiet or Steady, and read as a street does where the model already draws it Busy.
+
+Of these figures, those this branch could place in bake13 agree: 18,088 on the wharf forecourt's busiest path, 3,359 on
+a footpath of the Corso, about 540 and 120 a day on the St Kilda and Brighton links drawn.
