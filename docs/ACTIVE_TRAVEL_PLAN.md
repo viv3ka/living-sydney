@@ -1186,7 +1186,7 @@ deploy").
 - **Q's fifth round (e72416b), L's third (ced776d) and M's (c82caf4)** are each with an independent reviewer;
   none is merged.
 
-**The sixth review of Q** (8 December 2026, about 11:15 am; the same reviewer, on round 5, `8236dfc..e72416b`).
+**The sixth review of Q** (8 December 2026, about 11:05 am; the same reviewer, on round 5, `8236dfc..e72416b`).
 Verdict: round 5 does not replace round 4 on the live site. Its scripts are in the scratchpad's `review-q4/r5/`;
 `night-real.mts`, `purge.mts` and `cost.mts` were run again here and gave its figures.
 
@@ -1218,7 +1218,7 @@ The log so far (9:14 to 10:59 am): every request answered; new minutes in batche
 31 minutes old when first seen; each hour whole when first shown, 49 minutes after it ended; no sum, count or
 newest minute ever fell. Under production's limits round 5 costs what round 4 does.
 
-**L's third round, reviewed** (8 December 2026, about 11:45 am; the same reviewer, on ced776d; scripts in the
+**L's third round, reviewed** (8 December 2026, about 11:10 am; the same reviewer, on ced776d; scripts in the
 scratchpad's `review-l2/r3/`). Safe to merge dormant: with no `movement` named the server starts the same twelve
 timers and answers `/api/snapshot` and `/api/sources` as before, byte for byte; ten spoilt or missing tables
 stopped nothing. All of round 2's findings are mended but one, half. Not yet fit to wake, for four matters of
@@ -1250,7 +1250,7 @@ without the server, 163 to 174 MB resident at its peak; history 187 MB a month f
 branch until its fourth round is reviewed, so that the evening's deploy carries the fallback's mend and
 nothing else that runs.
 
-**M, reviewed** (8 December 2026, about 12:30 pm; a fresh reviewer, on c82caf4 and the weeks written into
+**M, reviewed** (8 December 2026, about 11:25 am; a fresh reviewer, on c82caf4 and the weeks written into
 clones of N's third bakes; scripts in the scratchpad's `review-m3/`). The figures are what the code produces:
 a rerun from the cached loads gives both written cities byte for byte and both reports value for value, and
 Sydney's loads made from nothing are identical. The write is exact: only `w` and `r` differ in the `p` tiles,
