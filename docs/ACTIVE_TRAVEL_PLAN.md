@@ -1487,7 +1487,7 @@ riding only where a junction count ties it; Melbourne's riding not. Safe to merg
   the survey's in Greater Dandenong and 3.48 in Hume, while Casey's five counts, never shown to the fit, went
   from 0.12 of the count to 1.56. The reviewer is asked to weigh it on every count outside the central cities
   before anything is built.
-- **Walking, reviewed a third time** (about 6:30 pm; the same reviewer, on b148327; scripts in
+- **Walking, reviewed a third time** (about 6 pm; the same reviewer, on b148327; scripts in
   `review-m3/r3/`). Every figure reproduces by its own fit and scoring and a rerun gives both written cities
   byte for byte; safe to merge as code run by hand. The centre's win holds whatever radius is left out
   (Melbourne 80, 81 and 80 of 134 at 250 m, 500 m and 1 km, while the line on distance falls from 73 to 59)
