@@ -120,7 +120,7 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
     N.log(f'{city}: riders walk their bicycles on {gaps["links"]:,} links, ' + ('those the bake marks' if marked else 'found by the model\'s rule (the bake marks none)'))
     rep = {'city': city, 'version': inp.net.version, 'bake': inp.net.bake, 'box': box, 'pushGaps': gaps, 'components': [c.describe() | {'load': {k: infos[c.key].get(k) for k in ('origins', 'trips', 'lost', 'meanKm', 'medianM', 'pairs', 'legs', 'balance', 'indoor', 'indoorCell', 'rate')}} for c in comps],
            'calibration': calib, 'centreKnots': getattr(inp, 'centre_knots', None), 'modes': {},
-           'draws': {'seed': inp.seed, 'scheme': A.SCHEME, 'k': {g: k for g, k in sorted(inp.k.items())}, 'others': 1}}
+           'draws': {'seed': inp.seed, 'scheme': A.SCHEME, 'joins': A.JOINS, 'k': {g: k for g, k in sorted(inp.k.items())}, 'others': 1}}
     if 'walk' in modes: rep['pathsWalked'] = inp.paths_rec
     if any(c.indoor for c in comps):
         from modellib import malls as Ml
@@ -130,7 +130,7 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
     fits = {}
     for mode in modes:
         T, S, lo, fitset, why, thin, chosen, forms = fit_mode(city, mode, comps, loads, infos, inp, sites, E)
-        fc = fit_councils(inp, T.xy[fitset])
+        fc = fit_councils(inp, T.xy[F.in_scale(T, fitset)])
         form, LG = 'sum', [None] * len(BAND_KEYS)          # the week is laid from scales (the chosen form's)
         um = unmatched_counts(sites, mode, city, E.grid)
         rows, unseen, pu, every = test_table(T, lo, form, fitset, why, thin, S, LG, um)
@@ -142,8 +142,9 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
                               'apart': forms.get('apart'), 'fitCouncils': fc,
                               'scales': {c.key: dict(zip(BAND_KEYS, np.round(S[:, i], 5).tolist())) for i, c in enumerate(T.fitted)},
                               'sites': {'matched': len(T.sites), 'fit': int(fitset.sum()), 'apart': int(T.apart.sum()), 'heldOut': int(sum(w is not None for w in why)), 'thin': int(thin.sum()),
-                                        'keptOut': kept_out_list(T.sites)}, 'bandsBy': 'model',
+                                        'underAFiftieth': len(forms['underAFiftieth']), 'keptOut': kept_out_list(T.sites)}, 'bandsBy': 'model',
                               'unmatched': Cn.unmatched([s for s in sites if s.mode == mode])}
+        if mode == 'walk': rep['modes'][mode]['nearTheHalf'] = near_the_half(T, inp, fitset, T.apart)
         rate = centre_rate(forms, infos.get('walk.centre') or {})
         if mode == 'walk' and rate: rep['modes'][mode]['centreRate'] = rate
         for u in rep['modes'][mode]['unmatched']: print(f"{mode}: matched to no link: {u['name'][:60]} ({u['src']}; nearest {u['metres']} m)")
@@ -384,6 +385,13 @@ def rate_words(x):
     return f"{number_words(r)} short walk{'' if r == 1 else 's'} a day about a centre for every {PRESENT_ONE}"
 
 
+# the sentence says the walks about a centre lay fewer (or more) where fewer are about only where the centre's scale is clear
+# of one by more than the fit can tell: at or beyond x1.25, or at or under x0.8. The scale's standard error by leaving a site
+# out is 13% to 14% in both cities (13.5% in Melbourne, 13.2% in Sydney on seed 1 with the counts under a fiftieth out of
+# it: handoff-model.md, "Round eight"); the orchestrator's decision 3 on round eight
+CLEAR_OF_ONE = 1.25
+
+
 def centre_words(m, city):
     """What a visitor reads under "How this is known" for walking when the walks about a centre are written: where the
     counts the model is fitted to are, what they find there, the walks the model lays a person present where the counts'
@@ -400,7 +408,7 @@ def centre_words(m, city):
     laid = (((t.get('forms') or {}).get('laid') or {}).get('leftOut') or {}).get('medianRatio')
     more = 'more' if laid is None or laid < 1 else 'fewer'
     survey = SURVEY_NAME.get(city, 'the household travel survey')
-    shift = '' if abs(s - 1) <= 0.05 + 1e-9 else f"it lays {'fewer' if s > 1 else 'more'} where fewer are about, and "
+    shift = f"it lays {'fewer' if s > 1 else 'more'} where fewer are about, and " if s >= CLEAR_OF_ONE - 1e-9 or s <= 1 / CLEAR_OF_ONE + 1e-9 else ''
     a = (f"The model is fitted to walking counted on streets in {where}. Where as many people are about as on most of those "
          f"streets, the counts find {more} people on foot than {survey} records, and the model lays {rate_words(x)}; "
          f"{shift}where fewer are about than on any street it was fitted to, the rate is an assumption.")
@@ -506,6 +514,7 @@ def walked_and_knots(inp, comps, calib, loads, infos, knots_of, lay=None):
     centre's two parts sum to the same at scale one whatever the knots. Returns (loads, infos)."""
     lay = lay or run_loads
     inp.walked, inp.paths_rec = paths_walked(inp, day_at_one(inp, comps, loads, infos))
+    inp.on_the_way = inp.paths_rec.pop('_way')
     N.log(f"{inp_city(inp)}: the paths walked for their own sake: {inp.paths_rec['walked']['links']:,} links, {inp.paths_rec['walked']['km']:,} km; "
           f"{inp.paths_rec['onTheWay']['links']:,} links, {inp.paths_rec['onTheWay']['km']:,} km of the rules' on the way somewhere")
     if any(getattr(c, 'part', None) for c in comps):
@@ -526,6 +535,28 @@ def sites_on_paths(T, inp, mode):
     """Each site's share of its links on the paths walked for their own sake (walked_paths); riding has none."""
     onp = walked_paths(inp) if mode == 'walk' else np.zeros(len(inp.net.id), bool)
     return np.array([np.mean([onp[i] for i, _ in s.links]) if s.links else 0.0 for s in T.sites])
+
+
+# the counts the report lists as near the half: their share of the walking on its way within this of leisure.ON_THE_WAY_AT,
+# where a draw may move a count between the fit and the paths' test (the orchestrator's decision 2 on round eight)
+NEAR_THE_HALF = 0.1
+
+
+def near_the_half(T, inp, fitset, apart):
+    """Every count shown to the model (in the fit or apart) with more than half its links on the rules' paths whose share
+    of the walking on its way (the mean of its links' there, from the paths walked's reading, inp.on_the_way) lies within
+    NEAR_THE_HALF of leisure.ON_THE_WAY_AT, nearest first: its name, source, share, people on their way and its place."""
+    w = getattr(inp, 'on_the_way', None)
+    if w is None: return []
+    idx, way, tot = w; P = np.asarray(inp.leisure()[0], bool); out = []
+    for k in np.nonzero(np.asarray(fitset, bool) | np.asarray(apart, bool))[0]:
+        ii = [int(i) for i, _ in T.sites[k].links]; on = [i for i in ii if P[i]]
+        if not 2 * len(on) > len(ii): continue
+        j = np.searchsorted(idx, on); sh = float(np.mean(way[j] / np.maximum(tot[j], 1e-9)))
+        if abs(sh - Le.ON_THE_WAY_AT) <= NEAR_THE_HALF + 1e-9:
+            out.append({'name': T.sites[k].name, 'src': T.sites[k].src, 'share': round(sh, 3), 'onTheWay': round(float(np.mean(way[j]))),
+                        'set': 'apart' if apart[k] else 'fit'})
+    return sorted(out, key=lambda r: abs(r['share'] - Le.ON_THE_WAY_AT))
 
 
 def week_sources(basis, who, site_src, inp, idx, paths_src):
@@ -581,9 +612,10 @@ def paths_walked(inp, day_of):
     (`day_of`, as day_at_one), is on its way to or from a stop or a place visitors go, where that is a hundred people a
     weekday or more (leisure.walked, ON_THE_WAY_FLOOR). The one set names the paths' source and decides which counts are
     apart. Returns (mask, record)."""
-    L = inp.leisure(); P = np.asarray(L[0], bool); idx = np.nonzero(P)[0]; keep = np.ones(len(idx), bool)
+    L = inp.leisure(); P = np.asarray(L[0], bool); idx = np.nonzero(P)[0]; way, tot = np.zeros(len(idx)), np.zeros(len(idx))
     for a in range(0, len(idx), CHUNK):
-        keep[a:a + CHUNK] = Le.walked(np.ones(min(CHUNK, len(idx) - a), bool), day_of(idx[a:a + CHUNK]))
+        way[a:a + CHUNK], tot[a:a + CHUNK] = Le.on_the_way(day_of(idx[a:a + CHUNK]))
+    keep = Le.walked_by(way, tot)
     out = P.copy(); out[idx] = keep; off = idx[~keep]
     km = lambda i: round(float(np.asarray(inp.net.length)[i].sum()) / 1000, 1)
     rec = {'byTheRules': {'links': int(len(idx)), 'km': km(idx)}, 'walked': {'links': int(keep.sum()), 'km': km(idx[keep])},
@@ -593,6 +625,7 @@ def paths_walked(inp, day_of):
                    '(leisure.walked)'}
     if len(L) > 1:
         rec['onTheWay']['byRule'] = {k: {'links': int(np.asarray(m, bool)[off].sum()), 'km': km(off[np.asarray(m, bool)[off]])} for k, m in L[1].items()}
+    rec['_way'] = (idx, way, tot)          # each of the rules' paths' walking on its way and in all (near_the_half), not recorded
     return out, rec
 
 
@@ -642,12 +675,15 @@ def fit_mode(city, mode, comps, loads, infos, inp, sites, E, verbose=True):
     if getattr(T, 'K', None) is not None:      # each fitted component's kilometres a weekday as written, the held ones', the survey's
         table['km'] = {'byComponent': {c.key: round(float(sum(S[bi, j] * T.K[bi, j] for bi in wd))) for j, c in enumerate(T.fitted)},
                        'held': round(float(T.Kh[wd].sum())), 'survey': round(float(T.Ksurvey[wd].sum()))}
+    table['underAFiftieth'] = F.far_under_record(T, fitset)       # out of the scale's fit, in its left-out score (decision 1)
     table.update({'forms': forms, 'yardsticks': yards, 'chosen': chosen,
              'how': 'a form is written if, at the sites left out with their neighbours, it beats every simpler form: more within two and '
                     'a smaller root mean square of the misses in logs; the model as laid if none does. A form any of whose scales stands at '
                     'its bound (a quarter or four times) is not written, and the others are compared without it'})
     if verbose:
         print(f'{mode}: {len(T.sites)} sites matched, {fitset.sum()} in the fit, {sum(w is not None for w in why)} held out, {thin.sum()} kept out')
+        for u in table['underAFiftieth']:
+            print(f"  out of the scale's fit, the model at one under a fiftieth of the count: {u['name'][:60]} ({u['band']}: {u['count']:,.0f} counted, {u['modelAtOne']:,.1f} at one)")
         for f in F.forms(T):
             a = forms[f]['leftOut']; h = forms[f]['heldOut']
             print(f"  {f:7s} left out {a.get('withinTwo')} ({a.get('withinThree')}) of {a.get('sites')}, rms log {a.get('rmsLog')}, median {a.get('medianRatio')} | "
@@ -921,7 +957,7 @@ def make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources
         if mode == 'walk':
             c['children'] = np.round(np.clip(school[k] / np.maximum(wd[k], 1e-9), 0, 1), 4).tolist()
         classes.append((c, kinds[k]))
-    waiting, check = observe(T, mode, seen, Hc, lab, out, [c for c, _ in classes], cls_offset)
+    waiting, check, every = observe(T, mode, seen, Hc, lab, out, [c for c, _ in classes], cls_offset)
     baked = np.zeros(n, bool)          # no path keeps the bake's week (the orchestrator's decision of 8 December 2026)
     people = 2 ** (out[:, 0] / 14) - 1
     summary = {'links': int(n), 'classes': K, 'observed': int((out[:, 3] & 3 == 3).sum()), 'tied': int((out[:, 3] & 3 == 2).sum()),
@@ -932,7 +968,7 @@ def make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources
     summary['tiedAtATenth'] = summary['tied'] + int((((out[:, 3] & 3) == 1) & (np.asarray(wt)[idx_all] >= 0.1)).sum())
     if mode == 'walk':
         summary['paths'] = paths_record(inp, net, idx_all, out, people, paths_src)
-    return out, idx_all, classes, summary, vol, lab, before, waiting
+    return out, idx_all, classes, summary, vol, lab, before, (waiting, every)
 
 
 def link_sources(basis, who, site_src, on_paths=None, paths_src=None):
@@ -947,10 +983,10 @@ def observe(T, mode, seen, Hc, lab, out, cls, cls_offset):
     """Steps 1 and 2 of observed.py for each counted site whose links carry its count (`seen`: site -> rows): kept in the
     classes the clustering gave, or put in another of the mode's, its volumes scaled to its count over the hours it counted;
     a site that gives only daily means is written tied. Changes `out` in place. Returns the sites that wait for a class of
-    their own (observed.own_classes) and the counts of each outcome, with the page's weekday hours against the counted
-    hours before and after."""
+    their own (observed.own_classes), the counts of each outcome, with the page's weekday hours against the counted hours
+    before and after, and every site with hours, waiting or not, whose counts find the sites that share a class."""
     from modellib import observed as O
-    waiting = []; check = {'sites': len(seen), 'kept': 0, 'reclassed': 0, 'dailyOnly': 0, 'waiting': 0,
+    waiting = []; every = []; check = {'sites': len(seen), 'kept': 0, 'reclassed': 0, 'dailyOnly': 0, 'waiting': 0,
                            'hoursBefore': [0, 0, 0], 'hoursAfter': [0, 0, 0], 'weekendAfter': [0, 0, 0]}   # hours tested, within 25%, within two
     mine = [(g, c) for g, c in enumerate(cls)]
     for k, rows in seen.items():
@@ -961,9 +997,10 @@ def observe(T, mode, seen, Hc, lab, out, cls, cls_offset):
         _tally(check['hoursBefore'], y[0], p0)
         if not np.isfinite(y).any():
             out[rows, 3] = (out[rows, 3] & ~np.uint8(3)) | np.uint8(2); check['dailyOnly'] += 1; continue
+        every.append({'key': (mode, k), 'mode': mode, 'y': y, 'H': sum(Hc[int(r)] for r in rows)})
         res = O.try_classes(y, [cls[int(lab[r])] for r in rows], vol, mine)
         if res is None:
-            waiting.append({'k': k, 'rows': rows, 'mode': mode, 'y': y, 'H': sum(Hc[int(r)] for r in rows), 'vol': vol, 'base': cls[int(lab[rows[0]])]})
+            waiting.append(every[-1] | {'k': k, 'rows': rows, 'vol': vol, 'base': cls[int(lab[rows[0]])]})
             check['waiting'] += 1; continue
         how, gi, Vs, _, _ = res
         out[rows, 0] = W.volume_byte(Vs)
@@ -972,7 +1009,7 @@ def observe(T, mode, seen, Hc, lab, out, cls, cls_offset):
         V1 = 2 ** (out[rows, 0] / 14.0) - 1
         for d, key in ((0, 'hoursAfter'), (1, 'weekendAfter'), (2, 'weekendAfter')):
             _tally(check[key], y[d], sum(O.page_day(v, cls[int(out[r, 1]) - 1 - cls_offset], d) for v, r in zip(V1, rows)))
-    return waiting, check
+    return waiting, check, every
 
 
 def _tally(acc, y, p):
@@ -982,14 +1019,16 @@ def _tally(acc, y, p):
 
 
 def place_own(weeks, classes, waiting, summaries):
-    """Step 3 of observed.py over both modes: the waiting sites' classes of their own, in the room left under 256; a site
-    its class still fails is written tied. Changes the weeks' bytes and the classes in place."""
+    """Step 3 of observed.py over both modes (`waiting`: mode -> (the waiting sites, every site with hours), as observe
+    returns them): the waiting sites' classes of their own, in the room left under 256, the sites that share one found
+    from every site's counts; a site its class still fails is written tied. Changes the weeks' bytes and the classes in
+    place."""
     from modellib import observed as O
     room = 255 - (len(classes) - 1)
-    allw = [w for m in waiting for w in waiting[m]]
+    allw = [w for m in waiting for w in waiting[m][0]]; every = [e for m in waiting for e in waiting[m][1]]
     for w in allw:
         w['base'] = classes[int(weeks[w['mode']][1][w['rows'][0], 1])]
-    new, res = O.own_classes(allw, room)
+    new, res = O.own_classes(allw, room, every=every)
     first = len(classes)
     for c in new: classes.append(c | {'key': f"{c['mode']}.counted.{len(classes) - first + 1:02d}"})
     for w, (g, Vs, _) in zip(allw, res):

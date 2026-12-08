@@ -192,11 +192,22 @@ def walked(P, day):
     """The links of `P` walked for their own sake: all but those on which the walking on its way to or from a stop or a
     place visitors go (ON_THE_WAY) is ON_THE_WAY_AT or more of the walking laid, every component at scale one (`day`:
     {component: each link's weekday both ways}), and ON_THE_WAY_FLOOR people or more."""
-    n = len(P); tot = np.zeros(n); way = np.zeros(n)
+    return np.asarray(P, bool) & walked_by(*on_the_way(day))
+
+
+def on_the_way(day):
+    """Each link's walking on its way to or from a stop or a place visitors go (ON_THE_WAY) and all its walking, people a
+    weekday at scale one (`day`, as `walked` reads it): (way, tot)."""
+    tot = way = 0.0
     for k, v in day.items():
-        v = np.asarray(v, np.float64); tot += v
-        if k in ON_THE_WAY: way += v
-    return np.asarray(P, bool) & ~((way >= ON_THE_WAY_FLOOR) & (way >= ON_THE_WAY_AT * tot))
+        v = np.asarray(v, np.float64); tot = tot + v
+        if k in ON_THE_WAY: way = way + v
+    return np.broadcast_to(np.asarray(way, np.float64), np.shape(tot)).copy(), np.asarray(tot, np.float64)
+
+
+def walked_by(way, tot):
+    """Which links `walked` keeps, from on_the_way's (way, tot)."""
+    return ~((way >= ON_THE_WAY_FLOOR) & (way >= ON_THE_WAY_AT * tot))
 
 
 def promenade_ways(R):
