@@ -1,12 +1,15 @@
 """Shops under one roof are one place (the review of 8 December 2026). The enclosed shopping centres of OpenStreetMap
 (shop=mall, as a closed way or a multipolygon, from the city's extract `.geo/<city>/osm/city.osm.pbf`), in the bake's
-metres, and the centre each 100 m cell of the trip ends' grid lies in (its middle inside the centre's outline). The walks
-between two places of one centre are made inside it: they count toward what each place sends and draws, and are not laid
+metres, and the roof each 100 m cell of the trip ends' grid lies under (its middle within it). The walks between two
+places under one roof are made inside it: they count toward what each place sends and draws, and are not laid
 on the network (assign.run's `indoor`), so that a centre's shoppers are not walked round its service roads and car parks.
 
-Under one roof only (the review of e749ea1, 8 December 2026): an outline is a centre where it is a building itself
-(building=* on the shop=mall outline) or one building covers COVER or more of it; an open-air centre, its shops along
-streets of its own (Rouse Hill Town Centre's Main Street), is walked outdoors like any street.
+A roof is a building (the orchestrator's decision on the round at aee8348, 8 December 2026). Within a shop=mall outline,
+each building (building=*, from the city's extract, half or more of its footprint within the outline), touching buildings
+taken as one, is a roof, and an outline that is itself a building is one; the walks between two places under one roof are
+made inside it. An enclosed centre whose mapped outline takes in its car parks (Highpoint) stays indoors; an open-air
+centre's streets (Rouse Hill Town Centre's Main Street, QV's laneways) are walked outdoors like any street. The review of
+e749ea1's rule, an outline one building covers half of, is gone.
 """
 import os, pickle, time
 
@@ -15,15 +18,9 @@ import numpy as np
 from . import network as N
 
 TAG = ('shop', 'mall')
-COVER = 0.5           # an outline one building covers this much of is under one roof
-RULE = 'malls-2'
-
-
-def covered(poly, building, buildings):
-    """Whether an outline is shops under one roof: it is a building, or one of `buildings` covers COVER or more of it."""
-    if building: return True
-    a = poly.area
-    return a > 0 and any(b.intersection(poly).area >= COVER * a for b in buildings)
+INSIDE = 0.5          # a building is a centre's where this share of its footprint lies within the outline
+TOUCH_M = 0.5         # buildings this near each other touch: one roof
+RULE = 'malls-3'
 
 
 def outlines(city, root=N.ROOT):
@@ -56,58 +53,52 @@ def outlines(city, root=N.ROOT):
     return out
 
 
-def roofs(city, M, root=N.ROOT):
-    """For each outline of M, the share of it that the building covering most of it covers (0 where none), from the
-    buildings of the city's extract (building=*, not building=no), cached by the extract and the outlines."""
+def roofs_of(M, buildings):
+    """The roofs of the outlines M [(polygon, name, id, whether it is a building)]: each building of `buildings` half or more
+    of whose footprint lies within an outline, and each outline that is a building, those touching (within TOUCH_M) one
+    roof. [(roof, [the names of the outlines it lies in])], largest first."""
     import shapely
-    pbf = os.path.join(root, '.geo', city, 'osm', 'city.osm.pbf')
-    key = N.digest(os.path.getsize(pbf), int(os.path.getmtime(pbf)), RULE, [m[2] for m in M])
-    cache = os.path.join(N.work_dir(city, root), f'roofs-{key}.pkl')
-    if os.path.exists(cache):
-        with open(cache, 'rb') as f: return pickle.load(f)
-    import osmium
-    from .trips import Ends
-    g = Ends(city, root).grid; t0 = time.time()
-    polys = [m[0] for m in M]; tree = shapely.STRtree(polys); best = np.zeros(len(M)); seen = 0
-    lo = np.array([g.inv(*shapely.bounds(p)[:2]) for p in polys]); hi = np.array([g.inv(*shapely.bounds(p)[2:]) for p in polys])
-    lltree = shapely.STRtree(shapely.box(lo[:, 0] - 1e-4, lo[:, 1] - 1e-4, hi[:, 0] + 1e-4, hi[:, 1] + 1e-4))
-    fp = (osmium.FileProcessor(pbf).with_areas(osmium.filter.KeyFilter('building'))
-          .with_filter(osmium.filter.EntityFilter(osmium.osm.AREA)).with_filter(osmium.filter.KeyFilter('building')))
-    for a in fp:
-        if a.tags.get('building') == 'no': continue
-        try:
-            rings = [np.array([(n.lon, n.lat) for n in r], float) for r in a.outer_rings()]
-        except osmium.InvalidLocationError:
-            continue
-        if not rings: continue
-        allr = np.concatenate(rings); bx = shapely.box(*allr.min(0), *allr.max(0))
-        if not len(lltree.query(bx)): continue
-        seen += 1
-        try:
-            ring = lambda r: np.column_stack(g.fwd(*np.array([(n.lon, n.lat) for n in r], float).T))
-            ps = [shapely.Polygon(ring(o), [ring(i) for i in a.inner_rings(o)]) for o in a.outer_rings()]
-        except osmium.InvalidLocationError:
-            continue
-        b = shapely.make_valid(shapely.MultiPolygon(ps) if len(ps) > 1 else ps[0])
-        for k in tree.query(b, predicate='intersects'):
-            if polys[k].area > 0: best[k] = max(best[k], b.intersection(polys[k]).area / polys[k].area)
-    with open(cache, 'wb') as f: pickle.dump(best, f)
-    N.log(f'{city}: {seen:,} buildings over the shopping centres\' outlines, from {pbf} in {time.time() - t0:.0f} s')
-    return best
+    if not M: return []
+    polys = [m[0] for m in M]; tree = shapely.STRtree(polys); parts, names = [], []
+    for m in M:
+        if m[3]: parts.append(m[0]); names.append({m[1]} if m[1] else set())
+    for b in buildings:
+        a = b.area
+        if a <= 0: continue
+        ks = [k for k in tree.query(b, predicate='intersects') if b.intersection(polys[k]).area >= INSIDE * a]
+        if ks: parts.append(b); names.append({M[k][1] for k in ks if M[k][1]})
+    if not parts: return []
+    root = list(range(len(parts)))
+    def find(i):
+        while root[i] != i: root[i] = root[root[i]]; i = root[i]
+        return i
+    qi, pi = shapely.STRtree(parts).query(np.array(parts, dtype=object), predicate='dwithin', distance=TOUCH_M)
+    for i, j in zip(qi, pi): root[find(i)] = find(j)
+    groups = {}
+    for i in range(len(parts)): groups.setdefault(find(i), []).append(i)
+    out = [(shapely.unary_union([parts[i] for i in g]), sorted(set().union(*[names[i] for i in g]))) for g in groups.values()]
+    return sorted(out, key=lambda r: -r[0].area)
 
 
-def kept(city, root=N.ROOT):
-    """The outlines that are shops under one roof (covered), and what was kept: {outlines, buildings, covered, left, the
-    centres before the rule and after it (outlines that touch or overlap merged), the names of the centres left out}."""
+def roofs(city, root=N.ROOT):
+    """The city's roofs (roofs_of), from its shopping centres' outlines and the buildings over them (built.py)."""
+    import shapely
+    from . import built as B
     M = outlines(city, root)
-    if not M: return [], {'outlines': 0}
-    best = roofs(city, M, root)
-    keep = [bool(m[3] or best[k] >= COVER) for k, m in enumerate(M)]
-    K = [m for m, k in zip(M, keep) if k]
-    out = {'outlines': len(M), 'buildings': int(sum(bool(m[3]) for m in M)), 'covered': int(sum(k and not m[3] for m, k in zip(M, keep))), 'cover': COVER,
-           'centresBefore': len(_merge(M)), 'centres': len(_merge(K)),
-           'leftOut': sorted({m[1] for m, k in zip(M, keep) if not k and m[1]} - {m[1] for m in K})}
-    return K, out
+    if not M: return []
+    return roofs_of(M, B.buildings(city, np.array([shapely.bounds(m[0]) for m in M]), 'malls', root))
+
+
+def record(city, root=N.ROOT):
+    """What the city's shopping centres come to: {outlines, the outlines that are buildings, the centres (outlines that
+    touch or overlap merged), the roofs, the roofs holding a cell's middle, by name the centres named in the review}."""
+    from .trips import Ends
+    M = outlines(city, root)
+    if not M: return {'outlines': 0}
+    R = roofs(city, root); unit = unit_of(R, Ends(city, root))
+    held = np.bincount(unit[unit >= 0].ravel(), minlength=len(R))
+    return {'outlines': len(M), 'buildings': int(sum(bool(m[3]) for m in M)), 'centres': len(_merge(M)), 'roofs': len(R),
+            'roofsWithACell': int((held >= 1).sum()), 'roofsWithTwoCells': int((held >= 2).sum()), 'inside': INSIDE, 'touchM': TOUCH_M}
 
 
 def _merge(M):
@@ -117,29 +108,22 @@ def _merge(M):
     return list(merged.geoms) if hasattr(merged, 'geoms') else [merged]
 
 
-def centres(city, root=N.ROOT):
-    """The centres as one outline each: the outlines under one roof (kept), those that touch or overlap one centre (a
-    centre mapped as its site and as its building, or in parts, as Chadstone and Westfield Parramatta are). [(outline, names)]."""
+def unit_of(R, ends):
+    """The roof each cell of the trip ends' grid lies under (its middle within it), -1 where none: (h, w) int32."""
     import shapely
-    M = kept(city, root)[0]
-    if not M: return []
-    parts = _merge(M)
-    tree = shapely.STRtree([m[0] for m in M])
-    return [(g, sorted({M[i][1] for i in tree.query(g, predicate='intersects') if M[i][1]})) for g in parts]
+    unit = np.full((ends.h, ends.w), -1, np.int32)
+    if not R: return unit
+    r, c = np.mgrid[0:ends.h, 0:ends.w]
+    x = ends.x0 + (c.ravel() + 0.5) * ends.cell; y = ends.n0 + (r.ravel() + 0.5) * ends.cell
+    qi, mi = shapely.STRtree([g for g, _ in R]).query(shapely.points(x, y), predicate='within')
+    flat = unit.ravel(); flat[qi] = mi
+    return flat.reshape(ends.h, ends.w)
 
 
 def cells(city, ends, root=N.ROOT):
-    """(the centre each cell of the trip ends' grid lies in, -1 where none: (h, w) int32; the centres' names)."""
-    import shapely
-    M = centres(city, root)
-    unit = np.full((ends.h, ends.w), -1, np.int32)
-    if not M: return unit, []
-    r, c = np.mgrid[0:ends.h, 0:ends.w]
-    x = ends.x0 + (c.ravel() + 0.5) * ends.cell; y = ends.n0 + (r.ravel() + 0.5) * ends.cell
-    tree = shapely.STRtree([m[0] for m in M])
-    qi, mi = tree.query(shapely.points(x, y), predicate='within')
-    flat = unit.ravel(); flat[qi] = mi
-    return flat.reshape(ends.h, ends.w), ['; '.join(m[1]) for m in M]
+    """(the roof each cell of the trip ends' grid lies under, -1 where none: (h, w) int32; the roofs' names)."""
+    R = roofs(city, root)
+    return unit_of(R, ends), ['; '.join(n) for _, n in R]
 
 
 def of(xy, unit, ends, cells=False):

@@ -96,8 +96,8 @@ def kept_out(site):
     return None
 
 
-APART = 'on the paths walked for their own sake (half or more of its links): tested apart, never in the fit'
-ON_PATHS = 0.5      # a count is on the paths when half or more of its links are
+APART = 'on the paths walked for their own sake (more than half of its links): tested apart, never in the fit'
+ON_PATHS = 0.5      # a count is on the paths when more than half of its links are; half is a tie, and the tie is the street's
 
 
 def on_paths(sites, paths):
@@ -114,7 +114,9 @@ def sets(sites, xy, city, paths, mode):
     why = np.array([held_out(s, city, p) for s, p in zip(sites, xy)], object)
     few = np.array([thin(s) for s in sites], bool)
     shown = np.array([w is None for w in why], bool) & ~few
-    apart = shown & (on_paths(sites, paths) >= ON_PATHS) if mode == 'walk' else np.zeros(len(sites), bool)
+    # more than half: a count half on the paths is a street's, as a count named for a street is (the orchestrator's decision on
+    # the round at aee8348, 8 December 2026: Elizabeth Street beside Redfern Park, one link of two on a park's path)
+    apart = shown & (on_paths(sites, paths) > ON_PATHS) if mode == 'walk' else np.zeros(len(sites), bool)
     return why, few, apart, shown & ~apart
 
 
@@ -345,15 +347,29 @@ def left_out(T, rows, form, at=None):
     return P, Pf
 
 
+BOUND_EPS = 1e-6     # a scale within this of its bound, in logs, stands at it
+
+
+def at_bound(T, form, S):
+    """The fitted components whose scale in S stands at its bound (a quarter or four times its laid level): the counts
+    wanted more than the form allows, so the component is not found by them (the orchestrator's decision on the round at
+    aee8348, 8 December 2026). A component left out or folded in, or at its laid level by the form, is not fitted."""
+    lim = np.log(RATIO_LIMIT)
+    return [c.key for j, (c, s) in enumerate(zip(T.fitted, spec(T, form)))
+            if not isinstance(s, str) and abs(np.log(max(float(S[0, j]), 1e-12))) >= lim - BOUND_EPS]
+
+
 def beats(a, b):
     """A form beats another at the sites left out if more of them come within two and its misses in logs are smaller."""
     return a.get('withinTwo', 0) > b.get('withinTwo', 0) and a.get('rmsLog', np.inf) < b.get('rmsLog', np.inf)
 
 
-def choose(sc):
+def choose(sc, bound=None):
     """The form written: the most elaborate that beats every simpler one at the sites left out with their neighbours; the
-    model as laid if none does. sc: {form: scores}, simplest first."""
-    order = list(sc); best = order[0] if order else 'laid'
+    model as laid if none does. sc: {form: scores}, simplest first. A form any of whose scales stands at its bound (`bound`:
+    {form: [components at it]}) is not written, and the others are compared without it."""
+    bound = bound or {}
+    order = [f for f in sc if not bound.get(f)]; best = order[0] if order else 'laid'
     for i, f in enumerate(order[1:], 1):
         if all(beats(sc[f], sc[g]) for g in order[:i]): best = f
     return best
