@@ -4,7 +4,7 @@ bytes, and the write step's promise that only `w` and `r` change.
 
     /Users/viveka/living-sydney/.geo/venv/bin/python -m unittest discover -s tools/movement/tests -p 'test_model.py'
 """
-import gzip, json, os, shutil, sys, tempfile, unittest
+import gzip, json, os, re, shutil, sys, tempfile, unittest
 import numpy as np
 try:
     import scipy  # noqa: F401
@@ -65,6 +65,21 @@ class Assignment(unittest.TestCase):
         self.assertAlmostEqual(pm, 100 * 2000.0, delta=1.0)           # a Manhattan route of 2 km on the grid
         # every link loaded lies on a monotone route: no link carries more than all the trips
         self.assertLessEqual(float(L.sum(1).max()), 100.0 + 1e-3)
+
+    def test_shops_under_one_roof_are_one_place(self):
+        """The review of 8 December 2026: the walks between two places of one shopping centre count in what the origin sends
+        as any other, are made inside it and laid on no link; the walks out of it are laid as before."""
+        O_xy = np.array([[0.0, 0.0]]); O = np.array([[100.0]]); D_xy = np.array([[200.0, 0.0], [1000.0, 1000.0]]); D = np.ones((2, 1))
+        run = lambda indoor: A.run(self.G, O_xy, self.G.attach(O_xy, k=1), O, D_xy, self.G.attach(D_xy, k=1), D, [dict(o=0, d=0, beta=1.0, reach=3000)],
+                                   procs=1, indoor=indoor)
+        L0, s0 = run(None); L1, s1 = run((np.array([4]), np.array([4, -1])))
+        self.assertAlmostEqual(float(s1['trips'][0] + s1['indoor'][0]), 100.0, places=3)
+        self.assertGreater(float(s1['indoor'][0]), 50.0); self.assertEqual(float(s0['indoor'][0]), 0.0)
+        far = float(s0['trips'][0]) - float(s1['indoor'][0])             # the walks to the far place, as laid without the centre
+        self.assertAlmostEqual(float(s1['trips'][0]), far, places=3)
+        pm0 = float((L0.sum(1)[:, 0] * self.net.length).sum()); pm1 = float((L1.sum(1)[:, 0] * self.net.length).sum())
+        self.assertAlmostEqual(pm1, far * 2000.0, delta=1.0)             # only the walks to the far place are on the links
+        self.assertGreater(pm0, pm1)
 
     def test_routes_spread_over_near_shortest_paths(self):
         """On a grid many routes are equally short: the noise spreads trips over them rather than one."""
@@ -268,18 +283,23 @@ class WalkingForItsOwnSake(unittest.TestCase):
         _, st = A.run(G, O_xy, G.attach(O_xy, k=1), np.array([[10.0]]), D_xy, G.attach(D_xy, k=1), D, [dict(o=0, d=0, beta=5.0, reach=3000)], procs=1, arrivals=True)
         self.assertGreater(st['arrive'][0, 1], st['arrive'][0, 0]); self.assertAlmostEqual(float(st['arrive'].sum()), float(st['trips'][0]), places=4)
 
-    def test_the_counts_named_apart(self):
+    def test_the_paths_record_is_by_the_link(self):
+        """The review of 8 December 2026: a walking count is the paths' (tested apart, never in the fit) when half or more of
+        its links are paths walked for their own sake, whatever its name; a count named for a park on the street beside it
+        stays in the streets' fit; riding keeps no paths' record."""
         from types import SimpleNamespace as NS
-        named = lambda name, mode='walk': F.named_apart(NS(name=name, mode=mode))
-        for n in ('Hyde Park, Near corner of Park Street and Elizabeth Street', 'Glebe Foreshore Walk, East side, opposite Griffith Place',
-                  'Circular Quay, By Oz Jet Boating, Circular Quay East', 'Southbank Promenade', 'St Kilda Rd-Alexandra Gardens',
-                  'Birrarung Marr - COM - Pole 1109', 'Rozelle Bay, Walking path at Jubilee Park', 'Harbour Esplanade (West) - Pedestrian path'):
-            self.assertTrue(named(n), n)
-        for n in ('Park Street, Between George Street and Pitt Street', 'Moore Park Road, Between Cook Road and Lang Road',
-                  '114 Flinders Street Car Park Footpath', 'Domain Rd, path', 'Iron Cove Bridge cycleway, near King George Park, Rozelle',
-                  'George Street, Between Market Street and Park Street', 'Hay Street, Between Parker Lane and Parker Street'):
-            self.assertFalse(named(n), n)
-        self.assertFalse(named('Southbank Promenade', 'ride'))
+        paths = np.array([False, True, True, False])
+        site = lambda name, links, mode='walk': NS(name=name, mode=mode, links=links, src='cos-walking-count-surveys', id='x:1', days=[5, 1, 1],
+                                                    part=False, kept=None, on='path', weekday=lambda: 1000.0)
+        S = [site('Hyde Park, near the fountain', [(1, 1.0)]), site('Park Street, beside Hyde Park', [(0, 1.0)]),
+             site('George Street, Between Market Street and Park Street', [(1, 1.0), (2, 1.0)]), site('Half on a path', [(0, 1.0), (1, 1.0)]),
+             site('Southbank Promenade', [(1, 1.0)], 'ride')]
+        xy = np.zeros((len(S), 2))
+        why, few, apart, fitset = F.sets(S, xy, 'sydney', paths, 'walk')
+        self.assertEqual(apart.tolist(), [True, False, True, True, True]); self.assertEqual(fitset.tolist(), [False, True, False, False, False])
+        np.testing.assert_allclose(F.on_paths(S, paths), [1.0, 0.0, 1.0, 0.5, 1.0])
+        why, few, apart, fitset = F.sets(S[-1:], xy[-1:], 'sydney', paths, 'ride')
+        self.assertEqual((apart.tolist(), fitset.tolist()), ([False], [True]))
 
     def test_a_count_tested_apart_learns_from_no_neighbour(self):
         """A count tested apart is predicted, by the fit and by the yardsticks, from the streets' counts more than CLUSTER_M
@@ -1132,7 +1152,8 @@ class HeldAndLaid(unittest.TestCase):
         self.assertAlmostEqual(Cm.trip_length('melbourne', c, ROOT)[0], fw['meanKm'] * 1000)
         # the visitors stand at their laid level: the walks between shops are the one walk the counts scale
         self.assertTrue(comps['walk.visitors'].fixed); self.assertEqual(comps['walk.visitors'].origin, 'visitors')
-        self.assertEqual([k for k, c in comps.items() if c.mode == 'walk' and not c.fixed and c.kind != 'stops'], ['walk.amenity', 'walk.centre'])
+        self.assertEqual([k for k, c in comps.items() if c.mode == 'walk' and not c.fixed and c.kind != 'stops' and c.part != 'one'], ['walk.amenity', 'walk.centre'])
+        self.assertEqual((comps['walk.centre'].part, comps['walk.centre.one'].part), ('fit', 'one'))      # the second at one, where the counts do not reach
 
     def test_no_walk_from_work_is_laid_twice(self):
         from modellib import components as Cm
@@ -1147,6 +1168,18 @@ class HeldAndLaid(unittest.TestCase):
         lv = Cm.weekend_level(V, 'walk', ('work',)) or 0.1; self.assertGreater(lv, 0)
         self.assertEqual(comps['walk.work'].level, {'saturday': lv, 'sunday': lv}); self.assertEqual(comps['walk.lunch'].level, comps['walk.work'].level)
         self.assertGreater(sum(v['n'] for p, v in fw['weekday']['byPurpose'].items() if p in Cm.WALK_PURPOSES['walk.errands']), 0)
+
+    def test_the_walks_laid_from_homes_leave_out_the_walks_from_work(self):
+        """The review of 8 December 2026 (a mutation that passed every test): the walks laid from homes take their purposes'
+        share less the walks from work and back, which walk.lunch lays from jobs."""
+        from modellib import components as Cm, loads as Ld
+        from types import SimpleNamespace as NS
+        V = Cm.vista(ROOT); res = np.array([[100.0, 50.0]]); per = np.array([[2.0, 3.0]])
+        fake = NS(root=ROOT, ends=NS(a=lambda k: res), rate_grid=lambda mode: (per, None, None), inner=np.ones((1, 2), bool))
+        m = Ld.Inputs.origin_mass(fake, NS(origin='survey', mode='walk', key='walk.errands'))
+        share = lambda lw: Cm.purpose_share(V, 'walk', Cm.WALK_PURPOSES['walk.errands'], less_work=lw)
+        np.testing.assert_allclose(m, res * per * share(True))
+        self.assertLess(share(True), share(False))
 
     def test_visitors_walk_from_each_place_by_its_count(self):
         from modellib import components as Cm, loads as Ld
@@ -1172,6 +1205,11 @@ class HeldAndLaid(unittest.TestCase):
                                              'rank': {'value': f'http://wikiba.se/ontology#{r}Rank'}, **({'t': {'value': t}} if t else {})}
         got = Vi.latest([b('Q1', 100, '2019-01-01T00:00:00Z'), b('Q1', 200, '2023-01-01T00:00:00Z'), b('Q1', 300), b('Q2', 5), b('Q2', 7, r='Preferred')])
         self.assertEqual(got['Q1'], (200.0, '2023', 'normal')); self.assertEqual(got['Q2'], (7.0, None, 'preferred'))
+        # a year of closure gives way to the latest year the place was open, even preferred (the National Gallery of Victoria)
+        got = Vi.latest([b('Q3', 3200134, '2018-01-01T00:00:00Z'), b('Q3', 3033134, '2019-01-01T00:00:00Z'), b('Q3', 801699, '2021-01-01T00:00:00Z', 'Preferred'),
+                         b('Q4', 9, '2020-01-01T00:00:00Z'), b('Q5', 4, '2021-01-01T00:00:00Z'), b('Q5', 6)])
+        self.assertEqual(got['Q3'], (3033134.0, '2019', 'normal')); self.assertEqual(got['Q4'], (9.0, '2020', 'normal'))
+        self.assertEqual(got['Q5'], (6.0, None, 'normal'))
 
     def test_the_paths_name_a_source_of_their_own(self):
         import model as M
@@ -1183,7 +1221,10 @@ class HeldAndLaid(unittest.TestCase):
         rec = {'written': {'sites': 6, 'withinTwo': 1, 'withinThree': 2, 'medianRatio': 0.13}, 'flat': {'withinTwo': 3}, 'distance': {'withinTwo': 4}, 'sound': False}
         i = S.paths('sydney', rec); e = S.list[i]
         self.assertEqual((i, e['kind'], e['fit']['sites'], e['fit']['withinTwo'], e['fit']['withinThree'], e['fit']['median']), (2, 'model', 6, 1, 2, 0.13))
-        self.assertIn('not sound', e['fit']['how']); self.assertNotIn('fit', S.list[S.paths('sydney', None)])
+        h = e['fit']['how']          # a visitor's sentence (the review of 8 December 2026), not the test's terms
+        self.assertIn('1 of the 6 places', h); self.assertIn('fewer people', h); self.assertLess(len(h), 260)
+        self.assertIsNone(re.search(r"\b(no|nobody|nothing|none|own|sound|rms|yardstick)\b", h, re.I))
+        self.assertNotIn('fit', S.list[S.paths('sydney', None)])
 
 
 class Parameters(unittest.TestCase):
@@ -1325,17 +1366,91 @@ class WalksAboutACentre(unittest.TestCase):
         self.assertEqual(F.choose({'laid': s(50, 1.0), 'level': s(55, 0.95), 'centre': s(54, 0.8), 'beside': s(71, 0.7)}), 'beside')
         self.assertEqual(F.choose({'laid': s(50, 1.0), 'level': s(55, 0.95), 'centre': s(54, 0.8), 'beside': s(54, 0.7)}), 'level')
 
-    def test_a_visitor_reads_why_there_is_more_walking_in_centres(self):
-        """The orchestrator's answer of 8 December: walking's `how` says, in a sentence under Viveka's rules, that the model
-        lays more walking in centres than the household survey records, by how much, and that the street counts are why."""
+    def test_a_visitor_reads_where_the_counts_are_and_what_is_assumed(self):
+        """The review of 8 December 2026, after decision 10: walking's `how` says where the counts are and what they find,
+        what is assumed elsewhere, and the whole of the model's walking against the survey's as one figure, under Viveka's
+        rules; then what the record's terms mean."""
         import re, importlib
         model = importlib.import_module('model')
-        m = {'forms': {'km': {'byComponent': {'walk.centre': 900000, 'walk.amenity': 0}, 'survey': 4500000}}}
-        s = model.centre_words(m, 'sydney')
-        self.assertIn('adding 20% to the city', s); self.assertIn('street counts', s); self.assertIn('Household Travel Survey', s)
+        fc = [{'name': 'Melbourne', 'sites': 90}, {'name': 'Yarra', 'sites': 5}, {'name': 'Bayside (Vic.)', 'sites': 1}]
+        form = lambda s, k: {'forms': {'chosen': 'centre', 'forms': {'laid': {'leftOut': {'medianRatio': 0.43}}, 'centre': {'scales': {'walk.centre': s}, 'kmRatio': k}}},
+                             'fitCouncils': fc, 'test': [], 'testAll': {}}
+        s = model.centre_words(form(2.7085, 1.93), 'melbourne')
+        self.assertIn('in the City of Melbourne and 2 other councils', s); self.assertIn('2.7 walks a day', s)
+        self.assertIn('one, an assumption', s); self.assertIn('1.9 times the kilometres', s); self.assertIn("Victoria's household travel survey", s)
         self.assertIsNone(re.search(r"\b(no|nobody|nothing|none|own)\b", s, re.I))
-        self.assertEqual(s.count('.'), 1)
-        self.assertIsNone(model.centre_words({'forms': {'km': {'byComponent': {'walk.centre': 0}, 'survey': 1}}}, 'sydney'))
+        s1 = model.centre_words(form(1.04, 1.6), 'sydney')
+        self.assertIn('one walk a day', s1); self.assertIn('an assumption elsewhere', s1); self.assertIn('Household Travel Survey', s1)
+        h = model.fit_json(form(2.7085, 1.93), 'melbourne')['how']
+        self.assertTrue(h.startswith(s)); self.assertIn('Within two: between half and twice the count', h)       # the terms put back
+        self.assertEqual(model.fit_json(form(0.0, 1.1), 'melbourne')['how'], model.TERMS)                         # the centre left out
+        self.assertIsNone(model.centre_words({'forms': {'chosen': 'laid', 'forms': {}}, 'fitCouncils': fc}, 'sydney'))
+
+    def test_the_scale_reaches_as_far_as_the_sites(self):
+        """The orchestrator's decision 10 of 8 December 2026: the fitted scale where the people present within 800 m are at
+        or above the lower quartile of the fit's sites', one at or below the least of them, in a straight line against the
+        logarithm between; the knots read from the fit's sites alone; the part at one goes with the centre's forms."""
+        from types import SimpleNamespace as NS
+        ends = NS(n0=0.0, x0=0.0, cell=100.0, h=1, w=6)
+        rho = np.array([[50.0, 100.0, 1000.0, 10000.0, 20000.0, 0.0]])
+        fake = NS(ends=ends, present_within=lambda: rho, centre_knots={'least': 100.0, 'quartile': 10000.0})
+        xy = np.column_stack([np.arange(6) * 100.0 + 50, np.full(6, 50.0)])
+        f = self.Ld.Inputs.centre_share(fake, xy, 'fit'); g = self.Ld.Inputs.centre_share(fake, xy, 'one')
+        np.testing.assert_allclose(f, [0, 0, 0.5, 1, 1, 0]); np.testing.assert_allclose(f + g, 1.0)
+        s = 2.7; np.testing.assert_allclose(f * s + g, [1, 1, 1.85, s, s, 1])          # the scale at each cell
+        with self.assertRaises(SystemExit): self.Ld.Inputs.centre_share(NS(ends=ends, present_within=lambda: rho), xy, 'fit')
+        # the knots: the walking sites in the fit (not one held out, kept out or on the paths), read where each lies
+        grid = NS(fwd=lambda lon, lat: (float(lon), float(lat)))
+        site = lambda x, src='cos-walking-count-surveys', mode='walk', i=0: NS(lon=x, lat=50.0, mode=mode, src=src, id='x', links=[(i, 1.0)], days=[5, 1, 1],
+                                                                              hours=None, daily=None, weekday=lambda: 1.0)
+        sites = [site(50.0), site(150.0), site(250.0), site(350.0), site(450.0), site(550.0, src='casey-pedestrian-hourly'), site(250.0, mode='ride'),
+                 site(50.0, i=1)]
+        paths = np.array([False, True])
+        old = F.thin; F.thin = lambda s: False
+        try: K = F.centre_knots(sites, grid, 'melbourne', paths, rho, ends)
+        finally: F.thin = old
+        self.assertEqual((K['sites'], K['least'], K['quartile'], K['most']), (5, 50.0, 100.0, 20000.0))     # Casey's never shown, the path's apart
+        # the forms: the part at one is off without the centre and at one with it, and the counts never scale it
+        T = NS(fitted=[NS(kind='stops', key='walk.rail'), NS(kind='cells', key='walk.amenity'), NS(kind='cells', key='walk.centre', part='fit'),
+                       NS(kind='cells', key='walk.centre.one', part='one')])
+        self.assertEqual(F.free(T).tolist(), [False, True, True, False])
+        self.assertEqual(F.scales(T, 'laid')[0].tolist(), [1.0, 1.0, 0.0, 0.0]); self.assertEqual(F.scales(T, 'level', [3.0])[0].tolist(), [1.0, 3.0, 0.0, 0.0])
+        self.assertEqual(F.scales(T, 'centre', [2.0])[0].tolist(), [1.0, 0.0, 2.0, 1.0]); self.assertEqual(F.scales(T, 'beside', [0.5, 2.0])[0].tolist(), [1.0, 0.5, 2.0, 1.0])
+
+    def test_a_site_left_out_learns_from_neither_itself_nor_its_neighbours(self):
+        """The review of 8 December 2026 (a mutation that passed every test): a site left out is predicted from the fit on
+        the others more than CLUSTER_M from it. Its count and its neighbour's move nothing of its prediction; a site whose
+        training holds them moves."""
+        T = self.table((0.5, 2.0)); T.xy[1] = [100.0, 0.0]; rows = np.ones(len(T.y), bool)
+        P, _ = F.left_out(T, rows, 'centre')
+        T.y[[0, 1]] *= 50.0
+        P2, _ = F.left_out(T, rows, 'centre')
+        np.testing.assert_allclose(P2[0], P[0]); np.testing.assert_allclose(P2[1], P[1])
+        self.assertGreater(float(np.abs(np.log(P2[5] / P[5])).max()), 1e-3)
+
+    def test_the_fit_names_the_paths_counts_apart(self):
+        """The review of 8 December 2026 (a mutation that passed every test): fit_mode itself keeps a count on the paths out
+        of the fit and tests it apart, by its links, and names it in the record."""
+        import importlib
+        from types import SimpleNamespace as NS
+        M = importlib.import_module('model')
+        n = 12; flat = lambda: np.full((3, 24), 1 / 24)
+        comps = [NS(key='walk.amenity', kind='cells', fixed=False, mode='walk', hour_weights=flat),
+                 NS(key='walk.errands', kind='cells', fixed=True, mode='walk', hour_weights=flat)]
+        rng = np.random.default_rng(7)
+        loads = {'walk.amenity': rng.uniform(50, 500, (n, 2, 1)), 'walk.errands': rng.uniform(50, 500, (n, 2, 1))}
+        infos = {c.key: {'columns': ['day']} for c in comps}
+        nan = np.full(24, np.nan)
+        site = lambda k: NS(mode='walk', links=[(k, 1.0)], lon=k * 1000.0, lat=0.0, wd=np.full(24, 40.0 * (k + 1)), sa=nan, su=nan, we=None,
+                            daily=None, src='cos-walking-count-surveys', id=f's{k}', name=f'site {k}', period=None, asof='2025-11', days=[5, 1, 1],
+                            weekday=lambda: 1000.0)
+        paths = np.zeros(n, bool); paths[[3, 8]] = True
+        inp = NS(profiles=lambda: {}, leisure=lambda: (paths,), box=(0, 0, 1, 1))
+        T, S, lo, fitset, why, thin, chosen, table = M.fit_mode('melbourne', 'walk', comps, loads, infos, inp, [site(k) for k in range(n)],
+                                                                NS(grid=NS(fwd=lambda lon, lat: (lon, lat))), verbose=False)
+        self.assertEqual(np.nonzero(T.apart)[0].tolist(), [3, 8]); self.assertEqual(np.nonzero(~fitset)[0].tolist(), [3, 8])
+        self.assertEqual(table['apart']['names'], ['site 3', 'site 8']); self.assertEqual(table['apart']['sites'], 2)
+        self.assertTrue(np.isfinite(T.lo_apart[0][3]).any())
 
     def test_riding_keeps_its_three_forms(self):
         from types import SimpleNamespace as NS

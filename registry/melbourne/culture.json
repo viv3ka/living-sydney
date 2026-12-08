@@ -574,5 +574,31 @@
     "replaces": [],
     "match": "new",
     "adapterWork": "Bake: tools/movement/stops.py melbourne (docs/active-travel/handoff-stations.md) lists the large grounds in shared/movement/melbourne/stations.json (venues) with their capacities, and marks each station and stop within reach of one; a ground stated to hold fewer than 10,000 is left out."
+  },
+  {
+    "id": "wikidata-visitors-per-year",
+    "name": "Wikidata: visitors a year to the places visitors go",
+    "provider": "Wikimedia Foundation (Wikidata)",
+    "category": "generator",
+    "docs": "https://www.wikidata.org/wiki/Property:P1174",
+    "endpoint": "https://query.wikidata.org/sparql (one query for every item: each statement of visitors per year, P1174, with its rank and its point in time, end or start)",
+    "dataType": "SPARQL JSON results: item, visitors a year, statement rank, date",
+    "coverage": "the places visitors go that OpenStreetMap maps in the box (attractions, museums, galleries, zoos, public aquariums, theme parks, viewpoints) and links to Wikidata, and S's grounds and venues",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "Wikimedia's query service asks for a descriptive User-Agent and allows a minute of query time a minute; a build makes one query",
+    "updateFrequency": "manual: read by each run of tools/movement/visitors.py",
+    "observedLatency": "n/a",
+    "license": "CC0 1.0 (Wikidata structured data)",
+    "class": "static",
+    "status": "baked",
+    "tested": {
+      "at": "2026-12-08",
+      "result": "76 items asked, 2 with a count: the National Gallery of Victoria 3,033,134 (2019; its 801,699 for 2021, a year of closure, passed over) and Heide Museum of Modern Art 70,000 (undated)"
+    },
+    "limitations": "Few places carry a count, and those that do cite annual reports, press lists or Wikipedia, each counting in its own way. A count is the statement of the latest year the place was open, a preferred before a normal one; 2020 and 2021, when the States closed galleries and museums for months, only where the item gives no other year. Where the State's table counts a place's ticket holders and Wikidata its visitors (the Opera House), the walk takes Wikidata's.",
+    "replaces": [],
+    "match": "new",
+    "adapterWork": "Bake: tools/movement/visitors.py melbourne writes shared/movement/melbourne/visitors.json (places, counts and sources), which the model's walk.visitors and walk.centre read (docs/active-travel/handoff-model.md)."
   }
 ]

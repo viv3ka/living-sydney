@@ -67,7 +67,7 @@ w('movement.valid.json', {
               {'id': 'com-pedestrian-hourly', 'kind': 'count', 'name': 'City of Melbourne', 'asof': '2026', 'licence': 'CC BY 4.0'},
               # a source judged apart from the fit, with its own test (the orchestrator's decision 5 of 8 December 2026)
               {'id': 'model:walks-for-their-own-sake', 'kind': 'model', 'name': 'walks for their own sake',
-               'fit': {'sites': 6, 'withinTwo': 1, 'withinThree': 2, 'median': 0.13, 'how': 'the counts named for a park, tested apart'}}],
+               'fit': {'sites': 6, 'withinTwo': 1, 'withinThree': 2, 'median': 0.13, 'how': 'The model was not fitted to the counts on paths through parks and along the shore; it came within half and twice the count at 1 of the 6 places counted there. It lays fewer people on them than the counts find.'}}],
   'classes': [None, cls, {**cls, 'key': 'ride-centre-weekday', 'mode': 'ride', 'weather': 'commute', 'scooter': 0.12, 'scooterBasis': 'observed'}],
   'fit': {'walk': {'sites': 40, 'withinTwo': 31, 'withinThree': 37, 'bands': [{'under': 100, 'sites': 12, 'withinTwo': 7}], 'how': 'held out one site in five'},
           'ride': {}}})

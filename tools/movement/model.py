@@ -8,7 +8,7 @@ to the counts and tests them, makes each link's week, and with --stage write (or
 every p tile, writes movement.json beside them and names it in meta.json. --box runs the centre only (the counters' box),
 for development: it never writes tiles.
 """
-import argparse, json, os, sys, time
+import argparse, json, os, re, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import numpy as np
 
@@ -92,24 +92,31 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
     N.log(f'{city}: {len(inp.net.id):,} links, network {inp.net.version} (city {inp.net.bake})' + (f', box {box}' if box else ''))
     comps = [c for c in Cm.components(city) if c.mode in modes]
     calib = calibrations(inp, comps)
-    loads, infos = run_loads(inp, comps, calib)
-    if parameters and not box_only:
-        from modellib import params as Pm
-        N.log(f'{city}: wrote into parameters.json the decays {Pm.record(city, calib, strolls={c.key: infos[c.key].get("legs") or {} for c in comps if c.stroll}, centre={'shopVisits': inp.shop_visits(), 'eatPlaces': inp.eat_places()[1]} if any(c.balanced for c in comps) else None)}')
-    if stage == 'loads': return
+    # the sites first: the walks about a centre's scale reaches as far as the fit's sites do (decision 10), and its knots
+    # are read from them before any load is laid
     sites, _ = Cn.load(city)
     sites = Cn.match(inp.net, sites, E.grid, graphs={m: inp.graph(m) for m in modes}, streets=Wy.load(city, sites, E.grid, inp.root))
     sites = Cn.shared(sites, skip=lambda s: F.kept_out(s) is not None)      # two halves of a path summed; other sharers kept out
+    if any(c.part for c in comps):
+        inp.centre_knots = F.centre_knots(sites, E.grid, city, inp.leisure()[0], inp.present_within(), inp.ends)
+        N.log(f"{city}: the walks about a centre at the fitted scale where {inp.centre_knots['quartile']:,.0f} or more people are present within 800 m "
+              f"(the lower quartile of the {inp.centre_knots['sites']} fit sites'), at one where {inp.centre_knots['least']:,.0f} or fewer (the least)")
+    loads, infos = run_loads(inp, comps, calib)
+    if parameters and not box_only:
+        from modellib import params as Pm
+        N.log(f'{city}: wrote into parameters.json the decays {Pm.record(city, calib, strolls={c.key: infos[c.key].get("legs") or {} for c in comps if c.stroll}, centre={'shopVisits': inp.shop_visits(), 'eatPlaces': inp.eat_places()[1], 'knots': getattr(inp, 'centre_knots', None)} if any(c.balanced for c in comps) else None)}')
+    if stage == 'loads': return
     tag = ('box-' if box_only else '') + inp.net.version
     wd = N.work_dir(city)
     marked = bool(inp.net.pushed.any())          # where riders walk their bicycles: the bake's marks, else the model's rule
     gaps = {'by': 'bake' if marked else 'model', 'links': int(A.gaps(inp.net).sum())}
     N.log(f'{city}: riders walk their bicycles on {gaps["links"]:,} links, ' + ('those the bake marks' if marked else 'found by the model\'s rule (the bake marks none)'))
     rep = {'city': city, 'version': inp.net.version, 'bake': inp.net.bake, 'box': box, 'pushGaps': gaps, 'components': [c.describe() | {'load': {k: infos[c.key].get(k) for k in ('origins', 'trips', 'lost', 'meanKm', 'medianM', 'pairs', 'legs', 'balance')}} for c in comps],
-           'calibration': calib, 'modes': {}}
+           'calibration': calib, 'centreKnots': getattr(inp, 'centre_knots', None), 'modes': {}}
     fits = {}
     for mode in modes:
         T, S, lo, fitset, why, thin, chosen, forms = fit_mode(city, mode, comps, loads, infos, inp, sites, E)
+        fc = fit_councils(inp, T.xy[fitset])
         form, LG = 'sum', [None] * len(BAND_KEYS)          # the week is laid from scales (the chosen form's)
         um = unmatched_counts(sites, mode, city, E.grid)
         rows, unseen, pu, every = test_table(T, lo, form, fitset, why, thin, S, LG, um)
@@ -118,7 +125,7 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
         if T.apart.any():
             ya, pa = T.weekday(*T.lo_apart); unseen = np.where(T.apart, ya, unseen); pu = np.where(T.apart, pa, pu)
         rep['modes'][mode] = {'form': chosen, 'formWords': F.form_words(T, chosen), 'forms': forms, 'test': rows, 'testAll': every, 'carried': carried,
-                              'apart': forms.get('apart'),
+                              'apart': forms.get('apart'), 'fitCouncils': fc,
                               'scales': {c.key: dict(zip(BAND_KEYS, np.round(S[:, i], 5).tolist())) for i, c in enumerate(T.fitted)},
                               'sites': {'matched': len(T.sites), 'fit': int(fitset.sum()), 'apart': int(T.apart.sum()), 'heldOut': int(sum(w is not None for w in why)), 'thin': int(thin.sum()),
                                         'keptOut': kept_out_list(T.sites)}, 'bandsBy': 'model',
@@ -244,24 +251,66 @@ def kept_out_list(sites):
 SURVEY_NAME = {'melbourne': "Victoria's household travel survey", 'sydney': 'the New South Wales Household Travel Survey'}
 
 
+def paths_words(w):
+    """What a visitor reads of the paths walked for their own sake's record (the review of 8 December 2026: a sentence, not
+    the test's terms): how many of the counts on those paths, none of them in the fit, the model came near, and which way
+    it leans where its median misses by more than two."""
+    med = w.get('medianRatio')
+    lean = (' It lays fewer people on them than the counts find.' if med is not None and med < 0.5 else
+            ' It lays more people on them than the counts find.' if med is not None and med > 2 else '')
+    return (f"The model was not fitted to the counts on paths through parks and along the shore; it came within half and twice "
+            f"the count at {int(w['withinTwo'])} of the {int(w['sites'])} places counted there." + lean)
+
+
+def fit_councils(inp, xy):
+    """The councils the fit's sites lie in, most sites first: [{name, sites}]."""
+    v = Ld.at_cells(inp.cidx, xy, inp.ends, -1)
+    n = np.bincount(v[v >= 0], minlength=len(inp.codes))
+    return [{'name': str(inp.cnames[i]), 'sites': int(n[i])} for i in np.argsort(-n, kind='stable') if n[i] > 0]
+
+
+def council_words(fc, city):
+    """Where the counts are, as a visitor reads it: the council with most sites (the City of X where it bears the city's
+    name) and how many others."""
+    if not fc: return None
+    clean = lambda n: re.sub(r'\s*\((Vic\.|NSW)\)$', '', n)
+    first = clean(fc[0]['name']); first = f'the City of {first}' if first.lower() == city.lower() else first
+    k = len(fc) - 1
+    return first if k == 0 else f"{first} and {k} other council{'s' if k > 1 else ''}"
+
+
 def centre_words(m, city):
-    """What a visitor reads under "How this is known" for walking when the walks about a centre are written (the
-    orchestrator's answer of 8 December 2026: in `fit.walk.how`, a sentence, plain): that the model lays more walking in
-    centres than the household survey records, by how much they add to the city's walking as the survey measures it (the
-    walks about a centre's kilometres at their written scale over the survey's), and that the street counts are why. None where
-    the written form leaves them out."""
-    km = (m.get('forms') or {}).get('km') or {}; add = (km.get('byComponent') or {}).get('walk.centre') or 0; sv = km.get('survey') or 0
-    if add <= 0 or sv <= 0: return None
-    return (f"In {city.capitalize()}'s centres the model lays more walking than {SURVEY_NAME.get(city, 'the household travel survey')} "
-            f"records, adding {round(100 * add / sv)}% to the city's walking by the survey's measure, because the street counts find "
-            f"more people on foot there.")
+    """What a visitor reads under "How this is known" for walking when the walks about a centre are written (the review of
+    8 December 2026, after decision 10): where the counts are, what they find there, what is assumed elsewhere, and the
+    whole of the model's walking against the survey's as one figure. None where the written form leaves them out."""
+    t = m.get('forms') or {}; f = (t.get('forms') or {}).get(t.get('chosen')) or {}
+    s = (f.get('scales') or {}).get('walk.centre'); k = f.get('kmRatio'); where = council_words(m.get('fitCouncils'), city)
+    if not s or not where: return None
+    laid = (((t.get('forms') or {}).get('laid') or {}).get('leftOut') or {}).get('medianRatio')
+    more = 'more' if laid is None or laid < 1 else 'fewer'
+    survey = SURVEY_NAME.get(city, 'the household travel survey')
+    if abs(s - 1) < 0.05:
+        a = (f"Walking is counted on streets in {where}, and the counts find {more} people on foot there than {survey} records: the "
+             f"model lays one walk a day about a centre for each person present, as many as the counts bear out where they are made "
+             f"and an assumption elsewhere.")
+    else:
+        a = (f"Walking is counted on streets in {where}. Where as many people are about as on most of those streets, the counts find "
+             f"{more} people on foot than {survey} records, and the model lays {s:.1f} walks a day about a centre for each person "
+             f"present; it lays {'fewer' if s > 1 else 'more'} where fewer are about, and one, an assumption, where fewer are about "
+             f"than on any counted street.")
+    return a + (f" Over the whole city the model walks {k:.1f} times the kilometres the survey records." if k else '')
+
+
+TERMS = ('Counted sites kept out of the fit, each with every counted site within 250 m. Within two: between half and twice the '
+         'count, over the hours counted. Under: the model\'s people on an average weekday. Baseline: the median of the other '
+         'counts, scored the same way. Rank: Spearman\'s, of the model against the counts.')
 
 
 def fit_json(m, city=None):
     """movement.json's `fit` for a mode: every site the fit was not shown (left out with every site within 250 m of it, or
     held out before fitting), by band of the model's volume, with the baseline beside it (the other sites' median count,
-    scored the same way) and the rank correlation of model and count over them all. Where the walks about a centre are
-    written, walking's `how` is the sentence saying so (centre_words) in place of the test's terms."""
+    scored the same way) and the rank correlation of model and count over them all. `how` gives the record's terms, after
+    walking's sentences on the walks about a centre where they are written (centre_words)."""
     sites = wt = w3 = 0; bands = {}
     for r in m['test']:
         sites += r.get('sites', 0); wt += r.get('withinTwo', 0); w3 += r.get('withinThree', 0)
@@ -272,10 +321,7 @@ def fit_json(m, city=None):
     return {'sites': sites, 'withinTwo': wt, 'withinThree': w3, 'bands': [{'under': u, 'sites': v[0], 'withinTwo': v[1]} for u, v in sorted(bands.items())],
             'baseline': {k: (a.get('baseline') or {}).get(k, 0) for k in ('withinTwo', 'withinThree')}, 'rank': a.get('rank'),
             # a visitor may read `how` (the plan's "The site's words": said once, short and plain); the hand-over says the rest
-            'how': ('Counted sites kept out of the fit, each with every counted site within 250 m. Within two: between half and '
-                    'twice the count, over the hours counted. Under: the model\'s people on an average weekday. Baseline: the '
-                    'median of the other counts, scored the same way. Rank: Spearman\'s, of the model against the counts.')
-            if not (city and centre_words(m, city)) else centre_words(m, city)}
+            'how': ' '.join(w for w in ((centre_words(m, city) if city else None), TERMS) if w)}
 
 
 def melbourne_fit(mode):
@@ -296,7 +342,7 @@ def carried_over(city, mode, T, comps):
     return {'from': fs[-1], 'form': mf.get('form'), **F.scores(y, p), 'bands': F.by_volume(y, p, T.day(Pf))}
 
 
-SOUND_IF = ('the written form, at the counts named for a park, a foreshore or a promenade, each predicted by the fit on the streets\' '
+SOUND_IF = ('the written form, at the counts on the paths walked for their own sake, each predicted by the fit on the streets\' '
             'counts without it and its neighbours, beats the flat guess and the line on distance (more within two and a smaller root '
             'mean square of the misses in logs), and its median ratio lies between a half and two; set before the test')
 
@@ -308,11 +354,8 @@ def fit_mode(city, mode, comps, loads, infos, inp, sites, E, verbose=True):
     its left-out predictions as {'sum': (P, Pf)}, fitset, why, thin, the chosen form, the table of forms)."""
     cm = [c for c in comps if c.mode == mode]
     T = F.Table([s for s in sites if s.mode == mode], cm, loads, infos, E.grid, inp.profiles())
-    why = np.array([F.held_out(s, city, xy) for s, xy in zip(T.sites, T.xy)], object)
-    thin = np.array([F.thin(s) for s in T.sites], bool)
-    # the counts named for a park, a foreshore or a promenade are the walk for its own sake's test, apart from the streets'
-    apart = np.array([w is None for w in why], bool) & ~thin & np.array([F.named_apart(s) for s in T.sites], bool)
-    fitset = np.array([w is None for w in why], bool) & ~thin & ~apart
+    # the counts on the paths walked for their own sake are the walk for its own sake's test, apart from the streets'
+    why, thin, apart, fitset = F.sets(T.sites, T.xy, city, inp.leisure()[0], mode)
     ho = np.array([w is not None and w != F.SHED for w in why]) & ~thin
     wd = [bi for bi, b in enumerate(BAND_KEYS) if b in BANDS]
     if inp.box is None:          # the survey's kilometres, beside each form (a box has no survey of its own)
@@ -364,7 +407,7 @@ def fit_mode(city, mode, comps, loads, infos, inp, sites, E, verbose=True):
         print(f'  chosen: {chosen}')
         if table['apart']:
             a = table['apart']
-            print(f"  apart ({a['sites']} counts named for a park, a foreshore or a promenade): written {ap.get('withinTwo')} ({ap.get('withinThree')}) of {ap.get('sites')}, "
+            print(f"  apart ({a['sites']} counts on the paths walked for their own sake): written {ap.get('withinTwo')} ({ap.get('withinThree')}) of {ap.get('sites')}, "
                   f"rms log {ap.get('rmsLog')}, median {ap.get('medianRatio')} | flat {fl.get('withinTwo')}, rms {fl.get('rmsLog')} | distance {di.get('withinTwo')}, "
                   f"rms {di.get('rmsLog')} | sound: {sound}")
     return T, S, {'sum': lo}, fitset, why, thin, chosen, table
@@ -737,16 +780,13 @@ class Sources:
 
     def paths(self, city, apart):
         """The source the paths walked for their own sake name where no count ties them (the orchestrator's decision 5 of 8
-        December 2026): the model's figure, with the record of its test apart, at the counts named for a park, a foreshore
-        or a promenade, so that the page can say what that figure is worth. Returns its index."""
+        December 2026): the model's figure, with the record of its test apart at the counts on those paths, so that the page
+        can say what that figure is worth, in a visitor's words (the review of 8 December 2026). Returns its index."""
         e = {'id': 'model:walks-for-their-own-sake', 'kind': 'model', 'name': 'walks for their own sake', 'asof': inputs_asof(city)}
         w = (apart or {}).get('written') or {}
         if w.get('sites'):
-            fl, di = apart.get('flat') or {}, apart.get('distance') or {}
             e['fit'] = {'sites': int(w['sites']), 'withinTwo': int(w['withinTwo']), 'withinThree': int(w['withinThree']), 'median': w.get('medianRatio'),
-                        'how': (f"the model at the counts named for a park, a foreshore or a promenade, never in the fit, each predicted from the "
-                                f"streets' counts without it and its neighbours; the flat guess came within two at {fl.get('withinTwo')} of them, the "
-                                f"line on distance at {di.get('withinTwo')}; " + ('sound' if apart.get('sound') else 'not sound') + f" by the rule: {SOUND_IF}")}
+                        'how': paths_words(w)}
         self.list.append(e)
         return len(self.list) - 1
 

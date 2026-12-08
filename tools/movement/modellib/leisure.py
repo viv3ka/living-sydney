@@ -9,14 +9,19 @@ read the bake's own OpenStreetMap layers (`.geo/<city>/osm/layers.pkl`) and the 
 1. Park. A way of its own (the bake's kinds path, shared path, cycleway, track, steps and mall) whose middle lies in a park,
    garden, dog park, recreation ground or village green, a nature reserve, or on a beach: OpenStreetMap's leisure=park,
    garden, dog_park and nature_reserve, landuse=recreation_ground and village_green, natural=beach, sand and shingle (the
-   bake's areas `park`, `reserve` and `beach`). Pitches, golf courses, playgrounds, grass and woods are not parks here.
+   bake's areas `park`, `reserve` and `beach`). Pitches, golf courses, playgrounds, grass and woods are not parks here. A
+   street's footpath is the park's too where the whole of it lies in one, its middle and both ends (a drive through a
+   park, as Centennial Park's), not where it runs along a park's edge (the review of 8 December 2026).
 2. Shore. Any walking link of those kinds or a street's footpath, not on a bridge, whose middle lies within SHORE_M of the
    shore: the coastline (natural=coastline, which in both cities runs round the harbours, bays and river mouths), the edge
    of a river, lake, lagoon, bay or harbour mapped as water and of WATER_M2 or more (natural=water untyped or of those
    types, waterway=riverbank: not reservoirs, ponds, basins, pools or drains), or a beach.
 3. Promenade. Any walking link of those kinds or a street's footpath, not on a bridge, within NAME_M of a way whose name
    calls it a promenade, an esplanade, a foreshore, a boardwalk, a beach, a coastal walk or a bay run (PROMENADE), and
-   running along it (within 30 degrees).
+   running along it (within 30 degrees). The named way must be a path by its kind as well as its name (OpenStreetMap's
+   highway=pedestrian, footway, cycleway, path, steps or track: NAMED_KINDS): a street named so (Beach Road, an estate's
+   Saltwater Promenade or Boardwalk Boulevard, Port Botany's Foreshore Road, Thames Promenade's ramp) is a street (the
+   review of 8 December 2026).
 
 The points (`points`): the paths' links gathered by 100 m cell, each cell's point at the middle of its paths weighted by
 length, its weight the metres of path in it; a point joins the network at the paths' own nodes (each node given to its
@@ -36,7 +41,8 @@ AREAS = ('park', 'reserve', 'beach')
 OWN = ('path', 'shared', 'cycleway', 'track', 'steps', 'mall')      # ways of their own
 BESIDE = ('footpath',)                                              # a street's footpath
 PROMENADE = re.compile(r'\b(promenade|esplanade|foreshore|boardwalk|beach|coastal walk|bay run)\b', re.I)
-RULE = 'leisure-1'
+NAMED_KINDS = ('pedestrian', 'footway', 'cycleway', 'path', 'steps', 'track')     # the kinds of way a promenade's name may name
+RULE = 'leisure-2'
 CELL = 100.0
 
 
@@ -68,7 +74,7 @@ def paths(net, city, root=N.ROOT):
     lp = os.path.join(root, '.geo', city, 'osm', 'layers.pkl'); pbf = os.path.join(root, '.geo', city, 'osm', 'city.osm.pbf')
     if not os.path.exists(lp): raise SystemExit(f'no {lp}: the paths walked for their own sake are chosen from the bake\'s layers')
     key = N.digest(net.version, os.path.getsize(lp), int(os.path.getmtime(lp)), os.path.getsize(pbf) if os.path.exists(pbf) else 0, RULE,
-                   SHORE_M, NAME_M, WATER_M2, WATER_TYPES, AREAS, OWN, BESIDE, PROMENADE.pattern)
+                   SHORE_M, NAME_M, WATER_M2, WATER_TYPES, AREAS, OWN, BESIDE, PROMENADE.pattern, NAMED_KINDS)
     cache = os.path.join(N.work_dir(city, root), f'leisure-{key}.npz')
     if os.path.exists(cache):
         z = np.load(cache); return z['any'], {k: z[k] for k in ('park', 'shore', 'promenade')}
@@ -79,7 +85,7 @@ def paths(net, city, root=N.ROOT):
     edges = [shapely.linestrings(c) for c in coastline(city, root)]
     edges += [w[0].boundary for w in L['water'] if w[1] in WATER_TYPES and w[0].area >= WATER_M2]
     edges += [a[0] for a in L['area'] if a[1] == 'beach']
-    ways = [r[0] for r in L['road'] if r[6] and PROMENADE.search(r[6]) and not r[4]]
+    ways = [r[0] for r in L['road'] if r[6] and PROMENADE.search(r[6]) and not r[4] and r[12] in NAMED_KINDS]
     del L
     park, shore, prom = choose(net, areas, edges, ways)
     any_ = park | shore | prom
@@ -101,6 +107,13 @@ def choose(net, areas, edges, ways):
     if areas:
         tree = shapely.STRtree(areas); cand = np.nonzero(own)[0]
         qi, _ = tree.query(pts[cand], predicate='within'); park[cand[np.unique(qi)]] = True
+        # a street's footpath whose middle and both ends lie in one park
+        cand = np.nonzero(beside)[0]
+        qi, ai = tree.query(pts[cand], predicate='within')
+        if len(qi):
+            ends = np.array([net.line(cand[q])[[0, -1]] for q in qi])
+            inside = np.array([areas[a].contains(shapely.Point(*e[0])) and areas[a].contains(shapely.Point(*e[1])) for a, e in zip(ai, ends)], bool)
+            park[cand[np.unique(qi[inside])]] = True
     shore = np.zeros(len(kind), bool); cand = np.nonzero((own | beside) & ~bridge)[0]
     if edges:
         tree = shapely.STRtree(edges); qi, _ = tree.query(pts[cand], predicate='dwithin', distance=SHORE_M); shore[cand[np.unique(qi)]] = True

@@ -96,23 +96,26 @@ def kept_out(site):
     return None
 
 
-APART_WORDS = re.compile(r'\b(parks?|gardens?|reserve|domain|marr|foreshore|promenade|esplanade|beach|boardwalk|bay run|quay)\b', re.I)
-APART_NOT = re.compile(r'\s*(street|st|road|rd|lane|ln|parade|pde|avenue|ave|drive|dr|bridge|cycleway)\b', re.I)
-APART = 'named for a park, a foreshore or a promenade: tested apart, never in the fit'
+APART = 'on the paths walked for their own sake (half or more of its links): tested apart, never in the fit'
+ON_PATHS = 0.5      # a count is on the paths when half or more of its links are
 
 
-def named_apart(site):
-    """A walking count named for a park, a garden, a reserve, a foreshore, a promenade, an esplanade, a beach, a boardwalk, the
-    Bay Run or a quay (the orchestrator's decision of 8 December 2026: the walk for its own sake is tested against these
-    counts and no others, apart from the streets' record). The word names a street when a street's kind follows it (Park
-    Street, Domain Rd, Moore Park Road), a car park when "car" comes before it, and a place beside the count when "near"
-    is among the three words before it (the Iron Cove Bridge cycleway, near King George Park)."""
-    if site.mode != 'walk': return False
-    for m in APART_WORDS.finditer(site.name or ''):
-        before = site.name[:m.start()].lower().split()[-3:]
-        if APART_NOT.match(site.name[m.end():]) or before[-1:] == ['car'] or 'near' in before: continue
-        return True
-    return False
+def on_paths(sites, paths):
+    """The share of each site's links that are paths walked for their own sake (`paths`: leisure.paths' mask). The paths'
+    record is by the link, not by the count's name (the review of 8 December 2026): a count named for a park may stand on a
+    street beside it, and a count named for a street may stand on a park's path."""
+    return np.array([float(np.mean([paths[i] for i, _ in s.links])) if s.links else 0.0 for s in sites])
+
+
+def sets(sites, xy, city, paths, mode):
+    """Each site's part in the test, the same before the loads are laid (the knots of decision 10) and after (fit_mode):
+    (why held out or None, thin, apart, in the fit). A walking count on the paths walked for their own sake is the walk for
+    its own sake's test, apart from the streets'; riding has no such record."""
+    why = np.array([held_out(s, city, p) for s, p in zip(sites, xy)], object)
+    few = np.array([thin(s) for s in sites], bool)
+    shown = np.array([w is None for w in why], bool) & ~few
+    apart = shown & (on_paths(sites, paths) >= ON_PATHS) if mode == 'walk' else np.zeros(len(sites), bool)
+    return why, few, apart, shown & ~apart
 
 
 def thin(site):
@@ -238,8 +241,30 @@ WITHOUT = ', without the walks about a centre'
 
 
 def centre(T):
-    """Which of the fitted components is the walks about a centre."""
+    """Which of the fitted components is the walks about a centre at the scale the counts set."""
     return np.array([getattr(c, 'key', '').endswith('.centre') for c in T.fitted], bool)
+
+
+def centre_one(T):
+    """Which is the walks about a centre laid at one walk a person present, where the counts do not reach (decision 10)."""
+    return np.array([getattr(c, 'part', None) == 'one' for c in T.fitted], bool)
+
+
+def centre_knots(sites, grid, city, paths, present, ends):
+    """The knots of the walks about a centre's scale (the orchestrator's decision 10 of 8 December 2026), read from the
+    walking fit's sites and nothing else: the people present within 800 m (loads.Inputs.present_within) at the least of
+    them and at their lower quartile. The scale is the fitted one at or above the quartile, one at or below the least, and
+    runs in a straight line against the logarithm of the people present between them (Inputs.centre_share)."""
+    W = [s for s in sites if s.mode == 'walk' and s.links]
+    xy = np.array([grid.fwd(s.lon, s.lat) for s in W]).reshape(-1, 2)
+    fitset = sets(W, xy, city, paths, 'walk')[3]
+    r = xy[fitset]
+    row = np.floor((r[:, 1] - ends.n0) / ends.cell).astype(int); col = np.floor((r[:, 0] - ends.x0) / ends.cell).astype(int)
+    ok = (row >= 0) & (row < ends.h) & (col >= 0) & (col < ends.w)
+    rho = present[row[ok], col[ok]]
+    if len(rho) < 3: raise SystemExit('too few walking sites in the fit to read the knots of the walks about a centre from')
+    return {'least': round(float(rho.min()), 1), 'quartile': round(float(np.percentile(rho, 25)), 1), 'sites': int(len(rho)),
+            'median': round(float(np.median(rho)), 1), 'most': round(float(rho.max()), 1)}
 
 
 def forms(T):
@@ -253,17 +278,20 @@ def form_words(T, f):
 
 def free(T):
     """The fitted components the counts may scale: all but the walks to and from stops, which stand at their laid level
-    (S's alightings and boardings at the street share), outside the survey's budget and not fitted."""
-    return np.array([c.kind != 'stops' for c in T.fitted], bool)
+    (S's alightings and boardings at the street share), outside the survey's budget and not fitted, and the walks about a
+    centre laid at one where the counts do not reach (decision 10)."""
+    return np.array([c.kind != 'stops' and getattr(c, 'part', None) != 'one' for c in T.fitted], bool)
 
 
 def spec(T, form):
     """What a form does with each fitted component: 'laid' (scale one: the walks to stops always), 'off' (left out: the
     walks about a centre in the forms without them, the walks between shops when folded into them), or the index of the
-    scale fitted for it (components sharing an index share a scale)."""
-    fr, ce = free(T), centre(T); out = []
+    scale fitted for it (components sharing an index share a scale). The walks about a centre laid at one go with the
+    walks about a centre: left out in the forms without them, at one in the forms with them."""
+    fr, ce, one = free(T), centre(T), centre_one(T); out = []
     k = 0
     for j in range(len(T.fitted)):
+        if one[j]: out.append('off' if form in ('laid', 'level') else 'laid'); continue
         if not fr[j]: out.append('laid'); continue
         if form == 'laid': out.append('off' if ce[j] else 'laid')
         elif form == 'level': out.append('off' if ce[j] else 0)

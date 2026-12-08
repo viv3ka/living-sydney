@@ -235,7 +235,8 @@ class Graph:
 _W = {}   # what the workers read, set before the pool forks
 
 
-def run(graph, O_xy, O_att, O, D_xy, D_att, D, cols, block=1500.0, batch=16, procs=8, seed=1, label='', pairs=None, arrivals=False, matrix=False):
+def run(graph, O_xy, O_att, O, D_xy, D_att, D, cols, block=1500.0, batch=16, procs=8, seed=1, label='', pairs=None, arrivals=False, matrix=False,
+        indoor=None):
     """Loads for every column. O (n_origins, ko) origin masses; D (n_dest, kd) destination weights; *_att the (nodes,
     costs) of attach(). cols: list of dicts {o: column of O, d: column of D, beta: per km, reach: metres, pair: optional
     index into pairs}. A column with a pair spreads each origin's trips not by decay but by the journeys between units:
@@ -246,7 +247,10 @@ def run(graph, O_xy, O_att, O, D_xy, D_att, D, cols, block=1500.0, batch=16, pro
     `arrivals`, the trips ending at each destination, (ncols, n_dest)). With `matrix`, nothing is laid: the stats carry
     instead the first column's decay between each origin and each destination in reach, exp(-beta d) (stats['matrix'] =
     (origin, destination, value) arrays), on the same perturbed costs as a run with the same origins, destinations,
-    block, batch and seed lays them, so that trips balanced on it (loads.balance) are laid exactly as balanced."""
+    block, batch and seed lays them, so that trips balanced on it (loads.balance) are laid exactly as balanced. With
+    `indoor` = (each origin's unit, each destination's unit, -1 for none), the trips between an origin and a destination of
+    one unit (one shopping centre: malls.py) count in the origin's share as any other, and are made indoors, not laid
+    (stats['indoor'], per column)."""
     t0 = time.time()
     oc = np.array([c['o'] for c in cols]); dc = np.array([c['d'] for c in cols])
     beta = np.array([c['beta'] for c in cols], float) / 1000.0; reach = np.array([c['reach'] for c in cols], float)
@@ -271,12 +275,14 @@ def run(graph, O_xy, O_att, O, D_xy, D_att, D, cols, block=1500.0, batch=16, pro
         part = np.where(du >= 0, D[:, dcol] / np.where(wu[np.maximum(du, 0)] > 0, wu[np.maximum(du, 0)], 1), 0)
         pz.append((P.tocsr(), ou, du, part.astype(np.float32)))
     _W.update(G=graph, O_xy=O_xy, O_att=O_att, O=O.astype(np.float32), D_xy=D_xy, D_att=D_att, D=D.astype(np.float32), oc=oc, dc=dc,
-              beta=beta, reach=reach, lim=lim, margin=margin, batch=batch, seed=seed, pc=pc, pairs=pz, arrive=arrivals, matrix=matrix)
+              beta=beta, reach=reach, lim=lim, margin=margin, batch=batch, seed=seed, pc=pc, pairs=pz, arrive=arrivals, matrix=matrix,
+              indoor=indoor)
     # edges by their source, for cutting a block's part out
     if 'esort' not in graph.__dict__:
         graph.esort = np.argsort(graph.src, kind='stable')
     loads = np.zeros((graph.nlinks, 2, len(cols)), np.float32)
-    stats = dict(trips=np.zeros(len(cols)), lost=np.zeros(len(cols)), dsum=np.zeros(len(cols)), hist=np.zeros((len(cols), len(BINS) - 1)))
+    stats = dict(trips=np.zeros(len(cols)), lost=np.zeros(len(cols)), dsum=np.zeros(len(cols)), hist=np.zeros((len(cols), len(BINS) - 1)),
+                 indoor=np.zeros(len(cols)))
     if arrivals: stats['arrive'] = np.zeros((len(cols), len(D_xy)))
     if matrix: stats['matrix'] = []
     _lib()
@@ -338,7 +344,11 @@ def _block(job):
     Dw = W['D'][dj]
     C = len(W['oc']); beta, reach = W['beta'], W['reach']
     Lb = np.zeros((len(src), C), np.float64)          # per CSR entry
-    st = dict(trips=np.zeros(C), lost=np.zeros(C), dsum=np.zeros(C), hist=np.zeros((C, len(BINS) - 1)))
+    st = dict(trips=np.zeros(C), lost=np.zeros(C), dsum=np.zeros(C), hist=np.zeros((C, len(BINS) - 1)), indoor=np.zeros(C))
+    same = None
+    if W.get('indoor') is not None:          # origin and destination in one shopping centre: made indoors
+        iu_o, iu_d = W['indoor']
+        same = lambda bo: (iu_o[oidx[bo]][:, None] >= 0) & (iu_o[oidx[bo]][:, None] == iu_d[dj][None, :])
     arr = np.zeros((C, len(dj))) if W.get('arrive') else None
     fm = [] if W.get('matrix') else None
     B = W['batch']
@@ -383,6 +393,9 @@ def _block(job):
                 w = Dw[:, W['dc'][c]][None, :] * np.exp(-beta[c] * np.where(fin, dk, 0)) * (fin & (dk <= reach[c]))
             tot = w.sum(1); has = tot > 0
             T = np.where(has[:, None], w / np.where(has, tot, 1)[:, None], 0) * Om[:, c][:, None]
+            if same is not None:
+                sm = same(bo)
+                if sm.any(): st['indoor'][c] += float(T[sm].sum()); T = np.where(sm, 0.0, T)
             st['lost'][c] += float(Om[~has, c].sum()); st['trips'][c] += float(T.sum()); st['dsum'][c] += float((T * np.where(fin, dk, 0)).sum())
             st['hist'][c] += np.bincount(h.ravel(), weights=T.ravel(), minlength=len(BINS) - 1)
             if arr is not None: arr[c] += T.sum(0)

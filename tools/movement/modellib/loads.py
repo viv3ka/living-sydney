@@ -14,7 +14,7 @@ import numpy as np
 from scipy.sparse import coo_matrix
 from scipy.spatial import cKDTree
 
-from . import network as N, assign as A, components as Cm
+from . import network as N, assign as A, components as Cm, malls as Ml
 from .trips import BAND_KEYS, Ends, Stops
 
 ATTACH = {100: dict(k=6, reach=150.0, far=600.0), 200: dict(k=8, reach=200.0, far=800.0), 500: dict(k=8, reach=350.0, far=1500.0)}
@@ -181,8 +181,46 @@ class Inputs:
         ins = self.inner[r, c]
         return {cls: {'alight': S.alight[ins & (S.cls == cls)].sum(0), 'board': S.board[ins & (S.cls == cls)].sum(0)} for cls in ('rail', 'tram', 'bus')}
 
+    def present_within(self):
+        """The people present a weekday within CENTRE_REACH_M of each cell (centre_mass summed over the disc of cells whose
+        middles lie within it): how far the counts' scale for the walks about a centre reaches (decision 10)."""
+        if not hasattr(self, '_present'):
+            from scipy import ndimage
+            r = int(round(CENTRE_REACH_M / self.ends.cell)); yy, xx = np.mgrid[-r:r + 1, -r:r + 1]
+            self._present = ndimage.convolve(np.asarray(self.centre_mass(), np.float64), (yy ** 2 + xx ** 2 <= r * r).astype(np.float64), mode='constant')
+        return self._present
+
+    def centre_share(self, xy, part):
+        """The share of each point's walks about a centre laid at the fitted scale (part 'fit') or at one ('one'), by the
+        orchestrator's decision 10 of 8 December 2026: all at the fitted scale where the people present within 800 m are at
+        or above the lower quartile of the fit's sites' (`centre_knots`, set by model.run from the sites before any load), all
+        at one where they are at or below the least of them, and between the two in a straight line against the logarithm of
+        the people present."""
+        K = getattr(self, 'centre_knots', None)
+        if not K: raise SystemExit('the walks about a centre are laid in two parts by the knots read from the fit\'s sites: model.run sets them')
+        lo, hi = float(K['least']), float(K['quartile'])
+        rho = np.maximum(at_cells(self.present_within(), xy, self.ends, 0.0), 1e-9)
+        f = (np.clip((np.log(rho) - np.log(lo)) / (np.log(hi) - np.log(lo)), 0.0, 1.0) if hi > lo else (rho >= hi).astype(np.float64))
+        return f if part == 'fit' else 1.0 - f
+
+    def mall_cells(self):
+        """The shopping centre each cell lies in (-1 where none) and the centres' names (malls.cells): the walks between two
+        places of one centre are made inside it."""
+        if not hasattr(self, '_malls'): self._malls = Ml.cells(self.city, self.ends, self.root)
+        return self._malls
+
     def stamp(self):
         return [self.net.version, self.box, self.inner_xy, self.ends.stamp()]
+
+
+CENTRE_REACH_M = 800       # the people present within this distance of a cell: the walks about a centre's reach
+
+
+def at_cells(grid, xy, ends, fill):
+    """A grid's value at each point by the cell it lies in, `fill` outside the grid."""
+    r = np.floor((xy[:, 1] - ends.n0) / ends.cell).astype(int); c = np.floor((xy[:, 0] - ends.x0) / ends.cell).astype(int)
+    inside = (r >= 0) & (r < ends.h) & (c >= 0) & (c < ends.w)
+    return np.where(inside, grid[np.clip(r, 0, ends.h - 1), np.clip(c, 0, ends.w - 1)], fill)
 
 
 def _pairs(inp, comp, O_xy, D_xy):
@@ -286,7 +324,9 @@ def load(inp, comp, beta=None, force=False):
     """A component's loads (links, 2, columns) and what describes them, from the cache where it can."""
     beta = comp.beta if beta is None else beta
     key = N.digest(inp.stamp(), inputs_key(inp, comp.mode), comp.describe(), beta, A.NOISE, MARGIN_SPEED, ATTACH, 'v5', mass_key(inp, comp),
-                   *([N.digest(inp.leisure()[0]), PATH_ATTACH_M, STROLL] if uses_paths(comp) else []))
+                   *([N.digest(inp.leisure()[0]), PATH_ATTACH_M, STROLL] if uses_paths(comp) else []),
+                   *([N.digest(inp.mall_cells()[0], Ml.RULE)] if comp.indoor else []),
+                   *([inp.centre_knots, CENTRE_REACH_M] if comp.part else []))
     d = os.path.join(N.work_dir(inp.city, inp.root), 'loads'); os.makedirs(d, exist_ok=True)
     path = os.path.join(d, f'{comp.key}-{key}.npy'); mpath = path[:-4] + '.json'
     if os.path.exists(path) and os.path.exists(mpath) and not force:
@@ -324,12 +364,20 @@ def load(inp, comp, beta=None, force=False):
     try:
         if comp.balanced:           # held at both ends: the trips balanced on the decays, then laid as balanced
             O, D, info['balance'] = balance(G, O_xy, O_att, O, D_xy, D_att, D, cols, block, inp.procs, comp.key)
+            if comp.part:            # one balance, its walks laid in two parts: at the fitted scale and at one (decision 10)
+                w = inp.centre_share(O_xy, comp.part); whole = float(O[:, 0].sum())
+                O = np.maximum(O * w[:, None], O * 1e-9)       # every origin keeps a little: the same blocks, the same costs
+                info['balance']['part'] = {'of': comp.part, 'knots': inp.centre_knots, 'sent': round(float(O[:, 0].sum()), 1),
+                                           'share': round(float(O[:, 0].sum()) / max(whole, 1e-9), 4)}
             r = np.clip(((O_xy[:, 1] - inp.ends.n0) // inp.ends.cell).astype(int), 0, inp.ends.h - 1)
             c = np.clip(((O_xy[:, 0] - inp.ends.x0) // inp.ends.cell).astype(int), 0, inp.ends.w - 1)
             k = inp.cidx[r, c]; s = np.bincount(np.where(k >= 0, k, len(inp.codes)), weights=O[:, 0], minlength=len(inp.codes) + 1)
             info['balance']['sentByCouncil'] = {str(inp.codes[i]): round(float(s[i]), 1) for i in range(len(inp.codes)) if s[i] > 0}
+        indoor = None
+        if comp.indoor:             # shops under one roof are one place: the walks between two places of one centre made inside it
+            unit = inp.mall_cells()[0]; indoor = (Ml.of(O_xy, unit, inp.ends), Ml.of(D_xy, unit, inp.ends))
         L, st = A.run(G, O_xy, O_att, O, D_xy, D_att, D, cols, block=block, batch=16, procs=inp.procs, label=comp.key, pairs=pairs,
-                      arrivals=bool(getattr(comp, 'stroll', False)))
+                      arrivals=bool(getattr(comp, 'stroll', False)), indoor=indoor)
     finally:
         G.fastest = old
     if getattr(comp, 'stroll', False):        # the walk along the paths, from where each walk to them ends
@@ -338,6 +386,7 @@ def load(inp, comp, beta=None, force=False):
         if L2 is not None:
             L = L + L2; st['dsum'] = st['dsum'] + st2['dsum']
     info['trips'] = st['trips'].round(1).tolist(); info['lost'] = st['lost'].round(1).tolist()
+    if comp.indoor: info['indoor'] = st['indoor'].round(1).tolist()
     info['meanKm'] = (st['dsum'] / np.maximum(st['trips'], 1e-9) / 1000).round(3).tolist()
     h = st['hist'].sum(0); c = np.cumsum(h) / max(h.sum(), 1e-9)
     info['medianM'] = float(np.interp(0.5, c, A.BINS[1:])) if h.sum() > 0 else None

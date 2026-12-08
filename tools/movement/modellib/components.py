@@ -81,11 +81,15 @@ class Comp:
     noon, back after: work, school), 'stops' (alighting away from the stop, boarding toward it) or None (both ways alike).
     weather: the row of multipliers it takes. daylight: how far its rhythm follows the sun. school: its walkers are
     children (the school component). balanced: the trips are held at both ends, each origin sending no more than its mass and
-    each destination drawing no more than its share of all of them (loads.balance)."""
+    each destination drawing no more than its share of all of them (loads.balance). indoor: the walks between two places of
+    one shopping centre count in what each sends and draws and are made inside it, not laid (malls.py, assign.run). part:
+    which of the walks about a centre's two parts it lays from one balance, 'fit' at the scale the counts set or 'one' at
+    one walk a person present (loads.Inputs.centre_share)."""
 
     def __init__(self, key, mode, kind, fixed, dest, beta, reach, rhythm, level=None, tidal=None, weather='utility', daylight=0.0,
-                 school=False, res=100, origin=None, cls=None, pair=None, why='', stroll=False, balanced=False):
+                 school=False, res=100, origin=None, cls=None, pair=None, why='', stroll=False, balanced=False, indoor=False, part=None):
         self.key, self.mode, self.kind, self.fixed, self.dest, self.stroll, self.balanced = key, mode, kind, fixed, dest, stroll, balanced
+        self.indoor, self.part = indoor, part
         self.beta, self.reach, self.rhythm, self.level, self.tidal = beta, reach, rhythm, level or {'saturday': 1.0, 'sunday': 1.0}, tidal
         self.weather, self.daylight, self.school, self.res, self.origin, self.cls, self.pair, self.why = weather, daylight, school, res, origin, cls, pair, why
 
@@ -104,7 +108,7 @@ class Comp:
 
     def describe(self):
         return {k: getattr(self, k) for k in ('key', 'mode', 'kind', 'fixed', 'beta', 'reach', 'tidal', 'weather', 'daylight', 'school', 'res', 'cls', 'why')} | {
-            'dest': self.dest, 'level': self.level} | ({'stroll': True} if self.stroll else {}) | ({'balanced': True} if self.balanced else {})
+            'dest': self.dest, 'level': self.level} | ({'stroll': True} if self.stroll else {}) | ({'balanced': True} if self.balanced else {}) | ({'indoor': True} if self.indoor else {}) | ({'part': self.part} if self.part else {})
 
 
 def _norm(v):
@@ -215,19 +219,26 @@ def components(city, root=N.ROOT):
     fw = V['fromWork']['weekday']; lv = weekend_level(V, 'walk', ('work',)) or 0.1
     lunch = {'weekday': _norm(fw['shares']), 'saturday': _norm(fw['shares']), 'sunday': _norm(fw['shares'])}
     out.append(Comp('walk.lunch', 'walk', 'cells', True, [('food', 1.0), ('shops', 1.0)], 2.0, 2500, lunch, {'saturday': lv, 'sunday': lv}, weather='utility', res=100,
-                    origin='from_work',
+                    origin='from_work', indoor=True,
                     why="workers from their workplace to food and shops and back: VISTA's walks from work to anywhere but home or other work, and back, a "
                         "worker a weekday (from_work_rate), laid from the Census's jobs, their decay found for the survey's mean length; their hours "
                         "VISTA's, a weekend day's level walk.work's (too few walks from work on weekends to stand alone)"))
-    out.append(Comp('walk.amenity', 'walk', 'cells', False, [('shops', 1.0), ('food', 1.0)], 2.0, 800, retail, weather='utility', res=100, origin='amenity',
+    out.append(Comp('walk.amenity', 'walk', 'cells', False, [('shops', 1.0), ('food', 1.0)], 2.0, 800, retail, weather='utility', res=100, origin='amenity', indoor=True,
                     why='shops and food to shops and food within 800 m (Sevtsuk et al. 2021: amenities to amenities)'))
     out.append(Comp('walk.centre', 'walk', 'cells', False, [('centre_draw', 1.0)], 2.0, 800, retail, weather='utility', res=100, origin='centre',
-                    balanced=True,
+                    balanced=True, indoor=True, part='fit',
                     why="the walks about a centre between one thing and the next (shop to shop, office to food, stop to door), which a household "
                         "survey records too few of: one a day for each person present a weekday (a cell's jobs, the people its stops set down, "
                         "the visits its shops and places to eat take by the survey's trips to shop), to the places to go round it (shops and "
                         "places to eat by those visits, a place to eat by its seats where the City of Melbourne counts them, a place visitors go by "
-                        "its visitors), within 800 m at the walks between shops' decay, held at both ends (loads.balance); one scale, fitted"))
+                        "its visitors), within 800 m at the walks between shops' decay, held at both ends (loads.balance); one scale, fitted, where the counts "
+                        "reach (decision 10: Inputs.centre_share)"))
+    out.append(Comp('walk.centre.one', 'walk', 'cells', False, [('centre_draw', 1.0)], 2.0, 800, retail, weather='utility', res=100, origin='centre',
+                    balanced=True, indoor=True, part='one',
+                    why="the walks about a centre laid at one walk a person present, the stated assumption, where fewer people are present "
+                        "within 800 m than at the counted streets (decision 10): all of a cell's walks at or below the least of the fit's sites, "
+                        "none at or above their lower quartile, between the two in a straight line against the logarithm of the people present "
+                        "(Inputs.centre_share)"))
     out.append(Comp('walk.visitors', 'walk', 'cells', True, [('visitor_places', 1.0), ('food', 0.1), ('paths', VISITOR_PATH_WEIGHT)], V['decays']['visitors']['beta'], 2000, retail,
                     weather='recreation', daylight=0.5, res=100, origin='visitors',
                     why="from each place visitors go, two walks a visit (its visitors a year, visitors.json: the State's count or Wikidata's, else "

@@ -550,5 +550,31 @@
     "replaces": [],
     "match": "new",
     "adapterWork": "Bake: tools/movement/stops.py sydney (docs/active-travel/handoff-stations.md) lists the large grounds in shared/movement/sydney/stations.json (venues) with their capacities, and marks each station and stop within reach of one; a ground stated to hold fewer than 10,000 is left out."
+  },
+  {
+    "id": "wikidata-visitors-per-year",
+    "name": "Wikidata: visitors a year to the places visitors go",
+    "provider": "Wikimedia Foundation (Wikidata)",
+    "category": "generator",
+    "docs": "https://www.wikidata.org/wiki/Property:P1174",
+    "endpoint": "https://query.wikidata.org/sparql (one query for every item: each statement of visitors per year, P1174, with its rank and its point in time, end or start)",
+    "dataType": "SPARQL JSON results: item, visitors a year, statement rank, date",
+    "coverage": "the places visitors go that OpenStreetMap maps in the box (attractions, museums, galleries, zoos, public aquariums, theme parks, viewpoints) and links to Wikidata, and S's grounds and venues",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "Wikimedia's query service asks for a descriptive User-Agent and allows a minute of query time a minute; a build makes one query",
+    "updateFrequency": "manual: read by each run of tools/movement/visitors.py",
+    "observedLatency": "n/a",
+    "license": "CC0 1.0 (Wikidata structured data)",
+    "class": "static",
+    "status": "baked",
+    "tested": {
+      "at": "2026-12-08",
+      "result": "111 items asked, 2 with a count: the Sydney Opera House 10,900,000 (2026, citing its annual reports; taken before the State's 1,963,925 ticket holders) and the Art Gallery of New South Wales 1,289,195 (2019; the State's 2,369,750 for 2024-25 taken before it)"
+    },
+    "limitations": "Few places carry a count, and those that do cite annual reports, press lists or Wikipedia, each counting in its own way. A count is the statement of the latest year the place was open, a preferred before a normal one; 2020 and 2021, when the States closed galleries and museums for months, only where the item gives no other year. Where the State's table counts a place's ticket holders and Wikidata its visitors (the Opera House), the walk takes Wikidata's.",
+    "replaces": [],
+    "match": "new",
+    "adapterWork": "Bake: tools/movement/visitors.py sydney writes shared/movement/sydney/visitors.json (places, counts and sources), which the model's walk.visitors and walk.centre read (docs/active-travel/handoff-model.md)."
   }
 ]
