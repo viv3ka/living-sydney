@@ -157,7 +157,15 @@ export const NO_WEEK: Record<Mode, Partial<Record<PathKind, number>>> = {
  *  field and pulses, the more beside a station. */
 const HEADROOM = 1.6, STATION_HEADROOM = 3.5;
 /** The smallest gap between lattice places, metres, by kind of figure. */
-const MIN_GAP = [1.6, 3, 6, 3];
+export const MIN_GAP = [1.6, 3, 6, 3];
+/** Where across a link a stream's people keep: `lat` metres to their left of its middle, spread evenly over `spread` metres
+ *  about that. Walkers keep to the left of the middle by a quarter of the width (on a mall, a crossing or anything 6 m wide
+ *  or more, nearer the middle and over more of it); riders in traffic on the line itself (the bake lays a riding link along
+ *  the carriageway's left edge), or a little left of it where the link is two-way. */
+export function band(kind: PathKind, width: number, mode: Mode, oneway: boolean): { lat: number; spread: number } {
+  if (mode === 'ride') return kind === 'street' || kind === 'lane' ? { lat: oneway ? 0 : 1, spread: 0.5 } : { lat: width * 0.25, spread: Math.min(0.5, width * 0.2) };
+  return kind === 'mall' || kind === 'crossing' || width >= 6 ? { lat: width * 0.12, spread: width * 0.7 } : { lat: width * 0.25, spread: width * 0.4 };
+}
 /** A link-direction expected to hold this many people at its busiest gets two walking (or riding) speeds, so that people pass. */
 const BUSY = 2.5;
 
@@ -275,11 +283,16 @@ export function plan({ tile, P, D, movement, strides = [1] }: PlanInput): Plan {
           else kinds.push({ kind: KIND.rider, share: 1, speed: (kmh * (0.85 + 0.3 * hash01(id, dir, 13))) / 3.6 });
         }
         if (kinds.length && mode === 'walk' && kinds.reduce((t, x) => t + x.share, 0) < 0.999) { const t = kinds.reduce((u, x) => u + x.share, 0); for (const x of kinds) x.share /= t; }
+        // the way out of a node the bake marks (a station's, a stop's, a wharf's): people off a vehicle, or a ground's crowd,
+        // walk out along it whatever its week, so it has room for them: places as close as the smallest gap, along the way and
+        // across the band its people keep in (the walkers' 1.6 m), shared between the streams of one kind
+        const out = mode === 'walk' && ((d[a + 6] >> ((dir > 0 ? 0 : 1) * 2)) & 3) !== 0, lanes = Math.floor(band(kind, width, mode, oneway).spread / MIN_GAP[KIND.walker]) + 1;
         kinds.forEach((K) => {
           const speed = Math.max(0.3, K.speed), rho = (qPeak * K.share) / (3600 * speed);
           // a gap that puts half a person on each lattice place at the busiest hour, held to a whole number of places an hour,
           // and that a multiple of sixteen, so that every fourth and every sixteenth place are the same places all the hour round
           let gap = Math.max(MIN_GAP[K.kind], 1 / (2 * Math.max(rho, 1e-9)));
+          if (out) gap = Math.min(gap, (MIN_GAP[K.kind] * kinds.filter((x) => x.kind === K.kind).length) / lanes);
           const N = Math.max(16, 16 * Math.round((speed * 3600) / gap / 16)); gap = (speed * 3600) / N;
           const J = gap < L / 2 ? 0.6 : 0;
           const st: Stream = { i: 0, link: i, mode, dir, kind: K.kind, ways: dirs.length as 1 | 2, share: K.share, speed, gap, J, rhythm: r, week, station, school: 0, mx, mz };
@@ -298,12 +311,7 @@ export function plan({ tile, P, D, movement, strides = [1] }: PlanInput): Plan {
     st.i = si; const i = st.link, L = s.v[(tile.first[i + 1] - 1) * 4 + 3] / 4, kind = tile.kind(i), a = i * 8, width = s.d[a + 4] ? s.d[a + 4] / 4 : WIDTH[kind];
     // a seed of 24 bits, which a float carries exactly to the shader
     const seed = Math.floor(hash01(tile.tx, tile.ty, s.u[i], st.mode === 'walk' ? 1 : 2, st.dir + 1, st.kind, Math.round(st.speed * 100)) * 16777216) / 16777216, lamp = lampOf(s.d, i), oneway = ((s.d[a + 1] >> 2) & 1) === 1;
-    // where across the link people keep: to their left of its middle, by a quarter of its width, spread about that; riders in
-    // traffic on the line itself (the bake lays a riding link along the carriageway's left edge), or a little left of it
-    // where the link is two-way
-    let lat = width * 0.25, spread = width * 0.4;
-    if (kind === 'mall' || kind === 'crossing' || width >= 6) { lat = width * 0.12; spread = width * 0.7; }
-    if (st.mode === 'ride') { if (kind === 'street' || kind === 'lane') { lat = oneway ? 0 : 1; spread = 0.5; } else { lat = width * 0.25; spread = Math.min(0.5, width * 0.2); } }
+    const { lat, spread } = band(kind, width, st.mode, oneway);
     data.set([st.speed * st.dir, st.gap, lat, seed, L, st.J, spread, ns], si * 8); dyn.set([0, 0, st.kind, lamp, -1e4, 0, 0, 0], si * 8);
     for (const p of parts) {
       // its box: the stretches its stretch of the way touches
