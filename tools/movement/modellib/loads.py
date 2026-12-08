@@ -390,11 +390,7 @@ def load(inp, comp, beta=None, force=False):
     info['trips'] = st['trips'].round(1).tolist(); info['lost'] = st['lost'].round(1).tolist()
     if comp.indoor: info['indoor'] = st['indoor'].round(1).tolist(); info['indoorCell'] = st['indoorCell'].round(1).tolist()
     if comp.part == 'fit':          # where the fitted scale holds in full: the people present, the walks sent and laid from them
-        full = w >= 1.0
-        info['rate'] = {'cells': int(full.sum()), 'present': round(float(present[full].sum()), 1), 'sent': round(float(O[full, 0].sum()), 1),
-                        'laid': round(float(st['laidO'][full, 0].sum()), 1),
-                        'what': 'the cells whose people present within 800 m are at or above the lower quartile of the fit sites\' (the fitted scale in full): '
-                                'the people present there, the walks the balance sends from them and the walks laid from them on the network, at scale one'}
+        info['rate'] = rate_record(w, present, O[:, 0], st['laidO'][:, 0])
     info['meanKm'] = (st['dsum'] / np.maximum(st['trips'], 1e-9) / 1000).round(3).tolist()
     h = st['hist'].sum(0); c = np.cumsum(h) / max(h.sum(), 1e-9)
     info['medianM'] = float(np.interp(0.5, c, A.BINS[1:])) if h.sum() > 0 else None
@@ -403,6 +399,18 @@ def load(inp, comp, beta=None, force=False):
     with open(mpath, 'w') as f: json.dump(info, f, indent=1)
     N.log(f"{comp.key}: {info['origins']:,} origins, trips {sum(info['trips']):,.0f}, lost {sum(info['lost']):,.0f}, {info['seconds']} s")
     return np.load(path, mmap_mode='r'), info
+
+
+def rate_record(w, present, sent, laid):
+    """The walks about a centre where the fitted scale holds in full (w, each origin's share at the fitted scale, one): the
+    cells, the people present there, the walks the balance sends from them and the walks laid from them on the network (not
+    those made inside a shopping centre), at scale one. model.rate_faults reads the cells and the people present a second
+    way."""
+    full = np.asarray(w) >= 1.0
+    return {'cells': int(full.sum()), 'present': round(float(np.asarray(present)[full].sum()), 1), 'sent': round(float(np.asarray(sent)[full].sum()), 1),
+            'laid': round(float(np.asarray(laid)[full].sum()), 1),
+            'what': 'the cells whose people present within 800 m are at or above the lower quartile of the fit sites\' (the fitted scale in full): '
+                    'the people present there, the walks the balance sends from them and the walks laid from them on the network, at scale one'}
 
 
 BALANCE = {'tries': 500, 'tol': 0.01, 'floor': 1e-6}   # the draws held to at most their share: at most this many rounds, within 1%, factors held above the floor

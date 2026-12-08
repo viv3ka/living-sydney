@@ -1222,11 +1222,11 @@ class HeldAndLaid(unittest.TestCase):
         rec = {'written': {'sites': 6, 'withinTwo': 1, 'withinThree': 2, 'medianRatio': 0.13}, 'flat': {'withinTwo': 3}, 'distance': {'withinTwo': 4}, 'sound': False}
         i = S.paths('sydney', rec); e = S.list[i]
         self.assertEqual((i, e['kind'], e['fit']['sites'], e['fit']['withinTwo'], e['fit']['withinThree'], e['fit']['median']), (2, 'model', 6, 1, 2, 0.13))
-        h = e['fit']['how']          # a visitor's sentence: how the figure is made, the page saying the record from the numbers
+        h = e['fit']['how']          # a visitor's sentence: only what is so, the page saying the record from the numbers
         self.assertIsNone(re.search(r'\d', h)); self.assertNotIn('fewer people', h); self.assertLess(len(h), 260)
-        self.assertIn('walks for recreation', h); self.assertIn('apart from its fit, as a test', h)
-        self.assertIn('the household travel surveys of New South Wales and Victoria', h)
-        self.assertIn("Victoria's household travel survey records", S.list[S.paths('melbourne', rec)]['fit']['how'])
+        self.assertEqual(h, 'The counts on paths through parks and along the shore are kept apart from the model\'s fit, as a test.')
+        for w in ('survey', 'recreation', 'lays', 'from the walks'): self.assertNotIn(w, h)     # nothing of what the walkers are laid from
+        self.assertEqual(S.list[S.paths('melbourne', rec)]['fit']['how'], h)
         self.assertIsNone(re.search(r"\b(no|nobody|nothing|none|own|sound|rms|yardstick)\b", h, re.I))
         self.assertNotIn('fit', S.list[S.paths('sydney', None)])
 
@@ -1383,15 +1383,16 @@ class WalksAboutACentre(unittest.TestCase):
                                       'fitCouncils': f, 'test': [], 'testAll': {}, 'km': {'ratio': k}, 'centreRate': {'walksAPerson': x}}
         s = model.centre_words(form(2.61, 1.93, 1.67), 'melbourne')
         self.assertIn('in the City of Melbourne and two other councils', s)
-        self.assertIn('lays 1.7 short walks a day about a centre for each person who comes to it to work, to shop or eat, or off public transport', s)
+        self.assertIn('lays 1.7 short walks a day about a centre for every job there, every visit to a shop or place to eat and every arrival by public transport', s)
         self.assertNotIn('2.6', s); self.assertNotIn('one, an assumption', s); self.assertNotIn('counted street', s)
         self.assertIn('it lays fewer where fewer are about, and where fewer are about than on any street it was fitted to, the rate is an assumption', s)
         self.assertIn('1.9 times the kilometres', s); self.assertIn("Victoria's household travel survey", s)
         s1 = model.centre_words(form(1.05, 1.6, 0.78), 'sydney')
-        self.assertIn('lays eight short walks a day about a centre for every ten people who come to it', s1)
+        self.assertIn('lays eight short walks a day about a centre for every ten jobs, visits to shops and places to eat, and arrivals by public transport there', s1)
         self.assertNotIn('it lays fewer', s1); self.assertIn('the rate is an assumption', s1)
         self.assertIn('Household Travel Survey', s1); self.assertIn('1.6 times the kilometres', s1)
-        self.assertIn('lays one short walk a day about a centre for each person who comes', model.centre_words(form(1.4, 1.6, 1.02), 'sydney'))
+        self.assertIn('lays one short walk a day about a centre for every job there', model.centre_words(form(1.4, 1.6, 1.02), 'sydney'))
+        for x in (s, s1): self.assertNotIn('person', x); self.assertNotIn('people who come', x)       # one commuter is not counted three times
         self.assertIn('twice the kilometres the survey records', model.centre_words(form(2.6, 2.03, 1.7), 'melbourne'))
         self.assertIn('as many kilometres as the survey records', model.centre_words(form(2.6, 0.98, 1.7), 'melbourne'))
         self.assertIn('three times the kilometres', model.centre_words(form(2.6, 3.04, 1.7), 'melbourne'))
@@ -1746,6 +1747,172 @@ class TheFiveDecisions(unittest.TestCase):
         self.assertEqual(unit.tolist(), [[a, -1, 1 - a]])                    # the street's cell under no roof, the two sides apart
         R = Ml.roofs_of([(shapely.box(0, 0, 300, 100), 'Highpoint', 'w2', True)], [])
         self.assertEqual(len(R), 1); self.assertAlmostEqual(R[0][0].area, 30000.0)   # an outline that is a building is a roof
+
+
+class TheReviewOfAee8348(unittest.TestCase):
+    """The orchestrator's six additions on the review of aee8348 (8 December 2026): sand the shore only where it touches
+    water, the shore decided by the way, a path on the way somewhere not walked for its own sake, the paths' and the rate's
+    sentences true, and the five pieces the mutations found untested."""
+
+    def test_sand_is_shore_only_where_it_touches_water(self):
+        """(1) A sandpit is no beach: sand is the shore only where it touches water (the coastline, or water of a hectare or
+        more), within SAND_TOUCH_M; Young Street's count was apart by 83 m2 of sand 262 m from the water."""
+        import shapely
+        from modellib import leisure as Le
+        coast = [shapely.linestrings([[0, 0], [1000, 0]])]
+        lake = [shapely.box(2000, 0, 2200, 100)]
+        beach = shapely.box(100, 0, 300, 40)                 # on the coastline
+        islet = shapely.box(2050, 40, 2060, 50)              # a sandbar in the lake
+        pit = shapely.box(500, 262, 510, 270)                # a sandpit 262 m from the water
+        near = shapely.box(600, 0.5, 620, 20)                # half a metre off the coastline as mapped
+        self.assertLessEqual(Le.SAND_TOUCH_M, 2.0)
+        got = Le.shore_sands([beach, islet, pit, near], lake, coast)
+        self.assertEqual([g.bounds for g in got], [beach.bounds, islet.bounds, near.bounds])
+        net = grid_net(n=5, step=100.0); m = net.mid
+        at = lambda x, y: int(np.nonzero((m[:, 0] == x) & (m[:, 1] == y))[0][0])
+        net.d[at(250, 300), 0] = N.K['path']                 # 50 m from a pit far from any water
+        S = Le.choose(net, [], Le.shore_sands([shapely.box(200, 340, 300, 350)], [], coast), [])[1]
+        self.assertFalse(S[at(250, 300)])
+
+    def test_the_shore_is_decided_by_the_way(self):
+        """(2) A way of its own is on the foreshore where at least half its length passes the shore's test, and then all of
+        it is; under half, none of it (the clear line cut pieces out of the promenade at St Kilda's Sea Baths and the Bay
+        Trail at Brighton). A link matched to no way is decided by itself."""
+        import shapely
+        from modellib import leisure as Le
+        net = grid_net(n=5, step=100.0); m = net.mid
+        at = lambda x, y: int(np.nonzero((m[:, 0] == x) & (m[:, 1] == y))[0][0])
+        row = [at(x, 400) for x in (50, 150, 250, 350)]
+        for i in row: net.d[i, 0] = N.K['path']
+        way = np.full(len(m), -1); way[row] = 7
+        coast = shapely.linestrings([[0, 410], [120, 410]])               # 10 m above x 50; 32 m from x 150; past 100 m from x 250, 350
+        by_link = Le.choose(net, [], [coast], [], [], built=[])[1]
+        self.assertEqual([bool(by_link[i]) for i in row], [True, True, False, False])
+        S = Le.choose(net, [], [coast], [], [], built=[], way_of=way)[1]
+        self.assertEqual([bool(S[i]) for i in row], [True] * 4)          # half its length passes: all of it
+        house = shapely.box(125, 402, 145, 409)                           # between x 150 and the water
+        S = Le.choose(net, [], [coast], [], [], built=[house], way_of=way)[1]
+        self.assertEqual([bool(S[i]) for i in row], [False] * 4)         # a quarter: none, the link 10 m from the water too
+        way[row[0]] = -1                                                   # matched to no way: by itself
+        S = Le.choose(net, [], [coast], [], [], built=[house], way_of=way)[1]
+        self.assertEqual([bool(S[i]) for i in row], [True, False, False, False])
+        way[row[3]] = -1                                                   # two matched to none: each by itself, not one way
+        S = Le.choose(net, [], [coast], [], [], built=[house], way_of=way)[1]
+        self.assertEqual([bool(S[i]) for i in row], [True, False, False, False])
+
+    def test_the_links_are_matched_to_their_ways(self):
+        """(2) Each way of its own on the network takes the OpenStreetMap way its middle lies on (the bake's road layer, a
+        path by its class), within WAY_M; a footpath beside a street, and a link on no such way, take none."""
+        import shapely
+        from modellib import leisure as Le
+        net = grid_net(n=3, step=100.0); m = net.mid
+        at = lambda x, y: int(np.nonzero((m[:, 0] == x) & (m[:, 1] == y))[0][0])
+        for x in (50, 150): net.d[at(x, 0), 0] = N.K['path']
+        net.d[at(50, 100), 0] = N.K['path']
+        R = [(shapely.linestrings([[0, 0], [200, 0]]), 8, False, False, False, '0', 'Bay Trail', '', '', '', '', '', 'cycleway', '', '', {}, (111, {})),
+             (shapely.linestrings([[0, 100], [200, 100]]), 5, False, False, False, '0', 'Beach Road', '', '', '', '', '', 'secondary', '', '', {}, (222, {}))]
+        w = Le.ways_of(net, R)
+        self.assertEqual(w[at(50, 0)], w[at(150, 0)]); self.assertGreaterEqual(w[at(50, 0)], 0)
+        self.assertEqual(w[at(50, 100)], -1)                                # a street is no way of its own
+        self.assertEqual(w[at(150, 100)], -1)                               # a footpath is decided by itself
+
+    def test_a_path_on_the_way_somewhere_is_not_walked_for_its_own_sake(self):
+        """(3) A link the rules choose leaves the paths walked for their own sake where half or more of the walking laid on
+        it, every component at scale one, is on its way to or from a stop or a place visitors go (the walks to rail, which
+        holds the wharves, tram and bus, and the visitors'). The test reads laid loads and no count."""
+        from modellib import leisure as Le
+        self.assertEqual(set(Le.ON_THE_WAY), {'walk.rail', 'walk.tram', 'walk.bus', 'walk.visitors'})
+        P = np.array([True, True, True, True, True, False])
+        day = {'walk.rail': np.array([60.0, 30.0, 49.0, 0.0, 0.0, 90.0]), 'walk.visitors': np.array([0.0, 20.0, 0.0, 0.0, 0.0, 0.0]),
+               'walk.recreation': np.array([40.0, 50.0, 51.0, 0.0, 10.0, 10.0])}
+        got = Le.walked(P, day)
+        self.assertEqual(got.tolist(), [False, False, True, True, True, False])   # 60%; half; 49%; nothing laid; recreation alone
+
+    def test_the_paths_walked_are_the_rules_less_those_on_the_way(self):
+        """(3) The links named the paths' source and the counts apart read one set: the rules' paths less those on the way
+        somewhere, from each walking component's weekday at scale one."""
+        import importlib
+        from types import SimpleNamespace as NS
+        model = importlib.import_module('model')
+        P = np.array([True, True, False])
+        day = {'walk.rail': np.array([80.0, 10.0, 5.0]), 'walk.recreation': np.array([20.0, 90.0, 5.0])}
+        inp = NS(leisure=lambda: (P,), net=NS(length=np.array([100.0, 50.0, 10.0])))
+        W1, rec = model.paths_walked(inp, lambda idx: {k: v[idx] for k, v in day.items()})
+        self.assertEqual(W1.tolist(), [False, True, False])
+        self.assertEqual((rec['onTheWay']['links'], rec['onTheWay']['km']), (1, 0.1))
+
+    def test_the_walking_is_read_at_scale_one(self):
+        """(3) The paths walked read each walking component's weekday as laid at scale one, whatever the fit's scales."""
+        import importlib
+        from types import SimpleNamespace as NS
+        model = importlib.import_module('model')
+        hw = np.zeros((3, 24)); hw[:, 8] = 0.5; hw[:, 17] = 0.5
+        comp = lambda k, fixed: NS(key=k, mode=k.split('.')[0], kind='cells', fixed=fixed, tidal='both', hour_weights=lambda: hw)
+        comps = [comp('walk.rail', True), comp('walk.recreation', False), comp('ride.commute', False)]
+        L = {'walk.rail': np.array([[[10.0], [30.0]], [[0.0], [0.0]]]), 'walk.recreation': np.array([[[4.0], [4.0]], [[50.0], [70.0]]])}
+        day = model.day_at_one(NS(profiles=lambda: {}), comps, L, {k: {} for k in L})(np.array([0, 1]))
+        self.assertEqual(set(day), {'walk.rail', 'walk.recreation'})
+        np.testing.assert_allclose(day['walk.rail'], [40.0, 0.0]); np.testing.assert_allclose(day['walk.recreation'], [8.0, 120.0])   # both ways
+
+    def test_a_trail_on_a_bridge_is_never_the_shore(self):
+        """(6) A way of its own on a bridge, however near the water, is not a foreshore path."""
+        import shapely
+        from modellib import leisure as Le
+        net = grid_net(n=5, step=100.0); m = net.mid
+        at = lambda x, y: int(np.nonzero((m[:, 0] == x) & (m[:, 1] == y))[0][0])
+        for x in (50, 150): net.d[at(x, 400), 0] = N.K['path']
+        net.d[at(150, 400), 1] |= N.BRIDGE
+        S = Le.choose(net, [], [shapely.linestrings([[0, 460], [400, 460]])], [], [], built=[])[1]
+        self.assertTrue(S[at(50, 400)]); self.assertFalse(S[at(150, 400)])
+        S = Le.choose(net, [], [shapely.linestrings([[0, 410], [400, 410]])], [], [], built=[])[1]
+        self.assertFalse(S[at(150, 400)])
+        # one way over the bank and the bridge: the bank's half passes, and the bridge stays off all the same
+        wo = np.full(len(net.kind), -1); wo[[at(50, 400), at(150, 400)]] = 7
+        S = Le.choose(net, [], [shapely.linestrings([[0, 460], [400, 460]])], [], [], built=[], way_of=wo)[1]
+        self.assertTrue(S[at(50, 400)]); self.assertFalse(S[at(150, 400)])
+
+    def test_parks_a_road_apart_are_one_parkland(self):
+        """(6) Parks closed up across a gap narrower than twice CLOSE_M are one parkland: Art Gallery Road runs between the
+        Domain's two precincts, mapped apart and each too small alone, and is a drive through the Domain."""
+        import shapely
+        from modellib import leisure as Le
+        net = grid_net(n=5, step=100.0); m = net.mid
+        at = lambda x, y: int(np.nonzero((m[:, 0] == x) & (m[:, 1] == y))[0][0])
+        north, south = shapely.box(-50, 212, 450, 362), shapely.box(-50, 44, 450, 194)     # 7.5 and 7.8 ha, 18 m apart
+        self.assertLess(max(north.area, south.area), Le.DRIVE_PARK_M2); self.assertLess(18.0, 2 * Le.CLOSE_M)
+        road = [shapely.linestrings([[0, 206], [400, 206]])]
+        P = Le.choose(net, [north, south], [], [], road)[0]
+        self.assertTrue(P[at(50, 200)]); self.assertTrue(P[at(350, 200)])
+
+    def test_the_rate_is_the_walks_laid_where_the_scale_holds_in_full(self):
+        """(6) The rate's record is over the cells where the fitted scale holds in full, and its walks are those laid on the
+        network, not those the balance sends (the indoor ones among them)."""
+        from modellib import loads as Ld
+        r = Ld.rate_record(np.array([1.0, 1.0, 0.5, 0.0]), np.array([10.0, 20.0, 30.0, 40.0]), np.array([5.0, 6.0, 7.0, 8.0]), np.array([4.0, 5.0, 6.0, 7.0]))
+        self.assertEqual((r['cells'], r['present'], r['sent'], r['laid']), (2, 30.0, 11.0, 9.0))
+
+    def test_the_rate_is_read_a_second_way(self):
+        """(6) The check reads the cells where the scale holds in full, and the people present there, a second way, from the
+        grids and the knots, not from the load's record: a rate taken over every cell would read "five for every ten" and
+        pass a check that read the same report."""
+        import importlib
+        from types import SimpleNamespace as NS
+        model = importlib.import_module('model')
+        inp = NS(inner=np.ones((2, 2), bool), centre_mass=lambda: np.array([[10.0, 20.0], [30.0, 0.0]]),
+                 present_within=lambda: np.array([[100.0, 50.0], [200.0, 300.0]]), centre_knots={'least': 5.0, 'quartile': 60.0})
+        self.assertEqual(model.rate_faults({'cells': 2, 'present': 40.0}, inp), [])
+        self.assertTrue(model.rate_faults({'cells': 3, 'present': 60.0}, inp))
+        self.assertTrue(model.rate_faults({'cells': 2, 'present': 41.0}, inp))
+        self.assertTrue(model.rate_faults({'cells': 3, 'present': 40.0}, inp))
+
+    def test_a_fault_in_a_sentence_stops_the_bake(self):
+        """(6) A fault in a sentence stops the bake, the report saved for the reading."""
+        import importlib
+        model = importlib.import_module('model')
+        saved = []
+        with self.assertRaises(SystemExit): model.refuse('sydney', ['walk: a figure'], lambda: saved.append(1))
+        self.assertEqual(saved, [1])
+        self.assertIsNone(model.refuse('sydney', [], lambda: saved.append(2))); self.assertEqual(saved, [1])
 
 
 if __name__ == '__main__':

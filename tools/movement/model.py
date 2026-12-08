@@ -12,7 +12,7 @@ import argparse, json, os, re, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import numpy as np
 
-from modellib import network as N, components as Cm, loads as Ld, counts as Cn, fit as F, week as W, assign as A, legs as Lg, ways as Wy
+from modellib import network as N, components as Cm, loads as Ld, counts as Cn, fit as F, week as W, assign as A, legs as Lg, ways as Wy, leisure as Le
 from modellib.trips import BAND_KEYS, BANDS
 
 
@@ -102,6 +102,20 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
         N.log(f"{city}: the walks about a centre at the fitted scale where {inp.centre_knots['quartile']:,.0f} or more people are present within 800 m "
               f"(the lower quartile of the {inp.centre_knots['sites']} fit sites'), at one where {inp.centre_knots['least']:,.0f} or fewer (the least)")
     loads, infos = run_loads(inp, comps, calib)
+    if 'walk' in modes:
+        # the paths walked for their own sake: the rules' less those on the way somewhere (leisure.walked), from the walking
+        # laid at scale one; the walks about a centre's two parts sum to the same whatever the knots, so the set does not
+        # rest on them, and the knots are read again from the fit it leaves
+        inp.walked, inp.paths_rec = paths_walked(inp, day_at_one(inp, comps, loads, infos))
+        N.log(f"{city}: the paths walked for their own sake: {inp.paths_rec['walked']['links']:,} links, {inp.paths_rec['walked']['km']:,} km; "
+              f"{inp.paths_rec['onTheWay']['links']:,} links, {inp.paths_rec['onTheWay']['km']:,} km of the rules' on the way somewhere")
+        if any(c.part for c in comps):
+            knots = F.centre_knots(sites, E.grid, city, inp.walked, inp.present_within(), inp.ends)
+            if knots != inp.centre_knots:
+                N.log(f"{city}: the knots read again from the fit the paths walked leave: {inp.centre_knots} to {knots}; the walks about a centre laid again")
+                inp.centre_knots = knots; loads, infos = run_loads(inp, comps, calib)
+                again = paths_walked(inp, day_at_one(inp, comps, loads, infos))[0]
+                N.log(f"{city}: the paths walked from the loads laid again: {int((again != inp.walked).sum()):,} links differ (the first set kept)")
     if parameters and not box_only:
         from modellib import params as Pm
         N.log(f'{city}: wrote into parameters.json the decays {Pm.record(city, calib, strolls={c.key: infos[c.key].get("legs") or {} for c in comps if c.stroll}, centre={'shopVisits': inp.shop_visits(), 'eatPlaces': inp.eat_places()[1], 'knots': getattr(inp, 'centre_knots', None)} if any(c.balanced for c in comps) else None)}')
@@ -113,6 +127,7 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
     N.log(f'{city}: riders walk their bicycles on {gaps["links"]:,} links, ' + ('those the bake marks' if marked else 'found by the model\'s rule (the bake marks none)'))
     rep = {'city': city, 'version': inp.net.version, 'bake': inp.net.bake, 'box': box, 'pushGaps': gaps, 'components': [c.describe() | {'load': {k: infos[c.key].get(k) for k in ('origins', 'trips', 'lost', 'meanKm', 'medianM', 'pairs', 'legs', 'balance', 'indoor', 'indoorCell', 'rate')}} for c in comps],
            'calibration': calib, 'centreKnots': getattr(inp, 'centre_knots', None), 'modes': {}}
+    if 'walk' in modes: rep['pathsWalked'] = inp.paths_rec
     if any(c.indoor for c in comps):
         from modellib import malls as Ml
         rep['malls'] = Ml.record(city, inp.root)
@@ -149,7 +164,7 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
         for j, c in enumerate(T.fitted):
             E1 = Z.copy(); E1[:, j] = 1.0; one[c.key] = T.weekday(T.predict(E1), T.predict(E1, full=True))[1] - held
         heldby = {key: T.weekday(*hk)[1] for key, hk in T.Hk.items()}
-        onp = inp.leisure()[0] if mode == 'walk' else np.zeros(len(inp.net.id), bool)
+        onp = walked_paths(inp) if mode == 'walk' else np.zeros(len(inp.net.id), bool)
         on_paths = np.array([np.mean([onp[i] for i, _ in s.links]) if s.links else 0.0 for s in T.sites])
         for k in np.argsort(-np.abs(np.log(np.clip(np.where(np.isfinite(ratio), ratio, 1.0), 1e-3, None))), kind='stable'):
             if not np.isfinite(ratio[k]): continue
@@ -219,8 +234,9 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
                 'fit': {m: fit_json(rep['modes'][m], city) if m in rep['modes'] else {} for m in ('walk', 'ride')}}
     # every figure a visitor reads is one the report bears, as the thing the words name (the review of e749ea1)
     rep['howFigures'], bad = how_faults(rep['modes'], movement)
+    if 'walk' in rep['modes'] and box is None: bad = bad + rate_faults(infos.get('walk.centre', {}).get('rate'), inp)    # the rate read a second way
     N.log(f"{city}: the figures in each how, read back from the report: {rep['howFigures']}" + (f'; faults {bad}' if bad else ''))
-    if bad: _save(wd, tag, rep); raise SystemExit(f'{city}: a figure in a sentence the report does not bear: {bad}')
+    refuse(city, bad, lambda: _save(wd, tag, rep))
     with open(os.path.join(wd, f'movement-{tag}.json'), 'w') as f: json.dump(movement, f, separators=(',', ':'))
     np.savez_compressed(os.path.join(wd, f'weeks-{tag}.npz'), **{f'{m}_idx': weeks[m][0] for m in weeks}, **{f'{m}_bytes': weeks[m][1] for m in weeks},
                         **{f'{m}_baked': baked[m] for m in weeks})
@@ -281,16 +297,15 @@ def km_words(k):
     return f'{number_words(k)} times the kilometres the survey records'
 
 
-PATHS_SURVEY = {'melbourne': "Victoria's household travel survey records",
-                'sydney': 'the household travel surveys of New South Wales and Victoria record'}
+PATHS_WORDS = "The counts on paths through parks and along the shore are kept apart from the model's fit, as a test."
 
 
 def paths_words(city):
-    """What a visitor reads of the paths walked for their own sake (the orchestrator's round on the words, 8 December 2026):
-    how their figure is made, the page saying the record of the test apart from its numbers. Sydney's walks for recreation
-    are the Household Travel Survey's walks shared among purposes as VISTA's are."""
-    return (f"The model lays the walkers on these paths from the walks for recreation that "
-            f"{PATHS_SURVEY.get(city, 'the household travel survey records')}, and keeps the counts on them apart from its fit, as a test.")
+    """What a visitor reads of the paths walked for their own sake: only what is so (the orchestrator's decision on the
+    review of aee8348, 8 December 2026), the page giving the record of the test apart from its numbers; nothing of what the
+    walkers there are laid from, which on most of those links is not the walks for recreation alone. The same in both
+    cities."""
+    return PATHS_WORDS
 
 
 def fit_councils(inp, xy):
@@ -325,6 +340,28 @@ def centre_rate(forms, info):
                     'there on the network (not those made inside a shopping centre), over the people present there; sentAPerson, the walks the balance sends a person there'}
 
 
+def rate_faults(rate, inp):
+    """The rate's cells and people present read a second way (the review of aee8348: a rate taken over every cell would
+    read "five for every ten" and pass a check that read the same report): from the grids, the cells inside the city with
+    people present whose people present within 800 m are at or above the knots' lower quartile, against the load's record
+    (loads.rate_record). Returns the faults."""
+    if not rate: return []
+    m = np.where(np.asarray(inp.inner, bool), np.asarray(inp.centre_mass(), np.float64), 0.0)
+    full = (m > 0) & (np.asarray(inp.present_within(), np.float64) >= float(inp.centre_knots['quartile']))
+    cells, present = int(full.sum()), float(m[full].sum())
+    out = []
+    if cells != int(rate.get('cells', -1)): out.append(f"walk: the rate's cells read {rate.get('cells')} in the load, {cells} from the grids")
+    if abs(present - float(rate.get('present') or 0.0)) > 0.05 + 1e-6 * present:
+        out.append(f"walk: the rate's people present read {rate.get('present')} in the load, {present:.1f} from the grids")
+    return out
+
+
+def refuse(city, bad, save):
+    """Stop the bake on a fault in a sentence, the report saved first for the reading (`save`)."""
+    if not bad: return None
+    save(); raise SystemExit(f'{city}: a figure in a sentence the report does not bear: {bad}')
+
+
 def how_faults(modes, movement):
     """Each `how` in movement.json read back from the report (check_how), and walking's sentence present wherever the walks
     about a centre are written: ({where: figures}, [faults])."""
@@ -339,13 +376,16 @@ def how_faults(modes, movement):
 
 
 def rate_words(x):
-    """The walks laid a person present, as a visitor reads them: 'eight short walks a day about a centre for every ten
-    people who come to it' under one, 'one short walk … for each person who comes to it' at one, '1.7 short walks …'
-    above; rounded to a tenth."""
+    """The walks laid a person present, as a visitor reads them, by what a person present is (loads.centre_mass: a job, a
+    visit to a shop or a place to eat, an arrival by public transport; the review of aee8348: "for each person" counted one
+    commuter three times): 'eight short walks a day about a centre for every ten jobs, visits to shops and places to eat,
+    and arrivals by public transport there' under one, 'one short walk … for every job there, every visit to a shop or
+    place to eat and every arrival by public transport' at one, '1.7 short walks …' above; rounded to a tenth."""
     r = round(float(x), 1)
     if r < 1:
-        k = int(round(r * 10)); return f"{SMALL[k]} short walk{'' if k == 1 else 's'} a day about a centre for every ten people who come to it"
-    return f"{number_words(r)} short walk{'' if r == 1 else 's'} a day about a centre for each person who comes to it"
+        k = int(round(r * 10))
+        return f"{SMALL[k]} short walk{'' if k == 1 else 's'} a day about a centre for every ten {PRESENT_TEN}"
+    return f"{number_words(r)} short walk{'' if r == 1 else 's'} a day about a centre for every {PRESENT_ONE}"
 
 
 def centre_words(m, city):
@@ -355,7 +395,8 @@ def centre_words(m, city):
     the rate is assumed where fewer people are about than at any street the model was fitted to, and the whole of the
     model's walking as written against the survey's (km.ratio). Every figure is one check_how reads back from the report
     (the review of e749ea1, 8 December 2026). A person present in a visitor's words: one who comes to a centre to work, to
-    shop or eat, or off public transport. None where the written form leaves the centre out or the report lacks a figure."""
+    shop or eat, or off public transport, counted as jobs, visits and arrivals (rate_words). None where the written form
+    leaves the centre out or the report lacks a figure."""
     t = m.get('forms') or {}; f = (t.get('forms') or {}).get(t.get('chosen')) or {}
     s = (f.get('scales') or {}).get('walk.centre'); where = council_words(m.get('fitCouncils'), city)
     x = (m.get('centreRate') or {}).get('walksAPerson'); k = (m.get('km') or {}).get('ratio')
@@ -365,7 +406,7 @@ def centre_words(m, city):
     survey = SURVEY_NAME.get(city, 'the household travel survey')
     shift = '' if abs(s - 1) <= 0.05 + 1e-9 else f"it lays {'fewer' if s > 1 else 'more'} where fewer are about, and "
     a = (f"The model is fitted to walking counted on streets in {where}. Where as many people are about as on most of those "
-         f"streets, the counts find {more} people on foot than {survey} records, and the model lays {rate_words(x)} {WHO}; "
+         f"streets, the counts find {more} people on foot than {survey} records, and the model lays {rate_words(x)}; "
          f"{shift}where fewer are about than on any street it was fitted to, the rate is an assumption.")
     return a + (f" Over the whole city the model walks {km_words(k)}." if k else '')
 
@@ -379,8 +420,8 @@ def _figures(h):
     word = lambda w: float(SMALL.index(w.lower())) if w.lower() in SMALL else float(w.replace(',', ''))
     out, rest = {}, h
     for rx, key, val in ((r'and (\S+) other councils?\b', 'councils', lambda g: int(word(g[0]))),
-                         (r'lays (\S+) short walks? a day about a centre for every ten people', 'walksAPerson', lambda g: round(word(g[0]) / 10, 1)),
-                         (r'lays (\S+) short walks? a day about a centre for each person', 'walksAPerson', lambda g: word(g[0])),
+                         (r'lays (\S+) short walks? a day about a centre for every ten jobs', 'walksAPerson', lambda g: round(word(g[0]) / 10, 1)),
+                         (r'lays (\S+) short walks? a day about a centre for every job', 'walksAPerson', lambda g: word(g[0])),
                          (r'as many kilometres as', 'kmRatio', lambda g: 1.0),
                          (r'twice the kilometres', 'kmRatio', lambda g: 2.0),
                          (r'(\S+) times the kilometres', 'kmRatio', lambda g: word(g[0]))):
@@ -409,7 +450,8 @@ def check_how(m, h):
     return out + [f'a number the check cannot name: {w}' for w in rest]
 
 
-WHO = 'to work, to shop or eat, or off public transport'        # a person present: a job, a visit, one set down from a stop
+PRESENT_ONE = 'job there, every visit to a shop or place to eat and every arrival by public transport'     # a person present (loads.centre_mass)
+PRESENT_TEN = 'jobs, visits to shops and places to eat, and arrivals by public transport there'
 
 
 TERMS = ('Counted sites kept out of the fit, each with every counted site within 250 m. Within two: between half and twice the '
@@ -459,6 +501,42 @@ SOUND_IF = ('the written form, at the counts on the paths walked for their own s
             'mean square of the misses in logs), and its median ratio lies between a half and two; set before the test')
 
 
+def walked_paths(inp):
+    """The paths walked for their own sake as model.run read them (`inp.walked`), else the rules' (leisure.paths)."""
+    w = getattr(inp, 'walked', None)
+    return inp.leisure()[0] if w is None else w
+
+
+def day_at_one(inp, comps, loads, infos):
+    """f(idx) -> {walking component: each link's weekday at scale one}, from the loads as the week lays them (week.hourly)."""
+    cm = [c for c in comps if c.mode == 'walk']; profiles = inp.profiles()
+    ones = np.ones((len(BAND_KEYS), len([c for c in cm if not c.fixed])))
+
+    def day_of(idx):
+        _, part = W.hourly(np.asarray(idx), cm, loads, infos, ones, profiles, parts=True)
+        return {k: v.sum(1, dtype=np.float64) for k, v in part.items()}
+    return day_of
+
+
+def paths_walked(inp, day_of):
+    """The paths walked for their own sake (the orchestrator's decision on the review of aee8348, 8 December 2026): the
+    rules' paths (leisure.paths) less each on which half or more of the walking laid, every component at scale one
+    (`day_of`, as day_at_one), is on its way to or from a stop or a place visitors go (leisure.walked). The one set names
+    the paths' source and decides which counts are apart. Returns (mask, record)."""
+    L = inp.leisure(); P = np.asarray(L[0], bool); idx = np.nonzero(P)[0]; keep = np.ones(len(idx), bool)
+    for a in range(0, len(idx), CHUNK):
+        keep[a:a + CHUNK] = Le.walked(np.ones(min(CHUNK, len(idx) - a), bool), day_of(idx[a:a + CHUNK]))
+    out = P.copy(); out[idx] = keep; off = idx[~keep]
+    km = lambda i: round(float(np.asarray(inp.net.length)[i].sum()) / 1000, 1)
+    rec = {'byTheRules': {'links': int(len(idx)), 'km': km(idx)}, 'walked': {'links': int(keep.sum()), 'km': km(idx[keep])},
+           'onTheWay': {'links': int(len(off)), 'km': km(off), 'at': Le.ON_THE_WAY_AT, 'components': list(Le.ON_THE_WAY)},
+           'what': 'the rules\' paths (leisure.paths); those of them walked for their own sake; those on which half or more of the walking laid, '
+                   'every component at scale one, is on its way to or from a stop or a place visitors go (leisure.walked)'}
+    if len(L) > 1:
+        rec['onTheWay']['byRule'] = {k: {'links': int(np.asarray(m, bool)[off].sum()), 'km': km(off[np.asarray(m, bool)[off]])} for k, m in L[1].items()}
+    return out, rec
+
+
 def fit_mode(city, mode, comps, loads, infos, inp, sites, E, verbose=True):
     """The counts against the model (fit.py): each form, simplest first, fitted on the sites in the fit and tested at each
     left out with its neighbours and at the sites held out before fitting, with the yardsticks beside them and each form's
@@ -467,7 +545,7 @@ def fit_mode(city, mode, comps, loads, infos, inp, sites, E, verbose=True):
     cm = [c for c in comps if c.mode == mode]
     T = F.Table([s for s in sites if s.mode == mode], cm, loads, infos, E.grid, inp.profiles())
     # the counts on the paths walked for their own sake are the walk for its own sake's test, apart from the streets'
-    why, thin, apart, fitset = F.sets(T.sites, T.xy, city, inp.leisure()[0], mode)
+    why, thin, apart, fitset = F.sets(T.sites, T.xy, city, walked_paths(inp), mode)
     ho = np.array([w is not None and w != F.SHED for w in why]) & ~thin
     wd = [bi for bi, b in enumerate(BAND_KEYS) if b in BANDS]
     if inp.box is None:          # the survey's kilometres, beside each form (a box has no survey of its own)
@@ -757,7 +835,7 @@ def make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources
         tb, am = W.tide_byte(H)
         out[a:a + CHUNK, 0] = W.volume_byte(v); out[a:a + CHUNK, 1] = (lb + 1 + cls_offset).astype(np.uint8); out[a:a + CHUNK, 2] = tb
         basis = W.basis(counted[idx], wt[idx], net.pushed[idx] if mode == 'ride' else None)
-        src = link_sources(basis, who[idx], site_src, inp.leisure()[0][idx] if paths_src else None, paths_src)
+        src = link_sources(basis, who[idx], site_src, walked_paths(inp)[idx] if paths_src else None, paths_src)
         out[a:a + CHUNK, 3] = (basis | (src << 2)).astype(np.uint8)
         Td = H.sum(3).astype(np.float64)
         np.add.at(day, lb, Td)
@@ -794,12 +872,15 @@ def make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources
     # the links a tenth would have tied (the rule before the orchestrator's decision on the review of e749ea1), beside it
     summary['tiedAtATenth'] = summary['tied'] + int((((out[:, 3] & 3) == 1) & (np.asarray(wt)[idx_all] >= 0.1)).sum())
     if mode == 'walk':
-        P, parts = inp.leisure()[:2]; on = P[idx_all]
+        P, parts = inp.leisure()[:2]; Wk = walked_paths(inp); on = Wk[idx_all]
         summary['paths'] = {'links': int(on.sum()), 'km': round(float(net.length[idx_all[on]].sum()) / 1000, 1), 'peopleWeekday': float(people[on].sum()),
-                            'byRule': {k: {'links': int(m[idx_all].sum()), 'km': round(float(net.length[idx_all[m[idx_all]]].sum()) / 1000, 1)} for k, m in parts.items()},
+                            'byRule': {k: {'links': int((m & Wk)[idx_all].sum()), 'km': round(float(net.length[idx_all[(m & Wk)[idx_all]]].sum()) / 1000, 1)} for k, m in parts.items()},
+                            'byTheRules': {'links': int(P[idx_all].sum()), 'km': round(float(net.length[idx_all[P[idx_all]]].sum()) / 1000, 1)},
+                            'onTheWay': (getattr(inp, 'paths_rec', None) or {}).get('onTheWay'),
                             'basis': {b: int(((out[on, 3] & 3) == i).sum()) for i, b in enumerate(('representative', 'estimated', 'tied', 'observed'))},
                             'source': paths_src, 'naming': int(((out[on, 3] >> 2) == paths_src).sum()) if paths_src else 0,
-                            'what': 'the paths walked for their own sake (leisure.py), written like any other link'}
+                            'what': 'the paths walked for their own sake (leisure.py: the rules\' paths less those on the way somewhere, leisure.walked), '
+                                    'written like any other link; byRule, each rule\'s among them; byTheRules, the rules\' paths before'}
     return out, idx_all, classes, summary, vol, lab, before, waiting
 
 
