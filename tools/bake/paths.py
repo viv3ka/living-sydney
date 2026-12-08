@@ -16,7 +16,9 @@ inferred here):
   RIDE_IN in from the kerb on the left of that direction, kind `lane` where a lane is mapped on that side and `street`
   otherwise, one way. A riding link tapers into the centreline over the last TAPER metres at each end of its street, so that
   the links of every street that meets there share one node. On a street with no footpath on that side (a service lane, or
-  `sidewalk=no`), people walk on that edge too.
+  `sidewalk=no`), people walk on that edge too. A motorway or its ramp carries riders only where its tags say bicycles may go,
+  and not where the State's bicycle network calls it Vehicle (motor) Only (MOTOR_ONLY), nor a ramp that leads only onto or off
+  one (`motor_only`).
 
 Crossings join the two sides of a street: the crossings the junction step keeps (junctions.py), and at every junction an implied
 crossing of each arm just beyond the corners, unless a mapped crossing is near. At a junction the footpaths of neighbouring arms
@@ -816,6 +818,8 @@ def build(box=None):
     net = Net()
     CW, ways, MP = facts(box)
     log('carriageways', len(CW), 'mapped paths', len(MP))
+    net.report['motor only'] = {k: {kk: round(vv, 2) for kk, vv in v.most_common()} for k, v in motor_only(CW, ways, MP).items()}
+    log('motorways the State calls motor only, closed to riders', json.dumps(net.report['motor only']))
     segs, sdir = [], []
     for m in MP:   # what a mapped path beside a street is, to the street's probes
         if not m['walk'] or m['kind'] in ('crossing', 'steps'): continue
@@ -1603,6 +1607,13 @@ STATE_AGREES = {'Parking Lane': ('street', 'lane'), 'Intermittent/informal (on-r
 # not say whether a lane is marked there, and so agree with either of OpenStreetMap's kinds
 OFF_ROAD = {'Shared Use Path', 'Separated Path', 'Bicycle Path', 'Shared use path (off-road)', 'Separated path (off-road)'}   # the rest are on the carriageway
 STATE_REACH = {'r': 12.0, 'w': 6.0}   # metres from a riding line to the State's line taken for the same way (a road's, a path's)
+MOTOR_ONLY = 'Vehicle (motor) Only'   # Transport for NSW's name for a carriageway with no riding on it. Along a motorway it is
+                                      # where riders may not go (the Cahill Expressway, the Warringah Freeway), as its shoulders
+                                      # riders use are 'Emergency Stopping Lane' or 'High-speed Shoulder'; along other roads it also
+                                      # names streets riders may use (King Street, Newtown; a living street), so it closes motorways alone
+MOTOR_SHARE = 0.5                     # a motorway or its ramp is the State's motor only (or has its shoulder) where that line is along this share or more
+MOTOR_GAP = 150.0                     # metres: a run of motor only this short with the State's shoulder before and after is a break in
+                                      # its line where a ramp merges or leaves (18 to 92 m on the M4 at Homebush and Concord), not a closure
 
 
 def fetch(url, path):
@@ -1711,6 +1722,88 @@ def inputs(GEO):
             for p in g:   # each a footpath's outline
                 fp.append(dict(c=loc[k], width=width_tag(r.get('PathWidth', '')), length=width_tag(r.get('PathLength', '')), side=r.get('Side', ''), street=r.get('Street', ''))); k += 1
         pickle.dump(dict(source=rid, footpaths=fp), open(f'{out}/waverley.pkl', 'wb'), protocol=5); log("Waverley's footpaths", len(fp))
+
+
+def motor_only(CW, ways, MP):
+    """Takes the riders off the motorways and motorway ramps OpenStreetMap's tags open to them (bicycle=yes on class 0) where
+    the State's bicycle network calls the carriageway along them Vehicle (motor) Only, and then off those that lead only onto
+    or only off such a one, until none changes: the Cahill Expressway's ramps at Macquarie Street are tagged bicycle=yes, and
+    riding there is not allowed. A run of such ways no longer than MOTOR_GAP between ways the State gives riders a shoulder
+    along, at both ends, is a break in the State's line where a ramp merges or leaves, and stays; a way the State gives riders
+    a shoulder along is not closed for leading onto a closed one. -> the riding km closed, by why and class, and the gaps kept."""
+    path = f"{S['GEO']}/paths/bike.pkl"
+    rep = {'closed km, the State\'s motor only': collections.Counter(), 'closed km, leading only onto or off those': collections.Counter(),
+           'kept km, a break in the State\'s shoulder': collections.Counter()}
+    open_ = [i for i, f in enumerate(CW) if f['dirs'] and f['c'] == 0]
+    if not open_ or not os.path.exists(path): return rep
+    with open(path, 'rb') as fh: B = pickle.load(fh)
+    feats = [f for f in B['feats'] if f['what'] not in OFF_ROAD]
+    if not any(f['what'] == MOTOR_ONLY for f in feats): return rep
+    segs = np.concatenate([shapely.linestrings(np.stack([f['c'][:-1], f['c'][1:]], 1)) for f in feats])
+    motor = np.concatenate([np.full(len(f['c']) - 1, f['what'] == MOTOR_ONLY) for f in feats])
+    rides = np.concatenate([np.full(len(f['c']) - 1, f['what'] in STATE_KIND) for f in feats])
+    sd = np.concatenate([np.diff(f['c'], axis=0) for f in feats]); sd /= np.maximum(np.hypot(*sd.T), 1e-9)[:, None]
+    tree = STRtree(segs); km = lambda i: cum(ways[i])[-1] / 1000 * len(CW[i]['dirs']); share = {}
+    for i in open_:   # every 5 m along the way, the nearest of the State's lines running with it: motor only, or a riders' line
+        c = ways[i]; s = cum(c); n = max(int(s[-1] // 5), 2); d = (np.arange(n) + 0.5) * s[-1] / n; P = at(c, s, d)
+        q = np.clip(np.searchsorted(s, d, 'right') - 1, 0, len(c) - 2); u = c[q + 1] - c[q]; u = u / np.maximum(np.hypot(*u.T), 1e-9)[:, None]
+        pi, gi = tree.query(shapely.points(P), predicate='dwithin', distance=STATE_REACH['r'])
+        ok = np.abs((u[pi] * sd[gi]).sum(1)) > 0.85; pi, gi = pi[ok], gi[ok]
+        dist = shapely.distance(segs[gi], shapely.points(P[pi])); best = {}
+        for a, g, dd in zip(pi, gi, dist):
+            if a not in best or dd < best[a][0]: best[a] = (dd, g)
+        share[i] = (sum(1 for v in best.values() if motor[v[1]]) / n, sum(1 for v in best.values() if rides[v[1]]) / n)
+    vk_ = lambda p: (round(float(p[0]), 2), round(float(p[1]), 2))
+    ends = {vk_(ways[i][e]) for i in open_ for e in (0, -1)}
+    at_pt = collections.defaultdict(list)   # at each such end, the riding ways there: (carriageway or path, index, where on it)
+    def note(w, i, c):
+        for k, p in enumerate(c):
+            p = vk_(p)
+            if p in ends: at_pt[p].append((w, i, 'start' if k == 0 else 'end' if k == len(c) - 1 else 'mid'))
+    for i, f in enumerate(CW):
+        if f['dirs']: note('c', i, ways[i])
+    for j, m in enumerate(MP):
+        if m['ride']: note('m', j, m['co'])
+    def dirs(w, i): return CW[i]['dirs'] if w == 'c' else ({1} if MP[i]['oneway'] else {1, -1})
+    def leaves(w, i, pos): d = dirs(w, i); return bool(d) and (pos == 'mid' or (pos == 'start' and 1 in d) or (pos == 'end' and -1 in d))
+    def arrives(w, i, pos): d = dirs(w, i); return bool(d) and (pos == 'mid' or (pos == 'end' and 1 in d) or (pos == 'start' and -1 in d))
+    def ends_of(i, d): return (ways[i][-1], ways[i][0]) if d == 1 else (ways[i][0], ways[i][-1])   # head, tail
+    # the ways the State calls motor only, in runs joined end to end; a short run with a riders' shoulder before and after stays
+    closed = {i for i in open_ if share[i][0] >= MOTOR_SHARE}; seen = set()
+    for i in sorted(closed):
+        if i in seen: continue
+        run, todo = {i}, [i]
+        while todo:
+            k = todo.pop()
+            for p in (ways[k][0], ways[k][-1]):
+                for w, j, _ in at_pt[vk_(p)]:
+                    if w == 'c' and j in closed and j not in run: run.add(j); todo.append(j)
+        seen |= run; up = down = False
+        for k in run:
+            for d in CW[k]['dirs']:
+                head, tail = ends_of(k, d)
+                down |= any(w == 'c' and j not in run and CW[j]['c'] == 0 and share.get(j, (0, 0))[1] >= MOTOR_SHARE and leaves(w, j, pos) for w, j, pos in at_pt[vk_(head)])
+                up |= any(w == 'c' and j not in run and CW[j]['c'] == 0 and share.get(j, (0, 0))[1] >= MOTOR_SHARE and arrives(w, j, pos) for w, j, pos in at_pt[vk_(tail)])
+        if up and down and sum(cum(ways[k])[-1] for k in run) <= MOTOR_GAP:
+            closed -= run
+            for k in run: rep['kept km, a break in the State\'s shoulder'][CW[k]['hw']] += km(k)
+    for i in closed: rep['closed km, the State\'s motor only'][CW[i]['hw']] += km(i); CW[i]['dirs'] = set()
+    # then, in the directions riders may ride them, the motorways and ramps that arrive where every way on is one closed here
+    # (or that leave where every way in is): ways meet where they share a point; an end no other riding way meets is the map's
+    # edge, and one where the ways on were closed to riders before (a motorway with no bicycle tag) is left as it was
+    shut = lambda xs: any(x[0] == 'c' and x[1] in closed for x in xs)
+    changed = True
+    while changed:
+        changed = False
+        for i in open_:
+            if share[i][1] >= MOTOR_SHARE: continue
+            for d in sorted(CW[i]['dirs']):
+                head, tail = ends_of(i, d)
+                on = [x for x in at_pt[vk_(head)] if x[:2] != ('c', i)]; back = [x for x in at_pt[vk_(tail)] if x[:2] != ('c', i)]
+                if (shut(on) and not any(leaves(*x) for x in on)) or (shut(back) and not any(arrives(*x) for x in back)):
+                    L0 = km(i); CW[i]['dirs'] = CW[i]['dirs'] - {d}; closed.add(i); changed = True
+                    rep['closed km, leading only onto or off those'][CW[i]['hw']] += L0 - km(i)
+    return rep
 
 
 def state_kinds(net):

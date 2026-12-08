@@ -306,5 +306,57 @@ class PushGaps(unittest.TestCase):
         s.assertEqual((got['walk'], got['ride'], got['push']), (True, True, True))
 
 
+@unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
+class MotorOnly(unittest.TestCase):
+    """Motorways OpenStreetMap opens to riders (bicycle=yes), as at the Cahill Expressway: an on-ramp from C Street's north
+    end onto a motorway the State's bicycle network calls Vehicle (motor) Only; another motorway the State gives riders an
+    emergency stopping lane along, but for 60 m in its middle where a ramp would merge; and a trunk road the State also calls
+    Vehicle (motor) Only, a name it gives streets riders may use (King Street, Newtown). The first motorway and the ramp that
+    leads only onto it carry no riders; the others keep them."""
+    @classmethod
+    def setUpClass(c):
+        import pickle
+        S = made_up()
+        def way(oid, pts, cls, hw, link, t, w):
+            g = LineString(pts)
+            S['road'].append((g, cls, link, False, False, '0', '', '', 'yes' if cls == 0 else '', '', '', '', hw, '', '', {}, (oid, t)))
+            S['ROADS'].append((g, cls, 0, w, link, 0, cls == 0, 2, '', False))
+        mwy = {'bicycle': 'yes', 'cycleway': 'shoulder', 'oneway': 'yes'}
+        way(30, [(100, 150), (100, 190), (100, 230)], 0, 'motorway_link', True, {'bicycle': 'yes', 'cycleway': 'shared_lane', 'oneway': 'yes'}, 4.0)
+        way(31, [(100, 230), (180, 230), (260, 230)], 0, 'motorway', False, mwy, 7.4)
+        way(32, [(-260, 230), (-210, 230), (-160, 230)], 0, 'motorway', False, mwy, 7.4)
+        way(33, [(-160, 230), (-100, 230)], 0, 'motorway', False, mwy, 7.4)
+        way(34, [(-100, 230), (-70, 230), (-40, 230)], 0, 'motorway', False, mwy, 7.4)
+        way(35, [(60, -250), (160, -250), (260, -250)], 1, 'trunk', False, {}, 14.0)
+        line = lambda what, pts: dict(c=np.array(pts, float), what=what, infra='Road', oneway='No', oid=None, dir=None)
+        os.makedirs(S['GEO'] + '/paths', exist_ok=True)
+        with open(S['GEO'] + '/paths/bike.pkl', 'wb') as f:
+            pickle.dump(dict(source='made up', feats=[line('Vehicle (motor) Only', [(98, 233), (262, 233)]),
+                                                       line('Emergency Stopping Lane', [(-262, 233), (-160, 233)]),
+                                                       line('Vehicle (motor) Only', [(-160, 233), (-100, 233)]),
+                                                       line('Emergency Stopping Lane', [(-100, 233), (-38, 233)]),
+                                                       line('Vehicle (motor) Only', [(58, -250), (262, -250)])]), f)
+        paths.S = S; c.L = [L for ls in paths.finish(paths.build()).values() for L in ls]
+
+    def riding(s, cls, x, y):   # riding links on a carriageway of this class that pass within 8 m of the point (its middle)
+        p = shapely.points(x, y)
+        return [L for L in s.L if L['ride'] and (L['beside'] or {}).get('class') == cls and shapely.distance(LineString(flat(L)), p) < 8]
+
+    def test_a_motorway_the_state_calls_motor_only_carries_no_riders(s):
+        s.assertFalse(s.riding(0, 180, 230)); s.assertFalse(s.riding(0, 240, 230))
+
+    def test_a_ramp_that_leads_only_onto_it_carries_none(s):
+        s.assertFalse(s.riding(0, 100, 170)); s.assertFalse(s.riding(0, 100, 210))
+
+    def test_a_motorway_with_the_states_shoulder_keeps_its_riders(s):
+        s.assertTrue(s.riding(0, -210, 230)); s.assertTrue(s.riding(0, -70, 230))
+
+    def test_a_short_break_in_the_states_shoulder_keeps_its_riders(s):
+        s.assertTrue(s.riding(0, -130, 230))
+
+    def test_a_trunk_road_the_state_calls_motor_only_keeps_its_riders(s):
+        s.assertTrue(s.riding(1, 160, -250))
+
+
 if __name__ == '__main__':
     unittest.main()
