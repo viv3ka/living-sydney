@@ -146,15 +146,21 @@ export function judgePedestrians(input: PedestrianInput & { k: Kept; table?: Map
     // a silence said to have begun at least at an hour before the table reaches, as far back as the server has followed it,
     // cannot be known (round 4 took a counter with nothing in the table as silent since fourteen hours before the newest
     // minute): it is dated again, from when the counter stepped down where that is later (a count the server saw), else from
-    // where the table reaches, to the counter's oldest minute in the table, or to now where it has none; if those hours are
-    // not enough to call it missing, it is counted
+    // where the table reaches, to the counter's oldest minute in the table, or to now where it has none. A counter with no
+    // minute in the table stays down, its since dated again (the hour judged, where that is before the first whole hour the
+    // table holds, as the counter's own judgement dates it), and leaves it when it counts; one with a minute in it is counted
+    // if the hours before that minute are not enough to call it missing
     const r = c.st?.reason, reach = input.reach;
     if (!stale && reach != null && c.st && c.st.state !== 'counted' && (r?.code === 'silent' || r?.code === 'nobody') && r.atLeast && r.since < Math.ceil(reach / HOUR) * HOUR) {
       const known = c.st.since != null && c.st.since > r.since ? c.st.since : undefined, from = known ?? Math.ceil(reach / HOUR) * HOUR;
       const f = firsts.get(id), until = f != null ? Math.floor(f / HOUR) * HOUR - HOUR : Math.max(at, c.st.at ?? at);
-      const w = until >= from ? judgeCounter(quietHours(known != null ? known - MIN : f != null ? undefined : c.seen, until, usualAt(id), reach)) : undefined;
+      const quiet = quietHours(known != null ? known - MIN : f != null ? undefined : c.seen, until, usualAt(id), reach);
+      const w = until >= from ? judgeCounter(quiet) : undefined;
       if (w?.says === 'fails') c.st = { ...c.st, state: w.state, since: w.since, reason: w.reason };
-      else c.st = { state: 'counted', run: 0, ...(c.st.at != null ? { at: c.st.at } : {}) };
+      else if (f == null) {
+        const since = quiet[0]?.at ?? from, expected = Math.round(quiet.reduce((a, q) => a + (q.usual ?? 0), 0));
+        c.st = { ...c.st, since, reason: { code: r.code, since, expected, ...(quiet[0]?.open ? { atLeast: true } : {}) } };
+      } else c.st = { state: 'counted', run: 0, ...(c.st.at != null ? { at: c.st.at } : {}) };
     }
     // judged only on an hour the feed has counts for: not while it is stale, nor while it is late still; and a counter with no
     // minute yet in the hour, whose minutes may still land, only once the hour is looked at again whole
