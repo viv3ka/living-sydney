@@ -12,7 +12,7 @@
  *  Nothing here is observed. The figures are simulated; their number follows the link's week (the p tile's w and r), its class
  *  (movement.json, or a default by kind until the model writes one), and the reading `movement` where there is one. */
 import { BASES, people as perDay, type Basis, type PLink, type PTile, type PathKind, type Week } from '../../../shared/movement/ptile.ts';
-import type { Field, Fit, MovementClass, MovementFile, MovementReading, MovementSource, Mode, ScooterBasis, WeatherRow } from '../../../shared/movement/shapes.ts';
+import type { Field, Fit, MovementClass, MovementFile, MovementReading, MovementSource, Mode, ScooterBasis, SourceFit, WeatherRow } from '../../../shared/movement/shapes.ts';
 import { ratioOf, trustOf } from '../../../shared/movement/shapes.ts';
 import type { Parameters } from '../../../shared/movement/parameters.ts';
 
@@ -462,7 +462,7 @@ export function describeLink(L: PLink, flows: Record<Mode, number>, movement: Mo
       const [a, b] = range(q);
       lines.push(own.median !== null && own.median < 0.9 ? OWN_SAKE : OWN_SAKE_ONLY);
       more.push(`The model gives ${say(a)} to ${say(b)} people an hour ${how} ${at}, and about ${fmt2(perDay(w.volume))} across an average weekday.`);
-      if (!own.how?.trim()) more.push('It rests on the travel survey\'s walks for recreation, from homes to the nearest park, foreshore or promenade path.');
+      if (!own.how.trim()) more.push('It rests on the travel survey\'s walks for recreation, from homes to the nearest park, foreshore or promenade path.');
       told(more, own.how);
       const rec = ownRecord(own); if (rec) more.push(rec);
     } else if (w.basis === 'estimated') {
@@ -483,14 +483,15 @@ export function describeLink(L: PLink, flows: Record<Mode, number>, movement: Mo
   if (lines.length === 1) lines.push('Nobody is drawn here.');
   return { title, lines, basis, more };
 }
-/** A source's own record (M's round of 8 December 2026: the paths walked for their own sake are a source of their own in
+/** A source's own record, the contract's `SourceFit` (the paths walked for their own sake are a source of their own in
  *  movement.json, with a `fit` of its own): the counted sites of its paths, how many of them the model came within a factor
- *  of two of, the median of the model over the count (null where it cannot be taken), and a sentence on how it is known.
- *  Read here as M's `shapes.ts` writes it until the contract's type is merged; a source with any record is one of these. */
-export interface SourceFit { sites: number; withinTwo: number; withinThree?: number; median: number | null; how?: string }
+ *  of two of, the median of the model over the count (null where it cannot be taken), and the sentence on how it is known.
+ *  Read with care: a file written before the contract had it may give a record without `withinThree` or `how`, or a
+ *  median of 0; a source with a record of sites and withinTwo is one of these. */
 export const sourceFit = (src: MovementSource | null | undefined): SourceFit | null => {
-  const f = (src as { fit?: Partial<SourceFit> } | null | undefined)?.fit;
-  return f && typeof f === 'object' && typeof f.sites === 'number' && typeof f.withinTwo === 'number' ? { ...f, median: typeof f.median === 'number' && f.median > 0 ? f.median : null } as SourceFit : null;
+  const f = src?.fit as Partial<SourceFit> | undefined;
+  return f && typeof f === 'object' && typeof f.sites === 'number' && typeof f.withinTwo === 'number'
+    ? { withinThree: 0, how: '', ...f, median: typeof f.median === 'number' && f.median > 0 ? f.median : null } as SourceFit : null;
 };
 /** The record of such a source in a sentence: how many of its counted paths the model came within a factor of two of, and
  *  its share of the count where the median can be taken. None where nothing was counted. */
