@@ -67,12 +67,13 @@ export function countsTable(): Map<string, CountSite> {
 
 /** What an adapter keeps between runs: its feed's standing and each counter's, with the counter's newest judged hours and,
  *  where the adapter follows it, the counter's newest minute as the table last showed it (`seen`); when the feed's newest
- *  count came (`newest`), for the words of a table that answers empty; and the hour whose look was taken after it fell
+ *  count came (`newest`), for the words of a table that answers empty; how far back the server has followed the table
+ *  without a gap, where the table says where it begins (`reach`); and the hour whose look was taken after it fell
  *  (`fell`), which is shown as counts only if it qualifies. The marks of a run of failed polls are kept in memory only, for a
  *  run begun before a stop is not this process's: while the portal answers empty where it holds counts, when it began to
  *  (`empty`); while its looks at the hour shown hold less than the look before, when they began to (`lesser`); while the count
  *  lines' list of lines alive leaves out a line whose row is held, when it began to, by line (`left`). */
-export interface Kept { feed?: Standing; counters: Record<string, { st?: Standing; hours?: CounterHour[]; seen?: number }>; newest?: number; empty?: number; lesser?: number; fell?: number; left?: Record<string, number> }
+export interface Kept { feed?: Standing; counters: Record<string, { st?: Standing; hours?: CounterHour[]; seen?: number }>; newest?: number; reach?: number; empty?: number; lesser?: number; fell?: number; left?: Record<string, number> }
 
 /**
  * The standings each adapter holds for the life of the process, by its context (one per adapter): the store is read only when
@@ -126,6 +127,7 @@ export function sound(k: any, now = Date.now()): Kept {
   const f = standing(k.feed, now); if (f) out.feed = f;
   if (num(k.newest) && k.newest <= now + HOUR) out.newest = k.newest;
   if (num(k.fell) && k.fell <= now + HOUR) out.fell = k.fell;
+  if (num(k.reach) && k.reach <= now + HOUR) out.reach = k.reach;
   if (k.counters && typeof k.counters === 'object' && !Array.isArray(k.counters)) {
     for (const [id, c] of Object.entries<any>(k.counters)) {
       if (!c || typeof c !== 'object') continue;

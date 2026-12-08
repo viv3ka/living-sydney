@@ -96,10 +96,10 @@ export const PEDESTRIANS = { id: 'com-pedestrian-past-hour', name: "The City of 
  * so long as the counts table knows it. `seenFrom` is the oldest minute the table is known to hold; `stale`, when the table has
  * nothing newer than it should, is the end of its newest minute.
  */
-export function judgePedestrians(input: PedestrianInput & { k: Kept; table?: Map<string, CountSite>; seenFrom: number; stale?: number | null; whole?: boolean }): Entity[] {
+export function judgePedestrians(input: PedestrianInput & { k: Kept; table?: Map<string, CountSite>; seenFrom: number; reach?: number; stale?: number | null; whole?: boolean }): Entity[] {
   const { locations, alive, quarter, hour, usual: base, q, h, now, k, table } = input, at = h[0], out: Entity[] = [];
-  const last = new Map<number, number>();
-  for (const r of alive ?? []) { const t = Date.parse(r.last); if (Number.isFinite(t)) last.set(+r.location_id, t); }
+  const last = new Map<number, number>(), firsts = new Map<number, number>();
+  for (const r of alive ?? []) { const t = Date.parse(r.last), f = Date.parse(r.first); if (Number.isFinite(t)) last.set(+r.location_id, t); if (Number.isFinite(f) && f <= t) firsts.set(+r.location_id, f); }
   const site = (id: number) => table?.get(`com-pedestrian-hourly:${id}`), usualAt = (id: number) => (t: number) => tableUsual(site(id), t);
   const stale = input.stale !== undefined;
   // the feed: every counter in the table against its usual for the hour. A counter's minutes land in order, and only minutes
@@ -143,6 +143,19 @@ export function judgePedestrians(input: PedestrianInput & { k: Kept; table?: Map
     const id = +l.location_id, e = pedestrian(l, quarter, hour, base, q, h, now); if (!e) continue;
     const seen = last.get(id); if (seen == null && !site(id) && !k.counters[id]) continue;
     const c = (k.counters[id] ??= {});
+    // a silence said to have begun at least at an hour before the table reaches, as far back as the server has followed it,
+    // cannot be known (round 4 took a counter with nothing in the table as silent since fourteen hours before the newest
+    // minute): it is dated again, from when the counter stepped down where that is later (a count the server saw), else from
+    // where the table reaches, to the counter's oldest minute in the table, or to now where it has none; if those hours are
+    // not enough to call it missing, it is counted
+    const r = c.st?.reason, reach = input.reach;
+    if (!stale && reach != null && c.st && c.st.state !== 'counted' && (r?.code === 'silent' || r?.code === 'nobody') && r.atLeast && r.since < Math.ceil(reach / HOUR) * HOUR) {
+      const known = c.st.since != null && c.st.since > r.since ? c.st.since : undefined, from = known ?? Math.ceil(reach / HOUR) * HOUR;
+      const f = firsts.get(id), until = f != null ? Math.floor(f / HOUR) * HOUR - HOUR : Math.max(at, c.st.at ?? at);
+      const v = until >= from ? judgeCounter(quietHours(known != null ? known - MIN : f != null ? undefined : c.seen, until, usualAt(id), reach)) : undefined;
+      if (v?.says === 'fails') c.st = { ...c.st, state: v.state, since: v.since, reason: v.reason };
+      else c.st = { state: 'counted', run: 0, ...(c.st.at != null ? { at: c.st.at } : {}) };
+    }
     // judged only on an hour the feed has counts for: not while it is stale, nor while it is late still; and a counter with no
     // minute yet in the hour, whose minutes may still land, only once the hour is looked at again whole
     if (!stale && !heldBack && !k.feed?.late && ((seen != null && seen >= at) || input.whole)) {
@@ -249,11 +262,17 @@ export default defineAdapter([
       // fourteen hours. Each counter's newest minute as the table shows it is kept (`seen`): once the counter has nothing left
       // in the table, its silence is dated from that minute, so long as the table as last seen (`k.newest`) reached back as far
       // as where it now begins, and so nothing between went unseen
-      const oldest = Math.min(...alive.map((r) => Date.parse(r.first)).filter((t) => Number.isFinite(t) && t <= newest));
+      // The table's oldest minute is where at least three counters' minutes begin: one counter's oldest minute is where its own
+      // rows begin, and a stray old row (dated 1970, or a year back) says nothing of where the table does. On the day's log
+      // the third oldest was the oldest at every poll. Fewer than three counters answering, the newest of their oldest minutes.
+      // How far back the server has followed the table without a gap is kept (`reach`)
+      const firsts = alive.map((r) => Date.parse(r.first)).filter((t) => Number.isFinite(t) && t <= newest).sort((a, b) => a - b);
+      const oldest = firsts.length ? firsts[Math.min(2, firsts.length - 1)] : NaN;
       const holds = Number.isFinite(oldest) ? oldest : (newest || now) - 14 * HOUR;
       if (alive.length) {
         const followed = Number.isFinite(oldest) && k.newest != null && k.newest >= oldest;
         if (!followed) for (const c of Object.values(k.counters)) delete c.seen;
+        if (Number.isFinite(oldest)) k.reach = followed && k.reach != null ? Math.min(k.reach, oldest) : oldest; else delete k.reach;
         for (const r of alive) { const t = Date.parse(r.last); if (Number.isFinite(t)) (k.counters[String(r.location_id)] ??= {}).seen = t; }
       }
       if (pedDay.day !== today) {
@@ -285,12 +304,12 @@ export default defineAdapter([
             try {
               judgePedestrians({
                 locations: pedDay.locations, alive, quarter: new Map(), hour: before!, q: [again + 45 * MIN, again + HOUR], h: [again, again + HOUR], now,
-                k, table: countsTable(), seenFrom: holds, whole: true,
+                k, table: countsTable(), seenFrom: holds, reach: k.reach, whole: true,
               });
             } catch (e) { if (!(e instanceof Unsound)) throw e; }
           }
           try {
-            list = judgePedestrians({ locations: pedDay.locations, alive, quarter: q, hour: h, usual: usual(pedDay.usual, localHour(hour[0])), q: quarter, h: hour, now, k, table: countsTable(), seenFrom: holds });
+            list = judgePedestrians({ locations: pedDay.locations, alive, quarter: q, hour: h, usual: usual(pedDay.usual, localHour(hour[0])), q: quarter, h: hour, now, k, table: countsTable(), seenFrom: holds, reach: k.reach });
           } catch (e) { if (e instanceof Unsound) lesserFailed(ctx, now); throw e; }
           delete k.empty;
         }
