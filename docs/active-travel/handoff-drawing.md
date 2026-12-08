@@ -1545,3 +1545,79 @@ additions, chosen on bake11 and to be checked on bake12:
   layers, as Manly Beach's promenade does ("Quiet riding at this hour. …"). The view can be drawn with the riding
   layer off; its panel cannot leave the riders out.
 
+## The panel follows the layers, a count as a citation, the page for Viveka, and the forecourt's room (8 December 2026)
+
+The orchestrating session moved the final render to M's bake13 and asked for four things meanwhile. Nothing is pushed,
+merged or deployed.
+
+| Commit | What |
+|---|---|
+| aaf70e4 | a link's panel describes only the modes the map draws; a count is a sentence and its source a citation after it, with the month in words |
+| (this commit) | this section |
+
+Tests on aaf70e4: Sydney 461 passed (91 skipped), Melbourne 627 passed (43 skipped), typecheck clean.
+
+### The panel follows the layers (aaf70e4)
+
+`describeLink` takes the modes shown, and `linkWords` passes `walk: on.walk || on.flow, ride: on.ride || on.flow`: a
+mode whose layer is off is not described, and under the flow layer, which colours a link by everyone on it, both are. A
+crowd is people on foot, so it goes with walking. The basis at the foot is that of what is described (a counted walk
+beside an estimated ride reads "estimated" with walking off). With neither layer on the panel says "Nobody is drawn
+here." The panel refreshes every 0.9 s and the page sets `people.on` from the layers every frame, so a panel left open
+follows a switch within a second. On a walking-only sheet a shared path's panel now speaks of the walkers alone, so
+Manly Beach's promenade and the Bay Trail at Brighton can be shown with their panels.
+
+### A count as a citation (aaf70e4)
+
+- Counted: "About 568 people an hour on foot on a weekday at 12:30 pm. Counted here: City of Sydney, walking count
+  surveys, March 2026." With a source but no date, the name alone; with no source, "…, counted here."
+- Tied: "Between 4,900 and 9,900 people an hour on foot on a weekday at 12:30 pm: the model, corrected to the counts.
+  Counted nearby: City of Sydney, walking count surveys, March 2026. At 80 of 119 counted streets the model comes within
+  a factor of two." With no source, "…corrected to counts nearby."
+- An estimate that rests on a count source would end its "It rests on …" sentence and cite the source after it
+  ("Counted nearby: …"). In bake11 no estimated week in either city has a count source, so this is never seen.
+- `asofWords`: "2026-03" is "March 2026", "2026" itself, anything else as written. Every source in both cities is dated
+  year-month.
+
+Tests: `tests/people-panel-words.test.ts`, eleven, ten failing before (the guard, both layers on as before, passing).
+Six tests elsewhere read the old shapes and now read the new (`people.test.ts` three, `people-push.test.ts` one,
+`people-own-sake.test.ts` two).
+
+### The forecourt's room
+
+What the page knows of a link's room is in the tile: its kind, its width (byte 4, quarter metres; 0 for unknown, then
+the kind's default), and whether it is mapped, lit, on a bridge or in a tunnel. Nothing marks a link as lying in a
+plaza. The forecourt's open-air paths (`p0_1` links 252 to 255) are `path`, 1.75 m wide: the bake's default for a
+footway (`PATH_W` 1.8, to the quarter metre), not a tag. Walkers on a link under 6 m wide that is not a mall or a
+crossing keep within 0.4 of its width, a quarter of the width left of its line (`band` in people-plan.ts): 0.7 m here.
+Hence the column.
+
+The bake already widens a pedestrian street (`highway=pedestrian`) inside a plaza area to its share of the area
+(paths.py: cross-sections every 2 m, halfway to each other line crossing the area, twice the nearer side, at most
+63.75 m). The forecourt's mall link 121 is 15.25 m wide, and its walkers spread over 0.7 of that. The footpaths across
+the forecourt are not given a share.
+
+Two ways to spread them:
+
+- **From N's bake** (the better): give a footway or path lying mostly inside a plaza area the same share a pedestrian
+  street gets. The tile's width carries it. The page spreads walkers on anything 6 m wide or more over 0.7 of its
+  width, with more lanes and the same people, and needs no change. Sampled from the ground tile `g/0_1`, the paving under
+  link 255's middle reaches 160 m to one side and 25 m to the other, so its share would be some tens of metres, less
+  what the forecourt's other paths take.
+- **From the ground, in the page**: the ground tile's overlay triangles carry each area's class (plaza, footpath paving,
+  park), and the page could look, when it builds a tile's people, how far the same paving reaches either side of each
+  walking link and widen the band to it. That needs the ground tile's arrays on the CPU when the plan is built (the
+  page frees them once the GPU has them, `once` in tiles.ts), a plan built again when the ground tile arrives after the
+  people's, and a rule for which classes are open ground (a street's footpath paving is the same class as the
+  forecourt's). It is more work, and it guesses what the bake knows.
+
+No change is made until the orchestrating session and N choose.
+
+### The page for Viveka
+
+`sheets-R/walking/index.html` in the notes folder is now written to her: what each sheet shows and what she is asked
+to judge, a list of what is known to be wrong and being mended at its head (the orchestrating session's four so far,
+the final list with bake13), each panel's words copied under its pictures, and the bake and the page's commit once at
+the foot. Its words are in `sheets-R/walking-src/scenes.json`, and the composer beside it leaves out a row until its
+pictures are drawn: each pair's footpath corrected to the counts, Manly Beach's promenade and the Bay Trail at Brighton
+come with bake13. The pictures on it now are bake11's, with the page at e4354a7; everything is drawn again from bake13.
