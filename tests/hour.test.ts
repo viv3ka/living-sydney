@@ -355,7 +355,7 @@ describe.runIf(CITY.id === 'sydney' && tables)('the reading in Sydney: the field
     expect(hour.book.usual('2509_333', 'weekday', 8, t0)!.seed).toBe(tables!.stations.fullness!.lines.find((l) => l.line === '2509_333')!.arrivals!.weekday[8]);
     const bus = (n: number, occupancy: string, t: number) => vehicle({ id: `tfnsw-buses:${n}`, kind: 'bus', source: 'tfnsw-buses', lat: bondi.lat, lon: bondi.lon, speed: 0, label: 'Route 333' }, t, { route: '2509_333', occupancy, status: undefined });
     let r: MovementReading | null = null;
-    for (let i = 0; i < 6; i++) { r = call(store, hour, bus(i, 'STANDING_ROOM_ONLY', t0 + i * 60e3), t0 + i * 60e3); store.setEntities('tfnsw-buses', 'all', []); hour.tick(t0 + i * 60e3 + 30e3); }
+    for (let i = 0; i < 8; i++) { r = call(store, hour, bus(i, 'STANDING_ROOM_ONLY', t0 + i * 60e3), t0 + i * 60e3); store.setEntities('tfnsw-buses', 'all', []); hour.tick(t0 + i * 60e3 + 30e3); }
     r = hour.last!;
     expect(validateReading(r)).toEqual([]);
     const p = r.pulses.find((p) => p.station === 'bus:202622')!;
@@ -366,7 +366,7 @@ describe.runIf(CITY.id === 'sydney' && tables)('the reading in Sydney: the field
     expect(new Set(Buffer.from(r.field.walk!.from, 'base64'))).toEqual(new Set([0, 2]));
     expect(trustOf(Math.max(...Buffer.from(r.field.walk!.trust, 'base64')))).toBeLessThanOrEqual(0.4);
     expect(r.walk.why).toMatch(/^field from the fullness of \d+ bus arrivals?$/);
-    expect(said1(store, 'movement:full:Route-333:')?.text).toBe("Route 333: in the last 20 minutes, 6 of 6 buses reported standing room only; Transport for NSW's model has 12% at this hour on a weekday.");
+    expect(said1(store, 'movement:full:Route-333:')?.text).toBe("Route 333: in the last 20 minutes, 8 of 8 buses reported standing room only; Transport for NSW's model has 12% at this hour on a weekday.");
     plain(r, store);
   });
   it('says no fuller of a line and hour under 40 arrivals (the 380 at 5 am on a Saturday, 33 in S\'s table) until live reports bring it to 40', () => {

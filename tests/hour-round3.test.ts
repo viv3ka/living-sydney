@@ -202,9 +202,9 @@ describe(`finding 5: what cannot be read costs itself, and a reading that cannot
     const bondi = t!.stations.stations.find((x) => x.id === 'bus:202622')!, at0 = at('2026-12-08', 8.5, CITY.timeZone);
     const bus = (id: string, tt: number, away = false) => ({ id: `tfnsw-buses:${id}`, kind: 'bus', source: 'tfnsw-buses', lat: bondi.lat + (away ? 0.02 : 0), lon: bondi.lon, speed: away ? 8 : 0, label: 'Route 333', t: tt, basis: 'observed', props: { route: '2509_333', occupancy: 'STANDING_ROOM_ONLY' } }) as Entity;
     let made = 0;
-    ['a', 'b', 'c'].forEach((id, i) => { const tt = at0 + i * 60e3; store.setEntities('tfnsw-buses', 'all', [bus(id, tt - 30e3, true)]); made += +!!hour.tick(tt - 30e3); store.setEntities('tfnsw-buses', 'all', [bus(id, tt)]); made += +!!hour.tick(tt + 1); });
-    expect(made).toBe(6);
-    expect(said1(store, 'movement:full:Route-333:')?.text).toMatch(/^Route 333: in the last 20 minutes, 3 of 3 buses reported standing room only; the provider's model has /);
+    ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].forEach((id, i) => { const tt = at0 + i * 60e3; store.setEntities('tfnsw-buses', 'all', [bus(id, tt - 30e3, true)]); made += +!!hour.tick(tt - 30e3); store.setEntities('tfnsw-buses', 'all', [bus(id, tt)]); made += +!!hour.tick(tt + 1); });
+    expect(made).toBe(16);
+    expect(said1(store, 'movement:full:Route-333:')?.text).toMatch(/^Route 333: in the last 20 minutes, 8 of 8 buses reported standing room only; the provider's model has /);
   });
   it('lies dormant on a weather multiplier of -3 in parameters.json, saying so once', () => {
     const { t, told } = spoilt((_, p) => { p.weather.find((w: any) => w.when === 'rain' && typeof w.value === 'number').value = -3; });
@@ -266,14 +266,16 @@ describe("finding 6: a sentence about a counted hour is that hour's, about a fix
     const store = new Store(), db = new Db(':memory:'), hour = new PresentHour(store, db, { ...tables, drawn: null }, HERE);
     const bondi = tables.stations.stations.find((x) => x.id === 'bus:202622')!;
     const bus = (id: string, t: number, away = false) => ({ id: `tfnsw-buses:${id}`, kind: 'bus', source: 'tfnsw-buses', lat: bondi.lat + (away ? 0.02 : 0), lon: bondi.lon, speed: away ? 8 : 0, label: 'Route 333', t, basis: 'observed', props: { route: '2509_333', occupancy: 'STANDING_ROOM_ONLY' } }) as Entity;
-    for (const [from, ids] of [[8.5, ['a', 'b', 'c']], [8 + 50 / 60, ['d', 'e', 'f']]] as const) ids.forEach((id, i) => {
+    for (const [from, ids] of [[8.5, ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']], [8 + 50 / 60, ['i', 'j', 'k', 'l', 'm', 'n', 'o', 'p']]] as const) ids.forEach((id, i) => {
       const t = at('2026-12-08', from, CITY.timeZone) + i * 60e3;
       store.setEntities('tfnsw-buses', 'all', [bus(id, t - 30e3, true)]); hour.tick(t - 30e3); store.setEntities('tfnsw-buses', 'all', [bus(id, t)]); hour.tick(t + 1); store.sweep(t + 1);
     });
     const h = rows(db, 'movement:full:Route-333:');
     expect(h.map(([id]) => id)).toEqual(['movement:full:Route-333:2026-12-08T08:20', 'movement:full:Route-333:2026-12-08T08:40']);
-    // each first said at the first look in its block that bears it out: the second at 8:49:30, of the three buses from 8:30
-    expect(h.map(([, t, text]) => [t, text.match(/(\d) of (\d)/)![0]])).toEqual([[at('2026-12-08', 8.5, CITY.timeZone) + 2 * 60e3 + 1, '3 of 3'], [at('2026-12-08', 8 + 50 / 60, CITY.timeZone) - 30e3, '3 of 3']]);
+    // each first said at the first look in its block that bears it out (the row keeps that time and the words last said): the
+    // first at 8:36:30, as the eighth bus is seen on its way; the second at 8:49:30, of the eight from 8:30 and the first from
+    // 8:50, and by 8:57 of the eight from 8:50 alone, those from 8:30 more than 20 minutes past
+    expect(h.map(([, t, text]) => [t, text.match(/(\d+) of (\d+)/)![0]])).toEqual([[at('2026-12-08', 8.5, CITY.timeZone) + 7 * 60e3 - 30e3, '8 of 8'], [at('2026-12-08', 8 + 50 / 60, CITY.timeZone) - 30e3, '8 of 8']]);
   });
 });
 
@@ -355,12 +357,12 @@ describe('finding 8: the lesser findings', () => {
   const route333 = (t: Tables, date: string, occupancy = 'STANDING_ROOM_ONLY') => {
     const store = new Store(), hour = new PresentHour(store, null, { ...t, drawn: null }, HERE), bondi = t.stations.stations.find((x) => x.id === 'bus:202622')!;
     const bus = (id: string, tt: number, away = false) => ({ id: `tfnsw-buses:${id}`, kind: 'bus', source: 'tfnsw-buses', lat: bondi.lat + (away ? 0.02 : 0), lon: bondi.lon, speed: away ? 8 : 0, label: 'Route 333', t: tt, basis: 'observed', props: { route: '2509_333', occupancy } }) as Entity;
-    ['a', 'b', 'c', 'd'].forEach((id, i) => { const tt = at(date, 8.5, CITY.timeZone) + i * 60e3; store.setEntities('tfnsw-buses', 'all', [bus(id, tt - 30e3, true)]); hour.tick(tt - 30e3); store.setEntities('tfnsw-buses', 'all', [bus(id, tt)]); hour.tick(tt + 1); });
+    ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].forEach((id, i) => { const tt = at(date, 8.5, CITY.timeZone) + i * 60e3; store.setEntities('tfnsw-buses', 'all', [bus(id, tt - 30e3, true)]); hour.tick(tt - 30e3); store.setEntities('tfnsw-buses', 'all', [bus(id, tt)]); hour.tick(tt + 1); });
     return [...store.observations.values()].filter((o) => o.id.startsWith('movement:full:')).map((o) => o.text);
   };
   it.runIf(CITY.id === 'sydney')("says no line's fuller sentence on a public holiday, whose usual is Sunday's (made up: route 333 on Christmas Day, a Friday, and on the Sunday after)", () => {
     expect(route333(tables, '2026-12-25')).toEqual([]);
-    expect(route333(tables, '2026-12-27')).toEqual(["Route 333: in the last 20 minutes, 4 of 4 buses reported standing room only; Transport for NSW's model has 3% at this hour on a Sunday."]);
+    expect(route333(tables, '2026-12-27')).toEqual(["Route 333: in the last 20 minutes, 8 of 8 buses reported standing room only; Transport for NSW's model has 3% at this hour on a Sunday."]);
   });
   it.runIf(CITY.id === 'sydney')('counts standing room only, the one category it has words for, whatever fuller one the table may give people for (made up: crushed standing room meaning 70 or more on a bus)', () => {
     const st = structuredClone(tables.stations); st.fullness!.people.bus.range[st.fullness!.categories.indexOf('CRUSHED_STANDING_ROOM_ONLY')] = [70, null];
@@ -381,10 +383,10 @@ describe('finding 8: the lesser findings', () => {
 
 describe('the replays of 8 December: a sentence ends as the one that follows it is first said', () => {
   const feed = (store: Store, prefix: string) => [...store.observations.values()].filter((o) => o.id.startsWith(prefix)).map((o) => o.id);
-  it.runIf(CITY.id === 'sydney')("holds one fuller sentence for a line across a change of block, the new block's (made up: three buses on route 333 at Bondi Beach, standing room only, from 8:35 am; seen on route 616X at 8:40 am in the recording of 7:45)", () => {
+  it.runIf(CITY.id === 'sydney')("holds one fuller sentence for a line across a change of block, the new block's (made up: eight buses on route 333 at Bondi Beach, standing room only, from 8:30 am; seen on route 616X at 8:40 am in the recording of 7:45)", () => {
     const store = new Store(), hour = new PresentHour(store, null, { ...tables, drawn: null }, HERE), bondi = tables.stations.stations.find((x) => x.id === 'bus:202622')!;
     const bus = (id: string, t: number, away = false) => ({ id: `tfnsw-buses:${id}`, kind: 'bus', source: 'tfnsw-buses', lat: bondi.lat + (away ? 0.02 : 0), lon: bondi.lon, speed: away ? 8 : 0, label: 'Route 333', t, basis: 'observed', props: { route: '2509_333', occupancy: 'STANDING_ROOM_ONLY' } }) as Entity;
-    ['a', 'b', 'c'].forEach((id, i) => { const t = at('2026-12-08', 8 + 35 / 60, CITY.timeZone) + i * 60e3; store.setEntities('tfnsw-buses', 'all', [bus(id, t - 30e3, true)]); hour.tick(t - 30e3); store.setEntities('tfnsw-buses', 'all', [bus(id, t)]); hour.tick(t + 1); });
+    ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].forEach((id, i) => { const t = at('2026-12-08', 8 + 30 / 60, CITY.timeZone) + i * 60e3; store.setEntities('tfnsw-buses', 'all', [bus(id, t - 30e3, true)]); hour.tick(t - 30e3); store.setEntities('tfnsw-buses', 'all', [bus(id, t)]); hour.tick(t + 1); });
     const block = at('2026-12-08', 8 + 40 / 60, CITY.timeZone);
     hour.tick(block - 10e3); store.sweep(block - 10e3);
     expect(feed(store, 'movement:full:')).toEqual(['movement:full:Route-333:2026-12-08T08:20']);

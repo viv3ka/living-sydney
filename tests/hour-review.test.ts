@@ -200,14 +200,18 @@ describe.runIf(CITY.id === 'sydney')("finding 5: a line's fuller sentence counts
     return said1(store, 'movement:full:Route-333:');
   };
   const share = tables.stations.fullness?.lines.find((l) => l.line === '2509_333')?.weekday[8]?.[3] ?? 0;
-  it('says six of six where six standing-room buses called, with the share the provider gives, set side by side', () => {
-    const said = run(Array.from({ length: 6 }, (_, i) => [String(i), 'STANDING_ROOM_ONLY']))!;
-    expect(said.text).toBe(`Route 333: in the last 20 minutes, 6 of 6 buses reported standing room only; Transport for NSW's model has ${Math.round(share * 100)}% at this hour on a weekday.`);
+  it('says eight of eight where eight standing-room buses called, with the share the provider gives, set side by side', () => {
+    const said = run(Array.from({ length: 8 }, (_, i) => [String(i), 'STANDING_ROOM_ONLY']))!;
+    expect(said.text).toBe(`Route 333: in the last 20 minutes, 8 of 8 buses reported standing room only; Transport for NSW's model has ${Math.round(share * 100)}% at this hour on a weekday.`);
     expect(said.certainty).toBe('correlation');
   });
-  it('counts only the category it names, and says nothing where fewer than three or half reported it', () => {
-    expect(run([['a', 'STANDING_ROOM_ONLY'], ['b', 'FEW_SEATS_AVAILABLE'], ['c', 'FEW_SEATS_AVAILABLE'], ['d', 'FEW_SEATS_AVAILABLE']])).toBeUndefined();
-    expect(run([['a', 'STANDING_ROOM_ONLY'], ['b', 'FEW_SEATS_AVAILABLE'], ['c', 'STANDING_ROOM_ONLY'], ['d', 'FEW_SEATS_AVAILABLE'], ['e', 'STANDING_ROOM_ONLY']])!.text).toMatch(/^Route 333: in the last 20 minutes, 3 of 5 buses reported standing room only; /);
+  it('counts only the category it names, and says nothing of fewer than eight buses, or of a share less than 30 points above the model\'s', () => {
+    const of = (standing: number, n: number) => run(Array.from({ length: n }, (_, i) => [String(i), i < standing ? 'STANDING_ROOM_ONLY' : 'FEW_SEATS_AVAILABLE']));
+    expect(of(5, 7)).toBeUndefined();
+    expect(share).toBeCloseTo(0.12, 2);
+    // 3 of 8 is 38%, 26 points above the model's 12%; 4 of 8 is 50%, 38 above
+    expect(of(3, 8)).toBeUndefined();
+    expect(of(4, 8)!.text).toMatch(/^Route 333: in the last 20 minutes, 4 of 8 buses reported standing room only; /);
   });
   it('counts a bus that calls again once, by its latest report', () => {
     expect(run([['a', 'STANDING_ROOM_ONLY'], ['a', 'STANDING_ROOM_ONLY'], ['a', 'STANDING_ROOM_ONLY'], ['b', 'STANDING_ROOM_ONLY']])).toBeUndefined();

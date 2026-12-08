@@ -45,10 +45,16 @@ export { loadTables, readTables, type Tables } from './tables.ts';
 
 interface Held { pulse: Pulse; at: number; /** a ground's pulse: the fixture it is for, and its start */ fixture?: string; start?: number }
 interface VehiclePoint { x: number; z: number; ratio: number; t: number; kind: string }
-/** A vehicle's latest fullness on its line, as it reported it arriving at a stop. */
+/** A vehicle's latest fullness on its line, as the feed last showed it. */
 interface Report { t: number; line: string; kind: string; category: string }
 /** A line's reports are kept this long, ms, for its sentence. */
 const REPORT_KEEP = 20 * 60e3;
+/** When a line's fuller sentence is said: `least` of its vehicles in the feed in the last 20 minutes or more, the share of them
+ *  at standing room only `margin` or more above the provider's model's share, and `chance` or less the chance that so many of
+ *  them would report it were each a draw at the model's share (its share taken as 0.5% at least). On the morning of 8
+ *  December (80 minutes of Sydney's feeds) these say 8 sentences, of a line in a 20-minute block, on 5 lines: route 616X in
+ *  each of the four blocks, 180X, 165X, 379 and 747 (handoff-hour.md, "The fuller sentence's buses"). */
+export const FULLER = { least: 8, margin: 0.3, chance: 0.01 };
 
 export class PresentHour {
   readonly stations: Stations;
@@ -58,7 +64,7 @@ export class PresentHour {
   private shares: { year: number; v: [number, number][] } = { year: 0, v: [] };
   private pulses: Held[] = [];
   private vehicles: VehiclePoint[] = [];
-  /** by the line a visitor knows ("Route 333", "M1"), each vehicle's latest report */
+  /** by the line a visitor knows ("Route 333", "M1"), each vehicle's latest word on its fullness in the feed */
   private reports = new Map<string, Map<string, Report>>();
   private written = new Map<string, string>();
   private keptAt = 0;
@@ -115,6 +121,8 @@ export class PresentHour {
     const ents = [...this.store.entities.values()];
     const fixes: Fix[] = []; for (const e of ents) if (e && VEHICLES.has(e.kind)) try { fixes.push(fixOf(e)); } catch { this.watch.bad++; }
     const arrivals = this.watch.observe(now, fixes);
+    // every vehicle on a line the feed shows with its fullness, wherever it is, by its latest word: the fuller sentence's
+    for (const f of fixes) try { if (f.occupancy) { const line = this.book.lineOf(f.route, f.label); if (line) { const name = lineName(f.kind, line); (this.reports.get(name) ?? this.reports.set(name, new Map()).get(name)!).set(f.id, { t: f.t ?? now, line, kind: f.kind, category: f.occupancy }); } } } catch { this.watch.bad++; }
     for (const a of arrivals) try { this.arrive(a, T.kind, hour, now); } catch { this.watch.bad++; }
     // the pulses held, past their keeping dropped first, so that a fixture held from a week before stands in for none now
     const kept = (at: number) => now - at <= KEEP && at - now <= 60 * 60e3;
@@ -207,8 +215,6 @@ export class PresentHour {
       if (line) {
         const ag = this.book.against(a.fix.kind, line, day, hour, occ, now);
         this.book.observe(line, day, hour, occ, now);
-        const name = lineName(a.fix.kind, line), m = this.reports.get(name) ?? this.reports.set(name, new Map()).get(name)!;
-        m.set(a.vehicle, { t: a.t, line, kind: a.fix.kind, category: occ });
         if (ag) { full = { ratio: ag.ratio }; this.vehicles.push({ x: p.x, z: p.z, ratio: ag.ratio, t: a.t, kind: a.fix.kind }); }
       }
     }
@@ -268,18 +274,20 @@ export class PresentHour {
       if (rows.length && Math.min(...rows.map((k) => weather.walk.rows[k])) < 0.85) out.push({ ...base, id: 'movement:weather', kind: 'movement', certainty: 'inferred', weight: 0.2,
         text: `The map draws fewer people walking${rows.length === 3 ? '' : ' for ' + purposes(rows)}. ${weather.walk.why[0].toUpperCase()}${weather.walk.why.slice(1)}.`, evidence: [], sources: [weather.source] });
     }
-    // a line whose vehicles report standing room only more than the provider's model has for the hour: each vehicle once, by
-    // its latest report in the last 20 minutes, counted exactly; the model's share from S's table as it stands, never from the
-    // running mean. Two facts set side by side, so a correlation. Each block of 20 minutes its own sentence, as each counted
-    // hour (the block's id, `stamp`). Not on a public holiday: the table's usual for one is Sunday's, and the sentence would
-    // name a Sunday on a Friday.
+    // a line whose vehicles report standing room only more than the provider's model has for the hour: every vehicle the feed
+    // showed on the line in the last 20 minutes, each once by its latest word, counted exactly; the model's share from S's
+    // table as it stands, never from the running mean; said only where enough of them report it, and far enough above the
+    // model's share, that chance does not make it (FULLER). Two facts set side by side, so a correlation. Each block of 20
+    // minutes its own sentence, as each counted hour (the block's id, `stamp`). Not on a public holiday: the table's usual for
+    // one is Sunday's, and the sentence would name a Sunday on a Friday.
     const category = 'STANDING_ROOM_ONLY', hour = Math.floor(T.hour), block = this.stamp(Math.floor(now / REPORT_KEEP) * REPORT_KEEP);
     for (const [label, m] of T.day === 'holiday' || !this.book.categories.includes(category) ? [] : this.reports) {
-      const vs = [...m.values()]; if (vs.length < 3) continue;
+      const vs = [...m.values()]; if (vs.length < FULLER.least) continue;
       const standing = vs.filter((v) => v.category === category && this.book.peopleOf(v.kind, category) !== undefined), k = standing.length;
-      if (k < 3 || k < vs.length / 2) continue;
+      if (!k) continue;
       const v = standing[0], seed = this.book.seeded(v.line, T.kind, hour, category);
       if (!seed || seed.arrivals < MIN_ARRIVALS || seed.share > 0.15) continue;
+      if (k / vs.length - seed.share < FULLER.margin || atLeast(vs.length, k, Math.max(seed.share, 0.005)) > FULLER.chance) continue;
       const model = (this.tables.stations.sources?.[seed.src] as { name?: string } | undefined)?.name?.split(':')[0] || 'the provider', pct = seed.share < 0.005 ? 'under 1%' : `${Math.round(seed.share * 100)}%`;
       out.push({ ...base, id: `movement:full:${label.replace(/\W+/g, '-')}:${block}`, kind: 'movement', certainty: 'correlation', weight: 0.3,
         text: `${label}: in the last 20 minutes, ${k} of ${vs.length} ${KIND_PLURAL[v.kind] ?? 'services'} reported standing room only; ${model}'s model has ${pct} at this hour on ${DAY_WORDS[T.kind]}.`,
@@ -298,6 +306,12 @@ export class PresentHour {
     for (const id of [...this.store.observations.keys()]) if (!saidNow.has(id) && lines.has(follows(id))) this.store.dropObservation(id);
     for (const o of out) { this.store.putObservation(o); if (this.written.get(o.id) !== o.text) { this.written.set(o.id, o.text); try { this.db?.writeObs(this.store.observations.get(o.id)!); } catch { /* history optional */ } } }
   }
+}
+
+/** The chance of `k` or more of `n` draws at `p`. */
+export function atLeast(n: number, k: number, p: number): number {
+  let sum = 0, c = 1; for (let i = 0; i <= n; i++) { if (i) c = (c * (n - i + 1)) / i; if (i >= k) sum += c * p ** i * (1 - p) ** (n - i); }
+  return Math.min(1, sum);
 }
 
 /** A line as a visitor knows it: the bus route ids of one route number (S's table repeats their figures) are one route. */

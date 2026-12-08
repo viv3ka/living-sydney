@@ -7,10 +7,12 @@ import { CITY } from '../shared/city.ts';
 import type { Entity } from '../shared/model.ts';
 import { ArrivalWatch, fixOf, type Arrival, type Fix } from '../server/src/movement/arrivals.ts';
 import { servicesIn, Stations } from '../server/src/movement/stations.ts';
-import { local } from '../server/src/movement/day.ts';
-import { readTables } from '../server/src/movement/hour.ts';
+import { at, local } from '../server/src/movement/day.ts';
+import { atLeast, FULLER, PresentHour, readTables } from '../server/src/movement/hour.ts';
+import { Store } from '../server/src/core/store.ts';
 
 const tables = readTables()!;
+const HERE = { lat: CITY.center.lat, lon: CITY.center.lon, timeZone: CITY.timeZone };
 
 /** Recorded: Sydney's trains from 7:45 to 9:05 am on Tuesday 8 December 2026, a frame every 20 s, each train as the store held
  *  it (tests/fixtures/hour/README.md): each report kept once with the frames it stood in, read back here frame by frame. */
@@ -80,5 +82,35 @@ describe.runIf(CITY.id === 'sydney')("finding A: a train is counted only at a st
     expect([...lines].every((l) => ['T1', 'T2', 'T3'].includes(l))).toBe(true);
     console.log(`trains alone (${only.ratios.length}): ${only.n} of ${only.u.toFixed(0)} (x${(only.n / only.u).toFixed(2)}); ${only.q.map((v) => v.toFixed(2)).join(' / ')}; at 1.5 or more ${only.high.map((x) => `${x.name} ${x.n}/${x.u.toFixed(1)}`).join(', ') || 'none'}`);
     console.log(`every station trains serve (${all.ratios.length}): ${all.n} of ${all.u.toFixed(0)} (x${(all.n / all.u).toFixed(2)}); ${all.q.map((v) => v.toFixed(2)).join(' / ')}; at 1.5 or more ${all.high.map((x) => `${x.name} ${x.n}/${x.u.toFixed(1)}`).join(', ') || 'none'}`);
+  });
+});
+
+describe.runIf(CITY.id === 'sydney')("finding B: a line's fuller sentence counts every bus the feed showed on the line, each once by its latest word", () => {
+  const wynyard = tables.stations.stations.find((s) => s.id === 'bus:2000142')!, t0 = at('2026-12-08', 8 + 40 / 60, CITY.timeZone);
+  /** Made up, in the shape tfnsw-vehicles.ts gives: route 616X's bus `i`, at Wynyard's stop (`stop`) or on its way 2 km off. */
+  const bus = (i: number, occupancy: string, t: number, stop: boolean): Entity => ({ id: `tfnsw-buses:616-${i}`, kind: 'bus', source: 'tfnsw-buses', lat: wynyard.lat + (stop ? 0 : 0.02 + i * 0.001), lon: wynyard.lon, speed: stop ? 0 : 8, label: 'Route 616X', t, basis: 'observed', props: { route: '2504_616X', occupancy } }) as Entity;
+  /** The buses: the first `called` seen on their way and then at the stop, the rest only on their way, at 8:40 am. */
+  const said = (words: string[], called: number) => {
+    const store = new Store(), hour = new PresentHour(store, null, { ...tables, drawn: null }, HERE);
+    store.setEntities('tfnsw-buses', 'all', words.map((w, i) => bus(i, w, t0 - 30e3, false))); hour.tick(t0 - 30e3);
+    store.setEntities('tfnsw-buses', 'all', words.map((w, i) => bus(i, w, t0, i < called))); hour.tick(t0 + 1);
+    return [...store.observations.values()].filter((o) => o.id.startsWith('movement:full:Route-616X:')).map((o) => o.text);
+  };
+  const S = 'STANDING_ROOM_ONLY', F = 'FEW_SEATS_AVAILABLE';
+  it('says 6 of 13 where 13 buses were on the line and 6 at standing room, 4 of them at a stop the table has (route 616X at 8:40 am on 8 December: "4 of 4" before)', () => {
+    const words = [S, S, S, S, F, F, F, F, S, S, F, F, F];
+    expect(said(words, 4)).toEqual(["Route 616X: in the last 20 minutes, 6 of 13 buses reported standing room only; Transport for NSW's model has 6% at this hour on a weekday."]);
+  });
+  it('says nothing of fewer than 8 buses, however many report standing room', () => {
+    expect(said([S, S, S, S, S, S, S], 7)).toEqual([]);
+    expect(said([S, S, S, S, S, S, S, S], 0)).toHaveLength(1);
+  });
+  it("says nothing where the share is under 30 points above the model's, or chance at the model's share would give it", () => {
+    // 3 of 9 is 33%, 27 points above 616X's 6%
+    expect(said([S, S, S, F, F, F, F, F, F], 0)).toEqual([]);
+    expect(said([S, S, S, F, F, F, F, F], 0)).toHaveLength(1);
+    // at a model's 15%, 4 of 8 (50%) is 35 points above it, and comes by chance 2.1% of the time
+    expect(atLeast(8, 4, 0.15)).toBeGreaterThan(FULLER.chance); expect(atLeast(8, 5, 0.15)).toBeLessThan(FULLER.chance);
+    expect(atLeast(13, 6, 0.06)).toBeLessThan(1e-3); expect(atLeast(10, 0, 0.3)).toBeCloseTo(1, 12);
   });
 });
