@@ -10,10 +10,25 @@ Sydney c2e598723d; again with the review of c82caf4's mends, `bake5-city`, with 
 and walking's last mends, `bake10-city`, with the round on the words, `bake11-city`, with the review of e749ea1,
 `bake12-city`, with the five decisions on aee8348, `bake13a-city` (first written as `bake13-city`), with the review
 of aee8348, `bake13-city`, and with the review of 5bce7be, `bake14-city`) and of N's fourth
-(`.geo/<city>/movement/bake4-pristine`, Melbourne 49911fc6f6, Sydney 234698183a; with the same code, `bake15-city4`).
-The results are the fourth bakes' with a797fd7's code; the earlier runs' are kept below for the record.
+(`.geo/<city>/movement/bake4-pristine`, Melbourne 49911fc6f6, Sydney 234698183a; with the same code, `bake15-city4`;
+with the draw, `bake16-city4` and, on a second seed, `bake16-city4-seed2`). The results are the draw's, with 21d9ced's
+code; the earlier runs' are kept below for the record.
 
 ## In short
+
+The draw is built (21d9ced). Each origin draws its own routes, every edge's factor keyed to the seed, the draw, the
+component's draw group, the origin's place and the edge, so a change to the network moves only the routes that pass near
+it; a link's figure is the mean of k draws: the walks to trains 64, to trams 32, to buses 4, from visitors' places 16,
+about a centre 8 (each draw balanced on its own), the rest and riding one, each k chosen by laying two seeds against
+each other. Both cities are written again from N's fourth bakes in `bake16-city4` (seed 1) and `bake16-city4-seed2`
+(seed 2), proved by the review's check and `validate.ts`. The target is met in both: among estimated walking links of
+1,000 or more a weekday, nine in ten lie within ×1.10 of the other seed as written (×1.2 asked), and 0.62% in Melbourne
+and 0.48% in Sydney beyond ×1.5 (2% asked), where one draw each put one in ten beyond. Walking's loads take about ×1.4
+what they did. What still moves is mostly the fit's scale (Melbourne's centre 2.83 on one seed and 2.66 on the other),
+which turns Melbourne's sentence between 1.6 and 1.5 walks a person and Sydney's clause on fewer where fewer are about,
+and one count, Hyde Park's at Park and Elizabeth Streets, apart on one seed and in the fit on the other. Three things
+are the orchestrator's (the section's last list); the figures of seeds three to eight are to come. The rest of this
+section is the earlier rounds', whose figures stand where this round does not replace them.
 
 N's fourth bakes are written with a797fd7's code and the counts matched again to their network, in `bake15-city4`
 (Melbourne `v` 33ee9e34fb, Sydney a4f237c8c3), proved by `write.prove`, the review's check and `validate.ts`; no code
@@ -116,6 +131,276 @@ reviewer's statement, below).
 | The table of the test in `movement.json` and here | `fit`, each site in the band the page looks its link up in, and below; walking's `how` the sentence a visitor reads, the record's terms in `terms`; the test apart in the paths' own source (`sources[].fit`) and the report (`modes.walk.apart`) | the same |
 | Where the model is worst, on a map | each run draws them (`.geo/<city>/movement/model/worst-*.svg`) | the same |
 | Only `w`, `r`, `meta.json`'s `v` and `movement` change | yes, by `write.prove` and again by the review's check | yes |
+
+## The draw
+
+The orchestrator's decision on the review of b24c1c4 (9 December 2026): a link's figure becomes the mean of several
+keyed draws. Built in 21d9ced; both cities written again from `bake4-pristine` in `bake16-city4` (seed 1) and, as a
+second whole bake that differs only in its seed, in `bake16-city4-seed2`; walking alone for seeds three to eight in
+`bake16-seeds` (the week stage, which writes nothing into the folder). Every write is proved as before: the review's
+`check_write.py` ("ALL CHECKS PASS" for all four) and `validate.ts` (a good movement file, a good parameters file), and
+`bake4-pristine` is still N's `city4` by `diff -rq` in both cities. Nothing was tuned after the two seeds were compared;
+nothing was pushed.
+
+| | Melbourne | Sydney |
+|---|---|---|
+| Seed 1, `bake16-city4`: `v` (network) | 4b3a17ecbc (10c33978d3) | 73b4604f11 (48b7472bff) |
+| Seed 2, `bake16-city4-seed2`: `v` | 63248998f5 | cfccff1d36 |
+
+### The key
+
+Each edge's factor is a hash of the seed, the draw's number, a draw group, the origin's place and the edge's tile, id
+and direction (`assign.draw_key`, `edge_keys`, `perturb`; splitmix64's finaliser chained over the parts, the group's
+name by BLAKE2b, the place in whole metres east and north). Every origin draws its own routes: a batch of 16 is 16
+draws, each searched on its own costs written into the block's graph in place. A block's rank, its count of origins and
+the order of the blocks no longer enter: an origin's loads are the same to the bit alone in its block or with others, in
+blocks of 100 m, 1.5 km or 5 km, and with one process or three; a link taken away near one origin leaves another's loads
+the same to the bit, walking and riding. The walks about a centre's two parts and their balance share the group
+`walk.centre`; every other component has its own, and the walk on from the paths its own beside the walk to them. The
+compiled helper and numpy draw the same bits (`-ffp-contract=off`; the library is named by a hash of its source).
+
+### The mean of k draws
+
+Each origin's trips are laid a k-th along each of its k draws (`assign.run`'s `draws`, one number or one an origin), so
+a link's figure is the mean of k draws, the trips and the person-kilometres kept. K by component (`loads.DRAWS`,
+`parameters.json`'s `routeDraws`):
+
+| Component (draw group) | k | Its own links of 300 or more a weekday, nine in ten within ×, seed 1 against seed 2: Melbourne | Sydney | A draw's laying, Melbourne; Sydney |
+|---|---|---|---|---|
+| Walks to and from trains (`walk.rail`) | 64 | one draw ×20.6, 32 ×1.26, **64 ×1.17** | ×10.9, ×1.24, **×1.16** | 3.1 s; 2.1 s |
+| Walks to and from trams and light rail (`walk.tram`) | 32 | one ×1.42, 16 ×1.09, **32 ×1.06** | ×3.42, ×1.28, **×1.18** | 2.7 s; 0.6 s |
+| Walks to and from buses (`walk.bus`) | 4 | one ×1.16, **4 ×1.10**, 8 ×1.06 | ×1.57, **×1.24**, ×1.16 | 14.0 s; 13.3 s |
+| Walks from the places visitors go (`walk.visitors`) | 16 | one ×9.95, **16 ×1.36**, 32 ×1.26 | ×7.14, **×1.39**, ×1.28 | 2.9 s; 2.9 s |
+| Walks about a centre, both parts and their balance (`walk.centre`) | 8 | one ×1.80 and ×1.68, 4 ×1.34 and ×1.27, **8 ×1.24 and ×1.18** | ×1.92 and ×1.51, ×1.37 and ×1.23, **×1.26 and ×1.15** | 4.2 s and 20.8 s; 3.1 s and 8.7 s, each with a balance |
+| The rest, walking and riding (each its own group) | 1 | | | |
+
+Each component's figure here is laid at a scale of one, alone; what counts is the sum on a link, below.
+
+How the k's were chosen. Each walking component was laid on the fourth network (`bake4-pristine`, bake15-city4's knots)
+draw after draw on seeds 1 and 2 in both cities, the mean of the first k kept at k = 1, 2, 4, ... up to 64 for the walks
+to trains, 32 for trams and visitors, 16 for buses and 8 for the centre; the components that leave from many origins
+(school, work, errands, lunch, amenity, recreation) were laid once. A plan's figure on a link is the sum of its
+components at their k's, each at bake15-city4's fitted scale, so every one of 5,040 plans could be scored against the
+other seed and costed by the seconds its draws took (the scratch folder's `d17/lay.py` and `compose.py`). Among the
+estimated walking links of 1,000 or more a weekday:
+
+| Plan | Sydney: nine in ten within | beyond ×1.5 | Melbourne: nine in ten within | beyond ×1.5 | Walking's loads as costed here, Sydney, Melbourne |
+|---|---|---|---|---|---|
+| One draw each (as bake15) | ×1.52 | 10.5% | ×1.51 | 10.3% | ×1 |
+| The starting plan (rail 32, tram 16, bus 8, visitors 16, centre 4) | ×1.14 | 1.1% | ×1.18 | 1.8% | ×1.38, ×1.30 |
+| Chosen (rail 64, tram 32, bus 4, visitors 16, centre 8) | ×1.12 | 0.52% | ×1.12 | 0.69% | ×1.54, ×1.49 |
+
+Each k was chosen for what it does to the sum. The starting plan met the target as laid, but with little room in
+Melbourne for what the written byte (a step is ×1.05) and the fit's scale add, and with 3.5% of Sydney's links of 10,000
+or more beyond ×1.5 (the walks about the centre at four draws); eight draws of the centre bring that to 0.4%. The walks
+to stations leave from few stops, each sending thousands, and are the noisiest alone; 64 draws cost Melbourne 14 s and
+take the most out of the sum, and trams' 32 cost 17 s. More draws of the buses' walks or the visitors' bought nearly
+nothing in the sum (bus 8 and visitors 32: ×1.117 and ×1.123 against ×1.119), because their links carry much other
+walking; a bus draw is dear (14 s), so they stay at 4 and 16. The centre was measured to 8; 16 would take walking's
+loads to about twice now, at the bound, for a target already met. Origins that send most were not given more draws: the
+same number for every origin of a component meets the target inside the bound, and walks from stations and visitors'
+places are where the senders are few and large already.
+
+### A balanced component is the mean of layings, each balanced on its own draw
+
+The walks about a centre are held at both ends. Each of the k draws is balanced on its own draw's decays and laid as
+balanced on the same draw, and the load is the mean of those layings (`loads.lay_balanced`). Each laying holds every
+destination to at most its share and every origin to at most its mass, so their mean does. A balance on the mean of the
+draws' decays, laid on each draw's own costs, would not be what was balanced: a draw spreads an origin's walks by its
+own costs, so a cafe held to its share on the mean's decays could draw more than its share on a draw's. The two parts
+take the same draws and the same balances (kept on the inputs for the second part and for the walks laid again when the
+knots move), so they sum to the whole whatever the knots. Each draw costs a balance (500 rounds on Sydney's centre) as
+well as a laying: Sydney's centre at eight draws took 110 s, 86 s of it balancing.
+
+### The caches
+
+A component's loads are cached under a key that now carries `loads.draws`: the seed, the scheme's name (`assign.SCHEME`,
+"keyed: an origin's draws by the seed, the draw, the group, its place and the edge") and the component's k; its version
+is `'v6'` (was `'v5'`). The decays' cache (`calibration-<component>-<key>.json`) carries the same three. The leisure
+paths' cache carries `leisure.RULE`, now `leisure-8` (below). A second seed or scheme never reads the first's cache; the
+files after the network are named `-seedS` for a seed other than the first (`fit-`, `report-`, `movement-`, `weeks-`),
+and `--parameters` is refused for any seed but the first. A decay is found on the first draw of its component's group,
+on its own seed.
+
+### What it costs
+
+Walking's loads (the first laying, from the knots to the last walking component, and the walks laid again when the knots
+move) took 1,944 s and 1,948 s in Melbourne's two bakes against bake15-city4's 966 s, and 1,346 s and 1,357 s in
+Sydney's against 498 s. Those are ×2.0 and ×2.7 as they ran, but the lanes were heavier than bake15's (two bakes of a
+city at once, with a timing and a reading beside Sydney's): the components drawn once took ×1.6 their bake15 time in
+Melbourne and ×2.2 in Sydney. The old and the new code, run in turn under the same load, lay the walks at lunch in 30.1
+s and 31.1 s against 31.0 s and 32.1 s, and the walks to school in 156 s and 163 s against 181 s and 175 s: one origin a
+draw costs a component drawn once 3% to 12%. Walking's loads over the components drawn once were 1.14 in Melbourne's
+bake15 and are 1.44 now; 1.18 in Sydney's and 1.40 to 1.45 now. So the draws add about a quarter, the key up to a tenth,
+and walking's loads take about ×1.4 what they took: inside the bound of twice. The centre's eight balances are most of
+it (Melbourne's centre 195 s and its second part 151 s in this lane, against 25 s and 26 s).
+
+### Two seeds, as written
+
+The weeks as the tiles hold them (a step of the byte is ×1.05), seed 1 against seed 2, by seed 1's figure. The target is
+met in both cities:
+
+| Estimated walking links, a weekday | Melbourne: links | nine in ten within | beyond ×1.5 | Sydney: links | nine in ten within | beyond ×1.5 |
+|---|---|---|---|---|---|---|
+| 300 to 1,000 | 111,812 | ×1.16 | 1.5% | 128,372 | ×1.22 | 1.7% |
+| 1,000 to 3,000 | 24,827 | ×1.16 | 0.7% | 34,805 | ×1.10 | 0.5% |
+| 3,000 to 10,000 | 4,057 | ×1.10 | 0.5% | 7,134 | ×1.10 | 0.3% |
+| 10,000 or more | 134 | ×1.10 | 0% | 698 | ×1.10 | 0.4% |
+| **1,000 or more (the target: ×1.2, 2%)** | **29,018** | **×1.10** | **0.62%** | **42,637** | **×1.10** | **0.48%** |
+
+| Tied walking links | Melbourne | | | Sydney | | |
+|---|---|---|---|---|---|---|
+| 300 to 1,000 | 6,293 | ×1.35 | 5.4% | 9,731 | ×1.35 | 4.8% |
+| 1,000 to 3,000 | 6,009 | ×1.22 | 2.5% | 8,595 | ×1.16 | 1.6% |
+| 3,000 to 10,000 | 4,819 | ×1.16 | 1.1% | 5,167 | ×1.10 | 0.5% |
+| 10,000 or more | 1,226 | ×1.10 | 0% | 2,093 | ×1.10 | 0.1% |
+
+The median link moves one step of the byte in Melbourne (×1.05): the centre's fitted scale is 2.83 on seed 1 and 2.66 on
+seed 2, and that moves every link the centre's walks reach. The tied links move more than the estimated below 3,000 a
+weekday. No link is estimated in one seed and tied in the other. Before the draw, one draw each moved one in ten
+estimated links of 1,000 or more beyond ×1.5 (laid, 10.5% and 10.3%).
+
+### The records
+
+| | Melbourne: bake15 | seed 1 | seed 2 | Sydney: bake15 | seed 1 | seed 2 |
+|---|---|---|---|---|---|---|
+| Walking left out with their neighbours, within ×2 (×3) | 80 (101) of 128 | 80 (100) | 82 (105) | 77 (100) of 114 | 81 (101) of 115 | 81 (101) of 114 |
+| Their median ratio | 0.99 | 0.96 | 0.95 | 1.17 | 1.16 | 1.16 |
+| The centre's scale | 2.944 | 2.830 | 2.664 | 1.059 | 1.066 | 1.035 |
+| Walks about a centre a person | 1.69 | 1.62 | 1.53 | 0.72 | 0.72 | 0.70 |
+| Walking's km over the survey's | ×2.058 | ×2.047 | ×2.033 | ×1.602 | ×1.601 | ×1.597 |
+| The knots' quartile (sites) | 124,797 (128) | the same | the same | 53,973 (114) | 54,490 (115) | 53,973 (114) |
+| The paths' test, written, within ×2 (×3) | 6 (10) of 22 | 6 (10) | 6 (10) | 0 (1) of 4 | 0 (1) of 3 | 0 (1) of 4 |
+| On the way somewhere | 1,375 links, 49.1 km | 1,315, 45.8 km | 1,305, 46.0 km | 2,489, 76.9 km | 2,554, 79.2 km | 2,556, 80.0 km |
+| Riding left out, within ×2 (×3) | 23 (31) of 50 | 23 (31) | 22 (31) | 67 (85) of 110 | 67 (86) | 68 (85) |
+| Riding's km over the survey's | ×1.381 | ×1.381 | ×1.381 | ×0.780 | ×0.779 | ×0.779 |
+
+The Harbour Bridge: the walkway 6,395 a weekday in all three (×1.78 the State's count; the model alone 765, 775 and
+776), the cycleway 3,197 (×2.17; alone 3,292, 3,281 and 3,287). The line across Bennelong Point by the links' ends
+carries 56,063 a weekday on seed 1 and 57,176 on seed 2 (the count 36,212). The trips lost are bake15's to within twenty
+a component.
+
+The named places, people-km a weekday on their walking links, seed 1 and seed 2: Eastland's ramp 11,221 and 11,009;
+Westfield Doncaster's ramps 5,948 and 5,853; Watergardens 9,550 and 9,501; by Tanner Street, Richmond 21,945 and 21,486;
+Westmead Hospital 2,634 and 2,631; Wanderers Way, Hornsby 5,393 and 5,412; Macarthur Square 4,140 and 4,134; Harkeith
+Street, Mona Vale 8,160 and 8,105; Aird Street, Parramatta 5,228 and 5,169; the Opera House forecourt 4,952 and 4,950.
+
+The ten busiest are the same streets on both seeds. Melbourne's walking: Swanston Street by QV and its count lines
+(46,340 a weekday on both), Elizabeth Street at 368, Chinatown, Spencer at Collins, Degraves Street's crossing,
+Melbourne Central. Sydney's: the path near Pitt Street at Barlow Street, Haymarket (79,888 on both), George Street from
+Park to Bathurst, Market Street, Pitt Street Mall, George Street's mall, the steps at Parramatta station. Riding's
+busiest carries 6,086 a weekday on both seeds in both cities: on St Georges Road in Melbourne, at Murray and Union
+Streets in Sydney.
+
+### The page's word at the peak
+
+The word a visitor reads (quiet under 60 an hour at the weekday's peak, busy from 600) differs between the seeds on
+11.3% of Melbourne's estimated walking links that are steady or busy in either (7,603 of 67,284) and 10.5% of Sydney's
+(9,996 of 95,087); on 6.8% and 7.0% of the tied; on 7.7% and 9.8% of riding's estimated. Each is a link near 60 or 600
+that a step or two of the byte carries over. None is quiet in one seed and busy in the other but two of Sydney's
+estimated walking links.
+
+### On the way somewhere, by seed
+
+Melbourne's set holds 1,315 links on seed 1 and 1,305 on seed 2; 1,250 (44.2 km) are in both, 65 (1.6 km) in seed 1's
+alone and 55 (1.8 km) in seed 2's. Sydney's holds 2,554 and 2,556; 2,447 (76.5 km) in both, 107 (2.8 km) in seed 1's
+alone and 109 (3.5 km) in seed 2's. Those in one seed alone sit at the rule's half: Melbourne's busiest, the shared path
+at -37.81873, 144.96819 by Flinders Street station, has 4,258 of 8,462 on their way on seed 1 and 3,993 of 8,192 on seed
+2. Sydney's are in Hyde Park at Park Street (-33.87265, 151.21090) and on a mall at -33.86118, 151.21042, between two
+fifths and three fifths on their way.
+
+One count moves with them. Hyde Park's count at Park and Elizabeth Streets is apart in bake15 and on seed 2, its link
+walked for its own sake; on seed 1 that link is on the way somewhere, so the count joins the fit (115 sites, not 114)
+and moves the knots' quartile from 53,973 to 54,490 present within 800 m. The rule decides a count's place by a share
+that two seeds put either side of a half.
+
+### Eight seeds (to come)
+
+Seeds three to eight are walking now in `bake16-seeds` (the week stage, walking alone), Melbourne's first. Still to come
+in an addendum: the centre's fitted scale and the walks a person over eight seeds, the sentences each seed writes, how
+many of Sydney's write the clause on fewer where fewer are about, and the named links by seed. On the two whole bakes:
+
+| Named link, written, a weekday | Seed 1 | Seed 2 |
+|---|---|---|
+| Parliament station's steps (Melbourne `0_0:1066764206`) | 5,246 tied | 3,359 tied |
+| The path beside them (`0_0:17433149`) | 3,709 tied | 3,359 tied |
+| Gertrude Street's footpath, Napier to Young (`1_0:1042208253`) | 6,086 | 6,719 |
+| Gertrude Street's footpath at Napier Street (`1_0:602232953`) | 6,719 | 7,419 |
+| The crossing of Napier Street (`1_0:1938343510`) | 7,060 | 9,044 |
+| Orrs Walk's path (`-2_-2:1288772615`) | 14,838 | 13,439 |
+| Orrs Walk's mall (`-2_-2:224379847`) | 13,439 | 12,172 |
+| The Corso's crossing of East Esplanade at Manly wharf (Sydney `6_7:443659317`) | 16,383 | 16,383 |
+| The crossing at the Corso's foot (`6_7:675796663`) | 8,191 | 7,419 |
+| Church Street's footpath at Centenary Square (`-20_6:1197172633`) | 7,795 | 7,419 |
+
+All are estimated but Parliament's two. In bake15 the steps had none and the path beside them 9,503: the walkers now
+divide between them.
+
+The sentences the two seeds write differ in two places. Melbourne's lays 1.6 short walks a day about a centre for every
+job, visit and arrival on seed 1 and 1.5 on seed 2. Sydney's adds "it lays fewer where fewer are about" on seed 1, whose
+scale (1.066) lies more than 5% from one, and not on seed 2 (1.035).
+
+### Riding
+
+Riding draws once. Laid on two seeds at one draw, 99.7% of Sydney's estimated riding links of 300 or more a weekday lie
+within ×1.3 of the other seed and 99.4% of Melbourne's (nine in ten within ×1.04 and ×1.07): its trips leave from many
+origins, each sending few, so a link's riders already average many draws. It takes the same key, one origin a draw, so a
+second seed moves it. Across the whole bakes, 99.5% of Melbourne's estimated riding links of 300 or more lie within ×1.3
+of the other seed and 99.8% of Sydney's (nine in ten within ×1.05 in both): far from one in ten beyond ×1.3, so riding
+takes no k.
+
+### The tests
+
+The six asked, in `tools/movement/tests/test_model.py`:
+
+| Asked | Test |
+|---|---|
+| A change to the network away from an origin's routes leaves its loads the same to the bit | `KeyedDraws.test_a_change_away_from_an_origins_routes_leaves_its_loads_the_same` (line 2152), walking and riding; with `test_an_origin_draws_the_same_whatever_else_is_in_its_block` (2168) |
+| Two seeds differ | `KeyedDraws.test_two_seeds_differ_and_one_seed_repeats` (2177) |
+| The mean of k layings keeps the trips and the people-km | `KeyedDraws.test_a_figure_is_the_mean_of_its_draws` (2186) |
+| The centre's parts share their draws | `KeyedDraws.test_the_centres_two_parts_share_their_draws_and_nothing_else_does` (2205) |
+| A second seed or scheme never reads the first's cache | `KeyedDrawsInTheLoads.test_a_second_seed_or_scheme_never_reads_the_firsts_cache` (2277), the loads' and the decays' |
+| The same seed gives the same bytes whatever the number of processes | `KeyedDrawsInTheLoads.test_the_same_seed_gives_the_same_bytes_whatever_the_processes` (2385), one process or three |
+
+Beside them: each part of the key turns it; the compiled and numpy draws agree; a balanced component is the mean of
+draws each balanced on its own, and each draw is laid on the costs it was balanced on; a component is laid as the mean
+of its k draws; the walk on from the paths draws k times in a group of its own; a decay is found on its own seed's
+draws. 164 pass. Mutation (`d17/mutate.py`, a scratch copy, one change at a time): the review's eight survivors (B11,
+B16, D3, D10, D16 to D19) are caught, and 28 mutants of the draws (each part of the key dropped, the block's place for
+the origin's, draws numbered on through a block, a draw's share left out, the costs drawn once a batch, the parts in
+their own groups, one balance for every draw, a balance and its laying on different draws, the seed, scheme or k missing
+from a key, k dropped from the main laying or the walk on from the paths, the decay drawn on the first seed) all turn a
+test red: 37 of 37.
+
+### The small mends
+
+- A way of no length brings nothing in (`leisure.rules`: `(tot > 0) & (ok >= WAY_SHARE * tot)`; the path at -33.84178,
+  151.21502); `leisure.RULE` is `leisure-8`.
+- The report's `pathsWalked.what` and `paths_walked`'s docstring state the rule with its floor: on the way somewhere
+  where that is a hundred people a weekday or more.
+- Tests fail if `run` stops calling `walked_and_knots`, `sites_on_paths` or `figures_or_stop`, or `make_week` stops
+  calling `week_sources` or `paths_record`; the railways are handed on to the rules; sand 10 m from the water is not the
+  shore; the rate is handed the walks laid, not those sent.
+- The paths' sentence stays as it is. In Sydney four street counts in the fit have a link on these paths by the
+  more-than-half rule: Elizabeth Street at Redfern Park, George Street from Argyle to Alfred, Moore Park Road and Glebe
+  Point Road.
+
+### For the orchestrator
+
+1. **A count's place turns on the seed.** Hyde Park's count at Park and Elizabeth Streets is apart on seed 2 and in the
+   fit on seed 1, because its link's share on the way somewhere sits at half (above). The fit's sites and the knots then
+   differ by seed. Deciding a count's place by the rules alone, before the share on the way, would hold it whatever the
+   draw; it would also keep apart a count whose link is mostly walked on the way to a stop. The choice is yours.
+2. **Sydney's sentence turns on the scale.** "It lays fewer where fewer are about" is written where the centre's scale
+   lies more than 5% from one (`model.py` 403). Sydney's is 1.066 on seed 1 and 1.035 on seed 2, so one writes the
+   clause and the other does not (eight seeds to come). A wider band, or the scale rounded as the sentence shows it,
+   would hold the words; they are yours and R's.
+3. **The fit's scale is now most of what moves.** Melbourne's centre scale is 2.83 on seed 1 and 2.66 on seed 2, so the
+   sentence reads 1.6 and 1.5 walks a person, and the median link moves a step of the byte. The left-out test scores the
+   two alike (80 and 82 of 128 within ×2). More draws of the centre would narrow it, at a balance a draw (about 20 s
+   each in Melbourne). Eight seeds' spread is to come.
+
+Not in this round: the joins (Aird Street's trip ends; the cells off the main piece). The fifth network's bake follows.
 
 ## The fourth bakes
 

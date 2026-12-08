@@ -23,8 +23,11 @@ def choices():
     """The choices the model makes without a source: the same in both cities."""
     M = 'workstream M, tools/movement/modellib'
     return {
-        'routeNoise': assumed([1.0, 1.0 + A.NOISE], 'each batch of origins draws every link\'s cost times a factor uniform between one and the detour ratio and takes the shortest, so that routes spread over the near-shortest ones, as Sevtsuk, Basu and Chancey\'s enumeration of routes within the detour ratio does; how people choose among them is assumed',
-                              f'{M}/assign.py (NOISE), bounded by reach.betweenness.detour', note='a factor of the link\'s cost'),
+        'routeNoise': assumed([1.0, 1.0 + A.NOISE], 'each origin draws every link\'s cost times a factor uniform between one and the detour ratio, keyed to the origin\'s place and the link, and takes the shortest, so that routes spread over the near-shortest ones, as Sevtsuk, Basu and Chancey\'s enumeration of routes within the detour ratio does; how people choose among them is assumed',
+                              f'{M}/assign.py (NOISE, draw_key), bounded by reach.betweenness.detour', note='a factor of the link\'s cost'),
+        'routeDraws': assumed({'k': dict(sorted(Ld.DRAWS.items())), 'others': 1, 'seed': Ld.SEED},
+                              'a link\'s figure is the mean of k draws of each origin\'s routes, more where few origins send many walkers (a station, a place visitors go, the walks about a centre), so that a second seed moves a busy link\'s figure little; the numbers of draws are chosen by measuring two seeds against each other',
+                              f'{M}/loads.py (DRAWS, draws, lay_balanced)', unit='draws an origin'),
         'ridePreference': assumed({'kind': dict(A.RIDE_PREF), 'streetByClassBeside': {str(k): v for k, v in A.RIDE_STREET.items()}},
                                   'Broach, Dill and Gliebe 2012 value an off-street path at about a quarter less distance and a bicycle boulevard at a sixth less, read in an abstract and at second hand; the factors for busy streets are assumed',
                                   f'{M}/assign.py (RIDE_PREF, RIDE_STREET)', unit='a factor on a ride\'s time'),

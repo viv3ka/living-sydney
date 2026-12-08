@@ -6,12 +6,20 @@ the origin's trips are spread over the destinations in reach in proportion to ea
 destination. What crosses each link, each way, is summed over every origin.
 
 Routes within 15% of the shortest. Sevtsuk spreads a trip over every route up to 15% longer than the shortest. Here each
-batch of origins is searched on costs that are each link's own cost times a factor drawn afresh, link by link, uniformly
-between 1 and 1.15. So no route taken is more than 15% longer than the shortest (its perturbed cost is at most the
-shortest's perturbed cost, which is at most 1.15 times the shortest), and where several routes are near the shortest (the two
-footpaths of a street, parallel streets of a grid) the trips of different origins take different ones. It approximates his
-equal share among all such routes; it is not the same, and the hand-over says so. The distance a trip decays with is its
-perturbed cost over 1.075, the factor's mean.
+origin is searched on costs that are each link's cost times a factor between 1 and 1.15, drawn link by link. So no route
+taken is more than 15% longer than the shortest (its perturbed cost is at most the shortest's perturbed cost, which is at
+most 1.15 times the shortest), and where several routes are near the shortest (the two footpaths of a street, parallel
+streets of a grid) different draws take different ones. It approximates his equal share among all such routes; it is not
+the same, and the hand-over says so. The distance a trip decays with is its perturbed cost over 1.075, the factor's mean.
+
+The draws (the orchestrator's decision on the review of b24c1c4, 9 December 2026). Each factor is a hash of the seed, the
+draw's number, a draw group (the component's, the walks about a centre's two parts sharing one), the origin's place and the
+edge's tile, id and direction (draw_key, edge_keys, perturb), and each origin has draws of its own: k of them, the origin's
+trips laid a k-th along each, so that a link's figure is the mean of k draws. Before, a batch of 16 origins shared one draw
+taken from one stream for each block of origins, seeded by the block's rank and its count of origins; a change to any edge
+in a block's box re-drew every route of the block (two in three walking links within 1 km of a change moved by more than
+10%, as many as a new seed moves), and a station's walkers all followed one draw. Now an origin's routes change only where
+an edge within its reach changes.
 
 The search is scipy's Dijkstra on the part of the network within reach of a block of origins. Summing each search tree from
 its leaves to its root is done by a small C routine (_accum.c), compiled once into the model's cache with the system's
@@ -21,7 +29,7 @@ A column is one origin mass, one destination weight, one decay and one reach; a 
 band of the day, one way and the other). The result for each column is the load on every link in its own direction and
 against it, people a day.
 """
-import ctypes, os, subprocess, sys, time
+import ctypes, hashlib, os, subprocess, sys, time
 import numpy as np
 from scipy.sparse import csr_matrix, diags as sparse_diags
 from scipy.sparse.csgraph import dijkstra
@@ -42,16 +50,18 @@ def _lib():
     global _LIB
     if _LIB is not None: return _LIB or None
     src = os.path.join(os.path.dirname(os.path.abspath(__file__)), '_accum.c')
-    out = os.path.join(N.ROOT, '.geo', 'model-accum-' + sys.platform + '.so')
+    with open(src, 'rb') as f: tag = hashlib.sha256(f.read()).hexdigest()[:10]     # each version of the source its own library
+    out = os.path.join(N.ROOT, '.geo', f'model-accum-{sys.platform}-{tag}.so')
     try:
-        if not os.path.exists(out) or os.path.getmtime(out) < os.path.getmtime(src):
+        if not os.path.exists(out):
             cc = os.environ.get('CC', 'cc')
-            subprocess.run([cc, '-O3', '-shared', '-fPIC', '-o', out + '.tmp', src], check=True, capture_output=True)
-            os.replace(out + '.tmp', out)
+            subprocess.run([cc, '-O3', '-ffp-contract=off', '-shared', '-fPIC', '-o', out + f'.{os.getpid()}.tmp', src], check=True, capture_output=True)
+            os.replace(out + f'.{os.getpid()}.tmp', out)
         lib = ctypes.CDLL(out)
         P = ctypes.c_void_p
         lib.accumulate.argtypes = [ctypes.c_int64, ctypes.c_int32, P, P, P]
         lib.scatter.argtypes = [ctypes.c_int64, ctypes.c_int32, P, P, P]
+        lib.perturb.argtypes = [ctypes.c_int64, P, P, ctypes.c_uint64, ctypes.c_double, P]
         _LIB = lib
     except Exception as e:  # noqa: BLE001
         N.log('no C compiler for the tree sums; using numpy (slower):', repr(e)[:120]); _LIB = False
@@ -81,6 +91,63 @@ def scatter(edge, S, L):
         edge = np.ascontiguousarray(edge, np.int64)
         lib.scatter(len(edge), S.shape[1], edge.ctypes.data, S.ctypes.data, L.ctypes.data); return L
     k = edge >= 0; np.add.at(L, edge[k], S[k].astype(np.float64)); return L
+
+
+# ------------------------------------------------------------------ the draws
+SCHEME = 'keyed: an origin\'s draws by the seed, the draw, the group, its place and the edge'   # in every load's and decay's cache key
+GOLDEN = np.uint64(0x9E3779B97F4A7C15)
+_M1, _M2 = np.uint64(0xBF58476D1CE4E5B9), np.uint64(0x94D049BB133111EB)
+
+
+def mix(z):
+    """splitmix64's finaliser, on uint64 (arrays or scalars): each bit of the result depends on every bit of z."""
+    with np.errstate(over='ignore'):
+        z = np.asarray(z, np.uint64)
+        z = (z ^ (z >> np.uint64(30))) * _M1; z = (z ^ (z >> np.uint64(27))) * _M2
+        return z ^ (z >> np.uint64(31))
+
+
+def _u64(p):
+    if isinstance(p, (int, np.integer)) and not isinstance(p, np.uint64): return np.uint64(int(p) & 0xFFFFFFFFFFFFFFFF)
+    a = np.asarray(p)
+    return a if a.dtype == np.uint64 else a.astype(np.int64).astype(np.uint64)      # a negative number by its two's complement
+
+
+def chain(*parts):
+    """A 64-bit key from integers (scalars or arrays, broadcast): each part folded in and mixed."""
+    z = GOLDEN
+    with np.errstate(over='ignore'):
+        for p in parts: z = mix((z ^ _u64(p)) + GOLDEN)
+    return z
+
+
+def group_key(group):
+    """A draw group's name as 64 bits (the same in every process and on every machine, as Python's hash is not)."""
+    return int.from_bytes(hashlib.blake2b(str(group).encode(), digest_size=8).digest(), 'little')
+
+
+def draw_key(seed, gkey, draw, x, y):
+    """Each draw's key: the seed, the group's key, the draw's number and the origin's place (east and north, whole metres)."""
+    return chain(seed, gkey, draw, x, y)
+
+
+def edge_keys(tx, ty, lid, d):
+    """Each directed edge's key: its link's tile and id, and its direction."""
+    return chain(tx, ty, lid, d)
+
+
+def perturb(base, ek, key, out):
+    """One draw's costs: out = base times a factor in [1, 1 + NOISE), each edge's from its key and the draw's (C, or numpy
+    to the same bits)."""
+    lib = _lib(); n = len(base)
+    if lib is not None and n:
+        base = np.ascontiguousarray(base, np.float64); ek = np.ascontiguousarray(ek, np.uint64)
+        assert out.dtype == np.float64 and out.flags.c_contiguous
+        lib.perturb(n, base.ctypes.data, ek.ctypes.data, int(key), NOISE, out.ctypes.data); return out
+    u = (mix(np.asarray(ek, np.uint64) ^ np.uint64(key)) >> np.uint64(11)).astype(np.float64) * (1.0 / 9007199254740992.0)
+    f = 1.0 + NOISE * u
+    out[:] = base * f
+    return out
 
 
 # ------------------------------------------------------------------ the routable graph of one mode
@@ -187,6 +254,7 @@ class Graph:
         o = np.lexsort((cost, dst, src)); src, dst, cost, link, d = src[o], dst[o], cost[o], link[o], d[o]
         first = np.ones(len(src), bool); first[1:] = (src[1:] != src[:-1]) | (dst[1:] != dst[:-1])
         self.src, self.dst, self.cost, self.link, self.dir = src[first], dst[first], cost[first], link[first].astype(np.int64), d[first]
+        self.ekey = edge_keys(net.tx[self.link], net.ty[self.link], net.id[self.link], self.dir)      # what each edge's draws are keyed to
         self.mode, self.how, self.n = mode, how, len(net.nkey)
         used = np.zeros(self.n, bool); used[self.src] = True; used[self.dst] = True
         self.nodes = np.nonzero(used)[0]
@@ -236,7 +304,7 @@ _W = {}   # what the workers read, set before the pool forks
 
 
 def run(graph, O_xy, O_att, O, D_xy, D_att, D, cols, block=1500.0, batch=16, procs=8, seed=1, label='', pairs=None, arrivals=False, matrix=False,
-        indoor=None, per_origin=False):
+        indoor=None, per_origin=False, group='', draws=1, draw0=0):
     """Loads for every column. O (n_origins, ko) origin masses; D (n_dest, kd) destination weights; *_att the (nodes,
     costs) of attach(). cols: list of dicts {o: column of O, d: column of D, beta: per km, reach: metres, pair: optional
     index into pairs}. A column with a pair spreads each origin's trips not by decay but by the journeys between units:
@@ -252,20 +320,26 @@ def run(graph, O_xy, O_att, O, D_xy, D_att, D, cols, block=1500.0, batch=16, pro
     the trips between an origin and a destination of one unit (one shopping centre: malls.py) count in the origin's share
     as any other, and are made indoors, not laid (stats['indoor'], per column); with the cells, a unit's trips from a cell
     to itself, never on a link, are told apart (stats['indoorCell']: the review of e749ea1). With `per_origin`, the trips
-    laid from each origin (stats['laidO'], (n_origins, ncols))."""
+    laid from each origin (stats['laidO'], (n_origins, ncols)).
+    The draws: each origin's `draws` (one number, or one an origin), numbered from `draw0`, keyed to `seed`, `group`, the
+    origin's place and each edge (draw_key, perturb); its trips are laid a k-th along each of its k draws, and every figure
+    returned is the mean over them. A batch is `batch` draws, each searched on its own costs."""
     t0 = time.time()
     oc = np.array([c['o'] for c in cols]); dc = np.array([c['d'] for c in cols])
     beta = np.array([c['beta'] for c in cols], float) / 1000.0; reach = np.array([c['reach'] for c in cols], float)
     used = (O[:, np.unique(oc)] > 0).any(1)
     oi = np.nonzero(used & (O_att[0][:, 0] >= 0))[0]
+    kdraw = np.array(np.broadcast_to(np.asarray(draws, np.int64), (len(O_xy),)))
+    if (kdraw[oi] < 1).any(): raise ValueError('every origin draws at least once')
+    if matrix and (kdraw[oi] != 1).any(): raise ValueError('the decays between origins and destinations are read from one draw at a time')
     lim = reach.max() * (1 + NOISE / 2) + float(np.nanmax(np.where(np.isfinite(O_att[1]), O_att[1], 0)))
     margin = lim / max(graph.fastest, 0.3) + 200.0
     bx = np.floor(O_xy[oi, 0] / block).astype(np.int64); by = np.floor(O_xy[oi, 1] / block).astype(np.int64)
     key = bx * 1_000_003 + by; order = np.argsort(key, kind='stable'); key = key[order]
     cuts = np.nonzero(np.diff(key))[0] + 1
     jobs = [(int(k), oi[order[a:b]]) for k, a, b in zip(range(len(cuts) + 1), np.r_[0, cuts], np.r_[cuts, len(order)])]
-    # most work first, so the pool ends together
-    jobs.sort(key=lambda j: -len(j[1]))
+    # most work first, so the pool ends together (a block's draws, whatever its rank, never depend on the order)
+    jobs.sort(key=lambda j: -int(kdraw[j[1]].sum()))
     pc = np.array([c.get('pair', -1) for c in cols])
     pz = []
     for k, (P, ou, du) in enumerate(pairs or []):
@@ -278,7 +352,7 @@ def run(graph, O_xy, O_att, O, D_xy, D_att, D, cols, block=1500.0, batch=16, pro
         pz.append((P.tocsr(), ou, du, part.astype(np.float32)))
     _W.update(G=graph, O_xy=O_xy, O_att=O_att, O=O.astype(np.float32), D_xy=D_xy, D_att=D_att, D=D.astype(np.float32), oc=oc, dc=dc,
               beta=beta, reach=reach, lim=lim, margin=margin, batch=batch, seed=seed, pc=pc, pairs=pz, arrive=arrivals, matrix=matrix,
-              indoor=indoor, per_origin=per_origin)
+              indoor=indoor, per_origin=per_origin, gkey=group_key(group), draws=kdraw, draw0=int(draw0))
     # edges by their source, for cutting a block's part out
     if 'esort' not in graph.__dict__:
         graph.esort = np.argsort(graph.src, kind='stable')
@@ -319,7 +393,6 @@ def _merge(loads, stats, res):
 
 def _block(job):
     W = _W; G = W['G']; bid, oidx = job
-    rng = np.random.default_rng([W['seed'], bid & 0x7fffffff, len(oidx)])
     ox, oy = W['O_xy'][oidx, 0], W['O_xy'][oidx, 1]; m = W['margin']
     x0, x1, y0, y1 = ox.min() - m, ox.max() + m, oy.min() - m, oy.max() + m
     inb = (G.x >= x0) & (G.x <= x1) & (G.y >= y0) & (G.y <= y1)
@@ -333,11 +406,21 @@ def _block(job):
     vs, vd, vc = n + vo[ok], loc[oa[ok]], oac[ok] + EPS
     src = np.concatenate([s_, vs]); dst = np.concatenate([d_, vd]); base = np.concatenate([G.cost[e], vc])
     nv = n + len(oidx)
-    # the CSR's own order, so a batch's noise is laid on its data directly
+    # the CSR's own order, so that each draw's costs are written into its data directly
     o = np.lexsort((dst, src)); src, dst, base = src[o], dst[o], base[o]
     eid = np.concatenate([e, np.full(len(vs), -1)])[o]          # the graph's edge behind each CSR entry, -1 for virtual
     indptr = np.zeros(nv + 1, np.int64); np.add.at(indptr, src + 1, 1); indptr = np.cumsum(indptr)
     real = eid >= 0
+    nr = int(real.sum()); assert real[:nr].all()                 # the network's edges first (the origins' own, n and above, after)
+    ek = np.ascontiguousarray(G.ekey[eid[:nr]])
+    g = csr_matrix((base.copy(), dst.astype(np.int32), indptr.astype(np.int32)), shape=(nv, nv))
+    gd = g.data; assert gd.dtype == np.float64 and gd.flags.c_contiguous      # the origins' joins keep their cost; the rest is drawn
+    # each origin's draws: rows of (origin in the block, the draw's number), keyed to the origin's place
+    kd = W['draws'][oidx]; R = int(kd.sum())
+    ob = np.repeat(np.arange(len(oidx)), kd)
+    rj = W['draw0'] + np.arange(R) - np.repeat(np.cumsum(kd) - kd, kd)
+    rkey = draw_key(W['seed'], W['gkey'], rj, np.rint(ox[ob]).astype(np.int64), np.rint(oy[ob]).astype(np.int64))
+    rshare = 1.0 / kd[ob]
     # edge lookup by (parent, child)
     ekey = src[real] * nv + dst[real]; eord = np.argsort(ekey); ekey = ekey[eord]; eidx = np.nonzero(real)[0][eord]
     # destinations in the box, joined to local nodes
@@ -360,12 +443,12 @@ def _block(job):
     arr = np.zeros((C, len(dj))) if W.get('arrive') else None
     fm = [] if W.get('matrix') else None
     B = W['batch']
-    for s0 in range(0, len(oidx), B):
-        bo = np.arange(s0, min(len(oidx), s0 + B)); b = len(bo)
-        data = base * rng.uniform(1.0, 1.0 + NOISE, len(base))
-        data[~real] = base[~real]
-        g = csr_matrix((data, dst, indptr), shape=(nv, nv))
-        dist, pred = dijkstra(g, directed=True, indices=n + bo, return_predecessors=True, limit=W['lim'])
+    for s0 in range(0, R, B):
+        rr = np.arange(s0, min(R, s0 + B)); bo = ob[rr]; b = len(rr)
+        dist = np.empty((b, nv)); pred = np.empty((b, nv), np.int32)
+        for i, r in enumerate(rr):             # each draw on its own costs
+            perturb(base[:nr], ek, rkey[r], gd[:nr])
+            dist[i], pred[i] = dijkstra(g, directed=True, indices=n + int(bo[i]), return_predecessors=True, limit=W['lim'])
         # destination costs: through the cheapest of each destination's nodes
         dd_all = dist[:, dl] + dac[None]                  # (b, nd, k)
         kbest = np.argmin(dd_all, axis=2); dd = np.take_along_axis(dd_all, kbest[..., None], 2)[..., 0]
@@ -377,7 +460,7 @@ def _block(job):
         pl = pred[bi_, vi_].astype(np.int64)        # scipy gives int32: (parent * nv) must not overflow
         parent = np.where(pl >= 0, pos[bi_, np.maximum(pl, 0)], -1)
         S = np.zeros((M, C), np.float32)
-        Om = W['O'][oidx[bo]][:, W['oc']]                 # (b, C)
+        Om = W['O'][oidx[bo]][:, W['oc']] * rshare[rr][:, None]          # (b, C): each draw's share of its origin's trips
         fin = np.isfinite(dk)
         if fm is not None:          # the decay between each origin and each destination in reach; nothing laid
             f = np.exp(-beta[0] * np.where(fin, dk, 0)) * (fin & (dk <= reach[0])) * (Dw[:, W['dc'][0]][None, :] > 0)
@@ -407,7 +490,7 @@ def _block(job):
                     sc = sm & cell(bo) if cell is not None else np.zeros_like(sm)
                     st['indoorCell'][c] += float(T[sc].sum()); st['indoor'][c] += float(T[sm & ~sc].sum()); T = np.where(sm, 0.0, T)
             st['lost'][c] += float(Om[~has, c].sum()); st['trips'][c] += float(T.sum()); st['dsum'][c] += float((T * np.where(fin, dk, 0)).sum())
-            if lo is not None: lo[bo, c] += T.sum(1)
+            if lo is not None: np.add.at(lo[:, c], bo, T.sum(1))
             st['hist'][c] += np.bincount(h.ravel(), weights=T.ravel(), minlength=len(BINS) - 1)
             if arr is not None: arr[c] += T.sum(0)
             k = T > 0

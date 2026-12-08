@@ -1,12 +1,13 @@
 """The typical week of people on foot and on wheels (docs/ACTIVE_TRAVEL_PLAN.md, workstream M; docs/active-travel/handoff-model.md).
 
-    python tools/movement/model.py CITY [--city-dir DIR] [--box] [--stage loads|fit|week|write|all] [--procs N] [--parameters]
+    python tools/movement/model.py CITY [--city-dir DIR] [--box] [--stage loads|fit|week|write|all] [--procs N] [--parameters] [--seed S]
 
 Reads the baked city's p tiles (web/public/CITY/city by default), G's trip ends and S's stops (.geo/CITY/movement), C's
 counts and the surveys' totals (shared/movement/CITY), lays every component's trips on the network (cached), fits the scales
 to the counts and tests them, makes each link's week, and with --stage write (or all) replaces the `w` and `r` sections of
 every p tile, writes movement.json beside them and names it in meta.json. --box runs the centre only (the counters' box),
-for development: it never writes tiles.
+for development: it never writes tiles. --seed draws every route afresh (loads.draws): its loads, decays, fit and report are
+its own, named for it where the seed is not the first.
 """
 import argparse, json, os, re, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
@@ -43,7 +44,7 @@ def calibrations(inp, comps, root=N.ROOT):
     out = {}
     for c in comps:
         held = T.get(c.cls) if c.kind == 'stops' else None
-        key = [inp.stamp(), Ld.inputs_key(inp, c.mode), c.describe(), P.get('reach'), Ld.mass_key(inp, c)] + ([list(held), 'c5'] if held else ['c4'])     # a stops decay by its target
+        key = [inp.stamp(), Ld.inputs_key(inp, c.mode), c.describe(), P.get('reach'), Ld.mass_key(inp, c), Ld.draws(inp, c)] + ([list(held), 'c5'] if held else ['c4'])     # a stops decay by its target
         path = os.path.join(N.work_dir(inp.city, root), f'calibration-{c.key}-' + N.digest(*key) + '.json')
         if os.path.exists(path):
             with open(path) as f: out |= json.load(f)
@@ -76,19 +77,22 @@ def main():
     ap.add_argument('--stage', default='fit', choices=('loads', 'fit', 'week', 'write', 'all'))
     ap.add_argument('--procs', type=int, default=10); ap.add_argument('--mode', default='walk,ride')
     ap.add_argument('--parameters', action='store_true', help="write the stops' decays and the model's choices into shared/movement/parameters.json")
+    ap.add_argument('--seed', type=int, default=Ld.SEED, help='the seed every route is drawn from (loads.draws)')
     a = ap.parse_args()
-    run(a.city, a.city_dir, a.box, a.stage, a.procs, a.mode.split(','), a.parameters)
+    run(a.city, a.city_dir, a.box, a.stage, a.procs, a.mode.split(','), a.parameters, a.seed)
 
 
-def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk', 'ride'), parameters=False):
+def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk', 'ride'), parameters=False, seed=Ld.SEED):
     if stage in ('write', 'all') and not box_only and set(modes) != {'walk', 'ride'}:
         raise SystemExit('a write replaces w and r together, their classes numbered as one list: run both modes')
+    if parameters and seed != Ld.SEED:
+        raise SystemExit(f'parameters.json records the bake of the first seed ({Ld.SEED})')
     from modellib.trips import Ends
     from modellib import report as R
     t0 = time.time()
     E = Ends(city)
     inner, box = centre_box(city, E.grid) if box_only else (None, None)
-    inp = Ld.Inputs(city, box=box, inner=inner, city_path=city_dir, procs=procs)
+    inp = Ld.Inputs(city, box=box, inner=inner, city_path=city_dir, procs=procs, seed=seed)
     N.log(f'{city}: {len(inp.net.id):,} links, network {inp.net.version} (city {inp.net.bake})' + (f', box {box}' if box else ''))
     comps = [c for c in Cm.components(city) if c.mode in modes]
     calib = calibrations(inp, comps)
@@ -109,13 +113,14 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
         from modellib import params as Pm
         N.log(f'{city}: wrote into parameters.json the decays {Pm.record(city, calib, strolls={c.key: infos[c.key].get("legs") or {} for c in comps if c.stroll}, centre={'shopVisits': inp.shop_visits(), 'eatPlaces': inp.eat_places()[1], 'knots': getattr(inp, 'centre_knots', None)} if any(c.balanced for c in comps) else None)}')
     if stage == 'loads': return
-    tag = ('box-' if box_only else '') + inp.net.version
+    tag = ('box-' if box_only else '') + inp.net.version + seed_tag(seed)
     wd = N.work_dir(city)
     marked = bool(inp.net.pushed.any())          # where riders walk their bicycles: the bake's marks, else the model's rule
     gaps = {'by': 'bake' if marked else 'model', 'links': int(A.gaps(inp.net).sum())}
     N.log(f'{city}: riders walk their bicycles on {gaps["links"]:,} links, ' + ('those the bake marks' if marked else 'found by the model\'s rule (the bake marks none)'))
     rep = {'city': city, 'version': inp.net.version, 'bake': inp.net.bake, 'box': box, 'pushGaps': gaps, 'components': [c.describe() | {'load': {k: infos[c.key].get(k) for k in ('origins', 'trips', 'lost', 'meanKm', 'medianM', 'pairs', 'legs', 'balance', 'indoor', 'indoorCell', 'rate')}} for c in comps],
-           'calibration': calib, 'centreKnots': getattr(inp, 'centre_knots', None), 'modes': {}}
+           'calibration': calib, 'centreKnots': getattr(inp, 'centre_knots', None), 'modes': {},
+           'draws': {'seed': inp.seed, 'scheme': A.SCHEME, 'k': {g: k for g, k in sorted(inp.k.items())}, 'others': 1}}
     if 'walk' in modes: rep['pathsWalked'] = inp.paths_rec
     if any(c.indoor for c in comps):
         from modellib import malls as Ml
@@ -129,7 +134,7 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
         form, LG = 'sum', [None] * len(BAND_KEYS)          # the week is laid from scales (the chosen form's)
         um = unmatched_counts(sites, mode, city, E.grid)
         rows, unseen, pu, every = test_table(T, lo, form, fitset, why, thin, S, LG, um)
-        carried = carried_over(city, mode, T, comps)
+        carried = carried_over(city, mode, T, comps, seed)
         fits[mode] = (T, S, LG, form, fitset, why, thin, unseen, pu, lo, um)
         if T.apart.any():
             ya, pa = T.weekday(*T.lo_apart); unseen = np.where(T.apart, ya, unseen); pu = np.where(T.apart, pa, pu)
@@ -245,6 +250,11 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
         Wr.require(proof)
     N.log(f'{city}: done in {time.time() - t0:.0f} s')
     return rep
+
+
+def seed_tag(seed):
+    """What names a run's files after the network: nothing for the first seed, '-seedS' for another."""
+    return '' if seed == Ld.SEED else f'-seed{seed}'
 
 
 def _save(wd, tag, rep):
@@ -464,17 +474,19 @@ def fit_json(m, city=None):
             **({'how': h} if (h := centre_words(m, city) if city else None) else {}), 'terms': TERMS}
 
 
-def melbourne_fit(mode):
-    d = N.work_dir('melbourne')
-    fs = sorted((f for f in os.listdir(d) if f.startswith('fit-') and not f.startswith('fit-box')), key=lambda f: os.path.getmtime(os.path.join(d, f)))
+def melbourne_fit(mode, seed=Ld.SEED):
+    """Melbourne's latest fit of the same seed (seed_tag)."""
+    d = N.work_dir('melbourne'); t = seed_tag(seed)
+    fs = sorted((f for f in os.listdir(d) if f.startswith('fit-') and not f.startswith('fit-box') and (f.endswith(t + '.json') if t else '-seed' not in f)),
+                key=lambda f: os.path.getmtime(os.path.join(d, f)))
     if not fs: return None, None
     with open(os.path.join(d, fs[-1])) as f: return json.load(f).get(mode), fs[-1]
 
 
-def carried_over(city, mode, T, comps):
+def carried_over(city, mode, T, comps, seed=Ld.SEED):
     """Sydney's sites scored with Melbourne's fit before any of them is let into Sydney's (the plan's step 2)."""
     if city != 'sydney': return None
-    mf, name = melbourne_fit(mode)
+    mf, name = melbourne_fit(mode, seed)
     if not mf: return {'why': "no fit of Melbourne's yet"}
     fs = [name]
     S = np.array([[(mf['scales'].get(c.key) or {}).get(b, 0.0) for c in T.fitted] for b in BAND_KEYS])     # a component Melbourne's fit lacks is absent from it
@@ -566,17 +578,19 @@ def day_at_one(inp, comps, loads, infos):
 def paths_walked(inp, day_of):
     """The paths walked for their own sake (the orchestrator's decision on the review of aee8348, 8 December 2026): the
     rules' paths (leisure.paths) less each on which half or more of the walking laid, every component at scale one
-    (`day_of`, as day_at_one), is on its way to or from a stop or a place visitors go (leisure.walked). The one set names
-    the paths' source and decides which counts are apart. Returns (mask, record)."""
+    (`day_of`, as day_at_one), is on its way to or from a stop or a place visitors go, where that is a hundred people a
+    weekday or more (leisure.walked, ON_THE_WAY_FLOOR). The one set names the paths' source and decides which counts are
+    apart. Returns (mask, record)."""
     L = inp.leisure(); P = np.asarray(L[0], bool); idx = np.nonzero(P)[0]; keep = np.ones(len(idx), bool)
     for a in range(0, len(idx), CHUNK):
         keep[a:a + CHUNK] = Le.walked(np.ones(min(CHUNK, len(idx) - a), bool), day_of(idx[a:a + CHUNK]))
     out = P.copy(); out[idx] = keep; off = idx[~keep]
     km = lambda i: round(float(np.asarray(inp.net.length)[i].sum()) / 1000, 1)
     rec = {'byTheRules': {'links': int(len(idx)), 'km': km(idx)}, 'walked': {'links': int(keep.sum()), 'km': km(idx[keep])},
-           'onTheWay': {'links': int(len(off)), 'km': km(off), 'at': Le.ON_THE_WAY_AT, 'components': list(Le.ON_THE_WAY)},
+           'onTheWay': {'links': int(len(off)), 'km': km(off), 'at': Le.ON_THE_WAY_AT, 'floor': Le.ON_THE_WAY_FLOOR, 'components': list(Le.ON_THE_WAY)},
            'what': 'the rules\' paths (leisure.paths); those of them walked for their own sake; those on which half or more of the walking laid, '
-                   'every component at scale one, is on its way to or from a stop or a place visitors go (leisure.walked)'}
+                   'every component at scale one, is on its way to or from a stop or a place visitors go, where that is a hundred people a weekday or more '
+                   '(leisure.walked)'}
     if len(L) > 1:
         rec['onTheWay']['byRule'] = {k: {'links': int(np.asarray(m, bool)[off].sum()), 'km': km(off[np.asarray(m, bool)[off]])} for k, m in L[1].items()}
     return out, rec

@@ -82,11 +82,15 @@ class Assignment(unittest.TestCase):
         self.assertGreater(pm0, pm1)
 
     def test_routes_spread_over_near_shortest_paths(self):
-        """On a grid many routes are equally short: the noise spreads trips over them rather than one."""
+        """On a grid many routes are equally short: the noise spreads an origin's trips over them, as the mean of its draws,
+        rather than one. Thirty-two origins at one place draw alike (a draw is keyed to the origin's place), so the spread
+        is an origin's own draws."""
         O_xy = np.array([[0.0, 0.0]]); O = np.array([[1000.0]]); D_xy = np.array([[500.0, 500.0]]); D = np.ones((1, 1))
-        O_xy = np.repeat(O_xy, 32, 0); O = np.repeat(O, 32, 0)
-        L, st = A.run(self.G, O_xy, self.G.attach(O_xy, k=1), O, D_xy, self.G.attach(D_xy, k=1), D, [dict(o=0, d=0, beta=1.0, reach=3000)], procs=1, batch=4)
+        run = lambda xy, o, k: A.run(self.G, xy, self.G.attach(xy, k=1), o, D_xy, self.G.attach(D_xy, k=1), D, [dict(o=0, d=0, beta=1.0, reach=3000)],
+                                     procs=1, batch=4, draws=k)[0]
+        L = run(O_xy, O, 32)
         self.assertGreater(int((L.sum(1)[:, 0] > 0).sum()), 20)
+        self.assertLessEqual(int((run(np.repeat(O_xy, 32, 0), np.repeat(O, 32, 0), 1).sum(1)[:, 0] > 0).sum()), 20)
 
     def test_decay_shortens_trips(self):
         O_xy = np.array([[500.0, 500.0]]); O = np.array([[1.0]])
@@ -1052,6 +1056,11 @@ class Reproducible(unittest.TestCase):
         for _ in range(4):
             L4, _ = A.run(G, O_xy, oa, O, D_xy, da, D, cols, block=100.0, procs=6)
             self.assertEqual(int((L4 != L1).sum()), 0)
+        # the mean of each origin's draws, one to three of them, the same bytes whatever the number of processes (the review of b24c1c4)
+        k = rng.integers(1, 4, 600)
+        K1, _ = A.run(G, O_xy, oa, O, D_xy, da, D, cols, block=100.0, procs=1, draws=k, seed=7, group='walk.test')
+        K6, _ = A.run(G, O_xy, oa, O, D_xy, da, D, cols, block=100.0, procs=6, draws=k, seed=7, group='walk.test')
+        self.assertEqual(int((K6 != K1).sum()), 0); self.assertGreater(int((K1 != L1).sum()), 0)
 
     def test_a_large_block_lays_every_trip_along_its_route(self):
         """The review of c82caf4 (finding 8): scipy gives the predecessors as int32, and a block's edge key, parent times the
@@ -1769,11 +1778,26 @@ class TheReviewOfAee8348(unittest.TestCase):
         got = Le.shore_sands([beach, islet, pit, near], lake, coast)
         self.assertEqual([g.bounds for g in got], [beach.bounds, islet.bounds, near.bounds])
         self.assertEqual(Le.shore_sands([shapely.box(700, 30, 720, 50)], lake, coast), [])        # thirty metres off: no shore
+        self.assertEqual(Le.shore_sands([shapely.box(700, 10, 720, 30)], lake, coast), [])        # ten metres off: none (the review of b24c1c4)
         net = grid_net(n=5, step=100.0); m = net.mid
         at = lambda x, y: int(np.nonzero((m[:, 0] == x) & (m[:, 1] == y))[0][0])
         net.d[at(250, 300), 0] = N.K['path']                 # 50 m from a pit far from any water
         S = Le.choose(net, [], Le.shore_sands([shapely.box(200, 340, 300, 350)], [], coast), [])[1]
         self.assertFalse(S[at(250, 300)])
+
+    def test_a_way_of_no_length_brings_nothing_in(self):
+        """(The review of b24c1c4) A blocked trail is the foreshore's where at least half its way's length passes; a way of
+        no length has no half, and brings nothing in (a path at -33.84178, 151.21502 came in because 0 is at least half of 0)."""
+        import shapely
+        from modellib import leisure as Le
+        net = grid_net(n=5, step=100.0); m = net.mid
+        at = lambda x, y: int(np.nonzero((m[:, 0] == x) & (m[:, 1] == y))[0][0])
+        i = at(250, 400); net.d[i, 0] = N.K['path']
+        way = np.full(len(m), -1); way[i] = 3
+        coast = [shapely.linestrings([[0, 410], [220, 410]])]; house = [shapely.box(228, 402, 242, 408)]
+        self.assertFalse(Le.choose(net, [], coast, [], [], built=house, way_of=way)[1][i])
+        net.length[i] = 0.0
+        self.assertFalse(Le.choose(net, [], coast, [], [], built=house, way_of=way)[1][i])
 
     def test_the_shore_is_decided_by_the_way(self):
         """(2, on 5bce7be) A link that passes the shore's test by itself is the foreshore's whatever its way; a trail within
@@ -1841,6 +1865,11 @@ class TheReviewOfAee8348(unittest.TestCase):
         W1, rec = model.paths_walked(inp, lambda idx: {k: v[idx] for k, v in day.items()})
         self.assertEqual(W1.tolist(), [False, True, False])
         self.assertEqual((rec['onTheWay']['links'], rec['onTheWay']['km']), (1, 0.1))
+        # the rule as stated, with its hundred a weekday (the review of b24c1c4)
+        from modellib import leisure as Le
+        self.assertEqual(rec['onTheWay']['floor'], Le.ON_THE_WAY_FLOOR)
+        for text in (rec['what'], ' '.join(model.paths_walked.__doc__.split())):
+            self.assertIn('a hundred people a weekday or more', text)
 
     def test_the_walking_is_read_at_scale_one(self):
         """(3) The paths walked read each walking component's weekday as laid at scale one, whatever the fit's scales."""
@@ -2049,6 +2078,13 @@ class TheFollowUpsOn5bce7be(unittest.TestCase):
             self.assertEqual([bool(v) for v in shore[row]], want)
             self.assertFalse(shore[at(150, 200)])
             self.assertEqual((info['sands'], info['sandsKept']), (1, 0))
+        # a railway stands between as a building does (the review of b24c1c4): the trail at x 250 behind it stays off, its
+        # way gone; the same trail with the railway in a tunnel is the shore's
+        coast = [shapely.linestrings([[0, 410], [220, 410]])]
+        for tunnel, want in ((False, [True, True, False, False]), (True, [True, True, True, False])):
+            L2 = dict(L, road=[], rail=[(shapely.linestrings([[222, 398], [242, 418]]), 'rail', False, tunnel)])
+            shore = Le.rules(net, L2, coast, lambda edges: [])[1]
+            self.assertEqual([bool(v) for v in shore[row]], want, tunnel)
 
     def test_a_railway_in_a_tunnel_stands_nowhere(self):
         """(4) A railway, tramway or light rail stands between a trail and the water only where it is not in a tunnel."""
@@ -2069,6 +2105,305 @@ class TheFollowUpsOn5bce7be(unittest.TestCase):
         self.assertEqual(saved, [1])
         self.M.figures_or_stop('sydney', rep, movement, {'walk.centre': {'rate': {'cells': 2, 'present': 30.0}}}, inp, None, lambda: saved.append(2))
         self.assertEqual(saved, [1]); self.assertEqual(rep['howFigures'], {})
+
+
+def small_city(root, seed=1, k=None, procs=1):
+    """A small city for loads.load (Inputs without its files): a 1 km square grid of footpaths, ten by ten cells of 100 m
+    with jobs, shops and places to eat, one stop, one shopping centre under a roof, and the knots of the walks about a
+    centre set so that some cells hold the fitted scale in full."""
+    from types import SimpleNamespace as NS
+    from modellib import loads as Ld
+    for c in ('sydney', 'melbourne'):
+        os.makedirs(os.path.join(root, 'shared', 'movement', c), exist_ok=True)
+        with open(os.path.join(root, 'shared', 'movement', c, 'totals.json'), 'w') as f: f.write('{"areas": []}')
+    shutil.copy(os.path.join(ROOT, 'shared', 'movement', 'parameters.json'), os.path.join(root, 'shared', 'movement', 'parameters.json'))
+    h = w = 10; rng = np.random.default_rng(2)
+    arr = {'jobs': rng.integers(0, 300, (h, w)).astype(float), 'shops': rng.integers(0, 4, (h, w)).astype(float),
+           'food': rng.integers(0, 3, (h, w)).astype(float), 'residents': np.full((h, w), 50.0)}
+    ends = NS(a=lambda n: arr.get(n, np.zeros((h, w))), has=lambda n: n in arr, n0=0.0, x0=0.0, cell=100.0, h=h, w=w, stamp=lambda: ['small'])
+    inp = Ld.Inputs.__new__(Ld.Inputs)
+    xs = (np.arange(w) + 0.5) * 100.0; X, Y = np.meshgrid(xs, xs)
+    unit = np.full((h, w), -1); unit[2:4, 2:4] = 0
+    inp.__dict__.update(city='sydney', root=root, box=None, inner_xy=None, procs=procs, net=grid_net(n=21, step=50.0), graphs={}, ends=ends,
+                        stops=NS(xy=np.array([[450.0, 450.0]]), day=lambda what: np.array([400.0])), X=X, Y=Y, inner=np.ones((h, w), bool),
+                        outer=np.ones((h, w), bool), codes=np.array(['1']), cidx=np.zeros((h, w), int), cnames=np.array(['Small']),
+                        _shop_visits=(5.0, 'five'), _eat=(arr['food'], 'one each'), _malls=(unit, ['Small Centre']), seed=seed)
+    if k is not None: inp.k = k
+    P = inp.present_within(); inp.centre_knots = {'least': float(np.percentile(P, 10)), 'quartile': float(np.percentile(P, 60)), 'sites': 1}
+    return inp
+
+
+class KeyedDraws(unittest.TestCase):
+    """The orchestrator's decision on the review of b24c1c4 (9 December 2026): a link's figure is the mean of several draws,
+    and each draw is keyed to the seed, the draw's number, a draw group, the origin's place and the edge's tile, id and
+    direction, never to a block's stream, its rank among the blocks or its count of origins. A block's stream re-drew every
+    route of a block for any change in its box: two in three walking links within 1 km of a change moved by more than 10%,
+    as many as a new seed moves."""
+
+    def lay(self, net, mode, O_xy, O, D_xy, D, reach=600.0, **kw):
+        G = A.Graph(net, mode, 'metric') if mode == 'walk' else A.Graph(net, mode)
+        kw.setdefault('procs', 1)
+        return A.run(G, O_xy, G.attach(O_xy, k=1), np.asarray(O, float), D_xy, G.attach(D_xy, k=1), D, [dict(o=0, d=0, beta=1.0, reach=reach)], **kw)
+
+    def places(self):
+        xs = np.arange(25.0, 2000.0, 100.0); gx, gy = np.meshgrid(xs, xs); D_xy = np.column_stack([gx.ravel(), gy.ravel()])
+        return D_xy, np.ones((len(D_xy), 1))
+
+    def test_a_change_away_from_an_origins_routes_leaves_its_loads_the_same(self):
+        """A link taken away near one origin leaves another origin's loads, in the same block, the same to the bit, walking
+        and riding; near the first, the loads move."""
+        D_xy, D = self.places()
+        O_xy = np.array([[100.0, 100.0], [1900.0, 1900.0]]); O = [[100.0], [100.0]]
+        for mode in ('walk', 'ride'):
+            net = grid_net(n=41, step=50.0); net.d[:, 1] |= N.RIDE; m = net.mid
+            L0, _ = self.lay(net, mode, O_xy, O, D_xy, D, block=5000.0)
+            near = int(np.nonzero((m[:, 0] == 125.0) & (m[:, 1] == 100.0))[0][0])
+            net.d[near, 1] &= ~np.uint8(N.WALK | N.RIDE)
+            L1, _ = self.lay(net, mode, O_xy, O, D_xy, D, block=5000.0)
+            far = (m[:, 0] > 1000) & (m[:, 1] > 1000)
+            self.assertGreater(float(L0[far].sum()), 0.0)
+            self.assertTrue(np.array_equal(L0[far], L1[far]), mode)
+            self.assertFalse(np.array_equal(L0[~far], L1[~far]), mode)
+
+    def test_an_origin_draws_the_same_whatever_else_is_in_its_block(self):
+        """An origin's loads, the same to the bit alone or with others in its block, whatever the size of the blocks."""
+        D_xy, D = self.places(); net = grid_net(n=41, step=50.0); m = net.mid; far = (m[:, 0] > 1000) & (m[:, 1] > 1000)
+        B = np.array([[1900.0, 1900.0]])
+        alone, _ = self.lay(net, 'walk', B, [[100.0]], D_xy, D, block=5000.0)
+        for block in (5000.0, 1500.0, 100.0):
+            both, _ = self.lay(net, 'walk', np.vstack([[[100.0, 100.0], [300.0, 200.0]], B]), [[50.0], [70.0], [100.0]], D_xy, D, block=block)
+            self.assertTrue(np.array_equal(alone[far], both[far]), block)
+
+    def test_two_seeds_differ_and_one_seed_repeats(self):
+        D_xy, D = self.places(); net = grid_net(n=41, step=50.0); O_xy = np.array([[1000.0, 1000.0]])
+        a, _ = self.lay(net, 'walk', O_xy, [[100.0]], D_xy, D, seed=1)
+        b, _ = self.lay(net, 'walk', O_xy, [[100.0]], D_xy, D, seed=2)
+        c, _ = self.lay(net, 'walk', O_xy, [[100.0]], D_xy, D, seed=1)
+        self.assertFalse(np.array_equal(a, b)); self.assertTrue(np.array_equal(a, c))
+        g, _ = self.lay(net, 'walk', O_xy, [[100.0]], D_xy, D, seed=1, group='walk.other')
+        self.assertFalse(np.array_equal(a, g))
+
+    def test_a_figure_is_the_mean_of_its_draws(self):
+        """k draws lay the mean of the k draws laid one at a time (draws 0 to k - 1), the trips and the person-kilometres
+        kept; the draws may differ by origin."""
+        net = grid_net(n=21, step=50.0)
+        O_xy = np.array([[0.0, 0.0], [500.0, 200.0]]); O = np.array([[1000.0], [300.0]])
+        D_xy = np.array([[500.0, 500.0], [900.0, 100.0], [300.0, 800.0]]); D = np.ones((3, 1))
+        lay = lambda o, **kw: self.lay(net, 'walk', O_xy, o, D_xy, D, reach=3000.0, **kw)
+        L4, s4 = lay(O, draws=4)
+        one = [lay(O, draws=1, draw0=j) for j in range(4)]
+        np.testing.assert_allclose(L4, np.mean([L for L, _ in one], 0), rtol=1e-5, atol=1e-3)
+        self.assertAlmostEqual(float(s4['trips'][0]), 1300.0, delta=0.01)
+        pk = lambda L: float((L.sum(1)[:, 0] * net.length).sum())
+        self.assertAlmostEqual(pk(L4), float(np.mean([pk(L) for L, _ in one])), delta=1e-5 * pk(L4))
+        self.assertAlmostEqual(float(s4['dsum'][0]), float(np.mean([s['dsum'][0] for _, s in one])), delta=1e-6 * float(s4['dsum'][0]))
+        self.assertGreater(int((L4.sum(1)[:, 0] > 0).sum()), int((one[0][0].sum(1)[:, 0] > 0).sum()))
+        Lm, _ = lay(O, draws=np.array([4, 1]))
+        first = np.mean([lay(O * [[1.0], [0.0]], draws=1, draw0=j)[0] for j in range(4)], 0); second = lay(O * [[0.0], [1.0]], draws=1)[0]
+        np.testing.assert_allclose(Lm, first + second, rtol=1e-5, atol=1e-3)
+
+    def test_the_centres_two_parts_share_their_draws_and_nothing_else_does(self):
+        """The walks about a centre's two parts are one group, so that they sum to the whole whatever the knots; every other
+        component has a group of its own, or errands, school and work from one home would take the same detours."""
+        from modellib import loads as Ld, components as Cm
+        for city in ('melbourne', 'sydney'):
+            g = {c.key: Ld.draw_group(c) for c in Cm.components(city)}
+            self.assertEqual(g['walk.centre'], g['walk.centre.one'])
+            rest = [v for k, v in g.items() if k not in ('walk.centre', 'walk.centre.one')]
+            self.assertEqual(len(set(rest)), len(rest)); self.assertNotIn(g['walk.centre'], rest)
+        D_xy, D = self.places(); net = grid_net(n=41, step=50.0)
+        O_xy = np.array([[500.0, 500.0], [1500.0, 700.0], [900.0, 1600.0]]); O = np.array([[300.0], [200.0], [100.0]]); w = np.array([[0.3], [0.8], [0.5]])
+        lay = lambda o, grp: self.lay(net, 'walk', O_xy, o, D_xy, D, group=grp, draws=3)[0]
+        whole = lay(O, 'walk.centre')
+        np.testing.assert_allclose(lay(O * w, 'walk.centre') + lay(O * (1 - w), 'walk.centre'), whole, rtol=1e-5, atol=1e-3)
+        self.assertGreater(float(np.abs(lay(O * w, 'walk.centre') + lay(O * (1 - w), 'walk.other') - whole).max()), 1.0)
+
+    def test_the_c_and_numpy_draws_agree(self):
+        """Each factor in [1, 1 + NOISE), its mean half the detour over one; the compiled helper and numpy draw alike."""
+        rng = np.random.default_rng(3); base = rng.uniform(1, 100, 20000)
+        ek = rng.integers(0, 2 ** 62, 20000, dtype=np.int64).astype(np.uint64)
+        K = A.draw_key(1, A.group_key('walk.errands'), 0, np.array([123]), np.array([-456]))[0]
+        a = A.perturb(base, ek, K, np.empty_like(base))
+        lib, A._LIB = A._LIB, False
+        try: b = A.perturb(base, ek, K, np.empty_like(base))
+        finally: A._LIB = lib
+        self.assertTrue(np.array_equal(a, b))
+        f = a / base; self.assertGreaterEqual(float(f.min()), 1.0); self.assertLess(float(f.max()), 1.0 + A.NOISE)
+        self.assertAlmostEqual(float(f.mean()), 1.0 + A.NOISE / 2, delta=0.002)
+        K2 = A.draw_key(1, A.group_key('walk.errands'), 1, np.array([123]), np.array([-456]))[0]
+        self.assertLess(abs(float(np.corrcoef(f, A.perturb(base, ek, K2, np.empty_like(base)) / base)[0, 1])), 0.05)
+
+    def test_the_key_carries_each_of_its_parts(self):
+        """A draw's key turns on each of the seed, the group, the draw's number and the origin's east and north; an edge's
+        on each of its tile's two numbers, its link's id and its direction. Two origins a metre apart draw apart, and so
+        do a link's two directions."""
+        rng = np.random.default_rng(5); n = 2000
+        p = [rng.integers(-10 ** 6, 10 ** 6, n) for _ in range(5)]
+        for f, parts in ((A.draw_key, p), (A.edge_keys, p[:4])):
+            k0 = f(*parts)
+            for i in range(len(parts)):
+                q = list(parts); q[i] = q[i] + 1
+                self.assertTrue(bool(np.all(f(*q) != k0)), (f.__name__, i))
+        self.assertEqual(len(set(A.draw_key(1, 7, 0, p[3], p[4]).tolist())), n)
+
+
+class KeyedDrawsInTheLoads(unittest.TestCase):
+    """The draws through loads.load on a small city: the walks about a centre as the mean of k draws, each balanced on its
+    own draw; the two parts summing to the whole; the rate's walks those laid; every seed and scheme a cache of its own;
+    the same bytes whatever the number of processes."""
+
+    def setUp(self):
+        from modellib import loads as Ld, components as Cm
+        self.Ld = Ld; self.root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, self.root)
+        self.comps = {c.key: c for c in Cm.components('sydney')}
+
+    def test_the_walks_about_a_centre_are_the_mean_of_balanced_draws(self):
+        import copy
+        inp = small_city(self.root, k={'walk.centre': 2})
+        fit, one = self.comps['walk.centre'], self.comps['walk.centre.one']
+        Lf, If = self.Ld.load(inp, fit); Lo, Io = self.Ld.load(inp, one)
+        whole = copy.copy(fit); whole.part = None
+        Lw, Iw = self.Ld.load(inp, whole)
+        np.testing.assert_allclose(np.asarray(Lf) + np.asarray(Lo), np.asarray(Lw), rtol=1e-4, atol=1e-2)
+        self.assertEqual(If['draws'], {'seed': 1, 'scheme': self.Ld.A.SCHEME, 'k': 2})
+        self.assertEqual(len(If['balance']['byDraw']), 2); self.assertEqual(Io['balance']['byDraw'], If['balance']['byDraw'])     # one balance a draw, both parts
+        # the rate's walks are those laid, not those sent: some are made inside the centre
+        r = If['rate']; self.assertGreater(r['cells'], 0); self.assertLess(r['laid'], r['sent'] - 1.0)
+        # one draw differs from the mean of two
+        inp1 = small_city(self.root, k={'walk.centre': 1}); inp1.centre_knots = inp.centre_knots
+        L1, I1 = self.Ld.load(inp1, fit)
+        self.assertEqual(I1['draws']['k'], 1); self.assertFalse(np.array_equal(np.asarray(L1), np.asarray(Lf)))
+
+    def test_a_second_seed_or_scheme_never_reads_the_firsts_cache(self):
+        import importlib
+        model = importlib.import_module('model')
+        inp = small_city(self.root, k={'walk.centre': 2}); fit = self.comps['walk.centre']
+        L1, _ = self.Ld.load(inp, fit)
+        inp2 = small_city(self.root, seed=2, k={'walk.centre': 2}); inp2.centre_knots = inp.centre_knots
+        L2, I2 = self.Ld.load(inp2, fit)
+        self.assertEqual(I2['draws']['seed'], 2); self.assertFalse(np.array_equal(np.asarray(L1), np.asarray(L2)))
+        inp3 = small_city(self.root, k={'walk.centre': 3}); inp3.centre_knots = inp.centre_knots
+        self.assertEqual(self.Ld.load(inp3, fit)[1]['draws']['k'], 3)
+        was = self.Ld.A.SCHEME; self.Ld.A.SCHEME = was + ' (another)'
+        try: self.assertEqual(self.Ld.load(inp, fit)[1]['draws']['scheme'], was + ' (another)')
+        finally: self.Ld.A.SCHEME = was
+        self.assertTrue(np.array_equal(np.asarray(self.Ld.load(inp, fit)[0]), np.asarray(L1)))      # the first seed's, read again
+        d = N.work_dir('sydney', self.root)
+        self.assertEqual(len([f for f in os.listdir(os.path.join(d, 'loads')) if f.startswith('walk.centre-') and f.endswith('.npy')]), 4)
+        # the decays' cache too
+        for i in (inp, inp2, inp3): model.calibrations(i, [fit], self.root)
+        self.assertEqual(len([f for f in os.listdir(d) if f.startswith('calibration-walk.centre-')]), 3)
+
+    def test_a_decay_is_found_on_its_own_seeds_draws(self):
+        """The walks at lunch, their decay searched for the survey's length: every laying of the search on the seed's draws,
+        in the component's group."""
+        import importlib
+        from modellib import components as Cm
+        model = importlib.import_module('model'); lunch = self.comps['walk.lunch']
+        tl = Cm.trip_length; Cm.trip_length = lambda city, comp, root=None: (600.0, 'test')
+        try:
+            for seed in (1, 2):
+                inp = small_city(self.root, seed=seed); inp.origin_mass = lambda comp: np.full((10, 10), 20.0)
+                one, calls = self.spy_runs(lambda: model.calibrate(inp, lunch, Cm.parameters(self.root), self.root))
+                self.assertIn(lunch.key, one); self.assertTrue(calls)
+                self.assertEqual({(kw['seed'], kw['group']) for _, kw in calls}, {(seed, 'walk.lunch')})
+        finally: Cm.trip_length = tl
+
+    def test_a_balanced_component_is_the_mean_of_draws_each_balanced_on_its_own(self):
+        """Each draw balanced on its own decays and laid as balanced on the same draw; the mean of those layings is the load.
+        A hospital beside one cafe: the cafe holds to its share in every draw, so in their mean."""
+        from types import SimpleNamespace as NS
+        G = A.Graph(grid_net(), 'walk', 'metric')
+        O_xy = np.array([[0.0, 0.0], [800.0, 800.0], [400.0, 300.0]]); O = np.array([[1000.0], [100.0], [300.0]])
+        xs, ys = np.meshgrid([750.0, 800.0, 850.0], [750.0, 800.0, 850.0])
+        D_xy = np.vstack([[[50.0, 0.0]], np.column_stack([xs.ravel(), ys.ravel()]), [[420.0, 330.0], [380.0, 250.0]]]); D = np.ones((12, 1))
+        oa, da = G.attach(O_xy, k=1), G.attach(D_xy, k=1); cols = [dict(o=0, d=0, beta=2.0, reach=600)]
+        kw = dict(block=1500, batch=16, procs=1, pairs=None, arrivals=True, indoor=None, per_origin=False, seed=3, group='walk.centre')
+        L, st, sent, whole, rec = self.Ld.lay_balanced(NS(), G, O_xy, oa, O, D_xy, da, D, cols, 3, None, 'test', kw)
+        each = []
+        for j in range(3):
+            Oj, Dj, how = self.Ld.balance(G, O_xy, oa, O, D_xy, da, D, cols, 1500, 1, seed=3, group='walk.centre', draw=j)
+            each.append((A.run(G, O_xy, oa, Oj, D_xy, da, Dj, cols, block=1500, batch=16, procs=1, arrivals=True, seed=3, group='walk.centre', draw0=j), Oj, Dj))
+        np.testing.assert_allclose(L, np.mean([r[0][0] for r in each], 0), rtol=1e-5, atol=1e-3)
+        np.testing.assert_allclose(st['arrive'], np.mean([r[0][1]['arrive'] for r in each], 0), rtol=1e-6)
+        np.testing.assert_allclose(sent[:, 0], np.mean([r[1][:, 0] for r in each], 0))
+        self.assertGreater(float(np.abs(each[0][2] / each[1][2] - 1).max()), 1e-6)      # the draws' balances differ
+        share = float(O.sum()) / 12                                                      # each destination's share of all the walks
+        self.assertLessEqual(float(st['arrive'][0][0]), share * 1.02)                  # the cafe at its share, in the mean
+        self.assertTrue(all(float(r[0][1]['arrive'][0][0]) <= share * 1.02 for r in each))
+        self.assertEqual((rec['draws'], len(rec['byDraw'])), (3, 3))
+        # each draw's decays and its laying on the same costs: draw j balanced on draw j, then laid on draw j
+        calls = []; real = A.run
+
+        def spy(*a, **kw):
+            calls.append((bool(kw.get('matrix')), kw.get('draw0'), kw.get('draws'), kw.get('seed'), kw.get('group'))); return real(*a, **kw)
+        A.run = spy
+        try: self.Ld.lay_balanced(NS(), G, O_xy, oa, O, D_xy, da, D, cols, 3, None, 'test', kw)
+        finally: A.run = real
+        self.assertEqual(calls, [(m, j, 1, 3, 'walk.centre') for j in range(3) for m in (True, False)])
+
+    def spy_runs(self, f):
+        """f()'s calls of assign.run: the arguments of each, kept."""
+        calls = []; real = self.Ld.A.run
+
+        def spy(*a, **kw):
+            calls.append((a, kw)); return real(*a, **kw)
+        self.Ld.A.run = spy
+        try: out = f()
+        finally: self.Ld.A.run = real
+        return out, calls
+
+    def test_a_component_is_laid_as_the_mean_of_its_k_draws(self):
+        """The walks to shops and places to eat, k = 3: the load is the mean of draws 0, 1 and 2 laid one at a time, on the
+        same inputs; one draw differs."""
+        amen = self.comps['walk.amenity']
+        (L3, I3), calls = self.spy_runs(lambda: self.Ld.load(small_city(self.root, k={'walk.amenity': 3}), amen))
+        main = [(a, kw) for a, kw in calls if kw.get('label') == amen.key]
+        self.assertEqual(len(main), 1); a, kw = main[0]
+        self.assertEqual((kw['draws'], kw['seed'], kw['group'], I3['draws']['k']), (3, 1, 'walk.amenity', 3))
+        one = [np.asarray(self.Ld.A.run(*a, **dict(kw, draws=1, draw0=j))[0], np.float64) for j in range(3)]
+        np.testing.assert_allclose(np.asarray(L3, np.float64), np.mean(one, 0), rtol=1e-5, atol=1e-3)
+        L1, _ = self.Ld.load(small_city(self.root, k={'walk.amenity': 1}), amen)
+        self.assertFalse(np.array_equal(np.asarray(L1), np.asarray(L3)))
+
+    def test_the_walk_on_from_the_paths_is_drawn_k_times_in_a_group_of_its_own(self):
+        """A walk for its own sake: the walk on from the paths is keyed to a group of its own (not the walk to them, nor any
+        component's), every search of its decay on that group and the seed, and its laying the mean of the k draws."""
+        from modellib import leisure as Le, components as Cm
+        inp = small_city(self.root, seed=4, k={'walk.recreation': 2}); rec = self.comps['walk.recreation']
+        P = inp.net.mid[:, 1] == 500.0; xy, m, nodes = Le.points(inp.net, P); inp._leisure = (P, {}, xy, m, nodes)
+        arrive = np.zeros(len(xy)); arrive[:5] = 10.0
+        tl = Cm.trip_length; Cm.trip_length = lambda city, comp, root=None: (900.0, 'test')
+        try: (L, s, how), calls = self.spy_runs(lambda: self.Ld.stroll(inp, rec, arrive, {'trips': np.array([50.0]), 'dsum': np.array([15000.0])}))
+        finally: Cm.trip_length = tl
+        self.assertIsNotNone(L); self.assertGreater(len(calls), 1)
+        groups = {self.Ld.draw_group(c) for city in ('sydney', 'melbourne') for c in Cm.components(city)}
+        self.assertEqual(len({kw['group'] for _, kw in calls}), 1); self.assertNotIn(calls[0][1]['group'], groups)
+        self.assertEqual({kw['seed'] for _, kw in calls}, {4})
+        self.assertEqual([kw.get('draws', 1) for _, kw in calls if kw.get('label')], [2])
+
+    def test_the_same_seed_gives_the_same_bytes_whatever_the_processes(self):
+        fit = self.comps['walk.centre']; out = []
+        for procs in (1, 3):
+            inp = small_city(self.root, k={'walk.centre': 2}, procs=procs)
+            out.append(np.array(self.Ld.load(inp, fit, force=True)[0]))
+        self.assertTrue(np.array_equal(out[0], out[1]))
+
+
+class TheBakesPieces(unittest.TestCase):
+    """The review of b24c1c4: run and make_week could stop calling the pieces they are made of and every test passed."""
+
+    def calls(self, f):
+        import ast, inspect, textwrap
+        tree = ast.parse(textwrap.dedent(inspect.getsource(f)))
+        return {n.func.id if isinstance(n.func, ast.Name) else n.func.attr for n in ast.walk(tree)
+                if isinstance(n, ast.Call) and isinstance(n.func, (ast.Name, ast.Attribute))}
+
+    def test_run_and_make_week_go_through_their_pieces(self):
+        import importlib
+        model = importlib.import_module('model')
+        self.assertLessEqual({'walked_and_knots', 'sites_on_paths', 'figures_or_stop'}, self.calls(model.run))
+        self.assertLessEqual({'week_sources', 'paths_record'}, self.calls(model.make_week))
 
 
 if __name__ == '__main__':

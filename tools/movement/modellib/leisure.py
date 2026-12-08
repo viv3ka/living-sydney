@@ -87,7 +87,7 @@ OWN = ('path', 'shared', 'cycleway', 'track', 'steps', 'mall')      # ways of th
 BESIDE = ('footpath',)                                              # a street's footpath
 PROMENADE = re.compile(r'\b(promenade|esplanade|foreshore|boardwalk|beach|coastal walk|bay run)\b', re.I)
 NAMED_KINDS = ('pedestrian', 'footway', 'cycleway', 'path', 'steps', 'track')     # the kinds of way a promenade's name may name
-RULE = 'leisure-7'
+RULE = 'leisure-8'        # 8: a way of no length brings nothing in (the review of b24c1c4)
 CELL = 100.0
 
 
@@ -286,7 +286,7 @@ def choose(net, areas, edges, ways, roads=None, built=None, way_of=None):
                 if len(g):
                     u, inv = np.unique(np.asarray(way_of)[g], return_inverse=True); ln = net.length[g].astype(np.float64)
                     tot = np.bincount(inv, ln, len(u)); ok = np.bincount(inv, ln * shore[g], len(u))
-                    shore[g] |= blocked[g] & (ok >= WAY_SHARE * tot)[inv]
+                    shore[g] |= blocked[g] & ((tot > 0) & (ok >= WAY_SHARE * tot))[inv]      # a way of no length has no half
     prom = np.zeros(len(kind), bool)
     if ways:
         tree = shapely.STRtree(ways); qi, wi = tree.query(pts[cand], predicate='dwithin', distance=NAME_M)
