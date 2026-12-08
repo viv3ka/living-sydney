@@ -1621,3 +1621,27 @@ the final list with bake13), each panel's words copied under its pictures, and t
 the foot. Its words are in `sheets-R/walking-src/scenes.json`, and the composer beside it leaves out a row until its
 pictures are drawn: each pair's footpath corrected to the counts, Manly Beach's promenade and the Bay Trail at Brighton
 come with bake13. The pictures on it now are bake11's, with the page at e4354a7; everything is drawn again from bake13.
+
+## Up to the plan branch, and the contract's SourceFit (8 December 2026)
+
+The orchestrating session merged the model into the plan branch (6d6267f, on N's car park rule a2dc55a and this
+branch's d01194a) and asked that the page's own `SourceFit` give way to the contract's when this branch next came up to
+the plan branch. Nothing is pushed, merged elsewhere or deployed.
+
+| Commit | What |
+|---|---|
+| a7cfc4f | the plan branch at 7e78429 merged into this branch, with no conflict (of the files this branch touches, only `shared/movement/shapes.ts` came in changed, and this branch never edited it; `package.json` unchanged) |
+| a704119 | `sourceFit` returns the contract's `SourceFit` (`shared/movement/shapes.ts`); the page's own interface is gone. The reader still checks the record's fields and gives a median of 0 or none as null, and fills `withinThree` and `how` where a file written before the contract lacks them |
+| (this commit) | this section |
+
+Tests after the merge, on a704119: Sydney 619 passed (123 skipped), Melbourne 777 passed (82 skipped), typecheck clean;
+the plan branch brings its own tests.
+
+The contract's fields are those the page read (`sites`, `withinTwo`, `median`), with `withinThree` and `how` required
+there where the page took them as optional. Nothing else differed.
+
+The page's list of what is known to be wrong now also says St Kilda's foreshore and the Bay Trail at Brighton are drawn
+nearly empty, and that Manly's Corso is drawn too quiet. The sheets' bake moves the paths again: a path is walked for
+its own sake only where less than half its walking is on its way to a stop or a place visitors go, so the Opera House
+forecourt, Manly wharf's forecourt and the station's ramp at Milsons Point will read as streets do, while Manly Cove's
+park path keeps "People come here to walk." The scenes stand; their panels are drawn again from that bake.
