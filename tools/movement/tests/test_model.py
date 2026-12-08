@@ -1224,7 +1224,7 @@ class HeldAndLaid(unittest.TestCase):
         self.assertEqual((i, e['kind'], e['fit']['sites'], e['fit']['withinTwo'], e['fit']['withinThree'], e['fit']['median']), (2, 'model', 6, 1, 2, 0.13))
         h = e['fit']['how']          # a visitor's sentence: only what is so, the page saying the record from the numbers
         self.assertIsNone(re.search(r'\d', h)); self.assertNotIn('fewer people', h); self.assertLess(len(h), 260)
-        self.assertEqual(h, 'The counts on paths through parks and along the shore are kept apart from the model\'s fit, as a test.')
+        self.assertEqual(h, 'The counts on these paths are kept apart from the model\'s fit, as a test.')     # it shows on the walked set alone
         for w in ('survey', 'recreation', 'lays', 'from the walks'): self.assertNotIn(w, h)     # nothing of what the walkers are laid from
         self.assertEqual(S.list[S.paths('melbourne', rec)]['fit']['how'], h)
         self.assertIsNone(re.search(r"\b(no|nobody|nothing|none|own|sound|rms|yardstick)\b", h, re.I))
@@ -1768,6 +1768,7 @@ class TheReviewOfAee8348(unittest.TestCase):
         self.assertLessEqual(Le.SAND_TOUCH_M, 2.0)
         got = Le.shore_sands([beach, islet, pit, near], lake, coast)
         self.assertEqual([g.bounds for g in got], [beach.bounds, islet.bounds, near.bounds])
+        self.assertEqual(Le.shore_sands([shapely.box(700, 30, 720, 50)], lake, coast), [])        # thirty metres off: no shore
         net = grid_net(n=5, step=100.0); m = net.mid
         at = lambda x, y: int(np.nonzero((m[:, 0] == x) & (m[:, 1] == y))[0][0])
         net.d[at(250, 300), 0] = N.K['path']                 # 50 m from a pit far from any water
@@ -1775,9 +1776,9 @@ class TheReviewOfAee8348(unittest.TestCase):
         self.assertFalse(S[at(250, 300)])
 
     def test_the_shore_is_decided_by_the_way(self):
-        """(2) A way of its own is on the foreshore where at least half its length passes the shore's test, and then all of
-        it is; under half, none of it (the clear line cut pieces out of the promenade at St Kilda's Sea Baths and the Bay
-        Trail at Brighton). A link matched to no way is decided by itself."""
+        """(2, on 5bce7be) A link that passes the shore's test by itself is the foreshore's whatever its way; a trail within
+        SHORE_PATH_M that fails only the clear line is the foreshore's where at least half its way's length passes; a link
+        beyond SHORE_PATH_M never is (Hobsons Bay lost 981 m by its way, Skeleton Creek gained 1,311 m 1 km inland)."""
         import shapely
         from modellib import leisure as Le
         net = grid_net(n=5, step=100.0); m = net.mid
@@ -1785,20 +1786,17 @@ class TheReviewOfAee8348(unittest.TestCase):
         row = [at(x, 400) for x in (50, 150, 250, 350)]
         for i in row: net.d[i, 0] = N.K['path']
         way = np.full(len(m), -1); way[row] = 7
-        coast = shapely.linestrings([[0, 410], [120, 410]])               # 10 m above x 50; 32 m from x 150; past 100 m from x 250, 350
-        by_link = Le.choose(net, [], [coast], [], [], built=[])[1]
-        self.assertEqual([bool(by_link[i]) for i in row], [True, True, False, False])
-        S = Le.choose(net, [], [coast], [], [], built=[], way_of=way)[1]
-        self.assertEqual([bool(S[i]) for i in row], [True] * 4)          # half its length passes: all of it
-        house = shapely.box(125, 402, 145, 409)                           # between x 150 and the water
-        S = Le.choose(net, [], [coast], [], [], built=[house], way_of=way)[1]
-        self.assertEqual([bool(S[i]) for i in row], [False] * 4)         # a quarter: none, the link 10 m from the water too
-        way[row[0]] = -1                                                   # matched to no way: by itself
-        S = Le.choose(net, [], [coast], [], [], built=[house], way_of=way)[1]
-        self.assertEqual([bool(S[i]) for i in row], [True, False, False, False])
-        way[row[3]] = -1                                                   # two matched to none: each by itself, not one way
-        S = Le.choose(net, [], [coast], [], [], built=[house], way_of=way)[1]
-        self.assertEqual([bool(S[i]) for i in row], [True, False, False, False])
+        S = lambda coast, built, w=way: [bool(v) for v in Le.choose(net, [], [shapely.linestrings(coast)], [], [], built=built, way_of=w)[1][row]]
+        short, long_ = [[0, 410], [120, 410]], [[0, 410], [220, 410]]  # x 50 at 10 m, x 150 32 m from the short; x 250 32 m from the long
+        self.assertEqual(S(short, []), [True, True, False, False])                     # by itself; the far two beyond 100 m
+        house = shapely.box(125, 402, 145, 409)                                        # between x 150 and the water
+        self.assertEqual(S(short, [house]), [True, False, False, False])               # x 50 passes by itself on a way a quarter passing
+        self.assertEqual(S(long_, []), [True, True, True, False])                      # x 350 beyond 100 m, its way three quarters passing
+        shed = shapely.box(228, 402, 242, 408)                                         # between x 250 and the water
+        self.assertEqual(S(long_, [shed]), [True, True, True, False])                  # half its way passes: brought in
+        w2 = way.copy(); w2[[row[0], row[2]]] = -1                                     # two links on no way: each by itself, not one way
+        self.assertEqual(S(long_, [shed], w2), [True, True, False, False])
+        self.assertEqual(S(long_, [shed], None), [True, True, False, False])           # no ways: the clear line alone
 
     def test_the_links_are_matched_to_their_ways(self):
         """(2) Each way of its own on the network takes the OpenStreetMap way its middle lies on (the bake's road layer, a
@@ -1815,6 +1813,9 @@ class TheReviewOfAee8348(unittest.TestCase):
         self.assertEqual(w[at(50, 0)], w[at(150, 0)]); self.assertGreaterEqual(w[at(50, 0)], 0)
         self.assertEqual(w[at(50, 100)], -1)                                # a street is no way of its own
         self.assertEqual(w[at(150, 100)], -1)                               # a footpath is decided by itself
+        net.d[at(150, 200), 0] = N.K['path']                                # a path 20 m from a trail's line is on no way of its own
+        R.append((shapely.linestrings([[0, 220], [200, 220]]), 8, False, False, False, '0', 'Creek Trail', '', '', '', '', '', 'footway', '', '', {}, (333, {})))
+        self.assertEqual(Le.ways_of(net, R)[at(150, 200)], -1)
 
     def test_a_path_on_the_way_somewhere_is_not_walked_for_its_own_sake(self):
         """(3) A link the rules choose leaves the paths walked for their own sake where half or more of the walking laid on
@@ -1823,8 +1824,8 @@ class TheReviewOfAee8348(unittest.TestCase):
         from modellib import leisure as Le
         self.assertEqual(set(Le.ON_THE_WAY), {'walk.rail', 'walk.tram', 'walk.bus', 'walk.visitors'})
         P = np.array([True, True, True, True, True, False])
-        day = {'walk.rail': np.array([60.0, 30.0, 49.0, 0.0, 0.0, 90.0]), 'walk.visitors': np.array([0.0, 20.0, 0.0, 0.0, 0.0, 0.0]),
-               'walk.recreation': np.array([40.0, 50.0, 51.0, 0.0, 10.0, 10.0])}
+        day = {'walk.rail': np.array([600.0, 300.0, 490.0, 0.0, 0.0, 900.0]), 'walk.visitors': np.array([0.0, 200.0, 0.0, 0.0, 0.0, 0.0]),
+               'walk.recreation': np.array([400.0, 500.0, 510.0, 0.0, 100.0, 100.0])}
         got = Le.walked(P, day)
         self.assertEqual(got.tolist(), [False, False, True, True, True, False])   # 60%; half; 49%; nothing laid; recreation alone
 
@@ -1835,7 +1836,7 @@ class TheReviewOfAee8348(unittest.TestCase):
         from types import SimpleNamespace as NS
         model = importlib.import_module('model')
         P = np.array([True, True, False])
-        day = {'walk.rail': np.array([80.0, 10.0, 5.0]), 'walk.recreation': np.array([20.0, 90.0, 5.0])}
+        day = {'walk.rail': np.array([800.0, 100.0, 50.0]), 'walk.recreation': np.array([200.0, 900.0, 50.0])}
         inp = NS(leisure=lambda: (P,), net=NS(length=np.array([100.0, 50.0, 10.0])))
         W1, rec = model.paths_walked(inp, lambda idx: {k: v[idx] for k, v in day.items()})
         self.assertEqual(W1.tolist(), [False, True, False])
@@ -1870,6 +1871,13 @@ class TheReviewOfAee8348(unittest.TestCase):
         wo = np.full(len(net.kind), -1); wo[[at(50, 400), at(150, 400)]] = 7
         S = Le.choose(net, [], [shapely.linestrings([[0, 460], [400, 460]])], [], [], built=[], way_of=wo)[1]
         self.assertTrue(S[at(50, 400)]); self.assertFalse(S[at(150, 400)])
+        # a bridge on the way counts in neither half of its share: the bank's passing half brings the blocked half in
+        net = grid_net(n=5, step=100.0)
+        for x in (50, 150, 250): net.d[at(x, 400), 0] = N.K['path']
+        net.d[at(250, 400), 1] |= N.BRIDGE
+        wo = np.full(len(net.kind), -1); wo[[at(50, 400), at(150, 400), at(250, 400)]] = 7
+        S = Le.choose(net, [], [shapely.linestrings([[0, 410], [120, 410]])], [], [], built=[shapely.box(125, 402, 145, 409)], way_of=wo)[1]
+        self.assertEqual([bool(S[at(x, 400)]) for x in (50, 150, 250)], [True, True, False])
 
     def test_parks_a_road_apart_are_one_parkland(self):
         """(6) Parks closed up across a gap narrower than twice CLOSE_M are one parkland: Art Gallery Road runs between the
@@ -1913,6 +1921,154 @@ class TheReviewOfAee8348(unittest.TestCase):
         with self.assertRaises(SystemExit): model.refuse('sydney', ['walk: a figure'], lambda: saved.append(1))
         self.assertEqual(saved, [1])
         self.assertIsNone(model.refuse('sydney', [], lambda: saved.append(2))); self.assertEqual(saved, [1])
+
+
+class TheFollowUpsOn5bce7be(unittest.TestCase):
+    """The orchestrator's four follow-ups on the review of 5bce7be (8 December 2026): a floor under "on the way", the way
+    bringing a stretch in and never putting one out, the paths' sentence, and the pieces' use in the bake."""
+
+    def setUp(self):
+        import importlib
+        self.M = importlib.import_module('model')
+
+    def test_a_link_is_on_the_way_only_where_a_hundred_are_on_their_way(self):
+        """(1) On the way only where the walking on its way to a stop or a place visitors go is half or more of all laid
+        on the link and at least ON_THE_WAY_FLOOR (100) people a weekday at scale one: a quiet track keeps its place."""
+        from modellib import leisure as Le
+        self.assertEqual(Le.ON_THE_WAY_FLOOR, 100)
+        P = np.ones(6, bool)
+        day = {'walk.visitors': np.array([60.0, 99.0, 100.0, 150.0, 2000.0, 80.0]), 'walk.recreation': np.array([20.0, 0.0, 100.0, 151.0, 1999.0, 70.0])}
+        self.assertEqual(Le.walked(P, day).tolist(), [True, True, False, True, False, True])   # 75% of 80; 99 alone; 100 of 200; under half; half; 80 of 150
+
+    def test_walked_paths_is_the_walked_set(self):
+        """(4) walked_paths hands on the set run read (inp.walked), the rules' paths only before it is read."""
+        from types import SimpleNamespace as NS
+        rules = np.array([True, True, False]); walked = np.array([True, False, False])
+        np.testing.assert_array_equal(self.M.walked_paths(NS(walked=walked, leisure=lambda: (rules,))), walked)
+        np.testing.assert_array_equal(self.M.walked_paths(NS(leisure=lambda: (rules,))), rules)
+
+    def test_the_unseen_sites_read_the_walked_set(self):
+        """(4) Each unseen site's share of links on the paths is read on the walked set; riding has none."""
+        from types import SimpleNamespace as NS
+        T = NS(sites=[NS(links=[(0, 1.0), (1, 1.0)]), NS(links=[(1, 1.0)]), NS(links=[])])
+        inp = NS(walked=np.array([True, False, False]), leisure=lambda: (np.ones(3, bool),), net=NS(id=np.arange(3)))
+        self.assertEqual(self.M.sites_on_paths(T, inp, 'walk').tolist(), [0.5, 0.0, 0.0])
+        self.assertEqual(self.M.sites_on_paths(T, inp, 'ride').tolist(), [0.0, 0.0, 0.0])
+
+    def test_the_week_names_and_records_the_walked_set(self):
+        """(4) make_week's source for each link and its paths' record read the walked set, the rules' beside it."""
+        from types import SimpleNamespace as NS
+        rules = np.array([True, True, True, False]); walked = np.array([True, False, True, False])
+        inp = NS(walked=walked, leisure=lambda: (rules, {'park': np.array([True, True, False, False]), 'shore': np.array([False, True, True, False])}),
+                 paths_rec={'onTheWay': {'links': 1, 'km': 0.1}})
+        idx = np.arange(4); basis = np.array([1, 1, 2, 1]); who = np.array([-1, -1, 0, -1]); site_src = np.array([5, 1])
+        np.testing.assert_array_equal(self.M.week_sources(basis, who, site_src, inp, idx, 9), [9, 1, 5, 1])
+        out = np.zeros((4, 4), np.uint8); out[:, 3] = basis | (np.array([9, 1, 5, 1]) << 2)
+        rec = self.M.paths_record(inp, NS(length=np.array([100.0, 200.0, 300.0, 400.0])), idx, out, np.array([10.0, 20.0, 30.0, 40.0]), 9)
+        self.assertEqual((rec['links'], rec['km'], rec['peopleWeekday']), (2, 0.4, 40.0))
+        self.assertEqual(rec['byRule'], {'park': {'links': 1, 'km': 0.1}, 'shore': {'links': 1, 'km': 0.3}})
+        self.assertEqual(rec['byTheRules'], {'links': 3, 'km': 0.6}); self.assertEqual(rec['onTheWay'], {'links': 1, 'km': 0.1})
+        self.assertEqual((rec['naming'], rec['basis']['estimated'], rec['basis']['tied']), (1, 1, 1))
+
+    def test_the_knots_are_read_again_from_the_walked_set(self):
+        """(4) run reads the paths walked from the loads, then the knots again from the fit they leave, and lays the walks
+        about a centre again only where the knots move."""
+        from types import SimpleNamespace as NS
+        flat = np.zeros((3, 24)); flat[:, 12] = 1.0
+        comp = lambda k, fixed, part=None: NS(key=k, mode='walk', kind='cells', fixed=fixed, tidal='both', part=part, hour_weights=lambda: flat)
+        comps = [comp('walk.rail', True), comp('walk.recreation', False), comp('walk.centre', False, 'fit')]
+        L = {'walk.rail': np.array([[[150.0], [150.0]], [[15.0], [15.0]], [[30.0], [30.0]], [[0.0], [0.0]]]),
+             'walk.recreation': np.array([[[25.0], [25.0]], [[100.0], [100.0]], [[5.0], [5.0]], [[0.0], [0.0]]]),
+             'walk.centre': np.zeros((4, 2, 1))}
+        infos = {k: {} for k in L}
+        rules = np.array([True, True, True, False])
+        for moved in (True, False):
+            inp = NS(leisure=lambda: (rules,), net=NS(length=np.full(4, 100.0)), profiles=lambda: {}, centre_knots={'quartile': 5.0})
+            seen, laid = [], []
+            knots_of = lambda P: seen.append(np.array(P)) or ({'quartile': 9.0} if moved else {'quartile': 5.0})
+            lay = lambda i, c, k: laid.append(k) or (L, infos)
+            self.M.walked_and_knots(inp, comps, {'cal': 1}, L, infos, knots_of, lay)
+            self.assertEqual(inp.walked.tolist(), [False, True, True, False])          # 300 of 350 on the way; 60 under the floor
+            self.assertEqual(len(seen), 1); np.testing.assert_array_equal(seen[0], inp.walked)
+            self.assertEqual(inp.centre_knots, {'quartile': 9.0 if moved else 5.0}); self.assertEqual(laid, [{'cal': 1}] if moved else [])
+
+    def test_fit_mode_sets_apart_by_the_walked_set(self):
+        """(4) fit_mode takes apart the counts on the walked set, not on the rules' paths."""
+        from types import SimpleNamespace as NS
+        n = 12; flat = lambda: np.full((3, 24), 1 / 24)
+        comps = [NS(key='walk.amenity', kind='cells', fixed=False, mode='walk', hour_weights=flat),
+                 NS(key='walk.errands', kind='cells', fixed=True, mode='walk', hour_weights=flat)]
+        rng = np.random.default_rng(7)
+        loads = {'walk.amenity': rng.uniform(50, 500, (n, 2, 1)), 'walk.errands': rng.uniform(5, 50, (n, 2, 1))}
+        infos = {c.key: {'columns': ['day']} for c in comps}
+        nan = np.full(24, np.nan)
+        site = lambda k: NS(mode='walk', links=[(k, 1.0)], lon=k * 1000.0, lat=0.0, wd=np.full(24, 30.0 * (k + 1)), sa=nan, su=nan, we=None,
+                            daily=None, src='cos-walking-count-surveys', id=f's{k}', name=f'site {k}', period=None, asof='2025-11', days=[5, 1, 1],
+                            weekday=lambda: 1000.0)
+        walked = np.zeros(n, bool); walked[[1, 4]] = True
+        inp = NS(profiles=lambda: {}, leisure=lambda: (np.ones(n, bool),), walked=walked, box=(0, 0, 1, 1))
+        T = self.M.fit_mode('melbourne', 'walk', comps, loads, infos, inp, [site(k) for k in range(n)], NS(grid=NS(fwd=lambda lon, lat: (lon, lat))), verbose=False)[0]
+        self.assertEqual(np.nonzero(T.apart)[0].tolist(), [1, 4])
+
+    def test_fit_mode_hands_the_bounds_to_choose(self):
+        """(4) Counts six times the laid walks put the fitted form at its bound, where without the bound it would win on
+        both counts: fit_mode writes the model as laid."""
+        from types import SimpleNamespace as NS
+        n = 12; flat = lambda: np.full((3, 24), 1 / 24)
+        comps = [NS(key='walk.amenity', kind='cells', fixed=False, mode='walk', hour_weights=flat),
+                 NS(key='walk.errands', kind='cells', fixed=True, mode='walk', hour_weights=flat)]
+        rng = np.random.default_rng(3)
+        am = rng.uniform(50, 500, (n, 2, 1)); loads = {'walk.amenity': am, 'walk.errands': np.full((n, 2, 1), 0.01)}
+        infos = {c.key: {'columns': ['day']} for c in comps}
+        nan = np.full(24, np.nan)
+        site = lambda k: NS(mode='walk', links=[(k, 1.0)], lon=k * 1000.0, lat=0.0, wd=np.full(24, 6.0 * float(am[k, :, 0].sum()) / 24), sa=nan, su=nan, we=None,
+                            daily=None, src='cos-walking-count-surveys', id=f's{k}', name=f'site {k}', period=None, asof='2025-11', days=[5, 1, 1],
+                            weekday=lambda: 1000.0)
+        inp = NS(profiles=lambda: {}, leisure=lambda: (np.zeros(n, bool),), box=(0, 0, 1, 1))
+        _, _, _, _, _, _, chosen, table = self.M.fit_mode('melbourne', 'walk', comps, loads, infos, inp, [site(k) for k in range(n)],
+                                                          NS(grid=NS(fwd=lambda lon, lat: (lon, lat))), verbose=False)
+        lo = {f: table['forms'][f]['leftOut'] for f in table['forms'] if 'leftOut' in table['forms'][f]}
+        self.assertNotEqual(self.M.F.choose(lo), 'laid')               # without the bound a fitted form wins
+        self.assertEqual(chosen, 'laid')
+
+    def test_the_rules_are_handed_the_sands_the_ways_and_the_buildings(self):
+        """(4) paths' rules from the layers: only sand that touches the water is a shore, a way decides a blocked trail, and
+        the buildings stand between."""
+        import shapely
+        from modellib import leisure as Le
+        net = grid_net(n=5, step=100.0); m = net.mid
+        at = lambda x, y: int(np.nonzero((m[:, 0] == x) & (m[:, 1] == y))[0][0])
+        row = [at(x, 400) for x in (50, 150, 250, 350)]
+        for i in row + [at(150, 200)]: net.d[i, 0] = N.K['path']
+        road = lambda g, cls, name, kind, wid: (g, cls, False, False, False, '0', name, '', '', '', '', '', kind, '', '', {}, (wid, {}))
+        L = {'area': [(shapely.box(130, 205, 170, 215), 'beach')],              # a sandpit 5 m from a path, 195 m from the water
+             'water': [], 'rail': [], 'road': [road(shapely.linestrings([[0, 400], [400, 400]]), 8, 'Bay Trail', 'cycleway', 111)]}
+        for coast, house, want in (([[0, 410], [220, 410]], shapely.box(228, 402, 242, 408), [True, True, True, False]),     # brought in by its way
+                                   ([[0, 410], [120, 410]], shapely.box(125, 402, 145, 409), [True, False, False, False])):   # kept off by the house
+            park, shore, prom, info = Le.rules(net, L, [shapely.linestrings(coast)], lambda edges, h=house: [h])
+            self.assertEqual([bool(v) for v in shore[row]], want)
+            self.assertFalse(shore[at(150, 200)])
+            self.assertEqual((info['sands'], info['sandsKept']), (1, 0))
+
+    def test_a_railway_in_a_tunnel_stands_nowhere(self):
+        """(4) A railway, tramway or light rail stands between a trail and the water only where it is not in a tunnel."""
+        import shapely
+        from modellib import leisure as Le
+        a, b = shapely.linestrings([[0, 0], [10, 0]]), shapely.linestrings([[0, 5], [10, 5]])
+        self.assertEqual(Le.railways([(a, 'rail', False, False), (b, 'rail', False, True)]), [a])
+
+    def test_the_bake_stops_on_a_fault_in_the_rate(self):
+        """(4, beside) run hands the rate's second reading to the stop: a rate whose cells the grids do not bear stops the
+        bake, the report saved first."""
+        from types import SimpleNamespace as NS
+        inp = NS(inner=np.ones((2, 2), bool), centre_mass=lambda: np.array([[10.0, 0.0], [20.0, 30.0]]),
+                 present_within=lambda: np.array([[70.0, 70.0], [80.0, 50.0]]), centre_knots={'least': 5, 'quartile': 60})
+        rep = {'modes': {'walk': {}}}; movement = {'fit': {}, 'sources': []}; saved = []
+        with self.assertRaises(SystemExit):
+            self.M.figures_or_stop('sydney', rep, movement, {'walk.centre': {'rate': {'cells': 3, 'present': 30.0}}}, inp, None, lambda: saved.append(1))
+        self.assertEqual(saved, [1])
+        self.M.figures_or_stop('sydney', rep, movement, {'walk.centre': {'rate': {'cells': 2, 'present': 30.0}}}, inp, None, lambda: saved.append(2))
+        self.assertEqual(saved, [1]); self.assertEqual(rep['howFigures'], {})
 
 
 if __name__ == '__main__':
