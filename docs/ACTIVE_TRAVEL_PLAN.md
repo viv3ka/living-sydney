@@ -1986,6 +1986,18 @@ findings run again here, and the two seeds' written weeks read with a reader of 
   look and the words apart. Told to Viveka. The scenes are to be drawn again from the weeks that meet the
   target.
 
+**The night the table emptied, watched** (9 December 2026, 4:15 am). The recorder looked at live Melbourne 49
+times from 1:45 to 4:10 am and every look was answered (`scratchpad/checks/nightwatch-1209.jsonl`). By Q's day
+log the City's table answered 404 at 2:05 am, came back empty from 2:10 to 2:30 and held 81 counters again at
+2:35. On the live site all 100 pedestrian counters stayed on the map throughout. Until 2:03 am 91 were counted
+and 9 on their usual; from 2:06 the feed stood stale with the last counts held, its failures rising to four
+("the table answered empty again, 7 minutes after the first time"); from 2:30 to 2:48 every counter showed its
+usual with "Missing since 1:25 am.", 1:25 being the newest minute the table held before it went; from 2:51, 81
+counted and 19 on their usual, 17 of them with "No count for this hour."; from 3:36, 78 and 22 (20 of them).
+The count lines and Casey's counters did not move. This is what Viveka was told the deploy would show. The
+recorder kept no figures, so the counts shown in the first hour after the table came back, which rounds six to
+nine are about and which are not deployed, are read from the day's log in the morning's order.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
