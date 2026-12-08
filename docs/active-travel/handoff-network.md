@@ -1686,9 +1686,12 @@ The full tables (every busy place, ten closures at random a city and rule, the n
 | people-km a weekday on the closed links, third bake and fourth | 7,791 and 11,439 | 7,916 and 7,663 |
 | `stations.json` | unchanged | unchanged |
 
-The most a dropped side lengthens a walk between the places it joins is 30.0 m in both cities, the bound itself. The km
-under cover are the passages and covered drives with a path beside them (Harkeith Street's among them); the rest is
-drives in the open air.
+The most a dropped side lengthens a walk between the places it tested is 30.0 m in both cities, the bound itself. (Corrected
+9 December: that held only between the places the rule tested, which it followed along the next drive's edge. End to end it
+did not hold: the orchestrator's check found new dead ends where a dropped piece's ends met only the next drive's edge (962
+in Sydney, 1,685 in Melbourne) and walks up to 315 and 351 m longer; see "9 December 2026: rule 1 judged end to end"
+below.) The km under cover are the passages and covered drives with a path beside them (Harkeith Street's among them);
+the rest is drives in the open air.
 
 **The busiest places it closes.** The model's walkers there take a drive's edge with a mapped path beside it. Under the
 rule they take the path. The ten busiest in each city (every one is in the tables):
@@ -1838,7 +1841,7 @@ The last three are the ones this round was asked to close. Eastland's 132077864,
   them. The model's walkers on a dropped edge move to the path beside it: at Central (Station Pickup/Dropoff, 18,088 a
   weekday; Railway Colonnade Drive, 12,790 and 11,584), Southbank (13,439) and the other busy places listed. Their totals
   should change little: where a side is dropped the walk between the places it joined is at most 30 m longer, and at most
-  about 18 m for nine sides in ten.
+  about 18 m for nine sides in ten. (Corrected 9 December: only between the places tested, not end to end; see above.)
 - **Rule 2 re-cuts a few links** where a node went with a closed way (36 in Sydney, 49 in Melbourne), as the car park rule
   did. Anything keyed by link id there must be matched again.
 - **The pieces rule 2 cuts off** are car park decks and drives, as before, and Haig Street's two footpaths in Southbank.
@@ -1862,3 +1865,343 @@ The last three are the ones this round was asked to close. Eastland's 132077864,
 
 The scripts are in the scratchpad (`r1/run_rule2.py`, `meas/measure2.py`, `meas/tables.py`, `meas/stops_left.py`,
 `meas/pieces2.py`, `meas/cluster.py`, `meas/targets.py`), read only, under `nice`. A fifth bake waits for your word.
+
+## 9 December 2026: rule 1 judged end to end, and the pieces rule 2 cuts off (measured, not baked)
+
+The orchestrator checked ed1a141. It accepted rule 2 as built and sent rule 1 back. Measured on the finished network,
+rule 1 left new dead ends at 962 places in Sydney and 1,685 in Melbourne. It also made some walks up to 315 and 351 m
+longer, against the 30 m it claimed. It asked for a guard on the finished network:
+
+- no new dead end;
+- from every end of a closed link, no walk to a node within 250 m more than 60 m longer, and more than 30.5 m longer
+  from no more than one place in a hundred;
+- Harkeith Street's passage still closed.
+
+It also asked for three more things: a test for a building between a way and its path, a test of level, and a join for
+the pieces rule 2 cuts off that are not a car park's own (Haig Street). The commits:
+
+- f1d66da amends rule 1;
+- 835f015 counts a turning circle in rule 1's graph (a fault the city runs found);
+- b0939bf adds rule 2's join;
+- f1e6573 makes that join leave every car park's drive alone, open or covered (another fault this round found).
+
+Nothing is baked into a city folder, packed, pinned, pushed or merged.
+
+### What was wrong
+
+Rule 1 judged each side on the finished tiles, from the places its links met the rest. Where a side's edge went on as
+the next drive's edge, the rule followed that edge to the first place a walk could turn. So the piece of the next drive
+between the dropped side and that place stayed walked and led nowhere. That was a dead end the test never looked at. And
+each side was judged against the network as the last side had left it, so sides dropped one after another could add up
+past the bound. The sentence "the longest extra walk anywhere is exactly 30 m" held only between the places the rule
+tested. It is corrected where it stands.
+
+### Rule 1 as it now is (f1d66da, 835f015)
+
+The rule now runs inside `build`, on the network's lines before `finish` cuts them into links, so that it can lay joins
+as the bake lays a loose end's. `WalkGraph` is the walking network as `finish` will draw it:
+
+- each walking line is cut at its split points;
+- ends within SNAP of one another are one node;
+- a piece whose two ends are one node is a loop link (a turning circle drawn as one way) if any point of it stands more
+  than 0.1 m off the node, and no link otherwise (`finish` draws nothing of it).
+
+The following along is gone. The rule judges one side at a time, in order of way id and side:
+
+- **No dead end.** A node that had two or more walking links and would keep one is joined to the path a walker would
+  take there (`joiner`). That is the nearest walking path, footpath, crossing or corner within LOOSE (10 m), or the one
+  the footpath test's probe finds across the way at the node's place (from 3 m inside the edge to 9 m beyond it, either
+  side). A join is never laid:
+  - to a line the node is on, or to the place its last link goes;
+  - across a street's carriageway, or at another level;
+  - through a building. It may lie 2.5 m inside one at most (JOIN_GRAZE), because the mouth of Harkeith Street's passage
+    stands 1.3 m inside the outline of the building above it.
+
+  Where no join can be made, the side keeps its walkers ("a dead end without it").
+- **No walk much longer.** From every node of the side's lines that is still walked, the walk to every node within 250 m
+  of it on the network as built may be at most 30 m longer ("a longer walk without it").
+- **A station, stop or wharf** on a node that only the side's lines reach keeps the side, as before.
+
+Then the rule judges the sides together. With every side dropped, it measures the walks between all the nodes the
+dropped sides leave walked, each to every other node within 250 m on the network as built, against the network as built.
+Where a walk is more than 30 m longer, the last side dropped on its route as built is given back. Any side whose giving
+back would leave a dead end beside it goes back too. This repeats until no such walk is left. A walk from a place the
+rule touches to any node within 250 m leaves the network as built at such a node and comes back at another, so this
+bounds it end to end.
+
+A join is a walk-only link of kind `path` (source `b`, the way, 11, the node's key, the side). The line it meets is cut
+there, so those links change their ends and length but keep their source. Every other link keeps its id and its ends.
+
+**The turning circles (835f015).** The first city runs of f1d66da cut three loop streets off the network: turning
+circles of 56 and 41 m in Sydney and 259 m in Melbourne, each mapped as one way from a drive's end back to it. The graph
+had left out every piece whose ends are one node, meaning the slivers `finish` never draws, so it left these loops out
+too. Once the edges leading to a loop were dropped, the loop's node had no walking link that the rule saw, and nothing
+was tested from it. Now a loop is a link at both its ends, so the side that leads to it keeps its walkers ("a longer
+walk without it").
+
+### Two tests on the path beside
+
+- **A building between.** For a way in the open air, a path counts at a point only where the probe from the way's edge
+  to the path crosses no building footprint. The footprints are the bake's, those within 25 m of a service way, kept in
+  the state as `BLD`; a footprint the probe only touches does not count. A way under cover is judged as before.
+- **A level apart.** Where the way and the path both carry a `level` (or, failing that, both a `layer`) and the two
+  differ, the path does not count.
+
+### How they were measured
+
+As last round: the network step ran in scratch on the states kept from the fourth bakes. It ran twice a city, at
+835f015, under `nice`, with nothing written to a city folder: rule 1 alone against `city4/p`, and both rules against
+rule 1 alone. f1e6573 changes only which pieces rule 2's join looks at, and at 10 m that join is laid nowhere either
+way, so the tiles are the same; its report was run again on its own. The figures in this section come from the
+orchestrator's reader (`beside_check.py`, copied, 3,000 places a city, 250 m), except the reach table, which comes from
+`measure3.py` as last round's did. Full tables are in `docs/active-travel/service-way-rules.md`.
+
+### The guard, on rule 1 alone
+
+| the orchestrator's reader, `city4/p` → rule 1 | Sydney | Melbourne |
+|---|---|---|
+| places where a closed link met the rest and still walked (measured from) | 3,822 (3,000) | 6,917 (3,000) |
+| new dead ends (two or more walked links before, one after) | 0 | 0 |
+| pairs measured | 533,605 | 686,793 |
+| walks more than 30.5 m longer; more than 60 m | 0; 0 | 0; 0 |
+| the most a walk lengthens | 30.2 m | 30.5 m |
+| the worst walk from each place: median, nine in ten within | 8.2 m, 20.5 m | 8.2 m, 21.0 m |
+| 99th percentile of all pairs | 18.2 m | 18.8 m |
+| pieces cut from the main one | none | none |
+| marked nodes with no walked link after | 1 (see below) | 0 |
+| walks shorter after | 60,229 | 60,321 |
+
+The bound in the rule is 30 m on the lengths of its lines. The reader adds up the links' stored lengths, kept to a
+quarter of a metre, so a walk at the bound reads up to 30.5 m.
+
+- **Walks shorter after.** These come from the joins, because the rule takes walking away and adds nothing else. A join
+  is a new way across. The two pieces of a link a join cuts can also add up to a little less than the link did, since
+  each is stored to a quarter of a metre.
+- **The marked node.** It is a bus stop at −33.7652, 151.24966. Two joins met the footpath at its node, and the node's
+  point moved by one sixteenth of a metre, so its key changed. The stop stands at the new key, 1 cm off, on four walked
+  links. Nothing is lost.
+- **Links re-cut by joins.** The reader counts 5,078 links closed in Sydney and 10,099 in Melbourne. Of those, 253 and
+  299 are links a join has cut in two. They are walked still, in two pieces, under new ids.
+
+At the places named:
+
+- **Harkeith Street's passage** closes, joined at both mouths (6.0 and 10.5 m). The worst walk is 21.8 m longer: 47 m
+  becomes 69 m.
+- **Old Unwin Street** (link 612858746, −33.82981, 151.02077). Both sides of the drive are now kept ("a dead end without
+  it"), so the bridge piece stays walked with the drive either side of it. The worst walk is 0.2 m longer.
+- **By the Spit Bridge** (link 1466876369, way 171202122). Both sides are dropped, with three joins to the bridge's
+  shared path. The worst walk is 9.0 m longer: the 26 m the reader named becomes 35 m, not 290.
+
+These three were checked again on a box 400 m around each with the current code: no dead end, nothing more than 21.8 m
+longer.
+
+### Rule 1's reach, this round against last
+
+| | Sydney, last round → now | Melbourne, last round → now |
+|---|---|---|
+| service ways with a path beside them (under cover) | 1,402 (45) → 1,339 (44) | 2,417 (18) → 2,338 (18) |
+| taken out by the building test; by the level test | — → 62; 1 | — → 79; 0 |
+| sides judged | 2,171 → 2,080 | 3,993 → 3,870 |
+| sides that lose their walkers, on how many ways | 1,403 on 1,040 → 1,431 on 1,013 | 2,766 on 1,938 → 2,867 on 1,905 |
+| sides kept: a dead end without it | — → 306 | — → 407 (and 1 given back beside one) |
+| sides kept: a walk more than 30 m longer | 762 → 337 | 1,220 → 582 (and 6 given back in the second pass) |
+| sides kept: a stop on it | 6 → 6 | 7 → 7 |
+| ways with one side dropped and the other kept for a longer walk | — → 181 | — → 351 |
+| joins laid: how many, km, median, nine in ten within, most | — → 1,096, 5.0 km, 4.0 m, 8.6 m, 17.5 m | — → 1,801, 8.6 km, 4.2 m, 9.3 m, 20.1 m |
+| walking links closed (walk-only links dropped) | 4,215 (721) → 4,825 (841) | 8,838 (1,403) → 9,800 (1,581) |
+| km closed in the open air; under cover | 90.74; 0.75 → 100.60; 0.51 | 169.49; 0.41 → 174.50; 0.39 |
+| the main walking piece, km before and after | last round 50,416.5 → 50,326.9; now → 50,320.9 | last round 63,794.3 → 63,629.0; now → 63,631.4 |
+| pieces cut from the main one | none → none | none → none |
+| closed links the model walked at 300 or more a weekday, at how many places | 290 at 120 → 325 at 138 | 318 at 127 → 305 at 128 |
+| people-km a weekday on the closed links, third bake and fourth | 7,791 and 11,439 → 8,280 and 9,853 | 7,916 and 7,663 → 8,076 and 7,700 |
+| `stations.json` | unchanged | unchanged |
+
+The rule now closes more than it did. A join gives the walk a way round, so the rule keeps far fewer sides for a longer
+walk (337 against 762 in Sydney), and the connectors at a dropped side's nodes go with the side. It keeps 306 sides in
+Sydney and 407 in Melbourne as dead ends it cannot join, a reason the old rule did not have: the next drive's edge goes
+on, and no path lies within reach of the node, or the only one is across a carriageway or through a building. Joins meet
+mapped paths and footpaths (`w`) most, then crossings and the footpaths the bake infers.
+
+**One side dropped, the other kept for a longer walk.** This happens on 181 ways in Sydney and 351 in Melbourne. On
+each, the walkers stay on the kept edge, a few metres from where they were, because without it a walk from one of its
+nodes would be more than 30 m longer, or would not reach at all within the search ("None" in the report). Ten at random
+a city are in the tables. Railway Colonnade Drive (173850343) is no longer one of them: both its sides are now kept, as
+dead ends without them.
+
+### The ten busiest, and the named places
+
+What rule 1 did last round (old) and now, at last round's ten busiest in each city and the places named:
+
+| city | where | way | last round | now |
+|---|---|---|---|---|
+| Sydney | Harkeith Street | 674387756 | side 3 dropped (a walk 16.2 m longer at most) | side 3 dropped (a walk 21.5 m longer at most, 2 joins) |
+| Sydney | Station Pickup/Dropoff | 1468422955 | side 3 dropped (a walk 2.8 m longer at most) | side 3 dropped (a walk 2.6 m longer at most) |
+| Sydney | Railway Colonnade Drive | 173850343 | side 3 dropped (a walk 1.5 m longer at most); side 4 kept: a longer walk without it | side 3 kept: a dead end without it; side 4 kept: a dead end without it |
+| Sydney | Railway Colonnade Drive | 1116730557 | side 3 kept: a longer walk without it; side 4 dropped (a walk 0.0 m longer at most) | not a candidate: a building between |
+| Sydney | Circular Quay West | 1240351987 | side 3 dropped (a walk 18.0 m longer at most); side 4 dropped (a walk 0.0 m longer at most) | side 3 kept: a longer walk without it (42.5 m); side 4 dropped (a walk 3.1 m longer at most, 1 join) |
+| Sydney | Woodhouse Lane | 526980257 | side 3 dropped (a walk 26.8 m longer at most); side 4 kept: a longer walk without it | side 3 kept: a dead end without it; side 4 dropped (a walk 13.8 m longer at most, 1 join) |
+| Sydney | Denison Street | 27375929 | side 3 dropped (a walk 12.0 m longer at most) | side 3 kept: a dead end without it |
+| Sydney |  | 58056680 | side 3 dropped (a walk 18.0 m longer at most) | side 3 dropped (a walk 13.2 m longer at most, 2 joins) |
+| Sydney | Willoughby Road | 6111680 | side 3 dropped (a walk 15.2 m longer at most) | side 3 dropped (a walk 15.2 m longer at most, 1 join) |
+| Sydney |  | 1413600084 | side 3 dropped (a walk 10.0 m longer at most) | side 3 kept: a dead end without it |
+| Sydney | Station Pickup/Dropoff | 784391847 | side 3 kept: a longer walk without it | not a candidate: a building between |
+| Sydney | Station Pickup/Dropoff | 784391848 | side 3 kept: a longer walk without it | not a candidate: a building between |
+| Sydney | Railway Colonnade Drive | 228775945 | side 3 kept: a longer walk without it; side 4 dropped (a walk 0.0 m longer at most) | not a candidate: a building between |
+| Melbourne | the lane at -37.81846, 144.99837 | 1127652258 | side 3 dropped (a walk 5.0 m longer at most); side 4 dropped (a walk 0.0 m longer at most) | side 3 kept: a dead end without it; side 4 kept: a dead end without it |
+| Melbourne |  | 46278049 | side 3 dropped (a walk 5.2 m longer at most); side 4 dropped (a walk 0.0 m longer at most) | side 3 dropped (a walk 2.5 m longer at most); side 4 dropped (a walk 4.5 m longer at most) |
+| Melbourne | Queens Bridge Street | 789941182 | side 3 dropped (a walk 19.5 m longer at most) | side 3 dropped (a walk 13.1 m longer at most) |
+| Melbourne | Corrs Lane | 22930652 | side 3 dropped (a walk 9.5 m longer at most); side 4 kept: a longer walk without it | side 3 dropped (a walk 9.7 m longer at most); side 4 dropped (a walk 4.6 m longer at most, 2 joins) |
+| Melbourne |  | 910277972 | side 3 dropped (a walk 3.0 m longer at most); side 4 dropped (a walk 22.8 m longer at most) | side 3 dropped (a walk 4.8 m longer at most); side 4 dropped (a walk 3.4 m longer at most, 1 join) |
+| Melbourne | New Chancery Lane | 207460361 | side 3 dropped (a walk 2.2 m longer at most); side 4 dropped (a walk 8.0 m longer at most) | side 3 dropped (a walk 2.2 m longer at most); side 4 dropped (a walk 10.3 m longer at most) |
+| Melbourne |  | 1296971783 | side 3 dropped (a walk 21.5 m longer at most) | not a candidate: a building between |
+| Melbourne |  | 24590330 | side 3 dropped (a walk 0.0 m longer at most) | side 3 dropped (a walk 19.0 m longer at most, 1 join) |
+| Melbourne |  | 515110222 | side 3 dropped (a walk 3.2 m longer at most); side 4 kept: a longer walk without it | side 3 dropped (a walk 11.9 m longer at most); side 4 kept: a longer walk without it (70.7 m) |
+| Melbourne | Hannah Street | 671543995 | side 3 dropped (a walk 16.0 m longer at most); side 4 dropped (a walk 17.8 m longer at most) | side 3 dropped (a walk 9.3 m longer at most, 3 joins); side 4 dropped (a walk 22.8 m longer at most, 2 joins) |
+| Melbourne |  | 227167958 | side 3 dropped (a walk 0.0 m longer at most); side 4 dropped (a walk 0.0 m longer at most) | not a candidate: a building between |
+
+### The two tests on the path beside, measured
+
+**The building test** takes 62 ways (4.52 km) out of rule 1 in Sydney and 79 (5.97 km) in Melbourne. Last round rule 1
+dropped 58 sides of these in Sydney and 79 in Melbourne. It loses neither Harkeith Street (its passage is under cover,
+so it is judged as before) nor Seven Hills (no lane there is taken), so it is adopted, as asked. Ten at random a city
+are in the tables.
+
+Looked at more closely, it is seldom a building standing between a way and its path. Of each way's blocked points, the
+kind found most often is:
+
+| the probe from the way's edge to the path | Sydney | Melbourne |
+|---|---|---|
+| ends inside a building's outline: the path is in it (an arcade, a colonnade, a station's concourse) | 36 | 61 |
+| starts inside one: the way is in it or on it (a drive under a building or on a car park's roof, untagged) | 25 | 15 |
+| crosses a building, both ends outside it | 1 | 3 |
+| ways taken, if only a building wholly between counted | 0 | 3 |
+| ways taken, if a probe could lie 2.5 m inside a building (JOIN_GRAZE) and still count | 17 | 18 |
+
+For example, a 4 m stub at −33.87436, 151.20263 (1323051779) loses its path because the footway runs under the overhang
+of the building beside it, inside its outline. A drive along a car park's roof at Southbank (1132332719, −37.82546,
+144.95949) loses the footway below at street level, rightly but for another reason. Central's Station Pickup/Dropoff
+(784391848) is taken for the concourse inside the station. Which reading is meant is the orchestrator's call (question 1
+below).
+
+**The lane at −37.81846, 144.99837** (1127652258), which the orchestrator named, is not taken by the building test. A
+mapped path runs along its west edge, 0 to 0.1 m off, along 80% of it, with nothing between, and that qualifies it. The
+path 11 m east, across the building, no longer counts, as asked. Both of its sides are now kept anyway ("a dead end
+without it"), so nothing closes there.
+
+**The level test** takes one way in Sydney: a covered drive at `level=1` (1430519125, 28 m, at −33.7546, 151.28704),
+whose path is on the ground. At Central it takes nothing. The drives at `level=1` there have footways tagged `level=1`
+or not tagged at all, and a path with no `level` is not judged. Citywide, 415 of Sydney's service ways carry a `level`
+and 78,116 do not. At Central the building test does the work instead: Station Pickup/Dropoff (784391847, 784391848) and
+Railway Colonnade Drive (1116730557, 228775945) are no longer candidates. Station Pickup/Dropoff 1468422955 still drops
+its side, a walk 2.6 m longer at most. Railway Colonnade Drive 173850343 keeps both sides as dead ends.
+
+### Rule 2, as accepted, measured the same way
+
+Rule 2 is unchanged in what it closes. Measured against rule 1's network:
+
+| rule 1 → both rules | Sydney | Melbourne |
+|---|---|---|
+| walking links closed, km (under cover) | 81, 1.86 (1.64) | 142, 3.55 (3.45) |
+| closed links the model walked at 300 or more a weekday, at how many places | 28 at 10 | 36 at 8 |
+| pieces cut from the main one | 4, 0.240 km | 4, 0.149 km |
+| marked nodes moved off their links | 3: Seven Hills' stands A and B, Warringah Mall's Green St, all still reached | none |
+| new dead ends (the orchestrator's reader) | 24, 0.9 km, median 28 m | 30, 1.2 km, median 32 m |
+| places with a walk more than 30.5 m longer, of those measured | 39 of 62 | 91 of 103 |
+
+The four pieces in Sydney are last round's: Neutral Bay, Mona Vale, Strathfield Plaza's ramp and Macquarie University.
+Melbourne's are Southland's roof, Haig Street's two pieces and the one by Winterton Road. Last round's fifth piece, 46 m
+at Southland (786100603), is no longer cut off. Last round rule 1 dropped both sides of the drive beside it (786100604);
+now it keeps one, as a dead end without it.
+
+The dead ends and the longer walks are rule 2's own. They are the walks through car parks' covered drives that it
+closes. At Castle Hill (−33.73018, 151.00723) a walk of 94 m through a car park becomes 433 m around it. Measured from
+the fourth bakes with both rules (3,000 places a city), walks more than 30.5 m longer start from 46 places in Sydney
+(1.5%) and 54 in Melbourne (1.8%). Leaving out the new dead ends at both ends of the walk, they start from 20 and 38.
+Rule 1 alone has none, so they come from rule 2, alone or with rule 1's closures beside it. So the guard holds for rule
+1, but not for the two rules together; whether rule 2 should have a guard of its own is question 2 below.
+
+### Rule 2's cut-off pieces, and the reach (b0939bf, f1e6573)
+
+`join_cut_off` runs inside `build` after the network is laid. It finds each piece of the walking network that meets
+three conditions:
+
+- it lies off the main piece;
+- it lies within LOOSE of the edge of a way rule 2 closed;
+- it holds no service way's edge.
+
+It joins that piece's loose ends to the nearest walking line of the main piece within CUT_OFF_REACH, as `join_loose`
+joins a loose end (`joiner`: same level, not across a carriageway, not through a building). It reports every such piece,
+with how far the main piece is from each loose end, out to 25 m. CUT_OFF_REACH is LOOSE, the reach the bake's loose
+joins use: **10 m**.
+
+As first built, a piece counted as a car park's own only if it held a way of the car park's cluster (its covered or
+off-ground ways). The open drives of a car park cut off with its covered ones then counted as "not its own": at Castle
+Hill, at Macquarie University (10.9 m from the main piece) and two at −33.8560, 151.1615. A longer reach would have
+joined them. f1e6573 counts a piece holding any service way's edge as a car park's own, as asked ("here two inferred
+footpaths and their crossing"), with a test.
+
+The pieces it now finds:
+
+| Melbourne: where | m | its loose ends: the main piece is how far (none within 25 m: —) | cut off by rule 2? |
+|---|---|---|---|
+| Haig Street, Southbank, −37.82620, 144.95808: the north-west footpath and the crossing at its mouth | 41.9 | —, 11.5 m, 18.0 m | yes |
+| Haig Street, −37.82627, 144.95816: the south-east footpath | 30.9 | —, 17.0 m | yes |
+| the airport's forecourt, −37.67030, 144.85414 | 1,675.6 | none | no, off the main piece already (M's cell) |
+| beside it, −37.67102, 144.84988 and −37.67020, 144.85074 | 7.2 and 17.1 | none | no, off it already |
+| Southland, −37.95822, 145.05492 | 51.9 | none | no, off it already |
+
+(The end of each Haig Street piece that has no main piece within 25 m is the one at the car park.)
+
+In Sydney there are none. Every piece rule 2 leaves off the main one holds a car park's drive.
+
+At 10 m nothing is joined. Haig Street's first piece (the north-west footpath and the crossing at Haig Street's mouth)
+needs 11.5 m. Its second (the south-east footpath) needs 17 m. Its end stands 1.1 m from the crossing's end, but the
+crossing is in the other piece, and this join goes only to the main piece.
+
+**What a longer reach would join.** For this join alone, a reach of 18 m joins Haig Street's two pieces and nothing else
+in either city, because these are the only pieces it finds. For the bake's loose joins (`join_loose`, LOOSE) the reach
+is a different matter. Raising LOOSE would join, beyond those joined now:
+
+| LOOSE raised to | Sydney: loose ends joined (of them joining a piece to the main, and its km) | Melbourne |
+|---|---|---|
+| 11 m | 24,251 (284, 36.5 km) | 24,505 (305, 37.8 km) |
+| 11.5 m | 25,136 (326, 42.9 km) | 25,960 (384, 45.4 km) |
+| 12 m | 25,903 (374, 47.7 km) | 27,301 (452, 49.4 km) |
+| 15 m | 29,547 (653, 164.2 km) | 33,551 (805, 110.6 km) |
+
+Nearly all of them join a loose end within its own piece. Most are the two footpaths the bake infers along a dead-end
+street: they stop about 5 m past the street's end, 10.7 m apart across its head (Mundarda Place, Karingal Court, Gannet
+Place, Cypress Place among ten at random in Sydney). So LOOSE is left alone. If Haig Street is to be joined, a reach of
+its own for this join does it (question 3).
+
+### What a fifth bake would change, and what R, M and L must know
+
+- **Rule 1 now lays joins.** A join is a walk-only link of kind `path` (source `b`). Where one meets a line, that line's
+  link is cut in two: 253 links in Sydney and 299 in Melbourne, still walked, under new ids. Every other link keeps its
+  id and ends. The walking bit comes off 3,984 riding links in Sydney and 8,219 in Melbourne. Anything keyed by link id
+  at a join must be matched again.
+- **The model's walkers on a dropped edge** move to the path beside it. End to end, no walk from a place the rule
+  touches to a node within 250 m is more than 30.5 m longer, and nine in ten of the worst walks from a place are within
+  21 m.
+- **Byte 1, bit 7 (the gaps riders walk across)** changes on about 1,100 links in Sydney and 2,100 in Melbourne.
+  `push_gaps` opens the gaps again on the network as it now is, and the bit follows. This was so last round too.
+- **Rule 2** is as last round: car parks' covered drives closed, its four pieces cut off in each city, Seven Hills'
+  stands and Warringah Mall's Green St on the footways beside.
+- **R:** nothing new in the format. **L:** nothing new.
+
+### Open questions for the orchestrator
+
+1. **The building test.** As asked, it takes 62 ways in Sydney and 79 in Melbourne. But nearly all of them are a path
+   inside a building's outline (an arcade, a colonnade, a station's concourse) or a way inside one, not a building
+   between. If only a building wholly between counts, it takes 0 and 3. If a probe may lie 2.5 m inside a building and
+   still count (as a join may), it takes 17 and 18. Keep it as asked, or narrow it?
+2. **A guard for rule 2.** Rule 2 is unchanged and accepted. Measured end to end, as rule 1 now is, it leaves 24 new
+   dead ends in Sydney and 30 in Melbourne, and walks more than 30.5 m longer from 39 of its 62 places and 91 of its
+   103: the walks through car parks' covered drives it closes. With both rules, walks more than 30.5 m longer start from
+   1.5% and 1.8% of the places sampled. Leave rule 2 as it is, or give it the guard rule 1 has?
+3. **Haig Street's reach** (see above). Raise the reach for the pieces rule 2 cuts off to 18 m, which joins Haig
+   Street's two pieces and nothing else in either city, or leave it at 10 m?
+
+The scripts are in the scratchpad, read only and run under `nice`: `n7/run.py`, `n8/runall.sh`, `n8/post.sh`,
+`n8/summary.py`, `n8/marks.py`, `n8/bldgraze.py`, `n8/cutrep.py`, `n7/loose12.py`, `n7/measure3.py`, `n7/compare.py`,
+`n7/beside_check.py` (the orchestrator's reader, copied). A fifth bake waits for your word.
