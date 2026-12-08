@@ -339,11 +339,15 @@ const PURPOSE: Record<string, string> = { commute: 'commuting', utility: 'errand
 const purposes = (rows: readonly string[]) => (rows.length > 1 ? rows.slice(0, -1).map((r) => PURPOSE[r]).join(', ') + ' and ' + PURPOSE[rows.at(-1)!] : PURPOSE[rows[0]]);
 const WEEKDAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-/** An hour by the city's clock, from its start: "from 7 to 8 am", "from 11 pm to midnight", "from noon to 1 pm". */
+/** An hour by the city's clock, from its start: "from 7 to 8 am", "from 11 pm to midnight", "from noon to 1 pm". On the
+ *  nights the clocks change an hour of time is not one of the clock: "in the hour from 1 am" as they go forward (1 to 3 am by
+ *  the clock), and as they go back "in the hour from 2 am daylight saving time", then "in the hour from 2 am standard time". */
 export function hourSpan(start: number, timeZone: string): string {
-  const a = Math.floor(local(start, timeZone).hour), b = Math.floor(local(start + 3600e3, timeZone).hour) || 24;
+  const hourOf = (t: number) => Math.floor(local(t, timeZone).hour), a = hourOf(start), next = hourOf(start + 3600e3), b = next || 24;
   const name = (h: number) => (h % 24 === 0 ? 'midnight' : h === 12 ? 'noon' : String(h % 12)), half = (h: number) => (h < 12 ? 'am' : 'pm');
   const tail = (h: number) => (h % 12 === 0 ? '' : ` ${half(h)}`);
+  if ((next - a + 24) % 24 !== 1) return `in the hour from ${name(a)}${tail(a)}${next === a ? ' daylight saving time' : ''}`;
+  if (hourOf(start - 3600e3) === a) return `in the hour from ${name(a)}${tail(a)} standard time`;
   return a % 12 && b % 12 && half(a) === half(b) ? `from ${name(a)} to ${name(b)} ${half(b)}` : `from ${name(a)}${tail(a)} to ${name(b)}${tail(b)}`;
 }
 

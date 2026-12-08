@@ -9,7 +9,7 @@ import { ArrivalWatch, fixOf, type Arrival, type Fix } from '../server/src/movem
 import { REPORTED, vehiclePulse } from '../server/src/movement/pulses.ts';
 import { servicesIn, Stations } from '../server/src/movement/stations.ts';
 import { at, local } from '../server/src/movement/day.ts';
-import { atLeast, FULLER, HISTORY_EVERY, PERIOD, PresentHour, readTables } from '../server/src/movement/hour.ts';
+import { atLeast, FULLER, HISTORY_EVERY, hourSpan, PERIOD, PresentHour, readTables } from '../server/src/movement/hour.ts';
 import { Store } from '../server/src/core/store.ts';
 import { Db } from '../server/src/core/db.ts';
 import type { MovementReading } from '../shared/movement/shapes.ts';
@@ -206,5 +206,24 @@ describe("the words: the fuller and the ground's sentences name their sources", 
     store.setEvents('fixtures', 'all', [{ id: 'fixtures:m', kind: 'sports', source: 'fixtures', title: 'Home v Away', place: ground!.name, lat: ground!.lat, lon: ground!.lon, t: start - 86400e3, start, severity: 1 } as CityEvent]);
     hour.tick(start - 30 * 60e3);
     expect([...store.observations.values()].filter((o) => o.id.startsWith('movement:ground:')).map((o) => [o.sources, o.evidence])).toEqual([[['fixtures'], ['fixtures:m']]]);
+  });
+});
+
+describe("the words: an hour on the nights the clocks change", () => {
+  const span = (date: string, h: number, more = 0) => hourSpan(at(date, h, CITY.timeZone) + more, CITY.timeZone);
+  it('says the hour the clocks go forward from 1 am as one hour, where it read "from 1 to 3 am" (Sunday 4 October 2026)', () => {
+    expect(span('2026-10-04', 1)).toBe('in the hour from 1 am');
+    expect(span('2026-10-04', 0)).toBe('from midnight to 1 am');
+    expect(span('2026-10-04', 3)).toBe('from 3 to 4 am');
+  });
+  it('tells the two hours from 2 am apart as the clocks go back, where the first read "from 2 to 2 am" (Sunday 4 April 2027)', () => {
+    // the clock reads 2 am at 15:00 UTC (daylight saving time, UTC+11) and again at 16:00 UTC (standard time, UTC+10)
+    expect(hourSpan(Date.UTC(2027, 3, 3, 15), CITY.timeZone)).toBe('in the hour from 2 am daylight saving time');
+    expect(hourSpan(Date.UTC(2027, 3, 3, 16), CITY.timeZone)).toBe('in the hour from 2 am standard time');
+    expect(span('2027-04-04', 1)).toBe('from 1 to 2 am');
+    expect(span('2027-04-04', 3)).toBe('from 3 to 4 am');
+  });
+  it('says an ordinary hour as before', () => {
+    expect([span('2026-12-07', 23), span('2026-12-08', 11), span('2026-12-08', 12), span('2026-12-08', 7)]).toEqual(['from 11 pm to midnight', 'from 11 am to noon', 'from noon to 1 pm', 'from 7 to 8 am']);
   });
 });
