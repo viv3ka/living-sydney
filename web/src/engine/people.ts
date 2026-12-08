@@ -86,6 +86,8 @@ interface Tile extends Bound {
   whole: Layer[]; bytes: number;
   /** this frame: wanted, in view, the eye's distance to its nearest point */ seen: number; vis: boolean; near: number;
   flow?: { mesh: THREE.Mesh; link: Int32Array; mode: Uint8Array; attr: THREE.BufferAttribute };
+  /** its walking streams that start at a node the bake marks (byte 6), by the node: where a pulse's people leave */
+  outs: Map<number, Stream[]>;
 }
 /** What a click on a link finds: the tile, the link, where along the ray. */
 export interface LinkHit { key: string; tx: number; ty: number; i: number; dist: number; point: THREE.Vector3 }
@@ -218,7 +220,11 @@ export class People {
   /** A p tile's sections, as the worker decoded them: slots laid out and meshes made. Returns the bytes it keeps on the card. */
   add(key: string, tx: number, ty: number, s: Record<string, unknown>): number {
     const tile = readPTile(s, tx, ty), [cx, cz] = tile.origin, p = plan({ tile, P: this.P, D: this.D, movement: this.movement, strides: STRIDES });
-    const t: Tile = { key, tile, cx, cz, plan: p, data: texture(p.data), dyn: texture(p.dyn), off: p.off, cells: [], whole: [], bytes: (p.data.length + p.dyn.length) * 4, seen: -1, vis: false, near: Infinity };
+    const t: Tile = { key, tile, cx, cz, plan: p, data: texture(p.data), dyn: texture(p.dyn), off: p.off, cells: [], whole: [], bytes: (p.data.length + p.dyn.length) * 4, seen: -1, vis: false, near: Infinity, outs: new Map() };
+    for (const st of p.streams) {
+      if (st.mode !== 'walk') continue; const end = st.dir > 0 ? 0 : 1; if (((tile.s.d[st.link * 8 + 6] >> (end * 2)) & 3) === 0) continue;
+      const node = tile.s.e[st.link * 2 + end]; (t.outs.get(node) ?? t.outs.set(node, []).get(node)!).push(st);
+    }
     // each piece's cell, by the middle of its bounds; each cell's bounds, the union of its pieces'
     const size = TILE_M / CELLS, of = new Uint8Array(p.pieces.length), box = Array.from({ length: CELLS * CELLS }, () => ({ x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity, y: 0, n: 0 }));
     p.pieces.forEach((pc, k) => {
@@ -295,9 +301,11 @@ export class People {
     for (const pu of R) {
       const nodes = S.get(pu.station), span = spanOf(pu), t0 = ((pu.t > 1e11 ? pu.t : pu.t * 1000) - at) / 1000 + (span ? 0 : PULSE_DELAY);
       if (!nodes || (span ? t0 > DENSITY_AHEAD || t0 + span <= 0 : t0 < -900 || t0 > 600)) continue;
+      // none of this station's ways out in this tile: nothing to draw here
+      const mine = this.leaving(t, nodes); if (!mine.length) continue;
       // the links that leave this station's nodes, in every loaded tile: how many, to share the people between them
-      let links = 0; const mine: Stream[] = [];
-      for (const u of this.tiles.values()) { const seen = new Set<number>(); for (const st of this.leaving(u, nodes)) { if (!seen.has(st.link)) { seen.add(st.link); links++; } if (u === t) mine.push(st); } }
+      let links = 0;
+      for (const u of this.tiles.values()) { const seen = new Set<number>(); for (const st of u === t ? mine : this.leaving(u, nodes)) if (!seen.has(st.link)) { seen.add(st.link); links++; } }
       if (span) {
         for (const st of mine) {
           const o = st.i * 8, n = (pu.n / links) * st.share, c = Math.min((n * st.gap) / (span * st.speed), Math.max(0, 0.85 - p.dyn[o]));
@@ -326,8 +334,7 @@ export class People {
   /** A tile's walking streams that start at one of these nodes: any the bake marks in byte 6 (a station's, a stop's or a
    *  wharf's; the contract's amendments from wave 2) that the entry lists. */
   private leaving(t: Tile, nodes: Set<number>): Stream[] {
-    const out: Stream[] = [], d = t.tile.s.d, e = t.tile.s.e;
-    for (const st of t.plan.streams) { if (st.mode !== 'walk') continue; const end = st.dir > 0 ? 0 : 1; if (((d[st.link * 8 + 6] >> (end * 2)) & 3) !== 0 && nodes.has(e[st.link * 2 + end])) out.push(st); }
+    const out: Stream[] = []; for (const n of nodes) { const s = t.outs.get(n); if (s) for (const st of s) out.push(st); }
     return out;
   }
 
