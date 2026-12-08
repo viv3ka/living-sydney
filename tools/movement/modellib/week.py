@@ -37,7 +37,7 @@ from .trips import BANDS, BAND_KEYS
 
 FADE_M, FADE_MAX = 250.0, 1000.0
 RATIO_LIMIT = 4.0
-TIED_AT = 0.1
+TIED_AT = 0.5          # tied where the counts carry half a link's correction (the orchestrator, 8 December 2026)
 AM = (6, 10)          # the tide's hours: 6 to 10 am on a weekday
 
 

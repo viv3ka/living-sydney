@@ -111,8 +111,13 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
     marked = bool(inp.net.pushed.any())          # where riders walk their bicycles: the bake's marks, else the model's rule
     gaps = {'by': 'bake' if marked else 'model', 'links': int(A.gaps(inp.net).sum())}
     N.log(f'{city}: riders walk their bicycles on {gaps["links"]:,} links, ' + ('those the bake marks' if marked else 'found by the model\'s rule (the bake marks none)'))
-    rep = {'city': city, 'version': inp.net.version, 'bake': inp.net.bake, 'box': box, 'pushGaps': gaps, 'components': [c.describe() | {'load': {k: infos[c.key].get(k) for k in ('origins', 'trips', 'lost', 'meanKm', 'medianM', 'pairs', 'legs', 'balance')}} for c in comps],
+    rep = {'city': city, 'version': inp.net.version, 'bake': inp.net.bake, 'box': box, 'pushGaps': gaps, 'components': [c.describe() | {'load': {k: infos[c.key].get(k) for k in ('origins', 'trips', 'lost', 'meanKm', 'medianM', 'pairs', 'legs', 'balance', 'indoor', 'indoorCell', 'rate')}} for c in comps],
            'calibration': calib, 'centreKnots': getattr(inp, 'centre_knots', None), 'modes': {}}
+    if any(c.indoor for c in comps):
+        from modellib import malls as Ml
+        rep['malls'] = Ml.kept(city, inp.root)[1]
+        N.log(f"{city}: shops under one roof: {rep['malls']['centres']:,} centres of {rep['malls']['centresBefore']:,} ({rep['malls']['outlines']:,} outlines, "
+              f"{rep['malls']['buildings']:,} of them buildings, {rep['malls']['covered']:,} covered by one)")
     fits = {}
     for mode in modes:
         T, S, lo, fitset, why, thin, chosen, forms = fit_mode(city, mode, comps, loads, infos, inp, sites, E)
@@ -130,6 +135,8 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
                               'sites': {'matched': len(T.sites), 'fit': int(fitset.sum()), 'apart': int(T.apart.sum()), 'heldOut': int(sum(w is not None for w in why)), 'thin': int(thin.sum()),
                                         'keptOut': kept_out_list(T.sites)}, 'bandsBy': 'model',
                               'unmatched': Cn.unmatched([s for s in sites if s.mode == mode])}
+        rate = centre_rate(forms.get(chosen) or {}, infos.get('walk.centre') or {})
+        if mode == 'walk' and rate: rep['modes'][mode]['centreRate'] = rate
         for u in rep['modes'][mode]['unmatched']: print(f"{mode}: matched to no link: {u['name'][:60]} ({u['src']}; nearest {u['metres']} m)")
         print(f'{mode}: wrote {F.form_words(T, chosen)}; test:')
         for r in rows + [every]: print(f"   {r['set'][:70]:70s} {r.get('sites', 0):4d} sites, within 2x {r.get('withinTwo', 0)}, 3x {r.get('withinThree', 0)}; "
@@ -210,6 +217,13 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
     if 'walk' in fits: rep['councils'] = R.councils(inp, comps, fits['walk'][1], fits['walk'][3], infos)
     movement = {'asof': inputs_asof(city), 'volume': {'per': 14}, 'sources': sources.list, 'classes': classes,
                 'fit': {m: fit_json(rep['modes'][m], city) if m in rep['modes'] else {} for m in ('walk', 'ride')}}
+    # every figure a visitor reads is one the report bears, as the thing the words name (the review of e749ea1)
+    hows = [(m, movement['fit'][m].get('how')) for m in ('walk', 'ride') if m in rep['modes']] + \
+           [(s['id'], s['fit'].get('how')) for s in movement['sources'] if s and s.get('fit') and s['fit'].get('how')]
+    rep['howFigures'] = {k: read_figures(h) for k, h in hows if h}
+    bad = [f'{k}: {e}' for k, h in hows if h for e in check_how(rep['modes'].get(k) or rep['modes'].get('walk') or {}, h)]
+    N.log(f"{city}: the figures in each how, read back from the report: {rep['howFigures']}" + (f'; faults {bad}' if bad else ''))
+    if bad: _save(wd, tag, rep); raise SystemExit(f'{city}: a figure in a sentence the report does not bear: {bad}')
     with open(os.path.join(wd, f'movement-{tag}.json'), 'w') as f: json.dump(movement, f, separators=(',', ':'))
     np.savez_compressed(os.path.join(wd, f'weeks-{tag}.npz'), **{f'{m}_idx': weeks[m][0] for m in weeks}, **{f'{m}_bytes': weeks[m][1] for m in weeks},
                         **{f'{m}_baked': baked[m] for m in weeks})
@@ -299,30 +313,88 @@ def council_words(fc, city):
     return first if k == 0 else f"{first} and {number_words(k, 0)} other council{'s' if k > 1 else ''}"
 
 
+def centre_rate(form, info):
+    """The walks about a centre laid a person present where the counts' scale holds in full (the cells whose people present
+    within 800 m are at or above the knots' lower quartile), as the written form lays them: the scale times the walks laid
+    there on the network at scale one, over the people present there (loads.load's `rate`); and the walks the balance sends
+    a person there, beside it. None where the form leaves the centre out."""
+    s = (form.get('scales') or {}).get('walk.centre'); r = info.get('rate')
+    if not s or not r or not r.get('present'): return None
+    return {'walksAPerson': round(s * r['laid'] / r['present'], 3), 'sentAPerson': round(r['sent'] / r['present'], 3), 'scale': s,
+            'cells': r['cells'], 'present': r['present'], 'laidAtOne': r['laid'], 'sentAtOne': r['sent'],
+            'what': 'the walks about a centre laid a person present a weekday where the counts\' scale holds in full: the scale times the walks laid '
+                    'there on the network (not those made inside a shopping centre), over the people present there; sentAPerson, the walks the balance sends a person there'}
+
+
+def rate_words(x):
+    """The walks laid a person present, as a visitor reads them: 'eight short walks a day about a centre for every ten
+    people who come to it' under one, 'one short walk … for each person who comes to it' at one, '1.7 short walks …'
+    above; rounded to a tenth."""
+    r = round(float(x), 1)
+    if r < 1:
+        k = int(round(r * 10)); return f"{SMALL[k]} short walk{'' if k == 1 else 's'} a day about a centre for every ten people who come to it"
+    return f"{number_words(r)} short walk{'' if r == 1 else 's'} a day about a centre for each person who comes to it"
+
+
 def centre_words(m, city):
-    """What a visitor reads under "How this is known" for walking when the walks about a centre are written (the review of
-    8 December 2026, after decision 10): where the counts the model is fitted to are (other counts, never shown to the
-    fit, lie elsewhere), what they find there, what is assumed elsewhere, and the
-    whole of the model's walking against the survey's as one figure; a person present in words a visitor would use (the
-    round on the words: one who comes to a centre to work, to shop or eat, or off public transport, the jobs, visits and
-    people set down that the walks about a centre are sent by). None where the written form leaves them out."""
+    """What a visitor reads under "How this is known" for walking when the walks about a centre are written: where the
+    counts the model is fitted to are, what they find there, the walks the model lays a person present where the counts'
+    scale holds in full (centreRate: computed from the loads, the scale times the walks laid over the people present), that
+    the rate is assumed where fewer people are about than at any street the model was fitted to, and the whole of the
+    model's walking as written against the survey's (km.ratio). Every figure is one check_how reads back from the report
+    (the review of e749ea1, 8 December 2026). A person present in a visitor's words: one who comes to a centre to work, to
+    shop or eat, or off public transport. None where the written form leaves the centre out or the report lacks a figure."""
     t = m.get('forms') or {}; f = (t.get('forms') or {}).get(t.get('chosen')) or {}
-    s = (f.get('scales') or {}).get('walk.centre'); k = f.get('kmRatio'); where = council_words(m.get('fitCouncils'), city)
-    if not s or not where: return None
+    s = (f.get('scales') or {}).get('walk.centre'); where = council_words(m.get('fitCouncils'), city)
+    x = (m.get('centreRate') or {}).get('walksAPerson'); k = (m.get('km') or {}).get('ratio')
+    if not s or not where or x is None: return None
     laid = (((t.get('forms') or {}).get('laid') or {}).get('leftOut') or {}).get('medianRatio')
     more = 'more' if laid is None or laid < 1 else 'fewer'
     survey = SURVEY_NAME.get(city, 'the household travel survey')
-    if abs(s - 1) < 0.05:
-        a = (f"The model is fitted to walking counted on streets in {where}, where the counts find {more} people on foot than "
-             f"{survey} records: it lays one short walk a day about a centre for each person who comes to it {WHO}, as many as the "
-             f"counts bear out where they are made and an assumption elsewhere.")
-    else:
-        a = (f"The model is fitted to walking counted on streets in {where}. Where as many people are about as on most of those "
-             f"streets, the counts find "
-             f"{more} people on foot than {survey} records, and the model lays {number_words(s)} short walks a day about a centre for "
-             f"each person who comes to it {WHO}; it lays {'fewer' if s > 1 else 'more'} where fewer are about, and one, an assumption, "
-             f"where fewer are about than on any counted street.")
+    shift = '' if abs(s - 1) <= 0.05 + 1e-9 else f"it lays {'fewer' if s > 1 else 'more'} where fewer are about, and "
+    a = (f"The model is fitted to walking counted on streets in {where}. Where as many people are about as on most of those "
+         f"streets, the counts find {more} people on foot than {survey} records, and the model lays {rate_words(x)} {WHO}; "
+         f"{shift}where fewer are about than on any street it was fitted to, the rate is an assumption.")
     return a + (f" Over the whole city the model walks {km_words(k)}." if k else '')
+
+
+NUMBER_WORDS = re.compile(r"(?<![\w.])(\d[\d,]*(?:\.\d+)?|nought|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|"
+                          r"twenty|hundred|thousand|million|half|halves|quarter|third|twice|thrice|double|treble|triple)(?![\w])", re.I)
+
+
+def _figures(h):
+    """({councils, walksAPerson, kmRatio}: the figures `how` names, as numbers; [the numbers left that it does not name])."""
+    word = lambda w: float(SMALL.index(w.lower())) if w.lower() in SMALL else float(w.replace(',', ''))
+    out, rest = {}, h
+    for rx, key, val in ((r'and (\S+) other councils?\b', 'councils', lambda g: int(word(g[0]))),
+                         (r'lays (\S+) short walks? a day about a centre for every ten people', 'walksAPerson', lambda g: round(word(g[0]) / 10, 1)),
+                         (r'lays (\S+) short walks? a day about a centre for each person', 'walksAPerson', lambda g: word(g[0])),
+                         (r'as many kilometres as', 'kmRatio', lambda g: 1.0),
+                         (r'twice the kilometres', 'kmRatio', lambda g: 2.0),
+                         (r'(\S+) times the kilometres', 'kmRatio', lambda g: word(g[0]))):
+        mm = re.search(rx, rest)
+        if mm and key not in out:
+            out[key] = val(mm.groups()); rest = rest[:mm.start()] + ' ' + rest[mm.end():]
+    return out, [w for w in NUMBER_WORDS.findall(rest)]
+
+
+def read_figures(h):
+    """The figures walking's `how` names, as numbers: {councils (the other councils), walksAPerson, kmRatio}."""
+    return _figures(h or '')[0]
+
+
+def check_how(m, h):
+    """Each figure in a `how` read back from the report it was written from (the review of e749ea1, 8 December 2026): the
+    other councils the fit's sites lie in (fitCouncils), the walks laid a person where the scale holds in full
+    (centreRate.walksAPerson, to a tenth) and walking's kilometres over the survey's (km.ratio, to a tenth). Returns the
+    faults: a figure the report does not bear, or a number the check cannot name."""
+    named, rest = _figures(h or '')
+    fc = m.get('fitCouncils') or []
+    want = {'councils': len(fc) - 1 if fc else None,
+            'walksAPerson': round(float((m.get('centreRate') or {}).get('walksAPerson')), 1) if (m.get('centreRate') or {}).get('walksAPerson') is not None else None,
+            'kmRatio': round(float((m.get('km') or {}).get('ratio')), 1) if (m.get('km') or {}).get('ratio') is not None else None}
+    out = [f'{k}: the words say {v}, the report {want.get(k)}' for k, v in named.items() if want.get(k) is None or abs(float(v) - float(want[k])) > 1e-9]
+    return out + [f'a number the check cannot name: {w}' for w in rest]
 
 
 WHO = 'to work, to shop or eat, or off public transport'        # a person present: a job, a visit, one set down from a stop
@@ -705,6 +777,8 @@ def make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources
                'peopleWeekday': float(people.sum()),
                'countOnly': [{'name': T.sites[k].name, 'src': T.sites[k].src, 'count': round(float(y[k]), 1)} for k in zero],
                'withheld': held_back, 'observedCheck': check, '_vPage': v_page, '_baked': baked}
+    # the links a tenth would have tied (the rule before the orchestrator's decision on the review of e749ea1), beside it
+    summary['tiedAtATenth'] = summary['tied'] + int((((out[:, 3] & 3) == 1) & (np.asarray(wt)[idx_all] >= 0.1)).sum())
     if mode == 'walk':
         P, parts = inp.leisure()[:2]; on = P[idx_all]
         summary['paths'] = {'links': int(on.sum()), 'km': round(float(net.length[idx_all[on]].sum()) / 1000, 1), 'peopleWeekday': float(people[on].sum()),

@@ -230,8 +230,8 @@ def components(city, root=N.ROOT):
                     why="the walks about a centre between one thing and the next (shop to shop, office to food, stop to door), which a household "
                         "survey records too few of: one a day for each person present a weekday (a cell's jobs, the people its stops set down, "
                         "the visits its shops and places to eat take by the survey's trips to shop), to the places to go round it (shops and "
-                        "places to eat by those visits, a place to eat by its seats where the City of Melbourne counts them, a place visitors go by "
-                        "its visitors), within 800 m at the walks between shops' decay, held at both ends (loads.balance); one scale, fitted, where the counts "
+                        "places to eat by those visits, a place to eat by its seats where the City of Melbourne counts them; a place visitors go "
+                        "draws by walk.visitors alone, a visit laid once), within 800 m at the walks between shops' decay, held at both ends (loads.balance); one scale, fitted, where the counts "
                         "reach (decision 10: Inputs.centre_share)"))
     out.append(Comp('walk.centre.one', 'walk', 'cells', False, [('centre_draw', 1.0)], 2.0, 800, retail, weather='utility', res=100, origin='centre',
                     balanced=True, indoor=True, part='one',

@@ -236,7 +236,7 @@ _W = {}   # what the workers read, set before the pool forks
 
 
 def run(graph, O_xy, O_att, O, D_xy, D_att, D, cols, block=1500.0, batch=16, procs=8, seed=1, label='', pairs=None, arrivals=False, matrix=False,
-        indoor=None):
+        indoor=None, per_origin=False):
     """Loads for every column. O (n_origins, ko) origin masses; D (n_dest, kd) destination weights; *_att the (nodes,
     costs) of attach(). cols: list of dicts {o: column of O, d: column of D, beta: per km, reach: metres, pair: optional
     index into pairs}. A column with a pair spreads each origin's trips not by decay but by the journeys between units:
@@ -248,9 +248,11 @@ def run(graph, O_xy, O_att, O, D_xy, D_att, D, cols, block=1500.0, batch=16, pro
     instead the first column's decay between each origin and each destination in reach, exp(-beta d) (stats['matrix'] =
     (origin, destination, value) arrays), on the same perturbed costs as a run with the same origins, destinations,
     block, batch and seed lays them, so that trips balanced on it (loads.balance) are laid exactly as balanced. With
-    `indoor` = (each origin's unit, each destination's unit, -1 for none), the trips between an origin and a destination of
-    one unit (one shopping centre: malls.py) count in the origin's share as any other, and are made indoors, not laid
-    (stats['indoor'], per column)."""
+    `indoor` = (each origin's unit, each destination's unit, -1 for none[, each origin's cell, each destination's cell]),
+    the trips between an origin and a destination of one unit (one shopping centre: malls.py) count in the origin's share
+    as any other, and are made indoors, not laid (stats['indoor'], per column); with the cells, a unit's trips from a cell
+    to itself, never on a link, are told apart (stats['indoorCell']: the review of e749ea1). With `per_origin`, the trips
+    laid from each origin (stats['laidO'], (n_origins, ncols))."""
     t0 = time.time()
     oc = np.array([c['o'] for c in cols]); dc = np.array([c['d'] for c in cols])
     beta = np.array([c['beta'] for c in cols], float) / 1000.0; reach = np.array([c['reach'] for c in cols], float)
@@ -276,14 +278,15 @@ def run(graph, O_xy, O_att, O, D_xy, D_att, D, cols, block=1500.0, batch=16, pro
         pz.append((P.tocsr(), ou, du, part.astype(np.float32)))
     _W.update(G=graph, O_xy=O_xy, O_att=O_att, O=O.astype(np.float32), D_xy=D_xy, D_att=D_att, D=D.astype(np.float32), oc=oc, dc=dc,
               beta=beta, reach=reach, lim=lim, margin=margin, batch=batch, seed=seed, pc=pc, pairs=pz, arrive=arrivals, matrix=matrix,
-              indoor=indoor)
+              indoor=indoor, per_origin=per_origin)
     # edges by their source, for cutting a block's part out
     if 'esort' not in graph.__dict__:
         graph.esort = np.argsort(graph.src, kind='stable')
     loads = np.zeros((graph.nlinks, 2, len(cols)), np.float32)
     stats = dict(trips=np.zeros(len(cols)), lost=np.zeros(len(cols)), dsum=np.zeros(len(cols)), hist=np.zeros((len(cols), len(BINS) - 1)),
-                 indoor=np.zeros(len(cols)))
+                 indoor=np.zeros(len(cols)), indoorCell=np.zeros(len(cols)))
     if arrivals: stats['arrive'] = np.zeros((len(cols), len(D_xy)))
+    if per_origin: stats['laidO'] = np.zeros((len(O_xy), len(cols)))
     if matrix: stats['matrix'] = []
     _lib()
     if procs > 1 and len(jobs) > 1:
@@ -309,6 +312,7 @@ def _merge(loads, stats, res):
     if len(link): loads[link, d] += val        # each (link, direction) once in a block's result
     for k in stats:
         if k == 'arrive': dj, a = st[k]; stats[k][:, dj] += a       # each destination once in a block's result
+        elif k == 'laidO': oi, v = st[k]; stats[k][oi] += v          # each origin once in a block's result
         elif k == 'matrix': stats[k].append(st[k])
         else: stats[k] += st[k]
 
@@ -344,11 +348,15 @@ def _block(job):
     Dw = W['D'][dj]
     C = len(W['oc']); beta, reach = W['beta'], W['reach']
     Lb = np.zeros((len(src), C), np.float64)          # per CSR entry
-    st = dict(trips=np.zeros(C), lost=np.zeros(C), dsum=np.zeros(C), hist=np.zeros((C, len(BINS) - 1)), indoor=np.zeros(C))
-    same = None
+    st = dict(trips=np.zeros(C), lost=np.zeros(C), dsum=np.zeros(C), hist=np.zeros((C, len(BINS) - 1)), indoor=np.zeros(C), indoorCell=np.zeros(C))
+    lo = np.zeros((len(oidx), C)) if W.get('per_origin') else None
+    same = cell = None
     if W.get('indoor') is not None:          # origin and destination in one shopping centre: made indoors
-        iu_o, iu_d = W['indoor']
+        iu_o, iu_d = W['indoor'][:2]
         same = lambda bo: (iu_o[oidx[bo]][:, None] >= 0) & (iu_o[oidx[bo]][:, None] == iu_d[dj][None, :])
+        if len(W['indoor']) > 2:             # a cell's walk to itself, never on a link, told apart
+            ic_o, ic_d = W['indoor'][2:4]
+            cell = lambda bo: ic_o[oidx[bo]][:, None] == ic_d[dj][None, :]
     arr = np.zeros((C, len(dj))) if W.get('arrive') else None
     fm = [] if W.get('matrix') else None
     B = W['batch']
@@ -395,8 +403,11 @@ def _block(job):
             T = np.where(has[:, None], w / np.where(has, tot, 1)[:, None], 0) * Om[:, c][:, None]
             if same is not None:
                 sm = same(bo)
-                if sm.any(): st['indoor'][c] += float(T[sm].sum()); T = np.where(sm, 0.0, T)
+                if sm.any():
+                    sc = sm & cell(bo) if cell is not None else np.zeros_like(sm)
+                    st['indoorCell'][c] += float(T[sc].sum()); st['indoor'][c] += float(T[sm & ~sc].sum()); T = np.where(sm, 0.0, T)
             st['lost'][c] += float(Om[~has, c].sum()); st['trips'][c] += float(T.sum()); st['dsum'][c] += float((T * np.where(fin, dk, 0)).sum())
+            if lo is not None: lo[bo, c] += T.sum(1)
             st['hist'][c] += np.bincount(h.ravel(), weights=T.ravel(), minlength=len(BINS) - 1)
             if arr is not None: arr[c] += T.sum(0)
             k = T > 0
@@ -409,6 +420,7 @@ def _block(job):
         hit = (par_v >= 0) & (par_v < n) & (ekey[j] == q)
         edge = np.where(hit, eidx[j], -1)
         scatter(edge, S, Lb)
+    if lo is not None: st['laidO'] = (oidx, lo)
     if fm is not None:
         st['matrix'] = tuple(np.concatenate([p[k] for p in fm]) if fm else np.zeros(0) for k in range(3))
         return np.zeros(0, np.int64), np.zeros(0, np.int64), np.zeros((0, C), np.float32), st

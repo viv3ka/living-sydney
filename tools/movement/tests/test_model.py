@@ -1370,38 +1370,62 @@ class WalksAboutACentre(unittest.TestCase):
         self.assertEqual(F.choose({'laid': s(50, 1.0), 'level': s(55, 0.95), 'centre': s(54, 0.8), 'beside': s(54, 0.7)}), 'level')
 
     def test_a_visitor_reads_where_the_counts_are_and_what_is_assumed(self):
-        """The review of 8 December 2026, after decision 10, and the orchestrator's round on the words: walking's `how` is the
-        sentence a visitor reads (where the counts are, what they find, what is assumed elsewhere, the whole of the model's
-        walking against the survey's) and nothing else; the record's terms are `terms`, which the page does not show; riding
-        and a form without the centre carry no `how`. Viveka's rules: numbers under ten in words unless they carry a
-        decimal, nothing needless."""
+        """The review of e749ea1 (4): every figure in walking's `how` is one a script reproduces from the bake as the thing
+        the words name: the walks laid a person present where the counts' scale holds in full (centreRate, from the loads),
+        the councils the fit's sites lie in, and the kilometres of the week as written over the survey's (km.ratio). The
+        assumption is the rate, not a walk a person; the streets are those the model was fitted to. `how` is the sentence
+        alone, `terms` the terms; numbers under ten in words unless they carry a decimal."""
         import re, importlib
         model = importlib.import_module('model')
         fc = [{'name': 'Melbourne', 'sites': 90}, {'name': 'Yarra', 'sites': 5}, {'name': 'Bayside (Vic.)', 'sites': 1}]
-        form = lambda s, k, f=fc: {'forms': {'chosen': 'centre', 'forms': {'laid': {'leftOut': {'medianRatio': 0.43}}, 'centre': {'scales': {'walk.centre': s}, 'kmRatio': k}}},
-                                   'fitCouncils': f, 'test': [], 'testAll': {}}
-        s = model.centre_words(form(2.7085, 1.93), 'melbourne')
+        form = lambda s, k, x, f=fc: {'forms': {'chosen': 'centre', 'forms': {'laid': {'leftOut': {'medianRatio': 0.43}}, 'centre': {'scales': {'walk.centre': s}, 'kmRatio': 9.9}}},
+                                      'fitCouncils': f, 'test': [], 'testAll': {}, 'km': {'ratio': k}, 'centreRate': {'walksAPerson': x}}
+        s = model.centre_words(form(2.61, 1.93, 1.67), 'melbourne')
         self.assertIn('in the City of Melbourne and two other councils', s)
-        self.assertIn('2.7 short walks a day about a centre for each person who comes to it to work, to shop or eat, or off public transport', s)
-        self.assertIn('one, an assumption', s); self.assertIn('1.9 times the kilometres', s); self.assertIn("Victoria's household travel survey", s)
-        s1 = model.centre_words(form(1.04, 1.6), 'sydney')
-        self.assertIn('one short walk a day about a centre for each person who comes to it', s1); self.assertIn('an assumption elsewhere', s1)
+        self.assertIn('lays 1.7 short walks a day about a centre for each person who comes to it to work, to shop or eat, or off public transport', s)
+        self.assertNotIn('2.6', s); self.assertNotIn('one, an assumption', s); self.assertNotIn('counted street', s)
+        self.assertIn('it lays fewer where fewer are about, and where fewer are about than on any street it was fitted to, the rate is an assumption', s)
+        self.assertIn('1.9 times the kilometres', s); self.assertIn("Victoria's household travel survey", s)
+        s1 = model.centre_words(form(1.05, 1.6, 0.78), 'sydney')
+        self.assertIn('lays eight short walks a day about a centre for every ten people who come to it', s1)
+        self.assertNotIn('it lays fewer', s1); self.assertIn('the rate is an assumption', s1)
         self.assertIn('Household Travel Survey', s1); self.assertIn('1.6 times the kilometres', s1)
-        self.assertIn('twice the kilometres the survey records', model.centre_words(form(2.6105, 2.03), 'melbourne'))
-        self.assertIn('as many kilometres as the survey records', model.centre_words(form(2.6, 0.98), 'melbourne'))
-        self.assertIn('three times the kilometres', model.centre_words(form(2.6, 3.04), 'melbourne'))
-        self.assertIn('three short walks a day', model.centre_words(form(3.01, 1.6), 'melbourne'))
+        self.assertIn('lays one short walk a day about a centre for each person who comes', model.centre_words(form(1.4, 1.6, 1.02), 'sydney'))
+        self.assertIn('twice the kilometres the survey records', model.centre_words(form(2.6, 2.03, 1.7), 'melbourne'))
+        self.assertIn('as many kilometres as the survey records', model.centre_words(form(2.6, 0.98, 1.7), 'melbourne'))
+        self.assertIn('three times the kilometres', model.centre_words(form(2.6, 3.04, 1.7), 'melbourne'))
+        self.assertIn('three short walks a day', model.centre_words(form(3.4, 1.6, 3.01), 'melbourne'))
         self.assertEqual(model.council_words(fc[:2], 'melbourne'), 'the City of Melbourne and one other council')
         self.assertEqual(model.council_words(fc * 5, 'melbourne'), 'the City of Melbourne and 14 other councils')
-        for x in (s, s1, model.centre_words(form(2.6105, 2.03), 'melbourne'), model.centre_words(form(0.99, 1.0), 'sydney')):
+        for x in (s, s1, model.centre_words(form(2.6, 2.03, 1.7), 'melbourne'), model.centre_words(form(0.99, 1.0, 0.95), 'sydney')):
             self.assertIsNone(re.search(r'(?<![\d.,])\d(?![\d.,])', x), x)       # a numeral under ten carries a decimal
             self.assertIsNone(re.search(r"\b(no|nobody|nothing|none|own)\b", x, re.I))
             self.assertNotIn('Within two', x)
-        f = model.fit_json(form(2.7085, 1.93), 'melbourne')
+        f = model.fit_json(form(2.61, 1.93, 1.67), 'melbourne')
         self.assertEqual(f['how'], s); self.assertEqual(f['terms'], model.TERMS)                                   # the terms apart
-        f0 = model.fit_json(form(0.0, 1.1), 'melbourne')                                                           # the centre left out,
+        f0 = model.fit_json(form(0.0, 1.1, 1.0), 'melbourne')                                                      # the centre left out,
         self.assertNotIn('how', f0); self.assertEqual(f0['terms'], model.TERMS)                                    # as riding's
         self.assertIsNone(model.centre_words({'forms': {'chosen': 'laid', 'forms': {}}, 'fitCouncils': fc}, 'sydney'))
+        self.assertIsNone(model.centre_words({k: v for k, v in form(2.6, 2.0, 1.7).items() if k != 'centreRate'}, 'sydney'))   # nothing it cannot bear
+
+    def test_each_figure_in_how_is_read_back_from_the_report(self):
+        """The review of e749ea1 (4): a check reads every figure out of `how` and finds it, rounded as the words round it, in
+        what the bake reports; a figure the report does not bear, or one the check cannot name, is a fault (the run stops)."""
+        import importlib
+        model = importlib.import_module('model')
+        fc = [{'name': 'Sydney', 'sites': 90}, {'name': 'Waverley', 'sites': 5}, {'name': 'Randwick', 'sites': 2}]
+        m = {'forms': {'chosen': 'centre', 'forms': {'laid': {'leftOut': {'medianRatio': 0.6}}, 'centre': {'scales': {'walk.centre': 1.05}, 'kmRatio': 1.58}}},
+             'fitCouncils': fc, 'km': {'ratio': 1.6}, 'centreRate': {'walksAPerson': 0.78}}
+        h = model.centre_words(m, 'sydney')
+        self.assertEqual(model.read_figures(h), {'councils': 2, 'walksAPerson': 0.8, 'kmRatio': 1.6})
+        self.assertEqual(model.check_how(m, h), [])
+        self.assertEqual(model.check_how(m, model.paths_words('sydney')), [])
+        self.assertTrue(model.check_how(dict(m, centreRate={'walksAPerson': 1.3}), h))                  # the report moved: a fault
+        self.assertTrue(model.check_how(m, h.replace('1.6 times', '2.6 times')))
+        self.assertTrue(model.check_how(m, h + ' Seven of them are busy.'))                               # a figure the check cannot name
+        m2 = dict(m, km={'ratio': 2.03}, centreRate={'walksAPerson': 1.67}, forms={'chosen': 'centre', 'forms': {'centre': {'scales': {'walk.centre': 2.61}}}})
+        h2 = model.centre_words(m2, 'sydney')
+        self.assertEqual(model.read_figures(h2), {'councils': 2, 'walksAPerson': 1.7, 'kmRatio': 2.0}); self.assertEqual(model.check_how(m2, h2), [])
 
     def test_the_scale_reaches_as_far_as_the_sites(self):
         """The orchestrator's decision 10 of 8 December 2026: the fitted scale where the people present within 800 m are at
@@ -1474,6 +1498,140 @@ class WalksAboutACentre(unittest.TestCase):
         T = NS(fitted=[NS(kind='cells', key='ride.work'), NS(kind='cells', key='ride.errands')])
         self.assertEqual(F.forms(T), F.FORMS)
         self.assertEqual(F.scales(T, 'fit', [0.5, 2.0])[0].tolist(), [0.5, 2.0])
+
+class TheReviewOfE749ea1(unittest.TestCase):
+    """The orchestrator's decisions on the review of e749ea1 (8 December 2026): a visit laid once, a link tied only where
+    the counts carry half its correction, the paths' shore and drives, the pieces the mutations found untested, and the
+    shops under one roof."""
+
+    def test_a_visit_is_laid_once(self):
+        """(1) What walk.visitors lays as a visit to a place is not also in the centre's draw there: the draw is the shops'
+        and places to eat's visits alone, at counted places and at places on the default alike."""
+        from types import SimpleNamespace as NS
+        from modellib import loads as Ld
+        inp = Ld.Inputs.__new__(Ld.Inputs)
+        inp.ends = NS(a=lambda k: {'shops': np.array([[1.0, 0.0, 2.0]]), 'food': np.zeros((1, 3))}[k], has=lambda k: False)
+        inp._shop_visits = (10.0, ''); inp._eat = (np.array([[0.0, 0.0, 1.0]]), 'one each')
+        inp.visitor_mass = lambda: np.array([[0.0, 500.0, 300.0]])
+        np.testing.assert_allclose(inp.centre_draw(), [[10.0, 0.0, 30.0]])
+
+    def test_a_link_is_tied_where_the_counts_carry_half_its_correction(self):
+        """(2) Tied where the counts' share of a link's correction is at least a half (the Opera House's forecourt was tied on
+        a tenth, from a count 650 m away); estimated under it, its figure keeping whatever light correction it has."""
+        self.assertEqual(W.TIED_AT, 0.5)
+        self.assertEqual(W.basis(np.zeros(4, bool), np.array([0.1, 0.49, 0.5, 0.9])).tolist(), [1, 1, 2, 2])
+
+    def test_a_trail_beside_the_shore_is_on_the_shore(self):
+        """(3) The Bay Trail beside Beach Road runs 50 to 100 m from the water: a way of its own (a path, shared path,
+        cycleway, track or steps) within SHORE_PATH_M of the shore is the foreshore's; a street's footpath or a mall keeps
+        SHORE_M."""
+        import shapely
+        from modellib import leisure as Le
+        net = grid_net(n=5, step=100.0); m = net.mid
+        at = lambda x, y: int(np.nonzero((m[:, 0] == x) & (m[:, 1] == y))[0][0])
+        net.d[at(150, 400), 0] = N.K['shared']; net.d[at(350, 400), 0] = N.K['mall']; net.d[at(150, 300), 0] = N.K['path']
+        coast = shapely.linestrings([[0, 480], [400, 480]])            # 80 m above the top row
+        S = Le.choose(net, [], [coast], [])[1]
+        self.assertGreaterEqual(Le.SHORE_PATH_M, 80.0); self.assertLess(Le.SHORE_PATH_M, 180.0)
+        self.assertTrue(S[at(150, 400)]); self.assertFalse(S[at(250, 400)]); self.assertFalse(S[at(350, 400)]); self.assertFalse(S[at(150, 300)])
+
+    def test_a_bunker_is_no_beach(self):
+        """(3) Sand in a golf course is a bunker, not the shore: most of both cities' natural=sand is (the review of e749ea1)."""
+        import shapely
+        from modellib import leisure as Le
+        A = [(shapely.box(0, 0, 500, 500), 'golf', 'Links'), (shapely.box(100, 100, 120, 110), 'beach', ''),
+             (shapely.box(600, 0, 900, 40), 'beach', 'Brighton Beach'), (shapely.box(0, 600, 50, 650), 'park', '')]
+        self.assertEqual([b.bounds for b in Le.sands(A)], [(600.0, 0.0, 900.0, 40.0)])
+
+    def test_a_drive_through_a_park_is_the_parks_and_a_street_along_one_is_not(self):
+        """(3) A street's footpath is a park's only where the street's carriageway lies in the park as well, and the park is
+        DRIVE_PARK_M2 or more: Centennial Park's drives, not Elizabeth Street's footpath inside Redfern Park's outline."""
+        import shapely
+        from modellib import leisure as Le
+        net = grid_net(n=5, step=100.0); m = net.mid
+        at = lambda x, y: int(np.nonzero((m[:, 0] == x) & (m[:, 1] == y))[0][0])
+        road = [shapely.linestrings([[0, 206], [400, 206]])]              # a carriageway 6 m from the footpaths at y 200
+        big = shapely.box(-50, 100, 450, 450)                            # 17.5 ha, holding the road
+        self.assertGreaterEqual(big.area, Le.DRIVE_PARK_M2)
+        P = Le.choose(net, [big], [], [], road)[0]
+        self.assertTrue(P[at(50, 200)]); self.assertTrue(P[at(350, 200)])
+        edge = shapely.box(-50, 198, 450, 450)                            # the footpaths inside its outline, the road outside
+        P = Le.choose(net, [edge], [], [], [shapely.linestrings([[0, 194], [400, 194]])])[0]
+        self.assertFalse(P[at(50, 200)])
+        small = shapely.box(-10, 150, 210, 260)                           # a pocket park holding a bit of the road
+        self.assertLess(small.area, Le.DRIVE_PARK_M2)
+        self.assertFalse(Le.choose(net, [small], [], [], road)[0][at(50, 200)])
+        self.assertFalse(Le.choose(net, [big], [], [])[0][at(50, 200)])     # with no carriageway beside it, a footpath is no drive
+        R = [(road[0], 5, False, False, False, '0', 'Grand Drive', '', '', '', '', '', 'residential'),
+             (road[0], 8, False, False, False, '0', '', '', '', '', '', '', 'footway'),
+             (road[0], 4, False, False, True, '0', 'Eastern Distributor', '', '', '', '', '', 'motorway')]
+        self.assertEqual(len(Le.carriageways(R)), 1)                     # a street, not a path or a tunnel
+
+    def test_a_promenade_is_one_by_its_kind_as_well_as_its_name(self):
+        """(5) A street named a promenade (Beach Road, Saltwater Promenade) is a street: the named way must be a path by its
+        kind, and out of a tunnel."""
+        import shapely
+        from modellib import leisure as Le
+        ln = shapely.linestrings([[0, 0], [100, 0]])
+        road = lambda name, kind, tunnel=False: (ln, 5, False, False, tunnel, '0', name, '', '', '', '', '', kind)
+        R = [road('Beach Road', 'primary'), road('Saltwater Promenade', 'tertiary'), road('Bay Trail Promenade', 'footway'),
+             road('Esplanade Walk', 'path', True), road('Elwood Foreshore', 'cycleway'), road('Smith Street', 'footway')]
+        self.assertEqual(len(Le.promenade_ways(R)), 2)
+
+    def test_the_opera_houses_visitors_are_its_visitors_not_its_ticket_holders(self):
+        """(5) Where the State's row counts a place's ticket holders and Wikidata its visitors, the walk takes the visitors
+        and keeps the State's count beside them; elsewhere the State's count is taken first."""
+        import visitors as Vi
+        state = {'visitors': 1963925, 'year': '2024-25', 'src': 'nsw_visits'}
+        p = Vi.take_state({'name': 'Sydney Opera House', 'visitors': 10900000, 'year': '2026', 'src': 'wikidata'}, state, 'Sydney Opera House')
+        self.assertEqual((p['visitors'], p['src']), (10900000, 'wikidata')); self.assertEqual(p['ticketed']['visitors'], 1963925)
+        q = Vi.take_state({'name': 'Australian Museum', 'visitors': 900000, 'year': '2019', 'src': 'wikidata'}, state, 'Australian Museum')
+        self.assertEqual((q['visitors'], q['src']), (1963925, 'nsw_visits')); self.assertEqual(q['wikidataVisitors']['visitors'], 900000)
+        r = Vi.take_state({'name': 'Sydney Opera House', 'kind': 'attraction'}, state, 'Sydney Opera House')   # Wikidata silent
+        self.assertEqual(r['visitors'], 1963925)
+
+    def test_a_shop_is_not_a_place_visitors_go(self):
+        """(5) A place tagged as a shop draws as a shop; an aquarium naming no Wikidata item sells fish."""
+        import visitors as Vi
+        self.assertIsNone(Vi.kind({'tourism': 'attraction', 'shop': 'mall'}))
+        self.assertIsNone(Vi.kind({'tourism': 'gallery', 'shop': 'art'}))
+        self.assertIsNone(Vi.kind({'tourism': 'aquarium'})); self.assertEqual(Vi.kind({'tourism': 'aquarium', 'wikidata': 'Q1'}), 'aquarium')
+        self.assertEqual(Vi.kind({'tourism': 'museum'}), 'museum'); self.assertIsNone(Vi.kind({'tourism': 'hotel'}))
+
+    def test_a_walk_between_two_centres_is_laid_and_a_cells_walk_to_itself_is_told_apart(self):
+        """(5, 6) Only the walks between two places of one centre are made indoors: a walk to another centre is laid. A
+        centre's walk from a cell to itself, never on a link, is told apart from the walks taken off the links."""
+        net = grid_net(); G = A.Graph(net, 'walk', 'metric')
+        O_xy = np.array([[0.0, 0.0]]); O = np.array([[100.0]]); D_xy = np.array([[200.0, 0.0], [10.0, 0.0], [1000.0, 1000.0]]); D = np.ones((3, 1))
+        run = lambda indoor: A.run(G, O_xy, G.attach(O_xy, k=1), O, D_xy, G.attach(D_xy, k=1), D, [dict(o=0, d=0, beta=1.0, reach=3000)], procs=1, indoor=indoor)
+        _, s0 = run(None)
+        _, s1 = run((np.array([4]), np.array([5, 5, -1]), np.array([70]), np.array([72, 70, 900])))      # another centre: laid
+        self.assertEqual(float(s1['indoor'][0]), 0.0); self.assertEqual(float(s1['indoorCell'][0]), 0.0)
+        self.assertAlmostEqual(float(s1['trips'][0]), float(s0['trips'][0]), places=3)
+        _, s2 = run((np.array([4]), np.array([4, 4, -1]), np.array([70]), np.array([72, 70, 900])))      # one centre
+        self.assertGreater(float(s2['indoor'][0]), 0.0); self.assertGreater(float(s2['indoorCell'][0]), 0.0)
+        self.assertAlmostEqual(float(s2['trips'][0] + s2['indoor'][0] + s2['indoorCell'][0]), 100.0, places=3)
+
+    def test_each_origins_walks_laid_are_told(self):
+        """(4) The walks laid from each origin, for the walks laid a person present where the scale holds in full."""
+        net = grid_net(); G = A.Graph(net, 'walk', 'metric')
+        O_xy = np.array([[0.0, 0.0], [500.0, 500.0]]); O = np.array([[100.0], [40.0]]); D_xy = np.array([[200.0, 0.0], [10.0, 0.0]]); D = np.ones((2, 1))
+        _, st = A.run(G, O_xy, G.attach(O_xy, k=1), O, D_xy, G.attach(D_xy, k=1), D, [dict(o=0, d=0, beta=1.0, reach=3000)], procs=1,
+                      indoor=(np.array([4, -1]), np.array([4, 4]), np.array([70, 9]), np.array([72, 70])), per_origin=True)
+        np.testing.assert_allclose(st['laidO'][:, 0].sum(), st['trips'][0], rtol=1e-6)
+        self.assertLess(float(st['laidO'][0, 0]), 99.0); self.assertAlmostEqual(float(st['laidO'][1, 0]), 40.0, places=3)
+
+    def test_an_open_air_centre_is_not_one_roof(self):
+        """(6) Shops under one roof: an outline that is a building, or most of which one building covers, is a centre; an
+        open-air centre (Rouse Hill Town Centre's Main Street) is streets."""
+        import shapely
+        from modellib import malls as Ml
+        site = shapely.box(0, 0, 200, 100)
+        self.assertTrue(Ml.covered(site, True, []))
+        self.assertTrue(Ml.covered(site, False, [shapely.box(10, 10, 190, 90)]))
+        self.assertFalse(Ml.covered(site, False, [shapely.box(0, 0, 60, 100), shapely.box(100, 0, 160, 100)]))      # two parts of it, neither most
+        self.assertFalse(Ml.covered(site, False, []))
+
 
 if __name__ == '__main__':
     unittest.main()

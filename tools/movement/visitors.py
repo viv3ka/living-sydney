@@ -41,6 +41,26 @@ CLOSED = ('2020', '2021')  # the years the States' public health orders closed g
 TICKETED = {'Sydney Opera House': "the State's row counts its ticketed performances, tours and Badu Gili, not the people on its steps and forecourt"}
 
 
+def kind(t):
+    """The kind of place visitors go a place's OpenStreetMap tags make it (VISIT), or None: a place tagged as a shop draws as
+    a shop, and an aquarium that names no Wikidata item is a shop that sells fish."""
+    tour = t.get('tourism')
+    if tour not in VISIT or 'shop' in t: return None
+    if tour == 'aquarium' and not re.fullmatch(r'Q\d+', t.get('wikidata', '')): return None
+    return tour
+
+
+def take_state(p, entry, site):
+    """A place given the State's count of its visits (`entry`): the State's count stands first, Wikidata's kept beside it;
+    where the State's row counts ticket holders (TICKETED: the Opera House) and Wikidata gives the visitors, the walk takes
+    the visitors and keeps the State's count beside them. Returns the place."""
+    if site in TICKETED and p.get('src') == 'wikidata':          # the walk wants the visitors, not the ticket holders
+        p['ticketed'] = entry | {'why': TICKETED[site]}; return p
+    if p.get('src') == 'wikidata': p['wikidataVisitors'] = {'visitors': p['visitors'], 'year': p['year']}
+    p |= entry
+    return p
+
+
 def places(city, pbf):
     """OpenStreetMap's places visitors go, as endslib/osm.py keeps them (nodes, and areas at a point within them), with the
     Wikidata item each names: [{ref, name, kind, lat, lon, wikidata}]."""
@@ -50,9 +70,8 @@ def places(city, pbf):
     def inb(lon, lat): return W - pad < lon < E + pad and S - pad < lat < N + pad
     fab = osmium.geom.WKBFactory(); out = []
     for o in osmium.FileProcessor(pbf).with_locations().with_areas().with_filter(osmium.filter.KeyFilter('tourism')):
-        t = o.tags; tour = t.get('tourism')
-        if tour not in VISIT or 'shop' in t: continue
-        if tour == 'aquarium' and not re.fullmatch(r'Q\d+', t.get('wikidata', '')): continue     # a shop that sells fish
+        t = o.tags; tour = kind(t)
+        if tour is None: continue
         if o.is_node():
             lon, lat = o.location.lon, o.location.lat; ref = 'n%d' % o.id
         elif o.is_area():
@@ -124,11 +143,7 @@ def build(city, pbf=None, fetch=wikidata_visitors):
             entry = {'visitors': round(e['visits']), 'year': e['year'], 'src': 'nsw_visits'}
             if near:
                 for p in near[1:]: P.remove(p)          # one count, one place
-                p = near[0]
-                if e['site'] in TICKETED and p.get('src') == 'wikidata':          # the walk wants the visitors, not the ticket holders
-                    p['ticketed'] = entry | {'why': TICKETED[e['site']]}; continue
-                if p.get('src') == 'wikidata': p['wikidataVisitors'] = {'visitors': p['visitors'], 'year': p['year']}
-                p |= entry
+                take_state(near[0], entry, e['site'])
             else:
                 P.append({'ref': None, 'name': e['site'], 'kind': 'institution', 'lat': round(lat, 6), 'lon': round(lon, 6)} | entry)
     P.sort(key=lambda p: (-(p.get('visitors') or 0), p['name'], p['ref'] or ''))

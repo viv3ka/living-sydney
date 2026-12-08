@@ -156,10 +156,10 @@ class Inputs:
 
     def centre_draw(self):
         """Each cell's size as a place to go, in visits a weekday: its shops and places to eat at the visits a place takes (a
-        place to eat by its seats where the registry counts them: eat_places), and its places visitors go at their visitors a
-        year over 365."""
+        place to eat by its seats where the registry counts them: eat_places). A place visitors go is not in it: walk.visitors
+        lays each visit, and a visit is laid once (the orchestrator's decision on the review of e749ea1, 8 December 2026)."""
         v = self.shop_visits()[0]
-        return v * (self.ends.a('shops') + self.eat_places()[0]) + self.visitor_mass() / Cm.VISITOR_WALKS
+        return v * (self.ends.a('shops') + self.eat_places()[0])
 
     def visitor_mass(self):
         """Walks a weekday from the places visitors go in each cell: each place's visitors a year over 365, times the walks a
@@ -326,7 +326,7 @@ def load(inp, comp, beta=None, force=False):
     key = N.digest(inp.stamp(), inputs_key(inp, comp.mode), comp.describe(), beta, A.NOISE, MARGIN_SPEED, ATTACH, 'v5', mass_key(inp, comp),
                    *([N.digest(inp.leisure()[0]), PATH_ATTACH_M, STROLL] if uses_paths(comp) else []),
                    *([N.digest(inp.mall_cells()[0], Ml.RULE)] if comp.indoor else []),
-                   *([inp.centre_knots, CENTRE_REACH_M] if comp.part else []))
+                   *([inp.centre_knots, CENTRE_REACH_M, 'rate1'] if comp.part else []))
     d = os.path.join(N.work_dir(inp.city, inp.root), 'loads'); os.makedirs(d, exist_ok=True)
     path = os.path.join(d, f'{comp.key}-{key}.npy'); mpath = path[:-4] + '.json'
     if os.path.exists(path) and os.path.exists(mpath) and not force:
@@ -361,6 +361,7 @@ def load(inp, comp, beta=None, force=False):
         block = 1500 if comp.reach <= 2500 else 3000
     lim = comp.reach * (1 + A.NOISE / 2) + 600
     old = G.fastest; G.fastest = max(G.fastest, MARGIN_SPEED[comp.mode])
+    present, w = O[:, 0].copy(), None          # the people present at each origin, before the balance
     try:
         if comp.balanced:           # held at both ends: the trips balanced on the decays, then laid as balanced
             O, D, info['balance'] = balance(G, O_xy, O_att, O, D_xy, D_att, D, cols, block, inp.procs, comp.key)
@@ -375,9 +376,10 @@ def load(inp, comp, beta=None, force=False):
             info['balance']['sentByCouncil'] = {str(inp.codes[i]): round(float(s[i]), 1) for i in range(len(inp.codes)) if s[i] > 0}
         indoor = None
         if comp.indoor:             # shops under one roof are one place: the walks between two places of one centre made inside it
-            unit = inp.mall_cells()[0]; indoor = (Ml.of(O_xy, unit, inp.ends), Ml.of(D_xy, unit, inp.ends))
+            unit = inp.mall_cells()[0]; uo, co = Ml.of(O_xy, unit, inp.ends, cells=True); ud, cd = Ml.of(D_xy, unit, inp.ends, cells=True)
+            indoor = (uo, ud, co, cd)          # with the cells, a cell's walk to itself told apart
         L, st = A.run(G, O_xy, O_att, O, D_xy, D_att, D, cols, block=block, batch=16, procs=inp.procs, label=comp.key, pairs=pairs,
-                      arrivals=bool(getattr(comp, 'stroll', False)), indoor=indoor)
+                      arrivals=bool(getattr(comp, 'stroll', False)), indoor=indoor, per_origin=comp.part == 'fit')
     finally:
         G.fastest = old
     if getattr(comp, 'stroll', False):        # the walk along the paths, from where each walk to them ends
@@ -386,7 +388,13 @@ def load(inp, comp, beta=None, force=False):
         if L2 is not None:
             L = L + L2; st['dsum'] = st['dsum'] + st2['dsum']
     info['trips'] = st['trips'].round(1).tolist(); info['lost'] = st['lost'].round(1).tolist()
-    if comp.indoor: info['indoor'] = st['indoor'].round(1).tolist()
+    if comp.indoor: info['indoor'] = st['indoor'].round(1).tolist(); info['indoorCell'] = st['indoorCell'].round(1).tolist()
+    if comp.part == 'fit':          # where the fitted scale holds in full: the people present, the walks sent and laid from them
+        full = w >= 1.0
+        info['rate'] = {'cells': int(full.sum()), 'present': round(float(present[full].sum()), 1), 'sent': round(float(O[full, 0].sum()), 1),
+                        'laid': round(float(st['laidO'][full, 0].sum()), 1),
+                        'what': 'the cells whose people present within 800 m are at or above the lower quartile of the fit sites\' (the fitted scale in full): '
+                                'the people present there, the walks the balance sends from them and the walks laid from them on the network, at scale one'}
     info['meanKm'] = (st['dsum'] / np.maximum(st['trips'], 1e-9) / 1000).round(3).tolist()
     h = st['hist'].sum(0); c = np.cumsum(h) / max(h.sum(), 1e-9)
     info['medianM'] = float(np.interp(0.5, c, A.BINS[1:])) if h.sum() > 0 else None
