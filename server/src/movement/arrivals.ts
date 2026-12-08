@@ -101,13 +101,18 @@ export const PASS: Record<string, number> = { 'tv-gtfsr-tram': 30, 'tv-gtfsr-bus
 export const CADENCE: Record<string, number> = { 'tv-gtfsr-tram': 60, 'tv-gtfsr-vline': 60, 'tv-gtfsr-metro-train': 30, 'tv-gtfsr-bus': 30, 'tfnsw-trains': 30 };
 const LOOK = 15e3;
 /** The feeds whose hold is timed from the look that first showed the vehicle's place, not from its report's own time, with
- *  how long, ms. Sydney's trains: a train's report is 50 s old at the median when the watch first sees it (24 s at the tenth,
- *  144 s at the ninetieth), so a hold timed from the report met 45 s on the second look at one report, and a train passing a
- *  station was counted there. A train at a platform seldom gives two reports there (its next report lay within 10 m of the last
- *  in 798 of 17,454), so two reports cannot be asked of it; a place standing in the feed 30 s from the look that first showed
- *  it, three looks, brings the count at the stations trains alone serve to the timetable's (the morning of 8 December,
- *  handoff-hour.md, "The trains' hold"). */
-export const SEEN_HOLD: Record<string, number> = { 'tfnsw-trains': 30e3 };
+ *  how long, ms: every train feed of both cities. Sydney's trains: a train's report is 50 s old at the median when the watch
+ *  first sees it (24 s at the tenth, 144 s at the ninetieth), so a hold timed from the report met 45 s on the second look at
+ *  one report, and a train passing a station was counted there. A train at a platform seldom gives two reports there (its next
+ *  report lay within 10 m of the last in 798 of 17,454), so two reports cannot be asked of it. A place standing in the feed
+ *  45 s from the first look is met at 45 s where the server looks every 15 s, and at 60 s where a recording looks every 20:
+ *  one stale report cannot meet it. On the recorded hours of 7 December (looks every 15 s) it finds 0.91 and 0.90 of the
+ *  timetable at the stations trains alone serve in Sydney, 0.92 and 0.91 in Melbourne, with 2 to 8 stations at 1.5 times
+ *  or more, where 30 s left 12 in each of Sydney's: a tenth missed, none invented. The tail that stays (Homebush; Malvern,
+ *  West and Middle Footscray) is trains held by stations they run through, which wants the trip's stop pattern
+ *  (handoff-hour.md, round 5). Pinned on all three recordings of each city, the interval between looks stated in each
+ *  (tests/hour-round5.test.ts). */
+export const SEEN_HOLD: Record<string, number> = { 'tfnsw-trains': 45e3, 'tv-gtfsr-metro-train': 45e3, 'tv-gtfsr-vline': 45e3 };
 
 interface Seen {
   x: number; z: number; since: number; at: number; last?: Place; away: boolean; fix: Fix;

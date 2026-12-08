@@ -1,9 +1,14 @@
 /** The review of the present hour's fourth round (8 December 2026): a finding to a describe, each test failing before its mend.
  *  Runs in either city (CITY=sydney or CITY=melbourne); what one city alone can show is skipped in the other. */
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { CITY } from '../shared/city.ts';
+import type { Entity } from '../shared/model.ts';
 import { Store } from '../server/src/core/store.ts';
-import { at } from '../server/src/movement/day.ts';
+import { at, local } from '../server/src/movement/day.ts';
+import { ArrivalWatch, fixOf, SEEN_HOLD } from '../server/src/movement/arrivals.ts';
+import { servicesIn, Stations } from '../server/src/movement/stations.ts';
 import { PresentHour, readTables } from '../server/src/movement/hour.ts';
 import type { MovementReading } from '../shared/movement/shapes.ts';
 
@@ -28,5 +33,51 @@ describe("the weather's sentence: its 15% is taken on what the map draws, not on
     const { r, text } = said('2027-06-16', 8.5, 0.2);
     expect(least(r)).toBeGreaterThanOrEqual(0.85);
     expect(text).toBeUndefined();
+  });
+});
+
+/** A city's trains in a recording, cut by tools/movement/hour_fixtures.ts (tests/fixtures/hour/README.md), read back frame by
+ *  frame as the store held them. */
+function trainFrames(file: string): { t: number; entities: Entity[] }[] {
+  const x = JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/hour/' + file, import.meta.url))).toString()) as {
+    t: number[]; sources?: string[]; ids: string[]; kinds: string[]; labels: string[]; lines: string[]; rows: number[][] };
+  const frames = x.t.map((t) => ({ t, entities: [] as Entity[] }));
+  for (const row of x.rows) {
+    // the snapshots' fixture of round 4 keeps no feed (Sydney's trains alone); the others lead with it
+    const [src, id, kind, label, line, cars, lat, lon, t, a, b] = x.sources ? row : [-1, ...row];
+    for (let i = a; i <= b; i++) frames[i].entities.push({ id: x.ids[id], kind: x.kinds[kind], source: x.sources?.[src] ?? 'tfnsw-trains', lat, lon, t, label: x.labels[label], basis: 'observed', props: { line: x.lines[line] || undefined, cars: cars || undefined } } as Entity);
+  }
+  return frames;
+}
+
+describe("the trains' hold: 45 s from the look that first showed a train's place, in both cities, at any interval between looks", () => {
+  const S = new Stations(tables.stations), TRAINS = new Set(['suburban', 'intercity']);
+  const feeds = CITY.id === 'sydney' ? ['tfnsw-trains'] : ['tv-gtfsr-metro-train', 'tv-gtfsr-vline'];
+  /** The arrivals found at the stations trains alone serve with four or more timetabled, against the timetable over the same
+   *  minutes; and the median interval between looks. */
+  const replay = (file: string) => {
+    const frames = trainFrames(file), w = new ArrivalWatch(S), arrivals = frames.flatMap((f) => w.observe(f.t, f.entities.map(fixOf)));
+    const spans = new Map<number, number>(), gaps: number[] = [];
+    for (let i = 1; i < frames.length; i++) { const h = Math.floor(local(frames[i].t, CITY.timeZone).hour); spans.set(h, (spans.get(h) ?? 0) + (frames[i].t - frames[i - 1].t) / 3600e3); gaps.push(frames[i].t - frames[i - 1].t); }
+    const by = new Map<string, number>(); for (const a of arrivals) if (TRAINS.has(a.fix.kind)) by.set(a.station, (by.get(a.station) ?? 0) + 1);
+    const rows = [...S.byId.values()].filter((p) => [...p.modes].every((m) => TRAINS.has(m))).map((p) => { let u = 0; for (const [h, wt] of spans) u += (servicesIn(p.station, 'weekday', h) ?? 0) * wt; return { name: p.station.name, n: by.get(p.station.id) ?? 0, u }; }).filter((r) => r.u >= 4);
+    return { look: Math.round(gaps.sort((a, b) => a - b)[Math.floor(gaps.length / 2)] / 1000), n: rows.reduce((a, r) => a + r.n, 0), u: Math.round(rows.reduce((a, r) => a + r.u, 0)), high: rows.filter((r) => r.n / r.u >= 1.5).length };
+  };
+  it('holds every train feed of the city 45 s from the first look', () => {
+    for (const f of feeds) expect(SEEN_HOLD[f], f).toBe(45e3);
+  });
+  // the recordings: Monday 7 December from 8 am and from 5 pm (the server's history, a look every 15 s, as the server looks)
+  // and Tuesday 8 December from 7:45 am (the store's snapshots, a look every 20 s, where 45 s is met at 60)
+  const pinned: Record<string, [string, number, { n: number; u: number; high: number }][]> = {
+    sydney: [['sydney-trains-2026-12-07-0800.json.gz', 15, { n: 2333, u: 2564, high: 2 }], ['sydney-trains-2026-12-07-1700.json.gz', 15, { n: 2326, u: 2586, high: 6 }], ['sydney-trains-snapshots-0745.json.gz', 20, { n: 2715, u: 3447, high: 0 }]],
+    melbourne: [['melbourne-trains-2026-12-07-0800.json.gz', 15, { n: 3523, u: 3833, high: 8 }], ['melbourne-trains-2026-12-07-1700.json.gz', 15, { n: 3083, u: 3390, high: 6 }], ['melbourne-trains-snapshots-0745.json.gz', 20, { n: 3295, u: 4929, high: 3 }]],
+  };
+  for (const [file, look, want] of pinned[CITY.id] ?? []) it(`finds ${want.n} arrivals against ${want.u} timetabled, ${want.high} stations at 1.5 times or more (recorded, a look every ${look} s: ${file})`, () => {
+    const got = replay(file);
+    expect(got.look).toBe(look);
+    expect({ n: got.n, u: got.u, high: got.high }).toEqual(want);
+    // a tenth or so missed where the server looks every 15 s, and none invented
+    expect(got.n).toBeLessThanOrEqual(got.u);
+    if (look === 15) expect(got.n / got.u).toBeGreaterThan(0.88);
   });
 });

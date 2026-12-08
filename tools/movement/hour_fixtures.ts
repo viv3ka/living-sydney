@@ -6,6 +6,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { join } from 'node:path';
+import { loadRecorded } from './_recorded.ts';
 
 const [rec, csv] = process.argv.slice(2), out = 'tests/fixtures/hour';
 const near = (lat: number, lon: number, la: number, lo: number, m: number) => Math.hypot((lat - la) * 111e3, (lon - lo) * 111e3 * Math.cos((la * Math.PI) / 180)) <= m;
@@ -37,6 +38,24 @@ for (const h of ['0800', '1700']) cut(`sydney-history-2026-12-07-${h}.json.gz`, 
   writeFileSync(join(out, to), gzipSync(JSON.stringify({ t: frames.map((f) => f.t), ids, kinds, labels, lines, rows }), { level: 9 }));
   console.log(to, frames.length, 'frames', rows.length, 'reports');
 }
+// Each city's trains in each recording, for the hold's test (tests/hour-round5.test.ts): every frame, every train of the city's
+// train feeds, of each only what the arrivals read of a train, as `loadRecorded` gives it (a history row's report time is the
+// first frame its place appeared in, as the server's store would have it; its line and cars are not kept there). Each report
+// once, with the frames it stood in, and its feed.
+for (const [city, feeds] of [['sydney', ['tfnsw-trains']], ['melbourne', ['tv-gtfsr-metro-train', 'tv-gtfsr-vline']]] as const)
+  for (const [file, to] of [[`${city}-history-2026-12-07-0800.json.gz`, `${city}-trains-2026-12-07-0800.json.gz`], [`${city}-history-2026-12-07-1700.json.gz`, `${city}-trains-2026-12-07-1700.json.gz`],
+    ...(city === 'melbourne' ? [[`${city}-snapshots-2026-12-08-0745.jsonl.gz`, `${city}-trains-snapshots-0745.json.gz`]] : [])]) {
+    const frames = loadRecorded(join(rec, file)).frames, sources: string[] = [], ids: string[] = [], kinds: string[] = [], labels: string[] = [], lines: string[] = [];
+    const index = (l: string[], v: string) => { const i = l.indexOf(v); return i >= 0 ? i : l.push(v) - 1; };
+    // [source, id, kind, label, line, cars (0 where not given), lat, lon, report time, first frame, last frame]
+    const rows: (string | number)[][] = [], open = new Map<string, (string | number)[]>();
+    frames.forEach((f, i) => { for (const e of f.entities) { if (!(feeds as readonly string[]).includes(e.source)) continue;
+      const line = String(e.props?.line ?? ''), cars = Number(e.props?.cars ?? 0), key = `${e.id}|${e.kind}|${e.lat}|${e.lon}|${e.t}|${e.label}|${line}|${cars}`, o = open.get(key);
+      if (o && o[10] === i - 1) { o[10] = i; continue; }
+      const r = [index(sources, e.source), index(ids, e.id), index(kinds, e.kind), index(labels, e.label), index(lines, line), cars, e.lat, e.lon, e.t, i, i]; rows.push(r); open.set(key, r); } });
+    writeFileSync(join(out, to), gzipSync(JSON.stringify({ t: frames.map((f) => f.t), sources, ids, kinds, labels, lines, rows }), { level: 9 }));
+    console.log(to, frames.length, 'frames', rows.length, 'reports');
+  }
 if (!csv) process.exit(0);
 const lines = readFileSync(csv, 'utf8').replace(/^﻿/, '').split(/\r?\n/), day = '2026-09-25';
 writeFileSync(join(out, `com-pedestrian-hourly-${day}.csv`), [lines[0], ...lines.filter((l) => l.split(',')[1] === day)].join('\n') + '\n');
