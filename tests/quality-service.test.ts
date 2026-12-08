@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { HERE } from '../server/src/core/adapter.ts';
-import { COMING, emptyAnswer, FELL } from '../server/src/adapters/roads/_quality.ts';
+import { AFTER, COMING, emptyAnswer, FELL } from '../server/src/adapters/roads/_quality.ts';
 import type { Entity } from '../shared/model.ts';
 import { DAY, H, MIN, linesWorld, pedWorld } from './portals.ts';
 
@@ -390,6 +390,12 @@ describe.runIf(MEL)('the pedestrian adapter as the server runs it', () => {
     for (const id of [ID, 'com-transport-activity-counts', 'casey-pedestrian-hourly']) expect(sources.find((x) => x.id === id).limitations, id).not.toMatch(/[\w-]+\/[\w./-]+\.(json|ts|py)/);
     expect(sources.find((x) => x.id === ID).limitations).toMatch(/the map keeps what it had for forty minutes/);
     // the hour that fell, and the hours after it (the seventh review, 4 and 5)
-    expect(sources.find((x) => x.id === ID).limitations).toContain(`nine tenths of what the hour held. If not, every counter shows its usual, saying '${FELL}'`);
+    expect(sources.find((x) => x.id === ID).limitations).toContain(`nine tenths of the most the hour held. If not, every counter shows its usual, saying '${FELL}'`);
+    // the look again once a newer hour has come (the eighth review, 1), the hours held after (5), and the count lines' fall
+    expect(sources.find((x) => x.id === ID).limitations).toContain('once a newer hour has come');
+    expect(sources.find((x) => x.id === ID).limitations).toContain(`saying '${AFTER}'`);
+    const lines = sources.find((x) => x.id === 'com-transport-activity-counts').limitations;
+    for (const w of ['once a newer hour has come', `saying '${FELL}'`, `saying '${AFTER}'`]) expect(lines).toContain(w);
+    expect(lines).not.toContain('nine tenths');
   }, 120_000);
 });

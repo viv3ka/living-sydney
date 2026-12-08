@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { HERE } from '../server/src/core/adapter.ts';
 import { feedHour, lineHours, type LinePlace } from '../server/src/adapters/roads/melbourne-counts.ts';
-import { COMING, countsTable, EMPTY_FOR, FELL, sound, tableUsual, type Kept } from '../server/src/adapters/roads/_quality.ts';
+import { AFTER, COMING, countsTable, EMPTY_FOR, FELL, sound, tableUsual, type Kept } from '../server/src/adapters/roads/_quality.ts';
 import { judgeFeed, RULE, when, type Standing, type Verdict } from '../shared/movement/quality.ts';
 import type { Entity } from '../shared/model.ts';
 import { caseyWorld, DAY, H, linesWorld, MIN, pedWorld, type Moves } from './portals.ts';
@@ -326,12 +326,13 @@ describe.runIf(MEL)('the count adapters through what a portal can do', () => {
           if (e.basis === 'observed' && n != null && all != null && all >= 20 && n < all / 2) { short.push(iso(p.at)); break; }
         }
         if (p.at >= cut.to + H && p.list.some((e) => e.basis === 'observed')) after++;
-        // the hour that fell says so; the hours after it, first read while the cut lasts, that their counts are too few
+        // the hour that fell says so; the hours after it, first read while the cut lasts, that their counts are too few to show
+        // after it (the eighth review, 5)
         const why = new Set(p.list.filter((e) => e.basis !== 'observed').map((e) => String((e.props.quality as any)?.why)));
         if (p.list.length && !p.list.some((e) => e.basis === 'observed')) said.push(`${p.list[0].t - H === F2 ? 'fell' : 'after'}: ${[...why].join(' | ')}`);
       }, (at) => at >= cut.from && at < cut.from + 10 * MIN);
       expect(failed, 'failed polls').toBe(2);
-      expect([...new Set(said)], 'the words of every counter on its usual').toEqual([`fell: ${FELL}`, `after: ${COMING}`]);
+      expect([...new Set(said)], 'the words of every counter on its usual').toEqual([`fell: ${FELL}`, `after: ${AFTER}`]);
       expect(named.slice(0, 3), `${named.length} polls with the feed down for the hour that fell`).toEqual([]);
       expect(down.slice(0, 3), `${down.length} polls with the feed shown down`).toEqual([]);
       expect(short.slice(0, 3), `${short.length} polls showing counts under half the hour's`).toEqual([]);
