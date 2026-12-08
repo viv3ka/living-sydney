@@ -387,6 +387,23 @@ class WriteStep(unittest.TestCase):
         finally:
             shutil.rmtree(d)
 
+    def test_a_path_left_as_baked_is_counted_as_written(self):
+        """A path the model leaves as baked keeps the bake's week, and the report's people are the section as written: the
+        write gives the bake's people on the rows it kept (the third bakes again, where the report gave the model's)."""
+        from modellib import write as Wr
+        d = tempfile.mkdtemp()
+        try:
+            self.make_city(d)
+            _, s0 = ptile.read(os.path.join(d, 'p', '0_0.bin.gz'))
+            w = np.array([[200, 3, 140, 1 | (1 << 2)]], np.uint8)
+            proof = Wr.write(d, {(0, 0): {'w': (np.array([1]), w), 'keep': {'w': np.array([0, 2])}}}, {'asof': 'x'}, procs=1)
+            self.assertTrue(proof['ok'], proof)
+            _, s = ptile.read(os.path.join(d, 'p', '0_0.bin.gz'))
+            self.assertEqual(s['w'][[0, 2]].tolist(), s0['w'][[0, 2]].tolist())
+            self.assertAlmostEqual(proof['kept']['w'], float((2 ** (s0['w'][[0, 2], 0] / 14.0) - 1).sum()))
+        finally:
+            shutil.rmtree(d)
+
     def test_a_killed_write_heals(self):
         """The review of 4dd0d10 (finding 7): a write killed part way left p/*.bin.new.gz strays that codec.py would hash and
         ship, and the rerun reported its proof failed and exited 0. A write now clears strays first, swaps the tiles in only

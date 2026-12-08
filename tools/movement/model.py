@@ -169,6 +169,10 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
     for mode in modes:
         T = fits[mode][0]; idx_all, out = weeks[mode]; before = befores.pop(mode)
         people = 2 ** (out[:, 0] / 14) - 1
+        # the summary as written: a path left as baked keeps the bake's week, class 0, and its people are added once written
+        wk, kept = rep['modes'][mode]['week'], ~baked[mode]
+        wk['clustered'] = wk['classes']; wk['classes'] = int(len(np.unique(np.r_[out[kept, 1], [0] * bool((~kept).any())])))
+        wk['peopleWeekday'] = float(people[kept].sum()); wk['leftAsBaked']['peopleWeekdayModel'] = float(people[~kept].sum())
         for c_ in rep['modes'][mode]['week']['countOnly']: print(f"{mode}: the model laid nothing at {c_['name'][:60]}; its links carry its count, {c_['count']}")
         rep['modes'][mode]['km'] = R.person_km(inp, inp.net, idx_all, people, mode, before)
         alone = before[fits[mode][3]]; del before          # the kept form's people a weekday before any count corrects them
@@ -204,10 +208,15 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
             key = net.tx[idx_all].astype(np.int64) * 100000 + net.ty[idx_all].astype(np.int64)
             o = np.argsort(key, kind='stable'); key = key[o]; cuts = np.nonzero(np.diff(key))[0] + 1
             for st, en in zip(np.r_[0, cuts], np.r_[cuts, len(o)]):
-                rows = o[st:en]; i0 = idx_all[rows[0]]; rows = rows[~baked[mode][rows]]      # a path left as baked keeps the bake's week
-                if len(rows): tiles.setdefault((int(net.tx[i0]), int(net.ty[i0])), {})[sec] = (net.idx[idx_all[rows]], out[rows])
+                rows = o[st:en]; i0 = idx_all[rows[0]]; t = tiles.setdefault((int(net.tx[i0]), int(net.ty[i0])), {})
+                keep = baked[mode][rows]                       # a path left as baked keeps the bake's week
+                if keep.any(): t.setdefault('keep', {})[sec] = net.idx[idx_all[rows[keep]]]
+                if (~keep).any(): t[sec] = (net.idx[idx_all[rows[~keep]]], out[rows[~keep]])
         proof = Wr.write(inp.net_path, tiles, movement, procs=procs)
         rep['written'] = proof
+        for mode, sec in (('walk', 'w'), ('ride', 'r')):       # the week as written: the bake's on the paths left as baked
+            if mode in weeks and sec in proof.get('kept', {}):
+                wk = rep['modes'][mode]['week']; wk['leftAsBaked']['peopleWeekdayBake'] = proof['kept'][sec]; wk['peopleWeekday'] += proof['kept'][sec]
         print('written:', json.dumps(proof)[:600])
         _save(wd, tag, rep)
         Wr.require(proof)
@@ -576,7 +585,9 @@ def make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources
     baked = W.left_as_baked(net.kind[idx_all], out[:, 3] & 3, W.recreation_ground(inp.ends, net.mid[idx_all])) if mode == 'walk' else np.zeros(n, bool)
     summary = {'links': int(n), 'classes': K, 'observed': int((out[:, 3] & 3 == 3).sum()), 'tied': int((out[:, 3] & 3 == 2).sum()),
                'leftAsBaked': {'links': int(baked.sum()), 'km': round(float(net.length[idx_all[baked]].sum()) / 1000, 1),
-                               'what': 'paths in parks and on the shore, estimated, left with the bake\'s week (week.left_as_baked)'},
+                               'what': 'paths in parks and on the shore, estimated, left with the bake\'s week, class 0 (week.left_as_baked); '
+                                       'peopleWeekdayModel: what the model laid on them, not written; peopleWeekdayBake: the bake\'s week on them, '
+                                       'in peopleWeekday once written'},
                'peopleWeekday': float((2 ** (out[:, 0] / 14) - 1).sum()),
                'countOnly': [{'name': T.sites[k].name, 'src': T.sites[k].src, 'count': round(float(y[k]), 1)} for k in zero],
                'withheld': held_back, 'observedCheck': check, '_vPage': v_page, '_baked': baked}

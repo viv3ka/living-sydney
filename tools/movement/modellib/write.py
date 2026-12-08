@@ -37,12 +37,14 @@ def _section_ranges(b):
 
 
 def _write_tile(job):
-    """One tile: job = (path, {'w': (rows, bytes), 'r': (rows, bytes)}); the rows given take the bytes, every other row of
-    w and r keeps what the bake wrote (a link a mode may not use keeps its zero week)."""
+    """One tile: job = (path, {'w': (rows, bytes), 'r': (rows, bytes), 'keep': {'w': rows}}); the rows given take the bytes,
+    every other row of w and r keeps what the bake wrote (a link a mode may not use keeps its zero week). Returns, beside the
+    hashes, the weekday people the bake's week carries on the rows `keep` names, which the model leaves as baked."""
     path, upd = job
     head, s = ptile.read(path)
     raw_old = gzip.open(path).read()
     secs = {k: s[k] for k in KEEP}
+    kept = {k: float((2 ** (np.asarray(s[k], np.uint8)[rows, 0] / 14.0) - 1).sum()) for k, rows in upd.get('keep', {}).items()}
     for k in ('w', 'r'):
         a = s.get(k)
         if k in upd and a is not None:
@@ -55,7 +57,7 @@ def _write_tile(job):
     ok, why = same_but_weeks(raw_old, raw_new)
     if not ok:
         os.remove(tmp + '.gz'); raise ValueError(f'{path}: {why}')
-    return path, hashlib.sha256(raw_old).hexdigest()[:16], hashlib.sha256(raw_new).hexdigest()[:16]
+    return path, hashlib.sha256(raw_old).hexdigest()[:16], hashlib.sha256(raw_new).hexdigest()[:16], kept
 
 
 def strays(C):
@@ -113,8 +115,9 @@ def version(C, movement=True):
 
 
 def write(C, tiles, movement, procs=8):
-    """tiles: {(tx, ty): {'w': (rows, bytes (n, 4) uint8), 'r': ...}}; movement: the movement.json object. Returns a record
-    of what was written and the proof."""
+    """tiles: {(tx, ty): {'w': (rows, bytes (n, 4) uint8), 'r': ..., 'keep': {'w': rows left as baked}}}; movement: the
+    movement.json object. Returns a record of what was written and the proof, and the weekday people on the rows left as
+    baked (`kept`)."""
     removed = strays(C)
     before = city_files(C)
     with open(f'{C}/meta.json', encoding='utf-8') as f: meta0 = json.load(f)
@@ -126,23 +129,26 @@ def write(C, tiles, movement, procs=8):
         else: done = [_write_tile(j) for j in jobs]
     except BaseException:
         strays(C); raise
-    for path, _, _ in done: os.replace(path[:-3] + '.new.gz', path)       # every tile written and proved: swap them in
+    for path, *_ in done: os.replace(path[:-3] + '.new.gz', path)       # every tile written and proved: swap them in
     data = json.dumps(movement, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
     _replace_text(f'{C}/movement.json', data); _replace_text(f'{C}/movement.json.gz', gzip.compress(data, 9, mtime=0))
     meta = dict(meta0); meta['movement'] = 'movement.json'; meta['v'] = version(C)
     data = json.dumps(meta, separators=(',', ':')).encode('utf-8')
     _replace_text(f'{C}/meta.json.gz', gzip.compress(data, 9, mtime=0)); _replace_text(f'{C}/meta.json', data)
     after = city_files(C)
-    return prove(before, after, meta0, meta, done) | {'strays': removed}
+    kept = {}
+    for *_, k in done:
+        for sec, v in k.items(): kept[sec] = kept.get(sec, 0.0) + v
+    return prove(before, after, meta0, meta, done) | {'strays': removed, 'kept': kept}
 
 
 def prove(before, after, meta0, meta, done):
     """What changed: p tiles only inside w and r (checked per tile as it was written); no other file; meta.json only in v and
     movement."""
-    ptiles = {os.path.relpath(p, os.path.dirname(os.path.dirname(p))) for p, _, _ in done}
+    ptiles = {os.path.relpath(d[0], os.path.dirname(os.path.dirname(d[0]))) for d in done}
     changed = sorted(k for k in set(before) | set(after) if before.get(k) != after.get(k))
     other = [k for k in changed if k not in ptiles]
     meta_keys = sorted(k for k in set(meta0) | set(meta) if meta0.get(k) != meta.get(k))
-    return {'tiles': len(done), 'tilesChanged': sum(1 for _, a, b in done if a != b), 'otherFilesChanged': other,
+    return {'tiles': len(done), 'tilesChanged': sum(1 for d in done if d[1] != d[2]), 'otherFilesChanged': other,
             'metaKeysChanged': meta_keys, 'version': [meta0.get('v'), meta.get('v')],
             'ok': not other and set(meta_keys) <= {'v', 'movement'}}
