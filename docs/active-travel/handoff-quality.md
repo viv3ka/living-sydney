@@ -1902,3 +1902,145 @@ the old and say nothing of counts still to come.
 - **A start with no store** (`restart-bc` C4 and B5) as before: 14 minutes with no count lines on the map, 25 minutes of
   wrong counts.
 - **E**, when the log is whole (9:15 am on 9 December).
+
+## Round eight: the five things of round seven's review
+
+On `95e3af1`. Like rounds six and seven, it is not to be live before the day's log is whole (9:15 am on 9 December).
+Its commits and tests name the five items "the eighth review, 1" to "5", in the order of the message that asked for them.
+
+| Commit | What |
+|---|---|
+| `b3a17b2`, `9ce72ce` | 1, the look again at the turn taken at once: a test (red), then the code |
+| `daf4932`, `ffe6f16` | 2, the hours after held only while the fallen hour's last look failed |
+| `2914e0d`, `add5c66` | 3, the end of the hold dated from the first hour held that failed |
+| `fe73a6a` | 4, three tests: two runs, slow steps, the lines not held to nine tenths |
+| `edf9dd6`, `9e76986` | 4, a gap no longer ends the hold: a test (red), then the code. **Yours to keep or revert** |
+| `a50cf70`, `8e3d704` | 5, the words of the hours held after a fallen hour, and both caveats |
+
+### 1. A cut that begins in the ten minutes before the turn (`9ce72ce`)
+
+The look again at the hour shown, whole, once a newer hour has come, holding fewer than the look before it, is taken at
+once, its hour marked as fallen (`lesser`, `whole`), however long such looks have stood; for the pedestrian counters, the
+count lines and Casey's channels. Before, it was taken only once such looks had stood ten minutes, and the look again comes
+once, at the turn: a cut that began in the ten minutes before it was never taken and the hours after were not held.
+
+**Tested** (`tests/quality-service.test.ts`, through the runtime a minute at a time, red on `95e3af1`): every sum at 30% for
+100 minutes from 4:34, 4:30 and 4:27 pm (the hour shown turns at 4:36): no count under half the hour's, never impaired,
+counts again after. Red: 100, 95 and 95 minutes of counts under half the hour's.
+
+### 2. The hours after held only while the fallen hour failed its test (`ffe6f16`)
+
+The fallen hour's look, first or again whole, is tested as before (it qualifies and, for pedestrians, holds nine tenths
+of the most it held); whether its last look passed is kept in the store (`fellPassed`). One that passed is a revision: the
+hours after it are judged as with no fall before them. Item 1 needs this: taken at once, a harmless revision in the ten
+minutes before the turn would otherwise hold the next two hours.
+
+**Tested** (`tests/quality-portal.test.ts`, red on `9ce72ce`): one person taken off the hour from 2 pm for good at 4:00
+pm (its look taken at 4:10 and shown as counts) or at 4:31 (in the ten minutes before it turns, found by the look again at
+4:40), then (a) a true failure from the hour of 3 pm, 8% of the usual for good, or (b) the hour from 3 pm truly quiet, at
+30%: from ten minutes after the revision every poll as with no revision; from 4:40 to 5:35 pm, in (a) the feed impaired
+since 3 pm, in (b) counts. Red: held as too few from 4:40 to 6:35 pm, then impaired since 5 pm.
+
+### 3. The end of the hold dated from the first hour held that failed (`add5c66`)
+
+When the hours held after a fallen hour end on an hour that fails, the feed steps down dated from the first hour held that
+failed (`holdFailed`), which the server read failing and held back. The date is kept at each later look at that hour while
+it is the newest judged (`ended`), for each look at an hour is judged afresh from its first. Both marks are in the store.
+
+**Tested** (red on `ffe6f16`): the bound's test (every sum at 8% from 4 pm for good) now asks the feed down since 3 pm, the
+first hour held; the cut at 30% for 100 minutes past the turn with the hours from 3 pm truly at 8%: first impaired at 5:40
+pm, when the hour from 2 pm, read whole again with the cut over, passes and ends the hold: "Impaired since 3 pm: the hour
+from 4 pm held 8% of the usual count.", every down standing since 3 pm. Red: dated
+from 5 pm and from 4 pm.
+
+### 4. What no test held (`fe73a6a`, `edf9dd6`, `9e76986`)
+
+Each test fails on its mutant and passes on the code:
+
+- **The mark of a failing run forgotten** (x9): every sum at 30% from 4 pm for eight minutes, then again from 5:49 to 5:54:
+  the polls at 4:00, 4:05 and 5:50 fail and nothing is taken.
+- **The most it held, not the last look** (x3): the hour from 2 pm, first read at 3:40 and 3:45, losing 4% of what it
+  first held every 12 minutes from 3:50: taken at 4:00 at 96% and shown as counts, taken at 4:15 at 88% and held back,
+  never shown under nine tenths. (Begun at 3:40, as the reviewer's `slow-steps`, the hour is first read already at 96%, and 88% is 92% of
+  that; the test starts the drain after the first look.)
+- **Nine tenths for the lines too** (x7): the hour from 1 pm answered from 3:20 pm with the rows of 21 lines of its 40, for
+  good: one failed poll (3:30), taken at 3:45 and shown as counts.
+- **A gap of an hour ending the hold** (x4). Writing its test showed the rule doing harm, so I took the rule out, in a
+  commit of its own (`9e76986`); the hold mark (`hold`) stays in the store, read by nothing now, so that the commit
+  reverts alone. The test (`edf9dd6`, red at `fe73a6a`): every sum at 30% from 4 pm to 7 pm, the server stopped from
+  4:30 to 5:40 pm and started on its store, so the hour from 3 pm is never read: from 5:40 to 6:35 pm no count shown.
+  Red: 12 polls showing counts under half the hour's from 5:40. My probe (`gap.mts`, the reviewer's runtime a minute at
+  a time), with the rule and without:
+
+  | | with the gap rule (`fe73a6a`) | without (`9e76986`) |
+  |---|---|---|
+  | (a) the cut to 7 pm | **wrong counts 80 minutes** (5:40 to 7 pm) | "too few" 60 minutes, then wrong counts 20 (6:40 to 7 pm, past the two hours) |
+  | (b) the cut ended at 4:30, the hours from 3 pm truly at 8% | impaired at 5:40, since 4 pm | the same |
+  | (c) the cut to 7 pm, the hours from 3 pm truly at 8% | impaired at 5:40, since 4 pm | "too few" 60 minutes, then impaired at 6:40, since 4 pm |
+
+  The rule ended the hold at the first hour read after a gap, which a portal still cut shows as counts; without it, a
+  real failure across a gap is shown an hour later, each counter on its usual meanwhile, labelled. In (b) the look again
+  at the hour from 2 pm, read whole at 5:40, passes its test and ends the hold either way (item 2). **Yours**: keep it,
+  or revert `9e76986` and `edf9dd6` together.
+
+### 5. The words (`8e3d704`)
+
+A counter or line on its usual for an hour held after a fallen hour says "The counts for this hour are too few to show,
+after an hour whose counts fell."; "…so far are too few to show." stays for an hour whose counts so far would fail. The
+pedestrian caveat now reads: "An hour still holding fewer people ten minutes on is shown as it stands if the counters
+together count 40% of their usual and nine tenths of the most the hour held. If not, every counter shows its usual,
+saying 'The counts for this hour fell after they were first shown.' An hour read again once a newer hour has come,
+holding fewer people than before, is held to the same test at once. For two hours after an hour that fails the test, an
+hour short of 40% of the usual is shown by every counter's usual too, saying 'The counts for this hour are too few to
+show, after an hour whose counts fell.'" The count lines' caveat, after the sentence on each line, adds: "An hour
+holding rows from fewer lines than when it was last read is a failed poll; still so ten minutes on, it is shown as it
+stands if the lines together count 40% of their usual. If not, every line shows its usual, saying 'The counts for this
+hour fell after they were first shown.' An hour read again once a newer hour has come, holding rows from fewer lines
+than before, is held to the same test at once. For two hours after an hour that fails the test, an hour short of 40% of
+the usual is shown by every line's usual too, saying 'The counts for this hour are too few to show, after an hour whose
+counts fell.'"
+
+**Tested** (`a50cf70`, red on `9e76986`): the cut past the turn at 8% and 30% gives the hours after the new words; a unit
+test of the count lines on the afternoon of the fall, the hour from 2 pm as the fallen hour and as an hour after it; both caveats in
+the registry; the new words differ from the other two and say nothing of counts still to come.
+
+### Checked
+
+- Typecheck clean; `npm test` 412 passed, `CITY=melbourne npm test` 628 passed (thirteen more).
+- **The whole suite** at `8e3d704`, the scripts of rounds 4 to 7, each with and without the table's oldest minute, set
+  beside round seven's run at `ec26d2c`: every script the same but the timing in `ped-poll` and `fail-memory` (measured
+  apart below); `takeover-log7` (phase 2) the same. None of them holds a cut that begins in the ten minutes before the turn,
+  a fallen hour that passes, or a hold that ends failing; and they print both sentences of an hour on its usual as "too
+  few to show", so item 5 does not show in them (the tests hold it).
+- **The round-eight review's scripts** at `8e3d704`, beside the reviewer's runs at `95e3af1`; every difference is one of
+  the five, every other case the same:
+
+  | | `95e3af1` | `8e3d704` |
+  |---|---|---|
+  | `hold` H6, every sum at 30% for 100 minutes from 4:34, 4:30, 4:27 pm (1) | **wrong 100, 95, 95** | wrong 0; "too few" 100, 95, 95 |
+  | `hold` H4, a true failure from 3 pm after a half-hour cut, or after one person taken off (2) | "too few" 120 (4:39 to 6:39 pm), then impaired since 5 pm | impaired from 4:39 pm, since 3 pm |
+  | `hold` H5, a true quiet hour after the same (2) | "too few" 60 | "too few" 0, counts |
+  | `fall-real-cut`, the hour from 1 pm cut to 8% of its rows at 3:35 pm for good (3) | impaired at 6:22 pm, "Impaired: the hour from 4 pm held 8% …" | impaired at 6:22 pm, "Impaired since 2 pm: …" |
+  | `fall-real-cut`, one line in fifty taken off the hour from 1 pm (2) | impaired at 6:22 pm, on the hour from 4 pm | impaired at 4:22 pm on the hour from 2 pm, as it happened |
+
+  `hold` H9 and HA have no run at `95e3af1`: HA, every sum at 42% for four hours, shows 205 minutes of wrong counts (the
+  share rule, not now). `two-runs`, `slow-steps` and `store-size` as at `95e3af1`; `share-steps` the same figures.
+  `gap` as in item 4.
+- **Mutants**, each a copy of `8e3d704` with one thing put back or taken out, against the five quality test files: 30 of
+  31 caught. Round six's: m1 25 tests, m3 18, m4 4, m5 4, m6 3, m8 3. Round seven's: n1 26, n2 6, n3 2, n4 10, n5 4, n6 1,
+  n7 11, n8 20; x2 19, x3 1, x5 5, x6 1, x7 1, x9 1; the gap rule put back (x4 reversed) 1. Round eight's: the whole look
+  waiting ten minutes 3; a passed fall holding the hours after 5, `fellPassed` not stored 13; the end not dated 2, dated
+  at its first look only 2, `ended` not stored 4, `holdFailed` not stored 4, dated from the last hour held 1; the hours
+  after saying "…so far are too few to show." 3. **x8 survives** (the mark written at every failed poll, as round six
+  did): it changes only how often the store is written, which `store-size` shows (once in three failed polls) and the
+  time a failed poll takes. x1 (`hold` not stored) is no longer a mutant: nothing reads `hold` now.
+- **Node 22 at 640 MB**, as round seven's measures: a failed poll that sets B's mark 1.29 ms for pedestrians and 2.44 ms
+  for lines (1.35 and 2.48 at `ec26d2c`); a pedestrian poll 5.8 to 6.0 ms over three runs (5.9 to 6.0); the cold starts, the
+  daily download, the counts table (1.6 MB of heap, 5 ms to read) and the replay as before. The cold October download's
+  peak heap 120 MB in one run, beside 104 to 119 MB over six at `ec26d2c`.
+
+### Left, and yours
+
+- **The gap** (`9e76986`): a server away across the turn no longer ends the hold. Revert it to have the hold end there.
+- **The rule comparing an hour's share of its usual with the fallen hour's** (past the turn at 42%): waits for the log.
+- **E**, when the log is whole (9:15 am on 9 December).
