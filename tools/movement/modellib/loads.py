@@ -20,6 +20,30 @@ from .trips import BAND_KEYS, Ends, Stops
 ATTACH = {100: dict(k=6, reach=150.0, far=600.0), 200: dict(k=8, reach=200.0, far=800.0), 500: dict(k=8, reach=350.0, far=1500.0)}
 MARGIN_SPEED = {'walk': 0.8, 'ride': 0.6}   # the least cost a metre assumed when cutting a block's part of the network
 
+# The draws (the orchestrator's decision on the review of b24c1c4, 9 December 2026): a link's figure is the mean of k draws of
+# each origin's routes (assign.run), k by the component's draw group, one where none is named. The walks to and from stops
+# and from the places visitors go leave from few origins, each sending thousands, so that all of a station's walkers
+# followed one draw; the walks about a centre are the mean of k draws, each balanced on its own. The k's were chosen by
+# laying each component at one to 64 draws on two seeds, in both cities, and taking the cheapest set that holds nine in ten
+# of the estimated walking links of 1,000 or more a weekday within x1.13 of the other seed (docs/active-travel/
+# handoff-model.md, "The draw"); more draws of a bus stop's or a visitors' place's walks bought nearly nothing.
+SEED = 1
+DRAWS = {'walk.rail': 64, 'walk.tram': 32, 'walk.bus': 4, 'walk.visitors': 16, 'walk.centre': 8}
+
+
+def draw_group(comp):
+    """The group a component's draws are keyed to: the walks about a centre's two parts one, so that with one balance they
+    sum to the whole whatever the knots; every other component its own, so that errands, school and work from one home take
+    their own detours."""
+    return 'walk.centre' if getattr(comp, 'part', None) else comp.key
+
+
+def draws(inp, comp):
+    """What a component is drawn by, in every cache key that rests on it: the seed, the scheme and its k (inp.k, else
+    DRAWS, by its group)."""
+    k = getattr(inp, 'k', None); k = DRAWS if k is None else k
+    return {'seed': int(getattr(inp, 'seed', SEED)), 'scheme': A.SCHEME, 'k': int(k.get(draw_group(comp), 1))}
+
 
 def councils(city, ends, root=N.ROOT):
     """The council area (ABS 2021 LGA code, as a string; '' outside every one) of each 100 m cell's centre, cached."""
@@ -60,8 +84,9 @@ def _aggregate(mass, X, Y, res):
 class Inputs:
     """What every component of a city draws on: the network and its graphs, G's arrays, S's stops, the councils' rates."""
 
-    def __init__(self, city, box=None, inner=None, root=N.ROOT, city_path=None, procs=8):
+    def __init__(self, city, box=None, inner=None, root=N.ROOT, city_path=None, procs=8, seed=SEED, k=None):
         self.city, self.box, self.root, self.procs = city, box, root, procs
+        self.seed, self.k = int(seed), dict(DRAWS if k is None else k)          # the draws (draws, assign.run)
         self.net = N.load(city, box=box, root=root, city_path=city_path, procs=procs)
         self.net_path = city_path or N.city_dir(city, root)
         self.ends = Ends(city, root); self.stops = Stops(self.ends)
@@ -248,8 +273,9 @@ def calibrate_stops(inp, comp, target, what, sample=400, seed=3):
     D_att = G.attach(D_xy, **ATTACH[100])
     mids = (A.BINS[:-1] + A.BINS[1:]) / 2
 
-    def length(beta):
-        _, st = A.run(G, O_xy, O_att, O, D_xy, D_att, D, [dict(o=0, d=0, beta=beta, reach=comp.reach)], block=1500, batch=16, procs=inp.procs)
+    def length(beta):          # one draw a stop, the first of the component's
+        _, st = A.run(G, O_xy, O_att, O, D_xy, D_att, D, [dict(o=0, d=0, beta=beta, reach=comp.reach)], block=1500, batch=16, procs=inp.procs,
+                      seed=draws(inp, comp)['seed'], group=draw_group(comp))
         h = st['hist'][0]
         if what == 'median': c = np.cumsum(h) / h.sum(); return float(np.interp(0.5, c, A.BINS[1:]))
         return float((h * mids).sum() / h.sum())
@@ -280,8 +306,9 @@ def calibrate_cells(inp, comp, target, sample=500, seed=5):
     Dg = inp.dest(comp); nz = Dg > 0; D_xy = np.column_stack([inp.X[nz], inp.Y[nz]]); D = Dg[nz][:, None]
     D_att = G.attach(D_xy, **ATTACH[100])
 
-    def length(beta):
-        _, st = A.run(G, O_xy, O_att, O, D_xy, D_att, D, [dict(o=0, d=0, beta=beta, reach=comp.reach)], block=1500, batch=16, procs=inp.procs)
+    def length(beta):          # one draw an origin, the first of the component's
+        _, st = A.run(G, O_xy, O_att, O, D_xy, D_att, D, [dict(o=0, d=0, beta=beta, reach=comp.reach)], block=1500, batch=16, procs=inp.procs,
+                      seed=draws(inp, comp)['seed'], group=draw_group(comp))
         return float(st['dsum'][0] / max(st['trips'][0], 1e-9))
     lo, hi = 0.05, 12.0; b = max(comp.beta, 0.1); tries = []
     for _ in range(10):
@@ -322,8 +349,8 @@ def mass_key(inp, comp):
 
 def load(inp, comp, beta=None, force=False):
     """A component's loads (links, 2, columns) and what describes them, from the cache where it can."""
-    beta = comp.beta if beta is None else beta
-    key = N.digest(inp.stamp(), inputs_key(inp, comp.mode), comp.describe(), beta, A.NOISE, MARGIN_SPEED, ATTACH, 'v5', mass_key(inp, comp),
+    beta = comp.beta if beta is None else beta; dr = draws(inp, comp)
+    key = N.digest(inp.stamp(), inputs_key(inp, comp.mode), comp.describe(), beta, A.NOISE, MARGIN_SPEED, ATTACH, 'v6', dr, mass_key(inp, comp),
                    *([N.digest(inp.leisure()[0]), PATH_ATTACH_M, STROLL] if uses_paths(comp) else []),
                    *([N.digest(inp.mall_cells()[0], Ml.RULE)] if comp.indoor else []),
                    *([inp.centre_knots, CENTRE_REACH_M, 'rate1'] if comp.part else []))
@@ -334,7 +361,7 @@ def load(inp, comp, beta=None, force=False):
         return np.load(path, mmap_mode='r'), info
     t0 = time.time(); G = inp.graph(comp.mode)
     D_xy, D, D_att = destinations(inp, comp, G)
-    info = {'component': comp.key, 'beta': beta, 'reach': comp.reach, 'version': inp.net.version}
+    info = {'component': comp.key, 'beta': beta, 'reach': comp.reach, 'version': inp.net.version, 'draws': dr}
     pairs = None
     if comp.kind == 'stops':
         S = inp.stops; sel = (S.cls == comp.cls)
@@ -363,23 +390,24 @@ def load(inp, comp, beta=None, force=False):
     old = G.fastest; G.fastest = max(G.fastest, MARGIN_SPEED[comp.mode])
     present, w = O[:, 0].copy(), None          # the people present at each origin, before the balance
     try:
-        if comp.balanced:           # held at both ends: the trips balanced on the decays, then laid as balanced
-            O, D, info['balance'] = balance(G, O_xy, O_att, O, D_xy, D_att, D, cols, block, inp.procs, comp.key)
-            if comp.part:            # one balance, its walks laid in two parts: at the fitted scale and at one (decision 10)
-                w = inp.centre_share(O_xy, comp.part); whole = float(O[:, 0].sum())
-                O = np.maximum(O * w[:, None], O * 1e-9)       # every origin keeps a little: the same blocks, the same costs
-                info['balance']['part'] = {'of': comp.part, 'knots': inp.centre_knots, 'sent': round(float(O[:, 0].sum()), 1),
-                                           'share': round(float(O[:, 0].sum()) / max(whole, 1e-9), 4)}
-            r = np.clip(((O_xy[:, 1] - inp.ends.n0) // inp.ends.cell).astype(int), 0, inp.ends.h - 1)
-            c = np.clip(((O_xy[:, 0] - inp.ends.x0) // inp.ends.cell).astype(int), 0, inp.ends.w - 1)
-            k = inp.cidx[r, c]; s = np.bincount(np.where(k >= 0, k, len(inp.codes)), weights=O[:, 0], minlength=len(inp.codes) + 1)
-            info['balance']['sentByCouncil'] = {str(inp.codes[i]): round(float(s[i]), 1) for i in range(len(inp.codes)) if s[i] > 0}
         indoor = None
         if comp.indoor:             # shops under one roof are one place: the walks between two places of one centre made inside it
             unit = inp.mall_cells()[0]; uo, co = Ml.of(O_xy, unit, inp.ends, cells=True); ud, cd = Ml.of(D_xy, unit, inp.ends, cells=True)
             indoor = (uo, ud, co, cd)          # with the cells, a cell's walk to itself told apart
-        L, st = A.run(G, O_xy, O_att, O, D_xy, D_att, D, cols, block=block, batch=16, procs=inp.procs, label=comp.key, pairs=pairs,
-                      arrivals=bool(getattr(comp, 'stroll', False)), indoor=indoor, per_origin=comp.part == 'fit')
+        kw = dict(block=block, batch=16, procs=inp.procs, pairs=pairs, arrivals=bool(getattr(comp, 'stroll', False)), indoor=indoor,
+                  per_origin=comp.part == 'fit', seed=dr['seed'], group=draw_group(comp))
+        if comp.balanced:           # held at both ends: each draw's trips balanced on its decays, then laid as balanced
+            w = inp.centre_share(O_xy, comp.part) if comp.part else None       # one balance, two parts (decision 10)
+            L, st, O, whole, info['balance'] = lay_balanced(inp, G, O_xy, O_att, O, D_xy, D_att, D, cols, dr['k'], w, comp.key, kw)
+            if comp.part:
+                info['balance']['part'] = {'of': comp.part, 'knots': inp.centre_knots, 'sent': round(float(O[:, 0].sum()), 1),
+                                           'share': round(float(O[:, 0].sum()) / max(float(whole.sum()), 1e-9), 4)}
+            r = np.clip(((O_xy[:, 1] - inp.ends.n0) // inp.ends.cell).astype(int), 0, inp.ends.h - 1)
+            c = np.clip(((O_xy[:, 0] - inp.ends.x0) // inp.ends.cell).astype(int), 0, inp.ends.w - 1)
+            k = inp.cidx[r, c]; s = np.bincount(np.where(k >= 0, k, len(inp.codes)), weights=O[:, 0], minlength=len(inp.codes) + 1)
+            info['balance']['sentByCouncil'] = {str(inp.codes[i]): round(float(s[i]), 1) for i in range(len(inp.codes)) if s[i] > 0}
+        else:
+            L, st = A.run(G, O_xy, O_att, O, D_xy, D_att, D, cols, label=comp.key, draws=dr['k'], **kw)
     finally:
         G.fastest = old
     if getattr(comp, 'stroll', False):        # the walk along the paths, from where each walk to them ends
@@ -416,7 +444,37 @@ def rate_record(w, present, sent, laid):
 BALANCE = {'tries': 500, 'tol': 0.01, 'floor': 1e-6}   # the draws held to at most their share: at most this many rounds, within 1%, factors held above the floor
 
 
-def balance(G, O_xy, O_att, O, D_xy, D_att, D, cols, block, procs, label=''):
+def lay_balanced(inp, G, O_xy, O_att, O, D_xy, D_att, D, cols, k, w, label, kw):
+    """A component held at both ends as the mean of k draws, each balanced on its own draw's decays and laid as balanced on
+    the same draw (balance, assign.run's draw0). Each laying holds every destination to at most its share and every origin
+    to at most its mass, so their mean does; a balance on the mean of the draws' decays, laid on each draw's own, would not
+    be what was balanced, since a draw spreads each origin's walks by its own costs. The walks about a centre's two parts
+    take the same draws and the same balances (kept on `inp` for the second part and for the walks laid again when the
+    knots move), each laying its share `w` of what each origin sends, so that the parts sum to the whole whatever the knots.
+    Returns (loads, stats, each origin's walks sent (the mean over the draws; its part where `w` is given), the whole's, the
+    balance's record)."""
+    cache = inp.__dict__.setdefault('_balanced', {})
+    tag = (kw['group'], kw['seed'], float(cols[0]['beta']), N.digest(O, D, O_xy, D_xy))
+    L = st = None; sent = np.zeros(len(O)); whole = np.zeros(len(O)); hows = []
+    for j in range(k):
+        if (tag, j) not in cache:
+            cache[(tag, j)] = balance(G, O_xy, O_att, O, D_xy, D_att, D, cols, kw['block'], kw['procs'], f'{label} (draw {j + 1} of {k})',
+                                      seed=kw['seed'], group=kw['group'], draw=j)
+        Oj, Dj, how = cache[(tag, j)]
+        whole += Oj[:, 0]
+        if w is not None: Oj = Oj * w[:, None]
+        Lj, sj = A.run(G, O_xy, O_att, Oj, D_xy, D_att, Dj, cols, label=f'{label} (draw {j + 1} of {k})', draws=1, draw0=j, **kw)
+        L = Lj.astype(np.float64) if L is None else L + Lj
+        st = {q: np.array(v, np.float64) for q, v in sj.items()} if st is None else {q: st[q] + sj[q] for q in st}
+        sent += Oj[:, 0]; hows.append(how)
+    mean = lambda q, nd=1: round(float(np.mean([h[q] for h in hows])), nd)
+    rec = {'draws': k, 'rounds': max(h['rounds'] for h in hows), 'share': mean('share', 4), 'mass': hows[0]['mass'], 'sent': mean('sent'),
+           'unmade': mean('unmade'), 'unreached': mean('unreached'), 'drawsAtShare': mean('drawsAtShare', 4), 'drawsBelowHalf': mean('drawsBelowHalf', 4),
+           'factorsAtFloor': mean('factorsAtFloor', 4), 'pairs': int(round(np.mean([h['pairs'] for h in hows]))), 'byDraw': hows}
+    return (L / k).astype(np.float32), {q: v / k for q, v in st.items()}, (sent / k)[:, None], whole / k, rec
+
+
+def balance(G, O_xy, O_att, O, D_xy, D_att, D, cols, block, procs, label='', seed=SEED, group='', draw=0):
     """A component held at both ends (the orchestrator's decision 9 of 8 December 2026): each origin sends at most its mass,
     each destination draws at most its share of all that is sent (its weight over the weight of every destination any origin
     reaches), and the trips between them follow each origin's mass times each destination's weight times the decay. A factor
@@ -429,9 +487,10 @@ def balance(G, O_xy, O_att, O, D_xy, D_att, D, cols, block, procs, label=''):
     tenth the floor, after 60 rounds), while the draws held to at most their share come down to it from above and send the
     same walks within 0.1% (on Sydney's centre all 500 rounds run, the draws still above their share being those whose
     walkers reach nothing else, and the walks sent change by 0.03% between the 200th round and the 500th). Returns the origins' masses and the destinations' weights that a production-held run (assign.run, on the same
-    perturbed costs) lays as balanced, and what was found."""
+    perturbed costs: the same seed, group and draw) lays as balanced, and what was found."""
     from scipy.sparse import csr_matrix as _csr
-    _, st = A.run(G, O_xy, O_att, O, D_xy, D_att, D, cols, block=block, batch=16, procs=procs, label=label + ' (decays)', matrix=True)
+    _, st = A.run(G, O_xy, O_att, O, D_xy, D_att, D, cols, block=block, batch=16, procs=procs, label=label + ' (decays)', matrix=True,
+                  seed=seed, group=group, draws=1, draw0=draw)
     oi, dj, f = st['matrix']
     F = _csr((f, (oi, dj)), shape=(len(O), len(D)))
     o, d = O[:, 0].astype(np.float64), D[:, 0].astype(np.float64)
@@ -459,8 +518,7 @@ def balance(G, O_xy, O_att, O, D_xy, D_att, D, cols, block, procs, label=''):
     N.log(f"{label}: balanced in {how['rounds']} rounds, {how['sent']:,.0f} of {how['mass']:,.0f} sent, {how['unmade']:,.0f} beyond the draws' share, "
           f"{how['unreached']:,.0f} with nothing in reach; {how['drawsAtShare']:.0%} of draws within 5% of their share, {how['drawsBelowHalf']:.0%} below half of it, "
           f"{how['factorsAtFloor']:.0%} of factors at the floor")
-    # every origin that had mass keeps a little, so that the run's blocks, and so its perturbed costs, are the same
-    O2 = np.where(o > 0, np.maximum(sent, o * 1e-9), 0)[:, None]
+    O2 = np.where(o > 0, sent, 0)[:, None]       # an origin's draws are its own, whatever else is sent (assign.draw_key)
     return O2, w[:, None], how
 
 
@@ -506,7 +564,7 @@ def stroll(inp, comp, arrive, st1):
     if want <= 0 or trips <= 0:
         how['stroll'] = {'meanM': 0.0, 'why': 'the walk to the paths alone is as long as the survey\'s'}; return None, None, how
     P, _, pxy, pm, pnodes = inp.leisure()
-    G = inp.graph(comp.mode)
+    G = inp.graph(comp.mode); dr = draws(inp, comp); grp = draw_group(comp) + ' on from the paths'
     att = G.attach_marked(pxy, pnodes, PATH_ATTACH_M, k=ATTACH[100]['k'], fallback=ATTACH[100])
     D = pm[:, None]; go = arrive > 0
     rng = np.random.default_rng(STROLL['seed']); idx = np.nonzero(go)[0]
@@ -514,7 +572,7 @@ def stroll(inp, comp, arrive, st1):
 
     def length(b):
         _, s = A.run(G, pxy[pick], (att[0][pick], att[1][pick]), np.ones((len(pick), 1)), pxy, att, D, [dict(o=0, d=0, beta=b, reach=comp.reach)],
-                     block=1500, batch=16, procs=inp.procs)
+                     block=1500, batch=16, procs=inp.procs, seed=dr['seed'], group=grp)
         return float(s['dsum'][0] / max(s['trips'][0], 1e-9))
     lo, hi = STROLL['lo'], STROLL['hi']; b = 1.0; tries = []
     for _ in range(STROLL['tries']):
@@ -527,7 +585,7 @@ def stroll(inp, comp, arrive, st1):
     old = G.fastest; G.fastest = max(G.fastest, MARGIN_SPEED[comp.mode])
     try:
         L2, s2 = A.run(G, pxy[go], (att[0][go], att[1][go]), arrive[go][:, None], pxy, att, D, [dict(o=0, d=0, beta=b, reach=comp.reach)],
-                       block=1500, batch=16, procs=inp.procs, label=comp.key + ' on from the paths')
+                       block=1500, batch=16, procs=inp.procs, label=comp.key + ' on from the paths', seed=dr['seed'], group=grp, draws=dr['k'])
     finally:
         G.fastest = old
     how['stroll'] = {'beta': round(b, 4), 'wantM': round(want, 1), 'meanM': round(float(s2['dsum'][0] / max(s2['trips'][0], 1e-9)), 1),
