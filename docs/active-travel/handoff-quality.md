@@ -2163,3 +2163,45 @@ Round eight said `hold` H9 and HA had no run at `95e3af1`. They had, with the sa
 - **The rule comparing an hour's share of its usual with the fallen hour's** (HA, every sum at 42% for four hours, 205
   minutes of wrong counts): waits for the log.
 - **E**, when the log is whole (9:15 am on 9 December).
+
+## Round ten: a second take of the fallen hour
+
+On `c5f469f`. Like rounds six to nine, it is not to be live before the day's log is whole (9:15 am on 9 December) and the
+reader prints nothing against it.
+
+| Commit | What |
+|---|---|
+| `5e2c077` | a test (red) |
+| `5d57dc1` | the line |
+
+While the hours after a fallen hour are held, the feed stays on the fallen hour, and every poll reads it again whole.
+Where such a look holds fewer, it is taken again at once, and every take cleared `hold` and `holdFailed`; so a table still
+draining during the hold lost the date the hold's end is impaired from, which came out an hour or two late, never early.
+This was the survivor y16, and a visitor could see it. Now a second take of the hour already fallen keeps both marks; a
+take of any other hour clears them as before (the reviewer's sketch).
+
+**Tested** (`tests/quality-portal.test.ts`, red at `5e2c077`): every sum at 8% from 4 pm for good, and the hour from 2 pm
+read with one person fewer from 5:50 pm (the hour from 4 pm shown) or from 6:36 pm (as the hold ends): first down at
+6:40 pm, "Impaired since 3 pm: the hour from 5 pm held 8% of the usual count.". Red: "Impaired since 4 pm" and "Impaired:
+the hour from 5 pm". At 6:40 pm the look again comes first in the poll that ends the hold, so the second take shows only
+in the date.
+
+### Checked
+
+- At `5d57dc1`: typecheck clean; `npm test` 412 passed, `CITY=melbourne npm test` 637 passed (two more).
+- **The reviewer's round-ten scripts**, run here at `c5f469f` (the same as the reviewer's runs there) and at `5d57dc1`:
+  `retake` now "Impaired since 3 pm" in all three cases (it read "since 3 pm", "since 4 pm" and "Impaired: the hour from
+  5 pm"); `gap2`, `hold`, `first-failed` and `fall-real-cut` the same.
+- **Mutants of the take**, each a copy of `5d57dc1` with one thing changed, against the five quality test files (251
+  tests): four of eight caught, each by an assertion. Every take clearing `hold` and `holdFailed` (the line put back) 2
+  tests; a second take clearing `holdFailed` 2; a second take clearing `hold` 1 (the 6:36 pm case: the end then compares
+  with the fallen hour, not the last held); `fellFrom` forgotten on a second take 1 (the hour losing 4% every 12 minutes, the eighth review, 4).
+  Four survive:
+  - **A take of another hour keeping the old marks** (no take clears them; and y16 as the reviewer wrote it, which keeps
+    `ended` too). A take is only of the hour the feed last judged (`fewer`), and the hours held after a fallen hour do not
+    step the feed, so while the marks are held the feed's hour is the fallen one. I found no way to such a take; I have
+    not proved there is none.
+  - **A second take keeping `ended`**: equivalent. `ended` is set only where the hold ends, after `fell` is cleared, and
+    the first take clears it.
+  - **A second take keeping `fellPassed`**: equivalent. Each adapter calls `fell` on the same hour straight after
+    `lesser`, and `fell` sets or clears `fellPassed` at every look at the fallen hour.
