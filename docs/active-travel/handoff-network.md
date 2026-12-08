@@ -42,7 +42,10 @@ in brief:
   1 m in from the kerb on the left of that direction, one way. Its kind is `lane` where OpenStreetMap maps a lane on that side
   (`cycleway`, `cycleway:left` and so on), `cycleway` for a track, `street` otherwise. Each tapers over its last 8 m into its
   street's centre at the junction, so every street meeting there shares one node. Where a street has no footpath on a side (a
-  service lane, or `sidewalk=no`), people walk on that edge too: the riding link there is also a walking one.
+  service lane, or `sidewalk=no`), people walk on that edge too: the riding link there is also a walking one. A motorway or
+  motorway ramp is ridden only where its `bicycle` tag says yes, and not where Transport for NSW's network calls it *Vehicle
+  (motor) Only*, nor a ramp that leads only onto or off one (`motor_only`; see "8 December 2026: motorways closed to
+  riders" below).
 - *Crossings*: the junction step's (signalised, marked or unmarked), each mapped crossing way, and at every junction an
   implied crossing of each arm just beyond its corners (`unmarked`, `mapped` 0), unless a mapped crossing stands within 25 m
   on that arm, the arm is a motorway, a deck or a tunnel, or a side has no footpath to reach. A divided road's two
@@ -727,3 +730,138 @@ about 200 m short of its north end and leads nowhere, as mapped.
   node `stations.json` lists, a stop's and a wharf's as well as a station's; five listed station nodes keep a stop's mark.
   Union's nodes moved from the replacement bus stop to its platforms.
 - **L.** Nothing new beyond the riding weeks the model writes on the links marked with bit 7.
+
+## 8 December 2026: motorways closed to riders
+
+The model's review found riders on the Cahill Expressway (−33.86574, 151.21358, 140 a weekday) and on its on-ramp at
+Macquarie Street (−33.86567, 151.21295). Commit 7097ac0 takes them off. Nothing is baked: the mend goes into the next
+Sydney bake, on the orchestrating session's word.
+
+### What gave them the riding bit
+
+They are not on the Cahill Expressway itself. Its northbound way through the tunnel (4354635) is tagged `bicycle=no` and
+its southbound way (4989960) carries no tag; the bake leaves both without riders. The riders were on the ramps beside it,
+which OpenStreetMap tags as a ride along the shoulder from Macquarie Street to Woolloomooloo:
+
+| way | what | tags |
+|---|---|---|
+| 4990149, 4990150 | the on-ramp from Macquarie Street and Shakespeare Place (99 m, 81 m) | `motorway_link`, `bicycle=yes`, `cycleway=shared_lane` |
+| 207664259, 785917938 | the on-ramp on down to the tunnel (35 m, 243 m) | `motorway_link`, `bicycle=yes`, `cycleway=shoulder` |
+| 304056519 | the Cahill Expressway where the ramp joins it (4 m) | `motorway`, `bicycle=designated`, `cycleway=shared_lane` |
+| 52106169, 173918035, 1326375150, 207664251 | the Cowper Wharf Road exit (140, 142, 12 and 18 m) | `motorway_link`, `bicycle=yes`, `cycleway=shoulder` or `shared_lane` |
+
+The bake's rule is that a motorway or its ramp (class 0) carries riders only where its `bicycle` tag says yes (`yes`,
+`designated`, `permissive` and the like); a trunk road carries them unless the tag says no. The rule followed the tags.
+The tags are wrong. Transport for NSW's bicycle network (CC BY, already an input of the bake) calls the Cahill Expressway's
+carriageway there *Vehicle (motor) Only*, and has no riders' line along the Macquarie Street ramps. Spring Cycle's rules
+say that riding the lanes of the Harbour Bridge, the Cahill Expressway and the Western Distributor is illegal in normal
+traffic. Bicycles may not ride there.
+
+### How far the rule reaches
+
+Riding km on carriageways where OpenStreetMap or the road's class says bicycles may not go (a way's length times the
+directions it is ridden in, from the kept states):
+
+| | Sydney | Melbourne |
+|---|---|---|
+| motorways, opened by `bicycle=yes` or `designated` | 150.5 | 88.8 |
+| motorway ramps, the same | 58.6 | 36.5 |
+| trunk roads and their ramps tagged against bicycles | 0 | 0 |
+| tunnels tagged against bicycles | 0 | 0 |
+| of the motorways and ramps, along the State's *Emergency Stopping Lane* or *High-speed Shoulder* | 190.6 | (no such source) |
+| of them, along the State's *Vehicle (motor) Only* | 9.7 | |
+| of them, where the State has nothing | 8.3 | |
+
+So the rule's reach is the motorways OpenStreetMap opens to riders. Sydney's are mostly shoulders the State itself gives
+riders: the Hume Motorway, the M2, the M5, the M7 and the M4. Melbourne's are the outer freeways' shoulders (the Calder,
+the Western, and the Princes west of Werribee), plus a few hundred metres of ramp ends. Victoria's network names no
+motor-only roads, so nothing there can be checked against a second source. In tunnels, riders are on the State's shoulder
+through the M2's 460 m tunnel (−33.764, 151.088) and short underpasses of the M5 and M7, and on short trunk underpasses
+with no tag (1.2 km in Sydney).
+
+The State's *Vehicle (motor) Only* cannot close riding everywhere. Along roads other than motorways it is also given to
+streets riders may use: King Street in Newtown (trunk), William, Bathurst and Park Streets, Foucart Street (a living
+street). Along a motorway it stands where the State gives riders no shoulder.
+
+### The mend (`motor_only`, called in `build()` after `facts()`)
+
+- A motorway or motorway ramp the tags open to riders is closed where the State's line running with it (within 12 m,
+  `STATE_REACH['r']`, the nearest every 5 m) is *Vehicle (motor) Only* along half its length or more (`MOTOR_SHARE`).
+- A run of such ways no longer than 150 m (`MOTOR_GAP`) with the State's shoulder on the ways before it and after it stays
+  open. It is a break in the State's line where a ramp merges or leaves: four on the M4 at Homebush and Concord, 18 to 92
+  m, 0.25 km in all. Without this the closure ran 1.9 km along the M4's shoulder there.
+- Then, in the directions riders ride them, a motorway or ramp that arrives where every way on is one closed here, or
+  leaves where every way in is, is closed too, until none changes, unless the State gives riders a shoulder along it.
+- Trunk roads, tunnels and every other class are left as they were.
+
+Tests (`MotorOnly` in `tools/bake/tests/test_paths.py`, five):
+- A motorway the State calls motor only carries no riders, and nor does a ramp that leads only onto it. These two fail
+  on the code before the mend.
+- A motorway with the State's shoulder keeps its riders, and so does a 60 m break in that shoulder.
+- A trunk road the State calls motor only keeps its riders.
+
+192 Python tests pass.
+
+### What it removes
+
+| | Sydney | Melbourne |
+|---|---|---|
+| riding links removed (the network step on the kept state) | 102 (90 `street`, 9 `lane` beside a motorway; 3 short `street` pieces) | 0 |
+| riding km removed | 10.07 | 0 |
+| `p` tiles changed | 19 of 4,364 | 0 |
+| ways closed: the State's motor only / leading only onto or off those / kept as a break | 9.48 / 0.82 / 0.25 km | — |
+
+Nothing else changes in those tiles: no link is added or renumbered, and walking, bit 7 (360,118 links) and riding beside
+every other class are the same. The run without the mend is the third bake's `p` tiles byte for byte. All nine Cahill ways
+above are closed.
+
+The largest closures:
+- the Pacific Motorway's southbound carriageway for 3.2 km into Wahroonga, and its ramps there;
+- the Gore Hill Freeway, 2.2 km;
+- the Warringah Freeway and its on-ramps, 1.4 km;
+- a Western Motorway on-ramp at −33.798, 150.857, 0.6 km;
+- the Centenary Drive exit, 0.3 km;
+- the Cahill ramps, 0.8 km.
+
+### The cemetery path at Gore Hill (−33.82426, 151.18962)
+
+The links there are OpenStreetMap paths inside Gore Hill Memorial Cemetery (way 159578188, `landuse=cemetery`, operator
+Metropolitan Memorial Parks):
+- 2104909705, 44 m: way 726826330, `highway=path`, `bicycle=no`, paving stones;
+- the short pieces around it from ways 978107140 and 978107141. A 13 m piece of 978107141 carries bit 7: it is a walk of
+  30 m or less between the cemetery's service road (`The Carriageway`, `bicycle=yes`) and another riding link.
+
+None of these ways has an `access` tag, and the cemetery's gate is tagged `foot=yes`. The bake has 10 km of walking links
+in the cemetery. The Carriageway runs through it from its north-west corner, towards the Pacific Highway, to its
+south-east corner at Gore Hill Park; paths leave it east into the park and a track north into Royal North Shore
+Hospital's grounds. So it is a through way, which is why the model routes people through it.
+
+The public may walk it by day. The operator gives visiting hours of 6 am to 6 pm, and 6 am to 7 pm in daylight saving.
+OpenStreetMap tags no hours, and a link's `d` bytes have no way to say "closed at night". Keeping walkers out after
+closing is the model's to do (by hour, for this link set) or a later contract change. 1,311 a day is the model's figure;
+the bake's placeholder week there is 115.
+
+### The tile lists and the bus routes in one order
+
+Two bakes of the same inputs wrote `meta.json`'s tile lists and `shapes.json`'s bus routes in different orders, so the
+release and the worktree's bakes differed in those files with nothing changed. Both orders are now fixed:
+- **`meta.json`'s tile lists.** The bake's pool lists tiles as they finish. `codec.tile_lists` puts each layer's tiles west
+  to east and, within a column, south to north. `bake.py` writes them so, and `codec.py`, the bake's last step, writes them
+  so again when it sets `v`. `v` does not change: it hashes the files, not the lists.
+- **`shapes.json`'s bus routes.** A shape that several routes share gave them in a set's order, which Python's string
+  hashing changes from run to run. `shapes.py` now writes the routes by id. On Sydney's inputs the new `shapes.json` holds
+  the third bake's content exactly (642 routes, the rail lines unchanged), in id order.
+
+The page reads the tile lists as sets and the bus routes by id, so neither order changes what it draws. One difference
+remains between two bakes of the same inputs: the order of the parts within some far building tiles (`l/`), which are
+assembled as the pool finishes them. `compare_city.py` already compares those as content.
+
+`tools/bake/tests/test_fixed_order.py` runs `codec.py` on shuffled tile lists and `shapes.py` under eight hash seeds on a
+made-up feed where six routes share a shape. All three tests fail on the code before; 195 Python tests pass.
+
+### What R, M and L must know
+
+- **M.** On the next Sydney bake, 102 riding links on motorways and ramps are gone, the Cahill ramps among them. Their ids
+  do not appear again, and no other link's id changes. Riders the model sends along the Cahill shoulder or the Warringah or
+  Gore Hill Freeways must find another way.
+- **R, L.** Nothing new.
