@@ -1715,3 +1715,33 @@ sentences. A path and a street, top to bottom, at 12:30 pm:
 
 Melbourne's record on such paths reads "At six of 22 counted paths like this one the model came within a factor of
 two; typically it gave about 27% of the count."
+
+### Two lines of the page made true of what the model lays (8 December 2026, night)
+
+The orchestrating session read the bake13 sheets and found two of the page's own lines untrue of what the model lays.
+5d8c5d3 changes both, tests red first (four failed before the change):
+
+- **On every estimated link** the list now names the places people visit: "It rests on the homes, jobs, shops,
+  stations and places people visit within reach, and on how the network leads people past this footpath." On the
+  Opera House forecourt the places people visit lay 98% of the walking (the House's 10.9 million visitors a year, in
+  M's `shared/movement/sydney/visitors.json`).
+- **On a path walked for its own sake** the line is the street's, with the strolls added: "It rests on the homes, jobs,
+  shops, stations and places people visit within reach, on how the network leads people past this path, and on the
+  travel survey's walks for recreation to the nearest park, foreshore or promenade path." The model's reviewer measured
+  recreation at about a third of the walking on the links that name the paths' source; the rest is the same walks as
+  any street's. One test pins it as the street's line with the strolls added.
+
+Tests on 5d8c5d3: Sydney 619 passed (123 skipped), Melbourne 777 passed (82 skipped), typecheck clean.
+
+On a shared path with both layers on, the riders' line and the walkers' now open alike, and the walkers' adds the
+strolls; each is under its own mode's figure. The sheets show walking alone, so she does not see the pair.
+
+The panel shots are drawn again at 5d8c5d3 (the estimated, the paths', Parramatta's, the forecourt's, Box Hill's,
+both cities, day and evening). The views without a panel stand from cfdce11, which differs only in the panels' words.
+The forecourt's scene now says, in its own words, that nearly all its walkers are the Opera House's visitors, laid from
+10.9 million a year.
+
+**Parramatta Square's twenty marks are the flow, one mark a person.** A mark stands for four only once a figure would be
+under 3 px tall; at 300 m one is about 14 px. At 1,700 to 3,400 people an hour, walking at 1.34 m a second, the 27 m
+link holds 10 to 20 at a time, one person every 1.5 to 3 m. In the near view about fifteen walkers lie along some 36 m
+of the line, where the flow gives about 18. The scene now says so.
