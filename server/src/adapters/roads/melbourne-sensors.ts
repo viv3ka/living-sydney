@@ -150,8 +150,10 @@ export function judgePedestrians(input: PedestrianInput & { k: Kept; table?: Map
     const shown = shownAs(c.st, k.feed), tu = usualAt(id)(at), counted = shown.state === 'counted', has = hour.has(id);
     const qy = quality(shown, feed, now, { walk: [hour.get(id)?.total ?? null, tu ?? null] });
     if (counted && has && !pending) { out.push({ ...e, props: { ...e.props, quality: qy } }); continue; }
-    // counted, with no minute in the hour judged: no count for it, so its usual where it has one; off the map otherwise
-    if (counted && (seen == null || tu == null)) continue;
+    // counted, with no minute in the hour judged, or none left in the table (quiet since the table came back, or since before
+    // it holds): no count for it, so its usual where the counts table has one, until the rule for missing is met; off the map
+    // otherwise
+    if (counted && tu == null) continue;
     out.push(usualEntity({ ...e, t: h[1] }, [[`Usual, ${KIND_LABEL[kindOfDay(at)]} ${span(h[0], h[1])}`, tu, tableDays(site(id), at)]], counted ? (pending ? { ...noCount(qy), why: COMING } : noCount(qy)) : qy, { name: PEDESTRIANS.name, st: k.feed }, now, at));
   }
   return out;
