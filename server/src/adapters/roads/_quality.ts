@@ -150,17 +150,16 @@ export function keep(ctx: Pick<AdapterContext, 'cacheSet'> & Partial<Pick<Adapte
  *  fourteen minutes after the first. The City's pedestrian table drained to empty for 45 minutes on 8 December. */
 export const EMPTY_FOR = 10 * MIN;
 /**
- * The portal answered empty where it holds counts, or short of what it is known to hold (`what` names the answer, `how` says
- * what was wrong with it): a failed poll, the list a visitor has staying as it was, until the answers have been so for
- * `EMPTY_FOR` running. Then the standings as kept are returned, for the poll to take the feed as having nothing newer than its
- * newest count (`staleFeed`). When the empty answers began is kept in memory between polls, and a process starting has none
- * (`Kept`); a poll whose answers are sound forgets it.
+ * The portal answered empty where it holds counts (`what` names the answer): a failed poll, the list a visitor has staying as
+ * it was, until the answers have been empty for `EMPTY_FOR` running. Then the standings as kept are returned, for the poll to
+ * take the feed as having nothing newer than its newest count (`staleFeed`). When the empty answers began is kept in memory
+ * between polls, and a process starting has none (`Kept`); a poll whose answers are sound forgets it.
  */
-export function emptyAnswer(ctx: Pick<AdapterContext, 'cacheGet' | 'cacheSet'> & Partial<Pick<AdapterContext, 'log'>>, now: number, what: string, how = 'answered empty'): Kept {
+export function emptyAnswer(ctx: Pick<AdapterContext, 'cacheGet' | 'cacheSet'> & Partial<Pick<AdapterContext, 'log'>>, now: number, what: string): Kept {
   const k = kept(ctx, now);
   k.empty ??= now;
   const mins = Math.round((now - k.empty) / MIN);
-  if (now - k.empty < EMPTY_FOR) { keep(ctx, k); throw new Error(`${what} ${how}${mins ? ` again, ${mins} minute${mins === 1 ? '' : 's'} after the first time` : ''}`); }
+  if (now - k.empty < EMPTY_FOR) { keep(ctx, k); throw new Error(`${what} answered empty${mins ? ` again, ${mins} minute${mins === 1 ? '' : 's'} after the first time` : ''}`); }
   return k;
 }
 
