@@ -5,7 +5,7 @@ into a plaza running across the street counted: William Street between College a
 side street. Each source's own words now give the way, and the nearest link only where they say nothing:
 
 - the City of Sydney's surveys and automatic counters ("Harris Street, Between Allen Street and Fig Street", "St James
-  Road, North side, between ..."): the street named, its bearing where it passes the point (OpenStreetMap's named ways,
+  Road, North side, between ...", "George Street, Intersection of George Street and Wynyard Street"): the street named first, its bearing where it passes the point (OpenStreetMap's named ways,
   as the bake read them into `.geo/<city>/osm/layers.pkl`); where that street is not mapped by its name within NAME_M,
   the line from the first street it lies between to the second. A side named ("North side") keeps that footpath alone;
 - the City of Melbourne's pedestrian counters: the directions they count (`dirs`, east and west or north and south). These
@@ -76,7 +76,9 @@ def said(site):
     src, name = site.src, site.name or ''
     if src in NONE_NEEDED: return {}
     if src in SURVEYS:
-        m = re.match(r'\s*([^,]+?)\s*,\s*(?:(north|south|east|west) side\s*,\s*)?(?:between\s+(.+?)\s+and\s+(.+?))?\s*(?:,.*)?$', name, re.I)
+        # "Harris Street, Between Allen Street and Fig Street"; "George Street, Intersection of George Street and Wynyard
+        # Street": each the street it counts first
+        m = re.match(r'\s*([^,]+?)\s*,\s*(?:(north|south|east|west) side\s*,\s*)?(?:between\s+(.+?)\s+and\s+(.+?)|intersections? of\s+.+?)?\s*(?:,.*)?$', name, re.I)
         if not m: return {}
         out = {'street': m.group(1), 'strict': True}
         if m.group(2): out['side'] = m.group(2).lower()

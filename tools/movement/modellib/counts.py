@@ -242,15 +242,21 @@ def match(net, sites, grid, reach=40.0, graphs=None, streets=None):
             if pref.any(): k = np.nonzero(pref)[0]; j = int(k[np.lexsort((net.id[cand[k]], d[k]))[0]])
         s.dist = float(d[j])
         if s.dist > reach: continue
-        junction = s.src in ('city-of-sydney-bicycle-counts', 'com-super-tuesday-bike-counts') or (s.src == 'cos-walking-count-surveys' and INTERSECTION.search(s.name or ''))
-        if u0 is not None and not junction and abs(float(bear[j] @ u0)) < np.sqrt(1 - cos0 ** 2):
-            s.kept = ACROSS_WHY; s.way += '; its link runs across that way'      # nearer the cross way than the way it counts
+        junction = s.src in ('city-of-sydney-bicycle-counts', 'com-super-tuesday-bike-counts')
+        if u0 is not None and not nominal and not junction and abs(float(bear[j] @ u0)) < np.sqrt(1 - cos0 ** 2):
+            # the way its source names (a street, or across it for a crossing) runs across its link: it counts the cross
+            # way. A compass label is nominal (a trail's or a bridge's counter "north and south" however it runs) and
+            # says nothing of that (the second review: three of the State's trail counters were kept out by it)
+            s.kept = ACROSS_WHY; s.way += '; its link runs across that way'
         if junction:
-            # a junction: its arms, the links that cross a ring round it, each one crossing it counted crossing the ring
-            # twice (a junction's riders; the walkers counted at an intersection, which a survey names "Intersection of")
+            # a junction's riders: its arms, the links that cross a ring round it, each one crossing it counted crossing
+            # the ring twice
             s.links = arms(net, cand[d <= RING_M], p) or [(int(cand[j]), 1.0)]; s.junction = True
         elif (s.mode == 'ride' and s.on in ('road', 'cycle lane', 'bike lane', None)) or s.src == 'cos-walking-count-surveys':
-            # across the carriageway: one piece of each line parallel to the nearest, within the street's width
+            # across the carriageway: one piece of each line parallel to the nearest, within the street's width. A City of
+            # Sydney survey is named for the street it counts first: "George Street, Between ..." and "George Street,
+            # Intersection of George Street and Wynyard Street" alike count George Street's walkers there (the second
+            # review: set against the junction's arms, two of three were over-stated as laid)
             par = np.abs((bear * bear[j]).sum(1)) > 0.9
             width = 25.0 if s.mode == 'walk' else 15.0
             pick = cand[(d <= width) & par]
@@ -272,7 +278,6 @@ def match(net, sites, grid, reach=40.0, graphs=None, streets=None):
 
 
 RING_M = 30.0       # metres: a junction's arms are the riding links that cross a ring of this radius round its point
-INTERSECTION = re.compile(r'\bintersections? of\b', re.I)
 ACROSS_WHY = 'counts across the link it stands on'
 SHARED_WHY = 'shares its link with another count, and is not one of its two halves'
 SIDES = re.compile(r'\b(lhs|rhs|left|right)\b', re.I)

@@ -831,26 +831,35 @@ class Junctions(unittest.TestCase):
         self.assertEqual(links, [44]); self.assertIn('so its nearest link', way)
 
     def test_what_a_count_cannot_be_set_against(self):
-        """The review of c82caf4 (findings 4 and 5), rule by rule:
-        - a survey named "Intersection of" fell through to its nearest link (George Street at Liverpool Street, 91,942, on
-          two stubs across the street): it is a junction's count, set against its arms;
-        - a count whose direction crosses its link (the Convention and Exhibition Centre, counted east and west, on Clarendon
-          Street's north-south footpath) is kept out;
+        """The review of c82caf4 (findings 4 and 5) and the second review, rule by rule:
+        - a City of Sydney survey named "George Street, Intersection of George Street and Liverpool Street" counts George
+          Street's walkers there, as its "George Street, Between ..." surveys do: one piece of each walking line along
+          George Street within the street's width (set against the junction's arms, two of three were over-stated);
+        - a count whose named way runs across its link (a street, or across it for a crossing) is kept out;
+        - a compass label is nominal (a trail's counter "north and south" however it runs) and keeps nothing out;
         - a count of a doorway, a lift, a barrier or a forecourt is not a street's, and is kept out;
         - riders counted on a crossing are the street's or the lane's, and are kept out."""
-        from modellib import counts as Cn
+        from modellib import counts as Cn, ways as Wy
         grid = type('G', (), {'fwd': staticmethod(lambda lon, lat: (lon, lat))})()
         net = grid_net(n=5, step=50.0)                 # footpaths 50 m apart: the intersection at (100, 100)
+        streets = Wy.Streets(['George Street', 'Liverpool Street'], [[(100.0, -100.0), (100.0, 300.0)], [(-100.0, 100.0), (300.0, 100.0)]])
         s = Cn.Site.__new__(Cn.Site)
         s.__dict__.update(id='t:5', src='cos-walking-count-surveys', mode='walk', name='George Street, Intersection of George Street and Liverpool Street',
                           lon=100.5, lat=100.5, on=None, period=None, days=[1, 0, 0], links=[], dist=np.inf, way=None, dirs=None)
-        Cn.match(net, [s], grid, graphs=None)
-        self.assertTrue(s.junction); self.assertEqual(len(s.links), 4); self.assertTrue(all(w == 0.5 for _, w in s.links))
-        c = Cn.Site.__new__(Cn.Site)        # east and west, on a footpath running north and south
+        Cn.match(net, [s], grid, graphs=None, streets=streets)
+        self.assertFalse(getattr(s, 'junction', False)); self.assertIsNone(getattr(s, 'kept', None)); self.assertEqual(len(s.links), 1)
+        i = s.links[0][0]; self.assertEqual(net.nx[net.a[i]], net.nx[net.b[i]])       # along George Street, north and south
+        c = Cn.Site.__new__(Cn.Site)        # a compass label, east and west, on a footpath running north and south
         c.__dict__.update(id='t:6', src='com-pedestrian-hourly', mode='walk', name='Melbourne Convention Exhibition Centre', lon=101.0, lat=25.0,
                           on=None, period=None, days=[300, 60, 60], links=[], dist=np.inf, way=None, dirs=['east', 'west'], wd=np.full(24, 100.0), daily=None)
         Cn.match(net, [c], grid, graphs=None)
-        self.assertEqual(F.kept_out(c), F.ACROSS); self.assertIn('runs across', c.way)
+        self.assertIsNone(F.kept_out(c)); self.assertNotIn('runs across', c.way)
+        sq = grid_net(n=2, step=100.0)                 # a survey of Main Street, running east and west, where only a north-south way passes
+        m = Cn.Site.__new__(Cn.Site)
+        m.__dict__.update(id='t:8', src='cos-walking-count-surveys', mode='walk', name='Main Street, Between West Street and East Street',
+                          lon=1.0, lat=50.0, on=None, period=None, days=[1, 0, 0], links=[], dist=np.inf, way=None, dirs=None)
+        Cn.match(sq, [m], grid, graphs=None, streets=Wy.Streets(['Main Street'], [[(-50.0, 50.0), (150.0, 50.0)]]))
+        self.assertEqual(m.kept, F.ACROSS); self.assertIn('runs across', m.way)
         from types import SimpleNamespace as NS
         site = lambda name, **k: NS(**({'name': name, 'src': 'com-transport-activity-counts', 'mode': 'walk', 'on': 'path', 'days': [300, 60, 60], 'part': False,
                                          'weekday': lambda: 1000.0} | k))
