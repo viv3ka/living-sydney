@@ -1887,6 +1887,10 @@ riding only where a junction count ties it; Melbourne's riding not. Safe to merg
 - **N's fourth bake of Melbourne is done and checks clean**: against the pinned city every tile but `p` is the
   same byte for byte (the `l` tiles and `shapes.json` the same content in the fixed order); against the third
   bake exactly the 229 `p` tiles the rules' runs foretold. Sydney's is running.
+- **The plan branch with the fallback merged** passed whole just after midnight: the typecheck clean, Sydney's
+  606 and Melbourne's 812 tests, both cities built. **R to 75fc2cf is merged on top (a41416a)**: the typecheck
+  clean and Sydney's 620 tests pass; Melbourne's suite and the builds are running. This is the tree the
+  morning's order runs on.
 
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
