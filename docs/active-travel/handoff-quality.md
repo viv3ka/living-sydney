@@ -1725,3 +1725,180 @@ Node 22, heap limit 721 MB, at `91edd36`, beside item 1's run at `9455aef`:
   could write only then. Not done, since the suite ran at `91edd36`.
 - **E**, when the log is whole at 9:15 am: its summary, tonight's emptying, whether every answer carried `first`, what it
   says for the second looks, the table's reach, and whether the third oldest first is still the oldest.
+
+## Round seven: the four mends and the two decisions on round six
+
+On `cd66d79`. Like round six, it is not to be live before the day's log is whole (9:15 am on 9 December). Its commits
+and tests name the five items "the seventh review, 1" to "5", in the order of the message that asked for them; two of
+round six's tests carry "the seventh review, 3" for the review before.
+
+| Commit | What |
+|---|---|
+| `78acdb2`, `493665b` | 1, B's and C's marks kept in the store: tests (red), then the code |
+| `df3aef5` | 2, the whole look of a fallen hour: a test, red with that look judged |
+| `50bcd57`, `7de1cb3` | 3, a counter down keeps its standing when its since is dated again |
+| `5ef1a16`, `de9eb41` | 4, the band: the hours after a fallen hour, and the nine tenths |
+| `e6a4dd3`, `ec26d2c` | 5, the words of an hour that fell |
+| `08d27ab` | 4, the two-hour bound: a test |
+
+### 1. B's and C's marks in the store (`493665b`)
+
+When the looks at the hour shown began to hold fewer (`lesser`), and when each line was first left out of the lines alive
+(`left`), are kept with the standings in the store; `sound()` keeps each where it is not after now. The empty answer's
+mark (`empty`) stays in memory. The first failed poll of a run alone writes the mark (`lesserFailed` wrote the standings
+at every failed poll).
+
+**Tested**, a minute at a time through the runtime (`tests/quality-service.test.ts`, red on `cd66d79`'s code):
+
+- the pedestrian cut at 30% from 4 pm, the server restarted on its store at 4:05 and at 4:13: no stale minute from 4:15,
+  as with no restart. Red: stale at 4:15, 4:16, 4:17 …
+- one count line of 40 taken out of the API for good at 2 pm, with no restart and restarted at 5 pm: no stale minute from
+  2:45, the feed counted, no other line down. Red: failed polls at 5:14, 5:15 and 5:16 pm after the restart.
+- `tests/quality-portal.test.ts`, the retired lines restarted the next morning: the polls fail at 2 pm only (was 2 pm and
+  the restart).
+
+**The reviewer's `restart-bc`** at `de9eb41`: B1 (restart at 4:05) 4 failed polls and 11 minutes stale, B2 (4:13) 3 and
+13, as no restart (3 and 14) — at `cd66d79` 19 and 27; B4 (down 4:05 to 4:25) 2 failed polls and 5 minutes; B9 11
+minutes; C1 19 minutes; C2 and C3 no failed poll at the restart (were three). **A start with no store is unchanged**: C4
+14 minutes with no count lines on the map and the error in the Sources panel, and B5 25 minutes of wrong counts (a first
+look at an hour in the band, shown by round 4's rule as decided). With no store there is no mark to keep; the ten
+minutes there guard a list cut short as they do elsewhere.
+
+### 2. The whole look of a fallen hour (`df3aef5`)
+
+`tests/quality-portal.test.ts`: every sum at 8% (and, with 4, 30%) for 100 minutes from 4 pm, past the turn of the hour
+shown at 4:36: the feed's standing never down for the hour that fell (2 pm). With the reviewer's m8 (the `o.whole` branch
+of `fell` removed) it is red, 24 polls with the feed down for the hour that fell, and no other test fails; so too at
+`de9eb41`.
+
+### 3. A counter down keeps its standing when dated again (`7de1cb3`)
+
+A counter with no minute in the table whose silence is dated again stays down: its since is dated from where the server
+can date it and its words change; it leaves missing when it counts. It is dated as its own judgement of the hour dates
+it: where the hour judged is before the first whole hour the table holds, from that hour. (Dated from the first whole
+hour, the next look at the hour before it widened the since again and the one after took that as a count the server saw,
+dropping "at least".) A counter with a minute in the table is counted, as before, if the hours before that minute are not
+enough to call it missing.
+
+**Tested** (red on `df3aef5`'s code): the night of 17 November, a counter dead before any look, (a) the table back at
+2:43 am holding only the minutes from 2:07, (b) the server stopped from 1:30 to 3:10 am and the table back from 1:10:
+missing before the emptying, and after it "Missing: no count since at least …" at every minute. Red: 240 and 150 minutes
+of "No count for this hour.".
+
+**The reviewer's `night-map-keep`**, the table back from 2:07 (`KEEPMIN=127`): 134 reads "No count for this hour." only
+before the server first calls it missing on the 16th; after the emptying "Missing: no count since at least 2 am" to 4:38
+and "… at least 3 am" after (at `cd66d79`, "No count for this hour." to 7:38). The thirteen quiet counters as before (706
+counter-minutes missing, 1,254 "No count for this hour.").
+
+### 4. The band (`de9eb41`)
+
+**The hours after a fallen hour.** The fallen hour keeps its mark (`fell`), so its look again, whole, is set aside however
+long the hold lasts. A first look at an hour after it, while every hour since it has been held back, is held to its test:
+shown as counts only if it qualifies against the usual, else every counter on its usual and no standing moved; the newest
+so held is kept (`hold`, stored). The hours held back are never looked at whole: the feed's last hour judged stays the one
+that fell. An hour after it that qualifies ends the hold, as does a gap of an hour. **I bound the hold at two hours after
+the hour that fell**, the span after which a table with nothing newer is taken as gone quiet: unbounded, a real failure of
+most counters just after a portal cut would never step the feed down. The reviewer's src66b moved the mark itself to the
+next hour; then the fallen hour's look again was judged: at 8% past the turn "Impaired: the hour from 2 pm held 8%" from
+4:44 for an hour (its own run of `cost.mts` C3). Yours to confirm or change, the bound especially.
+
+**The nine tenths.** The fallen hour's look, once taken, is shown as counts only if it qualifies against the usual and
+holds nine tenths of the most it held before it fell (`fellFrom`, stored). Pedestrians only: a count line's look holds
+lines, each line's row whole or none, so a fallen hour shows no line's count short; held to nine tenths it would put
+true counts on their usual. Casey's channels are never judged together, as before.
+
+**Tested** (red on `7de1cb3`'s code): the pedestrian cut for half an hour at 42% and 60% now on every counter's usual (were
+counts), 95% shown; the cut past the turn at 8% and 30%: no count under half its hour's, the feed never down (were 12 polls
+each, impaired and wrong); the table draining by degrees before it empties, through the runtime: no count under half its
+hour's (red: 44 minutes).
+The bound (`08d27ab`): every sum at 8% from 4 pm for good, most counters failing just after the hour shown fell: the
+feed never down for the hour that fell or the two held after it, and impaired at every poll from 7 pm. With the bound
+lifted, the feed is never shown impaired.
+
+**Measured** (`cost.mts`, `cost-band.mts`, `slow-drain.mts`, `failed-polls.mts` at `de9eb41`):
+
+| | `cd66d79` | `de9eb41` |
+|---|---|---|
+| C1 (half an hour), 8% to 39% | usual 20, wrong 0 | the same |
+| C1 at 42% | wrong 20 | usual 20 |
+| C1 at 60% | right | usual 20 |
+| C2 (that hour for good), 8% to 39% | usual 25 | the same |
+| C2 at 42% | wrong 25 | usual 25 |
+| C3 (100 minutes, past the turn), 8% to 12.5% | usual 25, then impaired 180 | usual 90, never impaired |
+| C3, 20% to 39% | usual 25, then **wrong 65** | usual 90 |
+| C3 at 42% | wrong 90 | **wrong 65** |
+| C3 at 60% | right | usual 25 |
+| the slow drain | **wrong 44**, missing 25 | wrong 0; "too few" 39, missing 30; counts again at 2:43 |
+| C4, C5 (the night) | no wrong counts | the same |
+| lines C6 to C8 | no wrong counts | the same |
+
+Failed polls 3 and 14 minutes stale in each cut, as round six. **One case left**: a cut that holds every sum at 42% past
+the turn shows the hours after the fallen one as counts, 65 minutes, for they qualify against the usual (40%) and are not
+held to the nine tenths, having held nothing before. Holding them to nine tenths of the fallen hour's share of its usual
+before it fell would end it; not done, as not decided.
+
+**What the nine tenths does in `failed-polls`.** In 1c (one counter's hour lowered by one person for good twenty minutes
+after each hour is first shown), nothing: the lowered hour holds far more than nine tenths and qualifies, and is shown as
+counts as in round six: 26 failed polls, 74 minutes stale, counts throughout. 1d (every hour revised down 3%): 3 failed
+polls, counts throughout. **It costs where an answer too high is put right.** In 1a (every sum doubled from 2 pm to 3 pm,
+then right) the hour from 1 pm, read doubled and then put right, holds half of what it held, and every counter shows its
+usual with the new words for 25 minutes (3:14 to 3:39 pm) where round six showed the true counts; in 1b (one answer
+doubled, at the poll nearest 2:40 pm) for 40 minutes (2:59 to 3:39). The server cannot tell an hour put right from an
+hour cut. `odd-rows` G1c is 1a again (5 polls).
+
+### 5. The words of an hour that fell (`ec26d2c`)
+
+A counter on its usual for the fallen hour says "The counts for this hour fell after they were first shown."; for an hour
+after it held back, as for an hour whose counts so far would fail, "The counts for this hour so far are too few to show."
+The caveat now reads: "An hour still holding fewer people ten minutes on is shown as it stands if the counters together
+count 40% of their usual and nine tenths of what the hour held. If not, every counter shows its usual, saying 'The counts
+for this hour fell after they were first shown.' For two hours after it, an hour short of 40% of the usual is shown by
+every counter's usual too."
+
+**Tested** (red on `de9eb41`'s code): the band at 42% and 60% and the cut past the turn at 8% and 30% give the fallen hour
+the new words and the hours after it the old; the caveat in the registry carries the new sentence; the new words are not
+the old and say nothing of counts still to come.
+
+### Checked
+
+- Typecheck clean; `npm test` 412 passed (one more), `CITY=melbourne npm test` 615 passed (thirteen more).
+- **The whole suite** at `ec26d2c`, the scripts of rounds 4 to 7 (49), each with and without the table's oldest minute,
+  set beside round six's run at `cd66d79`: every difference is one of the five.
+  - 1: `restart`, a server restarted on its store at every poll, differs from one running throughout in 0 polls of 239
+    (was 13).
+  - 3: counter 134, dead before any look, in `store all`: "No count for this hour." only until 4:39 pm on the 16th,
+    before the server first calls it missing, then missing throughout (was "No count for this hour." again after the
+    emptying, to 7:39 am). `late-dead`, the table stopped 30 hours with 70% of the counters dead: six more called missing
+    at the return. `stop30`: 3,480 counter-minutes of "No count for this hour." on dead counters (3,900 at `cd66d79`).
+  - 4: `cost` and `slow-drain` as in the table above; in `rounds` and `odd-rows` the fallen hours of B and G2c on every
+    counter's usual, and G1c, which is `failed-polls` 1a, 5 polls on the usual.
+  - 5: the new words, wherever a fallen hour is held back (`cost`, `failed-polls`, `odd-rows`, `rounds`, `restart-bc`,
+    and `slow-drain`, 5 minutes before the hour after it reads "…too few to show.").
+  - Timing only in `ped-poll` and `fail-memory`, run beside the mutants; measured apart below.
+  - The round-seven scripts: `restart-bc`, `casey-words` and `night-map-keep` as at `de9eb41` but for the words;
+    `night-map-stray`, all five cases, as the reviewer's run at `cd66d79`; `unknown-counter`, `takeover-log7`
+    both ways, and `stop30` but for item 3, as at `cd66d79`.
+- **Mutants**, each a copy of `ec26d2c` with one thing put back, against the five quality test files: all thirteen caught.
+  Round six's: m1 (the lesser look never taken) 15 tests, m3 (the fallen hour shown) 15, m4 (a line left out never
+  taken) 4, m6 (the oldest of one row) 3, m8 (the fallen hour's whole look judged) 1. This round's: `lesser` not stored
+  16, `left` not stored 6, a re-dated counter un-called 2, no hours held after 3, no nine tenths 3, the words of a fallen
+  hour as "…too few to show." 9, `fell` not stored 12; the hold unbounded passed every test, and fails the bound's test
+  (`08d27ab`).
+- **Node 22 at 640 MB** (as round six's measures): a failed poll that sets B's mark 1.35 ms for pedestrians and 2.48 ms
+  for lines (2.31 and 4.40 when every failed poll wrote the standings); a pedestrian poll 5.9 ms (6.5); the cold starts,
+  the daily download and the replay as before. The cold October download's peak heap spreads 104 to 119 MB over six runs
+  at this tree and 104 to 109 MB over three at `cd66d79`, interleaved: within what collection's timing moves, as far as
+  three runs tell.
+- **Seen in passing, as at `cd66d79`**: with no oldest minute in the answer, the take-over on round 4's store
+  (`takeover-log7`) ends with Southern Cross North reading "Missing since 2 am: no count since at least 11 pm on 7
+  December, …"; with it, "Missing: no count since at least 2 am, …". The day's log says whether every answer carries it (E).
+
+### Left, and yours
+
+- **The two-hour bound** on the hours held after a fallen hour (item 4): mine, tested, to confirm or change.
+- **The nine tenths for pedestrians only**: a count line's row is whole or none, so the lines keep round six's rule.
+- **What it costs**: an answer too high put right is held back as a cut (`failed-polls` 1a, 25 minutes; 1b, 40).
+- **C3 at 42%**: the hours after the fallen one, 65 minutes of wrong counts, since they qualify and held nothing before.
+- **A start with no store** (`restart-bc` C4 and B5) as before: 14 minutes with no count lines on the map, 25 minutes of
+  wrong counts.
+- **E**, when the log is whole (9:15 am on 9 December).
