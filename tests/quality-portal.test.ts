@@ -377,6 +377,28 @@ describe.runIf(MEL)('the count adapters through what a portal can do', () => {
     expect(dated.slice(0, 3), `${dated.length} polls with the feed down, not dated from 3 pm`).toEqual([]);
   }, 120_000);
 
+  // the hour from 3 pm read failing and held after the hour from 2 pm fell; the server then away, and a failure after it, true:
+  // dated from the hour from 3 pm only over hours read one after another (the ninth review, 1)
+  for (const [say, cutTo, down, failFrom, failAt, note] of [
+    ['every sum at 8% from 4:00 to 5:40 pm, the server away from 5 pm to 9 am, a failure from 7 am the next day', 100, [60, 17 * 60], T + 23 * H, T + 25 * H, /^Impaired: the hour from 7 am held 8% of the usual count\./],
+    ['every sum at 8% from 4:00 to 4:45 pm, the server away from 4:45 to 6:40 pm (the hour from 4 pm never read), a failure from 5 pm', 45, [45, 160], T + 9 * H, T + 10 * H + 40 * MIN, /^Impaired: the hour from 5 pm held 8% of the usual count\./],
+  ] as [string, number, [number, number], number, number, RegExp][]) {
+    it(`pedestrian counters, ${say}: the hour from 3 pm held failing, then an hour never read, so the failure is dated from its own hour, not from 3 pm (the ninth review, 1)`, async () => {
+      const A = T + 8 * H, stop = { from: A + down[0] * MIN, to: A + down[1] * MIN }, cut = { from: A, to: A + cutTo * MIN, share: 0.08 };
+      const w = pedWorld({ cut: [cut], health: (h) => (h >= failFrom ? 0.08 : 1) });
+      let first: Poll | undefined, held = false;
+      await drive('ped', w, schedule(T, failAt + H, EVERY.ped, {}, [stop]), [stop.to], (p) => {
+        readsBack(p);
+        if ((p.stored as Kept).holdFailed === T + 7 * H) held = true;
+        if (p.at >= stop.to && p.feed?.state === 'impaired') first ??= p;
+      }, (at) => at >= cut.from && at < cut.from + 10 * MIN);
+      expect(held, 'the hour from 3 pm held, failing').toBe(true);
+      expect(first && iso(first.at), 'the feed first down').toBe(iso(failAt));
+      expect(first?.note, 'the Sources panel').toMatch(note);
+      expect(first?.feed?.since, 'since').toBe(failFrom);
+    }, 120_000);
+  }
+
   it('pedestrian counters, every sum of the table at 30% from 4 pm for eight minutes, then again from 5:49 to 5:54 pm: each run of failed polls has its ten minutes, the first forgotten at the first look without it, and no look is taken (the eighth review, 4)', async () => {
     const A = T + 8 * H, cuts = [{ from: A, to: A + 8 * MIN, share: 0.3 }, { from: A + 109 * MIN, to: A + 114 * MIN, share: 0.3 }], w = pedWorld({ cut: cuts });
     const threw: string[] = [], usualOnly: string[] = [];
