@@ -330,7 +330,7 @@ export function validateReading(x: unknown): string[] {
       if (!b) c.bad(`${at}.${k}`, 'not base64'); else if (b.length !== (f.w as number) * (f.h as number)) c.bad(`${at}.${k}`, `${b.length} bytes for ${f.w} × ${f.h} cells`); else if (k === 'from' && b.some((v) => v > 2)) c.bad(`${at}.from`, 'a byte other than 0 nothing, 1 counters, 2 vehicles');
     }
   }
-  if (c.arr('pulses', x.pulses)) (x.pulses as unknown[]).forEach((p, i) => { const at = `pulses[${i}]`; if (!c.obj(at, p)) return; c.str(at + '.station', p.station); c.num(at + '.t', p.t, 0); c.num(at + '.n', p.n, 0); if (p.full !== undefined) c.num(at + '.full', p.full, 0); c.str(at + '.why', p.why); });
+  if (c.arr('pulses', x.pulses)) (x.pulses as unknown[]).forEach((p, i) => { const at = `pulses[${i}]`; if (!c.obj(at, p)) return; c.str(at + '.station', p.station); c.num(at + '.t', p.t, 0); c.num(at + '.n', p.n, 0); if (p.full !== undefined) c.num(at + '.full', p.full, 0); if (p.span !== undefined) c.num(at + '.span', p.span, 1, 7200); c.str(at + '.why', p.why); });
   return c.out;
 }
 

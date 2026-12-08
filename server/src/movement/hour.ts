@@ -20,7 +20,7 @@ import type { WeatherRow } from '../../../shared/movement/parameters.ts';
 import { at, darkYear, dayOf, kindOf, local, today, type Day, type Today } from './day.ts';
 import { ageTrust, buildField, COUNTER_REACH, counterRatio, densest, VEHICLE_REACH, vehicleAgeTrust, type Point } from './field.ts';
 import { FullnessBook, MIN_ARRIVALS } from './fullness.ts';
-import { groundPulses, KEEP, MOST, PER_STATION, vehiclePulse } from './pulses.ts';
+import { AFTER, groundPulses, KEEP, MOST, PER_STATION, vehiclePulse } from './pulses.ts';
 import { Stations, type DayKind } from './stations.ts';
 import { loadTables, type Tables } from './tables.ts';
 
@@ -127,20 +127,24 @@ export class PresentHour {
     // every vehicle on a line the feed shows with its fullness, wherever it is, by its latest word: the fuller sentence's
     for (const f of fixes) try { if (f.occupancy) { const line = this.book.lineOf(f.route, f.label); if (line) { const name = lineName(f.kind, line); (this.reports.get(name) ?? this.reports.set(name, new Map()).get(name)!).set(f.id, { t: f.t ?? now, line, kind: f.kind, category: f.occupancy, source: f.source }); } } } catch { this.watch.bad++; }
     for (const a of arrivals) try { this.arrive(a, T.kind, hour, now); } catch { this.watch.bad++; }
-    // the pulses held, past their keeping dropped first, so that a fixture held from a week before stands in for none now
-    const kept = (at: number) => now - at <= KEEP && at - now <= 60 * 60e3;
-    this.pulses = this.pulses.filter((h) => kept(h.at));
+    // the pulses held, past their keeping dropped first, so that a fixture held from a week before stands in for none now: a
+    // vehicle's KEEP after its time, a ground's until AFTER past its span's end
+    const kept = (at: number, span = 0) => (span ? now - at <= span * 1000 + AFTER : now - at <= KEEP) && at - now <= 60 * 60e3;
+    this.pulses = this.pulses.filter((h) => kept(h.at, h.pulse.span));
     for (const e of this.store.events.values()) {
       let gs: ReturnType<typeof groundPulses> = []; try { gs = groundPulses(this.tables.stations, [e], now, this.place.timeZone, (lat, lon) => [toX(lon), toZ(lat)]); } catch { continue; }
-      for (const g of gs) if (Number.isFinite(g.pulse.n) && Number.isFinite(g.pulse.t) && kept(g.pulse.t * 1000) && !this.pulses.some((h) => h.pulse.station === g.pulse.station && h.fixture === g.fixture && h.start === e.start)) this.pulses.push({ pulse: g.pulse, at: g.pulse.t * 1000, fixture: g.fixture, start: e.start, event: e.id, source: e.source });
+      for (const g of gs) if (Number.isFinite(g.pulse.n) && Number.isFinite(g.pulse.t) && kept(g.pulse.t * 1000, g.pulse.span) && !this.pulses.some((h) => h.pulse.station === g.pulse.station && h.fixture === g.fixture && h.start === e.start)) this.pulses.push({ pulse: g.pulse, at: g.pulse.t * 1000, fixture: g.fixture, start: e.start, event: e.id, source: e.source });
     }
     if (this.watch.bad && now - this.toldBad >= 3600e3) { this.toldBad = now; console.warn(`movement: ${this.watch.bad} vehicle${this.watch.bad > 1 ? 's' : ''} left out in the last hour, what the feed gave of them unreadable`); this.watch.bad = 0; }
     this.vehicles = this.vehicles.filter((v) => now - v.t <= VEHICLE_KEEP);
     for (const [k, m] of this.reports) { for (const [id, r] of m) if (now - r.t > REPORT_KEEP) m.delete(id); if (!m.size) this.reports.delete(k); }
-    // the newest few at each station, oldest first: the page draws the last pulse it reads on each of a station's streams
-    const drawn = this.tables.drawn, each = new Map<string, Held[]>();
-    for (const h of this.pulses) if (!drawn || drawn.has(h.pulse.station)) (each.get(h.pulse.station) ?? each.set(h.pulse.station, []).get(h.pulse.station)!).push(h);
-    const sent = [...each.values()].flatMap((l) => l.sort((a, b) => a.at - b.at).slice(-PER_STATION)).sort((a, b) => a.at - b.at).slice(-MOST), pulses = sent.map((h) => h.pulse);
+    // the newest few vehicles' at each station, oldest first: the page draws the last pulse it reads on each of a station's
+    // streams; and every ground's, outside that count and MOST's cut, so that the trains into a ground's station do not push
+    // its crowd out
+    const drawn = this.tables.drawn, each = new Map<string, Held[]>(), grounds: Held[] = [];
+    for (const h of this.pulses) if (!drawn || drawn.has(h.pulse.station)) { if (h.fixture) grounds.push(h); else (each.get(h.pulse.station) ?? each.set(h.pulse.station, []).get(h.pulse.station)!).push(h); }
+    const vehicles = [...each.values()].flatMap((l) => l.sort((a, b) => a.at - b.at).slice(-PER_STATION)).sort((a, b) => a.at - b.at).slice(-MOST);
+    const sent = [...vehicles, ...grounds].sort((a, b) => a.at - b.at), pulses = sent.map((h) => h.pulse);
 
     // the field: counters (quality.ts forField) and vehicles' fullness
     // A counter whose hour counted fell on a public holiday stays out: its usual is the working day's (the counts table keeps
@@ -314,7 +318,7 @@ export class PresentHour {
         evidence: [], sources: [...new Set(vs.map((x) => x.source))].sort() });
     }
     // a ground's crowd before a fixture: inferred, a simulation from its capacity, said while the reading sends its pulses (at
-    // the stations the map draws, among the newest at each; from BEFORE the start until KEEP after the pulses' time, pulses.ts)
+    // the stations the map draws; from BEFORE the start until AFTER past their span's end, five minutes before it, pulses.ts)
     const grounds = new Map<string, { n: number; start?: number; events: Set<string>; sources: Set<string> }>();
     for (const h of sent) if (h.fixture) {
       const g = grounds.get(h.fixture) ?? grounds.set(h.fixture, { n: 0, start: h.start, events: new Set(), sources: new Set() }).get(h.fixture)!; g.n++;

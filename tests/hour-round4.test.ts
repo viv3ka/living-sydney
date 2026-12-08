@@ -8,7 +8,8 @@ import { describe, expect, it } from 'vitest';
 import { CITY } from '../shared/city.ts';
 import type { CityEvent, Entity } from '../shared/model.ts';
 import { ArrivalWatch, fixOf, type Arrival, type Fix } from '../server/src/movement/arrivals.ts';
-import { REPORTED, vehiclePulse } from '../server/src/movement/pulses.ts';
+import { PER_STATION, REPORTED, vehiclePulse } from '../server/src/movement/pulses.ts';
+import { validateReading } from '../shared/movement/validate.ts';
 import { servicesIn, Stations } from '../server/src/movement/stations.ts';
 import { at, local } from '../server/src/movement/day.ts';
 import { atLeast, FULLER, HISTORY_EVERY, hourSpan, PERIOD, PresentHour, readTables } from '../server/src/movement/hour.ts';
@@ -281,5 +282,42 @@ describe("the lesser findings: a restart writes no second history row for its bl
     const kept = JSON.parse((db.db.prepare("select body from env where key = 'movement'").get() as { body: string }).body).value as MovementReading;
     expect(kept.until).toBe(midnight);
     const next = hour.tick(midnight + 5e3)!; expect([next.day, next.until! - next.t]).toEqual(['saturday', 2 * PERIOD]);
+  });
+});
+
+describe("the ground's crowd: its pulse carries the span its people arrive over, and stays in the reading through it", () => {
+  const ground = (tables.stations.venues ?? []).find((g) => g.capacity && tables.stations.stations.some((x) => (x as { venues?: { id: string }[] }).venues?.some((v) => v.id === g.id)));
+  const start = at('2026-12-12', 19.5, CITY.timeZone);
+  const fixture = () => ({ id: 'fixtures:m', kind: 'sports', source: 'fixtures', title: 'Home v Away', place: ground!.name, lat: ground!.lat, lon: ground!.lon, t: start - 86400e3, start, severity: 1 } as CityEvent);
+  it.runIf(!!ground)('times the pulse 45 minutes before the start with a span of 35, and sends it until 5 minutes before (made up: Home v Away at 7:30 pm)', () => {
+    const store = new Store(), hour = new PresentHour(store, null, { ...tables, drawn: null }, HERE); store.setEvents('fixtures', 'all', [fixture()]);
+    const at40 = hour.tick(start - 40 * 60e3)!.pulses.filter((p) => p.why.startsWith('going to '));
+    expect(at40.length).toBeGreaterThan(0);
+    for (const p of at40) { expect(p.t).toBe((start - 45 * 60e3) / 1000); expect(p.span).toBe(35 * 60); }
+    expect(validateReading(hour.last!)).toEqual([]);
+    expect(hour.tick(start - 5 * 60e3)!.pulses.some((p) => p.why.startsWith('going to '))).toBe(true);
+    expect(hour.tick(start - 4 * 60e3)!.pulses.some((p) => p.why.startsWith('going to '))).toBe(false);
+  });
+  it.runIf(!!ground)("keeps the crowd's pulses outside the count at each station and the reading's cut, as trains keep arriving there (made up: a train a minute at each station serving the ground)", () => {
+    const store = new Store(), hour = new PresentHour(store, null, { ...tables, drawn: null }, HERE); store.setEvents('fixtures', 'all', [fixture()]);
+    const serving = tables.stations.stations.filter((x) => (x as { venues?: { id: string }[] }).venues?.some((v) => v.id === ground!.id));
+    const kind = (s: typeof serving[number]) => s.modes[0], src = (s: typeof serving[number]) => s.feeds[0]?.adapter ?? 'made-up';
+    let r: ReturnType<PresentHour['tick']> = null;
+    for (let m = -30; m <= -20; m++) {
+      const t = start + m * 60e3;
+      // a vehicle on its way, then at rest at each serving station: an arrival each minute
+      store.setEntities('made-up', 'all', serving.map((s, i) => ({ id: `made-up:${m}-${i}`, kind: kind(s), source: src(s), lat: s.lat + 0.02, lon: s.lon, speed: 8, label: '', t: t - 30e3, basis: 'observed', props: {} }) as Entity)); hour.tick(t - 30e3);
+      store.setEntities('made-up', 'all', serving.map((s, i) => ({ id: `made-up:${m}-${i}`, kind: kind(s), source: src(s), lat: s.lat, lon: s.lon, speed: 0, label: '', t, basis: 'observed', props: {} }) as Entity)); r = hour.tick(t);
+    }
+    const grounds = r!.pulses.filter((p) => p.why.startsWith('going to ')), byStation = new Map<string, number>();
+    for (const p of r!.pulses) if (!p.why.startsWith('going to ')) byStation.set(p.station, (byStation.get(p.station) ?? 0) + 1);
+    // every serving station has its two latest trains' pulses, timed after the crowd's, and the crowd's besides
+    expect(Object.fromEntries(byStation)).toEqual(Object.fromEntries(serving.map((s) => [s.id, PER_STATION])));
+    expect(grounds.map((p) => p.station).sort()).toEqual(serving.map((s) => s.id).sort());
+    expect(grounds.every((g) => r!.pulses.some((p) => p.station === g.station && p !== g && p.t > g.t))).toBe(true);
+  });
+  it('bounds the span from 1 s to two hours', () => {
+    const r = { t: 0, until: 30e3, day: 'weekday', school: true, sun: [6, 18], walk: {}, ride: {}, field: {}, pulses: [{ station: 'x', t: 1, n: 1, span: 0, why: 'w' }, { station: 'x', t: 1, n: 1, span: 7201, why: 'w' }, { station: 'x', t: 1, n: 1, span: 2100, why: 'w' }] } as unknown as MovementReading;
+    expect(validateReading(r)).toEqual(['pulses[0].span: 0 is not 1 to 7200', 'pulses[1].span: 7201 is not 1 to 7200']);
   });
 });

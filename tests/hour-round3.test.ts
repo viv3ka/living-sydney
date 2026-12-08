@@ -294,10 +294,10 @@ describe("finding 7: a ground's sentence is said while, and only while, the read
     for (let m = -60; m <= 20; m++) { said = false; const r = hour.tick(start + m * 60e3)!; out.push({ m, sent: r.pulses.some((p) => /^going to /.test(p.why)), said }); }
     return out;
   };
-  it.runIf(!!ground)('says it from 45 minutes before the start to 19, the minutes its pulses are in the reading (made up: Home v Away at 7:30 pm)', () => {
+  it.runIf(!!ground)('says it from 45 minutes before the start to 5, the minutes its pulses are in the reading (made up: Home v Away at 7:30 pm; to 19 before the span, tests/hour-round4.test.ts)', () => {
     const l = minutes(null), sent = l.filter((x) => x.sent).map((x) => x.m);
     expect(l.filter((x) => x.said).map((x) => x.m)).toEqual(sent);
-    expect([sent[0], sent.at(-1), sent.length]).toEqual([-45, -19, 27]);
+    expect([sent[0], sent.at(-1), sent.length]).toEqual([-45, -5, 41]);
   });
   it.runIf(!!ground)('says nothing where the baked city draws none of the stations that serve the ground', () => {
     expect(minutes(new Set(['made-up:nowhere'])).filter((x) => x.said || x.sent)).toEqual([]);

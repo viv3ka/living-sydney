@@ -343,6 +343,9 @@ export interface Pulse {
   n: number;
   /** the vehicle's fullness against its usual; absent where the feed gives none */
   full?: number;
+  /** seconds from `t` over which its people arrive: a ground's crowd before a fixture (35 minutes, from 45 to 10 minutes
+   *  before the start). Absent for a vehicle's, whose people the page spreads as it does. 1 to 7,200 (validate.ts) */
+  span?: number;
   why: string;
 }
 
