@@ -302,10 +302,10 @@ describe('the panel\'s words', () => {
   const movement = { sources: [{ name: 'the City of Sydney\'s count', asof: 'March 2025' }], fit: { walk: { sites: 40, withinTwo: 31 }, ride: { sites: 0 } } } as never;
   const say = (basis: Week['basis'], q = 420) => describeLink({ ...base, walk: true, ride: false, walkWeek: week(basis) } as PLink, { walk: q, ride: 0 }, movement, 'weekday', '1:05 pm');
   it('give a count as a count, only where one was made', () => {
-    const w = say('observed'); expect(w.basis).toBe('observed'); expect(w.lines[1]).toMatch(/^About 420 people an hour on foot on a weekday at 1:05 pm, as the City of Sydney's count counted here \(March 2025\)\.$/);
+    const w = say('observed'); expect(w.basis).toBe('observed'); expect(w.lines[1]).toBe('About 420 people an hour on foot on a weekday at 1:05 pm. Counted here: the City of Sydney\'s count, March 2025.');
   });
   it('give a model corrected to a count as a range, with how well it fits', () => {
-    const w = say('tied'); expect(w.lines[1]).toMatch(/^Between 300 and 590 people an hour on foot .*corrected to the City of Sydney's count nearby\. At 31 of 40 counted streets the model comes within a factor of two\.$/);
+    const w = say('tied'); expect(w.lines[1]).toMatch(/^Between 300 and 590 people an hour on foot .*: the model, corrected to the counts\. Counted nearby: the City of Sydney's count, March 2025\. At 31 of 40 counted streets the model comes within a factor of two\.$/);
   });
   it('give an estimate as a word, never a number (unless decision 11 says otherwise)', () => {
     const w = say('estimated'); expect(w.lines[1]).toMatch(/\. Estimated by the model\.$/); if (!NUMBERS_EVERYWHERE) expect(w.lines[1]).not.toMatch(/\d/);
@@ -315,7 +315,7 @@ describe('the panel\'s words', () => {
     const w = describeLink({ ...base, walk: true, ride: false, walkWeek: week('estimated') } as PLink, { walk: 420, ride: 0 }, { ...(movement as object), fit } as never, 'weekday', '1:05 pm');
     expect(w.more).toEqual([
       'The model gives 300 to 590 people an hour on foot on a weekday at 1:05 pm, and about 1,000 across an average weekday.',
-      'It rests on the homes, jobs, shops and stations within reach, and on how the network leads people past this footpath (the City of Sydney\'s count).',
+      'It rests on the homes, jobs, shops and stations within reach, and on how the network leads people past this footpath. Counted nearby: the City of Sydney\'s count, March 2025.',
       'At 24 of 28 counted streets carrying 1,000 to 100,000 people a day, kept out of its fit, the model came within a factor of two.',
     ]);
     // the word stays in the panel, and the numbers only in what unfolds

@@ -421,13 +421,19 @@ const SCOOTER_WORDS: Record<ScooterBasis, string> = {
   representative: 'a guess from another city\'s counts',
 };
 const pct = (x: number) => (x < 0.01 ? 'under 1%' : `about ${Math.round(x * 100)}%`);
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+/** A source's date in words: "2026-03" is "March 2026", "2026" itself; anything else as it is written. */
+export const asofWords = (s?: string | null): string => { const m = /^(\d{4})(?:-(\d{2}))?(?:-\d{2})?$/.exec(s ?? ''); return !m ? (s ?? '') : m[2] && +m[2] >= 1 && +m[2] <= 12 ? `${MONTHS[+m[2] - 1]} ${m[1]}` : m[1]; };
+/** A source as a citation after the sentence it bears out: its name and its month ("City of Sydney, walking count surveys,
+ *  March 2026"). A name is never set into a sentence: some carry a comma of their own. */
+const cite = (src: MovementSource | null) => [src?.name, asofWords(src?.asof)].filter(Boolean).join(', ');
 /** What a click on a link says (docs/ACTIVE_TRAVEL_PLAN.md, "The design", part 2: each basis in its own words): what the link
  *  is and how it is known to be there, then for each mode on it how many people pass now, as its basis allows. `flows` are
  *  people an hour now; `when` the clock's time in words ("1:05 pm"); `crowds` the words of each crowd drawn on it now.
  *  `more` is what a tap for how this is known unfolds (decision 11): where nothing is counted, the model's figure with its
  *  range, what it rests on, and its record at counted streets of this volume. The public site's words are concise: a
  *  statement ("Estimated by the model") carries no disclaimer after it, and "Simulated" says what is drawn. */
-export function describeLink(L: PLink, flows: Record<Mode, number>, movement: MovementFile | null, day: DayKind, when: string, crowds: string[] = []): LinkWords {
+export function describeLink(L: PLink, flows: Record<Mode, number>, movement: MovementFile | null, day: DayKind, when: string, crowds: string[] = [], shown: Partial<Record<Mode, boolean>> = {}): LinkWords {
   const title = L.kind === 'crossing' && L.crossing ? CROSSING_WORDS[L.crossing] : KIND_WORDS[L.kind];
   const noun = title.toLowerCase().replace(/,.*$/, ''); // "Street, ridden in traffic" is "this street" in a sentence
   const lines: string[] = [], about: string[] = [], more: string[] = [];
@@ -437,17 +443,18 @@ export function describeLink(L: PLink, flows: Record<Mode, number>, movement: Mo
   lines.push(about.join(', ') + '.');
   let basis: Basis = 'representative', unchecked = false;
   for (const mode of ['walk', 'ride'] as Mode[]) {
-    const w = mode === 'walk' ? L.walkWeek : L.rideWeek; if (!(mode === 'walk' ? L.walk : L.ride) || !w || !w.volume) continue;
-    const q = flows[mode], src = movement?.sources[w.source] ?? null, at = `on ${DAY_WORDS[day]} at ${when}`;
+    // a mode whose layer is off is not described: the panel says what the map draws
+    const w = mode === 'walk' ? L.walkWeek : L.rideWeek; if (shown[mode] === false || !(mode === 'walk' ? L.walk : L.ride) || !w || !w.volume) continue;
+    const q = flows[mode], src = movement?.sources[w.source] ?? null, at = `on ${DAY_WORDS[day]} at ${when}`, c = cite(src);
     // on a link the bake marks with bit 7 the riders are on foot: it is never called a way to ride
     const pushed = mode === 'ride' && L.push, how = pushed ? 'walking their bicycles' : MODE_WORDS[mode];
     // a walk estimated on a source with a record of its own (paths walked for their own sake)
     const own = w.basis === 'estimated' && mode === 'walk' ? sourceFit(src) : null;
     if (BASES.indexOf(w.basis) > BASES.indexOf(basis)) basis = w.basis;
-    if (w.basis === 'observed') lines.push(`About ${say(q)} people an hour ${how} ${at}, as ${src?.name ?? 'a count'} counted here${src?.asof ? ` (${src.asof})` : ''}.`);
+    if (w.basis === 'observed') lines.push(`About ${say(q)} people an hour ${how} ${at}${c ? `. Counted here: ${c}` : ', counted here'}.`);
     else if (w.basis === 'tied') {
       const [a, b] = range(q), fit = movement?.fit[mode] as Fit | undefined, share = fit && 'sites' in fit && fit.sites ? ` At ${say(fit.withinTwo)} of ${say(fit.sites)} counted streets the model comes within a factor of two.` : '';
-      lines.push(`Between ${say(a)} and ${say(b)} people an hour ${how} ${at}: the model, corrected to ${src?.name ?? 'a count'} nearby.${share}`);
+      lines.push(`Between ${say(a)} and ${say(b)} people an hour ${how} ${at}: the model, corrected to ${c ? `the counts. Counted nearby: ${c}` : 'counts nearby'}.${share}`);
     } else if (own) {
       // a path walked for its own sake (a park's, a foreshore's, a promenade's): the model draws too few there to say how busy
       // "too few" only where the record says so; what the walks rest on is said once: the source's own sentence where it has
@@ -463,7 +470,7 @@ export function describeLink(L: PLink, flows: Record<Mode, number>, movement: Mo
       lines.push(NUMBERS_EVERYWHERE ? `${said}: between ${say(a)} and ${say(b)} an hour, estimated by the model.` : `${said}. Estimated by the model.`);
       more.push(`The model gives ${say(a)} to ${say(b)} people an hour ${how} ${at}, and about ${fmt2(daily)} across an average weekday.`);
       // a source that is the model itself is not named again after it
-      if (!unchecked) more.push(`It rests on the homes, jobs, shops and stations within reach, and on how the network leads people past this ${noun}${src?.name && src.kind !== 'model' ? ` (${src.name})` : ''}.`);
+      if (!unchecked) more.push(`It rests on the homes, jobs, shops and stations within reach, and on how the network leads people past this ${noun}.${c && src?.kind !== 'model' ? ` Counted nearby: ${c}.` : ''}`);
       const f = movement?.fit[mode]; told(more, f && 'how' in f ? f.how : undefined);
       more.push(fitWords(f, daily, pushed ? 'riders' : `people ${how}`)); unchecked = true;
     } else lines.push(`Not yet modelled: the people ${how} follow a default for a ${noun}.`);
@@ -471,7 +478,8 @@ export function describeLink(L: PLink, flows: Record<Mode, number>, movement: Mo
     const k = movement?.classes?.[w.class] ?? null;
     if (mode === 'ride' && !pushed && SCOOTERS && k?.mode === 'ride' && k.scooter) lines.push(`${cap(pct(k.scooter))} of the riders here are on scooters${k.scooterBasis ? `, ${SCOOTER_WORDS[k.scooterBasis]}` : ''}.`);
   }
-  for (const c of crowds) lines.push(`A crowd here now: ${c}.`);
+  // a crowd is people on foot
+  if (shown.walk !== false) for (const c of crowds) lines.push(`A crowd here now: ${c}.`);
   if (lines.length === 1) lines.push('Nobody is drawn here.');
   return { title, lines, basis, more };
 }

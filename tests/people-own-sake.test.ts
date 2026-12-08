@@ -72,7 +72,7 @@ describe('a path walked for its own sake', () => {
     expect(street.more[1]).toBe('It rests on the homes, jobs, shops and stations within reach, and on how the network leads people past this footpath.');
     // a count is still named where the model rests on it
     const counted = { ...(movement() as object), sources: [null, { id: 'c', kind: 'count', name: 'the City\'s counters' }] } as never;
-    expect(walk('estimated', 1, counted).more[1]).toMatch(/past this footpath \(the City's counters\)\.$/);
+    expect(walk('estimated', 1, counted).more[1]).toMatch(/past this footpath\. Counted nearby: the City's counters\.$/);
   });
 
   it('gives counts under ten in words', () => {
@@ -91,8 +91,8 @@ describe('a path walked for its own sake', () => {
     expect(walk('estimated', 1, movement(SYDNEY)).lines[1]).toMatch(/^(Busy|Steady|Quiet) on foot at this hour\. Estimated by the model\.$/);
     expect(walk('estimated', 2, movement()).lines[1]).toMatch(/^(Busy|Steady|Quiet) on foot at this hour\. Estimated by the model\.$/);
     // counted, or corrected to a count: the count says it
-    expect(walk('observed', 2, movement(SYDNEY)).lines[1]).toMatch(/^About 40 people an hour on foot .* counted here\.$/);
-    expect(walk('tied', 2, movement(SYDNEY)).lines[1]).toMatch(/^Between \d+ and \d+ people an hour on foot .*corrected to walks for their own sake nearby\./);
+    expect(walk('observed', 2, movement(SYDNEY)).lines[1]).toMatch(/^About 40 people an hour on foot .*\. Counted here: walks for their own sake\.$/);
+    expect(walk('tied', 2, movement(SYDNEY)).lines[1]).toMatch(/^Between \d+ and \d+ people an hour on foot .*corrected to the counts\. Counted nearby: walks for their own sake\./);
     // riders on such a path keep their word
     const ride = describeLink({ ...base, walk: false, ride: true, rideWeek: week('estimated', 2) } as PLink, { walk: 0, ride: 10 }, movement(SYDNEY), 'weekday', '1:05 pm');
     expect(ride.lines[1]).toMatch(/^(Busy|Steady|Quiet) riding at this hour\. Estimated by the model\.$/);
