@@ -1765,6 +1765,44 @@ riding only where a junction count ties it; Melbourne's riding not. Safe to merg
   - *For Viveka with the sheets:* St Kilda's foreshore and the Bay Trail are drawn nearly empty and say the
     model draws too few; Manly's Corso is low; Eastland's ramp stands until the fourth bake.
 
+**Night** (8 December 2026, about 10:50 pm). M, N, Q and R handed over again.
+
+- **`bake13` is the sheets' bake** (M at 5bce7be; Melbourne v 841dd670d5, Sydney v 045d297668; the first
+  writing with the five decisions alone kept as `bake13a-city`). Both rounds are in. Sand is the shore within
+  a metre of water of a hectare or more, or of the coastline (94 of Melbourne's 232 sand areas, 363 of
+  Sydney's 706). The clear line, and the shore decided by the OpenStreetMap way. A path by the rules is
+  walked for its own sake unless half or more of the walking laid on it at scale one is to or from a stop or
+  a place visitors go: 407 km leave in Melbourne and 424 km in Sydney, the Opera House's concourse, Manly
+  wharf's forecourt and Bradfield Park's ramp among them, and nine counts on such ways return to the fit
+  (Circular Quay East's 36,212, Princes Bridge's 23,825). M kept the walks for recreation laid on all the
+  rules' paths and reads the knots twice; both stand. By M's report Melbourne's fit holds 82 of 128 left-out
+  sites within a factor of two, the centre at 2.82; Sydney's 80 of 114, the centre alone at 1.03, its
+  "beside" form unwritten since a scale stood at its bound; riding is written as laid in both cities for the
+  same reason; walking's kilometres 2.05 and 1.59 times the surveys'. The paths' test is thin: 6 of 22 in
+  Melbourne and none of 4 in Sydney, and the page says so on such a path. The sentences: the paths' is "The
+  counts on paths through parks and along the shore are kept apart from the model's fit, as a test."; the
+  rate is said of jobs, visits and arrivals. The line across Bennelong Point is 56,227 by the links' ends,
+  1.55 times the count. 56 mutations each fail a test; 138 python tests pass here. With the reviewer, for the
+  delta and the scenes; R renders the sheets from it meanwhile.
+- **N's plaza rule (1de83a8), checked and merged (a800476).** A footway or path across a plaza takes the
+  plaza's clear width across it, less the buildings standing in it, shared with the lines beside it, at most
+  20 m and never less than its own. 2,963 links in Sydney and 2,286 in Melbourne are wider (median 5.8 m);
+  only widths change. The Opera House forecourt's links go from 1.75 m to a mean of 13 m; the Lower Concourse
+  gains nothing, being mapped through a retail strip and in no plaza. The model reads no width. 209 bake
+  tests pass. **N has the word to bake both cities** (the fourth bakes: the motorway rule, the fixed order,
+  the car park rule, the plaza's room), Melbourne first, under `nice`, each checked against the pinned city
+  and the third bake. Nothing packed, pinned or deployed.
+- **Q's round nine (c5f469f); with the reviewer.** The fall dated from before a long stop is mended by Q's own
+  rule and not the reviewer's sketch (dated from the first held hour that failed only where the failing hour
+  is the next after the last held, so an hour never read breaks the run); a test for each of the four
+  mutants; and, found while answering a question, an hour first read on the usual and then fallen said its
+  counts "fell after they were first shown" of counts never shown: a mark of the newest hour shown as counts
+  is kept, and such an hour says "…so far are too few to show." 48 of 55 mutants caught. Its tests are
+  running here.
+- **R (dd07c90)** has brought its branch up to the plan branch, reads a source's record by the contract's
+  type, and has the panel follow the layers and the counted link's source as a citation; to be checked with
+  the sheets.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
