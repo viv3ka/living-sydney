@@ -9,10 +9,24 @@ Sydney c2e598723d; again with the review of c82caf4's mends, `bake5-city`, with 
 `bake7-city`, with walking's last round, `bake8-city`, with the walks about a centre, `bake9-city`, with decision 10
 and walking's last mends, `bake10-city`, with the round on the words, `bake11-city`, with the review of e749ea1,
 `bake12-city`, with the five decisions on aee8348, `bake13a-city` (first written as `bake13-city`), with the review
-of aee8348, `bake13-city`, and with the review of 5bce7be, `bake14-city`). The results are the third bakes' with the
-review of 5bce7be (a797fd7); the earlier runs' are kept below for the record.
+of aee8348, `bake13-city`, and with the review of 5bce7be, `bake14-city`) and of N's fourth
+(`.geo/<city>/movement/bake4-pristine`, Melbourne 49911fc6f6, Sydney 234698183a; with the same code, `bake15-city4`).
+The results are the fourth bakes' with a797fd7's code; the earlier runs' are kept below for the record.
 
 ## In short
+
+N's fourth bakes are written with a797fd7's code and the counts matched again to their network, in `bake15-city4`
+(Melbourne `v` 33ee9e34fb, Sydney a4f237c8c3), proved by `write.prove`, the review's check and `validate.ts`; no code
+changed. Every count matches the links it matched in bake14 but one riding count in Sydney, at Macquarie and Bent
+Streets, which loses the Cahill Expressway's on-ramp to the motorway rule. The records move little: left out with their
+neighbours, 80 of 128 walking sites within ×2 in Melbourne (bake14 82) and 77 of 114 in Sydney (80); walking ×2.058 the
+survey's kilometres (×2.046) and ×1.602 (×1.594). The Harbour Bridge's cycleway stays at ×2.17 its count: the motorway
+rule's links carried 22 people-km of riding a weekday in bake14, 70 riders at most, on the Cahill's on-ramp. The
+estimated carriageway links in tunnels walked by 300 or more a weekday fall from 52 to six in Melbourne and from 35 to
+20 in Sydney. Most of what moved link by link is not the network's doing: a change anywhere in a block's box draws every
+route from that block afresh, so two in three walking links within 1 km of a change move by more than 10%, as many as a
+new seed moves. Four things go to N and one decision to the orchestrator (the section's last lists). The rest of this
+section is the earlier rounds', whose figures stand where this round does not replace them.
 
 The review of 5bce7be's four follow-ups are built (a797fd7). A link is on the way somewhere only where half or more of
 its walking, and a hundred people a weekday or more, are on their way to a stop or a place visitors go; a trail's way
@@ -102,6 +116,196 @@ reviewer's statement, below).
 | The table of the test in `movement.json` and here | `fit`, each site in the band the page looks its link up in, and below; walking's `how` the sentence a visitor reads, the record's terms in `terms`; the test apart in the paths' own source (`sources[].fit`) and the report (`modes.walk.apart`) | the same |
 | Where the model is worst, on a map | each run draws them (`.geo/<city>/movement/model/worst-*.svg`) | the same |
 | Only `w`, `r`, `meta.json`'s `v` and `movement` change | yes, by `write.prove` and again by the review's check | yes |
+
+## The fourth bakes
+
+N's fourth bakes (`web/public/melbourne/city4`, `v` 49911fc6f6; `web/public/sydney/city4`, 234698183a) are cloned with
+`cp -cR` into `.geo/<city>/movement/bake4-pristine`, found the same as N's by `diff -rq` and never written to, and
+cloned again into `bake15-city4`, where a797fd7's code writes the weeks with the counts matched again to the new
+network: Melbourne `v` 33ee9e34fb (network 10c33978d3), Sydney a4f237c8c3 (48b7472bff). Each write is proved by
+`write.prove` (only `w`, `r`, `meta.json`'s `v` and `movement` change), by the review's `check_write.py` ("ALL CHECKS
+PASS", the pristine clone untouched) and by `validate.ts`. No code changed and the 148 tests pass. The bake computed its
+decays again on the new network: their values are the same, and six of the means they give move by a metre or two in
+`parameters.json` (Sydney's walk to a bus 454 m to 455 m, Melbourne's walks at lunch 584 m to 582 m). The map extract is
+bake14's, so what moved is the network's and the draw's. The figures come from four scripts in the scratch folder:
+`t16a.py` (each run's links, weeks, matched counts and walked set, the walked set read again and found as each bake
+recorded it), `t16b.py` (bake14 against bake15-city4, link by link by tile and id), `t16c.py` (the walking network's
+pieces, the stops and the cells off its main one) and `t16d.py` (how far each moved link lies from a change). Nothing
+was tuned; nothing was pushed.
+
+### What the network changed
+
+| bake14 to bake15-city4 | Melbourne | Sydney |
+|---|---|---|
+| Links | 4,119,570 to 4,119,725 | 2,392,117 to 2,392,067 |
+| Walking links (km) | 3,523,637 to 3,523,492 (64,585.9 to 64,574.9) | 2,020,874 to 2,020,827 (51,580.2 to 51,576.4) |
+| Riding links (km) | 1,533,141 to 1,533,312 (59,631.7 to 59,632.8) | 977,090 to 977,022 (47,614.5 to 47,604.6) |
+| Ids gone; new | 113 (1.63 km); 268 (2.40 km) | 149 (11.32 km); 99 (1.83 km) |
+| Kept ids closed to walking | 299 links, 10.60 km | 99, 3.84 km |
+| Kept ids closed to riding; opened to it | 24 (0.16 km); 43 (0.58 km) | 19 (0.11 km); 12 (0.36 km) |
+| Kept ids with other ends | 191 | 112 |
+| Walking on the links closed or gone, bake14, people-km a weekday | 3,799 of 5,198,999 | 1,446 of 6,908,013 |
+| Walking off the main piece | 1,182.42 to 1,190.55 km, in 4,494 to 4,499 pieces | 1,168.10 to 1,168.32 km, in 3,887 to 3,883 |
+| Stops off it | 144 both | 54 both |
+
+An id gone is not always a link gone: the car park rule cuts some ways at new ends, and their links come back under new
+ids (Sydney's 352 m shared path by The Northern Road is a 408 m one of another id, its eight riders the same).
+
+### Most of what moved is the draw, not the network
+
+`assign._block` draws each batch's detours in one stream over its block's edges in the order of the search's matrix
+(`rng.uniform` over `base`, batch after batch), seeded by the block's place in the list of blocks and its number of
+origins. A link added, closed or given other ends anywhere in a block's box (a square of 1.5 or 3 km and a margin of the
+reach about it) moves every draw after it in that stream, so the routes from that block are drawn afresh; the fit then
+reads its counted sites again and moves its scale (Melbourne's 2.83 to 2.94, Sydney's 1.04 to 1.06). By distance from
+the nearest change, the share of kept links with 50 or more a weekday in bake14 that moved by more than 10%, by more
+than ×2 and by more than ×3 (`t16d.py`):
+
+| From the nearest change | Melbourne walking | Sydney walking | Melbourne riding | Sydney riding |
+|---|---|---|---|---|
+| 0 to 0.2 km | 66.9%; 14.8%; 8.3% | 64.4%; 12.2%; 6.4% | 25.4%; 1.5%; 1.0% | 15.7%; 0.7%; 0.3% |
+| 0.2 to 1 km | 66.1%; 11.4%; 5.9% | 64.2%; 10.4%; 5.2% | 26.1%; 1.7%; 1.0% | 21.4%; 1.0%; 0.3% |
+| 1 to 3 km | 60.9%; 8.8%; 4.4% | 58.6%; 7.4%; 3.5% | 24.8%; 1.2%; 0.6% | 17.6%; 0.6%; 0.2% |
+| 3 to 10 km | 33.9%; 2.2%; 1.0% | 38.5%; 2.6%; 1.0% | 17.8%; 0.6%; 0.3% | 13.6%; 0.1%; 0.0% |
+| Beyond 10 km | 1.8%; 0.1%; 0.0% | 1.1%; 0.0%; 0.0% | 3.6% of 387; 0; 0 | 11.7% of 326; 1.5%; 0 |
+
+A car park's aisle cannot turn the routes 5 km from it; the draw can. To tell the two apart, Sydney's errands were laid
+three times in a scratch folder at the bake's decay (`t16h2.py`, `t16i.py`): on bake14's network and on the fourth's
+with the bake's seed, the second the same to the last bit as the bake's own laying, and on the fourth's with another
+seed. Of the kept walking links with 50 or more a day, the share moved by more than 10%, by more than ×2 and by more
+than ×3:
+
+| From the nearest change | Links | The network (seed 1 both) | The seed (the fourth network both) |
+|---|---|---|---|
+| 0 to 0.2 km | 5,660 | 50.5%; 7.7%; 3.7% | 48.6%; 5.7%; 2.8% |
+| 0.2 to 1 km | 56,345 | 56.4%; 7.0%; 3.2% | 57.1%; 7.6%; 3.3% |
+| 1 to 3 km | 120,223 | 51.3%; 4.7%; 1.9% | 52.9%; 5.0%; 2.0% |
+| 3 to 10 km | 59,366 | 33.0%; 2.8%; 1.2% | 50.3%; 4.6%; 1.9% |
+| Beyond 10 km | 2,183 | 0.0%; 0.0%; 0.0% | 39.1%; 4.5%; 1.8% |
+
+Within 3 km of a change the network moves the links as much as a new seed does; beyond 10 km it moves none.
+
+So the delta reads true where it sums over many links (kilometres, councils, the records, a place's people-km) and on
+the links the rules closed. A single link's gain is the draw's as much as the rules' unless it is far beyond what the
+draw does: within 200 m of a change one walking link in 12 to 16 moves by ×3 or more in the whole bake, and the largest
+gains listed below are the largest of hundreds of links.
+
+### The counts matched again
+
+Every count matches the links it matched in bake14, and the sets in the fit, held out, apart and kept out are the same:
+Melbourne's 226 walking and 186 riding sites, the 23 riding counts matched to no link the same; Sydney's 133 walking
+sites and 181 of its 182 riding sites, the seven matched to no link the same. The one that moves is Sydney's riding
+count at Macquarie and Bent Streets: of its eight links one, 86 m of the Cahill Expressway's on-ramp (70 riders a
+weekday in bake14, tied), is gone by the motorway rule, and the model there falls from 21 a weekday to 12 against a
+count of 399. No walking site lies on a link no longer walked.
+
+### The records
+
+| bake14 to bake15-city4 | Melbourne | Sydney |
+|---|---|---|
+| Walking written as | the walks about a centre at 2.826 to 2.944 | at 1.039 to 1.059 |
+| Its kilometres over the survey's | ×2.046 to ×2.058 | ×1.594 to ×1.602 |
+| Walks a person about a centre | 1.617 to 1.686 | 0.706 to 0.719 |
+| Left out with their neighbours, within ×2 (×3); median; rank | 82 (102) to 80 (101) of 128; ×0.912 to ×0.991; 0.714 to 0.725 | 80 (102) to 77 (100) of 114; ×1.160 to ×1.174; 0.883 to 0.873 |
+| The sites held out | Casey 2 (2) of five both, median ×0.686 to ×0.612; the Kings Domain block 7 (9) to 7 (8) of 14 | the State's old cycle counters 2 (4) of seven both, ×2.564 to ×2.594; the one City of Sydney counter ×0.417 to ×0.591 |
+| The second knots | the same: 124,796.5 at 128 sites | the same: 53,972.7 at 114 |
+| The paths' test, written within ×2 (×3); misses in logs | 6 (10) of 22 both; 2.81 to 2.88 | 0 (1) of four both; 3.32 to 3.20 |
+| The paths walked for their own sake; on the way somewhere | 5,092.6 to 5,091.2 km; 47.7 to 49.1 km | 3,653.6 to 3,654.9 km; 78.2 to 76.9 km |
+| Riding's kilometres over the survey's | ×1.381 both | ×0.779 to ×0.780 |
+| Riding left out with their neighbours, within ×2 (×3) | 22 (31) to 23 (31) of 56 | 68 (85) to 67 (85) of 110 |
+| Super Tuesday 2017 (riding, never shown) | 32 (41) of 46 both | |
+| The Harbour Bridge, an average day | | walkway 6,330 to 6,329 against 3,562 (×1.78; the model alone 786 to 773); cycleway 3,179 to 3,183 against 1,464 (×2.17; the model alone 3,301 to 3,306) |
+| Trips lost (nothing in reach) | walking at lunch 2,078 to 2,111, errands 3,294 to 3,306, recreation 1,049 to 1,053, to school 2,546 to 2,548; the rest the same | at lunch 2,849 to 2,855, errands 7,296 to 7,283, to school 6,775 to 6,762, recreation 3,265 to 3,264; the rest the same |
+
+The rules' paths are the same kilometres in both cities (5,140.3 and 3,731.8). The walked set's few kilometres in and
+out (Melbourne 5.74 in, 7.09 out; Sydney 9.77, 8.50) follow the walking on the way somewhere, drawn afresh. The councils
+move by under 2%: walking in the City of Melbourne ×5.60 to ×5.66 its survey's kilometres, the City of Sydney's ×3.13 to
+×3.18.
+
+### The ten busiest links
+
+The same places in both runs, each link within three steps of the written byte (a step is ×1.05): in Melbourne Swanston
+Street's footpath at Melbourne Central (46,340 to 51,164 a weekday) and the Inner Circle Rail Trail for riding (6,086
+the same); in Sydney the Railway Colonnade Drive footway at Central (79,888 to 83,943), the Opera House's forecourt
+(56,489 the same), and Pyrmont Bridge with the Union Street Cycleway for riding (6,086 the same).
+
+### The named places
+
+Walking links within the radius; a place's people-km a weekday sums them. The ramps, by their OSM ways' links and the
+carriageways in a tunnel within 40 m of them.
+
+| Place | People-km a weekday | What the rules closed | The largest gains about it |
+|---|---|---|---|
+| Eastland's ramp, Ringwood (400 m of -37.81282, 145.22998) | 11,867 to 11,281 | the ramp's links in the tunnel (7,795, 5,512, 2,622 and 2,496 a weekday, estimated); the ramp's two short links outside it stay walked and carry none | the service road at the ramp's foot by Warrandyte Road 2,496 to 8,607; Warrandyte Road's footpath 5,792 to 7,419; Ringwood Street's 70 to 1,679 and 3,359 to 4,303 |
+| Westfield Doncaster's ramps (400 m of -37.78541, 145.12501) | 5,921 to 5,950 | seven links in the tunnel (3,197, 3,042, 3,042, 2,622, 2,151, 655, 655), three of them gone | Williamsons Road's footpaths 839 to 4,095, its crossing and path 243 to 3,197 and 623 to 3,709 |
+| Watergardens (400 m of -37.69984, 144.77551) | 9,380 to 9,586 | the 164 m carriageway in the tunnel (4,751) and its twin (463) | a shared path beside it 231 to 5,512, three new links of 5,246 joining it; Station Street's paths 926 to 3,709 |
+| By Tanner Street, Richmond (left open) | 21,873 to 22,088 | none: the walkway's three links keep 3,897 | |
+| Westmead Hospital (300 m of -33.8034, 150.98996) | 2,817 to 2,638 | two carriageway links in a tunnel (1,187, 189) | Hawkesbury Road's footpath 311 to 1,447 |
+| Wanderers Way, Hornsby (300 m of -33.70753, 151.0975) | 5,384 to 5,408 | four carriageway links in a tunnel (1,023, 723, 268, 231) | the Pacific Highway's footpaths 1,075 to 2,755 and 1,447 to 2,895 |
+| Macarthur Square (300 m of -34.0725, 150.79755) | 4,142 to 4,221 | two carriageway links in a tunnel under Kellicar Lane (839 each) | Menangle Road's shared path 327 to 1,948 |
+| Harkeith Street, Mona Vale (left open) | 8,123 to 8,118 | none: 5,512 the same | |
+| Aird Street, Parramatta (60 m) | 5,176 to 5,158 | none: its two street links keep 36,178 and 34,430, estimated | |
+| The Opera House forecourt (60 m) | 4,951 to 4,999 | none: the scene's link keeps 56,489, estimated | |
+
+The line across Bennelong Point by the links' ends reads 56,769 a weekday by eight links (bake14 56,227 by nine), ×1.57
+the Circular Quay East count of 36,212. One link leaves it: 153 m of a service road in a tunnel under Tarpeian Way, two
+a weekday, closed to walking in the fourth bake. A 194 m footpath at -33.85975, 151.21347 (2,755) is gone, its way cut
+at a new end, and the line crosses that way now on a 72 m link (3,897).
+
+What the closed ramps carried went to the streets beside them: Eastland's people-km within 400 m fall by 5% and
+Westmead's within 300 m by 6%, and the rest hold within 2%. The largest gains are the links next to what closed and are
+of the size the draw alone reaches near a change, so they tell where the walkers went, not how many.
+
+### The estimated carriageway links in tunnels
+
+| Street and lane links, estimated | Melbourne | Sydney |
+|---|---|---|
+| 300 or more a weekday | 52 links (2.17 km) to six (0.13 km) | 35 (0.90 km) to 20 (0.60 km) |
+| 3,000 or more | seven (0.24 km) to two (0.02 km) | three (0.08 km) to three (0.08 km) |
+
+Melbourne keeps Tanner Street's two 8 m links (3,897, left open by decision), the Nepean Highway at -37.95832, 145.05293
+(760), Bionic Ear Lane (723), Stiebel Place (688) and an unnamed service road at -37.79421, 144.98325 (344). Sydney
+keeps at 3,000 or more a covered service road off Churchill Avenue by Strathfield station (-33.87266, 151.09264; two
+links, 5,792 to 6,086) and Harkeith Street (5,512, left open); below it Terminus Road at Seven Hills station, the
+commuter car park's covered road (1,598 to 2,260 and a second link at 1,187), Coulson Street (1,023) and Hickson Road
+(760).
+
+### Riding and the motorway rule, Sydney
+
+Riding is written as laid. The links gone to riding or closed to it are 162, 10.92 km: 143 ids gone (10.80 km), among
+them the motorway rule's 102 (10.07 km), and 19 kept ids closed (0.11 km). In bake14 the motorway rule's links carried
+22.4 people-km of riding a weekday of 737,493: the Cahill Expressway's on-ramp by Macquarie Street 70 a weekday on two
+links (one tied to the Macquarie and Bent Streets count), the Expressway beyond it 38, Pennant Hills Road's off-ramp six
+and the Pacific Motorway's on-ramp two. Within 500 m of the Cahill's ramps riding falls from 2,272 people-km a weekday
+to 2,253; the King Street and Pitt Street cycleways gain a step each (1,598 to 1,679, 1,075 to 1,130), the draw's size.
+The Harbour Bridge's cycleway is as it was: 3,179 to 3,183 an average day against the State's 1,464 (×2.17), the model
+alone 3,301 to 3,306, and within 300 m of its south end 1,237.7 to 1,237.1 people-km. The bridge's surplus does not come
+over the Cahill's ramps. Melbourne's riding changes only by the car park rule: 106 ridden ids gone (1.53 km, 16
+people-km a weekday), 24 links closed to it and 43 opened.
+
+### For N
+
+1. **Melbourne Airport's terminal joins only a cut-off piece.** Its cell at -37.67080, 144.85124 (639 jobs) now reaches
+   only the forecourt's footpaths, cut off from the rest (N's 1.68 km): in bake14 the drop-off road in its tunnel
+   ("Terminal 1, 2, 3 Drop off", 1,311 and 379 a weekday, estimated) joined them, and the car park rule closes it,
+   leaving nothing between the forecourt and the rest. The workers' walks at lunch are lost (33 more lost).
+2. **Three more places join only cut-off pieces:** Note Printing at Craigieburn (four cells at -37.614, 144.944, 463
+   jobs; N's 2.26 km), Ravenhall (33 cells at -37.786 to -37.791, 144.740 to 144.748, 264 residents; N's 4.12 km) and
+   the depot at Rooty Hill (one cell at -33.76918, 150.84562, 58 jobs; N's 0.97 km). Their trips are lost.
+3. **Carriageways in tunnels still walked.** Near Strathfield station a covered service road off Churchill Avenue
+   carries 6,086 a weekday as estimated. At Seven Hills station the commuter car park's covered road carries 2,260,
+   taking the walkers of two short footway links the car park rule removed (4,095 a weekday in bake14). If either is a
+   car park's drive, the rule may want it; if people walk it, a footway beside it may want mapping.
+4. **Nothing else stops the model.** No count lost its match: Macquarie and Bent Streets loses the Cahill's on-ramp, by
+   the rule, rightly. No stop is newly off the main piece, and no walking site lies on a link no longer walked.
+
+### For the orchestrator
+
+1. **The draw, keyed to the links.** Drawing each edge's detour from its own identity (its tile, id and direction, with
+   the block's square and the batch's first origin) rather than from its place in the block's stream would let a change
+   move only the routes that pass near it, and a later bake's delta would be the rules' alone. It is not built: it draws
+   every route afresh once, so it needs a bake and a look of its own, and the weeks would move by about what this
+   round's did.
 
 ## The review of 5bce7be
 
