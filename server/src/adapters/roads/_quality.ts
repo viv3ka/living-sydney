@@ -241,9 +241,10 @@ export const KEEPS = 0.9;
  * 'fell'. Its look again, whole, once a newer hour has come, is held to the same test, and then set aside (`Unsound`), for what
  * it lost would be judged as counted nobody. Whether its last look, first or whole, passed is kept (`fellPassed`): one that
  * passed is a revision, and the hours after it are judged as with no fall before them (the eighth review, 2). Else the hours
- * after it, first read while every hour since it has been held back, are held back unless they qualify (`hold`, the newest so
- * held): 'after'; for at most two hours after it, the span after which a table with nothing newer has gone quiet. An hour
- * after it that is not held back, or a gap of an hour, ends it, and is judged as it stands: where it fails, from the first
+ * after it, first read while every hour since it that was read has been held back, are held back unless they qualify (`hold`,
+ * the newest so held): 'after'; for at most two hours after it, the span after which a table with nothing newer has gone
+ * quiet. A gap, the server away, does not end them: an hour never read was never seen to qualify (the eighth review, 4). An hour
+ * after it that is not held back ends them, and is judged as it stands: where it fails, from the first
  * hour held that failed (`holdFailed`, `since`; `dated`), which the server read failing and held back (the eighth review, 3),
  * at each look at it while it is the newest judged (`ended`).
  * The hours held back after it are never looked at whole, the feed's last hour judged staying the one that fell. The marks
@@ -261,7 +262,7 @@ export function fell(k: Kept, at: number, o: { whole?: boolean; stale?: boolean;
   }
   if (o.whole || at < k.fell) return {};
   const last = k.hold ?? k.fell;
-  if (!k.fellPassed && at <= last + HOUR && at <= k.fell + 2 * HOUR && !o.qualifies()) {
+  if (!k.fellPassed && at <= k.fell + 2 * HOUR && !o.qualifies()) {
     k.hold = Math.max(at, last);
     if (k.holdFailed == null && o.fails?.()) k.holdFailed = at;
     return { held: 'after' };
