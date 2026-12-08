@@ -1736,6 +1736,34 @@ riding only where a junction count ties it; Melbourne's riding not. Safe to merg
 - **The fourth bake** of both cities (the motorway rule, the fixed order, the car park rule, and the plaza
   widths when built) waits for my word, once the model's bakes and the reviewer's reruns are off the machine.
   The model then runs again on it, and is reviewed, before any `p` tile is deployed.
+- **The mends, reviewed** (9:35 pm; the same reviewer, on aee8348 and `bake12`; scripts in `review-m3/r5/`).
+  A visit is laid once in every cell and nothing is dropped from the visitors' walks; every headline
+  reproduces by the reviewer's own fit and from the tiles; a rerun is `bake12` byte for byte; walking's
+  sentences are true of their bakes. The busy estimated links inside the central councils (82 and 67, from 14
+  and 0) are the relabelling. **Verdicts: merge, yes** (merged here as 6d6267f: the typecheck clean, Sydney's
+  605 and the model's 123 python tests pass); **sheets from the next bake, yes**, with the scenes' faults told
+  to her. None of the five decisions is wrong. Rerun here: the sand and the paths' sentence print the
+  reviewer's figures. What it adds, all to M for the same bake:
+  - *Sand is shore only where it touches water.* Sandpits far from water made 20 km of Melbourne's paths and
+    40 km of Sydney's "foreshore"; Young Street's count was apart by a patch of sand 262 m from water.
+  - *The clear line cuts pieces out of real promenades* (212 of 490 m at St Kilda's Sea Baths). **Decided:**
+    the shore rule decides by the way: on the foreshore where at least half its length passes, and then whole.
+  - *The paths' sentence is untrue*: recreation lays a third of the walking on the links that name the paths'
+    source, and under half on nearly every busy one; the page says "People come here to walk. The model draws
+    too few." on the Opera House forecourt, Manly wharf's forecourt and a station's ramp. **Decided:** a path
+    by the rules is walked for its own sake unless half or more of the walking laid on it is on its way to or
+    from a stop or a place visitors go; such a link names the model as a street does, and the same set decides
+    which counts are apart. The sentence says only that the counts on such paths are kept apart as a test.
+  - *"For each person" counts a commuter three times*; the rate is over jobs, visits and arrivals, and the
+    sentence is to say so.
+  - *The line across Bennelong Point carries 55,348*, 1.53 times the count, not 40,513: the reviewer's own
+    slip, which took links by their middles (78,380 the round before). The forecourt's 56,489 is credible
+    within a factor of two: the House's visitors in and out through the one link nearest its point.
+  - Five pieces with no test (32 of 37 mutations caught). And, left as it is: tied at a half leaves 5,478
+    links in Melbourne and 1,729 in Sydney called estimated whose figure the counts move by more than a
+    quarter, which under-claims.
+  - *For Viveka with the sheets:* St Kilda's foreshore and the Bay Trail are drawn nearly empty and say the
+    model draws too few; Manly's Corso is low; Eastland's ramp stands until the fourth bake.
 
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
