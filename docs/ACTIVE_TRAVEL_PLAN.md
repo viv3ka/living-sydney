@@ -1487,7 +1487,7 @@ riding only where a junction count ties it; Melbourne's riding not. Safe to merg
   the survey's in Greater Dandenong and 3.48 in Hume, while Casey's five counts, never shown to the fit, went
   from 0.12 of the count to 1.56. The reviewer is asked to weigh it on every count outside the central cities
   before anything is built.
-- **Q's round seven (95e3af1), about 5:45 pm; with the reviewer.** The marks kept in the store (a restart
+- **Q's round seven (95e3af1), about 5:25 pm; with the reviewer.** The marks kept in the store (a restart
   inside the ten minutes costs 11 or 13 stale minutes where 27); the fallen hour's whole look tested; a
   counter standing as missing keeps its standing when re-dated; the hours after a fallen hour held to its
   test for at most two hours (Q's bound); a look taken after ten minutes shown as counts only if it holds
