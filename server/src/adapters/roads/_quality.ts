@@ -5,7 +5,7 @@ import { ROOT } from '../../core/paths.ts';
 import type { Entity } from '../../../../shared/model.ts';
 import type { CountSite, CountsFile } from '../../../../shared/movement/shapes.ts';
 import { readings } from '../env/_readings.ts';
-import { fewer, RULE, standingWords, type CounterHour, type CounterQuality, type Quality, type Reason, type Standing, type Verdict } from '../../../../shared/movement/quality.ts';
+import { RULE, standingWords, type CounterHour, type CounterQuality, type Quality, type Reason, type Standing } from '../../../../shared/movement/quality.ts';
 
 /**
  * What the three count adapters share in falling back and stepping up (workstream Q of docs/ACTIVE_TRAVEL_PLAN.md): the usual
@@ -66,11 +66,10 @@ export function countsTable(): Map<string, CountSite> {
 }
 
 /** What an adapter keeps between runs: its feed's standing and each counter's, with the counter's newest judged hours, and
- *  when the feed's newest count came (`newest`), for the words of a table that answers empty. Two marks of a run of failed
- *  polls are kept in memory only, for a run begun before a stop is not this process's: while the portal answers empty where
- *  it holds counts, when it began to (`empty`); while its looks at the hour shown hold less than the look before, when they
- *  began to (`lesser`). */
-export interface Kept { feed?: Standing; counters: Record<string, { st?: Standing; hours?: CounterHour[] }>; newest?: number; empty?: number; lesser?: number }
+ *  when the feed's newest count came (`newest`), for the words of a table that answers empty. While the portal answers empty
+ *  where it holds counts, when it began to (`empty`) is kept in memory only, for a run begun before a stop is not this
+ *  process's. */
+export interface Kept { feed?: Standing; counters: Record<string, { st?: Standing; hours?: CounterHour[] }>; newest?: number; empty?: number }
 
 /**
  * The standings each adapter holds for the life of the process, by its context (one per adapter): the store is read only when
@@ -136,7 +135,7 @@ export function sound(k: any, now = Date.now()): Kept {
 /** Keep them for the next run: in memory, and in the store for a month, without the marks of a run of failed polls. */
 export function keep(ctx: Pick<AdapterContext, 'cacheSet'> & Partial<Pick<AdapterContext, 'cacheGet' | 'log'>>, k: Kept): void {
   memory.set(ctx, structuredClone(k));
-  const { empty: _, lesser: __, ...stored } = k;
+  const { empty: _, ...stored } = k;
   try { ctx.cacheSet?.('quality', stored, 30 * DAY); } catch { /* optional */ }
   if (!told.has(ctx)) {
     told.add(ctx);
@@ -192,24 +191,6 @@ export function quality(shown: Standing, feed: { id: string; name: string; st?: 
 /** An answer that cannot be right: a look at an hour that holds less than the look before it (rows, or people counted, only
  *  come in). The poll fails, so that nothing is judged or shown from it, and the list a visitor has stays as it was. */
 export class Unsound extends Error {}
-
-/**
- * A look at the hour judged last that holds less than the look before it (`fewer`): rows only come in, so it is the portal
- * failing, and fails the poll (`Unsound`, `lesserFailed`), until such looks have stood for `EMPTY_FOR`. Then it is the
- * portal's answer, an hour revised down, and is judged as any later look is, what it holds the measure of the next. A look
- * that holds no less forgets when they began (`k.lesser`). `now` undefined (a replay, each hour looked at once) never takes one.
- */
-export function lesser(k: Kept, v: Verdict, now: number | undefined, what: () => string): void {
-  if (!fewer(k.feed, v)) { delete k.lesser; return; }
-  if (now == null || k.lesser == null || now - k.lesser < EMPTY_FOR) throw new Unsound(what());
-  delete k.lesser;
-  k.feed = { ...k.feed!, was: { ...k.feed!.was!, held: v.held } };
-}
-/** A poll that fails on a look at the hour shown that holds less than the one before (`lesser`): when such looks began is
- *  kept, and nothing else the poll did. */
-export function lesserFailed(ctx: Pick<AdapterContext, 'cacheGet' | 'cacheSet'> & Partial<Pick<AdapterContext, 'log'>>, now: number): void {
-  const k = kept(ctx, now); k.lesser ??= now; keep(ctx, k);
-}
 
 /** What a counter shows while its feed's hour, as it stands, would fail were it whole: what the look holds. */
 export const COMING = 'The counts for this hour so far are too few to show.';
