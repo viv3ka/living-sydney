@@ -398,6 +398,86 @@ class TunnelWalk(unittest.TestCase):
         s.assertTrue(s.along(-270)); s.assertTrue(all(L['walk'] for L in s.along(-270)))
 
 
+def drives(share=None):
+    """The made-up neighbourhood with five service drives in the open, 120 m long, each with a footway mapped 6 m north of it
+    and footways going on west and east from its ends: at y -160 the footway beside runs its whole length and meets the
+    drive at both ends; at -200 it meets the west end and stops 10 m short of the east one; at -240 the drive is tagged
+    foot=yes and at -220 sidewalk=no; at -280 the footway runs beside the western 40% of it. East of B Street, at y -250, a
+    passage under a building (way 301, x 100 to 160) joins two drives tagged sidewalk=no (300 and 302, 40 m each), as Harkeith
+    Street's does: a footway runs 6 m north of the three and meets the chain only at its far ends, where footways go on.
+    -> (links, unwalk_beside's report), with BESIDE_SHARE set to share for the run if given."""
+    S = made_up()
+    def road(oid, pts, c, hw, t):
+        g = LineString(pts)
+        S['road'].append((g, c, False, False, False, '0', '', '', '', '', '', '', hw, '', '', {}, (oid, t)))
+        S['ROADS'].append((g, c, 0, 5.0 if c == 6 else 1.8, False, 0, False, 2, '', False))
+    def drive(oid, y, t=None, beside=(-260, -140), east=True):
+        road(oid, [(-260, y), (-200, y), (-140, y)], 6, 'service', t or {})
+        road(oid + 1, [(beside[0], y + 6), (beside[1], y + 6)], 8, 'footway', {'footway': 'sidewalk'})
+        road(oid + 2, [(-260, y), (-260, y + 6)], 8, 'footway', {})
+        if east: road(oid + 3, [(-140, y), (-140, y + 6)], 8, 'footway', {})
+        road(oid + 4, [(-280, y), (-260, y)], 8, 'footway', {}); road(oid + 5, [(-140, y), (-120, y)], 8, 'footway', {})
+    drive(50, -160); drive(60, -200, beside=(-260, -150), east=False); drive(70, -240, {'foot': 'yes'})
+    drive(90, -220, {'sidewalk': 'no'}); drive(80, -280, beside=(-260, -212))
+    road(300, [(60, -250), (100, -250)], 6, 'service', {'sidewalk': 'no'})
+    road(301, [(100, -250), (160, -250)], 6, 'service', {'tunnel': 'building_passage'})
+    road(302, [(160, -250), (200, -250)], 6, 'service', {'sidewalk': 'no'})
+    road(303, [(60, -250), (60, -244), (100, -244), (160, -244), (200, -244), (200, -250)], 8, 'footway', {})
+    road(304, [(40, -250), (60, -250)], 8, 'footway', {}); road(305, [(200, -250), (220, -250)], 8, 'footway', {})
+    old = paths.BESIDE_SHARE
+    if share is not None: paths.BESIDE_SHARE = share
+    try:
+        paths.S = S; net = paths.build(); tiles = paths.finish(net); rep = paths.unwalk_beside(tiles, net.beside)
+    finally: paths.BESIDE_SHARE = old
+    return [L for ls in tiles.values() for L in ls], rep
+
+
+@unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
+class FootwayBeside(unittest.TestCase):
+    """A service drive with a mapped footway beside it, which people walk instead of the drive's edge (`footway_beside`,
+    `unwalk_beside`): its edges lose their walkers where the walks between the places they join stay as they were, near
+    enough, and keep them where the footway is no substitute, or the drive is tagged for walkers, or the footway runs beside
+    too little of it."""
+    @classmethod
+    def setUpClass(c):
+        c.L, c.rep = drives(); c.off, _ = drives(share=2.0)
+
+    def along(s, y, L=None):   # the riding links on the drive at y
+        return [l for l in (L or s.L) if (l['beside'] or {}).get('class') == 6 and np.all(np.abs(flat(l)[:, 1] - y) < 3)
+                and flat(l)[:, 0].min() > -261 and flat(l)[:, 0].max() < -139]
+
+    def test_a_drive_with_a_footway_beside_it_is_ridden_not_walked(s):
+        ls = s.along(-160); s.assertTrue(ls)
+        s.assertTrue(all(L['ride'] and not L['walk'] for L in ls))
+        s.assertTrue([L for L in s.L if L['kind'] == 'footpath' and L['walk'] and np.all(np.abs(flat(L)[:, 1] + 154) < 0.05)])
+        s.assertEqual(sorted(d[1] for d in s.rep['dropped'] if d[0] == 50), [3, 4])
+
+    def test_a_footway_that_never_meets_the_far_end_is_no_substitute(s):
+        s.assertTrue(any(L['walk'] for L in s.along(-200)))
+        s.assertIn('a longer walk without it', [k[2] for k in s.rep['kept'] if k[0] == 60])
+
+    def test_a_drive_tagged_for_walkers_keeps_them(s):
+        for y in (-240, -220): s.assertTrue(s.along(y)); s.assertTrue(all(L['walk'] for L in s.along(y)), y)
+
+    def test_a_passage_between_two_drives_is_judged_from_where_the_chain_meets_other_ways(s):
+        # its ends meet only the drives' edges, from which the footway is a long way round; from the chain's ends it is 12 m
+        s.assertEqual(sorted((d[1], d[2]) for d in s.rep['dropped'] if d[0] == 301), [(3, True), (4, True)])
+        ls = [L for L in s.L if L['src'][0] == 'r' and L['src'][1] == 301]
+        s.assertTrue(ls); s.assertTrue(all(L['ride'] and not L['walk'] for L in ls))
+        s.assertTrue(all(L['walk'] for L in s.L if L['src'][0] == 'r' and L['src'][1] in (300, 302)))
+
+    def test_a_footway_beside_too_little_of_it_leaves_its_walkers(s):
+        s.assertTrue(s.along(-280)); s.assertTrue(all(L['walk'] for L in s.along(-280)))
+
+    def test_only_the_walking_changes(s):
+        on = {(L['id'], tuple(L['ends'])): L for L in s.L}; off = {(L['id'], tuple(L['ends'])): L for L in s.off}
+        s.assertEqual(set(on), set(off))
+        changed = {k for k in on if (on[k]['walk'], on[k]['ride']) != (off[k]['walk'], off[k]['ride'])}
+        s.assertTrue(changed)
+        s.assertTrue(all(off[k]['walk'] and not on[k]['walk'] and on[k]['ride'] == off[k]['ride'] for k in changed))
+        s.assertTrue(all(L['walk'] or L['ride'] for L in s.L))
+
+
 @unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
 class PlazaRoom(unittest.TestCase):
     """Footways across squares (plaza areas, 100 m from south to north, north of A Street): one down a square 16 m wide,

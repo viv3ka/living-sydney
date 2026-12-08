@@ -18,7 +18,8 @@ inferred here):
   otherwise, one way. A riding link tapers into the centreline over the last TAPER metres at each end of its street, so that
   the links of every street that meets there share one node. On a street with no footpath on that side (a service lane, or
   `sidewalk=no`), people walk on that edge too, though not in a tunnel or under cover (BURIED) unless its tags say people
-  walk there (`buried`). A motorway or its ramp carries riders only where its tags say bicycles may go, and not where the
+  walk there (`buried`), nor along a service way with a mapped path beside it (`footway_beside`) where the network's walks
+  keep without its edge (`unwalk_beside`). A motorway or its ramp carries riders only where its tags say bicycles may go, and not where the
   State's bicycle network calls it Vehicle (motor) Only (MOTOR_ONLY), nor a ramp that leads only onto or off one
   (`motor_only`).
 
@@ -166,10 +167,46 @@ def access(hw, t):
 def buried(t):
     """A carriageway in a tunnel (BURIED: a car park's ramp, tunnel=yes or covered) that nothing says people walk: no foot
     tag saying they may, and no sidewalk tag. People walk on the edge of a lane in the open with no footpath, not on a ramp
-    underground; a laneway through a building (tunnel=building_passage), or a tunnel tag of any other value, is walked. Only
-    a service way is walked on its edge with no tags saying so, so only service ways lose their walkers to this."""
-    return (t.get('tunnel') in BURIED and not yes(t.get('foot'))
-            and not any(k in t for k in ('sidewalk', 'sidewalk:left', 'sidewalk:right', 'sidewalk:both')))
+    underground; a laneway through a building (tunnel=building_passage), or a tunnel tag of any other value, is walked.
+    It is asked of every carriageway, but it only takes away the walking on a carriageway's edge, and a street of any other
+    class is walked on its edge only where a sidewalk tag says it has no footpath or a foot tag says people may walk there
+    (`facts`), either of which keeps the walking. So only service ways lose their walkers to it. A footpath the bake infers
+    beside a street in a tunnel is not touched: Melbourne Airport's tertiary drop-off (993205009, tunnel=yes) keeps its
+    footpaths, and what the rule closed there are the edges of the service ways that join them."""
+    return t.get('tunnel') in BURIED and not yes(t.get('foot')) and not any(k in t for k in SIDEWALK_KEYS)
+
+
+def footway_beside(CW, ways, mapped_segs):
+    """The service ways walked on their edge with nothing saying so (no foot tag that people may, no sidewalk tag) along
+    which a mapped walking path runs beside, as the footpath test finds one (from COVER_BAND[0] inside the edge to
+    COVER_BAND[1] beyond it, within COVER_ANGLE of the way's direction), on either side, at BESIDE_SHARE or more of the points
+    BESIDE_STEP apart along it. People walk that path, not the edge: a service lane is narrow, and its one walked edge (a
+    one-way lane has one) stands for both sides. -> {way id: under cover (a tunnel tag of any value, or covered=yes)},
+    for `unwalk_beside`."""
+    segs, sdir = mapped_segs
+    if not len(segs): return {}
+    probes, own, n = [], [], {}
+    for i, f in enumerate(CW):
+        if f['c'] != 6 or not any(f['walkedge'].values()) or yes(f['t'].get('foot')) or any(k in f['t'] for k in SIDEWALK_KEYS): continue
+        c = ways[i]; s = cum(c)
+        ss = np.arange(BESIDE_STEP / 2, s[-1], BESIDE_STEP) if s[-1] > BESIDE_STEP else np.array([s[-1] / 2])
+        q = np.clip(np.searchsorted(s, ss, 'right') - 1, 0, len(c) - 2)
+        p = at(c, s, ss); u = c[q + 1] - c[q]; u = u / np.maximum(np.hypot(*u.T), 1e-9)[:, None]; nm = np.column_stack([-u[:, 1], u[:, 0]])
+        h = f['w'] / 2
+        for sg in (1, -1):
+            a = p + nm * sg * max(h + COVER_BAND[0], COVER_MID); b = p + nm * sg * (h + COVER_BAND[1])
+            probes.append(shapely.linestrings(np.stack([a, b], 1))); own.append(np.column_stack([np.full(len(ss), i), np.arange(len(ss)), u]))
+        n[i] = len(ss)
+    if not probes: return {}
+    probes = np.concatenate(probes); own = np.concatenate(own)
+    pi, si = STRtree(segs).query(probes, predicate='intersects')
+    ok = np.abs((own[pi, 2:4] * sdir[si]).sum(1)) > COVER_ANGLE
+    hit = collections.Counter(int(i) for i, _ in {(int(own[k, 0]), int(own[k, 1])) for k in pi[ok]})
+    out = {}
+    for i, m in hit.items():
+        if m >= BESIDE_SHARE * n[i]:
+            t = CW[i]['t']; out[CW[i]['oid']] = t.get('tunnel') not in (None, 'no') or t.get('covered') not in (None, 'no')
+    return out
 
 
 def sealed(t, default):
@@ -272,7 +309,7 @@ class Line:
 
 
 class Net:
-    def __init__(s): s.lines = []; s.kind_at = {}; s.stops = []; s.stats = collections.Counter(); s.report = {}
+    def __init__(s): s.lines = []; s.kind_at = {}; s.stops = []; s.stats = collections.Counter(); s.report = {}; s.beside = {}
 
     def add(s, c, a, z, src, way=None):
         c = np.asarray(c, float)
@@ -929,6 +966,8 @@ def build(box=None):
         c = m['co']; d = np.diff(c, axis=0); ln = np.maximum(np.hypot(*d.T), 1e-9)
         segs.append(shapely.linestrings(np.stack([c[:-1], c[1:]], 1))); sdir.append(d / ln[:, None])
     mapped_segs = (np.concatenate(segs), np.concatenate(sdir)) if segs else (np.zeros(0), np.zeros((0, 2)))
+    net.beside = footway_beside(CW, ways, mapped_segs)
+    log('service ways with a mapped path beside them, their edges to be tested:', len(net.beside), 'of them under cover:', sum(net.beside.values()))
     C, groups, on, junction, arms = streets(net, CW, ways, mapped_segs, None)
     cross_keys = {vk(*p) for m in MP if m['kind'] == 'crossing' for p in m['co']}
     cw_of_k = {f['k']: i for i, f in enumerate(CW) if f['k'] is not None}
@@ -1423,8 +1462,99 @@ def _links(idx):
     return out
 
 
+# ------------------------------------------------------------------ the edges of service ways with a path beside them
+def unwalk_beside(tiles, beside):
+    """Takes the walking off the edges of the service ways `footway_beside` found (beside: {way id: under cover}), in
+    {tile: [link]}: one side's riding links at a time, in order of way id and then side, together with the links made to
+    reach that edge (the connectors from a mapped path, src 'k', and the joins of loose ends, 'l'). A link that is ridden
+    keeps its riding; one that is not is dropped. A side keeps its walkers where
+    - a station, stop or wharf stands on a node that only those links reach, or
+    - two of the places where those links meet the rest of the walking network are no longer joined by a walk at most
+      BESIDE_DETOUR longer than before (a path beside a drive that never meets it is no substitute), or not joined along
+      those links at all. Those places are their nodes left with a walking link; where that link is only the edge of the
+      next carriageway along (the drive goes on as another way), the place is followed along it, out to the first node
+      where a walk can turn elsewhere (within BESIDE_ALONG), since nobody's walk starts or ends between.
+    So no piece of the walking network is cut from the rest. Every link keeps its id and its ends, and nothing else
+    changes. -> a report, with each side dropped (way, side, under cover, riding links, metres, connectors, the most a walk
+    lengthens) and kept (way, side, why, riding links, metres, and for a longer walk how much longer: None, more than the
+    search went)."""
+    import heapq
+    links = [L for _, ls in sorted(tiles.items()) for L in ls]
+    groups = collections.defaultdict(list)
+    for k, L in enumerate(links):
+        if L['src'][0] == 'r' and L['src'][1] in beside and L['walk']: groups[(L['src'][1], L['src'][2])].append(k)
+    rep = {'sides tested': len(groups), 'dropped': [], 'kept': []}
+    if not groups:
+        log('edges of service ways with a mapped path beside them: none'); return rep
+    W = [k for k, L in enumerate(links) if L['walk']]
+    ids, A, B, LEN = {}, {}, {}, {}
+    for k in W:
+        L = links[k]
+        for e, out in ((0, A), (1, B)):
+            p = L['line'][-e]; out[k] = ids.setdefault((L['ends'][e], *(int(round(v * 16)) for v in p[:3])), len(ids))
+        LEN[k] = float(np.round(ptile.along(L['line'])[-1] * ptile.QA) / ptile.QA)
+    W = np.array(W); ends = np.concatenate([[A[k] for k in W], [B[k] for k in W]]); lk = np.concatenate([W, W])
+    o = np.argsort(ends, kind='stable'); ends, lk = ends[o], lk[o]; ptr = np.searchsorted(ends, np.arange(len(ids) + 1))
+    gone = set()
+
+    def at_node(u): return [k for k in lk[ptr[u]:ptr[u + 1]].tolist() if k not in gone]
+
+    def reach(u0, cutoff, skip):   # walking distances from node u0 out to cutoff metres, without the links in skip
+        dist = {u0: 0.0}; h = [(0.0, u0)]
+        while h:
+            d, u = heapq.heappop(h)
+            if d > dist[u]: continue
+            for k in at_node(u):
+                if k in skip: continue
+                v = B[k] if A[k] == u else A[k]; nd = d + LEN[k]
+                if nd <= cutoff and nd < dist.get(v, math.inf): dist[v] = nd; heapq.heappush(h, (nd, v))
+        return dist
+    for key in sorted(groups):
+        G = set(groups[key]) - gone
+        if not G: continue
+        Gn = {A[k] for k in G} | {B[k] for k in G}
+        R = G | {k for u in Gn for k in at_node(u) if k not in G and links[k]['src'][0] in ('k', 'l')}
+        left = {u: sum(1 for k in at_node(u) if k not in R) for u in {A[k] for k in R} | {B[k] for k in R}}
+        why, worst = None, 0.0
+        if any(links[k]['nodes'][e] for k in R for e, u in ((0, A[k]), (1, B[k])) if not left[u]): why = 'a station, stop or wharf on it'
+        T, span = set(), sum(LEN[k] for k in R) + 1.0
+        for u in (u for u, m in left.items() if m):
+            came, out_ = None, 0.0
+            while True:
+                ks = [k for k in at_node(u) if k not in R and k != came]
+                if len(ks) != 1 or links[ks[0]]['src'][0] != 'r' or out_ + LEN[ks[0]] > BESIDE_ALONG: break
+                came = ks[0]; out_ += LEN[came]; u = B[came] if A[came] == u else A[came]
+            T.add(u); span += out_
+        T = sorted(T)
+        for i, t in enumerate(T[:-1] if why is None else []):
+            d0 = reach(t, span, ()); rest = T[i + 1:]
+            if any(x not in d0 for x in rest): why = 'not joined along it'; break
+            d1 = reach(t, max(d0[x] for x in rest) + BESIDE_DETOUR, R)
+            worst = max([worst] + [d1.get(x, math.inf) - d0[x] for x in rest])
+            if worst > BESIDE_DETOUR + 1e-6: why = 'a longer walk without it'; break
+        rid = sum(LEN[k] for k in G)
+        if why: rep['kept'].append((key[0], key[1], why, len(G), round(rid, 1), round(worst, 1) if worst < math.inf else None)); continue
+        gone |= R
+        rep['dropped'].append((key[0], key[1], beside[key[0]], len(G), round(rid, 1), len(R) - len(G), round(worst, 1)))
+    drop = set()
+    for k in sorted(gone):
+        L = links[k]
+        if L['ride']: L['walk'] = False; L['walkWeek'] = week('walk', L['kind'], 0, False)
+        else: drop.add(id(L))
+    for t in tiles: tiles[t] = [L for L in tiles[t] if id(L) not in drop]
+    dr = rep['dropped']; dets = sorted(d[6] for d in dr)
+    summary = {'sides tested': len(groups), 'sides dropped': len(dr), 'ways': len({d[0] for d in dr}),
+               'riding links no longer walked': sum(d[3] for d in dr),
+               'km, in the open and under cover': (round(sum(d[4] for d in dr if not d[2]) / 1000, 2), round(sum(d[4] for d in dr if d[2]) / 1000, 2)),
+               'links made to reach the edges, dropped or no longer walked': sum(d[5] for d in dr),
+               'longer walk without the edge, m (median, 90%, most)': (dets[len(dets) // 2], dets[int(len(dets) * 0.9)], dets[-1]) if dets else None,
+               'sides kept': dict(collections.Counter(k[2] for k in rep['kept']))}
+    log('edges of service ways with a mapped path beside them:', summary); rep['summary'] = summary
+    return rep
+
+
 # ------------------------------------------------------------------ the gaps riders walk across
-PUSH_M = 30.0         # metres: the longest walk a rider walks a bicycle along between two riding links (the model's PUSH_M)
+PUSH_M = 30.0        # metres: the longest walk a rider walks a bicycle along between two riding links (the model's PUSH_M)
 PUSH_EPS = 0.01       # metres added to each link in the search, as the model adds them (its EPS)
 PUSH_STEPS = True     # whether a flight of steps may be one of them, as the model's rule allows
 
@@ -1674,7 +1804,8 @@ def bake(B, OUT):
     S = state(B); t = time.time()
     try: inputs(S['GEO'])   # the State's bicycle network and the council areas, fetched once into GEO/paths
     except Exception as e: log('the State\'s inputs could not be fetched; riding kinds from OpenStreetMap alone:', repr(e)[:200])
-    tiles = finish(build())
+    net = build(); tiles = finish(net)
+    unwalk_beside(tiles, net.beside)
     push_gaps(tiles)
     station_nodes(tiles, OUT, S['GEO'])   # before the tiles are written: it marks the nodes it lists
     done = write_tiles(OUT, tiles)
@@ -1718,6 +1849,14 @@ MOTOR_SHARE = 0.5                     # a motorway or its ramp is the State's mo
 MOTOR_GAP = 150.0                     # metres: a run of motor only this short with the State's shoulder before and after is a break in
                                       # its line where a ramp merges or leaves (18 to 92 m on the M4 at Homebush and Concord), not a closure
 BURIED = ('yes', 'covered')           # the tunnel tags under which a carriageway is not walked on its edge unless its tags say so (`buried`)
+SIDEWALK_KEYS = ('sidewalk', 'sidewalk:left', 'sidewalk:right', 'sidewalk:both')
+BESIDE_STEP = 2.0                     # metres between the points at which a service way is tested for a mapped path beside it
+BESIDE_SHARE = 0.75                   # a service way with a mapped path beside it (COVER_BAND of its edge, either side) along this share
+                                      # of its length or more is walked on that path, not on its edge (`footway_beside`): Seven Hills'
+                                      # Park&Ride lanes have one along 78%, 85% and 98%, Harkeith Street's passage along all of it
+BESIDE_DETOUR = 30.0                  # metres: the most the walk between two places the edge joins may lengthen without it
+                                      # (`unwalk_beside`), a crossing to a path 11 m off at each end and some slack
+BESIDE_ALONG = 200.0                  # metres: how far along a drive that goes on as other ways the places it joins are followed
 
 
 def fetch(url, path):
@@ -1997,7 +2136,8 @@ if __name__ == '__main__':
             inside = lambda tx, ty: tb[0] <= tx <= tb[2] and tb[1] <= ty <= tb[3]
             box = shapely.box(tb[0] * 1000 - 500, tb[1] * 1000 - 500, (tb[2] + 1) * 1000 + 500, (tb[3] + 1) * 1000 + 500)
             log('tiles', tb)
-        net = build(box); tiles = finish(net, inside); net.stats['gaps riders walk across'] = push_gaps(tiles)['links opened']
+        net = build(box); tiles = finish(net, inside); net.report['beside'] = unwalk_beside(tiles, net.beside)
+        net.stats['gaps riders walk across'] = push_gaps(tiles)['links opened']
         if os.path.isdir(OUT + '/p'):
             for f in os.listdir(OUT + '/p'): os.remove(f'{OUT}/p/{f}')
         os.makedirs(OUT, exist_ok=True); station_nodes(tiles, OUT, S['GEO'])
