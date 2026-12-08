@@ -114,3 +114,19 @@ describe.runIf(CITY.id === 'sydney')("finding B: a line's fuller sentence counts
     expect(atLeast(13, 6, 0.06)).toBeLessThan(1e-3); expect(atLeast(10, 0, 0.3)).toBeCloseTo(1, 12);
   });
 });
+
+describe.runIf(CITY.id === 'melbourne')("finding C: the counters' sentence keeps one id through its hour, the counted hour's start, as each quarter lands (recorded: 11 pm on Monday 7 December moved to the Friday, its pedestrian counters then timed a quarter, half and three quarters on)", () => {
+  const s = JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/hour/melbourne-2026-12-07-2300.json.gz', import.meta.url))).toString()) as { now: number; up: Entity[] };
+  it('says the hour from 11 pm to midnight under one id, T23:00, at each quarter the pedestrian counters are timed at', () => {
+    const d = 4 * 86400e3, store = new Store(), hour = new PresentHour(store, null, { ...tables, drawn: null }, HERE), ids: string[][] = [];
+    for (const q of [0, 15, 30, 45]) {
+      // a counted pedestrian counter is timed at its newest quarter's end, its count the clock hour whole by then
+      const up = s.up.map((e) => ({ ...e, t: e.t + d + (e.source === 'com-pedestrian-past-hour' ? q * 60e3 : 0) }));
+      for (const source of new Set(up.map((e) => e.source))) store.setEntities(source, 'all', up.filter((e) => e.source === source));
+      hour.tick(s.now + d + q * 60e3); store.sweep(s.now + d + q * 60e3);
+      ids.push([...store.observations.keys()].filter((k) => k.startsWith('movement:counters:')));
+    }
+    expect(ids).toEqual(Array.from({ length: 4 }, () => ['movement:counters:walk:2026-12-11T23:00']));
+    expect(hour.countedHour({ id: s.up.find((e) => e.source === 'com-pedestrian-past-hour')!.id })).toMatchObject({ weekday: 5, hour: 23 });
+  });
+});

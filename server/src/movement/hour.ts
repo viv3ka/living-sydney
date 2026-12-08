@@ -35,8 +35,9 @@ export const WEATHER_AGE = 100 * 60e3;
 export const PERIOD = 15e3;
 /** The reading goes to the history's env table at most once in each block this long, ms (core/db.ts historyOf). */
 export const HISTORY_EVERY = 5 * 60e3;
-/** A counter's entity is timed at the end of the hour it counted (melbourne-sensors.ts and melbourne-counts.ts give `t` as the
- *  hour's end): the hour counted begins this long, ms, before it. */
+/** The hour a counter counted ends at the last whole hour of the city's clock at or before its entity's time: the count lines
+ *  and Casey's counters are timed at the hour's end, a counted pedestrian counter at its newest quarter's, its count the
+ *  newest clock hour whole by then (melbourne-sensors.ts `latestQuarter`). The hour begins this long, ms, before its end. */
 const COUNTED = 3600e3;
 /** The hour a counter counted: when it began, and its day by the city's clock (after midnight, the day before's). */
 export interface CountedHour { start: number; day: Day; kind: DayKind; /** 0 Sunday */ weekday: number; hour: number }
@@ -188,13 +189,16 @@ export class PresentHour {
   /** The hour a counter counted, from its entity's time (COUNTED); undefined where the store holds no entity for it. */
   countedHour(c: { id: string }): CountedHour | undefined {
     const e = this.store.entities.get(c.id); if (!e || !Number.isFinite(e.t)) return undefined;
-    // the counters share a few hours: each worked out once (the city's clock is the dear part)
-    const start = e.t - COUNTED, known = this.hours.get(start); if (known) return known;
+    // the counters share a few times and fewer hours: each worked out once (the city's clock is the dear part)
+    const seen = this.ends.get(e.t); let end = seen;
+    if (end === undefined) { const h = local(e.t, this.place.timeZone).hour; end = e.t - (e.t % 1000) - Math.round((h - Math.floor(h)) * 3600) * 1000; if (this.ends.size > 200) this.ends.clear(); this.ends.set(e.t, end); }
+    const start = end - COUNTED, known = this.hours.get(start); if (known) return known;
     const l = local(start, this.place.timeZone), d = dayOf(l.date, l.weekday, this.tables.holidays).day, h: CountedHour = { start, day: d, kind: kindOf(d), weekday: l.weekday, hour: Math.floor(l.hour) };
     if (this.hours.size > 200) this.hours.clear();
     this.hours.set(start, h); return h;
   }
   private hours = new Map<number, CountedHour>();
+  private ends = new Map<number, number>();
 
   /** Say once a year, in the server's log, where the year lies past the holidays or the school terms the tables give: its
    *  public holidays are then taken as ordinary days, and none of its days as a school day. */
