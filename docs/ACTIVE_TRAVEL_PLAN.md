@@ -1430,6 +1430,18 @@ riding only where a junction count ties it; Melbourne's riding not. Safe to merg
   every stream of every loaded tile, 15 s a pass in Sydney and 54 s in Melbourne with 400 pulses, now 23 and
   47 ms. The room costs 8 to 14% more slots and 12 to 18% of how far figures reach up close. **Decided:**
   stops take one lane at 3.2 m, stations and wharves stay whole, which keeps most of the reach.
+- **R again (1fb6ebb), about 2:20 pm.** With stops at one lane the reach up close is 360 / 317 / 241 m in
+  Melbourne at high, medium and low (383 / 332 / 241 before any room) and 323 / 280 / 237 m in Sydney (346 /
+  293 / 241); a stop's typical 30 come out whole in 90 s and a tram's 100 at 78% in Melbourne; grounds served
+  by tram stops lose some (the MCG 62 to 51%). A link whose ends are both one station's nodes is counted once.
+  The words for a path walked for its own sake, built against a fixture for Viveka to judge on the sheets:
+  "People come here to walk. The model draws too few.", and unfolded, "At 1 of 6 counted paths like this one
+  the model came within a factor of two; typically it gave about an eighth of the count."
+- **The three branches that wait for the evening's deploy were tried together** on the plan branch (cafd127)
+  in the scratch worktree: N's motorway rule and fixed order, R to 1fb6ebb, L to ae3400b. They merge without
+  conflict; the typecheck is clean, Sydney's 601 and Melbourne's 757 tests and the bake's 195 pass, and both
+  cities build. Before any deploy that carries L, each city is started as deployed and its answers compared
+  with the live site's, since L's reviewer checked it dormant on its own branch and not in this company.
 
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
