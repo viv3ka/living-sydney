@@ -276,7 +276,8 @@ export interface MovementSource {
 }
 
 /** A source's test apart: the counts it was tested at, how many came within two and three times their count, the median of
- *  model over count (null where it cannot be taken), and how the test was made. */
+ *  model over count (null where it cannot be taken), and `how`, the sentence a visitor reads: how the source's figure is
+ *  made, the page saying the record itself from the numbers. */
 export interface SourceFit { sites: number; withinTwo: number; withinThree: number; median: number | null; how: string }
 
 export interface MovementClass {
@@ -319,7 +320,13 @@ export interface Fit {
   bands: { under: number; sites: number; withinTwo: number }[];
   baseline: { withinTwo: number; withinThree: number };
   rank: number | null;
-  how: string;
+  /** the sentence a visitor reads under "How this is known", and nothing else: how the figure was made and what it rests
+   *  on. Absent where the model has no sentence for the mode (riding until its round): the page then shows nothing. The page
+   *  says the record itself from the numbers above (the contract's amendment of 8 December 2026, the round on the words). */
+  how?: string;
+  /** the record's terms (what "within two", "under", the baseline and the rank are measured against), for whoever reads the
+   *  file; the page does not show them */
+  terms?: string;
 }
 
 export interface MovementFile {

@@ -156,6 +156,7 @@ describe('the validator', () => {
       'classes[3].scooter: 1.5 is not 0 to 1',
       'classes: walk-centre-weekday twice',
       'fit.walk.withinTwo: 38 is not 0 to 37',
+      'fit.walk.terms: not a word',
     ]));
   it('finds what is wrong with the bad reading', () =>
     expect(validate('reading', read('reading.invalid.json'))).toEqual([

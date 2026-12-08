@@ -67,17 +67,20 @@ w('movement.valid.json', {
               {'id': 'com-pedestrian-hourly', 'kind': 'count', 'name': 'City of Melbourne', 'asof': '2026', 'licence': 'CC BY 4.0'},
               # a source judged apart from the fit, with its own test (the orchestrator's decision 5 of 8 December 2026)
               {'id': 'model:walks-for-their-own-sake', 'kind': 'model', 'name': 'walks for their own sake',
-               'fit': {'sites': 6, 'withinTwo': 1, 'withinThree': 2, 'median': 0.13, 'how': 'The model was not fitted to the counts on paths through parks and along the shore; it came within half and twice the count at 1 of the 6 places counted there. It lays fewer people on them than the counts find.'}}],
+               'fit': {'sites': 6, 'withinTwo': 1, 'withinThree': 2, 'median': 0.13, 'how': "The model lays the walkers on these paths from the walks for recreation that Victoria's household travel survey records, and keeps the counts on them apart from its fit, as a test."}}],
   'classes': [None, cls, {**cls, 'key': 'ride-centre-weekday', 'mode': 'ride', 'weather': 'commute', 'scooter': 0.12, 'scooterBasis': 'observed'}],
-  'fit': {'walk': {'sites': 40, 'withinTwo': 31, 'withinThree': 37, 'bands': [{'under': 100, 'sites': 12, 'withinTwo': 7}], 'how': 'held out one site in five'},
-          'ride': {}}})
+  # `how` is the sentence a visitor reads, `terms` the record's terms, which the page does not show; a mode without a
+  # sentence (riding until its round) carries no `how` (the contract's amendment of 8 December 2026, the round on the words)
+  'fit': {'walk': {'sites': 40, 'withinTwo': 31, 'withinThree': 37, 'bands': [{'under': 100, 'sites': 12, 'withinTwo': 7}],
+                   'how': 'The model is fitted to walking counted on streets in the City of Melbourne.', 'terms': 'Within two: between half and twice the count.'},
+          'ride': {'sites': 20, 'withinTwo': 9, 'withinThree': 14, 'bands': [{'under': 300, 'sites': 20, 'withinTwo': 9}], 'terms': 'Within two: between half and twice the count.'}}})
 w('movement.invalid.json', {
   'asof': '2026-12', 'volume': {'per': 10},
   'sources': [{'id': 'model', 'kind': 'model', 'name': 'The model'},
               {'id': 'model:apart', 'kind': 'model', 'name': 'walks apart', 'fit': {'sites': 6, 'withinTwo': 3, 'withinThree': 2, 'median': -0.5, 'how': ''}}],
   'classes': [None, {**cls, 'weekday': [v * 2 for v in day], 'tidal': [2] + tidal[1:], 'daylight': 1.5, 'weather': 'shopping', 'scooter': 0.3},
               {**cls, 'mode': 'run'}, {**cls, 'key': 'ride-centre-weekday', 'mode': 'ride', 'scooter': 1.5, 'scooterBasis': 'observed'}],
-  'fit': {'walk': {'sites': 40, 'withinTwo': 38, 'withinThree': 37, 'bands': [], 'how': 'held out one site in five'}, 'ride': {}}})
+  'fit': {'walk': {'sites': 40, 'withinTwo': 38, 'withinThree': 37, 'bands': [], 'how': 'held out one site in five', 'terms': ''}, 'ride': {}}})
 
 # What a class may carry since Viveka's answers of 7 December 2026 (workstream R): `children`, a walking class's share of children
 # at each hour of a school day (answer 4), and `scooterBasis` beside a riding class's `scooter` share (answer 5).

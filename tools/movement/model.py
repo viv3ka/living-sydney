@@ -251,15 +251,35 @@ def kept_out_list(sites):
 SURVEY_NAME = {'melbourne': "Victoria's household travel survey", 'sydney': 'the New South Wales Household Travel Survey'}
 
 
-def paths_words(w):
-    """What a visitor reads of the paths walked for their own sake's record (the review of 8 December 2026: a sentence, not
-    the test's terms): how many of the counts on those paths, none of them in the fit, the model came near, and which way
-    it leans where its median misses by more than two."""
-    med = w.get('medianRatio')
-    lean = (' It lays fewer people on them than the counts find.' if med is not None and med < 0.5 else
-            ' It lays more people on them than the counts find.' if med is not None and med > 2 else '')
-    return (f"The model was not fitted to the counts on paths through parks and along the shore; it came within half and twice "
-            f"the count at {int(w['withinTwo'])} of the {int(w['sites'])} places counted there." + lean)
+SMALL = ('nought', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine')
+
+
+def number_words(x, places=1):
+    """A number as a visitor reads it (Viveka's rules for the site's words): whole and under ten at the places shown, in
+    words; else in figures, to those places."""
+    r = round(float(x), places)
+    if r == int(r) and 0 <= r < 10: return SMALL[int(r)]
+    return f'{r:.{places}f}' if places else f'{int(r):,}'
+
+
+def km_words(k):
+    """The model's walking kilometres against the survey's, as a visitor reads them."""
+    r = round(float(k), 1)
+    if r == 1: return 'as many kilometres as the survey records'
+    if r == 2: return 'twice the kilometres the survey records'
+    return f'{number_words(k)} times the kilometres the survey records'
+
+
+PATHS_SURVEY = {'melbourne': "Victoria's household travel survey records",
+                'sydney': 'the household travel surveys of New South Wales and Victoria record'}
+
+
+def paths_words(city):
+    """What a visitor reads of the paths walked for their own sake (the orchestrator's round on the words, 8 December 2026):
+    how their figure is made, the page saying the record of the test apart from its numbers. Sydney's walks for recreation
+    are the Household Travel Survey's walks shared among purposes as VISTA's are."""
+    return (f"The model lays the walkers on these paths from the walks for recreation that "
+            f"{PATHS_SURVEY.get(city, 'the household travel survey records')}, and keeps the counts on them apart from its fit, as a test.")
 
 
 def fit_councils(inp, xy):
@@ -276,14 +296,16 @@ def council_words(fc, city):
     clean = lambda n: re.sub(r'\s*\((Vic\.|NSW)\)$', '', n)
     first = clean(fc[0]['name']); first = f'the City of {first}' if first.lower() == city.lower() else first
     k = len(fc) - 1
-    return first if k == 0 else f"{first} and {k} other council{'s' if k > 1 else ''}"
+    return first if k == 0 else f"{first} and {number_words(k, 0)} other council{'s' if k > 1 else ''}"
 
 
 def centre_words(m, city):
     """What a visitor reads under "How this is known" for walking when the walks about a centre are written (the review of
     8 December 2026, after decision 10): where the counts the model is fitted to are (other counts, never shown to the
     fit, lie elsewhere), what they find there, what is assumed elsewhere, and the
-    whole of the model's walking against the survey's as one figure. None where the written form leaves them out."""
+    whole of the model's walking against the survey's as one figure; a person present in words a visitor would use (the
+    round on the words: one who comes to a centre to work, to shop or eat, or off public transport, the jobs, visits and
+    people set down that the walks about a centre are sent by). None where the written form leaves them out."""
     t = m.get('forms') or {}; f = (t.get('forms') or {}).get(t.get('chosen')) or {}
     s = (f.get('scales') or {}).get('walk.centre'); k = f.get('kmRatio'); where = council_words(m.get('fitCouncils'), city)
     if not s or not where: return None
@@ -292,15 +314,18 @@ def centre_words(m, city):
     survey = SURVEY_NAME.get(city, 'the household travel survey')
     if abs(s - 1) < 0.05:
         a = (f"The model is fitted to walking counted on streets in {where}, where the counts find {more} people on foot than "
-             f"{survey} records: it lays one walk a day about a centre for each person present, as many as the counts bear out where "
-             f"they are made and an assumption elsewhere.")
+             f"{survey} records: it lays one short walk a day about a centre for each person who comes to it {WHO}, as many as the "
+             f"counts bear out where they are made and an assumption elsewhere.")
     else:
         a = (f"The model is fitted to walking counted on streets in {where}. Where as many people are about as on most of those "
              f"streets, the counts find "
-             f"{more} people on foot than {survey} records, and the model lays {s:.1f} walks a day about a centre for each person "
-             f"present; it lays {'fewer' if s > 1 else 'more'} where fewer are about, and one, an assumption, where fewer are about "
-             f"than on any counted street.")
-    return a + (f" Over the whole city the model walks {k:.1f} times the kilometres the survey records." if k else '')
+             f"{more} people on foot than {survey} records, and the model lays {number_words(s)} short walks a day about a centre for "
+             f"each person who comes to it {WHO}; it lays {'fewer' if s > 1 else 'more'} where fewer are about, and one, an assumption, "
+             f"where fewer are about than on any counted street.")
+    return a + (f" Over the whole city the model walks {km_words(k)}." if k else '')
+
+
+WHO = 'to work, to shop or eat, or off public transport'        # a person present: a job, a visit, one set down from a stop
 
 
 TERMS = ('Counted sites kept out of the fit, each with every counted site within 250 m. Within two: between half and twice the '
@@ -311,8 +336,9 @@ TERMS = ('Counted sites kept out of the fit, each with every counted site within
 def fit_json(m, city=None):
     """movement.json's `fit` for a mode: every site the fit was not shown (left out with every site within 250 m of it, or
     held out before fitting), by band of the model's volume, with the baseline beside it (the other sites' median count,
-    scored the same way) and the rank correlation of model and count over them all. `how` gives the record's terms, after
-    walking's sentences on the walks about a centre where they are written (centre_words)."""
+    scored the same way) and the rank correlation of model and count over them all. `how` is the sentence a visitor reads
+    (walking's on the walks about a centre where they are written, centre_words), absent where there is none, as riding's;
+    `terms` the record's terms, which the page does not show (the contract's amendment of 8 December 2026)."""
     sites = wt = w3 = 0; bands = {}
     for r in m['test']:
         sites += r.get('sites', 0); wt += r.get('withinTwo', 0); w3 += r.get('withinThree', 0)
@@ -322,8 +348,8 @@ def fit_json(m, city=None):
     a = m.get('testAll') or {}
     return {'sites': sites, 'withinTwo': wt, 'withinThree': w3, 'bands': [{'under': u, 'sites': v[0], 'withinTwo': v[1]} for u, v in sorted(bands.items())],
             'baseline': {k: (a.get('baseline') or {}).get(k, 0) for k in ('withinTwo', 'withinThree')}, 'rank': a.get('rank'),
-            # a visitor may read `how` (the plan's "The site's words": said once, short and plain); the hand-over says the rest
-            'how': ' '.join(w for w in ((centre_words(m, city) if city else None), TERMS) if w)}
+            # a visitor reads `how` (the plan's "The site's words": said once, short and plain); the hand-over says the rest
+            **({'how': h} if (h := centre_words(m, city) if city else None) else {}), 'terms': TERMS}
 
 
 def melbourne_fit(mode):
@@ -783,12 +809,12 @@ class Sources:
     def paths(self, city, apart):
         """The source the paths walked for their own sake name where no count ties them (the orchestrator's decision 5 of 8
         December 2026): the model's figure, with the record of its test apart at the counts on those paths, so that the page
-        can say what that figure is worth, in a visitor's words (the review of 8 December 2026). Returns its index."""
+        can say what that figure is worth, and how it is made in a visitor's words (paths_words). Returns its index."""
         e = {'id': 'model:walks-for-their-own-sake', 'kind': 'model', 'name': 'walks for their own sake', 'asof': inputs_asof(city)}
         w = (apart or {}).get('written') or {}
         if w.get('sites'):
             e['fit'] = {'sites': int(w['sites']), 'withinTwo': int(w['withinTwo']), 'withinThree': int(w['withinThree']), 'median': w.get('medianRatio'),
-                        'how': paths_words(w)}
+                        'how': paths_words(city)}
         self.list.append(e)
         return len(self.list) - 1
 

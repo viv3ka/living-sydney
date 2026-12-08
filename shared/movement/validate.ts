@@ -318,7 +318,9 @@ export function validateMovement(x: unknown): string[] {
     const f = x.fit[m], at = `fit.${m}`; if (!c.obj(at, f) || !Object.keys(f).length) continue;
     if (c.int(at + '.sites', f.sites) && c.int(at + '.withinThree', f.withinThree, 0, f.sites as number)) c.int(at + '.withinTwo', f.withinTwo, 0, f.withinThree as number);
     if (c.arr(at + '.bands', f.bands)) (f.bands as unknown[]).forEach((b, i) => { const ba = `${at}.bands[${i}]`; if (c.obj(ba, b) && c.num(ba + '.under', b.under, 0) && c.int(ba + '.sites', b.sites)) c.int(ba + '.withinTwo', b.withinTwo, 0, b.sites as number); });
-    c.str(at + '.how', f.how);
+    // `how` is the sentence a visitor reads, absent where there is none; `terms` the record's terms (the round on the words)
+    if (f.how !== undefined) c.str(at + '.how', f.how);
+    if (f.terms !== undefined) c.str(at + '.terms', f.terms);
   }
   return c.out;
 }

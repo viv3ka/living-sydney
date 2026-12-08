@@ -1221,8 +1221,11 @@ class HeldAndLaid(unittest.TestCase):
         rec = {'written': {'sites': 6, 'withinTwo': 1, 'withinThree': 2, 'medianRatio': 0.13}, 'flat': {'withinTwo': 3}, 'distance': {'withinTwo': 4}, 'sound': False}
         i = S.paths('sydney', rec); e = S.list[i]
         self.assertEqual((i, e['kind'], e['fit']['sites'], e['fit']['withinTwo'], e['fit']['withinThree'], e['fit']['median']), (2, 'model', 6, 1, 2, 0.13))
-        h = e['fit']['how']          # a visitor's sentence (the review of 8 December 2026), not the test's terms
-        self.assertIn('1 of the 6 places', h); self.assertIn('fewer people', h); self.assertLess(len(h), 260)
+        h = e['fit']['how']          # a visitor's sentence: how the figure is made, the page saying the record from the numbers
+        self.assertIsNone(re.search(r'\d', h)); self.assertNotIn('fewer people', h); self.assertLess(len(h), 260)
+        self.assertIn('walks for recreation', h); self.assertIn('apart from its fit, as a test', h)
+        self.assertIn('the household travel surveys of New South Wales and Victoria', h)
+        self.assertIn("Victoria's household travel survey records", S.list[S.paths('melbourne', rec)]['fit']['how'])
         self.assertIsNone(re.search(r"\b(no|nobody|nothing|none|own|sound|rms|yardstick)\b", h, re.I))
         self.assertNotIn('fit', S.list[S.paths('sydney', None)])
 
@@ -1367,23 +1370,37 @@ class WalksAboutACentre(unittest.TestCase):
         self.assertEqual(F.choose({'laid': s(50, 1.0), 'level': s(55, 0.95), 'centre': s(54, 0.8), 'beside': s(54, 0.7)}), 'level')
 
     def test_a_visitor_reads_where_the_counts_are_and_what_is_assumed(self):
-        """The review of 8 December 2026, after decision 10: walking's `how` says where the counts are and what they find,
-        what is assumed elsewhere, and the whole of the model's walking against the survey's as one figure, under Viveka's
-        rules; then what the record's terms mean."""
+        """The review of 8 December 2026, after decision 10, and the orchestrator's round on the words: walking's `how` is the
+        sentence a visitor reads (where the counts are, what they find, what is assumed elsewhere, the whole of the model's
+        walking against the survey's) and nothing else; the record's terms are `terms`, which the page does not show; riding
+        and a form without the centre carry no `how`. Viveka's rules: numbers under ten in words unless they carry a
+        decimal, nothing needless."""
         import re, importlib
         model = importlib.import_module('model')
         fc = [{'name': 'Melbourne', 'sites': 90}, {'name': 'Yarra', 'sites': 5}, {'name': 'Bayside (Vic.)', 'sites': 1}]
-        form = lambda s, k: {'forms': {'chosen': 'centre', 'forms': {'laid': {'leftOut': {'medianRatio': 0.43}}, 'centre': {'scales': {'walk.centre': s}, 'kmRatio': k}}},
-                             'fitCouncils': fc, 'test': [], 'testAll': {}}
+        form = lambda s, k, f=fc: {'forms': {'chosen': 'centre', 'forms': {'laid': {'leftOut': {'medianRatio': 0.43}}, 'centre': {'scales': {'walk.centre': s}, 'kmRatio': k}}},
+                                   'fitCouncils': f, 'test': [], 'testAll': {}}
         s = model.centre_words(form(2.7085, 1.93), 'melbourne')
-        self.assertIn('in the City of Melbourne and 2 other councils', s); self.assertIn('2.7 walks a day', s)
+        self.assertIn('in the City of Melbourne and two other councils', s)
+        self.assertIn('2.7 short walks a day about a centre for each person who comes to it to work, to shop or eat, or off public transport', s)
         self.assertIn('one, an assumption', s); self.assertIn('1.9 times the kilometres', s); self.assertIn("Victoria's household travel survey", s)
-        self.assertIsNone(re.search(r"\b(no|nobody|nothing|none|own)\b", s, re.I))
         s1 = model.centre_words(form(1.04, 1.6), 'sydney')
-        self.assertIn('one walk a day', s1); self.assertIn('an assumption elsewhere', s1); self.assertIn('Household Travel Survey', s1)
-        h = model.fit_json(form(2.7085, 1.93), 'melbourne')['how']
-        self.assertTrue(h.startswith(s)); self.assertIn('Within two: between half and twice the count', h)       # the terms put back
-        self.assertEqual(model.fit_json(form(0.0, 1.1), 'melbourne')['how'], model.TERMS)                         # the centre left out
+        self.assertIn('one short walk a day about a centre for each person who comes to it', s1); self.assertIn('an assumption elsewhere', s1)
+        self.assertIn('Household Travel Survey', s1); self.assertIn('1.6 times the kilometres', s1)
+        self.assertIn('twice the kilometres the survey records', model.centre_words(form(2.6105, 2.03), 'melbourne'))
+        self.assertIn('as many kilometres as the survey records', model.centre_words(form(2.6, 0.98), 'melbourne'))
+        self.assertIn('three times the kilometres', model.centre_words(form(2.6, 3.04), 'melbourne'))
+        self.assertIn('three short walks a day', model.centre_words(form(3.01, 1.6), 'melbourne'))
+        self.assertEqual(model.council_words(fc[:2], 'melbourne'), 'the City of Melbourne and one other council')
+        self.assertEqual(model.council_words(fc * 5, 'melbourne'), 'the City of Melbourne and 14 other councils')
+        for x in (s, s1, model.centre_words(form(2.6105, 2.03), 'melbourne'), model.centre_words(form(0.99, 1.0), 'sydney')):
+            self.assertIsNone(re.search(r'(?<![\d.,])\d(?![\d.,])', x), x)       # a numeral under ten carries a decimal
+            self.assertIsNone(re.search(r"\b(no|nobody|nothing|none|own)\b", x, re.I))
+            self.assertNotIn('Within two', x)
+        f = model.fit_json(form(2.7085, 1.93), 'melbourne')
+        self.assertEqual(f['how'], s); self.assertEqual(f['terms'], model.TERMS)                                   # the terms apart
+        f0 = model.fit_json(form(0.0, 1.1), 'melbourne')                                                           # the centre left out,
+        self.assertNotIn('how', f0); self.assertEqual(f0['terms'], model.TERMS)                                    # as riding's
         self.assertIsNone(model.centre_words({'forms': {'chosen': 'laid', 'forms': {}}, 'fitCouncils': fc}, 'sydney'))
 
     def test_the_scale_reaches_as_far_as_the_sites(self):
