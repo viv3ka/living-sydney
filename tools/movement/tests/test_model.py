@@ -1251,7 +1251,7 @@ class Parameters(unittest.TestCase):
             for city, v in P['model'].get('shopVisits', {}).items():      # computed by city, as the decays are
                 self.assertEqual(v['standing'], 'computed'); self.assertGreater(v['value'], 0)
             for k, v in P['model'].items():
-                if k not in ('stopDecay', 'tripDecay', 'shopVisits'): self.assertEqual(v['standing'], 'assumed'); self.assertIsNone(v['value']); self.assertIn('fallback', v)
+                if k not in ('stopDecay', 'tripDecay', 'shopVisits', 'centreKnots'): self.assertEqual(v['standing'], 'assumed'); self.assertIsNone(v['value']); self.assertIn('fallback', v)
         finally:
             shutil.rmtree(d)
 

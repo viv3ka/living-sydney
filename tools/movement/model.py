@@ -281,7 +281,8 @@ def council_words(fc, city):
 
 def centre_words(m, city):
     """What a visitor reads under "How this is known" for walking when the walks about a centre are written (the review of
-    8 December 2026, after decision 10): where the counts are, what they find there, what is assumed elsewhere, and the
+    8 December 2026, after decision 10): where the counts the model is fitted to are (other counts, never shown to the
+    fit, lie elsewhere), what they find there, what is assumed elsewhere, and the
     whole of the model's walking against the survey's as one figure. None where the written form leaves them out."""
     t = m.get('forms') or {}; f = (t.get('forms') or {}).get(t.get('chosen')) or {}
     s = (f.get('scales') or {}).get('walk.centre'); k = f.get('kmRatio'); where = council_words(m.get('fitCouncils'), city)
@@ -290,11 +291,12 @@ def centre_words(m, city):
     more = 'more' if laid is None or laid < 1 else 'fewer'
     survey = SURVEY_NAME.get(city, 'the household travel survey')
     if abs(s - 1) < 0.05:
-        a = (f"Walking is counted on streets in {where}, and the counts find {more} people on foot there than {survey} records: the "
-             f"model lays one walk a day about a centre for each person present, as many as the counts bear out where they are made "
-             f"and an assumption elsewhere.")
+        a = (f"The model is fitted to walking counted on streets in {where}, where the counts find {more} people on foot than "
+             f"{survey} records: it lays one walk a day about a centre for each person present, as many as the counts bear out where "
+             f"they are made and an assumption elsewhere.")
     else:
-        a = (f"Walking is counted on streets in {where}. Where as many people are about as on most of those streets, the counts find "
+        a = (f"The model is fitted to walking counted on streets in {where}. Where as many people are about as on most of those "
+             f"streets, the counts find "
              f"{more} people on foot than {survey} records, and the model lays {s:.1f} walks a day about a centre for each person "
              f"present; it lays {'fewer' if s > 1 else 'more'} where fewer are about, and one, an assumption, where fewer are about "
              f"than on any counted street.")
