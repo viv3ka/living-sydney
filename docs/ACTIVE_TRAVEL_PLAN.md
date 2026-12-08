@@ -1802,6 +1802,32 @@ riding only where a junction count ties it; Melbourne's riding not. Safe to merg
 - **R (dd07c90)** has brought its branch up to the plan branch, reads a source's record by the contract's
   type, and has the panel follow the layers and the counted link's source as a citation; to be checked with
   the sheets.
+- **The sheets from `bake13`, seen in a browser** (11:10 pm; R at 04f3166, the page's code at cfdce11; 56
+  pictures). The page is written to Viveka: what she is asked to judge, what is known to be wrong and being
+  mended, each city's scenes at 12:30 pm and 9 pm, each open panel's words under its pictures. The counted and
+  tied panels read well. **Two of the page's own lines were not true of what the model lays** and go back to
+  R before she is asked to judge the words: on a path walked for its own sake, "It rests on the travel
+  survey's walks for recreation…" where recreation lays about a third of the walking there (to say the
+  street's line with the strolls added); and "the homes, jobs, shops and stations within reach" on the Opera
+  House forecourt, where 98% of the walking is the House's visitors (the places people visit added, and the
+  scene's words to say so). R found Parramatta's scene is a path across Parramatta Square, which has the
+  forecourt's column: its way is mapped 5 m wide in a square 58 m across.
+- **Round nine, reviewed** (11:10 pm; the same reviewer, on c5f469f; scripts in `review-q4/r10/`). The three
+  items do what the hand-over says. Q's rule for the date is right and the reviewer's sketch was wrong in Q's
+  case (b). The new mark is set and cleared rightly: the three sentences are true at every minute of 35
+  cases, also across restarts; the round starts cleanly on the store of the code live since 7:32 pm and on
+  round eight's. **Safe for the live site once the log is whole and the reader and the replay show nothing
+  against it.** One line back to Q tonight: a second take of the fallen hour during the hold clears the marks
+  the date rests on, so a failure is dated one or two hours late while the table still drains (rerun here:
+  "since 4 pm" and no since, where "since 3 pm"). For the deploy: taken over from the live store while a fall
+  is under way, an hour says "…so far are too few to show." for 5 to 20 minutes where it had been shown as
+  counts, so the deploy goes at a time with no failed poll in the Sources panel. The log to 10:49 pm: 274
+  records, nothing against rounds six to nine, and the same at every minute through the round and through
+  the live code. **The morning's order** is the reviewer's, in its report: the log whole (no `quality_log.ts`
+  process after 9:16 am), copied to `review-q4/r6/log-whole.jsonl`; `r10/log-against.mts`; the replay
+  `r10/log-timeline.mts` on the merged tree and on the live code (`r7/src40`), and their difference; both
+  suites on the merged tree; then E, each city started as deployed and compared with the live site, Viveka
+  told the new sentences, and the deploy.
 
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
