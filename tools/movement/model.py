@@ -98,6 +98,7 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
     if stage == 'loads': return
     sites, _ = Cn.load(city)
     sites = Cn.match(inp.net, sites, E.grid, graphs={m: inp.graph(m) for m in modes}, streets=Wy.load(city, sites, E.grid, inp.root))
+    sites = Cn.shared(sites, skip=lambda s: F.kept_out(s) is not None)      # two halves of a path summed; other sharers kept out
     tag = ('box-' if box_only else '') + inp.net.version
     wd = N.work_dir(city)
     marked = bool(inp.net.pushed.any())          # where riders walk their bicycles: the bake's marks, else the model's rule
@@ -118,7 +119,8 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
                               'scales': {c.key: dict(zip(BAND_KEYS, np.round(S[:, i], 5).tolist())) for i, c in enumerate(T.fitted)},
                               'log': [None if x is None else np.round(x, 5).tolist() for x in LG], 'logTerms': ['intercept', 'held'] + [c.key for c in T.fitted],
                               'borrowed': getattr(T, 'borrowed', []),
-                              'sites': {'matched': len(T.sites), 'fit': int(fitset.sum()), 'heldOut': int(sum(w is not None for w in why)), 'thin': int(thin.sum())},
+                              'sites': {'matched': len(T.sites), 'fit': int(fitset.sum()), 'heldOut': int(sum(w is not None for w in why)), 'thin': int(thin.sum()),
+                                        'keptOut': kept_out_list(T.sites)},
                               'unmatched': Cn.unmatched([s for s in sites if s.mode == mode])}
         for u in rep['modes'][mode]['unmatched']: print(f"{mode}: matched to no link: {u['name'][:60]} ({u['src']}; nearest {u['metres']} m)")
         print(f'{mode}: kept the {form} form; test:')
@@ -204,6 +206,15 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
 
 def _save(wd, tag, rep):
     with open(os.path.join(wd, f'report-{tag}.json'), 'w') as f: json.dump(rep, f, indent=1, default=lambda x: x.tolist() if hasattr(x, 'tolist') else str(x))
+
+
+def kept_out_list(sites):
+    """The sites kept out of the fit, the test and the correction (fit.kept_out), by why: {why: [names]}."""
+    out = {}
+    for s in sites:
+        w = F.kept_out(s)
+        if w: out.setdefault(w, []).append(s.name)
+    return out
 
 
 def fit_json(m):

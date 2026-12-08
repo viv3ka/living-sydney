@@ -55,11 +55,33 @@ def dead(site):
     return site.mode == 'walk' and bool(site.weekday() < DEAD_WALK)
 
 
+FEW = 'counted on too few days, in part, or not counting'
+DOOR = 'a count of a doorway, a lift, a barrier or a forecourt, not of a street'
+SHARED, ACROSS = Cn.SHARED_WHY, Cn.ACROSS_WHY
+DOOR_WORDS = re.compile(r'\b(lifts?|elevators?|escalators?|barriers?|doors?|doorways?|forecourts?)\b', re.I)
+
+
+def kept_out(site):
+    """Why a site is out of the fit, the test and the correction alike, or None (the review of c82caf4, finding 4):
+    - FEW: a count line of fewer than THIN_DAYS days, a cross-section counted only in part, or a counter that was not
+      counting (`dead`);
+    - DOOR: a count of a doorway, a lift, a barrier or a forecourt (Swanston Street's lift entrance, the Myki barriers at
+      the Flinders Street underpass, Customs House forecourt), or a count line across a station's entrance (Arden
+      Station's): what passes it is a building's people, not a street's;
+    - SHARED, ACROSS: set by matching (`counts.shared`, `counts.match`)."""
+    if getattr(site, 'part', False) or dead(site): return FEW
+    if sum(site.days or [0, 0, 0]) < THIN_DAYS and site.src not in ('cos-walking-count-surveys', 'city-of-sydney-bicycle-counts', 'com-super-tuesday-bike-counts', 'tfnsw-historic-cycle-counters'):
+        return FEW
+    name = getattr(site, 'name', '') or ''
+    if DOOR_WORDS.search(name) or (site.src == 'com-transport-activity-counts' and re.search(r'\bstation\b', name, re.I) and re.search(r'\bentrance\b', name, re.I)):
+        return DOOR
+    if getattr(site, 'kept', None): return site.kept
+    return None
+
+
 def thin(site):
-    """Out of the fit, the test and the correction alike: a count line of fewer than THIN_DAYS days, a cross-section counted
-    only in part, or a counter that was not counting (`dead`)."""
-    if getattr(site, 'part', False) or dead(site): return True
-    return sum(site.days or [0, 0, 0]) < THIN_DAYS and site.src not in ('cos-walking-count-surveys', 'city-of-sydney-bicycle-counts', 'com-super-tuesday-bike-counts', 'tfnsw-historic-cycle-counters')
+    """Out of the fit, the test and the correction alike (`kept_out`)."""
+    return kept_out(site) is not None
 
 
 def age_years(site, asof='2026-12'):

@@ -40,7 +40,7 @@ the streets beside it).
 
 Each site carries its hours by kind of day (people an hour; None where nobody counted), its source, its days and its age.
 """
-import json, os
+import json, os, re
 import numpy as np
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
@@ -119,7 +119,7 @@ def _across(t, s):
     k = int(np.argmin(np.abs(t))); return float(s[k])
 
 
-def one_piece(net, links, p, u, tol=SPAN_TOL):
+def one_piece(net, links, p, u, tol=SPAN_TOL, keep_short=False):
     """Of the parallel links round a point p, one piece of each line. Pieces are of one line when they lie end to end along
     the way (bearing u), overlapping by no more than tol, and either share a node or lie within LINE_M of each other across
     it; a line never overlaps itself, so lines side by side (both footways of a street, a road and its lane, a mapped
@@ -127,7 +127,8 @@ def one_piece(net, links, p, u, tol=SPAN_TOL):
     node between two pieces takes the one further east (further north on a way running due north); a line broken at the
     point, with pieces on both sides of it (a footway cut by a crossing of a side street or by a gap in the mapping), takes
     its piece nearest the point along the way; a line that ends short of the point is not taken. The choice rests on the
-    geometry and the links' ids, not on the order of the links in the file.
+    geometry and the links' ids, not on the order of the links in the file. With keep_short a line that ends short of the
+    point is taken too, by its piece nearest it (a cross-section's lines, `sections`).
 
     The fault found in the look at three count lines (8 December): the bake cuts a line into pieces at every node, and a
     site took every parallel link within reach of its point, so the pieces before and after the point were summed as if
@@ -162,7 +163,7 @@ def one_piece(net, links, p, u, tol=SPAN_TOL):
     for k, i in enumerate(links):
         g = root(k); key = (round(gap[k], 6), -round(mid[k], 6), int(net.id[i]))
         if g not in best or key < best[g][0]: best[g] = (key, i)
-    passes = lambda g: min(lo[k] for k in members[g]) <= tol and max(hi[k] for k in members[g]) >= -tol
+    passes = lambda g: keep_short or (min(lo[k] for k in members[g]) <= tol and max(hi[k] for k in members[g]) >= -tol)
     return sorted(i for g, (_, i) in best.items() if passes(g))
 
 
@@ -241,8 +242,12 @@ def match(net, sites, grid, reach=40.0, graphs=None, streets=None):
             if pref.any(): k = np.nonzero(pref)[0]; j = int(k[np.lexsort((net.id[cand[k]], d[k]))[0]])
         s.dist = float(d[j])
         if s.dist > reach: continue
-        if s.src in ('city-of-sydney-bicycle-counts', 'com-super-tuesday-bike-counts'):
-            # a junction: its arms, the riding links that cross a ring round it, each rider crossing the ring twice
+        junction = s.src in ('city-of-sydney-bicycle-counts', 'com-super-tuesday-bike-counts') or (s.src == 'cos-walking-count-surveys' and INTERSECTION.search(s.name or ''))
+        if u0 is not None and not junction and abs(float(bear[j] @ u0)) < np.sqrt(1 - cos0 ** 2):
+            s.kept = ACROSS_WHY; s.way += '; its link runs across that way'      # nearer the cross way than the way it counts
+        if junction:
+            # a junction: its arms, the links that cross a ring round it, each one crossing it counted crossing the ring
+            # twice (a junction's riders; the walkers counted at an intersection, which a survey names "Intersection of")
             s.links = arms(net, cand[d <= RING_M], p) or [(int(cand[j]), 1.0)]; s.junction = True
         elif (s.mode == 'ride' and s.on in ('road', 'cycle lane', 'bike lane', None)) or s.src == 'cos-walking-count-surveys':
             # across the carriageway: one piece of each line parallel to the nearest, within the street's width
@@ -267,6 +272,51 @@ def match(net, sites, grid, reach=40.0, graphs=None, streets=None):
 
 
 RING_M = 30.0       # metres: a junction's arms are the riding links that cross a ring of this radius round its point
+INTERSECTION = re.compile(r'\bintersections? of\b', re.I)
+ACROSS_WHY = 'counts across the link it stands on'
+SHARED_WHY = 'shares its link with another count, and is not one of its two halves'
+SIDES = re.compile(r'\b(lhs|rhs|left|right)\b', re.I)
+
+
+def shared(sites, skip=lambda s: False):
+    """Sites of one mode that share a link (the review of c82caf4, finding 4: count lines of one camera 2 to 15 m apart,
+    which the nearest link cannot tell apart; 46 of Melbourne's 227 walking sites and 53 of its 186 riding sites shared a
+    link with another, Swanston Street's path LHS, 28,167 a day, and RHS, 17,437, one footpath, and six of the Shrine's
+    paths one link). No link is corrected by two counts as if each were the whole: two sites of one source and period
+    whose names differ only in their side (LHS and RHS, left and right) are its two halves, and are summed into one site;
+    any other site sharing a link is kept out of the fit, the test and the correction (SHARED_WHY). Junctions' arms, and
+    sites `skip` names (already out), are left aside. Returns the sites, the halves merged."""
+    use = [k for k, s in enumerate(sites) if s.links and not getattr(s, 'junction', False) and not skip(s)]
+    up = {k: k for k in use}
+    def root(k):
+        while up[k] != k: up[k] = up[up[k]]; k = up[k]
+        return k
+    owner = {}
+    for k in use:
+        for i, _ in sites[k].links:
+            o = owner.setdefault((sites[k].mode, int(i)), k)
+            if o != k: up[root(k)] = root(o)
+    groups = {}
+    for k in use: groups.setdefault(root(k), []).append(k)
+    gone = set()
+    stem = lambda s: re.sub(r'[\s,]+', ' ', SIDES.sub('', s.name or '')).strip().lower()
+    for g in groups.values():
+        if len(g) < 2: continue
+        ms = [sites[k] for k in sorted(g)]
+        sides = [SIDES.search(m.name or '') for m in ms]
+        if (len(ms) == 2 and all(sides) and sides[0].group(1).lower() != sides[1].group(1).lower() and ms[0].src == ms[1].src
+                and ms[0].period == ms[1].period and stem(ms[0]) == stem(ms[1])):
+            a, b = ms
+            a.name = f"{a.name.rsplit(',', 1)[0].strip()}, 2 count lines ({sides[0].group(1)}, {sides[1].group(1)})" if ',' in a.name else f'{a.name} and {b.name}'
+            a.id = f'{a.id}+{b.id}'
+            for f in ('wd', 'sa', 'su'): setattr(a, f, np.sum([getattr(a, f), getattr(b, f)], axis=0))
+            a.we = None if a.we is None or b.we is None else a.we + b.we
+            a.days = [min(x, y) for x, y in zip(a.days, b.days)]; a.members = [a.id]
+            a.links = sorted(set(a.links) | set(b.links)); a.dist = min(a.dist, b.dist)
+            gone.add(sorted(g)[1])
+        else:
+            for m in ms: m.kept = SHARED_WHY
+    return [s for k, s in enumerate(sites) if k not in gone]
 
 
 def arms(net, links, p, R=RING_M):
@@ -321,7 +371,7 @@ def sections(net, sites, grid, ride_ok=None, streets=None):
     kd = cKDTree(net.mid.astype(np.float64)); out = [s for k, s in enumerate(sites) if k not in set(lines)]
     for g in sorted(set(root(a) for a in range(len(lines)))):
         members = [a for a in range(len(lines)) if root(a) == g]; ms = [sites[lines[a]] for a in members]
-        links = set()
+        links = set(); ways = []
         for a, s in zip(members, ms):
             cand = np.array(kd.query_ball_point(xy[a], 120.0), int)
             ok = net.ride if ride_ok is None else ride_ok
@@ -339,7 +389,11 @@ def sections(net, sites, grid, ride_ok=None, streets=None):
             # as a site matched alone: where no line passes the point (a line drawn just past a path's end), its nearest piece
             got = one_piece(net, cand[ok], xy[a], bear[j])
             if not got and ok.any(): k = np.nonzero(ok)[0]; got = [int(cand[k[np.lexsort((net.id[cand[k]], d[k]))[0]]])]
-            links |= set(got)
+            links |= set(got); ways.append(bear[j])
+        if len(ms) > 1 and links:
+            # one piece of each line for the section, not one for each of its count lines: lines a few metres apart along
+            # the street took pieces in series of one line (8 of 52 sections, the review of c82caf4)
+            links = set(one_piece(net, sorted(links), xy[members].mean(0), ways[0], keep_short=True))
         s0 = ms[0]
         if len(ms) > 1:
             s0.name = f"{s0.name.split(',')[0].strip()}, {len(ms)} count lines ({', '.join(m.on for m in ms)})"

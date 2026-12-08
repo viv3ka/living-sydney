@@ -641,7 +641,75 @@ class Junctions(unittest.TestCase):
             return sorted(int(net.id[i]) for i, w in s.links), s.way
         self.assertEqual(counter(8.0, 11.0), ([50], 'the directions it counts (North and South)'))    # at the corner: the cross street
         links, way = counter(17.0, 9.0)                                                                # mid-block: 12 m to the cross street
-        self.assertEqual(links, [44]); self.assertTrue(way.endswith('so its nearest link'))
+        self.assertEqual(links, [44]); self.assertIn('so its nearest link', way)
+
+    def test_what_a_count_cannot_be_set_against(self):
+        """The review of c82caf4 (findings 4 and 5), rule by rule:
+        - a survey named "Intersection of" fell through to its nearest link (George Street at Liverpool Street, 91,942, on
+          two stubs across the street): it is a junction's count, set against its arms;
+        - a count whose direction crosses its link (the Convention and Exhibition Centre, counted east and west, on Clarendon
+          Street's north-south footpath) is kept out;
+        - a count of a doorway, a lift, a barrier or a forecourt is not a street's, and is kept out;
+        - riders counted on a crossing are the street's or the lane's, and are kept out."""
+        from modellib import counts as Cn
+        grid = type('G', (), {'fwd': staticmethod(lambda lon, lat: (lon, lat))})()
+        net = grid_net(n=5, step=50.0)                 # footpaths 50 m apart: the intersection at (100, 100)
+        s = Cn.Site.__new__(Cn.Site)
+        s.__dict__.update(id='t:5', src='cos-walking-count-surveys', mode='walk', name='George Street, Intersection of George Street and Liverpool Street',
+                          lon=100.5, lat=100.5, on=None, period=None, days=[1, 0, 0], links=[], dist=np.inf, way=None, dirs=None)
+        Cn.match(net, [s], grid, graphs=None)
+        self.assertTrue(s.junction); self.assertEqual(len(s.links), 4); self.assertTrue(all(w == 0.5 for _, w in s.links))
+        c = Cn.Site.__new__(Cn.Site)        # east and west, on a footpath running north and south
+        c.__dict__.update(id='t:6', src='com-pedestrian-hourly', mode='walk', name='Melbourne Convention Exhibition Centre', lon=101.0, lat=25.0,
+                          on=None, period=None, days=[300, 60, 60], links=[], dist=np.inf, way=None, dirs=['east', 'west'], wd=np.full(24, 100.0), daily=None)
+        Cn.match(net, [c], grid, graphs=None)
+        self.assertEqual(F.kept_out(c), F.ACROSS); self.assertIn('runs across', c.way)
+        from types import SimpleNamespace as NS
+        site = lambda name, **k: NS(**({'name': name, 'src': 'com-transport-activity-counts', 'mode': 'walk', 'on': 'path', 'days': [300, 60, 60], 'part': False,
+                                         'weekday': lambda: 1000.0} | k))
+        for name, why in (('Swanston St, elevator Entrance', F.DOOR), ('Arden Station, entrance, north', F.DOOR), ('Grattan St, path, entrance', None),
+                          ('Swanston St, path, LHS', None)):
+            self.assertEqual(F.kept_out(site(name)), why, name)
+        self.assertEqual(F.kept_out(site('Flinders Underpass - Myki Barriers', src='com-pedestrian-hourly', on=None)), F.DOOR)
+        self.assertEqual(F.kept_out(site('Customs House Forecourt, Customs House Forecourt', src='cos-walking-count-surveys', on=None)), F.DOOR)
+        self.assertIsNone(F.kept_out(site('Swanston St, crossing, south', on='crossing')))           # its walkers are the crossing's
+
+    def test_two_counts_on_one_link(self):
+        """Count lines of one camera a few metres apart, which the nearest link cannot tell apart, shared a link and each
+        corrected it as if it were the whole (Swanston Street's path LHS, 28,167 a day, and RHS, 17,437, on one footpath).
+        The two halves of a path are summed into one count of it; any other count sharing a link is kept out."""
+        from modellib import counts as Cn
+        def mk(id, name, links, v, src='com-transport-activity-counts', period=('2025-11', '2026-11')):
+            s = Cn.Site.__new__(Cn.Site)
+            s.__dict__.update(id=id, src=src, mode='walk', name=name, lon=0, lat=0, on='path', period=list(period), days=[300, 60, 60], links=[(i, 1.0) for i in links],
+                              dist=1.0, wd=np.full(24, v), sa=np.full(24, v), su=np.full(24, v), we=None, daily=None)
+            return s
+        sites = [mk('a', 'Swanston St, path, LHS', [7], 10.0), mk('b', 'Swanston St, path, RHS', [7], 5.0), mk('c', 'Swanston St, path, steps', [9], 1.0),
+                 mk('d', 'Shrine Of Remembrance, path, LHS', [3], 2.0), mk('e', 'Shrine Of Remembrance, path, south', [3], 3.0),
+                 mk('f', 'Shrine Of Remembrance, path, north', [3, 4], 3.0), mk('g', 'Royal Park, path', [4], 1.0, src='dtp-bicycle-volume-speed')]
+        out = Cn.shared(sites)
+        self.assertEqual([s.id for s in out], ['a+b', 'c', 'd', 'e', 'f', 'g'])
+        self.assertEqual(out[0].name, 'Swanston St, path, 2 count lines (LHS, RHS)'); np.testing.assert_allclose(out[0].wd, 15.0)
+        self.assertEqual([getattr(s, 'kept', None) for s in out], [None, None] + [Cn.SHARED_WHY] * 4)
+
+    def test_one_piece_of_each_line_for_a_section(self):
+        """A section's count lines a few metres apart along the street each took the piece of a line at its own point, so
+        the section held two pieces of one line in series (8 of Melbourne's 52 sections): one piece of each line now."""
+        nx = np.array([0.0, 20, 40, 60, 60, 0]); ny = np.array([0.0, 0, 0, 0, 100, 100])       # a road in three pieces, closed by a loop 100 m off
+        a = np.array([0, 1, 2, 3, 4, 5]); b = np.array([1, 2, 3, 4, 5, 0]); ids = np.array([61, 62, 63, 64, 65, 66]); L = 6
+        d = np.zeros((L, 8), np.uint8); d[:, 0] = N.K['street']; d[:, 1] = N.WALK | N.RIDE | N.SEALED
+        net = N.Net(dict(a=a, b=b, length=np.hypot(nx[b] - nx[a], ny[b] - ny[a]).astype(np.float32), d=d, nkey=np.arange(6), nx=nx, ny=ny, id=ids,
+                         tx=np.zeros(L, int), ty=np.zeros(L, int), idx=np.arange(L), mid=np.column_stack([(nx[a] + nx[b]) / 2, (ny[a] + ny[b]) / 2]),
+                         vs=np.arange(0, 2 * L + 1, 2), vx=np.column_stack([nx[a], nx[b]]).ravel(), vy=np.column_stack([ny[a], ny[b]]).ravel(),
+                         ntype=np.zeros(6, np.uint8), version='t', box=None))
+        from modellib import counts as Cn
+        def line(id, x):
+            s = Cn.Site.__new__(Cn.Site)
+            s.__dict__.update(id=id, src='com-transport-activity-counts', mode='ride', name='Main St, road', lon=x, lat=1.0, on='road', period=['2025-11', '2026-11'],
+                              days=[300, 60, 60], links=[], dist=np.inf, wd=np.ones(24), sa=np.ones(24), su=np.ones(24), we=None, daily=None, dirs=None)
+            return s
+        out = Cn.match(net, [line('p', 15.0), line('q', 25.0)], type('G', (), {'fwd': staticmethod(lambda lon, lat: (lon, lat))})(), graphs=None)
+        self.assertEqual(len(out), 1); self.assertEqual([int(net.id[i]) for i, _ in out[0].links], [62])
 
     def test_a_junction_counts_each_rider_once(self):
         """The review of 8 December: a junction's count was set against every riding link within 30 m of it, halved where
