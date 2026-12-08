@@ -505,6 +505,25 @@ describe.runIf(MEL)('the count adapters through what a portal can do', () => {
     expect(failing, 'the hour from 2 pm held, failing').toBe(true);
   }, 120_000);
 
+  it('pedestrian counters, 88 of the 99 sending nothing from 2 pm for good (their minutes, for all the server knows, still to land), the 11 still counting 2% of the usual of the hour from 2 pm, so that it is shown from 3:40 pm with every counter on its usual, its counts so far too few, then every sum at 30% from 4:00 to 4:20 pm: the hour falls, never shown as counts, and says its counts are too few to show, not that they fell after they were first shown (the ninth review, 3)', async () => {
+    const A = T + 8 * H, F2 = T + 6 * H, cut = { from: A, to: A + 20 * MIN, share: 0.3 }, base = pedWorld({}).hour(F2);
+    // the 11 smallest counters with a minute in each minute of the hour, so that each has the hour's last minute
+    const some = new Set([...base].filter(([, n]) => n >= 60).sort((a, b) => a[1] - b[1]).slice(0, 11).map(([id]) => id));
+    const w = pedWorld({ cut: [cut], nobody: (id, h) => h >= F2 && !some.has(id) });
+    const counts: string[] = [], said = new Set<string>();
+    let fallen = false;
+    await drive('ped', w, schedule(T, T + 9 * H, EVERY.ped, {}), [], (p) => {
+      readsBack(p);
+      if ((p.stored as Kept).fell === F2) fallen = true;
+      if (p.at < T + 7 * H + 40 * MIN || p.at >= T + 8 * H + 36 * MIN || p.threw) return;
+      if (p.list.some((e) => e.basis === 'observed')) counts.push(iso(p.at));
+      for (const e of p.list) if (e.basis !== 'observed') said.add(String((e.props.quality as any)?.why));
+    }, (at) => at >= cut.from && at < cut.from + 10 * MIN);
+    expect([...said], 'the words of every counter on its usual, 3:40 to 4:35 pm').toEqual([COMING]);
+    expect(counts, 'polls from 3:40 to 4:35 pm showing counts').toEqual([]);
+    expect(fallen, 'the hour from 2 pm fallen').toBe(true);
+  }, 120_000);
+
   // one person taken off the hour shown, a revision: its look taken and shown as counts (at 4:10), or, taken off in the ten
   // minutes before the hour shown turns at 4:36, found by the look again at the hour once the next has come; then a real
   // failure, or a true quiet hour
