@@ -167,6 +167,11 @@ export interface StationNodes { id: string; nodes: number[] }
 /** Seconds from a vehicle coming to rest to its first people reaching the street (the plan, "Pulses"), and over which they
  *  leave. */
 const PULSE_DELAY = 40, PULSE_SPAN = 90;
+/** Seconds: the densities' slope looks this far ahead (writeDensity's dt), and a ground's crowd is added at both ends of it. */
+const DENSITY_AHEAD = 60;
+/** The seconds over which a pulse's people leave, where the reading gives them (`span`, workstream L: a ground's crowd before
+ *  a fixture, 35 minutes from 45 before the start), else 0. Read as `until` was, before the contract's type has it. */
+const spanOf = (pu: unknown) => { const s = (pu as { span?: unknown }).span; return typeof s === 'number' && s > 0 ? Math.min(7200, s) : 0; };
 /** ms: a frame whose clock moves this much more (or less) than its wall is a jump, and every tile is worked out at once.
  *  Playback at 60× moves a minute in a second's frame. */
 const JUMP = 60e3;
@@ -267,7 +272,7 @@ export class People {
   /** A tile's densities and pulses for the clock's time `at` (ms): into its texture, or into `into`, a copy of its `dyn`. */
   private writeTile(t: Tile, at: number, into?: Float32Array) {
     const p = t.plan, live = p.dyn, m0 = this.momentAt(at); if (into) p.dyn = into;
-    try { this.schoolOf(p.streams); writeDensity(p, (dt) => (dt ? this.momentAt(at, dt) : m0)); this.pulses(t, p, at); } finally { p.dyn = live; }
+    try { this.schoolOf(p.streams); writeDensity(p, (dt) => (dt ? this.momentAt(at, dt) : m0), DENSITY_AHEAD); this.pulses(t, p, at); } finally { p.dyn = live; }
     if (!into) { t.dyn.needsUpdate = true; this.flowColours(t); }
   }
   /** How near a school each walking stream is, once places.json has given the schools: 1 at the gate, 0 from 400 m. */
@@ -279,15 +284,28 @@ export class People {
    *  `pulses`; useStations gives the nodes), shared equally between those links and, on each, between its streams. Each
    *  stream holds one pulse, the last; its people are the places that come onto the link in the PULSE_SPAN seconds (or more,
    *  for a crowd) from PULSE_DELAY after the vehicle came to rest. They walk that first link only, and fade at its end as everyone does.
+   *  A pulse with a span (a ground's crowd) is people leaving from its time for that many seconds: added to each stream's
+   *  density while it lasts, from the moment the densities are worked out for and the minute their slope looks ahead to, as
+   *  many as the stream holds at 0.85 to a place with its own people and no more. It has no pulse of its own on the stream,
+   *  so a train's people may come out among it.
    *  Without the stations' nodes the page has nowhere to start them, and draws none. */
   private pulses(t: Tile, p: Plan, at: number) {
     for (const st of p.streams) p.dyn.set([-1e4, 0, 0], st.i * 8 + 4);
     const R = this.readingAt(at)?.pulses, S = this.stations; if (!R?.length || !S) return;
     for (const pu of R) {
-      const nodes = S.get(pu.station), t0 = ((pu.t > 1e11 ? pu.t : pu.t * 1000) - at) / 1000 + PULSE_DELAY; if (!nodes || t0 < -900 || t0 > 600) continue;
+      const nodes = S.get(pu.station), span = spanOf(pu), t0 = ((pu.t > 1e11 ? pu.t : pu.t * 1000) - at) / 1000 + (span ? 0 : PULSE_DELAY);
+      if (!nodes || (span ? t0 > DENSITY_AHEAD || t0 + span <= 0 : t0 < -900 || t0 > 600)) continue;
       // the links that leave this station's nodes, in every loaded tile: how many, to share the people between them
       let links = 0; const mine: Stream[] = [];
       for (const u of this.tiles.values()) { const seen = new Set<number>(); for (const st of this.leaving(u, nodes)) { if (!seen.has(st.link)) { seen.add(st.link); links++; } if (u === t) mine.push(st); } }
+      if (span) {
+        for (const st of mine) {
+          const o = st.i * 8, n = (pu.n / links) * st.share, c = Math.min((n * st.gap) / (span * st.speed), Math.max(0, 0.85 - p.dyn[o]));
+          const on = (s: number) => (s >= t0 && s < t0 + span ? c : 0), c0 = on(0), c1 = on(DENSITY_AHEAD);
+          p.dyn[o] += c0; p.dyn[o + 1] += (c1 - c0) / DENSITY_AHEAD;
+        }
+        continue;
+      }
       // people a place can hold: a crowd too big for PULSE_SPAN seconds takes longer to leave, at most 0.85 to a place
       for (const st of mine) { const n = (pu.n / links) * st.share, span = Math.max(PULSE_SPAN, (n * st.gap) / (0.85 * st.speed)); p.dyn.set([t0, (n * st.gap) / (span * st.speed), span], st.i * 8 + 4); }
     }
@@ -297,9 +315,9 @@ export class People {
   crowdsOn(key: string, i: number, at = this.at ?? this.now()): string[] {
     const t = this.tiles.get(key), R = this.readingAt(at)?.pulses, S = this.stations, out: string[] = []; if (!t || !R?.length || !S) return out;
     for (const pu of R) {
-      const nodes = S.get(pu.station); if (!nodes) continue; const t0 = (pu.t > 1e11 ? pu.t : pu.t * 1000) + PULSE_DELAY * 1000;
+      const nodes = S.get(pu.station); if (!nodes) continue; const sp = spanOf(pu), t0 = (pu.t > 1e11 ? pu.t : pu.t * 1000) + (sp ? 0 : PULSE_DELAY * 1000);
       for (const st of this.leaving(t, nodes)) {
-        if (st.link !== i) continue; const span = Math.max(PULSE_SPAN, t.plan.dyn[st.i * 8 + 6] || 0), len = t.plan.data[st.i * 8 + 4];
+        if (st.link !== i) continue; const span = sp || Math.max(PULSE_SPAN, t.plan.dyn[st.i * 8 + 6] || 0), len = t.plan.data[st.i * 8 + 4];
         if (at >= t0 && at <= t0 + (span + len / st.speed) * 1000) { out.push(pu.why); break; }
       }
     }
