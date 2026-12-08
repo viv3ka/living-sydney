@@ -13,7 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import numpy as np
 
 from modellib import network as N, components as Cm, loads as Ld, counts as Cn, fit as F, week as W, assign as A, legs as Lg, ways as Wy
-from modellib.trips import BAND_KEYS
+from modellib.trips import BAND_KEYS, BANDS
 
 
 def centre_box(city, inp_grid, margin=1500, net_margin=5000):
@@ -108,23 +108,19 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
            'calibration': calib, 'modes': {}}
     fits = {}
     for mode in modes:
-        T, S, LG, lo, fitset, why, thin = fit_mode(city, mode, comps, loads, infos, inp, sites, E)
-        km = form_km(T, inp, mode, comps, loads, infos, S, LG)
-        form, sc = choose_form(T, lo, fitset, why, thin, S, LG, km)
-        if km: print(f'{mode}: weekday km over the city: survey {km["survey"]:,.0f}, ' + ', '.join(f'{f} {km[f]:,.0f} (x{km[f] / km["survey"]:.2f})' for f in ('sum', 'log') if f in km))
+        T, S, lo, fitset, why, thin, chosen, forms = fit_mode(city, mode, comps, loads, infos, inp, sites, E)
+        form, LG = 'sum', [None] * len(BAND_KEYS)          # the week is laid from scales (the chosen form's)
         um = unmatched_counts(sites, mode, city, E.grid)
         rows, unseen, pu, every = test_table(T, lo, form, fitset, why, thin, S, LG, um)
         carried = carried_over(city, mode, T, comps)
         fits[mode] = (T, S, LG, form, fitset, why, thin, unseen, pu, lo, um)
-        rep['modes'][mode] = {'form': form, 'formScores': sc, 'test': rows, 'testAll': every, 'carried': carried,
+        rep['modes'][mode] = {'form': chosen, 'formWords': F.FORM_WORDS[chosen], 'forms': forms, 'test': rows, 'testAll': every, 'carried': carried,
                               'scales': {c.key: dict(zip(BAND_KEYS, np.round(S[:, i], 5).tolist())) for i, c in enumerate(T.fitted)},
-                              'log': [None if x is None else np.round(x, 5).tolist() for x in LG], 'logTerms': ['intercept', 'held'] + [c.key for c in T.fitted],
-                              'borrowed': getattr(T, 'borrowed', []),
                               'sites': {'matched': len(T.sites), 'fit': int(fitset.sum()), 'heldOut': int(sum(w is not None for w in why)), 'thin': int(thin.sum()),
                                         'keptOut': kept_out_list(T.sites)}, 'bandsBy': 'model',
                               'unmatched': Cn.unmatched([s for s in sites if s.mode == mode])}
         for u in rep['modes'][mode]['unmatched']: print(f"{mode}: matched to no link: {u['name'][:60]} ({u['src']}; nearest {u['metres']} m)")
-        print(f'{mode}: kept the {form} form; test:')
+        print(f'{mode}: wrote {F.FORM_WORDS[chosen]}; test:')
         for r in rows + [every]: print(f"   {r['set'][:70]:70s} {r.get('sites', 0):4d} sites, within 2x {r.get('withinTwo', 0)}, 3x {r.get('withinThree', 0)}; "
                                        f"baseline {r.get('baseline', {}).get('withinTwo')}, {r.get('baseline', {}).get('withinThree')}; rank {r.get('rank')}")
         ratio = np.where(np.isfinite(unseen), pu / unseen, np.nan)
@@ -149,7 +145,7 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
             R.svg_map(os.path.join(wd, f'worst-{mode}-centre-{tag}.svg'), inp.net, T.sites, T.xy, np.where(near, ratio, np.nan),
                       f'{city} within 4 km of the centre, {mode}: the model over the count at each site it was not shown')
     with open(os.path.join(wd, f'fit-{tag}.json'), 'w') as f:
-        json.dump({m: {'form': rep['modes'][m]['form'], 'scales': rep['modes'][m]['scales'], 'log': rep['modes'][m]['log'], 'logTerms': rep['modes'][m]['logTerms']} for m in modes}, f, indent=1)
+        json.dump({m: {'form': rep['modes'][m]['form'], 'scales': rep['modes'][m]['scales']} for m in modes}, f, indent=1)
     if stage == 'fit':
         _save(wd, tag, rep); return rep
     sources = Sources(city); classes = [None]; weeks = {}; waiting = {}; befores = {}
@@ -254,14 +250,6 @@ def melbourne_fit(mode):
     with open(os.path.join(d, fs[-1])) as f: return json.load(f).get(mode), fs[-1]
 
 
-def borrowed(city, mode, T):
-    """Melbourne's scales and coefficients by band, for the bands Sydney's counts do not reach."""
-    if city != 'sydney': return None
-    mf, _ = melbourne_fit(mode)
-    if not mf: return None
-    return {bi: (np.array([mf['scales'][c.key][b] for c in T.fitted]), None if mf['log'][bi] is None else np.array(mf['log'][bi])) for bi, b in enumerate(BAND_KEYS)}
-
-
 def carried_over(city, mode, T, comps):
     """Sydney's sites scored with Melbourne's fit before any of them is let into Sydney's (the plan's step 2)."""
     if city != 'sydney': return None
@@ -269,100 +257,64 @@ def carried_over(city, mode, T, comps):
     if not mf: return {'why': "no fit of Melbourne's yet"}
     fs = [name]
     S = np.array([[mf['scales'][c.key][b] for c in T.fitted] for b in BAND_KEYS])
-    out = {'from': fs[-1]}
-    for form in ('sum', 'log'):
-        if form == 'sum': P, Pf = T.predict(S), T.predict(S, full=True)
-        else:
-            LG = [None if x is None else np.array(x) for x in mf['log']]
-            P, Pf = T.predict(None, 'log', LG), T.predict(None, 'log', LG, full=True)
-        y, p = T.weekday(P, Pf); out[form] = F.scores(y, p) | {'bands': F.by_volume(y, p, T.day(Pf))}
-    return out
+    P, Pf = T.predict(S), T.predict(S, full=True); y, p = T.weekday(P, Pf)
+    return {'from': fs[-1], 'form': mf.get('form'), **F.scores(y, p), 'bands': F.by_volume(y, p, T.day(Pf))}
 
 
 def fit_mode(city, mode, comps, loads, infos, inp, sites, E, verbose=True):
+    """The counts against the model (fit.py): each form, simplest first, fitted on the sites in the fit and tested at each
+    left out with its neighbours and at the sites held out before fitting, with the yardsticks beside them and each form's
+    kilometres over the city on a weekday against the survey's (reported, not held). Returns (T, the chosen form's scales,
+    its left-out predictions as {'sum': (P, Pf)}, fitset, why, thin, the chosen form, the table of forms)."""
     cm = [c for c in comps if c.mode == mode]
     T = F.Table([s for s in sites if s.mode == mode], cm, loads, infos, E.grid, inp.profiles())
     why = np.array([F.held_out(s, city, xy) for s, xy in zip(T.sites, T.xy)], object)
     thin = np.array([F.thin(s) for s in T.sites], bool)
     fitset = np.array([w is None for w in why], bool) & ~thin
-    if inp.box is None:          # the survey's kilometres as a constraint (the whole city only: a box has no survey of its own)
+    ho = np.array([w is not None and w != F.SHED for w in why]) & ~thin
+    wd = [bi for bi, b in enumerate(BAND_KEYS) if b in BANDS]
+    if inp.box is None:          # the survey's kilometres, beside each form (a box has no survey of its own)
         from modellib import report as R
         T.K, T.Kh = Ld.band_km(inp, cm, loads, infos); T.Ksurvey = R.survey_km_bands(inp, mode)
-        T.Kt = np.maximum(T.Ksurvey - T.Kh, 0.0)
-        if verbose:
-            print(f'{mode}: survey km by band ' + ' '.join(f'{b}={v:,.0f}' for b, v in zip(BAND_KEYS, T.Ksurvey)))
-            print(f'{mode}: held components lay ' + ' '.join(f'{b}={v:,.0f}' for b, v in zip(BAND_KEYS, T.Kh)))
-    borrow = borrowed(city, mode, T)
-    S, LG = F.fit_all(T, fitset, borrow)
-    lo = F.left_out(T, fitset, borrow)
-    T.borrowed = [BAND_KEYS[b] for b in F.sparse_bands(T, fitset)] if borrow else []
+    forms, fitted = {}, {}
+    for f in F.FORMS:
+        S = F.fit_form(T, np.nonzero(fitset)[0], f); lo = F.left_out(T, fitset, f)
+        y1, p1 = T.weekday(*lo); y2, p2 = T.weekday(T.predict(S), T.predict(S, full=True))
+        fr = F.free(T)
+        forms[f] = {'words': F.FORM_WORDS[f], 'leftOut': F.scores(np.where(fitset, y1, np.nan), p1), 'heldOut': F.scores(np.where(ho, y2, np.nan), p2),
+                    'scales': {c.key: round(float(S[0, j]), 4) for j, c in enumerate(T.fitted) if fr[j]}}
+        if getattr(T, 'K', None) is not None:
+            forms[f]['kmRatio'] = round(float(sum(S[bi] @ T.K[bi] + T.Kh[bi] for bi in wd) / max(T.Ksurvey[wd].sum(), 1.0)), 3)
+        fitted[f] = (S, lo, p1, p2)
+    chosen = F.choose({f: forms[f]['leftOut'] for f in F.FORMS})
+    # the yardsticks, left out the same way: the counts' own levels, and the whole model as laid times one level fitted in
+    # logs (which moves the held components off the survey, so is never written)
+    y, p_laid = T.weekday(*fitted['laid'][1]); g = F.guesses(T, y, fitset)
+    lr = np.log(np.where(np.isfinite(y) & (y > 0) & (p_laid > 0), y / np.maximum(p_laid, 1e-9), np.nan)); whole = np.full(len(y), np.nan)
+    for k in range(len(y)):
+        t = (F.training(T.xy, fitset, k) if fitset[k] else fitset) & np.isfinite(lr)
+        if t.any(): whole[k] = p_laid[k] * np.exp(np.mean(lr[t]))
+    g['wholeLevel'] = whole
+    yards = {n: {'leftOut': F.scores(np.where(fitset, y, np.nan), p), 'heldOut': F.scores(np.where(ho, y, np.nan), p)} for n, p in g.items()}
+    S, lo = fitted[chosen][0], fitted[chosen][1]
+    table = {'forms': forms, 'yardsticks': yards, 'chosen': chosen,
+             'how': 'a form is written if, at the sites left out with their neighbours, it beats every simpler form: more within two and '
+                    'a smaller root mean square of the misses in logs; the model as laid if none does'}
     if verbose:
-        print(f'{mode}: {len(T.sites)} sites matched, {fitset.sum()} in the fit, {sum(w is not None for w in why)} held out, {thin.sum()} thin')
-        for bi, b in enumerate(BAND_KEYS):
-            print(f'  {b:9s} sum scales ' + ' '.join(f'{c.key.split(".")[1]}={v:.3g}' for c, v in zip(T.fitted, S[bi])))
-        for bi, b in enumerate(BAND_KEYS):
-            y = np.where(fitset, T.y[:, bi], np.nan)
-            print(f'  {b:9s} left out: sum {F.scores(y, lo["sum"][0][:, bi])}  log {F.scores(y, lo["log"][0][:, bi])}  held only {F.scores(y, T.H[:, bi])}')
-        for f in ('sum', 'log'):
-            y, p = T.weekday(*lo[f]); y = np.where(fitset, y, np.nan)
-            print(f'  weekday left out ({f}): {F.scores(y, p)}')
-            print('     by volume', F.by_volume(y, p, T.day(lo[f][1])))
-        P, Pf = T.predict(S), T.predict(S, full=True)
-        y, p = T.weekday(P, Pf); ho = ~fitset & ~thin
-        for w in sorted(set(x for x in why[ho] if x)):
-            m = ho & (why == w)
-            print(f'  held out ({w[:60]}): {F.scores(np.where(m, y, np.nan), p)}')
-    return T, S, LG, lo, fitset, why, thin
+        print(f'{mode}: {len(T.sites)} sites matched, {fitset.sum()} in the fit, {sum(w is not None for w in why)} held out, {thin.sum()} kept out')
+        for f in F.FORMS:
+            a = forms[f]['leftOut']; h = forms[f]['heldOut']
+            print(f"  {f:7s} left out {a.get('withinTwo')} ({a.get('withinThree')}) of {a.get('sites')}, rms log {a.get('rmsLog')}, median {a.get('medianRatio')} | "
+                  f"held out {h.get('withinTwo')} of {h.get('sites')} | km x{forms[f].get('kmRatio')} | {forms[f]['scales']}")
+        for n, v in yards.items():
+            a = v['leftOut']; print(f"  {n:14s} left out {a.get('withinTwo')} ({a.get('withinThree')}) of {a.get('sites')}, rms log {a.get('rmsLog')}, median {a.get('medianRatio')}")
+        print(f'  chosen: {chosen}')
+    return T, S, {'sum': lo}, fitset, why, thin, chosen, table
 
 
 # ------------------------------------------------------------------ the week
 CHUNK = 250000
 KIND_GROUP = {'path': ('path', 'shared', 'cycleway', 'footpath', 'track', 'mall', 'steps'), 'cycle lane': ('lane',), 'road': ('street',), 'crossing': ('crossing',)}
-
-
-KM_WITHIN = 2.0     # a form is kept only if its kilometres over the city on a weekday are within this factor of the survey's
-
-
-def form_km(T, inp, mode, comps, loads, infos, S, LG, sample=0.03, seed=11):
-    """Each form's kilometres over the city on a weekday before the correction: the sum form's exactly (its scales on the
-    components' kilometres), the log form's from a sample of the mode's links."""
-    from modellib.trips import BANDS
-    if getattr(T, 'K', None) is None: return None
-    wd = [bi for bi, b in enumerate(BAND_KEYS) if b in BANDS]
-    out = {'survey': float(T.Ksurvey[wd].sum()), 'sum': float(sum(S[bi] @ T.K[bi] + T.Kh[bi] for bi in wd))}
-    if any(x is not None for x in LG):
-        net = inp.net; allowed = np.nonzero(net.walk if mode == 'walk' else net.ride)[0]
-        rng = np.random.default_rng(seed); idx = np.sort(rng.choice(allowed, int(len(allowed) * sample), replace=False))
-        cm = [c for c in comps if c.mode == mode]; prof = inp.profiles(); km = 0.0
-        for a in range(0, len(idx), CHUNK):
-            j = idx[a:a + CHUNK]
-            H = W.to_log_form(W.hourly(j, cm, loads, infos, S, prof), j, cm, loads, infos, LG, prof)
-            km += float((H[:, 0].sum((1, 2)) * net.length[j] / 1000).sum())
-        out['log'] = km / sample
-    return out
-
-
-def choose_form(T, lo, fitset, why, thin, S, LG, km=None):
-    """The form kept: the one whose predictions come within a factor of two at more of the sites the fit was not shown (the
-    fitted sites left out with their neighbours, and the sites held out before fitting, far ones included), among the forms
-    whose kilometres over the city on a weekday come within KM_WITHIN of the survey's (the plan's step 2: the survey totals
-    as constraints). If neither does, the nearer to the survey."""
-    sc = {}
-    ho = np.array([w is not None and w != F.SHED for w in why]) & ~thin
-    for f in ('sum', 'log'):
-        y1, p1 = T.weekday(*lo[f])
-        P, Pf = (T.predict(S), T.predict(S, full=True)) if f == 'sum' else (T.predict(None, 'log', LG), T.predict(None, 'log', LG, full=True))
-        y2, p2 = T.weekday(P, Pf)
-        y = np.where(fitset, y1, np.where(ho, y2, np.nan)); p = np.where(fitset, p1, p2)
-        sc[f] = F.scores(y, p) | {'leftOut': F.scores(np.where(fitset, y1, np.nan), p1), 'heldOut': F.scores(np.where(ho, y2, np.nan), p2)}
-    ok = ['sum', 'log']
-    if km:
-        for f in ('sum', 'log'):
-            if f in km: sc[f]['kmRatio'] = round(km[f] / max(km['survey'], 1), 3)
-        ok = [f for f in ('sum', 'log') if f in km and 1 / KM_WITHIN <= km[f] / km['survey'] <= KM_WITHIN]
-        if not ok: ok = [min((f for f in ('sum', 'log') if f in km), key=lambda f: abs(np.log(km[f] / km['survey'])))]
-    best = max(ok, key=lambda f: (sc[f].get('withinTwo', 0), f == 'sum'))
-    return best, sc
 
 
 DAILY_DAYS = ((1, 'saturday'), (2, 'sunday'))    # a site that gives daily means only: the weekend days it gives

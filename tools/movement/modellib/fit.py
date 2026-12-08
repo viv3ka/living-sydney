@@ -1,26 +1,33 @@
-"""The scales, fitted to the counts, and the test (docs/ACTIVE_TRAVEL_PLAN.md, workstream M, steps 2 and 3).
+"""The counts against the model, and the test (docs/ACTIVE_TRAVEL_PLAN.md, workstream M, steps 2 and 3).
 
 For each band of the day (five on a weekday, a Saturday and a Sunday whole) the people a site counted are set against the
 model at its links:
 
-    count[site, band] = held[site, band] + sum over fitted components  scale[component, band] * X[site, band, component]
+    count[site, band] = held[site, band] + sum over fitted components  scale[component] * X[site, band, component]
 
-held is what the components held to the survey put there (their scale is one); X is a fitted component's load at the site
-times the share of its day in the band (stops: its alightings and boardings of the band). Two forms are fitted:
+held is what the components held to the survey put there (laid from homes at the survey's trips a resident, scale one); X
+is a fitted component's load at the site times the share of its day in the band (stops: its alightings and boardings of the
+band). The walks to and from stops lie outside the survey's budget and stand at their laid level, scale one. The others
+(walking: from work to lunch, between shops, between the places visitors go; riding: every component) may be scaled by the
+counts, one scale each over the whole week, so that a component's hours are its rhythm's, between a quarter and four times
+its laid level (RATIO_LIMIT). The misses are measured in logs, each site weighing alike. The city's kilometres against the
+survey's are reported beside each form, not held: a street count sees walkers the survey of residents does not.
 
-- `sum`, the plan's: the scales by non-negative least squares, each site weighted by one over the square root of its count
-  (so that a busy site does not outweigh every quiet one) and by its age (a count a year older weighs a third less);
-- `log`, Sevtsuk, Basu and Chancey's: log(count) = a + sum b log(1 + X), the held components as one more term.
+Three forms, simplest first (FORMS): the model as laid; its scalable components at one level; each at its own. Each is
+tested the same way: each site left out in turn with every site within 250 m of it (`training`), so that no neighbour vouches
+for it. A form is written only if it beats every simpler one there, with more sites within two and a smaller root mean
+square of the misses in logs (`choose`). Beside them stand the yardsticks (`guesses`): the flat guess (the other sites'
+median count, left out the same way), a line in logs on distance from the centre, and each source's level with that slope.
+Sites chosen before any fitting stay out of every fit and are scored apart (`held_out`); daily-only sites give level, never
+rhythm; sites kept out (`kept_out`) are in neither.
 
-Both are tested the same way: each site left out in turn with every site within 250 m of it (`training`), so that no
-neighbour vouches for it, and the form whose left-out predictions come within a factor of two more often is kept. Sites
-chosen before any fitting stay out of every fit and are scored apart (`held_out`); daily-only sites give level, never rhythm;
-sites counted on fewer than 60 days are out of both. Every score carries a baseline beside it (`baseline`: the other sites'
-median count, left out the same way) and the rank correlation of model and count (Spearman's).
+The review of c82caf4 (decision 1) found the earlier fit, a least squares in people by band with the survey's kilometres
+held, worse at the sites it was not shown than the model as laid: it took the walks to trains in Melbourne down to a tenth
+to answer a few stations' crossings.
 """
 import json, os, re
 import numpy as np
-from scipy.optimize import nnls
+from scipy.optimize import least_squares
 from scipy.stats import spearmanr
 
 from . import counts as Cn
@@ -192,68 +199,96 @@ class Table:
         return np.column_stack([np.ones(len(self.sites)), np.log1p(H[:, bi]), np.log1p(X[:, bi])])
 
 
-def fit_sum(T, rows, bi):
-    """Scales of one band by non-negative least squares on the sites `rows` (indices)."""
-    r = np.asarray(rows); y = T.y[r, bi]; r = r[np.isfinite(y) & (y > 0)]
-    if len(r) < 3: return np.zeros(T.X.shape[2])
-    w = 1 / np.sqrt(np.maximum(T.y[r, bi], 50.0)) * (1 - AGE_WEIGHT) ** T.age[r]
-    A = T.X[r, bi] * w[:, None]; b = (T.y[r, bi] - T.H[r, bi]) * w
-    if getattr(T, 'Kt', None) is not None:
-        # the survey's kilometres as a constraint: the fitted components lay over the city what the survey's walkers (or
-        # riders) travel less what the held components lay, weighted so that the sites cannot buy more than a percent of it
-        W = KM_WEIGHT * float(np.sqrt((b ** 2).sum())) / max(T.Kt[bi], 1.0)
-        A = np.vstack([A, T.K[bi] * W]); b = np.append(b, T.Kt[bi] * W)
-    s, _ = nnls(A, b, maxiter=5000); return s
+RATIO_LIMIT = 4.0   # a fitted component's scale lies between a quarter and four times its laid level
+FORMS = ('laid', 'level', 'fit')       # simplest first
+FORM_WORDS = {'laid': 'the model as laid: every component at scale one',
+              'level': 'the model as laid, the components the counts may scale taken together at one level',
+              'fit': 'each component the counts may scale at its own level'}
 
 
-def fit_log(T, rows, bi):
-    """Coefficients of one band's regression in logs on the sites `rows` (indices)."""
-    r = np.asarray(rows); y = T.y[r, bi]; ok = np.isfinite(y) & (y > 0); r = r[ok]
-    if len(r) < T.X.shape[2] + 3: return None
-    w = (1 - AGE_WEIGHT) ** T.age[r]
-    A = T.design(bi)[r] * w[:, None]; b = np.log(T.y[r, bi]) * w
-    co, *_ = np.linalg.lstsq(A, b, rcond=None); return co
+def free(T):
+    """The fitted components the counts may scale: all but the walks to and from stops, which stand at their laid level
+    (S's alightings and boardings at the street share), outside the survey's budget and not fitted."""
+    return np.array([c.kind != 'stops' for c in T.fitted], bool)
 
 
-KM_WEIGHT = 100.0   # the survey's kilometres against the sites: a hundred times their whole weighted count
-MIN_SITES = 8     # a band fitted on fewer sites than this borrows the other city's scales for it (the plan's step 2)
+def scales(T, form, x=(1.0,)):
+    """Scales (bands, fitted) of a form: one everywhere, the free components at x (one level, or one each), the same in
+    every band: a component's hours are its rhythm's."""
+    S = np.ones((len(BAND_KEYS), len(T.fitted))); fr = free(T)
+    if form == 'level': S[:, fr] = float(np.ravel(x)[0])
+    elif form == 'fit': S[:, fr] = np.asarray(x, float)[None, :]
+    return S
 
 
-def fit_all(T, rows, borrow=None):
-    """Scales (bands, fitted) by the sum form, and coefficients by band for the log form, on the rows given (bool mask).
-    borrow: {band index: (sum scales, log coefficients)} for a band with fewer than MIN_SITES counted sites."""
-    S = np.zeros((len(BAND_KEYS), T.X.shape[2])); LG = []
-    for bi in range(len(BAND_KEYS)):
-        r = np.nonzero(rows)[0]; n = int((np.isfinite(T.y[r, bi]) & (T.y[r, bi] > 0)).sum())
-        if borrow is not None and bi in borrow and n < MIN_SITES:
-            S[bi] = borrow[bi][0]; LG.append(borrow[bi][1])
-            if getattr(T, 'Kt', None) is not None and float(S[bi] @ T.K[bi]) > 0:
-                S[bi] *= T.Kt[bi] / float(S[bi] @ T.K[bi])     # the other city's mix of components, this city's survey total
-            continue
-        S[bi] = fit_sum(T, r, bi); LG.append(fit_log(T, r, bi))
-    return S, LG
+def fit_form(T, rows, form):
+    """A form's scales from the sites `rows` (indices): each band a site counted set against the model over the same hours,
+    the miss measured in logs, each site weighing alike whatever bands it counted (less by its age), the scales within
+    RATIO_LIMIT of one."""
+    fr = free(T)
+    if form == 'laid' or not fr.any(): return scales(T, 'laid')
+    r = np.asarray(rows, np.int64); y = T.y[r]; ok = np.isfinite(y) & (y > 0); r, y, ok = r[ok.any(1)], y[ok.any(1)], ok[ok.any(1)]
+    if len(r) < 3: return scales(T, 'laid')
+    base = T.H[r] + T.X[r][:, :, ~fr].sum(2); Xf = T.X[r][:, :, fr]
+    if form == 'level': Xf = Xf.sum(2, keepdims=True)
+    w = np.broadcast_to((((1 - AGE_WEIGHT) ** T.age[r]) / np.sqrt(ok.sum(1)))[:, None], y.shape)[ok]
+    yy, bb, XX = y[ok], base[ok], Xf[ok]
+    lim = np.log(RATIO_LIMIT)
+    res = lambda lx: w * (np.log1p(bb + XX @ np.exp(lx)) - np.log1p(yy))
+    sol = least_squares(res, np.zeros(XX.shape[1]), bounds=(-lim, lim), xtol=1e-12, ftol=1e-12, gtol=1e-12)
+    return scales(T, form, np.exp(np.clip(sol.x, -lim, lim)))
 
 
-def sparse_bands(T, rows):
-    """The bands with fewer than MIN_SITES counted sites among `rows`."""
-    r = np.nonzero(rows)[0]
-    return [bi for bi in range(len(BAND_KEYS)) if int((np.isfinite(T.y[r, bi]) & (T.y[r, bi] > 0)).sum()) < MIN_SITES]
+def _at(T, S, k, full=False):
+    H, X = (T.Hf, T.Xf) if full else (T.H, T.X)
+    return H[k] + np.einsum('bc,bc->b', X[k], S)
+
+
+def left_out(T, rows, form):
+    """Each site of `rows` predicted by the form fitted without it and every site within CLUSTER_M of it: (over its hours,
+    over every hour), each (sites, bands)."""
+    P, Pf = np.full(T.y.shape, np.nan), np.full(T.y.shape, np.nan)
+    for k in np.nonzero(rows)[0]:
+        S = fit_form(T, np.nonzero(training(T.xy, rows, k))[0], form)
+        P[k], Pf[k] = _at(T, S, k), _at(T, S, k, True)
+    return P, Pf
+
+
+def beats(a, b):
+    """A form beats another at the sites left out if more of them come within two and its misses in logs are smaller."""
+    return a.get('withinTwo', 0) > b.get('withinTwo', 0) and a.get('rmsLog', np.inf) < b.get('rmsLog', np.inf)
+
+
+def choose(sc):
+    """The form written: the most elaborate that beats every simpler one at the sites left out with their neighbours; the
+    model as laid if none does. sc: {form: scores}."""
+    best = 'laid'
+    for i, f in enumerate(FORMS[1:], 1):
+        if f in sc and all(beats(sc[f], sc[g]) for g in FORMS[:i] if g in sc): best = f
+    return best
+
+
+def guesses(T, y, rows):
+    """Three yardsticks beside the model, each predicting a site from the sites of `rows` more than CLUSTER_M from it (a
+    site not of `rows`, from all of them): the flat guess (`baseline`); a line in logs on distance from the centre; and each
+    source's level with that line's slope (a source with no site to learn from takes the line). {name: (sites,)}."""
+    xy = np.asarray(T.xy, float); km = np.hypot(xy[:, 0], xy[:, 1]) / 1000.0
+    src = np.array([s.src for s in T.sites], object); ly = np.log(np.where(np.isfinite(y) & (y > 0), y, np.nan))
+    out = {'flat': baseline(y, xy, rows), 'distance': np.full(len(y), np.nan), 'sourceDistance': np.full(len(y), np.nan)}
+    for k in range(len(y)):
+        t = (training(xy, rows, k) if rows[k] else rows) & np.isfinite(ly)
+        if t.sum() < 3: continue
+        A = np.column_stack([np.ones(int(t.sum())), km[t]]); co = np.linalg.lstsq(A, ly[t], rcond=None)[0]
+        out['distance'][k] = np.exp(co[0] + co[1] * km[k])
+        us = sorted(set(src[t])); D = np.column_stack([(src[t] == u).astype(float) for u in us] + [km[t]])
+        cs = np.linalg.lstsq(D, ly[t], rcond=None)[0]
+        out['sourceDistance'][k] = np.exp((cs[us.index(src[k])] if src[k] in us else co[0]) + cs[-1] * km[k])
+    return out
 
 
 def training(xy, rows, k, R=CLUSTER_M):
     """The sites of `rows` a fit that predicts site k may learn from: every one more than R from it."""
     return rows & (np.hypot(xy[:, 0] - xy[k, 0], xy[:, 1] - xy[k, 1]) > R)
-
-
-def left_out(T, rows, borrow=None):
-    """Predictions for each site of `rows` from a fit that left it out with every site within CLUSTER_M of it: {form: (over
-    its hours, over every hour)}, each (sites, bands)."""
-    out = {f: (np.full(T.y.shape, np.nan), np.full(T.y.shape, np.nan)) for f in ('sum', 'log')}
-    for k in np.nonzero(rows)[0]:
-        S, LG = fit_all(T, training(T.xy, rows, k), borrow)
-        for f, args in (('sum', (S,)), ('log', (None, 'log', LG))):
-            out[f][0][k] = T.predict(*args)[k]; out[f][1][k] = T.predict(*args, full=True)[k]
-    return out
 
 
 def baseline(y, xy, rows):
@@ -270,7 +305,9 @@ def baseline(y, xy, rows):
 
 
 def scores(y, p):
-    """Share within a factor of two and three of the counts that have a value, and R2 of logs."""
+    """Share within a factor of two and three of the counts that have a value, R2 of logs, the median of model over count,
+    the root mean square of the misses in logs as the fit measures them (log of model plus one over count plus one, so a
+    site where the model lays nobody is a miss of the log of its count), and Spearman's rank."""
     ok = np.isfinite(y) & (y > 0) & np.isfinite(p)
     if not ok.any(): return {'sites': 0}
     r = np.maximum(p[ok], 1e-9) / y[ok]; f = np.maximum(r, 1 / r)
@@ -278,7 +315,8 @@ def scores(y, p):
     r2 = 1 - ((ly - lp) ** 2).sum() / max(((ly - ly.mean()) ** 2).sum(), 1e-9)
     rank = float(spearmanr(p[ok], y[ok])[0]) if ok.sum() > 2 else float('nan')
     return {'sites': int(ok.sum()), 'withinTwo': int((f <= 2).sum()), 'withinThree': int((f <= 3).sum()), 'r2log': round(float(r2), 3),
-            'medianRatio': round(float(np.exp(np.median(np.log(r)))), 3), 'rank': round(rank, 3) if np.isfinite(rank) else None}
+            'medianRatio': round(float(np.exp(np.median(np.log(r)))), 3), 'rmsLog': round(float(np.sqrt(np.mean((np.log1p(np.maximum(p[ok], 0)) - np.log1p(y[ok])) ** 2))), 4),
+            'rank': round(rank, 3) if np.isfinite(rank) else None}
 
 
 VOLUME_BANDS = (300, 1000, 3000, 10000, 30000, 1e12)   # people an average weekday: the bands of volume the test is given in

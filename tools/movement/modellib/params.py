@@ -52,12 +52,10 @@ def choices():
         'tiedAt': assumed(W.TIED_AT, 'a link whose correction weighs at least this much is marked tied to its count rather than estimated; assumed', f'{M}/week.py (TIED_AT)', unit='weight'),
         'leaveOutTogether': assumed(int(F.CLUSTER_M), 'the plan asks that neighbours be left out together: each site is predicted by a fit that left out every site within this distance of it; the distance is assumed',
                                     f'{M}/fit.py (CLUSTER_M)', unit='m'),
-        'borrowBelow': assumed(F.MIN_SITES, 'a band fitted on fewer counted sites than this takes the other city\'s scales for it (Sydney\'s weekday bicycle counts cover 6 to 9 am and 4 to 7 pm only)',
-                               f'{M}/fit.py (MIN_SITES)', unit='sites'),
-        'surveyKmWithin': assumed(2, 'a form of the fit is kept only if the kilometres it lays over the city on a weekday come within this factor of the survey\'s: the plan sets the survey totals as constraints and measures a fit by the factor of two',
-                                  'workstream M, tools/movement/model.py (KM_WITHIN)', unit='factor'),
-        'surveyKmWeight': assumed(100, 'the sum form\'s fit holds the city\'s kilometres in each band to the survey\'s, weighted at this many times the sites\' whole weighted count, so that the sites cannot buy more than about a percent of it',
-                                  f'{M}/fit.py (KM_WEIGHT)', unit='times'),
+        'fitScaleWithin': assumed(int(F.RATIO_LIMIT), 'each component the counts may scale takes one scale over the whole week, between a quarter and four times its laid level, its hours its rhythm\'s; the walks to stops stand at their laid level; the limits are assumed',
+                                  f'{M}/fit.py (RATIO_LIMIT)', unit='ratio'),
+        'fitEarnsItsPlace': assumed('more sites within two, smaller misses in logs', 'a form of the model is written only if, at the sites left out with their neighbours, it beats every simpler form on both counts, and the model as laid otherwise; the rule is assumed',
+                                    f'{M}/fit.py (choose)'),
         'classes': assumed({'walk': 48, 'ride': 24}, 'how finely the page\'s week tells links apart is a choice, under the contract\'s 256', 'workstream M, tools/movement/model.py (make_week)', unit='classes'),
     }
 

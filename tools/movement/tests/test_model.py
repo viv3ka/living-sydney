@@ -246,19 +246,62 @@ class TheTest(unittest.TestCase):
         self.assertEqual(s['rank'], 1.0)
 
 
-class SurveyConstraint(unittest.TestCase):
-    """The sum form holds the city's kilometres to the survey's, whatever the sites would rather."""
+class BoundedFit(unittest.TestCase):
+    """The review of c82caf4 (decision 1): the fit, a least squares in people with the survey's kilometres held, was worse
+    at the sites it was not shown than the model as laid. The survey holds what it measures and no more; the walks to stops
+    stand at their laid level; the other fitted components take one scale each, bounded within RATIO_LIMIT of their laid
+    level, fitted to the counts with each miss measured in logs; and the fit is written only if it beats, at the sites left
+    out with their neighbours, every simpler form."""
 
-    def test_the_survey_total_holds(self):
-        from types import SimpleNamespace
-        rng = np.random.default_rng(3); n = 60
-        X = rng.random((n, 1, 2)) * 100; y = X[:, 0, 0] * 5 + X[:, 0, 1] * 1 + 1
-        T = SimpleNamespace(y=y[:, None], X=X, H=np.zeros((n, 1)), age=np.zeros(n))
-        free = F.fit_sum(T, np.arange(n), 0)
-        np.testing.assert_allclose(free, [5, 1], rtol=0.05)
-        T.K = np.array([[1000.0, 1000.0]]); T.Kt = np.array([3000.0])      # free, they would lay 6,000 km; the survey says 3,000
-        s = F.fit_sum(T, np.arange(n), 0)
-        self.assertAlmostEqual(float(s @ T.K[0]), 3000.0, delta=30.0)
+    def table(self, true, n=60, seed=3, big=None):
+        from types import SimpleNamespace as NS
+        rng = np.random.default_rng(seed); B = len(F.BAND_KEYS)
+        comps = [NS(key='walk.rail', kind='stops'), NS(key='walk.lunch', kind='lunch'), NS(key='walk.visitors', kind='visitors')]
+        X = rng.lognormal(4, 1.5, (n, B, 3)); H = rng.lognormal(4, 1, (n, B))
+        y = H + X[:, :, 0] + X[:, :, 1:] @ np.asarray(true, float)
+        if big is not None: y[0] *= big                                  # one station's crossing, counted at many times the model
+        xy = np.column_stack([np.arange(n) * 1000.0, np.zeros(n)])
+        return NS(y=y, H=H, X=X, Hf=H, Xf=X, age=np.zeros(n), fitted=comps, xy=xy, sites=[NS(src='s')] * n)
+
+    def test_stops_and_held_stand_as_laid_and_each_scale_is_one_over_the_day(self):
+        T = self.table([2.0, 0.5])
+        S = F.fit_form(T, np.arange(60), 'fit')
+        np.testing.assert_allclose(S[:, 0], 1.0)                         # the walks to stops, at their laid level
+        np.testing.assert_allclose(S[:, 1:], np.tile([2.0, 0.5], (len(F.BAND_KEYS), 1)), rtol=1e-3)
+
+    def test_misses_are_measured_in_logs(self):
+        T = self.table([2.0, 0.5], big=40.0)                             # in people, one site of forty times would rule the fit
+        S = F.fit_form(T, np.arange(60), 'fit')
+        np.testing.assert_allclose(S[0, 1:], [2.0, 0.5], rtol=0.25)
+
+    def test_no_scale_passes_its_bounds(self):
+        for true, j, lim in (([40.0, 1.0], 1, F.RATIO_LIMIT), ([1.0, 0.001], 2, 1 / F.RATIO_LIMIT)):
+            S = F.fit_form(self.table(true), np.arange(60), 'fit')
+            self.assertAlmostEqual(S[0, j], lim); self.assertTrue(np.all((S >= 1 / F.RATIO_LIMIT - 1e-9) & (S <= F.RATIO_LIMIT + 1e-9)))
+        T = self.table([40.0, 0.001])
+        L = F.fit_form(T, np.arange(60), 'level')
+        self.assertTrue(np.allclose(L[:, 1:], L[0, 1]) and 1 / F.RATIO_LIMIT <= L[0, 1] <= F.RATIO_LIMIT)
+        np.testing.assert_allclose(F.fit_form(T, np.arange(60), 'laid'), 1.0)
+
+    def test_the_fit_earns_its_place(self):
+        s = lambda w, e: {'sites': 100, 'withinTwo': w, 'rmsLog': e}
+        self.assertEqual(F.choose({'laid': s(50, 1.0), 'level': s(60, 0.9), 'fit': s(70, 0.8)}), 'fit')
+        self.assertEqual(F.choose({'laid': s(50, 1.0), 'level': s(60, 0.9), 'fit': s(70, 0.95)}), 'level')    # the fit does not beat the level
+        self.assertEqual(F.choose({'laid': s(50, 1.0), 'level': s(49, 0.9), 'fit': s(55, 1.1)}), 'laid')      # nothing beats the model as laid
+        self.assertEqual(F.choose({'laid': s(50, 1.0), 'level': s(49, 1.1), 'fit': s(55, 0.9)}), 'fit')
+
+    def test_the_yardsticks_are_left_out_as_the_fit_is(self):
+        """The flat guess, a line on distance from the centre, and each source's level with distance, each predicting a
+        site from the sites more than 250 m from it."""
+        from types import SimpleNamespace as NS
+        n = 40; d = np.arange(n) * 300.0; xy = np.column_stack([d, np.zeros(n)])
+        src = ['a' if k % 2 else 'b' for k in range(n)]
+        y = np.exp(8 - d / 1000) * np.where(np.array(src) == 'a', 3.0, 1.0)
+        T = NS(xy=xy, sites=[NS(src=s) for s in src])
+        g = F.guesses(T, y, np.ones(n, bool))
+        np.testing.assert_allclose(g['sourceDistance'], y, rtol=1e-6)
+        self.assertGreater(np.abs(np.log(g['distance'] / y)).max(), 0.5)  # one line for both sources misses each by its level
+        self.assertEqual(set(g), {'flat', 'distance', 'sourceDistance'})
 
 
 class WeekBytes(unittest.TestCase):
