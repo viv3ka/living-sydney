@@ -1665,6 +1665,23 @@ riding only where a junction count ties it; Melbourne's riding not. Safe to merg
   service ways in a tunnel or under cover (f82ac34) and is given the reviewer's list of tunnels to check it
   against. R holds the final render for `bake12` and adds a street tied to a count beside the estimated and
   the counted.
+- **Round eight, reviewed** (8:20 pm; the same reviewer, on c860d46; scripts in `review-q4/r9/`). The five
+  items do what the hand-over says and every figure in its table is the one the reviewer's scripts print;
+  the whole suite of the earlier rounds is as it was. **Safe for the live site once the log is whole and the
+  reader prints nothing against it.** **Decided: the gap rule stays out** (9e76986 kept): out, a cut across a
+  restart shows 20 minutes of wrong counts where 80, at the cost of at most one hour of true counts on the
+  usual or a real failure called an hour late; no hold fails to end. Round eight starts cleanly on a store
+  written by the code live since 7:32 pm, mid-fall and at night (thirteen hand-overs; the ten minutes begin at
+  the take-over), and on round seven's. The words are true at every minute of 27 cases as of the poll that
+  wrote them. The reader on the log to 7:44 pm: 213 records, no failed request, no look holding fewer, nothing
+  against. To Q as a short round nine: a fall is dated from before a long stop of the server (after a cut the
+  afternoon before and a night away, a real failure at 7 am reads "Impaired since 3 pm on 16 November"; rerun
+  here; one line mends it), and four mutants of the new code that no test catches, three of them on the count
+  lines' side. **When the log is whole:** `r9/log-against.mts` on all of it, and the log replayed through the
+  round (`r6/log-replay.mts`), read from 1 am to 4 am, since the night's emptying is not yet in it. **Before
+  the deploy Viveka is told** the two sentences a counter can newly show: "The counts for this hour fell
+  after they were first shown." and "The counts for this hour are too few to show, after an hour whose counts
+  fell."
 
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
