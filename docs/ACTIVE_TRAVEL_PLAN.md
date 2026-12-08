@@ -1891,6 +1891,14 @@ riding only where a junction count ties it; Melbourne's riding not. Safe to merg
   606 and Melbourne's 812 tests, both cities built. **R to 75fc2cf is merged on top (a41416a)**: the typecheck
   clean and Sydney's 620 tests pass; Melbourne's suite and the builds are running. This is the tree the
   morning's order runs on.
+- **N's fourth bakes are done** (042960e, merged): Melbourne v 49911fc6f6 in 44 minutes, Sydney v 234698183a in
+  26, in `web/public/<city>/city4` of N's worktree, the third bakes kept in `city/`. Against the pinned cities
+  every g, f, b, m and t tile and the height, shore, places and trees are the same bytes; the l tiles and
+  `shapes.json` hold the same content in the fixed order; `p`, `stations.json` and `meta.json`'s entries for
+  them are new. Against the third bakes the `p` tiles are exactly the rules' runs. Sydney's fourth holds the
+  measured junction at Springwood, which its third was baked before. Nothing packed, pinned or deployed.
+  **M has the word to run `bake14`'s code on them**, with the counters matched again and what moved set beside
+  `bake14`; the reviewer then takes `bake14`'s delta and that run together.
 
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
