@@ -5,40 +5,401 @@ Branch `claude/active-travel-m-model-9ebb9c`, cut from the plan branch at 7df8bf
 The weeks were written into clones in this worktree, never into N's worktree or the main checkout: of N's first bakes
 (`web/public/<city>/city`, Melbourne d869a81180, Sydney cc98eb8ec4), of N's second (`.geo/<city>/movement/bake2-city`,
 Melbourne 30281ba2ee, Sydney 7eae6431e1) and of N's third (`.geo/<city>/movement/bake3-city`, Melbourne 9a69060edf,
-Sydney c2e598723d; again with the review of c82caf4's mends, `bake5-city`, and with the second review's walking round,
-`bake7-city`). The results are the third bakes' with the second review's walking round (360627b); the earlier runs' are
-kept below for the record.
+Sydney c2e598723d; again with the review of c82caf4's mends, `bake5-city`, with the second review's walking round,
+`bake7-city`, and with walking's last round, `bake8-city`). The results are the third bakes' with walking's last round
+(4766ff0); the earlier runs' are kept below for the record.
 
 ## In short
 
-The second review's walking round is done, and walking is handed over on its own; riding follows as a round of its own.
-The walk for its own sake is built as decided: its paths chosen by the path from OpenStreetMap's tags and names (park,
-foreshore, promenade), its trips and kilometres the survey's walks for recreation from homes, the visitors reaching the
-same paths. Tested apart, against the counts named for a park, a foreshore or a promenade and no others, it is **not
-sound**: within ×2 at 1 of Sydney's 6 (median 0.13) and 6 of Melbourne's 16 (median 0.41), where the flat guess comes
-within ×2 at 3 and 6 and the line on distance at 4 and 7. The survey's walks for recreation, spread over a city's paths,
-put tens of people a weekday on a metre of path; the counted paths carry 72 to 36,212, most of them thousands. The
-model's own figure is written on those paths, estimated where no count reaches, and no link keeps the bake's week; the
-words for them are the orchestrator's to decide with R. The lesser walking matters are mended or explained (the across
-rule and "Intersection of", observed at the byte; Austin Hospital and Aird Street explained, not mended), and the
-model's tests skip on a python3 without scipy, with the two guards the review found missing.
+Walking's last round is done, and walking is handed over; riding starts when walking's review is back. The three
+matters the second review left open are built as the orchestrator decided. The paths walked for their own sake name a
+source of their own, which carries the record of their test apart: the one change to the contract, an optional `fit` on
+a source. The places visitors go have a mass, from the State's counts and Wikidata's where an open count exists and a
+stated default by kind of place where none does, and their walks stand at their laid level. Lunch is the survey's walks
+from work, 0.07 a worker a weekday in Melbourne and 0.10 in Sydney, laid from jobs and held. The car park's crossing is
+a doorway's count. The third bakes are written again into fresh clones, proved by `write.prove` and by the review's
+check, and `validate.ts` passes both `movement.json` files and `parameters.json`.
 
-The third bakes are written again into fresh clones, proved by `write.prove` and by the review's check, which passes in
-full now, and `validate.ts` passes both `movement.json` files and `parameters.json`. The streets' record, left out with
-their neighbours: Sydney's walking puts 84 of 112 sites within ×2 (75%; the flat guess 39%), past Sevtsuk's 62% on
-central Melbourne; Melbourne's walking 69 of 135 (51%; the flat guess 38%, the line on distance 53%). In both, the line
-on distance misses by less in logs. Riding is as last round but for one counter back in Melbourne's fit. Nothing was
-tuned after the test.
+Held to the survey, lunch is a fiftieth of what the fit made it, and the centres lose the walkers the fitted lunch stood
+for. The walks between shops, the one component left free, stop at the bound of four in both cities. The streets'
+record, left out with their neighbours, falls: Sydney's walking within ×2 at 73 of 112 (65%; last round 84), still past
+the flat guess (44) and the line on distance (53); Melbourne's at 48 of 134 (36%; last round 69), now behind the flat
+guess (52) and the line on distance (73). In exchange walking comes near the surveys': its kilometres ×1.36 the survey's
+in Melbourne and ×1.22 in Sydney (last round ×2.18 and ×1.72), its trips by council within 20% in 26 of Melbourne's 31
+and 31 of Sydney's 33 (last round none), and the Austin Hospital's footpath and Aird Street come down with it. The whole
+model as laid, times one level, would put 72 of Melbourne's 134 and 75 of Sydney's 112 within ×2: the pattern the
+components lay holds at the counts, and the centres lack walkers the components do not lay. That is the round's finding;
+what lays them is open (decision 9). The walk for its own sake is still not sound tested apart (1 of Sydney's 6 within
+×2, 5 of Melbourne's 16), because the survey holds how much people walk for its own sake and not where. Nothing was tuned
+after the test.
 
 | The plan asks | Melbourne | Sydney |
 |---|---|---|
-| Both cities have a typical week | yes: 3,523,637 walking links in 197 classes (of 200 written: 48 from the clustering, 152 of counted sites' own), 1,533,141 riding links in 54 | yes: 2,020,874 walking links in 162 classes (48 from the clustering, 114 of counted sites' own), 977,090 riding in 24 |
+| Both cities have a typical week | yes: 3,523,637 walking links in 199 classes (of 200 written: 48 from the clustering, 152 of counted sites' own), 1,533,141 riding links in 55 | yes: 2,020,874 walking links in 162 classes (48 from the clustering, 114 of counted sites' own), 977,090 riding in 24 |
 | The ten busiest walking and riding links are places a resident would name | yes (below) | yes |
-| Each council's walking trips within 20% of its survey total | the components held to the survey: 31 of 31 (×0.95 to ×1.12), an identity; with the fitted walks at their origins: none (×1.84 to ×11.8) | held: 33 of 33 (×0.94 to ×1.06); with the fitted walks: none (×1.76 to ×13.2) |
-| The Harbour Bridge within ×2 | | walkway 6,327 an average day against the State's 3,562 (×1.78; the model alone 759, ×0.21); cycleway 4,076 against 1,464 (×2.78; the model alone ×2.92) |
-| The table of the test in `movement.json` and here | `fit`, each site in the band the page looks its link up in, and below; the test apart in the report (`modes.walk.apart`) | the same |
+| Each council's walking trips within 20% of its survey total | the components laid from homes, held: 31 of 31 (×0.91 to ×1.08); with the walks from work, the visitors and the walks between shops at their origins: 26 of 31 (×0.99 to ×1.50) | from homes: 33 of 33 (×0.90 to ×1.01); with the rest: 31 of 33 (×0.98 to ×1.99) |
+| The Harbour Bridge within ×2 | | walkway 6,329 an average day against the State's 3,562 (×1.78; the model alone 779, ×0.22); cycleway 4,076 against 1,464 (×2.78; the model alone ×2.92) |
+| The table of the test in `movement.json` and here | `fit`, each site in the band the page looks its link up in, and below; the test apart in the paths' own source (`sources[].fit`) and the report (`modes.walk.apart`) | the same |
 | Where the model is worst, on a map | each run draws them (`.geo/<city>/movement/model/worst-*.svg`) | the same |
 | Only `w`, `r`, `meta.json`'s `v` and `movement` change | yes, by `write.prove` and again by the review's check | yes |
+
+## Walking's last round: the paths' source, the visitors' counts, lunch held to the survey
+
+After the second review the orchestrator asked for one more short walking round on the three matters it left open
+(decisions 5, 7 and 8 below): the paths walked for their own sake given a source of their own, the visitors a mass, lunch
+held to the survey; and two lesser ones. All are done (a5c44aa, dff08aa, 4766ff0), the third bakes are written again,
+and the tables follow as before, the streets and the paths apart. Nothing was tuned after the test.
+
+### The third bakes again (B8)
+
+The model at 4766ff0 on N's third bakes, Melbourne 9a69060edf first, then Sydney c2e598723d, each `--stage all
+--parameters` in a fresh `cp -cR` clone of the untouched `bake3-pristine` (`.geo/<city>/movement/bake8-city`).
+Melbourne's city is now `v` 7ed0e80152, Sydney's 6574f3a551.
+
+- **Proved twice.** `write.prove` passed in both cities, and the review's check (`check_write.py`, against
+  `bake3-pristine`) passes in full; `validate.ts` passes both `movement.json` files and `parameters.json`.
+- **Time and memory.** Melbourne 31 minutes, its peak 32 GB summed over the process tree, Sydney 17 minutes and 19 GB:
+  lunch, the visitors and the walks for their own sake are laid afresh in both.
+- **The classes.** Melbourne's `movement.json` holds 255 of the contract's 256 (254 last round): walking 200 (48 from the clustering, 152
+  of counted sites' own; 199 in use), riding 55. Sydney's holds 186, walking 162 and riding 24. Each has seven sources,
+  the last the paths'.
+- **The week.** Melbourne's walking: 182 links observed, 70,965 tied, 175,175,877 people a weekday summed over its links;
+  Sydney's 247, 78,766 and 249,217,364.
+
+### The paths walked for their own sake name a source of their own (decision 5)
+
+The one change to the contract (a5c44aa): a source in `movement.json` may carry a `fit` of its own, `{sites, withinTwo,
+withinThree, median, how}`, typed in `shapes.ts` (`SourceFit`) and checked in `validate.ts` (whole numbers of sites,
+within two no more than within three, within three no more than the sites, the median a ratio or null, `how` a word);
+the samples carry a good one and a bad one, and `tests/movement.test.ts` the three faults the bad one has. R reads it.
+
+The model writes it as the last of `sources` (`Sources.paths`): `model:walks-for-their-own-sake`, kind `model`, named
+"walks for their own sake", its `fit` the written form's record at the counts named for a park, a foreshore or a
+promenade, never in the fit, with the flat guess's and the line on distance's beside it in `how` and the verdict by
+the rule set before the test. Every walking link of those paths that no count ties or observes names it in its last
+byte (`link_sources`); its basis stays estimated. A tied or observed path names its count's source as before, and every
+other link the model.
+
+As written, Sydney's source records 6 sites, 1 within ×2 and 3 within ×3, the median of model over count 0.26;
+Melbourne's 16, 5, 8 and 0.34. It is named by the 64,796 links of Sydney's paths no count reaches (5,352 are tied, 8
+observed) and by Melbourne's 109,340 (3,731 tied, 41 observed). The walk for its own sake lays 798,740 trips a weekday
+in Sydney's box, 0.98 km on average, and 477,065 in Melbourne's, 1.06 km.
+
+**Why the survey spreads the walk thin.** The survey holds how many walks for recreation each council's residents make
+and how long they are, and nothing of where they go. Laid from homes to the nearest paths and on along them, the walks
+are spread over every path a city has: Sydney's 3,532 km, Melbourne's 5,029 km. That gives 29 people a weekday on a
+metre of Sydney's paths on average and 16 on Melbourne's; were every kilometre the survey's walkers walk for
+recreation laid on the paths, it would still give only 204 and 95. The counted paths carry 1,312 to 36,212 a
+weekday in Sydney and 72 to 28,566 in Melbourne, most of them thousands. So the walkers on those paths cannot be the
+survey's mean spread evenly: many walks are drawn to a few paths, the harbour's edge, the river's and the city's parks,
+by visitors, by the city's workers and by residents who travel to them. The survey measures how much
+people walk for its own sake; where they do it, which paths draw them, is later work, and it wants counts on many
+ordinary paths, parks and foreshores, which the cities do not yet have: the counts named for such places are six in
+Sydney and sixteen in Melbourne, nearly all at the busiest few in the centre.
+
+### Visitors from an open count of their visitors (decision 8)
+
+**The places and their counts** (`tools/movement/visitors.py`, `shared/movement/<city>/visitors.json`). The places are
+those the trip ends count: OpenStreetMap's attractions, museums, galleries, zoos, aquariums, theme parks and viewpoints
+(ODbL), read again from the bake's extract for the Wikidata item each names: Sydney 1,443, 90 of them naming an item;
+Melbourne 515, 62. A place's visitors a year are the first of:
+
+1. **an open government count the registry records**: the State's cultural institutions' onsite visits for 2024-25
+   (`nsw-cultural-institutions-visitation`, data.nsw.gov.au, CC BY 4.0, attribute NSW Government), at the four with one
+   site, placed by the trip ends at OpenStreetMap's place of that name (the Powerhouse and Museums of History have
+   several sites, unsplit, and are left out). The registry holds no other open count of visitors: the national parks'
+   visitation survey carries a copyright notice only and stays out;
+2. **Wikidata's visitors per year** (P1174, CC0) on the place's item: the statement of the latest date, a preferred one
+   before a normal one, a deprecated one never. Asked once for every item the places and S's grounds and venues name
+   (188 items): it gives a figure for two in each city;
+3. **its kind's default**, a guess in `parameters.json` (`model.visitorsByKind`): attraction 10,000 a year, museum 20,000,
+   gallery 5,000, viewpoint 2,000, zoo and aquarium 100,000, theme park 200,000. Most of each kind are small, a lookout
+   or a gallery that sells pictures.
+
+S's grounds and venues carry Wikidata items and capacities, not counts of visitors; Wikidata gives none of them a
+figure, so none is a place visitors go here: a ground's crowd comes on the days of its events.
+
+Each visit is two walks, to the place and away from it (`model.visitorWalks`, assumed), and a weekday takes a year's
+365th; the walks go, as before, to the other places, to food nearby and to the paths walked for their own sake, at
+VISTA's decay for visitors. walk.visitors stands at its laid level, like the walks to stops: the counts do not scale it.
+
+| Sydney | Visitors a year | From | Walks a weekday |
+|---|---|---|---|
+| Art Gallery of New South Wales | 2,369,750 (2024-25) | the State | 12,985 |
+| Sydney Opera House | 1,963,925 (2024-25) | the State: ticketed performances, tours and Badu Gili, not the forecourt (Wikidata's 10,900,000 counts the site's visitors) | 10,761 |
+| State Library of New South Wales | 1,160,000 (2024-25) | the State | 6,356 |
+| Australian Museum | 1,022,034 (2024-25) | the State | 5,600 |
+| 243 attractions, 100 museums, 127 galleries, 952 viewpoints, 8 zoos, 6 aquariums, 4 theme parks | the defaults | a guess | 50,241 |
+| all 1,444 | | | 85,944 |
+
+| Melbourne | Visitors a year | From | Walks a weekday |
+|---|---|---|---|
+| National Gallery of Victoria | 801,699 (2021, Wikidata's latest: a year of lockdowns) | Wikidata | 4,393 |
+| Heide Museum of Modern Art | 70,000 (undated) | Wikidata | 384 |
+| 103 attractions, 68 museums, 92 galleries, 239 viewpoints, 5 zoos, 4 aquariums, 2 theme parks | the defaults | a guess | 25,360 |
+| all 515 | | | 30,135 |
+
+(The whole extract. The run lays the places inside its box: Sydney's 1,229 places, 85,790 walks a weekday, 0.84 km on
+average; Melbourne's 472, 29,807 walks, 0.94 km.) Last round the walks between the places visitors go
+were one trip a place, 1,425 a weekday in Sydney and 504 in Melbourne, times the fit's scale.
+
+### Lunch held to the survey (decision 7)
+
+**The walks from work** (`endslib/survey.py`, `from_work`; `totals.json`, `fromWork`). VISTA's walks on a weekday, in
+its three latest waves, from the walker's own workplace to anywhere but home or other work (`origpurp2` Own Workplace,
+`destpurp1` neither At Home nor Work Related), and back to it from such a place (`destpurp2` Own Workplace, `origpurp1`
+neither): lunch, a coffee, an errand in the working day. A chain from work through two places and back counts its first
+and last legs.
+
+| VISTA, a weekday | Trips in the sample | A worker | Mean | Median |
+|---|---|---|---|---|
+| out from work | 343 | 0.0374 | 0.629 km | 0.374 km |
+| back to work | 303 | 0.0319 | 0.521 km | 0.355 km |
+| both | 646 | **0.0693** | **0.579 km** | 0.365 km |
+
+A worker is one VISTA weights as having any work (6.09 million weighted on a weekday), as its rates by council are ratios
+of weighted sums. 54% of the walks start between noon and two (31% at 12, 23% at 13); their hours are walk.lunch's
+rhythm. VISTA's weekends hold 14 such walks, under its thirty, so a weekend day takes walk.work's level (VISTA's walks for
+work on a weekend, or the stated tenth where they are too few: a tenth). Their purposes, as VISTA gives them: work
+(the walk back) 304, social 140, shopping 116, recreation 41, personal business 19, delivery 11, escort 8, other 6,
+education 1.
+
+Sydney's survey publishes no unit records, so Sydney takes VISTA's rate times the Household Travel Survey's walks a
+person over VISTA's (0.6914 over 0.4602, ×1.502: 0.104 a worker), as the purposes laid from homes take the HTS's rate and
+VISTA's shares, and VISTA's mean length times the HTS's mean walk over VISTA's (×0.912: 528 m).
+
+**Laid from jobs, held.** walk.lunch lays the rate times the Census's jobs in each cell (Melbourne's 2.21 million jobs give
+153,412 walks a weekday at most, Sydney's 2.23 million 232,289; the run lays those inside its box), to food and shops,
+its decay found so that its walks come to the survey's mean (`tripDecay.<city>.walk.lunch`), held: the counts do not scale
+it. Last round it was one trip a job times the fitted level (3.25 in Melbourne, 3.45 in Sydney), about fifty times the
+survey's rate.
+
+**None laid twice.** The walks from work are inside the walks VISTA gives each purpose, and the purposes laid from homes
+took them. They are now left out of those purposes' shares (`purpose_share(..., less_work=True)`), counted as the shares
+count trips: walk.errands 0.5072 → 0.4708 of a resident's walks, walk.recreation 0.2343 → 0.2291, walk.school 0.1854 →
+0.1842. Walking for work is the Census's and keeps its level. (A first bake took the walks back to work out of the
+purpose `work` as well, which took walk.work's weekend level below nought; it was stopped before writing, mended in
+4766ff0 and run again.)
+
+### The lesser two
+
+**114 Flinders Street car park crossing** (544 counted against the model's 5,348) is a doorway's count by the rule
+(`fit.DOOR`): a count named for a car park's crossing counts the people crossing a car park's entry, not the street's
+footpath, and stays out of the fit and the test like a lift's or a forecourt's. The car park's footpath count at the
+same place, 5,262, stays in: the model gives it 2,517 (5,059 last round).
+
+### The streets and the paths apart
+
+**The test**, the sites the fit was not shown, each in the band of volume the page will look its link up in, the flat
+guess beside, scored the same way; the counts named for a park, a foreshore or a promenade in their own row, never in
+the fit:
+
+| Within ×2 (×3) | Sites | Model | Flat guess | Median model/count | Rank |
+|---|---|---|---|---|---|
+| **Melbourne walking**, left out with their neighbours | 134 | 48 (70) | 52 (84) | 0.44 | 0.70 |
+| the Kings Domain and St Kilda Road block, chosen before fitting | 14 | 2 (9) | 0 (1) | 0.36 | 0.61 |
+| Casey, far from a centre | 5 | 1 (1) | 0 (1) | 0.12 | 0.20 |
+| named for a park, a foreshore or a promenade, tested apart | 16 | 5 (8) | 6 (8) | 0.34 | 0.72 |
+| every site not shown but those tested apart | 153 | 51 (80) | 52 (86) | | 0.77 |
+| **Melbourne riding**, left out with their neighbours (6 matched to no link) | 56 | 24 (31) | 33 (41) | 0.73 | 0.55 |
+| Super Tuesday 2017, a check | 46 | 34 (36) | 29 (34) | 0.69 | 0.68 |
+| the Kings Domain and St Kilda Road block (6 matched to no link) | 9 | 0 (0) | 1 (1) | 0 | 0.73 |
+| the State's counters more than 4 km out (1 matched to no link) | 28 | 10 (16) | 10 (15) | 2.17 | 0.58 |
+| every site not shown | 139 | 68 (83) | 73 (91) | | 0.56 |
+| **Sydney walking**, left out with their neighbours | 112 | 73 (92) | 44 (60) | 0.71 | 0.86 |
+| the State's old cycle counters (walkers on shared paths) | 7 | 2 (4) | 0 (0) | 2.56 | 0.50 |
+| one City of Sydney automatic counter, chosen before fitting | 1 | 0 (1) | 1 (1) | 0.39 | |
+| named for a park, a foreshore or a promenade, tested apart | 6 | 1 (3) | 3 (4) | 0.26 | 0.94 |
+| every site not shown but those tested apart | 120 | 75 (97) | 45 (61) | | 0.88 |
+| **Sydney riding**, left out with their neighbours | 110 | 69 (84) | 60 (86) | 0.95 | 0.76 |
+| the State's old cycle counters (3 matched to no link) | 35 | 5 (8) | 11 (19) | 4.63 | 0.62 |
+| every site not shown | 145 | 74 (92) | 71 (105) | | 0.60 |
+
+Riding is as last round to the site: nothing of this round touches it.
+
+**The written forms.** With lunch and the visitors held, the walks between shops are the one component the counts may
+scale, so the level form and the fit form are one, and both cities' walking is written in the level form with the walks
+between shops at four, the bound. Beside it, left out with their neighbours (within ×2 (×3); misses in logs, root mean
+square):
+
+| | Melbourne walking, 134 sites | Sydney walking, 112 sites |
+|---|---|---|
+| the model as laid | 47 (70); 1.84 | 71 (91); 1.27 |
+| the level form, written | 48 (70); 1.83 | 73 (92); 1.26 |
+| the flat guess | 52 (84); 1.16 | 44 (60); 1.34 |
+| the line on distance from the centre | 73 (99); 0.96 | 53 (71); 1.12 |
+| the line on distance from each count's source | 76 (100); 0.93 | 52 (71); 1.13 |
+| the whole model as laid times one level (never written: it moves the held components off the survey) | 72 (96); 1.63 | 75 (98); 1.24 |
+
+**The paths apart**, the written form against the yardsticks at the counts named for a park, a foreshore or a
+promenade (within ×2 (×3); median model/count; misses in logs). Not sound in either city, by the rule set before the
+test:
+
+| | Sites | Model as written | Flat guess | Line on distance |
+|---|---|---|---|---|
+| Sydney | 6 | 1 (3); 0.26; 2.97 | 3 (4); 1.81; 1.08 | 4 (4); 1.15; 0.80 |
+| Melbourne | 16 | 5 (8); 0.34; 2.52 | 6 (8); 1.19; 1.95 | 7 (7); 0.81; 1.72 |
+
+| Count, Sydney | Counted | Model | Walks for their own sake | The largest other part |
+|---|---|---|---|---|
+| Circular Quay East | 36,212 | 5,409 | 60 | walk.visitors 4,734 |
+| Prince Alfred Park, by the tennis courts | 4,608 | 4,618 | 622 | walk.rail 3,108 |
+| Hyde Park, Park and Elizabeth Streets | 3,784 | 1,590 | 98 | walk.visitors 1,404 |
+| Glebe Foreshore Walk | 3,465 | 659 | 229 | walk.work 155 |
+| Rozelle Bay, Jubilee Park | 3,354 | 3 | 3 | |
+| Sydney Park | 1,312 | 468 | 262 | walk.errands 157 |
+
+| Count, Melbourne | Counted | Model | Walks for their own sake | The largest other part |
+|---|---|---|---|---|
+| Southbank Promenade | 28,566 | 1,961 | 275 | walk.rail 976 |
+| Southbank Promenade | 24,831 | 1,885 | 277 | walk.rail 974 |
+| Yarra Promenade East | 19,350 | 1,471 | 510 | walk.visitors 443 |
+| Yarra Promenade West | 13,939 | 3,142 | 649 | walk.visitors 815 |
+| Batman Park | 7,307 | 6,154 | 274 | walk.rail 2,842 |
+| St Kilda Rd, Alexandra Gardens | 7,063 | 3,533 | 516 | walk.work 1,028 |
+| Birrarung Marr (pole 1109) | 5,026 | 1,432 | 388 | walk.rail 587 |
+| Harbour Esplanade West | 4,714 | 3,176 | 568 | walk.school 1,266 |
+| New Quay | 3,906 | 1,672 | 577 | walk.work 296 |
+| Victoria Harbour Promenade | 3,237 | 1,316 | 220 | walk.school 391 |
+| Boyd Park (pole 2837) | 2,112 | 1 | 1 | |
+| Birrarung Marr East, Batman Avenue bridge entry | 848 | 42 | 25 | walk.rail 8 |
+| Royal Park, East | 277 | 4 | 4 | |
+| Royal Park, path 3 | 211 | 89 | 53 | walk.work 24 |
+| Enterprize Park, Queens Bridge (pole 1671) | 172 | 160 | 42 | walk.rail 54 |
+| Birrarung Marr East, Batman Avenue bridge entry | 72 | 141 | 100 | walk.work 28 |
+
+Rozelle Bay, Boyd Park and Royal Park East sit on paths the extract's network barely reaches (3, 1 and 4 people), as
+last round.
+
+**By band**, left out with their neighbours (within ×2 of the sites in the band):
+
+| The page's people a day | Melbourne walking | Melbourne riding | Sydney walking | Sydney riding |
+|---|---|---|---|---|
+| under 300 | 1 of 9 | 4 of 19 | 0 of 2 | 13 of 35 |
+| 300 to 1,000 | 7 of 16 | 6 of 13 | 3 of 6 | 29 of 37 |
+| 1,000 to 3,000 | 10 of 37 | 12 of 19 | 21 of 38 | 18 of 26 |
+| 3,000 to 10,000 | 18 of 48 | 2 of 5 | 21 of 32 | 9 of 12 |
+| 10,000 to 30,000 | 11 of 22 | | 21 of 27 | |
+| over 30,000 | 1 of 2 | | 7 of 7 | |
+
+Against the literature: Sevtsuk's parameters on central Melbourne came within two at 62% of the counters. Sydney's
+walking is at 65%, Melbourne's at 36%.
+
+**What a visitor is shown at a counted site**, its own count withheld (the week corrected by every other count), by the
+distance to the nearest other count that corrects the week (sites: model alone → corrected, within ×2):
+
+| Nearest other count | Melbourne walking | Melbourne riding | Sydney walking | Sydney riding |
+|---|---|---|---|---|
+| under 100 m | 110: 40 → 60 | 29: 18 → 21 | 25: 19 → 20 | 13: 7 → 6 |
+| 100 to 250 m | 44: 14 → 25 | 21: 13 → 12 | 53: 32 → 40 | 33: 21 → 21 |
+| 250 to 500 m | 8: 2 → 3 | 32: 19 → 21 | 35: 22 → 26 | 52: 33 → 34 |
+| 500 to 1,000 m | 1: 0 → 0 | 22: 12 → 13 | 4: 1 → 1 | 11: 8 → 8 |
+| 1,000 m and over | 1: 0 → 0 | 20: 7 → 7 | | |
+| all | 164: 56 → 88 (median 0.42 → 0.65) | 124: 69 → 74 (0.95 → 0.89) | 117: 74 → 87 (0.68 → 0.88) | 109: 69 → 69 (0.96 → 0.99) |
+
+The correction does more than last round (Melbourne 81 → 100, Sydney 85 → 86): the model alone is further off, and the
+counts beside a site carry more of what the page shows.
+
+### Beside the places visitors go, apart from the rest
+
+A walking count is beside a place visitors go if it stands within 400 m of a place with a counted mass (the State's or
+Wikidata's), of the Opera House or of Federation Square, or is named for Southbank; the rule was set before this round's
+bakes were read. Within ×2, the sites left out and those tested apart, last round's bake against this one:
+
+| | Last round | This round |
+|---|---|---|
+| Sydney, beside | 9 of 12, median 1.32 | 9 of 12, median 1.13 |
+| Sydney, the rest | 76 of 104, median 1.05 | 66 of 104, median 0.68 |
+| Melbourne, beside | 16 of 32, median 0.65 | 13 of 32, median 0.46 |
+| Melbourne, the rest | 59 of 115, median 0.76 | 40 of 115, median 0.43 |
+
+The visitors' walks hold Sydney's sites beside them where they stood while the rest fall; Melbourne's, with two counted
+places, fall less than the rest. The sites the orchestrator named (people a weekday; the model last round → this one;
+its parts):
+
+| Count | Counted | Model | walk.visitors | walk.lunch |
+|---|---|---|---|---|
+| Circular Quay East (330 m from the Opera House) | 36,212 | 2,789 → 5,409 | 7 → 4,734 | 2,175 → 69 |
+| Martin Place, Castlereagh to Pitt Street (350 m from the State Library) | 62,960 | 44,423 → 19,542 | 3 → 1,604 | 23,839 → 672 |
+| Hyde Park, Park and Elizabeth Streets (310 m from the Australian Museum) | 3,784 | 337 → 1,590 | 0 → 1,404 | 155 → 8 |
+| Bent Street, south side (180 m from the State Library) | 6,070 | 9,131 → 8,028 | 3 → 2,843 | 3,971 → 115 |
+| Southbank Promenade | 28,566 | 4,687 → 1,961 | 8 → 157 | 3,207 → 107 |
+| Princes Bridge (160 m from Federation Square) | 23,825 | 22,128 → 17,478 | 24 → 1,000 | 6,352 → 256 |
+| St Kilda Road's path (130 m from the National Gallery) | 9,976 | 7,883 → 6,475 | 12 → 1,546 | 3,032 → 110 |
+| the counter towards the city near Federation Square (pole 1120) | 2,459 | 558 → 650 | 8 → 83 | 0 → 19 |
+| Flinders Lane (320 m from Federation Square) | 20,256 | 17,609 → 5,334 | 4 → 141 | 13,376 → 360 |
+
+No count stands on the Opera House's approach itself: the nearest are Circular Quay East and the Harbour Bridge's
+southern path, 600 m off. Circular Quay East now carries 4,734 of the Opera House's walkers, and the count is still
+seven times the model: the State's figure is the Opera House's ticketed visits, not the people who walk to its steps,
+its bars and the Botanic Garden beyond. Federation Square has no open count and takes an attraction's default, 10,000 a
+year; the promenade at Southbank has only lookouts and the Skydeck near it, all at their defaults.
+
+### The two mends' sites
+
+**The Austin Hospital's footpath** carried 19,007 a weekday last round, walk.lunch 16,100 of it. Held to the survey, the
+hospital's 5,216 jobs make 361 walks from work a weekday (0.0693 a worker), and lunch carries at most 326 on any link
+near it; the busiest link within 600 m is now 4,521, walk.rail 4,146 of it, Heidelberg station's walkers.
+
+**Aird Street at Parramatta station** carried 51,164, lunch 23,949 of it. It now carries 26,880: walk.rail 14,435,
+walk.bus 9,991, walk.tram 1,171, walk.lunch 589.
+
+### The busiest links
+
+People on an average weekday, both ways, as the page shows them; the place is the nearest count site or stop the report
+knows, and the ten are at least 150 m apart:
+
+| | Melbourne, walking | Sydney, walking |
+|---|---|---|
+| 1 | Swanston St's path at its two count lines, 46,340 | a path at Central, Eddy Avenue's stands, 76,029 |
+| 2 | Flinders Lane at Degraves Street, 38,014 | Park Street, George to Pitt Street, 56,489 |
+| 3 | Swanston Street at QV, 300 Swanston Street, 29,678 | Pitt Street Mall, 53,760 |
+| 4 | the Southbank Promenade, 28,244 | Pitt Street Mall, its other end, 53,760 |
+| 5 | Spencer Street at Collins Street, 26,880 | George Street, Martin Place to Hunter Street, 51,164 |
+| 6 | Princes Bridge, 24,346 | Railway Square, Quay to Harris Street, 48,692 |
+| 7 | Swanston Street at RMIT's Building 80, 24,346 | George Street, Park to Bathurst Street, 46,340 |
+| 8 | Elizabeth Street at 368, 24,346 | George Street, Market to Park Street, 41,971 |
+| 9 | the crossing at 368 Elizabeth Street, 23,169 | Martin Place, Castlereagh to Pitt Street, 41,971 |
+| 10 | Bourke Street Mall, north side, 22,050 | George Street, Martin Place to King Street, 41,971 |
+
+Riding's ten are much as before: St Georges Road's path and St Kilda Road's cycleway in Melbourne (6,086 to 6,719),
+Pyrmont Bridge and Oxford Street in Sydney (4,521 to 7,060).
+
+### The councils, the kilometres and the Harbour Bridge
+
+**Walking trips by residents.** The components laid from homes, held to the survey: Melbourne 31 of 31 within 20% (×0.91
+to ×1.08), Sydney 33 of 33 (×0.90 to ×1.01); they sit a little under one because the walks from work are no longer laid
+from homes. With the walks from work, the visitors and the walks between shops at their origins: Melbourne 26 of 31
+(×0.99 to ×1.50), Sydney 31 of 33 (×0.98 to ×1.99); last round none (×1.84 to ×11.8, ×1.76 to ×13.2).
+
+**The kilometres a weekday.** Walking, after the correction toward the counts, ×1.36 the survey's in Melbourne and ×1.22
+in Sydney (before it ×1.24 and ×1.14; last round ×2.18 and ×1.72 after it). By council, within 20% in 24 of Melbourne's
+31 (×0.79 to ×3.84) and 17 of Sydney's 33 (×0.60 to ×2.59), last round 4 and 11. Riding as before: ×2.40 and ×1.89.
+
+**The Harbour Bridge.** The walkway 6,329 an average day against the State's 3,562 (×1.78), the model alone 779 (×0.22);
+the cycleway 4,076 against 1,464 (×2.78), the model alone ×2.92.
+
+**Melbourne's fit carried to Sydney** puts Sydney's walking within ×2 at 81 of 133 (median 0.72), its riding at 68 of
+180.
+
+### The finding
+
+Held to the survey, lunch is a fiftieth of what the fit made it (0.07 walks a worker a weekday in Melbourne, 0.10 in
+Sydney, against one trip a job at 3.25 and 3.45), and the visitors' walks, now with a mass, are far too few to stand in
+for it. The fitted lunch stood for walkers the components do not lay: in the centres, with the walk to the stops at its
+survey's level, the counts want more people than residents, workers at lunch and visitors make. The streets' record
+shows it: the model's median over the count falls to 0.44 in Melbourne and 0.71 in Sydney, the walks between shops stop
+at the bound in both, and Melbourne's walking now loses within ×2 to the flat guess. The pattern the components lay still
+holds: the whole model as laid times one level comes within ×2 at 72 of Melbourne's 134 sites and 75 of Sydney's 112,
+one site short of the line on distance in Melbourne and past every yardstick in Sydney (in logs the line on distance
+still misses by less in both). What the centres lack is a level, not a
+shape. The two mends' sites show the other side: where one cell of jobs met one destination, the fitted lunch multiplied
+the walkers along one footway, and the survey's lunch does not.
+
+In exchange the model's walking comes near the survey's everywhere the surveys can speak: its trips by council within 20%
+in 26 of Melbourne's 31 and 31 of Sydney's 33, its kilometres ×1.36 and ×1.22.
+
+What lays the centres' walkers is open (decision 9 below). It is not tuned here.
 
 ## The second review: walking
 
@@ -2163,7 +2524,7 @@ below are Melbourne's walking record; the page reads them from `movement.json`'s
 - Riding's part of the second review (the fit going, the route weights and the ends, the weekend's shape by kind of
   route, the riders counted on crossings set against the riding link beside each, Pyrmont Bridge's steps) is the next
   round; the riders counted on Melbourne's crossings stay out until then.
-- Sydney ran first this round, so its `carried` score reads Melbourne's fit of the fifth clones.
+- Melbourne ran first in walking's last round, so Sydney's `carried` score reads Melbourne's fit of the same round.
 - Each network cache (`.geo/<city>/movement/model/net-<v>.npz`, 230 MB for Sydney, 370 MB for Melbourne) is named by the
   city's version, and writing the weeks makes a new one, so a rerun on a written city caches the network again. Old ones
   are safe to delete by hand.
@@ -2177,31 +2538,38 @@ stations' entrances are weighted by what OpenStreetMap maps (decision 1 of the f
 set against one piece of each line, along the street its source names, and corrects the days it counted (done); how
 the fit weighs its misses, the riders counted on crossings and walking for its own sake (the review of c82caf4, done as
 decided, above); the walk for its own sake built for its own sake, chosen by the path and tested apart (the second
-review, done, not sound: above). What is left open:
+review, done, not sound: above); the paths' own source with its record, the visitors' mass and lunch held to the survey
+(walking's last round, done: above). What is left open:
 
 1. **The kind of each entrance, and the Metro Tunnel's stations.** Where OpenStreetMap maps a lift and escalators at one
    entrance it does not say which entrance node is which. The kind would come from S (a table of each station's ways in)
    or N (an entrance per lift, stair and escalator, from the PBF's lifts, steps and `conveying` ways). S's table has none
    of the Metro Tunnel's five stations; their figures would come with the next train counts.
-2. **The bound of four binds.** Melbourne's walking is written at four times its laid level, the bound; riding for
-   recreation stands at four in both cities, and Melbourne's riding to work at a quarter. Whether a bound moves, or a
-   component's laid level (the earlier fit took the walks between the places visitors go to a thousand times theirs),
-   is the orchestrator's.
-3. **Where the model loses to a yardstick.** Melbourne's walking loses within ×2 to a line on distance from the
-   centre, and its riding to the flat guess; in all four the yardsticks miss by less in logs. Nothing was tuned
-   toward them.
+2. **The bound of four binds.** Both cities' walking is written with the walks between shops at four times their laid
+   level, the bound, now that lunch and the visitors are held; riding for recreation stands at four in both cities, and
+   Melbourne's riding to work at a quarter. Whether a bound moves is the orchestrator's (and see 9).
+3. **Where the model loses to a yardstick.** Melbourne's walking now loses within ×2 to the flat guess (52 of 134
+   against 48) and to the line on distance (73); Sydney's beats both within ×2. Melbourne's riding loses to the flat
+   guess. In all four the line on distance misses by less in logs. Nothing was tuned toward them.
 4. **Riders counted on crossings, set against the riding link beside each.** Decision 5 keeps them out until each is set
    where the geometry is plain; no rule for that is written yet.
 5. **The words on the paths walked for their own sake.** The walk is not sound at the counts named for a park, a
-   foreshore or a promenade (the second review, above); the model's own figure is written on those paths, estimated
-   where no count reaches. The words a visitor reads there are the orchestrator's, with R.
+   foreshore or a promenade; its paths now name a source of their own, which carries that record (walking's last
+   round, above), and their figure stays estimated where no count reaches. The words a visitor reads there are the
+   orchestrator's, with R. Where people walk for its own sake is later work, wanting counts on ordinary paths, parks and
+   foreshores.
 6. **The Harbour Bridge's cycleway** stands at ×2.78 the State's figure, with riding for recreation at the bound; at
    c82caf4 it was ×1.41. The plan's test asks ×2.
-7. **The lunch walk at one cell of jobs.** The level form's one scale multiplies walk.lunch, laid as one trip a job:
-   where one cell of jobs meets one destination it is multiplied along one footway (the Austin Hospital's footpath,
-   19,007 a weekday; Aird Street at Parramatta, 51,164; the second review, above). A bound on lunch from what a survey
-   says a worker walks at midday would mend it; that is a change to the fit after the test.
-8. **The visitors' mass.** walk.visitors lays one trip a place: Sydney's 1,224 places 1,425 trips a weekday in all,
-   Melbourne's 464 places 504, so it carries almost nothing at any scale the fit allows, at Circular Quay East and on
-   the paths walked for their own sake alike. A mass for each place from an open count of its visitors would change a
-   component after the test.
+7. **Lunch**, done as decided: held to VISTA's walks from work, laid from jobs (walking's last round, above). The
+   Austin Hospital's footpath and Aird Street come down with it.
+8. **The visitors' mass**, done as decided: the State's counts and Wikidata's where one exists, a default by kind of
+   place where none does (`model.visitorsByKind`, a guess), at the laid level. Federation Square, the Arts Centre and
+   most of what the visitors go to take the default; an open count for any of them would replace it.
+9. **What lays the centres' walkers.** Held to the surveys, the components leave the centres short: the model's median
+   over the count is 0.44 in Melbourne and 0.71 in Sydney, and the walks between shops stop at the bound. The whole
+   model as laid at one level (a yardstick, never written, since it moves the held components off the survey) comes
+   within ×2 at 72 of Melbourne's 134 and 75 of Sydney's 112, so the pattern holds and the level is short. The fitted
+   lunch stood for these walkers until this round. A component of its own for the walking a centre holds beyond its
+   residents', its workers' lunch, its stops and its visitors (walking through, between offices, from elsewhere), laid
+   by the density of jobs and shops and fitted by the same rule as the walks between shops, is where I would put that
+   level, tested at the sites left out like any form. It is a change after the test, so it waits for a decision.
