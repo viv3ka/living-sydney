@@ -2205,3 +2205,76 @@ in the date.
     the first take clears it.
   - **A second take keeping `fellPassed`**: equivalent. Each adapter calls `fell` on the same hour straight after
     `lesser`, and `fell` sets or clears `fellPassed` at every look at the fallen hour.
+
+## E: the day's log
+
+The log ran undisturbed from 9:14 am on 8 December to 9:14 am on 9 December (`.geo/quality-log/log.jsonl`, 483 records:
+289 polls of the pedestrian table, 97 of the count lines, 97 of Casey's counters). Read with
+`tools/movement/quality_log_summary.ts` and round seven's reader (`log-against.mts`), and replayed through the adapters
+at `6392487` and at the live `d405cc4`.
+
+### The night's emptying
+
+At 2:04 am the pedestrian table's request failed, 404, "The requested dataset
+pedestrian-counting-system-past-hour-counts-per-minute does not exist."; from 2:09 to 2:29 it answered with no counter
+(five answers). At 2:34 it was back with 81 counters (98 before), 583 rows from 1:10 am, its newest minute 2:03. The
+newest minute seen before it emptied was 1:25, so the server followed it without a gap. From 2:34 to 3:29 the hour from
+midnight answered with no counter at every poll (twelve): the table holds nothing before 1:10. The table held 12.4 hours
+at the median (0.9 to 24.3); its oldest minute was 1:10 am on 8 December until it emptied, then 1:10 am on 9 December.
+
+### What E asked
+
+- **Every answer carried `first`**: 27,181 rows of counters alive, none without an oldest minute.
+- **The third oldest equals the oldest** at every poll with counters in it (283).
+- **The second looks**: of 25 hours first shown and looked at again, one was short when first shown, the hour from 11 am
+  (49,787 of 49,794 people at 12:34 pm, one counter short; whole at 12:49). The only hour shown that fell is the hour from
+  midnight: 4,087 people at 1:59 am, none from 2:34. Hours shown held 55.9% to 121.0% of the usual; none in the band.
+- **The count lines**: 200 lines alive at every poll but one; no poll left out a line an earlier poll's rows held. At
+  3:14 am the API named the hour from 6 pm on 21 July its newest (one poll, 187 lines alive over the week before it); at
+  3:29 the hour from 1 am answered with rows from no line where it had held 101; at 3:44, 101 again. All day the lines
+  held 5% to 13% of their usual, impaired as since their fall.
+- **Casey**: nothing.
+- **For the rule left with you** (HA, an hour's share against the hour before): sound hours' shares fell below two thirds
+  of the hour before's once (the hour from midnight at 87.7%, the hour from 1 am at 55.9%, the first after the emptying)
+  and of the hour two before's once (9 pm at 102.9%, 11 pm at 64.4%).
+
+### What the reader prints
+
+Thirteen things: twelve are the hour from midnight, looked at again from 2:34 to 3:29, holding no one where it held 4,087;
+the thirteenth is the count lines' hour from 1 am at 3:29, holding rows from no line where it held 101. The reader says
+each would be taken as a fall. On the log as it ran, none is:
+
+- **Pedestrians** (the reviewer's `log-timeline.mts`, which answers the 404 as an empty table): the poll fails at 2:04,
+  2:06 and 2:10; from 2:18 every counter shows its usual, "Missing since 1:25 am", for 35 minutes; counts again at 2:53.
+  The feed gone missing has forgotten its last look, so the hour from midnight is never looked at again. The same, minute
+  for minute, at `d405cc4`.
+- **Count lines** (`lines-night.mts`: the log's answers poll by poll, the simulated archive for the lines' places): the
+  July answer takes the feed as silent and forgets its last look, so at 3:29 the hour from 1 am is not looked at again.
+  The same at `d405cc4`. For those 15 minutes every line and the Sources panel said "Impaired since 7 am on 8 December, and
+  silent since 6 pm on 21 July." That is live already; it is not of rounds six to ten.
+
+A shorter emptying would be taken, by rounds six to ten and not by the live code:
+
+- **Pedestrians**, the table back after one empty answer (the records from 2:09 to 2:29 replaced by the one of 2:34): the
+  look again at the hour from midnight is asked at 2:10, holds no one, and is taken. With the hour from 1 am as the log has
+  it (55.9%), it qualifies and ends the hold in the same poll, and nothing shows. With the hour from 1 am at 30%, it is
+  held, and every counter says "The counts for this hour are too few to show, after an hour whose counts fell." from 2:10
+  to 3:34; the hour from midnight did not fall, it left the table. `d405cc4` shows the hour from 1 am as counts from 2:10.
+- **Count lines**, the July answer left out (the 3:14 poll answered as at 2:59): the look again at 3:29 is taken, and the
+  feed's hour stays the hour from 1 am, held 9%, for the next two hours. What a visitor would see after 3:29 the log cannot
+  say: the adapter then asks for the hour from 1 am again, which the log holds only as of 3:29. `d405cc4` moves to the hour
+  from 2 am at 3:29.
+
+**A mend for the pedestrians, not made**: look again only at an hour the table still holds whole, `k.feed.at >= holds`
+(the table's oldest minute) in `again` in `melbourne-sensors.ts`. In a copy of `6392487`, the construct at 30% then shows
+counts from 2:10, as `d405cc4` does, and the whole log replays the same, minute for minute. The count lines have no
+oldest minute; for them a look again answered with no rows at all could be the API answering empty, as the newest hour's is.
+
+### Run here
+
+- `npx tsx tools/movement/quality_log_summary.ts` and `QW=$PWD CITY=melbourne npx tsx …/rq/r8/log-against.mts
+  .geo/quality-log/log.jsonl`, at `6392487`.
+- The replays, with their outputs beside them, under `/private/tmp/claude-501/s/439898888363/scratchpad/r7/`:
+  `rq/r10/log-timeline.mts` (the reviewer's, its `r6/log-replay.mts` as the reviewer has it now), `rq/e/night.mts` (the
+  feed as kept, poll by poll), `rq/e/lines-night.mts`; the constructs `rq/r6/log-short.jsonl`, `log-short-low.jsonl`
+  and `log-nojuly.jsonl`; `e-*.txt`.
