@@ -135,7 +135,7 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
                               'sites': {'matched': len(T.sites), 'fit': int(fitset.sum()), 'apart': int(T.apart.sum()), 'heldOut': int(sum(w is not None for w in why)), 'thin': int(thin.sum()),
                                         'keptOut': kept_out_list(T.sites)}, 'bandsBy': 'model',
                               'unmatched': Cn.unmatched([s for s in sites if s.mode == mode])}
-        rate = centre_rate(forms.get(chosen) or {}, infos.get('walk.centre') or {})
+        rate = centre_rate(forms, infos.get('walk.centre') or {})
         if mode == 'walk' and rate: rep['modes'][mode]['centreRate'] = rate
         for u in rep['modes'][mode]['unmatched']: print(f"{mode}: matched to no link: {u['name'][:60]} ({u['src']}; nearest {u['metres']} m)")
         print(f'{mode}: wrote {F.form_words(T, chosen)}; test:')
@@ -218,10 +218,7 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
     movement = {'asof': inputs_asof(city), 'volume': {'per': 14}, 'sources': sources.list, 'classes': classes,
                 'fit': {m: fit_json(rep['modes'][m], city) if m in rep['modes'] else {} for m in ('walk', 'ride')}}
     # every figure a visitor reads is one the report bears, as the thing the words name (the review of e749ea1)
-    hows = [(m, movement['fit'][m].get('how')) for m in ('walk', 'ride') if m in rep['modes']] + \
-           [(s['id'], s['fit'].get('how')) for s in movement['sources'] if s and s.get('fit') and s['fit'].get('how')]
-    rep['howFigures'] = {k: read_figures(h) for k, h in hows if h}
-    bad = [f'{k}: {e}' for k, h in hows if h for e in check_how(rep['modes'].get(k) or rep['modes'].get('walk') or {}, h)]
+    rep['howFigures'], bad = how_faults(rep['modes'], movement)
     N.log(f"{city}: the figures in each how, read back from the report: {rep['howFigures']}" + (f'; faults {bad}' if bad else ''))
     if bad: _save(wd, tag, rep); raise SystemExit(f'{city}: a figure in a sentence the report does not bear: {bad}')
     with open(os.path.join(wd, f'movement-{tag}.json'), 'w') as f: json.dump(movement, f, separators=(',', ':'))
@@ -313,17 +310,32 @@ def council_words(fc, city):
     return first if k == 0 else f"{first} and {number_words(k, 0)} other council{'s' if k > 1 else ''}"
 
 
-def centre_rate(form, info):
+def centre_rate(forms, info):
     """The walks about a centre laid a person present where the counts' scale holds in full (the cells whose people present
     within 800 m are at or above the knots' lower quartile), as the written form lays them: the scale times the walks laid
     there on the network at scale one, over the people present there (loads.load's `rate`); and the walks the balance sends
-    a person there, beside it. None where the form leaves the centre out."""
+    a person there, beside it. `forms` as fit_mode returns them ({chosen, forms: {name: {scales}}}). None where the
+    written form leaves the centre out."""
+    form = (forms.get('forms') or {}).get(forms.get('chosen')) or {}
     s = (form.get('scales') or {}).get('walk.centre'); r = info.get('rate')
     if not s or not r or not r.get('present'): return None
     return {'walksAPerson': round(s * r['laid'] / r['present'], 3), 'sentAPerson': round(r['sent'] / r['present'], 3), 'scale': s,
             'cells': r['cells'], 'present': r['present'], 'laidAtOne': r['laid'], 'sentAtOne': r['sent'],
             'what': 'the walks about a centre laid a person present a weekday where the counts\' scale holds in full: the scale times the walks laid '
                     'there on the network (not those made inside a shopping centre), over the people present there; sentAPerson, the walks the balance sends a person there'}
+
+
+def how_faults(modes, movement):
+    """Each `how` in movement.json read back from the report (check_how), and walking's sentence present wherever the walks
+    about a centre are written: ({where: figures}, [faults])."""
+    hows = [(m, movement['fit'][m].get('how')) for m in ('walk', 'ride') if m in modes and m in movement['fit']] + \
+           [(s['id'], s['fit'].get('how')) for s in movement['sources'] if s and s.get('fit') and s['fit'].get('how')]
+    figs = {k: read_figures(h) for k, h in hows if h}
+    bad = [f'{k}: {e}' for k, h in hows if h for e in check_how(modes.get(k) or modes.get('walk') or {}, h)]
+    w = modes.get('walk') or {}; t = w.get('forms') or {}
+    if (((t.get('forms') or {}).get(t.get('chosen')) or {}).get('scales') or {}).get('walk.centre') and not movement['fit'].get('walk', {}).get('how'):
+        bad.append('walk: the walks about a centre are written and their sentence is missing')
+    return figs, bad
 
 
 def rate_words(x):

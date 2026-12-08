@@ -1408,6 +1408,33 @@ class WalksAboutACentre(unittest.TestCase):
         self.assertIsNone(model.centre_words({'forms': {'chosen': 'laid', 'forms': {}}, 'fitCouncils': fc}, 'sydney'))
         self.assertIsNone(model.centre_words({k: v for k, v in form(2.6, 2.0, 1.7).items() if k != 'centreRate'}, 'sydney'))   # nothing it cannot bear
 
+    def test_the_rate_is_read_from_the_forms_as_the_fit_returns_them(self):
+        """The walks laid a person where the scale holds in full, from the forms as fit_mode returns them ({chosen, forms:
+        {name: {scales}}}) and the load's rate; none where the written form leaves the centre out. B12's first run read the
+        form from the wrong level and wrote walking without its sentence."""
+        import importlib
+        model = importlib.import_module('model')
+        forms = {'chosen': 'centre', 'forms': {'laid': {'scales': {'walk.centre': 0.0}}, 'centre': {'scales': {'walk.centre': 2.0}}}}
+        info = {'rate': {'cells': 3, 'present': 100.0, 'sent': 80.0, 'laid': 70.0}}
+        r = model.centre_rate(forms, info)
+        self.assertAlmostEqual(r['walksAPerson'], 1.4); self.assertAlmostEqual(r['sentAPerson'], 0.8)
+        self.assertIsNone(model.centre_rate(dict(forms, chosen='laid'), info))
+
+    def test_a_written_centre_without_its_sentence_is_a_fault(self):
+        """The bake stops where the walks about a centre are written and walking's sentence is missing, as well as on a figure
+        the report does not bear."""
+        import importlib
+        model = importlib.import_module('model')
+        fc = [{'name': 'Melbourne', 'sites': 90}]
+        m = {'forms': {'chosen': 'centre', 'forms': {'laid': {'leftOut': {'medianRatio': 0.4}}, 'centre': {'scales': {'walk.centre': 2.6}}}},
+             'fitCouncils': fc, 'km': {'ratio': 2.0}, 'centreRate': {'walksAPerson': 1.7}}
+        mv = {'fit': {'walk': {'terms': 't'}, 'ride': {}}, 'sources': []}
+        figs, bad = model.how_faults({'walk': m, 'ride': {}}, mv)
+        self.assertTrue(any('sentence' in b for b in bad))
+        mv['fit']['walk']['how'] = model.centre_words(m, 'melbourne')
+        figs, bad = model.how_faults({'walk': m, 'ride': {}}, mv)
+        self.assertEqual(bad, []); self.assertEqual(figs['walk'], {'walksAPerson': 1.7, 'kmRatio': 2.0})
+
     def test_each_figure_in_how_is_read_back_from_the_report(self):
         """The review of e749ea1 (4): a check reads every figure out of `how` and finds it, rounded as the words round it, in
         what the bake reports; a figure the report does not bear, or one the check cannot name, is a fault (the run stops)."""
