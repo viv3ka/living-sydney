@@ -1058,3 +1058,112 @@ Who may ride a motorway's tunnel is a separate matter, settled by its own tags a
   prison, a banknote printer, a depot yard, the airport's forecourt footpaths) receive no walkers.
 - **R.** A riding link in a car park tunnel no longer carries the walking bit. Draw no walkers there.
 - **L.** Nothing new.
+
+### The reviewer's tunnel links, one by one
+
+The model's reviewer listed the estimated carriageway links in tunnels carrying 300 or more a weekday: 45 in Melbourne
+(1.65 km) and 28 in Sydney (0.70 km), shown 100 m apart as 20 and 12 places. Each place was looked up in the tiles of the
+network step without the rule and with it, and in the OpenStreetMap way under it. The rule closes 16 of Melbourne's 20 and
+6 of Sydney's 12. Of the places carrying 3,000 or more, it closes Eastland's ramp and Watergardens and leaves the walkway
+by Tanner Street; it leaves both of Sydney's open. The ten places it leaves open are all tagged `tunnel=building_passage`.
+
+**Melbourne**
+
+| a weekday | where | way | closed? |
+|---|---|---|---|
+| 7,795 | Eastland's ramp, Ringwood | 46634104, `tunnel=yes`, `layer=-1` | closed |
+| 4,521 | Watergardens Town Centre | 47532038, `tunnel=yes`, `layer=-1` | closed |
+| 3,897 | by Tanner Street, Richmond | 1362381022, `building_passage`, `foot=yes` | open: a walkway |
+| 2,895 | Westfield Doncaster, two links | 1338164936 `tunnel=yes`; 1338145996 `tunnel=covered` | closed, both |
+| 1,247 | Melbourne Airport, by the Terminal 1, 2, 3 drop-off | 1070942185, `tunnel=yes`, `layer=-1` | closed |
+| 1,075 | an alley by Johnston Street | 241204141, `tunnel=yes`, `service=alley` | closed |
+| 926 | Stiebel Place, Frankston | 689027346, `building_passage` | open: an arcade's lane |
+| 839 | Melbourne Airport, the long-term car park | 712286714, `tunnel=yes`, `covered=yes` | closed |
+| 723 | the Nepean Highway's frontage road under Westfield Southland | 405464227, `building_passage`, `sidewalk=no` | open: see below |
+| 593 | an alley by Saxon Street | 27617299, `tunnel=yes`, `service=alley` | closed |
+| 537, 511 | Eastland, by Ringwood Street | 387045940, 973001985, `tunnel=yes` | closed |
+| 463 | Springvale Homemaker Centre's loading dock entry | 134544251, `tunnel=yes` | closed |
+| 440 | a ramp at −37.82309, 144.98289 | 320312268, `tunnel=yes`, `layer=-1` | closed |
+| 440, 344 | Pacific Werribee | 967464261, 200505956, `tunnel=yes` | closed |
+| 344 | by Cecil Street | 1282803470, `building_passage` | open: see below |
+| 327 | a petrol station by the Stud Road Trail | 1166017426, `tunnel=yes` | closed |
+| 327 | Westfield Doncaster | 39017292, `tunnel=yes` | closed |
+
+**Sydney**
+
+| a weekday | where | way | closed? |
+|---|---|---|---|
+| 5,792 | Harkeith Street, Mona Vale | 674387756, `building_passage` | open: a footway beside it |
+| 5,792 | by Churchill Avenue, Strathfield | 1100968098, `building_passage` | open: a sidewalk beside it |
+| 1,598 | Terminus Road, Seven Hills' Park&Ride | 246336198, `building_passage` | open: a footway beside it |
+| 1,187 | Westfield Bondi Junction | 1531161054, `building_passage` | open: see below |
+| 1,187 | Westmead Hospital | 1029949844, `tunnel=yes`, `layer=-1` | closed |
+| 974 | Wanderers Way, Hornsby | 444750674, `tunnel=yes` | closed |
+| 839 | Macarthur Square | 56413212, `tunnel=yes`, `layer=-1` | closed |
+| 593 | Flemington Markets | 1308759364, `building_passage`, `layer=-1` | open: a market |
+| 537 | St Patrick's Seminary, Manly | 44074806, `tunnel=yes`, `layer=-1` | closed |
+| 379 | South Village | 1084032891, `tunnel=yes`, `indoor=yes` | closed |
+| 361 | Nepean Hospital | 240351486, `tunnel=yes`, `covered=yes` | closed |
+| 311 | by the Pacific Highway, Ku-ring-gai | 559755124, `building_passage` | open: a sidewalk beside it |
+
+**Why people walk where the rule leaves them**, from what the map has there:
+- *A walkway.* By Tanner Street, Richmond (8 m), the way passes through the AKM Building tagged `foot=yes`, `bicycle=yes`,
+  `motor_vehicle=private`, 10 km/h. The ways at both ends are `foot=yes` too. It is open to walkers by its tags, and 3,842
+  of its 3,897 are on their way to or from a train.
+- *A footpath beside the passage.* Harkeith Street runs 47 m through Pittwater Place, with a mapped footway (674387753)
+  beside 81% of it. The way by Churchill Avenue runs 21 m under Plaza Tower with a sidewalk (1281876854) beside all of it.
+  Terminus Road runs 82 m through Seven Hills' Park&Ride, with a footway (997068150) beside it. The Ku-ring-gai way runs
+  10 m under an apartment block with a sidewalk beside it. People walk through these passages on the footways. The
+  network walks both the footway and the carriageway's edge: the bake drops a footpath it infers along a street where a
+  mapped one runs beside it, but never drops walking on a service way's edge for that reason. So the model's walkers may
+  take the edge instead of the footway, and these four links carry them. A rule to drop the edge there is possible; it is
+  not built.
+- *An arcade's lane and a market.* Stiebel Place runs 20 m through a shop building, and The Heart Arcade (a corridor)
+  opens onto it. The way at Flemington runs 77 m through the Sydney Growers Market's building. The map does not say who
+  walks it; in a wholesale market the buyers walk among the stands, so it is likely walked.
+- *Doubtful.* Nothing on the map says people walk the other three:
+  - Westfield Bondi Junction's way runs 68 m through the centre's building with no footway beside it.
+  - The way by Cecil Street is a 7 m drive through Fry's Storage.
+  - The Nepean Highway's frontage road runs 64 m under Westfield Southland. Its edge is walked because it is tagged
+    `sidewalk=no`, which the bake reads as walking on the edge, and any `sidewalk` tag keeps a tunnel walked.
+
+  They carry 1,187, 344 and 723. Only their tags keep them open, as the rule was asked to do.
+
+### Aird Street, Parramatta (−33.81802, 151.00354, 36,178 a weekday)
+
+**What OpenStreetMap has.**
+- *Aird Street* (562378584) is `highway=service`, `surface=asphalt`, 42 m long. It has no `sidewalk` tag, no `foot` tag
+  and nothing that makes it a shared zone (it is not `living_street` and has no speed limit).
+- It leaves Church Street westward and ends on the outline of Westfield Parramatta's building. No entrance is mapped
+  there. The centre's nearest mapped entrances are 73 to 90 m to the north, and the station's exits (Argyle Street, Darcy
+  Street) are 140 to 190 m north-east.
+- An alley (562378585, `service=alley`, 54 m) leaves it 16 m short of its end and runs south beside Westfield's wall,
+  ending at nothing.
+- No footpath is mapped along Aird Street. Church Street's western sidewalk (914294138, `footway=sidewalk`) crosses its
+  mouth at the kerb.
+
+**What the network makes of it.** Service ways with no tags saying otherwise, Aird Street and the alley are walked on both
+edges. They make a dead-end spur off Church Street's sidewalk: 18 m to the alley, then 16 m west to the wall or 54 m south
+down the alley. Nothing goes through it. Church Street's carriageway is not walked; its footpaths are.
+
+**Why 36,178 walk there.** The spur leads nowhere, so every one of them starts or ends on it. The model joins each 100 m
+cell's trip ends to its six nearest walking nodes within 150 m (`assign.attach`):
+- The cell that holds Aird Street has its middle just north of the street (−33.81786, 151.00341), and three of its six
+  nodes are on the spur. It holds 57 shops, 73 jobs and 98 residents.
+- The cell to its west, inside Westfield's outline (10,106 jobs, 57 shops), has one of its six there, the spur's western
+  end.
+
+Indoor corridors are not in the network, and walks between a centre's own shops stay indoors (`malls`). So people walking
+from the station and the buses to these cells are walked down Aird Street to the nodes their ends are joined at.
+
+**Does the network put walkers where they walk? No.** People going to Westfield and the shops on Church Street walk
+Church Street's footpaths to the centre's doors. Aird Street is a lane ending at a wall. The walking edges there are right
+for a lane with no footpath, but the network joins no door to any walking line, so the model's nearest nodes to a cell's
+middle can fall on a lane behind the shops. Two remedies, not built, for the orchestrating session to choose between:
+- *in the model*: join a cell's ends at the doors mapped on the buildings it holds (Westfield Parramatta's outlines carry
+  six entrance nodes), not at the nodes nearest the cell's middle;
+- *in the network*: join each mapped entrance (`entrance=*` on a building's outline) to the nearest walking line by a
+  short link, so that doors are nodes the model can find.
+
+Either changes where many ends attach beyond Aird Street, so it wants its own round and review.
+
