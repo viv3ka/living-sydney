@@ -1487,6 +1487,16 @@ riding only where a junction count ties it; Melbourne's riding not. Safe to merg
   the survey's in Greater Dandenong and 3.48 in Hume, while Casey's five counts, never shown to the fit, went
   from 0.12 of the count to 1.56. The reviewer is asked to weigh it on every count outside the central cities
   before anything is built.
+- **Q's round seven (95e3af1), about 5:45 pm; with the reviewer.** The marks kept in the store (a restart
+  inside the ten minutes costs 11 or 13 stale minutes where 27); the fallen hour's whole look tested; a
+  counter standing as missing keeps its standing when re-dated; the hours after a fallen hour held to its
+  test for at most two hours (Q's bound); a look taken after ten minutes shown as counts only if it holds
+  nine tenths of what the hour last held, for the pedestrian counters; a fallen hour says "The counts for
+  this hour fell after they were first shown." Its costs by Q's account: a doubled answer later corrected
+  puts every counter on its usual for 25 to 40 minutes; a cut at 42% past the turn of the hour still shows 65
+  minutes of wrong counts, which the reviewer is asked to weigh a rule for (an hour within the two hours
+  shown as counts only if its share of its usual is two thirds of the share the fallen hour held before it
+  fell). Not for the live site before the log is whole.
 - **Round six, reviewed** (about 3:15 pm; the eighth review's second report, scripts in `review-q4/r7/`).
   Each commit does what it says; safe for the live site once the log is whole and shows nothing against it
   (the reviewer left a reader, `log-against.mts`, that lists what would be: a look holding fewer than an
