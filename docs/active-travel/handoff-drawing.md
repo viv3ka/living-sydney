@@ -945,3 +945,142 @@ needed before that is worth doing.
 | open | low | 1.50 | -0.01 | -0.01 | -1% | -0.02 | +0.03 | 0.0 to 0.0 | 0 | 187,114 | 215,352 | 0 | 0 |
 | open | mini | 0.98 | -0.07 | -0.01 | -7% | -0.05 | -0.01 | 0.0 to 0.0 | 0 | 0 | 0 | 0 | 0 |
 
+
+## The recompute spread (8 December 2026)
+
+The orchestrating session's word on the finding above: a new reading, a reading's end and playback should take the
+staged path, and only the first draw and a real jump of the clock should work out every tile at once. I brought this
+branch up to the plan branch first (6cbb72e, a fast-forward: it holds `sydney` a72977d's selection outline and the
+counters' dots, `dot: 0.7` on the people layer in `layers.ts`, which stays). One commit, with a test that fails before it.
+Nothing is pushed, merged or deployed.
+
+### When the densities are worked out
+
+- **At once, in one frame:** when the people are first drawn (or drawn again after every layer was off), when the school
+  list changes (once, when it loads), and on a jump of the clock: a frame whose clock moves more than a minute further
+  (or less far) than its wall, or the still's time (`People.at`) changing. A seek, or going live from a moment more than
+  a minute back, is such a frame. Playback at 60× is not: a frame of 17 ms moves its clock a second, and only a frame of
+  over a second would count. Live, the clock and the wall are the same (`live.now()`), so a live page never jumps.
+- **In a pass, a tile a frame** (more while they fit in a millisecond) into copies shown together once every tile has
+  them, as before: when a new reading comes or the reading ends, and whenever the clock is half a minute past the moment
+  shown. The half minute is now the clock's, not the wall's, so playback at 10× or 60× gets a pass every 30 s of its own
+  time, back to back at 60×, where the old rule gave it a pass every 30 s of wall time and a rewrite of every tile in one
+  frame every 2 s (the stutter under "Playback and the light preview"). A new reading or a reading's end restarts a pass
+  under way, so the people never show a reading that has been replaced.
+- The bullet under "A reading past its end" that the end works out every tile at once no longer holds: the end takes a
+  pass like a new reading.
+
+Tests: `tests/people-staged.test.ts`, four, all failing before (a new reading a tile a frame and shown together; a
+reading's end the same; playback at 60× for 400 frames never all at once and never more than half a minute and a pass
+behind; a seek forward, a seek back of 90 s and the still's time each all at once). Two older tests moved the clock by
+setting `People.at`, which is now a jump: the densities test in `tests/people.test.ts` and the third test in
+`tests/people-reading-end.test.ts` now move the clock as it runs (`People.now`), and test what they tested before.
+
+`npm test` gives 424 passed and 91 skipped; with `CITY=melbourne`, 590 passed and 43 skipped. The typecheck is clean.
+
+### A pass's length, and the cost before and after
+
+Measured by a scratch harness of the same kind as under "Cost" (`pstaged.mjs`, not in the repository): one headless
+Chrome on the GPU (ANGLE over Metal, the M1 Ultra), the build before (6cbb72e) and after (this commit) each in its own page on clones of N's third
+bakes (Sydney `c2e598723d`, Melbourne `9a69060edf`), people on, the views and tiers of the earlier cost runs, the laptop's
+window and the phone's. The harness drives the page's clock, wall and reading (`clock.env('movement')`) itself, frame by
+frame, 16.7 ms of wall a frame. In each view and tier, three times: 60 frames steady, then a new reading, and the frames
+until the people show it. Then the reading gone and 480 frames of playback at 60× (8 s of wall, 8 minutes of playback).
+For a phone's slower processor the phone's window ran with Chrome's CPU slowed 4× (`Emulation.setCPUThrottlingRate`), a
+stand-in, not a phone. Other sessions kept the machine busy: the load average was 8 to 30, so the milliseconds are high,
+the slowed ones most, and the frame counts are what to go by. "Work" is the time in `writeTile`; "longest frame" is
+`frame()` on the main thread.
+
+**Sydney, a laptop's window** (load 8 to 11)
+
+| View | Tier | Tiles | A new reading, before: longest frame | its work | After: frames to show | most work in a frame | longest frame | Playback at 60×, longest frame | frames with over 8 ms of work, of 480 | furthest behind (s) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| near | high | 15 | 23.5 | 17.7 | 11 | 2.6 | 7.2 | 19.5 → 7.2 | 3 → 0 | 123 → 38 |
+| near | medium | 15 | 19.6 | 15.9 | 11 | 2.5 | 6.1 | 18.8 → 5.7 | 3 → 0 | 123 → 38 |
+| near | low | 15 | 19.9 | 16.6 | 11 | 2.7 | 4.4 | 16.3 → 4.3 | 3 → 0 | 123 → 38 |
+| near | mini | 14 | 18.3 | 15.9 | 11 | 2.6 | 3.9 | 15.8 → 4.0 | 3 → 0 | 123 → 38 |
+| mid | high | 30 | 34.3 | 30.9 | 20 | 2.8 | 4.9 | 28.5 → 6.8 | 3 → 0 | 123 → 49 |
+| mid | medium | 30 | 34.3 | 31.2 | 22 | 3.6 | 5.8 | 29.0 → 5.2 | 3 → 0 | 123 → 49 |
+| mid | low | 30 | 33.9 | 31.1 | 21 | 3.6 | 5.3 | 31.4 → 4.4 | 3 → 0 | 123 → 49 |
+| mid | mini | 15 | 22.0 | 19.7 | 13 | 2.9 | 4.2 | 18.6 → 4.2 | 3 → 0 | 123 → 41 |
+| open | high | 30 | 36.1 | 31.1 | 20 | 3.0 | 7.3 | 30.8 → 7.2 | 3 → 0 | 123 → 48 |
+| open | medium | 30 | 34.3 | 30.6 | 20 | 3.1 | 5.8 | 28.3 → 5.8 | 3 → 0 | 123 → 47 |
+| open | low | 30 | 31.5 | 29.8 | 20 | 2.9 | 4.4 | 26.1 → 4.2 | 3 → 0 | 123 → 47 |
+| open | mini | 7 | 12.9 | 11.7 | 8 | 2.8 | 3.9 | 10.3 → 4.3 | 3 → 0 | 123 → 35 |
+
+**Sydney, a phone's window, the CPU slowed 4×** (load 9 to 27)
+
+| View | Tier | Tiles | A new reading, before: longest frame | its work | After: frames to show | most work in a frame | longest frame | Playback at 60×, longest frame | frames with over 8 ms of work, of 480 | furthest behind (s) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| near | high | 15 | 93.3 | 73.4 | 15 | 8.8 | 25.2 | 79.8 → 35.2 | 3 → 5 | 123 → 43 |
+| near | medium | 15 | 279.2 | 233.8 | 16 | 51.4 | 135.5 | 343.7 → 110.6 | 3 → 171 | 123 → 44 |
+| near | low | 15 | 382.7 | 327.4 | 16 | 49.9 | 88.3 | 344.3 → 90.4 | 3 → 149 | 123 → 44 |
+| near | mini | 14 | 330.2 | 290.2 | 15 | 40.2 | 65.2 | 287.5 → 53.5 | 3 → 141 | 123 → 43 |
+| mid | high | 25 | 227.0 | 207.8 | 26 | 10.7 | 23.4 | 170.5 → 24.7 | 3 → 23 | 123 → 54 |
+| mid | medium | 25 | 184.7 | 169.8 | 25 | 11.1 | 21.4 | 132.1 → 25.5 | 3 → 28 | 123 → 53 |
+| mid | low | 25 | 141.3 | 129.9 | 26 | 9.9 | 19.5 | 126.8 → 23.9 | 3 → 8 | 123 → 53 |
+| mid | mini | 14 | 103.2 | 92.8 | 15 | 10.7 | 18.4 | 91.6 → 18.0 | 3 → 3 | 123 → 43 |
+| open | high | 24 | 147.1 | 134.2 | 24 | 23.9 | 34.7 | 128.7 → 25.9 | 3 → 26 | 123 → 52 |
+| open | medium | 24 | 151.2 | 136.6 | 24 | 11.0 | 21.8 | 126.7 → 25.8 | 3 → 18 | 123 → 53 |
+| open | low | 24 | 180.7 | 169.4 | 24 | 11.8 | 20.8 | 160.0 → 28.1 | 3 → 74 | 123 → 52 |
+| open | mini | 7 | 81.8 | 73.1 | 8 | 11.4 | 19.4 | 75.2 → 22.3 | 3 → 34 | 123 → 36 |
+
+**Melbourne, a laptop's window** (load 14 to 30)
+
+| View | Tier | Tiles | A new reading, before: longest frame | its work | After: frames to show | most work in a frame | longest frame | Playback at 60×, longest frame | frames with over 8 ms of work, of 480 | furthest behind (s) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| near | high | 18 | 58.0 | 49.5 | 19 | 7.8 | 10.9 | 45.4 → 12.0 | 3 → 0 | 123 → 47 |
+| near | medium | 18 | 53.1 | 47.1 | 19 | 9.2 | 11.9 | 46.7 → 11.0 | 3 → 0 | 123 → 47 |
+| near | low | 18 | 65.2 | 59.4 | 19 | 7.4 | 9.2 | 45.7 → 8.6 | 3 → 0 | 123 → 46 |
+| near | mini | 13 | 34.7 | 30.1 | 14 | 5.2 | 7.2 | 29.0 → 7.5 | 3 → 0 | 123 → 42 |
+| mid | high | 33 | 75.7 | 71.8 | 34 | 12.5 | 15.2 | 80.5 → 14.5 | 3 → 14 | 123 → 64 |
+| mid | medium | 33 | 107.5 | 101.7 | 34 | 15.0 | 18.3 | 96.6 → 16.9 | 3 → 15 | 123 → 64 |
+| mid | low | 20 | 88.3 | 81.9 | 21 | 18.3 | 21.2 | 75.5 → 18.3 | 3 → 15 | 123 → 49 |
+| mid | mini | 15 | 67.9 | 62.0 | 16 | 5.8 | 9.7 | 55.3 → 10.2 | 3 → 0 | 123 → 44 |
+| open | high | 27 | 100.3 | 95.9 | 27 | 6.2 | 10.5 | 82.0 → 17.6 | 3 → 1 | 123 → 55 |
+| open | medium | 27 | 105.4 | 101.8 | 27 | 6.5 | 10.3 | 88.3 → 14.6 | 3 → 1 | 123 → 55 |
+| open | low | 16 | 48.7 | 46.5 | 16 | 5.1 | 7.7 | 40.1 → 8.0 | 3 → 0 | 123 → 44 |
+| open | mini | 0 | 3.0 | 0.0 | 2 | 0.0 | 2.0 | 2.2 → 2.3 | 0 → 0 | 123 → 30 |
+
+**Melbourne, a phone's window, the CPU slowed 4×** (load 18 to 22)
+
+| View | Tier | Tiles | A new reading, before: longest frame | its work | After: frames to show | most work in a frame | longest frame | Playback at 60×, longest frame | frames with over 8 ms of work, of 480 | furthest behind (s) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| near | high | 17 | 249.1 | 212.6 | 18 | 28.4 | 40.4 | 177.4 → 43.3 | 3 → 104 | 123 → 46 |
+| near | medium | 17 | 275.3 | 244.5 | 18 | 31.9 | 42.3 | 210.4 → 38.6 | 3 → 108 | 123 → 46 |
+| near | low | 17 | 236.8 | 215.8 | 18 | 28.9 | 37.0 | 209.7 → 33.1 | 3 → 110 | 123 → 46 |
+| near | mini | 13 | 179.7 | 161.8 | 14 | 16.0 | 29.1 | 143.4 → 35.5 | 3 → 91 | 123 → 42 |
+| mid | high | 25 | 336.3 | 313.1 | 26 | 46.2 | 57.1 | 307.6 → 58.4 | 3 → 215 | 123 → 54 |
+| mid | medium | 25 | 377.5 | 354.5 | 26 | 46.4 | 55.7 | 278.1 → 49.7 | 3 → 196 | 123 → 54 |
+| mid | low | 24 | 345.6 | 329.9 | 25 | 44.4 | 53.0 | 274.9 → 46.9 | 3 → 174 | 123 → 53 |
+| mid | mini | 14 | 164.8 | 149.9 | 15 | 15.4 | 24.3 | 133.6 → 28.2 | 3 → 88 | 123 → 43 |
+| open | high | 19 | 256.2 | 240.8 | 20 | 16.9 | 27.6 | 191.0 → 34.1 | 3 → 207 | 123 → 48 |
+| open | medium | 19 | 268.7 | 257.2 | 20 | 18.0 | 28.1 | 195.9 → 30.1 | 3 → 216 | 123 → 48 |
+| open | low | 19 | 255.4 | 248.1 | 20 | 16.8 | 24.2 | 193.7 → 24.9 | 3 → 188 | 123 → 48 |
+| open | mini | 0 | 12.0 | 0.0 | 2 | 0.0 | 7.0 | 8.6 → 11.1 | 0 → 0 | 123 → 30 |
+
+What the runs say:
+
+- **A pass takes at most a frame a tile, and one more**, on any machine: the budget is a millisecond, and a frame works
+  out at least one tile. The one more is the frame in which the page hands the reading to the people (`main.ts` sets
+  `people.reading` after they are drawn). On the third bakes the people's tiles near were 7 to 33 (none in Melbourne's
+  open view at mini), and a pass took 8 to 34 frames: Sydney's tiles often two to a frame on the laptop, Melbourne's one.
+  That is under 0.6 s at 60 frames a second and under 1.2 s at 30. A pass would outlast L's 15 s only on a page drawing
+  fewer than 2.3 frames a second, so **the page is never more than one reading behind**: it shows each reading a second
+  or less after it comes.
+- **A new reading, before:** one frame worked out every tile, 12 to 31 ms of work in Sydney's laptop window and 30 to
+  102 ms in Melbourne's (load 14 to 30), 73 to 355 ms slowed. **After:** no frame did more than one tile's work, or two
+  small ones: 2.5 to 3.6 ms in Sydney's laptop window, 5 to 18 ms in Melbourne's, 9 to 51 ms slowed. A pass's longest frame
+  was 4 to 21 ms on the laptop and 18 to 136 ms slowed, against 13 to 108 ms and 82 to 383 ms before; beside a tile's work,
+  the frame that shows a pass copies every tile's densities, uploads them and rebuilds the figures up close.
+- **Playback at 60×, before:** every tile at once whenever the clock ran 120 s ahead of the wall, every 2 s: three
+  frames in the 480, of 10 to 97 ms on the laptop and 75 to 344 ms slowed, and the people up to 123 s of playback behind
+  the clock. **After:** the longest frame is 4 to 18 ms on the laptop and 18 to 111 ms slowed, and the people are 35 to
+  64 s behind, about the minute that the densities' slope looks ahead.
+- **The price in playback:** at 60× the passes run back to back (a new one is due 30 frames after the last began), so a
+  tile's work falls in many frames. On the laptop no frame in Sydney had over 8 ms of it, and up to 15 of 480 in
+  Melbourne; slowed, 3 to 216 of 480 did. On a phone's processor at 60× that is a steady lower cost in place of a
+  stutter. Should it show, playback's passes could be paced by the wall (one a second, say), and the people would fall
+  further behind; that waits on a word.
+- **Between readings** the frame costs the same before and after: `frame()`'s median moved by −0.5 to +0.5 ms on the
+  laptop and −2.2 to +1.5 ms slowed.

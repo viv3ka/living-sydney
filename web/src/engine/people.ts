@@ -167,6 +167,9 @@ export interface StationNodes { id: string; nodes: number[] }
 /** Seconds from a vehicle coming to rest to its first people reaching the street (the plan, "Pulses"), and over which they
  *  leave. */
 const PULSE_DELAY = 40, PULSE_SPAN = 90;
+/** ms: a frame whose clock moves this much more (or less) than its wall is a jump, and every tile is worked out at once.
+ *  Playback at 60× moves a minute in a second's frame. */
+const JUMP = 60e3;
 /** The day kind in the city's own time. */
 export function dayKind(t: number, reading?: Partial<MovementReading> | null): DayKind {
   if (reading?.day === 'holiday') return 'sunday'; if (reading?.day) return reading.day;
@@ -194,6 +197,10 @@ export class People {
   private denAt = 0; private denWall = 0;
   /** the next densities, worked out a tile a frame into copies and shown together once every tile has them */
   private next: { at: number; wall: number; todo: Tile[]; done: [Tile, Float32Array][] } | null = null;
+  /** a new reading, or a reading's end, not yet worked out: the next frame starts a pass for it */
+  private stale = false;
+  /** the clock, the wall and the still's time at the last frame, to tell a jump from the clock's steady advance */
+  private seen: { clock: number; wall: number; at: number | null } = { clock: 0, wall: 0, at: null };
   private readingSeen: unknown = null; private fieldOf: unknown = null; private schoolsSeen: unknown = null; private nearDirty = false;
   private stations: Map<string, Set<number>> | null = null;
   constructor(o: PeopleOptions) {
@@ -313,18 +320,22 @@ export class People {
     PU.uPT.value = (wall / 1000) % 3600;
     const reading = this.reading, live = this.readingAt(clock), schools = this.schools;
     if (reading !== this.fieldOf) { this.fieldOf = reading; this.field = { walk: decodeField(reading?.field?.walk), ride: decodeField(reading?.field?.ride) }; }
-    // a new reading, or this one's end: every tile's densities at once
-    if (live !== this.readingSeen) { this.readingSeen = live; this.denWall = 0; }
+    // a new reading, or this one's end: a pass for it, a tile a frame
+    if (live !== this.readingSeen) { this.readingSeen = live; this.stale = true; }
     if (schools !== this.schoolsSeen) { this.schoolsSeen = schools; this.denWall = 0; for (const t of this.tiles.values()) for (const st of t.plan.streams) st.schoolDone = false; }
-    // the densities, for the clock's moment. None while nothing is drawn. Every tile's at once when first drawn, when the clock
-    // jumps or the reading changes. Otherwise twice a minute, a tile a frame (more if they fit in a millisecond) into copies,
-    // shown together when all are done: every tile's people follow one moment, and no frame works out all of them (12 to 16
-    // ms for 20 of N's tiles on an M1 Ultra, more on a phone)
+    // the densities, for the clock's moment. None while nothing is drawn. Every tile's at once when first drawn and when the
+    // clock jumps: a seek, going live, the still's time changing (a frame whose clock moves JUMP more than its wall). Otherwise
+    // in passes, a tile a frame (more if they fit in a millisecond) into copies, shown together when all are done, so that
+    // every tile's people follow one moment and no frame works out all of them (12 to 16 ms for 20 of N's tiles on an M1
+    // Ultra, more on a phone): one for a new reading or a reading's end, which restarts a pass under way, and one whenever the
+    // clock is half a minute past the moment shown, live or in playback at up to 60×
+    const jumped = this.at !== this.seen.at || Math.abs(clock - this.seen.clock - (wall - this.seen.wall)) > JUMP;
+    this.seen = { clock, wall, at: this.at };
     if (!(this.on.walk || this.on.ride || this.on.flow)) { this.denWall = 0; this.next = null; }
-    else if (!this.denWall || Math.abs(clock - this.denAt - (wall - this.denWall)) > 120e3) {
-      this.next = null; this.denAt = clock; this.denWall = wall; for (const t of this.tiles.values()) this.writeTile(t, clock); this.nearDirty = true;
+    else if (!this.denWall || jumped) {
+      this.next = null; this.stale = false; this.denAt = clock; this.denWall = wall; for (const t of this.tiles.values()) this.writeTile(t, clock); this.nearDirty = true;
     } else {
-      if (!this.next && wall - this.denWall > 30e3) this.next = { at: clock, wall, todo: [...this.tiles.values()], done: [] };
+      if (this.stale || (!this.next && Math.abs(clock - this.denAt) > 30e3)) { this.stale = false; this.next = { at: clock, wall, todo: [...this.tiles.values()], done: [] }; }
       const n = this.next, t0 = performance.now();
       while (n?.todo.length) {
         const t = n.todo.pop()!; if (this.tiles.get(t.key) === t) { const into = t.plan.dyn.slice(); this.writeTile(t, n.at, into); n.done.push([t, into]); }
