@@ -2023,7 +2023,7 @@ the registry; the new words differ from the other two and say nothing of counts 
   | `fall-real-cut`, the hour from 1 pm cut to 8% of its rows at 3:35 pm for good (3) | impaired at 6:22 pm, "Impaired: the hour from 4 pm held 8% …" | impaired at 6:22 pm, "Impaired since 2 pm: …" |
   | `fall-real-cut`, one line in fifty taken off the hour from 1 pm (2) | impaired at 6:22 pm, on the hour from 4 pm | impaired at 4:22 pm on the hour from 2 pm, as it happened |
 
-  `hold` H9 and HA have no run at `95e3af1`: HA, every sum at 42% for four hours, shows 205 minutes of wrong counts (the
+  `hold` H9 and HA the same figures at both; HA, every sum at 42% for four hours, shows 205 minutes of wrong counts (the
   share rule, not now). `two-runs`, `slow-steps` and `store-size` as at `95e3af1`; `share-steps` the same figures.
   `gap` as in item 4.
 - **Mutants**, each a copy of `8e3d704` with one thing put back or taken out, against the five quality test files: 30 of
@@ -2043,4 +2043,123 @@ the registry; the new words differ from the other two and say nothing of counts 
 
 - **The gap** (`9e76986`): a server away across the turn no longer ends the hold. Revert it to have the hold end there.
 - **The rule comparing an hour's share of its usual with the fallen hour's** (past the turn at 42%): waits for the log.
+- **E**, when the log is whole (9:15 am on 9 December).
+
+## Round nine: the four things of round eight's review
+
+On `c860d46`. Like rounds six to eight, it is not to be live before the day's log is whole (9:15 am on 9 December) and the
+reader prints nothing against it. Its commits and tests name the items "the ninth review, 1" to "3", in the order of the
+message that asked for them.
+
+| Commit | What |
+|---|---|
+| `3c871b6`, `6cbf41a` | 1, a fall dated from before a long stop: a test (red), then the code |
+| `65a77d6` | 2, a test for each of the four mutants no test caught |
+| `a605f05`, `4951510`, `b59c223`, `35af088` | 3, an hour that fell before it was shown: two tests (red), the code, both caveats |
+| `b2cd50b` | 3, a count lines hour shown as counts, then fallen, says so: a test |
+
+**The gap is decided**: `9e76986` stays, the rule stays out. The reviewer's cases put its cost at one hour of true counts
+on the usual, or a real failure called an hour late, against an hour of wrong counts with the rule in; no hold fails to
+end.
+
+### 1. A fall dated from before a long stop (`6cbf41a`)
+
+The hour that ends the hours held after a fallen hour, failing, is dated from the first hour held that failed only where
+it is the hour next after the last held (`hold`, or the fallen hour where none was). Across an hour never read, the server
+away, it cannot say the failure ran on, and the hour is dated from itself.
+
+I did not take the reviewer's sketch (dated where the hour is within three hours of the fall): a stop inside those three
+hours is a gap all the same. In case (b) below the hour from 5 pm is the third after the fall, and the sketch dates it
+since 3 pm, across the hour from 4 pm, which was never read and in truth was sound. The cost of the rule: a failure that
+truly ran on across the hours never read is dated from the first hour read after them, later than it began.
+
+**Tested** (`tests/quality-portal.test.ts`, red on `c860d46`, "Impaired since 3 pm" in each): the hour from 2 pm falls
+(every sum at 8% from 4 pm) and the hour from 3 pm is held failing; then (a) the server away from 5 pm to 9 am and a real
+failure from 7 am: first down at 9:00 am, "Impaired: the hour from 7 am held 8% of the usual count."; (b) the cut ended
+at 4:45, the server away from 4:45 to 6:40 pm and a real failure from 5 pm: first down at 6:40 pm, "Impaired: the hour
+from 5 pm held 8% …". The reviewer's `gap` G5 at 9:00 am now reads "Impaired: the hour from 7 am held 8% of the usual
+count.", then "Impaired since 7 am"; it read "Impaired since 3 pm on 16 November".
+
+### 2. Four mutants no test caught (`65a77d6`)
+
+A test for each, each failing on its mutant:
+
+- **The count lines' look again at the turn waiting ten minutes** (y10a): every hour answered with the rows of 12 lines of
+  its 40 from 4:10 pm to 6:40 pm. The hour from 1 pm, read again whole at 4:15, is taken at once; no poll fails, and no
+  count is shown from 4:15 until the two hours end at 6:15; the hours after say "…too few to show, after an hour whose
+  counts fell."
+- **The count lines' end not dated** (y11) and **the lines never marking a held hour failing** (y12): the hour from 1 pm
+  answered with the rows of 3 lines of its 40 from 3:35 pm for good, the lines truly at 8% from the hour of 2 pm. The hour
+  from 2 pm is held as failing; first down at 6:15 pm, "Impaired since 2 pm: the hour from 4 pm held …% of the usual
+  count.", since 2 pm.
+- **Dated from the first hour held, whether it failed or not** (y6): every sum at 30% for 100 minutes from 4 pm, the
+  counters truly at 8% from the hour of 4 pm. The hour from 3 pm is held short of 40% but not failing; first down at
+  5:40 pm, "Impaired: the hour from 4 pm held 8% …", since 4 pm.
+
+### 3. Two things from reading the code
+
+**An hour first read on the usual and then fallen said "first shown" of counts never shown. It can arise, and is mended.**
+While the feed is counted, an hour whose counters (or lines) have minutes (rows) still to land, and which as it stands
+would fail, is shown by every counter's usual, saying "…so far are too few to show." Its looks still record what they
+held, so a later look holding fewer is taken as a fall, and the hour said its counts "fell after they were first shown".
+
+- Pedestrians (red at `a605f05`): 88 of the 99 counters send nothing from 2 pm for good (for all the server knows their
+  minutes are still to land), and the 11 smallest still counting hold 2% of the hour's usual. From 3:40 pm the hour from
+  2 pm is shown on the usual as too few so far; every sum at 30% from 4:00 pm; the look is taken at 4:10 and the hour
+  said "fell after they were first shown" to 4:35.
+- Count lines (red at `4951510`): the hour from 1 pm answered with the rows of its 4 smallest lines of 40, shown from 3:15
+  pm on the usual as too few so far, then with the rows of 3 from 3:35 pm. The look is taken at 4 pm, and the hour said
+  "fell after they were first shown".
+
+The mend (`b59c223`): `shown` marks the newest hour a look at which was shown as counts (the feed counted, the look
+neither held back nor pending, and not a look again whole). The pedestrian counters and the count lines set it, and it is
+kept in the store. A fallen hour says "The counts for this hour fell after they were first shown." only where `shown` is
+its hour; otherwise every counter says "The counts for this hour so far are too few to show." (`heldWords`). Both caveats
+now say the fallen hour's sentence is shown "if the hour's counts had been shown" (`35af088`). Casey's fallen hour always
+passes its test, so it is never held, and Casey has no such sentence. The look again at an hour, whole, sets no mark: the
+count lines' look again only steps the standings (`stepLines`), and the pedestrian counters' is kept from it (`!input.whole`).
+
+The count lines setting `shown` had no test (the mutant without it passed every test): item 2's test of three lines now
+asks, too, that the hour from 1 pm, shown as counts at 3:15 and 3:30 pm and fallen at 4 pm, has every line at 4 pm say
+"The counts for this hour fell after they were first shown." (`b2cd50b`, red on the mutant).
+
+**An hour that cannot be judged held as "too few". It cannot arise with the counts table whole, and is not mended.** The
+hours after a fall are held unless the hour as it stands qualifies. An hour cannot be judged where fewer than 10 counters
+are judged or their usual sums under 100 people. As it stands, the hour is summed over every counter alive in the table
+with a usual (for the count lines, every line alive in the day before). The counts table's smallest hourly usual is 1,129
+people for the pedestrian counters (a weekday at 4 am) and 712 for the count lines (a weekday at 3 am). At a weekday's
+3 am, the 51 smallest of the 100 counters with a usual count under 100 people between them, and the 160 smallest of the
+216 lines. So the hour cannot be judged only if, within two hours of a fall, the biggest 49 counters (or 56 lines) have
+all left the table, and more at any other hour. If it did arise, holding
+is the safer reading, and "too few to show" is true of too few counters.
+
+### 4. The slip
+
+Round eight said `hold` H9 and HA had no run at `95e3af1`. They had, with the same figures; corrected there.
+
+### Checked
+
+- At `b2cd50b`: typecheck clean; `npm test` 412 passed, `CITY=melbourne npm test` 635 passed (seven more).
+- **The reviewer's round-nine scripts** at `35af088` beside their runs at `c860d46`: `gap` the same in every case but G5
+  (item 1); `first-failed`, `words`, `words-lines` and `night-lines` the same.
+- **Mutants**, each a copy of `35af088` with one thing put back or taken out, against the five quality test files (249
+  tests): 47 of 55 caught; at `b2cd50b`, 48. Round six's: m1 32 tests, m3 20, m4 4, m5 4, m6 3, m8 5. Round seven's: n1
+  32, n2 6, n3 2, n4 15, n5 4, n6 3, n7 11, n8 27; x2 26, x3 1, x5 7, x6 2, x7 1, x9 1; the gap rule put back 1. Round
+  eight's: the whole look waiting ten minutes 4; a passed fall holding the hours after 6, `fellPassed` not stored 13; the
+  end not dated 3, dated at its first look only 2, `ended` not stored 5, `holdFailed` not stored 8, dated from the last
+  hour held 2; the hours after saying "…so far are too few to show." 4. The reviewer's of round eight: y2 4, p4 3, y10c 3,
+  y13 2, y14 2; item 2's y10a, y11, y12 and y6 1 each. `hold` not stored (x1) is a mutant again, for item 1 reads `hold`:
+  12. Round nine's: dated across an hour never read 2, the sketch's three hours 1; "fell" said of counts never shown 3,
+  `shown` set while pending 1 for the counters and 2 for the lines, `shown` not stored 84, never set by the counters 10,
+  never set by the lines 1 (at `b2cd50b`; none at `35af088`). All by a test's assertion; none timed out.
+- **Survive**, at `b2cd50b` too: x8, as before (how often the store is written); y1, y3, y4, y10b and y16, as in the
+  reviewer's run at `c860d46`, which asked tests of item 2's four; and the counters' look again setting `shown`: the look
+  again's entities are never shown, and the hour it marks is older than every hour shown after it, so the mark would
+  change the words only if the table's newest minute went back into that hour.
+- `shown` adds one number to the store, which is written at every poll already: about 22 bytes, and no more writes.
+
+### Left, and yours
+
+- **The rule comparing an hour's share of its usual with the fallen hour's** (HA, every sum at 42% for four hours, 205
+  minutes of wrong counts): waits for the log.
 - **E**, when the log is whole (9:15 am on 9 December).
