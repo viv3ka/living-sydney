@@ -189,3 +189,19 @@ describe("the fuller sentence: said against what the feed itself ordinarily repo
     } finally { rmSync(root, { recursive: true, force: true }); }
   });
 });
+
+describe("the ground's sentence: said while, and only while, the reading carries its crowd, to 5 minutes before the start", () => {
+  const ground = (tables.stations.venues ?? []).find((g) => g.capacity && tables.stations.stations.some((x) => (x as { venues?: { id: string }[] }).venues?.some((v) => v.id === g.id)));
+  it.runIf(!!ground)('leaves the feed with the last reading that carries the crowd, not 90 s after it (made up: Home v Away at 7:30 pm, a look every 15 s from an hour before)', () => {
+    const start = at('2026-12-12', 19.5, CITY.timeZone), store = new Store(), hour = new PresentHour(store, null, { ...tables, drawn: null }, HERE);
+    store.setEvents('fixtures', 'all', [{ id: 'fixtures:m', kind: 'sports', source: 'fixtures', title: 'Home v Away', place: ground!.name, lat: ground!.lat, lon: ground!.lon, t: start - 86400e3, start, severity: 1 } as never]);
+    const crowd: number[] = [], said: number[] = [];
+    for (let t = start - 60 * 60e3; t <= start + 10 * 60e3; t += 15e3) {
+      const r = hour.tick(t)!; store.sweep(t);
+      if (r.pulses.some((p) => p.span !== undefined)) crowd.push((t - start) / 60e3);
+      if ([...store.observations.keys()].some((k) => k.startsWith('movement:ground:'))) said.push((t - start) / 60e3);
+    }
+    expect([crowd[0], crowd.at(-1)]).toEqual([-45, -5]);
+    expect(said).toEqual(crowd);
+  });
+});

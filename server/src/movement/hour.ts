@@ -325,14 +325,16 @@ export class PresentHour {
         evidence: [], sources: [...new Set(vs.map((x) => x.source))].sort() });
     }
     // a ground's crowd before a fixture: inferred, a simulation from its capacity, said while the reading sends its pulses (at
-    // the stations the map draws; from BEFORE the start until AFTER past their span's end, five minutes before it, pulses.ts)
-    const grounds = new Map<string, { n: number; start?: number; events: Set<string>; sources: Set<string> }>();
+    // the stations the map draws; from BEFORE the start until AFTER past their span's end, five minutes before it, pulses.ts),
+    // and kept no longer than they are: it leaves the feed at their end, not the 90 s after the last reading that said it
+    const grounds = new Map<string, { n: number; start?: number; end: number; events: Set<string>; sources: Set<string> }>();
     for (const h of sent) if (h.fixture) {
-      const g = grounds.get(h.fixture) ?? grounds.set(h.fixture, { n: 0, start: h.start, events: new Set(), sources: new Set() }).get(h.fixture)!; g.n++;
+      const g = grounds.get(h.fixture) ?? grounds.set(h.fixture, { n: 0, start: h.start, end: 0, events: new Set(), sources: new Set() }).get(h.fixture)!; g.n++;
+      g.end = Math.max(g.end, h.at + (h.pulse.span ?? 0) * 1000 + AFTER);
       if (h.event) g.events.add(h.event); if (h.source) g.sources.add(h.source);
     }
     // its sources: the feed that gave the fixture (the ground's capacity is Wikidata's, in stations.json, and named in the words)
-    for (const [k, { n, start, events, sources }] of grounds) out.push({ ...base, id: `movement:ground:${k.replace(/\W+/g, '-').slice(0, 60)}:${start === undefined ? '' : this.stamp(start)}`, kind: 'movement', certainty: 'inferred', weight: 0.3,
+    for (const [k, { n, start, end, events, sources }] of grounds) out.push({ ...base, expires: Math.min(base.expires, end), id: `movement:ground:${k.replace(/\W+/g, '-').slice(0, 60)}:${start === undefined ? '' : this.stamp(start)}`, kind: 'movement', certainty: 'inferred', weight: 0.3,
       text: `${k}: crowds simulated from the ground's capacity, arriving at ${n === 1 ? 'the station' : `${n} stations`} nearby.`, evidence: [...events], sources: [...sources].sort() });
     // a counted hour's or a block's sentence ends as the next hour's or block's of the same mode or line is first said: the
     // two would otherwise stand together in the feed for the 90 s the earlier is kept (history keeps the row of each)
