@@ -664,6 +664,42 @@ class CarParkDrive(unittest.TestCase):
 
 
 @unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
+class CutOff(unittest.TestCase):
+    """A footway (402) that meets only a covered way in a multi-storey car park (401), which the car park rule closes, and
+    whose other end lies 12 m from a footway on the main piece (403, which a footway joins to A Street's footpath), beyond
+    the reach `join_loose` joins a loose end
+    (`join_cut_off`): with CUT_OFF_REACH at LOOSE it stays apart, and its ends are reported; with a reach of 15 m its far end
+    is joined."""
+    @staticmethod
+    def bake(reach):
+        S = made_up()
+        def road(oid, pts, c, hw, t, svc=''):
+            g = LineString(pts)
+            S['road'].append((g, c, False, False, 'tunnel' in t, '0', '', '', '', svc, '', '', hw, '', '', {}, (oid, t)))
+            S['ROADS'].append((g, c, 0, 5.0 if c == 6 else 1.8, False, 0, False, 2, '', False))
+        road(401, [(200, 100), (250, 100)], 6, 'service', {'covered': 'yes'})
+        road(402, [(250, 100), (250, 130)], 8, 'footway', {})
+        road(403, [(190, 142), (262, 142)], 8, 'footway', {}); road(404, [(190, 10), (190, 142)], 8, 'footway', {})   # to A Street's footpath
+        S['CARPARKS'] = [box(205, 90, 260, 110)]
+        old = paths.CUT_OFF_REACH; paths.CUT_OFF_REACH = reach
+        try: paths.S = S; net = paths.build(); tiles = paths.finish(net)
+        finally: paths.CUT_OFF_REACH = old
+        return [L for ls in tiles.values() for L in ls], net.report['cut off']
+
+    def test_within_the_reach_of_a_loose_join_nothing_is_joined_and_the_piece_is_reported(s):
+        L, rep = s.bake(paths.LOOSE)
+        s.assertEqual(len(rep), 1); s.assertEqual(rep[0]['m'], 30.0)
+        s.assertEqual(sorted(((e[1], e[2]) for e in rep[0]['loose']), key=lambda e: (e[0] is None, e[0] or 0)), [(12.0, False), (None, False)])
+        s.assertFalse([l for l in L if l['src'][0] == 'm'])
+
+    def test_with_a_longer_reach_its_far_end_is_joined_to_the_main_piece(s):
+        L, rep = s.bake(15.0)
+        s.assertEqual(sorted(((e[1], e[2]) for e in rep[0]['loose']), key=lambda e: (e[0] is None, e[0] or 0)), [(12.0, True), (None, False)])
+        js = [l for l in L if l['src'][0] == 'm']; s.assertEqual(len(js), 1)
+        s.assertTrue(js[0]['walk'] and not js[0]['ride'])
+
+
+@unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
 class PlazaRoom(unittest.TestCase):
     """Footways across squares (plaza areas, 100 m from south to north, north of A Street): one down a square 16 m wide,
     going on 80 m to the north beyond it, where a path leaves it at the square's edge; two side by side, 10 m apart, down a

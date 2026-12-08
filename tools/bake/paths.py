@@ -269,7 +269,8 @@ def car_park_ways(road, outlines):
     other than 0, not a bridge), that holds a parking aisle (its levels, as the map draws them) or a way half or more inside
     a multi-storey car park's outline (`carpark_outlines`). So the drive into one is not walked, whether a ramp in a tunnel,
     a passage under the building above or a covered way, and nor are the covered ways of its levels; a laneway through a
-    building that leads to no car park keeps its walkers. road: the bake's roads (S['road']). -> their way ids"""
+    building that leads to no car park keeps its walkers. road: the bake's roads (S['road']). -> (their way ids, the ids of
+    every way of the car parks, those in the open too)"""
     cp = []
     for r in road:
         g, c, br, ly, svc, (oid, t) = r[0], r[1], r[3], r[5], r[9], r[-1]
@@ -277,7 +278,7 @@ def car_park_ways(road, outlines):
         under = t.get('tunnel') not in (None, 'no') or t.get('covered') not in (None, 'no')
         off = (str(ly or '0') not in ('0', '') or t.get('level', '0') not in ('0', '')) and not br
         if under or off: cp.append((g, svc == 'parking_aisle', under, oid, t))
-    if not cp: return set()
+    if not cp: return set(), set()
     par = list(range(len(cp)))
     def find(i):
         while par[i] != i: par[i] = par[par[i]]; i = par[i]
@@ -296,7 +297,8 @@ def car_park_ways(road, outlines):
         if len(wi):
             f = shapely.length(shapely.intersection(G[wi], np.array(outlines, dtype=object)[oi])) / np.maximum(ln[wi], 1e-9)
             car |= {find(int(i)) for i in wi[f >= 0.5]}
-    return {w[3] for i, w in enumerate(cp) if w[2] and find(i) in car and not yes(w[4].get('foot')) and not any(k in w[4] for k in SIDEWALK_KEYS)}
+    return ({w[3] for i, w in enumerate(cp) if w[2] and find(i) in car and not yes(w[4].get('foot')) and not any(k in w[4] for k in SIDEWALK_KEYS)},
+            {w[3] for i, w in enumerate(cp) if find(i) in car})
 
 
 def sealed(t, default):
@@ -793,10 +795,11 @@ def level(L): return L.z[:2] if L.z[0] == 'd' else L.z[0]
 
 
 def facts(box=None):
-    """Each road's facts: the carriageways (CW, with their points in ways) and the mapped paths (MP)."""
+    """Each road's facts: the carriageways (CW, with their points in ways), the mapped paths (MP), and the car parks' ways
+    (`car_park_ways`: those not walked on their edge, and all of them)."""
     RO = S['ROADS']; rid = {id(r[0]): k for k, r in enumerate(RO)}
     CW, ways, MP = [], [], []
-    CP = car_park_ways(S['road'], S.get('CARPARKS') or [])
+    CP, CPW = car_park_ways(S['road'], S.get('CARPARKS') or [])
     log("multi-storey car parks' drives and covered levels, not walked on their edge:", len(CP), 'ways')
     for r in S['road']:
         g, c, link, br, tn, ly, name, ln, ow, svc, ref, sw_, hw, ms, tl, x, pt = r[:17]
@@ -835,7 +838,7 @@ def facts(box=None):
                            sealed=sealed(t, kind != 'track'), br=br, tn=tn, deck=deck, k=k, co=co[::-1] if one == -1 else co))
     widen_malls(ways, MP)
     plaza_room(ways, MP)
-    return CW, ways, MP
+    return CW, ways, MP, (CP, CPW)
 
 
 MALL_STEP = 2.0      # metres between the cross-sections of a pedestrian street's area
@@ -1058,7 +1061,7 @@ def kerb_point(C, FL, FI, CW, ci, sg, x):
 def build(box=None):
     """The network as lines with their cut points (Net), from the state S; box (a polygon in the bake's metres) for development."""
     net = Net()
-    CW, ways, MP = facts(box)
+    CW, ways, MP, CPS = facts(box)
     log('carriageways', len(CW), 'mapped paths', len(MP))
     net.report['motor only'] = {k: {kk: round(vv, 2) for kk, vv in v.most_common()} for k, v in motor_only(CW, ways, MP).items()}
     log('motorways the State calls motor only, closed to riders', json.dumps(net.report['motor only']))
@@ -1181,6 +1184,7 @@ def build(box=None):
     join_loose(net, ways, CW)
     state_kinds(net)
     g = WalkGraph(net)
+    net.report['cut off'] = join_cut_off(net, g, CPS, CW, ways, S.get('BLD'))
     net.report['beside'] = unwalk_beside(net, g, net.beside, CW, ways, S.get('BLD'))
     net.stats.update(carriageways=len(CW), mapped=len(MP), chains=len(C))
     return net
@@ -1863,6 +1867,55 @@ def unwalk_beside(net, g, beside, CW, ways, bld=None):
     return rep
 
 
+def join_cut_off(net, g, cps, CW, ways, bld=None, reach=None):
+    """A piece of the walking network off the main one that holds no edge of a car park's way (cps[1]) and lies within LOOSE
+    of the edge of a way the car park rule closed (cps[0]): footpaths beside a street that goes on into a car park, say, cut
+    off with it. Its loose ends are joined to the nearest walking line of the main piece within reach (CUT_OFF_REACH), as
+    `join_loose` joins one (`joiner`). -> a report: each such piece (a point of it, metres, and each loose end with how far
+    the main piece is from it, out to 25 m, and whether it was joined)"""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    reach = CUT_OFF_REACH if reach is None else reach
+    closed, members = cps; rep = []
+    if not closed: return rep
+    live = [k for k in range(len(g.A)) if k not in g.gone]
+    a = np.array([g.A[k] for k in live]); b = np.array([g.B[k] for k in live]); nn = g.nn + len(g.XYx)
+    _, lab = connected_components(coo_matrix((np.ones(len(live)), (a, b)), shape=(nn, nn)), directed=False)
+    km = np.bincount(lab[a], weights=[g.LEN[k] for k in live], minlength=lab.max() + 1); main = int(np.argmax(km))
+    edges = [shapely.linestrings(L.c) for L in net.lines if L.src[0] == 'r' and L.src[1] in closed]
+    if not edges: return rep
+    et = STRtree(edges)
+    off = collections.defaultdict(list)
+    for k, x in zip(live, lab[a].tolist()):
+        if x != main: off[x].append(k)
+    if not off: return rep
+    nodes = {x: sorted({g.A[k] for k in ks} | {g.B[k] for k in ks}) for x, ks in off.items()}
+    P = shapely.points(np.array([g.xy(u) for x in sorted(nodes) for u in nodes[x]]))
+    own = np.array([x for x in sorted(nodes) for _ in nodes[x]])
+    near = set(own[np.unique(et.query(P, predicate='dwithin', distance=LOOSE)[0])].tolist()) if len(P) else set()
+    join, lv = joiner(net, g, CW, ways, bld)
+    def on_main(i): return any(k not in g.gone and lab[g.A[k] if g.A[k] < len(lab) else g.B[k]] == main for k in g.of_line.get(i, ()))
+    for x in sorted(near):
+        if any(g.LINE[k] >= 0 and net.lines[g.LINE[k]].src[0] == 'r' and net.lines[g.LINE[k]].src[1] in members for k in off[x]): continue
+        loose = []
+        for u in nodes[x]:
+            left = g.at(u)
+            if len(left) != 1: continue
+            far = join(u, left[0], 25.0, None, on_main)
+            j = far if far is not None and far[3] <= reach else None
+            if j is not None:
+                i, d, fp, ln = j; n, ks, was = g.node_on(i, d, fp)
+                z = net.lines[g.LINE[left[0]]].z if g.LINE[left[0]] >= 0 else g.Z.get(left[0], ('g',))
+                kj = g.add(u, n, ln); g.LV[kj] = lv(left[0]); g.Z[kj] = z; g.SRC[kj] = ('m', vk(*g.xy(u)), 12, 0)
+                p = tuple(float(v) for v in g.xy(n))
+                if n >= g.nn: net.split(i, p)
+                net.add([g.xy(u), p], attrs('path', True, False, 0), z, ('m', vk(*g.xy(u)), 12, 0))
+            loose.append((tuple(np.round(g.xy(u), 2)), round(far[3], 1) if far is not None else None, j is not None))
+        rep.append(dict(at=tuple(np.round(g.xy(nodes[x][0]), 2)), m=round(float(sum(g.LEN[k] for k in off[x])), 1), loose=loose))
+    log('pieces the car park rule cuts off that are not its own ways:', len(rep), '; loose ends joined:', sum(e[2] for r in rep for e in r['loose']))
+    return rep
+
+
 # ------------------------------------------------------------------ the gaps riders walk across
 PUSH_M = 30.0        # metres: the longest walk a rider walks a bicycle along between two riding links (the model's PUSH_M)
 PUSH_EPS = 0.01       # metres added to each link in the search, as the model adds them (its EPS)
@@ -2167,6 +2220,7 @@ BESIDE_DETOUR = 30.0                  # metres: the most a walk from a place the
                                       # crossing to a path 11 m off at each end and some slack
 BESIDE_REACH = 250.0                  # metres: the walks from those places measured, to every node this near on the network as built
 BLD_NEAR = 25.0                       # metres: the buildings this near a service way are kept for the network (`service_buildings`)
+CUT_OFF_REACH = LOOSE                 # metres: how far a loose end of a piece the car park rule cuts off is joined (`join_cut_off`)
 
 
 def fetch(url, path):
