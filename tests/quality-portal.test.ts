@@ -458,6 +458,53 @@ describe.runIf(MEL)('the count adapters through what a portal can do', () => {
     expect(counted.slice(0, 3), `${counted.length} polls from 5:40 to 6:35 pm showing counts`).toEqual([]);
   }, 120_000);
 
+  it('pedestrian counters, every sum at 30% from 4 pm for 100 minutes, past the turn, and the hours from 4 pm truly at 8% for good: the hour from 3 pm, held short of 40% and not failing, does not date the fall; impaired at 5:40 pm since 4 pm (the ninth review, 2)', async () => {
+    const A = T + 8 * H, cut = { from: A, to: A + 100 * MIN, share: 0.3 }, w = pedWorld({ cut: [cut], health: (h) => (h >= T + 8 * H ? 0.08 : 1) });
+    let first: Poll | undefined, held = false;
+    await drive('ped', w, schedule(T, T + 11 * H, EVERY.ped, {}), [], (p) => {
+      readsBack(p);
+      if ((p.stored as Kept).hold === T + 7 * H && (p.stored as Kept).holdFailed == null) held = true;
+      if (p.feed?.state === 'impaired') first ??= p;
+    }, (at) => at >= cut.from && at < cut.from + 10 * MIN);
+    expect(first && iso(first.at), 'the feed first down').toBe(iso(T + 9 * H + 40 * MIN));
+    expect(first?.note, 'the Sources panel').toMatch(/^Impaired: the hour from 4 pm held 8% of the usual count\./);
+    expect(first?.feed?.since, 'since').toBe(T + 8 * H);
+    expect(held, 'the hour from 3 pm held, not failing').toBe(true);
+  }, 120_000);
+
+  it('count lines, every hour answered with the rows of 12 lines of its 40 from 4:10 pm to 6:40 pm, so that the hour from 1 pm, read again whole at 4:15 once the hour from 2 pm has come, holds fewer: the look again taken at once, the hour from 1 pm fallen, and the hours after it held, every line on its usual saying so, none shown as counts before the two hours end at 6:15 (the ninth review, 2)', async () => {
+    const C = T + 8 * H + 10 * MIN, keep = new Set<string>(), w0 = linesWorld(T - 3 * DAY, {});
+    for (const id of w0.ids.slice(0, 12)) keep.add(String(id));
+    const w = cutting(w0, "datetime = date'", (r) => keep.has(String(r.countlineid)), { from: C, to: T + 10 * H + 40 * MIN });
+    const counts: string[] = [], said = new Set<string>();
+    let threw = 0;
+    await drive('lines', w, schedule(T, T + 10 * H + 30 * MIN, EVERY.lines, {}), [], (p) => {
+      readsBack(p); if (p.threw) threw++;
+      if (p.at < C || p.at >= T + 10 * H + 15 * MIN) return;
+      if (p.list.some((e) => e.basis === 'observed')) counts.push(iso(p.at));
+      else for (const e of p.list) said.add(String((e.props.quality as any)?.why));
+    });
+    expect(threw, 'failed polls').toBe(0);
+    expect(counts, 'polls from 4:15 to 6 pm showing counts').toEqual([]);
+    expect([...said], 'the words of every line on its usual').toEqual([AFTER]);
+  }, 120_000);
+
+  it('count lines, the hour from 1 pm answered with the rows of 3 lines of its 40 from 3:35 pm for good, and the lines truly at 8% of their usual from the hour of 2 pm: the hours from 2 and 3 pm held, the first failing; impaired at 6:15 pm on the hour from 4 pm, since 2 pm (the ninth review, 2)', async () => {
+    const C = T + 7 * H + 35 * MIN, X = T + 5 * H, keep = new Set<string>(), w0 = linesWorld(T - 3 * DAY, { health: (h) => (h >= T + 6 * H ? 0.08 : 1) });
+    for (const id of w0.ids.slice(0, 3)) keep.add(String(id));
+    const w = cutting(w0, "datetime = date'", (r) => Date.parse(r.datetime) !== X || keep.has(String(r.countlineid)), { from: C, to: T + 2 * DAY });
+    let first: Poll | undefined, failing = false;
+    await drive('lines', w, schedule(T, T + 11 * H, EVERY.lines, {}), [], (p) => {
+      readsBack(p);
+      if ((p.stored as Kept).holdFailed === T + 6 * H) failing = true;
+      if (p.feed?.state === 'impaired') first ??= p;
+    }, (at) => at >= C && at < C + 15 * MIN);
+    expect(first && iso(first.at), 'the feed first down').toBe(iso(T + 10 * H + 15 * MIN));
+    expect(first?.note, 'the Sources panel').toMatch(/^Impaired since 2 pm: the hour from 4 pm held \d+% of the usual count\./);
+    expect(first?.feed?.since, 'since').toBe(T + 6 * H);
+    expect(failing, 'the hour from 2 pm held, failing').toBe(true);
+  }, 120_000);
+
   // one person taken off the hour shown, a revision: its look taken and shown as counts (at 4:10), or, taken off in the ten
   // minutes before the hour shown turns at 4:36, found by the look again at the hour once the next has come; then a real
   // failure, or a true quiet hour
