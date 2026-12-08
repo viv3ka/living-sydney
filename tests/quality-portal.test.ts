@@ -362,6 +362,37 @@ describe.runIf(MEL)('the count adapters through what a portal can do', () => {
     expect(short.slice(0, 3), `${short.length} polls showing counts under half the hour's`).toEqual([]);
   }, 120_000);
 
+  // one person taken off the hour shown, a revision: its look taken and shown as counts (at 4:10), or, taken off in the ten
+  // minutes before the hour shown turns at 4:36, found by the look again at the hour once the next has come; then a real
+  // failure, or a true quiet hour
+  for (const [say, health, failure] of [
+    ['a true failure from the hour of 3 pm, 8% of the usual for good', (h: number) => (h >= T + 7 * H ? 0.08 : 1), true],
+    ['the hour from 3 pm truly quiet, 30% of the usual', (h: number) => (h === T + 7 * H ? 0.3 : 1), false],
+  ] as [string, (h: number) => number, boolean][]) {
+    for (const from of [0, 31]) {
+      it(`pedestrian counters, one person taken off the hour from 2 pm at 4:${String(from).padStart(2, '0')} pm for good, then ${say}: the hour that fell passing its test, the hours after it are judged as with no fall before them (the eighth review, 2)`, async () => {
+        const F2 = T + 6 * H, R = T + 8 * H + from * MIN, failing = (at: number) => at >= R && at < R + 10 * MIN && at < T + 8 * H + 36 * MIN;
+        const run = async (revise: boolean) => {
+          const w = pedWorld({ health, ...(revise ? { revise: [{ hour: F2, from: R, by: 1 }] } : {}) }), out: string[] = [];
+          let failed = 0;
+          await drive('ped', w, schedule(T, T + 13 * H, EVERY.ped, {}), [], (p) => {
+            readsBack(p); if (p.threw) failed++;
+            const f = p.feed, why = new Set(p.list.filter((e) => e.basis !== 'observed').map((e) => String((e.props.quality as any)?.why)));
+            if (p.at >= R) out.push(`${iso(p.at)} ${p.list.some((e) => e.basis === 'observed') ? 'counts' : 'usual'}; the feed ${f?.state}${f?.since != null ? ` since ${iso(f.since)}` : ''}; ${[...why].sort().join(' | ')}`);
+          }, (at) => revise && failing(at));
+          return { out, failed };
+        };
+        const plain = await run(false), revised = await run(true), after = (x: string) => x.slice(0, 16) >= iso(R + 10 * MIN);
+        // the polls of the ten minutes fail, the list as it was (at 4:35 alone where the look again at 4:40 finds it)
+        expect(revised.failed).toBe(from ? 1 : 2);
+        expect(revised.out.filter(after)).toEqual(plain.out.filter(after));
+        // as with no fall before it: the feed impaired from the first poll that reads the hour from 3 pm, or that hour's counts shown
+        const turned = (x: string) => x.slice(0, 16) >= iso(T + 8 * H + 40 * MIN) && x.slice(0, 16) < iso(T + 9 * H + 35 * MIN);
+        for (const x of revised.out.filter(turned)) expect(x).toMatch(failure ? / the feed impaired since 2026-11-16T04:00/ : /^\S+ counts; the feed counted/);
+      }, 120_000);
+    }
+  }
+
   /** `world`, its answers to requests matching `match` cut to the rows of `keep`, while `cut` lasts. */
   const cutting = (world: any, match: string, keep: (r: any) => boolean, cut: { from: number; to: number }) => ({
     ...world, json: (now: number) => async (u: string) => {
