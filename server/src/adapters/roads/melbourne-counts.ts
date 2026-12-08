@@ -252,7 +252,7 @@ export function stepLines(input: Omit<CountLinesInput, 'now'> & { k: Kept; stale
   const v = stale ? staleFeed(at, input.stale ?? undefined) : judgeFeed({ ...feedHour(lines, at, input.whole), held }, rule);
   // a later look at the hour that holds fewer lines than the one before it is the portal failing: it fails the poll, until
   // such looks have stood ten minutes, when the look is taken (`lesser`)
-  lesser(k, v, input.now, () => `count lines: the hour from ${when(at, input.now)} holds rows from ${held} lines, fewer than when it was last read`);
+  lesser(k, v, input.now, () => `count lines: the hour from ${when(at, input.now)} holds rows from ${held} lines, fewer than when it was last read`, input.whole);
   // an hour whose look was taken after it fell, and the hours after it, are shown as counts only if, as they stand, they
   // qualify against the usual; else every line shows its usual for the hour, and no standing moves (`fell`). What a look
   // holds is lines, each line's row whole or none: a fallen hour shows no line's count short, and is not held to nine tenths
@@ -444,7 +444,7 @@ export function judgeCasey({ rows, usual, usualHour, hour, from, now, k, table, 
   // looks have stood ten minutes (`lesser`).
   const held = [...by.values()].filter((m) => { const r = m.get(hour); return r?.dev_label === 'Active' && r.val_calibrated != null; }).length;
   const v: Verdict = stale !== undefined ? staleFeed(hour, stale ?? undefined) : { at: hour, says: 'holds', held };
-  lesser(k, v, now, () => `Casey's counters: the hour from ${when(hour, now)} holds ${held} channels, fewer than when it was last read`);
+  lesser(k, v, now, () => `Casey's counters: the hour from ${when(hour, now)} holds ${held} channels, fewer than when it was last read`, whole);
   // the channels are never judged together, so an hour whose look was taken after it fell shows each channel's rows as they
   // are; its look again, whole, is set aside, for the rows it lost would be judged as the channels gone silent
   fell(k, hour, { whole, stale: stale !== undefined, qualifies: () => true }, () => `Casey's counters: the hour from ${when(hour, now)} fell after it was first read`);

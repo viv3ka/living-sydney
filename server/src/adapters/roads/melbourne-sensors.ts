@@ -129,7 +129,7 @@ export function judgePedestrians(input: PedestrianInput & { k: Kept; table?: Map
     }
   }
   const v = stale ? staleFeed(at, input.stale ?? undefined) : judgeFeed({ at, counted, usual, n, held, ...(moreN ? { more, moreN } : {}) });
-  lesser(k, v, now, () => `pedestrian counts: the hour from ${when(at, now)} holds ${held.toLocaleString('en-AU')} people, fewer than when it was last read`);
+  lesser(k, v, now, () => `pedestrian counts: the hour from ${when(at, now)} holds ${held.toLocaleString('en-AU')} people, fewer than when it was last read`, input.whole);
   // the hour as it stands, the counters with minutes still to land holding what they hold
   const asItStands = judgeFeed({ at, counted: counted + comingHeld, usual: usual + coming, n: n + comingN }).says;
   // an hour whose look was taken after it fell, and the hours after it, are shown as counts only if they pass its test; else

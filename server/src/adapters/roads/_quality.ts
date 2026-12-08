@@ -213,12 +213,15 @@ export class Unsound extends Error {}
  * A look at the hour judged last that holds less than the look before it (`fewer`): rows only come in, so it is the portal
  * failing, and fails the poll (`Unsound`, `lesserFailed`), until such looks have stood for `EMPTY_FOR`. Then the look is taken
  * so that the polls stop failing, what it holds the measure of the next, and the hour is marked as fallen (`k.fell`), with the
- * most it held before it fell (`k.fellFrom`): it and the hours after it are held to a test (`fell`). A look that holds no less
- * forgets when they began (`k.lesser`). `now` undefined (a replay, each hour looked at once) never takes one.
+ * most it held before it fell (`k.fellFrom`): it and the hours after it are held to a test (`fell`). The look again at the
+ * hour, whole, once a newer hour has come (`whole`), is taken at once, however long such looks have stood: it is the last, and
+ * set aside (`fell`), and a cut that begins in the ten minutes before the hour shown turns is held as one that begins sooner
+ * (the eighth review, 1). A look that holds no less forgets when they began (`k.lesser`). `now` undefined (a replay, each
+ * hour looked at once) never takes one.
  */
-export function lesser(k: Kept, v: Verdict, now: number | undefined, what: () => string): void {
+export function lesser(k: Kept, v: Verdict, now: number | undefined, what: () => string, whole = false): void {
   if (!fewer(k.feed, v)) { delete k.lesser; return; }
-  if (now == null || k.lesser == null || now - k.lesser < EMPTY_FOR) throw new Unsound(what());
+  if (now == null || (!whole && (k.lesser == null || now - k.lesser < EMPTY_FOR))) throw new Unsound(what());
   delete k.lesser;
   const was = k.feed!.was!;
   k.fellFrom = Math.max(k.fell === v.at ? k.fellFrom ?? 0 : 0, was.held ?? 0);
