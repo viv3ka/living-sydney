@@ -1487,6 +1487,17 @@ riding only where a junction count ties it; Melbourne's riding not. Safe to merg
   the survey's in Greater Dandenong and 3.48 in Hume, while Casey's five counts, never shown to the fit, went
   from 0.12 of the count to 1.56. The reviewer is asked to weigh it on every count outside the central cities
   before anything is built.
+- **Round seven, reviewed** (about 6 pm; scripts in `review-q4/r8/`). Each of the five does what it says;
+  safe for the live site once the log is whole and the round's reader, `r8/log-against.mts`, prints nothing
+  against it. To Q as a short round eight: a cut that begins in the ten minutes before the hour turns is not
+  held (95 to 100 minutes of wrong counts; ten minutes of every sixty open, in round six too; a look again
+  that holds fewer should mark its hour fallen whatever the run's age); the two hours are armed by any fall
+  taken, also one the hour passed, so a real failure after a revision by one person is called two hours late
+  (hold only while the fallen hour was itself held back); a fall called at the hold's end is dated from that
+  hour and not the first held hour that failed; four things no test holds; the held hours' words. Q's bound
+  of two hours stands, and nine tenths for the pedestrian counters only. **Not taken up:** the rule comparing
+  an hour's share of its usual with the fallen hour's, which on a year of the archive would hide true counts
+  on 91 days after a fall; no taken fall has yet been seen, and it waits for the log.
 - **Q's round seven (95e3af1), about 5:25 pm; with the reviewer.** The marks kept in the store (a restart
   inside the ten minutes costs 11 or 13 stale minutes where 27); the fallen hour's whole look tested; a
   counter standing as missing keeps its standing when re-dated; the hours after a fallen hour held to its
