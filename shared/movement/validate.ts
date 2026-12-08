@@ -288,7 +288,17 @@ export function validateMovement(x: unknown): string[] {
   const srcs = c.arr('sources', x.sources) ? (x.sources as unknown[]) : [], cls = c.arr('classes', x.classes) ? (x.classes as unknown[]) : [];
   if (srcs[0] !== null) c.bad('sources[0]', 'not null: source 0 means none');
   if (srcs.length > 64) c.bad('sources', `${srcs.length} sources; six bits hold 64`);
-  srcs.slice(1).forEach((s, i) => { const at = `sources[${i + 1}]`; if (c.obj(at, s)) { c.str(at + '.id', s.id); c.str(at + '.kind', s.kind); c.str(at + '.name', s.name); if (s.licence !== undefined) c.licence(at + '.licence', s.licence); } });
+  srcs.slice(1).forEach((s, i) => {
+    const at = `sources[${i + 1}]`; if (!c.obj(at, s)) return;
+    c.str(at + '.id', s.id); c.str(at + '.kind', s.kind); c.str(at + '.name', s.name); if (s.licence !== undefined) c.licence(at + '.licence', s.licence);
+    // a source's own test apart (decision 5 of 8 December 2026): whole numbers of sites, the median a ratio or null
+    if (s.fit !== undefined && c.obj(at + '.fit', s.fit)) {
+      const f = s.fit, fa = at + '.fit';
+      if (c.int(fa + '.sites', f.sites) && c.int(fa + '.withinThree', f.withinThree, 0, f.sites as number)) c.int(fa + '.withinTwo', f.withinTwo, 0, f.withinThree as number);
+      if (f.median !== null) c.num(fa + '.median', f.median, 0);
+      c.str(fa + '.how', f.how);
+    }
+  });
   if (cls[0] !== null) c.bad('classes[0]', 'not null: class 0 means none');
   if (cls.length > 256) c.bad('classes', `${cls.length} classes; a byte holds 256`);
   cls.slice(1).forEach((k, i) => {
@@ -308,7 +318,9 @@ export function validateMovement(x: unknown): string[] {
     const f = x.fit[m], at = `fit.${m}`; if (!c.obj(at, f) || !Object.keys(f).length) continue;
     if (c.int(at + '.sites', f.sites) && c.int(at + '.withinThree', f.withinThree, 0, f.sites as number)) c.int(at + '.withinTwo', f.withinTwo, 0, f.withinThree as number);
     if (c.arr(at + '.bands', f.bands)) (f.bands as unknown[]).forEach((b, i) => { const ba = `${at}.bands[${i}]`; if (c.obj(ba, b) && c.num(ba + '.under', b.under, 0) && c.int(ba + '.sites', b.sites)) c.int(ba + '.withinTwo', b.withinTwo, 0, b.sites as number); });
-    c.str(at + '.how', f.how);
+    // `how` is the sentence a visitor reads, absent where there is none; `terms` the record's terms (the round on the words)
+    if (f.how !== undefined) c.str(at + '.how', f.how);
+    if (f.terms !== undefined) c.str(at + '.terms', f.terms);
   }
   return c.out;
 }

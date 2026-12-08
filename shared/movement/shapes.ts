@@ -262,7 +262,23 @@ export interface StationsFile {
 
 // ---- movement.json (M) -----------------------------------------------------------------------------------------------------
 
-export interface MovementSource { id: string; kind: string; name: string; asof?: string; licence?: string }
+export interface MovementSource {
+  id: string;
+  kind: string;
+  name: string;
+  asof?: string;
+  licence?: string;
+  /** a source judged apart from the mode's fit (the orchestrator's decision 5 of 8 December 2026): the walks for their own
+   *  sake, on the paths of parks, foreshores and promenades, carry the model's figure under a source of their own whose record
+   *  is its test at the counts named for such places, never in the fit. The panel gives no word of busy or quiet on a link
+   *  naming such a source, and says what the record says. */
+  fit?: SourceFit;
+}
+
+/** A source's test apart: the counts it was tested at, how many came within two and three times their count, the median of
+ *  model over count (null where it cannot be taken), and `how`, the sentence a visitor reads: how the source's figure is
+ *  made, the page saying the record itself from the numbers. */
+export interface SourceFit { sites: number; withinTwo: number; withinThree: number; median: number | null; how: string }
 
 export interface MovementClass {
   key: string;
@@ -294,13 +310,23 @@ export type ScooterBasis = 'observed' | 'estimated' | 'representative';
 export const SCOOTER_BASES: ScooterBasis[] = ['observed', 'estimated', 'representative'];
 
 /** The test on sites the fit was not shown, by band of volume. withinTwo and withinThree are numbers of sites, so a share is
- *  withinTwo / sites (the contract's amendments of 7 December 2026). */
+ *  withinTwo / sites (the contract's amendments of 7 December 2026). Beside the model's record, the record of a flat guess
+ *  over the same sites (each site's guess the median of the other counts), and Spearman's rank correlation of the model
+ *  against the counts, null where it cannot be taken (the amendments from wave 2). */
 export interface Fit {
   sites: number;
   withinTwo: number;
   withinThree: number;
   bands: { under: number; sites: number; withinTwo: number }[];
-  how: string;
+  baseline: { withinTwo: number; withinThree: number };
+  rank: number | null;
+  /** the sentence a visitor reads under "How this is known", and nothing else: how the figure was made and what it rests
+   *  on. Absent where the model has no sentence for the mode (riding until its round): the page then shows nothing. The page
+   *  says the record itself from the numbers above (the contract's amendment of 8 December 2026, the round on the words). */
+  how?: string;
+  /** the record's terms (what "within two", "under", the baseline and the rank are measured against), for whoever reads the
+   *  file; the page does not show them */
+  terms?: string;
 }
 
 export interface MovementFile {

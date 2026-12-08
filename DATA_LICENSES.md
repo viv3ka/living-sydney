@@ -179,6 +179,12 @@ Boston, the upstream city (`tools/bake/cities/boston.py`):
     are not used.
   Nothing in it comes from SelecTree, PlantNET, Which Plant Where, GIFT or VicFlora's images. Rebuild it as
   `tools/nature/trees/build.py` describes.
+- `shared/movement/<city>/visitors.json`: the places visitors go and how many go to each a year, for the walking model,
+  built by `tools/movement/visitors.py`. The places are **OpenStreetMap**'s ([ODbL 1.0](https://www.openstreetmap.org/copyright)).
+  The counts are **Wikidata**'s visitors per year ([P1174](https://www.wikidata.org/wiki/Property:P1174), CC0), and in
+  Sydney the State's onsite visits to its cultural institutions (**Data.NSW**, "Annual Visitation (DCITHS Cultural
+  Institutions)", Creative Commons Attribution as the dataset page states it, no version given; attribute NSW Government).
+  Each place names the source of its count in `src`.
 
 ## Feeds whose terms are not stated or are unclear
 
