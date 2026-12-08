@@ -3,7 +3,7 @@ import { inBounds, type Entity } from '../../../../shared/model.ts';
 import type { CountSite } from '../../../../shared/movement/shapes.ts';
 import { judgeCounter, judgeFeed, quietHours, shownAs, staleFeed, step, when } from '../../../../shared/movement/quality.ts';
 import { readings } from '../env/_readings.ts';
-import { COMING, dated, emptyAnswer, FELL, fell, lesser, lesserFailed, Unsound, countsTable, feedNote, keep, kept, KIND_LABEL, kindOfDay, noCount, quality, remember, tableDays, tableUsual, usualEntity, type Kept } from './_quality.ts';
+import { AFTER, COMING, dated, emptyAnswer, FELL, fell, lesser, lesserFailed, Unsound, countsTable, feedNote, keep, kept, KIND_LABEL, kindOfDay, noCount, quality, remember, tableDays, tableUsual, usualEntity, type Kept } from './_quality.ts';
 
 /**
  * The City of Melbourne's street sensors, from its open data portal (Opendatasoft, CC BY 4.0): the pedestrian counting system
@@ -180,7 +180,7 @@ export function judgePedestrians(input: PedestrianInput & { k: Kept; table?: Map
     // it holds): no count for it, so its usual where the counts table has one, until the rule for missing is met; off the map
     // otherwise
     if (counted && tu == null) continue;
-    out.push(usualEntity({ ...e, t: h[1] }, [[`Usual, ${KIND_LABEL[kindOfDay(at)]} ${span(h[0], h[1])}`, tu, tableDays(site(id), at)]], counted ? (pending ? { ...noCount(qy), why: heldBack === 'fell' ? FELL : COMING } : noCount(qy)) : qy, { name: PEDESTRIANS.name, st: k.feed }, now, at));
+    out.push(usualEntity({ ...e, t: h[1] }, [[`Usual, ${KIND_LABEL[kindOfDay(at)]} ${span(h[0], h[1])}`, tu, tableDays(site(id), at)]], counted ? (pending ? { ...noCount(qy), why: heldBack === 'fell' ? FELL : heldBack === 'after' ? AFTER : COMING } : noCount(qy)) : qy, { name: PEDESTRIANS.name, st: k.feed }, now, at));
   }
   return out;
 }
