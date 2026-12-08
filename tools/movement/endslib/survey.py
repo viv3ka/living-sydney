@@ -308,6 +308,7 @@ def decays(con):
 
 
 # -- walks from work and back to it (the orchestrator's decision 7 of 8 December 2026: lunch held to the survey)
+SHOPPING = 'Buy Something'     # VISTA's destination purpose for a trip to a shop (VISTA_PURPOSE: shopping)
 FROM_WORK = {'out': "origpurp2 = 'Own Workplace' and destpurp1 not in ('At Home', 'Work Related')",
              'back': "destpurp2 = 'Own Workplace' and origpurp1 not in ('At Home', 'Work Related')"}
 
@@ -355,4 +356,26 @@ def from_work(d):
         e['workers'] = round(workers); e['persons'] = round(persons)
         out[dt.lower()] = e
     out['where'] = FROM_WORK
+    return out
+
+
+def shopping(d):
+    """Trips to buy something, by every mode, a person a day, in the three latest waves (VISTA's weighted trips whose
+    destination purpose is Buy Something over its weighted people, as the rates by council are made): how many visits the
+    shops and places to eat take a day, for the walks about a centre (the model's walk.centre, which counts a shop or a
+    place to eat as the visits a day the survey's shopping trips give it)."""
+    import duckdb
+    con = duckdb.connect()
+    tr = ' union all '.join(f"""select persid, dayType daytype, destpurp1, try_cast(replace(trippoststratweight, ',', '') as double) w
+        from read_csv_auto('{d}/trips_vista_{w}.csv', all_varchar=true)""" for w in WAVES_NEW)
+    pp = ' union all '.join(f"""select persid, dayType daytype, try_cast(replace(perspoststratweight, ',', '') as double) w
+        from read_csv_auto('{d}/person_vista_{w}.csv', all_varchar=true)""" for w in WAVES_NEW)
+    con.execute(f"create table pp as select * from ({pp}) where w is not null and not isnan(w)")
+    con.execute(f"create table t as select * from ({tr}) where w > 0")
+    out = {}
+    for dt in ('Weekday', 'Weekend'):
+        persons, = con.execute(f"select sum(w) from pp where daytype = '{dt}'").fetchone()
+        s, n = con.execute(f"""select sum(t.w), count(*) from t join pp using (persid) where t.daytype = '{dt}' and t.destpurp1 = '{SHOPPING}'""").fetchone()
+        out[dt.lower()] = {'perPerson': round(s / persons, 4), 'n': n, 'persons': round(persons)} if n >= MIN_N else {'perPerson': None, 'n': n}
+    out['where'] = f"destpurp1 = '{SHOPPING}', every mode"
     return out

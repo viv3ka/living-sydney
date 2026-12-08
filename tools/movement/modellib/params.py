@@ -6,7 +6,7 @@ rerun it after a rebake.
 import json, os
 
 from . import network as N
-from . import fit as F, week as W, assign as A, leisure as Le, components as Cm
+from . import fit as F, week as W, assign as A, leisure as Le, components as Cm, loads as Ld
 
 STOPS = ('rail', 'tram', 'bus')
 
@@ -67,6 +67,12 @@ def choices():
                                 f'{M}/components.py (VISITOR_WALKS), loads.py (visitor_mass)', unit='walks a visit'),
         'visitorsToPaths': assumed(Cm.VISITOR_PATH_WEIGHT, 'visitors walk to those paths as well, a kilometre of them weighing as one of the places visitors go; the weight is assumed',
                                    f'{M}/components.py (walk.visitors)', unit='a metre of path against a place visitors go'),
+        'centreWalks': assumed(1.0, 'the walks about a centre are laid at one walk a day for each person present a weekday (a cell\'s jobs, the people its stops set down, the visits its shops and places to eat take) and the counts set their scale, between a quarter and four times that; one walk each before the counts speak is assumed',
+                               f'{M}/components.py (walk.centre), loads.py (centre_mass)', unit='walks a person present a weekday'),
+        'centreDraw': assumed(None, 'a cell draws the walks about a centre by its size as a place to go, in visits a weekday: each shop and place to eat takes the visits a place takes by the survey\'s trips to shop (shopVisits), a place to eat in the City of Melbourne by its seats and bar patrons over the seats a place to eat has there, a place visitors go by its visitors a year over 365; that a place draws by those visits is assumed',
+                              f'{M}/loads.py (centre_draw, eat_places, shop_visits)'),
+        'centreBalance': assumed(dict(Ld.BALANCE), 'the walks about a centre are held at both ends by Furness\'s method: each cell sends what it holds, each draws its share of all the walks sent, and the walks that the places in a cell\'s reach cannot take are left unmade; the walks between shops\' decay and reach (2 a km, 800 m) are borrowed for them; the rule is assumed',
+                                 f'{M}/loads.py (balance)'),
         'classes': assumed({'walk': 48, 'ride': 24}, 'how finely the page\'s week tells links apart is a choice, under the contract\'s 256', 'workstream M, tools/movement/model.py (make_week)', unit='classes'),
     }
 
@@ -78,7 +84,7 @@ def _text(o, ind):
     return '{\n' + ',\n'.join(f'{pad}{json.dumps(k)}: {_text(v, ind + 1)}' for k, v in o.items()) + '\n' + ' ' * ind + '}'
 
 
-def record(city, calib, root=N.ROOT, strolls=None):
+def record(city, calib, root=N.ROOT, strolls=None, centre=None):
     """Write the city's stops' decays, the decays of the trips held to the survey's lengths, the walk for its own sake's
     along the paths (`strolls`: {key: the load's legs}) and the shared choices into parameters.json's `model` section, the
     file's last, leaving every other line as it was. Returns the city's decays."""
@@ -106,7 +112,12 @@ def record(city, calib, root=N.ROOT, strolls=None):
         dec[cls] = {'value': round(float(b), 3), 'unit': 'per km',
                     'src': f'computed by workstream M (tools/movement/model.py --parameters): the decay exp(-beta d) at which the walks between {city.capitalize()}\'s {cls} stops and the homes and jobs round them, on the baked network, average {how["target"]} m, {how["basis"]}; they came out at {how["tries"][-1][1]} m',
                     'standing': 'computed'}
-    m = {'stopDecay': m['stopDecay'], 'tripDecay': m['tripDecay']} | choices()
+    if centre:              # the visits a shop or a place to eat takes a weekday (the walks about a centre)
+        v, basis = centre['shopVisits']
+        m.setdefault('shopVisits', {})[city] = {'value': round(float(v), 1), 'unit': 'visits a place a weekday',
+                                                'src': f'computed by workstream M (tools/movement/model.py --parameters): {basis}; places to eat {centre["eatPlaces"]}',
+                                                'standing': 'computed'}
+    m = {'stopDecay': m['stopDecay'], 'tripDecay': m['tripDecay']} | ({'shopVisits': m['shopVisits']} if 'shopVisits' in m else {}) | choices()
     head = text[:text.index(',\n "model": {')] if '\n "model": {' in text else text.rstrip()[:-1].rstrip()
     out = head + ',\n "model": ' + _text(m, 1) + '\n}\n'
     P2 = json.loads(out); P.pop('model', None); P2m = P2.pop('model')

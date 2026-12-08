@@ -13,7 +13,10 @@ counts, one scale each over the whole week, so that a component's hours are its 
 its laid level (RATIO_LIMIT). The misses are measured in logs, each site weighing alike. The city's kilometres against the
 survey's are reported beside each form, not held: a street count sees walkers the survey of residents does not.
 
-Three forms, simplest first (FORMS): the model as laid; its scalable components at one level; each at its own. Each is
+Three forms, simplest first (FORMS): the model as laid; its scalable components at one level; each at its own. With the
+walks about a centre (decision 9), four (CENTRE_FORMS): the model as laid without them; the walks between shops at one
+level without them; the walks about a centre at one scale, the walks between shops folded into them; the two beside each
+other, each at its own scale. Each is
 tested the same way: each site left out in turn with every site within 250 m of it (`training`), so that no neighbour vouches
 for it. A form is written only if it beats every simpler one there, with more sites within two and a smaller root mean
 square of the misses in logs (`choose`). Beside them stand the yardsticks (`guesses`): the flat guess (the other sites'
@@ -222,9 +225,30 @@ class Table:
 
 RATIO_LIMIT = 4.0   # a fitted component's scale lies between a quarter and four times its laid level
 FORMS = ('laid', 'level', 'fit')       # simplest first
+# with the walks about a centre (the orchestrator's decision 9 of 8 December 2026): the model as laid without them, the walks
+# between shops at one level without them, the walks about a centre at one scale with the walks between shops folded into
+# them, and the two beside each other, each at its own scale; simplest first
+CENTRE_FORMS = ('laid', 'level', 'centre', 'beside')
 FORM_WORDS = {'laid': 'the model as laid: every component at scale one',
               'level': 'the model as laid, the components the counts may scale taken together at one level',
-              'fit': 'each component the counts may scale at its own level'}
+              'fit': 'each component the counts may scale at its own level',
+              'centre': 'the walks about a centre at one scale fitted to the counts, the walks between shops folded into them',
+              'beside': 'the walks about a centre beside the walks between shops, each at its own scale'}
+WITHOUT = ', without the walks about a centre'
+
+
+def centre(T):
+    """Which of the fitted components is the walks about a centre."""
+    return np.array([getattr(c, 'key', '').endswith('.centre') for c in T.fitted], bool)
+
+
+def forms(T):
+    """The forms tried for a table's mode, simplest first."""
+    return CENTRE_FORMS if centre(T).any() else FORMS
+
+
+def form_words(T, f):
+    return FORM_WORDS[f] + (WITHOUT if f in ('laid', 'level') and centre(T).any() else '')
 
 
 def free(T):
@@ -233,12 +257,29 @@ def free(T):
     return np.array([c.kind != 'stops' for c in T.fitted], bool)
 
 
+def spec(T, form):
+    """What a form does with each fitted component: 'laid' (scale one: the walks to stops always), 'off' (left out: the
+    walks about a centre in the forms without them, the walks between shops when folded into them), or the index of the
+    scale fitted for it (components sharing an index share a scale)."""
+    fr, ce = free(T), centre(T); out = []
+    k = 0
+    for j in range(len(T.fitted)):
+        if not fr[j]: out.append('laid'); continue
+        if form == 'laid': out.append('off' if ce[j] else 'laid')
+        elif form == 'level': out.append('off' if ce[j] else 0)
+        elif form == 'centre': out.append(0 if ce[j] else 'off')
+        elif form in ('fit', 'beside'): out.append(k); k += 1
+        else: raise ValueError(form)
+    return out
+
+
 def scales(T, form, x=(1.0,)):
-    """Scales (bands, fitted) of a form: one everywhere, the free components at x (one level, or one each), the same in
-    every band: a component's hours are its rhythm's."""
-    S = np.ones((len(BAND_KEYS), len(T.fitted))); fr = free(T)
-    if form == 'level': S[:, fr] = float(np.ravel(x)[0])
-    elif form == 'fit': S[:, fr] = np.asarray(x, float)[None, :]
+    """Scales (bands, fitted) of a form: the free components as `spec` says, at x (one level, or one each), the same in every
+    band: a component's hours are its rhythm's."""
+    S = np.ones((len(BAND_KEYS), len(T.fitted))); x = np.ravel(np.asarray(x, float))
+    for j, s in enumerate(spec(T, form)):
+        if s == 'off': S[:, j] = 0.0
+        elif s != 'laid': S[:, j] = x[s] if s < len(x) else x[0]
     return S
 
 
@@ -246,12 +287,13 @@ def fit_form(T, rows, form):
     """A form's scales from the sites `rows` (indices): each band a site counted set against the model over the same hours,
     the miss measured in logs, each site weighing alike whatever bands it counted (less by its age), the scales within
     RATIO_LIMIT of one."""
-    fr = free(T)
-    if form == 'laid' or not fr.any(): return scales(T, 'laid')
+    sp = spec(T, form); groups = sorted({s for s in sp if not isinstance(s, str)})
+    if not groups: return scales(T, form)
     r = np.asarray(rows, np.int64); y = T.y[r]; ok = np.isfinite(y) & (y > 0); r, y, ok = r[ok.any(1)], y[ok.any(1)], ok[ok.any(1)]
     if len(r) < 3: return scales(T, 'laid')
-    base = T.H[r] + T.X[r][:, :, ~fr].sum(2); Xf = T.X[r][:, :, fr]
-    if form == 'level': Xf = Xf.sum(2, keepdims=True)
+    one = np.array([s == 'laid' for s in sp], bool)
+    base = T.H[r] + T.X[r][:, :, one].sum(2)
+    Xf = np.stack([T.X[r][:, :, [j for j, s in enumerate(sp) if s == g]].sum(2) for g in groups], 2)
     w = np.broadcast_to((((1 - AGE_WEIGHT) ** T.age[r]) / np.sqrt(ok.sum(1)))[:, None], y.shape)[ok]
     yy, bb, XX = y[ok], base[ok], Xf[ok]
     lim = np.log(RATIO_LIMIT)
@@ -282,10 +324,10 @@ def beats(a, b):
 
 def choose(sc):
     """The form written: the most elaborate that beats every simpler one at the sites left out with their neighbours; the
-    model as laid if none does. sc: {form: scores}."""
-    best = 'laid'
-    for i, f in enumerate(FORMS[1:], 1):
-        if f in sc and all(beats(sc[f], sc[g]) for g in FORMS[:i] if g in sc): best = f
+    model as laid if none does. sc: {form: scores}, simplest first."""
+    order = list(sc); best = order[0] if order else 'laid'
+    for i, f in enumerate(order[1:], 1):
+        if all(beats(sc[f], sc[g]) for g in order[:i]): best = f
     return best
 
 

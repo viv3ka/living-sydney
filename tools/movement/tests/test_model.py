@@ -1132,7 +1132,7 @@ class HeldAndLaid(unittest.TestCase):
         self.assertAlmostEqual(Cm.trip_length('melbourne', c, ROOT)[0], fw['meanKm'] * 1000)
         # the visitors stand at their laid level: the walks between shops are the one walk the counts scale
         self.assertTrue(comps['walk.visitors'].fixed); self.assertEqual(comps['walk.visitors'].origin, 'visitors')
-        self.assertEqual([k for k, c in comps.items() if c.mode == 'walk' and not c.fixed and c.kind != 'stops'], ['walk.amenity'])
+        self.assertEqual([k for k, c in comps.items() if c.mode == 'walk' and not c.fixed and c.kind != 'stops'], ['walk.amenity', 'walk.centre'])
 
     def test_no_walk_from_work_is_laid_twice(self):
         from modellib import components as Cm
@@ -1224,6 +1224,93 @@ class Words(unittest.TestCase):
         for k, v in Pm.choices().items():
             self.assertIsNone(bad.search(v['why']), f'{k}: {v["why"]}')
             self.assertLessEqual(len(re.findall(r'\bassum', v['why'], re.I)), 1, k)
+
+
+
+class WalksAboutACentre(unittest.TestCase):
+    """The orchestrator's decision 9 of 8 December 2026: the walks about a centre, held at both ends, one scale fitted, and
+    the left-out rule choosing between the model without them, with them, and with them beside the walks between shops."""
+
+    def setUp(self):
+        from modellib import loads as Ld
+        self.Ld = Ld; self.net = grid_net(); self.G = A.Graph(self.net, 'walk', 'metric')
+
+    def run_balanced(self, O_xy, O, D_xy, D, reach):
+        G = self.G; oa, da = G.attach(O_xy, k=1), G.attach(D_xy, k=1); cols = [dict(o=0, d=0, beta=2.0, reach=reach)]
+        O2, D2, how = self.Ld.balance(G, O_xy, oa, O, D_xy, da, D, cols, 1500, 1)
+        _, st = A.run(G, O_xy, oa, O2, D_xy, da, D2, cols, block=1500, batch=16, procs=1, arrivals=True)
+        return O2[:, 0], st, how
+
+    def test_each_end_holds_where_it_can(self):
+        """Two origins that both reach two destinations: each origin sends its mass, each destination draws its share of
+        all that is sent (its weight over the weights'), and the run lays exactly what was balanced."""
+        O_xy = np.array([[200.0, 200.0], [600.0, 600.0]]); O = np.array([[300.0], [100.0]])
+        D_xy = np.array([[250.0, 200.0], [550.0, 600.0]]); D = np.array([[1.0], [3.0]])
+        sent, st, how = self.run_balanced(O_xy, O, D_xy, D, 3000)
+        np.testing.assert_allclose(sent, [300.0, 100.0], rtol=1e-4)
+        np.testing.assert_allclose(st['arrive'][0], [100.0, 300.0], rtol=0.01)       # held at the far end, against the decay
+        self.assertAlmostEqual(float(st['trips'][0]), 400.0, delta=0.5)
+        self.assertLess(how['unmade'], 1.0)
+
+    def test_one_cafe_cannot_draw_a_hospitals_staff(self):
+        """A hospital whose only place in reach is one cafe: the cafe draws its share of all the walks and no more, and the
+        hospital's walks beyond it are not made; a centre's destinations draw from its own origins."""
+        O_xy = np.array([[0.0, 0.0], [800.0, 800.0]]); O = np.array([[1000.0], [100.0]])
+        xs, ys = np.meshgrid([750.0, 800.0, 850.0], [750.0, 800.0, 850.0])
+        D_xy = np.vstack([[[50.0, 0.0]], np.column_stack([xs.ravel(), ys.ravel()])]); D = np.ones((10, 1))
+        sent, st, how = self.run_balanced(O_xy, O, D_xy, D, 300)
+        share = 1100.0 / 10
+        self.assertLessEqual(float(st['arrive'][0][0]), share * 1.01)                # the cafe: its share, not the hospital's thousand
+        self.assertLessEqual(sent[0], share * 1.01); self.assertAlmostEqual(sent[1], 100.0, delta=0.1)
+        self.assertGreater(how['unmade'], 800.0)
+        self.assertTrue(np.all(st['arrive'][0][1:] <= share * 1.01))
+
+    def test_the_weights_of_a_centre(self):
+        """People present (jobs, the people a stop sets down, a shop's visits) send; places to go draw, a place to eat by its
+        seats where the registry counts them, a place visitors go by its visitors a day."""
+        from types import SimpleNamespace as NS
+        h, w = 2, 3
+        arr = {'jobs': np.array([[100.0, 0, 0], [0, 0, 0]]), 'shops': np.array([[0, 2.0, 0], [0, 0, 0]]), 'food': np.array([[0, 1.0, 0], [0, 0, 4.0]]),
+               'food_seats': np.array([[0, 30.0, 0], [0, 0, 0]]), 'bar_patrons': np.zeros((h, w)), 'residents': np.full((h, w), 10.0)}
+        ends = NS(a=lambda n: arr.get(n, np.zeros((h, w))), has=lambda n: n in arr, n0=0.0, x0=0.0, cell=100.0, h=h, w=w)
+        stops = NS(xy=np.array([[250.0, 150.0]]), day=lambda what: np.array([40.0]))
+        fake = NS(ends=ends, stops=stops, shop_visits=lambda: (5.0, 'five'), visitor_mass=lambda: np.zeros((h, w)))
+        fake.eat_places = lambda: self.Ld.Inputs.eat_places(fake)
+        m = self.Ld.Inputs.centre_mass(fake)
+        np.testing.assert_allclose(m, [[100.0, 15.0, 0], [0, 0, 40.0 + 20.0]])
+        d = self.Ld.Inputs.centre_draw(fake)
+        # 30 seats in the one cell that counts them, over its one place to eat: 30 a place; the place to eat without seats counts one
+        np.testing.assert_allclose(d, [[0, 5.0 * (2 + 1), 0], [0, 0, 5.0 * 4]])
+
+    def table(self, truth):
+        """Sites against stops (laid), the walks between shops and the walks about a centre, counted at truth's scales."""
+        from types import SimpleNamespace as NS
+        rng = np.random.default_rng(4); n, B = 60, len(F.BAND_KEYS)
+        X = rng.uniform(10, 1000, (n, B, 3)); H = rng.uniform(10, 200, (n, B))
+        y = H + X[:, :, 0] + X[:, :, 1] * truth[0] + X[:, :, 2] * truth[1]
+        comps = [NS(kind='stops', key='walk.rail'), NS(kind='cells', key='walk.amenity'), NS(kind='cells', key='walk.centre')]
+        return NS(y=y, H=H, X=X, Hf=H, Xf=X, age=np.zeros(n), fitted=comps, xy=np.column_stack([np.arange(n) * 1000.0, np.zeros(n)]), sites=[NS(src='s')] * n)
+
+    def test_the_forms_with_and_without_it(self):
+        T = self.table((0.0, 2.0))
+        self.assertEqual(F.forms(T), ('laid', 'level', 'centre', 'beside'))
+        self.assertEqual(F.scales(T, 'laid')[0].tolist(), [1.0, 1.0, 0.0])             # the model as laid, without it
+        self.assertEqual(F.scales(T, 'level', [3.0])[0].tolist(), [1.0, 3.0, 0.0])
+        self.assertEqual(F.scales(T, 'centre', [2.0])[0].tolist(), [1.0, 0.0, 2.0])    # the walks between shops folded into it
+        self.assertEqual(F.scales(T, 'beside', [0.5, 2.0])[0].tolist(), [1.0, 0.5, 2.0])
+        np.testing.assert_allclose(F.fit_form(T, np.arange(60), 'centre')[:, 2], 2.0, rtol=1e-3)
+        S = F.fit_form(self.table((0.5, 2.0)), np.arange(60), 'beside'); np.testing.assert_allclose(S[0, 1:], [0.5, 2.0], rtol=1e-3)
+        self.assertTrue(F.form_words(T, 'laid').endswith(F.WITHOUT))
+        s = lambda w, e: {'sites': 100, 'withinTwo': w, 'rmsLog': e}
+        self.assertEqual(F.choose({'laid': s(50, 1.0), 'level': s(55, 0.95), 'centre': s(70, 0.8), 'beside': s(71, 0.85)}), 'centre')
+        self.assertEqual(F.choose({'laid': s(50, 1.0), 'level': s(55, 0.95), 'centre': s(54, 0.8), 'beside': s(71, 0.7)}), 'beside')
+        self.assertEqual(F.choose({'laid': s(50, 1.0), 'level': s(55, 0.95), 'centre': s(54, 0.8), 'beside': s(54, 0.7)}), 'level')
+
+    def test_riding_keeps_its_three_forms(self):
+        from types import SimpleNamespace as NS
+        T = NS(fitted=[NS(kind='cells', key='ride.work'), NS(kind='cells', key='ride.errands')])
+        self.assertEqual(F.forms(T), F.FORMS)
+        self.assertEqual(F.scales(T, 'fit', [0.5, 2.0])[0].tolist(), [0.5, 2.0])
 
 if __name__ == '__main__':
     unittest.main()

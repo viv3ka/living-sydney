@@ -95,7 +95,7 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
     loads, infos = run_loads(inp, comps, calib)
     if parameters and not box_only:
         from modellib import params as Pm
-        N.log(f'{city}: wrote into parameters.json the decays {Pm.record(city, calib, strolls={c.key: infos[c.key].get("legs") or {} for c in comps if c.stroll})}')
+        N.log(f'{city}: wrote into parameters.json the decays {Pm.record(city, calib, strolls={c.key: infos[c.key].get("legs") or {} for c in comps if c.stroll}, centre={'shopVisits': inp.shop_visits(), 'eatPlaces': inp.eat_places()[1]} if any(c.balanced for c in comps) else None)}')
     if stage == 'loads': return
     sites, _ = Cn.load(city)
     sites = Cn.match(inp.net, sites, E.grid, graphs={m: inp.graph(m) for m in modes}, streets=Wy.load(city, sites, E.grid, inp.root))
@@ -105,7 +105,7 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
     marked = bool(inp.net.pushed.any())          # where riders walk their bicycles: the bake's marks, else the model's rule
     gaps = {'by': 'bake' if marked else 'model', 'links': int(A.gaps(inp.net).sum())}
     N.log(f'{city}: riders walk their bicycles on {gaps["links"]:,} links, ' + ('those the bake marks' if marked else 'found by the model\'s rule (the bake marks none)'))
-    rep = {'city': city, 'version': inp.net.version, 'bake': inp.net.bake, 'box': box, 'pushGaps': gaps, 'components': [c.describe() | {'load': {k: infos[c.key].get(k) for k in ('origins', 'trips', 'lost', 'meanKm', 'medianM', 'pairs', 'legs')}} for c in comps],
+    rep = {'city': city, 'version': inp.net.version, 'bake': inp.net.bake, 'box': box, 'pushGaps': gaps, 'components': [c.describe() | {'load': {k: infos[c.key].get(k) for k in ('origins', 'trips', 'lost', 'meanKm', 'medianM', 'pairs', 'legs', 'balance')}} for c in comps],
            'calibration': calib, 'modes': {}}
     fits = {}
     for mode in modes:
@@ -117,14 +117,14 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
         fits[mode] = (T, S, LG, form, fitset, why, thin, unseen, pu, lo, um)
         if T.apart.any():
             ya, pa = T.weekday(*T.lo_apart); unseen = np.where(T.apart, ya, unseen); pu = np.where(T.apart, pa, pu)
-        rep['modes'][mode] = {'form': chosen, 'formWords': F.FORM_WORDS[chosen], 'forms': forms, 'test': rows, 'testAll': every, 'carried': carried,
+        rep['modes'][mode] = {'form': chosen, 'formWords': F.form_words(T, chosen), 'forms': forms, 'test': rows, 'testAll': every, 'carried': carried,
                               'apart': forms.get('apart'),
                               'scales': {c.key: dict(zip(BAND_KEYS, np.round(S[:, i], 5).tolist())) for i, c in enumerate(T.fitted)},
                               'sites': {'matched': len(T.sites), 'fit': int(fitset.sum()), 'apart': int(T.apart.sum()), 'heldOut': int(sum(w is not None for w in why)), 'thin': int(thin.sum()),
                                         'keptOut': kept_out_list(T.sites)}, 'bandsBy': 'model',
                               'unmatched': Cn.unmatched([s for s in sites if s.mode == mode])}
         for u in rep['modes'][mode]['unmatched']: print(f"{mode}: matched to no link: {u['name'][:60]} ({u['src']}; nearest {u['metres']} m)")
-        print(f'{mode}: wrote {F.FORM_WORDS[chosen]}; test:')
+        print(f'{mode}: wrote {F.form_words(T, chosen)}; test:')
         for r in rows + [every]: print(f"   {r['set'][:70]:70s} {r.get('sites', 0):4d} sites, within 2x {r.get('withinTwo', 0)}, 3x {r.get('withinThree', 0)}; "
                                        f"baseline {r.get('baseline', {}).get('withinTwo')}, {r.get('baseline', {}).get('withinThree')}; rank {r.get('rank')}")
         ratio = np.where(np.isfinite(unseen), pu / unseen, np.nan)
@@ -200,7 +200,7 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
                               'model before any count corrects it; both average days by the written class\'s weekend levels')
             del alone
             rep['modes'][mode]['harbourBridge'] = hb
-    if 'walk' in fits: rep['councils'] = R.councils(inp, comps, fits['walk'][1], fits['walk'][3])
+    if 'walk' in fits: rep['councils'] = R.councils(inp, comps, fits['walk'][1], fits['walk'][3], infos)
     movement = {'asof': inputs_asof(city), 'volume': {'per': 14}, 'sources': sources.list, 'classes': classes,
                 'fit': {m: fit_json(rep['modes'][m]) if m in rep['modes'] else {} for m in ('walk', 'ride')}}
     with open(os.path.join(wd, f'movement-{tag}.json'), 'w') as f: json.dump(movement, f, separators=(',', ':'))
@@ -273,7 +273,7 @@ def carried_over(city, mode, T, comps):
     mf, name = melbourne_fit(mode)
     if not mf: return {'why': "no fit of Melbourne's yet"}
     fs = [name]
-    S = np.array([[mf['scales'][c.key][b] for c in T.fitted] for b in BAND_KEYS])
+    S = np.array([[(mf['scales'].get(c.key) or {}).get(b, 0.0) for c in T.fitted] for b in BAND_KEYS])     # a component Melbourne's fit lacks is absent from it
     P, Pf = T.predict(S), T.predict(S, full=True); y, p = T.weekday(P, Pf)
     return {'from': fs[-1], 'form': mf.get('form'), **F.scores(y, p), 'bands': F.by_volume(y, p, T.day(Pf))}
 
@@ -301,18 +301,18 @@ def fit_mode(city, mode, comps, loads, infos, inp, sites, E, verbose=True):
         from modellib import report as R
         T.K, T.Kh = Ld.band_km(inp, cm, loads, infos); T.Ksurvey = R.survey_km_bands(inp, mode)
     forms, fitted, aparts, table = {}, {}, {}, {}
-    for f in F.FORMS:
+    for f in F.forms(T):
         S = F.fit_form(T, np.nonzero(fitset)[0], f); lo = F.left_out(T, fitset, f)
         y1, p1 = T.weekday(*lo); y2, p2 = T.weekday(T.predict(S), T.predict(S, full=True))
         aparts[f] = F.left_out(T, fitset, f, at=apart); ya, pa = T.weekday(*aparts[f])
         fr = F.free(T)
-        forms[f] = {'words': F.FORM_WORDS[f], 'leftOut': F.scores(np.where(fitset, y1, np.nan), p1), 'heldOut': F.scores(np.where(ho, y2, np.nan), p2),
+        forms[f] = {'words': F.form_words(T, f), 'leftOut': F.scores(np.where(fitset, y1, np.nan), p1), 'heldOut': F.scores(np.where(ho, y2, np.nan), p2),
                     'apart': F.scores(np.where(apart, ya, np.nan), pa),
                     'scales': {c.key: round(float(S[0, j]), 4) for j, c in enumerate(T.fitted) if fr[j]}}
         if getattr(T, 'K', None) is not None:
             forms[f]['kmRatio'] = round(float(sum(S[bi] @ T.K[bi] + T.Kh[bi] for bi in wd) / max(T.Ksurvey[wd].sum(), 1.0)), 3)
         fitted[f] = (S, lo, p1, p2)
-    chosen = F.choose({f: forms[f]['leftOut'] for f in F.FORMS})
+    chosen = F.choose({f: forms[f]['leftOut'] for f in F.forms(T)})
     # the yardsticks, left out the same way: the counts' own levels, and the whole model as laid times one level fitted in
     # logs (which moves the held components off the survey, so is never written)
     L1 = F.scales(T, 'laid'); y, p_laid = T.weekday(T.predict(L1), T.predict(L1, full=True)); g = F.guesses(T, y, fitset, apart)
@@ -329,12 +329,15 @@ def fit_mode(city, mode, comps, loads, infos, inp, sites, E, verbose=True):
     sound = bool(ap.get('sites', 0) and F.beats(ap, fl) and F.beats(ap, di) and 0.5 <= ap.get('medianRatio', 0) <= 2.0)
     table['apart'] = {'rule': F.APART, 'sites': int(apart.sum()), 'written': ap, 'flat': fl, 'distance': di, 'sound': sound,
                       'soundIf': SOUND_IF, 'names': [T.sites[k].name for k in np.nonzero(apart)[0]]} if apart.any() else None
+    if getattr(T, 'K', None) is not None:      # each fitted component's kilometres a weekday as written, the held ones', the survey's
+        table['km'] = {'byComponent': {c.key: round(float(sum(S[bi, j] * T.K[bi, j] for bi in wd))) for j, c in enumerate(T.fitted)},
+                       'held': round(float(T.Kh[wd].sum())), 'survey': round(float(T.Ksurvey[wd].sum()))}
     table.update({'forms': forms, 'yardsticks': yards, 'chosen': chosen,
              'how': 'a form is written if, at the sites left out with their neighbours, it beats every simpler form: more within two and '
                     'a smaller root mean square of the misses in logs; the model as laid if none does'})
     if verbose:
         print(f'{mode}: {len(T.sites)} sites matched, {fitset.sum()} in the fit, {sum(w is not None for w in why)} held out, {thin.sum()} kept out')
-        for f in F.FORMS:
+        for f in F.forms(T):
             a = forms[f]['leftOut']; h = forms[f]['heldOut']
             print(f"  {f:7s} left out {a.get('withinTwo')} ({a.get('withinThree')}) of {a.get('sites')}, rms log {a.get('rmsLog')}, median {a.get('medianRatio')} | "
                   f"held out {h.get('withinTwo')} of {h.get('sites')} | km x{forms[f].get('kmRatio')} | {forms[f]['scales']}")

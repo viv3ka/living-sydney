@@ -8,7 +8,7 @@ carries a Wikidata item, when that item gives a count.
 
 How many go to each a year, the first that holds:
 1. an open government count the registry records: the State's cultural institutions' onsite visits (data.nsw.gov.au,
-   CC BY, the trip ends' visits.json), at the four with one site, placed by the trip ends at OpenStreetMap's place of that
+   Creative Commons Attribution, the trip ends' visits.json), at the four with one site, placed by the trip ends at OpenStreetMap's place of that
    name;
 2. Wikidata's visitors per year (P1174, CC0) on the place's item: the statement of the latest date (point in time, end
    or start), a preferred one before a normal one, a deprecated one never;
@@ -129,7 +129,8 @@ def build(city, pbf=None, fetch=wikidata_visitors):
         'shape': {'places[]': 'ref (OpenStreetMap: n node, w way, r relation; null for a place the State\'s table placed alone), name, kind (OpenStreetMap\'s tourism, venue:<kind> for S\'s venues, institution), lat, lon, wikidata (the item it names), visitors (a year), year, src (nsw_visits or wikidata), wikidataVisitors (Wikidata\'s, where the State\'s count was taken before it)'},
         'sources': {'osm': {'name': 'OpenStreetMap, the bake\'s extract', 'licence': 'ODbL 1.0', 'url': 'https://www.openstreetmap.org/copyright'},
                     'wikidata': {'name': 'Wikidata, visitors per year (P1174)', 'licence': 'CC0 1.0', 'url': 'https://www.wikidata.org/wiki/Property:P1174', 'retrieved': today},
-                    **({'nsw_visits': {'name': 'Annual visitation to the State\'s cultural institutions, 2024-25 (data.nsw.gov.au)', 'licence': 'CC BY 4.0; attribute NSW Government',
+                    **({'nsw_visits': {'name': 'Annual Visitation (DCITHS Cultural Institutions), Department of Creative Industries, Tourism, Hospitality and Sport (Data.NSW), its file Annual Visitation DCITHS Cultural Institutions.xlsx: onsite visits as each institution\'s annual report gives them, 2024-25',
+                                       'licence': 'Creative Commons Attribution, as the dataset page states it (no version given); attribute NSW Government',
                                        'url': 'https://data.nsw.gov.au/data/dataset/59ca6acc-8b14-4e53-a7d1-a82af31af27f'}} if os.path.exists(nsw) else {}),
                     'venues': {'name': 'S\'s grounds and venues (shared/movement/' + city + '/stations.json), their Wikidata items', 'licence': 'CC0 1.0'}},
         'places': P,

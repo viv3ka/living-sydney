@@ -35,13 +35,14 @@ def busiest(net, idx, people, sites, stops, grid, k=10, apart=150.0):
 HOMES = ('survey', 'walk_home')        # the held components laid from homes: each council's residents' trips
 
 
-def councils(inp, comps, scales=None, form=None):
+def councils(inp, comps, scales=None, form=None, infos=None):
     """Each council's walking trips by its residents on a weekday, the model's against the survey's (trips a person times the
     residents counted in the cells it holds). `model` is the components held to the survey and laid from homes, at their
     origins; `withFitted` adds, where the sum form was kept, the other walking trips: those laid from jobs and from the places
     visitors go at their laid level, and the walks between shops at their scales over a weekday (not the walks to and from
     stops, which the surveys count as legs of a trip by train, tram or bus). The log form's fitted terms are not trips, so
-    there it is left out.
+    there it is left out. The walks about a centre are counted where they start, as balanced (loads.balance), at their
+    scale; `withoutCentre` is the same without them, so that the two can be set side by side.
 
     For the held components `model` against `survey` is an identity, not a test: they are laid from each cell's residents at
     the survey's trips a resident (`components.py`), so each council's ratio is one but for the cells the run's box cuts and
@@ -50,7 +51,7 @@ def councils(inp, comps, scales=None, form=None):
     rates, default = Cm.survey_rates(inp.city, 'walk', inp.root)
     res = inp.ends.a('residents'); cidx = inp.cidx; nc = len(inp.codes) + 1
     where = np.where(cidx >= 0, cidx, len(inp.codes)).ravel()
-    model = np.zeros(nc); extra = np.zeros(nc)
+    model = np.zeros(nc); extra = np.zeros(nc); centre = np.zeros(nc)
     fitted = [c for c in comps if not c.fixed]
     for c in comps:
         if c.mode != 'walk': continue
@@ -59,7 +60,10 @@ def councils(inp, comps, scales=None, form=None):
         elif scales is not None and form == 'sum' and c.kind != 'stops':
             j = [f.key for f in fitted].index(c.key)
             mult = sum(scales[bi, j] * c.band_share(b) for bi, b in enumerate(BAND_KEYS) if b in BANDS)
-            extra += mult * np.bincount(where, weights=inp.origin_mass(c).ravel(), minlength=nc)
+            if getattr(c, 'balanced', False):
+                by = ((infos or {}).get(c.key) or {}).get('balance', {}).get('sentByCouncil') or {}
+                centre += mult * np.array([by.get(str(code), 0.0) for code in inp.codes] + [0.0])
+            else: extra += mult * np.bincount(where, weights=inp.origin_mass(c).ravel(), minlength=nc)
     pop = np.bincount(where, weights=res.ravel(), minlength=nc)
     out = []
     for i, code in enumerate(inp.codes):
@@ -67,8 +71,11 @@ def councils(inp, comps, scales=None, form=None):
         survey = rates[code][0] * pop[i]
         out.append({'code': code, 'name': str(inp.cnames[i]), 'residents': round(float(pop[i])), 'survey': round(float(survey)), 'model': round(float(model[i])),
                     'ratio': round(float(model[i] / survey), 3) if survey > 0 else None,
-                    'withFitted': round(float(model[i] + extra[i])) if form == 'sum' else None,
-                    'ratioWithFitted': round(float((model[i] + extra[i]) / survey), 3) if form == 'sum' and survey > 0 else None, 'basis': rates[code][1]})
+                    'withFitted': round(float(model[i] + extra[i] + centre[i])) if form == 'sum' else None,
+                    'ratioWithFitted': round(float((model[i] + extra[i] + centre[i]) / survey), 3) if form == 'sum' and survey > 0 else None,
+                    **({'withoutCentre': round(float(model[i] + extra[i])), 'ratioWithoutCentre': round(float((model[i] + extra[i]) / survey), 3) if survey > 0 else None}
+                       if form == 'sum' and centre.any() else {}),
+                    'basis': rates[code][1]})
     return out
 
 

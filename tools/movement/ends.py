@@ -452,6 +452,7 @@ def totals_part(city, dl, out, c):
                                'inBox': round(pop[1], 4) if pop else None, 'waves': list(survey.WAVES_NEW), **e})
         T['all'] = v['all']; T['rhythms'] = v['rhythms']; T['tripLengths'] = v['tripLengths']; T['walkLegs'] = v['walkLegs']; T['decays'] = dec
         T['fromWork'] = survey.from_work(os.path.join(dl, 'vista'))
+        T['shopping'] = survey.shopping(os.path.join(dl, 'vista'))
         sc = v['scooters']
         code_of = {a['vistaName']: a['code'] for a in T['areas']}
         sc['byCouncil'] = {vname: {'code': code_of.get(vname), 'name': lga_name.get(code_of.get(vname), vname), **e} for vname, e in sc['byCouncil'].items()}
@@ -474,6 +475,7 @@ def totals_part(city, dl, out, c):
                       'walkLegs[weekday|weekend]': 'walkTrips and walkKm (trips made on foot), legs and legKm (walking legs of trips by another mode, a day), their shares of all walking, and by mode: legsPerTrip, legKmPerTrip',
                       'decays': 'the fits behind parameters.json reach.walkDecay.school and .visitors, and the same method on walks to work and to shops beside Iacono et al.\'s values',
                       'fromWork[weekday|weekend]': 'walks from the walker\'s own workplace to anywhere but home or other work, and back to it (where gives VISTA\'s fields): perWorker and perPerson (weighted, a day), n, meanKm, median, out and back the same, shares (24, by the hour they start), byPurpose[purpose]: n (unweighted, as the rhythms count trips) and weighted (wave-normalised weights), workers and persons (weighted)',
+                      'shopping[weekday|weekend]': 'trips to buy something by every mode (where gives VISTA\'s field): perPerson (weighted, a day), n (trips in the sample), persons (weighted)',
                       'scooters': 'all, byDay[weekday|weekend], byPurpose[purpose], byHours[night|morning|middle|afternoon|evening], byCouncil[VISTA name] (with code and name): share (weighted), ci95, ridingTrips, scooterTrips, effectiveTrips; share null with why below 30 riding trips; thin where fewer than ten scooter trips',
                       'modes': MODES, 'purposes': sorted(set(survey.VISTA_PURPOSE.values()) | {'other'})}
         T['notes'] = [f'VISTA names its councils as they are now: {", ".join(unmatched) or "all"} matched to the 2021 boundaries by name (Merri-bek as Moreland).',

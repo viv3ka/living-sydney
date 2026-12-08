@@ -15,8 +15,10 @@ Two kinds of component:
   (`purpose_share`), so that none is laid twice.
 - fitted (`fitted`): trips whose number no survey gives by place: walking to and from stations and stops (their masses are
   S's alightings and boardings, people; they stand at their laid level), visitors (from each place's visitors a year:
-  visitors.py; they stand at their laid level), shops to shops (the one walk the counts scale). One scale for each band
-  of the day, found from the counters (fit.py).
+  visitors.py; they stand at their laid level), shops to shops, and the walks about a centre (`walk.centre`, the
+  orchestrator's decision 9 of 8 December 2026: the walking a household survey misses about a centre, between one thing and
+  the next, by people present there; balanced at both ends, loads.balance). The last two are the walks the counts scale,
+  one scale each over the week (fit.py), and the left-out rule says which of them is written.
 
 A rhythm is 24 shares of a day for a weekday, a Saturday and a Sunday, with the Saturday's and Sunday's level against a
 weekday's. A fixed component's rhythm is the survey's for its purposes; a fitted component's rhythm only shapes the hours
@@ -45,6 +47,10 @@ VISITOR_PATH_WEIGHT = 0.001     # a metre of the paths walked for their own sake
 VISITORS_BY_KIND = {'attraction': 10000, 'museum': 20000, 'gallery': 5000, 'viewpoint': 2000, 'zoo': 100000, 'aquarium': 100000, 'theme_park': 200000}
 VISITOR_WALKS = 2.0             # walks a visit: to the place and away from it (an assumption); a weekday is a year's 365th
 NEAREST_PATHS = 100.0           # per km: a walk for its own sake goes to the nearest of those paths (one 10 m further weighs e times less)
+# The walks about a centre (decision 9): one walk a day, at scale one, for each person present a weekday, who is one of a cell's
+# jobs, one of the people its stops set down, or one of the visits its shops and places to eat take (the survey's trips to shop
+# a person times the box's residents, over the box's shops and places to eat: shop_visits). The decay and reach are the walks
+# between shops' (Sevtsuk et al. 2021: amenities to amenities).
 
 
 def _param(P, path):
@@ -74,11 +80,12 @@ class Comp:
     rhythm: {day: 24 shares}; level: {saturday, sunday} against a weekday (fixed components). tidal: 'outback' (out before
     noon, back after: work, school), 'stops' (alighting away from the stop, boarding toward it) or None (both ways alike).
     weather: the row of multipliers it takes. daylight: how far its rhythm follows the sun. school: its walkers are
-    children (the school component)."""
+    children (the school component). balanced: the trips are held at both ends, each origin sending no more than its mass and
+    each destination drawing no more than its share of all of them (loads.balance)."""
 
     def __init__(self, key, mode, kind, fixed, dest, beta, reach, rhythm, level=None, tidal=None, weather='utility', daylight=0.0,
-                 school=False, res=100, origin=None, cls=None, pair=None, why='', stroll=False):
-        self.key, self.mode, self.kind, self.fixed, self.dest, self.stroll = key, mode, kind, fixed, dest, stroll
+                 school=False, res=100, origin=None, cls=None, pair=None, why='', stroll=False, balanced=False):
+        self.key, self.mode, self.kind, self.fixed, self.dest, self.stroll, self.balanced = key, mode, kind, fixed, dest, stroll, balanced
         self.beta, self.reach, self.rhythm, self.level, self.tidal = beta, reach, rhythm, level or {'saturday': 1.0, 'sunday': 1.0}, tidal
         self.weather, self.daylight, self.school, self.res, self.origin, self.cls, self.pair, self.why = weather, daylight, school, res, origin, cls, pair, why
 
@@ -97,7 +104,7 @@ class Comp:
 
     def describe(self):
         return {k: getattr(self, k) for k in ('key', 'mode', 'kind', 'fixed', 'beta', 'reach', 'tidal', 'weather', 'daylight', 'school', 'res', 'cls', 'why')} | {
-            'dest': self.dest, 'level': self.level} | ({'stroll': True} if self.stroll else {})
+            'dest': self.dest, 'level': self.level} | ({'stroll': True} if self.stroll else {}) | ({'balanced': True} if self.balanced else {})
 
 
 def _norm(v):
@@ -142,6 +149,17 @@ def from_work_rate(city, root=N.ROOT):
         f = g['years'][y]['trips']['walk']['perPerson'] / V['all']['weekday']['walk']['perPerson']; r *= f
         basis += f", times the Household Travel Survey {y}'s walks a person over VISTA's ({f:.3f})"
     return r, basis
+
+
+def shop_visits(city, root=N.ROOT):
+    """Trips to shop a person a weekday by every mode, and what the figure rests on: VISTA's (shopping) in Melbourne, the
+    Household Travel Survey's journeys to shop in Greater Sydney, its latest year."""
+    if city == 'melbourne':
+        s = vista(root)['shopping']['weekday']
+        return s['perPerson'], f"VISTA's trips to buy something by every mode, {s['n']} trips: {s['perPerson']:.4f} a person a weekday"
+    T = totals(city, root); g = next(a for a in T['areas'] if a['kind'] == 'gccsa'); y = sorted(g['years'])[-1]
+    r = g['years'][y]['journeys']['shopping']['perPerson']
+    return r, f"the Household Travel Survey {y}'s journeys to shop by every mode, Greater Sydney: {r:.4f} a person a weekday"
 
 
 def weekend_level(V, mode, purposes, less_work=False):
@@ -203,6 +221,13 @@ def components(city, root=N.ROOT):
                         "VISTA's, a weekend day's level walk.work's (too few walks from work on weekends to stand alone)"))
     out.append(Comp('walk.amenity', 'walk', 'cells', False, [('shops', 1.0), ('food', 1.0)], 2.0, 800, retail, weather='utility', res=100, origin='amenity',
                     why='shops and food to shops and food within 800 m (Sevtsuk et al. 2021: amenities to amenities)'))
+    out.append(Comp('walk.centre', 'walk', 'cells', False, [('centre_draw', 1.0)], 2.0, 800, retail, weather='utility', res=100, origin='centre',
+                    balanced=True,
+                    why="the walks about a centre between one thing and the next (shop to shop, office to food, stop to door), which a household "
+                        "survey records too few of: one a day for each person present a weekday (a cell's jobs, the people its stops set down, "
+                        "the visits its shops and places to eat take by the survey's trips to shop), to the places to go round it (shops and "
+                        "places to eat by those visits, a place to eat by its seats where the City of Melbourne counts them, a place visitors go by "
+                        "its visitors), within 800 m at the walks between shops' decay, held at both ends (loads.balance); one scale, fitted"))
     out.append(Comp('walk.visitors', 'walk', 'cells', True, [('visitor_places', 1.0), ('food', 0.1), ('paths', VISITOR_PATH_WEIGHT)], V['decays']['visitors']['beta'], 2000, retail,
                     weather='recreation', daylight=0.5, res=100, origin='visitors',
                     why="from each place visitors go, two walks a visit (its visitors a year, visitors.json: the State's count or Wikidata's, else "

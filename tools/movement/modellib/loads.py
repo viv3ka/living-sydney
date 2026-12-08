@@ -91,7 +91,8 @@ class Inputs:
         their own: `leisure`)."""
         D = np.zeros_like(self.X)
         for name, w in comp.dest:
-            if name != 'paths': D += w * self.ends.a(name)
+            if name == 'centre_draw': D += w * self.centre_draw()
+            elif name != 'paths': D += w * self.ends.a(name)
         return np.where(self.outer, D, 0)
 
     def leisure(self):
@@ -114,10 +115,51 @@ class Inputs:
             m = self.ends.a('residents') * per * share
         elif comp.origin == 'from_work': m = self.ends.a('jobs') * Cm.from_work_rate(self.city, self.root)[0]
         elif comp.origin == 'visitors': m = self.visitor_mass()
+        elif comp.origin == 'centre': m = self.centre_mass()
         elif comp.origin == 'amenity': m = self.ends.a('shops') + self.ends.a('food')
         elif comp.origin in ('walk_home', 'ride_home'): m = 2.0 * self.ends.a(comp.origin)     # there and back
         else: m = self.ends.a(comp.origin)
         return np.where(self.inner, m, 0)
+
+    def shop_visits(self):
+        """Visits a weekday a shop or a place to eat takes (the walks about a centre): the survey's trips to shop a person a
+        weekday times the box's residents, over the box's shops and places to eat. Returns (visits a place, what it rests on)."""
+        if not hasattr(self, '_shop_visits'):
+            r, basis = Cm.shop_visits(self.city, self.root)
+            res = float(self.ends.a('residents').sum()); places = float((self.ends.a('shops') + self.ends.a('food')).sum())
+            v = r * res / max(places, 1.0)
+            self._shop_visits = (v, f"{basis}, times the box's {res:,.0f} residents, over its {places:,.0f} shops and places to eat "
+                                    f"(Overture): {v:.1f} visits a place a weekday")
+        return self._shop_visits
+
+    def eat_places(self):
+        """Places to eat counted by their size where the registry holds it: in the City of Melbourne its cafes' and restaurants'
+        seats and its bars' patrons (CLUE), over the seats a place to eat has there on average (the seats and patrons of the
+        cells that have any, over Overture's places to eat in the same cells); elsewhere one each. Returns (places, what)."""
+        if not hasattr(self, '_eat'):
+            food = self.ends.a('food')
+            if self.ends.has('food_seats'):
+                sp = self.ends.a('food_seats') + self.ends.a('bar_patrons'); k = sp > 0
+                per = float(sp[k].sum()) / max(float(food[k].sum()), 1.0)
+                self._eat = (np.where(k, sp / per, food), f"in the City of Melbourne by their seats and bar patrons (CLUE), {per:.1f} a place; elsewhere one each")
+            else: self._eat = (food, 'one each')
+        return self._eat
+
+    def centre_mass(self):
+        """People present a weekday in each cell, each the origin of one walk about a centre at scale one: its jobs (Census),
+        the people its stops set down (S's alightings, every kind of stop), and the visits its shops and places to eat take."""
+        S = self.stops; m = self.ends.a('jobs').copy()
+        r = np.floor((S.xy[:, 1] - self.ends.n0) / self.ends.cell).astype(int); c = np.floor((S.xy[:, 0] - self.ends.x0) / self.ends.cell).astype(int)
+        ok = (r >= 0) & (r < self.ends.h) & (c >= 0) & (c < self.ends.w)
+        np.add.at(m, (r[ok], c[ok]), S.day('alight')[ok])
+        return m + self.shop_visits()[0] * (self.ends.a('shops') + self.ends.a('food'))
+
+    def centre_draw(self):
+        """Each cell's size as a place to go, in visits a weekday: its shops and places to eat at the visits a place takes (a
+        place to eat by its seats where the registry counts them: eat_places), and its places visitors go at their visitors a
+        year over 365."""
+        v = self.shop_visits()[0]
+        return v * (self.ends.a('shops') + self.eat_places()[0]) + self.visitor_mass() / Cm.VISITOR_WALKS
 
     def visitor_mass(self):
         """Walks a weekday from the places visitors go in each cell: each place's visitors a year over 365, times the walks a
@@ -236,7 +278,8 @@ def inputs_key(inp, mode):
 def mass_key(inp, comp):
     """What a cells component's origins weigh, for the caches: a change to the visitors' counts, a default or a survey's rate
     lays the loads and finds the decays afresh."""
-    return N.digest(np.round(inp.origin_mass(comp), 6)) if comp.kind == 'cells' else None
+    if comp.kind != 'cells': return None
+    return N.digest(np.round(inp.origin_mass(comp), 6), *([np.round(inp.dest(comp), 6), BALANCE] if comp.balanced else []))
 
 
 def load(inp, comp, beta=None, force=False):
@@ -279,6 +322,12 @@ def load(inp, comp, beta=None, force=False):
     lim = comp.reach * (1 + A.NOISE / 2) + 600
     old = G.fastest; G.fastest = max(G.fastest, MARGIN_SPEED[comp.mode])
     try:
+        if comp.balanced:           # held at both ends: the trips balanced on the decays, then laid as balanced
+            O, D, info['balance'] = balance(G, O_xy, O_att, O, D_xy, D_att, D, cols, block, inp.procs, comp.key)
+            r = np.clip(((O_xy[:, 1] - inp.ends.n0) // inp.ends.cell).astype(int), 0, inp.ends.h - 1)
+            c = np.clip(((O_xy[:, 0] - inp.ends.x0) // inp.ends.cell).astype(int), 0, inp.ends.w - 1)
+            k = inp.cidx[r, c]; s = np.bincount(np.where(k >= 0, k, len(inp.codes)), weights=O[:, 0], minlength=len(inp.codes) + 1)
+            info['balance']['sentByCouncil'] = {str(inp.codes[i]): round(float(s[i]), 1) for i in range(len(inp.codes)) if s[i] > 0}
         L, st = A.run(G, O_xy, O_att, O, D_xy, D_att, D, cols, block=block, batch=16, procs=inp.procs, label=comp.key, pairs=pairs,
                       arrivals=bool(getattr(comp, 'stroll', False)))
     finally:
@@ -297,6 +346,47 @@ def load(inp, comp, beta=None, force=False):
     with open(mpath, 'w') as f: json.dump(info, f, indent=1)
     N.log(f"{comp.key}: {info['origins']:,} origins, trips {sum(info['trips']):,.0f}, lost {sum(info['lost']):,.0f}, {info['seconds']} s")
     return np.load(path, mmap_mode='r'), info
+
+
+BALANCE = {'tries': 60, 'tol': 0.01, 'floor': 1e-6}   # Furness's balancing: at most this many rounds, done within 1%, factors held above the floor
+
+
+def balance(G, O_xy, O_att, O, D_xy, D_att, D, cols, block, procs, label=''):
+    """A component held at both ends (the orchestrator's decision 9 of 8 December 2026): each origin sends its mass, each
+    destination draws its share of all that is sent (its weight over the weight of every destination any origin reaches),
+    and the trips between them follow each origin's mass times each destination's weight times the decay, balanced by
+    Furness's method: a factor on each destination, found in turn until every destination draws its share within 1%. Where
+    an origin's mass is more than the destinations in its reach can draw (a hospital's staff and the one cafe beside it), the
+    draws stay at their share and the walks beyond them are not made. Returns the origins' masses and the destinations'
+    weights that a production-held run (assign.run, on the same perturbed costs) lays as balanced, and what was found."""
+    from scipy.sparse import csr_matrix as _csr
+    _, st = A.run(G, O_xy, O_att, O, D_xy, D_att, D, cols, block=block, batch=16, procs=procs, label=label + ' (decays)', matrix=True)
+    oi, dj, f = st['matrix']
+    F = _csr((f, (oi, dj)), shape=(len(O), len(D)))
+    o, d = O[:, 0].astype(np.float64), D[:, 0].astype(np.float64)
+    ro = np.asarray(F.sum(1)).ravel() > 0; rd = np.asarray(F.sum(0)).ravel() > 0
+    share = float(o[ro].sum()) / max(float(d[rd].sum()), 1e-12); C = share * d * rd       # each destination's share of all sent
+    b = np.ones(len(d)); tries = []
+    for k in range(BALANCE['tries']):
+        R = F @ (d * b); q = np.where(R > 0, o / np.where(R > 0, R, 1), 0)
+        inn = d * b * (F.T @ q)
+        err = np.abs(inn[rd] / C[rd] - 1); tries.append(round(float(np.median(err)), 4))
+        if float(np.quantile(err, 0.99)) < BALANCE['tol']: break
+        b = np.clip(b * np.where(inn > 0, C / np.where(inn > 0, inn, 1), 1), BALANCE['floor'], 1 / BALANCE['floor'])
+    R = F @ (d * b); q = np.where(R > 0, o / np.where(R > 0, R, 1), 0); inn = d * b * (F.T @ q)
+    above = inn > C * (1 + BALANCE['tol'])
+    cap = np.where(above, C / np.where(inn > 0, inn, 1), 1.0)          # a draw above its share kept to it
+    w = d * b * cap
+    sent = o * np.where(R > 0, (F @ w) / np.where(R > 0, R, 1), 0)
+    over = float((inn - C)[above].sum())
+    how = {'rounds': len(tries), 'medianMiss': tries[-1] if tries else None, 'share': round(share, 4), 'mass': round(float(o.sum()), 1),
+           'sent': round(float(sent.sum()), 1), 'unmade': round(over, 1), 'unreached': round(float(o[~ro].sum()), 1),
+           'drawsAtShare': round(float((np.abs(inn[rd] / C[rd] - 1) < 0.05).mean()), 4), 'pairs': int(F.nnz)}
+    N.log(f"{label}: balanced in {how['rounds']} rounds, {how['sent']:,.0f} of {how['mass']:,.0f} sent, {how['unmade']:,.0f} beyond the draws' share, "
+          f"{how['unreached']:,.0f} with nothing in reach, {how['drawsAtShare']:.0%} of draws within 5% of their share")
+    # every origin that had mass keeps a little, so that the run's blocks, and so its perturbed costs, are the same
+    O2 = np.where(o > 0, np.maximum(sent, o * 1e-9), 0)[:, None]
+    return O2, w[:, None], how
 
 
 PATH_ATTACH_M = 150.0    # metres: a path's node joins the nearest of the points within this (leisure.points)
