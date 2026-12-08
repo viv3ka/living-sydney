@@ -2028,6 +2028,11 @@ close.
   (993205009), so the decision of 1:45 am on them had nothing to apply to. The forecourt's cell stays with M.
 - Not merged: N's branch holds both rules and the plan branch takes them together when rule 1 is right. A fifth
   bake still waits, to go with M's mean of keyed draws.
+- **N's outputs are the committed code's** (6:10 am): the network step run here from ed1a141 on the kept states,
+  with the car parks' outlines read afresh, writes both cities with both rules byte for byte as N's scratch runs
+  did (4,364 and 3,769 tiles, and `stations.json`). The pair with rule 1 alone was not run again: they import
+  from N's worktree, which had moved on to the next round by the time they started, and rule 1 is being amended.
+  A session's code is run from `git archive` of its commit from now on, not from its working tree.
 
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
