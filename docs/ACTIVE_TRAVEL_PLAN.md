@@ -1475,6 +1475,18 @@ riding only where a junction count ties it; Melbourne's riding not. Safe to merg
   rule. A street count is the truth about a street and a household survey a lower bound on walking; the source's
   note says that the model lays more walking in centres than the surveys record, by how much, and that the
   counts are why. The trips laid from homes stay held. Then the reviewer.
+- **M's walks about a centre (b148327), about 5:15 pm; with the reviewer.** By M's report the left-out rule
+  writes Melbourne with the centre's walks alone at a scale of 2.71, 80 of 134 streets within a factor of two
+  (48 the round before; flat guess 52, the line on distance 73), and Sydney with them beside the walks between
+  shops at 1.04, 82 of 112 (73; 44, 53). The centre adds 156% of the survey's walking kilometres in Melbourne
+  and 45% in Sydney; the trips laid from homes stay within 20% of the survey in every council. `fit.walk.how`
+  carries the sentence for a visitor ("In Sydney's centres the model lays more walking than the New South
+  Wales Household Travel Survey records, adding 45% to the city's walking by the survey's measure, because
+  the street counts find more people on foot there."), with no change to the contract. M's new finding, its
+  decision 10: Melbourne's one scale is laid wherever people work, so walking's kilometres come to 5.09 times
+  the survey's in Greater Dandenong and 3.48 in Hume, while Casey's five counts, never shown to the fit, went
+  from 0.12 of the count to 1.56. The reviewer is asked to weigh it on every count outside the central cities
+  before anything is built.
 - **Round six, reviewed** (about 3:15 pm; the eighth review's second report, scripts in `review-q4/r7/`).
   Each commit does what it says; safe for the live site once the log is whole and shows nothing against it
   (the reviewer left a reader, `log-against.mts`, that lists what would be: a look holding fewer than an
