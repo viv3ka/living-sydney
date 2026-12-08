@@ -32,12 +32,16 @@ def busiest(net, idx, people, sites, stops, grid, k=10, apart=150.0):
     return out
 
 
+HOMES = ('survey', 'walk_home')        # the held components laid from homes: each council's residents' trips
+
+
 def councils(inp, comps, scales=None, form=None):
     """Each council's walking trips by its residents on a weekday, the model's against the survey's (trips a person times the
-    residents counted in the cells it holds). `model` is the components held to the survey, at their origins; `withFitted`
-    adds, where the sum form was kept, the fitted components that are walking trips (from work to lunch, between shops, between
-    the places visitors go: not the walks to and from stops, which the surveys count as legs of a trip by train, tram or bus),
-    each at its scales over a weekday. The log form's fitted terms are not trips, so there it is left out.
+    residents counted in the cells it holds). `model` is the components held to the survey and laid from homes, at their
+    origins; `withFitted` adds, where the sum form was kept, the other walking trips: those laid from jobs and from the places
+    visitors go at their laid level, and the walks between shops at their scales over a weekday (not the walks to and from
+    stops, which the surveys count as legs of a trip by train, tram or bus). The log form's fitted terms are not trips, so
+    there it is left out.
 
     For the held components `model` against `survey` is an identity, not a test: they are laid from each cell's residents at
     the survey's trips a resident (`components.py`), so each council's ratio is one but for the cells the run's box cuts and
@@ -50,7 +54,8 @@ def councils(inp, comps, scales=None, form=None):
     fitted = [c for c in comps if not c.fixed]
     for c in comps:
         if c.mode != 'walk': continue
-        if c.fixed: model += np.bincount(where, weights=inp.origin_mass(c).ravel(), minlength=nc)
+        if c.fixed and c.origin in HOMES: model += np.bincount(where, weights=inp.origin_mass(c).ravel(), minlength=nc)
+        elif c.fixed: extra += np.bincount(where, weights=inp.origin_mass(c).ravel(), minlength=nc)
         elif scales is not None and form == 'sum' and c.kind != 'stops':
             j = [f.key for f in fitted].index(c.key)
             mult = sum(scales[bi, j] * c.band_share(b) for bi, b in enumerate(BAND_KEYS) if b in BANDS)

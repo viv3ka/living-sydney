@@ -112,10 +112,24 @@ class Inputs:
             share = Cm.purpose_share(V, comp.mode, (Cm.WALK_PURPOSES if comp.mode == 'walk' else Cm.RIDE_PURPOSES)[comp.key])
             per, _, _ = self.rate_grid(comp.mode)
             m = self.ends.a('residents') * per * share
+        elif comp.origin == 'from_work': m = self.ends.a('jobs') * Cm.from_work_rate(self.city, self.root)[0]
+        elif comp.origin == 'visitors': m = self.visitor_mass()
         elif comp.origin == 'amenity': m = self.ends.a('shops') + self.ends.a('food')
         elif comp.origin in ('walk_home', 'ride_home'): m = 2.0 * self.ends.a(comp.origin)     # there and back
         else: m = self.ends.a(comp.origin)
         return np.where(self.inner, m, 0)
+
+    def visitor_mass(self):
+        """Walks a weekday from the places visitors go in each cell: each place's visitors a year over 365, times the walks a
+        visit (components.VISITOR_WALKS: to it and away from it)."""
+        P = Cm.visitor_places(self.city, self.root)
+        m = np.zeros((self.ends.h, self.ends.w))
+        if not P: return m
+        x, n = self.ends.grid.fwd(np.array([p[0] for p in P]), np.array([p[1] for p in P]))
+        c = np.floor((x - self.ends.x0) / self.ends.cell).astype(int); r = np.floor((n - self.ends.n0) / self.ends.cell).astype(int)
+        ok = (c >= 0) & (c < self.ends.w) & (r >= 0) & (r < self.ends.h)
+        np.add.at(m, (r[ok], c[ok]), np.array([p[2] for p in P])[ok] / 365.0 * Cm.VISITOR_WALKS)
+        return m
 
     def profiles(self):
         """Each class of stop's alightings and boardings by day and hour, summed over its stops inside the run: the shape
@@ -219,10 +233,16 @@ def inputs_key(inp, mode):
     return [N.digest(G.src, G.dst, G.link, G.cost)] + files
 
 
+def mass_key(inp, comp):
+    """What a cells component's origins weigh, for the caches: a change to the visitors' counts, a default or a survey's rate
+    lays the loads and finds the decays afresh."""
+    return N.digest(np.round(inp.origin_mass(comp), 6)) if comp.kind == 'cells' else None
+
+
 def load(inp, comp, beta=None, force=False):
     """A component's loads (links, 2, columns) and what describes them, from the cache where it can."""
     beta = comp.beta if beta is None else beta
-    key = N.digest(inp.stamp(), inputs_key(inp, comp.mode), comp.describe(), beta, A.NOISE, MARGIN_SPEED, ATTACH, 'v5',
+    key = N.digest(inp.stamp(), inputs_key(inp, comp.mode), comp.describe(), beta, A.NOISE, MARGIN_SPEED, ATTACH, 'v5', mass_key(inp, comp),
                    *([N.digest(inp.leisure()[0]), PATH_ATTACH_M, STROLL] if uses_paths(comp) else []))
     d = os.path.join(N.work_dir(inp.city, inp.root), 'loads'); os.makedirs(d, exist_ok=True)
     path = os.path.join(d, f'{comp.key}-{key}.npy'); mpath = path[:-4] + '.json'

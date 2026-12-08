@@ -61,6 +61,10 @@ def choices():
                                 f'{M}/leisure.py (SHORE_M, NAME_M, WATER_M2, PROMENADE)', unit='m; m2'),
         'strollAlongPaths': assumed({'nearestPerKm': Cm.NEAREST_PATHS}, 'a walk for pleasure goes from home to the nearest of those paths and carries on to other points of them by the shortest way for the rest of the survey\'s mean length of a walk for recreation; that it goes to the nearest and walks the rest so is assumed',
                                     f'{M}/loads.py (stroll)'),
+        'visitorsByKind': assumed(dict(Cm.VISITORS_BY_KIND), 'a place visitors go without an open count of its visitors (the State\'s published visits, Wikidata\'s visitors per year) takes a default by OpenStreetMap\'s kind of place; most of each kind are small, a lookout or a gallery that sells pictures, and the figures are a guess',
+                                  f'{M}/components.py (VISITORS_BY_KIND); the counts in shared/movement/<city>/visitors.json (tools/movement/visitors.py)', unit='visitors a year'),
+        'visitorWalks': assumed(Cm.VISITOR_WALKS, 'each visit is two walks, to the place and away from it, laid between the place and the other places visitors go, food nearby and the paths of parks, foreshores and promenades; a weekday takes a year\'s 365th; both are assumed',
+                                f'{M}/components.py (VISITOR_WALKS), loads.py (visitor_mass)', unit='walks a visit'),
         'visitorsToPaths': assumed(Cm.VISITOR_PATH_WEIGHT, 'visitors walk to those paths as well, a kilometre of them weighing as one of the places visitors go; the weight is assumed',
                                    f'{M}/components.py (walk.visitors)', unit='a metre of path against a place visitors go'),
         'classes': assumed({'walk': 48, 'ride': 24}, 'how finely the page\'s week tells links apart is a choice, under the contract\'s 256', 'workstream M, tools/movement/model.py (make_week)', unit='classes'),
@@ -94,8 +98,9 @@ def record(city, calib, root=N.ROOT, strolls=None):
         if key.endswith('.how'): continue
         how = calib[key + '.how']; cls = key.split('.', 1)[1]
         if cls not in STOPS or not key.startswith('walk.'):
+            whence = 'workplaces' if key == 'walk.lunch' else 'homes'
             trips[key] = {'value': round(float(b), 3), 'unit': 'per km',
-                          'src': f'computed by workstream M (tools/movement/model.py --parameters): the decay exp(-beta d) at which {key}\'s trips from {city.capitalize()}\'s homes, on the baked network, have the survey\'s mean length, {how["target"]} m ({how.get("basis")}); the mean came out at {how["tries"][-1][1]} m',
+                          'src': f'computed by workstream M (tools/movement/model.py --parameters): the decay exp(-beta d) at which {key}\'s trips from {city.capitalize()}\'s {whence}, on the baked network, have the survey\'s mean length, {how["target"]} m ({how.get("basis")}); the mean came out at {how["tries"][-1][1]} m',
                           'standing': 'computed'}
             continue
         dec[cls] = {'value': round(float(b), 3), 'unit': 'per km',

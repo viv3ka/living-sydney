@@ -917,6 +917,9 @@ class Junctions(unittest.TestCase):
             self.assertEqual(F.kept_out(site(name)), why, name)
         self.assertEqual(F.kept_out(site('Flinders Underpass - Myki Barriers', src='com-pedestrian-hourly', on=None)), F.DOOR)
         self.assertEqual(F.kept_out(site('Customs House Forecourt, Customs House Forecourt', src='cos-walking-count-surveys', on=None)), F.DOOR)
+        # a car park's crossing is its doorway, when its name says so (the orchestrator's round of 8 December 2026); its footpath is the street's
+        self.assertEqual(F.kept_out(site('114 Flinders Street Car Park Crossing', src='com-pedestrian-hourly', on=None)), F.DOOR)
+        self.assertIsNone(F.kept_out(site('114 Flinders Street Car Park Footpath', src='com-pedestrian-hourly', on=None)))
         self.assertEqual(F.kept_out(site('Swanston St, crossing, south', mode='ride', on='crossing')), F.CROSSING_RIDERS)
         self.assertIsNone(F.kept_out(site('Swanston St, crossing, south', on='crossing')))           # its walkers are the crossing's
 
@@ -1110,6 +1113,72 @@ class StopWalks(unittest.TestCase):
         with open(os.path.join(d, 'trips_vista_2023_2024.csv'), 'w', newline='') as f: csv.writer(f).writerows([head] + rows)
         got = self.held('melbourne', root, {'rail': 1.0, 'tram': 1.0, 'bus': 1.0})
         self.assertEqual(got, {'rail': (800, 'mean'), 'tram': (300, 'mean'), 'bus': (500, 'mean')})
+
+
+class HeldAndLaid(unittest.TestCase):
+    """The orchestrator's round of 8 December 2026: lunch held to the survey's walks from work, the visitors laid from their
+    counts at their laid level, the paths walked for their own sake naming a source of their own."""
+
+    def test_lunch_is_the_surveys_walks_from_work(self):
+        from modellib import components as Cm
+        V = Cm.vista(ROOT); fw = V['fromWork']['weekday']
+        comps = {c.key: c for c in Cm.components('melbourne', ROOT)}
+        c = comps['walk.lunch']
+        self.assertTrue(c.fixed); self.assertEqual(c.origin, 'from_work')
+        np.testing.assert_allclose(c.rhythm['weekday'], np.asarray(fw['shares']) / sum(fw['shares']))
+        self.assertEqual(Cm.from_work_rate('melbourne', ROOT)[0], fw['perWorker'])
+        T = Cm.totals('sydney', ROOT); g = next(a for a in T['areas'] if a['kind'] == 'gccsa'); y = sorted(g['years'])[-1]
+        self.assertAlmostEqual(Cm.from_work_rate('sydney', ROOT)[0], fw['perWorker'] * g['years'][y]['trips']['walk']['perPerson'] / V['all']['weekday']['walk']['perPerson'])
+        self.assertAlmostEqual(Cm.trip_length('melbourne', c, ROOT)[0], fw['meanKm'] * 1000)
+        # the visitors stand at their laid level: the walks between shops are the one walk the counts scale
+        self.assertTrue(comps['walk.visitors'].fixed); self.assertEqual(comps['walk.visitors'].origin, 'visitors')
+        self.assertEqual([k for k, c in comps.items() if c.mode == 'walk' and not c.fixed and c.kind != 'stops'], ['walk.amenity'])
+
+    def test_no_walk_from_work_is_laid_twice(self):
+        from modellib import components as Cm
+        V = Cm.vista(ROOT); fw = V.pop('fromWork')
+        for key in ('walk.school', 'walk.errands', 'walk.recreation'):
+            ps = Cm.WALK_PURPOSES[key]; n = sum((fw['weekday']['byPurpose'].get(p) or {}).get('n', 0) for p in ps)
+            without = Cm.purpose_share(V, 'walk', ps); V['fromWork'] = fw; held = Cm.purpose_share(V, 'walk', ps); V.pop('fromWork')
+            self.assertAlmostEqual(without - held, n / V['rhythms']['walk']['weekday.all']['n'], msg=key)
+        self.assertGreater(sum(v['n'] for p, v in fw['weekday']['byPurpose'].items() if p in Cm.WALK_PURPOSES['walk.errands']), 0)
+
+    def test_visitors_walk_from_each_place_by_its_count(self):
+        from modellib import components as Cm, loads as Ld
+        from types import SimpleNamespace as NS
+        d = tempfile.mkdtemp()
+        try:
+            os.makedirs(os.path.join(d, 'shared', 'movement', 'x'))
+            places = [{'ref': 'n1', 'name': 'A museum', 'kind': 'museum', 'lat': 0.00045, 'lon': 0.00045, 'visitors': 365000, 'year': '2024', 'src': 'wikidata'},
+                      {'ref': 'n2', 'name': 'A lookout', 'kind': 'viewpoint', 'lat': 0.00045, 'lon': 0.00145},
+                      {'ref': 'n3', 'name': 'A fountain', 'kind': 'fountain', 'lat': 0.00045, 'lon': 0.00245}]
+            with open(os.path.join(d, 'shared', 'movement', 'x', 'visitors.json'), 'w') as f: json.dump({'places': places}, f)
+            grid = NS(fwd=lambda lon, lat: (np.asarray(lon) * 1e5, np.asarray(lat) * 1e5))
+            m = Ld.Inputs.visitor_mass(NS(city='x', root=d, ends=NS(grid=grid, x0=0.0, n0=0.0, cell=100, w=3, h=2)))
+            self.assertAlmostEqual(m[0, 0], 1000 * Cm.VISITOR_WALKS)                                 # a count: its year's 365th, two walks a visit
+            self.assertAlmostEqual(m[0, 1], Cm.VISITORS_BY_KIND['viewpoint'] / 365 * Cm.VISITOR_WALKS)   # else its kind's default
+            self.assertEqual(m[0, 2], 0)                                                             # a kind the defaults do not name
+        finally:
+            shutil.rmtree(d)
+
+    def test_wikidatas_latest_count(self):
+        import visitors as Vi
+        b = lambda q, v, t=None, r='Normal': {'item': {'value': 'http://www.wikidata.org/entity/' + q}, 'v': {'value': str(v)},
+                                             'rank': {'value': f'http://wikiba.se/ontology#{r}Rank'}, **({'t': {'value': t}} if t else {})}
+        got = Vi.latest([b('Q1', 100, '2019-01-01T00:00:00Z'), b('Q1', 200, '2023-01-01T00:00:00Z'), b('Q1', 300), b('Q2', 5), b('Q2', 7, r='Preferred')])
+        self.assertEqual(got['Q1'], (200.0, '2023', 'normal')); self.assertEqual(got['Q2'], (7.0, None, 'preferred'))
+
+    def test_the_paths_name_a_source_of_their_own(self):
+        import model as M
+        basis = np.array([1, 1, 2, 3, 0]); who = np.array([-1, -1, 0, 1, -1]); site_src = np.array([3, 4, 1])
+        on = np.array([True, False, True, True, True])
+        np.testing.assert_array_equal(M.link_sources(basis, who, site_src, on, 9), [9, 1, 3, 4, 9])   # a counted path keeps its count's
+        np.testing.assert_array_equal(M.link_sources(basis, who, site_src), [1, 1, 3, 4, 1])
+        S = M.Sources.__new__(M.Sources); S.list = [None, {'id': 'model', 'kind': 'model', 'name': 'the model'}]
+        rec = {'written': {'sites': 6, 'withinTwo': 1, 'withinThree': 2, 'medianRatio': 0.13}, 'flat': {'withinTwo': 3}, 'distance': {'withinTwo': 4}, 'sound': False}
+        i = S.paths('sydney', rec); e = S.list[i]
+        self.assertEqual((i, e['kind'], e['fit']['sites'], e['fit']['withinTwo'], e['fit']['withinThree'], e['fit']['median']), (2, 'model', 6, 1, 2, 0.13))
+        self.assertIn('not sound', e['fit']['how']); self.assertNotIn('fit', S.list[S.paths('sydney', None)])
 
 
 class Parameters(unittest.TestCase):

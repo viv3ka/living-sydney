@@ -63,19 +63,20 @@ def dead(site):
 
 
 FEW = 'counted on too few days, in part, or not counting'
-DOOR = 'a count of a doorway, a lift, a barrier or a forecourt, not of a street'
+DOOR = "a count of a doorway, a lift, a barrier, a forecourt or a car park's crossing, not of a street"
 SHARED, ACROSS = Cn.SHARED_WHY, Cn.ACROSS_WHY
 CROSSING_RIDERS = "riders counted where they cross a street: the street's or the lane's riders, which no crossing carries"
-DOOR_WORDS = re.compile(r'\b(lifts?|elevators?|escalators?|barriers?|doors?|doorways?|forecourts?)\b', re.I)
+DOOR_WORDS = re.compile(r'\b(lifts?|elevators?|escalators?|barriers?|doors?|doorways?|forecourts?|car\s*park\s+crossings?)\b', re.I)
 
 
 def kept_out(site):
     """Why a site is out of the fit, the test and the correction alike, or None (the review of c82caf4, findings 4 and 5):
     - FEW: a count line of fewer than THIN_DAYS days, a cross-section counted only in part, or a counter that was not
       counting (`dead`);
-    - DOOR: a count of a doorway, a lift, a barrier or a forecourt (Swanston Street's lift entrance, the Myki barriers at
-      the Flinders Street underpass, Customs House forecourt), or a count line across a station's entrance (Arden
-      Station's): what passes it is a building's people, not a street's;
+    - DOOR: a count of a doorway, a lift, a barrier, a forecourt or a car park's crossing (Swanston Street's lift entrance,
+      the Myki barriers at the Flinders Street underpass, Customs House forecourt, 114 Flinders Street's car park
+      crossing, which counted 5,348 a weekday where the footpath beside it is the street's), or a count line across a
+      station's entrance (Arden Station's): what passes it is a building's people, not a street's;
     - SHARED, ACROSS: set by matching (`counts.shared`, `counts.match`);
     - CROSSING_RIDERS: the City of Melbourne's count lines of riders on a crossing (a median 11% of the walkers on the
       same line, their share in the commuting peaks 0.42 where road lines' riders are 0.47 and the crossings' walkers

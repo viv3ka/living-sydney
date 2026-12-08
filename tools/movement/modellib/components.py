@@ -9,9 +9,14 @@ Two kinds of component:
   walking (or riding) trips are; walking to work instead takes the Census's own walkers to work, there and back. Their
   scale is one: the counters do not move them, and each council area's walking trips are its survey's by construction
   (the work part aside, which is the Census's).
+- held to the survey from jobs (`walk.lunch`, the orchestrator's decision 7 of 8 December 2026): the walks VISTA records
+  from the walker's workplace to anywhere but home or other work, and back (`from_work`), a worker a weekday, laid from
+  the Census's jobs, at the survey's mean length. Those walks are left out of the purposes laid from homes
+  (`purpose_share`), so that none is laid twice.
 - fitted (`fitted`): trips whose number no survey gives by place: walking to and from stations and stops (their masses are
-  S's alightings and boardings, people; the scale is in effect the share of them who walk that way), workers to lunch,
-  shops to shops, visitors. One scale for each band of the day, found from the counters (fit.py).
+  S's alightings and boardings, people; they stand at their laid level), visitors (from each place's visitors a year:
+  visitors.py; they stand at their laid level), shops to shops (the one walk the counts scale). One scale for each band
+  of the day, found from the counters (fit.py).
 
 A rhythm is 24 shares of a day for a weekday, a Saturday and a Sunday, with the Saturday's and Sunday's level against a
 weekday's. A fixed component's rhythm is the survey's for its purposes; a fitted component's rhythm only shapes the hours
@@ -35,6 +40,10 @@ RIDE_PURPOSES = {
 
 
 VISITOR_PATH_WEIGHT = 0.001     # a metre of the paths walked for their own sake, as a share of one place visitors go (an assumption)
+# Visitors a year at a place no open count reaches, by OpenStreetMap's kind of place (the orchestrator's decision 8 of 8
+# December 2026: a stated default, a guess): most of the kind are small, a lookout or a gallery that sells pictures.
+VISITORS_BY_KIND = {'attraction': 10000, 'museum': 20000, 'gallery': 5000, 'viewpoint': 2000, 'zoo': 100000, 'aquarium': 100000, 'theme_park': 200000}
+VISITOR_WALKS = 2.0             # walks a visit: to the place and away from it (an assumption); a weekday is a year's 365th
 NEAREST_PATHS = 100.0           # per km: a walk for its own sake goes to the nearest of those paths (one 10 m further weighs e times less)
 
 
@@ -110,11 +119,28 @@ def survey_rhythm(V, mode, purposes):
 
 
 def purpose_share(V, mode, purposes, day='weekday'):
-    """The share of a mode's trips (VISTA, unweighted trips in the sample) made for the purposes given."""
+    """The share of a mode's trips (VISTA, unweighted trips in the sample) made for the purposes given; for walking, less
+    the walks from work and back to it (VISTA's fromWork, counted the same way), which walk.lunch lays from jobs."""
     R = V['rhythms']['walk' if mode == 'walk' else 'bicycle']
     tot = R.get(f'{day}.all', {}).get('n') or 0
     n = sum((R.get(f'{day}.{p}') or {}).get('n') or 0 for p in purposes)
+    if mode == 'walk':
+        fw = ((V.get('fromWork') or {}).get(day) or {}).get('byPurpose') or {}
+        n -= sum((fw.get(p) or {}).get('n') or 0 for p in purposes)
     return n / tot if tot else 0.0
+
+
+def from_work_rate(city, root=N.ROOT):
+    """Walks from work and back to it a worker a weekday, and what the figure rests on: VISTA's (fromWork); in Sydney the
+    same times the Household Travel Survey's walks a person over VISTA's, as the purposes laid from homes take the HTS's
+    rate and VISTA's shares."""
+    V = vista(root); fw = V['fromWork']['weekday']
+    r = fw['perWorker']; basis = f"VISTA's walks from work and back, {fw['n']} trips: {r:.4f} a worker a weekday"
+    if city != 'melbourne':
+        T = totals(city, root); g = next(a for a in T['areas'] if a['kind'] == 'gccsa'); y = sorted(g['years'])[-1]
+        f = g['years'][y]['trips']['walk']['perPerson'] / V['all']['weekday']['walk']['perPerson']; r *= f
+        basis += f", times the Household Travel Survey {y}'s walks a person over VISTA's ({f:.3f})"
+    return r, basis
 
 
 def weekend_level(V, mode, purposes):
@@ -167,14 +193,21 @@ def components(city, root=N.ROOT):
         reach = 2000 if cls == 'rail' else 1000
         out.append(Comp(key, 'walk', 'stops', False, [('jobs', 1.0), ('residents', 1.0)], None, reach, retail, tidal='stops', weather='commute', cls=cls,
                         why=f"{'stations and wharves' if cls == 'rail' else 'tram and light rail stops' if cls == 'tram' else 'bus stops'}: S's alightings and boardings, to and from homes and jobs"))
-    out.append(Comp('walk.lunch', 'walk', 'cells', False, [('food', 1.0), ('shops', 1.0)], 2.0, 800, retail, weather='utility', res=100, origin='jobs',
-                    why='workers to food and shops within 800 m (Sevtsuk, Basu and Chancey 2021: jobs to food, beta 2/km)'))
+    fw = V['fromWork']['weekday']; lv = weekend_level(V, 'walk', ('work',)) or 0.1
+    lunch = {'weekday': _norm(fw['shares']), 'saturday': _norm(fw['shares']), 'sunday': _norm(fw['shares'])}
+    out.append(Comp('walk.lunch', 'walk', 'cells', True, [('food', 1.0), ('shops', 1.0)], 2.0, 2500, lunch, {'saturday': lv, 'sunday': lv}, weather='utility', res=100,
+                    origin='from_work',
+                    why="workers from their workplace to food and shops and back: VISTA's walks from work to anywhere but home or other work, and back, a "
+                        "worker a weekday (from_work_rate), laid from the Census's jobs, their decay found for the survey's mean length; their hours "
+                        "VISTA's, a weekend day's level that of VISTA's walks for work (too few walks from work on weekends to stand alone)"))
     out.append(Comp('walk.amenity', 'walk', 'cells', False, [('shops', 1.0), ('food', 1.0)], 2.0, 800, retail, weather='utility', res=100, origin='amenity',
                     why='shops and food to shops and food within 800 m (Sevtsuk et al. 2021: amenities to amenities)'))
-    out.append(Comp('walk.visitors', 'walk', 'cells', False, [('visitor_places', 1.0), ('food', 0.1), ('paths', VISITOR_PATH_WEIGHT)], V['decays']['visitors']['beta'], 2000, retail,
-                    weather='recreation', daylight=0.5, res=100, origin='visitor_places',
-                    why="places visitors go to one another, to food nearby and to the paths walked for their own sake (a tenth of a place's weight "
-                        "for each place to eat, a place's weight for each kilometre of path: assumptions); decay VISTA (reach.walkDecay.visitors)"))
+    out.append(Comp('walk.visitors', 'walk', 'cells', True, [('visitor_places', 1.0), ('food', 0.1), ('paths', VISITOR_PATH_WEIGHT)], V['decays']['visitors']['beta'], 2000, retail,
+                    weather='recreation', daylight=0.5, res=100, origin='visitors',
+                    why="from each place visitors go, two walks a visit (its visitors a year, visitors.json: the State's count or Wikidata's, else "
+                        "its kind's default, a guess), to the other places, to food nearby and to the paths walked for their own sake (a tenth of a "
+                        "place's weight for each place to eat, a place's weight for each kilometre of path: assumptions); decay VISTA "
+                        "(reach.walkDecay.visitors); at its laid level, not fitted"))
     # ---- riding: all fitted, their masses from the survey and the Census
     sr = survey_rhythm(V, 'ride', ('work',))
     out.append(Comp('ride.work', 'ride', 'pairs', False, [('ride_work', 1.0)], _param(P, 'reach.rideDecay.work.value'), 15000,
@@ -194,6 +227,17 @@ def components(city, root=N.ROOT):
     return out
 
 
+def visitor_places(city, root=N.ROOT):
+    """The places visitors go with their visitors a year and what each rests on (visitors.py's visitors.json, the default
+    by kind where no open count reaches): [(lon, lat, visitors a year, basis, place)]."""
+    with open(os.path.join(root, 'shared', 'movement', city, 'visitors.json'), encoding='utf-8') as f: V = json.load(f)
+    out = []
+    for p in V['places']:
+        if p.get('visitors') is not None: out.append((p['lon'], p['lat'], float(p['visitors']), p['src'], p))
+        elif p['kind'] in VISITORS_BY_KIND: out.append((p['lon'], p['lat'], float(VISITORS_BY_KIND[p['kind']]), 'default', p))
+    return out
+
+
 def trip_length(city, comp, root=N.ROOT):
     """The survey's mean trip length (metres) for a cells component's purposes, and what it rests on: VISTA's trips by
     purpose weighted by their number; in Sydney the same scaled by the Household Travel Survey's mean walk against VISTA's
@@ -201,10 +245,13 @@ def trip_length(city, comp, root=N.ROOT):
     V = vista(root)
     m = 'walk' if comp.mode == 'walk' else 'bicycle'
     purposes = (WALK_PURPOSES if comp.mode == 'walk' else RIDE_PURPOSES).get(comp.key)
-    if not purposes: return None, None
     bp = V['tripLengths'][m]['byPurpose']
-    n = sum(bp[p]['n'] for p in purposes if p in bp); km = sum(bp[p]['n'] * bp[p]['meanKm'] for p in purposes if p in bp) / max(n, 1)
-    basis = f"VISTA's {m} trips for {', '.join(purposes)}: {n} trips, mean {km:.3f} km"
+    if comp.origin == 'from_work':
+        fw = V['fromWork']['weekday']; km = fw['meanKm']; basis = f"VISTA's walks from work and back: {fw['n']} trips, mean {km:.3f} km"
+    elif not purposes: return None, None
+    else:
+        n = sum(bp[p]['n'] for p in purposes if p in bp); km = sum(bp[p]['n'] * bp[p]['meanKm'] for p in purposes if p in bp) / max(n, 1)
+        basis = f"VISTA's {m} trips for {', '.join(purposes)}: {n} trips, mean {km:.3f} km"
     if city != 'melbourne' and comp.mode == 'walk':
         T = totals(city, root); g = next(a for a in T['areas'] if a['kind'] == 'gccsa'); y = sorted(g['years'])[-1]
         f = g['years'][y]['trips']['walk']['km'] / bp['all']['meanKm']; km *= f

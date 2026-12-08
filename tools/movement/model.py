@@ -43,7 +43,7 @@ def calibrations(inp, comps, root=N.ROOT):
     out = {}
     for c in comps:
         held = T.get(c.cls) if c.kind == 'stops' else None
-        key = [inp.stamp(), Ld.inputs_key(inp, c.mode), c.describe(), P.get('reach')] + ([list(held), 'c5'] if held else ['c4'])     # a stops decay by its target
+        key = [inp.stamp(), Ld.inputs_key(inp, c.mode), c.describe(), P.get('reach'), Ld.mass_key(inp, c)] + ([list(held), 'c5'] if held else ['c4'])     # a stops decay by its target
         path = os.path.join(N.work_dir(inp.city, root), f'calibration-{c.key}-' + N.digest(*key) + '.json')
         if os.path.exists(path):
             with open(path) as f: out |= json.load(f)
@@ -61,7 +61,7 @@ def calibrate(inp, c, P, root, T=None):
         target, basis = (T or Lg.targets(inp, P, root))[c.cls]
         b, tries = Ld.calibrate_stops(inp, c, target, 'mean')
         return {c.key: b, c.key + '.how': {'target': target, 'what': 'mean', 'tries': tries, 'basis': basis}}
-    if c.kind == 'cells' and c.origin == 'survey' and not c.stroll:      # the trips the surveys measure: their mean length is the survey's
+    if c.kind == 'cells' and c.origin in ('survey', 'from_work') and not c.stroll:      # the trips the surveys measure: their mean length is the survey's
         # (walking for its own sake goes to the nearest paths and takes the rest of the length on from them: loads.stroll)
         target, basis = Cm.trip_length(inp.city, c, root)
         if target is None: return {}
@@ -157,10 +157,12 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
     if stage == 'fit':
         _save(wd, tag, rep); return rep
     sources = Sources(city); classes = [None]; weeks = {}; waiting = {}; befores = {}; baked = {}
+    paths_src = sources.paths(city, rep['modes']['walk'].get('apart')) if 'walk' in fits else None
     shares = scooter_shares()
     for mode in modes:
         T, S, LG, form, fitset, why, thin, unseen, pu, lo, um = fits[mode]
-        out, idx_all, cls, summary, vol, lab, before, waiting[mode] = make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources, len(classes) - 1)
+        out, idx_all, cls, summary, vol, lab, before, waiting[mode] = make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources, len(classes) - 1,
+                                                                              paths_src if mode == 'walk' else None)
         for c, kinds in cls:
             if mode == 'ride': c['scooter'], c['scooterBasis'] = class_scooter(kinds, city, shares)
             classes.append(c)
@@ -503,9 +505,10 @@ def unmatched_counts(sites, mode, city, grid):
     return out
 
 
-def make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources, cls_offset):
+def make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources, cls_offset, paths_src=None):
     """Every link's four bytes for the mode, and the mode's classes. Returns (bytes (nlinks, 4) uint8 for the links the mode
-    may use, mask of them, classes, summary)."""
+    may use, mask of them, classes, summary). A link tied to a count or observed names the count's source; a walking link of
+    the paths walked for their own sake names `paths_src` (Sources.paths); every other link names the model."""
     net = inp.net; profiles = inp.profiles(); cm = [c for c in comps if c.mode == mode]
     allowed = net.walk if mode == 'walk' else net.ride
     idx_all = np.nonzero(allowed)[0]; n = len(idx_all)
@@ -576,7 +579,7 @@ def make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources
         tb, am = W.tide_byte(H)
         out[a:a + CHUNK, 0] = W.volume_byte(v); out[a:a + CHUNK, 1] = (lb + 1 + cls_offset).astype(np.uint8); out[a:a + CHUNK, 2] = tb
         basis = W.basis(counted[idx], wt[idx], net.pushed[idx] if mode == 'ride' else None)
-        wi = who[idx]; src = np.where((basis >= 2) & (wi >= 0), site_src[np.maximum(wi, 0)], 1)
+        src = link_sources(basis, who[idx], site_src, inp.leisure()[0][idx] if paths_src else None, paths_src)
         out[a:a + CHUNK, 3] = (basis | (src << 2)).astype(np.uint8)
         Td = H.sum(3).astype(np.float64)
         np.add.at(day, lb, Td)
@@ -615,8 +618,17 @@ def make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources
         summary['paths'] = {'links': int(on.sum()), 'km': round(float(net.length[idx_all[on]].sum()) / 1000, 1), 'peopleWeekday': float(people[on].sum()),
                             'byRule': {k: {'links': int(m[idx_all].sum()), 'km': round(float(net.length[idx_all[m[idx_all]]].sum()) / 1000, 1)} for k, m in parts.items()},
                             'basis': {b: int(((out[on, 3] & 3) == i).sum()) for i, b in enumerate(('representative', 'estimated', 'tied', 'observed'))},
+                            'source': paths_src, 'naming': int(((out[on, 3] >> 2) == paths_src).sum()) if paths_src else 0,
                             'what': 'the paths walked for their own sake (leisure.py), written like any other link'}
     return out, idx_all, classes, summary, vol, lab, before, waiting
+
+
+def link_sources(basis, who, site_src, on_paths=None, paths_src=None):
+    """The source each link names in its byte: a link tied to a count or observed names the count's (`who`, the site
+    correcting it most; `site_src`, each site's source); a path walked for its own sake names `paths_src` (Sources.paths);
+    every other link names the model (1)."""
+    src = np.where((basis >= 2) & (who >= 0), site_src[np.maximum(who, 0)], 1)
+    return np.where((basis < 2) & on_paths, paths_src, src) if paths_src else src
 
 
 def observe(T, mode, seen, Hc, lab, out, cls, cls_offset):
@@ -701,6 +713,21 @@ class Sources:
             if s.get('asof'): e['asof'] = s['asof']
             if s.get('licence'): e['licence'] = s['licence']
             self.list.append(e)
+
+    def paths(self, city, apart):
+        """The source the paths walked for their own sake name where no count ties them (the orchestrator's decision 5 of 8
+        December 2026): the model's figure, with the record of its test apart, at the counts named for a park, a foreshore
+        or a promenade, so that the page can say what that figure is worth. Returns its index."""
+        e = {'id': 'model:walks-for-their-own-sake', 'kind': 'model', 'name': 'walks for their own sake', 'asof': inputs_asof(city)}
+        w = (apart or {}).get('written') or {}
+        if w.get('sites'):
+            fl, di = apart.get('flat') or {}, apart.get('distance') or {}
+            e['fit'] = {'sites': int(w['sites']), 'withinTwo': int(w['withinTwo']), 'withinThree': int(w['withinThree']), 'median': w.get('medianRatio'),
+                        'how': (f"the model at the counts named for a park, a foreshore or a promenade, never in the fit, each predicted from the "
+                                f"streets' counts without it and its neighbours; the flat guess came within two at {fl.get('withinTwo')} of them, the "
+                                f"line on distance at {di.get('withinTwo')}; " + ('sound' if apart.get('sound') else 'not sound') + f" by the rule: {SOUND_IF}")}
+        self.list.append(e)
+        return len(self.list) - 1
 
     def index_of(self, sid):
         for i, s in enumerate(self.list):

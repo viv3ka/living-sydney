@@ -1,0 +1,152 @@
+"""The places visitors go and how many go to each a year (the orchestrator's decision 8 of 8 December 2026), written to
+shared/movement/<city>/visitors.json for the model's walk.visitors, which stands at its laid level.
+
+The places are those the trip ends count (endslib/osm.py, VISIT): OpenStreetMap's attractions, museums, galleries, zoos,
+aquariums, theme parks and viewpoints, nodes and areas, each at its point, read again from the bake's extract for the
+Wikidata item each names (the tag wikidata); with them S's grounds and venues (stations.json, venues), each of which
+carries a Wikidata item, when that item gives a count.
+
+How many go to each a year, the first that holds:
+1. an open government count the registry records: the State's cultural institutions' onsite visits (data.nsw.gov.au,
+   CC BY, the trip ends' visits.json), at the four with one site, placed by the trip ends at OpenStreetMap's place of that
+   name;
+2. Wikidata's visitors per year (P1174, CC0) on the place's item: the statement of the latest date (point in time, end
+   or start), a preferred one before a normal one, a deprecated one never;
+3. none: the model gives the place its kind's default, a guess in parameters.json (model.visitorsByKind). A venue
+   without a count is left out: a ground's crowd comes on the days of its events, and its capacity is not a count.
+
+Run: python tools/movement/visitors.py CITY. It reads the extract and asks Wikidata's public query service once for every
+item, under a generic user agent; nothing about the user is sent.
+"""
+import argparse, datetime, json, os, re, sys, time, urllib.parse, urllib.request
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from endslib.grid import Grid, ROOT
+from endslib.osm import VISIT
+
+WDQS = 'https://query.wikidata.org/sparql'
+AGENT = 'living-cities-movement-model/1.0 (open data; python urllib)'
+NSW_MATCH_M = 300          # an institution's count attaches to OpenStreetMap's place of the same name within this distance
+
+
+def places(city, pbf):
+    """OpenStreetMap's places visitors go, as endslib/osm.py keeps them (nodes, and areas at a point within them), with the
+    Wikidata item each names: [{ref, name, kind, lat, lon, wikidata}]."""
+    import osmium, shapely
+    from shapely import wkb
+    g = Grid(city); S, W, N, E = g.f['bounds']; pad = 0.005
+    def inb(lon, lat): return W - pad < lon < E + pad and S - pad < lat < N + pad
+    fab = osmium.geom.WKBFactory(); out = []
+    for o in osmium.FileProcessor(pbf).with_locations().with_areas().with_filter(osmium.filter.KeyFilter('tourism')):
+        t = o.tags; tour = t.get('tourism')
+        if tour not in VISIT: continue
+        if o.is_node():
+            lon, lat = o.location.lon, o.location.lat; ref = 'n%d' % o.id
+        elif o.is_area():
+            try: p = wkb.loads(fab.create_multipolygon(o), hex=True).representative_point()
+            except Exception: continue
+            lon, lat = p.x, p.y; ref = ('w%d' if o.from_way() else 'r%d') % o.orig_id()
+        else: continue
+        if not inb(lon, lat): continue
+        q = t.get('wikidata', '')
+        out.append({'ref': ref, 'name': t.get('name', ''), 'kind': tour, 'lat': round(lat, 6), 'lon': round(lon, 6),
+                    **({'wikidata': q} if re.fullmatch(r'Q\d+', q) else {})})
+    return out
+
+
+def wikidata_visitors(qids):
+    """{qid: (visitors a year, year, statement rank)} from Wikidata's P1174, one query for every item."""
+    if not qids: return {}
+    q = ('SELECT ?item ?v ?t ?rank WHERE { VALUES ?item { ' + ' '.join('wd:' + x for x in sorted(qids)) + ' } '
+         '?item p:P1174 ?st . ?st ps:P1174 ?v ; wikibase:rank ?rank . FILTER(?rank != wikibase:DeprecatedRank) '
+         'OPTIONAL { ?st pq:P585 ?t0 } OPTIONAL { ?st pq:P582 ?t1 } OPTIONAL { ?st pq:P580 ?t2 } BIND(COALESCE(?t0, ?t1, ?t2) AS ?t) }')
+    req = urllib.request.Request(WDQS, data=urllib.parse.urlencode({'query': q}).encode(), headers={
+        'User-Agent': AGENT, 'Accept': 'application/sparql-results+json', 'Content-Type': 'application/x-www-form-urlencoded'})
+    with urllib.request.urlopen(req, timeout=120) as r: res = json.load(r)
+    return latest(res['results']['bindings'])
+
+
+def latest(bindings):
+    """Each item's statement of the latest date, a preferred one before a normal one at the same date (an undated statement
+    comes after every dated one): {qid: (visitors a year, year or None, rank)}."""
+    best = {}
+    for b in bindings:
+        qid = b['item']['value'].rsplit('/', 1)[1]; v = float(b['v']['value'])
+        t = b.get('t', {}).get('value', '')[:10]; pref = b['rank']['value'].endswith('PreferredRank')
+        key = (t, pref)
+        if qid not in best or key > best[qid][0]: best[qid] = (key, v, t[:4] or None, 'preferred' if pref else 'normal')
+    return {q: (v, y, rk) for q, (_, v, y, rk) in best.items()}
+
+
+def build(city, pbf=None, fetch=wikidata_visitors):
+    pbf = pbf or os.path.join(ROOT, '.geo', city, 'osm', 'city.osm.pbf')
+    t0 = time.time(); P = places(city, pbf)
+    print(f'{city}: {len(P)} places visitors go read in {time.time() - t0:.0f} s, {sum("wikidata" in p for p in P)} naming a Wikidata item', file=sys.stderr)
+    with open(os.path.join(ROOT, 'shared', 'movement', city, 'stations.json'), encoding='utf-8') as f: venues = json.load(f).get('venues') or []
+    by_ref = {p['ref']: p for p in P}
+    vq = {}
+    for v in venues:
+        if v.get('osm') in by_ref and 'wikidata' not in by_ref[v['osm']]: by_ref[v['osm']]['wikidata'] = v['id']
+        elif v.get('osm') not in by_ref: vq[v['id']] = v
+    qids = {p['wikidata'] for p in P if 'wikidata' in p} | set(vq)
+    W = fetch(qids)
+    print(f'{city}: Wikidata gives visitors a year for {len(W)} of {len(qids)} items', file=sys.stderr)
+    for p in P:
+        if p.get('wikidata') in W:
+            v, y, rk = W[p['wikidata']]; p |= {'visitors': round(v), 'year': y, 'src': 'wikidata'}
+    for qid, v in vq.items():
+        if qid in W:
+            n, y, rk = W[qid]
+            P.append({'ref': v.get('osm'), 'name': v['name'], 'kind': 'venue:' + v['kind'], 'lat': v['lat'], 'lon': v['lon'], 'wikidata': qid,
+                      'visitors': round(n), 'year': y, 'src': 'wikidata'})
+    # the State's counts, where the trip ends placed one: at OpenStreetMap's place of that name nearby, or a place of its own
+    nsw = os.path.join(ROOT, '.geo', city, 'movement', 'visits.json')
+    if os.path.exists(nsw):
+        g = Grid(city)
+        with open(nsw, encoding='utf-8') as f: V = json.load(f)
+        for e in V['places']:
+            lon, lat = (float(x) for x in g.inv(e['x'], e['n']))
+            near = [p for p in P if p['name'] == e['site'] and np.hypot(*np.subtract(g.fwd(p['lon'], p['lat']), (e['x'], e['n']))) < NSW_MATCH_M]
+            entry = {'visitors': round(e['visits']), 'year': e['year'], 'src': 'nsw_visits'}
+            if near:
+                for p in near[1:]: P.remove(p)          # one count, one place
+                p = near[0]
+                if p.get('src') == 'wikidata': p['wikidataVisitors'] = {'visitors': p['visitors'], 'year': p['year']}
+                p |= entry
+            else:
+                P.append({'ref': None, 'name': e['site'], 'kind': 'institution', 'lat': round(lat, 6), 'lon': round(lon, 6)} | entry)
+    P.sort(key=lambda p: (-(p.get('visitors') or 0), p['name'], p['ref'] or ''))
+    today = datetime.date.today().isoformat()
+    out = {
+        'about': 'The places visitors go and how many go to each a year, for the model\'s walks between them (walk.visitors). The places are '
+                 'OpenStreetMap\'s attractions, museums, galleries, zoos, aquariums, theme parks and viewpoints, as the trip ends count them, '
+                 'and S\'s grounds and venues where Wikidata gives a count. A count is the State\'s published onsite visits where the registry '
+                 'records one, else Wikidata\'s visitors per year (P1174); a place without either takes its kind\'s default in the model, '
+                 'a guess (parameters.json, model.visitorsByKind).',
+        'city': city, 'asof': today,
+        'shape': {'places[]': 'ref (OpenStreetMap: n node, w way, r relation; null for a place the State\'s table placed alone), name, kind (OpenStreetMap\'s tourism, venue:<kind> for S\'s venues, institution), lat, lon, wikidata (the item it names), visitors (a year), year, src (nsw_visits or wikidata), wikidataVisitors (Wikidata\'s, where the State\'s count was taken before it)'},
+        'sources': {'osm': {'name': 'OpenStreetMap, the bake\'s extract', 'licence': 'ODbL 1.0', 'url': 'https://www.openstreetmap.org/copyright'},
+                    'wikidata': {'name': 'Wikidata, visitors per year (P1174)', 'licence': 'CC0 1.0', 'url': 'https://www.wikidata.org/wiki/Property:P1174', 'retrieved': today},
+                    **({'nsw_visits': {'name': 'Annual visitation to the State\'s cultural institutions, 2024-25 (data.nsw.gov.au)', 'licence': 'CC BY 4.0; attribute NSW Government',
+                                       'url': 'https://data.nsw.gov.au/data/dataset/59ca6acc-8b14-4e53-a7d1-a82af31af27f'}} if os.path.exists(nsw) else {}),
+                    'venues': {'name': 'S\'s grounds and venues (shared/movement/' + city + '/stations.json), their Wikidata items', 'licence': 'CC0 1.0'}},
+        'places': P,
+    }
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('city'); ap.add_argument('--pbf')
+    a = ap.parse_args()
+    out = build(a.city, a.pbf)
+    from ends import write_lines
+    write_lines(os.path.join(ROOT, 'shared', 'movement', a.city, 'visitors.json'), out)
+    n = sum('visitors' in p for p in out['places'])
+    print(f'{a.city}: {len(out["places"])} places, {n} with a count', file=sys.stderr)
+
+
+if __name__ == '__main__':
+    main()
