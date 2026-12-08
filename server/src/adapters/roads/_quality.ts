@@ -258,6 +258,8 @@ export function lesserFailed(ctx: Pick<AdapterContext, 'cacheGet' | 'cacheSet'> 
 
 /** What a counter shows while its feed's hour, as it stands, would fail were it whole: what the look holds. */
 export const COMING = 'The counts for this hour so far are too few to show.';
+/** What a counter shows while the hour shown is one whose look was taken after it fell, and is held back (`fell`). */
+export const FELL = 'The counts for this hour fell after they were first shown.';
 /** What `props.quality` says of a counter that is counted but sent nothing for the hour shown: missing for this hour, its
  *  counts null, so that nothing on it is taken as a count. */
 export function noCount(q: CounterQuality): CounterQuality {

@@ -5,7 +5,7 @@ import { judgeCounter, judgeFeed, quietHours, RULE, shownAs, staleFeed, step, wh
 import { readings } from '../env/_readings.ts';
 import { span } from './melbourne-sensors.ts';
 import { CsvRows, flat, readCsv, yielder } from './_csvrows.ts';
-import { COMING, EMPTY_FOR, emptyAnswer, fell, lesser, lesserFailed, Unsound, countsTable, feedNote, keep, kept, KIND_LABEL, kindOfDay, meanWords, noCount, quality, remember, tableDays, tableUsual, usualEntity, type Kept } from './_quality.ts';
+import { COMING, EMPTY_FOR, emptyAnswer, FELL, fell, lesser, lesserFailed, Unsound, countsTable, feedNote, keep, kept, KIND_LABEL, kindOfDay, meanWords, noCount, quality, remember, tableDays, tableUsual, usualEntity, type Kept } from './_quality.ts';
 
 export { kindOfDay, tableUsual } from './_quality.ts';
 
@@ -238,7 +238,7 @@ export function judgeLines(input: CountLinesInput & { k: Kept; stale?: number | 
     // on it is a count; shown as its usual where it has one, and left off the map where it has none
     if (counted && l.uw == null && l.ur == null) continue;
     const name = `${KIND_LABEL[kindOfDay(at)]} ${span(hour[0], hour[1])}`;
-    out.push(usualEntity(e, [[`Usual walking, ${name}`, l.uw, l.dw], [`Usual riding, ${name}`, l.ur, l.dr]], counted ? (pending ? { ...noCount(q), why: COMING } : noCount(q)) : q, { name: LINES.name, st: k.feed }, now, at));
+    out.push(usualEntity(e, [[`Usual walking, ${name}`, l.uw, l.dw], [`Usual riding, ${name}`, l.ur, l.dr]], counted ? (pending ? { ...noCount(q), why: lines.heldBack === 'fell' ? FELL : COMING } : noCount(q)) : q, { name: LINES.name, st: k.feed }, now, at));
   }
   return out;
 }
