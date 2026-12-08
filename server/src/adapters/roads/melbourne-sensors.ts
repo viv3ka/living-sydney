@@ -3,7 +3,7 @@ import { inBounds, type Entity } from '../../../../shared/model.ts';
 import type { CountSite } from '../../../../shared/movement/shapes.ts';
 import { judgeCounter, judgeFeed, quietHours, shownAs, staleFeed, step, when } from '../../../../shared/movement/quality.ts';
 import { readings } from '../env/_readings.ts';
-import { COMING, emptyAnswer, FELL, fell, lesser, lesserFailed, Unsound, countsTable, feedNote, keep, kept, KIND_LABEL, kindOfDay, noCount, quality, remember, tableDays, tableUsual, usualEntity, type Kept } from './_quality.ts';
+import { COMING, dated, emptyAnswer, FELL, fell, lesser, lesserFailed, Unsound, countsTable, feedNote, keep, kept, KIND_LABEL, kindOfDay, noCount, quality, remember, tableDays, tableUsual, usualEntity, type Kept } from './_quality.ts';
 
 /**
  * The City of Melbourne's street sensors, from its open data portal (Opendatasoft, CC BY 4.0): the pedestrian counting system
@@ -134,8 +134,9 @@ export function judgePedestrians(input: PedestrianInput & { k: Kept; table?: Map
   const asItStands = judgeFeed({ at, counted: counted + comingHeld, usual: usual + coming, n: n + comingN }).says;
   // an hour whose look was taken after it fell, and the hours after it, are shown as counts only if they pass its test; else
   // every counter shows its usual for the hour, and no standing moves (`fell`)
-  const heldBack = fell(k, at, { whole: input.whole, stale, qualifies: () => asItStands === 'qualifies', held }, () => `pedestrian counts: the hour from ${when(at, now)} fell after it was first read`);
-  if (!heldBack) k.feed = step(k.feed, v);
+  const back = fell(k, at, { whole: input.whole, stale, qualifies: () => asItStands === 'qualifies', fails: () => asItStands === 'fails', held }, () => `pedestrian counts: the hour from ${when(at, now)} fell after it was first read`);
+  const heldBack = back.held;
+  if (!heldBack) k.feed = step(k.feed, dated(v, back.since));
   // the feed counted, and the hour as it stands failing were it whole: it is not yet the feed's to show, and every counter
   // shows its usual until they land, or the hour is judged whole
   const pending = !!heldBack || (!stale && comingN > 0 && k.feed?.state === 'counted' && asItStands === 'fails');

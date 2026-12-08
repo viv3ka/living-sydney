@@ -5,7 +5,7 @@ import { judgeCounter, judgeFeed, quietHours, RULE, shownAs, staleFeed, step, wh
 import { readings } from '../env/_readings.ts';
 import { span } from './melbourne-sensors.ts';
 import { CsvRows, flat, readCsv, yielder } from './_csvrows.ts';
-import { COMING, EMPTY_FOR, emptyAnswer, FELL, fell, lesser, lesserFailed, Unsound, countsTable, feedNote, keep, kept, KIND_LABEL, kindOfDay, meanWords, noCount, quality, remember, tableDays, tableUsual, usualEntity, type Kept } from './_quality.ts';
+import { COMING, dated, EMPTY_FOR, emptyAnswer, FELL, fell, lesser, lesserFailed, Unsound, countsTable, feedNote, keep, kept, KIND_LABEL, kindOfDay, meanWords, noCount, quality, remember, tableDays, tableUsual, usualEntity, type Kept } from './_quality.ts';
 
 export { kindOfDay, tableUsual } from './_quality.ts';
 
@@ -256,9 +256,10 @@ export function stepLines(input: Omit<CountLinesInput, 'now'> & { k: Kept; stale
   // an hour whose look was taken after it fell, and the hours after it, are shown as counts only if, as they stand, they
   // qualify against the usual; else every line shows its usual for the hour, and no standing moves (`fell`). What a look
   // holds is lines, each line's row whole or none: a fallen hour shows no line's count short, and is not held to nine tenths
-  const back = fell(k, at, { whole: input.whole, stale, qualifies: () => judgeFeed(feedHour(lines, at, true), rule).says === 'qualifies' }, () => `count lines: the hour from ${when(at, input.now)} fell after it was first read`);
-  if (back) return Object.assign(lines, { heldBack: back });
-  k.feed = step(k.feed, v, rule);
+  const says = () => judgeFeed(feedHour(lines, at, true), rule).says;
+  const back = fell(k, at, { whole: input.whole, stale, qualifies: () => says() === 'qualifies', fails: () => says() === 'fails' }, () => `count lines: the hour from ${when(at, input.now)} fell after it was first read`);
+  if (back.held) return Object.assign(lines, { heldBack: back.held });
+  k.feed = step(k.feed, dated(v, back.since), rule);
   // the lines are judged only on an hour the feed has counts for: not while it is stale, nor while it is late still
   if (stale || k.feed.late) return lines;
   for (const l of lines) {

@@ -74,7 +74,7 @@ export function countsTable(): Map<string, CountSite> {
  *  began to, by line (`left`): kept in the store, so that a restart does not begin their ten minutes again (each is forgotten
  *  at the first answer without it). While the portal answers empty where it holds counts, when it began to (`empty`): kept in
  *  memory only, for a run of empty answers begun before a stop is not this process's. */
-export interface Kept { feed?: Standing; counters: Record<string, { st?: Standing; hours?: CounterHour[]; seen?: number }>; newest?: number; reach?: number; empty?: number; lesser?: number; fell?: number; fellFrom?: number; fellPassed?: boolean; hold?: number; left?: Record<string, number> }
+export interface Kept { feed?: Standing; counters: Record<string, { st?: Standing; hours?: CounterHour[]; seen?: number }>; newest?: number; reach?: number; empty?: number; lesser?: number; fell?: number; fellFrom?: number; fellPassed?: boolean; hold?: number; holdFailed?: number; ended?: { at: number; since: number }; left?: Record<string, number> }
 
 /**
  * The standings each adapter holds for the life of the process, by its context (one per adapter): the store is read only when
@@ -132,7 +132,9 @@ export function sound(k: any, now = Date.now()): Kept {
     if (num(k.fellFrom) && k.fellFrom >= 0) out.fellFrom = k.fellFrom;
     if (k.fellPassed === true) out.fellPassed = true;
     if (num(k.hold) && k.hold > k.fell && k.hold <= now + HOUR) out.hold = k.hold;
+    if (num(k.holdFailed) && k.holdFailed > k.fell && k.holdFailed <= now + HOUR) out.holdFailed = k.holdFailed;
   }
+  const e = k.ended; if (e && typeof e === 'object' && num(e.at) && num(e.since) && e.since < e.at && e.at <= now + HOUR) out.ended = { at: e.at, since: e.since };
   // when a run of failed polls began is never after now
   if (num(k.lesser) && k.lesser <= now) out.lesser = k.lesser;
   if (k.left && typeof k.left === 'object' && !Array.isArray(k.left)) {
@@ -227,7 +229,7 @@ export function lesser(k: Kept, v: Verdict, now: number | undefined, what: () =>
   const was = k.feed!.was!;
   k.fellFrom = Math.max(k.fell === v.at ? k.fellFrom ?? 0 : 0, was.held ?? 0);
   k.feed = { ...k.feed!, was: { ...was, held: v.held } };
-  k.fell = v.at; delete k.hold; delete k.fellPassed;
+  k.fell = v.at; delete k.hold; delete k.holdFailed; delete k.fellPassed; delete k.ended;
 }
 /** How much of what it held before it fell a fallen hour's look must hold to be shown as counts: nine tenths. A revision by a
  *  few people is the portal's; an hour shown at 40% of what it held is not (the seventh review, 4). */
@@ -241,24 +243,38 @@ export const KEEPS = 0.9;
  * passed is a revision, and the hours after it are judged as with no fall before them (the eighth review, 2). Else the hours
  * after it, first read while every hour since it has been held back, are held back unless they qualify (`hold`, the newest so
  * held): 'after'; for at most two hours after it, the span after which a table with nothing newer has gone quiet. An hour
- * after it that is not held back, or a gap of an hour, ends it. The hours held back after it are never looked at whole, the
- * feed's last hour judged staying the one that fell. The marks are kept in the store, so that a server started again does not
- * show the hours as counts.
+ * after it that is not held back, or a gap of an hour, ends it, and is judged as it stands: where it fails, from the first
+ * hour held that failed (`holdFailed`, `since`; `dated`), which the server read failing and held back (the eighth review, 3),
+ * at each look at it while it is the newest judged (`ended`).
+ * The hours held back after it are never looked at whole, the feed's last hour judged staying the one that fell. The marks
+ * are kept in the store, so that a server started again does not show the hours as counts.
  */
-export function fell(k: Kept, at: number, o: { whole?: boolean; stale?: boolean; qualifies: () => boolean; held?: number }, what: () => string): 'fell' | 'after' | undefined {
-  if (o.stale || k.fell == null) return undefined;
+export function fell(k: Kept, at: number, o: { whole?: boolean; stale?: boolean; qualifies: () => boolean; fails?: () => boolean; held?: number }, what: () => string): { held?: 'fell' | 'after'; since?: number } {
+  if (o.stale) return {};
+  if (k.ended && at !== k.ended.at && !o.whole) delete k.ended;
+  if (k.fell == null) return k.ended?.at === at ? { since: k.ended.since } : {};
   if (at === k.fell) {
     const passes = o.qualifies() && (o.held == null || k.fellFrom == null || o.held >= KEEPS * k.fellFrom);
     if (passes) k.fellPassed = true; else delete k.fellPassed;
     if (o.whole) throw new Unsound(what());
-    return passes ? undefined : 'fell';
+    return passes ? {} : { held: 'fell' };
   }
-  if (o.whole || at < k.fell) return undefined;
+  if (o.whole || at < k.fell) return {};
   const last = k.hold ?? k.fell;
-  if (!k.fellPassed && at <= last + HOUR && at <= k.fell + 2 * HOUR && !o.qualifies()) { k.hold = Math.max(at, last); return 'after'; }
-  delete k.fell; delete k.fellFrom; delete k.fellPassed; delete k.hold;
-  return undefined;
+  if (!k.fellPassed && at <= last + HOUR && at <= k.fell + 2 * HOUR && !o.qualifies()) {
+    k.hold = Math.max(at, last);
+    if (k.holdFailed == null && o.fails?.()) k.holdFailed = at;
+    return { held: 'after' };
+  }
+  const since = k.holdFailed;
+  delete k.fell; delete k.fellFrom; delete k.fellPassed; delete k.hold; delete k.holdFailed;
+  if (since == null) return {};
+  k.ended = { at, since };
+  return { since };
 }
+/** The verdict of the hour that ends the hours held after a fallen hour (`fell`): one that fails is dated from the first of
+ *  them that failed, `since`. */
+export const dated = (v: Verdict, since?: number): Verdict => (since != null && v.says === 'fails' && v.reason.code !== 'stale' && since < v.at ? { ...v, since } : v);
 /** A poll that fails on a look at the hour shown that holds less than the one before (`lesser`): when such looks began is
  *  kept, and nothing else the poll did; written only at the first. */
 export function lesserFailed(ctx: Pick<AdapterContext, 'cacheGet' | 'cacheSet'> & Partial<Pick<AdapterContext, 'log'>>, now: number): void {
