@@ -35,7 +35,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
-from collections import defaultdict
+from collections import Counter, defaultdict
 from xml.etree import ElementTree
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
@@ -1365,8 +1365,42 @@ def syd_reduce():
         assign_reduce(kind, mode)
 
 
+# Names Sydney's live feeds gave a stop from 7:45 to 9:05 am on Tuesday 8 December 2026 that the files behind the table do not
+# carry, each by the entry its vehicles were at (docs/active-travel/handoff-stations.md, 8 December): the light rail feed names
+# five stops by the station beside them, and the ferry feed numbers Circular Quay's wharves. Keyed by the entry's id, with its name
+# to check that a later bake still means the same stop. The feed gives a name and no id.
+SYD_FEED_NAMES = {
+    'tfnsw-ferries': {
+        ('wharf:2000212', 'Circular Quay Wharf'): ['Circular Quay Wharf 2', 'Circular Quay Wharf 3', 'Circular Quay Wharf 4',
+                                                  'Circular Quay Wharf 5'],
+    },
+    'tfnsw-lightrail': {
+        ('2000447', 'Central Chalmers Street Light Rail'): ['Central Station'],
+        ('2000458', 'Town Hall Light Rail'): ['Town Hall Station'],
+        ('2000454', 'Wynyard Light Rail'): ['Wynyard Station'],
+        ('2000449', 'Circular Quay Light Rail'): ['Circular Quay Station'],
+        ('2145587', 'Westmead Light Rail'): ['Westmead Station'],
+    },
+}
+
+
+def syd_feed_names(stations: list[dict]):
+    """Give each entry the names the live feeds were seen to give it, and fail if a name would then stand for two entries."""
+    for adapter, add in SYD_FEED_NAMES.items():
+        for (sid, name), names in add.items():
+            hit = [f for s in stations if s['id'] == sid and s['name'] == name for f in s['feeds'] if f['adapter'] == adapter]
+            if len(hit) != 1:
+                raise SystemExit(f'{adapter}: no single entry {sid} named {name!r} for {names}')
+            hit[0]['names'] = sorted(set(hit[0]['names']) | set(names))
+        held = Counter(n for s in stations for f in s['feeds'] if f['adapter'] == adapter for n in set(f['names']))
+        twice = sorted(n for ns in add.values() for n in ns if held[n] > 1)
+        if twice:
+            raise SystemExit(f'{adapter}: {twice} would stand for more than one entry')
+
+
 def syd_write():
     b = syd_build()
+    syd_feed_names(b['stations'])
     src = b['src']
     fullness, kept = syd_fullness(b, src)
     checks = syd_checks(b)

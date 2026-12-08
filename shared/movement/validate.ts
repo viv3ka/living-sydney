@@ -41,6 +41,9 @@ class Check {
 }
 
 const DAYS = ['weekday', 'saturday', 'sunday'] as const;
+const WEEKDAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'] as const;
+/** Half the step a mean is written to: two decimals below ten, one above (tools/movement/_counts.py, r1). */
+const halfStep = (x: number) => (x < 10 ? 0.005 : 0.05);
 
 export function validateCounts(x: unknown, bounds?: Box): string[] {
   const c = new Check();
@@ -51,6 +54,28 @@ export function validateCounts(x: unknown, bounds?: Box): string[] {
     c.str(at + '.id', s.id); c.str(at + '.name', s.name); c.str(at + '.method', s.method); c.licence(at + '.licence', s.licence);
     if (s.asof !== undefined && c.str(at + '.asof', s.asof) && !/^\d{4}(-\d\d)?$/.test(s.asof)) c.bad(at + '.asof', `${s.asof} is not a month YYYY-MM or a year`);
     if (s.note !== undefined) c.str(at + '.note', s.note);
+    if (s.spread !== undefined && c.obj(at + '.spread', s.spread)) {
+      for (const [m, sp] of Object.entries(s.spread)) {
+        const w = `${at}.spread.${m}`;
+        if (!c.oneOf(w, m, ['walk', 'ride']) || !c.obj(w, sp)) continue;
+        const sd = c.arr(w + '.sd', sp.sd, 7) ? (sp.sd as unknown[]) : null, wk = c.arr(w + '.weeks', sp.weeks, 7) ? (sp.weeks as unknown[]) : null;
+        const mean = c.arr(w + '.mean', sp.mean, 7) ? (sp.mean as unknown[]) : null;
+        for (let d = 0; d < 7; d++) {
+          const okS = !!sd && c.hours(`${w}.sd[${d}]`, sd[d], 0, Infinity, true), okM = !!mean && c.hours(`${w}.mean[${d}]`, mean[d], 0, Infinity, true);
+          const okW = !!wk && c.arr(`${w}.weeks[${d}]`, wk[d], 24) && (wk[d] as unknown[]).every((n, h) => c.int(`${w}.weeks[${d}][${h}]`, n));
+          if (okS && okW) (sd![d] as (number | null)[]).forEach((v, h) => {
+            const n = (wk![d] as number[])[h];
+            if (v === null && n >= 2) c.bad(`${w}.sd[${d}][${h}]`, `null though ${n} weeks lie behind it`);
+            if (v !== null && n < 2) c.bad(`${w}.sd[${d}][${h}]`, `a spread from ${n} week${n === 1 ? '' : 's'}`);
+          });
+          if (okM && okW) (mean![d] as (number | null)[]).forEach((v, h) => {
+            const n = (wk![d] as number[])[h];
+            if ((v === null) !== (n === 0)) c.bad(`${w}.mean[${d}][${h}]`, v === null ? `null though ${n} weeks lie behind it` : 'a mean from no week');
+          });
+        }
+        if (sp.period !== undefined && c.arr(w + '.period', sp.period, 2)) { const [a, b] = sp.period as unknown[]; if (!/^\d{4}-\d\d-\d\d$/.test(String(a)) || !/^\d{4}-\d\d-\d\d$/.test(String(b)) || String(a) > String(b)) c.bad(w + '.period', `${JSON.stringify(sp.period)} is not two days YYYY-MM-DD in order`); }
+      }
+    }
   });
   c.unique('sources', srcs.map((s) => (s as { id?: string })?.id));
   sites.forEach((s, i) => {
@@ -114,9 +139,39 @@ export function validateCounts(x: unknown, bounds?: Box): string[] {
         });
       });
     }
+    if (s.byWeekday !== undefined && c.obj(at + '.byWeekday', s.byWeekday)) {
+      const b = s.byWeekday, bd = c.arr(at + '.byWeekday.days', b.days, 5) ? (b.days as unknown[]) : [];
+      let whole = bd.length === 5;
+      WEEKDAYS.forEach((k, j) => {
+        if (!c.hours(`${at}.byWeekday.${k}`, b[k], 0, Infinity, true)) { whole = false; return; }
+        const h = b[k] as (number | null)[], n = bd[j];
+        if (!c.int(`${at}.byWeekday.days[${j}]`, n)) { whole = false; return; }
+        if (n === 0 && h.some((v) => v !== null)) c.bad(`${at}.byWeekday.${k}`, 'counts where days says no day was counted');
+        if ((n as number) > 0 && h.every((v) => v === null)) c.bad(`${at}.byWeekday.${k}`, `every hour null though days says ${n} were counted`);
+      });
+      const wd = Array.isArray(s.weekday) ? (s.weekday as unknown[]) : [];
+      if (whole && typeof days[0] === 'number') {
+        const n = (bd as number[]).reduce((a, x) => a + x, 0);
+        if (n !== days[0]) c.bad(at + '.byWeekday.days', `${n} days, not the ${days[0]} behind weekday`);
+        else for (let h = 0; h < 24; h++) {
+          const on = WEEKDAYS.map((k, j) => [(b[k] as (number | null)[])[h], bd[j] as number] as const).filter(([, m]) => m > 0), w = wd[h];
+          if (w === null) { if (on.some(([v]) => v !== null)) c.bad(`${at}.byWeekday`, `a mean at ${h}:00, an hour weekday says nobody counted`); continue; }
+          if (typeof w !== 'number' || on.some(([v]) => v === null)) continue;
+          // averaged by their days, the five give back weekday to the rounding of each
+          const avg = on.reduce((a, [v, m]) => a + (v as number) * m, 0) / n, tol = halfStep(w) + Math.max(...on.map(([v]) => halfStep(v as number))) + 1e-9;
+          if (Math.abs(avg - w) > tol) c.bad(`${at}.byWeekday`, `at ${h}:00 the five average ${+avg.toFixed(3)} by their days, not weekday's ${w}`);
+        }
+      }
+    }
     for (const k of ['on', 'purpose', 'note']) if (s[k] !== undefined) c.str(`${at}.${k}`, s[k]);
   });
   c.unique('sites', sites.map((s) => (s as { id?: string })?.id));
+  // a feed's spread is for a mode it has sites of
+  srcs.forEach((src, i) => {
+    const sp = (src as { spread?: unknown })?.spread;
+    if (!sp || typeof sp !== 'object') return;
+    for (const m of Object.keys(sp)) if ((m === 'walk' || m === 'ride') && !sites.some((s) => (s as { src?: unknown; mode?: unknown })?.src === i && (s as { mode?: unknown }).mode === m)) c.bad(`sources[${i}].spread.${m}`, `a spread for ${m === 'walk' ? 'walking' : 'riding'}, though the source has no such site`);
+  });
   return c.out;
 }
 

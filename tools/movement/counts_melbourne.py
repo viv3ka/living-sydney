@@ -19,7 +19,10 @@ run, or again with --fresh; about 260 MB, most of it two years of the State's bi
                                   (2010 to 2017); asked for its totals only, never its counts of riders by sex
 
 Beside the hours the file uses the contract's optional fields (its amendments of 7 December 2026): `on` (what a line or
-counter stands on), `scooters`, `purpose` and `note` on a site; `asof` and `note` on a source. The hand-over,
+counter stands on), `scooters`, `purpose` and `note` on a site; `asof` and `note` on a source. For the three live feeds (the
+City's pedestrian counters and count lines, Casey's channels) it adds the amendment of 8 December: `byWeekday` on each site,
+its weekday means for each day from Monday to Friday over the same days, and `spread` on the source, how far the feed's summed
+hour ordinarily varies about its usual in each hour of the week (`_counts.spread`). The hand-over,
 docs/active-travel/handoff-counts.md, gives the reasons.
 
 Left out: Port Phillip's transport surveys (data.gov.au `transport`, CC BY 2.5 AU: riders through 24 junctions in October
@@ -77,9 +80,13 @@ SOURCES = [
 ]
 SRC = {s['id']: i for i, s in enumerate(SOURCES)}
 count = Counter()
+# The live feeds' sites, by (source, mode): (series, first day, last day, site), from which each feed's spread is made.
+LIVE = defaultdict(list)
 
 
-def put(sites, s):
+def put(sites, s, live=None):
+    """Keep a site that lies on the map; `live` is (series, first day, last day) for a site with a live counter, which then
+    enters its feed's spread."""
     if not C.inside(BOX, s['lat'], s['lon']):
         C.say(f'  outside the map: {s["id"]} {s["name"]}')
         count[(SOURCES[s['src']]['id'], 'outside the map')] += 1
@@ -87,6 +94,8 @@ def put(sites, s):
     sites.append(s)
     count[(SOURCES[s['src']]['id'], 'sites')] += 1
     count[(SOURCES[s['src']]['id'], 'site-days')] += sum(s['days'])
+    if live:
+        LIVE[(SOURCES[s['src']]['id'], s['mode'])].append((*live, s))
     return True
 
 
@@ -125,7 +134,8 @@ def pedestrian_counters(sites):
         put(sites, C.site(f'com-pedestrian-hourly:{lid}', SRC['com-pedestrian-hourly'], 'walk', str(l['sensor_description']).strip(),
                           float(l['latitude']), float(l['longitude']), first, last, wk,
                           dirs=(d1.lower(), d2.lower()) if directional else None, forward=fwd,
-                          note='indoors' if str(l.get('location_type')).lower() == 'indoor' else None))
+                          byWeekday=s.by_weekday(HOL, SINCE, UNTIL),
+                          note='indoors' if str(l.get('location_type')).lower() == 'indoor' else None), live=(s, SINCE, UNTIL))
 
 
 # ---- the City's count lines ------------------------------------------------------------------------------------------------
@@ -224,7 +234,8 @@ def count_lines(sites):
                 count[('com-transport-activity-counts', 'scooters')] += e
                 count[('com-transport-activity-counts', 'cyclists')] += sum(sum(v for v in s.n[d] if v) for d, _ in used) - e
             put(sites, C.site(f'com-transport-activity-counts:{lid}:{mode}', SRC['com-transport-activity-counts'], mode, name, lat, lon,
-                              first, last, wk, on=kind, **extra))
+                              first, last, wk, byWeekday=s.by_weekday(HOL, TAC_SINCE, TAC_UNTIL), on=kind, **extra),
+                live=(s, TAC_SINCE, TAC_UNTIL))
 
 
 # ---- Casey's street channels -------------------------------------------------------------------------------------------------
@@ -249,7 +260,8 @@ def casey(sites):
         if not first:
             continue
         name = f'{r["dev_site"]}, {r["devicename"].strip()}: {r["location_desc"].split(" - ", 1)[-1].strip()}'
-        put(sites, C.site(f'casey-pedestrian-hourly:{nid}', SRC['casey-pedestrian-hourly'], 'walk', name, r['loc_lat'], r['loc_lng'], first, last, wk))
+        put(sites, C.site(f'casey-pedestrian-hourly:{nid}', SRC['casey-pedestrian-hourly'], 'walk', name, r['loc_lat'], r['loc_lng'], first, last, wk,
+                          byWeekday=s.by_weekday(HOL)), live=(s, None, None))
 
 
 # ---- the State's bicycle counters --------------------------------------------------------------------------------------------
@@ -361,7 +373,16 @@ def main():
             continue
         C.say(title)
         f(sites)
-    C.write(CITY, SOURCES, sites)
+    sources = [dict(s) for s in SOURCES]
+    for (src, mode), members in sorted(LIVE.items()):
+        sp, ratios = C.spread(members, HOL)
+        sources[SRC[src]].setdefault('spread', {})[mode] = sp
+        weeks = [n for row in sp['weeks'] for n in row if n]
+        sds = [x for row in sp['sd'] for x in row if x is not None]
+        means = [sum(r) / len(r) for r in ratios.values() if r]
+        C.say(f'  {src} {mode}: spread over {len(members)} sites, {sp["period"][0]} to {sp["period"][1]}, {min(weeks)} to {max(weeks)} weeks an hour, '
+              f'sd {min(sds):.3f} to {max(sds):.3f}, mean ratio {min(means):.3f} to {max(means):.3f}')
+    C.write(CITY, sources, sites)
     for (src, what), n in sorted(count.items()):
         C.say(f'  {src}: {n:,} {what}')
 

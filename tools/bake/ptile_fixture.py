@@ -10,8 +10,9 @@ The scene, in metres east and north of the tile's south-west corner: a residenti
 with a footpath each side, inferred on the north and tagged on the south; three crossings join the two sides, signalised,
 marked and unmarked (the implied one at a kerb line); riders share the street along its left edge. A primary road (class 2)
 runs north along east 150 with a marked bicycle lane. A one-way cycleway, a shared path that crosses a creek on a bridge, a
-path through an underpass, a flight of steps, a mall, a bush track, and paths that end at a station entrance, a bus stop and a
-wharf. One link runs out of the tile to the east with its midpoint inside. One node key is the largest the codec carries.
+footway off the bridge where riders walk their bicycles, a path through an underpass, a flight of steps, a mall, a bush
+track, and paths that end at a station entrance, a bus stop and a wharf. One link runs out of the tile to the east with its
+midpoint inside. One node key is the largest the codec carries.
 """
 import json, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
@@ -84,6 +85,9 @@ LINKS = [
          line=P((146, 18, 120), (146, 19, 260)), walkWeek=week(260, 9, 200, 'estimated', 1), rideWeek=NONE),
     dict(id=19, kind='path', walk=True, mapped=2, lit=True, sealed=True, ends=[230, TOP], nodes=[None, 'wharf'],
          line=P((850, 3, 80), (900, 1, 40), (920, 1, 20)), walkWeek=week(700, 9, 40, 'estimated', 1), rideWeek=NONE),
+    # a short footway off the end of the footbridge, where riders walk their bicycles to the next riding link
+    dict(id=20, kind='path', walk=True, ride=True, push=True, mapped=2, lit=True, sealed=True, width=2.0, ends=[162, 240],
+         line=P((420, 14.5, 240), (432, 14.5, 236)), walkWeek=week(300, 5, 128, 'estimated', 1), rideWeek=NONE),
     # a footpath of the street's that runs on into the next tile to the east, its midpoint still in this one
     dict(id=TOP, kind='footpath', walk=True, mapped=0, lit=True, sealed=True, beside={'class': 5, 'side': 'left'}, ends=[102, 0],
          line=P((800, 24, 506), (1180, 26, 506)), walkWeek=week(400, 1, 150, 'representative', 0), rideWeek=NONE),

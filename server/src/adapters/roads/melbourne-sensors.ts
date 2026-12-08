@@ -1,7 +1,7 @@
 import { cityDate, cityOffsetMs, defineAdapter, type AdapterContext } from '../../core/adapter.ts';
 import { inBounds, type Entity } from '../../../../shared/model.ts';
 import type { CountSite } from '../../../../shared/movement/shapes.ts';
-import { fewer, judgeCounter, judgeFeed, quietHours, shownAs, staleFeed, step } from '../../../../shared/movement/quality.ts';
+import { fewer, judgeCounter, judgeFeed, quietHours, shownAs, staleFeed, step, when } from '../../../../shared/movement/quality.ts';
 import { readings } from '../env/_readings.ts';
 import { COMING, emptyAnswer, Unsound, countsTable, feedNote, keep, kept, KIND_LABEL, kindOfDay, noCount, quality, remember, tableDays, tableUsual, usualEntity, type Kept } from './_quality.ts';
 
@@ -128,7 +128,7 @@ export function judgePedestrians(input: PedestrianInput & { k: Kept; table?: Map
     }
   }
   const v = stale ? staleFeed(at, input.stale ?? undefined) : judgeFeed({ at, counted, usual, n, held, ...(moreN ? { more, moreN } : {}) });
-  if (fewer(k.feed, v)) throw new Unsound(`pedestrian counts: the hour from ${new Date(at).toISOString()} holds ${held} people, fewer than when it was last read`);
+  if (fewer(k.feed, v)) throw new Unsound(`pedestrian counts: the hour from ${when(at, now)} holds ${held.toLocaleString('en-AU')} people, fewer than when it was last read`);
   k.feed = step(k.feed, v);
   // the feed counted, and the hour as it stands failing were it whole (the counters with minutes still to land holding what
   // they hold): it is not yet the feed's to show, and every counter shows its usual until they land, or the hour is judged whole
@@ -141,7 +141,8 @@ export function judgePedestrians(input: PedestrianInput & { k: Kept; table?: Map
     // judged only on an hour the feed has counts for: not while it is stale, nor while it is late still; and a counter with no
     // minute yet in the hour, whose minutes may still land, only once the hour is looked at again whole
     if (!stale && !k.feed.late && ((seen != null && seen >= at) || input.whole)) {
-      const n = hour.get(id)?.total, hours = seen != null && seen >= at ? remember(c.hours, { at, n: n ?? 0, usual: usualAt(id)(at) }) : quietHours(seen, at, usualAt(id), input.seenFrom);
+      // quiet since its newest minute in the table, or, with none left in it, since its newest minute as the table last showed it
+      const n = hour.get(id)?.total, hours = seen != null && seen >= at ? remember(c.hours, { at, n: n ?? 0, usual: usualAt(id)(at) }) : quietHours(seen ?? c.seen, at, usualAt(id), input.seenFrom);
       c.st = step(c.st, judgeCounter(hours));
       // a counter with no minutes yet keeps the hours it had, so that its minutes landing late find them
       if (seen != null && seen >= at) c.hours = hours;
@@ -149,8 +150,10 @@ export function judgePedestrians(input: PedestrianInput & { k: Kept; table?: Map
     const shown = shownAs(c.st, k.feed), tu = usualAt(id)(at), counted = shown.state === 'counted', has = hour.has(id);
     const qy = quality(shown, feed, now, { walk: [hour.get(id)?.total ?? null, tu ?? null] });
     if (counted && has && !pending) { out.push({ ...e, props: { ...e.props, quality: qy } }); continue; }
-    // counted, with no minute in the hour judged: no count for it, so its usual where it has one; off the map otherwise
-    if (counted && (seen == null || tu == null)) continue;
+    // counted, with no minute in the hour judged, or none left in the table (quiet since the table came back, or since before
+    // it holds): no count for it, so its usual where the counts table has one, until the rule for missing is met; off the map
+    // otherwise
+    if (counted && tu == null) continue;
     out.push(usualEntity({ ...e, t: h[1] }, [[`Usual, ${KIND_LABEL[kindOfDay(at)]} ${span(h[0], h[1])}`, tu, tableDays(site(id), at)]], counted ? (pending ? { ...noCount(qy), why: COMING } : noCount(qy)) : qy, { name: PEDESTRIANS.name, st: k.feed }, now, at));
   }
   return out;
@@ -227,7 +230,7 @@ export default defineAdapter([
     async poll(ctx) {
       const now = Date.now(), today = cityDate(now);
       let k = kept(ctx);
-      const alive: any[] = await ctx.json(ods(PED, { select: 'location_id,max(sensing_datetime) as last', group_by: 'location_id' }), { timeoutMs: 30000 });
+      const alive: any[] = await ctx.json(ods(PED, { select: 'location_id,max(sensing_datetime) as last,min(sensing_datetime) as first', group_by: 'location_id' }), { timeoutMs: 30000 });
       // a body that is not a list is a failed request; an empty list, from a table that holds sixteen hours, is the table
       // failing or drained while it is reloaded: a failed poll, until it has answered empty for ten minutes (`emptyAnswer`)
       if (!Array.isArray(alive)) throw new Error('pedestrian counts: the table answered with no list');
@@ -236,6 +239,18 @@ export default defineAdapter([
       const future = (r: any) => Date.parse(r.last) > now + 2 * MIN;
       const newest = Math.max(0, ...alive.filter((r) => !future(r)).map((r) => Date.parse(r.last)).filter(Number.isFinite));
       for (const r of alive) if (future(r)) r.last = newest ? new Date(newest).toISOString() : undefined;
+      // what the table holds: from its oldest minute, which after it empties each night is about 1:10 am, not sixteen hours
+      // back. A counter with nothing in it has sent nothing since then at least; a table that does not say is taken to hold
+      // fourteen hours. Each counter's newest minute as the table shows it is kept (`seen`): once the counter has nothing left
+      // in the table, its silence is dated from that minute, so long as the table as last seen (`k.newest`) reached back as far
+      // as where it now begins, and so nothing between went unseen
+      const oldest = Math.min(...alive.map((r) => Date.parse(r.first)).filter((t) => Number.isFinite(t) && t <= newest));
+      const holds = Number.isFinite(oldest) ? oldest : (newest || now) - 14 * HOUR;
+      if (alive.length) {
+        const followed = Number.isFinite(oldest) && k.newest != null && k.newest >= oldest;
+        if (!followed) for (const c of Object.values(k.counters)) delete c.seen;
+        for (const r of alive) { const t = Date.parse(r.last); if (Number.isFinite(t)) (k.counters[String(r.location_id)] ??= {}).seen = t; }
+      }
       if (pedDay.day !== today) {
         const locations = await ctx.json(ods('pedestrian-counting-system-sensor-locations', {}), { timeoutMs: 30000 });
         // the same weekday in each of the last eight weeks; the hourly table is a day behind, so today is not in it
@@ -264,11 +279,11 @@ export default defineAdapter([
             try {
               judgePedestrians({
                 locations: pedDay.locations, alive, quarter: new Map(), hour: before!, q: [again + 45 * MIN, again + HOUR], h: [again, again + HOUR], now,
-                k, table: countsTable(), seenFrom: newest - 14 * HOUR, whole: true,
+                k, table: countsTable(), seenFrom: holds, whole: true,
               });
             } catch (e) { if (!(e instanceof Unsound)) throw e; }
           }
-          list = judgePedestrians({ locations: pedDay.locations, alive, quarter: q, hour: h, usual: usual(pedDay.usual, localHour(hour[0])), q: quarter, h: hour, now, k, table: countsTable(), seenFrom: newest - 14 * HOUR });
+          list = judgePedestrians({ locations: pedDay.locations, alive, quarter: q, hour: h, usual: usual(pedDay.usual, localHour(hour[0])), q: quarter, h: hour, now, k, table: countsTable(), seenFrom: holds });
           delete k.empty;
         }
       }
@@ -278,7 +293,7 @@ export default defineAdapter([
         const { quarter, hour } = latestQuarter(now - 50 * MIN);
         list = judgePedestrians({
           locations: pedDay.locations, alive: [], quarter: new Map(), hour: new Map(), usual: usual(pedDay.usual, localHour(hour[0])), q: quarter, h: hour, now,
-          k, table: countsTable(), seenFrom: (newest || now) - 14 * HOUR, stale: (behind ? newest : k.newest) ?? null,
+          k, table: countsTable(), seenFrom: holds, stale: (behind ? newest : k.newest) ?? null,
         });
       }
       ctx.note?.(feedNote(k.feed, now, PEDESTRIANS));

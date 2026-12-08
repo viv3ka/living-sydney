@@ -210,6 +210,9 @@ As a test, not thrown away:
 
 ## The count lines held back while the feed is at a twelfth
 
+Since replaced by Q's judgement of a feed (`shared/movement/quality.ts`): the adapter no longer holds the lines back but
+shows each as its usual, labelled, with the reason in the Sources panel. The measurements below still hold.
+
 At the orchestrating session's word (7 December): a count known to be a twelfth of the truth is not published as
 observed, with or without a note, nor scaled up, nor greyed. So `com-transport-activity-counts` holds every line back
 while the newest hour holds less than 30% of its usual, summed over the lines that have a usual. It then publishes no
@@ -234,6 +237,92 @@ days before the fall (7-8 pm on 16 November, the same eight lines from the archi
 and held back. `counts.json` is unchanged: its lines still end on 17 November. The registry record says the adapter
 withholds while the fault lasts, from 2 pm on 18 November 2026.
 
+## 8 December 2026: each live counter's usual by day of the week, and each feed's spread
+
+Why: an independent review of the present hour (L, round 2) found that a sentence set against the weekday mean is said in
+38% of an ordinary week's hours for walking and 54% for riding, and on Monday and Friday nights in 88 to 98% of weeks.
+The orchestrating session decided to set it against that day of the week's usual and say it only beyond two standard
+deviations of what that hour ordinarily varies by. Melbourne's table now carries both. Sydney has no live counter, and
+its table is unchanged.
+
+**`byWeekday`**, on each of the 446 sites of the three live feeds (the City's 100 pedestrian counters, 118 walking and
+219 riding count-line sites, Casey's 9 channels): the mean people an hour on Mondays, Tuesdays, Wednesdays, Thursdays
+and Fridays, with the days behind each. `Series.by_weekday` in `_counts.py` takes its days from `Series.days`, the same
+call that makes `weekday`: whole days by the table's rules, public holidays out, the same window. So the five, averaged by
+their days, give back `weekday` to rounding; `validate.ts` checks that for every site and hour, and that the five days sum
+to `days[0]`. Days behind each weekday: the City's counters 22 to 52 (96 of 100 have 40 or more of every weekday); the
+count lines 1 to 52 (23 thin sites have fewer than 4 of some weekday); Casey 4 to 18.
+
+**`spread`**, on each live source, for each mode it counts: `mean`, `sd` and `weeks`, each seven rows from Monday to
+Sunday of 24 hours from midnight, and `period`. Exactly how it is made (`_counts.spread`):
+
+1. Take every site of that feed and mode in the table.
+2. For each day that is not a public holiday, the sites that counted that day are those for which it is a whole day
+   within the window their means were made from.
+3. For each hour of that day, the ratio is the people those sites counted in the hour, summed, over the sum of the same
+   sites' usual for that day of the week and hour: `byWeekday` from Monday to Friday, `saturday` and `sunday` at the
+   weekend, rounded as the table writes them. Every such site counts, however quiet.
+4. For each of the 168 hours of the week, `mean` is that ratio's mean over the weeks, `sd` its standard deviation about
+   that mean (n − 1 below; null with fewer than two weeks), and `weeks` how many lie behind them.
+
+A line for the page, with the numbers for the hour filled in: "The usual is the mean for this hour on Fridays over the 49
+weeks to 5 December 2026, public holidays aside; this hour ordinarily varies by 16% either way." (For 8 pm on Fridays, the
+City's counters' `weeks` is 49 and `sd` 0.16.)
+
+The weeks behind each:
+
+| feed, mode | days behind it | weeks an hour |
+|---|---|---:|
+| City's pedestrian counters, walking | 7 December 2025 to 5 December 2026 | 48 to 52 |
+| count lines, walking and riding | 18 November 2025 to 17 November 2026 | 48 to 52 |
+| Casey's channels, walking | 28 July to 6 December 2026 | 18 to 19 |
+
+Nothing after the count lines' cut of 17 November enters a mean or a spread. A test holds the period to that day.
+
+What came out:
+
+| feed, mode | sd, 9 am to 6 pm: median (range) | sd, midnight to 6 am: median | mean ratio, range |
+|---|---|---:|---|
+| City's counters, walking | 0.127 (0.089 to 0.235) | 0.192 | 0.999 to 1.002 |
+| count lines, walking | 0.163 (0.119 to 0.399) | 0.369 | 0.973 to 1.056 |
+| count lines, riding | 0.203 (0.135 to 0.353) | 0.489 | 0.981 to 1.074 |
+| Casey, walking | 0.439 (0.274 to 1.603) | 1.031 | 0.521 to 1.245 |
+
+- The mean ratio is one where the same sites count every week. The count lines stray a few percent because lines come
+  and go over the year.
+- Casey strays far, so `mean` is written beside `sd`. Its nine channels have spans of 38 to 122 days, and at night their
+  summed usual is under one person an hour, so the ratio jumps between 0 and 6. Casey's spread is wide for that reason,
+  and a sentence on Casey's sum will rarely be said.
+- On the year itself (in sample, so a new year will pass a little more often), an ordinary hour is more than two `sd`
+  from one in 5.1% of hours for the City's counters, 5.3% for the count lines' walking, 5.1% for their riding and 5.5%
+  for Casey. Against the same day-of-week usual at a flat 15%, the share is 30%, 44%, 50% and 76%.
+- The sentence takes only counters whose usual is 20 or more. Over those, the daytime `sd` is the same to 0.001 for the
+  City's counters and the count lines' walking. For riding it is 0.016 wider at the median (up to 0.038), and for Casey up
+  to 0.23 wider. If L wants the spread of exactly its own sum, a second field over those counters is a small change.
+- A sentence that sums two feeds (the City's counters with Casey's) has the spread of that sum, not of either. Casey
+  carries 1.6% of the walking sum at noon on weekdays, so the City's spread stands for it.
+
+Checked against the review's independent working. Its `dow.py`, run unchanged on the new table, still finds its 2,230
+weekday means matching. Its day-of-week means equal `byWeekday` at every one of the 53,520 site, day and hour means
+after rounding, with the same days behind each. From the table's fields alone, the review's table of ordinary days comes
+back: the same 21 weekday hours past 15% for walking (Monday 6 pm to midnight ×0.85 down to ×0.56, Friday 7 pm to
+midnight ×1.25 up to ×1.87, and the rest), and riding's ×1.18 at 8 am on Tuesdays and ×0.68 at 8 am on Fridays.
+
+The new table equals the old with `byWeekday` and `spread` removed; an unchanged rebuild beforehand gave the old table
+byte for byte. Melbourne's table grows from 496,571 to 825,438 bytes (313 KB of `byWeekday`, 10 KB of spreads). The
+server reads it in `countsTable()` (`server/src/adapters/roads/_quality.ts`). Run on node 22.23.1 with
+`--max-old-space-size=640`, the read keeps 2.0 to 2.4 MB of heap (1.5 MB before), adds at most 5.0 MB while reading
+(2.2 MB before) and blocks for 5 to 6 ms (3 to 7 ms before). `countsTable()` keeps only the sites, so whoever uses a
+feed's `spread` reads it from `sources`. That is for L and the adapters' round; nothing under `server/` or
+`shared/movement/quality.ts` was touched, and no panel shows anything new.
+
+Tests: eight in `tests/counts.test.ts` ("each live counter's usual by day of the week ..."), seven of which fail on the
+code before. The good sample passed before, because the old validator ignores fields it does not know. Five in
+`tools/movement/tests/test_counts.py`, worked by hand on invented days (a holiday, a day short an hour, a site counting
+on some days only), all failing before. Two samples, `counts.weekdays.valid.json` and `counts.weekdays.invalid.json`, are
+appended by `make_samples.py`; the other samples are unchanged. Typecheck is clean; `npm test` passes 382 for Sydney and
+457 for Melbourne.
+
 ## What the feed can say
 
 The data supports a sentence for one counter and one hour, against its own usual: "6 people walked past the west end of
@@ -248,7 +337,8 @@ count says how many people are out. While the fall lasts, the count lines suppor
 - Files shared with other workstreams: `web/src/live/layers.ts` (two lines, `counters` and `people`),
   `registry/melbourne/roads.json` (two records), the counts part of `shared/movement/shapes.ts` and
   `shared/movement/validate.ts` (the new `countsWarnings` is exported beside `validateCounts`), one line and an import in
-  `tools/movement/validate.ts` (it prints the warnings), and two samples appended to `tools/movement/make_samples.py`.
-  Nothing else outside C's own files.
+  `tools/movement/validate.ts` (it prints the warnings), and four samples appended to `tools/movement/make_samples.py`
+  (two on 7 December, two on 8 December). Nothing else outside C's own files; `tools/movement/tests/test_counts.py` is
+  C's own.
 - Settled 7 December: `daily.forward` kept; the State's pedestrian directions dropped (said on the source's note); the
   count lines held back while the feed is at a twelfth; the letter to the City of Melbourne is Viveka's.

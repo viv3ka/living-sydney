@@ -11,14 +11,16 @@ A tile is written and read through the bake's codec (codec.py, LBT2): seven sect
   d  uint8 x 8   each link's attributes:
                    0  kind, an index into KINDS (1 to 10; 0 is never written)
                    1  bits: 0 walking allowed, 1 riding allowed, 2 one way for riders (along the link's own direction),
-                      3 lit, 4 sealed, 5 bridge, 6 tunnel; 7 is 0
+                      3 lit, 4 sealed, 5 bridge, 6 tunnel, 7 riders walk their bicycles here (set
+                      only with 0 and 1: a reader that ignores it sees a link riders may use)
                    2  bits 0-1 mapped (2 its own way in OpenStreetMap, 1 from a tag on the street, 0 inferred by the bake),
                       bits 2-3 crossing (an index into CROSSINGS), bits 4-5 the side of the carriageway it is beside (an index
                       into SIDES); 6-7 are 0
                    3  the class of the carriageway it is beside plus one (osm_extract.ROAD: 0 motorway to 9 track), 0 if none
                    4  width in quarter metres, 255 for 63.75 m or more, 0 unknown
                    5  grade in whole per cent, signed along the link's own direction (int8, -127 to 127)
-                   6  bits 0-1 what the node at the start is, bits 2-3 at the end (an index into NODES); 4-7 are 0
+                   6  bits 0-1 what the node at the start is, bits 2-3 at the end (an index into NODES); 4-7 are 0.
+                      A node city/stations.json lists is marked too, with its entry's kind, unless it had a mark
                    7  0
   e  uint32 x 2  the keys of the nodes at its start and end, the same in every tile that meets there
   u  uint32      its id, which stays the same between bakes while OpenStreetMap's way does
@@ -112,8 +114,9 @@ def _attrs(k):
     b = k.get('beside')
     if b is not None and kind not in BESIDE_KINDS: raise ValueError(f'only a {", ".join(BESIDE_KINDS)} is beside a carriageway, not a {kind}')
     if b is not None and not 0 <= b['class'] <= 254: raise ValueError(f"carriageway class {b['class']}")
-    flags = sum(1 << i for i, f in enumerate(('walk', 'ride', 'oneway', 'lit', 'sealed', 'bridge', 'tunnel')) if k.get(f))
+    flags = sum(1 << i for i, f in enumerate(('walk', 'ride', 'oneway', 'lit', 'sealed', 'bridge', 'tunnel', 'push')) if k.get(f))
     if not k.get('walk') and not k.get('ride'): raise ValueError('a link nobody may use')
+    if k.get('push') and not (k.get('walk') and k.get('ride')): raise ValueError('riders walk their bicycles only where both walking and riding are allowed')
     w = k.get('width'); w = 0 if w is None else max(1, min(255, round(w * QA)))
     g = k.get('grade'); g = grade(k['line']) if g is None else g; g = int(max(-127, min(127, round(g))))
     ends = k.get('nodes') or (None, None)
@@ -190,7 +193,7 @@ def links(s, tx, ty):
         f = lambda bit: bool(a[1] >> bit & 1)
         L = {'id': int(u[i]), 'kind': KINDS[a[0]], 'walk': f(0), 'ride': f(1), 'oneway': f(2), 'mapped': int(a[2] & 3),
              'width': None if a[4] == 0 else int(a[4]) / QA, 'grade': int(a[5]) - 256 if a[5] > 127 else int(a[5]), 'lit': f(3), 'sealed': f(4),
-             'bridge': f(5), 'tunnel': f(6),
+             'bridge': f(5), 'tunnel': f(6), 'push': f(7),
              'beside': None if a[3] == 0 else {'class': int(a[3]) - 1, 'side': SIDES[a[2] >> 4 & 3]},
              'crossing': CROSSINGS[a[2] >> 2 & 3], 'ends': [int(e[i, 0]), int(e[i, 1])],
              'nodes': [NODES[a[6] & 3], NODES[a[6] >> 2 & 3]],

@@ -29,14 +29,18 @@ const sc = S[scenario]; if (!dir || !sc) { console.error(`usage: quality_cold.ts
 const now = Date.parse(sc.now);
 
 // The API's answers, cut from the archive before anything is measured: the newest hour, its rows, and each line's newest
-// hour in the eight days before it. Only these few hundred rows are kept.
+// hour in the eight days before it. Only these few hundred rows are kept. Each line's two newest hours are kept, so that a
+// line with a row in the newest hour is answered with its hour before it, as the API's `datetime <` the newest hour does.
 let newest = 0;
-const byHour = new Map<number, any[]>(), last = new Map<string, number>();
+const byHour = new Map<number, any[]>(), last = new Map<string, [number, number]>();
 for (const m of sc.months) {
   const r = new CsvRows((f, col) => {
     const t = Date.parse(f[col.get('datetime')!]); if (!(t <= now - 78 * 60e3 - HOUR)) return;
     newest = Math.max(newest, t);
-    if (t >= now - 3 * HOUR - 8 * DAY) { const id = f[col.get('CountLineId')!]; last.set(id, Math.max(last.get(id) ?? 0, t)); }
+    if (t >= now - 3 * HOUR - 8 * DAY) {
+      const id = f[col.get('CountLineId')!], [a, b] = last.get(id) ?? [0, 0];
+      last.set(id, t > a ? [t, a] : t < a && t > b ? [a, t] : [a, b]);
+    }
     if (t >= now - 4 * HOUR) {
       let l = byHour.get(t); if (!l) byHour.set(t, (l = []));
       l.push({ countlineid: +f[col.get('CountLineId')!], countlinename: f[col.get('CountLineName')!], datetime: new Date(t).toISOString(), classcounts_pedestrian: +f[col.get('pedestrian')!] || null, classcounts_cyclist: +f[col.get('cyclist')!] || null, classcounts_escooter: +f[col.get('escooter')!] || null });
@@ -45,7 +49,8 @@ for (const m of sc.months) {
   r.push(gunzipSync(readFileSync(join(dir, `${m}.csv.gz`))).toString('utf8')); r.end();
 }
 const rows = byHour.get(newest) ?? [];
-const alive = [...last].filter(([, t]) => t >= newest - 8 * DAY && t < newest).map(([id, t]) => ({ countlineid: +id, last: new Date(t).toISOString() }));
+const alive = [...last].map(([id, [a, b]]) => [id, a < newest ? a : b] as const)
+  .filter(([, t]) => t >= newest - 8 * DAY && t < newest).map(([id, t]) => ({ countlineid: +id, last: new Date(t).toISOString() }));
 
 const store = new Map<string, unknown>();
 if (sc.store) store.set('quality', { feed: { state: 'counted', run: 0, at: newest - HOUR }, counters: {} });

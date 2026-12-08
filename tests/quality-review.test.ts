@@ -622,13 +622,16 @@ async function pollPedestrians(table: (now: number) => (url: string) => Promise<
   vi.useFakeTimers({ toFake: ['Date'] });
   const ped = ((await import('../server/src/adapters/roads/melbourne-sensors.ts')).default as any[]).find((x) => x.id === 'com-pedestrian-past-hour');
   const store = new Map<string, unknown>(), seen: { at: number; feed?: Standing; observed: number; shown: number; status?: string; note?: string; failed?: string }[] = [];
-  let list: Entity[] = [], note: string | undefined;
+  let list: Entity[] = [], note: string | undefined, json: (u: string) => Promise<any> = async () => undefined;
+  // one context for the process, as the runtime gives an adapter
+  const ctx = { json: (u: string) => json(u), setEntities: (l: Entity[]) => { list = l; }, log: () => {}, note: (x?: string) => { note = x; },
+    cacheGet: (k: string) => store.get(k), cacheSet: (k: string, v: unknown) => store.set(k, JSON.parse(JSON.stringify(v))) };
   for (const t of times) {
     vi.setSystemTime(t);
     let failed: string | undefined;
+    json = table(t);
     try {
-      await ped.poll({ json: table(t), setEntities: (l: Entity[]) => { list = l; }, log: () => {}, note: (x?: string) => { note = x; },
-        cacheGet: (k: string) => store.get(k), cacheSet: (k: string, v: unknown) => store.set(k, JSON.parse(JSON.stringify(v))) });
+      await ped.poll(ctx);
     } catch (e) { failed = (e as Error).message; if (!/answered empty/.test(failed)) throw e; }
     seen.push({ at: t, feed: (store.get('quality') as Kept | undefined)?.feed, observed: list.filter((e) => e.basis === 'observed').length, shown: list.length, status: list[0]?.props.status as string, note, ...(failed ? { failed } : {}) });
   }
