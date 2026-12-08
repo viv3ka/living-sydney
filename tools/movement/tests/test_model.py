@@ -179,6 +179,42 @@ class Bands(unittest.TestCase):
         self.assertEqual([(x['under'], x['sites'], x['withinTwo']) for x in b], [(300, 1, 1), (3000, 2, 1)])
 
 
+class Record(unittest.TestCase):
+    """The review of c82caf4 (finding 7): the test's record left out the sites where the model lays nobody (20 of Melbourne
+    riding's 159, every one a miss) and the 23 sites matched to no link, and banded each site by the model's whole weekday
+    summed over its links where the page looks a link's record up by what it shows on that link."""
+
+    class T:
+        def __init__(self, y, p, v, xy): self.y, self.p, self.v, self.xy = y, p, v, xy
+        def weekday(self, P, Pf): return self.y, P
+        def predict(self, S, form='sum', LG=None, full=False): return self.v if full else self.p
+        def day(self, Pf): return Pf
+
+    def setUp(self):
+        self.y = np.array([100.0, 400.0, 2000.0]); self.p = np.array([0.0, 380.0, 1900.0]); self.v = np.array([0.0, 900.0, 2500.0])
+        self.t = self.T(self.y, self.p, self.v, np.array([[0.0, 0.0], [1000.0, 0.0], [2000.0, 0.0]]))
+        self.lo = {'sum': (self.p, self.v)}; self.fit = np.ones(3, bool); self.why = np.array([None] * 3, object)
+
+    def test_where_the_model_lays_nobody_is_a_miss(self):
+        b = F.by_volume(self.y, self.p, self.v)
+        self.assertEqual([(x['under'], x['sites'], x['withinTwo']) for x in b], [(300, 1, 0), (1000, 1, 1), (3000, 1, 1)])
+
+    def test_a_site_matched_to_no_link_is_a_miss(self):
+        import model as M
+        rows, _, _, every = M.test_table(self.t, self.lo, 'sum', self.fit, self.why, np.zeros(3, bool), None, None,
+                                         unmatched=[(M.LEFT_OUT, 700.0)])
+        r = rows[0]
+        self.assertEqual((r['sites'], r['withinTwo'], r['unmatched']), (4, 2, 1))
+        self.assertEqual(r['bands'][0], {'under': 300, 'sites': 2, 'withinTwo': 0, 'withinThree': 0, 'overstated': 0})
+        self.assertEqual(r['baseline']['sites'], 4); self.assertEqual((every['sites'], every['unmatched']), (4, 1))
+
+    def test_a_site_is_banded_by_what_the_page_shows(self):
+        import model as M
+        rows, _, _, _ = M.test_table(self.t, self.lo, 'sum', self.fit, self.why, np.zeros(3, bool), None, None,
+                                     v_page=np.array([0.0, 4000.0, 12000.0]))
+        self.assertEqual([(x['under'], x['sites']) for x in rows[0]['bands']], [(300, 1), (10000, 1), (30000, 1)])
+
+
 class TheTest(unittest.TestCase):
     def test_every_site_within_250_m_is_left_out(self):
         """The review of 4dd0d10 (finding 6): complete linkage put sites 200 m apart in different groups, so a left-out site

@@ -285,12 +285,14 @@ VOLUME_BANDS = (300, 1000, 3000, 10000, 30000, 1e12)   # people an average weekd
 
 
 def by_volume(y, p, v):
-    """The test by band of volume: under, sites, within two, within three, over-stated. A site's band is v, the model's
-    people on an average weekday there, every hour of it: what the page knows of a link, and looks its record up by. Within
-    two sets the count y against the model p over the hours the site counted."""
+    """The test by band of volume: under, sites, within two, within three, over-stated. A site's band is v, the people on
+    an average weekday the page will show on its busiest link: what the page knows of a link, and looks its record up by.
+    Within two sets the count y against the model p over the hours the site counted. A site where the model lays nobody
+    (v or p nought) is in the lowest band, a miss (the review of c82caf4: such sites were in no band, 20 of Melbourne
+    riding's 159, every one a miss)."""
     out = []; lo = 0
     for u in VOLUME_BANDS:
-        ok = np.isfinite(y) & (y > 0) & np.isfinite(p) & np.isfinite(v) & (v > lo) & (v <= u)
+        ok = np.isfinite(y) & (y > 0) & np.isfinite(p) & np.isfinite(v) & ((v > lo) | (lo == 0)) & (v <= u)
         if ok.any():
             f = np.maximum(p[ok] / y[ok], y[ok] / np.maximum(p[ok], 1e-9))
             out.append({'under': int(u) if u < 1e12 else None, 'sites': int(ok.sum()), 'withinTwo': int((f <= 2).sum()), 'withinThree': int((f <= 3).sum()),
