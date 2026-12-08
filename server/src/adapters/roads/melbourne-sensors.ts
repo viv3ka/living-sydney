@@ -3,7 +3,7 @@ import { inBounds, type Entity } from '../../../../shared/model.ts';
 import type { CountSite } from '../../../../shared/movement/shapes.ts';
 import { judgeCounter, judgeFeed, quietHours, shownAs, staleFeed, step, when } from '../../../../shared/movement/quality.ts';
 import { readings } from '../env/_readings.ts';
-import { AFTER, COMING, dated, emptyAnswer, FELL, fell, lesser, lesserFailed, Unsound, countsTable, feedNote, keep, kept, KIND_LABEL, kindOfDay, noCount, quality, remember, tableDays, tableUsual, usualEntity, type Kept } from './_quality.ts';
+import { dated, emptyAnswer, fell, heldWords, lesser, lesserFailed, Unsound, countsTable, feedNote, keep, kept, KIND_LABEL, kindOfDay, noCount, quality, remember, tableDays, tableUsual, usualEntity, type Kept } from './_quality.ts';
 
 /**
  * The City of Melbourne's street sensors, from its open data portal (Opendatasoft, CC BY 4.0): the pedestrian counting system
@@ -140,6 +140,8 @@ export function judgePedestrians(input: PedestrianInput & { k: Kept; table?: Map
   // the feed counted, and the hour as it stands failing were it whole: it is not yet the feed's to show, and every counter
   // shows its usual until they land, or the hour is judged whole
   const pending = !!heldBack || (!stale && comingN > 0 && k.feed?.state === 'counted' && asItStands === 'fails');
+  // a look shown as counts: should the hour fall, its counts fell after they were first shown (`heldWords`)
+  if (!pending && !stale && !input.whole && k.feed?.state === 'counted') k.shown = at;
   const feed = { id: PEDESTRIANS.id, name: PEDESTRIANS.name, st: k.feed };
   for (const l of locations ?? []) {
     const id = +l.location_id, e = pedestrian(l, quarter, hour, base, q, h, now); if (!e) continue;
@@ -180,7 +182,7 @@ export function judgePedestrians(input: PedestrianInput & { k: Kept; table?: Map
     // it holds): no count for it, so its usual where the counts table has one, until the rule for missing is met; off the map
     // otherwise
     if (counted && tu == null) continue;
-    out.push(usualEntity({ ...e, t: h[1] }, [[`Usual, ${KIND_LABEL[kindOfDay(at)]} ${span(h[0], h[1])}`, tu, tableDays(site(id), at)]], counted ? (pending ? { ...noCount(qy), why: heldBack === 'fell' ? FELL : heldBack === 'after' ? AFTER : COMING } : noCount(qy)) : qy, { name: PEDESTRIANS.name, st: k.feed }, now, at));
+    out.push(usualEntity({ ...e, t: h[1] }, [[`Usual, ${KIND_LABEL[kindOfDay(at)]} ${span(h[0], h[1])}`, tu, tableDays(site(id), at)]], counted ? (pending ? { ...noCount(qy), why: heldWords(k, at, heldBack) } : noCount(qy)) : qy, { name: PEDESTRIANS.name, st: k.feed }, now, at));
   }
   return out;
 }
