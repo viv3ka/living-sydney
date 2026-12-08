@@ -1387,3 +1387,45 @@ rules (also in the notes folder, `own-sake-words-R.md`, with two other ways to s
 - Test: `tests/people-own-sake.test.ts`, five, three failing before (the line, what unfolds, the share in words; the two
   others guard what keeps its words). Built against a fixture; the weeks follow M's review. Whether the figures drawn on
   these paths should be marked too (nothing, by default) is for the sheet.
+
+## How it is known, unfolded, and the record as M writes it (8 December 2026)
+
+The orchestrating session asked that the `how` M now writes in movement.json be shown under "How this is known", and that
+`sourceFit` be checked against M's field names. Nothing is pushed, merged or deployed.
+
+| Commit | What |
+|---|---|
+| cce4500 | on an estimated link, the `how` that applies to it (the source's own where the source carries a `fit`, else the mode's `fit.<mode>.how`) a line of its own, last, once; nothing where it is absent or empty; the source's record read as M's `shapes.ts` writes it |
+| (this commit) | this section |
+
+Tests: Sydney 447 passed (91 skipped), Melbourne 613 passed (43 skipped), typecheck clean.
+
+- **The how.** Under "How this is known" on an estimated walk or ride, after the model's record: the mode's `fit.walk.how`
+  or `fit.ride.how`, or on a path walked for its own sake the source's own `fit.how` and not the mode's. Capitalised and
+  given a full stop where M's sentence has none; the same sentence twice on one link is given once. A counted or
+  corrected link unfolds nothing, as before.
+- **The record as M writes it.** M's `shapes.ts` (branch at b148327) has `fit?: SourceFit` on a source, `SourceFit` being
+  `{ sites, withinTwo, withinThree, median: number | null, how }`. The names the page read (`sites`, `withinTwo`,
+  `median`) are M's; two things differed and are mended: `median` may be null (the page fell back to busy, steady or
+  quiet; it now gives the line and the record without "typically"), and a source with a record of no sites gave the
+  same fall-back (it now gives the line and no record). `withinThree` is read and not said. After M merges, the page's
+  local `SourceFit` can give way to the contract's.
+- **The share in words.** M's third bake moved Sydney's median from 0.13 to 0.289, which read "about two sevenths of the
+  count". A fraction of two or three parts (two fifths, three tenths) now comes only in thirds, quarters, fifths or tenths: 0.289 reads "about three tenths
+  of", 0.43 "about 43% of". Melbourne's 0.507 reads "about half".
+- Tests: `tests/people-own-sake.test.ts` has four more, all failing before (the share's fractions; M's record with a null
+  median and with no sites; the mode's how on a street and riding's beside it; the source's own how, not the mode's), and
+  a fifth guarding the absent, empty, counted and corrected cases.
+
+**What the panel unfolds with M's third bake** (b148327's `bake9-city`, read and not written; the fixture's link at 40 an
+hour):
+
+- A street in Sydney: the model's figure; what it rests on; "At 2 of 5 counted streets carrying under 300 people a day,
+  kept out of its fit, the model came within a factor of two."; then M's sentence, "In Sydney's centres the model lays
+  more walking than the New South Wales Household Travel Survey records, adding 45% to the city's walking by the
+  survey's measure, because the street counts find more people on foot there." Melbourne's says 156%.
+- A path walked for its own sake: "At 1 of 6 counted paths like this one the model came within a factor of two;
+  typically it gave about three tenths of the count." (Melbourne: 7 of 16, about half), then the source's `fit.how`. In
+  bake9 that is still the test's own note ("the model at the counts named for a park, a foreshore or a promenade, never
+  in the fit, … not sound by the rule: …; set before the test"), not a sentence for a visitor, and `fit.ride.how` is the
+  test's method in four terse sentences. The panel shows what the file says; the visitor's sentences are M's to write.
