@@ -643,6 +643,25 @@ class Observed(unittest.TestCase):
         self.assertEqual(out[:, 3].tolist(), [3, 3, 2]); self.assertEqual(out[:2, 1].tolist(), [2, 2])
         self.assertEqual((ck['reclassed'], ck['dailyOnly'], waiting), (1, 1, []))
 
+    def test_the_page_is_judged_as_written_and_on_every_day_counted(self):
+        """The second review: three sites passed only before their volume was rounded to its byte, and at 6% of
+        Melbourne's walking sites a Saturday was more than 25% off. The page's hours are judged as it reads them back, on
+        each kind of day the count speaks of."""
+        from modellib import observed as O
+        flat = np.zeros(24); flat[8:18] = 0.1
+        y = np.full((3, 24), np.nan); y[0, 8:18] = 100.0; y[0, [9, 13]] = 81.0
+        self.assertTrue(O.judge(y[0], O.page_day(1000.0, self.C(flat), 0))[0])            # 100 an hour: within 25% of 81
+        self.assertAlmostEqual(float(O.written(1000.0)), 1023.0, places=6)                  # its byte reads back 1,023
+        self.assertFalse(O.judge_days(y, [1000.0], self.C(flat))[0])                       # 102.3: not within 25% of 81
+        # a weekday the class holds, a Saturday counted at the weekday's level where the class has half
+        y2 = np.full((3, 24), np.nan); y2[0, 8:18] = 100.0; y2[1, 8:18] = 100.0
+        self.assertTrue(O.judge(y2[0], O.page_day(1000.0, self.C(flat), 0))[0])
+        self.assertIsNone(O.try_classes(y2, [self.C(flat)], np.ones(1), [(0, self.C(flat))]))
+        one = {'y': y2, 'H': np.ones((3, 24)), 'vol': np.ones(1), 'base': self.C(flat), 'mode': 'walk'}
+        new, res = O.own_classes([one], room=5)
+        self.assertEqual(res[0][0], 0)
+        self.assertTrue(O.judge_days(y2, res[0][1], new[0])[0])
+
 
 class Correctors(unittest.TestCase):
     def site(self, **k):

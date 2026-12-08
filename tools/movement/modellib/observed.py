@@ -4,7 +4,10 @@ A link with a count on it is written with that count for the days it counted, wh
 shows a link's hour as its weekday volume times its class's share of the day in that hour (a weekend day's times the class's
 level), and says of an observed link "as ... counted here". So a link is written observed only if the page's weekday hours
 at its site come within WITHIN (25%) of the counted hours in nine of ten (SHARE) of the hours with MIN_HOUR (20) or more
-people counted. Where the classes the clustering made cannot give that, the counted site gets a class of its own from its
+people counted, on every kind of day it counted (weekday, Saturday, Sunday; a weekend the source does not split stands for
+both), each link's volume as the page reads it back, rounded to its byte (the second review: three sites passed only
+before rounding, and a Saturday was more than 25% off at 6% of Melbourne's walking sites). Where the classes the
+clustering made cannot give that, the counted site gets a class of its own from its
 counted profile, while there is room under 256 classes; where there is not, sites alike share one; a site its class still
 fails is written `tied`.
 
@@ -42,6 +45,24 @@ def judge(y, p):
     return (n == 0 or ok >= SHARE * n - 1e-9), n, ok
 
 
+def written(V):
+    """A weekday volume as the page reads it back: rounded to its byte (week.volume_byte)."""
+    b = np.clip(np.round(14 * np.log2(1 + np.maximum(np.asarray(V, float), 0))), 0, 255)
+    return 2 ** (b / 14.0) - 1
+
+
+def judge_days(y, Vs, cls):
+    """The page's hours against the counted ones on each kind of day the count speaks of, each link at its volume as
+    written in its class (cls: a class for each link, or one for them all). Returns (passes on every such day, weekday
+    (tested, within), weekend (tested, within))."""
+    Vw = written(Vs); cl = cls if isinstance(cls, list) else [cls] * len(Vw)
+    res = []
+    for d in range(3):
+        if not np.isfinite(y[d]).any(): res.append((True, 0, 0)); continue
+        res.append(judge(y[d], sum(page_day(v, c, d) for v, c in zip(Vw, cl))))
+    return all(r[0] for r in res), res[0][1:], (res[1][1] + res[2][1], res[1][2] + res[2][2])
+
+
 def log_error(y, p):
     m = np.isfinite(y) & (y >= MIN_HOUR)
     return float(np.abs(np.log(np.maximum(p[m], 1e-9) / y[m])).sum()) if m.any() else 0.0
@@ -64,21 +85,19 @@ def try_classes(y, links_cls, vol, classes):
     weekday volumes, classes the mode's classes [(global index, dict)]. Returns (how, class index or None for 'kept', the
     links' volumes, weekday (tested, within), weekend (tested, within)) or None if no class passes."""
     pk = sum(page_day(1.0, c) * v for c, v in zip(links_cls, split(1.0, vol)))       # step 1: each link its own class
-    V = scaled(y[0], pk); ok, n, w = judge(y[0], V * pk)
-    if ok:
-        we = [judge(y[d], sum(page_day(v, c, d) for c, v in zip(links_cls, split(V, vol))))[1:] for d in (1, 2)]
-        return 'kept', None, split(V, vol), (n, w), (sum(x[0] for x in we), sum(x[1] for x in we))
+    Vs = split(scaled(y[0], pk), vol)
+    ok, wd, we = judge_days(y, Vs, list(links_cls))
+    if ok: return 'kept', None, Vs, wd, we
     best = None
     for gi, c in classes:                                                              # step 2: one class for them all
-        s = np.asarray(c['weekday'], float); V = scaled(y[0], s)
-        ok, n, w = judge(y[0], V * s)
+        s = np.asarray(c['weekday'], float); V = scaled(y[0], s); Vs = split(V, vol)
+        ok, wd, we = judge_days(y, Vs, c)
         if not ok: continue
-        we = [judge(y[d], page_day(V, c, d))[1:] for d in (1, 2)]
-        key = (w, sum(x[1] for x in we), -log_error(y[0], V * s), -gi)
-        if best is None or key > best[0]: best = (key, gi, V, (n, w), (sum(x[0] for x in we), sum(x[1] for x in we)))
+        key = (wd[1], we[1], -log_error(y[0], V * s), -gi)
+        if best is None or key > best[0]: best = (key, gi, Vs, wd, we)
     if best is None: return None
-    _, gi, V, wd, we = best
-    return 'reclassed', gi, split(V, vol), wd, we
+    _, gi, Vs, wd, we = best
+    return 'reclassed', gi, Vs, wd, we
 
 
 def profile(y, H):
@@ -140,6 +159,6 @@ def own_classes(waiting, room, seed=7):
     out = []
     for q, w in enumerate(waiting):
         c = new[groups[q]]; s = np.asarray(c['weekday'], float); V = scaled(w['y'][0], s) if np.isfinite(w['y'][0]).any() else float(P[q, 0].sum())
-        ok, n, wi = judge(w['y'][0], V * s)
-        out.append((groups[q] if ok else None, split(V, w['vol']), (n, wi)))
+        ok, wd, _ = judge_days(w['y'], split(V, w['vol']), c)
+        out.append((groups[q] if ok else None, split(V, w['vol']), wd))
     return new, out

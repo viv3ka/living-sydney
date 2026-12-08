@@ -602,7 +602,7 @@ def observe(T, mode, seen, Hc, lab, out, cls, cls_offset):
     hours before and after."""
     from modellib import observed as O
     waiting = []; check = {'sites': len(seen), 'kept': 0, 'reclassed': 0, 'dailyOnly': 0, 'waiting': 0,
-                           'hoursBefore': [0, 0, 0], 'hoursAfter': [0, 0, 0]}      # hours tested, within 25%, within two
+                           'hoursBefore': [0, 0, 0], 'hoursAfter': [0, 0, 0], 'weekendAfter': [0, 0, 0]}   # hours tested, within 25%, within two
     mine = [(g, c) for g, c in enumerate(cls)]
     for k, rows in seen.items():
         y = np.array(T.hours[k], float); rows = np.asarray(rows)
@@ -621,7 +621,8 @@ def observe(T, mode, seen, Hc, lab, out, cls, cls_offset):
         if how == 'reclassed': out[rows, 1] = np.uint8(gi + 1 + cls_offset)
         check[how] += 1
         V1 = 2 ** (out[rows, 0] / 14.0) - 1
-        _tally(check['hoursAfter'], y[0], sum(O.page_day(v, cls[int(out[r, 1]) - 1 - cls_offset]) for v, r in zip(V1, rows)))
+        for d, key in ((0, 'hoursAfter'), (1, 'weekendAfter'), (2, 'weekendAfter')):
+            _tally(check[key], y[d], sum(O.page_day(v, cls[int(out[r, 1]) - 1 - cls_offset], d) for v, r in zip(V1, rows)))
     return waiting, check
 
 
@@ -648,7 +649,8 @@ def place_own(weeks, classes, waiting, summaries):
             out[rows, 3] = (out[rows, 3] & ~np.uint8(3)) | np.uint8(2); ck['tied'] = ck.get('tied', 0) + 1; continue
         out[rows, 0] = W.volume_byte(Vs); out[rows, 1] = np.uint8(first + g); ck['ownClass'] = ck.get('ownClass', 0) + 1
         V1 = 2 ** (out[rows, 0] / 14.0) - 1
-        _tally(ck['hoursAfter'], w['y'][0], sum(O.page_day(v, classes[first + g]) for v in V1))
+        for d, key in ((0, 'hoursAfter'), (1, 'weekendAfter'), (2, 'weekendAfter')):
+            _tally(ck[key], w['y'][d], sum(O.page_day(v, classes[first + g], d) for v in V1))
     for m in weeks:
         out = weeks[m][1]; summaries[m]['observed'] = int((out[:, 3] & 3 == 3).sum()); summaries[m]['tied'] = int((out[:, 3] & 3 == 2).sum())
         summaries[m]['peopleWeekday'] = float((2 ** (out[:, 0] / 14) - 1).sum())
