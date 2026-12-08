@@ -1461,6 +1461,20 @@ riding only where a junction count ties it; Melbourne's riding not. Safe to merg
   is whole: the both-ways bound with the fall's mark stored, the lines-alive check bounded at ten minutes, a
   since from before the table's reach dated again, the table's oldest minute taken from the third-oldest
   counter, the caveat's words.
+- **M's walking, held to the surveys (51d322c), about 3:30 pm.** Lunch is VISTA's walks from work, 0.069 a
+  worker a weekday of 579 m (Sydney's by the HTS, 0.104 and 528 m), about a fiftieth of what the fit had made
+  it; visitors have a mass from open counts at six places and a default elsewhere; the paths walked for their
+  own sake name a source that carries its own record. Walking then comes near the surveys (kilometres 1.36
+  times Melbourne's and 1.22 times Sydney's, where they were 2.18 and 1.72; 26 of 31 and 31 of 33 councils
+  within 20%, where none were) and the streets' record falls: Sydney 73 of 112 left-out sites within a factor
+  of two (84 the round before), Melbourne 48 of 134 (69), below the flat guess's 52. One level over the whole
+  model would reach 75 and 72: the pattern holds and the centres are short by about half. **Decided** (M's
+  decision 9, which it stopped to ask): the walkers the earlier fit laid under lunch's name get a component of
+  their own, "walks about a centre", laid between a centre's places and held at both ends (what a place sends
+  by its jobs, shops and stops; what it draws by its size as a place to go), fitted by one scale under the same
+  rule. A street count is the truth about a street and a household survey a lower bound on walking; the source's
+  note says that the model lays more walking in centres than the surveys record, by how much, and that the
+  counts are why. The trips laid from homes stay held. Then the reviewer.
 - **Round six, reviewed** (about 3:15 pm; the eighth review's second report, scripts in `review-q4/r7/`).
   Each commit does what it says; safe for the live site once the log is whole and shows nothing against it
   (the reviewer left a reader, `log-against.mts`, that lists what would be: a look holding fewer than an
