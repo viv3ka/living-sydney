@@ -1645,3 +1645,73 @@ nearly empty, and that Manly's Corso is drawn too quiet. The sheets' bake moves 
 its own sake only where less than half its walking is on its way to a stop or a place visitors go, so the Opera House
 forecourt, Manly wharf's forecourt and the station's ramp at Milsons Point will read as streets do, while Manly Cove's
 park path keeps "People come here to walk." The scenes stand; their panels are drawn again from that bake.
+
+## The walking sheets from bake13 (8 December 2026)
+
+The orchestrating session named M's bake13 the sheets' bake (Sydney 045d297668, Melbourne 841dd670d5, in M's worktree,
+read only). The sheets are drawn from it with the page at cfdce11. Nothing is pushed, merged elsewhere or deployed.
+
+| Commit | What |
+|---|---|
+| cfdce11 | on a path walked for its own sake, the page's line on what the walks rest on stays beside the source's sentence: bake13's `how` says only that the counts on such paths are kept apart from the fit as a test, so e4354a7's rule (the source's sentence in place of the page's line) would have dropped what the walks rest on. Test red first |
+| (this commit) | this section |
+
+Tests on cfdce11: Sydney 619 passed (123 skipped), Melbourne 777 passed (82 skipped), typecheck clean.
+
+The page is `sheets-R/walking-bake13/index.html` in the notes folder, with its 56 pictures beside it; its words, the
+composer and the shot lists are in `sheets-R/walking-bake13-src/`. It opens with what she is asked to judge and what is
+known to be wrong and being mended, then each city's scenes by day (12:30 pm) and at 9 pm, each panel's words under its
+pictures, and the bake and the page's commit once at the foot.
+
+### The links drawn
+
+| Scene | Sydney | Melbourne |
+|---|---|---|
+| counted | p0_1:131, the bridge's path (City of Sydney walking count) | p0_0:3503, Lonsdale Street at Spring Street (City of Melbourne counter) |
+| corrected to the counts | p-1_1:1494, a footpath in The Rocks | p0_0:3262, a footpath 100 m from the counter |
+| estimated | p0_2:1764, a footpath at Milsons Point | p1_0:3093, a footpath in Fitzroy |
+| walked for its own sake | p6_7:487, Manly Cove by the wharf (about 1,600 a day); p7_7:944, Manly Beach's promenade | p1_-6:1936, beside Luna Park; p1_-11:94, the Bay Trail at Brighton |
+| suburban centre | p-19_5:2069, a path across Parramatta Square | p14_-1:1486, Box Hill's mall |
+| forecourt | p0_1:255, the forecourt's busiest path in the open (about 40,000 a day; p0_1:424, about 56,000, runs under the podium) | |
+
+bake13 moved two of bake11's own-sake picks to the model (Manly's p7_7:1060 and St Kilda's p1_-6:2062 now read as
+streets do), so p6_7:487 and p1_-6:1936 replace them: the busiest links nearby that still name the walks' source.
+
+### What the render found
+
+- **Parramatta's near view looked into a tower** at azimuth 24, as it did on bake11's draft. It is now drawn from
+  `[-18890, -5803, 300, 200, 70]`. Six poses were tried; this one shows the square and its walkers.
+- **The link is not Church Street's mall.** OpenStreetMap puts it on an unnamed `highway=pedestrian` way (941166989)
+  inside Parramatta Square's area (722370772), by the station. The scene now says "A path across Parramatta Square".
+- **Parramatta Square has the forecourt's trouble.** The way is mapped 5 m wide, so its walkers keep to a band of
+  3.5 m, on plaza ground that reaches 23 m to one side and 35 m to the other. The page's list now names the square with
+  the forecourt. The forecourt's paths take the 1.75 m default; this way has a mapped width, so whether the network's
+  next build gives it the square's room is for N to say.
+- **Melbourne's corrected footpath stood in tower shadow** at azimuth 0. It is now drawn from
+  `[744, -434, 220, 90, 55]`, which shows the footpath and its walkers in the open.
+- **No outline marks the selected link** in any panel picture. bake11's sheets have none either: the harness selects
+  through `lb.app.select`. Not chased.
+
+### The panels as drawn
+
+No panel speaks of riders (the one match for "rid" is "on a bridge"). The forecourt's panel reads as estimated ("Busy
+on foot at this hour. Estimated by the model."). Every panel for a path walked for its own sake unfolds to four
+sentences. A path and a street, top to bottom, at 12:30 pm:
+
+> **Manly · Path** — Mapped in OpenStreetMap, 1.8 m wide, lit. — People come here to walk. The model draws too few. —
+> *How this is known:* The model gives 110 to 220 people an hour on foot on a weekday at 12:30 pm, and about 1,600
+> across an average weekday. It rests on the travel survey's walks for recreation, from homes to the nearest park,
+> foreshore or promenade path. The counts on paths through parks and along the shore are kept apart from the model's
+> fit, as a test. At all four counted paths like this one the model missed by more than a factor of two; typically it
+> gave about a seventh of the count. — Simulated · estimated
+
+> **Milsons Point · Footpath** — Mapped in OpenStreetMap, 1.8 m wide, 12% grade. — Steady on foot at this hour.
+> Estimated by the model. — *How this is known:* The model gives 93 to 190 people an hour on foot on a weekday at
+> 12:30 pm, and about 2,200 across an average weekday. It rests on the homes, jobs, shops and stations within reach,
+> and on how the network leads people past this footpath. The model is fitted to walking counted on streets in the
+> City of Sydney and two other councils. […] Over the whole city the model walks 1.6 times the kilometres the survey
+> records. At 15 of 28 counted streets carrying 1,000 to 3,000 people a day, kept out of its fit, the model came
+> within a factor of two. — Simulated · estimated
+
+Melbourne's record on such paths reads "At six of 22 counted paths like this one the model came within a factor of
+two; typically it gave about 27% of the count."
