@@ -358,5 +358,45 @@ class MotorOnly(unittest.TestCase):
         s.assertTrue(s.riding(1, 160, -250))
 
 
+@unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
+class TunnelWalk(unittest.TestCase):
+    """Service roads with no footpath tags, which people walk on the edge of in the open: a car park's ramp in a tunnel
+    (Eastland's, Westfield Doncaster's), and one tagged tunnel=covered; a laneway through a building (tunnel=building_passage);
+    a ramp in a tunnel tagged foot=yes, and one tagged sidewalk=no; a lane in the open; and a tunnel tag of a value the rule
+    does not know (building=passage, a misspelling Sydney has three of). The two ramps carry riders and no walkers; the others
+    keep their walkers."""
+    @classmethod
+    def setUpClass(c):
+        S = made_up()
+        def way(oid, y, t, tunnel=True):
+            g = LineString([(-250, y), (-200, y), (-150, y)])
+            S['road'].append((g, 6, False, False, tunnel, '-1' if tunnel else '0', '', '', '', '', '', '', 'service', '', '', {}, (oid, t)))
+            S['ROADS'].append((g, 6, 0, 5.0, False, 0, False, 2, '', False))
+        way(40, -250, {'tunnel': 'yes'}); way(41, -230, {'tunnel': 'covered'}); way(42, -210, {'tunnel': 'building_passage'})
+        way(43, -190, {'tunnel': 'yes', 'foot': 'yes'}); way(44, -170, {'tunnel': 'yes', 'sidewalk': 'no'}); way(45, -150, {}, tunnel=False)
+        way(46, -270, {'tunnel': 'building=passage'})
+        paths.S = S; c.L = [L for ls in paths.finish(paths.build()).values() for L in ls]
+
+    def along(s, y):   # the links on the service road at y (its riding links, 1.5 m in from each edge)
+        return [L for L in s.L if (L['beside'] or {}).get('class') == 6 and np.all(np.abs(flat(L)[:, 1] - y) < 3) and flat(L)[:, 0].max() < -140]
+
+    def test_a_ramp_in_a_tunnel_carries_riders_and_no_walkers(s):
+        for y in (-250, -230):
+            ls = s.along(y); s.assertTrue(ls, y)
+            s.assertTrue(all(L['ride'] and not L['walk'] for L in ls), y)
+
+    def test_a_laneway_through_a_building_keeps_its_walkers(s):
+        s.assertTrue(s.along(-210)); s.assertTrue(all(L['walk'] for L in s.along(-210)))
+
+    def test_a_tunnel_tagged_for_walkers_keeps_them(s):
+        for y in (-190, -170): s.assertTrue(s.along(y)); s.assertTrue(all(L['walk'] for L in s.along(y)), y)
+
+    def test_a_lane_in_the_open_keeps_its_walkers(s):
+        s.assertTrue(s.along(-150)); s.assertTrue(all(L['walk'] for L in s.along(-150)))
+
+    def test_a_tunnel_tag_the_rule_does_not_know_keeps_its_walkers(s):
+        s.assertTrue(s.along(-270)); s.assertTrue(all(L['walk'] for L in s.along(-270)))
+
+
 if __name__ == '__main__':
     unittest.main()

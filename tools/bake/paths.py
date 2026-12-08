@@ -16,9 +16,10 @@ inferred here):
   RIDE_IN in from the kerb on the left of that direction, kind `lane` where a lane is mapped on that side and `street`
   otherwise, one way. A riding link tapers into the centreline over the last TAPER metres at each end of its street, so that
   the links of every street that meets there share one node. On a street with no footpath on that side (a service lane, or
-  `sidewalk=no`), people walk on that edge too. A motorway or its ramp carries riders only where its tags say bicycles may go,
-  and not where the State's bicycle network calls it Vehicle (motor) Only (MOTOR_ONLY), nor a ramp that leads only onto or off
-  one (`motor_only`).
+  `sidewalk=no`), people walk on that edge too, though not in a tunnel or under cover (BURIED) unless its tags say people
+  walk there (`buried`). A motorway or its ramp carries riders only where its tags say bicycles may go, and not where the
+  State's bicycle network calls it Vehicle (motor) Only (MOTOR_ONLY), nor a ramp that leads only onto or off one
+  (`motor_only`).
 
 Crossings join the two sides of a street: the crossings the junction step keeps (junctions.py), and at every junction an implied
 crossing of each arm just beyond the corners, unless a mapped crossing is near. At a junction the footpaths of neighbouring arms
@@ -159,6 +160,15 @@ def access(hw, t):
     elif hw == 'track': ride = bike not in NO and not (closed and not yes(bike))
     else: ride = yes(bike)
     return bool(walk), bool(ride)
+
+
+def buried(t):
+    """A carriageway in a tunnel (BURIED: a car park's ramp, tunnel=yes or covered) that nothing says people walk: no foot
+    tag saying they may, and no sidewalk tag. People walk on the edge of a lane in the open with no footpath, not on a ramp
+    underground; a laneway through a building (tunnel=building_passage), or a tunnel tag of any other value, is walked. Only
+    a service way is walked on its edge with no tags saying so, so only service ways lose their walkers to this."""
+    return (t.get('tunnel') in BURIED and not yes(t.get('foot'))
+            and not any(k in t for k in ('sidewalk', 'sidewalk:left', 'sidewalk:right', 'sidewalk:both')))
 
 
 def sealed(t, default):
@@ -657,7 +667,7 @@ def facts(box=None):
                 dirs = {1, -1} if dr == 0 or t.get('oneway:bicycle') == 'no' or any(v.startswith('opposite') for v in cyc) else {dr}
             casing = c in (2, 3, 4, 5) and not link
             fs = {s: side_tags(t, s) for s in ('left', 'right')}
-            walkable = c >= 2 and foot not in NO and not (closed and not yes(foot))
+            walkable = c >= 2 and foot not in NO and not (closed and not yes(foot)) and not buried(t)
             we = {s: walkable and (fs[s] == 'no' or (fs[s] is None and (c == 6 or (yes(foot) and not casing)))) for s in ('left', 'right')}
             w = RO[k][3] if k is not None else width_of(c, link, hw, ln, ow, svc, x)
             CW.append(dict(oid=oid, c=c, link=link, deck=deck, k=k, tn=tn, br=br, w=w, drive=dr, dirs=dirs, hw=hw, t=t, foot=fs,
@@ -1614,6 +1624,7 @@ MOTOR_ONLY = 'Vehicle (motor) Only'   # Transport for NSW's name for a carriagew
 MOTOR_SHARE = 0.5                     # a motorway or its ramp is the State's motor only (or has its shoulder) where that line is along this share or more
 MOTOR_GAP = 150.0                     # metres: a run of motor only this short with the State's shoulder before and after is a break in
                                       # its line where a ramp merges or leaves (18 to 92 m on the M4 at Homebush and Concord), not a closure
+BURIED = ('yes', 'covered')           # the tunnel tags under which a carriageway is not walked on its edge unless its tags say so (`buried`)
 
 
 def fetch(url, path):
