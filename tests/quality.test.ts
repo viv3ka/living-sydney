@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { HERE } from '../server/src/core/adapter.ts';
 import { archiveHours, CASEY_FEED, caseyCounters, caseyLastActive, judgeCasey, judgeLines, LINES, replayLines, type CountLinesInput, type LinePlace } from '../server/src/adapters/roads/melbourne-counts.ts';
 import { judgePedestrians, PEDESTRIANS } from '../server/src/adapters/roads/melbourne-sensors.ts';
-import { COMING, countsTable, emptyAnswer, feedNote, keep, kept, remember, tableUsual, usualEntity, type Kept } from '../server/src/adapters/roads/_quality.ts';
+import { COMING, countsTable, emptyAnswer, FELL, feedNote, keep, kept, remember, tableUsual, usualEntity, type Kept } from '../server/src/adapters/roads/_quality.ts';
 import {
   forField, judgeCounter, judgeFeed, quietHours, replay, RULE, shownAs, standingWords, staleFeed, step, when, whyWords,
   type CounterHour, type CounterQuality, type Standing, type Verdict,
@@ -463,6 +463,9 @@ describe('the fourth review of 8 December, finding 4: the words a visitor reads'
   });
   it('says what a look holds, the rule as the feed\'s sum, and Casey\'s feed by what it is down for', () => {
     expect(COMING).not.toMatch(/\b(still|yet|will|coming)\b/);
+    // an hour shown whole that then fell is not one still arriving (the seventh review, 5)
+    expect(FELL).not.toMatch(/\b(still|yet|will|coming|so far)\b/);
+    expect(FELL).not.toBe(COMING);
     for (const w of [LINES.rest, PEDESTRIANS.rest]) expect(w).toMatch(/together count 40% of their usual three hours running\.$/);
     expect(Object.keys(CASEY_FEED)).not.toContain('rest');
   });

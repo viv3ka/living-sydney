@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { HERE } from '../server/src/core/adapter.ts';
 import { feedHour, lineHours, type LinePlace } from '../server/src/adapters/roads/melbourne-counts.ts';
-import { COMING, countsTable, EMPTY_FOR, sound, tableUsual, type Kept } from '../server/src/adapters/roads/_quality.ts';
+import { COMING, countsTable, EMPTY_FOR, FELL, sound, tableUsual, type Kept } from '../server/src/adapters/roads/_quality.ts';
 import { judgeFeed, RULE, when, type Standing, type Verdict } from '../shared/movement/quality.ts';
 import type { Entity } from '../shared/model.ts';
 import { caseyWorld, DAY, H, linesWorld, MIN, pedWorld, type Moves } from './portals.ts';
@@ -282,12 +282,12 @@ describe.runIf(MEL)('the count adapters through what a portal can do', () => {
   for (const [share, mins] of [[0.3, 9], [0.08, 9], [0.3, 30], [0.08, 30], [0.125, 30], [0.2, 30], [0.35, 30], [0.42, 30], [0.6, 30], [0.95, 30]]) {
     it(`pedestrian counters, every sum of the table at ${share * 100}% for ${mins} minutes, the hour shown read whole before: the polls fail for ten minutes, the list as it was; a cut that stands ten minutes is taken, and shown as counts only if it qualifies against the usual and holds nine tenths of what the hour held, else every counter on its usual and no standing moved (finding 1, in the sixth review's both-ways form; the nine tenths, the seventh review, 4)`, async () => {
       // 4 pm: the hour from 2 pm has been shown whole since about 3:40, and is shown until about 4:36
-      const cut = { from: T + 8 * H, to: T + 8 * H + mins * MIN, share }, w = pedWorld({ cut: [cut] }), short: string[] = [], impaired: string[] = [], usualOnly: string[] = [], counted: string[] = [];
+      const cut = { from: T + 8 * H, to: T + 8 * H + mins * MIN, share }, w = pedWorld({ cut: [cut] }), short: string[] = [], impaired: string[] = [], usualOnly: string[] = [], counted: string[] = [], said = new Set<string>();
       let failed = 0;
       await drive('ped', w, schedule(T, T + 12 * H, EVERY.ped, {}), [], (p) => {
         readsBack(p); if (p.threw) failed++;
         if (shownFeed(p.list) === 'impaired') impaired.push(iso(p.at));
-        if (p.list.length && !p.list.some((e) => e.basis === 'observed')) usualOnly.push(iso(p.at));
+        if (p.list.length && !p.list.some((e) => e.basis === 'observed')) { usualOnly.push(iso(p.at)); for (const e of p.list) said.add(String((e.props.quality as any)?.why)); }
         else if (p.at >= cut.to) counted.push(iso(p.at));
         const X = p.feed?.at; if (X == null) return;
         const whole = w.final(X);
@@ -305,13 +305,15 @@ describe.runIf(MEL)('the count adapters through what a portal can do', () => {
       expect([...new Set(short)], 'polls showing counts under half the hour\'s').toEqual([]);
       expect(impaired, 'polls showing the feed impaired').toEqual([]);
       expect(usualOnly, 'polls showing every counter on its usual').toEqual(share < 0.9 ? taken : []);
+      // what each counter says of the hour that fell: not that its counts are still coming (the seventh review, 5)
+      expect([...said], 'the words of every counter on its usual').toEqual(share < 0.9 && taken.length ? [FELL] : []);
       expect(counted.length, 'polls showing counts after the sums come back').toBeGreaterThan(0);
     }, 120_000);
   }
 
   for (const share of [0.08, 0.3]) {
     it(`pedestrian counters, every sum of the table at ${share * 100}% for 100 minutes from 4 pm, past the turn of the hour shown at 4:36: the hour from 2 pm, shown whole before it fell, is never judged on its look again, whole (the seventh review, 2); the hours after it, first read while the cut lasts, are held to its test, and none is shown as counts or judged (the seventh review, 4)`, async () => {
-      const F2 = T + 6 * H, cut = { from: T + 8 * H, to: T + 8 * H + 100 * MIN, share }, w = pedWorld({ cut: [cut] }), named: string[] = [], down: string[] = [], short: string[] = [];
+      const F2 = T + 6 * H, cut = { from: T + 8 * H, to: T + 8 * H + 100 * MIN, share }, w = pedWorld({ cut: [cut] }), named: string[] = [], down: string[] = [], short: string[] = [], said: string[] = [];
       let failed = 0, after = 0;
       await drive('ped', w, schedule(T, T + 14 * H, EVERY.ped, {}), [], (p) => {
         readsBack(p); if (p.threw) failed++;
@@ -324,8 +326,12 @@ describe.runIf(MEL)('the count adapters through what a portal can do', () => {
           if (e.basis === 'observed' && n != null && all != null && all >= 20 && n < all / 2) { short.push(iso(p.at)); break; }
         }
         if (p.at >= cut.to + H && p.list.some((e) => e.basis === 'observed')) after++;
+        // the hour that fell says so; the hours after it, first read while the cut lasts, that their counts are too few
+        const why = new Set(p.list.filter((e) => e.basis !== 'observed').map((e) => String((e.props.quality as any)?.why)));
+        if (p.list.length && !p.list.some((e) => e.basis === 'observed')) said.push(`${p.list[0].t - H === F2 ? 'fell' : 'after'}: ${[...why].join(' | ')}`);
       }, (at) => at >= cut.from && at < cut.from + 10 * MIN);
       expect(failed, 'failed polls').toBe(2);
+      expect([...new Set(said)], 'the words of every counter on its usual').toEqual([`fell: ${FELL}`, `after: ${COMING}`]);
       expect(named.slice(0, 3), `${named.length} polls with the feed down for the hour that fell`).toEqual([]);
       expect(down.slice(0, 3), `${down.length} polls with the feed shown down`).toEqual([]);
       expect(short.slice(0, 3), `${short.length} polls showing counts under half the hour's`).toEqual([]);

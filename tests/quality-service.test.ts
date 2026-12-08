@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { HERE } from '../server/src/core/adapter.ts';
-import { COMING, emptyAnswer } from '../server/src/adapters/roads/_quality.ts';
+import { COMING, emptyAnswer, FELL } from '../server/src/adapters/roads/_quality.ts';
 import type { Entity } from '../shared/model.ts';
 import { DAY, H, MIN, linesWorld, pedWorld } from './portals.ts';
 
@@ -367,5 +367,7 @@ describe.runIf(MEL)('the pedestrian adapter as the server runs it', () => {
     const sources: any[] = Array.isArray(roads) ? roads : roads.sources;
     for (const id of [ID, 'com-transport-activity-counts', 'casey-pedestrian-hourly']) expect(sources.find((x) => x.id === id).limitations, id).not.toMatch(/[\w-]+\/[\w./-]+\.(json|ts|py)/);
     expect(sources.find((x) => x.id === ID).limitations).toMatch(/the map keeps what it had for forty minutes/);
+    // the hour that fell, and the hours after it (the seventh review, 4 and 5)
+    expect(sources.find((x) => x.id === ID).limitations).toContain(`nine tenths of what the hour held. If not, every counter shows its usual, saying '${FELL}'`);
   }, 120_000);
 });
