@@ -363,6 +363,28 @@ describe.runIf(MEL)('the count adapters through what a portal can do', () => {
     expect(short.slice(0, 3), `${short.length} polls showing counts under half the hour's`).toEqual([]);
   }, 120_000);
 
+  // the hour that fell, read again whole at each poll while the hours after it are held, taken again where it holds fewer:
+  // the hours held after it, and the first of them that failed, are kept (the tenth review). At 6:40 pm the look again comes
+  // first in the poll that ends the hold, so the store after it holds the hour from 5 pm, and the second take shows only in
+  // the date
+  for (const [say, from, again] of [['5:50 pm, the hour from 4 pm shown', T + 9 * H + 50 * MIN, [T + 9 * H + 50 * MIN]], ['6:36 pm, as the hold ends', T + 10 * H + 36 * MIN, []]] as [string, number, number[]][]) {
+    it(`pedestrian counters, every sum of the table at 8% from 4 pm for good, and the hour from 2 pm, fallen, read with one person fewer from ${say}: taken again, it keeps the hours held after it, and the feed is impaired at 6:40 pm, since 3 pm, the first hour held that failed (the tenth review)`, async () => {
+      const F2 = T + 6 * H, cut = { from: T + 8 * H, to: T + 2 * DAY, share: 0.08 }, w = pedWorld({ cut: [cut], revise: [{ hour: F2, from, by: 1 }] });
+      const taken: string[] = []; let first: Poll | undefined, held: number | undefined;
+      await drive('ped', w, schedule(T, T + 12 * H, EVERY.ped, {}), [], (p) => {
+        readsBack(p);
+        const k = p.stored as Kept;
+        if (p.at >= from && k.fell === F2 && k.feed?.at === F2 && k.feed.was?.held != null && held != null && k.feed.was.held < held) taken.push(iso(p.at));
+        if (k.feed?.at === F2) held = k.feed.was?.held;
+        if (p.feed?.state === 'impaired') first ??= p;
+      }, (at) => at >= cut.from && at < cut.from + 10 * MIN);
+      expect(taken, 'the hour from 2 pm taken again, seen in the store').toEqual(again.map(iso));
+      expect(first && iso(first.at), 'the feed first down').toBe(iso(T + 10 * H + 40 * MIN));
+      expect(first?.note, 'the Sources panel').toMatch(/^Impaired since 3 pm: the hour from 5 pm held 8% of the usual count\./);
+      expect(first?.feed?.since, 'since').toBe(F2 + H);
+    }, 120_000);
+  }
+
   it('pedestrian counters, every sum of the table at 30% for 100 minutes from 4 pm, past the turn, and the hours from 3 pm truly at 8% of the usual for good: the hour from 3 pm held after the one that fell, the feed impaired at the first hour judged after it, dated from 3 pm, the first hour held that failed (the eighth review, 3)', async () => {
     const F3 = T + 7 * H, cut = { from: T + 8 * H, to: T + 8 * H + 100 * MIN, share: 0.3 }, w = pedWorld({ cut: [cut], health: (h) => (h >= F3 ? 0.08 : 1) });
     const dated: string[] = []; let first: Poll | undefined;
