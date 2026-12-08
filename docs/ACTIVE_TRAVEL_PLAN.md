@@ -1683,7 +1683,7 @@ riding only where a junction count ties it; Melbourne's riding not. Safe to merg
   after they were first shown." and "The counts for this hour are too few to show, after an hour whose counts
   fell."
 
-**Late evening** (8 December 2026, 9:10 to 9:40 pm). M, N and R handed over; Q's round nine is running its mutants.
+**Late evening** (8 December 2026, about 9:15 pm). M, N and R handed over; Q's round nine is running its mutants.
 
 - **M's mends of the fourth review (aee8348; `bake12-city`, Melbourne v de30beae94, Sydney v f582217eff); with
   the reviewer.** A visit is laid once: the centre's draw is the visits of shops and places to eat and nothing
