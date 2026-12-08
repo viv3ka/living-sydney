@@ -243,7 +243,7 @@ def match(net, sites, grid, reach=40.0, graphs=None, streets=None):
         if s.dist > reach: continue
         if s.src in ('city-of-sydney-bicycle-counts', 'com-super-tuesday-bike-counts'):
             # a junction: its arms, the riding links that cross a ring round it, each rider crossing the ring twice
-            s.links = arms(net, cand[d <= RING_M], p) or [(int(cand[j]), 1.0)]
+            s.links = arms(net, cand[d <= RING_M], p) or [(int(cand[j]), 1.0)]; s.junction = True
         elif (s.mode == 'ride' and s.on in ('road', 'cycle lane', 'bike lane', None)) or s.src == 'cos-walking-count-surveys':
             # across the carriageway: one piece of each line parallel to the nearest, within the street's width
             par = np.abs((bear * bear[j]).sum(1)) > 0.9

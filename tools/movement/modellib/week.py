@@ -133,7 +133,8 @@ def reach(net, graph, sites, use):
     """For each site k in `use`, every link within FADE_MAX metres of it along the mode's network (from the nearer end of any
     of its links) and how far, as arrays (site, link, metres, own): a site's links at nought. The metres are the links'
     lengths along the routes' graph, not the routes' cost (the review of c82caf4: the fade ran on cost, which is metres
-    only for a walker on the flat)."""
+    only for a walker on the flat). A junction's arms (`junction`) are its links but not its own: a junction's count is
+    of the riders through it, which no one arm carries (the review's finding 3)."""
     L = net.length[graph.link].astype(np.float64)
     g = csr_matrix((L, (graph.src, graph.dst)), shape=(graph.n, graph.n)); g = g.maximum(g.T).tocsr()
     K, I, D, O = [], [], [], []
@@ -142,7 +143,7 @@ def reach(net, graph, sites, use):
         dist = dijkstra(g, directed=False, indices=np.unique(np.r_[net.a[mine], net.b[mine]]), min_only=True, limit=FADE_MAX)
         d = np.minimum(dist[net.a], dist[net.b]); d[mine] = 0.0
         i = np.nonzero(np.isfinite(d))[0]
-        own = np.isin(i, mine)
+        own = np.isin(i, mine) & (not getattr(sites[k], 'junction', False))
         K.append(np.full(len(i), k)); I.append(i); D.append(d[i]); O.append(own)
     if not K: return np.zeros(0, int), np.zeros(0, int), np.zeros(0), np.zeros(0, bool)
     return np.concatenate(K), np.concatenate(I), np.concatenate(D), np.concatenate(O)
@@ -162,8 +163,8 @@ def correct(pairs, nl, sites, ratios, strength, weight, pre, prior=None):
     correction runs on without a jump from one counter to the next. A count made within a year of the newest carries its
     own links in full (a = 1): they take its ratio, whatever is near (the review of c82caf4: a link touching another counted
     link was carried by both and their logs averaged, so RMIT Building 14, counting 12,993 a weekday, was written 2,895).
-    Two counts on one link would each weigh their weight in the fit (`weight`, by age, newer more). A link touching a
-    count is round it: pulled, never carried.
+    Two counts on one link (which matching no longer gives, `counts.shared`) would each weigh their weight in the fit
+    (`weight`, by age, newer more). A link touching a count, or a junction's arm, is round it: pulled, never carried.
 
     `prior` (nl,; logs), where given, takes the place of the model's one that the pulls blend against: a day no count of
     its own reaches keeps what the counts of another day make of the link (`correct_days`).

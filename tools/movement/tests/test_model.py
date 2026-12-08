@@ -427,6 +427,15 @@ class OwnCount(unittest.TestCase):
             self.assertAlmostEqual(np.log2(f[5, 0]), np.exp(-200 / W.FADE_M), places=4, msg=str(y3))
             if np.isfinite(y3[1]): np.testing.assert_allclose(f[5], f[5, 0])
 
+    def test_a_junctions_arm_is_tied_at_most(self):
+        """722 of Sydney's riding links were written observed, every one an arm of a junction's count, each taking the
+        junction's ratio uncapped: the Cahill Expressway's on-ramp at Macquarie Street read 760 riders "counted here" (the
+        model's 36 times a ratio of 21). An arm is tied at most, its ratio held within four."""
+        pre = np.full(40, 100.0); pre[20] = 36.0
+        f, share, who, counted = W.correction(self.net, self.G, [self.NS(links=[(20, 0.5), (21, 0.5)], junction=True)], np.array([21.0]),
+                                              np.ones(1), np.ones(1), pre)
+        self.assertFalse(counted.any()); self.assertLessEqual(f[20], W.RATIO_LIMIT + 1e-9); self.assertGreater(share[20], W.TIED_AT)
+
 
 class Observed(unittest.TestCase):
     """The review of c82caf4 (finding 2): the page's hour, a link's volume times its class's share, came within 25% of the
