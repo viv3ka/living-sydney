@@ -13,7 +13,7 @@ import type { Entity } from '../shared/model.ts';
  *  8 December"), one finding at a time. Fixtures marked "from the archive" are cut from the real archives
  *  (tests/fixtures/melbourne/README.md). */
 const MEL = HERE.has('melbourne');
-const H = 3600e3;
+const H = 3600e3, MIN = 60e3;
 /** The count lines' fixtures from the API keep 7 or 8 of an hour's 186 rows: judged as the feed they stand for (RULE.feedCounters). */
 const FEW = { ...RULE, feedCounters: 1 };
 const fx = (f: string) => JSON.parse(readFileSync(new URL(`./fixtures/melbourne/${f}`, import.meta.url), 'utf8'));
@@ -399,6 +399,11 @@ describe('8. the lower findings', () => {
     expect(k.feed).toEqual({ state: 'counted', run: 0 });
     expect(step(k.feed, judgeFeed({ at: now - H, counted: 5, usual: 100, n: 20 }))).toMatchObject({ state: 'impaired', at: now - H });
     expect(k.counters.a.hours).toEqual([{ at: now - 2 * H, n: 4 }]);
+  });
+  it('a. keeps when a run of failed polls began (the seventh review, 1), and forgets one dated after now', () => {
+    const k = sound({ counters: {}, lesser: now - 4 * MIN, left: { a: now - 3 * MIN, b: now + MIN, c: 'x' }, empty: now - 2 * MIN }, now);
+    expect(k).toEqual({ counters: {}, lesser: now - 4 * MIN, left: { a: now - 3 * MIN } });
+    expect(sound({ counters: {}, lesser: now + MIN, left: { b: now + MIN } }, now)).toEqual({ counters: {} });
   });
   it.runIf(MEL)('a. count lines: asks for the newest hour that has ended', async () => {
     const a = linesCtx({ store: new Map<string, unknown>([['quality', { feed: { state: 'counted', run: 0 }, counters: {} }]]) });

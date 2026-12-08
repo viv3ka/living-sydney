@@ -153,7 +153,11 @@ export interface PedWorld { ids: string[]; json: (now: number) => (url: string) 
  * never. `drain`, spans in which the table answers every request with an empty list. Asked for each counter's newest minute,
  * it gives its oldest as well where the request asks for it (`min(sensing_datetime)`).
  */
-export function pedWorld(moves: Moves & { drain?: { from: number; to: number }[] }): PedWorld {
+export function pedWorld(moves: Moves & {
+  drain?: { from: number; to: number }[];
+  /** from `from`, the sum asked of the hour starting `hour` holds `by` fewer people at its first counter: a revision */
+  revise?: { hour: number; from: number; by: number }[];
+}): PedWorld {
   const cut = fx('com-pedestrian-silent-56.json') as { locations: any[] }, table = countsTable();
   const ids = cut.locations.map((l) => String(l.location_id)).filter((id) => table.has(`com-pedestrian-hourly:${id}`));
   const lag = 36 * MIN;
@@ -211,7 +215,8 @@ export function pedWorld(moves: Moves & { drain?: { from: number; to: number }[]
       });
     }
     const m = /sensing_datetime >= date'([^']+)' and sensing_datetime < date'([^']+)'/.exec(u)!, share = (moves.cut ?? []).find((c) => now >= c.from && now < c.to)?.share ?? 1;
-    return [...sums(Date.parse(m[1]), Date.parse(m[2]), now)].map(([id, n]) => [id, Math.round(n * share)] as const).filter(([, n]) => n > 0)
+    const a = Date.parse(m[1]), b = Date.parse(m[2]), by = (moves.revise ?? []).filter((r) => r.hour === a && b === a + H && now >= r.from).reduce((x, r) => x + r.by, 0);
+    return [...sums(a, b, now)].map(([id, n], i) => [id, Math.round(n * share) - (i === 0 ? by : 0)] as const).filter(([, n]) => n > 0)
       .map(([id, n]) => ({ location_id: id, total_of_directions: n, direction_1: 0, direction_2: 0 }));
   };
   /** each counter's people in the minutes of [a, b) the table shows at `now`, where it has any */

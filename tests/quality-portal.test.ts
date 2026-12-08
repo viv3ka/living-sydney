@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { HERE } from '../server/src/core/adapter.ts';
 import { feedHour, lineHours, type LinePlace } from '../server/src/adapters/roads/melbourne-counts.ts';
-import { COMING, countsTable, EMPTY_FOR, sound, tableUsual, type Kept } from '../server/src/adapters/roads/_quality.ts';
-import { judgeFeed, RULE, type Standing, type Verdict } from '../shared/movement/quality.ts';
+import { AFTER, COMING, countsTable, EMPTY_FOR, FELL, sound, tableUsual, type Kept } from '../server/src/adapters/roads/_quality.ts';
+import { judgeFeed, RULE, when, type Standing, type Verdict } from '../shared/movement/quality.ts';
 import type { Entity } from '../shared/model.ts';
 import { caseyWorld, DAY, H, linesWorld, MIN, pedWorld, type Moves } from './portals.ts';
 
@@ -279,23 +279,328 @@ describe.runIf(MEL)('the count adapters through what a portal can do', () => {
 
   // ---- an answer that cannot be right (the fourth review of 8 December) ------------------------------------------------
 
-  for (const share of [0.3, 0.08]) {
-    it(`pedestrian counters, every sum of the table at ${share * 100}% for half an hour, the hour shown read whole before: the polls fail, the list as it was (finding 1)`, async () => {
+  for (const [share, mins] of [[0.3, 9], [0.08, 9], [0.3, 30], [0.08, 30], [0.125, 30], [0.2, 30], [0.35, 30], [0.42, 30], [0.6, 30], [0.95, 30]]) {
+    it(`pedestrian counters, every sum of the table at ${share * 100}% for ${mins} minutes, the hour shown read whole before: the polls fail for ten minutes, the list as it was; a cut that stands ten minutes is taken, and shown as counts only if it qualifies against the usual and holds nine tenths of what the hour held, else every counter on its usual and no standing moved (finding 1, in the sixth review's both-ways form; the nine tenths, the seventh review, 4)`, async () => {
       // 4 pm: the hour from 2 pm has been shown whole since about 3:40, and is shown until about 4:36
-      const cut = { from: T + 8 * H, to: T + 8 * H + 30 * MIN, share }, w = pedWorld({ cut: [cut] }), short: string[] = [];
+      const cut = { from: T + 8 * H, to: T + 8 * H + mins * MIN, share }, w = pedWorld({ cut: [cut] }), short: string[] = [], impaired: string[] = [], usualOnly: string[] = [], counted: string[] = [], said = new Set<string>();
       let failed = 0;
       await drive('ped', w, schedule(T, T + 12 * H, EVERY.ped, {}), [], (p) => {
         readsBack(p); if (p.threw) failed++;
+        if (shownFeed(p.list) === 'impaired') impaired.push(iso(p.at));
+        if (p.list.length && !p.list.some((e) => e.basis === 'observed')) { usualOnly.push(iso(p.at)); for (const e of p.list) said.add(String((e.props.quality as any)?.why)); }
+        else if (p.at >= cut.to) counted.push(iso(p.at));
         const X = p.feed?.at; if (X == null) return;
         const whole = w.final(X);
         for (const e of p.list) {
           const n = (e.props.quality as any)?.walk?.[0], all = whole.get(e.id.split(':')[1]);
-          if (e.basis === 'observed' && n != null && all != null && n < all / 2) short.push(`${iso(p.at)}: ${e.label} shows ${n} for the hour from ${iso(X)}, which holds ${all}`);
+          if (e.basis === 'observed' && n != null && all != null && n < all / 2) short.push(iso(p.at));
         }
       }, (at) => at >= cut.from && at < cut.to);
-      expect(short.slice(0, 3), `${short.length} counts shown under half the hour's`).toEqual([]);
-      expect(failed).toBe(6);
+      // the polls at 4 and 4:05 fail; the cut taken at 4:10 while it lasts: under nine tenths of what the hour held (and so
+      // under 40% of the usual, or at 42% and 60% of it) every counter shows its usual for the hour and the feed keeps its
+      // standing, at 95% the counts are shown; the sums whole again at the poll after it, the hour judged afresh and its counts
+      // shown
+      const taken = mins >= 10 ? schedule(cut.from + 10 * MIN, cut.to - MIN, EVERY.ped, {}).map(iso) : [];
+      expect(failed).toBe(2);
+      expect([...new Set(short)], 'polls showing counts under half the hour\'s').toEqual([]);
+      expect(impaired, 'polls showing the feed impaired').toEqual([]);
+      expect(usualOnly, 'polls showing every counter on its usual').toEqual(share < 0.9 ? taken : []);
+      // what each counter says of the hour that fell: not that its counts are still coming (the seventh review, 5)
+      expect([...said], 'the words of every counter on its usual').toEqual(share < 0.9 && taken.length ? [FELL] : []);
+      expect(counted.length, 'polls showing counts after the sums come back').toBeGreaterThan(0);
     }, 120_000);
+  }
+
+  for (const share of [0.08, 0.3]) {
+    it(`pedestrian counters, every sum of the table at ${share * 100}% for 100 minutes from 4 pm, past the turn of the hour shown at 4:36: the hour from 2 pm, shown whole before it fell, is never judged on its look again, whole (the seventh review, 2); the hours after it, first read while the cut lasts, are held to its test, and none is shown as counts or judged (the seventh review, 4)`, async () => {
+      const F2 = T + 6 * H, cut = { from: T + 8 * H, to: T + 8 * H + 100 * MIN, share }, w = pedWorld({ cut: [cut] }), named: string[] = [], down: string[] = [], short: string[] = [], said: string[] = [];
+      let failed = 0, after = 0;
+      await drive('ped', w, schedule(T, T + 14 * H, EVERY.ped, {}), [], (p) => {
+        readsBack(p); if (p.threw) failed++;
+        // the feed's standing, as stored: none down for the hour that fell, or since it
+        const f = (p.stored as Kept).feed, r = f?.reason as any;
+        if (f && f.state !== 'counted' && ((f.since ?? Infinity) <= F2 || r?.at === F2)) named.push(`${iso(p.at)} ${f.state} since ${iso(f.since!)}`);
+        if (shownFeed(p.list) !== 'counted' && p.list.length) down.push(`${iso(p.at)} ${shownFeed(p.list)}`);
+        for (const e of p.list) {
+          const n = (e.props.quality as any)?.walk?.[0], all = w.final(e.t - H).get(e.id.split(':')[1]);
+          if (e.basis === 'observed' && n != null && all != null && all >= 20 && n < all / 2) { short.push(iso(p.at)); break; }
+        }
+        if (p.at >= cut.to + H && p.list.some((e) => e.basis === 'observed')) after++;
+        // the hour that fell says so; the hours after it, first read while the cut lasts, that their counts are too few to show
+        // after it (the eighth review, 5)
+        const why = new Set(p.list.filter((e) => e.basis !== 'observed').map((e) => String((e.props.quality as any)?.why)));
+        if (p.list.length && !p.list.some((e) => e.basis === 'observed')) said.push(`${p.list[0].t - H === F2 ? 'fell' : 'after'}: ${[...why].join(' | ')}`);
+      }, (at) => at >= cut.from && at < cut.from + 10 * MIN);
+      expect(failed, 'failed polls').toBe(2);
+      expect([...new Set(said)], 'the words of every counter on its usual').toEqual([`fell: ${FELL}`, `after: ${AFTER}`]);
+      expect(named.slice(0, 3), `${named.length} polls with the feed down for the hour that fell`).toEqual([]);
+      expect(down.slice(0, 3), `${down.length} polls with the feed shown down`).toEqual([]);
+      expect(short.slice(0, 3), `${short.length} polls showing counts under half the hour's`).toEqual([]);
+      expect(after, 'polls with counts an hour after the sums come back').toBeGreaterThan(0);
+    }, 120_000);
+  }
+
+  it('pedestrian counters, every sum of the table at 8% from 4 pm for good, most counters failing just after the hour shown fell: the hours after it are held to its test for two hours only, and the feed is impaired from the first hour after them (the seventh review, 4: the bound), dated from the first hour held that failed (the eighth review, 3)', async () => {
+    const F2 = T + 6 * H, cut = { from: T + 8 * H, to: T + 2 * DAY, share: 0.08 }, w = pedWorld({ cut: [cut] }), named: string[] = [], notImpaired: string[] = [], short: string[] = [];
+    let failed = 0, first: number | undefined;
+    await drive('ped', w, schedule(T, T + 14 * H, EVERY.ped, {}), [], (p) => {
+      readsBack(p); if (p.threw) failed++;
+      const f = (p.stored as Kept).feed, r = f?.reason as any;
+      // never down for the hour that fell, nor judged on the two hours held after it; down, dated from the first of them, 3 pm
+      if (f && f.state !== 'counted' && (f.since !== F2 + H || (r?.at != null && r.at < F2 + 3 * H))) named.push(`${iso(p.at)} ${f.state} since ${iso(f.since!)}`);
+      if (shownFeed(p.list) === 'impaired') first ??= p.at;
+      // the hour from 5 pm is first read about 6:36, and judged then
+      else if (p.at >= T + 11 * H) notImpaired.push(`${iso(p.at)} ${shownFeed(p.list)}`);
+      for (const e of p.list) {
+        const n = (e.props.quality as any)?.walk?.[0], all = w.final(e.t - H).get(e.id.split(':')[1]);
+        if (e.basis === 'observed' && n != null && all != null && all >= 20 && n < all / 2) { short.push(iso(p.at)); break; }
+      }
+    }, (at) => at >= cut.from && at < cut.from + 10 * MIN);
+    expect(failed, 'failed polls').toBe(2);
+    expect(named.slice(0, 3), `${named.length} polls with the feed down for the hour that fell or the two after it, or not dated from 3 pm`).toEqual([]);
+    expect(first != null && first >= F2 + 4 * H, `the feed first shown impaired at ${first == null ? 'no poll' : iso(first)}`).toBe(true);
+    expect(notImpaired.slice(0, 3), `${notImpaired.length} polls from 7 pm with the feed not shown impaired`).toEqual([]);
+    expect(short.slice(0, 3), `${short.length} polls showing counts under half the hour's`).toEqual([]);
+  }, 120_000);
+
+  // the hour that fell, read again whole at each poll while the hours after it are held, taken again where it holds fewer:
+  // the hours held after it, and the first of them that failed, are kept (the tenth review). At 6:40 pm the look again comes
+  // first in the poll that ends the hold, so the store after it holds the hour from 5 pm, and the second take shows only in
+  // the date
+  for (const [say, from, again] of [['5:50 pm, the hour from 4 pm shown', T + 9 * H + 50 * MIN, [T + 9 * H + 50 * MIN]], ['6:36 pm, as the hold ends', T + 10 * H + 36 * MIN, []]] as [string, number, number[]][]) {
+    it(`pedestrian counters, every sum of the table at 8% from 4 pm for good, and the hour from 2 pm, fallen, read with one person fewer from ${say}: taken again, it keeps the hours held after it, and the feed is impaired at 6:40 pm, since 3 pm, the first hour held that failed (the tenth review)`, async () => {
+      const F2 = T + 6 * H, cut = { from: T + 8 * H, to: T + 2 * DAY, share: 0.08 }, w = pedWorld({ cut: [cut], revise: [{ hour: F2, from, by: 1 }] });
+      const taken: string[] = []; let first: Poll | undefined, held: number | undefined;
+      await drive('ped', w, schedule(T, T + 12 * H, EVERY.ped, {}), [], (p) => {
+        readsBack(p);
+        const k = p.stored as Kept;
+        if (p.at >= from && k.fell === F2 && k.feed?.at === F2 && k.feed.was?.held != null && held != null && k.feed.was.held < held) taken.push(iso(p.at));
+        if (k.feed?.at === F2) held = k.feed.was?.held;
+        if (p.feed?.state === 'impaired') first ??= p;
+      }, (at) => at >= cut.from && at < cut.from + 10 * MIN);
+      expect(taken, 'the hour from 2 pm taken again, seen in the store').toEqual(again.map(iso));
+      expect(first && iso(first.at), 'the feed first down').toBe(iso(T + 10 * H + 40 * MIN));
+      expect(first?.note, 'the Sources panel').toMatch(/^Impaired since 3 pm: the hour from 5 pm held 8% of the usual count\./);
+      expect(first?.feed?.since, 'since').toBe(F2 + H);
+    }, 120_000);
+  }
+
+  it('pedestrian counters, every sum of the table at 30% for 100 minutes from 4 pm, past the turn, and the hours from 3 pm truly at 8% of the usual for good: the hour from 3 pm held after the one that fell, the feed impaired at the first hour judged after it, dated from 3 pm, the first hour held that failed (the eighth review, 3)', async () => {
+    const F3 = T + 7 * H, cut = { from: T + 8 * H, to: T + 8 * H + 100 * MIN, share: 0.3 }, w = pedWorld({ cut: [cut], health: (h) => (h >= F3 ? 0.08 : 1) });
+    const dated: string[] = []; let first: Poll | undefined;
+    await drive('ped', w, schedule(T, T + 14 * H, EVERY.ped, {}), [], (p) => {
+      readsBack(p);
+      const f = p.feed; if (!f || f.state === 'counted') return;
+      first ??= p;
+      if (f.since !== F3) dated.push(`${iso(p.at)} ${f.state} since ${iso(f.since!)}`);
+    }, (at) => at >= cut.from && at < cut.from + 10 * MIN);
+    expect(first && iso(first.at), 'the feed first down').toBe(iso(T + 9 * H + 40 * MIN));
+    expect(first?.note, 'the Sources panel').toMatch(/^Impaired since 3 pm: the hour from 4 pm held 8% of the usual count\./);
+    expect(dated.slice(0, 3), `${dated.length} polls with the feed down, not dated from 3 pm`).toEqual([]);
+  }, 120_000);
+
+  // the hour from 3 pm read failing and held after the hour from 2 pm fell; the server then away, and a failure after it, true:
+  // dated from the hour from 3 pm only over hours read one after another (the ninth review, 1)
+  for (const [say, cutTo, down, failFrom, failAt, note] of [
+    ['every sum at 8% from 4:00 to 5:40 pm, the server away from 5 pm to 9 am, a failure from 7 am the next day', 100, [60, 17 * 60], T + 23 * H, T + 25 * H, /^Impaired: the hour from 7 am held 8% of the usual count\./],
+    ['every sum at 8% from 4:00 to 4:45 pm, the server away from 4:45 to 6:40 pm (the hour from 4 pm never read), a failure from 5 pm', 45, [45, 160], T + 9 * H, T + 10 * H + 40 * MIN, /^Impaired: the hour from 5 pm held 8% of the usual count\./],
+  ] as [string, number, [number, number], number, number, RegExp][]) {
+    it(`pedestrian counters, ${say}: the hour from 3 pm held failing, then an hour never read, so the failure is dated from its own hour, not from 3 pm (the ninth review, 1)`, async () => {
+      const A = T + 8 * H, stop = { from: A + down[0] * MIN, to: A + down[1] * MIN }, cut = { from: A, to: A + cutTo * MIN, share: 0.08 };
+      const w = pedWorld({ cut: [cut], health: (h) => (h >= failFrom ? 0.08 : 1) });
+      let first: Poll | undefined, held = false;
+      await drive('ped', w, schedule(T, failAt + H, EVERY.ped, {}, [stop]), [stop.to], (p) => {
+        readsBack(p);
+        if ((p.stored as Kept).holdFailed === T + 7 * H) held = true;
+        if (p.at >= stop.to && p.feed?.state === 'impaired') first ??= p;
+      }, (at) => at >= cut.from && at < cut.from + 10 * MIN);
+      expect(held, 'the hour from 3 pm held, failing').toBe(true);
+      expect(first && iso(first.at), 'the feed first down').toBe(iso(failAt));
+      expect(first?.note, 'the Sources panel').toMatch(note);
+      expect(first?.feed?.since, 'since').toBe(failFrom);
+    }, 120_000);
+  }
+
+  it('pedestrian counters, every sum of the table at 30% from 4 pm for eight minutes, then again from 5:49 to 5:54 pm: each run of failed polls has its ten minutes, the first forgotten at the first look without it, and no look is taken (the eighth review, 4)', async () => {
+    const A = T + 8 * H, cuts = [{ from: A, to: A + 8 * MIN, share: 0.3 }, { from: A + 109 * MIN, to: A + 114 * MIN, share: 0.3 }], w = pedWorld({ cut: cuts });
+    const threw: string[] = [], usualOnly: string[] = [];
+    await drive('ped', w, schedule(T, T + 11 * H, EVERY.ped, {}), [], (p) => {
+      readsBack(p); if (p.threw) threw.push(iso(p.at));
+      if (p.list.length && !p.list.some((e) => e.basis === 'observed')) usualOnly.push(iso(p.at));
+    }, (at) => cuts.some((c) => at >= c.from && at < c.to));
+    expect(threw, 'failed polls').toEqual([A, A + 5 * MIN, A + 110 * MIN].map(iso));
+    expect(usualOnly, 'polls with every counter on its usual').toEqual([]);
+  }, 120_000);
+
+  it('pedestrian counters, the hour from 2 pm, shown from 3:36 pm, losing 4% of what it first held every 12 minutes from 3:50 pm: each look within nine tenths of the one before, the hour is held back once it holds under nine tenths of the most it held, never shown as counts so (the eighth review, 4)', async () => {
+    const S = T + 7 * H + 50 * MIN, turn = T + 8 * H + 36 * MIN;
+    const cut = Array.from({ length: 4 }, (_, i) => ({ from: S + i * 12 * MIN, to: Math.min(turn, S + (i + 1) * 12 * MIN), share: 1 - 0.04 * (i + 1) }));
+    const w = pedWorld({ cut }), share = (at: number) => cut.find((c) => at >= c.from && at < c.to)?.share ?? 1, shown: string[] = [], said = new Set<string>();
+    await drive('ped', w, schedule(T, T + 11 * H, EVERY.ped, {}), [], (p) => {
+      readsBack(p);
+      if (p.at < S || p.at >= turn || p.threw) return;
+      if (p.list.some((e) => e.basis === 'observed')) { if (share(p.at) < 0.9) shown.push(`${iso(p.at)} at ${share(p.at)}`); }
+      else for (const e of p.list) said.add(String((e.props.quality as any)?.why));
+    }, (at) => at >= S && at < turn);
+    expect(shown, 'polls showing the hour as counts while it holds under nine tenths of what it first held').toEqual([]);
+    expect([...said], 'the words of every counter on its usual').toEqual([FELL]);
+  }, 120_000);
+
+  it('count lines, the hour from 1 pm, shown from 3:15 pm, answered from 3:20 pm with the rows of 21 lines of its 40, for good: the look taken at the poll ten minutes on holds the lines it holds and is shown as counts, for a line\'s row is whole or none and the lines are not held to nine tenths (the eighth review, 4)', async () => {
+    const C = T + 7 * H + 20 * MIN, w0 = linesWorld(T - 3 * DAY, {}), keep = new Set(w0.ids.slice(0, 21));
+    const w = cutting(w0, "datetime = date'", (r) => keep.has(String(r.countlineid)), { from: C, to: T + 2 * DAY });
+    const threw: string[] = [], usualOnly: string[] = [];
+    let counted = 0;
+    await drive('lines', w, schedule(T, T + 11 * H, EVERY.lines, {}), [], (p) => {
+      readsBack(p); if (p.threw) threw.push(iso(p.at));
+      if (p.at < C) return;
+      if (p.list.length && !p.list.some((e) => e.basis === 'observed')) usualOnly.push(iso(p.at));
+      counted = Math.max(counted, p.list.filter((e) => e.basis === 'observed').length);
+    }, (at) => at >= C && at < C + 15 * MIN);
+    expect(threw, 'failed polls').toEqual([iso(T + 7 * H + 30 * MIN)]);
+    expect(usualOnly, 'polls with every line on its usual').toEqual([]);
+    expect(counted, 'lines shown as counts').toBeGreaterThan(0);
+  }, 120_000);
+
+  it('pedestrian counters, every sum of the table at 30% from 4 pm to 7 pm, the server stopped from 4:30 to 5:40 pm and started on its store, so that the hour from 3 pm is never read: the hour from 4 pm, first read at 5:40, is held to the test of the hour from 2 pm that fell, as with no gap before it, and no count under half the hour\'s is shown before the two hours end at 6:36 (the eighth review, 4)', async () => {
+    const A = T + 8 * H, F2 = T + 6 * H, cut = { from: A, to: A + 3 * H, share: 0.3 }, w = pedWorld({ cut: [cut] }), stop = { from: A + 30 * MIN, to: A + 100 * MIN };
+    const short: string[] = [], counted: string[] = [];
+    let failed = 0;
+    await drive('ped', w, schedule(T, T + 12 * H, EVERY.ped, {}, [stop]), [stop.to], (p) => {
+      readsBack(p); if (p.threw) failed++;
+      if (p.at < stop.to || p.at >= F2 + 4 * H + 36 * MIN) return;
+      if (p.list.some((e) => e.basis === 'observed')) counted.push(iso(p.at));
+      for (const e of p.list) {
+        const n = (e.props.quality as any)?.walk?.[0], all = w.final(e.t - H).get(e.id.split(':')[1]);
+        if (e.basis === 'observed' && n != null && all != null && all >= 20 && n < all / 2) { short.push(iso(p.at)); break; }
+      }
+    }, (at) => at >= cut.from && at < cut.from + 10 * MIN);
+    expect(failed, 'failed polls').toBe(2);
+    expect(short.slice(0, 3), `${short.length} polls from 5:40 to 6:35 pm showing counts under half the hour's`).toEqual([]);
+    expect(counted.slice(0, 3), `${counted.length} polls from 5:40 to 6:35 pm showing counts`).toEqual([]);
+  }, 120_000);
+
+  it('pedestrian counters, every sum at 30% from 4 pm for 100 minutes, past the turn, and the hours from 4 pm truly at 8% for good: the hour from 3 pm, held short of 40% and not failing, does not date the fall; impaired at 5:40 pm since 4 pm (the ninth review, 2)', async () => {
+    const A = T + 8 * H, cut = { from: A, to: A + 100 * MIN, share: 0.3 }, w = pedWorld({ cut: [cut], health: (h) => (h >= T + 8 * H ? 0.08 : 1) });
+    let first: Poll | undefined, held = false;
+    await drive('ped', w, schedule(T, T + 11 * H, EVERY.ped, {}), [], (p) => {
+      readsBack(p);
+      if ((p.stored as Kept).hold === T + 7 * H && (p.stored as Kept).holdFailed == null) held = true;
+      if (p.feed?.state === 'impaired') first ??= p;
+    }, (at) => at >= cut.from && at < cut.from + 10 * MIN);
+    expect(first && iso(first.at), 'the feed first down').toBe(iso(T + 9 * H + 40 * MIN));
+    expect(first?.note, 'the Sources panel').toMatch(/^Impaired: the hour from 4 pm held 8% of the usual count\./);
+    expect(first?.feed?.since, 'since').toBe(T + 8 * H);
+    expect(held, 'the hour from 3 pm held, not failing').toBe(true);
+  }, 120_000);
+
+  it('count lines, every hour answered with the rows of 12 lines of its 40 from 4:10 pm to 6:40 pm, so that the hour from 1 pm, read again whole at 4:15 once the hour from 2 pm has come, holds fewer: the look again taken at once, the hour from 1 pm fallen, and the hours after it held, every line on its usual saying so, none shown as counts before the two hours end at 6:15 (the ninth review, 2)', async () => {
+    const C = T + 8 * H + 10 * MIN, keep = new Set<string>(), w0 = linesWorld(T - 3 * DAY, {});
+    for (const id of w0.ids.slice(0, 12)) keep.add(String(id));
+    const w = cutting(w0, "datetime = date'", (r) => keep.has(String(r.countlineid)), { from: C, to: T + 10 * H + 40 * MIN });
+    const counts: string[] = [], said = new Set<string>();
+    let threw = 0;
+    await drive('lines', w, schedule(T, T + 10 * H + 30 * MIN, EVERY.lines, {}), [], (p) => {
+      readsBack(p); if (p.threw) threw++;
+      if (p.at < C || p.at >= T + 10 * H + 15 * MIN) return;
+      if (p.list.some((e) => e.basis === 'observed')) counts.push(iso(p.at));
+      else for (const e of p.list) said.add(String((e.props.quality as any)?.why));
+    });
+    expect(threw, 'failed polls').toBe(0);
+    expect(counts, 'polls from 4:15 to 6 pm showing counts').toEqual([]);
+    expect([...said], 'the words of every line on its usual').toEqual([AFTER]);
+  }, 120_000);
+
+  it('count lines, the hour from 1 pm answered with the rows of 3 lines of its 40 from 3:35 pm for good, and the lines truly at 8% of their usual from the hour of 2 pm: the hours from 2 and 3 pm held, the first failing; impaired at 6:15 pm on the hour from 4 pm, since 2 pm (the ninth review, 2); the hour from 1 pm, shown as counts from 3:15 pm, says once fallen that its counts fell after they were first shown (the ninth review, 3)', async () => {
+    const C = T + 7 * H + 35 * MIN, X = T + 5 * H, keep = new Set<string>(), w0 = linesWorld(T - 3 * DAY, { health: (h) => (h >= T + 6 * H ? 0.08 : 1) });
+    for (const id of w0.ids.slice(0, 3)) keep.add(String(id));
+    const w = cutting(w0, "datetime = date'", (r) => Date.parse(r.datetime) !== X || keep.has(String(r.countlineid)), { from: C, to: T + 2 * DAY });
+    let first: Poll | undefined, failing = false;
+    const counts: string[] = [], said = new Set<string>();
+    await drive('lines', w, schedule(T, T + 11 * H, EVERY.lines, {}), [], (p) => {
+      readsBack(p);
+      if ((p.stored as Kept).holdFailed === T + 6 * H) failing = true;
+      if (p.feed?.state === 'impaired') first ??= p;
+      if (p.threw) return;
+      if (p.feed?.at === X && p.list.some((e) => e.basis === 'observed')) counts.push(iso(p.at));
+      if (p.at === T + 8 * H) for (const e of p.list) said.add(`${e.basis}: ${(e.props.quality as any)?.why}`);
+    }, (at) => at >= C && at < C + 15 * MIN);
+    expect(counts, 'polls showing the hour from 1 pm as counts').toEqual([T + 7 * H + 15 * MIN, T + 7 * H + 30 * MIN].map(iso));
+    expect([...said], 'the words of every line at 4 pm, the hour from 1 pm fallen').toEqual([`estimated: ${FELL}`]);
+    expect(first && iso(first.at), 'the feed first down').toBe(iso(T + 10 * H + 15 * MIN));
+    expect(first?.note, 'the Sources panel').toMatch(/^Impaired since 2 pm: the hour from 4 pm held \d+% of the usual count\./);
+    expect(first?.feed?.since, 'since').toBe(T + 6 * H);
+    expect(failing, 'the hour from 2 pm held, failing').toBe(true);
+  }, 120_000);
+
+  it('count lines, the hour from 1 pm answered with the rows of its 4 smallest lines of 40, so that it is shown from 3:15 pm with every line on its usual, its counts so far too few, then with the rows of 3 from 3:35 pm for good: the hour falls at 4 pm, never shown as counts, and says its counts are too few to show, not that they fell after they were first shown (the ninth review, 3)', async () => {
+    const C = T + 7 * H + 35 * MIN, X = T + 5 * H, w0 = linesWorld(T - 3 * DAY, {});
+    const small = w0.rows(X).sort((a, b) => a.classcounts_pedestrian + a.classcounts_cyclist - b.classcounts_pedestrian - b.classcounts_cyclist).map((r) => String(r.countlineid));
+    const four = new Set(small.slice(0, 4)), three = new Set(small.slice(0, 3));
+    const only = (ids: Set<string>) => (r: any) => Date.parse(r.datetime) !== X || ids.has(String(r.countlineid));
+    const w = cutting(cutting(w0, "datetime = date'", only(four), { from: T, to: T + 2 * DAY }), "datetime = date'", only(three), { from: C, to: T + 2 * DAY });
+    const said: string[] = [], counts: string[] = [];
+    let fallen = false;
+    await drive('lines', w, schedule(T, T + 9 * H, EVERY.lines, {}), [], (p) => {
+      readsBack(p);
+      if ((p.stored as Kept).fell === X) fallen = true;
+      if (p.threw || p.feed?.at !== X) return;
+      if (p.list.some((e) => e.basis === 'observed')) counts.push(iso(p.at));
+      for (const e of p.list) if (e.basis !== 'observed') said.push(`${iso(p.at)} ${(e.props.quality as any)?.why}`);
+    }, (at) => at >= C && at < C + 15 * MIN);
+    expect(counts, 'polls showing the hour from 1 pm as counts').toEqual([]);
+    expect(new Set(said.map((x) => x.slice(17))), 'the words of every line on its usual while the hour from 1 pm is shown').toEqual(new Set([COMING]));
+    expect(fallen, 'the hour from 1 pm fallen').toBe(true);
+  }, 120_000);
+
+  it('pedestrian counters, 88 of the 99 sending nothing from 2 pm for good (their minutes, for all the server knows, still to land), the 11 still counting 2% of the usual of the hour from 2 pm, so that it is shown from 3:40 pm with every counter on its usual, its counts so far too few, then every sum at 30% from 4:00 to 4:20 pm: the hour falls, never shown as counts, and says its counts are too few to show, not that they fell after they were first shown (the ninth review, 3)', async () => {
+    const A = T + 8 * H, F2 = T + 6 * H, cut = { from: A, to: A + 20 * MIN, share: 0.3 }, base = pedWorld({}).hour(F2);
+    // the 11 smallest counters with a minute in each minute of the hour, so that each has the hour's last minute
+    const some = new Set([...base].filter(([, n]) => n >= 60).sort((a, b) => a[1] - b[1]).slice(0, 11).map(([id]) => id));
+    const w = pedWorld({ cut: [cut], nobody: (id, h) => h >= F2 && !some.has(id) });
+    const counts: string[] = [], said = new Set<string>();
+    let fallen = false;
+    await drive('ped', w, schedule(T, T + 9 * H, EVERY.ped, {}), [], (p) => {
+      readsBack(p);
+      if ((p.stored as Kept).fell === F2) fallen = true;
+      if (p.at < T + 7 * H + 40 * MIN || p.at >= T + 8 * H + 36 * MIN || p.threw) return;
+      if (p.list.some((e) => e.basis === 'observed')) counts.push(iso(p.at));
+      for (const e of p.list) if (e.basis !== 'observed') said.add(String((e.props.quality as any)?.why));
+    }, (at) => at >= cut.from && at < cut.from + 10 * MIN);
+    expect([...said], 'the words of every counter on its usual, 3:40 to 4:35 pm').toEqual([COMING]);
+    expect(counts, 'polls from 3:40 to 4:35 pm showing counts').toEqual([]);
+    expect(fallen, 'the hour from 2 pm fallen').toBe(true);
+  }, 120_000);
+
+  // one person taken off the hour shown, a revision: its look taken and shown as counts (at 4:10), or, taken off in the ten
+  // minutes before the hour shown turns at 4:36, found by the look again at the hour once the next has come; then a real
+  // failure, or a true quiet hour
+  for (const [say, health, failure] of [
+    ['a true failure from the hour of 3 pm, 8% of the usual for good', (h: number) => (h >= T + 7 * H ? 0.08 : 1), true],
+    ['the hour from 3 pm truly quiet, 30% of the usual', (h: number) => (h === T + 7 * H ? 0.3 : 1), false],
+  ] as [string, (h: number) => number, boolean][]) {
+    for (const from of [0, 31]) {
+      it(`pedestrian counters, one person taken off the hour from 2 pm at 4:${String(from).padStart(2, '0')} pm for good, then ${say}: the hour that fell passing its test, the hours after it are judged as with no fall before them (the eighth review, 2)`, async () => {
+        const F2 = T + 6 * H, R = T + 8 * H + from * MIN, failing = (at: number) => at >= R && at < R + 10 * MIN && at < T + 8 * H + 36 * MIN;
+        const run = async (revise: boolean) => {
+          const w = pedWorld({ health, ...(revise ? { revise: [{ hour: F2, from: R, by: 1 }] } : {}) }), out: string[] = [];
+          let failed = 0;
+          await drive('ped', w, schedule(T, T + 13 * H, EVERY.ped, {}), [], (p) => {
+            readsBack(p); if (p.threw) failed++;
+            const f = p.feed, why = new Set(p.list.filter((e) => e.basis !== 'observed').map((e) => String((e.props.quality as any)?.why)));
+            if (p.at >= R) out.push(`${iso(p.at)} ${p.list.some((e) => e.basis === 'observed') ? 'counts' : 'usual'}; the feed ${f?.state}${f?.since != null ? ` since ${iso(f.since)}` : ''}; ${[...why].sort().join(' | ')}`);
+          }, (at) => revise && failing(at));
+          return { out, failed };
+        };
+        const plain = await run(false), revised = await run(true), after = (x: string) => x.slice(0, 16) >= iso(R + 10 * MIN);
+        // the polls of the ten minutes fail, the list as it was (at 4:35 alone where the look again at 4:40 finds it)
+        expect(revised.failed).toBe(from ? 1 : 2);
+        expect(revised.out.filter(after)).toEqual(plain.out.filter(after));
+        // as with no fall before it: the feed impaired from the first poll that reads the hour from 3 pm, or that hour's counts shown
+        const turned = (x: string) => x.slice(0, 16) >= iso(T + 8 * H + 40 * MIN) && x.slice(0, 16) < iso(T + 9 * H + 35 * MIN);
+        for (const x of revised.out.filter(turned)) expect(x).toMatch(failure ? / the feed impaired since 2026-11-16T04:00/ : /^\S+ counts; the feed counted/);
+      }, 120_000);
+    }
   }
 
   /** `world`, its answers to requests matching `match` cut to the rows of `keep`, while `cut` lasts. */
@@ -305,20 +610,23 @@ describe.runIf(MEL)('the count adapters through what a portal can do', () => {
       return now >= cut.from && now < cut.to && decodeURIComponent(u).includes(match) && Array.isArray(r) ? r.filter(keep) : r;
     },
   });
-  it('count lines and Casey\'s channels, the hour shown answered with fewer rows than before for half an hour: the polls fail, the list as it was (finding 1)', async () => {
+  it('count lines and Casey\'s channels, the hour shown answered with fewer rows than before for half an hour: the first poll fails, the list as it was; the look that has stood ten minutes is the portal\'s answer until the rows come back, the lines\' third short of the usual and so every line on its usual, Casey\'s counters shown as they are (finding 1, in the sixth review\'s both-ways form)', async () => {
     const third = (id: string) => [...id].reduce((a, c) => a + c.charCodeAt(0), 0) % 3 === 0;
     // the count lines' hour from 2 pm is all in at 4:15; Casey's from 1 pm by 3:30, and the next begins at 4
-    for (const [kind, w, cut] of [
-      ['lines', cutting(linesWorld(T - 3 * DAY, {}), "datetime = date'", (r) => third(r.countlineid), { from: T + 8 * H + 20 * MIN, to: T + 8 * H + 50 * MIN }), { from: T + 8 * H + 20 * MIN, to: T + 8 * H + 50 * MIN }],
-      ['casey', cutting(caseyWorld(T - 3 * DAY, {}), 'date >=', (r) => third(r.dev_netid), { from: T + 7 * H + 30 * MIN, to: T + 8 * H }), { from: T + 7 * H + 30 * MIN, to: T + 8 * H }],
-    ] as [Kind, any, { from: number; to: number }][]) {
-      const counts = showsCounts(kind, w); let failed = 0;
+    for (const [kind, w, cut, taken] of [
+      ['lines', cutting(linesWorld(T - 3 * DAY, {}), "datetime = date'", (r) => third(r.countlineid), { from: T + 8 * H + 20 * MIN, to: T + 8 * H + 50 * MIN }), { from: T + 8 * H + 20 * MIN, to: T + 8 * H + 50 * MIN }, [T + 8 * H + 45 * MIN]],
+      ['casey', cutting(caseyWorld(T - 3 * DAY, {}), 'date >=', (r) => third(r.dev_netid), { from: T + 7 * H + 30 * MIN, to: T + 8 * H }), { from: T + 7 * H + 30 * MIN, to: T + 8 * H }, [T + 7 * H + 45 * MIN]],
+    ] as [Kind, any, { from: number; to: number }, number[]][]) {
+      const counts = showsCounts(kind, w), usualOnly: string[] = []; let failed = 0;
       await drive(kind, w, schedule(T, T + 12 * H, EVERY[kind], {}), [], (p) => {
         readsBack(p); counts.check(p); if (p.threw) failed++;
+        if (p.list.length && !p.list.some((e) => e.basis === 'observed')) usualOnly.push(iso(p.at));
         expect(shownFeed(p.list) ?? 'counted', `${kind} at ${iso(p.at)}`).toBe('counted');
       }, (at) => at >= cut.from && at < cut.to);
-      expect(counts.wrong, `${kind}: counts held but not shown`).toEqual([]);
-      expect(failed, kind).toBe(2);
+      expect(counts.wrong.map((x) => x.slice(0, 16)), `${kind}: counts held but not shown`).toEqual(taken.map(iso));
+      expect(failed, kind).toBe(1);
+      // Casey's counters are not judged as a share of the usual (melbourne-counts.ts, judgeCasey)
+      expect(usualOnly, `${kind}: polls with every counter on its usual`).toEqual(kind === 'lines' ? taken.map(iso) : []);
     }
   }, 120_000);
 
@@ -417,51 +725,89 @@ describe.runIf(MEL)('the count adapters through what a portal can do', () => {
     }, 120_000);
   }
 
-  // the lines alive answered empty: an answer that cannot be right where the store holds counts from the days asked over
+  // the lines alive answered empty, or cut short: an answer that cannot be right where the store holds rows from the days asked
+  // over
   const ALIVE = 'group_by=countlineid';
-  it('count lines, the quiet lines counting nobody from 1 to 6 am: one empty answer to the lines alive, at each poll from 2 to 7 am in turn: that poll fails, the list as it was, the feed shown counted, no line down (finding 3)', async () => {
+  /** the lines alive answered empty, or cut to its first ten lines */
+  const CUTS: [string, (r: any[]) => any[]][] = [['empty', () => []], ['cut to its first ten lines', (r) => r.slice(0, 10)]];
+  const SHORT = /^count lines: the list of lines that counted since \d+ (am|pm) on \d+ November (answered empty|leaves out \d+ lines that did)$/;
+  it('count lines, the quiet lines counting nobody from 1 to 6 am: the lines alive answered empty, or cut to ten lines, at each poll from 2 to 7 am in turn: that poll fails, the list as it was, the feed shown counted, no line down (findings 3 of the fourth review and 2 of the fifth)', async () => {
     // a line whose usual for the hour is under 10 people counts nobody, and sends no row, from 1 to 6 am: under the rule's
     // 100 people for a silence, and as many lines do on a real night (10 November 2026: 147 rows in the hour from 2 am)
     const table = countsTable(), usual = (id: string, h: number) => (tableUsual(table.get(`com-transport-activity-counts:${id}:walk`), h) ?? 0) + (tableUsual(table.get(`com-transport-activity-counts:${id}:ride`), h) ?? 0);
     const local = (h: number) => ((((h - T) / H + 8) % 24) + 24) % 24, quiet: Moves = { nobody: (id, h) => local(h) >= 1 && local(h) < 6 && usual(id, h) < 10 };
     const night = T + 18 * H;
-    for (let blip = night; blip < night + 5 * H; blip += EVERY.lines) {
-      const w0 = linesWorld(T - 3 * DAY, quiet);
-      const w = { ...w0, json: (now: number) => async (u: string) => (now === blip && decodeURIComponent(u).includes(ALIVE) ? [] : w0.json(now)(u)) };
-      const counters = countersDown(); let prev: Entity[] | undefined, at: Poll | undefined, kept = false;
-      await drive('lines', w, schedule(blip - 2 * H, blip + 6 * H, EVERY.lines, quiet), [], (p) => {
-        readsBack(p); counters.check(p);
-        expect(shownFeed(p.list) ?? 'counted', `the lines alive answered empty at ${iso(blip)}: at ${iso(p.at)}`).toBe('counted');
-        if (p.at === blip) { at = p; kept = p.list === prev; }
-        prev = p.list;
-      });
-      expect(counters.downs, `the lines alive answered empty at ${iso(blip)}`).toEqual([]);
-      expect(at?.threw, iso(blip)).toBeDefined();
-      expect(kept, iso(blip)).toBe(true);
+    for (const [how, cut] of CUTS) {
+      for (let blip = night; blip < night + 5 * H; blip += EVERY.lines) {
+        const w0 = linesWorld(T - 3 * DAY, quiet);
+        const w = { ...w0, json: (now: number) => async (u: string) => { const r = await w0.json(now)(u); return now === blip && decodeURIComponent(u).includes(ALIVE) ? cut(r) : r; } };
+        const counters = countersDown(); let threw: string | undefined, prev: Entity[] | undefined, kept = false;
+        await drive('lines', w, schedule(blip - 2 * H, blip + 6 * H, EVERY.lines, quiet), [], (p) => {
+          readsBack(p); counters.check(p);
+          expect(shownFeed(p.list) ?? 'counted', `the lines alive ${how} at ${iso(blip)}: at ${iso(p.at)}`).toBe('counted');
+          if (p.at === blip) { threw = p.threw; kept = p.list === prev; }
+          prev = p.list;
+        }, (at) => at === blip);
+        expect(counters.downs, `the lines alive ${how} at ${iso(blip)}`).toEqual([]);
+        expect(threw, `the lines alive ${how} at ${iso(blip)}`).toMatch(SHORT);
+        expect(kept, `the lines alive ${how} at ${iso(blip)}`).toBe(true);
+      }
     }
   }, 600_000);
-  it('count lines, the feed falling, the lines alive answered empty at the first poll that holds the fallen hour: that poll fails, and no line is shown as counted on an hour whose whole look fails (finding 3)', async () => {
+  it('count lines, the feed falling, the lines alive answered empty, or cut to ten lines, at the first poll that holds the fallen hour: that poll fails, the list as it was, and no line is shown as counted on an hour whose whole look fails (findings 3 of the fourth review and 2 of the fifth)', async () => {
     const fall = T + 10 * H, m: Moves = { part: 0.1, partLag: 20 * MIN, health: (h) => (h >= fall ? 0.05 : 1) }, w0 = linesWorld(T - 3 * DAY, m);
     const times = schedule(T, T + DAY, EVERY.lines, m), blip = times.find((t) => w0.rows(fall, t).length)!;
-    const w = { ...w0, json: (now: number) => async (u: string) => (now === blip && decodeURIComponent(u).includes(ALIVE) ? [] : w0.json(now)(u)) };
-    let shown = 0, prev: Entity[] | undefined, threw: string | undefined, kept = false;
-    const wrong: string[] = [];
-    await drive('lines', w, times, [], (p) => {
-      readsBack(p);
-      if (p.at === blip) { threw = p.threw; kept = p.list === prev; }
-      prev = p.list;
-      for (const e of p.list) {
-        if (e.basis !== 'observed') continue;
-        const X = e.t - H;
-        if (linesWhole(w0, X).says === 'fails') wrong.push(`${e.id} at ${iso(p.at)} for ${iso(X)}`);
-        shown++;
-      }
-    });
-    expect(wrong, 'count lines shown as counted on an hour whose whole look fails').toEqual([]);
-    expect(shown).toBeGreaterThan(0);
-    expect(threw, iso(blip)).toBeDefined();
-    expect(kept, iso(blip)).toBe(true);
+    for (const [how, cut] of CUTS) {
+      const w = { ...w0, json: (now: number) => async (u: string) => { const r = await w0.json(now)(u); return now === blip && decodeURIComponent(u).includes(ALIVE) ? cut(r) : r; } };
+      let shown = 0, threw: string | undefined, prev: Entity[] | undefined, kept = false;
+      const wrong: string[] = [];
+      await drive('lines', w, times, [], (p) => {
+        readsBack(p);
+        if (p.at === blip) { threw = p.threw; kept = p.list === prev; }
+        prev = p.list;
+        for (const e of p.list) {
+          if (e.basis !== 'observed') continue;
+          const X = e.t - H;
+          if (linesWhole(w0, X).says === 'fails') wrong.push(`${e.id} at ${iso(p.at)} for ${iso(X)}`);
+          shown++;
+        }
+      }, (at) => at === blip);
+      expect(wrong, `the lines alive ${how}: count lines shown as counted on an hour whose whole look fails`).toEqual([]);
+      expect(shown).toBeGreaterThan(0);
+      expect(threw, `the lines alive ${how} at ${iso(blip)}`).toMatch(SHORT);
+      expect(kept, `the lines alive ${how} at ${iso(blip)}`).toBe(true);
+    }
   }, 120_000);
+  for (const n of [1, 3]) {
+    it(`count lines, ${n} of 40 taken out of the API for good at 2 pm (a line retired and its rows purged), the server restarted on its store the next morning: the polls fail for ten minutes, and not again at the restart (when each line was first left out is kept in the store: the seventh review, 1); then each such line is taken as having stopped at its newest row the server holds, and the others keep their counts; the feed counted throughout (the sixth review, C)`, async () => {
+      const P = T + 6 * H, w0 = linesWorld(T - 3 * DAY, {}), gone = new Set(w0.ids.slice(5, 5 + n)), last = new Map<string, number>();
+      for (const id of gone) for (let h = P - DAY; h < P; h += H) if (w0.rows(h, P).some((r) => r.countlineid === id)) last.set(id, h);
+      const out = (r: any[]) => r.filter((x: any) => !gone.has(String(x.countlineid)));
+      const w = { ...w0, rows: (h: number, at = Infinity) => (at >= P ? out(w0.rows(h, at)) : w0.rows(h, at)), json: (now: number) => async (u: string) => { const r = await w0.json(now)(u); return now >= P && Array.isArray(r) ? out(r) : r; } };
+      // every quarter hour for two days, the server restarted at 9 am on the second, then hourly to the ninth day
+      const restart = P + 19 * H, times = [...schedule(T, P + 2 * DAY, EVERY.lines, {}), ...schedule(P + 2 * DAY + H, P + 9 * DAY, H, {})];
+      const counts = showsCounts('lines', w), counters = countersDown(), failed: string[] = [], said: string[] = [], wrong: string[] = [];
+      await drive('lines', w, times, [restart], (p) => {
+        readsBack(p); counts.check(p); counters.check(p);
+        if (p.threw) failed.push(`${iso(p.at)} ${p.threw}`);
+        if ((shownFeed(p.list) ?? 'counted') !== 'counted') wrong.push(`${iso(p.at)}: the feed shown ${shownFeed(p.list)}`);
+        for (const e of p.list) {
+          const id = e.id.split(':')[1], why = String((e.props.quality as any)?.why ?? '');
+          // "No count for this hour." while it is not yet due to be called missing
+          if (!gone.has(id) || !/^(Missing|Impaired)/.test(why)) continue;
+          if (/at least/.test(why) || !why.includes(`since ${when(last.get(id)! + H, p.at)}`)) wrong.push(`${iso(p.at)} ${e.label}: ${why}`);
+          said.push(id);
+        }
+      }, (at) => at >= P && at < P + 10 * MIN);
+      expect(wrong.length ? [wrong[0], wrong[Math.floor(wrong.length / 2)], wrong[wrong.length - 1]] : [], `${wrong.length} wrong`).toEqual([]);
+      // the first poll after 2 pm: the lines left out for under ten minutes
+      expect(failed.map((f) => f.slice(0, 16)), failed.join('\n')).toEqual([iso(P)]);
+      expect(failed.every((f) => / count lines: the list of lines that counted since .* leaves out \d lines? that did/.test(f)), failed.join('\n')).toBe(true);
+      expect(counts.wrong, 'counts held but not shown').toEqual([]);
+      expect(counters.downs.filter((d) => !gone.has(d.replace(/^shown com-transport-activity-counts:/, '').split(' ')[0])), 'lines down that were not taken out').toEqual([]);
+      expect(new Set(said).size, 'the lines taken out, shown down with their since').toBe(n);
+    }, 600_000);
+  }
 
   it('pedestrian counters, a fifth of them silent from 2 pm for a day: each says one since, from 2 pm, and names the people that span usually sees only while the table holds it whole (finding 4)', async () => {
     const dead = T + 6 * H, fifth = new Set(pedWorld({}).ids.filter((_, i) => i % 5 === 0)), m: Moves = { nobody: (id, h) => fifth.has(id) && h >= dead };
