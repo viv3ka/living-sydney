@@ -101,8 +101,9 @@ describe.runIf(MEL)('the pedestrian adapter as the server runs it', () => {
     }, { down });
     expect.soft(deadBefore, 'the counter silent since 8 pm down on its own before the table emptied').toBe(true);
     expect.soft(early.slice(0, 5), 'counters down on their own since an hour the table no longer holds').toEqual([]);
-    expect.soft([...deadWords], 'the counter silent since 8 pm, after the table came back').toEqual([expect.stringMatching(/no count since 8 pm on 16 November, a span that usually sees about [\d,]+ people/)]);
-    for (const x of deadWords) expect.soft(x).not.toMatch(/at least/);
+    // the span grows by each hour judged, from 8 pm
+    expect.soft(deadWords.size, 'the counter silent since 8 pm shown down on its own after the table came back').toBeGreaterThan(0);
+    for (const x of deadWords) expect.soft(x).toMatch(/^Missing: no count since 8 pm on 16 November, a span that usually sees about [\d,]+ people\.$/);
   };
 
   it('the table empties from 1:58 to 2:43 am and comes back holding only the minutes since 1:10 am: a silence is dated from what the table holds or the server saw, not from hours the table no longer holds (the sixth review, A)', night(), 300_000);

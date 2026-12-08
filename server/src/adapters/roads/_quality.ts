@@ -65,11 +65,11 @@ export function countsTable(): Map<string, CountSite> {
   return (table = new Map(f.sites.map((s) => [s.id, s])));
 }
 
-/** What an adapter keeps between runs: its feed's standing and each counter's, with the counter's newest judged hours, and
- *  when the feed's newest count came (`newest`), for the words of a table that answers empty. While the portal answers empty
- *  where it holds counts, when it began to (`empty`) is kept in memory only, for a run begun before a stop is not this
- *  process's. */
-export interface Kept { feed?: Standing; counters: Record<string, { st?: Standing; hours?: CounterHour[] }>; newest?: number; empty?: number }
+/** What an adapter keeps between runs: its feed's standing and each counter's, with the counter's newest judged hours and,
+ *  where the adapter follows it, the counter's newest minute as the table last showed it (`seen`), and when the feed's newest
+ *  count came (`newest`), for the words of a table that answers empty. While the portal answers empty where it holds counts,
+ *  when it began to (`empty`) is kept in memory only, for a run begun before a stop is not this process's. */
+export interface Kept { feed?: Standing; counters: Record<string, { st?: Standing; hours?: CounterHour[]; seen?: number }>; newest?: number; empty?: number }
 
 /**
  * The standings each adapter holds for the life of the process, by its context (one per adapter): the store is read only when
@@ -127,7 +127,7 @@ export function sound(k: any, now = Date.now()): Kept {
       if (!c || typeof c !== 'object') continue;
       const st = standing(c.st, now);
       const hours = Array.isArray(c.hours) ? c.hours.filter((h: any) => h && num(h.at) && h.at <= now + HOUR && (h.n === null || num(h.n)) && (h.usual == null || num(h.usual))) : undefined;
-      out.counters[id] = { ...(st ? { st } : {}), ...(hours?.length ? { hours } : {}) };
+      out.counters[id] = { ...(st ? { st } : {}), ...(hours?.length ? { hours } : {}), ...(num(c.seen) && c.seen <= now + HOUR ? { seen: c.seen } : {}) };
     }
   }
   return out;
