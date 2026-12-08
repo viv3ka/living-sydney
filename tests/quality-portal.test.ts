@@ -339,14 +339,14 @@ describe.runIf(MEL)('the count adapters through what a portal can do', () => {
     }, 120_000);
   }
 
-  it('pedestrian counters, every sum of the table at 8% from 4 pm for good, most counters failing just after the hour shown fell: the hours after it are held to its test for two hours only, and the feed is impaired from the first hour after them (the seventh review, 4: the bound)', async () => {
+  it('pedestrian counters, every sum of the table at 8% from 4 pm for good, most counters failing just after the hour shown fell: the hours after it are held to its test for two hours only, and the feed is impaired from the first hour after them (the seventh review, 4: the bound), dated from the first hour held that failed (the eighth review, 3)', async () => {
     const F2 = T + 6 * H, cut = { from: T + 8 * H, to: T + 2 * DAY, share: 0.08 }, w = pedWorld({ cut: [cut] }), named: string[] = [], notImpaired: string[] = [], short: string[] = [];
     let failed = 0, first: number | undefined;
     await drive('ped', w, schedule(T, T + 14 * H, EVERY.ped, {}), [], (p) => {
       readsBack(p); if (p.threw) failed++;
       const f = (p.stored as Kept).feed, r = f?.reason as any;
-      // never down for the hour that fell, nor for the two hours held after it
-      if (f && f.state !== 'counted' && ((f.since ?? Infinity) < F2 + 3 * H || (r?.at != null && r.at < F2 + 3 * H))) named.push(`${iso(p.at)} ${f.state} since ${iso(f.since!)}`);
+      // never down for the hour that fell, nor judged on the two hours held after it; down, dated from the first of them, 3 pm
+      if (f && f.state !== 'counted' && (f.since !== F2 + H || (r?.at != null && r.at < F2 + 3 * H))) named.push(`${iso(p.at)} ${f.state} since ${iso(f.since!)}`);
       if (shownFeed(p.list) === 'impaired') first ??= p.at;
       // the hour from 5 pm is first read about 6:36, and judged then
       else if (p.at >= T + 11 * H) notImpaired.push(`${iso(p.at)} ${shownFeed(p.list)}`);
@@ -356,10 +356,24 @@ describe.runIf(MEL)('the count adapters through what a portal can do', () => {
       }
     }, (at) => at >= cut.from && at < cut.from + 10 * MIN);
     expect(failed, 'failed polls').toBe(2);
-    expect(named.slice(0, 3), `${named.length} polls with the feed down for the hour that fell or the two after it`).toEqual([]);
+    expect(named.slice(0, 3), `${named.length} polls with the feed down for the hour that fell or the two after it, or not dated from 3 pm`).toEqual([]);
     expect(first != null && first >= F2 + 4 * H, `the feed first shown impaired at ${first == null ? 'no poll' : iso(first)}`).toBe(true);
     expect(notImpaired.slice(0, 3), `${notImpaired.length} polls from 7 pm with the feed not shown impaired`).toEqual([]);
     expect(short.slice(0, 3), `${short.length} polls showing counts under half the hour's`).toEqual([]);
+  }, 120_000);
+
+  it('pedestrian counters, every sum of the table at 30% for 100 minutes from 4 pm, past the turn, and the hours from 3 pm truly at 8% of the usual for good: the hour from 3 pm held after the one that fell, the feed impaired at the first hour judged after it, dated from 3 pm, the first hour held that failed (the eighth review, 3)', async () => {
+    const F3 = T + 7 * H, cut = { from: T + 8 * H, to: T + 8 * H + 100 * MIN, share: 0.3 }, w = pedWorld({ cut: [cut], health: (h) => (h >= F3 ? 0.08 : 1) });
+    const dated: string[] = []; let first: Poll | undefined;
+    await drive('ped', w, schedule(T, T + 14 * H, EVERY.ped, {}), [], (p) => {
+      readsBack(p);
+      const f = p.feed; if (!f || f.state === 'counted') return;
+      first ??= p;
+      if (f.since !== F3) dated.push(`${iso(p.at)} ${f.state} since ${iso(f.since!)}`);
+    }, (at) => at >= cut.from && at < cut.from + 10 * MIN);
+    expect(first && iso(first.at), 'the feed first down').toBe(iso(T + 9 * H + 40 * MIN));
+    expect(first?.note, 'the Sources panel').toMatch(/^Impaired since 3 pm: the hour from 4 pm held 8% of the usual count\./);
+    expect(dated.slice(0, 3), `${dated.length} polls with the feed down, not dated from 3 pm`).toEqual([]);
   }, 120_000);
 
   // one person taken off the hour shown, a revision: its look taken and shown as counts (at 4:10), or, taken off in the ten
