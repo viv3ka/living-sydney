@@ -1368,6 +1368,63 @@ A correction to round 5's section: there I put a pedestrian failed poll's 1.9 ms
 the standings. The same case takes 1.9 ms here without that write, and the reviewer's own round-4 run gave 1.74 ms. The time
 per poll varies from run to run; it was not a cost.
 
+### Every reviewer script, twice
+
+Every script of the reviewer's rounds 4 and 5 ran at `a9c627c` twice: with the simulated tables as the reviewer has them,
+which answer no oldest minute, and with the copy that answers it. All exit 0. The logs are in
+`/private/tmp/claude-501/s/439898888363/scratchpad/r6/plain/` and `r6/first/`.
+
+**Without the oldest minute**, set beside the reviewer's round-4 logs with finding 4's words set aside: the same in
+`alive-*`, `clocks`, `cost`, `dead`, `dups`, `empty-*`, `failed-polls`, `fail-memory`, `fall-real`, `impaired-parts`,
+`late-*`, `night-real`, `odd-rows`, `ped-*`, `purge`, `real-*`, `rounds`, `slow-drain`, `strings` and `words2`.
+`slow-drain` is round 4's block line for line: round 5's 44 minutes of wrong counts went with the bound. `states` differs
+from its 6:36 am log by round 4's last commits, as in round 5. The rest differ by finding 3, the empty mark kept in memory:
+
+- **`ten-minutes`** N2, the server restarted at 2:03 am: the message counts the empty answers afresh from 2:03 ("answered
+  empty", then "again, 2 minutes after the first time" at 2:05). The same polls fail and the map is the same.
+- **`lines-rows`** R5: two more failed polls, and the map empty from 5:00 to 5:05 pm, as round 5's section says.
+- **`restart`**: a process restarted on its store at every poll differs from one running throughout in 6 and 8 polls of
+  239, where the table stops and where it empties; 5 and 7 with the words "again, N minutes after the first time" set
+  aside. Restarted at every poll, it never reaches a second empty answer and keeps failing. Where the table stops, the map
+  is the same and only the poll fails (5:12 to 5:32 pm). Where it empties, the map keeps the old counts from 2:12 to 2:42
+  pm, where the running process shows the feed missing since 1:20 pm.
+
+**With the oldest minute**, as the real API answers it, six change:
+
+- **`night-real`** and **`real-morning`**: as above.
+- **`cost`** C4 and C5, the night: without it, counters stay on their usual all morning; with it, none is on its usual
+  from 6:39 am to 7:14. In C5, looked at closely, they are four sound counters that read "Missing: no count since at least
+  2 pm on 16 November" at 5 am and are still on their usual at 7 am (Birrarung Marr East, COM Pole 2837 - Boyd Park, RMIT
+  Building 51, Pumping Station No.2); with it, none is called missing.
+- **`ten-minutes`** N4, the table back holding only the minutes from 2:07 am: with it, no counter is on its usual from
+  5:39 am; without it, some still are at 5:43, where the span ends.
+- **`fail-memory`**: its heap figures only.
+- **`late-dead`**: the mend's cost, below.
+
+**The cost: a dead counter after a long stop.** In `late-dead` the table stops for a time, loses its minutes, and comes
+back with 30% or 70% of the counters dead for good. When it comes back, its oldest minute is the first after the stop, and
+the server never saw the minutes between. So each counter's kept minute is forgotten, and a dead counter is silent "since
+at least" the table's return. A quiet counter's usual since then stays under 100 people for hours. Until it reaches 100,
+the counter is counted with nothing in the table, and off the map (round 4's rule). Dead counters off the map, with the
+oldest minute answered (in brackets, without it):
+
+| Stop | Dead of 99 | 1½ hours after the table is back | 7½ hours after |
+|---|---|---|---|
+| 3 hours | 31 or 67 | none (none) | none (none) |
+| 30 hours | 31 | 4 (none) | 2 (none) |
+| 30 hours | 67 | 10 (none) | 6 (none) |
+| 9 days | 31 | 1 (none) | none from 3½ hours (none) |
+| 9 days | 67 | 3 (1) | 1 (none) |
+
+The other dead counters are called missing, or shown on their usual with the feed down. The sound counters called down on their own are the same in number with and without it. The probe is
+`/private/tmp/claude-501/s/439898888363/scratchpad/r6/late-dead-probe.mts`.
+
+I left it. The night empties the table every night; a stop that loses the table's minutes has not been seen in the log.
+The way to mend it is to keep a counter's minute across a span in which the server watched the table hold nothing
+newer, so that a dead counter reads "no count since" its last minute before the stop. The risk is `ten-minutes` N4's case:
+a table that comes back having lost minutes the server never saw would date a counter that counted in them from before
+them. Which to prefer is yours.
+
 ### Left as it was
 
 - **The look again** at the hour before is still asked only while that hour is within fourteen hours of the newest
