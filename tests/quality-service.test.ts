@@ -170,6 +170,34 @@ describe.runIf(MEL)('the pedestrian adapter as the server runs it', () => {
     expect.soft(missing, 'dead counters called missing eight hours after the table is back').toBeGreaterThan(dead.size / 2);
   }, 300_000);
 
+  for (const down of [undefined, [T + 8 * H + 20 * MIN, T + 8 * H + 25 * MIN]] as ([number, number] | undefined)[]) {
+    it(`every sum of the table at 30% from 4 pm to 4:30${down ? ', the server stopped from 4:20 to 4:25 and started on its store' : ''}: the polls fail for ten minutes, then the fallen hour is shown by every counter's usual, never as counts, and the feed keeps its standing (the sixth review, B)`, async () => {
+      // the hour shown turns at 4:36: an hour first read short is shown as counts, as before, and is not this test's
+      const cut = { from: T + 8 * H, to: T + 8 * H + 30 * MIN, share: 0.3 }, w = pedWorld({ cut: [cut] });
+      const short: string[] = [], impaired: string[] = [], failing: string[] = [];
+      let usualOnly = 0, after = 0;
+      await serve(w, T + 6 * H, T + 10 * H, (m) => {
+        if (m.state !== 'ok') failing.push(iso(m.at));
+        if (m.list.some((e) => (e.props.quality as any)?.feed?.state === 'impaired')) impaired.push(iso(m.at));
+        if (m.at >= cut.from + 15 * MIN && m.at < cut.to && m.list.length && !m.list.some((e) => e.basis === 'observed')) usualOnly++;
+        if (m.at >= cut.to + 15 * MIN && m.list.some((e) => e.basis === 'observed')) after++;
+        // the hour shown: the newest the table holds whole, its minutes 36 behind; a count under half of that hour's, or of the
+        // hour before's, is a sum cut short
+        const X = Math.floor((m.at - 36 * MIN) / H) * H - H, a = w.final(X), b = w.final(X - H);
+        for (const e of m.list) {
+          const id = e.id.split(':')[1], n = (e.props.quality as any)?.walk?.[0];
+          if (e.basis === 'observed' && n != null && n < 0.5 * Math.min(a.get(id) ?? 0, b.get(id) ?? 0)) short.push(`${iso(m.at)} ${id}`);
+        }
+      }, down ? { down: [down] } : {});
+      expect(short.slice(0, 5), `${short.length} counts shown under half the hour's`).toEqual([]);
+      expect(impaired.slice(0, 3), 'minutes with the feed shown impaired').toEqual([]);
+      expect(usualOnly, 'minutes of the cut with every counter on its usual').toBeGreaterThan(0);
+      expect(after, 'minutes with counts on the map after the sums come back').toBeGreaterThan(0);
+      // a poll fails from 4 pm, and the runtime asks again 2, 4 and 8 minutes after: the look taken by 4:14
+      expect(failing.filter((t) => t > iso(cut.from + 20 * MIN)).slice(0, 3), 'the map stale after the look is taken').toEqual([]);
+    }, 300_000);
+  }
+
   it('one empty answer at 2 pm, the server down from 2:01 to 5 pm and started on its store into one more: the feed never taken as gone quiet (finding 3)', async () => {
     const w = pedWorld({}), empty = (now: number) => (now >= F && now < F + 3 * MIN) || (now >= F + 3 * H && now < F + 3 * H + 3 * MIN);
     const world: World = { json: (now) => async (u) => (empty(now) && !/sensor-locations|monthly-counts/.test(decodeURIComponent(u)) ? [] : w.json(now)(u)) };
