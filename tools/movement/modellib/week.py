@@ -241,10 +241,13 @@ def correction(net, graph, sites, ratios, strength, weight, pre):
     return correct(reach(net, graph, sites, use), len(net.id), sites, ratios, strength, weight, pre)
 
 
-def basis(counted, share):
+def basis(counted, share, pushed=None):
     """The basis bits of links: observed (3) where a count is carried in full, tied (2) where the counts' share of the
-    figure is TIED_AT or more, estimated (1) else."""
-    return np.where(counted, 3, np.where(share >= TIED_AT, 2, 1))
+    figure is TIED_AT or more, estimated (1) else. A link the bake marks for riders walking their bicycles is never
+    observed for riding (the review of c82caf4: sixteen such links said riders walked there "as counted", from counts of
+    riders on crossings)."""
+    c = counted if pushed is None else counted & ~pushed
+    return np.where(c, 3, np.where(share >= TIED_AT, 2, 1))
 
 
 def lay(sites, known, y, strength, shape, ks):

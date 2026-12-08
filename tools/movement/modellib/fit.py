@@ -58,17 +58,22 @@ def dead(site):
 FEW = 'counted on too few days, in part, or not counting'
 DOOR = 'a count of a doorway, a lift, a barrier or a forecourt, not of a street'
 SHARED, ACROSS = Cn.SHARED_WHY, Cn.ACROSS_WHY
+CROSSING_RIDERS = "riders counted where they cross a street: the street's or the lane's riders, which no crossing carries"
 DOOR_WORDS = re.compile(r'\b(lifts?|elevators?|escalators?|barriers?|doors?|doorways?|forecourts?)\b', re.I)
 
 
 def kept_out(site):
-    """Why a site is out of the fit, the test and the correction alike, or None (the review of c82caf4, finding 4):
+    """Why a site is out of the fit, the test and the correction alike, or None (the review of c82caf4, findings 4 and 5):
     - FEW: a count line of fewer than THIN_DAYS days, a cross-section counted only in part, or a counter that was not
       counting (`dead`);
     - DOOR: a count of a doorway, a lift, a barrier or a forecourt (Swanston Street's lift entrance, the Myki barriers at
       the Flinders Street underpass, Customs House forecourt), or a count line across a station's entrance (Arden
       Station's): what passes it is a building's people, not a street's;
-    - SHARED, ACROSS: set by matching (`counts.shared`, `counts.match`)."""
+    - SHARED, ACROSS: set by matching (`counts.shared`, `counts.match`);
+    - CROSSING_RIDERS: the City of Melbourne's count lines of riders on a crossing (a median 11% of the walkers on the
+      same line, their share in the commuting peaks 0.42 where road lines' riders are 0.47 and the crossings' walkers
+      0.35): they are the street's or its lane's riders, counted where the street crosses, and stay out until each is set
+      against the riding link that runs through beside the crossing."""
     if getattr(site, 'part', False) or dead(site): return FEW
     if sum(site.days or [0, 0, 0]) < THIN_DAYS and site.src not in ('cos-walking-count-surveys', 'city-of-sydney-bicycle-counts', 'com-super-tuesday-bike-counts', 'tfnsw-historic-cycle-counters'):
         return FEW
@@ -76,6 +81,7 @@ def kept_out(site):
     if DOOR_WORDS.search(name) or (site.src == 'com-transport-activity-counts' and re.search(r'\bstation\b', name, re.I) and re.search(r'\bentrance\b', name, re.I)):
         return DOOR
     if getattr(site, 'kept', None): return site.kept
+    if site.mode == 'ride' and getattr(site, 'on', None) == 'crossing' and site.src == 'com-transport-activity-counts': return CROSSING_RIDERS
     return None
 
 

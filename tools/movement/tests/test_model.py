@@ -436,6 +436,13 @@ class OwnCount(unittest.TestCase):
                                               np.ones(1), np.ones(1), pre)
         self.assertFalse(counted.any()); self.assertLessEqual(f[20], W.RATIO_LIMIT + 1e-9); self.assertGreater(share[20], W.TIED_AT)
 
+    def test_no_rider_walks_a_bicycle_as_counted(self):
+        """Sixteen links the bake marks for riders walking their bicycles said they walked there "as counted" (486 at
+        Swanston and Franklin Streets), from counts of riders on crossings. Such a link is tied at most."""
+        counted = np.array([True, True, False]); share = np.array([1.0, 1.0, 0.5]); pushed = np.array([False, True, True])
+        self.assertEqual(W.basis(counted, share, pushed).tolist(), [3, 2, 2])
+        self.assertEqual(W.basis(counted, share).tolist(), [3, 3, 2])
+
 
 class Observed(unittest.TestCase):
     """The review of c82caf4 (finding 2): the page's hour, a link's volume times its class's share, came within 25% of the
@@ -672,6 +679,7 @@ class Junctions(unittest.TestCase):
             self.assertEqual(F.kept_out(site(name)), why, name)
         self.assertEqual(F.kept_out(site('Flinders Underpass - Myki Barriers', src='com-pedestrian-hourly', on=None)), F.DOOR)
         self.assertEqual(F.kept_out(site('Customs House Forecourt, Customs House Forecourt', src='cos-walking-count-surveys', on=None)), F.DOOR)
+        self.assertEqual(F.kept_out(site('Swanston St, crossing, south', mode='ride', on='crossing')), F.CROSSING_RIDERS)
         self.assertIsNone(F.kept_out(site('Swanston St, crossing, south', on='crossing')))           # its walkers are the crossing's
 
     def test_two_counts_on_one_link(self):

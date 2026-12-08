@@ -512,6 +512,7 @@ def make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources
     junction = np.array([bool(getattr(s, 'junction', False)) for s in T.sites])
     for k in zero:
         for i, _ in T.sites[k].links: who[i] = k; wt[i] = max(wt[i], st[k]); counted[i] |= st[k] >= 1.0 and not junction[k]
+    if mode == 'ride': counted &= ~net.pushed           # riders walking their bicycles are never said to be counted there (W.basis)
     # the counted sites whose links may be written observed (observed.py): their rows, judged once the classes are made
     seen = {}
     for k in range(len(T.sites)):
@@ -540,7 +541,7 @@ def make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources
         for r in [r for r in keep_h if a <= r < a + CHUNK]: Hc[r] = H[r - a].sum(-1).astype(np.float64)
         tb, am = W.tide_byte(H)
         out[a:a + CHUNK, 0] = W.volume_byte(v); out[a:a + CHUNK, 1] = (lb + 1 + cls_offset).astype(np.uint8); out[a:a + CHUNK, 2] = tb
-        basis = W.basis(counted[idx], wt[idx])
+        basis = W.basis(counted[idx], wt[idx], net.pushed[idx] if mode == 'ride' else None)
         wi = who[idx]; src = np.where((basis >= 2) & (wi >= 0), site_src[np.maximum(wi, 0)], 1)
         out[a:a + CHUNK, 3] = (basis | (src << 2)).astype(np.uint8)
         Td = H.sum(3).astype(np.float64)
