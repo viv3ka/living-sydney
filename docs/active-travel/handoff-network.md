@@ -841,6 +841,24 @@ OpenStreetMap tags no hours, and a link's `d` bytes have no way to say "closed a
 closing is the model's to do (by hour, for this link set) or a later contract change. 1,311 a day is the model's figure;
 the bake's placeholder week there is 115.
 
+### The tile lists and the bus routes in one order
+
+Two bakes of the same inputs wrote `meta.json`'s tile lists and `shapes.json`'s bus routes in different orders, so the
+release and the worktree's bakes differed in those files with nothing changed. Both orders are now fixed:
+- **`meta.json`'s tile lists.** The bake's pool lists tiles as they finish. `codec.tile_lists` puts each layer's tiles west
+  to east and, within a column, south to north. `bake.py` writes them so, and `codec.py`, the bake's last step, writes them
+  so again when it sets `v`. `v` does not change: it hashes the files, not the lists.
+- **`shapes.json`'s bus routes.** A shape that several routes share gave them in a set's order, which Python's string
+  hashing changes from run to run. `shapes.py` now writes the routes by id. On Sydney's inputs the new `shapes.json` holds
+  the third bake's content exactly (642 routes, the rail lines unchanged), in id order.
+
+The page reads the tile lists as sets and the bus routes by id, so neither order changes what it draws. One difference
+remains between two bakes of the same inputs: the order of the parts within some far building tiles (`l/`), which are
+assembled as the pool finishes them. `compare_city.py` already compares those as content.
+
+`tools/bake/tests/test_fixed_order.py` runs `codec.py` on shuffled tile lists and `shapes.py` under eight hash seeds on a
+made-up feed where six routes share a shape. All three tests fail on the code before; 195 Python tests pass.
+
 ### What R, M and L must know
 
 - **M.** On the next Sydney bake, 102 riding links on motorways and ramps are gone, the Cahill ramps among them. Their ids
