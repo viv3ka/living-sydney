@@ -1,9 +1,9 @@
 import { cityDate, cityOffsetMs, defineAdapter, type AdapterContext } from '../../core/adapter.ts';
 import { inBounds, type Entity } from '../../../../shared/model.ts';
 import type { CountSite } from '../../../../shared/movement/shapes.ts';
-import { fewer, judgeCounter, judgeFeed, quietHours, shownAs, staleFeed, step, when } from '../../../../shared/movement/quality.ts';
+import { judgeCounter, judgeFeed, quietHours, shownAs, staleFeed, step, when } from '../../../../shared/movement/quality.ts';
 import { readings } from '../env/_readings.ts';
-import { COMING, emptyAnswer, Unsound, countsTable, feedNote, keep, kept, KIND_LABEL, kindOfDay, noCount, quality, remember, tableDays, tableUsual, usualEntity, type Kept } from './_quality.ts';
+import { COMING, emptyAnswer, fell, lesser, lesserFailed, Unsound, countsTable, feedNote, keep, kept, KIND_LABEL, kindOfDay, noCount, quality, remember, tableDays, tableUsual, usualEntity, type Kept } from './_quality.ts';
 
 /**
  * The City of Melbourne's street sensors, from its open data portal (Opendatasoft, CC BY 4.0): the pedestrian counting system
@@ -113,7 +113,8 @@ export function judgePedestrians(input: PedestrianInput & { k: Kept; table?: Map
     usual += u; counted += hour.get(id)?.total ?? 0; n++;
   }
   // what the look held: the people counted in the hour by every counter, which only grows as minutes land; a later look at
-  // the hour holding fewer (the hour leaving the table, a reply cut short) is the table failing, and fails the poll
+  // the hour holding fewer (the hour leaving the table, a reply cut short) is the table failing, and fails the poll, until
+  // such looks have stood ten minutes: then the table has revised the hour (`lesser`)
   let held = 0; for (const [, t] of hour) held += t.total;
   // a feed that was only late, its table filling again: the counters that were counting when it went quiet and are not back
   // may still come, and an hour without them is not yet the feed's (judgeFeed, `more`). Not on the hour looked at again whole
@@ -128,11 +129,15 @@ export function judgePedestrians(input: PedestrianInput & { k: Kept; table?: Map
     }
   }
   const v = stale ? staleFeed(at, input.stale ?? undefined) : judgeFeed({ at, counted, usual, n, held, ...(moreN ? { more, moreN } : {}) });
-  if (fewer(k.feed, v)) throw new Unsound(`pedestrian counts: the hour from ${when(at, now)} holds ${held.toLocaleString('en-AU')} people, fewer than when it was last read`);
-  k.feed = step(k.feed, v);
+  lesser(k, v, now, () => `pedestrian counts: the hour from ${when(at, now)} holds ${held.toLocaleString('en-AU')} people, fewer than when it was last read`);
+  // an hour whose look was taken after it fell is shown as counts only if, as it stands, it qualifies against the usual; else
+  // every counter shows its usual for the hour, and no standing moves
+  const heldBack = fell(k, at, { whole: input.whole, stale }, () => `pedestrian counts: the hour from ${when(at, now)} fell after it was first read`)
+    && judgeFeed({ at, counted: counted + comingHeld, usual: usual + coming, n: n + comingN }).says !== 'qualifies';
+  if (!heldBack) k.feed = step(k.feed, v);
   // the feed counted, and the hour as it stands failing were it whole (the counters with minutes still to land holding what
   // they hold): it is not yet the feed's to show, and every counter shows its usual until they land, or the hour is judged whole
-  const pending = !stale && comingN > 0 && k.feed?.state === 'counted' && judgeFeed({ at, counted: counted + comingHeld, usual: usual + coming, n: n + comingN }).says === 'fails';
+  const pending = heldBack || (!stale && comingN > 0 && k.feed?.state === 'counted' && judgeFeed({ at, counted: counted + comingHeld, usual: usual + coming, n: n + comingN }).says === 'fails');
   const feed = { id: PEDESTRIANS.id, name: PEDESTRIANS.name, st: k.feed };
   for (const l of locations ?? []) {
     const id = +l.location_id, e = pedestrian(l, quarter, hour, base, q, h, now); if (!e) continue;
@@ -140,7 +145,7 @@ export function judgePedestrians(input: PedestrianInput & { k: Kept; table?: Map
     const c = (k.counters[id] ??= {});
     // judged only on an hour the feed has counts for: not while it is stale, nor while it is late still; and a counter with no
     // minute yet in the hour, whose minutes may still land, only once the hour is looked at again whole
-    if (!stale && !k.feed.late && ((seen != null && seen >= at) || input.whole)) {
+    if (!stale && !heldBack && !k.feed?.late && ((seen != null && seen >= at) || input.whole)) {
       // quiet since its newest minute in the table, or, with none left in it, since its newest minute as the table last showed it
       const n = hour.get(id)?.total, hours = seen != null && seen >= at ? remember(c.hours, { at, n: n ?? 0, usual: usualAt(id)(at) }) : quietHours(seen ?? c.seen, at, usualAt(id), input.seenFrom);
       c.st = step(c.st, judgeCounter(hours));
@@ -274,7 +279,8 @@ export default defineAdapter([
         // answering empty: the sum failing, or the hour's minutes lost
         if (h.size) {
           k.newest = newest;
-          // a look again that holds less than the one before is set aside: nothing is judged from it, and it shows nothing
+          // a look again that holds less than the one before is set aside (unless such looks at the hour, as the hour shown,
+          // have stood ten minutes): nothing is judged from it, and it shows nothing
           if (again != null) {
             try {
               judgePedestrians({
@@ -283,7 +289,9 @@ export default defineAdapter([
               });
             } catch (e) { if (!(e instanceof Unsound)) throw e; }
           }
-          list = judgePedestrians({ locations: pedDay.locations, alive, quarter: q, hour: h, usual: usual(pedDay.usual, localHour(hour[0])), q: quarter, h: hour, now, k, table: countsTable(), seenFrom: holds });
+          try {
+            list = judgePedestrians({ locations: pedDay.locations, alive, quarter: q, hour: h, usual: usual(pedDay.usual, localHour(hour[0])), q: quarter, h: hour, now, k, table: countsTable(), seenFrom: holds });
+          } catch (e) { if (e instanceof Unsound) lesserFailed(ctx, now); throw e; }
           delete k.empty;
         }
       }
