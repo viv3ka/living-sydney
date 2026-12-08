@@ -1487,6 +1487,30 @@ riding only where a junction count ties it; Melbourne's riding not. Safe to merg
   the survey's in Greater Dandenong and 3.48 in Hume, while Casey's five counts, never shown to the fit, went
   from 0.12 of the count to 1.56. The reviewer is asked to weigh it on every count outside the central cities
   before anything is built.
+- **Walking, reviewed a third time** (about 6:30 pm; the same reviewer, on b148327; scripts in
+  `review-m3/r3/`). Every figure reproduces by its own fit and scoring and a rerun gives both written cities
+  byte for byte; safe to merge as code run by hand. The centre's win holds whatever radius is left out
+  (Melbourne 80, 81 and 80 of 134 at 250 m, 500 m and 1 km, while the line on distance falls from 73 to 59)
+  and at the sites never shown (10 of 19 against 3 as laid). **Sydney's streets are fit to be drawn**; its
+  scale is 1.04 and shows no trend by distance or density. **Melbourne's are fit inside the City of
+  Melbourne**, where all 134 of its sites lie: 82% of the centre's kilometres are laid outside it, at a scale
+  the sites' own range does not reach (they have 12,726 to 478,503 people present within 800 m; the busiest
+  suburban links 7,634 to 54,692; Casey's counted villages 7,115 to 13,107, where the written week is 1.56 to
+  3.25 times the counts and a scale of one gives 0.63 to 1.33). M's exponent, fitted by the left-out rule,
+  comes out at 0.25 in every fold and changes nothing; a cap by council binds first where the counts are.
+  **Decided (M's decision 10):** the fitted scale holds where the people present are at or above the lower
+  quartile of the fit's sites'; it is one, the stated assumption of one such walk a person present, at or
+  below the least of them; between, a straight line against the logarithm. The knots come from the fit's
+  sites alone; no count is spent and Casey's stay never shown; no line on a map halves a street. Also to M:
+  the sentences in `fit.walk.how` are untrue as a visitor reads them and are written again after the
+  decision; shops under one roof send no walks to one another on the network (14,838 a weekday were laid on a
+  service road in a tunnel under Eastland); the paths' record is taken by the link and not the count's name
+  (Melbourne 7 of 28 at a median of 0.28); the promenade rule reads a path's kind as well as its name; the
+  NGV's figure is a lockdown year's and the Opera House's is ticket holders where Wikidata has visitors to
+  the site; three mutations pass every test. The reviewer also found that the counts cannot tell this
+  construction from more walking near shops, which the hand-over is to say. And the page did not yet read a
+  source's `fit` or show `how` on the plan branch: R has the first built on its branch and is asked for the
+  second; no written city is deployed before both are in.
 - **Round seven, reviewed** (about 6 pm; scripts in `review-q4/r8/`). Each of the five does what it says;
   safe for the live site once the log is whole and the round's reader, `r8/log-against.mts`, prints nothing
   against it. To Q as a short round eight: a cut that begins in the ten minutes before the hour turns is not
