@@ -158,6 +158,8 @@ export const NO_WEEK: Record<Mode, Partial<Record<PathKind, number>>> = {
 const HEADROOM = 1.6, STATION_HEADROOM = 3.5;
 /** The smallest gap between lattice places, metres, by kind of figure. */
 export const MIN_GAP = [1.6, 3, 6, 3];
+/** byte 6's mark for a stop (a tram's or a bus's), and how many smallest gaps apart the places on its way out are */
+const STOP = 2, STOP_SPACING = 2;
 /** Where across a link a stream's people keep: `lat` metres to their left of its middle, spread evenly over `spread` metres
  *  about that. Walkers keep to the left of the middle by a quarter of the width (on a mall, a crossing or anything 6 m wide
  *  or more, nearer the middle and over more of it); riders in traffic on the line itself (the bake lays a riding link along
@@ -284,15 +286,18 @@ export function plan({ tile, P, D, movement, strides = [1] }: PlanInput): Plan {
         }
         if (kinds.length && mode === 'walk' && kinds.reduce((t, x) => t + x.share, 0) < 0.999) { const t = kinds.reduce((u, x) => u + x.share, 0); for (const x of kinds) x.share /= t; }
         // the way out of a node the bake marks (a station's, a stop's, a wharf's): people off a vehicle, or a ground's crowd,
-        // walk out along it whatever its week, so it has room for them: places as close as the smallest gap, along the way and
-        // across the band its people keep in (the walkers' 1.6 m), shared between the streams of one kind
-        const out = mode === 'walk' && ((d[a + 6] >> ((dir > 0 ? 0 : 1) * 2)) & 3) !== 0, lanes = Math.floor(band(kind, width, mode, oneway).spread / MIN_GAP[KIND.walker]) + 1;
+        // walk out along it whatever its week, so it has room for them. Out of a station or a wharf: places as close as the
+        // smallest gap, along the way and across the band its people keep in (the walkers' 1.6 m), shared between the streams
+        // of one kind. Out of a stop, whose tram or bus brings tens: one lane at twice the smallest gap, which keeps the slots
+        // near the eye few enough for the figures up close to reach as far as they did
+        const mark = mode === 'walk' ? (d[a + 6] >> ((dir > 0 ? 0 : 1) * 2)) & 3 : 0;
+        const across = mark === STOP ? 1 / STOP_SPACING : Math.floor(band(kind, width, mode, oneway).spread / MIN_GAP[KIND.walker]) + 1;
         kinds.forEach((K) => {
           const speed = Math.max(0.3, K.speed), rho = (qPeak * K.share) / (3600 * speed);
           // a gap that puts half a person on each lattice place at the busiest hour, held to a whole number of places an hour,
           // and that a multiple of sixteen, so that every fourth and every sixteenth place are the same places all the hour round
           let gap = Math.max(MIN_GAP[K.kind], 1 / (2 * Math.max(rho, 1e-9)));
-          if (out) gap = Math.min(gap, (MIN_GAP[K.kind] * kinds.filter((x) => x.kind === K.kind).length) / lanes);
+          if (mark) gap = Math.min(gap, (MIN_GAP[K.kind] * kinds.filter((x) => x.kind === K.kind).length) / across);
           const N = Math.max(16, 16 * Math.round((speed * 3600) / gap / 16)); gap = (speed * 3600) / N;
           const J = gap < L / 2 ? 0.6 : 0;
           const st: Stream = { i: 0, link: i, mode, dir, kind: K.kind, ways: dirs.length as 1 | 2, share: K.share, speed, gap, J, rhythm: r, week, station, school: 0, mx, mz };
