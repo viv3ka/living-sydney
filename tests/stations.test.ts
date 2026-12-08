@@ -73,6 +73,19 @@ describe.runIf(existsSync(FILE))(`stations.json of ${CITY.id}`, () => {
     }
   });
 
+  it.runIf(CITY.id === 'sydney')('knows each stop by every name the live feeds gave it on the morning of 8 December 2026', () => {
+    // tests/fixtures/movement: every name Sydney's light rail, metro and ferry feeds gave a vehicle from 7:45 to 9:05 am, and the
+    // entry each name the table lacked was placed at by its vehicles' places
+    const fx = JSON.parse(readFileSync(new URL('./fixtures/movement/feed-stop-names-2026-12-08.json', import.meta.url), 'utf8')) as {
+      reported: Record<string, Record<string, number>>; joins: Record<string, Record<string, string>>; noEntry: Record<string, string[]>;
+    };
+    for (const [adapter, names] of Object.entries(fx.reported)) for (const name of Object.keys(names)) {
+      const at = named(x, adapter, name).map((s) => s.id);
+      if (fx.noEntry[adapter]?.includes(name)) { expect(at, `${adapter} ${name}`).toEqual([]); continue; }
+      expect(at, `${adapter} ${name}`).toEqual(fx.joins[adapter]?.[name] ? [fx.joins[adapter][name]] : [expect.any(String)]);
+    }
+  });
+
   it('gives a category a meaning in people only where the provider defines one', () => {
     const f = x.fullness!;
     expect(f.categories).toEqual([...OCCUPANCY]);

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { COMMON_FRAG, COMMON_VERT, U } from './env.ts';
 import { BALL, BLOSSOM, FORM_KEYS, FORMS, SHEEN_SKY, SKY_CAST, SPECIES, type Form } from './species.ts';
 import { TREE_HASH_GLSL, VARIANTS, arborMeshes, arborTexture, coneOf, treeHash } from './arbor.ts';
+import { SEL_DROP, SEL_FRAG, appendToMain, maskMaterial } from './select.ts';
 
 /** The parts of a tree's mesh, by the number each vertex carries in its `part` attribute: the trunk, three limbs, four clumps
  *  of foliage up close, and the same four clumps from afar, each a disc facing the eye (FAR + j). */
@@ -221,6 +222,12 @@ void main(){ float dz=fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00
 export const treeDepth = new THREE.ShaderMaterial({ uniforms: { ...U, ...treeUniforms }, vertexShader: COMMON_VERT + V_BODY, fragmentShader: DEPTH_FRAG, colorWrite: false });
 export const arborMaterial = new THREE.ShaderMaterial({ uniforms: { ...U, ...treeUniforms }, vertexShader: COMMON_VERT + V_ARBOR, fragmentShader: FRAG, defines: { ARBOR: 1 }, alphaToCoverage: true });
 export const arborDepth = new THREE.ShaderMaterial({ uniforms: { ...U, ...treeUniforms }, vertexShader: COMMON_VERT + V_ARBOR, fragmentShader: DEPTH_FRAG, defines: { ARBOR: 1 }, colorWrite: false });
+/* the selected tree alone, for the selection mask (select.ts): every other tree's vertices are thrown away, and the
+   fragments its shadow keeps are the ones the mask keeps */
+const keepSel = (src: string) => appendToMain('uniform vec3 uSelAt;\n' + src, 'finish(base,q,N); }', ` if(length((modelMatrix*vec4(base,1.)).xz-uSelAt.xy)>uSelAt.z) ${SEL_DROP} `);
+const SEL_TREE_FRAG = SEL_FRAG + DEPTH_FRAG.replace(/}\s*$/, ' selOut(false); }');
+export const treeSel = maskMaterial({ uniforms: { ...U, ...treeUniforms }, vertexShader: keepSel(COMMON_VERT + V_BODY), fragmentShader: SEL_TREE_FRAG });
+export const arborSel = maskMaterial({ uniforms: { ...U, ...treeUniforms }, vertexShader: keepSel(COMMON_VERT + V_ARBOR), fragmentShader: SEL_TREE_FRAG, defines: { ARBOR: 1 } });
 
 /** A tile's trees as the nearest-trees pass reads them: the tile's instances, its origin, and how many of them it draws. */
 export interface TreeSource { inst: Int16Array; kind: Uint16Array; ox: number; oz: number; count: number }
@@ -249,6 +256,12 @@ export class NearTrees {
       const m = new THREE.Mesh(g, arborMaterial); m.frustumCulled = false; m.matrixAutoUpdate = false; m.renderOrder = 8; m.visible = false; m.userData.cast = true; m.userData.depth = arborDepth; m.userData.n = 1;
       this.group.add(m); this.parts.push({ g, m, inst, kind, org });
     }));
+  }
+  /** The meshes drawing the tree whose foot is at x,z whole, if any is. */
+  holding(x: number, z: number): THREE.Mesh[] {
+    const out: THREE.Mesh[] = [];
+    for (const p of this.parts) { if (!p.m.visible) continue; for (let i = 0, n = p.g.instanceCount; i < n; i++) if (Math.abs(p.org[i * 2] + p.inst[i * 4] / 16 - x) < 0.3 && Math.abs(p.org[i * 2 + 1] + p.inst[i * 4 + 2] / 16 - z) < 0.3) { out.push(p.m); break; } }
+    return out;
   }
   /** The form each trait row is drawn in (texel 2's alpha), read from the species texture. */
   private formOf(row: number, h: number): number {

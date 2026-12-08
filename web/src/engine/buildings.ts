@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { COMMON_FRAG, COMMON_VERT, U } from './env.ts';
+import { SEL_FRAG, maskMaterial } from './select.ts';
 
 const VERT = COMMON_VERT + /* glsl */ `
 attribute vec4 pos4; attribute vec4 attr; varying vec3 vW; varying vec3 vP; varying float vH; varying vec4 vA; varying vec2 vL;
@@ -109,3 +110,21 @@ export const depthMaterial = new THREE.ShaderMaterial({
   vertexShader: 'attribute vec4 pos4; void main(){ gl_Position=projectionMatrix*modelViewMatrix*vec4(pos4.xyz,1.); }', fragmentShader: 'void main(){}', side: THREE.DoubleSide, colorWrite: false,
   polygonOffset: true, polygonOffsetFactor: 1.6, polygonOffsetUnits: 2,
 });
+
+/** The selected building alone, for the selection mask (select.ts): what of the tile lies in its box and, where they are
+ *  known, carries its chance and height bytes. A hand-painted piece carries its colour there instead, and is kept by the box. */
+export function buildingSel(far: boolean) {
+  return maskMaterial({ uniforms: { ...U, uMode: { value: far ? 2 : 0 }, uMaskLo: { value: 0 } }, vertexShader: VERT, side: THREE.DoubleSide, fragmentShader: COMMON_FRAG + SEL_FRAG + /* glsl */ `
+varying vec3 vW; varying vec3 vP; varying float vH; varying vec4 vA; varying vec2 vL; uniform float uMode,uMaskLo; uniform vec4 uSelBox; uniform vec3 uSelAttr;
+void main(){
+  if(uMode>1.5&&farMasked(vL,uMaskLo)) discard;
+  if(vW.x<uSelBox.x||vW.x>uSelBox.z||vW.z<uSelBox.y||vW.z>uSelBox.w) discard;
+  ${'' /* walls run on a few metres below the ground they stand on (bake.py extrude), which the ground hides; the outline
+        goes round what stands above it */}
+  if(vH<0.) discard;
+  ${'' /* a far tile's simpler building stands a little lower than the near one (bake.py emit_mid) */}
+  if(!(vA.w>14.5&&vA.w<17.5)&&uSelAttr.z<1.5){ if(abs(vA.z-uSelAttr.y)>max(1.5,uSelAttr.y*.14)) discard; if(uSelAttr.z<.5&&abs(vA.y-uSelAttr.x)>.5) discard; }
+  selOut(false); }` });
+}
+/** What a building's face carries at a pixel (its chance, height and tint bytes), read back once for a click, to know it by. */
+export const buildingProbe = new THREE.ShaderMaterial({ uniforms: { ...U }, vertexShader: VERT, fragmentShader: 'varying vec4 vA; void main(){ gl_FragColor=vec4(vA.yzw,255.)/255.; }', side: THREE.DoubleSide });

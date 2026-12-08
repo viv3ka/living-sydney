@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { COMMON_FRAG, COMMON_VERT, U } from '../engine/env.ts';
+import { SEL_DROP, SEL_FRAG, maskMaterial } from '../engine/select.ts';
 
 /** Procedural miniatures. Forward is -Z, origin on the ground at the centre, metres.
  *  Vertex colour alpha = how much the instance livery tints that part; `glow`: 0 none, 1 cabin windows, 2 headlamp, 3 tail, 4/5 red/green nav, 6 strobe, 7 deck lights */
@@ -94,6 +95,11 @@ void main(){ vec3 N=normalize(vN); vec3 alb=mix(vC.rgb,vC.rgb*vT,vC.a); float g=
   gl_FragColor=vec4(fog(c,vW,cameraPosition),1.); }`;
 export const vehicleMat = new THREE.ShaderMaterial({ uniforms: { ...U, uGhost: { value: 0 } }, vertexShader: VS, fragmentShader: FS });
 export const ghostMat = new THREE.ShaderMaterial({ uniforms: { ...U, uGhost: { value: 1 } }, vertexShader: VS, fragmentShader: FS, transparent: true, depthTest: false, depthWrite: false, blending: THREE.NormalBlending });
+/* the selected vehicle alone, for the selection mask (select.ts): the fleet marks it in its instance's state (sel 1; 0.6 is a hover) */
+const SEL_VS = `attribute vec2 iState; void main(){ vec4 w=modelMatrix*instanceMatrix*vec4(position,1.); gl_Position=projectionMatrix*viewMatrix*w; if(iState.y<.95) ${SEL_DROP} }`;
+export const vehicleSel = maskMaterial({ vertexShader: SEL_VS, fragmentShader: SEL_FRAG + 'void main(){ selOut(false); }' });
+/** one underground, drawn over everything */
+export const ghostSel = maskMaterial({ vertexShader: SEL_VS, fragmentShader: SEL_FRAG + 'void main(){ selOut(true); }' });
 export const vehicleDepth = new THREE.ShaderMaterial({ vertexShader: 'void main(){ gl_Position=projectionMatrix*viewMatrix*modelMatrix*instanceMatrix*vec4(position,1.); }', fragmentShader: 'void main(){}', colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 2 });
 
 /** One GPU-instanced batch per miniature. */
@@ -104,9 +110,11 @@ export class Batch {
     const g = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'col', 'glow']) g.setAttribute(k, this.geo.getAttribute(k)); this.tint = new THREE.InstancedBufferAttribute(new Float32Array(this.cap * 3), 3); this.state = new THREE.InstancedBufferAttribute(new Float32Array(this.cap * 2), 2); g.setAttribute('iTint', this.tint); g.setAttribute('iState', this.state);
     const m = new THREE.InstancedMesh(g, this.ghost ? ghostMat : vehicleMat, this.cap); m.frustumCulled = false; m.renderOrder = this.ghost ? 40 : 10; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.userData.depth = vehicleDepth; m.matrixAutoUpdate = false; if (this.mesh) { (m.instanceMatrix.array as Float32Array).set(this.mesh.instanceMatrix.array as Float32Array); this.parent.remove(this.mesh); this.mesh.dispose(); } this.mesh = m; this.parent.add(m); if (!this.ghost) this.reg(m);
   }
+  /** whether the selected vehicle was among those drawn last */
+  held = false; private selN = 0;
   add(m: THREE.Matrix4, c: THREE.Color, seed: number, sel: number) {
     if (this.n >= this.cap) { const t = this.tint.array.slice(0), s = this.state.array.slice(0); this.cap *= 2; this.make(); (this.tint.array as Float32Array).set(t); (this.state.array as Float32Array).set(s); }
-    m.toArray(this.mesh.instanceMatrix.array as Float32Array, this.n * 16); const i = this.n++; this.tint.setXYZ(i, c.r, c.g, c.b); this.state.setXY(i, seed, sel);
+    m.toArray(this.mesh.instanceMatrix.array as Float32Array, this.n * 16); const i = this.n++; if (sel === 1) this.selN++; this.tint.setXYZ(i, c.r, c.g, c.b); this.state.setXY(i, seed, sel);
   }
-  flush() { const m = this.mesh; m.count = this.n; m.visible = this.n > 0; if (this.n) { for (const a of [m.instanceMatrix, this.tint, this.state]) { a.clearUpdateRanges(); a.addUpdateRange(0, this.n * a.itemSize); a.needsUpdate = true; } } this.n = 0; }
+  flush() { this.held = this.selN > 0; this.selN = 0; const m = this.mesh; m.count = this.n; m.visible = this.n > 0; if (this.n) { for (const a of [m.instanceMatrix, this.tint, this.state]) { a.clearUpdateRanges(); a.addUpdateRange(0, this.n * a.itemSize); a.needsUpdate = true; } } this.n = 0; }
 }

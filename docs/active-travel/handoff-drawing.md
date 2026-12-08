@@ -753,3 +753,195 @@ counters from 320 m around and still show at most four.
 red or amber dot, with "error: <message>. <note>" unfolded; that is as it should be. And `lb.layers` in local storage is
 shared by both cities on the one origin, so a toggle in one city rewrites the other's saved choices. That was so before
 this plan, and the orchestrating session has told Viveka.
+
+## After the third bake (8 December 2026)
+
+The orchestrating session merged N's third round into the plan branch and set three changes for the page, with the
+contract's "Amendments from wave 2" in `docs/ACTIVE_TRAVEL_PLAN.md` as the authority. I brought this branch up to the plan
+branch first (6006c80, a fast-forward: the plan branch already held 0f2ed42), and read N's "8 December 2026: the third
+bake", the model's "What R must know" (`claude/active-travel-m-model-9ebb9c`, e618d52) and L's hand-over on `until`
+(`claude/active-travel-l-hour-652391`, 8facaf8). Each change is a commit of its own with a test that fails before it.
+Nothing is pushed, merged or deployed, and nothing here reaches a visitor until Viveka has seen the sheets.
+
+| Commit | What |
+|---|---|
+| 8d17694 | bit 7: riders walk their bicycles, at a walker's pace, on foot beside the bicycle; the panel and a click read it |
+| cd7d095 | a pulse starts at any marked node an entry of `stations.json` lists: a stop's and a wharf's as well as a station's |
+| e5730cc | a reading past its end (`until`) is no reading |
+| (this commit) | the cost on the third bakes, and this section |
+
+`npm test` gives 419 passed and 91 skipped; with `CITY=melbourne`, 586 passed and 42 skipped (both counts include the
+plan branch's own tests, which grew with the merge). The typecheck is clean.
+
+### Riders who walk their bicycles (8d17694)
+
+The bake sets bit 7 of byte 1 with the riding bit on 360,118 links in Sydney (1,309.5 km) and 586,176 in Melbourne
+(1,983.8 km). With it the riding bit means a rider on foot. `people-plan.ts` and `people.ts` are the page's readers of the
+riding bit, and both now read bit 7 with it.
+
+- **Pace.** A riding stream on a marked link is a rider pushing (`KIND.pushing`, 3): one stream each way at a walker's
+  pace (the walking mean, spread by the link's hash, by Tobler's function on its grade), or a climber's on steps. The
+  same link unmarked is ridden at a rider's pace, as before.
+- **Drawn walking the bicycle: done, and cheap.** Up close, the riders' figure (the same geometry, the same draw call) stands
+  the person upright on the bicycle's left, a hand on its near grip, the other arm swinging, the legs walking at a walker's
+  stride; the bicycle rolls beside them with its lamps. Far off, the mark is the rider's (a person and a bicycle on one
+  card), and the shadow is the rider's. A rider pushing is never drawn on a scooter. No new mesh, texture or geometry: a
+  few branches in the figure shader. The picture is in the notes folder (`sheets-R/push-near.jpg`, Upper Fort Street at
+  the Harbour Bridge's south end, with every marked link given riders for the picture).
+- **Shown with the riding layer.** The shader shows kinds over 1.5 with "People riding", so riders pushing come and go
+  with that layer, as riders.
+- **Where the week has none, nobody.** The third bakes give every marked link a riding week of none, so today no rider is
+  drawn on one. A tile with no weeks (a bake from before the contract) gets no default riders on a marked link either.
+- **The panel.** Only where the riding week has riders: estimated, "Some riders walk their bicycles here at this hour.
+  Estimated by the model." (many, some or a few, by the riding thresholds); a count, "About 30 people an hour walking
+  their bicycles on a weekday at 8:15 am, as … counted here."; corrected, "Between … and … people an hour walking their
+  bicycles …"; unfolded, "The model gives … people an hour walking their bicycles …" and, where the riding fit is
+  untested, "The model is not yet tested against counts of riders." No scooter line. A marked link whose riding week is
+  none says nothing of riding or bicycles: its title is its kind ("Footpath", "Pedestrian crossing").
+- **Never a way to ride.** The flow layer draws a marked link as a walking ribbon (it has the walking bit) and colours it
+  by the people on it. A click finds a marked link in the riding layer alone only where riders are drawn on it. The page
+  draws no riding network and counts no length of ways to ride, so nothing else leaves them out.
+- **Tests**: `tests/people-push.test.ts`, five, on the fixture's link 20 (12.75 m, marked, riding week none) with a
+  riding week written in where a test needs riders.
+
+### Pulses from every marked node (cd7d095)
+
+`leaving()` started a pulse only at a node marked 1 (a station's). The third bakes mark every node `stations.json` lists
+with its entry's kind, and a pulse may start at any of them. It now takes any marked node the entry lists. On the third
+bakes, the entries with a walking link drawn from a listed node:
+
+| | Sydney | Melbourne |
+|---|---|---|
+| entries | 364 | 1,327 |
+| before (nodes marked 1 only) | 198 | 215 |
+| after (any mark) | 362 | 1,327 |
+| link ends at a listed node, by mark: station, stop, wharf | 1,479, 880, 69 | 1,651, 4,156, 0 |
+
+Sydney's two without are Mount Kuring-gai and Victoria Cross: every link from their nodes is in a tunnel, where no one is
+drawn (the amendments from wave 1). Nothing of the page's is keyed by a link id, so the renumbering leaves it alone.
+Tests: `tests/people-stops.test.ts`, two (the fixture's station, stop and wharf nodes; a node no entry lists).
+
+### A reading past its end (e5730cc)
+
+L's reading will carry `until`, two of the present hour's periods (30 s) after it is made; L's server withdraws the last
+at its end where none can be made. `People.readingAt(t)` gives the reading at a moment, or none from `until` on, and
+everything the people draw reads through it: the day and school, the multipliers, the field and the pulses, the panel's
+figures and crowds. A reading with no `until` (made before L's change) stands as before. Read without touching
+`shared/movement/shapes.ts`, which L's branch changes.
+
+- The end is judged at the moment drawn, not at the minute the densities' slope looks ahead to; otherwise every
+  reading would pull the people towards the typical week for the last 30 s of its life.
+- When the reading ends, every tile's densities are worked out at once, as when a new reading comes, not at the next
+  half minute.
+- The clock compared is the page's (`clock.now()`, the server's time by the stream's skew), or the playback's moment.
+- Tests: `tests/people-reading-end.test.ts`, three.
+
+One thing I saw and did not change: every new reading object is "the reading changes", and works out every tile's
+densities in one frame (12 to 16 ms for 20 of N's tiles on the M1 Ultra, more on a phone). L's server sends one every
+15 s, so on a live server the page would do that four times a minute. Folding a new reading into the staggered rewrite
+(a tile a frame) unless its multipliers move by more than a few per cent would mend it; it waits on a word, with the
+playback stutter.
+
+### The cost on the third bakes
+
+Measured as under "Cost" and "The cost on the full bake": the same harness, windows, views and tiers, now on clones of N's
+third bakes (Sydney `c2e598723d`, Melbourne `9a69060edf`, no weeks of the model's). The base build is 3e26add, as before;
+the people's build is e5730cc, so bit 7 is read. I ran every window twice, three blocks a pass, with the load average at 4
+to 9 throughout. The tables give both passes' people (on − off), p10 of the frame time in ms.
+
+On these bakes no rider is drawn on a marked link (their riding week is none), so reading bit 7 adds and removes no stream:
+the slots are within 1% of the second bake's (Sydney's near view 130,012 against 130,434). To stand for the riders the model
+will write there, a fourth page, "pushing", gives every marked link 200 riders an average weekday (volume 107) as its tiles
+load. That adds 12 to 18% to the slots (4% in Melbourne's open view at low) and 3 to 12% to the figures up close.
+
+What the runs say:
+
+- **Up close, the people cost −0.08 to +0.15 ms of GPU time in every row of both passes but one**: the phone's window in
+  Melbourne at medium, +0.22 and +0.15 ms (11% and 7%). On the second bake under load 13 to 39 the phone's near view cost 6
+  to 13% at high and medium in every run; now it is −4 to +11%.
+- **The mid view at medium on the phone's window**, 12 to 17% in three of five runs on the second bake, is −0.06 to +0.04 ms
+  in all four runs now. It was the load.
+- **With people on, the frame is faster than with them off** at high: at the open view in all eight runs (−0.14 to
+  −1.83 ms), at the mid view in five of eight (Melbourne's laptop −0.97 and −1.71), while base − base stays within
+  0.12 ms in those rows. It is not noise between pages. It is still unexplained; my guess, not tested, is that the GPU
+  raises its clock under the people's extra draw calls.
+- **The main thread**: `frame()` takes up to 0.3 ms more with people on up close and in the phone's window, and up to
+  0.6 ms at the laptop's mid and open views at high (the median of a pass, to a tenth of a millisecond).
+- **Riders on every marked link** cost what the people cost without them, within the same spread (the phones' near view at
+  high, +0.14 to +0.17 ms against +0.10 to +0.15), and the same main-thread time within 0.1 ms.
+- **The GPU ran slower than on the second bake in every page**, base included, at the same triangles: Sydney's open view
+  at high took 5.9 and 6.2 ms against 4.0, Melbourne's near view at high 4.2 against 2.9. Something else was using the GPU,
+  I take it; the load average does not show it. Sydney's laptop open view at high and medium (+1.20 in one pass, −1.83 in another) is not
+  to be read.
+
+Not mended, as before: the far tiles' cells, each a mesh of its own (21 to 83 draw calls added), and a real phone is still
+needed before that is worth doing.
+
+**Sydney, a laptop's window** (load 4 to 8)
+
+| View | Tier | Base | People, 1st | People, 2nd | Share, 1st | Pushing, 1st | Pushing, 2nd | `frame()` added | Draw calls added | Slots | Slots, pushing | Figures | Figures, pushing |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| near | high | 2.79 | +0.04 | +0.08 | +1% | +0.04 | +0.06 | 0.2 to 0.2 | 27 | 130,012 | 145,958 | 6,573 | 7,177 |
+| near | medium | 2.33 | +0.03 | +0.03 | +1% | +0.05 | +0.00 | 0.2 to 0.2 | 27 | 130,012 | 145,958 | 4,724 | 5,186 |
+| near | low | 1.44 | +0.04 | +0.01 | +3% | +0.05 | +0.00 | 0.1 to 0.2 | 28 | 130,012 | 145,958 | 3,238 | 3,590 |
+| near | mini | 1.06 | +0.05 | +0.03 | +4% | +0.04 | +0.08 | 0.1 to 0.1 | 28 | 128,167 | 143,755 | 1,387 | 1,553 |
+| mid | high | 3.42 | +0.03 | -0.34 | +1% | +0.03 | -0.40 | 0.3 to 0.3 | 70 | 216,095 | 245,727 | 0 | 0 |
+| mid | medium | 2.86 | +0.01 | -0.28 | +0% | +0.00 | +0.12 | 0.2 to 0.3 | 67 | 216,095 | 245,727 | 0 | 0 |
+| mid | low | 1.82 | +0.04 | +0.03 | +2% | +0.05 | +0.03 | 0.2 to 0.3 | 59 | 216,095 | 245,727 | 0 | 0 |
+| mid | mini | 1.29 | +0.02 | +0.02 | +2% | +0.01 | +0.03 | 0.2 to 0.3 | 46 | 149,239 | 168,731 | 0 | 0 |
+| open | high | 5.93 | -1.83 | -0.36 | -35% | -1.25 | -0.35 | 0.4 to 0.6 | 70 | 218,004 | 247,992 | 0 | 0 |
+| open | medium | 6.60 | +1.20 | -0.06 | +15% | +0.17 | +0.06 | 0.2 to 0.6 | 27 | 218,004 | 247,992 | 0 | 0 |
+| open | low | 3.03 | +0.04 | +0.02 | +2% | -0.04 | -0.06 | 0.1 to 0.3 | 6 | 218,004 | 247,992 | 0 | 0 |
+| open | mini | 1.37 | +0.03 | +0.01 | +2% | +0.01 | +0.10 | 0.0 to 0.1 | 3 | 80,623 | 94,775 | 0 | 0 |
+
+**Sydney, a phone's window** (load 5 to 9)
+
+| View | Tier | Base | People, 1st | People, 2nd | Share, 1st | Pushing, 1st | Pushing, 2nd | `frame()` added | Draw calls added | Slots | Slots, pushing | Figures | Figures, pushing |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| near | high | 1.35 | +0.10 | +0.15 | +6% | +0.14 | +0.17 | 0.1 to 0.2 | 21 | 130,012 | 145,958 | 6,573 | 7,177 |
+| near | medium | 1.56 | -0.06 | -0.02 | -4% | -0.02 | -0.01 | 0.1 to 0.1 | 21 | 130,012 | 145,958 | 4,724 | 5,186 |
+| near | low | 0.97 | +0.02 | +0.03 | +2% | +0.03 | +0.06 | 0.1 to 0.1 | 21 | 130,012 | 145,958 | 3,238 | 3,590 |
+| near | mini | 0.88 | +0.02 | +0.02 | +2% | +0.02 | +0.04 | 0.1 to 0.1 | 21 | 128,167 | 143,755 | 1,387 | 1,553 |
+| mid | high | 2.45 | -0.28 | -0.15 | -13% | -0.40 | -0.20 | 0.1 to 0.2 | 40 | 198,266 | 225,860 | 0 | 0 |
+| mid | medium | 2.50 | -0.06 | +0.04 | -2% | +0.07 | +0.04 | 0.2 to 0.3 | 40 | 198,266 | 225,860 | 0 | 0 |
+| mid | low | 1.37 | -0.04 | -0.06 | -3% | +0.02 | -0.09 | 0.1 to 0.2 | 37 | 198,266 | 225,860 | 0 | 0 |
+| mid | mini | 0.90 | -0.11 | +0.01 | -11% | +0.03 | +0.02 | 0.1 to 0.1 | 36 | 146,271 | 166,277 | 0 | 0 |
+| open | high | 2.52 | -0.14 | -0.14 | -6% | -0.19 | -0.14 | 0.1 to 0.3 | 42 | 201,219 | 229,141 | 0 | 0 |
+| open | medium | 2.38 | +0.03 | +0.03 | +1% | +0.04 | +0.03 | 0.2 to 0.2 | 22 | 201,219 | 229,141 | 0 | 0 |
+| open | low | 1.04 | +0.06 | +0.02 | +5% | -0.02 | +0.02 | 0.0 to 0.1 | 4 | 201,219 | 229,141 | 0 | 0 |
+| open | mini | 0.87 | +0.01 | +0.00 | +1% | +0.01 | -0.01 | 0.0 to 0.0 | 2 | 80,623 | 94,775 | 0 | 0 |
+
+**Melbourne, a laptop's window** (load 4 to 7)
+
+| View | Tier | Base | People, 1st | People, 2nd | Share, 1st | Pushing, 1st | Pushing, 2nd | `frame()` added | Draw calls added | Slots | Slots, pushing | Figures | Figures, pushing |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| near | high | 4.19 | +0.00 | +0.11 | +0% | +0.10 | -0.02 | 0.2 to 0.2 | 32 | 221,638 | 255,668 | 6,790 | 7,470 |
+| near | medium | 3.83 | -0.00 | +0.02 | -0% | +0.00 | +0.16 | 0.2 to 0.2 | 32 | 221,638 | 255,668 | 4,896 | 5,324 |
+| near | low | 2.37 | +0.10 | +0.02 | +4% | +0.02 | +0.06 | 0.2 to 0.3 | 33 | 221,638 | 255,668 | 2,563 | 2,651 |
+| near | mini | 1.48 | -0.08 | -0.02 | -6% | -0.07 | -0.09 | 0.1 to 0.2 | 32 | 144,870 | 165,876 | 1,037 | 1,117 |
+| mid | high | 5.98 | -0.97 | -1.71 | -20% | -1.33 | -1.46 | 0.5 to 0.5 | 82 | 364,742 | 423,230 | 0 | 0 |
+| mid | medium | 4.34 | +0.07 | -0.10 | +2% | -0.01 | +0.09 | 0.4 to 0.5 | 73 | 364,742 | 423,230 | 0 | 0 |
+| mid | low | 2.80 | +0.05 | -0.06 | +2% | +0.15 | +0.05 | 0.3 to 0.3 | 67 | 235,963 | 272,413 | 0 | 0 |
+| mid | mini | 1.85 | +0.04 | +0.06 | +2% | +0.04 | +0.08 | 0.2 to 0.3 | 56 | 154,642 | 177,028 | 0 | 0 |
+| open | high | 6.68 | -0.79 | -0.58 | -12% | -0.53 | -0.18 | 0.4 to 0.6 | 83 | 242,563 | 279,421 | 0 | 0 |
+| open | medium | 6.33 | -0.04 | +0.14 | -1% | -0.20 | +0.16 | 0.3 to 0.3 | 33 | 242,563 | 279,421 | 0 | 0 |
+| open | low | 3.47 | +0.05 | -0.03 | +1% | -0.16 | +0.03 | 0.0 to 0.1 | 0 | 124,126 | 128,616 | 0 | 0 |
+| open | mini | 2.00 | +0.00 | +0.01 | +0% | -0.01 | -0.02 | 0.0 to 0.0 | 0 | 0 | 0 | 0 | 0 |
+
+**Melbourne, a phone's window** (load 5 to 7)
+
+| View | Tier | Base | People, 1st | People, 2nd | Share, 1st | Pushing, 1st | Pushing, 2nd | `frame()` added | Draw calls added | Slots | Slots, pushing | Figures | Figures, pushing |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| near | high | 2.12 | +0.11 | +0.12 | +5% | +0.14 | +0.14 | 0.1 to 0.1 | 24 | 210,073 | 242,373 | 6,790 | 7,470 |
+| near | medium | 2.00 | +0.22 | +0.15 | +11% | +0.18 | +0.16 | 0.1 to 0.2 | 23 | 210,073 | 242,373 | 4,896 | 5,324 |
+| near | low | 0.98 | +0.04 | -0.01 | +4% | +0.12 | -0.03 | 0.1 to 0.2 | 24 | 210,073 | 242,373 | 2,563 | 2,651 |
+| near | mini | 0.89 | +0.03 | +0.03 | +3% | +0.02 | +0.03 | 0.1 to 0.1 | 24 | 144,870 | 165,876 | 1,037 | 1,117 |
+| mid | high | 2.35 | +0.12 | +0.11 | +6% | +0.07 | +0.15 | 0.3 to 0.3 | 46 | 292,874 | 339,034 | 0 | 0 |
+| mid | medium | 2.18 | -0.02 | +0.02 | -1% | +0.00 | -0.03 | 0.2 to 0.2 | 46 | 292,874 | 339,034 | 0 | 0 |
+| mid | low | 1.03 | -0.10 | -0.10 | -10% | -0.05 | -0.07 | 0.2 to 0.2 | 41 | 281,924 | 304,134 | 0 | 0 |
+| mid | mini | 0.90 | +0.01 | +0.03 | +1% | +0.00 | -0.01 | 0.1 to 0.2 | 39 | 147,084 | 168,472 | 0 | 0 |
+| open | high | 2.99 | -0.17 | -0.22 | -6% | -0.28 | -0.21 | 0.1 to 0.2 | 27 | 187,114 | 215,352 | 0 | 0 |
+| open | medium | 3.08 | -0.03 | +0.02 | -1% | -0.02 | -0.01 | 0.0 to 0.1 | 4 | 187,114 | 215,352 | 0 | 0 |
+| open | low | 1.50 | -0.01 | -0.01 | -1% | -0.02 | +0.03 | 0.0 to 0.0 | 0 | 187,114 | 215,352 | 0 | 0 |
+| open | mini | 0.98 | -0.07 | -0.01 | -7% | -0.05 | -0.01 | 0.0 to 0.0 | 0 | 0 | 0 | 0 | 0 |
+

@@ -2,7 +2,8 @@ import type { CityEvent, Entity, EntityKind, EventKind } from '../../../shared/m
 import { CITY } from '../../../shared/city.ts';
 
 /** What can be switched on and off. Anything not listed here still exists in search and the feed. */
-export interface Layer { id: string; name: string; group: 'Moving' | 'Harbor & sky' | 'Streets' | 'City life' | 'Nature' | 'World'; on: boolean; kinds?: EntityKind[]; events?: EventKind[]; icon: string; color: string; /** hide glyphs beyond this metres/pixel */ far: number; note?: string; sources?: RegExp; notSources?: RegExp;
+export interface Layer { id: string; name: string; group: 'Moving' | 'Harbor & sky' | 'Streets' | 'City life' | 'Nature' | 'World'; on: boolean; kinds?: EntityKind[]; events?: EventKind[]; icon: string; color: string; /** hide glyphs beyond this metres/pixel */ far: number;
+  /** beyond this many metres per pixel, a small dot on the ground that buildings and trees hide, in place of a medallion */ dot?: number; note?: string; sources?: RegExp; notSources?: RegExp;
   /** Cities, states or countries the layer is offered in (as an adapter's `where`); unset, everywhere. */
   where?: string[] }
 const HERE = new Set([CITY.id, CITY.stateCode, CITY.country]);
@@ -35,7 +36,7 @@ export const LAYERS: Layer[] = ([
   { id: 'crashes', name: 'Past crashes', group: 'Streets', on: false, events: ['crash'], icon: 'dot', color: '#a35b4d', far: 5, note: 'historical' },
   { id: 'counters', name: 'Bike & traffic counters', group: 'Streets', on: false, kinds: ['sensor'], icon: 'dot', color: '#7f8a5d', far: 5, sources: /count/, notSources: /^com-transport-activity/ },
   // Melbourne's walking and riding counters: the City's pedestrian counters and count lines, and Casey's street counters
-  { id: 'people', name: 'Walking and riding counters', group: 'Streets', on: true, kinds: ['sensor'], icon: 'walk', color: '#6f8a4d', far: 2.5, note: 'delayed', sources: /^(com-pedestrian|com-transport-activity|casey-pedestrian)/, where: ['melbourne'] },
+  { id: 'people', name: 'Walking and riding counters', group: 'Streets', on: true, kinds: ['sensor'], icon: 'walk', color: '#6f8a4d', far: 2.5, dot: 0.7, note: 'delayed', sources: /^(com-pedestrian|com-transport-activity|casey-pedestrian)/, where: ['melbourne'] },
   // every link coloured by its flow now, for a reader who wants the estimate without the figures: offered where a city has p tiles
   { id: 'active-flow', name: 'Walking and riding, estimated', group: 'Streets', on: false, icon: 'walk', color: '#8a6f4d', far: 99, note: 'estimated' },
   { id: 'sports', name: 'Games & matches', group: 'City life', on: true, events: ['sports'], icon: 'ball', color: '#c9574d', far: 16 },

@@ -1156,6 +1156,63 @@ deploy").
   and `Store`) and a log of every poll of the three portals for 24 hours, which the decision on second looks
   waits for.
 
+**Mid-morning** (8 December 2026, about 10:40 am). S, R, Q, L and M handed over within the hour.
+
+- **`sydney` moved to a72977d** at 9:40 am, from another session: the selection's outline, and the pedestrian
+  counters drawn as small green dots that buildings hide until near (`dot: 0.7` on the people layer). It went out
+  on top of the counters' deploy, so both servers restarted a second time that morning, and `sydney` on GitHub
+  holds it. The plan branch was brought up to it (1790c91).
+- **S's names, merged (6685a22).** Nine of the ten names the morning's feeds gave and the table lacked are on six
+  entries: Circular Quay Wharf 2 to 5 on Circular Quay's wharf, and Central, Town Hall, Wynyard, Circular Quay
+  and Westmead Station on the light rail stop beside each, which the feed names so only while a tram is on its
+  way there. Checked here: the table before and after differs in those six entries' names alone, no name stands
+  for two entries of one feed, and in the recording the vehicles giving each name are at or on their way to the
+  entry it joined. Rose Bay Wharf (154 sightings) has no entry, the week the ferry figures came from having no
+  call there; it stays listed as lacking until S's table is next built.
+- **R's three changes, merged (6cbb72e).** Read against the diff: a link with bit 7 carries its riders on foot
+  at a walker's pace, beside the bicycle up close; its panel speaks of riders only where the riding week has
+  them ("Some riders walk their bicycles here at this hour. Estimated by the model."); a tile without weeks puts
+  no default rider on one; a pulse leaves from any marked node an entry lists (entries with a link to leave by:
+  Sydney 198 to 362 of 364, Melbourne 215 to 1,327 of 1,327, by R's count); a reading past its `until` is no
+  reading and the typical week is drawn. On the merge the typecheck was clean, Sydney's 420 and Melbourne's 586
+  tests passed and both cities built. R has the word to spread the densities' recompute over frames on a new
+  reading, a reading's end and playback's jump (it was every tile in one frame, 12 to 16 ms, which L's reading
+  every 15 s would make four times a minute).
+- **Q's fifth round (e72416b), L's third (ced776d) and M's (c82caf4)** are each with an independent reviewer;
+  none is merged.
+
+**The sixth review of Q** (8 December 2026, about 11:15 am; the same reviewer, on round 5, `8236dfc..e72416b`).
+Verdict: round 5 does not replace round 4 on the live site. Its scripts are in the scratchpad's `review-q4/r5/`;
+`night-real.mts`, `purge.mts` and `cost.mts` were run again here and gave its figures.
+
+1. **A fault in both rounds, live now, found from the day's log.** After the night's emptying the City's
+   pedestrian table comes back holding only the minutes since about 1:10 am, not sixteen hours. The adapter takes
+   a counter with nothing in the table as silent from fourteen hours before the newest minute, so a counter that
+   has only counted nobody since 1:10 am is called missing over a span that usually sees thousands. Played back
+   on the real table's shape: eleven sound counters read "Missing: no count since at least 2 pm …" at 3:39 am,
+   nine at 6:39, six at 7:39, none at 8:39 (2,880 counter-minutes). On the live site at 10:37 am two counters
+   read "Missing: no count since at least 8 pm on 7 December", a since the table cannot show. **Q mends this
+   first and alone**, on round 4 with the pieces of round 5 the reviewer found sound (the failed polls' marks
+   kept in memory only, the words, the log tools) and without the two below; it is deployed that evening on the
+   reviewer's pass, before the table next empties.
+2. **The lines-alive check (b298ebf) has no bound.** One line gone from that answer for good puts the whole feed
+   on "Missing since …" for forty days while the other lines answer every hour. Decided: a line left out for
+   longer than ten minutes is that line's absence; the answer is taken and the others keep their counts.
+3. **The ten-minute bound (6e6829d) shows short figures as counts**: Melbourne Central 563 for an hour it
+   counted 1,877, twenty minutes over 97 counters; at 8% the feed impaired for 145 minutes. Round 4's cost there
+   is a gap and a list up to forty minutes old, and under the site's rule a gap breaks nothing where a wrong
+   count does. Decided: the bound returns in the reviewer's both-ways form (after ten minutes the lesser look is
+   taken so that the polls stop failing, and is shown as counts only if it qualifies against the usual; else
+   every counter shows its usual for that hour and no standing moves), and not before the day's log is whole,
+   since a table that drains slowly would still show 44 minutes of wrong counts in simulation and how the real
+   one drains is not yet known.
+4. A caveat that calls a lesser hour "the City revising it" states a guess; two Sources lines speak the code's
+   words ("the lines alive", "the days asked over"). Back to Q.
+
+The log so far (9:14 to 10:59 am): every request answered; new minutes in batches fifteen minutes apart, 25 to
+31 minutes old when first seen; each hour whole when first shown, 49 minutes after it ended; no sum, count or
+newest minute ever fell. Under production's limits round 5 costs what round 4 does.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
@@ -1322,7 +1379,7 @@ Sources note. What has been done toward it, in order:
   missing), 0 failing"), with no error in the console. In Sydney the restart's first second of requests drew HTTP
   401 from Transport for NSW on two of them: the buses came back at their retry, and the light rail's timetable
   download, which a failure holds off for ten minutes (`_tfnsw.ts`, as it has since the adapter was written), was
-  due again at 9:17. That is the restart and the shared key, not this change: no file of the Transport for NSW
+  due again at 9:17, and at 9:17 the light rail was back with 40 vehicles. That is the restart and the shared key, not this change: no file of the Transport for NSW
   adapters is in the merge.
 - **Second looks, to be decided after the deploy.** The reviewer counts 362 distinct standings with second looks
   at an hour against 28 with whole hours only, and each of four rounds has found its faults there. Intended:
