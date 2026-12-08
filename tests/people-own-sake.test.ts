@@ -2,7 +2,8 @@
 // carry a source of their own in movement.json with a `fit` of its own (M's round of 8 December: the sites, how many within
 // a factor of two, the median of model over count). On a link whose walking week rests on such a source and is estimated,
 // the panel gives no word of busy, steady or quiet: it says people come here to walk and the model draws too few, and
-// unfolds the source's record under "How this is known" as a street's is.
+// unfolds the source's record under "How this is known" as a street's is. Under it, the `how` that applies to an estimated
+// link (the source's own where the source carries a `fit`, else the mode's in movement.json's `fit`) is a line of its own.
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
@@ -43,6 +44,20 @@ describe('a path walked for its own sake', () => {
     expect([0.13, 0.41, 0.5, 0.66, 0.97, 0.63, 0.54, 1.6, 3.2].map(ofCount)).toEqual([
       'about an eighth of', 'about two fifths of', 'about half', 'about two thirds of', 'about', 'about three fifths of', 'about 54% of', 'about 1.6 times', 'about 3 times',
     ]);
+    // plain fractions only: M's Sydney median of the third bake is 0.289, not "about two sevenths of"
+    expect([0.289, 0.43, 0.507, 0.75].map(ofCount)).toEqual(['about three tenths of', 'about 43% of', 'about half', 'about three quarters of']);
+  });
+
+  it('reads the record as M writes it: withinThree and how beside it, the median a ratio or null', () => {
+    // M's third bake, Sydney: the record of the paths' source
+    const sydney = { sites: 6, withinTwo: 1, withinThree: 3, median: 0.289, how: '' };
+    expect(walk('estimated', 2, movement(sydney)).more[2]).toBe('At 1 of 6 counted paths like this one the model came within a factor of two; typically it gave about three tenths of the count.');
+    // a median that cannot be taken still gives no word of how busy, and the record without it
+    const w = walk('estimated', 2, movement({ ...sydney, median: null }));
+    expect(w.lines[1]).toBe('People come here to walk. The model draws too few.');
+    expect(w.more[2]).toBe('At 1 of 6 counted paths like this one the model came within a factor of two.');
+    // nothing counted: the line, the model's figure and what it rests on, no record
+    expect(walk('estimated', 2, movement({ sites: 0, withinTwo: 0, withinThree: 0, median: null, how: '' })).more).toHaveLength(2);
   });
 
   it('only where the source carries a record and the walk is estimated', () => {
@@ -60,5 +75,37 @@ describe('a path walked for its own sake', () => {
   it('a ride estimated on the same link still says what the street model rests on', () => {
     const both = describeLink({ ...base, walk: true, ride: true, walkWeek: week('estimated', 2), rideWeek: week('estimated', 1) } as PLink, { walk: 40, ride: 10 }, movement(SYDNEY), 'weekday', '1:05 pm');
     expect(both.more.filter((s) => s.startsWith('It rests on the homes, jobs, shops and stations'))).toHaveLength(1);
+  });
+});
+
+describe('how it is known, unfolded', () => {
+  const WALK_HOW = 'In Sydney\'s centres the model lays more walking than the New South Wales Household Travel Survey records, adding 45% to the city\'s walking by the survey\'s measure, because the street counts find more people on foot there.';
+  const RIDE_HOW = 'Counted sites kept out of the fit, each with every counted site within 250 m.';
+  const told = (fit?: object) => ({ ...(movement(fit) as object), fit: { walk: { ...streets.walk, how: WALK_HOW }, ride: { ...streets.walk, how: RIDE_HOW } } }) as never;
+
+  it('gives the mode\'s how on an estimated street, as a line of its own, last', () => {
+    const w = walk('estimated', 1, told());
+    expect(w.more).toHaveLength(4);
+    expect(w.more.at(-1)).toBe(WALK_HOW);
+    // a ride estimated beside it gives riding's, each once
+    const both = describeLink({ ...base, walk: true, ride: true, walkWeek: week('estimated', 1), rideWeek: week('estimated', 1) } as PLink, { walk: 40, ride: 10 }, told(), 'weekday', '1:05 pm');
+    expect(both.more.filter((s) => s === WALK_HOW)).toHaveLength(1);
+    expect(both.more.at(-1)).toBe(RIDE_HOW);
+  });
+
+  it('gives the source\'s own how on a path walked for its own sake, not the mode\'s', () => {
+    const own = walk('estimated', 2, told({ ...SYDNEY, how: 'the model at the counts named for a park, a foreshore or a promenade, never in the fit' }));
+    expect(own.more.at(-1)).toBe('The model at the counts named for a park, a foreshore or a promenade, never in the fit.');
+    expect(own.more).not.toContain(WALK_HOW);
+    // the source's record without a how: nothing in its place
+    expect(walk('estimated', 2, told(SYDNEY)).more).toHaveLength(3);
+  });
+
+  it('says nothing where the how is absent or empty, or the link is counted', () => {
+    expect(walk('estimated', 1, movement()).more).toHaveLength(3); // streets' how is ''
+    const none = { ...(movement() as object), fit: { walk: { sites: 112, withinTwo: 84, withinThree: 101, bands: [] }, ride: {} } } as never;
+    expect(walk('estimated', 1, none).more).toHaveLength(3);
+    expect(walk('observed', 1, told()).more).toEqual([]);
+    expect(walk('tied', 1, told()).more).toEqual([]);
   });
 });

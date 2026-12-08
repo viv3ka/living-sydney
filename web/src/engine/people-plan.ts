@@ -451,14 +451,15 @@ export function describeLink(L: PLink, flows: Record<Mode, number>, movement: Mo
       lines.push(OWN_SAKE);
       more.push(`The model gives ${fmt(a)} to ${fmt(b)} people an hour ${how} ${at}, and about ${fmt2(perDay(w.volume))} across an average weekday.`);
       more.push(`It rests on the travel survey's walks for recreation, from homes to the nearest park, foreshore or promenade path${src?.name ? ` (${src.name})` : ''}.`);
-      more.push(own.sites === 1 ? `At the only counted path like this one, the model gave ${ofCount(own.median)} the count.`
-        : `At ${own.withinTwo} of ${own.sites} counted paths like this one the model came within a factor of two; typically it gave ${ofCount(own.median)} the count.`);
+      const rec = ownRecord(own); if (rec) more.push(rec);
+      told(more, own.how);
     } else if (w.basis === 'estimated') {
       const [a, b] = range(q), word = cap(wordFor(q, mode)), daily = perDay(w.volume), said = pushed ? `${cap(PUSH_WORDS[wordFor(q, mode)])} riders walk their bicycles here at this hour` : `${word} ${how} at this hour`;
       lines.push(NUMBERS_EVERYWHERE ? `${said}: between ${fmt(a)} and ${fmt(b)} an hour, estimated by the model.` : `${said}. Estimated by the model.`);
       more.push(`The model gives ${fmt(a)} to ${fmt(b)} people an hour ${how} ${at}, and about ${fmt2(daily)} across an average weekday.`);
       if (!unchecked) more.push(`It rests on the homes, jobs, shops and stations within reach, and on how the network leads people past this ${noun}${src?.name ? ` (${src.name})` : ''}.`);
       more.push(fitWords(movement?.fit[mode], daily, pushed ? 'riders' : `people ${how}`)); unchecked = true;
+      const f = movement?.fit[mode]; told(more, f && 'how' in f ? f.how : undefined);
     } else lines.push(`Not yet modelled: the people ${how} follow a default for a ${noun}.`);
     // decision 5: a riding class's share on scooters, and how it is known
     const k = movement?.classes?.[w.class] ?? null;
@@ -470,24 +471,40 @@ export function describeLink(L: PLink, flows: Record<Mode, number>, movement: Mo
 }
 /** A source's own record (M's round of 8 December 2026: the paths walked for their own sake are a source of their own in
  *  movement.json, with a `fit` of its own): the counted sites of its paths, how many of them the model came within a factor
- *  of two of, and the median of the model over the count. Read here until the contract's type has it. */
-export interface SourceFit { sites: number; withinTwo: number; median: number }
+ *  of two of, the median of the model over the count (null where it cannot be taken), and a sentence on how it is known.
+ *  Read here as M's `shapes.ts` writes it until the contract's type is merged; a source with any record is one of these. */
+export interface SourceFit { sites: number; withinTwo: number; withinThree?: number; median: number | null; how?: string }
 export const sourceFit = (src: MovementSource | null | undefined): SourceFit | null => {
   const f = (src as { fit?: Partial<SourceFit> } | null | undefined)?.fit;
-  return f && typeof f.sites === 'number' && f.sites > 0 && typeof f.withinTwo === 'number' && typeof f.median === 'number' && f.median > 0 ? (f as SourceFit) : null;
+  return f && typeof f === 'object' && typeof f.sites === 'number' && typeof f.withinTwo === 'number' ? { ...f, median: typeof f.median === 'number' && f.median > 0 ? f.median : null } as SourceFit : null;
 };
+/** The record of such a source in a sentence: how many of its counted paths the model came within a factor of two of, and
+ *  its share of the count where the median can be taken. None where nothing was counted. */
+function ownRecord(f: SourceFit): string | null {
+  if (!f.sites) return null;
+  if (f.sites === 1) return f.median ? `At the only counted path like this one, the model gave ${ofCount(f.median)} the count.`
+    : `At the only counted path like this one, the model ${f.withinTwo ? 'came' : 'did not come'} within a factor of two.`;
+  return `At ${f.withinTwo} of ${f.sites} counted paths like this one the model came within a factor of two${f.median ? `; typically it gave ${ofCount(f.median)} the count` : ''}.`;
+}
+/** A `how` from movement.json (a mode's fit's, or a source's own) unfolded as a line of its own, once, where it says anything. */
+function told(more: string[], how: string | undefined) {
+  const t = how?.trim(); if (!t) return;
+  const line = cap(t) + (/[.!?]$/.test(t) ? '' : '.');
+  if (!more.includes(line)) more.push(line);
+}
 /** What the panel says on a walk resting on such a source, estimated: no word of how busy, since the model draws too few. A
  *  draft for Viveka (docs/active-travel/handoff-drawing.md). */
 const OWN_SAKE = 'People come here to walk. The model draws too few.';
 const ONES = ['', 'one', 'two', 'three'], PARTS = ['', '', 'half', 'a third', 'a quarter', 'a fifth', 'a sixth', 'a seventh', 'an eighth', 'a ninth', 'a tenth'];
 const PARTS_N = ['', '', 'halves', 'thirds', 'quarters', 'fifths', 'sixths', 'sevenths', 'eighths', 'ninths', 'tenths'];
 /** The model's figure against the count, in a few words before "the count": "about an eighth of", "about two fifths of",
- *  "about half", "about", "about 1.6 times", or a percentage where no fraction of a few tenths or less comes within 6%. */
+ *  "about half", "about", "about 1.6 times", or a percentage where no plain fraction comes within 6% (a half down to a
+ *  tenth, or two or three thirds, quarters, fifths or tenths: never "two sevenths"). */
 export function ofCount(r: number): string {
   if (r >= 0.9 && r <= 1.1) return 'about';
   if (r > 1) return `about ${r < 2 ? r.toFixed(1) : Math.round(r)} times`;
   let best: [number, number] | null = null, err = 0.06;
-  for (let n = 2; n <= 10; n++) for (let k = 1; k <= 3 && k < n; k++) { const e = Math.abs(k / n - r) / r; if (e < err - 1e-9) { err = e; best = [k, n]; } }
+  for (let n = 2; n <= 10; n++) for (let k = 1; k <= 3 && k < n; k++) { if (k > 1 && ![3, 4, 5, 10].includes(n)) continue; const e = Math.abs(k / n - r) / r; if (e < err - 1e-9) { err = e; best = [k, n]; } }
   if (!best) return `about ${Math.round(r * 100)}% of`;
   const [k, n] = best;
   return n === 2 ? 'about half' : `about ${k === 1 ? PARTS[n] : `${ONES[k]} ${PARTS_N[n]}`} of`;
