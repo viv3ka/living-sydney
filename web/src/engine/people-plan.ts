@@ -12,7 +12,7 @@
  *  Nothing here is observed. The figures are simulated; their number follows the link's week (the p tile's w and r), its class
  *  (movement.json, or a default by kind until the model writes one), and the reading `movement` where there is one. */
 import { BASES, people as perDay, type Basis, type PLink, type PTile, type PathKind, type Week } from '../../../shared/movement/ptile.ts';
-import type { Field, Fit, MovementClass, MovementFile, MovementReading, Mode, ScooterBasis, WeatherRow } from '../../../shared/movement/shapes.ts';
+import type { Field, Fit, MovementClass, MovementFile, MovementReading, MovementSource, Mode, ScooterBasis, WeatherRow } from '../../../shared/movement/shapes.ts';
 import { ratioOf, trustOf } from '../../../shared/movement/shapes.ts';
 import type { Parameters } from '../../../shared/movement/parameters.ts';
 
@@ -438,11 +438,21 @@ export function describeLink(L: PLink, flows: Record<Mode, number>, movement: Mo
     const q = flows[mode], src = movement?.sources[w.source] ?? null, at = `on ${DAY_WORDS[day]} at ${when}`;
     // on a link the bake marks with bit 7 the riders are on foot: it is never called a way to ride
     const pushed = mode === 'ride' && L.push, how = pushed ? 'walking their bicycles' : MODE_WORDS[mode];
+    // a walk estimated on a source with a record of its own (paths walked for their own sake)
+    const own = w.basis === 'estimated' && mode === 'walk' ? sourceFit(src) : null;
     if (BASES.indexOf(w.basis) > BASES.indexOf(basis)) basis = w.basis;
     if (w.basis === 'observed') lines.push(`About ${fmt(q)} people an hour ${how} ${at}, as ${src?.name ?? 'a count'} counted here${src?.asof ? ` (${src.asof})` : ''}.`);
     else if (w.basis === 'tied') {
       const [a, b] = range(q), fit = movement?.fit[mode] as Fit | undefined, share = fit && 'sites' in fit && fit.sites ? ` At ${fit.withinTwo} of ${fit.sites} counted streets the model comes within a factor of two.` : '';
       lines.push(`Between ${fmt(a)} and ${fmt(b)} people an hour ${how} ${at}: the model, corrected to ${src?.name ?? 'a count'} nearby.${share}`);
+    } else if (own) {
+      // a path walked for its own sake (a park's, a foreshore's, a promenade's): the model draws too few there to say how busy
+      const [a, b] = range(q);
+      lines.push(OWN_SAKE);
+      more.push(`The model gives ${fmt(a)} to ${fmt(b)} people an hour ${how} ${at}, and about ${fmt2(perDay(w.volume))} across an average weekday.`);
+      more.push(`It rests on the travel survey's walks for recreation, from homes to the nearest park, foreshore or promenade path${src?.name ? ` (${src.name})` : ''}.`);
+      more.push(own.sites === 1 ? `At the only counted path like this one, the model gave ${ofCount(own.median)} the count.`
+        : `At ${own.withinTwo} of ${own.sites} counted paths like this one the model came within a factor of two; typically it gave ${ofCount(own.median)} the count.`);
     } else if (w.basis === 'estimated') {
       const [a, b] = range(q), word = cap(wordFor(q, mode)), daily = perDay(w.volume), said = pushed ? `${cap(PUSH_WORDS[wordFor(q, mode)])} riders walk their bicycles here at this hour` : `${word} ${how} at this hour`;
       lines.push(NUMBERS_EVERYWHERE ? `${said}: between ${fmt(a)} and ${fmt(b)} an hour, estimated by the model.` : `${said}. Estimated by the model.`);
@@ -457,6 +467,30 @@ export function describeLink(L: PLink, flows: Record<Mode, number>, movement: Mo
   for (const c of crowds) lines.push(`A crowd here now: ${c}.`);
   if (lines.length === 1) lines.push('Nobody is drawn here.');
   return { title, lines, basis, more };
+}
+/** A source's own record (M's round of 8 December 2026: the paths walked for their own sake are a source of their own in
+ *  movement.json, with a `fit` of its own): the counted sites of its paths, how many of them the model came within a factor
+ *  of two of, and the median of the model over the count. Read here until the contract's type has it. */
+export interface SourceFit { sites: number; withinTwo: number; median: number }
+export const sourceFit = (src: MovementSource | null | undefined): SourceFit | null => {
+  const f = (src as { fit?: Partial<SourceFit> } | null | undefined)?.fit;
+  return f && typeof f.sites === 'number' && f.sites > 0 && typeof f.withinTwo === 'number' && typeof f.median === 'number' && f.median > 0 ? (f as SourceFit) : null;
+};
+/** What the panel says on a walk resting on such a source, estimated: no word of how busy, since the model draws too few. A
+ *  draft for Viveka (docs/active-travel/handoff-drawing.md). */
+const OWN_SAKE = 'People come here to walk. The model draws too few.';
+const ONES = ['', 'one', 'two', 'three'], PARTS = ['', '', 'half', 'a third', 'a quarter', 'a fifth', 'a sixth', 'a seventh', 'an eighth', 'a ninth', 'a tenth'];
+const PARTS_N = ['', '', 'halves', 'thirds', 'quarters', 'fifths', 'sixths', 'sevenths', 'eighths', 'ninths', 'tenths'];
+/** The model's figure against the count, in a few words before "the count": "about an eighth of", "about two fifths of",
+ *  "about half", "about", "about 1.6 times", or a percentage where no fraction of a few tenths or less comes within 6%. */
+export function ofCount(r: number): string {
+  if (r >= 0.9 && r <= 1.1) return 'about';
+  if (r > 1) return `about ${r < 2 ? r.toFixed(1) : Math.round(r)} times`;
+  let best: [number, number] | null = null, err = 0.06;
+  for (let n = 2; n <= 10; n++) for (let k = 1; k <= 3 && k < n; k++) { const e = Math.abs(k / n - r) / r; if (e < err - 1e-9) { err = e; best = [k, n]; } }
+  if (!best) return `about ${Math.round(r * 100)}% of`;
+  const [k, n] = best;
+  return n === 2 ? 'about half' : `about ${k === 1 ? PARTS[n] : `${ONES[k]} ${PARTS_N[n]}`} of`;
 }
 /** The model's record at counted streets in a link's band of volume (`daily`, people an average weekday), from movement.json's `fit`. */
 function fitWords(f: Fit | Record<string, never> | undefined, daily: number, who: string): string {
