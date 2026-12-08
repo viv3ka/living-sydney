@@ -319,6 +319,7 @@ export function validateReading(x: unknown): string[] {
   const c = new Check();
   if (!c.obj('movement', x)) return c.out;
   c.num('t', x.t, 0); c.oneOf('day', x.day, ['weekday', 'saturday', 'sunday', 'holiday']); c.bool('school', x.school);
+  if (x.until !== undefined) c.num('until', x.until, typeof x.t === 'number' ? x.t : 0);
   if (c.arr('sun', x.sun, 2) && c.num('sun[0]', (x.sun as unknown[])[0], 0, 24) && c.num('sun[1]', (x.sun as unknown[])[1], 0, 24) && (x.sun as number[])[0] >= (x.sun as number[])[1]) c.bad('sun', 'sunrise after sunset');
   for (const m of ['walk', 'ride']) if (c.obj(m, x[m])) for (const [k, v] of Object.entries(x[m] as object)) { if (k === 'why') c.str(`${m}.why`, v); else if (c.oneOf(`${m}.${k}`, k, ROWS)) c.num(`${m}.${k}`, v, 0); }
   if (c.obj('field', x.field)) for (const [m, f] of Object.entries(x.field)) {
@@ -329,7 +330,7 @@ export function validateReading(x: unknown): string[] {
       if (!b) c.bad(`${at}.${k}`, 'not base64'); else if (b.length !== (f.w as number) * (f.h as number)) c.bad(`${at}.${k}`, `${b.length} bytes for ${f.w} × ${f.h} cells`); else if (k === 'from' && b.some((v) => v > 2)) c.bad(`${at}.from`, 'a byte other than 0 nothing, 1 counters, 2 vehicles');
     }
   }
-  if (c.arr('pulses', x.pulses)) (x.pulses as unknown[]).forEach((p, i) => { const at = `pulses[${i}]`; if (!c.obj(at, p)) return; c.str(at + '.station', p.station); c.num(at + '.t', p.t, 0); c.num(at + '.n', p.n, 0); if (p.full !== undefined) c.num(at + '.full', p.full, 0); c.str(at + '.why', p.why); });
+  if (c.arr('pulses', x.pulses)) (x.pulses as unknown[]).forEach((p, i) => { const at = `pulses[${i}]`; if (!c.obj(at, p)) return; c.str(at + '.station', p.station); c.num(at + '.t', p.t, 0); c.num(at + '.n', p.n, 0); if (p.full !== undefined) c.num(at + '.full', p.full, 0); if (p.span !== undefined) c.num(at + '.span', p.span, 1, 7200); c.str(at + '.why', p.why); });
   return c.out;
 }
 

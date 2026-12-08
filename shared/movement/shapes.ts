@@ -343,11 +343,18 @@ export interface Pulse {
   n: number;
   /** the vehicle's fullness against its usual; absent where the feed gives none */
   full?: number;
+  /** seconds from `t` over which its people arrive: a ground's crowd before a fixture (35 minutes, from 45 to 10 minutes
+   *  before the start). Absent for a vehicle's, whose people the page spreads as it does. 1 to 7,200 (validate.ts) */
+  span?: number;
   why: string;
 }
 
 export interface MovementReading {
   t: number;
+  /** when it stops being true, ms: two of the present hour's periods after `t` (hour.ts PERIOD). A reading past it is no longer
+   *  the present, and the page draws none (NO_READING). Where no reading can be made, the last is withdrawn at its end: a
+   *  reading with nothing in it, ending as it is made. Optional only so that readings of before 8 December still read */
+  until?: number;
   day: 'weekday' | 'saturday' | 'sunday' | 'holiday';
   school: boolean;
   /** sunrise and sunset, hours of the local day */
