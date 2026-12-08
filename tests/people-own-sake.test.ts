@@ -120,16 +120,20 @@ describe('how it is known, unfolded', () => {
     expect(both.more.at(-2)).toBe(RIDE_HOW);
   });
 
-  it('gives the source\'s own how on a path walked for its own sake, not the mode\'s', () => {
-    // M's sentence of bake11 says what the model lays these walkers from, so the page's own line on it is not given as well
-    const HOW = 'The model lays the walkers on these paths from the walks for recreation that Victoria\'s household travel survey records, and keeps the counts on them apart from its fit, as a test.';
+  it('gives the source\'s own how on a path walked for its own sake, not the mode\'s, after what the walks rest on', () => {
+    // M's sentence of bake13 says how the paths' figure is tested, and the page says what the walks rest on: both, once each,
+    // then the record of that test
+    const HOW = 'The counts on paths through parks and along the shore are kept apart from the model\'s fit, as a test.';
     const own = walk('estimated', 2, told({ ...SYDNEY, how: HOW }));
-    expect(own.more).toHaveLength(3);
-    expect(own.more[1]).toBe(HOW);
-    expect(own.more[2]).toMatch(/^At one of six counted paths like this one/);
+    expect(own.more).toHaveLength(4);
+    expect(own.more[1]).toBe('It rests on the travel survey\'s walks for recreation, from homes to the nearest park, foreshore or promenade path.');
+    expect(own.more[2]).toBe(HOW);
+    expect(own.more[3]).toMatch(/^At one of six counted paths like this one/);
     expect(own.more.join(' ').match(/walks for recreation/g)).toHaveLength(1);
+    // bake13's Sydney record: none of the four within a factor of two
+    expect(walk('estimated', 2, told({ sites: 4, withinTwo: 0, withinThree: 1, median: 0.146, how: HOW })).more[3]).toBe('At all four counted paths like this one the model missed by more than a factor of two; typically it gave about a seventh of the count.');
     // a sentence without a full stop gets one, and a capital
-    expect(walk('estimated', 2, told({ ...SYDNEY, how: 'the model at the counts named for a park' })).more[1]).toBe('The model at the counts named for a park.');
+    expect(walk('estimated', 2, told({ ...SYDNEY, how: 'the model at the counts named for a park' })).more[2]).toBe('The model at the counts named for a park.');
     expect(own.more).not.toContain(WALK_HOW);
     // the source's record without a how: nothing in its place
     expect(walk('estimated', 2, told(SYDNEY)).more).toHaveLength(3);
