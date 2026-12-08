@@ -202,7 +202,7 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
             rep['modes'][mode]['harbourBridge'] = hb
     if 'walk' in fits: rep['councils'] = R.councils(inp, comps, fits['walk'][1], fits['walk'][3], infos)
     movement = {'asof': inputs_asof(city), 'volume': {'per': 14}, 'sources': sources.list, 'classes': classes,
-                'fit': {m: fit_json(rep['modes'][m]) if m in rep['modes'] else {} for m in ('walk', 'ride')}}
+                'fit': {m: fit_json(rep['modes'][m], city) if m in rep['modes'] else {} for m in ('walk', 'ride')}}
     with open(os.path.join(wd, f'movement-{tag}.json'), 'w') as f: json.dump(movement, f, separators=(',', ':'))
     np.savez_compressed(os.path.join(wd, f'weeks-{tag}.npz'), **{f'{m}_idx': weeks[m][0] for m in weeks}, **{f'{m}_bytes': weeks[m][1] for m in weeks},
                         **{f'{m}_baked': baked[m] for m in weeks})
@@ -241,10 +241,26 @@ def kept_out_list(sites):
     return out
 
 
-def fit_json(m):
+SURVEY_NAME = {'melbourne': "Victoria's household travel survey", 'sydney': 'the New South Wales Household Travel Survey'}
+
+
+def centre_words(m, city):
+    """What a visitor reads under "How this is known" for walking when the walks about a centre are written (the
+    orchestrator's answer of 8 December 2026: in `fit.walk.how`, a sentence, plain): that the model lays more walking in
+    centres than the household survey records, by how much across the city, and that the street counts are why. None where
+    the written form leaves them out."""
+    km = (m.get('forms') or {}).get('km') or {}; add = (km.get('byComponent') or {}).get('walk.centre') or 0; sv = km.get('survey') or 0
+    if add <= 0 or sv <= 0: return None
+    return (f"In {city.capitalize()}'s centres the model lays more walking than {SURVEY_NAME.get(city, 'the household travel survey')} "
+            f"records, {round(100 * add / sv)}% more across the city, because the street counts find more people on foot there than "
+            f"the survey's walks account for.")
+
+
+def fit_json(m, city=None):
     """movement.json's `fit` for a mode: every site the fit was not shown (left out with every site within 250 m of it, or
     held out before fitting), by band of the model's volume, with the baseline beside it (the other sites' median count,
-    scored the same way) and the rank correlation of model and count over them all."""
+    scored the same way) and the rank correlation of model and count over them all. Where the walks about a centre are
+    written, walking's `how` is the sentence saying so (centre_words) in place of the test's terms."""
     sites = wt = w3 = 0; bands = {}
     for r in m['test']:
         sites += r.get('sites', 0); wt += r.get('withinTwo', 0); w3 += r.get('withinThree', 0)
@@ -257,7 +273,8 @@ def fit_json(m):
             # a visitor may read `how` (the plan's "The site's words": said once, short and plain); the hand-over says the rest
             'how': ('Counted sites kept out of the fit, each with every counted site within 250 m. Within two: between half and '
                     'twice the count, over the hours counted. Under: the model\'s people on an average weekday. Baseline: the '
-                    'median of the other counts, scored the same way. Rank: Spearman\'s, of the model against the counts.')}
+                    'median of the other counts, scored the same way. Rank: Spearman\'s, of the model against the counts.')
+            if not (city and centre_words(m, city)) else centre_words(m, city)}
 
 
 def melbourne_fit(mode):

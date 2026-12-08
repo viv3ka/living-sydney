@@ -1306,6 +1306,18 @@ class WalksAboutACentre(unittest.TestCase):
         self.assertEqual(F.choose({'laid': s(50, 1.0), 'level': s(55, 0.95), 'centre': s(54, 0.8), 'beside': s(71, 0.7)}), 'beside')
         self.assertEqual(F.choose({'laid': s(50, 1.0), 'level': s(55, 0.95), 'centre': s(54, 0.8), 'beside': s(54, 0.7)}), 'level')
 
+    def test_a_visitor_reads_why_there_is_more_walking_in_centres(self):
+        """The orchestrator's answer of 8 December: walking's `how` says, in a sentence under Viveka's rules, that the model
+        lays more walking in centres than the household survey records, by how much, and that the street counts are why."""
+        import re, importlib
+        model = importlib.import_module('model')
+        m = {'forms': {'km': {'byComponent': {'walk.centre': 900000, 'walk.amenity': 0}, 'survey': 4500000}}}
+        s = model.centre_words(m, 'sydney')
+        self.assertIn('20% more', s); self.assertIn('street counts', s); self.assertIn('Household Travel Survey', s)
+        self.assertIsNone(re.search(r"\b(no|nobody|nothing|none|own)\b", s, re.I))
+        self.assertEqual(s.count('.'), 1)
+        self.assertIsNone(model.centre_words({'forms': {'km': {'byComponent': {'walk.centre': 0}, 'survey': 1}}}, 'sydney'))
+
     def test_riding_keeps_its_three_forms(self):
         from types import SimpleNamespace as NS
         T = NS(fitted=[NS(kind='cells', key='ride.work'), NS(kind='cells', key='ride.errands')])
