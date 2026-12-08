@@ -16,6 +16,12 @@ Melbourne) are in its own `.geo/dl/movement/`, and the bake caches were only rea
 | 4f303ef | the Sydney reduction made the same on every run (see "What was verified") |
 | f4d3e05 | this note |
 | b9627c3 | the large grounds and the stations and stops that serve them, asked for after the note was first written |
+| bc52174 | after wave 1: the fields beside the contract typed and checked, and the arrivals behind each cell of the usual fullness (see the last section) |
+| 8bb3645, bbdf652 | the hand-over's section of 8 December |
+| 6671390 | the plan branch taken in at 378c784, with Viveka's verdict on the site's words |
+| bfd2960 | the files' words under her rules, and the files written again (see "The words a panel may show") |
+| 7d2c78e | the plan branch taken in, a fast-forward |
+| 00eed61 | the names the live feeds report, given to their stops (see "8 December 2026: the names the live feeds report") |
 
 Run it again with `/Users/viveka/living-sydney/.geo/venv/bin/python -I tools/movement/stops.py <sydney|melbourne> all`,
 or one step at a time with `fetch`, `reduce` and `write`. `fetch` downloads each file once and skips those already
@@ -76,7 +82,8 @@ Sydney, the bus timetable (`.geo/sydney/misc/gtfs.zip`); in this worktree both a
 
 Both files validate against `shared/movement/shapes.ts` (`npx tsx tools/movement/validate.ts <file>`). The contract was
 not changed. Five fields on a station, and one list beside the stations, sit outside it; the validator ignores them, and
-the test file types them:
+the test file types them. (On 8 December all six became part of the contract, typed in `shapes.ts` and checked by the
+validator: see the last section.)
 
 - `entrances`: each station's entrances as places (`lat`, `lon`, `src`, `name`). There are three sources:
   - Transport for NSW's entrance list (688 entrances at 195 of Sydney's 200 stations);
@@ -340,7 +347,8 @@ Each line has 500 or more arrivals at stops in the week. **A cell may rest on ve
 bus lines' filled hours rest on fewer than 40 arrivals, which is one or two buses. The file gives a count for the line,
 not for the hour. If L seeds its running means from this table, it should give a seed little weight. Adding a count per
 cell would be a small change to `stops.py` and an addition to the contract; I left it for the orchestrating session to
-decide.
+decide. (It said yes. Every cell now carries its arrivals, and over the lines in the file 11.6% of cells fall under 40,
+not 18%: see the last section.)
 
 ## What M and L must know
 
@@ -363,7 +371,8 @@ decide.
 - *Quarter-hours.* Melbourne's train counts by quarter-hour are in `counts.npz`, if the model wants finer than hours.
 - *Weight.* Give little weight to Melbourne's tram and bus stops and to quiet Sydney bus stops (see above). Give most to
   stations.
-- *Entrances.* They are places, not nodes; N's nodes still have to be found for them.
+- *Entrances.* They are places, not nodes; N's nodes still have to be found for them. (Since wave 1 the bake does this
+  and writes them to `city/stations.json`; M reads that file.)
 
 **For L**
 
@@ -378,7 +387,9 @@ decide.
   - Circular Quay Wharf: 61 per ferry.
 - *Fullness, by city and mode.*
   - **Sydney buses, M1, L2, L3 and L4:** a report can be set against the line's usual for the hour. Route 333 at 8 am
-    on a weekday is usually 55% many seats, 33% few and 12% standing; M1 is 54%, 17% and 29%.
+    on a weekday is usually 55% many seats, 33% few and 12% standing; M1 is 54%, 17% and 29%. Since 8 December each cell
+    carries the arrivals it rests on (`arrivals`), so a seed can be given that weight, and no line and hour under 40
+    called "fuller than usual" (see the last section).
   - **Sydney trains, ferries, L1 and Newcastle:** there is no usual in the table and no meaning in people. A "fuller than
     usual" for these can come only from the server's own running mean of the live categories, once it has four weeks.
   - **Melbourne:** there is no fullness at all, because the feeds report none. Each train's usual load at each station
@@ -476,3 +487,320 @@ A crowd built from these capacities is a simulation from capacity, and must say 
   Department of Transport and Planning's model of 2024-25." The data supports no sentence about fullness.
 - **Melbourne, tram or bus stop:** no sentence about the stop itself. The number is the network's riders shared out by
   the timetable, and saying "about 2 people leave each tram here" would state the method as if it were a finding.
+
+## 8 December 2026: after wave 1
+
+The orchestrating session merged S into the plan branch (5847456) and asked for the two things under "After wave 1" in
+the plan. This branch first took in the plan branch at b9c26e4, so it has R's `children` and `scooterBasis` and the
+"Amendments from wave 1". Both changes are in bc52174. Nothing is pushed, merged or deployed.
+
+### The fields beside the contract are typed and checked
+
+`shared/movement/shapes.ts` now types every field that `stops.py` writes beside the contract's first fields. Each is
+optional, and each has a comment saying what it is and who applies it:
+
+- On `Station`:
+  - `entrances`, a list of `StationEntrance` (`lat`, `lon`, `src` and `name`);
+  - `lines`;
+  - `streetShare`, a number or null. M multiplies a Melbourne station's `alight` and `board` by it, and L multiplies a
+    pulse's people by it before sending the pulse. The page does neither.
+  - `shape`, which gives `alight` and `board` a `StationShape` each: for each kind of day, `model`,
+    `sample YYYY-MM-DD` or `nearest <station's name>`;
+  - `venues`, a list of `{id, m}`.
+- On `StationsFile`: `venues`, a list of `Venue`.
+
+`shared/movement/validate.ts` checks each field where it is given:
+
+- **Entrances.** Each lies inside the city's bounds and names its source. An entrance's `name` must be text, but it may be
+  empty: 56 in Sydney and 15 in Melbourne have none.
+- **Lines.** Every line is a word.
+- **`streetShare`.** It is null or a number from 0 to 1.
+- **`shape`.**
+  - It may only name `alight` and `board`.
+  - It names `board` only where the station has a `board`.
+  - Every day is one of the three forms above.
+- **A station's `venues`.**
+  - Each id is among the file's grounds, and none appears twice.
+  - Each `m` is 0 or more.
+  - They go nearest first.
+- **The file's `venues`.**
+  - Each id is a Wikidata id, and none appears twice.
+  - The place is inside the bounds.
+  - The capacity is null or a whole number. A null capacity has a null `capacitySrc`, and a stated one has a source that
+    exists.
+  - `osm` is null or a node, way or relation id.
+  - `src` points at a source.
+
+The validator does not check my own rules, which are the script's choices and not the contract's:
+
+- the 10,000 threshold, so any whole capacity passes;
+- the 20 m and 250 m rules for OpenStreetMap's entrances;
+- the reaches of 1,500, 500 and 300 m.
+
+The test file now reads these fields through the contract's types, not its own.
+
+### Each cell of the usual fullness carries its arrivals
+
+Every line in `fullness.lines` now has `arrivals`, with `weekday`, `saturday` and `sunday` each 24 values long. Each value
+is the number of arrivals behind that cell of shares. An arrival is one vehicle reaching one stop, leaving out the first
+stop of a trip, as the shares already did. The value is null exactly where the cell is null, and a line's arrivals add to
+its `reports`. The validator checks all three things. The figures were already in the reduced week, so `stops.py` only
+writes them out.
+
+Two things matter when L gives a seed this weight:
+
+- **The arrivals are summed over the days of that kind in the provider's week**, 23 to 29 November 2026, which had no
+  holiday. A weekday cell holds five days, and a Saturday or Sunday cell holds one. This is why weekends fall short of 40
+  three times as often.
+- **They count stops as well as vehicles.** On a route of twenty to forty stops, 40 arrivals is one or two buses; on a
+  short line it is more vehicles. The 818 bus route ids carry 675 distinct sets of figures: ids of one route number (up
+  to four) repeat its shares and its arrivals, so do not add arrivals across them.
+
+**How many cells rest on fewer than 40 arrivals.** Of Sydney's 23,450 filled cells, 2,717 do: 11.6%. Those cells hold
+0.7% of all arrivals. Melbourne has no lines, so it has no cells.
+
+| | Filled cells | Under 40 | Weekday | Saturday | Sunday |
+|---|---|---|---|---|---|
+| Buses (818 route ids) | 23,185 | 2,707 (11.7%) | 489 of 9,948 (5%) | 1,152 of 7,123 (16%) | 1,066 of 6,114 (17%) |
+| Metro (M1) | 68 | 3 (4.4%) | 2 am | 2 am | 1 am |
+| Light rail (L2, L3, L4) | 197 | 7 (3.6%) | L3 at 4 am | L2, L3, L4 at 4 am | L2, L3, L4 at 4 am |
+
+- **By hour,** 26% of the buses' cells from midnight to 6 am are under 40, against 9% to 12% in every other band of the
+  day.
+- **The median bus cell** rests on 165 arrivals.
+- **Metro and light rail** fall under 40 only in the small hours.
+- **The earlier figure.** The note above said about 18% under 40. That was taken over every bus line in the assignment
+  files, including lines outside the box and lines with fewer than 500 arrivals in the week, neither of which is in
+  the file. Over the lines in the file, it is 11.6%.
+
+**`arrivals` is optional in the type.** This is only so that the shared samples still pass:
+`tests/fixtures/movement/samples/stations.*.json`, made by `tools/movement/make_samples.py`. They are not this
+workstream's files, and their lines have no `arrivals`. This file writes `arrivals` on every line, and its test fails if
+a line lacks it. Making it required would mean adding it to those samples. That is the orchestrating session's call.
+
+### What changed in the data
+
+Sydney's `stations.json` changed by the `arrivals` and nothing else, and grew from 1.46 MB to 1.76 MB (the test's limit is
+2.5 MB). I checked this by loading the file before and after and comparing everything but `arrivals`. A second `write`
+gave the same bytes. Melbourne's file came out byte for byte the same.
+
+These are unchanged:
+
+- the entrances' shape, since N is reading them now;
+- `nodes`, which stays empty, since the bake writes the nodes to `city/stations.json`;
+- both manifests;
+- `.geo/<city>/movement/` (`stops.npz`, `fullness-kept.json`, Melbourne's quarter-hours) and the downloads, which stay
+  in this worktree for the model workstream to clone.
+
+### How it was checked
+
+- **Typecheck:** passes.
+- **The validator:** both files are good stations files.
+- **Tests:** whole suite, Sydney: 347 passed, 73 skipped. Melbourne: 399 passed, 42 skipped.
+- **New tests in `tests/stations.test.ts`:**
+  - Every line carries arrivals that match its cells and add to its reports, and fewer than a fifth of cells are under
+    40.
+  - A constructed file with every new field passes the validator.
+  - The same file with each field broken gives the 20 expected messages, word for word.
+
+### The words a panel may show, under Viveka's rules
+
+Viveka gave her verdict on the site's words on 8 December, and the plan sets it out under "The site's words". A
+statement says it once, with no disclaimer after it. There is no sentence of the form "no X has Y" or "nothing does
+X", no needless "own", and the words are concise. The rules bind every string a visitor may read: a source's name in
+these files, and a record's caveats in the registry, which the Sources panel shows. They do not bind the hand-over.
+
+Another session applied the verdict in 4c86fa5, which this branch took in from the plan branch at 378c784. Among other
+things it changed four source names in `stops.py`:
+
+- "(no sample week has the station)" became "(for a station missing from the sample weeks)";
+- the same change was made for a stop;
+- "the station's own Opal taps" became "the station's Opal taps", in two places.
+
+It did not run the script, so `stations.json` and the manifests kept the old words until this commit.
+
+I then went over the rest of the script's own words under the same rules:
+
+- **Sydney.**
+  - "a 2016 week where 2020 has none" became "a 2016 week for a station missing from 2020's".
+  - "each against its own vehicle's seats" became "each against that vehicle's seats".
+  - "the other four are not to be used" became "the other four unused".
+  - The trains', ferries' and L1's fullness source said "No meaning in people: … give none". It now reads "Transport
+    for NSW's realtime documents: Sydney Trains' (v3.7) uses the categories without adopting their exact meaning, and
+    Sydney Ferries', the Manly Fast Ferry's and the Inner West light rail's (L1) leave them undefined in people".
+  - The mixed source no longer ends "(the station's 'shape' says which)". The field says it, and `shapes.ts` documents
+    it.
+- **A fault fixed on the way.** The names for one service (`…+services`) were made by cutting ": our spreading" off
+  the station's name. That left " of the provider's count" stranded mid-sentence in two Sydney names: "in the
+  provider's regions of the provider's count; over the services…". The whole label is now cut.
+- **Melbourne.**
+  - The tram and bus stops' sources no longer end ", not a count at any stop". "our spreading" says it.
+  - "(no boarding at a trip's last stop, no alighting at its first)" became "(boardings at every stop but a trip's
+    last, alightings at every stop but its first)".
+  - "a service with no data source left out" became "services listed without a data source left out".
+  - The fullness source now reads "Victoria's realtime feeds and their documentation (read 7 December 2026), which
+    leave the occupancy categories undefined in people for every mode".
+  - The manifest's note on trams drops its closing "not a count".
+- **Both cities.** The Wikidata source drops "; null where it states none". A null says it.
+
+**The registry.** I recast only the caveats I wrote myself; the wording pass had already been over the rest.
+
+- Sydney's `tfnsw-opal-tap-data` drops "There is no metro mode".
+- Sydney's `tfnsw-station-entries-exits` says Fish Market light rail is missing from the November 2026 files.
+- Sydney's `tfnsw-gtfsr-occupancy` says the other documents leave the categories undefined.
+- The `wikidata-venue-capacity` records in both `culture.json` files say how a capacity is chosen and which grounds
+  carry null. Melbourne's record had carried Sydney's caveat word for word, Allianz Stadium included, a slip of b9627c3.
+  It now names Melbourne's own nulls.
+
+`registry/sydney/DATA_SOURCES.md` is not regenerated here; that happens when a city's server next runs.
+
+**What the diff of the JSON is.** Of the data, only words changed. Sydney's `stations.json` changes 12 of its 17 source
+names and nothing else. Melbourne's changes 5 of its 9. Each manifest changes the same names, and Melbourne's also its
+note on trams. I checked this by loading each file before and after and comparing everything but the names. A second
+`write` gave the same bytes. Typecheck passes and both files validate. The whole suite passes for Sydney (353 passed, 73
+skipped) and Melbourne (405 passed, 42 skipped).
+
+### Still to come: the names the light rail, metro and ferry feeds report
+
+The orchestrating session made a first check at twenty past midnight on 8 December. Three of 19 light rail vehicles
+reported stops this table does not name for `tfnsw-lightrail`: "Town Hall Station", "Wynyard Station" and "Central
+Station". The cause is in `stopName` in `_tfnsw.ts`. Where the timetable gives a stop a parent, the adapter reports the
+parent's name, so a light rail stop whose parent is a railway station is reported under the station's name. That name
+is in this table only under `tfnsw-trains`. The same may hold for metro platforms and wharves.
+
+The parents are listed only in the light rail, metro and ferry timetables. Those sit behind the Open Data Hub key, which
+nobody here reads. The server keeps them in memory only, and the bake caches the bus timetable alone. So the names will
+come from the feed itself:
+
+- **The recording.** The orchestrating session is recording every vehicle that Viveka's local server reports, every
+  twenty seconds, from 7:45 to 9:05 am on 8 December.
+- **What it sends.** For each feed: each stop name the vehicles reported that this table lacks, how often it was seen,
+  and where the vehicle was.
+- **What happens then.** Each name goes to the stop it belongs to, by place. If a name fits two stops, as Central's may,
+  it goes to both, and the present-hour workstream chooses between them by the vehicle's place. Stops no vehicle called
+  at in that time stay unchecked.
+
+Until then, this file has none of these names. The three from the first check were not added on their own, because the
+recording will include them.
+
+*Done on the same day: see "8 December 2026: the names the live feeds report" below. Central's name turned out to fit one
+stop, not two.*
+
+### Still not mine
+
+Checking Sydney's station ids and names against a day of live stop ids is the orchestrating session's. Its recording
+from the morning peak is that check.
+
+## 8 December 2026: the names the live feeds report
+
+The orchestrating session recorded every vehicle that Viveka's local server reported, in both cities, every twenty
+seconds from 7:44:59 to 9:04:41 am on Tuesday 8 December 2026: 240 frames per city. The recording is in its worktree, at
+`.geo/recorded/{sydney,melbourne}-snapshots-2026-12-08-0745.jsonl.gz`. It asked me to check every frame and give each stop
+name the feeds reported, and the table lacked, to the entry it belongs to. **The names come from the live feed in that
+hour and twenty minutes, not from the timetable**, because the timetable that would give them sits behind the Open Data
+Hub key (see "Still to come" above).
+
+### What the feeds report
+
+Only three feeds give a vehicle a stop: Sydney's light rail, metro and ferries (`props.stop`, as `stopName` in `_tfnsw.ts`
+names it). Sydney's buses and trains give none, so they are matched by place. No Melbourne vehicle carries a stop in what
+the server sends: 409,661 vehicle-frames across the four Victorian feeds, none with one. The feeds give each stop's name
+and no id, so no ids were added.
+
+| Feed | Vehicle-frames with a stop | Names reported | Already in the table | Not in it |
+|---|---|---|---|---|
+| `tfnsw-metro` | 9,679 | 31 | 9,679 | none |
+| `tfnsw-lightrail` | 9,534 | 58 | 8,475 | 1,059, under 5 names |
+| `tfnsw-ferries` | 5,246 | 39 | 4,005 | 1,241, under 5 names |
+
+The ten names the table lacked, and where they went:
+
+| Feed | Name | Vehicle-frames | Joins |
+|---|---|---|---|
+| ferries | Circular Quay Wharf 4 | 427 | Circular Quay Wharf (`wharf:2000212`) |
+| ferries | Circular Quay Wharf 5 | 383 | Circular Quay Wharf |
+| ferries | Circular Quay Wharf 2 | 190 | Circular Quay Wharf |
+| ferries | Circular Quay Wharf 3 | 87 | Circular Quay Wharf |
+| ferries | Rose Bay Wharf | 154 | **nothing: the table has no entry there** |
+| light rail | Central Station | 355 | Central Chalmers Street Light Rail (`2000447`) |
+| light rail | Town Hall Station | 264 | Town Hall Light Rail (`2000458`) |
+| light rail | Wynyard Station | 237 | Wynyard Light Rail (`2000454`) |
+| light rail | Circular Quay Station | 163 | Circular Quay Light Rail (`2000449`) |
+| light rail | Westmead Station | 40 | Westmead Light Rail (`2145587`) |
+
+The orchestrating session's check at about 8:25 am found nine of these. Westmead Station is the tenth: the whole recording
+shows it on L4.
+
+So nine names touched six entries: five light rail stops and Circular Quay's wharves.
+
+### How each was placed
+
+**The numbered wharves.** A vehicle stopped at one of the four numbered wharves 259 times. Every such report lies 2 to
+122 m from the Circular Quay Wharf entry, and more than a kilometre from any other. That entry already groups Circular
+Quay's eight stops under one place: the ferry model names each of them "Circular Quay Wharf". The feed numbers the wharves.
+Wharves 1 and 6 were not reported this morning, so I did not add them.
+
+**The light rail names.** The vehicles reported each of the five only as `IN_TRANSIT_TO`, never as `STOPPED_AT`, so a
+vehicle's place alone could fall between two stops. I placed them by order first, then checked the place:
+
+- **Order.** In every passage, each name came between the same two stops in the table:
+  - Central Station: between Haymarket and Surry Hills, on L2, L3 and LX;
+  - Town Hall Station: between QVB and Chinatown;
+  - Wynyard Station: between QVB and Bridge Street;
+  - Circular Quay Station: after Bridge Street, at the end of L2 and L3;
+  - Westmead Station: after Westmead Hospital, at the end of L4.
+
+  On each line, only one stop lies there.
+- **Place.** The recording holds 143 whole passages of these names: passages the recording's start and end do not cut
+  short. In 138 of them, the vehicle came within 60 m of the stop it joins while still reporting the name. The closest
+  approach in the other five was 85 m (Central), 218 and 232 m (Wynyard), and 227 and 352 m (Town Hall). A vehicle's
+  position is a median 27 s old in each frame, so it can pass a stop between two reports.
+- **Why the names differ.** None of these five stops was ever reported under its own name. The feed gives each one the
+  name of the railway station beside it: the timetable gives the stop that station as its parent, and `stopName` reports
+  a parent's name.
+
+**Central fits one stop, not two.** The earlier note expected "Central Station" to fit both Central light rail stops. It
+fits only Chalmers Street. L1's stop at the Grand Concourse was reported under its own name, "Central Grand Concourse
+Light Rail", 274 times, and never as "Central Station". No L1 vehicle reported "Central Station". So each name now
+stands for one entry of its feed, and the present-hour workstream has nothing to choose between.
+
+`stops.py` checks this when it writes. Since this commit, no light rail, metro or ferry name stands for two entries of
+the same feed.
+
+**Rose Bay Wharf is left out.** The table has no entry for it. The ferry model's week, 23 to 29 November 2026, has no
+stop at Rose Bay: its F9 runs from Circular Quay to Watsons Bay only. So `stops.py` made no wharf there. This morning,
+F9's two vehicles shuttled between Circular Quay's Wharf 2 and Rose Bay, and none called at Watsons Bay. The 31 reports
+of a ferry stopped at Rose Bay lie 1.8 km from the nearest entry, Double Bay Wharf. Giving the name to that wharf would be
+wrong. An entry for Rose Bay would need a place and figures, which is more than names: that is for the orchestrating
+session to decide.
+
+### The stops no vehicle reported
+
+Every light rail stop (58) and every metro station (31) in the table was named by a vehicle at least once. Of the 37
+wharves, three were not, and they stay unchecked:
+
+- Abbotsford Wharf (F3);
+- Parramatta Wharf (F3);
+- Watsons Bay Wharf (F9).
+
+### What changed in the data, and what did not
+
+- **In `stops.py`.** `SYD_FEED_NAMES` lists the names, keyed by each entry's id and name. `syd_feed_names`, called at the
+  start of `syd_write`, adds them. It stops the bake if an entry is gone or renamed, or if a name would stand for two
+  entries of one feed.
+- **In `shared/movement/sydney/stations.json`.** Only six entries' `feeds[].names` changed. I loaded the file before and
+  after and compared everything but those names:
+  - the ids, places, `nodes`, entrances, lines, profiles, fullness, sources and venues are the same;
+  - `ends.stops.manifest.json` is the same, byte for byte;
+  - a second `write` gave the same bytes.
+
+  **No entry's place or entrances changed**, so the network's marks in the baked city do not need to move. Melbourne's
+  files were not touched.
+- **The fixture.** `tests/fixtures/movement/feed-stop-names-2026-12-08.json` holds every name the three feeds reported in
+  the recording, with its vehicle-frames, the ten placements, and Rose Bay as having no entry.
+- **The test.** A new test in `tests/stations.test.ts` asks that each reported name stand for exactly one entry, the
+  placed ones for the entry the fixture gives, and Rose Bay for none. It failed against the file before this change, at
+  "Circular Quay Wharf 2". It passes now.
+- **The checks.** Typecheck passes, and the file is a good stations file. The whole suite passes for Sydney (396 passed,
+  96 skipped) and Melbourne (567 passed, 43 skipped). The counts grew from the last section's because the plan branch
+  brought in its own tests.

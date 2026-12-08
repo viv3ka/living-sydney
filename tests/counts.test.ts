@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync, statSync } from 'node:fs';
-import adapters, { caseyCounters, caseyUsual, countLines, feedHour, judgeLines, kindOfDay, LINES, lineHours, lineKind, lineName, linePlaces, STREETS, tableUsual, weeksBefore } from '../server/src/adapters/roads/melbourne-counts.ts';
+import { caseyCounters, caseyUsual, countLines, feedHour, judgeLines, kindOfDay, LINES, lineHours, lineKind, lineName, linePlaces, pollLines, STREETS, tableUsual, weeksBefore } from '../server/src/adapters/roads/melbourne-counts.ts';
 import { feedNote, type Kept } from '../server/src/adapters/roads/_quality.ts';
 import { judgeFeed, RULE, type CounterQuality } from '../shared/movement/quality.ts';
 import { layerOfEntity } from '../web/src/live/layers.ts';
@@ -116,6 +116,90 @@ describe("what a counts file may carry beside the hours (the contract's amendmen
   it('finds nothing to say of the contract\'s own samples', () => expect(countsWarnings(sample('counts.valid.json'))).toEqual([]));
 });
 
+describe("each live counter's usual by day of the week, and each feed's ordinary spread (the contract's amendment of 8 December 2026)", () => {
+  const t = table('melbourne'), src = (s: Site) => t.sources[s.src].id, feed = (id: string) => t.sources.find((s) => s.id === id)!;
+  const LIVE = ['com-pedestrian-hourly', 'com-transport-activity-counts', 'casey-pedestrian-hourly'];
+  const W = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'] as const;
+  const half = (x: number) => (x < 10 ? 0.005 : 0.05);
+  it('takes the good sample', () => expect(validateCounts(sample('counts.weekdays.valid.json'))).toEqual([]));
+  it('finds every fault in the bad sample', () => expect(validateCounts(sample('counts.weekdays.invalid.json'))).toEqual([
+    'sources[0].spread.walk.sd[0][0]: null though 50 weeks lie behind it',
+    'sources[0].spread.walk.mean[1][0]: null though 50 weeks lie behind it',
+    'sources[0].spread.walk.mean[2][0]: -0.5 is not 0 or more',
+    'sources[0].spread.walk.sd[6][0]: a spread from 1 week',
+    'sources[0].spread.ride.sd: 6 items, not 7',
+    'sources[0].spread.ride.period: ["2026-12-06","2025-12-07"] is not two days YYYY-MM-DD in order',
+    'sources[0].spread.swim: "swim" is not one of walk, ride',
+    'sites[0].byWeekday.days: 49 days, not the 50 behind weekday',
+    'sites[1].byWeekday.friday: counts where days says no day was counted',
+    'sites[1].byWeekday: a mean at 3:00, an hour weekday says nobody counted',
+    "sites[1].byWeekday: at 8:00 the five average 257.5 by their days, not weekday's 210",
+    'sources[0].spread.ride: a spread for riding, though the source has no such site',
+  ]));
+  it('gives every site of the three live feeds its weekday means for each day from Monday to Friday, and no other site', () => {
+    for (const s of t.sites) expect(!!s.byWeekday, s.id).toBe(LIVE.includes(src(s)));
+    expect(t.sites.filter((s) => s.byWeekday).length).toBe(446);
+  });
+  it('makes them of the very days the weekday means are made of: averaged by their days, they give back weekday to rounding', () => {
+    let hours = 0;
+    for (const s of t.sites) {
+      const b = s.byWeekday; if (!b) continue;
+      expect(b.days.reduce((a, x) => a + x, 0), s.id).toBe(s.days[0]);
+      for (let h = 0; h < 24; h++) {
+        const on = W.map((k, j) => [b[k][h]!, b.days[j]] as const).filter(([, n]) => n > 0), w = s.weekday[h]!;
+        const avg = on.reduce((a, [v, n]) => a + v * n, 0) / s.days[0];
+        expect(Math.abs(avg - w), `${s.id} ${h}:00`).toBeLessThanOrEqual(half(w) + Math.max(...on.map(([v]) => half(v))) + 1e-9);
+        hours++;
+      }
+    }
+    expect(hours).toBe(446 * 24);
+  });
+  // The review of the present hour (L, round 2) rebuilt each counter's day-of-week means from the downloads: summed over the
+  // counters with a usual of 20 or more (six days behind it, four behind the day's mean), at least three of them, an ordinary
+  // Monday or Friday against the weekday mean. The table's own fields must give the same.
+  const ordinary = (mode: 'walk' | 'ride', feeds: string[], w: number, h: number) => {
+    let c = 0, u = 0, k = 0;
+    for (const s of t.sites) {
+      if (s.mode !== mode || !feeds.includes(src(s)) || !s.byWeekday || s.byWeekday.days[w] < 4 || s.days[0] < 6) continue;
+      const us = s.weekday[h]; if (us == null || us < 20) continue;
+      c += s.byWeekday[W[w]][h]!; u += us; k++;
+    }
+    return k >= 3 ? c / u : null;
+  };
+  it("reproduces the review's working: an ordinary Monday night passes 15% below the weekday mean, an ordinary Friday night above", () => {
+    const walk = ['com-pedestrian-hourly', 'casey-pedestrian-hourly'];
+    [0.85, 0.81, 0.80, 0.74, 0.63, 0.56].forEach((r, i) => expect(Math.abs(ordinary('walk', walk, 0, 18 + i)! - r), `Monday ${18 + i}:00`).toBeLessThan(0.006));
+    [1.25, 1.31, 1.40, 1.62, 1.87].forEach((r, i) => expect(Math.abs(ordinary('walk', walk, 4, 19 + i)! - r), `Friday ${19 + i}:00`).toBeLessThan(0.006));
+    const said: string[] = [];
+    for (let w = 0; w < 5; w++) for (let h = 0; h < 24; h++) { const r = ordinary('walk', walk, w, h); if (r != null && Math.abs(r - 1) >= 0.15) said.push(`${W[w]} ${h}`); }
+    expect(said).toEqual(['monday 18', 'monday 19', 'monday 20', 'monday 21', 'monday 22', 'monday 23', 'tuesday 0', 'tuesday 21', 'tuesday 22', 'tuesday 23',
+      'wednesday 3', 'friday 0', 'friday 1', 'friday 2', 'friday 7', 'friday 8', 'friday 19', 'friday 20', 'friday 21', 'friday 22', 'friday 23']);
+    // and riding on the count lines: busy Tuesday peaks, Fridays a third down at 8 am
+    const ride = (w: number, h: number) => ordinary('ride', ['com-transport-activity-counts'], w, h)!;
+    expect(Math.abs(ride(1, 8) - 1.18)).toBeLessThan(0.006);
+    expect(Math.abs(ride(4, 8) - 0.68)).toBeLessThan(0.006);
+  });
+  it('gives each live feed a spread for each mode it counts, and no other source', () => {
+    for (const s of t.sources) expect(Object.keys(s.spread ?? {}).sort(), s.id).toEqual(
+      s.id === 'com-transport-activity-counts' ? ['ride', 'walk'] : LIVE.includes(s.id) ? ['walk'] : []);
+  });
+  it('makes the count lines\' spread of the weeks before the cut of 17 November alone, and says how many', () => {
+    for (const m of ['walk', 'ride'] as const) {
+      const sp = feed('com-transport-activity-counts').spread![m]!, weeks = sp.weeks.flat();
+      expect(sp.period, m).toEqual(['2025-11-18', '2026-11-17']);
+      expect(Math.min(...weeks), m).toBeGreaterThanOrEqual(48);
+      expect(Math.max(...weeks), m).toBeLessThanOrEqual(52);
+    }
+  });
+  it("keeps the ratio's mean near one where the same counters count every week, and the City's daytime hours within a few percent", () => {
+    const sp = feed('com-pedestrian-hourly').spread!.walk!;
+    for (const row of sp.mean) for (const m of row) expect(Math.abs(m! - 1)).toBeLessThan(0.01);
+    for (let w = 0; w < 5; w++) for (let h = 9; h < 17; h++) expect(sp.sd[w][h]!, `${W[w]} ${h}:00`).toBeLessThan(0.2);
+    // a quiet hour varies far more than a busy one
+    expect(sp.sd[0][3]!).toBeGreaterThan(sp.sd[0][12]!);
+  });
+});
+
 describe('count lines, by name and place', () => {
   it('reads what a line is drawn across from its name', () => {
     expect(lineKind('S28_FlindersSt_crossing_LHS_bn003')).toBe('crossing');
@@ -145,6 +229,10 @@ describe('count lines, by name and place', () => {
   });
 });
 
+/** The fixtures keep 7 of the hour's 186 rows: judged as the feed they stand for, not as a feed too few to judge by its share
+ *  (RULE.feedCounters, workstream Q's review of 8 December, finding 5). */
+const FEW = { ...RULE, feedCounters: 1 };
+
 describe.runIf(MEL)('count lines, live', () => {
   const now = Date.parse('2026-12-07T10:12:00Z'), hour: [number, number] = [Date.parse('2026-12-07T08:00:00Z'), Date.parse('2026-12-07T09:00:00Z')];
   const places = linePlaces(text('com-transport-activity-counts-archive.csv'));
@@ -153,8 +241,8 @@ describe.runIf(MEL)('count lines, live', () => {
   const list = countLines(input), f = feedHour(lineHours(input), hour[0]);
   const get = (id: string) => list.find((e) => e.id === `com-transport-activity-counts:${id}`);
 
-  it('makes one observed counter per line, its id the source and the line', () => {
-    expect(list.map((e) => e.id.split(':')[1]).sort()).toEqual(['43772', '44864', '45038', '45039', '45040', '56066', '57885', '58147']);
+  it('makes one observed counter per line with a row this hour, its id the source and the line', () => {
+    expect(list.map((e) => e.id.split(':')[1]).sort()).toEqual(['43772', '45038', '45039', '45040', '56066', '57885', '58147']);
     for (const e of list) expect(e).toMatchObject({ kind: 'sensor', source: 'com-transport-activity-counts', basis: 'observed', t: hour[1] });
   });
   it('gives the hour walking, cycling and on e-scooters, and the usual for a weekday at that hour from the table', () => {
@@ -167,10 +255,13 @@ describe.runIf(MEL)('count lines, live', () => {
       { name: 'Usual riding, weekdays 7–8 pm', value: t.get('com-transport-activity-counts:57885:ride')!.weekday[19], unit: 'people' },
     ]);
   });
-  it('reads a class the row leaves empty as nobody, and a line alive today with no row this hour as nobody at all', () => {
+  // workstream Q's review of 8 December, finding 7: a line sends no row for an hour it counted nobody in, and none when it has
+  // stopped, so a line with no row is no count, and is not shown as one
+  it('reads a class the row leaves empty as nobody, and shows no count for a line alive today with no row this hour', () => {
     expect(reading(get('45039'), 'Walking, 7–8 pm')).toBe(0);
     expect(reading(get('45039'), 'Cycling, 7–8 pm')).toBe(6);
-    for (const k of ['Walking', 'Cycling', 'E-scooters']) expect(reading(get('44864'), `${k}, 7–8 pm`)).toBe(0);
+    expect(input.rows.some((r: any) => String(r.countlineid) === '44864')).toBe(false);
+    expect(get('44864')).toBeUndefined();
   });
   it('gives no usual walking on a road, where the table keeps none', () => {
     expect(get('45038')!.props.on).toBe('road');
@@ -183,13 +274,13 @@ describe.runIf(MEL)('count lines, live', () => {
   it('sees that this hour is a tenth of the usual, the fall of 18 November', () => expect(f.counted / f.usual).toBeLessThan(0.15));
   // workstream Q: the feed steps down in place of C's holding back, and its lines go on showing, as their usual
   it('steps the feed down on this hour, and shows every line as its usual, labelled, never as a count', () => {
-    const k: Kept = { counters: {} }, judged = judgeLines({ ...input, k });
+    const k: Kept = { counters: {} }, judged = judgeLines({ ...input, k, rule: FEW });
     expect(k.feed).toMatchObject({ state: 'impaired', since: hour[0], reason: { code: 'low', at: hour[0] } });
-    expect(judged.map((e) => e.id).sort()).toEqual(list.map((e) => e.id).sort());
+    expect(judged.map((e) => e.id.split(':')[1]).sort()).toEqual(['43772', '44864', '45038', '45039', '45040', '56066', '57885', '58147']);
     for (const e of judged) {
       expect(e).toMatchObject({ basis: 'estimated', t: hour[1] });
       for (const r of e.props.readings as { name: string }[]) expect(r.name).toMatch(/^Usual (walking|riding), weekdays 7–8 pm$/);
-      expect(e.props.status).toBe(`The usual for this hour, the past year's mean. The City of Melbourne's count lines have been impaired since 7 pm: the hour from 7 pm held 9% of the usual count.`);
+      expect(e.props.status).toMatch(/^The usual for this hour, the mean of \d+( to \d+)? weekdays\. The City of Melbourne's count lines are impaired: the hour from 7 pm held 9% of the usual count\.$/);
       const q = e.props.quality as CounterQuality;
       expect(q).toMatchObject({ state: 'impaired', since: hour[0], feed: { id: LINES.id, state: 'impaired' } });
       for (const m of [q.walk, q.ride]) if (m) expect(m[0]).toBeNull();
@@ -197,9 +288,9 @@ describe.runIf(MEL)('count lines, live', () => {
     expect(reading(judged.find((e) => e.id.endsWith(':57885')), 'Usual walking, weekdays 7–8 pm')).toBe(Math.round(t.get('com-transport-activity-counts:57885:walk')!.weekday[19]!));
   });
   it('says why in words the Sources panel can show whole', () => {
-    const k: Kept = { counters: {} }; judgeLines({ ...input, k });
+    const k: Kept = { counters: {} }; judgeLines({ ...input, k, rule: FEW });
     const why = feedNote(k.feed, now, LINES.rest)!;
-    expect(why).toBe('Impaired since 7 pm: the hour from 7 pm held 9% of the usual count. Each line shows its usual for the hour until three hours running reach 40% of it.');
+    expect(why).toBe('Impaired: the hour from 7 pm held 9% of the usual count. Each line shows its usual for the hour until the lines together count 40% of their usual three hours running.');
     expect(why.length).toBeLessThanOrEqual(220);
   });
   it('lands in the walking and riding counters', () => { for (const e of list) expect(layerOfEntity(e)?.id).toBe('people'); });
@@ -215,25 +306,26 @@ describe.runIf(MEL)('count lines, two days before the fall', () => {
   it('finds a whole hour near its usual, and shows every line as counted', () => {
     expect(f.counted / f.usual).toBeGreaterThan(RULE.low);
     expect(f.counted / f.usual).toBeGreaterThan(0.7);
-    const k: Kept = { counters: {} }, judged = judgeLines({ ...input, k });
+    const k: Kept = { counters: {} }, judged = judgeLines({ ...input, k, rule: FEW });
     expect(k.feed).toMatchObject({ state: 'counted' });
     expect(judged.filter((e) => e.basis === 'observed').map((e) => e.id.split(':')[1]).sort()).toEqual(['43772', '44864', '45038', '45039', '45040', '56066', '57885', '58147']);
     for (const e of judged) expect((e.props.quality as CounterQuality).feed.state).toBe('counted');
   });
   it('steps down on either side of the threshold only, and never for want of lines', () => {
-    const at = (share: number) => judgeFeed({ ...f, counted: f.usual * share });
+    const at = (share: number) => judgeFeed({ ...f, counted: f.usual * share }, FEW);
     expect(at(RULE.low * 1.01).says).toBe('short');
     expect(at(RULE.low * 0.99)).toMatchObject({ says: 'fails', state: 'impaired', reason: { code: 'low' } });
     expect(at(0)).toMatchObject({ says: 'fails', state: 'missing', reason: { code: 'none' } });
     expect(at(RULE.up).says).toBe('qualifies');
     expect(at(RULE.up * 0.99).says).toBe('short');
     expect(judgeFeed(feedHour([], hour[0])).says).toBe('holds');
-    expect(judgeFeed(feedHour(lineHours({ ...input, table: undefined }), hour[0])).says).toBe('holds');
+    expect(judgeFeed(feedHour(lineHours({ ...input, table: undefined }), hour[0]), FEW).says).toBe('holds');
+    // seven lines alone are too few to be judged by their share
+    expect(judgeFeed(f).says).toBe('holds');
   });
 });
 
 describe.runIf(MEL)('count lines, the poll', () => {
-  const adapter = adapters.find((a) => a.id === 'com-transport-activity-counts')!;
   /** The portal and the archive as the fixtures have them, for an hour of rows; the adapter's store, and its words for the
    *  Sources panel. */
   const ctx = (rows: any[], newest: string, set: Entity[][], store = new Map<string, unknown>(), notes: (string | undefined)[] = []) => ({
@@ -250,17 +342,17 @@ describe.runIf(MEL)('count lines, the poll', () => {
   it('goes on while the feed is at a twelfth: each line shows its usual, and the Sources panel says why and since when', async () => {
     vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(Date.parse('2026-12-07T10:12:00Z'));
     const set: Entity[][] = [], store = down(), notes: (string | undefined)[] = [];
-    await adapter.poll!(ctx(fx('com-transport-activity-counts-hour.json'), '2026-12-07T08:00:00+00:00', set, store, notes));
+    await pollLines(ctx(fx('com-transport-activity-counts-hour.json'), '2026-12-07T08:00:00+00:00', set, store, notes), Date.now(), FEW);
     expect(set).toHaveLength(1);
     expect(set[0].map((e) => e.id.split(':')[1]).sort()).toEqual(['43772', '44864', '45038', '45039', '45040', '56066', '57885', '58147']);
     for (const e of set[0]) expect(e.basis).toBe('estimated');
-    expect(notes).toEqual(['Impaired since 2 pm on 18 November: the hour from 7 pm held 9% of the usual count. Each line shows its usual for the hour until three hours running reach 40% of it.']);
+    expect(notes).toEqual(['Impaired since 2 pm on 18 November: the hour from 7 pm held 9% of the usual count. Each line shows its usual for the hour until the lines together count 40% of their usual three hours running.']);
     expect(store.get('quality')).toMatchObject({ feed: { state: 'impaired', since: FALL, at: Date.parse('2026-12-07T08:00:00Z') } });
   });
   it('shows the lines again by itself once an hour is whole, starting without a store', async () => {
     vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(Date.parse('2026-11-16T09:12:00Z'));
     const set: Entity[][] = [], notes: (string | undefined)[] = [];
-    await adapter.poll!(ctx(fx('com-transport-activity-counts-before.json'), '2026-11-16T08:00:00+00:00', set, undefined, notes));
+    await pollLines(ctx(fx('com-transport-activity-counts-before.json'), '2026-11-16T08:00:00+00:00', set, undefined, notes), Date.now(), FEW);
     expect(set).toHaveLength(1);
     expect(set[0].map((e) => e.id.split(':')[1]).sort()).toEqual(['43772', '44864', '45038', '45039', '45040', '56066', '57885', '58147']);
     for (const e of set[0]) expect(e.basis).toBe('observed');
@@ -270,7 +362,7 @@ describe.runIf(MEL)('count lines, the poll', () => {
     vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(Date.parse('2026-12-07T10:12:00Z'));
     const set: Entity[][] = [], store = down();
     // the hour of 16 November, whole, as if it were the newest: the feed counts one hour toward the three, and stays down
-    await adapter.poll!(ctx(fx('com-transport-activity-counts-before.json'), '2026-12-07T08:00:00+00:00', set, store));
+    await pollLines(ctx(fx('com-transport-activity-counts-before.json'), '2026-12-07T08:00:00+00:00', set, store), Date.now(), FEW);
     expect(store.get('quality')).toMatchObject({ feed: { state: 'impaired', since: FALL, run: 1 } });
     for (const e of set[0]) expect(e.basis).toBe('estimated');
   });

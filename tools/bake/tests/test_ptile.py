@@ -31,7 +31,7 @@ class PTile(unittest.TestCase):
         s.assertEqual({k['crossing'] for k in L if k['kind'] == 'crossing'}, {'signalised', 'marked', 'unmarked'})
         s.assertEqual({n for k in L for n in k['nodes']}, {None, 'station', 'stop', 'wharf'})
         s.assertEqual({k['walkWeek']['basis'] for k in L} | {k['rideWeek']['basis'] for k in L}, set(ptile.BASES))
-        for f in ('bridge', 'tunnel', 'oneway', 'lit', 'sealed', 'walk', 'ride'): s.assertEqual({k[f] for k in L}, {True, False}, f)
+        for f in ('bridge', 'tunnel', 'oneway', 'lit', 'sealed', 'walk', 'ride', 'push'): s.assertEqual({k[f] for k in L}, {True, False}, f)
         s.assertEqual({k['beside']['side'] for k in L if k['beside']}, {'left', 'right'})
         top = ptile.KEY_LIMIT - 1; s.assertIn(top, {k['id'] for k in L}); s.assertIn(top, {e for k in L for e in k['ends']})
         s.assertTrue(any(k['grade'] < 0 for k in L) and any(k['grade'] >= 40 for k in L))
@@ -72,7 +72,7 @@ class PTile(unittest.TestCase):
         bad = [dict(base, kind='alley'), dict(base, mapped=3), dict(base, crossing='marked'), dict(base, kind='crossing'),
                dict(base, beside={'class': 5, 'side': 'left'}), dict(base, walk=False), dict(base, ends=[1, ptile.KEY_LIMIT]),
                dict(base, id=ptile.KEY_LIMIT), dict(base, line=[(10, 0, -10), (520, 0, -10)]), dict(base, line=[(10, 0, 10), (20, 0, 10)]),
-               dict(base, line=[(10, 0, -10)])]
+               dict(base, line=[(10, 0, -10)]), dict(base, push=True), dict(base, walk=False, ride=True, push=True)]
         with s.assertRaises(ValueError, msg='an id twice in one tile'): ptile.sections(0, 0, [base, dict(base, ends=[3, 4])])
         for b in bad:
             with s.assertRaises(ValueError, msg=str(b)): ptile.sections(0, 0, [b])

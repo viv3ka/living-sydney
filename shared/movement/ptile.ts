@@ -9,8 +9,9 @@
  *  Sections: v int16×4 (east, height, south in sixteenths of a metre from the tile's centre; along in quarter metres), n uint16
  *  (vertices a link), d uint8×8 (attributes), e uint32×2 (end keys), u uint32 (id), w and r uint8×4 (the week for walking and
  *  for riding: volume, class, tide, basis | source << 2). d's bytes: 0 kind; 1 bits walk, ride, one way for riders, lit,
- *  sealed, bridge, tunnel; 2 bits 0-1 mapped, 2-3 crossing, 4-5 side; 3 the carriageway's class + 1 (0 none); 4 width in
- *  quarter metres (0 unknown); 5 grade in per cent (int8); 6 bits 0-1 the start node's kind, 2-3 the end's; 7 zero.
+ *  sealed, bridge, tunnel, riders walk their bicycles here (only with walk and ride); 2 bits 0-1 mapped, 2-3 crossing, 4-5
+ *  side; 3 the carriageway's class + 1 (0 none); 4 width in quarter metres (0 unknown); 5 grade in per cent (int8); 6 bits
+ *  0-1 the start node's kind, 2-3 the end's; 7 zero.
  *
  *  Keys and ids are 31-bit hashes (KEY_LIMIT), and across a city those collide in the hundreds, so (the contract's amendments
  *  of 7 December 2026): two link ends are one node only when their keys are equal AND their end vertices are the same point, in
@@ -52,6 +53,8 @@ export interface PLink {
   /** per cent, signed along the link's own direction */
   grade: number;
   lit: boolean; sealed: boolean; bridge: boolean; tunnel: boolean;
+  /** riders may come this way only on foot, walking their bicycles: the link carries ride as well, so a reader that ignores this sees a link riders may use */
+  push: boolean;
   /** for a footpath, lane or street: the carriageway's class (tools/bake/osm_extract.py, 0 motorway to 9 track) and side */
   beside: { class: number; side: Side } | null;
   crossing: CrossingKind | null;
@@ -107,7 +110,7 @@ export class PTile {
     for (let r = this.first[i]; r < this.first[i + 1]; r++) line.push([ox + v[r * 4] / Q, v[r * 4 + 1] / Q, os + v[r * 4 + 2] / Q, v[r * 4 + 3] / QA]);
     const out: PLink = {
       id: u[i], kind: this.kind(i), walk: bit(0), ride: bit(1), oneway: bit(2), mapped: (d[a + 2] & 3) as 0 | 1 | 2,
-      width: d[a + 4] ? d[a + 4] / QA : null, grade: (d[a + 5] << 24) >> 24, lit: bit(3), sealed: bit(4), bridge: bit(5), tunnel: bit(6),
+      width: d[a + 4] ? d[a + 4] / QA : null, grade: (d[a + 5] << 24) >> 24, lit: bit(3), sealed: bit(4), bridge: bit(5), tunnel: bit(6), push: bit(7),
       beside: d[a + 3] ? { class: d[a + 3] - 1, side: SIDES[(d[a + 2] >> 4) & 3] as Side } : null,
       crossing: CROSSINGS[(d[a + 2] >> 2) & 3], ends: [e[i * 2], e[i * 2 + 1]], nodes: [NODES[d[a + 6] & 3], NODES[(d[a + 6] >> 2) & 3]], line,
     };

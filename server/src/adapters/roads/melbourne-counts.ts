@@ -1,11 +1,11 @@
-import { gunzipSync } from 'node:zlib';
-import { cityDate, cityOffsetMs, csv, defineAdapter, type AdapterContext } from '../../core/adapter.ts';
+import { cityDate, cityOffsetMs, defineAdapter, type AdapterContext } from '../../core/adapter.ts';
 import { inBounds, type Entity } from '../../../../shared/model.ts';
 import type { CountSite } from '../../../../shared/movement/shapes.ts';
-import { judgeCounter, judgeFeed, quietHours, shownAs, staleFeed, step, type CounterHour, type FeedHour, type Standing } from '../../../../shared/movement/quality.ts';
+import { fewer, judgeCounter, judgeFeed, quietHours, RULE, shownAs, staleFeed, step, type CounterHour, type FeedHour, type Rule, type Standing, type Verdict } from '../../../../shared/movement/quality.ts';
 import { readings } from '../env/_readings.ts';
 import { span } from './melbourne-sensors.ts';
-import { countsTable, feedNote, keep, kept, KIND_LABEL, kindOfDay, quality, remember, tableUsual, usualEntity, type Kept } from './_quality.ts';
+import { CsvRows, flat, readCsv, yielder } from './_csvrows.ts';
+import { COMING, emptyAnswer, Unsound, countsTable, feedNote, keep, kept, KIND_LABEL, kindOfDay, meanWords, noCount, quality, remember, tableDays, tableUsual, usualEntity, type Kept } from './_quality.ts';
 
 export { kindOfDay, tableUsual } from './_quality.ts';
 
@@ -50,26 +50,65 @@ export function lineName(name: string): string {
 }
 
 export interface LinePlace { lat: number; lon: number; name: string }
-/**
- * Where each line is, from a month of the dataset's archive (CSV): its geometry is a GeometryCollection of the line's two ends
- * and a point beside it, written with doubled braces, so not JSON until `{{` and `}}` are made single. The place is the
- * middle of the line, where people cross it. The API's own rows have carried no geometry since November 2026.
- */
-export function linePlaces(text: string | Record<string, string>[]): Map<string, LinePlace> {
-  const out = new Map<string, LinePlace>(), rows = typeof text === 'string' ? csv(text) : text;
-  // the newest row that places a line places it; its geometry is read once
-  for (let i = rows.length - 1; i >= 0; i--) {
-    const r = rows[i], id = String(r.CountLineId ?? '').trim(); if (!id || !r.geometry || out.has(id)) continue;
-    try {
-      const g = JSON.parse(r.geometry.replace(/\{\{/g, '{').replace(/\}\}/g, '}'));
-      const c = (g.geometries ?? []).find((x: any) => x.type === 'LineString')?.coordinates;
-      if (!Array.isArray(c) || c.length < 2) continue;
-      const [[lo1, la1], [lo2, la2]] = c, lat = (la1 + la2) / 2, lon = (lo1 + lo2) / 2;
-      if (Number.isFinite(lat) && Number.isFinite(lon)) out.set(id, { lat, lon, name: String(r.CountLineName ?? '') });
-    } catch { /* a row whose geometry does not parse places nothing */ }
-  }
-  return out;
+/** Where a line is from its geometry: a GeometryCollection of the line's two ends and a point beside it, written with doubled
+ *  braces, so not JSON until `{{` and `}}` are made single. The place is the middle of the line, where people cross it. */
+function placeOf(geometry: string): { lat: number; lon: number } | undefined {
+  try {
+    const g = JSON.parse(geometry.replace(/\{\{/g, '{').replace(/\}\}/g, '}'));
+    const c = (g.geometries ?? []).find((x: any) => x.type === 'LineString')?.coordinates;
+    if (!Array.isArray(c) || c.length < 2) return undefined;
+    const [[lo1, la1], [lo2, la2]] = c, lat = (la1 + la2) / 2, lon = (lo1 + lo2) / 2;
+    return Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : undefined;
+  } catch { return undefined; /* a row whose geometry does not parse places nothing */ }
 }
+
+/** Every hour's counts by line: what each line counted walking and riding (cyclists and e-scooters). */
+export type ArchiveHours = Map<number, Map<string, [number, number]>>;
+
+/**
+ * The archive's rows taken one at a time (`row`), keeping only what the judgement and the map need: each line's place from
+ * its newest row that places it, its geometry parsed only when it changes, and, where `hours` is asked for, each hour's counts
+ * by line. A month read this way costs a few megabytes, not the 500 MB its rows cost as objects. The API's own rows have
+ * carried no geometry since November 2026, so the archive is where the lines are.
+ */
+export class ArchiveRows {
+  readonly places = new Map<string, LinePlace & { t: number; g: string }>();
+  readonly hours?: ArchiveHours;
+  private ids = new Map<string, string>();
+  private dt = ''; private t = NaN;
+  constructor(hours: boolean) { if (hours) this.hours = new Map(); }
+  row = (f: string[], col: Map<string, number>): void => {
+    const raw = f[col.get('CountLineId') ?? -1]?.trim(); if (!raw) return;
+    const dt = f[col.get('datetime') ?? -1] ?? '';
+    if (dt !== this.dt) { this.dt = dt; this.t = Date.parse(dt); }
+    const t = this.t; if (!Number.isFinite(t)) return;
+    // one string per line, kept: the row's own fields are slices of the text read
+    let id = this.ids.get(raw); if (id === undefined) { id = flat(raw); this.ids.set(id, id); }
+    if (this.hours) {
+      let m = this.hours.get(t); if (!m) this.hours.set(t, (m = new Map()));
+      const n = (c: string) => num(f[col.get(c) ?? -1]);
+      m.set(id, [n('pedestrian'), n('cyclist') + n('escooter')]);
+    }
+    const g = f[col.get('geometry') ?? -1], p = this.places.get(id);
+    if (!g || (p && t < p.t)) return;
+    if (p && p.g === g) { p.t = t; return; }
+    const at = placeOf(g);
+    if (at) this.places.set(id, { ...at, name: flat(String(f[col.get('CountLineName') ?? -1] ?? '')), t, g: flat(g) });
+  };
+  /** The places alone, as the adapter keeps them. */
+  linePlaces(): Map<string, LinePlace> { return new Map([...this.places].map(([id, p]) => [id, { lat: p.lat, lon: p.lon, name: p.name }])); }
+  /** Another month's rows added to these: places by their newest row, hours as they are. */
+  add(o: ArchiveRows): void {
+    for (const [id, p] of o.places) { const q = this.places.get(id); if (!q || p.t >= q.t) this.places.set(id, p); }
+    if (this.hours && o.hours) for (const [t, m] of o.hours) this.hours.set(t, m);
+  }
+}
+/** The archive's text read through `ArchiveRows`, at once: for tests and tools, never for a whole month in the server. */
+function readText(text: string, hours: boolean): ArchiveRows {
+  const a = new ArchiveRows(hours), r = new CsvRows(a.row); r.push(text); r.end(); return a;
+}
+/** Where each line is, from archive text (CSV). */
+export const linePlaces = (text: string): Map<string, LinePlace> => readText(text, false).linePlaces();
 
 export interface CountLinesInput {
   /** the API's rows for one hour: countlineid, countlinename, datetime, classcounts_pedestrian, _cyclist, _escooter */
@@ -85,7 +124,9 @@ export interface CountLinesInput {
 }
 
 /** One count line in one hour: what it counted (zero where it sent no row) and its usual by mode from the counts table. */
-export interface LineHour { id: string; name: string; kind: LineKind; lat: number; lon: number; row: boolean; walk: number; cycle: number; scoot: number; uw?: number; ur?: number; last?: number }
+export interface LineHour { id: string; name: string; kind: LineKind; lat: number; lon: number; row: boolean; walk: number; cycle: number; scoot: number; uw?: number; ur?: number; last?: number;
+  /** the days behind each usual */
+  dw?: number; dr?: number }
 /** Every line the archive places that sent a row this hour, sent one in the days before, or has a usual in the table. */
 export function lineHours({ rows, alive, places, table, hour }: Omit<CountLinesInput, 'now'>): LineHour[] {
   const by = new Map<string, any>(), last = new Map<string, number>();
@@ -99,28 +140,35 @@ export function lineHours({ rows, alive, places, table, hour }: Omit<CountLinesI
     out.push({
       id, name, kind: lineKind(name), lat: p.lat, lon: p.lon, row: !!r, walk: num(r?.classcounts_pedestrian), cycle: num(r?.classcounts_cyclist), scoot: num(r?.classcounts_escooter),
       uw: tableUsual(site(id, 'walk'), hour[0]), ur: tableUsual(site(id, 'ride'), hour[0]), last: r ? hour[0] : last.get(id),
+      dw: tableDays(site(id, 'walk'), hour[0]), dr: tableDays(site(id, 'ride'), hour[0]),
     });
   }
   return out;
 }
 
 /** What the lines that have a usual counted this hour, and their usual, summed: walking where a line has a usual for walking,
- *  riding (cyclists and e-scooters) where it has one for riding. Only lines that sent a row in the day up to this hour are
- *  summed: a line silent longer is judged on its own, and does not weigh on the feed. */
-export function feedHour(lines: LineHour[], at: number): FeedHour {
-  let counted = 0, usual = 0;
+ *  riding (cyclists and e-scooters) where it has one for riding. `whole` where every row of the hour is in: then a line alive
+ *  in the day before with no row counted nobody, and is summed as such; a line silent longer is judged on its own, and does
+ *  not weigh on the feed. A first look at the hour holds the rows come so far: a line that sent a row in the days before and
+ *  none yet may still send one (a feed catching up publishes an hour's first rows before the rest), and is not in the sum
+ *  but still to come (`more`, `moreN`): the look cannot fail for it, and fails only for the lines it holds. */
+export function feedHour(lines: LineHour[], at: number, whole = false): FeedHour {
+  let counted = 0, usual = 0, n = 0, more = 0, moreN = 0;
   for (const l of lines) {
+    const u = (l.uw ?? 0) + (l.ur ?? 0); if (l.uw == null && l.ur == null) continue;
+    if (!l.row && !whole) { if (l.last != null) { more += u; moreN++; } continue; }
     if (!l.row && !(l.last != null && at - l.last < DAY)) continue;
     if (l.uw != null) { counted += l.walk; usual += l.uw; }
     if (l.ur != null) { counted += l.cycle + l.scoot; usual += l.ur; }
+    n++;
   }
-  return { at, counted, usual };
+  return { at, counted, usual, n, ...(moreN ? { more, moreN } : {}) };
 }
 
 const lineLabel = (l: LineHour) => `Count line, ${lineName(l.name)}`;
 /** A line's entity with its counts: observed, as of the end of the hour. */
 function lineEntity(l: LineHour, hour: [number, number], now: number): Entity {
-  const hours = span(hour[0], hour[1]), usualName = `${KIND_LABEL[kindOfDay(hour[0])]} ${hours}`;
+  const hours = span(hour[0], hour[1]), usualName = `${KIND_LABEL[kindOfDay(hour[0])]} ${hours}`, mean = meanWords([l.uw != null ? l.dw : undefined, l.ur != null ? l.dr : undefined], hour[0]);
   return {
     id: `com-transport-activity-counts:${l.id}`, kind: 'sensor', source: 'com-transport-activity-counts', basis: 'observed', label: lineLabel(l),
     lat: +l.lat.toFixed(5), lon: +l.lon.toFixed(5), t: hour[1], expires: now + 3 * HOUR,
@@ -133,7 +181,7 @@ function lineEntity(l: LineHour, hour: [number, number], now: number): Entity {
         [`Usual riding, ${usualName}`, l.ur, 'people'],
       ]),
       on: l.kind,
-      status: `Counted by computer vision across a line on a ${l.kind === 'other' ? 'path or square' : l.kind}, by the hour, an hour or so behind; no images are kept. The usual is the past year's mean`,
+      status: `Counted by computer vision across a line on a ${l.kind === 'other' ? 'path or square' : l.kind}, by the hour, an hour or so behind; no images are kept.${mean ? ` The usual is ${mean}.` : ''}`,
       attribution: COM,
     },
   };
@@ -146,11 +194,12 @@ function lineEntity(l: LineHour, hour: [number, number], now: number): Entity {
  * counted here; `judgeLines` decides which may be.
  */
 export function countLines(input: CountLinesInput): Entity[] {
-  return lineHours(input).filter((l) => l.row || l.last != null).map((l) => lineEntity(l, input.hour, input.now));
+  // a line sends no row for an hour in which it counted nobody, and none when it has stopped: no row is no count
+  return lineHours(input).filter((l) => l.row).map((l) => lineEntity(l, input.hour, input.now));
 }
 
 /** The count lines as a feed, for the Sources panel and the reading. */
-export const LINES = { id: 'com-transport-activity-counts', name: "The City of Melbourne's count lines", rest: 'Each line shows its usual for the hour until three hours running reach 40% of it.' };
+export const LINES = { id: 'com-transport-activity-counts', name: "The City of Melbourne's count lines", rest: 'Each line shows its usual for the hour until the lines together count 40% of their usual three hours running.', late: 'Each line shows its usual for the hour until the counts come again.', short: 'Each line shows its usual for the hour until an hour in which the lines together count 40% of their usual.' };
 
 /** A line's hour for the judgement: the people it counted in the modes it has a usual for, against that usual. A road line
  *  with a usual for riding only is judged by its riders: cyclists counted 44 an hour five hours running on La Trobe Street
@@ -171,8 +220,12 @@ const usualOf = (table: Map<string, CountSite> | undefined, id: string) => (t: n
  * are counted; otherwise its usual, labelled as the usual, with why and since when. `stale` is the end of the newest hour when
  * the feed has nothing newer than it should (its lines then keep their standings and show their usual).
  */
-export function judgeLines(input: CountLinesInput & { k: Kept; stale?: number }): Entity[] {
-  const { hour, now, k } = input, at = hour[0], lines = stepLines(input), out: Entity[] = [];
+export function judgeLines(input: CountLinesInput & { k: Kept; stale?: number | null; rule?: Rule }): Entity[] {
+  const { hour, now, k, rule = RULE } = input, at = hour[0], lines = stepLines(input), out: Entity[] = [];
+  // the feed counted, and the hour as it stands failing were it whole (a line alive in the day before with no row yet then
+  // counted nobody): its rows are still coming, and it is not yet the feed's to show; every line shows its usual until they
+  // come, or the hour is judged whole
+  const pending = input.stale === undefined && k.feed?.state === 'counted' && judgeFeed(feedHour(lines, at, true), rule).says === 'fails';
   for (const l of lines) {
     const c = (k.counters[l.id] ??= {});
     const shown = shownAs(c.st, k.feed), counted = shown.state === 'counted';
@@ -180,36 +233,41 @@ export function judgeLines(input: CountLinesInput & { k: Kept; stale?: number })
       ...(l.uw != null ? { walk: [l.walk, l.uw] as [number, number] } : {}), ...(l.ur != null ? { ride: [l.cycle + l.scoot, l.ur] as [number, number] } : {}),
     });
     const e = lineEntity(l, hour, now);
-    if (counted) { out.push({ ...e, props: { ...e.props, quality: q } }); continue; }
+    if (counted && l.row && !pending) { out.push({ ...e, props: { ...e.props, quality: q } }); continue; }
+    // counted, with no row for this hour: a line sends none when it counts nobody, and none when it has stopped, so nothing
+    // on it is a count; shown as its usual where it has one, and left off the map where it has none
+    if (counted && l.uw == null && l.ur == null) continue;
     const name = `${KIND_LABEL[kindOfDay(at)]} ${span(hour[0], hour[1])}`;
-    out.push(usualEntity(e, [[`Usual walking, ${name}`, l.uw], [`Usual riding, ${name}`, l.ur]], q, LINES.name));
+    out.push(usualEntity(e, [[`Usual walking, ${name}`, l.uw, l.dw], [`Usual riding, ${name}`, l.ur, l.dr]], counted ? (pending ? { ...noCount(q), why: COMING } : noCount(q)) : q, { name: LINES.name, st: k.feed }, now, at));
   }
   return out;
 }
 
-/** Judge one hour of the count lines and step every standing in `k`, without making entities: what a replay needs. */
-export function stepLines(input: Omit<CountLinesInput, 'now'> & { k: Kept; stale?: number }): LineHour[] {
-  const { hour, k, table } = input, at = hour[0], lines = lineHours(input);
-  k.feed = step(k.feed, input.stale != null ? staleFeed(at, input.stale) : judgeFeed(feedHour(lines, at)));
-  if (input.stale != null) return lines;
+/** Judge one hour of the count lines and step every standing in `k`, without making entities: what a replay needs. `rule` is
+ *  the rule's (a test of a fixture that keeps a few of an hour's lines judges them as the feed they stand for). */
+export function stepLines(input: Omit<CountLinesInput, 'now'> & { k: Kept; stale?: number | null; rule?: Rule; whole?: boolean }): LineHour[] {
+  const { hour, k, table, rule = RULE } = input, at = hour[0], lines = lineHours(input), stale = input.stale !== undefined;
+  // what the look held: the lines that sent a row for the hour, which only come in (a row answered twice is one line's)
+  const held = new Set((input.rows ?? []).map((r) => String(r.countlineid))).size;
+  const v = stale ? staleFeed(at, input.stale ?? undefined) : judgeFeed({ ...feedHour(lines, at, input.whole), held }, rule);
+  // a later look at the hour that holds fewer lines than the one before it is the portal failing: it fails the poll
+  if (fewer(k.feed, v)) throw new Unsound(`count lines: the hour from ${new Date(at).toISOString()} holds rows from ${held} lines, fewer than when it was last read`);
+  k.feed = step(k.feed, v, rule);
+  // the lines are judged only on an hour the feed has counts for: not while it is stale, nor while it is late still
+  if (stale || k.feed.late) return lines;
   for (const l of lines) {
+    // a line with no row yet may still send one: judged on its rows, and on none only once the hour is whole
+    if (!l.row && !input.whole) continue;
     const c = (k.counters[l.id] ??= {}), hours = lineCount(l, at, usualOf(table, l.id), c.hours);
-    c.st = step(c.st, judgeCounter(hours));
-    c.hours = l.row ? hours : undefined;
+    c.st = step(c.st, judgeCounter(hours, rule), rule);
+    // a line with no row keeps the hours it had, so that its row landing late finds them
+    if (l.row) c.hours = hours;
   }
   return lines;
 }
 
-/** Every hour the archive holds for every line: what it counted walking and riding (cyclists and e-scooters), by hour. */
-export function archiveHours(text: string | Record<string, string>[]): Map<number, Map<string, [number, number]>> {
-  const out = new Map<number, Map<string, [number, number]>>();
-  for (const r of typeof text === 'string' ? csv(text) : text) {
-    const id = String(r.CountLineId ?? '').trim(), t = Date.parse(r.datetime); if (!id || !Number.isFinite(t)) continue;
-    let m = out.get(t); if (!m) out.set(t, (m = new Map()));
-    m.set(id, [num(r.pedestrian), num(r.cyclist) + num(r.escooter)]);
-  }
-  return out;
-}
+/** Every hour archive text (CSV) holds for every line: what it counted walking and riding (cyclists and e-scooters), by hour. */
+export const archiveHours = (text: string): ArchiveHours => readText(text, true).hours!;
 
 /**
  * The standings the archive's hours lead to, judged hour by hour as the poll would have judged them: what a server starting
@@ -217,47 +275,70 @@ export function archiveHours(text: string | Record<string, string>[]): Map<numbe
  * all, the second running, is the feed gone quiet (stale), as the poll finds it; a line alive in the day before an hour and
  * sending no row in it counted nobody.
  */
-export function replayLines(hours: Map<number, Map<string, [number, number]>>, places: Map<string, LinePlace>, table: Map<string, CountSite> | undefined, from?: Kept, until = Infinity,
+export function replayLines(hours: ArchiveHours, places: Map<string, LinePlace>, table: Map<string, CountSite> | undefined, from?: Kept, until = Infinity,
   each?: (at: number, k: Kept, input?: Omit<CountLinesInput, 'now'>) => void): Kept {
-  const k: Kept = from ?? { counters: {} }, ts = [...hours.keys()].sort((a, b) => a - b), last = new Map<string, number>();
-  if (!ts.length) return k;
+  const k = from ?? { counters: {} };
+  for (const _ of replaySteps(hours, places, table, k, until, each)) { /* every hour in turn */ }
+  return k;
+}
+/** The same, handing the event loop back as it goes (`pause`, from `yielder`): what the server runs. */
+export async function replayLinesAsync(hours: ArchiveHours, places: Map<string, LinePlace>, table: Map<string, CountSite> | undefined, until: number, pause: () => Promise<void> | void): Promise<Kept> {
+  const k: Kept = { counters: {} };
+  for (const _ of replaySteps(hours, places, table, k, until)) await pause();
+  return k;
+}
+function* replaySteps(hours: ArchiveHours, places: Map<string, LinePlace>, table: Map<string, CountSite> | undefined, k: Kept, until: number,
+  each?: (at: number, k: Kept, input?: Omit<CountLinesInput, 'now'>) => void): Generator<number> {
+  const ts = [...hours.keys()].sort((a, b) => a - b), last = new Map<string, number>();
+  if (!ts.length) return;
   let seen = ts[0];
   for (let at = ts[0]; at <= Math.min(ts[ts.length - 1], until); at += HOUR) {
     const m = hours.get(at);
     // the poll judges its newest hour again while one hour is late, and finds the feed quiet when two are
-    if (!m) { if (at - seen >= 2 * HOUR) k.feed = step(k.feed, staleFeed(at, seen + HOUR)); each?.(at, k); continue; }
+    if (!m) { if (at - seen >= 2 * HOUR) k.feed = step(k.feed, staleFeed(at, seen + HOUR)); each?.(at, k); yield at; continue; }
     seen = at;
     const rows = [...m].map(([id, [walk, ride]]) => ({ countlineid: id, classcounts_pedestrian: walk, classcounts_cyclist: ride }));
     for (const id of m.keys()) last.set(id, at);
     const alive = [...last].filter(([, t]) => at - t < DAY).map(([id, t]) => ({ countlineid: id, last: new Date(t).toISOString() }));
     const input = { rows, alive, places, table, hour: [at, at + HOUR] as [number, number] };
-    stepLines({ ...input, k });
+    stepLines({ ...input, k, whole: true });
     each?.(at, k, input);
+    yield at;
   }
-  return k;
 }
 
-let lineDay = { day: '', places: new Map<string, LinePlace>() };
-/** The archive's file for a month, as text. */
-async function archiveMonth(ctx: Pick<AdapterContext, 'buffer'>, y: number, m: number): Promise<string> {
-  const mm = String(m + 1).padStart(2, '0');
-  let b = await ctx.buffer(`${ARCHIVE}/${y}/${y}-${mm}.csv.gz`, { timeoutMs: 120000, maxBytes: 40e6 });
-  if (b[0] === 0x1f && b[1] === 0x8b) b = gunzipSync(b);
-  return b.toString('utf8');
+/** The lines' places, read from the archive once a day; `retry`, after a day's read failed, when to ask again. */
+let lineDay = { day: '', places: new Map<string, LinePlace>(), retry: 0 };
+/** The places kept in the store, as far as they are places: a server restarted while the archive's host is down keeps them. */
+function storedPlaces(ctx: Pick<AdapterContext, 'cacheGet'>): Map<string, LinePlace> {
+  let v: unknown; try { v = ctx.cacheGet?.('places'); } catch { /* none */ }
+  const ok = (e: any): e is [string, LinePlace] => Array.isArray(e) && typeof e[0] === 'string' && e[1] && Number.isFinite(e[1].lat) && Number.isFinite(e[1].lon) && typeof e[1].name === 'string';
+  return new Map(Array.isArray(v) ? v.filter(ok) : []);
 }
-/** This month's archive file, or last month's early in a month before this one is written: where each line is. With `past`,
- *  both months' hours too, for a server starting without its store. */
-async function archive(ctx: Pick<AdapterContext, 'buffer'>, now: number, past: boolean) {
+/** The archive's file for a month, as it comes (gzipped): at most 40 MB, about 4.6 MB for a busy month. */
+const archiveMonth = (ctx: Pick<AdapterContext, 'buffer'>, m: Date) =>
+  ctx.buffer(`${ARCHIVE}/${m.getUTCFullYear()}/${m.getUTCFullYear()}-${String(m.getUTCMonth() + 1).padStart(2, '0')}.csv.gz`, { timeoutMs: 120000, maxBytes: 40e6 });
+/**
+ * This month's archive file, or last month's early in a month before this one is written: where each line is. With `past`,
+ * both months' hours too, for a server starting without its store; then last month must be read, or the past would be
+ * judged from the 1st. A month is read a row at a time (`ArchiveRows`), decompressing to at most 150 MB, and yields to the
+ * event loop as it goes; one that fails part way adds nothing.
+ */
+export async function archive(ctx: Pick<AdapterContext, 'buffer'>, now: number, past: boolean, pause = yielder()): Promise<{ places: Map<string, LinePlace>; hours?: ArchiveHours; unread?: string }> {
   const d = local(now), months = [0, 1].map((back) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - back, 1)));
-  let places = new Map<string, LinePlace>(), hours = new Map<number, Map<string, [number, number]>>();
+  const all = new ArchiveRows(past); let err: unknown, unread: string | undefined;
   for (const [i, m] of months.entries()) {
-    if (places.size && !past) break;
-    let rows: Record<string, string>[];
-    try { rows = csv(await archiveMonth(ctx, m.getUTCFullYear(), m.getUTCMonth())); } catch (e) { if (i === 1 && !places.size) throw e; continue; }
-    if (!places.size) places = linePlaces(rows);
-    if (past) for (const [t, v] of archiveHours(rows)) hours.set(t, v);
+    if (!past && all.places.size) break;
+    const one = new ArchiveRows(past);
+    try { await readCsv(await archiveMonth(ctx, m), one.row, { pause }); } catch (e) {
+      err = e; if (past && i === 1) throw e;
+      unread = `${m.toISOString().slice(0, 7)} (${String((e as Error)?.message ?? e).slice(0, 120)})`;
+      continue;
+    }
+    all.add(one);
   }
-  return { places, hours };
+  if (!all.places.size) throw err instanceof Error ? err : new Error('count lines: the archive placed no line');
+  return { places: all.linePlaces(), hours: all.hours, ...(unread ? { unread } : {}) };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
@@ -273,8 +354,16 @@ const streets = `dev_site in (${STREETS.map((s) => `'${s}'`).join(',')})`;
 export function caseyUsual(rows: any[]): Map<string, { mean: number; days: number }> {
   return new Map((rows ?? []).filter((r) => Number.isFinite(+r.n)).map((r) => [String(r.dev_netid), { mean: +r.n, days: +r.days || 0 }]));
 }
-/** The eight hours a week, two weeks ... eight weeks before `t`, as an ODSQL condition on `date`. */
-export const weeksBefore = (t: number) => Array.from({ length: 8 }, (_, i) => `date = date'${iso(t - (i + 1) * 7 * DAY)}'`).join(' or ');
+/** The hour that held the same clock time as `t` (the city's) `days` days before: across a change of the clock, 23 or 25
+ *  hours a day apart, not 24. */
+export function sameHourBefore(t: number, days: number): number {
+  const wall = t + cityOffsetMs(t) - days * DAY;
+  let u = wall - cityOffsetMs(wall - cityOffsetMs(t));
+  if (u + cityOffsetMs(u) !== wall) u = wall - cityOffsetMs(u);
+  return u;
+}
+/** The same clock hour a week, two weeks ... eight weeks before `t`, as an ODSQL condition on `date`. */
+export const weeksBefore = (t: number) => Array.from({ length: 8 }, (_, i) => `date = date'${iso(sameHourBefore(t, (i + 1) * 7))}'`).join(' or ');
 
 export interface CaseyInput { rows: any[]; usual?: Map<string, { mean: number; days: number }>; usualHour?: number; now: number }
 /**
@@ -317,7 +406,8 @@ function caseyEntity(r: any, t: number, now: number, usual?: Map<string, { mean:
 }
 
 /** Casey's street counters as a feed. */
-export const CASEY_FEED = { id: 'casey-pedestrian-hourly', name: "The City of Casey's street counters", rest: 'Each counter shows its usual for the hour until three hours running reach 40% of it.' };
+/** Casey's feed is never judged by its share (`judgeCasey`): it is down only when nothing new comes, and its words say so. */
+export const CASEY_FEED = { id: 'casey-pedestrian-hourly', name: "The City of Casey's street counters", late: 'Each counter shows its usual for the hour until the counts come again.' };
 
 /**
  * Judge Casey's street channels on the newest hour `hour` (its start), from their rows over the hours asked for (`rows`, every
@@ -329,7 +419,9 @@ export const CASEY_FEED = { id: 'casey-pedestrian-hourly', name: "The City of Ca
  * been silent. `stale`, when no channel has sent anything newer than it should, is the end of the newest hour sent: the feed is
  * missing, and the channels keep their standings.
  */
-export function judgeCasey({ rows, usual, usualHour, hour, from, now, k, table, stale, lastActive }: { rows: any[]; usual?: Map<string, { mean: number; days: number }>; usualHour?: number; hour: number; from: number; now: number; k: Kept; table?: Map<string, CountSite>; stale?: number | null; lastActive?: Map<string, number> }): Entity[] {
+export function judgeCasey({ rows, usual, usualHour, hour, from, now, k, table, stale, lastActive, whole }: { rows: any[]; usual?: Map<string, { mean: number; days: number }>; usualHour?: number; hour: number; from: number; now: number; k: Kept; table?: Map<string, CountSite>; stale?: number | null; lastActive?: Map<string, number>;
+  /** every row of `hour` is in: the hour looked at again once a newer one has come */
+  whole?: boolean }): Entity[] {
   const by = new Map<string, Map<number, any>>(), newest = new Map<string, any>();
   for (const r of rows ?? []) {
     const t = Date.parse(r.date), id = String(r.dev_netid ?? ''); if (!id || !Number.isFinite(t) || !STREETS.includes(r.dev_site)) continue;
@@ -338,24 +430,30 @@ export function judgeCasey({ rows, usual, usualHour, hour, from, now, k, table, 
   }
   const ids = new Set([...by.keys(), ...[...(table?.keys() ?? [])].filter((x) => x.startsWith('casey-pedestrian-hourly:')).map((x) => x.split(':')[1])]);
   const usualAt = (id: string) => (t: number) => tableUsual(table?.get(`casey-pedestrian-hourly:${id}`), t);
-  // the feed: the channels that sent a row marked Active for this hour, against their usual
-  let counted = 0, sum = 0;
-  for (const id of ids) {
-    const u = usualAt(id)(hour), r = by.get(id)?.get(hour); if (u == null || r?.dev_label !== 'Active') continue;
-    sum += u; counted += num(r.val_calibrated);
-  }
-  k.feed = step(k.feed, stale !== undefined ? staleFeed(hour, stale ?? undefined) : judgeFeed({ at: hour, counted, usual: sum }));
+  // the feed steps down only when the portal has nothing new: its channels are never judged together by their share, however
+  // many report. Judged so, they stepped down 32 times in 19 weeks, 26 of them between midnight and 7 am, and in every hour
+  // that failed a channel had counted nobody: a fault of one channel, which the counter rule finds channel by channel
+  // (handoff-quality.md, finding 5 of the review of 8 December, and 5b of the second). What the look held: the hour's rows
+  // marked Active with a count; a later look at the hour holding fewer is the portal failing, and fails the poll.
+  const held = [...by.values()].filter((m) => { const r = m.get(hour); return r?.dev_label === 'Active' && r.val_calibrated != null; }).length;
+  const v: Verdict = stale !== undefined ? staleFeed(hour, stale ?? undefined) : { at: hour, says: 'holds', held };
+  if (fewer(k.feed, v)) throw new Unsound(`Casey's counters: the hour from ${new Date(hour).toISOString()} holds ${held} channels, fewer than when it was last read`);
+  k.feed = step(k.feed, v);
+  // a channel is judged on the hours asked for, the newest included: never on none
+  const judging = stale === undefined && !k.feed.late && hour >= from;
   const out: Entity[] = [];
   for (const id of ids) {
     const last = newest.get(id); if (last?.dev_label === 'Deactivated') continue;
-    // the hours since its last Active row, where that was before the hours asked for (about three months at most)
-    const before = lastActive?.get(id), hours: CounterHour[] = before != null && before < from ? quietHours(before, from - HOUR, usualAt(id), from, 24 * 92) : [];
+    // the hours since its last Active row, where that was before the hour before the hours asked for (about three months at
+    // most); one in that hour leaves none quiet before them, and the first of them is the first after a row
+    const before = lastActive?.get(id), hours: CounterHour[] = before != null && before < from - HOUR ? quietHours(before, from - HOUR, usualAt(id), from, 24 * 92) : [];
     for (let t = from; t <= hour; t += HOUR) {
       const r = by.get(id)?.get(t);
-      hours.push({ at: t, n: r?.dev_label === 'Active' && r.val_calibrated != null ? num(r.val_calibrated) : null, usual: usualAt(id)(t), ...(t === from && !hours.length ? { open: true } : {}) });
+      hours.push({ at: t, n: r?.dev_label === 'Active' && r.val_calibrated != null ? num(r.val_calibrated) : null, usual: usualAt(id)(t), ...(t === from && !hours.length && before !== from - HOUR ? { open: true } : {}) });
     }
     const c = (k.counters[id] ??= {});
-    if (stale === undefined) c.st = step(c.st, judgeCounter(hours));
+    // a channel's rows land up to half an hour apart: one with no row yet for the hour is judged on it once the hour is whole
+    if (judging && (whole || by.get(id)?.has(hour))) c.st = step(c.st, judgeCounter(hours));
     const shown = shownAs(c.st, k.feed), site = table?.get(`casey-pedestrian-hourly:${id}`);
     // a counted channel shows its newest row marked Active from the last three hours, as it always has
     const fresh = [...(by.get(id)?.values() ?? [])].filter((r) => r.dev_label === 'Active' && r.val_calibrated != null && now - Date.parse(r.date) <= 3 * HOUR).sort((a, b) => Date.parse(b.date) - Date.parse(a.date))[0];
@@ -365,14 +463,14 @@ export function judgeCasey({ rows, usual, usualHour, hour, from, now, k, table, 
       out.push({ ...e, props: { ...e.props, quality: quality(shown, feed, now, { walk: [num(fresh.val_calibrated), tableUsual(site, t) ?? null] }) } });
       continue;
     }
+    const tu = usualAt(id)(hour);
+    // counted, with no row for this hour: no count for it, as the other counters say, so its usual where it has one; off the
+    // map otherwise
+    if (shown.state === 'counted' && tu == null) continue;
     const ref = last ?? (site ? { dev_netid: id, devicename: site.name.split(', ').slice(1).join(', ').split(':')[0], dev_site: site.name.split(', ')[0], loc_lat: site.lat, loc_lng: site.lon } : undefined);
     const e = ref && caseyEntity(ref, hour, now); if (!e) continue;
-    const tu = usualAt(id)(hour);
-    // counted, but with nothing yet for this hour: shown as the usual, and nothing on it taken as a count
-    const q = shown.state === 'counted'
-      ? { ...quality(shown, feed, now, { walk: [null, tu ?? null] }), state: 'missing' as const, why: 'Missing: no count for this hour yet.' }
-      : quality(shown, feed, now, { walk: [null, tu ?? null] });
-    out.push(usualEntity(e, [[`Usual, ${KIND_LABEL[kindOfDay(hour)]} ${span(hour, hour + HOUR)}`, tu]], q, CASEY_FEED.name));
+    const q = quality(shown, feed, now, { walk: [null, tu ?? null] });
+    out.push(usualEntity(e, [[`Usual, ${KIND_LABEL[kindOfDay(hour)]} ${span(hour, hour + HOUR)}`, tu, tableDays(site, hour)]], shown.state === 'counted' ? noCount(q) : q, { name: CASEY_FEED.name, st: k.feed }, now, hour));
   }
   return out;
 }
@@ -382,6 +480,92 @@ let caseyLast = { day: '', last: new Map<string, number>() };
 /** Each street channel's newest row marked Active, from the portal's whole window: since when a silent channel has been. */
 export const caseyLastActive = (rows: any[]) => new Map((rows ?? []).map((r) => [String(r.dev_netid), Date.parse(r.last)] as [string, number]).filter(([, t]) => Number.isFinite(t)));
 
+/**
+ * One poll of the count lines at `now`: the newest hour from the API, judged; the lines' places from the archive once a day; and,
+ * for a server starting without its store, the past from the archive, replayed (tools/movement/quality_cold.ts measures this
+ * under production's heap).
+ */
+export async function pollLines(ctx: AdapterContext, now: number, rule: Rule = RULE): Promise<void> {
+  const today = cityDate(now), table = countsTable();
+  let k = kept(ctx);
+  // the portal answers max() over this dataset once per row, so the newest hour is asked for by order
+  // a row dated in the future is none yet: the newest hour asked for is one that has ended
+  const top = await ctx.json(q(`${TAC}/records`, { select: 'datetime', where: `datetime <= date'${iso(now - HOUR)}'`, order_by: 'datetime desc', limit: '1' }), { timeoutMs: 30000 });
+  // a body without a list is a failed request; an empty list, from a dataset that holds years of hours, is the API failing:
+  // a failed poll, until it has answered empty for ten minutes (`emptyAnswer`)
+  if (!Array.isArray(top?.results)) throw new Error('count lines: the API answered with no list');
+  const newest = Date.parse(top.results[0]?.datetime);
+  if (Number.isFinite(newest)) k.newest = newest + HOUR;
+  // the lines come about an hour and a quarter after their hour ends; three hours after it the feed has gone quiet
+  const due = Math.floor((now - 78 * MIN) / HOUR) * HOUR - HOUR, behind = Number.isFinite(newest) && now - (newest + HOUR) > 3 * HOUR;
+  const cold = !k.feed;
+  if (!lineDay.places.size) lineDay.places = storedPlaces(ctx);
+  if (cold || !lineDay.places.size || (lineDay.day !== today && now >= lineDay.retry)) {
+    const pause = yielder();
+    let a: Awaited<ReturnType<typeof archive>> | undefined;
+    try { a = await archive(ctx, now, cold, pause); } catch (e) {
+      // the places it had serve while the archive's host is down, and it is asked again in an hour
+      if (cold || !lineDay.places.size) throw e;
+      lineDay.retry = now + HOUR;
+      ctx.log?.(`archive unread, the lines' places kept from ${lineDay.day || 'the store'}: ${String((e as Error)?.message ?? e).slice(0, 160)}`);
+    }
+    if (a) {
+      // a line the archive no longer places (silent since before the month it reads) keeps the place it had
+      lineDay = { day: today, places: new Map([...lineDay.places, ...a.places]), retry: 0 };
+      try { ctx.cacheSet?.('places', [...lineDay.places], 30 * DAY); } catch { /* optional */ }
+      // a server starting without its store reads its past from the archive, so that it knows when a fault began
+      // kept at once: a request that fails after it does not cost the replay again
+      // this month's file unread, the past is last month's alone: a fault that began this month is dated from now
+      if (a.unread) ctx.log?.(`archive: this month's file unread, ${a.unread}; ${cold ? "the past replayed from last month alone, so a fault that began this month is dated from this start" : "the lines placed from last month's"}`);
+      if (cold) {
+        Object.assign(k, await replayLinesAsync(a.hours!, a.places, table, (Number.isFinite(newest) ? newest : due) - HOUR, pause));
+        // the API answering empty, the archive's newest hour is when the newest count came, for the words and the entities' time
+        if (k.newest == null) { let m = -Infinity; for (const t of a.hours!.keys()) if (t > m && t < now) m = t; if (m > -Infinity) k.newest = m + HOUR; }
+        keep(ctx, k);
+      }
+    }
+  }
+  if (!lineDay.places.size) throw new Error('count lines: the archive placed no line');
+  let list: Entity[] | undefined;
+  if (Number.isFinite(newest) && !behind) {
+    const at = newest;
+    // the hour judged before, while it was the newest, is judged again, whole, once a newer hour has come: its rows may have
+    // come in after it was last seen (a feed catching up publishes an hour's first rows, then the next hour's). Within a day:
+    // the lines alive are asked for the newest hour, and an hour older, a server or the API away that long, is past closing
+    const again = k.feed?.was && k.feed.at != null && k.feed.at < at && k.feed.at >= at - DAY ? k.feed.at : undefined;
+    const hourRows = (t: number) => ctx.json(q(`${TAC}/exports/json`, { select: 'countlineid,countlinename,datetime,classcounts_pedestrian,classcounts_cyclist,classcounts_escooter', where: `datetime = date'${iso(t)}'` }), { timeoutMs: 60000 });
+    // the lines alive, asked over the week before; for a feed that was only late, from a day before its newest count too, so
+    // that the lines counting when it went quiet, and still to come, are known however long it was away (forty days at most)
+    const quiet = k.feed?.late && k.feed.reason?.code === 'stale' ? k.feed.reason.since : undefined;
+    const aliveFrom = Math.min(at - 8 * DAY, quiet != null ? Math.max(quiet - DAY, at - 40 * DAY) : Infinity);
+    const [rows, alive, before] = await Promise.all([
+      hourRows(at),
+      ctx.json(q(`${TAC}/exports/json`, { select: 'countlineid,max(datetime) as last', where: `datetime >= date'${iso(aliveFrom)}' and datetime < date'${iso(at)}'`, group_by: 'countlineid' }), { timeoutMs: 60000 }),
+      again != null ? hourRows(again) : undefined,
+    ]);
+    if (!Array.isArray(rows) || !Array.isArray(alive)) throw new Error('count lines: the API answered with no list');
+    // the hour the API has just named its newest, answered with no rows, is taken as the API answering empty; so is no line
+    // alive in the days asked over, where the store holds a line's count from them
+    const aliveSound = alive.length > 0 || !Object.values(k.counters).some((c) => c.hours?.some((h) => !!h.n && h.at >= aliveFrom && h.at < at));
+    if (rows.length && aliveSound) {
+      // a look again that holds fewer lines than the one before is set aside: nothing is judged from it, and it shows nothing
+      if (again != null) {
+        try { stepLines({ rows: before, alive, places: lineDay.places, table, hour: [again, again + HOUR], k, rule, whole: true }); } catch (e) { if (!(e instanceof Unsound)) throw e; }
+      }
+      list = judgeLines({ rows, alive, places: lineDay.places, table, hour: [at, at + HOUR], now, k, rule });
+      delete k.empty;
+    }
+  }
+  if (!list) {
+    // nothing new: the newest hour three hours old, or the API answering empty for ten minutes (until then the poll fails here)
+    if (behind) delete k.empty; else k = emptyAnswer(ctx, now, Number.isFinite(newest) ? "count lines: the newest hour's rows, or the lines alive," : 'count lines: the newest hour');
+    list = judgeLines({ rows: [], alive: [], places: lineDay.places, table, hour: [due, due + HOUR], now, k, rule, stale: (behind ? newest + HOUR : k.newest) ?? null });
+  }
+  ctx.note?.(feedNote(k.feed, now, LINES));
+  keep(ctx, k);
+  ctx.setEntities(list);
+}
+
 export default defineAdapter([
   {
     /**
@@ -390,31 +574,7 @@ export default defineAdapter([
      * the usual from the counts table. Each line and the feed as a whole are judged every hour (`judgeLines`).
      */
     id: 'com-transport-activity-counts', intervalMs: 15 * MIN, staleAfterMs: 4 * HOUR,
-    async poll(ctx) {
-      const now = Date.now(), today = cityDate(now), k = kept(ctx), table = countsTable();
-      // the portal answers max() over this dataset once per row, so the newest hour is asked for by order
-      const top = await ctx.json(q(`${TAC}/records`, { select: 'datetime', order_by: 'datetime desc', limit: '1' }), { timeoutMs: 30000 });
-      const newest = Date.parse(top?.results?.[0]?.datetime);
-      // the lines come about an hour and a quarter after their hour ends; three hours after it the feed has gone quiet
-      const due = Math.floor((now - 78 * MIN) / HOUR) * HOUR - HOUR, stale = !Number.isFinite(newest) || now - (newest + HOUR) > 3 * HOUR;
-      const cold = !k.feed;
-      if (cold || lineDay.day !== today || !lineDay.places.size) {
-        const a = await archive(ctx, now, cold);
-        lineDay = { day: today, places: a.places };
-        // a server starting without its store reads its past from the archive, so that it knows when a fault began
-        if (cold) Object.assign(k, replayLines(a.hours, a.places, table, undefined, (Number.isFinite(newest) ? newest : due) - HOUR));
-      }
-      if (!lineDay.places.size) throw new Error('count lines: the archive placed no line');
-      const at = stale ? due : newest;
-      const [rows, alive] = stale ? [[], []] : await Promise.all([
-        ctx.json(q(`${TAC}/exports/json`, { select: 'countlineid,countlinename,datetime,classcounts_pedestrian,classcounts_cyclist,classcounts_escooter', where: `datetime = date'${iso(at)}'` }), { timeoutMs: 60000 }),
-        ctx.json(q(`${TAC}/exports/json`, { select: 'countlineid,max(datetime) as last', where: `datetime >= date'${iso(at - 8 * DAY)}' and datetime < date'${iso(at)}'`, group_by: 'countlineid' }), { timeoutMs: 60000 }),
-      ]);
-      const list = judgeLines({ rows, alive, places: lineDay.places, table, hour: [at, at + HOUR], now, k, stale: stale ? (Number.isFinite(newest) ? newest + HOUR : due) : undefined });
-      ctx.note?.(feedNote(k.feed, now, LINES.rest));
-      keep(ctx, k);
-      ctx.setEntities(list);
-    },
+    poll: (ctx) => pollLines(ctx, Date.now()),
   },
   {
     /**
@@ -424,30 +584,60 @@ export default defineAdapter([
      */
     id: 'casey-pedestrian-hourly', intervalMs: 15 * MIN, staleAfterMs: 4 * HOUR,
     async poll(ctx) {
-      const now = Date.now(), k = kept(ctx), from = Math.floor((now - 2 * DAY) / HOUR) * HOUR, today = cityDate(now);
+      const now = Date.now(), from = Math.floor((now - 2 * DAY) / HOUR) * HOUR, today = cityDate(now), due = Math.floor(now / HOUR) * HOUR - 2 * HOUR;
+      let k = kept(ctx);
       const rows: any[] = await ctx.json(q(`${CASEY}/exports/json`, {
         select: 'date,dev_site,devicename,location_desc,dev_netid,dev_label,val_calibrated,loc_lat,loc_lng', where: `${streets} and date >= date'${iso(from)}'`,
       }), { timeoutMs: 30000 });
-      const active = rows.filter((r) => r.dev_label === 'Active').map((r) => Date.parse(r.date)).filter(Number.isFinite);
-      // the channels come an hour or two after their hour; the newest hour any Active channel has sent is the one judged
-      const newest = active.length ? Math.max(...active) : NaN, due = Math.floor(now / HOUR) * HOUR - 2 * HOUR;
-      const stale = !Number.isFinite(newest) || now - (newest + HOUR) > 4 * HOUR, hour = stale ? due : newest;
-      if (!stale && caseyBase.hour !== hour) {
-        const base = await ctx.json(q(`${CASEY}/exports/json`, {
-          select: 'dev_netid,avg(val_calibrated) as n,count(*) as days', where: `dev_label = 'Active' and ${streets} and (${weeksBefore(hour)})`, group_by: 'dev_netid',
-        }), { timeoutMs: 30000 });
-        caseyBase = { hour, usual: caseyUsual(base) };
-      }
+      // a body that is not a list is a failed request; an empty list, from a portal that keeps every channel's last four months,
+      // is the portal failing: a failed poll, until it has answered empty for ten minutes (`emptyAnswer`)
+      if (!Array.isArray(rows)) throw new Error("Casey's counters: the portal answered with no list");
+      // a row dated in the future is none yet
+      for (let i = rows.length - 1; i >= 0; i--) if (!(Date.parse(rows[i].date) <= now)) rows.splice(i, 1);
       if (caseyLast.day !== today) {
         try {
-          caseyLast = { day: today, last: caseyLastActive(await ctx.json(q(`${CASEY}/exports/json`, { select: 'dev_netid,max(date) as last', where: `dev_label = 'Active' and ${streets}`, group_by: 'dev_netid' }), { timeoutMs: 30000 })) };
+          const last = await ctx.json(q(`${CASEY}/exports/json`, { select: 'dev_netid,max(date) as last', where: `dev_label = 'Active' and ${streets}`, group_by: 'dev_netid' }), { timeoutMs: 30000 });
+          // every channel has a row marked Active in the portal's window: an empty answer, or none, is asked again next poll
+          if (Array.isArray(last) && last.length) caseyLast = { day: today, last: caseyLastActive(last) };
         } catch { /* without it a channel silent for days says "since at least" the hours asked for */ }
       }
-      const list = judgeCasey({
-        rows: stale ? rows.filter((r) => Date.parse(r.date) <= hour) : rows, usual: caseyBase.usual, usualHour: caseyBase.hour, hour, from, now, k, table: countsTable(), lastActive: caseyLast.last,
-        ...(stale ? { stale: Number.isFinite(newest) ? newest + HOUR : null } : {}),
-      });
-      ctx.note?.(feedNote(k.feed, now, CASEY_FEED.rest));
+      let list: Entity[];
+      if (!rows.length) {
+        // nothing in two days: the portal answering empty for ten minutes (until then the poll fails here)
+        k = emptyAnswer(ctx, now, "Casey's counters: the two days asked for");
+        // a server that has never seen a count: when the newest Active row came, from the channels'
+        if (k.newest == null && caseyLast.last.size) k.newest = Math.max(...caseyLast.last.values()) + HOUR;
+        list = judgeCasey({ rows: [], usual: caseyBase.usual, usualHour: caseyBase.hour, hour: due, from, now, k, table: countsTable(), lastActive: caseyLast.last, stale: k.newest ?? null });
+      } else {
+        delete k.empty;
+        const active = rows.filter((r) => r.dev_label === 'Active').map((r) => Date.parse(r.date)).filter(Number.isFinite);
+        // the channels come an hour or two after their hour; the newest hour any Active channel has sent is the one judged
+        const newest = active.length ? Math.max(...active) : NaN;
+        const stale = !Number.isFinite(newest) || now - (newest + HOUR) > 4 * HOUR, hour = stale ? due : newest;
+        if (Number.isFinite(newest)) k.newest = newest + HOUR;
+        if (!stale && caseyBase.hour !== hour) {
+          const base = await ctx.json(q(`${CASEY}/exports/json`, {
+            select: 'dev_netid,avg(val_calibrated) as n,count(*) as days', where: `dev_label = 'Active' and ${streets} and (${weeksBefore(hour)})`, group_by: 'dev_netid',
+          }), { timeoutMs: 30000 });
+          caseyBase = { hour, usual: caseyUsual(base) };
+        }
+        // a server that has never seen a count, the portal holding none marked Active: when the newest came, from the channels'
+        if (k.newest == null && caseyLast.last.size) k.newest = Math.max(...caseyLast.last.values()) + HOUR;
+        // the hour judged before, judged again whole once a newer one has come (the portal's rows are all in hand), where it lies
+        // in the hours asked for: one older, a server or the portal away two days, has no rows here to judge
+        if (!stale && k.feed?.was && k.feed.at != null && k.feed.at < hour && k.feed.at >= from) {
+          const again = k.feed.at;
+          // one that holds fewer channels than the look before is set aside: nothing is judged from it, and it shows nothing
+          try {
+            judgeCasey({ rows: rows.filter((r) => Date.parse(r.date) <= again), usual: caseyBase.usual, usualHour: caseyBase.hour, hour: again, from, now, k, table: countsTable(), lastActive: caseyLast.last, whole: true });
+          } catch (e) { if (!(e instanceof Unsound)) throw e; }
+        }
+        list = judgeCasey({
+          rows: stale ? rows.filter((r) => Date.parse(r.date) <= hour) : rows, usual: caseyBase.usual, usualHour: caseyBase.hour, hour, from, now, k, table: countsTable(), lastActive: caseyLast.last,
+          ...(stale ? { stale: Number.isFinite(newest) ? newest + HOUR : k.newest ?? null } : {}),
+        });
+      }
+      ctx.note?.(feedNote(k.feed, now, CASEY_FEED.late));
       keep(ctx, k);
       ctx.setEntities(list);
     },

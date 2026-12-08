@@ -484,6 +484,36 @@ part of the contract.
   `why` names the fixture and says that the size comes from the ground's capacity.
 - *The people's moment* is the clock's, not the light preview's.
 
+**Amendments from wave 2** (8 December 2026), decided by the orchestrating session on M's hand-over and its review.
+Each stands as part of the contract once N's third bake carries it.
+
+- *Riders who walk across.* Bit 7 of a link's byte 1, which the contract left as 0, says "riders walk their bicycles
+  here". The bake sets it, with the riding bit, on the walk-only links of any walk of up to 30 m between riding
+  links (M's rule, `model.pushAcross`, built in the bake as `paths.push_gaps`), so the riding network no longer
+  stops at an untagged crossing or connecting footway: the Harbour Bridge's cycleway reaches Upper Fort Street. The
+  rule is geometry alone: a walk-only link of 30 m or less opens where the walk to it from a riding node, along it,
+  and on to a riding node comes to 30 m or less. The walk may return to the node it left, so a dead end of up to 15 m
+  off a riding link carries the mark too, and so do short flights of steps. It opens 1,314 km in Sydney and 1,988 km
+  in Melbourne, most of it crossings and the footpath corners beside them. Which of these a rider takes is the
+  model's judgement (it prices a push at four times a ride), and no cost of the model's is in the bake. **With bit 7
+  the riding bit means a rider on foot:** anything that draws or describes riding reads bit 7 with it, and says a
+  rider walks there only where the week has riders. On a bake that carries the bit the model runs no rule of its
+  own.
+- *One footway where the ground has one.* Where a footpath the bake inferred doubles a footway mapped as its own
+  way, the bake leaves one, so a route's people are not all laid on one of two lines a few metres apart. The bake's
+  test for a mapped footway begins 3 m inside the kerb it assumes (it began 0.5 m inside), never nearer than 1 m to
+  the street's centreline: N measured that this drops 129 km of inferred footpath in Sydney and 157 km in
+  Melbourne, 40 m of it in each city with no mapped footway within 10 m, and brings doubled stretches of 20 m or
+  more from 121 to 13 km and from 174 to 43 km with every checked route unchanged.
+- *A station's nodes are marked.* Every node `city/stations.json` lists carries its entry's kind in byte 6, and a
+  pulse may start at any marked node an entry lists, a stop's and a wharf's as well as a station's.
+- *A join takes the nearest.* `attach_ends` joins an end to the nearest line within 0.3 m, and of two as near the
+  smaller key, so a change in one place cannot turn a join in another.
+- *`fit` is banded by the model's volume*, which is what the page knows of a link, in people an average weekday
+  for both modes; and it carries, beside the model's record, the record of a flat guess (the other sites' median
+  count) and the rank correlation, so that what a visitor unfolds can be stated truthfully.
+- *A count corrects, and a link is called observed, only where the fit would have taken that count.*
+
 **The site's words** (Viveka's verdict on the sheets' panels, 8 December 2026; applied in `4c86fa5`, merged here at
 `48f92a0`). They bind every string a visitor reads: a panel's lines, a note or a status the server writes, a pulse's
 `why`, a sentence in the feed, a source's name where a panel shows it, and the registry fields the Sources panel
@@ -967,6 +997,431 @@ session in its own worktree cut from this branch at the commit that records this
   so no stop status and no fullness is in them: an hour of whole snapshots, with both, is recorded for L once
   Transport for NSW answers again, and anything that needs the keyed feed itself is run here.
 
+**The hand-overs of the small hours** (8 December 2026, about 4 am). N's follow-up, M, L and Q's second round all
+handed over within the hour. Each was read against its diff here, and Q, L and M each went to an independent reviewer
+as well, a subagent given the code and the rules and not this session's opinion.
+
+- **N's follow-up is merged** (c96ca1b; N's d9c99d0 and 053f6ba). Checked here: the bake's 167 tests pass; against
+  the pinned cities only the `p` tiles, `stations.json`, `meta.json`'s `built`, `stations` and `v`, and the order
+  within 162 and 141 `l` tiles differ (`compare_city.py`, and `diff -rq` beside it); every key `city/stations.json`
+  lists is the end of a walking link in the `p` tiles, in both cities (364 of 364 entries in Sydney, 1,327 of 1,328
+  in Melbourne, Caroline Springs out of reach); Pitt Street Mall's link is 19.0 m wide and allows riding by its tag.
+  The second bakes are in N's worktree, Sydney `7eae6431e1` and Melbourne `30281ba2ee`. What the check turned up
+  and the hand-over left, for N's third round: one of Union Station's two nodes (`vic:rail:UNN`, key 1511308726)
+  lies 424 m from the station, on a street corner, placed from one of its platform ids; `attach_ends` takes the
+  first line within 0.3 m that the search returns and not the nearest, so a change anywhere can turn a join
+  kilometres away (decided here: the nearest, and of two as near the smaller key, now, while nothing keeps a link's
+  id); and R's `leaving()` starts a pulse only at a node marked as a station's entrance, which leaves out 83
+  stations in Sydney, 94 in Melbourne, and every stop and wharf (decided here: the bake marks in byte 6 the nodes it
+  lists, by the entry's kind, and R starts a pulse at any marked node an entry lists).
+- **L is not merged.** Its review: nothing in it can stall or crash a running server, and its measures under node 22
+  and 640 MB hold (ticks of 4 to 23 ms, 170 ms the first; heap 103 to 146 MB). But it is not dormant: it gates on
+  `shared/movement/<id>/stations.json`, which both cities ship, and never reads `meta.json`, so a deploy would run
+  it in both live cities, write its rows, and put its sentences in the City activity feed (confirmed here by
+  reading). A malformed table stops the server starting, since `presentHour` is called outside `safe`. And some
+  sentences say what is not so: a public holiday's ratio taken against a weekday's usual and called a Sunday's; "3
+  of the last 6 buses" from six; a weather reading twenty hours old read as now; a fixture at one ground released
+  from its neighbour's capacity. All back with L, a finding to a commit. **Decided here, on the history rows** (1.6
+  to 2.7 GB a city a month as written): pulses are left out of the row written to history and `movement` is written
+  once per five-minute block, the one reader (`/api/history/context`) flooring its time to five minutes anyway; L
+  may make that change in `server/src/core/` as narrowly as it can be made. **New for Viveka:** the reading's
+  sentences reach the City activity feed, which is a change to what a visitor reads, so L makes a page of every
+  sentence it can say, with real examples, for her before any deploy. L's last check still waits for the morning's
+  recording.
+- **M is not merged.** The model ran on both of N's bakes in both cities; `validate.ts` passes its files; its
+  writes change only `w`, `r` and `meta.json`'s `v` and `movement` (its own proof, and the reviewer's parse of all
+  8,133 tiles). Its ten busiest links are places a resident would name, and the Harbour Bridge comes within ×1.09
+  (cycleway) and ×1.48 (walkway). **Its level is weak and it says so:** of the sites left out of the fit, within a
+  factor of two are 51% of Sydney's walking, 29% of Melbourne's, 44% and 37% of riding; both centres are
+  under-stated, Melbourne's to a third. The review added what the hand-over did not have: a flat guess (the other
+  sites' median count) does as well or better on level in three of the four (63 of 187 against the model's 55 for
+  Melbourne walking, 60 of 110 against 48 for Sydney riding, 30 of 63 against 23 for Melbourne riding; only Sydney
+  walking beats it, 63 against 48), while the model does rank the sites (Spearman 0.64 to 0.72; Melbourne riding
+  0.39). The correction toward counts lifts Melbourne walking, each site's own count withheld, from 61 to 102 of
+  209 within two. Faults the review found, each run or read again here, all back with M: `fit` is banded by the
+  count while the page looks a link up by the model's volume, so the page would quote the wrong record; the
+  correction takes counts the fit refuses (25 partial cross-sections marked observed, a Casey counter at half a
+  person a day emptying its link); where two counts meet, the order of the file decides; a junction's count is set
+  against every link within 30 m, which measures how the bake cut the junction; a site where the model lays
+  nothing keeps volume 0 whatever was counted (Southern Cross Bridge, 17,033 a day); the write is not atomic and a
+  failed proof exits 0. **M's three decisions, made here:** (a) the survey's kilometres stay held over the whole
+  city, because the reviewer ran all three and it is not the cause (Melbourne walking 55 of 187 whole, 59 on the
+  suburbs alone, 60 not held); the fit scales the walks from rail to 0.22 and from tram to 0.32 either way, so the
+  fault to look for is in the loads, and M looks before anything is tuned; (b) the gaps riders walk across go into
+  the bake, flagged (the contract's amendments from wave 2); (c) footways mapped twice are merged in the bake, N
+  measuring first. M runs again on N's third bake.
+- **N's third round** is under way: the nearest join, the stations' marks, Union Station's stray node, the gaps
+  riders walk across, and a measure of the doubled footways; it bakes on this session's word. **For R, when N's
+  round is merged:** a pulse at any marked node an entry lists; riders at walking pace on a flagged link; then the
+  sheets drawn again on the model's weeks, which is what goes to Viveka.
+- **Q's second round is not merged** (see "Toward the first deploy").
+
+**At first light** (8 December 2026, about 6 am). N, M and L handed over again; Q was still measuring its third
+round.
+
+- **N has the word to bake**, Melbourne then Sydney, on commits 0f47fc9 and db70b8b (173 bake tests pass, run
+  here) and one more for the footways. Two decisions it asked for, made here and written into the contract's
+  amendments above. *The gaps riders walk across:* M's rule as built, steps kept. It is the rule the model's
+  results were got with, link for link; the Harbour Bridge's steps are among them; the narrower rule N measured
+  (open a walk only where riding round is four times as far, 443 and 566 km) would put the model's cost into the
+  bake. The price is that 1,314 and 1,988 km of footpath and crossing carry the riding bit, and R's people code,
+  the one reader of that bit outside the model, must read bit 7 before any `p` tile reaches a visitor. *Footways
+  mapped twice:* N's 3 m rule. N's measure also says what the rule cannot do: in the centres most parallels are
+  mapped footways beside mapped footways (36 km in Sydney, 15 km in Melbourne), which the bake keeps, so the
+  centres' empty links are the model's or the drawing's to spread. Item 1 renumbers about 8,460 links in Sydney
+  and 44,800 in Melbourne: whatever is keyed by link id is matched again. Union Station's far node came from a
+  rail replacement bus stop, which the bake now skips (245 such stops in the feeds), so S drops nothing.
+- **M's second round** (to 47d0f02) mends the review's nine findings, a commit and a failing-first test each, and
+  is not yet checked: it goes to an independent reviewer once its tables are the third bake's. On the second bake
+  with the mends Sydney's riding is 63 of 110 within two (48 before; flat guess 60), Sydney's walking 63 of 123
+  (flat guess 47) and Melbourne's walking 56 of 187, below its flat guess of 63. Its look at the walks from
+  stations found that the fit gives them next to nothing whether or not the survey's kilometres are held, that
+  four count lines at Melbourne's station mouths hold three quarters of the pull, and two faults: every walk
+  leaves by the entrance nearest its destination, a lift as readily as the stairs (Melbourne Central's Swanston
+  Street lift, 25,567 a weekday at scale one against 630 counted), and the walks are long against the surveys
+  (0.63 km in Melbourne and 0.68 in Sydney against legs of 0.50 and 0.6). **Decided here, for M to do while N
+  bakes:** a station's walks are shared among its entrances by weight and distance, the weight from what
+  OpenStreetMap maps at each (if it cannot tell that lift from stairs, M stops and says so, and the kind comes
+  through S or N in a later round); the walks to stops are held to each city's own survey's mean leg, keeping the
+  published proportion between the walk to a train and to a tram or bus; the test on left-out sites before and
+  after each; nothing else tuned, and the fit not reshaped round four sites. M also reports, changing nothing,
+  what the three crossing and lane count lines among those four count against the links they are matched to. M
+  adds `baseline` and `rank` to `Fit` in `shapes.ts`.
+- **L's second round** (to b459dba) claims all of its review mended and the reading dormant until the baked city
+  names `movement`; an independent reviewer has it. Its sheet of every sentence
+  (`docs/active-travel/sentences.html` on its branch) goes to Viveka once the review has read the sentences. One
+  thing the sheet itself raises looks like a fault and is with the reviewer: the counters' sentence sets a Monday
+  night against a weekday mean that includes Friday nights ("28% fewer than the usual" at 11 pm on a Monday), so it
+  would say so every Monday.
+- **L's second round, reviewed** (8 December, about 6:20 am): safe to merge and to lie dormant, **not fit to wake**.
+  The reviewer started the server five ways and saw the gate hold (no timer, reading, history row or sentence
+  unless the baked city names `movement`), and measured it under node 22 and 640 MB (231 to 255 MB peak resident
+  for the whole process, a first reading 165 ms, a reading 5 to 18 ms). It is held out of the plan branch all the
+  same until its third round, because the plan branch is about to be deployed for Melbourne's counters and
+  Viveka's word covers that alone. Findings, the first, second, fourth and sixth run again here, all back with L:
+  the mend against a burst of arrivals at restart drops real trains in Sydney for good (Sydney Trains gives a
+  train a new id at Central: 107 of the timetable's 178 arrivals found at 8 am where 176 were before, Bondi
+  Junction's trains none), with its test loosened to pass; after midnight the counters' sentence names the wrong
+  day and passes the holiday rule; darkness alone makes the weather's sentence, sometimes falsely ("dark, where
+  this hour is light on 100% of days" at 7 am in late March, with no weather read); a reading that cannot be made
+  leaves the last one served with no age; a sentence that persists keeps the time it was first said; the ground's
+  sentence is said where no pulse is sent. **Decided here:** the counters' sentence is set against that day of the
+  week's usual and said only at 15% or more and beyond two standard deviations of that hour's ordinary spread
+  (the reviewer measured it said in 38% of the year's hours for walking as coded, 5% so); C adds each live
+  counter's mean by day of the week and each feed's spread by hour of the week to the counts table, as optional
+  fields, and until a table carries them the sentence is not said. Light is part of the hour's usual and makes no
+  sentence. A sentence about a counted hour carries that hour in its id. A reading carries its end, and **R's page
+  ignores one past it** (to go with R's other asks). For Viveka on the sheet: whether sentences that describe what
+  the map draws should carry a label of their own, where they are now marked "Inferred".
+
+**After the first deploy** (8 December 2026, about 9:15 am; the deploy itself is recorded under "Toward the first
+deploy").
+
+- **Merged into the plan branch:** C's follow-up (b32b046: `byWeekday` on all 446 live sites and `spread` on each
+  live feed, its means equal to the reviewer's independent working at every value by C's check; the table grows
+  from 497 to 825 KB) and N's third round (1eec561). N's third bakes, Melbourne 9a69060edf and Sydney c2e598723d,
+  were compared here byte for byte with the pinned cities b83ba1c6b2 and acfe1dcf21: only the `p` tiles,
+  `stations.json`, `meta.json` and 147 and 157 `l` tiles differ, and in Sydney `shapes.json`, the same content
+  with two bus routes' keys in another order (Viveka, asked by N: "Leave it"). Bit 7 is on 586,176 links in
+  Melbourne and 360,118 in Sydney, the model's rule's link for link by N's check; the Harbour Bridge's cycleway is
+  joined at both ends for a rider, its north end a ramp. On the trial merge the typecheck was clean, Melbourne's
+  575 and Sydney's 408 tests and the bake's 175 passed. Then the branch was brought up to `sydney` (6006c80).
+  **Sydney's pin has moved to ba401db6e8** (the measured junction at Springwood), so Sydney is baked again on
+  this code before any pin carries `p` tiles; the third bake serves the model and the drawing meanwhile. Still to
+  mend in the bake when it next runs: the tile lists in `meta.json` and the bus routes in `shapes.json` come out
+  in an order that differs between bakes.
+- **M** found, looking at the three count lines it was asked about, that a site's links were every parallel link
+  near its point, so the pieces of one footway in series were summed as if side by side (93 of Melbourne's 227
+  walking sites, 83 of Sydney's 133). Mended on its word here. Left-out sites within two after it: Sydney
+  walking 69 of 123 (63 before; flat guess 47), Melbourne walking 45 of 187 (56 before; flat guess 63), with
+  Melbourne's centre now at 0.29 of its counts. So Melbourne's level without counts is below a flat guess, and
+  what a visitor is shown near counters rests on the correction toward them. The mend exposed two more faults,
+  which M mends before it runs the third bakes: a site matched along its nearest link's direction, which at some
+  Sydney surveys runs across the counted street; and one correction factor for a link's whole week, weekend
+  included, which puts the Harbour Bridge walkway's weekday at 2.5 times its count. Decision 1 stopped or done
+  and decision 2 done, by its report: the walks to stops reach their survey means and the fit scales the walks
+  to trains about as before.
+- **L's third round** (to 8facaf8) claims the review's eight findings mended and awaits C's fields, now merged,
+  and the morning's recording, now whole (240 frames a city from 7:45 to 9:05 am; Sydney's with occupancy on
+  every bus, 104 of 200 trains, the Metro and 8 of 38 light rail vehicles). It goes to the same reviewer when the
+  counters' sentence is wired and the replays run.
+- **S** has the names the live feeds reported that its table lacks (Circular Quay's numbered wharves and Rose Bay
+  Wharf for the ferries; Wynyard, Central, Town Hall and Circular Quay Station for light rail) to check over the
+  whole recording and add.
+- **R** has its asks: bit 7 read wherever the riding bit is (walking pace there, nothing said of riding where
+  the week has no rider), a pulse at any marked node an entry lists, a reading past its end ignored. The sheets
+  on the model's weeks follow M's rerun.
+- **Q's next round** is the fifth review's later work (the bound on refusing a lesser look, a lines-alive answer
+  cut short, the empty mark forgotten at start, the failed-poll message's words, one test through the `Runner`
+  and `Store`) and a log of every poll of the three portals for 24 hours, which the decision on second looks
+  waits for.
+
+**Mid-morning** (8 December 2026, about 10:40 am). S, R, Q, L and M handed over within the hour.
+
+- **`sydney` moved to a72977d** at 9:40 am, from another session: the selection's outline, and the pedestrian
+  counters drawn as small green dots that buildings hide until near (`dot: 0.7` on the people layer). It went out
+  on top of the counters' deploy, so both servers restarted a second time that morning, and `sydney` on GitHub
+  holds it. The plan branch was brought up to it (1790c91).
+- **S's names, merged (6685a22).** Nine of the ten names the morning's feeds gave and the table lacked are on six
+  entries: Circular Quay Wharf 2 to 5 on Circular Quay's wharf, and Central, Town Hall, Wynyard, Circular Quay
+  and Westmead Station on the light rail stop beside each, which the feed names so only while a tram is on its
+  way there. Checked here: the table before and after differs in those six entries' names alone, no name stands
+  for two entries of one feed, and in the recording the vehicles giving each name are at or on their way to the
+  entry it joined. Rose Bay Wharf (154 sightings) has no entry, the week the ferry figures came from having no
+  call there; it stays listed as lacking until S's table is next built.
+- **R's three changes, merged (6cbb72e).** Read against the diff: a link with bit 7 carries its riders on foot
+  at a walker's pace, beside the bicycle up close; its panel speaks of riders only where the riding week has
+  them ("Some riders walk their bicycles here at this hour. Estimated by the model."); a tile without weeks puts
+  no default rider on one; a pulse leaves from any marked node an entry lists (entries with a link to leave by:
+  Sydney 198 to 362 of 364, Melbourne 215 to 1,327 of 1,327, by R's count); a reading past its `until` is no
+  reading and the typical week is drawn. On the merge the typecheck was clean, Sydney's 420 and Melbourne's 586
+  tests passed and both cities built. R has the word to spread the densities' recompute over frames on a new
+  reading, a reading's end and playback's jump (it was every tile in one frame, 12 to 16 ms, which L's reading
+  every 15 s would make four times a minute).
+- **Q's fifth round (e72416b), L's third (ced776d) and M's (c82caf4)** are each with an independent reviewer;
+  none is merged.
+
+**The sixth review of Q** (8 December 2026, about 11:15 am; the same reviewer, on round 5, `8236dfc..e72416b`).
+Verdict: round 5 does not replace round 4 on the live site. Its scripts are in the scratchpad's `review-q4/r5/`;
+`night-real.mts`, `purge.mts` and `cost.mts` were run again here and gave its figures.
+
+1. **A fault in both rounds, live now, found from the day's log.** After the night's emptying the City's
+   pedestrian table comes back holding only the minutes since about 1:10 am, not sixteen hours. The adapter takes
+   a counter with nothing in the table as silent from fourteen hours before the newest minute, so a counter that
+   has only counted nobody since 1:10 am is called missing over a span that usually sees thousands. Played back
+   on the real table's shape: eleven sound counters read "Missing: no count since at least 2 pm …" at 3:39 am,
+   nine at 6:39, six at 7:39, none at 8:39 (2,880 counter-minutes). On the live site at 10:37 am two counters
+   read "Missing: no count since at least 8 pm on 7 December", a since the table cannot show. **Q mends this
+   first and alone**, on round 4 with the pieces of round 5 the reviewer found sound (the failed polls' marks
+   kept in memory only, the words, the log tools) and without the two below; it is deployed that evening on the
+   reviewer's pass, before the table next empties.
+2. **The lines-alive check (b298ebf) has no bound.** One line gone from that answer for good puts the whole feed
+   on "Missing since …" for forty days while the other lines answer every hour. Decided: a line left out for
+   longer than ten minutes is that line's absence; the answer is taken and the others keep their counts.
+3. **The ten-minute bound (6e6829d) shows short figures as counts**: Melbourne Central 563 for an hour it
+   counted 1,877, twenty minutes over 97 counters; at 8% the feed impaired for 145 minutes. Round 4's cost there
+   is a gap and a list up to forty minutes old, and under the site's rule a gap breaks nothing where a wrong
+   count does. Decided: the bound returns in the reviewer's both-ways form (after ten minutes the lesser look is
+   taken so that the polls stop failing, and is shown as counts only if it qualifies against the usual; else
+   every counter shows its usual for that hour and no standing moves), and not before the day's log is whole,
+   since a table that drains slowly would still show 44 minutes of wrong counts in simulation and how the real
+   one drains is not yet known.
+4. A caveat that calls a lesser hour "the City revising it" states a guess; two Sources lines speak the code's
+   words ("the lines alive", "the days asked over"). Back to Q.
+
+The log so far (9:14 to 10:59 am): every request answered; new minutes in batches fifteen minutes apart, 25 to
+31 minutes old when first seen; each hour whole when first shown, 49 minutes after it ended; no sum, count or
+newest minute ever fell. Under production's limits round 5 costs what round 4 does.
+
+**L's third round, reviewed** (8 December 2026, about 11:45 am; the same reviewer, on ced776d; scripts in the
+scratchpad's `review-l2/r3/`). Safe to merge dormant: with no `movement` named the server starts the same twelve
+timers and answers `/api/snapshot` and `/api/sources` as before, byte for byte; ten spoilt or missing tables
+stopped nothing. All of round 2's findings are mended but one, half. Not yet fit to wake, for four matters of
+truth, the first run again here on the morning's recording:
+
+1. **Trains are counted at stations they pass.** A train's report is 50 s old at the median when the watch
+   looks, and a hold timed from the report is met on the second look at one stale report. Macdonaldtown: 54
+   arrivals in 80 minutes against 14.6 timetabled, among them T4 14, T9 6 and T8 1, lines that do not call
+   there; 15 of the 166 stations trains alone serve are at 1.5 times their timetable or more. The trains'
+   entities carry no speed and no stop status. Decided: a train is counted only where the station's entry
+   lists its line, and the hold is timed so that one stale report cannot meet it, the rule chosen on the
+   recording against the timetable station by station.
+2. **"4 of 4 buses reported standing room only"** counted only the buses that came to rest at one of the 69
+   bus stops in the stations table; the feed had 13 on the route, 6 at standing room. Decided: of every bus
+   the feed showed on the line in the block, said only with enough buses and a share that chance does not
+   make.
+3. The counters' sentence took a new id each quarter-hour, and so was said four times an hour. Its id is
+   the counted hour's.
+4. In history every reading is past its `until`, so playback, which now drops such a reading (R's change),
+   would apply none. The row kept carries its block's end.
+
+Words, decided: a pulse gives the vehicle's reported fullness as reported, observed, and no "than usual"
+(72% of pulses with a fullness claimed one or the other); the weather's sentence gives what the map draws
+or no figure (it gave the rain's 23% where the map drew 4% fewer). The contract's `Pulse` gains an optional
+`span`, seconds, for a ground's crowd: L's half now, R's after L's review. The counters' sentence on C's
+fields is said in 4.2% of the archive's hours (29% at a flat 15%), clustered on days the riding counts fell
+too. Cost at node 22 and 640 MB: a reading 10 to 14 ms at the median, 21 ms at most; the review's process,
+without the server, 163 to 174 MB resident at its peak; history 187 MB a month for Sydney, 19 for Melbourne. L's branch stays out of the plan
+branch until its fourth round is reviewed, so that the evening's deploy carries the fallback's mend and
+nothing else that runs.
+
+**Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
+Sources note. What has been done toward it, in order:
+
+- Viveka's wording for the site was merged (`48f92a0`), and then the words Q wrote for a counter that is not counted,
+  reworded under her rules by the session she was judging the words in (`bebe8ad`). A count line's panel now reads
+  "The usual for this hour, the past year's mean. The City of Melbourne's count lines have been impaired since 2 pm on
+  18 November: the hour from 11 pm on 7 December held 6% of the usual count."
+- The commit that would deploy was built in a scratch checkout with the pinned cities, which have no `p` tiles, and
+  both pages were opened. Sydney: by day and by night as it is; no people module fetched, no `p` tile, no new layer,
+  nothing in the console. Melbourne: the counters on the map by day, at dusk and at night, the count line's panel as
+  above, the Sources row marked impaired.
+- Two independent reviews were asked of what production will run, one of the server's changes and one of the
+  page's. The page's found the people code dormant without `p` tiles (a chunk of its own, never fetched; nothing new
+  each frame or on a click), Sydney's layers what they are today, and one fault in Melbourne's: the map draws one
+  mark to a layer in each 6 m cell, and the count lines stand several to a site, so 26 of 328 counters would have no
+  mark (2 of 100 today), and at La Trobe Street's crossing and at Flinders Lane and Degraves Street a pedestrian
+  counter that counts could lose its mark to a count line shown as its usual. R mended the second part (`07f5c3b`,
+  merged at `d8c2acb`: a sensor that counts takes its layer's mark in a cell from one that does not, in whichever
+  order they come), and on the running page the counters at both places hold their marks. Count lines that share a
+  cell with one another still show one mark between them; search finds the rest. Whether one mark should speak for
+  a site's several lines is a change to what a visitor sees, and is Viveka's.
+- A restarted server shows a slow source's last output until its next poll, fifteen minutes at most for the count
+  lines. The live server has never run these adapters, so it has no old words to show.
+- Found by the page's review and older than this plan: both cities keep their layer choices under one name in the
+  browser's storage, so a toggle in one city rewrites the other's saved choices. Told to Viveka; not touched.
+- **The server's review stopped the deploy.** On production's memory the count lines' cold start kills Melbourne's
+  server. The image runs node with a heap of 640 MB in a container of 1 GB (`Dockerfile`, `compose.yaml`); the
+  adapter, starting without kept standings as production would, parses two months of the archive into arrays of
+  rows, about 8 KB a row, and dies on the second: December's 22,290 rows take 188 MB and November's 119,922 run out
+  of heap. The orchestrating session ran it and saw it die (the reviewer's script on the archive's local copies,
+  `NODE_OPTIONS=--max-old-space-size=640`). Nothing was kept, so the restarted server would have been cold again:
+  a loop. Every check of Q's until then had run on this Mac with node's default heap, the orchestrating session's
+  as-deployed look among them, which is why none saw it. The review's other findings, in brief: an hour is judged
+  at first sight and a row that lands a poll later cannot better it; a table that is merely late now costs three
+  hours of real counts on the pedestrian adapter that is live today; a silent count line with no usual is published
+  as observed zeros for up to eight days; the words of a standing outlast their truth while it steps up; Casey's
+  feed of two channels can step up in only a few hours of the day; and a cold start is kept only if the whole poll
+  succeeds. What it found sound: Sydney loads the same 52 adapters and nothing new runs there; no count is ever put
+  on an estimated entity; the city's clock is right across both changes of the clock; the store does not grow. All
+  of it went back to Q's session on 8 December, to be mended a finding to a commit. **Nothing is deployed, and the
+  first deploy waits for those commits to be checked here under production's limits.**
+  What the reading takes as written, measured here with the heap let run to 6 GB (the adapter's own functions on
+  the archive's local copies, alone in a process): today's cold start, December to the 7th and all of November,
+  1.17 GB of heap and 1.45 GB resident; a cold start on two whole months, 1.96 GB and 2.36 GB; the daily read of one
+  whole month for the lines' places, 1.08 GB and 1.39 GB. The live servers hold 329 MB (Sydney) and 429 MB
+  (Melbourne) resident, each under a heap of 640 MB in a container of 1 GB, on a machine of 2 GB
+  (`docs/MELBOURNE_PLAN.md`). So no limit on that machine would carry it as written. A month of the archive is 39
+  to 43 MB of text; read a row at a time and kept as sums by line and hour, it should need tens of megabytes, which
+  is to be measured when Q's mending comes back, not assumed.
+- **Mended and merged** (Viveka: "fix, then merge"; `e5f8de5`, 8 December, about 2:15 am). Q mended the review's
+  findings a commit to each (`104b816` to `0d8553f`, with its account in `handoff-quality.md`, "The review of 8
+  December"): the archive is read a row at a time and its decompressed size bounded; the replay's standings are kept
+  as soon as they exist, and in memory where there is no store; the newest hour is judged again while its rows come
+  in; a feed that was only late steps up at its first whole hour, and an empty reply is a failed request; nothing is
+  observed without a row for the hour it speaks of; a standing that is stepping up says so; a feed is judged by its
+  share only when ten counters or more sum into the hour, so Casey's channels are judged one by one. On the merged
+  branch typecheck is clean and 383 tests pass for Sydney and 453 for Melbourne. Seen again here, under production's
+  heap (`--max-old-space-size=640`) on the archive's real files, with Q's `tools/movement/quality_cold.ts`: a cold
+  start adds 52 MB of heap at its peak for December and November and 90 MB for October and September, blocks the
+  loop for 31 ms at most and takes one to two seconds; the daily read of a whole month adds 10 MB; the worst case
+  still passes with the heap at 160 MB. And the whole Melbourne server, as it would deploy, started cold under the
+  same limit: 516 MB resident in its first seconds, 235 MB once settled, the count lines impaired and shown as their
+  usual, Casey's two channels counting. (Node 26 here, 22 in production; Docker is not on this Mac.)
+- During that run the City of Melbourne's per-minute pedestrian table was empty (no row at all at 2:16 am; the live
+  site's adapter had been failing since 1:58 am with "newest minute missing"). The mended adapter reads an empty
+  reply as a failed request, so with a cold store it showed no pedestrian counter. That is the City's table, not the
+  mending; but a deploy restarts the server, which would drop the counters the live site still holds from before, so
+  no deploy goes out while that table is empty.
+- A second independent review, of the nine mending commits alone, came back at about 2:45 am: **nothing in them
+  should stop a deploy.** Seven of the eight findings mended and the sixth partly; `CsvRows` equal to `csv()` over
+  20,000 fuzzed files cut at every kind of boundary; `step` unable to oscillate or to count an hour twice; the cold
+  start on node 22, production's, adding 17 MB of heap; Sydney untouched. What it left, sent back to Q for one more
+  round: a feed that was only late still waits three hours where the lost minutes are never filled in, or where the
+  first poll after sees the returning hour part way; an empty reply fails the poll, so an empty table takes the
+  counters off the map instead of leaving them as their usual; a first sight too thin to judge can step a late feed
+  up before the whole hour shows it wrong, for up to an hour, in a case that needs four things at once; a corrupted
+  stored reason throws; and some words. The empty table is not a supposition: the City's per-minute pedestrian table
+  held nothing from about 1:58 to some time before 2:43 am on 8 December, and then 81 counters again.
+- **What a visitor would notice that was not told to Viveka before:** a pedestrian counter that counts nobody in an
+  hour will show its usual and "No count for this hour", since the table has no row for a minute without a count;
+  in the fixture's night that is 13 to 21 of 99 counters between 1 and 3 am. On the live site today such a counter
+  is simply absent (81 of about 100 at 2:43 am).
+- **Q's second round** (3c6fd34 to 2ea1f3b, the five lesser findings, a commit each) **is not merged.** On a trial
+  merge here both cities' tests pass (388 and 470), the cold start on node 22 under 640 MB adds 9 to 17 MB, and a
+  Melbourne server started cold as it would deploy settled at 219 MB resident with 98 pedestrian counters, 200 count
+  lines as their usual and Casey's seven. But a third review found that the round itself brings faults, and the
+  first three were run again here and hold: Casey's adapter throws at every poll, for good, once its feed was last
+  judged more than two days ago (the second look asks for an hour older than its query reaches); a second look that
+  comes back empty steps a sound feed down for two hours (the pedestrians after twenty hours without a poll, the
+  count lines on one empty answer), since the last look at an hour is now final whatever the portal sent; and a feed
+  silent longer than eight days, back at a twelfth, is counted on its first partial look until the next poll (6
+  cyclists shown as counted against a usual of 80.8). Lesser: a pedestrian table away under two hours with its
+  minutes lost still waits three; some words ("Missing: nothing new."). All back with Q for a third round, with one
+  more ask: tests that drive each adapter's `poll` through what a portal can do (away an hour to forty days, an
+  empty answer to any request, a first look in part, an hour never filled, a restart from a store of any age) and
+  assert the rules themselves, since three rounds have each found the next edge.
+- **What could go out meanwhile** is the first mending as merged (e5f8de5, in this branch): reviewed, with five
+  lesser findings known, none worse than the live site does today.
+- **The deploy waits for Viveka's word**: she said to fix and to merge, and after a deploy that would have failed,
+  the next one is hers to release.
+- **Her word** (8 December, about 6 am), to the question whether to deploy Melbourne's counters once Q's third
+  round passes its review or to ask her first: "Yes, deploy once the review passes". It covers that deploy and no
+  other piece.
+- **Q's third round** (to 913a0e3) mends the third review's six findings and adds poll-driven tests of the rules
+  (59), which found four more faults of one kind, mended by one rule: a look judges what it holds and takes
+  nothing as nobody until the hour is whole. Trial-merged here onto the plan branch with `sydney`'s one newer
+  commit (documents): no conflict, typecheck clean, Melbourne 545 and Sydney 394 tests pass. Started cold as
+  deployed under a 640 MB heap, Melbourne's server brought up 82 pedestrian counters counted and 14 on their usual,
+  the 200 count lines on their usual and impaired since 18 November, Casey's 3 counted and 4 on their usual; 492 MB
+  resident at nine seconds, 225 MB after three minutes; the Sources panel, seen in a browser, lists the count
+  lines as impaired with its note.
+- **The fourth review did not pass it for a deploy** (about 6:40 am): the server is safe (35 to 79 MB added by a
+  cold start on node 22 at 640 MB, longest block 66 ms) and the real fall of 18 November is called impaired at the
+  first poll after its rows appear with no line of a failing hour shown as a count, but four things are to be
+  mended first, the first three run again here. (1) A pedestrian look set aside as the portal failing is still
+  what a visitor is shown: Melbourne Central "2–3 pm: 150 people", Observed, where it counted 1,877 (new in this
+  round's mending). (2) One empty answer to the newest-count request leaves a sound feed "missing" for up to 50
+  minutes, because a late feed cannot step up on the hour it had already judged. (3) One empty answer to the
+  count lines' request for the lines alive steps 53 sound lines down for hours (real archive, 10 November). (4)
+  Words: a since said twice with two times, "This hour's counts are still coming in." said of rows that had gone,
+  Casey's "yet", and three caveats in the registry. It also showed the poll-driven tests pass with the count
+  lines' feed never stepped down and with no pedestrian count ever shown. All back with Q as a narrow fourth
+  round under one principle: an answer that cannot be right is a failed poll, nothing judged or shown from it.
+  The same reviewer reads that round before anything is deployed.
+- **Q's fourth round** (to 8236dfc; about 8 am): the four things mended a commit each (`c3f9bea`, `c08461a`,
+  `5146aba`, `b3bc630`), the rule tests made to read the list a visitor gets (`1c063de`), and one more mend its
+  own check found (`3967ec6`: the count lines measure a look by the lines that sent a row, so a row answered
+  twice counts once).
+- **The fifth review passed it: "safe to deploy to the live Melbourne site as it stands".** The same reviewer ran
+  each adapter as the server runs it, through the repo's `Runner` and `Store` on a clock moved a minute at a time.
+  The four things are mended; the real fall is caught as before; the three mutants now fail the poll-driven file
+  and each finding fails a test on the commit before its mend; a cold start on node 22 at 640 MB adds 30 to 63 MB
+  and blocks 31 ms at most; 3,000 failed polls move the heap by under 1 MB. The nightly emptying of the pedestrian
+  table now runs: three failed polls with the counts kept, then from the fourteenth minute every counter on its
+  usual with "missing since", then counts at the first poll after the table is back. **One new cost, filed as the
+  next work and not a condition:** a later look that holds less, where the later look is the right one (the first
+  was doubled, or the portal has revised the hour down for good), fails every poll until the hour shown moves on;
+  the pedestrian counters keep the old figures for up to 40 minutes and then leave the map for 8 to 23 minutes. No
+  portal is known to do what triggers it. **To watch on the first day:** if the pedestrian counters' line in the
+  Sources panel reads "…fewer than when it was last read" more than once in a day, the table does lower an hour's
+  sum and the bound goes in then. Later work it names: bound the refusal of a lesser look to ten minutes, then
+  take it and judge it; check a lines-alive answer cut short, not only an empty one, against the lines the store
+  knows; forget the mark of when empty answers began when the server starts; the failed-poll message's time in the
+  city's clock; a file name still in one caveat; one test that runs the `Runner` and `Store`, so that expiry and
+  retries are seen.
+- **Merged** into the plan branch at b4a03f4 (8:39 am). The tree that goes out is this with `sydney`, which has
+  moved to 0d76b03 since the morning (the measured junction at Springwood and Sydney's pin ba401db6e8, the
+  skylines on the loading screens, all live already): trial-merged in the scratch checkout, typecheck clean,
+  Melbourne 568 and Sydney 401 tests pass, both cities build. Started cold as deployed under a 640 MB heap at 8:39:
+  97 pedestrian counters counted, 200 count lines on their usual and impaired, Casey's 2 counted and 5 on their
+  usual, no error in the log; a counted counter's panel, a count line's panel and the Sources panel seen in a
+  browser.
+- **Deployed** (8 December 2026, 9:06 am), after the morning's recording of the live site ended at 9:05. `sydney`
+  had gained one more commit (c1b9f24, the deploy script restarting a service whose city it has just sent, and
+  documents); the plan branch at 7d2c78e was merged into it in the main checkout as b4f41e3, a tree that differs
+  from the tested one only in that script and in documents, and `deploy/push.sh living-sydney caddy` sent it. No
+  city was sent: the server held both pins. Not pushed to GitHub. Before: live Melbourne had 97 pedestrian
+  counters counted and no count line; its container stood at 302 MB and Sydney's at 288 MB. After: both services
+  healthy; **Melbourne's 97 pedestrian counters counted, the 200 count lines each on its usual and the feed
+  impaired since 2 pm on 18 November, Casey's 2 counted and 5 on their usual, 33 seconds after the start**;
+  Melbourne's container 182 MB at 23 seconds, 226 MB at 33 seconds, 255 MB at a minute and a half, with nothing
+  but information in its log; every Transport Victoria feed ok. Seen in a browser on the live site: the map with
+  its counters' marks, a pedestrian counter's panel, and the Sources panel ("44 live (1 with data impaired or
+  missing), 0 failing"), with no error in the console. In Sydney the restart's first second of requests drew HTTP
+  401 from Transport for NSW on two of them: the buses came back at their retry, and the light rail's timetable
+  download, which a failure holds off for ten minutes (`_tfnsw.ts`, as it has since the adapter was written), was
+  due again at 9:17, and at 9:17 the light rail was back with 40 vehicles. That is the restart and the shared key, not this change: no file of the Transport for NSW
+  adapters is in the merge.
+- **Second looks, to be decided after the deploy.** The reviewer counts 362 distinct standings with second looks
+  at an hour against 28 with whole hours only, and each of four rounds has found its faults there. Intended:
+  whole hours only for the count lines and Casey, which are hourly feeds already more than an hour behind; for
+  the pedestrian counters, where it would make counts an hour staler (1½ to 2 hours against 36 to 51 minutes) and
+  is a change a visitor would notice, a day's log of how the table fills an hour first, and then Viveka's word.
+  Left for then as well: the pedestrian quarter-hour is not judged, so a fall shows a twelfth as a count for up to
+  40 minutes; a counter running behind the rest shows a part-filled hour as a count; "whole" means a newer hour
+  has begun to arrive.
+
 ### After wave 1
 
 What the hand-overs left, each a short return to the session that has the context, on its own branch brought up to
@@ -1121,6 +1576,11 @@ groundwork alone is not one.
   `tools/bake/compare_city.py`.
 - A second running server asks the same providers the first one does. Use a spare port (8810 and up), keep runs short,
   stop it.
+- **Production is smaller than this Mac.** The server runs on node 22 with `NODE_OPTIONS=--max-old-space-size=640`
+  in a container of 1 GB, and a watchdog kills it if it blocks for 60 s (`Dockerfile`, `compose.yaml`). Anything
+  the server will run that reads a large file, replays an archive or builds a table is run under that heap limit
+  on real inputs before it is handed over, with the peak heap and the longest stretch that blocks reported. The
+  first deploy of this plan was stopped by a cold start that no one had run so (8 December 2026).
 - The pinned cities (Sydney `acfe1dcf21`, Melbourne `b83ba1c6b2`) and the bake caches they were made from are in the
   worktree `/Users/viveka/living-sydney/.claude/worktrees/precise-intersections-87ccf1`, under `web/public/<id>/city`
   and `.geo/`; the packed cities are in `/Users/viveka/living-sydney/release/`. Read them or clone them (`cp -cR`,

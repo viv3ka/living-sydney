@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { HERE } from '../server/src/core/adapter.ts';
-import { archiveHours, caseyCounters, caseyLastActive, judgeCasey, judgeLines, LINES, replayLines, type CountLinesInput, type LinePlace } from '../server/src/adapters/roads/melbourne-counts.ts';
+import { archiveHours, CASEY_FEED, caseyCounters, caseyLastActive, judgeCasey, judgeLines, LINES, replayLines, type CountLinesInput, type LinePlace } from '../server/src/adapters/roads/melbourne-counts.ts';
 import { judgePedestrians, PEDESTRIANS } from '../server/src/adapters/roads/melbourne-sensors.ts';
-import { countsTable, feedNote, keep, kept, remember, type Kept } from '../server/src/adapters/roads/_quality.ts';
+import { COMING, countsTable, emptyAnswer, feedNote, keep, kept, remember, tableUsual, usualEntity, type Kept } from '../server/src/adapters/roads/_quality.ts';
 import {
   forField, judgeCounter, judgeFeed, quietHours, replay, RULE, shownAs, standingWords, staleFeed, step, when, whyWords,
   type CounterHour, type CounterQuality, type Standing, type Verdict,
@@ -23,15 +23,17 @@ const ok = (at: number): Verdict => ({ at, says: 'qualifies' });
 
 describe('stepping down and up', () => {
   it('counts a counter first seen, unless its first hour fails', () => {
-    expect(step(undefined, ok(T0))).toEqual({ state: 'counted', run: 0, at: T0 });
-    expect(step(undefined, { at: T0, says: 'holds' })).toEqual({ state: 'counted', run: 0, at: T0 });
+    expect(step(undefined, ok(T0))).toEqual({ state: 'counted', run: 0, at: T0, was: { says: 'qualifies' } });
+    expect(step(undefined, { at: T0, says: 'holds' })).toEqual({ state: 'counted', run: 0, at: T0, was: { says: 'holds' } });
     expect(step(undefined, fails(T0))).toMatchObject({ state: 'impaired', since: T0, run: 0 });
   });
   it('steps down at the first failing hour, and keeps the time it stepped down while it fails again', () => {
     const s = replay([ok(T0), ok(T0 + H), fails(T0 + 2 * H), fails(T0 + 3 * H)])!;
     expect(s).toMatchObject({ state: 'impaired', since: T0 + 2 * H, reason: { at: T0 + 3 * H }, at: T0 + 3 * H });
-    // missing after impaired keeps the since too
-    expect(step(s, staleFeed(T0 + 4 * H, T0 + 4 * H))).toMatchObject({ state: 'missing', since: T0 + 2 * H, reason: { code: 'stale' } });
+    // impaired, then nothing new as well: still impaired since it stepped down, the quiet its newest word (the second review, 5a)
+    const quiet = step(s, staleFeed(T0 + 4 * H, T0 + 4 * H));
+    expect(quiet).toMatchObject({ state: 'impaired', since: T0 + 2 * H, reason: { code: 'stale' } });
+    expect(standingWords(quiet, T0 + 5 * H)).toBe(`Impaired since ${when(T0 + 2 * H, T0 + 5 * H)}, and silent since ${when(T0 + 4 * H, T0 + 5 * H)}.`);
   });
   it(`steps up only after ${RULE.run} qualifying hours running, and not before`, () => {
     const down = step(undefined, fails(T0));
@@ -45,7 +47,19 @@ describe('stepping down and up', () => {
     expect(step(two, { at: T0 + 3 * H, says: 'short' })).toMatchObject({ state: 'impaired', run: 0 });
     expect(step(step(two, { at: T0 + 3 * H, says: 'holds' }), ok(T0 + 4 * H)).state).toBe('counted');
     // a counted feed's short hour is no matter
-    expect(step({ state: 'counted', run: 0, at: T0 }, { at: T0 + H, says: 'short' })).toEqual({ state: 'counted', run: 0, at: T0 + H });
+    expect(step({ state: 'counted', run: 0, at: T0 }, { at: T0 + H, says: 'short' })).toMatchObject({ state: 'counted', run: 0, at: T0 + H });
+  });
+  it('steps a feed that was only late up at its first sound look, whichever hour that look is of (the fourth review of 8 December, finding 2)', () => {
+    const late = step(step(undefined, ok(T0)), staleFeed(T0 + H, T0 + H));
+    expect(late).toMatchObject({ state: 'missing', late: true, at: T0 });
+    // the hour it had judged before it went quiet, or an older one
+    expect(step(late, ok(T0))).toMatchObject({ state: 'counted', at: T0 });
+    expect(step(late, ok(T0 - H))).toMatchObject({ state: 'counted', at: T0 });
+    // not on a look that more rows could still worsen
+    expect(step(late, { at: T0, says: 'qualifies', open: true })).toMatchObject({ state: 'missing', late: true });
+    // a feed down for its counts is not stepped up by an hour judged before
+    const down = step(step(undefined, ok(T0)), fails(T0 + H));
+    expect(step(down, ok(T0))).toBe(down);
   });
   it('does not count an hour judged again twice', () => {
     const one = step(step(undefined, fails(T0)), ok(T0 + H));
@@ -105,7 +119,8 @@ describe('a feed', () => {
   });
   it('is missing when it has nothing since it should', () => {
     expect(staleFeed(T0, T0 - 2 * H)).toEqual({ at: T0, says: 'fails', state: 'missing', since: T0 - 2 * H, reason: { code: 'stale', since: T0 - 2 * H } });
-    expect(staleFeed(T0)).toMatchObject({ since: T0, reason: { code: 'stale' } });
+    // when the feed's newest count came is not known: missing, since no time
+    expect(staleFeed(T0)).toEqual({ at: T0, says: 'fails', state: 'missing', reason: { code: 'stale' } });
   });
 });
 
@@ -121,13 +136,13 @@ describe('in words', () => {
     expect(whyWords({ code: 'nobody', since: fall, expected: 120 })).toBe('only zeros since 2 pm on 18 November 2026, a span that usually sees about 120 people');
     expect(whyWords({ code: 'stuck', since: fall, value: 44, hours: 5 })).toBe('44 counted in each of 5 hours since 2 pm on 18 November 2026');
     expect(whyWords({ code: 'low', at: fall, share: 0.089 })).toBe('the hour from 2 pm on 18 November 2026 held 9% of the usual count');
-    expect(whyWords({ code: 'none', at: fall })).toBe('the hour from 2 pm on 18 November 2026 held nothing');
-    expect(whyWords({ code: 'stale', since: fall })).toBe('nothing since 2 pm on 18 November 2026');
+    expect(whyWords({ code: 'none', at: fall })).toBe('the hour from 2 pm on 18 November 2026 was empty');
+    expect(whyWords({ code: 'stale', since: fall })).toBe('silent since 2 pm on 18 November 2026');
   });
-  it('says how many would usually have passed only within a day of a silence beginning', () => {
+  it('says how many would usually have passed only within sixteen hours of a silence beginning, the pedestrian table\'s reach', () => {
     const r = { code: 'silent' as const, since: fall, expected: 222263 };
-    expect(whyWords(r, fall + 23 * H)).toBe('no count since 2 pm on 18 November, a span that usually sees about 222,263 people');
-    expect(whyWords(r, fall + 25 * H)).toBe('no count since 2 pm on 18 November');
+    expect(whyWords(r, fall + 15 * H)).toBe('no count since 2 pm on 18 November, a span that usually sees about 222,263 people');
+    expect(whyWords(r, fall + 17 * H)).toBe('no count since 2 pm on 18 November');
   });
   it('says since when once', () => {
     expect(standingWords({ state: 'missing', since: fall, run: 0, reason: { code: 'silent', since: fall, expected: 300 } }, fall + 2 * H))
@@ -153,7 +168,7 @@ describe('kept between runs', () => {
   it('words the Sources panel only while the feed is down', () => {
     expect(feedNote(undefined, T0, LINES.rest)).toBeUndefined();
     expect(feedNote({ state: 'counted', run: 0 }, T0, LINES.rest)).toBeUndefined();
-    expect(feedNote(step(undefined, staleFeed(T0, T0)), T0 + H, LINES.rest)).toBe(`Missing: nothing since 11 am. ${LINES.rest}`);
+    expect(feedNote(step(undefined, staleFeed(T0, T0)), T0 + H, LINES.rest)).toBe(`Missing since 11 am. ${LINES.rest}`);
   });
 });
 
@@ -212,13 +227,12 @@ describe.runIf(MEL)('the count lines after 33 hours without a row, February 2026
     const first = s.find(([, x]) => x.state !== 'counted')!;
     expect(first).toEqual([gapFrom + H, expect.objectContaining({ state: 'missing', since: gapFrom, reason: { code: 'stale', since: gapFrom } })]);
   });
-  it('counts again on the third whole hour after, and not on the first two', () => {
+  it('counts again on the first whole hour after, the feed having been only late (review of 8 December, finding 6)', () => {
     const back = (g.hours as unknown[]).findIndex((h, i) => h && from + i * H > gapFrom);
     const t = from + back * H;
-    expect(s.find(([u]) => u === t)![1]).toMatchObject({ state: 'missing', run: 1 });
-    expect(s.find(([u]) => u === t + H)![1]).toMatchObject({ state: 'missing', run: 2 });
-    expect(s.find(([u]) => u === t + 2 * H)![1]).toMatchObject({ state: 'counted' });
-    expect(t + 2 * H).toBe(Date.parse('2026-02-23T10:00:00+11:00'));
+    expect(s.find(([u]) => u === t - H)![1]).toMatchObject({ state: 'missing', late: true });
+    expect(s.find(([u]) => u === t)![1]).toMatchObject({ state: 'counted', run: 0 });
+    expect(t).toBe(Date.parse('2026-02-23T08:00:00+11:00'));
   });
 });
 
@@ -243,6 +257,8 @@ describe.runIf(MEL)('the count lines on the afternoon of the fall, through the a
     expect(k.feed!.state).toBe('counted');
     const observed = list.filter((e) => e.basis === 'observed');
     expect(observed.length).toBeGreaterThan(170);
+    // each sentence of a line's Status ends with a full stop (the fourth review of 8 December, finding 4)
+    for (const e of observed) expect(String(e.props.status)).toMatch(/\.$/);
     const field = forField(list);
     expect(field.down).toEqual([]);
     expect(field.counters.filter((c) => c.trust === 1).length).toBeGreaterThan(150);
@@ -254,7 +270,7 @@ describe.runIf(MEL)('the count lines on the afternoon of the fall, through the a
     for (const e of list) {
       expect(e.basis).toBe('estimated');
       for (const r of e.props.readings as { name: string }[]) expect(r.name).toMatch(/^Usual (walking|riding), weekdays 2–3 pm$/);
-      expect(e.props.status).toMatch(/^(The usual for this hour, the past year's mean|The usual for this hour is unknown)\. The City of Melbourne's count lines have been impaired since 2 pm: the hour from 2 pm held 9% of the usual count\.$/);
+      expect(e.props.status).toMatch(/^(The usual for this hour, the mean of [\d]+( to [\d]+)? weekdays\. )?The City of Melbourne's count lines are impaired: the hour from 2 pm held 9% of the usual count\.$/);
     }
   });
   it('shows every line as its usual when the feed has gone quiet, the lines keeping their standings', () => {
@@ -270,7 +286,7 @@ describe.runIf(MEL)('the count lines on the afternoon of the fall, through the a
     const { list } = at(FALL);
     const field = forField(list);
     for (const c of field.counters) expect(c).toMatchObject({ trust: 0, count: null });
-    expect(field.down).toEqual([{ id: LINES.id, name: LINES.name, state: 'impaired', since: FALL, why: 'Impaired since 2 pm: the hour from 2 pm held 9% of the usual count.' }]);
+    expect(field.down).toEqual([{ id: LINES.id, name: LINES.name, state: 'impaired', since: FALL, why: 'Impaired: the hour from 2 pm held 9% of the usual count.' }]);
   });
 });
 
@@ -287,7 +303,9 @@ describe.runIf(MEL)('a count line stuck at 44, 10 October 2026, through the adap
   it('steps down on the fifth hour of 44, impaired, stuck since 5 pm, and not before', () => {
     expect(states.find(([, x]) => x.state !== 'counted')![0]).toBe(fivePm + 4 * H);
     expect(k.counters['58256'].st).toMatchObject({ state: 'impaired', since: fivePm, reason: { code: 'stuck', value: 44, hours: 5 } });
-    expect(standingWords(k.counters['58256'].st, fivePm + 6 * H)).toBe('Impaired: 44 counted in each of 5 hours since 5 pm.');
+    expect(standingWords(states.find(([, x]) => x.state !== 'counted')![1], fivePm + 6 * H)).toBe('Impaired: 44 counted in each of 5 hours since 5 pm.');
+    // the line counted otherwise from 10 pm: stepping up again (the review of 8 December, finding 4)
+    expect(standingWords(k.counters['58256'].st, fivePm + 6 * H)).toBe('Impaired from 5 pm; recovering since 10 pm.');
   });
 });
 
@@ -306,7 +324,8 @@ describe.runIf(MEL)('one pedestrian counter falls silent while the others go on,
       if (j >= 0 && j > i - 16) alive.push({ location_id: id, last: new Date(from + j * H + 59 * 60e3).toISOString() });
     }
     if (i < 10) continue;   // the first ten hours are what the table already held
-    shown[at] = judgePedestrians({ locations: cut.locations, alive, quarter: new Map(), hour, q: [at + 45 * 60e3, at + H], h: [at, at + H], now: at + H + 35 * 60e3, k, table, seenFrom: Math.max(from, at - 14 * H) });
+    // each hour whole, as the hourly table holds it (a first look leaves a counter with no minute yet unjudged)
+    shown[at] = judgePedestrians({ locations: cut.locations, alive, quarter: new Map(), hour, q: [at + 45 * 60e3, at + H], h: [at, at + H], now: at + H + 35 * 60e3, k, table, seenFrom: Math.max(from, at - 14 * H), whole: true });
     states[at] = Object.fromEntries(Object.entries(k.counters).map(([id, c]) => [id, c.st?.state ?? 'counted']));
     feed[at] = k.feed!.state;
   }
@@ -334,7 +353,7 @@ describe.runIf(MEL)('one pedestrian counter falls silent while the others go on,
     const e = e56(t(15));
     expect(e).toMatchObject({ basis: 'estimated', label: 'Pedestrian counter, Lonsdale St - Elizabeth St (North)', t: t(16) });
     expect((e.props.readings as { name: string }[]).map((r) => r.name)).toEqual(['Usual, Saturdays 3–4 pm']);
-    expect(e.props.status).toMatch(/^The usual for this hour, the past year's mean\. Missing: no count since 11 am, a span that usually sees about [\d,]+ people\.$/);
+    expect(e.props.status).toMatch(/^The usual for this hour, the mean of \d+ Saturdays\. Missing: no count since 11 am, a span that usually sees about [\d,]+ people\.$/);
     expect((e.props.quality as CounterQuality)).toMatchObject({ state: 'missing', since: t(11), walk: [null, expect.any(Number)], feed: { id: PEDESTRIANS.id, state: 'counted' } });
     const others = shown[t(15)].filter((x) => x.id !== e.id && x.basis === 'observed');
     expect(others.length).toBeGreaterThan(70);
@@ -349,7 +368,7 @@ describe.runIf(MEL)('one pedestrian counter falls silent while the others go on,
     expect(kk.feed).toMatchObject({ state: 'missing', since: at - H, reason: { code: 'stale', since: at - H } });
     expect(list.length).toBeGreaterThan(80);
     for (const e of list) expect(e.basis).toBe('estimated');
-    expect(list[0].props.status).toMatch(/^(The usual for this hour, the past year's mean|The usual for this hour is unknown)\. The City of Melbourne's pedestrian counters are missing: nothing since 1 am\.$/);
+    expect(list[0].props.status).toMatch(/^(The usual for this hour, the mean of [\d]+( to [\d]+)? Sundays\. )?The City of Melbourne's pedestrian counters have been missing since 1 am\.$/);
     // the counters keep their own standings while nothing is judged
     expect(kk.counters).toEqual(k.counters);
   });
@@ -365,8 +384,9 @@ describe.runIf(MEL)('one pedestrian counter falls silent while the others go on,
 describe.runIf(MEL)("Casey's street counters, judged (casey-pedestrian-streets.json, the live reply of 7 December)", () => {
   if (!MEL) return;   // a skipped suite's body still runs; Melbourne's lines and counters are off Sydney's map
   const rows = fx('casey-pedestrian-streets.json'), hour = Date.parse('2026-12-07T09:00:00Z'), now = Date.parse('2026-12-07T10:13:00Z');
+  // the hour whole, as the poll judges it once a newer one has come (a first look leaves a channel with no row yet unjudged)
   const k: Kept = { counters: {} };
-  const list = judgeCasey({ rows, hour, from: Date.parse('2026-12-07T05:00:00Z'), now, k, table: countsTable() });
+  const list = judgeCasey({ rows, hour, from: Date.parse('2026-12-07T05:00:00Z'), now, k, table: countsTable(), whole: true });
   it('counts the two channels marked Active, as before, and leaves the Deactivated off the map', () => {
     const counted = list.filter((e) => e.basis === 'observed').map((e) => e.id).sort();
     expect(counted).toEqual(caseyCounters({ rows, now }).map((e) => e.id).sort());
@@ -382,7 +402,7 @@ describe.runIf(MEL)("Casey's street counters, judged (casey-pedestrian-streets.j
   });
   it("says since when a channel silent for weeks has been, from its last row marked Active (casey-pedestrian-last-active.json)", () => {
     const last = caseyLastActive(fx('casey-pedestrian-last-active.json')), kk: Kept = { counters: {} };
-    const judged = judgeCasey({ rows, hour, from: Date.parse('2026-12-07T05:00:00Z'), now, k: kk, table: countsTable(), lastActive: last });
+    const judged = judgeCasey({ rows, hour, from: Date.parse('2026-12-07T05:00:00Z'), now, k: kk, table: countsTable(), lastActive: last, whole: true });
     // Narre Warren Village, Web Street South: last Active in the hour from 4 am on 10 November (17:00 UTC on the 9th)
     expect(kk.counters['807D3A9487CC'].st).toMatchObject({ state: 'missing', since: Date.parse('2026-11-09T18:00:00Z'), reason: { code: 'silent' } });
     expect((kk.counters['807D3A9487CC'].st!.reason as { atLeast?: boolean }).atLeast).toBeUndefined();
@@ -390,5 +410,81 @@ describe.runIf(MEL)("Casey's street counters, judged (casey-pedestrian-streets.j
     expect(e.props.status).toMatch(/Missing: no count since 5 am on 10 November\.$/);
     // without it, the same channel's silence is said to have begun at least as far back as the hours asked for
     expect(k.counters['807D3A9487CC'].st).toMatchObject({ state: 'missing', since: Date.parse('2026-12-07T05:00:00Z'), reason: { atLeast: true } });
+  });
+  // the third review's rules (tests/quality-portal.test.ts): a channel's rows land up to half an hour apart, so one with no row
+  // yet is judged on the hour only once it is whole; until then it keeps its standing, and shows its usual
+  it('leaves a channel with no row yet unjudged on a first look at the hour', () => {
+    const kk: Kept = { counters: {} }, first = judgeCasey({ rows, hour, from: Date.parse('2026-12-07T05:00:00Z'), now, k: kk, table: countsTable(), lastActive: caseyLastActive(fx('casey-pedestrian-last-active.json')) });
+    expect(kk.counters['807D3A9487CC'].st).toBeUndefined();
+    // one form for one state, as the other counters say it (the fourth review of 8 December, finding 4)
+    expect(first.find((x) => x.id.endsWith('807D3A9487CC'))!.props.status).toMatch(/^The usual for this hour[^.]*\. No count for this hour\.$/);
+    expect(first.filter((x) => /unknown/.test(String(x.props.status)))).toEqual([]);
+  });
+});
+
+describe('the fourth review of 8 December, finding 4: the words a visitor reads', () => {
+  const S = Date.parse('2026-11-16T03:00:00Z');   // 2 pm in Melbourne
+  const quiet = (from: number, to: number, n: number | null, usual = 10, open = false): CounterHour[] => {
+    const out: CounterHour[] = [];
+    for (let t = from; t <= to; t += H) out.push({ at: t, n, usual, ...(open && t === from ? { open: true } : {}) });
+    return out;
+  };
+  it('names one since for a silence older than the hours a source holds, for zeros as long, and for one number counted longer than the hours kept', () => {
+    // silent from 2 pm, found at midnight; a day on, the table's hours begin at 4 am, and its silence is "since at least" then
+    const silent = step(step({ state: 'counted', run: 0 }, judgeCounter(quiet(S, S + 10 * H, null))), judgeCounter(quiet(S + 14 * H, S + 30 * H, null, 10, true)));
+    expect(silent).toMatchObject({ state: 'missing', since: S, reason: { code: 'silent', since: S, expected: 170 } });
+    expect((silent.reason as { atLeast?: boolean }).atLeast).toBeUndefined();
+    expect(standingWords(silent, S + 31 * H)).toBe('Missing: no count since 2 pm on 16 November.');
+    // zeros, Casey's channels two days on
+    const zeros = step(step({ state: 'counted', run: 0 }, judgeCounter(quiet(S, S + 12 * H, 0, 10, true))), judgeCounter(quiet(S + 26 * H, S + 47 * H, 0, 10, true)));
+    expect(zeros).toMatchObject({ state: 'impaired', since: S, reason: { code: 'nobody', since: S, atLeast: true } });
+    expect(standingWords(zeros, S + 48 * H)).toBe('Impaired: only zeros since at least 2 pm on 16 November.');
+    // zeros known from their start; two days on, the hours asked for begin at that start, and see no further back
+    const known = step(step({ state: 'counted', run: 0 }, judgeCounter([{ at: S - H, n: 5, usual: 10 }, ...quiet(S, S + 12 * H, 0)])), judgeCounter(quiet(S, S + 47 * H, 0, 10, true)));
+    expect(known.reason).toMatchObject({ code: 'nobody', since: S });
+    expect(standingWords(known, S + 48 * H)).toBe('Impaired: only zeros since 2 pm on 16 November.');
+    // 444 in each of five hours from 2 pm; nine hours on, the eight kept begin at 3 pm
+    const stuck = step(step({ state: 'counted', run: 0 }, judgeCounter(quiet(S, S + 4 * H, 444, 50))), judgeCounter(quiet(S + H, S + 8 * H, 444, 50)));
+    expect(stuck).toMatchObject({ state: 'impaired', since: S, reason: { code: 'stuck', since: S, hours: 9 } });
+    expect(standingWords(stuck, S + 9 * H)).toBe('Impaired: 444 counted in each of 9 hours since 2 pm.');
+    // a counter that counted between is a spell afresh
+    const again = replay([ok(S + 11 * H), judgeCounter(quiet(S + 12 * H, S + 22 * H, null))], step({ state: 'counted', run: 0 }, judgeCounter(quiet(S, S + 10 * H, null))))!;
+    expect(again.reason).toMatchObject({ code: 'silent', since: S + 12 * H });
+  });
+  it('says a feed only late whose hour back falls short is impaired from that hour, and steps up at its first hour that qualifies', () => {
+    const late = step(step(undefined, ok(T0)), staleFeed(T0 + H, T0 + H)), at = T0 + 3 * H, now = at + H + 78 * 60e3;
+    const short = step(late, judgeFeed({ at, counted: 220, usual: 1000, n: 50 }));
+    expect(short).toMatchObject({ state: 'impaired', since: at, late: true, reason: { code: 'short', at, share: 0.22 } });
+    expect(feedNote(short, now, LINES)).toBe(`Impaired: the hour from ${when(at, now)} held 22% of the usual count. ${LINES.short}`);
+    expect(LINES.short).toMatch(/until an hour in which the lines together count 40% of their usual\.$/);
+    // a second hour short keeps since when; the first that qualifies steps it up
+    expect(step(short, judgeFeed({ at: at + H, counted: 250, usual: 1000, n: 50 }))).toMatchObject({ state: 'impaired', since: at, late: true });
+    expect(step(short, judgeFeed({ at: at + H, counted: 900, usual: 1000, n: 50 }))).toMatchObject({ state: 'counted' });
+  });
+  it('says what a look holds, the rule as the feed\'s sum, and Casey\'s feed by what it is down for', () => {
+    expect(COMING).not.toMatch(/\b(still|yet|will|coming)\b/);
+    for (const w of [LINES.rest, PEDESTRIANS.rest]) expect(w).toMatch(/together count 40% of their usual three hours running\.$/);
+    expect(Object.keys(CASEY_FEED)).not.toContain('rest');
+  });
+  it('says plainly, in the Sources panel, that a portal answered empty, and since when', () => {
+    const store = new Map<string, unknown>(), ctx = { cacheGet: (k: string) => store.get(k), cacheSet: (k: string, v: unknown) => { store.set(k, JSON.parse(JSON.stringify(v))); } } as any;
+    expect(() => emptyAnswer(ctx, T0, 'pedestrian counts: the table')).toThrow(/^pedestrian counts: the table answered empty$/);
+    expect(() => emptyAnswer(ctx, T0 + 5 * 60e3, 'pedestrian counts: the table')).toThrow(/^pedestrian counts: the table answered empty again, 5 minutes after the first time$/);
+    expect(emptyAnswer(ctx, T0 + 10 * 60e3, 'pedestrian counts: the table')).toMatchObject({ empty: T0 });
+  });
+  it('names one thing a counter lacks: with no usual for the hour, its words alone', () => {
+    const base: Entity = { id: 'x:1', kind: 'counter', t: T0, lat: -37.8, lon: 144.9, basis: 'observed', props: { status: '', attribution: 'a' } } as any;
+    const q: CounterQuality = { state: 'missing', why: 'No count for this hour.', walk: [null, null], feed: { id: 'f', name: 'F', state: 'counted' } };
+    expect(usualEntity(base, [['Usual', undefined, undefined]], q, { name: 'F', st: { state: 'counted', run: 0 } }, T0, T0).props.status).toBe('No count for this hour.');
+  });
+  it.runIf(MEL)("Casey: a channel whose last row marked Active is the hour before the hours asked for is silent from the first of them, and says so with one since", () => {
+    const from = Date.parse('2026-12-05T05:00:00Z'), hour = from + 47 * H, table = countsTable();
+    // the channel that usually sees the most people over the hours asked for
+    const sum = (key: string) => { let u = 0; for (let t = from; t <= hour; t += H) u += tableUsual(table.get(key), t) ?? 0; return u; };
+    const id = [...table.keys()].filter((x) => x.startsWith('casey-pedestrian-hourly:')).sort((a, b) => sum(b) - sum(a))[0].split(':')[1];
+    const k: Kept = { counters: {} };
+    judgeCasey({ rows: [], hour, from, now: hour + 2 * H, k, table, lastActive: new Map([[id, from - H]]), whole: true });
+    expect(k.counters[id].st).toMatchObject({ state: 'missing', since: from, reason: { code: 'silent', since: from } });
+    expect((k.counters[id].st!.reason as { atLeast?: boolean }).atLeast).toBeUndefined();
   });
 });

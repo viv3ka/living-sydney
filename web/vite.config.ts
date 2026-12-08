@@ -3,6 +3,7 @@ import { createReadStream, existsSync, readdirSync, readFileSync, statSync } fro
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pageTable } from './src/engine/trait-table.ts';
+import { skyline } from './src/skyline.ts';
 const root = fileURLToPath(new URL('.', import.meta.url)), shared = join(root, '../shared/cities');
 // The page is built for one city, the one CITY names (sydney when unset): its definition takes the place of
 // shared/cities/chosen.ts, which reads the definition at run time on the server, so the page carries its own city and no other.
@@ -11,6 +12,9 @@ if (!/^[a-z][a-z0-9-]*$/.test(id) || !existsSync(file)) throw new Error(`CITY=${
 const city = JSON.parse(readFileSync(file, 'utf8')) as { name: string; region: string; place: string; blurb?: string };
 // what a link preview shows is each city's own: its share card and dusk poster (web/media/<id>/), served at media/
 const media = join(root, 'media', id);
+// the loading screen draws the city's skyline (web/skyline/<id>.svg), and no page is built to wait under another city's
+const drawing = join(root, 'skyline', id + '.svg');
+if (!existsSync(drawing)) throw new Error(`CITY=${id}: there is no web/skyline/${id}.svg for the loading screen to draw`);
 const chosen = join(shared, 'chosen.ts');
 const traits = join(root, '../shared/nature/trees.json');
 export default defineConfig({
@@ -31,10 +35,13 @@ export default defineConfig({
     enforce: 'pre',
     load: (path) => (path.split('?')[0] === traits ? JSON.stringify(pageTable(JSON.parse(readFileSync(traits, 'utf8')))) : undefined),
   }, {
-    // the page's title, description and loading text come from the city's definition
+    // the page's title, description and loading text come from the city's definition, the loading drawing from its skyline
     name: 'city-names',
-    transformIndexHtml: (html) => html.replaceAll('%CITY_NAME%', city.name).replaceAll('%CITY_REGION%', city.region).replaceAll('%CITY_PLACE%', city.place)
-      .replaceAll('%CITY_BLURB%', city.blurb ?? 'everything that moves, where it really is.'),
+    transformIndexHtml: (html) => {
+      const { line, sea } = skyline(readFileSync(drawing, 'utf8'));
+      return html.replaceAll('%CITY_NAME%', city.name).replaceAll('%CITY_REGION%', city.region).replaceAll('%CITY_PLACE%', city.place)
+        .replaceAll('%CITY_BLURB%', city.blurb ?? 'everything that moves, where it really is.').replaceAll('%CITY_SKYLINE%', line).replaceAll('%CITY_SEA%', sea);
+    },
   }, {
     name: 'city-media',
     generateBundle() { if (existsSync(media)) for (const f of readdirSync(media)) this.emitFile({ type: 'asset', fileName: 'media/' + f, source: readFileSync(join(media, f)) }); },
