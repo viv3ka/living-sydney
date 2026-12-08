@@ -1859,6 +1859,35 @@ riding only where a junction count ties it; Melbourne's riding not. Safe to merg
   All of the follow-ups are with M as one round on the third bakes (`bake14`); the run after it is on N's
   fourth bakes.
 
+**Midnight** (8 December 2026, 11:50 pm).
+
+- **The walking sheets are with Viveka** (sent 11:52 pm as one page, the 56 pictures within it;
+  `scratchpad/sheets-walking/walking-sheets.html`, built from R's `sheets-R/walking-bake13`). Drawn from
+  `bake13` with the page at 5d8c5d3 (R's branch at 75fc2cf). Opened here in a browser first: all 56 pictures
+  load, nothing in the console. R made the two lines true (an estimate "rests on the homes, jobs, shops,
+  stations and places people visit within reach"; on a path walked for its own sake the same with the
+  survey's walks for recreation added), drew the panel shots again, and the page's list now carries the
+  reviewer's points. She is asked: how the people look at each distance by day and at 9 pm; whether the three
+  kinds of panel make plain what was counted, corrected and estimated; the sentences under "How this is
+  known", and whether the estimated street's second and third say the same thing; whether "People come here
+  to walk. The model draws too few." is right on such a path, and whether a path should say it only where the
+  model's word would be Quiet or Steady. Parramatta's near view is explained on the page: each mark is one
+  person, and the 27 m of path the panel describes holds 10 to 20 at a time.
+- **Q's round ten (6392487), checked and merged (9e8ec8e).** The line is the reviewer's sketch to the
+  character, which printed "since 3 pm" in all three cases here; its test was red first; the typecheck is
+  clean and the 177 tests of the three quality files pass. The plan branch now holds rounds six to ten: both
+  suites and both builds are running on it. Nothing of them is live before the morning's order is done.
+- **M's follow-ups (16c2b8e; `bake14-city`, Melbourne v 6550772083, Sydney v a0877410ca), not yet reviewed.**
+  With the floor, on the way somewhere falls from 407 km to 47.7 in Melbourne and from 424 km to 78.2 in
+  Sydney, the forecourts and the ways to stations still on it; about 250 km in each city of quiet links that
+  said "Quiet on foot" name the paths' source again. The way brings in 11.9 km and 8.7 km within 100 m and puts
+  nothing out; Hobsons Bay's trail has its 981 m back. The fit and the counts apart are as in `bake13`. M's
+  two points stand as built: a mall is not brought in by its way, and the Bay Trail at Sandringham loses 264 m
+  that lie beyond 100 m of the shore. The reviewer sees this delta with the run on the fourth bakes.
+- **N's fourth bake of Melbourne is done and checks clean**: against the pinned city every tile but `p` is the
+  same byte for byte (the `l` tiles and `shapes.json` the same content in the fixed order); against the third
+  bake exactly the 229 `p` tiles the rules' runs foretold. Sydney's is running.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
