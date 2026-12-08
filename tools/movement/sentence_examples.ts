@@ -9,8 +9,10 @@
  *  `.geo/recorded/` of the plan's worktree). They keep vehicles' places and nothing else: no occupancy, no counter, no weather,
  *  no event. The third file is the store's counters and weather at 12:42 am on 8 December (tests/fixtures/hour/README.md).
  *  `--live` is the same session's snapshots of Sydney's vehicles from 7:45 to 9:05 am on Tuesday 8 December, whole with their
- *  props, occupancy among them: the fuller sentences' examples (route 747's model has under 1% at that hour), and the
- *  vehicles' reports in the pulses' words and in `why`.
+ *  props, occupancy among them: the vehicles' reports in the pulses' words and in `why`. The fuller sentence is set against
+ *  the feed's own usual (feed-fullness.json), not tallied yet: its examples (`liveFuller`) are the same morning
+ *  set against S's model's shares standing in for that usual: a hundred times each line's arrivals at the hour as the
+ *  vehicles seen, so that a share under 1% is kept, its share at standing room only as theirs, over 5 days.
  *  The counters' sentence sets a count against that hour on that day of the week (counts.json's `byWeekday` and `spread`):
  *  the night of 7 December said nothing against the Monday, so its example is the same counts moved four days on, to a
  *  Friday. Prints JSON. Nothing here asks any provider. */
@@ -22,7 +24,7 @@ import { Store } from '../../server/src/core/store.ts';
 import { at } from '../../server/src/movement/day.ts';
 import { hourSpan, PresentHour, readTables } from '../../server/src/movement/hour.ts';
 import { loadRecorded } from './_recorded.ts';
-import type { Tables } from '../../server/src/movement/tables.ts';
+import { soundFeedFullness, type Tables } from '../../server/src/movement/tables.ts';
 
 const argv = process.argv.slice(2), li = argv.indexOf('--live'), live = li >= 0 ? argv[li + 1] : undefined;
 const [am, pm, snapshot] = argv.filter((_, i) => li < 0 || (i !== li && i !== li + 1)), TZ = CITY.timeZone, tables = readTables()!;
@@ -35,8 +37,8 @@ const said = (store: Store, out: Map<string, Said>, now: number, again = false) 
  *  report the history does not keep); what it said (as it stood 20 minutes in, when a line's sentence has its whole window,
  *  or with `again` false as each was first said),
  *  its pulses' words by the vehicle they name, and its whys, one of each form as it last stood. */
-function replay(file: string, edit = (es: Entity[]) => es, again = true) {
-  const rec = loadRecorded(file), store = new Store(), hour = new PresentHour(store, null, tables);
+function replay(file: string, edit = (es: Entity[]) => es, again = true, t: Tables = tables) {
+  const rec = loadRecorded(file), store = new Store(), hour = new PresentHour(store, null, t);
   const sentences = new Map<string, Said>(), pulses = new Map<string, { at: string; why: string; n: number }>(), whys = new Map<string, string>();
   for (const f of rec.frames) {
     store.setEntities('replay', 'all', edit(f.entities));
@@ -67,8 +69,16 @@ const out: Record<string, unknown> = { city: CITY.id };
 // 1. the recorded hours as they are
 out.am = replay(am); out.pm = replay(pm);
 
-// 2. Sydney's morning of 8 December as recorded, occupancy and all: each sentence as first said
-if (live) out.live = replay(live, undefined, false);
+// 2. Sydney's morning of 8 December as recorded, occupancy and all: each sentence as first said; and its fuller sentences
+// against S's model's shares, standing in for the feed's own usual
+if (live) {
+  out.live = replay(live, undefined, false);
+  const F = tables.stations.fullness, i = F?.categories.indexOf('STANDING_ROOM_ONLY') ?? -1, rows: unknown[] = [];
+  for (const l of F && i >= 0 ? F.lines : []) for (const day of ['weekday', 'saturday', 'sunday'] as const) (l[day] ?? []).forEach((c, hour) => {
+    const seen = Math.round(100 * Number(l.arrivals?.[day]?.[hour] ?? 0)); if (c && seen > 0) rows.push({ kind: l.mode, line: l.mode === 'bus' ? l.line.replace(/^\d+_/, '') : l.line, day, hour, seen, standing: Math.round(c[i] * seen), days: 5 });
+  });
+  out.liveFuller = replay(live, undefined, false, { ...tables, feedFullness: soundFeedFullness({ rows }, 'S\'s model', console.warn) }).sentences.filter((x) => /standing room only;/.test(x.text));
+}
 // 3. weather that no record of 7 December gives: rain at 3 mm an hour at 8:30 am; and 1 mm an hour at 5:55 am on 8 December,
 // 18 °C and still, the light of a December dawn in what the map draws
 const wet = at('2026-12-07', 8.5, TZ), dawn = at('2026-12-08', 5 + 55 / 60, TZ);
