@@ -284,9 +284,10 @@ class WalkingForItsOwnSake(unittest.TestCase):
         self.assertGreater(st['arrive'][0, 1], st['arrive'][0, 0]); self.assertAlmostEqual(float(st['arrive'].sum()), float(st['trips'][0]), places=4)
 
     def test_the_paths_record_is_by_the_link(self):
-        """The review of 8 December 2026: a walking count is the paths' (tested apart, never in the fit) when half or more of
-        its links are paths walked for their own sake, whatever its name; a count named for a park on the street beside it
-        stays in the streets' fit; riding keeps no paths' record."""
+        """The review of 8 December 2026: a walking count is the paths' (tested apart, never in the fit) when more than half
+        of its links are paths walked for their own sake (half is a tie, and the tie is the street's: the orchestrator's
+        decision on the round at aee8348), whatever its name; a count named for a park on the street beside it stays in the
+        streets' fit; riding keeps no paths' record."""
         from types import SimpleNamespace as NS
         paths = np.array([False, True, True, False])
         site = lambda name, links, mode='walk': NS(name=name, mode=mode, links=links, src='cos-walking-count-surveys', id='x:1', days=[5, 1, 1],
@@ -296,7 +297,7 @@ class WalkingForItsOwnSake(unittest.TestCase):
              site('Southbank Promenade', [(1, 1.0)], 'ride')]
         xy = np.zeros((len(S), 2))
         why, few, apart, fitset = F.sets(S, xy, 'sydney', paths, 'walk')
-        self.assertEqual(apart.tolist(), [True, False, True, True, True]); self.assertEqual(fitset.tolist(), [False, True, False, False, False])
+        self.assertEqual(apart.tolist(), [True, False, True, False, True]); self.assertEqual(fitset.tolist(), [False, True, False, True, False])
         np.testing.assert_allclose(F.on_paths(S, paths), [1.0, 0.0, 1.0, 0.5, 1.0])
         why, few, apart, fitset = F.sets(S[-1:], xy[-1:], 'sydney', paths, 'ride')
         self.assertEqual((apart.tolist(), fitset.tolist()), ([False], [True]))
@@ -1648,16 +1649,103 @@ class TheReviewOfE749ea1(unittest.TestCase):
         np.testing.assert_allclose(st['laidO'][:, 0].sum(), st['trips'][0], rtol=1e-6)
         self.assertLess(float(st['laidO'][0, 0]), 99.0); self.assertAlmostEqual(float(st['laidO'][1, 0]), 40.0, places=3)
 
-    def test_an_open_air_centre_is_not_one_roof(self):
-        """(6) Shops under one roof: an outline that is a building, or most of which one building covers, is a centre; an
-        open-air centre (Rouse Hill Town Centre's Main Street) is streets."""
+
+class TheFiveDecisions(unittest.TestCase):
+    """The orchestrator's five decisions on the round at aee8348 (8 December 2026): the shore's wider reach only where
+    nothing built stands between a trail and the water, a count apart only where more than half its links are paths, no
+    form written with a scale at its bound, and a roof a building."""
+
+    def test_a_trail_is_on_the_foreshore_only_where_nothing_built_stands_between_it_and_the_water(self):
+        """(2) The wider reach holds where the straight line from the link's middle to the nearest shore crosses no
+        building, no carriageway and no railway (the Quay's forecourt has the station and its viaduct between it and
+        Sydney Cove; the Bay Trail has the beach); within SHORE_M the rule is as it was; a crossing is never a trail."""
         import shapely
+        from modellib import leisure as Le
+        net = grid_net(n=5, step=100.0); m = net.mid
+        at = lambda x, y: int(np.nonzero((m[:, 0] == x) & (m[:, 1] == y))[0][0])
+        for x in (50, 150, 250, 350): net.d[at(x, 400), 0] = N.K['path']
+        coast = shapely.linestrings([[0, 480], [400, 480]])                  # 80 m above the top row
+        house = shapely.box(140, 420, 160, 440)                              # between the trail at x 150 and the water
+        road = shapely.linestrings([[200, 450], [300, 450]])                 # a carriageway across the line at x 250
+        rail = shapely.linestrings([[300, 460], [400, 460]])                 # a railway across the line at x 350
+        S = Le.choose(net, [], [coast], [], [road], built=[house, rail])[1]
+        self.assertEqual([bool(S[at(x, 400)]) for x in (50, 150, 250, 350)], [True, False, False, False])
+        near = shapely.linestrings([[0, 420], [400, 420]])                   # 20 m above: within SHORE_M, as it was
+        S = Le.choose(net, [], [near], [], [shapely.linestrings([[200, 410], [300, 410]])], built=[shapely.box(140, 405, 160, 415)])[1]
+        self.assertTrue(S[at(150, 400)]); self.assertTrue(S[at(250, 400)])
+        net.d[at(50, 400), 0] = N.K['crossing']
+        self.assertFalse(Le.choose(net, [], [coast], [], [], built=[])[1][at(50, 400)])
+
+    def test_a_count_is_apart_only_where_more_than_half_its_links_are_paths(self):
+        """(3) Half is a tie, and the tie is the street's: Elizabeth Street beside Redfern Park (one link of two on a
+        park's path) is in the fit; Alfred Street at the Quay (two of three) would be apart."""
+        from types import SimpleNamespace as NS
+        nan = np.full(24, np.nan)
+        site = lambda links, name: NS(mode='walk', links=[(i, 1.0) for i in links], lon=0.0, lat=0.0, wd=np.full(24, 400.0), sa=nan, su=nan,
+                                      we=None, daily=None, src='cos-walking-count-surveys', id=name, name=name, period=None, asof='2025-11',
+                                      days=[5, 1, 1], weekday=lambda: 1000.0)
+        paths = np.array([True, False, True, True, False, False])
+        S = [site([0, 1], 'Elizabeth Street, West side'), site([2, 3, 4], 'Alfred Street'), site([5], 'George Street'), site([0], 'a park')]
+        xy = np.array([[k * 1000.0, 0.0] for k in range(len(S))])
+        _, _, apart, infit = F.sets(S, xy, 'sydney', paths, 'walk')
+        self.assertEqual(apart.tolist(), [False, True, False, True]); self.assertEqual(infit.tolist(), [True, False, True, False])
+
+    def test_a_form_whose_scale_stands_at_its_bound_is_not_written(self):
+        """(4) A scale at its limit says the counts wanted more than the form allows: the form is passed over, in both
+        modes and both cities, and the simplest forms are compared without it."""
+        from types import SimpleNamespace as NS
+        T = NS(fitted=[NS(kind='cells', key='walk.amenity'), NS(kind='cells', key='walk.centre')])
+        self.assertEqual(F.at_bound(T, 'beside', F.scales(T, 'beside', [4.0, 0.98])), ['walk.amenity'])
+        self.assertEqual(F.at_bound(T, 'beside', F.scales(T, 'beside', [0.25, 1.0])), ['walk.amenity'])
+        self.assertEqual(F.at_bound(T, 'centre', F.scales(T, 'centre', [1.01])), [])          # the walks between shops folded in, not fitted
+        self.assertEqual(F.at_bound(T, 'laid', F.scales(T, 'laid')), [])
+        sc = {'laid': {'withinTwo': 68, 'rmsLog': 1.2754}, 'level': {'withinTwo': 71, 'rmsLog': 1.2696},
+              'centre': {'withinTwo': 75, 'rmsLog': 1.2197}, 'beside': {'withinTwo': 77, 'rmsLog': 1.2189}}
+        self.assertEqual(F.choose(sc), 'beside')
+        self.assertEqual(F.choose(sc, bound={'level': ['walk.amenity'], 'beside': ['walk.amenity']}), 'centre')
+        ride = {'laid': {'withinTwo': 22, 'rmsLog': 1.52}, 'level': {'withinTwo': 21, 'rmsLog': 1.558}, 'fit': {'withinTwo': 24, 'rmsLog': 1.419}}
+        self.assertEqual(F.choose(ride, bound={'fit': ['ride.work', 'ride.recreation']}), 'laid')
+
+    def test_fit_mode_passes_over_a_form_at_its_bound(self):
+        """(4) fit_mode itself: counts far above the model put every fitted form at its bound, and the model as laid is
+        written; each form's record names its scales at the bound."""
+        import importlib
+        from types import SimpleNamespace as NS
+        M = importlib.import_module('model')
+        n = 12; flat = lambda: np.full((3, 24), 1 / 24)
+        comps = [NS(key='walk.amenity', kind='cells', fixed=False, mode='walk', hour_weights=flat),
+                 NS(key='walk.errands', kind='cells', fixed=True, mode='walk', hour_weights=flat)]
+        rng = np.random.default_rng(7)
+        loads = {'walk.amenity': rng.uniform(50, 500, (n, 2, 1)), 'walk.errands': rng.uniform(5, 50, (n, 2, 1))}
+        infos = {c.key: {'columns': ['day']} for c in comps}
+        nan = np.full(24, np.nan)
+        site = lambda k: NS(mode='walk', links=[(k, 1.0)], lon=k * 1000.0, lat=0.0, wd=np.full(24, 4000.0 * (k + 1)), sa=nan, su=nan, we=None,
+                            daily=None, src='cos-walking-count-surveys', id=f's{k}', name=f'site {k}', period=None, asof='2025-11', days=[5, 1, 1],
+                            weekday=lambda: 100000.0)
+        inp = NS(profiles=lambda: {}, leisure=lambda: (np.zeros(n, bool),), box=(0, 0, 1, 1))
+        T, S, lo, fitset, why, thin, chosen, table = M.fit_mode('melbourne', 'walk', comps, loads, infos, inp, [site(k) for k in range(n)],
+                                                                NS(grid=NS(fwd=lambda lon, lat: (lon, lat))), verbose=False)
+        self.assertEqual(table['forms']['fit']['atBound'], ['walk.amenity']); self.assertEqual(table['forms']['laid']['atBound'], [])
+        self.assertEqual(chosen, 'laid')
+
+    def test_a_roof_is_a_building(self):
+        """(5) Within a shop=mall outline each building, touching buildings as one, is a roof, and a walk between two cells
+        under one roof is made indoors: an enclosed centre stays indoors, an open-air one's street is walked outdoors."""
+        import shapely
+        from types import SimpleNamespace as NS
         from modellib import malls as Ml
-        site = shapely.box(0, 0, 200, 100)
-        self.assertTrue(Ml.covered(site, True, []))
-        self.assertTrue(Ml.covered(site, False, [shapely.box(10, 10, 190, 90)]))
-        self.assertFalse(Ml.covered(site, False, [shapely.box(0, 0, 60, 100), shapely.box(100, 0, 160, 100)]))      # two parts of it, neither most
-        self.assertFalse(Ml.covered(site, False, []))
+        site = shapely.box(0, 0, 300, 100)                                    # a town centre, a street across it at x 140 to 180
+        B = [shapely.box(10, 10, 120, 90), shapely.box(120, 10, 140, 90),     # two touching buildings: one roof
+             shapely.box(180, 10, 290, 90),                                   # across the street: another
+             shapely.box(280, 40, 400, 60)]                                   # mostly outside the outline: no roof of it
+        R = Ml.roofs_of([(site, 'Town Centre', 'w1', False)], B)
+        self.assertEqual(sorted(round(r.area) for r, _ in R), [8800, 10400])
+        self.assertEqual({tuple(nm) for _, nm in R}, {('Town Centre',)})
+        unit = Ml.unit_of(R, NS(h=1, w=3, x0=0.0, n0=0.0, cell=100.0))
+        a = int(np.argmax([r.contains(shapely.Point(50, 50)) for r, _ in R]))
+        self.assertEqual(unit.tolist(), [[a, -1, 1 - a]])                    # the street's cell under no roof, the two sides apart
+        R = Ml.roofs_of([(shapely.box(0, 0, 300, 100), 'Highpoint', 'w2', True)], [])
+        self.assertEqual(len(R), 1); self.assertAlmostEqual(R[0][0].area, 30000.0)   # an outline that is a building is a roof
 
 
 if __name__ == '__main__':

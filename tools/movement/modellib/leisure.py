@@ -18,10 +18,14 @@ read the bake's own OpenStreetMap layers (`.geo/<city>/osm/layers.pkl`) and the 
    Gallery Road between the Domain's Crescent and Yurong precincts, mapped apart). A street along a park's edge or through
    a small park is a street (the review of e749ea1, 8 December 2026: Smith Street's footpath at a pocket park, Lincoln
    Lane's at Milsons Point, Victoria Avenue's at Chatswood, Elizabeth Street's beside Redfern Park).
-2. Shore. A way of its own other than a mall (a path, shared path, cycleway, track or steps), not on a bridge, whose
-   middle lies within SHORE_PATH_M of the shore, as a foreshore trail beside the beach road does (the Bay Trail beside
-   Beach Road, 50 to 100 m from the water: the review of e749ea1); a street's footpath or a mall within SHORE_M of it. The
-   shore: the coastline (natural=coastline, which in both cities runs round the harbours, bays and river mouths), the edge
+2. Shore. A walking link of those kinds or a street's footpath, not on a bridge, whose middle lies within SHORE_M of the
+   shore. A way of its own other than a mall (a path, shared path, cycleway, track or steps) farther out, up to
+   SHORE_PATH_M, as a foreshore trail beside the beach road (the Bay Trail beside Beach Road, 50 to 100 m from the water:
+   the review of e749ea1), but only where nothing built stands between it and the water: the straight line from the
+   link's middle to the nearest point of the shore crosses no building (building=*, from the city's extract), no
+   carriageway (as above) and no railway (the bake's rail layer, not in a tunnel), as the Quay's forecourt has the
+   station and its viaduct between it and Sydney Cove and the Bay Trail has the beach (the orchestrator's decision on the
+   round at aee8348, 8 December 2026). A crossing is never a trail. The shore: the coastline (natural=coastline, which in both cities runs round the harbours, bays and river mouths), the edge
    of a river, lake, lagoon, bay or harbour mapped as water and of WATER_M2 or more (natural=water untyped or of those
    types, waterway=riverbank: not reservoirs, ponds, basins, pools or drains), or a beach (natural=beach, sand or
    shingle) that is not in a golf course: a bunker is no beach (the review of e749ea1: most of both cities' sand is a
@@ -57,7 +61,7 @@ OWN = ('path', 'shared', 'cycleway', 'track', 'steps', 'mall')      # ways of th
 BESIDE = ('footpath',)                                              # a street's footpath
 PROMENADE = re.compile(r'\b(promenade|esplanade|foreshore|boardwalk|beach|coastal walk|bay run)\b', re.I)
 NAMED_KINDS = ('pedestrian', 'footway', 'cycleway', 'path', 'steps', 'track')     # the kinds of way a promenade's name may name
-RULE = 'leisure-4'
+RULE = 'leisure-5'
 CELL = 100.0
 
 
@@ -101,9 +105,9 @@ def paths(net, city, root=N.ROOT):
     edges = [shapely.linestrings(c) for c in coastline(city, root)]
     edges += [w[0].boundary for w in L['water'] if w[1] in WATER_TYPES and w[0].area >= WATER_M2]
     edges += beaches
-    ways = promenade_ways(L['road']); roads = carriageways(L['road'])
+    ways = promenade_ways(L['road']); roads = carriageways(L['road']); rails = railways(L['rail'])
     del L
-    park, shore, prom = choose(net, areas, edges, ways, roads)
+    park, shore, prom = choose(net, areas, edges, ways, roads, built=rails + shore_buildings(net, city, edges, root))
     any_ = park | shore | prom
     np.savez_compressed(cache, any=any_, park=park, shore=shore, promenade=prom)
     km = lambda m: float(net.length[m].sum()) / 1000
@@ -126,15 +130,40 @@ def promenade_ways(R):
     return [r[0] for r in R if r[6] and PROMENADE.search(r[6]) and not r[4] and r[12] in NAMED_KINDS]
 
 
+def railways(R):
+    """The lines of the railways, tramways and light rail, from the bake's rail layer, not in a tunnel."""
+    return [r[0] for r in R if not r[3]]
+
+
+def trails(net):
+    """The ways of their own other than a mall, not on a bridge: the links the shore's wider reach is for."""
+    bridge = (net.flags & N.BRIDGE) > 0
+    return net.walk & np.isin(net.kind, [N.K[k] for k in OWN if k != 'mall']) & ~bridge
+
+
+def shore_buildings(net, city, edges, root=N.ROOT):
+    """The buildings near the trails the shore's wider reach may take (between SHORE_M and SHORE_PATH_M of the shore), from
+    the city's extract (built.py)."""
+    import shapely
+    from . import built as B
+    c = np.nonzero(trails(net))[0]
+    if not len(c) or not edges: return []
+    qi, _ = shapely.STRtree(edges).query(shapely.points(net.mid[c, 0], net.mid[c, 1]), predicate='dwithin', distance=SHORE_PATH_M)
+    m = net.mid[c[np.unique(qi)]]
+    return B.buildings(city, np.column_stack([m - SHORE_PATH_M, m + SHORE_PATH_M]), 'shore', root)
+
+
 def carriageways(R):
     """The lines of the streets' carriageways, from the bake's road layer: its classes motorway to service, not in a tunnel."""
     return [r[0] for r in R if r[1] <= CARRIAGEWAY and not r[4]]
 
 
-def choose(net, areas, edges, ways, roads=None):
+def choose(net, areas, edges, ways, roads=None, built=None):
     """The three rules over the network's links: (park, shore, promenade) masks. areas: the parks', reserves' and beaches'
     polygons; edges: the shore's lines and the beaches; ways: the lines of the ways named a promenade and the like; roads:
-    the carriageways' lines (a street's footpath is a park's only beside a carriageway in the park)."""
+    the carriageways' lines (a street's footpath is a park's only beside a carriageway in the park); built: the buildings
+    and railways, which with the carriageways keep a trail beyond SHORE_M off the shore where they stand between it and
+    the water."""
     import shapely
     walk = net.walk; kind = net.kind; bridge = (net.flags & N.BRIDGE) > 0
     own = walk & np.isin(kind, [N.K[k] for k in OWN]); beside = walk & np.isin(kind, [N.K[k] for k in BESIDE])
@@ -163,11 +192,18 @@ def choose(net, areas, edges, ways, roads=None):
             park[cand[np.unique(qi[inside & on])]] = True
     shore = np.zeros(len(kind), bool); cand = np.nonzero((own | beside) & ~bridge)[0]
     if edges:
-        trail = own & (kind != N.K['mall']) & ~bridge
-        tree = shapely.STRtree(edges)
-        c1 = np.nonzero(trail)[0]; qi, _ = tree.query(pts[c1], predicate='dwithin', distance=SHORE_PATH_M); shore[c1[np.unique(qi)]] = True
-        c2 = np.nonzero((beside | (kind == N.K['mall'])) & walk & ~bridge)[0]
-        qi, _ = tree.query(pts[c2], predicate='dwithin', distance=SHORE_M); shore[c2[np.unique(qi)]] = True
+        trail = trails(net); tree = shapely.STRtree(edges)
+        c0 = np.nonzero((trail | beside | (kind == N.K['mall'])) & walk & ~bridge)[0]
+        qi, _ = tree.query(pts[c0], predicate='dwithin', distance=SHORE_M); shore[c0[np.unique(qi)]] = True
+        # the wider reach, a trail's: only where nothing built stands between it and the water
+        c1 = np.nonzero(trail & ~shore)[0]; qi, _ = tree.query(pts[c1], predicate='dwithin', distance=SHORE_PATH_M); c1 = c1[np.unique(qi)]
+        if len(c1):
+            q, e = tree.query_nearest(pts[c1], all_matches=False)
+            lines = shapely.shortest_line(pts[c1[q]], np.array(edges, dtype=object)[e])
+            block = list(built or []) + list(roads or []); clear = np.ones(len(q), bool)
+            if block:
+                li, _ = shapely.STRtree(block).query(lines, predicate='intersects'); clear[np.unique(li)] = False
+            shore[c1[q[clear]]] = True
     prom = np.zeros(len(kind), bool)
     if ways:
         tree = shapely.STRtree(ways); qi, wi = tree.query(pts[cand], predicate='dwithin', distance=NAME_M)

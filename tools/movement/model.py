@@ -115,9 +115,9 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
            'calibration': calib, 'centreKnots': getattr(inp, 'centre_knots', None), 'modes': {}}
     if any(c.indoor for c in comps):
         from modellib import malls as Ml
-        rep['malls'] = Ml.kept(city, inp.root)[1]
-        N.log(f"{city}: shops under one roof: {rep['malls']['centres']:,} centres of {rep['malls']['centresBefore']:,} ({rep['malls']['outlines']:,} outlines, "
-              f"{rep['malls']['buildings']:,} of them buildings, {rep['malls']['covered']:,} covered by one)")
+        rep['malls'] = Ml.record(city, inp.root)
+        N.log(f"{city}: shops under one roof: {rep['malls']['roofs']:,} roofs, {rep['malls']['roofsWithACell']:,} holding a cell's middle, in "
+              f"{rep['malls']['centres']:,} centres ({rep['malls']['outlines']:,} outlines, {rep['malls']['buildings']:,} of them buildings)")
     fits = {}
     for mode in modes:
         T, S, lo, fitset, why, thin, chosen, forms = fit_mode(city, mode, comps, loads, infos, inp, sites, E)
@@ -481,11 +481,11 @@ def fit_mode(city, mode, comps, loads, infos, inp, sites, E, verbose=True):
         fr = F.free(T)
         forms[f] = {'words': F.form_words(T, f), 'leftOut': F.scores(np.where(fitset, y1, np.nan), p1), 'heldOut': F.scores(np.where(ho, y2, np.nan), p2),
                     'apart': F.scores(np.where(apart, ya, np.nan), pa),
-                    'scales': {c.key: round(float(S[0, j]), 4) for j, c in enumerate(T.fitted) if fr[j]}}
+                    'scales': {c.key: round(float(S[0, j]), 4) for j, c in enumerate(T.fitted) if fr[j]}, 'atBound': F.at_bound(T, f, S)}
         if getattr(T, 'K', None) is not None:
             forms[f]['kmRatio'] = round(float(sum(S[bi] @ T.K[bi] + T.Kh[bi] for bi in wd) / max(T.Ksurvey[wd].sum(), 1.0)), 3)
         fitted[f] = (S, lo, p1, p2)
-    chosen = F.choose({f: forms[f]['leftOut'] for f in F.forms(T)})
+    chosen = F.choose({f: forms[f]['leftOut'] for f in F.forms(T)}, {f: forms[f]['atBound'] for f in F.forms(T)})
     # the yardsticks, left out the same way: the counts' own levels, and the whole model as laid times one level fitted in
     # logs (which moves the held components off the survey, so is never written)
     L1 = F.scales(T, 'laid'); y, p_laid = T.weekday(T.predict(L1), T.predict(L1, full=True)); g = F.guesses(T, y, fitset, apart)
@@ -507,13 +507,15 @@ def fit_mode(city, mode, comps, loads, infos, inp, sites, E, verbose=True):
                        'held': round(float(T.Kh[wd].sum())), 'survey': round(float(T.Ksurvey[wd].sum()))}
     table.update({'forms': forms, 'yardsticks': yards, 'chosen': chosen,
              'how': 'a form is written if, at the sites left out with their neighbours, it beats every simpler form: more within two and '
-                    'a smaller root mean square of the misses in logs; the model as laid if none does'})
+                    'a smaller root mean square of the misses in logs; the model as laid if none does. A form any of whose scales stands at '
+                    'its bound (a quarter or four times) is not written, and the others are compared without it'})
     if verbose:
         print(f'{mode}: {len(T.sites)} sites matched, {fitset.sum()} in the fit, {sum(w is not None for w in why)} held out, {thin.sum()} kept out')
         for f in F.forms(T):
             a = forms[f]['leftOut']; h = forms[f]['heldOut']
             print(f"  {f:7s} left out {a.get('withinTwo')} ({a.get('withinThree')}) of {a.get('sites')}, rms log {a.get('rmsLog')}, median {a.get('medianRatio')} | "
-                  f"held out {h.get('withinTwo')} of {h.get('sites')} | km x{forms[f].get('kmRatio')} | {forms[f]['scales']}")
+                  f"held out {h.get('withinTwo')} of {h.get('sites')} | km x{forms[f].get('kmRatio')} | {forms[f]['scales']}" +
+                  (f" | at its bound: {forms[f]['atBound']}" if forms[f]['atBound'] else ''))
         for n, v in yards.items():
             a = v['leftOut']; print(f"  {n:14s} left out {a.get('withinTwo')} ({a.get('withinThree')}) of {a.get('sites')}, rms log {a.get('rmsLog')}, median {a.get('medianRatio')}")
         print(f'  chosen: {chosen}')
