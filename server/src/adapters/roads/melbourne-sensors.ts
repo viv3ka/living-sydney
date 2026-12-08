@@ -130,14 +130,15 @@ export function judgePedestrians(input: PedestrianInput & { k: Kept; table?: Map
   }
   const v = stale ? staleFeed(at, input.stale ?? undefined) : judgeFeed({ at, counted, usual, n, held, ...(moreN ? { more, moreN } : {}) });
   lesser(k, v, now, () => `pedestrian counts: the hour from ${when(at, now)} holds ${held.toLocaleString('en-AU')} people, fewer than when it was last read`);
-  // an hour whose look was taken after it fell is shown as counts only if, as it stands, it qualifies against the usual; else
-  // every counter shows its usual for the hour, and no standing moves
-  const heldBack = fell(k, at, { whole: input.whole, stale }, () => `pedestrian counts: the hour from ${when(at, now)} fell after it was first read`)
-    && judgeFeed({ at, counted: counted + comingHeld, usual: usual + coming, n: n + comingN }).says !== 'qualifies';
+  // the hour as it stands, the counters with minutes still to land holding what they hold
+  const asItStands = judgeFeed({ at, counted: counted + comingHeld, usual: usual + coming, n: n + comingN }).says;
+  // an hour whose look was taken after it fell, and the hours after it, are shown as counts only if they pass its test; else
+  // every counter shows its usual for the hour, and no standing moves (`fell`)
+  const heldBack = fell(k, at, { whole: input.whole, stale, qualifies: () => asItStands === 'qualifies', held }, () => `pedestrian counts: the hour from ${when(at, now)} fell after it was first read`);
   if (!heldBack) k.feed = step(k.feed, v);
-  // the feed counted, and the hour as it stands failing were it whole (the counters with minutes still to land holding what
-  // they hold): it is not yet the feed's to show, and every counter shows its usual until they land, or the hour is judged whole
-  const pending = heldBack || (!stale && comingN > 0 && k.feed?.state === 'counted' && judgeFeed({ at, counted: counted + comingHeld, usual: usual + coming, n: n + comingN }).says === 'fails');
+  // the feed counted, and the hour as it stands failing were it whole: it is not yet the feed's to show, and every counter
+  // shows its usual until they land, or the hour is judged whole
+  const pending = !!heldBack || (!stale && comingN > 0 && k.feed?.state === 'counted' && asItStands === 'fails');
   const feed = { id: PEDESTRIANS.id, name: PEDESTRIANS.name, st: k.feed };
   for (const l of locations ?? []) {
     const id = +l.location_id, e = pedestrian(l, quarter, hour, base, q, h, now); if (!e) continue;

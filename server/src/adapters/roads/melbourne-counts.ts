@@ -245,7 +245,7 @@ export function judgeLines(input: CountLinesInput & { k: Kept; stale?: number | 
 
 /** Judge one hour of the count lines and step every standing in `k`, without making entities: what a replay needs. `rule` is
  *  the rule's (a test of a fixture that keeps a few of an hour's lines judges them as the feed they stand for). */
-export function stepLines(input: Omit<CountLinesInput, 'now'> & { k: Kept; stale?: number | null; rule?: Rule; whole?: boolean; now?: number }): LineHour[] & { heldBack?: boolean } {
+export function stepLines(input: Omit<CountLinesInput, 'now'> & { k: Kept; stale?: number | null; rule?: Rule; whole?: boolean; now?: number }): LineHour[] & { heldBack?: 'fell' | 'after' } {
   const { hour, k, table, rule = RULE } = input, at = hour[0], lines = lineHours(input), stale = input.stale !== undefined;
   // what the look held: the lines that sent a row for the hour, which only come in (a row answered twice is one line's)
   const held = new Set((input.rows ?? []).map((r) => String(r.countlineid))).size;
@@ -253,9 +253,11 @@ export function stepLines(input: Omit<CountLinesInput, 'now'> & { k: Kept; stale
   // a later look at the hour that holds fewer lines than the one before it is the portal failing: it fails the poll, until
   // such looks have stood ten minutes, when the look is taken (`lesser`)
   lesser(k, v, input.now, () => `count lines: the hour from ${when(at, input.now)} holds rows from ${held} lines, fewer than when it was last read`);
-  // an hour whose look was taken after it fell is shown as counts only if, as it stands, it qualifies against the usual; else
-  // every line shows its usual for the hour, and no standing moves
-  if (fell(k, at, { whole: input.whole, stale }, () => `count lines: the hour from ${when(at, input.now)} fell after it was first read`) && judgeFeed(feedHour(lines, at, true), rule).says !== 'qualifies') return Object.assign(lines, { heldBack: true });
+  // an hour whose look was taken after it fell, and the hours after it, are shown as counts only if, as they stand, they
+  // qualify against the usual; else every line shows its usual for the hour, and no standing moves (`fell`). What a look
+  // holds is lines, each line's row whole or none: a fallen hour shows no line's count short, and is not held to nine tenths
+  const back = fell(k, at, { whole: input.whole, stale, qualifies: () => judgeFeed(feedHour(lines, at, true), rule).says === 'qualifies' }, () => `count lines: the hour from ${when(at, input.now)} fell after it was first read`);
+  if (back) return Object.assign(lines, { heldBack: back });
   k.feed = step(k.feed, v, rule);
   // the lines are judged only on an hour the feed has counts for: not while it is stale, nor while it is late still
   if (stale || k.feed.late) return lines;
@@ -445,7 +447,7 @@ export function judgeCasey({ rows, usual, usualHour, hour, from, now, k, table, 
   lesser(k, v, now, () => `Casey's counters: the hour from ${when(hour, now)} holds ${held} channels, fewer than when it was last read`);
   // the channels are never judged together, so an hour whose look was taken after it fell shows each channel's rows as they
   // are; its look again, whole, is set aside, for the rows it lost would be judged as the channels gone silent
-  fell(k, hour, { whole, stale: stale !== undefined }, () => `Casey's counters: the hour from ${when(hour, now)} fell after it was first read`);
+  fell(k, hour, { whole, stale: stale !== undefined, qualifies: () => true }, () => `Casey's counters: the hour from ${when(hour, now)} fell after it was first read`);
   k.feed = step(k.feed, v);
   // a channel is judged on the hours asked for, the newest included: never on none
   const judging = stale === undefined && !k.feed.late && hour >= from;
