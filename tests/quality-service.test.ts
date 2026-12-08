@@ -294,6 +294,28 @@ describe.runIf(MEL)('the pedestrian adapter as the server runs it', () => {
     }, 300_000);
   }
 
+  for (const m of [34, 30, 27]) {
+    it(`every sum of the table at 30% for 100 minutes from 4:${m} pm, ${36 - m} minutes before the hour shown turns at 4:36: the hour shown, its look again holding fewer once the next has come, is marked as fallen whatever the failing run's age, and the hours after it are held to its test (the eighth review, 1)`, async () => {
+      const cut = { from: at4(m), to: at4(m + 100), share: 0.3 }, w = pedWorld({ cut: [cut] });
+      const short: string[] = [], impaired: string[] = [];
+      let usualOnly = 0, after = 0;
+      await serve(w, T + 6 * H, T + 11 * H, (x) => {
+        if (x.list.some((e) => (e.props.quality as any)?.feed?.state === 'impaired')) impaired.push(iso(x.at));
+        if (x.at >= cut.from && x.at < cut.to && x.list.length && !x.list.some((e) => e.basis === 'observed')) usualOnly++;
+        if (x.at >= cut.to + 30 * MIN && x.list.some((e) => e.basis === 'observed')) after++;
+        const X = Math.floor((x.at - 36 * MIN) / H) * H - H, a = w.final(X), b = w.final(X - H);
+        for (const e of x.list) {
+          const id = e.id.split(':')[1], n = (e.props.quality as any)?.walk?.[0];
+          if (e.basis === 'observed' && n != null && n < 0.5 * Math.min(a.get(id) ?? 0, b.get(id) ?? 0)) { short.push(`${iso(x.at)} ${id}`); break; }
+        }
+      });
+      expect(short.slice(0, 5), `${short.length} minutes with counts shown under half the hour's`).toEqual([]);
+      expect(impaired.slice(0, 3), 'minutes with the feed shown impaired').toEqual([]);
+      expect(usualOnly, 'minutes of the cut with every counter on its usual').toBeGreaterThan(0);
+      expect(after, 'minutes with counts on the map after the sums come back').toBeGreaterThan(0);
+    }, 300_000);
+  }
+
   for (const restart of [undefined, T + 9 * H]) {
     it(`count lines, one of 40 taken out of the API for good at 2 pm (a line retired and its rows purged)${restart ? ', the server restarted on its store at 5 pm' : ''}: the polls fail while it has been left out under ten minutes, and the hour it is gone from under ten more; then it is that line's absence, and nothing fails again${restart ? ', the restart included' : ''} (the seventh review, 1)`, async () => {
       const P = T + 6 * H, w0 = linesWorld(T - 3 * DAY, {}), gone = w0.ids[5];
