@@ -2034,6 +2034,36 @@ close.
   from N's worktree, which had moved on to the next round by the time they started, and rule 1 is being amended.
   A session's code is run from `git archive` of its commit from now on, not from its working tree.
 
+**The mean of keyed draws, reviewed and merged** (9 December 2026, 9:00 am; M's 21d9ced and hand-over 7349ac8,
+merged as 839a839; round eight, `review-m3/r8`; the top findings run again here, outputs in
+`scratchpad/checks/r8-*.txt`). M built the draw as decided: each edge's factor keyed to the seed, the draw, a draw
+group, the origin's place and the edge, one origin a draw, and a link's figure the mean of k draws (walks to trains
+64, to trams 32, to buses 4, from visitors' places 16, about a centre 8, the rest and riding one). Checked here
+before the review: the 164 model tests on a clean archive of the commit; the write check on all four bakes
+(`bake16-city4` and `bake16-city4-seed2` in both cities) against N's own `city4`; and my reader of the two seeds,
+which has nine in ten estimated walking links of 1,000 or more a weekday within ×1.10 of the other seed in both
+cities and 0.6% and 0.5% beyond ×1.5, where one draw gave ×1.64 and 12%.
+
+- **The review found no defect in the draw.** The key is the contract's in the code and on both cities; the target
+  is met on every pair of seeds there is (Melbourne 28 of 28 over eight seeds, Sydney 10 of 10 over five), the
+  pairs that had no part in choosing the k's among them; a real change (35 covered links taken out of Sydney in
+  eight places) moves no walking link of 300 or more by 1% beyond 3 km; the mean keeps trips and people-km.
+- **What still moved by seed, and the decisions.** Melbourne's scale (2.60 to 2.83 over eight seeds) moved mostly
+  for one count where the model lays nothing, Boyd Park: such counts now take no part in the fit (the contract,
+  amended), which leaves 2.60 to 2.70 and one sentence, 1.5 short walks, on all eight. Sydney's scale (1.030 to
+  1.066) moved with the place of one count, Hyde Park's at Park and Elizabeth Streets, whose share on the way sits
+  at the half: the share rule stays, the report lists counts within ten points of the half, and the visitors'
+  walks keep 16 draws. Sydney's clause "it lays fewer where fewer are about" was written on two seeds of five:
+  it is now written only where the scale is clear of one by a quarter, so never in Sydney, as on the sheets
+  Viveka has, and always in Melbourne.
+- **Sent back to M with those:** seven mutants the tests let pass (the seed's passage through `model.py`) and
+  five calls tested by name and not by effect; ten of Melbourne's count links counted on one seed and tied on the
+  other, which must not turn on the draw; ties at links of no length, broken by the node tree's order, which the
+  next network renumbers; the hand-over's slips (seed 2's versions under the wrong cities; the cost, ×1.5 to ×1.7
+  by the reviewer's layings and inside the bound of twice, to be timed on a whole bake alone).
+- **Next:** M writes `bake17-city4` with the decisions in place; R draws the walking scenes again from it and the
+  fresh sheets go to Viveka. The joins and the fifth network follow.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
@@ -2283,6 +2313,13 @@ rebake of both cities with `p` tiles (75 MB more for Sydney, 107 MB for Melbourn
   two whole bakes on one network that differ only in seed, among estimated walking links with 1,000 or more a
   weekday, nine in ten lie within ×1.2 of the other seed and no more than 2% differ by ×1.5; and walking's loads
   take no more than about twice what one draw took.
+- Amended on 9 December 2026 after the review of the mean of keyed draws: **a count where the model lays next to
+  nothing takes no part in the fit of the scale.** Where the whole model at a scale of one lays under a fiftieth of
+  what was counted, in a counted band, the site is left out of the fit and kept in the left-out score as a miss;
+  the report names it with the count and the model's figure. One such count (Boyd Park, 2,112 counted and 2 laid)
+  moved Melbourne's scale by 5% between seeds. And the sentence says the model lays fewer or more where fewer are
+  about only where the centre's scale is at or beyond ×1.25 or at or under ×0.8: the scale's standard error by
+  leaving a site out is 13% to 14%, so nearer one than that it is not said.
 
 **L. The present hour.** Part 3 of the design, on the server. Needs C and S; R reads what it writes.
 
