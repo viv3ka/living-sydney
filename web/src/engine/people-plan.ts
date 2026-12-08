@@ -408,8 +408,11 @@ const MODE_WORDS: Record<Mode, string> = { walk: 'on foot', ride: 'riding' };
 /** Riders on a link the bake marks with bit 7 walk their bicycles there: how many, in a word. */
 const PUSH_WORDS = { busy: 'many', steady: 'some', quiet: 'a few' } as const;
 const fmt = (n: number) => Math.round(n).toLocaleString('en-AU');
+/** a count in the panel's words: under ten in words (Viveka's rule for the public site), else in figures */
+const NUM = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+export const say = (n: number) => { const r = Math.round(n); return r >= 0 && r < 10 ? NUM[r] : fmt(r); };
 /** A figure to two significant places: a volume code is a step of about 5%, so its fourth digit means nothing. */
-const fmt2 = (n: number) => { if (n < 100) return fmt(n); const p = 10 ** (Math.floor(Math.log10(n)) - 1); return fmt(Math.round(n / p) * p); };
+const fmt2 = (n: number) => { if (n < 100) return say(n); const p = 10 ** (Math.floor(Math.log10(n)) - 1); return fmt(Math.round(n / p) * p); };
 export interface LinkWords { title: string; lines: string[]; basis: Basis; more: string[] }
 /** How a riding class's share on scooters is known, in the panel's words (decision 5: "say which on tap"). */
 const SCOOTER_WORDS: Record<ScooterBasis, string> = {
@@ -441,25 +444,27 @@ export function describeLink(L: PLink, flows: Record<Mode, number>, movement: Mo
     // a walk estimated on a source with a record of its own (paths walked for their own sake)
     const own = w.basis === 'estimated' && mode === 'walk' ? sourceFit(src) : null;
     if (BASES.indexOf(w.basis) > BASES.indexOf(basis)) basis = w.basis;
-    if (w.basis === 'observed') lines.push(`About ${fmt(q)} people an hour ${how} ${at}, as ${src?.name ?? 'a count'} counted here${src?.asof ? ` (${src.asof})` : ''}.`);
+    if (w.basis === 'observed') lines.push(`About ${say(q)} people an hour ${how} ${at}, as ${src?.name ?? 'a count'} counted here${src?.asof ? ` (${src.asof})` : ''}.`);
     else if (w.basis === 'tied') {
-      const [a, b] = range(q), fit = movement?.fit[mode] as Fit | undefined, share = fit && 'sites' in fit && fit.sites ? ` At ${fit.withinTwo} of ${fit.sites} counted streets the model comes within a factor of two.` : '';
-      lines.push(`Between ${fmt(a)} and ${fmt(b)} people an hour ${how} ${at}: the model, corrected to ${src?.name ?? 'a count'} nearby.${share}`);
+      const [a, b] = range(q), fit = movement?.fit[mode] as Fit | undefined, share = fit && 'sites' in fit && fit.sites ? ` At ${say(fit.withinTwo)} of ${say(fit.sites)} counted streets the model comes within a factor of two.` : '';
+      lines.push(`Between ${say(a)} and ${say(b)} people an hour ${how} ${at}: the model, corrected to ${src?.name ?? 'a count'} nearby.${share}`);
     } else if (own) {
       // a path walked for its own sake (a park's, a foreshore's, a promenade's): the model draws too few there to say how busy
+      // "too few" only where the record says so; the source's name would say the walks again, so it is left out
       const [a, b] = range(q);
-      lines.push(OWN_SAKE);
-      more.push(`The model gives ${fmt(a)} to ${fmt(b)} people an hour ${how} ${at}, and about ${fmt2(perDay(w.volume))} across an average weekday.`);
-      more.push(`It rests on the travel survey's walks for recreation, from homes to the nearest park, foreshore or promenade path${src?.name ? ` (${src.name})` : ''}.`);
-      const rec = ownRecord(own); if (rec) more.push(rec);
+      lines.push(own.median !== null && own.median < 0.9 ? OWN_SAKE : OWN_SAKE_ONLY);
+      more.push(`The model gives ${say(a)} to ${say(b)} people an hour ${how} ${at}, and about ${fmt2(perDay(w.volume))} across an average weekday.`);
+      more.push('It rests on the travel survey\'s walks for recreation, from homes to the nearest park, foreshore or promenade path.');
       told(more, own.how);
+      const rec = ownRecord(own); if (rec) more.push(rec);
     } else if (w.basis === 'estimated') {
       const [a, b] = range(q), word = cap(wordFor(q, mode)), daily = perDay(w.volume), said = pushed ? `${cap(PUSH_WORDS[wordFor(q, mode)])} riders walk their bicycles here at this hour` : `${word} ${how} at this hour`;
-      lines.push(NUMBERS_EVERYWHERE ? `${said}: between ${fmt(a)} and ${fmt(b)} an hour, estimated by the model.` : `${said}. Estimated by the model.`);
-      more.push(`The model gives ${fmt(a)} to ${fmt(b)} people an hour ${how} ${at}, and about ${fmt2(daily)} across an average weekday.`);
-      if (!unchecked) more.push(`It rests on the homes, jobs, shops and stations within reach, and on how the network leads people past this ${noun}${src?.name ? ` (${src.name})` : ''}.`);
-      more.push(fitWords(movement?.fit[mode], daily, pushed ? 'riders' : `people ${how}`)); unchecked = true;
+      lines.push(NUMBERS_EVERYWHERE ? `${said}: between ${say(a)} and ${say(b)} an hour, estimated by the model.` : `${said}. Estimated by the model.`);
+      more.push(`The model gives ${say(a)} to ${say(b)} people an hour ${how} ${at}, and about ${fmt2(daily)} across an average weekday.`);
+      // a source that is the model itself is not named again after it
+      if (!unchecked) more.push(`It rests on the homes, jobs, shops and stations within reach, and on how the network leads people past this ${noun}${src?.name && src.kind !== 'model' ? ` (${src.name})` : ''}.`);
       const f = movement?.fit[mode]; told(more, f && 'how' in f ? f.how : undefined);
+      more.push(fitWords(f, daily, pushed ? 'riders' : `people ${how}`)); unchecked = true;
     } else lines.push(`Not yet modelled: the people ${how} follow a default for a ${noun}.`);
     // decision 5: a riding class's share on scooters, and how it is known
     const k = movement?.classes?.[w.class] ?? null;
@@ -483,8 +488,10 @@ export const sourceFit = (src: MovementSource | null | undefined): SourceFit | n
 function ownRecord(f: SourceFit): string | null {
   if (!f.sites) return null;
   if (f.sites === 1) return f.median ? `At the only counted path like this one, the model gave ${ofCount(f.median)} the count.`
-    : `At the only counted path like this one, the model ${f.withinTwo ? 'came' : 'did not come'} within a factor of two.`;
-  return `At ${f.withinTwo} of ${f.sites} counted paths like this one the model came within a factor of two${f.median ? `; typically it gave ${ofCount(f.median)} the count` : ''}.`;
+    : `At the only counted path like this one, the model ${f.withinTwo ? 'came within' : 'missed by more than'} a factor of two.`;
+  const typ = f.median ? `; typically it gave ${ofCount(f.median)} the count` : '';
+  return f.withinTwo ? `At ${say(f.withinTwo)} of ${say(f.sites)} counted paths like this one the model came within a factor of two${typ}.`
+    : `At all ${say(f.sites)} counted paths like this one the model missed by more than a factor of two${typ}.`;
 }
 /** A `how` from movement.json (a mode's fit's, or a source's own) unfolded as a line of its own, once, where it says anything. */
 function told(more: string[], how: string | undefined) {
@@ -494,7 +501,7 @@ function told(more: string[], how: string | undefined) {
 }
 /** What the panel says on a walk resting on such a source, estimated: no word of how busy, since the model draws too few. A
  *  draft for Viveka (docs/active-travel/handoff-drawing.md). */
-const OWN_SAKE = 'People come here to walk. The model draws too few.';
+const OWN_SAKE = 'People come here to walk. The model draws too few.', OWN_SAKE_ONLY = 'People come here to walk.';
 const ONES = ['', 'one', 'two', 'three'], PARTS = ['', '', 'half', 'a third', 'a quarter', 'a fifth', 'a sixth', 'a seventh', 'an eighth', 'a ninth', 'a tenth'];
 const PARTS_N = ['', '', 'halves', 'thirds', 'quarters', 'fifths', 'sixths', 'sevenths', 'eighths', 'ninths', 'tenths'];
 /** The model's figure against the count, in a few words before "the count": "about an eighth of", "about two fifths of",
@@ -502,7 +509,7 @@ const PARTS_N = ['', '', 'halves', 'thirds', 'quarters', 'fifths', 'sixths', 'se
  *  tenth, or two or three thirds, quarters, fifths or tenths: never "two sevenths"). */
 export function ofCount(r: number): string {
   if (r >= 0.9 && r <= 1.1) return 'about';
-  if (r > 1) return `about ${r < 2 ? r.toFixed(1) : Math.round(r)} times`;
+  if (r > 1) return `about ${r < 2 ? r.toFixed(1) : say(r)} times`;
   let best: [number, number] | null = null, err = 0.06;
   for (let n = 2; n <= 10; n++) for (let k = 1; k <= 3 && k < n; k++) { if (k > 1 && ![3, 4, 5, 10].includes(n)) continue; const e = Math.abs(k / n - r) / r; if (e < err - 1e-9) { err = e; best = [k, n]; } }
   if (!best) return `about ${Math.round(r * 100)}% of`;
@@ -514,8 +521,10 @@ function fitWords(f: Fit | Record<string, never> | undefined, daily: number, who
   if (!f || !('sites' in f) || !f.sites) return `The model is not yet tested against counts of ${who}.`;
   const bands = [...(f.bands ?? [])].sort((x, y) => x.under - y.under), k = bands.findIndex((x) => daily < x.under), b = bands[k];
   const band = k > 0 ? `${fmt(bands[k - 1].under)} to ${fmt(b.under)}` : `under ${fmt(b?.under ?? 0)}`;
-  if (b && b.sites) return `At ${b.withinTwo} of ${b.sites} counted ${b.sites === 1 ? 'street' : 'streets'} carrying ${band} people a day, kept out of its fit, the model came within a factor of two.`;
-  return `At ${f.withinTwo} of ${f.sites} counted streets kept out of its fit, none of this one's volume, the model came within a factor of two.`;
+  const at = (k: number, n: number, where: string) => n === 1 ? `At the only counted street ${where}, the model ${k ? 'came within' : 'missed by more than'} a factor of two.`
+    : k ? `At ${say(k)} of ${say(n)} counted streets ${where}, the model came within a factor of two.` : `At all ${say(n)} counted streets ${where}, the model missed by more than a factor of two.`;
+  if (b && b.sites) return at(b.withinTwo, b.sites, `carrying ${band} people a day, kept out of its fit`);
+  return at(f.withinTwo, f.sites, 'kept out of its fit, none of this one\'s volume');
 }
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 const wordFor = (q: number, mode: Mode) => word(q, mode) as keyof typeof PUSH_WORDS;
