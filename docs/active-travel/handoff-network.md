@@ -31,7 +31,8 @@ in brief:
 - *Mapped paths*: OpenStreetMap's footways, paths, cycleways, steps, pedestrian streets, tracks and crossings, with walking
   and riding allowed from their tags (`access`), a kind from their tags (`mapped_kind`), width, lit, sealed, bridge and
   tunnel. A mapped path is cut where it shares a vertex with another, so a network of mapped ways is joined where it is
-  joined on the map.
+  joined on the map. A pedestrian street mapped with its area takes the area's width; a footway or path across a plaza
+  takes the plaza's room across it (`plaza_room`, 8 December).
 - *Footpaths beside streets*: where the street's `sidewalk` tags say yes, a footpath marked `mapped` 1; where they say no or
   separate, none; elsewhere, on every street the city draws a footpath casing for (classes 2 to 5), one in the middle of the
   casing (`CASING`: 2.2 m wide, 1.1 m beyond the kerb; 1.7 m and 0.85 m on residential streets), marked inferred (0). No
@@ -1167,3 +1168,161 @@ middle can fall on a lane behind the shops. Two remedies, not built, for the orc
 
 Either changes where many ends attach beyond Aird Street, so it wants its own round and review.
 
+## 8 December 2026: a plaza's room for the paths across it
+
+The drawing's sheets show the Opera House forecourt's walkers in a column along a footway's line: the link is 1.75 m
+wide in the tile, and the forecourt around it is an open square. Asked: what width a footway or path in a plaza has now,
+and how many such links each city has; a rule that gives such a link the plaza's room, capped and shared between links
+side by side, with the width byte's meaning kept, tests red first; the widths before and after at six places; and what R
+and M must know. Nothing baked, pushed or merged.
+
+### What width such a link has now
+
+A mapped footway, path, cycleway or track takes its `width` tag (or `est_width`) where it has one between 0.3 and 60 m,
+and else a default by its highway (`PATH_W`): 1.8 m for a footway or path, 2.4 m for a cycleway or track. The tile keeps
+quarter metres, so these are 1.75 m and 2.5 m. Only a pedestrian street mapped with its area takes the area's width
+(`widen_malls`, "A mall's and a square's width" above); a footway in the same square does not.
+
+Links of the kinds people walk (`path`, `footpath`, `shared`, `track`), mapped, on the ground, whose middle lies in a
+plaza (`place=square`, or a `highway=pedestrian` or `highway=footway` area), from the network step with the car park
+rule:
+
+| | Sydney | Melbourne |
+|---|---|---|
+| links | 3,461 | 2,554 |
+| km | 56.91 | 46.01 |
+| `path` / `footpath` / `shared` / `track` | 2,129 / 899 / 432 / 1 | 1,559 / 529 / 464 / 2 |
+| 1.75 m wide (a footway's or path's 1.8 m) | 3,171 | 2,148 |
+| 2.5 m wide (a shared path's 2.4 m, or tagged so) | 262 | 331 |
+| another width, from a tag | 28 | 75 |
+
+### The rule (`plaza_room`, `room_at`)
+
+A footway or path across a plaza has the plaza's room, not the width it is mapped with. The rule applies to a link of a
+kind people walk (`path`, `footpath`, `shared` or `track`; not steps, crossings or malls) that is on the ground (not on
+a bridge or in a tunnel). A plaza is what the bake already calls one: `place=square`, or a `highway=pedestrian` or
+`highway=footway` area.
+
+- **The clear width.** Every 2 m along the way where it lies in a plaza, a cross-section square to it runs to the
+  plaza's edges, at most 150 m each way. The plaza is first cut by the buildings standing in it, so the room is clear
+  ground.
+- **Shared, not counted twice.** Where another mapped line or a carriageway crosses the cross-section, the way's share
+  ends halfway to it, as a pedestrian street's does. Two footways 10 m apart down one square each get 10 m.
+- **Centred on the line.** The width is twice the nearer side of the share, the width of a band on the way's own line,
+  as for a pedestrian street that keeps its place. A footway along a square's edge gets little room, since it lies at
+  the edge.
+- **At the link's middle.** Each link of the way takes the cross-section nearest its middle, if one lies within 3 m
+  (`PLAZA_NEAR`). A way that runs on out of the square keeps its own width there.
+- **Capped at 20 m** (`PLAZA_MAX`). Twenty metres is a wide band: the drawing spreads walkers over 0.7 of it, 14 m,
+  which reads as people crossing an open square, not a column. Without a cap, a path alone in a large square would claim
+  all of it, up to the byte's 63.75 m, though people crossing a square keep near their line of travel. Most paths in
+  plazas have other lines near them, so the cap touches few: 230 links in Sydney and 167 in Melbourne.
+- **Never less than its own width.** A footway tagged 3 m wide along a square's edge keeps 3 m.
+- **The width byte keeps its meaning:** metres, as the contract says, carried in quarter metres (0 unknown, 255 for
+  63.75 m or more). As for a mall, the width is now the room people walk in.
+
+**Buildings.** A plaza's outline is not all open ground.
+- Federation Square's `place=square` outline (4.0 ha) is 36% buildings: the Ian Potter Centre, Deakin Edge, the
+  Transport Hotel, Zinc, the Birrarung Building and Crossbar among them. Measured across the outline alone, a path
+  beside them would have taken room inside them.
+- Circular Quay's pedestrian area holds 12 small buildings, 8% of it.
+- The bake's footprints standing in a plaza are 1,800 in Sydney and 1,156 in Melbourne. They take 3.5 ha and 3.4 ha of
+  plaza ground from the room.
+- A building that covers more than half of a plaza stands under it or over it (`PLAZA_ROOF`), and the plaza keeps its
+  room. That is 65 plaza parts in Sydney (3.4 ha) and 17 in Melbourne (3.9 ha). Among them are the Opera House's Lower
+  and Upper Podium, both wholly inside the Opera House's footprint, and pedestrian areas wholly inside the footprints of
+  the Royal Randwick and Stockland Tooronga shopping centres. Cut by their buildings, the Lower Podium's paths would
+  have had no room at all.
+
+**Code.**
+- `paths.state` gains `PLAZA_BLD` (`plaza_buildings`): the bake's footprints (`B.bg`) that stand in a plaza.
+- `facts` calls `plaza_room` after `widen_malls`. The way keeps its cross-sections as `_room`, the line carries them,
+  and `finish` gives each link its width (`room_at`), taking `_room` out of the link.
+- `chord` and `halfway` are taken out of `widen_malls`, which now calls them. No mall link's width changed in either
+  city.
+
+**Tests.** `PlazaRoom`, nine tests, on the made-up neighbourhood with seven squares north of A Street:
+- a footway down a square 16 m wide gets 16 m, and keeps 1.8 m where it runs on beyond the square;
+- two footways 10 m apart down a square 20 m wide get 10 m each;
+- one down a square 60 m wide gets 20 m;
+- one tagged 3 m wide, half a metre in from a square's edge, keeps 3 m;
+- one on a bridge over a square keeps 1.8 m;
+- one 4 m from the wall of a building that takes the west 6 m of a 16 m square gets 8 m;
+- one down a 14 m square on a building's roof gets 14 m;
+- a link's 20 m goes through the tile as 20.0, and `_room` does not reach the tile.
+
+On the code before, six fail and the three that keep a width pass. The building test fails on a rule that ignores
+buildings, and the roof test on one without the roof guard. All 209 Python tests pass.
+
+### What it changes
+
+The network step on the kept states (the motorway rule, the fixed order and the car park rule), without the rule and
+with it. The kept states have no `PLAZA_BLD`, so the runs with the rule used copies of them with it added. It was
+computed as `plaza_buildings` computes it, from Overture's footprints placed as bake.py places them.
+
+| | Sydney | Melbourne |
+|---|---|---|
+| tiles byte for byte the same | 4,186 of 4,364 | 3,620 of 3,769 |
+| links wider | 2,963 | 2,286 |
+| their length, km | 49.98 | 41.69 |
+| `path` / `footpath` / `shared` / `track` | 1,779 / 807 / 376 / 1 | 1,415 / 458 / 412 / 1 |
+| their new width: median (quartiles) | 5.8 m (3.8 to 9.5) | 5.8 m (3.8 to 9.8) |
+| 6 m or more (R draws these as it draws a mall) | 1,474 | 1,124 |
+| at 20 m | 230 | 167 |
+| narrower | 0 | 0 |
+
+In the tiles that changed, only widths differ. Every link's id, ends, line, kind, access, marks and weeks are as they
+were, in both cities. No `mall` link's width moved, so taking `chord` and `halfway` out of `widen_malls` changed
+nothing.
+
+### At the six places
+
+Each place's footways and paths, counted as above, whose middle lies in the plaza that holds the place. Widths are in
+metres; the mean is weighted by length.
+
+| place (plaza) | links | m | widths before | after: least, median, most | mean before → after |
+|---|---|---|---|---|---|
+| Opera House forecourt (the `Forecourt`, 0.55 ha) | 13 | 178 | all 1.75 | 4.25, 14.25, 20 | 1.75 → 13.0 |
+| Opera House, the `Lower Podium` (0.18 ha) | 2 | 48 | 1.75 | 7.5 and 11.0 | 1.75 → 9.1 |
+| Circular Quay's forecourt (its pedestrian area, 3.8 ha) | 128 | 1,963 | 124 at 1.75, 4 at 2.5 | 1.75, 5.5, 20 | 1.8 → 7.3 |
+| Martin Place (its pedestrian area, all parts, 1.3 ha) | 70 | 864 | all 1.75 | 1.75, 5.88, 20 | 1.75 → 6.8 |
+| Federation Square (`place=square`, 4.0 ha) | 154 | 2,233 | 142 at 1.75, 12 at 2.5 | 1.75, 6.4, 20 | 1.8 → 8.9 |
+| Southbank Promenade (its pedestrian area, 0.93 ha) | 66 | 1,248 | 48 at 1.75, 12 at 2.5, 6 at 7.5 | 1.75, 5.9, 20 | 2.6 → 6.3 |
+| Queensbridge Square (0.41 ha) | 8 | 294 | 4 at 1.75, 2 at 2.5, 2 at 7.5 | 3.0, 8.0, 20 | 3.5 → 9.7 |
+
+- **The forecourt.** Its five longest links (18 to 25 m) go from 1.75 m to between 6.75 and 18.5 m; two shorter ones
+  reach 20 m.
+- **The Lower Podium** keeps its room because the Opera House's footprint covers all of it (the roof guard). The Upper
+  Podium holds no footway or path.
+- **The Lower Concourse** (way 207825410) gains nothing. It is a footway mapped through a `landuse=retail` strip, and no
+  pedestrian area or square holds it: the Western Broadwalk, an unnamed pedestrian area and Circular Quay's area lie
+  within 15 m of it, but none contains it. Its 12 links keep 1.75 m. Room for it needs its area on the map
+  (`highway=pedestrian`, `area=yes`) or a `width` tag on the way.
+- **Links that keep their own width inside a square** have a share of its clear width there no wider than they are, or
+  no cross-section within 3 m of their middle: 22 at Circular Quay, 23 at Federation Square, 11 at Martin Place.
+
+### What R and M must know
+
+- **M reads no width.** `modellib/network.py` defines `width()` (the d byte's quarter metres), and nothing in the model
+  calls it. Matching a counted street, the counts look for lines within their own 25 m (walking) or 15 m (riding), not a
+  link's width. Every link's id, ends, line, kind and access are as they were (the check above), so M's paths, attach
+  points and counter matches do not move. M need not rerun for this.
+- **R draws by it** (`web/src/engine/people-plan.ts`, `band`):
+  - Walkers on a link 6 m wide or more keep 0.12 of its width left of its line and spread over 0.7 of it; below 6 m,
+    0.25 and 0.4. On the forecourt, walkers who spread over 0.7 m will now spread over 1.7 to 14 m.
+  - On a way out of a station or a wharf, the places across the band are its spread over 1.6 m, plus one: up to nine
+    abreast at 20 m.
+  - Riders on a `shared` link keep 0.25 of its width left of its line: 5 m off it at 20 m. Southbank's longest shared
+    link, now 12.25 m, will draw its riders about 3 m from its line. R may want to cap that offset.
+  - The flow layer's ribbons are at most 6 m wide (`people.ts`), so they change only below 6 m.
+  - The link's panel says "N m wide" (`describeLink`). A footway across the forecourt will read "20.0 m wide", the room
+    and not the paving, as a mall's link already does. A tile cannot say which a width is. A flag for it would change
+    the contract, so it is the orchestrator's call.
+- **The kind.** The contract's table calls a `mall` "a pedestrian street or a line across a square", but the bake gives
+  `mall` only to `highway=pedestrian`, and a footway across a square stays `path`, `footpath` or `shared`. R draws the
+  walkers of a link 6 m wide or more as it draws a mall's, whatever its kind. Below 6 m a footway across a square keeps
+  the narrower band. The rule leaves kinds as they were; whether a line across a square should be a `mall` is the
+  orchestrator's call.
+- **The fourth bake.** Its `state` takes `PLAZA_BLD` from the bake's own footprints; nothing else is needed. The kept
+  states have no `PLAZA_BLD`, so the runs here used copies of them with it added the same way (Overture's footprints
+  placed as bake.py places them).
