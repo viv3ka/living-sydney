@@ -8,15 +8,28 @@ Melbourne 30281ba2ee, Sydney 7eae6431e1) and of N's third (`.geo/<city>/movement
 Sydney c2e598723d; again with the review of c82caf4's mends, `bake5-city`, with the second review's walking round,
 `bake7-city`, with walking's last round, `bake8-city`, with the walks about a centre, `bake9-city`, with decision 10
 and walking's last mends, `bake10-city`, with the round on the words, `bake11-city`, with the review of e749ea1,
-`bake12-city`, and with the five decisions on aee8348, `bake13-city`). The results are the third bakes' with the five
-decisions (2199fb1); the earlier runs' are kept below for the record.
+`bake12-city`, with the five decisions on aee8348, `bake13a-city` (first written as `bake13-city`), and with the review
+of aee8348, `bake13-city`). The results are the third bakes' with the review of aee8348 (425c4ed); the earlier runs'
+are kept below for the record.
 
 ## In short
+
+The review of aee8348's six additions are built (425c4ed). Sand is the shore only where it touches the water; a
+trail's way is on the foreshore whole or not at all; a path on which half or more of the walking is on its way to a
+stop or a place visitors go is a street's for its source and its counts; the paths' sentence says only that their
+counts are kept apart as a test; the rate's sentence counts jobs, visits and arrivals; the rate is read a second way and
+the five untested pieces are tested. Both cities are written again in `bake13-city` (Melbourne `v` 841dd670d5, Sydney
+045d297668), proved by `write.prove`, the review's check and `validate.ts`. On the way somewhere leave 407 km of
+Melbourne's paths and 424 km of Sydney's, among them the Opera House's concourse, Manly wharf's forecourt and Bradfield
+Park's ramp; nine counts leave the paths' test for the fit, which holds 82 of 128 sites within ×2 in Melbourne and 80 of
+114 in Sydney; the test keeps 22 counts and four, none sound. The line across Bennelong Point reads 56,227 by the links'
+ends, ×1.55 the count. Four things are the orchestrator's (the section's last list). The rest of this section is the
+earlier rounds', whose figures stand where this round does not replace them.
 
 The five decisions on aee8348 are built (2199fb1). A trail beyond 25 m of the shore is the foreshore's only where
 nothing built stands between it and the water; a count is apart only where more than half its links are paths; a form
 with a scale at its bound is not written; within a shopping centre each building is a roof. Both cities are written
-again in `bake13-city` (Melbourne `v` 8cd5c584cf, Sydney 8af0ea7997), proved by `write.prove`, the review's check and
+again in `bake13a-city` (Melbourne `v` 8cd5c584cf, Sydney 8af0ea7997), proved by `write.prove`, the review's check and
 `validate.ts`. Circular Quay's three street counts and Elizabeth Street are back in Sydney's fit, which writes the walks
 about a centre alone at 1.03, 78 of 112 sites within ×2 left out with their neighbours; Melbourne writes the centre at
 2.72, 77 of 121. Riding is written as laid in both cities, its fits having stood at their bound. The paths lose 153 km
@@ -79,11 +92,188 @@ reviewer's statement, below).
 | Where the model is worst, on a map | each run draws them (`.geo/<city>/movement/model/worst-*.svg`) | the same |
 | Only `w`, `r`, `meta.json`'s `v` and `movement` change | yes, by `write.prove` and again by the review's check | yes |
 
+## The review of aee8348
+
+The orchestrator's six additions on the review of aee8348, and bake13 written again with them. All are built (425c4ed),
+each test red first: eleven new tests (`TheReviewOfAee8348`) and two brought to the new words. This round's 28 mutations
+each turn a test red (`mutate13.py`, on clones), and so do the 28 of the review's 37 whose text still stands
+(`mutate13r.py`); of the other nine, seven are among this round's, written for the code as it now is, and two belong to
+the cover rule that went last round. Both cities are written again from fresh clones of the untouched `bake3-pristine`
+into `bake13-city` (Melbourne `v` 841dd670d5, Sydney 045d297668), each proved by `write.prove`, by the review's
+`check_write.py` and by `validate.ts`; the first writing of bake13 is kept beside it as `bake13a-city`, its log and
+report as `B13a`. Nothing was tuned after the test; nothing was pushed.
+
+### Sand is the shore only where it touches the water
+
+A beach (sand outside a golf course) is the shore only within `SAND_TOUCH_M`, a metre, of a water polygon of a hectare
+or more or of the coastline (`leisure.shore_sands`). Real beaches share the water's line: of Melbourne's 232 sand areas
+92 lie at 0 m and two more within a metre, and none between one and ten metres; of Sydney's 706, 356 at 0 m. The bake
+keeps 94 of Melbourne's sand areas as shore and 363 of Sydney's. A beach is still an area people walk in for the park
+rule, wherever it lies.
+
+### The shore by the way
+
+Each link of a way of its own is matched to its OpenStreetMap way, the bake's road-layer row of a path's class (above
+the carriageways: pedestrian, paths, track) whose line passes within `WAY_M`, a metre, of the link's middle
+(`leisure.ways_of`); `choose` then decides each way whole: at least half its length passing the shore's test, all of it;
+under half, none. A link matched to no way is decided by itself, two such links are not one way, and a link on a bridge
+never joins its way (each has a test). Of the trails the wider reach is for, 14,654 km of 15,589 in Melbourne find their
+way and 10,495 of 11,137 in Sydney; the rest are decided by themselves.
+
+### A path on the way somewhere
+
+A link of the rules' paths leaves the paths walked for their own sake where half or more of the walking laid on it,
+every walking component at scale one, is `walk.rail` (stations and wharves), `walk.tram`, `walk.bus` or `walk.visitors`
+(`leisure.walked`, `model.paths_walked`, `model.day_at_one`: each component's weekday both ways as the week lays it).
+That one set names the paths' source, decides which counts are apart, gives each unseen site its `onPaths`, and makes
+the paths' record (`byRule` is now each rule's share of it, `byTheRules` the rules' paths before, `onTheWay` what left);
+the report's `pathsWalked` holds the same, with what left by rule.
+
+Two readings of mine, for the orchestrator to correct. **The walks for recreation are still laid on all the rules'
+paths**: a stroll still goes to the nearest park path or foreshore, and a station path in a park is one it may take;
+only the source a link names and the counts apart read the new set. Were the strolls to keep off the links on the way,
+the strolls' attachment would read the walked set and every stroll be laid again, which also moves the set; I did not.
+**The knots are read twice**: they rest on the fit's sites, which rest on the set, which rests on the walking laid. They
+are read first from the rules' fit, as before, and again from the walked set's; where they differ the walks about a
+centre are laid again with them. The centre's two parts sum to the same at scale one whatever the knots, so the set
+cannot move, and the log says how many links differ after the second laying. Melbourne's knots moved from a lower
+quartile of 85,698 people present (121 fit sites) to
+124,797 (128 sites), Sydney's from 53,444 (112) to 53,973 (114); in both cities the second laying moved no link.
+
+What leaves (`t14.py`; `pathsWalked` in each report):
+
+| | Melbourne | Sydney |
+|---|---|---|
+| The rules' paths, bake13a | 5,138.9 km (114,621 links) | 3,751.1 km (76,194) |
+| The rules' paths, with sand that touches the water and the shore by the way | 5,125.6 km (114,444) | 3,724.7 km (75,640) |
+| Of them on the way somewhere | 407.4 km (9,491 links) | 424.0 km (8,250) |
+| … of the park rule's; the shore's; a promenade's (a link may be more than one) | 382.6; 66.4; 3.7 km | 374.0; 120.8; 3.8 km |
+| … by kind | path 143.0, shared path 142.9, track 92.6, street footpath 24.2, mall 3.0, steps 1.7 | track 161.4, path 149.4, shared path 73.2, street footpath 30.5, steps 6.9, mall 2.7 |
+| The paths walked for their own sake | 4,718.2 km (104,953 links) | 3,300.7 km (67,390) |
+| People a weekday on them as written, bake13a to bake13 | 8,092,869 to 6,620,201 | 10,962,689 to 6,520,542 |
+
+The busiest links that leave are the ways to stations and to the places visitors go: in Melbourne the paths of Flinders
+Walk and Swanston Street at Flinders Street station (24,346 a weekday as written, 82% of their walking to and from the
+station and the visitors' places), Spring Street's path at Parliament station (all of it to the station), Southbank
+Promenade by Queens Bridge (52%); in Sydney the Opera House's Lower Concourse and Cahill Walk (98%, the visitors'), and
+the paths between Circular Quay station and Alfred Street (79 to 92%, to and from the station). On a link with almost no
+walking the share is of a handful of people: the five Bay Trail links at Brighton that leave carry under thirty a
+weekday each.
+
+**The paths' record** (the counts apart, each predicted by the fit on the streets' counts without it and its neighbours;
+sound if the written form beats the flat guess and the line on distance and its median lies between a half and two, set
+before the test):
+
+| | Melbourne, bake13a | Melbourne, bake13 | Sydney, bake13a | Sydney, bake13 |
+|---|---|---|---|---|
+| Counts apart | 29 | 22 | 6 | 4 |
+| The written form within ×2 (×3) | 9 (13) | 6 (10) | 2 (3) | 0 (1) |
+| Its median ratio; root mean square of the misses in logs | ×0.31; 2.51 | ×0.27; 2.84 | ×0.29; 2.97 | ×0.15; 3.57 |
+| The flat guess within ×2; the line on distance | 9; 11 | 4; 5 | 3; 4 | 2; 3 |
+| Sound | no | no | no | no |
+
+Nine counts leave the paths' test for the fit, their links on the way: in Melbourne Birrarung Marr (pole 1109), the pole
+by the Federation Square bridge (1120), Hamer Hall's entrance, Spencer Street at Batman Park, Princes Bridge, Princes
+Walk and St Kilda Road at Alexandra Gardens; in Sydney Circular Quay East by Oz Jet (Cahill Walk, 36,212 counted) and
+Prince Alfred Park's main path. Each one's ratio left out with its neighbours moves by under three per cent. With them,
+Melbourne's fit holds 82 of 128 sites within ×2 left out with their neighbours (bake13a 77 of 121) and writes the walks
+about a centre at 2.82 (2.72), 1.6 walks a day; Sydney's 80 of 114 (78 of 112), the centre at 1.03, seven for every ten.
+Kilometres against the surveys stand at ×2.05 and ×1.59, the tied and observed links as in bake13a.
+
+### The paths' sentence
+
+The counts on paths through parks and along the shore are kept apart from the model's fit, as a test. Both cities, the
+same words (`model.PATHS_WORDS`); nothing of what the walkers there are laid from.
+
+### The rate's sentence
+
+Above one: "lays 1.7 short walks a day about a centre for every job there, every visit to a shop or place to eat and
+every arrival by public transport"; under one: "eight short walks a day about a centre for every ten jobs, visits to
+shops and places to eat, and arrivals by public transport there". A person present was always that sum
+(`loads.Inputs.centre_mass`), so the figure is unchanged and only its unit is said truly; `parameters.json`'s
+`centreWalks` line says the same. The check of each figure reads the new words back.
+
+### Five pieces with tests
+
+Each now turns a test red: a way on a bridge within 100 m as a foreshore path (and, new, a bridge on a passing way);
+parks not closed into parklands; the rate's walks taken as sent rather than laid; the rate taken over every cell; a
+fault in a sentence not stopping the bake. The rate's record is now a function of its own (`loads.rate_record`), and so
+is the bake's stop (`model.refuse`, which saves the report first, then stops). **The check reads the rate a second way**
+(`model.rate_faults`): from the grids alone, the cells inside the city with people present whose people present within
+800 m are at or above the knots' lower quartile, and their people present, against the load's record; a difference stops
+the bake. On bake13a's inputs and knots it agreed to the cell and to the tenth before baking (Melbourne 572 cells,
+798,769.5 present; Sydney 1,774, 2,066,172.7), and on this bake's, which wrote.
+
+Not caught by a unit test, and said here: the one line in `load` that hands `rate_record` the walks laid, and the one in
+`run` that hands the faults to `refuse`. Both need a whole bake; the second reading catches the first's cells and people
+present, not its walks.
+
+### Bake13, written again
+
+Both cities written again from fresh clones of `bake3-pristine` (`chain22.sh`, Melbourne in 750 s and Sydney in 420 s,
+the strolls laid again on the new rules' paths), each proved by `write.prove`, by the review's `check_write.py` (all
+checks pass) and by `validate.ts` (a good movement file, a good parameters file). The bake wrote `parameters.json`'s
+model section again: the knots, the new `pathsOnTheWay`, the shore's words in `leisurePaths`, `centreWalks`' unit, and
+Melbourne's strolls (the walk to the nearest path and on along the paths) moved by a metre; the words test passes on it.
+
+**The scenes by name** (`t14.py`, the written tiles read with the reviewer's reader; a link's figure a weekday as
+written, and its walking at scale one as the rule reads it; a place's walking links within the radius given, on the
+paths in each bake):
+
+| Scene | As written, bake12 / bake13a / bake13 | On the paths | Its walking at scale one, bake13 |
+|---|---|---|---|
+| The Opera House forecourt, its link | 56,489 estimated, unchanged | the link on none of the rules' paths since bake13a; of the 0.61 km within 60 m, the rules' 0.51 / 0.26 / 0.23 km, walked 0.07 | 98% of 60,010 the visitors' and the stops' |
+| Manly wharf's forecourt, East Esplanade | 18,088 estimated, unchanged | a shore path, now on the way; within 60 m the rules' 0.54 / 0.39 / 0.47 km, walked 0.21 | 57% of 17,945 to and from the wharf (`walk.rail` holds the wharves) |
+| Bradfield Park's ramp at Milsons Point (the Harbour Bridge Cycleway Ramp) | 13,439 estimated, unchanged | a park's path, now on the way; within 120 m the rules' 0.60 / 0.53 / 0.53 km, walked 0.35 | 71% of 13,240 to and from Milsons Point station |
+| St Kilda at the Sea Baths, within 150 m | 1.87 / 1.65 / 1.65 km on the rules' paths | walked 1.51: two Bay Trail links by the baths, 138 m, leave as the visitors' way | 55% of six people and 52% of ten |
+| The Bay Trail at Brighton, its links within 700 m | 2.03 / 1.60 / 1.94 km | walked 1.87: 333 m of the Bay Trail behind the beach car park come back with their way, and five links, 71 m, leave | under thirty people each |
+| The Bay Trail at Sandringham | 2.14 / 1.73 / 2.34 km | walked 2.25: 616 m of the Bay Trail come back with their way | |
+| The Bondi to Bronte walk at Tamarama | 1.72 / 1.49 / 1.63 km | walked 1.62: 135 m beside Tamarama Marine Drive and Pacific Avenue come back with their ways | |
+
+**The counts by name**, their links' figures as written observed and unchanged in all three bakes:
+
+| Count | Counted | bake12 | bake13a | bake13 |
+|---|---|---|---|---|
+| Young Street, Alfred to Bridge | 16,846 | apart, its path a foreshore path by 83 m² of sand 262 m from the water | in the fit, off the paths | in the fit, off the paths, that sand no shore; its links' walking 85 and 93% to and from stops and visitors' places |
+| George Street, Argyle to Alfred | 17,832 | apart, one link of two a foreshore path | in the fit (half is the street's) | in the fit, its path off the rules' paths |
+| Alfred Street, George to Pitt | 18,994 | apart, two links of three foreshore paths | in the fit, off the paths | in the fit, off the paths |
+| Elizabeth Street beside Redfern Park | 678 | apart, its shared path a park's | in the fit (half is the street's) | the same, the shared path walked for its own sake (9% of 433 on the way) |
+| Melbourne's Elizabeth Street footway at the Queen Victoria Market (tied, 9,503 / 7,795 / 7,795) | | a foreshore path by 42 m² of sand 1.5 km from the water | off the paths | off the paths, that sand no shore |
+
+**The line across Bennelong Point**, by the links' ends (the review's `bennelong_line.py`: every walking link whose
+first and last vertex lie either side of the northing of the Circular Quay East count, from 260 m west of it to 700 m
+east): nine links, bake11 78,380, bake12 55,348, bake13a 56,227, bake13 56,227 a weekday, ×1.55 the 36,212 counted on
+one of them in 2013-14. This reading replaces the one by the links' middles in last round's table (40,640 on six links).
+
+Walking's sentences in bake13 read, in Melbourne: "The counts on paths through parks and along the shore are kept apart
+from the model's fit, as a test." and "… the model lays 1.6 short walks a day about a centre for every job there, every
+visit to a shop or place to eat and every arrival by public transport; …"; in Sydney the first the same, and "… the
+model lays seven short walks a day about a centre for every ten jobs, visits to shops and places to eat, and arrivals by
+public transport there; …". Every figure in them is read back from the report.
+
+### For the orchestrator
+
+1. **My two readings of the third addition** (above): the walks for recreation still laid on all the rules' paths, and
+   the knots read twice. Either is a line to change, the first at the cost of laying every stroll again.
+2. **Nine counts on the ways to stations and visitors' places are now in the fit**, Circular Quay East's 36,212 and
+   Princes Bridge's 23,825 among them, by the rule as decided.
+3. **The paths' test is thin**: 22 counts in Melbourne and four in Sydney, none sound; Sydney's four (Sydney Park, Hyde
+   Park at Park Street, Jubilee Park at Rozelle Bay, the Glebe foreshore) are too few to judge the paths by.
+4. Last round's four (the named foreshores, a count named for a street, riding written as laid, doors) stand, except
+   that the shore by the way gives the Bay Trail back where a car park stood between it and the water: Brighton keeps
+   1.94 km of the rules' paths against bake12's 2.03, Sandringham 2.34 against 2.14.
+
+### Left as it was
+
+Tied at a half leaves 5,478 links in Melbourne and 1,729 in Sydney estimated where the counts move them by more than a
+quarter, as the review found; no change.
+
 ## The five decisions on aee8348
 
 The orchestrator's five decisions on the round at aee8348, and bake13. All are built (2199fb1), each test red first:
 five new tests (`TheFiveDecisions`), and the paths' record test brought to the new tie. Both cities are written again
-from fresh clones of the untouched `bake3-pristine` (`bake13-city`: Melbourne `v` 8cd5c584cf, Sydney 8af0ea7997),
+from fresh clones of the untouched `bake3-pristine` (`bake13a-city`, first written as `bake13-city`: Melbourne `v`
+8cd5c584cf, Sydney 8af0ea7997),
 each proved by `write.prove`, by the review's `check_write.py` and by `validate.ts`. Nothing was tuned after the test;
 nothing was pushed. `tiedAt`'s standing stays `assumed`, the decision named in `why`.
 
