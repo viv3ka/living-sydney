@@ -6,11 +6,17 @@ The weeks were written into clones in this worktree, never into N's worktree or 
 (`web/public/<city>/city`, Melbourne d869a81180, Sydney cc98eb8ec4), of N's second (`.geo/<city>/movement/bake2-city`,
 Melbourne 30281ba2ee, Sydney 7eae6431e1) and of N's third (`.geo/<city>/movement/bake3-city`, Melbourne 9a69060edf,
 Sydney c2e598723d; again with the review of c82caf4's mends, `bake5-city`, with the second review's walking round,
-`bake7-city`, with walking's last round, `bake8-city`, with the walks about a centre, `bake9-city`, and with decision 10
-and walking's last mends, `bake10-city`). The results are the third bakes' with decision 10 (7d745ca); the earlier runs'
-are kept below for the record.
+`bake7-city`, with walking's last round, `bake8-city`, with the walks about a centre, `bake9-city`, with decision 10
+and walking's last mends, `bake10-city`, and with the round on the words, `bake11-city`). The results are the third
+bakes' with decision 10 (7d745ca), whose tiles the round on the words (793bf46) left the same to the byte; the earlier
+runs' are kept below for the record.
 
 ## In short
+
+The round on the words is done (793bf46): `how` is the sentence a visitor reads and nothing else, the record's terms are
+`fit.<mode>.terms`, riding carries no `how` until its round, small numbers are words, and the paths' sentence says how
+their figure is made. `movement.json` is written again in `bake11-city` (Melbourne `v` 7d3daa594c, Sydney 8aee41f352),
+every tile the same to the byte as B10's. The rest of this section is decision 10's round, whose figures stand.
 
 Decision 10 and the six mends are built, the third bakes are written again, and walking is handed over; riding starts
 when walking's review is back. The fitted scale of the walks about a centre now reaches as far as the counts do: it
@@ -43,9 +49,65 @@ reviewer's statement, below).
 | The ten busiest walking and riding links are places a resident would name | yes (below) | yes; the first is the Opera House's forecourt, by its visitors |
 | Each council's walking trips within 20% of its survey total | the components laid from homes, held: 31 of 31 (×0.91 to ×1.08); with the walks from work, the visitors and the walks between shops at their origins: 30 of 31 (×0.94 to ×1.42); with the walks about a centre as well, counted where they start: none (×1.90 to ×10.4) | from homes: 33 of 33 (×0.90 to ×1.01); with the rest but the centre: 31 of 33 (×0.95 to ×1.53); with the centre: none (×1.71 to ×10.5) |
 | The Harbour Bridge within ×2 | | walkway 6,330 an average day against the State's 3,562 (×1.78; the model alone 777, ×0.22); cycleway 4,076 against 1,464 (×2.78; the model alone ×2.92) |
-| The table of the test in `movement.json` and here | `fit`, each site in the band the page looks its link up in, and below; walking's `how` the sentence on where the counts are, then the terms; the test apart in the paths' own source (`sources[].fit`) and the report (`modes.walk.apart`) | the same |
+| The table of the test in `movement.json` and here | `fit`, each site in the band the page looks its link up in, and below; walking's `how` the sentence a visitor reads, the record's terms in `terms`; the test apart in the paths' own source (`sources[].fit`) and the report (`modes.walk.apart`) | the same |
 | Where the model is worst, on a map | each run draws them (`.geo/<city>/movement/model/worst-*.svg`) | the same |
 | Only `w`, `r`, `meta.json`'s `v` and `movement` change | yes, by `write.prove` and again by the review's check | yes |
+
+## The round on the words
+
+The orchestrator's round on the words a visitor reads, which R's sheets wait on: R shows `fit.<mode>.how`, and a source's
+own `fit.how`, as a line of its own under "How this is known", so `how` has one job. All is done (793bf46); nothing was
+tuned, the tiles are the same to the byte, and nothing was pushed.
+
+- **`how` is the sentence a visitor reads and nothing else** (the contract's amendment of 8 December 2026). The record's
+  terms ("Counted sites kept out of the fit…", "Rank: Spearman's…") move to `fit.<mode>.terms`, which the page does not
+  show. `Fit.how` and `Fit.terms` are optional in `shapes.ts`, and `validate.ts` checks each where it is present. Walking
+  carries both; riding carries `terms` alone until its round, and a form written without the walks about a centre would
+  too (`model.fit_json`).
+- **The paths' sentence says how their figure is made** (`model.paths_words`), the page saying the record from the
+  numbers:
+
+  > The model lays the walkers on these paths from the walks for recreation that Victoria's household travel survey
+  > records, and keeps the counts on them apart from its fit, as a test.
+
+  Sydney's names "the household travel surveys of New South Wales and Victoria", which "record": its walks are the
+  Household Travel Survey's, shared among purposes as VISTA's are. "For recreation" is the surveys' purpose, and keeps
+  the sentence clear of "own".
+- **Numbers under ten in words unless they carry a decimal** (`model.number_words`, `model.km_words`): "two other
+  councils"; "twice the kilometres" where the figure rounds to 2.0, "as many kilometres as" at 1.0, "three times" at
+  3.0; a scale that rounds to a whole number under ten in words. "2.6 walks" and "1.6 times" stand.
+- **Walking's sentence keeps what it says**, a person present put in a visitor's words: one who comes to a centre to
+  work, to shop or eat, or off public transport, the jobs, the shops' and places to eat's visits and the people the stops
+  set down that the walks about a centre are sent by; the walks are "short" (their mean 0.38 to 0.47 km, all within
+  800 m). If Viveka would rather the model's own phrase, the change is the constant `model.WHO` and the word "short".
+
+> **Melbourne.** The model is fitted to walking counted on streets in the City of Melbourne. Where as many people are
+> about as on most of those streets, the counts find more people on foot than Victoria's household travel survey
+> records, and the model lays 2.6 short walks a day about a centre for each person who comes to it to work, to shop or
+> eat, or off public transport; it lays fewer where fewer are about, and one, an assumption, where fewer are about than
+> on any counted street. Over the whole city the model walks twice the kilometres the survey records.
+
+> **Sydney.** The model is fitted to walking counted on streets in the City of Sydney and two other councils, where the
+> counts find more people on foot than the New South Wales Household Travel Survey records: it lays one short walk a day
+> about a centre for each person who comes to it to work, to shop or eat, or off public transport, as many as the counts
+> bear out where they are made and an assumption elsewhere. Over the whole city the model walks 1.6 times the kilometres
+> the survey records.
+
+**Tests, red first.** Python: walking's `how` is its sentence alone and `terms` the terms; a form without the centre
+carries no `how`; "two other councils", "one other council", "14 other councils"; "twice", "as many kilometres as",
+"three times", "three short walks"; no numeral under ten without a decimal and none of the banned words in any of the
+sentences; the paths' sentence carries no figure and names each city's survey. Vitest: the good sample's riding fit
+carries no `how` and passes; the bad sample's empty `terms` is "not a word". Both failed before the change and pass
+after: 109 python tests, 108 vitest (21 skipped); the typecheck is clean.
+
+**Written again** (B11): the model at 793bf46 on N's third bakes, Melbourne first, each `--stage all --parameters` in a
+fresh `cp -cR` clone of the untouched `bake3-pristine` (`.geo/<city>/movement/bake11-city`), from the caches of B10.
+Melbourne's city is now `v` 7d3daa594c (B10 d8f780057f), Sydney's 8aee41f352 (42d13f4007). Against B10, every tile is the same to the byte (`same_tiles.py`:
+18,184 and 22,497 files compared); only `meta.json`'s `v` (and the `meta.json.gz` that carries it) and `movement.json`
+change, and in `movement.json` only
+`fit.walk.how`, the new `fit.<mode>.terms`, riding's `how` gone and the paths' source's `fit.how`; the classes and the
+other sources are the same. `write.prove` and the review's check pass, `validate.ts` passes both files and
+`parameters.json`, and `parameters.json` is as committed. Melbourne took 8 minutes, Sydney 4.
 
 ## Walking's last mends and decision 10
 
@@ -3150,8 +3212,10 @@ before bit 7. The run's report says which gave the gaps and how many links (`pus
 - **The paths' source.** An estimated link's source may now be the paths' (`model:walks-for-their-own-sake`, the last of
   `movement.json`'s sources), which carries its own record (`sources[].fit`, its `how` a visitor's sentence) and takes
   no word.
-- **Walking's `fit.how`.** Walking's sentences on where the counts are and what the walks about a centre add, then the
-  record's terms (what "within two", "under", the baseline and the rank are measured against); riding's the terms.
+- **`fit.<mode>.how` and `terms`.** `how` is the sentence a visitor reads under "How this is known", and nothing else:
+  walking's says where the counts are and what the walks about a centre add; riding carries none until its round, and R
+  shows nothing there. `terms`, which the page does not show, is the record's terms (what "within two", "under", the
+  baseline and the rank are measured against). The page says the record itself from the numbers.
 
 ## What L must know (the present hour)
 
