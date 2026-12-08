@@ -1213,6 +1213,38 @@ The log so far (9:14 to 10:59 am): every request answered; new minutes in batche
 31 minutes old when first seen; each hour whole when first shown, 49 minutes after it ended; no sum, count or
 newest minute ever fell. Under production's limits round 5 costs what round 4 does.
 
+**L's third round, reviewed** (8 December 2026, about 11:45 am; the same reviewer, on ced776d; scripts in the
+scratchpad's `review-l2/r3/`). Safe to merge dormant: with no `movement` named the server starts the same twelve
+timers and answers `/api/snapshot` and `/api/sources` as before, byte for byte; ten spoilt or missing tables
+stopped nothing. All of round 2's findings are mended but one, half. Not yet fit to wake, for four matters of
+truth, the first run again here on the morning's recording:
+
+1. **Trains are counted at stations they pass.** A train's report is 50 s old at the median when the watch
+   looks, and a hold timed from the report is met on the second look at one stale report. Macdonaldtown: 54
+   arrivals in 80 minutes against 14.6 timetabled, among them T4 14, T9 6 and T8 1, lines that do not call
+   there; 15 of the 166 stations trains alone serve are at 1.5 times their timetable or more. The trains'
+   entities carry no speed and no stop status. Decided: a train is counted only where the station's entry
+   lists its line, and the hold is timed so that one stale report cannot meet it, the rule chosen on the
+   recording against the timetable station by station.
+2. **"4 of 4 buses reported standing room only"** counted only the buses that came to rest at one of the 69
+   bus stops in the stations table; the feed had 13 on the route, 6 at standing room. Decided: of every bus
+   the feed showed on the line in the block, said only with enough buses and a share that chance does not
+   make.
+3. The counters' sentence took a new id each quarter-hour, and so was said four times an hour. Its id is
+   the counted hour's.
+4. In history every reading is past its `until`, so playback, which now drops such a reading (R's change),
+   would apply none. The row kept carries its block's end.
+
+Words, decided: a pulse gives the vehicle's reported fullness as reported, observed, and no "than usual"
+(72% of pulses with a fullness claimed one or the other); the weather's sentence gives what the map draws
+or no figure (it gave the rain's 23% where the map drew 4% fewer). The contract's `Pulse` gains an optional
+`span`, seconds, for a ground's crowd: L's half now, R's after L's review. The counters' sentence on C's
+fields is said in 4.2% of the archive's hours (29% at a flat 15%), clustered on days the riding counts fell
+too. Cost at node 22 and 640 MB: a reading 10 to 14 ms at the median, 21 ms at most; the review's process,
+without the server, 163 to 174 MB resident at its peak; history 187 MB a month for Sydney, 19 for Melbourne. L's branch stays out of the plan
+branch until its fourth round is reviewed, so that the evening's deploy carries the fallback's mend and
+nothing else that runs.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
