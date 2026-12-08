@@ -1311,6 +1311,59 @@ Melbourne and gave the reviewer's figures.
 M's branch stays out of the plan branch until this round is reviewed. The sheets for Viveka wait for the
 weeks it writes.
 
+**Midday** (8 December 2026, 12:15 to 12:45 pm).
+
+- **Q's night mend, reviewed and merged (fb7d67e).** The tree is round 4 with round 5's two unsound commits
+  reverted, its sound ones kept, and the mend: the request for the lines alive asks each counter's oldest minute
+  too, and a silence is dated from the counter's newest minute in the table, else from its newest minute as
+  the table last showed it, else from the table's oldest minute. The seventh review (the same reviewer, on
+  2468a16; scripts in `review-q4/r6/`): safe to deploy that night in place of round 4. In the night played
+  back no sound counter is called missing (11 at once before); on the City's real answers of the morning, from
+  the day's log, 98 counters show counts throughout and the one with nothing in the table all day reads
+  "Missing: no count since at least 2 am", where round 4 read "since at least 8 pm on 7 December". Nothing
+  round 4 had right goes wrong; a wrong or absent oldest minute falls back to round 4's behaviour and fails
+  no poll; on a store round 4 wrote, which is the live server's case, no poll fails for it. Cost under node 22
+  at 640 MB: within noise of round 4. `night-real.mts` and `night-map.mts` were run again here. On the merge
+  (the plan branch with it, tried in the scratch worktree) the typecheck was clean, Sydney's 420 and
+  Melbourne's 590 tests passed and both cities built; a server run on it at 12:21 pm on the store round 4's
+  trial left, against the City's portals, showed the live site's counters (98 counted, 2 on their usual, the
+  count lines impaired) with the one date mended, 274 MB resident, no console error.
+  **What a visitor will notice, which is not what was first told to Viveka:** in the small hours the dozen
+  or so counters that have counted nobody since the table came back are off the map until each first counts
+  (the last at 8:50 am on 8 December's pattern), 1,933 counter-minutes against round 4's 1,164 off the map and
+  795 on it under false words. A counter round 4 had already called missing keeps round 4's words. Q's round
+  six begins with that: such a counter on its usual with "No count for this hour." It is deployed in the
+  evening as Viveka was told, outside the peak, well before the table empties at about 2 am.
+- **L's fourth round, reviewed** (the same reviewer, on c581cd6; scripts in `review-l2/r4/`). Safe to merge
+  dormant. A train is counted only where its line calls (Macdonaldtown 20 against 14.6, where it was 54); the
+  counters' sentence has one id an hour; the words, the sources and a ground's `span` pass. Two things stand:
+  the hold of 30 s from the first look was fitted to the recording that looks every 20 s, and at the server's
+  15 s the two recordings of 7 December each put 12 stations at 1.5 times their timetable or more
+  (`trains.mts`, run again here); and in playback a reading is drawn in 0.8% of seconds, since the history
+  call gives each block the row before it, which has ended. **Decided:** 45 s from the first look in both
+  cities (2 and 6 stations over; a tenth of arrivals missed and none invented); the row kept in history ends
+  two blocks and a period after its own; and the fuller sentence is not said until the week's tally of the
+  feeds' fullness gives each line its usual as the feed reports it, since its threshold was a fit to the
+  one morning with fullness and route 616X was said in every block. A fifth, short round, then it merges.
+  **The sentence sheet went to Viveka** as it stands at c581cd6, with its five questions.
+- **M's next round (4192d7a)** is with its reviewer: by its own report Sydney's walking is at 85 of 120
+  left-out sites within a factor of two (flat guess 48, the line on distance 58) and Sydney's riding at 69 of
+  110 (60, 61), Melbourne's walking at 76 of 149 (59, 80) and riding at 23 of 55 (32, 27); the bound of four
+  binds in Melbourne's walking and in riding for recreation in both cities; the Harbour Bridge's cycleway is at
+  2.78 times the State's figure.
+- **N** found the Cahill's riders on its ramps, which OpenStreetMap tags open to bicycles, and closed to
+  riders the motorways and ramps Transport for NSW's network calls motor only (7097ac0: 102 links, 10.07 km in
+  Sydney, none in Melbourne; 190.6 of Sydney's 209.1 km of motorway riding is on shoulders the State marks for
+  riders and stays). The tile lists and bus routes now come out in one order (e0763d0). The bake's 195 tests
+  pass. Sydney is baked once more when the model's weeks pass, on the pin then current.
+- **R** spread the densities' recompute (5457e9b: a pass is at most a tile a frame, under 0.6 s) and found
+  that the links out of a station hold a fraction of a crowd: Accor Stadium's 1.2% in L's 35 minutes, the MCG's
+  9.4%, and 13% of a 300-person train at Sydney's median station. **Decided:** the page gives a link leaving
+  a marked node places at the walkers' smallest gap, whatever its week; a ground's crowd reads `span` and is
+  added to the stream's density for it; carrying a crowd on to the ground waits until people are first live.
+- N's and R's commits merge after the evening's deploy, which carries the night mend and nothing else that
+  runs.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
