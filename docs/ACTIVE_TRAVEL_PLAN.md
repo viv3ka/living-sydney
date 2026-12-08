@@ -1683,6 +1683,60 @@ riding only where a junction count ties it; Melbourne's riding not. Safe to merg
   after they were first shown." and "The counts for this hour are too few to show, after an hour whose counts
   fell."
 
+**Late evening** (8 December 2026, 9:10 to 9:40 pm). M, N and R handed over; Q's round nine is running its mutants.
+
+- **M's mends of the fourth review (aee8348; `bake12-city`, Melbourne v de30beae94, Sydney v f582217eff); with
+  the reviewer.** A visit is laid once: the centre's draw is the visits of shops and places to eat and nothing
+  else. By M's report the Opera House's forecourt falls from 88,204 a weekday to 56,489 and is `estimated`; the
+  line across Bennelong Point at the count's northing from 62,324 to 40,513, against 36,212 counted on the
+  promenade; the National Gallery of Victoria's footpath from 32,767 to 6,719. Tied at a half: tied walking
+  links fall from 70,968 to 38,009 in Melbourne and from 78,766 to 48,608 in Sydney, and nothing a link
+  carries changes with the label. The shore reaches 100 m for ways of their own (the Bay Trail at Brighton
+  from 0.89 km on the paths to 2.03), a street's footpath is a park's only on a drive through a parkland of
+  ten hectares or more (Melbourne 500 km to 193, Sydney 184 to 111; Smith Street, Lincoln Lane and Victoria
+  Avenue off), and sand in or touching a golf course is no beach (most of both cities' mapped sand was
+  bunkers). The sentence gives the walks laid a person where the counts are (Melbourne 1.6; Sydney seven for
+  every ten), and a check reads every figure in a sentence back from the report and stops the bake on a
+  fault; the first `bake12` had written walking with no sentence, was caught in the log, and is replaced.
+  Fourteen mutations each fail a test. Refitted: Melbourne the centre alone at 2.76, 77 of 119 left-out
+  streets within a factor of two (flat guess 51, the line on distance 70); Sydney 77 of 108 (44, 53).
+  Walking's kilometres stand at 2.05 and 1.59 times the surveys'.
+- **M's five questions, decided.** (1) `tiedAt`'s standing stays `assumed`, the decision named beside it.
+  (2) The wider shore took three of Sydney's street counts at Circular Quay out of the fit, by forecourt
+  footways 50 to 71 m from Sydney Cove: **a trail is on the foreshore only where nothing built lies between
+  it and the water** (the line from the link's middle to the nearest shore crosses no building, carriageway
+  or railway), and a crossing is never a trail. A rule about the shore, set by what a foreshore is; the
+  counts return to the fit by it. (3) **A count is apart only where more than half of its links are paths**;
+  half is a tie, and a count named for a street is a street's. (4) **A form any of whose scales stands at its
+  bound is not written**: Sydney's "beside" form won by two sites with its walks between shops at the limit of
+  four, which says the counts did not find that component. (5) **A roof is a building**: within a shopping
+  centre's outline each building is a roof, so Highpoint stays indoors and QV's laneways and Rouse Hill's
+  Main Street are walked outdoors. To M as one small round and `bake13`; the reviewer is told the five and
+  asked to say first if any is wrong.
+- **N's car park rule (f82ac34, hand-over c224931), checked and merged (a2dc55a).** A carriageway tagged
+  `tunnel=yes` or `covered` is not walked on its edge unless a `foot` or `sidewalk` tag says people walk
+  there; a laneway through a building stays walked. It closes 63 ways in Sydney and 170 in Melbourne (4.3 and
+  12.1 km of walking), among them Eastland's ramp, Watergardens and Westfield Doncaster's; of the reviewer's
+  places it closes 16 of Melbourne's 20 and 6 of Sydney's 12, and the ten it leaves are building passages
+  with a footway beside them or tagged for walkers. No stop, station or counted site leaves the main walking
+  network; the largest pieces cut off are a prison's grounds, the banknote printer's site and the footpaths
+  beside Melbourne Airport's terminal roads. Riders keep the same ways. 200 bake tests pass. Nothing baked.
+- **Aird Street at Parramatta** carries 36,178 a weekday on a 42 m lane ending at Westfield's wall. N's
+  finding: the model joins a cell's trip ends at the six walking nodes nearest its middle, and three of that
+  cell's are on the lane. **Later work, the model's:** join a cell's ends at the doors mapped on its
+  buildings where it has them, and at footpaths and paths before a lane's edge where it has none, tested on
+  the left-out record. Told to Viveka with the sheets.
+- **R's draft sheets (bake11), seen here.** The scenes are right and the people read well from 220 to 280 m.
+  The panels say each thing once since e298bf1 and e4354a7. To R: the panel follows the layers (a mode whose
+  layer is off is not described); a counted link's sentence, then its source as a citation with the month in
+  words; the sheets' page written to Viveka; and the final render from `bake13`, with a street tied to a
+  count as a third panel and the Bay Trail at Brighton. **Found on the sheets:** on the Opera House forecourt
+  the walkers file in a column along a 1.8 m path's line across an open plaza. N is asked for a width rule
+  for a path in a plaza before the fourth bake.
+- **The fourth bake** of both cities (the motorway rule, the fixed order, the car park rule, and the plaza
+  widths when built) waits for my word, once the model's bakes and the reviewer's reruns are off the machine.
+  The model then runs again on it, and is reviewed, before any `p` tile is deployed.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
