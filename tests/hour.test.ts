@@ -362,23 +362,24 @@ describe.runIf(CITY.id === 'sydney' && tables)('the reading in Sydney: the field
     // about twice the usual: 47 against 23.6, each standing report one arrival against the seed's 3,184
     expect(p.full).toBeGreaterThan(1.95); expect(p.full).toBeLessThanOrEqual(2.01);
     expect(p.n).toBeCloseTo(perService(bondi, 'weekday', 8)! * p.full!, 1);
-    expect(p.why).toMatch(/^off the \d+:\d\d [ap]m route 333 bus at Bondi Beach, fuller than usual$/);
+    expect(p.why).toMatch(/^off the \d+:\d\d [ap]m route 333 bus at Bondi Beach, which reported standing room only$/);
     expect(new Set(Buffer.from(r.field.walk!.from, 'base64'))).toEqual(new Set([0, 2]));
     expect(trustOf(Math.max(...Buffer.from(r.field.walk!.trust, 'base64')))).toBeLessThanOrEqual(0.4);
     expect(r.walk.why).toMatch(/^field from the fullness of \d+ bus arrivals?$/);
     expect(said1(store, 'movement:full:Route-333:')?.text).toBe("Route 333: in the last 20 minutes, 8 of 8 buses reported standing room only; Transport for NSW's model has 12% at this hour on a weekday.");
     plain(r, store);
   });
-  it('says no fuller of a line and hour under 40 arrivals (the 380 at 5 am on a Saturday, 33 in S\'s table) until live reports bring it to 40', () => {
+  it('sets no report against a line and hour under 40 arrivals (the 380 at 5 am on a Saturday, 33 in S\'s table) until live reports bring it to 40', () => {
     const { store, hour } = present(), t0 = at('2026-12-12', 5.25, SYD.timeZone), seed = tables!.stations.fullness!.lines.find((l) => l.line === '2509_380')!.arrivals!.saturday[5]!;
     expect(seed).toBeLessThan(MIN_ARRIVALS);
     const fuller: boolean[] = [];
     for (let i = 0; i <= MIN_ARRIVALS - seed; i++) {
       const t = t0 + i * 60e3;
       const p = call(store, hour, vehicle({ id: `tfnsw-buses:${i}`, kind: 'bus', source: 'tfnsw-buses', lat: bondi.lat, lon: bondi.lon, speed: 0, label: 'Route 380' }, t, { route: '2509_380', occupancy: 'STANDING_ROOM_ONLY' }), t).pulses.filter((p) => p.station === 'bus:202622').at(-1)!;
-      fuller.push(p.full !== undefined && /fuller than usual$/.test(p.why)); store.setEntities('tfnsw-buses', 'all', []); hour.tick(t + 30e3);
+      fuller.push(p.full !== undefined); expect(p.why).toMatch(/, which reported standing room only$/); store.setEntities('tfnsw-buses', 'all', []); hour.tick(t + 30e3);
     }
-    // every report under 40 arrivals says nothing of fullness; the one that finds 40 behind the usual says fuller
+    // every report under 40 arrivals is set against no usual (its words give the report all the same); the one that finds 40
+    // behind the usual is
     expect(fuller).toEqual([...Array(MIN_ARRIVALS - seed).fill(false), true]);
     plain(hour.last!, store);
   });

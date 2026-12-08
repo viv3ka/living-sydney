@@ -10,9 +10,10 @@
  *
  *  A pulse's `why` is what the panel quotes after "A crowd here now:", under a foot that says "Simulated", so it says what
  *  the crowd is in few words and once (Viveka's rules for the site's words, 8 December 2026, in docs/ACTIVE_TRAVEL_PLAN.md):
- *  "off the 8:42 am T1 train at Redfern Station, fuller than usual", "off the Frankston train at Flinders Street Station,
- *  about 8:14 am" (about: an arrival inferred from places a minute apart), "going to Collingwood v Carlton at the MCG,
- *  7:30 pm, from the ground's capacity". It states no number of people; `n` carries the estimate. */
+ *  "off the 8:42 am route 379 bus at Bondi Junction, which reported standing room only" (the vehicle's own report of its
+ *  fullness, in a visitor's words: observed), "off the Frankston train at Flinders Street Station, about 8:14 am" (about: an
+ *  arrival inferred from places a minute apart), "going to Collingwood v Carlton at the MCG, 7:30 pm, from the ground's
+ *  capacity". It states no number of people; `n` carries the estimate, and `full` the report set against the line's usual. */
 import type { CityEvent } from '../../../shared/model.ts';
 import type { Pulse, Station, StationsFile } from '../../../shared/movement/shapes.ts';
 import type { Arrival } from './arrivals.ts';
@@ -31,8 +32,13 @@ export const MOST = 400;
 const KIND_WORDS: Record<string, string> = { suburban: 'train', intercity: 'train', metro: 'Metro', lightrail: 'light rail', tram: 'tram', bus: 'bus', ferry: 'ferry' };
 /** Sydney's intercity lines, which the feed labels by code. */
 const INTERCITY: Record<string, string> = { BMT: 'Blue Mountains', CCN: 'Central Coast and Newcastle', SCO: 'South Coast', SHL: 'Southern Highlands', HUN: 'Hunter' };
-/** Fuller or emptier than usual from this far either side of one; between, the pulse says nothing of fullness. */
-export const FULLER = 1.2;
+/** A vehicle's report of its fullness (GTFS realtime's occupancy status) in a visitor's words, after "which reported". Said as
+ *  the vehicle reported it, and never set against the usual: on the morning of 8 December "fuller than usual" or "emptier than
+ *  usual" was on 4,185 of the 5,805 pulses with a fullness, 72%, so it was not the unusual it claimed. */
+export const REPORTED: Record<string, string> = {
+  EMPTY: 'almost no one aboard', MANY_SEATS_AVAILABLE: 'many seats free', FEW_SEATS_AVAILABLE: 'few seats free', STANDING_ROOM_ONLY: 'standing room only',
+  CRUSHED_STANDING_ROOM_ONLY: 'little standing room left', FULL: 'being full', NOT_ACCEPTING_PASSENGERS: 'taking no passengers',
+};
 
 export const clock = (ms: number, timeZone: string) => new Intl.DateTimeFormat('en-AU', { timeZone, hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(ms)).replace(/\s+/g, ' ').toLowerCase();
 
@@ -48,8 +54,8 @@ export function vehiclePulse(s: Station, a: Arrival, day: DayKind, hour: number,
   const per = perService(s, day, Math.floor(hour)); if (per === null) return null;
   const ss = (s as StationMore).streetShare, share = typeof ss === 'number' && ss > 0 ? ss : 1;
   const n = per * (full?.ratio ?? 1) * share, what = vehicleWords(a.fix.kind, a.fix.label), time = clock(a.t, timeZone);
-  const fuller = !full ? '' : full.ratio >= FULLER ? ', fuller than usual' : full.ratio <= 1 / FULLER ? ', emptier than usual' : '';
-  const why = a.how === 'pass' ? `off the ${what} at ${s.name}, about ${time}${fuller}` : `off the ${time} ${what} at ${s.name}${fuller}`;
+  const occ = a.fix.occupancy, report = occ && Object.hasOwn(REPORTED, occ) ? `, which reported ${REPORTED[occ]}` : '';
+  const why = a.how === 'pass' ? `off the ${what} at ${s.name}, about ${time}${report}` : `off the ${time} ${what} at ${s.name}${report}`;
   // people to the hundredth, not rounded up to one: the page lays a pulse's people along its streams as a rate, so a stop
   // where one bus sets down a fifth of a person on the hour's average draws a fifth (Melbourne's bus stops drew 3.4 times
   // the table's people when each pulse was at least one)

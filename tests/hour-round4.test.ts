@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { CITY } from '../shared/city.ts';
 import type { Entity } from '../shared/model.ts';
 import { ArrivalWatch, fixOf, type Arrival, type Fix } from '../server/src/movement/arrivals.ts';
+import { REPORTED, vehiclePulse } from '../server/src/movement/pulses.ts';
 import { servicesIn, Stations } from '../server/src/movement/stations.ts';
 import { at, local } from '../server/src/movement/day.ts';
 import { atLeast, FULLER, HISTORY_EVERY, PERIOD, PresentHour, readTables } from '../server/src/movement/hour.ts';
@@ -143,5 +144,26 @@ describe("finding D: the reading history keeps stands for its block, and ends wi
     for (let t = t0; t < t0 + 2 * HISTORY_EVERY; t += 5e3) { const r = db.envAt(t).find((e: { key: string }) => e.key === 'movement')?.value as MovementReading; expect(r && t <= r.until!, `at ${(t - t0) / 1000} s`).toBe(true); }
     // the store's own reading still ends two periods after it is made
     expect((store.envs.get('movement')!.value as MovementReading).until! - (store.envs.get('movement')!.value as MovementReading).t).toBe(2 * PERIOD);
+  });
+});
+
+describe("the words: a pulse gives the vehicle's own report of its fullness, and sets it against nothing", () => {
+  const st = tables.stations.stations.find((s) => s.perService?.weekday?.[8] && s.modes.includes('bus')) ?? tables.stations.stations.find((s) => s.perService?.weekday?.[8])!;
+  const t = at('2026-12-08', 8.5, CITY.timeZone);
+  /** Made up: a bus at the station reporting `occupancy`, its fullness `ratio` times its line's usual. */
+  const pulse = (occupancy: string | undefined, ratio?: number, how: Arrival['how'] = 'speed') => vehiclePulse(st, { vehicle: 'v', station: st.id, t, how, fix: { id: 'v', kind: 'bus', source: 'tfnsw-buses', lat: st.lat, lon: st.lon, label: 'Route 333', occupancy } }, 'weekday', 8, CITY.timeZone, ratio === undefined ? undefined : { ratio })!;
+  it('says what the bus reported, in a visitor\'s words, whatever its fullness against the usual', () => {
+    expect(pulse('STANDING_ROOM_ONLY', 2).why).toBe(`off the 8:30 am route 333 bus at ${st.name}, which reported standing room only`);
+    expect(pulse('MANY_SEATS_AVAILABLE', 0.5).why).toBe(`off the 8:30 am route 333 bus at ${st.name}, which reported many seats free`);
+    expect(pulse('FEW_SEATS_AVAILABLE').why).toBe(`off the 8:30 am route 333 bus at ${st.name}, which reported few seats free`);
+    expect(pulse('STANDING_ROOM_ONLY', 2, 'pass').why).toBe(`off the route 333 bus at ${st.name}, about 8:30 am, which reported standing room only`);
+    expect(pulse(undefined).why).toBe(`off the 8:30 am route 333 bus at ${st.name}`);
+    expect(pulse('NO_DATA_AVAILABLE').why).toBe(`off the 8:30 am route 333 bus at ${st.name}`);
+    // the people still carry the fullness against the usual
+    expect(pulse('STANDING_ROOM_ONLY', 2).full).toBe(2);
+  });
+  it('has words for every category the tables give', () => {
+    for (const c of tables.stations.fullness?.categories ?? []) expect(REPORTED[c], c).toMatch(/^[a-z ]+$/);
+    for (const w of Object.values(REPORTED)) expect(w).not.toMatch(/usual/);
   });
 });
