@@ -1461,6 +1461,21 @@ riding only where a junction count ties it; Melbourne's riding not. Safe to merg
   is whole: the both-ways bound with the fall's mark stored, the lines-alive check bounded at ten minutes, a
   since from before the table's reach dated again, the table's oldest minute taken from the third-oldest
   counter, the caveat's words.
+- **Round six, reviewed** (about 3:15 pm; the eighth review's second report, scripts in `review-q4/r7/`).
+  Each commit does what it says; safe for the live site once the log is whole and shows nothing against it
+  (the reviewer left a reader, `log-against.mts`, that lists what would be: a look holding fewer than an
+  earlier look at the same hour, the table back beginning after the last minute seen before it emptied, a row
+  with no oldest minute). Four things back to Q as a short round seven: B's and C's ten-minute marks are in
+  memory only, so each restart costs 14 minutes of failed count-line polls while a retired line's row is
+  within the eight days, and a start with no store shows no count lines for 14 minutes; the guard on the whole
+  look of a fallen hour has no test; re-dating un-calls a long-missing counter for hours ("No count for this
+  hour." from 3:10 to 7:39 am) where it should change its words alone; and "The counts for this hour so far
+  are too few to show." is said of an hour that fell. **Decided:** the marks go into the store; a counter
+  standing as missing keeps its standing when its since is dated again; an hour first read at 12.5% to 40% of
+  the usual stays shown as counts (on the archives 65 pedestrian and 96 count-line hours a year are in that
+  band with the feed sound, nearly all true quiet hours), but the hour after a fallen hour is held to the
+  fallen hour's test, and a look taken after ten minutes is shown as counts only if it also holds nine tenths
+  of what the hour last held.
 
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
