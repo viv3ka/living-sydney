@@ -622,6 +622,11 @@ from the live feed, and prefers it once it has four weeks behind it.
 A pulse's `full` is the vehicle's fullness against its usual, absent where the feed gives none; `n` already includes
 it. Where counters and vehicles both speak for a cell, the counters win.
 
+Amended on 8 December 2026: a reading carries `until` (ms), its end, and from then on it is no reading, on the page
+and in playback (the row kept in history carries its block's end). A pulse may carry `span`, seconds, the time over
+which its people arrive: a ground's crowd before a fixture, where a vehicle's people leave in a minute or two. A
+pulse's words give a vehicle's fullness as its feed reported it, and make no comparison with the usual.
+
 The page must draw sensibly with no reading at all (every multiplier one, no field, no pulses), so that R does not wait
 for L, and a city whose server is down still has people in it.
 
@@ -1245,6 +1250,67 @@ without the server, 163 to 174 MB resident at its peak; history 187 MB a month f
 branch until its fourth round is reviewed, so that the evening's deploy carries the fallback's mend and
 nothing else that runs.
 
+**M, reviewed** (8 December 2026, about 12:30 pm; a fresh reviewer, on c82caf4 and the weeks written into
+clones of N's third bakes; scripts in the scratchpad's `review-m3/`). The figures are what the code produces:
+a rerun from the cached loads gives both written cities byte for byte and both reports value for value, and
+Sydney's loads made from nothing are identical. The write is exact: only `w` and `r` differ in the `p` tiles,
+`meta.json` in `v` and `movement`. No left-out site shares a link with a site its fit was shown, and 19 of 22
+mutations are caught. Safe to merge as code run by hand. **None of the four written weeks is fit to draw as it
+stands**; Sydney's walking is nearest. `fit_experiments.py` and `week_observed.py` were run again here for
+Melbourne and gave the reviewer's figures.
+
+1. **The fit makes the model worse at sites it was not shown, in all four cases, and the cause is the
+   survey's kilometres held as an equality.** Left out with every site within 250 m, within a factor of two:
+
+   | | As written | Flat guess | A line on distance from the centre | As laid, unfitted | As laid, one level | No kilometres held |
+   |---|---|---|---|---|---|---|
+   | Melbourne walking, 187 | 48 | 63 | 83 | 71 | 85 | 85 (1.94 times the survey's) |
+   | Melbourne riding, 79 | 19 | 26 | 23 | 28 | 21 | 17 |
+   | Sydney walking, 123 | 75 | 47 | 66 | 86 | 81 | 90 (1.36 times) |
+   | Sydney riding, 110 | 64 | 60 | 61 | 68 | 64 | |
+
+   Melbourne's survey has 2,541,178 km walked on a weekday; the components laid from homes take 67% of it, and
+   the walks to stops alone at their laid level are 1,346,896 km. So the fit cuts the walks to trains to a
+   tenth to a quarter and spends what is left where the counters stand. No change of loss, weight or bound
+   reaches the flat guess in Melbourne while the kilometres are held. **Decided:** the survey holds what it
+   measures, the trips laid from homes, and no more. The walks to stops stand at their laid level, which
+   comes from counted boardings and the survey's mean walk to a stop. Lunch, the walks between shops and
+   visitors are fitted to counts, each by one bounded scale that is never nought and not by band of hours,
+   the misses measured in logs. The city's kilometres against the survey's are reported, not held: a street
+   count sees legs to stops, visitors and short walks that a household survey records elsewhere,
+   under-reports or does not cover. The fit is written only if it beats the model as laid at left-out sites;
+   the fair baselines are reported beside it. This amends the test under "M. The model": each council's
+   walking trips within 20% of its survey total is asked of the trips laid from homes, where the reviewer
+   found it an identity, and the whole is a figure reported.
+2. **A link written observed does not always carry its own count.** The correction takes a link touching
+   another counted link as carried in full by that count too: a quarter of Melbourne's 214 observed walking
+   sites are more than 25% from their own weekday count (RMIT Building 14 counts 12,993 and is written
+   2,895), and the page's hour comes within 25% of the counted hour in a third of hours. The page says
+   "counted here". **Decided:** a counted link is written with its own count, and is `observed` only if the
+   page's weekday hours come within 25% of the counted hours in nine of ten; else the counted sites get
+   classes from their own profiles, or the link is `tied`.
+3. **Junction counts made 722 Sydney riding links observed**, each arm at the junction's ratio uncapped:
+   the Cahill Expressway's on-ramp at Macquarie Street reads 760 riders a weekday, counted. **Decided:** an
+   arm is `tied` at most, its ratio capped. N is asked why the expressway carries the riding bit.
+4. **Matches still wrong by rule:** names of the form "Intersection of …" fall to the nearest link (George
+   Street at Liverpool Street, the largest count, on two stubs across the street); doorways, lifts and
+   barriers set against streets; count lines of one camera 2 to 15 m apart on one link (46 of Melbourne's
+   227 walking sites and 53 of 186 riding share a link with another); a count across its link's direction;
+   8 of 52 riding sections with two pieces in series. Each back to M as a rule.
+5. **Riders counted on crossings are riding**, not walking their bicycles: a median 11% of the walkers on
+   the same line, with the road lines' share in the commuting peaks. **Decided** (M's open choice): they
+   stay out of the riding fit, test and correction until set against the riding link that runs through
+   beside the crossing; the push keeps its price; no link says riders walk their bicycles there as counted.
+6. **Walking for its own sake is 7 to 10 times under** on Sydney's park and foreshore paths by the
+   repository's counts (Glebe Foreshore 3,465 against 523, Hyde Park 3,784 against 292), and the week calls
+   the Bondi to Bronte walk quiet. M is to say what walks for recreation and mend it, or write such paths
+   with a basis the page gives no word for.
+7. The record left out the sites where the model lays nobody and those matched to no link, and tested a
+   site in a band other than the page looks it up in. `write.version` omits `stations.json`.
+
+M's branch stays out of the plan branch until this round is reviewed. The sheets for Viveka wait for the
+weeks it writes.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
@@ -1475,6 +1541,12 @@ rebake of both cities with `p` tiles (75 MB more for Sydney, 107 MB for Melbourn
   Bridge's cycleway and walkway come within a factor of two of the State's published figures; the table of the test is
   in `movement.json` and in the hand-over; and the hand-over shows where the model is worst, on a map, without
   softening it. A fit worse than the literature's is a finding to report, not a reason to tune until it passes.
+- Amended on 8 December 2026 after the review of c82caf4 (the record's "M, reviewed"): the survey's total is asked
+  of the trips laid from homes, and the city's kilometres against the survey's are reported, not held; the walks to
+  stops stand at their laid level; a fitted component has one bounded scale, never nought; the fit is written only
+  if it beats the model as laid at sites it was not shown, with a line on distance from the centre reported beside
+  the flat guess; a link is `observed` only where it carries its own count and the page's hours come within 25% of
+  the counted hours in nine of ten; a junction's arms are `tied` at most.
 
 **L. The present hour.** Part 3 of the design, on the server. Needs C and S; R reads what it writes.
 
