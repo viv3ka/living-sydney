@@ -33,7 +33,7 @@ describe('a path walked for its own sake', () => {
   it('unfolds the model\'s figure, what it rests on, and the record of its source', () => {
     expect(walk('estimated', 2, movement(SYDNEY)).more).toEqual([
       'The model gives 28 to 57 people an hour on foot on a weekday at 1:05 pm, and about 140 across an average weekday.',
-      'It rests on the travel survey\'s walks for recreation, from homes to the nearest park, foreshore or promenade path.',
+      'It rests on the homes, jobs, shops, stations and places people visit within reach, on how the network leads people past this footpath, and on the travel survey\'s walks for recreation to the nearest park, foreshore or promenade path.',
       'At one of six counted paths like this one the model came within a factor of two; typically it gave about an eighth of the count.',
     ]);
     expect(walk('estimated', 2, movement(MELBOURNE)).more[2]).toBe('At six of 16 counted paths like this one the model came within a factor of two; typically it gave about two fifths of the count.');
@@ -68,8 +68,11 @@ describe('a path walked for its own sake', () => {
 
   it('says each thing once: the source that is the model, or the walks for their own sake, is not named again', () => {
     const own = walk('estimated', 2, movement(SYDNEY)), street = walk('estimated', 1, movement());
-    expect(own.more[1]).toBe('It rests on the travel survey\'s walks for recreation, from homes to the nearest park, foreshore or promenade path.');
-    expect(street.more[1]).toBe('It rests on the homes, jobs, shops and stations within reach, and on how the network leads people past this footpath.');
+    expect(own.more[1]).toBe('It rests on the homes, jobs, shops, stations and places people visit within reach, on how the network leads people past this footpath, and on the travel survey\'s walks for recreation to the nearest park, foreshore or promenade path.');
+    expect(street.more[1]).toBe('It rests on the homes, jobs, shops, stations and places people visit within reach, and on how the network leads people past this footpath.');
+    // the reviewer of bake13 found recreation lays about a third of the walking on these paths, the rest the same walks as
+    // any street's: the path's line is the street's, with the strolls added
+    expect(own.more[1].startsWith(street.more[1].replace(', and on how', ', on how').replace(/\.$/, ', and on '))).toBe(true);
     // a count is still named where the model rests on it
     const counted = { ...(movement() as object), sources: [null, { id: 'c', kind: 'count', name: 'the City\'s counters' }] } as never;
     expect(walk('estimated', 1, counted).more[1]).toMatch(/past this footpath\. Counted nearby: the City's counters\.$/);
@@ -100,7 +103,9 @@ describe('a path walked for its own sake', () => {
 
   it('a ride estimated on the same link still says what the street model rests on', () => {
     const both = describeLink({ ...base, walk: true, ride: true, walkWeek: week('estimated', 2), rideWeek: week('estimated', 1) } as PLink, { walk: 40, ride: 10 }, movement(SYDNEY), 'weekday', '1:05 pm');
-    expect(both.more.filter((s) => s.startsWith('It rests on the homes, jobs, shops and stations'))).toHaveLength(1);
+    // the riders' line once, and the walkers', with the strolls added, once
+    expect(both.more.filter((s) => /^It rests on .*, and on how the network leads people past this \w+\.$/.test(s))).toHaveLength(1);
+    expect(both.more.filter((s) => /walks for recreation/.test(s))).toHaveLength(1);
   });
 });
 
@@ -126,7 +131,7 @@ describe('how it is known, unfolded', () => {
     const HOW = 'The counts on paths through parks and along the shore are kept apart from the model\'s fit, as a test.';
     const own = walk('estimated', 2, told({ ...SYDNEY, how: HOW }));
     expect(own.more).toHaveLength(4);
-    expect(own.more[1]).toBe('It rests on the travel survey\'s walks for recreation, from homes to the nearest park, foreshore or promenade path.');
+    expect(own.more[1]).toBe('It rests on the homes, jobs, shops, stations and places people visit within reach, on how the network leads people past this footpath, and on the travel survey\'s walks for recreation to the nearest park, foreshore or promenade path.');
     expect(own.more[2]).toBe(HOW);
     expect(own.more[3]).toMatch(/^At one of six counted paths like this one/);
     expect(own.more.join(' ').match(/walks for recreation/g)).toHaveLength(1);

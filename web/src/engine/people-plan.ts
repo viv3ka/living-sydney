@@ -426,6 +426,8 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 export const asofWords = (s?: string | null): string => { const m = /^(\d{4})(?:-(\d{2}))?(?:-\d{2})?$/.exec(s ?? ''); return !m ? (s ?? '') : m[2] && +m[2] >= 1 && +m[2] <= 12 ? `${MONTHS[+m[2] - 1]} ${m[1]}` : m[1]; };
 /** A source as a citation after the sentence it bears out: its name and its month ("City of Sydney, walking count surveys,
  *  March 2026"). A name is never set into a sentence: some carry a comma of their own. */
+// what the model lays its walks from (on the Opera House forecourt the places people visit are nearly all of it)
+const REACH = 'the homes, jobs, shops, stations and places people visit within reach';
 const cite = (src: MovementSource | null) => [src?.name, asofWords(src?.asof)].filter(Boolean).join(', ');
 /** What a click on a link says (docs/ACTIVE_TRAVEL_PLAN.md, "The design", part 2: each basis in its own words): what the link
  *  is and how it is known to be there, then for each mode on it how many people pass now, as its basis allows. `flows` are
@@ -462,7 +464,9 @@ export function describeLink(L: PLink, flows: Record<Mode, number>, movement: Mo
       const [a, b] = range(q);
       lines.push(own.median !== null && own.median < 0.9 ? OWN_SAKE : OWN_SAKE_ONLY);
       more.push(`The model gives ${say(a)} to ${say(b)} people an hour ${how} ${at}, and about ${fmt2(perDay(w.volume))} across an average weekday.`);
-      more.push('It rests on the travel survey\'s walks for recreation, from homes to the nearest park, foreshore or promenade path.');
+      // recreation lays about a third of the walking on these paths (the reviewer of bake13), the rest the same walks as any
+      // street's: the street's line, with the strolls added
+      more.push(`It rests on ${REACH}, on how the network leads people past this ${noun}, and on the travel survey's walks for recreation to the nearest park, foreshore or promenade path.`);
       told(more, own.how);
       const rec = ownRecord(own); if (rec) more.push(rec);
     } else if (w.basis === 'estimated') {
@@ -470,7 +474,7 @@ export function describeLink(L: PLink, flows: Record<Mode, number>, movement: Mo
       lines.push(NUMBERS_EVERYWHERE ? `${said}: between ${say(a)} and ${say(b)} an hour, estimated by the model.` : `${said}. Estimated by the model.`);
       more.push(`The model gives ${say(a)} to ${say(b)} people an hour ${how} ${at}, and about ${fmt2(daily)} across an average weekday.`);
       // a source that is the model itself is not named again after it
-      if (!unchecked) more.push(`It rests on the homes, jobs, shops and stations within reach, and on how the network leads people past this ${noun}.${c && src?.kind !== 'model' ? ` Counted nearby: ${c}.` : ''}`);
+      if (!unchecked) more.push(`It rests on ${REACH}, and on how the network leads people past this ${noun}.${c && src?.kind !== 'model' ? ` Counted nearby: ${c}.` : ''}`);
       const f = movement?.fit[mode]; told(more, f && 'how' in f ? f.how : undefined);
       more.push(fitWords(f, daily, pushed ? 'riders' : `people ${how}`)); unchecked = true;
     } else lines.push(`Not yet modelled: the people ${how} follow a default for a ${noun}.`);

@@ -315,7 +315,7 @@ describe('the panel\'s words', () => {
     const w = describeLink({ ...base, walk: true, ride: false, walkWeek: week('estimated') } as PLink, { walk: 420, ride: 0 }, { ...(movement as object), fit } as never, 'weekday', '1:05 pm');
     expect(w.more).toEqual([
       'The model gives 300 to 590 people an hour on foot on a weekday at 1:05 pm, and about 1,000 across an average weekday.',
-      'It rests on the homes, jobs, shops and stations within reach, and on how the network leads people past this footpath. Counted nearby: the City of Sydney\'s count, March 2025.',
+      'It rests on the homes, jobs, shops, stations and places people visit within reach, and on how the network leads people past this footpath. Counted nearby: the City of Sydney\'s count, March 2025.',
       'At 24 of 28 counted streets carrying 1,000 to 100,000 people a day, kept out of its fit, the model came within a factor of two.',
     ]);
     // the word stays in the panel, and the numbers only in what unfolds
