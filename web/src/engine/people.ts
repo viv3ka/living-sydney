@@ -479,5 +479,6 @@ export const LAYER_HINT = GROUP ? `Far off, a mark stands for ${GROUPS[1]} peopl
 /** The panel's words for link `i` of tile `key` now (app.ts shows them). */
 export function linkWords(p: People, key: string, i: number, when: string): { title: string; lines: string[]; basis: string; more: string[] } | null {
   const t = p.tileOf(key); if (!t || i >= t.tile.count) return null; const m = p.moment(), f = p.flowOf(t, i, m);
-  return describeLink(t.tile.link(i), f, p.movement, m.day, when, p.crowdsOn(key, i));
+  // the panel describes the modes the map draws: a layer's own, or both under the flow layer, which colours a link by everyone on it
+  return describeLink(t.tile.link(i), f, p.movement, m.day, when, p.crowdsOn(key, i), { walk: p.on.walk || p.on.flow, ride: p.on.ride || p.on.flow });
 }

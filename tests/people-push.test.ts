@@ -64,7 +64,7 @@ describe('riders who walk their bicycles (bit 7)', () => {
       expect(all, `basis ${basis}`).toMatch(/walk(ing)? their bicycles/); expect(all, `basis ${basis}`).not.toMatch(/\briding\b|\bride\b|scooter/i);
     }
     expect(words(1).lines).toContain('Some riders walk their bicycles here at this hour. Estimated by the model.');
-    expect(words(3).lines).toContain('About 30 people an hour walking their bicycles on a weekday at 8:15 am, as the model counted here.');
+    expect(words(3).lines).toContain('About 30 people an hour walking their bicycles on a weekday at 8:15 am. Counted here: the model.');
     // none on the week: nothing of riding or bicycles at all
     const none = describeLink(fixture.link(i20), { walk: 300, ride: 0 }, movement, 'weekday', '8:15 am');
     expect([...none.lines, ...none.more].join(' ')).not.toMatch(/rid|bicycle|scooter/i);
