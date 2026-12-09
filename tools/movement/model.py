@@ -969,7 +969,7 @@ def make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources
     # the model under each count at scale one: under week.PULL_FROM a count carries only itself (W.lay, below), and its pull
     # on the links round it fades in up to week.PULL_FULL (the orchestrator's mend 1 on the review of round twelve)
     one = site_day_one(T, cm, loads, infos, S, profiles); pull = W.pull_weight(one)
-    alone = one < W.PULL_FROM
+    alone = W.alone(one)
     y3 = np.where(alone[:, None], np.nan, y3)               # no ratio for a count that carries only itself
     G = inp.graph(mode)
     pairs = W.reach(net, G, T.sites, [k for k in range(len(T.sites)) if st[k] > 0 and (np.isfinite(y3[k]) & (y3[k] > 0) & (pm3[k] > 0)).any()])

@@ -3031,14 +3031,21 @@ class TheBakesPieces(unittest.TestCase):
         self.assertEqual(seen['record'], tmp)                                                     # --parameters writes under the inputs' root
         self.assertEqual((fig()['value'], fig()['lastBake']['figure'], fig()['seeds']), (1.6, 1.603, {'1': {'figure': 1.73, 'network': 'test', 'city': 'test'}}))
         self.assertEqual((cr(rep)['found'], cr(rep)['foundFrom'], cr(rep)['written'], cr(rep)['beyondKept']), (1.73, "this seed's own figure", 1.7, True))
-        # the second completes the two: the mean, 1.65, lies within the kept 1.6's slack; it writes no decays
-        rep, seen = self.fake_run('fit', seed=2, parameters=True, centre=(1570.0, 1000.0), root=tmp)
+        # the second completes the two: the mean, 1.67, lies within the kept 1.6's slack, and 1.6 is kept, not the mean to a
+        # tenth (the review of round twelve: F6 again, at its new place); it writes no decays
+        rep, seen = self.fake_run('fit', seed=2, parameters=True, centre=(1610.0, 1000.0), root=tmp)
         self.assertNotIn('record', seen)
-        self.assertEqual((cr(rep)['found'], cr(rep)['foundFrom'], cr(rep)['written'], cr(rep)['beyondKept']), (1.65, "the mean of the first two seeds' own figures", 1.6, False))
-        f = fig(); self.assertEqual((f['value'], f['lastBake'], set(f['seeds'])), (1.6, {'figure': 1.65, 'network': 'test', 'city': 'test', 'seeds': [1, 2]}, {'1', '2'}))
+        self.assertEqual((cr(rep)['found'], cr(rep)['foundFrom'], cr(rep)['written'], cr(rep)['beyondKept']), (1.67, "the mean of the first two seeds' own figures", 1.6, False))
+        f = fig(); self.assertEqual((f['value'], f['lastBake'], set(f['seeds'])), (1.6, {'figure': 1.67, 'network': 'test', 'city': 'test', 'seeds': [1, 2]}, {'1', '2'}))
         # the first seed again, read after the second without --parameters, finds the mean
         rep, seen = self.fake_run('fit', seed=1, parameters=False, centre=(1730.0, 1000.0), root=tmp)
-        self.assertEqual((cr(rep)['found'], cr(rep)['written']), (1.65, 1.6))
+        self.assertEqual((cr(rep)['found'], cr(rep)['written']), (1.67, 1.6))
+        # a pair recorded on another network is not read: the seed's own figure is found
+        P = json.load(open(pj)); keep = json.dumps(P)
+        for q in P['model']['sentenceFigure']['melbourne']['seeds'].values(): q['network'] = 'another'
+        json.dump(P, open(pj, 'w')); rep, seen = self.fake_run('fit', seed=1, parameters=False, centre=(1730.0, 1000.0), root=tmp)
+        self.assertEqual((cr(rep)['found'], cr(rep)['foundFrom'], cr(rep)['written']), (1.73, "this seed's own figure", 1.7))
+        open(pj, 'w').write(keep)
         # a pair beyond the slack moves it, to the figure written, not either seed's own rounded (round twelve: a mutant passed)
         self.fake_run('fit', seed=1, parameters=True, centre=(1830.0, 1000.0), root=tmp)
         rep, seen = self.fake_run('fit', seed=2, parameters=True, centre=(1750.0, 1000.0), root=tmp)
@@ -3974,6 +3981,7 @@ class TheReviewOfRoundTwelve(unittest.TestCase):
         weekday at scale one, all from two, in a straight line between; below one the count carries only itself."""
         np.testing.assert_allclose(W.pull_weight([0.0, 0.378, 0.999, 1.0, 1.5, 1.76, 2.0, 40.0]), [0, 0, 0, 0, 0.5, 0.76, 1, 1])
         self.assertEqual((W.PULL_FROM, W.PULL_FULL), (1.0, 2.0))
+        np.testing.assert_array_equal(W.alone([0.0, 0.999, 1.0, 1.5]), [True, True, False, False])          # one whole walk is not below one
         # week.correct: the pull scales a count's weight on the links round it, not on its own
         net = line_net(41); G = A.Graph(net, 'walk', 'metric'); sites = [type('S', (), {'links': [(20, 1.0)]})()]
         pre = np.full(40, 100.0); one = np.ones(1)
@@ -3985,6 +3993,19 @@ class TheReviewOfRoundTwelve(unittest.TestCase):
             np.testing.assert_allclose(f[i[~own]], np.exp(w * np.log(2.0) / (1 + w)), rtol=1e-9)
         f, *_ = W.correction(net, G, sites, np.array([2.0]), one, one, pre, pull=np.array([0.0]))
         self.assertTrue((np.delete(f, 20) == 1.0).all())
+
+    def test_the_model_under_a_count_is_at_scale_one_and_weighed_as_its_links(self):
+        """The model under a count, by which its pull fades in: its links' whole weekday at scale one whatever the fitted
+        scales, each link weighed as the count weighs it (a count line's two halves, a junction's arms)."""
+        import importlib
+        from types import SimpleNamespace as NS
+        M = importlib.import_module('model')
+        comps = [NS(key='walk.errands', mode='walk', kind='cells', fixed=False, tidal='both', hour_weights=lambda: np.full((3, 24), 1 / 24))]
+        ld = np.zeros((8, 2, 1), np.float32); ld[3] = 10.0; ld[5] = 30.0
+        T = NS(sites=[NS(links=[(3, 0.5), (5, 0.5)]), NS(links=[(3, 1.0)]), NS(links=[])])
+        for sc in (1.0, 3.0):
+            got = M.site_day_one(T, comps, {'walk.errands': ld}, {'walk.errands': {'columns': ['day']}}, np.full((len(F.BAND_KEYS), 1), sc), {})
+            np.testing.assert_allclose(got, [40.0, 20.0, 0.0], rtol=1e-6)                         # both ways: 2 x (0.5 x 10 + 0.5 x 30); 2 x 10
 
     def test_the_week_carries_a_count_under_one_walk_alone_and_fades_the_pull_above(self):
         """make_week on a straight path of 80 links, each 100 a weekday at scale one, with three counts 1.75 km apart: A on a
@@ -4016,7 +4037,12 @@ class TheReviewOfRoundTwelve(unittest.TestCase):
             return M.make_week('melbourne', 'walk', comps, loads, infos, inp, T, np.zeros((B, 0)), [None] * B, 'sum', [None] * n,
                                NS(index_of=lambda s: 2), 0, paths_src=None, refit='the test: classes of their own')
         A_, B_, C_ = site('a', 5, 300.0), site('b', 40, 12.0), site('c', 75, 300.0)
-        out, idx_all, cls, summary = week([A_, B_, C_])[:4]
+        pulls, cd = [], W.correct_days
+        def spy(*a, **k): pulls.append(k.get('pull')); return cd(*a, **k)
+        from unittest import mock
+        with mock.patch.object(W, 'correct_days', spy): out, idx_all, cls, summary = week([A_, B_, C_])[:4]
+        self.assertGreater(len(pulls), 1)                                                         # the week's, and each site's with its count withheld
+        for p in pulls: np.testing.assert_allclose(p, [0.0, 0.5, 1.0])
         people = 2 ** (out[:, 0] / 14) - 1; vb = W.volume_byte
         self.assertEqual([(c['name'], c['why'], c['modelAtScaleOne']) for c in summary['countOnly']], [('a, path', M.ONLY_UNDER, 0.4)])
         self.assertEqual(out[5, 0], vb(np.array([300.4]))[0])                                    # A's link: its count (and the model's 0.4)
@@ -4135,8 +4161,9 @@ class TheReviewOfRoundTwelve(unittest.TestCase):
         import pickle, shapely
         from modellib import counts as Cn, ways as Wy
         cs = CountSections('test_a_count_line_takes_the_links_crossing_its_own_line'); row = lambda y: np.array([[-20.0, y], [20.0, y]])
-        # L7: a ring with a spur hanging off it; the line crosses only the spur
-        net = net_of([(0, 0), (40, 0), (40, 40), (0, 40), (20, -30), (20, 0)], [(0, 5), (5, 1), (1, 2), (2, 3), (3, 0), (5, 4)], 'path')
+        # L7: a ring of footpaths with a footpath spur hanging off it (a path would be a connector the bake laid, which a
+        # line passes over for another reason); the line crosses only the spur
+        net = net_of([(0, 0), (40, 0), (40, 40), (0, 40), (20, -30), (20, 0)], [(0, 5), (5, 1), (1, 2), (2, 3), (3, 0), (5, 4)], 'footpath')
         s = cs.site('com-transport-activity-counts:1:walk', line=[[18.0, -15.0], [22.0, -15.0]], x=20.0, y=-15.0)
         Cn.match(net, [s], cs.G, graphs=None)
         self.assertEqual((s.links, F.kept_out(s)), ([], Cn.LINE_WHY))

@@ -165,6 +165,11 @@ def reach(net, graph, sites, use):
 FULL = 1 - 1e-9     # a pull this strong carries a link in full
 
 
+def alone(day_one):
+    """Which counts carry only themselves: those with under PULL_FROM a weekday of the model under them at scale one."""
+    return np.asarray(day_one, float) < PULL_FROM
+
+
 def pull_weight(day_one):
     """How much of its weight a count's pull on the links round it carries, by the model under it (`day_one`: its links'
     whole weekday at scale one): none below PULL_FROM, all from PULL_FULL, in a straight line between."""
