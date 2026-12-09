@@ -2576,6 +2576,26 @@ The `least` knot's resampled spread is narrower than the quartile's in both citi
   - a station's paid side walked by train walks alone (the Flinders Street underpass);
   - indoor passages below ground drawn at street height.
 
+**The network's seventh bake checked and merged; the candidate run begun** (2:59 am).
+- I rebaked N's 2206715 here from a git archive, state then tiles, in both cities. Its p tiles and stations.json are
+  N's city7 byte for byte. City7 differs from city6 only in the tiles the `foot=no` closures change (41 in Sydney,
+  12 in Melbourne) and in its version (Melbourne 961d66dc70, Sydney e57c8acd7c).
+- 291 bake tests pass from an archive of 2e3dd61, which is merged here at 3353f39. N's later commits behind
+  switches, which are off, are its measures for the next round and are not merged.
+- M's count lines are committed (11ca25e): all 36 of the reader's lines right, the 41 as before.
+- The knot measured on bake21's loads moves Sydney's scale by 4% at most, and the sentence stays 0.7 under every
+  estimator.
+- To M: the candidate run on city7, two seeds in both cities, seed 1 with `--parameters`. Its hand-over goes to
+  the reviewer as round twelve.
+- From N's sixth-bake hand-over, for the next round:
+  - **Box Hill, five places.** Within 80 m of one another by -37.8129, 145.1404, walks are 52 to 61 m longer,
+    because the changed guard drops the edges of three short service ways and a 2 m link with them. Rule 1 promised
+    no walk longer by more than 30.5 m, so the guard is to keep them.
+  - **Joins across tracks.** The rail refusal takes away the joins the model had sent many walkers over (Footscray
+    18,088 a weekday, Blacktown 17,215, Hornsby 15,592). That is right. Where a station then looks badly joined,
+    the map lacks a way: Tarneit has no subway mapped between its platforms. One refused join at no station, in
+    the light rail's corridor by Moore Park (4,303), suggests a crossing missing from the map.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
