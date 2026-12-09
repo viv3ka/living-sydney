@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { HERE } from '../server/src/core/adapter.ts';
-import { AFTER, COMING, EMPTY_FOR, emptyAnswer, FELL, RETRY_AT_MOST, SHOWN_FOR } from '../server/src/adapters/roads/_quality.ts';
+import { AFTER, COMING, EMPTY_FOR, emptyAnswer, failsBack, FELL, RETRY_AT_MOST, SHOWN_FOR } from '../server/src/adapters/roads/_quality.ts';
 import { when } from '../shared/movement/quality.ts';
 import type { Entity } from '../shared/model.ts';
 import { caseyWorld, DAY, H, MIN, linesWorld, pedWorld, type CaseyWorld } from './portals.ts';
@@ -428,6 +428,24 @@ describe.runIf(MEL)('a newest reading older than one already read, as the server
   // the list a visitor has was set the minute its newest hour ended, the least time it can stand: the polls fail on the older
   // answer only while that list would stand until the next poll, and then the feed has nothing newer than the newest reading
   // read, dated from it. Something of each feed is on the map every minute.
+  it('the bound: the list a count line or a Casey channel sets stands three hours, the runtime polls a failed fifteen-minute feed again 18 minutes later at most, and an older answer fails the poll while the newest hour read ended under 2 hours 42 minutes before', async () => {
+    expect(SHOWN_FOR).toBe(3 * H);
+    expect(failsBack(F + 2 * H + 42 * MIN - 1, F)).toBe(true);
+    expect(failsBack(F + 2 * H + 42 * MIN, F)).toBe(false);
+    // the runtime's waits after one failed poll after another, its jitter at the most it adds
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], now: F });
+    vi.spyOn(Math, 'random').mockReturnValue(1 - 1e-9);
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { Runner } = await import('../server/src/core/runtime.ts'), { Store } = await import('../server/src/core/store.ts');
+    const waits: number[] = [], timeout = globalThis.setTimeout;
+    vi.spyOn(globalThis, 'setTimeout').mockImplementation(((f: () => void, ms?: number) => { waits.push(ms ?? 0); return timeout(() => {}, 0); }) as any);
+    const r = new Runner({ id: CASEY_ID, intervalMs: 15 * MIN, poll: async () => { throw new Error('the portal failing'); } } as any, new Store(), null, {});
+    for (let i = 0; i < 12; i++) await r.tick();
+    r.stop();
+    expect(Math.max(...waits)).toBeLessThanOrEqual(RETRY_AT_MOST);
+    expect(Math.max(...waits)).toBeGreaterThan(RETRY_AT_MOST - MIN);
+  });
+
   const X = F + MIN, spell = (t: number) => t >= X && t < X + 4 * H;
   const lines = linesWorld(T - 3 * DAY, {}), casey = caseyAtEnd(caseyWorld(T - 3 * DAY, {})), ped = pedWorld({});
   // the table's newest minute, as the last answer before the spell gave it
