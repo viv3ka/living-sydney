@@ -2691,6 +2691,41 @@ a switch, and measured each against the code with the two decisions above on (ha
   To N: measure a narrower rule, paths only, beside the corner rule's three readings.
 - I am rebaking city8 here from an archive of 5e26fd9, the state made afresh. 324 bake tests pass from it.
 
+**M's round twelve reviewed** (7:56 am). The reviewer's findings are in review-m3/r12. I reran the three I act on
+(the seeds' labels from the tiles, Craigend Road's pull in the bytes, and the two pairs hour by hour) and got the
+same outputs. Decided:
+- **A count with almost nothing of the model under it pulls nothing.**
+  - Sydney's Craigend Road count rests on 0.38 of a walk a weekday at scale one on seed 1, and on nothing on seed 2.
+    On seed 1 its ratio, held at ×4, moved 3,348 links and labelled 86 of them tied. 28 links read 3,078 a weekday
+    on seed 1 against 954 on seed 2. So the seed changed figures, not only labels.
+  - Arden's steps do the same in Melbourne on both seeds, on 0.00003 and 0.011 of a walk.
+  - From round thirteen, a count's pull fades in with the model under it: none below one walk, rising to full weight
+    at two. Below one walk the count stands only on its own link. The test is that no link's label differs between
+    two seeds.
+- **Two of the reader's nine sections are withdrawn:** Grattan Street's 61216 and Arden's split2.
+  - 61215 and 61216 are one stream, counted on one path either side of an entrance. Arden's two splits are the
+    path's two branches, whose sum is the entrance's count.
+  - Each section put a second line on a link another count took, and the rule for counts sharing a link then kept
+    all four out. bake21 wrote those two links 11,025 and 1,075, observed; bake22 wrote them 4,095 and 70, tied.
+  - 61215 and split1 take their links again, as in bake21. The other two stay out, with their reason.
+- **A missing way stops the write.** A kept section whose way is absent from the extract, or a missing extract,
+  stops the run before writing. Today it drops those counts silently. Thirteen of the review's 57 mutants survive,
+  and are to be caught.
+- **The sentence figure.** Melbourne's 1.6 stands, from bake22's first seed under the rule as written. The review
+  shows the two seeds' figures (1.603 and 1.534) differ by about the rule's margin, and that the seventh network's
+  move cannot be told from a new draw. The seeds' mean, 1.569, would have kept 1.5. From bake23 the figure a bake
+  finds is the mean of its first two seeds; the tenth and the third of a tenth stand.
+- **Memory**: the 30 GB is riding's loads, laid afresh because city7 renumbered every link. Cities 4 and 5 needed the
+  same. The bake runs on this machine, not the server.
+- **La Trobe Street East's riding count** stays without a link. The crossing it counts is walked, not ridden, and
+  city5 had matched the wrong crossing 39.5 m off.
+- From M's probe: no route takes City Square's steps, Man With The Donkey's entrance or Arden's steps because no
+  trip end sends anyone that way. Arden's case is a missing station: the model has none of the Metro Tunnel's five
+  (Arden, Parkville, State Library, Town Hall, Anzac). Its stations come from patronage counted before the tunnel
+  opened. To S: find an open source of their patronage, or an honest estimate to label as one; report before
+  building.
+- M's round twelve is not merged into the plan branch yet. It goes in with round thirteen's mends, after checking.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
