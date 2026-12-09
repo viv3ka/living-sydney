@@ -95,6 +95,10 @@ def scatter(edge, S, L):
 
 # ------------------------------------------------------------------ the draws
 SCHEME = 'keyed: an origin\'s draws by the seed, the draw, the group, its place and the edge'   # in every load's and decay's cache key
+# how a point joins the network (Graph.attach), in every load's and decay's cache key with the scheme (loads.draws): two
+# nodes in one place are at one distance from any point, and the node tree chose between them by the network's numbering,
+# so a link of no length between them carried a trip or not as the network was numbered (the review of 21d9ced)
+JOINS = "a point's nearest nodes, those at one distance in the order of their nodes' keys"
 GOLDEN = np.uint64(0x9E3779B97F4A7C15)
 _M1, _M2 = np.uint64(0xBF58476D1CE4E5B9), np.uint64(0x94D049BB133111EB)
 
@@ -267,18 +271,46 @@ class Graph:
         if not hasattr(self, '_tree'): self._tree = cKDTree(np.column_stack([self.x[self.nodes], self.y[self.nodes]]))
         return self._tree
 
+    def node_keys(self):
+        """Each node's key, which stays with its place whatever the network's numbering: the least key of the edges leaving
+        it (edge_keys: its link's tile and id, and the direction), else of those entering it, turned; the most a key can be
+        where it has neither. Two nodes in one place joined by a link of no length leave by its two directions, so differ."""
+        if '_nk' not in self.__dict__:
+            mx = np.iinfo(np.uint64).max; out = np.full(self.n, mx, np.uint64); inn = np.full(self.n, mx, np.uint64)
+            np.minimum.at(out, self.src, self.ekey); np.minimum.at(inn, self.dst, self.ekey)
+            self._nk = np.where(out < mx, out, np.where(inn < mx, inn ^ np.uint64(0x9E3779B97F4A7C15), mx))
+        return self._nk
+
+    def nearest(self, xy, k, ub):
+        """Each point's k nearest nodes within ub, nearest first, those at one distance in the order of their keys
+        (node_keys; JOINS): the tree is asked for more than k, and for more again where the k-th's distance runs to the last
+        it gave. Returns (nodes (n, k), -1 where none; distances, inf where none)."""
+        nk = self.node_keys(); m = len(self.nodes); mx = np.iinfo(np.uint64).max
+        nodes = np.full((len(xy), k), -1, np.int64); dist = np.full((len(xy), k), np.inf)
+        rows = np.arange(len(xy)); K = min(k + 8, m)
+        while len(rows) and K > 0:
+            d, i = self.tree().query(xy[rows], k=K, distance_upper_bound=ub)
+            d, i = np.asarray(d).reshape(len(rows), K), np.asarray(i).reshape(len(rows), K)
+            kk = min(k, K)
+            more = (K < m) & np.isfinite(d[:, -1]) & (d[:, -1] == d[:, kk - 1])
+            ok = ~more; d, i = d[ok], i[ok]
+            nd = np.where(np.isfinite(d), self.nodes[np.minimum(i, m - 1)], -1)
+            key = np.where(nd >= 0, nk[np.maximum(nd, 0)], mx)
+            o = np.lexsort((key, d))[:, :kk]
+            nodes[rows[ok], :kk] = np.take_along_axis(nd, o, 1); dist[rows[ok], :kk] = np.take_along_axis(d, o, 1)
+            rows = rows[more]; K = min(2 * K, m)
+        return nodes, dist
+
     def attach(self, xy, k=6, reach=150.0, far=600.0):
-        """The nodes each point joins the network at: its k nearest within reach, else its nearest within far. Returns
-        (nodes (n, k) with -1 where none, costs (n, k) in metres, which is the straight line)."""
-        d, i = self.tree().query(xy, k=k, distance_upper_bound=reach)
-        if k == 1: d, i = d[:, None], i[:, None]
-        none = ~np.isfinite(d[:, 0])
+        """The nodes each point joins the network at: its k nearest within reach, else its nearest within far, those at one
+        distance in the order of their keys (nearest). Returns (nodes (n, k) with -1 where none, costs (n, k) in metres,
+        which is the straight line)."""
+        nodes, d = self.nearest(np.asarray(xy, float).reshape(-1, 2), k, reach)
+        none = nodes[:, 0] < 0
         if none.any():
-            d1, i1 = self.tree().query(xy[none], k=1, distance_upper_bound=far)
-            d[none, 0] = d1; i[none, 0] = i1
-        ok = np.isfinite(d)
-        nodes = np.where(ok, self.nodes[np.minimum(i, len(self.nodes) - 1)], -1)
-        return nodes.astype(np.int64), np.where(ok, d, np.inf)
+            n1, d1 = self.nearest(np.asarray(xy, float).reshape(-1, 2)[none], 1, far)
+            nodes[none, 0] = n1[:, 0]; d[none, 0] = d1[:, 0]
+        return nodes, d
 
     def attach_marked(self, xy, marked, reach, k=12, fallback=None):
         """The nodes each stop joins the network at: the network's own nodes for it (marked: node indices the bake marks as a
@@ -289,7 +321,7 @@ class Graph:
             mk = marked[np.isin(marked, self.nodes)]
             d, j = cKDTree(xy).query(np.column_stack([self.x[mk], self.y[mk]]), k=1, distance_upper_bound=reach)
             ok = np.isfinite(d); mk, j, d = mk[ok], j[ok], d[ok]
-            o = np.lexsort((d, j)); mk, j = mk[o], j[o]
+            o = np.lexsort((self.node_keys()[mk], d, j)); mk, j = mk[o], j[o]         # at one distance, by their keys (JOINS)
             rank = np.arange(len(j)) - np.searchsorted(j, j)
             keep = rank < k; nodes[j[keep], rank[keep]] = mk[keep]; cost[j[keep], rank[keep]] = 0.0
         none = nodes[:, 0] < 0
@@ -490,7 +522,7 @@ def _block(job):
                     sc = sm & cell(bo) if cell is not None else np.zeros_like(sm)
                     st['indoorCell'][c] += float(T[sc].sum()); st['indoor'][c] += float(T[sm & ~sc].sum()); T = np.where(sm, 0.0, T)
             st['lost'][c] += float(Om[~has, c].sum()); st['trips'][c] += float(T.sum()); st['dsum'][c] += float((T * np.where(fin, dk, 0)).sum())
-            if lo is not None: np.add.at(lo[:, c], bo, T.sum(1))
+            if lo is not None: np.add.at(lo[:, c], bo, T.sum(1))          # add.at: an origin's draws may share a batch
             st['hist'][c] += np.bincount(h.ravel(), weights=T.ravel(), minlength=len(BINS) - 1)
             if arr is not None: arr[c] += T.sum(0)
             k = T > 0

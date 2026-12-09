@@ -20,14 +20,20 @@ For each counted site, in order:
 2. else every class of the mode is tried for all its links, each with its volume so scaled, and the one that passes with
    the most weekday hours within 25% taken (then the most weekend hours, then the least error in logs);
 3. else it waits for a class of its own (`own_classes`), made from its counted hours on each day it counted, and the
-   model's corrected hours, scaled to the count, for the hours and days it did not.
+   model's corrected hours, scaled to the count, for the hours and days it did not. Where there is less room under 256
+   than there are counted sites, the sites that share a class are found from every counted site's counts, waiting or
+   not, the closest first, and two join only if the class they share holds each member's count within JOIN_WITHIN before
+   rounding (`groups_of`): which sites wait turns on the model's classes and so on the draw, and k-means over the waiting
+   sites alone made a different grouping on each seed, ten of Melbourne's links observed on one seed and tied on the
+   other (the review of 21d9ced).
 A site that gives only daily means (the State's counters) has no hours to test the page's against, and is written `tied`.
 A site with hours but none of MIN_HOUR or more passes on its day's count (a quiet path: no hour can be told within 25%).
 """
 import numpy as np
-from scipy.cluster.vq import kmeans2
 
 WITHIN, SHARE, MIN_HOUR = 0.25, 0.9, 20.0
+ROUNDING = 2 ** (0.5 / 14) - 1        # a byte's half step (week.volume_byte): the most rounding moves a link's volume
+JOIN_WITHIN = WITHIN - 2 * ROUNDING   # a class two sites share holds each within this before rounding, so within WITHIN as written
 DAYS = ('weekday', 'saturday', 'sunday')
 
 
@@ -37,11 +43,11 @@ def page_day(V, c, d=0):
     return V * lv * np.asarray(c[DAYS[d]], float)
 
 
-def judge(y, p):
+def judge(y, p, within=WITHIN):
     """The page's hours p against the counted y (NaN where not counted), on the hours of MIN_HOUR or more: (passes,
-    hours tested, hours within WITHIN)."""
+    hours tested, hours within `within`)."""
     m = np.isfinite(y) & (y >= MIN_HOUR)
-    n = int(m.sum()); ok = int((np.abs(p[m] - y[m]) <= WITHIN * y[m]).sum())
+    n = int(m.sum()); ok = int((np.abs(p[m] - y[m]) <= within * y[m]).sum())
     return (n == 0 or ok >= SHARE * n - 1e-9), n, ok
 
 
@@ -133,32 +139,66 @@ def features(P):
     return np.concatenate([sh.reshape(len(P), 72) * 4, lv * 0.5], 1)
 
 
-def own_classes(waiting, room, seed=7):
-    """Step 3. waiting: [{'y': (3, 24), 'H': (3, 24), 'vol', 'base': class dict, 'mode'}], room: classes that may be added.
-    Groups the sites into at most `room` classes (each its own while there is room; else k-means on their profiles, mode
-    by mode in proportion to their number), and judges each site by its group's class. Returns (new classes [dict],
-    for each site (group index or None if it still fails, its links' volumes, weekday (tested, within)))."""
+def site_volume(y, p, c):
+    """A site's weekday volume in class c: scaled to its weekday count over the hours it counted; its profile's (p, (3,
+    24)) weekday where it counted no weekday hour."""
+    s = np.asarray(c['weekday'], float)
+    return scaled(y[0], s) if np.isfinite(y[0]).any() else float(p[0].sum())
+
+
+def holds(y, p, c, within=None):
+    """Whether class c holds a site's counted hours y on every kind of day counted, before rounding, within `within`
+    (JOIN_WITHIN if None)."""
+    within = JOIN_WITHIN if within is None else within; V = site_volume(y, p, c)
+    return all(judge(y[d], page_day(V, c, d), within)[0] for d in range(3) if np.isfinite(y[d]).any())
+
+
+def groups_of(every, room):
+    """The sites that share a class, from every counted site's profile (`every`: [{'y', 'H', 'mode'}]), at most `room`
+    groups: each its own while there is room; else the closest pairs of one mode by their profiles (`features`; ties by
+    their order) join while the class their groups would share holds every member (`holds`), then, if there is still too
+    little room, the closest join all the same. Returns (each site's group, labelled by its first member, and the profiles)."""
+    n = len(every); P = np.stack([profile(e['y'], e['H']) for e in every]) if n else np.zeros((0, 3, 24))
+    root = list(range(n)); mem = {q: [q] for q in range(n)}
+    if n > room:
+        F = features(P); mode = np.array([e['mode'] for e in every], object)
+        i, j = np.triu_indices(n, 1); same = mode[i] == mode[j]; i, j = i[same], j[same]
+        d = np.sqrt(((F[i] - F[j]) ** 2).sum(1)); o = np.lexsort((j, i, d)); i, j = i[o], j[o]
+        count = n
+        for strict in (True, False):
+            for a, b in zip(i.tolist(), j.tolist()):
+                if count <= room: break
+                ra, rb = root[a], root[b]
+                if ra == rb: continue
+                m = sorted(mem[ra] + mem[rb])
+                if strict:
+                    c = class_from(P[m], {})
+                    if not all(holds(every[q]['y'], P[q], c) for q in m): continue
+                r, gone = min(ra, rb), max(ra, rb)
+                for q in mem[gone]: root[q] = r
+                mem[r] = m; del mem[gone]; count -= 1
+    return np.array(root, int), P
+
+
+def own_classes(waiting, room, every=None):
+    """Step 3. waiting: [{'y': (3, 24), 'H': (3, 24), 'vol', 'base': class dict, 'mode', 'key'}], room: classes that may
+    be added, every: each counted site with hours, waiting or not ({'y', 'H', 'mode', 'key'}; the waiting alone if None).
+    The sites that share a class are found from every one's counts (`groups_of`); each group with a waiting member gets
+    a class from all its members' profiles, and each waiting site is judged by its group's class as written. Returns (new
+    classes [dict], for each waiting site (its class's index or None if it fails, its links' volumes, weekday (tested,
+    within)))."""
     if not waiting or room <= 0: return [], [(None, None, None)] * len(waiting)
-    P = np.stack([profile(w['y'], w['H']) for w in waiting])
-    modes = sorted(set(w['mode'] for w in waiting)); groups = np.zeros(len(waiting), int); new = []
-    left = room
-    for mi, m in enumerate(modes):
-        ix = np.nonzero([w['mode'] == m for w in waiting])[0]
-        k = len(ix) if len(waiting) <= room else max(1, min(len(ix), int(round(room * len(ix) / len(waiting)))))
-        k = min(k, left - (len(modes) - mi - 1)) if mi < len(modes) - 1 else min(k, left)
-        if k >= len(ix): lab = np.arange(len(ix))
-        else:
-            F = features(P[ix]); k = min(k, len(np.unique(F, axis=0)))
-            _, lab = kmeans2(F, k, iter=40, minit='++', seed=seed)
-            lab = np.unique(lab, return_inverse=True)[1]
-        for g in range(lab.max() + 1):
-            mem = ix[lab == g]
-            if not len(mem): continue
-            groups[mem] = len(new); new.append(class_from(P[mem], waiting[mem[0]]['base']))
-        left -= int(lab.max()) + 1
-    out = []
-    for q, w in enumerate(waiting):
-        c = new[groups[q]]; s = np.asarray(c['weekday'], float); V = scaled(w['y'][0], s) if np.isfinite(w['y'][0]).any() else float(P[q, 0].sum())
+    if every is None: every = [dict(w, key=q) for q, w in enumerate(waiting)]; keys = list(range(len(waiting)))
+    else: keys = [w['key'] for w in waiting]
+    at = {e['key']: q for q, e in enumerate(every)}
+    lab, P = groups_of(every, room)
+    new, of, out = [], {}, []
+    for w, key in zip(waiting, keys):
+        q = at[key]; g = int(lab[q])
+        if g not in of:
+            if len(new) >= room: out.append((None, None, None)); continue
+            of[g] = len(new); new.append(class_from(P[lab == g], w['base']))
+        c = new[of[g]]; V = site_volume(w['y'], P[q], c)
         ok, wd, _ = judge_days(w['y'], split(V, w['vol']), c)
-        out.append((groups[q] if ok else None, split(V, w['vol']), wd))
+        out.append((of[g] if ok else None, split(V, w['vol']), wd))
     return new, out
