@@ -97,8 +97,6 @@ RAIL_ALONG = 12.0              # light rail with a carriageway or pedestrian str
 RAIL_ALONG_DEG = 20.0          # this many degrees of the track, runs in the street: crossed anywhere, as a tram's
 RAIL_BRIDGE = 3.0              # a join crossing a track within a road bridge's half width and this much more of its middle
                                # passes under the bridge, beside the track, unless an end of it is covered (a platform's roof)
-KEEP_CUT = False               # a loose join refused across a track or water is laid where its refusal would leave any piece off
-                               # the main piece, not only one with a station's, stop's or wharf's node (`refused_back`)
 LINK_FOOT = True               # infer a footpath beside a link (classes 2 to 5, no sidewalk tag) that a street, lane or
                                # pedestrian way meets between its ends, as beside a street (`opened_links`), but where
                                # `link_guard` finds that cuts something off: there the link is walked as before
@@ -1381,8 +1379,7 @@ def build_once(box=None):
     net.report['cut off'] = join_cut_off(net, g, CPS, CW, ways, S.get('BLD'), nowalk=S.get('NOWALK'))
     net.report['beside'] = unwalk_beside(net, g, net.beside, CW, ways, S.get('BLD'), S.get('NOWALK'))
     if JOIN_APART: net.report['apart'] = join_apart(net, WalkGraph(net), CW, ways, S['road'], S.get('BLD'), S.get('NOWALK'))   # the beside step drops lines
-    if getattr(net, 'rail_refused', None) or KEEP_CUT and getattr(net, 'wet_refused', None):
-        net.report['rail, kept for a station'], net.report['refused, kept as their refusal would cut a piece off'] = refused_back(net, WalkGraph(net))
+    if getattr(net, 'rail_refused', None): net.report['rail, kept for a station'] = rail_stations(net, WalkGraph(net))
     net.stats.update(carriageways=len(CW), mapped=len(MP), chains=len(C))
     return net
 
@@ -1519,7 +1516,7 @@ def loose_joins(net, ways, CW):
     lies within WATER_NEAR of each place it crosses (S['WATERX']), or, for a join between two of the bake's own lines along a
     street (OWN_STREET) across a creek (CREEK), where a carriageway crosses that creek within WATER_NEAR (or, CREEK_END, the
     creek's line ends within WATER_NEAR of one). One across a railway's track is laid only where `rail_judge` allows it; those
-    it refuses are kept in net.rail_refused for `refused_back`."""
+    it refuses are kept in net.rail_refused for `rail_stations`."""
     idx, G, tree = walking_tree(net)
     deg = degrees(net, idx)
     cw = [shapely.linestrings(ways[i]) for i, f in enumerate(CW) if f['c'] <= 5 and not f['deck'] and not f['tn']]
@@ -1555,7 +1552,7 @@ def loose_joins(net, ways, CW):
                 return True
         by_road += streeted; by_end += ended and not streeted
         return False
-    judge = rail_judge(net) if LOOSE_RAIL and S.get('RAIL') else None; net.rail_refused = []; net.wet_refused = []
+    judge = rail_judge(net) if LOOSE_RAIL and S.get('RAIL') else None; net.rail_refused = []
     new = []
     for j, i in enumerate(idx):
         L = net.lines[i]
@@ -1575,7 +1572,7 @@ def loose_joins(net, ways, CW):
             seg = shapely.linestrings([p, tp])
             if L.a['kind'] != 'crossing' and ct is not None and len(ct.query(seg, predicate='crosses')): continue
             if wt is not None and L.z[0] != 't' and unbridged(seg, L.src[0] in OWN_STREET and net.lines[idx[g_]].src[0] in OWN_STREET):
-                wet_refused += 1; net.wet_refused.append((tuple(p), tuple(tp), level(L), L, 'water')); continue
+                wet_refused += 1; continue
             if judge is not None and L.z[0] != 't':
                 no = judge(seg, L, net.lines[idx[g_]])
                 if no: net.rail_refused.append((tuple(p), tuple(tp), level(L), L, no)); continue
@@ -1625,12 +1622,10 @@ def link_guard(net):
     return set(bad), rep
 
 
-def refused_back(net, g):
+def rail_stations(net, g):
     """The loose joins `rail_judge` refused (net.rail_refused) whose refusal leaves a marked node (a station's entrance, a stop,
     a wharf: net.kind_at) off the main walking piece: each laid, in the order they were found, where it would join a piece
-    holding one to the main piece and nothing laid before it has. With KEEP_CUT, then those refused across a track or water
-    (net.wet_refused) that would join any other piece to the main piece, likewise.
-    -> ([the place of each laid for a marked node, (latitude, longitude)], [(the place, 'water' or what the track's was) of the rest])"""
+    holding one to the main piece and nothing laid before it has. -> [the place of each laid, (latitude, longitude)]"""
     from scipy.sparse import coo_matrix
     from scipy.sparse.csgraph import connected_components
     from scipy.spatial import cKDTree
@@ -1647,9 +1642,8 @@ def refused_back(net, g):
     W = list(g.of_line); WG = np.asarray([shapely.linestrings(net.lines[i].c) for i in W], dtype=object); wt = STRtree(WG)
     xl = {}   # the piece of each node `node_on` makes
     def comp(x): return find(int(lab[x]) if x < g.nn else xl[x])
-    out, cut = [], []
-    todo = [(r, True) for r in net.rail_refused] + ([(r, False) for r in net.rail_refused + getattr(net, 'wet_refused', [])] if KEEP_CUT else [])
-    for (p, tp, lv, L0, why), station in todo:
+    out = []
+    for p, tp, lv, L0, why in net.rail_refused:
         d0, u = kd.query(p)
         if d0 > SNAP: continue
         P = shapely.points(tp); best = None
@@ -1662,7 +1656,7 @@ def refused_back(net, g):
         k = next((k for k in g.of_line[j] if k not in g.gone and g.LO[k] - 1e-6 <= d <= g.HI[k] + 1e-6), None)
         if k is None: continue
         a, b, m = comp(int(u)), comp(g.A[k]), find(main)
-        if a == b or m not in (a, b) or station and (b if a == m else a) not in marked: continue
+        if a == b or m not in (a, b) or (b if a == m else a) not in marked: continue
         n2 = g.node_on(j, d, tp)
         if n2 is None: continue
         if n2[0] >= g.nn: xl[n2[0]] = b
@@ -1671,14 +1665,10 @@ def refused_back(net, g):
         lay_loose(net, L0, p, P2)
         up[a if a != m else b] = m; marked.add(m)
         import geo as G_
-        lo, la = G_.inv(float(p[0]), float(p[1])); at = (round(float(la), 5), round(float(lo), 5))
-        out.append(at) if station else cut.append((at, why))
+        lo, la = G_.inv(float(p[0]), float(p[1])); out.append((round(float(la), 5), round(float(lo), 5)))
     net.stats['loose joins across a track kept for a station'] = len(out)
     log('loose joins across a track kept, as their refusal would leave a station, stop or wharf off the main piece:', out)
-    if KEEP_CUT:
-        net.stats['loose joins refused across a track or water, kept as their refusal would cut a piece off'] = len(cut)
-        log('loose joins refused across a track or water, kept as their refusal would cut a piece off:', cut)
-    return out, cut
+    return out
 
 
 def rail_judge(net):
