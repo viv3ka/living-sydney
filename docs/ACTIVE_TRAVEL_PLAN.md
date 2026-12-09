@@ -2239,6 +2239,33 @@ into the plan branch (acf95b0): the bake's 237 tests pass in both cities, the mo
 Sydney 620 and Melbourne 826. `city5` (Melbourne v 336fb7b6ef, Sydney v d47993cb3b, in N's worktree) is the
 network M's next bake runs on unless the loose joins' round makes a sixth.
 
+**The counters' mend merged, the fresh sheets sent, a deploy told** (9 December 2026, 3:45 pm).
+
+- **Q's follow-up, checked and merged** (2ef28d5 Casey takes no row of an hour that has not ended; 2e53854 the
+  edge of "no rows" pinned; hand-over 5dfcf31; plan branch da99de3). The reviewer's three worlds run here on a git
+  archive of 5dfcf31: Casey's counters and the count lines bare in none of 39 spells, with rows published early,
+  on the hour, and as on the log. On the merged tree typecheck is clean, Sydney 620 and Melbourne 852.
+- **Each city started as it would deploy** (`sydney` at 3f8803f with the plan branch merged is the plan branch's
+  tree; a deploy changes three adapter files and one line of `parameters.json`). Melbourne under a 640 MB heap,
+  on the store this morning's trial left, which the live code wrote: the same adapters as the live site, 97
+  pedestrian counters counted and 3 missing on both, the 200 count lines the same in every field, Casey's 2 and
+  5, no `movement` reading, nothing in the console, 318 MB at 14 seconds. Sydney: starts, 31 feeds ok and the
+  keyed ones dormant, 261 MB.
+- **What a visitor would notice of the deploy:** only when a portal answers with a newest hour older than one
+  already read. The Sources panel then reads, for the minutes it lasts, "count lines: the API's newest hour is
+  the hour from 5 pm on 21 July, older than the hour from 1 am read before" (and the like for Casey's counters
+  and the pedestrian counts), where on 9 December at 3:14 am every count line read "silent since 6 pm on 21
+  July". Told to Viveka at 3:45 pm, to go at 5:30 pm unless she says hold.
+- **The walking sheets from `bake17-city4` are with Viveka** since 3:41 pm (one file,
+  `scratchpad/sheets-walking/walking-sheets-bake17.html`, made from R's page at 6fc911e; seen in a browser first:
+  64 pictures, none broken, nothing in the console). They replace the sheets of 8 December and ask the four
+  questions she has not answered. Changed scenes stand beside their old shot: Milsons Point at 9 pm reads Quiet
+  where it read Steady; Manly Cove's and the Opera House forecourt's walkers spread over the forecourt's room.
+  Two lines added here to its list: a path across a forecourt says "Mapped in OpenStreetMap, 15.5 m wide" where
+  the width is the forecourt's room (R rewords the line to "drawn 15.5 m wide" for every link); and about one
+  footpath in ten that reads Steady or Busy reads another word on other draws. R's 5a1d4ce (riders within 1.5 m
+  of a wide link's line) waits to merge with that rewording.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
