@@ -2448,6 +2448,15 @@ fifth bakes on two seeds each as `bake18-city5` (the mends, joins off) and `bake
   is still wrong goes into a kept file of counts' sections, by OpenStreetMap way, from the verdicts.
 - **To N from the reader:** connectors laid twice, footpaths laid in the carriageway at Oxford Street's side
   streets and along Glebe Point Road, a `foot=no` way walkable at Chalmers Street.
+- **The counts' sections, settled** (10:08 pm). Scored against the blind verdicts, the rule of the nearest link
+  within 4 m mended Boyd Park and Darlinghurst Road but broke two counts the reader judged right (Birrarung
+  Marr's second sensor and Monash Road at Swanston Street, each taking the other path at a fork); no angle to the
+  counted way separates them. It is dropped, and the two it mended are kept sections by hand. A survey of a named
+  side takes the link within 8 m on that side running most nearly along the street (St James Road's kerbside
+  path, where the map draws the road 33° off it). Of Melbourne's other count lines, 22 move to the links their
+  source's own line crosses, and 32 cross no link of their kind: they leave the fit and are listed, to be looked
+  at blind. Right of the reader's 41: today 21, with the count lines' and the named side's rules 27, the rest
+  kept by hand.
 
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
