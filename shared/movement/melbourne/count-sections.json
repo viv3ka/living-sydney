@@ -1,6 +1,6 @@
 {
  "what": "Counts the rules set against the wrong links, each with its right section: the OpenStreetMap way it lies on and a point on the way near the count. The model reads the way from the bake's extract and sets the count against the walking link lying along it, on its level, whose drawn line passes nearest the point, within 2 m (tools/movement/modellib/counts.py, kept_sections), so a section outlives a rebake's new ids. Each point lies at least 2 m inside its link's ends, or at the middle of a link shorter than 4 m. A count with no section is one no walking link carries, and stays out of the fit.",
- "by": "workstream M, from the reader's verdicts on the 41 counts looked at blind on 9 December 2026",
+ "by": "workstream M, from the readers' verdicts looked at blind: on the 41 counts, 9 December 2026; on 36 of Melbourne's count lines, 10 December 2026",
  "counts": {
   "com-pedestrian-hourly:140": {
    "name": "COM Pole 2837 - Boyd Park",
@@ -71,6 +71,125 @@
    ],
    "reason": "The 7 m count line lies across the east footpath alone; both lists add Swanston Street's cycle lane, and the line adds the path into City Square, which is the RHS count's.",
    "judged": "judged from the source and the aerial, 9 December 2026"
+  },
+  "com-transport-activity-counts:57886:walk": {
+   "name": "Swanston St, path, steps",
+   "sections": [
+    {
+     "way": 1427026308,
+     "point": [144.9668696, -37.8155884]
+    }
+   ],
+   "reason": "Beyond the RHS line in City Square: best read as across the path from the square's Swanston Street entrance to the steps up to Collins Street (the line is 1.7 m short of it); it sits as near Collins Street's south footpath, the alternative. The aerial shows the building site, not the square as built.",
+   "judged": "judged blind from the source and the aerial, 10 December 2026"
+  },
+  "com-transport-activity-counts:57971:walk": {
+   "name": "Arden Station, path, split2",
+   "sections": [
+    {
+     "way": 1352504099,
+     "point": [144.941556, -37.8013198]
+    }
+   ],
+   "reason": "One of two short lines side by side south of the station entrance, where the path splits; OpenStreetMap has two branches there, the level path and a ramp, and this, the eastern, is best read as the ramp, though the line lies 4.4 m east of it (and 3.9 m west of Laurens Street's footpath). If the line is placed true, the way it crosses is not mapped. The aerial shows the building site.",
+   "judged": "judged blind from the source and the aerial, 10 December 2026"
+  },
+  "com-transport-activity-counts:58091:walk": {
+   "name": "Swanston St, road, crossing",
+   "sections": [
+    {
+     "way": 931222628,
+     "point": [144.9673776, -37.8173146]
+    }
+   ],
+   "reason": "A 9 m line along the middle of Swanston Street, square across the signalised crossing over it on Flinders Street's north side: a crossing link, kerb to kerb (the two short footpath pieces that lead it to the corners are in series with it). The line also cuts a 2 m passage of the underground station (OpenStreetMap level -3), which the tiles draw at street height: not the section.",
+   "judged": "judged blind from the source and the aerial, 10 December 2026"
+  },
+  "com-transport-activity-counts:58512:walk": {
+   "name": "Grattan St, crossing, LHS",
+   "sections": [
+    {
+     "way": 1304053300,
+     "point": [144.9578785, -37.7997166]
+    }
+   ],
+   "reason": "An east-west line in Grattan Street's roadway, across the signalised crossing over it beside Royal Parade (2 m east of the link, within the crossing's 6 m width); the crossing is a crossing link. The aerial shows the building site.",
+   "judged": "judged blind from the source and the aerial, 10 December 2026"
+  },
+  "com-transport-activity-counts:58621:walk": {
+   "name": "Collins St, path",
+   "sections": [
+    {
+     "way": 658642647,
+     "point": [144.9639353, -37.8161386]
+    }
+   ],
+   "reason": "Named a path, it lies along Elizabeth Street's west kerb just north of the corner, continuing the Collins Street road lines: the west end of the crossing over Elizabeth Street on Collins Street's north side (the link passes 2.2 m from the line's south end), a crossing link.",
+   "judged": "judged blind from the source and the aerial, 10 December 2026"
+  },
+  "com-transport-activity-counts:59026:walk": {
+   "name": "Shrine Of Remembrance, path, south",
+   "sections": [
+    {
+     "way": 504502610,
+     "point": [144.9731435, -37.8300721]
+    },
+    {
+     "way": 504502611,
+     "point": [144.9731738, -37.8300645]
+    },
+    {
+     "way": 504502612,
+     "point": [144.9732081, -37.8300539]
+    },
+    {
+     "way": 504502613,
+     "point": [144.9732435, -37.8300438]
+    },
+    {
+     "way": 504502614,
+     "point": [144.9732739, -37.8300337]
+    },
+    {
+     "way": 504502615,
+     "point": [144.9733083, -37.8300241]
+    }
+   ],
+   "reason": "A 19 m line across the Shrine's north steps. OpenStreetMap draws the one staircase as six flights side by side and the tiles carry six steps links, all crossed: the count is of the six together.",
+   "judged": "judged blind from the source and the aerial, 10 December 2026"
+  },
+  "com-transport-activity-counts:59599:walk": {
+   "name": "Man With The Donkey, path, entrance",
+   "sections": [
+    {
+     "way": 504337142,
+     "point": [144.9737684, -37.8299844]
+    }
+   ],
+   "reason": "Across the way into the Shrine's entrance courtyard; the tiles carry it as a 7 m mall link that ends at the line, a dead-end spur off the ring path (the courtyard itself, an area, is not drawn).",
+   "judged": "judged blind from the source and the aerial, 10 December 2026"
+  },
+  "com-transport-activity-counts:59669:walk": {
+   "name": "Gratton St, path, east",
+   "sections": [
+    {
+     "way": 1174167664,
+     "point": [144.9641342, -37.8004195]
+    }
+   ],
+   "reason": "Named a path, the line lies in the roadway 2 m east of the crossing over Grattan Street on Swanston Street's east side: a crossing link.",
+   "judged": "judged blind from the source and the aerial, 10 December 2026"
+  },
+  "com-transport-activity-counts:61216:walk": {
+   "name": "Grattan St, path",
+   "sections": [
+    {
+     "way": 1582520576,
+     "point": [144.9600442, -37.7998701]
+    }
+   ],
+   "reason": "A north-south line across Grattan Street's north footpath, placed over a garden bed 2 m south of the mapped footpath; the footpath the bake laid along the cycle track, 1.6 m to its south, is the same footway drawn again.",
+   "judged": "judged blind from the source and the aerial, 10 December 2026"
   }
  }
 }

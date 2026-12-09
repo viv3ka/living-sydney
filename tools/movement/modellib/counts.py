@@ -7,10 +7,12 @@ What a site counts, on the network:
 - a count line (City of Melbourne's transport activity counts; C ends their twelve months on 17 November 2026, since from
   2 pm on 18 November every line holds about a twelfth of its usual count, handoff-counts.md, "The count lines fell to a
   twelfth": a rerun on counts past that day must keep the cut or learn why) is drawn across what its `on` says: a path, a crossing, a cycle
-  lane or a road. Walkers are counted on the links of that kind that cross the source's own line (count-lines.json) at 45
-  degrees or more, the line stretched 1.5 m at each end, the bake's connectors left out; a line that crosses none is kept
-  out, why named (the orchestrator's round eleven, 9 December 2026: the nearest link of the kind was wrong at 7 of the 11
-  count lines a reader judged, the source's own line at 2). Riders: the lines of one place
+  lane or a road. Walkers are counted on the walking links of any kind that cross the source's own line (count-lines.json)
+  at 45 degrees or more, the line stretched 1.5 m at each end, the bake's connectors and tunnels left out; a line that
+  crosses none is kept out, why named (the orchestrator's round eleven, 9 December 2026: the nearest link of the kind was
+  wrong at 7 of the 11 count lines a reader judged, the source's own line at 2; round twelve, 10 December 2026: of the 17
+  count lines a blind reader found carried, four named a path are crossings, and links of any kind set 9 of them right
+  where the record's kind set 3, giving none of the 18 uncarried a link). Riders: the lines of one place
   on a street are summed into its cross-section and set against every riding link across the street there (`sections`);
   a section that leaves part of the street uncounted is kept out; riders on a crossing are counted on the crossing;
 - a survey site of the City of Sydney (cos-walking-count-surveys) is named for a street between two others ("Harris Street,
@@ -127,11 +129,11 @@ def load(city, root=N.ROOT):
 LINE_STRETCH_M = 1.5
 CROSS_SIN = float(np.sin(np.radians(45.0)))
 LINE_WHY = 'its own line crosses no link it may count'
-# Two variants held behind switches (the orchestrator's round twelve, 10 December 2026), to be scored against the blind
-# reader's verdicts on the 32 count lines that cross no link and three that moved: a line may take a walking link of any
-# kind, not only of its record's `on` (14 of the 32 would take one so, or with the longer stretch); and the line may be
-# stretched 3 m at each end in place of 1.5 m. `match(lines=...)` takes them; the rule above stands until one is chosen.
-LINES = {'kinds': 'record', 'stretch': LINE_STRETCH_M}
+# The count lines' rule and its variants, held behind switches for scoring (the orchestrator's round twelve, 10 December
+# 2026): a line takes a walking link of any kind (`any`, chosen on the blind reader's verdicts on 35 count lines), or only
+# of its record's `on` (`record`, round eleven's rule); and its line is stretched 1.5 m at each end, or 3 m (which gave
+# three of the 18 lines no walking link carries a link, and Batman Avenue's path a second). `match(lines=...)` takes them.
+LINES = {'kinds': 'any', 'stretch': LINE_STRETCH_M}
 LINE_KINDS = ('record', 'any')
 # A kept section (the orchestrator's round eleven): where the reader of the 41 counts judged the rules wrong, the right
 # section is kept in shared/movement/<city>/count-sections.json, named by its OpenStreetMap way and a point on it, so that
@@ -355,7 +357,7 @@ def match(net, sites, grid, reach=40.0, graphs=None, streets=None, lines=None, w
             if rule['kinds'] == 'any': cand, kinds = routed[~net.tunnel[routed]] if len(routed) else routed, tuple(N.KINDS)
             took = crosses_line(net, cand[~connector(net, cand)], pts) if len(cand) else []
             s.way = 'the links that cross its own line, as the source draws it' + (f", stretched {rule['stretch']:g} m" if rule['stretch'] != LINE_STRETCH_M else '') \
-                + ('; links of any walking kind' if rule['kinds'] == 'any' else '')
+                + ("; links of its record's kind" if rule['kinds'] == 'record' else '')
             if not took:
                 near = np.array(kd.query_ball_point(pts.mean(0), 300.0), int); near = near[net.walk[near]] if len(near) else near
                 s.none = none_crossed(net, cand, near, pts, s.on, kinds); s.kept = LINE_WHY; s.way += '; ' + s.none; continue

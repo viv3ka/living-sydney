@@ -79,7 +79,7 @@ def main():
     ap.add_argument('--parameters', action='store_true', help="write the stops' decays and the model's choices into shared/movement/parameters.json")
     ap.add_argument('--seed', type=int, default=Ld.SEED, help='the seed every route is drawn from (loads.draws)')
     ap.add_argument('--ends-at-doors', action='store_true', help="the joins rule (modellib/doors.py): a walk's ends join where people come out")
-    ap.add_argument('--count-lines', metavar='KINDS,METRES', help="the count lines' variant held for scoring (counts.LINES): 'record' or 'any' walking kind, and the stretch at each end, e.g. any,3")
+    ap.add_argument('--count-lines', metavar='KINDS,METRES', help="a variant of the count lines' rule (counts.LINES, any,1.5), held for scoring: 'any' walking kind or only the 'record''s, and the stretch at each end, e.g. record,3")
     ap.add_argument('--refit-classes', metavar='REASON', help="fit the week's classes afresh on this bake and keep them (shared/movement/CITY/classes.json); the reason goes into the file")
     a = ap.parse_args()
     lines = None

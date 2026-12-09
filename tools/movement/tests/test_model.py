@@ -3762,40 +3762,45 @@ class CountSections(unittest.TestCase):
         self.assertEqual(sorted(int(net.id[i]) for i, _ in s.links), [100, 102, 103, 105])
         self.assertEqual(s.way, 'the links that cross its own line, as the source draws it'); self.assertIsNone(F.kept_out(s))
         np.testing.assert_allclose(Cn.stretched([[0, -1], [0, 1]]), [[0, -2.5], [0, 2.5]])
-        # a line that crosses nothing it may count is kept out, why named: under 45 degrees; of another kind; far off
+        # a line that crosses nothing it may count is kept out, why named: under 45 degrees; of another kind (where the
+        # record's kind is asked for); far off
         shallow = self.site('com-transport-activity-counts:2:walk', line=[[-5.0, -0.3], [5.0, 0.3]], x=0.0, y=0.0)
         kind = self.site('com-transport-activity-counts:3:walk', line=[[0.0, -1.0], [0.0, 1.0]], on='crossing', name='X, crossing')
         far = self.site('com-transport-activity-counts:4:walk', line=[[0.0, 50.0], [0.0, 52.0]], y=51.0)
-        Cn.match(net, [shallow, kind, far], self.G, graphs=None)
+        Cn.match(net, [shallow, far], self.G, graphs=None); Cn.match(net, [kind], self.G, graphs=None, lines={'kinds': 'record'})
         for s in (shallow, kind, far): self.assertEqual((s.links, F.kept_out(s)), ([], Cn.LINE_WHY))
         self.assertEqual(shallow.none, 'only links meeting it under 45 degrees cross its line')
         self.assertTrue(kind.none.startswith("only links of another kind than its record's (crossing)"), kind.none)
         self.assertEqual(far.none, 'no walking link crosses its line; the nearest lies 45.9 m from it')
         self.assertEqual([u['why'] for u in Cn.unmatched([shallow, kind, far])], [shallow.none, kind.none, far.none])
 
-    def test_the_count_lines_variants_are_held_behind_switches(self):
-        """Round twelve: two variants of the count lines' rule, held for scoring against the blind reader's verdicts. A line
-        on a crossing that crosses only footpaths takes them where any walking kind may be taken, and none under the rule; a
-        line stretched 3 m reaches the footpath at 2.6 that 1.5 m does not. A tunnel and the bake's connectors stay out under
-        either. The rule as it stands is the default, and a variant writes nothing."""
+    def test_the_count_lines_take_any_walking_kind_and_the_variants_are_held_behind_switches(self):
+        """Round twelve: a count line takes the walking links of any kind that cross its line (the orchestrator's choice of 10
+        December 2026, on the blind reader's verdicts on 35 count lines: four of the 17 carried that are named a path are
+        crossings, and of any kind 9 of the 17 are right where the record's kind had 3, none of the 18 uncarried given a
+        link). The record's kind and a 3 m stretch are held behind switches: a line on a crossing that crosses only footpaths
+        takes them by the rule and none by its record's kind; a line stretched 3 m reaches the footpath at 2.6 that 1.5 m
+        does not. A tunnel and the bake's connectors stay out under either. A variant writes nothing."""
         from modellib import counts as Cn
         import model as Mdl
         net = self.ladder(flags={0: N.TUNNEL})                                  # the mapped path at -2.4 a tunnel
-        self.assertEqual(Cn.line_rule(), {'kinds': 'record', 'stretch': 1.5}); self.assertEqual(Cn.LINE_KINDS, ('record', 'any'))
+        self.assertEqual(Cn.line_rule(), {'kinds': 'any', 'stretch': 1.5}); self.assertEqual(Cn.LINE_KINDS, ('record', 'any'))
         def took(on, lines=None, line=((0.0, -1.0), (0.0, 1.0))):
             s = self.site('com-transport-activity-counts:1:walk', line=[list(q) for q in line], on=on, name='X, ' + on)
             Cn.match(net, [s], self.G, graphs=None, lines=lines); return sorted(int(net.id[i]) for i, _ in s.links), s
-        self.assertEqual(took('crossing')[0], [])
-        links, s = took('crossing', {'kinds': 'any'})
-        self.assertEqual(links, [102, 103, 105]); self.assertTrue(s.way.endswith('; links of any walking kind'), s.way)
-        self.assertEqual(took('path')[0], [102, 103, 105])
+        links, s = took('crossing')
+        self.assertEqual(links, [102, 103, 105]); self.assertEqual(s.way, 'the links that cross its own line, as the source draws it')
+        links, s = took('crossing', {'kinds': 'record'})
+        self.assertEqual(links, []); self.assertIn("; links of its record's kind", s.way)
+        self.assertEqual(took('path', {'kinds': 'record'})[0], [102, 103, 105])
         links, s = took('path', {'stretch': 3.0})
         self.assertEqual(links, [102, 103, 105, 106]); self.assertIn('stretched 3 m', s.way)
-        self.assertEqual(took('crossing', {'kinds': 'any', 'stretch': 3.0})[0], [102, 103, 105, 106])
+        self.assertEqual(took('crossing', {'kinds': 'record', 'stretch': 3.0})[0], [])
         for bad in ({'kinds': 'all'}, {'stretch': -1.0}, {'reach': 3.0}):
             with self.assertRaises(ValueError): Cn.line_rule(bad)
         for kw in ({'parameters': True}, {'stage': 'write'}, {'stage': 'all'}):
             with self.assertRaises(SystemExit): Mdl.run('melbourne', count_lines={'stretch': 3.0}, **kw)
+            with self.assertRaises(SystemExit): Mdl.run('melbourne', count_lines={'kinds': 'record'}, **kw)
 
     def test_count_lines_are_read_for_walking_count_lines(self):
         from modellib import counts as Cn
@@ -3905,7 +3910,8 @@ class CountSections(unittest.TestCase):
             b = json.load(open(os.path.join(ROOT, 'shared', 'cities', f'{city}.json')))['bounds']
             self.assertTrue(KS)
             for cid, k in KS.items():
-                self.assertIn(cid, ids); self.assertEqual(k['judged'], 'judged from the source and the aerial, 9 December 2026'); self.assertTrue(k['reason'])
+                self.assertIn(cid, ids); self.assertTrue(k['reason'])
+                self.assertIn(k['judged'], ('judged from the source and the aerial, 9 December 2026', 'judged blind from the source and the aerial, 10 December 2026'))
                 for x in k['sections']:
                     self.assertIsInstance(x['way'], int)
                     self.assertTrue(b['west'] <= x['point'][0] <= b['east'] and b['south'] <= x['point'][1] <= b['north'], (cid, x))
