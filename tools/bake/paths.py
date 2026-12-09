@@ -105,6 +105,7 @@ LOOSE_KERB = False             # measured, off: a loose join on the ground that 
                                # of its middle line), within KERB_ANGLE degrees of that line, KERB_MIN metres or longer, and
                                # KERB_AWAY metres or more from either end of the carriageway's way (so not at a junction). Glebe
                                # Point Road's two footways ending at its kerb were joined along it; a join across the road is not.
+                               # A join from or to a street's walked edge is not tested: the edge lies inside the casing.
                                # 'end': where such a join ends on a crossing, it goes to the crossing's nearer end instead, if
                                # that is within LOOSE and the join to it is not itself one along the kerb; refused if not
 KERB_INSIDE, KERB_IN, KERB_ANGLE, KERB_MIN, KERB_AWAY = 0.9, 0.3, 30.0, 3.0, 15.0
@@ -1621,7 +1622,8 @@ def loose_joins(net, ways, CW):
             g_ = best[1]; tp = shapely.get_coordinates(shapely.line_interpolate_point(G[g_], shapely.line_locate_point(G[g_], P)))[0]
             seg = shapely.linestrings([p, tp])
             if L.a['kind'] != 'crossing' and ct is not None and len(ct.query(seg, predicate='crosses')): continue
-            if kerb is not None and L.z[0] == 'g' and level(net.lines[idx[g_]]) == 'g' and kerb(seg):
+            if kerb is not None and L.z[0] == 'g' and level(net.lines[idx[g_]]) == 'g' and \
+                    'r' not in (L.src[0], net.lines[idx[g_]].src[0]) and kerb(seg):
                 T_ = net.lines[idx[g_]]; q = None
                 if LOOSE_KERB == 'end' and T_.a['kind'] == 'crossing':
                     q = min((T_.c[0][:2], T_.c[-1][:2]), key=lambda c_: math.hypot(c_[0] - p[0], c_[1] - p[1]))
