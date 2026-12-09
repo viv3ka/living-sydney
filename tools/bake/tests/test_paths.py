@@ -514,6 +514,17 @@ class FootwayBeside(unittest.TestCase):
         s.assertEqual(len([j for j in s.rep['joins'] if j[0] == 311]), 4)
         s.assertTrue(all(L['walk'] for L in s.L if L['src'][0] == 'r' and L['src'][1] in (310, 312)))
 
+    def test_a_dead_end_is_a_node_its_links_lead_from_to_one_node(s):
+        # a piece drawn twice (twins, 3 cm apart) from (0, 0) to (10, 0), and a line on to (20, 0): with the line on gone, (10, 0)
+        # is a dead end though two links stay at it
+        net = paths.Net()
+        net.add([(0.0, 0.0), (10.0, 0.0)], paths.attrs('path', True, False, 2), ('g',), ('w', 1, 0, 0))
+        net.add([(0.0, 0.0), (5.0, 0.03), (10.0, 0.0)], paths.attrs('street', True, True, 0), ('g',), ('r', 2, 3, 0))
+        net.add([(10.0, 0.0), (20.0, 0.0)], paths.attrs('street', True, True, 0), ('g',), ('r', 3, 3, 0))
+        g = paths.WalkGraph(net); u = int(np.argmin(np.hypot(*(g.XY - [10.0, 0.0]).T)))
+        ks = g.at(u); s.assertEqual(len(ks), 3); s.assertEqual(len(paths.far_ends(g, u, ks)), 2)
+        twins = [k for k in ks if g.LINE[k] in (0, 1)]; s.assertEqual(len(twins), 2); s.assertEqual(len(paths.far_ends(g, u, twins)), 1)
+
     def test_a_footway_beyond_a_building_is_not_beside(s):
         s.assertEqual(s.rep['tests']['a building between'], [320])
         ls = [L for L in s.L if L['src'][0] == 'r' and L['src'][1] == 320]; s.assertTrue(ls); s.assertTrue(all(L['walk'] for L in ls))

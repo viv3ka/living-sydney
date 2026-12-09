@@ -2270,6 +2270,13 @@ def joiner(net, g, CW, ways, bld, nowalk=None):
     return join, lv
 
 
+def far_ends(g, u, ks):
+    """The nodes links ks lead to from node u of WalkGraph g. `unwalk_beside` takes a node it leaves walked to one of them, from
+    two or more before, for a dead end: two lines drawn on one piece (twins, made one link by `drop_twins`) are one way on,
+    and a loop back to u (a turning circle) is none."""
+    return {g.B[k] if g.A[k] == u else g.A[k] for k in ks} - {u}
+
+
 def unwalk_beside(net, g, beside, CW, ways, bld=None, nowalk=None):
     """Takes the walking off the edges of the service ways `footway_beside` found (beside: {way id: under cover}), on the
     network as built (net, and g, its WalkGraph): one side at a time, in order of way id and then side, its riding lines
@@ -2332,7 +2339,7 @@ def unwalk_beside(net, g, beside, CW, ways, bld=None, nowalk=None):
             g.gone |= R
             for u in nodes:
                 left = g.at(u)
-                if u >= g.nn or g.deg0[u] < 2 or len(left) != 1: continue
+                if u >= g.nn or len(far_ends(g, u, g.lk[g.ptr[u]:g.ptr[u + 1]].tolist())) < 2 or len(far_ends(g, u, left)) != 1: continue
                 nr = len(join.refused); j = join(u, left[0], LOOSE, WAY[oid])
                 rep['refused'] += [(oid, side) + r for r in join.refused[nr:]]
                 if j is None: why = 'a dead end without it'; break
