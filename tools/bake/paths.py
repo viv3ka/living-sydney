@@ -80,6 +80,7 @@ CORNER_OWN = True              # and a street's two sides across its own mouth, 
                                # (Comber Street and Rosebud Lane at Oxford Street, Paddington, whose footpaths are mapped), but
                                # off it cut 36 pieces (9.2 km) from Sydney's main walking piece in n15: where the other street is
                                # walked on its edges, the corner was what met them. On until a narrower rule (handoff-network.md, 10 Dec)
+                               # 'mapped': left out only where each other arm is walked on mapped footways (`on_mapped`), measured
 CROSS_BEYOND = 1.0             # an implied crossing stands this far beyond the farther of its arm's two corners
 CROSS_NEAR = 25.0              # a mapped crossing this near the junction on an arm stands for the implied one
 LOOSE = 10.0                   # a loose end of a footpath, crossing or corner is joined to a walking link this near
@@ -96,6 +97,11 @@ LOOSE_WATER = True             # a loose join across water only near a bridge, c
 CREEK_END = True               # a creek whose mapped line ends within WATER_NEAR of a carriageway (into a culvert under it, or
                                # stopping short beside it) counts as crossed by it there, at the line's end
 LOOSE_RAIL = True              # a loose join across a railway's track on the ground is refused unless it is a crossing (`rail_judge`)
+LOOSE_KERB = False             # measured, off: a loose join on the ground that runs along a carriageway (classes up to 5) inside
+                               # it is refused: KERB_INSIDE of its length or more within the casing (half the width less KERB_IN
+                               # of its middle line), within KERB_ANGLE degrees of that line, KERB_MIN metres or longer. Glebe
+                               # Point Road's two footways ending at its kerb were joined along it; a join across the road is not
+KERB_INSIDE, KERB_IN, KERB_ANGLE, KERB_MIN = 0.9, 0.3, 30.0, 2.0
 RAIL_HEAVY = ('rail', 'subway', 'light_rail', 'narrow_gauge')   # the tracks a walker does not cross but where mapped; trams may be
 RAIL_NEAR = 5.0                # a way on the ground that crosses the track within this of where the join would: a crossing
 RAIL_ALONG = 12.0              # light rail with a carriageway or pedestrian street within this of the crossing, running within
@@ -777,6 +783,17 @@ def lay_streets(net, C, groups, on, junction, arms, CW, ways, cross_keys, JX, CR
         ch = C[ci]
         if not len(ch.reason): return 0
         r = ch.reason[sg]; return int(r[0] if e == 0 else r[-1])
+
+    def on_mapped(arm):
+        """Whether both sides of an arm, where it meets the junction, are walked on mapped footways: tagged
+        sidewalk=separate, or a side the bake would give a footpath where the footpath test found a mapped path beside it
+        (reason 1) or the other carriageway (2). Not a side walked on its edge, nor one with no walkers."""
+        ch = C[arm['ci']]; q = 0 if arm['e'] == 0 else len(ch.P) - 2; f = CW[ch.wi[q]]
+        for sd in (1, -1):
+            if f['foot']['left' if sd * ch.d[q] > 0 else 'right'] == 'separate': continue
+            if ch.side[('f', sd)][q] is not None and end_reason(arm['ci'], sd, arm['e']) in (1, 2): continue
+            return False
+        return True
     corners = []
     for root, arm_list in groups.items():
         keys = {C[ci].keys[e] for ci, e in arm_list}
@@ -795,7 +812,8 @@ def lay_streets(net, C, groups, on, junction, arms, CW, ways, cross_keys, JX, CR
             nxt = next((seq[(i + j) % len(seq)] for j in range(1, len(seq)) if have[seq[(i + j) % len(seq)]]), None)
             if nxt is None or nxt[1] != 'right': continue
             a, b = info[n], info[nxt[0]]
-            if a is b and not CORNER_OWN: continue   # its own two sides (on, as before)
+            if a is b and (CORNER_OWN is False or (CORNER_OWN == 'mapped' and all(on_mapped(o) for o in info if o is not a))):
+                continue   # its own two sides (on, as before)
             ia, ib = touching(a['ci'], a['left'], a['e']), touching(b['ci'], b['right'], b['e'])
             ca, cb = C[a['ci']], C[b['ci']]
             la = outward(FL[a['ci'], a['left']], ca.s, ca.L, a['e'], CORNER_REACH + 5)
@@ -1567,6 +1585,7 @@ def loose_joins(net, ways, CW):
                 return True
         by_road += streeted; by_end += ended and not streeted
         return False
+    kerb = kerb_judge(CW, ways) if LOOSE_KERB else None; net.kerb_refused = []
     judge = rail_judge(net) if LOOSE_RAIL and S.get('RAIL') else None; net.rail_refused = []
     new = []
     for j, i in enumerate(idx):
@@ -1586,6 +1605,8 @@ def loose_joins(net, ways, CW):
             g_ = best[1]; tp = shapely.get_coordinates(shapely.line_interpolate_point(G[g_], shapely.line_locate_point(G[g_], P)))[0]
             seg = shapely.linestrings([p, tp])
             if L.a['kind'] != 'crossing' and ct is not None and len(ct.query(seg, predicate='crosses')): continue
+            if kerb is not None and L.z[0] == 'g' and level(net.lines[idx[g_]]) == 'g' and kerb(seg):
+                net.kerb_refused.append((tuple(p), tuple(tp), L.a['kind'], L.src[0], net.lines[idx[g_]].src[0])); continue
             if wt is not None and L.z[0] != 't' and unbridged(seg, L.src[0] in OWN_STREET and net.lines[idx[g_]].src[0] in OWN_STREET):
                 wet_refused += 1; continue
             if judge is not None and L.z[0] != 't':
@@ -1594,11 +1615,31 @@ def loose_joins(net, ways, CW):
             new.append((i, e, idx[g_], tuple(tp)))
     net.stats['loose joins across a creek where a street crosses it'] = by_road
     if wt is not None: net.stats['loose joins refused across water'] = wet_refused
+    if kerb is not None: net.stats['loose joins refused along a carriageway inside it'] = len(net.kerb_refused)
     if CREEK_END: net.stats['loose joins across a creek whose line ends by a street'] = by_end
     if judge is not None:
         net.report['rail'] = dict(judge.n); net.stats.update({f'loose joins across a track: {k}': v for k, v in judge.n.items()})
         log('loose joins across a track', dict(judge.n))
     return new
+
+
+def kerb_judge(CW, ways):
+    """LOOSE_KERB's test of a loose join (a segment): whether it runs along a carriageway inside it. -> kerb(seg) -> bool"""
+    ks = [i for i, f in enumerate(CW) if f['c'] <= 5 and not f['deck'] and not f['tn']]
+    KL = np.asarray([shapely.linestrings(ways[i]) for i in ks], dtype=object)
+    KP = np.asarray([shapely.buffer(g, max(CW[i]['w'] / 2 - KERB_IN, 0.3), cap_style='flat') for g, i in zip(KL, ks)], dtype=object)
+    tree = STRtree(KP) if len(KP) else None; cos = math.cos(math.radians(KERB_ANGLE))
+
+    def kerb(seg):
+        ln = float(shapely.length(seg))
+        if tree is None or ln < KERB_MIN: return False
+        h = tree.query(seg, predicate='intersects')
+        if not len(h) or float(shapely.length(shapely.intersection(seg, shapely.union_all(KP[h])))) < KERB_INSIDE * ln: return False
+        m = shapely.line_interpolate_point(seg, 0.5, normalized=True); g = KL[h[int(np.argmin(shapely.distance(KL[h], m)))]]
+        s_ = float(shapely.line_locate_point(g, m)); a, b = shapely.get_coordinates(shapely.line_interpolate_point(g, [max(s_ - 1, 0.0), min(s_ + 1, float(g.length))]))
+        u = b - a; v = np.diff(shapely.get_coordinates(seg), axis=0)[0]
+        return abs(float(u @ v)) >= cos * float(np.hypot(*u)) * ln
+    return kerb
 
 
 def link_guard(net):

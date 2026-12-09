@@ -1,0 +1,68 @@
+"""`paths.loose_joins` with LOOSE_KERB (off in the bake, measured): a residential street east-west, 9 m wide, its footways
+mapped (sidewalk=separate), and two mapped footways from the north that end inside its carriageway, 1 m in from the kerb
+(Glebe Point Road's two). A's end is nearest B along the kerb, so its join runs along the street inside it and is refused; B's
+end is nearest A's end at 40 degrees to the street, across it, and is kept. Off, both are laid. Needs numpy, shapely and
+scipy (the bake's Python: .geo/venv/bin/python -m unittest discover -s tools/bake/tests)."""
+import os, sys, tempfile, unittest
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, '..'))
+try:
+    import numpy as np
+    import shapely
+    from shapely.geometry import LineString, box
+    import scipy  # noqa: F401
+    import paths
+except ImportError:
+    paths = None
+
+
+def made_up():
+    road, ROADS = [], []
+    def way(oid, pts, c, hw, t=None, w=None):
+        g = LineString(pts); t = dict(t or {})
+        road.append((g, c, False, False, False, '0', '', '', '', '', '', '', hw, '', '', {}, (oid, t)))
+        ROADS.append((g, c, 0, w or (9.0 if c == 5 else 1.8), False, 0, False, 2, '', False))
+    way(1, [(-200, 0), (0, 0), (200, 0)], 5, 'residential', {'sidewalk': 'separate'})
+    way(2, [(-190, 6.5), (190, 6.5)], 8, 'footway', {'footway': 'sidewalk'})
+    way(3, [(-190, -6.5), (190, -6.5)], 8, 'footway', {'footway': 'sidewalk'})
+    way(4, [(-4, 40), (-4, 20), (-4, 3.5)], 8, 'footway')     # A: crosses the north footway, ends 1 m in from the kerb
+    way(5, [(-1, 40), (-1, 20), (-1, 1.0)], 8, 'footway')     # B: ends 3.5 m in
+    CELL, GX0, GN0, n = 2.0, -300.0, -300.0, 301
+    return dict(road=road, sign=[], stop=[], ROADS=ROADS, PROF={}, HG=np.zeros((n, n), 'f4'), CELL=CELL, GX0=GX0, GN0=GN0,
+                crossings=None, CROSS_DIR={}, AREAS=[(box(-300, -300, 300, 300), 'residential')], area_order=['residential'],
+                LIMIT=box(-300, -300, 300, 300), GEO=tempfile.mkdtemp(),
+                WIDTH={0: 3.7, 1: 3.6, 2: 3.5, 3: 3.4, 4: 3.4, 5: 3.2, 6: 3.0, 7: 3.0, 8: 2.0, 9: 2.4},
+                DEFL={0: 3, 1: 2, 2: 3, 3: 2, 4: 2, 5: 2, 6: 1, 7: 2, 8: 1, 9: 1})
+
+
+def joins(kerb):
+    paths.S = made_up(); was = paths.LOOSE_KERB; paths.LOOSE_KERB = kerb
+    try:
+        net = paths.build(); return [L for L in net.lines if L.src[0] == 'l' and L.c[0][1] < 10], net   # not the north ends'
+    finally: paths.LOOSE_KERB = was
+
+
+def ends(L): return [tuple(float(v) for v in np.round(L.c[0], 1)), tuple(float(v) for v in np.round(L.c[-1], 1))]
+
+
+@unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
+class Kerb(unittest.TestCase):
+    @classmethod
+    def setUpClass(c): (c.on, c.net), (c.off, _) = joins(True), joins(False)
+
+    def test_off_both_are_laid(s):
+        s.assertEqual(sorted(ends(L)[0] for L in s.off), [(-4.0, 3.5), (-1.0, 1.0)])
+
+    def test_on_the_join_along_the_kerb_is_refused(s):
+        s.assertEqual([ends(L)[0] for L in s.on], [(-1.0, 1.0)])
+        (p, tp, kind, a, b), = s.net.kerb_refused
+        s.assertEqual(([round(float(v), 1) for v in p], [round(float(v), 1) for v in tp], a, b), ([-4.0, 3.5], [-1.0, 3.5], 'w', 'w'))
+
+    def test_on_the_join_across_is_kept(s):
+        L, = s.on
+        s.assertEqual(ends(L), [(-1.0, 1.0), (-4.0, 3.5)])
+
+    def test_counted(s):
+        s.assertEqual(s.net.stats['loose joins refused along a carriageway inside it'], 1)
+
+
+if __name__ == '__main__': unittest.main()

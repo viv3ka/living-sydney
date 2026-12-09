@@ -21,13 +21,13 @@ AREA_ORDER = ['residential', 'park']
 MAIN_W = 12.0
 
 
-def made_up():
+def made_up(main_tags=None):
     road, ROADS = [], []
     def way(oid, pts, c, hw, t=None, w=None):
         g = LineString(pts); t = dict(t or {})
         road.append((g, c, False, False, False, '0', '', '', '', '', '', '', hw, '', '', {}, (oid, t)))
         ROADS.append((g, c, 0, w or (9.0 if c == 5 else 1.8), False, 0, False, 2, '', False))
-    way(1, [(-200, 0), (0, 0), (200, 0)], 3, 'secondary', {'sidewalk': 'separate'}, MAIN_W)
+    way(1, [(-200, 0), (0, 0), (200, 0)], 3, 'secondary', main_tags or {'sidewalk': 'separate'}, MAIN_W)
     way(2, [(0, 0), (0, 100), (0, 200)], 5, 'residential')
     way(3, [(-190, 9.0), (-9, 9.0)], 8, 'footway', {'footway': 'sidewalk'})
     way(4, [(-9, 9.0), (9, 9.0)], 8, 'footway', {'footway': 'crossing', 'crossing': 'unmarked'})
@@ -41,8 +41,8 @@ def made_up():
                 DEFL={0: 3, 1: 2, 2: 3, 3: 2, 4: 2, 5: 2, 6: 1, 7: 2, 8: 1, 9: 1})
 
 
-def links(own):
-    paths.S = made_up(); was = paths.CORNER_OWN; paths.CORNER_OWN = own
+def links(own, main_tags=None):
+    paths.S = made_up(main_tags); was = paths.CORNER_OWN; paths.CORNER_OWN = own
     try: return [L for ls in paths.finish(paths.build()).values() for L in ls]
     finally: paths.CORNER_OWN = was
 
@@ -87,6 +87,25 @@ class OwnMouth(unittest.TestCase):
 
 
 if __name__ == '__main__': unittest.main()
+
+
+def corners(Ls): return [L for L in Ls if L['src'][0] == 'c']
+
+
+@unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
+class Mapped(unittest.TestCase):
+    """CORNER_OWN 'mapped' (measured, not the bake's): the corner is left out where each other arm is walked on mapped
+    footways (sidewalk=separate here), and kept where the main road is walked on its edges (sidewalk=no)."""
+    @classmethod
+    def setUpClass(c):
+        c.sep = links('mapped'); c.edge = links('mapped', {'sidewalk': 'no'}); c.edge_on = links(True, {'sidewalk': 'no'})
+
+    def test_left_out_beside_mapped_footways(s):
+        s.assertEqual(corners(s.sep), []); s.assertEqual([L for L in s.sep if in_road(L) > 0.05], [])
+
+    def test_kept_where_the_main_road_is_walked_on_its_edges(s):
+        s.assertTrue(corners(s.edge_on))
+        s.assertEqual(sorted(L['ends'] for L in corners(s.edge)), sorted(L['ends'] for L in corners(s.edge_on)))
 
 
 @unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
