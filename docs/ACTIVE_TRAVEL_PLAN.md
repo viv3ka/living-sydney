@@ -2458,6 +2458,31 @@ fifth bakes on two seeds each as `bake18-city5` (the mends, joins off) and `bake
   at blind. Right of the reader's 41: today 21, with the count lines' and the named side's rules 27, the rest
   kept by hand.
 
+**M's round eleven, received and checked** (10 December 2026, 12:38 am). M's six items are committed (c02bf3e to
+cb80b49, the hand-over bb03a6a) and baked as `bake21-city5` on two seeds in both cities. From an archive of bb03a6a
+the 223 tests pass; the reviewer's write check passes on all four writes; city5-pristine equals N's city5 file for
+file. My own run of the counts' matching from the archive scores 40 of the reader's 41 right: all 24 in Melbourne,
+16 of 17 in Sydney, the one left Chalmers Street, where the reader named no right set. 32 of Melbourne's walking
+count lines cross no link and leave the fit; Boyd Park and St James Road are now carried.
+
+- **Melbourne's figure.** Both seeds now give 1.6 walks a person (1.639, 1.624) where `bake20` gave 1.5, and 2.1
+  times the survey's kilometres where it gave twice. The scale rises 8.6%: 2.5% from count lines that now stand
+  on links of their own and enter the fit, lowering the knot from 124,797 to 69,422 people present; 6.0% from the
+  32 leaving it; the water and the doors next to nothing. With the 32 in, the figure is 1.547 and the sentence
+  stays 1.5. So the move hangs on whether the 32 really cross no walked way. The repo keeps 1.5 until the blind
+  reader has judged them and the review is back.
+- **To the blind reader:** the 32, and three count lines rule a moved further from their counts (the Swanston
+  crossing, ×1.05 to ×5.64 on a 3 m piece of crossing; a Grattan Street path, ×0.51 to ×0.11; Flinders Lane,
+  ×0.67 to ×0.44). For each, from the source's own line and the aerial: whether the line lies across the walk or
+  along it, which way is walked across it, and what the network lacks where no link carries it.
+- **To the reviewer, round eleven:** whether the 45° test drops count lines the source draws along a path or across
+  a curve (several of the 32 lie under a metre from a walking link); whether a kept section survives the sixth
+  bake's new ids; whether the knot is too sensitive to which sites are in the fit; the water share, piers and
+  stops; large buildings whose real doors lie beyond the new 150 m; RMIT Building 14 written observed in a class of
+  its own; the Flinders Street underpass walkway carried at a twentieth of its count (822 of 15,785) and
+  Naremburn's offramp at 5 of 66; mutants for the new code.
+- The run on N's sixth network waits for my check of N's hand-over.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
