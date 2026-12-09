@@ -44,6 +44,10 @@ push across the Harbour Bridge's south end, the whole cycleway still counted as 
 the streets beside it). Since 9 December a count may stand on a merged twin, and is set against the twin that carries the
 pair (`carriers`): before, it was set against whatever link of its kind lay next.
 
+Where a reader judged the rules wrong for a count (the 41 looked at blind on 9 December 2026), its right sections are kept
+in count-sections.json, each by its OpenStreetMap way and a point on it, and set in place of what the rules give
+(`kept_sections`); a count no walking link carries is kept out.
+
 Each site carries its hours by kind of day (people an hour; None where nobody counted), its source, its days and its age.
 """
 import json, os, re
@@ -78,6 +82,7 @@ class Site:
         self.daily = s.get('daily'); self.dirs = s.get('dirs'); self.forward = _hours(s.get('forward')) if s.get('forward') is not None else None
         self.links = []; self.dist = np.inf; self.way = None
         self.line = None              # a count line's own geometry, [(lon, lat), ...], where the source draws it (count-lines.json)
+        self.sections = None          # its kept sections, where a reader judged the rules wrong (count-sections.json)
 
     def band(self, b):
         """People in a band of a weekday (its hours summed), or a Saturday's or Sunday's whole day; NaN where any hour of it
@@ -105,6 +110,11 @@ def load(city, root=N.ROOT):
         with open(lines, encoding='utf-8') as f: L = json.load(f)
         for s in sites:
             if s.src == L['source']['id'] and s.mode == 'walk' and s.id.split(':')[1] in L['lines']: s.line = L['lines'][s.id.split(':')[1]]
+    kept = os.path.join(root, 'shared', 'movement', city, 'count-sections.json')
+    if os.path.exists(kept):
+        with open(kept, encoding='utf-8') as f: K = json.load(f)['counts']
+        for s in sites:
+            if s.id in K: s.sections = K[s.id]
     return sites, d['sources']
 
 
@@ -116,6 +126,12 @@ def load(city, root=N.ROOT):
 LINE_STRETCH_M = 1.5
 CROSS_SIN = float(np.sin(np.radians(45.0)))
 LINE_WHY = 'its own line crosses no link it may count'
+# A kept section (the orchestrator's round eleven): where the reader of the 41 counts judged the rules wrong, the right
+# section is kept in shared/movement/<city>/count-sections.json, named by its OpenStreetMap way and a point on it, so that
+# it outlives a rebake's new ids. The network's links carry no way, so the point finds it: the walking link whose drawn
+# line passes nearest it, within KEPT_M. A count whose sections are none is one no walking link carries, kept out.
+KEPT_M = 2.0
+KEPT_WHY = 'no walking link carries what it counts'
 
 
 def connector(net, links):
@@ -375,7 +391,31 @@ def match(net, sites, grid, reach=40.0, graphs=None, streets=None):
             s.links = [(i, 1.0) for i in one_piece(net, pick, p, bear[j])] or [(int(cand[j]), 1.0)]
         else:
             s.links = [(int(cand[j]), 1.0)]
+    kept_sections(net, sites, grid, kd)
     return carriers(sections(net, sites, grid, on_route['ride'], streets), graphs)
+
+
+def kept_sections(net, sites, grid, kd=None):
+    """Each site with kept sections (count-sections.json) set against them in place of what the rules gave: for each
+    section the walking link whose drawn line passes nearest its point, within KEPT_M, a tunnel's or a spur's alike
+    (the sections are judged); none found, and the site has no link, the section named in its `way`. A site whose
+    sections are none is kept out (KEPT_WHY)."""
+    kd = kd if kd is not None else cKDTree(net.mid.astype(np.float64))
+    for s in sites:
+        K = getattr(s, 'sections', None)
+        if K is None: continue
+        s.kept = None; s.none = None; s.links = []
+        if not K['sections']: s.kept = KEPT_WHY; s.way = f"kept: {K['reason']}"; continue
+        got, lost = [], []
+        for x in K['sections']:
+            q = np.array(grid.fwd(*x['point']), float)
+            near = np.array(kd.query_ball_point(q, 300.0), int); near = near[net.walk[near]] if len(near) else near
+            if not len(near): lost.append(x['way']); continue
+            dd, _ = _seg_dist(net, near, q); k = int(np.lexsort((net.id[near], dd))[0])
+            (got.append(int(near[k])) if dd[k] <= KEPT_M else lost.append(x['way']))
+        if lost: s.way = f"its kept sections; none within {KEPT_M:.0f} m of the point on OpenStreetMap way {', '.join(map(str, lost))}"; continue
+        s.links = [(i, 1.0) for i in sorted(set(got))]; s.way = 'its kept section' + ('s' if len(s.links) > 1 else '') + ' (count-sections.json)'
+        p = np.array(grid.fwd(s.lon, s.lat), float); s.dist = float(_seg_dist(net, [i for i, _ in s.links], p)[0].min())
 
 
 def carriers(sites, graphs=None):
@@ -532,8 +572,8 @@ def sections(net, sites, grid, ride_ok=None, streets=None):
 
 def unmatched(sites):
     """The sites matched to no link, for the report: id, name, source, mode, how far the nearest link of a kind they
-    could count lay (None where there was none within 300 m, or where the site's own line decided), and why where the
-    rules say (a count line whose own line crosses no link it may count)."""
+    could count lay (None where there was none within 300 m, or where the site's own line or kept section decided), and
+    why where the rules say (a count line whose own line crosses no link it may count; a count no walking link carries)."""
     return [{'id': s.id, 'name': s.name, 'src': s.src, 'mode': s.mode, 'metres': round(float(s.dist), 1) if np.isfinite(s.dist) else None}
             | ({'why': w} if (w := getattr(s, 'none', None) or getattr(s, 'kept', None)) else {})
             for s in sites if not s.links]

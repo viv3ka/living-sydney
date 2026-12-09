@@ -1,0 +1,76 @@
+{
+ "what": "Counts the rules set against the wrong links, each with its right section: the OpenStreetMap way it lies on and a point on the way near the count. The model sets the count against the walking link whose drawn line passes nearest the point, within 2 m (tools/movement/modellib/counts.py, kept_sections), so a section outlives a rebake's new ids. A count with no section is one no walking link carries, and stays out of the fit.",
+ "by": "workstream M, from the reader's verdicts on the 41 counts looked at blind on 9 December 2026",
+ "counts": {
+  "com-pedestrian-hourly:140": {
+   "name": "COM Pole 2837 - Boyd Park",
+   "sections": [
+    {
+     "way": 479425211,
+     "point": [144.961867, -37.8259243]
+    }
+   ],
+   "reason": "The point is 1.7 m from the park's path and 7.8 m from Balston Street's footpath; the two are separate ways that meet at the corner, so only one is counted, and name and place say the park's path (the record's north-south is the doubt).",
+   "judged": "judged from the source and the aerial, 9 December 2026"
+  },
+  "com-pedestrian-hourly:209": {
+   "name": "Flinders Underpass - Walkway",
+   "sections": [
+    {
+     "way": 1418833591,
+     "point": [144.9655183, -37.8190635]
+    }
+   ],
+   "reason": "The walkway is the public, west half of the Elizabeth Street subway; now takes the link between the two river walks at the bridge head, the line the steps outside the portal, which carry both halves.",
+   "judged": "judged from the source and the aerial, 9 December 2026"
+  },
+  "com-pedestrian-hourly:44": {
+   "name": "Tin Alley-Swanston St (West)",
+   "sections": [
+    {
+     "way": 1194192425,
+     "point": [144.9644237, -37.7969883]
+    }
+   ],
+   "reason": "The footpath alone: both lists carry the 26 steps up to the footbridge, and the line adds the footbridge itself, which passes overhead.",
+   "judged": "judged from the source and the aerial, 9 December 2026"
+  },
+  "com-pedestrian-hourly:6": {
+   "name": "Flinders Underpass - Myki Barriers",
+   "sections": [
+    {
+     "way": 10587423,
+     "point": [144.9655303, -37.8190553]
+    }
+   ],
+   "reason": "The barriers are on the paid, east half of the subway; now takes the foot of the ramp outside, the line the ramp's two legs and a flight of steps.",
+   "judged": "judged from the source and the aerial, 9 December 2026"
+  },
+  "com-transport-activity-counts:45218:walk": {
+   "name": "Royal Park, path, 2and4",
+   "sections": [
+    {
+     "way": 1253825905,
+     "point": [144.9495087, -37.79144]
+    },
+    {
+     "way": 1253825907,
+     "point": [144.9494972, -37.7914153]
+    }
+   ],
+   "reason": "The sensor's three count lines ring the junction: path 1 is the south arm, path 3 the west, so 2and4 is the east and north arms together; now has the south arm, the line the east and the south.",
+   "judged": "judged from the source and the aerial, 9 December 2026"
+  },
+  "com-transport-activity-counts:57885:walk": {
+   "name": "Swanston St, path, LHS",
+   "sections": [
+    {
+     "way": 715181653,
+     "point": [144.9667143, -37.8156009]
+    }
+   ],
+   "reason": "The 7 m count line lies across the east footpath alone; both lists add Swanston Street's cycle lane, and the line adds the path into City Square, which is the RHS count's.",
+   "judged": "judged from the source and the aerial, 9 December 2026"
+  }
+ }
+}

@@ -3661,7 +3661,8 @@ class EndsWherePeopleComeOut(unittest.TestCase):
 class CountSections(unittest.TestCase):
     """The orchestrator's round eleven (9 December 2026), on the reader's look at 41 counts blind: a City of Melbourne count
     line is set against the links that cross the source's own line; a City of Sydney survey of one named side takes the
-    footway on that side within 8 m, anchored on the link there running most nearly along the street."""
+    footway on that side within 8 m, anchored on the link there running most nearly along the street; and a count the rules
+    still get wrong is set against its kept sections (count-sections.json)."""
     G = type('G', (), {'fwd': staticmethod(lambda lon, lat: (lon, lat)), 'inv': staticmethod(lambda x, n: (x, n))})()
 
     @staticmethod
@@ -3748,3 +3749,37 @@ class CountSections(unittest.TestCase):
         self.assertEqual(matched('Main Street, North side, between West Street and East Street', 4.0)[0], [100])      # the kerbside path
         links, way = matched('Main Street, South side, between West Street and East Street', 25.0)
         self.assertEqual(links, []); self.assertTrue(way.endswith('no walking link on its side within 8 m'), way)
+
+    def test_a_kept_section_sets_a_count_against_its_judged_link(self):
+        """A count the rules get wrong is set against its kept sections: for each, the walking link whose drawn line passes
+        nearest its point within 2 m, a tunnel's too (the Elizabeth Street subway's counts); a point with no link that near
+        leaves the count no link, the way named; a count whose sections are none is kept out, no walking link carrying it."""
+        from modellib import counts as Cn
+        net = self.ladder(flags={5: N.TUNNEL})                                   # the footpath at 2.4 a tunnel
+        self.assertEqual(Cn.KEPT_M, 2.0)
+        K = lambda *pts: {'sections': [{'way': 7, 'point': list(q)} for q in pts], 'reason': 'r', 'judged': 'judged from the source and the aerial, 9 December 2026'}
+        s = self.site('com-transport-activity-counts:1:walk', line=[[0.0, -1.0], [0.0, 1.0]], sections=K((5.0, 0.4), (-12.0, 2.3)))
+        lost = self.site('t:2', on=None, src='com-pedestrian-hourly', sections=K((5.0, 9.0)))
+        none = self.site('t:3', on=None, src='com-pedestrian-hourly', sections={'sections': [], 'reason': 'a cycleway closed to walking', 'judged': 'j'})
+        Cn.match(net, [s, lost, none], self.G, graphs=None)
+        self.assertEqual(sorted(int(net.id[i]) for i, _ in s.links), [102, 105]); self.assertIsNone(F.kept_out(s))
+        self.assertEqual(s.way, 'its kept sections (count-sections.json)')
+        self.assertEqual(lost.links, []); self.assertIn('OpenStreetMap way 7', lost.way)
+        self.assertEqual((none.links, F.kept_out(none), none.way), ([], Cn.KEPT_WHY, 'kept: a cycleway closed to walking'))
+        self.assertEqual(Cn.unmatched([none])[0]['why'], Cn.KEPT_WHY)
+        # read from the city's file; every kept count is one counts.json holds, its sections a way and a point in the city
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); os.makedirs(os.path.join(tmp, 'shared', 'movement', 'x'))
+        json.dump({'sources': [{'id': 'com-pedestrian-hourly'}], 'sites': [{'id': 'p:1', 'mode': 'walk', 'src': 0, 'lat': 0.0, 'lon': 0.0}, {'id': 'p:2', 'mode': 'walk', 'src': 0, 'lat': 0.0, 'lon': 0.0}]},
+                  open(os.path.join(tmp, 'shared', 'movement', 'x', 'counts.json'), 'w'))
+        json.dump({'counts': {'p:2': K((1.0, 2.0))}}, open(os.path.join(tmp, 'shared', 'movement', 'x', 'count-sections.json'), 'w'))
+        self.assertEqual([s.sections for s in Cn.load('x', tmp)[0]], [None, K((1.0, 2.0))])
+        for city in ('melbourne', 'sydney'):
+            KS = json.load(open(os.path.join(ROOT, 'shared', 'movement', city, 'count-sections.json')))['counts']
+            ids = {s['id'] for s in json.load(open(os.path.join(ROOT, 'shared', 'movement', city, 'counts.json')))['sites']}
+            b = json.load(open(os.path.join(ROOT, 'shared', 'cities', f'{city}.json')))['bounds']
+            self.assertTrue(KS)
+            for cid, k in KS.items():
+                self.assertIn(cid, ids); self.assertEqual(k['judged'], 'judged from the source and the aerial, 9 December 2026'); self.assertTrue(k['reason'])
+                for x in k['sections']:
+                    self.assertIsInstance(x['way'], int)
+                    self.assertTrue(b['west'] <= x['point'][0] <= b['east'] and b['south'] <= x['point'][1] <= b['north'], (cid, x))
