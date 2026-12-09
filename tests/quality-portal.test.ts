@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { HERE } from '../server/src/core/adapter.ts';
 import { feedHour, lineHours, type LinePlace } from '../server/src/adapters/roads/melbourne-counts.ts';
-import { AFTER, COMING, countsTable, EMPTY_FOR, FELL, sound, tableUsual, type Kept } from '../server/src/adapters/roads/_quality.ts';
+import { AFTER, COMING, countsTable, EMPTY_FOR, FELL, RETRY_AT_MOST, SHOWN_FOR, sound, tableUsual, type Kept } from '../server/src/adapters/roads/_quality.ts';
 import { judgeFeed, RULE, when, type Standing, type Verdict } from '../shared/movement/quality.ts';
 import type { Entity } from '../shared/model.ts';
 import { caseyWorld, DAY, H, linesWorld, MIN, pedWorld, type Moves } from './portals.ts';
@@ -846,6 +846,227 @@ describe.runIf(MEL)('the count adapters through what a portal can do', () => {
       });
       // most counters an hour behind: the first looks at a sound hour hold too little to show, and say why
       if (moves.part! < 0.5) expect(coming.length).toBeGreaterThan(0);
+    }, 120_000);
+  }
+});
+
+/**
+ * A newest reading older than one already read. Rows only come in, so it is the portal failing: on 9 December at 3:14 am the
+ * count lines' API, its dataset being rebuilt, named the hour from 5 pm on 21 July its newest, and the feed was taken as silent
+ * since 6 pm on 21 July. It is a failed poll, as an empty answer is, and the feed is never dated from it (the log's review).
+ */
+describe.runIf(MEL)('a newest reading older than one already read', () => {
+  const JULY = Date.parse('2026-07-21T07:00:00Z'), noJuly = (p: Poll) => [p.note ?? '', ...p.list.map((e) => `${e.props.status ?? ''} ${(e.props.quality as any)?.why ?? ''} ${(e.props.quality as any)?.feed?.why ?? ''}`)].filter((s) => / July/.test(s));
+  /** `w`, answering at the polls `at` as it stood `back` earlier (the pedestrian table and Casey's portal), or with its newest
+   *  hour named as the hour from 5 pm on 21 July (the count lines) */
+  const older = (kind: Kind, w: any, at: (t: number) => boolean, back: number) => ({ ...w, json: (now: number) => async (url: string) => {
+    if (!at(now)) return w.json(now)(url);
+    if (kind === 'lines' && decodeURIComponent(url).includes('order_by=datetime')) return { results: [{ datetime: new Date(JULY).toISOString() }] };
+    return w.json(kind === 'lines' ? now : now - back)(url);
+  } });
+  const words = (kind: Kind, was: number, is: number, now: number) => (kind === 'lines' ? `count lines: the API's newest hour is the hour from ${when(is, now)}, older than the hour from ${when(was - H, now)} read before`
+    : kind === 'casey' ? `Casey's counters: the portal's newest hour is the hour from ${when(is, now)}, older than the hour from ${when(was - H, now)} read before`
+    : `pedestrian counts: the table's newest minute is ${when(is, now)}, older than the ${when(was, now)} read before`);
+
+  for (const [kind, back, label] of [['lines', 0, 'the count lines, the API naming the hour from 5 pm on 21 July its newest'], ['ped', 3 * H, 'the pedestrian counters, the table answering as it stood three hours before'], ['casey', 6 * H, "Casey's counters, the portal answering as it stood six hours before"]] as [Kind, number, string][]) {
+    it(`${label}, once: the poll fails and says so, the list a visitor has stays as it was, the newest reading kept, the feed counted throughout`, async () => {
+      const w = kind === 'lines' ? linesWorld(T - 3 * DAY, {}) : kind === 'ped' ? pedWorld({}) : caseyWorld(T - 3 * DAY, {});
+      const X = T + 6 * H, once = (t: number) => t >= X && t < X + EVERY[kind];
+      let newest: number | undefined, failed: string[] = [];
+      await drive(kind, older(kind, w, once, back), schedule(T, T + 9 * H, EVERY[kind], {}), [], (p) => {
+        readsBack(p);
+        const k = p.stored as Kept;
+        expect(noJuly(p), `${iso(p.at)}: words naming July`).toEqual([]);
+        expect(p.feed?.state, `${iso(p.at)}: the feed`).toBe('counted');
+        if (p.threw) {
+          failed.push(iso(p.at));
+          if (kind === 'lines') expect(p.threw).toBe(words(kind, newest!, JULY, p.at));
+          else if (kind === 'ped') expect(p.threw).toMatch(new RegExp(`^pedestrian counts: the table's newest minute is [\\d:]+ [ap]m, older than the ${when(newest!, p.at)} read before$`));
+          else expect(p.threw).toMatch(new RegExp(`^Casey's counters: the portal's newest hour is the hour from \\d+ [ap]m, older than the hour from ${when(newest! - H, p.at)} read before$`));
+          expect(p.made, 'the list shown, made before').toBeLessThan(p.at);
+        }
+        if (newest != null) expect(k.newest, `${iso(p.at)}: the newest reading kept`).toBeGreaterThanOrEqual(newest);
+        newest = k.newest;
+      }, once);
+      expect(failed, 'the polls that failed').toEqual([iso(X)]);
+    }, 120_000);
+  }
+
+  // the newest reading stepped back by the least that is older: an hour for the count lines and Casey's counters, whose newest
+  // reading is an hour's end; for the pedestrian table, past the two hours from which its older answer would be its silence
+  for (const [kind, label] of [['lines', "the count lines, the API naming the hour before the newest it named at the poll before"], ['casey', "Casey's counters, the portal answering every hour but the newest it gave at the poll before"], ['ped', 'the pedestrian counters, the table answering as it stood 100 minutes before']] as [Kind, string][]) {
+    it(`${label}, once: the poll fails and says so, and the newest reading kept stays (the twelfth review, 4)`, async () => {
+      const w = kind === 'lines' ? linesWorld(T - 3 * DAY, {}) : kind === 'ped' ? pedWorld({}) : caseyWorld(T - 3 * DAY, {});
+      const X = T + 6 * H, once = (t: number) => t >= X && t < X + EVERY[kind];
+      // the newest hour the portal gave at the poll before
+      let gave = NaN;
+      const world = { ...w, json: (now: number) => async (url: string) => {
+        const u = decodeURIComponent(url);
+        if (kind === 'ped') return w.json(once(now) ? now - 100 * MIN : now)(url);
+        if (kind === 'lines' && u.includes('order_by=datetime')) {
+          if (once(now)) return { results: [{ datetime: new Date(gave - H).toISOString() }] };
+          const r = await w.json(now)(url); gave = Date.parse(r.results[0].datetime); return r;
+        }
+        if (kind === 'casey' && u.includes('dev_label,val_calibrated')) {
+          const r: any[] = await w.json(now)(url);
+          if (once(now)) return r.filter((x) => Date.parse(x.date) < gave);
+          gave = Math.max(...r.map((x) => Date.parse(x.date))); return r;
+        }
+        return w.json(now)(url);
+      } };
+      let newest: number | undefined, failed: string[] = [];
+      await drive(kind, world, schedule(T, T + 9 * H, EVERY[kind], {}), [], (p) => {
+        readsBack(p);
+        const k = p.stored as Kept;
+        if (p.threw) {
+          failed.push(iso(p.at));
+          if (kind === 'ped') expect(p.threw).toMatch(new RegExp(`^pedestrian counts: the table's newest minute is [\\d:]+ [ap]m, older than the ${when(newest!, p.at)} read before$`));
+          else expect(p.threw).toBe(words(kind, newest!, newest! - 2 * H, p.at));
+        }
+        if (newest != null) expect(k.newest, `${iso(p.at)}: the newest reading kept`).toBeGreaterThanOrEqual(newest);
+        newest = k.newest;
+        expect(p.feed?.state, `${iso(p.at)}: the feed`).toBe('counted');
+      }, once);
+      expect(failed, 'the polls that failed').toEqual([iso(X)]);
+    }, 120_000);
+  }
+
+  it('the pedestrian counters, the table answering as it stood forty minutes before, once: read as before, its newest minute within the two hours the table is allowed (an ordinary answer can step back, its counters published in part)', async () => {
+    const X = T + 6 * H, once = (t: number) => t >= X && t < X + EVERY.ped, failed: string[] = [];
+    await drive('ped', older('ped', pedWorld({}), once, 40 * MIN), schedule(T, T + 9 * H, EVERY.ped, {}), [], (p) => {
+      readsBack(p);
+      expect(p.feed?.state, `${iso(p.at)}: the feed`).toBe('counted');
+      if (p.threw) failed.push(iso(p.at));
+    }, once);
+    expect(failed, 'the polls that failed').toEqual([]);
+  }, 120_000);
+
+  for (const [kind, back, bound, label] of [
+    ['lines', 0, SHOWN_FOR - RETRY_AT_MOST, 'the count lines, the API naming the hour from 5 pm on 21 July its newest, for four hours: each poll fails while the lines a visitor has would stand until the next (the newest hour read under 2 hours 42 minutes old)'],
+    ['casey', 6 * H, SHOWN_FOR - RETRY_AT_MOST, "Casey's counters, the portal answering as it stood six hours before, for four hours: each poll fails while the counters a visitor has would stand until the next (the newest hour read under 2 hours 42 minutes old)"],
+    ['ped', 5 * H, 0, 'the pedestrian counters, the table answering as it stood five hours before, for four hours: the polls fail for ten minutes, as on an empty answer (the counters a visitor has last forty minutes)'],
+  ] as [Kind, number, number, string][]) for (const restart of [false, true]) {
+    it(`${label}${restart ? ', the server restarted on its store twenty minutes into it' : ''}; then the feed has nothing newer than the newest reading kept, and is dated from it; back, counted again${restart ? ' (the twelfth review, 4)' : ''}`, async () => {
+      const w = kind === 'lines' ? linesWorld(T - 3 * DAY, {}) : kind === 'ped' ? pedWorld({}) : caseyWorld(T - 3 * DAY, {});
+      const X = T + 6 * H, spell = (t: number) => t >= X && t < X + 4 * H;
+      let before: number | undefined, last: Poll | undefined;
+      const failed: string[] = [], quiet: string[] = [], wrong: string[] = [];
+      await drive(kind, older(kind, w, spell, back), schedule(T, T + 14 * H, EVERY[kind], {}), restart ? [X + 20 * MIN] : [], (p) => {
+        readsBack(p);
+        expect(noJuly(p), `${iso(p.at)}: words naming July`).toEqual([]);
+        const k = p.stored as Kept, since = (p.feed?.reason as any)?.since;
+        if (p.at < X) { before = k.newest; return; }
+        last = p;
+        if (!spell(p.at)) return;
+        if (p.threw) failed.push(iso(p.at)); else quiet.push(iso(p.at));
+        if (!p.threw && (p.feed?.state !== 'missing' || since !== before)) wrong.push(`${iso(p.at)}: the feed ${p.feed?.state} since ${since != null ? iso(since) : '-'}`);
+        if (k.newest !== before) wrong.push(`${iso(p.at)}: the newest reading kept ${k.newest != null ? iso(k.newest) : '-'}`);
+      }, spell);
+      const polls = schedule(X, X + 4 * H - 1, EVERY[kind], {});
+      // the pedestrians' ten minutes are counted in memory (`emptyAnswer`): a process started in the spell counts them afresh
+      const again = restart ? polls.find((t) => t >= X + 20 * MIN)! : Infinity;
+      const fails = (t: number) => (kind === 'ped' ? t - X < EMPTY_FOR || (t >= again && t - again < EMPTY_FOR) : t - before! < bound);
+      expect(failed, 'the polls that failed').toEqual(polls.filter(fails).map(iso));
+      expect(quiet.length, 'polls with the feed taken as having nothing newer').toBeGreaterThan(0);
+      expect(wrong).toEqual([]);
+      expect(last?.feed?.state, 'the feed at the last poll, the portal back for four hours').toBe('counted');
+    }, 120_000);
+  }
+
+  it('the pedestrian table frozen from 2:30 pm as it stood at 1:11 pm, its newest minute 116 minutes old and so read as before (an answer may step back within two hours): the newest minute kept never goes back, and once the table is two hours behind the feed is missing since the newest minute read before it, 1:48 pm, not since its older one (the twelfth review, 3)', async () => {
+    const w = pedWorld({}), F0 = T + 6.5 * H, world = { ...w, json: (now: number) => w.json(now >= F0 ? F0 - 79 * MIN : now) };
+    let before: number | undefined, since: number | undefined, kept = 0;
+    await drive('ped', world, schedule(T, F0 + 3 * H, EVERY.ped, {}), [], (p) => {
+      readsBack(p);
+      const k = p.stored as Kept;
+      expect(k.newest ?? 0, `${iso(p.at)}: the newest minute kept`).toBeGreaterThanOrEqual(kept);
+      kept = k.newest ?? 0;
+      if (p.at < F0) { before = k.newest; return; }
+      if (!p.threw && p.feed?.state === 'missing') since ??= (p.feed.reason as any)?.since;
+    }, (t) => t >= F0);
+    expect(when(before!, F0)).toBe('1:48 pm');
+    expect(since != null ? when(since, F0) : undefined, 'the feed missing since').toBe('1:48 pm');
+  }, 120_000);
+
+  it("the count lines' API as it answered at 2:59, 3:14 and 3:29 am on 9 December (the day's log): the poll at 3:14 fails and says the API named the hour from 5 pm on 21 July, no line nor the Sources panel names July, and the hour from 1 am stays the newest read; at 3:29 its look again, answered with no rows, is not judged, and the hour is not marked as fallen (the twelfth review, 2)", async () => {
+    const log = fx('count-lines-log-0314.json').polls as { t: number; newest: string; hours: { from: string; rows: [string, number | null, number | null, number | null][] }[]; alive: [string, string][] }[];
+    const at = (now: number) => { let r = log[0]; for (const x of log) if (x.t <= now + 30e3) r = x; return r; };
+    const sim = linesWorld(log[0].t - 10 * DAY, {}, 200);
+    const world = { asked: [] as string[], buffer: sim.buffer, json: (now: number) => async (url: string) => {
+      const u = decodeURIComponent(url), r = at(now);
+      if (u.includes('order_by=datetime')) return { results: [{ datetime: r.newest }] };
+      if (u.includes('group_by=countlineid')) return r.alive.map(([countlineid, last]) => ({ countlineid, last }));
+      const m = /datetime = date'([^']+)'/.exec(u)!, a = Date.parse(m[1]), h = r.hours.find((x) => Date.parse(x.from) === a);
+      return (h?.rows ?? []).map(([countlineid, p, c, e]) => ({ countlineid, datetime: new Date(a).toISOString(), classcounts_pedestrian: p, classcounts_cyclist: c, classcounts_escooter: e }));
+    } };
+    const t314 = log[1].t, polls: { at: string; threw?: string; newest?: string; fell?: string; held?: string }[] = [];
+    await drive('lines', world, log.map((x) => x.t), [], (p) => {
+      readsBack(p);
+      expect(noJuly(p), `${iso(p.at)}: words naming July`).toEqual([]);
+      const k = p.stored as Kept, held = p.list.map((e) => (e.props.quality as any)?.why).find((x) => x === AFTER || x === FELL);
+      polls.push({ at: iso(p.at), threw: p.threw, newest: k.newest != null ? iso(k.newest) : undefined, ...(k.fell != null ? { fell: iso(k.fell) } : {}), ...(held ? { held } : {}) });
+    }, (t) => t === t314);
+    const two = iso(Date.parse('2026-12-09T02:00:00+11:00')), three = iso(Date.parse('2026-12-09T03:00:00+11:00'));
+    expect(polls).toEqual([
+      { at: iso(log[0].t), threw: undefined, newest: two },
+      { at: iso(t314), threw: "count lines: the API's newest hour is the hour from 5 pm on 21 July, older than the hour from 1 am read before", newest: two },
+      { at: iso(log[2].t), threw: undefined, newest: three },
+    ]);
+  }, 120_000);
+});
+
+describe.runIf(MEL)('a look again answering no rows (the twelfth review, 2)', () => {
+  // A counted feed running thin, at 30% of its usual from 8 am (its hours under 40% of the usual), and the hour judged before
+  // looked at again, once a newer one has come, answered with no rows for a quarter of an hour: the count lines' hour from 12
+  // pm at the polls from 3:15 to 3:29 pm, the pedestrian table's sum over the hour from 1 pm at those from 3:36 to 3:50 pm (its
+  // look again at 3:40). The look is not judged: the hour has not fallen, and the counts are shown at every poll after it.
+  const thin = (h: number) => (h >= T ? 0.3 : 1), P = T + 6 * H;
+  for (const [kind, label] of [['lines', 'the count lines'], ['ped', 'the pedestrian counters']] as [Kind, string][]) {
+    it(`${label}, a counted feed at 30% of its usual: the look again with no rows is not judged, and the counts are shown at every poll`, async () => {
+      const w = kind === 'lines' ? linesWorld(T - 3 * DAY, { health: thin }) : pedWorld({ health: thin });
+      const [hour, from] = kind === 'lines' ? [P - 2 * H, P + 75 * MIN] : [P - H, P + 96 * MIN];
+      const world = { ...w, json: (now: number) => async (url: string) => {
+        const u = decodeURIComponent(url), m = /datetime = date'([^']+)'/.exec(u) ?? /sensing_datetime >= date'([^']+)' and sensing_datetime < date'([^']+)'/.exec(u);
+        const whole = m && (kind === 'lines' || Date.parse(m[2]) - Date.parse(m[1]) === H);
+        return whole && Date.parse(m![1]) === hour && now >= from && now < from + 15 * MIN ? [] : w.json(now)(url);
+      } };
+      const shown: string[] = [], held: string[] = [];
+      await drive(kind, world, schedule(T, P + 6 * H, EVERY[kind], {}), [], (p) => {
+        readsBack(p);
+        if (p.at < P + H) return;
+        expect(p.threw, `${iso(p.at)}: a failed poll`).toBeUndefined();
+        if (!p.list.some((e) => e.basis === 'observed')) shown.push(iso(p.at));
+        const why = p.list.map((e) => (e.props.quality as any)?.why).find((x) => x === AFTER || x === FELL);
+        if (why || (p.stored as Kept).fell != null) held.push(`${iso(p.at)}: ${why ?? 'marked as fallen'}`);
+        expect(p.feed?.state, `${iso(p.at)}: the feed`).toBe('counted');
+      }, () => false);
+      expect(shown, 'polls with no count shown').toEqual([]);
+      expect(held, 'polls holding the counts back, or with an hour marked as fallen').toEqual([]);
+    }, 120_000);
+
+    // the edge of none (the thirteenth review, 2): the same look again answering one row, or one counter, is judged, and is the
+    // hour falling, taken at once as its look again is
+    it(`${label}, a counted feed at 30% of its usual: the look again holding one ${kind === 'lines' ? 'row' : 'counter'} is judged, and the hour marked as fallen`, async () => {
+      const w = kind === 'lines' ? linesWorld(T - 3 * DAY, { health: thin }) : pedWorld({ health: thin });
+      const [hour, from] = kind === 'lines' ? [P - 2 * H, P + 75 * MIN] : [P - H, P + 96 * MIN];
+      const one = (r: any) => (Array.isArray(r) ? r.slice(0, 1) : Array.isArray(r?.results) ? { ...r, results: r.results.slice(0, 1) } : r);
+      const sizes = new Set<number>();
+      const world = { ...w, json: (now: number) => async (url: string) => {
+        const u = decodeURIComponent(url), m = /datetime = date'([^']+)'/.exec(u) ?? /sensing_datetime >= date'([^']+)' and sensing_datetime < date'([^']+)'/.exec(u);
+        const whole = m && (kind === 'lines' || Date.parse(m[2]) - Date.parse(m[1]) === H), r = await w.json(now)(url);
+        if (!(whole && Date.parse(m![1]) === hour && now >= from && now < from + 15 * MIN)) return r;
+        const o = one(r); sizes.add((Array.isArray(o) ? o : o.results).length);
+        return o;
+      } };
+      const fallen: string[] = [];
+      await drive(kind, world, schedule(T, P + 6 * H, EVERY[kind], {}), [], (p) => {
+        readsBack(p);
+        if (p.at < P + H) return;
+        expect(p.threw, `${iso(p.at)}: a failed poll`).toBeUndefined();
+        if ((p.stored as Kept).fell === hour) fallen.push(iso(p.at));
+      }, () => false);
+      expect([...sizes], 'the look again answered').toEqual([1]);
+      expect(fallen.length, 'polls with the hour looked at again marked as fallen').toBeGreaterThan(0);
     }, 120_000);
   }
 });

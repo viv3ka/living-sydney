@@ -3,7 +3,7 @@ import { inBounds, type Entity } from '../../../../shared/model.ts';
 import type { CountSite } from '../../../../shared/movement/shapes.ts';
 import { judgeCounter, judgeFeed, quietHours, shownAs, staleFeed, step, when } from '../../../../shared/movement/quality.ts';
 import { readings } from '../env/_readings.ts';
-import { dated, emptyAnswer, fell, heldWords, lesser, lesserFailed, Unsound, countsTable, feedNote, keep, kept, KIND_LABEL, kindOfDay, noCount, quality, remember, tableDays, tableUsual, usualEntity, type Kept } from './_quality.ts';
+import { dated, emptyAnswer, fell, heldWords, lesser, lesserFailed, Unsound, countsTable, feedNote, keep, kept, KIND_LABEL, kindOfDay, noCount, quality, remember, tableDays, tableUsual, usualEntity, wentBack, type Kept } from './_quality.ts';
 
 /**
  * The City of Melbourne's street sensors, from its open data portal (Opendatasoft, CC BY 4.0): the pedestrian counting system
@@ -267,6 +267,13 @@ export default defineAdapter([
       const future = (r: any) => Date.parse(r.last) > now + 2 * MIN;
       const newest = Math.max(0, ...alive.filter((r) => !future(r)).map((r) => Date.parse(r.last)).filter(Number.isFinite));
       for (const r of alive) if (future(r)) r.last = newest ? new Date(newest).toISOString() : undefined;
+      // a newest minute older than one already read and old enough to be taken as the table's silence (two hours) is the table
+      // failing (`wentBack`), and nothing is taken from it: the poll fails, as on an empty answer, for ten minutes, the counters
+      // a visitor has (forty minutes long) standing; then the feed has nothing newer than the newest minute read. Nearer, it is
+      // read as before: the newest minute can step back a few minutes where counters are published in part, which lag changing
+      // from hour to hour. On the day's log it never stepped back (283 answers), and back after the table empties each night
+      // its newest minute was later than the one before (9 December: 2:03 am after 1:25 am)
+      const older = wentBack(k, newest) && now - newest > 2 * HOUR;
       // what the table holds: from its oldest minute, which after it empties each night is about 1:10 am, not sixteen hours
       // back. A counter with nothing in it has sent nothing since then at least; a table that does not say is taken to hold
       // fourteen hours. Each counter's newest minute as the table shows it is kept (`seen`): once the counter has nothing left
@@ -279,7 +286,9 @@ export default defineAdapter([
       const firsts = alive.map((r) => Date.parse(r.first)).filter((t) => Number.isFinite(t) && t <= newest).sort((a, b) => a - b);
       const oldest = firsts.length ? firsts[Math.min(2, firsts.length - 1)] : NaN;
       const holds = Number.isFinite(oldest) ? oldest : (newest || now) - 14 * HOUR;
-      if (alive.length) {
+      // nothing is taken from an older answer: said here, where the answer is read, though `emptyAnswer`, through which every
+      // such answer goes, reads the store afresh and so drops what this would keep
+      if (alive.length && !older) {
         const followed = Number.isFinite(oldest) && k.newest != null && k.newest >= oldest;
         if (!followed) for (const c of Object.values(k.counters)) delete c.seen;
         if (Number.isFinite(oldest)) k.reach = followed && k.reach != null ? Math.min(k.reach, oldest) : oldest; else delete k.reach;
@@ -296,9 +305,9 @@ export default defineAdapter([
         pedDay = { day: today, locations, usual: Array.isArray(base) ? base : [] };
       }
       // the table runs about three quarters of an hour behind; two hours behind, it has gone quiet, and every counter is missing
-      const behind = !!newest && now - newest > 2 * HOUR;
+      const behind = !older && !!newest && now - newest > 2 * HOUR;
       let list: Entity[] | undefined;
-      if (newest && !behind) {
+      if (newest && !behind && !older) {
         const { quarter, hour } = latestQuarter(newest);
         // the hour judged before, while it was the newest, is judged again, whole, once a newer hour is judged: minutes land
         // late. Only while the table still holds it, about sixteen hours: an hour older, a server away that long, is gone from it
@@ -307,10 +316,13 @@ export default defineAdapter([
         // an hour's sum with no counter in it, from a table whose newest minute is after the hour, is taken as the table
         // answering empty: the sum failing, or the hour's minutes lost
         if (h.size) {
-          k.newest = newest;
+          // the newest minute read only goes forward: one a few minutes back is read, and the feed, gone quiet after it, is
+          // dated from the newest it read
+          k.newest = Math.max(k.newest ?? 0, newest);
           // a look again that holds less than the one before is set aside (unless such looks at the hour, as the hour shown,
-          // have stood ten minutes): nothing is judged from it, and it shows nothing
-          if (again != null) {
+          // have stood ten minutes): nothing is judged from it, and it shows nothing. One whose sum holds no counter at all is
+          // not judged, as the count lines' is not: the table failing to answer the hour, not the hour falling
+          if (again != null && before!.size) {
             try {
               judgePedestrians({
                 locations: pedDay.locations, alive, quarter: new Map(), hour: before!, q: [again + 45 * MIN, again + HOUR], h: [again, again + HOUR], now,
@@ -325,8 +337,10 @@ export default defineAdapter([
         }
       }
       if (!list) {
-        // nothing new: the table two hours behind, or answering empty for ten minutes (until then the poll fails here)
-        if (behind) { k.newest = newest; delete k.empty; } else k = emptyAnswer(ctx, now, newest ? "pedestrian counts: the hour's sum" : 'pedestrian counts: the table');
+        // nothing new: the table two hours behind, or answering empty, or with an older newest minute, for ten minutes (until
+        // then the poll fails here); then the feed has nothing newer than the newest minute it read
+        if (behind) { k.newest = newest; delete k.empty; }
+        else k = emptyAnswer(ctx, now, newest ? "pedestrian counts: the hour's sum" : 'pedestrian counts: the table', older ? `pedestrian counts: the table's newest minute is ${when(newest, now)}, older than the ${when(k.newest!, now)} read before` : undefined);
         const { quarter, hour } = latestQuarter(now - 50 * MIN);
         list = judgePedestrians({
           locations: pedDay.locations, alive: [], quarter: new Map(), hour: new Map(), usual: usual(pedDay.usual, localHour(hour[0])), q: quarter, h: hour, now,
