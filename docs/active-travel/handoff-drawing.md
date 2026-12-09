@@ -1762,3 +1762,64 @@ only where the model's word would be Quiet or Steady, and read as a street does 
 
 Of these figures, those this branch could place in bake13 agree: 18,088 on the wharf forecourt's busiest path, 3,359 on
 a footpath of the Corso, about 540 and 120 a day on the St Kilda and Brighton links drawn.
+
+## The walking sheets from bake17 (9 December 2026, afternoon)
+
+The sheets are drawn again from the model's `bake17-city4` (seed 1; Sydney `v` 232776a50a, Melbourne 77185546d1; N's
+fourth network with the plaza rule), copied out of M's worktree into the scratchpad, never written there. The branch was
+brought up to the plan branch at 11da592 first (a fast-forward), so the page that draws them is the page that would
+deploy; the plan branch changed nothing under `web/` since 75fc2cf. Page:
+`sheets-R/walking-bake17/index.html` in the notes folder (64 pictures, half size); sources beside it in
+`sheets-R/walking-bake17-src/` (`scenes17.json`, `compose17.py`, `syd17.json`, `mel17.json`).
+
+| commit | what |
+|---|---|
+| 5a1d4ce | Riders off the road keep within 1.5 m of a link's line (`band`, RIDE_LAT), as on a link 6 m wide. Test first (`tests/people-band.test.ts`). |
+
+Tests at 11da592: Sydney 620 passed (139 skipped), typecheck clean. Melbourne 825 passed and one timed out at 120 s:
+Q's `quality-portal` (an empty answer at each poll of an hour), run while Chrome drew the sheets and Q's reviewer ran six
+mutation workers on the same file with a 600 s timeout. No page code is in it.
+
+**Same scenes, same cameras and hours** (12:30 pm and 9 pm on Thursday 10 December). Four panels' links have new ids on
+the fourth network and are picked by place: Sydney's counted path `p0_1:129` (was 131), the forecourt's `p0_1:253`
+(255), Melbourne's counted footpath `p0_0:3498` (3503) and tied footpath `p0_0:3257` (3262). Each has the same line,
+kind and length as before.
+
+**What changed that a visitor would notice, set beside the 8 December picture with a line:**
+
+- *Milsons Point at 9 pm* reads Quiet where it read Steady: about 1,700 a weekday against 2,200, 37 to 74 an hour.
+- *Manly Cove:* the bake13 sheet's path `p6_7:487` lies in the wharf's forecourt, now 20 m wide, and half or more of its
+  walking is on the way to a stop or a place visitors go, so its source is the street's: Steady, about 3,500 a weekday.
+  The sheet adds the next path along (`p6_7:485`, 970 a weekday), which still says "People come here to walk. The model
+  draws too few." The forecourt's walkers spread over its 20 m. A view from above (scratch, not on the page) shows about
+  13 people across the forecourt against bake13's eight, none under the wharf's roof; the box holds 33 expected at 12:30
+  against 35.
+- *The Opera House forecourt:* its paths have the forecourt's room (`p0_1:253` 15.5 m, the shared path 5.5 m), so the
+  walkers spread where they filed in a line, still along the one route mapped across it. Its panel says 15.5 m wide.
+  The figures stand: 56,489 a weekday under the podium (`p0_1:423`, in a tunnel, not drawn), 39,944 on the panel's path.
+
+Melbourne's scenes look as they did; its panels keep their words, with new figures and "1.5 short walks" for 1.6. The
+paths' sentence is "The counts on these paths are kept apart from the model's fit, as a test." Parramatta Square is
+unchanged: its link keeps the 5 m it is mapped at (38,014 a weekday) in a square 58 m across, so its walkers still keep
+a line; the scene says so, in place of the plaza item on the list.
+
+**The list, brought up to date and checked on bake17:** Aird Street still 36,178 a weekday (`p-20_5:586`); Orrs Walk
+14,122; paths walked for their own sake carrying 3,000 or more: 0.87 km in Melbourne and 1.14 km in Sydney; Olympic
+Drive's own-sake stretch `p0_2:2480` meets `p0_2:2481`, a street's; St Kilda's path by Luna Park about 650 a day and the
+Bay Trail at Brighton about 110 (the panels drawn; the reviewer's ranges are not recomputed); the Corso 3,042 mid-mall
+against 19,007 at the wharf; the fit's counts 128 in Melbourne and 115 in Sydney (M's eight-seed table, seed 1; Hyde
+Park's count in the fit on that seed, so 110 of 115 in the City of Sydney). Eastland's ramp is no longer walked, so the
+car park item is gone; the network's next build (N's fifth) is named for the service lanes' edges and a few joins.
+
+**The questions** are the four she has not answered, each asked once at the top: the look at each distance, the three
+kinds of panel, the unfolded sentences (and whether one of the two that say what an estimate rests on should go), and
+where a path should say "People come here to walk. The model draws too few." The scenes carry no questions of their own.
+
+**Faults on this bake:**
+
+- *Riders 5 m off a wide shared path's line* (mine; 5a1d4ce): N's plaza rule widened 376 shared links in Sydney and 412
+  in Melbourne. Not on the sheets, which draw walking alone.
+- *"Mapped in OpenStreetMap, 20.0 m wide"* on a path across a plaza: the width is the plaza's room, which N's rule works
+  out from the mapped plaza, not a width mapped on the path. N raised it; a tile cannot say which a width is, so it is
+  the orchestrator's call.
+- No console error: the only messages are the harness's own 404s for `/api/`, ten in each city as on bake13.
