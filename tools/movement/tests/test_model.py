@@ -2813,7 +2813,7 @@ class TheBakesPieces(unittest.TestCase):
         return {n.func.id if isinstance(n.func, ast.Name) else n.func.attr for n in ast.walk(tree)
                 if isinstance(n, ast.Call) and isinstance(n.func, (ast.Name, ast.Attribute))}
 
-    def fake_run(self, stage, seed=1, parameters=False, stop=None):
+    def fake_run(self, stage, seed=1, parameters=False, stop=None, modes=('walk',), **kw):
         """model.run on a 36-node grid with every piece that reads a city's files made here: the loads as first laid, those
         the paths walked lay again (walked_and_knots), a table of three counts, each count's share of its links on the paths
         walked. Returns (what run returned or raised, what the fakes saw)."""
@@ -2828,8 +2828,8 @@ class TheBakesPieces(unittest.TestCase):
         walked = np.zeros(L, bool); walked[:6] = True
 
         class Inputs:
-            def __init__(self, city, box=None, inner=None, city_path=None, procs=8, seed=1, k=None):
-                seen['seed'] = seed
+            def __init__(self, city, box=None, inner=None, city_path=None, procs=8, seed=1, k=None, ends_at_doors=False):
+                seen['seed'] = seed; seen['ends_at_doors'] = self.ends_at_doors = ends_at_doors
                 self.city, self.box, self.seed, self.k, self.net = city, box, seed, {'walk.centre': 8}, net
                 self.leisure, self.graph, self.root, self.stops = (lambda: (walked, {})), (lambda mode: None), None, None
                 self.joins_rule = lambda: 'doors-fake'
@@ -2849,7 +2849,8 @@ class TheBakesPieces(unittest.TestCase):
 
         y = np.array([100.0, 200.0, 300.0])
         week = lambda *a, **k: (np.zeros((L, 4), np.uint8), np.arange(L), [({'key': 'walk.x.01', 'mode': 'walk'}, np.zeros(len(N.KINDS)))],
-                                {'_baked': np.zeros(L, bool), '_vPage': None, 'countOnly': [], 'classes': 1}, np.zeros(L), np.zeros(L, int),
+                                {'_baked': np.zeros(L, bool), '_vPage': None, 'countOnly': [], 'classes': 1}
+                                | ({'_kept': {'centroids': np.ones((1, 74)), 'meanSquare': 0.5}} if k.get('refit') else {}), np.zeros(L), np.zeros(L, int),
                                 {'sum': np.zeros(L), 'log': np.zeros(L)}, ([], []))
         def stopped(*a, **k):
             seen['figures'] = True
@@ -2863,11 +2864,12 @@ class TheBakesPieces(unittest.TestCase):
                  (M.Cn, 'unmatched', lambda sites: []), (M, 'kept_out_list', lambda sites: {}), (M, 'sites_on_paths', lambda T_, inp, mode: np.array([0.25, 0.5, 0.75])),
                  (R, 'svg_map', lambda *a, **k: None), (M, 'Sources', lambda city: NS(paths=lambda city, apart: 5, list=[])), (M, 'scooter_shares', lambda: {}),
                  (M, 'make_week', week), (M, 'place_own', lambda *a: 0), (R, 'person_km', lambda *a: {'ratio': 1.0}), (R, 'busiest', lambda *a: []),
-                 (R, 'councils', lambda *a: []), (M, 'fit_json', lambda m, city=None: {}), (M, 'figures_or_stop', stop or stopped)]
+                 (R, 'councils', lambda *a: []), (M, 'fit_json', lambda m, city=None: {}), (M, 'figures_or_stop', stop or stopped),
+                 (M, 'class_scooter', lambda kinds, city, shares: (None, None)), (M.W, 'save_kept', lambda city, rec, root=None: seen.setdefault('kept', rec))]
         saved = [(o, n, getattr(o, n)) for o, n, _ in fakes]
         try:
             for o, n, f in fakes: setattr(o, n, f)
-            try: got = M.run('melbourne', None, False, stage, 1, ('walk',), parameters, seed)
+            try: got = M.run('melbourne', None, False, stage, 1, modes, parameters, seed, **kw)
             except SystemExit as e: got = e
         finally:
             for o, n, f in saved: setattr(o, n, f)
@@ -2890,6 +2892,63 @@ class TheBakesPieces(unittest.TestCase):
         got, seen = self.fake_run('fit', seed=2, parameters=True)
         self.assertIsInstance(got, SystemExit); self.assertNotIn('seed', seen)                   # stopped before anything is read
         self.assertIn('first seed', str(got))
+
+    def test_run_hands_on_the_joins_rule_and_names_it(self):
+        """The review of round ten (J11, J15): with --ends-at-doors run builds its inputs with the joins rule on, and the
+        report's draws name the rule that ran; without it, neither."""
+        rep, seen = self.fake_run('fit', ends_at_doors=True)
+        self.assertIs(seen['ends_at_doors'], True); self.assertEqual(rep['draws']['ends'], 'doors-fake')
+        rep, seen = self.fake_run('fit')
+        self.assertIs(seen['ends_at_doors'], False); self.assertNotIn('ends', rep['draws'])
+
+    def test_a_refit_says_why_and_keeps_what_it_fitted(self):
+        """The review of round ten (KC4, KC5): a refit of the kept classes with no reason stops before anything is read; a
+        refit with one writes the classes it fitted, both modes', with the reason and the bake they were fitted on."""
+        for why in ('', '   '):
+            got, seen = self.fake_run('all', modes=('walk', 'ride'), refit=why)
+            self.assertIsInstance(got, SystemExit); self.assertIn('says why', str(got)); self.assertNotIn('seed', seen)
+        got, seen = self.fake_run('all', modes=('walk', 'ride'), refit='a test of the refit')
+        self.assertIsInstance(got, SystemExit); self.assertTrue(seen.get('figures'))                  # on to the figures' check
+        k = seen['kept']
+        self.assertEqual((k['reason'], k['fittedOn']['seed'], k['fittedOn']['city']), ('a test of the refit', 1, 'test'))
+        for m in ('walk', 'ride'):
+            self.assertEqual(k[m]['meanSquare'], 0.5); self.assertEqual(np.asarray(k[m]['centroids']).shape, (1, 74))
+            self.assertEqual([c['key'] for c in k[m]['classes']], ['walk.x.01'])
+        got, seen = self.fake_run('all', modes=('walk', 'ride'))
+        self.assertNotIn('kept', seen)                                                                 # a bake without a refit keeps nothing
+
+    def test_a_bake_writes_the_kept_classes_and_clusters_nothing(self):
+        """The review of round ten (KC2, KC7): a bake not asked to refit clusters nothing afresh, gives each link the
+        nearest kept class and writes the kept classes as the named bake wrote them, not its own members' hours."""
+        import importlib, tempfile
+        from types import SimpleNamespace as NS
+        M = importlib.import_module('model')
+        net = grid_net(n=6); L = len(net.id); rng = np.random.default_rng(1)
+        comps = [NS(key='walk.recreation', mode='walk', kind='cells', fixed=True, tidal='both', hour_weights=lambda: np.full((3, 24), 1 / 24), daylight=0.5, weather='recreation')]
+        loads = {'walk.recreation': rng.uniform(10, 100, (L, 2, 1)).astype(np.float32)}; infos = {'walk.recreation': {'columns': ['day']}}
+        walked = np.zeros(L, bool); walked[:10] = True
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp)
+        inp = NS(net=net, profiles=lambda: {}, graph=lambda mode: A.Graph(net, mode, 'metric'), walked=walked, leisure=lambda: (walked, {'park': walked}), root=tmp)
+        T = F.Table.__new__(F.Table); B = len(F.BAND_KEYS)
+        T.sites, T.fitted, T.comps, T.fixed, T.Hk = [], [], comps, comps, {}
+        T.hours = np.zeros((0, 3, 24)); T.known = np.zeros((0, 3, 24), bool); T.y = np.zeros((0, B)); T.H = np.zeros((0, B)); T.X = np.zeros((0, B, 0))
+        T.Hf, T.Xf, T.xy, T.daily_count, T.age = T.H, T.X, np.zeros((0, 2)), np.zeros(0), np.zeros(0)
+        week = lambda refit: M.make_week('melbourne', 'walk', comps, loads, infos, inp, T, np.zeros((B, 0)), [None] * B, 'sum', [],
+                                         NS(index_of=lambda s: 2), 0, paths_src=5, refit=refit)
+        out, idx_all, cls, summary = week('the test: 60 links, classes fitted here')[:4]
+        C = summary['_kept']['centroids']
+        kept = [dict(c, key=f'walk.kept.{i + 1:02d}', weekday=[1 / 24] * 24) for i, (c, _) in enumerate(cls)]
+        W.save_kept('melbourne', {'fittedOn': {'network': 'test', 'seed': 1}, 'reason': 'a test', 'walk': {'centroids': C, 'meanSquare': 0.25, 'classes': kept}}, root=tmp)
+        was = W.classes
+        def no_clustering(*a, **k): raise AssertionError('a bake not asked to refit clustered afresh')
+        try:
+            W.classes = no_clustering
+            out2, idx2, cls2, summary2 = week(None)[:4]
+        finally: W.classes = was
+        self.assertEqual([c for c, _ in cls2], kept)
+        self.assertTrue(all(k_ is None for _, k_ in cls2))
+        self.assertLessEqual(set(out2[:, 1].tolist()), set(range(1, len(kept) + 1)))                     # each link a kept class
+        self.assertEqual(summary2['classesKept']['reason'], 'a test'); self.assertEqual(summary2['classesKept']['meanSquare']['fitted'], 0.25)
 
     def test_make_week_names_the_paths_source_and_records_them(self):
         """make_week on 60 links with no count: the links of the paths walked for their own sake name the paths' source (the
@@ -3379,6 +3438,26 @@ class EndsWherePeopleComeOut(unittest.TestCase):
         self.assertTrue(bool((nodes[0, 1:] < 0).all()))                                                     # the emergency door is not one
         near = G.attach(p, k=6, reach=150.0, among='main')[0][0]
         self.assertTrue(any(17 <= n <= 23 for n in near))                                                    # the lane behind was nearest
+
+    def test_a_door_joins_only_within_thirty_metres(self):
+        """The review of round ten (J3): a door joins the main piece at its nearest node within DOOR_REACH_M (30 m); a door
+        210 m from any node is no usable door, and the cell joins the building's front."""
+        from modellib import doors as Dr
+        self.assertEqual(Dr.DOOR_REACH_M, 30.0)
+        G = A.Graph(self.street(), 'walk', 'metric')
+        D = self.doors(['main'], [(175.0, -210.0)], poly=((100.0, -210.0), (250.0, -210.0), (250.0, -10.0), (100.0, -10.0)))
+        nodes, cost = Dr.join(G, np.array([[175.0, -110.0]]), D, k=6, reach=150.0, far=600.0)
+        self.assertEqual(int(nodes[0, 0]), 7); self.assertAlmostEqual(float(cost[0, 0]), 110.0)          # the front's nearest, not 100 + 210 by the door
+        self.assertEqual(int((nodes[0] >= 0).sum()), 6)
+
+    def test_the_doors_key_names_the_rule(self):
+        """The review of round ten (J18): the doors' key, in every cache key and the report, changes with the rule's name."""
+        from modellib import doors as Dr
+        D = self.doors(['main'], [(175.0, 10.0)]); k1 = D.key(); was = Dr.RULE
+        try:
+            Dr.RULE = was + '-other'; k2 = D.key()
+        finally: Dr.RULE = was
+        self.assertNotEqual(k1, k2); self.assertEqual(D.key(), k1)
 
     def test_a_car_parks_entrance_and_entrance_no_are_not_doors(self):
         """The orchestrator's round eleven: amenity=parking_entrance and entrance=no are not where people come out (a car
