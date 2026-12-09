@@ -2119,6 +2119,39 @@ GitHub stays at a72977d.
 - **To watch:** the first night under these rounds (about 2 am, when the City's table empties), and any hour a
   counter shows one of the three sentences; the false "silent since" line can still show until Q's mend is in.
 
+**The network's rule 1 as amended, checked** (9 December 2026, 11:05 to 11:25 am). N handed over f1d66da (rule 1
+judged on the network as built, a dead end joined to the path beside it, every walk bounded end to end), 835f015
+(a turning circle drawn as one way is a link), b0939bf and f1e6573 (the join for a piece rule 2 cuts off), with
+the write-up at 7f597e1; measured in scratch, nothing baked.
+
+- **The guard holds.** My reader on N's outputs prints what N's own runs of it did, line for line, in all six
+  comparisons. Run from every place rule 1 touches and not a sample (3,822 in Sydney, 6,917 in Melbourne), rule 1
+  alone leaves no new dead end and no walk more than 30.5 m longer (the most 30.2 and 30.5 m; nine in ten of each
+  place's worst within 20.2 and 21.2 m), cuts no piece off, and loses no marked node (Sydney's one is a bus stop
+  whose node moved a centimetre). The 234 tests pass on a git archive of f1e6573 in both cities.
+- **Looked at** over the States' aerial tiles (`scratchpad/n9/`, `look2.py` draws the joins): Harkeith Street's
+  passage closed and joined at both mouths, Old Unwin Street's drive kept, the Spit Bridge's piece joined to the
+  bridge's path, the three longest joins in each city (17.5 and 20.1 m, each a crossing of the dropped drive to the
+  path on its far side), six joins at random, four sides kept as dead ends.
+- **Found: the joins make walks shorter**, which the write-up passes over. From every place, of 678,664 pairs in
+  Sydney 5,707 are more than 30 m shorter and 535 more than 100 m, the most 226 m; of 1,628,382 in Melbourne 9,461
+  and 1,456, the most 238 m. The six largest in each city, looked at: each is a mapped path beside a drive with no
+  mapped link between them, and the join is the step across a kerb, an aisle or a verge. Taken as true to the
+  ground, the inference the bake's loose joins already make 360,000 times a city. Asked of N: the figures in the
+  write-up; a join refused where it crosses a railway, water or a mapped fence or wall; and the same crossing
+  counted, nothing changed, for the bake's own loose joins.
+- **Decided.** The building test counts a path up to 2.5 m inside a building's outline (the join's own
+  allowance, one constant): a footway under an overhang is beside a lane, an arcade deeper in is not; it takes 17
+  and 18 ways where the test as first built took 62 and 79. Rule 2 gets no guard: it claims only that nobody is
+  drawn walking a multi-storey car park's drives, and the guard would give back 39 of its 62 places in Sydney
+  and 91 of 103 in Melbourne; its cost is 24 and 30 paths that now end at a car park, and walks round one
+  (Castle Hill, 94 m becomes 433 m, to go to M with its round on doors). Haig Street's two footpaths are joined
+  by a reach of 18 m for the cut-off join alone; on the aerial they meet the footpath of the street Haig Street
+  opens onto. The bake's own reach stays 10 m.
+- **The fifth bakes have the word**, if the guard still holds after those changes: `p` tiles and stations.json
+  only, into copies of the fourth bakes as `city5`, from a state made afresh by the committed `state` command.
+  N's branch merges into the plan branch when that is checked.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
