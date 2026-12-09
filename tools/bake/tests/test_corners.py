@@ -1,10 +1,11 @@
 """`paths.lay_streets`'s corners on a made-up T: a secondary road east-west whose footpaths are mapped (sidewalk=separate, a
 mapped footway each side, joined across the side street's mouth by a mapped crossing) and a residential side street from the
-north with footpaths of the bake's. No other arm has a footpath of the bake's at the junction, so the side street's two sides
-are not joined across its own mouth (CORNER_OWN): that corner lay along the middle of the main road. Each side stops short of
-the main road's carriageway and still reaches the mapped footway, and the side street's implied crossing stands beyond the
-carriageway, where it stood inside it. Needs numpy, shapely and scipy (the bake's Python:
-.geo/venv/bin/python -m unittest discover -s tools/bake/tests)."""
+north with footpaths of the bake's. No other arm has a footpath of the bake's at the junction, so the bake joins the side
+street's two sides across its own mouth (CORNER_OWN, on: the bake's way), and that corner lies along the middle of the main
+road. With CORNER_OWN off it is not laid: each side stops short of the main road's carriageway and still reaches the mapped
+footway, and the side street's implied crossing stands beyond the carriageway, where it stood inside it. Off is not the bake's
+way yet: in Sydney it cut 36 pieces from the main walking piece where the other street is walked on its edges (n15). Needs
+numpy, shapely and scipy (the bake's Python: .geo/venv/bin/python -m unittest discover -s tools/bake/tests)."""
 import os, sys, tempfile, unittest
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, '..'))
 try:
@@ -59,7 +60,7 @@ class OwnMouth(unittest.TestCase):
     @classmethod
     def setUpClass(c): c.L, c.was = links(False), links(True)
 
-    def test_as_before_a_corner_lay_along_the_main_road(s):
+    def test_on_the_corner_lies_along_the_main_road(s):
         s.assertGreater(sum(in_road(L) for L in s.was), 8.0)
 
     def test_no_footpath_of_the_bakes_on_the_main_roads_carriageway(s):
@@ -81,8 +82,14 @@ class OwnMouth(unittest.TestCase):
 
     def test_the_side_streets_implied_crossing_stands_off_the_main_road(s):
         x = lambda Ls: [round(float(flat(L)[:, 1].mean()), 1) for L in Ls if L['src'][0] == 'x']
-        s.assertLess(max(x(s.was)), MAIN_W / 2)   # as before: in the main road's carriageway
+        s.assertLess(max(x(s.was)), MAIN_W / 2)   # on: in the main road's carriageway
         s.assertTrue(x(s.L)); s.assertGreater(min(x(s.L)), MAIN_W / 2)
 
 
 if __name__ == '__main__': unittest.main()
+
+
+@unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
+class Default(unittest.TestCase):
+    def test_the_bake_lays_it_still(s):
+        s.assertTrue(paths.CORNER_OWN)
