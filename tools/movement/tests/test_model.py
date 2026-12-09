@@ -2850,10 +2850,10 @@ class TheBakesPieces(unittest.TestCase):
         return {n.func.id if isinstance(n.func, ast.Name) else n.func.attr for n in ast.walk(tree)
                 if isinstance(n, ast.Call) and isinstance(n.func, (ast.Name, ast.Attribute))}
 
-    def fake_run(self, stage, seed=1, parameters=False, stop=None, modes=('walk',), centre=None, root=None, **kw):
+    def fake_run(self, stage, seed=1, parameters=False, stop=None, modes=('walk',), centre=None, root=None, more=(), **kw):
         """model.run on a 36-node grid with every piece that reads a city's files made here: the loads as first laid, those
         the paths walked lay again (walked_and_knots), a table of three counts, each count's share of its links on the paths
-        walked. Returns (what run returned or raised, what the fakes saw)."""
+        walked; `more`, [(object, name, fake)], set after them. Returns (what run returned or raised, what the fakes saw)."""
         import importlib, tempfile
         from types import SimpleNamespace as NS
         from modellib import trips as Tr, report as R, params as Pm
@@ -2904,7 +2904,8 @@ class TheBakesPieces(unittest.TestCase):
                  (M, 'make_week', week), (M, 'place_own', lambda *a: 0), (R, 'person_km', lambda *a: {'ratio': 1.0}), (R, 'busiest', lambda *a: []),
                  (R, 'councils', lambda *a: []), (M, 'fit_json', lambda m, city=None: {}), (M, 'figures_or_stop', stop or stopped),
                  (M, 'class_scooter', lambda kinds, city, shares: (None, None)), (M.W, 'save_kept', lambda city, rec, root=None: seen.setdefault('kept', rec)),
-                 (Pm, 'record', lambda *a, **k: seen.setdefault('record', k.get('root')) or {})]
+                 (Pm, 'record', lambda *a, **k: seen.setdefault('record', k.get('root')) or {})] + [(o, n, f(seen, net) if n.startswith('@') else f) for o, n, f in more]
+        fakes = [(o, n.lstrip('@'), f) for o, n, f in fakes]
         saved = [(o, n, getattr(o, n)) for o, n, _ in fakes]
         try:
             for o, n, f in fakes: setattr(o, n, f)
@@ -4041,3 +4042,120 @@ class TheReviewOfRoundTwelve(unittest.TestCase):
             self.assertEqual(v['judged'], 'withdrawn by the orchestrator on the review of round twelve, 10 December 2026')
         sites = Cn.load('melbourne')[0]
         self.assertEqual({s.id for s in sites if s.second}, set(K['secondCounts']))
+
+    def test_a_kept_sections_way_missing_stops_the_run(self):
+        """Mend 3, and the review's S9 first (run handing match no ways passed every test): run reads the kept sections' ways
+        from the bake's layers and hands them, and the count lines' rule, to match; where the layers are not on disk, or a
+        section's way is not among them, it stops before anything is laid, naming the section. A run went on writing with
+        those counts dropped. The report names the count lines' rule (L8)."""
+        import importlib
+        from modellib import counts as Cn, ways as Wy
+        M = importlib.import_module('model')
+        bp = TheBakesPieces('test_run_hands_on_what_its_pieces_make'); cs = CountSections('test_a_count_line_takes_the_links_crossing_its_own_line')
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp)
+        line = np.array([[0.0, 0.0], [250.0, 0.0]])
+        def go(ways, **kw):
+            site = cs.site('com-pedestrian-hourly:9', on=None, src='com-pedestrian-hourly', name='Z, path', x=125.0, y=0.0,
+                           sections={'sections': [{'way': 7, 'point': [125.0, 0.0]}], 'reason': 'r', 'judged': 'j'})
+            def match(seen, net):
+                def f(net_, sites, grid, graphs=None, streets=None, lines=None, ways=None):
+                    seen['handed'] = {'lines': lines, 'ways': ways}; Cn.kept_sections(net_, sites, grid, ways=ways); seen['links'] = [s.links for s in sites]
+                    return sites
+                return f
+            more = [(M.Cn, 'load', lambda city: ([site], None)), (M.Cn, '@match', match), (M.Wy, 'section_ways', lambda city, ids, root=None: {w: ways[w] for w in ids if w in ways})]
+            return bp.fake_run('fit', root=tmp, more=more, **kw)
+        got, seen = go({7: (line, False, False)})
+        self.assertIsInstance(got, SystemExit); self.assertIn('not on disk', str(got)); self.assertIn('Z, path (com-pedestrian-hourly:9, way 7)', str(got))
+        self.assertNotIn('fit', seen)                                                               # stopped before any load or fit
+        os.makedirs(os.path.join(tmp, '.geo', 'melbourne', 'osm')); open(os.path.join(tmp, '.geo', 'melbourne', 'osm', 'layers.pkl'), 'wb').close()
+        got, seen = go({7: (line, False, False)})
+        self.assertIsInstance(got, dict, got); self.assertEqual(list(seen['handed']['ways']), [7]); self.assertEqual(len(seen['links'][0]), 1)
+        self.assertEqual((seen['handed']['lines'], got['countLines']), (Cn.line_rule(), Cn.line_rule()))
+        got, seen = go({7: (line, False, False)}, count_lines={'kinds': 'record', 'stretch': 3.0})
+        self.assertEqual((seen['handed']['lines'], got['countLines']), ({'kinds': 'record', 'stretch': 3.0},) * 2)
+        got, seen = go({})
+        self.assertIsInstance(got, SystemExit); self.assertIn("lacks the ways of kept sections: Z, path (com-pedestrian-hourly:9, way 7)", str(got))
+        # main hands --count-lines to run (L9)
+        handed = {}; was, argv = M.run, sys.argv
+        try:
+            M.run = lambda *a, **k: handed.update(k); sys.argv = ['model.py', 'melbourne', '--count-lines', 'record,3']; M.main()
+        finally: M.run, sys.argv = was, argv
+        self.assertEqual(handed['count_lines'], {'kinds': 'record', 'stretch': 3.0})
+
+    def test_a_section_or_second_count_matching_no_count_stops_the_read(self):
+        """Mend 3: a kept section, or a second count or the count it names, whose id matches no count was passed over
+        without a word; reading the counts now stops, naming them."""
+        from modellib import counts as Cn
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); d = os.path.join(tmp, 'shared', 'movement', 'x'); os.makedirs(d)
+        json.dump({'sources': [{'id': 'com-pedestrian-hourly'}], 'sites': [{'id': f'p:{i}', 'mode': 'walk', 'src': 0, 'lat': 0.0, 'lon': 0.0} for i in (1, 2)]},
+                  open(os.path.join(d, 'counts.json'), 'w'))
+        sec = {'sections': [{'way': 7, 'point': [1.0, 2.0]}], 'reason': 'r', 'judged': 'j'}
+        for K, stray in (({'counts': {'p:1': sec, 'p:9': sec}}, 'p:9'), ({'counts': {}, 'secondCounts': {'p:8': {'of': 'p:1'}}}, 'p:8'),
+                         ({'counts': {}, 'secondCounts': {'p:2': {'of': 'p:7'}}}, 'p:7')):
+            json.dump(K, open(os.path.join(d, 'count-sections.json'), 'w'))
+            with self.assertRaises(SystemExit) as e: Cn.load('x', tmp)
+            self.assertIn(f'match no count in counts.json: {stray}', str(e.exception))
+        json.dump({'counts': {'p:1': sec}, 'secondCounts': {'p:2': {'of': 'p:1'}}}, open(os.path.join(d, 'count-sections.json'), 'w'))
+        self.assertEqual([(s.sections is not None, s.second) for s in Cn.load('x', tmp)[0]], [(True, None), (False, {'of': 'p:1'})])
+
+    def test_the_knots_stop_where_the_quartile_lies_below_the_least(self):
+        """Mend 3: the walks about a centre's share fell to a step at the quartile where the log-normal's quartile lay below
+        the least (it does not today: Melbourne's 95,899 against 14,069); it now stops."""
+        from types import SimpleNamespace as NS
+        from modellib import loads as Ld
+        ends = NS(n0=0.0, x0=0.0, cell=100.0, h=1, w=2); xy = np.array([[50.0, 50.0], [150.0, 50.0]])
+        for lo, hi in ((100.0, 50.0), (100.0, 100.0), (0.0, 100.0)):
+            with self.assertRaises(SystemExit) as e: Ld.Inputs.centre_share(NS(ends=ends, present_within=lambda: np.array([[10.0, 1000.0]]), centre_knots={'least': lo, 'quartile': hi}), xy, 'fit')
+            self.assertIn('must lie above the least', str(e.exception))
+
+    def test_the_kept_sections_and_lines_take_what_the_rules_say(self):
+        """The review's survivors in the count lines and the kept sections: a count line of any kind takes no link off every
+        through-route (L7); a section takes only a link every vertex of which lies along its way (S4), and of those along it
+        within 2 m the nearest its point (S14); the ways' cache is keyed by the ways asked for and by the extract's size and
+        time (S12, S15)."""
+        import pickle, shapely
+        from modellib import counts as Cn, ways as Wy
+        cs = CountSections('test_a_count_line_takes_the_links_crossing_its_own_line'); row = lambda y: np.array([[-20.0, y], [20.0, y]])
+        # L7: a ring with a spur hanging off it; the line crosses only the spur
+        net = net_of([(0, 0), (40, 0), (40, 40), (0, 40), (20, -30), (20, 0)], [(0, 5), (5, 1), (1, 2), (2, 3), (3, 0), (5, 4)], 'path')
+        s = cs.site('com-transport-activity-counts:1:walk', line=[[18.0, -15.0], [22.0, -15.0]], x=20.0, y=-15.0)
+        Cn.match(net, [s], cs.G, graphs=None)
+        self.assertEqual((s.links, F.kept_out(s)), ([], Cn.LINE_WHY))
+        # S4 and S14 on the ladder
+        net = cs.ladder(); K = lambda w, q: {'sections': [{'way': w, 'point': list(q)}], 'reason': 'r', 'judged': 'j'}
+        a = cs.site('t:1', on=None, src='com-pedestrian-hourly', sections=K(7, (-19.5, 0.6)))        # 0.5 m from the west side, 0.6 m from the rung at 0
+        b = cs.site('t:2', on=None, src='com-pedestrian-hourly', sections=K(12, (1.0, 1.5)))         # the rung at 1.5 in two pieces
+        Cn.match(net, [a, b], cs.G, graphs=None, ways={7: (row(0.0), False, False), 12: (row(1.5), False, False)})
+        self.assertEqual([int(net.id[i]) for i, _ in a.links], [102]); self.assertEqual([int(net.id[i]) for i, _ in b.links], [104])
+        # S12, S15: the ways' cache
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); os.makedirs(os.path.join(tmp, '.geo', 'x', 'osm')); p = os.path.join(tmp, '.geo', 'x', 'osm', 'layers.pkl')
+        road = lambda w, x1: (shapely.LineString([(0, 0), (x1, 0)]), 7, False, False, False, '0', '', '', '', '', '', '', 'footway', '', '', {}, (w, {}))
+        pickle.dump({'road': [road(7, 10.0), road(9, 20.0)]}, open(p, 'wb'))
+        self.assertEqual(list(Wy.section_ways('x', [7], tmp)), [7]); self.assertEqual(list(Wy.section_ways('x', [9], tmp)), [9])
+        pickle.dump({'road': [road(7, 30.0), road(9, 20.0)]}, open(p, 'wb')); os.utime(p, (os.path.getatime(p), os.path.getmtime(p) + 60))
+        self.assertEqual(Wy.section_ways('x', [7], tmp)[7][0].tolist(), [[0.0, 0.0], [30.0, 0.0]])
+
+    def test_the_trips_that_join_nothing_are_counted_by_column_and_recorded(self):
+        """The review's survivors in the unjoined trips: summed by each column's own origins (X5), recorded by loads.load
+        (X6), and the log counting only the origins that send trips (X8)."""
+        from modellib import loads as Ld, components as Cm
+        net = grid_net(n=6); G = A.Graph(net, 'walk', 'metric')
+        O_xy = np.array([[60.0, 60.0], [5000.0, 5000.0], [5000.0, 5100.0]]); O = np.array([[10.0, 1.0], [40.0, 7.0], [0.0, 0.0]])
+        D_xy = np.array([[200.0, 200.0]]); D = np.ones((1, 1)); cols = [dict(o=0, d=0, beta=1.0, reach=3000), dict(o=1, d=0, beta=1.0, reach=3000)]
+        said = []; was = A.N.log
+        try:
+            A.N.log = lambda m, *a, **k: said.append(str(m))
+            L, st = A.run(G, O_xy, G.attach(O_xy, k=1, among='reached'), O, D_xy, G.attach(D_xy, k=1, among='reached'), D, cols, procs=1)
+        finally: A.N.log = was
+        np.testing.assert_allclose(st['unjoined'], [40.0, 7.0])
+        self.assertTrue(any('; 1 origins join nothing, their 47 trips lost' in m for m in said), said)
+        root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, root)
+        inp = small_city(root, k={'walk.amenity': 1}); amen = {c.key: c for c in Cm.components('sydney')}['walk.amenity']; real = Ld.A.run
+        def spy(*a, **kw):
+            L_, st_ = real(*a, **kw)
+            if kw.get('label') == amen.key: st_['unjoined'] = np.full(len(st_['trips']), 7.0)
+            return L_, st_
+        try:
+            Ld.A.run = spy; info = Ld.load(inp, amen, force=True)[1]
+        finally: Ld.A.run = real
+        self.assertEqual(info['unjoined'], [7.0] * len(info['trips']))

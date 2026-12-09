@@ -254,8 +254,10 @@ class Inputs:
         K = getattr(self, 'centre_knots', None)
         if not K: raise SystemExit('the walks about a centre are laid in two parts by the knots read from the fit\'s sites: model.run sets them')
         lo, hi = float(K['least']), float(K['quartile'])
+        if not hi > lo > 0:     # the line between the knots needs the quartile above the least (the review of round twelve)
+            raise SystemExit(f"the walks about a centre's knots: the quartile ({hi:,.1f}) must lie above the least ({lo:,.1f}), and the least above nought")
         rho = np.maximum(at_cells(self.present_within(), xy, self.ends, 0.0), 1e-9)
-        f = (np.clip((np.log(rho) - np.log(lo)) / (np.log(hi) - np.log(lo)), 0.0, 1.0) if hi > lo else (rho >= hi).astype(np.float64))
+        f = np.clip((np.log(rho) - np.log(lo)) / (np.log(hi) - np.log(lo)), 0.0, 1.0)
         return f if part == 'fit' else 1.0 - f
 
     def mall_cells(self):

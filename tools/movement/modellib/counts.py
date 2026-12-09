@@ -119,6 +119,9 @@ def load(city, root=N.ROOT):
     if os.path.exists(kept):
         with open(kept, encoding='utf-8') as f: KK = json.load(f)
         K, K2 = KK['counts'], KK.get('secondCounts') or {}
+        ids = {s.id for s in sites}
+        stray = sorted(set(K) - ids) + sorted(set(K2) - ids) + sorted({x['of'] for x in K2.values()} - ids)
+        if stray: raise SystemExit(f'{kept} names counts that match no count in counts.json: ' + ', '.join(stray))
         for s in sites:
             if s.id in K: s.sections = K[s.id]
             if s.id in K2: s.second = K2[s.id]
@@ -479,6 +482,20 @@ def kept_sections(net, sites, grid, kd=None, ways=None):
         if lost: s.way = f"its kept sections; none within {KEPT_M:.0f} m of the point along OpenStreetMap way {', '.join(lost)}"; continue
         s.links = [(i, 1.0) for i in sorted(set(got))]; s.way = 'its kept section' + ('s' if len(s.links) > 1 else '') + ' (count-sections.json)'
         p = np.array(grid.fwd(s.lon, s.lat), float); s.dist = float(_seg_dist(net, [i for i, _ in s.links], p)[0].min())
+
+
+def sections_or_stop(city, sites, root=N.ROOT):
+    """Stop the run, before anything is laid or written, where a kept section cannot be set (the orchestrator's mend 3 on
+    the review of round twelve): the bake's layers (`.geo/<city>/osm/layers.pkl`), which hold the sections' ways, not on
+    disk, or a section's way not among them. A run went on writing with those counts dropped. Names the sections."""
+    named = [s for s in sites if getattr(s, 'sections', None) and s.sections['sections']]
+    if not named: return
+    path = os.path.join(root, '.geo', city, 'osm', 'layers.pkl')
+    if not os.path.exists(path):
+        raise SystemExit(f"{city}: the kept sections' ways are read from {path}, which is not on disk; the sections: "
+                         + '; '.join(f"{s.name} ({s.id}, way {', '.join(str(x['way']) for x in s.sections['sections'])})" for s in named))
+    lost = [(s, look['way']) for s in named for look in (getattr(s, 'kept_look', None) or []) if not look.get('found', True)]
+    if lost: raise SystemExit(f"{city}: the bake's extract lacks the ways of kept sections: " + '; '.join(f'{s.name} ({s.id}, way {w})' for s, w in lost))
 
 
 def kept_look(sites):
