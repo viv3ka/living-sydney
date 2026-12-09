@@ -697,6 +697,25 @@ class LooseAcrossWater(unittest.TestCase):
         s.assertEqual(joins('wf', 8), (0, 0))   # a mapped path
         s.assertEqual(joins('ff', 8, 'river'), (0, 0))
 
+    def test_a_creek_whose_line_ends_by_a_street_counts_as_crossed_by_it(s):
+        # the drain's mapped line ends at y 5, 5 m beyond where the join would cross it, and no carriageway crosses it: a street
+        # runs along y 12 (7 m from its end) or y 17 (12 m). With CREEK_END the street crossing within WATER_NEAR of the
+        # line's end lets the bake's own lines join across it, as where it crosses the line
+        def joins(street_y, on=True):
+            net = paths.Net()
+            net.add([(-10.0, 0.0), (0.0, 0.0)], paths.attrs('footpath', True, False, 0), ('g',), ('f', 1, 1, 0))
+            net.add([(6.0, -20.0), (6.0, 20.0)], paths.attrs('footpath', True, False, 0), ('g',), ('f', 2, 1, 0))
+            L = dict(road=[], waterway=[], fence=[(LineString([(3, -50), (3, 5)]), 'drain', False, False, '0')], water=[], pier=[])
+            paths.S = {'NOWALK': paths.no_walk(L), 'WATERX': paths.water_crossings(L)}
+            ways = [np.array([(-20.0, street_y), (20.0, street_y)])]; CW = [dict(c=5, tn=False, deck=False)]
+            net.stats = collections.Counter(); was = paths.CREEK_END; paths.CREEK_END = on
+            try: n = len(paths.loose_joins(net, ways, CW))
+            finally: paths.CREEK_END = was
+            return n, net.stats['loose joins across a creek whose line ends by a street']
+        s.assertEqual(joins(12), (1, 1))
+        s.assertEqual(joins(17), (0, 0))
+        s.assertEqual(joins(12, on=False), (0, 0))
+
     def test_a_state_with_nowalk_and_no_waterx_stops_the_build(s):
         paths.S = {'NOWALK': []}
         with s.assertRaises(SystemExit) as e: paths.build()

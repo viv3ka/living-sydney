@@ -87,6 +87,9 @@ OWN_STREET = ('f', 'c', 'x', 'j')   # the bake's own lines along a street (sourc
                                     # the junction step's. A join between two of them may cross a creek (CREEK) where a
                                     # carriageway crosses it within WATER_NEAR: the street is the bridge, mapped or not
 CREEK = ('stream', 'drain', 'ditch')
+LOOSE_WATER = True             # a loose join across water only near a bridge, culvert or pier (above); off, as before ce0fbe8
+CREEK_END = True               # a creek whose mapped line ends within WATER_NEAR of a carriageway (into a culvert under it, or
+                               # stopping short beside it) counts as crossed by it there, at the line's end
 LOOSE_RAIL = True              # a loose join across a railway's track on the ground is refused unless it is a crossing (`rail_judge`)
 RAIL_HEAVY = ('rail', 'subway', 'light_rail', 'narrow_gauge')   # the tracks a walker does not cross but where mapped; trams may be
 RAIL_NEAR = 5.0                # a way on the ground that crosses the track within this of where the join would: a crossing
@@ -1450,37 +1453,43 @@ def loose_joins(net, ways, CW):
     """The joins `join_loose` lays: [(the line with the loose end, which end (0 or -1), the line it joins, the point on it)].
     One on the ground that crosses water (S['NOWALK']'s WET) is laid only where a bridge or culvert carrying a road or path
     lies within WATER_NEAR of each place it crosses (S['WATERX']), or, for a join between two of the bake's own lines along a
-    street (OWN_STREET) across a creek (CREEK), where a carriageway crosses that creek within WATER_NEAR. One across a
-    railway's track is laid only where `rail_judge` allows it; those it refuses are kept in net.rail_refused for
-    `rail_stations`."""
+    street (OWN_STREET) across a creek (CREEK), where a carriageway crosses that creek within WATER_NEAR (or, CREEK_END, the
+    creek's line ends within WATER_NEAR of one). One across a railway's track is laid only where `rail_judge` allows it; those
+    it refuses are kept in net.rail_refused for `rail_stations`."""
     idx, G, tree = walking_tree(net)
     deg = degrees(net, idx)
     cw = [shapely.linestrings(ways[i]) for i, f in enumerate(CW) if f['c'] <= 5 and not f['deck'] and not f['tn']]
     ct = STRtree(cw) if cw else None
-    wet = [(g, k) for g, k in S.get('NOWALK') or () if k in WET]
+    wet = [(g, k) for g, k in S.get('NOWALK') or () if k in WET] if LOOSE_WATER else []
     wk = [k for _, k in wet]; wet = np.asarray([g for g, _ in wet], dtype=object); wt = STRtree(wet) if len(wet) else None
     wx = S.get('WATERX') or []; xt = STRtree(wx) if wx else None
     road = np.asarray([shapely.linestrings(ways[i]) for i, f in enumerate(CW) if not f['tn']], dtype=object)
-    rt = STRtree(road) if len(road) else None; rx = {}; by_road = 0
+    rt = STRtree(road) if len(road) else None; rx = {}; by_road = by_end = 0
 
-    def road_over(h):   # where a carriageway crosses creek h
+    def road_over(h):   # where a carriageway crosses creek h, and (CREEK_END) the ends of its line within WATER_NEAR of one
         if h not in rx:
             q = rt.query(wet[h], predicate='intersects') if rt is not None else []
             pts = shapely.get_coordinates(shapely.intersection(road[q], wet[h])) if len(q) else np.zeros((0, 2))
-            rx[h] = shapely.multipoints(pts) if len(pts) else None
+            ends = np.zeros((0, 2))
+            if CREEK_END and rt is not None:
+                e = shapely.get_coordinates(wet[h])[[0, -1]]
+                ends = np.array([x for x in e if len(rt.query(shapely.points(x), predicate='dwithin', distance=WATER_NEAR))]).reshape(-1, 2)
+            rx[h] = (shapely.multipoints(pts) if len(pts) else None, shapely.multipoints(ends) if len(ends) else None)
         return rx[h]
 
     def unbridged(seg, own):
-        nonlocal by_road
-        h = wt.query(seg, predicate='intersects'); h = h[shapely.crosses(wet[h], seg)]; streeted = False
+        nonlocal by_road, by_end
+        h = wt.query(seg, predicate='intersects'); h = h[shapely.crosses(wet[h], seg)]; streeted = ended = False
         for h_ in h.tolist():
             for x in shapely.get_coordinates(shapely.intersection(wet[h_], seg)):
                 P = shapely.points(x)
                 if xt is not None and len(xt.query(P, predicate='dwithin', distance=WATER_NEAR)): continue
-                if own and wk[h_] in CREEK and road_over(h_) is not None and shapely.distance(road_over(h_), P) <= WATER_NEAR:
-                    streeted = True; continue
+                if own and wk[h_] in CREEK:
+                    over, end = road_over(h_)
+                    if over is not None and shapely.distance(over, P) <= WATER_NEAR: streeted = True; continue
+                    if end is not None and shapely.distance(end, P) <= WATER_NEAR: ended = True; continue
                 return True
-        by_road += streeted
+        by_road += streeted; by_end += ended and not streeted
         return False
     judge = rail_judge(net) if LOOSE_RAIL and S.get('RAIL') else None; net.rail_refused = []
     new = []
@@ -1507,6 +1516,7 @@ def loose_joins(net, ways, CW):
                 if no: net.rail_refused.append((tuple(p), tuple(tp), level(L), L, no)); continue
             new.append((i, e, idx[g_], tuple(tp)))
     net.stats['loose joins across a creek where a street crosses it'] = by_road
+    if CREEK_END: net.stats['loose joins across a creek whose line ends by a street'] = by_end
     if judge is not None:
         net.report['rail'] = dict(judge.n); net.stats.update({f'loose joins across a track: {k}': v for k, v in judge.n.items()})
         log('loose joins across a track', dict(judge.n))
