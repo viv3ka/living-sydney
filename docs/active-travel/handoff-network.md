@@ -5276,3 +5276,142 @@ All in `/private/tmp/claude-501/s/061021500201/scratchpad/n17/` (scratch, cleare
   `check-flinders-base.jpg`, `up-mel-cut.jpg`, `up-syd-cut.jpg`, `up-syd-unreached.jpg`; a `twice-mel-cut1.jpg`,
   `twice2-mel-cut1n.jpg`, `twice-syd-cut.jpg`, `rosebud-median.jpg`, `rosebud-zoom.jpg`; c `spine2-edge.jpg`,
   `spine2-shrine.jpg`, `spine2-syd7.jpg`
+
+## 10 December 2026: city8, with the kerb carry and its guard, passages laid below the street and joined up, and lines down pedestrian areas
+
+City8 is baked in both cities from 5e26fd9, each from the state city7 was baked from, with round 17's three decisions on
+(b, e, c) beside `BESIDE_PREV` and the crossing ends (`'move'`, which `'carry'` includes). The corner rule (a) stays off.
+Nothing is committed into `web/public`, and nothing is packed, pinned, pushed or merged.
+
+| Commit | What |
+|---|---|
+| 5e26fd9 | the bake's rules: `LOOSE_KERB = 'carry'` and `KERB_GUARD`, `LEVEL_BURIED` and `BURIED_UP`, `PLAZA_SPINE`; `plaza_tags` |
+| (last) | this note |
+
+The tests: 324 in `tools/bake/tests`, all pass (`test_plaza.py` gains a test of `plaza_tags` on a small extract it writes; the
+three tests that held the rules off now hold them on).
+
+**The areas' tags.** `PLAZA_SPINE` leaves out an area on a bridge or deck, or at another level than the ways that meet it, by
+tags that `osm_extract` drops (level, layer, bridge and the rest). Round 17's runs read them from the extract by a scratch
+script. 5e26fd9 makes that the bake's: `plaza_tags` reads them from `GEO/osm/city.osm.pbf`, as `carpark_outlines` does the car
+parks, the state keeps them from now on, and `paths.py tiles` reads them from the extract when the state has none, as city7's
+state has not. On both cities it gives the same areas, tags and outlines as round 17's runs used (999 and 741 areas).
+
+**For your rebake.** `paths.py tiles` now reads the city's extract, `.geo/<city>/osm/city.osm.pbf` relative to where it
+runs (the state's `GEO`), for the pedestrian areas' tags. Without it the bake logs "no OpenStreetMap extract" and goes on
+with no tags, and its p tiles will differ from city8's. The log line to look for is "pedestrian areas' tags 999" in Sydney
+and "741" in Melbourne. The extracts are those of 4 December: Sydney's sha256 ce480d2d…f9454, the same file as the main
+checkout's; Melbourne's e86536516983c9ce76b24ca6c25b59adccfee8efbc7e559f65078d981a495e93, which the main checkout does not
+have at that path (mine is at `.geo/melbourne/osm/city.osm.pbf` in this worktree, to read or clone).
+
+### City8
+
+`/private/tmp/claude-501/s/061021500201/scratchpad/n18/bake8.sh` copied city7 to `web/public/<city>/city8` with `cp -cR` and
+ran `paths.py tiles` into it from `n14/state2-<city>.pkl` (the state city7 was baked from), at 5e26fd9 with a clean tree; both
+cities at once.
+
+| | Sydney | Melbourne |
+|---|---:|---:|
+| city8's version (`meta.json` v) | 9d1556aeba | ea750b0a52 |
+| city7's | e57c8acd7c | 961d66dc70 |
+| p tiles that differ from city7's | 730 of 4,364 | 1,049 of 3,769 |
+| other files that differ | `meta.json`, `stations.json` and their `.gz` | the same |
+| the bake's time, peak memory | 24 min 14 s, 10.7 GB | 34 min 31 s, 17.9 GB |
+
+Everything else in city8 is city7's, copied. The three rules in the bake, against round 17's measures of each alone:
+
+| | Sydney, city8 | Sydney, measured | Melbourne, city8 | Melbourne, measured |
+|---|---:|---:|---:|---:|
+| joins along the kerb refused: meeting a walked line beside it; joined to one | 125; 83 | 125; 83 | 304; 173 | 304; 173 |
+| kept as the way across; kept by the guard | 86; 26 | 86; 26 | 99; 132 | 100; 131 |
+| pieces below the street joined up to an entrance; with none within 150 m | 18; 4 | 18; 4 | 33; 2 | 33; 2 |
+| pedestrian areas given a middle line; metres laid | 82; 19,546 | 83; 19,499 | 85; 16,729 | 85; 16,729 |
+
+Where they differ, by one, the rules meet: Sydney has one area fewer with a middle line, and Melbourne one join fewer kept
+as the way across and one more kept by the guard. I have not traced which.
+
+### The reader's check, city7 to city8
+
+`n9/beside_check2.py`, the reader's check as copied in round 9, from every place a closed link met the rest (4,324 in
+Sydney, 6,098 in Melbourne) to every node within 250 m before: 802,722 pairs in Sydney, 1,255,346 in Melbourne.
+
+| | Sydney | Melbourne |
+|---|---:|---:|
+| walking links closed | 3,933, 44.35 km | 5,791, 50.90 km |
+| main walking piece | 50,368.2 → 50,392.6 km | 62,866.3 → 62,890.5 km |
+| pieces cut from the main walking piece | 6, 0.170 km | 0 |
+| marked nodes left with no walked link, or walked with the mark gone | 1, Marrickville Station's (below) | 2, each with a new mark of its kind 0.4 m away (below) |
+| walks over 30.5 m longer | 29,698 pairs (3.70%) | 27,749 (2.21%) |
+| of them between a passage and the street, within the passages, or through one | 28,783 | 27,749 |
+| of them on or through a street tagged below the ground (below) | 915 | 0 |
+| **any other walk over 30.5 m longer** | **0** | **0** |
+| new dead ends (two walked links before, one after) | 272, 1.8 km; 1 over 50 m | 345, 2.2 km; 3 over 50 m |
+
+Sydney's six cut pieces are round 17's passage measure's, place for place: 101 m and 7 m of a shopping centre's lower floor at
+-33.71411, 150.31028 with no entrance mapped within 150 m (`syd8-cut.jpg`), 27 m of a service way's walked edge (below), two
+short paths at -33.88412, 151.20647, 10 m of steps at -33.79742, 151.18122 and 8 m at -33.92983, 151.14038. The new dead ends
+are the two rules' sums (guard 116 and 293, passages 156 and 52). The four over 50 m are where steps or a path tagged wholly below ground
+met the street. A lane's walked edge at -33.79436, 151.13831, 35 m from North Ryde Station's place (97 m, `syd8-deadend.jpg`), was
+joined to steps tagged wholly below ground; the steps are laid below and the edge now ends there. In Melbourne three lines on
+the street end where their joins down to steps laid below were: two by Parliament Station (70 m at -37.81202, 144.97345 and
+61 m at -37.81021, 144.97263, `mel8-deadend.jpg`) and one by Flagstaff Station (58 m at -37.81166, 144.95679).
+
+**How the walks are sorted** (`n18/beside_check18.py`, the reader's check with the sorting added). A passage is a link of
+city8 given the tunnel flag that city7's walked without it, or a new link with the flag (`BURIED_UP`'s joins). A walk is
+between a passage and the street where one end is a node whose walked links all have the flag and one of them is a passage's,
+within the passages where both ends are, and through a passage where city7's walk went along a link laid below in city8
+(found by tile and id, or by every vertex lying within 0.5 m of one, as a passage cut anew gets new ids) or along a closed
+link meeting one. I tried the sorting on round 17's passage run (`n17/up` against `n17/base`), where every walk lengthened is
+the passages' doing. Its first versions left 229, then 91, pairs unsorted, at passages whose links were split or curved, and I
+mended each case. The last leaves none in either city.
+
+### Streets tagged below the ground
+
+`LEVEL_BURIED` lays every way whose level tag is wholly below 0 as in a tunnel, streets too. Sydney's state has 96 streets
+(43.2 km, most of them motorways in cuttings, which no one walks) tagged so with no tunnel or bridge tag, and Melbourne's 8
+(0.49 km). Their walked links laid below are 0.37 km in Sydney and 4 m in Melbourne. In Sydney they lengthen 915 pairs by over 30.5 m (547
+from 22 places on such a street, 368 from 13 through one):
+
+- -33.63030, 150.90500 (`syd8-street-below.jpg`): a secondary road (768693193, 67 m, `level=-1`) south of a roundabout,
+  under construction on the aerial. Its footpath is laid below (grey), the crossings at both its ends are gone (red), and
+  walks round it are up to 93 m longer.
+- -33.86832, 151.19650 (`syd8-street-below2.jpg`): a service way into a building tagged below ground. Its walked edge (27 m)
+  is laid below and cut off, one of the six cut pieces; 466 pairs from it are not reached.
+- service lanes at -33.90367, 151.19014 and -33.90324, 151.18996 (94 and 92 m walked), and others of 50 m or less.
+
+I counted these apart because they are not the passages you decided on. A narrower `below` (ways of class 8 and over, no
+streets) would keep them walked at the street; I have not built or measured it.
+
+### `stations.json`
+
+One entry changes in each city, each by one node:
+
+- Sydney: Marrickville Station (220410), one of its four nodes moved 2.7 m, from -33.91395, 151.15332 to -33.91398,
+  151.15331 (`syd8-marrickville.jpg`). It comes from the passages: round 17's passage run moves it the same, and the kerb
+  carry's run moves nothing. The old node is the mark the check counts gone.
+- Melbourne: Showgrounds Station (vic:rail:SGS), one of three nodes moved 0.4 m at -37.78324, 144.91456
+  (`mel8-showgrounds.jpg`), where an area's middle line is joined (round 17's area run moves it the same). The other mark moved
+  is a stop's node at -37.70447, 144.91599 (`mel8-stop.jpg`), where an area's middle line along the footway is joined at it.
+
+### Where the bake is
+
+city8 in `web/public/<city>/city8` of this worktree, beside city7, neither committed (`web/public` is not tracked). Nothing
+is packed, pinned, pushed or merged. The rules on: `BESIDE_PREV`, `LOOSE_KERB = 'carry'`, `KERB_GUARD`, `LEVEL_BURIED`,
+`BURIED_UP`, `PLAZA_SPINE`, `CORNER_OWN = True`. Off: `CORNER_OWN = 'mapped'`, `LOOSE_TWICE`.
+
+### Where things are
+
+All in `/private/tmp/claude-501/s/061021500201/scratchpad/n18/` (scratch, cleared by a reboot):
+
+- `bake8.sh`, `bake8-<city>.log` (the bake: commit, times, memory, the step's log and stats)
+- `compare8.sh CITY` (city8 against city7 file by file)
+- `beside_check18.py` (the reader's check with the walks sorted by passage; `STATE=` the state, `PASS_OUT=` the
+  lengthened pairs), `check8b-<city>.txt` (city7 to city8), `check8-<city>.pkl` (the lengthened pairs), `try*-up-<city>.txt`
+  (the sorting tried on round 17's passage run)
+- `stations18.py CITY BEFORE AFTER`, `stations8-<city>.txt`
+- `streetsbelow18.py CITY RUN` (walked links laid below from a street tagged so, on a round 17 run with its sources)
+- `tagscheck18.py CITY` (`plaza_tags` against round 17's tags)
+- `pics8.sh` and `pics/`: `syd8-cut.jpg`, `syd8-deadend.jpg`, `syd8-marrickville.jpg`, `syd8-street-below.jpg`,
+  `syd8-street-below2.jpg`, `mel8-deadend.jpg`, `mel8-showgrounds.jpg`, `mel8-stop.jpg`. Each shows city8's walked links in cyan,
+  pieces off the main one in magenta, links with the tunnel flag in grey, what city7 had and city8 lacks in red, what city8
+  adds in green, and the state's station entrances as yellow rings.
