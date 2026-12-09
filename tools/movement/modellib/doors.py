@@ -4,8 +4,10 @@ nodes no walk can leave and the end of Aird Street, a lane behind the centre, wh
 Airport's terminal cell joined only the forecourt's footpaths, a piece cut off from the rest. Now:
 
 - a trip end joins the walking network's main piece (assign.Graph.main: the largest set of nodes each of which a walk can
-  reach from every other) where it lies within reach, and a piece of its own only where it does not (a town the main
-  piece does not reach, Portarlington on the Bellarine);
+  reach from every other) where it lies within reach, and joins a place of its own (assign.Graph.places: a piece of 25 km
+  of links or more, the Bellarine, or one holding a wharf beyond the near reach of the main piece, Cockatoo and Scotland
+  Islands) only where its own nearest node lies on that place, as before the rule; a fragment, every other piece off the
+  main one, only where the main piece lies beyond both reaches;
 - a cell whose middle lies in a large building (a footprint of BUILDING_M2 or more, from the city's extract) joins at the
   building's doors: each entrance mapped on its outline (entrance=*, but not an emergency exit, a service door, a garage or
   a car park's), at the node of the main piece nearest it within DOOR_REACH_M, at a cost of the walk from the cell's middle
@@ -14,11 +16,15 @@ Airport's terminal cell joined only the forecourt's footpaths, a piece cut off f
   not on a service way's edges alone (a lane, a drive or an alley behind it: assign.Graph.lane_only), else the nearest of
   the main piece;
 - every other point joins the main piece's nearest nodes, as before;
-- where the main piece lies beyond reach and within the far reach (600 m), a point joins its nearest node there before any
-  piece of its own (the orchestrator's word, 9 December 2026: 0.35% of Sydney's trip ends' weight and 0.49% of Melbourne's
-  joined only a piece the main one lay 150 m or more from);
-- a stop joins its marked nodes (assign.Graph.attach_marked) on the main piece where any lie within reach, else all of them
-  as before: with the main piece alone, Showgrounds Station and 95 stops whose marked nodes lie off it lost their walks.
+- where the main piece (or a point's own place) lies beyond reach and within the far reach (600 m), a point joins its
+  nearest node there before a fragment (the orchestrator's word, 9 December 2026: 0.35% of Sydney's trip ends' weight and
+  0.49% of Melbourne's joined only a piece the main one lay 150 m or more from; then the places, for Cockatoo Island, whose
+  28 cells the step sent 300 m and more across the harbour; then a place for its own points alone, for Garden Island,
+  whose cells on a fragment the step sent to Fort Denison, 469 m across the water);
+- a stop joins its marked nodes (assign.Graph.attach_marked) on the main piece, or on the place its own nearest node lies
+  on, where any lie within reach, else that pool as a cell joins it, within 60 m, else its nearest node within 600 m, else
+  its marked nodes as before: with the main piece alone, Showgrounds Station and 95 stops whose marked nodes lie off it
+  lost their walks.
 
 Riding joins as before: a rider leaves a bicycle at a rack, not a door.
 """
@@ -26,20 +32,22 @@ import os, pickle, time
 
 import numpy as np
 
-from . import network as N
+from . import network as N, assign as A
 
 BUILDING_M2 = 2500.0     # a large building: its footprint a quarter of a 100 m cell or more, where a cell's middle may lie
 DOOR_ON_M = 1.5          # an entrance is a building's door where it lies this near the building's outline
 DOOR_REACH_M = 30.0      # a door joins the main piece at its nearest node within this
 NOT_DOORS = ('emergency', 'service', 'garage', 'parking')    # entrance=* values that are not where people come out
-RULE = 'doors-3'
+RULE = 'doors-4'
 READ = 'doors-2'         # what reading the extract rests on (read's cache), unchanged by the rule's later steps
 
 
 def describe():
-    return (f'{RULE}: the main piece within reach, else its nearest node within 600 m; in a building of {BUILDING_M2:.0f} m2 or more, at '
+    return (f'{RULE}: the main piece, or a place of its own (a piece of {A.PLACE_M / 1000:.0f} km or more, or one with a wharf beyond '
+            f'{A.PLACE_NEAR_M:.0f} m of the main piece) where the nearest node lies on it, within reach, else the nearest node within 600 m; in a building of {BUILDING_M2:.0f} m2 or more, at '
             f'its doors (within {DOOR_ON_M} m of its outline, not {", ".join(NOT_DOORS)}) joined within {DOOR_REACH_M:.0f} m, else at '
-            f'the nearest nodes off its lanes; the stops at their marked nodes on the main piece where any lie within reach')
+            f'the nearest nodes off its lanes; the stops at their marked nodes on the main piece or their place where any lie '
+            f'within reach, else as a cell joins within 60 m')
 
 
 class Doors:
@@ -122,13 +130,13 @@ def join(G, xy, D, k=6, reach=150.0, far=600.0):
     where none; costs (n, k), inf where none)."""
     import shapely
     xy = np.asarray(xy, float).reshape(-1, 2)
-    nodes, cost = G.attach(xy, k=k, reach=reach, far=far, among='main')
+    nodes, cost = G.attach(xy, k=k, reach=reach, far=far, among='reached')
     if D.tree is None or not len(xy): return nodes, cost
     pi, bi = D.tree.query(shapely.points(xy), predicate='within')
     if not len(pi): return nodes, cost
     o = np.argsort(pi, kind='stable'); pi, bi = pi[o], bi[o]; keep = np.ones(len(pi), bool); keep[1:] = pi[1:] != pi[:-1]
     pi, bi = pi[keep], bi[keep]                               # a point in two buildings (one within another): the first
-    dn, dd = G.nearest(D.xy, 1, DOOR_REACH_M, 'main') if len(D.xy) else (np.zeros((0, 1), np.int64), np.zeros((0, 1)))
+    dn, dd = G.nearest(D.xy, 1, DOOR_REACH_M, 'reached') if len(D.xy) else (np.zeros((0, 1), np.int64), np.zeros((0, 1)))
     door_ok = dn[:, 0] >= 0
     by = {}
     for j in np.nonzero(door_ok)[0]: by.setdefault(int(D.on[j]), []).append(j)

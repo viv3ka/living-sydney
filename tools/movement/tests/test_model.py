@@ -3235,9 +3235,10 @@ class EndsWherePeopleComeOut(unittest.TestCase):
         self.assertEqual(sorted(int(n) for n in G.attach(p, k=6, reach=150.0, far=300.0, among='main')[0][0] if n >= 0), [17, 18])
 
     def test_a_stop_joins_its_marked_nodes_on_the_main_piece_where_any_lie_within_reach(self):
-        """A stop's marked nodes on the main piece where any lie within reach, else all of them as before: a stop whose
-        marked nodes all lie off the main piece keeps its walks (Showgrounds Station and 95 stops lost them with the rule as
-        first built)."""
+        """A stop's marked nodes on the main piece where any lie within reach; a stop whose marked nodes all lie off it joins
+        the main piece as a cell does, within 60 m, else its nearest node within 600 m (the orchestrator's word, 9 December
+        2026: with the main piece alone Showgrounds Station and 95 stops lost their walks, and keeping their marked nodes
+        kept them on the platform's stubs)."""
         from modellib import loads as Ld
         from types import SimpleNamespace as NS
         G = A.Graph(self.street(), 'walk', 'metric'); marked = np.array([6, 24, 25])
@@ -3246,16 +3247,86 @@ class EndsWherePeopleComeOut(unittest.TestCase):
         self.assertEqual([int(n) for n in both if n >= 0], [24, 25, 6])                             # the island's nearest
         on = G.attach_marked(p[:1], marked, 40.0, k=4, among='main')[0][0]
         self.assertEqual([int(n) for n in on if n >= 0], [6])
-        off = G.attach_marked(p, np.array([24, 25]), 40.0, k=4, among='main')[0]
-        self.assertEqual(sorted(int(n) for n in off[0] if n >= 0) + sorted(int(n) for n in off[1] if n >= 0), [24, 25])   # all off: kept
+        off_n, off_c = G.attach_marked(p, np.array([24, 25]), 40.0, k=4, fallback=dict(k=4, reach=60.0, among='main'), among='main')
+        self.assertTrue(bool(G.main()[off_n[off_n >= 0]].all()))                                   # all off: the main piece instead
+        self.assertEqual(int(off_n[0, 0]), 7); self.assertAlmostEqual(float(off_c[0, 0]), float(np.hypot(3.0, 28.0)))
         seen = []
         Gf = NS(attach_marked=lambda xy, marked, reach, k, fallback, **kw: seen.append(kw.get('among')) or 'ok')
         for flag in (False, True):
             inp = NS(graph=lambda mode: Gf, net=NS(ntype=np.zeros(3, int)), ends_at_doors=flag)
             Ld._stop_attach(inp, NS(cls='bus'), p); Ld._stop_attach(inp, NS(cls='rail'), p)
-        self.assertEqual(seen, [None, None, 'main', 'main'])
+        self.assertEqual(seen, [None, None, 'reached', 'reached'])
         from modellib import doors as Dr
-        self.assertEqual(Dr.RULE, 'doors-3'); self.assertIn('stops', Dr.describe()); self.assertIn('600', Dr.describe())
+        self.assertEqual(Dr.RULE, 'doors-4'); self.assertIn('stops', Dr.describe()); self.assertIn('600', Dr.describe()); self.assertIn('place', Dr.describe())
+
+    @staticmethod
+    def shore():
+        """The main piece: a footpath along north 0 from east 0 to 400, a node every 25 m (nodes 0 to 16). Off it: an island
+        at north 400 holding a wharf (17 to 19); a jetty 34 m off holding a wharf (20, 21); a piece without a wharf at north
+        200 (22, 23); a long piece of 25 km at north 5000 (24 to 26); a piece of 24.9 km at north -5000 (27, 28); a piece
+        2 km off holding a stop (29, 30); a fragment holding a station's entrance at north 340 (31, 32), 165 m from the island
+        and 330 m from the main piece (Garden Island, by Fort Denison)."""
+        xy = ([(25.0 * i, 0.0) for i in range(17)] + [(100.0, 400.0), (125.0, 400.0), (150.0, 400.0)] + [(300.0, 34.0), (300.0, 60.0)]
+              + [(350.0, 200.0), (375.0, 200.0)] + [(0.0, 5000.0), (12500.0, 5000.0), (25000.0, 5000.0)] + [(0.0, -5000.0), (24900.0, -5000.0)]
+              + [(200.0, 2000.0), (225.0, 2000.0)] + [(300.0, 340.0), (325.0, 340.0)])
+        ends = [(i, i + 1) for i in range(16)] + [(17, 18), (18, 19), (20, 21), (22, 23), (24, 25), (25, 26), (27, 28), (29, 30), (31, 32)]
+        net = net_of(xy, ends); net.ntype[[18, 20]] = 3; net.ntype[29] = 2; net.ntype[31] = 1
+        return net
+
+    def test_a_place_apart_is_a_long_piece_or_one_with_a_wharf_beyond_the_near_reach(self):
+        """The orchestrator's word on the pieces, 9 December 2026 (R2): a piece off the main one is a place of its own where
+        it holds 25 km of walking links or more (the break in both cities' pieces: 18.7 to 32.1 km in Sydney, 20.6 to 392.5
+        km in Melbourne), or holds a wharf and lies beyond the near reach (150 m) of the main piece (Cockatoo Island, 305 m
+        off); every other is a fragment (Bayview's jetty, 34 m off with a wharf)."""
+        self.assertEqual((A.PLACE_M, A.PLACE_NEAR_M), (25000.0, 150.0))
+        G = A.Graph(self.shore(), 'walk', 'metric'); pl = G.places()
+        self.assertEqual([int(n) for n in np.nonzero(pl)[0]], [17, 18, 19, 24, 25, 26])
+        self.assertTrue(bool(G.main()[:17].all())); self.assertFalse(bool(G.main()[17:].any()))
+        self.assertEqual(sorted(int(n) for n in G.pool('reached')[0]), list(range(17)))                  # a point on no place: the main piece
+        self.assertEqual(sorted(int(n) for n in G.pool('reached', place=int(G.pieces()[18]))[0]), list(range(20)))   # on the island
+
+    def test_a_cell_joins_the_main_piece_or_a_place_apart_and_a_fragments_cell_the_main_piece(self):
+        from modellib import doors as Dr
+        G = A.Graph(self.shore(), 'walk', 'metric'); D = Dr.Doors.of([], np.zeros((0, 2)), [])
+        p = np.array([[120.0, 410.0], [362.0, 210.0], [305.0, 45.0], [12000.0, 5010.0], [210.0, 2010.0]])
+        nodes, cost = Dr.join(G, p, D)
+        got = [sorted(int(n) for n in r if n >= 0) for r in nodes]
+        self.assertEqual(got[0], [17, 18, 19])                                   # the island's cell keeps the island
+        self.assertEqual(got[1], [14])                                           # the fragment's: the main piece's nearest within 600 m
+        self.assertAlmostEqual(float(cost[1, 0]), float(np.hypot(12.0, 210.0)))
+        self.assertTrue(bool(G.main()[got[2]].all()) and len(got[2]) > 0)         # by the jetty: the main piece's nodes alone
+        self.assertEqual(got[3], [25])                                           # the long piece's
+        self.assertEqual(got[4], [29, 30])                                       # 2 km off: its piece, as before
+
+    def test_a_fragment_nearer_an_island_than_the_mainland_joins_the_mainland(self):
+        """The orchestrator's word, 9 December 2026: a cell or a stop joins a place only where its own nearest node lies on
+        that place; every other point joins the main piece alone. Garden Island's cells, on a fragment, had been sent by the
+        far step to Fort Denison, 469 m across the water, the main piece lying 531 m off."""
+        from modellib import loads as Ld, doors as Dr
+        from types import SimpleNamespace as NS
+        net = self.shore(); G = A.Graph(net, 'walk', 'metric'); D = Dr.Doors.of([], np.zeros((0, 2)), [])
+        nodes, cost = Dr.join(G, np.array([[300.0, 330.0]]), D)
+        self.assertEqual(sorted(int(n) for n in nodes[0] if n >= 0), [12]); self.assertAlmostEqual(float(cost[0, 0]), 330.0)
+        inp = NS(graph=lambda mode: G, net=net, ends_at_doors=True)
+        n, c = Ld._stop_attach(inp, NS(cls='rail'), np.array([[310.0, 335.0]]))       # the island's wharf lies within its reach
+        self.assertEqual([int(x) for x in n[0] if x >= 0][:1], [12]); self.assertAlmostEqual(float(c[0, 0]), float(np.hypot(10.0, 335.0)))
+        self.assertFalse(bool(G.places()[n[0][n[0] >= 0]].any()))
+
+    def test_a_stop_off_the_main_piece_and_the_places_joins_as_a_cell_does(self):
+        """A stop on a place keeps its marked nodes there (Cockatoo Island Wharf); a stop whose marked nodes lie on a
+        fragment joins the pool as a cell does, within 60 m, else its nearest node within 600 m (Showgrounds Station); where
+        the pool lies further, its marked nodes as before."""
+        from modellib import loads as Ld
+        from types import SimpleNamespace as NS
+        net = self.shore(); G = A.Graph(net, 'walk', 'metric'); inp = NS(graph=lambda mode: G, net=net, ends_at_doors=True)
+        n, c = Ld._stop_attach(inp, NS(cls='rail'), np.array([[125.0, 405.0], [300.0, 40.0]]))
+        self.assertEqual([int(x) for x in n[0] if x >= 0], [18]); self.assertEqual(float(c[0, 0]), 0.0)      # the island's wharf
+        self.assertTrue(bool(G.main()[n[1][n[1] >= 0]].all())); self.assertEqual(int(n[1, 0]), 12)          # the jetty's: ashore
+        self.assertAlmostEqual(float(c[1, 0]), 40.0)
+        n, c = Ld._stop_attach(inp, NS(cls='bus'), np.array([[200.0, 2005.0]]))
+        self.assertEqual(int(n[0, 0]), 29); self.assertEqual(float(c[0, 0]), 0.0)                           # 2 km off: as before
+        n, c = Ld._stop_attach(NS(**{**vars(inp), 'ends_at_doors': False}), NS(cls='rail'), np.array([[300.0, 40.0]]))
+        self.assertEqual(int(n[0, 0]), 20)                                                                  # without the rule
 
     def test_a_large_buildings_ends_come_out_at_its_doors(self):
         from modellib import doors as Dr
@@ -3348,7 +3419,7 @@ class EndsWherePeopleComeOut(unittest.TestCase):
         for flag in (False, True):
             inp = NS(graph=lambda mode: G, net=NS(ntype=np.zeros(3, int)), ends_at_doors=flag)
             Ld._stop_attach(inp, NS(cls='bus'), p); Ld._stop_attach(inp, NS(cls='rail'), p)
-        self.assertEqual([f.get('among') for f in seen], [None, None, 'main', 'main'])
+        self.assertEqual([f.get('among') for f in seen], [None, None, 'reached', 'reached'])
 
     def test_the_rule_is_recorded_beside_the_models_other_choices(self):
         from modellib import params as Pm, doors as Dr
@@ -3356,3 +3427,9 @@ class EndsWherePeopleComeOut(unittest.TestCase):
         self.assertEqual(c['fallback'], [Dr.BUILDING_M2, Dr.DOOR_ON_M, Dr.DOOR_REACH_M]); self.assertIn('BUILDING_M2', c['src']); self.assertEqual(c['standing'], 'assumed')
         for w in ('no', 'nobody', 'nothing', 'none', 'own'): self.assertNotRegex(c['why'], rf'\b{w}\b')
         self.assertLessEqual(c['why'].count('assum'), 1)
+        # the places apart beside it (the orchestrator's word on the pieces, 9 December 2026: R2)
+        self.assertNotIn('walkPlacesApart', Pm.choices())
+        c = Pm.choices(ends_at_doors=True)['walkPlacesApart']
+        self.assertEqual(c['fallback'], [A.PLACE_M, A.PLACE_NEAR_M]); self.assertIn('PLACE_M', c['src']); self.assertEqual(c['standing'], 'assumed')
+        for w in ('no', 'nobody', 'nothing', 'none', 'own'): self.assertNotRegex(c['why'], rf'\b{w}\b')
+        self.assertLessEqual(c['why'].count('assum'), 1); self.assertIn('wharf', c['why']); self.assertIn('Cockatoo', c['why'])

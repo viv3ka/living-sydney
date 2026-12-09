@@ -48,6 +48,12 @@ EPS = 0.01            # metres added to every edge, so that no edge costs nothin
 KIND_ORDER = ('crossing', 'footpath', 'mall', 'steps', 'path', 'track', 'shared', 'cycleway', 'lane', 'street')
 RANK = np.full(len(N.KINDS), len(KIND_ORDER), np.int8)
 for _r, _k in enumerate(KIND_ORDER): RANK[N.K[_k]] = _r
+# A piece of the network off its main one is a place of its own (an island, a shore reached by boat, the Bellarine) where it
+# holds PLACE_M of links or more, or holds a wharf and lies beyond PLACE_NEAR_M of the main piece; every other is a fragment
+# the map leaves unjoined (the orchestrator's word on the pieces, 9 December 2026: R2). The length stands on the break in
+# both cities' pieces, 18.7 to 32.1 km in Sydney and 20.6 to 392.5 km in Melbourne; the reach is a cell's near reach.
+PLACE_M = 25000.0
+PLACE_NEAR_M = 150.0
 BINS = np.arange(0, 6001, 50.0)   # metres: the histogram of trip lengths kept for each column
 
 
@@ -266,6 +272,7 @@ class Graph:
             fw[gap] = bw[gap] = net.length[gap].astype(np.float64) * PUSH
             use = net.ride | gap; back = (net.ride & ~net.oneway) | gap
         i = np.nonzero(use)[0]; j = np.nonzero(back)[0]
+        self._links = (net.a[i], net.b[i], net.length[i].astype(np.float64)); self._wharf = np.asarray(getattr(net, 'ntype', np.zeros(len(net.nkey), np.uint8))) == 3   # for places()
         src = np.concatenate([net.a[i], net.b[j]]); dst = np.concatenate([net.b[i], net.a[j]])
         cost = np.concatenate([fw[i], bw[j]]) + EPS; link = np.concatenate([i, j]); d = np.concatenate([np.zeros(len(i), np.int8), np.ones(len(j), np.int8)])
         keep = src != dst
@@ -307,34 +314,77 @@ class Graph:
             self._nk = np.where(out < mx, out, np.where(inn < mx, inn ^ np.uint64(0x9E3779B97F4A7C15), mx))
         return self._nk
 
-    def main(self):
-        """Whether each node lies in the graph's main piece: the largest set of nodes each of which a trip can reach from every
-        other (strongly joined). A trip end joined to a node off it can neither leave nor be reached from most of the city."""
-        if '_main' not in self.__dict__:
+    def pieces(self):
+        """Each node's piece: the sets of nodes each of which a trip can reach from every other (strongly joined)."""
+        if '_lab' not in self.__dict__:
             from scipy.sparse import coo_matrix
             from scipy.sparse.csgraph import connected_components
-            _, lab = connected_components(coo_matrix((np.ones(len(self.src)), (self.src, self.dst)), shape=(self.n, self.n)), directed=True, connection='strong')
-            m = np.zeros(self.n, bool)
+            self._lab = connected_components(coo_matrix((np.ones(len(self.src)), (self.src, self.dst)), shape=(self.n, self.n)), directed=True, connection='strong')[1]
+        return self._lab
+
+    def main(self):
+        """Whether each node lies in the graph's main piece: the largest piece (pieces). A trip end joined to a node off it can
+        neither leave nor be reached from most of the city."""
+        if '_main' not in self.__dict__:
+            lab = self.pieces(); m = np.zeros(self.n, bool)
             if len(self.nodes): m = lab == np.bincount(lab[self.nodes]).argmax()
             self._main = m
         return self._main
 
-    def pool(self, among=None):
+    def places(self):
+        """Whether each node lies on a place of its own: a piece off the main one holding PLACE_M or more of the graph's links
+        (each once, both ends on the piece), or holding a wharf (a node the bake marks as one) with every node of it beyond
+        PLACE_NEAR_M of the main piece. Every other piece off the main one is a fragment."""
+        if '_places' not in self.__dict__:
+            lab, main = self.pieces(), self.main(); used = np.zeros(self.n, bool); used[self.nodes] = True
+            a, b, L = self._links; same = lab[a] == lab[b]
+            place = np.bincount(lab[a[same]], L[same], minlength=self.n) >= PLACE_M
+            wharf = np.zeros(self.n, bool); wharf[lab[np.nonzero(self._wharf & used)[0]]] = True
+            on = np.nonzero(used & ~main & wharf[lab])[0]
+            if len(on) and main.any():
+                mn = np.nonzero(main)[0]
+                d = cKDTree(np.column_stack([self.x[mn], self.y[mn]])).query(np.column_stack([self.x[on], self.y[on]]))[0]
+                near = np.zeros(self.n, bool); near[lab[on[d <= PLACE_NEAR_M]]] = True
+                place |= wharf & ~near
+            self._places = used & ~main & place[lab]
+        return self._places
+
+    def own_place(self, xy):
+        """The place of its own (places) each point's nearest node lies on, as its piece's label, -1 where it lies on the
+        main piece or a fragment."""
+        n = self._nearest(np.asarray(xy, float).reshape(-1, 2), 1, np.inf, None)[0][:, 0]
+        ok = n >= 0; out = np.full(len(n), -1, np.int64); on = ok.copy(); on[ok] = self.places()[n[ok]]
+        out[on] = self.pieces()[n[on]]; return out
+
+    def pool(self, among=None, place=-1):
         """The nodes a point may join and their tree: every node of the graph (None); those of its main piece ('main'); those
-        of its main piece not on a service way's edges alone ('front', where people come out of a building's front)."""
+        of its main piece and, where place is a piece's label, of that place of its own ('reached'); those of the latter not
+        on a service way's edges alone ('front', where people come out of a building's front)."""
         if among is None: return self.nodes, self.tree()
-        if among not in ('main', 'front'): raise ValueError(f'no pool {among!r}')
-        key = f'_pool_{among}'
+        if among not in ('main', 'reached', 'front'): raise ValueError(f'no pool {among!r}')
+        if among == 'main': place = -1
+        key = f'_pool_{among}_{place}'
         if key not in self.__dict__:
-            ok = self.main()[self.nodes] & (~self.lane_only[self.nodes] if among == 'front' else True)
+            on = self.main() if place < 0 else self.main() | (self.places() & (self.pieces() == place))
+            ok = on[self.nodes] & (~self.lane_only[self.nodes] if among == 'front' else True)
             nd = self.nodes[ok]; self.__dict__[key] = (nd, cKDTree(np.column_stack([self.x[nd], self.y[nd]])) if len(nd) else None)
         return self.__dict__[key]
 
     def nearest(self, xy, k, ub, among=None):
         """Each point's k nearest nodes within ub, nearest first, those at one distance in the order of their keys
         (node_keys; JOINS): the tree is asked for more than k, and for more again where the k-th's distance runs to the last
-        it gave; among a pool of the nodes (pool). Returns (nodes (n, k), -1 where none; distances, inf where none)."""
-        nk = self.node_keys(); pn, tree = self.pool(among); m = len(pn); mx = np.iinfo(np.uint64).max
+        it gave; among a pool of the nodes (pool). With 'reached' or 'front', each point's pool is the main piece and the
+        place its own nearest node lies on, if any (own_place: the orchestrator's word, 9 December 2026, a point joins a place
+        only where its nearest node lies on it). Returns (nodes (n, k), -1 where none; distances, inf where none)."""
+        xy = np.asarray(xy, float).reshape(-1, 2)
+        if among not in ('reached', 'front'): return self._nearest(xy, k, ub, among)
+        own = self.own_place(xy); nodes = np.full((len(xy), k), -1, np.int64); dist = np.full((len(xy), k), np.inf)
+        for p in np.unique(own):
+            r = np.nonzero(own == p)[0]; nodes[r], dist[r] = self._nearest(xy[r], k, ub, among, int(p))
+        return nodes, dist
+
+    def _nearest(self, xy, k, ub, among=None, place=-1):
+        nk = self.node_keys(); pn, tree = self.pool(among, place); m = len(pn); mx = np.iinfo(np.uint64).max
         nodes = np.full((len(xy), k), -1, np.int64); dist = np.full((len(xy), k), np.inf)
         rows = np.arange(len(xy)); K = min(k + 8, m)
         while len(rows) and K > 0:
@@ -350,11 +400,12 @@ class Graph:
             rows = rows[more]; K = min(2 * K, m)
         return nodes, dist
 
-    def attach(self, xy, k=6, reach=150.0, far=600.0, among=None):
+    def attach(self, xy, k=6, reach=150.0, far=600.0, among=None, pool_only=False):
         """The nodes each point joins the network at: its k nearest within reach, else its nearest within far, those at one
-        distance in the order of their keys (nearest). With a pool (pool: 'main'), the k nearest of the pool where any of it
-        lies within reach, else the pool's nearest within far, else as without. Returns (nodes (n, k) with -1 where none,
-        costs (n, k) in metres, which is the straight line)."""
+        distance in the order of their keys (nearest). With a pool (nearest: 'reached', the main piece and the place the
+        point's own nearest node lies on), the k nearest of the pool where any of it lies within reach, else the pool's
+        nearest within far, else (but with pool_only) as without. Returns (nodes (n, k) with -1 where none, costs (n, k) in
+        metres, which is the straight line)."""
         xy = np.asarray(xy, float).reshape(-1, 2)
         nodes, d = self.nearest(xy, k, reach, among)
         if among is not None:         # the pool within far before a piece of its own within reach (the joins' word, 9 December 2026)
@@ -362,6 +413,7 @@ class Graph:
             if len(none):
                 n1, d1 = self.nearest(xy[none], 1, far, among); got = n1[:, 0] >= 0
                 nodes[none[got], 0] = n1[got, 0]; d[none[got], 0] = d1[got, 0]
+            if pool_only: return nodes, d
             none = nodes[:, 0] < 0
             if none.any(): nodes[none], d[none] = self.nearest(xy[none], k, reach)
         none = nodes[:, 0] < 0
@@ -373,17 +425,26 @@ class Graph:
     def attach_marked(self, xy, marked, reach, k=12, fallback=None, among=None):
         """The nodes each stop joins the network at: the network's own nodes for it (marked: node indices the bake marks as a
         station entrance, a stop or a wharf), each given to the nearest of the points within reach, at no cost, so a trip
-        leaves by whichever is nearest its destination; with a pool (among: 'main'), a stop with any of its marked nodes in
-        the pool joins those alone; a point that gets none joins as attach() would have it (fallback)."""
+        leaves by whichever is nearest its destination; with a pool (among: 'reached', the main piece and the place the stop's
+        own nearest node lies on), a stop with any of its marked nodes in its pool joins those alone, and one whose marked
+        nodes all lie off it joins its pool as attach() would have it (fallback: within its reach, else within far), else its
+        marked nodes; a point that gets none joins as attach() would have it (fallback)."""
         nodes = np.full((len(xy), k), -1, np.int64); cost = np.full((len(xy), k), np.inf)
         if len(marked) and len(xy):
             mk = marked[np.isin(marked, self.nodes)]
             d, j = cKDTree(xy).query(np.column_stack([self.x[mk], self.y[mk]]), k=1, distance_upper_bound=reach)
             ok = np.isfinite(d); mk, j, d = mk[ok], j[ok], d[ok]
+            ashore = np.zeros(0, np.int64)
             if among is not None and len(mk):
-                inp_ = np.zeros(self.n, bool); inp_[self.pool(among)[0]] = True; inp_ = inp_[mk]
+                inp_ = self.main()[mk]
+                if among != 'main':           # or on the place the stop's own nearest node lies on
+                    own = self.own_place(xy)[j]; inp_ = inp_ | ((own >= 0) & self.places()[mk] & (self.pieces()[mk] == own))
                 has = np.zeros(len(xy), bool); has[j[inp_]] = True
-                keep = inp_ | ~has[j]; mk, j, d = mk[keep], j[keep], d[keep]
+                off = np.unique(j[~has[j]])                # a stop whose marked nodes all lie off the pool: the pool as a cell joins it
+                if len(off):
+                    pn, pc = self.attach(xy[off], **({**(fallback or {}), 'among': among, 'pool_only': True})); got = pn[:, 0] >= 0
+                    ashore = off[got]; kk = min(k, pn.shape[1]); nodes[ashore, :kk] = pn[got, :kk]; cost[ashore, :kk] = pc[got, :kk]
+                keep = (inp_ | ~has[j]) & ~np.isin(j, ashore); mk, j, d = mk[keep], j[keep], d[keep]
             o = np.lexsort((self.node_keys()[mk], d, j)); mk, j = mk[o], j[o]         # at one distance, by their keys (JOINS)
             rank = np.arange(len(j)) - np.searchsorted(j, j)
             keep = rank < k; nodes[j[keep], rank[keep]] = mk[keep]; cost[j[keep], rank[keep]] = 0.0
