@@ -96,14 +96,19 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
         raise SystemExit('a refit of the kept classes says why, and runs both modes to the week on the whole city')
     if stage in ('write', 'all') and not box_only and set(modes) != {'walk', 'ride'}:
         raise SystemExit('a write replaces w and r together, their classes numbered as one list: run both modes')
-    if parameters and seed != Ld.SEED:
-        raise SystemExit(f'parameters.json records the bake of the first seed ({Ld.SEED})')
+    if parameters and seed not in PARAMETER_SEEDS:
+        raise SystemExit(f'parameters.json records the bakes of the first two seeds ({PARAMETER_SEEDS[0]} and {PARAMETER_SEEDS[1]})')
     from modellib.trips import Ends
     from modellib import report as R
     t0 = time.time()
     E = Ends(city)
     inner, box = centre_box(city, E.grid) if box_only else (None, None)
     inp = Ld.Inputs(city, box=box, inner=inner, city_path=city_dir, procs=procs, seed=seed, **({'ends_at_doors': True} if ends_at_doors else {}))
+    if parameters and seed != Ld.SEED:          # the second seed completes the first's: its own figure must be recorded
+        from modellib import params as Pm
+        s1 = Pm.figure_seeds(city, getattr(inp, 'root', None) or N.ROOT).get(str(Ld.SEED)) or {}
+        if (s1.get('network'), s1.get('city')) != (inp.net.version, inp.net.bake):
+            raise SystemExit(f"parameters.json holds no figure of the first seed on network {inp.net.version} (city {inp.net.bake}): run seed {Ld.SEED} with --parameters first")
     N.log(f'{city}: {len(inp.net.id):,} links, network {inp.net.version} (city {inp.net.bake})' + (f', box {box}' if box else ''))
     comps = [c for c in Cm.components(city) if c.mode in modes]
     calib = calibrations(inp, comps)
@@ -122,7 +127,7 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
     if 'walk' in modes:
         loads, infos = walked_and_knots(inp, comps, calib, loads, infos,
                                         lambda P: F.centre_knots(sites, E.grid, city, P, inp.present_within(), inp.ends))
-    if parameters and not box_only:
+    if parameters and not box_only and seed == Ld.SEED:          # the decays and the choices are the first seed's
         from modellib import params as Pm
         N.log(f'{city}: wrote into parameters.json the decays {Pm.record(city, calib, root=getattr(inp, "root", None) or N.ROOT, strolls={c.key: infos[c.key].get("legs") or {} for c in comps if c.stroll}, centre={'shopVisits': inp.shop_visits(), 'eatPlaces': inp.eat_places()[1], 'knots': getattr(inp, 'centre_knots', None)} if any(c.balanced for c in comps) else None, ends_at_doors=getattr(inp, 'ends_at_doors', False))}')
     if stage == 'loads': return
@@ -414,10 +419,14 @@ def rate_words(x):
 
 # the sentence's figure is kept (the orchestrator's round eleven, 9 December 2026): Melbourne's bake20 laid 1.469 walks a
 # person on seed 1 and 1.448 on seed 2, and the words read 1.5 on one and 1.4 on the other. parameters.json keeps each
-# city's figure; a bake writes it unless its own lies beyond the kept figure's rounding cell (FIGURE_CELL) by more than
-# FIGURE_SLACK of the cell, and only a bake of the first seed run with --parameters moves it
+# city's figure; a bake writes it unless the figure it finds lies beyond the kept figure's rounding cell (FIGURE_CELL) by
+# more than FIGURE_SLACK of the cell. From bake23 (the orchestrator's round thirteen, 10 December 2026) the figure a bake
+# finds is the mean of its first two seeds' own figures, each run with --parameters, and only the run that completes the
+# two moves the kept figure; until then the first seed's own moved it alone, and two seeds' figures differed by about as
+# much as the slack (bake22: Melbourne 1.603 and 1.534)
 FIGURE_CELL = 0.1         # the sentence gives the walks a person to a tenth (rate_words)
 FIGURE_SLACK = 1 / 3
+PARAMETER_SEEDS = (Ld.SEED, Ld.SEED + 1)     # the seeds whose bakes parameters.json records: the decays the first's alone
 
 
 def kept_figure(own, kept):
@@ -430,16 +439,27 @@ def kept_figure(own, kept):
 
 def sentence_figure(city, rate, inp, move):
     """The walks about a centre's rate (centre_rate) with the figure the sentence writes beside the bake's own: the kept
-    figure before this bake (`kept`, parameters.json), the figure written (`written`, kept_figure) and whether the bake's
-    own lay beyond it (`beyondKept`). With `move` (a bake of the first seed run with --parameters) the written figure is
-    kept from now on, and the bake's own recorded beside it."""
+    figure before this bake (`kept`, parameters.json), the figure the bake finds (`found`: the mean of the first two seeds'
+    own figures where both are recorded on this network, else this seed's own), the figure written (`written`,
+    kept_figure) and whether the figure found lay beyond the kept one (`beyondKept`). With `move` (a bake of the first or
+    second seed run with --parameters) the seed's own figure is recorded, and where it completes the two seeds the figure
+    written is kept from now on, the mean recorded beside it."""
     from modellib import params as Pm
     root = getattr(inp, 'root', None) or N.ROOT
-    kept = Pm.kept_figure(city, root); written, beyond = kept_figure(rate['walksAPerson'], kept)
-    out = rate | {'kept': kept, 'written': written, 'beyondKept': beyond}
-    if move:
-        Pm.record_figure(city, written, rate['walksAPerson'], {'network': inp.net.version, 'city': inp.net.bake, 'seed': int(getattr(inp, 'seed', Ld.SEED))}, root)
-        N.log(f"{city}: the sentence's figure kept {written} (this bake's own {rate['walksAPerson']}, the figure kept before {kept})")
+    kept = Pm.kept_figure(city, root); own = rate['walksAPerson']
+    bake = {'network': inp.net.version, 'city': inp.net.bake}; seed = int(getattr(inp, 'seed', Ld.SEED))
+    seeds = Pm.record_seed(city, seed, own, bake, root, first=Ld.SEED) if move else Pm.figure_seeds(city, root)
+    pair = [float(seeds[str(q)]['figure']) for q in PARAMETER_SEEDS if str(q) in seeds and {k: seeds[str(q)].get(k) for k in bake} == bake]
+    two = len(pair) == len(PARAMETER_SEEDS)
+    found = float(np.mean(pair)) if two else float(own)
+    written, beyond = kept_figure(found, kept)
+    out = rate | {'kept': kept, 'found': round(found, 4), 'foundFrom': "the mean of the first two seeds' own figures" if two else "this seed's own figure",
+                  'written': written, 'beyondKept': beyond}
+    if move and two:
+        Pm.record_figure(city, written, found, bake | {'seeds': list(PARAMETER_SEEDS)}, root)
+        N.log(f"{city}: the sentence's figure kept {written} (the mean of the first two seeds' own figures {found:.3f}, the figure kept before {kept})")
+    elif move:
+        N.log(f"{city}: recorded seed {seed}'s own figure {own:.3f}; the kept figure ({kept}) moves only on the first two seeds' mean")
     return out
 
 

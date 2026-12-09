@@ -164,18 +164,47 @@ def kept_figure(city, root=N.ROOT):
     return ((Cm.parameters(root).get('model') or {}).get('sentenceFigure') or {}).get(city, {}).get('value')
 
 
-def record_figure(city, figure, own, bake, root=N.ROOT):
-    """Keep `figure` as the city's sentence figure in parameters.json, the bake's own (`own`, and `bake`: its network,
-    city and seed) beside it, leaving every other line as it was (the orchestrator's round eleven, 9 December 2026)."""
+FIGURE_UNIT = 'walks a day about a centre a person present, as the walking sentence writes them'
+FIGURE_SRC = ("computed by workstream M (tools/movement/model.py --parameters): the figure the walking sentence writes, kept until the "
+              "figure a bake finds lies beyond the kept figure's tenth by more than a third of a tenth; from bake23 the figure a bake finds "
+              "is the mean of its first two seeds' own figures, each seed run with --parameters (the orchestrator's round thirteen, 10 "
+              "December 2026), and until bake22 it was its first seed's own (round eleven, 9 December 2026); seeds holds each seed's own "
+              "figure on the latest network, lastBake the figure that last judged the kept one")
+
+
+def figure_seeds(city, root=N.ROOT):
+    """Each seed's own figure recorded for the city's sentence ({seed: {figure, network, city}}), from parameters.json."""
+    return dict((((Cm.parameters(root).get('model') or {}).get('sentenceFigure') or {}).get(city) or {}).get('seeds') or {})
+
+
+def _figures(root, city, entry):
+    """parameters.json with the city's sentence figure's entry replaced by `entry`, every other line as it was."""
     path = os.path.join(root, 'shared', 'movement', 'parameters.json')
     with open(path, encoding='utf-8') as f: text = f.read()
     P = json.loads(text); m = dict(P.get('model', {}))
-    figs = dict(m.get('sentenceFigure') or {})
-    figs[city] = {'value': round(float(figure), 1), 'unit': 'walks a day about a centre a person present, as the walking sentence writes them',
-                  'src': 'computed by workstream M (tools/movement/model.py --parameters): the figure the walking sentence writes, kept until a bake of the first '
-                         'seed run with --parameters finds its own beyond the kept figure\'s tenth by more than a third of a tenth (the orchestrator\'s round '
-                         'eleven, 9 December 2026); lastBake is the latest such bake\'s figure',
-                  'standing': 'computed', 'lastBake': {'figure': round(float(own), 3)} | dict(bake)}
+    figs = dict(m.get('sentenceFigure') or {}); figs[city] = entry
     first = ('stopDecay', 'tripDecay', 'shopVisits', 'centreKnots')
     m = {k: m[k] for k in first if k in m} | {'sentenceFigure': dict(sorted(figs.items()))} | {k: v for k, v in m.items() if k not in first + ('sentenceFigure',)}
     _write(path, text, P, m)
+
+
+def record_seed(city, seed, own, bake, root=N.ROOT, first=1):
+    """Record a seed's own figure (`own`; `bake`: its network and city) beside the city's sentence figure, the kept figure
+    unmoved. The first seed (`first`) begins a bake's seeds afresh; another seed joins those recorded on its network and
+    city, any other dropped. Returns the seeds recorded."""
+    old = dict((((Cm.parameters(root).get('model') or {}).get('sentenceFigure') or {}).get(city)) or {})
+    seeds = {} if int(seed) == int(first) else {k: v for k, v in (old.get('seeds') or {}).items() if {q: v.get(q) for q in ('network', 'city')} == dict(bake)}
+    seeds[str(int(seed))] = {'figure': round(float(own), 3)} | dict(bake)
+    seeds = dict(sorted(seeds.items(), key=lambda kv: int(kv[0])))
+    _figures(root, city, {'value': old.get('value'), 'unit': FIGURE_UNIT, 'src': FIGURE_SRC, 'standing': 'computed'}
+             | ({'lastBake': old['lastBake']} if old.get('lastBake') else {}) | {'seeds': seeds})
+    return seeds
+
+
+def record_figure(city, figure, found, bake, root=N.ROOT):
+    """Keep `figure` as the city's sentence figure in parameters.json, the figure the bake found (`found`, and `bake`: its
+    network, city and the seeds it is the mean of) beside it, the seeds recorded kept, leaving every other line as it was
+    (the orchestrator's round eleven, 9 December 2026, and round thirteen, 10 December 2026)."""
+    old = dict((((Cm.parameters(root).get('model') or {}).get('sentenceFigure') or {}).get(city)) or {})
+    _figures(root, city, {'value': round(float(figure), 1), 'unit': FIGURE_UNIT, 'src': FIGURE_SRC, 'standing': 'computed',
+                          'lastBake': {'figure': round(float(found), 3)} | dict(bake)} | ({'seeds': old['seeds']} if old.get('seeds') else {}))

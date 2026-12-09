@@ -1611,7 +1611,7 @@ class Parameters(unittest.TestCase):
                 self.assertEqual(v['standing'], 'computed'); self.assertGreater(v['value'], 0)
             for k, v in P['model'].items():
                 if k not in ('stopDecay', 'tripDecay', 'shopVisits', 'centreKnots', 'sentenceFigure'): self.assertEqual(v['standing'], 'assumed'); self.assertIsNone(v['value']); self.assertIn('fallback', v)
-            self.assertEqual({c: v['value'] for c, v in P['model']['sentenceFigure'].items()}, {'melbourne': 1.5, 'sydney': 0.7})     # kept through a record
+            self.assertEqual({c: v['value'] for c, v in P['model']['sentenceFigure'].items()}, {'melbourne': 1.6, 'sydney': 0.7})     # kept through a record
         finally:
             shutil.rmtree(d)
 
@@ -2930,9 +2930,9 @@ class TheBakesPieces(unittest.TestCase):
         self.assertLess(seen['councils'], 3)                                     # site 0 names no council (decision 1)
         got, seen = self.fake_run('week')
         self.assertTrue(seen.get('figures')); self.assertIsInstance(got, SystemExit)
-        got, seen = self.fake_run('fit', seed=2, parameters=True)
+        got, seen = self.fake_run('fit', seed=3, parameters=True)
         self.assertIsInstance(got, SystemExit); self.assertNotIn('seed', seen)                   # stopped before anything is read
-        self.assertIn('first seed', str(got))
+        self.assertIn('first two seeds (1 and 2)', str(got))
 
     def test_run_hands_on_the_joins_rule_and_names_it(self):
         """The review of round ten (J11, J15): with --ends-at-doors run builds its inputs with the joins rule on, and the
@@ -2992,18 +2992,23 @@ class TheBakesPieces(unittest.TestCase):
         self.assertEqual(summary2['classesKept']['reason'], 'a test'); self.assertEqual(summary2['classesKept']['meanSquare']['fitted'], 0.25)
 
     def test_the_sentence_keeps_its_figure(self):
-        """The orchestrator's round eleven: parameters.json keeps each sentence's figure (Melbourne 1.5 walks a person,
-        Sydney seven for every ten); a bake writes it unless its own lies beyond the kept figure's rounding cell (a tenth) by
-        more than a third of the cell; only a bake of the first seed run with --parameters moves it; the report and
-        parameters.json give both. Melbourne's seed 2 laid 1.448 and wrote "1.4"; now it writes "1.5"."""
+        """The orchestrator's round eleven: parameters.json keeps each sentence's figure (Melbourne 1.6 walks a person since
+        bake22, Sydney seven for every ten); a bake writes it unless the figure it finds lies beyond the kept figure's
+        rounding cell (a tenth) by more than a third of the cell; the report and parameters.json give both. Round thirteen:
+        the figure a bake finds is the mean of its first two seeds' own figures, each run with --parameters, and only the
+        run that completes the two moves the kept figure (bake22's seeds found 1.603 and 1.534 in Melbourne, as far apart
+        as the slack); the decays are the first seed's alone."""
         import importlib, tempfile
         from modellib import params as Pm
         M = importlib.import_module('model')
-        self.assertEqual((M.FIGURE_CELL, M.FIGURE_SLACK), (0.1, 1 / 3))
+        self.assertEqual((M.FIGURE_CELL, M.FIGURE_SLACK, M.PARAMETER_SEEDS), (0.1, 1 / 3, (1, 2)))
         cases = [(1.448, 1.5, (1.5, False)), (1.469, 1.5, (1.5, False)), (1.42, 1.5, (1.5, False)), (1.41, 1.5, (1.4, True)), (1.59, 1.5, (1.6, True)),
                  (1.58, 1.5, (1.5, False)), (0.692, 0.7, (0.7, False)), (0.62, 0.7, (0.7, False)), (0.61, 0.7, (0.6, True)), (1.448, None, (1.4, True))]
         for own, kept, want in cases: self.assertEqual(M.kept_figure(own, kept), want, (own, kept))
-        self.assertEqual((Pm.kept_figure('melbourne'), Pm.kept_figure('sydney'), Pm.kept_figure('brisbane')), (1.5, 0.7, None))
+        self.assertEqual((Pm.kept_figure('melbourne'), Pm.kept_figure('sydney'), Pm.kept_figure('brisbane')), (1.6, 0.7, None))
+        P = json.load(open(os.path.join(ROOT, 'shared', 'movement', 'parameters.json')))['model']['sentenceFigure']
+        self.assertEqual({c: (v['src'], v['lastBake']['figure']) for c, v in P.items()}, {'melbourne': (Pm.FIGURE_SRC, 1.603), 'sydney': (Pm.FIGURE_SRC, 0.71)})
+        self.assertIn('from bake23 the figure a bake finds is the mean of its first two seeds', Pm.FIGURE_SRC)
         # the words a visitor reads, and their check, take the written figure
         fc = [{'code': '24600', 'name': 'Melbourne', 'sites': 30}, {'code': '20660', 'name': 'Darebin', 'sites': 2}]
         m = {'forms': {'chosen': 'centre', 'forms': {'centre': {'scales': {'walk.centre': 1.4}}, 'laid': {'leftOut': {'medianRatio': 0.6}}}},
@@ -3011,28 +3016,42 @@ class TheBakesPieces(unittest.TestCase):
         h = M.centre_words(m, 'melbourne')
         self.assertIn('lays 1.5 short walks', h); self.assertEqual(M.check_how(m, h), [])
         self.assertTrue(M.check_how(m, h.replace('lays 1.5 short', 'lays 1.4 short')))
-        # run: the kept figure written, moved only by a first seed's bake with --parameters, which records its own beside it
+        # run: the kept figure written; without --parameters nothing is recorded
         tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); os.makedirs(os.path.join(tmp, 'shared', 'movement'))
         pj = os.path.join(tmp, 'shared', 'movement', 'parameters.json'); shutil.copy(os.path.join(ROOT, 'shared', 'movement', 'parameters.json'), pj)
         before = open(pj, encoding='utf-8').read()
-        for seed, laid, par, written, beyond in ((2, 1448.0, False, 1.5, False), (1, 1300.0, False, 1.3, True), (1, 1469.0, False, 1.5, False)):
-            rep, seen = self.fake_run('fit', seed=seed, parameters=par, centre=(laid, 1000.0), root=tmp)
-            cr = rep['modes']['walk']['centreRate']
-            self.assertEqual((cr['walksAPerson'], cr['kept'], cr['written'], cr['beyondKept']), (laid / 1000.0, 1.5, written, beyond))
+        fig = lambda: json.load(open(pj))['model']['sentenceFigure']['melbourne']
+        cr = lambda rep: rep['modes']['walk']['centreRate']
+        for seed, laid, written, beyond in ((2, 1548.0, 1.6, False), (1, 1400.0, 1.4, True), (1, 1669.0, 1.6, False)):
+            rep, seen = self.fake_run('fit', seed=seed, parameters=False, centre=(laid, 1000.0), root=tmp)
+            self.assertEqual((cr(rep)['walksAPerson'], cr(rep)['found'], cr(rep)['kept'], cr(rep)['written'], cr(rep)['beyondKept']), (laid / 1000.0, laid / 1000.0, 1.6, written, beyond))
         self.assertEqual(open(pj, encoding='utf-8').read(), before)                               # none of those moves it
-        rep, seen = self.fake_run('fit', seed=1, parameters=True, centre=(1469.0, 1000.0), root=tmp)
+        # the first seed with --parameters records its own figure and the decays, and moves nothing
+        rep, seen = self.fake_run('fit', seed=1, parameters=True, centre=(1730.0, 1000.0), root=tmp)
         self.assertEqual(seen['record'], tmp)                                                     # --parameters writes under the inputs' root
-        f = json.load(open(pj))['model']['sentenceFigure']['melbourne']
-        self.assertEqual((f['value'], f['lastBake']['figure'], f['standing']), (1.5, 1.469, 'computed'))
-        # the figure kept is the one written, not the bake's own rounded (round twelve: a mutant passed): 1.57 writes 1.5
-        rep, seen = self.fake_run('fit', seed=1, parameters=True, centre=(1570.0, 1000.0), root=tmp)
-        f = json.load(open(pj))['model']['sentenceFigure']['melbourne']
-        self.assertEqual((f['value'], f['lastBake']['figure'], rep['modes']['walk']['centreRate']['written']), (1.5, 1.57, 1.5))
-        rep, seen = self.fake_run('fit', seed=1, parameters=True, centre=(1300.0, 1000.0), root=tmp)
-        f = json.load(open(pj))['model']['sentenceFigure']
-        self.assertEqual((f['melbourne']['value'], f['melbourne']['lastBake']['figure'], f['sydney']['value']), (1.3, 1.3, 0.7))
-        self.assertEqual(rep['modes']['walk']['centreRate']['kept'], 1.5)                         # the figure kept before this bake
-        P = json.load(open(pj)); P0 = json.loads(before); P.pop('model'); P0.pop('model'); self.assertEqual(P, P0)
+        self.assertEqual((fig()['value'], fig()['lastBake']['figure'], fig()['seeds']), (1.6, 1.603, {'1': {'figure': 1.73, 'network': 'test', 'city': 'test'}}))
+        self.assertEqual((cr(rep)['found'], cr(rep)['foundFrom'], cr(rep)['written'], cr(rep)['beyondKept']), (1.73, "this seed's own figure", 1.7, True))
+        # the second completes the two: the mean, 1.65, lies within the kept 1.6's slack; it writes no decays
+        rep, seen = self.fake_run('fit', seed=2, parameters=True, centre=(1570.0, 1000.0), root=tmp)
+        self.assertNotIn('record', seen)
+        self.assertEqual((cr(rep)['found'], cr(rep)['foundFrom'], cr(rep)['written'], cr(rep)['beyondKept']), (1.65, "the mean of the first two seeds' own figures", 1.6, False))
+        f = fig(); self.assertEqual((f['value'], f['lastBake'], set(f['seeds'])), (1.6, {'figure': 1.65, 'network': 'test', 'city': 'test', 'seeds': [1, 2]}, {'1', '2'}))
+        # the first seed again, read after the second without --parameters, finds the mean
+        rep, seen = self.fake_run('fit', seed=1, parameters=False, centre=(1730.0, 1000.0), root=tmp)
+        self.assertEqual((cr(rep)['found'], cr(rep)['written']), (1.65, 1.6))
+        # a pair beyond the slack moves it, to the figure written, not either seed's own rounded (round twelve: a mutant passed)
+        self.fake_run('fit', seed=1, parameters=True, centre=(1830.0, 1000.0), root=tmp)
+        rep, seen = self.fake_run('fit', seed=2, parameters=True, centre=(1750.0, 1000.0), root=tmp)
+        f = fig(); self.assertEqual((f['value'], f['lastBake']['figure'], cr(rep)['written'], cr(rep)['kept']), (1.8, 1.79, 1.8, 1.6))
+        self.assertEqual(json.load(open(pj))['model']['sentenceFigure']['sydney']['value'], 0.7)
+        P1 = json.load(open(pj)); P0 = json.loads(before); P1.pop('model'); P0.pop('model'); self.assertEqual(P1, P0)
+        # the first seed begins its bake's seeds afresh; a second seed with no first recorded on its network stops at once
+        seeds = Pm.record_seed('melbourne', 2, 1.5, {'network': 'other', 'city': 'other'}, tmp)
+        self.assertEqual(seeds, {'2': {'figure': 1.5, 'network': 'other', 'city': 'other'}}); self.assertEqual(fig()['value'], 1.8)
+        self.assertEqual(Pm.record_seed('melbourne', 1, 1.4, {'network': 'other', 'city': 'other'}, tmp), {'1': {'figure': 1.4, 'network': 'other', 'city': 'other'}})
+        shutil.copy(os.path.join(ROOT, 'shared', 'movement', 'parameters.json'), pj)
+        got, seen = self.fake_run('fit', seed=2, parameters=True, centre=(1570.0, 1000.0), root=tmp)
+        self.assertIsInstance(got, SystemExit); self.assertIn('run seed 1 with --parameters first', str(got)); self.assertNotIn('fit', seen)
 
     def test_make_week_names_the_paths_source_and_records_them(self):
         """make_week on 60 links with no count: the links of the paths walked for their own sake name the paths' source (the
