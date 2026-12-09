@@ -3656,3 +3656,95 @@ class EndsWherePeopleComeOut(unittest.TestCase):
         self.assertEqual(c['fallback'], Wt.WATER_SHARE); self.assertIn('WATER_SHARE', c['src']); self.assertEqual(c['standing'], 'assumed')
         for w in ('no', 'nobody', 'nothing', 'none', 'own'): self.assertNotRegex(c['why'], rf'\b{w}\b')
         self.assertLessEqual(c['why'].count('assum'), 1); self.assertIn('Goat Island', c['why']); self.assertIn('pier', c['why'])
+
+
+class CountSections(unittest.TestCase):
+    """The orchestrator's round eleven (9 December 2026), on the reader's look at 41 counts blind: a City of Melbourne count
+    line is set against the links that cross the source's own line; a City of Sydney survey of one named side takes the
+    footway on that side within 8 m, anchored on the link there running most nearly along the street."""
+    G = type('G', (), {'fwd': staticmethod(lambda lon, lat: (lon, lat)), 'inv': staticmethod(lambda x, n: (x, n))})()
+
+    @staticmethod
+    def net(xy, ends, kinds, mapped=2, flags=None):
+        n = net_of(xy, ends, kinds)
+        n.d[:, 2] = (n.d[:, 2] & ~np.uint8(3)) | np.array([mapped] * len(ends) if isinstance(mapped, int) else mapped, np.uint8)
+        for i, f in (flags or {}).items(): n.d[i, 1] |= f
+        return n
+
+    def ladder(self, flags=None):
+        """Rungs from east -20 to 20 at north -2.4 (a mapped path), -2 (a connector the bake laid: a path, mapped 0), 0,
+        1.5 (in two pieces meeting at east 0), 2.4 and 2.6 (footpaths), joined at their ends into one ring."""
+        Y = [-2.4, -2.0, 0.0, 1.5, 2.4, 2.6]; xy = [(-20.0, y) for y in Y] + [(20.0, y) for y in Y] + [(0.0, 1.5)]
+        W, E, M = (lambda k: k), (lambda k: 6 + k), 12
+        ends = [(W(0), E(0)), (W(1), E(1)), (W(2), E(2)), (W(3), M), (M, E(3)), (W(4), E(4)), (W(5), E(5))]
+        ends += [(W(k), W(k + 1)) for k in range(5)] + [(E(k), E(k + 1)) for k in range(5)]
+        kinds = ['path', 'path', 'footpath', 'footpath', 'footpath', 'footpath', 'footpath'] + ['footpath'] * 10
+        mapped = [2, 0] + [2] * 15
+        return self.net(xy, ends, kinds, mapped, flags)
+
+    def site(self, sid, line=None, on='path', x=0.0, y=0.2, name='X, path', src='com-transport-activity-counts', sections=None):
+        from modellib import counts as Cn
+        s = Cn.Site.__new__(Cn.Site)
+        s.__dict__.update(id=sid, src=src, mode='walk', name=name, lon=x, lat=y, on=on, period=None, days=[300, 60, 60], links=[], dist=np.inf,
+                          way=None, dirs=None, line=line, sections=sections, wd=np.full(24, 100.0), daily=None)
+        return s
+
+    def test_a_count_line_takes_the_links_crossing_its_own_line(self):
+        """A 2 m line across the rungs, stretched 1.5 m at each end: the mapped path at -2.4 and the footpaths at 0 and 2.4
+        (the last only for the stretch), one piece of the line broken on it, and not the connector the bake laid nor the
+        footpath beyond the stretch. The nearest link of the kind, as before, took the footpath at 0 alone."""
+        from modellib import counts as Cn
+        net = self.ladder()
+        self.assertEqual((Cn.LINE_STRETCH_M, round(Cn.CROSS_SIN, 6)), (1.5, round(np.sin(np.radians(45)), 6)))
+        s = self.site('com-transport-activity-counts:1:walk', line=[[0.0, -1.0], [0.0, 1.0]])
+        Cn.match(net, [s], self.G, graphs=None)
+        self.assertEqual(sorted(int(net.id[i]) for i, _ in s.links), [100, 102, 103, 105])
+        self.assertEqual(s.way, 'the links that cross its own line, as the source draws it'); self.assertIsNone(F.kept_out(s))
+        np.testing.assert_allclose(Cn.stretched([[0, -1], [0, 1]]), [[0, -2.5], [0, 2.5]])
+        # a line that crosses nothing it may count is kept out, why named: under 45 degrees; of another kind; far off
+        shallow = self.site('com-transport-activity-counts:2:walk', line=[[-5.0, -0.3], [5.0, 0.3]], x=0.0, y=0.0)
+        kind = self.site('com-transport-activity-counts:3:walk', line=[[0.0, -1.0], [0.0, 1.0]], on='crossing', name='X, crossing')
+        far = self.site('com-transport-activity-counts:4:walk', line=[[0.0, 50.0], [0.0, 52.0]], y=51.0)
+        Cn.match(net, [shallow, kind, far], self.G, graphs=None)
+        for s in (shallow, kind, far): self.assertEqual((s.links, F.kept_out(s)), ([], Cn.LINE_WHY))
+        self.assertEqual(shallow.none, 'only links meeting it under 45 degrees cross its line')
+        self.assertTrue(kind.none.startswith("only links of another kind than its record's (crossing)"), kind.none)
+        self.assertEqual(far.none, 'no walking link crosses its line; the nearest lies 45.9 m from it')
+        self.assertEqual([u['why'] for u in Cn.unmatched([shallow, kind, far])], [shallow.none, kind.none, far.none])
+
+    def test_count_lines_are_read_for_walking_count_lines(self):
+        from modellib import counts as Cn
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp); os.makedirs(os.path.join(tmp, 'shared', 'movement', 'x'))
+        site = lambda sid, mode: {'id': sid, 'mode': mode, 'name': 'X, path', 'src': 0, 'lat': 0.0, 'lon': 0.0}
+        json.dump({'sources': [{'id': 'com-transport-activity-counts'}], 'sites': [site('com-transport-activity-counts:7:walk', 'walk'), site('com-transport-activity-counts:7:ride', 'ride'),
+                   site('com-transport-activity-counts:8:walk', 'walk')]}, open(os.path.join(tmp, 'shared', 'movement', 'x', 'counts.json'), 'w'))
+        json.dump({'source': {'id': 'com-transport-activity-counts'}, 'lines': {'7': [[1.0, 2.0], [3.0, 4.0]]}}, open(os.path.join(tmp, 'shared', 'movement', 'x', 'count-lines.json'), 'w'))
+        sites, _ = Cn.load('x', tmp)
+        self.assertEqual([s.line for s in sites], [[[1.0, 2.0], [3.0, 4.0]], None, None])
+        # the city's file holds every walking count line counts.json has, from an open source
+        L = json.load(open(os.path.join(ROOT, 'shared', 'movement', 'melbourne', 'count-lines.json')))
+        C = json.load(open(os.path.join(ROOT, 'shared', 'movement', 'melbourne', 'counts.json')))
+        want = {s['id'].split(':')[1] for s in C['sites'] if s['id'].startswith('com-transport-activity-counts:') and s['mode'] == 'walk'}
+        self.assertEqual(set(L['lines']), want); self.assertEqual(L['source']['licence'], 'CC BY 4.0')
+        self.assertTrue(all(len(v) >= 2 and all(len(q) == 2 for q in v) for v in L['lines'].values()))
+
+    def test_a_named_side_anchors_on_the_link_most_nearly_along_its_street(self):
+        """St James Road, North side: the kerbside path lies 33 degrees off the street as mapped, so no link on the north
+        side ran along it, and the survey took the nearest link along the street, a scrap on an island across it. On a
+        named side the link within 8 m on that side running most nearly along the street anchors it, steps nearer the point
+        and paths leaving the street aside; where that side has no walking link within 8 m the survey has none."""
+        from modellib import counts as Cn, ways as Wy
+        P = {'A': (-6.0, -0.9), 'B': (6.0, 6.9), 'S1': (-10.0, -9.0), 'S2': (10.0, -9.0), 'T1': (0.3, 4.2), 'T2': (0.3, 14.0), 'C': (-3.0, 12.0),
+             'F1': (-30.0, -20.0), 'F2': (30.0, -20.0), 'F3': (30.0, 30.0), 'F4': (-30.0, 30.0)}
+        names = list(P); xy = [P[k] for k in names]; ix = names.index
+        E = [('A', 'B', 'shared'), ('S1', 'S2', 'footpath'), ('T1', 'T2', 'steps'), ('T1', 'C', 'footpath'), ('C', 'F4', 'footpath'), ('T2', 'F4', 'footpath'),
+             ('A', 'F1', 'footpath'), ('B', 'F3', 'footpath'), ('S1', 'F1', 'footpath'), ('S2', 'F2', 'footpath'),
+             ('F1', 'F2', 'footpath'), ('F2', 'F3', 'footpath'), ('F3', 'F4', 'footpath'), ('F4', 'F1', 'footpath')]
+        net = self.net(xy, [(ix(a), ix(b)) for a, b, _ in E], [k for *_, k in E])
+        streets = Wy.Streets(['Main Street', 'West Street', 'East Street'], [[(-200.0, 0.0), (200.0, 0.0)], [(-150.0, -50.0), (-150.0, 50.0)], [(150.0, -50.0), (150.0, 50.0)]])
+        def matched(name, y):
+            s = self.site('t:9', name=name, src='cos-walking-count-surveys', on=None, y=y)
+            Cn.match(net, [s], self.G, graphs=None, streets=streets); return sorted(int(net.id[i]) for i, _ in s.links), s.way
+        self.assertEqual(matched('Main Street, North side, between West Street and East Street', 4.0)[0], [100])      # the kerbside path
+        links, way = matched('Main Street, South side, between West Street and East Street', 25.0)
+        self.assertEqual(links, []); self.assertTrue(way.endswith('no walking link on its side within 8 m'), way)

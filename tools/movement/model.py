@@ -151,7 +151,7 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
         if mode == 'walk': rep['modes'][mode]['nearTheHalf'] = near_the_half(T, inp, fitset, T.apart)
         rate = centre_rate(forms, infos.get('walk.centre') or {})
         if mode == 'walk' and rate: rep['modes'][mode]['centreRate'] = sentence_figure(city, rate, inp, parameters and not box_only)
-        for u in rep['modes'][mode]['unmatched']: print(f"{mode}: matched to no link: {u['name'][:60]} ({u['src']}; nearest {u['metres']} m)")
+        for u in rep['modes'][mode]['unmatched']: print(f"{mode}: matched to no link: {u['name'][:60]} ({u['src']}; " + (u['why'] if u.get('why') else f"nearest {u['metres']} m") + ')')
         print(f'{mode}: wrote {F.form_words(T, chosen)}; test:')
         for r in rows + [every]: print(f"   {r['set'][:70]:70s} {r.get('sites', 0):4d} sites, within 2x {r.get('withinTwo', 0)}, 3x {r.get('withinThree', 0)}; "
                                        f"baseline {r.get('baseline', {}).get('withinTwo')}, {r.get('baseline', {}).get('withinThree')}; rank {r.get('rank')}")

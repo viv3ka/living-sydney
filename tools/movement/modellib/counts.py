@@ -7,13 +7,18 @@ What a site counts, on the network:
 - a count line (City of Melbourne's transport activity counts; C ends their twelve months on 17 November 2026, since from
   2 pm on 18 November every line holds about a twelfth of its usual count, handoff-counts.md, "The count lines fell to a
   twelfth": a rerun on counts past that day must keep the cut or learn why) is drawn across what its `on` says: a path, a crossing, a cycle
-  lane or a road. Walkers on a path or crossing are counted on the nearest link of that kind. Riders: the lines of one place
+  lane or a road. Walkers are counted on the links of that kind that cross the source's own line (count-lines.json) at 45
+  degrees or more, the line stretched 1.5 m at each end, the bake's connectors left out; a line that crosses none is kept
+  out, why named (the orchestrator's round eleven, 9 December 2026: the nearest link of the kind was wrong at 7 of the 11
+  count lines a reader judged, the source's own line at 2). Riders: the lines of one place
   on a street are summed into its cross-section and set against every riding link across the street there (`sections`);
   a section that leaves part of the street uncounted is kept out; riders on a crossing are counted on the crossing;
 - a survey site of the City of Sydney (cos-walking-count-surveys) is named for a street between two others ("Harris Street,
   Between Allen Street and Fig Street"): the count is taken here to cover both footpaths, so it is matched to the walking links
   that a short line across the street at that point crosses, crossings aside. Nothing the City publishes says whether a site
-  counts one footpath or both; that is the model's reading, named in the hand-over;
+  counts one footpath or both; that is the model's reading, named in the hand-over. A survey of one named side ("St James
+  Road, North side, ...") takes the footway on that side within 8 m of the point, anchored on the link there that runs
+  most nearly along the street (round eleven);
 - a bicycle count at a junction (City of Sydney, Super Tuesday) counts riders through the junction: its arms, the riding
   links that cross a ring of 30 m round it, each a half for every time it crosses (a rider crosses the ring twice, in and
   out), so that however the network cuts the junction each rider is counted once (`arms`);
@@ -72,6 +77,7 @@ class Site:
         self.we = _hours(s.get('weekend')) if s.get('weekend') is not None else None
         self.daily = s.get('daily'); self.dirs = s.get('dirs'); self.forward = _hours(s.get('forward')) if s.get('forward') is not None else None
         self.links = []; self.dist = np.inf; self.way = None
+        self.line = None              # a count line's own geometry, [(lon, lat), ...], where the source draws it (count-lines.json)
 
     def band(self, b):
         """People in a band of a weekday (its hours summed), or a Saturday's or Sunday's whole day; NaN where any hour of it
@@ -93,7 +99,84 @@ class Site:
 
 def load(city, root=N.ROOT):
     with open(os.path.join(root, 'shared', 'movement', city, 'counts.json'), encoding='utf-8') as f: d = json.load(f)
-    return [Site(s, d['sources'][s['src']]) for s in d['sites']], d['sources']
+    sites = [Site(s, d['sources'][s['src']]) for s in d['sites']]
+    lines = os.path.join(root, 'shared', 'movement', city, 'count-lines.json')
+    if os.path.exists(lines):
+        with open(lines, encoding='utf-8') as f: L = json.load(f)
+        for s in sites:
+            if s.src == L['source']['id'] and s.mode == 'walk' and s.id.split(':')[1] in L['lines']: s.line = L['lines'][s.id.split(':')[1]]
+    return sites, d['sources']
+
+
+# A count line (the orchestrator's round eleven, 9 December 2026). The City of Melbourne draws each of its count lines; a
+# walking count line is set against the links that cross that line, as the source draws it stretched LINE_STRETCH_M at each
+# end, where they meet it at 45 degrees or more (CROSS_SIN), the bake's connectors left out (`connector`). The reader of
+# the 41 counts judged this right at 9 of the 11 count lines among them, where the lists made on the links' chords and
+# along the way the source names were right at fewer.
+LINE_STRETCH_M = 1.5
+CROSS_SIN = float(np.sin(np.radians(45.0)))
+LINE_WHY = 'its own line crosses no link it may count'
+
+
+def connector(net, links):
+    """Which links are connectors the bake laid: paths and malls it drew itself (mapped 0), joining a way to another."""
+    links = np.asarray(links, int)
+    return (net.mapped[links] == 0) & np.isin(net.kind[links], [N.K['path'], N.K['mall']])
+
+
+def stretched(pts, m=LINE_STRETCH_M):
+    """A polyline (metres) longer by m at each end, along its end segments."""
+    pts = np.array(pts, np.float64)
+    for a, b in ((0, 1), (-1, -2)):
+        v = pts[a] - pts[b]; n = float(np.hypot(*v))
+        if n > 0: pts[a] = pts[a] + v / n * m
+    return pts
+
+
+def crosses_line(net, links, pts, sin=CROSS_SIN):
+    """Of the links, those whose drawn line crosses the polyline pts (metres) where the two meet at an angle whose sine is
+    sin or more, sorted. Two pieces that meet the line only at the node they share cross it once: the smaller id takes it."""
+    P, PQ = pts[:-1], pts[1:] - pts[:-1]; lpq = np.hypot(*PQ.T)
+    took, at = [], {}
+    for i in links:
+        L = net.line(i).astype(np.float64); A, AB = L[:-1], L[1:] - L[:-1]; lab = np.hypot(*AB.T)
+        inner = False; ends = set()
+        for a, ab, la in zip(A, AB, lab):
+            if la <= 0: continue
+            den = ab[0] * PQ[:, 1] - ab[1] * PQ[:, 0]; ok = (np.abs(den) >= sin * la * lpq - 1e-9) & (lpq > 0)
+            if not ok.any(): continue
+            w = P[ok] - a; dn = den[ok]
+            t = (w[:, 0] * PQ[ok, 1] - w[:, 1] * PQ[ok, 0]) / dn; u = (w[:, 0] * ab[1] - w[:, 1] * ab[0]) / dn
+            hit = (t >= -1e-9) & (t <= 1 + 1e-9) & (u >= -1e-9) & (u <= 1 + 1e-9)
+            for tt in t[hit]:
+                q = a + tt * ab
+                ea, eb = L[0], L[-1]
+                if np.hypot(*(q - ea)) < 1e-6: ends.add(int(net.a[i]))
+                elif np.hypot(*(q - eb)) < 1e-6: ends.add(int(net.b[i]))
+                else: inner = True
+        if inner: took.append(int(i))
+        else:
+            for n in ends: at.setdefault(n, []).append(int(i))
+    for n, ii in at.items():
+        took.append(min(ii, key=lambda i: int(net.id[i])))
+    return sorted(set(took))
+
+
+def none_crossed(net, cand, near, pts, on, kinds):
+    """Why a count line's own line crosses no link it may count: `cand` the links it may count (on a through-route, of its
+    kind, no tunnel), `near` every walking link near it, `pts` its line stretched."""
+    any_ = crosses_line(net, near, pts, sin=1e-6)
+    if not any_:
+        import shapely
+        ln = shapely.LineString(pts); dd = [shapely.distance(ln, shapely.LineString(net.line(i))) for i in near]
+        return f'no walking link crosses its line; the nearest lies {min(dd):.1f} m from it' if dd else 'no walking link within 300 m'
+    steep = crosses_line(net, any_, pts)
+    if not steep: return 'only links meeting it under 45 degrees cross its line'
+    kname = np.array(N.KINDS, object); why = []
+    if any(str(kname[net.kind[i]]) not in kinds for i in steep): why.append(f"links of another kind than its record's ({on})")
+    if any(i not in set(cand.tolist()) and str(kname[net.kind[i]]) in kinds for i in steep): why.append('spurs, tunnels or links no route takes')
+    if any(connector(net, [i])[0] for i in steep): why.append('connectors the bake laid')
+    return 'only ' + ', '.join(why) + ' cross its line'
 
 
 def _seg_dist(net, links, p):
@@ -219,17 +302,23 @@ def match(net, sites, grid, reach=40.0, graphs=None, streets=None):
     for s in sites:
         p = np.array(grid.fwd(s.lon, s.lat), float)
         cand = np.array(kd.query_ball_point(p, 300.0), int)
-        if not len(cand): continue
-        mode_ok = on_route[s.mode][cand]
-        cand = cand[mode_ok]
-        if not len(cand): continue
-        names = kname[net.kind[cand]]
+        if len(cand): cand = cand[on_route[s.mode][cand]]
         if s.mode == 'walk':
             kinds = WALK_ON.get(s.on, WALK_ON[None])
             if s.src == 'cos-walking-count-surveys': kinds = WALK_ON[None]
         else:
             kinds = RIDE_ON.get(s.on, RIDE_ON[None])
-        cand = cand[np.isin(names, kinds) & ~net.tunnel[cand]]
+        if len(cand): cand = cand[np.isin(kname[net.kind[cand]], kinds) & ~net.tunnel[cand]]
+        if s.mode == 'walk' and getattr(s, 'line', None) is not None:
+            # a count line the source draws: the links that cross it (above); none, and it is kept out, why named
+            pts = stretched([grid.fwd(lon, lat) for lon, lat in s.line])
+            took = crosses_line(net, cand[~connector(net, cand)], pts) if len(cand) else []
+            s.way = 'the links that cross its own line, as the source draws it'
+            if not took:
+                near = np.array(kd.query_ball_point(pts.mean(0), 300.0), int); near = near[net.walk[near]] if len(near) else near
+                s.none = none_crossed(net, cand, near, pts, s.on, kinds); s.kept = LINE_WHY; s.way += '; ' + s.none; continue
+            s.links = [(i, 1.0) for i in took]; s.dist = float(_seg_dist(net, took, p)[0].min())
+            continue
         if not len(cand): continue
         d, bear = _seg_dist(net, cand, p)
         u0, cos0, s.way, q, side = Wy.way(s, p, streets)
@@ -261,8 +350,16 @@ def match(net, sites, grid, reach=40.0, graphs=None, streets=None):
             # Sydney survey is named for the street it counts first: "George Street, Between ..." and "George Street,
             # Intersection of George Street and Wynyard Street" alike count George Street's walkers there (the second
             # review: set against the junction's arms, two of three were over-stated as laid)
+            if s.mode == 'walk' and side is not None:
+                # a side named (the orchestrator's round eleven): the link within SIDE_M on that side running most nearly
+                # along the street anchors it (St James Road's kerbside path lies 33 degrees off the street as mapped,
+                # and the nearest link along the street was a scrap on an island across it)
+                ok = (d <= SIDE_M) & ((net.mid[cand] - q) @ side > 0) & (net.kind[cand] != N.K['crossing'])
+                if not ok.any(): s.way += f'; no walking link on its side within {SIDE_M:.0f} m'; s.dist = np.inf; continue
+                k = np.nonzero(ok)[0]; j = int(k[np.lexsort((net.id[cand[k]], d[k], -np.round(np.abs(bear[k] @ u0), 3)))[0]])
+                s.dist = float(d[j])
             par = np.abs((bear * bear[j]).sum(1)) > 0.9
-            width = 25.0 if s.mode == 'walk' else 15.0
+            width = (25.0 if side is None else SIDE_M) if s.mode == 'walk' else 15.0          # a side named: its footway alone
             pick = cand[(d <= width) & par]
             if s.mode == 'walk': pick = pick[net.kind[pick] != N.K['crossing']]
             if side is not None: pick = pick[(net.mid[pick] - q) @ side > 0]          # the side of the street it names
@@ -434,9 +531,11 @@ def sections(net, sites, grid, ride_ok=None, streets=None):
 
 
 def unmatched(sites):
-    """The sites matched to no link, for the report: id, name, source, mode and how far the nearest link of a kind they
-    could count lay (None where there was none within 300 m)."""
+    """The sites matched to no link, for the report: id, name, source, mode, how far the nearest link of a kind they
+    could count lay (None where there was none within 300 m, or where the site's own line decided), and why where the
+    rules say (a count line whose own line crosses no link it may count)."""
     return [{'id': s.id, 'name': s.name, 'src': s.src, 'mode': s.mode, 'metres': round(float(s.dist), 1) if np.isfinite(s.dist) else None}
+            | ({'why': w} if (w := getattr(s, 'none', None) or getattr(s, 'kept', None)) else {})
             for s in sites if not s.links]
 
 
