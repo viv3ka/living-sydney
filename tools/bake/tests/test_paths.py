@@ -654,6 +654,14 @@ class RuleGraph(unittest.TestCase):
 
 
 @unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
+class OldLayers(unittest.TestCase):
+    def test_layers_with_no_fence_layer_stop_the_state_and_say_to_extract_them_again(s):
+        class B: L = {'road': [], 'rail': [], 'waterway': [], 'water': [], 'sign': []}
+        with s.assertRaises(SystemExit) as e: paths.state(B)
+        s.assertIn('delete osm/layers.pkl to extract them again', str(e.exception))
+
+
+@unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
 class BuildingBetween(unittest.TestCase):
     """`footway_beside`'s building test, beside a drive in the open air 60 m long with a footway 6 m north of it: the footway
     counts unless the line from the drive's edge to it runs JOIN_GRAZE or more through a building. A footway under the

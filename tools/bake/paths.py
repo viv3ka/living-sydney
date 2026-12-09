@@ -357,7 +357,9 @@ def drive(ow, x, hw):
 
 # ------------------------------------------------------------------ the bake's state
 def state(B):
-    """What the network needs of bake.py's module, B, as a plain dict (picklable, for development)."""
+    """What the network needs of bake.py's module, B, as a plain dict (picklable, for development). Layers extracted before
+    osm_extract kept its 'fence' layer would leave `no_walk` without barriers or ditches, so they stop it here."""
+    if 'fence' not in B.L: raise SystemExit('the layers have no fences, walls or ditches: delete osm/layers.pkl to extract them again')
     return dict(road=B.L['road'], sign=B.L.get('sign', []), stop=B.L.get('stop'), ROADS=B.ROADS, PROF={k: v for k, v in B.PROF.items() if k[0] == 'r'},
                 HG=B.HG, CELL=B.CELL, GX0=B.GX0, GN0=B.GN0, crossings=getattr(B.JN, 'crossings', None), CROSS_DIR=B.CROSS_DIR,
                 AREAS=B.AREAS, area_order=B.area_order, LIMIT=B.LIMIT, GEO=B.GEO, WIDTH=B.WIDTH, DEFL=B.DEFL,
