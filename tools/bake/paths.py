@@ -97,6 +97,9 @@ LOOSE_WATER = True             # a loose join across water only near a bridge, c
 CREEK_END = True               # a creek whose mapped line ends within WATER_NEAR of a carriageway (into a culvert under it, or
                                # stopping short beside it) counts as crossed by it there, at the line's end
 LOOSE_RAIL = True              # a loose join across a railway's track on the ground is refused unless it is a crossing (`rail_judge`)
+LEVEL_BURIED = False           # measured, off: a way whose level tag is wholly under 0 (`below`) is laid as in a tunnel, as one
+                               # tagged tunnel is: drawn with the tunnel flag, joined and noded only with lines underground.
+                               # An indoor passage of an underground station tagged level -3 and no tunnel was laid on the ground
 LOOSE_KERB = False             # measured, off: a loose join on the ground that runs along a carriageway (classes up to 5) inside
                                # it is refused: KERB_INSIDE of its length or more within the casing (half the width less KERB_IN
                                # of its middle line), within KERB_ANGLE degrees of that line, KERB_MIN metres or longer. Glebe
@@ -217,6 +220,16 @@ def access(hw, t):
     elif hw == 'track': ride = bike not in NO and not (closed and not yes(bike))
     else: ride = yes(bike)
     return bool(walk), bool(ride)
+
+
+def below(t):
+    """Whether a way's level tag puts it wholly below the street (every level it names under 0: `-3`, `-2;-1`), as an indoor
+    passage of an underground station is drawn. A way between levels (`-1;0`, a stair or escalator up to the street) is not."""
+    v = t.get('level')
+    if v is None: return False
+    try: lv = [float(x) for x in str(v).replace(',', ';').split(';') if x.strip()]
+    except ValueError: return False
+    return bool(lv) and max(lv) < 0
 
 
 def buried(t):
@@ -919,7 +932,7 @@ def facts(box=None):
         oid, t = pt; co = shapely.get_coordinates(g)
         if len(co) < 2: continue
         k = rid.get(id(g)); deck = k is not None and ('r', k) in S['PROF']
-        lit = t.get('lit', 'no') not in ('no', 'disused'); tn = bool(tn); br = bool(br) or deck
+        lit = t.get('lit', 'no') not in ('no', 'disused'); tn = bool(tn) or (LEVEL_BURIED and not br and below(t)); br = bool(br) or deck
         if c <= 6:
             if svc in ('driveway', 'parking_aisle', 'drive-through', 'emergency_access') or t.get('area') == 'yes': continue
             bike, foot = t.get('bicycle'), t.get('foot')
