@@ -106,8 +106,8 @@ CARRY_SIDEWALK = False         # an untagged piece of a named street takes the `
 CARRY_REACH = 60.0
 CARRY_NARROW = False           # with CARRY_SIDEWALK, carry only `separate`, and only to a side along which a mapped walking path
                                # runs beside the untagged piece, as rule 1 finds one (`beside_sides`). Measured, not baked
-JOIN_APART = False             # join each walking piece off the main one, of APART_MIN metres or more, to the main piece by the
-                               # shortest join within APART_REACH that `join_apart` allows. Measured, not baked
+JOIN_APART = True              # join each walking piece off the main one, of APART_MIN metres or more, to the main piece by the
+                               # shortest join within APART_REACH that `join_apart` allows
 APART_MIN = 1000.0
 APART_REACH = 25.0
 APART_STEP = 0.5               # metres: the most a deck's line and a line on the ground may differ in height where a join meets them
@@ -2461,8 +2461,9 @@ def join_apart(net, g, CW, ways, road, bld=None, nowalk=None):
     """The walking pieces off the main one whose lines come within APART_REACH of a line of the main piece: for each, the
     shortest join from a point of its lines to a point of the main piece's that a walker could take, laid where the piece
     holds APART_MIN metres or more. A join may not cross or touch a street's carriageway (classes up to 5; `joiner` refuses
-    one that crosses, but a track or a street's edge may end on the middle of a highway), run JOIN_GRAZE or more through a
-    building, or cross on the ground a track, water or a barrier (nowalk). It joins two
+    one that crosses, but a track or a street's edge may end on the middle of a highway), but for one that starts where a
+    path ends on a class 5 street's middle and leaves the street there; nor run JOIN_GRAZE or more through a building, or
+    cross on the ground a track, water or a barrier (nowalk). It joins two
     lines at one level, or at two where they stand within APART_STEP of one height: where a bridge meets the ground, a
     street's edges on the deck and on the ground cross unnoded (`node_crossings` cuts lines at one level only). Lines that
     touch (within SNAP) are cut there and meet. A piece with APART_CLOSED of its length or more within APART_CLOSED_NEAR of
@@ -2495,6 +2496,15 @@ def join_apart(net, g, CW, ways, road, bld=None, nowalk=None):
 
     def hgt(i, p): return float(np.asarray(drawn_height(net.lines[i].z, np.asarray([p], float))).ravel()[0])
 
+    def leaves(h, seg, ends):   # the join touches carriageway h only at an end that is a line's end on its middle
+        for i_, pt in ends:
+            c = net.lines[i_].c; P = shapely.points(pt)
+            if shapely.distance(cw[h][0], P) > 0.1 or min(np.hypot(*(c[0] - pt)), np.hypot(*(c[-1] - pt))) >= SNAP: continue
+            ln = float(shapely.length(seg)); a = min(0.25, ln / 2); s0 = shapely.line_locate_point(seg, P)
+            rest = substring(seg, a, ln) if s0 < ln / 2 else substring(seg, 0, ln - a)
+            if shapely.distance(cw[h][0], rest) > 0.1: return True
+        return False
+
     def refuse(i, j, p, q, d):
         li, lj = level(net.lines[i]), level(net.lines[j])
         if li != lj:
@@ -2502,9 +2512,10 @@ def join_apart(net, g, CW, ways, road, bld=None, nowalk=None):
             if abs(hgt(i, p) - hgt(j, q)) > APART_STEP: return 'two levels'
         if d < SNAP: return None
         seg = shapely.linestrings([p, q])
-        if ct is not None:   # crossed or touched: a join from a line that ends on the street's middle would cross half of it
-            x = ct.query(seg, predicate='dwithin', distance=0.1)
-            if len(x): return f'a carriageway, class {min(cw[h][1] for h in x.tolist())}'
+        if ct is not None:   # crossed or touched: a join from a line that ends on the street's middle would cross half of it,
+            # but for a path's end on a class 5 street's middle, which the join leaves at once (as an implied crossing's end)
+            x = [h for h in ct.query(seg, predicate='dwithin', distance=0.1).tolist() if not (cw[h][1] == 5 and leaves(h, seg, ((i, p), (j, q))))]
+            if x: return f'a carriageway, class {min(cw[h][1] for h in x)}'
         if bt is not None:
             bi = bt.query(seg, predicate='intersects')
             if len(bi) and (shapely.length(shapely.intersection(seg, BA[bi])) >= JOIN_GRAZE).any(): return 'a building'

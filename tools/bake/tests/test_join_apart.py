@@ -1,4 +1,4 @@
-"""`paths.join_apart` (JOIN_APART, measured, not baked) on a made-up network: a long footpath (the main piece) and a shorter
+"""`paths.join_apart` (JOIN_APART) on a made-up network: a long footpath (the main piece) and a shorter
 one 5 m from it with nothing between them. The shorter is joined by one 5 m path at their nearest; a street's carriageway
 between them, or a way closed to walkers along the shorter, leaves it apart. Needs numpy, shapely and scipy (the bake's
 Python: .geo/venv/bin/python -m unittest discover -s tools/bake/tests)."""
@@ -55,6 +55,18 @@ class JoinApart(unittest.TestCase):
         rep = paths.join_apart(net, g, CW, ways, [])
         self.assertIn('a carriageway, class 1', rep[0]['refused'])
         self.assertTrue(all(abs(p[1] - 5.0) > 0.1 for L in net.lines if L.src[0] == 'a' for p in L.c[:1]))
+
+    def test_from_a_paths_end_on_a_class_5_streets_middle(self):
+        """The piece's path ends on the middle of a street bent at that point (its vertex at the path's end, 300, 5): a class 5
+        street the join may leave from there; a class 4 not; nor a class 5 street the join runs along."""
+        def run(c, pts):
+            net, CW, ways = network(); g = paths.WalkGraph(net)
+            ways.append(np.array(pts)); CW.append(dict(c=c, deck=False, tn=False))
+            return paths.join_apart(net, g, CW, ways, [])[0]
+        vee = [(250.0, 30.0), (300.0, 5.0), (350.0, 30.0)]
+        self.assertEqual(run(5, vee)['laid'], 'laid')
+        e = run(4, vee); self.assertEqual(e['laid'], 'refused'); self.assertIn('a carriageway, class 4', e['refused'])
+        e = run(5, [(300.0, 30.0), (300.0, -30.0)]); self.assertEqual(e['laid'], 'refused')   # along the street to the main line
 
     def test_closed_ground_left_apart(self):
         net, CW, ways = network(); g = paths.WalkGraph(net)
