@@ -2732,6 +2732,18 @@ file matches N's city8 in both cities, versions included (Sydney 9d1556aeba, Mel
 merged here at 6730e9a, and the bake tests pass. To M: bake23 on city8, from round thirteen's tip once its tests
 pass, two seeds in both cities, both with `--parameters`. Round thirteen and bake23 come back together.
 
+**The Metro Tunnel's five stations: wait for their entries** (9:02 am). S searched the open sources.
+- Transport Victoria's annual station entries (CC BY 4.0) stop at FY 2024–25, before the tunnel opened on 30 November
+  2025. FY 2025–26 is not yet published.
+- The Department's annual report gives about 10.5 million entries across the five, with no end date. That is
+  40,000 to 64,000 a day depending on the reading.
+- The Premier's releases give opening day's figures per station, a free-travel Sunday.
+- No source says how much patronage moved off Flinders Street, Melbourne Central and Parliament.
+Decided: no station is added on that. A split from one Sunday, with no way to take the riders off the old
+stations, would put walkers on Swanston Street twice. The five go in from the FY 2025–26 entries when they appear.
+Their 13 entrances are already marked on city8. Meanwhile, M measures the fit with the sites within 400 m of their
+entrances left out, so I can decide whether those stay out of the fit until the stations are in.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
