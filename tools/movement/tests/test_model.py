@@ -3257,7 +3257,8 @@ class EndsWherePeopleComeOut(unittest.TestCase):
             Ld._stop_attach(inp, NS(cls='bus'), p); Ld._stop_attach(inp, NS(cls='rail'), p)
         self.assertEqual(seen, [None, None, 'reached', 'reached'])
         from modellib import doors as Dr
-        self.assertEqual(Dr.RULE, 'doors-4'); self.assertIn('stops', Dr.describe()); self.assertIn('600', Dr.describe()); self.assertIn('place', Dr.describe())
+        self.assertEqual(Dr.RULE, 'doors-5'); self.assertIn('stops', Dr.describe()); self.assertIn('600', Dr.describe()); self.assertIn('place', Dr.describe())
+        self.assertIn('water', Dr.describe())
 
     @staticmethod
     def shore():
@@ -3311,6 +3312,47 @@ class EndsWherePeopleComeOut(unittest.TestCase):
         n, c = Ld._stop_attach(inp, NS(cls='rail'), np.array([[310.0, 335.0]]))       # the island's wharf lies within its reach
         self.assertEqual([int(x) for x in n[0] if x >= 0][:1], [12]); self.assertAlmostEqual(float(c[0, 0]), float(np.hypot(10.0, 335.0)))
         self.assertFalse(bool(G.places()[n[0][n[0] >= 0]].any()))
+
+    def test_the_far_step_never_crosses_water(self):
+        """The orchestrator's round eleven: a far step whose line lies half or more over the map's water keeps the piece the
+        point stood on. Goat Island's cells had been joined 253 to 439 m across the harbour to Balmain East and Blues Point,
+        98% of the line over water. Here the fragment at north 340 (31, 32), nearer the mainland than any place, lies across
+        water from it: its cell joins as before the rule, its own nearest nodes within reach (the fragment's first, then the
+        piece at north 200, 139 m off), and its station keeps its entrance; with the water a third of the line, the far step
+        stands."""
+        from modellib import loads as Ld, doors as Dr, water as Wt
+        from types import SimpleNamespace as NS
+        import shapely
+        self.assertEqual(Wt.WATER_SHARE, 0.5)
+        sea = Wt.Water([shapely.box(200.0, 10.0, 400.0, 320.0)])
+        self.assertEqual(np.round(sea.share(np.array([[300.0, 330.0], [0.0, 0.0]]), np.array([[300.0, 0.0], [100.0, 0.0]])), 3).tolist(), [0.939, 0.0])
+        pier = Wt.Water([shapely.box(200.0, 10.0, 400.0, 320.0)], piers=[shapely.box(290.0, 0.0, 310.0, 200.0)])     # a pier over it (Station Pier)
+        self.assertEqual(np.round(pier.share(np.array([[300.0, 330.0], [250.0, 330.0]]), np.array([[300.0, 0.0], [250.0, 0.0]])), 3).tolist(), [0.364, 0.939])
+        D = Dr.Doors.of([], np.zeros((0, 2)), [])
+        for water, cell, stop in ((None, [12], 12), (sea, [31, 32, 22], 31), (Wt.Water([shapely.box(200.0, 100.0, 400.0, 210.0)]), [12], 12)):
+            net = self.shore(); G = A.Graph(net, 'walk', 'metric'); G.water = water
+            nodes, cost = Dr.join(G, np.array([[300.0, 330.0]]), D)
+            self.assertEqual([int(n) for n in nodes[0] if n >= 0], cell)
+            inp = NS(graph=lambda mode: G, net=net, ends_at_doors=True)
+            n, c = Ld._stop_attach(inp, NS(cls='rail'), np.array([[310.0, 335.0]]))
+            self.assertEqual(int(n[0, 0]), stop); self.assertEqual(float(c[0, 0]) == 0.0, stop == 31)
+        self.assertIsNone(A.Graph(self.shore(), 'walk', 'metric').water)
+
+    def test_the_maps_water_is_the_bakes(self):
+        """The water a far step may not cross is the map's, as the bake draws it: the sea (Overture's water of subtype ocean)
+        and OpenStreetMap's water of more than 250 m2 that is not a wastewater basin, less the piers drawn over it (more than
+        30 m2, not floating: Station Pier's cells lie 385 m along it from the shore, all of it over the sea); and the Graph
+        of a walk is given it only with the joins rule on."""
+        from modellib import water as Wt, loads as Ld
+        import shapely
+        self.assertEqual((Wt.INLAND_M2, Wt.NOT_WATER, Wt.OCEAN, Wt.PIER_M2), (250.0, ('wastewater',), 'ocean', 30.0))
+        piers = [(shapely.box(0, 0, 10, 10), 'pier', ''), (shapely.box(0, 0, 10, 10), 'pier', 'yes'), (shapely.box(0, 0, 5, 5), 'pier', ''),
+                 (shapely.box(0, 0, 9, 9), 'breakwater', 'no')]
+        self.assertEqual([round(float(g.area)) for g in Wt.drawn_piers(piers)], [100, 81])
+        rows = [(shapely.box(0, 0, 20, 20), 'river', 'a', '', ''), (shapely.box(0, 0, 10, 10), 'pond', 'b', '', ''),
+                (shapely.box(0, 0, 30, 30), 'wastewater', 'c', '', ''), (shapely.box(50, 0, 70, 20), '', 'd', '', '')]
+        self.assertEqual([round(float(g.area)) for g in Wt.inland(rows)], [400, 400])
+        self.assertIn('water', Ld.Inputs.joins_rule.__doc__)
 
     def test_a_stop_off_the_main_piece_and_the_places_joins_as_a_cell_does(self):
         """A stop on a place keeps its marked nodes there (Cockatoo Island Wharf); a stop whose marked nodes lie on a

@@ -20,7 +20,9 @@ Airport's terminal cell joined only the forecourt's footpaths, a piece cut off f
   nearest node there before a fragment (the orchestrator's word, 9 December 2026: 0.35% of Sydney's trip ends' weight and
   0.49% of Melbourne's joined only a piece the main one lay 150 m or more from; then the places, for Cockatoo Island, whose
   28 cells the step sent 300 m and more across the harbour; then a place for its own points alone, for Garden Island,
-  whose cells on a fragment the step sent to Fort Denison, 469 m across the water);
+  whose cells on a fragment the step sent to Fort Denison, 469 m across the water); but never across water: a far step
+  whose straight line lies half or more over the map's water (water.py) is not taken, and the point keeps the piece it
+  stood on (round eleven: Goat Island's cells had been sent 253 to 439 m across the harbour);
 - a stop joins its marked nodes (assign.Graph.attach_marked) on the main piece, or on the place its own nearest node lies
   on, where any lie within reach, else that pool as a cell joins it, within 60 m, else its nearest node within 600 m, else
   its marked nodes as before: with the main piece alone, Showgrounds Station and 95 stops whose marked nodes lie off it
@@ -38,13 +40,14 @@ BUILDING_M2 = 2500.0     # a large building: its footprint a quarter of a 100 m 
 DOOR_ON_M = 1.5          # an entrance is a building's door where it lies this near the building's outline
 DOOR_REACH_M = 30.0      # a door joins the main piece at its nearest node within this
 NOT_DOORS = ('emergency', 'service', 'garage', 'parking')    # entrance=* values that are not where people come out
-RULE = 'doors-4'
+RULE = 'doors-5'
 READ = 'doors-2'         # what reading the extract rests on (read's cache), unchanged by the rule's later steps
 
 
 def describe():
     return (f'{RULE}: the main piece, or a place of its own (a piece of {A.PLACE_M / 1000:.0f} km or more, or one with a wharf beyond '
-            f'{A.PLACE_NEAR_M:.0f} m of the main piece) where the nearest node lies on it, within reach, else the nearest node within 600 m; in a building of {BUILDING_M2:.0f} m2 or more, at '
+            f'{A.PLACE_NEAR_M:.0f} m of the main piece) where the nearest node lies on it, within reach, else the nearest node within 600 m '
+            f'by a line less than half over the map\'s water; in a building of {BUILDING_M2:.0f} m2 or more, at '
             f'its doors (within {DOOR_ON_M} m of its outline, not {", ".join(NOT_DOORS)}) joined within {DOOR_REACH_M:.0f} m, else at '
             f'the nearest nodes off its lanes; the stops at their marked nodes on the main piece or their place where any lie '
             f'within reach, else as a cell joins within 60 m')

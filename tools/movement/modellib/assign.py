@@ -262,7 +262,10 @@ class Graph:
     which twin carried the walking turned on the network's numbering; by the key alone, which kind carried was a coin's
     toss, and streets' edges carried where a footpath repeats them. Edge e runs src[e] to dst[e] along link[e], in its own
     direction (dir 0) or against it (1). `carried_by[i]` is the twin that carries the walkers (or riders) of link i where
-    the graph merged i into it, and -1 for every other link: a count on either twin is set against the one that carries."""
+    the graph merged i into it, and -1 for every other link: a count on either twin is set against the one that carries.
+    `water` (water.Water), where set, is the water a far step may not cross (attach)."""
+
+    water = None
 
     def __init__(self, net, mode, how='tobler'):
         if mode == 'walk':
@@ -404,14 +407,19 @@ class Graph:
         """The nodes each point joins the network at: its k nearest within reach, else its nearest within far, those at one
         distance in the order of their keys (nearest). With a pool (nearest: 'reached', the main piece and the place the
         point's own nearest node lies on), the k nearest of the pool where any of it lies within reach, else the pool's
-        nearest within far, else (but with pool_only) as without. Returns (nodes (n, k) with -1 where none, costs (n, k) in
-        metres, which is the straight line)."""
+        nearest within far, else (but with pool_only) as without. A far step whose straight line lies half or more over
+        `water` (where the graph has it) is not taken, and the point joins as without the pool (round eleven: Goat Island's
+        cells had been sent across the harbour). Returns (nodes (n, k) with -1 where none, costs (n, k) in metres, which is
+        the straight line)."""
         xy = np.asarray(xy, float).reshape(-1, 2)
         nodes, d = self.nearest(xy, k, reach, among)
         if among is not None:         # the pool within far before a piece of its own within reach (the joins' word, 9 December 2026)
             none = np.nonzero(nodes[:, 0] < 0)[0]
             if len(none):
                 n1, d1 = self.nearest(xy[none], 1, far, among); got = n1[:, 0] >= 0
+                if self.water is not None and got.any():           # never across water
+                    g = np.nonzero(got)[0]; n = n1[g, 0]
+                    got[g[self.water.wet(xy[none[g]], np.column_stack([self.x[n], self.y[n]]))]] = False
                 nodes[none[got], 0] = n1[got, 0]; d[none[got], 0] = d1[got, 0]
             if pool_only: return nodes, d
             none = nodes[:, 0] < 0

@@ -14,7 +14,7 @@ import numpy as np
 from scipy.sparse import coo_matrix
 from scipy.spatial import cKDTree
 
-from . import network as N, assign as A, components as Cm, doors as Dr, malls as Ml
+from . import network as N, assign as A, components as Cm, doors as Dr, malls as Ml, water as Wt
 from .trips import BAND_KEYS, Ends, Stops
 
 ATTACH = {100: dict(k=6, reach=150.0, far=600.0), 200: dict(k=8, reach=200.0, far=800.0), 500: dict(k=8, reach=350.0, far=1500.0)}
@@ -115,8 +115,15 @@ class Inputs:
         self.graphs = {}
 
     def graph(self, mode):
-        if mode not in self.graphs: self.graphs[mode] = A.Graph(self.net, mode, 'tobler')
+        if mode not in self.graphs:
+            self.graphs[mode] = A.Graph(self.net, mode, 'tobler')
+            if mode == 'walk' and self.ends_at_doors: self.graphs[mode].water = self.water()      # the far step's (water.py)
         return self.graphs[mode]
+
+    def water(self):
+        """The map's water, which a walk's far step may not cross (water.py), read once."""
+        if not hasattr(self, '_water'): self._water = Wt.read(self.city, self.root)
+        return self._water
 
     def doors(self):
         """The city's large buildings and their doors (doors.py), read once."""
@@ -124,8 +131,9 @@ class Inputs:
         return self._doors
 
     def joins_rule(self):
-        """Where a walk's ends join, for the caches and the report: the rule and the doors it read."""
-        return f'{Dr.RULE} {self.doors().key()}'
+        """Where a walk's ends join, for the caches and the report: the rule, the doors it read and the water its far step
+        may not cross."""
+        return f'{Dr.RULE} {self.doors().key()} {self.water().key()}'
 
     def rate_grid(self, mode):
         """Trips a person a weekday by the mode in each cell's council (the survey's), and the basis of each council's."""
