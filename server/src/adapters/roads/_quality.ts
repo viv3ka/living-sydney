@@ -187,11 +187,22 @@ export function emptyAnswer(ctx: Pick<AdapterContext, 'cacheGet' | 'cacheSet'> &
 /** Whether a portal's newest reading (`newest`, the end of its newest hour, or the table's newest minute) is older than the
  *  newest already read (`k.newest`, kept in the store). Rows only come in, so it is the portal failing: on 9 December at 3:14
  *  am the count lines' API, its dataset being rebuilt, named the hour from 5 pm on 21 July its newest, and the feed was taken
- *  as silent since 6 pm on 21 July. Nothing is taken from such an answer: the poll fails, saying what the portal gave, until
- *  the newest reading read would itself be too old to show (the count lines and Casey's counters; for the pedestrian table,
- *  whose counters last forty minutes, as an empty answer does, `emptyAnswer`, and only where the answer would be taken as
- *  its silence); then the feed has nothing newer than it. */
+ *  as silent since 6 pm on 21 July. Nothing is taken from such an answer: the poll fails, saying what the portal gave, for no
+ *  longer than what a visitor has stands (`failsBack`; for the pedestrian table, whose counters last forty minutes, as an
+ *  empty answer does, `emptyAnswer`, and only where the answer would be taken as its silence); then the feed has nothing
+ *  newer than the newest reading read, and is dated from it. */
 export const wentBack = (k: Kept, newest: number): boolean => Number.isFinite(newest) && newest > 0 && k.newest != null && newest < k.newest;
+/** How long what a poll of the count lines or of Casey's counters sets stands on a visitor's map: each entity expires this
+ *  long after the poll that made it. */
+export const SHOWN_FOR = 3 * HOUR;
+/** The longest the runtime waits after a failed poll of a feed polled every fifteen minutes before it polls again: fifteen
+ *  minutes, and a fifth more at most (core/runtime.ts). */
+export const RETRY_AT_MOST = 18 * MIN;
+/** Whether a poll of the count lines or of Casey's counters at `now`, given a newest hour older than the one read, which ended
+ *  at `last` (`wentBack`), fails: while what a visitor has would still stand at the next poll. It was set by a poll no earlier
+ *  than `last`, for both portals publish an hour once it has ended, and it stands `SHOWN_FOR`. On the day's log Casey's newest
+ *  hour came within fifteen minutes of its end, and a list set so stands no more than a quarter of an hour longer. */
+export const failsBack = (now: number, last: number): boolean => now - last < SHOWN_FOR - RETRY_AT_MOST;
 
 /** A counter's newest judged hours with `h` added in its place, consecutive and at most `max`. */
 export function remember(hours: CounterHour[] | undefined, h: CounterHour, max = RULE.stuck + 3): CounterHour[] {

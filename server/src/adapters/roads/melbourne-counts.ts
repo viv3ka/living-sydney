@@ -5,7 +5,7 @@ import { judgeCounter, judgeFeed, quietHours, RULE, shownAs, staleFeed, step, wh
 import { readings } from '../env/_readings.ts';
 import { span } from './melbourne-sensors.ts';
 import { CsvRows, flat, readCsv, yielder } from './_csvrows.ts';
-import { dated, EMPTY_FOR, emptyAnswer, fell, heldWords, lesser, lesserFailed, Unsound, countsTable, feedNote, keep, kept, KIND_LABEL, kindOfDay, meanWords, noCount, quality, remember, tableDays, tableUsual, usualEntity, wentBack, type Kept } from './_quality.ts';
+import { dated, EMPTY_FOR, emptyAnswer, fell, heldWords, lesser, lesserFailed, Unsound, countsTable, feedNote, keep, kept, KIND_LABEL, kindOfDay, meanWords, noCount, quality, remember, tableDays, tableUsual, usualEntity, wentBack, failsBack, SHOWN_FOR, type Kept } from './_quality.ts';
 
 export { kindOfDay, tableUsual } from './_quality.ts';
 
@@ -171,7 +171,7 @@ function lineEntity(l: LineHour, hour: [number, number], now: number): Entity {
   const hours = span(hour[0], hour[1]), usualName = `${KIND_LABEL[kindOfDay(hour[0])]} ${hours}`, mean = meanWords([l.uw != null ? l.dw : undefined, l.ur != null ? l.dr : undefined], hour[0]);
   return {
     id: `com-transport-activity-counts:${l.id}`, kind: 'sensor', source: 'com-transport-activity-counts', basis: 'observed', label: lineLabel(l),
-    lat: +l.lat.toFixed(5), lon: +l.lon.toFixed(5), t: hour[1], expires: now + 3 * HOUR,
+    lat: +l.lat.toFixed(5), lon: +l.lon.toFixed(5), t: hour[1], expires: now + SHOWN_FOR,
     props: {
       readings: readings([
         [`Walking, ${hours}`, l.walk, 'people'],
@@ -402,7 +402,7 @@ function caseyEntity(r: any, t: number, now: number, usual?: Map<string, { mean:
   const hours = span(t, t + HOUR), u = t === usualHour ? usual?.get(k) : undefined;
   return {
     id: `casey-pedestrian-hourly:${k}`, kind: 'sensor', source: 'casey-pedestrian-hourly', basis: 'observed', label: `Pedestrian counter, ${name}, ${r.dev_site}`,
-    lat: +lat.toFixed(5), lon: +lon.toFixed(5), t: t + HOUR, expires: now + 3 * HOUR,
+    lat: +lat.toFixed(5), lon: +lon.toFixed(5), t: t + HOUR, expires: now + SHOWN_FOR,
     props: {
       readings: readings([
         [hours, num(r.val_calibrated), 'people'],
@@ -512,10 +512,11 @@ export async function pollLines(ctx: AdapterContext, now: number, rule: Rule = R
   // read stands for the API's newest
   const older = wentBack(k, newest + HOUR), last = older ? k.newest! : newest + HOUR;
   if (Number.isFinite(newest) && !older) k.newest = newest + HOUR;
-  // the lines come about an hour and a quarter after their hour ends; three hours after it the feed has gone quiet
-  const due = Math.floor((now - 78 * MIN) / HOUR) * HOUR - HOUR, behind = Number.isFinite(last) && now - last > 3 * HOUR;
-  // until then the poll fails, saying what the API gave, and the lines a visitor has (three hours long) stand as they were
-  if (older && !behind) throw new Error(`count lines: the API's newest hour is the hour from ${when(newest, now)}, older than the hour from ${when(last - HOUR, now)} it gave before`);
+  // the poll fails, saying what the API gave, while the lines a visitor has would stand until the next (`failsBack`)
+  if (older && failsBack(now, last)) throw new Error(`count lines: the API's newest hour is the hour from ${when(newest, now)}, older than the hour from ${when(last - HOUR, now)} it gave before`);
+  // the lines come about an hour and a quarter after their hour ends; three hours after it the feed has gone quiet. An older
+  // newest hour that has failed the polls so long is the API with nothing newer than the newest hour read
+  const due = Math.floor((now - 78 * MIN) / HOUR) * HOUR - HOUR, behind = older || (Number.isFinite(last) && now - last > 3 * HOUR);
   const cold = !k.feed;
   if (!lineDay.places.size) lineDay.places = storedPlaces(ctx);
   if (cold || !lineDay.places.size || (lineDay.day !== today && now >= lineDay.retry)) {
@@ -545,7 +546,7 @@ export async function pollLines(ctx: AdapterContext, now: number, rule: Rule = R
   }
   if (!lineDay.places.size) throw new Error('count lines: the archive placed no line');
   let list: Entity[] | undefined, what = 'count lines: the newest hour';
-  if (Number.isFinite(newest) && !behind && !older) {
+  if (Number.isFinite(newest) && !behind) {
     const at = newest;
     // the hour judged before, while it was the newest, is judged again, whole, once a newer hour has come: its rows may have
     // come in after it was last seen (a feed catching up publishes an hour's first rows, then the next hour's). Within a day:
@@ -594,7 +595,8 @@ export async function pollLines(ctx: AdapterContext, now: number, rule: Rule = R
     }
   }
   if (!list) {
-    // nothing new: the newest hour three hours old, or the API answering empty for ten minutes (until then the poll fails here)
+    // nothing new: the newest hour three hours old or older than one read, or the API answering empty for ten minutes (until
+    // then the poll fails here)
     if (behind) delete k.empty; else k = emptyAnswer(ctx, now, what);
     list = judgeLines({ rows: [], alive: [], places: lineDay.places, table, hour: [due, due + HOUR], now, k, rule, stale: (behind ? last : k.newest) ?? null });
   }
@@ -643,10 +645,10 @@ export default defineAdapter([
       // the channels come an hour or two after their hour; the newest hour any Active channel has sent is the one judged
       const newest = active.length ? Math.max(...active) : NaN;
       // a newest hour older than one already read is the portal failing (`wentBack`): nothing is taken from it, and the newest
-      // hour read stands for the portal's newest. Until it is four hours old the poll fails, saying what the portal gave, and the
-      // counters a visitor has (three hours long) stand as they were
+      // hour read stands for the portal's newest. The poll fails, saying what the portal gave, while the counters a visitor has
+      // would stand until the next (`failsBack`)
       const older = wentBack(k, newest + HOUR), last = older ? k.newest! : newest + HOUR;
-      if (older && now - last <= 4 * HOUR) throw new Error(`Casey's counters: the portal's newest hour is the hour from ${when(newest, now)}, older than the hour from ${when(last - HOUR, now)} it gave before`);
+      if (older && failsBack(now, last)) throw new Error(`Casey's counters: the portal's newest hour is the hour from ${when(newest, now)}, older than the hour from ${when(last - HOUR, now)} it gave before`);
       if (!rows.length) {
         // nothing in two days: the portal answering empty for ten minutes (until then the poll fails here)
         k = emptyAnswer(ctx, now, "Casey's counters: the two days asked for");
@@ -655,7 +657,9 @@ export default defineAdapter([
         list = judgeCasey({ rows: [], usual: caseyBase.usual, usualHour: caseyBase.hour, hour: due, from, now, k, table: countsTable(), lastActive: caseyLast.last, stale: k.newest ?? null });
       } else {
         delete k.empty;
-        const stale = !Number.isFinite(last) || now - last > 4 * HOUR, hour = stale ? due : newest;
+        // no hour newer than four hours, or an older newest hour that has failed the polls so long: the portal has nothing newer
+        // than the newest hour read
+        const stale = older || !Number.isFinite(last) || now - last > 4 * HOUR, hour = stale ? due : newest;
         if (Number.isFinite(newest) && !older) k.newest = newest + HOUR;
         if (!stale && caseyBase.hour !== hour) {
           const base = await ctx.json(q(`${CASEY}/exports/json`, {

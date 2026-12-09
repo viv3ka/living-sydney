@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { HERE } from '../server/src/core/adapter.ts';
 import { feedHour, lineHours, type LinePlace } from '../server/src/adapters/roads/melbourne-counts.ts';
-import { AFTER, COMING, countsTable, EMPTY_FOR, FELL, sound, tableUsual, type Kept } from '../server/src/adapters/roads/_quality.ts';
+import { AFTER, COMING, countsTable, EMPTY_FOR, FELL, RETRY_AT_MOST, SHOWN_FOR, sound, tableUsual, type Kept } from '../server/src/adapters/roads/_quality.ts';
 import { judgeFeed, RULE, when, type Standing, type Verdict } from '../shared/movement/quality.ts';
 import type { Entity } from '../shared/model.ts';
 import { caseyWorld, DAY, H, linesWorld, MIN, pedWorld, type Moves } from './portals.ts';
@@ -903,8 +903,8 @@ describe.runIf(MEL)('a newest reading older than one already read', () => {
   }, 120_000);
 
   for (const [kind, back, bound, label] of [
-    ['lines', 0, 3 * H, 'the count lines, the API naming the hour from 5 pm on 21 July its newest, for four hours: each poll fails until the newest hour read is three hours old (when the lines would have gone quiet with no news)'],
-    ['casey', 6 * H, 4 * H, "Casey's counters, the portal answering as it stood six hours before, for four hours: each poll fails until the newest hour read is four hours old"],
+    ['lines', 0, SHOWN_FOR - RETRY_AT_MOST, 'the count lines, the API naming the hour from 5 pm on 21 July its newest, for four hours: each poll fails while the lines a visitor has would stand until the next (the newest hour read under 2 hours 42 minutes old)'],
+    ['casey', 6 * H, SHOWN_FOR - RETRY_AT_MOST, "Casey's counters, the portal answering as it stood six hours before, for four hours: each poll fails while the counters a visitor has would stand until the next (the newest hour read under 2 hours 42 minutes old)"],
     ['ped', 5 * H, 0, 'the pedestrian counters, the table answering as it stood five hours before, for four hours: the polls fail for ten minutes, as on an empty answer (the counters a visitor has last forty minutes)'],
   ] as [Kind, number, number, string][]) {
     it(`${label}; then the feed has nothing newer than the newest reading kept, and is dated from it; back, counted again`, async () => {
@@ -924,7 +924,7 @@ describe.runIf(MEL)('a newest reading older than one already read', () => {
         if (k.newest !== before) wrong.push(`${iso(p.at)}: the newest reading kept ${k.newest != null ? iso(k.newest) : '-'}`);
       }, spell);
       const polls = schedule(X, X + 4 * H - 1, EVERY[kind], {});
-      const fails = (t: number) => (kind === 'ped' ? t - X < EMPTY_FOR : t - before! <= bound);
+      const fails = (t: number) => (kind === 'ped' ? t - X < EMPTY_FOR : t - before! < bound);
       expect(failed, 'the polls that failed').toEqual(polls.filter(fails).map(iso));
       expect(quiet.length, 'polls with the feed taken as having nothing newer').toBeGreaterThan(0);
       expect(wrong).toEqual([]);
