@@ -2526,3 +2526,45 @@ Red on `5e5a00e`: the count lines and Casey a minute at a time, the 3:29 answer,
   and mine: `empty-again-other.mts`, `mutants12q.py`, `ped-note.mts`, `words-past.mts`); `r12-replays.sh` and
   `r12-takeover.sh` write `r12-out/`; `r12-mutants.txt`; `r12-empty-again-*.txt`, `r12-ped-more-m3.txt`,
   `r12-sentences-m5.txt`, `r12-words-past.txt`.
+
+### After the review of 25ddc10
+
+On the plan branch at `6e09003`, merged in (`cd6cada`). Two mends, a commit each with its tests.
+
+**Casey's adapter takes no row of an hour that has not ended** (`2ef28d5`). The bound in 1 rests on the list having been
+set no earlier than the end of the newest hour read, and the section above says both portals publish an hour once it has
+ended. The count lines' request guarantees it (`datetime <= ` an hour ago); Casey's adapter took any row dated up to now,
+and a row's date is the start of its hour. With the portal publishing an hour twenty minutes into it and then answering as
+it stood six hours before, Casey's counters were off the map in 8 of the reviewer's 39 spells, 15 minutes at worst, and
+the feed was dated from the end of a part-counted hour ("Missing since 3 pm" for a spell from 2:31). Now a row of the hour
+under way is none yet, as the count lines ask for none: no part-counted hour is shown as a count, and the bound holds. The
+newest Active row from which a server that has never seen a count dates the feed is likewise of an hour that has ended.
+Never seen: on the day's log Casey's newest hour had ended 15 to 60 minutes before every one of 97 polls.
+
+- Tests: that world through the Runner and the Store a minute at a time (no count of an hour that has not ended, something
+  of the feed on the map every minute, "Missing since 2 pm"); the fixture at 1:20 am UTC with a row of the hour from 1 am
+  added; the seed. All three fail on `25ddc10` (13 minutes bare, 5:31 to 5:43 pm).
+- The reviewer's `on-the-hour.mts`, rows twenty minutes into their hour, the minute it ends, and as the log has them: no
+  spell bare, for Casey or the count lines, in any of the three.
+- The day's log through Casey, whole, and with the portal as it stood six hours before from 12:20 am: line for line as on
+  `25ddc10`.
+
+**The edge of none** (`2e53854`). A look again holding one row (the count lines) or one counter (the pedestrian counters)
+is judged: on the thin feed it is taken at once, as a look again is, and the hour marked as fallen. The reviewer's mutants
+a3 and a4, which widen the guard to at most one, now fail.
+
+**Known and accepted**:
+
+- Where the hours after a withdrawn hour are served at between 12.5% and 40% of what was truly counted, `25ddc10` shows them
+  at once.
+  `5e5a00e` held them back 120 minutes, then showed them.
+- The frozen pedestrian table's last counts stand fourteen minutes longer: the price of the right date.
+
+**Checked**: typecheck clean; `npm test` 611 passed, `CITY=melbourne npm test` 848 passed. Mutants (`rq13/r13/mutants13q.py`,
+the reviewer's with four added, on this code, against the five quality test files): a3 and a4 fail the new tests of the
+edge; taking the hour under way back (f1) fails the Runner test and the fixture's, and the seed from it (f2) the seed's.
+
+**Run here**: `CITY=melbourne npx vitest run tests/quality-service.test.ts -t "twenty minutes into it"`,
+`tests/quality-review.test.ts -t "a. Casey"`, `tests/quality-portal.test.ts -t "is judged, and the hour marked"`. Under
+`/private/tmp/claude-501/s/439898888363/scratchpad/r7/`: `rq13/` (the reviewer's round-thirteen scripts and harness,
+copied); `r13-out/` (Casey's log, and `on-the-hour-t13-final.txt`); `r13-mutants.txt`.
