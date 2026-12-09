@@ -110,7 +110,8 @@ PLAZA_MIN, PLAZA_NEAR, PLAZA_GAIN, PLAZA_MAXP = 50.0, 1.5, 30.0, 150
 PLAZA_ALONG = 0.5              # a stretch of an area's middle this near a walking line on the ground already is not laid
 SPUR_K = 1.5                   # a branch of an area's middle shorter than this times its half width at the fork is a spur
 LOOSE_TWICE = False            # measured, off: join_loose runs a second pass over the ends its first left loose, the joins the
-                               # first laid among the lines they may join (the first's tree is fixed before it lays any)
+                               # first laid among the lines they may join (the first's tree is fixed before it lays any), and
+                               # lines counted as met already only where they share a node (`loose_joins`' by_node)
 BURIED_UP = False              # measured, off: a piece off the main one that holds a way wholly below the street (`below`) is
                                # joined from its node nearest the station's nearest entrance (an `entrance` stop whose node is on
                                # the main piece, within BURIED_REACH) to that entrance's node, by a link laid in a tunnel, as a
@@ -1582,7 +1583,7 @@ def join_loose(net, ways, CW):
     if not LOOSE_TWICE: return
     # LOOSE_TWICE: the ends left loose, again, with the first pass's joins among the lines; its counts added to the first's
     first, keep, rail = net.stats, (net.rail_refused, net.kerb_refused, net.kerb_moved, net.kerb_kept, net.kerb_carried, net.kerb_across), net.report.get('rail')
-    net.stats = collections.Counter(); two = loose_joins(net, ways, CW)
+    net.stats = collections.Counter(); two = loose_joins(net, ways, CW, by_node=True)
     for i, e, t, tp in two:
         L = net.lines[i]; net.split(t, tp); lay_loose(net, L, L.c[e], tp)
     second, net.stats = net.stats, first
@@ -1601,15 +1602,22 @@ def lay_loose(net, L, p, tp):
             ('l', vk(*p), 9, 0))
 
 
-def loose_joins(net, ways, CW):
+def loose_joins(net, ways, CW, by_node=False):
     """The joins `join_loose` lays: [(the line with the loose end, which end (0 or -1), the line it joins, the point on it)].
     One on the ground that crosses water (S['NOWALK']'s WET) is laid only where a bridge or culvert carrying a road or path
     lies within WATER_NEAR of each place it crosses (S['WATERX']), or, for a join between two of the bake's own lines along a
     street (OWN_STREET) across a creek (CREEK), where a carriageway crosses that creek within WATER_NEAR (or, CREEK_END, the
     creek's line ends within WATER_NEAR of one). One across a railway's track is laid only where `rail_judge` allows it; those
-    it refuses are kept in net.rail_refused for `rail_stations`."""
+    it refuses are kept in net.rail_refused for `rail_stations`. by_node (LOOSE_TWICE's second pass): a line counts as met
+    already only where the two share a node (an end, or a point either is cut at), not where they merely touch: a crossing
+    may end on a footpath partway along it, not cut into it, and the footpath's own end then lies loose beside it."""
     idx, G, tree = walking_tree(net)
     deg = degrees(net, idx)
+    if by_node:
+        NK = [{vk(*net.lines[i].c[0]), vk(*net.lines[i].c[-1])} | {vk(*q) for _, q in net.lines[i].splits} for i in idx]
+        def met(a, b): return bool(NK[a] & NK[b])
+    else:
+        def met(a, b): return shapely.distance(G[a], G[b]) < SNAP
     cw = [shapely.linestrings(ways[i]) for i, f in enumerate(CW) if f['c'] <= 5 and not f['deck'] and not f['tn']]
     ct = STRtree(cw) if cw else None
     wet = [(g, k) for g, k in S.get('NOWALK') or () if k in WET] if LOOSE_WATER else []
@@ -1678,9 +1686,9 @@ def loose_joins(net, ways, CW):
             for g_ in cand:
                 if g_ == j or level(net.lines[idx[g_]]) != level(L): continue
                 dd = float(shapely.distance(G[g_], P))
-                if (best is None or dd < best[0]) and shapely.distance(G[g_], G[j]) < SNAP: continue   # met already
+                if (best is None or dd < best[0]) and met(g_, j): continue   # met already
                 if best is None or dd < best[0]: best = (dd, g_)
-            if best is None or best[0] < 1e-6: continue
+            if best is None or (best[0] < 1e-6 and not by_node): continue   # by_node: on a line, not cut into it: cut it there
             g_ = best[1]; tp = shapely.get_coordinates(shapely.line_interpolate_point(G[g_], shapely.line_locate_point(G[g_], P)))[0]
             seg = shapely.linestrings([p, tp])
             if L.a['kind'] != 'crossing' and ct is not None and len(ct.query(seg, predicate='crosses')): continue

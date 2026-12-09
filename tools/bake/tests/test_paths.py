@@ -741,6 +741,29 @@ class LooseAcrossWater(unittest.TestCase):
         s.assertEqual(len(a), 1); s.assertAlmostEqual(math.hypot(*np.subtract(a[0].c[-1], a[0].c[0])[:2]), 8.946, 2)
         s.assertEqual(net.stats['loose ends joined, second pass'], 1)
 
+    def test_the_second_pass_joins_an_end_beside_a_crossing_that_ends_on_its_line(s):
+        # LOOSE_TWICE: a crossing ends on a footpath 0.9 m short of the footpath's end, not cut into it (as at -37.89895,
+        # 145.34786). Each counts the other as met already, so the first pass joins the crossing's end to a footway 9.5 m off
+        # and leaves the footpath's end loose, 0.9 m from the crossing. The second pass, counting lines met only where they
+        # share a node, joins it
+        def run(twice):
+            net = paths.Net()
+            net.add([(0.0, -2.0), (0.0, 0.0)], paths.attrs('footpath', True, False, 0), ('g',), ('f', 1, 1, 0))
+            net.add([(-10.0, -0.9), (0.0, -0.9)], paths.attrs('crossing', True, False, 0), ('g',), ('x', 2, 6, 0))
+            net.add([(-30.0, -10.4), (30.0, -10.4)], paths.attrs('footpath', True, False, 0), ('g',), ('w', 3, 0, 0))
+            L = dict(road=[], waterway=[], fence=[], water=[], pier=[])
+            paths.S = {'NOWALK': paths.no_walk(L), 'WATERX': paths.water_crossings(L)}
+            net.stats = collections.Counter(); was = paths.LOOSE_TWICE; paths.LOOSE_TWICE = twice
+            try: paths.join_loose(net, [], [])
+            finally: paths.LOOSE_TWICE = was
+            return net, [L for L in net.lines if L.src[0] == 'l']
+        def at0(J): return [L for L in J if abs(L.c[0][0]) + abs(L.c[0][1]) < 0.01]
+        net, J = run(False)
+        s.assertEqual(at0(J), [])
+        net, J = run(True)
+        s.assertEqual(len(at0(J)), 1); s.assertAlmostEqual(math.hypot(*np.subtract(at0(J)[0].c[-1], at0(J)[0].c[0])[:2]), 0.9, 2)
+        s.assertEqual(net.stats['loose ends joined, second pass'], 1)
+
     def test_the_bakes_own_street_lines_cross_a_creek_where_a_street_crosses_it(s):
         # a footpath ends 3 m short of a drain and another runs 3 m beyond it, as above; a street crosses the drain 8 m (or
         # 15 m) from where the join would. Only a join between two of the bake's own lines along a street is let across by it
