@@ -2530,8 +2530,9 @@ exactly. Melbourne's figure stays 1.5: the reviewer would not let it move on thi
   place being a 100 m cell (Melbourne's 128 fit sites are 101 places, Sydney's 115 are 113), and measured six
   estimators by the reviewer's resampling. No estimator of a lower quartile spans 40% of its value in Melbourne,
   whose places are sparse at the quiet end. The geometric mean spans 31% and 35% but is not a knot. The knot
-  stands for the quieter end of the counted evidence, and the geometric mean would put two thirds of Melbourne's
-  places and over half of Sydney's below the full scale. The knot is the log-normal quartile of places: the
+  stands for the quieter end of the counted evidence, and the geometric mean would put a third of Melbourne's
+  places and over half of Sydney's below the full scale. (I first wrote two thirds of Melbourne's, misreading M's
+  figure of 67% at or above it; corrected at 3:09 am, and the choice stands.) The knot is the log-normal quartile of places: the
   exponential of the mean less 0.6745 standard deviations of the logarithm of the people present (Melbourne 93,414,
   nine in ten of its resampled values spanning 46% of it; Sydney 66,693, 36%). The bound becomes half the knot's
   value.
