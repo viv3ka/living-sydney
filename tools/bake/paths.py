@@ -31,7 +31,7 @@ left with a loose end is joined to the nearest walking link within a few metres 
 
 The State's bicycle network (Transport for NSW's, matched by place; Victoria's, which names OpenStreetMap's ways) renames a
 riding link's kind where the two disagree: its on-road names the riding links on the carriageway, its off-road names the mapped
-paths. Every disagreement is counted in the log, those followed and those kept. Station entrances, stops and wharves are nodes of the network: an entrance where OpenStreetMap maps one, else the
+paths, though a path its tags close to walkers stays closed to them where the State calls it shared. Every disagreement is counted in the log, those followed and those kept. Station entrances, stops and wharves are nodes of the network: an entrance where OpenStreetMap maps one, else the
 platform (or the station) at its nearest point on the network.
 
 Heights are the bake's: the ground as drawn (height(), flat triangles, rounded up to 1/16 m as overlays are) with a vertex
@@ -191,6 +191,12 @@ def cut(c, s, a, b, pa=None, pb=None):
 
 
 # ------------------------------------------------------------------ what a link is, from its tags
+def foot_shut(t):
+    """Whether a way's tags close it to walkers: a foot tag that says they may not go (NO), or access no or private with no
+    foot tag that lets them."""
+    return t.get('foot') in NO or (t.get('access') in ('no', 'private') and not yes(t.get('foot')))
+
+
 def access(hw, t):
     """(walk, ride) allowed on a mapped path."""
     closed = t.get('access') in ('no', 'private')
@@ -1377,7 +1383,7 @@ def build_once(box=None):
     attach_ends(net, 0.3)
     attach_stops(net, box)
     join_loose(net, ways, CW)
-    state_kinds(net)
+    state_kinds(net, MP)
     g = WalkGraph(net)
     net.report['cut off'] = join_cut_off(net, g, CPS, CW, ways, S.get('BLD'), nowalk=S.get('NOWALK'))
     net.report['beside'] = unwalk_beside(net, g, net.beside, CW, ways, S.get('BLD'), S.get('NOWALK'))
@@ -3130,12 +3136,14 @@ def motor_only(CW, ways, MP):
     return rep
 
 
-def state_kinds(net):
+def state_kinds(net, MP=()):
     """Each riding line's kind as the State's bicycle network names it, where that differs from what OpenStreetMap's tags
     give; every difference is counted (net.report['state']), and the State's lines that no riding line runs along. What the
     State has on the carriageway names the riding links there (lane, street or a protected lane); what it has off the road
-    names the mapped paths, where it calls a cycleway shared (a path the State says is shared is open to walkers). A path
-    OpenStreetMap shares that the State calls a separated or bicycle path keeps its walkers and is counted as kept."""
+    names the mapped paths, where it calls a cycleway shared (a path the State says is shared is open to walkers, unless its
+    own tags close it to them: `foot_shut`, the Chalmers Street Cycleway's foot=no). A path OpenStreetMap shares that the
+    State calls a separated or bicycle path keeps its walkers and is counted as kept. MP: the mapped paths (`facts`), whose
+    tags a mapped path's line (L.way) is read by."""
     path = f"{S['GEO']}/paths/bike.pkl"
     if not os.path.exists(path): log('no State bicycle network: riding kinds from OpenStreetMap alone'); return
     B = pickle.load(open(path, 'rb')); feats = [f for f in B['feats'] if f['what'] in STATE_KIND]
@@ -3173,6 +3181,8 @@ def state_kinds(net):
         if st is None: continue
         km = cum(L.c)[-1] / 1000
         ok = kind in ('lane', 'street', 'cycleway') and st in ('lane', 'street', 'cycleway') if L.src[0] == 'r' else (kind, st) == ('cycleway', 'shared')
+        if ok and L.src[0] == 'w' and L.way is not None and L.way < len(MP) and foot_shut(MP[L.way]['t']):
+            rep['kept km'][f'{kind} (the State: {st}; its tags close it to walkers)'] += km; continue
         if st == kind or kind in STATE_AGREES.get(name, ()): rep['agreed km'][kind if st == kind else f'{kind} (the State: {name})'] += km
         elif ok:
             rep['changed km'][f'{kind} -> {st}'] += km; rep['changed km, by the State\'s own name'][f'{kind} -> {name}'] += km; L.a['kind'] = st
