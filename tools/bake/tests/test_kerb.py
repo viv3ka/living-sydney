@@ -1,8 +1,9 @@
 """`paths.loose_joins` with LOOSE_KERB (off in the bake, measured): a residential street east-west, 9 m wide, its footways
 mapped (sidewalk=separate), and two mapped footways from the north that end inside its carriageway, 1 m in from the kerb
 (Glebe Point Road's two). A's end is nearest B along the kerb, so its join runs along the street inside it and is refused; B's
-end is nearest A's end at 40 degrees to the street, across it, and is kept. Off, both are laid. Needs numpy, shapely and
-scipy (the bake's Python: .geo/venv/bin/python -m unittest discover -s tools/bake/tests)."""
+end is nearest A's end at 40 degrees to the street, across it, and is kept. Off, both are laid. With 'end', a footway C
+ending 1 m in from the kerb beside a mapped crossing is joined to the crossing's end, not along the kerb to its middle.
+Needs numpy, shapely and scipy (the bake's Python: .geo/venv/bin/python -m unittest discover -s tools/bake/tests)."""
 import os, sys, tempfile, unittest
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, '..'))
 try:
@@ -15,7 +16,7 @@ except ImportError:
     paths = None
 
 
-def made_up():
+def made_up(crossing=False):
     road, ROADS = [], []
     def way(oid, pts, c, hw, t=None, w=None):
         g = LineString(pts); t = dict(t or {})
@@ -24,8 +25,12 @@ def made_up():
     way(1, [(-200, 0), (0, 0), (200, 0)], 5, 'residential', {'sidewalk': 'separate'})
     way(2, [(-190, 6.5), (190, 6.5)], 8, 'footway', {'footway': 'sidewalk'})
     way(3, [(-190, -6.5), (190, -6.5)], 8, 'footway', {'footway': 'sidewalk'})
-    way(4, [(-4, 40), (-4, 20), (-4, 3.5)], 8, 'footway')     # A: crosses the north footway, ends 1 m in from the kerb
-    way(5, [(-1, 40), (-1, 20), (-1, 1.0)], 8, 'footway')     # B: ends 3.5 m in
+    if crossing:
+        way(6, [(0, -6.5), (0, 6.5)], 8, 'footway', {'footway': 'crossing', 'crossing': 'marked'})
+        way(7, [(-4, 40), (-4, 20), (-4, 3.5)], 8, 'footway')     # C: ends 1 m in from the kerb, 4 m from the crossing
+    else:
+        way(4, [(-4, 40), (-4, 20), (-4, 3.5)], 8, 'footway')     # A: crosses the north footway, ends 1 m in from the kerb
+        way(5, [(-1, 40), (-1, 20), (-1, 1.0)], 8, 'footway')     # B: ends 3.5 m in
     CELL, GX0, GN0, n = 2.0, -300.0, -300.0, 301
     return dict(road=road, sign=[], stop=[], ROADS=ROADS, PROF={}, HG=np.zeros((n, n), 'f4'), CELL=CELL, GX0=GX0, GN0=GN0,
                 crossings=None, CROSS_DIR={}, AREAS=[(box(-300, -300, 300, 300), 'residential')], area_order=['residential'],
@@ -34,8 +39,8 @@ def made_up():
                 DEFL={0: 3, 1: 2, 2: 3, 3: 2, 4: 2, 5: 2, 6: 1, 7: 2, 8: 1, 9: 1})
 
 
-def joins(kerb):
-    paths.S = made_up(); was = paths.LOOSE_KERB; paths.LOOSE_KERB = kerb
+def joins(kerb, crossing=False):
+    paths.S = made_up(crossing); was = paths.LOOSE_KERB; paths.LOOSE_KERB = kerb
     try:
         net = paths.build(); return [L for L in net.lines if L.src[0] == 'l' and L.c[0][1] < 10], net   # not the north ends'
     finally: paths.LOOSE_KERB = was
@@ -63,6 +68,22 @@ class Kerb(unittest.TestCase):
 
     def test_counted(s):
         s.assertEqual(s.net.stats['loose joins refused along a carriageway inside it'], 1)
+
+
+@unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
+class End(unittest.TestCase):
+    @classmethod
+    def setUpClass(c): (c.on, c.net), (c.refused, c.rnet) = joins('end', True), joins(True, True)
+
+    def test_refused_without_end(s):
+        s.assertEqual([L for L in s.refused if ends(L)[0] == (-4.0, 3.5)], [])
+        s.assertEqual([[round(float(v), 1) for v in r[1]] for r in s.rnet.kerb_refused], [[0.0, 3.5]])
+
+    def test_taken_to_the_crossings_end(s):
+        L, = [L for L in s.on if ends(L)[0] == (-4.0, 3.5)]
+        s.assertEqual(ends(L), [(-4.0, 3.5), (0.0, 6.5)])
+        s.assertEqual(s.net.kerb_refused, [])
+        s.assertEqual(s.net.stats["loose joins along a carriageway taken to a crossing's end"], 1)
 
 
 if __name__ == '__main__': unittest.main()
