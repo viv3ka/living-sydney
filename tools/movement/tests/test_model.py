@@ -4045,6 +4045,8 @@ class TheReviewOfRoundTwelve(unittest.TestCase):
         for p in pulls: np.testing.assert_allclose(p, [0.0, 0.5, 1.0])
         people = 2 ** (out[:, 0] / 14) - 1; vb = W.volume_byte
         self.assertEqual([(c['name'], c['why'], c['modelAtScaleOne']) for c in summary['countOnly']], [('a, path', M.ONLY_UNDER, 0.4)])
+        # to four figures, not four places: Arden Station's steps lay 0.00003 at scale one on bake22's first seed, and read 0
+        self.assertEqual([M.sig_figures(x) for x in (3.1188206776278093e-05, 1.0220374, 0.37831, 1997.54)], [3.119e-05, 1.022, 0.3783, 1998.0])
         self.assertEqual(out[5, 0], vb(np.array([300.4]))[0])                                    # A's link: its count (and the model's 0.4)
         self.assertTrue((out[np.r_[0:5, 6:30], 0] == vb(np.array([100.0]))[0]).all())             # round A: the model's alone
         self.assertEqual(summary['pullFading']['counts'], [{'id': 'b', 'name': 'b, path', 'src': 'test-counts', 'modelAtScaleOne': 1.5, 'pull': 0.5}])

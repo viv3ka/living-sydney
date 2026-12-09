@@ -808,6 +808,11 @@ def site_model(T, comps, loads, infos, scales, logfit, form, profiles):
     return out
 
 
+def sig_figures(x, n=4):
+    """x to n significant figures (the model under a count runs from a hundred-thousandth of a walk to thousands)."""
+    return float(f'{float(x):.{n}g}')
+
+
 def site_day_one(T, comps, loads, infos, scales, profiles):
     """The model under each site: its links' whole weekday at scale one (the sum form, every fitted scale one), weighed as
     the site weighs its links, by which its pull fades in (week.pull_weight)."""
@@ -1071,10 +1076,10 @@ def make_week(city, mode, comps, loads, infos, inp, T, S, LG, form, why, sources
     people = 2 ** (out[:, 0] / 14) - 1
     summary = {'links': int(n), 'classes': K, 'observed': int((out[:, 3] & 3 == 3).sum()), 'tied': int((out[:, 3] & 3 == 2).sum()),
                'peopleWeekday': float(people.sum()),
-               'countOnly': [{'name': T.sites[k].name, 'src': T.sites[k].src, 'count': round(float(y[k]), 1), 'modelAtScaleOne': round(float(one[k]), 4),
+               'countOnly': [{'name': T.sites[k].name, 'src': T.sites[k].src, 'count': round(float(y[k]), 1), 'modelAtScaleOne': sig_figures(one[k]),
                               'why': ONLY_NOTHING if not pm[k] > 0 else ONLY_UNDER} for k in zero],
                'pullFading': {'from': W.PULL_FROM, 'full': W.PULL_FULL,
-                              'counts': [{'id': T.sites[k].id, 'name': T.sites[k].name, 'src': T.sites[k].src, 'modelAtScaleOne': round(float(one[k]), 4),
+                              'counts': [{'id': T.sites[k].id, 'name': T.sites[k].name, 'src': T.sites[k].src, 'modelAtScaleOne': sig_figures(one[k]),
                                           'pull': round(float(pull[k]), 4)} for k in sorted(set(pairs[0].tolist())) if pull[k] < 1.0]},
                'withheld': held_back, 'observedCheck': check, '_vPage': v_page, '_baked': baked, '_seen': seen,
                'classesKept': ({'fittedOn': allk.get('fittedOn'), 'reason': allk.get('reason'), 'meanSquare': {'fitted': kept['meanSquare'], 'thisBake': round(msq, 6)}}
