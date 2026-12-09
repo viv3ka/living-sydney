@@ -2398,8 +2398,10 @@ def unwalk_beside(net, g, beside, CW, ways, bld=None, nowalk=None):
     OWN, dropped, made = {}, {}, {}   # piece -> its side; side -> what was taken; join piece -> its side
     dead_joins = set()
 
-    def longest(t):   # the most a walk from t to a node within BESIDE_REACH lengthens, against the network as built
+    def longest(t, prev=None):   # the most a walk from t to a node within BESIDE_REACH lengthens, against the network as built
         d0 = g.reach(t, BESIDE_REACH, orig=True); d1 = g.reach(t, BESIDE_REACH + BESIDE_DETOUR); w = 0.0
+        for x, a in (prev or {}).items():   # BESIDE_PREV: or against the network as the sides before left it, if shorter there
+            if a < d0.get(x, math.inf): d0[x] = a
         for x, a in d0.items():
             if x != t and walked(x): w = max(w, d1.get(x, math.inf) - a)
         return w
@@ -2419,6 +2421,7 @@ def unwalk_beside(net, g, beside, CW, ways, bld=None, nowalk=None):
         rid = sum(g.LEN[k] for k in G); why, worst = None, 0.0
         if any(u < g.nn and g.mark[u] and not g.at(u, R) for u in nodes): why = 'a station, stop or wharf on it'
         new, cut_, joins = [], [], []
+        prev = {u: g.reach(u, BESIDE_REACH) for u in nodes if u < g.nn and walked(u)} if BESIDE_PREV and why is None else {}
         if why is None:
             g.gone |= R
             for u in nodes:
@@ -2434,7 +2437,7 @@ def unwalk_beside(net, g, beside, CW, ways, bld=None, nowalk=None):
                 joins.append((kj, tuple(g.xy(u)), tuple(fp), i, round(ln, 1)))
             if why is None:
                 for t in [u for u in nodes if u < g.nn and walked(u)]:
-                    worst = max(worst, longest(t))
+                    worst = max(worst, longest(t, prev.get(t)))
                     if worst > BESIDE_DETOUR + 1e-6: why = 'a longer walk without it'; break
             if why is not None:   # undo: the cuts first, as a piece cut twice is among the pieces made
                 for i, was, ks in reversed(cut_):
@@ -3016,6 +3019,11 @@ BESIDE_SHARE = 0.75                   # a service way with a mapped path beside 
 BESIDE_DETOUR = 30.0                  # metres: the most a walk from a place the rule touches may lengthen (`unwalk_beside`), a
                                       # crossing to a path 11 m off at each end and some slack
 BESIDE_REACH = 250.0                  # metres: the walks from those places measured, to every node this near on the network as built
+BESIDE_PREV = False                   # measured, off: a side is also judged against the network as the sides before it left it, joins
+                                      # made included, so a side whose lines carry a join made for another (`b`) keeps its walkers
+                                      # where dropping it, and the join with it, lengthens a walk by more than BESIDE_DETOUR. At
+                                      # Box Hill (-37.8129, 145.1404) a 2 m join made for one edge of a service way went with the
+                                      # other edge, and walks were 52 to 61 m longer than with it
 BLD_NEAR = 25.0                       # metres: the buildings this near a service way are kept for the network (`service_buildings`)
 CUT_OFF_REACH = 18.0                  # metres: how far a loose end of a piece the car park rule cuts off is joined to the main piece
                                       # (`join_cut_off`): farther than LOOSE, as Haig Street's footpaths (Southbank) meet the
