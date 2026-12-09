@@ -654,6 +654,35 @@ class RuleGraph(unittest.TestCase):
 
 
 @unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
+class LooseAcrossWater(unittest.TestCase):
+    """`loose_joins` beside a creek: a path ends 3 m short of a stream, and another runs 3 m beyond it. The loose end is
+    joined across only where a bridge or culvert carries a road or path over the water, or a pier stands, within WATER_NEAR
+    of where the join crosses it."""
+    def joins(s, road=(), culvert=(), pier=()):
+        net = paths.Net()
+        net.add([(-10.0, 0.0), (0.0, 0.0)], paths.attrs('path', True, False, 2), ('g',), ('w', 1, 0, 0))
+        net.add([(6.0, -20.0), (6.0, 20.0)], paths.attrs('path', True, False, 2), ('g',), ('w', 2, 0, 0))
+        L = dict(road=list(road), waterway=[(LineString([(3, -50), (3, 50)]), 'stream', '', False)] + list(culvert), fence=[], water=[], pier=list(pier))
+        paths.S = {'NOWALK': paths.no_walk(L), 'WATERX': paths.water_crossings(L)}
+        return [(net.lines[i].src[1], net.lines[t].src[1]) for i, e, t, tp in paths.loose_joins(net, [], [])]
+
+    def test_a_join_across_a_creek_needs_a_bridge_or_culvert_near(s):
+        def bridge(y): return (LineString([(-5, y), (12, y)]), 5, False, True, False)
+        s.assertEqual(s.joins(), [])
+        s.assertEqual(s.joins(road=[bridge(6)]), [(1, 2)])
+        s.assertEqual(s.joins(road=[bridge(30)]), [])
+        footway = (LineString([(-5, -4), (12, -4)]), 8, False, False, False)
+        s.assertEqual(s.joins(road=[footway], culvert=[(LineString([(3, -6), (3, -2)]), 'stream', '', True)]), [(1, 2)])
+        s.assertEqual(s.joins(culvert=[(LineString([(3, -6), (3, -2)]), 'stream', '', True)]), [])   # a culvert under nothing
+        s.assertEqual(s.joins(pier=[(box(-2, 2, 8, 6), 'pier', '')]), [(1, 2)])
+
+    def test_a_state_with_nowalk_and_no_waterx_stops_the_build(s):
+        paths.S = {'NOWALK': []}
+        with s.assertRaises(SystemExit) as e: paths.build()
+        s.assertIn('make it again with paths.py state', str(e.exception))
+
+
+@unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
 class OldLayers(unittest.TestCase):
     def test_layers_with_no_fence_layer_stop_the_state_and_say_to_extract_them_again(s):
         class B: L = {'road': [], 'rail': [], 'waterway': [], 'water': [], 'sign': []}

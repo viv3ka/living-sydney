@@ -78,6 +78,11 @@ CORNER_GAP = 12.0              # or, if they do not cross, are joined when their
 CROSS_BEYOND = 1.0             # an implied crossing stands this far beyond the farther of its arm's two corners
 CROSS_NEAR = 25.0              # a mapped crossing this near the junction on an arm stands for the implied one
 LOOSE = 10.0                   # a loose end of a footpath, crossing or corner is joined to a walking link this near
+WATER_NEAR = 10.0              # but across water (a waterway's line, a drain or ditch, a water area's edge) only where a bridge
+                               # or culvert carrying a road or path over it, or a pier, lies this near where it crosses
+                               # (`water_crossings`): of such joins in Sydney 47 of 104 have one within 5 m, 54 within 10, 57
+                               # within 15; in Melbourne 25, 34 and 34 of 42. The rest, a median 105 and 55 m from one, are
+                               # mostly steps down into the water and paths joined across a creek with nothing mapped to carry them
 STOP_REACH = {'entrance': 25.0, 'station': 60.0, 'platform': 40.0, 'stop': 25.0, 'wharf': 60.0}
 ENTRANCE_NEAR = 300.0          # a station with an entrance mapped this near has its entrances as its nodes, not its platforms
 TOL = 0.10                     # metres a link may stray from the ground or deck between its vertices before one is kept
@@ -364,7 +369,7 @@ def state(B):
                 HG=B.HG, CELL=B.CELL, GX0=B.GX0, GN0=B.GN0, crossings=getattr(B.JN, 'crossings', None), CROSS_DIR=B.CROSS_DIR,
                 AREAS=B.AREAS, area_order=B.area_order, LIMIT=B.LIMIT, GEO=B.GEO, WIDTH=B.WIDTH, DEFL=B.DEFL,
                 PLAZA_BLD=plaza_buildings(B), CARPARKS=carpark_outlines(B.GEO), BLD=service_buildings(B.L['road'], getattr(B, 'bg', None)),
-                NOWALK=no_walk(B.L))
+                NOWALK=no_walk(B.L), WATERX=water_crossings(B.L))
 
 
 def no_walk(L):
@@ -377,6 +382,25 @@ def no_walk(L):
     out += [(shapely.boundary(g), 'water') for g, *_ in L.get('water', ())]
     out += [(g, k) for g, k, br, tn, _ in L.get('fence', ()) if not tn]
     return out
+
+
+WET = ('stream', 'river', 'canal', 'drain', 'ditch', 'water')   # what `no_walk` calls water
+
+
+def water_crossings(L):
+    """Where a road or path crosses water, from the bake's layers (L): its bridges that cross a waterway's line or a water
+    area, the culverts under it (a waterway's line in a tunnel, a drain or ditch among them, that a road or path crosses),
+    and the piers, quays and breakwaters, which carry a path over water as a bridge does. A loose join across water is laid
+    only near one (`loose_joins`). -> [geometry]"""
+    road = [r[0] for r in L.get('road', ())]
+    wet = [g for g, *_ in L.get('waterway', ())] + [g for g, k, *_ in L.get('fence', ()) if k in WET] + [g for g, *_ in L.get('water', ())]
+    out = []
+    if wet:
+        br = [r[0] for r in L.get('road', ()) if r[3]]
+        if br: out += [br[i] for i in np.unique(STRtree(wet).query(br, predicate='intersects')[0])]
+    cul = [g for g, _, _, tn in L.get('waterway', ()) if tn] + [g for g, k, _, tn, _ in L.get('fence', ()) if k in WET and tn]
+    if cul and road: out += [cul[i] for i in np.unique(STRtree(road).query(cul, predicate='intersects')[0])]
+    return out + [g for g, *_ in L.get('pier', ())]
 
 
 def plaza_buildings(B):
@@ -1076,6 +1100,7 @@ def kerb_point(C, FL, FI, CW, ci, sg, x):
 
 def build(box=None):
     """The network as lines with their cut points (Net), from the state S; box (a polygon in the bake's metres) for development."""
+    if 'NOWALK' in S and 'WATERX' not in S: raise SystemExit('the state has no WATERX, the bridges and culverts over water: make it again with paths.py state')
     net = Net()
     CW, ways, MP, CPS = facts(box)
     log('carriageways', len(CW), 'mapped paths', len(MP))
@@ -1318,12 +1343,32 @@ def attach_stops(net, box=None):
 
 def join_loose(net, ways, CW):
     """A walking line's loose end is joined to the nearest walking line within LOOSE that it does not already touch, unless the
-    join would cross a carriageway (only a crossing's end may)."""
+    join would cross a carriageway (only a crossing's end may): the joins `loose_joins` chooses, laid."""
+    new = loose_joins(net, ways, CW)
+    for i, e, t, tp in new:
+        L = net.lines[i]; net.split(t, tp)
+        kind = L.a['kind'] if L.a['kind'] in ('footpath', 'path', 'mall', 'track') else 'path'
+        net.add([L.c[e], tp], attrs(kind, True, False, 0, beside=L.a['beside'] if kind == 'footpath' else None), L.z if L.z[0] != 'd' else ('g',),
+                ('l', vk(*L.c[e]), 9, 0))
+    log('loose ends joined', len(new)); net.stats['loose ends joined'] = len(new)
+
+
+def loose_joins(net, ways, CW):
+    """The joins `join_loose` lays: [(the line with the loose end, which end (0 or -1), the line it joins, the point on it)].
+    One on the ground that crosses water (S['NOWALK']'s WET) is laid only where a bridge or culvert carrying a road or path
+    lies within WATER_NEAR of each place it crosses (S['WATERX'])."""
     idx, G, tree = walking_tree(net)
     deg = degrees(net, idx)
     cw = [shapely.linestrings(ways[i]) for i, f in enumerate(CW) if f['c'] <= 5 and not f['deck'] and not f['tn']]
     ct = STRtree(cw) if cw else None
-    pos = {i: j for j, i in enumerate(idx)}; n = 0; new = []
+    wet = np.asarray([g for g, k in S.get('NOWALK') or () if k in WET], dtype=object); wt = STRtree(wet) if len(wet) else None
+    wx = S.get('WATERX') or []; xt = STRtree(wx) if wx else None
+    def unbridged(seg):
+        h = wt.query(seg, predicate='intersects'); h = h[shapely.crosses(wet[h], seg)]
+        if not len(h): return False
+        pts = shapely.points(shapely.get_coordinates(shapely.intersection(wet[h], seg)))
+        return xt is None or len(np.unique(xt.query(pts, predicate='dwithin', distance=WATER_NEAR)[0])) < len(pts)
+    new = []
     for j, i in enumerate(idx):
         L = net.lines[i]
         for e in (0, -1):
@@ -1341,13 +1386,9 @@ def join_loose(net, ways, CW):
             g_ = best[1]; tp = shapely.get_coordinates(shapely.line_interpolate_point(G[g_], shapely.line_locate_point(G[g_], P)))[0]
             seg = shapely.linestrings([p, tp])
             if L.a['kind'] != 'crossing' and ct is not None and len(ct.query(seg, predicate='crosses')): continue
-            new.append((i, e, g_, tuple(tp)))
-    for i, e, g_, tp in new:
-        L = net.lines[i]; T = net.lines[idx[g_]]; net.split(idx[g_], tp)
-        kind = L.a['kind'] if L.a['kind'] in ('footpath', 'path', 'mall', 'track') else 'path'
-        net.add([L.c[e], tp], attrs(kind, True, False, 0, beside=L.a['beside'] if kind == 'footpath' else None), L.z if L.z[0] != 'd' else ('g',),
-                ('l', vk(*L.c[e]), 9, 0)); n += 1
-    log('loose ends joined', n); net.stats['loose ends joined'] = n
+            if wt is not None and L.z[0] != 't' and unbridged(seg): continue
+            new.append((i, e, idx[g_], tuple(tp)))
+    return new
 
 
 # ------------------------------------------------------------------ links: cut, lifted, joined, and packed into tiles
