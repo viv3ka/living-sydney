@@ -701,9 +701,8 @@ class CarParkDrive(unittest.TestCase):
 class CutOff(unittest.TestCase):
     """A footway (402) that meets only a covered way in a multi-storey car park (401), which the car park rule closes, and
     whose other end lies 12 m from a footway on the main piece (403, which a footway joins to A Street's footpath), beyond
-    the reach `join_loose` joins a loose end
-    (`join_cut_off`): with CUT_OFF_REACH at LOOSE it stays apart, and its ends are reported; with a reach of 15 m its far end
-    is joined."""
+    the reach `join_loose` joins a loose end (`join_cut_off`): with a reach of LOOSE it stays apart, and its ends are
+    reported; with CUT_OFF_REACH (18 m, for Haig Street's footpaths) its far end is joined."""
     @staticmethod
     def bake(reach, drive=False):
         S = made_up()
@@ -728,8 +727,8 @@ class CutOff(unittest.TestCase):
         s.assertEqual(sorted(((e[1], e[2]) for e in rep[0]['loose']), key=lambda e: (e[0] is None, e[0] or 0)), [(12.0, False), (None, False)])
         s.assertFalse([l for l in L if l['src'][0] == 'm'])
 
-    def test_with_a_longer_reach_its_far_end_is_joined_to_the_main_piece(s):
-        L, rep = s.bake(15.0)
+    def test_within_the_cut_off_reach_its_far_end_is_joined_to_the_main_piece(s):
+        L, rep = s.bake(paths.CUT_OFF_REACH)
         s.assertEqual(sorted(((e[1], e[2]) for e in rep[0]['loose']), key=lambda e: (e[0] is None, e[0] or 0)), [(12.0, True), (None, False)])
         js = [l for l in L if l['src'][0] == 'm']; s.assertEqual(len(js), 1)
         s.assertTrue(js[0]['walk'] and not js[0]['ride'])
@@ -737,7 +736,7 @@ class CutOff(unittest.TestCase):
     def test_a_car_parks_open_drive_cut_off_with_it_is_its_own_and_is_not_joined(s):
         # the drive's edges are cut off too, and end 12 m from a footway of the main piece: a car park's own way, left apart
         # (as Macquarie University's drive between covered aisles), while the footway is joined as before
-        L, rep = s.bake(15.0, drive=True)
+        L, rep = s.bake(paths.CUT_OFF_REACH, drive=True)
         s.assertEqual([r['m'] for r in rep], [30.0])
         s.assertEqual(len([l for l in L if l['src'][0] == 'm']), 1)
 

@@ -2227,7 +2227,10 @@ BESIDE_DETOUR = 30.0                  # metres: the most a walk from a place the
                                       # crossing to a path 11 m off at each end and some slack
 BESIDE_REACH = 250.0                  # metres: the walks from those places measured, to every node this near on the network as built
 BLD_NEAR = 25.0                       # metres: the buildings this near a service way are kept for the network (`service_buildings`)
-CUT_OFF_REACH = LOOSE                 # metres: how far a loose end of a piece the car park rule cuts off is joined (`join_cut_off`)
+CUT_OFF_REACH = 18.0                  # metres: how far a loose end of a piece the car park rule cuts off is joined to the main piece
+                                      # (`join_cut_off`): farther than LOOSE, as Haig Street's footpaths (Southbank) meet the
+                                      # footpath of the street they open onto 11.5 and 17 m off, across the car park's mouth;
+                                      # no other such piece in either city has a loose end within 25 m of the main piece
 
 
 def fetch(url, path):
