@@ -87,6 +87,13 @@ OWN_STREET = ('f', 'c', 'x', 'j')   # the bake's own lines along a street (sourc
                                     # the junction step's. A join between two of them may cross a creek (CREEK) where a
                                     # carriageway crosses it within WATER_NEAR: the street is the bridge, mapped or not
 CREEK = ('stream', 'drain', 'ditch')
+LOOSE_RAIL = True              # a loose join across a railway's track on the ground is refused unless it is a crossing (`rail_judge`)
+RAIL_HEAVY = ('rail', 'subway', 'light_rail', 'narrow_gauge')   # the tracks a walker does not cross but where mapped; trams may be
+RAIL_NEAR = 5.0                # a way on the ground that crosses the track within this of where the join would: a crossing
+RAIL_ALONG = 12.0              # light rail with a carriageway or pedestrian street within this of the crossing, running within
+RAIL_ALONG_DEG = 20.0          # this many degrees of the track, runs in the street: crossed anywhere, as a tram's
+RAIL_BRIDGE = 3.0              # a join crossing a track within a road bridge's half width and this much more of its middle
+                               # passes under the bridge, beside the track, unless an end of it is covered (a platform's roof)
 LINK_FOOT = False              # infer a footpath beside a link (classes 2 to 5, no sidewalk tag) that a street, lane or
                                # pedestrian way meets between its ends, as beside a street (`opened_links`). Measured, not baked
 CARRY_SIDEWALK = False         # an untagged piece of a named street takes the `no` and `separate` of the nearest tagged piece
@@ -381,11 +388,17 @@ def state(B):
     """What the network needs of bake.py's module, B, as a plain dict (picklable, for development). Layers extracted before
     osm_extract kept its 'fence' layer would leave `no_walk` without barriers or ditches, so they stop it here."""
     if 'fence' not in B.L: raise SystemExit('the layers have no fences, walls or ditches: delete osm/layers.pkl to extract them again')
+    if 'station' not in B.L: raise SystemExit("the layers have no stations' buildings: delete osm/layers.pkl to extract them again")
     return dict(road=B.L['road'], sign=B.L.get('sign', []), stop=B.L.get('stop'), ROADS=B.ROADS, PROF={k: v for k, v in B.PROF.items() if k[0] == 'r'},
                 HG=B.HG, CELL=B.CELL, GX0=B.GX0, GN0=B.GN0, crossings=getattr(B.JN, 'crossings', None), CROSS_DIR=B.CROSS_DIR,
                 AREAS=B.AREAS, area_order=B.area_order, LIMIT=B.LIMIT, GEO=B.GEO, WIDTH=B.WIDTH, DEFL=B.DEFL,
                 PLAZA_BLD=plaza_buildings(B), CARPARKS=carpark_outlines(B.GEO), BLD=service_buildings(B.L['road'], getattr(B, 'bg', None)),
-                NOWALK=no_walk(B.L), WATERX=water_crossings(B.L))
+                NOWALK=no_walk(B.L), WATERX=water_crossings(B.L), RAIL=ground_rails(B.L), STATIONS=[g for g, *_ in B.L['station']])
+
+
+def ground_rails(L):
+    """The railway and tram tracks on the ground, as `no_walk` gives them and in its order: [(line, kind, layer)]."""
+    return [(g, k, ly) for g, k, br, tn, ly, *_ in L.get('rail', ()) if not br and not tn]
 
 
 def no_walk(L):
@@ -1302,6 +1315,7 @@ def build(box=None):
     net.report['cut off'] = join_cut_off(net, g, CPS, CW, ways, S.get('BLD'), nowalk=S.get('NOWALK'))
     net.report['beside'] = unwalk_beside(net, g, net.beside, CW, ways, S.get('BLD'), S.get('NOWALK'))
     if JOIN_APART: net.report['apart'] = join_apart(net, WalkGraph(net), CW, ways, S['road'], S.get('BLD'), S.get('NOWALK'))   # the beside step drops lines
+    if getattr(net, 'rail_refused', None): net.report['rail, kept for a station'] = rail_stations(net, WalkGraph(net))
     net.stats.update(carriageways=len(CW), mapped=len(MP), chains=len(C))
     return net
 
@@ -1421,18 +1435,24 @@ def join_loose(net, ways, CW):
     join would cross a carriageway (only a crossing's end may): the joins `loose_joins` chooses, laid."""
     new = loose_joins(net, ways, CW)
     for i, e, t, tp in new:
-        L = net.lines[i]; net.split(t, tp)
-        kind = L.a['kind'] if L.a['kind'] in ('footpath', 'path', 'mall', 'track') else 'path'
-        net.add([L.c[e], tp], attrs(kind, True, False, 0, beside=L.a['beside'] if kind == 'footpath' else None), L.z if L.z[0] != 'd' else ('g',),
-                ('l', vk(*L.c[e]), 9, 0))
+        L = net.lines[i]; net.split(t, tp); lay_loose(net, L, L.c[e], tp)
     log('loose ends joined', len(new)); net.stats['loose ends joined'] = len(new)
+
+
+def lay_loose(net, L, p, tp):
+    """A loose join from point p, the end of line L, to point tp (where the line it joins is cut)."""
+    kind = L.a['kind'] if L.a['kind'] in ('footpath', 'path', 'mall', 'track') else 'path'
+    net.add([p, tp], attrs(kind, True, False, 0, beside=L.a['beside'] if kind == 'footpath' else None), L.z if L.z[0] != 'd' else ('g',),
+            ('l', vk(*p), 9, 0))
 
 
 def loose_joins(net, ways, CW):
     """The joins `join_loose` lays: [(the line with the loose end, which end (0 or -1), the line it joins, the point on it)].
     One on the ground that crosses water (S['NOWALK']'s WET) is laid only where a bridge or culvert carrying a road or path
     lies within WATER_NEAR of each place it crosses (S['WATERX']), or, for a join between two of the bake's own lines along a
-    street (OWN_STREET) across a creek (CREEK), where a carriageway crosses that creek within WATER_NEAR."""
+    street (OWN_STREET) across a creek (CREEK), where a carriageway crosses that creek within WATER_NEAR. One across a
+    railway's track is laid only where `rail_judge` allows it; those it refuses are kept in net.rail_refused for
+    `rail_stations`."""
     idx, G, tree = walking_tree(net)
     deg = degrees(net, idx)
     cw = [shapely.linestrings(ways[i]) for i, f in enumerate(CW) if f['c'] <= 5 and not f['deck'] and not f['tn']]
@@ -1462,6 +1482,7 @@ def loose_joins(net, ways, CW):
                 return True
         by_road += streeted
         return False
+    judge = rail_judge(net) if LOOSE_RAIL and S.get('RAIL') else None; net.rail_refused = []
     new = []
     for j, i in enumerate(idx):
         L = net.lines[i]
@@ -1481,9 +1502,174 @@ def loose_joins(net, ways, CW):
             seg = shapely.linestrings([p, tp])
             if L.a['kind'] != 'crossing' and ct is not None and len(ct.query(seg, predicate='crosses')): continue
             if wt is not None and L.z[0] != 't' and unbridged(seg, L.src[0] in OWN_STREET and net.lines[idx[g_]].src[0] in OWN_STREET): continue
+            if judge is not None and L.z[0] != 't':
+                no = judge(seg, L, net.lines[idx[g_]])
+                if no: net.rail_refused.append((tuple(p), tuple(tp), level(L), L, no)); continue
             new.append((i, e, idx[g_], tuple(tp)))
     net.stats['loose joins across a creek where a street crosses it'] = by_road
+    if judge is not None:
+        net.report['rail'] = dict(judge.n); net.stats.update({f'loose joins across a track: {k}': v for k, v in judge.n.items()})
+        log('loose joins across a track', dict(judge.n))
     return new
+
+
+def rail_stations(net, g):
+    """The loose joins `rail_judge` refused (net.rail_refused) whose refusal leaves a marked node (a station's entrance, a stop,
+    a wharf: net.kind_at) off the main walking piece: each laid, in the order they were found, where it would join a piece
+    holding one to the main piece and nothing laid before it has. -> [the place of each laid, (latitude, longitude)]"""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    from scipy.spatial import cKDTree
+    live = [k for k in range(len(g.A)) if k not in g.gone]
+    A_ = np.array([g.A[k] for k in live], int); B_ = np.array([g.B[k] for k in live], int)
+    _, lab = connected_components(coo_matrix((np.ones(len(live)), (A_, B_)), shape=(g.nn, g.nn)), directed=False)
+    km = np.bincount(lab[A_], weights=[g.LEN[k] for k in live], minlength=lab.max() + 1); main = int(np.argmax(km))
+    marked = set(lab[np.flatnonzero(g.mark)].tolist())
+    up = {}
+    def find(x):
+        while up.get(x, x) != x: x = up[x]
+        return x
+    kd = cKDTree(g.XY)
+    W = list(g.of_line); WG = np.asarray([shapely.linestrings(net.lines[i].c) for i in W], dtype=object); wt = STRtree(WG)
+    xl = {}   # the piece of each node `node_on` makes
+    def comp(x): return find(int(lab[x]) if x < g.nn else xl[x])
+    out = []
+    for p, tp, lv, L0, why in net.rail_refused:
+        d0, u = kd.query(p)
+        if d0 > SNAP: continue
+        P = shapely.points(tp); best = None
+        for q in wt.query(P, predicate='dwithin', distance=0.05).tolist():
+            if level(net.lines[W[q]]) != lv: continue
+            dq = float(shapely.distance(WG[q], P))
+            if best is None or dq < best[0]: best = (dq, q)
+        if best is None: continue
+        j = W[best[1]]; d = float(shapely.line_locate_point(WG[best[1]], P))
+        k = next((k for k in g.of_line[j] if k not in g.gone and g.LO[k] - 1e-6 <= d <= g.HI[k] + 1e-6), None)
+        if k is None: continue
+        a, b, m = comp(int(u)), comp(g.A[k]), find(main)
+        if a == b or m not in (a, b) or (b if a == m else a) not in marked: continue
+        n2 = g.node_on(j, d, tp)
+        if n2 is None: continue
+        if n2[0] >= g.nn: xl[n2[0]] = b
+        P2 = tuple(float(v) for v in g.xy(n2[0]))
+        if n2[0] >= g.nn: net.split(j, P2)
+        lay_loose(net, L0, p, P2)
+        up[a if a != m else b] = m; marked.add(m)
+        import geo as G_
+        lo, la = G_.inv(float(p[0]), float(p[1])); out.append((round(float(la), 5), round(float(lo), 5)))
+    net.stats['loose joins across a track kept for a station'] = len(out)
+    log('loose joins across a track kept, as their refusal would leave a station, stop or wharf off the main piece:', out)
+    return out
+
+
+def rail_judge(net):
+    """A judge of loose joins across the railway and tram tracks on the ground (S['RAIL']), as the orchestrator decided after
+    the aerial tiles (round 11): judge(seg, L, T) -> None where the join along seg from line L to line T may be laid, else
+    what it is refused as ('the rest', 'level below ground'). Counts what it finds in judge.n. A join is laid where every
+    heavy track it crosses (RAIL_HEAVY, less light rail in a street: RAIL_ALONG) has a way mapped on the ground across it within
+    RAIL_NEAR (a crossing, mapped); where an end is on a structure: a bridge or tunnel on an end's line, an end's way on a
+    layer other than the track's, an end within a station's building (S['STATIONS']: a concourse over or under the tracks);
+    or where only a `level` tag puts an end off the ground, and that level is not below it. Of the rest, and those below
+    ground, it lays a join whose middle lies within a building's outline (S['BLD'], a concourse), one whose two ends are the
+    bake's own lines along a street (OWN_STREET: a street's level crossing), and one crossing within a road bridge's half
+    width and RAIL_BRIDGE of its middle with neither end covered (under the bridge, by the track); refuses the others."""
+    RL = S['RAIL']; RG = np.asarray([r[0] for r in RL], dtype=object); rt = STRtree(RG)
+    road = S['road']; WAY = {r[16][0]: r for r in road}
+    gw = np.asarray([r[0] for r in road if not r[3] and not r[4]], dtype=object); gt = STRtree(gw)
+    cg = np.asarray([r[0] for r in road if r[1] <= 7 and not r[3] and not r[4]], dtype=object); cgt = STRtree(cg)
+    RO = S['ROADS']; rid = {id(r[0]): k for k, r in enumerate(RO)}
+    br = [r for r in road if r[3] and r[1] <= 6]
+    bg = np.asarray([r[0] for r in br], dtype=object); bt = STRtree(bg) if len(bg) else None
+    def half(r):
+        k = rid.get(id(r[0]))
+        return RO[k][3] / 2 if k is not None else width_of(r[1], r[2], r[12], r[7], r[8], r[9], r[15]) / 2
+    bh = np.array([half(r) for r in br])
+    st = STRtree(S['STATIONS']) if S.get('STATIONS') else None
+    bl = STRtree(S['BLD']) if S.get('BLD') else None
+    xw = {}; n = collections.Counter()
+
+    def lay_(v):
+        v = str(v or '0').split(';')[0].strip()
+        try: return int(float(v))
+        except ValueError: return 0
+
+    def crossing_way(h, P):   # how far from P the nearest way on the ground crosses track h
+        if h not in xw:
+            q = gt.query(RG[h], predicate='intersects')
+            pts = shapely.get_coordinates(shapely.intersection(gw[q], RG[h])) if len(q) else np.zeros((0, 2))
+            xw[h] = shapely.multipoints(pts) if len(pts) else None
+        return float(shapely.distance(xw[h], P)) if xw[h] is not None else math.inf
+
+    def direction(g, P):
+        s0 = shapely.line_locate_point(g, P); a = shapely.get_coordinates(shapely.line_interpolate_point(g, [max(s0 - 3, 0), s0 + 3]))
+        return a[1] - a[0]
+
+    def in_street(h, P):   # light rail along a carriageway or pedestrian street
+        u = direction(RG[h], P); cos = math.cos(math.radians(RAIL_ALONG_DEG))
+        for q in cgt.query(P, predicate='dwithin', distance=RAIL_ALONG).tolist():
+            t = direction(cg[q], P)
+            if abs(t @ u) / max(np.hypot(*t) * np.hypot(*u), 1e-9) > cos: return True
+        return False
+
+    def way(Ln):
+        s = Ln.src
+        return WAY.get(s[1]) if len(s) > 1 and isinstance(s[1], (int, np.integer)) else None
+
+    def structure(Ln):
+        why = set(); w = way(Ln)
+        if Ln.a.get('bridge') or Ln.z[0] == 'd': why.add('bridge')
+        if Ln.a.get('tunnel') or Ln.z[0] == 't': why.add('tunnel')
+        if w is not None:
+            if w[3]: why.add('bridge')
+            if w[5] not in ('', '0'): why.add('layer')
+            if w[16][1].get('level', '') not in ('', '0'): why.add('level')
+        return why
+
+    def end_layer(Ln):
+        w = way(Ln)
+        return lay_(w[5]) if w is not None and Ln.src[0] in ('w', 'f', 'r', 'x', 'c', 'j') else 0
+
+    def end_level(Ln):
+        w = way(Ln); v = w[16][1].get('level', '') if w is not None else ''
+        return None if v in ('', None) else lay_(v)
+
+    def covered(Ln):
+        w = way(Ln)
+        return w is not None and w[16][1].get('covered', 'no') not in ('no', '')
+
+    def judge(seg, L, T):
+        hs = [h for h in rt.query(seg, predicate='intersects').tolist() if shapely.crosses(RG[h], seg)]
+        xs = [(h, shapely.get_coordinates(shapely.intersection(RG[h], seg))) for h in hs if RL[h][1] in RAIL_HEAVY]
+        xs = [(h, pts) for h, pts in xs if len(pts)]
+        hv = [(h, pts) for h, pts in xs if not (RL[h][1] == 'light_rail' and in_street(h, shapely.points(pts[0])))]
+        if not hv:
+            if hs: n['a tram or light rail in a street'] += 1
+            return None
+        if max(crossing_way(h, shapely.points(pts[0])) for h, pts in hv) <= RAIL_NEAR: n['a mapped crossing'] += 1; return None
+        p, tp = shapely.get_coordinates(seg)
+        why = structure(L) | structure(T)
+        if st is not None and any(len(st.query(shapely.points(q), predicate='within')) for q in (p, tp)): why.add('station building')
+        group = 'the rest'
+        if why:
+            if why & {'bridge', 'tunnel'}: n['an end on a bridge or in a tunnel'] += 1; return None
+            if 'layer' in why and {end_layer(L), end_layer(T)} - {lay_(RL[h][2]) for h, _ in xs}: n['an end on another layer'] += 1; return None
+            if 'station building' in why: n["an end in a station's building"] += 1; return None
+            lv = [v for v in (end_level(L), end_level(T)) if v is not None]
+            if not (lv and min(lv) < 0): n['a level above the ground'] += 1; return None
+            group = 'level below ground'
+        mid = shapely.points((p + tp) / 2)
+        if bl is not None and len(bl.query(mid, predicate='intersects')): n[f'{group}: kept, its middle in a building'] += 1; return None
+        if L.src[0] in OWN_STREET and T.src[0] in OWN_STREET: n[f"{group}: kept, the bake's own street lines"] += 1; return None
+        if bt is not None and not covered(L) and not covered(T):
+            for h, pts in xs:
+                for x in pts:
+                    P = shapely.points(x); q = bt.query(P, predicate='dwithin', distance=RAIL_BRIDGE + float(bh.max()))
+                    if len(q) and (shapely.distance(bg[q], P) - bh[q] <= RAIL_BRIDGE).any():
+                        n[f'{group}: kept, under a road bridge'] += 1; return None
+        n[f'{group}: refused'] += 1
+        return group
+    judge.n = n
+    return judge
 
 
 # ------------------------------------------------------------------ links: cut, lifted, joined, and packed into tiles

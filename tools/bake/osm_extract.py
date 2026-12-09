@@ -6,7 +6,7 @@ from geo import *
 pbf, out = sys.argv[1], sys.argv[2]
 fab = osmium.geom.WKBFactory()
 PAD = 0.01
-L = {k: [] for k in ('road', 'rail', 'area', 'water', 'waterway', 'pier', 'tree', 'place', 'poi', 'runway', 'barrier', 'named_building', 'part', 'sign', 'stop', 'fence')}
+L = {k: [] for k in ('road', 'rail', 'area', 'water', 'waterway', 'pier', 'tree', 'place', 'poi', 'runway', 'barrier', 'named_building', 'part', 'sign', 'stop', 'fence', 'station')}
 # what a walker cannot step across that no other layer keeps (paths.py's joins may not cross it): the barriers drawn as ways,
 # walls among them though 'barrier' keeps those too, and the waterways too small for the map; not a kerb or a bollard
 FENCE = ('fence', 'wall', 'retaining_wall', 'hedge', 'guard_rail', 'city_wall')
@@ -96,7 +96,7 @@ for o in fp:
         continue
     if o.is_area():
         nat, mm, lu, b = t.get('natural'), t.get('man_made'), t.get('landuse'), t.get('building')
-        want = nat == 'water' or t.get('waterway') in ('riverbank', 'dock') or lu in ('reservoir', 'basin') or mm in ('pier', 'breakwater', 'quay') or (b and 'name' in t) or 'building:part' in t
+        want = nat == 'water' or t.get('waterway') in ('riverbank', 'dock') or lu in ('reservoir', 'basin') or mm in ('pier', 'breakwater', 'quay') or (b and 'name' in t) or 'building:part' in t or b == 'train_station'
         cls = None
         for (k, v), c in AREA.items():
             if t.get(k) == v: cls = c; break
@@ -117,6 +117,7 @@ for o in fp:
             if t.get('intermittent') != 'yes': L['water'].append((g, t.get('water', ''), t.get('name', ''), t.get('salt', ''), t.get('tidal', '')))
         elif mm in ('pier', 'breakwater', 'quay'): L['pier'].append((g, mm, t.get('floating', '')))
         elif cls: L['area'].append((g, cls, t.get('name', ''), t.get('sport', '')))
+        if b == 'train_station': L['station'].append((g, t.get('name', '')))   # a railway station's building, named or not (paths' rail joins)
         if 'building:part' in t: L['part'].append((g, dict((x.k, x.v) for x in t)))
         elif b and 'name' in t: L['named_building'].append((g, t['name'], b, t.get('height', ''), t.get('wikidata', '')))
         if poi:
