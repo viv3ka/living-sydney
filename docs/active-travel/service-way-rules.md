@@ -9,6 +9,11 @@ longitude; a way's place is the middle vertex of its line. Sides 3 and 4 are a c
 
 Last round's tables (ed1a141) are in this file's history.
 
+These are the second round's tables. The third round (cedec11, c606592, ca5f5fc) changed the building test, which now
+takes 16 ways in Sydney and 18 in Melbourne, the cut-off join's reach and the joins across a track, water or a barrier.
+Its figures, and the fifth bakes', are in "9 December 2026: rule 1 accepted, its last changes, and the fifth bakes" in
+`handoff-network.md`.
+
 ## Sydney: the ways the building test takes, ten at random
 
 62 ways, 4.52 km; last round rule 1 dropped 58 sides of them. The probe's points: "path in" ends inside a building's outline, "way in" starts inside one, "between" crosses one with both ends outside, "clear" crosses none.
