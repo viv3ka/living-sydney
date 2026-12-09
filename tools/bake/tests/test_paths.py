@@ -3,7 +3,7 @@ meeting one of them, a footpath mapped beside one stretch, a street with no foot
 path that meets a street between its junctions, and a bus stop, all on ground rising 2% to the east. Needs numpy, shapely and
 scipy, so it runs with the bake's Python (.geo/venv/bin/python -m unittest discover -s tools/bake/tests) and is skipped by a
 Python without them."""
-import collections, os, sys, tempfile, unittest
+import collections, math, os, sys, tempfile, unittest
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, '..'))
 try:
     import numpy as np
@@ -718,6 +718,28 @@ class LooseAcrossWater(unittest.TestCase):
         s.assertEqual(s.joins(ford=[(Point(3, 6), 'yes')]), [(1, 2)])
         s.assertEqual(s.joins(ford=[(Point(3, 14), 'yes')]), [])
         s.assertEqual(s.joins(ford=[(LineString([(-5, 8), (12, 8)]), 'stepping_stones')]), [(1, 2)])
+
+    def test_a_second_pass_joins_an_end_to_a_join_the_first_laid(s):
+        # LOOSE_TWICE: a footpath's end (0, 0) has nothing within LOOSE; two footpaths' ends 10.2 m from it, 9.8 m apart, are
+        # joined to each other by the first pass, and that join passes 8.9 m from the first end. The first pass's lines are
+        # fixed before it lays a join, so only a second pass joins the end, to the join
+        def run(twice):
+            net = paths.Net()
+            net.add([(0.0, 0.0), (0.0, -30.0)], paths.attrs('footpath', True, False, 0), ('g',), ('f', 1, 1, 0))
+            net.add([(-4.9, 8.946), (-4.9, 30.0)], paths.attrs('footpath', True, False, 0), ('g',), ('f', 2, 1, 0))
+            net.add([(4.9, 8.946), (4.9, 30.0)], paths.attrs('footpath', True, False, 0), ('g',), ('f', 3, 1, 0))
+            L = dict(road=[], waterway=[], fence=[], water=[], pier=[])
+            paths.S = {'NOWALK': paths.no_walk(L), 'WATERX': paths.water_crossings(L)}
+            net.stats = collections.Counter(); was = paths.LOOSE_TWICE; paths.LOOSE_TWICE = twice
+            try: paths.join_loose(net, [], [])
+            finally: paths.LOOSE_TWICE = was
+            return net, [L for L in net.lines if L.src[0] not in 'f']
+        net, J = run(False)
+        s.assertFalse([L for L in J if min(abs(c[0]) + abs(c[1]) for c in L.c) < 0.01])
+        net, J = run(True)
+        a = [L for L in J if min(abs(c[0]) + abs(c[1]) for c in L.c) < 0.01]
+        s.assertEqual(len(a), 1); s.assertAlmostEqual(math.hypot(*np.subtract(a[0].c[-1], a[0].c[0])[:2]), 8.946, 2)
+        s.assertEqual(net.stats['loose ends joined, second pass'], 1)
 
     def test_the_bakes_own_street_lines_cross_a_creek_where_a_street_crosses_it(s):
         # a footpath ends 3 m short of a drain and another runs 3 m beyond it, as above; a street crosses the drain 8 m (or

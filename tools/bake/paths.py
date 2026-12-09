@@ -100,6 +100,14 @@ LOOSE_RAIL = True              # a loose join across a railway's track on the gr
 LEVEL_BURIED = False           # measured, off: a way whose level tag is wholly under 0 (`below`) is laid as in a tunnel, as one
                                # tagged tunnel is: drawn with the tunnel flag, joined and noded only with lines underground.
                                # An indoor passage of an underground station tagged level -3 and no tunnel was laid on the ground
+LOOSE_TWICE = False            # measured, off: join_loose runs a second pass over the ends its first left loose, the joins the
+                               # first laid among the lines they may join (the first's tree is fixed before it lays any)
+BURIED_UP = False              # measured, off: a piece off the main one that holds a way wholly below the street (`below`) is
+                               # joined from its node nearest the station's nearest entrance (an `entrance` stop whose node is on
+                               # the main piece, within BURIED_REACH) to that entrance's node, by a link laid in a tunnel, as a
+                               # lift's shaft, its source a stop's connector's (`s`). LEVEL_BURIED cut 24 pieces of station
+                               # passage, 1.7 km in the two cities, that the map leaves with no way up
+BURIED_REACH = 150.0           # metres from a piece below the street to the entrance it is joined to
 LOOSE_KERB = 'move'            # a loose join on the ground that runs along a carriageway (classes up to 5) inside it: KERB_INSIDE
                                # of its length or more within the casing (half the width less KERB_IN of its middle line), within
                                # KERB_ANGLE degrees of that line, KERB_MIN metres or longer, and KERB_AWAY metres or more from
@@ -1432,6 +1440,7 @@ def build_once(box=None):
     net.report['beside'] = unwalk_beside(net, g, net.beside, CW, ways, S.get('BLD'), S.get('NOWALK'))
     if JOIN_APART: net.report['apart'] = join_apart(net, WalkGraph(net), CW, ways, S['road'], S.get('BLD'), S.get('NOWALK'))   # the beside step drops lines
     if getattr(net, 'rail_refused', None): net.report['rail, kept for a station'] = rail_stations(net, WalkGraph(net))
+    if BURIED_UP: net.report['buried up'] = buried_up(net, WalkGraph(net))
     net.stats.update(carriageways=len(CW), mapped=len(MP), chains=len(C))
     return net
 
@@ -1553,6 +1562,18 @@ def join_loose(net, ways, CW):
     for i, e, t, tp in new:
         L = net.lines[i]; net.split(t, tp); lay_loose(net, L, L.c[e], tp)
     log('loose ends joined', len(new)); net.stats['loose ends joined'] = len(new)
+    if not LOOSE_TWICE: return
+    # LOOSE_TWICE: the ends left loose, again, with the first pass's joins among the lines; its counts added to the first's
+    first, keep, rail = net.stats, (net.rail_refused, net.kerb_refused, net.kerb_moved, net.kerb_kept), net.report.get('rail')
+    net.stats = collections.Counter(); two = loose_joins(net, ways, CW)
+    for i, e, t, tp in two:
+        L = net.lines[i]; net.split(t, tp); lay_loose(net, L, L.c[e], tp)
+    second, net.stats = net.stats, first
+    for k, v in second.items():
+        if isinstance(v, (int, float)): net.stats[k] = net.stats.get(k, 0) + v
+    net.rail_refused, net.kerb_refused, net.kerb_moved, net.kerb_kept = (a + b for a, b in zip(keep, (net.rail_refused, net.kerb_refused, net.kerb_moved, net.kerb_kept)))
+    if rail is not None: net.report['rail'] = {k: rail.get(k, 0) + net.report['rail'].get(k, 0) for k in set(rail) | set(net.report['rail'])}
+    log('loose ends joined, second pass', len(two)); net.stats['loose ends joined, second pass'] = len(two)
 
 
 def lay_loose(net, L, p, tp):
@@ -1712,6 +1733,56 @@ def link_guard(net):
         lo, la = G_.inv(float(p[0]), float(p[1])); rep.append((oid, why, (round(float(la), 5), round(float(lo), 5))))
     log('links whose footpaths would cut something off, walked as before:', len(rep), collections.Counter(r[1] for r in rep))
     return set(bad), rep
+
+
+def buried_up(net, g):
+    """BURIED_UP: each piece off the main walking piece holding a mapped way wholly below the street (`below`) joined to the main
+    piece where a station's entrance is: from the piece's node nearest the entrance to the entrance's node (a marked node on the
+    main piece within 3.5 m of an `entrance` stop), the nearest such entrance within BURIED_REACH, by a link laid in a tunnel (no
+    walker drawn on it), as a lift's shaft is, its source a stop's connector's: ('s', the entrance's id, 12, 0).
+    -> dict(joined=[(piece m, link m, (lat, lon) of the entrance)], unjoined=[(piece m, (lat, lon) of its first node)])"""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    from scipy.spatial import cKDTree
+    import geo as G_
+    BELOW = {r[16][0] for r in S['road'] if below(r[16][1])}
+    live = [k for k in range(len(g.A)) if k not in g.gone]
+    A_ = np.array([g.A[k] for k in live], int); B_ = np.array([g.B[k] for k in live], int)
+    _, lab = connected_components(coo_matrix((np.ones(len(live)), (A_, B_)), shape=(g.nn, g.nn)), directed=False)
+    km = np.bincount(lab[A_], weights=[g.LEN[k] for k in live], minlength=lab.max() + 1); main = int(np.argmax(km))
+    held = collections.defaultdict(float)   # piece -> metres of ways below the street
+    for k in live:
+        L = net.lines[g.LINE[k]] if g.LINE[k] >= 0 else None
+        if L is not None and L.src[0] == 'w' and L.src[1] in BELOW and lab[g.A[k]] != main: held[int(lab[g.A[k]])] += g.LEN[k]
+    ents = [(x, y, sid) for sk, x, y, co, sid, tg in S.get('stop') or [] if sk == 'entrance']
+    on_main = np.flatnonzero((lab[:g.nn] == main) & np.asarray(g.mark[:g.nn], bool))
+    kd = cKDTree(g.XY[on_main]) if len(on_main) else None
+    E = []   # (x, y, entrance id, its node)
+    for x, y, sid in ents:
+        if kd is None: break
+        d, q = kd.query((x, y))
+        if d <= 3.5: E.append((x, y, sid, int(on_main[q])))
+    ekd = cKDTree(np.array([g.XY[e[3]] for e in E])) if E else None
+    nodes = collections.defaultdict(list)
+    for u in range(g.nn):
+        if int(lab[u]) in held: nodes[int(lab[u])].append(u)
+    out = dict(joined=[], unjoined=[])
+    def ll(p): lo, la = G_.inv(float(p[0]), float(p[1])); return (round(float(la), 5), round(float(lo), 5))
+    for pc in sorted(held, key=lambda c_: -held[c_]):
+        us = nodes[pc]; m = round(float(sum(g.LEN[k] for k in live if lab[g.A[k]] == pc)), 1)
+        best = None
+        if ekd is not None:
+            d, q = ekd.query(g.XY[us], distance_upper_bound=BURIED_REACH)
+            for u, d_, q_ in zip(us, d, q):
+                if np.isfinite(d_) and (best is None or d_ < best[0]): best = (float(d_), u, E[int(q_)])
+        if best is None: out['unjoined'].append((m, ll(g.XY[us[0]]))); continue
+        d_, u, (x, y, sid, v) = best
+        net.add([tuple(float(c) for c in g.XY[u]), tuple(float(c) for c in g.XY[v])], attrs('path', True, False, 0), ('t',), ('s', sid, 12, 0))
+        out['joined'].append((m, round(d_, 1), ll(g.XY[v])))
+    net.stats['pieces below the street joined up to an entrance'] = len(out['joined'])
+    net.stats['pieces below the street with no entrance near'] = len(out['unjoined'])
+    log('pieces below the street joined up to a station entrance:', len(out['joined']), out['joined'][:20], '; none near:', out['unjoined'][:20])
+    return out
 
 
 def rail_stations(net, g):
