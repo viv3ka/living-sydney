@@ -1902,11 +1902,11 @@ def kerb_guard(net):
 def corner_guard(gi, go, out):
     """CORNER_GUARD: which of the corners across a street's own mouth that CORNER_OWN 'mapped' leaves out to keep, from the
     walking graphs of the network built with them all laid (gi) and with them all left out (go; out: each corner's middle and
-    key), compared as the reader's check compares two cities: the places a link of gi's is gone from go (its ends, matched by
-    where they lie, to the tiles' 1/16 m) within CORNER_NEAR of a corner left out, and from each, the walk to every node within
-    CORNER_WALK in gi against the walk in go. Where one is more than CORNER_DETOUR metres longer, or no longer reached, the
-    corner nearest the place is kept. -> ({key}, a report: for each kept, ((latitude, longitude) of the place, metres longer or
-    None where cut off, why))"""
+    key), compared as the reader's check compares two cities. A link of gi's gone from go with an end within CORNER_NEAR of a
+    corner left out (the nearest is its corner) gives its places: its ends found in both (matched by where they lie, to the
+    tiles' 1/16 m). A place on gi's main walking piece and off go's keeps its corner; so does one from which a walk to a node
+    within CORNER_WALK in gi is more than CORNER_DETOUR metres longer in go, or no longer reached. -> ({key}, a report: for
+    each kept, ((latitude, longitude) of the place, metres longer or None where cut off, why))"""
     from scipy.spatial import cKDTree
     import geo as G_
     if not out: return set(), []
@@ -1915,27 +1915,40 @@ def corner_guard(gi, go, out):
     ki = {q: u for u, q in enumerate(ki_)}; ko = {q: u for u, q in enumerate(ko_)}
     def edges(g, K): return {(min(K[g.A[k]], K[g.B[k]]), max(K[g.A[k]], K[g.B[k]]), round(g.LEN[k], 1))
                              for k in range(len(g.A)) if k not in g.gone and g.A[k] < g.nn and g.B[k] < g.nn}
-    gone = edges(gi, ki_) - edges(go, ko_)
-    ct = cKDTree(np.array([m for m, _ in out], float))
-    places = sorted({q for a, b, _ in gone for q in (a, b) if q in ko and q in ki})
-    if places:
-        d, j = ct.query(np.array(places, float) / 16)
-        places = [(q, int(jj)) for q, dd, jj in zip(places, d.tolist(), j.tolist()) if dd <= CORNER_NEAR]
+    gone = sorted(edges(gi, ki_) - edges(go, ko_))
+    ct = cKDTree(np.array([m for m, _ in out], float)); best = {}
+    if gone:
+        E = np.array([(a, b) for a, b, _ in gone], float) / 16
+        da, ja = ct.query(E[:, 0]); db, jb = ct.query(E[:, 1])
+        for (a, b, _), d, j in zip(gone, np.minimum(da, db).tolist(), np.where(da <= db, ja, jb).tolist()):
+            if d > CORNER_NEAR: continue
+            for q in (a, b):
+                if q in ki and q in ko and (q not in best or d < best[q][0]): best[q] = (d, int(j))
+    def pieces(g):
+        from scipy.sparse import coo_matrix
+        from scipy.sparse.csgraph import connected_components
+        live = [k for k in range(len(g.A)) if k not in g.gone and g.A[k] < g.nn and g.B[k] < g.nn]
+        A_ = np.array([g.A[k] for k in live], int); B_ = np.array([g.B[k] for k in live], int)
+        _, lab = connected_components(coo_matrix((np.ones(len(live)), (A_, B_)), shape=(g.nn, g.nn)), directed=False)
+        return lab, int(np.argmax(np.bincount(lab[A_], weights=[g.LEN[k] for k in live], minlength=lab.max() + 1)))
+    (li, mi), (lo_, mo) = pieces(gi), pieces(go)
     keep, rep = set(), []
-    for q, j in places:
+    for q, (_, j) in sorted(best.items()):
         key = out[j][1]
         if key in keep: continue
-        din = gi.reach(ki[q], CORNER_WALK); dout = go.reach(ko[q], CORNER_WALK + CORNER_DETOUR); worst = None
-        for v, dv in din.items():
-            w = ko.get(ki_[v])
-            if w is None: continue
-            more = dout.get(w, math.inf) - dv
-            if more > CORNER_DETOUR and (worst is None or more > worst): worst = more
+        if li[ki[q]] == mi and lo_[ko[q]] != mo: worst = math.inf
+        else:
+            worst = None; din = gi.reach(ki[q], CORNER_WALK); dout = go.reach(ko[q], CORNER_WALK + CORNER_DETOUR)
+            for v, dv in din.items():
+                w = ko.get(ki_[v])
+                if w is None: continue
+                more = dout.get(w, math.inf) - dv
+                if more > CORNER_DETOUR and (worst is None or more > worst): worst = more
         if worst is not None:
             keep.add(key); lo, la = G_.inv(q[0] / 16, q[1] / 16)
             rep.append(((round(float(la), 5), round(float(lo), 5)), None if worst == math.inf else round(worst, 1),
                         'cut off' if worst == math.inf else 'a longer walk'))
-    log("corners across a street's own mouth the guard keeps", len(keep), 'of', len(out), 'from', len(places), 'places',
+    log("corners across a street's own mouth the guard keeps", len(keep), 'of', len(out), 'from', len(best), 'places',
         collections.Counter(r[2] for r in rep))
     return keep, rep
 

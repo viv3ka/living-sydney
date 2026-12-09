@@ -218,6 +218,15 @@ class Guard(unittest.TestCase):
         keep, rep = s.guard([[(0, 0), (0, 5), (10, 5), (10, 0)]], stub=True)
         s.assertEqual(keep, {'k'}); s.assertEqual([r[2] for r in rep], ['cut off'])
 
+    def test_kept_where_a_long_piece_it_changes_is_cut_off(s):
+        # as on Melbourne's rural roads: without the corner the side's footpath is cut back 3 m from it, so the piece that
+        # changes runs 300 m, and its only end found in both builds is 300 m from the corner, beyond CORNER_NEAR and CORNER_WALK;
+        # that place, on the main piece with the corner, is off it without
+        side, main = [[(0, -300), (0, -900)]], [[(10, 0), (10, 2000)]]
+        keep, rep = paths.corner_guard(walk_graph([[(0, 0), (0, -300)], [(0, 0), (10, 0)]] + side + main),
+                                       walk_graph([[(0, -3), (0, -300)]] + side + main), [((5.0, 0.0), 'k')])
+        s.assertEqual(keep, {'k'}); s.assertEqual([r[2] for r in rep], ['cut off'])
+
     def test_not_measured_beyond_its_reach(s):
         keep, rep = paths.corner_guard(walk_graph(s.SIDES + s.CORNER), walk_graph(s.SIDES), [((5.0, 0.0 + paths.CORNER_NEAR + 60), 'k')])
         s.assertEqual(keep, set())
