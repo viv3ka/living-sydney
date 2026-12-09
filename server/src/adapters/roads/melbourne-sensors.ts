@@ -286,6 +286,8 @@ export default defineAdapter([
       const firsts = alive.map((r) => Date.parse(r.first)).filter((t) => Number.isFinite(t) && t <= newest).sort((a, b) => a - b);
       const oldest = firsts.length ? firsts[Math.min(2, firsts.length - 1)] : NaN;
       const holds = Number.isFinite(oldest) ? oldest : (newest || now) - 14 * HOUR;
+      // nothing is taken from an older answer: said here, where the answer is read, though `emptyAnswer`, through which every
+      // such answer goes, reads the store afresh and so drops what this would keep
       if (alive.length && !older) {
         const followed = Number.isFinite(oldest) && k.newest != null && k.newest >= oldest;
         if (!followed) for (const c of Object.values(k.counters)) delete c.seen;

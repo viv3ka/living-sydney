@@ -661,7 +661,7 @@ export default defineAdapter([
       } else {
         delete k.empty;
         // no hour newer than four hours, or an older newest hour that has failed the polls so long: the portal has nothing newer
-        // than the newest hour read
+        // than the newest hour read (`last`, which past `older` is the portal's newest, and which dates the feed below)
         const stale = older || !Number.isFinite(last) || now - last > 4 * HOUR, hour = stale ? due : newest;
         if (Number.isFinite(newest) && !older) k.newest = newest + HOUR;
         if (!stale && caseyBase.hour !== hour) {

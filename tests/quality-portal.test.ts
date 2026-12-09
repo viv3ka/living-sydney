@@ -892,6 +892,45 @@ describe.runIf(MEL)('a newest reading older than one already read', () => {
     }, 120_000);
   }
 
+  // the newest reading stepped back by the least that is older: an hour for the count lines and Casey's counters, whose newest
+  // reading is an hour's end; for the pedestrian table, past the two hours from which its older answer would be its silence
+  for (const [kind, label] of [['lines', "the count lines, the API naming the hour before the newest it named at the poll before"], ['casey', "Casey's counters, the portal answering every hour but the newest it gave at the poll before"], ['ped', 'the pedestrian counters, the table answering as it stood 100 minutes before']] as [Kind, string][]) {
+    it(`${label}, once: the poll fails and says so, and the newest reading kept stays (the twelfth review, 4)`, async () => {
+      const w = kind === 'lines' ? linesWorld(T - 3 * DAY, {}) : kind === 'ped' ? pedWorld({}) : caseyWorld(T - 3 * DAY, {});
+      const X = T + 6 * H, once = (t: number) => t >= X && t < X + EVERY[kind];
+      // the newest hour the portal gave at the poll before
+      let gave = NaN;
+      const world = { ...w, json: (now: number) => async (url: string) => {
+        const u = decodeURIComponent(url);
+        if (kind === 'ped') return w.json(once(now) ? now - 100 * MIN : now)(url);
+        if (kind === 'lines' && u.includes('order_by=datetime')) {
+          if (once(now)) return { results: [{ datetime: new Date(gave - H).toISOString() }] };
+          const r = await w.json(now)(url); gave = Date.parse(r.results[0].datetime); return r;
+        }
+        if (kind === 'casey' && u.includes('dev_label,val_calibrated')) {
+          const r: any[] = await w.json(now)(url);
+          if (once(now)) return r.filter((x) => Date.parse(x.date) < gave);
+          gave = Math.max(...r.map((x) => Date.parse(x.date))); return r;
+        }
+        return w.json(now)(url);
+      } };
+      let newest: number | undefined, failed: string[] = [];
+      await drive(kind, world, schedule(T, T + 9 * H, EVERY[kind], {}), [], (p) => {
+        readsBack(p);
+        const k = p.stored as Kept;
+        if (p.threw) {
+          failed.push(iso(p.at));
+          if (kind === 'ped') expect(p.threw).toMatch(new RegExp(`^pedestrian counts: the table's newest minute is [\\d:]+ [ap]m, older than the minute it gave before, ${when(newest!, p.at)}$`));
+          else expect(p.threw).toBe(words(kind, newest!, newest! - 2 * H, p.at));
+        }
+        if (newest != null) expect(k.newest, `${iso(p.at)}: the newest reading kept`).toBeGreaterThanOrEqual(newest);
+        newest = k.newest;
+        expect(p.feed?.state, `${iso(p.at)}: the feed`).toBe('counted');
+      }, once);
+      expect(failed, 'the polls that failed').toEqual([iso(X)]);
+    }, 120_000);
+  }
+
   it('the pedestrian counters, the table answering as it stood forty minutes before, once: read as before, its newest minute within the two hours the table is allowed (an ordinary answer can step back, its counters published in part)', async () => {
     const X = T + 6 * H, once = (t: number) => t >= X && t < X + EVERY.ped, failed: string[] = [];
     await drive('ped', older('ped', pedWorld({}), once, 40 * MIN), schedule(T, T + 9 * H, EVERY.ped, {}), [], (p) => {
@@ -906,13 +945,13 @@ describe.runIf(MEL)('a newest reading older than one already read', () => {
     ['lines', 0, SHOWN_FOR - RETRY_AT_MOST, 'the count lines, the API naming the hour from 5 pm on 21 July its newest, for four hours: each poll fails while the lines a visitor has would stand until the next (the newest hour read under 2 hours 42 minutes old)'],
     ['casey', 6 * H, SHOWN_FOR - RETRY_AT_MOST, "Casey's counters, the portal answering as it stood six hours before, for four hours: each poll fails while the counters a visitor has would stand until the next (the newest hour read under 2 hours 42 minutes old)"],
     ['ped', 5 * H, 0, 'the pedestrian counters, the table answering as it stood five hours before, for four hours: the polls fail for ten minutes, as on an empty answer (the counters a visitor has last forty minutes)'],
-  ] as [Kind, number, number, string][]) {
-    it(`${label}; then the feed has nothing newer than the newest reading kept, and is dated from it; back, counted again`, async () => {
+  ] as [Kind, number, number, string][]) for (const restart of [false, true]) {
+    it(`${label}${restart ? ', the server restarted on its store an hour into it' : ''}; then the feed has nothing newer than the newest reading kept, and is dated from it; back, counted again${restart ? ' (the twelfth review, 4)' : ''}`, async () => {
       const w = kind === 'lines' ? linesWorld(T - 3 * DAY, {}) : kind === 'ped' ? pedWorld({}) : caseyWorld(T - 3 * DAY, {});
       const X = T + 6 * H, spell = (t: number) => t >= X && t < X + 4 * H;
       let before: number | undefined, last: Poll | undefined;
       const failed: string[] = [], quiet: string[] = [], wrong: string[] = [];
-      await drive(kind, older(kind, w, spell, back), schedule(T, T + 14 * H, EVERY[kind], {}), [], (p) => {
+      await drive(kind, older(kind, w, spell, back), schedule(T, T + 14 * H, EVERY[kind], {}), restart ? [X + H + MIN] : [], (p) => {
         readsBack(p);
         expect(noJuly(p), `${iso(p.at)}: words naming July`).toEqual([]);
         const k = p.stored as Kept, since = (p.feed?.reason as any)?.since;
@@ -924,7 +963,9 @@ describe.runIf(MEL)('a newest reading older than one already read', () => {
         if (k.newest !== before) wrong.push(`${iso(p.at)}: the newest reading kept ${k.newest != null ? iso(k.newest) : '-'}`);
       }, spell);
       const polls = schedule(X, X + 4 * H - 1, EVERY[kind], {});
-      const fails = (t: number) => (kind === 'ped' ? t - X < EMPTY_FOR : t - before! < bound);
+      // the pedestrians' ten minutes are counted in memory (`emptyAnswer`): a process started in the spell counts them afresh
+      const again = restart ? polls.find((t) => t >= X + H + MIN)! : Infinity;
+      const fails = (t: number) => (kind === 'ped' ? t - X < EMPTY_FOR || (t >= again && t - again < EMPTY_FOR) : t - before! < bound);
       expect(failed, 'the polls that failed').toEqual(polls.filter(fails).map(iso));
       expect(quiet.length, 'polls with the feed taken as having nothing newer').toBeGreaterThan(0);
       expect(wrong).toEqual([]);
