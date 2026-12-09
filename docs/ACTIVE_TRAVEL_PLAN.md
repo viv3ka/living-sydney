@@ -2302,6 +2302,21 @@ network M's next bake runs on unless the loose joins' round makes a sixth.
 - **A missing `fence` layer now stops the bake** (N's 7693e00), with a second guard on a state without the
   bridges over water. The sixth bakes wait for my word.
 
+**Fourth deploy: the counters' mend** (9 December 2026, 5:31 pm). No word came from Viveka by 5:30, so it went as
+told. `sydney` in the main checkout was at 3f8803f and clean; the plan branch at 85ec336 was merged into it as
+58f31aa, whose tree is the plan branch's; `sh deploy/push.sh living-sydney caddy` ran from 5:30 to 5:31:32 pm with
+no city sent. Not pushed: GitHub stays at a72977d.
+
+- **Before**, at 5:30: the three counting feeds ok with no failed poll; 97 pedestrian counters counted and 3 on
+  their usual, 200 count lines on their usual, Casey's 2 and 5.
+- **After**, from 22 seconds up: the same counters in the same standings; by 54 seconds Sydney 39 feeds ok of 52
+  and Melbourne 44 of 57, the thirteen others in each waiting for a key, every Transport for NSW and Transport
+  Victoria feed ok; no `movement` reading; Sydney 324 MB and Melbourne 259 MB. Both pages load with nothing in
+  the console.
+- **To watch tonight:** about 3:14 am, when the count lines' dataset was being rebuilt last night. If the API
+  names an old hour again, the Sources panel should read "count lines: the API's newest hour is the hour from
+  … , older than the hour from … read before" for those minutes and no line should say "silent since" July.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
