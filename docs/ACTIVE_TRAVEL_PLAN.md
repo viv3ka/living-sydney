@@ -2321,6 +2321,15 @@ no city sent. Not pushed: GitHub stays at a72977d.
   panel says the width it is drawn ("Mapped in OpenStreetMap, drawn 15.5 m wide."). Typecheck clean, Sydney 626
   and Melbourne 858.
 
+**The far step corrected** (9 December 2026, 5:45 pm). M's first bake with the doors found that the step I approved
+at 4:05 pm, cells 150 to 600 m from the main piece joined to it, joins Cockatoo Island's 28 cells to the mainland
+449 m across the harbour, and that stops whose marked nodes all lie off the main piece lose their walks
+(Showgrounds Station, 2,823 a day). Decided: such a stop joins as a cell does; but a piece off the main one that
+is a place of its own (an island, a town) keeps its cells and stops, and only a fragment's join the main piece.
+M tells the two apart by the piece's length of walking links, chosen at a break in a table of every such piece
+and not by the fit, and shows me the table before the rebake. Cockatoo Island must keep its wharf's 1,790 a day
+on the island; RMIT's tram stop on Swanston Street must join the main piece.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
