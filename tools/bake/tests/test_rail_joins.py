@@ -1,8 +1,9 @@
-"""`paths.rail_judge` and `paths.rail_stations` (LOOSE_RAIL) on made-up tracks: a loose join across a railway's track on the
+"""`paths.rail_judge` and `paths.refused_back` (LOOSE_RAIL, KEEP_CUT) on made-up tracks: a loose join across a railway's track on the
 ground is refused unless a way is mapped across the track near it, the track is a tram's or light rail in a street, an end
 is on a structure, in a station's building or on a level above the ground, its middle is in a building, both its ends are
 the bake's own street lines, or it passes under a road bridge with neither end covered. A refused join whose refusal leaves
-a station's, stop's or wharf's marked node off the main piece is laid. Needs numpy, shapely and scipy (the bake's Python:
+a station's, stop's or wharf's marked node off the main piece is laid; with KEEP_CUT, so is one refused across a track or
+water whose refusal leaves any piece off it. Needs numpy, shapely and scipy (the bake's Python:
 .geo/venv/bin/python -m unittest discover -s tools/bake/tests)."""
 import os, sys, unittest
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, '..'))
@@ -109,16 +110,32 @@ def station_net(marked):
 
 @unittest.skipIf(paths is None, 'needs numpy, shapely and scipy')
 class RailStations(unittest.TestCase):
+    def setUp(self): self.keep = paths.KEEP_CUT; paths.KEEP_CUT = False
+    def tearDown(self): paths.KEEP_CUT = self.keep
+
     def test_kept_for_a_stop(self):
-        net = station_net(True); out = paths.rail_stations(net, paths.WalkGraph(net))
-        self.assertEqual(len(out), 1); self.assertEqual(net.stats['loose joins across a track kept for a station'], 1)
+        net = station_net(True); out, cut = paths.refused_back(net, paths.WalkGraph(net))
+        self.assertEqual(len(out), 1); self.assertEqual(cut, []); self.assertEqual(net.stats['loose joins across a track kept for a station'], 1)
         new = [L for L in net.lines if L.src[0] == 'l']
         self.assertEqual(len(new), 1); self.assertEqual([tuple(p) for p in new[0].c], [(0.0, -4.0), (0.0, 4.0)])
         self.assertEqual(len(net.lines[2].splits), 1)   # the path beyond is cut where the join meets it
 
     def test_refused_where_no_stop_is_cut_off(self):
-        net = station_net(False); self.assertEqual(paths.rail_stations(net, paths.WalkGraph(net)), [])
+        net = station_net(False); self.assertEqual(paths.refused_back(net, paths.WalkGraph(net)), ([], []))
         self.assertFalse(any(L.src[0] == 'l' for L in net.lines))
+
+    def test_with_keep_cut_any_piece_cut_off_keeps_its_join(self):
+        paths.KEEP_CUT = True
+        net = station_net(False); out, cut = paths.refused_back(net, paths.WalkGraph(net))
+        self.assertEqual(out, []); self.assertEqual([w for _, w in cut], ['the rest'])
+        self.assertEqual(sum(L.src[0] == 'l' for L in net.lines), 1)
+        net = station_net(True); out, cut = paths.refused_back(net, paths.WalkGraph(net))   # a stop's: laid once, for the stop
+        self.assertEqual((len(out), cut), (1, [])); self.assertEqual(sum(L.src[0] == 'l' for L in net.lines), 1)
+
+    def test_with_keep_cut_a_join_refused_across_water(self):
+        paths.KEEP_CUT = True
+        net = station_net(False); net.wet_refused, net.rail_refused = [r[:4] + ('water',) for r in net.rail_refused], []
+        out, cut = paths.refused_back(net, paths.WalkGraph(net)); self.assertEqual([w for _, w in cut], ['water'])
 
 
 if __name__ == '__main__':
