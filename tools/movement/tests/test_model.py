@@ -39,7 +39,9 @@ def grid_net(n=21, step=50.0):
 class TwinsTiedByKey(unittest.TestCase):
     """The orchestrator's mend 4 on the review of round eight (9 December 2026): of two links that join one pair of nodes at
     exactly one cost, the graph kept the first by the links' order, before any draw, so which twin carried the walking
-    turned on the network's numbering. The tie is ordered by the edge's key (edge_keys), as the joins' are."""
+    turned on the network's numbering. The tie is ordered by the link's key (edge_keys in its own direction), so that one
+    twin carries both ways: by each direction's own key, a pair of twins would split its two ways between them half the
+    time, each written all one way."""
 
     def net(self, links):
         """A network of four nodes in a row 50 m apart and the links given as (a, b, id), every one 50 m of footpath."""
@@ -55,13 +57,16 @@ class TwinsTiedByKey(unittest.TestCase):
         twins = [(1, 2, 7), (1, 2, 40)]; rest = [(0, 1, 3), (2, 3, 5)]
         k = A.edge_keys(np.zeros(2, int), np.zeros(2, int), np.array([7, 40]), np.zeros(2, np.int8))
         back = A.edge_keys(np.zeros(2, int), np.zeros(2, int), np.array([7, 40]), np.ones(2, np.int8))
-        want, want_back = [7, 40][int(np.argmin(k))], [7, 40][int(np.argmin(back))]
+        self.assertNotEqual(int(np.argmin(k)), int(np.argmin(back)))           # the case where each direction's key splits them
+        want = want_back = [7, 40][int(np.argmin(k))]
         got = []
         for order in (rest[:1] + twins + rest[1:], rest[:1] + twins[::-1] + rest[1:], twins[::-1] + rest, rest + twins):
             net = self.net(order); G = A.Graph(net, 'walk', 'metric')
             e = {(int(s), int(t)): int(net.id[l]) for s, t, l in zip(G.src, G.dst, G.link)}
             got.append((e[(1, 2)], e[(2, 1)]))
             self.assertEqual(len(G.src), 6)
+            ek = {(int(s), int(t)): int(x) for s, t, x in zip(G.src, G.dst, G.ekey)}       # each kept edge keyed in its direction
+            self.assertEqual(ek[(2, 1)], int(back[[7, 40].index(want_back)]))
         self.assertEqual(got, [(want, want_back)] * 4)
         # a twin dearer by any amount is never kept
         net = self.net(rest[:1] + twins + rest[1:]); net.length[[1, 2]] = [50.0, 50.0]
