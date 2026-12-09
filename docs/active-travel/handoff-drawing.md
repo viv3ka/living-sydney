@@ -1823,3 +1823,11 @@ where a path should say "People come here to walk. The model draws too few." The
   out from the mapped plaza, not a width mapped on the path. N raised it; a tile cannot say which a width is, so it is
   the orchestrator's call.
 - No console error: the only messages are the harness's own 404s for `/api/`, ten in each city as on bake13.
+
+**The Metro Tunnel's stations** (added on the orchestrator's word, from M's hand-over). The list now says that the model
+lays the walkers of the lines that now run through Melbourne's Metro Tunnel at the City Loop's stations, not at the
+tunnel's five (Arden, Parkville, State Library, Town Hall, Anzac), its train figures being the counts of 2024-25, from
+before the tunnel opened. Of the Melbourne scenes, only the centre's view from 1.5 km takes in a street by one of them,
+by the camera's own projection of each station's entrance (scratch `proj17.json`): Swanston Street at State Library
+near the top and at Town Hall (City Square) to the lower right; that scene's words say so. The view from 220 m, the
+east edge and Fitzroy, Box Hill, St Kilda and Brighton show none of them. No picture changed.
