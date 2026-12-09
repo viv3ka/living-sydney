@@ -2392,6 +2392,32 @@ listed, and the station rule is not widened, since laying those joins back draws
 seventh is 343 m of bush track beyond a creek at -33.96226, 150.96810: a mapped ford now counts as a crossing
 for the water rule. N's `base6` is city5 link for link in both cities, and no marked node is left unwalked.
 
+**M's round ten, received** (9 December 2026, 8:47 pm). Code 68d3dfd, hand-over 99f6274: the reviewer's four
+mends (the classes kept in `shared/movement/<city>/classes.json`, the fiftieth on the weekday, the room for
+classes made from counts, twins by kind then key) and the joins rule as it stands (`doors-4`). Written on the
+fifth bakes on two seeds each as `bake18-city5` (the mends, joins off) and `bake20-city5` (the joins as well).
+
+- **Checked here:** the 208 tests on a git archive; the review's `check_write.py` on all eight writes against
+  `city5-pristine`, which is N's city5 with no file differing. With the reviewer as its round ten
+  (`review-m3/r10`); unmerged.
+- **With the classes kept**, two seeds give a busy walking link the same class 87% of the time in Melbourne
+  and 85% in Sydney, where they gave it 12% and 5%.
+- **The joins** (`bake18` to `bake20`): the centre's scale falls 3% in Melbourne and 2% in Sydney; lost walks fall
+  in every component (Melbourne's tram walks 7,260 a weekday to none: RMIT's stop on Swanston Street); no stop
+  loses more than before. Melbourne's 26 moved sites lie about Flinders Street. In Sydney two counts by Central
+  Station move away from what was counted (Chalmers Street ×1.24 to ×1.71, Prince Alfred Park ×1.07 to ×1.66):
+  Central's nearest entrance stands on a 43 m stub off the main piece, so the rule sends its walks out by
+  Devonshire Street. To N: a piece of any length holding a station's node within 25 m of the main piece is
+  joined in the sixth bake.
+- **Melbourne's sentence turns on the seed with the joins:** 1.469 walks a person writes "1.5", seed 2's 1.448
+  writes "1.4". My lean, with the reviewer for its view: a sentence's figure is kept with the parameters and
+  changes only when a bake's own figure lies clear of the kept one's rounding.
+- **When a counted link is observed:** every tested hour within 25% would tie seven of Melbourne's walking sites
+  and one riding site; nine in ten within 25% and none beyond 40% ties RMIT Building 14 alone; Sydney none under
+  either. My lean is the second, with the reviewer for its view.
+- **The screen line** is with a fresh reader, blind to the model (`scratchpad/screen-line/`): M's list of the 24
+  counts in Melbourne and 17 in Sydney whose links the line would change on the fifth network, without volumes.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
