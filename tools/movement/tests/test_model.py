@@ -36,6 +36,76 @@ def grid_net(n=21, step=50.0):
                       vs=np.arange(0, 2 * L + 1, 2), vx=vx, vy=vy, ntype=np.zeros(n * n, np.uint8), version='test', box=None))
 
 
+class TwinsTiedByKey(unittest.TestCase):
+    """The orchestrator's mend 4 on the review of round eight (9 December 2026): of two links that join one pair of nodes at
+    exactly one cost, the graph kept the first by the links' order, before any draw, so which twin carried the walking
+    turned on the network's numbering. The tie is ordered by the link's key (edge_keys in its own direction), so that one
+    twin carries both ways: by each direction's own key, a pair of twins would split its two ways between them half the
+    time, each written all one way."""
+
+    def net(self, links):
+        """A network of four nodes in a row 50 m apart and the links given as (a, b, id), every one 50 m of footpath."""
+        nx = np.array([0.0, 50.0, 100.0, 150.0]); ny = np.zeros(4)
+        a = np.array([l[0] for l in links]); b = np.array([l[1] for l in links]); L = len(links)
+        d = np.zeros((L, 8), np.uint8); d[:, 0] = N.K['footpath']; d[:, 1] = N.WALK | N.SEALED
+        return N.Net(dict(a=a, b=b, length=np.full(L, 50.0, np.float32), d=d, nkey=np.arange(4), nx=nx, ny=ny,
+                          id=np.array([l[2] for l in links]), tx=np.zeros(L, int), ty=np.zeros(L, int), idx=np.arange(L),
+                          mid=np.column_stack([(nx[a] + nx[b]) / 2, ny[a]]), vs=np.arange(0, 2 * L + 1, 2),
+                          vx=np.column_stack([nx[a], nx[b]]).ravel(), vy=np.zeros(2 * L), ntype=np.zeros(4, np.uint8), version='test', box=None))
+
+    def test_of_two_twins_the_graph_keeps_the_one_of_least_key_whatever_the_order(self):
+        twins = [(1, 2, 7), (1, 2, 40)]; rest = [(0, 1, 3), (2, 3, 5)]
+        k = A.edge_keys(np.zeros(2, int), np.zeros(2, int), np.array([7, 40]), np.zeros(2, np.int8))
+        back = A.edge_keys(np.zeros(2, int), np.zeros(2, int), np.array([7, 40]), np.ones(2, np.int8))
+        self.assertNotEqual(int(np.argmin(k)), int(np.argmin(back)))           # the case where each direction's key splits them
+        want = want_back = [7, 40][int(np.argmin(k))]
+        got = []
+        for order in (rest[:1] + twins + rest[1:], rest[:1] + twins[::-1] + rest[1:], twins[::-1] + rest, rest + twins):
+            net = self.net(order); G = A.Graph(net, 'walk', 'metric')
+            e = {(int(s), int(t)): int(net.id[l]) for s, t, l in zip(G.src, G.dst, G.link)}
+            got.append((e[(1, 2)], e[(2, 1)]))
+            self.assertEqual(len(G.src), 6)
+            ek = {(int(s), int(t)): int(x) for s, t, x in zip(G.src, G.dst, G.ekey)}       # each kept edge keyed in its direction
+            self.assertEqual(ek[(2, 1)], int(back[[7, 40].index(want_back)]))
+        self.assertEqual(got, [(want, want_back)] * 4)
+        # a twin dearer by any amount is never kept
+        net = self.net(rest[:1] + twins + rest[1:]); net.length[[1, 2]] = [50.0, 50.0]
+        cheap = 7 if want == 40 else 40; net.length[[1, 2][[7, 40].index(want)]] = np.float32(50.0) + np.float32(1e-3)
+        G = A.Graph(net, 'walk', 'metric')
+        self.assertEqual({(int(s), int(t)): int(net.id[l]) for s, t, l in zip(G.src, G.dst, G.link)}[(1, 2)], cheap)
+
+    def test_twins_of_two_kinds_carry_on_the_kinds_order_whichever_is_first_in_the_tile(self):
+        """The orchestrator's choice for the joins round (9 December 2026): where one piece is drawn twice, the walkers
+        belong on the more particular of the two, a crossing before the footpath that repeats it and a footpath before the
+        street's edge under it. The tie is ordered by the kind (A.KIND_ORDER), then by the link's key, one order both ways;
+        by the key alone the kind that carried was a coin's toss."""
+        rest = [(0, 1, 3), (2, 3, 5)]
+        for more, less in (('crossing', 'footpath'), ('footpath', 'path'), ('path', 'shared'), ('shared', 'street'),
+                           ('crossing', 'street'), ('footpath', 'street'), ('crossing', 'path')):
+            for ids in ((7, 40), (40, 7)):                  # the more particular twin of the lesser key, then of the greater
+                for flip in (False, True):                  # and first in the tile's order, then second
+                    tw = [(1, 2, ids[0]), (1, 2, ids[1])]; kinds = {ids[0]: more, ids[1]: less}
+                    links = rest[:1] + (tw[::-1] if flip else tw) + rest[1:]
+                    net = self.net(links); net.d[:, 0] = [N.K[kinds.get(l[2], 'footpath')] for l in links]
+                    G = A.Graph(net, 'walk', 'metric')
+                    e = {(int(s), int(t)): int(net.id[l]) for s, t, l in zip(G.src, G.dst, G.link)}
+                    self.assertEqual((e[(1, 2)], e[(2, 1)]), (ids[0], ids[0]), (more, less, ids, flip))
+        # every kind a walk or a ride may take has its place in the order
+        self.assertEqual(sorted(A.KIND_ORDER), sorted(k for k in N.KINDS if k))
+        self.assertEqual(A.KIND_ORDER[:2], ('crossing', 'footpath'))
+        r = {k: A.KIND_ORDER.index(k) for k in A.KIND_ORDER}
+        self.assertTrue(r['crossing'] < r['footpath'] < r['path'] < r['shared'] < r['street'])
+
+    def test_the_twin_routed_nothing_is_known_by_the_twin_that_carries(self):
+        """`carried_by`: for each link the graph merged into its twin at exactly one cost, the twin that carries its walkers;
+        -1 for a link kept and for one merged into a cheaper link (no twin: dearer by any amount)."""
+        links = [(0, 1, 3), (1, 2, 7), (1, 2, 40), (1, 2, 55), (2, 3, 5)]
+        net = self.net(links); net.d[:, 0] = [N.K[k] for k in ('footpath', 'street', 'footpath', 'path', 'footpath')]
+        net.length[3] = np.float32(60.0)
+        G = A.Graph(net, 'walk', 'metric')
+        self.assertEqual(G.carried_by.tolist(), [-1, 2, -1, -1, -1])
+
+
 class TreeSums(unittest.TestCase):
     def test_c_and_numpy_agree(self):
         rng = np.random.default_rng(1); n = 2000
@@ -775,18 +845,19 @@ class Observed(unittest.TestCase):
         self.assertAlmostEqual(O.JOIN_WITHIN, O.WITHIN - 2 * O.ROUNDING)
 
     def test_place_own_finds_the_sharers_from_every_counted_site(self):
-        """place_own hands own_classes every site with hours as well as those waiting: a waiting site whose neighbour in its
-        counts is not waiting still shares that neighbour's class, made from both."""
+        """place_own hands own_classes every site with hours as well as those waiting: where the room asks for joins, a
+        waiting site whose neighbour in its counts is not waiting still shares that neighbour's class, made from both
+        (here 2 and 3 are the closest pair, and 0 and 1, both waiting, the next, which makes the room)."""
         import importlib
         from modellib import observed as O
         M = importlib.import_module('model')
-        every = self.sites(); waiting = [dict(w, rows=np.array([q]), k=q) for q, w in enumerate(every) if q in (0, 2, 4)]
+        every = self.sites(); waiting = [dict(w, rows=np.array([q]), k=q) for q, w in enumerate(every) if q in (0, 1, 2)]
         out = np.zeros((6, 4), np.uint8); out[:, 1] = 1; out[:, 3] = 3          # written observed; a site its class fails goes tied
-        classes = [None] + [self.C(np.full(24, 1 / 24))] * 252                                  # room for three
+        classes = [None] + [self.C(np.full(24, 1 / 24))] * 253                                  # room for two
         n = M.place_own({'walk': (np.arange(6), out)}, classes, {'walk': (waiting, every)}, {'walk': {'observedCheck': {'hoursAfter': [0, 0, 0], 'weekendAfter': [0, 0, 0]}}})
-        self.assertEqual(n, 3); self.assertEqual(out[[0, 2, 4], 3].tolist(), [3, 3, 3])
-        pair = O.class_from(np.stack([O.profile(e['y'], e['H']) for e in every[:2]]), {})
-        np.testing.assert_allclose(classes[int(out[0, 1])]['weekday'], pair['weekday'])
+        self.assertEqual(n, 2); self.assertEqual(out[[0, 1, 2], 3].tolist(), [3, 3, 3]); self.assertEqual(out[0, 1], out[1, 1])
+        pair = O.class_from(np.stack([O.profile(e['y'], e['H']) for e in every[2:4]]), {})
+        np.testing.assert_allclose(classes[int(out[2, 1])]['weekday'], pair['weekday'])
 
     def test_the_page_is_judged_as_written_and_on_every_day_counted(self):
         """The second review: three sites passed only before their volume was rounded to its byte, and at 6% of
@@ -806,6 +877,151 @@ class Observed(unittest.TestCase):
         new, res = O.own_classes([one], room=5)
         self.assertEqual(res[0][0], 0)
         self.assertTrue(O.judge_days(y2, res[0][1], new[0])[0])
+
+
+class TheGroupingMended(unittest.TestCase):
+    """The orchestrator's mend 3 on the review of round eight (9 December 2026): the room under 256 is counted on the groups
+    that need a class (a group with a site that waits), not on every counted site's; a quiet day is judged on its total,
+    as observed.py says; and the five mutants of the grouping that passed every test (the reviewer's mutate9.py) fail."""
+
+    @staticmethod
+    def site(q, u, mode='walk'):
+        u = np.asarray(u, float); u = u / u.sum()
+        return {'key': (mode, q), 'mode': mode, 'y': np.stack([u * 24000, u * 14400, u * 14400]), 'H': np.ones((3, 24)),
+                'vol': np.ones(1), 'base': Observed.C(np.full(24, 1 / 24))}
+
+    @staticmethod
+    def fam(block):
+        """A day of hours 6 to 11 at `block` of it each and the rest sharing what is left."""
+        u = np.full(24, (1 - 6 * block) / 18); u[6:12] = block; return u
+
+    def family(self):
+        """Sites 0, 1, 2 along one line (1 nearer 0 than 2); 3 and 4 alike; 5 and 6 farther apart than 1 and 2, nearer than
+        0 and 2. The class of 0 and 1 holds both, of 5 and 6 both, of 0, 1 and 2 holds 1 and 2 but not 0."""
+        from modellib import observed as O
+        mor = np.exp(-0.5 * ((np.arange(24) - 8) / 2.0) ** 2) + 0.1; eve = np.exp(-0.5 * ((np.arange(24) - 18) / 3.0) ** 2) + 0.2
+        ev2 = eve.copy(); ev2[18:24] *= 1.3
+        every = [self.site(0, self.fam(0.030)), self.site(1, self.fam(0.036)), self.site(2, self.fam(0.045)),
+                 self.site(3, mor), self.site(4, mor * 1.01), self.site(5, eve), self.site(6, ev2)]
+        P = np.stack([O.profile(e['y'], e['H']) for e in every]); Fe = O.features(P)
+        d = lambda a, b: float(np.linalg.norm(Fe[a] - Fe[b]))
+        self.assertTrue(d(3, 4) < d(0, 1) < d(1, 2) < d(5, 6) < d(0, 2))
+        self.assertLess(d(0, 2), min(d(a, b) for a in range(7) for b in range(7) if (a < 3) != (b < 3) or (a in (3, 4)) != (b in (3, 4)) and a > 2 and b > 2))
+        holds = lambda m: [O.holds(every[q]['y'], P[q], O.class_from(P[m], {})) for q in m]
+        self.assertEqual((holds([0, 1]), holds([5, 6]), holds([0, 1, 2])), ([True, True], [True, True], [False, True, True]))
+        return every, P
+
+    def test_the_closest_join_first_and_the_class_holds_every_member(self):
+        """Mutants O3 (the class asked to hold only the two sites that meet) and O9 (the farthest pairs join first)."""
+        from modellib import observed as O
+        every, _ = self.family()
+        self.assertEqual(O.groups_of(every, 4)[0].tolist(), [0, 0, 2, 3, 3, 5, 5])
+
+    def test_with_too_little_room_the_closest_join_all_the_same(self):
+        """Mutant O2 (never joining regardless): with room for one group, every site of the mode is in it."""
+        from modellib import observed as O
+        every, _ = self.family()
+        self.assertEqual(O.groups_of(every, 1)[0].tolist(), [0] * 7)
+        self.assertEqual(O.groups_of(every, 2)[0].tolist(), [0, 0, 0, 3, 3, 0, 0])
+
+    def test_sites_of_two_modes_never_share_a_class(self):
+        """Mutant O5: a walking count and a riding count with one week stay apart, whatever the room."""
+        from modellib import observed as O
+        mor = np.exp(-0.5 * ((np.arange(24) - 8) / 2.0) ** 2) + 0.1
+        every = [self.site(0, mor), self.site(1, mor, 'ride'), self.site(2, self.fam(0.03))]
+        lab = O.groups_of(every, 2)[0].tolist()
+        self.assertNotEqual(lab[0], lab[1]); self.assertEqual(lab, [0, 1, 0])
+
+    def test_the_room_is_counted_on_the_groups_that_need_a_class(self):
+        """A class is made only for a group with a site that waits, so the joins stop when those groups fit the room: here
+        three wait and there is room for two, one join of two that wait is enough, and a waiting site whose neighbour does
+        not wait keeps a class made from its count alone. Counted on every site, the joins went on to join that neighbour."""
+        from modellib import observed as O
+        every, P = self.family()
+        ev = [every[0], every[1], every[5], every[6]]; P4 = P[[0, 1, 5, 6]]          # the first pair the closer
+        self.assertEqual(O.groups_of(ev, 2, need=[True, True, True, False])[0].tolist(), [0, 0, 2, 3])
+        self.assertEqual(O.groups_of(ev, 2)[0].tolist(), [0, 0, 2, 2])           # every site needs a class where none is named
+        # a join of a site that waits with one that does not saves no room, and the joins go on to one that does
+        self.assertEqual(O.groups_of(ev, 2, need=[True, False, True, True])[0].tolist(), [0, 0, 2, 2])
+        self.assertEqual(O.groups_of(ev, 3, need=[True, True, True, False])[0].tolist(), [0, 1, 2, 3])    # room for each
+        # a group with a member that waits needs a class whatever else joins it: 0 and 1 join first and save nothing, so
+        # their group with 2, which waits, saves one, and the joins stop there
+        fam = [every[0], every[1], every[2], every[5], every[6]]
+        self.assertEqual(O.groups_of(fam, 2, need=[True, False, True, True, True])[0].tolist(), [0, 0, 0, 3, 3])
+        waiting = ev[:3]
+        new, res = O.own_classes(waiting, room=2, every=ev)
+        self.assertEqual(len(new), 2); self.assertTrue(all(r[0] is not None for r in res))
+        self.assertEqual(res[0][0], res[1][0])
+        self.assertEqual(new[res[2][0]]['weekday'], O.class_from(P4[[2]], ev[2]['base'])['weekday'])
+        new, res = O.own_classes([ev[2]], room=1, every=ev)
+        self.assertEqual(new[0]['weekday'], O.class_from(P4[[2]], ev[2]['base'])['weekday'])
+
+    def test_a_quiet_day_is_judged_on_its_total(self):
+        """A day with no hour of MIN_HOUR or more passed untested, and five of Melbourne's sites were written observed with a
+        weekend day more than 25% from their own count (Enterprize Park's Saturday). It passes only if the page's total
+        over the hours counted lies within 25% of the count's."""
+        from modellib import observed as O
+        y = np.full(24, np.nan); y[8:18] = 10.0                                   # a hundred people, none of the hours twenty
+        self.assertEqual(O.judge(y, np.full(24, 12.4)), (True, 0, 0))
+        self.assertEqual(O.judge(y, np.full(24, 12.6)), (False, 0, 0))
+        self.assertEqual(O.judge(y, np.full(24, 7.6)), (True, 0, 0))
+        self.assertEqual(O.judge(y, np.full(24, 7.4)), (False, 0, 0))
+        self.assertEqual(O.judge(np.full(24, np.nan), np.full(24, 99.0)), (True, 0, 0))     # a day not counted is not judged
+        self.assertEqual((O.judge(y, np.full(24, 10.9), 0.1)[0], O.judge(y, np.full(24, 11.2), 0.1)[0]), (True, False))   # the tolerance asked
+        flat = np.zeros(24); flat[8:18] = 0.1
+        yy = np.full((3, 24), np.nan); yy[0, 8:18] = 100.0; yy[1, 8:18] = 10.0
+        self.assertTrue(O.judge_days(yy, [1000.0], Observed.C(flat, sat=0.1))[0])
+        self.assertFalse(O.judge_days(yy, [1000.0], Observed.C(flat, sat=0.5))[0])         # 50 a Saturday hour against 10
+        self.assertFalse(O.holds(yy, O.profile(yy, np.ones((3, 24))), Observed.C(flat, sat=0.5)))
+
+    def test_each_observed_site_is_measured_as_written(self):
+        """Mend 3's measure, no rule changed: each site written observed, its tested hours as the page reads them back on
+        each kind of day counted (tested, within 25%, beyond 40%, the worst hour's departure), and the sites that would be
+        written tied under each of two rules: every tested hour within 25%; nine in ten within 25% and none beyond 40%."""
+        from modellib import observed as O
+        flat = np.zeros(24); flat[8:18] = 0.1; c = Observed.C(flat, sat=0.5)
+        y = np.full((3, 24), np.nan); y[0, 8:18] = 100.0; y[1, 8:18] = 50.0
+        V = float(O.written(1000.0))                                                     # 102.3 an hour as written
+        r = O.as_written('a', 'src', y, [V], [c])
+        self.assertEqual(r['days']['weekday'][:3], [10, 10, 0]); self.assertAlmostEqual(r['days']['weekday'][3], V / 1000 - 1, places=4)
+        self.assertEqual(sorted(r['days']), ['saturday', 'weekday']); self.assertAlmostEqual(r['worst'], V / 1000 - 1, places=4)
+        y2 = y.copy(); y2[0, 9] = 60.0; y2[0, 10] = 80.0                                 # one hour 70% over, one 28%
+        r2 = O.as_written('b', 'src', y2, [V], [c])
+        self.assertEqual(r2['days']['weekday'][:3], [10, 8, 1]); self.assertAlmostEqual(r2['worst'], V / 600 - 1, places=4)
+        y3 = y.copy(); y3[0, 10] = 80.0                                                  # one hour 28% over
+        r3 = O.as_written('c', 'src', y3, [V], [c])
+        quiet = np.full((3, 24), np.nan); quiet[0, 8:18] = 10.0                          # no hour tested
+        r4 = O.as_written('d', 'src', quiet, [V / 10], [c])
+        self.assertIsNone(r4['worst'])
+        m = O.observed_measure([r, r2, r3, r4])
+        self.assertEqual(m['sites'], 4); self.assertEqual(m['withAnHourTested'], 3)
+        self.assertEqual(m['wouldBeTied'], {'everyHourWithin25': 2, 'nineInTenNoneBeyond40': 1})
+        np.testing.assert_allclose([m['worstHour'][k] for k in ('median', 'nineInTen', 'most')],
+                                   np.round([np.median([r['worst'], r2['worst'], r3['worst']]), np.percentile([r['worst'], r2['worst'], r3['worst']], 90), r2['worst']], 4))
+        self.assertEqual([x['name'] for x in m['list']], ['b', 'c', 'a', 'd'])          # the worst first
+        # in the bake: the sites whose links are all written observed, each read back from the week's bytes and classes
+        from types import SimpleNamespace as NS
+        import model as M
+        hours = np.stack([y, y2, y3]); sites = [NS(name=n_, src='src') for n_ in 'abc']
+        out = np.zeros((4, 4), np.uint8); out[:, 0] = W.volume_byte(np.full(4, 1000.0)); out[:, 1] = 1; out[:, 3] = 3; out[2, 3] = 2
+        rows = M.observed_rows(NS(hours=hours, sites=sites), {0: np.array([0]), 1: np.array([1, 2]), 2: np.array([3])}, out, [None, c])
+        self.assertEqual([r['name'] for r in rows], ['a', 'c'])                         # b has a link written tied
+        self.assertEqual(rows[1], r3)
+        self.assertIn('observed_measure', TheBakesPieces.calls(self, M.run))
+
+    def test_observe_hands_on_the_waiting_sites_among_every(self):
+        """Mutant O10: a site that waits is among those whose counts find the groups."""
+        from types import SimpleNamespace as NS
+        import model as M
+        peak = np.zeros(24); peak[[8, 17]] = 0.5; flat = np.zeros(24); flat[8:20] = 1 / 12
+        y2 = np.full((3, 24), np.nan); y2[0, 6:22] = np.linspace(50, 200, 16); y2[1, 10:16] = 400.0
+        y = np.full((3, 24), np.nan); y[0, 8:20] = 100.0
+        T = NS(hours=np.stack([y, y2]))
+        out = np.zeros((2, 4), np.uint8); out[:, 0] = W.volume_byte(np.array([1200.0, 2000.0])); out[:, 3] = 3
+        Hc = {0: np.ones((3, 24)), 1: np.ones((3, 24))}
+        waiting, ck, every = M.observe(T, 'walk', {0: np.array([0]), 1: np.array([1])}, Hc, np.zeros(2, int), out, [Observed.C(peak), Observed.C(flat)], 0)
+        self.assertEqual([w['key'] for w in waiting], [('walk', 1)])
+        self.assertEqual([e['key'] for e in every], [('walk', 0), ('walk', 1)])
 
 
 class Correctors(unittest.TestCase):
@@ -1055,6 +1271,36 @@ class Junctions(unittest.TestCase):
             return s
         out = Cn.match(net, [line('p', 15.0), line('q', 25.0)], type('G', (), {'fwd': staticmethod(lambda lon, lat: (lon, lat))})(), graphs=None)
         self.assertEqual(len(out), 1); self.assertEqual([int(net.id[i]) for i, _ in out[0].links], [62])
+
+    def test_a_count_on_one_twin_is_set_against_the_twin_that_carries(self):
+        """The orchestrator's rule for the joins round (9 December 2026): a count on one twin is set against both. Of a piece
+        drawn twice the graph routes the walkers along one twin (here the crossing, before the footpath that repeats it),
+        and a count could meet only that one: a pedestrian counter 1 m from the footpath twin, which no route takes, was set
+        against the footpath 9 m off on the far side. It stands on the twin it lies on, and is set against the twin that
+        carries the pair's walkers."""
+        nx = np.array([0.0, 50, 100, 150, 0, 150]); ny = np.array([0.0, 0, 0, 0, -10, -10])
+        a = np.array([0, 1, 1, 2, 4, 0, 3]); b = np.array([1, 2, 2, 3, 5, 4, 5]); ids = np.array([3, 7, 40, 5, 60, 61, 62]); L = len(a)
+        d = np.zeros((L, 8), np.uint8); d[:, 0] = N.K['footpath']; d[1, 0] = N.K['crossing']; d[:, 1] = N.WALK | N.SEALED
+        net = N.Net(dict(a=a, b=b, length=np.hypot(nx[b] - nx[a], ny[b] - ny[a]).astype(np.float32), d=d, nkey=np.arange(6), nx=nx, ny=ny, id=ids,
+                         tx=np.zeros(L, int), ty=np.zeros(L, int), idx=np.arange(L), mid=np.column_stack([(nx[a] + nx[b]) / 2, (ny[a] + ny[b]) / 2]),
+                         vs=np.arange(0, 2 * L + 1, 2), vx=np.column_stack([nx[a], nx[b]]).ravel(), vy=np.column_stack([ny[a], ny[b]]).ravel(),
+                         ntype=np.zeros(6, np.uint8), version='t', box=None))
+        from modellib import counts as Cn
+        def counter():
+            s = Cn.Site.__new__(Cn.Site)
+            s.__dict__.update(id='com-pedestrian-hourly:9', src='com-pedestrian-hourly', mode='walk', name='A footway', lon=75.0, lat=-1.0, on=None,
+                              period=['2025-12', '2026-12'], days=[300, 60, 60], links=[], dist=np.inf, wd=np.ones(24), sa=np.ones(24), su=np.ones(24),
+                              we=None, daily=None, dirs=None)
+            return s
+        grid = type('G', (), {'fwd': staticmethod(lambda lon, lat: (lon, lat))})()
+        G = A.Graph(net, 'walk', 'metric')
+        self.assertEqual(G.carried_by.tolist(), [-1, -1, 1, -1, -1, -1, -1])           # the crossing carries the pair
+        [s] = Cn.match(net, [counter()], grid, graphs={'walk': G})
+        self.assertEqual([int(net.id[i]) for i, _ in s.links], [7]); self.assertAlmostEqual(s.dist, 1.0, places=3)
+        # as it was: the footpath twin no route takes was no place for a count, and the count stood on the far side's footpath
+        G.carried_by[:] = -1
+        [s] = Cn.match(net, [counter()], grid, graphs={'walk': G})
+        self.assertEqual([int(net.id[i]) for i, _ in s.links], [60])
 
     def test_a_junctions_count_is_set_against_its_arms(self):
         """The review of c82caf4 (finding 8): `match` could set a junction's count against every link within 30 m of it, the
@@ -2206,7 +2452,8 @@ def small_city(root, seed=1, k=None, procs=1):
     inp.__dict__.update(city='sydney', root=root, box=None, inner_xy=None, procs=procs, net=grid_net(n=21, step=50.0), graphs={}, ends=ends,
                         stops=NS(xy=np.array([[450.0, 450.0]]), day=lambda what: np.array([400.0])), X=X, Y=Y, inner=np.ones((h, w), bool),
                         outer=np.ones((h, w), bool), codes=np.array(['1']), cidx=np.zeros((h, w), int), cnames=np.array(['Small']),
-                        _shop_visits=(5.0, 'five'), _eat=(arr['food'], 'one each'), _malls=(unit, ['Small Centre']), seed=seed)
+                        _shop_visits=(5.0, 'five'), _eat=(arr['food'], 'one each'), _malls=(unit, ['Small Centre']), seed=seed,
+                        _doors=__import__('modellib.doors', fromlist=['Doors']).Doors([], np.zeros((0, 2)), []))
     if k is not None: inp.k = k
     P = inp.present_within(); inp.centre_knots = {'least': float(np.percentile(P, 10)), 'quartile': float(np.percentile(P, 60)), 'sites': 1}
     return inp
@@ -2344,7 +2591,7 @@ class KeyedDrawsInTheLoads(unittest.TestCase):
         whole = copy.copy(fit); whole.part = None
         Lw, Iw = self.Ld.load(inp, whole)
         np.testing.assert_allclose(np.asarray(Lf) + np.asarray(Lo), np.asarray(Lw), rtol=1e-4, atol=1e-2)
-        self.assertEqual(If['draws'], {'seed': 1, 'scheme': self.Ld.A.SCHEME, 'joins': self.Ld.A.JOINS, 'k': 2})
+        self.assertEqual(If['draws'], {'seed': 1, 'scheme': self.Ld.A.SCHEME, 'joins': self.Ld.A.JOINS, 'k': 2})       # the joins rule waits behind its switch
         self.assertEqual(len(If['balance']['byDraw']), 2); self.assertEqual(Io['balance']['byDraw'], If['balance']['byDraw'])     # one balance a draw, both parts
         # the rate's walks are those laid, not those sent: some are made inside the centre
         r = If['rate']; self.assertGreater(r['cells'], 0); self.assertLess(r['laid'], r['sent'] - 1.0)
@@ -2585,6 +2832,7 @@ class TheBakesPieces(unittest.TestCase):
                 seen['seed'] = seed
                 self.city, self.box, self.seed, self.k, self.net = city, box, seed, {'walk.centre': 8}, net
                 self.leisure, self.graph, self.root, self.stops = (lambda: (walked, {})), (lambda mode: None), None, None
+                self.joins_rule = lambda: 'doors-fake'
 
         def walked_and_knots(inp, comps_, calib, loads, infos, knots_of, lay=None):
             seen['wk'] = loads; inp.walked, inp.paths_rec = walked, {'walked': {}}
@@ -2659,7 +2907,7 @@ class TheBakesPieces(unittest.TestCase):
         T.hours = np.zeros((0, 3, 24)); T.known = np.zeros((0, 3, 24), bool); T.y = np.zeros((0, B)); T.H = np.zeros((0, B)); T.X = np.zeros((0, B, 0))
         T.Hf, T.Xf, T.xy, T.daily_count, T.age = T.H, T.X, np.zeros((0, 2)), np.zeros(0), np.zeros(0)
         out, idx_all, cls, summary = M.make_week('melbourne', 'walk', comps, loads, infos, inp, T, np.zeros((B, 0)), [None] * B, 'sum', [],
-                                                 NS(index_of=lambda s: 2), 0, paths_src=5)[:4]
+                                                 NS(index_of=lambda s: 2), 0, paths_src=5, refit='the test: 60 links, classes of their own')[:4]
         src = out[:, 3] >> 2
         self.assertEqual(set(src[walked[idx_all]].tolist()), {5}); self.assertEqual(set(src[~walked[idx_all]].tolist()), {1})
         self.assertEqual((summary['paths']['links'], summary['paths']['naming'], summary['paths']['source']), (10, 10, 5))
@@ -2702,6 +2950,50 @@ class TheBakesPieces(unittest.TestCase):
         model = importlib.import_module('model')
         self.assertLessEqual({'walked_and_knots', 'sites_on_paths', 'figures_or_stop'}, self.calls(model.run))
         self.assertLessEqual({'week_sources', 'paths_record'}, self.calls(model.make_week))
+
+
+class TheClassesKept(unittest.TestCase):
+    """The orchestrator's mend 1 on the review of round eight (9 December 2026): the week's classes were made afresh on
+    every bake (k-means on a sample weighted by volume), so a link's class, and the page's word at its peak, moved with
+    changes far from it (5% of busy links between two bakes whose volumes agree but for 51 links). The classes are fitted
+    once, on a named bake, and kept in the repo, a file a city; every bake gives each link the nearest kept class, whose
+    hours and levels are the named bake's; the report sets the bake's mean square from its classes beside the named
+    bake's; a refit is a command run on purpose."""
+
+    def feats(self, n=6000, seed=4):
+        rng = np.random.default_rng(seed); C = rng.uniform(0, 1, (10, 74))
+        F_ = (C[rng.integers(0, 10, n)] + 0.08 * rng.standard_normal((n, 74))).astype(np.float32)
+        return F_, rng.lognormal(3, 1.5, n)
+
+    def test_a_bake_gives_each_link_the_nearest_kept_class(self):
+        F_, vol = self.feats()
+        C, lab = W.classes(F_, vol, 8)
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp)
+        rec = {'fittedOn': {'network': 'n', 'seed': 1}, 'reason': 'a test', 'walk': {'centroids': C, 'meanSquare': W.mean_square(F_, vol, C, lab), 'classes': [{'key': 'walk.x.01'}] * len(C)}}
+        W.save_kept('sydney', rec, root=tmp)
+        kept = W.load_kept('sydney', root=tmp)
+        np.testing.assert_array_equal(np.asarray(kept['walk']['centroids'], float), C)            # every bit of every centroid
+        np.testing.assert_array_equal(W.nearest(F_, np.asarray(kept['walk']['centroids'], float))[0], lab)
+        self.assertEqual(kept['reason'], 'a test'); self.assertIsNone(W.load_kept('melbourne', root=tmp))
+        with self.assertRaises(SystemExit): W.kept_or_stop('melbourne', root=tmp)
+        # a twin whose volumes are the same but a few links a step of the byte up: the clustering as built moves classes,
+        # the kept classes move none
+        twin = vol.copy(); twin[:5] *= 2 ** (1 / 14)
+        self.assertFalse(np.array_equal(W.classes(F_, twin, 8)[1], lab))
+        np.testing.assert_array_equal(W.nearest(F_, C)[0], lab)
+        # the mean square: each link's squared distance from its class, weighted as the clustering's sample weighs it
+        d2 = ((F_.astype(np.float64) - C[lab]) ** 2).sum(1); w = np.sqrt(np.maximum(vol, 0))
+        self.assertAlmostEqual(W.mean_square(F_, vol, C, lab), float((w * d2).sum() / w.sum()), places=9)
+        np.testing.assert_allclose(W.nearest(F_, C)[1], d2, rtol=1e-6, atol=1e-6)
+
+    def test_the_week_reads_the_kept_classes_and_a_refit_writes_them(self):
+        import importlib, inspect
+        M = importlib.import_module('model')
+        calls = TheBakesPieces.calls(self, M.make_week)
+        self.assertLessEqual({'kept_or_stop', 'nearest', 'mean_square'}, calls)
+        self.assertIn('save_kept', TheBakesPieces.calls(self, M.run))
+        self.assertIsNone(inspect.signature(M.run).parameters['refit'].default)
+        self.assertIn('--refit-classes', inspect.getsource(M.main))
 
 
 class TheDecisionsOfRoundEight(unittest.TestCase):
@@ -2770,7 +3062,44 @@ class TheDecisionsOfRoundEight(unittest.TestCase):
         self.assertAlmostEqual(u[0]['modelAtOne'], round(float(T.H[0, 0] + T.X[0, 0].sum()), 1))
         y, p = T.weekday(T.H + T.X.sum(2), T.Hf + T.Xf.sum(2))
         self.assertEqual(u[0]['weekday'], {'count': round(float(y[0])), 'modelAtOne': round(float(p[0]))})
+        self.assertEqual(u[0]['judgedOn'], 'weekday')
         self.assertEqual(F.in_scale(T, fitset).tolist(), [False] + [True] * (n - 1))   # nor names a council the fit is in
+
+    def test_the_fiftieth_is_judged_on_the_weekdays_total(self):
+        """The orchestrator's mend 2 on the review of round eight (9 December 2026): judged by a band, a count whose quietest
+        hours the model lays little on left the scale's fit though its day was near (the Harbour Bridge's south end, x8.2
+        under over the weekday), and the list moved with the seed. The fiftieth is judged on the weekday's total, the counted
+        weekday bands against the model over them (or its daily mean against the model's whole day); where a site counted
+        no weekday, on the band it counted most."""
+        T = self.table(); tot = T.H + T.X.sum(2); wb = [F.BAND_KEYS.index(b) for b in F.BANDS]
+        # site 1: eighty times under in its night band, its weekday ten times
+        T.H[1, 0] = 1.0; T.X[1, 0] = 0.0; tot = T.H + T.X.sum(2)
+        T.y[1] = 10.0 * tot[1]; T.y[1, 0] = 80.0 * tot[1, 0]
+        T.y[1, wb[1:]] = (10.0 * tot[1, wb].sum() - T.y[1, 0]) * tot[1, wb[1:]] / tot[1, wb[1:]].sum()
+        # site 2: sixty times under over its weekday, eleven times in one band
+        T.y[2, wb] = 60.0 * tot[2, wb]; T.y[2, wb[2]] = 11.0 * tot[2, wb[2]]
+        T.y[2, wb] *= 60.0 * tot[2, wb].sum() / T.y[2, wb].sum()
+        # site 3: a Saturday alone, sixty times under; site 4: a Sunday alone, under but its Saturday, which it counted most, near
+        sat, sun = F.BAND_KEYS.index('saturday'), F.BAND_KEYS.index('sunday')
+        T.y[3] = np.nan; T.y[3, sat] = 60.0 * tot[3, sat]
+        T.y[4] = np.nan; T.y[4, sat] = 1e6; T.H[4, sat] = 1e6 / 3; T.X[4, sat] = 0.0; T.y[4, sun] = 900.0 * tot[4, sun]
+        # site 5: a daily mean alone, judged on the model's whole weekday; site 6 the same, near
+        T.y[5] = np.nan; T.daily_count[5] = 60.0 * (T.Hf[5, wb] + T.Xf[5, wb].sum(1)).sum()
+        T.y[6] = np.nan; T.daily_count[6] = 20.0 * (T.Hf[6, wb] + T.Xf[6, wb].sum(1)).sum()
+        # site 7: a weekday band counted as nought is no band counted, and the model's hours there are not set against it
+        T.y[7, wb[0]] = 0.0; T.H[7, wb[0]] = 1e9
+        T.y[7, wb[1:]] = 55.0 * tot[7, wb[1:]]
+        # site 8: at a fiftieth exactly it stays
+        T.y[8, wb] = 50.0 * tot[8, wb]
+        self.assertEqual(np.nonzero(F.far_under(T))[0].tolist(), [0, 2, 3, 5, 7])
+        rec = {r['name']: r for r in F.far_under_record(T, np.ones(len(T.sites), bool))}
+        self.assertEqual(sorted(rec), ['site 0', 'site 2', 'site 3', 'site 5', 'site 7'])
+        self.assertEqual([rec[f'site {k}']['judgedOn'] for k in (0, 2, 3, 5, 7)], ['weekday', 'weekday', 'saturday', 'weekday', 'weekday'])
+        y, p = T.weekday(T.H + T.X.sum(2), T.Hf + T.Xf.sum(2))
+        self.assertEqual(rec['site 5']['weekday'], {'count': round(float(y[5])), 'modelAtOne': round(float(p[5]))})
+        self.assertEqual(rec['site 7']['weekday']['count'], round(float(T.y[7, wb[1:]].sum())))
+        self.assertEqual(rec['site 7']['weekday']['modelAtOne'], round(float(tot[7, wb[1:]].sum())))
+        self.assertEqual(rec['site 3']['weekday'], None)
 
     def test_the_counts_the_draw_may_move_are_listed(self):
         """Decision 2: every count shown to the model with more than half its links on the rules' paths, whose share of the
@@ -2836,3 +3165,271 @@ class TheDecisionsOfRoundEight(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+def net_of(xy, ends, kinds='footpath', beside=None):
+    """A Net of links between the given nodes: ends [(u, v)], each link's kind (one name, or one a link) and the class of the
+    carriageway it is beside (None, a class, or one a link: 6 a service way)."""
+    xy = np.asarray(xy, float); a = np.array([u for u, v in ends]); b = np.array([v for u, v in ends]); L = len(a)
+    kinds = [kinds] * L if isinstance(kinds, str) else list(kinds); bes = list(beside) if isinstance(beside, (list, tuple)) else [beside] * L
+    d = np.zeros((L, 8), np.uint8); d[:, 0] = [N.K[k] for k in kinds]; d[:, 1] = N.WALK | N.SEALED; d[:, 3] = [0 if c is None else c + 1 for c in bes]
+    nx, ny = xy[:, 0].copy(), xy[:, 1].copy(); length = np.hypot(nx[a] - nx[b], ny[a] - ny[b]).astype(np.float32)
+    vx = np.column_stack([nx[a], nx[b]]).ravel(); vy = np.column_stack([ny[a], ny[b]]).ravel()
+    return N.Net(dict(a=a, b=b, length=length, d=d, nkey=np.arange(len(xy)), nx=nx, ny=ny, id=np.arange(L) + 100, tx=np.zeros(L, int), ty=np.zeros(L, int),
+                      idx=np.arange(L), mid=np.column_stack([(nx[a] + nx[b]) / 2, (ny[a] + ny[b]) / 2]), vs=np.arange(0, 2 * L + 1, 2), vx=vx, vy=vy,
+                      ntype=np.zeros(len(xy), np.uint8), version='test', box=None))
+
+
+class EndsWherePeopleComeOut(unittest.TestCase):
+    """The orchestrator's round on joins (9 December 2026): a cell's trip ends joined where people come out, not at the
+    nodes nearest its middle. Westfield Parramatta's cell (10,106 jobs) joined a piece of five nodes no walk can leave and
+    the end of Aird Street, a lane behind the centre that 36,178 walked a weekday; Melbourne Airport's terminal cell joined
+    only its forecourt's cut-off footpaths. A trip end now joins the walking network's main piece where it lies within reach; a cell whose middle
+    lies in a large building joins at the building's mapped doors, and where it has none at the nearest nodes that are not
+    on a service way's edges alone (a lane, a drive or an alley behind it)."""
+
+    @staticmethod
+    def street():
+        """A footpath along north 0 from east 0 to 400, a node every 25 m (nodes 0 to 16); a lane (walked on a service way's
+        edges) along north 60 from east 100 to 250 (nodes 17 to 23), joined to the footpath by a path down east 100 (17 to 4);
+        and a piece of two nodes at north 30, east 170 and 180 (24, 25), joined to each other alone."""
+        xy = [(25.0 * i, 0.0) for i in range(17)] + [(100.0 + 25.0 * i, 60.0) for i in range(7)] + [(170.0, 30.0), (180.0, 30.0)]
+        ends = [(i, i + 1) for i in range(16)] + [(17 + i, 18 + i) for i in range(6)] + [(17, 4), (24, 25)]
+        kinds = ['footpath'] * 16 + ['street'] * 6 + ['path', 'path']; beside = [None] * 16 + [6] * 6 + [None, None]
+        return net_of(xy, ends, kinds, beside)
+
+    @staticmethod
+    def doors(door_vals, door_xy, poly=((100.0, 10.0), (250.0, 10.0), (250.0, 55.0), (100.0, 55.0))):
+        from modellib import doors as Dr
+        import shapely
+        return Dr.Doors.of([shapely.Polygon(poly)], np.asarray(door_xy, float).reshape(-1, 2), list(door_vals))
+
+    def test_a_trip_end_joins_the_main_piece_alone(self):
+        G = A.Graph(self.street(), 'walk', 'metric')
+        self.assertTrue(bool(G.main()[:24].all())); self.assertFalse(bool(G.main()[24:].any()))
+        p = np.array([[175.0, 32.0]])
+        self.assertIn(int(G.attach(p, k=2, reach=150.0)[0][0, 0]), (24, 25))          # the piece no walk can leave is nearest
+        nodes, cost = G.attach(p, k=2, reach=150.0, among='main')
+        self.assertTrue(bool(G.main()[nodes[0]].all())); self.assertEqual(int(nodes[0, 0]), 20); self.assertAlmostEqual(float(cost[0, 0]), 28.0)   # the lane's, 28 m
+        far = G.attach(np.array([[175.0, 32.0]]), k=6, reach=1.0, far=600.0, among='main')    # the main piece beyond reach, within far:
+        self.assertEqual((int(far[0][0, 0]), int((far[0][0] >= 0).sum())), (20, 1))           # its nearest node, before any piece of its own
+        self.assertAlmostEqual(float(far[1][0, 0]), 28.0)
+        own = G.attach(np.array([[175.0, 32.0]]), k=6, reach=1.0, far=20.0, among='main')     # the main piece beyond far too: as before
+        self.assertIn(int(own[0][0, 0]), (24, 25))
+        # a town the main piece does not reach keeps its own: a piece of four nodes 2 km off
+        xy = [(25.0 * i, 0.0) for i in range(17)] + [(2000.0 + 25.0 * i, 0.0) for i in range(4)]
+        town = net_of(xy, [(i, i + 1) for i in range(16)] + [(17 + i, 18 + i) for i in range(3)])
+        Gt = A.Graph(town, 'walk', 'metric'); self.assertFalse(bool(Gt.main()[17:].any()))
+        got = Gt.attach(np.array([[2030.0, 20.0]]), k=6, reach=150.0, among='main')[0][0]
+        self.assertEqual(sorted(int(n) for n in got if n >= 0), [17, 18, 19, 20])
+
+    def test_the_main_piece_within_the_far_reach_comes_before_a_piece_of_its_own(self):
+        """The orchestrator's word on the joins (9 December 2026): where the main piece lies beyond reach (150 m) and within
+        the far reach (600 m), a cell joins its nearest node there before any piece of its own within reach."""
+        xy = [(25.0 * i, 0.0) for i in range(17)] + [(100.0, 400.0), (125.0, 400.0)]
+        net = net_of(xy, [(i, i + 1) for i in range(16)] + [(17, 18)]); G = A.Graph(net, 'walk', 'metric')
+        p = np.array([[110.0, 380.0]])
+        self.assertEqual(sorted(int(n) for n in G.attach(p, k=6, reach=150.0, far=600.0)[0][0] if n >= 0), [17, 18])     # without the pool
+        nodes, cost = G.attach(p, k=6, reach=150.0, far=600.0, among='main')
+        self.assertEqual(int(nodes[0, 0]), 4); self.assertTrue(bool((nodes[0, 1:] < 0).all())); self.assertAlmostEqual(float(cost[0, 0]), float(np.hypot(10.0, 380.0)))
+        self.assertEqual(sorted(int(n) for n in G.attach(p, k=6, reach=150.0, far=300.0, among='main')[0][0] if n >= 0), [17, 18])
+
+    def test_a_stop_joins_its_marked_nodes_on_the_main_piece_where_any_lie_within_reach(self):
+        """A stop's marked nodes on the main piece where any lie within reach; a stop whose marked nodes all lie off it joins
+        the main piece as a cell does, within 60 m, else its nearest node within 600 m (the orchestrator's word, 9 December
+        2026: with the main piece alone Showgrounds Station and 95 stops lost their walks, and keeping their marked nodes
+        kept them on the platform's stubs)."""
+        from modellib import loads as Ld
+        from types import SimpleNamespace as NS
+        G = A.Graph(self.street(), 'walk', 'metric'); marked = np.array([6, 24, 25])
+        p = np.array([[172.0, 28.0], [175.0, 30.0]])
+        both = G.attach_marked(p[:1], marked, 40.0, k=4)[0][0]
+        self.assertEqual([int(n) for n in both if n >= 0], [24, 25, 6])                             # the island's nearest
+        on = G.attach_marked(p[:1], marked, 40.0, k=4, among='main')[0][0]
+        self.assertEqual([int(n) for n in on if n >= 0], [6])
+        off_n, off_c = G.attach_marked(p, np.array([24, 25]), 40.0, k=4, fallback=dict(k=4, reach=60.0, among='main'), among='main')
+        self.assertTrue(bool(G.main()[off_n[off_n >= 0]].all()))                                   # all off: the main piece instead
+        self.assertEqual(int(off_n[0, 0]), 7); self.assertAlmostEqual(float(off_c[0, 0]), float(np.hypot(3.0, 28.0)))
+        seen = []
+        Gf = NS(attach_marked=lambda xy, marked, reach, k, fallback, **kw: seen.append(kw.get('among')) or 'ok')
+        for flag in (False, True):
+            inp = NS(graph=lambda mode: Gf, net=NS(ntype=np.zeros(3, int)), ends_at_doors=flag)
+            Ld._stop_attach(inp, NS(cls='bus'), p); Ld._stop_attach(inp, NS(cls='rail'), p)
+        self.assertEqual(seen, [None, None, 'reached', 'reached'])
+        from modellib import doors as Dr
+        self.assertEqual(Dr.RULE, 'doors-4'); self.assertIn('stops', Dr.describe()); self.assertIn('600', Dr.describe()); self.assertIn('place', Dr.describe())
+
+    @staticmethod
+    def shore():
+        """The main piece: a footpath along north 0 from east 0 to 400, a node every 25 m (nodes 0 to 16). Off it: an island
+        at north 400 holding a wharf (17 to 19); a jetty 34 m off holding a wharf (20, 21); a piece without a wharf at north
+        200 (22, 23); a long piece of 25 km at north 5000 (24 to 26); a piece of 24.9 km at north -5000 (27, 28); a piece
+        2 km off holding a stop (29, 30); a fragment holding a station's entrance at north 340 (31, 32), 165 m from the island
+        and 330 m from the main piece (Garden Island, by Fort Denison)."""
+        xy = ([(25.0 * i, 0.0) for i in range(17)] + [(100.0, 400.0), (125.0, 400.0), (150.0, 400.0)] + [(300.0, 34.0), (300.0, 60.0)]
+              + [(350.0, 200.0), (375.0, 200.0)] + [(0.0, 5000.0), (12500.0, 5000.0), (25000.0, 5000.0)] + [(0.0, -5000.0), (24900.0, -5000.0)]
+              + [(200.0, 2000.0), (225.0, 2000.0)] + [(300.0, 340.0), (325.0, 340.0)])
+        ends = [(i, i + 1) for i in range(16)] + [(17, 18), (18, 19), (20, 21), (22, 23), (24, 25), (25, 26), (27, 28), (29, 30), (31, 32)]
+        net = net_of(xy, ends); net.ntype[[18, 20]] = 3; net.ntype[29] = 2; net.ntype[31] = 1
+        return net
+
+    def test_a_place_apart_is_a_long_piece_or_one_with_a_wharf_beyond_the_near_reach(self):
+        """The orchestrator's word on the pieces, 9 December 2026 (R2): a piece off the main one is a place of its own where
+        it holds 25 km of walking links or more (the break in both cities' pieces: 18.7 to 32.1 km in Sydney, 20.6 to 392.5
+        km in Melbourne), or holds a wharf and lies beyond the near reach (150 m) of the main piece (Cockatoo Island, 305 m
+        off); every other is a fragment (Bayview's jetty, 34 m off with a wharf)."""
+        self.assertEqual((A.PLACE_M, A.PLACE_NEAR_M), (25000.0, 150.0))
+        G = A.Graph(self.shore(), 'walk', 'metric'); pl = G.places()
+        self.assertEqual([int(n) for n in np.nonzero(pl)[0]], [17, 18, 19, 24, 25, 26])
+        self.assertTrue(bool(G.main()[:17].all())); self.assertFalse(bool(G.main()[17:].any()))
+        self.assertEqual(sorted(int(n) for n in G.pool('reached')[0]), list(range(17)))                  # a point on no place: the main piece
+        self.assertEqual(sorted(int(n) for n in G.pool('reached', place=int(G.pieces()[18]))[0]), list(range(20)))   # on the island
+
+    def test_a_cell_joins_the_main_piece_or_a_place_apart_and_a_fragments_cell_the_main_piece(self):
+        from modellib import doors as Dr
+        G = A.Graph(self.shore(), 'walk', 'metric'); D = Dr.Doors.of([], np.zeros((0, 2)), [])
+        p = np.array([[120.0, 410.0], [362.0, 210.0], [305.0, 45.0], [12000.0, 5010.0], [210.0, 2010.0]])
+        nodes, cost = Dr.join(G, p, D)
+        got = [sorted(int(n) for n in r if n >= 0) for r in nodes]
+        self.assertEqual(got[0], [17, 18, 19])                                   # the island's cell keeps the island
+        self.assertEqual(got[1], [14])                                           # the fragment's: the main piece's nearest within 600 m
+        self.assertAlmostEqual(float(cost[1, 0]), float(np.hypot(12.0, 210.0)))
+        self.assertTrue(bool(G.main()[got[2]].all()) and len(got[2]) > 0)         # by the jetty: the main piece's nodes alone
+        self.assertEqual(got[3], [25])                                           # the long piece's
+        self.assertEqual(got[4], [29, 30])                                       # 2 km off: its piece, as before
+
+    def test_a_fragment_nearer_an_island_than_the_mainland_joins_the_mainland(self):
+        """The orchestrator's word, 9 December 2026: a cell or a stop joins a place only where its own nearest node lies on
+        that place; every other point joins the main piece alone. Garden Island's cells, on a fragment, had been sent by the
+        far step to Fort Denison, 469 m across the water, the main piece lying 531 m off."""
+        from modellib import loads as Ld, doors as Dr
+        from types import SimpleNamespace as NS
+        net = self.shore(); G = A.Graph(net, 'walk', 'metric'); D = Dr.Doors.of([], np.zeros((0, 2)), [])
+        nodes, cost = Dr.join(G, np.array([[300.0, 330.0]]), D)
+        self.assertEqual(sorted(int(n) for n in nodes[0] if n >= 0), [12]); self.assertAlmostEqual(float(cost[0, 0]), 330.0)
+        inp = NS(graph=lambda mode: G, net=net, ends_at_doors=True)
+        n, c = Ld._stop_attach(inp, NS(cls='rail'), np.array([[310.0, 335.0]]))       # the island's wharf lies within its reach
+        self.assertEqual([int(x) for x in n[0] if x >= 0][:1], [12]); self.assertAlmostEqual(float(c[0, 0]), float(np.hypot(10.0, 335.0)))
+        self.assertFalse(bool(G.places()[n[0][n[0] >= 0]].any()))
+
+    def test_a_stop_off_the_main_piece_and_the_places_joins_as_a_cell_does(self):
+        """A stop on a place keeps its marked nodes there (Cockatoo Island Wharf); a stop whose marked nodes lie on a
+        fragment joins the pool as a cell does, within 60 m, else its nearest node within 600 m (Showgrounds Station); where
+        the pool lies further, its marked nodes as before."""
+        from modellib import loads as Ld
+        from types import SimpleNamespace as NS
+        net = self.shore(); G = A.Graph(net, 'walk', 'metric'); inp = NS(graph=lambda mode: G, net=net, ends_at_doors=True)
+        n, c = Ld._stop_attach(inp, NS(cls='rail'), np.array([[125.0, 405.0], [300.0, 40.0]]))
+        self.assertEqual([int(x) for x in n[0] if x >= 0], [18]); self.assertEqual(float(c[0, 0]), 0.0)      # the island's wharf
+        self.assertTrue(bool(G.main()[n[1][n[1] >= 0]].all())); self.assertEqual(int(n[1, 0]), 12)          # the jetty's: ashore
+        self.assertAlmostEqual(float(c[1, 0]), 40.0)
+        n, c = Ld._stop_attach(inp, NS(cls='bus'), np.array([[200.0, 2005.0]]))
+        self.assertEqual(int(n[0, 0]), 29); self.assertEqual(float(c[0, 0]), 0.0)                           # 2 km off: as before
+        n, c = Ld._stop_attach(NS(**{**vars(inp), 'ends_at_doors': False}), NS(cls='rail'), np.array([[300.0, 40.0]]))
+        self.assertEqual(int(n[0, 0]), 20)                                                                  # without the rule
+
+    def test_a_large_buildings_ends_come_out_at_its_doors(self):
+        from modellib import doors as Dr
+        G = A.Graph(self.street(), 'walk', 'metric'); p = np.array([[175.0, 50.0]])
+        D = self.doors(['main', 'emergency'], [(175.0, 10.0), (175.0, 55.0)])
+        nodes, cost = Dr.join(G, p, D, k=6, reach=150.0, far=600.0)
+        self.assertEqual(int(nodes[0, 0]), 7); self.assertAlmostEqual(float(cost[0, 0]), 40.0 + 10.0)        # through the door to the footpath
+        self.assertTrue(bool((nodes[0, 1:] < 0).all()))                                                     # the emergency door is not one
+        near = G.attach(p, k=6, reach=150.0, among='main')[0][0]
+        self.assertTrue(any(17 <= n <= 23 for n in near))                                                    # the lane behind was nearest
+
+    def test_without_doors_the_nodes_off_its_lanes_stand_in(self):
+        from modellib import doors as Dr
+        G = A.Graph(self.street(), 'walk', 'metric'); p = np.array([[175.0, 50.0]])
+        for D in (self.doors(['emergency'], [(175.0, 55.0)]), self.doors([], np.zeros((0, 2)))):
+            nodes, cost = Dr.join(G, p, D, k=3, reach=150.0, far=600.0)
+            self.assertTrue(bool(((nodes[0] >= 0) & (nodes[0] <= 16)).all()), nodes)                      # the footpath's, none of the lane's
+            self.assertAlmostEqual(float(cost[0, 0]), 50.0)
+        # a building with no node but its lane's within reach: the lane's
+        lane_only = net_of([(0.0, 0.0), (100.0, 0.0)], [(0, 1)], 'street', 6); G2 = A.Graph(lane_only, 'walk', 'metric')
+        D2 = self.doors([], np.zeros((0, 2)), poly=((-50.0, 10.0), (150.0, 10.0), (150.0, 60.0), (-50.0, 60.0)))
+        self.assertEqual(int(Dr.join(G2, np.array([[40.0, 30.0]]), D2, k=2, reach=150.0, far=600.0)[0][0, 0]), 0)
+
+    def test_outside_a_large_building_a_point_joins_as_before(self):
+        from modellib import doors as Dr
+        G = A.Graph(self.street(), 'walk', 'metric'); D = self.doors(['main'], [(175.0, 10.0)])
+        p = np.array([[330.0, 40.0], [175.0, 50.0]])
+        small = self.doors(['main'], [(175.0, 10.0)], poly=((160.0, 40.0), (190.0, 40.0), (190.0, 55.0), (160.0, 55.0)))   # 450 m2: not large
+        for got, want in ((Dr.join(G, p[:1], D, k=6, reach=150.0, far=600.0), G.attach(p[:1], k=6, reach=150.0, far=600.0, among='main')),
+                          (Dr.join(G, p[1:], small, k=6, reach=150.0, far=600.0), G.attach(p[1:], k=6, reach=150.0, far=600.0, among='main'))):
+            self.assertTrue(np.array_equal(got[0], want[0])); self.assertTrue(np.array_equal(got[1], want[1]))
+
+    def test_the_doors_are_read_from_the_extract(self):
+        """Buildings of BUILDING_M2 or more and the entrances on their outlines; an emergency exit, a door on a small building
+        and an entrance metres off the outline are not a large building's doors."""
+        from modellib import doors as Dr
+        d = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, d)
+        k = 1e-4                                                     # degrees: about 11 m here, in a frame of 100,000 m a degree
+        big = [(1, 0, 0), (2, 6 * k, 0), (3, 6 * k, 6 * k), (4, 0, 6 * k)]
+        small = [(11, 10 * k, 0), (12, 11 * k, 0), (13, 11 * k, 1 * k), (14, 10 * k, 1 * k)]
+        lines = [f'n{i} v1 x{x:.7f} y{y:.7f}' for i, x, y in big + small]
+        lines += [f'n21 v1 Tentrance=main x{3 * k:.7f} y0.0000000', f'n22 v1 Tentrance=emergency x{6 * k:.7f} y{3 * k:.7f}',
+                  f'n23 v1 Tentrance=yes x{3 * k:.7f} y{-1 * k:.7f}', f'n24 v1 Tentrance=main x{10.5 * k:.7f} y0.0000000']
+        lines += ['w1 v1 Tbuilding=retail,name=Big Nn1,n21,n2,n22,n3,n4,n1', 'w2 v1 Tbuilding=yes Nn11,n24,n12,n13,n14,n11']
+        src = os.path.join(d, 'x.opl')
+        with open(src, 'w') as f: f.write('\n'.join(sorted(lines, key=lambda s: ({'n': 0, 'w': 1}[s[0]], int(s[1:].split()[0])))) + '\n')
+        fwd = lambda lon, lat: (np.asarray(lon) * 1e5, np.asarray(lat) * 1e5)
+        D = Dr.read_extract(src, fwd)
+        self.assertEqual(len(D.buildings), 1); self.assertAlmostEqual(float(D.buildings[0].area), 3600.0, delta=1.0)
+        self.assertEqual(D.xy.round(1).tolist(), [[30.0, 0.0]])
+
+    def test_only_walking_joins_at_doors_and_its_record_says_so(self):
+        from modellib import loads as Ld
+        from types import SimpleNamespace as NS
+        net = self.street(); net.d[:, 1] |= N.RIDE
+        inp = NS(doors=lambda: self.doors(['main'], [(175.0, 10.0)]), seed=1, k=None, joins_rule=lambda: 'doors-test', ends_at_doors=True)
+        p = np.array([[175.0, 50.0]])
+        Gw, Gr = A.Graph(net, 'walk', 'metric'), A.Graph(net, 'ride')
+        self.assertEqual(int(Ld.join_ends(inp, Gw, p, 100)[0][0, 0]), 7)
+        r = Ld.join_ends(inp, Gr, p, 100); want = Gr.attach(p, **Ld.ATTACH[100])
+        self.assertTrue(np.array_equal(r[0], want[0]) and np.array_equal(r[1], want[1]))
+        self.assertEqual(Ld.draws(inp, NS(key='walk.errands', mode='walk'))['ends'], 'doors-test')
+        self.assertNotIn('ends', Ld.draws(inp, NS(key='ride.errands', mode='ride')))
+
+    def test_the_rule_waits_behind_its_switch(self):
+        """The orchestrator's round on the review of round eight (9 December 2026): four mends come before the joins, and
+        one bake carries them; the joins round comes after it. So the rule is off unless `--ends-at-doors` asks for it:
+        off, a walk's ends join as before, the stops' fall-back too, and the caches' keys and the report are as before."""
+        import importlib, inspect
+        from modellib import loads as Ld, params as Pm
+        from types import SimpleNamespace as NS
+        M = importlib.import_module('model')
+        net = self.street(); Gw = A.Graph(net, 'walk', 'metric'); p = np.array([[175.0, 50.0]])
+        off = NS(doors=lambda: self.doors(['main'], [(175.0, 10.0)]), seed=1, k=None, joins_rule=lambda: 'doors-test', ends_at_doors=False)
+        r = Ld.join_ends(off, Gw, p, 100); want = Gw.attach(p, **Ld.ATTACH[100])
+        self.assertTrue(np.array_equal(r[0], want[0]) and np.array_equal(r[1], want[1]))
+        self.assertNotIn('ends', Ld.draws(off, NS(key='walk.errands', mode='walk')))
+        self.assertNotIn('ends', Ld.draws(NS(seed=1, k=None), NS(key='walk.errands', mode='walk')))      # inputs that know nothing of it
+        on = NS(**{**vars(off), 'ends_at_doors': True})
+        self.assertEqual(int(Ld.join_ends(on, Gw, p, 100)[0][0, 0]), 7)
+        self.assertFalse(Ld.Inputs.ends_at_doors)
+        self.assertIs(inspect.signature(Ld.Inputs.__init__).parameters['ends_at_doors'].default, False)
+        self.assertIs(inspect.signature(M.run).parameters['ends_at_doors'].default, False)
+        self.assertIn('--ends-at-doors', inspect.getsource(M.main))
+        self.assertNotIn('walkEndsAtDoors', Pm.choices()); self.assertIn('walkEndsAtDoors', Pm.choices(ends_at_doors=True))
+        self.assertIn('ends_at_doors', inspect.signature(Pm.record).parameters)
+        # the stops' fall-back joins the main piece only with the rule on
+        seen = []
+        G = NS(attach_marked=lambda xy, marked, reach, k, fallback, **kw: seen.append(fallback) or 'ok')
+        for flag in (False, True):
+            inp = NS(graph=lambda mode: G, net=NS(ntype=np.zeros(3, int)), ends_at_doors=flag)
+            Ld._stop_attach(inp, NS(cls='bus'), p); Ld._stop_attach(inp, NS(cls='rail'), p)
+        self.assertEqual([f.get('among') for f in seen], [None, None, 'reached', 'reached'])
+
+    def test_the_rule_is_recorded_beside_the_models_other_choices(self):
+        from modellib import params as Pm, doors as Dr
+        c = Pm.choices(ends_at_doors=True)['walkEndsAtDoors']
+        self.assertEqual(c['fallback'], [Dr.BUILDING_M2, Dr.DOOR_ON_M, Dr.DOOR_REACH_M]); self.assertIn('BUILDING_M2', c['src']); self.assertEqual(c['standing'], 'assumed')
+        for w in ('no', 'nobody', 'nothing', 'none', 'own'): self.assertNotRegex(c['why'], rf'\b{w}\b')
+        self.assertLessEqual(c['why'].count('assum'), 1)
+        # the places apart beside it (the orchestrator's word on the pieces, 9 December 2026: R2)
+        self.assertNotIn('walkPlacesApart', Pm.choices())
+        c = Pm.choices(ends_at_doors=True)['walkPlacesApart']
+        self.assertEqual(c['fallback'], [A.PLACE_M, A.PLACE_NEAR_M]); self.assertIn('PLACE_M', c['src']); self.assertEqual(c['standing'], 'assumed')
+        for w in ('no', 'nobody', 'nothing', 'none', 'own'): self.assertNotRegex(c['why'], rf'\b{w}\b')
+        self.assertLessEqual(c['why'].count('assum'), 1); self.assertIn('wharf', c['why']); self.assertIn('Cockatoo', c['why'])

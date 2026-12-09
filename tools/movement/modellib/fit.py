@@ -313,19 +313,36 @@ def scales(T, form, x=(1.0,)):
     return S
 
 
-# a count where the whole model at a scale of one lays under a fiftieth of what was counted, in a band it counted, is a
-# place the model's walkers do not reach (a path joined to nothing, a station missing from the stops, a count matched
-# beside the routes, a rule: docs/active-travel/handoff-model.md, "Round eight"); no scale mends that, and in logs its
-# miss pulls every scale toward it. It takes no part in the fit of the
-# scale and stays in the left-out score as the miss it is (the orchestrator's decision 1 on round eight, 9 December 2026).
+# a count where the whole model at a scale of one lays under a fiftieth of what was counted over the weekday is a place the
+# model's walkers do not reach (a path joined to nothing, a station missing from the stops, a count matched beside the
+# routes, a rule: docs/active-travel/handoff-model.md, "Round eight"); no scale mends that, and in logs its miss pulls every
+# scale toward it. It takes no part in the fit of the scale and stays in the left-out score as the miss it is (the
+# orchestrator's decision 1 on round eight, 9 December 2026). Judged on the weekday's total, not on a band (the mend of the
+# same day: by a band, a count whose quietest hours the model lays little on left the fit, the Harbour Bridge's south end at
+# x8.2 under over its weekday, and the list moved with the seed); where a site counted no weekday, on the band it counted most.
 NEXT_TO_NOTHING = 50.0
 
 
+def _judged(T):
+    """What far_under judges each site on: (count, the whole model at one, the band's index or -1 for the weekday). The
+    weekday's total is the weekday bands it counted (a count of nought is no band counted) against the model over them, or
+    its daily mean against the model's whole weekday; with neither, the band it counted most."""
+    wb = [BAND_KEYS.index(b) for b in BANDS]; tot = T.H + T.X.sum(2); totf = T.Hf + T.Xf.sum(2)
+    ok = np.isfinite(T.y) & (T.y > 0); has = ok[:, wb]
+    daily = np.asarray(getattr(T, 'daily_count', None) if getattr(T, 'daily_count', None) is not None else np.full(len(T.y), np.nan), float)
+    y = np.where(has.any(1), np.where(has, T.y[:, wb], 0.0).sum(1), np.where(np.isfinite(daily) & (daily > 0), daily, np.nan))
+    p = np.where(has.any(1), np.where(has, tot[:, wb], 0.0).sum(1), totf[:, wb].sum(1))
+    band = np.full(len(y), -1)
+    for k in np.nonzero(~np.isfinite(y) & ok.any(1))[0]:
+        b = int(np.argmax(np.where(ok[k], T.y[k], -1.0))); y[k], p[k], band[k] = T.y[k, b], tot[k, b], b
+    return y, p, band
+
+
 def far_under(T):
-    """The counts the whole model at a scale of one (every component, held and fitted) lays under 1/NEXT_TO_NOTHING of, in a
-    band they counted (a count of nought is no band counted)."""
-    ok = np.isfinite(T.y) & (T.y > 0)
-    return (ok & ((T.H + T.X.sum(2)) * NEXT_TO_NOTHING < np.where(ok, T.y, 0.0))).any(1)
+    """The counts the whole model at a scale of one (every component, held and fitted) lays under 1/NEXT_TO_NOTHING of, over
+    the weekday they counted, or in the band they counted most where they counted no weekday (_judged)."""
+    y, p, _ = _judged(T); ok = np.isfinite(y)
+    return ok & (p * NEXT_TO_NOTHING < np.where(ok, y, 0.0))
 
 
 def in_scale(T, rows):
@@ -334,13 +351,15 @@ def in_scale(T, rows):
 
 
 def far_under_record(T, rows):
-    """Each site of `rows` far_under marks, for the report: its name and source, the band where the model lays least of its
-    count, the count and the whole model at one there, and the same over the weekday (Table.weekday)."""
-    tot = T.H + T.X.sum(2); y, p = T.weekday(tot, T.Hf + T.Xf.sum(2)); ok = np.isfinite(T.y) & (T.y > 0); out = []
+    """Each site of `rows` far_under marks, for the report: its name and source, what it was judged on (the weekday, or the
+    band it counted most), the band where the model lays least of its count, the count and the whole model at one there,
+    and the same over the weekday it counted (None where it counted no weekday)."""
+    tot = T.H + T.X.sum(2); y, p, jb = _judged(T); ok = np.isfinite(T.y) & (T.y > 0); out = []
     for k in np.nonzero(np.asarray(rows, bool) & far_under(T))[0]:
         b = int(np.argmin(np.where(ok[k], tot[k] / np.where(ok[k], T.y[k], 1.0), np.inf)))
-        out.append({'name': T.sites[k].name, 'src': T.sites[k].src, 'band': BAND_KEYS[b], 'count': round(float(T.y[k, b]), 1),
-                    'modelAtOne': round(float(tot[k, b]), 1), 'weekday': {'count': round(float(y[k])), 'modelAtOne': round(float(p[k]))}})
+        out.append({'name': T.sites[k].name, 'src': T.sites[k].src, 'judgedOn': 'weekday' if jb[k] < 0 else BAND_KEYS[jb[k]],
+                    'band': BAND_KEYS[b], 'count': round(float(T.y[k, b]), 1), 'modelAtOne': round(float(tot[k, b]), 1),
+                    'weekday': {'count': round(float(y[k])), 'modelAtOne': round(float(p[k]))} if jb[k] < 0 else None})
     return out
 
 

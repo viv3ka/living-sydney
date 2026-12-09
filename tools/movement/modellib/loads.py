@@ -14,7 +14,7 @@ import numpy as np
 from scipy.sparse import coo_matrix
 from scipy.spatial import cKDTree
 
-from . import network as N, assign as A, components as Cm, malls as Ml
+from . import network as N, assign as A, components as Cm, doors as Dr, malls as Ml
 from .trips import BAND_KEYS, Ends, Stops
 
 ATTACH = {100: dict(k=6, reach=150.0, far=600.0), 200: dict(k=8, reach=200.0, far=800.0), 500: dict(k=8, reach=350.0, far=1500.0)}
@@ -40,9 +40,19 @@ def draw_group(comp):
 
 def draws(inp, comp):
     """What a component is drawn by, in every cache key that rests on it: the seed, the scheme, how a point joins the
-    network (A.JOINS) and its k (inp.k, else DRAWS, by its group)."""
+    network (A.JOINS), its k (inp.k, else DRAWS, by its group) and, for a walk with the joins rule on (`ends_at_doors`),
+    where its ends join (doors.py)."""
     k = getattr(inp, 'k', None); k = DRAWS if k is None else k
-    return {'seed': int(getattr(inp, 'seed', SEED)), 'scheme': A.SCHEME, 'joins': A.JOINS, 'k': int(k.get(draw_group(comp), 1))}
+    rec = {'seed': int(getattr(inp, 'seed', SEED)), 'scheme': A.SCHEME, 'joins': A.JOINS, 'k': int(k.get(draw_group(comp), 1))}
+    if getattr(inp, 'ends_at_doors', False) and getattr(comp, 'mode', None) == 'walk': rec['ends'] = inp.joins_rule()      # doors.py
+    return rec
+
+
+def join_ends(inp, G, xy, res):
+    """The nodes a component's trip ends join the network at (cells, or blocks of them, of res metres): with the joins
+    rule on (`ends_at_doors`), a walk's where people come out (doors.py); else, and a ride's, at the nearest nodes."""
+    if G.mode == 'walk' and getattr(inp, 'ends_at_doors', False): return Dr.join(G, xy, inp.doors(), **ATTACH[res])
+    return G.attach(xy, **ATTACH[res])
 
 
 def councils(city, ends, root=N.ROOT):
@@ -82,10 +92,13 @@ def _aggregate(mass, X, Y, res):
 
 
 class Inputs:
-    """What every component of a city draws on: the network and its graphs, G's arrays, S's stops, the councils' rates."""
+    """What every component of a city draws on: the network and its graphs, G's arrays, S's stops, the councils' rates.
+    `ends_at_doors`: the joins rule (doors.py), off unless asked for (the joins round follows the mends' bake)."""
+    ends_at_doors = False
 
-    def __init__(self, city, box=None, inner=None, root=N.ROOT, city_path=None, procs=8, seed=SEED, k=None):
+    def __init__(self, city, box=None, inner=None, root=N.ROOT, city_path=None, procs=8, seed=SEED, k=None, ends_at_doors=False):
         self.city, self.box, self.root, self.procs = city, box, root, procs
+        self.ends_at_doors = bool(ends_at_doors)
         self.seed, self.k = int(seed), dict(DRAWS if k is None else k)          # the draws (draws, assign.run)
         self.net = N.load(city, box=box, root=root, city_path=city_path, procs=procs)
         self.net_path = city_path or N.city_dir(city, root)
@@ -104,6 +117,15 @@ class Inputs:
     def graph(self, mode):
         if mode not in self.graphs: self.graphs[mode] = A.Graph(self.net, mode, 'tobler')
         return self.graphs[mode]
+
+    def doors(self):
+        """The city's large buildings and their doors (doors.py), read once."""
+        if not hasattr(self, '_doors'): self._doors = Dr.read(self.city, self.root)
+        return self._doors
+
+    def joins_rule(self):
+        """Where a walk's ends join, for the caches and the report: the rule and the doors it read."""
+        return f'{Dr.RULE} {self.doors().key()}'
 
     def rate_grid(self, mode):
         """Trips a person a weekday by the mode in each cell's council (the survey's), and the basis of each council's."""
@@ -270,7 +292,7 @@ def calibrate_stops(inp, comp, target, what, sample=400, seed=3):
     O_xy = S.xy[sel]; O = (S.day('alight') + S.day('board'))[sel][:, None]
     O_att = _stop_attach(inp, comp, O_xy)
     Dg = inp.dest(comp); nz = Dg > 0; D_xy = np.column_stack([inp.X[nz], inp.Y[nz]]); D = Dg[nz][:, None]
-    D_att = G.attach(D_xy, **ATTACH[100])
+    D_att = join_ends(inp, G, D_xy, 100)
     mids = (A.BINS[:-1] + A.BINS[1:]) / 2
 
     def length(beta):          # one draw a stop, the first of the component's
@@ -302,9 +324,9 @@ def calibrate_cells(inp, comp, target, sample=500, seed=5):
     rng = np.random.default_rng(seed)
     if len(O) > sample:
         pick = rng.choice(len(O), sample, replace=False, p=O / O.sum()); O_xy, O = O_xy[pick], np.ones(sample)
-    O = O[:, None]; O_att = G.attach(O_xy, **ATTACH[comp.res])
+    O = O[:, None]; O_att = join_ends(inp, G, O_xy, comp.res)
     Dg = inp.dest(comp); nz = Dg > 0; D_xy = np.column_stack([inp.X[nz], inp.Y[nz]]); D = Dg[nz][:, None]
-    D_att = G.attach(D_xy, **ATTACH[100])
+    D_att = join_ends(inp, G, D_xy, 100)
 
     def length(beta):          # one draw an origin, the first of the component's
         _, st = A.run(G, O_xy, O_att, O, D_xy, D_att, D, [dict(o=0, d=0, beta=beta, reach=comp.reach)], block=1500, batch=16, procs=inp.procs,
@@ -323,9 +345,11 @@ def calibrate_cells(inp, comp, target, sample=500, seed=5):
 
 def _stop_attach(inp, comp, xy):
     G = inp.graph('walk'); net = inp.net
+    on = getattr(inp, 'ends_at_doors', False)                     # the joins rule: the main piece and the places, for the marked nodes and the fall-back
+    fb = dict(k=4, reach=60.0) | ({'among': 'reached'} if on else {}); kw = {'among': 'reached'} if on else {}
     if comp.cls == 'rail':
-        marked = np.nonzero(np.isin(net.ntype, (1, 3)))[0]; return G.attach_marked(xy, marked, 400.0, k=12, fallback=dict(k=4, reach=60.0))
-    marked = np.nonzero(net.ntype == 2)[0]; return G.attach_marked(xy, marked, 40.0, k=4, fallback=dict(k=4, reach=60.0))
+        marked = np.nonzero(np.isin(net.ntype, (1, 3)))[0]; return G.attach_marked(xy, marked, 400.0, k=12, fallback=fb, **kw)
+    marked = np.nonzero(net.ntype == 2)[0]; return G.attach_marked(xy, marked, 40.0, k=4, fallback=fb, **kw)
 
 
 def inputs_key(inp, mode):
@@ -380,7 +404,7 @@ def load(inp, comp, beta=None, force=False):
     else:
         m = inp.origin_mass(comp)
         O_xy, O = _aggregate(m, inp.X, inp.Y, comp.res); O = O[:, None]
-        O_att = G.attach(O_xy, **ATTACH[comp.res])
+        O_att = join_ends(inp, G, O_xy, comp.res)
         cols = [dict(o=0, d=0, beta=beta, reach=comp.reach)]
         if comp.kind == 'pairs':
             pz, pinfo = _pairs(inp, comp, O_xy, D_xy); pairs = [pz]; cols[0]['pair'] = 0; info['pairs'] = pinfo
@@ -536,7 +560,7 @@ def destinations(inp, comp, G):
     metres of path times the component's weight for them."""
     Dg = inp.dest(comp); nz = Dg > 0
     D_xy = np.column_stack([inp.X[nz], inp.Y[nz]]); D = Dg[nz][:, None]
-    D_att = G.attach(D_xy, **ATTACH[100])
+    D_att = join_ends(inp, G, D_xy, 100)
     pw = sum(w for name, w in comp.dest if name == 'paths')
     if pw:
         _, _, pxy, pm, pnodes = inp.leisure()

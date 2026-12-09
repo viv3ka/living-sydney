@@ -12,10 +12,44 @@ and walking's last mends, `bake10-city`, with the round on the words, `bake11-ci
 of aee8348, `bake13-city`, and with the review of 5bce7be, `bake14-city`) and of N's fourth
 (`.geo/<city>/movement/bake4-pristine`, Melbourne 49911fc6f6, Sydney 234698183a; with the same code, `bake15-city4`;
 with the draw, `bake16-city4` and, on a second seed, `bake16-city4-seed2`; with round eight, `bake17-city4` and
-`bake17-city4-seed2`). The results are round eight's, with fbade5a's code; the earlier runs' are kept below for the
-record.
+`bake17-city4-seed2`) and of N's fifth (`.geo/<city>/movement/city5-pristine`, Melbourne 336fb7b6ef, Sydney d47993cb3b;
+with round eight's code, `bake17-city5`; with round ten's mends, `bake18-city5` and `bake18-city5-seed2`; with the
+joins as they stand and the twins by kind, `bake20-city5` and `bake20-city5-seed2`; `bake19-city5`, superseded). The
+results are round ten's code (68d3dfd) on N's fifth bakes; the earlier runs' are kept below for the record.
 
 ## In short
+
+Round ten writes the orchestrator's four mends on the review of round eight, its word on the joins and its choice on
+twins, on N's fifth bakes: `bake18-city5` (the mends, the joins off) and `bake20-city5` (the joins as they stand,
+`doors-4`, and the twins carried by kind), each on two seeds in both cities, proved by the review's check, `validate.ts`
+and `diff -rq`. The week's classes are fitted once and kept, so two seeds give a busy walking link the same class 87% of
+the time in Melbourne and 85% in Sydney, against 12% and 5% before; the volumes agree between seeds as before. A piece
+off the main walking piece is a place of its own where it holds 25 km of links, or a wharf with the main piece beyond
+150 m, a line drawn at a break in a table of every piece: Cockatoo and Scotland Islands, Pittwater's western shore and
+the Bellarine among fifteen. A cell or a stop joins a place only where its own nearest node lies on it; every other
+point joins the main piece, within 150 m, else within 600 m, else as before. Against `bake18` every walking component
+loses as few walks or fewer but walk.amenity (6 and 4 a weekday more), and each stop loses at most what it lost before: RMIT's tram
+stop on Swanston Street keeps its 7,260 a weekday. The joins move Melbourne's sites about Flinders Street as round nine
+measured, and two of Sydney's by Central Station further from their counts, where an entrance on a 43 m stub gives way
+to one on the main piece. Melbourne's sentence now turns on the seed, 1.5 walks a person on one and 1.4 on the other;
+Sydney's stands word for word. `bake19-city5` found two faults (Showgrounds Station's walks lost, Cockatoo Island's
+cells sent across the harbour) and is superseded. Five things are the orchestrator's (the round's last list). The rest
+of this section is the earlier rounds', whose figures stand where this round does not replace them.
+
+Round nine wrote round eight's code (fbade5a) on N's fifth bakes as `bake17-city5`, proved by the review's check,
+`validate.ts` and `diff -rq`. Against `bake17-city4` the sentences are word for word, the scales move by under 0.3%, and
+one walking site in each city crosses a line by three hundredths; among estimated walking links of 1,000 or more, 98% of
+Melbourne's and 97% of Sydney's lie within ×1.1, and every one beyond ×1.5 lies within 300 m of a change of the network
+but one chain of five in Sydney, 360 to 465 m off. Every count stays on its street (Melbourne 413 of 413 on the same
+links, Sydney 314 of 315, the one a riding gap the fifth network no longer rides). At N's busiest places the walkers
+taken off a drive's edge reappear on the path beside, and where N keeps a side they stay on it. Two things for N: 2,366
+links in Sydney and 5,538 in Melbourne keep their key while it names another piece, and Cranbourne Station's bus way
+loses its walking though N's table reads "not a candidate". The joins rule (6309481: the main piece within reach, a large
+building's mapped doors, else the nodes off its lanes) is measured, not baked: by the left-out score it moves two sites
+in each city, Melbourne's up and Sydney's down, at the edge of the bound set, and site by site Melbourne's centre moves
+more than between two seeds. It waits for the orchestrator's word, with two additions proposed (the stops joined as the
+cells are; cells whose main piece lies 150 to 600 m off joined to it), the six counts' screen line, and the islands'
+keys for N. The rest of this section is the earlier rounds', whose figures stand where this round does not replace them.
 
 Round eight is built (fbade5a) and both cities are written again in `bake17-city4` (seed 1), the candidate for R's fresh
 sheets, and `bake17-city4-seed2`, proved by the review's check and `validate.ts`. A count the whole model at scale one
@@ -150,6 +184,2187 @@ reviewer's statement, below).
 | The table of the test in `movement.json` and here | `fit`, each site in the band the page looks its link up in, and below; walking's `how` the sentence a visitor reads, the record's terms in `terms`; the test apart in the paths' own source (`sources[].fit`) and the report (`modes.walk.apart`) | the same |
 | Where the model is worst, on a map | each run draws them (`.geo/<city>/movement/model/worst-*.svg`) | the same |
 | Only `w`, `r`, `meta.json`'s `v` and `movement` change | yes, by `write.prove` and again by the review's check | yes |
+
+## Round ten
+
+The orchestrator's four mends on the review of round eight (9 December 2026), its word on the joins, and its choice on
+twins, all on N's fifth bakes (`city5-pristine`). The mends are built in 9ee5e97, 3e9679d, a2dbfb7, 751ef24, a60a3ab and
+63b9f0b and written as `bake18-city5` (seeds 1 and 2), the joins rule off. The joins rule as it now stands (b5ec15c,
+68d3dfd) and the twins' kind order with a count on one twin set against both (7cba9c7) are written with the joins rule on
+as `bake20-city5` (seeds 1 and 2). `bake19-city5` (b5ec15c and 7cba9c7, seed 1 in each city) found two faults in the
+joins and is superseded. Each bake ran from a copy of its commit, so later edits could not reach it. Nothing was tuned
+after the test; nothing was pushed.
+
+### Mend 1: the week's classes fitted once and kept (8bfd7bb, 63b9f0b)
+
+The classes are fitted on purpose (`model.py --refit-classes REASON`) and kept a file a city,
+`shared/movement/<city>/classes.json`: walking's 48 centroids and riding's 24, the mean square they were fitted at, the
+bake they were fitted on and the reason. Every other bake gives each link the nearest kept class, and its report sets
+its own mean square beside the fitted one (`week.classesKept`), so drift shows. The kept classes were fitted on a clone of
+`bake4-pristine`, seed 1, from a copy of 8bfd7bb, with the reason "the orchestrator's mend 1 on the review of round eight,
+9 December 2026: the classes fitted once, on bake17-city4 seed 1 as written, and kept". Proved in both cities: the
+refit's folder and a bake with the kept classes each equal `bake17-city4` file for file and byte for byte (`diff -rq`, no
+file differing), and the reviewer's centroids equal the kept ones bit for bit. A test holds that a twin of the volumes a
+step of the byte up moves classes as built and moves no class byte with the classes kept.
+
+A refit is a command run on purpose, never a bake's default; its reason goes in the file and in this hand-over.
+
+### Mend 2: the fiftieth judged on the weekday (9ee5e97)
+
+A count leaves the scale's fit where the whole model at one lays under a fiftieth of it over the weekday bands it
+counted (a nought is no band), or of its daily mean over the model's whole weekday; where it counted no weekday, in the
+band it counted most. The report's `underAFiftieth` says what each was judged on (`judgedOn`).
+
+### Mend 3: the room counted on the groups that need a class, a quiet day judged on its total (3e9679d, a2dbfb7)
+
+`groups_of` counts the room under 256 on the groups that need a class (a group needs one where any member waits; a join
+saves room only where both groups need one) and stops once they fit. A counted day with no hour of twenty or more is
+judged on its total over the hours counted, within the tolerance asked. The reviewer's five surviving mutants (O2, O3,
+O5, O9, O10) each now fail a test, as do four mutants of the room's count and two of the quiet day. The measure asked
+for, with no rule changed, is in the report's `week.observedSites` and below.
+
+### Mend 4: twins (751ef24, a60a3ab, 7cba9c7)
+
+Of two links joining one pair of nodes at exactly one cost, the graph kept the first by the links' order. On the fifth
+network they are mostly one piece drawn twice: of the pairs of two, 45,386 of 52,917 in Sydney and 135,052 of 150,899 in
+Melbourne coincide within 5 cm. `bake18` orders the tie by the link's key, the same both ways (by each direction's own
+key, a pair's two ways would part on 87,046 of Melbourne's walking pairs). By the key alone, which kind carried was a
+coin's toss. `bake19` orders it by kind, then by the key: crossing, footpath, mall, steps, path, track, shared, cycleway,
+lane, street. The kinds the orchestrator did not name stand where the same reading puts them: a mall and steps among the
+ways for walking alone, a track beside a path, a cycleway beside a shared path, a cycle lane before the street it runs
+in. They meet in 1,038 of Melbourne's 337,284 walking twin edges and 1,780 of Sydney's 119,216.
+
+Walking's node pairs with twins at one cost, by which kind carries (`d20/twins12.py`):
+
+| | the first by order (round nine) | the key (`bake18`) | the kind, then the key (`bake19`) |
+|---|---|---|---|
+| Melbourne, 168,642 pairs | crossing 112,091, footpath 34,031, path 13,281, street 8,226 | crossing 57,354, footpath 52,473, path 28,956, street 24,681 | crossing 116,438, footpath 30,719, path 13,102, street 7,419 |
+| Sydney, 59,608 pairs | crossing 27,470, footpath 19,315, street 7,091, path 4,988 | footpath 18,614, crossing 16,250, street 12,771, path 9,672 | crossing 30,959, footpath 16,988, street 6,027, path 4,887 |
+
+From `bake18` to `bake19` the carrying twin changes on 73,329 of Melbourne's walking pairs and 21,226 of Sydney's
+(directed edges 146,658 and 42,452), most from a footpath to the crossing it repeats (66,896 and 13,824 edges). Streets'
+edges carry 14,836 of Melbourne's walking twin edges against 49,360 by the key, and 12,052 of Sydney's against 25,540.
+Riding takes the same order: its carrying twin changes on 67,043 of Melbourne's edges and 26,188 of Sydney's, and
+streets' edges carry 2,523 and 1,123 of them against 33,714 and 12,373 (`d20/twins13.py`).
+
+A count on one twin is set against both: the graph records, for each twin it merged, the twin that carries
+(`Graph.carried_by`), a merged twin is a place a count may stand (`on_routes`), and each count's link that is a merged
+twin gives way to the one that carries (`counts.carriers`). Before, a count could meet only the twin that carries, and
+was set against whatever link of its kind lay next. On the fifth network the two steps move these counts' links:
+
+| | the kind order alone | the count rule |
+|---|---|---|
+| Melbourne | two pedestrian counters (Chinatown at Little Bourke Street south, 231 Bourke Street) from one footpath to another; one riding crossing (La Trobe Street) to its twin | the same two counters to the crossing their footpath repeats, across a lane's mouth; La Trobe Street East's riding crossing, matched to nothing before, to a crossing; four riding crossings to their twins; the Victoria Harbour promenade's riding line gains a path |
+| Sydney | the riding count at Parramatta Road and University Avenue loses a path arm | Druitt Street's survey from a footpath to the crossing it repeats; the riding counts at Parramatta Road and at Epsom and Link Roads gain a crossing and a shared path as arms |
+
+Tests: twins of two kinds carry on the kind's order whichever is first in the tile, for seven pairs of kinds, either key
+and either order; every kind has its place; `carried_by` names the carrier and leaves a dearer link alone; a counter 1 m
+from a footpath twin is set against the crossing that carries it, where before it stood on the footpath 9 m off.
+`parameters.json` records the order as `twinsCarry`.
+
+### The joins (b5ec15c, 68d3dfd)
+
+**The rule as it stands** (`--ends-at-doors`, its key `doors-4`, 68d3dfd). A piece of the walking graph off its main one
+(the largest strongly joined piece) is a place of its own where it holds 25 km of walking links or more, or holds a wharf
+with every node of it beyond 150 m (the near reach) of the main piece; every other piece off the main one is a fragment.
+A cell joins the main piece, and a place of its own only where the cell's own nearest node lies on that place: its six
+nearest nodes of that pool within 150 m (the near reach); where there are none, the pool's nearest node within 600 m (the
+far step); where there is none, as before the rule (its six nearest of any piece within 150 m, else its nearest within
+600 m). A cell in a large building joins at its mapped doors as before, each door at its pool's nearest node within
+30 m. A stop keeps its marked nodes (a station's entrances, a stop, a wharf) on the main piece or on its own place where
+any lie within its reach (400 m for a station or a wharf, 40 m for a tram or bus stop); a stop whose marked nodes all lie
+off them joins its pool as a cell does, its four nearest within 60 m, else the nearest within 600 m, else its marked nodes
+as before. `parameters.json` records the line as `walkPlacesApart` beside `walkEndsAtDoors`.
+
+**How it came to stand so.** The far step (b5ec15c, `doors-3`) joined a cell with no main node within 150 m to the main
+piece's nearest within 600 m, and a stop kept its marked nodes on the main piece, else all of them. `bake19-city5` wrote
+it (Melbourne seed 1, Sydney seed 1) and broke two things: Showgrounds Station's walks were lost (walk.rail lost 2,823 a
+weekday in Melbourne, 0 in `bake18`), and Cockatoo Island's 28 cells were sent 300 m and more across the harbour, away
+from their wharf (walk.rail lost 6,365 a weekday in Sydney). The orchestrator then asked for one rule telling a fragment
+from a place by the piece itself, with the line at a break in a table of the pieces (below). By length Cockatoo Island
+falls among the fragments; its wharf beyond the near reach sets it apart (R2, chosen over R1, a wharf anywhere, so that
+Bayview's jetty, 34 m off, and the shared path on Johnstons Bay, 101 m off, are fragments whose ferries' walkers go
+ashore). As first built, the pool of the main piece and every place let the far step send Garden Island's cells, on a
+fragment, to Fort Denison, 469 m across the water, the main piece lying 531 m off; I stopped there, and on the
+orchestrator's word a point now joins a place only where its own nearest node lies on it. `bake19-city5` stays as
+written and is superseded; its second seed was held and never run.
+
+**What the rule does on the fifth network** (`d20/doors/check26.py`, `check27.py`; cells with any trip ends' weight):
+
+| place | cells whose nearest node lies on it | their weight |
+|---|---:|---:|
+| Pittwater's western shore and Ku-ring-gai Chase west of Church Point (74.5 km, five wharves) | 3,348 | 262 |
+| the tracks by Grose Vale and Yarramundi (45.2 km) | 591 | 474 |
+| Ku-ring-gai Chase by Akuna Bay (39.2 km) | 1,469 | 128 |
+| the tracks south of Katoomba (35.3 km) | 0 | 0 |
+| Nattai and Burragorang's tracks (32.1 km) | 115 | 0 |
+| Scotland Island (12.3 km, five wharves, 349 m off) | 67 | 693 |
+| Cockatoo Island (8.2 km, a wharf, 305 m off) | 28 | 37 |
+| Great Mackerel Beach, Shark Island, Currawong Beach | 0 | 0 |
+| Fort Denison (548 m off) | 1 | 75 |
+| The Basin (1,498 m off) | 15 | 10 |
+| a wharf on Pittwater's western shore (1,358 m off) | 1 | 1 |
+| the Bellarine (392.5 km, 14.6 km off) | 4,671 | 9,729 |
+| Portarlington's pier and the streets beside it (14.6 km off) | 0 | 0 |
+
+Against the pool as first built, the mend moves 104 of Sydney's cells (weight 66) and 13 of Melbourne's (weight 45): the
+two Garden Island cells of weight 7 join the main piece at 531 m and two of weight 1 stay on their fragment; by
+Yarramundi 16 cells (weight 12) go to the main piece and 84 (weight 46) stay on their fragments, the main piece lying
+621 to 2,069 m off; Portarlington's 13 cells on small fragments stay on them, the main piece lying 16 km off, no worse
+than `bake18`. The only cells still touching a place they do not lie on reach it by the old rule's step (else as
+before): two by Yarramundi (weight 1) and nine in Portarlington's streets (weight 61), the same land, not across water.
+The far step sends a cell to a place only where the cell's nearest node lies on it. The stops on a place: in Sydney
+Cockatoo Island Wharf (1,790 a day) alone, at its marked node on the island; in Melbourne the Bellarine's buses.
+Showgrounds Station's three pieces are stubs of path, 28, 35 and 52 m, each holding one of the station's entrances, 75
+to 123 m from the main piece, whose nearest nodes lie on paths of the main piece: the platform's paths, not the
+showground's. Its stop joins the main piece as a cell does.
+
+The large unjoined pieces a metre or a few from the main one (Chullora 7.0 km, Fishermans Bend 9.1 km, Denham Court
+9.7 km at 18 m, Macquarie Links 17.3 km at 235 m) are the network's to join; the orchestrator has sent N the table. Until
+N's sixth bake their cells join the main piece by this rule.
+
+**The far step's twenty heaviest cells** (`d20/doors/far29.py`; the notes folder's `model-M-far-cells-city5.json` holds
+`doors-3`'s list for N, these are `doors-4`'s): the step joins 7,112 of Sydney's cells (0.32% of the trip ends' weight)
+and 4,612 of Melbourne's (0.37%) where before they joined a piece apart; every one of the twenty heaviest in each city
+joins the main piece. Weight is residents + jobs + 30 x shops and food places (round nine's).
+
+| city | lat, lon | council | weight | residents | jobs | shops | the piece before (nodes) | its nearest (m) | its nearest node's link | now | m |
+|---|---|---|---:|---:|---:|---:|---|---:|---|---|---:|
+| Sydney | -33.80885, 151.30387 | Northern Beaches | 562 | 0 | 561 | 0 | 6 | 277.6 | footpath 8_6:1142108244 | main | 303.6 |
+| Sydney | -33.71509, 150.82401 | Blacktown | 502 | 0 | 502 | 0 | 2 | 226.1 | crossing -36_16:655342916 | main | 330.1 |
+| Sydney | -33.86474, 151.22821 | Sydney | 499 | 0 | 498 | 0 | 2 | 245.7 | crossing 1_0:388682456 | main | 305.4 |
+| Sydney | -33.80795, 150.92992 | Cumberland | 406 | 0 | 406 | 0 | 2 | 77.3 | street (a service way's edge) -26_6:2041574786 | main | 180.6 |
+| Sydney | -33.86204, 150.9029 | Fairfield | 392 | 2 | 390 | 0 | 7, 4 | 131.1 | path -29_0:959637062 | main | 175.7 |
+| Sydney | -33.899, 151.06718 | Strathfield | 378 | 0 | 348 | 1 | 8 | 127.2 | footpath -14_-4:61744556 | main | 158.8 |
+| Sydney | -33.69255, 150.8975 | Blacktown | 361 | 0 | 360 | 0 | 2, 2 | 109.9 | crossing -29_19:1232297133 | main | 230.5 |
+| Sydney | -33.80795, 151.30495 | Northern Beaches | 352 | 0 | 352 | 0 | 6 | 359.6 | footpath 8_6:1142108244 | main | 392.3 |
+| Sydney | -33.84311, 151.02395 | Cumberland | 334 | 0 | 334 | 0 | 2 | 195.2 | crossing -18_2:1085363775 | main | 278.1 |
+| Sydney | -33.73222, 150.69972 | Penrith | 320 | 0 | 320 | 0 | 2 | 22.9 | street (a service way's edge) -48_15:2063584301 | main | 154.6 |
+| Sydney | -33.84942, 150.8975 | Fairfield | 319 | 0 | 109 | 7 | 3 | 39.9 | path -29_2:1049429350 | main | 157.9 |
+| Sydney | -33.86294, 151.05853 | Cumberland | 301 | 0 | 301 | 0 | 2 | 123.5 | crossing -15_0:1175780784 | main | 174.7 |
+| Sydney | -33.78541, 151.13311 | Ryde | 295 | 0 | 145 | 5 | 4 | 49.1 | street (a service way's edge) -8_9:656826113 | main | 157.9 |
+| Sydney | -33.8413, 151.02287 | Cumberland | 290 | 0 | 290 | 0 | 2, 2 | 89.9 | crossing -18_3:1197903231 | main | 345.9 |
+| Sydney | -33.74213, 150.69647 | Penrith | 280 | 0 | 280 | 0 | 2 | 153.8 | street (a service way's edge) -48_13:1985677935 | main | 209.8 |
+| Sydney | -33.93506, 150.86399 | Liverpool | 279 | 0 | 279 | 0 | 35 | 104.4 | crossing -32_-8:472832289 | main | 311.9 |
+| Sydney | -33.74664, 151.13527 | Ku-ring-gai | 277 | 0 | 277 | 0 | 14 | 105.7 | path -7_13:218436350 | main | 198.1 |
+| Sydney | -33.71869, 150.83373 | Blacktown | 274 | 0 | 274 | 0 | 2 | 135.4 | path -35_16:1295789114 | main | 181 |
+| Sydney | -33.89359, 151.04232 | Canterbury-Bankstown | 259 | 0 | 259 | 0 | 96 | 120.1 | street (a service way's edge) -16_-3:607949495 | main | 219.9 |
+| Sydney | -33.70787, 151.212 | Northern Beaches | 255 | 0 | 135 | 4 | 2 | 20.1 | track 0_17:2064446801 | main | 178 |
+| Melbourne | -37.669, 144.84783 | Hume | 975 | 0 | 674 | 10 | 189 | 27 | path -11_15:883936966 | main | 170.8 |
+| Melbourne | -37.84648, 144.93073 | Port Phillip | 888 | 0 | 888 | 0 | 5 | 192.5 | path -3_-4:2070554003 | main | 384.7 |
+| Melbourne | -38.05551, 145.22828 | Greater Dandenong | 865 | 0 | 865 | 0 | 4, 2 | 97.9 | path 23_-27:1432253929 | main | 202.3 |
+| Melbourne | -37.65368, 144.9932 | Whittlesea | 626 | 0 | 566 | 2 | 2 | 272.5 | crossing 2_17:480260595 | main | 305.7 |
+| Melbourne | -37.80864, 144.81603 | Brimbank | 537 | 0 | 537 | 0 | 2 | 127 | street (a service way's edge) -13_0:2063490104 | main | 204.5 |
+| Melbourne | -37.89604, 145.13175 | Monash | 509 | 0 | 509 | 0 | 8, 2 | 65.4 | path 14_-10:1466938434 | main | 159.5 |
+| Melbourne | -37.6771, 144.9489 | Hume | 427 | 0 | 427 | 0 | 73 | 83.6 | footpath -2_15:581400220 | main | 220.3 |
+| Melbourne | -37.81405, 144.93187 | Melbourne | 427 | 0 | 427 | 0 | 176 | 173.1 | footpath -3_-1:112096664 | main | 281.8 |
+| Melbourne | -37.70143, 144.85578 | Hume | 379 | 0 | 379 | 0 | 44 | 89.1 | street (a service way's edge) -10_12:85840157 | main | 154.1 |
+| Melbourne | -38.01316, 145.24645 | Greater Dandenong | 355 | 0 | 355 | 0 | 38, 7 | 87.3 | path 24_-23:1717916003 | main | 246.1 |
+| Melbourne | -37.61224, 144.94436 | Hume | 347 | 0 | 347 | 0 | 10 | 74.4 | street (a service way's edge) -2_22:1821243527 | main | 165.6 |
+| Melbourne | -37.6681, 144.84669 | Hume | 335 | 0 | 5 | 11 | 189 | 11.7 | path -11_16:393250402 | main | 312.1 |
+| Melbourne | -37.83027, 145.19194 | Whitehorse | 334 | 0 | 154 | 6 | 2 | 113.3 | crossing 20_-2:1992548688 | main | 172.9 |
+| Melbourne | -37.65728, 144.99433 | Whittlesea | 302 | 0 | 302 | 0 | 2 | 112.7 | crossing 2_17:193392855 | main | 206.4 |
+| Melbourne | -37.64827, 144.93641 | Hume | 302 | 0 | 302 | 0 | 42 | 107.1 | footpath -3_18:981210503 | main | 204.6 |
+| Melbourne | -37.69512, 144.85351 | Hume | 301 | 0 | 301 | 0 | 5 | 93.6 | path -10_13:510079014 | main | 176.5 |
+| Melbourne | -37.69512, 144.85464 | Hume | 285 | 0 | 285 | 0 | 5 | 144.4 | path -10_13:510079014 | main | 154.4 |
+| Melbourne | -37.64107, 144.95913 | Hume | 271 | 0 | 271 | 0 | 2 | 167.1 | street (a service way's edge) -1_19:1111396828 | main | 200.9 |
+| Melbourne | -37.91225, 145.15673 | Monash | 258 | 0 | 258 | 0 | 4 | 99.9 | street (a service way's edge) 16_-11:41135918 | main | 186.8 |
+| Melbourne | -37.83207, 145.19194 | Whitehorse | 243 | 0 | 243 | 0 | 2 | 98.3 | crossing 20_-2:1992548688 | main | 196.7 |
+
+Tests: a place by length or by a wharf beyond the near reach, and a jetty with a wharf 34 m off a fragment; an island's
+cell keeps the island, a fragment's cell joins the main piece by the far step, a cell 2 km from anything keeps its piece;
+Garden Island's case, a fragment nearer an island than the mainland joining the mainland, for a cell and for a stop whose
+reach holds the island's wharf; a stop on a jetty goes ashore, a stop on an island keeps its wharf, a stop 2 km off keeps
+its marked node; without the rule, the jetty's stop keeps its marked node.
+
+### `bake18-city5`: the mends, the joins rule off
+
+Every write, both cities and both seeds, is proved by the review's `check_write.py`, by `validate.ts` on `movement.json`
+and on 63b9f0b's `parameters.json`, and by `diff -rq` of `city5-pristine` against N's `city5` (no file differs). Seed 2's
+report is written beside seed 1's as `report-<v>-seed2.json`.
+
+Against `bake17-city5` (seed 1), by the reports:
+
+| | Melbourne | Sydney |
+|---|---|---|
+| The centre's scale | 2.7004 → 2.6345 | 1.0648 → 1.0628 |
+| Walks a person, the sentence's figure | 1.547 → 1.509 | 0.720 → 0.718 |
+| The page's words (`fit` in `movement.json`) | word for word | word for word |
+| Walking, left out with their neighbours: within ×2 (×3) | 82 (102) → 81 (103) of 128 | 81 (100) of 115, both |
+| median, rms log | 0.937, 1.4273 → 0.943, 1.4222 | 1.164, 1.2030 → 1.163, 1.2029 |
+| Walking counts under a fiftieth | Boyd Park, the Southern Cross Bridge's path, Arden Station's steps, both | St James Road, Craigend Road and the Harbour Bridge's south end → the first two (the bridge judged on the weekday) |
+| Riding counts under a fiftieth | the Capital City Trail at Footscray Road and the Edge's two lines → the Edge's two lines | three intersections, both |
+| Walking sites that moved (across ×2 or ×3, or by more than ×1.25) | 4: Chinatown at Little Bourke Street south ×0.19 → ×0.44 and 231 Bourke Street ×0.91 → ×1.48 (their footpath twins carried by the key), RMIT Building 51 ×0.50 and Elizabeth Street's path ×2.01 → ×2.00, on the lines | none |
+| The model's km to the survey's | ×2.035 → ×2.028 | ×1.601 → ×1.600 |
+| Node pairs of 1,000 or more a weekday within ×1.1 (×1.5 beyond) | 98.0% (27) | 99.6% (8) |
+| The kept classes' mean square, fitted → this bake: walking, riding | 0.02374 → 0.02347, 0.004099 → 0.004100 | 0.02764 → 0.02738, 0.003264 → 0.003266 |
+
+Links compared one by one differ more than node pairs do, since the twins' carrier changes with the key: 2,836 of
+Melbourne's estimated walking links of 1,000 or more and 2,373 of Sydney's carry on one bake alone.
+
+**The two seeds** (`bake18-city5` and `bake18-city5-seed2`):
+
+| | Melbourne | Sydney |
+|---|---|---|
+| The centre's scale | 2.6345, 2.5882 | 1.0628, 1.0309 |
+| Walks a person | 1.509, 1.482 | 0.718, 0.700 |
+| The page's words | word for word | word for word |
+| Walking sites apart from the fit | the same | Hyde Park at Park and Elizabeth Streets apart on seed 2 alone, as on round eight's seeds |
+| Estimated walking links of 1,000 or more: within ×1.1, ×1.25 | 79.2%, 96.7% (`bake17-city4`'s seeds 78.6%, 96.5%) | 78.9%, 97.0% (78.8%, 97.0%) |
+| Links of 1,000 or more in the same class: walking, riding | 87.1%, 95.9% (`bake17-city4`'s seeds 12.0%, 0.03%) | 84.6%, 95.4% (4.8%, 17.0%) |
+
+The kept classes do what mend 1 asked: two seeds now give a busy link the same class nine times in ten or near it, where
+classes made afresh each bake gave it one time in eight or less; the volumes agree between seeds as before.
+
+### `bake20-city5`: the joins rule as it stands, the twins by kind
+
+Written from a copy of 68d3dfd with `--ends-at-doors` (`ends` in the report: `doors-4`), seeds 1 and 2, the kept classes;
+proved as `bake18-city5` was, with 68d3dfd's `parameters.json`. Against `bake18-city5` (seed 1), by the reports:
+
+| | Melbourne | Sydney |
+|---|---|---|
+| The centre's scale | 2.6345 → 2.5546 | 1.0628 → 1.0430 |
+| Walks a person, the sentence's figure | 1.509 → 1.469 | 0.718 → 0.710 |
+| The page's words (`fit` in `movement.json`) | word for word | word for word |
+| Walking, left out with their neighbours: within ×2 (×3) | 81 (103) → 83 (102) of 128 | 81 (100) → 79 (100) of 115 |
+| median, rms log | 0.943, 1.4222 → 0.922, 1.4203 | 1.163, 1.2029 → 1.153, 1.2044 |
+| Counts under a fiftieth | the same three walking, one riding | the same two walking, three riding |
+| Walking sites that moved (across ×2 or ×3, or by more than ×1.25) | 26, about Flinders Street and the river | 6 |
+| Riding's left-out score | the same | the same |
+| The model's km to the survey's | ×2.028 → ×2.013 | ×1.600 → ×1.577 |
+| Node pairs of 1,000 or more a weekday: within ×1.1, ×1.25 | 80.7%, 91.7% | 81.1%, 91.1% |
+| Riding's node pairs of 1,000 or more within ×1.1 | 100% | 100% |
+| The kept classes' mean square, this bake: walking, riding | 0.02347, 0.004099 | 0.02757, 0.003266 |
+
+Melbourne's 26 are the moves round nine measured for the joins (6309481), within a few hundredths of the figures written
+there: nearer their counts the Flinders Street underpass's walkway (×0.09 → ×0.51), Sandridge Bridge (×0.36 → ×0.69),
+Flinders Street's south side (×0.41 → ×0.75) and the Flinders Lane crossing (×0.57 → ×1.08); further, Flinders Street at
+ACMI (×1.70 → ×2.70), Flinders Lane at Swanston Street (×1.26 → ×1.72) and Swanston Street's steps (×10.4 → ×14.6).
+Sydney's six: York Street nearer (×1.86 → ×1.27), as round nine measured; Market Street (×0.51 → ×0.49) and George
+Street between Grosvenor and Essex Streets (×0.51 → ×0.50) on the line; Rozelle Bay's walking path, apart, at 2 a
+weekday both; and two by Central Station further: Chalmers Street at Devonshire Street ×1.24 → ×1.71 and Prince Alfred
+Park's main path ×1.07 → ×1.66. Those two are the stops' step. Central Station joins its twelve nearest entrances within
+400 m; without the rule the nearest, 111 m off, lies on a piece of five nodes and 43 m of links, and a twelfth of the
+station's walks to and from trains began and ended there. With the rule that entrance gives way to the thirteenth, on
+the main piece 200 m off at the Devonshire Street end, and the walks to trains on the two counts' links double (Chalmers
+Street 5,772 → 12,062 a weekday at scale one, Prince Alfred Park 3,377 → 6,104). `bake19-city5` moved the same sites in
+both cities; from `bake19` to `bake20` no site moves in either.
+
+**The two seeds** (`bake20-city5` and `bake20-city5-seed2`):
+
+| | Melbourne | Sydney |
+|---|---|---|
+| The centre's scale | 2.5546, 2.5176 | 1.0430, 1.0098 |
+| Walks a person | 1.469, 1.448 | 0.710, 0.692 |
+| The page's words | walking's figure 1.5 on seed 1, 1.4 on seed 2; riding's word for word | word for word |
+| Walking sites apart from the fit | the same | Hyde Park at Park and Elizabeth Streets apart on seed 2 alone, as on `bake18`'s |
+| Estimated walking links of 1,000 or more: within ×1.1, ×1.25 | 79.2%, 97.1% | 79.3%, 97.1% |
+| Links of 1,000 or more in the same class: walking, riding | 86.8%, 95.9% | 84.5%, 95.4% |
+
+Melbourne's sentence turns on the seed. `bake20`'s code lowers the centre's scale by 3% (2.6345 → 2.5546 on seed 1,
+the joins measured alone in round nine 2.4%), and the figure of walks a person falls on the rounding line: 1.469 writes
+1.5 and 1.448 writes 1.4. Without the joins, round eight's eight seeds on the fourth network (the scale 2.598 to 2.693)
+and `bake18`'s two (1.509 and 1.482) all write 1.5.
+
+Lost walks a weekday, `bake18` → `bake20` (the report's `components[].load.lost`; walk.centre's two parts, 0 in both, left
+out):
+
+| | Melbourne | Sydney |
+|---|---|---|
+| walk.school | 2,459 → 1,660 | 6,751 → 5,247 |
+| walk.errands | 3,102 → 1,272 | 7,290 → 3,813 |
+| walk.recreation | 958 → 186 | 3,267 → 1,984 |
+| walk.work | 164 → 32 | 804 → 614 |
+| walk.rail | 0 → 0 | 0 → 0 |
+| walk.tram | 7,260 → 0 | 0 → 0 |
+| walk.bus | 800 → 57 | 133 → 63 |
+| walk.lunch | 2,113 → 711 | 2,858 → 939 |
+| walk.amenity | 2 → 8 | 7 → 11 |
+| walk.visitors | 219 → 219 | 0 → 0 |
+| riding's three | 77 → 77 | 144 → 144 |
+
+**Stop by stop** (`d20/doors/stops28.py`; the notes folder's `model-M-stops-lost-city5.json`): the three stops
+components laid again as the model lays them, each stop's walks sent less those laid, without the rule (equal to
+`bake18`'s report) and with it. Under the rule each stop loses at most what it lost in `bake18`, so the list asked for,
+stops losing 500 a day more, is empty. What is left: walk.rail and walk.tram keep every walk in both cities; walk.bus
+loses 63 a weekday in Sydney at four stops (St Ives Showground's two on Mona Vale Road, 23 and 22; Peter Brock Drive at
+Auto Place, 10 and 8, by Eastern Creek's raceway) and 57 in Melbourne at two (Werribee Zoo and Werribee Park Mansion on
+Main Drive, 29 each), each as in `bake18`. What the rule gains: RMIT University's tram stop on Swanston Street, 7,260 a
+weekday lost in `bake18`, loses none; Tallawong's Boundary Road stop (36), Taren Point Public School's (14) and two on
+Peter Brock Drive (10 each) in Sydney, and twelve bus stops in Melbourne (Mitcham Road at Whitehorse Road 97, Tarneit
+P-9 College 96, Milton Court 92, two on Keynes Circuit 88 and 86, and seven more of 68 to 14), lose none.
+
+### The observed sites' measure (mend 3's ask; no rule changed)
+
+Each site whose links are all written observed, read back as the page reads it (its links' bytes in their classes),
+against its counted hours of twenty or more on each kind of day; the worst hour's departure |page − count| / count, and
+how many sites each of two rules would write tied. From `bake20-city5`'s reports, seed 1 (the report's
+`week.observedSites`; every site by name, each bake and seed, in the notes folder's
+`model-M-observed-sites-city5.json`):
+
+| | Melbourne walking | Melbourne riding | Sydney walking |
+|---|---|---|---|
+| Sites written observed (with an hour tested) | 169 (168) | 36 (33) | 114 (114) |
+| The worst tested hour: median, nine in ten, the most | 0.0175, 0.2066, 0.4715 | 0.0124, 0.1207, 0.2909 | 0.0090, 0.0187, 0.0251 |
+| Would be tied: every tested hour within 25% | 7 | 1 | 0 |
+| Would be tied: nine in ten within 25% on each day counted, none beyond 40% | 1 | 0 | 0 |
+
+Melbourne's seven under the first rule: RMIT Building 14 (the most, a weekday hour 47% off, and the one under the second
+rule), the Edge's marina path (right), Elizabeth Street's path, William Street's crossing, Swanston Street's south
+crossing, Grattan and Swanston Streets (west) and Melbourne Central at Elizabeth Street (east); riding's one, Swanston
+Street's road (bottom). Sydney writes its riding links estimated or tied. `bake18` and both bakes' second seeds tie the
+same sites in every column, the medians within 0.002. Melbourne's riding sites written observed are 36 against
+`bake18`'s 37: the Victoria Harbour promenade's riding count now stands on the shared path and the path it repeats
+(7cba9c7), and the path, a merged twin, is not written observed, so the measure leaves the site out; it counted every
+hour under twenty, so the measure's figures stand.
+
+### Times
+
+The bakes ran two at a time until 19:19 and beside other sessions' work throughout (a load average of 9 to 68 at their
+starts and ends), and `bake20`'s model folder was cloned from `bake19`'s with its caches, so none of these is a bake's
+cost. `bake18-city5`: Melbourne 3,917 s and 3,558 s (seeds 1 and 2), Sydney 2,054 s and 2,048 s. `bake19-city5`:
+Melbourne 4,358 s. `bake20-city5`: Melbourne 3,026 s and 2,654 s, Sydney 1,176 s and 1,666 s.
+
+### The screen line, for a look blind to the model
+
+Held, as the orchestrator asked. The notes folder holds `model-M-screen-line-city5.json`: each walking count whose links
+the line would change on the fifth network (24 in Melbourne, 17 in Sydney; round nine's 23 and 15 were on the fourth),
+with the source's record of the site (name, side, what it counts; Transport for NSW's counters by their name in
+`counts.json`), its point, and the links it takes now and the links the line would take, each with its key, kind,
+length and distance from the point, without volumes. The two under a fiftieth (Boyd Park, St James Road) are marked; the
+fiftieth keeps them out of the scale until the orchestrator decides.
+
+### For the orchestrator
+
+1. **The bake.** `bake20-city5` holds the mends, the joins as they stand and the twins by kind, proved on two seeds in
+   each city; whether R draws its sheets from it is the orchestrator's. `bake18-city5` stays as written beside it, with
+   the joins off.
+2. **Melbourne's sentence on two seeds.** With the joins, seed 1 writes 1.5 walks a person and seed 2 writes 1.4 (1.469
+   and 1.448). Which figure stands, or whether the sentence rounds coarser, is the orchestrator's.
+3. **Which rule ties a site written observed.** Every tested hour within 25% would tie seven of Melbourne's walking sites
+   and one riding site; nine in ten within 25% and none beyond 40% would tie one, RMIT Building 14. Sydney's sites stay
+   observed under both.
+4. **For N.** Central Station's nearest entrance (-33.88350, 151.20694), 111 m from the stop, lies on a piece of five
+   nodes and 43 m of links; the rule leaves it, and the walks it carried now leave from the entrance at the Devonshire
+   Street end. The large pieces a metre or a few from the main one (Chullora, Fishermans Bend, Denham Court, Macquarie
+   Links) are in N's hands with the table below. The far step's twenty heaviest cells under `doors-4` are in the notes
+   folder (`model-M-far-cells-city5-doors4.json`) beside `doors-3`'s.
+5. **The screen line** is held, as above, until the orchestrator decides; the fiftieth keeps Boyd Park and St James Road
+   out of the scale meanwhile.
+
+### The pieces off the main one, on N's fifth network
+
+Every piece of the walking graph off the main one (strongly joined, as `Graph.pieces` finds them) that holds a marked
+node (e a station entrance, s a stop, w a wharf), a weight over 50 (residents + jobs + 30 x shops and food places, round
+nine's) or 5 km of links, by its length of walking links (each once). Cells and weight: those whose nearest walking node
+within 600 m lies on the piece. Main: the least distance from a node of the piece to a node of the main piece. Stops:
+those whose marked nodes, as a stop joins them without the rule (a station within 400 m, a tram or bus stop within 40
+m), lie on the piece, alightings and boardings a day. Names come from the suburbs in nearby stops' names or, marked "by
+position", from the coordinates alone. The column R2 says which side of the line each piece falls: a place of its own
+(25 km or more, or a wharf with the main piece beyond 150 m of every node) or a fragment. `d20/doors/pieces22.py` to
+`pieces25.py`; the notes folder's `model-M-pieces-city5.json` holds every row.
+
+**The line.** No length separates Cockatoo Island from the fragments: at 8.2 km it lies among unjoined estates and
+grounds, Denham Court (9.7 km, 18 m off) and Macquarie Links (17.3 km, 235 m off) above it, Chullora (7.0 km, 1 m off)
+below it, Fishermans Bend in Melbourne (9.1 km, 1 m off). The breaks in length lie between 18.7 and 32.1 km in Sydney
+and between 20.6 and 392.5 km in Melbourne; the line at 25 km falls in both. What sets Cockatoo Island apart is its
+wharf with the main piece beyond the near reach.
+
+**Each side.** Places of their own, thirteen in Sydney and two in Melbourne: by length the Bellarine, Pittwater's
+western shore, the tracks by Grose Vale and Yarramundi, Ku-ring-gai Chase by Akuna Bay, the tracks south of Katoomba and
+Nattai's; by a wharf beyond the near reach Scotland, Cockatoo and Shark Islands, Fort Denison, Great Mackerel Beach,
+Currawong Beach, The Basin, a wharf on Pittwater's western shore and Portarlington's pier (unjoined from the Bellarine).
+Fragments: every other piece, among them Bayview's marina jetty (a wharf 34 m off) and the shared path on Johnstons Bay
+(101 m off), whose ferries' walkers go ashore onto the main piece, Showgrounds Station's three entrance stubs, RMIT's
+stop, Olympic Boulevard, Caulfield Park, and the large unjoined pieces a metre or a few from the main one (Chullora,
+Fishermans Bend, Denham Court, Macquarie Links), which are the network's to join. Herring Island, 54 m off by the punt,
+falls with the fragments: its one cell, of weight 2, joins the bank, a cost the orchestrator accepted.
+
+#### Melbourne (722 pieces; network 1487f81dfe)
+
+| length (m) | nodes | main (m) | cells | weight | e | s | w | R2 | what it is | lat, lon | stops on it (a day) |
+|---:|---:|---:|---:|---:|---:|---:|---:|---|---|---|---|
+| 392,508 | 5829 | 14,571 | 4217 | 9,682 |  | 40 |  | place | the Bellarine: Portarlington, Indented Head, St Leonards | -38.13148, 144.66947 | Wrathall Reserve/The Esplanade (bus, 13); Tower Rd/Portarlington Rd (bus, 13); Sunset Bvd/The Esplanade (bus, 13) |
+| **25 km** | | | | | | | | | **the line: above, places by length; below, fragments but for a piece with a wharf beyond 150 m of the main piece** | | |
+| 20,581 | 128 | 2,185 | 1 | 30 |  |  |  | fragment | the Western Treatment Plant, Werribee (by position) | -37.99769, 144.62741 |  |
+| 11,490 | 50 | 40 | 75 | 28 |  |  |  | fragment |  | -37.99307, 145.39903 |  |
+| 11,324 | 80 | 14 | 2 | 4 |  |  |  | fragment |  | -37.77351, 145.07428 |  |
+| 9,106 | 176 | 1 | 22 | 968 |  |  |  | fragment | Fishermans Bend, Lorimer Street | -37.81382, 144.92746 |  |
+| 7,786 | 53 | 12 | 0 | 0 |  |  |  | fragment |  | -38.16911, 145.21549 |  |
+| 7,765 | 210 | 29 | 23 | 354 |  | 2 |  | fragment | Tudor Village, Lilydale | -37.75294, 145.37082 | Tudor Village/Maroondah Hwy (bus, 35); Tudor Village/Maroondah Hwy (bus, 20) |
+| 7,710 | 169 | 27 | 14 | 433 |  |  |  | fragment |  | -37.85055, 144.88519 |  |
+| 7,255 | 220 | 120 | 48 | 2,520 |  | 1 |  | fragment | by the South Gippsland Highway, Lyndhurst | -38.02271, 145.2384 | Waterview Cl/South Gippsland Hwy (bus, 24); Pound Rd/South Gippsland Hwy (bus, 24); South Link/South Gippsland Hwy (bus, 24) |
+| 6,858 | 65 | 27 | 238 | 35 |  |  |  | fragment |  | -38.06149, 145.23157 |  |
+| 6,466 | 133 | 35 | 53 | 1,135 |  |  |  | fragment |  | -38.01371, 145.2346 | Hallam Valley Rd/South Gippsland Hwy (bus, 24); Greens Rd/South Gippsland Hwy (bus, 24); 105 South Gippsland Hwy (bus, 24) |
+| 5,960 | 68 | 251 | 151 | 86 |  |  |  | fragment |  | -37.68116, 144.83806 |  |
+| 5,451 | 104 | 17 | 10 | 673 |  |  |  | fragment |  | -37.85621, 144.81241 |  |
+| 5,442 | 55 | 47 | 0 | 0 |  |  |  | fragment |  | -38.17003, 145.22619 |  |
+| 5,088 | 161 | 17 | 5 | 289 |  |  |  | fragment |  | -37.95022, 145.17912 |  |
+| 4,870 | 73 | 16 | 13 | 1,217 |  |  |  | fragment |  | -37.67785, 144.94825 |  |
+| 4,346 | 48 | 12 | 27 | 69 |  |  |  | fragment |  | -37.83532, 145.22353 |  |
+| 4,214 | 189 | 28 | 71 | 1,869 |  |  |  | fragment |  | -37.66956, 144.84599 |  |
+| 4,037 | 89 | 26 | 33 | 282 |  |  |  | fragment |  | -37.78645, 144.74469 |  |
+| 3,646 | 20 | 110 | 13 | 278 |  |  |  | fragment |  | -37.77302, 144.78114 |  |
+| 3,612 | 16 | 53 | 35 | 522 |  |  |  | fragment |  | -37.82839, 144.75261 |  |
+| 3,463 | 32 | 31 | 106 | 208 |  | 1 |  | fragment |  | -38.14413, 145.30472 | Devon Rd/South Gippsland Hwy (bus, 3) |
+| 3,137 | 17 | 8 | 40 | 170 |  |  |  | fragment |  | -37.73745, 145.21171 |  |
+| 2,984 | 59 | 59 | 10 | 334 |  |  |  | fragment |  | -38.03246, 145.24554 |  |
+| 2,908 | 50 | 16 | 33 | 492 |  |  |  | fragment |  | -37.88913, 144.69319 |  |
+| 2,870 | 12 | 14 | 18 | 78 |  | 1 |  | fragment |  | -37.77996, 144.78208 |  |
+| 2,621 | 106 | 82 | 46 | 328 |  |  |  | fragment |  | -37.67452, 144.84736 |  |
+| 2,465 | 137 | 14 | 37 | 865 |  |  |  | fragment |  | -37.66751, 144.85082 |  |
+| 2,415 | 59 | 13 | 16 | 255 |  | 1 |  | fragment |  | -37.73245, 144.66457 | Elizabeth St/Westcott Pde (bus, 19) |
+| 2,385 | 8 | 185 | 5 | 171 |  |  |  | fragment |  | -37.62429, 144.94638 | La Mirage Convention Centre/210 Sydney Rd (bus, 30); La Mirage Convention Centre/210 Sydney Rd (bus, 29) |
+| 2,328 | 41 | 65 | 5 | 292 |  |  |  | fragment |  | -37.65691, 144.9509 |  |
+| 2,255 | 10 | 29 | 9 | 609 |  |  |  | fragment |  | -37.61217, 144.94391 |  |
+| 2,062 | 83 | 14 | 2 | 84 |  |  |  | fragment |  | -38.05817, 145.38836 |  |
+| 2,004 | 14 | 37 | 10 | 563 |  |  |  | fragment |  | -38.02958, 145.2109 |  |
+| 1,971 | 24 | 476 | 58 | 118 |  |  |  | fragment |  | -38.0654, 145.19739 |  |
+| 1,880 | 21 | 16 | 12 | 144 |  |  |  | fragment |  | -37.90041, 145.34831 |  |
+| 1,871 | 44 | 15 | 5 | 433 |  |  |  | fragment |  | -37.70305, 144.85605 |  |
+| 1,861 | 47 | 33 | 13 | 554 |  |  |  | fragment |  | -38.00604, 145.21626 |  |
+| 1,852 | 21 | 14,556 | 0 | 0 |  | 2 | **1** | place | Portarlington's pier and the streets beside it | -38.11152, 144.65288 |  |
+| 1,825 | 73 | 10 | 4 | 164 |  |  |  | fragment |  | -38.12173, 145.19467 |  |
+| 1,810 | 8 | 7 | 12 | 931 |  |  |  | fragment |  | -37.75183, 144.79637 |  |
+| 1,683 | 40 | 1 | 6 | 334 |  |  |  | fragment |  | -37.67034, 144.85253 |  |
+| 1,675 | 17 | 15 | 5 | 105 |  |  |  | fragment |  | -38.14658, 145.17755 |  |
+| 1,645 | 20 | 134 | 1 | 61 |  |  |  | fragment |  | -37.99638, 145.10091 |  |
+| 1,605 | 4 | 15 | 4 | 136 |  |  |  | fragment |  | -38.00368, 145.28222 |  |
+| 1,596 | 39 | 13 | 6 | 401 |  |  |  | fragment |  | -37.77035, 145.30279 |  |
+| 1,587 | 79 | 45 | 11 | 109 |  |  |  | fragment |  | -37.79336, 144.74607 |  |
+| 1,522 | 6 | 109 | 37 | 61 |  |  |  | fragment |  | -37.69672, 144.83055 |  |
+| 1,506 | 6 | 77 | 5 | 39 | 1 |  |  | fragment |  | -37.84926, 144.88207 |  |
+| 1,484 | 15 | 84 | 6 | 569 |  |  |  | fragment |  | -37.98929, 145.15281 |  |
+| 1,467 | 6 | 8 | 9 | 59 |  |  |  | fragment |  | -37.77256, 145.19216 |  |
+| 1,444 | 7 | 10 | 3 | 199 |  |  |  | fragment |  | -37.84303, 144.8165 |  |
+| 1,418 | 8 | 289 | 67 | 84 |  |  |  | fragment |  | -38.0091, 145.36485 |  |
+| 1,412 | 21 | 157 | 22 | 152 |  |  |  | fragment |  | -37.62142, 144.94577 |  |
+| 1,401 | 6 | 539 | 99 | 50 |  |  |  | fragment |  | -37.68538, 144.6908 |  |
+| 1,374 | 9 | 632 | 160 | 54 |  |  |  | fragment |  | -37.61365, 144.84851 |  |
+| 1,368 | 17 | 83 | 29 | 139 |  |  |  | fragment |  | -38.02198, 145.35073 |  |
+| 1,286 | 15 | 12 | 3 | 53 |  |  |  | fragment |  | -37.93038, 145.08551 |  |
+| 1,275 | 4 | 24 | 15 | 60 |  |  |  | fragment |  | -38.05165, 145.24407 |  |
+| 1,260 | 26 | 218 | 36 | 75 |  |  |  | fragment |  | -37.73889, 144.68026 |  |
+| 1,209 | 8 | 36 | 2 | 167 |  | 1 |  | fragment |  | -37.94493, 145.17038 | Jewish Cemetery/Princes Hwy (bus, 30) |
+| 1,206 | 31 | 7 | 8 | 111 |  |  |  | fragment |  | -37.89793, 145.32896 |  |
+| 1,188 | 10 | 48 | 19 | 229 |  |  |  | fragment |  | -37.92682, 144.63135 |  |
+| 1,176 | 6 | 33 | 5 | 211 |  |  |  | fragment |  | -38.02824, 145.21115 |  |
+| 1,156 | 43 | 14 | 8 | 412 |  |  |  | fragment |  | -38.03613, 145.23446 |  |
+| 1,145 | 6 | 124 | 8 | 283 |  |  |  | fragment |  | -38.01258, 145.21746 |  |
+| 1,129 | 94 | 19 | 3 | 79 |  |  |  | fragment |  | -37.66961, 144.95652 |  |
+| 1,060 | 32 | 40 | 14 | 485 |  |  |  | fragment |  | -38.00679, 145.21869 | Dana Ct/Frankston-Dandenong Rd (bus, 53); Johnston Ct/Frankston-Dandenong Rd (bus, 52) |
+| 1,038 | 4 | 144 | 4 | 54 |  |  |  | fragment |  | -38.13305, 145.18239 |  |
+| 1,007 | 22 | 109 | 12 | 77 |  |  |  | fragment |  | -37.78283, 144.7438 |  |
+| 996 | 4 | 97 | 8 | 174 |  |  |  | fragment |  | -38.0126, 145.21269 | Greens Rd/Frankston-Dandenong Rd (bus, 53) |
+| 975 | 21 | 14 | 2 | 259 |  |  |  | fragment |  | -37.83204, 145.28542 |  |
+| 966 | 26 | 11 | 5 | 286 |  |  |  | fragment |  | -37.72178, 145.02931 |  |
+| 965 | 8 | 16 | 12 | 71 |  |  |  | fragment |  | -37.8028, 145.2089 |  |
+| 962 | 8 | 73 | 11 | 229 |  |  |  | fragment |  | -38.07306, 145.38972 |  |
+| 923 | 42 | 19 | 5 | 351 |  |  |  | fragment |  | -37.64645, 144.93702 |  |
+| 920 | 4 | 15 | 3 | 93 |  |  |  | fragment |  | -37.87549, 145.15708 |  |
+| 902 | 11 | 10 | 2 | 236 |  | 1 |  | fragment |  | -37.9516, 145.17741 | Ardgower Rd/Princes Hwy (bus, 30) |
+| 899 | 7 | 44 | 16 | 253 |  |  |  | fragment |  | -38.07, 145.38716 |  |
+| 899 | 23 | 27 | 2 | 86 |  |  |  | fragment |  | -37.64735, 145.06248 |  |
+| 891 | 32 | 10 | 3 | 526 |  |  |  | fragment |  | -37.65317, 145.02412 |  |
+| 885 | 28 | 41 | 8 | 276 |  |  |  | fragment |  | -38.03178, 145.24388 |  |
+| 880 | 12 | 11 | 3 | 72 |  |  |  | fragment |  | -37.9029, 145.19732 |  |
+| 877 | 4 | 133 | 4 | 114 |  |  |  | fragment |  | -37.93871, 145.23215 |  |
+| 867 | 4 | 51 | 2 | 201 |  |  |  | fragment |  | -37.85069, 144.87958 |  |
+| 864 | 17 | 54 | 1 | 2 |  |  | **1** | fragment | Herring Island | -37.83321, 145.00303 |  |
+| 852 | 9 | 30 | 3 | 154 |  | 1 |  | fragment |  | -37.96619, 145.0752 | Tanti St/Warrigal Rd (bus, 65) |
+| 799 | 14 | 37 | 6 | 346 |  |  |  | fragment |  | -38.00007, 145.21952 |  |
+| 788 | 30 | 280 | 8 | 52 |  |  |  | fragment |  | -37.78756, 144.74314 |  |
+| 786 | 10 | 20 | 2 | 1,195 |  |  |  | fragment |  | -37.81145, 145.22977 |  |
+| 783 | 5 | 613 | 73 | 50 |  |  |  | fragment |  | -38.0666, 145.20311 |  |
+| 726 | 5 | 72 | 16 | 101 |  |  |  | fragment |  | -37.89224, 144.68615 |  |
+| 708 | 8 | 565 | 76 | 156 |  |  |  | fragment |  | -37.71346, 145.38774 |  |
+| 706 | 9 | 65 | 5 | 367 |  |  |  | fragment |  | -37.77434, 145.17708 |  |
+| 704 | 41 | 194 | 4 | 81 |  |  |  | fragment |  | -38.02347, 145.24257 |  |
+| 692 | 2 | 58 | 5 | 229 |  |  |  | fragment |  | -38.0094, 145.21851 |  |
+| 663 | 6 | 332 | 50 | 299 |  |  |  | fragment |  | -38.09715, 145.23705 |  |
+| 656 | 4 | 30 | 3 | 52 |  |  |  | fragment |  | -37.92176, 145.08462 |  |
+| 654 | 10 | 11 | 3 | 3,063 |  |  |  | fragment |  | -37.78375, 145.12718 |  |
+| 649 | 20 | 278 | 7 | 159 |  |  |  | fragment |  | -37.62203, 144.94881 |  |
+| 620 | 3 | 18 | 1 | 89 |  |  |  | fragment |  | -38.09541, 145.1643 |  |
+| 619 | 6 | 44 | 2 | 162 |  |  |  | fragment |  | -38.01125, 145.21765 |  |
+| 618 | 16 | 77 | 4 | 67 |  |  |  | fragment |  | -38.05415, 145.33363 |  |
+| 617 | 8 | 719 | 54 | 40 |  | 1 |  | fragment |  | -38.14521, 145.31163 | Rawlins Rd/South Gippsland Hwy (bus, 3); Rawlins Rd/South Gippsland Hwy (bus, 1) |
+| 617 | 15 | 10 | 4 | 89 |  |  |  | fragment |  | -37.69193, 144.79201 |  |
+| 608 | 25 | 5 | 2 | 320 |  |  |  | fragment |  | -37.9027, 145.23392 |  |
+| 605 | 3 | 43 | 3 | 202 |  |  |  | fragment |  | -38.03174, 145.21068 |  |
+| 602 | 6 | 174 | 2 | 119 |  |  |  | fragment |  | -37.80361, 144.8046 |  |
+| 600 | 2 | 13 | 3 | 190 |  |  |  | fragment |  | -37.79143, 145.19853 |  |
+| 597 | 39 | 23 | 2 | 85 |  |  |  | fragment |  | -37.79489, 145.022 |  |
+| 596 | 23 | 56 | 4 | 374 |  |  |  | fragment |  | -37.95606, 145.06837 |  |
+| 585 | 22 | 22 | 8 | 127 |  |  |  | fragment |  | -37.68943, 144.84705 |  |
+| 582 | 19 | 68 | 2 | 30 |  | 1 |  | fragment |  | -37.7523, 145.36915 |  |
+| 578 | 21 | 61 | 6 | 364 |  |  |  | fragment |  | -37.92979, 145.22259 |  |
+| 572 | 52 | 31 | 6 | 137 |  |  |  | fragment |  | -37.6914, 144.86943 |  |
+| 569 | 22 | 18 | 3 | 48 |  | 2 |  | fragment |  | -38.01305, 145.33493 | Sittella Dr/Whistler Dr (bus, 17); Sittella Dr/Whistler Dr (bus, 17) |
+| 566 | 2 | 108 | 5 | 133 |  |  |  | fragment |  | -37.94295, 145.07817 |  |
+| 564 | 8 | 20 | 5 | 16 |  | 1 |  | fragment |  | -38.15971, 145.10358 | Bembridge Ave/Nepean Hwy (bus, 64) |
+| 558 | 15 | 266 | 16 | 125 |  | 1 |  | fragment |  | -37.81751, 144.90854 |  |
+| 556 | 15 | 11 | 5 | 130 |  |  |  | fragment |  | -38.15305, 145.19221 |  |
+| 549 | 6 | 526 | 35 | 66 |  |  |  | fragment |  | -38.14759, 145.3131 |  |
+| 540 | 14 | 196 | 8 | 362 |  |  |  | fragment |  | -37.6515, 144.937 |  |
+| 532 | 23 | 15 | 4 | 86 |  |  |  | fragment |  | -38.04046, 145.32181 |  |
+| 524 | 16 | 14 | 2 | 70 |  |  |  | fragment |  | -37.87509, 144.77026 |  |
+| 523 | 16 | 13 | 3 | 126 |  |  |  | fragment |  | -37.87529, 144.77251 |  |
+| 514 | 6 | 151 | 32 | 117 |  |  |  | fragment |  | -38.08316, 145.18111 |  |
+| 497 | 5 | 20 | 5 | 211 |  |  |  | fragment |  | -38.03238, 145.23858 |  |
+| 479 | 7 | 39 | 3 | 234 |  | 1 |  | fragment |  | -37.90816, 145.2365 | Kingsley Cl/Stud Rd (bus, 62) |
+| 475 | 13 | 36 | 4 | 95 |  |  |  | fragment |  | -37.85488, 145.22935 |  |
+| 468 | 4 | 27 | 4 | 754 |  |  |  | fragment |  | -37.59707, 145.10992 |  |
+| 450 | 6 | 416 | 40 | 53 |  |  |  | fragment |  | -37.68559, 144.84503 |  |
+| 440 | 5 | 23 | 2 | 111 |  |  |  | fragment |  | -38.04407, 145.26214 |  |
+| 435 | 2 | 21 | 10 | 102 |  |  |  | fragment |  | -37.72989, 144.66002 |  |
+| 434 | 4 | 65 | 3 | 61 |  |  |  | fragment |  | -37.95704, 145.1606 |  |
+| 426 | 2 | 13 | 1 | 65 |  |  |  | fragment |  | -37.74947, 145.04598 |  |
+| 423 | 18 | 17 | 2 | 99 |  |  |  | fragment |  | -37.90078, 145.17769 |  |
+| 422 | 66 | 15 | 1 | 335 |  |  |  | fragment |  | -37.61719, 144.92276 |  |
+| 421 | 14 | 17 | 2 | 185 |  |  |  | fragment |  | -37.90318, 145.23312 |  |
+| 414 | 2 | 32 | 3 | 586 |  |  |  | fragment |  | -37.87442, 144.71694 |  |
+| 413 | 4 | 52 | 9 | 133 |  |  |  | fragment |  | -38.04222, 145.20785 |  |
+| 412 | 2 | 113 | 5 | 131 |  |  |  | fragment |  | -37.82545, 144.91431 |  |
+| 408 | 5 | 17 | 3 | 337 |  |  |  | fragment |  | -37.92986, 145.13856 |  |
+| 408 | 9 | 22 | 3 | 930 |  |  |  | fragment |  | -38.08778, 145.28023 |  |
+| 408 | 2 | 48 | 2 | 97 |  |  |  | fragment |  | -37.74579, 144.94957 |  |
+| 407 | 4 | 20 | 3 | 112 |  |  |  | fragment |  | -37.79293, 144.83495 |  |
+| 402 | 6 | 23 | 7 | 375 |  |  |  | fragment |  | -38.00138, 145.21879 |  |
+| 398 | 2 | 87 | 9 | 107 |  |  |  | fragment |  | -37.66221, 145.12647 |  |
+| 397 | 4 | 23 | 11 | 16 |  | 1 |  | fragment |  | -38.1328, 145.29634 | Craig Rd/South Gippsland Hwy (bus, 1) |
+| 396 | 2 | 30 | 3 | 162 |  |  |  | fragment |  | -37.94291, 145.14273 |  |
+| 390 | 13 | 10 | 4 | 273 |  |  |  | fragment |  | -37.78801, 144.90518 |  |
+| 389 | 2 | 45 | 4 | 308 |  |  |  | fragment |  | -37.90952, 145.23572 |  |
+| 388 | 2 | 46 | 7 | 62 |  |  |  | fragment |  | -38.07318, 145.2634 |  |
+| 382 | 15 | 23 | 3 | 102 |  |  |  | fragment |  | -37.76271, 144.75488 |  |
+| 380 | 4 | 3 | 4 | 99 |  |  |  | fragment |  | -37.80296, 145.29533 |  |
+| 379 | 4 | 147 | 7 | 827 |  |  |  | fragment |  | -37.91212, 145.15539 |  |
+| 377 | 2 | 69 | 6 | 114 |  |  |  | fragment |  | -37.96424, 145.30788 |  |
+| 377 | 4 | 10 | 3 | 90 |  |  |  | fragment |  | -37.79434, 144.80928 |  |
+| 374 | 11 | 71 | 6 | 247 |  |  |  | fragment |  | -38.01241, 145.16147 |  |
+| 372 | 2 | 248 | 68 | 55 |  |  |  | fragment |  | -37.72476, 145.30849 |  |
+| 370 | 17 | 15 | 1 | 77 |  |  |  | fragment |  | -37.83588, 144.96577 |  |
+| 370 | 4 | 210 | 2 | 209 |  |  |  | fragment |  | -37.62627, 144.94766 |  |
+| 369 | 17 | 24 | 2 | 86 |  |  |  | fragment |  | -37.79686, 144.79929 |  |
+| 368 | 9 | 31 | 1 | 224 |  |  |  | fragment |  | -38.07427, 145.30778 |  |
+| 364 | 17 | 26 | 2 | 90 |  |  |  | fragment |  | -37.79702, 144.80132 |  |
+| 362 | 2 | 188 | 5 | 120 |  |  |  | fragment |  | -37.66512, 144.74879 |  |
+| 362 | 6 | 14 | 1 | 0 |  | 1 |  | fragment |  | -37.80277, 144.92568 | Freight Terminal/Dynon Rd (bus, 55) |
+| 359 | 2 | 14 | 9 | 63 |  |  |  | fragment |  | -37.77049, 145.22141 |  |
+| 356 | 10 | 30 | 3 | 182 |  |  |  | fragment |  | -37.85442, 144.8853 |  |
+| 349 | 4 | 206 | 1 | 99 |  |  |  | fragment |  | -37.79423, 144.784 |  |
+| 346 | 8 | 7 | 2 | 2,460 |  |  |  | fragment |  | -37.73911, 145.02925 |  |
+| 341 | 7 | 19 | 1 | 75 |  |  |  | fragment |  | -37.82005, 145.15515 |  |
+| 339 | 13 | 5 | 1 | 41 |  | 1 |  | fragment |  | -37.87646, 145.18436 | Mimosa St/High Street Rd (bus, 46) |
+| 339 | 5 | 36 | 1 | 80 |  |  |  | fragment |  | -37.96791, 145.15898 |  |
+| 333 | 7 | 8 | 2 | 937 |  |  |  | fragment |  | -37.90192, 145.24505 |  |
+| 331 | 10 | 16 | 1 | 57 |  |  |  | fragment |  | -37.82818, 145.02154 |  |
+| 326 | 2 | 12 | 3 | 130 |  |  |  | fragment |  | -38.09119, 145.16004 |  |
+| 326 | 4 | 12 | 7 | 559 |  |  |  | fragment |  | -38.09115, 145.1609 |  |
+| 324 | 2 | 52 | 2 | 540 |  |  |  | fragment |  | -37.92012, 145.06476 |  |
+| 320 | 15 | 28 | 3 | 79 |  |  |  | fragment |  | -38.10939, 145.29487 |  |
+| 316 | 4 | 90 | 7 | 321 |  |  |  | fragment |  | -37.8189, 145.3185 |  |
+| 312 | 13 | 41 | 2 | 55 |  |  |  | fragment |  | -37.83678, 144.84521 |  |
+| 312 | 8 | 33 | 5 | 56 |  | 1 |  | fragment |  | -38.00109, 145.22956 | South Gippsland Hwy/Princes Hwy (bus, 34) |
+| 306 | 6 | 0 | 2 | 43 |  | 1 |  | fragment |  | -37.72643, 145.14683 | Mt Pleasant Rd/Main Rd (bus, 109) |
+| 306 | 8 | 70 | 2 | 212 |  |  |  | fragment |  | -37.94452, 145.05728 |  |
+| 302 | 12 | 11 | 2 | 61 |  |  |  | fragment |  | -37.80888, 144.93647 |  |
+| 297 | 4 | 18 | 1 | 77 |  |  |  | fragment |  | -37.87839, 145.23385 |  |
+| 295 | 11 | 49 | 1 | 1 | 1 |  |  | fragment |  | -37.63459, 144.8046 |  |
+| 295 | 2 | 55 | 2 | 75 |  |  |  | fragment |  | -37.59286, 145.08479 |  |
+| 293 | 5 | 71 | 3 | 126 |  |  |  | fragment |  | -37.94812, 145.18152 |  |
+| 290 | 5 | 8 | 1 | 103 |  |  |  | fragment |  | -37.78073, 145.12321 |  |
+| 290 | 4 | 12 | 1 | 52 |  |  |  | fragment |  | -37.89605, 144.74717 |  |
+| 288 | 4 | 35 | 2 | 80 |  |  |  | fragment |  | -37.77521, 144.93801 |  |
+| 288 | 2 | 31 | 3 | 51 |  |  |  | fragment |  | -38.14883, 145.13929 |  |
+| 284 | 7 | 15 | 2 | 180 |  |  |  | fragment |  | -37.97416, 145.27453 |  |
+| 282 | 11 | 40 | 2 | 663 |  |  |  | fragment |  | -37.69915, 144.77057 |  |
+| 280 | 29 | 1 | 1 | 138 |  |  |  | fragment |  | -37.82806, 144.92191 |  |
+| 279 | 21 | 31 | 2 | 186 |  |  |  | fragment |  | -37.9086, 145.23777 |  |
+| 278 | 17 | 16 | 2 | 73 |  |  |  | fragment |  | -37.58643, 144.7001 |  |
+| 277 | 8 | 42 | 5 | 69 |  |  |  | fragment |  | -37.7845, 145.3523 |  |
+| 277 | 7 | 43 | 2 | 2,350 |  |  |  | fragment |  | -38.15345, 145.16662 |  |
+| 276 | 5 | 62 | 2 | 55 |  |  |  | fragment |  | -37.93772, 145.24121 |  |
+| 273 | 20 | 47 | 1 | 738 |  |  |  | fragment |  | -37.83576, 144.99518 |  |
+| 268 | 16 | 50 | 3 | 296 |  |  |  | fragment |  | -37.97507, 145.2197 |  |
+| 266 | 11 | 20 | 2 | 60 |  |  |  | fragment |  | -37.87395, 145.24481 |  |
+| 265 | 3 | 24 | 1 | 271 |  |  |  | fragment |  | -37.74251, 145.03354 |  |
+| 263 | 24 | 16 | 1 | 63 |  |  |  | fragment |  | -37.83752, 144.95578 |  |
+| 262 | 8 | 67 | 3 | 58 |  |  |  | fragment |  | -37.68082, 144.91073 |  |
+| 259 | 3 | 15 | 2 | 237 |  |  |  | fragment |  | -38.09911, 145.16932 |  |
+| 257 | 3 | 50 | 2 | 112 |  |  |  | fragment |  | -38.04426, 145.34762 |  |
+| 256 | 2 | 59 | 1 | 284 |  |  |  | fragment |  | -37.91114, 145.15416 |  |
+| 253 | 20 | 10 | 2 | 331 |  |  |  | fragment |  | -37.80655, 144.94151 |  |
+| 252 | 6 | 32 | 4 | 31 |  | 1 |  | fragment |  | -37.96793, 145.22429 | Judith St/Stud Rd (bus, 72) |
+| 249 | 6 | 78 | 6 | 108 |  |  |  | fragment |  | -37.72316, 145.03884 |  |
+| 248 | 4 | 84 | 4 | 399 | 1 |  |  | fragment |  | -37.9021, 145.19553 |  |
+| 247 | 2 | 28 | 2 | 233 |  |  |  | fragment |  | -37.71724, 145.04479 |  |
+| 247 | 12 | 44 | 1 | 12 | 3 |  |  | fragment |  | -37.99043, 145.20964 | Dandenong Station (rail, 12,614) |
+| 246 | 6 | 23 | 2 | 62 |  |  |  | fragment |  | -38.01232, 145.13377 |  |
+| 244 | 4 | 28 | 3 | 84 |  |  |  | fragment |  | -37.7573, 145.0249 |  |
+| 243 | 2 | 26 | 2 | 73 |  |  |  | fragment |  | -37.80489, 145.27988 |  |
+| 240 | 13 | 13 | 2 | 56 |  |  |  | fragment |  | -38.1512, 145.20321 |  |
+| 240 | 2 | 1 | 1 | 162 |  |  |  | fragment |  | -37.69369, 144.87006 |  |
+| 238 | 2 | 60 | 1 | 122 |  |  |  | fragment |  | -37.83361, 144.65154 |  |
+| 236 | 2 | 32 | 3 | 205 |  |  |  | fragment |  | -37.85613, 145.03111 |  |
+| 232 | 2 | 48 | 2 | 878 |  |  |  | fragment |  | -37.88349, 145.01763 |  |
+| 230 | 8 | 35 | 1 | 77 |  |  |  | fragment |  | -37.92399, 145.08421 |  |
+| 225 | 11 | 17 | 1 | 185 |  |  |  | fragment |  | -37.90749, 145.14066 |  |
+| 224 | 2 | 45 | 3 | 395 |  |  |  | fragment |  | -37.70423, 145.07101 |  |
+| 224 | 4 | 17 | 2 | 277 |  |  |  | fragment |  | -37.93845, 145.07679 |  |
+| 220 | 2 | 42 | 2 | 69 |  |  |  | fragment |  | -38.01043, 145.21695 |  |
+| 219 | 2 | 21 | 2 | 98 |  |  |  | fragment |  | -37.99204, 145.06819 |  |
+| 218 | 10 | 36 | 2 | 748 |  |  |  | fragment |  | -37.78965, 145.02512 |  |
+| 218 | 4 | 384 | 1 | 129 |  |  |  | fragment |  | -38.02281, 145.24115 |  |
+| 216 | 4 | 19 | 3 | 104 |  |  |  | fragment |  | -37.94193, 145.14447 |  |
+| 216 | 2 | 91 | 2 | 124 |  |  |  | fragment |  | -37.75361, 145.06957 |  |
+| 215 | 2 | 81 | 2 | 181 |  |  |  | fragment |  | -37.88453, 144.74458 |  |
+| 215 | 2 | 39 | 2 | 77 |  |  |  | fragment |  | -37.78003, 145.02185 |  |
+| 214 | 2 | 33 | 1 | 259 |  |  |  | fragment |  | -38.03308, 145.26488 |  |
+| 212 | 2 | 4 | 1 | 81 |  |  |  | fragment |  | -37.86466, 144.97746 |  |
+| 206 | 2 | 28 | 1 | 146 |  |  |  | fragment |  | -37.90333, 145.16216 |  |
+| 203 | 21 | 34 | 2 | 70 |  |  |  | fragment |  | -37.81785, 145.2259 |  |
+| 202 | 13 | 15 | 3 | 211 |  |  |  | fragment |  | -38.0445, 145.24551 |  |
+| 202 | 2 | 27 | 1 | 60 |  |  |  | fragment |  | -37.78638, 145.10671 |  |
+| 201 | 2 | 110 | 4 | 95 |  |  |  | fragment |  | -37.86709, 144.75478 |  |
+| 200 | 2 | 23 | 1 | 82 |  |  |  | fragment |  | -37.85056, 144.72451 |  |
+| 197 | 24 | 27 | 1 | 431 |  |  |  | fragment |  | -37.81847, 144.96701 |  |
+| 193 | 9 | 28 | 2 | 117 |  |  |  | fragment |  | -38.11953, 145.1583 |  |
+| 193 | 4 | 2 | 1 | 66 |  |  |  | fragment |  | -37.67566, 144.9417 |  |
+| 190 | 4 | 14 | 2 | 56 |  |  |  | fragment |  | -38.00444, 145.31252 |  |
+| 188 | 8 | 34 | 3 | 288 |  |  |  | fragment |  | -37.65189, 145.01478 |  |
+| 188 | 2 | 303 | 63 | 70 |  |  |  | fragment |  | -37.65005, 144.67843 |  |
+| 188 | 2 | 13 | 1 | 115 |  |  |  | fragment |  | -37.95083, 145.22029 |  |
+| 183 | 2 | 92 | 1 | 56 |  |  |  | fragment |  | -37.99186, 145.0675 |  |
+| 182 | 2 | 87 | 3 | 239 |  |  |  | fragment |  | -37.75812, 144.81913 |  |
+| 182 | 3 | 118 | 8 | 323 |  |  |  | fragment |  | -37.66179, 144.9535 |  |
+| 179 | 4 | 105 | 6 | 81 |  |  |  | fragment |  | -37.91091, 145.25998 |  |
+| 178 | 11 | 14 | 1 | 56 |  |  |  | fragment |  | -37.84616, 144.95687 |  |
+| 177 | 3 | 43 | 1 | 154 |  |  |  | fragment |  | -37.82015, 145.15642 |  |
+| 176 | 2 | 11 | 1 | 120 |  |  |  | fragment |  | -37.82519, 144.95917 |  |
+| 174 | 6 | 6 | 3 | 119 |  |  |  | fragment |  | -37.84081, 145.01823 |  |
+| 174 | 2 | 9 | 2 | 147 |  |  |  | fragment |  | -37.99807, 145.22117 |  |
+| 172 | 2 | 41 | 2 | 61 |  |  |  | fragment |  | -37.71682, 144.84803 |  |
+| 171 | 7 | 28 | 1 | 1,169 |  |  |  | fragment |  | -37.66623, 145.06169 |  |
+| 170 | 4 | 67 | 3 | 898 |  |  |  | fragment |  | -37.84931, 144.70454 |  |
+| 168 | 10 | 23 | 3 | 309 |  |  |  | fragment |  | -37.98745, 145.11406 |  |
+| 168 | 2 | 49 | 2 | 84 |  |  |  | fragment |  | -37.8718, 145.15134 |  |
+| 167 | 2 | 5 | 2 | 94 |  |  |  | fragment |  | -38.05252, 145.25731 |  |
+| 166 | 6 | 328 | 19 | 133 |  |  |  | fragment |  | -37.75673, 145.23815 |  |
+| 165 | 3 | 66 | 4 | 350 |  |  |  | fragment |  | -37.90378, 145.13487 |  |
+| 162 | 19 | 132 | 2 | 157 |  |  |  | fragment |  | -37.9088, 145.23995 |  |
+| 162 | 4 | 120 | 2 | 55 |  |  |  | fragment |  | -37.66464, 144.85504 |  |
+| 161 | 2 | 32 | 2 | 205 |  |  |  | fragment |  | -37.73299, 144.96379 |  |
+| 160 | 10 | 11 | 2 | 54 |  |  |  | fragment |  | -37.80033, 145.17351 |  |
+| 160 | 2 | 40 | 1 | 118 |  |  |  | fragment |  | -37.72395, 145.05715 |  |
+| 160 | 6 | 22 | 1 | 1,412 |  |  |  | fragment |  | -37.81279, 145.01033 |  |
+| 159 | 3 | 15 | 0 | 0 |  | 1 |  | fragment |  | -37.86194, 144.98516 | Argyle St/St Kilda Rd (stop 33) (tram, 664) |
+| 159 | 2 | 23 | 2 | 115 |  |  |  | fragment |  | -37.79629, 144.82953 |  |
+| 158 | 15 | 15 | 1 | 1,506 | 1 |  |  | fragment |  | -37.81923, 145.12164 | Box Hill Station (rail, 17,232) |
+| 156 | 10 | 41 | 2 | 58 |  |  |  | fragment |  | -37.83096, 145.27142 |  |
+| 155 | 4 | 39 | 2 | 60 |  |  |  | fragment |  | -37.64691, 145.06443 |  |
+| 155 | 2 | 44 | 1 | 70 |  |  |  | fragment |  | -37.98392, 145.21681 |  |
+| 154 | 3 | 95 | 3 | 128 |  |  |  | fragment |  | -37.94913, 145.14078 |  |
+| 150 | 2 | 298 | 24 | 67 |  |  |  | fragment |  | -37.74075, 145.31607 |  |
+| 147 | 2 | 177 | 2 | 61 |  |  |  | fragment |  | -37.93838, 145.23239 |  |
+| 146 | 2 | 51 | 2 | 124 |  |  |  | fragment |  | -37.87626, 144.71911 |  |
+| 145 | 9 | 23 | 1 | 176 |  |  |  | fragment |  | -38.0203, 145.10002 |  |
+| 145 | 7 | 11 | 1 | 92 |  |  |  | fragment |  | -38.04677, 145.36722 |  |
+| 145 | 4 | 226 | 48 | 53 |  |  |  | fragment |  | -37.67248, 145.3834 |  |
+| 144 | 18 | 4 | 1 | 90 |  |  |  | fragment |  | -37.9421, 145.14059 |  |
+| 142 | 2 | 393 | 2 | 172 |  |  |  | fragment |  | -38.02253, 145.24194 |  |
+| 142 | 10 | 12 | 1 | 68 |  |  |  | fragment |  | -38.10784, 145.28199 |  |
+| 142 | 5 | 60 | 3 | 76 |  |  |  | fragment |  | -37.68885, 144.84753 |  |
+| 142 | 4 | 33 | 3 | 57 |  |  |  | fragment |  | -37.80664, 145.30993 |  |
+| 142 | 3 | 9 | 0 | 0 |  | 1 |  | fragment |  | -37.80318, 144.88397 | Sunshine Rd/Geelong Rd (bus, 42) |
+| 140 | 2 | 36 | 1 | 335 |  |  |  | fragment |  | -37.59343, 144.91167 |  |
+| 139 | 2 | 22 | 2 | 59 |  |  |  | fragment |  | -38.10888, 145.23333 |  |
+| 138 | 3 | 24 | 2 | 2 |  | 1 |  | fragment |  | -37.78701, 144.90709 |  |
+| 138 | 8 | 76 | 1 | 509 |  |  |  | fragment |  | -37.89681, 145.13129 |  |
+| 137 | 3 | 82 | 4 | 361 |  |  |  | fragment |  | -37.98639, 145.14916 |  |
+| 137 | 7 | 134 | 3 | 360 |  |  |  | fragment |  | -38.01334, 145.24523 |  |
+| 134 | 7 | 53 | 2 | 77 |  |  |  | fragment |  | -37.85412, 145.26368 |  |
+| 134 | 2 | 8 | 2 | 77 |  |  |  | fragment |  | -37.79606, 145.12229 |  |
+| 129 | 3 | 22 | 1 | 198 |  |  |  | fragment |  | -37.82581, 144.9938 |  |
+| 129 | 3 | 93 | 1 | 111 |  |  |  | fragment |  | -37.94431, 145.05614 |  |
+| 128 | 7 | 14 | 3 | 98 |  |  |  | fragment |  | -37.78921, 145.02231 |  |
+| 128 | 4 | 1 | 1 | 28 |  | 1 |  | fragment |  | -37.7759, 144.81827 | Maylands St/Ballarat Rd (bus, 62) |
+| 128 | 6 | 66 | 1 | 639 |  |  |  | fragment |  | -37.67057, 144.85192 |  |
+| 126 | 2 | 58 | 2 | 72 |  |  |  | fragment |  | -37.75926, 144.82708 |  |
+| 125 | 2 | 4 | 1 | 3,616 |  |  |  | fragment |  | -37.83585, 145.16406 |  |
+| 124 | 2 | 48 | 2 | 126 |  |  |  | fragment |  | -37.79726, 145.26061 |  |
+| 122 | 2 | 233 | 16 | 220 |  |  |  | fragment |  | -38.04264, 145.2051 |  |
+| 120 | 6 | 36 | 2 | 62 |  |  |  | fragment |  | -37.62625, 144.92632 |  |
+| 118 | 4 | 1 | 1 | 33 |  | 2 |  | fragment | Caulfield Park | -37.87315, 145.02823 | Caulfield Park Bowling Club/Balaclava Rd (stop 52) (tram, 380) |
+| 118 | 2 | 24 | 5 | 255 |  |  |  | fragment |  | -37.98685, 145.1108 | Boundary Rd/Lower Dandenong Rd (bus, 23); Boundary Rd/Lower Dandenong Rd (bus, 22) |
+| 117 | 7 | 16 | 1 | 70 |  |  |  | fragment |  | -37.78745, 144.94044 |  |
+| 117 | 6 | 60 | 2 | 58 |  |  |  | fragment |  | -37.85425, 145.22795 |  |
+| 117 | 4 | 24 | 2 | 566 |  |  |  | fragment |  | -37.83659, 144.99514 |  |
+| 117 | 2 | 37 | 2 | 93 |  |  |  | fragment |  | -37.81147, 145.24248 |  |
+| 116 | 4 | 17 | 2 | 71 |  |  |  | fragment |  | -37.88415, 144.77407 |  |
+| 116 | 5 | 14 | 1 | 60 |  |  |  | fragment |  | -37.93065, 144.67056 |  |
+| 114 | 6 | 790 | 43 | 22 |  | 1 |  | fragment |  | -38.14071, 145.307 | Devon Rd/South Gippsland Hwy (bus, 1) |
+| 114 | 2 | 100 | 5 | 119 |  |  |  | fragment |  | -38.03447, 145.22576 |  |
+| 113 | 6 | 14 | 2 | 70 |  |  |  | fragment |  | -37.82116, 145.23303 |  |
+| 113 | 4 | 76 | 8 | 0 |  | 1 |  | fragment |  | -37.68215, 144.85808 |  |
+| 113 | 8 | 7 | 1 | 75 |  |  |  | fragment |  | -37.80846, 144.95551 |  |
+| 113 | 2 | 43 | 2 | 75 |  |  |  | fragment |  | -37.99334, 145.11152 |  |
+| 112 | 4 | 36 | 2 | 38 |  | 1 |  | fragment |  | -37.92736, 145.22598 | Viewtech Pl/Wellington Rd (bus, 24) |
+| 112 | 3 | 13 | 2 | 71 |  |  |  | fragment |  | -37.77407, 145.19202 |  |
+| 111 | 7 | 30 | 12 | 111 |  |  |  | fragment |  | -37.7633, 145.24421 |  |
+| 111 | 12 | 48 | 1 | 100 |  |  |  | fragment |  | -37.66893, 145.07691 |  |
+| 111 | 2 | 13 | 2 | 116 |  |  |  | fragment |  | -37.91796, 145.19041 |  |
+| 110 | 16 | 6 | 1 | 2,325 |  |  |  | fragment |  | -37.81579, 144.96703 |  |
+| 110 | 4 | 57 | 4 | 58 |  |  |  | fragment |  | -37.7992, 145.27293 |  |
+| 110 | 2 | 46 | 2 | 67 |  |  |  | fragment |  | -37.72803, 145.06016 |  |
+| 109 | 10 | 60 | 2 | 996 |  |  |  | fragment |  | -37.84872, 144.98263 |  |
+| 108 | 8 | 27 | 3 | 149 |  |  |  | fragment |  | -37.81345, 145.0897 |  |
+| 108 | 4 | 111 | 2 | 266 |  |  |  | fragment |  | -37.90858, 145.24029 |  |
+| 108 | 3 | 14 | 1 | 60 |  |  |  | fragment |  | -37.88772, 145.08566 |  |
+| 107 | 3 | 67 | 2 | 54 |  |  |  | fragment |  | -37.79381, 145.32083 |  |
+| 106 | 4 | 119 | 9 | 869 |  |  |  | fragment |  | -38.05463, 145.22772 |  |
+| 104 | 2 | 42 | 3 | 290 |  |  |  | fragment |  | -37.90586, 145.14045 |  |
+| 104 | 4 | 200 | 2 | 111 |  |  |  | fragment |  | -37.99394, 145.10139 |  |
+| 104 | 2 | 7 | 1 | 257 |  |  |  | fragment |  | -37.80876, 145.0298 |  |
+| 103 | 20 | 13 | 1 | 69 |  |  |  | fragment |  | -37.84345, 144.98576 |  |
+| 103 | 2 | 45 | 1 | 284 |  |  |  | fragment |  | -37.73639, 144.89177 |  |
+| 102 | 2 | 14 | 2 | 103 |  |  |  | fragment |  | -37.81774, 144.73287 |  |
+| 102 | 2 | 100 | 2 | 140 |  |  |  | fragment |  | -37.70029, 144.77192 |  |
+| 102 | 2 | 31 | 1 | 219 |  |  |  | fragment |  | -37.77264, 144.95827 |  |
+| 101 | 4 | 28 | 2 | 51 |  |  |  | fragment |  | -37.90611, 145.26342 |  |
+| 100 | 9 | 4 | 0 | 0 |  | 1 |  | fragment | RMIT's stop, Swanston Street | -37.80771, 144.96297 | RMIT University/Swanston St (stop 7) (tram, 2,795) |
+| 100 | 2 | 15 | 1 | 1,919 |  |  |  | fragment |  | -37.9057, 145.16307 |  |
+| 99 | 2 | 25 | 3 | 238 |  |  |  | fragment |  | -37.65926, 144.95337 | Jesica Rd/Sydney Rd (bus, 29) |
+| 99 | 2 | 69 | 4 | 220 |  |  |  | fragment |  | -38.11686, 145.14226 |  |
+| 99 | 2 | 15 | 1 | 224 |  |  |  | fragment |  | -37.77336, 145.19317 |  |
+| 99 | 2 | 38 | 2 | 83 |  |  |  | fragment |  | -37.73653, 144.77461 |  |
+| 98 | 2 | 15 | 1 | 121 |  |  |  | fragment |  | -37.73686, 144.77455 |  |
+| 98 | 4 | 74 | 2 | 2,044 |  |  |  | fragment |  | -37.75122, 144.77449 |  |
+| 98 | 2 | 28 | 1 | 58 |  |  |  | fragment |  | -38.00257, 145.24245 |  |
+| 97 | 4 | 35 | 2 | 67 |  |  |  | fragment |  | -37.88612, 145.07539 |  |
+| 96 | 4 | 25 | 1 | 408 |  |  |  | fragment |  | -37.84013, 144.95594 |  |
+| 96 | 11 | 11 | 1 | 1,209 |  |  |  | fragment |  | -37.82462, 144.98478 |  |
+| 96 | 2 | 75 | 2 | 214 |  |  |  | fragment |  | -37.75414, 145.3618 |  |
+| 96 | 5 | 31 | 1 | 120 |  |  |  | fragment |  | -37.60069, 145.09422 |  |
+| 96 | 2 | 32 | 1 | 65 |  |  |  | fragment |  | -37.81587, 145.15624 |  |
+| 95 | 2 | 30 | 1 | 51 |  |  |  | fragment |  | -37.91097, 144.99259 |  |
+| 95 | 4 | 49 | 1 | 80 |  |  |  | fragment |  | -37.85788, 145.16701 |  |
+| 95 | 2 | 10 | 1 | 671 |  |  |  | fragment |  | -37.88428, 145.08308 |  |
+| 94 | 2 | 39 | 3 | 91 |  |  |  | fragment |  | -37.726, 145.03353 |  |
+| 92 | 8 | 8 | 2 | 55 |  |  |  | fragment |  | -37.82166, 144.74923 |  |
+| 91 | 10 | 35 | 2 | 401 |  |  |  | fragment |  | -37.82699, 144.90381 |  |
+| 91 | 3 | 5 | 2 | 155 |  |  |  | fragment |  | -38.14, 145.12667 |  |
+| 90 | 3 | 122 | 2 | 165 |  |  |  | fragment |  | -38.02825, 145.24365 |  |
+| 90 | 2 | 75 | 3 | 56 |  |  |  | fragment |  | -37.64363, 145.02382 |  |
+| 90 | 2 | 85 | 1 | 72 |  |  |  | fragment |  | -37.85089, 144.72509 |  |
+| 89 | 2 | 25 | 1 | 218 |  |  |  | fragment |  | -37.88429, 144.99877 |  |
+| 86 | 3 | 31 | 2 | 60 |  |  |  | fragment |  | -37.5927, 144.91198 |  |
+| 86 | 2 | 57 | 4 | 67 |  |  |  | fragment |  | -37.92998, 145.01792 |  |
+| 85 | 2 | 54 | 1 | 135 |  |  |  | fragment |  | -37.91649, 145.14901 |  |
+| 84 | 14 | 8 | 1 | 155 |  |  |  | fragment |  | -38.06834, 145.14406 |  |
+| 84 | 3 | 13 | 1 | 494 |  |  |  | fragment |  | -37.82046, 145.03892 |  |
+| 84 | 2 | 42 | 2 | 89 |  |  |  | fragment |  | -37.76477, 144.98608 |  |
+| 83 | 2 | 19 | 2 | 58 |  |  |  | fragment |  | -37.61006, 145.09418 |  |
+| 83 | 2 | 32 | 1 | 92 |  |  |  | fragment |  | -37.90413, 145.16231 |  |
+| 82 | 2 | 12 | 1 | 616 |  |  |  | fragment |  | -37.81894, 145.12364 |  |
+| 82 | 2 | 21 | 2 | 68 |  |  |  | fragment |  | -37.76262, 145.02179 |  |
+| 82 | 2 | 30 | 2 | 90 |  |  |  | fragment |  | -37.78395, 144.74693 |  |
+| 81 | 2 | 1 | 1 | 88 |  |  |  | fragment |  | -37.88449, 145.06824 |  |
+| 80 | 3 | 14 | 1 | 258 |  |  |  | fragment |  | -37.94625, 145.1983 |  |
+| 79 | 4 | 37 | 2 | 56 |  |  |  | fragment |  | -37.70647, 145.09947 |  |
+| 78 | 4 | 28 | 1 | 326 |  |  |  | fragment |  | -38.00531, 145.24876 |  |
+| 78 | 11 | 1 | 1 | 58 |  |  |  | fragment |  | -38.1195, 145.30448 |  |
+| 78 | 3 | 14 | 1 | 18 |  | 1 |  | fragment |  | -37.77531, 144.81461 | Perth Ave/Ballarat Rd (bus, 62) |
+| 77 | 3 | 22 | 26 | 113 |  |  |  | fragment |  | -37.98358, 145.10443 |  |
+| 77 | 2 | 57 | 2 | 66 |  |  |  | fragment |  | -37.71813, 144.9342 |  |
+| 77 | 4 | 38 | 1 | 188 |  |  |  | fragment |  | -37.86512, 145.2192 |  |
+| 76 | 4 | 58 | 3 | 59 |  |  |  | fragment |  | -37.86903, 145.21365 |  |
+| 76 | 2 | 16 | 2 | 110 |  |  |  | fragment |  | -37.81338, 144.77795 |  |
+| 75 | 5 | 28 | 1 | 135 |  |  |  | fragment |  | -37.65475, 145.02404 |  |
+| 74 | 3 | 67 | 3 | 213 |  |  |  | fragment |  | -37.87908, 145.06325 |  |
+| 74 | 2 | 33 | 1 | 57 |  |  |  | fragment |  | -37.81254, 145.0836 |  |
+| 73 | 6 | 11 | 1 | 60 |  |  |  | fragment |  | -37.86896, 145.23718 |  |
+| 73 | 8 | 9 | 1 | 95 |  |  |  | fragment |  | -37.64275, 144.95733 |  |
+| 73 | 4 | 57 | 1 | 360 |  |  |  | fragment |  | -37.95888, 145.05601 |  |
+| 72 | 3 | 33 | 0 | 0 | 2 |  |  | fragment |  | -37.78755, 144.90693 | Flemington Racecourse Station (rail, 343) |
+| 72 | 3 | 29 | 1 | 237 |  |  |  | fragment |  | -37.82214, 145.03612 |  |
+| 72 | 3 | 22 | 2 | 77 |  |  |  | fragment |  | -37.68589, 145.00539 |  |
+| 71 | 15 | 90 | 2 | 56 |  |  |  | fragment |  | -37.72523, 144.79457 |  |
+| 71 | 9 | 2 | 0 | 0 |  | 1 |  | fragment | RMIT's stop, Swanston Street | -37.80835, 144.96327 | RMIT University/Swanston St (stop 7) (tram, 2,791) |
+| 71 | 2 | 65 | 2 | 144 |  |  |  | fragment |  | -38.14187, 145.20847 |  |
+| 71 | 2 | 76 | 3 | 221 |  |  |  | fragment |  | -37.8077, 145.19034 |  |
+| 71 | 2 | 121 | 8 | 74 |  |  |  | fragment |  | -37.68833, 145.21019 |  |
+| 71 | 2 | 79 | 4 | 539 |  |  |  | fragment |  | -37.80878, 144.81767 |  |
+| 71 | 2 | 261 | 8 | 90 |  |  |  | fragment |  | -38.05086, 145.14867 |  |
+| 70 | 11 | 55 | 1 | 127 |  |  |  | fragment |  | -37.61935, 144.70422 |  |
+| 70 | 2 | 70 | 2 | 296 |  |  |  | fragment |  | -37.70684, 144.86226 |  |
+| 70 | 4 | 65 | 1 | 117 |  |  |  | fragment |  | -37.66936, 145.07632 |  |
+| 70 | 2 | 204 | 15 | 60 |  |  |  | fragment |  | -37.76017, 145.28368 |  |
+| 69 | 2 | 27 | 1 | 63 |  |  |  | fragment |  | -37.97771, 145.22009 |  |
+| 69 | 3 | 146 | 7 | 56 |  |  |  | fragment |  | -37.65161, 145.38238 |  |
+| 68 | 5 | 28 | 1 | 352 |  |  |  | fragment |  | -37.71309, 145.1123 |  |
+| 68 | 7 | 95 | 2 | 65 |  |  |  | fragment |  | -37.8814, 144.78191 |  |
+| 68 | 3 | 24 | 1 | 674 |  |  |  | fragment |  | -37.86808, 144.99219 |  |
+| 67 | 8 | 84 | 1 | 540 |  |  |  | fragment |  | -37.95851, 145.05529 |  |
+| 67 | 8 | 14 | 1 | 124 |  |  |  | fragment |  | -37.89785, 145.1148 |  |
+| 66 | 10 | 15 | 0 | 0 |  | 1 |  | fragment |  | -37.81628, 145.19322 | Mitcham Rd/Whitehorse Rd (bus, 54) |
+| 66 | 8 | 75 | 2 | 111 |  |  |  | fragment |  | -37.90012, 145.23968 |  |
+| 66 | 13 | 5 | 1 | 75 |  |  |  | fragment |  | -37.77268, 144.87967 |  |
+| 66 | 4 | 68 | 1 | 93 |  |  |  | fragment |  | -37.82389, 144.76431 |  |
+| 66 | 2 | 53 | 2 | 98 |  |  |  | fragment |  | -37.95185, 145.14036 |  |
+| 66 | 2 | 12 | 1 | 788 |  |  |  | fragment |  | -37.82597, 144.99537 |  |
+| 65 | 14 | 29 | 1 | 76 |  |  |  | fragment |  | -37.70605, 144.89574 |  |
+| 65 | 2 | 47 | 1 | 435 |  |  |  | fragment |  | -37.93418, 145.18919 |  |
+| 64 | 2 | 89 | 3 | 194 |  |  |  | fragment |  | -37.75711, 144.81703 |  |
+| 63 | 7 | 14 | 1 | 75 |  |  |  | fragment |  | -37.7324, 144.88064 |  |
+| 63 | 2 | 45 | 4 | 304 |  |  |  | fragment |  | -37.7017, 144.9928 |  |
+| 63 | 10 | 4 | 1 | 218 |  |  |  | fragment |  | -37.8942, 145.02061 |  |
+| 63 | 2 | 21 | 2 | 81 |  |  |  | fragment |  | -37.83612, 145.20994 |  |
+| 62 | 6 | 153 | 3 | 543 |  |  |  | fragment |  | -37.8265, 144.92699 |  |
+| 62 | 12 | 4 | 2 | 85 |  |  |  | fragment |  | -37.88786, 145.01459 |  |
+| 62 | 12 | 4 | 1 | 78 |  |  |  | fragment |  | -37.75332, 144.94635 |  |
+| 62 | 5 | 12 | 1 | 84 |  |  |  | fragment |  | -37.90242, 144.66013 |  |
+| 62 | 2 | 29 | 1 | 854 |  |  |  | fragment |  | -37.65035, 145.06929 |  |
+| 62 | 2 | 8 | 1 | 65 |  |  |  | fragment |  | -37.64806, 145.06358 |  |
+| 62 | 2 | 35 | 3 | 73 |  |  |  | fragment |  | -37.8022, 144.86007 |  |
+| 62 | 2 | 3 | 1 | 1,087 |  |  |  | fragment |  | -37.67202, 144.85066 |  |
+| 61 | 14 | 20 | 0 | 0 |  | 2 |  | fragment |  | -37.69796, 144.72672 | Keynes Cct/Aspire Bvd (bus, 35); Keynes Cct/Aspire Bvd (bus, 34) |
+| 61 | 5 | 6 | 0 | 0 | 1 |  |  | fragment |  | -37.79937, 144.95733 |  |
+| 61 | 2 | 25 | 1 | 155 |  |  |  | fragment |  | -37.73666, 145.2208 |  |
+| 61 | 8 | 11 | 1 | 100 |  |  |  | fragment |  | -38.1135, 145.15618 |  |
+| 61 | 2 | 70 | 1 | 75 |  |  |  | fragment |  | -37.86082, 145.30557 |  |
+| 60 | 6 | 21 | 1 | 91 |  |  |  | fragment |  | -37.84394, 144.94526 |  |
+| 60 | 2 | 12 | 2 | 215 |  |  |  | fragment |  | -37.94088, 145.10344 |  |
+| 60 | 4 | 24 | 1 | 77 |  |  |  | fragment |  | -37.61779, 144.94828 |  |
+| 60 | 2 | 57 | 1 | 65 |  |  |  | fragment |  | -37.6759, 144.92222 |  |
+| 60 | 2 | 113 | 3 | 370 |  |  |  | fragment |  | -37.83459, 145.0318 |  |
+| 59 | 3 | 21 | 2 | 318 |  |  |  | fragment |  | -37.81045, 145.0296 |  |
+| 59 | 2 | 36 | 2 | 232 |  |  |  | fragment |  | -37.83159, 144.89406 |  |
+| 58 | 6 | 117 | 1 | 101 |  |  |  | fragment |  | -37.76121, 144.75268 |  |
+| 58 | 14 | 43 | 2 | 111 |  |  |  | fragment |  | -37.70085, 144.75154 |  |
+| 58 | 5 | 28 | 1 | 60 |  |  |  | fragment |  | -37.76966, 145.01219 |  |
+| 58 | 7 | 0 | 0 | 0 |  | 1 |  | fragment |  | -38.12783, 145.13472 | Grant Ave/Frankston-Dandenong Rd (bus, 22) |
+| 57 | 2 | 215 | 5 | 105 |  |  |  | fragment |  | -38.01445, 145.23179 |  |
+| 57 | 4 | 17 | 1 | 36 |  | 1 |  | fragment |  | -37.67822, 145.05408 | McKimmies Rd/Botanica Bvd (bus, 24) |
+| 57 | 4 | 64 | 1 | 397 |  |  |  | fragment |  | -37.81091, 144.90158 |  |
+| 56 | 2 | 48 | 1 | 68 |  |  |  | fragment |  | -38.04129, 145.24644 |  |
+| 56 | 2 | 39 | 1 | 56 |  |  |  | fragment |  | -37.84413, 144.9585 |  |
+| 56 | 10 | 87 | 1 | 60 |  |  |  | fragment |  | -37.64501, 144.99533 |  |
+| 56 | 2 | 49 | 2 | 53 |  |  |  | fragment |  | -38.12118, 145.28959 |  |
+| 56 | 2 | 66 | 8 | 184 |  |  |  | fragment |  | -38.00584, 145.14062 |  |
+| 56 | 2 | 56 | 1 | 72 |  |  |  | fragment |  | -37.8037, 145.29104 |  |
+| 56 | 2 | 224 | 9 | 101 |  |  |  | fragment |  | -37.70608, 144.62932 |  |
+| 55 | 9 | 22 | 1 | 133 |  |  |  | fragment |  | -37.6538, 145.0781 |  |
+| 55 | 9 | 4 | 0 | 0 |  | 1 |  | fragment |  | -37.73615, 144.98497 | George St/Murray Rd (bus, 35) |
+| 54 | 4 | 14 | 2 | 52 |  |  |  | fragment |  | -37.69801, 145.00787 |  |
+| 54 | 2 | 18 | 2 | 70 |  |  |  | fragment |  | -37.77026, 145.10562 |  |
+| 54 | 11 | 28 | 1 | 318 |  |  |  | fragment |  | -37.81587, 144.94518 |  |
+| 54 | 11 | 101 | 3 | 91 |  |  |  | fragment |  | -37.81232, 144.75519 |  |
+| 54 | 4 | 33 | 1 | 163 |  |  |  | fragment |  | -37.8402, 144.74893 |  |
+| 54 | 9 | 24 | 1 | 70 |  |  |  | fragment |  | -37.88796, 145.29438 |  |
+| 54 | 5 | 85 | 4 | 586 |  |  |  | fragment |  | -37.69425, 144.85333 |  |
+| 54 | 2 | 26 | 1 | 107 |  |  |  | fragment |  | -38.02503, 145.10161 |  |
+| 54 | 9 | 23 | 0 | 0 |  | 1 |  | fragment |  | -37.74243, 145.05063 | Milton Ct/Southern Rd (bus, 55) |
+| 53 | 11 | 27 | 1 | 87 |  |  |  | fragment |  | -37.64999, 144.98366 |  |
+| 53 | 11 | 14 | 0 | 0 |  | 1 |  | fragment |  | -37.89559, 144.99206 | Martin St/Drake St (bus, 44) |
+| 53 | 11 | 35 | 1 | 255 |  |  |  | fragment |  | -37.64251, 145.05327 |  |
+| 53 | 11 | 28 | 1 | 113 |  |  |  | fragment |  | -37.71032, 144.85017 |  |
+| 53 | 2 | 49 | 1 | 62 |  |  |  | fragment |  | -37.75844, 144.9573 |  |
+| 53 | 2 | 48 | 2 | 143 |  |  |  | fragment |  | -37.72132, 145.14652 |  |
+| 53 | 11 | 29 | 1 | 68 |  |  |  | fragment |  | -37.64334, 145.0512 |  |
+| 53 | 2 | 51 | 2 | 107 |  |  |  | fragment |  | -37.91469, 145.16545 |  |
+| 52 | 11 | 20 | 1 | 111 |  |  |  | fragment |  | -37.77783, 144.91476 |  |
+| 52 | 11 | 28 | 2 | 107 |  |  |  | fragment |  | -38.09498, 145.1735 |  |
+| 52 | 5 | 51 | 1 | 930 |  |  |  | fragment |  | -37.95815, 145.05485 |  |
+| 52 | 11 | 26 | 2 | 53 |  |  |  | fragment |  | -37.67377, 145.06781 |  |
+| 52 | 11 | 12 | 1 | 54 |  |  |  | fragment |  | -37.84694, 144.65578 |  |
+| 52 | 2 | 13 | 1 | 53 |  |  |  | fragment |  | -38.10976, 145.29418 |  |
+| 52 | 5 | 75 | 1 | 1 | 1 |  |  | fragment | Showgrounds Station's entrance path | -37.78338, 144.91498 | Showgrounds Station (rail, 434) |
+| 52 | 2 | 54 | 2 | 58 |  |  |  | fragment |  | -37.79229, 145.07291 |  |
+| 51 | 11 | 16 | 1 | 213 |  |  |  | fragment |  | -37.85927, 145.02645 |  |
+| 51 | 4 | 20 | 1 | 65 |  |  |  | fragment |  | -37.78174, 144.97317 |  |
+| 51 | 2 | 55 | 2 | 61 |  |  |  | fragment |  | -37.71352, 144.75792 |  |
+| 51 | 2 | 176 | 3 | 110 |  |  |  | fragment |  | -37.89227, 145.29782 |  |
+| 51 | 2 | 376 | 30 | 57 |  |  |  | fragment |  | -37.73174, 145.32521 |  |
+| 50 | 4 | 104 | 2 | 92 |  |  |  | fragment |  | -37.66387, 144.93798 |  |
+| 50 | 2 | 106 | 2 | 97 |  |  |  | fragment |  | -37.72778, 145.0595 |  |
+| 50 | 2 | 87 | 1 | 420 |  |  |  | fragment |  | -37.73915, 145.03066 |  |
+| 49 | 11 | 23 | 0 | 0 |  | 1 |  | fragment |  | -37.83558, 144.66069 | Felix Way/Hummingbird Bvd (bus, 22) |
+| 49 | 11 | 11 | 2 | 52 |  |  |  | fragment |  | -37.67065, 145.07372 |  |
+| 48 | 11 | 19 | 3 | 123 |  |  |  | fragment |  | -37.73581, 144.79105 |  |
+| 48 | 11 | 22 | 2 | 235 |  |  |  | fragment |  | -37.6889, 144.88618 |  |
+| 48 | 11 | 24 | 1 | 64 |  |  |  | fragment |  | -37.9628, 145.1773 |  |
+| 48 | 4 | 93 | 1 | 846 |  |  |  | fragment |  | -37.82834, 144.84742 |  |
+| 48 | 11 | 3 | 0 | 0 |  | 1 |  | fragment |  | -37.96674, 145.14031 | Spring Valley Reserve/Spring Rd (bus, 10) |
+| 48 | 11 | 25 | 1 | 50 |  |  |  | fragment |  | -37.80421, 144.88512 |  |
+| 48 | 4 | 43 | 1 | 1,405 |  |  |  | fragment |  | -37.8186, 145.12055 |  |
+| 48 | 2 | 35 | 1 | 271 |  |  |  | fragment |  | -37.64125, 144.9571 |  |
+| 48 | 11 | 28 | 1 | 89 |  |  |  | fragment |  | -37.80367, 144.75933 |  |
+| 48 | 10 | 13 | 1 | 518 |  |  |  | fragment |  | -37.90314, 144.65803 |  |
+| 48 | 5 | 157 | 2 | 926 |  |  |  | fragment |  | -37.84465, 144.9314 |  |
+| 48 | 11 | 20 | 2 | 84 |  |  |  | fragment |  | -38.07609, 145.29267 |  |
+| 48 | 11 | 35 | 1 | 65 |  |  |  | fragment |  | -37.88052, 144.7533 |  |
+| 48 | 11 | 23 | 2 | 62 |  |  |  | fragment |  | -37.70515, 145.06242 | Noorong Ave/Greenwood Dr (bus, 28) |
+| 48 | 11 | 21 | 0 | 0 |  | 1 |  | fragment |  | -37.98046, 145.02005 | Central Ave/Fourth St (bus, 47) |
+| 48 | 8 | 12 | 1 | 53 |  |  |  | fragment |  | -37.81884, 144.94332 |  |
+| 47 | 11 | 14 | 2 | 78 |  |  |  | fragment |  | -37.87889, 145.10525 |  |
+| 46 | 11 | 23 | 1 | 116 |  |  |  | fragment |  | -37.87828, 145.06729 |  |
+| 46 | 7 | 29 | 1 | 2,934 |  |  |  | fragment |  | -37.81431, 144.97273 |  |
+| 46 | 2 | 42 | 2 | 202 |  |  |  | fragment |  | -37.78205, 144.9152 |  |
+| 46 | 2 | 98 | 2 | 91 |  |  |  | fragment |  | -37.63861, 144.95666 |  |
+| 45 | 2 | 10 | 1 | 209 |  |  |  | fragment |  | -37.82847, 145.00697 |  |
+| 44 | 5 | 34 | 2 | 766 |  |  |  | fragment |  | -37.85316, 145.16694 |  |
+| 44 | 3 | 91 | 2 | 71 |  | 1 |  | fragment |  | -38.09517, 145.18757 | Luscombe Ave/Cadles Rd (bus, 24); Luscombe Ave/Cadles Rd (bus, 22) |
+| 44 | 2 | 6 | 1 | 84 |  |  |  | fragment |  | -37.82614, 145.01016 |  |
+| 43 | 3 | 10 | 1 | 46 |  | 1 |  | fragment |  | -37.90791, 145.07091 | Baker St/North Rd (bus, 44) |
+| 43 | 2 | 15 | 1 | 68 |  |  |  | fragment |  | -37.78537, 144.95999 |  |
+| 43 | 2 | 84 | 1 | 73 |  |  |  | fragment |  | -37.87298, 145.2453 |  |
+| 42 | 2 | 44 | 1 | 64 |  |  |  | fragment |  | -37.86114, 144.9902 |  |
+| 42 | 5 | 20 | 1 | 63 |  |  |  | fragment |  | -37.93739, 145.05595 |  |
+| 42 | 3 | 56 | 1 | 30 |  | 1 |  | fragment |  | -37.6565, 144.95282 |  |
+| 41 | 6 | 61 | 2 | 126 |  |  |  | fragment |  | -37.85747, 144.68658 | Sycamore St/Derrimut Rd (bus, 38) |
+| 41 | 2 | 72 | 1 | 60 |  |  |  | fragment |  | -38.15346, 145.10927 |  |
+| 40 | 6 | 13 | 1 | 62 |  |  |  | fragment |  | -37.63665, 144.94741 |  |
+| 40 | 2 | 63 | 1 | 78 |  |  |  | fragment |  | -37.79314, 144.96305 |  |
+| 40 | 2 | 7 | 1 | 66 |  |  |  | fragment |  | -37.95461, 145.19745 |  |
+| 40 | 2 | 64 | 1 | 64 |  |  |  | fragment |  | -37.85976, 145.30465 |  |
+| 40 | 2 | 1 | 1 | 62 |  |  |  | fragment |  | -37.75186, 144.99716 |  |
+| 38 | 4 | 5 | 1 | 242 |  |  |  | fragment |  | -37.90429, 145.22448 |  |
+| 38 | 4 | 135 | 3 | 254 |  |  |  | fragment |  | -37.64788, 144.95559 |  |
+| 38 | 4 | 4 | 1 | 183 |  |  |  | fragment |  | -37.90751, 145.22184 |  |
+| 38 | 4 | 5 | 2 | 174 |  |  |  | fragment |  | -37.90529, 145.22203 |  |
+| 38 | 2 | 12 | 1 | 268 |  |  |  | fragment |  | -37.79956, 144.98596 |  |
+| 37 | 2 | 92 | 3 | 144 |  |  |  | fragment |  | -37.72502, 145.02978 |  |
+| 37 | 2 | 95 | 2 | 176 |  |  |  | fragment |  | -37.8991, 145.13284 |  |
+| 37 | 2 | 44 | 5 | 146 |  |  |  | fragment |  | -38.02557, 145.21286 |  |
+| 37 | 4 | 4 | 1 | 80 |  |  |  | fragment |  | -37.89068, 145.04515 |  |
+| 36 | 5 | 58 | 1 | 5,112 |  |  |  | fragment |  | -37.81304, 145.22959 |  |
+| 36 | 4 | 9 | 2 | 161 |  |  |  | fragment |  | -37.82607, 144.93772 |  |
+| 36 | 4 | 14 | 0 | 0 |  | 2 |  | fragment | Olympic Boulevard | -37.8238, 144.98677 | Olympic Boulevard (stop 7D) (tram, 380) |
+| 35 | 5 | 90 | 4 | 82 |  |  |  | fragment |  | -37.83429, 144.91503 |  |
+| 35 | 2 | 43 | 1 | 180 |  |  |  | fragment |  | -37.68875, 144.95902 |  |
+| 35 | 2 | 99 | 0 | 0 | 1 |  |  | fragment | Showgrounds Station's entrance path | -37.78337, 144.91463 | Showgrounds Station (rail, 434) |
+| 35 | 4 | 26 | 1 | 155 |  |  |  | fragment |  | -37.89553, 144.75353 |  |
+| 35 | 2 | 53 | 1 | 95 |  |  |  | fragment |  | -37.59446, 144.91283 |  |
+| 34 | 12 | 8 | 1 | 107 |  |  |  | fragment |  | -37.77707, 144.97859 |  |
+| 34 | 2 | 7 | 1 | 113 |  |  |  | fragment |  | -37.91047, 145.13311 |  |
+| 34 | 2 | 84 | 2 | 87 |  |  |  | fragment |  | -37.69088, 144.95766 |  |
+| 33 | 4 | 22 | 1 | 155 |  |  |  | fragment |  | -37.78798, 144.95807 |  |
+| 33 | 2 | 0 | 2 | 133 |  |  |  | fragment |  | -38.01858, 145.2954 |  |
+| 32 | 2 | 10 | 1 | 157 |  |  |  | fragment |  | -37.78156, 144.95768 |  |
+| 32 | 2 | 31 | 1 | 109 |  |  |  | fragment |  | -37.88688, 144.78449 |  |
+| 32 | 3 | 32 | 2 | 96 |  | 1 |  | fragment |  | -37.77584, 144.81723 | Maylands St/Ballarat Rd (bus, 62) |
+| 32 | 2 | 7 | 1 | 220 |  |  |  | fragment |  | -37.80064, 144.96846 |  |
+| 32 | 2 | 4 | 1 | 206 |  |  |  | fragment |  | -37.81557, 145.11524 |  |
+| 31 | 2 | 128 | 3 | 118 |  |  |  | fragment |  | -37.74477, 144.84939 |  |
+| 31 | 2 | 61 | 1 | 393 |  |  |  | fragment |  | -37.67056, 144.84788 |  |
+| 30 | 2 | 28 | 1 | 81 |  |  |  | fragment |  | -37.98202, 145.20691 |  |
+| 30 | 5 | 46 | 1 | 1,470 |  |  |  | fragment |  | -37.78415, 145.12562 |  |
+| 30 | 2 | 25 | 1 | 810 |  |  |  | fragment |  | -37.82373, 144.95917 |  |
+| 30 | 2 | 13 | 1 | 80 |  |  |  | fragment |  | -37.98132, 145.06265 |  |
+| 30 | 2 | 19 | 1 | 129 |  |  |  | fragment |  | -37.80685, 144.96739 |  |
+| 30 | 2 | 17 | 1 | 123 |  |  |  | fragment |  | -37.91795, 145.15363 |  |
+| 30 | 2 | 24 | 1 | 487 |  |  |  | fragment |  | -37.79356, 144.96968 |  |
+| 29 | 2 | 80 | 3 | 200 |  |  |  | fragment |  | -38.04287, 145.34641 |  |
+| 29 | 2 | 8 | 1 | 521 |  |  |  | fragment |  | -37.80527, 144.96163 |  |
+| 28 | 2 | 123 | 1 | 1 | 1 |  |  | fragment | Showgrounds Station's entrance path | -37.78338, 144.91432 | Showgrounds Station (rail, 434) |
+| 28 | 5 | 133 | 4 | 435 |  |  |  | fragment |  | -37.90727, 145.23906 |  |
+| 28 | 2 | 17 | 1 | 434 |  |  |  | fragment |  | -37.93495, 145.03591 |  |
+| 28 | 2 | 13 | 1 | 53 |  |  |  | fragment |  | -37.84813, 144.95326 |  |
+| 28 | 2 | 61 | 1 | 82 |  |  |  | fragment |  | -37.79032, 144.97024 |  |
+| 28 | 2 | 86 | 2 | 373 |  |  |  | fragment |  | -37.65329, 145.0299 |  |
+| 28 | 2 | 28 | 1 | 3,851 |  |  |  | fragment |  | -37.80953, 144.9694 |  |
+| 27 | 2 | 49 | 2 | 71 |  |  |  | fragment |  | -37.70492, 144.99849 |  |
+| 27 | 2 | 14 | 1 | 168 |  |  |  | fragment |  | -37.80139, 144.95143 |  |
+| 27 | 2 | 102 | 2 | 64 |  |  |  | fragment |  | -37.86039, 145.30401 |  |
+| 27 | 2 | 27 | 1 | 57 |  |  |  | fragment |  | -37.79783, 144.88893 |  |
+| 27 | 2 | 76 | 2 | 98 |  |  |  | fragment |  | -37.88001, 145.28618 |  |
+| 27 | 2 | 183 | 3 | 269 |  |  |  | fragment |  | -37.84139, 144.77801 |  |
+| 26 | 3 | 38 | 2 | 639 |  |  |  | fragment |  | -38.01999, 145.30934 |  |
+| 26 | 2 | 1 | 1 | 193 |  |  |  | fragment |  | -37.90457, 145.23052 |  |
+| 26 | 4 | 49 | 3 | 288 |  |  |  | fragment |  | -37.89933, 145.3145 |  |
+| 26 | 2 | 96 | 2 | 371 |  |  |  | fragment |  | -37.89655, 145.13087 |  |
+| 26 | 4 | 62 | 2 | 140 |  |  |  | fragment |  | -37.89955, 145.23963 |  |
+| 26 | 2 | 12 | 1 | 52 |  |  |  | fragment |  | -37.81758, 145.0057 |  |
+| 26 | 2 | 29 | 1 | 476 |  |  |  | fragment |  | -37.71684, 145.00869 |  |
+| 26 | 2 | 72 | 3 | 154 |  |  |  | fragment |  | -37.97116, 145.15931 |  |
+| 25 | 2 | 41 | 1 | 2,329 |  |  |  | fragment |  | -37.79741, 144.9553 |  |
+| 25 | 2 | 26 | 1 | 927 |  |  |  | fragment |  | -37.82764, 145.01947 |  |
+| 25 | 2 | 64 | 1 | 84 |  |  |  | fragment |  | -37.8188, 145.00685 |  |
+| 24 | 2 | 49 | 1 | 109 |  |  |  | fragment |  | -37.83492, 144.99518 |  |
+| 24 | 2 | 76 | 2 | 400 |  |  |  | fragment |  | -37.8971, 145.13173 |  |
+| 24 | 2 | 37 | 1 | 348 |  |  |  | fragment |  | -37.92545, 145.13764 |  |
+| 23 | 2 | 4 | 1 | 532 |  |  |  | fragment |  | -37.81205, 144.9554 |  |
+| 23 | 3 | 125 | 4 | 205 |  |  |  | fragment |  | -38.0092, 145.25661 |  |
+| 23 | 2 | 100 | 3 | 230 |  |  |  | fragment |  | -37.70268, 144.95627 |  |
+| 23 | 2 | 45 | 1 | 53 |  |  |  | fragment |  | -38.11289, 145.1511 |  |
+| 23 | 4 | 30 | 1 | 63 |  |  |  | fragment |  | -37.81214, 145.11637 |  |
+| 22 | 2 | 19 | 1 | 61 |  |  |  | fragment |  | -37.88157, 144.99544 |  |
+| 22 | 2 | 90 | 2 | 122 |  |  |  | fragment |  | -37.78303, 144.86378 |  |
+| 22 | 7 | 7 | 1 | 75 |  |  |  | fragment |  | -37.79608, 145.17941 |  |
+| 22 | 2 | 8 | 1 | 134 |  |  |  | fragment |  | -37.84034, 144.93221 |  |
+| 22 | 2 | 32 | 1 | 64 |  |  |  | fragment |  | -37.87142, 144.98907 |  |
+| 22 | 2 | 15 | 1 | 949 |  |  |  | fragment |  | -37.81153, 144.97032 |  |
+| 22 | 2 | 25 | 1 | 126 |  |  |  | fragment |  | -37.81626, 145.20487 |  |
+| 22 | 2 | 204 | 3 | 306 |  |  |  | fragment |  | -37.8923, 145.29717 |  |
+| 21 | 2 | 3 | 1 | 72 |  |  |  | fragment |  | -37.86375, 144.97528 |  |
+| 21 | 2 | 56 | 1 | 537 |  |  |  | fragment |  | -37.8943, 144.72508 |  |
+| 21 | 2 | 31 | 1 | 132 |  |  |  | fragment |  | -37.68236, 144.91735 |  |
+| 20 | 2 | 12 | 1 | 431 |  |  |  | fragment |  | -37.82219, 144.95364 |  |
+| 20 | 2 | 35 | 1 | 142 |  |  |  | fragment |  | -37.85522, 145.16382 |  |
+| 20 | 2 | 18 | 1 | 127 |  |  |  | fragment |  | -37.86898, 144.98753 |  |
+| 20 | 2 | 100 | 1 | 91 |  |  |  | fragment |  | -37.93191, 145.05007 |  |
+| 20 | 2 | 14 | 1 | 477 |  |  |  | fragment |  | -37.91111, 145.12928 |  |
+| 20 | 2 | 12 | 1 | 140 |  |  |  | fragment |  | -37.80701, 144.94425 |  |
+| 19 | 2 | 22 | 1 | 53 |  |  |  | fragment |  | -37.78325, 145.01201 |  |
+| 19 | 2 | 11 | 1 | 961 |  |  |  | fragment |  | -38.0328, 145.26579 |  |
+| 18 | 2 | 59 | 2 | 58 |  |  |  | fragment |  | -37.83651, 145.23465 |  |
+| 18 | 2 | 48 | 1 | 69 |  |  |  | fragment |  | -37.79708, 144.94075 |  |
+| 18 | 2 | 13 | 1 | 53 |  |  |  | fragment |  | -38.10348, 145.17857 |  |
+| 18 | 2 | 31 | 1 | 85 |  |  |  | fragment |  | -37.87802, 144.99321 |  |
+| 18 | 2 | 11 | 1 | 62 |  |  |  | fragment |  | -37.83378, 144.65261 |  |
+| 18 | 2 | 37 | 1 | 166 |  |  |  | fragment |  | -37.84803, 145.23313 |  |
+| 18 | 2 | 57 | 2 | 168 |  |  |  | fragment |  | -37.76324, 144.98628 |  |
+| 17 | 2 | 198 | 5 | 278 |  |  |  | fragment |  | -37.66975, 144.95788 |  |
+| 17 | 2 | 57 | 1 | 93 |  |  |  | fragment |  | -37.70311, 144.95616 |  |
+| 16 | 2 | 10 | 2 | 89 |  |  |  | fragment |  | -37.74957, 145.35252 |  |
+| 16 | 2 | 40 | 1 | 233 |  |  |  | fragment |  | -37.80683, 144.94342 |  |
+| 16 | 2 | 48 | 2 | 121 |  |  |  | fragment |  | -37.8561, 145.26249 |  |
+| 16 | 2 | 1 | 1 | 55 |  |  |  | fragment |  | -37.70521, 144.73672 |  |
+| 16 | 2 | 246 | 20 | 147 |  |  |  | fragment |  | -37.97454, 145.30167 |  |
+| 15 | 2 | 33 | 1 | 56 |  |  |  | fragment |  | -38.0265, 145.31597 |  |
+| 15 | 2 | 30 | 2 | 74 |  |  |  | fragment |  | -38.00217, 145.25071 |  |
+| 14 | 2 | 41 | 2 | 237 |  |  |  | fragment |  | -37.82862, 144.92299 |  |
+| 14 | 2 | 47 | 1 | 1,028 |  |  |  | fragment |  | -37.8077, 144.96381 |  |
+| 14 | 2 | 24 | 2 | 54 |  |  |  | fragment |  | -37.85784, 145.23998 |  |
+| 14 | 2 | 43 | 1 | 57 |  |  |  | fragment |  | -37.7697, 144.95885 |  |
+| 14 | 2 | 17 | 1 | 398 |  |  |  | fragment |  | -37.88642, 145.02169 |  |
+| 14 | 2 | 46 | 1 | 60 |  |  |  | fragment |  | -37.84169, 144.96691 |  |
+| 14 | 2 | 119 | 5 | 177 |  |  |  | fragment |  | -37.70653, 144.82341 |  |
+| 14 | 2 | 27 | 2 | 94 |  |  |  | fragment |  | -38.00911, 145.20178 |  |
+| 13 | 2 | 43 | 1 | 300 |  |  |  | fragment |  | -37.81157, 145.15231 |  |
+| 12 | 3 | 44 | 1 | 353 |  |  |  | fragment |  | -37.70302, 145.10389 |  |
+| 12 | 2 | 33 | 1 | 200 |  |  |  | fragment |  | -37.9132, 145.21711 |  |
+| 11 | 2 | 29 | 1 | 122 |  |  |  | fragment |  | -37.78221, 144.93283 |  |
+| 11 | 2 | 1 | 1 | 75 |  |  |  | fragment |  | -38.09557, 145.16342 |  |
+| 11 | 2 | 43 | 2 | 407 |  |  |  | fragment |  | -37.7923, 144.89915 |  |
+| 11 | 2 | 125 | 7 | 210 |  |  |  | fragment |  | -37.6655, 144.75387 |  |
+| 11 | 2 | 30 | 1 | 79 |  |  |  | fragment |  | -37.78715, 145.31108 |  |
+| 11 | 3 | 9 | 1 | 92 |  |  |  | fragment |  | -37.81665, 144.76732 |  |
+| 11 | 2 | 42 | 1 | 176 |  |  |  | fragment |  | -37.82473, 144.95331 |  |
+| 11 | 2 | 17 | 1 | 851 |  |  |  | fragment |  | -37.79416, 145.23633 |  |
+| 11 | 2 | 42 | 1 | 319 |  |  |  | fragment |  | -37.79767, 145.07512 |  |
+| 11 | 2 | 13 | 1 | 626 |  |  |  | fragment |  | -37.8184, 144.94532 |  |
+| 11 | 2 | 1 | 1 | 53 |  |  |  | fragment |  | -37.91506, 145.0542 |  |
+| 11 | 2 | 12 | 2 | 186 |  |  |  | fragment |  | -37.72923, 145.04354 |  |
+| 11 | 2 | 127 | 4 | 186 |  |  |  | fragment |  | -38.09041, 145.16664 |  |
+| 11 | 2 | 57 | 2 | 77 |  |  |  | fragment |  | -37.98607, 145.08276 |  |
+| 10 | 3 | 51 | 1 | 68 |  |  |  | fragment |  | -37.82278, 144.96848 |  |
+| 10 | 3 | 12 | 2 | 60 |  |  |  | fragment |  | -37.7258, 144.79949 |  |
+| 10 | 2 | 44 | 1 | 138 |  |  |  | fragment |  | -37.80634, 145.02954 |  |
+| 10 | 2 | 47 | 1 | 150 |  |  |  | fragment |  | -37.669, 144.85 |  |
+| 10 | 2 | 13 | 1 | 128 |  |  |  | fragment |  | -37.91148, 145.13392 |  |
+| 10 | 2 | 23 | 1 | 115 |  |  |  | fragment |  | -37.88612, 144.6991 |  |
+| 9 | 2 | 23 | 1 | 757 |  |  |  | fragment |  | -37.84329, 144.93166 |  |
+| 8 | 2 | 25 | 1 | 481 |  |  |  | fragment |  | -37.88122, 144.70387 |  |
+| 8 | 2 | 23 | 1 | 392 |  |  |  | fragment |  | -38.06833, 145.1427 |  |
+| 8 | 2 | 38 | 1 | 56 |  |  |  | fragment |  | -37.82933, 145.05201 |  |
+| 8 | 2 | 17 | 1 | 623 |  |  |  | fragment |  | -37.94909, 145.15081 |  |
+| 8 | 2 | 50 | 1 | 62 |  |  |  | fragment |  | -37.89845, 145.13389 |  |
+| 8 | 3 | 16 | 1 | 58 |  |  |  | fragment |  | -37.80857, 145.34409 |  |
+| 8 | 2 | 1 | 1 | 51 |  |  |  | fragment |  | -37.969, 145.19663 |  |
+| 7 | 2 | 15 | 1 | 368 |  |  |  | fragment |  | -37.92782, 145.00708 |  |
+| 7 | 2 | 57 | 1 | 165 |  |  |  | fragment |  | -37.78786, 145.14532 |  |
+| 7 | 2 | 59 | 2 | 180 |  |  |  | fragment |  | -38.1519, 145.16617 |  |
+| 7 | 2 | 340 | 6 | 768 |  |  |  | fragment |  | -37.65545, 144.99539 |  |
+| 7 | 2 | 24 | 1 | 52 |  |  |  | fragment |  | -37.82769, 144.97742 |  |
+| 7 | 2 | 77 | 2 | 145 |  |  |  | fragment |  | -37.90063, 145.19266 |  |
+| 7 | 2 | 228 | 1 | 302 |  |  |  | fragment |  | -37.65672, 144.99543 |  |
+| 7 | 2 | 126 | 4 | 619 |  |  |  | fragment |  | -37.83124, 145.19145 |  |
+| 7 | 2 | 101 | 3 | 67 |  |  |  | fragment |  | -37.66048, 144.79267 |  |
+| 6 | 2 | 36 | 1 | 450 |  |  |  | fragment |  | -37.90522, 145.16172 |  |
+| 6 | 2 | 99 | 2 | 187 |  |  |  | fragment |  | -37.82321, 144.91275 |  |
+| 6 | 2 | 230 | 2 | 61 |  |  |  | fragment |  | -37.65619, 144.9963 |  |
+| 6 | 2 | 41 | 2 | 161 |  |  |  | fragment |  | -37.73234, 144.87101 |  |
+| 6 | 2 | 160 | 1 | 65 |  |  |  | fragment |  | -37.82412, 144.91303 |  |
+| 6 | 2 | 71 | 2 | 836 |  |  |  | fragment |  | -37.82812, 144.90487 |  |
+| 6 | 2 | 151 | 1 | 96 |  |  |  | fragment |  | -37.82366, 144.9129 |  |
+| 6 | 2 | 15 | 1 | 369 |  |  |  | fragment |  | -37.78511, 145.31473 |  |
+| 6 | 2 | 66 | 1 | 1,945 |  |  |  | fragment |  | -37.82243, 144.94584 |  |
+| 6 | 2 | 103 | 1 | 71 |  |  |  | fragment |  | -37.8145, 144.95064 |  |
+| 5 | 2 | 39 | 1 | 59 |  |  |  | fragment |  | -37.888, 144.73428 |  |
+| 5 | 2 | 74 | 1 | 2,594 |  |  |  | fragment |  | -37.98722, 145.21873 |  |
+| 4 | 2 | 90 | 2 | 1,073 |  |  |  | fragment |  | -37.77177, 144.88787 |  |
+| 4 | 2 | 217 | 4 | 108 |  |  |  | fragment |  | -37.79072, 144.74768 |  |
+| 4 | 2 | 34 | 1 | 92 |  |  |  | fragment |  | -37.79538, 144.9643 |  |
+| 3 | 2 | 10 | 1 | 277 |  |  |  | fragment |  | -37.90414, 145.3316 |  |
+| 3 | 3 | 54 | 1 | 244 |  |  |  | fragment |  | -37.79798, 145.07603 |  |
+| 3 | 2 | 58 | 1 | 58 |  |  |  | fragment |  | -37.82749, 144.84737 |  |
+| 3 | 2 | 7 | 1 | 66 |  |  |  | fragment |  | -37.84374, 144.95121 |  |
+| 2 | 2 | 9 | 2 | 222 |  |  |  | fragment |  | -38.02252, 145.18145 |  |
+| 2 | 2 | 1 | 1 | 70 |  |  |  | fragment |  | -37.92934, 145.12721 |  |
+| 2 | 2 | 20 | 1 | 264 |  |  |  | fragment |  | -38.01756, 145.10197 |  |
+| 1 | 2 | 19 | 1 | 970 |  |  |  | fragment |  | -37.98701, 145.21673 |  |
+| 1 | 2 | 62 | 2 | 112 |  |  |  | fragment |  | -37.92699, 145.00797 |  |
+
+#### Sydney (743 pieces; network b6086ece15)
+
+| length (m) | nodes | main (m) | cells | weight | e | s | w | R2 | what it is | lat, lon | stops on it (a day) |
+|---:|---:|---:|---:|---:|---:|---:|---:|---|---|---|---|
+| 74,547 | 315 | 2 | 2903 | 261 |  |  | **5** | place | Pittwater's western shore and Ku-ring-gai Chase west of Church Point (five wharves) | -33.62277, 151.26901 |  |
+| 45,215 | 269 | 98 | 578 | 469 |  | 1 |  | place | footpaths and tracks by Grose Vale and Yarramundi (by position; no stop within 1 km) | -33.60076, 150.66727 |  |
+| 39,152 | 183 | 94 | 1340 | 128 |  |  |  | place | Ku-ring-gai Chase's roads and tracks by Akuna Bay (by position) | -33.63888, 151.22375 |  |
+| 35,295 | 86 | 1,752 | 0 | 0 |  |  |  | place | Blue Mountains tracks south of Katoomba (by position) | -33.91429, 150.29143 |  |
+| 32,119 | 89 | 1,783 | 0 | 0 |  |  |  | place | Nattai and Burragorang tracks (by position) | -34.12407, 150.39694 |  |
+| **25 km** | | | | | | | | | **the line: above, places by length; below, fragments but for a piece with a wharf beyond 150 m of the main piece** | | |
+| 18,713 | 71 | 57 | 404 | 67 |  |  |  | fragment | Camden Park, by Camden South (by position) | -34.09197, 150.71905 |  |
+| 17,948 | 90 | 193 | 197 | 76 |  |  |  | fragment | The Oaks, Montpellier Drive | -34.1031, 150.5533 |  |
+| 17,280 | 368 | 235 | 68 | 1,457 |  |  |  | fragment | Macquarie Links, the golf estate at Macquarie Fields (by position) | -33.98058, 150.87252 |  |
+| 14,259 | 50 | 1,497 | 15 | 8 |  |  |  | fragment |  | -33.59276, 150.62519 |  |
+| 13,943 | 134 | 1,959 | 484 | 6 |  |  |  | fragment |  | -33.99132, 150.95064 |  |
+| 13,333 | 57 | 14 | 0 | 0 |  |  |  | fragment |  | -33.58696, 150.27148 |  |
+| 12,278 | 205 | 349 | 67 | 693 |  |  | **5** | place | Scotland Island | -33.63964, 151.2915 |  |
+| 11,033 | 66 | 255 | 206 | 10 |  |  |  | fragment |  | -34.09915, 150.73191 |  |
+| 10,829 | 29 | 848 | 0 | 0 |  |  |  | fragment |  | -33.59476, 150.37933 |  |
+| 9,726 | 216 | 18 | 93 | 182 |  |  |  | fragment | Denham Court | -33.98865, 150.84735 | Campbelltown Rd at Dickson Rd, DENHAM COURT (bus, 10); Campbelltown Rd opp Dickson Rd, DENHAM COURT (bus, 1) |
+| 8,246 | 260 | 305 | 28 | 37 |  |  | **1** | place | Cockatoo Island | -33.8477, 151.17227 | Cockatoo Island Wharf (rail, 1,790) |
+| 7,842 | 19 | 14,745 | 0 | 0 |  |  |  | fragment |  | -34.1054, 150.25095 |  |
+| 7,521 | 29 | 40 | 64 | 550 |  |  |  | fragment |  | -33.9461, 150.96437 |  |
+| 7,396 | 28 | 36 | 42 | 408 |  |  |  | fragment |  | -34.00771, 150.84503 | Stennett Rd after Williamson Rd, INGLEBURN (bus, 7) |
+| 7,021 | 96 | 1 | 23 | 1,268 |  | 2 |  | fragment | Chullora, Muir Road | -33.8925, 151.04337 | Muir Rd after Dasea St, CHULLORA (bus, 20); Muir Rd opp Dasea St, CHULLORA (bus, 5) |
+| 6,686 | 91 | 9 | 3 | 60 |  | 1 |  | fragment | North Head's Quarantine Station | -33.81628, 151.28821 | Quarantine Station, North Head Scenic Dr, MANLY (bus, 19) |
+| 6,089 | 205 | 13 | 22 | 346 |  |  |  | fragment |  | -33.95887, 150.82245 |  |
+| 5,916 | 26 | 22 | 152 | 70 |  |  |  | fragment |  | -33.80919, 150.66255 |  |
+| 5,699 | 17 | 437 | 126 | 9 |  |  |  | fragment |  | -33.89832, 150.7223 |  |
+| 5,602 | 140 | 7 | 61 | 240 |  |  |  | fragment |  | -33.94298, 151.1854 |  |
+| 5,303 | 17 | 31 | 117 | 21 |  |  |  | fragment |  | -33.71579, 150.52946 |  |
+| 4,652 | 90 | 24 | 69 | 415 |  |  |  | fragment |  | -33.67605, 150.61734 |  |
+| 4,547 | 159 | 28 | 44 | 469 |  |  |  | fragment |  | -33.92915, 150.99627 | Nancy Ellis Leebold Dr at Milperra Rd, MILPERRA (bus, 1) |
+| 4,374 | 50 | 28 | 14 | 69 |  |  |  | fragment |  | -33.60382, 150.76054 |  |
+| 4,242 | 48 | 40 | 100 | 113 |  |  |  | fragment |  | -33.78993, 150.75568 | Lansdowne Rd after Samuel Marsden Rd, ORCHARD HILLS (bus, 1) |
+| 4,051 | 206 | 11 | 13 | 1,311 |  |  |  | fragment |  | -33.7232, 151.02043 |  |
+| 4,017 | 25 | 44 | 12 | 2 |  | 2 |  | fragment |  | -33.79472, 151.15218 | Delhi Rd opp Northern Suburbs Memorial Gardens, NORTH RYDE (bus, 8); Northern Suburbs Memorial Gardens, Delhi Rd, NORTH RYDE (bus, 8) |
+| 3,901 | 15 | 38 | 47 | 238 |  | 1 |  | fragment |  | -33.6501, 150.78164 | The Northern Rd opp Francis Greenway Correctional Complex, LONDONDERRY (bus, 4) |
+| 3,799 | 101 | 5 | 14 | 545 |  |  |  | fragment |  | -33.77673, 150.74909 | Gipps St before Sunflower Dr, CLAREMONT MEADOWS (bus, 0) |
+| 3,496 | 191 | 74 | 0 | 0 |  | 8 |  | fragment |  | -34.10162, 150.76767 |  |
+| 3,487 | 21 | 22 | 31 | 69 |  |  |  | fragment |  | -33.72916, 150.86823 |  |
+| 3,380 | 72 | 81 | 17 | 2,034 |  |  |  | fragment |  | -33.76948, 150.95628 |  |
+| 3,314 | 146 | 13 | 10 | 696 |  | 2 |  | fragment |  | -33.78283, 150.82003 | Cloyton Rd at Sterling Rd, MINCHINBURY (bus, 1); Cloyton Rd at Sterling Rd, MINCHINBURY (bus, 0) |
+| 3,288 | 32 | 172 | 62 | 131 |  |  |  | fragment |  | -33.68871, 150.74008 |  |
+| 2,883 | 10 | 286 | 169 | 106 |  |  |  | fragment |  | -33.70939, 150.64379 |  |
+| 2,770 | 22 | 280 | 108 | 96 |  |  |  | fragment |  | -33.94394, 150.72395 |  |
+| 2,506 | 29 | 1,480 | 0 | 0 |  |  | **1** | place | Great Mackerel Beach | -33.59066, 151.29975 |  |
+| 2,474 | 39 | 24 | 8 | 70 |  |  |  | fragment |  | -33.64173, 150.28439 |  |
+| 2,339 | 41 | 14 | 8 | 746 |  |  |  | fragment |  | -33.76789, 150.95602 |  |
+| 2,324 | 44 | 29 | 59 | 351 |  |  |  | fragment |  | -34.05864, 150.79672 |  |
+| 2,297 | 11 | 24 | 143 | 278 |  |  |  | fragment |  | -33.89252, 150.76139 |  |
+| 2,224 | 35 | 12 | 34 | 310 |  |  |  | fragment |  | -33.93363, 150.86586 |  |
+| 2,096 | 24 | 14 | 4 | 68 |  |  |  | fragment |  | -33.95018, 151.10753 |  |
+| 2,094 | 12 | 92 | 24 | 71 |  |  |  | fragment |  | -33.71768, 150.86251 |  |
+| 2,093 | 38 | 14 | 20 | 260 |  |  |  | fragment |  | -34.07368, 150.69242 |  |
+| 2,063 | 33 | 12 | 7 | 356 |  |  |  | fragment |  | -33.84332, 150.93971 |  |
+| 1,756 | 22 | 7 | 5 | 949 |  |  |  | fragment |  | -34.05439, 150.82187 |  |
+| 1,720 | 167 | 7 | 2 | 127 |  |  |  | fragment |  | -33.88403, 151.20658 |  |
+| 1,649 | 12 | 52 | 26 | 243 |  |  |  | fragment |  | -33.68472, 151.25672 |  |
+| 1,640 | 54 | 13 | 25 | 554 |  |  |  | fragment |  | -33.72345, 150.87187 |  |
+| 1,608 | 40 | 62 | 14 | 185 |  | 3 |  | fragment |  | -33.89491, 151.03717 | Rookwood Rd opp William Holmes St, YAGOONA (bus, 13); Rookwood Rd after William Holmes St, YAGOONA (bus, 13) |
+| 1,604 | 25 | 44 | 10 | 266 |  |  |  | fragment |  | -33.80142, 150.8875 |  |
+| 1,603 | 11 | 105 | 7 | 310 |  |  |  | fragment |  | -33.70752, 151.20592 |  |
+| 1,568 | 7 | 64 | 74 | 66 |  |  |  | fragment |  | -34.04193, 150.78371 |  |
+| 1,476 | 10 | 26 | 6 | 76 |  |  |  | fragment |  | -33.807, 150.95963 |  |
+| 1,469 | 9 | 47 | 11 | 151 |  |  |  | fragment |  | -33.94739, 150.96229 |  |
+| 1,458 | 16 | 15 | 6 | 2,361 |  |  |  | fragment |  | -33.92438, 151.17675 |  |
+| 1,428 | 6 | 20 | 5 | 398 |  |  |  | fragment |  | -33.81684, 150.79616 |  |
+| 1,418 | 32 | 25 | 28 | 55 |  |  |  | fragment |  | -33.59981, 150.78135 |  |
+| 1,303 | 14 | 5 | 4 | 131 |  |  |  | fragment |  | -33.72539, 151.04116 |  |
+| 1,274 | 22 | 52 | 4 | 76 |  |  |  | fragment |  | -33.85742, 151.07436 |  |
+| 1,269 | 26 | 20 | 8 | 70 |  |  |  | fragment |  | -33.71179, 150.31633 |  |
+| 1,266 | 35 | 13 | 4 | 524 |  |  |  | fragment |  | -33.91884, 151.18576 |  |
+| 1,254 | 4 | 42 | 27 | 132 |  |  |  | fragment |  | -33.64528, 150.78496 |  |
+| 1,236 | 6 | 12 | 20 | 132 |  |  |  | fragment |  | -33.98706, 150.80388 |  |
+| 1,208 | 28 | 17 | 6 | 475 |  |  |  | fragment |  | -33.76921, 150.82543 |  |
+| 1,184 | 7 | 77 | 56 | 63 |  |  |  | fragment |  | -33.78382, 150.72968 |  |
+| 1,173 | 19 | 215 | 14 | 280 |  |  |  | fragment |  | -33.85162, 151.19757 |  |
+| 1,172 | 24 | 21 | 48 | 59 |  |  |  | fragment |  | -33.72075, 150.68412 |  |
+| 1,162 | 40 | 22 | 22 | 42 |  | 1 |  | fragment |  | -33.92925, 150.96828 | Newbridge Rd opp Riverside Rd, MOOREBANK (bus, 2) |
+| 1,152 | 17 | 27 | 3 | 60 |  |  |  | fragment |  | -33.93819, 151.2118 |  |
+| 1,077 | 52 | 57 | 7 | 50 |  |  |  | fragment |  | -34.05478, 150.67158 |  |
+| 1,046 | 4 | 31 | 19 | 129 |  |  |  | fragment |  | -33.94864, 151.2162 |  |
+| 1,036 | 25 | 11 | 7 | 460 |  |  |  | fragment |  | -33.76543, 150.73805 |  |
+| 1,008 | 32 | 13 | 7 | 69 |  |  |  | fragment |  | -33.99067, 150.84479 |  |
+| 993 | 26 | 16 | 2 | 101 |  |  |  | fragment |  | -33.95377, 150.8637 |  |
+| 993 | 35 | 44 | 13 | 200 |  |  |  | fragment |  | -33.80476, 150.92443 |  |
+| 981 | 34 | 17 | 7 | 211 |  |  |  | fragment |  | -33.79187, 151.01752 | Redeemer Baptist School, Masons Dr, NORTH PARRAMATTA (bus, 39); Masons Dr opp Centre For Ministry, NORTH PARRAMATTA (bus, 2) |
+| 980 | 4 | 56 | 9 | 89 |  |  |  | fragment |  | -34.02285, 151.2136 |  |
+| 974 | 17 | 13 | 3 | 63 |  |  |  | fragment |  | -33.76894, 150.84577 |  |
+| 922 | 13 | 11 | 3 | 69 |  |  |  | fragment |  | -33.75807, 151.25242 | Goroka Park, Ethie Rd, BEACON HILL (bus, 1); Ethie Rd opp Goroka Park, BEACON HILL (bus, 0) |
+| 908 | 4 | 23 | 8 | 445 |  |  |  | fragment |  | -33.78383, 151.13272 |  |
+| 897 | 30 | 156 | 8 | 165 |  | 1 |  | fragment |  | -33.79027, 151.01696 | Tara Anglican School for Girls, Denistone Rd, NORTH PARRAMATTA (bus, 22) |
+| 869 | 32 | 11 | 1 | 147 |  |  |  | fragment |  | -33.8698, 151.11661 |  |
+| 791 | 6 | 10 | 6 | 134 |  |  |  | fragment |  | -33.69683, 151.21687 |  |
+| 787 | 3 | 161 | 22 | 63 |  |  |  | fragment |  | -33.70401, 150.55407 |  |
+| 779 | 11 | 58 | 4 | 124 |  |  |  | fragment |  | -33.61662, 150.81325 |  |
+| 777 | 6 | 14 | 5 | 77 |  |  |  | fragment |  | -33.98654, 150.86794 |  |
+| 762 | 4 | 27 | 18 | 157 |  |  |  | fragment |  | -33.9143, 151.23211 |  |
+| 747 | 5 | 140 | 2 | 122 |  |  |  | fragment |  | -33.80415, 150.91869 |  |
+| 716 | 4 | 35 | 5 | 333 |  |  |  | fragment |  | -33.92618, 150.87362 |  |
+| 702 | 17 | 27 | 3 | 111 |  |  |  | fragment |  | -34.02117, 150.83713 |  |
+| 702 | 19 | 79 | 3 | 465 |  |  |  | fragment |  | -33.96149, 151.25322 |  |
+| 698 | 11 | 226 | 36 | 112 |  |  |  | fragment |  | -33.94515, 151.18416 |  |
+| 693 | 14 | 72 | 3 | 153 |  |  |  | fragment |  | -33.67985, 151.30886 |  |
+| 692 | 3 | 78 | 5 | 537 |  |  |  | fragment |  | -34.03386, 150.75144 |  |
+| 684 | 8 | 66 | 4 | 551 |  |  |  | fragment |  | -34.03087, 151.13033 |  |
+| 683 | 37 | 49 | 1 | 1 |  | 1 |  | fragment |  | -33.63039, 150.27739 | Mountains Christian College Bus Bay, BLACKHEATH (bus, 48) |
+| 674 | 14 | 90 | 10 | 759 |  |  |  | fragment |  | -33.74805, 151.13485 |  |
+| 671 | 8 | 10 | 2 | 276 |  |  |  | fragment |  | -33.67777, 151.28729 |  |
+| 669 | 20 | 556 | 0 | 0 |  |  | **1** | place | Shark Island | -33.85936, 151.2579 |  |
+| 668 | 2 | 143 | 26 | 86 |  |  |  | fragment |  | -33.63012, 150.79108 |  |
+| 666 | 4 | 18 | 3 | 126 |  |  |  | fragment |  | -33.72972, 151.05728 |  |
+| 662 | 15 | 99 | 4 | 232 |  |  |  | fragment |  | -33.70892, 150.95174 |  |
+| 660 | 24 | 12 | 2 | 631 |  |  |  | fragment |  | -33.73144, 150.97073 |  |
+| 658 | 20 | 16 | 3 | 981 |  |  |  | fragment |  | -33.78435, 151.12134 |  |
+| 653 | 21 | 62 | 3 | 160 |  |  |  | fragment |  | -33.80749, 151.05076 |  |
+| 639 | 10 | 28 | 5 | 381 |  |  |  | fragment |  | -33.84547, 150.87498 |  |
+| 629 | 8 | 44 | 5 | 228 |  |  |  | fragment |  | -33.74173, 150.69134 |  |
+| 627 | 11 | 35 | 2 | 271 |  |  |  | fragment |  | -33.76334, 151.26099 |  |
+| 594 | 14 | 24 | 4 | 259 |  |  |  | fragment |  | -33.81937, 150.783 |  |
+| 580 | 2 | 90 | 1 | 64 |  |  |  | fragment |  | -33.74141, 150.76161 |  |
+| 577 | 7 | 40 | 2 | 76 |  |  |  | fragment |  | -33.85852, 151.07626 |  |
+| 567 | 9 | 14 | 7 | 558 |  |  |  | fragment |  | -33.96116, 151.21686 |  |
+| 559 | 10 | 20 | 6 | 143 |  |  |  | fragment |  | -34.04793, 151.09517 |  |
+| 546 | 4 | 13 | 4 | 79 |  |  |  | fragment |  | -33.92222, 151.21536 |  |
+| 540 | 22 | 14 | 4 | 123 |  |  |  | fragment |  | -33.73995, 151.00569 |  |
+| 535 | 7 | 9 | 1 | 220 |  |  |  | fragment |  | -33.73224, 150.97378 |  |
+| 530 | 11 | 24 | 9 | 76 |  |  |  | fragment |  | -33.68982, 151.26964 |  |
+| 511 | 2 | 54 | 9 | 99 |  |  |  | fragment |  | -33.63771, 150.78513 |  |
+| 511 | 10 | 29 | 4 | 3,756 |  | 1 |  | fragment |  | -33.91579, 151.03886 | Bankstown Central, North Tce, Stand F, BANKSTOWN (bus, 13) |
+| 509 | 7 | 60 | 4 | 173 |  |  |  | fragment |  | -33.77694, 151.10476 |  |
+| 506 | 3 | 205 | 13 | 101 |  |  |  | fragment |  | -34.04989, 150.67441 |  |
+| 501 | 7 | 37 | 7 | 1,088 |  |  |  | fragment |  | -33.86047, 150.90369 |  |
+| 495 | 19 | 20 | 3 | 75 |  |  |  | fragment |  | -33.71915, 150.9354 |  |
+| 493 | 27 | 25 | 1 | 90 |  |  |  | fragment |  | -33.74587, 150.77924 |  |
+| 489 | 18 | 88 | 4 | 69 |  |  |  | fragment |  | -33.74571, 151.24846 |  |
+| 489 | 6 | 17 | 4 | 388 |  |  |  | fragment |  | -33.94544, 151.03266 |  |
+| 488 | 8 | 5 | 1 | 107 |  |  |  | fragment |  | -33.72931, 150.92193 |  |
+| 484 | 3 | 5 | 1 | 81 |  |  |  | fragment |  | -34.03904, 150.82873 |  |
+| 478 | 7 | 50 | 5 | 306 |  |  |  | fragment |  | -33.85049, 150.88882 |  |
+| 473 | 7 | 60 | 2 | 91 |  |  |  | fragment |  | -33.93246, 150.99663 |  |
+| 470 | 2 | 9 | 3 | 288 |  |  |  | fragment |  | -33.9197, 150.9655 |  |
+| 460 | 22 | 14 | 3 | 76 |  |  |  | fragment |  | -33.90733, 151.05354 |  |
+| 460 | 8 | 24 | 1 | 28 |  | 1 |  | fragment |  | -34.04209, 150.7522 | Narellan Rd opp Alamein Ave, SMEATON GRANGE (bus, 25) |
+| 457 | 2 | 54 | 5 | 89 |  |  |  | fragment |  | -34.05457, 151.09281 |  |
+| 456 | 24 | 14 | 1 | 402 |  |  |  | fragment |  | -33.75333, 151.24836 |  |
+| 455 | 8 | 37 | 4 | 1,174 |  |  |  | fragment |  | -33.77912, 151.11371 |  |
+| 441 | 22 | 42 | 10 | 287 |  |  |  | fragment |  | -33.81249, 150.92302 |  |
+| 438 | 19 | 12 | 3 | 61 |  |  |  | fragment |  | -33.73812, 151.02864 |  |
+| 436 | 5 | 23 | 2 | 77 |  |  |  | fragment |  | -33.77771, 151.10947 |  |
+| 425 | 27 | 127 | 4 | 65 |  |  |  | fragment |  | -33.68757, 151.22478 |  |
+| 420 | 10 | 29 | 4 | 63 |  |  |  | fragment |  | -33.72724, 150.68315 |  |
+| 414 | 5 | 84 | 4 | 52 |  |  |  | fragment |  | -33.66107, 151.13383 |  |
+| 411 | 11 | 1 | 1 | 85 |  |  |  | fragment |  | -34.02846, 151.0566 |  |
+| 410 | 21 | 37 | 2 | 66 |  |  |  | fragment |  | -33.6863, 151.22577 |  |
+| 404 | 5 | 21 | 3 | 69 |  |  |  | fragment |  | -33.68491, 151.1164 |  |
+| 403 | 6 | 1,629 | 0 | 0 |  |  | **1** | place | Currawong Beach | -33.59652, 151.29896 |  |
+| 400 | 2 | 212 | 2 | 406 |  |  |  | fragment |  | -33.80735, 150.93038 |  |
+| 397 | 3 | 49 | 4 | 163 |  | 1 |  | fragment |  | -33.99794, 151.11605 | Princes Hwy opp Blake Ave, BLAKEHURST (bus, 17) |
+| 394 | 5 | 39 | 5 | 1,087 |  |  |  | fragment |  | -33.6722, 151.30475 |  |
+| 385 | 6 | 382 | 22 | 52 |  |  |  | fragment |  | -33.68573, 150.7336 |  |
+| 381 | 29 | 17 | 1 | 70 |  |  |  | fragment |  | -33.86208, 151.04364 |  |
+| 379 | 3 | 95 | 6 | 90 |  |  |  | fragment |  | -33.90384, 151.22092 |  |
+| 378 | 19 | 86 | 3 | 88 |  |  |  | fragment |  | -33.80258, 150.93592 |  |
+| 359 | 2 | 77 | 3 | 934 |  |  |  | fragment |  | -33.89814, 151.04692 |  |
+| 353 | 2 | 58 | 4 | 140 |  |  |  | fragment |  | -33.67283, 150.58848 |  |
+| 352 | 10 | 22 | 2 | 147 |  |  |  | fragment |  | -33.71385, 151.10729 |  |
+| 351 | 2 | 28 | 2 | 60 |  |  |  | fragment |  | -33.84626, 150.87529 |  |
+| 350 | 27 | 275 | 12 | 11 |  | 1 |  | fragment |  | -34.00847, 150.89716 | 42 Wills Rd, LONG POINT 2564 (bus, 1) |
+| 350 | 2 | 19 | 1 | 68 |  |  |  | fragment |  | -33.92406, 151.17828 |  |
+| 346 | 40 | 38 | 1 | 359 |  |  |  | fragment |  | -33.87659, 151.22297 |  |
+| 346 | 2 | 831 | 112 | 55 |  |  |  | fragment |  | -33.85905, 150.66689 |  |
+| 341 | 10 | 46 | 4 | 104 |  |  |  | fragment |  | -33.69713, 150.36294 |  |
+| 339 | 24 | 20 | 3 | 180 |  |  |  | fragment |  | -33.72922, 151.16487 |  |
+| 336 | 15 | 0 | 2 | 72 |  |  |  | fragment |  | -33.78739, 151.16202 |  |
+| 330 | 2 | 47 | 4 | 580 |  |  |  | fragment |  | -33.90913, 150.9211 |  |
+| 327 | 3 | 76 | 5 | 336 |  |  |  | fragment |  | -33.70257, 151.02812 |  |
+| 314 | 2 | 37 | 2 | 84 |  |  |  | fragment |  | -33.88567, 151.22517 |  |
+| 314 | 2 | 17 | 3 | 96 |  |  |  | fragment |  | -33.77125, 151.10778 |  |
+| 312 | 14 | 13 | 1 | 51 |  |  |  | fragment |  | -33.75988, 150.82799 |  |
+| 310 | 3 | 65 | 2 | 356 |  |  |  | fragment |  | -33.96051, 151.06374 |  |
+| 310 | 2 | 30 | 1 | 424 |  |  |  | fragment |  | -34.07184, 150.8067 |  |
+| 309 | 5 | 34 | 5 | 368 |  |  |  | fragment |  | -33.83228, 151.04379 |  |
+| 307 | 8 | 38 | 3 | 261 |  |  |  | fragment |  | -33.94579, 151.21245 |  |
+| 307 | 8 | 26 | 7 | 60 |  |  |  | fragment |  | -33.67394, 150.61446 | Winmalee HS, WINMALEE (bus, 143) |
+| 304 | 2 | 49 | 3 | 784 |  |  |  | fragment |  | -33.86725, 150.91092 |  |
+| 304 | 2 | 19 | 4 | 95 |  |  |  | fragment |  | -33.96329, 150.88067 |  |
+| 304 | 2 | 25 | 2 | 370 |  |  |  | fragment |  | -33.83597, 151.0254 |  |
+| 303 | 2 | 50 | 1 | 63 |  |  |  | fragment |  | -34.01985, 151.12023 |  |
+| 303 | 2 | 56 | 2 | 179 |  |  |  | fragment |  | -33.92752, 151.14623 |  |
+| 302 | 3 | 19 | 4 | 57 |  |  |  | fragment |  | -33.72646, 151.01622 |  |
+| 300 | 24 | 37 | 8 | 7 |  | 2 |  | fragment |  | -34.0061, 150.89674 | Wills Rd before Oakley Rd, LONG POINT 2564 (bus, 1); Wills Rd after Oakley Rd, LONG POINT 2564 (bus, 0) |
+| 296 | 2 | 125 | 5 | 52 |  |  |  | fragment |  | -33.72738, 151.15539 |  |
+| 294 | 9 | 24 | 4 | 112 |  |  |  | fragment |  | -33.85014, 151.15956 |  |
+| 293 | 15 | 20 | 3 | 235 |  |  |  | fragment |  | -34.02961, 151.08324 |  |
+| 292 | 2 | 95 | 6 | 68 |  |  |  | fragment |  | -33.76968, 151.01484 |  |
+| 292 | 3 | 26 | 1 | 51 |  |  |  | fragment |  | -33.72737, 151.03606 |  |
+| 291 | 14 | 36 | 4 | 294 |  |  |  | fragment |  | -33.69211, 151.09313 |  |
+| 291 | 2 | 107 | 7 | 396 |  |  |  | fragment |  | -33.76011, 150.77332 |  |
+| 288 | 6 | 67 | 5 | 83 |  |  |  | fragment |  | -34.08626, 150.56818 |  |
+| 287 | 6 | 58 | 4 | 57 |  |  |  | fragment |  | -33.76246, 151.08255 |  |
+| 286 | 3 | 84 | 3 | 617 |  |  |  | fragment |  | -33.75547, 151.24828 |  |
+| 285 | 8 | 15 | 2 | 95 |  |  |  | fragment |  | -33.93133, 150.99902 |  |
+| 283 | 26 | 10 | 4 | 56 |  |  |  | fragment |  | -33.96293, 150.94271 |  |
+| 282 | 3 | 0 | 2 | 293 |  |  |  | fragment |  | -33.76964, 150.81629 |  |
+| 281 | 3 | 78 | 2 | 61 |  |  |  | fragment |  | -33.71807, 151.03254 |  |
+| 280 | 2 | 1 | 1 | 55 |  |  |  | fragment |  | -33.87377, 151.01427 |  |
+| 279 | 3 | 25 | 1 | 92 |  |  |  | fragment |  | -33.92397, 151.20963 |  |
+| 277 | 3 | 66 | 5 | 263 |  |  |  | fragment |  | -33.87153, 151.00451 |  |
+| 276 | 10 | 44 | 3 | 110 |  |  |  | fragment |  | -33.69096, 150.54386 |  |
+| 276 | 6 | 42 | 5 | 90 |  |  |  | fragment |  | -33.86241, 150.99501 |  |
+| 274 | 14 | 19 | 3 | 102 |  |  |  | fragment |  | -33.79295, 150.97671 |  |
+| 272 | 4 | 27 | 3 | 50 |  |  |  | fragment |  | -33.72226, 150.34263 |  |
+| 272 | 2 | 33 | 5 | 69 |  |  |  | fragment |  | -33.69239, 151.21922 |  |
+| 270 | 3 | 51 | 3 | 203 |  |  |  | fragment |  | -34.05541, 150.81777 |  |
+| 270 | 8 | 25 | 5 | 112 |  |  |  | fragment |  | -33.78086, 151.13427 |  |
+| 266 | 9 | 32 | 2 | 64 |  |  |  | fragment |  | -33.92963, 151.00057 |  |
+| 266 | 10 | 47 | 2 | 87 |  |  |  | fragment |  | -33.76628, 150.6174 | Glenbrook Public School, Woodville St, GLENBROOK (bus, 48) |
+| 265 | 3 | 171 | 6 | 83 |  |  |  | fragment |  | -33.74558, 151.01689 |  |
+| 262 | 9 | 12 | 3 | 60 |  |  |  | fragment |  | -34.07504, 151.05634 |  |
+| 262 | 3 | 54 | 3 | 54 |  |  |  | fragment |  | -33.66886, 151.12022 |  |
+| 262 | 9 | 63 | 2 | 76 |  |  |  | fragment |  | -33.95641, 151.00739 |  |
+| 261 | 5 | 16 | 3 | 137 |  |  |  | fragment |  | -33.7241, 150.92427 |  |
+| 259 | 6 | 18 | 4 | 81 |  |  |  | fragment |  | -33.85919, 151.07227 |  |
+| 258 | 8 | 16 | 1 | 204 |  |  |  | fragment |  | -33.73017, 150.90251 |  |
+| 258 | 4 | 123 | 4 | 81 |  |  |  | fragment |  | -33.69913, 151.11635 |  |
+| 255 | 2 | 19 | 2 | 186 |  |  |  | fragment |  | -33.89929, 151.2434 |  |
+| 254 | 3 | 11 | 4 | 67 |  |  |  | fragment |  | -33.73219, 151.22707 |  |
+| 253 | 2 | 45 | 1 | 129 |  |  |  | fragment |  | -34.04251, 150.75379 |  |
+| 249 | 2 | 35 | 1 | 270 |  |  |  | fragment |  | -33.8465, 151.0436 |  |
+| 241 | 7 | 9 | 2 | 54 |  |  |  | fragment |  | -33.82535, 151.16993 |  |
+| 240 | 6 | 101 | 1 | 42 |  |  | **1** | fragment | a shared path on Johnstons Bay, between Balmain East and Pyrmont (by position) | -33.86173, 151.18594 |  |
+| 238 | 2 | 65 | 1 | 147 |  |  |  | fragment |  | -33.8131, 151.04003 |  |
+| 238 | 9 | 58 | 3 | 109 |  |  |  | fragment |  | -33.92655, 151.22431 |  |
+| 236 | 4 | 18 | 2 | 54 |  |  |  | fragment |  | -33.95834, 151.05782 |  |
+| 234 | 4 | 5 | 1 | 92 |  |  |  | fragment |  | -33.93614, 151.06957 |  |
+| 234 | 3 | 97 | 5 | 99 |  |  |  | fragment |  | -33.73626, 151.028 |  |
+| 233 | 4 | 16 | 3 | 162 |  |  |  | fragment |  | -33.75397, 150.91454 |  |
+| 232 | 5 | 3 | 2 | 179 |  |  |  | fragment |  | -33.82713, 151.02071 |  |
+| 232 | 2 | 13 | 1 | 66 |  |  |  | fragment |  | -33.91923, 151.13353 |  |
+| 231 | 2 | 82 | 2 | 55 |  |  |  | fragment |  | -33.93505, 151.2002 |  |
+| 231 | 9 | 35 | 3 | 564 |  |  |  | fragment |  | -34.05357, 150.82058 |  |
+| 230 | 2 | 84 | 1 | 123 |  |  |  | fragment |  | -33.91766, 150.83917 |  |
+| 219 | 9 | 46 | 2 | 152 |  |  |  | fragment |  | -33.85595, 150.9381 |  |
+| 218 | 3 | 21 | 1 | 478 |  |  |  | fragment |  | -33.91974, 151.09898 |  |
+| 217 | 15 | 96 | 5 | 53 |  |  |  | fragment |  | -33.69457, 150.57935 |  |
+| 216 | 3 | 16 | 1 | 103 |  |  |  | fragment |  | -33.81414, 151.01523 |  |
+| 214 | 5 | 7 | 1 | 30 |  | 1 |  | fragment |  | -33.80738, 151.22956 | Sailors Bay Rd opp Clive Park, NORTHBRIDGE (bus, 0) |
+| 213 | 7 | 34 | 2 | 88 |  |  |  | fragment |  | -33.95669, 150.99193 | East Hills Girls Technology High School, Lucas Rd, EAST HILLS (bus, 48) |
+| 212 | 16 | 66 | 2 | 125 |  |  |  | fragment |  | -33.81966, 150.95164 |  |
+| 212 | 2 | 71 | 2 | 56 |  |  |  | fragment |  | -34.03331, 150.813 |  |
+| 212 | 2 | 30 | 2 | 69 |  |  |  | fragment |  | -33.9101, 150.92326 |  |
+| 212 | 5 | 27 | 2 | 5 |  | 1 |  | fragment |  | -33.70644, 150.52668 | Great Western Hwy opp Bellevue Rd, FAULCONBRIDGE (bus, 7) |
+| 212 | 2 | 70 | 2 | 104 |  |  |  | fragment |  | -33.74416, 151.26689 |  |
+| 209 | 14 | 1 | 1 | 80 | 1 |  |  | fragment |  | -34.07199, 150.7971 | Macarthur Station (rail, 5,491) |
+| 208 | 6 | 48 | 1 | 107 |  |  |  | fragment |  | -33.94474, 151.14844 |  |
+| 207 | 2 | 39 | 1 | 60 |  |  |  | fragment |  | -33.71965, 150.94306 |  |
+| 205 | 11 | 22 | 2 | 69 |  |  |  | fragment |  | -34.00598, 151.00949 |  |
+| 202 | 6 | 108 | 4 | 166 |  |  |  | fragment |  | -33.81255, 150.95448 |  |
+| 199 | 2 | 40 | 1 | 315 |  |  |  | fragment |  | -33.89083, 151.18148 |  |
+| 199 | 3 | 65 | 3 | 456 |  |  |  | fragment |  | -33.772, 151.01016 |  |
+| 196 | 3 | 63 | 4 | 61 |  |  |  | fragment |  | -33.7954, 151.23769 |  |
+| 195 | 2 | 50 | 2 | 201 |  |  |  | fragment |  | -33.90881, 150.94046 |  |
+| 195 | 2 | 83 | 2 | 59 |  |  |  | fragment |  | -33.73227, 151.15496 |  |
+| 192 | 12 | 318 | 11 | 55 |  |  |  | fragment |  | -33.91025, 151.23099 |  |
+| 192 | 14 | 26 | 1 | 187 |  |  |  | fragment |  | -33.7449, 150.69035 |  |
+| 191 | 5 | 86 | 4 | 66 |  |  |  | fragment |  | -33.84277, 150.89692 |  |
+| 191 | 5 | 37 | 2 | 197 |  |  |  | fragment |  | -33.72885, 150.97531 |  |
+| 191 | 5 | 67 | 5 | 377 |  |  |  | fragment |  | -34.03903, 150.76254 |  |
+| 190 | 2 | 49 | 1 | 81 |  |  |  | fragment |  | -33.84231, 151.20877 |  |
+| 188 | 3 | 18 | 1 | 94 |  |  |  | fragment |  | -33.81288, 150.96176 |  |
+| 186 | 16 | 2 | 1 | 92 |  |  |  | fragment |  | -33.76836, 150.82213 |  |
+| 186 | 10 | 23 | 3 | 600 |  |  |  | fragment |  | -33.84017, 151.19496 |  |
+| 185 | 21 | 35 | 2 | 98 |  |  |  | fragment |  | -33.96386, 150.99645 |  |
+| 183 | 4 | 59 | 6 | 139 |  | 1 |  | fragment |  | -33.6666, 150.90033 | Windsor Rd at Nelson Rd, BOX HILL (bus, 19) |
+| 181 | 2 | 158 | 1 | 235 |  |  |  | fragment |  | -33.96139, 151.25225 |  |
+| 180 | 2 | 3 | 1 | 182 |  |  |  | fragment |  | -33.94591, 151.1908 |  |
+| 178 | 2 | 64 | 5 | 60 |  |  |  | fragment |  | -33.68417, 151.25483 |  |
+| 178 | 2 | 18 | 1 | 199 |  |  |  | fragment |  | -33.91815, 151.03274 |  |
+| 177 | 8 | 21 | 1 | 285 |  |  |  | fragment |  | -33.89516, 151.20255 |  |
+| 176 | 6 | 33 | 5 | 121 |  |  |  | fragment |  | -33.9007, 151.00495 |  |
+| 174 | 3 | 101 | 6 | 383 |  |  |  | fragment |  | -33.84117, 150.88382 |  |
+| 172 | 3 | 21 | 3 | 599 |  |  |  | fragment |  | -33.90346, 151.19749 |  |
+| 172 | 2 | 39 | 2 | 81 |  |  |  | fragment |  | -33.78256, 150.82861 |  |
+| 170 | 20 | 22 | 1 | 60 |  |  |  | fragment |  | -33.85662, 151.21519 |  |
+| 170 | 2 | 70 | 2 | 110 |  |  |  | fragment |  | -33.95944, 150.88429 |  |
+| 170 | 2 | 189 | 16 | 611 |  |  |  | fragment |  | -33.70822, 151.21244 |  |
+| 169 | 3 | 46 | 2 | 89 |  |  |  | fragment |  | -33.71276, 150.32349 |  |
+| 169 | 7 | 23 | 1 | 74 |  |  |  | fragment |  | -33.9871, 150.89661 |  |
+| 169 | 2 | 91 | 4 | 428 |  |  |  | fragment |  | -33.95369, 151.20991 |  |
+| 167 | 2 | 94 | 6 | 115 |  |  |  | fragment |  | -33.69631, 150.57712 |  |
+| 164 | 2 | 46 | 3 | 156 |  |  |  | fragment |  | -34.03017, 151.10388 |  |
+| 163 | 3 | 218 | 2 | 220 |  |  |  | fragment |  | -33.80441, 150.82942 |  |
+| 163 | 2 | 101 | 2 | 53 |  |  |  | fragment |  | -33.82582, 150.9424 |  |
+| 161 | 2 | 85 | 3 | 156 |  |  |  | fragment |  | -33.71977, 151.1115 |  |
+| 161 | 3 | 141 | 3 | 56 |  |  |  | fragment |  | -33.73753, 151.02924 |  |
+| 160 | 10 | 19 | 1 | 461 |  |  |  | fragment |  | -33.86107, 151.17245 |  |
+| 160 | 4 | 34 | 3 | 175 |  |  |  | fragment |  | -33.9479, 151.02547 |  |
+| 160 | 2 | 19 | 2 | 56 |  |  |  | fragment |  | -33.97964, 150.80389 |  |
+| 160 | 2 | 39 | 1 | 56 |  |  |  | fragment |  | -34.02697, 151.08955 |  |
+| 158 | 7 | 44 | 2 | 78 |  |  |  | fragment |  | -33.72686, 151.0985 |  |
+| 158 | 2 | 40 | 1 | 169 |  |  |  | fragment |  | -33.82987, 151.04671 |  |
+| 156 | 2 | 68 | 2 | 63 |  |  |  | fragment |  | -33.95092, 150.81991 |  |
+| 155 | 11 | 15 | 1 | 481 |  |  |  | fragment |  | -33.92125, 150.92338 |  |
+| 154 | 25 | 65 | 1 | 64 |  |  |  | fragment |  | -33.76917, 151.09722 |  |
+| 154 | 2 | 30 | 4 | 295 |  |  |  | fragment |  | -33.93935, 150.88758 |  |
+| 151 | 7 | 327 | 9 | 73 |  |  |  | fragment |  | -33.91015, 151.2308 |  |
+| 150 | 5 | 113 | 3 | 96 |  |  |  | fragment |  | -33.86595, 151.01736 |  |
+| 148 | 11 | 109 | 1 | 310 |  |  |  | fragment |  | -33.96257, 151.25404 |  |
+| 148 | 9 | 24 | 1 | 55 |  |  |  | fragment |  | -33.87893, 151.12884 |  |
+| 147 | 2 | 27 | 2 | 143 |  |  |  | fragment |  | -33.92818, 150.90876 |  |
+| 146 | 4 | 23 | 2 | 105 |  |  |  | fragment |  | -33.8568, 150.94204 |  |
+| 144 | 8 | 27 | 2 | 518 |  |  |  | fragment |  | -33.89985, 151.06589 |  |
+| 144 | 2 | 11 | 2 | 53 |  |  |  | fragment |  | -33.79007, 151.18692 |  |
+| 144 | 2 | 51 | 3 | 76 |  |  |  | fragment |  | -33.90376, 151.0308 |  |
+| 144 | 4 | 45 | 2 | 178 |  |  |  | fragment |  | -33.75577, 150.71379 |  |
+| 144 | 11 | 36 | 1 | 192 |  |  |  | fragment |  | -33.76554, 150.82733 |  |
+| 144 | 2 | 164 | 15 | 52 |  |  |  | fragment |  | -33.70579, 150.54963 |  |
+| 144 | 4 | 32 | 2 | 133 |  |  |  | fragment |  | -33.95646, 151.0058 |  |
+| 144 | 3 | 59 | 3 | 93 |  |  |  | fragment |  | -33.78145, 150.68433 |  |
+| 143 | 19 | 31 | 3 | 225 |  |  |  | fragment |  | -33.81281, 150.92216 |  |
+| 142 | 2 | 93 | 2 | 185 |  |  |  | fragment |  | -33.7767, 150.95367 |  |
+| 141 | 2 | 68 | 1 | 179 |  |  |  | fragment |  | -33.92341, 150.91697 |  |
+| 140 | 4 | 74 | 3 | 255 |  |  |  | fragment |  | -33.66871, 151.30274 |  |
+| 140 | 8 | 9 | 1 | 161 |  |  |  | fragment |  | -34.06289, 150.82384 |  |
+| 140 | 4 | 120 | 4 | 80 |  |  |  | fragment |  | -33.74519, 151.13841 |  |
+| 140 | 2 | 35 | 2 | 413 |  |  |  | fragment |  | -33.73586, 150.96293 |  |
+| 138 | 3 | 22 | 1 | 246 |  |  |  | fragment |  | -33.96821, 151.11076 |  |
+| 136 | 8 | 52 | 2 | 57 |  |  |  | fragment |  | -33.98168, 151.23748 |  |
+| 136 | 2 | 1 | 2 | 65 |  |  |  | fragment |  | -33.75717, 151.25269 |  |
+| 135 | 2 | 48 | 6 | 80 |  |  |  | fragment |  | -33.68409, 151.26007 |  |
+| 135 | 2 | 86 | 4 | 196 |  |  |  | fragment |  | -33.95883, 150.87767 |  |
+| 135 | 2 | 119 | 2 | 96 |  |  |  | fragment |  | -33.92869, 150.87137 |  |
+| 134 | 2 | 51 | 1 | 372 |  |  |  | fragment |  | -33.8786, 151.12984 |  |
+| 133 | 3 | 149 | 8 | 52 |  |  |  | fragment |  | -33.74351, 151.24787 |  |
+| 132 | 5 | 25 | 2 | 30 |  | 1 |  | fragment |  | -33.7786, 150.81056 | Great Western Hwy before John Hines Ave, MINCHINBURY (bus, 18) |
+| 129 | 14 | 59 | 4 | 191 |  |  |  | fragment |  | -33.95823, 151.01773 |  |
+| 128 | 3 | 62 | 2 | 72 |  |  |  | fragment |  | -33.71844, 151.10086 |  |
+| 126 | 5 | 28 | 1 | 1,139 |  |  |  | fragment |  | -33.91969, 150.92456 | Westfield Liverpool, Elizabeth Dr Stand A, LIVERPOOL (bus, 22) |
+| 126 | 3 | 26 | 1 | 108 |  |  |  | fragment |  | -33.91306, 151.02793 |  |
+| 126 | 2 | 33 | 4 | 54 |  |  |  | fragment |  | -33.75362, 150.68351 |  |
+| 125 | 9 | 14 | 1 | 148 |  |  |  | fragment |  | -33.76363, 151.21997 |  |
+| 125 | 6 | 20 | 2 | 54 |  |  |  | fragment |  | -33.72211, 151.28437 |  |
+| 125 | 2 | 67 | 1 | 98 |  |  |  | fragment |  | -34.04229, 150.75297 |  |
+| 124 | 3 | 36 | 1 | 168 |  |  |  | fragment |  | -33.88242, 151.23418 |  |
+| 124 | 2 | 43 | 1 | 55 |  |  |  | fragment |  | -33.90454, 150.91311 |  |
+| 123 | 2 | 2 | 1 | 59 |  |  |  | fragment |  | -33.90173, 151.06397 |  |
+| 122 | 6 | 20 | 1 | 184 |  |  |  | fragment |  | -34.08428, 150.8131 |  |
+| 122 | 7 | 548 | 1 | 75 |  |  | **1** | place | Fort Denison | -33.85474, 151.2255 |  |
+| 122 | 2 | 44 | 1 | 66 |  |  |  | fragment |  | -33.78177, 150.81862 |  |
+| 122 | 2 | 22 | 2 | 246 |  |  |  | fragment |  | -33.72855, 150.98001 |  |
+| 122 | 2 | 65 | 3 | 152 |  |  |  | fragment |  | -33.97657, 150.90035 |  |
+| 121 | 2 | 61 | 3 | 98 |  |  |  | fragment |  | -33.97313, 151.25547 |  |
+| 120 | 2 | 7 | 2 | 184 |  |  |  | fragment |  | -33.79194, 151.19562 |  |
+| 120 | 2 | 84 | 1 | 158 |  |  |  | fragment |  | -34.02593, 151.11919 |  |
+| 118 | 10 | 54 | 2 | 60 |  |  |  | fragment |  | -33.77802, 151.13463 |  |
+| 118 | 6 | 18 | 2 | 91 |  |  |  | fragment |  | -33.94484, 151.14939 |  |
+| 116 | 2 | 16 | 1 | 107 |  |  |  | fragment |  | -33.93323, 151.05288 |  |
+| 116 | 3 | 50 | 2 | 51 |  |  |  | fragment |  | -33.79032, 150.67419 |  |
+| 116 | 2 | 22 | 2 | 77 |  |  |  | fragment |  | -34.03978, 151.05281 |  |
+| 114 | 4 | 114 | 3 | 53 |  |  |  | fragment |  | -33.97244, 150.81371 |  |
+| 112 | 2 | 42 | 1 | 143 |  |  |  | fragment |  | -33.70232, 151.209 |  |
+| 112 | 5 | 36 | 5 | 191 |  |  |  | fragment |  | -33.82607, 150.92194 |  |
+| 111 | 4 | 56 | 5 | 89 |  |  |  | fragment |  | -33.65181, 151.30264 |  |
+| 111 | 12 | 44 | 2 | 63 |  |  |  | fragment |  | -34.03896, 151.0929 |  |
+| 110 | 9 | 10 | 1 | 339 |  |  |  | fragment |  | -33.87912, 151.1592 |  |
+| 110 | 6 | 60 | 3 | 98 |  |  |  | fragment |  | -33.88947, 150.97202 |  |
+| 108 | 2 | 57 | 1 | 159 |  |  |  | fragment |  | -33.72776, 151.16646 |  |
+| 108 | 2 | 17 | 2 | 122 |  |  |  | fragment |  | -33.75264, 150.99018 |  |
+| 106 | 2 | 35 | 3 | 633 |  |  |  | fragment |  | -34.05861, 150.81619 |  |
+| 106 | 14 | 20 | 1 | 104 |  |  |  | fragment |  | -34.03494, 151.06519 |  |
+| 103 | 4 | 24 | 2 | 2,120 |  |  |  | fragment |  | -33.88072, 151.20541 |  |
+| 103 | 2 | 11 | 1 | 75 |  |  |  | fragment |  | -33.76963, 151.10579 |  |
+| 102 | 4 | 43 | 1 | 78 |  |  |  | fragment |  | -33.70129, 150.92768 |  |
+| 101 | 8 | 43 | 6 | 225 |  |  |  | fragment |  | -33.67855, 151.26008 | Hamazkaine Arshak & Sophie Galstaun School, Sophie Ave, INGLESIDE (bus, 123) |
+| 100 | 7 | 69 | 1 | 78 |  |  |  | fragment |  | -33.77894, 151.10425 |  |
+| 99 | 8 | 25 | 1 | 445 |  |  |  | fragment |  | -33.83351, 151.01309 |  |
+| 99 | 4 | 67 | 5 | 63 |  | 2 |  | fragment |  | -33.62023, 150.27545 | Weber's Nursery, Great Western Hwy, BLACKHEATH (bus, 2); Great Western Hwy opp Weber's Nursery, BLACKHEATH (bus, 2) |
+| 99 | 10 | 21 | 1 | 80 |  |  |  | fragment |  | -33.77547, 151.29246 |  |
+| 98 | 15 | 55 | 1 | 114 |  |  |  | fragment |  | -33.76925, 151.09744 |  |
+| 98 | 4 | 26 | 3 | 106 |  |  |  | fragment |  | -33.7574, 150.83257 |  |
+| 98 | 2 | 151 | 1 | 103 |  |  |  | fragment |  | -33.93828, 151.20272 |  |
+| 98 | 6 | 14 | 1 | 1 |  | 1 |  | fragment |  | -33.79488, 150.70583 | Cross Rd Penrith Anglican College, ORCHARD HILLS (bus, 202) |
+| 98 | 3 | 15 | 1 | 90 |  |  |  | fragment |  | -33.9178, 150.92262 |  |
+| 97 | 19 | 9 | 0 | 0 |  | 1 |  | fragment |  | -34.0192, 151.12283 | Taren Point Public School, Toorak Ave, TAREN POINT (bus, 14) |
+| 96 | 2 | 34 | 1 | 69 |  |  |  | fragment |  | -33.73027, 151.12261 |  |
+| 96 | 2 | 18 | 3 | 80 |  |  |  | fragment |  | -33.88247, 151.2646 |  |
+| 96 | 2 | 5 | 1 | 85 |  |  |  | fragment |  | -33.72552, 150.99893 |  |
+| 95 | 6 | 5 | 1 | 136 |  |  |  | fragment |  | -33.91785, 150.92338 |  |
+| 95 | 2 | 33 | 1 | 177 |  |  |  | fragment |  | -33.90867, 151.03052 |  |
+| 92 | 8 | 23 | 2 | 60 |  |  |  | fragment |  | -33.98248, 151.14755 |  |
+| 92 | 6 | 19 | 1 | 708 |  |  |  | fragment |  | -33.88348, 151.20149 | Harris St before Broadway, ULTIMO (bus, 259) |
+| 90 | 4 | 34 | 4 | 220 |  |  | **1** | fragment | Bayview's marina jetty | -33.6589, 151.29881 |  |
+| 90 | 8 | 9 | 1 | 151 |  |  |  | fragment |  | -33.98914, 151.14637 |  |
+| 90 | 2 | 107 | 4 | 71 |  |  |  | fragment |  | -33.7086, 151.21567 |  |
+| 89 | 14 | 47 | 7 | 116 |  |  |  | fragment |  | -33.74088, 151.26721 |  |
+| 89 | 2 | 77 | 8 | 157 |  |  |  | fragment |  | -33.72947, 151.23285 |  |
+| 88 | 10 | 12 | 0 | 0 | 1 |  |  | fragment |  | -33.86776, 151.21016 | Martin Place Station (rail, 74,189) |
+| 88 | 2 | 161 | 17 | 343 |  |  |  | fragment |  | -33.60081, 150.78728 |  |
+| 88 | 2 | 129 | 2 | 63 |  |  |  | fragment |  | -33.74431, 151.26756 |  |
+| 87 | 2 | 25 | 2 | 60 |  |  |  | fragment |  | -33.80273, 150.8831 |  |
+| 87 | 9 | 39 | 1 | 420 |  |  |  | fragment |  | -33.78415, 150.85411 |  |
+| 86 | 6 | 18 | 2 | 112 |  |  |  | fragment |  | -33.68459, 151.30727 |  |
+| 85 | 6 | 126 | 11 | 76 |  |  |  | fragment |  | -33.67378, 151.03249 |  |
+| 84 | 5 | 40 | 1 | 1,498 |  |  |  | fragment |  | -33.76635, 150.81976 |  |
+| 84 | 2 | 86 | 9 | 69 |  |  |  | fragment |  | -33.68339, 151.2846 |  |
+| 83 | 4 | 32 | 1 | 67 |  |  |  | fragment |  | -33.75898, 150.68305 |  |
+| 82 | 4 | 33 | 2 | 240 |  |  |  | fragment |  | -33.72182, 151.11981 |  |
+| 82 | 2 | 84 | 2 | 305 |  |  |  | fragment |  | -33.84949, 150.91504 |  |
+| 82 | 2 | 27 | 1 | 124 |  |  |  | fragment |  | -33.89478, 151.10814 |  |
+| 81 | 6 | 26 | 2 | 113 |  |  |  | fragment |  | -33.74866, 151.13583 |  |
+| 80 | 7 | 11 | 1 | 239 |  |  |  | fragment |  | -33.84726, 151.0454 |  |
+| 78 | 6 | 89 | 2 | 57 |  |  |  | fragment |  | -33.77462, 150.9703 |  |
+| 78 | 4 | 77 | 2 | 50 |  |  |  | fragment |  | -33.74973, 150.74311 |  |
+| 77 | 2 | 59 | 2 | 192 |  |  |  | fragment |  | -33.93944, 150.92134 |  |
+| 77 | 2 | 16 | 1 | 66 |  |  |  | fragment |  | -33.87748, 151.12247 |  |
+| 76 | 2 | 15 | 1 | 1,723 |  |  |  | fragment |  | -33.96647, 151.13617 | Bayside High School near President Ave, Princes Hwy, KOGARAH (bus, 2) |
+| 76 | 2 | 55 | 2 | 54 |  |  |  | fragment |  | -34.05762, 150.69277 |  |
+| 74 | 3 | 13 | 1 | 271 |  |  |  | fragment |  | -33.67354, 151.30948 |  |
+| 74 | 3 | 57 | 1 | 95 |  |  |  | fragment |  | -33.81094, 151.01328 |  |
+| 74 | 2 | 66 | 1 | 116 |  |  |  | fragment |  | -33.94093, 151.19861 |  |
+| 74 | 2 | 1 | 1 | 66 |  |  |  | fragment |  | -33.91884, 151.13346 |  |
+| 74 | 2 | 44 | 8 | 332 |  |  |  | fragment |  | -34.01561, 151.21299 |  |
+| 74 | 2 | 38 | 1 | 175 |  |  |  | fragment |  | -33.87187, 150.89004 |  |
+| 74 | 2 | 50 | 3 | 66 |  |  |  | fragment |  | -33.61553, 151.15217 |  |
+| 73 | 2 | 160 | 7 | 173 |  |  |  | fragment |  | -33.89486, 151.03457 |  |
+| 72 | 4 | 51 | 1 | 74 |  |  |  | fragment |  | -33.91118, 150.98494 |  |
+| 72 | 2 | 81 | 3 | 192 |  |  |  | fragment |  | -33.96154, 151.03832 |  |
+| 72 | 2 | 26 | 1 | 72 |  |  |  | fragment |  | -34.05668, 150.69278 |  |
+| 71 | 8 | 78 | 1 | 368 |  |  |  | fragment |  | -33.77413, 150.95624 |  |
+| 71 | 4 | 60 | 4 | 348 |  |  |  | fragment |  | -34.03104, 151.09868 |  |
+| 71 | 2 | 16 | 1 | 645 |  |  |  | fragment |  | -33.89714, 151.21212 |  |
+| 70 | 10 | 37 | 1 | 71 |  |  |  | fragment |  | -33.77014, 151.09738 |  |
+| 70 | 2 | 109 | 2 | 65 |  |  |  | fragment |  | -33.7255, 150.88122 |  |
+| 70 | 2 | 64 | 7 | 89 |  |  |  | fragment |  | -33.6981, 151.0274 |  |
+| 70 | 5 | 358 | 7 | 60 |  |  |  | fragment |  | -34.05288, 150.67539 |  |
+| 70 | 3 | 79 | 3 | 1,283 |  |  |  | fragment |  | -33.8498, 150.89801 |  |
+| 70 | 2 | 63 | 2 | 198 |  |  |  | fragment |  | -33.85558, 151.05931 |  |
+| 68 | 4 | 18 | 2 | 69 |  | 1 |  | fragment |  | -33.90265, 151.06482 | Roberts Rd at Oleander St, GREENACRE (bus, 3) |
+| 68 | 2 | 41 | 1 | 960 |  |  |  | fragment |  | -34.07467, 150.79845 |  |
+| 68 | 2 | 22 | 1 | 153 |  |  |  | fragment |  | -34.06942, 150.7291 |  |
+| 67 | 8 | 47 | 1 | 63 |  |  |  | fragment |  | -33.7383, 151.16621 |  |
+| 67 | 7 | 14 | 1 | 304 |  |  |  | fragment |  | -34.07731, 150.80538 |  |
+| 67 | 4 | 23 | 1 | 112 |  |  |  | fragment |  | -34.05274, 150.83047 |  |
+| 67 | 4 | 20 | 1 | 336 |  |  |  | fragment |  | -33.70705, 151.09761 |  |
+| 67 | 2 | 72 | 2 | 56 |  |  |  | fragment |  | -33.78787, 150.89335 |  |
+| 66 | 13 | 19 | 1 | 57 |  |  |  | fragment |  | -33.85118, 151.01203 |  |
+| 66 | 2 | 21 | 1 | 796 |  |  |  | fragment |  | -33.74271, 150.92331 |  |
+| 66 | 6 | 22 | 5 | 74 |  |  |  | fragment |  | -33.77861, 150.71307 |  |
+| 66 | 2 | 19 | 1 | 84 |  |  |  | fragment |  | -33.77429, 151.21608 |  |
+| 65 | 7 | 25 | 1 | 341 |  |  |  | fragment |  | -33.87075, 151.22901 |  |
+| 65 | 2 | 59 | 6 | 559 |  |  |  | fragment |  | -33.74339, 150.69574 |  |
+| 65 | 3 | 89 | 2 | 59 |  |  |  | fragment |  | -33.75004, 151.02738 |  |
+| 64 | 2 | 18 | 1 | 98 |  |  |  | fragment |  | -33.80642, 151.2862 |  |
+| 64 | 4 | 52 | 2 | 72 |  |  |  | fragment |  | -33.98842, 151.10257 |  |
+| 64 | 2 | 2 | 2 | 198 |  |  |  | fragment |  | -33.86735, 150.92196 |  |
+| 64 | 5 | 16 | 1 | 50 |  |  |  | fragment |  | -33.7763, 151.2923 |  |
+| 63 | 2 | 40 | 1 | 1,929 |  |  |  | fragment |  | -33.81144, 151.00482 |  |
+| 63 | 3 | 206 | 9 | 222 |  |  |  | fragment |  | -33.97161, 151.24529 |  |
+| 62 | 5 | 25 | 1 | 63 |  |  |  | fragment |  | -33.7331, 151.05969 |  |
+| 62 | 4 | 6 | 1 | 55 |  |  |  | fragment |  | -33.85867, 150.92224 |  |
+| 61 | 4 | 21 | 1 | 96 |  |  |  | fragment |  | -33.7655, 150.74074 |  |
+| 61 | 2 | 70 | 2 | 542 |  |  |  | fragment |  | -33.93631, 151.02922 |  |
+| 60 | 8 | 56 | 1 | 148 |  |  |  | fragment |  | -33.74473, 150.74107 |  |
+| 60 | 13 | 11 | 1 | 86 |  |  |  | fragment |  | -33.85315, 150.97805 |  |
+| 60 | 2 | 43 | 1 | 73 |  |  |  | fragment |  | -33.79005, 150.67158 |  |
+| 60 | 4 | 102 | 2 | 91 |  |  |  | fragment |  | -33.73277, 150.7058 |  |
+| 60 | 2 | 28 | 1 | 72 |  |  |  | fragment |  | -33.83705, 150.93641 |  |
+| 59 | 5 | 11 | 11 | 58 |  |  |  | fragment |  | -33.70955, 151.02128 |  |
+| 58 | 2 | 15 | 1 | 121 |  |  |  | fragment |  | -33.85781, 151.28215 |  |
+| 57 | 6 | 35 | 1 | 117 |  |  |  | fragment |  | -33.87067, 150.98487 |  |
+| 57 | 4 | 47 | 2 | 89 |  |  |  | fragment |  | -33.74926, 150.69013 |  |
+| 56 | 4 | 19 | 1 | 22 |  | 1 |  | fragment |  | -33.76402, 151.20599 | Warringah Rd opp Valley Rd, KILLARNEY HEIGHTS (bus, 83) |
+| 56 | 6 | 14 | 1 | 5,651 |  |  |  | fragment |  | -33.79699, 151.18392 |  |
+| 56 | 2 | 32 | 2 | 1,100 |  |  |  | fragment |  | -33.69595, 151.29699 |  |
+| 56 | 3 | 162 | 6 | 145 |  |  |  | fragment |  | -33.60024, 150.78286 |  |
+| 55 | 8 | 37 | 2 | 367 |  |  |  | fragment |  | -33.78117, 150.81727 |  |
+| 55 | 2 | 31 | 1 | 574 |  |  |  | fragment |  | -33.95886, 150.88503 |  |
+| 55 | 2 | 93 | 2 | 118 |  |  |  | fragment |  | -34.02313, 150.76632 |  |
+| 55 | 2 | 17 | 1 | 110 |  |  |  | fragment |  | -33.87593, 151.12653 |  |
+| 54 | 4 | 188 | 7 | 95 |  |  |  | fragment |  | -33.92045, 150.99528 |  |
+| 54 | 2 | 56 | 2 | 68 |  |  |  | fragment |  | -33.74385, 151.2689 |  |
+| 54 | 2 | 61 | 3 | 447 |  |  |  | fragment |  | -33.80567, 151.29216 |  |
+| 54 | 6 | 25 | 0 | 0 |  | 2 |  | fragment |  | -33.60034, 150.26618 |  |
+| 54 | 2 | 23 | 1 | 87 |  |  |  | fragment |  | -33.89117, 151.13324 |  |
+| 53 | 4 | 55 | 1 | 80 |  |  |  | fragment |  | -33.88691, 151.09352 |  |
+| 53 | 9 | 14 | 1 | 31 |  | 1 |  | fragment |  | -33.79756, 150.92611 | Blacktown Rd after Ellam Dr, TOONGABBIE (bus, 20) |
+| 53 | 11 | 24 | 1 | 54 |  |  |  | fragment |  | -33.87043, 151.0413 |  |
+| 52 | 11 | 52 | 1 | 193 |  |  |  | fragment |  | -33.89582, 151.20879 |  |
+| 52 | 14 | 5 | 1 | 50 |  |  |  | fragment |  | -33.72305, 150.72578 |  |
+| 52 | 2 | 2 | 2 | 184 |  |  |  | fragment |  | -33.91784, 151.16052 |  |
+| 51 | 5 | 54 | 1 | 12,270 |  |  |  | fragment |  | -33.81815, 151.00261 |  |
+| 51 | 2 | 4 | 1 | 199 |  |  |  | fragment |  | -33.7769, 151.12212 |  |
+| 51 | 2 | 12 | 2 | 63 |  |  |  | fragment |  | -33.91857, 151.22874 |  |
+| 51 | 2 | 94 | 2 | 57 |  |  |  | fragment |  | -33.84549, 151.02473 |  |
+| 50 | 4 | 18 | 1 | 198 |  |  |  | fragment |  | -33.89062, 151.19372 |  |
+| 50 | 2 | 115 | 5 | 76 |  |  |  | fragment |  | -33.6108, 150.82021 |  |
+| 50 | 12 | 59 | 1 | 118 |  |  |  | fragment |  | -33.94497, 151.20411 |  |
+| 50 | 2 | 90 | 2 | 1,046 |  |  |  | fragment |  | -33.91727, 151.19693 |  |
+| 49 | 5 | 57 | 1 | 1,519 |  |  |  | fragment |  | -33.77701, 151.12004 |  |
+| 49 | 4 | 24 | 2 | 178 |  |  |  | fragment |  | -33.95868, 151.21804 |  |
+| 49 | 4 | 33 | 1 | 102 |  |  |  | fragment |  | -33.75722, 150.82062 |  |
+| 49 | 2 | 134 | 4 | 160 |  |  |  | fragment |  | -33.98091, 151.14651 |  |
+| 49 | 4 | 95 | 2 | 74 |  |  |  | fragment |  | -33.71234, 150.35168 |  |
+| 48 | 11 | 28 | 2 | 105 |  |  |  | fragment |  | -33.93096, 151.1883 |  |
+| 48 | 4 | 30 | 2 | 54 |  |  |  | fragment |  | -33.92703, 150.8688 |  |
+| 48 | 2 | 163 | 6 | 403 |  |  |  | fragment |  | -33.73239, 150.69953 |  |
+| 48 | 2 | 81 | 1 | 105 |  |  |  | fragment |  | -33.94384, 151.20306 |  |
+| 48 | 7 | 54 | 1 | 91 |  |  |  | fragment |  | -33.71511, 151.10518 |  |
+| 47 | 11 | 37 | 1 | 196 |  |  |  | fragment |  | -33.82419, 151.00592 |  |
+| 47 | 11 | 8 | 1 | 76 |  |  |  | fragment |  | -33.9576, 150.95298 |  |
+| 47 | 4 | 99 | 2 | 235 |  |  |  | fragment |  | -33.74359, 150.69011 |  |
+| 47 | 6 | 20 | 1 | 146 |  |  |  | fragment |  | -33.69995, 150.56873 |  |
+| 46 | 2 | 100 | 4 | 265 |  |  |  | fragment |  | -33.78861, 150.89744 |  |
+| 46 | 2 | 30 | 2 | 450 |  |  |  | fragment |  | -33.93197, 151.02932 |  |
+| 46 | 2 | 148 | 4 | 115 |  |  |  | fragment |  | -33.94198, 150.87634 |  |
+| 46 | 2 | 15 | 1 | 129 |  |  |  | fragment |  | -33.72566, 151.09863 |  |
+| 46 | 2 | 46 | 3 | 86 |  |  |  | fragment |  | -33.7361, 150.64811 |  |
+| 45 | 6 | 11 | 2 | 70 |  |  |  | fragment |  | -33.88767, 151.20183 |  |
+| 44 | 4 | 125 | 7 | 116 |  |  |  | fragment |  | -33.72416, 150.87992 |  |
+| 44 | 2 | 23 | 1 | 268 |  |  |  | fragment |  | -33.95237, 150.85525 |  |
+| 44 | 5 | 31 | 1 | 1,329 |  |  |  | fragment |  | -33.87271, 151.09282 |  |
+| 44 | 2 | 41 | 2 | 85 |  |  |  | fragment |  | -33.85565, 150.88942 |  |
+| 44 | 3 | 23 | 0 | 0 |  | 1 |  | fragment |  | -33.90745, 150.86699 | The Valley Plaza, GREEN VALLEY (bus, 147) |
+| 44 | 2 | 71 | 2 | 619 |  |  |  | fragment |  | -33.75693, 150.68354 |  |
+| 43 | 5 | 25 | 0 | 0 | 1 |  |  | fragment |  | -33.88352, 151.20689 | Central Station (rail, 173,101) |
+| 42 | 4 | 6 | 1 | 173 |  |  |  | fragment |  | -34.03824, 151.11498 |  |
+| 42 | 2 | 25 | 1 | 460 |  |  |  | fragment |  | -33.85103, 151.15345 |  |
+| 42 | 2 | 0 | 1 | 71 |  |  |  | fragment |  | -33.9766, 150.89771 |  |
+| 42 | 5 | 24 | 1 | 791 | 2 |  |  | fragment |  | -33.96745, 151.10253 | Hurstville Station (rail, 36,166) |
+| 42 | 2 | 53 | 3 | 73 |  |  |  | fragment |  | -33.91696, 151.17492 |  |
+| 42 | 4 | 47 | 1 | 104 |  |  |  | fragment |  | -33.79874, 151.12597 |  |
+| 42 | 4 | 64 | 1 | 92 |  | 1 |  | fragment |  | -33.75631, 150.71035 | Kradle 2 Krayons, High St, PENRITH (bus, 11) |
+| 42 | 5 | 18 | 1 | 90 |  |  |  | fragment |  | -33.85691, 151.2099 |  |
+| 42 | 2 | 56 | 2 | 87 |  |  |  | fragment |  | -33.91816, 151.08404 |  |
+| 41 | 2 | 126 | 1 | 125 |  |  |  | fragment |  | -33.94479, 151.20325 |  |
+| 41 | 2 | 24 | 1 | 59 |  |  |  | fragment |  | -33.899, 150.99553 |  |
+| 41 | 2 | 107 | 2 | 238 |  |  |  | fragment |  | -33.78076, 150.91879 |  |
+| 40 | 2 | 96 | 2 | 55 |  |  |  | fragment |  | -33.97079, 150.89255 |  |
+| 40 | 3 | 1,498 | 15 | 10 |  |  | **1** | place | The Basin, Pittwater (by position) | -33.60321, 151.30044 |  |
+| 40 | 4 | 36 | 3 | 128 |  |  |  | fragment |  | -33.72954, 151.1213 | Blytheswood Ave opp Warrawee Public School, WARRAWEE (bus, 17) |
+| 40 | 2 | 8 | 1 | 228 |  |  |  | fragment |  | -33.84754, 151.20967 |  |
+| 40 | 2 | 91 | 1 | 83 |  |  |  | fragment |  | -34.02983, 151.07563 |  |
+| 40 | 2 | 110 | 1 | 814 |  |  |  | fragment |  | -33.96282, 151.25497 |  |
+| 40 | 2 | 30 | 2 | 80 |  |  |  | fragment |  | -33.77842, 151.10579 |  |
+| 40 | 2 | 85 | 4 | 106 |  |  |  | fragment |  | -33.91045, 151.04892 |  |
+| 39 | 2 | 132 | 1 | 700 |  |  |  | fragment |  | -34.02976, 151.07518 |  |
+| 39 | 5 | 1 | 1 | 60 |  |  |  | fragment |  | -33.73743, 150.95534 |  |
+| 39 | 4 | 39 | 1 | 372 |  |  |  | fragment |  | -33.93316, 151.25426 |  |
+| 39 | 4 | 15 | 1 | 102 |  |  |  | fragment |  | -33.78639, 150.85415 |  |
+| 38 | 2 | 24 | 1 | 131 |  |  |  | fragment |  | -33.94551, 151.21199 |  |
+| 38 | 4 | 33 | 1 | 75 |  |  |  | fragment |  | -33.77087, 150.71485 |  |
+| 38 | 2 | 98 | 1 | 101 |  |  |  | fragment |  | -33.94407, 151.20258 |  |
+| 38 | 2 | 26 | 1 | 138 |  |  |  | fragment |  | -33.81242, 151.10506 |  |
+| 38 | 3 | 19 | 1 | 110 |  |  |  | fragment |  | -33.83485, 151.0555 |  |
+| 38 | 3 | 34 | 0 | 0 | 1 |  |  | fragment |  | -33.92444, 151.15629 | Tempe Station (rail, 2,166) |
+| 37 | 2 | 17 | 1 | 235 |  |  |  | fragment |  | -33.77346, 151.11782 |  |
+| 37 | 2 | 51 | 1 | 101 |  |  |  | fragment |  | -33.96291, 151.25609 |  |
+| 36 | 5 | 48 | 1 | 75 |  |  |  | fragment |  | -33.69375, 151.11724 | 40 Leighton Pl, HORNSBY (bus, 2) |
+| 36 | 2 | 52 | 2 | 130 |  |  |  | fragment |  | -34.08584, 150.80112 |  |
+| 35 | 2 | 45 | 1 | 228 |  |  |  | fragment |  | -33.86392, 151.01121 |  |
+| 35 | 2 | 86 | 1 | 248 |  |  |  | fragment |  | -33.76277, 151.2604 |  |
+| 35 | 5 | 27 | 1 | 181 |  |  |  | fragment |  | -33.76178, 151.27593 |  |
+| 35 | 2 | 68 | 1 | 1,080 |  |  |  | fragment |  | -33.91876, 150.92477 |  |
+| 34 | 5 | 29 | 1 | 94 |  |  |  | fragment |  | -33.73688, 150.72272 |  |
+| 34 | 4 | 21 | 2 | 90 |  |  |  | fragment |  | -33.69195, 150.54178 |  |
+| 34 | 2 | 41 | 1 | 155 |  |  |  | fragment |  | -33.71409, 150.97189 |  |
+| 34 | 2 | 123 | 1 | 68 |  |  |  | fragment |  | -33.7285, 151.16721 |  |
+| 34 | 3 | 18 | 1 | 114 |  |  |  | fragment |  | -33.73385, 150.69757 |  |
+| 34 | 2 | 45 | 1 | 1,181 |  |  |  | fragment |  | -33.71361, 150.97166 |  |
+| 33 | 5 | 38 | 4 | 411 |  |  |  | fragment |  | -33.762, 150.78842 |  |
+| 33 | 4 | 73 | 1 | 94 |  |  |  | fragment |  | -33.76991, 151.09696 |  |
+| 32 | 2 | 531 | 21 | 775 |  |  |  | fragment |  | -33.86109, 151.22859 |  |
+| 32 | 4 | 116 | 1 | 85 |  |  |  | fragment |  | -33.94528, 151.20322 |  |
+| 32 | 2 | 38 | 1 | 151 |  |  |  | fragment |  | -34.08376, 150.8132 |  |
+| 32 | 2 | 55 | 2 | 507 |  |  |  | fragment |  | -33.88487, 151.07087 |  |
+| 31 | 4 | 61 | 1 | 739 |  |  |  | fragment |  | -33.99998, 150.74099 |  |
+| 31 | 4 | 111 | 3 | 61 |  |  |  | fragment |  | -33.71171, 151.09094 |  |
+| 31 | 2 | 49 | 2 | 94 |  |  |  | fragment |  | -33.85886, 150.94509 |  |
+| 31 | 4 | 18 | 1 | 150 |  |  |  | fragment |  | -33.99904, 150.74087 |  |
+| 30 | 2 | 34 | 1 | 55 |  |  |  | fragment |  | -33.7796, 151.11157 |  |
+| 30 | 5 | 21 | 2 | 119 |  |  |  | fragment |  | -33.91395, 151.04429 |  |
+| 30 | 4 | 37 | 1 | 538 |  |  |  | fragment |  | -33.99834, 150.74071 |  |
+| 30 | 2 | 28 | 1 | 112 |  |  |  | fragment |  | -33.91626, 151.08869 |  |
+| 28 | 2 | 8 | 1 | 323 |  |  |  | fragment |  | -33.78948, 151.16026 |  |
+| 28 | 2 | 101 | 1 | 1,020 |  |  |  | fragment |  | -33.77, 150.90525 |  |
+| 28 | 2 | 104 | 3 | 431 |  |  |  | fragment |  | -33.72886, 151.16752 |  |
+| 28 | 2 | 189 | 6 | 51 |  |  |  | fragment |  | -34.05493, 150.67614 |  |
+| 28 | 4 | 40 | 1 | 405 |  |  |  | fragment |  | -33.71262, 150.31931 |  |
+| 28 | 2 | 17 | 1 | 302 |  |  |  | fragment |  | -34.04932, 150.75679 |  |
+| 27 | 4 | 45 | 1 | 483 |  |  |  | fragment |  | -33.83907, 151.20552 |  |
+| 27 | 2 | 18 | 2 | 219 |  |  |  | fragment |  | -33.79941, 150.91866 |  |
+| 27 | 2 | 15 | 1 | 1,659 |  |  |  | fragment |  | -33.91931, 151.23921 |  |
+| 27 | 2 | 63 | 1 | 71 |  |  |  | fragment |  | -33.74342, 151.20588 |  |
+| 27 | 2 | 96 | 2 | 230 |  |  |  | fragment |  | -33.74329, 150.92279 |  |
+| 26 | 2 | 39 | 2 | 609 |  |  |  | fragment |  | -33.91756, 151.20253 |  |
+| 26 | 3 | 83 | 2 | 78 |  |  |  | fragment |  | -33.79733, 150.94409 |  |
+| 26 | 3 | 25 | 1 | 722 |  |  |  | fragment |  | -33.69625, 151.29618 |  |
+| 26 | 2 | 68 | 1 | 74 |  |  |  | fragment |  | -33.8664, 150.91153 |  |
+| 26 | 2 | 20 | 1 | 311 |  |  |  | fragment |  | -33.87219, 151.22968 |  |
+| 25 | 2 | 15 | 1 | 261 |  |  |  | fragment |  | -33.73321, 151.30173 |  |
+| 25 | 2 | 139 | 3 | 66 |  |  |  | fragment |  | -33.72196, 151.13292 |  |
+| 24 | 2 | 1 | 1 | 57 |  |  |  | fragment |  | -33.72154, 151.28597 |  |
+| 24 | 2 | 10 | 1 | 533 |  |  |  | fragment |  | -33.79787, 151.18482 |  |
+| 24 | 2 | 30 | 1 | 468 |  |  |  | fragment |  | -33.75006, 151.14602 |  |
+| 24 | 2 | 45 | 2 | 166 |  |  |  | fragment |  | -33.89626, 151.16659 |  |
+| 22 | 2 | 33 | 1 | 68 |  |  |  | fragment |  | -33.69966, 151.00212 |  |
+| 22 | 2 | 9 | 1 | 235 |  |  |  | fragment |  | -33.8918, 151.0834 |  |
+| 22 | 2 | 22 | 1 | 52 |  |  |  | fragment |  | -33.79222, 151.18817 |  |
+| 22 | 4 | 25 | 0 | 0 | 1 |  |  | fragment |  | -33.71182, 150.31118 | Katoomba Station (rail, 2,774) |
+| 22 | 4 | 46 | 4 | 392 |  |  |  | fragment |  | -33.86326, 150.90242 |  |
+| 22 | 2 | 13 | 1 | 272 |  |  |  | fragment |  | -33.92277, 151.17829 |  |
+| 21 | 2 | 31 | 2 | 63 |  |  |  | fragment |  | -33.86909, 150.9716 |  |
+| 21 | 2 | 30 | 1 | 84 |  |  |  | fragment |  | -33.88442, 151.22926 |  |
+| 20 | 2 | 53 | 2 | 719 |  |  |  | fragment |  | -33.7968, 150.98764 |  |
+| 20 | 5 | 13 | 1 | 187 |  |  |  | fragment |  | -33.7693, 151.09857 |  |
+| 20 | 2 | 118 | 2 | 135 |  |  |  | fragment |  | -34.02964, 151.07492 |  |
+| 20 | 2 | 126 | 2 | 97 |  |  |  | fragment |  | -33.79135, 151.13236 |  |
+| 20 | 3 | 24 | 1 | 122 |  |  |  | fragment |  | -33.72234, 150.34957 |  |
+| 20 | 2 | 275 | 1 | 53 |  |  |  | fragment |  | -33.98505, 150.86895 |  |
+| 20 | 2 | 13 | 1 | 53 |  |  |  | fragment |  | -33.7964, 150.86779 |  |
+| 20 | 2 | 76 | 1 | 307 |  |  |  | fragment |  | -33.74219, 150.69126 |  |
+| 19 | 2 | 60 | 4 | 274 |  |  |  | fragment |  | -33.71797, 150.83504 |  |
+| 19 | 6 | 2 | 1 | 69 |  |  |  | fragment |  | -33.83049, 151.19375 |  |
+| 19 | 2 | 5 | 1 | 100 |  |  |  | fragment |  | -33.92962, 151.06065 |  |
+| 19 | 5 | 139 | 1 | 137 |  |  |  | fragment |  | -33.96266, 151.25305 |  |
+| 19 | 2 | 54 | 2 | 115 |  |  |  | fragment |  | -33.78214, 151.26688 |  |
+| 18 | 2 | 35 | 1 | 120 |  |  |  | fragment |  | -33.96181, 150.80578 |  |
+| 18 | 2 | 40 | 1 | 146 |  |  |  | fragment |  | -33.7331, 150.98109 |  |
+| 18 | 6 | 27 | 15 | 1,272 |  |  |  | fragment |  | -33.80794, 151.301 |  |
+| 18 | 2 | 37 | 1 | 2,132 |  |  |  | fragment |  | -33.70352, 151.21317 |  |
+| 17 | 2 | 31 | 1 | 97 |  |  |  | fragment |  | -33.78094, 150.77118 |  |
+| 17 | 3 | 1,358 | 1 | 1 |  | 1 | **1** | place | a wharf on Pittwater's western shore | -33.63347, 151.27701 |  |
+| 17 | 2 | 17 | 1 | 685 |  |  |  | fragment |  | -33.87182, 151.09307 |  |
+| 17 | 2 | 25 | 1 | 86 |  |  |  | fragment |  | -33.86497, 151.16199 |  |
+| 17 | 2 | 240 | 7 | 268 |  |  |  | fragment |  | -33.76257, 150.63666 |  |
+| 17 | 2 | 45 | 1 | 131 |  |  |  | fragment |  | -33.96984, 150.89184 |  |
+| 16 | 2 | 77 | 2 | 530 |  |  |  | fragment |  | -34.04623, 151.11292 |  |
+| 16 | 4 | 27 | 1 | 148 |  |  |  | fragment |  | -33.89196, 151.13971 |  |
+| 16 | 2 | 60 | 2 | 54 |  |  |  | fragment |  | -33.88724, 150.95433 |  |
+| 16 | 2 | 50 | 1 | 236 |  |  |  | fragment |  | -33.80584, 151.14796 |  |
+| 16 | 3 | 41 | 1 | 100 |  |  |  | fragment |  | -33.7428, 150.95155 |  |
+| 16 | 2 | 31 | 2 | 308 |  |  |  | fragment |  | -33.91055, 151.15795 |  |
+| 16 | 2 | 28 | 1 | 67 |  |  |  | fragment |  | -33.83637, 151.00593 |  |
+| 16 | 2 | 55 | 2 | 467 |  |  |  | fragment |  | -33.842, 151.0672 |  |
+| 15 | 2 | 45 | 1 | 77 |  |  |  | fragment |  | -34.0221, 151.10306 |  |
+| 15 | 2 | 36 | 1 | 701 |  |  |  | fragment |  | -33.81594, 151.19245 |  |
+| 15 | 4 | 81 | 3 | 59 |  |  |  | fragment |  | -33.72443, 151.16124 |  |
+| 15 | 2 | 42 | 1 | 288 |  |  |  | fragment |  | -33.77445, 151.11489 |  |
+| 14 | 2 | 14 | 2 | 511 |  |  |  | fragment |  | -34.02061, 150.76334 |  |
+| 14 | 3 | 0 | 0 | 0 |  | 1 |  | fragment |  | -33.69277, 150.88526 | Boundary Rd after Gordon Rd, TALLAWONG (bus, 38); Boundary Rd before Gordon Rd, TALLAWONG (bus, 26) |
+| 14 | 2 | 39 | 1 | 213 |  |  |  | fragment |  | -33.80422, 151.24678 |  |
+| 14 | 3 | 5 | 1 | 59 |  |  |  | fragment |  | -33.84482, 151.05069 |  |
+| 14 | 2 | 23 | 1 | 112 |  |  |  | fragment |  | -34.02899, 150.84904 |  |
+| 14 | 2 | 15 | 1 | 873 |  |  |  | fragment |  | -33.79055, 151.07907 |  |
+| 14 | 4 | 23 | 1 | 203 |  |  |  | fragment |  | -33.79342, 151.18967 |  |
+| 14 | 2 | 79 | 2 | 766 |  |  |  | fragment |  | -33.90662, 150.91914 |  |
+| 13 | 2 | 21 | 1 | 229 |  |  |  | fragment |  | -33.80507, 150.9859 |  |
+| 12 | 2 | 49 | 1 | 765 |  |  |  | fragment |  | -33.81702, 151.1888 |  |
+| 12 | 2 | 11 | 1 | 50 |  |  |  | fragment |  | -33.92613, 150.86061 |  |
+| 12 | 3 | 30 | 1 | 70 |  |  |  | fragment |  | -33.74026, 150.71737 |  |
+| 12 | 2 | 6 | 1 | 281 |  |  |  | fragment |  | -33.9181, 151.23035 |  |
+| 12 | 2 | 1 | 1 | 68 |  |  |  | fragment |  | -33.88642, 151.24238 |  |
+| 12 | 2 | 10 | 1 | 1,177 |  |  |  | fragment |  | -33.85755, 151.21533 |  |
+| 12 | 2 | 48 | 1 | 65 |  |  |  | fragment |  | -33.80652, 150.98058 |  |
+| 12 | 2 | 31 | 1 | 52 |  |  |  | fragment |  | -33.75729, 150.74954 |  |
+| 11 | 2 | 47 | 1 | 194 |  |  |  | fragment |  | -33.72119, 151.07908 |  |
+| 11 | 2 | 97 | 2 | 187 |  |  |  | fragment |  | -33.71521, 151.10324 |  |
+| 11 | 3 | 24 | 1 | 135 | 1 |  |  | fragment |  | -33.94539, 151.14038 | Banksia Station (rail, 2,449) |
+| 11 | 2 | 16 | 1 | 107 |  |  |  | fragment |  | -33.75401, 151.26057 |  |
+| 11 | 3 | 61 | 2 | 133 |  |  |  | fragment |  | -33.69543, 150.3181 |  |
+| 11 | 2 | 44 | 2 | 65 |  |  |  | fragment |  | -34.05818, 150.79819 |  |
+| 10 | 2 | 78 | 1 | 141 |  |  |  | fragment |  | -33.78474, 151.12446 |  |
+| 10 | 2 | 22 | 4 | 904 |  |  |  | fragment |  | -33.7069, 151.21369 |  |
+| 10 | 2 | 13 | 1 | 1,032 |  |  |  | fragment |  | -33.85581, 151.16129 |  |
+| 9 | 2 | 16 | 1 | 808 |  |  |  | fragment |  | -33.7529, 151.24401 |  |
+| 9 | 2 | 15 | 1 | 201 |  |  |  | fragment |  | -33.88427, 151.07074 |  |
+| 9 | 2 | 45 | 1 | 237 |  |  |  | fragment |  | -33.76189, 150.93085 |  |
+| 9 | 3 | 100 | 2 | 61 |  |  |  | fragment |  | -33.76994, 151.0711 |  |
+| 9 | 2 | 46 | 1 | 66 |  |  |  | fragment |  | -33.87858, 151.15895 |  |
+| 8 | 2 | 30 | 1 | 186 |  |  |  | fragment |  | -33.84716, 151.04518 |  |
+| 8 | 2 | 22 | 1 | 62 |  |  |  | fragment |  | -33.84202, 150.84653 |  |
+| 8 | 2 | 15 | 1 | 199 |  |  |  | fragment |  | -33.86814, 151.22385 |  |
+| 8 | 2 | 32 | 1 | 55 |  |  |  | fragment |  | -33.78815, 150.77088 |  |
+| 8 | 2 | 18 | 1 | 162 |  |  |  | fragment |  | -33.73399, 151.06069 |  |
+| 8 | 2 | 41 | 1 | 133 |  |  |  | fragment |  | -33.75365, 150.70472 |  |
+| 8 | 2 | 18 | 1 | 95 |  |  |  | fragment |  | -33.86618, 151.2219 |  |
+| 8 | 2 | 70 | 1 | 184 |  |  |  | fragment |  | -33.91551, 151.19755 |  |
+| 8 | 2 | 66 | 2 | 126 |  |  |  | fragment |  | -33.80216, 150.83242 |  |
+| 8 | 2 | 155 | 1 | 216 |  |  |  | fragment |  | -33.71587, 151.10419 |  |
+| 8 | 2 | 17 | 2 | 282 |  |  |  | fragment |  | -33.83548, 150.98227 |  |
+| 8 | 2 | 30 | 1 | 150 |  |  |  | fragment |  | -33.73121, 150.70625 |  |
+| 8 | 2 | 52 | 1 | 634 |  |  |  | fragment |  | -33.79642, 151.13851 |  |
+| 8 | 2 | 66 | 1 | 120 |  |  |  | fragment |  | -33.659, 150.88067 |  |
+| 8 | 2 | 13 | 1 | 347 |  |  |  | fragment |  | -33.88824, 151.19057 |  |
+| 8 | 2 | 76 | 2 | 75 |  |  |  | fragment |  | -33.80146, 150.99908 |  |
+| 7 | 2 | 104 | 2 | 63 |  |  |  | fragment |  | -33.87352, 151.26423 |  |
+| 7 | 2 | 66 | 10 | 80 |  |  |  | fragment |  | -33.6014, 150.79182 |  |
+| 7 | 2 | 89 | 1 | 572 |  |  |  | fragment |  | -33.77898, 151.12846 |  |
+| 7 | 2 | 49 | 1 | 910 |  |  |  | fragment |  | -33.82398, 151.19663 |  |
+| 7 | 2 | 165 | 2 | 486 |  |  |  | fragment |  | -33.84485, 151.02442 |  |
+| 7 | 2 | 98 | 1 | 56 |  |  |  | fragment |  | -33.71591, 151.1049 |  |
+| 7 | 2 | 84 | 1 | 142 |  |  |  | fragment |  | -33.97911, 151.11347 | West St after Lower West St, BLAKEHURST (bus, 9) |
+| 7 | 2 | 252 | 4 | 86 |  |  |  | fragment |  | -33.72293, 150.91566 |  |
+| 6 | 2 | 129 | 3 | 177 |  |  |  | fragment |  | -33.84086, 151.02032 |  |
+| 6 | 2 | 66 | 1 | 145 |  |  |  | fragment |  | -33.78356, 150.792 |  |
+| 6 | 2 | 65 | 1 | 115 |  |  |  | fragment |  | -33.83471, 151.0155 |  |
+| 6 | 2 | 13 | 1 | 132 |  |  |  | fragment |  | -33.91294, 151.1711 |  |
+| 6 | 2 | 187 | 1 | 502 |  |  |  | fragment |  | -33.71711, 150.82347 |  |
+| 6 | 2 | 30 | 1 | 244 |  |  |  | fragment |  | -33.7528, 150.69213 |  |
+| 6 | 2 | 32 | 1 | 252 |  |  |  | fragment |  | -33.84128, 151.24225 |  |
+| 6 | 2 | 79 | 2 | 181 |  |  |  | fragment |  | -33.89201, 151.22844 |  |
+| 6 | 2 | 314 | 8 | 172 |  |  |  | fragment |  | -33.72327, 150.91485 |  |
+| 6 | 2 | 35 | 1 | 116 |  |  |  | fragment |  | -33.9364, 151.09797 |  |
+| 6 | 2 | 118 | 1 | 58 |  |  |  | fragment |  | -33.84487, 151.02661 |  |
+| 6 | 2 | 269 | 6 | 367 |  |  |  | fragment |  | -33.69356, 150.89756 |  |
+| 6 | 2 | 134 | 7 | 1,332 |  |  |  | fragment |  | -33.8666, 151.22671 |  |
+| 6 | 2 | 264 | 2 | 304 |  |  |  | fragment |  | -33.84073, 151.02218 |  |
+| 6 | 2 | 68 | 1 | 180 |  |  |  | fragment |  | -33.65804, 150.88072 |  |
+| 6 | 2 | 109 | 2 | 57 |  |  |  | fragment |  | -33.7265, 150.91658 |  |
+| 6 | 2 | 158 | 2 | 146 |  |  |  | fragment |  | -33.8443, 151.02585 |  |
+| 6 | 2 | 36 | 1 | 99 |  |  |  | fragment |  | -33.84846, 151.21936 |  |
+| 6 | 2 | 142 | 5 | 108 |  |  |  | fragment |  | -33.72504, 150.91575 |  |
+| 6 | 2 | 47 | 1 | 52 |  |  |  | fragment |  | -33.78749, 150.68181 |  |
+| 6 | 2 | 83 | 17 | 116 |  |  |  | fragment |  | -33.88638, 150.72004 |  |
+| 6 | 2 | 46 | 1 | 207 |  |  |  | fragment |  | -33.8337, 151.01525 |  |
+| 6 | 2 | 120 | 2 | 303 |  |  |  | fragment |  | -33.86287, 151.05719 |  |
+| 6 | 2 | 71 | 1 | 77 |  |  |  | fragment |  | -33.95779, 150.99243 | Lucas Rd opp East Hills Public School, EAST HILLS (bus, 9) |
+| 6 | 2 | 126 | 6 | 129 |  |  |  | fragment |  | -33.72087, 150.91484 |  |
+| 5 | 2 | 46 | 1 | 68 |  |  |  | fragment |  | -33.91563, 151.23564 |  |
+| 5 | 2 | 53 | 1 | 106 |  |  |  | fragment |  | -33.76411, 150.82049 |  |
+| 5 | 2 | 42 | 1 | 191 |  |  |  | fragment |  | -33.86923, 151.18073 |  |
+| 4 | 2 | 56 | 1 | 140 |  |  |  | fragment |  | -33.75175, 150.69962 |  |
+| 4 | 2 | 14 | 1 | 65 |  |  |  | fragment |  | -33.71208, 150.74303 |  |
+| 4 | 2 | 17 | 1 | 166 |  |  |  | fragment |  | -33.71133, 150.33115 |  |
+| 3 | 2 | 14 | 1 | 355 |  |  |  | fragment |  | -33.70425, 151.09751 |  |
+| 3 | 2 | 39 | 1 | 93 |  |  |  | fragment |  | -33.80813, 151.0217 |  |
+| 3 | 2 | 26 | 1 | 87 |  |  |  | fragment |  | -33.79532, 151.1893 |  |
+| 3 | 2 | 77 | 1 | 120 |  |  |  | fragment |  | -33.76398, 150.81963 |  |
+| 3 | 2 | 1 | 1 | 64 |  |  |  | fragment |  | -33.71241, 151.10617 |  |
+| 3 | 2 | 26 | 1 | 203 |  |  |  | fragment |  | -33.73301, 150.95797 |  |
+| 2 | 2 | 62 | 1 | 180 |  |  |  | fragment |  | -33.8403, 151.20501 |  |
+| 2 | 2 | 39 | 1 | 136 |  |  |  | fragment |  | -33.71799, 150.31178 |  |
+| 2 | 2 | 56 | 2 | 260 |  |  |  | fragment |  | -33.91129, 151.11579 |  |
+| 2 | 2 | 11 | 1 | 74 |  |  |  | fragment |  | -33.9014, 151.18518 |  |
+| 2 | 2 | 64 | 1 | 114 |  |  |  | fragment |  | -33.68287, 151.09856 |  |
+| 1 | 2 | 24 | 1 | 2,240 |  |  |  | fragment |  | -33.88657, 151.20882 |  |
+
+
+## Round nine
+
+The orchestrator's two requests of 9 December 2026 on fbade5a and 6e17fb7: round eight's code on N's fifth bakes, and
+the joins. N's fifth bakes (`web/public/<city>/city5` in N's worktree: Melbourne 336fb7b6ef, Sydney d47993cb3b) were
+cloned into `.geo/<city>/movement/city5-pristine` with `cp -cR` and proved equal to N's by `diff -rq` before and after;
+fbade5a's code wrote both cities on them as `bake17-city5`, seed 1, Melbourne first, `parameters.json` left as
+bake17-city4's. The joins are built in 6309481 and measured on the fifth bakes, not baked. Nothing was tuned after the
+test; nothing was pushed.
+
+| | Melbourne | Sydney |
+|---|---|---|
+| `bake17-city5`: `v` (network) | e0476e3c55 (1487f81dfe) | ab3178ff55 (b6086ece15) |
+
+### `bake17-city5`: round eight's code on the fifth network
+
+Each write is proved by the review's `check_write.py` (only `w`, `r`, `meta.json`'s `v` and `movement.json` change; the
+report agrees with the tiles) and `validate.ts`. The bakes ran beside other sessions' work (a load average of 100 to
+150), so their times are not a bake's cost: Melbourne 4,593 s, Sydney 2,126 s.
+
+Against `bake17-city4` (seed 1), by the reports:
+
+| | Melbourne | Sydney |
+|---|---|---|
+| The centre's scale | 2.6926 → 2.7004 | 1.0664 → 1.0648 |
+| Walks a person, the sentence's figure | 1.542 → 1.547 | 0.721 → 0.720 |
+| The page's words (`fit` in `movement.json`) | word for word | word for word |
+| Walking, left out with their neighbours: within ×2 (×3) | 82 (102) of 128, both | 81 (101) → 81 (100) of 115 |
+| median, rms log | 0.937, 1.4276 → 0.937, 1.4273 | 1.164, 1.203, both |
+| Every site the fit was not shown: within ×2 (×3) | 91 (113) of 147, both | 84 (106) → 84 (105) of 123 |
+| Walking sites that moved (across ×2 or ×3, or by more than ×1.25) | 1: I-Hub at King and Flinders Streets, ×2.00 → ×2.03 | 1: Craigend Street, ×2.98 → ×3.01 |
+| The model's km to the survey's | ×2.035, both | ×1.601, both |
+| Riding, left out: within ×2 (×3) | 23 (31) of 56, both | 67 (86) → 67 (85) of 110 |
+| Riding sites that moved | none | 1: Buckland and Myrtle Streets, 289 counted, 98 → 35 |
+
+The riding site at Buckland and Myrtle Streets lost two thirds of its riders where a gap riders walked across (bit 7),
+95 m south of it, is not ridden on the fifth network.
+
+**Volumes.** The week's classes are made afresh on every bake, so links are compared by their written weekday, paired
+where a key names the same piece on both networks (scratch `d19/vol5.py`). Among estimated walking links of 1,000 or
+more, Melbourne's 28,734 lie within ×1.1 on 98.21% and beyond ×1.5 on 0.63%; Sydney's 42,599 on 97.12% and 0.71%.
+Every one beyond ×1.5 lies within 300 m of a change of the network (Melbourne 143 within 50 m and 38 at 50 to 300 m;
+Sydney 236 and 61) but one chain of five links in Sydney at −33.8793, 151.2382, 926 → 1,447, 360 to 465 m from a change
+whose routes pass both. The weekday is the same to the byte on 93.4% of those walking links in Melbourne and 91.6% in
+Sydney. Riding's estimated links of 1,000 or more all lie within ×1.1, the same to the byte on 98.6% in Melbourne and on
+every one in Sydney. People-km a weekday on the links both walk: Melbourne 5,138,956 → 5,145,968, Sydney 6,897,944 →
+6,900,641.
+
+**What the network changed.** Against the fourth bakes, by each link's key:
+
+| | Sydney | Melbourne |
+|---|---|---|
+| Walking taken off, links (km) | 4,092 (100.7): service ways' edges 3,979 (100.3) | 8,438 (173.7): service ways' edges 8,257 (173.4) |
+| Riding put on or taken off | 1,177 links, each also bit 7 (the gaps riders walk across) | 2,169, likewise |
+| Keys gone, new | 1,515 (9.7 km), 2,061 (28.9 km) | 3,475 (19.4 km), 3,510 (46.3 km) |
+| A key kept, its piece another (its ends more than 5 cm apart) | 2,366 | 5,538 |
+
+All of it is the rules' and the gaps', as N's hand-over says, but the last row. N writes that every link but those a
+join cuts in two keeps its id and ends. On the fifth bakes 2,366 links in Sydney and 5,538 in Melbourne keep their key
+while it names another piece, its length changed by up to 400 m: of them 1,588 and 4,288 have the fourth's piece on the
+fifth under another id in the same tile. Corrs Lane's footpath 0_0:320479535 was 68 m on the fourth and is 22 m on the
+fifth, its other part under a new id. Matching by key alone therefore pairs different pieces. The counts are matched
+afresh on each network, so they are untouched; my comparisons pair links by their ends. Examples for N: Sydney
+−87_21:451798044 (shared, 5 m → 23 m), −87_21:685475486, −87_21:834713567; Melbourne −33_−9:29279152 (footpath, 124 m →
+1 m), −33_−9:103210879, −33_−9:302450818.
+
+**The counted links.** Every count matched on both networks: in Melbourne all 413 sit on the same links, the same lines
+and the same named way; in Sydney 314 of 315. The one is a riding count, Campbelltown Station's bike shed (Hurley
+Street): its 16 m path was one of the gaps riders walk across on the fourth, is not ridden on the fifth (bit 7 again),
+and the count now takes the 84 m service way beside it, the same way its source names. The joins left every counted
+link whole.
+
+**The tied links.** Walking: Melbourne ties 37,836 links (37,979 on the fourth); 166 of the fourth's are not tied on the
+fifth, 123 of them streets' edges no longer walked and 43 pieces a join cut in two or N took away. Sydney ties 48,488
+(48,586); 177 of the fourth's are not tied on the fifth: 114 no longer walked (112 streets' edges, 2 footpaths), 60 cut
+in two or taken away, 3 still walked. Riding: Melbourne 6 of 9,892 (2 gaps no longer ridden, 3 cut or taken away, 1
+still ridden); Sydney 70 of 31,782 (20 gaps no longer ridden, 36 cut or taken away, 14 still ridden).
+
+**The path beside, at N's busiest places.** At each way N's hand-over lists ("The ten busiest, and the named places"),
+the walking written on the way's edges and on the paths running along it within 30 m, a weekday, mean by length,
+`bake17-city4` → `bake17-city5` (scratch `d19/rule1.py`). Where N drops a side, its walkers reappear on the path beside;
+where N keeps one, they stay on it, but at Woodhouse Lane, whose kept side is a dead end the walks no longer take.
+
+| Sydney | N on the fifth | Its edges | The paths beside |
+|---|---|---|---|
+| Harkeith Street, 674387756 | dropped | 5,792 → 0 | 839 → 6,395 |
+| Station Pickup/Dropoff, 1468422955 | dropped | 7,795 → 0 | 3,779 → 5,625 (its sidewalks 4,095 → 10,492 and 140 → 6,395) |
+| Railway Colonnade Drive, 173850343 | both sides kept | 8,347 → 8,184 | 17,087 → 17,032 |
+| Railway Colonnade Drive, 1116730557 | not a candidate | 7,486 → 7,486 | none within 30 m |
+| Circular Quay West, 1240351987 | one side kept, one dropped | 3,046 → 6,347 (66 → 34 m of edge) | 6,462 → 6,462 |
+| Woodhouse Lane, 526980257 | one side kept (a dead end), one dropped | 3,648 → 0 | 0 → 1,797 (a new piece of path, 0.3 m off, 9,044) |
+| Denison Street, 27375929 | kept (a dead end) | 2,079 → 2,079 | 2,635 → 2,635 |
+| Blacktown, 58056680 | dropped | 534 → 0 | 4,009 → 4,432 |
+| Willoughby Road, 6111680 | dropped | 2,157 → 0 | 4,372 → 5,116 |
+| Fairfield's bus interchange, 1413600084 | kept (a dead end) | 2,915 → 2,915 | 1,343 → 1,382 |
+| Station Pickup/Dropoff, 784391847 | not a candidate | 4,107 → 3,181 | 2,639 → 2,781 |
+| Station Pickup/Dropoff, 784391848 | not a candidate | 4,960 → 4,960 | 10,020 → 10,117 |
+| Railway Colonnade Drive, 228775945 | not a candidate | 7,660 → 7,498 | 14,705 → 14,666 |
+
+| Melbourne | N on the fifth | Its edges | The paths beside |
+|---|---|---|---|
+| Southbank, by Clarendon and Spencer Streets, 46278049 | both sides dropped | 131 → 0 | 11,182 → 11,215 |
+| Queens Bridge Street, 789941182 | dropped | 4,357 → 0 | 4,535 → 5,421 |
+| Corrs Lane, 22930652 | both sides dropped | 1,728 → 0 | 974 → 1,920 |
+| Watergardens, 910277972 | both sides dropped | 2,474 → 0 | 882 → 2,187 |
+| New Chancery Lane, 207460361 | both sides dropped | 2,606 → 0 | 1,024 → 2,493 |
+| Cranbourne Station's bus way, 1296971783 | not a candidate | 172 → 0 | 5,076 → 5,278 |
+| By Kings Way, 24590330 | dropped | 2,622 → 0 | 7,419 → 8,191 |
+| 515110222 | one side dropped, one kept | 1,484 → 2,252 (434 → 237 m of edge) | 449 → 756 |
+| Hannah Street, 671543995 | both sides dropped | 1,259 → 0 | 1,247 → 2,607 |
+| By Church and Chapel Streets, 227167958 | not a candidate | 0 → 4 | 608 → 643 |
+| The lane at −37.81846, 144.99837, 1127652258 | both sides kept (dead ends) | 0 → 0 | 0 → 0 |
+
+One moved that N's table does not explain: Cranbourne Station's bus way (1296971783, `motor_vehicle=no`), which N's
+table reads "not a candidate: a building between", is not walked on the fifth. Its edge 28_−32:725638322 (21 m) and
+three short edges by it (28_−32:7147377, 28_−32:427179568, 28_−32:1980964613) keep riding and lose walking (flags
+00010111 → 00010110). Its walkers are on the shared path and path beside it. For N.
+
+### Trip ends joined where people come out (6309481, measured, not baked)
+
+A cell's trip ends joined the six walking nodes nearest its middle, of any piece and any kind. Westfield Parramatta's
+cell (12,270 people a weekday, 10,106 of them jobs) joined five nodes of a piece no walk can leave and, 88 m off, the end
+of Aird Street, the lane behind the centre the orchestrator names. A cell in Chatswood (−33.7970, 151.1839) joined six
+nodes of a piece cut off from the rest. On N's fifth bakes 17,629 of Sydney's 310,582 cells with trip ends joined only
+nodes off the main piece, and 9,356 only nodes on a service way's edges alone.
+
+The rule (`modellib/doors.py`, walking only; riding joins as before):
+
+1. A trip end joins the walking graph's main piece (the largest set of nodes each of which a walk can reach from every
+   other), its k nearest nodes there, where any lies within reach; else it joins as before, so a town the main piece
+   does not reach (Portarlington, on the Bellarine) keeps its own. The stops' fall-back joins likewise.
+2. A cell whose middle lies in a building of 2,500 m² or more joins at the building's mapped doors: an `entrance=*` node
+   within 1.5 m of its outline, not `emergency`, `service`, `garage` or `parking`, each joined to its nearest node of the
+   main piece within 30 m, at the length of the walk from the cell's middle through the door.
+3. Where such a building's doors are unmapped or lie beyond 30 m of the main piece, its cells join the nearest nodes of
+   the main piece that are not on a service way's edges alone: the front, not the lane behind.
+
+The rule and a digest of the doors it read go into every walking load's and decay's cache key (`draws.ends`) and into
+the report; `parameters.json` records `walkEndsAtDoors` when `--parameters` writes it. Seven tests
+(`EndsWherePeopleComeOut`).
+
+What the extracts hold: Sydney 5,515 buildings of 2,500 m² or more, 1,308 doors on 561 of them; Melbourne 8,068 and
+1,192 doors on 517. The large buildings hold 11% of each city's trip ends' weight; doors are mapped for about a third of
+that.
+
+| Joins that change | Sydney | Melbourne |
+|---|---|---|
+| Cells with trip ends | 310,582 | 300,079 |
+| Joined otherwise | 7,675 (9.6% of the weight) | 6,988 (9.5%) |
+| at a large building's doors | 448 cells (4.4%) | 473 (3.6%) |
+| in a large building without usable doors, off its lanes | 1,125 of 3,073 (6.9%) | 1,413 of 4,427 (8.9%) |
+| elsewhere, from a cut-off piece to the main one | 6,102 (2.4%) | 5,103 (2.3%) |
+| the nearest join of those that change, median | 47 m → 72 m | 45 m → 66 m |
+| cells left with every join lost | 0 | 0 |
+
+Within 1 km of each city's centre a fifth of the trip ends' weight joins otherwise: Melbourne 20.5% (10.6% at doors,
+5.9% off the lanes), Sydney 21.4% (18.5% and 1.2%).
+
+**Measured.** Walking alone to the fit (`--stage fit --mode walk`), seed 1, on N's fifth bakes, each from a copy of its
+code (fbade5a without, 6309481 with) reading the worktree's inputs, with model folders cloned apart from bake17-city5's.
+The run without the rule reads bake17-city5's loads, so its test is the bake's.
+
+| Walking's fit | Melbourne without → with | Sydney without → with |
+|---|---|---|
+| The centre's scale | 2.700 → 2.636 | 1.065 → 1.048 |
+| Walks a person, the sentence's figure (rounded, the same words) | 1.547 → 1.513 | 0.720 → 0.713 |
+| Left out with their neighbours, within ×2 (×3) | 82 (102) → 84 (102) of 128 | 81 (100) → 79 (100) of 115 |
+| median, rms log | 0.937, 1.427 → 0.908, 1.425 | 1.164, 1.203 → 1.148, 1.203 |
+| Every site the fit was not shown, within ×2 (×3) | 91 (113) → 92 (113) of 147 | 84 (105) → 82 (105) of 123 |
+| Sites not shown moving by more than ×1.25 | 21: 12 nearer their counts, 9 further | 1, nearer: York Street, ×1.86 → ×1.27 |
+| The left-out sites' median miss, \|log ratio\| | 0.470 → 0.418 | 0.357 → 0.345 |
+| Walking's components at scale one, people-km a weekday | 3,468,746 → 3,459,834 | 5,822,482 → 5,774,507 |
+
+By the left-out score the rule moves two sites in each city, Melbourne's up and Sydney's down. Sydney's two sit on the
+line: Market Street between George and Pitt Streets ×0.52 → ×0.49, George Street between Grosvenor and Essex Streets
+×0.51 → ×0.50. Site by site the rule moves Melbourne more than a second seed does: between round eight's two seeds 8 of
+Melbourne's sites and 1 of Sydney's moved by more than ×1.25, between the fourth and fifth networks none. Melbourne's
+moves gather about Flinders Street and the river: nearer their counts the Flinders Street underpass's walkway (×0.09 →
+×0.52), Sandridge Bridge (×0.36 → ×0.70), Flinders Street's south side (×0.42 → ×0.77) and the Flinders Lane crossing
+(×0.58 → ×1.11); further, Flinders Street at ACMI (×1.71 → ×2.74), Flinders Lane at Swanston Street (×1.26 → ×1.74) and
+Swanston Street's steps (×10.5 → ×14.8).
+
+At the places named, people-km a weekday at scale one on the walking links within 60 m (80 m at the shopping centres'
+middles), without → with:
+
+| Place | Without | With |
+|---|---|---|
+| Aird Street, Parramatta | 5,178 | 1,313 |
+| its two lane edges, −20_5:762193131 and −20_5:1766642692 (people a weekday) | 35,950 and 33,815 | 0 and 0 |
+| the path and crossing to the centre's doors, −20_5:1216656396 and −20_5:308522577 | 1,197 and 4,604 | 19,854 and 19,709 |
+| Westfield Parramatta's middle (80 m) | 871 | 257 |
+| Castle Hill (80 m; the cell's trip ends now join at the centre's doors, 168 to 344 m by the walk through them) | 737 | 61 |
+| Chatswood, the cell above | 85 | 255 |
+| Melbourne Central | 1,125 | 1,295 |
+| The airport's forecourt | 0.2 | 0.2 |
+
+**The stops off the main piece.** A stop joins its marked nodes (a train station's within 400 m, a tram or bus stop's
+within 40 m) before the fall-back the rule changes. Where all of a stop's marked nodes lie off the main piece, the cells
+that once joined the same piece now join the main one, and the stop's walks find nowhere to go: Melbourne's Showgrounds
+Station (2,823 a day; walk.rail's lost trips 0 → 2,823) and 67 tram and bus stops (2,985 a day; walk.tram's lost 7,260
+→ 9,328, walk.bus's 800 → 2,507); Sydney's 28 bus stops (826 a day; walk.bus's lost 133 → 810). Cockatoo Island Wharf's
+marked nodes lie off the main piece too, but the island's cells join the same piece, so its walks stay (walk.rail's lost
+trips 0 with the rule). I propose the
+stops join as the cells do (their marked nodes on the main piece where any lie within reach, else as now); not built.
+The cells' lost trips fall with the rule (Melbourne's walks to school 2,460 → 1,771, errands 3,102 → 1,652; Sydney's
+6,751 → 5,764 and 7,290 → 5,351).
+
+### Cells whose nearest node is off the main piece
+
+Before the rule, 17,629 of Sydney's cells with trip ends (16,714 residents and 39,695 jobs) joined only nodes off the
+main piece, and their walks could reach only that piece. The rule joins every cell with the main piece within 150 m to
+it. What is left joins only a piece of its own, the main piece further off: Sydney 16,926 cells, 0.35% of the trip ends'
+weight (the main piece 150 to 300 m off for 66% of that weight, 300 to 600 m for 26%); Melbourne 10,180 cells, 0.49% (53%
+and 21%; for 24% the main piece lies more than 5 km off: the towns of the Bellarine and the Mornington Peninsula). I
+propose one step more (not built): where the main piece lies within the far reach (600 m) and beyond 150 m, join it
+there before any piece of the cell's own. That leaves 0.03% of Sydney's weight and 0.13% of Melbourne's off the main
+piece, and joins the rest to it by a straight line of 150 to 600 m.
+
+N's pieces (handoff-network.md, "Rule 2's cut-off pieces"), all in Melbourne:
+
+| Piece | Cells joined to it before (weight) | After |
+|---|---|---|
+| The airport's forecourt, −37.67030, 144.85414 (40 nodes) | 10 (973) | 1, the weight nil; the terminal's cells join its doors or the main piece |
+| Beside it, −37.67102, 144.84988 | 1 (314) | none |
+| Beside it, −37.67020, 144.85074 | none | none |
+| Southland, −37.95822, 145.05492 (5 nodes) | 1 (930, five of its six joins) | none |
+| Haig Street's two pieces | joined to the main piece in the fifth bakes, as N says | |
+
+One cell at the airport, weight 30 (−37.6690, 144.8410), still joins only a cut-off path 241 m off, the main piece more
+than 150 m away; the step proposed above would join it to the main piece. The forecourt itself carries next to nothing
+with the rule or without (0.2 people-km a weekday at one): its walking waits on N's piece.
+
+### The six counts under a fiftieth
+
+**Boyd Park and St James Road: a count set against both footways.** In each the routes take one of two lines a few
+metres apart and the count is matched to the other. Boyd Park's counter stands 1.4 m from the park's path; its source
+counts "north and south", the ways at its point run otherwise, and a counter's footpath within 8 m is preferred to a
+nearer path (`PREFER`), so it takes the footpath 7.8 m off, which carries one walker at scale one while the path carries
+1,373. St James Road's survey names the north side; the shared path 4.2 m from its point bends 36° from the street, so
+the test for lines parallel to the nearest (cos 0.9) passes it over for the footpath 12.8 m off, which carries none at
+one while the shared path carries 7,345 (counted 6,196).
+
+I propose a screen line: a count is set against every walking link that crosses a short line through its point at
+right angles to the way it counts, 8 m each side for a counter on a footway and 25 m on the named side for a survey of a
+street (its present widths), crossings only where the count is a crossing's; each line crossed once. It takes the place
+of "parallel to the nearest, of the nearest's kind" (`one_piece`), and keeps the crossings' counts as they are. Measured
+with bake17-city4's loads at scale one (all walking components):
+
+| | Counted a weekday | Its links now, at one | With the line, at one |
+|---|---|---|---|
+| Boyd Park | 2,112 | 1 | 1,374 (the path 1,373, the footpath 1) |
+| St James Road, north side | 6,196 | 0 | 7,345 (the shared path) |
+
+It would give other links to 15 of Sydney's 133 walking counts (junctions and crossings left as they are) and 23 of
+Melbourne's 197, most of them central: the Flinders Street underpass's walkway (15,785 counted; 933 → 3,527 at one),
+Chalmers Street (13,572; 16,691 → 28,617) and Hyde Park at Park and Elizabeth Streets (3,814; 755 → 6,149). It moves the
+fit, so it waits for the orchestrator's word; a second choice is to apply it only where the present links carry under a
+fiftieth at one, but that is a rule chosen after the test.
+
+**The Southern Cross Bridge and Craigend Street.** Their places and keys, on the fifth bakes, are in the notes folder
+(`model-M-islands-city5.json`): Melbourne's piece of 21 nodes and 29 links (107 m of footpath, path and crossing; middle
+−37.817895, 144.950455; its nearest main node 1087145958, 14.1 m off) and Sydney's of 40 nodes and 52 links (346 m;
+middle −33.876591, 151.222972; its nearest main node 2094305473, 38.0 m off). Both are islands: every walking edge of
+each stays within it.
+
+**The Harbour Bridge's south end.** The rules' paths walked for their own sake leave out the bridge's walkway, and
+within 400 m of the count lie 85 residents and 1,785 jobs, so the model lays the walk to work over it (736 of 781 at one)
+and next to nothing else.
+
+### The Metro Tunnel's five stations
+
+The open counts stop short of the tunnel. The model's stations come from the Department of Transport and Planning's
+Train Service Passenger Counts and the annual metropolitan station entries (both CC BY 4.0); each dataset's latest year
+is 2024-25, which ends five months before the tunnel opened on 30 November 2025 (checked on Transport Victoria's open
+data portal, 9 December 2026: 2025-26 is in neither). The monthly patronage by mode runs to June 2026, by mode alone.
+The government's media releases give a few station figures (the opening weekend's riders at each of the five; 7.7
+million journeys at Town Hall by 28 October 2026): totals, not counts by hour and kind of day, published without a data
+licence.
+
+What `stops.py` would need, once the 2025-26 counts are published:
+
+- `MEL_COUNTS` and `MEL_FILES` pointed at the 2025-26 files, and `mel_counts` kept to the days from the timetable change
+  of 1 February 2026, when the Sunbury, Cranbourne and Pakenham lines left the City Loop for the tunnel (the year mixes
+  both patterns; its counts at Flinders Street, Southern Cross and the Loop's stations change with it);
+- the five stations' parents in a timetable fetched after the change (`ptv-gtfs.zip`), which `mel_build` matches to the
+  counts by name within 1.5 km (the timetable is not in this worktree, so whether they are there is unchecked);
+- the entries check (`annual_metropolitan_train_station_entries_fy_*.csv`) moved to the same year;
+- `ASOF`, `year` and the source's words in `stations.json` changed with it.
+
+### For the orchestrator
+
+1. **`bake17-city5` is written and proved**, the fifth network's candidate for R's sheets. Against `bake17-city4` the
+   sentences are word for word, the scales move by under 0.3%, one walking site in each city crosses a line by three
+   hundredths, and every count stays on its street.
+2. **Two things for N.** 2,366 links in Sydney and 5,538 in Melbourne keep their key while it names another piece
+   (examples above); and Cranbourne Station's bus way (1296971783) loses its walking though N's table reads "not a
+   candidate". The islands at the Southern Cross Bridge and Craigend Street, with their keys, are in
+   `model-M-islands-city5.json`.
+3. **The joins rule waits for your word.** By the left-out score it moves two sites in each city, Melbourne's up and
+   Sydney's down, at the edge of the bound you set; site by site it moves 21 of Melbourne's (12 nearer their counts),
+   against 8 between two seeds, and the centre's scale 2.4% (Melbourne) and 1.6% (Sydney); the sentences' figures
+   round to the same words. Before a bake I would add the stops joined as the cells are (Showgrounds Station and 67 tram and bus stops in
+   Melbourne, 28 bus stops in Sydney, lose their walks with the rule as built) and, if you agree, the step for cells
+   whose main piece lies 150 to 600 m off. Which of these to bake is yours.
+4. **The six counts.** The screen line for Boyd Park and St James Road, which gives other links to 15 of Sydney's
+   walking counts and 23 of Melbourne's, waits for your word; the Harbour Bridge is the rules' (above).
+5. **The Metro Tunnel.** The open counts end with 2024-25; `stops.py` needs the four changes above once 2025-26's are
+   published.
 
 ## Round eight
 
@@ -518,8 +2733,8 @@ Melbourne and ×2.2 in Sydney. The old and the new code, run in turn under the s
 s and 31.1 s against 31.0 s and 32.1 s, and the walks to school in 156 s and 163 s against 181 s and 175 s: one origin a
 draw costs a component drawn once 3% to 12%. Walking's loads over the components drawn once were 1.14 in Melbourne's
 bake15 and are 1.44 now; 1.18 in Sydney's and 1.40 to 1.45 now. So the draws add about a quarter and the key up to a
-tenth. The review, laying the components in turn on a quiet machine, measured walking's loads at ×1.5 to ×1.7 what they
-took, not the ×1.4 first written here; round eight times a whole bake against the bound of twice. The centre's eight balances are most of
+tenth. The review, laying the components in turn under a load of about 110, measured walking's loads at ×1.5 to ×1.7 what
+they took, not the ×1.4 first written here; round eight times a whole bake against the bound of twice. The centre's eight balances are most of
 it (Melbourne's centre 195 s and its second part 151 s in this lane, against 25 s and 26 s).
 
 ### Two seeds, as written

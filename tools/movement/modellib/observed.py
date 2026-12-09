@@ -21,13 +21,14 @@ For each counted site, in order:
    the most weekday hours within 25% taken (then the most weekend hours, then the least error in logs);
 3. else it waits for a class of its own (`own_classes`), made from its counted hours on each day it counted, and the
    model's corrected hours, scaled to the count, for the hours and days it did not. Where there is less room under 256
-   than there are counted sites, the sites that share a class are found from every counted site's counts, waiting or
+   than there are waiting sites, the sites that share a class are found from every counted site's counts, waiting or
    not, the closest first, and two join only if the class they share holds each member's count within JOIN_WITHIN before
-   rounding (`groups_of`): which sites wait turns on the model's classes and so on the draw, and k-means over the waiting
+   rounding, until the groups with a waiting member fit the room (`groups_of`): which sites wait turns on the model's classes and so on the draw, and k-means over the waiting
    sites alone made a different grouping on each seed, ten of Melbourne's links observed on one seed and tied on the
    other (the review of 21d9ced).
 A site that gives only daily means (the State's counters) has no hours to test the page's against, and is written `tied`.
-A site with hours but none of MIN_HOUR or more passes on its day's count (a quiet path: no hour can be told within 25%).
+A day counted with no hour of MIN_HOUR or more (a quiet path: no hour can be told within 25%) is judged on its total: the
+page's over the hours counted within 25% of the count's.
 """
 import numpy as np
 
@@ -45,10 +46,15 @@ def page_day(V, c, d=0):
 
 def judge(y, p, within=WITHIN):
     """The page's hours p against the counted y (NaN where not counted), on the hours of MIN_HOUR or more: (passes,
-    hours tested, hours within `within`)."""
+    hours tested, hours within `within`). A day counted with no such hour (a quiet one) passes if the page's total over
+    the hours counted lies within `within` of the count's (the orchestrator's mend 3, 9 December 2026: it passed untested,
+    and five of Melbourne's sites were written observed with a weekend day more than 25% from their count)."""
     m = np.isfinite(y) & (y >= MIN_HOUR)
     n = int(m.sum()); ok = int((np.abs(p[m] - y[m]) <= within * y[m]).sum())
-    return (n == 0 or ok >= SHARE * n - 1e-9), n, ok
+    if n == 0:
+        k = np.isfinite(y); ty = float(y[k].sum()); tp = float(np.asarray(p, float)[k].sum())
+        return (not k.any() or abs(tp - ty) <= within * ty + 1e-9), 0, 0
+    return ok >= SHARE * n - 1e-9, n, ok
 
 
 def written(V):
@@ -153,18 +159,22 @@ def holds(y, p, c, within=None):
     return all(judge(y[d], page_day(V, c, d), within)[0] for d in range(3) if np.isfinite(y[d]).any())
 
 
-def groups_of(every, room):
+def groups_of(every, room, need=None):
     """The sites that share a class, from every counted site's profile (`every`: [{'y', 'H', 'mode'}]), at most `room`
-    groups: each its own while there is room; else the closest pairs of one mode by their profiles (`features`; ties by
-    their order) join while the class their groups would share holds every member (`holds`), then, if there is still too
-    little room, the closest join all the same. Returns (each site's group, labelled by its first member, and the profiles)."""
+    groups that need a class (a group needs one if a member does, `need`, each site's flag; every site if None): each its
+    own while there is room; else the closest pairs of one mode by their profiles (`features`; ties by their order) join
+    while the class their groups would share holds every member (`holds`), then, if there is still too little room, the
+    closest join all the same; they stop as soon as the groups that need a class fit the room (the orchestrator's mend 3,
+    9 December 2026: counted over every site's group, the joins went on past what the room asked). Returns (each site's
+    group, labelled by its first member, and the profiles)."""
     n = len(every); P = np.stack([profile(e['y'], e['H']) for e in every]) if n else np.zeros((0, 3, 24))
     root = list(range(n)); mem = {q: [q] for q in range(n)}
-    if n > room:
+    needs = {q: bool(v) for q, v in enumerate([True] * n if need is None else need)}
+    count = sum(needs.values())
+    if count > room:
         F = features(P); mode = np.array([e['mode'] for e in every], object)
         i, j = np.triu_indices(n, 1); same = mode[i] == mode[j]; i, j = i[same], j[same]
         d = np.sqrt(((F[i] - F[j]) ** 2).sum(1)); o = np.lexsort((j, i, d)); i, j = i[o], j[o]
-        count = n
         for strict in (True, False):
             for a, b in zip(i.tolist(), j.tolist()):
                 if count <= room: break
@@ -176,7 +186,8 @@ def groups_of(every, room):
                     if not all(holds(every[q]['y'], P[q], c) for q in m): continue
                 r, gone = min(ra, rb), max(ra, rb)
                 for q in mem[gone]: root[q] = r
-                mem[r] = m; del mem[gone]; count -= 1
+                count -= int(needs[ra] and needs[rb]); needs[r] = needs[ra] or needs[rb]
+                mem[r] = m; del mem[gone]; del needs[gone]
     return np.array(root, int), P
 
 
@@ -190,8 +201,8 @@ def own_classes(waiting, room, every=None):
     if not waiting or room <= 0: return [], [(None, None, None)] * len(waiting)
     if every is None: every = [dict(w, key=q) for q, w in enumerate(waiting)]; keys = list(range(len(waiting)))
     else: keys = [w['key'] for w in waiting]
-    at = {e['key']: q for q, e in enumerate(every)}
-    lab, P = groups_of(every, room)
+    at = {e['key']: q for q, e in enumerate(every)}; wk = set(keys)
+    lab, P = groups_of(every, room, need=[e['key'] in wk for e in every])
     new, of, out = [], {}, []
     for w, key in zip(waiting, keys):
         q = at[key]; g = int(lab[q])
@@ -202,3 +213,35 @@ def own_classes(waiting, room, every=None):
         ok, wd, _ = judge_days(w['y'], split(V, w['vol']), c)
         out.append((of[g] if ok else None, split(V, w['vol']), wd))
     return new, out
+
+
+# The measure the orchestrator asked for with mend 3 (9 December 2026), no rule changed: each site written observed as the
+# page reads it back, and how many would be written tied under each of two rules she will choose between.
+BEYOND = 0.4
+
+
+def as_written(name, src, y, Vw, cl):
+    """A site written observed: on each kind of day counted, the page's hours (its links at their volumes as written, Vw,
+    in their classes, cl) against the counted hours of MIN_HOUR or more: [tested, within WITHIN, beyond BEYOND, the worst
+    hour's departure |page - count| / count (None where none is tested)]; and the worst over the days."""
+    days = {}
+    for d in range(3):
+        if not np.isfinite(y[d]).any(): continue
+        p = sum(page_day(v, c, d) for v, c in zip(Vw, cl)); m = np.isfinite(y[d]) & (y[d] >= MIN_HOUR)
+        r = np.abs(p[m] - y[d][m]) / y[d][m]
+        days[DAYS[d]] = [int(m.sum()), int((r <= WITHIN).sum()), int((r > BEYOND).sum()), round(float(r.max()), 4) if m.any() else None]
+    w = [v[3] for v in days.values() if v[3] is not None]
+    return {'name': name, 'src': src, 'days': days, 'worst': max(w) if w else None}
+
+
+def observed_measure(rows):
+    """Over the sites written observed (as_written's rows): the worst tested hour of each (median, nine in ten, the most),
+    and how many would be written tied were the rule every tested hour within 25%, or nine in ten within 25% on each day
+    counted and none beyond 40%. The rows, the worst first."""
+    w = np.array([r['worst'] for r in rows if r['worst'] is not None], float)
+    every = sum(1 for r in rows if any(v[1] < v[0] for v in r['days'].values()))
+    nine = sum(1 for r in rows if any(v[1] < SHARE * v[0] - 1e-9 or v[2] > 0 for v in r['days'].values()))
+    return {'sites': len(rows), 'withAnHourTested': int(len(w)),
+            'worstHour': {'median': round(float(np.median(w)), 4), 'nineInTen': round(float(np.percentile(w, 90)), 4), 'most': round(float(w.max()), 4)} if len(w) else None,
+            'wouldBeTied': {'everyHourWithin25': every, 'nineInTenNoneBeyond40': nine},
+            'list': sorted(rows, key=lambda r: (r['worst'] is None, -(r['worst'] or 0.0)))}

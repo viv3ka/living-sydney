@@ -6,7 +6,7 @@ rerun it after a rebake.
 import json, os
 
 from . import network as N
-from . import fit as F, week as W, assign as A, leisure as Le, components as Cm, loads as Ld
+from . import fit as F, week as W, assign as A, leisure as Le, components as Cm, loads as Ld, doors as Dr
 
 STOPS = ('rail', 'tram', 'bus')
 
@@ -19,10 +19,10 @@ def assumed(fallback, why, src, unit=None, note=None):
     return p
 
 
-def choices():
-    """The choices the model makes without a source: the same in both cities."""
+def choices(ends_at_doors=False):
+    """The choices the model makes without a source: the same in both cities; the joins rule's only where it is on."""
     M = 'workstream M, tools/movement/modellib'
-    return {
+    out = {
         'routeNoise': assumed([1.0, 1.0 + A.NOISE], 'each origin draws every link\'s cost times a factor uniform between one and the detour ratio, keyed to the origin\'s place and the link, and takes the shortest, so that routes spread over the near-shortest ones, as Sevtsuk, Basu and Chancey\'s enumeration of routes within the detour ratio does; how people choose among them is assumed',
                               f'{M}/assign.py (NOISE, draw_key), bounded by reach.betweenness.detour', note='a factor of the link\'s cost'),
         'routeDraws': assumed({'k': dict(sorted(Ld.DRAWS.items())), 'others': 1, 'seed': Ld.SEED},
@@ -31,6 +31,8 @@ def choices():
         'ridePreference': assumed({'kind': dict(A.RIDE_PREF), 'streetByClassBeside': {str(k): v for k, v in A.RIDE_STREET.items()}},
                                   'Broach, Dill and Gliebe 2012 value an off-street path at about a quarter less distance and a bicycle boulevard at a sixth less, read in an abstract and at second hand; the factors for busy streets are assumed',
                                   f'{M}/assign.py (RIDE_PREF, RIDE_STREET)', unit='a factor on a ride\'s time'),
+        'twinsCarry': assumed(list(A.KIND_ORDER), 'of two links joining one pair of nodes at exactly one cost, one piece drawn twice, the walkers and riders go along the more particular kind, a crossing before the footpath that repeats it and a footpath before the street\'s edge under it, then along the link of the least key, one order both ways; a count on either twin is set against the twin that carries; the order is assumed',
+                              f'{M}/assign.py (KIND_ORDER, Graph.carried_by), counts.py (carriers)', note='first carries'),
         'pushAcross': assumed({'pace': A.PUSH, 'withinM': A.PUSH_M}, 'a rider walks a bicycle along any walk of up to 30 m between riding links, at walking pace (four times a level ride\'s cost a metre), so that an untagged crossing or connector does not close the way; how far riders will walk a bicycle is assumed',
                               f'{M}/assign.py (PUSH, PUSH_M, push_gaps)', unit='a factor on a metre ridden; metres'),
         'shoreAsPark': assumed(20, 'a metre of shore or of track draws riders out for recreation as 20 m2 of park does; assumed',
@@ -57,7 +59,7 @@ def choices():
                                     f'{M}/fit.py (CLUSTER_M)', unit='m'),
         'fitScaleWithin': assumed(int(F.RATIO_LIMIT), 'each component the counts may scale takes one scale over the whole week, between a quarter and four times its laid level, its hours its rhythm\'s; the walks to stops stand at their laid level; the limits are assumed',
                                   f'{M}/fit.py (RATIO_LIMIT)', unit='ratio'),
-        'fitNextToNothing': assumed(F.NEXT_TO_NOTHING, 'a count where the whole model at a scale of one lays under a fiftieth of what was counted, in a band it counted, is a place the model\'s walkers do not reach (a path joined to the rest of the network at neither end, a station missing from the stops, a count matched beside the routes): it takes part in the left-out score as the miss it is and not in the fit of the scale, which it would pull toward it (the orchestrator\'s decision 1 on round eight, 9 December 2026); the fiftieth is a decision',
+        'fitNextToNothing': assumed(F.NEXT_TO_NOTHING, 'a count where the whole model at a scale of one lays under a fiftieth of what was counted over the weekday (or, where a site counted only a weekend day, in the band it counted most) is a place the model\'s walkers do not reach (a path joined to the rest of the network at neither end, a station missing from the stops, a count matched beside the routes): it takes part in the left-out score as the miss it is and not in the fit of the scale, which it would pull toward it (the orchestrator\'s decision 1 on round eight and its mend, 9 December 2026); the fiftieth is a decision',
                                     f'{M}/fit.py (NEXT_TO_NOTHING, far_under)', unit='ratio'),
         'fitEarnsItsPlace': assumed('more sites within two, smaller misses in logs; no scale at its bound', 'a form of the model is written only if, at the sites left out with their neighbours, it beats every simpler form on both counts, and the model as laid otherwise; a form any of whose scales, fitted on the sites in the fit, stands at its bound (a quarter or four times its laid level, fitScaleWithin) is not written, since the counts wanted more than it allows and the component is not found by them, and the other forms are compared without it (the orchestrator\'s decision on the round at aee8348, 8 December 2026, for both modes and both cities); the rule is assumed',
                                     f'{M}/fit.py (choose, at_bound)'),
@@ -83,8 +85,15 @@ def choices():
                                f'{M}/loads.py (Inputs.centre_share, present_within), fit.py (centre_knots)'),
         'centreBalance': assumed(dict(Ld.BALANCE), 'the walks about a centre are held at both ends: each cell sends at most what it holds and draws at most its share of all the walks sent, a factor on each draw lowered in turn until it does, and the walks that the places in a cell\'s reach cannot take are left unmade; the walks between shops\' decay and reach (2 a km, 800 m) are borrowed for them; the rule is assumed',
                                  f'{M}/loads.py (balance)'),
-        'classes': assumed({'walk': 48, 'ride': 24}, 'how finely the page\'s week tells links apart is a choice, under the contract\'s 256', 'workstream M, tools/movement/model.py (make_week)', unit='classes'),
+        'classes': assumed({'walk': 48, 'ride': 24}, 'how finely the page\'s week tells links apart is a choice, under the contract\'s 256; the classes are fitted once, on a named bake, and kept in the repo, a file a city, and every later bake gives each link the nearest of them, so that a link\'s word at its peak moves only with its week (the orchestrator\'s mend of 9 December 2026); a refit is run on purpose',
+                           'workstream M, tools/movement/model.py (make_week, --refit-classes), modellib/week.py (KEPT, nearest); shared/movement/CITY/classes.json', unit='classes'),
     }
+    if ends_at_doors:
+        out['walkEndsAtDoors'] = assumed([Dr.BUILDING_M2, Dr.DOOR_ON_M, Dr.DOOR_REACH_M], 'a walk\'s trip ends join the walking network\'s main piece, the largest set of nodes a walk can reach from every other, and a place apart (walkPlacesApart) only where their nearest node lies on that place, within reach, else at the nearest node of the main piece (or of their place) within 600 m, and a fragment of the network only where it lies further; a stop joins its marked nodes on the main piece or on its place where any lie within reach, else the nearest nodes of either as a cell joins them, within 60 m, else within 600 m, else its marked nodes; a cell whose middle lies in a building of this footprint or more joins at the building\'s doors, the entrances mapped within this distance of its outline (an emergency exit, a service door, a garage or a car park\'s entrance excepted), each at the nearest node of the main piece or a place apart within this reach; where a large building\'s doors are unmapped, the nearest nodes off its lanes, drives and alleys stand in for them (the orchestrator\'s round on joins, 9 December 2026: Westfield Parramatta\'s cell joined a lane behind the centre and a piece of path cut off from the rest); the sizes are assumed',
+                                   f'{M}/doors.py (BUILDING_M2, DOOR_ON_M, DOOR_REACH_M, NOT_DOORS, join)', unit='m2; m; m')
+        out['walkPlacesApart'] = assumed([A.PLACE_M, A.PLACE_NEAR_M], 'a piece of the walking network apart from its main piece is a place apart where it holds this length of walking links or more, or holds a wharf and lies beyond this reach of the main piece (an island or a shore reached by boat: Cockatoo and Scotland Islands, Pittwater\'s western shore; the Bellarine by its length); the cells and stops whose nearest node lies on it join it as they joined before the rule, and every other point joins the main piece alone, so that a fragment nearer an island than the mainland joins the mainland (Garden Island, by Fort Denison); every other piece apart is a fragment the map leaves unjoined, a footpath\'s ring, a platform\'s paths or a jetty, whose cells and stops join the main piece (the orchestrator\'s word on the pieces, 9 December 2026); the length stands on a break in both cities\' pieces, 18.7 to 32.1 km in Sydney and 20.6 to 392.5 km in Melbourne, the reach is a cell\'s near reach, and the line is assumed',
+                                   f'{M}/assign.py (PLACE_M, PLACE_NEAR_M, Graph.places), doors.py (join)', unit='m; m')
+    return out
 
 
 def _text(o, ind):
@@ -94,7 +103,7 @@ def _text(o, ind):
     return '{\n' + ',\n'.join(f'{pad}{json.dumps(k)}: {_text(v, ind + 1)}' for k, v in o.items()) + '\n' + ' ' * ind + '}'
 
 
-def record(city, calib, root=N.ROOT, strolls=None, centre=None):
+def record(city, calib, root=N.ROOT, strolls=None, centre=None, ends_at_doors=False):
     """Write the city's stops' decays, the decays of the trips held to the survey's lengths, the walk for its own sake's
     along the paths (`strolls`: {key: the load's legs}) and the shared choices into parameters.json's `model` section, the
     file's last, leaving every other line as it was. Returns the city's decays."""
@@ -133,7 +142,7 @@ def record(city, calib, root=N.ROOT, strolls=None, centre=None):
                                                      'src': f'computed by workstream M (tools/movement/model.py --parameters): the people present within 800 m of the {K["sites"]} walking sites in {city.capitalize()}\'s fit, at the least of them and at their lower quartile (their median {K["median"]:,.0f}, the most {K["most"]:,.0f})',
                                                      'standing': 'computed'}
     m = ({'stopDecay': m['stopDecay'], 'tripDecay': m['tripDecay']} | ({'shopVisits': m['shopVisits']} if 'shopVisits' in m else {})
-         | ({'centreKnots': m['centreKnots']} if 'centreKnots' in m else {}) | choices())
+         | ({'centreKnots': m['centreKnots']} if 'centreKnots' in m else {}) | choices(ends_at_doors))
     head = text[:text.index(',\n "model": {')] if '\n "model": {' in text else text.rstrip()[:-1].rstrip()
     out = head + ',\n "model": ' + _text(m, 1) + '\n}\n'
     P2 = json.loads(out); P.pop('model', None); P2m = P2.pop('model')
