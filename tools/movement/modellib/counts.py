@@ -14,7 +14,8 @@ What a site counts, on the network:
   count lines a blind reader found carried, four named a path are crossings, and links of any kind set 9 of them right
   where the record's kind set 3, giving none of the 18 uncarried a link). Riders: the lines of one place
   on a street are summed into its cross-section and set against every riding link across the street there (`sections`);
-  a section that leaves part of the street uncounted is kept out; riders on a crossing are counted on the crossing;
+  a section that leaves part of the street uncounted is kept out; riders on a crossing are counted on the crossing, and
+  where they have none and the crossing nearest their point is walked, not ridden, the report says so (`walked_crossings`);
 - a survey site of the City of Sydney (cos-walking-count-surveys) is named for a street between two others ("Harris Street,
   Between Allen Street and Fig Street"): the count is taken here to cover both footpaths, so it is matched to the walking links
   that a short line across the street at that point crosses, crossings aside. Nothing the City publishes says whether a site
@@ -162,6 +163,10 @@ KEPT_WHY = 'no walking link carries what it counts'
 # Arden's split2 is the other branch of the path whose east branch split1's line crosses. Each is named in the file's
 # `secondCounts` with the count that takes the link (`of`), and stays out with no link.
 SECOND_WHY = 'a second count of the stream another count takes on this link'
+# why a riding count on a crossing has no link where the crossing nearest its point is not ridden (the orchestrator's round
+# thirteen, 10 December 2026): La Trobe Street East's riders cross where walkers do; city5 had matched them to a ridden
+# crossing 39.5 m off, and city7 has none within reach
+WALKED_WHY = 'the crossing it counts is walked, not ridden'
 
 
 def connector(net, links):
@@ -433,9 +438,25 @@ def match(net, sites, grid, reach=40.0, graphs=None, streets=None, lines=None, w
             s.links = [(i, 1.0) for i in one_piece(net, pick, p, bear[j])] or [(int(cand[j]), 1.0)]
         else:
             s.links = [(int(cand[j]), 1.0)]
+    walked_crossings(net, sites, grid, kd, reach)
     kept_sections(net, sites, grid, kd, ways)
     seconds(sites)
     return carriers(sections(net, sites, grid, on_route['ride'], streets), graphs)
+
+
+def walked_crossings(net, sites, grid, kd, reach):
+    """Each riding count on a crossing left with no link whose nearest crossing within `reach` of its point is not ridden
+    (walked, or a rider's bicycle pushed) says so (WALKED_WHY). A count with a link keeps it."""
+    for s in sites:
+        if s.mode != 'ride' or getattr(s, 'on', None) != 'crossing' or s.links: continue
+        p = np.array(grid.fwd(s.lon, s.lat), float)
+        near = np.array(kd.query_ball_point(p, 300.0), int)
+        if len(near): near = near[(net.kind[near] == N.K['crossing']) & net.walk[near] & ~net.tunnel[near]]
+        if not len(near): continue
+        d = _seg_dist(net, near, p)[0]; k = int(np.lexsort((net.id[near], d))[0]); j = int(near[k])
+        if d[k] > reach or net.ride[j]: continue
+        s.none = WALKED_WHY
+        s.way = (f'{s.way}; ' if s.way else '') + f'{WALKED_WHY} (link {net.ref(j)}, {float(d[k]):.1f} m)'
 
 
 def seconds(sites):

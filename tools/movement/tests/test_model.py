@@ -4154,6 +4154,33 @@ class TheReviewOfRoundTwelve(unittest.TestCase):
         pickle.dump({'road': [road(7, 30.0), road(9, 20.0)]}, open(p, 'wb')); os.utime(p, (os.path.getatime(p), os.path.getmtime(p) + 60))
         self.assertEqual(Wy.section_ways('x', [7], tmp)[7][0].tolist(), [[0.0, 0.0], [30.0, 0.0]])
 
+    def test_a_riding_count_on_a_walked_crossing_says_why_it_has_no_link(self):
+        """The orchestrator's round thirteen: La Trobe Street East's riding count stands on a crossing walked, not ridden,
+        and has no link on city7 (city5 had matched it to a ridden crossing 39.5 m off). A riding count on a crossing left
+        with no link whose nearest crossing within reach is not ridden says so in the report; one with a link keeps it, a
+        walked crossing nearer or not. Two streets 16 m apart joined at their ends, a walked crossing between them at east
+        0 (link 200) and a ridden one at east 45 (201)."""
+        from modellib import counts as Cn
+        xy = [(-60.0, -8.0), (0.0, -8.0), (45.0, -8.0), (60.0, -8.0), (-60.0, 8.0), (0.0, 8.0), (45.0, 8.0), (60.0, 8.0)]
+        ends = [(0, 1), (1, 2), (2, 3), (4, 5), (5, 6), (6, 7), (0, 4), (3, 7), (1, 5), (2, 6)]
+        net = net_of(xy, ends, ['street'] * 8 + ['crossing'] * 2)
+        net.d[:8, 1] |= N.RIDE; net.d[9, 1] |= N.RIDE
+        net.id[:] = np.r_[np.arange(100, 108), 200, 201]
+        def site(x, mode='ride', on='crossing'):
+            s = Cn.Site.__new__(Cn.Site)
+            s.__dict__.update(id=f't:{x:g}:{mode}', src='com-transport-activity-counts', mode=mode, name='La Trobe St, East, Crossing', lon=x, lat=0.0, on=on,
+                              period=None, days=[1, 0, 0], links=[], dist=np.inf, way=None, wd=np.ones(24), sa=np.ones(24), su=np.ones(24))
+            return s
+        S = [site(1.0), site(44.0), site(1.0, 'walk'), site(12.0), site(1.0, on='road')]
+        Cn.match(net, S, type('G', (), {'fwd': staticmethod(lambda lon, lat: (lon, lat))})(), graphs=None)
+        self.assertEqual([[int(net.id[i]) for i, w in s.links] for s in S[:4]], [[], [201], [200], [201]])
+        self.assertEqual(Cn.WALKED_WHY, 'the crossing it counts is walked, not ridden')
+        self.assertEqual(Cn.unmatched(S[:1]), [{'id': 't:1:ride', 'name': 'La Trobe St, East, Crossing', 'src': 'com-transport-activity-counts', 'mode': 'ride',
+                                                 'metres': 44.0, 'why': Cn.WALKED_WHY}])
+        self.assertIn('link 0_0:200, 1.0 m', S[0].way)
+        for s in S[1:]: self.assertIsNone(getattr(s, 'none', None))
+        self.assertTrue(S[4].links)                                                                 # a count on the road is not one on a crossing
+
     def test_the_trips_that_join_nothing_are_counted_by_column_and_recorded(self):
         """The review's survivors in the unjoined trips: summed by each column's own origins (X5), recorded by loads.load
         (X6), and the log counting only the origins that send trips (X8)."""
