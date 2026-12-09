@@ -736,10 +736,12 @@ class IslandMends(unittest.TestCase):
             S['ROADS'].append((g, c, 0, 7.0, False, 0, False, 2, name, False))
         return S
 
-    def tearDown(s): paths.LINK_FOOT = paths.CARRY_SIDEWALK = False
+    def setUp(s): s.was = paths.LINK_FOOT, paths.CARRY_SIDEWALK; paths.LINK_FOOT = paths.CARRY_SIDEWALK = False
+
+    def tearDown(s): paths.LINK_FOOT, paths.CARRY_SIDEWALK = s.was
 
     def feet(s, S, oid):
-        paths.S = S; net = paths.build()
+        paths.S = S; net = paths.build(); s.net = net
         return [L for L in net.lines if L.src[0] == 'f' and L.src[1] == oid], [L for L in net.lines if L.src[0] == 'r' and L.src[1] == oid and L.a['walk']]
 
     def test_a_link_a_street_meets_between_its_ends_gets_footpaths(s):
@@ -748,7 +750,8 @@ class IslandMends(unittest.TestCase):
                     (13, [(250, -250), (250, -100)], 2, 'primary_link', True, '', {}),            # met at its end only
                     (14, [(250, -100), (150, -100)], 5, 'residential', False, 'E Street', {}),
                     (15, [(-250, 250), (-250, 180), (-250, 100)], 2, 'primary_link', True, '', {'sidewalk': 'no'}),
-                    (16, [(-250, 180), (-150, 180)], 5, 'residential', False, 'F Street', {}))
+                    (16, [(-250, 180), (-150, 180)], 5, 'residential', False, 'F Street', {}),
+                    (18, [(-150, -180), (-150, 0)], 5, 'residential', False, 'K Street', {}))   # D Street to A Street: the main piece
         s.assertEqual(paths.opened_links(S['road']), {11})
         s.assertEqual(s.feet(S, 11)[0], [])
         paths.LINK_FOOT = True
@@ -756,6 +759,35 @@ class IslandMends(unittest.TestCase):
         s.assertEqual(sorted({L.src[2] for L in fp}), [1, 2])
         s.assertGreater(sum(paths.cum(L.c)[-1] for L in fp), 250)
         s.assertEqual(s.feet(S, 13)[0], []); s.assertEqual(s.feet(S, 15)[0], [])
+
+    def test_a_link_whose_footpaths_would_stand_off_the_main_piece_is_left_as_before(s):
+        # link 11 and D Street, with nothing joining them to the made-up streets: the footpaths LINK_FOOT lays beside the link
+        # stand off the main piece, so `link_guard` keeps the link as it was, in a second build: no footpaths, its edge unwalked
+        S = s.state((11, [(-250, -250), (-250, -180), (-250, -100)], 2, 'primary_link', True, '', {}),
+                    (12, [(-250, -180), (-150, -180)], 5, 'residential', False, 'D Street', {}))
+        paths.LINK_FOOT = True
+        fp, walked = s.feet(S, 11)
+        s.assertEqual(fp, []); s.assertEqual(walked, [])
+        s.assertEqual(s.net.stats['links kept walked as before'], 1)
+        s.assertEqual([r[:2] for r in s.net.report['links kept walked']], [(11, 'its footpaths off the main piece')])
+
+    def test_the_guard_finds_nodes_a_walked_edge_joined_now_apart(s):
+        # the main piece runs along y 0; link 11's edge, walked before, runs north from it to a footway that goes nowhere else
+        def net(footpath_on_main):
+            n = paths.Net(); n.opened = {11}
+            n.add([(0.0, 0.0), (1000.0, 0.0)], paths.attrs('path', True, False, 2), ('g',), ('w', 1, 0, 0)); n.split(0, (500.0, 0.0))
+            n.add([(500.0, 0.0), (500.0, 100.0)], paths.attrs('street', False, True, 2), ('g',), ('r', 11, 3, 0))
+            n.add([(500.0, 100.0), (550.0, 100.0)], paths.attrs('path', True, False, 2), ('g',), ('w', 17, 0, 0))
+            n.add([(505.0, 0.0) if footpath_on_main else (505.0, 1.0), (505.0, 100.0)], paths.attrs('footpath', True, False, 0), ('g',), ('f', 11, 2, 0))
+            if footpath_on_main: n.split(0, (505.0, 0.0))
+            return n
+        n = net(True); kept, rep = paths.link_guard(n)
+        s.assertEqual(kept, set())   # no edge walked before: nothing it joined
+        n.was_walked[11].append((LineString([(500.0, 0.0), (500.0, 100.0)]), 'g'))
+        kept, rep = paths.link_guard(n)
+        s.assertEqual(kept, {11}); s.assertEqual(rep[0][1], 'nodes its edge joined no longer reach one another')
+        kept, rep = paths.link_guard(net(False))
+        s.assertEqual(kept, {11}); s.assertEqual(rep[0][1], 'its footpaths off the main piece')
 
     def test_an_untagged_piece_takes_the_no_and_separate_of_the_next_tagged_piece(s):
         # G Street from west to east: 21 tagged (left separate, right no), 22 drawn the other way, 23 and 24 untagged; 24 lies

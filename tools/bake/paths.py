@@ -97,8 +97,10 @@ RAIL_ALONG = 12.0              # light rail with a carriageway or pedestrian str
 RAIL_ALONG_DEG = 20.0          # this many degrees of the track, runs in the street: crossed anywhere, as a tram's
 RAIL_BRIDGE = 3.0              # a join crossing a track within a road bridge's half width and this much more of its middle
                                # passes under the bridge, beside the track, unless an end of it is covered (a platform's roof)
-LINK_FOOT = False              # infer a footpath beside a link (classes 2 to 5, no sidewalk tag) that a street, lane or
-                               # pedestrian way meets between its ends, as beside a street (`opened_links`). Measured, not baked
+LINK_FOOT = True               # infer a footpath beside a link (classes 2 to 5, no sidewalk tag) that a street, lane or
+                               # pedestrian way meets between its ends, as beside a street (`opened_links`), but where
+                               # `link_guard` finds that cuts something off: there the link is walked as before
+LINK_KEPT = set()              # the links `link_guard` keeps as before (OSM ids), for the second build
 CARRY_SIDEWALK = False         # an untagged piece of a named street takes the `no` and `separate` of the nearest tagged piece
                                # of the same name and class within CARRY_REACH along it (`carried_sidewalks`). Measured, not baked
 CARRY_REACH = 60.0
@@ -483,7 +485,7 @@ class Line:
 
 
 class Net:
-    def __init__(s): s.lines = []; s.kind_at = {}; s.stops = []; s.stats = collections.Counter(); s.report = {}; s.beside = {}
+    def __init__(s): s.lines = []; s.kind_at = {}; s.stops = []; s.stats = collections.Counter(); s.report = {}; s.beside = {}; s.was_walked = collections.defaultdict(list)
 
     def add(s, c, a, z, src, way=None):
         c = np.asarray(c, float)
@@ -873,7 +875,8 @@ def facts(box=None):
     CW, ways, MP = [], [], []
     CP, CPW = car_park_ways(S['road'], S.get('CARPARKS') or [])
     log("multi-storey car parks' drives and covered levels, not walked on their edge:", len(CP), 'ways')
-    OPEN = opened_links(S['road']) if LINK_FOOT else set()
+    OPEN = opened_links(S['road']) - LINK_KEPT if LINK_FOOT else set()
+    if LINK_KEPT: log('links kept walked as before, as footpaths beside them would cut something off:', len(LINK_KEPT))
     CARRY = carried_sidewalks(S['road']) if CARRY_SIDEWALK else {}
     for r in S['road']:
         g, c, link, br, tn, ly, name, ln, ow, svc, ref, sw_, hw, ms, tl, x, pt = r[:17]
@@ -896,8 +899,9 @@ def facts(box=None):
             walkable = c >= 2 and foot not in NO and not (closed and not yes(foot)) and not buried(t) and oid not in CP
             we = {s: walkable and (fs[s] == 'no' or (fs[s] is None and (c == 6 or (yes(foot) and not casing)))) for s in ('left', 'right')}
             w = RO[k][3] if k is not None else width_of(c, link, hw, ln, ow, svc, x)
+            was = {s: walkable and fs[s] is None and (c == 6 or yes(foot)) for s in ('left', 'right')} if oid in OPEN else None
             CW.append(dict(oid=oid, c=c, link=link, deck=deck, k=k, tn=tn, br=br, w=w, drive=dr, dirs=dirs, hw=hw, t=t, foot=fs,
-                           casing=casing, walkedge=we, sw=cum(co), lit=lit, name=name))
+                           casing=casing, walkedge=we, sw=cum(co), lit=lit, name=name, was=was))
             ways.append(co)
         else:
             walk, ride = access(hw, t)
@@ -1189,10 +1193,24 @@ def kerb_point(C, FL, FI, CW, ci, sg, x):
 
 
 def build(box=None):
-    """The network as lines with their cut points (Net), from the state S; box (a polygon in the bake's metres) for development."""
+    """The network as lines with their cut points (Net), from the state S; box (a polygon in the bake's metres) for development.
+    With LINK_FOOT, the links `link_guard` finds would cut something off with footpaths beside them are walked as before: the
+    network is built a second time with those links kept (LINK_KEPT)."""
+    LINK_KEPT.clear()
+    net = build_once(box)
+    if not LINK_FOOT: return net
+    kept, rep = link_guard(net)
+    if kept:
+        net = None; LINK_KEPT.update(kept); net = build_once(box)
+    net.report['links kept walked'] = rep; net.stats['links kept walked as before'] = len(kept)
+    return net
+
+
+def build_once(box=None):
     if 'NOWALK' in S and 'WATERX' not in S: raise SystemExit('the state has no WATERX, the bridges and culverts over water: make it again with paths.py state')
     net = Net()
     CW, ways, MP, CPS = facts(box)
+    net.opened = {f['oid'] for f in CW if f['was'] is not None}   # the links LINK_FOOT gives footpaths
     log('carriageways', len(CW), 'mapped paths', len(MP))
     net.report['motor only'] = {k: {kk: round(vv, 2) for kk, vv in v.most_common()} for k, v in motor_only(CW, ways, MP).items()}
     log('motorways the State calls motor only, closed to riders', json.dumps(net.report['motor only']))
@@ -1229,7 +1247,7 @@ def build(box=None):
             net.add(c, attrs('footpath', True, False, mapped, width=width, lit=f['lit'], bridge=f['br'], tunnel=f['tn'],
                              beside={'class': f['c'], 'side': wside}), zmode(f, -0.06), ('f', f['oid'], 1 if wside == 'left' else 2, wpos(wi, ch, a)))
     # riding on the carriageway, each side in the direction its traffic runs
-    RLI = collections.defaultdict(list)
+    RLI = collections.defaultdict(list); WAS = {}
     for (ci, sg), ivs in RI.items():
         ch = C[ci]
         for a, z, v in ivs:
@@ -1245,6 +1263,8 @@ def build(box=None):
                                   beside=None if kind == 'cycleway' else {'class': f['c'], 'side': wside}, _beside={'class': f['c'], 'side': wside}),
                          zmode(f, 0.05), ('r', f['oid'], 3 if sg * d > 0 else 4, wpos(wi, ch, a)))
             if li is not None: RLI[ci, sg].append((a, z, li, walk))
+            if li is not None and f['was'] and f['was'][wside] and not walk:   # walked before LINK_FOOT gave the link footpaths
+                WAS[li] = f['oid']; net.was_walked[f['oid']].append((shapely.linestrings(c), level(net.lines[li])))
     # crossings: the junction step's, and the implied ones at the junctions' arms
     for ci, x, kind in jx:
         ch = C[ci]; q = int(np.clip(np.searchsorted(ch.s, x, 'right') - 1, 0, len(ch.P) - 2)); f = CW[ch.wi[q]]
@@ -1301,9 +1321,10 @@ def build(box=None):
                 for a, z, li, walk in RLI.get((ci, sg), ()):
                     if not (a + 1 < x < z - 1): continue
                     w_, r_ = m['walk'] and walk, m['ride']
-                    if not (w_ or r_): break
                     g = shapely.linestrings(net.lines[li].c)
                     tp = shapely.get_coordinates(shapely.line_interpolate_point(g, shapely.line_locate_point(g, shapely.points(P))))[0]
+                    if m['walk'] and not walk and li in WAS: net.was_walked[WAS[li]].append((shapely.linestrings([P, tp]), level(net.lines[li])))
+                    if not (w_ or r_): break
                     net.split(li, tp); net.split(MLI[mi], P)
                     net.add([P, tp], attrs('street', w_, r_, 0), ('g',) if not CW[ch.wi[q]]['deck'] else zmode(CW[ch.wi[q]], 0.05),
                             ('k', m['oid'], 8, vk(*P), sg))
@@ -1521,6 +1542,42 @@ def loose_joins(net, ways, CW):
         net.report['rail'] = dict(judge.n); net.stats.update({f'loose joins across a track: {k}': v for k, v in judge.n.items()})
         log('loose joins across a track', dict(judge.n))
     return new
+
+
+def link_guard(net):
+    """The links LINK_FOOT gave footpaths (net.was_walked's, and every link with footpaths of its own: src 'f') that cut
+    something off: one whose new footpaths stand off the main walking piece, in part or whole, or whose edges, walked before,
+    joined walking nodes that no longer reach one another (the nodes on those edges, and on the paths that met them, at their
+    level). -> ({OSM id}, a report: for each, why and a place, (latitude, longitude))"""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    opened = getattr(net, 'opened', set())
+    g = WalkGraph(net); live = [k for k in range(len(g.A)) if k not in g.gone]
+    A_ = np.array([g.A[k] for k in live], int); B_ = np.array([g.B[k] for k in live], int)
+    _, lab = connected_components(coo_matrix((np.ones(len(live)), (A_, B_)), shape=(g.nn, g.nn)), directed=False)
+    km = np.bincount(lab[A_], weights=[g.LEN[k] for k in live], minlength=lab.max() + 1); main = int(np.argmax(km))
+    bad = {}
+    for k in live:
+        L = net.lines[g.LINE[k]]
+        if L.src[0] == 'f' and L.src[1] in opened and (lab[g.A[k]] != main or lab[g.B[k]] != main):
+            bad.setdefault(L.src[1], ('its footpaths off the main piece', tuple(g.XY[g.A[k]])))
+    if net.was_walked:
+        nt = STRtree(shapely.points(g.XY)); lv_at = collections.defaultdict(set)
+        for k in live:
+            lv = level(net.lines[g.LINE[k]]); lv_at[g.A[k]].add(lv); lv_at[g.B[k]].add(lv)
+        for oid, edges in net.was_walked.items():
+            if oid in bad: continue
+            U = set()
+            for G_, lv in edges: U.update(u for u in nt.query(G_, predicate='dwithin', distance=0.1).tolist() if lv in lv_at[u])
+            if len({int(lab[u]) for u in U}) > 1:
+                u = next(u for u in U if lab[u] != main) if any(lab[u] != main for u in U) else next(iter(U))
+                bad[oid] = ('nodes its edge joined no longer reach one another', tuple(g.XY[u]))
+    import geo as G_
+    rep = []
+    for oid, (why, p) in sorted(bad.items()):
+        lo, la = G_.inv(float(p[0]), float(p[1])); rep.append((oid, why, (round(float(la), 5), round(float(lo), 5))))
+    log('links whose footpaths would cut something off, walked as before:', len(rep), collections.Counter(r[1] for r in rep))
+    return set(bad), rep
 
 
 def rail_stations(net, g):
