@@ -1,0 +1,71 @@
+"""`paths.plaza_spines` (PLAZA_SPINE, off in the bake, measured): a pedestrian area 40 m by 20 m, a footway reaching each of its
+short ends, and the only other way between them 560 m round. Its middle (`spine_graph`: the long axis, the corners' spurs
+pruned) is laid and joined to the two footways' ends, so the walk across is 40 m. Left out where the area's level differs from
+the ways that meet it, or it is on a bridge. Needs numpy, shapely and scipy (the bake's Python:
+.geo/venv/bin/python -m unittest discover -s tools/bake/tests)."""
+import os, sys, tempfile, unittest
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, '..'))
+try:
+    import numpy as np
+    import shapely
+    from shapely.geometry import LineString, box
+    import scipy  # noqa: F401
+    import paths
+except ImportError:
+    paths = None
+
+
+def made_up(tags=None):
+    road, ROADS = [], []
+    def way(oid, pts, c, hw, t=None, w=None):
+        g = LineString(pts); t = dict(t or {})
+        road.append((g, c, False, False, False, '0', '', '', '', '', '', '', hw, '', '', {}, (oid, t)))
+        ROADS.append((g, c, 0, w or 1.8, False, 0, False, 2, '', False))
+    way(1, [(-100, 0), (-20, 0)], 8, 'footway'); way(2, [(20, 0), (100, 0)], 8, 'footway')
+    way(3, [(-100, 0), (-100, 100), (100, 100), (100, 0)], 8, 'footway')
+    P = box(-20, -10, 20, 10); CELL, GX0, GN0, n = 2.0, -300.0, -300.0, 301
+    return dict(road=road, sign=[], stop=[], ROADS=ROADS, PROF={}, HG=np.zeros((n, n), 'f4'), CELL=CELL, GX0=GX0, GN0=GN0,
+                crossings=None, CROSS_DIR={}, AREAS=[(P, 'plaza'), (box(-300, -300, 300, 300), 'residential')],
+                area_order=['residential', 'plaza'], LIMIT=box(-300, -300, 300, 300), GEO=tempfile.mkdtemp(),
+                PLAZA_TAGS=[(P, dict(tags or {}), 1, True)],
+                WIDTH={0: 3.7, 1: 3.6, 2: 3.5, 3: 3.4, 4: 3.4, 5: 3.2, 6: 3.0, 7: 3.0, 8: 2.0, 9: 2.4},
+                DEFL={0: 3, 1: 2, 2: 3, 3: 2, 4: 2, 5: 2, 6: 1, 7: 2, 8: 1, 9: 1})
+
+
+def run(tags=None, on=True):
+    paths.S = made_up(tags); was = paths.PLAZA_SPINE; paths.PLAZA_SPINE = on
+    try: net = paths.build(); return net, [L for L in net.lines if L.src[0] == 'p']
+    finally: paths.PLAZA_SPINE = was
+
+
+def ends(L): return sorted([tuple(float(v) for v in np.round(L.c[0][:2], 1)), tuple(float(v) for v in np.round(L.c[-1][:2], 1))])
+
+
+@unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
+class Spine(unittest.TestCase):
+    def test_the_middle_of_a_rectangle_is_its_long_axis(s):
+        V, ed = paths.spine_graph(box(-20, -10, 20, 10))
+        used = {v for a, b, _ in ed for v in (a, b)}
+        s.assertTrue(np.all(np.abs(V[sorted(used)][:, 1]) < 0.01))   # no corner spurs left
+        s.assertAlmostEqual(sum(ln for *_, ln in ed), 20.0, 0)
+
+    def test_laid_and_joined_to_both_footways(s):
+        net, P = run()
+        mid = [L for L in P if L.src[2] == 13]; join = [L for L in P if L.src[2] == 14]
+        s.assertEqual([ends(L) for L in mid], [[(-10.0, 0.0), (10.0, 0.0)]])
+        s.assertEqual(sorted(ends(L) for L in join), [[(-20.0, 0.0), (-10.0, 0.0)], [(10.0, 0.0), (20.0, 0.0)]])
+        s.assertTrue(all(L.a['walk'] and L.a['kind'] == 'mall' for L in P))
+        s.assertEqual(len(net.report['spines']['laid']), 1)
+
+    def test_left_out_at_another_level_or_on_a_bridge(s):
+        net, P = run({'level': '1'}); s.assertEqual(P, []); s.assertEqual(dict(net.report['spines']['out']), {'at another level than a way that meets it': 1})
+        net, P = run({'bridge': 'yes'}); s.assertEqual(P, []); s.assertEqual(dict(net.report['spines']['out']), {'on a bridge or deck': 1})
+        net, P = run({'level': '0'}); s.assertTrue(P)
+
+    def test_off_nothing(s):
+        net, P = run(on=False); s.assertEqual(P, [])
+
+    def test_the_bake_leaves_it_off(s): s.assertFalse(paths.PLAZA_SPINE)
+
+
+if __name__ == '__main__': unittest.main()

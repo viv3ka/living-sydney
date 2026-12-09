@@ -100,6 +100,14 @@ LOOSE_RAIL = True              # a loose join across a railway's track on the gr
 LEVEL_BURIED = False           # measured, off: a way whose level tag is wholly under 0 (`below`) is laid as in a tunnel, as one
                                # tagged tunnel is: drawn with the tunnel flag, joined and noded only with lines underground.
                                # An indoor passage of an underground station tagged level -3 and no tunnel was laid on the ground
+PLAZA_SPINE = False            # measured, off: a pedestrian area (S['AREAS'] class 'plaza') of PLAZA_MIN m² or more, met by walked
+                               # links at two or more points, two of which see each other across it and walk more than PLAZA_GAIN
+                               # metres farther round than straight, is given a line down its middle (its skeleton: `spine_graph`)
+                               # joined to each point (`plaza_spines`). Left out: an area on a bridge or deck, in a tunnel, or
+                               # whose level differs from the ways that meet it (its tags from S['PLAZA_TAGS'], when the state
+                               # has them; a link that meets it off the ground)
+PLAZA_MIN, PLAZA_NEAR, PLAZA_GAIN, PLAZA_MAXP = 50.0, 1.5, 30.0, 150
+SPUR_K = 1.5                   # a branch of an area's middle shorter than this times its half width at the fork is a spur
 LOOSE_TWICE = False            # measured, off: join_loose runs a second pass over the ends its first left loose, the joins the
                                # first laid among the lines they may join (the first's tree is fixed before it lays any)
 BURIED_UP = False              # measured, off: a piece off the main one that holds a way wholly below the street (`below`) is
@@ -1439,6 +1447,7 @@ def build_once(box=None):
     attach_ends(net, 0.3)
     attach_stops(net, box)
     join_loose(net, ways, CW)
+    if PLAZA_SPINE: net.report['spines'] = plaza_spines(net, box)
     state_kinds(net, MP)
     g = WalkGraph(net)
     net.report['cut off'] = join_cut_off(net, g, CPS, CW, ways, S.get('BLD'), nowalk=S.get('NOWALK'))
@@ -1770,6 +1779,200 @@ def link_guard(net):
         lo, la = G_.inv(float(p[0]), float(p[1])); rep.append((oid, why, (round(float(la), 5), round(float(lo), 5))))
     log('links whose footpaths would cut something off, walked as before:', len(rep), collections.Counter(r[1] for r in rep))
     return set(bad), rep
+
+
+def levels_of(v):
+    """The levels a level tag names (`0;1` both, `-1` one), or None for none or one not read."""
+    if v is None: return None
+    try: return {float(x) for x in str(v).replace(',', ';').split(';') if x.strip()} or None
+    except ValueError: return None
+
+
+def spine_graph(R):
+    """The middle of an area, near enough its medial axis: the Voronoi edges of points along its outline (every metre, or less
+    in a narrow one) that lie wholly inside it. -> (XY of the vertices, edges as (i, j, length))"""
+    per = float(shapely.length(shapely.boundary(R))); step = min(1.0, max(0.25, float(R.area) / max(per, 1e-6)))
+    pts = np.unique(np.round(shapely.get_coordinates(shapely.segmentize(shapely.boundary(R), step)), 3), axis=0)
+    if len(pts) < 4: return np.zeros((0, 2)), []
+    E = shapely.get_parts(shapely.voronoi_polygons(shapely.multipoints(pts), only_edges=True, extend_to=R))
+    shapely.prepare(R); E = E[shapely.within(E, R)]
+    if not len(E): return np.zeros((0, 2)), []
+    co, ix = shapely.get_coordinates(E, return_index=True)
+    first = np.searchsorted(ix, np.arange(len(E))); last = np.searchsorted(ix, np.arange(len(E)), side='right') - 1
+    ends = np.concatenate([co[first], co[last]])
+    XY, inv = np.unique(np.round(ends, 4), axis=0, return_inverse=True); inv = inv.ravel(); n = len(E)
+    adj = collections.defaultdict(dict)
+    for a, b in zip(inv[:n].tolist(), inv[n:].tolist()):
+        if a != b: adj[a][b] = adj[b][a] = float(np.hypot(*(XY[a] - XY[b])))
+    rad = shapely.distance(shapely.boundary(R), shapely.points(XY))
+    for _ in range(20):   # spurs: a branch from a fork to the outline shorter than SPUR_K times the area's half width at the
+        spurs = collections.defaultdict(list)   # fork (a rectangle's corners; a bend's twigs), all found before any goes, and
+        for v in [v for v in adj if len(adj[v]) == 1]:   # again until none is left
+            ch, ln = [v], 0.0
+            while len(ch) == 1 or len(adj[ch[-1]]) == 2:
+                nx = [x for x in adj[ch[-1]] if len(ch) == 1 or x != ch[-2]]
+                if not nx: break
+                ln += adj[ch[-1]][nx[0]]; ch.append(nx[0])
+                if len(adj[ch[-1]]) != 2: break
+            if len(adj[ch[-1]]) >= 3 and ln < SPUR_K * float(rad[ch[-1]]): spurs[ch[-1]].append((ln, ch))
+        if not spurs: break
+        for f, sp in spurs.items():   # a fork keeps one branch at least: where every branch is a spur (a square), the longest
+            if len(sp) == len(adj[f]): sp = sorted(sp, key=lambda t: t[0])[:-1]
+            for ln, ch in sp:
+                for a_, b_ in zip(ch, ch[1:]): adj[a_].pop(b_, None); adj[b_].pop(a_, None)
+    ed = [(a, b, ln) for a in adj for b, ln in adj[a].items() if a < b]
+    return XY, ed
+
+
+def plaza_spines(net, box=None):
+    """PLAZA_SPINE: lines down the middle of pedestrian areas that people cannot walk across as the network is, each joined to
+    the points where walked links meet the area (a link's end within PLAZA_NEAR of it, the link leaving it; or where a link
+    crosses its outline more than 3 m from an end). An area is given them where two of its points that see each other across
+    it (the straight line within the area grown by 1 m, less the buildings in it that cover under half of it) walk more than
+    PLAZA_GAIN farther round than straight. Its middle is `spine_graph`'s, pruned to what joins those points; each point is
+    joined to the nearest vertex of it the area lets it see. Laid as pedestrian ways (`mall`), their source ('p', the area's
+    index, 13) and the joins to the points ('p', index, 14). -> a report: the areas given lines, and those left out, by why"""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import dijkstra
+    from scipy.spatial import cKDTree
+    import geo as G_
+    plazas = [g for g, c in S['AREAS'] if c == 'plaza']
+    if box is not None: plazas = [g for g in plazas if box.intersects(g)]
+    TG = S.get('PLAZA_TAGS') or []; tt = STRtree([t[0] for t in TG]) if TG else None
+    BLD = S.get('PLAZA_BLD') or []; bt = STRtree(BLD) if len(BLD) else None
+    LVL = {r[16][0]: levels_of(r[16][1].get('level')) for r in S['road'] if r[16][1].get('level') is not None}
+    W = [i for i, L in enumerate(net.lines) if L.a['walk']]
+    WG = np.asarray([shapely.linestrings(np.asarray(net.lines[i].c)[:, :2]) for i in W], dtype=object); wt = STRtree(WG)
+    g = WalkGraph(net); kd = cKDTree(g.XY)
+    live = [k for k in range(len(g.A)) if k not in g.gone]
+    A_ = np.array([g.A[k] for k in live], int); B_ = np.array([g.B[k] for k in live], int); Ln = np.maximum([g.LEN[k] for k in live], 0.01)
+    M = coo_matrix((np.concatenate([Ln, Ln]), (np.concatenate([A_, B_]), np.concatenate([B_, A_]))), shape=(g.nn, g.nn)).tocsr()
+    rep = dict(laid=[], out=collections.Counter()); new = []
+    def ll(p): lo, la = G_.inv(float(p[0]), float(p[1])); return (round(float(la), 5), round(float(lo), 5))
+    for ai, P in enumerate(plazas):
+        if P.area < PLAZA_MIN: continue
+        tags = {}
+        if tt is not None:
+            hit = tt.query(P.representative_point(), predicate='intersects').tolist()
+            if hit: tags = TG[min(hit, key=lambda h: abs(TG[h][0].area - P.area))][1]
+        if tags.get('bridge', 'no') != 'no' or tags.get('man_made') == 'bridge' or tags.get('location') in ('roof', 'rooftop') or \
+                tags.get('building') == 'roof': rep['out']['on a bridge or deck'] += 1; continue
+        if tags.get('tunnel', 'no') != 'no': rep['out']['in a tunnel'] += 1; continue
+        alv = levels_of(tags.get('level')) or {0.0}
+        B = P.buffer(PLAZA_NEAR); shapely.prepare(B); room = P.buffer(1.0); bs = []
+        if bt is not None:
+            bs = [BLD[h] for h in bt.query(P, predicate='intersects').tolist() if shapely.area(shapely.intersection(BLD[h], P)) < 0.5 * P.area]
+            if bs: room = room.difference(shapely.union_all(bs))
+        pts, why = [], None   # (x, y, line, distance along it or None for its end)
+        for q in wt.query(B, predicate='intersects').tolist():
+            i = W[q]; L = net.lines[i]; G1 = WG[q]
+            if shapely.within(G1, B): continue
+            ends = [(e, L.c[e]) for e in (0, -1) if shapely.intersects(B, shapely.points(L.c[e][0], L.c[e][1]))]
+            if L.z[0] != 'g':
+                if ends: why = 'met off the ground (a deck or a tunnel)'; break
+                continue
+            lv = LVL.get(L.src[1]) if L.src[0] == 'w' else None
+            if ends and not ((lv or {0.0}) & alv): why = 'at another level than a way that meets it'; break
+            for e, c in ends: pts.append((float(c[0]), float(c[1]), i, None))
+            X = shapely.intersection(G1, shapely.boundary(P)); tot = float(G1.length)
+            for xy in shapely.get_coordinates(X):
+                d = float(shapely.line_locate_point(G1, shapely.points(*xy)))
+                if min(d, tot - d) >= 3.0: pts.append((float(xy[0]), float(xy[1]), i, d))
+        if why: rep['out'][why] += 1; continue
+        keep = []
+        for p in pts:
+            if all(math.hypot(p[0] - q[0], p[1] - q[1]) > 2.0 for q in keep): keep.append(p)
+        pts = keep[:PLAZA_MAXP]
+        if len(pts) < 2: rep['out']['met at fewer than two points'] += 1; continue
+        ends = []   # each point's (node, node, metres to each)
+        for x, y, i, d in pts:
+            if d is None: _, u = kd.query((x, y)); ends.append((int(u), int(u), 0.0, 0.0)); continue
+            k = next((k for k in g.of_line[i] if g.LO[k] - 1e-6 <= d <= g.HI[k] + 1e-6), None)
+            ends.append((g.A[k], g.B[k], d - g.LO[k], g.HI[k] - d) if k is not None else (0, 0, math.inf, math.inf))
+        src = sorted({e[0] for e in ends} | {e[1] for e in ends}); ix = {u: n for n, u in enumerate(src)}
+        span = max(float(np.hypot(*(np.array(P.bounds[2:]) - np.array(P.bounds[:2])))), 10.0)
+        Dn = dijkstra(M, directed=False, indices=src, limit=3 * span + 2000)
+        shapely.prepare(room); XY = np.array([(p[0], p[1]) for p in pts]); far = None
+        for a in range(len(pts)):
+            for b in range(a + 1, len(pts)):
+                s_ = float(np.hypot(*(XY[a] - XY[b])))
+                if s_ <= 1.0 or not shapely.covers(room, shapely.linestrings([XY[a], XY[b]])): continue
+                ea, eb = ends[a], ends[b]
+                w = min(ea[2] + Dn[ix[ea[0]], eb[0]] + eb[2], ea[2] + Dn[ix[ea[0]], eb[1]] + eb[3],
+                        ea[3] + Dn[ix[ea[1]], eb[0]] + eb[2], ea[3] + Dn[ix[ea[1]], eb[1]] + eb[3])
+                if pts[a][2] == pts[b][2] and pts[a][3] is not None and pts[b][3] is not None: w = min(w, abs(pts[a][3] - pts[b][3]))
+                if w > s_ + PLAZA_GAIN and (far is None or w - s_ > far[0]): far = (w - s_, s_, w)
+        if far is None: rep['out']['walked across within PLAZA_GAIN'] += 1; continue
+        R = P.difference(shapely.union_all(bs)) if bt is not None and bs else P
+        V, ed = spine_graph(R)
+        if not ed: rep['out']['no middle found'] += 1; continue
+        adj = collections.defaultdict(dict)
+        for a, b, ln in ed: adj[a][b] = ln; adj[b][a] = ln
+        kv = sorted(adj); vk_ = cKDTree(V[kv]); att = {}
+        for n, (x, y, i, d) in enumerate(pts):   # the nearest vertex of the middle the point sees
+            dd, qq = vk_.query((x, y), k=min(12, len(kv)))
+            for q in np.atleast_1d(qq).tolist():
+                v = kv[q]
+                if shapely.covers(room, shapely.linestrings([(x, y), tuple(V[v])])): att[n] = v; break
+        T = set(att.values())
+        leaves = [v for v in adj if len(adj[v]) == 1 and v not in T]
+        while leaves:   # prune the middle to what joins the points
+            v = leaves.pop()
+            if v not in adj or len(adj[v]) != 1 or v in T: continue
+            (u,) = adj[v]; del adj[u][v]; del adj[v]
+            if len(adj[u]) == 1 and u not in T: leaves.append(u)
+            elif not adj[u]: del adj[u]
+        for v in [v for v in adj if not adj[v]]: del adj[v]
+        comp, todo = {}, list(adj)   # keep the parts of the middle that hold a point
+        for v0 in todo:
+            if v0 in comp: continue
+            comp[v0] = v0; st = [v0]
+            while st:
+                v = st.pop()
+                for x in adj[v]:
+                    if x not in comp: comp[x] = v0; st.append(x)
+        held = {comp[v] for v in T if v in comp}
+        for v in [v for v in adj if comp[v] not in held]: del adj[v]
+        if not adj or len(T) < 2: rep['out']['no middle found'] += 1; continue
+        stop = {v for v in adj if len(adj[v]) != 2 or v in T}; seen = set(); chains = []
+        for a in stop:
+            for b in list(adj[a]):
+                if (a, b) in seen: continue
+                ch = [a, b]; seen |= {(a, b), (b, a)}
+                while ch[-1] not in stop:
+                    nx = next(x for x in adj[ch[-1]] if x != ch[-2]); seen |= {(ch[-1], nx), (nx, ch[-1])}; ch.append(nx)
+                chains.append(ch)
+        sm = 0.0
+        for ch in chains:
+            line = shapely.simplify(shapely.linestrings(V[ch]), 0.3); c = shapely.get_coordinates(line)
+            new.append(net.add([tuple(p) for p in c], attrs('mall', True, False, 0), ('g',), ('p', ai, 13, 0))); sm += float(line.length)
+        for n, v in att.items():
+            x, y, i, d = pts[n]
+            if d is not None: net.split(i, (x, y))
+            if math.hypot(V[v][0] - x, V[v][1] - y) > 0.05:
+                new.append(net.add([(x, y), tuple(V[v])], attrs('mall', True, False, 0), ('g',), ('p', ai, 14, 0))); sm += math.hypot(V[v][0] - x, V[v][1] - y)
+        c0 = shapely.get_coordinates(P.centroid)[0]
+        rep['laid'].append(dict(area=ai, m2=round(P.area), points=len(pts), joined=len(att), m=round(sm, 1), at=ll(c0),
+                                worst=(round(far[1], 1), round(far[2], 1) if np.isfinite(far[2]) else None),
+                                lines=[shapely.get_coordinates(shapely.linestrings(V[ch])).tolist() for ch in chains]))
+    # the lines laid noded with the walking lines on the ground they cross (a mapped footway across the area, one another)
+    NG = [shapely.linestrings(np.asarray(net.lines[i].c)[:, :2]) for i in new]; nod = 0
+    if new:
+        on = [i for i, L in enumerate(net.lines) if L.a['walk'] and L.z[0] == 'g']
+        OG = np.asarray([shapely.linestrings(np.asarray(net.lines[i].c)[:, :2]) for i in on], dtype=object); ot = STRtree(OG)
+        for i, G1 in zip(new, NG):
+            for q in ot.query(G1, predicate='intersects').tolist():
+                j = on[q]
+                if j == i: continue
+                for xy in shapely.get_coordinates(shapely.intersection(G1, OG[q])):
+                    p = (float(xy[0]), float(xy[1]))
+                    if min(math.hypot(p[0] - c[0], p[1] - c[1]) for c in (net.lines[i].c[0], net.lines[i].c[-1], net.lines[j].c[0], net.lines[j].c[-1])) < SNAP: continue
+                    net.split(i, p); net.split(j, p); nod += 1
+    rep['noded'] = nod
+    net.stats['pedestrian areas given lines down their middle'] = len(rep['laid'])
+    net.stats['metres laid down pedestrian areas'] = round(sum(r['m'] for r in rep['laid']))
+    log('pedestrian areas given lines down their middle:', len(rep['laid']), round(sum(r['m'] for r in rep['laid'])), 'm; left out:', dict(rep['out']))
+    return rep
 
 
 def buried_up(net, g):
