@@ -36,7 +36,8 @@ people passing; a spur carries only those bound for its end, an island none, and
 December: sixteen of Melbourne's walking sites had been matched to such links, among them a count line on Swanston Street
 of 17,437 a day and the Southern Cross Bridge's of 17,033, and the model laid nothing on them; and, once riders could
 push across the Harbour Bridge's south end, the whole cycleway still counted as a spur, so its counters were set against
-the streets beside it).
+the streets beside it). Since 9 December a count may stand on a merged twin, and is set against the twin that carries the
+pair (`carriers`): before, it was set against whatever link of its kind lay next.
 
 Each site carries its hours by kind of day (people an hour; None where nobody counted), its source, its days and its age.
 """
@@ -189,10 +190,13 @@ def on_routes(net, graphs=None):
     the mode's graph, that network is the graph's links: the walks a rider pushes a bicycle along are in it (so a cycleway
     closed at one end by a few metres of crossing is no spur: the Harbour Bridge's), and a link the graph merged into a
     cheaper one between the same two nodes is not, since no route takes it. A count is set only against links its mode may
-    use: a rider pushing is not counted as riding."""
+    use: a rider pushing is not counted as riding. A twin the graph merged into its twin at exactly one cost is a place a
+    count may stand all the same, set against the twin that carries (`carriers`)."""
     out = {'walk': through(net, net.walk), 'ride': through(net, net.ride)}
     for mode, G in (graphs or {}).items():
         kept = np.zeros(len(net.id), bool); kept[G.link] = True
+        cb = getattr(G, 'carried_by', None)
+        if cb is not None: kept[cb >= 0] = True
         out[mode] = through(net, kept) & (net.walk if mode == 'walk' else net.ride)
     return out
 
@@ -274,7 +278,21 @@ def match(net, sites, grid, reach=40.0, graphs=None, streets=None):
             s.links = [(i, 1.0) for i in one_piece(net, pick, p, bear[j])] or [(int(cand[j]), 1.0)]
         else:
             s.links = [(int(cand[j]), 1.0)]
-    return sections(net, sites, grid, on_route['ride'], streets)
+    return carriers(sections(net, sites, grid, on_route['ride'], streets), graphs)
+
+
+def carriers(sites, graphs=None):
+    """A count on one twin set against both (the orchestrator, 9 December 2026): of a piece drawn twice the graph routes the
+    pair's walkers (or riders) along one twin (`assign.Graph.carried_by`), so each link of a count that the graph merged
+    into its twin gives way to the twin that carries, once, at the greater of the two weights where the count held both."""
+    for s in sites:
+        G = (graphs or {}).get(s.mode); cb = getattr(G, 'carried_by', None)
+        if cb is None or not s.links: continue
+        out = {}
+        for i, w in s.links:
+            j = int(cb[i]) if cb[i] >= 0 else int(i); out[j] = max(out.get(j, 0.0), w)
+        s.links = list(out.items())
+    return sites
 
 
 RING_M = 30.0       # metres: a junction's arms are the riding links that cross a ring of this radius round its point

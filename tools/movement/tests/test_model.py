@@ -74,6 +74,37 @@ class TwinsTiedByKey(unittest.TestCase):
         G = A.Graph(net, 'walk', 'metric')
         self.assertEqual({(int(s), int(t)): int(net.id[l]) for s, t, l in zip(G.src, G.dst, G.link)}[(1, 2)], cheap)
 
+    def test_twins_of_two_kinds_carry_on_the_kinds_order_whichever_is_first_in_the_tile(self):
+        """The orchestrator's choice for the joins round (9 December 2026): where one piece is drawn twice, the walkers
+        belong on the more particular of the two, a crossing before the footpath that repeats it and a footpath before the
+        street's edge under it. The tie is ordered by the kind (A.KIND_ORDER), then by the link's key, one order both ways;
+        by the key alone the kind that carried was a coin's toss."""
+        rest = [(0, 1, 3), (2, 3, 5)]
+        for more, less in (('crossing', 'footpath'), ('footpath', 'path'), ('path', 'shared'), ('shared', 'street'),
+                           ('crossing', 'street'), ('footpath', 'street'), ('crossing', 'path')):
+            for ids in ((7, 40), (40, 7)):                  # the more particular twin of the lesser key, then of the greater
+                for flip in (False, True):                  # and first in the tile's order, then second
+                    tw = [(1, 2, ids[0]), (1, 2, ids[1])]; kinds = {ids[0]: more, ids[1]: less}
+                    links = rest[:1] + (tw[::-1] if flip else tw) + rest[1:]
+                    net = self.net(links); net.d[:, 0] = [N.K[kinds.get(l[2], 'footpath')] for l in links]
+                    G = A.Graph(net, 'walk', 'metric')
+                    e = {(int(s), int(t)): int(net.id[l]) for s, t, l in zip(G.src, G.dst, G.link)}
+                    self.assertEqual((e[(1, 2)], e[(2, 1)]), (ids[0], ids[0]), (more, less, ids, flip))
+        # every kind a walk or a ride may take has its place in the order
+        self.assertEqual(sorted(A.KIND_ORDER), sorted(k for k in N.KINDS if k))
+        self.assertEqual(A.KIND_ORDER[:2], ('crossing', 'footpath'))
+        r = {k: A.KIND_ORDER.index(k) for k in A.KIND_ORDER}
+        self.assertTrue(r['crossing'] < r['footpath'] < r['path'] < r['shared'] < r['street'])
+
+    def test_the_twin_routed_nothing_is_known_by_the_twin_that_carries(self):
+        """`carried_by`: for each link the graph merged into its twin at exactly one cost, the twin that carries its walkers;
+        -1 for a link kept and for one merged into a cheaper link (no twin: dearer by any amount)."""
+        links = [(0, 1, 3), (1, 2, 7), (1, 2, 40), (1, 2, 55), (2, 3, 5)]
+        net = self.net(links); net.d[:, 0] = [N.K[k] for k in ('footpath', 'street', 'footpath', 'path', 'footpath')]
+        net.length[3] = np.float32(60.0)
+        G = A.Graph(net, 'walk', 'metric')
+        self.assertEqual(G.carried_by.tolist(), [-1, 2, -1, -1, -1])
+
 
 class TreeSums(unittest.TestCase):
     def test_c_and_numpy_agree(self):
@@ -1240,6 +1271,36 @@ class Junctions(unittest.TestCase):
             return s
         out = Cn.match(net, [line('p', 15.0), line('q', 25.0)], type('G', (), {'fwd': staticmethod(lambda lon, lat: (lon, lat))})(), graphs=None)
         self.assertEqual(len(out), 1); self.assertEqual([int(net.id[i]) for i, _ in out[0].links], [62])
+
+    def test_a_count_on_one_twin_is_set_against_the_twin_that_carries(self):
+        """The orchestrator's rule for the joins round (9 December 2026): a count on one twin is set against both. Of a piece
+        drawn twice the graph routes the walkers along one twin (here the crossing, before the footpath that repeats it),
+        and a count could meet only that one: a pedestrian counter 1 m from the footpath twin, which no route takes, was set
+        against the footpath 9 m off on the far side. It stands on the twin it lies on, and is set against the twin that
+        carries the pair's walkers."""
+        nx = np.array([0.0, 50, 100, 150, 0, 150]); ny = np.array([0.0, 0, 0, 0, -10, -10])
+        a = np.array([0, 1, 1, 2, 4, 0, 3]); b = np.array([1, 2, 2, 3, 5, 4, 5]); ids = np.array([3, 7, 40, 5, 60, 61, 62]); L = len(a)
+        d = np.zeros((L, 8), np.uint8); d[:, 0] = N.K['footpath']; d[1, 0] = N.K['crossing']; d[:, 1] = N.WALK | N.SEALED
+        net = N.Net(dict(a=a, b=b, length=np.hypot(nx[b] - nx[a], ny[b] - ny[a]).astype(np.float32), d=d, nkey=np.arange(6), nx=nx, ny=ny, id=ids,
+                         tx=np.zeros(L, int), ty=np.zeros(L, int), idx=np.arange(L), mid=np.column_stack([(nx[a] + nx[b]) / 2, (ny[a] + ny[b]) / 2]),
+                         vs=np.arange(0, 2 * L + 1, 2), vx=np.column_stack([nx[a], nx[b]]).ravel(), vy=np.column_stack([ny[a], ny[b]]).ravel(),
+                         ntype=np.zeros(6, np.uint8), version='t', box=None))
+        from modellib import counts as Cn
+        def counter():
+            s = Cn.Site.__new__(Cn.Site)
+            s.__dict__.update(id='com-pedestrian-hourly:9', src='com-pedestrian-hourly', mode='walk', name='A footway', lon=75.0, lat=-1.0, on=None,
+                              period=['2025-12', '2026-12'], days=[300, 60, 60], links=[], dist=np.inf, wd=np.ones(24), sa=np.ones(24), su=np.ones(24),
+                              we=None, daily=None, dirs=None)
+            return s
+        grid = type('G', (), {'fwd': staticmethod(lambda lon, lat: (lon, lat))})()
+        G = A.Graph(net, 'walk', 'metric')
+        self.assertEqual(G.carried_by.tolist(), [-1, -1, 1, -1, -1, -1, -1])           # the crossing carries the pair
+        [s] = Cn.match(net, [counter()], grid, graphs={'walk': G})
+        self.assertEqual([int(net.id[i]) for i, _ in s.links], [7]); self.assertAlmostEqual(s.dist, 1.0, places=3)
+        # as it was: the footpath twin no route takes was no place for a count, and the count stood on the far side's footpath
+        G.carried_by[:] = -1
+        [s] = Cn.match(net, [counter()], grid, graphs={'walk': G})
+        self.assertEqual([int(net.id[i]) for i, _ in s.links], [60])
 
     def test_a_junctions_count_is_set_against_its_arms(self):
         """The review of c82caf4 (finding 8): `match` could set a junction's count against every link within 30 m of it, the

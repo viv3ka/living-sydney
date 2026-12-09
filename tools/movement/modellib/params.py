@@ -31,6 +31,8 @@ def choices(ends_at_doors=False):
         'ridePreference': assumed({'kind': dict(A.RIDE_PREF), 'streetByClassBeside': {str(k): v for k, v in A.RIDE_STREET.items()}},
                                   'Broach, Dill and Gliebe 2012 value an off-street path at about a quarter less distance and a bicycle boulevard at a sixth less, read in an abstract and at second hand; the factors for busy streets are assumed',
                                   f'{M}/assign.py (RIDE_PREF, RIDE_STREET)', unit='a factor on a ride\'s time'),
+        'twinsCarry': assumed(list(A.KIND_ORDER), 'of two links joining one pair of nodes at exactly one cost, one piece drawn twice, the walkers and riders go along the more particular kind, a crossing before the footpath that repeats it and a footpath before the street\'s edge under it, then along the link of the least key, one order both ways; a count on either twin is set against the twin that carries; the order is assumed',
+                              f'{M}/assign.py (KIND_ORDER, Graph.carried_by), counts.py (carriers)', note='first carries'),
         'pushAcross': assumed({'pace': A.PUSH, 'withinM': A.PUSH_M}, 'a rider walks a bicycle along any walk of up to 30 m between riding links, at walking pace (four times a level ride\'s cost a metre), so that an untagged crossing or connector does not close the way; how far riders will walk a bicycle is assumed',
                               f'{M}/assign.py (PUSH, PUSH_M, push_gaps)', unit='a factor on a metre ridden; metres'),
         'shoreAsPark': assumed(20, 'a metre of shore or of track draws riders out for recreation as 20 m2 of park does; assumed',

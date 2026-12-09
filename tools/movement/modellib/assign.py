@@ -40,6 +40,14 @@ from . import network as N
 NOISE = 0.15          # the detour: routes up to 15% longer than the shortest (Sevtsuk, Basu and Chancey 2021)
 SERVICE = 6           # the bake's class of a service way (osm_extract.ROAD: motorway 0 to service 6): a lane, a drive, an alley
 EPS = 0.01            # metres added to every edge, so that no edge costs nothing and children sort after parents
+# Of twins (two links joining one pair of nodes at exactly one cost: one piece drawn twice), the one the graph routes
+# along: the more particular kind first, a crossing before the footpath that repeats it and a footpath before the street's
+# edge under it (the orchestrator, 9 December 2026: crossing, footpath, path, shared, street). The kinds it did not name
+# stand where the same reading puts them: a mall and steps among the ways for walking alone, a track beside a path, a
+# cycleway beside a shared path, a cycle lane before the street it runs in.
+KIND_ORDER = ('crossing', 'footpath', 'mall', 'steps', 'path', 'track', 'shared', 'cycleway', 'lane', 'street')
+RANK = np.full(len(N.KINDS), len(KIND_ORDER), np.int8)
+for _r, _k in enumerate(KIND_ORDER): RANK[N.K[_k]] = _r
 BINS = np.arange(0, 6001, 50.0)   # metres: the histogram of trip lengths kept for each column
 
 
@@ -242,10 +250,13 @@ def ride_costs(net):
 
 class Graph:
     """Directed edges of one mode over the network's nodes, parallel edges merged to the cheapest, and of those at exactly one
-    cost to the one whose link's key is least (edge_keys in the link's own direction, so that one twin carries both ways;
-    the orchestrator's mend 4, 9 December 2026: the first by the links' order was kept, so which twin carried the walking
-    turned on the network's numbering). Edge e runs src[e] to dst[e] along link[e], in its own direction (dir 0) or
-    against it (1)."""
+    cost (twins: one piece drawn twice) to the one of the more particular kind (KIND_ORDER), then of the least link key
+    (edge_keys in the link's own direction), one order both ways, so that one twin carries both directions. The
+    orchestrator's mend 4 and its choice for the joins round, 9 December 2026: the first by the links' order was kept, so
+    which twin carried the walking turned on the network's numbering; by the key alone, which kind carried was a coin's
+    toss, and streets' edges carried where a footpath repeats them. Edge e runs src[e] to dst[e] along link[e], in its own
+    direction (dir 0) or against it (1). `carried_by[i]` is the twin that carries the walkers (or riders) of link i where
+    the graph merged i into it, and -1 for every other link: a count on either twin is set against the one that carries."""
 
     def __init__(self, net, mode, how='tobler'):
         if mode == 'walk':
@@ -260,8 +271,14 @@ class Graph:
         keep = src != dst
         src, dst, cost, link, d = src[keep], dst[keep], cost[keep], link[keep], d[keep]
         lk = edge_keys(net.tx[link], net.ty[link], net.id[link], np.zeros(len(link), np.int8))          # the link's key, both ways alike
-        o = np.lexsort((lk, cost, dst, src)); src, dst, cost, link, d = src[o], dst[o], cost[o], link[o], d[o]
+        o = np.lexsort((lk, RANK[net.kind[link]], cost, dst, src)); src, dst, cost, link, d = src[o], dst[o], cost[o], link[o], d[o]
         first = np.ones(len(src), bool); first[1:] = (src[1:] != src[:-1]) | (dst[1:] != dst[:-1])
+        # the twins merged: an edge at its pair's least cost but not kept, whose link the graph keeps in neither direction
+        pair = np.cumsum(first) - 1; carrier = link[first][pair]
+        tie = ~first & (cost == cost[first][pair]); kept = np.zeros(len(net.id), bool); kept[link[first]] = True
+        self.carried_by = np.full(len(net.id), -1, np.int64)
+        for way in (1, 0):            # its own direction written last, should its two directions be merged into two twins
+            r = tie & ~kept[link] & (d == way); self.carried_by[link[r]] = carrier[r]
         self.src, self.dst, self.cost, self.link, self.dir = src[first], dst[first], cost[first], link[first].astype(np.int64), d[first]
         self.ekey = edge_keys(net.tx[self.link], net.ty[self.link], net.id[self.link], self.dir)      # what each edge's draws are keyed to
         self.mode, self.how, self.n = mode, how, len(net.nkey)
