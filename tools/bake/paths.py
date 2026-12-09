@@ -2502,7 +2502,7 @@ def join_apart(net, g, CW, ways, road, bld=None, nowalk=None):
     street's edges on the deck and on the ground cross unnoded (`node_crossings` cuts lines at one level only). Lines that
     touch (within SNAP) are cut there and meet. A piece with APART_CLOSED of its length or more within APART_CLOSED_NEAR of
     ways closed to walkers (access no or private, foot no or private) is left apart: an estate behind its gate, a port's
-    yards. (The bake lays its footpaths beside such streets, walked; those are much of these pieces.)
+    yards; but not one that holds a station's, stop's or wharf's node (a station's steps beside a cycleway closed to them). (The bake lays its footpaths beside such streets, walked; those are much of these pieces.)
     road: S['road']. -> a report, a row for each piece within reach: a point of its shortest gap and the gap, its metres,
     the join (metres, the kinds and sources of the two lines, their levels, its ends) or None, what became of it ('laid',
     'closed', 'short'), the share closed, and the shorter joins refused by what they would cross"""
@@ -2595,7 +2595,7 @@ def join_apart(net, g, CW, ways, road, bld=None, nowalk=None):
         e['join'] = dict(m=round(d, 2), kinds=(net.lines[i].a['kind'], net.lines[j].a['kind']), srcs=(net.lines[i].src[0], net.lines[j].src[0]),
                          levels=(str(level(net.lines[i])), str(level(net.lines[j]))), p=tuple(np.round(p, 2)), q=tuple(np.round(q, 2)))
         e['closed'] = round(closed_share(GK), 2)
-        if e['closed'] >= APART_CLOSED: e['laid'] = 'closed'; rep.append(e); continue
+        if e['closed'] >= APART_CLOSED and x not in st: e['laid'] = 'closed'; rep.append(e); continue
         if km[x] < APART_MIN and x not in st: e['laid'] = 'short'; rep.append(e); continue
         dp = float(shapely.line_locate_point(shapely.linestrings(net.lines[i].c), shapely.points(p)))
         a1 = g.node_on(i, dp, p); a2 = g.node_on(j, dq, q)
@@ -2616,8 +2616,9 @@ def join_apart(net, g, CW, ways, road, bld=None, nowalk=None):
     if APART_STATIONS:
         net.stats['pieces joined to the main one, under APART_MIN, for a station, stop or wharf'] = sum(1 for e in rep if e['laid'] == 'laid' and e['m'] < APART_MIN)
         net.stats['pieces off the main one within reach holding a station, stop or wharf, left apart'] = sum(1 for e in rep if e['station'] and e['laid'] != 'laid')
-    log('pieces off the main one within', APART_REACH, 'm of it:', len(rep), '; joined:', laid, 'of', sum(1 for e in rep if e['m'] >= APART_MIN), 'of',
-        APART_MIN, 'm or more;', collections.Counter(e['laid'] for e in rep))
+    log('pieces off the main one within', APART_REACH, 'm of it:', len(rep), '; joined:', laid, '(of the', sum(1 for e in rep if e['m'] >= APART_MIN), 'of',
+        APART_MIN, 'm or more,', sum(1 for e in rep if e['laid'] == 'laid' and e['m'] >= APART_MIN), '; for a station, stop or wharf,',
+        sum(1 for e in rep if e['laid'] == 'laid' and e['m'] < APART_MIN), 'more);', collections.Counter(e['laid'] for e in rep))
     return rep
 
 

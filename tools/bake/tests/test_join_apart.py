@@ -104,6 +104,9 @@ class JoinApart(unittest.TestCase):
         rep = paths.join_apart(net, g, CW, ways, road)
         self.assertEqual(rep[0]['laid'], 'closed'); self.assertGreaterEqual(rep[0]['closed'], paths.APART_CLOSED)
         self.assertFalse(any(L.src[0] == 'a' for L in net.lines))
+        net, CW, ways = network(); net.kind_at[paths.vk(1400.0, 7.0)] = 'station'   # a station's node on it: joined all the same
+        rep = paths.join_apart(net, paths.WalkGraph(net), CW, ways, road)
+        self.assertEqual((rep[0]['laid'], rep[0]['station']), ('laid', 'marked'))
 
     def test_short_piece_reported_not_joined(self):
         paths.APART_MIN = 2000.0
