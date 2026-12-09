@@ -676,10 +676,84 @@ class LooseAcrossWater(unittest.TestCase):
         s.assertEqual(s.joins(culvert=[(LineString([(3, -6), (3, -2)]), 'stream', '', True)]), [])   # a culvert under nothing
         s.assertEqual(s.joins(pier=[(box(-2, 2, 8, 6), 'pier', '')]), [(1, 2)])
 
+    def test_the_bakes_own_street_lines_cross_a_creek_where_a_street_crosses_it(s):
+        # a footpath ends 3 m short of a drain and another runs 3 m beyond it, as above; a street crosses the drain 8 m (or
+        # 15 m) from where the join would. Only a join between two of the bake's own lines along a street is let across by it
+        def joins(src, street_y, kind='drain'):
+            net = paths.Net()
+            net.add([(-10.0, 0.0), (0.0, 0.0)], paths.attrs('footpath', True, False, 0), ('g',), (src[0], 1, 1, 0))
+            net.add([(6.0, -20.0), (6.0, 20.0)], paths.attrs('footpath', True, False, 0), ('g',), (src[1], 2, 1, 0))
+            L = dict(road=[], waterway=[(LineString([(3, -50), (3, 50)]), kind, '', False)], fence=[], water=[], pier=[])
+            paths.S = {'NOWALK': paths.no_walk(L), 'WATERX': paths.water_crossings(L)}
+            ways = [np.array([(-20.0, street_y), (20.0, street_y)])] if street_y is not None else []
+            CW = [dict(c=5, tn=False, deck=False)] if street_y is not None else []
+            net.stats = collections.Counter()
+            return len(paths.loose_joins(net, ways, CW)), net.stats['loose joins across a creek where a street crosses it']
+        s.assertEqual(joins('ff', None), (0, 0))
+        s.assertEqual(joins('ff', 8), (1, 1))
+        s.assertEqual(joins('fx', 8), (1, 1))
+        s.assertEqual(joins('cj', 8), (1, 1))
+        s.assertEqual(joins('ff', 15), (0, 0))
+        s.assertEqual(joins('wf', 8), (0, 0))   # a mapped path
+        s.assertEqual(joins('ff', 8, 'river'), (0, 0))
+
     def test_a_state_with_nowalk_and_no_waterx_stops_the_build(s):
         paths.S = {'NOWALK': []}
         with s.assertRaises(SystemExit) as e: paths.build()
         s.assertIn('make it again with paths.py state', str(e.exception))
+
+
+@unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
+class IslandMends(unittest.TestCase):
+    """The two mends for pieces of the bake's own footpaths with no way out (Craigend Street, Bourke Street's end), each
+    behind its flag: footpaths beside a link a street meets between its ends (LINK_FOOT), and an untagged piece of a street
+    taking the `no` and `separate` of the next tagged piece (CARRY_SIDEWALK)."""
+    @staticmethod
+    def state(*extra):
+        S = made_up()
+        for oid, pts, c, hw, link, name, t in extra:
+            g = LineString(pts)
+            S['road'].append((g, c, link, False, False, '0', name, '', '', '', '', '', hw, '', '', {}, (oid, dict(t))))
+            S['ROADS'].append((g, c, 0, 7.0, False, 0, False, 2, name, False))
+        return S
+
+    def tearDown(s): paths.LINK_FOOT = paths.CARRY_SIDEWALK = False
+
+    def feet(s, S, oid):
+        paths.S = S; net = paths.build()
+        return [L for L in net.lines if L.src[0] == 'f' and L.src[1] == oid], [L for L in net.lines if L.src[0] == 'r' and L.src[1] == oid and L.a['walk']]
+
+    def test_a_link_a_street_meets_between_its_ends_gets_footpaths(s):
+        S = s.state((11, [(-250, -250), (-250, -180), (-250, -100)], 2, 'primary_link', True, '', {}),
+                    (12, [(-250, -180), (-150, -180)], 5, 'residential', False, 'D Street', {}),
+                    (13, [(250, -250), (250, -100)], 2, 'primary_link', True, '', {}),            # met at its end only
+                    (14, [(250, -100), (150, -100)], 5, 'residential', False, 'E Street', {}),
+                    (15, [(-250, 250), (-250, 180), (-250, 100)], 2, 'primary_link', True, '', {'sidewalk': 'no'}),
+                    (16, [(-250, 180), (-150, 180)], 5, 'residential', False, 'F Street', {}))
+        s.assertEqual(paths.opened_links(S['road']), {11})
+        s.assertEqual(s.feet(S, 11)[0], [])
+        paths.LINK_FOOT = True
+        fp = s.feet(S, 11)[0]
+        s.assertEqual(sorted({L.src[2] for L in fp}), [1, 2])
+        s.assertGreater(sum(paths.cum(L.c)[-1] for L in fp), 250)
+        s.assertEqual(s.feet(S, 13)[0], []); s.assertEqual(s.feet(S, 15)[0], [])
+
+    def test_an_untagged_piece_takes_the_no_and_separate_of_the_next_tagged_piece(s):
+        # G Street from west to east: 21 tagged (left separate, right no), 22 drawn the other way, 23 and 24 untagged; 24 lies
+        # beyond CARRY_REACH of 21 through untagged pieces
+        t = {'sidewalk:left': 'separate', 'sidewalk:right': 'no'}
+        S = s.state((21, [(-250, 250), (-200, 250)], 5, 'residential', False, 'G Street', t),
+                    (22, [(-150, 250), (-200, 250)], 5, 'residential', False, 'G Street', {}),
+                    (23, [(-150, 250), (-100, 250)], 5, 'residential', False, 'G Street', {}),
+                    (24, [(-100, 250), (-40, 250)], 5, 'residential', False, 'G Street', {}),
+                    (25, [(-150, 250), (-150, 200)], 5, 'residential', False, 'H Street', {}))
+        s.assertEqual(paths.carried_sidewalks(S['road']), {22: {'left': 'no', 'right': 'separate'}, 23: {'left': 'separate', 'right': 'no'}})
+        fp, walked = s.feet(S, 22)
+        s.assertEqual(len({L.src[2] for L in fp}), 2); s.assertEqual(walked, [])
+        paths.CARRY_SIDEWALK = True
+        fp, walked = s.feet(S, 22)
+        s.assertEqual(fp, []); s.assertEqual(len({L.src[2] for L in walked}), 1)
+        s.assertEqual(len({L.src[2] for L in s.feet(S, 24)[0]}), 2)
 
 
 @unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')

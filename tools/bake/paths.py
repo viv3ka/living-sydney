@@ -83,6 +83,15 @@ WATER_NEAR = 10.0              # but across water (a waterway's line, a drain or
                                # (`water_crossings`): of such joins in Sydney 47 of 104 have one within 5 m, 54 within 10, 57
                                # within 15; in Melbourne 25, 34 and 34 of 42. The rest, a median 105 and 55 m from one, are
                                # mostly steps down into the water and paths joined across a creek with nothing mapped to carry them
+OWN_STREET = ('f', 'c', 'x', 'j')   # the bake's own lines along a street (sources): footpaths, corners, implied crossings and
+                                    # the junction step's. A join between two of them may cross a creek (CREEK) where a
+                                    # carriageway crosses it within WATER_NEAR: the street is the bridge, mapped or not
+CREEK = ('stream', 'drain', 'ditch')
+LINK_FOOT = False              # infer a footpath beside a link (classes 2 to 5, no sidewalk tag) that a street, lane or
+                               # pedestrian way meets between its ends, as beside a street (`opened_links`). Measured, not baked
+CARRY_SIDEWALK = False         # an untagged piece of a named street takes the `no` and `separate` of the nearest tagged piece
+                               # of the same name and class within CARRY_REACH along it (`carried_sidewalks`). Measured, not baked
+CARRY_REACH = 60.0
 STOP_REACH = {'entrance': 25.0, 'station': 60.0, 'platform': 40.0, 'stop': 25.0, 'wharf': 60.0}
 ENTRANCE_NEAR = 300.0          # a station with an entrance mapped this near has its entrances as its nodes, not its platforms
 TOL = 0.10                     # metres a link may stray from the ground or deck between its vertices before one is kept
@@ -841,6 +850,8 @@ def facts(box=None):
     CW, ways, MP = [], [], []
     CP, CPW = car_park_ways(S['road'], S.get('CARPARKS') or [])
     log("multi-storey car parks' drives and covered levels, not walked on their edge:", len(CP), 'ways')
+    OPEN = opened_links(S['road']) if LINK_FOOT else set()
+    CARRY = carried_sidewalks(S['road']) if CARRY_SIDEWALK else {}
     for r in S['road']:
         g, c, link, br, tn, ly, name, ln, ow, svc, ref, sw_, hw, ms, tl, x, pt = r[:17]
         if box is not None and not box.intersects(g): continue
@@ -857,8 +868,8 @@ def facts(box=None):
             if yes(bike) or (bike not in NO and not closed and c != 0):
                 cyc = [t.get('cycleway' + s) or '' for s in ('', ':left', ':right', ':both')]
                 dirs = {1, -1} if dr == 0 or t.get('oneway:bicycle') == 'no' or any(v.startswith('opposite') for v in cyc) else {dr}
-            casing = c in (2, 3, 4, 5) and not link
-            fs = {s: side_tags(t, s) for s in ('left', 'right')}
+            casing = c in (2, 3, 4, 5) and (not link or oid in OPEN)
+            fs = CARRY.get(oid) or {s: side_tags(t, s) for s in ('left', 'right')}
             walkable = c >= 2 and foot not in NO and not (closed and not yes(foot)) and not buried(t) and oid not in CP
             we = {s: walkable and (fs[s] == 'no' or (fs[s] is None and (c == 6 or (yes(foot) and not casing)))) for s in ('left', 'right')}
             w = RO[k][3] if k is not None else width_of(c, link, hw, ln, ow, svc, x)
@@ -879,6 +890,62 @@ def facts(box=None):
     widen_malls(ways, MP)
     plaza_room(ways, MP)
     return CW, ways, MP, (CP, CPW)
+
+
+def opened_links(road):
+    """The links (classes 2 to 5, `_link` ways) with no sidewalk tag that a street, lane or pedestrian way (classes 2 to 7, not
+    a link) meets between their ends: {OSM id}. With LINK_FOOT, `facts` lays footpaths beside them as beside a street."""
+    at = set()
+    for r in road:
+        if not r[2] and 2 <= r[1] <= 7: at.update(vk(*p) for p in shapely.get_coordinates(r[0]))
+    out, km = set(), 0.0
+    for r in road:
+        if not r[2] or not 2 <= r[1] <= 5 or any(k in r[16][1] for k in SIDEWALK_KEYS): continue
+        co = shapely.get_coordinates(r[0])
+        if any(vk(*p) in at for p in co[1:-1]): out.add(r[16][0]); km += r[0].length / 1000
+    log('links a street meets between their ends, given footpaths:', len(out), 'ways,', round(km, 1), 'km')
+    return out
+
+
+def carried_sidewalks(road):
+    """For each piece of a named street (classes 2 to 5, not a link) with no sidewalk tag, the `no` and `separate` of the
+    nearest piece of the same name and class with a sidewalk tag, along the street through untagged pieces within
+    CARRY_REACH of it, left and right swapped where it runs the other way: {OSM id: {'left': v, 'right': v}}, v 'no',
+    'separate' or None. With CARRY_SIDEWALK, `facts` reads these in place of the piece's own (absent) tags."""
+    ends = collections.defaultdict(list); sel = {}
+    for q, r in enumerate(road):
+        if r[2] or not 2 <= r[1] <= 5 or not r[6]: continue
+        co = shapely.get_coordinates(r[0])
+        if len(co) < 2: continue
+        sel[q] = co; ends[vk(*co[0])].append((q, 0)); ends[vk(*co[-1])].append((q, -1))
+    def tagged(q): return any(k in road[q][16][1] for k in SIDEWALK_KEYS)
+    out, km = {}, collections.Counter()
+    for u, co in sel.items():
+        if tagged(u): continue
+        name, c = road[u][6], road[u][1]
+        # outward from each end along pieces of the same name and class: (metres, piece, end we arrive at, flipped)
+        seen = {u}; front = [(0.0, u, e, False) for e in (0, -1)]; best = None
+        while front:
+            front.sort(key=lambda f: f[0]); d, q, e, flip = front.pop(0)
+            if best is not None and d >= best[0]: break
+            le = e if q == u else -1 if e == 0 else 0   # the end of q we leave by: u's own, or the far end of one we came into
+            for n, en in ends[vk(*sel[q][le])]:
+                if n in seen or road[n][6] != name or road[n][1] != c: continue
+                # n runs the same way as q when it starts where q ends, or ends where q starts
+                fl = flip ^ ((en == 0) == (le == 0))
+                seen.add(n)
+                if tagged(n):
+                    if best is None or d < best[0]: best = (d, n, fl)
+                elif d + road[n][0].length <= CARRY_REACH: front.append((d + road[n][0].length, n, en, fl))
+        if best is None: continue
+        t = road[best[1]][16][1]; v = {s: side_tags(t, s) for s in ('left', 'right')}
+        if best[2]: v = {'left': v['right'], 'right': v['left']}
+        v = {s: x if x in ('no', 'separate') else None for s, x in v.items()}
+        if any(v.values()):
+            out[road[u][16][0]] = v; km['+'.join(f'{s} {x}' for s, x in v.items() if x)] += road[u][0].length / 1000
+    log('untagged pieces of streets given the no or separate of the next tagged piece:', len(out), 'ways,',
+        {k: round(x, 1) for k, x in km.most_common()}, 'km')
+    return out
 
 
 MALL_STEP = 2.0      # metres between the cross-sections of a pedestrian street's area
@@ -1356,18 +1423,37 @@ def join_loose(net, ways, CW):
 def loose_joins(net, ways, CW):
     """The joins `join_loose` lays: [(the line with the loose end, which end (0 or -1), the line it joins, the point on it)].
     One on the ground that crosses water (S['NOWALK']'s WET) is laid only where a bridge or culvert carrying a road or path
-    lies within WATER_NEAR of each place it crosses (S['WATERX'])."""
+    lies within WATER_NEAR of each place it crosses (S['WATERX']), or, for a join between two of the bake's own lines along a
+    street (OWN_STREET) across a creek (CREEK), where a carriageway crosses that creek within WATER_NEAR."""
     idx, G, tree = walking_tree(net)
     deg = degrees(net, idx)
     cw = [shapely.linestrings(ways[i]) for i, f in enumerate(CW) if f['c'] <= 5 and not f['deck'] and not f['tn']]
     ct = STRtree(cw) if cw else None
-    wet = np.asarray([g for g, k in S.get('NOWALK') or () if k in WET], dtype=object); wt = STRtree(wet) if len(wet) else None
+    wet = [(g, k) for g, k in S.get('NOWALK') or () if k in WET]
+    wk = [k for _, k in wet]; wet = np.asarray([g for g, _ in wet], dtype=object); wt = STRtree(wet) if len(wet) else None
     wx = S.get('WATERX') or []; xt = STRtree(wx) if wx else None
-    def unbridged(seg):
-        h = wt.query(seg, predicate='intersects'); h = h[shapely.crosses(wet[h], seg)]
-        if not len(h): return False
-        pts = shapely.points(shapely.get_coordinates(shapely.intersection(wet[h], seg)))
-        return xt is None or len(np.unique(xt.query(pts, predicate='dwithin', distance=WATER_NEAR)[0])) < len(pts)
+    road = np.asarray([shapely.linestrings(ways[i]) for i, f in enumerate(CW) if not f['tn']], dtype=object)
+    rt = STRtree(road) if len(road) else None; rx = {}; by_road = 0
+
+    def road_over(h):   # where a carriageway crosses creek h
+        if h not in rx:
+            q = rt.query(wet[h], predicate='intersects') if rt is not None else []
+            pts = shapely.get_coordinates(shapely.intersection(road[q], wet[h])) if len(q) else np.zeros((0, 2))
+            rx[h] = shapely.multipoints(pts) if len(pts) else None
+        return rx[h]
+
+    def unbridged(seg, own):
+        nonlocal by_road
+        h = wt.query(seg, predicate='intersects'); h = h[shapely.crosses(wet[h], seg)]; streeted = False
+        for h_ in h.tolist():
+            for x in shapely.get_coordinates(shapely.intersection(wet[h_], seg)):
+                P = shapely.points(x)
+                if xt is not None and len(xt.query(P, predicate='dwithin', distance=WATER_NEAR)): continue
+                if own and wk[h_] in CREEK and road_over(h_) is not None and shapely.distance(road_over(h_), P) <= WATER_NEAR:
+                    streeted = True; continue
+                return True
+        by_road += streeted
+        return False
     new = []
     for j, i in enumerate(idx):
         L = net.lines[i]
@@ -1386,8 +1472,9 @@ def loose_joins(net, ways, CW):
             g_ = best[1]; tp = shapely.get_coordinates(shapely.line_interpolate_point(G[g_], shapely.line_locate_point(G[g_], P)))[0]
             seg = shapely.linestrings([p, tp])
             if L.a['kind'] != 'crossing' and ct is not None and len(ct.query(seg, predicate='crosses')): continue
-            if wt is not None and L.z[0] != 't' and unbridged(seg): continue
+            if wt is not None and L.z[0] != 't' and unbridged(seg, L.src[0] in OWN_STREET and net.lines[idx[g_]].src[0] in OWN_STREET): continue
             new.append((i, e, idx[g_], tuple(tp)))
+    net.stats['loose joins across a creek where a street crosses it'] = by_road
     return new
 
 
