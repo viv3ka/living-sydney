@@ -2483,6 +2483,36 @@ count lines cross no link and leave the fit; Boyd Park and St James Road are now
   Naremburn's offramp at 5 of 66; mutants for the new code.
 - The run on N's sixth network waits for my check of N's hand-over.
 
+**M's round eleven reviewed** (12:59 am). The reviewer's first three findings rerun here from its scripts reproduce
+exactly. Melbourne's figure stays 1.5: the reviewer would not let it move on this bake either.
+
+- **The count lines' rule drops lines its own line would place.** 14 of the 32 lines with no link, 86,311 of their
+  96,974 people a weekday, would take one if the record's kind were not asked of the link (six lines, among them
+  the Southern Cross Bridge path at 17,033 and Elizabeth Street's path at 15,285) or if the line were stretched 3 m
+  rather than 1.5 m (six more), or both (two). None is drawn along a path, and none fails the 45° test. A 3 m
+  stretch is not right everywhere: it would set Swanston Street's steps (1,901) on a footpath carrying 17,215. To M:
+  both variants behind switches, scored against the blind reader's verdicts on the 32 when they come; nothing
+  chosen before.
+- **The knot is a fault in the rule.** Melbourne's lower quartile of people present at the fit's sites sits at the
+  edge of a sparse stretch. Resampling the same 128 sites puts nine in ten of its values between 62,071 and
+  146,697 (Sydney's spread is a fifth as wide). Count lines at one place count it several times. To M: each place
+  once, and a knot whose nine-in-ten range under resampling spans no more than 40% of its value in both cities,
+  measured before any bake.
+- **Kept sections are found by their point alone.** The way named is never read, and four of the fifteen points lie
+  within about 2 m of another link (the Flinders Street underpass's two counts 1.4 m apart). To M: a section takes
+  only a link along its named way and on its level; the report lists any section near another link or whose way
+  is gone.
+- **Water's last step.** A cell refused by the far step, with no piece within 150 m, still crosses the same water by
+  the old last step: 915 Sydney cells of weight 540 and 185 Melbourne cells of 270. To M: the last step too takes
+  no line half or more over water; a cell left with none joins nothing and its trips are counted lost.
+- **Twelve of the reviewer's 47 mutants pass every test.** To M: a test for each.
+- **Settled:** RMIT Building 14 in a class of its own shows its own counted hours, every one within 1.7%, so it is
+  honestly observed. The 150 m door clause strands no large building. The water rule does what it says.
+- **For N later:** the Flinders Street underpass walkway carries a twentieth of its count because the network draws
+  the station's paid concourse as an open path and the routes prefer it. A station's paid side, behind its fare
+  gates, should be walked by rail walks alone. Naremburn's offramp path is a spur where the map closes the freeway
+  cycleway to walkers.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
