@@ -2536,6 +2536,46 @@ exactly. Melbourne's figure stays 1.5: the reviewer would not let it move on thi
   nine in ten of its resampled values spanning 46% of it; Sydney 66,693, 36%). The bound becomes half the knot's
   value.
 
+**Round twelve: the count lines settled, the network's seventh bake** (1:44 am). M has committed:
+- the count lines' two switches (886b7a8);
+- each place counted once in the knots (e4e525b);
+- a kept section reading its OpenStreetMap way (92c2d95);
+- water's last step (9e5428b), which leaves 1,007 Sydney cells of weight 546 and 191 Melbourne cells of 274
+  joined to nothing rather than across water;
+- tests for eleven of the twelve surviving mutants (a2992e3; the twelfth cannot arise, and a test holds its
+  premise);
+- the log-normal knot (fe76bbf).
+
+The `least` knot's resampled spread is narrower than the quartile's in both cities (4.8% and 21%), so it stands.
+
+- **The count lines, settled.** Scored against the blind verdicts, only one combination passes: any walking kind,
+  with the 1.5 m stretch. It gets nine of the 17 carried lines right, gives none of the 18 a link and breaks none
+  of the 41. A 3 m stretch gives three of the 18 a link and breaks Batman Avenue's left path. The eight still wrong
+  become kept sections. My own run from an archive, with the named ways passed in, scores all 35 right and the 41
+  as before.
+- **The reader judged one more line,** Swanston Street's road crossing, which the new rule had given a second link.
+  That link is a 2.2 m passage of the underground Town Hall station, drawn at street height with no tunnel flag.
+  It becomes a ninth kept section, on the crossing alone; the station's passages go to N.
+- **N's hand-over of the reader's four faults** (2e3dd61):
+  - Connectors laid twice are taken by the twins' pass.
+  - A `foot=no` path stays closed where the State's network calls it shared (1371d4e: Chalmers Street; 52
+    ways closed in Sydney, 12 in Melbourne, nothing cut off).
+  - The corner laid across a side street's own mouth, which puts Oxford Street's footpaths in the road, cannot
+    simply go. Leaving it out cut 36 pieces off Sydney's main network and 86 off Melbourne's, so it is back
+    (2206715).
+  - Joins laid along the kerb inside a carriageway (1,161 in Sydney, 2,173 in Melbourne) are not changed this
+    round.
+  - **Naremburn, decided:** a way the map tags `foot=no` stays closed whatever a count says. Its walking count
+    stays out of the fit with its reason.
+- **City7 is the candidate network:** city6's p tiles rebaked by the committed code. I am rebaking it here from an
+  archive, state then tiles, before the model runs on it.
+- **To N, measured next round and not baked:**
+  - a narrower corner rule;
+  - a refusal for kerb joins inside a carriageway;
+  - walking across mapped pedestrian areas;
+  - a station's paid side walked by train walks alone (the Flinders Street underpass);
+  - indoor passages below ground drawn at street height.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
