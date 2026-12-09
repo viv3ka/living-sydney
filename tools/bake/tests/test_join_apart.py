@@ -1,0 +1,75 @@
+"""`paths.join_apart` (JOIN_APART, measured, not baked) on a made-up network: a long footpath (the main piece) and a shorter
+one 5 m from it with nothing between them. The shorter is joined by one 5 m path at their nearest; a street's carriageway
+between them, or a way closed to walkers along the shorter, leaves it apart. Needs numpy, shapely and scipy (the bake's
+Python: .geo/venv/bin/python -m unittest discover -s tools/bake/tests)."""
+import os, sys, unittest
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, '..'))
+try:
+    import numpy as np
+    import shapely
+    from shapely.geometry import LineString
+    import scipy  # noqa: F401
+    import paths
+except ImportError:
+    paths = None
+
+
+def network(gap_street=False):
+    net = paths.Net()
+    net.add([(0.0, 0.0), (1500.0, 0.0)], paths.attrs('footpath', True, False, 2), ('g',), ('w', 1, 0, 0))     # the main piece
+    net.add([(300.0, 5.0), (1400.0, 7.0)], paths.attrs('path', True, False, 2), ('g',), ('w', 2, 0, 0))       # 1.1 km apart from it
+    CW, ways = [], []
+    if gap_street:
+        ways.append(np.array([(200.0, 2.5), (1450.0, 2.5)])); CW.append(dict(c=5, deck=False, tn=False))
+    return net, CW, ways
+
+
+@unittest.skipIf(paths is None, 'needs numpy, shapely and scipy')
+class JoinApart(unittest.TestCase):
+    def setUp(self):
+        self.min = paths.APART_MIN; paths.APART_MIN = 1000.0
+
+    def tearDown(self): paths.APART_MIN = self.min
+
+    def test_joined_at_the_nearest(self):
+        net, CW, ways = network(); g = paths.WalkGraph(net)
+        rep = paths.join_apart(net, g, CW, ways, [])
+        self.assertEqual(len(rep), 1); e = rep[0]
+        self.assertEqual(e['laid'], 'laid'); self.assertAlmostEqual(e['join']['m'], 5.0, places=2)
+        new = [L for L in net.lines if L.src[0] == 'a']
+        self.assertEqual(len(new), 1)
+        self.assertAlmostEqual(float(np.hypot(*(new[0].c[1] - new[0].c[0]))), 5.0, places=2)
+        self.assertEqual(len(net.lines[0].splits), 1)   # the main line is cut where the join meets it
+        self.assertEqual(net.stats['pieces joined to the main one'], 1)
+
+    def test_not_across_a_carriageway(self):
+        net, CW, ways = network(gap_street=True); g = paths.WalkGraph(net)
+        rep = paths.join_apart(net, g, CW, ways, [])
+        self.assertEqual(rep[0]['laid'], 'refused'); self.assertIn('a carriageway, class 5', rep[0]['refused'])
+        self.assertFalse(any(L.src[0] == 'a' for L in net.lines))
+
+    def test_not_from_the_middle_of_a_street(self):
+        """A line ending on a highway's middle touches it, not crosses it: the join from there is refused all the same."""
+        net, CW, ways = network(); g = paths.WalkGraph(net)
+        ways.append(np.array([(200.0, 5.0), (1450.0, 5.0)])); CW.append(dict(c=1, deck=False, tn=False))   # through the piece's west end
+        rep = paths.join_apart(net, g, CW, ways, [])
+        self.assertIn('a carriageway, class 1', rep[0]['refused'])
+        self.assertTrue(all(abs(p[1] - 5.0) > 0.1 for L in net.lines if L.src[0] == 'a' for p in L.c[:1]))
+
+    def test_closed_ground_left_apart(self):
+        net, CW, ways = network(); g = paths.WalkGraph(net)
+        road = [(LineString([(300.0, 8.0), (1400.0, 10.0)]), 6, False, False, False, '0', '', '', '', '', '', '', 'service', '', '', {},
+                 (9, {'access': 'private'}))]
+        rep = paths.join_apart(net, g, CW, ways, road)
+        self.assertEqual(rep[0]['laid'], 'closed'); self.assertGreaterEqual(rep[0]['closed'], paths.APART_CLOSED)
+        self.assertFalse(any(L.src[0] == 'a' for L in net.lines))
+
+    def test_short_piece_reported_not_joined(self):
+        paths.APART_MIN = 2000.0
+        net, CW, ways = network(); g = paths.WalkGraph(net)
+        rep = paths.join_apart(net, g, CW, ways, [])
+        self.assertEqual(rep[0]['laid'], 'short'); self.assertIsNotNone(rep[0]['join'])
+
+
+if __name__ == '__main__':
+    unittest.main()

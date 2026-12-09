@@ -92,7 +92,14 @@ LINK_FOOT = False              # infer a footpath beside a link (classes 2 to 5,
 CARRY_SIDEWALK = False         # an untagged piece of a named street takes the `no` and `separate` of the nearest tagged piece
                                # of the same name and class within CARRY_REACH along it (`carried_sidewalks`). Measured, not baked
 CARRY_REACH = 60.0
-STOP_REACH = {'entrance': 25.0, 'station': 60.0, 'platform': 40.0, 'stop': 25.0, 'wharf': 60.0}
+JOIN_APART = False             # join each walking piece off the main one, of APART_MIN metres or more, to the main piece by the
+                               # shortest join within APART_REACH that `join_apart` allows. Measured, not baked
+APART_MIN = 1000.0
+APART_REACH = 25.0
+APART_STEP = 0.5               # metres: the most a deck's line and a line on the ground may differ in height where a join meets them
+APART_CLOSED = 0.5             # a piece with this share of its length or more within APART_CLOSED_NEAR of ways closed to walkers
+APART_CLOSED_NEAR = 8.0        # is left apart (the bake's footpaths beside a closed street stand 5 to 7 m off its middle)
+STOP_REACH ={'entrance': 25.0, 'station': 60.0, 'platform': 40.0, 'stop': 25.0, 'wharf': 60.0}
 ENTRANCE_NEAR = 300.0          # a station with an entrance mapped this near has its entrances as its nodes, not its platforms
 TOL = 0.10                     # metres a link may stray from the ground or deck between its vertices before one is kept
 CHECK_STEP = 1.0               # metres between the points at which the ground check compares a link with what it is drawn on
@@ -1294,6 +1301,7 @@ def build(box=None):
     g = WalkGraph(net)
     net.report['cut off'] = join_cut_off(net, g, CPS, CW, ways, S.get('BLD'), nowalk=S.get('NOWALK'))
     net.report['beside'] = unwalk_beside(net, g, net.beside, CW, ways, S.get('BLD'), S.get('NOWALK'))
+    if JOIN_APART: net.report['apart'] = join_apart(net, WalkGraph(net), CW, ways, S['road'], S.get('BLD'), S.get('NOWALK'))   # the beside step drops lines
     net.stats.update(carriageways=len(CW), mapped=len(MP), chains=len(C))
     return net
 
@@ -2092,6 +2100,117 @@ def join_cut_off(net, g, cps, CW, ways, bld=None, reach=None, nowalk=None):
                         refused=list(join.refused)))
         join.refused.clear()
     log('pieces the car park rule cuts off that are not its own ways:', len(rep), '; loose ends joined:', sum(e[2] for r in rep for e in r['loose']))
+    return rep
+
+
+def join_apart(net, g, CW, ways, road, bld=None, nowalk=None):
+    """The walking pieces off the main one whose lines come within APART_REACH of a line of the main piece: for each, the
+    shortest join from a point of its lines to a point of the main piece's that a walker could take, laid where the piece
+    holds APART_MIN metres or more. A join may not cross or touch a street's carriageway (classes up to 5; `joiner` refuses
+    one that crosses, but a track or a street's edge may end on the middle of a highway), run JOIN_GRAZE or more through a
+    building, or cross on the ground a track, water or a barrier (nowalk). It joins two
+    lines at one level, or at two where they stand within APART_STEP of one height: where a bridge meets the ground, a
+    street's edges on the deck and on the ground cross unnoded (`node_crossings` cuts lines at one level only). Lines that
+    touch (within SNAP) are cut there and meet. A piece with APART_CLOSED of its length or more within APART_CLOSED_NEAR of
+    ways closed to walkers (access no or private, foot no or private) is left apart: an estate behind its gate, a port's
+    yards. (The bake lays its footpaths beside such streets, walked; those are much of these pieces.)
+    road: S['road']. -> a report, a row for each piece within reach: a point of its shortest gap and the gap, its metres,
+    the join (metres, the kinds and sources of the two lines, their levels, its ends) or None, what became of it ('laid',
+    'closed', 'short'), the share closed, and the shorter joins refused by what they would cross"""
+    from shapely.ops import substring
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    live = [k for k in range(len(g.A)) if k not in g.gone]
+    A_ = np.array([g.A[k] for k in live]); B_ = np.array([g.B[k] for k in live]); nn = g.nn + len(g.XYx)
+    _, lab = connected_components(coo_matrix((np.ones(len(live)), (A_, B_)), shape=(nn, nn)), directed=False)
+    LK = lab[A_]; km = np.bincount(LK, weights=[g.LEN[k] for k in live], minlength=lab.max() + 1); main = int(np.argmax(km))
+    comp = dict(zip(live, LK.tolist()))
+    ML = sorted({g.LINE[k] for k in live if comp[k] == main and g.LINE[k] >= 0})
+    MG = np.array([shapely.linestrings(net.lines[i].c) for i in ML], dtype=object); MT = STRtree(MG)
+    off = collections.defaultdict(list)
+    for k in live:
+        if comp[k] != main and g.LINE[k] >= 0: off[comp[k]].append(k)
+    cw = [(shapely.linestrings(ways[i]), f['c']) for i, f in enumerate(CW) if f['c'] <= 5 and not f['deck'] and not f['tn']]
+    ct = STRtree([x[0] for x in cw]) if cw else None
+    BA = np.asarray(bld, dtype=object) if bld is not None and len(bld) else None
+    bt = STRtree(BA) if BA is not None else None
+    NG = np.asarray([x[0] for x in nowalk], dtype=object) if nowalk else None
+    nt = STRtree(NG) if NG is not None else None
+    def shut(t): return (t.get('access') in ('no', 'private') and not yes(t.get('foot'))) or t.get('foot') in ('no', 'private')
+    closed = np.asarray([r[0] for r in road if shut(r[-1][1])], dtype=object); clt = STRtree(closed) if len(closed) else None
+
+    def hgt(i, p): return float(np.asarray(drawn_height(net.lines[i].z, np.asarray([p], float))).ravel()[0])
+
+    def refuse(i, j, p, q, d):
+        li, lj = level(net.lines[i]), level(net.lines[j])
+        if li != lj:
+            if 't' in (li, lj): return 'a tunnel'
+            if abs(hgt(i, p) - hgt(j, q)) > APART_STEP: return 'two levels'
+        if d < SNAP: return None
+        seg = shapely.linestrings([p, q])
+        if ct is not None:   # crossed or touched: a join from a line that ends on the street's middle would cross half of it
+            x = ct.query(seg, predicate='dwithin', distance=0.1)
+            if len(x): return f'a carriageway, class {min(cw[h][1] for h in x.tolist())}'
+        if bt is not None:
+            bi = bt.query(seg, predicate='intersects')
+            if len(bi) and (shapely.length(shapely.intersection(seg, BA[bi])) >= JOIN_GRAZE).any(): return 'a building'
+        if nt is not None and 'g' in (li, lj):
+            x = [h for h in nt.query(seg, predicate='intersects').tolist() if shapely.crosses(NG[h], seg)]
+            if x: return 'across ' + '/'.join(sorted({nowalk[h][1] for h in x}))
+        return None
+
+    def closed_share(GK):
+        if clt is None: return 0.0
+        U = shapely.union_all(GK); q = clt.query(shapely.buffer(shapely.envelope(U), APART_CLOSED_NEAR))
+        if not len(q): return 0.0
+        return float(shapely.length(shapely.intersection(U, shapely.buffer(shapely.union_all(closed[q]), APART_CLOSED_NEAR))) / max(shapely.length(U), 1e-9))
+
+    rep = []; laid = 0
+    for x in sorted(off, key=lambda x: (-km[x], x)):
+        ks = off[x]; GK = [substring(shapely.linestrings(net.lines[g.LINE[k]].c), g.LO[k], g.HI[k]) for k in ks]
+        cands = []
+        for k, G_ in zip(ks, GK):
+            for jj in MT.query(G_, predicate='dwithin', distance=APART_REACH).tolist():
+                cands.append((float(shapely.distance(G_, MG[jj])), k, jj, G_))
+        if not cands: continue
+        cands.sort(key=lambda c: (round(c[0], 4), c[1], c[2]))
+        p0 = shapely.get_coordinates(shapely.shortest_line(cands[0][3], MG[cands[0][2]]))[0]
+        why = collections.Counter(); best = None
+        for d, k, jj, G_ in cands:
+            i, j = g.LINE[k], ML[jj]
+            p, q = shapely.get_coordinates(shapely.shortest_line(G_, MG[jj]))
+            dq = float(shapely.line_locate_point(MG[jj], shapely.points(q)))
+            if not any(k2 not in g.gone and comp.get(k2) == main and g.LO[k2] - 1e-6 <= dq <= g.HI[k2] + 1e-6 for k2 in g.of_line.get(j, ())):
+                why['the main line is off the main piece there'] += 1; continue
+            r = refuse(i, j, p, q, d)
+            if r: why[r] += 1; continue
+            best = (d, k, i, j, p, q, dq); break
+        e = dict(at=tuple(np.round(p0, 2)), m=round(float(km[x]), 1), gap=round(cands[0][0], 2), refused=dict(why), join=None)
+        if best is None: e['laid'] = 'refused'; rep.append(e); continue
+        d, k, i, j, p, q, dq = best
+        e['join'] = dict(m=round(d, 2), kinds=(net.lines[i].a['kind'], net.lines[j].a['kind']), srcs=(net.lines[i].src[0], net.lines[j].src[0]),
+                         levels=(str(level(net.lines[i])), str(level(net.lines[j]))), p=tuple(np.round(p, 2)), q=tuple(np.round(q, 2)))
+        e['closed'] = round(closed_share(GK), 2)
+        if e['closed'] >= APART_CLOSED: e['laid'] = 'closed'; rep.append(e); continue
+        if km[x] < APART_MIN: e['laid'] = 'short'; rep.append(e); continue
+        dp = float(shapely.line_locate_point(shapely.linestrings(net.lines[i].c), shapely.points(p)))
+        a1 = g.node_on(i, dp, p); a2 = g.node_on(j, dq, q)
+        if a1 is None or a2 is None: e['laid'] = 'no piece there'; rep.append(e); continue
+        for _, made, cut in (a1, a2):
+            for k_ in made: comp[k_] = comp.get(cut, main)
+        n1, n2 = a1[0], a2[0]; P1 = tuple(float(v) for v in g.xy(n1)); P2 = tuple(float(v) for v in g.xy(n2))
+        if n1 >= g.nn: net.split(i, P1)
+        if n2 >= g.nn: net.split(j, P2)
+        dd = float(np.hypot(P1[0] - P2[0], P1[1] - P2[1]))
+        if dd >= SNAP:
+            z = net.lines[i].z if level(net.lines[i]) == level(net.lines[j]) else ('g',)
+            kj = g.add(n1, n2, dd); g.Z[kj] = z; g.SRC[kj] = ('a', vk(*P1), 13, 0)
+            net.add([P1, P2], attrs('path', True, False, 0), z, ('a', vk(*P1), 13, 0))
+        else: g.add(n1, n2, dd)
+        e['laid'] = 'laid'; laid += 1; rep.append(e)
+    net.stats['pieces joined to the main one'] = laid
+    log('pieces off the main one within', APART_REACH, 'm of it:', len(rep), '; joined:', laid, 'of', sum(1 for e in rep if e['m'] >= APART_MIN), 'of',
+        APART_MIN, 'm or more;', collections.Counter(e['laid'] for e in rep))
     return rep
 
 
