@@ -1,11 +1,11 @@
 import { cityDate, cityOffsetMs, defineAdapter, type AdapterContext } from '../../core/adapter.ts';
 import { inBounds, type Entity } from '../../../../shared/model.ts';
 import type { CountSite } from '../../../../shared/movement/shapes.ts';
-import { fewer, judgeCounter, judgeFeed, quietHours, RULE, shownAs, staleFeed, step, when, type CounterHour, type FeedHour, type Rule, type Standing, type Verdict } from '../../../../shared/movement/quality.ts';
+import { judgeCounter, judgeFeed, quietHours, RULE, shownAs, staleFeed, step, when, type CounterHour, type FeedHour, type Rule, type Standing, type Verdict } from '../../../../shared/movement/quality.ts';
 import { readings } from '../env/_readings.ts';
 import { span } from './melbourne-sensors.ts';
 import { CsvRows, flat, readCsv, yielder } from './_csvrows.ts';
-import { COMING, emptyAnswer, Unsound, countsTable, feedNote, keep, kept, KIND_LABEL, kindOfDay, meanWords, noCount, quality, remember, tableDays, tableUsual, usualEntity, type Kept } from './_quality.ts';
+import { dated, EMPTY_FOR, emptyAnswer, fell, heldWords, lesser, lesserFailed, Unsound, countsTable, feedNote, keep, kept, KIND_LABEL, kindOfDay, meanWords, noCount, quality, remember, tableDays, tableUsual, usualEntity, type Kept } from './_quality.ts';
 
 export { kindOfDay, tableUsual } from './_quality.ts';
 
@@ -225,7 +225,9 @@ export function judgeLines(input: CountLinesInput & { k: Kept; stale?: number | 
   // the feed counted, and the hour as it stands failing were it whole (a line alive in the day before with no row yet then
   // counted nobody): its rows are still coming, and it is not yet the feed's to show; every line shows its usual until they
   // come, or the hour is judged whole
-  const pending = input.stale === undefined && k.feed?.state === 'counted' && judgeFeed(feedHour(lines, at, true), rule).says === 'fails';
+  const pending = !!lines.heldBack || (input.stale === undefined && k.feed?.state === 'counted' && judgeFeed(feedHour(lines, at, true), rule).says === 'fails');
+  // a look shown as counts: should the hour fall, its counts fell after they were first shown (`heldWords`)
+  if (!pending && input.stale === undefined && k.feed?.state === 'counted') k.shown = at;
   for (const l of lines) {
     const c = (k.counters[l.id] ??= {});
     const shown = shownAs(c.st, k.feed), counted = shown.state === 'counted';
@@ -238,21 +240,28 @@ export function judgeLines(input: CountLinesInput & { k: Kept; stale?: number | 
     // on it is a count; shown as its usual where it has one, and left off the map where it has none
     if (counted && l.uw == null && l.ur == null) continue;
     const name = `${KIND_LABEL[kindOfDay(at)]} ${span(hour[0], hour[1])}`;
-    out.push(usualEntity(e, [[`Usual walking, ${name}`, l.uw, l.dw], [`Usual riding, ${name}`, l.ur, l.dr]], counted ? (pending ? { ...noCount(q), why: COMING } : noCount(q)) : q, { name: LINES.name, st: k.feed }, now, at));
+    out.push(usualEntity(e, [[`Usual walking, ${name}`, l.uw, l.dw], [`Usual riding, ${name}`, l.ur, l.dr]], counted ? (pending ? { ...noCount(q), why: heldWords(k, at, lines.heldBack) } : noCount(q)) : q, { name: LINES.name, st: k.feed }, now, at));
   }
   return out;
 }
 
 /** Judge one hour of the count lines and step every standing in `k`, without making entities: what a replay needs. `rule` is
  *  the rule's (a test of a fixture that keeps a few of an hour's lines judges them as the feed they stand for). */
-export function stepLines(input: Omit<CountLinesInput, 'now'> & { k: Kept; stale?: number | null; rule?: Rule; whole?: boolean; now?: number }): LineHour[] {
+export function stepLines(input: Omit<CountLinesInput, 'now'> & { k: Kept; stale?: number | null; rule?: Rule; whole?: boolean; now?: number }): LineHour[] & { heldBack?: 'fell' | 'after' } {
   const { hour, k, table, rule = RULE } = input, at = hour[0], lines = lineHours(input), stale = input.stale !== undefined;
   // what the look held: the lines that sent a row for the hour, which only come in (a row answered twice is one line's)
   const held = new Set((input.rows ?? []).map((r) => String(r.countlineid))).size;
   const v = stale ? staleFeed(at, input.stale ?? undefined) : judgeFeed({ ...feedHour(lines, at, input.whole), held }, rule);
-  // a later look at the hour that holds fewer lines than the one before it is the portal failing: it fails the poll
-  if (fewer(k.feed, v)) throw new Unsound(`count lines: the hour from ${when(at, input.now)} holds rows from ${held} lines, fewer than when it was last read`);
-  k.feed = step(k.feed, v, rule);
+  // a later look at the hour that holds fewer lines than the one before it is the portal failing: it fails the poll, until
+  // such looks have stood ten minutes, when the look is taken (`lesser`)
+  lesser(k, v, input.now, () => `count lines: the hour from ${when(at, input.now)} holds rows from ${held} lines, fewer than when it was last read`, input.whole);
+  // an hour whose look was taken after it fell, and the hours after it, are shown as counts only if, as they stand, they
+  // qualify against the usual; else every line shows its usual for the hour, and no standing moves (`fell`). What a look
+  // holds is lines, each line's row whole or none: a fallen hour shows no line's count short, and is not held to nine tenths
+  const says = () => judgeFeed(feedHour(lines, at, true), rule).says;
+  const back = fell(k, at, { whole: input.whole, stale, qualifies: () => says() === 'qualifies', fails: () => says() === 'fails' }, () => `count lines: the hour from ${when(at, input.now)} fell after it was first read`);
+  if (back.held) return Object.assign(lines, { heldBack: back.held });
+  k.feed = step(k.feed, dated(v, back.since), rule);
   // the lines are judged only on an hour the feed has counts for: not while it is stale, nor while it is late still
   if (stale || k.feed.late) return lines;
   for (const l of lines) {
@@ -434,10 +443,14 @@ export function judgeCasey({ rows, usual, usualHour, hour, from, now, k, table, 
   // many report. Judged so, they stepped down 32 times in 19 weeks, 26 of them between midnight and 7 am, and in every hour
   // that failed a channel had counted nobody: a fault of one channel, which the counter rule finds channel by channel
   // (handoff-quality.md, finding 5 of the review of 8 December, and 5b of the second). What the look held: the hour's rows
-  // marked Active with a count; a later look at the hour holding fewer is the portal failing, and fails the poll.
+  // marked Active with a count; a later look at the hour holding fewer is the portal failing, and fails the poll, until such
+  // looks have stood ten minutes (`lesser`).
   const held = [...by.values()].filter((m) => { const r = m.get(hour); return r?.dev_label === 'Active' && r.val_calibrated != null; }).length;
   const v: Verdict = stale !== undefined ? staleFeed(hour, stale ?? undefined) : { at: hour, says: 'holds', held };
-  if (fewer(k.feed, v)) throw new Unsound(`Casey's counters: the hour from ${when(hour, now)} holds ${held} channels, fewer than when it was last read`);
+  lesser(k, v, now, () => `Casey's counters: the hour from ${when(hour, now)} holds ${held} channels, fewer than when it was last read`, whole);
+  // the channels are never judged together, so an hour whose look was taken after it fell shows each channel's rows as they
+  // are; its look again, whole, is set aside, for the rows it lost would be judged as the channels gone silent
+  fell(k, hour, { whole, stale: stale !== undefined, qualifies: () => true }, () => `Casey's counters: the hour from ${when(hour, now)} fell after it was first read`);
   k.feed = step(k.feed, v);
   // a channel is judged on the hours asked for, the newest included: never on none
   const judging = stale === undefined && !k.feed.late && hour >= from;
@@ -526,7 +539,7 @@ export async function pollLines(ctx: AdapterContext, now: number, rule: Rule = R
     }
   }
   if (!lineDay.places.size) throw new Error('count lines: the archive placed no line');
-  let list: Entity[] | undefined;
+  let list: Entity[] | undefined, what = 'count lines: the newest hour';
   if (Number.isFinite(newest) && !behind) {
     const at = newest;
     // the hour judged before, while it was the newest, is judged again, whole, once a newer hour has come: its rows may have
@@ -544,21 +557,40 @@ export async function pollLines(ctx: AdapterContext, now: number, rule: Rule = R
       again != null ? hourRows(again) : undefined,
     ]);
     if (!Array.isArray(rows) || !Array.isArray(alive)) throw new Error('count lines: the API answered with no list');
+    const asked = `the list of lines that counted since ${when(aliveFrom, now)}`;
+    what = rows.length ? `count lines: ${asked}` : `count lines: the hour from ${when(at, now)}`;
+    // each line's newest row the store holds from the days asked over
+    const held = new Map<string, number>();
+    for (const [id, c] of Object.entries(k.counters)) for (const h of c.hours ?? []) if (h.n != null && h.at >= aliveFrom && h.at < at && h.at > (held.get(id) ?? -Infinity)) held.set(id, h.at);
     // the hour the API has just named its newest, answered with no rows, is taken as the API answering empty; so is no line
-    // alive in the days asked over, where the store holds a line's count from them
-    const aliveSound = alive.length > 0 || !Object.values(k.counters).some((c) => c.hours?.some((h) => !!h.n && h.at >= aliveFrom && h.at < at));
-    if (rows.length && aliveSound) {
-      // a look again that holds fewer lines than the one before is set aside: nothing is judged from it, and it shows nothing
-      if (again != null) {
-        try { stepLines({ rows: before, alive, places: lineDay.places, table, hour: [again, again + HOUR], k, rule, whole: true, now }); } catch (e) { if (!(e instanceof Unsound)) throw e; }
+    // alive in the days asked over, where the store holds a line's row from them
+    if (rows.length && (alive.length > 0 || !held.size)) {
+      // a line left out of the lines alive whose row the store holds from those days is the API answering short: a failed
+      // poll, the list as it was, until it has left that line out for ten minutes (when it first did is kept in the store, so
+      // that a restart does not begin them again). Then it is that line's absence, the answer is taken, and the line is taken
+      // as last counting in its newest row the store holds: the others keep their counts
+      const named = new Set(alive.map((a) => String(a.countlineid))), left = alive.length ? [...held.keys()].filter((id) => !named.has(id)) : [];
+      const marks = Object.fromEntries(left.map((id) => [id, k.left?.[id] ?? now]));
+      if (left.length) k.left = marks; else delete k.left;
+      const early = left.filter((id) => now - marks[id] < EMPTY_FOR);
+      if (early.length) {
+        keep(ctx, k);
+        const mins = Math.round((now - Math.min(...early.map((id) => marks[id]))) / MIN);
+        throw new Error(`count lines: ${asked} leaves out ${early.length} line${early.length === 1 ? '' : 's'} that did${mins ? `, as it has for ${mins} minute${mins === 1 ? '' : 's'}` : ''}`);
       }
-      list = judgeLines({ rows, alive, places: lineDay.places, table, hour: [at, at + HOUR], now, k, rule });
+      const all = left.length ? [...alive, ...left.map((id) => ({ countlineid: id, last: new Date(held.get(id)!).toISOString() }))] : alive;
+      // a look again that holds fewer lines than the one before is set aside (unless such looks at the hour, as the hour
+      // shown, have stood ten minutes): nothing is judged from it, and it shows nothing
+      if (again != null) {
+        try { stepLines({ rows: before, alive: all, places: lineDay.places, table, hour: [again, again + HOUR], k, rule, whole: true, now }); } catch (e) { if (!(e instanceof Unsound)) throw e; }
+      }
+      try { list = judgeLines({ rows, alive: all, places: lineDay.places, table, hour: [at, at + HOUR], now, k, rule }); } catch (e) { if (e instanceof Unsound) lesserFailed(ctx, now); throw e; }
       delete k.empty;
     }
   }
   if (!list) {
     // nothing new: the newest hour three hours old, or the API answering empty for ten minutes (until then the poll fails here)
-    if (behind) delete k.empty; else k = emptyAnswer(ctx, now, Number.isFinite(newest) ? "count lines: the newest hour's rows, or the lines alive," : 'count lines: the newest hour');
+    if (behind) delete k.empty; else k = emptyAnswer(ctx, now, what);
     list = judgeLines({ rows: [], alive: [], places: lineDay.places, table, hour: [due, due + HOUR], now, k, rule, stale: (behind ? newest + HOUR : k.newest) ?? null });
   }
   ctx.note?.(feedNote(k.feed, now, LINES));
@@ -627,15 +659,18 @@ export default defineAdapter([
         // in the hours asked for: one older, a server or the portal away two days, has no rows here to judge
         if (!stale && k.feed?.was && k.feed.at != null && k.feed.at < hour && k.feed.at >= from) {
           const again = k.feed.at;
-          // one that holds fewer channels than the look before is set aside: nothing is judged from it, and it shows nothing
+          // one that holds fewer channels than the look before is set aside (unless such looks at the hour, as the hour shown,
+          // have stood ten minutes): nothing is judged from it, and it shows nothing
           try {
             judgeCasey({ rows: rows.filter((r) => Date.parse(r.date) <= again), usual: caseyBase.usual, usualHour: caseyBase.hour, hour: again, from, now, k, table: countsTable(), lastActive: caseyLast.last, whole: true });
           } catch (e) { if (!(e instanceof Unsound)) throw e; }
         }
-        list = judgeCasey({
-          rows: stale ? rows.filter((r) => Date.parse(r.date) <= hour) : rows, usual: caseyBase.usual, usualHour: caseyBase.hour, hour, from, now, k, table: countsTable(), lastActive: caseyLast.last,
-          ...(stale ? { stale: Number.isFinite(newest) ? newest + HOUR : k.newest ?? null } : {}),
-        });
+        try {
+          list = judgeCasey({
+            rows: stale ? rows.filter((r) => Date.parse(r.date) <= hour) : rows, usual: caseyBase.usual, usualHour: caseyBase.hour, hour, from, now, k, table: countsTable(), lastActive: caseyLast.last,
+            ...(stale ? { stale: Number.isFinite(newest) ? newest + HOUR : k.newest ?? null } : {}),
+          });
+        } catch (e) { if (e instanceof Unsound) lesserFailed(ctx, now); throw e; }
       }
       ctx.note?.(feedNote(k.feed, now, CASEY_FEED.late));
       keep(ctx, k);

@@ -288,7 +288,17 @@ export function validateMovement(x: unknown): string[] {
   const srcs = c.arr('sources', x.sources) ? (x.sources as unknown[]) : [], cls = c.arr('classes', x.classes) ? (x.classes as unknown[]) : [];
   if (srcs[0] !== null) c.bad('sources[0]', 'not null: source 0 means none');
   if (srcs.length > 64) c.bad('sources', `${srcs.length} sources; six bits hold 64`);
-  srcs.slice(1).forEach((s, i) => { const at = `sources[${i + 1}]`; if (c.obj(at, s)) { c.str(at + '.id', s.id); c.str(at + '.kind', s.kind); c.str(at + '.name', s.name); if (s.licence !== undefined) c.licence(at + '.licence', s.licence); } });
+  srcs.slice(1).forEach((s, i) => {
+    const at = `sources[${i + 1}]`; if (!c.obj(at, s)) return;
+    c.str(at + '.id', s.id); c.str(at + '.kind', s.kind); c.str(at + '.name', s.name); if (s.licence !== undefined) c.licence(at + '.licence', s.licence);
+    // a source's own test apart (decision 5 of 8 December 2026): whole numbers of sites, the median a ratio or null
+    if (s.fit !== undefined && c.obj(at + '.fit', s.fit)) {
+      const f = s.fit, fa = at + '.fit';
+      if (c.int(fa + '.sites', f.sites) && c.int(fa + '.withinThree', f.withinThree, 0, f.sites as number)) c.int(fa + '.withinTwo', f.withinTwo, 0, f.withinThree as number);
+      if (f.median !== null) c.num(fa + '.median', f.median, 0);
+      c.str(fa + '.how', f.how);
+    }
+  });
   if (cls[0] !== null) c.bad('classes[0]', 'not null: class 0 means none');
   if (cls.length > 256) c.bad('classes', `${cls.length} classes; a byte holds 256`);
   cls.slice(1).forEach((k, i) => {
@@ -308,7 +318,9 @@ export function validateMovement(x: unknown): string[] {
     const f = x.fit[m], at = `fit.${m}`; if (!c.obj(at, f) || !Object.keys(f).length) continue;
     if (c.int(at + '.sites', f.sites) && c.int(at + '.withinThree', f.withinThree, 0, f.sites as number)) c.int(at + '.withinTwo', f.withinTwo, 0, f.withinThree as number);
     if (c.arr(at + '.bands', f.bands)) (f.bands as unknown[]).forEach((b, i) => { const ba = `${at}.bands[${i}]`; if (c.obj(ba, b) && c.num(ba + '.under', b.under, 0) && c.int(ba + '.sites', b.sites)) c.int(ba + '.withinTwo', b.withinTwo, 0, b.sites as number); });
-    c.str(at + '.how', f.how);
+    // `how` is the sentence a visitor reads, absent where there is none; `terms` the record's terms (the round on the words)
+    if (f.how !== undefined) c.str(at + '.how', f.how);
+    if (f.terms !== undefined) c.str(at + '.terms', f.terms);
   }
   return c.out;
 }
@@ -319,6 +331,7 @@ export function validateReading(x: unknown): string[] {
   const c = new Check();
   if (!c.obj('movement', x)) return c.out;
   c.num('t', x.t, 0); c.oneOf('day', x.day, ['weekday', 'saturday', 'sunday', 'holiday']); c.bool('school', x.school);
+  if (x.until !== undefined) c.num('until', x.until, typeof x.t === 'number' ? x.t : 0);
   if (c.arr('sun', x.sun, 2) && c.num('sun[0]', (x.sun as unknown[])[0], 0, 24) && c.num('sun[1]', (x.sun as unknown[])[1], 0, 24) && (x.sun as number[])[0] >= (x.sun as number[])[1]) c.bad('sun', 'sunrise after sunset');
   for (const m of ['walk', 'ride']) if (c.obj(m, x[m])) for (const [k, v] of Object.entries(x[m] as object)) { if (k === 'why') c.str(`${m}.why`, v); else if (c.oneOf(`${m}.${k}`, k, ROWS)) c.num(`${m}.${k}`, v, 0); }
   if (c.obj('field', x.field)) for (const [m, f] of Object.entries(x.field)) {
@@ -329,7 +342,7 @@ export function validateReading(x: unknown): string[] {
       if (!b) c.bad(`${at}.${k}`, 'not base64'); else if (b.length !== (f.w as number) * (f.h as number)) c.bad(`${at}.${k}`, `${b.length} bytes for ${f.w} × ${f.h} cells`); else if (k === 'from' && b.some((v) => v > 2)) c.bad(`${at}.from`, 'a byte other than 0 nothing, 1 counters, 2 vehicles');
     }
   }
-  if (c.arr('pulses', x.pulses)) (x.pulses as unknown[]).forEach((p, i) => { const at = `pulses[${i}]`; if (!c.obj(at, p)) return; c.str(at + '.station', p.station); c.num(at + '.t', p.t, 0); c.num(at + '.n', p.n, 0); if (p.full !== undefined) c.num(at + '.full', p.full, 0); c.str(at + '.why', p.why); });
+  if (c.arr('pulses', x.pulses)) (x.pulses as unknown[]).forEach((p, i) => { const at = `pulses[${i}]`; if (!c.obj(at, p)) return; c.str(at + '.station', p.station); c.num(at + '.t', p.t, 0); c.num(at + '.n', p.n, 0); if (p.full !== undefined) c.num(at + '.full', p.full, 0); if (p.span !== undefined) c.num(at + '.span', p.span, 1, 7200); c.str(at + '.why', p.why); });
   return c.out;
 }
 

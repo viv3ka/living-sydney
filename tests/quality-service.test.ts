@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { HERE } from '../server/src/core/adapter.ts';
-import { COMING, emptyAnswer } from '../server/src/adapters/roads/_quality.ts';
+import { AFTER, COMING, emptyAnswer, FELL } from '../server/src/adapters/roads/_quality.ts';
 import type { Entity } from '../shared/model.ts';
-import { H, MIN, pedWorld } from './portals.ts';
+import { DAY, H, MIN, linesWorld, pedWorld } from './portals.ts';
 
 /**
  * The pedestrian adapter as the server runs it (the fifth review of 8 December, docs/active-travel/handoff-quality.md): the
@@ -42,13 +42,15 @@ class Db {
 }
 
 interface Minute { at: number; list: Entity[]; state: string; error?: string; note?: string }
-type World = { json: (now: number) => (u: string) => Promise<any> };
+type World = { json: (now: number) => (u: string) => Promise<any>; buffer?: (now: number) => (u: string) => Promise<Buffer> };
+const LINES_ID = 'com-transport-activity-counts';
 
 /**
- * Run the pedestrian adapter from `from` to `to` against `world`, a process started afresh on the same database at each of
- * `starts`, none running through each of `down`; `each` sees the map every minute.
+ * Run the pedestrian adapter (or the count lines', `lines`) from `from` to `to` against `world`, a process started afresh on
+ * the same database at each of `restarts`, none running through each of `down`; `each` sees the map every minute.
  */
-async function serve(world: World, from: number, to: number, each: (m: Minute) => void, o: { down?: [number, number][] } = {}) {
+async function serve(world: World, from: number, to: number, each: (m: Minute) => void, o: { down?: [number, number][]; restarts?: number[]; lines?: boolean } = {}) {
+  const id = o.lines ? LINES_ID : ID;
   vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], now: from });
   vi.spyOn(Math, 'random').mockReturnValue(0.5);
   vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -57,9 +59,11 @@ async function serve(world: World, from: number, to: number, each: (m: Minute) =
   const boot = async () => {
     vi.resetModules();
     const { Runner } = await import('../server/src/core/runtime.ts'), { Store } = await import('../server/src/core/store.ts');
-    const a = ((await import('../server/src/adapters/roads/melbourne-sensors.ts')).default as any[]).find((x) => x.id === ID);
+    const mod = o.lines ? await import('../server/src/adapters/roads/melbourne-counts.ts') : await import('../server/src/adapters/roads/melbourne-sensors.ts');
+    const a = (mod.default as any[]).find((x) => x.id === id);
     store = new Store(); runner = new Runner(a, store, db as any, {});
     runner.ctx.json = async (u: string) => world.json(Date.now())(u);
+    if (world.buffer) runner.ctx.buffer = async (u: string) => world.buffer!(Date.now())(u);
     runner.ctx.log = () => {};
     const tick = runner.tick.bind(runner); runner.tick = () => (inflight = tick());
     runner.start(0);
@@ -71,11 +75,17 @@ async function serve(world: World, from: number, to: number, each: (m: Minute) =
     if (down && !wasDown) runner.stop();
     if (down) { vi.setSystemTime(t); wasDown = true; continue; }
     if (wasDown) { wasDown = false; vi.setSystemTime(t); await boot(); }
+    else if (o.restarts?.includes(t)) {
+      // the process ends just before `t`, and a new one starts on the same database at it
+      await vi.advanceTimersByTimeAsync(t - 1 - Date.now());
+      while (inflight) { const p = inflight; await p; if (inflight === p) inflight = undefined; }
+      runner.stop(); vi.setSystemTime(t); await boot();
+    }
     await vi.advanceTimersByTimeAsync(t - Date.now());
     while (inflight) { const p = inflight; await p; if (inflight === p) inflight = undefined; }
     store.sweep(t); runner.checkStale(t);
     const h = runner.health;
-    each({ at: t, list: [...store.entities.values()].filter((e: Entity) => e.source === ID), state: h.state, error: h.error, note: h.note });
+    each({ at: t, list: [...store.entities.values()].filter((e: Entity) => e.source === id), state: h.state, error: h.error, note: h.note });
   }
   runner.stop();
   vi.useRealTimers(); vi.restoreAllMocks();
@@ -132,6 +142,33 @@ describe.runIf(MEL)('the pedestrian adapter as the server runs it', () => {
 
   it('the same night, the server stopped from 2:30 to 3 am and started on its store (the sixth review, A)', night([[NIGHT + 150 * MIN, NIGHT + 3 * H]]), 300_000);
 
+  // a counter the server never saw count, called missing since at least the table's oldest hour: when the server loses sight
+  // of the table (it comes back beginning after the newest minute the last look before it saw, or the server is stopped across
+  // the emptying), its since is dated again, and it stays missing (the seventh review, 3)
+  for (const [say, back, down] of [
+    ['the table comes back at 2:43 am holding only the minutes from 2:07 am', 127, undefined],
+    ['the server stopped from 1:30 to 3:10 am and started on its store, the table back holding the minutes from 1:10 am', 70, [[NIGHT + 90 * MIN, NIGHT + 190 * MIN]]],
+  ] as [string, number, [number, number][] | undefined][]) {
+    it(`the same night, ${say}: a counter dead before any look stays missing, its since dated again, and never reads 'No count for this hour.' (the seventh review, 3)`, async () => {
+      const D = NIGHT, base = pedWorld({});
+      const never = base.ids.filter((id) => !(id in FIRST)).sort((a, b) => (base.hour(D - 4 * H).get(b) ?? 0) - (base.hour(D - 4 * H).get(a) ?? 0))[1];
+      const w = pedWorld({ nobody: (id) => id === never, drain: [{ from: D + 118 * MIN, to: D + 163 * MIN }], oldest: (now) => (now >= D + 163 * MIN ? D + back * MIN : -Infinity) });
+      const says = new Map<string, string>(), wrong: string[] = [];
+      let before = false;
+      await serve(w, D - 7 * H, D + 10 * H, (m) => {
+        const e = m.list.find((x) => x.id.endsWith(`:${never}`)), q = e?.props.quality as any;
+        if (!m.list.length || q?.feed?.state !== 'counted') return;
+        const why = e ? String(q.why ?? '') : 'off the map';
+        if (m.at < D + 118 * MIN) { before ||= /^Missing: /.test(why); return; }
+        if (!says.has(why)) says.set(why, iso(m.at));
+        if (!/^Missing: no count since at least /.test(why)) wrong.push(`${iso(m.at)}: ${why}`);
+      }, down ? { down } : {});
+      expect.soft(before, 'the dead counter called missing before the table emptied').toBe(true);
+      expect.soft(says.size, 'minutes with the map after the table came back').toBeGreaterThan(0);
+      expect.soft(wrong.slice(0, 3), `${wrong.length} minutes with the dead counter not missing: ${[...says].map(([k, v]) => `"${k}" from ${v}`).join('; ')}`).toEqual([]);
+    }, 300_000);
+  }
+
   it('the same night, the server started with no store at 3 am: the thirteen and a counter silent since 8 pm on their usual from the first look, and the silent one missing only by the rule, since at least the first whole hour the table holds (the seventh review)', async () => {
     const D = NIGHT, base = pedWorld({});
     const dead = base.ids.filter((id) => !(id in FIRST)).sort((a, b) => (base.hour(D - 4 * H).get(b) ?? 0) - (base.hour(D - 4 * H).get(a) ?? 0))[0];
@@ -155,6 +192,61 @@ describe.runIf(MEL)('the pedestrian adapter as the server runs it', () => {
     for (const x of deadSays) expect.soft(x).toMatch(/^(No count for this hour\.|Missing: no count since at least 2 am, a span that usually sees about [\d,]+ people\.)$/);
   }, 300_000);
 
+  it('the take-over of the morning after: until 9:40 am the table answers no oldest minute, as round 4 asked it, and a counter dead for three days and one silent since 8 pm are called missing since at least fourteen hours before the newest minute; from the restart at 9:40, the table saying it holds from 1:10 am, each since the table cannot show is dated again, from 8 pm where the server saw the counter stop, else from 2 am, and the counters that have counted since are counted (the seventh review, 3)', async () => {
+    const D = NIGHT, base = pedWorld({}), over = D + 9 * H + 40 * MIN;
+    const dead = base.ids.filter((id) => !(id in FIRST)).sort((a, b) => (base.hour(D - 4 * H).get(b) ?? 0) - (base.hour(D - 4 * H).get(a) ?? 0))[0];
+    const gone = base.ids.filter((id) => !(id in FIRST) && id !== dead)[0];
+    const w0 = pedWorld({
+      nobody: (id, h) => (id in FIRST && h >= D + H && h < Math.floor((D + FIRST[id] * MIN) / H) * H) || (id === dead && h >= D - 4 * H) || (id === gone && h >= D - 3 * DAY),
+      drain: [{ from: D + 118 * MIN, to: D + 163 * MIN }],
+      oldest: (now) => (now >= D + 163 * MIN ? D + 70 * MIN : -Infinity),
+    });
+    // round 4 asked the table for each counter's newest minute only
+    const w = { json: (now: number) => async (u: string) => { const r = await w0.json(now)(u); return now < over && Array.isArray(r) ? r.map(({ first: _, ...x }: any) => x) : r; } };
+    const before = new Set<string>(), after: string[] = [], goneSays = new Set<string>(), deadSays = new Set<string>(), back: string[] = [];
+    await serve(w, D - 7 * H, D + 12 * H, (m) => {
+      for (const e of m.list) {
+        const id = e.id.split(':')[1], q = e.props.quality as any;
+        if (!q || q.feed?.state !== 'counted' || q.state === 'counted') continue;
+        // a since the table, holding from 1:10 am, cannot show: an "at least" before 2 am
+        const early = /at least/.test(q.why) && (q.since < D + 2 * H || /November/.test(q.why) && !/since 8 pm on 16 November/.test(q.why) || /at least [^,]* 16 November/.test(q.why));
+        if (m.at < over) { if (early) before.add(id); continue; }
+        if (early) after.push(`${iso(m.at)} ${id}: ${q.why}`);
+        if (id === gone) goneSays.add(q.why);
+        if (id === dead) deadSays.add(q.why);
+        if (id in FIRST && m.at >= D + FIRST[id] * MIN + 2 * H) back.push(`${iso(m.at)} ${id}: ${q.why}`);
+      }
+    }, { down: [[over - MIN, over]] });
+    expect.soft([...before].sort(), 'counters with an "at least" since before the table reaches, before the take-over').toEqual(expect.arrayContaining([gone]));
+    expect.soft(after.slice(0, 5), `${after.length} counter-minutes with such a since after it`).toEqual([]);
+    expect.soft(goneSays.size, 'the counter dead three days shown down after the take-over').toBeGreaterThan(0);
+    for (const x of goneSays) expect.soft(x).toMatch(/^Missing: no count since at least 2 am(, a span that usually sees about [\d,]+ people)?\.$/);
+    // the since the server saw before the table emptied stands
+    expect.soft(deadSays.size, 'the counter silent since 8 pm shown down after the take-over').toBeGreaterThan(0);
+    for (const x of deadSays) expect.soft(x).toMatch(/^Missing: no count since 8 pm on 16 November(, a span that usually sees about [\d,]+ people)?\.$/);
+    expect.soft(back.slice(0, 5), 'the thirteen shown down two hours after their first minute').toEqual([]);
+  }, 300_000);
+
+  for (const [stray, first] of [['1 January 1970', () => '1970-01-01T00:00:00+00:00'], ['a year back', (now: number) => new Date(now - 365 * DAY).toISOString()], ['three days back', (now: number) => new Date(now - 3 * DAY).toISOString()]] as [string, (now: number) => string][]) {
+    it(`the server started with no store at 3 am, one counter's oldest minute answered as ${stray}: a counter dead for three days is silent since at least 2 am, where the table begins, not eight days back (the seventh review, 3)`, async () => {
+      const D = NIGHT, base = pedWorld({}), gone = base.ids.filter((id) => !(id in FIRST))[0], odd = base.ids.filter((id) => !(id in FIRST))[3];
+      const w0 = pedWorld({
+        nobody: (id, h) => (id in FIRST && h >= D + H && h < Math.floor((D + FIRST[id] * MIN) / H) * H) || (id === gone && h >= D - 3 * DAY),
+        drain: [{ from: D + 118 * MIN, to: D + 163 * MIN }],
+        oldest: (now) => (now >= D + 163 * MIN ? D + 70 * MIN : -Infinity),
+      });
+      const w = { json: (now: number) => async (u: string) => { const r = await w0.json(now)(u); return Array.isArray(r) ? r.map((x: any) => (String(x.location_id) === odd && x.first ? { ...x, first: first(now) } : x)) : r; } };
+      const says = new Set<string>();
+      await serve(w, D + 3 * H, D + 10 * H, (m) => {
+        const q = m.list.find((x) => x.id.endsWith(`:${gone}`))?.props.quality as any;
+        if (q?.feed?.state === 'counted' && q.state !== 'counted') says.add(q.why);
+      });
+      expect.soft(says.size, 'the dead counter shown down').toBeGreaterThan(0);
+      expect.soft([...says].some((x) => x.startsWith('Missing')), 'the dead counter called missing').toBe(true);
+      for (const x of says) expect.soft(x).toMatch(/^(No count for this hour\.|Missing: no count since at least 2 am(, a span that usually sees about [\d,]+ people)?\.)$/);
+    }, 300_000);
+  }
+
   it('the table stopped for 30 hours and its minutes lost, a third of the counters dead from an hour before: each dead counter on the map throughout, on its usual until the rule for missing is met (the seventh review)', async () => {
     const S = F, B = S + 30 * H, base = pedWorld({}), dead = new Set(base.ids.filter((_, i) => i % 3 === 0));
     const w = pedWorld({ nobody: (id, h) => dead.has(id) && h >= S - H, away: [{ from: S, to: B, lost: true }] });
@@ -168,6 +260,102 @@ describe.runIf(MEL)('the pedestrian adapter as the server runs it', () => {
     expect.soft(off.length, `counter-minutes off the map, as ${off.slice(0, 3).join(', ')}`).toBe(0);
     expect.soft(words.slice(0, 5), 'counters on their usual not named as the usual, or with other words').toEqual([]);
     expect.soft(missing, 'dead counters called missing eight hours after the table is back').toBeGreaterThan(dead.size / 2);
+  }, 300_000);
+
+  const at4 = (m: number) => T + 8 * H + m * MIN;
+  for (const [say, o] of [['', {}], [', the server stopped from 4:20 to 4:25 and started on its store', { down: [[at4(20), at4(25)]] }],
+    [', the server restarted on its store at 4:05, inside the ten minutes (the seventh review, 1)', { restarts: [at4(5)] }],
+    [', the server restarted on its store at 4:13, a minute before the look is taken (the seventh review, 1)', { restarts: [at4(13)] }]] as [string, { down?: [number, number][]; restarts?: number[] }][]) {
+    it(`every sum of the table at 30% from 4 pm to 4:30${say}: the polls fail for ten minutes, then the fallen hour is shown by every counter's usual, never as counts, and the feed keeps its standing (the sixth review, B)`, async () => {
+      // the hour shown turns at 4:36: an hour first read short is shown as counts, as before, and is not this test's
+      const cut = { from: T + 8 * H, to: T + 8 * H + 30 * MIN, share: 0.3 }, w = pedWorld({ cut: [cut] });
+      const short: string[] = [], impaired: string[] = [], failing: string[] = [];
+      let usualOnly = 0, after = 0;
+      await serve(w, T + 6 * H, T + 10 * H, (m) => {
+        if (m.state !== 'ok') failing.push(iso(m.at));
+        if (m.list.some((e) => (e.props.quality as any)?.feed?.state === 'impaired')) impaired.push(iso(m.at));
+        if (m.at >= cut.from + 15 * MIN && m.at < cut.to && m.list.length && !m.list.some((e) => e.basis === 'observed')) usualOnly++;
+        if (m.at >= cut.to + 15 * MIN && m.list.some((e) => e.basis === 'observed')) after++;
+        // the hour shown: the newest the table holds whole, its minutes 36 behind; a count under half of that hour's, or of the
+        // hour before's, is a sum cut short
+        const X = Math.floor((m.at - 36 * MIN) / H) * H - H, a = w.final(X), b = w.final(X - H);
+        for (const e of m.list) {
+          const id = e.id.split(':')[1], n = (e.props.quality as any)?.walk?.[0];
+          if (e.basis === 'observed' && n != null && n < 0.5 * Math.min(a.get(id) ?? 0, b.get(id) ?? 0)) short.push(`${iso(m.at)} ${id}`);
+        }
+      }, o);
+      expect(short.slice(0, 5), `${short.length} counts shown under half the hour's`).toEqual([]);
+      expect(impaired.slice(0, 3), 'minutes with the feed shown impaired').toEqual([]);
+      expect(usualOnly, 'minutes of the cut with every counter on its usual').toBeGreaterThan(0);
+      expect(after, 'minutes with counts on the map after the sums come back').toBeGreaterThan(0);
+      // a poll fails from 4 pm, and the runtime asks again 2, 4 and 8 minutes after: the look taken by 4:14, a restart
+      // inside the ten minutes not beginning them again (when the failing began is kept in the store)
+      expect(failing.filter((t) => t >= iso(cut.from + 15 * MIN)).slice(0, 3), 'the map stale after the look is taken').toEqual([]);
+    }, 300_000);
+  }
+
+  for (const m of [34, 30, 27]) {
+    it(`every sum of the table at 30% for 100 minutes from 4:${m} pm, ${36 - m} minutes before the hour shown turns at 4:36: the hour shown, its look again holding fewer once the next has come, is marked as fallen whatever the failing run's age, and the hours after it are held to its test (the eighth review, 1)`, async () => {
+      const cut = { from: at4(m), to: at4(m + 100), share: 0.3 }, w = pedWorld({ cut: [cut] });
+      const short: string[] = [], impaired: string[] = [];
+      let usualOnly = 0, after = 0;
+      await serve(w, T + 6 * H, T + 11 * H, (x) => {
+        if (x.list.some((e) => (e.props.quality as any)?.feed?.state === 'impaired')) impaired.push(iso(x.at));
+        if (x.at >= cut.from && x.at < cut.to && x.list.length && !x.list.some((e) => e.basis === 'observed')) usualOnly++;
+        if (x.at >= cut.to + 30 * MIN && x.list.some((e) => e.basis === 'observed')) after++;
+        const X = Math.floor((x.at - 36 * MIN) / H) * H - H, a = w.final(X), b = w.final(X - H);
+        for (const e of x.list) {
+          const id = e.id.split(':')[1], n = (e.props.quality as any)?.walk?.[0];
+          if (e.basis === 'observed' && n != null && n < 0.5 * Math.min(a.get(id) ?? 0, b.get(id) ?? 0)) { short.push(`${iso(x.at)} ${id}`); break; }
+        }
+      });
+      expect(short.slice(0, 5), `${short.length} minutes with counts shown under half the hour's`).toEqual([]);
+      expect(impaired.slice(0, 3), 'minutes with the feed shown impaired').toEqual([]);
+      expect(usualOnly, 'minutes of the cut with every counter on its usual').toBeGreaterThan(0);
+      expect(after, 'minutes with counts on the map after the sums come back').toBeGreaterThan(0);
+    }, 300_000);
+  }
+
+  for (const restart of [undefined, T + 9 * H]) {
+    it(`count lines, one of 40 taken out of the API for good at 2 pm (a line retired and its rows purged)${restart ? ', the server restarted on its store at 5 pm' : ''}: the polls fail while it has been left out under ten minutes, and the hour it is gone from under ten more; then it is that line's absence, and nothing fails again${restart ? ', the restart included' : ''} (the seventh review, 1)`, async () => {
+      const P = T + 6 * H, w0 = linesWorld(T - 3 * DAY, {}), gone = w0.ids[5];
+      const out = (r: any[]) => r.filter((x: any) => String(x.countlineid) !== gone);
+      const w = { ...w0, json: (now: number) => async (u: string) => { const r = await w0.json(now)(u); return now >= P && Array.isArray(r) ? out(r) : r; } };
+      const failing: string[] = [], down: string[] = [];
+      let shown = 0;
+      await serve(w, T, T + 12 * H, (m) => {
+        if (m.at < P) return;
+        if (m.state !== 'ok') failing.push(`${iso(m.at)} ${m.error ?? ''}`);
+        for (const e of m.list) {
+          const id = e.id.split(':')[1], q = e.props.quality as any;
+          if (q?.feed?.state !== 'counted') down.push(`${iso(m.at)}: the feed shown ${q?.feed?.state}`);
+          else if (id !== gone && q.state !== 'counted' && q.why !== 'No count for this hour.') down.push(`${iso(m.at)} ${e.label}: ${q.why}`);
+        }
+        if (m.list.some((e) => e.basis === 'observed')) shown++;
+      }, { lines: true, ...(restart ? { restarts: [restart] } : {}) });
+      expect(down.slice(0, 3), 'the feed or another line shown down').toEqual([]);
+      expect(shown, 'minutes with counts on the map').toBeGreaterThan(0);
+      // left out from 2 pm: failing until 2:10 and the runtime's next ask, then the hour shown without its row, ten minutes more
+      expect(failing.filter((t) => t >= iso(P + 45 * MIN)).slice(0, 3), 'the map stale after both are taken').toEqual([]);
+    }, 300_000);
+  }
+
+  it('the table draining by degrees before it empties (70% from 1:18 am, 40% from 1:28, 15% from 1:38, 5% from 1:48; empty from 1:58 to 2:43, back holding the minutes from 1:10 am): no count shown under half its hour\'s (the seventh review, 4)', async () => {
+    const D = NIGHT, N = D + 78 * MIN, step10 = (i: number) => ({ from: N + i * 10 * MIN, to: N + (i + 1) * 10 * MIN });
+    const w = pedWorld({ cut: [{ ...step10(0), share: 0.7 }, { ...step10(1), share: 0.4 }, { ...step10(2), share: 0.15 }, { ...step10(3), share: 0.05 }], drain: [{ from: D + 118 * MIN, to: D + 163 * MIN }], oldest: (now) => (now >= D + 163 * MIN ? D + 70 * MIN : -Infinity) });
+    const short: string[] = [];
+    let after = 0;
+    await serve(w, D - 4 * H, D + 9 * H, (m) => {
+      for (const e of m.list) {
+        // a count's hour is the hour its quarter ends; the table back holds the minutes from 1:10, so the hour from 1 am, whole,
+        // holds five sixths of its people
+        const n = (e.props.quality as any)?.walk?.[0], all = w.final(e.t - H).get(e.id.split(':')[1]);
+        if (e.basis === 'observed' && n != null && all != null && all >= 20 && n < all / 2) { short.push(`${iso(m.at)} ${e.label}: ${n} of ${all}`); break; }
+      }
+      if (m.at >= D + 5 * H && m.list.some((e) => e.basis === 'observed')) after++;
+    });
+    expect(short.slice(0, 3), `${short.length} minutes showing counts under half the hour's`).toEqual([]);
+    expect(after, 'minutes with counts on the map from 5 am').toBeGreaterThan(0);
   }, 300_000);
 
   it('one empty answer at 2 pm, the server down from 2:01 to 5 pm and started on its store into one more: the feed never taken as gone quiet (finding 3)', async () => {
@@ -201,5 +389,13 @@ describe.runIf(MEL)('the pedestrian adapter as the server runs it', () => {
     const sources: any[] = Array.isArray(roads) ? roads : roads.sources;
     for (const id of [ID, 'com-transport-activity-counts', 'casey-pedestrian-hourly']) expect(sources.find((x) => x.id === id).limitations, id).not.toMatch(/[\w-]+\/[\w./-]+\.(json|ts|py)/);
     expect(sources.find((x) => x.id === ID).limitations).toMatch(/the map keeps what it had for forty minutes/);
+    // the hour that fell, and the hours after it (the seventh review, 4 and 5); its words only of counts shown (the ninth review, 3)
+    expect(sources.find((x) => x.id === ID).limitations).toContain(`nine tenths of the most the hour held. If not, every counter shows its usual, saying, if the hour's counts had been shown, '${FELL}'`);
+    // the look again once a newer hour has come (the eighth review, 1), the hours held after (5), and the count lines' fall
+    expect(sources.find((x) => x.id === ID).limitations).toContain('once a newer hour has come');
+    expect(sources.find((x) => x.id === ID).limitations).toContain(`saying '${AFTER}'`);
+    const lines = sources.find((x) => x.id === 'com-transport-activity-counts').limitations;
+    for (const w of ['once a newer hour has come', `every line shows its usual, saying, if the hour's counts had been shown, '${FELL}'`, `saying '${AFTER}'`]) expect(lines).toContain(w);
+    expect(lines).not.toContain('nine tenths');
   }, 120_000);
 });

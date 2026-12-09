@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { HERE } from '../server/src/core/adapter.ts';
 import { archiveHours, CASEY_FEED, caseyCounters, caseyLastActive, judgeCasey, judgeLines, LINES, replayLines, type CountLinesInput, type LinePlace } from '../server/src/adapters/roads/melbourne-counts.ts';
 import { judgePedestrians, PEDESTRIANS } from '../server/src/adapters/roads/melbourne-sensors.ts';
-import { COMING, countsTable, emptyAnswer, feedNote, keep, kept, remember, tableUsual, usualEntity, type Kept } from '../server/src/adapters/roads/_quality.ts';
+import { AFTER, COMING, countsTable, emptyAnswer, FELL, feedNote, keep, kept, remember, tableUsual, usualEntity, type Kept } from '../server/src/adapters/roads/_quality.ts';
 import {
   forField, judgeCounter, judgeFeed, quietHours, replay, RULE, shownAs, standingWords, staleFeed, step, when, whyWords,
   type CounterHour, type CounterQuality, type Standing, type Verdict,
@@ -273,6 +273,23 @@ describe.runIf(MEL)('the count lines on the afternoon of the fall, through the a
       expect(e.props.status).toMatch(/^(The usual for this hour, the mean of [\d]+( to [\d]+)? weekdays\. )?The City of Melbourne's count lines are impaired: the hour from 2 pm held 9% of the usual count\.$/);
     }
   });
+  it('says of a fallen hour, held back, that its counts fell where a look at it was shown as counts, else that its counts are too few to show, and of an hour held after it that its counts are too few to show after it; the feed counted (the eighth review, 5; the ninth review, 3)', () => {
+    let before: Omit<CountLinesInput, 'now'> | undefined, input: Omit<CountLinesInput, 'now'> | undefined;
+    const k = replayLines(hours, places, table, undefined, FALL - H, (t, _, i) => { if (t === FALL - H) before = i; });
+    replayLines(hours, places, table, undefined, FALL, (t, _, i) => { if (t === FALL) input = i; });
+    expect(before && input).toBeTruthy();
+    for (const [fell, shown, says] of [[FALL, FALL, FELL], [FALL, FALL - H, COMING], [FALL - H, FALL - H, AFTER]] as const) {
+      const kk: Kept = { ...structuredClone(k), fell, shown };
+      const list = judgeLines({ ...input!, now: FALL + H + 78 * 60e3, k: kk });
+      expect(kk.feed!.state).toBe('counted');
+      expect(list.length).toBeGreaterThan(150);
+      for (const e of list) {
+        expect(e.basis).toBe('estimated');
+        expect((e.props.quality as any).why).toBe(says);
+        expect(String(e.props.status).endsWith(says)).toBe(true);
+      }
+    }
+  });
   it('shows every line as its usual when the feed has gone quiet, the lines keeping their standings', () => {
     let input: Omit<CountLinesInput, 'now'> | undefined;
     const k = replayLines(hours, places, table, undefined, FALL - H, (t, _, i) => { if (t === FALL - H) input = i; });
@@ -463,6 +480,12 @@ describe('the fourth review of 8 December, finding 4: the words a visitor reads'
   });
   it('says what a look holds, the rule as the feed\'s sum, and Casey\'s feed by what it is down for', () => {
     expect(COMING).not.toMatch(/\b(still|yet|will|coming)\b/);
+    // an hour shown whole that then fell is not one still arriving (the seventh review, 5)
+    expect(FELL).not.toMatch(/\b(still|yet|will|coming|so far)\b/);
+    expect(FELL).not.toBe(COMING);
+    // nor are the hours held after it, read whole (the eighth review, 5)
+    expect(AFTER).not.toMatch(/\b(still|yet|will|coming|so far)\b/);
+    expect(new Set([AFTER, FELL, COMING]).size).toBe(3);
     for (const w of [LINES.rest, PEDESTRIANS.rest]) expect(w).toMatch(/together count 40% of their usual three hours running\.$/);
     expect(Object.keys(CASEY_FEED)).not.toContain('rest');
   });

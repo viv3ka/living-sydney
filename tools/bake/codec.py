@@ -20,6 +20,10 @@ def write(path, head, secs):
     h = json.dumps({**head, 's': tab}, separators=(',', ':')).encode(); h += b' ' * (-len(h) % 4)
     with open(path + '.gz', 'wb') as f: f.write(gzip.compress(struct.pack('<4sI', b'LBT2', len(h)) + h + body, 9, mtime=0))
 def height(path, a): open(path, 'wb').write(gzip.compress(b'LBH2' + b''.join(enc(np.diff(a.astype('i4'), axis=1, prepend=0).astype('i2').reshape(-1, 1)) for _ in (0,)), 9, mtime=0))
+def tile_lists(tiles):
+    """meta.json's tile lists, each layer's tiles west to east and, within a column, south to north: the bake's pool lists
+    them as they finish, so two bakes of the same inputs would otherwise list them in different orders."""
+    return {k: sorted([int(x), int(y)] for x, y in v) for k, v in tiles.items()}
 def convert(f):
     b = gzip.open(f).read()
     if b[:4] == b'LBT2': return 0
@@ -35,6 +39,6 @@ if __name__ == '__main__':
     H = hashlib.sha256()
     extra = [f for f in ('trees.json', 'stations.json') if os.path.exists(f'{C}/{f}')]   # a city that hands the bake its trees (tree_hook.py); the stations' nodes (paths.py)
     for f in sorted(fs) + [C + '/height.bin.gz', C + '/shore.bin.gz', C + '/shapes.json', C + '/places.json'] + [f'{C}/{f}' for f in extra]: H.update(open(f, 'rb').read())
-    m['v'] = H.hexdigest()[:10]; json.dump(m, open(C + '/meta.json', 'w'), separators=(',', ':'))
+    m['v'] = H.hexdigest()[:10]; m['tiles'] = tile_lists(m['tiles']); json.dump(m, open(C + '/meta.json', 'w'), separators=(',', ':'))
     for f in ['meta.json', 'places.json', 'shapes.json'] + extra: open(f'{C}/{f}.gz', 'wb').write(gzip.compress(open(f'{C}/{f}', 'rb').read(), 9, mtime=0))
     print('city version', m['v'])

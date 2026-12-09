@@ -8,6 +8,18 @@
    "id": "model",
    "kind": "model",
    "name": "The model"
+  },
+  {
+   "id": "model:apart",
+   "kind": "model",
+   "name": "walks apart",
+   "fit": {
+    "sites": 6,
+    "withinTwo": 3,
+    "withinThree": 2,
+    "median": -0.5,
+    "how": ""
+   }
   }
  ],
  "classes": [
@@ -364,7 +376,8 @@
    "withinTwo": 38,
    "withinThree": 37,
    "bands": [],
-   "how": "held out one site in five"
+   "how": "held out one site in five",
+   "terms": ""
   },
   "ride": {}
  }

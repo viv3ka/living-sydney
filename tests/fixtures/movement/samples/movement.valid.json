@@ -16,6 +16,18 @@
    "name": "City of Melbourne",
    "asof": "2026",
    "licence": "CC BY 4.0"
+  },
+  {
+   "id": "model:walks-for-their-own-sake",
+   "kind": "model",
+   "name": "walks for their own sake",
+   "fit": {
+    "sites": 6,
+    "withinTwo": 1,
+    "withinThree": 2,
+    "median": 0.13,
+    "how": "The model lays the walkers on these paths from the walks for recreation that Victoria's household travel survey records, and keeps the counts on them apart from its fit, as a test."
+   }
   }
  ],
  "classes": [
@@ -263,8 +275,21 @@
      "withinTwo": 7
     }
    ],
-   "how": "held out one site in five"
+   "how": "The model is fitted to walking counted on streets in the City of Melbourne.",
+   "terms": "Within two: between half and twice the count."
   },
-  "ride": {}
+  "ride": {
+   "sites": 20,
+   "withinTwo": 9,
+   "withinThree": 14,
+   "bands": [
+    {
+     "under": 300,
+     "sites": 20,
+     "withinTwo": 9
+    }
+   ],
+   "terms": "Within two: between half and twice the count."
+  }
  }
 }

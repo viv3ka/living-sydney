@@ -114,8 +114,10 @@ export class App {
   layerHints: Record<string, string> = {};
   private link(s: Extract<Sel, { t: 'link' }>): (Node | null)[] {
     const d = this.linkPanel?.(s.key, s.i); if (!d) return [h('p', { class: 'gone' }, 'No longer drawn.')];
-    const id = `${s.key}:${s.i}`, open = this.linkOpen === id, more = d.more ?? [];
-    return [h('p', { class: 'kick' }, this.hoodAt(s.x, s.z) ?? 'Path'), h('h2', {}, d.title), ...d.lines.map((l) => h('p', { class: 'detail' }, l)),
+    // the line above the title is the neighbourhood; where none is (a bridge, the water's edge) there is none, rather than
+    // a kind that the title, the link's kind, says again ("Path", then "Path")
+    const id = `${s.key}:${s.i}`, open = this.linkOpen === id, more = d.more ?? [], hood = this.hoodAt(s.x, s.z);
+    return [hood ? h('p', { class: 'kick' }, hood) : null, h('h2', {}, d.title), ...d.lines.map((l) => h('p', { class: 'detail' }, l)),
       more.length ? h('div', { class: 'acts' }, h('button', { 'aria-expanded': String(open), onclick: () => { this.linkOpen = open ? null : id; this.refreshPanel(true); } }, open ? 'Less' : 'How this is known')) : null,
       ...(open ? more.map((l) => h('p', { class: 'detail' }, l)) : []),
       h('p', { class: 'prov soft' }, h('b', {}, BASIS.simulated), ` · ${d.basis === 'tied' ? 'estimated, tied to a count' : d.basis}`)];

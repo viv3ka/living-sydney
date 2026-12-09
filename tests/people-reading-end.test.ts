@@ -46,10 +46,10 @@ describe('a reading past its end', () => {
 
   it('is dropped the moment it ends: the densities are worked out again then, not at the next half minute', () => {
     const cam = new THREE.PerspectiveCamera(); cam.position.set(400, 300, -400);
-    let wall = T0; const p = people(reading(T0 + 10e3)); p.wall = () => wall; p.on = { walk: true, ride: true, flow: false };
+    let wall = T0, clock = T0; const p = people(reading(T0 + 10e3)); p.at = null; p.now = () => clock; p.wall = () => wall; p.on = { walk: true, ride: true, flow: false };
     p.add('p:0_0', 0, 0, S); p.update(cam, 1, 0.2, 1);
     const during = densities(p);
-    wall += 15e3; p.at = T0 + 15e3; p.update(cam, 2, 0.2, 1);
+    wall += 15e3; clock += 15e3; p.update(cam, 2, 0.2, 1);
     const none = people(null, T0 + 15e3); none.wall = () => wall; none.on = p.on; none.add('p:0_0', 0, 0, S); none.update(cam, 1, 0.2, 1);
     expect(densities(p)).not.toEqual(during); expect(densities(p)).toEqual(densities(none));
   });
