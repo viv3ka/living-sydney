@@ -40,18 +40,18 @@ def draw_group(comp):
 
 def draws(inp, comp):
     """What a component is drawn by, in every cache key that rests on it: the seed, the scheme, how a point joins the
-    network (A.JOINS), its k (inp.k, else DRAWS, by its group) and, for a walk, where its ends join (doors.py)."""
+    network (A.JOINS), its k (inp.k, else DRAWS, by its group) and, for a walk with the joins rule on (`ends_at_doors`),
+    where its ends join (doors.py)."""
     k = getattr(inp, 'k', None); k = DRAWS if k is None else k
     rec = {'seed': int(getattr(inp, 'seed', SEED)), 'scheme': A.SCHEME, 'joins': A.JOINS, 'k': int(k.get(draw_group(comp), 1))}
-    rule = getattr(inp, 'joins_rule', None)
-    if rule is not None and getattr(comp, 'mode', None) == 'walk': rec['ends'] = rule()      # where a walk's ends join (doors.py)
+    if getattr(inp, 'ends_at_doors', False) and getattr(comp, 'mode', None) == 'walk': rec['ends'] = inp.joins_rule()      # doors.py
     return rec
 
 
 def join_ends(inp, G, xy, res):
-    """The nodes a component's trip ends join the network at (cells, or blocks of them, of res metres): a walk's where
-    people come out (doors.py), a ride's at the nearest nodes."""
-    if G.mode == 'walk': return Dr.join(G, xy, inp.doors(), **ATTACH[res])
+    """The nodes a component's trip ends join the network at (cells, or blocks of them, of res metres): with the joins
+    rule on (`ends_at_doors`), a walk's where people come out (doors.py); else, and a ride's, at the nearest nodes."""
+    if G.mode == 'walk' and getattr(inp, 'ends_at_doors', False): return Dr.join(G, xy, inp.doors(), **ATTACH[res])
     return G.attach(xy, **ATTACH[res])
 
 
@@ -92,10 +92,13 @@ def _aggregate(mass, X, Y, res):
 
 
 class Inputs:
-    """What every component of a city draws on: the network and its graphs, G's arrays, S's stops, the councils' rates."""
+    """What every component of a city draws on: the network and its graphs, G's arrays, S's stops, the councils' rates.
+    `ends_at_doors`: the joins rule (doors.py), off unless asked for (the joins round follows the mends' bake)."""
+    ends_at_doors = False
 
-    def __init__(self, city, box=None, inner=None, root=N.ROOT, city_path=None, procs=8, seed=SEED, k=None):
+    def __init__(self, city, box=None, inner=None, root=N.ROOT, city_path=None, procs=8, seed=SEED, k=None, ends_at_doors=False):
         self.city, self.box, self.root, self.procs = city, box, root, procs
+        self.ends_at_doors = bool(ends_at_doors)
         self.seed, self.k = int(seed), dict(DRAWS if k is None else k)          # the draws (draws, assign.run)
         self.net = N.load(city, box=box, root=root, city_path=city_path, procs=procs)
         self.net_path = city_path or N.city_dir(city, root)
@@ -342,9 +345,10 @@ def calibrate_cells(inp, comp, target, sample=500, seed=5):
 
 def _stop_attach(inp, comp, xy):
     G = inp.graph('walk'); net = inp.net
+    fb = dict(k=4, reach=60.0) | ({'among': 'main'} if getattr(inp, 'ends_at_doors', False) else {})     # the joins rule's fall-back
     if comp.cls == 'rail':
-        marked = np.nonzero(np.isin(net.ntype, (1, 3)))[0]; return G.attach_marked(xy, marked, 400.0, k=12, fallback=dict(k=4, reach=60.0, among='main'))
-    marked = np.nonzero(net.ntype == 2)[0]; return G.attach_marked(xy, marked, 40.0, k=4, fallback=dict(k=4, reach=60.0, among='main'))
+        marked = np.nonzero(np.isin(net.ntype, (1, 3)))[0]; return G.attach_marked(xy, marked, 400.0, k=12, fallback=fb)
+    marked = np.nonzero(net.ntype == 2)[0]; return G.attach_marked(xy, marked, 40.0, k=4, fallback=fb)
 
 
 def inputs_key(inp, mode):

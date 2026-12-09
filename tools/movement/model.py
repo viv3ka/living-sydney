@@ -78,11 +78,12 @@ def main():
     ap.add_argument('--procs', type=int, default=10); ap.add_argument('--mode', default='walk,ride')
     ap.add_argument('--parameters', action='store_true', help="write the stops' decays and the model's choices into shared/movement/parameters.json")
     ap.add_argument('--seed', type=int, default=Ld.SEED, help='the seed every route is drawn from (loads.draws)')
+    ap.add_argument('--ends-at-doors', action='store_true', help="the joins rule (modellib/doors.py): a walk's ends join where people come out")
     a = ap.parse_args()
-    run(a.city, a.city_dir, a.box, a.stage, a.procs, a.mode.split(','), a.parameters, a.seed)
+    run(a.city, a.city_dir, a.box, a.stage, a.procs, a.mode.split(','), a.parameters, a.seed, ends_at_doors=a.ends_at_doors)
 
 
-def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk', 'ride'), parameters=False, seed=Ld.SEED):
+def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk', 'ride'), parameters=False, seed=Ld.SEED, ends_at_doors=False):
     if stage in ('write', 'all') and not box_only and set(modes) != {'walk', 'ride'}:
         raise SystemExit('a write replaces w and r together, their classes numbered as one list: run both modes')
     if parameters and seed != Ld.SEED:
@@ -92,7 +93,7 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
     t0 = time.time()
     E = Ends(city)
     inner, box = centre_box(city, E.grid) if box_only else (None, None)
-    inp = Ld.Inputs(city, box=box, inner=inner, city_path=city_dir, procs=procs, seed=seed)
+    inp = Ld.Inputs(city, box=box, inner=inner, city_path=city_dir, procs=procs, seed=seed, **({'ends_at_doors': True} if ends_at_doors else {}))
     N.log(f'{city}: {len(inp.net.id):,} links, network {inp.net.version} (city {inp.net.bake})' + (f', box {box}' if box else ''))
     comps = [c for c in Cm.components(city) if c.mode in modes]
     calib = calibrations(inp, comps)
@@ -111,7 +112,7 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
                                         lambda P: F.centre_knots(sites, E.grid, city, P, inp.present_within(), inp.ends))
     if parameters and not box_only:
         from modellib import params as Pm
-        N.log(f'{city}: wrote into parameters.json the decays {Pm.record(city, calib, strolls={c.key: infos[c.key].get("legs") or {} for c in comps if c.stroll}, centre={'shopVisits': inp.shop_visits(), 'eatPlaces': inp.eat_places()[1], 'knots': getattr(inp, 'centre_knots', None)} if any(c.balanced for c in comps) else None)}')
+        N.log(f'{city}: wrote into parameters.json the decays {Pm.record(city, calib, strolls={c.key: infos[c.key].get("legs") or {} for c in comps if c.stroll}, centre={'shopVisits': inp.shop_visits(), 'eatPlaces': inp.eat_places()[1], 'knots': getattr(inp, 'centre_knots', None)} if any(c.balanced for c in comps) else None, ends_at_doors=getattr(inp, 'ends_at_doors', False))}')
     if stage == 'loads': return
     tag = ('box-' if box_only else '') + inp.net.version + seed_tag(seed)
     wd = N.work_dir(city)
@@ -120,7 +121,7 @@ def run(city, city_dir=None, box_only=False, stage='all', procs=10, modes=('walk
     N.log(f'{city}: riders walk their bicycles on {gaps["links"]:,} links, ' + ('those the bake marks' if marked else 'found by the model\'s rule (the bake marks none)'))
     rep = {'city': city, 'version': inp.net.version, 'bake': inp.net.bake, 'box': box, 'pushGaps': gaps, 'components': [c.describe() | {'load': {k: infos[c.key].get(k) for k in ('origins', 'trips', 'lost', 'meanKm', 'medianM', 'pairs', 'legs', 'balance', 'indoor', 'indoorCell', 'rate')}} for c in comps],
            'calibration': calib, 'centreKnots': getattr(inp, 'centre_knots', None), 'modes': {},
-           'draws': {'seed': inp.seed, 'scheme': A.SCHEME, 'joins': A.JOINS, 'k': {g: k for g, k in sorted(inp.k.items())}, 'others': 1} | ({'ends': inp.joins_rule()} if 'walk' in modes else {})}
+           'draws': {'seed': inp.seed, 'scheme': A.SCHEME, 'joins': A.JOINS, 'k': {g: k for g, k in sorted(inp.k.items())}, 'others': 1} | ({'ends': inp.joins_rule()} if 'walk' in modes and getattr(inp, 'ends_at_doors', False) else {})}
     if 'walk' in modes: rep['pathsWalked'] = inp.paths_rec
     if any(c.indoor for c in comps):
         from modellib import malls as Ml

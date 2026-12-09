@@ -2345,7 +2345,7 @@ class KeyedDrawsInTheLoads(unittest.TestCase):
         whole = copy.copy(fit); whole.part = None
         Lw, Iw = self.Ld.load(inp, whole)
         np.testing.assert_allclose(np.asarray(Lf) + np.asarray(Lo), np.asarray(Lw), rtol=1e-4, atol=1e-2)
-        self.assertEqual(If['draws'], {'seed': 1, 'scheme': self.Ld.A.SCHEME, 'joins': self.Ld.A.JOINS, 'k': 2, 'ends': inp.joins_rule()})
+        self.assertEqual(If['draws'], {'seed': 1, 'scheme': self.Ld.A.SCHEME, 'joins': self.Ld.A.JOINS, 'k': 2})       # the joins rule waits behind its switch
         self.assertEqual(len(If['balance']['byDraw']), 2); self.assertEqual(Io['balance']['byDraw'], If['balance']['byDraw'])     # one balance a draw, both parts
         # the rate's walks are those laid, not those sent: some are made inside the centre
         r = If['rate']; self.assertGreater(r['cells'], 0); self.assertLess(r['laid'], r['sent'] - 1.0)
@@ -2947,7 +2947,7 @@ class EndsWherePeopleComeOut(unittest.TestCase):
         from modellib import loads as Ld
         from types import SimpleNamespace as NS
         net = self.street(); net.d[:, 1] |= N.RIDE
-        inp = NS(doors=lambda: self.doors(['main'], [(175.0, 10.0)]), seed=1, k=None, joins_rule=lambda: 'doors-test')
+        inp = NS(doors=lambda: self.doors(['main'], [(175.0, 10.0)]), seed=1, k=None, joins_rule=lambda: 'doors-test', ends_at_doors=True)
         p = np.array([[175.0, 50.0]])
         Gw, Gr = A.Graph(net, 'walk', 'metric'), A.Graph(net, 'ride')
         self.assertEqual(int(Ld.join_ends(inp, Gw, p, 100)[0][0, 0]), 7)
@@ -2956,9 +2956,39 @@ class EndsWherePeopleComeOut(unittest.TestCase):
         self.assertEqual(Ld.draws(inp, NS(key='walk.errands', mode='walk'))['ends'], 'doors-test')
         self.assertNotIn('ends', Ld.draws(inp, NS(key='ride.errands', mode='ride')))
 
+    def test_the_rule_waits_behind_its_switch(self):
+        """The orchestrator's round on the review of round eight (9 December 2026): four mends come before the joins, and
+        one bake carries them; the joins round comes after it. So the rule is off unless `--ends-at-doors` asks for it:
+        off, a walk's ends join as before, the stops' fall-back too, and the caches' keys and the report are as before."""
+        import importlib, inspect
+        from modellib import loads as Ld, params as Pm
+        from types import SimpleNamespace as NS
+        M = importlib.import_module('model')
+        net = self.street(); Gw = A.Graph(net, 'walk', 'metric'); p = np.array([[175.0, 50.0]])
+        off = NS(doors=lambda: self.doors(['main'], [(175.0, 10.0)]), seed=1, k=None, joins_rule=lambda: 'doors-test', ends_at_doors=False)
+        r = Ld.join_ends(off, Gw, p, 100); want = Gw.attach(p, **Ld.ATTACH[100])
+        self.assertTrue(np.array_equal(r[0], want[0]) and np.array_equal(r[1], want[1]))
+        self.assertNotIn('ends', Ld.draws(off, NS(key='walk.errands', mode='walk')))
+        self.assertNotIn('ends', Ld.draws(NS(seed=1, k=None), NS(key='walk.errands', mode='walk')))      # inputs that know nothing of it
+        on = NS(**{**vars(off), 'ends_at_doors': True})
+        self.assertEqual(int(Ld.join_ends(on, Gw, p, 100)[0][0, 0]), 7)
+        self.assertFalse(Ld.Inputs.ends_at_doors)
+        self.assertIs(inspect.signature(Ld.Inputs.__init__).parameters['ends_at_doors'].default, False)
+        self.assertIs(inspect.signature(M.run).parameters['ends_at_doors'].default, False)
+        self.assertIn('--ends-at-doors', inspect.getsource(M.main))
+        self.assertNotIn('walkEndsAtDoors', Pm.choices()); self.assertIn('walkEndsAtDoors', Pm.choices(ends_at_doors=True))
+        self.assertIn('ends_at_doors', inspect.signature(Pm.record).parameters)
+        # the stops' fall-back joins the main piece only with the rule on
+        seen = []
+        G = NS(attach_marked=lambda xy, marked, reach, k, fallback: seen.append(fallback) or 'ok')
+        for flag in (False, True):
+            inp = NS(graph=lambda mode: G, net=NS(ntype=np.zeros(3, int)), ends_at_doors=flag)
+            Ld._stop_attach(inp, NS(cls='bus'), p); Ld._stop_attach(inp, NS(cls='rail'), p)
+        self.assertEqual([f.get('among') for f in seen], [None, None, 'main', 'main'])
+
     def test_the_rule_is_recorded_beside_the_models_other_choices(self):
         from modellib import params as Pm, doors as Dr
-        c = Pm.choices()['walkEndsAtDoors']
+        c = Pm.choices(ends_at_doors=True)['walkEndsAtDoors']
         self.assertEqual(c['fallback'], [Dr.BUILDING_M2, Dr.DOOR_ON_M, Dr.DOOR_REACH_M]); self.assertIn('BUILDING_M2', c['src']); self.assertEqual(c['standing'], 'assumed')
         for w in ('no', 'nobody', 'nothing', 'none', 'own'): self.assertNotRegex(c['why'], rf'\b{w}\b')
         self.assertLessEqual(c['why'].count('assum'), 1)
