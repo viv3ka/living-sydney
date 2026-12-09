@@ -3581,3 +3581,12 @@ class EndsWherePeopleComeOut(unittest.TestCase):
         self.assertEqual(c['fallback'], [A.PLACE_M, A.PLACE_NEAR_M]); self.assertIn('PLACE_M', c['src']); self.assertEqual(c['standing'], 'assumed')
         for w in ('no', 'nobody', 'nothing', 'none', 'own'): self.assertNotRegex(c['why'], rf'\b{w}\b')
         self.assertLessEqual(c['why'].count('assum'), 1); self.assertIn('wharf', c['why']); self.assertIn('Cockatoo', c['why'])
+        # round eleven: the doors left out and the near reach, and the far step that never crosses water
+        from modellib import water as Wt
+        why = Pm.choices(ends_at_doors=True)['walkEndsAtDoors']['why']
+        self.assertIn('150 m', why); self.assertIn('car park', why); self.assertIn('not an entrance', why); self.assertIn('water', why)
+        self.assertNotIn('walkFarStepWater', Pm.choices())
+        c = Pm.choices(ends_at_doors=True)['walkFarStepWater']
+        self.assertEqual(c['fallback'], Wt.WATER_SHARE); self.assertIn('WATER_SHARE', c['src']); self.assertEqual(c['standing'], 'assumed')
+        for w in ('no', 'nobody', 'nothing', 'none', 'own'): self.assertNotRegex(c['why'], rf'\b{w}\b')
+        self.assertLessEqual(c['why'].count('assum'), 1); self.assertIn('Goat Island', c['why']); self.assertIn('pier', c['why'])
