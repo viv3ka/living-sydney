@@ -694,7 +694,8 @@ def fit_mode(city, mode, comps, loads, infos, inp, sites, E, verbose=True):
     if verbose:
         print(f'{mode}: {len(T.sites)} sites matched, {fitset.sum()} in the fit, {sum(w is not None for w in why)} held out, {thin.sum()} kept out')
         for u in table['underAFiftieth']:
-            print(f"  out of the scale's fit, the model at one under a fiftieth of the count: {u['name'][:60]} ({u['band']}: {u['count']:,.0f} counted, {u['modelAtOne']:,.1f} at one)")
+            j = u['weekday'] if u['judgedOn'] == 'weekday' else {'count': u['count'], 'modelAtOne': u['modelAtOne']}
+            print(f"  out of the scale's fit, the model at one under a fiftieth of the count: {u['name'][:60]} ({u['judgedOn']}: {j['count']:,.0f} counted, {j['modelAtOne']:,.1f} at one)")
         for f in F.forms(T):
             a = forms[f]['leftOut']; h = forms[f]['heldOut']
             print(f"  {f:7s} left out {a.get('withinTwo')} ({a.get('withinThree')}) of {a.get('sites')}, rms log {a.get('rmsLog')}, median {a.get('medianRatio')} | "

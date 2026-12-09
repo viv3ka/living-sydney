@@ -2816,7 +2816,44 @@ class TheDecisionsOfRoundEight(unittest.TestCase):
         self.assertAlmostEqual(u[0]['modelAtOne'], round(float(T.H[0, 0] + T.X[0, 0].sum()), 1))
         y, p = T.weekday(T.H + T.X.sum(2), T.Hf + T.Xf.sum(2))
         self.assertEqual(u[0]['weekday'], {'count': round(float(y[0])), 'modelAtOne': round(float(p[0]))})
+        self.assertEqual(u[0]['judgedOn'], 'weekday')
         self.assertEqual(F.in_scale(T, fitset).tolist(), [False] + [True] * (n - 1))   # nor names a council the fit is in
+
+    def test_the_fiftieth_is_judged_on_the_weekdays_total(self):
+        """The orchestrator's mend 2 on the review of round eight (9 December 2026): judged by a band, a count whose quietest
+        hours the model lays little on left the scale's fit though its day was near (the Harbour Bridge's south end, x8.2
+        under over the weekday), and the list moved with the seed. The fiftieth is judged on the weekday's total, the counted
+        weekday bands against the model over them (or its daily mean against the model's whole day); where a site counted
+        no weekday, on the band it counted most."""
+        T = self.table(); tot = T.H + T.X.sum(2); wb = [F.BAND_KEYS.index(b) for b in F.BANDS]
+        # site 1: eighty times under in its night band, its weekday ten times
+        T.H[1, 0] = 1.0; T.X[1, 0] = 0.0; tot = T.H + T.X.sum(2)
+        T.y[1] = 10.0 * tot[1]; T.y[1, 0] = 80.0 * tot[1, 0]
+        T.y[1, wb[1:]] = (10.0 * tot[1, wb].sum() - T.y[1, 0]) * tot[1, wb[1:]] / tot[1, wb[1:]].sum()
+        # site 2: sixty times under over its weekday, eleven times in one band
+        T.y[2, wb] = 60.0 * tot[2, wb]; T.y[2, wb[2]] = 11.0 * tot[2, wb[2]]
+        T.y[2, wb] *= 60.0 * tot[2, wb].sum() / T.y[2, wb].sum()
+        # site 3: a Saturday alone, sixty times under; site 4: a Sunday alone, under but its Saturday, which it counted most, near
+        sat, sun = F.BAND_KEYS.index('saturday'), F.BAND_KEYS.index('sunday')
+        T.y[3] = np.nan; T.y[3, sat] = 60.0 * tot[3, sat]
+        T.y[4] = np.nan; T.y[4, sat] = 1e6; T.H[4, sat] = 1e6 / 3; T.X[4, sat] = 0.0; T.y[4, sun] = 900.0 * tot[4, sun]
+        # site 5: a daily mean alone, judged on the model's whole weekday; site 6 the same, near
+        T.y[5] = np.nan; T.daily_count[5] = 60.0 * (T.Hf[5, wb] + T.Xf[5, wb].sum(1)).sum()
+        T.y[6] = np.nan; T.daily_count[6] = 20.0 * (T.Hf[6, wb] + T.Xf[6, wb].sum(1)).sum()
+        # site 7: a weekday band counted as nought is no band counted, and the model's hours there are not set against it
+        T.y[7, wb[0]] = 0.0; T.H[7, wb[0]] = 1e9
+        T.y[7, wb[1:]] = 55.0 * tot[7, wb[1:]]
+        # site 8: at a fiftieth exactly it stays
+        T.y[8, wb] = 50.0 * tot[8, wb]
+        self.assertEqual(np.nonzero(F.far_under(T))[0].tolist(), [0, 2, 3, 5, 7])
+        rec = {r['name']: r for r in F.far_under_record(T, np.ones(len(T.sites), bool))}
+        self.assertEqual(sorted(rec), ['site 0', 'site 2', 'site 3', 'site 5', 'site 7'])
+        self.assertEqual([rec[f'site {k}']['judgedOn'] for k in (0, 2, 3, 5, 7)], ['weekday', 'weekday', 'saturday', 'weekday', 'weekday'])
+        y, p = T.weekday(T.H + T.X.sum(2), T.Hf + T.Xf.sum(2))
+        self.assertEqual(rec['site 5']['weekday'], {'count': round(float(y[5])), 'modelAtOne': round(float(p[5]))})
+        self.assertEqual(rec['site 7']['weekday']['count'], round(float(T.y[7, wb[1:]].sum())))
+        self.assertEqual(rec['site 7']['weekday']['modelAtOne'], round(float(tot[7, wb[1:]].sum())))
+        self.assertEqual(rec['site 3']['weekday'], None)
 
     def test_the_counts_the_draw_may_move_are_listed(self):
         """Decision 2: every count shown to the model with more than half its links on the rules' paths, whose share of the
