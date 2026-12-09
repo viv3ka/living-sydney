@@ -4,7 +4,9 @@ mapped (sidewalk=separate), and two mapped footways from the north that end insi
 end is nearest A's end at 40 degrees to the street, across it, and is kept. Off, both are laid. With 'end', a footway C
 ending 1 m in from the kerb beside a mapped crossing is joined to the crossing's end, not along the kerb to its middle.
 With 'carry', A's join is refused as A meets the north footway; two footways from either side whose ends in the road are
-joined along it keep that join, their only way across.
+joined along it keep that join, their only way across. With KERB_GUARD, a footway D from the north that ends in the road, its
+join along the kerb to a path T in the road refused as D meets the north footway, has that join laid as before: without it T
+is reached by no walk (`kerb_guard`); A's join is still refused, B's join reaching the same point within 7 m.
 Needs numpy, shapely and scipy (the bake's Python: .geo/venv/bin/python -m unittest discover -s tools/bake/tests)."""
 import os, sys, tempfile, unittest
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, '..'))
@@ -18,7 +20,7 @@ except ImportError:
     paths = None
 
 
-def made_up(crossing=False, inroad=False, across=False):
+def made_up(crossing=False, inroad=False, across=False, onward=False):
     road, ROADS = [], []
     def way(oid, pts, c, hw, t=None, w=None):
         g = LineString(pts); t = dict(t or {})
@@ -37,6 +39,8 @@ def made_up(crossing=False, inroad=False, across=False):
         way(8, [(70, 2.5), (50, 2.5)], 8, 'footway'); way(9, [(47, 2.5), (27, 2.5)], 8, 'footway')
     if across:   # Q from the north and R from the south, 4 m apart along the street, ending just south of its middle line
         way(10, [(100, 40), (100, 20), (100, -0.5)], 8, 'footway'); way(11, [(104, -40), (104, -20), (104, -0.3)], 8, 'footway')
+    if onward:   # D from the north, ending just south of the middle line; T from the south, turning east 1.5 m south of it
+        way(12, [(58, 40), (58, 20), (58, -0.5)], 8, 'footway'); way(13, [(63, -20), (63, -1.5), (80, -1.5)], 8, 'footway')
     CELL, GX0, GN0, n = 2.0, -300.0, -300.0, 301
     return dict(road=road, sign=[], stop=[], ROADS=ROADS, PROF={}, HG=np.zeros((n, n), 'f4'), CELL=CELL, GX0=GX0, GN0=GN0,
                 crossings=None, CROSS_DIR={}, AREAS=[(box(-300, -300, 300, 300), 'residential')], area_order=['residential'],
@@ -45,11 +49,12 @@ def made_up(crossing=False, inroad=False, across=False):
                 DEFL={0: 3, 1: 2, 2: 3, 3: 2, 4: 2, 5: 2, 6: 1, 7: 2, 8: 1, 9: 1})
 
 
-def joins(kerb, crossing=False, inroad=False, across=False):
-    paths.S = made_up(crossing, inroad, across); was = paths.LOOSE_KERB; paths.LOOSE_KERB = kerb
+def joins(kerb, crossing=False, inroad=False, across=False, onward=False, guard=False):
+    paths.S = made_up(crossing, inroad, across, onward); was = paths.LOOSE_KERB, paths.KERB_GUARD
+    paths.LOOSE_KERB, paths.KERB_GUARD = kerb, guard
     try:
         net = paths.build(); return [L for L in net.lines if L.src[0] == 'l' and abs(L.c[0][1]) < 10], net   # not the far ends'
-    finally: paths.LOOSE_KERB = was
+    finally: paths.LOOSE_KERB, paths.KERB_GUARD = was
 
 
 def ends(L): return [tuple(float(v) for v in np.round(L.c[0], 1)), tuple(float(v) for v in np.round(L.c[-1], 1))]
@@ -132,6 +137,16 @@ class Carry(unittest.TestCase):
         s.assertTrue(all(99.9 < x < 104.1 and abs(y) < 1 for e in got for x, y in e))   # along the street between them
         s.assertFalse([c for c in net.kerb_carried if c[0][0] > 90])
         s.assertEqual(len([c for c in net.kerb_across if c[0][0] > 90]), len(got))
+
+    def test_the_guard_keeps_a_join_the_carry_refused_where_nothing_else_reaches_its_point(s):
+        def d_join(Ls): return [ends(L) for L in Ls if ends(L)[0] == (58.0, -0.5)]
+        Ls, net = joins('carry', onward=True)
+        s.assertEqual(d_join(Ls), [])
+        s.assertIn((58.0, -0.5), [tuple(float(v) for v in np.round(c[0], 1)) for c in net.kerb_carried])
+        Ls, net = joins('carry', onward=True, guard=True)
+        s.assertEqual(d_join(Ls), [[(58.0, -0.5), (63.0, -1.5)]])
+        s.assertEqual(len(net.kerb_guarded), 1); s.assertEqual(net.report['kerb guard'][0][1:], (5.1, None))
+        s.assertEqual(sorted(ends(L)[0] for L in Ls if ends(L)[0][0] < 20), [(-1.0, 1.0)])   # A's still refused
 
     def test_a_join_to_a_crossings_middle_still_goes_to_its_end(s):
         Ls, net = joins('carry', True)
