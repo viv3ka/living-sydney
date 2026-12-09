@@ -1901,6 +1901,8 @@ def corner_guard(net):
     _, lab = connected_components(coo_matrix((np.ones(len(live)), (A_, B_)), shape=(g.nn, g.nn)), directed=False)
     main = int(np.argmax(np.bincount(lab[A_], weights=[g.LEN[k] for k in live], minlength=lab.max() + 1)))
     GW = [shapely.linestrings(np.asarray(net.lines[i].c)[:, :2]) for i in W]; tree = STRtree(GW)
+    xl = {}   # the piece of each node `node_on` makes (a line cut twice, at each end of a street, is cut on a piece it made)
+    def piece(u): return int(lab[u]) if u < g.nn else xl[u]
     def node(p, oid):
         P = shapely.points(float(p[0]), float(p[1])); best = None
         for j in tree.query(P, predicate='dwithin', distance=CORNER_GAP).tolist():
@@ -1910,8 +1912,11 @@ def corner_guard(net):
         if best is None: return None
         j = best[1]; d = float(shapely.line_locate_point(GW[j], P)); q = shapely.get_coordinates(shapely.line_interpolate_point(GW[j], d))[0]
         k0 = next((k for k in g.of_line.get(W[j], ()) if k not in g.gone and g.LO[k] - 1e-6 <= d <= g.HI[k] + 1e-6), None)
-        on = g.node_on(W[j], d, q)
-        return None if on is None or k0 is None else (on[0], best[0], int(lab[g.A[k0]]))
+        if k0 is None: return None
+        l0 = piece(g.A[k0]); on = g.node_on(W[j], d, q)
+        if on is None: return None
+        if on[0] >= g.nn: xl[on[0]] = l0
+        return on[0], best[0], l0
     keep, rep = set(), []
     for pa, pb, oid, key in getattr(net, 'corner_out', ()):
         na, nb = node(pa, oid), node(pb, oid)

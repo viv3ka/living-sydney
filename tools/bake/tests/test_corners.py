@@ -211,4 +211,21 @@ class Guard(unittest.TestCase):
         net, Ls = s.off
         s.assertTrue(corners(Ls)); s.assertEqual([r[2] for r in net.report['corner guard']], ['off the main piece'])
 
+    def test_a_footpath_cut_twice(s):
+        # a side street between two main roads, its corner at each mouth left out, each corner's ends moved 12 m into the street
+        # (as where a footpath runs on past a corner's end): the guard cuts each footpath at both, the second time on a piece
+        # its first cut made (which once failed: Melbourne, round 18)
+        top, orig = 60, paths.build_once
+        def moved(box=None):
+            net = orig(box); m = lambda q: (q[0], q[1] + (12 if q[1] < top / 2 else -12))
+            net.corner_out = [(m(pa), m(pb), oid, key) for pa, pb, oid, key in net.corner_out]; return net
+        paths.build_once = moved
+        try:
+            net, Ls = run(dict(MAPPED, CORNER_GUARD=True), out=(2,), extra=[
+                (11, [(0, 0), (0, top)], 5, 'residential', {}),
+                (12, [(-200, top), (0, top), (200, top)], 3, 'secondary', {'sidewalk': 'separate'})])
+        finally: paths.build_once = orig
+        s.assertEqual(net.stats["corners across a street's own mouth left out, as 'mapped' would"], 2)
+        s.assertEqual(net.report['corner guard'], []); s.assertEqual(corners(Ls), [])
+
     def test_off_in_the_bake(s): s.assertFalse(paths.CORNER_GUARD)
