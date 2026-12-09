@@ -2151,6 +2151,43 @@ the write-up at 7f597e1; measured in scratch, nothing baked.
 - **The fifth bakes have the word**, if the guard still holds after those changes: `p` tiles and stations.json
   only, into copies of the fourth bakes as `city5`, from a state made afresh by the committed `state` command.
   N's branch merges into the plan branch when that is checked.
+- **N's outputs are the committed code's** (12:41 pm). The network step run four times from a git archive of
+  f1e6573 on the fourth bakes' kept state, the car parks' outlines and the buildings near service ways made
+  afresh by the committed functions, then the stations placed by the committed `stations` command: rule 1 alone
+  and both rules, in both cities, equal N's scratch outputs byte for byte (4,364 and 3,769 tiles and
+  stations.json). So f1e6573 writes the tiles 835f015 did, as N says. (My first comparison showed 166 and 196
+  files differing: the stations' marks alone, because my scratch copy lacked the stations' table.)
+
+**The mend of the stepped-back newest hour, reviewed** (9 December 2026, 12:20 pm). Q's 5e5a00e (on the plan
+branch merged at f3644c0): a newest reading older than one already read is the portal failing; nothing is taken
+from it, the poll fails with words saying what the portal gave, and what is on the map stays. The Q reviewer's
+round twelve (`review-q4/r12`) ran it through the Runner and the Store a minute at a time; I ran its two top
+findings again and both hold. Not merged; a short round first.
+
+- **Right for the count lines and the pedestrian counters.** In every case built (July named once, for four
+  hours, at every other poll, across a restart, across the night's emptying, taken over from a store the live
+  code wrote) nothing left the map and no July date was said, where the live code says it. The whole day's log
+  reads the same on both until 3:13 am; from 3:14 the mend says "stale: count lines: the API's newest hour is
+  the hour from 5 pm on 21 July, older than the hour from 1 am it gave before" where the live code said "silent
+  since 6 pm on 21 July". Both suites pass (Sydney 611, Melbourne 830); nothing stored is added.
+- **Casey's bound outlasts what is on the map.** Casey's counters end three hours after the poll that made
+  them and a failed poll does not remake them, so with the portal answering as it stood six hours before, the
+  mend's four hours of failed polls leave nothing of Casey's on the map for 58 minutes (3:15 to 4:12 am in the
+  replay); the live code has no gap. Never seen in the world (Casey's newest hour went back at none of 97 polls).
+  Back to Q as a rule: polls fail on an older answer no longer than what is on the map stands.
+- **Q's question, decided: a look again that answers with no rows is not judged.** With the July answer failed,
+  the 3:29 answer is taken: the hour from 1 am, looked at again, with no rows. The hour had not fallen (101 rows
+  and 116 counted at three polls before and three after). Taken as a fall it holds "the hour from 1 am held 9%"
+  for two hours, and on a counted feed running thin it would hide the counts for 120 minutes under a sentence
+  that would be false. This is in the live code too, and shows only when the API answers a look again empty
+  (once in the day's 97 polls). Given up: an hour whose every row is withdrawn for good is no longer marked
+  fallen.
+- **Also back to Q:** the pedestrian table's "Missing since" dated from the newest minute ever read (a table
+  that steps back under two hours and freezes is dated 74 minutes early); tests for four mutants that survive;
+  the three sentences in one shape and ending "read before" (after a start with no store the count lines'
+  newest comes from the archive, so "it gave before" can be false).
+- **Left, and the same on the live code:** a start with no store, or on a store in which the live code has
+  already taken the bad answer, reads the July date until the API recovers.
 
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
