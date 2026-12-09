@@ -2099,6 +2099,209 @@ December 9:14 am to 9 December 9:14 am) and was copied to `review-q4/r6/log-whol
   code goes with it and does nothing until a city has walking tiles. Told to Viveka at 9:30 am, to go at 11:00 am
   unless she says hold.
 
+**Third deploy: the counters' rounds six to ten** (9 December 2026, 11:01 am). No word came from Viveka by
+11:00, so it went as told. `sydney` in the main checkout was still at d405cc4 and clean; the plan branch at
+f3644c0 was merged into it as 3f8803f, whose tree is the plan branch's, file for file; `sh deploy/push.sh
+living-sydney caddy` ran from 11:00:59 to 11:02:07 with no city sent and both services recreated. Not pushed:
+GitHub stays at a72977d.
+
+- **Before**, at 11:00: the three counting feeds ok with no failed poll, 98 pedestrian counters counted and 2 on
+  their usual, 200 count lines on their usual, Casey's 2 counted and 5 on their usual; Sydney 39 feeds ok of 52,
+  Melbourne 44 of 57.
+- **After**, from 22 seconds up: the same counters in the same standings; by 64 seconds Sydney 39 ok of 52 and
+  Melbourne 44 of 57, the thirteen others in each waiting for a key as before, every Transport for NSW feed ok;
+  no `movement` reading in either city's snapshot, so L is dormant; `wikidata-visitors-per-year` in both
+  cities' sources. At 88 seconds Sydney held 255 MB and Melbourne 279 MB.
+- **The pages**, opened in a browser: both load with nothing in the console; Melbourne's Sources panel reads
+  "44 live (1 with data impaired or missing), 0 failing, 13 waiting for a key, 38 baked into the city", the
+  count lines "impaired", and lists "Wikidata: visitors a year to the places visitors go" as baked; the City
+  activity feed carries no sentence of L's.
+- **To watch:** the first night under these rounds (about 2 am, when the City's table empties), and any hour a
+  counter shows one of the three sentences; the false "silent since" line can still show until Q's mend is in.
+
+**The network's rule 1 as amended, checked** (9 December 2026, 11:05 to 11:25 am). N handed over f1d66da (rule 1
+judged on the network as built, a dead end joined to the path beside it, every walk bounded end to end), 835f015
+(a turning circle drawn as one way is a link), b0939bf and f1e6573 (the join for a piece rule 2 cuts off), with
+the write-up at 7f597e1; measured in scratch, nothing baked.
+
+- **The guard holds.** My reader on N's outputs prints what N's own runs of it did, line for line, in all six
+  comparisons. Run from every place rule 1 touches and not a sample (3,822 in Sydney, 6,917 in Melbourne), rule 1
+  alone leaves no new dead end and no walk more than 30.5 m longer (the most 30.2 and 30.5 m; nine in ten of each
+  place's worst within 20.2 and 21.2 m), cuts no piece off, and loses no marked node (Sydney's one is a bus stop
+  whose node moved a centimetre). The 234 tests pass on a git archive of f1e6573 in both cities.
+- **Looked at** over the States' aerial tiles (`scratchpad/n9/`, `look2.py` draws the joins): Harkeith Street's
+  passage closed and joined at both mouths, Old Unwin Street's drive kept, the Spit Bridge's piece joined to the
+  bridge's path, the three longest joins in each city (17.5 and 20.1 m, each a crossing of the dropped drive to the
+  path on its far side), six joins at random, four sides kept as dead ends.
+- **Found: the joins make walks shorter**, which the write-up passes over. From every place, of 678,664 pairs in
+  Sydney 5,707 are more than 30 m shorter and 535 more than 100 m, the most 226 m; of 1,628,382 in Melbourne 9,461
+  and 1,456, the most 238 m. The six largest in each city, looked at: each is a mapped path beside a drive with no
+  mapped link between them, and the join is the step across a kerb, an aisle or a verge. Taken as true to the
+  ground, the inference the bake's loose joins already make 360,000 times a city. Asked of N: the figures in the
+  write-up; a join refused where it crosses a railway, water or a mapped fence or wall; and the same crossing
+  counted, nothing changed, for the bake's own loose joins.
+- **Decided.** The building test counts a path up to 2.5 m inside a building's outline (the join's own
+  allowance, one constant): a footway under an overhang is beside a lane, an arcade deeper in is not; it takes 17
+  and 18 ways where the test as first built took 62 and 79. Rule 2 gets no guard: it claims only that nobody is
+  drawn walking a multi-storey car park's drives, and the guard would give back 39 of its 62 places in Sydney
+  and 91 of 103 in Melbourne; its cost is 24 and 30 paths that now end at a car park, and walks round one
+  (Castle Hill, 94 m becomes 433 m, to go to M with its round on doors). Haig Street's two footpaths are joined
+  by a reach of 18 m for the cut-off join alone; on the aerial they meet the footpath of the street Haig Street
+  opens onto. The bake's own reach stays 10 m.
+- **The fifth bakes have the word**, if the guard still holds after those changes: `p` tiles and stations.json
+  only, into copies of the fourth bakes as `city5`, from a state made afresh by the committed `state` command.
+  N's branch merges into the plan branch when that is checked.
+- **N's outputs are the committed code's** (12:41 pm). The network step run four times from a git archive of
+  f1e6573 on the fourth bakes' kept state, the car parks' outlines and the buildings near service ways made
+  afresh by the committed functions, then the stations placed by the committed `stations` command: rule 1 alone
+  and both rules, in both cities, equal N's scratch outputs byte for byte (4,364 and 3,769 tiles and
+  stations.json). So f1e6573 writes the tiles 835f015 did, as N says. (My first comparison showed 166 and 196
+  files differing: the stations' marks alone, because my scratch copy lacked the stations' table.)
+
+**The mend of the stepped-back newest hour, reviewed** (9 December 2026, 12:20 pm). Q's 5e5a00e (on the plan
+branch merged at f3644c0): a newest reading older than one already read is the portal failing; nothing is taken
+from it, the poll fails with words saying what the portal gave, and what is on the map stays. The Q reviewer's
+round twelve (`review-q4/r12`) ran it through the Runner and the Store a minute at a time; I ran its two top
+findings again and both hold. Not merged; a short round first.
+
+- **Right for the count lines and the pedestrian counters.** In every case built (July named once, for four
+  hours, at every other poll, across a restart, across the night's emptying, taken over from a store the live
+  code wrote) nothing left the map and no July date was said, where the live code says it. The whole day's log
+  reads the same on both until 3:13 am; from 3:14 the mend says "stale: count lines: the API's newest hour is
+  the hour from 5 pm on 21 July, older than the hour from 1 am it gave before" where the live code said "silent
+  since 6 pm on 21 July". Both suites pass (Sydney 611, Melbourne 830); nothing stored is added.
+- **Casey's bound outlasts what is on the map.** Casey's counters end three hours after the poll that made
+  them and a failed poll does not remake them, so with the portal answering as it stood six hours before, the
+  mend's four hours of failed polls leave nothing of Casey's on the map for 58 minutes (3:15 to 4:12 am in the
+  replay); the live code has no gap. Never seen in the world (Casey's newest hour went back at none of 97 polls).
+  Back to Q as a rule: polls fail on an older answer no longer than what is on the map stands.
+- **Q's question, decided: a look again that answers with no rows is not judged.** With the July answer failed,
+  the 3:29 answer is taken: the hour from 1 am, looked at again, with no rows. The hour had not fallen (101 rows
+  and 116 counted at three polls before and three after). Taken as a fall it holds "the hour from 1 am held 9%"
+  for two hours, and on a counted feed running thin it would hide the counts for 120 minutes under a sentence
+  that would be false. This is in the live code too, and shows only when the API answers a look again empty
+  (once in the day's 97 polls). Given up: an hour whose every row is withdrawn for good is no longer marked
+  fallen.
+- **Also back to Q:** the pedestrian table's "Missing since" dated from the newest minute ever read (a table
+  that steps back under two hours and freezes is dated 74 minutes early); tests for four mutants that survive;
+  the three sentences in one shape and ending "read before" (after a start with no store the count lines'
+  newest comes from the archive, so "it gave before" can be false).
+- **Left, and the same on the live code:** a start with no store, or on a store in which the live code has
+  already taken the bad answer, reads the July date until the API recovers.
+
+**Three hand-overs at once** (9 December 2026, 1:15 to 2:20 pm). M, N and Q each ended a round within the hour.
+
+- **M's round eight, reviewed and merged** (fbade5a, hand-over 6e17fb7; plan branch 6e09003). Both cities written
+  on the fourth bakes as `bake17-city4` (seed 1: Melbourne v 77185546d1, Sydney v 232776a50a) and its seed 2.
+  Checked here: the 180 tests on a git archive; the review's `check_write.py` on all four writes against
+  `bake4-pristine`, which is N's city4 with no file differing; on the merged tree typecheck clean, Sydney 620 and
+  Melbourne 826. The reviewer's round nine (`review-m3/r9`): merge yes, sheets from `bake17-city4` yes; its four
+  top findings run again here and hold. Melbourne's sentence reads "1.5 short walks" where the sheets say 1.6;
+  Sydney's is the same word for word; one sentence a city on all eight seeds. Two seeds as written: nine in ten
+  estimated walking links of 1,000 or more within ×1.104, 0.5% beyond ×1.5, the same links observed on both.
+  Before any walking tile is pinned, and now with M: the classes kept, the fiftieth on the weekday's total, the
+  room for classes made from counts reckoned on the groups that need one, a quiet day judged on its total, five
+  mutants of the grouping tested, the tie between twin links by key (the contract's amendment above). To decide
+  when M has measured it: when a counted link in a class shared with other sites is written observed (the
+  worst hour among them is 47% over its own count). Found by M and not in any round yet: Melbourne's five Metro
+  Tunnel stations are not among the model's stops, whose train figures are from before the tunnel opened.
+- **R is drawing the walking scenes again** from `bake17-city4`, each beside its bake13 shot where a visitor
+  would notice the change, for Viveka's fresh sheets.
+- **N's fifth bakes** (cedec11 the building test at 2.5 m; c606592 Haig Street's reach of 18 m; ca5f5fc no join
+  across a track, water or a barrier, with a `fence` layer in the extractor; write-up 3fddee7, 909fc3e): `city5`
+  beside city4 in N's worktree, Melbourne v 336fb7b6ef, Sydney v d47993cb3b, `p` tiles alone changed (662 of 4,364
+  and 960 of 3,769). My reader from every place prints what N's did, line for line: rule 1 alone, no new dead end
+  and no walk over 30.5 m longer in either city (3,869 and 7,032 places); city4 to city5, 24 and 30 paths that
+  now end at a car park and 59 and 113 places with a walk more than 30.5 m longer, all rule 2's; four pieces cut
+  off in Sydney and two in Melbourne, Haig Street's joined. The joiner refused 31 and 35 joins across a fence,
+  wall, water's edge or track. Looked at over the aerial tiles: Haig Street joined at its mouth, four refused
+  joins. A rebake from a git archive of ca5f5fc (state, then tiles) is running to compare byte for byte; the
+  branch merges on that.
+- **The bake's own loose joins** cross a track, water or a barrier 1,375 times of 359,667 in Sydney and 1,579 of
+  633,647 in Melbourne, N found. Twelve looked at: across a tram line they are platform stops in a street's
+  median, across a fence a house's path meeting the footpath; one runs platform to platform across the metro's
+  tracks in a cutting (-33.92279, 151.06795), which is false. Decided: trams, light rail in a street, fences,
+  walls and hedges stay; N sorts the heavy-rail ones (a mapped crossing, an end on a structure, the rest) and
+  measures what refusing the rest would cut off, before anything changes; every one across water is listed and
+  those with no bridge or culvert refused. N also makes a missing `fence` layer stop the bake.
+- **Q's round twelve, reviewed** (25ddc10; the reviewer's round thirteen, `review-q4/r13`): safe to merge and
+  safe for the live site. Q's bound for failing on an older answer, the list's three hours less the runner's
+  longest wait of 18 minutes, leaves nothing bare in 39 spells where the reviewer's own sketch did. One finding,
+  run again here: Casey's adapter admits a row of the hour under way, and in such a world its counters are bare
+  up to 15 minutes in 8 of 39 spells. Back to Q with two tests for the edge of "no rows"; then it merges, and
+  Viveka is told before it deploys.
+
+**The fifth bakes are the committed code's, and N is merged** (9 December 2026, 3:30 pm). From a git archive of
+ca5f5fc, the state made afresh by the committed `state` command and then `tiles`: in both cities every `p` tile
+and stations.json equal N's `city5` byte for byte (4,364 and 3,769 tiles), rule 1 alone equals N's scratch
+outputs, and city5 differs from city4 in nothing but the `p` tiles and meta.json. N's branch at 909fc3e is merged
+into the plan branch (acf95b0): the bake's 237 tests pass in both cities, the model's 180, typecheck clean,
+Sydney 620 and Melbourne 826. `city5` (Melbourne v 336fb7b6ef, Sydney v d47993cb3b, in N's worktree) is the
+network M's next bake runs on unless the loose joins' round makes a sixth.
+
+**The counters' mend merged, the fresh sheets sent, a deploy told** (9 December 2026, 3:45 pm).
+
+- **Q's follow-up, checked and merged** (2ef28d5 Casey takes no row of an hour that has not ended; 2e53854 the
+  edge of "no rows" pinned; hand-over 5dfcf31; plan branch da99de3). The reviewer's three worlds run here on a git
+  archive of 5dfcf31: Casey's counters and the count lines bare in none of 39 spells, with rows published early,
+  on the hour, and as on the log. On the merged tree typecheck is clean, Sydney 620 and Melbourne 852.
+- **Each city started as it would deploy** (`sydney` at 3f8803f with the plan branch merged is the plan branch's
+  tree; a deploy changes three adapter files and one line of `parameters.json`). Melbourne under a 640 MB heap,
+  on the store this morning's trial left, which the live code wrote: the same adapters as the live site, 97
+  pedestrian counters counted and 3 missing on both, the 200 count lines the same in every field, Casey's 2 and
+  5, no `movement` reading, nothing in the console, 318 MB at 14 seconds. Sydney: starts, 31 feeds ok and the
+  keyed ones dormant, 261 MB.
+- **What a visitor would notice of the deploy:** only when a portal answers with a newest hour older than one
+  already read. The Sources panel then reads, for the minutes it lasts, "count lines: the API's newest hour is
+  the hour from 5 pm on 21 July, older than the hour from 1 am read before" (and the like for Casey's counters
+  and the pedestrian counts), where on 9 December at 3:14 am every count line read "silent since 6 pm on 21
+  July". Told to Viveka at 3:45 pm, to go at 5:30 pm unless she says hold.
+- **The walking sheets from `bake17-city4` are with Viveka** since 3:41 pm (one file,
+  `scratchpad/sheets-walking/walking-sheets-bake17.html`, made from R's page at 6fc911e; seen in a browser first:
+  64 pictures, none broken, nothing in the console). They replace the sheets of 8 December and ask the four
+  questions she has not answered. Changed scenes stand beside their old shot: Milsons Point at 9 pm reads Quiet
+  where it read Steady; Manly Cove's and the Opera House forecourt's walkers spread over the forecourt's room.
+  Two lines added here to its list: a path across a forecourt says "Mapped in OpenStreetMap, 15.5 m wide" where
+  the width is the forecourt's room (R rewords the line to "drawn 15.5 m wide" for every link); and about one
+  footpath in ten that reads Steady or Busy reads another word on other draws. R's 5a1d4ce (riders within 1.5 m
+  of a wide link's line) waits to merge with that rewording.
+
+**The model's round nine and the network's loose joins, read and decided** (9 December 2026, 4:05 pm).
+
+- **`bake17-city5`** (M's 332d2f1: round eight's code on N's fifth bakes; Melbourne v e0476e3c55, Sydney v
+  ab3178ff55) is taken as the fifth network's check, not a candidate: the scales within 0.3% of bake17-city4's,
+  the sentences word for word, every count on its street, and at N's busiest places the walkers of a dropped
+  edge back on the path beside it (Harkeith Street 5,792 to 0 on its edges, 839 to 6,395 beside). Read here from
+  M's hand-over, not run again.
+- **The doors rule is to be baked** (M's 6309481, held behind a flag until the four mends are baked). A trip end
+  joins the main walking piece; a cell in a building of 2,500 m² or more joins at its mapped doors, or where
+  none are mapped off its service lanes. Aird Street's lane goes from 36,000 a weekday to nothing and the path to
+  the centre's doors carries 19,900; the left-out score moves two sites each way (Melbourne 82 to 84 of 128,
+  Sydney 81 to 79 of 115, the two on the line). With it: a stop's marked nodes joined on the main piece
+  (Showgrounds Station and 95 stops would else lose their walks), and cells 150 to 600 m from the main piece
+  joined to it. Order: `bake18-city5` with the four mends, then `bake19-city5` with the doors, both to the
+  reviewer together.
+- **The screen line for counts is held.** M proposes that a count be set against every walking link crossing a
+  short line through its point, in place of the nearest parallel line; it would mend Boyd Park and St James
+  Road and change the links of 38 counts. A rule that moves 38 counts' links is not chosen by what it does to
+  the fit: M lists the 38 without volumes, and the reviewer says from the aerial tiles and the sources' words
+  which links each count is of.
+- **N's loose joins across heavy rail: not refused wholesale.** Of the 185 and 164 with no mapped crossing and
+  no end on a structure, the two that would be cut off were looked at here: a tram stop in a junction on a road
+  bridge over the railway (real), and Bayswater's island platform joined across the track (false as drawn, and
+  the station's only join). So: a join on a road's bridge, or over a track in a tunnel or cutting, is not across
+  it; a platform's join below ground is refused with the rest; a join that is a station's or stop's only way to
+  the main piece stays and is listed; and N looks at thirty at random and the ten busiest in each city before
+  the refusal goes into a bake. Across water: 50 and 8 joins refused (22 of Sydney's are steps into the
+  harbour); piers count as bridges; a road crossing the water within 10 m is a bridge, mapped or not.
+- **The two islands M found** are the bake's footpaths: Craigend Street is a `primary_link`, which gets no
+  footpath beside it, and Bourke Street's end is a ring of footpaths on untagged pieces. N measures two mends
+  across both cities before either is built. Also to N from M: 2,366 and 5,538 links keep their id while it
+  names another piece on the fifth bakes (an id must name the same piece or be new), and Cranbourne Station's
+  bus way loses its walking against N's own table.
+- **A missing `fence` layer now stops the bake** (N's 7693e00), with a second guard on a state without the
+  bridges over water. The sixth bakes wait for my word.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
@@ -2355,6 +2558,18 @@ rebake of both cities with `p` tiles (75 MB more for Sydney, 107 MB for Melbourn
   moved Melbourne's scale by 5% between seeds. And the sentence says the model lays fewer or more where fewer are
   about only where the centre's scale is at or beyond ×1.25 or at or under ×0.8: the scale's standard error by
   leaving a site out is 13% to 14%, so nearer one than that it is not said.
+- Amended on 9 December 2026 after the review of the model's round eight: **the week's classes are fitted once
+  and kept.** The hours a link's figure is spread over are its class's, and the classes were made afresh by
+  k-means on every bake, so a bake with 51 links changed gave another class to 99% of links and another word at
+  the peak (quiet, steady, busy) to one steady or busy link in twenty. The classes are fitted on a named bake
+  (`bake17-city4`, seed 1) and kept in the repo, a file a city; every later bake gives each link the nearest kept
+  class; the report carries the fit's mean square beside the named bake's; a refit is run on purpose and its
+  reason recorded. Between two seeds about one steady or busy link in ten still reads another word, three
+  quarters of that from the threshold on volumes that agree within ×1.10: that is the page's, and no clustering
+  mends it. **The fiftieth is judged on the weekday's total** (on the band a site has most of where it has no
+  weekday), which gives one list a city on every seed. **A day with no counted hour of 20 or more is judged on
+  its total** before a link is written observed. And **two links joining one pair of nodes at one cost** are
+  ordered by the edge's key, not the links' order.
 
 **L. The present hour.** Part 3 of the design, on the server. Needs C and S; R reads what it writes.
 

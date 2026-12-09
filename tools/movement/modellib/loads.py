@@ -39,10 +39,10 @@ def draw_group(comp):
 
 
 def draws(inp, comp):
-    """What a component is drawn by, in every cache key that rests on it: the seed, the scheme and its k (inp.k, else
-    DRAWS, by its group)."""
+    """What a component is drawn by, in every cache key that rests on it: the seed, the scheme, how a point joins the
+    network (A.JOINS) and its k (inp.k, else DRAWS, by its group)."""
     k = getattr(inp, 'k', None); k = DRAWS if k is None else k
-    return {'seed': int(getattr(inp, 'seed', SEED)), 'scheme': A.SCHEME, 'k': int(k.get(draw_group(comp), 1))}
+    return {'seed': int(getattr(inp, 'seed', SEED)), 'scheme': A.SCHEME, 'joins': A.JOINS, 'k': int(k.get(draw_group(comp), 1))}
 
 
 def councils(city, ends, root=N.ROOT):

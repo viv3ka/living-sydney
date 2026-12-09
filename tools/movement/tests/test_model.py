@@ -713,9 +713,80 @@ class Observed(unittest.TestCase):
         T = NS(hours=np.stack([y, np.full((3, 24), np.nan)]))
         out = np.zeros((3, 4), np.uint8); out[:, 0] = W.volume_byte(np.array([100.0, 100.0, 50.0])); out[:, 3] = 3
         Hc = {0: np.ones((3, 24)), 1: 3 * np.ones((3, 24)), 2: np.ones((3, 24))}
-        waiting, ck = M.observe(T, 'walk', {0: np.array([0, 1]), 1: np.array([2])}, Hc, np.zeros(3, int), out, [self.C(peak), self.C(flat)], 0)
+        waiting, ck, every = M.observe(T, 'walk', {0: np.array([0, 1]), 1: np.array([2])}, Hc, np.zeros(3, int), out, [self.C(peak), self.C(flat)], 0)
         self.assertEqual(out[:, 3].tolist(), [3, 3, 2]); self.assertEqual(out[:2, 1].tolist(), [2, 2])
         self.assertEqual((ck['reclassed'], ck['dailyOnly'], waiting), (1, 1, []))
+        self.assertEqual([e['key'] for e in every], [('walk', 0)])       # every site with hours, waiting or not; none daily only
+        np.testing.assert_allclose(every[0]['H'], Hc[0] + Hc[1])
+
+    def sites(self, n=6, seed=2):
+        """n counted sites of one mode, every hour of every day: three pairs, each pair's weekdays alike within a few per
+        cent and its weekends alike, the pairs unlike each other."""
+        rng = np.random.default_rng(seed); out = []
+        shapes = [np.exp(-0.5 * ((np.arange(24) - c) / 2.0) ** 2) + 0.05 for c in (8, 13, 18)]
+        for q in range(n):
+            y = np.stack([shapes[q // 2] * 1000 * (1 + 0.03 * rng.standard_normal(24))] * 3); y[1:] *= 0.6
+            out.append({'key': ('walk', q), 'y': y, 'H': np.ones((3, 24)), 'vol': np.ones(1), 'base': self.C(np.full(24, 1 / 24)), 'mode': 'walk'})
+        return out
+
+    def test_the_sites_that_share_a_class_are_found_from_the_counts_alone(self):
+        """The review of 21d9ced (counted by seed): with more sites waiting than room under 256 classes, k-means grouped the
+        waiting sites, which the draw chose (steps 1 and 2 judge against the clustering's classes, the model's), and a group
+        whose class failed its counts was written tied: ten of Melbourne's links observed on one seed were tied on the
+        other. The groups are now made from every counted site's counts, waiting or not, and two join only if the class
+        they share holds each member's count with room for the byte's rounding."""
+        from modellib import observed as O
+        every = self.sites()
+        for waiting in ([every[0], every[1], every[2], every[4]], [every[1], every[2], every[3], every[5]]):
+            new, res = O.own_classes(waiting, room=3, every=every)
+            self.assertLessEqual(len(new), 3)
+            self.assertTrue(all(g is not None for g, _, _ in res))                    # each holds its count: none tied
+            got = {w['key'][1]: g for w, (g, _, _) in zip(waiting, res)}
+            self.assertEqual(got[1], got[0] if 0 in got else got[1])
+            if 2 in got and 3 in got: self.assertEqual(got[2], got[3])
+            for w, (g, Vs, _) in zip(waiting, res): self.assertTrue(O.judge_days(w['y'], Vs, new[g])[0])
+        # two sites whose shared class would not hold one of them are never joined while a pair that holds both is to hand
+        odd = self.sites(); odd[1]['y'] = odd[1]['y'] * np.r_[np.full(12, 1.6), np.full(12, 0.6)][None]
+        new, res = O.own_classes(odd, room=5, every=odd)
+        g = [r[0] for r in res]
+        self.assertNotEqual(g[0], g[1]); self.assertTrue(all(x is not None for x in g))
+        self.assertEqual(len(new), 5)
+        # with too little room for any pair that holds, the closest join all the same, and a member its class fails is tied
+        self.assertTrue(any(r[0] is None for r in O.own_classes(odd, room=1, every=odd)[1]))
+        self.assertAlmostEqual(O.ROUNDING, 2 ** (0.5 / 14) - 1)
+
+
+    def test_two_sites_join_only_with_room_for_the_bytes_rounding(self):
+        """Two sites share a class only if it holds each within JOIN_WITHIN (25% less twice a byte's half step) before
+        rounding, so that rounding to the byte cannot take one of them past 25% as written: the closer pair, whose class
+        holds one of them within 25% but not within that, stays apart while a farther pair that holds within it joins."""
+        from modellib import observed as O
+        site = lambda q, wd, we=None: {'key': ('walk', q), 'mode': 'walk', 'H': np.ones((3, 24)),
+                                       'y': np.stack([wd, (wd if we is None else we) * 0.6, (wd if we is None else we) * 0.6])}
+        g = np.ones(24); g[[10, 11, 12]] = 1.54
+        shape = np.exp(-0.5 * ((np.arange(24) - 17) / 3.0) ** 2) * 1000 + 100
+        every = [site(0, np.full(24, 100.0)), site(1, 100.0 * g, np.full(24, 100.0)), site(2, shape), site(3, shape * (1 + 0.2 * np.sin(2 * np.pi * np.arange(24) / 24)))]
+        P = np.stack([O.profile(e['y'], e['H']) for e in every]); F = O.features(P)
+        ab, cd = O.class_from(P[:2], {}), O.class_from(P[2:], {})
+        self.assertLess(np.linalg.norm(F[0] - F[1]), np.linalg.norm(F[2] - F[3]))                       # the first pair is the closer
+        self.assertTrue(O.holds(every[0]['y'], P[0], ab, O.WITHIN)); self.assertFalse(O.holds(every[0]['y'], P[0], ab))
+        self.assertTrue(all(O.holds(every[q]['y'], P[q], cd) for q in (2, 3)))
+        self.assertEqual(O.groups_of(every, 3)[0].tolist(), [0, 1, 2, 2])
+        self.assertAlmostEqual(O.JOIN_WITHIN, O.WITHIN - 2 * O.ROUNDING)
+
+    def test_place_own_finds_the_sharers_from_every_counted_site(self):
+        """place_own hands own_classes every site with hours as well as those waiting: a waiting site whose neighbour in its
+        counts is not waiting still shares that neighbour's class, made from both."""
+        import importlib
+        from modellib import observed as O
+        M = importlib.import_module('model')
+        every = self.sites(); waiting = [dict(w, rows=np.array([q]), k=q) for q, w in enumerate(every) if q in (0, 2, 4)]
+        out = np.zeros((6, 4), np.uint8); out[:, 1] = 1; out[:, 3] = 3          # written observed; a site its class fails goes tied
+        classes = [None] + [self.C(np.full(24, 1 / 24))] * 252                                  # room for three
+        n = M.place_own({'walk': (np.arange(6), out)}, classes, {'walk': (waiting, every)}, {'walk': {'observedCheck': {'hoursAfter': [0, 0, 0], 'weekendAfter': [0, 0, 0]}}})
+        self.assertEqual(n, 3); self.assertEqual(out[[0, 2, 4], 3].tolist(), [3, 3, 3])
+        pair = O.class_from(np.stack([O.profile(e['y'], e['H']) for e in every[:2]]), {})
+        np.testing.assert_allclose(classes[int(out[0, 1])]['weekday'], pair['weekday'])
 
     def test_the_page_is_judged_as_written_and_on_every_day_counted(self):
         """The second review: three sites passed only before their volume was rounded to its byte, and at 6% of
@@ -1281,6 +1352,12 @@ class Words(unittest.TestCase):
             self.assertIsNone(bad.search(v['why']), f'{k}: {v["why"]}')
             self.assertLessEqual(len(re.findall(r'\bassum', v['why'], re.I)), 1, k)
 
+    def test_the_fiftieth_is_recorded_beside_the_fits_other_rules(self):
+        """Decision 1 of round eight is a rule of the fit, so parameters.json records it as it does the scale's limits."""
+        from modellib import params as Pm, fit as F
+        c = Pm.choices()['fitNextToNothing']
+        self.assertEqual(c['fallback'], F.NEXT_TO_NOTHING); self.assertIn('NEXT_TO_NOTHING', c['src']); self.assertEqual(c['standing'], 'assumed')
+
 
 
 class WalksAboutACentre(unittest.TestCase):
@@ -1502,7 +1579,7 @@ class WalksAboutACentre(unittest.TestCase):
         training holds them moves."""
         T = self.table((0.5, 2.0)); T.xy[1] = [100.0, 0.0]; rows = np.ones(len(T.y), bool)
         P, _ = F.left_out(T, rows, 'centre')
-        T.y[[0, 1]] *= 50.0
+        T.y[[0, 1]] *= 10.0           # under the fifty at which a count takes no part in the scale's fit (F.NEXT_TO_NOTHING)
         P2, _ = F.left_out(T, rows, 'centre')
         np.testing.assert_allclose(P2[0], P[0]); np.testing.assert_allclose(P2[1], P[1])
         self.assertGreater(float(np.abs(np.log(P2[5] / P[5])).max()), 1e-3)
@@ -1718,7 +1795,8 @@ class TheFiveDecisions(unittest.TestCase):
 
     def test_fit_mode_passes_over_a_form_at_its_bound(self):
         """(4) fit_mode itself: counts far above the model put every fitted form at its bound, and the model as laid is
-        written; each form's record names its scales at the bound."""
+        written; each form's record names its scales at the bound. The counts are twenty times the model at one, under the
+        fifty at which a count takes no part in the scale's fit (fit.NEXT_TO_NOTHING)."""
         import importlib
         from types import SimpleNamespace as NS
         M = importlib.import_module('model')
@@ -1729,7 +1807,8 @@ class TheFiveDecisions(unittest.TestCase):
         loads = {'walk.amenity': rng.uniform(50, 500, (n, 2, 1)), 'walk.errands': rng.uniform(5, 50, (n, 2, 1))}
         infos = {c.key: {'columns': ['day']} for c in comps}
         nan = np.full(24, np.nan)
-        site = lambda k: NS(mode='walk', links=[(k, 1.0)], lon=k * 1000.0, lat=0.0, wd=np.full(24, 4000.0 * (k + 1)), sa=nan, su=nan, we=None,
+        at_one = lambda k: (loads['walk.amenity'][k].sum() + loads['walk.errands'][k].sum()) / 24
+        site = lambda k: NS(mode='walk', links=[(k, 1.0)], lon=k * 1000.0, lat=0.0, wd=np.full(24, 20.0 * at_one(k)), sa=nan, su=nan, we=None,
                             daily=None, src='cos-walking-count-surveys', id=f's{k}', name=f'site {k}', period=None, asof='2025-11', days=[5, 1, 1],
                             weekday=lambda: 100000.0)
         inp = NS(profiles=lambda: {}, leisure=lambda: (np.zeros(n, bool),), box=(0, 0, 1, 1))
@@ -2265,7 +2344,7 @@ class KeyedDrawsInTheLoads(unittest.TestCase):
         whole = copy.copy(fit); whole.part = None
         Lw, Iw = self.Ld.load(inp, whole)
         np.testing.assert_allclose(np.asarray(Lf) + np.asarray(Lo), np.asarray(Lw), rtol=1e-4, atol=1e-2)
-        self.assertEqual(If['draws'], {'seed': 1, 'scheme': self.Ld.A.SCHEME, 'k': 2})
+        self.assertEqual(If['draws'], {'seed': 1, 'scheme': self.Ld.A.SCHEME, 'joins': self.Ld.A.JOINS, 'k': 2})
         self.assertEqual(len(If['balance']['byDraw']), 2); self.assertEqual(Io['balance']['byDraw'], If['balance']['byDraw'])     # one balance a draw, both parts
         # the rate's walks are those laid, not those sent: some are made inside the centre
         r = If['rate']; self.assertGreater(r['cells'], 0); self.assertLess(r['laid'], r['sent'] - 1.0)
@@ -2287,9 +2366,12 @@ class KeyedDrawsInTheLoads(unittest.TestCase):
         was = self.Ld.A.SCHEME; self.Ld.A.SCHEME = was + ' (another)'
         try: self.assertEqual(self.Ld.load(inp, fit)[1]['draws']['scheme'], was + ' (another)')
         finally: self.Ld.A.SCHEME = was
+        was = self.Ld.A.JOINS; self.Ld.A.JOINS = was + ' (another)'        # how a point joins the network (the review of 21d9ced)
+        try: self.assertEqual(self.Ld.load(inp, fit)[1]['draws']['joins'], was + ' (another)')
+        finally: self.Ld.A.JOINS = was
         self.assertTrue(np.array_equal(np.asarray(self.Ld.load(inp, fit)[0]), np.asarray(L1)))      # the first seed's, read again
         d = N.work_dir('sydney', self.root)
-        self.assertEqual(len([f for f in os.listdir(os.path.join(d, 'loads')) if f.startswith('walk.centre-') and f.endswith('.npy')]), 4)
+        self.assertEqual(len([f for f in os.listdir(os.path.join(d, 'loads')) if f.startswith('walk.centre-') and f.endswith('.npy')]), 5)
         # the decays' cache too
         for i in (inp, inp2, inp3): model.calibrations(i, [fit], self.root)
         self.assertEqual(len([f for f in os.listdir(d) if f.startswith('calibration-walk.centre-')]), 3)
@@ -2390,6 +2472,91 @@ class KeyedDrawsInTheLoads(unittest.TestCase):
         self.assertTrue(np.array_equal(out[0], out[1]))
 
 
+class TheDrawsKeysAndSums(unittest.TestCase):
+    """The review of 21d9ced (K15, K17): a draw is keyed to its origin's place in whole metres, not to a coarser block; and
+    the trips laid from each origin sum its draws, several of which may share a batch."""
+
+    def setUp(self):
+        self.net = grid_net(); self.G = A.Graph(self.net, 'walk', 'metric')
+
+    def lay(self, xy, **kw):
+        D_xy = np.array([[600.0, 600.0]]); xy = np.array([xy], float)
+        return A.run(self.G, xy, self.G.attach(xy, k=1), np.array([[100.0]]), D_xy, self.G.attach(D_xy, k=1), np.ones((1, 1)),
+                     [dict(o=0, d=0, beta=0.1, reach=3000)], procs=1, **kw)
+
+    def test_a_draw_is_keyed_to_the_origins_place_in_whole_metres(self):
+        L0 = self.lay([0.0, 0.0])[0]
+        np.testing.assert_array_equal(self.lay([0.0, 0.4])[0], L0)            # the same whole metre: the same draw
+        self.assertFalse(np.array_equal(self.lay([0.0, 0.6])[0], L0))          # the next metre: another
+
+    def test_the_trips_laid_from_an_origin_sum_all_its_draws(self):
+        O_xy = np.array([[0.0, 0.0], [300.0, 0.0]]); D_xy = np.array([[600.0, 600.0]])
+        _, st = A.run(self.G, O_xy, self.G.attach(O_xy, k=1), np.array([[100.0], [40.0]]), D_xy, self.G.attach(D_xy, k=1), np.ones((1, 1)),
+                      [dict(o=0, d=0, beta=0.1, reach=3000)], procs=1, batch=16, draws=8, per_origin=True)
+        np.testing.assert_allclose(np.asarray(st['laidO'])[:, 0], [100.0, 40.0], rtol=1e-5)
+
+
+class TiesOfNoLength(unittest.TestCase):
+    """The review of 21d9ced: two nodes in one place, joined by a link of no length, are at one distance from any point; the
+    node tree chose which of them a point joined beyond its reach (or as its k-th nearest), by the network's numbering, so
+    the link of no length carried a trip or not as the network was numbered, far from any change (up to 128 people on
+    the walks about a centre). A point's nearest nodes at one distance are now taken in the order of their nodes' keys,
+    which stay with the place: the least key of the edges leaving each (its link's tile, id and direction)."""
+
+    @staticmethod
+    def net(swap):
+        """West (0, 0) to a place at (300, 0) held by two nodes joined by a link of no length, to east (600, 0); the two
+        nodes numbered 1 and 2, or 2 and 1. Each link keeps its id whatever the numbering."""
+        p = [0, 2, 1, 3] if swap else [0, 1, 2, 3]                        # physical node -> its number
+        xy = np.array([[0.0, 0.0], [300.0, 0.0], [300.0, 0.0], [600.0, 0.0]])
+        nx, ny = np.zeros(4), np.zeros(4)
+        for q in range(4): nx[p[q]], ny[p[q]] = xy[q]
+        ends = [(0, 1), (1, 2), (2, 3)]; a = np.array([p[u] for u, v in ends]); b = np.array([p[v] for u, v in ends]); L = 3
+        d = np.zeros((L, 8), np.uint8); d[:, 0] = N.K['footpath']; d[:, 1] = N.WALK | N.SEALED
+        length = np.array([300.0, 0.0, 300.0], np.float32)
+        vx = np.column_stack([nx[a], nx[b]]).ravel(); vy = np.column_stack([ny[a], ny[b]]).ravel()
+        return N.Net(dict(a=a, b=b, length=length, d=d, nkey=np.arange(4), nx=nx, ny=ny, id=np.array([11, 12, 13]), tx=np.zeros(L, int), ty=np.zeros(L, int),
+                          idx=np.arange(L), mid=np.column_stack([(nx[a] + nx[b]) / 2, (ny[a] + ny[b]) / 2]), vs=np.arange(0, 2 * L + 1, 2), vx=vx, vy=vy,
+                          ntype=np.zeros(4, np.uint8), version='test', box=None))
+
+    def test_a_point_joins_the_same_place_whatever_the_numbering(self):
+        O_xy = np.array([[0.0, -10.0]]); O = np.array([[100.0]]); D_xy = np.array([[300.0, 200.0]]); D = np.ones((1, 1))
+        got = []
+        for swap in (False, True):
+            net = self.net(swap); G = A.Graph(net, 'walk', 'metric')
+            att = G.attach(D_xy, k=6, reach=150.0, far=600.0)           # beyond reach: its one nearest, of two in one place
+            self.assertEqual(int((att[0] >= 0).sum()), 1)
+            node = int(att[0][0, 0]); links = sorted(int(net.id[i]) for i in np.nonzero((net.a == node) | (net.b == node))[0])
+            L, _ = A.run(G, O_xy, G.attach(O_xy, k=1), O, D_xy, att, D, [dict(o=0, d=0, beta=0.1, reach=3000)], procs=1)
+            got.append((links, float(L[1].sum())))
+        self.assertEqual(got[0], got[1])
+        # within reach, the k-th nearest cut between the two nodes of one place: the same one kept whatever the numbering
+        kept = []
+        for swap in (False, True):
+            net = self.net(swap); G = A.Graph(net, 'walk', 'metric'); n = G.attach(np.array([[300.0, 10.0]]), k=1, reach=150.0)[0][0, 0]
+            kept.append(sorted(int(net.id[i]) for i in np.nonzero((net.a == n) | (net.b == n))[0]))
+        self.assertEqual(kept[0], kept[1])
+        self.assertIn('joins', __import__('modellib.loads', fromlist=['draws']).draws(types_ns(), types_ns(key='walk.rail')))
+
+    def test_the_k_nearest_hold_every_tie_they_cut(self):
+        """Many nodes in one place: the k kept are those of the least keys, however many the tree holds there."""
+        from types import SimpleNamespace as NS
+        net = grid_net(5); G = A.Graph(net, 'walk', 'metric')
+        G.x = G.x.copy(); G.y = G.y.copy(); G.x[G.nodes[:20]] = 100.0; G.y[G.nodes[:20]] = 100.0; G.__dict__.pop('_tree', None)
+        nodes, cost = G.attach(np.array([[100.0, 110.0]]), k=6, reach=150.0)
+        nk = G.node_keys()
+        self.assertTrue(np.all(cost[0] == 10.0))
+        self.assertEqual(sorted(nk[nodes[0]].tolist()), sorted(nk[G.nodes[:20]].tolist())[:6])
+        # a stop's marked nodes in one place, more than it keeps: those of the least keys
+        mk = G.nodes[:20]; got, c = G.attach_marked(np.array([[100.0, 110.0]]), mk, reach=50.0, k=12)
+        self.assertTrue(np.all(c[0] == 0.0)); self.assertEqual(sorted(nk[got[0]].tolist()), sorted(nk[mk].tolist())[:12])
+
+
+def types_ns(**kw):
+    from types import SimpleNamespace as NS
+    return NS(**kw)
+
+
 class TheBakesPieces(unittest.TestCase):
     """The review of b24c1c4: run and make_week could stop calling the pieces they are made of and every test passed."""
 
@@ -2399,11 +2566,272 @@ class TheBakesPieces(unittest.TestCase):
         return {n.func.id if isinstance(n.func, ast.Name) else n.func.attr for n in ast.walk(tree)
                 if isinstance(n, ast.Call) and isinstance(n.func, (ast.Name, ast.Attribute))}
 
+    def fake_run(self, stage, seed=1, parameters=False, stop=None):
+        """model.run on a 36-node grid with every piece that reads a city's files made here: the loads as first laid, those
+        the paths walked lay again (walked_and_knots), a table of three counts, each count's share of its links on the paths
+        walked. Returns (what run returned or raised, what the fakes saw)."""
+        import importlib, tempfile
+        from types import SimpleNamespace as NS
+        from modellib import trips as Tr, report as R
+        M = importlib.import_module('model')
+        net = grid_net(n=6); net.bake = 'test'; L = len(net.id); seen = {}
+        comps = [NS(key='walk.amenity', mode='walk', kind='cells', fixed=False, part=None, indoor=False, balanced=False, stroll=False, describe=lambda: {'key': 'walk.amenity'})]
+        first = ({'walk.amenity': np.ones((L, 2, 1))}, {'walk.amenity': {'trips': 1.0}})
+        again = ({'walk.amenity': np.full((L, 2, 1), 2.0)}, {'walk.amenity': {'trips': 2.0}})
+        walked = np.zeros(L, bool); walked[:6] = True
+
+        class Inputs:
+            def __init__(self, city, box=None, inner=None, city_path=None, procs=8, seed=1, k=None):
+                seen['seed'] = seed
+                self.city, self.box, self.seed, self.k, self.net = city, box, seed, {'walk.centre': 8}, net
+                self.leisure, self.graph, self.root, self.stops = (lambda: (walked, {})), (lambda mode: None), None, None
+
+        def walked_and_knots(inp, comps_, calib, loads, infos, knots_of, lay=None):
+            seen['wk'] = loads; inp.walked, inp.paths_rec = walked, {'walked': {}}
+            inp.on_the_way = (np.nonzero(walked)[0], np.array([550.0, 100.0, 900.0, 0.0, 0.0, 0.0]), np.full(6, 1000.0))
+            return again
+
+        T = TheDecisionsOfRoundEight.table(self, n=3)
+        T.fitted = comps; T.comps = comps; T.X = T.X[:, :, :1]; T.Xf = T.Xf[:, :, :1]; T.apart = np.zeros(3, bool)
+        for k, st in enumerate(T.sites): st.on, st.dist, st.links = 'footpath', 1.0, [(k, 1.0)]
+
+        def fit_mode(city, mode, comps_, loads, infos, inp, sites, E, verbose=True):
+            seen['fit'] = loads
+            return T, np.ones((len(F.BAND_KEYS), 1)), {'sum': (T.y, T.y)}, np.ones(3, bool), [None] * 3, np.zeros(3, bool), 'laid', {'forms': {'laid': {'scales': {}}}, 'chosen': 'laid', 'underAFiftieth': []}
+
+        y = np.array([100.0, 200.0, 300.0])
+        week = lambda *a, **k: (np.zeros((L, 4), np.uint8), np.arange(L), [({'key': 'walk.x.01', 'mode': 'walk'}, np.zeros(len(N.KINDS)))],
+                                {'_baked': np.zeros(L, bool), '_vPage': None, 'countOnly': [], 'classes': 1}, np.zeros(L), np.zeros(L, int),
+                                {'sum': np.zeros(L), 'log': np.zeros(L)}, ([], []))
+        def stopped(*a, **k):
+            seen['figures'] = True
+            raise SystemExit('a figure the report does not bear')
+        tmp = tempfile.mkdtemp()
+        fakes = [(Tr, 'Ends', lambda city: NS(grid=NS(fwd=lambda lon, lat: (lon, lat)))), (M.Ld, 'Inputs', Inputs), (M.Cm, 'components', lambda city: comps),
+                 (M, 'calibrations', lambda inp, c: {}), (M.Cn, 'load', lambda city: ([], None)), (M.Cn, 'match', lambda *a, **k: []),
+                 (M.Wy, 'load', lambda *a, **k: None), (M.Cn, 'shared', lambda sites, skip=None: []), (M, 'run_loads', lambda inp, c, cal: first),
+                 (M, 'walked_and_knots', walked_and_knots), (M.N, 'work_dir', lambda city, root=None: tmp), (M, 'fit_mode', fit_mode),
+                 (M, 'fit_councils', lambda inp, xy: seen.setdefault('councils', len(xy)) and []), (M, 'unmatched_counts', lambda *a: []), (M, 'test_table', lambda *a, **k: ([], y, y * 2, {'set': 'every site'})),
+                 (M.Cn, 'unmatched', lambda sites: []), (M, 'kept_out_list', lambda sites: {}), (M, 'sites_on_paths', lambda T_, inp, mode: np.array([0.25, 0.5, 0.75])),
+                 (R, 'svg_map', lambda *a, **k: None), (M, 'Sources', lambda city: NS(paths=lambda city, apart: 5, list=[])), (M, 'scooter_shares', lambda: {}),
+                 (M, 'make_week', week), (M, 'place_own', lambda *a: 0), (R, 'person_km', lambda *a: {'ratio': 1.0}), (R, 'busiest', lambda *a: []),
+                 (R, 'councils', lambda *a: []), (M, 'fit_json', lambda m, city=None: {}), (M, 'figures_or_stop', stop or stopped)]
+        saved = [(o, n, getattr(o, n)) for o, n, _ in fakes]
+        try:
+            for o, n, f in fakes: setattr(o, n, f)
+            try: got = M.run('melbourne', None, False, stage, 1, ('walk',), parameters, seed)
+            except SystemExit as e: got = e
+        finally:
+            for o, n, f in saved: setattr(o, n, f)
+            shutil.rmtree(tmp, ignore_errors=True)
+        return got, seen
+
+    def test_run_hands_on_what_its_pieces_make(self):
+        """The review of 21d9ced: five mutants that kept each call and dropped its effect passed. run hands the seed to the
+        inputs, the fit the loads the paths walked laid again, the record each count's share on the paths, and stops where a
+        figure is not the report's; --parameters is for the first seed alone."""
+        rep, seen = self.fake_run('fit', seed=3)
+        self.assertEqual(seen['seed'], 3)
+        self.assertEqual(float(seen['fit']['walk.amenity'][0, 0, 0]), 2.0)                      # walked_and_knots' loads
+        self.assertEqual([u['onPaths'] for u in sorted(rep['modes']['walk']['unseen'], key=lambda u: u['name'])], [0.25, 0.5, 0.75])
+        self.assertEqual(rep['draws']['seed'], 3)
+        self.assertEqual([r['name'] for r in rep['modes']['walk']['nearTheHalf']], ['site 0'])         # decision 2, in the record
+        self.assertLess(seen['councils'], 3)                                     # site 0 names no council (decision 1)
+        got, seen = self.fake_run('week')
+        self.assertTrue(seen.get('figures')); self.assertIsInstance(got, SystemExit)
+        got, seen = self.fake_run('fit', seed=2, parameters=True)
+        self.assertIsInstance(got, SystemExit); self.assertNotIn('seed', seen)                   # stopped before anything is read
+        self.assertIn('first seed', str(got))
+
+    def test_make_week_names_the_paths_source_and_records_them(self):
+        """make_week on 60 links with no count: the links of the paths walked for their own sake name the paths' source (the
+        rest the model's) and the summary records them (paths_record)."""
+        import importlib
+        from types import SimpleNamespace as NS
+        M = importlib.import_module('model')
+        net = grid_net(n=6); L = len(net.id); rng = np.random.default_rng(1)
+        comps = [NS(key='walk.recreation', mode='walk', kind='cells', fixed=True, tidal='both', hour_weights=lambda: np.full((3, 24), 1 / 24), daylight=0.5, weather='recreation')]
+        loads = {'walk.recreation': rng.uniform(10, 100, (L, 2, 1)).astype(np.float32)}; infos = {'walk.recreation': {'columns': ['day']}}
+        walked = np.zeros(L, bool); walked[:10] = True
+        inp = NS(net=net, profiles=lambda: {}, graph=lambda mode: A.Graph(net, mode, 'metric'), walked=walked, leisure=lambda: (walked, {'park': walked}))
+        T = F.Table.__new__(F.Table); B = len(F.BAND_KEYS)
+        T.sites, T.fitted, T.comps, T.fixed, T.Hk = [], [], comps, comps, {}
+        T.hours = np.zeros((0, 3, 24)); T.known = np.zeros((0, 3, 24), bool); T.y = np.zeros((0, B)); T.H = np.zeros((0, B)); T.X = np.zeros((0, B, 0))
+        T.Hf, T.Xf, T.xy, T.daily_count, T.age = T.H, T.X, np.zeros((0, 2)), np.zeros(0), np.zeros(0)
+        out, idx_all, cls, summary = M.make_week('melbourne', 'walk', comps, loads, infos, inp, T, np.zeros((B, 0)), [None] * B, 'sum', [],
+                                                 NS(index_of=lambda s: 2), 0, paths_src=5)[:4]
+        src = out[:, 3] >> 2
+        self.assertEqual(set(src[walked[idx_all]].tolist()), {5}); self.assertEqual(set(src[~walked[idx_all]].tolist()), {1})
+        self.assertEqual((summary['paths']['links'], summary['paths']['naming'], summary['paths']['source']), (10, 10, 5))
+
+    def test_the_seed_names_and_carries(self):
+        """The review of 21d9ced (C4 to C8): Inputs keeps the seed it is given; a second seed's files are named for it; Sydney
+        is scored with Melbourne's fit of its own seed."""
+        import importlib, tempfile, json as js
+        from types import SimpleNamespace as NS
+        M = importlib.import_module('model'); Ld = M.Ld
+        self.assertEqual((M.seed_tag(1), M.seed_tag(2), M.seed_tag(8)), ('', '-seed2', '-seed8'))
+        saved = [(Ld.N, 'load'), (Ld, 'Ends'), (Ld, 'Stops'), (Ld, 'councils')]
+        saved = [(o, n, getattr(o, n)) for o, n in saved]
+        try:
+            Ld.N.load = lambda *a, **k: NS(); Ld.Ends = lambda *a, **k: NS(centres=lambda: (np.zeros((2, 2)), np.zeros((2, 2))))
+            Ld.Stops = lambda ends: NS(); Ld.councils = lambda *a, **k: ([], np.zeros((2, 2), int), [])
+            inp = Ld.Inputs('sydney', seed=3, k={'walk.rail': 2})
+        finally:
+            for o, n, f in saved: setattr(o, n, f)
+        self.assertEqual((inp.seed, inp.k), (3, {'walk.rail': 2}))
+        asked = []
+        was = M.melbourne_fit
+        try:
+            M.melbourne_fit = lambda mode, seed=1: (asked.append(seed), (None, None))[1]
+            self.assertEqual(M.carried_over('sydney', 'walk', None, [], 4), {'why': "no fit of Melbourne's yet"})
+        finally: M.melbourne_fit = was
+        self.assertEqual(asked, [4])
+        tmp = tempfile.mkdtemp(); was = M.N.work_dir
+        try:
+            for name, v in (('fit-aa.json', 1.0), ('fit-aa-seed2.json', 2.0)):
+                with open(os.path.join(tmp, name), 'w') as f: js.dump({'walk': {'v': v}}, f)
+            M.N.work_dir = lambda city, root=None: tmp
+            self.assertEqual(M.melbourne_fit('walk')[0], {'v': 1.0}); self.assertEqual(M.melbourne_fit('walk', 2)[0], {'v': 2.0})
+            self.assertEqual(M.melbourne_fit('walk', 3), (None, None))
+        finally:
+            M.N.work_dir = was; shutil.rmtree(tmp, ignore_errors=True)
+
     def test_run_and_make_week_go_through_their_pieces(self):
         import importlib
         model = importlib.import_module('model')
         self.assertLessEqual({'walked_and_knots', 'sites_on_paths', 'figures_or_stop'}, self.calls(model.run))
         self.assertLessEqual({'week_sources', 'paths_record'}, self.calls(model.make_week))
+
+
+class TheDecisionsOfRoundEight(unittest.TestCase):
+    """The orchestrator's decisions on round eight (9 December 2026): a count the whole model lays next to nothing at takes
+    no part in the scale's fit (1); the report lists the counts the draw may move between the fit and the paths' test (2);
+    the sentence says the centre's scale lays fewer where fewer are about only where the scale is clear of one (3)."""
+
+    def table(self, n=40, seed=5):
+        """A walking table as F.Table makes it: the walks to stops, between shops and about a centre, counted at the centre's
+        scale of two with some scatter; site 0 counted at sixty times the whole model at one, eighty in its first band."""
+        from types import SimpleNamespace as NS
+        rng = np.random.default_rng(seed); B = len(F.BAND_KEYS)
+        comps = [NS(key='walk.rail', kind='stops', mode='walk'), NS(key='walk.amenity', kind='cells', mode='walk'),
+                 NS(key='walk.centre', kind='cells', mode='walk')]
+        X = rng.uniform(10, 1000, (n, B, 3)); H = rng.uniform(10, 200, (n, B))
+        y = (H + X[:, :, 0] + 2.0 * X[:, :, 2]) * rng.lognormal(0, 0.3, (n, B))
+        T = F.Table.__new__(F.Table)
+        T.y, T.H, T.X, T.Hf, T.Xf, T.age, T.fitted, T.comps, T.fixed, T.Hk = y, H, X, H.copy(), X.copy(), np.zeros(n), comps, comps, [], {}
+        T.xy = np.column_stack([np.arange(n) * 1000.0, np.zeros(n)]); T.daily_count = np.full(n, np.nan)
+        T.sites = [NS(src='s', name=f'site {k}', links=[(k, 1.0)], mode='walk') for k in range(n)]
+        T.y[0] = 60.0 * (T.H[0] + T.X[0].sum(1)); T.y[0, 0] *= 80.0 / 60.0
+        return T
+
+    def test_a_count_the_model_lays_next_to_nothing_at_takes_no_part_in_the_scale(self):
+        T = self.table()
+        self.assertEqual(np.nonzero(F.far_under(T))[0].tolist(), [0])
+        n = len(T.sites)
+        np.testing.assert_array_equal(F.fit_form(T, np.arange(n), 'centre'), F.fit_form(T, np.arange(1, n), 'centre'))
+        old = F.NEXT_TO_NOTHING
+        try:
+            F.NEXT_TO_NOTHING = 1e9          # were it in the fit, it would pull the scale toward it
+            self.assertFalse(F.far_under(T).any())
+            self.assertGreater(F.fit_form(T, np.arange(n), 'centre')[0, 2], F.fit_form(T, np.arange(1, n), 'centre')[0, 2] * 1.02)
+        finally:
+            F.NEXT_TO_NOTHING = old
+        self.assertEqual(F.NEXT_TO_NOTHING, 50.0)
+        # at a fiftieth exactly it stays; a band it did not count, or counted as nought, never takes it out
+        T.y[1, 0] = 50.0 * (T.H[1, 0] + T.X[1, 0].sum()); T.y[2, 1] = np.nan; T.H[2, 1] = 0.0; T.X[2, 1] = 0.0
+        T.y[3, 1] = 0.0; T.H[3, 1] = 0.0; T.X[3, 1] = 0.0
+        self.assertEqual(np.nonzero(F.far_under(T))[0].tolist(), [0])
+        # it stays in the left-out score, as the miss it is
+        P, _ = F.left_out(T, np.ones(n, bool), 'centre')
+        self.assertTrue(np.isfinite(P[0]).all())
+
+    def test_the_report_names_each_with_the_count_and_the_models_figure(self):
+        import importlib
+        from types import SimpleNamespace as NS
+        model = importlib.import_module('model')
+        T = self.table(); n = len(T.sites)
+        saved = (F.Table, F.sets)
+        try:
+            F.Table = lambda *a, **k: T
+            F.sets = lambda sites, xy, city, paths, mode: (np.array([None] * n, object), np.zeros(n, bool), np.zeros(n, bool), np.ones(n, bool))
+            inp = NS(box='box', walked=np.zeros(n, bool), profiles=lambda: None)
+            out = model.fit_mode('sydney', 'walk', T.comps, {}, {}, inp, T.sites, NS(grid=None), verbose=False)
+        finally:
+            F.Table, F.sets = saved
+        S, fitset, table = out[1], out[3], out[7]
+        self.assertTrue(fitset[0])                                   # still a count of the fit's set, scored left out
+        self.assertEqual(table['forms']['centre']['leftOut']['sites'], n)
+        np.testing.assert_allclose(S, F.fit_form(T, np.arange(1, n), table['chosen']))
+        u = table['underAFiftieth']
+        self.assertEqual([r['name'] for r in u], ['site 0'])
+        self.assertEqual(u[0]['band'], F.BAND_KEYS[0])
+        self.assertAlmostEqual(u[0]['count'], round(float(T.y[0, 0]), 1))
+        self.assertAlmostEqual(u[0]['modelAtOne'], round(float(T.H[0, 0] + T.X[0, 0].sum()), 1))
+        y, p = T.weekday(T.H + T.X.sum(2), T.Hf + T.Xf.sum(2))
+        self.assertEqual(u[0]['weekday'], {'count': round(float(y[0])), 'modelAtOne': round(float(p[0]))})
+        self.assertEqual(F.in_scale(T, fitset).tolist(), [False] + [True] * (n - 1))   # nor names a council the fit is in
+
+    def test_the_counts_the_draw_may_move_are_listed(self):
+        """Decision 2: every count shown to the model with more than half its links on the rules' paths, whose share of the
+        walking on its way lies within ten points of the half, with its share, its people on their way and its place."""
+        import importlib
+        from types import SimpleNamespace as NS
+        model = importlib.import_module('model')
+        from modellib import leisure as Le
+        P = np.array([True, True, True, True, False, True, True])
+        idx = np.nonzero(P)[0]
+        way = np.array([415.0, 500.0, 900.0, 59.0, 59.0, 61.0]); tot = np.array([755.0, 1000.0, 1000.0, 100.0, 100.0, 100.0])
+        inp = NS(leisure=lambda: (P,), on_the_way=(idx, way, tot))
+        sites = [NS(name='Hyde Park', src='a', links=[(0, 1.0)]), NS(name='a street', src='a', links=[(1, 1.0), (4, 1.0), (4, 1.0)]),
+                 NS(name='a wharf', src='a', links=[(2, 1.0)]), NS(name='held', src='a', links=[(3, 1.0)]),
+                 NS(name='edge', src='a', links=[(5, 1.0), (6, 1.0)])]
+        T = NS(sites=sites)
+        fit = np.array([True, True, True, False, False]); apart = np.array([False, False, False, False, True])
+        got = model.near_the_half(T, inp, fit, apart)
+        self.assertEqual([(r['name'], r['share'], r['set']) for r in got], [('Hyde Park', 0.55, 'fit'), ('edge', 0.6, 'apart')])
+        self.assertEqual(got[0]['onTheWay'], 415)
+        self.assertEqual(model.NEAR_THE_HALF, 0.1); self.assertEqual(Le.ON_THE_WAY_AT, 0.5)
+        self.assertEqual(model.near_the_half(T, NS(leisure=lambda: (P,)), fit, apart), [])
+
+    def test_the_paths_walked_hand_on_each_links_share_on_the_way(self):
+        import importlib
+        from types import SimpleNamespace as NS
+        model = importlib.import_module('model')
+        P = np.array([True, True, False])
+        day = {'walk.rail': np.array([800.0, 100.0, 50.0]), 'walk.recreation': np.array([200.0, 900.0, 50.0])}
+        inp = NS(leisure=lambda: (P,), net=NS(length=np.array([100.0, 50.0, 10.0])))
+        W1, rec = model.paths_walked(inp, lambda idx: {k: v[idx] for k, v in day.items()})
+        i, way, tot = rec['_way']
+        self.assertEqual(i.tolist(), [0, 1]); np.testing.assert_allclose(way, [800.0, 100.0]); np.testing.assert_allclose(tot, [1000.0, 1000.0])
+        calls = []
+        def pw(inp_, day_of):
+            calls.append(1); return np.array([len(calls) == 1] * 3), {'walked': {'links': 1, 'km': 0.1}, 'onTheWay': {'links': 0, 'km': 0.0}, '_way': (np.array([len(calls)]), None, None)}
+        saved = (model.paths_walked, model.day_at_one)
+        try:
+            model.paths_walked, model.day_at_one = pw, lambda *a: None
+            inp = NS(centre_knots={'k': 1}, walked=None)
+            comps = [NS(key='walk.centre', part='scale')]
+            model.walked_and_knots(inp, comps, None, {}, {}, lambda paths: {'k': 2}, lay=lambda *a: ({'relaid': 1}, {}))
+        finally:
+            model.paths_walked, model.day_at_one = saved
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(inp.on_the_way[0].tolist(), [1])           # the first reading's, as the set kept
+        self.assertNotIn('_way', inp.paths_rec)                     # the record stays JSON
+
+    def test_the_sentence_says_fewer_only_where_the_scale_is_clear_of_one(self):
+        """Decision 3: at or beyond x1.25, or at or under x0.8; the scale's standard error by leaving a site out is 13% to
+        14% in both cities."""
+        import importlib
+        model = importlib.import_module('model')
+        fc = [{'name': 'Sydney', 'sites': 90}]
+        form = lambda s: {'forms': {'chosen': 'centre', 'forms': {'centre': {'scales': {'walk.centre': s}}}}, 'fitCouncils': fc,
+                          'km': {'ratio': 1.6}, 'centreRate': {'walksAPerson': 0.7}}
+        says = lambda s: 'where fewer are about, and' in model.centre_words(form(s), 'sydney')
+        self.assertEqual(model.CLEAR_OF_ONE, 1.25)
+        for s, want in ((1.0664, False), (1.2499, False), (1.25, True), (2.83, True), (0.8001, False), (0.8, True), (0.5, True), (1.0, False)):
+            self.assertEqual(says(s), want, s)
+        self.assertIn('it lays more where fewer are about', model.centre_words(form(0.7), 'sydney'))
 
 
 if __name__ == '__main__':
