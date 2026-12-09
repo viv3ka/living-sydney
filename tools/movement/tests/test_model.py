@@ -775,18 +775,19 @@ class Observed(unittest.TestCase):
         self.assertAlmostEqual(O.JOIN_WITHIN, O.WITHIN - 2 * O.ROUNDING)
 
     def test_place_own_finds_the_sharers_from_every_counted_site(self):
-        """place_own hands own_classes every site with hours as well as those waiting: a waiting site whose neighbour in its
-        counts is not waiting still shares that neighbour's class, made from both."""
+        """place_own hands own_classes every site with hours as well as those waiting: where the room asks for joins, a
+        waiting site whose neighbour in its counts is not waiting still shares that neighbour's class, made from both
+        (here 2 and 3 are the closest pair, and 0 and 1, both waiting, the next, which makes the room)."""
         import importlib
         from modellib import observed as O
         M = importlib.import_module('model')
-        every = self.sites(); waiting = [dict(w, rows=np.array([q]), k=q) for q, w in enumerate(every) if q in (0, 2, 4)]
+        every = self.sites(); waiting = [dict(w, rows=np.array([q]), k=q) for q, w in enumerate(every) if q in (0, 1, 2)]
         out = np.zeros((6, 4), np.uint8); out[:, 1] = 1; out[:, 3] = 3          # written observed; a site its class fails goes tied
-        classes = [None] + [self.C(np.full(24, 1 / 24))] * 252                                  # room for three
+        classes = [None] + [self.C(np.full(24, 1 / 24))] * 253                                  # room for two
         n = M.place_own({'walk': (np.arange(6), out)}, classes, {'walk': (waiting, every)}, {'walk': {'observedCheck': {'hoursAfter': [0, 0, 0], 'weekendAfter': [0, 0, 0]}}})
-        self.assertEqual(n, 3); self.assertEqual(out[[0, 2, 4], 3].tolist(), [3, 3, 3])
-        pair = O.class_from(np.stack([O.profile(e['y'], e['H']) for e in every[:2]]), {})
-        np.testing.assert_allclose(classes[int(out[0, 1])]['weekday'], pair['weekday'])
+        self.assertEqual(n, 2); self.assertEqual(out[[0, 1, 2], 3].tolist(), [3, 3, 3]); self.assertEqual(out[0, 1], out[1, 1])
+        pair = O.class_from(np.stack([O.profile(e['y'], e['H']) for e in every[2:4]]), {})
+        np.testing.assert_allclose(classes[int(out[2, 1])]['weekday'], pair['weekday'])
 
     def test_the_page_is_judged_as_written_and_on_every_day_counted(self):
         """The second review: three sites passed only before their volume was rounded to its byte, and at 6% of
@@ -806,6 +807,116 @@ class Observed(unittest.TestCase):
         new, res = O.own_classes([one], room=5)
         self.assertEqual(res[0][0], 0)
         self.assertTrue(O.judge_days(y2, res[0][1], new[0])[0])
+
+
+class TheGroupingMended(unittest.TestCase):
+    """The orchestrator's mend 3 on the review of round eight (9 December 2026): the room under 256 is counted on the groups
+    that need a class (a group with a site that waits), not on every counted site's; a quiet day is judged on its total,
+    as observed.py says; and the five mutants of the grouping that passed every test (the reviewer's mutate9.py) fail."""
+
+    @staticmethod
+    def site(q, u, mode='walk'):
+        u = np.asarray(u, float); u = u / u.sum()
+        return {'key': (mode, q), 'mode': mode, 'y': np.stack([u * 24000, u * 14400, u * 14400]), 'H': np.ones((3, 24)),
+                'vol': np.ones(1), 'base': Observed.C(np.full(24, 1 / 24))}
+
+    @staticmethod
+    def fam(block):
+        """A day of hours 6 to 11 at `block` of it each and the rest sharing what is left."""
+        u = np.full(24, (1 - 6 * block) / 18); u[6:12] = block; return u
+
+    def family(self):
+        """Sites 0, 1, 2 along one line (1 nearer 0 than 2); 3 and 4 alike; 5 and 6 farther apart than 1 and 2, nearer than
+        0 and 2. The class of 0 and 1 holds both, of 5 and 6 both, of 0, 1 and 2 holds 1 and 2 but not 0."""
+        from modellib import observed as O
+        mor = np.exp(-0.5 * ((np.arange(24) - 8) / 2.0) ** 2) + 0.1; eve = np.exp(-0.5 * ((np.arange(24) - 18) / 3.0) ** 2) + 0.2
+        ev2 = eve.copy(); ev2[18:24] *= 1.3
+        every = [self.site(0, self.fam(0.030)), self.site(1, self.fam(0.036)), self.site(2, self.fam(0.045)),
+                 self.site(3, mor), self.site(4, mor * 1.01), self.site(5, eve), self.site(6, ev2)]
+        P = np.stack([O.profile(e['y'], e['H']) for e in every]); Fe = O.features(P)
+        d = lambda a, b: float(np.linalg.norm(Fe[a] - Fe[b]))
+        self.assertTrue(d(3, 4) < d(0, 1) < d(1, 2) < d(5, 6) < d(0, 2))
+        self.assertLess(d(0, 2), min(d(a, b) for a in range(7) for b in range(7) if (a < 3) != (b < 3) or (a in (3, 4)) != (b in (3, 4)) and a > 2 and b > 2))
+        holds = lambda m: [O.holds(every[q]['y'], P[q], O.class_from(P[m], {})) for q in m]
+        self.assertEqual((holds([0, 1]), holds([5, 6]), holds([0, 1, 2])), ([True, True], [True, True], [False, True, True]))
+        return every, P
+
+    def test_the_closest_join_first_and_the_class_holds_every_member(self):
+        """Mutants O3 (the class asked to hold only the two sites that meet) and O9 (the farthest pairs join first)."""
+        from modellib import observed as O
+        every, _ = self.family()
+        self.assertEqual(O.groups_of(every, 4)[0].tolist(), [0, 0, 2, 3, 3, 5, 5])
+
+    def test_with_too_little_room_the_closest_join_all_the_same(self):
+        """Mutant O2 (never joining regardless): with room for one group, every site of the mode is in it."""
+        from modellib import observed as O
+        every, _ = self.family()
+        self.assertEqual(O.groups_of(every, 1)[0].tolist(), [0] * 7)
+        self.assertEqual(O.groups_of(every, 2)[0].tolist(), [0, 0, 0, 3, 3, 0, 0])
+
+    def test_sites_of_two_modes_never_share_a_class(self):
+        """Mutant O5: a walking count and a riding count with one week stay apart, whatever the room."""
+        from modellib import observed as O
+        mor = np.exp(-0.5 * ((np.arange(24) - 8) / 2.0) ** 2) + 0.1
+        every = [self.site(0, mor), self.site(1, mor, 'ride'), self.site(2, self.fam(0.03))]
+        lab = O.groups_of(every, 2)[0].tolist()
+        self.assertNotEqual(lab[0], lab[1]); self.assertEqual(lab, [0, 1, 0])
+
+    def test_the_room_is_counted_on_the_groups_that_need_a_class(self):
+        """A class is made only for a group with a site that waits, so the joins stop when those groups fit the room: here
+        three wait and there is room for two, one join of two that wait is enough, and a waiting site whose neighbour does
+        not wait keeps a class made from its count alone. Counted on every site, the joins went on to join that neighbour."""
+        from modellib import observed as O
+        every, P = self.family()
+        ev = [every[0], every[1], every[5], every[6]]; P4 = P[[0, 1, 5, 6]]          # the first pair the closer
+        self.assertEqual(O.groups_of(ev, 2, need=[True, True, True, False])[0].tolist(), [0, 0, 2, 3])
+        self.assertEqual(O.groups_of(ev, 2)[0].tolist(), [0, 0, 2, 2])           # every site needs a class where none is named
+        # a join of a site that waits with one that does not saves no room, and the joins go on to one that does
+        self.assertEqual(O.groups_of(ev, 2, need=[True, False, True, True])[0].tolist(), [0, 0, 2, 2])
+        self.assertEqual(O.groups_of(ev, 3, need=[True, True, True, False])[0].tolist(), [0, 1, 2, 3])    # room for each
+        # a group with a member that waits needs a class whatever else joins it: 0 and 1 join first and save nothing, so
+        # their group with 2, which waits, saves one, and the joins stop there
+        fam = [every[0], every[1], every[2], every[5], every[6]]
+        self.assertEqual(O.groups_of(fam, 2, need=[True, False, True, True, True])[0].tolist(), [0, 0, 0, 3, 3])
+        waiting = ev[:3]
+        new, res = O.own_classes(waiting, room=2, every=ev)
+        self.assertEqual(len(new), 2); self.assertTrue(all(r[0] is not None for r in res))
+        self.assertEqual(res[0][0], res[1][0])
+        self.assertEqual(new[res[2][0]]['weekday'], O.class_from(P4[[2]], ev[2]['base'])['weekday'])
+        new, res = O.own_classes([ev[2]], room=1, every=ev)
+        self.assertEqual(new[0]['weekday'], O.class_from(P4[[2]], ev[2]['base'])['weekday'])
+
+    def test_a_quiet_day_is_judged_on_its_total(self):
+        """A day with no hour of MIN_HOUR or more passed untested, and five of Melbourne's sites were written observed with a
+        weekend day more than 25% from their own count (Enterprize Park's Saturday). It passes only if the page's total
+        over the hours counted lies within 25% of the count's."""
+        from modellib import observed as O
+        y = np.full(24, np.nan); y[8:18] = 10.0                                   # a hundred people, none of the hours twenty
+        self.assertEqual(O.judge(y, np.full(24, 12.4)), (True, 0, 0))
+        self.assertEqual(O.judge(y, np.full(24, 12.6)), (False, 0, 0))
+        self.assertEqual(O.judge(y, np.full(24, 7.6)), (True, 0, 0))
+        self.assertEqual(O.judge(y, np.full(24, 7.4)), (False, 0, 0))
+        self.assertEqual(O.judge(np.full(24, np.nan), np.full(24, 99.0)), (True, 0, 0))     # a day not counted is not judged
+        self.assertEqual((O.judge(y, np.full(24, 10.9), 0.1)[0], O.judge(y, np.full(24, 11.2), 0.1)[0]), (True, False))   # the tolerance asked
+        flat = np.zeros(24); flat[8:18] = 0.1
+        yy = np.full((3, 24), np.nan); yy[0, 8:18] = 100.0; yy[1, 8:18] = 10.0
+        self.assertTrue(O.judge_days(yy, [1000.0], Observed.C(flat, sat=0.1))[0])
+        self.assertFalse(O.judge_days(yy, [1000.0], Observed.C(flat, sat=0.5))[0])         # 50 a Saturday hour against 10
+        self.assertFalse(O.holds(yy, O.profile(yy, np.ones((3, 24))), Observed.C(flat, sat=0.5)))
+
+    def test_observe_hands_on_the_waiting_sites_among_every(self):
+        """Mutant O10: a site that waits is among those whose counts find the groups."""
+        from types import SimpleNamespace as NS
+        import model as M
+        peak = np.zeros(24); peak[[8, 17]] = 0.5; flat = np.zeros(24); flat[8:20] = 1 / 12
+        y2 = np.full((3, 24), np.nan); y2[0, 6:22] = np.linspace(50, 200, 16); y2[1, 10:16] = 400.0
+        y = np.full((3, 24), np.nan); y[0, 8:20] = 100.0
+        T = NS(hours=np.stack([y, y2]))
+        out = np.zeros((2, 4), np.uint8); out[:, 0] = W.volume_byte(np.array([1200.0, 2000.0])); out[:, 3] = 3
+        Hc = {0: np.ones((3, 24)), 1: np.ones((3, 24))}
+        waiting, ck, every = M.observe(T, 'walk', {0: np.array([0]), 1: np.array([1])}, Hc, np.zeros(2, int), out, [Observed.C(peak), Observed.C(flat)], 0)
+        self.assertEqual([w['key'] for w in waiting], [('walk', 1)])
+        self.assertEqual([e['key'] for e in every], [('walk', 0), ('walk', 1)])
 
 
 class Correctors(unittest.TestCase):
