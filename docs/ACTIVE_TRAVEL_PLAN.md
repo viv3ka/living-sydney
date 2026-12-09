@@ -2418,6 +2418,37 @@ fifth bakes on two seeds each as `bake18-city5` (the mends, joins off) and `bake
 - **The screen line** is with a fresh reader, blind to the model (`scratchpad/screen-line/`): M's list of the 24
   counts in Melbourne and 17 in Sydney whose links the line would change on the fifth network, without volumes.
 
+**M's round ten reviewed and merged; the screen line judged blind** (9 December 2026, 9:24 pm).
+
+- **The review** (the reviewer's round ten, `review-m3/r10`): merge yes, merged as 2a0f0ab (the 208 model tests,
+  typecheck clean, Sydney 626 and Melbourne 858). The kept classes equal bake17-city4's bit for bit and every
+  link keeps that bake's class; a refit runs only when asked, with a reason. Two seeds now read a different word
+  at the peak on 9.6% to 9.9% of steady or busy walking links (11.3% to 12.5% before); about eight points of that
+  are the threshold on volumes that agree within ×1.10, and no clustering mends them.
+- **Found, and run again here:** the far step still joins cells across water (Goat Island's 14 cells 253 to 439 m
+  to Balmain East and Blues Point, 98% of the line over the harbour; Garden Island's northern tip to Mrs
+  Macquaries Point); and a lone mapped door takes a whole building's cells (The Glen's 6,517 to one door 380 m
+  off), while a rooftop car park's foot entrance counts as a door. To M: a far step half or more over water keeps
+  its piece; a car park's entrance and `entrance=no` are not doors; a cell whose nearest door lies beyond 150 m
+  joins as a building with no door does; tests for eight surviving mutants.
+- **Decided:** a sentence's figure is kept with the parameters, and a bake writes the kept figure unless its own
+  lies clear of the kept one's rounding by more than a third of the cell; only a seed-1 bake run to write the
+  parameters may move it (Melbourne's kept at 1.5; "about one and a half", the reviewer's suggestion, is wording
+  for Viveka). A counted link is written observed only where nine in ten of its tested hours lie within 25% of
+  its own count on each kind of day counted and none beyond 40%; RMIT Building 14 is written tied.
+- **The screen line is not adopted.** A reader blind to the model (`scratchpad/screen-line/`) judged M's 41 counts
+  from each source's words, the aerial tiles and the network: today's links are right at 20, the line's at 4, the
+  two the same at 2, neither at 15. The line took a way leaving at a fork, a cycle lane past the kerb, a park's
+  path past a garden bed, a footbridge overhead; its file was measured on chords, not drawn lines. Where the
+  line's extra link was right it was nearly always the link nearest the point (Boyd Park's park path at 1.7 m;
+  St James Road's shared path along the kerb at 3.4 m, today's link a scrap across the carriageway, both looked
+  at here). To M: a City of Melbourne count line is set against the links crossing the source's own line; a
+  survey of one named side against that side's footway within 8 m; elsewhere the link nearest the point within
+  4 m on its drawn line wins over a further parallel one; scored against the blind verdicts before any bake; what
+  is still wrong goes into a kept file of counts' sections, by OpenStreetMap way, from the verdicts.
+- **To N from the reader:** connectors laid twice, footpaths laid in the carriageway at Oxford Street's side
+  streets and along Glebe Point Road, a `foot=no` way walkable at Chalmers Street.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
