@@ -80,6 +80,7 @@ CORNER_OWN = True              # and a street's two sides across its own mouth, 
                                # (Comber Street and Rosebud Lane at Oxford Street, Paddington, whose footpaths are mapped), but
                                # off it cut 36 pieces (9.2 km) from Sydney's main walking piece in n15: where the other street is
                                # walked on its edges, the corner was what met them. On until a narrower rule (handoff-network.md, 10 Dec)
+                               # 'mapped': left out only where each other arm is walked on mapped footways (`on_mapped`), measured
 CROSS_BEYOND = 1.0             # an implied crossing stands this far beyond the farther of its arm's two corners
 CROSS_NEAR = 25.0              # a mapped crossing this near the junction on an arm stands for the implied one
 LOOSE = 10.0                   # a loose end of a footpath, crossing or corner is joined to a walking link this near
@@ -96,6 +97,55 @@ LOOSE_WATER = True             # a loose join across water only near a bridge, c
 CREEK_END = True               # a creek whose mapped line ends within WATER_NEAR of a carriageway (into a culvert under it, or
                                # stopping short beside it) counts as crossed by it there, at the line's end
 LOOSE_RAIL = True              # a loose join across a railway's track on the ground is refused unless it is a crossing (`rail_judge`)
+LEVEL_BURIED = True            # on (10 December, round 17, with BURIED_UP): a way whose level tag is wholly under 0 (`below`) is
+                               # laid as in a tunnel, as one tagged tunnel is: drawn with the tunnel flag, joined and noded only
+                               # with lines underground. An indoor passage of an underground station tagged level -3 and no tunnel
+                               # was laid on the ground
+PLAZA_SPINE = True             # on (10 December, round 17): a pedestrian area (S['AREAS'] class 'plaza') of PLAZA_MIN m² or more,
+                               # met by walked links at two or more points, two of which see each other across it and walk more
+                               # than PLAZA_GAIN metres farther round than straight, is given a line down its middle (its
+                               # skeleton: `spine_graph`) joined to each point (`plaza_spines`). Left out: an area on a bridge or
+                               # deck, in a tunnel, or whose level differs from the ways that meet it (its tags from
+                               # S['PLAZA_TAGS']: `plaza_tags`, read from the extract when the state has none; a link that meets
+                               # it off the ground)
+PLAZA_MIN, PLAZA_NEAR, PLAZA_GAIN, PLAZA_MAXP = 50.0, 1.5, 30.0, 150
+PLAZA_ALONG = 0.5              # a stretch of an area's middle this near a walking line on the ground already is not laid
+SPUR_K = 1.5                   # a branch of an area's middle shorter than this times its half width at the fork is a spur
+LOOSE_TWICE = False            # measured, off: join_loose runs a second pass over the ends its first left loose, the joins the
+                               # first laid among the lines they may join (the first's tree is fixed before it lays any), and
+                               # lines counted as met already only where they share a node (`loose_joins`' by_node)
+BURIED_UP = True               # on (10 December, round 17, with LEVEL_BURIED): a piece off the main one that holds a way wholly
+                               # below the street (`below`) is joined from its node nearest the station's nearest entrance (an
+                               # `entrance` stop whose node is on the main piece, within BURIED_REACH) to that entrance's node, by
+                               # a link laid in a tunnel, as a lift's shaft, its source a stop's connector's (`s`). LEVEL_BURIED
+                               # cut 24 pieces of station passage, 1.7 km in the two cities, that the map leaves with no way up
+BURIED_REACH = 150.0           # metres from a piece below the street to the entrance it is joined to
+LOOSE_KERB = 'carry'           # a loose join on the ground that runs along a carriageway (classes up to 5) inside it: KERB_INSIDE
+                               # of its length or more within the casing (half the width less KERB_IN of its middle line), within
+                               # KERB_ANGLE degrees of that line, KERB_MIN metres or longer, and KERB_AWAY metres or more from
+                               # either end of the carriageway's way (so not at a junction). Glebe Point Road's two footways
+                               # ending at its kerb were joined along it; a join across the road is not. A join from or to a
+                               # street's walked edge is not tested: the edge lies inside the casing. True: such a join is
+                               # refused. 'end': where it ends on a crossing, it goes to the crossing's nearer end instead, if
+                               # that is within LOOSE and the join to it is not itself one along the kerb; refused if not. 'move'
+                               # (the bake's, 10 December, round 16): as 'end', but laid as before where no crossing's end serves,
+                               # so none is refused: 'end' left 380 mapped lines in Sydney and 803 in Melbourne stopping in the
+                               # road as dead ends. 'carry' (the bake's, 10 December, round 17, with KERB_GUARD): as 'move', but
+                               # where no crossing's end serves the join is refused if the line is carried out of the road: it
+                               # meets a walked line outside the casing within LOOSE of its end already (Glebe Point Road's
+                               # footways cross the footway beside it), or is joined to the nearest point outside the casing
+                               # within LOOSE of a walked line (not a street's edge; a crossing's end among them), the join
+                               # neither along the kerb nor across the carriageway. Kept where the join's other line ends there
+                               # and is carried out of the road on the far side of the carriageway's middle line: the join is then
+                               # the only way across (two mapped paths meeting the road from either side). KERB_GUARD keeps, as
+                               # before, those whose two points the walk without them leaves far apart
+KERB_INSIDE, KERB_IN, KERB_ANGLE, KERB_MIN, KERB_AWAY = 0.9, 0.3, 30.0, 3.0, 15.0
+KERB_GUARD = True              # on (10 December, round 17): with LOOSE_KERB 'carry', a join along the kerb the carry refused is
+                               # laid as before where, without it, the two points it joins are more than KERB_DETOUR metres
+                               # further apart by walking than the join is long (`kerb_guard`): the network is built a second time
+                               # with those kept
+KERB_DETOUR = 30.0
+KERB_KEPT = set()              # the joins `kerb_guard` keeps, (vk(p), vk(tp)), for the second build
 RAIL_HEAVY = ('rail', 'subway', 'light_rail', 'narrow_gauge')   # the tracks a walker does not cross but where mapped; trams may be
 RAIL_NEAR = 5.0                # a way on the ground that crosses the track within this of where the join would: a crossing
 RAIL_ALONG = 12.0              # light rail with a carriageway or pedestrian street within this of the crossing, running within
@@ -213,6 +263,16 @@ def access(hw, t):
     return bool(walk), bool(ride)
 
 
+def below(t):
+    """Whether a way's level tag puts it wholly below the street (every level it names under 0: `-3`, `-2;-1`), as an indoor
+    passage of an underground station is drawn. A way between levels (`-1;0`, a stair or escalator up to the street) is not."""
+    v = t.get('level')
+    if v is None: return False
+    try: lv = [float(x) for x in str(v).replace(',', ';').split(';') if x.strip()]
+    except ValueError: return False
+    return bool(lv) and max(lv) < 0
+
+
 def buried(t):
     """A carriageway in a tunnel (BURIED: a car park's ramp, tunnel=yes or covered) that nothing says people walk: no foot
     tag saying they may, and no sidewalk tag. People walk on the edge of a lane in the open with no footpath, not on a ramp
@@ -309,6 +369,32 @@ def carpark_outlines(GEO):
         if not g.is_valid: g = g.buffer(0)
         if not g.is_empty: out.append(g)
     log("multi-storey car parks' outlines", len(out)); return out
+
+
+PLAZA_KEEP = ('level', 'layer', 'bridge', 'man_made', 'indoor', 'covered', 'location', 'tunnel', 'building', 'min_height', 'name',
+              'highway', 'place', 'area')
+
+
+def plaza_tags(GEO):
+    """The tags osm_extract drops that say where a pedestrian area stands (PLAZA_KEEP: level, layer, bridge, man_made and the
+    rest), for `plaza_spines`: each area of the city's OpenStreetMap extract (GEO/osm/city.osm.pbf) tagged place=square, or
+    highway=pedestrian or footway as an area (a closed way of those needs area=yes), in the bake's metres.
+    -> [(outline, {tag: value}, OSM id, from a way)]"""
+    pbf = os.path.join(GEO, 'osm', 'city.osm.pbf')
+    if not os.path.exists(pbf): log('no OpenStreetMap extract at', pbf, "- pedestrian areas' levels unknown"); return []
+    import osmium
+    from shapely import wkb
+    import geo as G_
+    fab = osmium.geom.WKBFactory(); out = []
+    for o in osmium.FileProcessor(pbf).with_locations().with_areas():
+        if not o.is_area(): continue
+        t = o.tags; sq = t.get('place') == 'square'; hw = t.get('highway') in ('pedestrian', 'footway')
+        if not (sq or hw) or (not sq and o.from_way() and t.get('area') != 'yes'): continue
+        try: g = G_.to_local(wkb.loads(fab.create_multipolygon(o), hex=True))
+        except Exception: continue
+        if not g.is_valid: g = g.buffer(0)
+        out.append((g, {k: t[k] for k in PLAZA_KEEP if k in t}, o.orig_id(), o.from_way()))
+    log("pedestrian areas' tags", len(out)); return out
 
 
 def car_park_ways(road, outlines):
@@ -413,7 +499,7 @@ def state(B):
     return dict(road=B.L['road'], sign=B.L.get('sign', []), stop=B.L.get('stop'), ROADS=B.ROADS, PROF={k: v for k, v in B.PROF.items() if k[0] == 'r'},
                 HG=B.HG, CELL=B.CELL, GX0=B.GX0, GN0=B.GN0, crossings=getattr(B.JN, 'crossings', None), CROSS_DIR=B.CROSS_DIR,
                 AREAS=B.AREAS, area_order=B.area_order, LIMIT=B.LIMIT, GEO=B.GEO, WIDTH=B.WIDTH, DEFL=B.DEFL,
-                PLAZA_BLD=plaza_buildings(B), CARPARKS=carpark_outlines(B.GEO), BLD=service_buildings(B.L['road'], getattr(B, 'bg', None)),
+                PLAZA_BLD=plaza_buildings(B), PLAZA_TAGS=plaza_tags(B.GEO), CARPARKS=carpark_outlines(B.GEO), BLD=service_buildings(B.L['road'], getattr(B, 'bg', None)),
                 NOWALK=no_walk(B.L), WATERX=water_crossings(B.L), RAIL=ground_rails(B.L), STATIONS=[g for g, *_ in B.L['station']])
 
 
@@ -777,6 +863,17 @@ def lay_streets(net, C, groups, on, junction, arms, CW, ways, cross_keys, JX, CR
         ch = C[ci]
         if not len(ch.reason): return 0
         r = ch.reason[sg]; return int(r[0] if e == 0 else r[-1])
+
+    def on_mapped(arm):
+        """Whether both sides of an arm, where it meets the junction, are walked on mapped footways: tagged
+        sidewalk=separate, or a side the bake would give a footpath where the footpath test found a mapped path beside it
+        (reason 1) or the other carriageway (2). Not a side walked on its edge, nor one with no walkers."""
+        ch = C[arm['ci']]; q = 0 if arm['e'] == 0 else len(ch.P) - 2; f = CW[ch.wi[q]]
+        for sd in (1, -1):
+            if f['foot']['left' if sd * ch.d[q] > 0 else 'right'] == 'separate': continue
+            if ch.side[('f', sd)][q] is not None and end_reason(arm['ci'], sd, arm['e']) in (1, 2): continue
+            return False
+        return True
     corners = []
     for root, arm_list in groups.items():
         keys = {C[ci].keys[e] for ci, e in arm_list}
@@ -795,7 +892,8 @@ def lay_streets(net, C, groups, on, junction, arms, CW, ways, cross_keys, JX, CR
             nxt = next((seq[(i + j) % len(seq)] for j in range(1, len(seq)) if have[seq[(i + j) % len(seq)]]), None)
             if nxt is None or nxt[1] != 'right': continue
             a, b = info[n], info[nxt[0]]
-            if a is b and not CORNER_OWN: continue   # its own two sides (on, as before)
+            if a is b and (CORNER_OWN is False or (CORNER_OWN == 'mapped' and all(on_mapped(o) for o in info if o is not a))):
+                continue   # its own two sides (on, as before)
             ia, ib = touching(a['ci'], a['left'], a['e']), touching(b['ci'], b['right'], b['e'])
             ca, cb = C[a['ci']], C[b['ci']]
             la = outward(FL[a['ci'], a['left']], ca.s, ca.L, a['e'], CORNER_REACH + 5)
@@ -901,7 +999,7 @@ def facts(box=None):
         oid, t = pt; co = shapely.get_coordinates(g)
         if len(co) < 2: continue
         k = rid.get(id(g)); deck = k is not None and ('r', k) in S['PROF']
-        lit = t.get('lit', 'no') not in ('no', 'disused'); tn = bool(tn); br = bool(br) or deck
+        lit = t.get('lit', 'no') not in ('no', 'disused'); tn = bool(tn) or (LEVEL_BURIED and not br and below(t)); br = bool(br) or deck
         if c <= 6:
             if svc in ('driveway', 'parking_aisle', 'drive-through', 'emergency_access') or t.get('area') == 'yes': continue
             bike, foot = t.get('bicycle'), t.get('foot')
@@ -1250,14 +1348,18 @@ def kerb_point(C, FL, FI, CW, ci, sg, x):
 def build(box=None):
     """The network as lines with their cut points (Net), from the state S; box (a polygon in the bake's metres) for development.
     With LINK_FOOT, the links `link_guard` finds would cut something off with footpaths beside them are walked as before: the
-    network is built a second time with those links kept (LINK_KEPT)."""
-    LINK_KEPT.clear()
+    network is built a second time with those links kept (LINK_KEPT). With KERB_GUARD, the joins along the kerb that
+    `kerb_guard` finds the carry should not have refused are kept in that second build too (KERB_KEPT)."""
+    LINK_KEPT.clear(); KERB_KEPT.clear()
     net = build_once(box)
-    if not LINK_FOOT: return net
-    kept, rep = link_guard(net)
-    if kept:
-        net = None; LINK_KEPT.update(kept); net = build_once(box)
-    net.report['links kept walked'] = rep; net.stats['links kept walked as before'] = len(kept)
+    guard = KERB_GUARD and LOOSE_KERB == 'carry'
+    if not LINK_FOOT and not guard: return net
+    kept, rep = link_guard(net) if LINK_FOOT else (set(), None)
+    kk, krep = kerb_guard(net) if guard else (set(), None)
+    if kept or kk:
+        net = None; LINK_KEPT.update(kept); KERB_KEPT.update(kk); net = build_once(box)
+    if LINK_FOOT: net.report['links kept walked'] = rep; net.stats['links kept walked as before'] = len(kept)
+    if guard: net.report['kerb guard'] = krep; net.stats['loose joins along a carriageway the guard keeps'] = len(kk)
     return net
 
 
@@ -1389,12 +1491,14 @@ def build_once(box=None):
     attach_ends(net, 0.3)
     attach_stops(net, box)
     join_loose(net, ways, CW)
+    if PLAZA_SPINE: net.report['spines'] = plaza_spines(net, box)
     state_kinds(net, MP)
     g = WalkGraph(net)
     net.report['cut off'] = join_cut_off(net, g, CPS, CW, ways, S.get('BLD'), nowalk=S.get('NOWALK'))
     net.report['beside'] = unwalk_beside(net, g, net.beside, CW, ways, S.get('BLD'), S.get('NOWALK'))
     if JOIN_APART: net.report['apart'] = join_apart(net, WalkGraph(net), CW, ways, S['road'], S.get('BLD'), S.get('NOWALK'))   # the beside step drops lines
     if getattr(net, 'rail_refused', None): net.report['rail, kept for a station'] = rail_stations(net, WalkGraph(net))
+    if BURIED_UP: net.report['buried up'] = buried_up(net, WalkGraph(net))
     net.stats.update(carriageways=len(CW), mapped=len(MP), chains=len(C))
     return net
 
@@ -1516,6 +1620,19 @@ def join_loose(net, ways, CW):
     for i, e, t, tp in new:
         L = net.lines[i]; net.split(t, tp); lay_loose(net, L, L.c[e], tp)
     log('loose ends joined', len(new)); net.stats['loose ends joined'] = len(new)
+    if not LOOSE_TWICE: return
+    # LOOSE_TWICE: the ends left loose, again, with the first pass's joins among the lines; its counts added to the first's
+    first, keep, rail = net.stats, (net.rail_refused, net.kerb_refused, net.kerb_moved, net.kerb_kept, net.kerb_carried, net.kerb_across, net.kerb_guarded), net.report.get('rail')
+    net.stats = collections.Counter(); two = loose_joins(net, ways, CW, by_node=True)
+    for i, e, t, tp in two:
+        L = net.lines[i]; net.split(t, tp); lay_loose(net, L, L.c[e], tp)
+    second, net.stats = net.stats, first
+    for k, v in second.items():
+        if isinstance(v, (int, float)): net.stats[k] = net.stats.get(k, 0) + v
+    net.rail_refused, net.kerb_refused, net.kerb_moved, net.kerb_kept, net.kerb_carried, net.kerb_across, net.kerb_guarded = (
+        a + b for a, b in zip(keep, (net.rail_refused, net.kerb_refused, net.kerb_moved, net.kerb_kept, net.kerb_carried, net.kerb_across, net.kerb_guarded)))
+    if rail is not None: net.report['rail'] = {k: rail.get(k, 0) + net.report['rail'].get(k, 0) for k in set(rail) | set(net.report['rail'])}
+    log('loose ends joined, second pass', len(two)); net.stats['loose ends joined, second pass'] = len(two)
 
 
 def lay_loose(net, L, p, tp):
@@ -1525,15 +1642,22 @@ def lay_loose(net, L, p, tp):
             ('l', vk(*p), 9, 0))
 
 
-def loose_joins(net, ways, CW):
+def loose_joins(net, ways, CW, by_node=False):
     """The joins `join_loose` lays: [(the line with the loose end, which end (0 or -1), the line it joins, the point on it)].
     One on the ground that crosses water (S['NOWALK']'s WET) is laid only where a bridge or culvert carrying a road or path
     lies within WATER_NEAR of each place it crosses (S['WATERX']), or, for a join between two of the bake's own lines along a
     street (OWN_STREET) across a creek (CREEK), where a carriageway crosses that creek within WATER_NEAR (or, CREEK_END, the
     creek's line ends within WATER_NEAR of one). One across a railway's track is laid only where `rail_judge` allows it; those
-    it refuses are kept in net.rail_refused for `rail_stations`."""
+    it refuses are kept in net.rail_refused for `rail_stations`. by_node (LOOSE_TWICE's second pass): a line counts as met
+    already only where the two share a node (an end, or a point either is cut at), not where they merely touch: a crossing
+    may end on a footpath partway along it, not cut into it, and the footpath's own end then lies loose beside it."""
     idx, G, tree = walking_tree(net)
     deg = degrees(net, idx)
+    if by_node:
+        NK = [{vk(*net.lines[i].c[0]), vk(*net.lines[i].c[-1])} | {vk(*q) for _, q in net.lines[i].splits} for i in idx]
+        def met(a, b): return bool(NK[a] & NK[b])
+    else:
+        def met(a, b): return shapely.distance(G[a], G[b]) < SNAP
     cw = [shapely.linestrings(ways[i]) for i, f in enumerate(CW) if f['c'] <= 5 and not f['deck'] and not f['tn']]
     ct = STRtree(cw) if cw else None
     wet = [(g, k) for g, k in S.get('NOWALK') or () if k in WET] if LOOSE_WATER else []
@@ -1567,6 +1691,28 @@ def loose_joins(net, ways, CW):
                 return True
         by_road += streeted; by_end += ended and not streeted
         return False
+    kerb = kerb_judge(CW, ways) if LOOSE_KERB else None; net.kerb_refused = []; net.kerb_moved = []; net.kerb_kept = []
+    net.kerb_carried = []; net.kerb_across = []; net.kerb_guarded = []
+
+    def carry(p, j, e, L):   # LOOSE_KERB 'carry': the walked line beside the road nearest p, outside the casing, within LOOSE
+        P = shapely.points(p); best = None
+        for c in tree.query(P, predicate='dwithin', distance=LOOSE).tolist():
+            Lc = net.lines[idx[c]]
+            if c == j or level(Lc) != 'g' or Lc.src[0] == 'r': continue   # a street's walked edge lies inside the casing
+            if shapely.distance(G[c], G[j]) < SNAP:   # met already: carried, if they meet outside the casing within LOOSE of p
+                m = shapely.get_coordinates(shapely.shortest_line(G[j], G[c]))[0]
+                a = float(shapely.line_locate_point(G[j], shapely.points(m))); a = a if e == 0 else float(shapely.length(G[j])) - a
+                if a <= LOOSE and not kerb.inside(shapely.points(m)): return ('met', c, m, a)
+                continue
+            pts = [shapely.get_coordinates(shapely.line_interpolate_point(G[c], shapely.line_locate_point(G[c], P)))[0]]
+            if Lc.a['kind'] == 'crossing': pts += [np.asarray(Lc.c[0][:2], float), np.asarray(Lc.c[-1][:2], float)]
+            for t in pts:
+                d = math.hypot(t[0] - p[0], t[1] - p[1])
+                if d > LOOSE or d < 1e-6 or kerb.inside(shapely.points(t)): continue
+                s2 = shapely.linestrings([p, t])
+                if kerb(s2) or (L.a['kind'] != 'crossing' and ct is not None and len(ct.query(s2, predicate='crosses'))): continue
+                if best is None or d < best[3]: best = ('join', c, t, d)
+        return best
     judge = rail_judge(net) if LOOSE_RAIL and S.get('RAIL') else None; net.rail_refused = []
     new = []
     for j, i in enumerate(idx):
@@ -1580,12 +1726,41 @@ def loose_joins(net, ways, CW):
             for g_ in cand:
                 if g_ == j or level(net.lines[idx[g_]]) != level(L): continue
                 dd = float(shapely.distance(G[g_], P))
-                if (best is None or dd < best[0]) and shapely.distance(G[g_], G[j]) < SNAP: continue   # met already
+                if (best is None or dd < best[0]) and met(g_, j): continue   # met already
                 if best is None or dd < best[0]: best = (dd, g_)
-            if best is None or best[0] < 1e-6: continue
+            if best is None or (best[0] < 1e-6 and not by_node): continue   # by_node: on a line, not cut into it: cut it there
             g_ = best[1]; tp = shapely.get_coordinates(shapely.line_interpolate_point(G[g_], shapely.line_locate_point(G[g_], P)))[0]
             seg = shapely.linestrings([p, tp])
             if L.a['kind'] != 'crossing' and ct is not None and len(ct.query(seg, predicate='crosses')): continue
+            if kerb is not None and L.z[0] == 'g' and level(net.lines[idx[g_]]) == 'g' and \
+                    'r' not in (L.src[0], net.lines[idx[g_]].src[0]) and kerb(seg):
+                T_ = net.lines[idx[g_]]; q = None
+                if LOOSE_KERB in ('end', 'move', 'carry') and T_.a['kind'] == 'crossing':
+                    q = min((T_.c[0][:2], T_.c[-1][:2]), key=lambda c_: math.hypot(c_[0] - p[0], c_[1] - p[1]))
+                    s2 = shapely.linestrings([p, q])
+                    if math.hypot(q[0] - p[0], q[1] - p[1]) > LOOSE or kerb(s2) or \
+                            (L.a['kind'] != 'crossing' and ct is not None and len(ct.query(s2, predicate='crosses'))): q = None
+                cr = carry(p, j, e, L) if q is None and LOOSE_KERB == 'carry' else None; acr = False
+                if cr is not None and (vk(*p[:2]), vk(*tp[:2])) in KERB_KEPT:   # KERB_GUARD: laid as before
+                    net.kerb_guarded.append((tuple(p), tuple(tp), L.a['kind'], L.src[0], T_.src[0])); cr = None; acr = True
+                if cr is not None:   # the join's other line, ending where it is joined, carried out of the road on the far side of
+                    eT = next((k for k in (0, -1) if math.hypot(T_.c[k][0] - tp[0], T_.c[k][1] - tp[1]) < 0.5), None)   # its
+                    crT = carry(T_.c[eT][:2], g_, eT, T_) if eT is not None else None   # middle line: the join is the way across
+                    if crT is not None and kerb.across(cr[2], crT[2], seg):
+                        net.kerb_across.append((tuple(p), tuple(tp), L.a['kind'], L.src[0], T_.src[0])); cr = None; acr = True
+                if cr is not None:   # refused, the line carried out of the road: met already beside it, or joined to it there
+                    net.kerb_carried.append((tuple(p), tuple(tp), cr[0], (float(cr[2][0]), float(cr[2][1])), round(float(cr[3]), 1),
+                                             L.a['kind'], L.src[0], T_.src[0], net.lines[idx[cr[1]]].src[0], i, e, idx[g_]))
+                    if cr[0] == 'met': continue
+                    g_ = cr[1]; tp = np.asarray(cr[2], float); seg = shapely.linestrings([p, tp])
+                elif acr: pass
+                elif q is None and LOOSE_KERB in ('move', 'carry'):
+                    net.kerb_kept.append((tuple(p), tuple(tp), L.a['kind'], L.src[0], T_.src[0]))
+                elif q is None:
+                    net.kerb_refused.append((tuple(p), tuple(tp), L.a['kind'], L.src[0], T_.src[0])); continue
+                else:
+                    net.kerb_moved.append((tuple(p), tuple(tp), (float(q[0]), float(q[1])), L.a['kind'], L.src[0], T_.src[0]))
+                    tp = np.asarray(q, float); seg = shapely.linestrings([p, tp])
             if wt is not None and L.z[0] != 't' and unbridged(seg, L.src[0] in OWN_STREET and net.lines[idx[g_]].src[0] in OWN_STREET):
                 wet_refused += 1; continue
             if judge is not None and L.z[0] != 't':
@@ -1594,11 +1769,70 @@ def loose_joins(net, ways, CW):
             new.append((i, e, idx[g_], tuple(tp)))
     net.stats['loose joins across a creek where a street crosses it'] = by_road
     if wt is not None: net.stats['loose joins refused across water'] = wet_refused
+    if kerb is not None: net.stats['loose joins refused along a carriageway inside it'] = len(net.kerb_refused)
+    if kerb is not None and LOOSE_KERB in ('end', 'move', 'carry'): net.stats["loose joins along a carriageway taken to a crossing's end"] = len(net.kerb_moved)
+    if kerb is not None and LOOSE_KERB in ('move', 'carry'): net.stats['loose joins along a carriageway kept, as no crossing end serves'] = len(net.kerb_kept)
+    if kerb is not None and LOOSE_KERB == 'carry':
+        net.stats['loose joins along a carriageway refused, the line meeting a walked line beside it'] = sum(c[2] == 'met' for c in net.kerb_carried)
+        net.stats['loose joins along a carriageway refused, the line joined to a walked line beside it'] = sum(c[2] == 'join' for c in net.kerb_carried)
+        net.stats['loose joins along a carriageway kept, the lines it joins leaving the road on either side'] = len(net.kerb_across)
+        if KERB_KEPT: net.stats['loose joins along a carriageway kept by the guard, as before'] = len(net.kerb_guarded)
     if CREEK_END: net.stats['loose joins across a creek whose line ends by a street'] = by_end
     if judge is not None:
         net.report['rail'] = dict(judge.n); net.stats.update({f'loose joins across a track: {k}': v for k, v in judge.n.items()})
         log('loose joins across a track', dict(judge.n))
     return new
+
+
+def kerb_judge(CW, ways):
+    """LOOSE_KERB's test of a loose join (a segment): whether it runs along a carriageway inside it. -> kerb(seg) -> bool"""
+    ks = [i for i, f in enumerate(CW) if f['c'] <= 5 and not f['deck'] and not f['tn']]
+    KL = np.asarray([shapely.linestrings(ways[i]) for i in ks], dtype=object)
+    KP = np.asarray([shapely.buffer(g, max(CW[i]['w'] / 2 - KERB_IN, 0.3), cap_style='flat') for g, i in zip(KL, ks)], dtype=object)
+    tree = STRtree(KP) if len(KP) else None; cos = math.cos(math.radians(KERB_ANGLE))
+
+    def kerb(seg):
+        ln = float(shapely.length(seg))
+        if tree is None or ln < KERB_MIN: return False
+        h = tree.query(seg, predicate='intersects')
+        if not len(h) or float(shapely.length(shapely.intersection(seg, shapely.union_all(KP[h])))) < KERB_INSIDE * ln: return False
+        m = shapely.line_interpolate_point(seg, 0.5, normalized=True); g = KL[h[int(np.argmin(shapely.distance(KL[h], m)))]]
+        s_ = float(shapely.line_locate_point(g, m))
+        if s_ < KERB_AWAY or s_ > float(g.length) - KERB_AWAY: return False
+        a, b = shapely.get_coordinates(shapely.line_interpolate_point(g, [max(s_ - 1, 0.0), min(s_ + 1, float(g.length))]))
+        u = b - a; v = np.diff(shapely.get_coordinates(seg), axis=0)[0]
+        return abs(float(u @ v)) >= cos * float(np.hypot(*u)) * ln
+    kerb.inside = lambda P: tree is not None and bool(len(tree.query(P, predicate='intersects')))
+
+    def across(a, b, seg):   # whether a and b lie on either side of the middle line of the carriageway seg runs along
+        h = tree.query(seg, predicate='intersects') if tree is not None else []
+        if not len(h): return False
+        m = shapely.line_interpolate_point(seg, 0.5, normalized=True); g = KL[h[int(np.argmin(shapely.distance(KL[h], m)))]]
+        return bool(shapely.intersects(shapely.linestrings([a, b]), g))
+    kerb.across = across
+    return kerb
+
+
+def kerb_guard(net):
+    """KERB_GUARD: the joins along the kerb that LOOSE_KERB's carry refused (net.kerb_carried) whose two points, the line's end
+    and the point on the line it would have joined, are not within the join's length and KERB_DETOUR of each other by walking
+    on the network built without them. -> ({(vk(p), vk(tp))}, a report: [((latitude, longitude), the join's metres, the walk's
+    metres or None)] for those kept)"""
+    import geo as G_
+    g = WalkGraph(net); keep = set(); rep = []
+    for c in getattr(net, 'kerb_carried', ()):
+        p, tp, i, e, t = c[0], c[1], c[9], c[10], c[11]
+        if i not in g.of_line or t not in g.of_line or not g.of_line[i]: continue
+        ks = g.of_line[i]; u = g.A[ks[0]] if e == 0 else g.B[ks[-1]]
+        d = float(shapely.line_locate_point(shapely.linestrings(np.asarray(net.lines[t].c)[:, :2]), shapely.points(tp[0], tp[1])))
+        on = g.node_on(t, d, tp[:2])
+        if on is None: continue
+        jl = math.hypot(tp[0] - p[0], tp[1] - p[1]); w = g.reach(u, jl + KERB_DETOUR).get(on[0])
+        if w is None:
+            keep.add((vk(*p[:2]), vk(*tp[:2]))); lo, la = G_.inv(float(p[0]), float(p[1]))
+            rep.append(((round(float(la), 5), round(float(lo), 5)), round(jl, 1), None))
+    log('joins along the kerb the guard keeps', len(keep), 'of', len(getattr(net, 'kerb_carried', ())))
+    return keep, rep
 
 
 def link_guard(net):
@@ -1635,6 +1869,266 @@ def link_guard(net):
         lo, la = G_.inv(float(p[0]), float(p[1])); rep.append((oid, why, (round(float(la), 5), round(float(lo), 5))))
     log('links whose footpaths would cut something off, walked as before:', len(rep), collections.Counter(r[1] for r in rep))
     return set(bad), rep
+
+
+def levels_of(v):
+    """The levels a level tag names (`0;1` both, `-1` one), or None for none or one not read."""
+    if v is None: return None
+    try: return {float(x) for x in str(v).replace(',', ';').split(';') if x.strip()} or None
+    except ValueError: return None
+
+
+def spine_graph(R):
+    """The middle of an area, near enough its medial axis: the Voronoi edges of points along its outline (every metre, or less
+    in a narrow one) that lie wholly inside it. -> (XY of the vertices, edges as (i, j, length))"""
+    per = float(shapely.length(shapely.boundary(R))); step = min(1.0, max(0.25, float(R.area) / max(per, 1e-6)))
+    pts = np.unique(np.round(shapely.get_coordinates(shapely.segmentize(shapely.boundary(R), step)), 3), axis=0)
+    if len(pts) < 4: return np.zeros((0, 2)), []
+    E = shapely.get_parts(shapely.voronoi_polygons(shapely.multipoints(pts), only_edges=True, extend_to=R))
+    shapely.prepare(R); E = E[shapely.within(E, R)]
+    if not len(E): return np.zeros((0, 2)), []
+    co, ix = shapely.get_coordinates(E, return_index=True)
+    first = np.searchsorted(ix, np.arange(len(E))); last = np.searchsorted(ix, np.arange(len(E)), side='right') - 1
+    ends = np.concatenate([co[first], co[last]])
+    XY, inv = np.unique(np.round(ends, 4), axis=0, return_inverse=True); inv = inv.ravel(); n = len(E)
+    adj = collections.defaultdict(dict)
+    for a, b in zip(inv[:n].tolist(), inv[n:].tolist()):
+        if a != b: adj[a][b] = adj[b][a] = float(np.hypot(*(XY[a] - XY[b])))
+    rad = shapely.distance(shapely.boundary(R), shapely.points(XY))
+    for _ in range(20):   # spurs: a branch from a fork to the outline shorter than SPUR_K times the area's half width at the
+        spurs = collections.defaultdict(list)   # fork (a rectangle's corners; a bend's twigs), all found before any goes, and
+        for v in [v for v in adj if len(adj[v]) == 1]:   # again until none is left
+            ch, ln = [v], 0.0
+            while len(ch) == 1 or len(adj[ch[-1]]) == 2:
+                nx = [x for x in adj[ch[-1]] if len(ch) == 1 or x != ch[-2]]
+                if not nx: break
+                ln += adj[ch[-1]][nx[0]]; ch.append(nx[0])
+                if len(adj[ch[-1]]) != 2: break
+            if len(adj[ch[-1]]) >= 3 and ln < SPUR_K * float(rad[ch[-1]]): spurs[ch[-1]].append((ln, ch))
+        if not spurs: break
+        for f, sp in spurs.items():   # a fork keeps one branch at least: where every branch is a spur (a square), the longest
+            if len(sp) == len(adj[f]): sp = sorted(sp, key=lambda t: t[0])[:-1]
+            for ln, ch in sp:
+                for a_, b_ in zip(ch, ch[1:]): adj[a_].pop(b_, None); adj[b_].pop(a_, None)
+    ed = [(a, b, ln) for a in adj for b, ln in adj[a].items() if a < b]
+    return XY, ed
+
+
+def plaza_spines(net, box=None):
+    """PLAZA_SPINE: lines down the middle of pedestrian areas that people cannot walk across as the network is, each joined to
+    the points where walked links meet the area (a link's end within PLAZA_NEAR of it, the link leaving it; or where a link
+    crosses its outline more than 3 m from an end). An area is given them where two of its points that see each other across
+    it (the straight line within the area grown by 1 m, less the buildings in it that cover under half of it) walk more than
+    PLAZA_GAIN farther round than straight. Its middle is `spine_graph`'s, pruned to what joins those points; each point is
+    joined to the nearest vertex of it the area lets it see. Laid as pedestrian ways (`mall`), their source ('p', the area's
+    index, 13) and the joins to the points ('p', index, 14). -> a report: the areas given lines, and those left out, by why"""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import dijkstra
+    from scipy.spatial import cKDTree
+    import geo as G_
+    plazas = [g for g, c in S['AREAS'] if c == 'plaza']   # an area's index is its place among all the state's, in a box too
+    TG = S.get('PLAZA_TAGS') or []; tt = STRtree([t[0] for t in TG]) if TG else None
+    BLD = S.get('PLAZA_BLD') or []; bt = STRtree(BLD) if len(BLD) else None
+    LVL = {r[16][0]: levels_of(r[16][1].get('level')) for r in S['road'] if r[16][1].get('level') is not None}
+    W = [i for i, L in enumerate(net.lines) if L.a['walk']]
+    WG = np.asarray([shapely.linestrings(np.asarray(net.lines[i].c)[:, :2]) for i in W], dtype=object); wt = STRtree(WG)
+    g = WalkGraph(net); kd = cKDTree(g.XY)
+    live = [k for k in range(len(g.A)) if k not in g.gone]
+    A_ = np.array([g.A[k] for k in live], int); B_ = np.array([g.B[k] for k in live], int); Ln = np.maximum([g.LEN[k] for k in live], 0.01)
+    uu, vv, ww = np.concatenate([A_, B_]), np.concatenate([B_, A_]), np.concatenate([Ln, Ln])
+    o = np.lexsort((ww, vv, uu)); uu, vv, ww = uu[o], vv[o], ww[o]   # two links with the same ends: the shorter (coo sums them)
+    k1 = np.ones(len(uu), bool); k1[1:] = (uu[1:] != uu[:-1]) | (vv[1:] != vv[:-1])
+    M = coo_matrix((ww[k1], (uu[k1], vv[k1])), shape=(g.nn, g.nn)).tocsr()
+    rep = dict(laid=[], out=collections.Counter()); new = []
+    def ll(p): lo, la = G_.inv(float(p[0]), float(p[1])); return (round(float(la), 5), round(float(lo), 5))
+    for ai, P in enumerate(plazas):
+        if P.area < PLAZA_MIN or (box is not None and not box.intersects(P)): continue
+        tags = {}
+        if tt is not None:
+            hit = tt.query(P.representative_point(), predicate='intersects').tolist()
+            if hit: tags = TG[min(hit, key=lambda h: abs(TG[h][0].area - P.area))][1]
+        if tags.get('bridge', 'no') != 'no' or tags.get('man_made') == 'bridge' or tags.get('location') in ('roof', 'rooftop') or \
+                tags.get('building') == 'roof': rep['out']['on a bridge or deck'] += 1; continue
+        if tags.get('tunnel', 'no') != 'no': rep['out']['in a tunnel'] += 1; continue
+        alv = levels_of(tags.get('level')) or {0.0}
+        B = P.buffer(PLAZA_NEAR); shapely.prepare(B); room = P.buffer(1.0); bs = []
+        if bt is not None:
+            bs = [BLD[h] for h in bt.query(P, predicate='intersects').tolist() if shapely.area(shapely.intersection(BLD[h], P)) < 0.5 * P.area]
+            if bs: room = room.difference(shapely.union_all(bs))
+        pts, why = [], None   # (x, y, line, distance along it or None for its end)
+        for q in wt.query(B, predicate='intersects').tolist():
+            i = W[q]; L = net.lines[i]; G1 = WG[q]
+            if shapely.within(G1, B): continue
+            ends = [(e, L.c[e]) for e in (0, -1) if shapely.intersects(B, shapely.points(L.c[e][0], L.c[e][1]))]
+            if L.z[0] != 'g':
+                if ends: why = 'met off the ground (a deck or a tunnel)'; break
+                continue
+            lv = LVL.get(L.src[1]) if L.src[0] == 'w' else None
+            if ends and not ((lv or {0.0}) & alv): why = 'at another level than a way that meets it'; break
+            for e, c in ends: pts.append((float(c[0]), float(c[1]), i, None))
+            X = shapely.intersection(G1, shapely.boundary(P)); tot = float(G1.length)
+            for xy in shapely.get_coordinates(X):
+                d = float(shapely.line_locate_point(G1, shapely.points(*xy)))
+                if min(d, tot - d) >= 3.0: pts.append((float(xy[0]), float(xy[1]), i, d))
+        if why: rep['out'][why] += 1; continue
+        keep = []
+        for p in pts:
+            if all(math.hypot(p[0] - q[0], p[1] - q[1]) > 2.0 for q in keep): keep.append(p)
+        pts = keep[:PLAZA_MAXP]
+        if len(pts) < 2: rep['out']['met at fewer than two points'] += 1; continue
+        ends = []   # each point's (node, node, metres to each)
+        for x, y, i, d in pts:
+            if d is None: _, u = kd.query((x, y)); ends.append((int(u), int(u), 0.0, 0.0)); continue
+            k = next((k for k in g.of_line[i] if g.LO[k] - 1e-6 <= d <= g.HI[k] + 1e-6), None)
+            ends.append((g.A[k], g.B[k], d - g.LO[k], g.HI[k] - d) if k is not None else (0, 0, math.inf, math.inf))
+        src = sorted({e[0] for e in ends} | {e[1] for e in ends}); ix = {u: n for n, u in enumerate(src)}
+        span = max(float(np.hypot(*(np.array(P.bounds[2:]) - np.array(P.bounds[:2])))), 10.0)
+        Dn = dijkstra(M, directed=False, indices=src, limit=3 * span + 2000)
+        shapely.prepare(room); XY = np.array([(p[0], p[1]) for p in pts]); far = None
+        for a in range(len(pts)):
+            for b in range(a + 1, len(pts)):
+                s_ = float(np.hypot(*(XY[a] - XY[b])))
+                if s_ <= 1.0 or not shapely.covers(room, shapely.linestrings([XY[a], XY[b]])): continue
+                ea, eb = ends[a], ends[b]
+                w = min(ea[2] + Dn[ix[ea[0]], eb[0]] + eb[2], ea[2] + Dn[ix[ea[0]], eb[1]] + eb[3],
+                        ea[3] + Dn[ix[ea[1]], eb[0]] + eb[2], ea[3] + Dn[ix[ea[1]], eb[1]] + eb[3])
+                if pts[a][2] == pts[b][2] and pts[a][3] is not None and pts[b][3] is not None: w = min(w, abs(pts[a][3] - pts[b][3]))
+                if w > s_ + PLAZA_GAIN and (far is None or w - s_ > far[0]): far = (w - s_, s_, w)
+        if far is None: rep['out']['walked across within PLAZA_GAIN'] += 1; continue
+        R = P.difference(shapely.union_all(bs)) if bt is not None and bs else P
+        V, ed = spine_graph(R)
+        if not ed: rep['out']['no middle found'] += 1; continue
+        adj = collections.defaultdict(dict)
+        for a, b, ln in ed: adj[a][b] = ln; adj[b][a] = ln
+        kv = sorted(adj); vk_ = cKDTree(V[kv]); att = {}
+        for n, (x, y, i, d) in enumerate(pts):   # the nearest vertex of the middle the point sees
+            dd, qq = vk_.query((x, y), k=min(12, len(kv)))
+            for q in np.atleast_1d(qq).tolist():
+                v = kv[q]
+                if shapely.covers(room, shapely.linestrings([(x, y), tuple(V[v])])): att[n] = v; break
+        T = set(att.values())
+        leaves = [v for v in adj if len(adj[v]) == 1 and v not in T]
+        while leaves:   # prune the middle to what joins the points
+            v = leaves.pop()
+            if v not in adj or len(adj[v]) != 1 or v in T: continue
+            (u,) = adj[v]; del adj[u][v]; del adj[v]
+            if len(adj[u]) == 1 and u not in T: leaves.append(u)
+            elif not adj[u]: del adj[u]
+        for v in [v for v in adj if not adj[v]]: del adj[v]
+        comp, todo = {}, list(adj)   # keep the parts of the middle that hold a point
+        for v0 in todo:
+            if v0 in comp: continue
+            comp[v0] = v0; st = [v0]
+            while st:
+                v = st.pop()
+                for x in adj[v]:
+                    if x not in comp: comp[x] = v0; st.append(x)
+        held = {comp[v] for v in T if v in comp}
+        for v in [v for v in adj if comp[v] not in held]: del adj[v]
+        if not adj or len(T) < 2: rep['out']['no middle found'] += 1; continue
+        stop = {v for v in adj if len(adj[v]) != 2 or v in T}; seen = set(); chains = []
+        for a in stop:
+            for b in list(adj[a]):
+                if (a, b) in seen: continue
+                ch = [a, b]; seen |= {(a, b), (b, a)}
+                while ch[-1] not in stop:
+                    nx = next(x for x in adj[ch[-1]] if x != ch[-2]); seen |= {(ch[-1], nx), (nx, ch[-1])}; ch.append(nx)
+                chains.append(ch)
+        # laid where no walking line on the ground runs already (within PLAZA_ALONG): a stretch along a mapped way down the
+        # area's middle is that way's; an end the cut leaves beside a line is taken onto it, and the line cut there
+        on = [W[q] for q in wt.query(B, predicate='intersects').tolist() if net.lines[W[q]].z[0] == 'g']
+        OG = [shapely.linestrings(np.asarray(net.lines[i].c)[:, :2]) for i in on]
+        EX = shapely.union_all(shapely.buffer(np.asarray(OG, dtype=object), PLAZA_ALONG)) if OG else None
+        sm, laid = 0.0, []
+        def lay(line, part):
+            nonlocal sm
+            for q in (shapely.get_parts(shapely.difference(line, EX)) if EX is not None else [line]):
+                if float(q.length) < 1.0: continue
+                c = shapely.get_coordinates(q).copy()
+                for k in (0, -1):
+                    if not OG: break
+                    pk = shapely.points(*c[k]); dd = shapely.distance(np.asarray(OG, dtype=object), pk); m = int(np.argmin(dd))
+                    if dd[m] <= PLAZA_ALONG + 0.05:
+                        t = shapely.get_coordinates(shapely.line_interpolate_point(OG[m], shapely.line_locate_point(OG[m], pk)))[0]
+                        c[k] = t; net.split(on[m], (float(t[0]), float(t[1])))
+                j = net.add([tuple(p) for p in c], attrs('mall', True, False, 0), ('g',), ('p', ai, part, 0))
+                if j is not None: new.append(j); sm += float(cum(np.asarray(c))[-1]); laid.append(c.tolist())
+        for ch in chains: lay(shapely.simplify(shapely.linestrings(V[ch]), 0.3), 13)
+        for n, v in att.items():
+            x, y, i, d = pts[n]
+            if math.hypot(V[v][0] - x, V[v][1] - y) > 0.05: lay(shapely.linestrings([(x, y), tuple(V[v])]), 14)
+        c0 = shapely.get_coordinates(P.centroid)[0]
+        rep['laid'].append(dict(area=ai, m2=round(P.area), points=len(pts), joined=len(att), m=round(sm, 1), at=ll(c0),
+                                worst=(round(far[1], 1), round(far[2], 1) if np.isfinite(far[2]) else None), lines=laid))
+    # the lines laid noded with the walking lines on the ground they cross (a mapped footway across the area, one another)
+    new = [i for i in new if i is not None]   # Net.add lays nothing shorter than 5 cm
+    NG = [shapely.linestrings(np.asarray(net.lines[i].c)[:, :2]) for i in new]; nod = 0
+    if new:
+        on = [i for i, L in enumerate(net.lines) if L.a['walk'] and L.z[0] == 'g']
+        OG = np.asarray([shapely.linestrings(np.asarray(net.lines[i].c)[:, :2]) for i in on], dtype=object); ot = STRtree(OG)
+        for i, G1 in zip(new, NG):
+            for q in ot.query(G1, predicate='intersects').tolist():
+                j = on[q]
+                if j == i: continue
+                for xy in shapely.get_coordinates(shapely.intersection(G1, OG[q])):
+                    p = (float(xy[0]), float(xy[1]))
+                    if min(math.hypot(p[0] - c[0], p[1] - c[1]) for c in (net.lines[i].c[0], net.lines[i].c[-1], net.lines[j].c[0], net.lines[j].c[-1])) < SNAP: continue
+                    net.split(i, p); net.split(j, p); nod += 1
+    rep['noded'] = nod
+    net.stats['pedestrian areas given lines down their middle'] = len(rep['laid'])
+    net.stats['metres laid down pedestrian areas'] = round(sum(r['m'] for r in rep['laid']))
+    log('pedestrian areas given lines down their middle:', len(rep['laid']), round(sum(r['m'] for r in rep['laid'])), 'm; left out:', dict(rep['out']))
+    return rep
+
+
+def buried_up(net, g):
+    """BURIED_UP: each piece off the main walking piece holding a mapped way wholly below the street (`below`) joined to the main
+    piece where a station's entrance is: from the piece's node nearest the entrance to the entrance's node (a marked node on the
+    main piece within 3.5 m of an `entrance` stop), the nearest such entrance within BURIED_REACH, by a link laid in a tunnel (no
+    walker drawn on it), as a lift's shaft is, its source a stop's connector's: ('s', the entrance's id, 12, 0).
+    -> dict(joined=[(piece m, link m, (lat, lon) of the entrance)], unjoined=[(piece m, (lat, lon) of its first node)])"""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    from scipy.spatial import cKDTree
+    import geo as G_
+    BELOW = {r[16][0] for r in S['road'] if below(r[16][1])}
+    live = [k for k in range(len(g.A)) if k not in g.gone]
+    A_ = np.array([g.A[k] for k in live], int); B_ = np.array([g.B[k] for k in live], int)
+    _, lab = connected_components(coo_matrix((np.ones(len(live)), (A_, B_)), shape=(g.nn, g.nn)), directed=False)
+    km = np.bincount(lab[A_], weights=[g.LEN[k] for k in live], minlength=lab.max() + 1); main = int(np.argmax(km))
+    held = collections.defaultdict(float)   # piece -> metres of ways below the street
+    for k in live:
+        L = net.lines[g.LINE[k]] if g.LINE[k] >= 0 else None
+        if L is not None and L.src[0] == 'w' and L.src[1] in BELOW and lab[g.A[k]] != main: held[int(lab[g.A[k]])] += g.LEN[k]
+    ents = [(x, y, sid) for sk, x, y, co, sid, tg in S.get('stop') or [] if sk == 'entrance']
+    on_main = np.flatnonzero((lab[:g.nn] == main) & np.asarray(g.mark[:g.nn], bool))
+    kd = cKDTree(g.XY[on_main]) if len(on_main) else None
+    E = []   # (x, y, entrance id, its node)
+    for x, y, sid in ents:
+        if kd is None: break
+        d, q = kd.query((x, y))
+        if d <= 3.5: E.append((x, y, sid, int(on_main[q])))
+    ekd = cKDTree(np.array([g.XY[e[3]] for e in E])) if E else None
+    nodes = collections.defaultdict(list)
+    for u in range(g.nn):
+        if int(lab[u]) in held: nodes[int(lab[u])].append(u)
+    out = dict(joined=[], unjoined=[])
+    def ll(p): lo, la = G_.inv(float(p[0]), float(p[1])); return (round(float(la), 5), round(float(lo), 5))
+    for pc in sorted(held, key=lambda c_: -held[c_]):
+        us = nodes[pc]; m = round(float(sum(g.LEN[k] for k in live if lab[g.A[k]] == pc)), 1)
+        best = None
+        if ekd is not None:
+            d, q = ekd.query(g.XY[us], distance_upper_bound=BURIED_REACH)
+            for u, d_, q_ in zip(us, d, q):
+                if np.isfinite(d_) and (best is None or d_ < best[0]): best = (float(d_), u, E[int(q_)])
+        if best is None: out['unjoined'].append((m, ll(g.XY[us[0]]))); continue
+        d_, u, (x, y, sid, v) = best
+        net.add([tuple(float(c) for c in g.XY[u]), tuple(float(c) for c in g.XY[v])], attrs('path', True, False, 0), ('t',), ('s', sid, 12, 0))
+        out['joined'].append((m, round(d_, 1), ll(g.XY[v])))
+    net.stats['pieces below the street joined up to an entrance'] = len(out['joined'])
+    net.stats['pieces below the street with no entrance near'] = len(out['unjoined'])
+    log('pieces below the street joined up to a station entrance:', len(out['joined']), out['joined'][:20], '; none near:', out['unjoined'][:20])
+    return out
 
 
 def rail_stations(net, g):
@@ -2327,8 +2821,10 @@ def unwalk_beside(net, g, beside, CW, ways, bld=None, nowalk=None):
     OWN, dropped, made = {}, {}, {}   # piece -> its side; side -> what was taken; join piece -> its side
     dead_joins = set()
 
-    def longest(t):   # the most a walk from t to a node within BESIDE_REACH lengthens, against the network as built
+    def longest(t, prev=None):   # the most a walk from t to a node within BESIDE_REACH lengthens, against the network as built
         d0 = g.reach(t, BESIDE_REACH, orig=True); d1 = g.reach(t, BESIDE_REACH + BESIDE_DETOUR); w = 0.0
+        for x, a in (prev or {}).items():   # BESIDE_PREV: or against the network as the sides before left it, if shorter there
+            if a < d0.get(x, math.inf): d0[x] = a
         for x, a in d0.items():
             if x != t and walked(x): w = max(w, d1.get(x, math.inf) - a)
         return w
@@ -2348,6 +2844,7 @@ def unwalk_beside(net, g, beside, CW, ways, bld=None, nowalk=None):
         rid = sum(g.LEN[k] for k in G); why, worst = None, 0.0
         if any(u < g.nn and g.mark[u] and not g.at(u, R) for u in nodes): why = 'a station, stop or wharf on it'
         new, cut_, joins = [], [], []
+        prev = {u: g.reach(u, BESIDE_REACH) for u in nodes if u < g.nn and walked(u)} if BESIDE_PREV and why is None else {}
         if why is None:
             g.gone |= R
             for u in nodes:
@@ -2363,7 +2860,7 @@ def unwalk_beside(net, g, beside, CW, ways, bld=None, nowalk=None):
                 joins.append((kj, tuple(g.xy(u)), tuple(fp), i, round(ln, 1)))
             if why is None:
                 for t in [u for u in nodes if u < g.nn and walked(u)]:
-                    worst = max(worst, longest(t))
+                    worst = max(worst, longest(t, prev.get(t)))
                     if worst > BESIDE_DETOUR + 1e-6: why = 'a longer walk without it'; break
             if why is not None:   # undo: the cuts first, as a piece cut twice is among the pieces made
                 for i, was, ks in reversed(cut_):
@@ -2945,6 +3442,11 @@ BESIDE_SHARE = 0.75                   # a service way with a mapped path beside 
 BESIDE_DETOUR = 30.0                  # metres: the most a walk from a place the rule touches may lengthen (`unwalk_beside`), a
                                       # crossing to a path 11 m off at each end and some slack
 BESIDE_REACH = 250.0                  # metres: the walks from those places measured, to every node this near on the network as built
+BESIDE_PREV = True                    # a side is also judged against the network as the sides before it left it, joins
+                                      # made included, so a side whose lines carry a join made for another (`b`) keeps its walkers
+                                      # where dropping it, and the join with it, lengthens a walk by more than BESIDE_DETOUR. At
+                                      # Box Hill (-37.8129, 145.1404) a 2 m join made for one edge of a service way went with the
+                                      # other edge, and walks were 52 to 61 m longer than with it (on in the bake, 10 December)
 BLD_NEAR = 25.0                       # metres: the buildings this near a service way are kept for the network (`service_buildings`)
 CUT_OFF_REACH = 18.0                  # metres: how far a loose end of a piece the car park rule cuts off is joined to the main piece
                                       # (`join_cut_off`): farther than LOOSE, as Haig Street's footpaths (Southbank) meet the
@@ -3225,6 +3727,7 @@ if __name__ == '__main__':
     elif cmd == 'tiles':   # STATE OUT [south,west,north,east]: bake p tiles into OUT/p and name them in OUT/meta.json
         ST, OUT = sys.argv[2], sys.argv[3]
         S = pickle.load(open(ST, 'rb')); box = inside = None
+        if PLAZA_SPINE and 'PLAZA_TAGS' not in S: S['PLAZA_TAGS'] = plaza_tags(S['GEO'])   # a state written before they were kept
         if len(sys.argv) > 4:
             from geo import fwd
             s_, w_, n_, e_ = map(float, sys.argv[4].split(','))

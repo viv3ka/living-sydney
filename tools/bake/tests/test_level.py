@@ -1,0 +1,115 @@
+"""`paths.LEVEL_BURIED` and BURIED_UP (on in the bake since round 17): a residential street east-west, its footpaths the bake's own, and an indoor
+footway tagged level=-3 (no tunnel tag) running north-south under it, as an underground station's passage is mapped. Off, the
+passage is laid on the ground and the street's footpaths are noded with it where they cross; on, it is laid as in a tunnel,
+drawn with the tunnel flag, and meets nothing at the street. `below` reads the level tag. Needs numpy, shapely and scipy (the
+bake's Python: .geo/venv/bin/python -m unittest discover -s tools/bake/tests)."""
+import os, sys, tempfile, unittest
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, '..'))
+try:
+    import numpy as np
+    import shapely
+    from shapely.geometry import LineString, box
+    import scipy  # noqa: F401
+    import paths
+except ImportError:
+    paths = None
+
+
+def made_up(stop=()):
+    road, ROADS = [], []
+    def way(oid, pts, c, hw, t=None, w=None):
+        g = LineString(pts); t = dict(t or {})
+        road.append((g, c, False, False, False, '0', '', '', '', '', '', '', hw, '', '', {}, (oid, t)))
+        ROADS.append((g, c, 0, w or (9.0 if c == 5 else 1.8), False, 0, False, 2, '', False))
+    way(1, [(-200, 0), (0, 0), (200, 0)], 5, 'residential')
+    way(2, [(0, -40), (0, 40)], 8, 'footway', {'indoor': 'yes', 'level': '-3'})
+    CELL, GX0, GN0, n = 2.0, -300.0, -300.0, 301
+    return dict(road=road, sign=[], stop=list(stop), ROADS=ROADS, PROF={}, HG=np.zeros((n, n), 'f4'), CELL=CELL, GX0=GX0, GN0=GN0,
+                crossings=None, CROSS_DIR={}, AREAS=[(box(-300, -300, 300, 300), 'residential')], area_order=['residential'],
+                LIMIT=box(-300, -300, 300, 300), GEO=tempfile.mkdtemp(),
+                WIDTH={0: 3.7, 1: 3.6, 2: 3.5, 3: 3.4, 4: 3.4, 5: 3.2, 6: 3.0, 7: 3.0, 8: 2.0, 9: 2.4},
+                DEFL={0: 3, 1: 2, 2: 3, 3: 2, 4: 2, 5: 2, 6: 1, 7: 2, 8: 1, 9: 1})
+
+
+def lines(on):
+    paths.S = made_up(); was = paths.LEVEL_BURIED; paths.LEVEL_BURIED = on
+    try: return paths.build().lines
+    finally: paths.LEVEL_BURIED = was
+
+
+def met(Ls):
+    """The points where the passage (way 2) and a footpath of the bake's are cut to meet (their split points)."""
+    cuts = lambda L: {(round(p[0], 2), round(p[1], 2)) for _, p in L.splits}
+    P = set().union(*[cuts(L) for L in Ls if L.src[0] == 'w' and L.src[1] == 2])
+    return sorted(P & set().union(*[cuts(L) for L in Ls if L.src[0] == 'f']))
+
+
+@unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
+class Level(unittest.TestCase):
+    @classmethod
+    def setUpClass(c): c.off, c.on = lines(False), lines(True)
+
+    def test_below(s):
+        s.assertTrue(paths.below({'level': '-3'})); s.assertTrue(paths.below({'level': '-2;-1'}))
+        s.assertFalse(paths.below({'level': '-1;0'})); s.assertFalse(paths.below({'level': '0'})); s.assertFalse(paths.below({}))
+        s.assertFalse(paths.below({'level': 'B1'}))
+
+    def test_off_noded_with_the_footpaths(s):
+        s.assertEqual(len(met(s.off)), 2)
+        s.assertTrue(all(L.z[0] == 'g' for L in s.off if L.src[0] == 'w' and L.src[1] == 2))
+
+    def test_on_laid_as_in_a_tunnel(s):
+        P = [L for L in s.on if L.src[0] == 'w' and L.src[1] == 2]
+        s.assertTrue(P); s.assertTrue(all(L.z[0] == 't' and L.a['tunnel'] for L in P))
+        s.assertEqual(met(s.on), [])
+
+    def test_the_bake_has_it_on(s): s.assertTrue(paths.LEVEL_BURIED)
+
+
+def pieces(Ls):
+    """The walking network's pieces, as sets of the lines' sources, from the lines' ends (rounded to the centimetre)."""
+    up = {}
+    def find(x):
+        while up.get(x, x) != x: x = up[x]
+        return x
+    key = lambda p: (round(p[0], 2), round(p[1], 2))
+    for L in Ls:
+        if not L.a['walk']: continue
+        pts = [key(L.c[0]), key(L.c[-1])] + [key(p) for _, p in L.splits]
+        for q in pts[1:]: up[find(q)] = find(pts[0])
+    out = {}
+    for L in Ls:
+        if L.a['walk']: out.setdefault(find(key(L.c[0])), set()).add(L.src[:2])
+    return list(out.values())
+
+
+@unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
+class Up(unittest.TestCase):
+    """BURIED_UP, with LEVEL_BURIED: the passage, cut off from the street once laid as in a tunnel, is joined to the main
+    piece at the station's entrance on the street's north footpath, 20 m east, by a link laid in a tunnel."""
+    @staticmethod
+    def run_(up):
+        paths.S = made_up([('entrance', 20.0, 8.0, None, 501, {'railway': 'subway_entrance'})])
+        was = paths.LEVEL_BURIED, paths.BURIED_UP; paths.LEVEL_BURIED, paths.BURIED_UP = True, up
+        try: net = paths.build(); return net, net.lines
+        finally: paths.LEVEL_BURIED, paths.BURIED_UP = was
+
+    def test_joined_up_at_the_entrance(s):
+        net, Ls = s.run_(True)
+        J = [L for L in Ls if L.src[0] == 's' and L.src[2] == 12]
+        s.assertEqual(len(J), 1); s.assertEqual(J[0].src[1], 501); s.assertEqual(J[0].z, ('t',))
+        s.assertEqual([round(v, 1) for v in J[0].c[0]], [0.0, 40.0])   # the passage's end nearest the entrance
+        s.assertLess(abs(J[0].c[-1][0] - 20.0), 0.01)                 # the entrance's node, on the north footpath or at the entrance
+        P = [p for p in pieces(Ls) if ('w', 2) in p]; s.assertEqual(len(P), 1)
+        s.assertTrue(any(x[0] == 'f' for x in P[0]))                  # one piece with the street's footpaths
+        s.assertEqual(net.stats['pieces below the street joined up to an entrance'], 1)
+
+    def test_off_the_passage_is_a_piece_apart(s):
+        net, Ls = s.run_(False)
+        s.assertFalse([L for L in Ls if L.src[0] == 's' and L.src[2] == 12])
+        P = [p for p in pieces(Ls) if ('w', 2) in p]; s.assertEqual(len(P), 1); s.assertFalse(any(x[0] == 'f' for x in P[0]))
+
+    def test_the_bake_has_it_on(s): s.assertTrue(paths.BURIED_UP)
+
+
+if __name__ == '__main__': unittest.main()

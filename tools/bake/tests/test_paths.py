@@ -3,7 +3,7 @@ meeting one of them, a footpath mapped beside one stretch, a street with no foot
 path that meets a street between its junctions, and a bus stop, all on ground rising 2% to the east. Needs numpy, shapely and
 scipy, so it runs with the bake's Python (.geo/venv/bin/python -m unittest discover -s tools/bake/tests) and is skipped by a
 Python without them."""
-import collections, os, sys, tempfile, unittest
+import collections, math, os, sys, tempfile, unittest
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, '..'))
 try:
     import numpy as np
@@ -664,6 +664,31 @@ class RuleGraph(unittest.TestCase):
         s.assertTrue(all(L.a['walk'] for L in net.lines))
 
 
+    def test_a_side_that_takes_a_join_made_for_the_other_is_judged_with_the_join(s):
+        # Box Hill (-37.8129, 145.1404), made up: a drive's two edges run north from a tip 4 m above a footway (y 0) to a path
+        # across its head (y 40), and meet nothing else at the tip. Dropping the west edge (3) leaves the tip a dead end, joined
+        # to the footway 4 m off; the east edge (4) carries that join with it. Against the network as built (no join) its drop
+        # lengthens no walk; against the network the west edge's drop left, the walk from the footway below the tip to the
+        # drive's head is 40 m by the join and 100 m without. BESIDE_PREV keeps the east edge and the join; off, both go
+        def run(prev):
+            net = s.net((('r', 1, 3, 0), [(0, 4), (-2.5, 9), (-2.5, 35), (0, 40)], []),
+                        (('r', 1, 4, 0), [(0, 4), (2.5, 9), (2.5, 35), (0, 40)], []),
+                        (('w', 2, 0, 0), [(-30, 0), (30, 0)], []), (('w', 3, 0, 0), [(-30, 40), (0, 40), (30, 40)], [(0, 40)]),
+                        (('f', 4, 0, 0), [(-30, 0), (-30, 40)], []), (('f', 5, 0, 0), [(30, 0), (30, 40)], []))
+            g = paths.WalkGraph(net); CW = [dict(oid=1, w=5.0, c=6, deck=False, tn=False)]
+            old = paths.BESIDE_PREV; paths.BESIDE_PREV = prev
+            try: rep = paths.unwalk_beside(net, g, {1: False}, CW, [np.array([(0.0, 4.0), (0.0, 40.0)])])
+            finally: paths.BESIDE_PREV = old
+            return rep, net
+        rep, net = run(True)
+        s.assertEqual([d[:2] for d in rep['dropped']], [(1, 3)]); s.assertEqual([k[:3] for k in rep['kept']], [(1, 4, 'a longer walk without it')])
+        s.assertEqual([(j[0], j[1], tuple(np.round(j[2], 1)), tuple(np.round(j[3], 1))) for j in rep['joins']], [(1, 3, (0.0, 4.0), (0.0, 0.0))])
+        s.assertEqual(len([L for L in net.lines if L.src[0] == 'b']), 1)
+        rep, net = run(False)
+        s.assertEqual([d[:2] for d in rep['dropped']], [(1, 3), (1, 4)]); s.assertEqual(rep['kept'], [])
+        s.assertFalse([L for L in net.lines if L.src[0] == 'b'])
+
+
 @unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
 class LooseAcrossWater(unittest.TestCase):
     """`loose_joins` beside a creek: a path ends 3 m short of a stream, and another runs 3 m beyond it. The loose end is
@@ -694,6 +719,51 @@ class LooseAcrossWater(unittest.TestCase):
         s.assertEqual(s.joins(ford=[(Point(3, 14), 'yes')]), [])
         s.assertEqual(s.joins(ford=[(LineString([(-5, 8), (12, 8)]), 'stepping_stones')]), [(1, 2)])
 
+    def test_a_second_pass_joins_an_end_to_a_join_the_first_laid(s):
+        # LOOSE_TWICE: a footpath's end (0, 0) has nothing within LOOSE; two footpaths' ends 10.2 m from it, 9.8 m apart, are
+        # joined to each other by the first pass, and that join passes 8.9 m from the first end. The first pass's lines are
+        # fixed before it lays a join, so only a second pass joins the end, to the join
+        def run(twice):
+            net = paths.Net()
+            net.add([(0.0, 0.0), (0.0, -30.0)], paths.attrs('footpath', True, False, 0), ('g',), ('f', 1, 1, 0))
+            net.add([(-4.9, 8.946), (-4.9, 30.0)], paths.attrs('footpath', True, False, 0), ('g',), ('f', 2, 1, 0))
+            net.add([(4.9, 8.946), (4.9, 30.0)], paths.attrs('footpath', True, False, 0), ('g',), ('f', 3, 1, 0))
+            L = dict(road=[], waterway=[], fence=[], water=[], pier=[])
+            paths.S = {'NOWALK': paths.no_walk(L), 'WATERX': paths.water_crossings(L)}
+            net.stats = collections.Counter(); was = paths.LOOSE_TWICE; paths.LOOSE_TWICE = twice
+            try: paths.join_loose(net, [], [])
+            finally: paths.LOOSE_TWICE = was
+            return net, [L for L in net.lines if L.src[0] not in 'f']
+        net, J = run(False)
+        s.assertFalse([L for L in J if min(abs(c[0]) + abs(c[1]) for c in L.c) < 0.01])
+        net, J = run(True)
+        a = [L for L in J if min(abs(c[0]) + abs(c[1]) for c in L.c) < 0.01]
+        s.assertEqual(len(a), 1); s.assertAlmostEqual(math.hypot(*np.subtract(a[0].c[-1], a[0].c[0])[:2]), 8.946, 2)
+        s.assertEqual(net.stats['loose ends joined, second pass'], 1)
+
+    def test_the_second_pass_joins_an_end_beside_a_crossing_that_ends_on_its_line(s):
+        # LOOSE_TWICE: a crossing ends on a footpath 0.9 m short of the footpath's end, not cut into it (as at -37.89895,
+        # 145.34786). Each counts the other as met already, so the first pass joins the crossing's end to a footway 9.5 m off
+        # and leaves the footpath's end loose, 0.9 m from the crossing. The second pass, counting lines met only where they
+        # share a node, joins it
+        def run(twice):
+            net = paths.Net()
+            net.add([(0.0, -2.0), (0.0, 0.0)], paths.attrs('footpath', True, False, 0), ('g',), ('f', 1, 1, 0))
+            net.add([(-10.0, -0.9), (0.0, -0.9)], paths.attrs('crossing', True, False, 0), ('g',), ('x', 2, 6, 0))
+            net.add([(-30.0, -10.4), (30.0, -10.4)], paths.attrs('footpath', True, False, 0), ('g',), ('w', 3, 0, 0))
+            L = dict(road=[], waterway=[], fence=[], water=[], pier=[])
+            paths.S = {'NOWALK': paths.no_walk(L), 'WATERX': paths.water_crossings(L)}
+            net.stats = collections.Counter(); was = paths.LOOSE_TWICE; paths.LOOSE_TWICE = twice
+            try: paths.join_loose(net, [], [])
+            finally: paths.LOOSE_TWICE = was
+            return net, [L for L in net.lines if L.src[0] == 'l']
+        def at0(J): return [L for L in J if abs(L.c[0][0]) + abs(L.c[0][1]) < 0.01]
+        net, J = run(False)
+        s.assertEqual(at0(J), [])
+        net, J = run(True)
+        s.assertEqual(len(at0(J)), 1); s.assertAlmostEqual(math.hypot(*np.subtract(at0(J)[0].c[-1], at0(J)[0].c[0])[:2]), 0.9, 2)
+        s.assertEqual(net.stats['loose ends joined, second pass'], 1)
+
     def test_the_bakes_own_street_lines_cross_a_creek_where_a_street_crosses_it(s):
         # a footpath ends 3 m short of a drain and another runs 3 m beyond it, as above; a street crosses the drain 8 m (or
         # 15 m) from where the join would. Only a join between two of the bake's own lines along a street is let across by it
@@ -704,7 +774,7 @@ class LooseAcrossWater(unittest.TestCase):
             L = dict(road=[], waterway=[(LineString([(3, -50), (3, 50)]), kind, '', False)], fence=[], water=[], pier=[])
             paths.S = {'NOWALK': paths.no_walk(L), 'WATERX': paths.water_crossings(L)}
             ways = [np.array([(-20.0, street_y), (20.0, street_y)])] if street_y is not None else []
-            CW = [dict(c=5, tn=False, deck=False)] if street_y is not None else []
+            CW = [dict(c=5, w=9.0, tn=False, deck=False)] if street_y is not None else []
             net.stats = collections.Counter()
             return len(paths.loose_joins(net, ways, CW)), net.stats['loose joins across a creek where a street crosses it']
         s.assertEqual(joins('ff', None), (0, 0))
@@ -725,7 +795,7 @@ class LooseAcrossWater(unittest.TestCase):
             net.add([(6.0, -20.0), (6.0, 20.0)], paths.attrs('footpath', True, False, 0), ('g',), ('f', 2, 1, 0))
             L = dict(road=[], waterway=[], fence=[(LineString([(3, -50), (3, 5)]), 'drain', False, False, '0')], water=[], pier=[])
             paths.S = {'NOWALK': paths.no_walk(L), 'WATERX': paths.water_crossings(L)}
-            ways = [np.array([(-20.0, street_y), (20.0, street_y)])]; CW = [dict(c=5, tn=False, deck=False)]
+            ways = [np.array([(-20.0, street_y), (20.0, street_y)])]; CW = [dict(c=5, w=9.0, tn=False, deck=False)]
             net.stats = collections.Counter(); was = paths.CREEK_END; paths.CREEK_END = on
             try: n = len(paths.loose_joins(net, ways, CW))
             finally: paths.CREEK_END = was
