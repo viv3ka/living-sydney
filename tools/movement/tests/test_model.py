@@ -3257,7 +3257,7 @@ class EndsWherePeopleComeOut(unittest.TestCase):
             Ld._stop_attach(inp, NS(cls='bus'), p); Ld._stop_attach(inp, NS(cls='rail'), p)
         self.assertEqual(seen, [None, None, 'reached', 'reached'])
         from modellib import doors as Dr
-        self.assertEqual(Dr.RULE, 'doors-5'); self.assertIn('stops', Dr.describe()); self.assertIn('600', Dr.describe()); self.assertIn('place', Dr.describe())
+        self.assertEqual(Dr.RULE, 'doors-6'); self.assertIn('stops', Dr.describe()); self.assertIn('600', Dr.describe()); self.assertIn('place', Dr.describe())
         self.assertIn('water', Dr.describe())
 
     @staticmethod
@@ -3380,6 +3380,32 @@ class EndsWherePeopleComeOut(unittest.TestCase):
         near = G.attach(p, k=6, reach=150.0, among='main')[0][0]
         self.assertTrue(any(17 <= n <= 23 for n in near))                                                    # the lane behind was nearest
 
+    def test_a_car_parks_entrance_and_entrance_no_are_not_doors(self):
+        """The orchestrator's round eleven: amenity=parking_entrance and entrance=no are not where people come out (a car
+        park's ramp in Melbourne had taken a cell of weight 2,043)."""
+        from modellib import doors as Dr
+        import shapely
+        self.assertEqual(Dr.NOT_DOORS, ('emergency', 'service', 'garage', 'parking', 'no')); self.assertEqual(Dr.NOT_AMENITIES, ('parking_entrance',))
+        poly = [shapely.Polygon(((100.0, 10.0), (250.0, 10.0), (250.0, 55.0), (100.0, 55.0)))]
+        D = Dr.Doors.of(poly, [(150.0, 10.0), (175.0, 10.0), (200.0, 10.0)], ['yes', 'no', 'main'], ['parking_entrance', None, None])
+        self.assertEqual(D.xy.tolist(), [[200.0, 10.0]])
+        self.assertEqual(len(Dr.Doors.of(poly, [(150.0, 10.0)], ['yes']).xy), 1)                  # without amenities: as before
+
+    def test_a_door_beyond_the_near_reach_is_no_door_for_the_cell(self):
+        """The orchestrator's round eleven: where a cell's nearest usable door lies beyond the near reach (150 m), the
+        building's doors are plainly incomplete for it, and the cell joins as a building with no usable door does (The Glen:
+        a weight of 6,517 to one door 380 m off)."""
+        from modellib import doors as Dr
+        G = A.Graph(self.street(), 'walk', 'metric')
+        D = self.doors(['main'], [(10.0, 10.0)], poly=((0.0, 10.0), (400.0, 10.0), (400.0, 55.0), (0.0, 55.0)))
+        p = np.array([[40.0, 30.0], [155.0, 30.0], [390.0, 30.0]])
+        nodes, cost = Dr.join(G, p, D, k=6, reach=150.0, far=600.0)
+        self.assertEqual([int(nodes[0, 0]), int(nodes[1, 0])], [0, 0])                                     # the door, 36 m and 146 m off
+        self.assertAlmostEqual(float(cost[1, 0]), float(np.hypot(145.0, 20.0) + np.hypot(10.0, 10.0)))
+        self.assertEqual(int(nodes[2, 0]), 16); self.assertAlmostEqual(float(cost[2, 0]), float(np.hypot(10.0, 30.0)))   # 380 m off: the front
+        self.assertTrue(bool(((nodes[2] >= 0) & (nodes[2] <= 16) | (nodes[2] < 0)).all()))
+        self.assertIn('150', Dr.describe()); self.assertEqual(Dr.RULE, 'doors-6')
+
     def test_without_doors_the_nodes_off_its_lanes_stand_in(self):
         from modellib import doors as Dr
         G = A.Graph(self.street(), 'walk', 'metric'); p = np.array([[175.0, 50.0]])
@@ -3402,8 +3428,8 @@ class EndsWherePeopleComeOut(unittest.TestCase):
             self.assertTrue(np.array_equal(got[0], want[0])); self.assertTrue(np.array_equal(got[1], want[1]))
 
     def test_the_doors_are_read_from_the_extract(self):
-        """Buildings of BUILDING_M2 or more and the entrances on their outlines; an emergency exit, a door on a small building
-        and an entrance metres off the outline are not a large building's doors."""
+        """Buildings of BUILDING_M2 or more and the entrances on their outlines; an emergency exit, a car park's entrance,
+        an entrance=no, a door on a small building and an entrance metres off the outline are not a large building's doors."""
         from modellib import doors as Dr
         d = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, d)
         k = 1e-4                                                     # degrees: about 11 m here, in a frame of 100,000 m a degree
@@ -3411,7 +3437,8 @@ class EndsWherePeopleComeOut(unittest.TestCase):
         small = [(11, 10 * k, 0), (12, 11 * k, 0), (13, 11 * k, 1 * k), (14, 10 * k, 1 * k)]
         lines = [f'n{i} v1 x{x:.7f} y{y:.7f}' for i, x, y in big + small]
         lines += [f'n21 v1 Tentrance=main x{3 * k:.7f} y0.0000000', f'n22 v1 Tentrance=emergency x{6 * k:.7f} y{3 * k:.7f}',
-                  f'n23 v1 Tentrance=yes x{3 * k:.7f} y{-1 * k:.7f}', f'n24 v1 Tentrance=main x{10.5 * k:.7f} y0.0000000']
+                  f'n23 v1 Tentrance=yes x{3 * k:.7f} y{-1 * k:.7f}', f'n24 v1 Tentrance=main x{10.5 * k:.7f} y0.0000000',
+                  f'n25 v1 Tentrance=yes,amenity=parking_entrance x{5 * k:.7f} y0.0000000', f'n26 v1 Tentrance=no x0.0000000 y{3 * k:.7f}']
         lines += ['w1 v1 Tbuilding=retail,name=Big Nn1,n21,n2,n22,n3,n4,n1', 'w2 v1 Tbuilding=yes Nn11,n24,n12,n13,n14,n11']
         src = os.path.join(d, 'x.opl')
         with open(src, 'w') as f: f.write('\n'.join(sorted(lines, key=lambda s: ({'n': 0, 'w': 1}[s[0]], int(s[1:].split()[0])))) + '\n')
