@@ -42,11 +42,24 @@ class Twins(unittest.TestCase):
         self.assertEqual(rep['riding carried'], 1)
 
     def test_a_one_way_ride_the_other_way_turns_the_kept_link(self):
-        out, rep = self.drop(link(1, 'crossing', nodes=['stop', None]),
-                             link(2, 'cycleway', 'w', ends=(2, 1), line=LINE[::-1], ride=True, oneway=True))
+        far = [(0.0, 10.0, 0.0), (40.0, 10.0, 0.0)]   # longer than PUSH_M: riders would not walk it, so it stays one-way
+        out, rep = self.drop(link(1, 'crossing', nodes=['stop', None], line=far),
+                             link(2, 'cycleway', 'w', ends=(2, 1), line=far[::-1], ride=True, oneway=True))
         k = out[0]; self.assertTrue(k['ride'] and k['oneway']); self.assertEqual(k['ends'], [2, 1])
-        self.assertEqual(k['nodes'], [None, 'stop']); self.assertEqual(k['line'][0].tolist(), list(LINE[1]))
+        self.assertEqual(k['nodes'], [None, 'stop']); self.assertEqual(k['line'][0].tolist(), list(far[1]))
         self.assertEqual(rep['turned to run the way it is ridden'], 1)
+
+    def test_a_kept_twin_riders_walk_across_both_ways_is_ridden_both_ways(self):
+        # push_gaps would open the walk-only crossing both ways between the one-way street's two riding ends
+        out, rep = self.drop(link(1, 'crossing'), link(2, 'street', 'k', ends=(2, 1), line=LINE[::-1], ride=True, oneway=True))
+        k = out[0]; self.assertTrue(k['ride']); self.assertFalse(k['oneway']); self.assertEqual(k['ends'], [1, 2])
+        self.assertEqual(rep['both directions carried, the kept twin walked across'], 1)
+        out, _ = self.drop(link(1, 'steps'), link(2, 'street', 'k', ride=True, oneway=True))
+        self.assertEqual(out[0]['oneway'], not paths.PUSH_STEPS)
+
+    def test_a_dropped_twin_riders_walk_across_carries_both_directions(self):
+        out, rep = self.drop(link(1, 'crossing', ride=True, oneway=True), link(2, 'path', 'w'))
+        self.assertFalse(out[0]['oneway']); self.assertEqual(rep['both directions carried'], 1)
 
     def test_both_directions(self):
         out, _ = self.drop(link(1, 'shared', 'w', ride=True, oneway=True), link(2, 'street', 'k', ride=True))

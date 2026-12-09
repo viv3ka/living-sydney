@@ -1985,7 +1985,8 @@ def drop_twins(tiles):
     """In {tile: [link]}, before the ids are made unique and before `push_gaps`: of each set of walking links on the same two
     nodes whose lines lie within TWIN_NEAR of one another, the one of the most particular kind (KIND_ORDER), then the least
     id, is kept and the others dropped, their facts carried onto it: riding (with its week and its direction) where the kept
-    link has none; both directions where either is two-way or the two run opposite ways; the higher of mapped, lit and
+    link has none; both directions where either is two-way (a walk-only twin riders would walk across, `pushed`, is) or the
+    two run opposite ways; the higher of mapped, lit and
     sealed; the higher kind of crossing; a mapped way's width. -> a report, counted by what was carried"""
     rep = collections.Counter()
     def rank(a): return (KIND_ORDER.index(a['kind']) if a['kind'] in KIND_ORDER else len(KIND_ORDER), a['id'])
@@ -2016,15 +2017,25 @@ def drop_twins(tiles):
     return dict(rep)
 
 
+def pushed(L):
+    """Whether `push_gaps` would open walk-only link L both ways, as it does any such link of at most PUSH_M whose two ends a
+    riding link meets, as a ridden twin's do. The twins' pass runs before it, so it reads such a twin as ridden both ways."""
+    return (L['walk'] and not L['ride'] and (PUSH_STEPS or L['kind'] != 'steps')
+            and float(ptile.along(np.asarray(L['line']))[-1]) <= PUSH_M)
+
+
 def carry_twin(K, D, rep):
-    """Carries onto K, the twin kept, what D, the twin dropped, has and K has not (`drop_twins`)."""
+    """Carries onto K, the twin kept, what D, the twin dropped, has and K has not (`drop_twins`). A walk-only twin that riders
+    would walk across both ways (`pushed`) counts as two-way: kept, it is ridden both ways; dropped, its directions are carried."""
     if D['ride'] and not K['ride']:
-        K.update(ride=True, oneway=D['oneway'], rideWeek=D['rideWeek']); rep['riding carried'] += 1
-        if D['oneway'] and list(D['ends']) != list(K['ends']):   # ridden one way: the kept link is turned to run that way
+        two = not D['oneway'] or pushed(K)
+        K.update(ride=True, oneway=not two, rideWeek=D['rideWeek']); rep['riding carried'] += 1
+        if D['oneway'] and two: rep['both directions carried, the kept twin walked across'] += 1
+        if K['oneway'] and list(D['ends']) != list(K['ends']):   # ridden one way: the kept link is turned to run that way
             K['line'] = np.asarray(K['line'])[::-1].copy(); K['ends'] = list(K['ends'])[::-1]
             if K.get('nodes') is not None: K['nodes'] = list(K['nodes'])[::-1]
             rep['turned to run the way it is ridden'] += 1
-    elif D['ride'] and K['oneway'] and (not D['oneway'] or list(D['ends']) != list(K['ends'])):
+    elif K['ride'] and K['oneway'] and (D['ride'] and (not D['oneway'] or list(D['ends']) != list(K['ends'])) or pushed(D)):
         K['oneway'] = False; rep['both directions carried'] += 1
     for f in ('lit', 'sealed'):
         if D.get(f) and not K.get(f): K[f] = True; rep[f'{f} carried'] += 1
