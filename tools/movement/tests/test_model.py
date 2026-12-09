@@ -974,6 +974,30 @@ class TheGroupingMended(unittest.TestCase):
         self.assertFalse(O.judge_days(yy, [1000.0], Observed.C(flat, sat=0.5))[0])         # 50 a Saturday hour against 10
         self.assertFalse(O.holds(yy, O.profile(yy, np.ones((3, 24))), Observed.C(flat, sat=0.5)))
 
+    def test_observed_only_where_nine_in_ten_hours_hold_and_none_lies_beyond_forty_percent(self):
+        """The orchestrator's round eleven: a counted link is written observed only where nine in ten of its tested hours
+        lie within 25% of its count on each kind of day counted, and none beyond 40%; otherwise it is written tied (RMIT
+        Building 14 was written observed with an hour beyond it). Every step judges so: its kept class, another class, a
+        class of its own, and two sites share a class only if it holds each within the 40% less twice a byte's half step."""
+        from modellib import observed as O
+        self.assertEqual((O.WITHIN, O.SHARE, O.BEYOND, O.MIN_HOUR), (0.25, 0.9, 0.4, 20.0))
+        self.assertAlmostEqual(O.JOIN_BEYOND, O.BEYOND - 2 * O.ROUNDING)
+        y = np.full(24, np.nan); y[7:17] = 100.0                                            # ten hours tested
+        p = np.full(24, 100.0)
+        self.assertEqual(O.judge(y, p), (True, 10, 10))
+        p1 = p.copy(); p1[7] = 135.0; self.assertEqual(O.judge(y, p1), (True, 10, 9))          # one hour 35% off: nine in ten
+        p2 = p.copy(); p2[7] = 145.0; self.assertEqual(O.judge(y, p2), (False, 10, 9))         # one hour 45% off: beyond 40%
+        p3 = p.copy(); p3[7] = 59.0; self.assertFalse(O.judge(y, p3)[0])                        # 41% under
+        p4 = p.copy(); p4[7:9] = 130.0; self.assertFalse(O.judge(y, p4)[0])                     # eight in ten
+        self.assertFalse(O.judge(y, p2, O.JOIN_WITHIN, O.JOIN_BEYOND)[0])
+        p5 = p.copy(); p5[7] = 139.0; self.assertTrue(O.judge(y, p5)[0]); self.assertFalse(O.judge(y, p5, O.JOIN_WITHIN, O.JOIN_BEYOND)[0])
+        # a site whose every class leaves one hour beyond 40% is written tied: no class passes, and its class of its own fails
+        flat = np.zeros(24); flat[7:17] = 0.1
+        yy = np.full((3, 24), np.nan); yy[0, 7:17] = 100.0; yy[0, 7] = 220.0                   # a peak hour the classes miss
+        cls = [(0, Observed.C(flat))]
+        self.assertIsNone(O.try_classes(yy, [Observed.C(flat)], np.array([1.0]), cls))
+        self.assertFalse(O.judge_days(yy, [1000.0], Observed.C(flat))[0])
+
     def test_each_observed_site_is_measured_as_written(self):
         """Mend 3's measure, no rule changed: each site written observed, its tested hours as the page reads them back on
         each kind of day counted (tested, within 25%, beyond 40%, the worst hour's departure), and the sites that would be
