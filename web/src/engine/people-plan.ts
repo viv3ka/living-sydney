@@ -443,7 +443,8 @@ export function describeLink(L: PLink, flows: Record<Mode, number>, movement: Mo
   const noun = title.toLowerCase().replace(/,.*$/, ''); // "Street, ridden in traffic" is "this street" in a sentence
   const lines: string[] = [], about: string[] = [], more: string[] = [];
   about.push(L.mapped === 2 ? 'Mapped in OpenStreetMap' : L.mapped === 1 ? 'From a tag on the street in OpenStreetMap' : 'Not mapped: drawn along the street by this map');
-  if (L.width) about.push(`${L.width.toFixed(1)} m wide`); if (L.lit) about.push('lit'); if (L.bridge) about.push('on a bridge'); if (L.tunnel) about.push('in a tunnel');
+  // a width may be mapped or the room a forecourt gives a path across it, and a tile cannot say which: it is the width drawn
+  if (L.width) about.push(`${L.mapped ? 'drawn ' : ''}${L.width.toFixed(1)} m wide`); if (L.lit) about.push('lit'); if (L.bridge) about.push('on a bridge'); if (L.tunnel) about.push('in a tunnel');
   if (Math.abs(L.grade) >= 4) about.push(`${Math.abs(L.grade)}% grade`);
   lines.push(about.join(', ') + '.');
   let basis: Basis = 'representative', unchecked = false;
