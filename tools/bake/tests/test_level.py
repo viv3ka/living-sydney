@@ -1,4 +1,4 @@
-"""`paths.LEVEL_BURIED` and BURIED_UP (off in the bake, measured): a residential street east-west, its footpaths the bake's own, and an indoor
+"""`paths.LEVEL_BURIED` and BURIED_UP (on in the bake since round 17): a residential street east-west, its footpaths the bake's own, and an indoor
 footway tagged level=-3 (no tunnel tag) running north-south under it, as an underground station's passage is mapped. Off, the
 passage is laid on the ground and the street's footpaths are noded with it where they cross; on, it is laid as in a tunnel,
 drawn with the tunnel flag, and meets nothing at the street. `below` reads the level tag. Needs numpy, shapely and scipy (the
@@ -63,7 +63,7 @@ class Level(unittest.TestCase):
         s.assertTrue(P); s.assertTrue(all(L.z[0] == 't' and L.a['tunnel'] for L in P))
         s.assertEqual(met(s.on), [])
 
-    def test_the_bake_leaves_it_off(s): s.assertFalse(paths.LEVEL_BURIED)
+    def test_the_bake_has_it_on(s): s.assertTrue(paths.LEVEL_BURIED)
 
 
 def pieces(Ls):
@@ -109,7 +109,7 @@ class Up(unittest.TestCase):
         s.assertFalse([L for L in Ls if L.src[0] == 's' and L.src[2] == 12])
         P = [p for p in pieces(Ls) if ('w', 2) in p]; s.assertEqual(len(P), 1); s.assertFalse(any(x[0] == 'f' for x in P[0]))
 
-    def test_the_bake_leaves_it_off(s): s.assertFalse(paths.BURIED_UP)
+    def test_the_bake_has_it_on(s): s.assertTrue(paths.BURIED_UP)
 
 
 if __name__ == '__main__': unittest.main()

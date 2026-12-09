@@ -1,8 +1,8 @@
-"""`paths.plaza_spines` (PLAZA_SPINE, off in the bake, measured): a pedestrian area 40 m by 20 m, a footway reaching each of its
+"""`paths.plaza_spines` (PLAZA_SPINE, on in the bake since round 17): a pedestrian area 40 m by 20 m, a footway reaching each of its
 short ends, and the only other way between them 560 m round. Its middle (`spine_graph`: the long axis, the corners' spurs
 pruned) is laid and joined to the two footways' ends, so the walk across is 40 m. Where a footway is mapped down its middle the
 middle is laid only beyond it, its ends taken onto it. Left out where the area's level differs from the ways that meet it,
-or it is on a bridge. Needs numpy, shapely and scipy (the bake's Python:
+or it is on a bridge; `plaza_tags` reads those tags from the extract. Needs numpy, shapely and scipy (the bake's Python:
 .geo/venv/bin/python -m unittest discover -s tools/bake/tests)."""
 import os, sys, tempfile, unittest
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, '..'))
@@ -78,7 +78,29 @@ class Spine(unittest.TestCase):
     def test_off_nothing(s):
         net, P = run(on=False); s.assertEqual(P, [])
 
-    def test_the_bake_leaves_it_off(s): s.assertFalse(paths.PLAZA_SPINE)
+    def test_the_bake_has_it_on(s): s.assertTrue(paths.PLAZA_SPINE)
+
+    def test_the_areas_tags_are_read_from_the_extract(s):
+        """Three closed ways 10 m square: a pedestrian area on a bridge, a square, and a footway with no area=yes (a ring
+        of footway, not an area); the first two are read, with the tags that say where they stand."""
+        try: import osmium
+        except ImportError: s.skipTest('needs osmium')
+        import geo
+        GEO = tempfile.mkdtemp(); os.makedirs(os.path.join(GEO, 'osm'))
+        lon0, lat0 = geo.inv(0.0, 0.0); d = 0.0001
+        with osmium.SimpleWriter(os.path.join(GEO, 'osm', 'city.osm.pbf')) as w:
+            for k, (x, y) in enumerate([(0, 0), (1, 0), (1, 1), (0, 1)] * 3):
+                b = 3 * (k // 4); w.add_node(osmium.osm.mutable.Node(id=k + 1, location=(lon0 + (x + b) * d, lat0 + y * d)))
+            for i, tags in enumerate([{'highway': 'pedestrian', 'area': 'yes', 'bridge': 'yes', 'layer': '1', 'surface': 'paved'},
+                                      {'place': 'square', 'name': 'A'}, {'highway': 'footway'}]):
+                n = [4 * i + 1, 4 * i + 2, 4 * i + 3, 4 * i + 4]
+                w.add_way(osmium.osm.mutable.Way(id=10 + i, nodes=n + n[:1], tags=tags))
+        T = sorted(paths.plaza_tags(GEO), key=lambda t: t[2])
+        s.assertEqual([(t[2], t[3]) for t in T], [(10, True), (11, True)])
+        s.assertEqual(T[0][1], {'highway': 'pedestrian', 'area': 'yes', 'bridge': 'yes', 'layer': '1'})
+        s.assertEqual(T[1][1], {'place': 'square', 'name': 'A'})
+        s.assertTrue(all(50 < t[0].area < 200 for t in T))   # in the bake's metres
+        s.assertEqual(paths.plaza_tags(tempfile.mkdtemp()), [])   # no extract
 
 
 if __name__ == '__main__': unittest.main()

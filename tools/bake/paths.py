@@ -97,49 +97,53 @@ LOOSE_WATER = True             # a loose join across water only near a bridge, c
 CREEK_END = True               # a creek whose mapped line ends within WATER_NEAR of a carriageway (into a culvert under it, or
                                # stopping short beside it) counts as crossed by it there, at the line's end
 LOOSE_RAIL = True              # a loose join across a railway's track on the ground is refused unless it is a crossing (`rail_judge`)
-LEVEL_BURIED = False           # measured, off: a way whose level tag is wholly under 0 (`below`) is laid as in a tunnel, as one
-                               # tagged tunnel is: drawn with the tunnel flag, joined and noded only with lines underground.
-                               # An indoor passage of an underground station tagged level -3 and no tunnel was laid on the ground
-PLAZA_SPINE = False            # measured, off: a pedestrian area (S['AREAS'] class 'plaza') of PLAZA_MIN m² or more, met by walked
-                               # links at two or more points, two of which see each other across it and walk more than PLAZA_GAIN
-                               # metres farther round than straight, is given a line down its middle (its skeleton: `spine_graph`)
-                               # joined to each point (`plaza_spines`). Left out: an area on a bridge or deck, in a tunnel, or
-                               # whose level differs from the ways that meet it (its tags from S['PLAZA_TAGS'], when the state
-                               # has them; a link that meets it off the ground)
+LEVEL_BURIED = True            # on (10 December, round 17, with BURIED_UP): a way whose level tag is wholly under 0 (`below`) is
+                               # laid as in a tunnel, as one tagged tunnel is: drawn with the tunnel flag, joined and noded only
+                               # with lines underground. An indoor passage of an underground station tagged level -3 and no tunnel
+                               # was laid on the ground
+PLAZA_SPINE = True             # on (10 December, round 17): a pedestrian area (S['AREAS'] class 'plaza') of PLAZA_MIN m² or more,
+                               # met by walked links at two or more points, two of which see each other across it and walk more
+                               # than PLAZA_GAIN metres farther round than straight, is given a line down its middle (its
+                               # skeleton: `spine_graph`) joined to each point (`plaza_spines`). Left out: an area on a bridge or
+                               # deck, in a tunnel, or whose level differs from the ways that meet it (its tags from
+                               # S['PLAZA_TAGS']: `plaza_tags`, read from the extract when the state has none; a link that meets
+                               # it off the ground)
 PLAZA_MIN, PLAZA_NEAR, PLAZA_GAIN, PLAZA_MAXP = 50.0, 1.5, 30.0, 150
 PLAZA_ALONG = 0.5              # a stretch of an area's middle this near a walking line on the ground already is not laid
 SPUR_K = 1.5                   # a branch of an area's middle shorter than this times its half width at the fork is a spur
 LOOSE_TWICE = False            # measured, off: join_loose runs a second pass over the ends its first left loose, the joins the
                                # first laid among the lines they may join (the first's tree is fixed before it lays any), and
                                # lines counted as met already only where they share a node (`loose_joins`' by_node)
-BURIED_UP = False              # measured, off: a piece off the main one that holds a way wholly below the street (`below`) is
-                               # joined from its node nearest the station's nearest entrance (an `entrance` stop whose node is on
-                               # the main piece, within BURIED_REACH) to that entrance's node, by a link laid in a tunnel, as a
-                               # lift's shaft, its source a stop's connector's (`s`). LEVEL_BURIED cut 24 pieces of station
-                               # passage, 1.7 km in the two cities, that the map leaves with no way up
+BURIED_UP = True               # on (10 December, round 17, with LEVEL_BURIED): a piece off the main one that holds a way wholly
+                               # below the street (`below`) is joined from its node nearest the station's nearest entrance (an
+                               # `entrance` stop whose node is on the main piece, within BURIED_REACH) to that entrance's node, by
+                               # a link laid in a tunnel, as a lift's shaft, its source a stop's connector's (`s`). LEVEL_BURIED
+                               # cut 24 pieces of station passage, 1.7 km in the two cities, that the map leaves with no way up
 BURIED_REACH = 150.0           # metres from a piece below the street to the entrance it is joined to
-LOOSE_KERB = 'move'            # a loose join on the ground that runs along a carriageway (classes up to 5) inside it: KERB_INSIDE
+LOOSE_KERB = 'carry'           # a loose join on the ground that runs along a carriageway (classes up to 5) inside it: KERB_INSIDE
                                # of its length or more within the casing (half the width less KERB_IN of its middle line), within
                                # KERB_ANGLE degrees of that line, KERB_MIN metres or longer, and KERB_AWAY metres or more from
-                               # either end of the carriageway's way (so not at a junction). Glebe Point Road's two footways ending
-                               # at its kerb were joined along it; a join across the road is not. A join from or to a street's
-                               # walked edge is not tested: the edge lies inside the casing. True: such a join is refused.
-                               # 'end': where it ends on a crossing, it goes to the crossing's nearer end instead, if that is within
-                               # LOOSE and the join to it is not itself one along the kerb; refused if not. 'move' (the bake's,
-                               # 10 December): as 'end', but laid as before where no crossing's end serves, so none is refused:
-                               # 'end' left 380 mapped lines in Sydney and 803 in Melbourne stopping in the road as dead ends
-                               # 'carry' (measured): as 'move', but where no crossing's end serves the join is refused if the line
-                               # is carried out of the road: it meets a walked line outside the casing within LOOSE of its end
-                               # already (Glebe Point Road's footways cross the footway beside it), or is joined to the nearest
-                               # point outside the casing within LOOSE of a walked line (not a street's edge; a crossing's end
-                               # among them), the join neither along the kerb nor across the carriageway. Kept where the join's other
-                               # line ends there and is carried out of the road on the far side of the carriageway's middle line:
-                               # the join is then the only way across (two mapped paths meeting the road from either side).
-                               # KERB_GUARD keeps, as before, those whose two points the walk without them leaves far apart
+                               # either end of the carriageway's way (so not at a junction). Glebe Point Road's two footways
+                               # ending at its kerb were joined along it; a join across the road is not. A join from or to a
+                               # street's walked edge is not tested: the edge lies inside the casing. True: such a join is
+                               # refused. 'end': where it ends on a crossing, it goes to the crossing's nearer end instead, if
+                               # that is within LOOSE and the join to it is not itself one along the kerb; refused if not. 'move'
+                               # (the bake's, 10 December, round 16): as 'end', but laid as before where no crossing's end serves,
+                               # so none is refused: 'end' left 380 mapped lines in Sydney and 803 in Melbourne stopping in the
+                               # road as dead ends. 'carry' (the bake's, 10 December, round 17, with KERB_GUARD): as 'move', but
+                               # where no crossing's end serves the join is refused if the line is carried out of the road: it
+                               # meets a walked line outside the casing within LOOSE of its end already (Glebe Point Road's
+                               # footways cross the footway beside it), or is joined to the nearest point outside the casing
+                               # within LOOSE of a walked line (not a street's edge; a crossing's end among them), the join
+                               # neither along the kerb nor across the carriageway. Kept where the join's other line ends there
+                               # and is carried out of the road on the far side of the carriageway's middle line: the join is then
+                               # the only way across (two mapped paths meeting the road from either side). KERB_GUARD keeps, as
+                               # before, those whose two points the walk without them leaves far apart
 KERB_INSIDE, KERB_IN, KERB_ANGLE, KERB_MIN, KERB_AWAY = 0.9, 0.3, 30.0, 3.0, 15.0
-KERB_GUARD = False             # measured, off: with LOOSE_KERB 'carry', a join along the kerb the carry refused is laid as before
-                               # where, without it, the two points it joins are more than KERB_DETOUR metres further apart by
-                               # walking than the join is long (`kerb_guard`): the network is built a second time with those kept
+KERB_GUARD = True              # on (10 December, round 17): with LOOSE_KERB 'carry', a join along the kerb the carry refused is
+                               # laid as before where, without it, the two points it joins are more than KERB_DETOUR metres
+                               # further apart by walking than the join is long (`kerb_guard`): the network is built a second time
+                               # with those kept
 KERB_DETOUR = 30.0
 KERB_KEPT = set()              # the joins `kerb_guard` keeps, (vk(p), vk(tp)), for the second build
 RAIL_HEAVY = ('rail', 'subway', 'light_rail', 'narrow_gauge')   # the tracks a walker does not cross but where mapped; trams may be
@@ -367,6 +371,32 @@ def carpark_outlines(GEO):
     log("multi-storey car parks' outlines", len(out)); return out
 
 
+PLAZA_KEEP = ('level', 'layer', 'bridge', 'man_made', 'indoor', 'covered', 'location', 'tunnel', 'building', 'min_height', 'name',
+              'highway', 'place', 'area')
+
+
+def plaza_tags(GEO):
+    """The tags osm_extract drops that say where a pedestrian area stands (PLAZA_KEEP: level, layer, bridge, man_made and the
+    rest), for `plaza_spines`: each area of the city's OpenStreetMap extract (GEO/osm/city.osm.pbf) tagged place=square, or
+    highway=pedestrian or footway as an area (a closed way of those needs area=yes), in the bake's metres.
+    -> [(outline, {tag: value}, OSM id, from a way)]"""
+    pbf = os.path.join(GEO, 'osm', 'city.osm.pbf')
+    if not os.path.exists(pbf): log('no OpenStreetMap extract at', pbf, "- pedestrian areas' levels unknown"); return []
+    import osmium
+    from shapely import wkb
+    import geo as G_
+    fab = osmium.geom.WKBFactory(); out = []
+    for o in osmium.FileProcessor(pbf).with_locations().with_areas():
+        if not o.is_area(): continue
+        t = o.tags; sq = t.get('place') == 'square'; hw = t.get('highway') in ('pedestrian', 'footway')
+        if not (sq or hw) or (not sq and o.from_way() and t.get('area') != 'yes'): continue
+        try: g = G_.to_local(wkb.loads(fab.create_multipolygon(o), hex=True))
+        except Exception: continue
+        if not g.is_valid: g = g.buffer(0)
+        out.append((g, {k: t[k] for k in PLAZA_KEEP if k in t}, o.orig_id(), o.from_way()))
+    log("pedestrian areas' tags", len(out)); return out
+
+
 def car_park_ways(road, outlines):
     """A multi-storey car park's drives and levels, which are not walked on their edge (`facts`): the service ways under cover
     (a tunnel tag of any value but no, or covered=yes) in a car park, with no foot tag that people may walk there and no
@@ -469,7 +499,7 @@ def state(B):
     return dict(road=B.L['road'], sign=B.L.get('sign', []), stop=B.L.get('stop'), ROADS=B.ROADS, PROF={k: v for k, v in B.PROF.items() if k[0] == 'r'},
                 HG=B.HG, CELL=B.CELL, GX0=B.GX0, GN0=B.GN0, crossings=getattr(B.JN, 'crossings', None), CROSS_DIR=B.CROSS_DIR,
                 AREAS=B.AREAS, area_order=B.area_order, LIMIT=B.LIMIT, GEO=B.GEO, WIDTH=B.WIDTH, DEFL=B.DEFL,
-                PLAZA_BLD=plaza_buildings(B), CARPARKS=carpark_outlines(B.GEO), BLD=service_buildings(B.L['road'], getattr(B, 'bg', None)),
+                PLAZA_BLD=plaza_buildings(B), PLAZA_TAGS=plaza_tags(B.GEO), CARPARKS=carpark_outlines(B.GEO), BLD=service_buildings(B.L['road'], getattr(B, 'bg', None)),
                 NOWALK=no_walk(B.L), WATERX=water_crossings(B.L), RAIL=ground_rails(B.L), STATIONS=[g for g, *_ in B.L['station']])
 
 
@@ -3697,6 +3727,7 @@ if __name__ == '__main__':
     elif cmd == 'tiles':   # STATE OUT [south,west,north,east]: bake p tiles into OUT/p and name them in OUT/meta.json
         ST, OUT = sys.argv[2], sys.argv[3]
         S = pickle.load(open(ST, 'rb')); box = inside = None
+        if PLAZA_SPINE and 'PLAZA_TAGS' not in S: S['PLAZA_TAGS'] = plaza_tags(S['GEO'])   # a state written before they were kept
         if len(sys.argv) > 4:
             from geo import fwd
             s_, w_, n_, e_ = map(float, sys.argv[4].split(','))
