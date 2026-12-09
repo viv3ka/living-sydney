@@ -513,7 +513,7 @@ export async function pollLines(ctx: AdapterContext, now: number, rule: Rule = R
   const older = wentBack(k, newest + HOUR), last = older ? k.newest! : newest + HOUR;
   if (Number.isFinite(newest) && !older) k.newest = newest + HOUR;
   // the poll fails, saying what the API gave, while the lines a visitor has would stand until the next (`failsBack`)
-  if (older && failsBack(now, last)) throw new Error(`count lines: the API's newest hour is the hour from ${when(newest, now)}, older than the hour from ${when(last - HOUR, now)} it gave before`);
+  if (older && failsBack(now, last)) throw new Error(`count lines: the API's newest hour is the hour from ${when(newest, now)}, older than the hour from ${when(last - HOUR, now)} read before`);
   // the lines come about an hour and a quarter after their hour ends; three hours after it the feed has gone quiet. An older
   // newest hour that has failed the polls so long is the API with nothing newer than the newest hour read
   const due = Math.floor((now - 78 * MIN) / HOUR) * HOUR - HOUR, behind = older || (Number.isFinite(last) && now - last > 3 * HOUR);
@@ -651,7 +651,7 @@ export default defineAdapter([
       // hour read stands for the portal's newest. The poll fails, saying what the portal gave, while the counters a visitor has
       // would stand until the next (`failsBack`)
       const older = wentBack(k, newest + HOUR), last = older ? k.newest! : newest + HOUR;
-      if (older && failsBack(now, last)) throw new Error(`Casey's counters: the portal's newest hour is the hour from ${when(newest, now)}, older than the hour from ${when(last - HOUR, now)} it gave before`);
+      if (older && failsBack(now, last)) throw new Error(`Casey's counters: the portal's newest hour is the hour from ${when(newest, now)}, older than the hour from ${when(last - HOUR, now)} read before`);
       if (!rows.length) {
         // nothing in two days: the portal answering empty for ten minutes (until then the poll fails here)
         k = emptyAnswer(ctx, now, "Casey's counters: the two days asked for");

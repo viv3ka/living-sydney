@@ -864,9 +864,9 @@ describe.runIf(MEL)('a newest reading older than one already read', () => {
     if (kind === 'lines' && decodeURIComponent(url).includes('order_by=datetime')) return { results: [{ datetime: new Date(JULY).toISOString() }] };
     return w.json(kind === 'lines' ? now : now - back)(url);
   } });
-  const words = (kind: Kind, was: number, is: number, now: number) => (kind === 'lines' ? `count lines: the API's newest hour is the hour from ${when(is, now)}, older than the hour from ${when(was - H, now)} it gave before`
-    : kind === 'casey' ? `Casey's counters: the portal's newest hour is the hour from ${when(is, now)}, older than the hour from ${when(was - H, now)} it gave before`
-    : `pedestrian counts: the table's newest minute is ${when(is, now)}, older than the minute it gave before, ${when(was, now)}`);
+  const words = (kind: Kind, was: number, is: number, now: number) => (kind === 'lines' ? `count lines: the API's newest hour is the hour from ${when(is, now)}, older than the hour from ${when(was - H, now)} read before`
+    : kind === 'casey' ? `Casey's counters: the portal's newest hour is the hour from ${when(is, now)}, older than the hour from ${when(was - H, now)} read before`
+    : `pedestrian counts: the table's newest minute is ${when(is, now)}, older than the ${when(was, now)} read before`);
 
   for (const [kind, back, label] of [['lines', 0, 'the count lines, the API naming the hour from 5 pm on 21 July its newest'], ['ped', 3 * H, 'the pedestrian counters, the table answering as it stood three hours before'], ['casey', 6 * H, "Casey's counters, the portal answering as it stood six hours before"]] as [Kind, number, string][]) {
     it(`${label}, once: the poll fails and says so, the list a visitor has stays as it was, the newest reading kept, the feed counted throughout`, async () => {
@@ -881,8 +881,8 @@ describe.runIf(MEL)('a newest reading older than one already read', () => {
         if (p.threw) {
           failed.push(iso(p.at));
           if (kind === 'lines') expect(p.threw).toBe(words(kind, newest!, JULY, p.at));
-          else if (kind === 'ped') expect(p.threw).toMatch(new RegExp(`^pedestrian counts: the table's newest minute is [\\d:]+ [ap]m, older than the minute it gave before, ${when(newest!, p.at)}$`));
-          else expect(p.threw).toMatch(new RegExp(`^Casey's counters: the portal's newest hour is the hour from \\d+ [ap]m, older than the hour from ${when(newest! - H, p.at)} it gave before$`));
+          else if (kind === 'ped') expect(p.threw).toMatch(new RegExp(`^pedestrian counts: the table's newest minute is [\\d:]+ [ap]m, older than the ${when(newest!, p.at)} read before$`));
+          else expect(p.threw).toMatch(new RegExp(`^Casey's counters: the portal's newest hour is the hour from \\d+ [ap]m, older than the hour from ${when(newest! - H, p.at)} read before$`));
           expect(p.made, 'the list shown, made before').toBeLessThan(p.at);
         }
         if (newest != null) expect(k.newest, `${iso(p.at)}: the newest reading kept`).toBeGreaterThanOrEqual(newest);
@@ -920,7 +920,7 @@ describe.runIf(MEL)('a newest reading older than one already read', () => {
         const k = p.stored as Kept;
         if (p.threw) {
           failed.push(iso(p.at));
-          if (kind === 'ped') expect(p.threw).toMatch(new RegExp(`^pedestrian counts: the table's newest minute is [\\d:]+ [ap]m, older than the minute it gave before, ${when(newest!, p.at)}$`));
+          if (kind === 'ped') expect(p.threw).toMatch(new RegExp(`^pedestrian counts: the table's newest minute is [\\d:]+ [ap]m, older than the ${when(newest!, p.at)} read before$`));
           else expect(p.threw).toBe(words(kind, newest!, newest! - 2 * H, p.at));
         }
         if (newest != null) expect(k.newest, `${iso(p.at)}: the newest reading kept`).toBeGreaterThanOrEqual(newest);
@@ -1009,7 +1009,7 @@ describe.runIf(MEL)('a newest reading older than one already read', () => {
     const two = iso(Date.parse('2026-12-09T02:00:00+11:00')), three = iso(Date.parse('2026-12-09T03:00:00+11:00'));
     expect(polls).toEqual([
       { at: iso(log[0].t), threw: undefined, newest: two },
-      { at: iso(t314), threw: "count lines: the API's newest hour is the hour from 5 pm on 21 July, older than the hour from 1 am it gave before", newest: two },
+      { at: iso(t314), threw: "count lines: the API's newest hour is the hour from 5 pm on 21 July, older than the hour from 1 am read before", newest: two },
       { at: iso(log[2].t), threw: undefined, newest: three },
     ]);
   }, 120_000);

@@ -340,7 +340,7 @@ export default defineAdapter([
         // nothing new: the table two hours behind, or answering empty, or with an older newest minute, for ten minutes (until
         // then the poll fails here); then the feed has nothing newer than the newest minute it read
         if (behind) { k.newest = newest; delete k.empty; }
-        else k = emptyAnswer(ctx, now, newest ? "pedestrian counts: the hour's sum" : 'pedestrian counts: the table', older ? `pedestrian counts: the table's newest minute is ${when(newest, now)}, older than the minute it gave before, ${when(k.newest!, now)}` : undefined);
+        else k = emptyAnswer(ctx, now, newest ? "pedestrian counts: the hour's sum" : 'pedestrian counts: the table', older ? `pedestrian counts: the table's newest minute is ${when(newest, now)}, older than the ${when(k.newest!, now)} read before` : undefined);
         const { quarter, hour } = latestQuarter(now - 50 * MIN);
         list = judgePedestrians({
           locations: pedDay.locations, alive: [], quarter: new Map(), hour: new Map(), usual: usual(pedDay.usual, localHour(hour[0])), q: quarter, h: hour, now,
