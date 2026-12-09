@@ -586,8 +586,11 @@ export async function pollLines(ctx: AdapterContext, now: number, rule: Rule = R
       }
       const all = left.length ? [...alive, ...left.map((id) => ({ countlineid: id, last: new Date(held.get(id)!).toISOString() }))] : alive;
       // a look again that holds fewer lines than the one before is set aside (unless such looks at the hour, as the hour
-      // shown, have stood ten minutes): nothing is judged from it, and it shows nothing
-      if (again != null) {
+      // shown, have stood ten minutes): nothing is judged from it, and it shows nothing. One that answers no rows at all is not
+      // judged: it is the API failing to answer the hour, not the hour falling (on 9 December at 3:29 am the hour from 1 am
+      // answered none, between answers of 101 rows at 2:59 and at 3:44). An hour whose every row is withdrawn for good goes
+      // unmarked
+      if (again != null && !(Array.isArray(before) && !before.length)) {
         try { stepLines({ rows: before, alive: all, places: lineDay.places, table, hour: [again, again + HOUR], k, rule, whole: true, now }); } catch (e) { if (!(e instanceof Unsound)) throw e; }
       }
       try { list = judgeLines({ rows, alive: all, places: lineDay.places, table, hour: [at, at + HOUR], now, k, rule }); } catch (e) { if (e instanceof Unsound) lesserFailed(ctx, now); throw e; }

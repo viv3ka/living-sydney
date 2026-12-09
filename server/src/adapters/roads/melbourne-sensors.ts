@@ -316,8 +316,9 @@ export default defineAdapter([
         if (h.size) {
           k.newest = newest;
           // a look again that holds less than the one before is set aside (unless such looks at the hour, as the hour shown,
-          // have stood ten minutes): nothing is judged from it, and it shows nothing
-          if (again != null) {
+          // have stood ten minutes): nothing is judged from it, and it shows nothing. One whose sum holds no counter at all is
+          // not judged, as the count lines' is not: the table failing to answer the hour, not the hour falling
+          if (again != null && before!.size) {
             try {
               judgePedestrians({
                 locations: pedDay.locations, alive, quarter: new Map(), hour: before!, q: [again + 45 * MIN, again + HOUR], h: [again, again + HOUR], now,
