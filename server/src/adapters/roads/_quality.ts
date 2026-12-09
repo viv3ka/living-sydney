@@ -200,8 +200,9 @@ export const SHOWN_FOR = 3 * HOUR;
 export const RETRY_AT_MOST = 18 * MIN;
 /** Whether a poll of the count lines or of Casey's counters at `now`, given a newest hour older than the one read, which ended
  *  at `last` (`wentBack`), fails: while what a visitor has would still stand at the next poll. It was set by a poll no earlier
- *  than `last`, for both portals publish an hour once it has ended, and it stands `SHOWN_FOR`. On the day's log Casey's newest
- *  hour came within fifteen minutes of its end, and a list set so stands no more than a quarter of an hour longer. */
+ *  than `last`, for neither feed takes an hour that has not ended (the count lines ask for none, Casey's adapter drops its
+ *  rows), and it stands `SHOWN_FOR`. On the day's log Casey's newest hour came within fifteen minutes of its end, and a list
+ *  set so stands no more than a quarter of an hour longer. */
 export const failsBack = (now: number, last: number): boolean => now - last < SHOWN_FOR - RETRY_AT_MOST;
 
 /** A counter's newest judged hours with `h` added in its place, consecutive and at most `max`. */

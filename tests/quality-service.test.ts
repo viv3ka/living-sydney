@@ -403,17 +403,18 @@ describe.runIf(MEL)('the pedestrian adapter as the server runs it', () => {
 });
 
 /**
- * Casey's portal publishing each hour as soon as it has ended, so that a poll on the hour reads the hour just ended: the list it
- * sets stands no longer after that hour's end than `SHOWN_FOR` (on the day's log the newest hour came within a quarter of an
- * hour of its end). The usual shown (eight weeks) is answered empty, as `caseyWorld` answers it.
+ * Casey's portal publishing each hour `lag` after it began: as soon as it has ended (an hour), so that a poll on the hour reads
+ * the hour just ended and the list it sets stands no longer after that hour's end than `SHOWN_FOR` (on the day's log the newest
+ * hour came within a quarter of an hour of its end); or before it has ended, its rows part-counted. The usual shown (eight
+ * weeks) is answered empty, as `caseyWorld` answers it.
  */
-function caseyAtEnd(w: CaseyWorld): World {
+function caseyAt(w: CaseyWorld, lag = H): World {
   return { json: (now) => async (url) => {
     const u = decodeURIComponent(url);
     if (u.includes('avg(val_calibrated)')) return [];
-    if (u.includes('max(date)')) return w.ids.map((dev_netid) => ({ dev_netid, last: new Date(Math.floor(now / H) * H - H).toISOString() }));
+    if (u.includes('max(date)')) return w.ids.map((dev_netid) => ({ dev_netid, last: new Date(Math.floor((now - lag) / H) * H).toISOString() }));
     const a = Date.parse(/date >= date'([^']+)'/.exec(u)![1]), out: any[] = [];
-    for (let h = Math.ceil(a / H) * H; h + H <= now; h += H) out.push(...w.rows(h));
+    for (let h = Math.ceil(a / H) * H; h + lag <= now; h += H) out.push(...w.rows(h));
     return out;
   } };
 }
@@ -447,7 +448,7 @@ describe.runIf(MEL)('a newest reading older than one already read, as the server
   });
 
   const X = F + MIN, spell = (t: number) => t >= X && t < X + 4 * H;
-  const lines = linesWorld(T - 3 * DAY, {}), casey = caseyAtEnd(caseyWorld(T - 3 * DAY, {})), ped = pedWorld({});
+  const lines = linesWorld(T - 3 * DAY, {}), casey = caseyAt(caseyWorld(T - 3 * DAY, {})), ped = pedWorld({});
   // the table's newest minute, as the last answer before the spell gave it
   let pedLast = 0;
   const pedJson = (now: number) => async (u: string) => {
@@ -484,4 +485,30 @@ describe.runIf(MEL)('a newest reading older than one already read, as the server
       }
     }, 300_000);
   }
+
+  // Casey's portal publishing each hour's rows twenty minutes into it, before it has ended, and from 2:31 pm for six hours
+  // answering as it stood six hours before (the thirteenth review, 1). The adapter takes no row of an hour that has not ended,
+  // as the count lines ask for none: the poll at 2:30 reads the hour from 1 pm, not the hour from 2 pm part-counted, and the
+  // list it sets stands three hours from 2:30, past the bound reckoned from 2 pm. With the hour from 2 pm taken, its end, 3 pm,
+  // bounded the failing polls, and the counters were off the map from 5:31 to 5:43 pm. Never seen: on the day's log Casey's
+  // newest hour had ended 15 to 60 minutes before every poll.
+  it("Casey's counters, the portal publishing each hour twenty minutes into it and from 2:31 pm for six hours answering as it stood six hours before: no count of an hour that has not ended, something of the feed on the map every minute, and missing since 2 pm", async () => {
+    const Y = F + 31 * MIN, inSpell = (t: number) => t >= Y && t < Y + 6 * H, early = caseyAt(caseyWorld(T - 3 * DAY, {}), 20 * MIN);
+    const bare: string[] = [], unended: string[] = [], wrong: string[] = [];
+    let first: number | undefined, taken: number | undefined;
+    await serve({ json: (now) => early.json(inSpell(now) ? now - 6 * H : now) }, T, Y + 7 * H, (m) => {
+      if (!m.list.length) { bare.push(iso(m.at)); return; }
+      for (const e of m.list) if (e.basis === 'observed' && e.t! > m.at) unended.push(`${iso(m.at)}: ${e.id} as of ${iso(e.t!)}`);
+      if (!inSpell(m.at)) return;
+      if (m.state !== 'ok') first ??= m.at;
+      else if (first != null && taken == null) taken = m.at;
+      if (taken != null && m.state === 'ok' && !(m.note ?? '').startsWith(`Missing since ${when(F, m.at)}.`)) wrong.push(`${iso(m.at)}: ${m.note}`);
+    }, { casey: true });
+    expect.soft(unended.slice(0, 3), 'counts of an hour that had not ended').toEqual([]);
+    expect.soft(bare, 'minutes with nothing of the feed on the map').toEqual([]);
+    expect(wrong).toEqual([]);
+    expect(first, 'a poll failed on the older answer').toBeDefined();
+    expect(taken! - F).toBeGreaterThanOrEqual(SHOWN_FOR - RETRY_AT_MOST);
+    expect(taken! - F).toBeLessThanOrEqual(SHOWN_FOR);
+  }, 300_000);
 });

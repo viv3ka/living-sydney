@@ -634,8 +634,9 @@ export default defineAdapter([
       // a body that is not a list is a failed request; an empty list, from a portal that keeps every channel's last four months,
       // is the portal failing: a failed poll, until it has answered empty for ten minutes (`emptyAnswer`)
       if (!Array.isArray(rows)) throw new Error("Casey's counters: the portal answered with no list");
-      // a row dated in the future is none yet
-      for (let i = rows.length - 1; i >= 0; i--) if (!(Date.parse(rows[i].date) <= now)) rows.splice(i, 1);
+      // a row of an hour that has not ended is none yet, as the count lines ask for none: its count is part of the hour's, and
+      // the counters' list stands from the end of the newest hour read (`failsBack`)
+      for (let i = rows.length - 1; i >= 0; i--) if (!(Date.parse(rows[i].date) + HOUR <= now)) rows.splice(i, 1);
       if (caseyLast.day !== today) {
         try {
           const last = await ctx.json(q(`${CASEY}/exports/json`, { select: 'dev_netid,max(date) as last', where: `dev_label = 'Active' and ${streets}`, group_by: 'dev_netid' }), { timeoutMs: 30000 });
@@ -644,6 +645,8 @@ export default defineAdapter([
         } catch { /* without it a channel silent for days says "since at least" the hours asked for */ }
       }
       let list: Entity[];
+      // a server that has never seen a count: when the newest Active row of an hour that has ended came, from the channels'
+      const seed = () => { const ended = [...caseyLast.last.values()].filter((t) => t + HOUR <= now); if (k.newest == null && ended.length) k.newest = Math.max(...ended) + HOUR; };
       const active = rows.filter((r) => r.dev_label === 'Active').map((r) => Date.parse(r.date)).filter(Number.isFinite);
       // the channels come an hour or two after their hour; the newest hour any Active channel has sent is the one judged
       const newest = active.length ? Math.max(...active) : NaN;
@@ -655,8 +658,7 @@ export default defineAdapter([
       if (!rows.length) {
         // nothing in two days: the portal answering empty for ten minutes (until then the poll fails here)
         k = emptyAnswer(ctx, now, "Casey's counters: the two days asked for");
-        // a server that has never seen a count: when the newest Active row came, from the channels'
-        if (k.newest == null && caseyLast.last.size) k.newest = Math.max(...caseyLast.last.values()) + HOUR;
+        seed();
         list = judgeCasey({ rows: [], usual: caseyBase.usual, usualHour: caseyBase.hour, hour: due, from, now, k, table: countsTable(), lastActive: caseyLast.last, stale: k.newest ?? null });
       } else {
         delete k.empty;
@@ -670,8 +672,8 @@ export default defineAdapter([
           }), { timeoutMs: 30000 });
           caseyBase = { hour, usual: caseyUsual(base) };
         }
-        // a server that has never seen a count, the portal holding none marked Active: when the newest came, from the channels'
-        if (k.newest == null && caseyLast.last.size) k.newest = Math.max(...caseyLast.last.values()) + HOUR;
+        // a server that has never seen a count, the portal holding none marked Active
+        seed();
         // the hour judged before, judged again whole once a newer one has come (the portal's rows are all in hand), where it lies
         // in the hours asked for: one older, a server or the portal away two days, has no rows here to judge
         if (!stale && k.feed?.was && k.feed.at != null && k.feed.at < hour && k.feed.at >= from) {
