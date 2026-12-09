@@ -109,6 +109,8 @@ CARRY_NARROW = False           # with CARRY_SIDEWALK, carry only `separate`, and
 JOIN_APART = True              # join each walking piece off the main one, of APART_MIN metres or more, to the main piece by the
                                # shortest join within APART_REACH that `join_apart` allows
 APART_MIN = 1000.0
+APART_STATIONS = True          # and a piece of any length holding a station's, stop's or wharf's marked node, or a node
+                               # stations.json would list for one (`station_pieces`)
 APART_REACH = 25.0
 APART_STEP = 0.5               # metres: the most a deck's line and a line on the ground may differ in height where a join meets them
 APART_CLOSED = 0.5             # a piece with this share of its length or more within APART_CLOSED_NEAR of ways closed to walkers
@@ -2471,10 +2473,28 @@ def join_cut_off(net, g, cps, CW, ways, bld=None, reach=None, nowalk=None):
     return rep
 
 
+def station_pieces(net, g, nodes):
+    """Of g's nodes `nodes`, those a station, stop or wharf has: marked as one (net.kind_at), or found for an entry of
+    shared/movement/<city>/stations.json by `place_stations` among them, as `station_nodes` finds them in the finished
+    network. -> {node: 'marked' or 'listed'}"""
+    import geo as G_
+    nodes = np.asarray(nodes, int); xy = g.XY[nodes] if len(nodes) else np.zeros((0, 2))
+    kind = np.array([net.kind_at.get(vk(*p)) if g.mark[n] else None for n, p in zip(nodes.tolist(), xy)], dtype=object)
+    out = {int(n): 'marked' for n, k in zip(nodes, kind) if k is not None}
+    src = STATIONS_IN.format(city=G_.CITY_ID)
+    if len(nodes) and os.path.exists(src):
+        entries = json.load(open(src, encoding='utf-8'))['stations']
+        st = S or {}; tt = timetable_stops(st['GEO']) if st.get('GEO') and any(not e.get('entrances') for e in entries) else {}
+        for _, ns in place_stations(entries, nodes, xy, kind, tt, st.get('LIMIT'))[2]:
+            for i in ns: out.setdefault(int(nodes[i]), 'listed')
+    return out
+
+
 def join_apart(net, g, CW, ways, road, bld=None, nowalk=None):
     """The walking pieces off the main one whose lines come within APART_REACH of a line of the main piece: for each, the
     shortest join from a point of its lines to a point of the main piece's that a walker could take, laid where the piece
-    holds APART_MIN metres or more. A join may not cross or touch a street's carriageway (classes up to 5; `joiner` refuses
+    holds APART_MIN metres or more, or (APART_STATIONS) a node a station, stop or wharf is marked on or would be listed by
+    in stations.json (`station_pieces`). A join may not cross or touch a street's carriageway (classes up to 5; `joiner` refuses
     one that crosses, but a track or a street's edge may end on the middle of a highway), but for one that starts where a
     path ends on a class 5 street's middle and leaves the street there; nor run JOIN_GRAZE or more through a building, or
     cross on the ground a track, water or a barrier (nowalk). It joins two
@@ -2499,6 +2519,11 @@ def join_apart(net, g, CW, ways, road, bld=None, nowalk=None):
     off = collections.defaultdict(list)
     for k in live:
         if comp[k] != main and g.LINE[k] >= 0: off[comp[k]].append(k)
+    st = {}   # the pieces off the main one that hold a station's, stop's or wharf's node, and how
+    if APART_STATIONS:
+        nodes = sorted({n for n in A_.tolist() + B_.tolist() if n < g.nn})
+        for n, how in sorted(station_pieces(net, g, nodes).items(), key=lambda t: (t[1] != 'marked', t[0])):
+            if lab[n] != main: st.setdefault(int(lab[n]), how)
     cw = [(shapely.linestrings(ways[i]), f['c']) for i, f in enumerate(CW) if f['c'] <= 5 and not f['deck'] and not f['tn']]
     ct = STRtree([x[0] for x in cw]) if cw else None
     BA = np.asarray(bld, dtype=object) if bld is not None and len(bld) else None
@@ -2564,14 +2589,14 @@ def join_apart(net, g, CW, ways, road, bld=None, nowalk=None):
             r = refuse(i, j, p, q, d)
             if r: why[r] += 1; continue
             best = (d, k, i, j, p, q, dq); break
-        e = dict(at=tuple(np.round(p0, 2)), m=round(float(km[x]), 1), gap=round(cands[0][0], 2), refused=dict(why), join=None)
+        e = dict(at=tuple(np.round(p0, 2)), m=round(float(km[x]), 1), gap=round(cands[0][0], 2), refused=dict(why), join=None, station=st.get(x))
         if best is None: e['laid'] = 'refused'; rep.append(e); continue
         d, k, i, j, p, q, dq = best
         e['join'] = dict(m=round(d, 2), kinds=(net.lines[i].a['kind'], net.lines[j].a['kind']), srcs=(net.lines[i].src[0], net.lines[j].src[0]),
                          levels=(str(level(net.lines[i])), str(level(net.lines[j]))), p=tuple(np.round(p, 2)), q=tuple(np.round(q, 2)))
         e['closed'] = round(closed_share(GK), 2)
         if e['closed'] >= APART_CLOSED: e['laid'] = 'closed'; rep.append(e); continue
-        if km[x] < APART_MIN: e['laid'] = 'short'; rep.append(e); continue
+        if km[x] < APART_MIN and x not in st: e['laid'] = 'short'; rep.append(e); continue
         dp = float(shapely.line_locate_point(shapely.linestrings(net.lines[i].c), shapely.points(p)))
         a1 = g.node_on(i, dp, p); a2 = g.node_on(j, dq, q)
         if a1 is None or a2 is None: e['laid'] = 'no piece there'; rep.append(e); continue
@@ -2588,6 +2613,9 @@ def join_apart(net, g, CW, ways, road, bld=None, nowalk=None):
         else: g.add(n1, n2, dd)
         e['laid'] = 'laid'; laid += 1; rep.append(e)
     net.stats['pieces joined to the main one'] = laid
+    if APART_STATIONS:
+        net.stats['pieces joined to the main one, under APART_MIN, for a station, stop or wharf'] = sum(1 for e in rep if e['laid'] == 'laid' and e['m'] < APART_MIN)
+        net.stats['pieces off the main one within reach holding a station, stop or wharf, left apart'] = sum(1 for e in rep if e['station'] and e['laid'] != 'laid')
     log('pieces off the main one within', APART_REACH, 'm of it:', len(rep), '; joined:', laid, 'of', sum(1 for e in rep if e['m'] >= APART_MIN), 'of',
         APART_MIN, 'm or more;', collections.Counter(e['laid'] for e in rep))
     return rep

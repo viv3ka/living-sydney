@@ -1,6 +1,7 @@
 """`paths.join_apart` (JOIN_APART) on a made-up network: a long footpath (the main piece) and a shorter
 one 5 m from it with nothing between them. The shorter is joined by one 5 m path at their nearest; a street's carriageway
-between them, or a way closed to walkers along the shorter, leaves it apart. Needs numpy, shapely and scipy (the bake's
+between them, or a way closed to walkers along the shorter, leaves it apart. A piece under APART_MIN is joined only where a
+station's, stop's or wharf's node is on it (APART_STATIONS). Needs numpy, shapely and scipy (the bake's
 Python: .geo/venv/bin/python -m unittest discover -s tools/bake/tests)."""
 import os, sys, unittest
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, '..'))
@@ -27,9 +28,37 @@ def network(gap_street=False):
 @unittest.skipIf(paths is None, 'needs numpy, shapely and scipy')
 class JoinApart(unittest.TestCase):
     def setUp(self):
-        self.min = paths.APART_MIN; paths.APART_MIN = 1000.0
+        self.min, self.st = paths.APART_MIN, paths.STATIONS_IN; paths.APART_MIN = 1000.0
+        paths.STATIONS_IN = os.path.join(HERE, 'no-such-{city}-stations.json')
 
-    def tearDown(self): paths.APART_MIN = self.min
+    def tearDown(self): paths.APART_MIN, paths.STATIONS_IN = self.min, self.st
+
+    def small(self):   # the main piece, and a path of 200 m 5 m from it
+        net = paths.Net()
+        net.add([(0.0, 0.0), (1500.0, 0.0)], paths.attrs('footpath', True, False, 2), ('g',), ('w', 1, 0, 0))
+        net.add([(300.0, 5.0), (500.0, 5.0)], paths.attrs('path', True, False, 2), ('g',), ('w', 2, 0, 0))
+        return net
+
+    def test_a_short_piece_is_left_apart_unless_a_station_or_stop_is_on_it(self):
+        net = self.small(); rep = paths.join_apart(net, paths.WalkGraph(net), [], [], [])
+        self.assertEqual((rep[0]['laid'], rep[0]['station']), ('short', None))
+        net = self.small(); net.kind_at[paths.vk(500.0, 5.0)] = 'stop'
+        rep = paths.join_apart(net, paths.WalkGraph(net), [], [], [])
+        self.assertEqual((rep[0]['laid'], rep[0]['station']), ('laid', 'marked'))
+        self.assertEqual(net.stats['pieces joined to the main one, under APART_MIN, for a station, stop or wharf'], 1)
+
+    def test_a_short_piece_with_a_node_stations_json_would_list(self):
+        import json, tempfile, geo
+        lon, lat = (float(v) for v in geo.inv(503.0, 9.0))   # an entrance 5 m from the piece's east end, 9 m from the main piece
+        with tempfile.TemporaryDirectory() as d:
+            json.dump({'stations': [{'id': 'x:1', 'kind': 'station', 'entrances': [{'lon': lon, 'lat': lat}]}]}, open(f'{d}/s.json', 'w'))
+            paths.STATIONS_IN = f'{d}/s.json'; net = self.small(); rep = paths.join_apart(net, paths.WalkGraph(net), [], [], [])
+        self.assertEqual((rep[0]['laid'], rep[0]['station']), ('laid', 'listed'))
+        with tempfile.TemporaryDirectory() as d:   # the main piece's node nearer the entrance: it is the one listed
+            lon, lat = (float(v) for v in geo.inv(1500.0, 1.0))
+            json.dump({'stations': [{'id': 'x:1', 'kind': 'station', 'entrances': [{'lon': lon, 'lat': lat}]}]}, open(f'{d}/s.json', 'w'))
+            paths.STATIONS_IN = f'{d}/s.json'; net = self.small(); rep = paths.join_apart(net, paths.WalkGraph(net), [], [], [])
+        self.assertEqual(rep[0]['laid'], 'short')
 
     def test_joined_at_the_nearest(self):
         net, CW, ways = network(); g = paths.WalkGraph(net)
