@@ -2349,6 +2349,41 @@ reach, then the far step, else as before. Every place keeps its own cells (Cocka
 67, the Bellarine 4,671); thirteen cells on Portarlington's unjoined footpaths stay on their fragments, no worse
 than before the doors.
 
+**N's three rounds read, eight questions decided, the sixth bakes given the word** (9 December 2026, 7:20 pm).
+N handed over 41da9ac, 2a46c3f and d886f2a (code 09a7474, 4d512aa, 82592b5; all measured in scratch on the fifth
+bakes' states, nothing baked). Read here, with N's pictures of Blacktown, Parramatta's light rail precinct and the
+first sheet of joins looked at.
+
+- **The bake's old loose joins across heavy rail are refused.** N looked at the ten busiest and thirty at random
+  in each city on the aerial tiles: 33 of 40 in Sydney and 34 of 40 in Melbourne cannot be crossed, platform to
+  platform or street to platform across the rails. In M's weeks on the fifth bakes they carry about 250,000
+  walker-crossings a weekday in Sydney and 180,000 in Melbourne (Blacktown 17,215, Hornsby 15,592, Footscray
+  18,088, South Yarra 13,439). Taken out of the refusal: a join whose middle lies in a building's outline (a
+  concourse), a join between the bake's own street lines (a street's level crossing), a join on a road's bridge.
+  With those the sample left is 94% uncrossable in Sydney and 92 to 95% in Melbourne. The tests for a cutting and
+  a lower layer, asked for here at 4:05 pm, kept platforms in trenches and are dropped. A join that is a
+  station's only way to the main piece stays and is listed (Bayswater). Tarneit's subway is missing from the map.
+- **An id names one piece** (09a7474): made from the source, both ends and the length, where it was the piece's
+  place along its line, which a join moved. Every id changes once, with the sixth bake.
+- **Cranbourne Station's bus way** lost its walking by rule 1, rightly: a footway runs along the loop's kerb.
+- **One piece drawn twice** (53,185 pairs of nodes in Sydney, 158,716 in Melbourne, most a crossing laid along a
+  mapped way): the less particular twin is dropped at the end of `finish`, its riding, directions, mapped, lit,
+  sealed, kind of crossing and width carried onto the kept one. A plain drop would have made riders push across
+  3,050 and 8,947 shared-path crossings.
+- **Footpaths beside a link that streets open onto** (mend 1) go in, guarded so that a link whose new footpaths
+  would stand apart keeps its edge (the airport's case). It joins Craigend Street's island. The second mend,
+  carrying a street's sidewalk tags into its untagged pieces, took the footpaths off 1,487 and 1,615 ways and
+  left 150 and 97 stops with no walked link: not built in; a narrower one is to be measured.
+- **Pieces of 1 km or more within 25 m of the main one are joined** (`join_apart`): 49 of 67 in Sydney (188 km)
+  and 44 of 55 in Melbourne (123 km), by 588 and 511 m of joins, each drawn on the aerial by N; Chullora and
+  Pittwater's western shore were apart only because a bridge's deck and the ground were never cut where they
+  cross. Pieces under 1 km wait for a look at forty in each city.
+- **Measured before any decision:** the bake's footpaths beside streets closed to walkers (381 and 378 km; `foot=no`,
+  `access=no` and `access=private` each on its own, the last likely kept); and open-air car parks' aisles walked
+  on their middle, which would join Showgrounds Station's three entrances and some 450 and 500 other pieces.
+- **The sixth bakes** (`city6`, `p` only) carry the ids, the rail and water refusals, mend 1, the twins' pass
+  and `join_apart`; compared with the fifth by a `base6` that is city5 under the new ids.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
