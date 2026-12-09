@@ -1,7 +1,8 @@
 """`paths.plaza_spines` (PLAZA_SPINE, off in the bake, measured): a pedestrian area 40 m by 20 m, a footway reaching each of its
 short ends, and the only other way between them 560 m round. Its middle (`spine_graph`: the long axis, the corners' spurs
-pruned) is laid and joined to the two footways' ends, so the walk across is 40 m. Left out where the area's level differs from
-the ways that meet it, or it is on a bridge. Needs numpy, shapely and scipy (the bake's Python:
+pruned) is laid and joined to the two footways' ends, so the walk across is 40 m. Where a footway is mapped down its middle the
+middle is laid only beyond it, its ends taken onto it. Left out where the area's level differs from the ways that meet it,
+or it is on a bridge. Needs numpy, shapely and scipy (the bake's Python:
 .geo/venv/bin/python -m unittest discover -s tools/bake/tests)."""
 import os, sys, tempfile, unittest
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, '..'))
@@ -15,7 +16,7 @@ except ImportError:
     paths = None
 
 
-def made_up(tags=None):
+def made_up(tags=None, mid=False):
     road, ROADS = [], []
     def way(oid, pts, c, hw, t=None, w=None):
         g = LineString(pts); t = dict(t or {})
@@ -23,6 +24,7 @@ def made_up(tags=None):
         ROADS.append((g, c, 0, w or 1.8, False, 0, False, 2, '', False))
     way(1, [(-100, 0), (-20, 0)], 8, 'footway'); way(2, [(20, 0), (100, 0)], 8, 'footway')
     way(3, [(-100, 0), (-100, 100), (100, 100), (100, 0)], 8, 'footway')
+    if mid: way(4, [(-8, 0), (8, 0)], 8, 'footway')   # a footway mapped down the middle, reaching neither end
     P = box(-20, -10, 20, 10); CELL, GX0, GN0, n = 2.0, -300.0, -300.0, 301
     return dict(road=road, sign=[], stop=[], ROADS=ROADS, PROF={}, HG=np.zeros((n, n), 'f4'), CELL=CELL, GX0=GX0, GN0=GN0,
                 crossings=None, CROSS_DIR={}, AREAS=[(P, 'plaza'), (box(-300, -300, 300, 300), 'residential')],
@@ -32,8 +34,8 @@ def made_up(tags=None):
                 DEFL={0: 3, 1: 2, 2: 3, 3: 2, 4: 2, 5: 2, 6: 1, 7: 2, 8: 1, 9: 1})
 
 
-def run(tags=None, on=True):
-    paths.S = made_up(tags); was = paths.PLAZA_SPINE; paths.PLAZA_SPINE = on
+def run(tags=None, on=True, mid=False):
+    paths.S = made_up(tags, mid); was = paths.PLAZA_SPINE; paths.PLAZA_SPINE = on
     try: net = paths.build(); return net, [L for L in net.lines if L.src[0] == 'p']
     finally: paths.PLAZA_SPINE = was
 
@@ -61,6 +63,17 @@ class Spine(unittest.TestCase):
         net, P = run({'level': '1'}); s.assertEqual(P, []); s.assertEqual(dict(net.report['spines']['out']), {'at another level than a way that meets it': 1})
         net, P = run({'bridge': 'yes'}); s.assertEqual(P, []); s.assertEqual(dict(net.report['spines']['out']), {'on a bridge or deck': 1})
         net, P = run({'level': '0'}); s.assertTrue(P)
+
+    def test_not_laid_along_a_footway_mapped_down_the_middle(s):
+        net, P = run(mid=True)
+        mid = [L for L in P if L.src[2] == 13]
+        s.assertEqual(sorted(ends(L) for L in mid), [[(-10.0, 0.0), (-8.0, 0.0)], [(8.0, 0.0), (10.0, 0.0)]])
+        g = paths.WalkGraph(net); XY = np.asarray(g.XY); a, b = (int(np.argmin(np.hypot(*(XY - q).T))) for q in ((-20.0, 0.0), (20.0, 0.0)))
+        from scipy.sparse import coo_matrix
+        from scipy.sparse.csgraph import dijkstra
+        live = [k for k in range(len(g.A)) if k not in g.gone]
+        M = coo_matrix(([g.LEN[k] for k in live], ([g.A[k] for k in live], [g.B[k] for k in live])), shape=(g.nn, g.nn))
+        s.assertAlmostEqual(float(dijkstra(M, directed=False, indices=[a])[0, b]), 40.0, 0)
 
     def test_off_nothing(s):
         net, P = run(on=False); s.assertEqual(P, [])

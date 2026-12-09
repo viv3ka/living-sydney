@@ -107,6 +107,7 @@ PLAZA_SPINE = False            # measured, off: a pedestrian area (S['AREAS'] cl
                                # whose level differs from the ways that meet it (its tags from S['PLAZA_TAGS'], when the state
                                # has them; a link that meets it off the ground)
 PLAZA_MIN, PLAZA_NEAR, PLAZA_GAIN, PLAZA_MAXP = 50.0, 1.5, 30.0, 150
+PLAZA_ALONG = 0.5              # a stretch of an area's middle this near a walking line on the ground already is not laid
 SPUR_K = 1.5                   # a branch of an area's middle shorter than this times its half width at the fork is a spur
 LOOSE_TWICE = False            # measured, off: join_loose runs a second pass over the ends its first left loose, the joins the
                                # first laid among the lines they may join (the first's tree is fixed before it lays any)
@@ -1957,19 +1958,32 @@ def plaza_spines(net, box=None):
                 while ch[-1] not in stop:
                     nx = next(x for x in adj[ch[-1]] if x != ch[-2]); seen |= {(ch[-1], nx), (nx, ch[-1])}; ch.append(nx)
                 chains.append(ch)
-        sm = 0.0
-        for ch in chains:
-            line = shapely.simplify(shapely.linestrings(V[ch]), 0.3); c = shapely.get_coordinates(line)
-            new.append(net.add([tuple(p) for p in c], attrs('mall', True, False, 0), ('g',), ('p', ai, 13, 0))); sm += float(line.length)
+        # laid where no walking line on the ground runs already (within PLAZA_ALONG): a stretch along a mapped way down the
+        # area's middle is that way's; an end the cut leaves beside a line is taken onto it, and the line cut there
+        on = [W[q] for q in wt.query(B, predicate='intersects').tolist() if net.lines[W[q]].z[0] == 'g']
+        OG = [shapely.linestrings(np.asarray(net.lines[i].c)[:, :2]) for i in on]
+        EX = shapely.union_all(shapely.buffer(np.asarray(OG, dtype=object), PLAZA_ALONG)) if OG else None
+        sm, laid = 0.0, []
+        def lay(line, part):
+            nonlocal sm
+            for q in (shapely.get_parts(shapely.difference(line, EX)) if EX is not None else [line]):
+                if float(q.length) < 1.0: continue
+                c = shapely.get_coordinates(q).copy()
+                for k in (0, -1):
+                    if not OG: break
+                    pk = shapely.points(*c[k]); dd = shapely.distance(np.asarray(OG, dtype=object), pk); m = int(np.argmin(dd))
+                    if dd[m] <= PLAZA_ALONG + 0.05:
+                        t = shapely.get_coordinates(shapely.line_interpolate_point(OG[m], shapely.line_locate_point(OG[m], pk)))[0]
+                        c[k] = t; net.split(on[m], (float(t[0]), float(t[1])))
+                j = net.add([tuple(p) for p in c], attrs('mall', True, False, 0), ('g',), ('p', ai, part, 0))
+                if j is not None: new.append(j); sm += float(cum(np.asarray(c))[-1]); laid.append(c.tolist())
+        for ch in chains: lay(shapely.simplify(shapely.linestrings(V[ch]), 0.3), 13)
         for n, v in att.items():
             x, y, i, d = pts[n]
-            if d is not None: net.split(i, (x, y))
-            if math.hypot(V[v][0] - x, V[v][1] - y) > 0.05:
-                new.append(net.add([(x, y), tuple(V[v])], attrs('mall', True, False, 0), ('g',), ('p', ai, 14, 0))); sm += math.hypot(V[v][0] - x, V[v][1] - y)
+            if math.hypot(V[v][0] - x, V[v][1] - y) > 0.05: lay(shapely.linestrings([(x, y), tuple(V[v])]), 14)
         c0 = shapely.get_coordinates(P.centroid)[0]
         rep['laid'].append(dict(area=ai, m2=round(P.area), points=len(pts), joined=len(att), m=round(sm, 1), at=ll(c0),
-                                worst=(round(far[1], 1), round(far[2], 1) if np.isfinite(far[2]) else None),
-                                lines=[shapely.get_coordinates(shapely.linestrings(V[ch])).tolist() for ch in chains]))
+                                worst=(round(far[1], 1), round(far[2], 1) if np.isfinite(far[2]) else None), lines=laid))
     # the lines laid noded with the walking lines on the ground they cross (a mapped footway across the area, one another)
     new = [i for i in new if i is not None]   # Net.add lays nothing shorter than 5 cm
     NG = [shapely.linestrings(np.asarray(net.lines[i].c)[:, :2]) for i in new]; nod = 0
