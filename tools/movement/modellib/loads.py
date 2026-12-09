@@ -385,7 +385,8 @@ def load(inp, comp, beta=None, force=False):
     key = N.digest(inp.stamp(), inputs_key(inp, comp.mode), comp.describe(), beta, A.NOISE, MARGIN_SPEED, ATTACH, 'v6', dr, mass_key(inp, comp),
                    *([N.digest(inp.leisure()[0]), PATH_ATTACH_M, STROLL] if uses_paths(comp) else []),
                    *([N.digest(inp.mall_cells()[0], Ml.RULE)] if comp.indoor else []),
-                   *([inp.centre_knots, CENTRE_REACH_M, 'rate1'] if comp.part else []))
+                   *([inp.centre_knots, CENTRE_REACH_M, 'rate1'] if comp.part else []),
+                   *(['unjoined1'] if comp.balanced else []))      # the record counts the origins joining nothing (round twelve)
     d = os.path.join(N.work_dir(inp.city, inp.root), 'loads'); os.makedirs(d, exist_ok=True)
     path = os.path.join(d, f'{comp.key}-{key}.npy'); mpath = path[:-4] + '.json'
     if os.path.exists(path) and os.path.exists(mpath) and not force:
@@ -484,6 +485,8 @@ def lay_balanced(inp, G, O_xy, O_att, O, D_xy, D_att, D, cols, k, w, label, kw):
     be what was balanced, since a draw spreads each origin's walks by its own costs. The walks about a centre's two parts
     take the same draws and the same balances (kept on `inp` for the second part and for the walks laid again when the
     knots move), each laying its share `w` of what each origin sends, so that the parts sum to the whole whatever the knots.
+    An origin that joins nothing is sent nothing; its walks, its mass (its part's share of it), are counted in the stats'
+    `unjoined`, as assign.run counts every other component's (the orchestrator's item 5 on round twelve, 10 December 2026).
     Returns (loads, stats, each origin's walks sent (the mean over the draws; its part where `w` is given), the whole's, the
     balance's record)."""
     cache = inp.__dict__.setdefault('_balanced', {})
@@ -501,10 +504,13 @@ def lay_balanced(inp, G, O_xy, O_att, O, D_xy, D_att, D, cols, k, w, label, kw):
         st = {q: np.array(v, np.float64) for q, v in sj.items()} if st is None else {q: st[q] + sj[q] for q in st}
         sent += Oj[:, 0]; hows.append(how)
     mean = lambda q, nd=1: round(float(np.mean([h[q] for h in hows])), nd)
+    none = O_att[0][:, 0] < 0
+    st = {q: v / k for q, v in st.items()}
+    st['unjoined'] = np.array([float((np.asarray(O, np.float64)[none, c['o']] * (1.0 if w is None else np.asarray(w, np.float64)[none])).sum()) for c in cols])
     rec = {'draws': k, 'rounds': max(h['rounds'] for h in hows), 'share': mean('share', 4), 'mass': hows[0]['mass'], 'sent': mean('sent'),
-           'unmade': mean('unmade'), 'unreached': mean('unreached'), 'drawsAtShare': mean('drawsAtShare', 4), 'drawsBelowHalf': mean('drawsBelowHalf', 4),
+           'unmade': mean('unmade'), 'unreached': mean('unreached'), 'unjoined': mean('unjoined'), 'drawsAtShare': mean('drawsAtShare', 4), 'drawsBelowHalf': mean('drawsBelowHalf', 4),
            'factorsAtFloor': mean('factorsAtFloor', 4), 'pairs': int(round(np.mean([h['pairs'] for h in hows]))), 'byDraw': hows}
-    return (L / k).astype(np.float32), {q: v / k for q, v in st.items()}, (sent / k)[:, None], whole / k, rec
+    return (L / k).astype(np.float32), st, (sent / k)[:, None], whole / k, rec
 
 
 def balance(G, O_xy, O_att, O, D_xy, D_att, D, cols, block, procs, label='', seed=SEED, group='', draw=0):
@@ -519,15 +525,18 @@ def balance(G, O_xy, O_att, O, D_xy, D_att, D, cols, block, procs, label='', see
     less than its share, its factor rose without end (on Sydney's centre a third of the factors reached a million and a
     tenth the floor, after 60 rounds), while the draws held to at most their share come down to it from above and send the
     same walks within 0.1% (on Sydney's centre all 500 rounds run, the draws still above their share being those whose
-    walkers reach nothing else, and the walks sent change by 0.03% between the 200th round and the 500th). Returns the origins' masses and the destinations' weights that a production-held run (assign.run, on the same
-    perturbed costs: the same seed, group and draw) lays as balanced, and what was found."""
+    walkers reach nothing else, and the walks sent change by 0.03% between the 200th round and the 500th). An origin that
+    joins nothing reaches nothing and is sent nothing: its mass is counted apart (`unjoined`), not with the origins that
+    join the network and reach no destination (`unreached`, "with nothing in reach"). Returns the origins' masses and the
+    destinations' weights that a production-held run (assign.run, on the same perturbed costs: the same seed, group and
+    draw) lays as balanced, and what was found."""
     from scipy.sparse import csr_matrix as _csr
     _, st = A.run(G, O_xy, O_att, O, D_xy, D_att, D, cols, block=block, batch=16, procs=procs, label=label + ' (decays)', matrix=True,
                   seed=seed, group=group, draws=1, draw0=draw)
     oi, dj, f = st['matrix']
     F = _csr((f, (oi, dj)), shape=(len(O), len(D)))
     o, d = O[:, 0].astype(np.float64), D[:, 0].astype(np.float64)
-    ro = np.asarray(F.sum(1)).ravel() > 0; rd = np.asarray(F.sum(0)).ravel() > 0
+    ro = np.asarray(F.sum(1)).ravel() > 0; rd = np.asarray(F.sum(0)).ravel() > 0; joined = O_att[0][:, 0] >= 0
     share = float(o[ro].sum()) / max(float(d[rd].sum()), 1e-12); C = share * d * rd       # each destination's share of all sent
     b = np.ones(len(d)); rounds = 0
     for rounds in range(1, BALANCE['tries'] + 1):
@@ -544,12 +553,13 @@ def balance(G, O_xy, O_att, O, D_xy, D_att, D, cols, block, procs, label='', see
     drawn = inn * cap
     over = float((inn - C)[above].sum())
     how = {'rounds': rounds, 'share': round(share, 4), 'mass': round(float(o.sum()), 1),
-           'sent': round(float(sent.sum()), 1), 'unmade': round(over, 1), 'unreached': round(float(o[~ro].sum()), 1),
+           'sent': round(float(sent.sum()), 1), 'unmade': round(over, 1), 'unreached': round(float(o[~ro & joined].sum()), 1),
+           'unjoined': round(float(o[~joined].sum()), 1),
            'drawsAtShare': round(float((np.abs(drawn[rd] / C[rd] - 1) < 0.05).mean()), 4),
            'drawsBelowHalf': round(float((drawn[rd] < 0.5 * C[rd]).mean()), 4),
            'factorsAtFloor': round(float((b[rd] <= BALANCE['floor'] * 1.0001).mean()), 4), 'pairs': int(F.nnz)}
     N.log(f"{label}: balanced in {how['rounds']} rounds, {how['sent']:,.0f} of {how['mass']:,.0f} sent, {how['unmade']:,.0f} beyond the draws' share, "
-          f"{how['unreached']:,.0f} with nothing in reach; {how['drawsAtShare']:.0%} of draws within 5% of their share, {how['drawsBelowHalf']:.0%} below half of it, "
+          f"{how['unreached']:,.0f} with nothing in reach, {how['unjoined']:,.0f} joining nothing; {how['drawsAtShare']:.0%} of draws within 5% of their share, {how['drawsBelowHalf']:.0%} below half of it, "
           f"{how['factorsAtFloor']:.0%} of factors at the floor")
     O2 = np.where(o > 0, sent, 0)[:, None]       # an origin's draws are its own, whatever else is sent (assign.draw_key)
     return O2, w[:, None], how

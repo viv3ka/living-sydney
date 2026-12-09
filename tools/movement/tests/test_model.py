@@ -3504,6 +3504,33 @@ class EndsWherePeopleComeOut(unittest.TestCase):
         L, st = A.run(G, O_xy, G.attach(O_xy, k=1, among='reached'), O, D_xy, G.attach(D_xy, k=1, among='reached'), Dw, [dict(o=0, d=0, beta=1.0, reach=3000)], procs=1)
         self.assertAlmostEqual(float(st['unjoined'][0]), 40.0); self.assertAlmostEqual(float(st['trips'][0]), 60.0, places=3); self.assertAlmostEqual(float(st['lost'][0]), 0.0)
 
+    def test_the_walks_about_a_centre_count_an_origin_that_joins_nothing_as_unjoined(self):
+        """The orchestrator's item 5 on round twelve (10 December 2026): the balance sends an origin that joins nothing no
+        walks, and it was counted among those "with nothing in reach" (Melbourne 1,089 a draw, Sydney 642), so the report's
+        `unjoined` read none for the walks about a centre. Its walks are counted under `unjoined`, each part its share, as
+        every other component's are; an origin that joins the network and reaches no destination stays in reach's count.
+        Here, on the shore, a point above the bay joins nothing (40), a point on the main piece reaches both destinations
+        (60), and a point on the long piece apart reaches neither (25)."""
+        from types import SimpleNamespace as NS
+        from modellib import water as Wt, loads as Ld
+        import shapely
+        G = A.Graph(self.shore(), 'walk', 'metric'); G.water = Wt.Water([shapely.box(200.0, 10.0, 400.0, 320.0), shapely.box(280.0, 350.0, 400.0, 480.0)])
+        O_xy = np.array([[300.0, 500.0], [100.0, 10.0], [12500.0, 5010.0]]); O = np.array([[40.0], [60.0], [25.0]])
+        D_xy = np.array([[200.0, 0.0], [50.0, 0.0]]); D = np.ones((2, 1))
+        oa, da = G.attach(O_xy, k=1, among='reached'), G.attach(D_xy, k=1, among='reached')
+        self.assertEqual((oa[0][:, 0] < 0).tolist(), [True, False, False])
+        cols = [dict(o=0, d=0, beta=1.0, reach=3000)]
+        kw = dict(block=1500, batch=16, procs=1, pairs=None, arrivals=False, indoor=None, per_origin=False, seed=3, group='walk.centre')
+        _, _, how = Ld.balance(G, O_xy, oa, O, D_xy, da, D, cols, 1500, 1, seed=3, group='walk.centre', draw=0)
+        self.assertEqual((how['unjoined'], how['unreached']), (40.0, 25.0))
+        _, st, sent, whole, rec = Ld.lay_balanced(NS(), G, O_xy, oa, O, D_xy, da, D, cols, 2, None, 'walk.centre', kw)
+        self.assertAlmostEqual(float(st['unjoined'][0]), 40.0)
+        self.assertEqual((rec['unjoined'], rec['unreached']), (40.0, 25.0))
+        self.assertEqual((float(sent[0, 0]), float(sent[2, 0])), (0.0, 0.0))        # sent nothing, as before
+        w = np.array([0.25, 0.5, 0.5])                                                # two parts: each its share
+        parts = [Ld.lay_balanced(NS(), G, O_xy, oa, O, D_xy, da, D, cols, 2, s, 'walk.centre', kw)[1]['unjoined'][0] for s in (w, 1 - w)]
+        self.assertEqual([round(float(p), 6) for p in parts], [10.0, 30.0])
+
     def test_the_maps_water_is_the_bakes(self):
         """The water a far step may not cross is the map's, as the bake draws it: the sea (Overture's water of subtype ocean)
         and OpenStreetMap's water of more than 250 m2 that is not a wastewater basin, less the piers drawn over it (more than
