@@ -2384,6 +2384,14 @@ first sheet of joins looked at.
 - **The sixth bakes** (`city6`, `p` only) carry the ids, the rail and water refusals, mend 1, the twins' pass
   and `join_apart`; compared with the fifth by a `base6` that is city5 under the new ids.
 
+**What the sixth bake's refusals cut off** (9 December 2026, 8:39 pm). N stopped before baking, as told: the
+full sixth cuts seven pieces off the main one that were on it in city5, none holding a station's node. Six are
+stubs of platform or subway the map leaves unjoined, whose only link was a join across the rails (Bayswater's
+island platform, 54 m; Katoomba's subway stub; St Peters; Erskineville). Decided: they are taken as known and
+listed, and the station rule is not widened, since laying those joins back draws what the bake removes. The
+seventh is 343 m of bush track beyond a creek at -33.96226, 150.96810: a mapped ford now counts as a crossing
+for the water rule. N's `base6` is city5 link for link in both cities, and no marked node is left unwalked.
+
 **Toward the first deploy** (8 December 2026, in the small hours). The piece is C and Q for Melbourne, with R's
 Sources note. What has been done toward it, in order:
 
