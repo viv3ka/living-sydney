@@ -16,7 +16,7 @@ except ImportError:
     paths = None
 
 
-def made_up(crossing=False):
+def made_up(crossing=False, inroad=False):
     road, ROADS = [], []
     def way(oid, pts, c, hw, t=None, w=None):
         g = LineString(pts); t = dict(t or {})
@@ -31,6 +31,8 @@ def made_up(crossing=False):
     else:
         way(4, [(-4, 40), (-4, 20), (-4, 3.5)], 8, 'footway')     # A: crosses the north footway, ends 1 m in from the kerb
         way(5, [(-1, 40), (-1, 20), (-1, 1.0)], 8, 'footway')     # B: ends 3.5 m in
+    if inroad:   # X and Y: drawn in the road 2 m in from the kerb, their near ends 3 m apart along it, 4 m from the footway
+        way(8, [(70, 2.5), (50, 2.5)], 8, 'footway'); way(9, [(47, 2.5), (27, 2.5)], 8, 'footway')
     CELL, GX0, GN0, n = 2.0, -300.0, -300.0, 301
     return dict(road=road, sign=[], stop=[], ROADS=ROADS, PROF={}, HG=np.zeros((n, n), 'f4'), CELL=CELL, GX0=GX0, GN0=GN0,
                 crossings=None, CROSS_DIR={}, AREAS=[(box(-300, -300, 300, 300), 'residential')], area_order=['residential'],
@@ -39,8 +41,8 @@ def made_up(crossing=False):
                 DEFL={0: 3, 1: 2, 2: 3, 3: 2, 4: 2, 5: 2, 6: 1, 7: 2, 8: 1, 9: 1})
 
 
-def joins(kerb, crossing=False):
-    paths.S = made_up(crossing); was = paths.LOOSE_KERB; paths.LOOSE_KERB = kerb
+def joins(kerb, crossing=False, inroad=False):
+    paths.S = made_up(crossing, inroad); was = paths.LOOSE_KERB; paths.LOOSE_KERB = kerb
     try:
         net = paths.build(); return [L for L in net.lines if L.src[0] == 'l' and L.c[0][1] < 10], net   # not the north ends'
     finally: paths.LOOSE_KERB = was
@@ -97,6 +99,32 @@ class Move(unittest.TestCase):
         Ls, net = joins('move')
         s.assertEqual(sorted(ends(L)[0] for L in Ls), [(-4.0, 3.5), (-1.0, 1.0)])
         s.assertEqual(net.kerb_refused, []); s.assertEqual(len(net.kerb_kept), 1)
+
+
+@unittest.skipIf(paths is None, 'needs numpy, shapely and scipy (the bake\'s Python)')
+class Carry(unittest.TestCase):
+    def test_glebe_point_roads_join_refused_as_its_footway_meets_the_footway_beside(s):
+        Ls, net = joins('carry')
+        s.assertEqual(sorted(ends(L)[0] for L in Ls), [(-1.0, 1.0)])          # B's, across the road, laid; A's refused
+        s.assertEqual([c[2] for c in net.kerb_carried], ['met'])
+        s.assertEqual(tuple(round(v, 1) for v in net.kerb_carried[0][3]), (-4.0, 6.5))   # where A meets the north footway
+
+    def test_a_line_drawn_in_the_road_is_joined_to_the_footway_beside_it(s):
+        Ls, net = joins('carry', inroad=True)
+        got = sorted(tuple(ends(L)) for L in Ls if ends(L)[0][0] > 20)
+        s.assertIn(((47.0, 2.5), (47.0, 6.5)), got); s.assertIn(((50.0, 2.5), (50.0, 6.5)), got)
+        s.assertFalse([e for e in got if abs(e[1][1] - 2.5) < 0.01])          # none along the kerb
+        s.assertEqual(sorted(c[2] for c in net.kerb_carried if c[0][0] > 20), ['join', 'join'])
+
+    def test_move_lays_them_along_the_kerb(s):
+        Ls, net = joins('move', inroad=True)
+        got = sorted(tuple(ends(L)) for L in Ls if ends(L)[0][0] > 20)
+        s.assertTrue([e for e in got if abs(e[1][1] - 2.5) < 0.01])
+
+    def test_a_join_to_a_crossings_middle_still_goes_to_its_end(s):
+        Ls, net = joins('carry', True)
+        L, = [L for L in Ls if ends(L)[0] == (-4.0, 3.5)]
+        s.assertEqual(ends(L), [(-4.0, 3.5), (0.0, 6.5)])
 
 
 if __name__ == '__main__': unittest.main()
